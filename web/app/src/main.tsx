@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { Code, ConnectError } from "@connectrpc/connect";
 import { TransportProvider } from "@connectrpc/connect-query";
 import { createTransport } from "@innkeeper/api";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -10,8 +11,21 @@ import { routeTree } from "./routeTree.gen.ts";
 import "./styles.css";
 
 const transport = createTransport();
+// Retrying cannot fix a missing session or a refused permission.
+const final = new Set([
+  Code.Unauthenticated,
+  Code.PermissionDenied,
+  Code.InvalidArgument,
+  Code.NotFound,
+]);
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { staleTime: 30_000, retry: 1 } },
+  defaultOptions: {
+    queries: {
+      staleTime: 30_000,
+      retry: (failures, error) =>
+        failures < 1 && !(error instanceof ConnectError && final.has(error.code)),
+    },
+  },
 });
 const router = createRouter({ routeTree, defaultPreload: "intent", scrollRestoration: true });
 

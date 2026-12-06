@@ -3,6 +3,8 @@
 import type { Transport } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
 
+export * from "./gen/innkeeper/identity/v1/identity_pb.ts";
+export * from "./gen/innkeeper/setup/v1/setup_pb.ts";
 export * from "./gen/innkeeper/system/v1/system_pb.ts";
 
 /** Path under which the control plane serves its Connect services (ADR-0002). */
