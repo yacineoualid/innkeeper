@@ -40,8 +40,8 @@ jobs:
         # Binary mode, because source mode cannot type-check Go 1.27 code yet
         # (govulncheck v1.10.0). Switch back to `govulncheck ./...` when it can.
         run: |
-          make build
-          for b in dist/linux_amd64/*; do
+          go build -trimpath -o dist/vulncheck/ ./cmd/...
+          for b in dist/vulncheck/*; do
             go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 -mode=binary "$b"
           done
       - name: Check licence headers

@@ -110,10 +110,12 @@ fmt: ## Format Go, Protobuf and web code
 	cd web && $(PNPM) format
 
 .PHONY: vuln
-vuln: build ## Check the binaries for known vulnerabilities
+vuln: ## Check the binaries for known vulnerabilities
 	@# Binary mode, because source mode cannot type-check Go 1.27 code yet
 	@# (govulncheck v1.10.0). Switch back to `govulncheck ./...` when it can.
-	@for b in $(BIN_DIR)/*; do echo "$$b"; $(TOOLS)/govulncheck -mode=binary $$b || exit 1; done
+	@# Own output folder, unstripped so symbols make the scan more precise.
+	GOOS=linux GOARCH=$(ARCH) go build -trimpath -o $(DIST)/vulncheck/ ./cmd/...
+	@for b in $(DIST)/vulncheck/*; do echo "$$b"; $(TOOLS)/govulncheck -mode=binary $$b || exit 1; done
 
 .PHONY: package
 package: build-webui ## Build deb and rpm packages into dist/
