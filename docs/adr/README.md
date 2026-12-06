@@ -1,0 +1,20 @@
+# Architecture decision records
+
+Each significant technical choice is recorded here as a short ADR, so the reasons survive after the conversation that produced them.
+
+| ADR | Title | Status |
+|---|---|---|
+| [0001](0001-go-and-monorepo-layout.md) | Go for all server-side code, one monorepo | Accepted |
+| [0002](0002-api-contract.md) | API contract: Protobuf and Connect | Accepted |
+| [0003](0003-desired-state-and-reconciliation.md) | Desired state and reconciliation | Accepted |
+| [0004](0004-agent-transport-and-enrollment.md) | Agent transport and enrollment | Accepted |
+| [0005](0005-account-isolation.md) | Account isolation with cgroups v2 and a namespace cage | Proposed (pending spike) |
+| [0006](0006-edge.md) | Edge built on Caddy | Proposed (pending spike) |
+| [0007](0007-data-stores.md) | Data stores | Accepted |
+| [0008](0008-frontend.md) | Frontend stack and one web app | Accepted |
+
+## Process
+
+- Copy [the template](template.md) to `NNNN-short-title.md` with the next number.
+- Status values: **Proposed** (under discussion or waiting for a spike), **Accepted**, **Superseded by NNNN**, **Rejected**.
+- Claude drafts; the project owner accepts. An accepted ADR is not edited later except for its status; a change of mind is a new ADR that supersedes it.
