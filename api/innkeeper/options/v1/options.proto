@@ -1,0 +1,24 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.options.v1;
+
+import "google/protobuf/descriptor.proto";
+
+// Access says who may call a method.
+enum Access {
+  // Not set: treated as ACCESS_SIGNED_IN, so a new method is protected unless
+  // it says otherwise.
+  ACCESS_UNSPECIFIED = 0;
+  // A signed-in user.
+  ACCESS_SIGNED_IN = 1;
+  // Anyone, signed in or not. Use only for methods that must work before
+  // sign-in, such as the sign-in methods themselves.
+  ACCESS_PUBLIC = 2;
+}
+
+extend google.protobuf.MethodOptions {
+  // Who may call the method. The control plane enforces it for every call.
+  Access access = 51001;
+}

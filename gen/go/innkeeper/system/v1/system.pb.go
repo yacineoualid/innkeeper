@@ -9,6 +9,7 @@
 package systemv1
 
 import (
+	_ "github.com/yacineoualid/innkeeper/gen/go/innkeeper/options/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -147,7 +148,7 @@ var File_innkeeper_system_v1_system_proto protoreflect.FileDescriptor
 
 const file_innkeeper_system_v1_system_proto_rawDesc = "" +
 	"\n" +
-	" innkeeper/system/v1/system.proto\x12\x13innkeeper.system.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x13\n" +
+	" innkeeper/system/v1/system.proto\x12\x13innkeeper.system.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\"\x13\n" +
 	"\x11GetVersionRequest\"\xbc\x01\n" +
 	"\x12GetVersionResponse\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\tR\aversion\x12\x16\n" +
@@ -156,10 +157,10 @@ const file_innkeeper_system_v1_system_proto_rawDesc = "" +
 	"build_time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tbuildTime\x12\x1d\n" +
 	"\n" +
 	"go_version\x18\x04 \x01(\tR\tgoVersion\x12\x1a\n" +
-	"\bplatform\x18\x05 \x01(\tR\bplatform2s\n" +
-	"\rSystemService\x12b\n" +
+	"\bplatform\x18\x05 \x01(\tR\bplatform2w\n" +
+	"\rSystemService\x12f\n" +
 	"\n" +
-	"GetVersion\x12&.innkeeper.system.v1.GetVersionRequest\x1a'.innkeeper.system.v1.GetVersionResponse\"\x03\x90\x02\x01B\xdb\x01\n" +
+	"GetVersion\x12&.innkeeper.system.v1.GetVersionRequest\x1a'.innkeeper.system.v1.GetVersionResponse\"\a\xc8\xf3\x18\x02\x90\x02\x01B\xdb\x01\n" +
 	"\x17com.innkeeper.system.v1B\vSystemProtoP\x01ZEgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/system/v1;systemv1\xa2\x02\x03ISX\xaa\x02\x13Innkeeper.System.V1\xca\x02\x13Innkeeper\\System\\V1\xe2\x02\x1fInnkeeper\\System\\V1\\GPBMetadata\xea\x02\x15Innkeeper::System::V1b\x06proto3"
 
 var (

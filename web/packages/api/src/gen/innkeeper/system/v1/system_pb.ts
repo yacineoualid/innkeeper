@@ -8,13 +8,14 @@ import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegen
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
+import { file_innkeeper_options_v1_options } from "../../options/v1/options_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file innkeeper/system/v1/system.proto.
  */
 export const file_innkeeper_system_v1_system: GenFile = /*@__PURE__*/
-  fileDesc("CiBpbm5rZWVwZXIvc3lzdGVtL3YxL3N5c3RlbS5wcm90bxITaW5ua2VlcGVyLnN5c3RlbS52MSITChFHZXRWZXJzaW9uUmVxdWVzdCKLAQoSR2V0VmVyc2lvblJlc3BvbnNlEg8KB3ZlcnNpb24YASABKAkSDgoGY29tbWl0GAIgASgJEi4KCmJ1aWxkX3RpbWUYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCmdvX3ZlcnNpb24YBCABKAkSEAoIcGxhdGZvcm0YBSABKAkycwoNU3lzdGVtU2VydmljZRJiCgpHZXRWZXJzaW9uEiYuaW5ua2VlcGVyLnN5c3RlbS52MS5HZXRWZXJzaW9uUmVxdWVzdBonLmlubmtlZXBlci5zeXN0ZW0udjEuR2V0VmVyc2lvblJlc3BvbnNlIgOQAgFC2wEKF2NvbS5pbm5rZWVwZXIuc3lzdGVtLnYxQgtTeXN0ZW1Qcm90b1ABWkVnaXRodWIuY29tL3lhY2luZW91YWxpZC9pbm5rZWVwZXIvZ2VuL2dvL2lubmtlZXBlci9zeXN0ZW0vdjE7c3lzdGVtdjGiAgNJU1iqAhNJbm5rZWVwZXIuU3lzdGVtLlYxygITSW5ua2VlcGVyXFN5c3RlbVxWMeICH0lubmtlZXBlclxTeXN0ZW1cVjFcR1BCTWV0YWRhdGHqAhVJbm5rZWVwZXI6OlN5c3RlbTo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
+  fileDesc("CiBpbm5rZWVwZXIvc3lzdGVtL3YxL3N5c3RlbS5wcm90bxITaW5ua2VlcGVyLnN5c3RlbS52MSITChFHZXRWZXJzaW9uUmVxdWVzdCKLAQoSR2V0VmVyc2lvblJlc3BvbnNlEg8KB3ZlcnNpb24YASABKAkSDgoGY29tbWl0GAIgASgJEi4KCmJ1aWxkX3RpbWUYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCmdvX3ZlcnNpb24YBCABKAkSEAoIcGxhdGZvcm0YBSABKAkydwoNU3lzdGVtU2VydmljZRJmCgpHZXRWZXJzaW9uEiYuaW5ua2VlcGVyLnN5c3RlbS52MS5HZXRWZXJzaW9uUmVxdWVzdBonLmlubmtlZXBlci5zeXN0ZW0udjEuR2V0VmVyc2lvblJlc3BvbnNlIgeQAgHI8xgCQtsBChdjb20uaW5ua2VlcGVyLnN5c3RlbS52MUILU3lzdGVtUHJvdG9QAVpFZ2l0aHViLmNvbS95YWNpbmVvdWFsaWQvaW5ua2VlcGVyL2dlbi9nby9pbm5rZWVwZXIvc3lzdGVtL3YxO3N5c3RlbXYxogIDSVNYqgITSW5ua2VlcGVyLlN5c3RlbS5WMcoCE0lubmtlZXBlclxTeXN0ZW1cVjHiAh9Jbm5rZWVwZXJcU3lzdGVtXFYxXEdQQk1ldGFkYXRh6gIVSW5ua2VlcGVyOjpTeXN0ZW06OlYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options]);
 
 /**
  * GetVersionRequest has no fields.
@@ -88,6 +89,7 @@ export const GetVersionResponseSchema: GenMessage<GetVersionResponse> = /*@__PUR
 export const SystemService: GenService<{
   /**
    * GetVersion returns the version of the control plane that answers the call.
+   * It is public so that the CLI can check which version it talks to.
    *
    * @generated from rpc innkeeper.system.v1.SystemService.GetVersion
    */

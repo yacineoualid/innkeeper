@@ -1,0 +1,298 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+// Package identity signs people in with passkeys, keeps their sessions and
+// creates the first administrator of a new installation (ADR-0009).
+package identity
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/netip"
+	"net/url"
+	"strings"
+	"time"
+
+	"connectrpc.com/connect/v2"
+	"github.com/go-webauthn/webauthn/protocol"
+	"github.com/go-webauthn/webauthn/webauthn"
+	"github.com/google/uuid"
+
+	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/identity/v1/identityv1connect"
+	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/setup/v1/setupv1connect"
+	"github.com/yacineoualid/innkeeper/internal/store"
+	"github.com/yacineoualid/innkeeper/internal/store/db"
+)
+
+const (
+	// CeremonyTTL is how long a passkey ceremony may take, from begin to finish.
+	CeremonyTTL = 5 * time.Minute
+	// MaxOpenCeremonies caps the ceremonies waiting to be finished, so that
+	// unauthenticated callers cannot fill the database.
+	MaxOpenCeremonies = 1000
+	// SetupTokenTTL is how long a setup token stays valid.
+	SetupTokenTTL = 24 * time.Hour
+	// SessionIdleTimeout ends a session that has not been used for this long.
+	SessionIdleTimeout = 12 * time.Hour
+	// SessionLifetime ends every session this long after sign-in.
+	SessionLifetime = 7 * 24 * time.Hour
+
+	// touchInterval limits how often a session's last use is written.
+	touchInterval = time.Minute
+	// tokenBytes is the size of session and setup tokens: 256 bits.
+	tokenBytes = 32
+
+	kindFirstAdmin = "first_admin"
+	kindSignIn     = "sign_in"
+
+	maxNameLength      = 100
+	maxEmailLength     = 254
+	maxUserAgentLength = 512
+	maxCredentialJSON  = 64 << 10
+)
+
+// Config configures the identity service.
+type Config struct {
+	// PublicURL is the address people use to reach the panel, for example
+	// https://panel.example.com. Its host name is the WebAuthn relying party
+	// ID, so passkeys work only on that host. It must use HTTPS, except for
+	// localhost.
+	PublicURL string
+	// ExtraOrigins are other origins allowed to use passkeys, for example the
+	// web development server http://localhost:5173. They must be on the same
+	// host name as PublicURL or one of its subdomains.
+	ExtraOrigins []string
+	// Now returns the current time. Nil means time.Now; tests set it.
+	Now func() time.Time
+}
+
+// Service implements the identity and setup API.
+type Service struct {
+	store     *store.Store
+	log       *slog.Logger
+	now       func() time.Time
+	webauthn  *webauthn.WebAuthn
+	publicURL *url.URL
+	cookie    cookieConfig
+}
+
+// New checks cfg and returns a Service.
+func New(s *store.Store, cfg Config, log *slog.Logger) (*Service, error) {
+	public, err := parsePublicURL(cfg.PublicURL)
+	if err != nil {
+		return nil, err
+	}
+	origins := []string{origin(public)}
+	for _, o := range cfg.ExtraOrigins {
+		u, err := url.Parse(o)
+		if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || strings.Trim(u.Path, "/") != "" {
+			return nil, fmt.Errorf("extra origin %q must look like https://host[:port]", o)
+		}
+		origins = append(origins, origin(u))
+	}
+	timeout := webauthn.TimeoutConfig{Enforce: true, Timeout: CeremonyTTL, TimeoutUVD: CeremonyTTL}
+	wa, err := webauthn.New(&webauthn.Config{
+		RPID:          public.Hostname(),
+		RPDisplayName: "Innkeeper",
+		RPOrigins:     origins,
+		Timeouts:      webauthn.TimeoutsConfig{Login: timeout, Registration: timeout},
+	})
+	if err != nil {
+		return nil, fmt.Errorf("configure passkeys: %w", err)
+	}
+	now := cfg.Now
+	if now == nil {
+		now = time.Now
+	}
+	return &Service{
+		store:     s,
+		log:       log,
+		now:       now,
+		webauthn:  wa,
+		publicURL: public,
+		cookie:    newCookieConfig(public.Scheme == "https"),
+	}, nil
+}
+
+// Register adds the setup and sign-in services to server.
+func (s *Service) Register(server *connect.Server) {
+	setupv1connect.RegisterSetupServiceHandler(server, setupHandler{s})
+	identityv1connect.RegisterAuthServiceHandler(server, authHandler{s})
+}
+
+// parsePublicURL checks that raw is a URL where browsers allow passkeys:
+// HTTPS with a host name, or plain HTTP on localhost.
+func parsePublicURL(raw string) (*url.URL, error) {
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" || strings.Trim(u.Path, "/") != "" || u.RawQuery != "" || u.Fragment != "" {
+		return nil, fmt.Errorf("public URL %q must look like https://panel.example.com", raw)
+	}
+	host := u.Hostname()
+	if _, err := netip.ParseAddr(host); err == nil {
+		return nil, fmt.Errorf("public URL %q uses an IP address: passkeys need a host name", raw)
+	}
+	switch {
+	case u.Scheme == "https":
+	case u.Scheme == "http" && (host == "localhost" || strings.HasSuffix(host, ".localhost")):
+	default:
+		return nil, fmt.Errorf("public URL %q must use https (plain http works only on localhost)", raw)
+	}
+	return &url.URL{Scheme: u.Scheme, Host: strings.ToLower(u.Host)}, nil
+}
+
+func origin(u *url.URL) string { return u.Scheme + "://" + strings.ToLower(u.Host) }
+
+// newToken returns a random token for a cookie or URL and the SHA-256 hash
+// that the database stores instead.
+func newToken() (token string, hash []byte) {
+	b := make([]byte, tokenBytes)
+	_, _ = rand.Read(b) // never fails; panics if the system has no randomness
+	sum := sha256.Sum256(b)
+	return base64.RawURLEncoding.EncodeToString(b), sum[:]
+}
+
+// hashToken returns the hash of a token made by newToken, or false if token
+// cannot be one.
+func hashToken(token string) ([]byte, bool) {
+	b, err := base64.RawURLEncoding.DecodeString(token)
+	if err != nil || len(b) != tokenBytes {
+		return nil, false
+	}
+	sum := sha256.Sum256(b)
+	return sum[:], true
+}
+
+// webauthnUser adapts a user to go-webauthn.
+type webauthnUser struct {
+	id          uuid.UUID
+	handle      []byte
+	email, name string
+	credentials []webauthn.Credential
+}
+
+func (u *webauthnUser) WebAuthnID() []byte                         { return u.handle }
+func (u *webauthnUser) WebAuthnName() string                       { return u.email }
+func (u *webauthnUser) WebAuthnDisplayName() string                { return u.name }
+func (u *webauthnUser) WebAuthnCredentials() []webauthn.Credential { return u.credentials }
+
+// caller describes where a call comes from, for sessions and the audit log.
+type caller struct {
+	ip        *netip.Addr
+	userAgent string
+}
+
+func callerOf(ctx context.Context) caller {
+	var c caller
+	info, ok := connect.CallInfoForServerContext(ctx)
+	if !ok {
+		return c
+	}
+	if ap, err := netip.ParseAddrPort(info.PeerAddr); err == nil {
+		ip := ap.Addr().Unmap()
+		c.ip = &ip
+	} else if ip, err := netip.ParseAddr(info.PeerAddr); err == nil {
+		ip = ip.Unmap()
+		c.ip = &ip
+	}
+	c.userAgent = truncate(info.RequestHeader().Get("User-Agent"), maxUserAgentLength)
+	return c
+}
+
+// truncate cuts s to at most n bytes without splitting a character.
+func truncate(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	return strings.ToValidUTF8(s[:n], "")
+}
+
+var errTooManyCeremonies = connect.NewError(connect.CodeResourceExhausted,
+	"too many sign-in attempts are in progress; try again in a few minutes")
+
+// openCeremony stores the state of a new passkey ceremony and returns its ID.
+func (s *Service) openCeremony(ctx context.Context, p db.InsertCeremonyParams, session *webauthn.SessionData) (uuid.UUID, error) {
+	data, err := json.Marshal(session)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	now := s.now()
+	p.SessionData, p.Now, p.ExpiresAt = data, now, now.Add(CeremonyTTL)
+
+	var id uuid.UUID
+	err = s.store.Tx(ctx, func(q *db.Queries) error {
+		if err := q.DeleteExpiredCeremonies(ctx, now); err != nil {
+			return err
+		}
+		n, err := q.CountCeremonies(ctx)
+		if err != nil {
+			return err
+		}
+		if n >= MaxOpenCeremonies {
+			return errTooManyCeremonies
+		}
+		id, err = q.InsertCeremony(ctx, p)
+		return err
+	})
+	return id, err
+}
+
+// takeCeremony removes the ceremony from the database and returns it. It
+// commits at once, so a ceremony is used up even if the rest of the call
+// fails: each challenge gets one answer.
+func (s *Service) takeCeremony(ctx context.Context, id, kind string) (db.WebauthnCeremony, webauthn.SessionData, error) {
+	var session webauthn.SessionData
+	cid, err := uuid.Parse(id)
+	if err != nil {
+		return db.WebauthnCeremony{}, session, connect.NewError(connect.CodeInvalidArgument, "invalid ceremony ID")
+	}
+	c, err := s.store.Queries().TakeCeremony(ctx, db.TakeCeremonyParams{ID: cid, Kind: kind, Now: s.now()})
+	if store.IsNotFound(err) {
+		return c, session, connect.NewError(connect.CodeFailedPrecondition, "this attempt has expired or was already used; start again")
+	}
+	if err != nil {
+		return c, session, s.internal(ctx, "take ceremony", err)
+	}
+	if err := json.Unmarshal(c.SessionData, &session); err != nil {
+		return c, session, s.internal(ctx, "decode ceremony", err)
+	}
+	return c, session, nil
+}
+
+// internal logs err and returns a Connect error that reveals nothing.
+func (s *Service) internal(ctx context.Context, what string, err error) error {
+	var ce *connect.Error
+	if errors.As(err, &ce) {
+		return ce
+	}
+	s.log.ErrorContext(ctx, what, "error", err)
+	return connect.NewError(connect.CodeInternal, "internal error")
+}
+
+// credentialOptions marshals the options a browser passes to WebAuthn.
+func credentialOptions(v any) (string, error) {
+	b, err := json.Marshal(v)
+	return string(b), err
+}
+
+// checkCredentialJSON rejects answers that are too large to be real.
+func checkCredentialJSON(s string) error {
+	if s == "" || len(s) > maxCredentialJSON {
+		return connect.NewError(connect.CodeInvalidArgument, "the passkey answer is missing or too large")
+	}
+	return nil
+}
+
+// Discoverable, user-verified passkeys without attestation (ADR-0009).
+var registrationOptions = []webauthn.RegistrationOption{
+	webauthn.WithAuthenticatorSelection(protocol.AuthenticatorSelection{
+		ResidentKey:        protocol.ResidentKeyRequirementRequired,
+		RequireResidentKey: protocol.ResidentKeyRequired(),
+		UserVerification:   protocol.VerificationRequired,
+	}),
+	webauthn.WithConveyancePreference(protocol.PreferNoAttestation),
+}

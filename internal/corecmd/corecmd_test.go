@@ -1,0 +1,96 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package corecmd
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/yacineoualid/innkeeper/internal/store/storetest"
+)
+
+func run(t *testing.T, args ...string) (int, string, string) {
+	t.Helper()
+	var stdout, stderr bytes.Buffer
+	code := Run(args, &stdout, &stderr)
+	return code, stdout.String(), stderr.String()
+}
+
+func TestVersion(t *testing.T) {
+	code, out, _ := run(t, "--env-file", "", "--version")
+	if code != 0 || !strings.HasPrefix(out, "innkeeper-core ") {
+		t.Fatalf("--version = %d %q", code, out)
+	}
+}
+
+func TestBadArguments(t *testing.T) {
+	for _, args := range [][]string{
+		{"--env-file", "", "serve-everything"},
+		{"--env-file", "", "--no-such-flag"},
+		{"--env-file", "", "--tls-cert", "c.pem", "--tls-key", "k.pem"}, // TLS without a public URL
+		{"--env-file", "", "--listen", "nonsense"},
+	} {
+		if code, _, _ := run(t, args...); code != 2 {
+			t.Errorf("%q exited with %d, want 2", args, code)
+		}
+	}
+}
+
+func TestReadEnv(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "core.env")
+	content := "# settings\n\nINNKEEPER_PUBLIC_URL=https://panel.example.com\n" +
+		"INNKEEPER_LISTEN = '0.0.0.0:8443'\nINNKEEPER_LOG_LEVEL=\"debug\"\n"
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	env, err := readEnv(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{
+		"INNKEEPER_PUBLIC_URL": "https://panel.example.com",
+		"INNKEEPER_LISTEN":     "0.0.0.0:8443",
+		"INNKEEPER_LOG_LEVEL":  "debug",
+	}
+	for k, v := range want {
+		if env[k] != v {
+			t.Errorf("%s = %q, want %q", k, env[k], v)
+		}
+	}
+
+	// The environment wins over the file.
+	t.Setenv("INNKEEPER_LOG_LEVEL", "warn")
+	if got := env.get("INNKEEPER_LOG_LEVEL", "info"); got != "warn" {
+		t.Errorf("get = %q, want the environment's value", got)
+	}
+	if got := env.get("INNKEEPER_NOTHING", "default"); got != "default" {
+		t.Errorf("get = %q, want the default", got)
+	}
+
+	if env, err := readEnv(filepath.Join(t.TempDir(), "missing.env")); err != nil || len(env) != 0 {
+		t.Errorf("missing file: %v, %v", env, err)
+	}
+	if err := os.WriteFile(path, []byte("not a setting\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := readEnv(path); err == nil {
+		t.Error("readEnv accepted a line without =")
+	}
+}
+
+func TestSetupURL(t *testing.T) {
+	dbURL := storetest.NewDatabase(t)
+	args := []string{"setup-url", "--env-file", "", "--database-url", dbURL, "--public-url", "https://panel.example.com"}
+
+	code, first, stderr := run(t, args...)
+	if code != 0 || !strings.HasPrefix(first, "https://panel.example.com/setup#token=") {
+		t.Fatalf("setup-url = %d %q %s", code, first, stderr)
+	}
+	code, second, _ := run(t, args...)
+	if code != 0 || second == first {
+		t.Fatalf("second setup-url = %d %q, want a new URL", code, second)
+	}
+}
