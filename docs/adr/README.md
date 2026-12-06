@@ -12,6 +12,7 @@ Each significant technical choice is recorded here as a short ADR, so the reason
 | [0006](0006-edge.md) | Edge built on Caddy | Proposed (pending spike) |
 | [0007](0007-data-stores.md) | Data stores | Accepted |
 | [0008](0008-frontend.md) | Frontend stack and one web app | Accepted |
+| [0009](0009-identity-passkeys-and-sessions.md) | Identity: passkeys, sessions and first-admin setup | Proposed |
 
 ## Process
 
