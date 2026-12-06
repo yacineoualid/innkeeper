@@ -21,6 +21,8 @@ ARCH    ?= $(shell go env GOARCH)
 DIST    := dist
 BIN_DIR := $(DIST)/linux_$(ARCH)
 TOOLS   := $(CURDIR)/.bin
+# The web targets call workspace commands directly, never the root package.json
+# scripts, which run a nested bare `pnpm` that is not on PATH with Corepack alone.
 PNPM    ?= corepack pnpm
 export COREPACK_ENABLE_DOWNLOAD_PROMPT := 0
 
@@ -71,7 +73,7 @@ web-deps: ## Install the web dependencies
 generate: ## Regenerate API code (Go and TypeScript), database queries and design token CSS
 	$(TOOLS)/buf generate
 	$(TOOLS)/sqlc generate
-	cd web && $(PNPM) tokens
+	cd web && $(PNPM) --filter @innkeeper/tokens generate
 
 .PHONY: check-generated
 check-generated: generate ## Fail if generated files are out of date
@@ -84,7 +86,7 @@ build: ## Build the binaries without the web app into dist/linux_<arch>/
 
 .PHONY: web
 web: ## Build the web app into web/app/dist/
-	cd web && $(PNPM) build
+	cd web && $(PNPM) --filter @innkeeper/app build
 
 .PHONY: build-webui
 build-webui: web ## Build the binaries with the web app embedded
@@ -99,7 +101,7 @@ test-go: ## Run the Go tests (database tests need INNKEEPER_TEST_DATABASE_URL)
 
 .PHONY: test-web
 test-web: ## Run the web tests
-	cd web && $(PNPM) test
+	cd web && $(PNPM) -r test
 
 .PHONY: lint
 lint: ## Run all linters and format checks
@@ -107,7 +109,7 @@ lint: ## Run all linters and format checks
 	$(TOOLS)/golangci-lint fmt --diff ./...
 	$(TOOLS)/buf lint
 	$(TOOLS)/buf format --diff --exit-code
-	cd web && $(PNPM) lint && $(PNPM) typecheck
+	cd web && $(PNPM) lint && $(PNPM) -r typecheck
 	scripts/check-spdx.sh
 
 .PHONY: fmt
@@ -148,7 +150,7 @@ dev-setup-url: ## Print a new setup URL for the dev web app
 
 .PHONY: dev-web
 dev-web: ## Run the web app with hot reload (proxies the API to dev-core)
-	cd web && $(PNPM) dev
+	cd web && $(PNPM) --filter @innkeeper/app dev
 
 .PHONY: clean
 clean: ## Remove build output
