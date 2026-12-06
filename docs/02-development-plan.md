@@ -5,7 +5,7 @@
 
 | | |
 |---|---|
-| **Status** | Draft 1, for discussion |
+| **Status** | Draft 2: owner decisions recorded (§13); roadmap reworked for a two-person team (§11) |
 | **Inputs** | [Feature inventory](01-feature-inventory-whm-cpanel-whmcs.md) · [Feature parity matrix](03-feature-parity-matrix.md) · [Brand kit](../brand/README.md) |
 | **Scope** | Full parity with WHM, cPanel and WHMCS, plus the Innkeeper features below: setup profiles, decoupled roles and clustering, per-account isolation, modern stacks and Docker, modern checkout with passkeys, live migration, the cPanel transfer tool, Git deployments with preview environments, registrar APIs and AI assistance |
 
@@ -24,7 +24,7 @@
 11. [Roadmap](#11-roadmap)
 12. [Risks and mitigations](#12-risks-and-mitigations)
 13. [Decisions for the project owner](#13-decisions-for-the-project-owner)
-14. [First 30 days](#14-first-30-days)
+14. [Next steps](#14-next-steps)
 
 ---
 
@@ -75,6 +75,7 @@ Plus the **`ik` CLI**, the **public API**, and an installable **PWA** for phones
 curl -fsSL https://get.<project-domain>/install.sh | sudo bash
 ```
 
+- `<project-domain>` is a placeholder: no domain is registered yet. Until one is, the installer, packages and docs are served from GitHub Releases and GitHub Pages.
 - The script verifies its own signature and the package signatures, then installs from signed apt or dnf repositories.
 - **Preflight checks**: supported OS and architecture (x86_64, arm64), clean server (no existing panel), RAM, disk and filesystem (XFS or ext4 with project quotas), hostname and FQDN, IPv4 and IPv6, NAT detection, open ports, outbound port 25, reverse DNS, time sync.
 - It starts the control plane and prints a **one-time setup URL** (with a QR code) protected by a setup token. If the hostname resolves to the server, the URL already has a Let's Encrypt certificate.
@@ -216,7 +217,7 @@ Multi-step business processes (order → payment → provision → welcome email
 
 | Role | Runs | Scales by |
 |---|---|---|
-| **control** | innkeeper-core, PostgreSQL, metrics and logs stores | 3 replicas with PostgreSQL HA (Patroni) or an external managed PostgreSQL |
+| **control** | innkeeper-core, PostgreSQL, metrics and logs stores | One instance in 1.0; after 1.0, 3 replicas with PostgreSQL HA (Patroni) or an external managed PostgreSQL |
 | **edge** | Innkeeper Edge (Caddy-based): TLS, HTTP/3, WAF, cache, routing, suspension pages, request holding | Add edge nodes; public IPs float between them (VRRP) or use anycast/BGP |
 | **web** | Apache httpd or NGINX origin, PHP-FPM pools, app processes, rootless containers, cron, SSH and SFTP | Add web nodes; accounts are placed and balanced |
 | **database** | MariaDB or MySQL, PostgreSQL, optional Valkey | Add database nodes; databases are placed per account; replicas for HA |
@@ -250,7 +251,9 @@ On a single server, every role runs on one node.
 | Uploaded files (ticket attachments, invoices PDF, downloads) | Local storage or S3-compatible object storage |
 | Account files | Local XFS or ext4 with project quotas on the web node |
 
-### 4.7 Scale and performance targets for 1.0
+### 4.7 Long-term scale and performance targets
+
+The 1.0 release aims lower on cluster size (50 nodes and 10,000 accounts, see §11.4); the other targets apply from 1.0.
 
 | Target | Value |
 |---|---|
@@ -288,9 +291,9 @@ On a single server, every role runs on one node.
 | Filesystem cage | **bubblewrap** plus systemd sandboxing | Mature namespace tooling (used by Flatpak) instead of a kernel module |
 | Observability | **VictoriaMetrics**, **VictoriaLogs**, **OpenTelemetry** | Small footprint, PromQL-compatible |
 | Frontend | **TypeScript**, **React**, **Vite**, **TanStack Router and Query**, **Tailwind CSS**, **Radix UI** primitives, generated Connect client | Fast, typed, accessible components |
-| Storefront | Server-rendered React (React Router framework mode) with theme packages, a headless Storefront API and an embeddable checkout | SEO, themes, and embedding into WordPress or any site |
+| Storefront | Until 1.0: a section of the main web app with pre-rendered product pages, a headless Storefront API and an embeddable checkout. After 1.0: server-rendered React (React Router framework mode) with theme packages | SEO, themes, and embedding into WordPress or any site |
 | Packaging | deb and rpm built with **nFPM**, signed apt and dnf repositories, **cosign** signatures, SBOMs | Native updates through the OS package manager |
-| Supported OS | MVP: **Ubuntu 24.04 LTS** and **AlmaLinux 9**. By 1.0: Debian 13, Ubuntu 26.04 LTS, AlmaLinux and Rocky Linux 10. x86_64 and arm64 | One distribution per family first, so the test matrix stays small |
+| Supported OS | MVP: **Ubuntu 24.04 LTS** and **AlmaLinux 9** (with SELinux enforcing, so Innkeeper ships its own SELinux policy module). After 1.0: Debian 13, Ubuntu 26.04 LTS, AlmaLinux and Rocky Linux 10. x86_64 and arm64 | One distribution per family first, so the test matrix stays small |
 | Documentation site | **Astro Starlight** | Static, searchable, versioned docs |
 
 ---
@@ -375,7 +378,7 @@ Each module lists what it must match from the [inventory](01-feature-inventory-w
 - **Disk quotas**: XFS or ext4 project quotas per account (blocks and inodes), including container storage. Mailbox quotas in Dovecot. Database sizes measured on database nodes, with soft enforcement (notify, then block writes if the admin chooses).
 - **Network**: nftables rules matched by cgroup or UID: no direct outbound SMTP (mail must go through the local MTA, like WHM SMTP Restrictions), optional egress rate limits and port allowlists.
 - **Database fairness**: per-database-user connection and query limits on database nodes, plus an optional governor that samples running queries per account and throttles or stops long-running ones.
-- **Web server file access**: home directories are readable only by the owner and the web server group; PHP runs as the account user inside its cage; the origin web server is built with race-free symlink protection (as cPanel's EasyApache does). This is validated in a Phase 0 spike, with a per-account static file server as the fallback design.
+- **Web server file access**: home directories are readable only by the owner and the web server group; PHP runs as the account user inside its cage; the origin web server is built with race-free symlink protection (as cPanel's EasyApache does). This is validated in a P0 spike, with a per-account static file server as the fallback design.
 - **Visibility**: per-account charts of CPU, memory, IO, processes and **faults** (OOM kills from `memory.events`, CPU throttling from `cpu.stat`, `pids.events`); "Top accounts" for admins; customer notices when limits are hit, with an **upgrade suggestion** (an upsell in commercial mode).
 - **Noisy-neighbour policy**: automatic temporary weight reduction, notifications, then an optional live migration to a quieter node.
 - Kernel and sysctl hardening baseline (`fs.protected_*`, `kernel.yama.ptrace_scope`, `hidepid` where applicable).
@@ -591,7 +594,7 @@ sequenceDiagram
 - **Account creation with a passkey** during checkout: no password to invent; returning customers buy with **1-click** using a saved payment method.
 - **Instant provisioning screen**: "Your site is being prepared", with live steps (account, DNS, certificate, app install) and a link straight into the panel when ready.
 - VAT number validation inline, address autocomplete, coupon field, order bumps and upsells, trust badges.
-- **Abandoned cart recovery** emails, A/B testing of plans and prices (simple split tests).
+- **Abandoned cart recovery** emails; A/B testing of plans and prices after 1.0.
 - **Embeddable checkout and buy buttons** (JavaScript snippet or iframe) and **payment links**, so hosts can sell from an existing WordPress or marketing site; a headless Storefront API for fully custom fronts.
 - **Fraud screening**: gateway risk scores, optional MaxMind minFraud plugin, velocity rules, disposable-email checks, phone or email verification, a manual review queue.
 
@@ -613,11 +616,19 @@ sequenceDiagram
 - Invoices with lines, taxes, discounts and credit applied; states: draft, open, paid, void, uncollectible; **credit notes and debit notes** for corrections; proforma documents.
 - **Sequential numbering per legal entity and series** (legal requirement in many countries); multiple **legal entities and brands** in one install.
 - **Double-entry ledger** behind every money movement: payments, refunds, credits, write-offs and chargebacks always balance; reconciliation reports per gateway; exports to accounting tools (Xero, QuickBooks, Odoo and others through plugins).
-- PDF templates per brand and language; **e-invoicing formats** (Factur-X/ZUGFeRD, UBL and Peppol) through plugins.
+- PDF templates per brand and language.
+- **E-invoicing for Europe** (a priority market, where B2B e-invoicing is becoming mandatory country by country: Belgium since January 2026, Poland's KSeF during 2026, France from September 2026, Germany's issuing obligations phasing in from 2027):
+  - invoices are stored in the **EN 16931** semantic model from the start, so every legal field is captured;
+  - built-in output as **Factur-X/ZUGFeRD** (PDF with embedded XML) and **UBL** (Peppol BIS Billing 3.0);
+  - sending through a **Peppol access point** provider plugin, and country clearance platforms (Poland's KSeF, France's approved platforms) as plugins;
+  - receiving supplier e-invoices is out of scope (Innkeeper issues invoices, it is not an accounts-payable tool).
 
 **Payments ("embedded fintech")**
 
-- Gateway plugin SDK. First-party gateways: **Stripe** (Payment Element with cards, wallets and local methods), **PayPal** (with vaulting), **GoCardless**, **Mollie**, bank transfer with reference matching, manual and offline payments. Then Adyen, Braintree, Authorize.net, Razorpay, Paystack, Flutterwave, Mercado Pago, Checkout.com, and BTCPay Server for crypto. Regional gateways are added as plugins.
+- Gateway plugin SDK. Gateways chosen for the priority markets (USA and Europe):
+  - **First (v0.3)**: **Stripe** (Payment Element: cards, Apple Pay, Google Pay, Link, ACH Direct Debit in the US, SEPA Direct Debit, iDEAL, Bancontact, BLIK, EPS and other European methods), **PayPal** (with vaulting for renewals), bank transfer with reference matching (IBAN and US wire), manual and offline payments.
+  - **By 1.0**: **GoCardless** (bank debit in the EU and UK), **Mollie** (popular in the Benelux and Germany), **Authorize.net** and **Braintree** (common with US hosts).
+  - **Community plugins**: other regions and providers (Adyen, Checkout.com, BTCPay Server for crypto and more).
 - **Merchant-of-record option** (for example Paddle) for hosts that do not want to handle global sales tax themselves.
 - **Stored payment methods as gateway tokens only**: Innkeeper never sees card numbers, which keeps PCI DSS scope at the lightest level (SAQ A). Default and backup methods per customer; card updates through the gateway's account updater where available.
 - **SCA and 3-D Secure** handled by the gateway, with off-session (merchant-initiated) renewals.
@@ -627,8 +638,9 @@ sequenceDiagram
 
 **Tax**
 
-- Tax rules by country and region, inclusive or exclusive prices, B2B reverse charge with **VAT number validation** (VIES, UK HMRC and others), EU **OSS** reporting, tax exemption with certificates, rounding rules per jurisdiction.
-- US sales tax and other automated tax calculations through plugins (Stripe Tax, TaxJar, Avalara).
+- **Europe (built in)**: EU VAT rates per country (kept up to date in a versioned rate table), B2B reverse charge with **VAT number validation** (VIES), **OSS** reporting for B2C sales across EU countries, UK VAT with HMRC number validation, Swiss and Norwegian VAT, inclusive or exclusive prices, rounding rules per country.
+- **USA**: sales tax rules differ by state and by product (hosting and software are taxed in some states and not others), and obligations depend on economic nexus. Innkeeper does not maintain its own US rate tables: it uses **Stripe Tax** first (also usable in Europe), with TaxJar and Avalara plugins later. Exemption certificates are stored per customer.
+- **Merchant of record** (Paddle, see above) remains the simplest option for small hosts selling across many US states and countries.
 
 **Dunning and automatic suspension**
 
@@ -646,8 +658,9 @@ sequenceDiagram
 **Design**
 
 - **Registrar plugin SDK** covering: availability and pricing (including premium), register, transfer (with EPP code), renew, restore from redemption, nameservers, child nameservers (glue), contacts (with ICANN verification status), registrar lock, EPP code retrieval, ID protection, DNSSEC DS records, TLD-specific fields, sync (status and expiry), transfer-out handling.
-- **First registrars (Phase 2)**: ResellerClub/LogicBoxes, Enom, OpenSRS (Tucows), Namecheap, CentralNic Reseller (RRPproxy), Openprovider.
-- **Next (Phase 6 and after)**: Name.com, NameSilo, Internet.bs, Realtime Register, Dynadot, Gandi, OVHcloud, InterNetX, Porkbun, GoDaddy (subject to its API access rules), and a generic **EPP** client for direct registry connections.
+- **First registrars (v0.3)**, chosen for the USA and Europe: **OpenSRS** (Tucows, strong in North America), **Openprovider** (Netherlands, strong with European hosts), **CentralNic Reseller** (RRPproxy, Germany, wide ccTLD coverage).
+- **By 1.0**: Enom, Namecheap, Name.com, InterNetX, Realtime Register.
+- **Community plugins**: Dynadot, Gandi, OVHcloud, Porkbun, NameSilo, Internet.bs, ResellerClub/LogicBoxes, GoDaddy (subject to its API access rules), and a generic **EPP** client for direct registry connections.
 - **TLD pricing**: import cost prices from registrars, margin rules (percentage, fixed, rounding to .99), per-currency and per-client-group prices, promotions, premium domain handling, grace and redemption fees.
 - **Domain search**: fast availability across chosen TLDs, **AI name suggestions** (when an AI provider is configured), bulk search, IDN support.
 - **Automation**: auto-renew from the wallet or saved payment method, renewal reminders, expiry sync, transfer status tracking, automatic DNS and DS record setup when the domain uses Innkeeper DNS.
@@ -736,7 +749,7 @@ AI features stay **off and hidden until an admin adds at least one provider key*
 - **SDKs**: TypeScript, Go, PHP and Python, generated from the API contract; a **Terraform provider** after 1.0.
 - **Plugins**:
   - *Types*: payment gateway, registrar, provisioning (VPS, licences, other panels), DNS provider, backup destination, tax, fraud, notification channel, AI provider, App Catalog source, report, UI extension, event hook.
-  - *Runtimes*: **WebAssembly** plugins (run in-process with wazero, with explicit capabilities) for hooks and small modules; **out-of-process plugins** over gRPC in any language, including PHP, so the WHMCS module community can port its work; **remote apps** over webhooks and OAuth.
+  - *Runtimes*: in 1.0, plugins compiled into Innkeeper behind the public interfaces, and **remote apps** over webhooks and OAuth. After 1.0: **WebAssembly** plugins (run in-process with wazero, with explicit capabilities) for hooks and small modules, and **out-of-process plugins** over gRPC in any language, including PHP, so the WHMCS module community can port its work.
   - *UI extensions*: sandboxed iframes with a message bridge and the Innkeeper design system as web components, mounted in defined extension points (service page tabs, dashboard widgets, settings pages).
   - **Marketplace**: a registry of signed plugins with compatibility metadata and reviews.
 
@@ -753,7 +766,9 @@ AI features stay **off and hidden until an admin adds at least one provider key*
 
 ### 7.25 Localisation, accessibility and theming
 
-- **i18n**: ICU message format, right-to-left layouts (for example Arabic and Hebrew), locale-aware dates, numbers and currencies, translations managed in Weblate by the community; multilingual content for products, knowledge base and emails.
+- **i18n**: ICU message format, locale-aware dates, numbers and currencies, translations managed in Weblate by the community; multilingual content for products, knowledge base and emails; right-to-left layouts supported by the design system from the start.
+- **Priority languages** (USA and Europe): English first; then German, French, Spanish, Italian, Dutch, Portuguese and Polish.
+- **Priority currencies**: USD, EUR and GBP first; then CHF, SEK, DKK, NOK, PLN and CZK.
 - **Accessibility**: WCAG 2.2 AA, full keyboard navigation, screen-reader labels, reduced-motion support, automated axe checks in CI and manual audits before 1.0.
 - **Theming**: the Innkeeper brand by default; hosts and resellers set logo, colours, fonts and custom CSS for the Customer panel, storefront, emails and PDFs; dark mode everywhere.
 
@@ -840,7 +855,7 @@ A **service switcher** at the top covers customers with several hosting accounts
 
 ### 8.4 Design process
 
-1. Phase 0: design tokens, core components and page templates in Storybook; a clickable prototype of the setup wizard, Customer panel home and checkout.
+1. P0: design tokens, core components and page templates in Storybook; a clickable prototype of the setup wizard, Customer panel home and checkout.
 2. Usability tests with 5–8 people per persona at each phase's beta.
 3. A UI "definition of done": keyboard path, empty, loading and error states, mobile layout, dark mode, translations, accessibility check.
 
@@ -848,12 +863,25 @@ A **service switcher** at the top covers customers with several hosting accounts
 
 ## 9. Security, privacy and compliance
 
-- **Threat model** (documented in Phase 0 and reviewed each phase): malicious tenants (escape, lateral movement, resource abuse), compromised customer sites (malware, spam), stolen credentials, a compromised node, supply-chain attacks, insider misuse, AI prompt injection.
+- **Threat model** (documented in P0 and reviewed at each milestone): malicious tenants (escape, lateral movement, resource abuse), compromised customer sites (malware, spam), stolen credentials, a compromised node, supply-chain attacks, insider misuse, AI prompt injection.
 - **Tenant isolation**: cgroups, namespaces and cage (§7.3); no shared writable paths; per-account PHP-FPM; rootless containers; egress controls.
 - **Node trust**: mTLS with per-node certificates; a compromised node can only read the desired state of objects placed on it; secrets are delivered per object, not globally.
 - **Secrets**: envelope encryption, key rotation, recovery kit at installation, optional external KMS.
 - **Payments**: tokens only (PCI DSS SAQ A scope); no card data in logs; webhook signature verification; idempotent payment processing.
 - **Privacy (GDPR and similar laws)**: data export and deletion for customers, retention policies, a processing record, data processing agreement templates for hosts, consent tracking for marketing, configurable data residency for AI features.
+- **Rules in the priority markets** that Innkeeper helps hosts meet:
+
+  | Rule | Where | What Innkeeper provides |
+  |---|---|---|
+  | GDPR | EU, UK | Export and deletion, retention policies, DPA templates, sub-processor list for AI providers, EU-only AI routing option |
+  | European Accessibility Act (applies since June 2025 to e-commerce, including hosting checkout) | EU | Storefront, checkout and Customer panel built to WCAG 2.2 AA, accessibility statement template |
+  | EU Data Act cloud switching rules | EU | Full export of every account (files, databases, mail, DNS, configuration), including `cpmove` format |
+  | NIS2 (applies to many hosting and data-centre providers) | EU | Audit logs, incident timeline and report export, security advisor, access reviews |
+  | EU VAT, OSS and e-invoicing mandates | EU | §7.17 tax engine and e-invoicing |
+  | US state sales tax | USA | Stripe Tax integration, exemption certificates, merchant-of-record option |
+  | CCPA/CPRA and other state privacy laws | USA | The same export, deletion and opt-out tools as for GDPR |
+  | CAN-SPAM, TCPA | USA | Unsubscribe handling for marketing email, consent records for SMS |
+  | PCI DSS v4.0.1 (SAQ A) | Everywhere | Gateway-hosted payment fields, strict Content Security Policy and script inventory on checkout pages |
 - **Supply chain**: signed commits for releases, reproducible builds where possible, SBOMs, cosign signatures, dependency review and vulnerability scanning in CI, a target of SLSA build level 3.
 - **Process**: `SECURITY.md` with a disclosure policy, security advisories, an external security audit before 1.0 and annually after, a bug bounty once funding allows.
 
@@ -879,7 +907,7 @@ innkeeper/
 ├─ web/                 pnpm workspace
 │  ├─ apps/console/     admin console
 │  ├─ apps/panel/       customer panel
-│  ├─ apps/storefront/  storefront and checkout (SSR)
+│  ├─ apps/storefront/  storefront and checkout (SSR, after 1.0)
 │  └─ packages/         ui, tokens, api-client, icons, i18n
 ├─ catalog/             App Catalog manifests
 ├─ packaging/           deb/rpm specs, systemd units, installer, repo tooling
@@ -902,105 +930,148 @@ innkeeper/
 - **CI**: lint, tests, `govulncheck`, CodeQL, Trivy, dependency review, accessibility checks, visual regression for core screens; nightly full matrix.
 - **Releases**: semantic versioning, conventional commits, generated changelogs, signed artefacts.
 - **Docs as part of done**: every feature ships with user docs, admin docs and API reference.
+- **Project memory in the repository**: Claude does not remember earlier sessions, so the context lives in the repo: a `CLAUDE.md` with conventions and commands, the ADRs, this plan, and a `docs/STATUS.md` that records what is done, in progress and next.
 - **Community**: `CONTRIBUTING.md`, code of conduct, good-first-issue labels, public roadmap board, GitHub Discussions and a chat community, monthly release notes.
 
 ---
 
 ## 11. Roadmap
 
-Assumes a core team of 8–10 people (see 11.3). With fewer people, phases stretch roughly in proportion; the order stays the same. Month numbers count from kickoff.
+The team is two: **the project owner and Claude**. That changes three things compared with Draft 1: the **order** (what brings users and donations comes first), the **scope before 1.0** (§11.4 lists what is cut) and the **way of working** (§11.1).
 
-### 11.1 Phases
+### 11.1 How we work together
 
-| Phase | Months | Release | Goal |
-|---|---|---|---|
-| **0 · Foundations** | 0–2 | – | Skeleton of everything, risky spikes done |
-| **1 · Single-server hosting** | 2–7 | v0.1 alpha (M5), v0.2 (M7) | A great panel for one server, in Personal mode |
-| **2 · Commerce, support and AI support** | 5–11 | v0.4 beta (M11) | Sell hosting from one server; WHMCS replaced |
-| **3 · Cluster and decoupled roles** | 8–14 | v0.6 (M14) | Many nodes, balancing, live migration, AI ops |
-| **4 · Modern stacks and DevOps** | 9–15 | v0.8 (M15) | Containers hardened for multi-tenant, Git deploys, previews |
-| **5 · Migration suite** | 6–14 | with v0.4 and v0.6 | cPanel/WHM transfers and WHMCS import |
-| **6 · Hardening and 1.0** | 15–18 | **v1.0 GA (M18)** | Security audit, scale tests, docs, LTS |
-
-### 11.2 Phase details and exit criteria
-
-**Phase 0 · Foundations (M0–M2)**
-
-- Monorepo, CI, packaging pipeline (deb and rpm), dev environments (1-node and 3-node VMs).
-- API contract conventions, code generation, error model, pagination, idempotency.
-- Control plane skeleton: identity with **passkeys**, organizations and RBAC, audit log, jobs, event outbox.
-- Agent skeleton: enrollment, mTLS stream, desired-state sync, one reconciler end to end (Linux user and slice).
-- Installer and setup wizard skeleton (all questions, profiles stored).
-- Design tokens, component library, Storybook, prototypes of wizard, panel home and checkout.
-- **Spikes** (each with a written ADR): cgroup and cage isolation on both OS families; race-free static file serving; edge routing table with request holding; live sync and cutover of a site between two VMs; `cpmove` parser.
-- *Exit*: install on a fresh VM, finish the wizard, sign in with a passkey, create a Linux user with limits through the API, see it in the UI.
-
-**Phase 1 · Single-server hosting (M2–M7)**
-
-- Accounts, plans and quotas; isolation (§7.3) with resource charts.
-- Web: edge with automatic TLS, Apache and NGINX profiles, PHP 7.4 and 8.1–8.5, domains, redirects, error pages, logs, analytics.
-- Databases (MariaDB, PostgreSQL) with phpMyAdmin and Adminer SSO.
-- Email: Postfix, Dovecot, Rspamd, Roundcube, deliverability tools, filters, autoresponders, catch-all, tracking.
-- DNS: PowerDNS with editor, templates, DNSSEC.
-- Files: file manager, SFTP/FTP/WebDAV, SSH keys, web terminal.
-- Cron jobs, backups with self-service restore, monitoring and alerts, Guard, firewall, malware scanning.
-- **Own apps**: Node.js and Python process apps, Docker Compose through rootless Podman (single server), App Catalog with WordPress, WordPress manager (basic).
-- Admin console and Customer panel for these features; Personal server and Personal shared profiles.
-- *Exit*: v0.2 runs 200 test accounts on one 8-core node with isolation proven by noisy-neighbour tests; WordPress, Laravel, a Node.js app and a Compose app run side by side; restore of any object works.
-
-**Phase 2 · Commerce, support and AI support (M5–M11)**
-
-- Catalogue, storefront, one-page checkout with wallets and passkeys, subscriptions, proration, usage metering.
-- Invoicing with ledger, credit and debit notes, numbering series, tax engine with VAT validation and OSS.
-- Gateways: Stripe, PayPal, GoCardless, Mollie, bank transfer, manual.
-- Dunning, automatic suspension and unsuspension, termination policies.
-- Domains: registrar SDK and the first six registrars, TLD pricing, domain search.
-- Support desk with SLAs, knowledge base, announcements, status page; notifications and templates; reports v1.
-- **AI foundation**: provider adapters, settings, budgets, redaction, audit; ticket drafts, triage, summaries, domain suggestions.
-- Resellers v1 (own customers, plans and branding).
-- *Exit*: v0.4 beta: a real host can sell, bill, collect, suspend and support customers on one server; a full order-to-live-site flow takes under 60 s; ledger property tests pass; three pilot hosts in beta.
-
-**Phase 3 · Cluster and decoupled roles (M8–M14)**
-
-- Node join and roles, WireGuard mesh, edge nodes with floating IPs, access gateway, Dovecot proxy, remote database and mail roles, DNS on dedicated nodes, backup nodes.
-- Placement scheduler, rebalancer, node drain, capacity forecasts.
-- **Live migration** (files, databases, mail, apps) with automatic rollback; plan upgrades that move accounts.
-- Control plane HA (3 replicas, PostgreSQL HA).
-- **AI ops**: troubleshooting copilot with read-only tools and approval-based actions, health advisor.
-- *Exit*: v0.6: a 10-node test cluster runs 5,000 accounts; killing any single non-control node loses no data and recovers automatically; 100 live migrations in a row with zero failed requests in load tests.
-
-**Phase 4 · Modern stacks and DevOps (M9–M15)**
-
-- Container hardening for multi-tenant use (quotas, registry policies, image scanning), Valkey per account, more runtimes (Go, Ruby, Bun, Deno), workers and schedulers.
-- Build nodes, Git integrations (GitHub, GitLab, Bitbucket, Gitea/Forgejo), zero-downtime deploys, rollbacks, **preview environments** with database cloning and pull-request comments.
-- App Catalog growth (container apps), WordPress smart updates and staging.
-- *Exit*: v0.8: a push to a branch produces a preview URL in under 2 minutes for a reference Next.js, Laravel and Django app, and it is torn down on merge.
-
-**Phase 5 · Migration suite (M6–M14, in parallel)**
-
-- M6–M9: `cpmove` import and single-server transfers from WHM.
-- M10–M13: WHMCS importer with dry run; live multi-server transfers with delta sync and DNS or proxy cutover.
-- *Exit*: transfer 500 real-world cPanel accounts (from volunteer hosts, anonymised) with an automated before-and-after site comparison above 99% success; a WHMCS import of a real database (with permission) reconciles to the cent.
-
-**Phase 6 · Hardening and 1.0 (M15–M18)**
-
-- External security audit and fixes; scale tests to the §4.7 targets; performance budget work.
-- Full documentation, upgrade paths from every beta, LTS process, accessibility audit, translations for the first 10 languages.
-- More registrars and gateways; Terraform provider (or right after 1.0).
-- *Exit*: v1.0 GA with LTS support; at least 10 production hosts.
-
-**After 1.0**: Plesk, DirectAdmin and CyberPanel importers; VPS and dedicated server provisioning (Proxmox and others); reseller payment platform (Stripe Connect); live chat; mailing lists; object storage product; CDN integration; multi-region clusters and anycast DNS; real-time malware protection; native mobile apps.
-
-### 11.3 Suggested core team
-
-| Role | People | Focus |
+| Area | Project owner | Claude |
 |---|---|---|
-| Platform engineers (Go, Linux) | 3 | Agent, roles, isolation, edge, migration |
-| Backend engineers (Go) | 2 | Identity, commerce, billing, support, API |
-| Frontend engineers (TypeScript) | 2 | Console, panel, storefront, design system |
-| Product designer | 1 | UX research, design system, prototypes |
-| SRE and release engineer | 1 | Packaging, CI matrix, test clusters, updates |
-| Developer relations and docs | 1 | Docs, community, plugin ecosystem |
+| Product | Sets priorities, approves designs and scope changes | Proposes options with a recommendation, writes specs and ADRs |
+| Code | Reviews and merges every pull request, tests releases on real servers | Writes code, tests and docs in small pull requests, fixes CI failures |
+| Infrastructure | Pays for and manages test servers, the domain and external accounts (GitHub Sponsors, Stripe test mode, registrar sandboxes) | Writes CI, packaging, test automation and setup scripts |
+| Community | Public voice: announcements, issues, donations, pilot hosts | Drafts release notes, documentation and replies for review |
+
+**Working rules**
+
+- **Small vertical slices**: every pull request leaves the main branch working and installable.
+- **One milestone at a time**: ideas beyond the current milestone go to the backlog, not into code.
+- **Extra care for sensitive code** (isolation, authentication, payments, migration): each such pull request includes a short threat note and dedicated tests, and is listed for the external audit.
+- **Context lives in the repository** (`CLAUDE.md`, ADRs, this plan, `docs/STATUS.md`), because Claude starts each session without memory of earlier ones.
+- **Test infrastructure**:
+  - GitHub Actions, free for public repositories. Its Ubuntu runners are full virtual machines with root and systemd, enough for most integration tests.
+  - Two small cloud servers (Ubuntu 24.04 and AlmaLinux 9, about €10–30 per month together) registered as self-hosted runners, for tests that need a real OS install. A third and fourth server only during cluster work (P5).
+- **Costs stay near zero** until donations arrive: GitHub hosts code, CI, releases and documentation.
+
+### 11.2 Milestones
+
+The order is chosen for two people:
+
+1. a **personal server** release first, because developers are the widest audience and give fast feedback;
+2. then **shared hosting**, **commerce**, and **migration from cPanel and WHMCS** (the main reason hosts would switch);
+3. then **clusters** and **DevOps** features.
+
+| Milestone | Estimate | Release | Goal |
+|---|---|---|---|
+| **P0 · Foundations** | 2 months | – | Skeleton, CI, packaging, risky spikes |
+| **P1 · Personal server** | 4 months | v0.1 alpha | One server running your own sites and apps |
+| **P2 · Shared hosting on one server** | 4 months | v0.2 | Isolated accounts, Customer panel, email, DNS, AI copilot |
+| **P3 · Commerce and support** | 5 months | v0.3 beta | Sell and support hosting from one server |
+| **P4 · Migration and resellers** | 3 months | v0.4 | Move from cPanel/WHM and WHMCS |
+| **P5 · Cluster and live migration** | 5 months | v0.5 | Many servers, decoupled roles, balancing |
+| **P6 · DevOps** | 3 months | v0.6 | Git deploys, preview environments, multi-tenant containers |
+| **P7 · Hardening and 1.0** | 3 months | **v1.0** | Security audit, scale tests, documentation |
+
+**Total: about 29 months (around 2.5 years) to 1.0.** Writing code is not the bottleneck; the owner's review time and testing on real servers are. The estimates assume a steady amount of review time every week. If contributors join or donations allow hiring, P5 to P7 can partly run in parallel.
+
+### 11.3 Milestone contents and exit criteria
+
+**P0 · Foundations**
+
+- Monorepo, CI, deb and rpm packaging, `CLAUDE.md`, `docs/STATUS.md`, ADR-001 to ADR-008, licence files and headers.
+- Control plane skeleton: passkey sign-in, organizations, roles, audit log, jobs, event outbox.
+- Agent: enrollment, mTLS stream, desired-state sync, the first reconciler (Linux user and cgroup slice).
+- Installer and setup wizard skeleton: all questions asked, profile stored.
+- Design tokens and core components; prototypes of the wizard, Customer panel home and checkout.
+- Spikes, each ending in an ADR: isolation on both OSs (including SELinux on AlmaLinux), race-free static file serving, edge routing with request holding, `cpmove` parser.
+- **Exit**: on fresh Ubuntu 24.04 and AlmaLinux 9 servers, install, finish the wizard, sign in with a passkey and create a resource-limited Linux user from the UI.
+
+**P1 · Personal server (v0.1 alpha)**
+
+- Sites: edge with automatic HTTPS, Apache and NGINX profiles, PHP 8.1–8.5 (and 7.4 for legacy sites), static sites, domains, redirects, logs.
+- Apps: Node.js and Python process apps, workers, cron jobs, Docker Compose with rootless Podman.
+- Databases: MariaDB and PostgreSQL with phpMyAdmin and Adminer single sign-on.
+- App Catalog with WordPress and a few container apps; basic WordPress manager (install, update, magic login).
+- File manager, SFTP, SSH keys, web terminal.
+- Backups with restore (local disk and S3-compatible storage).
+- Monitoring basics (server and site metrics, email alerts), firewall and Guard basics.
+- DNS and email are not hosted yet: the panel shows the exact records to add at an external DNS or email provider.
+- Profile available: **Personal server**.
+- **Exit**: from a fresh VPS, a developer runs WordPress, a Laravel app, a Node.js app and a Compose app with HTTPS and nightly backups in under 15 minutes.
+
+**P2 · Shared hosting on one server (v0.2)**
+
+- Accounts, plans, quotas and full isolation (§7.3), with resource charts and limit notices.
+- Customer panel (hosting part), team members and roles.
+- Email: Postfix, Dovecot, Rspamd, Roundcube, deliverability tools.
+- Authoritative DNS (PowerDNS) with DNSSEC; FTP/FTPS and WebDAV.
+- WAF, malware scanning, first version of the security advisor.
+- **AI foundation**: provider adapters, settings, budgets, redaction, audit log; the admin **troubleshooting copilot** and **health advisor**, with read-only tools.
+- Profile available: **Personal shared**.
+- **Exit**: 200 test accounts on one 8-core server pass the noisy-neighbour tests; restoring any object works; email passes SPF, DKIM, DMARC and reverse DNS checks.
+
+**P3 · Commerce and support (v0.3 beta)**
+
+- Catalogue, one-page checkout with Apple Pay, Google Pay and passkey sign-up, subscriptions, proration.
+- Invoices with the ledger, credit and debit notes, numbering series, the EN 16931 model with Factur-X and UBL output.
+- Tax: EU VAT with VIES and OSS, UK VAT, Stripe Tax for the USA.
+- Gateways: Stripe, PayPal, bank transfer, manual payments.
+- Dunning, automatic suspension and unsuspension, termination.
+- Domains: registrar SDK with OpenSRS, Openprovider and CentralNic Reseller; TLD pricing; domain search with AI suggestions.
+- Support desk, knowledge base, status page, notifications and templates; AI ticket drafts and triage.
+- Profile available: **Commercial single server**.
+- **Exit**: pilot hosts (ideally one in the USA and two in Europe) sell, bill, collect, suspend and support customers on one server; order to live site in under 60 s; ledger property tests pass.
+
+**P4 · Migration and resellers (v0.4)**
+
+- `cpmove` import and the live WHM transfer tool with delta sync, package mapping and before-and-after site checks.
+- WHMCS importer with a dry run and payment-token carry-over.
+- Resellers v1: own customers, plans, branding, vanity nameservers.
+- **Exit**: 200 real cPanel accounts from volunteer hosts move with over 99% passing the automated comparison; one real WHMCS database (with permission) reconciles to the cent.
+
+**P5 · Cluster and live migration (v0.5)**
+
+- Joining nodes, roles, WireGuard mesh, edge nodes with floating IPs, access gateway, Dovecot proxy, database, mail, DNS and backup nodes.
+- Placement scheduler, rebalancer, node drain.
+- Live migration with automatic rollback; plan upgrades that move accounts.
+- Profile available: **Commercial shared**.
+- **Exit**: a 5-node test cluster with 2,000 accounts; 100 live migrations in a row with no failed requests under load; losing any non-control node loses no data.
+
+**P6 · DevOps (v0.6)**
+
+- Build runners, Git integrations (GitHub, GitLab, Gitea/Forgejo), zero-downtime deploys, rollbacks, preview environments with database cloning and pull-request comments.
+- Multi-tenant container hardening (quotas, registry policies), Valkey per account.
+- WordPress smart updates and staging.
+- **Exit**: a push to a branch produces a preview URL in under 2 minutes for reference Next.js, Laravel and Django apps, and merging removes it.
+
+**P7 · Hardening and 1.0**
+
+- External security audit (paid by donations or a grant) and fixes.
+- Scale and performance tests against the 1.0 targets in §11.4.
+- More gateways (GoCardless, Mollie, Authorize.net, Braintree) and registrars (Enom, Namecheap, Name.com, InterNetX, Realtime Register); affiliates.
+- Documentation, upgrade paths from every pre-release, LTS process, accessibility audit, the first 8 languages.
+- **Exit**: v1.0 with LTS support; 10 hosts in production.
+
+### 11.4 Cut or deferred until after 1.0
+
+- **Control plane high availability**: 1.0 ships a single control plane with continuous backups and a tested restore runbook. Hosting keeps running while it is down (§4.2).
+- **Plugin runtimes**: 1.0 supports plugins compiled into Innkeeper behind the public interfaces, plus remote apps over the API and webhooks. WebAssembly and out-of-process plugins, and the marketplace, come later.
+- **Separate server-rendered storefront**: until then, the storefront is a section of the main web app with pre-rendered product pages. The embeddable checkout stays in scope.
+- **Lower 1.0 scale targets**: 50 nodes and 10,000 accounts per control plane (instead of 200 and 50,000 in §4.7), raised after 1.0.
+- **Later**: Terraform provider, mobile apps, live chat, mailing lists, Plesk and DirectAdmin importers, VPS provisioning, Stripe Connect for resellers, multi-region clusters, real-time malware protection, price A/B tests.
+
+### 11.5 Funding
+
+- **Donations**: GitHub Sponsors and Open Collective (public spending), a small dismissible "support the project" link in the Admin console, sponsor tiers for hosting companies (logo in the README and on the website).
+- **Grants for open-source infrastructure**: NLnet's NGI Zero funds in Europe (check the current open calls); later, once the project is established, the Sovereign Tech Agency in Germany.
+- **First spending priorities**: test servers, the project domain, then the external security audit before 1.0.
+- **Commercial edition later**: the AGPL core, the Apache-2.0 plugin API and a CLA (§13) keep that option open. What goes into it (for example a hosted control plane, priority support or advanced cluster features) is decided later.
 
 ---
 
@@ -1008,38 +1079,51 @@ Assumes a core team of 8–10 people (see 11.3). With fewer people, phases stret
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| Scope is equal to three mature products built over 20+ years | Delays, burnout | Strict phase gates; Personal mode ships first to gather users; plugin SDK lets the community add gateways and registrars; parity matrix keeps priorities explicit |
-| Tenant isolation flaws | Security incidents | Spikes in Phase 0, external audit, kernel features instead of custom kernel modules, fuzzing of the cage, bug bounty |
+| Scope equals three mature products, with a team of two | Very long timeline, burnout | Milestones with exit criteria; personal-server release first to build a user base; explicit cuts (§11.4); plugin SDK and good docs to attract contributors |
+| Only one human (bus factor of one) | Project stalls if the owner is unavailable | Everything documented in the repository; public roadmap; invite co-maintainers once v0.2 has users |
+| Review becomes the bottleneck | Slow progress or unreviewed code | Small pull requests, high automated test coverage, CI on real servers, review checklists |
+| Tenant isolation flaws | Security incidents | Spikes in P0, kernel features instead of custom kernel modules, fuzzing of the cage, external audit before 1.0 |
 | Email deliverability problems on new installs | Unhappy hosts | Deliverability checks in setup, smart-host option, outbound IP pools, abuse detection |
-| Billing errors | Money and trust lost | Double-entry ledger, property tests, gateway sandboxes, reconciliation reports, read-only dry runs for imports |
+| Billing errors | Money and trust lost | Double-entry ledger, property tests, gateway sandboxes, reconciliation reports, dry runs for imports |
+| EU e-invoicing and US sales tax rules keep changing | Non-compliant invoices | EN 16931 model from day one, versioned tax tables, Stripe Tax for the USA, plugins for country platforms |
 | Live migration edge cases (write-heavy sites, huge mailboxes) | Downtime | Delta convergence checks, maximum hold time, scheduled fallback with a maintenance page, rollback |
-| Distribution matrix (several OS and component versions) | Test cost | One distribution per family first; packaged components behind provider interfaces; VM-based CI matrix |
 | AI misuse, cost or privacy issues | Incidents, bills | Off by default, approval for every action, budgets, redaction, evaluation set |
-| Adoption against free panels and cPanel inertia | Slow growth | One-click migration from cPanel and WHMCS, clear savings calculator, great docs, pilot programme with hosts |
-| Trademark conflict for the name | Rebrand cost | Run the trademark search listed in the brand kit before public launch |
+| Adoption against free panels and cPanel inertia | Slow growth | One-click migration from cPanel and WHMCS, savings calculator, pilot hosts in the USA and Europe |
+| Trademark conflict for the name | Rebrand cost | Deferred by the owner; revisit before a public launch or the commercial edition |
 
 ---
 
 ## 13. Decisions for the project owner
 
-1. **Licence.** Recommendation: **AGPL-3.0** for the server components (keeps hosted forks open) and **Apache-2.0** for SDKs, the plugin API and the design system (so commercial plugins and integrations are allowed).
-2. **Funding and business model.** For example: fully open source with paid support and a plugin marketplace, a hosted control plane service, or an open-core split. This affects which features (if any) are commercial.
-3. **Team and timeline.** The roadmap assumes 8–10 people for 18 months.
-4. **MVP operating systems.** Recommendation: Ubuntu 24.04 LTS and AlmaLinux 9 first.
-5. **Priority markets.** Which countries and currencies matter first decides the order of payment gateways, registrars, tax rules and translations.
-6. **Project domain** for the installer, docs and update repositories.
-7. **Trademark search** for the name and logo (Nice class 42), as the brand kit recommends.
+### 13.1 Decided
+
+| Decision | Answer | What it changes |
+|---|---|---|
+| Licence | **AGPL-3.0** for server components, **Apache-2.0** for SDKs, plugin API, API contracts and design system | `LICENSE` and `LICENSING.md` added; brand assets stay all rights reserved |
+| Funding | **Donations now, a commercial edition later** | §11.5; a CLA is needed before outside contributions |
+| Team | **The owner and Claude** | §11 reworked: about 2.5 years to 1.0, scope cuts in §11.4 |
+| First operating systems | **Ubuntu 24.04 LTS and AlmaLinux 9** | CI on both; SELinux policy module for AlmaLinux |
+| Priority markets | **USA and Europe** | Gateways (§7.17), tax and e-invoicing (§7.17), registrars (§7.18), languages and currencies (§7.25), compliance (§9) |
+| Project domain | **Not registered yet** | `<project-domain>` placeholder; GitHub Releases and Pages until then |
+| Trademark search | **Ignored for now** | Kept in the risk list (§12) |
+
+### 13.2 Still open
+
+1. **CLA**: which agreement and tool. Recommendation: Apache-style individual and corporate CLAs, collected automatically on pull requests with CLA Assistant. Needed before the first outside contribution.
+2. **Domain**: register one before the v0.1 alpha, because the installer URL and package repositories depend on it.
+3. **Test servers**: which cloud provider (any provider with Ubuntu 24.04 and AlmaLinux 9 images works; Hetzner is among the cheapest in Europe).
+4. **Pilot hosts** for v0.3: ideally one in the USA and two in Europe.
 
 ---
 
-## 14. First 30 days
+## 14. Next steps
 
-1. Decide the licence and add `LICENSE`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`.
-2. Write ADR-001 to ADR-008: language and repository layout, API contract, desired-state model, agent transport, isolation approach, edge, data stores, frontend stack.
-3. Scaffold the monorepo (§10.1) with CI, linting and a hello-world build of every binary and web app.
-4. Build the dev environment: a 1-node and a 3-node VM setup with one command.
-5. Spike 1: account slice, quotas and cage on Ubuntu 24.04 and AlmaLinux 9, with a noisy-neighbour benchmark.
-6. Spike 2: edge routing table, on-demand TLS and request holding with a 2-node live cutover demo.
-7. Spike 3: `cpmove` archive parser that produces an Innkeeper account spec.
-8. Design: tokens from the brand kit, core components, and prototypes of the setup wizard, Customer panel home and checkout.
-9. Publish the roadmap as GitHub milestones and issues for Phase 0 and Phase 1.
+| # | Step | Who |
+|---|---|---|
+| 1 | Set up GitHub Sponsors and/or Open Collective | Owner |
+| 2 | Rent two small test servers (Ubuntu 24.04, AlmaLinux 9) and register them as self-hosted GitHub Actions runners | Owner, with a setup script from Claude |
+| 3 | Draft ADR-001 to ADR-008 (language and layout, API contract, desired-state model, agent transport, isolation, edge, data stores, frontend) | Claude drafts, owner approves |
+| 4 | Scaffold the monorepo (§10.1): Go module, web workspace, CI, packaging, `CLAUDE.md`, `docs/STATUS.md`, licence headers, Apache-2.0 licence files | Claude |
+| 5 | Spikes: isolation on both OSs, edge routing with request holding, `cpmove` parser | Claude writes, CI and test servers run them |
+| 6 | Design tokens from the brand kit, core components, prototypes of the wizard, panel home and checkout | Claude, owner reviews |
+| 7 | GitHub milestones and issues for P0 and P1 | Claude, when asked |

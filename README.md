@@ -29,4 +29,8 @@ Innkeeper is an open-source web hosting platform that combines what WHM, cPanel 
 
 ## Licence
 
-To be decided (see [Decisions for the project owner](docs/02-development-plan.md#13-decisions-for-the-project-owner)).
+Server components are licensed under the [GNU AGPL v3.0](LICENSE). SDKs, the plugin API and the design system will be licensed under Apache 2.0. See [LICENSING.md](LICENSING.md) for details, including the contributor licence agreement planned before outside contributions are accepted.
+
+## Supporting the project
+
+Innkeeper is funded by donations. Sponsorship links will be added here soon.
