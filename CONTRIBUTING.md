@@ -12,15 +12,35 @@ Code contributions from outside the core team will be accepted once the Contribu
 
 ## Building from source
 
-You need Linux or macOS, Git, GNU Make, Go 1.21 or later (the pinned toolchain, Go 1.27.4, is downloaded automatically) and Node.js 22.18 or later with Corepack.
+You need:
+
+- Linux or macOS, Git and GNU Make;
+- Go 1.21 or later (the pinned toolchain, Go 1.27.4, is downloaded automatically) and a C compiler, which `sqlc` needs;
+- Node.js 22.18 or later with Corepack;
+- PostgreSQL 16, for the control plane and its tests.
+
+Create the development database once. Its user may create databases, because each test gets its own:
+
+```bash
+sudo -u postgres psql -c "CREATE ROLE innkeeper_dev LOGIN PASSWORD 'innkeeper_dev' CREATEDB"
+```
+
+```bash
+sudo -u postgres createdb --owner innkeeper_dev innkeeper_dev
+```
+
+Then build and test:
 
 ```bash
 make tools web-deps
+export INNKEEPER_TEST_DATABASE_URL='postgres://innkeeper_dev:innkeeper_dev@localhost:5432/innkeeper_dev?sslmode=disable'
 make lint test
 make build-webui
 ```
 
-The binaries are in `dist/linux_<arch>/`. To run the control plane and the web app with hot reload, use `make dev-core` in one terminal and `make dev-web` in another, then open http://localhost:5173.
+Without `INNKEEPER_TEST_DATABASE_URL`, the database tests are skipped (in CI they fail instead).
+
+The binaries are in `dist/linux_<arch>/`. To run the control plane and the web app with hot reload, use `make dev-core` in one terminal and `make dev-web` in another. On the first run, open the setup link that `make dev-core` logs (or get a new one with `make dev-setup-url`) to create your local administrator with a passkey. After that, open http://localhost:5173.
 
 ## Conventions
 

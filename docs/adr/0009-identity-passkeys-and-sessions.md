@@ -13,15 +13,17 @@ Plan §7.1 makes passkeys the main way to sign in, for admins, staff and custome
 2. **Passkeys with [go-webauthn](https://github.com/go-webauthn/webauthn)**:
    - the relying party ID is the host name of the panel's public URL (`--public-url`); the allowed origins are that URL plus any configured extra origins (used for local development);
    - discoverable credentials and user verification are required, so sign-in needs no user name and works with passkey autofill;
-   - attestation is not requested: any authenticator is accepted, and no device information is collected.
+   - attestation is not requested: any authenticator is accepted, and no device information is collected;
+   - if a passkey's signature counter goes backwards (a sign of a cloned key), sign-in is refused and audited.
 3. **Ceremony state** (the challenge between "begin" and "finish") is stored in PostgreSQL for 5 minutes, used once, then deleted. The number of open ceremonies is capped, so unauthenticated requests cannot fill the database.
 4. **Sessions** are server-side:
-   - the browser gets an opaque 256-bit random token in a cookie that is `HttpOnly` and `SameSite=Lax`; over HTTPS it is also `Secure` and named with the `__Host-` prefix;
+   - the browser gets an opaque 256-bit random token in a cookie that is `HttpOnly` and `SameSite=Lax`; over HTTPS it is also `Secure` and named `__Host-ik_session` (on plain-HTTP `localhost`, `ik_session`);
    - the database stores only the SHA-256 hash of the token;
    - a session ends after 12 hours without use or 7 days in total, or when the user signs out; every sign-in creates a new token.
-5. **Access rules live in the API contract.** A method option, `(innkeeper.options.v1.access)`, marks the few methods that anyone may call. Every other method requires a signed-in user. One Connect interceptor in the control plane enforces this, so a new method is protected unless it is explicitly made public. Roles and permissions will extend the same option when RBAC arrives.
+5. **Access rules live in the API contract.** A method option, `(innkeeper.options.v1.access)`, marks the few methods that anyone may call: the setup and sign-in methods, sign-out, and `SystemService.GetVersion` (so the CLI can check versions). Every other method requires a signed-in user. One Connect interceptor in the control plane enforces this, so a new method is protected unless it is explicitly made public. Roles and permissions will extend the same option when RBAC arrives.
 6. **First admin**:
-   - while no user exists, the control plane creates a one-time **setup token** (256 bits, stored hashed, valid for 24 hours) at every start, and logs the setup URL; `innkeeper-core setup-url` prints a fresh one;
+   - while no user exists, the control plane creates a one-time **setup token** (256 bits, stored hashed, valid for 24 hours) at every start, and logs the setup URL; `innkeeper-core setup-url` prints a fresh one; a new token cancels the unused ones;
+   - the token travels in the URL fragment (`/setup#token=…`), which browsers never send to a server or in a `Referer` header;
    - the setup methods work only with a valid token and only while no user exists; creating the first admin uses the token, and also creates the host organization with the admin as its owner, in one transaction.
 7. **Audit log**: an append-only table in which each event stores the SHA-256 hash of the previous one (a hash chain). A database trigger rejects updates, deletes and truncation, and a verification function finds the first broken link. Events are written in the same transaction as the change they describe.
 8. **Later, in their own changes**: TOTP and recovery codes as fallbacks, more than one passkey per user, the list of sessions and devices, step-up for sensitive actions, API tokens for the CLI and integrations, and per-IP rate limits.
