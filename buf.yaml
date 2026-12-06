@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+version: v2
+modules:
+  - path: api
+lint:
+  use:
+    - STANDARD
+breaking:
+  use:
+    - FILE

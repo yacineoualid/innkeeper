@@ -1,0 +1,42 @@
+{
+  "name": "@innkeeper/app",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Innkeeper web app: Admin console, Customer panel and storefront",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@bufbuild/protobuf": "2.17.0",
+    "@connectrpc/connect": "2.3.0",
+    "@connectrpc/connect-query": "2.3.1",
+    "@fontsource-variable/dm-sans": "5.3.1",
+    "@innkeeper/api": "workspace:*",
+    "@innkeeper/tokens": "workspace:*",
+    "@tanstack/react-query": "5.108.6",
+    "@tanstack/react-router": "1.171.0",
+    "lucide-react": "1.88.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.3.5",
+    "@tanstack/router-plugin": "1.170.1",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/jest-dom": "8.0.0",
+    "@testing-library/react": "16.3.3",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "jsdom": "31.0.1",
+    "tailwindcss": "4.3.5",
+    "vite": "8.4.1",
+    "vitest": "5.1.2"
+  }
+}

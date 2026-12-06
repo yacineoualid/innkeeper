@@ -1,0 +1,156 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+// Package core is the Innkeeper control plane: it serves the API and the web
+// app, and (in later milestones) runs the reconcilers that drive the nodes.
+package core
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"log/slog"
+	"net"
+	"net/http"
+	"net/netip"
+	"time"
+
+	"connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connecthttp"
+
+	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/system/v1/systemv1connect"
+)
+
+// DefaultListen is the address of the web UI and API listener (ADR-0004).
+const DefaultListen = "127.0.0.1:8443"
+
+// RPCPrefix is the path under which Connect services are served, for example
+// /rpc/innkeeper.system.v1.SystemService/GetVersion.
+const RPCPrefix = "/rpc"
+
+// Config configures the control plane.
+type Config struct {
+	// Listen is the host:port of the web UI and API listener.
+	Listen string
+	// TLSCertFile and TLSKeyFile enable HTTPS. Both or neither must be set.
+	// Without TLS the listener must be on a loopback address.
+	TLSCertFile string
+	TLSKeyFile  string
+	// WebAssets holds the built web app, or nil when the binary has none.
+	WebAssets fs.FS
+}
+
+// Server is the control plane's HTTP server.
+type Server struct {
+	cfg     Config
+	log     *slog.Logger
+	handler http.Handler
+}
+
+// New checks cfg and builds a Server.
+func New(cfg Config, log *slog.Logger) (*Server, error) {
+	if cfg.Listen == "" {
+		cfg.Listen = DefaultListen
+	}
+	if (cfg.TLSCertFile == "") != (cfg.TLSKeyFile == "") {
+		return nil, errors.New("set both the TLS certificate and the TLS key, or neither")
+	}
+	// Until authentication exists, every RPC is public: refuse plain HTTP
+	// anywhere but loopback.
+	if cfg.TLSCertFile == "" && !isLoopback(cfg.Listen) {
+		return nil, fmt.Errorf("listen address %q is not a loopback address: TLS is required", cfg.Listen)
+	}
+	return &Server{cfg: cfg, log: log, handler: newHandler(cfg, log)}, nil
+}
+
+// Handler returns the server's HTTP handler.
+func (s *Server) Handler() http.Handler { return s.handler }
+
+// Run listens on the configured address and serves until ctx is cancelled.
+func (s *Server) Run(ctx context.Context) error {
+	var lc net.ListenConfig
+	ln, err := lc.Listen(ctx, "tcp", s.cfg.Listen)
+	if err != nil {
+		return err
+	}
+	return s.Serve(ctx, ln)
+}
+
+// Serve serves on ln until ctx is cancelled, then shuts down gracefully.
+func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
+	var protocols http.Protocols
+	protocols.SetHTTP1(true)
+	tls := s.cfg.TLSCertFile != ""
+	if tls {
+		protocols.SetHTTP2(true)
+	} else {
+		// Agents and the CLI use HTTP/2 without TLS on loopback.
+		protocols.SetUnencryptedHTTP2(true)
+	}
+	srv := &http.Server{
+		Handler:           s.handler,
+		Protocols:         &protocols,
+		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       2 * time.Minute,
+		ErrorLog:          slog.NewLogLogger(s.log.Handler(), slog.LevelWarn),
+	}
+
+	scheme := "http"
+	if tls {
+		scheme = "https"
+	}
+	s.log.Info("control plane listening", "url", scheme+"://"+ln.Addr().String(), "web_app", s.cfg.WebAssets != nil)
+
+	errc := make(chan error, 1)
+	go func() {
+		if tls {
+			errc <- srv.ServeTLS(ln, s.cfg.TLSCertFile, s.cfg.TLSKeyFile)
+		} else {
+			errc <- srv.Serve(ln)
+		}
+	}()
+
+	select {
+	case err := <-errc:
+		return err
+	case <-ctx.Done():
+	}
+	s.log.Info("shutting down")
+	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
+	defer cancel()
+	err := srv.Shutdown(shutdownCtx)
+	if serveErr := <-errc; !errors.Is(serveErr, http.ErrServerClosed) {
+		err = errors.Join(err, serveErr)
+	}
+	return err
+}
+
+func newHandler(cfg Config, log *slog.Logger) http.Handler {
+	rpc := connect.NewServer()
+	systemv1connect.RegisterSystemServiceHandler(rpc, systemService{})
+	rpcMux := http.NewServeMux()
+	connecthttp.Mount(rpcMux, rpc)
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+		_, _ = w.Write([]byte("ok\n"))
+	})
+	mux.Handle(RPCPrefix+"/", http.StripPrefix(RPCPrefix, rpcMux))
+	mux.Handle("/", newWebHandler(cfg.WebAssets))
+
+	return securityHeaders(http.NewCrossOriginProtection().Handler(logRequests(log, mux)))
+}
+
+func isLoopback(hostport string) bool {
+	host, _, err := net.SplitHostPort(hostport)
+	if err != nil {
+		return false
+	}
+	if host == "localhost" {
+		return true
+	}
+	ip, err := netip.ParseAddr(host)
+	return err == nil && ip.IsLoopback()
+}

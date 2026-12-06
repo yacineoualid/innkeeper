@@ -1,0 +1,139 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Common development tasks. Run `make help` for the list.
+
+SHELL := /bin/bash
+.DEFAULT_GOAL := help
+
+# Go toolchain from go.mod; downloaded automatically if the local Go is older.
+export GOTOOLCHAIN := go1.27.4
+export CGO_ENABLED := 0
+
+MODULE  := github.com/yacineoualid/innkeeper
+VERSION ?= $(or $(shell git describe --tags --match 'v*' --dirty 2>/dev/null | sed 's/^v//'),0.0.0-dev)
+COMMIT  ?= $(shell git rev-parse HEAD 2>/dev/null)
+BUILD_TIME ?= $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
+LDFLAGS := -s -w \
+	-X $(MODULE)/internal/version.Version=$(VERSION) \
+	-X $(MODULE)/internal/version.Commit=$(COMMIT) \
+	-X $(MODULE)/internal/version.BuildTime=$(BUILD_TIME)
+
+ARCH    ?= $(shell go env GOARCH)
+DIST    := dist
+BIN_DIR := $(DIST)/linux_$(ARCH)
+TOOLS   := $(CURDIR)/.bin
+PNPM    ?= corepack pnpm
+export COREPACK_ENABLE_DOWNLOAD_PROMPT := 0
+
+# Pinned tool versions, installed into .bin/ by `make tools`.
+BUF_VERSION                  := v1.76.0
+PROTOC_GEN_GO_VERSION        := v1.36.12
+PROTOC_GEN_CONNECT_GO_VERSION := v2.0.2
+GOLANGCI_LINT_VERSION        := v2.15.0
+GOVULNCHECK_VERSION          := v1.10.0
+NFPM_VERSION                 := v2.49.0
+
+GEN_TOOLS := \
+	github.com/bufbuild/buf/cmd/buf@$(BUF_VERSION) \
+	google.golang.org/protobuf/cmd/protoc-gen-go@$(PROTOC_GEN_GO_VERSION) \
+	connectrpc.com/connect/v2/cmd/protoc-gen-connect-go@$(PROTOC_GEN_CONNECT_GO_VERSION)
+LINT_TOOLS := \
+	github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION) \
+	golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION)
+PKG_TOOLS := \
+	github.com/goreleaser/nfpm/v2/cmd/nfpm@$(NFPM_VERSION)
+
+install-tools = @mkdir -p $(TOOLS) && for t in $(1); do echo "go install $$t"; GOBIN=$(TOOLS) go install $$t || exit 1; done
+
+.PHONY: help
+help: ## Show this help
+	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  \033[1m%-16s\033[0m %s\n", $$1, $$2}'
+
+.PHONY: tools tools-gen tools-lint tools-pkg
+tools: tools-gen tools-lint tools-pkg ## Install all pinned Go tools into .bin/
+tools-gen: ## Install the code generators (buf and plugins)
+	$(call install-tools,$(GEN_TOOLS))
+tools-lint: ## Install golangci-lint and govulncheck
+	$(call install-tools,$(LINT_TOOLS))
+tools-pkg: ## Install nFPM
+	$(call install-tools,$(PKG_TOOLS))
+
+.PHONY: web-deps
+web-deps: ## Install the web dependencies
+	cd web && $(PNPM) install --frozen-lockfile
+
+.PHONY: generate
+generate: ## Regenerate API code (Go and TypeScript) and design token CSS
+	$(TOOLS)/buf generate
+	cd web && $(PNPM) tokens
+
+.PHONY: check-generated
+check-generated: generate ## Fail if generated files are out of date
+	@git diff --exit-code -- gen web/packages/api/src/gen web/packages/tokens || \
+		{ echo "Generated files are out of date: run 'make generate' and commit the result."; exit 1; }
+
+.PHONY: build
+build: ## Build the binaries without the web app into dist/linux_<arch>/
+	GOOS=linux GOARCH=$(ARCH) go build -trimpath -ldflags '$(LDFLAGS)' -o $(BIN_DIR)/ ./cmd/...
+
+.PHONY: web
+web: ## Build the web app into web/app/dist/
+	cd web && $(PNPM) build
+
+.PHONY: build-webui
+build-webui: web ## Build the binaries with the web app embedded
+	GOOS=linux GOARCH=$(ARCH) go build -tags webui -trimpath -ldflags '$(LDFLAGS)' -o $(BIN_DIR)/ ./cmd/...
+
+.PHONY: test
+test: test-go test-web ## Run all unit tests
+
+.PHONY: test-go
+test-go: ## Run the Go tests
+	go test ./...
+
+.PHONY: test-web
+test-web: ## Run the web tests
+	cd web && $(PNPM) test
+
+.PHONY: lint
+lint: ## Run all linters and format checks
+	$(TOOLS)/golangci-lint run ./...
+	$(TOOLS)/golangci-lint fmt --diff ./...
+	$(TOOLS)/buf lint
+	$(TOOLS)/buf format --diff --exit-code
+	cd web && $(PNPM) lint && $(PNPM) typecheck
+	scripts/check-spdx.sh
+
+.PHONY: fmt
+fmt: ## Format Go, Protobuf and web code
+	$(TOOLS)/golangci-lint fmt ./...
+	$(TOOLS)/buf format --write
+	cd web && $(PNPM) format
+
+.PHONY: vuln
+vuln: build ## Check the binaries for known vulnerabilities
+	@# Binary mode, because source mode cannot type-check Go 1.27 code yet
+	@# (govulncheck v1.10.0). Switch back to `govulncheck ./...` when it can.
+	@for b in $(BIN_DIR)/*; do echo "$$b"; $(TOOLS)/govulncheck -mode=binary $$b || exit 1; done
+
+.PHONY: package
+package: build-webui ## Build deb and rpm packages into dist/
+	@# nFPM expands VERSION and ARCH itself, but not variables in file paths.
+	@for pkg in innkeeper-agent innkeeper; do \
+		sed 's|$${BIN_DIR}|$(BIN_DIR)|g' packaging/nfpm/$$pkg.yaml > $(DIST)/$$pkg-$(ARCH).nfpm.yaml; \
+		for fmt in deb rpm; do \
+			VERSION=$(VERSION) ARCH=$(ARCH) $(TOOLS)/nfpm package \
+				--config $(DIST)/$$pkg-$(ARCH).nfpm.yaml --packager $$fmt --target $(DIST)/ || exit 1; \
+		done; \
+	done
+
+.PHONY: dev-core
+dev-core: ## Run the control plane on 127.0.0.1:8443 (API only)
+	go run ./cmd/innkeeper-core --log-level debug
+
+.PHONY: dev-web
+dev-web: ## Run the web app with hot reload (proxies the API to dev-core)
+	cd web && $(PNPM) dev
+
+.PHONY: clean
+clean: ## Remove build output
+	rm -rf $(DIST) web/app/dist

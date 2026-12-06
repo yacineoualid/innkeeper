@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# The node agent and CLI. Installed on every server, main or secondary.
+# Built by `make package`, which sets VERSION and ARCH and fills in BIN_DIR.
+name: innkeeper-agent
+arch: ${ARCH}
+platform: linux
+version: ${VERSION}
+version_schema: semver
+section: admin
+priority: optional
+maintainer: Innkeeper project
+vendor: Innkeeper project
+homepage: https://github.com/yacineoualid/innkeeper
+license: AGPL-3.0-only
+description: |
+  Innkeeper node agent and command-line tool.
+  innkeeperd applies the desired state sent by the Innkeeper control plane
+  (sites, accounts, mail, DNS, databases) and reports the node's status.
+depends:
+  - systemd
+contents:
+  - src: ${BIN_DIR}/innkeeperd
+    dst: /usr/bin/innkeeperd
+    file_info:
+      mode: 0755
+  - src: ${BIN_DIR}/ik
+    dst: /usr/bin/ik
+    file_info:
+      mode: 0755
+  - src: packaging/systemd/innkeeperd.service
+    dst: /usr/lib/systemd/system/innkeeperd.service
+    file_info:
+      mode: 0644
+  - src: LICENSE
+    dst: /usr/share/doc/innkeeper-agent/LICENSE
+    file_info:
+      mode: 0644
+scripts:
+  postinstall: packaging/scripts/innkeeperd-postinstall.sh
+  preremove: packaging/scripts/innkeeperd-preremove.sh

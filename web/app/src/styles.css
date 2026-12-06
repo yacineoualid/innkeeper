@@ -1,0 +1,19 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+@import "tailwindcss";
+@import "@innkeeper/tokens/tokens.css";
+@import "@innkeeper/tokens/theme.css";
+@import "@fontsource-variable/dm-sans";
+
+@layer base {
+  html {
+    background-color: var(--ik-canvas);
+    color: var(--ik-fg);
+    font-family: var(--ik-font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ik-focus);
+    outline-offset: 2px;
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "name": "@innkeeper/tokens",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Innkeeper design tokens: brand colours, scales and light and dark themes",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./tokens.css": "./tokens.css",
+    "./theme.css": "./theme.css"
+  },
+  "scripts": {
+    "generate": "node scripts/generate.ts",
+    "typecheck": "tsc -p .",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "vitest": "5.1.2"
+  }
+}

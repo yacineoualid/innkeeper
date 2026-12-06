@@ -1,0 +1,32 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.system.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// SystemService reports information about an Innkeeper installation.
+service SystemService {
+  // GetVersion returns the version of the control plane that answers the call.
+  rpc GetVersion(GetVersionRequest) returns (GetVersionResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+// GetVersionRequest has no fields.
+message GetVersionRequest {}
+
+// GetVersionResponse describes a build of Innkeeper.
+message GetVersionResponse {
+  // Semantic version, for example "0.1.0", or "dev" for local builds.
+  string version = 1;
+  // Git commit the build was made from, if known.
+  string commit = 2;
+  // Time of the build, if known.
+  google.protobuf.Timestamp build_time = 3;
+  // Go toolchain used for the build, for example "go1.27.4".
+  string go_version = 4;
+  // Operating system and architecture, for example "linux/amd64".
+  string platform = 5;
+}

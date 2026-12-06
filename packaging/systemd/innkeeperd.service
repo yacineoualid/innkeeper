@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+[Unit]
+Description=Innkeeper node agent
+Documentation=https://github.com/yacineoualid/innkeeper
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+# The agent configures the whole node (users, cgroups, services, firewall),
+# so it runs as root without a sandbox. It never listens on the network: it
+# dials out to the control plane (ADR-0004).
+ExecStart=/usr/bin/innkeeperd run --log-format json
+Restart=always
+RestartSec=5s
+StateDirectory=innkeeper/agent
+StateDirectoryMode=0700
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

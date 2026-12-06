@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { timestampDate } from "@bufbuild/protobuf/wkt";
+import { useQuery } from "@connectrpc/connect-query";
+import { SystemService } from "@innkeeper/api";
+import { createFileRoute } from "@tanstack/react-router";
+import { Card } from "../../components/AreaShell.tsx";
+
+export const Route = createFileRoute("/console/")({ component: Overview });
+
+function Overview() {
+  return (
+    <div className="flex flex-col gap-6">
+      <h1 className="text-2xl font-semibold">Overview</h1>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card title="Get started">
+          <p className="text-fg-muted">
+            Adding servers arrives later in milestone P0, sites and apps in P1, and hosting accounts
+            in P2. For now, this console shows the control plane it is connected to.
+          </p>
+        </Card>
+        <Card title="Control plane">
+          <VersionDetails />
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+function VersionDetails() {
+  const { data, error, isPending } = useQuery(SystemService.method.getVersion);
+  if (error) {
+    return (
+      <p className="text-danger-fg">
+        The control plane did not answer: {error.message}. Check that innkeeper-core is running.
+      </p>
+    );
+  }
+  if (isPending) return <p className="text-fg-muted">Loading…</p>;
+
+  const rows: [string, string][] = [
+    ["Version", data.version],
+    ["Commit", data.commit ? data.commit.slice(0, 12) : "unknown"],
+    ["Built", data.buildTime ? timestampDate(data.buildTime).toLocaleString() : "unknown"],
+    ["Go", data.goVersion],
+    ["Platform", data.platform],
+  ];
+  return (
+    <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1.5">
+      {rows.map(([term, value]) => (
+        <div key={term} className="contents">
+          <dt className="text-fg-muted">{term}</dt>
+          <dd className="font-mono">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}

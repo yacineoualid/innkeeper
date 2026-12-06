@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+[Unit]
+Description=Innkeeper control plane
+Documentation=https://github.com/yacineoualid/innkeeper
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+User=innkeeper
+Group=innkeeper
+ExecStart=/usr/bin/innkeeper-core --log-format json
+Restart=on-failure
+RestartSec=5s
+StateDirectory=innkeeper/core
+StateDirectoryMode=0700
+ConfigurationDirectory=innkeeper
+UMask=0077
+
+# Sandboxing: the control plane only needs the network and its own state.
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectProc=invisible
+ProcSubset=pid
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged
+# Fail filtered calls with an error instead of killing the process.
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target

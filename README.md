@@ -16,7 +16,7 @@ Innkeeper is an open-source web hosting platform that combines what WHM, cPanel 
 - **One panel per customer** for everything they buy and run, signed in with a passkey.
 - **AI assistance** for support replies, troubleshooting and server health, turned on when an admin adds a provider key.
 
-> **Status:** planning. Nothing is ready to install yet.
+> **Status:** foundations (milestone P0). The code skeleton builds and runs, but nothing is ready to install for real use yet. See [docs/STATUS.md](docs/STATUS.md).
 
 ## Documentation
 
@@ -25,11 +25,24 @@ Innkeeper is an open-source web hosting platform that combines what WHM, cPanel 
 | [Feature inventory](docs/01-feature-inventory-whm-cpanel-whmcs.md) | Every feature of WHM, cPanel and WHMCS that Innkeeper must match or replace |
 | [Development plan](docs/02-development-plan.md) | Vision, setup flow, architecture, technology choices, modules, UX, security, roadmap |
 | [Feature parity matrix](docs/03-feature-parity-matrix.md) | Each inventory group mapped to an Innkeeper module and roadmap phase |
+| [Architecture decisions](docs/adr/README.md) | The technical choices and why they were made |
+| [Status](docs/STATUS.md) | What is done and what comes next |
+| [Contributing](CONTRIBUTING.md) | Building from source, reporting issues, conventions |
 | [Brand kit](brand/README.md) | Logo files, colours, typography and usage rules |
+
+## Building from source
+
+```bash
+make tools web-deps
+make lint test
+make build-webui
+```
+
+Requirements and details are in [CONTRIBUTING.md](CONTRIBUTING.md#building-from-source).
 
 ## Licence
 
-Server components are licensed under the [GNU AGPL v3.0](LICENSE). SDKs, the plugin API and the design system will be licensed under Apache 2.0. See [LICENSING.md](LICENSING.md) for details, including the contributor licence agreement planned before outside contributions are accepted.
+Server components are licensed under the [GNU AGPL v3.0](LICENSE). The API contracts, the generated client code, the design system packages and, later, the SDKs and plugin API are licensed under Apache 2.0. See [LICENSING.md](LICENSING.md) for details, including the contributor licence agreement planned before outside contributions are accepted.
 
 ## Supporting the project
 

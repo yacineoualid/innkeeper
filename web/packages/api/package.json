@@ -1,0 +1,23 @@
+{
+  "name": "@innkeeper/api",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Typed Innkeeper API client for TypeScript, generated from the Protobuf contracts",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@bufbuild/protobuf": "2.17.0",
+    "@connectrpc/connect": "2.3.0",
+    "@connectrpc/connect-web": "2.3.0"
+  },
+  "devDependencies": {
+    "vitest": "5.1.2"
+  }
+}

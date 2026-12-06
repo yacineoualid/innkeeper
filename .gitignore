@@ -1,0 +1,19 @@
+# Pinned tool binaries installed by `make tools`
+/.bin/
+
+# Go build output
+/dist/
+*.test
+*.out
+coverage.*
+
+# Web
+node_modules/
+web/app/dist/
+*.tsbuildinfo
+
+# Editors and OS
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.DS_Store

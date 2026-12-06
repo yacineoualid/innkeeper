@@ -893,29 +893,31 @@ A **service switcher** at the top covers customers with several hosting accounts
 
 ```text
 innkeeper/
-├─ api/                 Protobuf contracts, generated OpenAPI
+├─ api/                 Protobuf contracts (Apache-2.0); generated OpenAPI later
+├─ gen/                 generated Go code, committed (Apache-2.0)
 ├─ cmd/
 │  ├─ innkeeper-core/   control plane
 │  ├─ innkeeperd/       node agent
-│  ├─ innkeeper-edge/   edge (Caddy-based)
-│  ├─ innkeeper-gateway/ SSH/SFTP/FTP access gateway
 │  ├─ ik/               CLI
-│  └─ ik-cage/          account cage launcher
-├─ internal/            Go packages by domain (identity, commerce, billing, hosting, orchestrator, ai, …)
+│  ├─ innkeeper-edge/   edge (Caddy-based), with its spike
+│  ├─ innkeeper-gateway/ SSH/SFTP/FTP access gateway, later
+│  └─ ik-cage/          account cage launcher, with its spike
+├─ internal/            Go packages by domain (core, agent, cli, identity, commerce, billing, hosting, orchestrator, ai, …)
 ├─ roles/               reconcilers and config templates per role (web, mail, dns, db, …)
 ├─ plugins/             first-party plugins (gateways, registrars, DNS providers, AI providers)
-├─ web/                 pnpm workspace
-│  ├─ apps/console/     admin console
-│  ├─ apps/panel/       customer panel
-│  ├─ apps/storefront/  storefront and checkout (SSR, after 1.0)
-│  └─ packages/         ui, tokens, api-client, icons, i18n
+├─ web/                 pnpm workspace (ADR-0008)
+│  ├─ app/              the web app: /console, /panel and /store areas; embedded in innkeeper-core
+│  └─ packages/         tokens and api now; ui, icons and i18n with the design system (Apache-2.0)
 ├─ catalog/             App Catalog manifests
-├─ packaging/           deb/rpm specs, systemd units, installer, repo tooling
+├─ packaging/           nFPM definitions, systemd units, installer, repo tooling
 ├─ deploy/dev/          development environments (single node and 3-node cluster in VMs)
 ├─ test/                integration and end-to-end suites
-├─ docs/                plans, ADRs, RFCs, documentation site
+├─ scripts/             repository checks (licence headers, …)
+├─ docs/                plans, ADRs, RFCs, status, documentation site
 └─ brand/               logo kit
 ```
+
+Folders and binaries are added when work on them starts (ADR-0001); the storefront stays a route area of the one web app until a server-rendered storefront is built after 1.0.
 
 ### 10.2 Practices
 

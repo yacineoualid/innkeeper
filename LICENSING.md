@@ -6,7 +6,7 @@ Innkeeper uses two licences.
 |---|---|---|
 | Server components: control plane, node agent, edge, gateway, CLI, web apps, role configurations, first-party plugins | **GNU Affero General Public License v3.0** ([LICENSE](LICENSE)) | Anyone who runs a modified Innkeeper as a service must share their changes |
 | SDKs, the plugin API, API contracts (`api/`) and the design system packages | **Apache License 2.0** (a `LICENSE` file in each of those folders) | Anyone, including commercial vendors, can build plugins, integrations and themes without the AGPL applying to their code |
-| Brand assets (`brand/`) | All rights reserved | The name and logo identify the official project; see the [brand kit](brand/README.md) for the usage rules |
+| Brand assets (`brand/`, and the copies in `web/app/public/` and `web/app/src/assets/`) | All rights reserved | The name and logo identify the official project; see the [brand kit](brand/README.md) for the usage rules |
 
 Each source file starts with an SPDX header, for example `// SPDX-License-Identifier: AGPL-3.0-only`.
 

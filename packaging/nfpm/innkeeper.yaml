@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# The control plane with the embedded web app. Installed on the main server,
+# which also runs the agent.
+# Built by `make package`, which sets VERSION and ARCH and fills in BIN_DIR.
+name: innkeeper
+arch: ${ARCH}
+platform: linux
+version: ${VERSION}
+version_schema: semver
+section: admin
+priority: optional
+maintainer: Innkeeper project
+vendor: Innkeeper project
+homepage: https://github.com/yacineoualid/innkeeper
+license: AGPL-3.0-only
+description: |
+  Innkeeper control plane: server administration, hosting panel and billing.
+  innkeeper-core serves the Admin console, the Customer panel, the storefront
+  and the API, and drives the node agents.
+# No exact version pin on the agent: the control plane supports agents one
+# minor version older (ADR-0004), so nodes can be upgraded one by one.
+depends:
+  - systemd
+  - innkeeper-agent
+contents:
+  - src: ${BIN_DIR}/innkeeper-core
+    dst: /usr/bin/innkeeper-core
+    file_info:
+      mode: 0755
+  - src: packaging/systemd/innkeeper-core.service
+    dst: /usr/lib/systemd/system/innkeeper-core.service
+    file_info:
+      mode: 0644
+  - src: packaging/sysusers/innkeeper.conf
+    dst: /usr/lib/sysusers.d/innkeeper.conf
+    file_info:
+      mode: 0644
+  - src: LICENSE
+    dst: /usr/share/doc/innkeeper/LICENSE
+    file_info:
+      mode: 0644
+scripts:
+  postinstall: packaging/scripts/innkeeper-core-postinstall.sh
+  preremove: packaging/scripts/innkeeper-core-preremove.sh
