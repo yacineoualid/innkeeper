@@ -17,6 +17,8 @@ const final = new Set([
   Code.PermissionDenied,
   Code.InvalidArgument,
   Code.NotFound,
+  Code.FailedPrecondition,
+  Code.AlreadyExists,
 ]);
 const queryClient = new QueryClient({
   defaultOptions: {

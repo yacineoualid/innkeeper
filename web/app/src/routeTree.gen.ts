@@ -11,9 +11,14 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ConsoleRouteRouteImport } from './routes/console/route'
+import { Route as InviteRouteImport } from './routes/invite'
+import { Route as RecoverRouteImport } from './routes/recover'
 import { Route as SetupRouteImport } from './routes/setup'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as ConsoleIndexRouteImport } from './routes/console/index'
+import { Route as ConsoleAccountRouteImport } from './routes/console/account'
+import { Route as ConsoleAuditRouteImport } from './routes/console/audit'
+import { Route as ConsoleStaffRouteImport } from './routes/console/staff'
 import { Route as PanelIndexRouteImport } from './routes/panel/index'
 import { Route as StoreIndexRouteImport } from './routes/store/index'
 
@@ -25,6 +30,16 @@ const IndexRoute = IndexRouteImport.update({
 const ConsoleRouteRoute = ConsoleRouteRouteImport.update({
   id: '/console',
   path: '/console',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InviteRoute = InviteRouteImport.update({
+  id: '/invite',
+  path: '/invite',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RecoverRoute = RecoverRouteImport.update({
+  id: '/recover',
+  path: '/recover',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SetupRoute = SetupRouteImport.update({
@@ -42,6 +57,21 @@ const ConsoleIndexRoute = ConsoleIndexRouteImport.update({
   path: '/',
   getParentRoute: () => ConsoleRouteRoute,
 } as any)
+const ConsoleAccountRoute = ConsoleAccountRouteImport.update({
+  id: '/account',
+  path: '/account',
+  getParentRoute: () => ConsoleRouteRoute,
+} as any)
+const ConsoleAuditRoute = ConsoleAuditRouteImport.update({
+  id: '/audit',
+  path: '/audit',
+  getParentRoute: () => ConsoleRouteRoute,
+} as any)
+const ConsoleStaffRoute = ConsoleStaffRouteImport.update({
+  id: '/staff',
+  path: '/staff',
+  getParentRoute: () => ConsoleRouteRoute,
+} as any)
 const PanelIndexRoute = PanelIndexRouteImport.update({
   id: '/panel/',
   path: '/panel/',
@@ -56,16 +86,26 @@ const StoreIndexRoute = StoreIndexRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/console': typeof ConsoleRouteRouteWithChildren
+  '/invite': typeof InviteRoute
+  '/recover': typeof RecoverRoute
   '/setup': typeof SetupRoute
   '/sign-in': typeof SignInRoute
+  '/console/account': typeof ConsoleAccountRoute
+  '/console/audit': typeof ConsoleAuditRoute
+  '/console/staff': typeof ConsoleStaffRoute
   '/console/': typeof ConsoleIndexRoute
   '/panel/': typeof PanelIndexRoute
   '/store/': typeof StoreIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/invite': typeof InviteRoute
+  '/recover': typeof RecoverRoute
   '/setup': typeof SetupRoute
   '/sign-in': typeof SignInRoute
+  '/console/account': typeof ConsoleAccountRoute
+  '/console/audit': typeof ConsoleAuditRoute
+  '/console/staff': typeof ConsoleStaffRoute
   '/console': typeof ConsoleIndexRoute
   '/panel': typeof PanelIndexRoute
   '/store': typeof StoreIndexRoute
@@ -74,8 +114,13 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/console': typeof ConsoleRouteRouteWithChildren
+  '/invite': typeof InviteRoute
+  '/recover': typeof RecoverRoute
   '/setup': typeof SetupRoute
   '/sign-in': typeof SignInRoute
+  '/console/account': typeof ConsoleAccountRoute
+  '/console/audit': typeof ConsoleAuditRoute
+  '/console/staff': typeof ConsoleStaffRoute
   '/console/': typeof ConsoleIndexRoute
   '/panel/': typeof PanelIndexRoute
   '/store/': typeof StoreIndexRoute
@@ -85,19 +130,40 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/console'
+    | '/invite'
+    | '/recover'
     | '/setup'
     | '/sign-in'
+    | '/console/account'
+    | '/console/audit'
+    | '/console/staff'
     | '/console/'
     | '/panel/'
     | '/store/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/setup' | '/sign-in' | '/console' | '/panel' | '/store'
+  to:
+    | '/'
+    | '/invite'
+    | '/recover'
+    | '/setup'
+    | '/sign-in'
+    | '/console/account'
+    | '/console/audit'
+    | '/console/staff'
+    | '/console'
+    | '/panel'
+    | '/store'
   id:
     | '__root__'
     | '/'
     | '/console'
+    | '/invite'
+    | '/recover'
     | '/setup'
     | '/sign-in'
+    | '/console/account'
+    | '/console/audit'
+    | '/console/staff'
     | '/console/'
     | '/panel/'
     | '/store/'
@@ -106,6 +172,8 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ConsoleRouteRoute: typeof ConsoleRouteRouteWithChildren
+  InviteRoute: typeof InviteRoute
+  RecoverRoute: typeof RecoverRoute
   SetupRoute: typeof SetupRoute
   SignInRoute: typeof SignInRoute
   PanelIndexRoute: typeof PanelIndexRoute
@@ -126,6 +194,20 @@ declare module '@tanstack/react-router' {
       path: '/console'
       fullPath: '/console'
       preLoaderRoute: typeof ConsoleRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/invite': {
+      id: '/invite'
+      path: '/invite'
+      fullPath: '/invite'
+      preLoaderRoute: typeof InviteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/recover': {
+      id: '/recover'
+      path: '/recover'
+      fullPath: '/recover'
+      preLoaderRoute: typeof RecoverRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/setup': {
@@ -149,6 +231,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConsoleIndexRouteImport
       parentRoute: typeof ConsoleRouteRoute
     }
+    '/console/account': {
+      id: '/console/account'
+      path: '/account'
+      fullPath: '/console/account'
+      preLoaderRoute: typeof ConsoleAccountRouteImport
+      parentRoute: typeof ConsoleRouteRoute
+    }
+    '/console/audit': {
+      id: '/console/audit'
+      path: '/audit'
+      fullPath: '/console/audit'
+      preLoaderRoute: typeof ConsoleAuditRouteImport
+      parentRoute: typeof ConsoleRouteRoute
+    }
+    '/console/staff': {
+      id: '/console/staff'
+      path: '/staff'
+      fullPath: '/console/staff'
+      preLoaderRoute: typeof ConsoleStaffRouteImport
+      parentRoute: typeof ConsoleRouteRoute
+    }
     '/panel/': {
       id: '/panel/'
       path: '/panel'
@@ -167,10 +270,16 @@ declare module '@tanstack/react-router' {
 }
 
 interface ConsoleRouteRouteChildren {
+  ConsoleAccountRoute: typeof ConsoleAccountRoute
+  ConsoleAuditRoute: typeof ConsoleAuditRoute
+  ConsoleStaffRoute: typeof ConsoleStaffRoute
   ConsoleIndexRoute: typeof ConsoleIndexRoute
 }
 
 const ConsoleRouteRouteChildren: ConsoleRouteRouteChildren = {
+  ConsoleAccountRoute: ConsoleAccountRoute,
+  ConsoleAuditRoute: ConsoleAuditRoute,
+  ConsoleStaffRoute: ConsoleStaffRoute,
   ConsoleIndexRoute: ConsoleIndexRoute,
 }
 
@@ -181,6 +290,8 @@ const ConsoleRouteRouteWithChildren = ConsoleRouteRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ConsoleRouteRoute: ConsoleRouteRouteWithChildren,
+  InviteRoute: InviteRoute,
+  RecoverRoute: RecoverRoute,
   SetupRoute: SetupRoute,
   SignInRoute: SignInRoute,
   PanelIndexRoute: PanelIndexRoute,

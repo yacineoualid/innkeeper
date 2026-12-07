@@ -1,29 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { useQuery } from "@connectrpc/connect-query";
-import { AuthService } from "@innkeeper/api";
 import { createFileRoute, Outlet, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
-import { AreaShell, type NavItem } from "../../components/AreaShell.tsx";
+import { AreaShell } from "../../components/AreaShell.tsx";
 import { Notice } from "../../components/Form.tsx";
+import { StepUpProvider } from "../../components/StepUp.tsx";
 import { UserMenu } from "../../components/UserMenu.tsx";
 import { errorMessage, isUnauthenticated } from "../../lib/errors.ts";
+import { consoleNav } from "../../lib/nav.ts";
+import { useCurrentUser } from "../../lib/session.ts";
 
 export const Route = createFileRoute("/console")({ component: ConsoleLayout });
 
-const nav: NavItem[] = [
-  { label: "Overview", to: "/console" },
-  { label: "Servers", milestone: "P0" },
-  { label: "Sites and apps", milestone: "P1" },
-  { label: "Hosting accounts", milestone: "P2" },
-  { label: "Customers and billing", milestone: "P3" },
-  { label: "Support", milestone: "P3" },
-  { label: "Settings", milestone: "P0" },
-];
-
 /** The Admin console frame. Only signed-in users see it. */
 function ConsoleLayout() {
-  const { data, error, isPending } = useQuery(AuthService.method.getCurrentUser);
+  const { data, error, isPending } = useCurrentUser();
   const navigate = useNavigate();
   const signedOut = isUnauthenticated(error);
 
@@ -52,8 +43,14 @@ function ConsoleLayout() {
     );
   }
   return (
-    <AreaShell area="Admin console" nav={nav} account={<UserMenu user={data.user} />}>
-      <Outlet />
-    </AreaShell>
+    <StepUpProvider>
+      <AreaShell
+        area="Admin console"
+        nav={consoleNav(data)}
+        account={<UserMenu user={data.user} />}
+      >
+        <Outlet />
+      </AreaShell>
+    </StepUpProvider>
   );
 }

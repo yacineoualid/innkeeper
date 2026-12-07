@@ -4,7 +4,7 @@ import { createClient } from "@connectrpc/connect";
 import { useTransport } from "@connectrpc/connect-query";
 import { AuthService, type User } from "@innkeeper/api";
 import { useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { LogOut } from "lucide-react";
 import { useState } from "react";
 
@@ -29,10 +29,14 @@ export function UserMenu({ user }: { user: User }) {
 
   return (
     <div className="flex items-center gap-3">
-      <span className="hidden text-right text-sm leading-tight sm:block">
+      <Link
+        to="/console/account"
+        title="Your account"
+        className="hidden rounded-md px-1 text-right text-sm leading-tight hover:bg-canvas sm:block"
+      >
         <span className="block font-medium">{user.name}</span>
         <span className="block text-xs text-fg-muted">{user.email}</span>
-      </span>
+      </Link>
       <button
         type="button"
         onClick={signOut}

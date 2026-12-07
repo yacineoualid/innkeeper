@@ -73,3 +73,65 @@ export function Notice({
     </div>
   );
 }
+
+const buttonStyles = {
+  primary: "bg-primary text-on-primary hover:bg-primary-hover",
+  secondary: "border border-line-strong bg-surface text-fg hover:bg-canvas",
+  danger: "bg-danger text-on-danger hover:bg-danger-hover",
+};
+
+/** A button that is not a form's main action. */
+export function Button({
+  variant = "secondary",
+  busy,
+  disabled,
+  children,
+  ...button
+}: {
+  variant?: keyof typeof buttonStyles;
+  busy?: boolean;
+  children: ReactNode;
+} & ComponentProps<"button">) {
+  return (
+    <button
+      type="button"
+      {...button}
+      disabled={busy || disabled}
+      aria-busy={busy || undefined}
+      className={`inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-60 ${buttonStyles[variant]}`}
+    >
+      {busy && <LoaderCircle aria-hidden size={14} className="animate-spin" />}
+      {children}
+    </button>
+  );
+}
+
+/** A labelled drop-down list. */
+export function SelectField({
+  label,
+  hint,
+  children,
+  ...select
+}: { label: string; hint?: string; children: ReactNode } & ComponentProps<"select">) {
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="text-sm font-medium">
+        {label}
+      </label>
+      <select
+        id={id}
+        aria-describedby={hint ? `${id}-hint` : undefined}
+        className="rounded-md border border-line-strong bg-surface px-3 py-2 text-fg outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-60"
+        {...select}
+      >
+        {children}
+      </select>
+      {hint && (
+        <p id={`${id}-hint`} className="text-xs text-fg-muted">
+          {hint}
+        </p>
+      )}
+    </div>
+  );
+}
