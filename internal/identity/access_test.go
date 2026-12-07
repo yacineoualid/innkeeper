@@ -281,6 +281,43 @@ func TestPasskeyManagement(t *testing.T) {
 	h.logged(t, audit.ActionPasskeyAdded, audit.ActionPasskeyRemoved)
 }
 
+func TestPasskeyLimits(t *testing.T) {
+	h := newHarness(t)
+	b := h.browser()
+	first := h.createFirstAdmin(b)
+
+	// The browser is told which passkeys the account has, so one device
+	// does not register twice; the server refuses a repeat too.
+	res, err := b.account.BeginAddPasskey(bg, &identityv1.BeginAddPasskeyRequest{})
+	if err != nil {
+		t.Fatalf("BeginAddPasskey: %v", err)
+	}
+	opts, err := virtualwebauthn.ParseAttestationOptions(res.GetCreationOptionsJson())
+	if err != nil {
+		t.Fatalf("parse creation options: %v", err)
+	}
+	existing := b.passkeys(t)[0].GetId()
+	if !slices.Equal(opts.ExcludeCredentials, []string{existing}) {
+		t.Errorf("excluded credentials = %v, want [%s]", opts.ExcludeCredentials, existing)
+	}
+	_, err = b.account.FinishAddPasskey(bg, &identityv1.FinishAddPasskeyRequest{
+		CeremonyId: res.GetCeremonyId(), CredentialJson: first.register(panel, opts),
+	})
+	wantCode(t, "register the same passkey again", err, connect.CodeAlreadyExists)
+
+	// At most MaxPasskeys per person.
+	for i := 1; i < identity.MaxPasskeys; i++ {
+		if _, _, err := b.addPasskey(t, ""); err != nil {
+			t.Fatalf("add passkey %d: %v", i+1, err)
+		}
+	}
+	_, _, err = b.addPasskey(t, "")
+	wantCode(t, "one passkey too many", err, connect.CodeResourceExhausted)
+	if n := len(b.passkeys(t)); n != identity.MaxPasskeys {
+		t.Errorf("%d passkeys, want %d", n, identity.MaxPasskeys)
+	}
+}
+
 func TestPasskeyCeremonyKinds(t *testing.T) {
 	h := newHarness(t)
 	b := h.browser()
