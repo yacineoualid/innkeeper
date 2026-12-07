@@ -68,6 +68,11 @@ You are now signed in to the Admin console. Your account owns the host organisat
 - **Sign out** is at the top right of the Admin console.
 - A session ends after 12 hours without use, or 7 days after sign-in.
 
+## Next steps
+
+- Add a second passkey on another device under **Your account**, so losing one device does not lock you out.
+- Invite the rest of your team, and a second owner. See [Staff, roles and account security](staff-and-roles.md), which also explains how to recover an account.
+
 ## If something goes wrong
 
 | Message | What to do |
@@ -78,4 +83,4 @@ You are now signed in to the Admin console. Your account owns the host organisat
 | "This passkey may have been copied, so it was refused" | The key's signature counter went backwards, which can mean a cloned key. Contact the other administrators; the event is in the audit log. |
 | The control plane does not start | Check the log with `journalctl -u innkeeper-core`. It must reach PostgreSQL, and `INNKEEPER_PUBLIC_URL` must be an HTTPS host name or `localhost`. |
 
-Every setup, sign-in, failed sign-in and sign-out is recorded in the audit log.
+Every setup, sign-in, failed sign-in and sign-out is recorded in the audit log, which owners can read under **Audit log**.
