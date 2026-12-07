@@ -24,6 +24,7 @@ var (
 		"an account with this email address already exists; sign in to accept the invitation")
 	errInvitationForOther = connect.NewError(connect.CodePermissionDenied,
 		"this invitation is for another email address; sign in with the invited account")
+	errAlreadyStaff = connect.NewError(connect.CodeAlreadyExists, "you are already on the staff")
 )
 
 // invitationHandler implements innkeeper.identity.v1.InvitationService.
@@ -214,7 +215,7 @@ func (h invitationHandler) AcceptInvitation(ctx context.Context, req *identityv1
 			return errInvitationForOther
 		}
 		if _, err := q.GetMember(ctx, db.GetMemberParams{OrganizationID: open.OrganizationID, UserID: p.UserID}); err == nil {
-			return connect.NewError(connect.CodeAlreadyExists, "you are already a member of "+open.OrganizationName)
+			return errAlreadyStaff
 		} else if !store.IsNotFound(err) {
 			return err
 		}
