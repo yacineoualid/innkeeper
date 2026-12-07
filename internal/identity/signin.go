@@ -15,7 +15,6 @@ import (
 
 	identityv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/identity/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
-	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -148,11 +147,15 @@ func (h authHandler) SignOut(ctx context.Context, _ *identityv1.SignOutRequest) 
 }
 
 func (h authHandler) GetCurrentUser(ctx context.Context, _ *identityv1.GetCurrentUserRequest) (*identityv1.GetCurrentUserResponse, error) {
-	p, ok := auth.PrincipalFrom(ctx)
-	if !ok { // the interceptor already refuses this; do not rely on it alone
-		return nil, connect.NewError(connect.CodeUnauthenticated, "sign in to continue")
+	p, err := principal(ctx)
+	if err != nil {
+		return nil, err
 	}
-	return &identityv1.GetCurrentUserResponse{User: userMessage(p.UserID.String(), p.Email, p.Name)}, nil
+	return &identityv1.GetCurrentUserResponse{
+		User:        userMessage(p.UserID.String(), p.Email, p.Name),
+		Role:        p.Role,
+		Permissions: p.Permissions(),
+	}, nil
 }
 
 // credentials loads the passkeys of u.

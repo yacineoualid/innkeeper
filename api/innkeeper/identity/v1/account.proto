@@ -1,0 +1,161 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.identity.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+
+// AccountService manages the signed-in user's own passkeys and sessions.
+service AccountService {
+  // ListPasskeys returns the caller's passkeys, oldest first.
+  rpc ListPasskeys(ListPasskeysRequest) returns (ListPasskeysResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.access) = ACCESS_SIGNED_IN;
+  }
+  // BeginAddPasskey starts the registration of another passkey.
+  rpc BeginAddPasskey(BeginAddPasskeyRequest) returns (BeginAddPasskeyResponse) {
+    option (innkeeper.options.v1.access) = ACCESS_SIGNED_IN;
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // FinishAddPasskey checks the new passkey and stores it.
+  rpc FinishAddPasskey(FinishAddPasskeyRequest) returns (FinishAddPasskeyResponse) {
+    option (innkeeper.options.v1.access) = ACCESS_SIGNED_IN;
+  }
+  // RenamePasskey changes the name shown for a passkey.
+  rpc RenamePasskey(RenamePasskeyRequest) returns (RenamePasskeyResponse) {
+    option (innkeeper.options.v1.access) = ACCESS_SIGNED_IN;
+  }
+  // DeletePasskey removes a passkey. The last one cannot be removed.
+  rpc DeletePasskey(DeletePasskeyRequest) returns (DeletePasskeyResponse) {
+    option (innkeeper.options.v1.access) = ACCESS_SIGNED_IN;
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // ListSessions returns the caller's active sessions, most recently used
+  // first.
+  rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.access) = ACCESS_SIGNED_IN;
+  }
+  // RevokeSession ends one of the caller's other sessions. To end the
+  // current one, use AuthService.SignOut.
+  rpc RevokeSession(RevokeSessionRequest) returns (RevokeSessionResponse) {
+    option (innkeeper.options.v1.access) = ACCESS_SIGNED_IN;
+  }
+  // RevokeOtherSessions ends every session of the caller except the current
+  // one.
+  rpc RevokeOtherSessions(RevokeOtherSessionsRequest) returns (RevokeOtherSessionsResponse) {
+    option (innkeeper.options.v1.access) = ACCESS_SIGNED_IN;
+  }
+}
+
+// Passkey is a passkey registered for the caller.
+message Passkey {
+  // The WebAuthn credential ID, base64url-encoded without padding.
+  string id = 1;
+  // A name chosen by the user, such as "Work laptop"; may be empty.
+  string name = 2;
+  google.protobuf.Timestamp created_at = 3;
+  // Unset if the passkey was never used to sign in.
+  google.protobuf.Timestamp last_used_at = 4;
+}
+
+// ListPasskeysRequest has no fields.
+message ListPasskeysRequest {}
+
+// ListPasskeysResponse lists the caller's passkeys.
+message ListPasskeysResponse {
+  repeated Passkey passkeys = 1;
+}
+
+// BeginAddPasskeyRequest has no fields.
+message BeginAddPasskeyRequest {}
+
+// BeginAddPasskeyResponse holds what the browser needs to create a passkey.
+message BeginAddPasskeyResponse {
+  // Identifies this attempt; pass it to FinishAddPasskey.
+  string ceremony_id = 1;
+  // PublicKeyCredentialCreationOptions in their WebAuthn JSON form. They
+  // exclude the caller's existing passkeys.
+  string creation_options_json = 2;
+}
+
+// FinishAddPasskeyRequest carries the new passkey.
+message FinishAddPasskeyRequest {
+  // The ceremony_id from BeginAddPasskey.
+  string ceremony_id = 1;
+  // The PublicKeyCredential returned by the browser, in its WebAuthn JSON
+  // form (RegistrationResponseJSON).
+  string credential_json = 2;
+  // A name for the passkey, up to 100 characters; may be empty.
+  string name = 3;
+}
+
+// FinishAddPasskeyResponse describes the new passkey.
+message FinishAddPasskeyResponse {
+  Passkey passkey = 1;
+}
+
+// RenamePasskeyRequest names a passkey.
+message RenamePasskeyRequest {
+  // The passkey's ID.
+  string id = 1;
+  // The new name, up to 100 characters; may be empty.
+  string name = 2;
+}
+
+// RenamePasskeyResponse has no fields.
+message RenamePasskeyResponse {}
+
+// DeletePasskeyRequest names the passkey to remove.
+message DeletePasskeyRequest {
+  // The passkey's ID.
+  string id = 1;
+}
+
+// DeletePasskeyResponse has no fields.
+message DeletePasskeyResponse {}
+
+// Session is a signed-in browser or device.
+message Session {
+  // Unique ID (a UUID).
+  string id = 1;
+  // When the user signed in.
+  google.protobuf.Timestamp created_at = 2;
+  // When the session was last used, to the minute.
+  google.protobuf.Timestamp last_seen_at = 3;
+  // When the session ends at the latest.
+  google.protobuf.Timestamp expires_at = 4;
+  // The browser's User-Agent header at sign-in.
+  string user_agent = 5;
+  // The IP address at sign-in; empty if unknown.
+  string ip_address = 6;
+  // Whether this is the session making the call.
+  bool current = 7;
+}
+
+// ListSessionsRequest has no fields.
+message ListSessionsRequest {}
+
+// ListSessionsResponse lists the caller's active sessions.
+message ListSessionsResponse {
+  repeated Session sessions = 1;
+}
+
+// RevokeSessionRequest names the session to end.
+message RevokeSessionRequest {
+  // The session's ID.
+  string id = 1;
+}
+
+// RevokeSessionResponse has no fields.
+message RevokeSessionResponse {}
+
+// RevokeOtherSessionsRequest has no fields.
+message RevokeOtherSessionsRequest {}
+
+// RevokeOtherSessionsResponse says how many sessions ended.
+message RevokeOtherSessionsResponse {
+  int64 revoked = 1;
+}

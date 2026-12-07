@@ -1,0 +1,205 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package identity
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"strconv"
+
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	identityv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/identity/v1"
+	"github.com/yacineoualid/innkeeper/internal/audit"
+	"github.com/yacineoualid/innkeeper/internal/store"
+	"github.com/yacineoualid/innkeeper/internal/store/db"
+)
+
+var (
+	// ErrUnknownAccount means that no account has the given email address.
+	ErrUnknownAccount = errors.New("no account has this email address")
+	// ErrAccountDisabled means that the account cannot sign in.
+	ErrAccountDisabled = errors.New("this account is disabled")
+
+	errBadRecovery = errBadLink("recovery")
+)
+
+// IssueRecoveryURL creates a recovery link for the account with the given
+// email address, replacing any unused one (ADR-0010). Only the server's
+// administrator can call it, through `innkeeper-core recovery-url`.
+func (s *Service) IssueRecoveryURL(ctx context.Context, email string) (string, error) {
+	q := s.store.Queries()
+	u, err := q.GetUserByEmail(ctx, email)
+	if store.IsNotFound(err) {
+		return "", ErrUnknownAccount
+	}
+	if err != nil {
+		return "", err
+	}
+	if u.DisabledAt != nil {
+		return "", ErrAccountDisabled
+	}
+	token, hash := newToken()
+	now := s.now()
+	expires := now.Add(RecoveryTokenTTL)
+	err = s.store.Tx(ctx, func(q *db.Queries) error {
+		if err := q.DeleteUnusedRecoveryTokens(ctx, u.ID); err != nil {
+			return err
+		}
+		if err := q.InsertRecoveryToken(ctx, db.InsertRecoveryTokenParams{
+			TokenHash: hash, UserID: u.ID, Now: now, ExpiresAt: expires,
+		}); err != nil {
+			return err
+		}
+		_, err := audit.Append(ctx, q, now, audit.Event{
+			Action:     audit.ActionRecoveryLinkIssued,
+			TargetType: "user",
+			TargetID:   u.ID.String(),
+			Details: map[string]string{
+				"by":         "server command",
+				"expires_at": expires.UTC().Format("2006-01-02T15:04:05Z"),
+			},
+		})
+		return err
+	})
+	if err != nil {
+		return "", err
+	}
+	return s.publicURL.String() + "/recover#token=" + token, nil
+}
+
+// recoveryHandler implements innkeeper.identity.v1.RecoveryService.
+type recoveryHandler struct{ s *Service }
+
+// validRecovery returns the account that a valid, unused token belongs to.
+func (s *Service) validRecovery(ctx context.Context, token string) (db.GetValidRecoveryTokenRow, []byte, error) {
+	hash, ok := hashToken(token)
+	if !ok {
+		return db.GetValidRecoveryTokenRow{}, nil, errBadRecovery
+	}
+	r, err := s.store.Queries().GetValidRecoveryToken(ctx, db.GetValidRecoveryTokenParams{TokenHash: hash, Now: s.now()})
+	if store.IsNotFound(err) {
+		return r, nil, errBadRecovery
+	}
+	return r, hash, err
+}
+
+func (h recoveryHandler) GetRecovery(ctx context.Context, req *identityv1.GetRecoveryRequest) (*identityv1.GetRecoveryResponse, error) {
+	r, _, err := h.s.validRecovery(ctx, req.GetToken())
+	if err != nil {
+		return nil, h.s.internal(ctx, "read recovery token", err)
+	}
+	return &identityv1.GetRecoveryResponse{Email: r.Email, Name: r.Name, ExpiresAt: timestamppb.New(r.ExpiresAt)}, nil
+}
+
+func (h recoveryHandler) BeginRecovery(ctx context.Context, req *identityv1.BeginRecoveryRequest) (*identityv1.BeginRecoveryResponse, error) {
+	s := h.s
+	r, hash, err := s.validRecovery(ctx, req.GetToken())
+	if err != nil {
+		return nil, s.internal(ctx, "read recovery token", err)
+	}
+	user, _, err := s.loadUser(ctx, s.store.Queries(), r.UserID)
+	if err != nil {
+		return nil, s.internal(ctx, "load user", err)
+	}
+	id, options, err := s.beginRegistration(ctx, user, db.InsertCeremonyParams{
+		Kind: kindRecovery, UserID: &r.UserID, TokenHash: hash,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &identityv1.BeginRecoveryResponse{CeremonyId: id, CreationOptionsJson: options}, nil
+}
+
+func (h recoveryHandler) FinishRecovery(ctx context.Context, req *identityv1.FinishRecoveryRequest) (*identityv1.FinishRecoveryResponse, error) {
+	s := h.s
+	if err := checkCredentialJSON(req.GetCredentialJson()); err != nil {
+		return nil, err
+	}
+	parsed, err := parseCreation(req.GetCredentialJson())
+	if err != nil {
+		return nil, err
+	}
+	c, session, err := s.takeCeremony(ctx, req.GetCeremonyId(), kindRecovery)
+	if err != nil {
+		return nil, err
+	}
+	if c.UserID == nil {
+		return nil, errBadRecovery
+	}
+	userID := *c.UserID
+	user, _, err := s.loadUser(ctx, s.store.Queries(), userID)
+	if err != nil {
+		return nil, s.internal(ctx, "load user", err)
+	}
+	credential, stored, err := s.finishRegistration(ctx, user, session, parsed)
+	if err != nil {
+		return nil, err
+	}
+
+	now := s.now()
+	from := callerOf(ctx)
+	var (
+		recovered db.User
+		cookie    *http.Cookie
+	)
+	err = s.store.Tx(ctx, func(q *db.Queries) error {
+		owner, err := q.UseRecoveryToken(ctx, db.UseRecoveryTokenParams{Now: now, TokenHash: c.TokenHash})
+		if store.IsNotFound(err) || (err == nil && owner != userID) {
+			return errBadRecovery
+		}
+		if err != nil {
+			return err
+		}
+		if err := q.LockUser(ctx, userID); err != nil {
+			return err
+		}
+		if recovered, err = q.GetUser(ctx, userID); err != nil {
+			return err
+		}
+		if recovered.DisabledAt != nil {
+			return errBadRecovery
+		}
+		if _, err := q.InsertPasskey(ctx, db.InsertPasskeyParams{
+			ID: credential.ID, UserID: userID, Credential: stored, Now: now,
+		}); err != nil {
+			return err
+		}
+		ended, err := q.RevokeAllSessions(ctx, db.RevokeAllSessionsParams{Now: now, UserID: userID})
+		if err != nil {
+			return err
+		}
+		if _, err := audit.Append(ctx, q, now, audit.Event{
+			Action:      audit.ActionRecoveryCompleted,
+			ActorUserID: &userID,
+			ActorIP:     from.ip,
+			TargetType:  "user",
+			TargetID:    userID.String(),
+			Details: map[string]string{
+				"passkey_id":     passkeyID(credential.ID),
+				"sessions_ended": strconv.FormatInt(ended, 10),
+			},
+		}); err != nil {
+			return err
+		}
+		if cookie, err = s.startSession(ctx, q, userID, now, from); err != nil {
+			return err
+		}
+		_, err = audit.Append(ctx, q, now, audit.Event{
+			Action:      audit.ActionSignIn,
+			ActorUserID: &userID,
+			ActorIP:     from.ip,
+			TargetType:  "user",
+			TargetID:    userID.String(),
+			Details:     map[string]string{"method": "recovery"},
+		})
+		return err
+	})
+	if err != nil {
+		return nil, s.internal(ctx, "recover account", err)
+	}
+	setCookie(ctx, cookie)
+	s.log.InfoContext(ctx, "account recovered", "user_id", userID)
+	return &identityv1.FinishRecoveryResponse{User: userMessage(recovered.ID.String(), recovered.Email, recovered.Name)}, nil
+}

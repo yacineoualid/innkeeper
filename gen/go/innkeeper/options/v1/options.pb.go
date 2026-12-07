@@ -24,14 +24,17 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// Access says who may call a method.
+// Access says who may call a method. Together with the permission option it
+// is the method's access rule (ADR-0009, ADR-0010).
 type Access int32
 
 const (
-	// Not set: treated as ACCESS_SIGNED_IN, so a new method is protected unless
-	// it says otherwise.
+	// Not set: the method needs the permission named by the permission option.
+	// A method with neither is refused to everyone, so a new method stays
+	// closed until it says who may call it.
 	Access_ACCESS_UNSPECIFIED Access = 0
-	// A signed-in user.
+	// Any signed-in user. For methods that read or change only the caller's
+	// own account.
 	Access_ACCESS_SIGNED_IN Access = 1
 	// Anyone, signed in or not. Use only for methods that must work before
 	// sign-in, such as the sign-in methods themselves.
@@ -79,6 +82,45 @@ func (Access) EnumDescriptor() ([]byte, []int) {
 	return file_innkeeper_options_v1_options_proto_rawDescGZIP(), []int{0}
 }
 
+// StepUpRequired is an error detail. The call needs a recent passkey
+// confirmation: confirm with AuthService.BeginVerification and
+// FinishVerification, then try again.
+type StepUpRequired struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StepUpRequired) Reset() {
+	*x = StepUpRequired{}
+	mi := &file_innkeeper_options_v1_options_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StepUpRequired) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StepUpRequired) ProtoMessage() {}
+
+func (x *StepUpRequired) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_options_v1_options_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StepUpRequired.ProtoReflect.Descriptor instead.
+func (*StepUpRequired) Descriptor() ([]byte, []int) {
+	return file_innkeeper_options_v1_options_proto_rawDescGZIP(), []int{0}
+}
+
 var file_innkeeper_options_v1_options_proto_extTypes = []protoimpl.ExtensionInfo{
 	{
 		ExtendedType:  (*descriptorpb.MethodOptions)(nil),
@@ -86,6 +128,22 @@ var file_innkeeper_options_v1_options_proto_extTypes = []protoimpl.ExtensionInfo
 		Field:         51001,
 		Name:          "innkeeper.options.v1.access",
 		Tag:           "varint,51001,opt,name=access,enum=innkeeper.options.v1.Access",
+		Filename:      "innkeeper/options/v1/options.proto",
+	},
+	{
+		ExtendedType:  (*descriptorpb.MethodOptions)(nil),
+		ExtensionType: (*string)(nil),
+		Field:         51002,
+		Name:          "innkeeper.options.v1.permission",
+		Tag:           "bytes,51002,opt,name=permission",
+		Filename:      "innkeeper/options/v1/options.proto",
+	},
+	{
+		ExtendedType:  (*descriptorpb.MethodOptions)(nil),
+		ExtensionType: (*bool)(nil),
+		Field:         51003,
+		Name:          "innkeeper.options.v1.step_up",
+		Tag:           "varint,51003,opt,name=step_up",
 		Filename:      "innkeeper/options/v1/options.proto",
 	},
 }
@@ -96,18 +154,34 @@ var (
 	//
 	// optional innkeeper.options.v1.Access access = 51001;
 	E_Access = &file_innkeeper_options_v1_options_proto_extTypes[0]
+	// The permission the caller needs, such as "audit.read". It implies a
+	// signed-in user, and is checked against the caller's role in the host
+	// organisation (ADR-0010).
+	//
+	// optional string permission = 51002;
+	E_Permission = &file_innkeeper_options_v1_options_proto_extTypes[1]
+	// Whether the caller must have used a passkey in the last 10 minutes, to
+	// sign in or to confirm. For sensitive actions (ADR-0010).
+	//
+	// optional bool step_up = 51003;
+	E_StepUp = &file_innkeeper_options_v1_options_proto_extTypes[2]
 )
 
 var File_innkeeper_options_v1_options_proto protoreflect.FileDescriptor
 
 const file_innkeeper_options_v1_options_proto_rawDesc = "" +
 	"\n" +
-	"\"innkeeper/options/v1/options.proto\x12\x14innkeeper.options.v1\x1a google/protobuf/descriptor.proto*I\n" +
+	"\"innkeeper/options/v1/options.proto\x12\x14innkeeper.options.v1\x1a google/protobuf/descriptor.proto\"\x10\n" +
+	"\x0eStepUpRequired*I\n" +
 	"\x06Access\x12\x16\n" +
 	"\x12ACCESS_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10ACCESS_SIGNED_IN\x10\x01\x12\x11\n" +
 	"\rACCESS_PUBLIC\x10\x02:V\n" +
-	"\x06access\x12\x1e.google.protobuf.MethodOptions\x18\xb9\x8e\x03 \x01(\x0e2\x1c.innkeeper.options.v1.AccessR\x06accessB\xe3\x01\n" +
+	"\x06access\x12\x1e.google.protobuf.MethodOptions\x18\xb9\x8e\x03 \x01(\x0e2\x1c.innkeeper.options.v1.AccessR\x06access:@\n" +
+	"\n" +
+	"permission\x12\x1e.google.protobuf.MethodOptions\x18\xba\x8e\x03 \x01(\tR\n" +
+	"permission:9\n" +
+	"\astep_up\x12\x1e.google.protobuf.MethodOptions\x18\xbb\x8e\x03 \x01(\bR\x06stepUpB\xe3\x01\n" +
 	"\x18com.innkeeper.options.v1B\fOptionsProtoP\x01ZGgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/options/v1;optionsv1\xa2\x02\x03IOX\xaa\x02\x14Innkeeper.Options.V1\xca\x02\x14Innkeeper\\Options\\V1\xe2\x02 Innkeeper\\Options\\V1\\GPBMetadata\xea\x02\x16Innkeeper::Options::V1b\x06proto3"
 
 var (
@@ -123,17 +197,21 @@ func file_innkeeper_options_v1_options_proto_rawDescGZIP() []byte {
 }
 
 var file_innkeeper_options_v1_options_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_innkeeper_options_v1_options_proto_msgTypes = make([]protoimpl.MessageInfo, 1)
 var file_innkeeper_options_v1_options_proto_goTypes = []any{
 	(Access)(0),                        // 0: innkeeper.options.v1.Access
-	(*descriptorpb.MethodOptions)(nil), // 1: google.protobuf.MethodOptions
+	(*StepUpRequired)(nil),             // 1: innkeeper.options.v1.StepUpRequired
+	(*descriptorpb.MethodOptions)(nil), // 2: google.protobuf.MethodOptions
 }
 var file_innkeeper_options_v1_options_proto_depIdxs = []int32{
-	1, // 0: innkeeper.options.v1.access:extendee -> google.protobuf.MethodOptions
-	0, // 1: innkeeper.options.v1.access:type_name -> innkeeper.options.v1.Access
-	2, // [2:2] is the sub-list for method output_type
-	2, // [2:2] is the sub-list for method input_type
-	1, // [1:2] is the sub-list for extension type_name
-	0, // [0:1] is the sub-list for extension extendee
+	2, // 0: innkeeper.options.v1.access:extendee -> google.protobuf.MethodOptions
+	2, // 1: innkeeper.options.v1.permission:extendee -> google.protobuf.MethodOptions
+	2, // 2: innkeeper.options.v1.step_up:extendee -> google.protobuf.MethodOptions
+	0, // 3: innkeeper.options.v1.access:type_name -> innkeeper.options.v1.Access
+	4, // [4:4] is the sub-list for method output_type
+	4, // [4:4] is the sub-list for method input_type
+	3, // [3:4] is the sub-list for extension type_name
+	0, // [0:3] is the sub-list for extension extendee
 	0, // [0:0] is the sub-list for field type_name
 }
 
@@ -148,13 +226,14 @@ func file_innkeeper_options_v1_options_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_options_v1_options_proto_rawDesc), len(file_innkeeper_options_v1_options_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   0,
-			NumExtensions: 1,
+			NumMessages:   1,
+			NumExtensions: 3,
 			NumServices:   0,
 		},
 		GoTypes:           file_innkeeper_options_v1_options_proto_goTypes,
 		DependencyIndexes: file_innkeeper_options_v1_options_proto_depIdxs,
 		EnumInfos:         file_innkeeper_options_v1_options_proto_enumTypes,
+		MessageInfos:      file_innkeeper_options_v1_options_proto_msgTypes,
 		ExtensionInfos:    file_innkeeper_options_v1_options_proto_extTypes,
 	}.Build()
 	File_innkeeper_options_v1_options_proto = out.File

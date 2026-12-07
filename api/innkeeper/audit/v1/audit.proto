@@ -1,0 +1,75 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.audit.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+
+// AuditService reads the audit log: the append-only, hash-chained record of
+// security-relevant actions (ADR-0009).
+service AuditService {
+  // ListEvents returns events, newest first, one page at a time.
+  rpc ListEvents(ListEventsRequest) returns (ListEventsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "audit.read";
+  }
+  // VerifyLog checks the whole hash chain and reports the first broken link,
+  // if any.
+  rpc VerifyLog(VerifyLogRequest) returns (VerifyLogResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "audit.read";
+  }
+}
+
+// AuditEvent is one entry in the audit log.
+message AuditEvent {
+  // Position in the log; later events have larger IDs.
+  int64 id = 1;
+  google.protobuf.Timestamp occurred_at = 2;
+  // The user who acted; empty for the system or an anonymous caller.
+  string actor_user_id = 3;
+  // The actor's current name and email address, if the account exists.
+  string actor_name = 4;
+  string actor_email = 5;
+  // The actor's IP address; empty if unknown.
+  string actor_ip = 6;
+  // What happened, such as "auth.sign_in".
+  string action = 7;
+  // What it happened to, such as "user" and a user ID.
+  string target_type = 8;
+  string target_id = 9;
+  // Extra facts about the event.
+  map<string, string> details = 10;
+}
+
+// ListEventsRequest asks for a page of events.
+message ListEventsRequest {
+  // At most this many events; 1 to 200, default 50.
+  int32 page_size = 1;
+  // Only events older than this ID; 0 for the newest.
+  int64 before_id = 2;
+}
+
+// ListEventsResponse holds a page of events.
+message ListEventsResponse {
+  repeated AuditEvent events = 1;
+  // Pass as before_id for the next page; 0 when there are no more events.
+  int64 next_before_id = 2;
+}
+
+// VerifyLogRequest has no fields.
+message VerifyLogRequest {}
+
+// VerifyLogResponse reports the result of the check.
+message VerifyLogResponse {
+  // Whether every event links to the one before it and matches its hash.
+  bool intact = 1;
+  // How many events were checked before the end or the first broken link.
+  int64 events_checked = 2;
+  // The first event that does not match; 0 if the log is intact.
+  int64 first_broken_id = 3;
+  // Why that event does not match.
+  string reason = 4;
+}

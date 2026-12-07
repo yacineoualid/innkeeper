@@ -1,0 +1,161 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.team.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/identity/v1/identity.proto";
+import "innkeeper/options/v1/options.proto";
+
+// TeamService manages the staff of the host organisation: the people who run
+// this installation, and their roles (ADR-0010).
+service TeamService {
+  // ListRoles returns the roles that staff can have.
+  rpc ListRoles(ListRolesRequest) returns (ListRolesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "staff.read";
+  }
+  // ListMembers returns the staff, by name.
+  rpc ListMembers(ListMembersRequest) returns (ListMembersResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "staff.read";
+  }
+  // ListInvitations returns the invitations that are still pending, newest
+  // first.
+  rpc ListInvitations(ListInvitationsRequest) returns (ListInvitationsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "staff.read";
+  }
+  // CreateInvitation invites an email address to join the staff with a role.
+  // It replaces any pending invitation to the same address, and returns the
+  // one-time link to send to the person.
+  rpc CreateInvitation(CreateInvitationRequest) returns (CreateInvitationResponse) {
+    option (innkeeper.options.v1.permission) = "staff.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // RevokeInvitation cancels a pending invitation.
+  rpc RevokeInvitation(RevokeInvitationRequest) returns (RevokeInvitationResponse) {
+    option (innkeeper.options.v1.permission) = "staff.manage";
+  }
+  // UpdateMemberRole changes the role of a member. Nobody can change their
+  // own role, and the last owner keeps theirs.
+  rpc UpdateMemberRole(UpdateMemberRoleRequest) returns (UpdateMemberRoleResponse) {
+    option (innkeeper.options.v1.permission) = "staff.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // RemoveMember removes a member from the staff and ends their sessions.
+  // Their account stays. Nobody can remove themselves, and the last owner
+  // stays.
+  rpc RemoveMember(RemoveMemberRequest) returns (RemoveMemberResponse) {
+    option (innkeeper.options.v1.permission) = "staff.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+}
+
+// Role is a set of permissions that staff can have.
+message Role {
+  // Stable identifier, such as "owner".
+  string id = 1;
+  // Name shown in the interface, such as "Owner".
+  string name = 2;
+  // What the role is for.
+  string description = 3;
+  // The permissions the role grants, such as "audit.read".
+  repeated string permissions = 4;
+}
+
+// Member is a person on the staff.
+message Member {
+  innkeeper.identity.v1.User user = 1;
+  // The role's ID.
+  string role = 2;
+  // When they joined.
+  google.protobuf.Timestamp joined_at = 3;
+  // When one of their sessions was last used; unset if never.
+  google.protobuf.Timestamp last_active_at = 4;
+}
+
+// Invitation is a pending invitation to join the staff.
+message Invitation {
+  // Unique ID (a UUID).
+  string id = 1;
+  // The invited email address.
+  string email = 2;
+  // The role's ID.
+  string role = 3;
+  // The person who sent it.
+  innkeeper.identity.v1.User inviter = 4;
+  google.protobuf.Timestamp created_at = 5;
+  google.protobuf.Timestamp expires_at = 6;
+}
+
+// ListRolesRequest has no fields.
+message ListRolesRequest {}
+
+// ListRolesResponse lists the roles, from most to least powerful.
+message ListRolesResponse {
+  repeated Role roles = 1;
+}
+
+// ListMembersRequest has no fields.
+message ListMembersRequest {}
+
+// ListMembersResponse lists the staff.
+message ListMembersResponse {
+  repeated Member members = 1;
+}
+
+// ListInvitationsRequest has no fields.
+message ListInvitationsRequest {}
+
+// ListInvitationsResponse lists the pending invitations.
+message ListInvitationsResponse {
+  repeated Invitation invitations = 1;
+}
+
+// CreateInvitationRequest says who to invite.
+message CreateInvitationRequest {
+  // The person's email address.
+  string email = 1;
+  // The role's ID.
+  string role = 2;
+}
+
+// CreateInvitationResponse holds the invitation and its link.
+message CreateInvitationResponse {
+  Invitation invitation = 1;
+  // The one-time link for the person, valid for 7 days. It is shown only
+  // once: the control plane stores only a hash of its token.
+  string url = 2;
+}
+
+// RevokeInvitationRequest names the invitation to cancel.
+message RevokeInvitationRequest {
+  string id = 1;
+}
+
+// RevokeInvitationResponse has no fields.
+message RevokeInvitationResponse {}
+
+// UpdateMemberRoleRequest gives a member a new role.
+message UpdateMemberRoleRequest {
+  // The member's user ID.
+  string user_id = 1;
+  // The new role's ID.
+  string role = 2;
+}
+
+// UpdateMemberRoleResponse describes the member after the change.
+message UpdateMemberRoleResponse {
+  Member member = 1;
+}
+
+// RemoveMemberRequest names the member to remove.
+message RemoveMemberRequest {
+  // The member's user ID.
+  string user_id = 1;
+}
+
+// RemoveMemberResponse has no fields.
+message RemoveMemberResponse {}

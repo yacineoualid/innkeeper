@@ -17,6 +17,7 @@ import (
 
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connecthttp"
+	"google.golang.org/protobuf/reflect/protoregistry"
 
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/system/v1/systemv1connect"
 	"github.com/yacineoualid/innkeeper/internal/auth"
@@ -65,6 +66,10 @@ func New(cfg Config, log *slog.Logger) (*Server, error) {
 	// text: refuse plain HTTP anywhere but loopback.
 	if cfg.TLSCertFile == "" && !isLoopback(cfg.Listen) {
 		return nil, fmt.Errorf("listen address %q is not a loopback address: TLS is required", cfg.Listen)
+	}
+	// Every method linked into the binary must say who may call it.
+	if err := auth.CheckRules(protoregistry.GlobalFiles); err != nil {
+		return nil, fmt.Errorf("API access rules: %w", err)
 	}
 	return &Server{cfg: cfg, log: log, handler: newHandler(cfg, log)}, nil
 }

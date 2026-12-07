@@ -21,10 +21,12 @@ import (
 	"connectrpc.com/connect/v2/connecthttp"
 	"github.com/descope/virtualwebauthn"
 
+	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/audit/v1/auditv1connect"
 	identityv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/identity/v1"
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/identity/v1/identityv1connect"
 	setupv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/setup/v1"
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/setup/v1/setupv1connect"
+	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/team/v1/teamv1connect"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/core"
 	"github.com/yacineoualid/innkeeper/internal/identity"
@@ -63,12 +65,19 @@ type harness struct {
 	svc   *identity.Service
 	clock *clock
 	ts    *httptest.Server
+	// adminKey is the first administrator's passkey, once created.
+	adminKey passkey
 }
 
 // browser is an HTTP client with its own cookies.
 type browser struct {
-	setup setupv1connect.SetupServiceClient
-	auth  identityv1connect.AuthServiceClient
+	setup    setupv1connect.SetupServiceClient
+	auth     identityv1connect.AuthServiceClient
+	account  identityv1connect.AccountServiceClient
+	invite   identityv1connect.InvitationServiceClient
+	recovery identityv1connect.RecoveryServiceClient
+	team     teamv1connect.TeamServiceClient
+	audit    auditv1connect.AuditServiceClient
 }
 
 // passkey is a virtual authenticator holding one credential.
@@ -86,7 +95,13 @@ func newHarness(t *testing.T) *harness {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv, err := core.New(core.Config{Authenticator: svc, Register: svc.Register}, log)
+	srv, err := core.New(core.Config{
+		Authenticator: svc,
+		Register: func(server *connect.Server) {
+			svc.Register(server)
+			audit.NewService(s, log).Register(server)
+		},
+	}, log)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,10 +116,21 @@ func (h *harness) browser() *browser {
 	if err != nil {
 		h.t.Fatal(err)
 	}
-	client := h.ts.Client()
+	// ts.Client returns one shared client: copy it, so that each browser
+	// keeps its own cookies.
+	shared := *h.ts.Client()
+	client := &shared
 	client.Jar = jar
 	c := connect.NewClient(connecthttp.NewTransport(client, h.ts.URL+core.RPCPrefix))
-	return &browser{setup: setupv1connect.NewSetupServiceClient(c), auth: identityv1connect.NewAuthServiceClient(c)}
+	return &browser{
+		setup:    setupv1connect.NewSetupServiceClient(c),
+		auth:     identityv1connect.NewAuthServiceClient(c),
+		account:  identityv1connect.NewAccountServiceClient(c),
+		invite:   identityv1connect.NewInvitationServiceClient(c),
+		recovery: identityv1connect.NewRecoveryServiceClient(c),
+		team:     teamv1connect.NewTeamServiceClient(c),
+		audit:    auditv1connect.NewAuditServiceClient(c),
+	}
 }
 
 func (h *harness) setupToken() string {
@@ -147,6 +173,7 @@ func (h *harness) createFirstAdmin(b *browser) passkey {
 	if _, err := b.finishFirstAdmin(ceremony, pk.register(panel, opts)); err != nil {
 		h.t.Fatalf("FinishCreateFirstAdmin: %v", err)
 	}
+	h.adminKey = pk
 	return pk
 }
 

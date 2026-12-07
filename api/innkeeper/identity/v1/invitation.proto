@@ -1,0 +1,95 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.identity.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/identity/v1/identity.proto";
+import "innkeeper/options/v1/options.proto";
+
+// InvitationService lets an invited person join an organisation with the
+// one-time link from the invitation (/invite#token=…). Invitations are
+// created with innkeeper.team.v1.TeamService.
+service InvitationService {
+  // GetInvitation describes the invitation that a token belongs to.
+  rpc GetInvitation(GetInvitationRequest) returns (GetInvitationResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.access) = ACCESS_PUBLIC;
+  }
+  // BeginAcceptInvitation starts creating a new account with a passkey, for
+  // an invited address that has no account yet.
+  rpc BeginAcceptInvitation(BeginAcceptInvitationRequest) returns (BeginAcceptInvitationResponse) {
+    option (innkeeper.options.v1.access) = ACCESS_PUBLIC;
+  }
+  // FinishAcceptInvitation checks the passkey, creates the account and its
+  // membership, uses up the invitation and signs the person in.
+  rpc FinishAcceptInvitation(FinishAcceptInvitationRequest) returns (FinishAcceptInvitationResponse) {
+    option (innkeeper.options.v1.access) = ACCESS_PUBLIC;
+  }
+  // AcceptInvitation accepts an invitation for the signed-in user, whose
+  // email address must be the invited one.
+  rpc AcceptInvitation(AcceptInvitationRequest) returns (AcceptInvitationResponse) {
+    option (innkeeper.options.v1.access) = ACCESS_SIGNED_IN;
+  }
+}
+
+// GetInvitationRequest carries the token from the invitation link.
+message GetInvitationRequest {
+  string token = 1;
+}
+
+// GetInvitationResponse describes the invitation.
+message GetInvitationResponse {
+  // The organisation the person is invited to.
+  string organization_name = 1;
+  // The invited email address.
+  string email = 2;
+  // The name of the role the person will have, such as "Support".
+  string role_name = 3;
+  // The name of the person who sent the invitation.
+  string inviter_name = 4;
+  google.protobuf.Timestamp expires_at = 5;
+  // Whether an account with the invited address exists. If it does, the
+  // person signs in and calls AcceptInvitation.
+  bool account_exists = 6;
+}
+
+// BeginAcceptInvitationRequest starts creating an account.
+message BeginAcceptInvitationRequest {
+  // The token from the invitation link.
+  string token = 1;
+  // The person's name, 1 to 100 characters.
+  string name = 2;
+}
+
+// BeginAcceptInvitationResponse holds what the browser needs to create a
+// passkey.
+message BeginAcceptInvitationResponse {
+  // Identifies this attempt; pass it to FinishAcceptInvitation.
+  string ceremony_id = 1;
+  // PublicKeyCredentialCreationOptions in their WebAuthn JSON form.
+  string creation_options_json = 2;
+}
+
+// FinishAcceptInvitationRequest carries the new passkey.
+message FinishAcceptInvitationRequest {
+  // The ceremony_id from BeginAcceptInvitation.
+  string ceremony_id = 1;
+  // The PublicKeyCredential returned by the browser, in its WebAuthn JSON
+  // form (RegistrationResponseJSON).
+  string credential_json = 2;
+}
+
+// FinishAcceptInvitationResponse describes the new account.
+message FinishAcceptInvitationResponse {
+  User user = 1;
+}
+
+// AcceptInvitationRequest carries the token from the invitation link.
+message AcceptInvitationRequest {
+  string token = 1;
+}
+
+// AcceptInvitationResponse has no fields.
+message AcceptInvitationResponse {}

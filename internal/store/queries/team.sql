@@ -1,0 +1,81 @@
+-- SPDX-License-Identifier: AGPL-3.0-only
+
+-- name: GetHostOrganization :one
+SELECT * FROM organizations WHERE kind = 'host';
+
+-- name: LockOrganization :exec
+-- Serialises membership changes, so the owner count stays right.
+SELECT id FROM organizations WHERE id = @id FOR UPDATE;
+
+-- name: ListMembers :many
+SELECT u.id, u.email, u.name, m.role, m.created_at AS joined_at
+FROM memberships m
+JOIN users u ON u.id = m.user_id
+WHERE m.organization_id = @organization_id
+ORDER BY lower(u.name), u.id;
+
+-- name: GetMember :one
+SELECT u.id, u.email, u.name, m.role, m.created_at AS joined_at
+FROM memberships m
+JOIN users u ON u.id = m.user_id
+WHERE m.organization_id = @organization_id AND m.user_id = @user_id;
+
+-- name: LastActivity :many
+-- When each of the users last used a session. Users who never signed in
+-- are missing.
+SELECT user_id, max(last_seen_at)::timestamptz AS last_active_at
+FROM sessions
+WHERE user_id = ANY(@user_ids::uuid[])
+GROUP BY user_id;
+
+-- name: CountMembersWithRole :one
+SELECT count(*) FROM memberships WHERE organization_id = @organization_id AND role = @role;
+
+-- name: UpdateMembershipRole :execrows
+UPDATE memberships SET role = @role WHERE organization_id = @organization_id AND user_id = @user_id;
+
+-- name: DeleteMembership :execrows
+DELETE FROM memberships WHERE organization_id = @organization_id AND user_id = @user_id;
+
+-- name: RevokeOpenInvitationsForEmail :exec
+UPDATE invitations SET revoked_at = @now::timestamptz
+WHERE organization_id = @organization_id AND lower(email) = lower(@email)
+    AND accepted_at IS NULL AND revoked_at IS NULL;
+
+-- name: InsertInvitation :one
+INSERT INTO invitations (organization_id, email, role, token_hash, invited_by, created_at, expires_at)
+VALUES (@organization_id, @email, @role, @token_hash, @invited_by, @now, @expires_at)
+RETURNING *;
+
+-- name: ListOpenInvitations :many
+SELECT
+    i.id, i.email, i.role, i.created_at, i.expires_at, i.invited_by,
+    u.email AS inviter_email, u.name AS inviter_name
+FROM invitations i
+LEFT JOIN users u ON u.id = i.invited_by
+WHERE i.organization_id = @organization_id
+    AND i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > @now
+ORDER BY i.created_at DESC, i.id;
+
+-- name: RevokeInvitation :execrows
+UPDATE invitations SET revoked_at = @now::timestamptz
+WHERE id = @id AND organization_id = @organization_id
+    AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > @now;
+
+-- name: GetOpenInvitationByToken :one
+SELECT
+    i.id, i.organization_id, i.email, i.role, i.expires_at,
+    o.name AS organization_name,
+    u.name AS inviter_name
+FROM invitations i
+JOIN organizations o ON o.id = i.organization_id
+LEFT JOIN users u ON u.id = i.invited_by
+WHERE i.token_hash = @token_hash
+    AND i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > @now;
+
+-- name: UseInvitation :one
+-- Marks the invitation accepted, if it is still open, and returns it.
+UPDATE invitations SET accepted_at = @now::timestamptz, accepted_by = @user_id
+WHERE token_hash = @token_hash
+    AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > @now
+RETURNING *;

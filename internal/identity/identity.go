@@ -15,8 +15,11 @@ import (
 	"log/slog"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"connectrpc.com/connect/v2"
 	"github.com/go-webauthn/webauthn/protocol"
@@ -25,6 +28,8 @@ import (
 
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/identity/v1/identityv1connect"
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/setup/v1/setupv1connect"
+	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/team/v1/teamv1connect"
+	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -41,6 +46,14 @@ const (
 	SessionIdleTimeout = 12 * time.Hour
 	// SessionLifetime ends every session this long after sign-in.
 	SessionLifetime = 7 * 24 * time.Hour
+	// StepUpWindow is how long a passkey use counts for step-up methods.
+	StepUpWindow = 10 * time.Minute
+	// InvitationTTL is how long an invitation link stays valid.
+	InvitationTTL = 7 * 24 * time.Hour
+	// RecoveryTokenTTL is how long a recovery link stays valid.
+	RecoveryTokenTTL = time.Hour
+	// MaxPasskeys caps the passkeys of one user.
+	MaxPasskeys = 20
 
 	// touchInterval limits how often a session's last use is written.
 	touchInterval = time.Minute
@@ -49,8 +62,13 @@ const (
 
 	kindFirstAdmin = "first_admin"
 	kindSignIn     = "sign_in"
+	kindVerify     = "verify"
+	kindAddPasskey = "add_passkey"
+	kindInvitation = "invitation"
+	kindRecovery   = "recovery"
 
 	maxNameLength      = 100
+	maxPasskeyName     = 100
 	maxEmailLength     = 254
 	maxUserAgentLength = 512
 	maxCredentialJSON  = 64 << 10
@@ -119,10 +137,15 @@ func New(s *store.Store, cfg Config, log *slog.Logger) (*Service, error) {
 	}, nil
 }
 
-// Register adds the setup and sign-in services to server.
+// Register adds the setup, sign-in, account, invitation, recovery and team
+// services to server.
 func (s *Service) Register(server *connect.Server) {
 	setupv1connect.RegisterSetupServiceHandler(server, setupHandler{s})
 	identityv1connect.RegisterAuthServiceHandler(server, authHandler{s})
+	identityv1connect.RegisterAccountServiceHandler(server, accountHandler{s})
+	identityv1connect.RegisterInvitationServiceHandler(server, invitationHandler{s})
+	identityv1connect.RegisterRecoveryServiceHandler(server, recoveryHandler{s})
+	teamv1connect.RegisterTeamServiceHandler(server, teamHandler{s})
 }
 
 // parsePublicURL checks that raw is a URL where browsers allow passkeys:
@@ -179,6 +202,87 @@ func (u *webauthnUser) WebAuthnID() []byte                         { return u.ha
 func (u *webauthnUser) WebAuthnName() string                       { return u.email }
 func (u *webauthnUser) WebAuthnDisplayName() string                { return u.name }
 func (u *webauthnUser) WebAuthnCredentials() []webauthn.Credential { return u.credentials }
+
+// loadUser reads a user and their passkeys for go-webauthn.
+func (s *Service) loadUser(ctx context.Context, q *db.Queries, id uuid.UUID) (*webauthnUser, db.User, error) {
+	u, err := q.GetUser(ctx, id)
+	if err != nil {
+		return nil, u, err
+	}
+	creds, err := s.credentials(ctx, q, u)
+	if err != nil {
+		return nil, u, err
+	}
+	return &webauthnUser{id: u.ID, handle: u.WebauthnHandle, email: u.Email, name: u.Name, credentials: creds}, u, nil
+}
+
+// exclusions keeps a browser from registering a passkey that the user
+// already has.
+func exclusions(u *webauthnUser) webauthn.RegistrationOption {
+	return webauthn.WithExclusions(webauthn.Credentials(u.credentials).CredentialDescriptors())
+}
+
+// principal returns the caller of a method that the interceptor already
+// limits to signed-in users. The check is repeated so that a handler never
+// runs without one.
+func principal(ctx context.Context) (*auth.Principal, error) {
+	p, ok := auth.PrincipalFrom(ctx)
+	if !ok {
+		return nil, connect.NewError(connect.CodeUnauthenticated, "sign in to continue")
+	}
+	return p, nil
+}
+
+// checkPasskeyName trims a passkey name and checks its length. It may be
+// empty.
+func checkPasskeyName(raw string) (string, error) {
+	name := strings.TrimSpace(raw)
+	if utf8.RuneCountInString(name) > maxPasskeyName || strings.IndexFunc(name, unicode.IsControl) >= 0 {
+		return "", connect.NewError(connect.CodeInvalidArgument, "enter a passkey name of up to 100 characters")
+	}
+	return name, nil
+}
+
+// beginRegistration starts a passkey registration for u and stores the
+// ceremony described by p. It returns the ceremony ID and the options for
+// the browser.
+func (s *Service) beginRegistration(ctx context.Context, u *webauthnUser, p db.InsertCeremonyParams) (string, string, error) {
+	opts := append(slices.Clone(registrationOptions), exclusions(u))
+	creation, session, err := s.webauthn.BeginRegistration(u, opts...)
+	if err != nil {
+		return "", "", s.internal(ctx, "begin passkey registration", err)
+	}
+	id, err := s.openCeremony(ctx, p, session)
+	if err != nil {
+		return "", "", s.internal(ctx, "store ceremony", err)
+	}
+	options, err := credentialOptions(creation.Response)
+	if err != nil {
+		return "", "", s.internal(ctx, "encode options", err)
+	}
+	return id.String(), options, nil
+}
+
+// finishRegistration verifies the browser's answer to a registration
+// ceremony for u and returns the credential to store.
+func (s *Service) finishRegistration(ctx context.Context, u *webauthnUser, session webauthn.SessionData, parsed *protocol.ParsedCredentialCreationData) (*webauthn.Credential, []byte, error) {
+	credential, err := s.webauthn.CreateCredential(u, session, parsed)
+	if err != nil {
+		s.log.InfoContext(ctx, "passkey registration rejected", "error", describe(err))
+		return nil, nil, connect.NewError(connect.CodePermissionDenied, "the passkey could not be verified; try again")
+	}
+	stored, err := json.Marshal(credential)
+	if err != nil {
+		return nil, nil, s.internal(ctx, "encode credential", err)
+	}
+	return credential, stored, nil
+}
+
+// errBadLink is returned for an invitation or recovery link that cannot be
+// used.
+func errBadLink(what string) error {
+	return connect.NewError(connect.CodeNotFound, "this "+what+" link is invalid, expired or already used")
+}
 
 // caller describes where a call comes from, for sessions and the audit log.
 type caller struct {

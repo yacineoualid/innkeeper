@@ -35,6 +35,13 @@ SELECT * FROM users WHERE id = @id;
 -- name: GetUserByWebAuthnHandle :one
 SELECT * FROM users WHERE webauthn_handle = @webauthn_handle;
 
+-- name: GetUserByEmail :one
+SELECT * FROM users WHERE lower(email) = lower(@email);
+
+-- name: LockUser :exec
+-- Serialises changes to a user's passkeys.
+SELECT id FROM users WHERE id = @id FOR UPDATE;
+
 -- name: InsertOrganization :one
 INSERT INTO organizations (name, kind, created_at)
 VALUES (@name, @kind, @now)
@@ -44,12 +51,22 @@ RETURNING *;
 INSERT INTO memberships (user_id, organization_id, role, created_at)
 VALUES (@user_id, @organization_id, @role, @now);
 
--- name: InsertPasskey :exec
+-- name: InsertPasskey :one
 INSERT INTO passkeys (id, user_id, name, credential, created_at)
-VALUES (@id, @user_id, @name, @credential, @now);
+VALUES (@id, @user_id, @name, @credential, @now)
+RETURNING *;
 
 -- name: ListPasskeysForUser :many
 SELECT * FROM passkeys WHERE user_id = @user_id ORDER BY created_at, id;
+
+-- name: CountPasskeysForUser :one
+SELECT count(*) FROM passkeys WHERE user_id = @user_id;
+
+-- name: RenamePasskey :execrows
+UPDATE passkeys SET name = @name WHERE id = @id AND user_id = @user_id;
+
+-- name: DeletePasskey :execrows
+DELETE FROM passkeys WHERE id = @id AND user_id = @user_id;
 
 -- name: UpdatePasskeyAfterUse :exec
 UPDATE passkeys SET credential = @credential, last_used_at = @now::timestamptz WHERE id = @id;
@@ -62,9 +79,9 @@ SELECT count(*) FROM webauthn_ceremonies;
 
 -- name: InsertCeremony :one
 INSERT INTO webauthn_ceremonies (
-    kind, session_data, user_name, user_email, user_handle, setup_token_hash, created_at, expires_at
+    kind, session_data, user_name, user_email, user_handle, user_id, token_hash, created_at, expires_at
 ) VALUES (
-    @kind, @session_data, @user_name, @user_email, @user_handle, @setup_token_hash, @now, @expires_at
+    @kind, @session_data, @user_name, @user_email, @user_handle, @user_id, @token_hash, @now, @expires_at
 )
 RETURNING id;
 

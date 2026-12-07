@@ -102,6 +102,69 @@ func (q *Queries) ListAuditEvents(ctx context.Context, arg ListAuditEventsParams
 	return items, nil
 }
 
+const listAuditEventsNewestFirst = `-- name: ListAuditEventsNewestFirst :many
+SELECT
+    e.id, e.occurred_at, e.actor_user_id, e.actor_ip, e.action,
+    e.target_type, e.target_id, e.details,
+    u.name AS actor_name, u.email AS actor_email
+FROM audit_events e
+LEFT JOIN users u ON u.id = e.actor_user_id
+WHERE ($1::bigint = 0 OR e.id < $1::bigint)
+ORDER BY e.id DESC
+LIMIT $2
+`
+
+type ListAuditEventsNewestFirstParams struct {
+	BeforeID int64
+	MaxCount int32
+}
+
+type ListAuditEventsNewestFirstRow struct {
+	ID          int64
+	OccurredAt  time.Time
+	ActorUserID *uuid.UUID
+	ActorIp     *netip.Addr
+	Action      string
+	TargetType  string
+	TargetID    string
+	Details     []byte
+	ActorName   *string
+	ActorEmail  *string
+}
+
+// A page of events older than before_id (0 for the newest), with the actor's
+// current name and email address.
+func (q *Queries) ListAuditEventsNewestFirst(ctx context.Context, arg ListAuditEventsNewestFirstParams) ([]ListAuditEventsNewestFirstRow, error) {
+	rows, err := q.db.Query(ctx, listAuditEventsNewestFirst, arg.BeforeID, arg.MaxCount)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListAuditEventsNewestFirstRow{}
+	for rows.Next() {
+		var i ListAuditEventsNewestFirstRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.OccurredAt,
+			&i.ActorUserID,
+			&i.ActorIp,
+			&i.Action,
+			&i.TargetType,
+			&i.TargetID,
+			&i.Details,
+			&i.ActorName,
+			&i.ActorEmail,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockAuditLog = `-- name: LockAuditLog :exec
 
 SELECT pg_advisory_xact_lock(7307779136271869249)

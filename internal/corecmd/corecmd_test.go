@@ -4,11 +4,15 @@ package corecmd
 
 import (
 	"bytes"
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/yacineoualid/innkeeper/internal/store"
+	"github.com/yacineoualid/innkeeper/internal/store/db"
 	"github.com/yacineoualid/innkeeper/internal/store/storetest"
 )
 
@@ -32,6 +36,8 @@ func TestBadArguments(t *testing.T) {
 		{"--env-file", "", "--no-such-flag"},
 		{"--env-file", "", "--tls-cert", "c.pem", "--tls-key", "k.pem"}, // TLS without a public URL
 		{"--env-file", "", "--listen", "nonsense"},
+		{"--env-file", "", "--email", "a@example.com"}, // a recovery-url flag
+		{"recovery-url", "--env-file", ""},             // no address
 	} {
 		if code, _, _ := run(t, args...); code != 2 {
 			t.Errorf("%q exited with %d, want 2", args, code)
@@ -92,5 +98,32 @@ func TestSetupURL(t *testing.T) {
 	code, second, _ := run(t, args...)
 	if code != 0 || second == first {
 		t.Fatalf("second setup-url = %d %q, want a new URL", code, second)
+	}
+}
+
+func TestRecoveryURL(t *testing.T) {
+	dbURL := storetest.NewDatabase(t)
+	args := []string{"recovery-url", "--env-file", "", "--database-url", dbURL, "--public-url", "https://panel.example.com"}
+
+	// The command migrates the database first, so it works on an empty one.
+	code, out, stderr := run(t, append(args, "--email", "ada@example.com")...)
+	if code != 1 || out != "" || !strings.Contains(stderr, "no account has this email address") {
+		t.Fatalf("recovery-url for an unknown account = %d %q %s", code, out, stderr)
+	}
+
+	ctx := context.Background()
+	st, err := store.Open(ctx, dbURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	if _, err := st.Queries().InsertUser(ctx, db.InsertUserParams{
+		Email: "ada@example.com", Name: "Ada", WebauthnHandle: []byte("handle"), Now: time.Now(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	code, out, stderr = run(t, append(args, "--email", "Ada@Example.com")...)
+	if code != 0 || !strings.HasPrefix(out, "https://panel.example.com/recover#token=") {
+		t.Fatalf("recovery-url = %d %q %s", code, out, stderr)
 	}
 }

@@ -120,7 +120,14 @@ func (s *Service) Authenticate(ctx context.Context, header *connect.Header) (*au
 			s.log.WarnContext(ctx, "could not record session use", "error", err)
 		}
 	}
-	return &auth.Principal{UserID: row.UserID, SessionID: row.ID, Email: row.Email, Name: row.Name}, nil
+	return &auth.Principal{
+		UserID:           row.UserID,
+		SessionID:        row.ID,
+		Email:            row.Email,
+		Name:             row.Name,
+		Role:             row.HostRole,
+		RecentlyVerified: now.Sub(row.VerifiedAt) <= StepUpWindow,
+	}, nil
 }
 
 // signOut revokes the caller's session, if any, and clears the cookie.

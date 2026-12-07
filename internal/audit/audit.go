@@ -25,14 +25,28 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
 
-// Actions recorded by the identity slice.
+// Actions recorded in the audit log.
 const (
 	ActionSetupTokenIssued  = "setup.token_issued" //nolint:gosec // an action name, not a credential
 	ActionFirstAdminCreated = "setup.first_admin_created"
-	ActionSignIn            = "auth.sign_in"
-	ActionSignInFailed      = "auth.sign_in_failed"
-	ActionSignOut           = "auth.sign_out"
-	ActionCloneWarning      = "auth.passkey_clone_warning"
+
+	ActionSignIn       = "auth.sign_in"
+	ActionSignInFailed = "auth.sign_in_failed"
+	ActionSignOut      = "auth.sign_out"
+	ActionCloneWarning = "auth.passkey_clone_warning"
+	ActionVerified     = "auth.verified"
+
+	ActionPasskeyAdded         = "account.passkey_added"
+	ActionPasskeyRemoved       = "account.passkey_removed"
+	ActionSessionRevoked       = "account.session_revoked"
+	ActionOtherSessionsRevoked = "account.other_sessions_revoked"
+	ActionInvitationCreated    = "team.invitation_created"
+	ActionInvitationRevoked    = "team.invitation_revoked"
+	ActionInvitationAccepted   = "team.invitation_accepted"
+	ActionMemberRoleChanged    = "team.member_role_changed"
+	ActionMemberRemoved        = "team.member_removed"
+	ActionRecoveryLinkIssued   = "recovery.link_issued"
+	ActionRecoveryCompleted    = "recovery.completed"
 )
 
 // Event is one entry in the audit log.

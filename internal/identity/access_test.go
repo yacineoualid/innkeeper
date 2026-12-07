@@ -1,0 +1,660 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package identity_test
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connectproto"
+	"github.com/descope/virtualwebauthn"
+
+	auditv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/audit/v1"
+	identityv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/identity/v1"
+	optionsv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/options/v1"
+	teamv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/team/v1"
+	"github.com/yacineoualid/innkeeper/internal/audit"
+	"github.com/yacineoualid/innkeeper/internal/identity"
+)
+
+var bg = context.Background()
+
+// isStepUpRequired reports whether err asks for a passkey confirmation.
+func isStepUpRequired(err error) bool {
+	var ce *connect.Error
+	if !errors.As(err, &ce) || ce.Code() != connect.CodePermissionDenied {
+		return false
+	}
+	for _, d := range ce.Details() {
+		if msg, err := connectproto.UnmarshalErrorDetail(d); err == nil {
+			if _, ok := msg.(*optionsv1.StepUpRequired); ok {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// verify confirms the signed-in user with passkey p.
+func (b *browser) verify(t *testing.T, p passkey) error {
+	t.Helper()
+	res, err := b.auth.BeginVerification(bg, &identityv1.BeginVerificationRequest{})
+	if err != nil {
+		return err
+	}
+	opts, err := virtualwebauthn.ParseAssertionOptions(res.GetRequestOptionsJson())
+	if err != nil {
+		t.Fatalf("parse request options: %v", err)
+	}
+	answer := virtualwebauthn.CreateAssertionResponse(panel, p.authenticator, p.credential, *opts)
+	_, err = b.auth.FinishVerification(bg, &identityv1.FinishVerificationRequest{CeremonyId: res.GetCeremonyId(), CredentialJson: answer})
+	return err
+}
+
+// addPasskey registers a new passkey for the signed-in user.
+func (b *browser) addPasskey(t *testing.T, name string) (passkey, *identityv1.Passkey, error) {
+	t.Helper()
+	res, err := b.account.BeginAddPasskey(bg, &identityv1.BeginAddPasskeyRequest{})
+	if err != nil {
+		return passkey{}, nil, err
+	}
+	opts, err := virtualwebauthn.ParseAttestationOptions(res.GetCreationOptionsJson())
+	if err != nil {
+		t.Fatalf("parse creation options: %v", err)
+	}
+	pk := newPasskey([]byte(opts.UserID))
+	added, err := b.account.FinishAddPasskey(bg, &identityv1.FinishAddPasskeyRequest{
+		CeremonyId: res.GetCeremonyId(), CredentialJson: pk.register(panel, opts), Name: name,
+	})
+	return pk, added.GetPasskey(), err
+}
+
+func (b *browser) passkeys(t *testing.T) []*identityv1.Passkey {
+	t.Helper()
+	res, err := b.account.ListPasskeys(bg, &identityv1.ListPasskeysRequest{})
+	if err != nil {
+		t.Fatalf("ListPasskeys: %v", err)
+	}
+	return res.GetPasskeys()
+}
+
+func (b *browser) me(t *testing.T) *identityv1.GetCurrentUserResponse {
+	t.Helper()
+	res, err := b.auth.GetCurrentUser(bg, &identityv1.GetCurrentUserRequest{})
+	if err != nil {
+		t.Fatalf("GetCurrentUser: %v", err)
+	}
+	return res
+}
+
+// invite creates an invitation as the signed-in owner and returns its token.
+func invite(t *testing.T, owner *browser, email, role string) string {
+	t.Helper()
+	res, err := owner.team.CreateInvitation(bg, &teamv1.CreateInvitationRequest{Email: email, Role: role})
+	if err != nil {
+		t.Fatalf("CreateInvitation(%s): %v", email, err)
+	}
+	token, ok := strings.CutPrefix(res.GetUrl(), publicURL+"/invite#token=")
+	if !ok {
+		t.Fatalf("invitation URL %q has an unexpected form", res.GetUrl())
+	}
+	return token
+}
+
+// acceptNew accepts an invitation with a new account in a new browser.
+func (h *harness) acceptNew(t *testing.T, token, name string) (*browser, passkey) {
+	t.Helper()
+	b := h.browser()
+	res, err := b.invite.BeginAcceptInvitation(bg, &identityv1.BeginAcceptInvitationRequest{Token: token, Name: name})
+	if err != nil {
+		t.Fatalf("BeginAcceptInvitation: %v", err)
+	}
+	opts, err := virtualwebauthn.ParseAttestationOptions(res.GetCreationOptionsJson())
+	if err != nil {
+		t.Fatal(err)
+	}
+	pk := newPasskey([]byte(opts.UserID))
+	if _, err := b.invite.FinishAcceptInvitation(bg, &identityv1.FinishAcceptInvitationRequest{
+		CeremonyId: res.GetCeremonyId(), CredentialJson: pk.register(panel, opts),
+	}); err != nil {
+		t.Fatalf("FinishAcceptInvitation: %v", err)
+	}
+	return b, pk
+}
+
+func (b *browser) members(t *testing.T) map[string]*teamv1.Member {
+	t.Helper()
+	res, err := b.team.ListMembers(bg, &teamv1.ListMembersRequest{})
+	if err != nil {
+		t.Fatalf("ListMembers: %v", err)
+	}
+	out := map[string]*teamv1.Member{}
+	for _, m := range res.GetMembers() {
+		out[m.GetUser().GetEmail()] = m
+	}
+	return out
+}
+
+// contains reports whether the audit log has all the actions.
+func (h *harness) logged(t *testing.T, actions ...string) {
+	t.Helper()
+	got := h.actions()
+	for _, a := range actions {
+		if !slices.Contains(got, a) {
+			t.Errorf("audit log %v has no %s", got, a)
+		}
+	}
+}
+
+func TestCurrentUserRole(t *testing.T) {
+	h := newHarness(t)
+	b := h.browser()
+	h.createFirstAdmin(b)
+	me := b.me(t)
+	if me.GetRole() != "owner" || !slices.Equal(me.GetPermissions(), []string{"staff.read", "staff.manage", "audit.read"}) {
+		t.Errorf("GetCurrentUser = role %q, permissions %v", me.GetRole(), me.GetPermissions())
+	}
+}
+
+func TestStepUp(t *testing.T) {
+	h := newHarness(t)
+	b := h.browser()
+	pk := h.createFirstAdmin(b)
+
+	// Setup used a passkey a moment ago, so sensitive actions work at once.
+	if _, err := b.account.BeginAddPasskey(bg, &identityv1.BeginAddPasskeyRequest{}); err != nil {
+		t.Fatalf("BeginAddPasskey just after setup: %v", err)
+	}
+
+	// Later, they need a fresh confirmation.
+	h.clock.Advance(identity.StepUpWindow + time.Minute)
+	_, err := b.account.BeginAddPasskey(bg, &identityv1.BeginAddPasskeyRequest{})
+	if !isStepUpRequired(err) {
+		t.Fatalf("BeginAddPasskey after %v: %v, want StepUpRequired", identity.StepUpWindow, err)
+	}
+	_, err = b.team.CreateInvitation(bg, &teamv1.CreateInvitationRequest{Email: "x@example.com", Role: "support"})
+	if !isStepUpRequired(err) {
+		t.Fatalf("CreateInvitation: %v, want StepUpRequired", err)
+	}
+	// Methods without step-up still work.
+	if _, err := b.team.ListMembers(bg, &teamv1.ListMembersRequest{}); err != nil {
+		t.Fatalf("ListMembers: %v", err)
+	}
+
+	if err := b.verify(t, pk); err != nil {
+		t.Fatalf("verify: %v", err)
+	}
+	if _, err := b.account.BeginAddPasskey(bg, &identityv1.BeginAddPasskeyRequest{}); err != nil {
+		t.Fatalf("BeginAddPasskey after verification: %v", err)
+	}
+	h.logged(t, audit.ActionVerified)
+
+	// Only the user's own passkeys confirm them.
+	bob, bobKey := h.acceptNew(t, invite(t, b, "bob@example.com", "sysadmin"), "Bob")
+	h.clock.Advance(identity.StepUpWindow + time.Minute)
+	err = b.verify(t, bobKey)
+	wantCode(t, "verify with another user's passkey", err, connect.CodePermissionDenied)
+
+	// A confirmation started by one user cannot be finished by another.
+	res, err := b.auth.BeginVerification(bg, &identityv1.BeginVerificationRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	opts, err := virtualwebauthn.ParseAssertionOptions(res.GetRequestOptionsJson())
+	if err != nil {
+		t.Fatal(err)
+	}
+	answer := virtualwebauthn.CreateAssertionResponse(panel, bobKey.authenticator, bobKey.credential, *opts)
+	_, err = bob.auth.FinishVerification(bg, &identityv1.FinishVerificationRequest{CeremonyId: res.GetCeremonyId(), CredentialJson: answer})
+	wantCode(t, "finish someone else's verification", err, connect.CodeFailedPrecondition)
+
+	// Verification needs a session.
+	_, err = h.browser().auth.BeginVerification(bg, &identityv1.BeginVerificationRequest{})
+	wantCode(t, "anonymous verification", err, connect.CodeUnauthenticated)
+}
+
+func TestPasskeyManagement(t *testing.T) {
+	h := newHarness(t)
+	b := h.browser()
+	first := h.createFirstAdmin(b)
+
+	second, added, err := b.addPasskey(t, "  Phone ")
+	if err != nil {
+		t.Fatalf("add passkey: %v", err)
+	}
+	if added.GetName() != "Phone" {
+		t.Errorf("new passkey name = %q, want Phone", added.GetName())
+	}
+	list := b.passkeys(t)
+	if len(list) != 2 {
+		t.Fatalf("%d passkeys, want 2", len(list))
+	}
+	secondID := added.GetId()
+	firstID := list[0].GetId()
+	if firstID == secondID {
+		firstID = list[1].GetId()
+	}
+
+	// The new passkey signs in.
+	other := h.browser()
+	if err := other.signIn(t, second); err != nil {
+		t.Fatalf("sign in with the new passkey: %v", err)
+	}
+
+	if _, err := b.account.RenamePasskey(bg, &identityv1.RenamePasskeyRequest{Id: firstID, Name: "Laptop"}); err != nil {
+		t.Fatalf("RenamePasskey: %v", err)
+	}
+	for _, p := range b.passkeys(t) {
+		if p.GetId() == firstID && p.GetName() != "Laptop" {
+			t.Errorf("renamed passkey is called %q", p.GetName())
+		}
+	}
+	_, err = b.account.RenamePasskey(bg, &identityv1.RenamePasskeyRequest{Id: firstID, Name: strings.Repeat("x", 101)})
+	wantCode(t, "too long a name", err, connect.CodeInvalidArgument)
+
+	// Another user cannot see, rename or remove these passkeys.
+	stranger, _ := h.acceptNew(t, invite(t, b, "eve@example.com", "support"), "Eve")
+	if got := stranger.passkeys(t); len(got) != 1 {
+		t.Errorf("stranger sees %d passkeys, want only their own", len(got))
+	}
+	_, err = stranger.account.RenamePasskey(bg, &identityv1.RenamePasskeyRequest{Id: firstID, Name: "mine"})
+	wantCode(t, "rename someone else's passkey", err, connect.CodeNotFound)
+	_, err = stranger.account.DeletePasskey(bg, &identityv1.DeletePasskeyRequest{Id: firstID})
+	wantCode(t, "remove someone else's passkey", err, connect.CodeNotFound)
+
+	if _, err := b.account.DeletePasskey(bg, &identityv1.DeletePasskeyRequest{Id: firstID}); err != nil {
+		t.Fatalf("DeletePasskey: %v", err)
+	}
+	err = h.browser().signIn(t, first)
+	wantCode(t, "sign in with a removed passkey", err, connect.CodeUnauthenticated)
+
+	_, err = b.account.DeletePasskey(bg, &identityv1.DeletePasskeyRequest{Id: secondID})
+	wantCode(t, "remove the last passkey", err, connect.CodeFailedPrecondition)
+	_, err = b.account.DeletePasskey(bg, &identityv1.DeletePasskeyRequest{Id: "!!"})
+	wantCode(t, "remove a malformed ID", err, connect.CodeNotFound)
+
+	h.logged(t, audit.ActionPasskeyAdded, audit.ActionPasskeyRemoved)
+}
+
+func TestPasskeyCeremonyKinds(t *testing.T) {
+	h := newHarness(t)
+	b := h.browser()
+	h.createFirstAdmin(b)
+
+	res, err := b.account.BeginAddPasskey(bg, &identityv1.BeginAddPasskeyRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	opts, err := virtualwebauthn.ParseAttestationOptions(res.GetCreationOptionsJson())
+	if err != nil {
+		t.Fatal(err)
+	}
+	answer := newPasskey([]byte(opts.UserID)).register(panel, opts)
+
+	// An add-passkey ceremony cannot finish an invitation or a recovery...
+	_, err = b.invite.FinishAcceptInvitation(bg, &identityv1.FinishAcceptInvitationRequest{CeremonyId: res.GetCeremonyId(), CredentialJson: answer})
+	wantCode(t, "invitation with an add-passkey ceremony", err, connect.CodeFailedPrecondition)
+	_, err = b.recovery.FinishRecovery(bg, &identityv1.FinishRecoveryRequest{CeremonyId: res.GetCeremonyId(), CredentialJson: answer})
+	wantCode(t, "recovery with an add-passkey ceremony", err, connect.CodeFailedPrecondition)
+
+	// ...and those attempts do not use it up.
+	if _, err := b.account.FinishAddPasskey(bg, &identityv1.FinishAddPasskeyRequest{CeremonyId: res.GetCeremonyId(), CredentialJson: answer}); err != nil {
+		t.Fatalf("FinishAddPasskey: %v", err)
+	}
+}
+
+func TestSessionManagement(t *testing.T) {
+	h := newHarness(t)
+	b := h.browser()
+	pk := h.createFirstAdmin(b)
+	other := h.browser()
+	if err := other.signIn(t, pk); err != nil {
+		t.Fatal(err)
+	}
+
+	res, err := b.account.ListSessions(bg, &identityv1.ListSessionsRequest{})
+	if err != nil {
+		t.Fatalf("ListSessions: %v", err)
+	}
+	var current, rest []string
+	for _, s := range res.GetSessions() {
+		if s.GetCurrent() {
+			current = append(current, s.GetId())
+		} else {
+			rest = append(rest, s.GetId())
+		}
+	}
+	if len(current) != 1 || len(rest) != 1 {
+		t.Fatalf("sessions: current %v, others %v; want one of each", current, rest)
+	}
+
+	_, err = b.account.RevokeSession(bg, &identityv1.RevokeSessionRequest{Id: current[0]})
+	wantCode(t, "revoke the current session", err, connect.CodeFailedPrecondition)
+	if _, err := b.account.RevokeSession(bg, &identityv1.RevokeSessionRequest{Id: rest[0]}); err != nil {
+		t.Fatalf("RevokeSession: %v", err)
+	}
+	_, err = other.currentUser()
+	wantCode(t, "revoked session", err, connect.CodeUnauthenticated)
+	_, err = b.account.RevokeSession(bg, &identityv1.RevokeSessionRequest{Id: rest[0]})
+	wantCode(t, "revoke it again", err, connect.CodeNotFound)
+
+	// Another user's session cannot be ended.
+	stranger, _ := h.acceptNew(t, invite(t, b, "eve@example.com", "support"), "Eve")
+	_, err = stranger.account.RevokeSession(bg, &identityv1.RevokeSessionRequest{Id: current[0]})
+	wantCode(t, "revoke another user's session", err, connect.CodeNotFound)
+
+	for range 2 {
+		if err := h.browser().signIn(t, pk); err != nil {
+			t.Fatal(err)
+		}
+	}
+	n, err := b.account.RevokeOtherSessions(bg, &identityv1.RevokeOtherSessionsRequest{})
+	if err != nil || n.GetRevoked() != 2 {
+		t.Fatalf("RevokeOtherSessions = %v, %v; want 2", n, err)
+	}
+	if _, err := b.currentUser(); err != nil {
+		t.Fatalf("current session ended too: %v", err)
+	}
+	h.logged(t, audit.ActionSessionRevoked, audit.ActionOtherSessionsRevoked)
+}
+
+func TestInvitationNewAccount(t *testing.T) {
+	h := newHarness(t)
+	owner := h.browser()
+	h.createFirstAdmin(owner)
+	token := invite(t, owner, "Bob@Example.com", "support")
+
+	anon := h.browser()
+	info, err := anon.invite.GetInvitation(bg, &identityv1.GetInvitationRequest{Token: token})
+	if err != nil {
+		t.Fatalf("GetInvitation: %v", err)
+	}
+	if info.GetEmail() != "Bob@Example.com" || info.GetRoleName() != "Support" || info.GetInviterName() != "Ada Lovelace" ||
+		info.GetOrganizationName() != "Host" || info.GetAccountExists() {
+		t.Errorf("GetInvitation = %v", info)
+	}
+	_, err = anon.invite.BeginAcceptInvitation(bg, &identityv1.BeginAcceptInvitationRequest{Token: token, Name: " "})
+	wantCode(t, "accept without a name", err, connect.CodeInvalidArgument)
+
+	bob, bobKey := h.acceptNew(t, token, "Bob")
+	me := bob.me(t)
+	if me.GetUser().GetEmail() != "Bob@Example.com" || me.GetRole() != "support" ||
+		!slices.Equal(me.GetPermissions(), []string{"staff.read"}) {
+		t.Errorf("new member = %v", me)
+	}
+	if err := h.browser().signIn(t, bobKey); err != nil {
+		t.Errorf("Bob signs in again: %v", err)
+	}
+
+	// The link works once.
+	_, err = anon.invite.GetInvitation(bg, &identityv1.GetInvitationRequest{Token: token})
+	wantCode(t, "used invitation", err, connect.CodeNotFound)
+
+	// Support sees the staff but cannot change it.
+	if m := bob.members(t); len(m) != 2 || m["Bob@Example.com"].GetRole() != "support" {
+		t.Errorf("members = %v", m)
+	}
+	_, err = bob.team.CreateInvitation(bg, &teamv1.CreateInvitationRequest{Email: "x@example.com", Role: "owner"})
+	wantCode(t, "support invites", err, connect.CodePermissionDenied)
+	_, err = bob.audit.ListEvents(bg, &auditv1.ListEventsRequest{})
+	wantCode(t, "support reads the audit log", err, connect.CodePermissionDenied)
+
+	h.logged(t, audit.ActionInvitationCreated, audit.ActionInvitationAccepted)
+}
+
+func TestInvitationLifecycle(t *testing.T) {
+	h := newHarness(t)
+	owner := h.browser()
+	h.createFirstAdmin(owner)
+	anon := h.browser()
+	valid := func(token string) bool {
+		_, err := anon.invite.GetInvitation(bg, &identityv1.GetInvitationRequest{Token: token})
+		return err == nil
+	}
+
+	first := invite(t, owner, "carol@example.com", "billing")
+	second := invite(t, owner, "carol@example.com", "auditor")
+	if valid(first) || !valid(second) {
+		t.Errorf("after a second invitation: first valid %v, second valid %v; want only the second", valid(first), valid(second))
+	}
+	list, err := owner.team.ListInvitations(bg, &teamv1.ListInvitationsRequest{})
+	if err != nil || len(list.GetInvitations()) != 1 || list.GetInvitations()[0].GetRole() != "auditor" {
+		t.Fatalf("ListInvitations = %v, %v", list, err)
+	}
+	if inv := list.GetInvitations()[0]; inv.GetInviter().GetEmail() != "ada@example.com" {
+		t.Errorf("inviter = %v", inv.GetInviter())
+	}
+
+	id := list.GetInvitations()[0].GetId()
+	if _, err := owner.team.RevokeInvitation(bg, &teamv1.RevokeInvitationRequest{Id: id}); err != nil {
+		t.Fatalf("RevokeInvitation: %v", err)
+	}
+	if valid(second) {
+		t.Error("a revoked invitation still works")
+	}
+	_, err = owner.team.RevokeInvitation(bg, &teamv1.RevokeInvitationRequest{Id: id})
+	wantCode(t, "revoke twice", err, connect.CodeNotFound)
+
+	expiring := invite(t, owner, "dan@example.com", "support")
+	h.clock.Advance(identity.InvitationTTL + time.Minute)
+	if valid(expiring) {
+		t.Error("an expired invitation still works")
+	}
+
+	// Inviting needs a role from the list, a valid address and someone not
+	// on the staff yet. (The owner's session ended while the clock moved.)
+	if err := owner.signIn(t, h.adminKey); err != nil {
+		t.Fatal(err)
+	}
+	_, err = owner.team.CreateInvitation(bg, &teamv1.CreateInvitationRequest{Email: "erin@example.com", Role: "root"})
+	wantCode(t, "unknown role", err, connect.CodeInvalidArgument)
+	_, err = owner.team.CreateInvitation(bg, &teamv1.CreateInvitationRequest{Email: "not an address", Role: "support"})
+	wantCode(t, "bad address", err, connect.CodeInvalidArgument)
+	_, err = owner.team.CreateInvitation(bg, &teamv1.CreateInvitationRequest{Email: "ADA@example.com", Role: "support"})
+	wantCode(t, "invite a member", err, connect.CodeAlreadyExists)
+	_, err = anon.invite.GetInvitation(bg, &identityv1.GetInvitationRequest{Token: "nonsense"})
+	wantCode(t, "malformed token", err, connect.CodeNotFound)
+	h.logged(t, audit.ActionInvitationRevoked)
+}
+
+func TestInvitationExistingAccount(t *testing.T) {
+	h := newHarness(t)
+	owner := h.browser()
+	h.createFirstAdmin(owner)
+	bob, bobKey := h.acceptNew(t, invite(t, owner, "bob@example.com", "support"), "Bob")
+	bobID := bob.me(t).GetUser().GetId()
+
+	if _, err := owner.team.RemoveMember(bg, &teamv1.RemoveMemberRequest{UserId: bobID}); err != nil {
+		t.Fatalf("RemoveMember: %v", err)
+	}
+	_, err := bob.currentUser()
+	wantCode(t, "removed member's session", err, connect.CodeUnauthenticated)
+
+	// Bob's account remains, without a role.
+	if err := bob.signIn(t, bobKey); err != nil {
+		t.Fatalf("sign in after removal: %v", err)
+	}
+	if me := bob.me(t); me.GetRole() != "" || len(me.GetPermissions()) != 0 {
+		t.Errorf("removed member still has role %q", me.GetRole())
+	}
+	_, err = bob.team.ListMembers(bg, &teamv1.ListMembersRequest{})
+	wantCode(t, "removed member lists staff", err, connect.CodePermissionDenied)
+
+	// Invited again, Bob accepts with his existing account.
+	token := invite(t, owner, "bob@example.com", "auditor")
+	info, err := h.browser().invite.GetInvitation(bg, &identityv1.GetInvitationRequest{Token: token})
+	if err != nil || !info.GetAccountExists() {
+		t.Fatalf("GetInvitation = %v, %v; want account_exists", info, err)
+	}
+	_, err = h.browser().invite.BeginAcceptInvitation(bg, &identityv1.BeginAcceptInvitationRequest{Token: token, Name: "Impostor"})
+	wantCode(t, "new account for an existing address", err, connect.CodeFailedPrecondition)
+	_, err = h.browser().invite.AcceptInvitation(bg, &identityv1.AcceptInvitationRequest{Token: token})
+	wantCode(t, "accept while signed out", err, connect.CodeUnauthenticated)
+	_, err = owner.invite.AcceptInvitation(bg, &identityv1.AcceptInvitationRequest{Token: token})
+	wantCode(t, "accept someone else's invitation", err, connect.CodePermissionDenied)
+
+	if _, err := bob.invite.AcceptInvitation(bg, &identityv1.AcceptInvitationRequest{Token: token}); err != nil {
+		t.Fatalf("AcceptInvitation: %v", err)
+	}
+	if me := bob.me(t); me.GetRole() != "auditor" {
+		t.Errorf("role after accepting = %q, want auditor", me.GetRole())
+	}
+	if _, err := bob.audit.ListEvents(bg, &auditv1.ListEventsRequest{}); err != nil {
+		t.Errorf("auditor reads the audit log: %v", err)
+	}
+	h.logged(t, audit.ActionMemberRemoved, audit.ActionInvitationAccepted)
+}
+
+func TestTeamRules(t *testing.T) {
+	h := newHarness(t)
+	ada := h.browser()
+	h.createFirstAdmin(ada)
+	adaID := ada.me(t).GetUser().GetId()
+	bob, _ := h.acceptNew(t, invite(t, ada, "bob@example.com", "support"), "Bob")
+	bobID := bob.me(t).GetUser().GetId()
+
+	_, err := ada.team.UpdateMemberRole(bg, &teamv1.UpdateMemberRoleRequest{UserId: adaID, Role: "support"})
+	wantCode(t, "change own role", err, connect.CodeFailedPrecondition)
+	_, err = ada.team.RemoveMember(bg, &teamv1.RemoveMemberRequest{UserId: adaID})
+	wantCode(t, "remove self", err, connect.CodeFailedPrecondition)
+	_, err = ada.team.UpdateMemberRole(bg, &teamv1.UpdateMemberRoleRequest{UserId: bobID, Role: "god"})
+	wantCode(t, "unknown role", err, connect.CodeInvalidArgument)
+	_, err = ada.team.UpdateMemberRole(bg, &teamv1.UpdateMemberRoleRequest{UserId: "00000000-0000-0000-0000-000000000001", Role: "support"})
+	wantCode(t, "unknown member", err, connect.CodeNotFound)
+
+	// Bob becomes an owner, and can then manage the staff, including Ada.
+	res, err := ada.team.UpdateMemberRole(bg, &teamv1.UpdateMemberRoleRequest{UserId: bobID, Role: "owner"})
+	if err != nil || res.GetMember().GetRole() != "owner" {
+		t.Fatalf("UpdateMemberRole = %v, %v", res, err)
+	}
+	if me := bob.me(t); me.GetRole() != "owner" {
+		t.Errorf("Bob's role = %q right after the change, want owner", me.GetRole())
+	}
+	if _, err := bob.team.UpdateMemberRole(bg, &teamv1.UpdateMemberRoleRequest{UserId: adaID, Role: "sysadmin"}); err != nil {
+		t.Fatalf("second owner demotes the first: %v", err)
+	}
+	_, err = ada.team.ListInvitations(bg, &teamv1.ListInvitationsRequest{})
+	if err != nil {
+		t.Errorf("sysadmin lists invitations: %v", err)
+	}
+	_, err = ada.team.RemoveMember(bg, &teamv1.RemoveMemberRequest{UserId: bobID})
+	wantCode(t, "sysadmin removes the owner", err, connect.CodePermissionDenied)
+
+	h.logged(t, audit.ActionMemberRoleChanged)
+}
+
+func TestRecovery(t *testing.T) {
+	h := newHarness(t)
+	b := h.browser()
+	h.createFirstAdmin(b)
+
+	if _, err := h.svc.IssueRecoveryURL(bg, "nobody@example.com"); !errors.Is(err, identity.ErrUnknownAccount) {
+		t.Fatalf("IssueRecoveryURL(unknown) = %v, want ErrUnknownAccount", err)
+	}
+	link := func() string {
+		u, err := h.svc.IssueRecoveryURL(bg, "ADA@example.com")
+		if err != nil {
+			t.Fatalf("IssueRecoveryURL: %v", err)
+		}
+		token, ok := strings.CutPrefix(u, publicURL+"/recover#token=")
+		if !ok {
+			t.Fatalf("recovery URL %q has an unexpected form", u)
+		}
+		return token
+	}
+	old := link()
+	token := link()
+	other := h.browser()
+	_, err := other.recovery.GetRecovery(bg, &identityv1.GetRecoveryRequest{Token: old})
+	wantCode(t, "replaced recovery link", err, connect.CodeNotFound)
+	info, err := other.recovery.GetRecovery(bg, &identityv1.GetRecoveryRequest{Token: token})
+	if err != nil || info.GetEmail() != "ada@example.com" {
+		t.Fatalf("GetRecovery = %v, %v", info, err)
+	}
+
+	res, err := other.recovery.BeginRecovery(bg, &identityv1.BeginRecoveryRequest{Token: token})
+	if err != nil {
+		t.Fatalf("BeginRecovery: %v", err)
+	}
+	opts, err := virtualwebauthn.ParseAttestationOptions(res.GetCreationOptionsJson())
+	if err != nil {
+		t.Fatal(err)
+	}
+	pk := newPasskey([]byte(opts.UserID))
+	if _, err := other.recovery.FinishRecovery(bg, &identityv1.FinishRecoveryRequest{
+		CeremonyId: res.GetCeremonyId(), CredentialJson: pk.register(panel, opts),
+	}); err != nil {
+		t.Fatalf("FinishRecovery: %v", err)
+	}
+
+	// The old sessions ended; the new one works and counts as verified.
+	_, err = b.currentUser()
+	wantCode(t, "session from before the recovery", err, connect.CodeUnauthenticated)
+	if got := other.passkeys(t); len(got) != 2 {
+		t.Errorf("%d passkeys after recovery, want 2", len(got))
+	}
+	if _, err := other.account.BeginAddPasskey(bg, &identityv1.BeginAddPasskeyRequest{}); err != nil {
+		t.Errorf("step-up right after recovery: %v", err)
+	}
+	if err := h.browser().signIn(t, pk); err != nil {
+		t.Errorf("sign in with the recovered passkey: %v", err)
+	}
+
+	// The link works once, and expires.
+	_, err = h.browser().recovery.BeginRecovery(bg, &identityv1.BeginRecoveryRequest{Token: token})
+	wantCode(t, "used recovery link", err, connect.CodeNotFound)
+	expiring := link()
+	h.clock.Advance(identity.RecoveryTokenTTL + time.Minute)
+	_, err = h.browser().recovery.BeginRecovery(bg, &identityv1.BeginRecoveryRequest{Token: expiring})
+	wantCode(t, "expired recovery link", err, connect.CodeNotFound)
+
+	h.logged(t, audit.ActionRecoveryLinkIssued, audit.ActionRecoveryCompleted)
+}
+
+func TestAuditService(t *testing.T) {
+	h := newHarness(t)
+	b := h.browser()
+	h.createFirstAdmin(b)
+	if _, err := b.auth.SignOut(bg, &identityv1.SignOutRequest{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.signIn(t, h.adminKey); err != nil {
+		t.Fatal(err)
+	}
+	// Events so far: token issued, admin created, sign-in, sign-out, sign-in.
+	page, err := b.audit.ListEvents(bg, &auditv1.ListEventsRequest{PageSize: 3})
+	if err != nil {
+		t.Fatalf("ListEvents: %v", err)
+	}
+	events := page.GetEvents()
+	if len(events) != 3 || events[0].GetAction() != audit.ActionSignIn || events[1].GetAction() != audit.ActionSignOut {
+		t.Fatalf("first page = %v", events)
+	}
+	if events[0].GetActorName() != "Ada Lovelace" || events[0].GetDetails()["method"] != "passkey" {
+		t.Errorf("newest event = %v", events[0])
+	}
+	if page.GetNextBeforeId() != events[2].GetId() {
+		t.Errorf("next_before_id = %d, want %d", page.GetNextBeforeId(), events[2].GetId())
+	}
+	rest, err := b.audit.ListEvents(bg, &auditv1.ListEventsRequest{PageSize: 3, BeforeId: page.GetNextBeforeId()})
+	if err != nil || len(rest.GetEvents()) != 2 || rest.GetNextBeforeId() != 0 {
+		t.Fatalf("second page = %v, %v", rest, err)
+	}
+	if last := rest.GetEvents()[1]; last.GetAction() != audit.ActionSetupTokenIssued || last.GetActorUserId() != "" {
+		t.Errorf("oldest event = %v", last)
+	}
+	_, err = b.audit.ListEvents(bg, &auditv1.ListEventsRequest{PageSize: 500})
+	wantCode(t, "page too large", err, connect.CodeInvalidArgument)
+
+	v, err := b.audit.VerifyLog(bg, &auditv1.VerifyLogRequest{})
+	if err != nil || !v.GetIntact() || v.GetEventsChecked() != 5 {
+		t.Fatalf("VerifyLog = %v, %v", v, err)
+	}
+	_, err = h.browser().audit.VerifyLog(bg, &auditv1.VerifyLogRequest{})
+	wantCode(t, "anonymous VerifyLog", err, connect.CodeUnauthenticated)
+}

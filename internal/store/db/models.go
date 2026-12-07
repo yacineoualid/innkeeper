@@ -29,6 +29,20 @@ type Installation struct {
 	CreatedAt time.Time
 }
 
+type Invitation struct {
+	ID             uuid.UUID
+	OrganizationID uuid.UUID
+	Email          string
+	Role           string
+	TokenHash      []byte
+	InvitedBy      *uuid.UUID
+	CreatedAt      time.Time
+	ExpiresAt      time.Time
+	AcceptedAt     *time.Time
+	AcceptedBy     *uuid.UUID
+	RevokedAt      *time.Time
+}
+
 type Membership struct {
 	UserID         uuid.UUID
 	OrganizationID uuid.UUID
@@ -52,6 +66,14 @@ type Passkey struct {
 	LastUsedAt *time.Time
 }
 
+type RecoveryToken struct {
+	TokenHash []byte
+	UserID    uuid.UUID
+	CreatedAt time.Time
+	ExpiresAt time.Time
+	UsedAt    *time.Time
+}
+
 type Session struct {
 	TokenHash  []byte
 	ID         uuid.UUID
@@ -62,6 +84,7 @@ type Session struct {
 	RevokedAt  *time.Time
 	UserAgent  string
 	IpAddress  *netip.Addr
+	VerifiedAt time.Time
 }
 
 type SetupToken struct {
@@ -81,13 +104,14 @@ type User struct {
 }
 
 type WebauthnCeremony struct {
-	ID             uuid.UUID
-	Kind           string
-	SessionData    []byte
-	UserName       string
-	UserEmail      string
-	UserHandle     []byte
-	SetupTokenHash []byte
-	CreatedAt      time.Time
-	ExpiresAt      time.Time
+	ID          uuid.UUID
+	Kind        string
+	SessionData []byte
+	UserName    string
+	UserEmail   string
+	UserHandle  []byte
+	TokenHash   []byte
+	CreatedAt   time.Time
+	ExpiresAt   time.Time
+	UserID      *uuid.UUID
 }

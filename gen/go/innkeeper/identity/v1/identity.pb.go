@@ -396,8 +396,13 @@ func (*GetCurrentUserRequest) Descriptor() ([]byte, []int) {
 
 // GetCurrentUserResponse describes the signed-in user.
 type GetCurrentUserResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	User          *User                  `protobuf:"bytes,1,opt,name=user,proto3" json:"user,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	User  *User                  `protobuf:"bytes,1,opt,name=user,proto3" json:"user,omitempty"`
+	// The user's role in the host organisation, such as "owner"; empty if they
+	// have none.
+	Role string `protobuf:"bytes,2,opt,name=role,proto3" json:"role,omitempty"`
+	// The permissions that role grants, such as "audit.read".
+	Permissions   []string `protobuf:"bytes,3,rep,name=permissions,proto3" json:"permissions,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -439,6 +444,205 @@ func (x *GetCurrentUserResponse) GetUser() *User {
 	return nil
 }
 
+func (x *GetCurrentUserResponse) GetRole() string {
+	if x != nil {
+		return x.Role
+	}
+	return ""
+}
+
+func (x *GetCurrentUserResponse) GetPermissions() []string {
+	if x != nil {
+		return x.Permissions
+	}
+	return nil
+}
+
+// BeginVerificationRequest has no fields.
+type BeginVerificationRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BeginVerificationRequest) Reset() {
+	*x = BeginVerificationRequest{}
+	mi := &file_innkeeper_identity_v1_identity_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BeginVerificationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BeginVerificationRequest) ProtoMessage() {}
+
+func (x *BeginVerificationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_identity_v1_identity_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BeginVerificationRequest.ProtoReflect.Descriptor instead.
+func (*BeginVerificationRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_identity_v1_identity_proto_rawDescGZIP(), []int{9}
+}
+
+// BeginVerificationResponse holds what the browser needs to ask for a passkey.
+type BeginVerificationResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Identifies this attempt; pass it to FinishVerification.
+	CeremonyId string `protobuf:"bytes,1,opt,name=ceremony_id,json=ceremonyId,proto3" json:"ceremony_id,omitempty"`
+	// PublicKeyCredentialRequestOptions in their WebAuthn JSON form.
+	RequestOptionsJson string `protobuf:"bytes,2,opt,name=request_options_json,json=requestOptionsJson,proto3" json:"request_options_json,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *BeginVerificationResponse) Reset() {
+	*x = BeginVerificationResponse{}
+	mi := &file_innkeeper_identity_v1_identity_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BeginVerificationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BeginVerificationResponse) ProtoMessage() {}
+
+func (x *BeginVerificationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_identity_v1_identity_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BeginVerificationResponse.ProtoReflect.Descriptor instead.
+func (*BeginVerificationResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_identity_v1_identity_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *BeginVerificationResponse) GetCeremonyId() string {
+	if x != nil {
+		return x.CeremonyId
+	}
+	return ""
+}
+
+func (x *BeginVerificationResponse) GetRequestOptionsJson() string {
+	if x != nil {
+		return x.RequestOptionsJson
+	}
+	return ""
+}
+
+// FinishVerificationRequest carries the passkey's answer.
+type FinishVerificationRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The ceremony_id from BeginVerification.
+	CeremonyId string `protobuf:"bytes,1,opt,name=ceremony_id,json=ceremonyId,proto3" json:"ceremony_id,omitempty"`
+	// The PublicKeyCredential returned by the browser, in its WebAuthn JSON
+	// form (AuthenticationResponseJSON).
+	CredentialJson string `protobuf:"bytes,2,opt,name=credential_json,json=credentialJson,proto3" json:"credential_json,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *FinishVerificationRequest) Reset() {
+	*x = FinishVerificationRequest{}
+	mi := &file_innkeeper_identity_v1_identity_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FinishVerificationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FinishVerificationRequest) ProtoMessage() {}
+
+func (x *FinishVerificationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_identity_v1_identity_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FinishVerificationRequest.ProtoReflect.Descriptor instead.
+func (*FinishVerificationRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_identity_v1_identity_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *FinishVerificationRequest) GetCeremonyId() string {
+	if x != nil {
+		return x.CeremonyId
+	}
+	return ""
+}
+
+func (x *FinishVerificationRequest) GetCredentialJson() string {
+	if x != nil {
+		return x.CredentialJson
+	}
+	return ""
+}
+
+// FinishVerificationResponse has no fields.
+type FinishVerificationResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FinishVerificationResponse) Reset() {
+	*x = FinishVerificationResponse{}
+	mi := &file_innkeeper_identity_v1_identity_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FinishVerificationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FinishVerificationResponse) ProtoMessage() {}
+
+func (x *FinishVerificationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_identity_v1_identity_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FinishVerificationResponse.ProtoReflect.Descriptor instead.
+func (*FinishVerificationResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_identity_v1_identity_proto_rawDescGZIP(), []int{12}
+}
+
 var File_innkeeper_identity_v1_identity_proto protoreflect.FileDescriptor
 
 const file_innkeeper_identity_v1_identity_proto_rawDesc = "" +
@@ -461,14 +665,28 @@ const file_innkeeper_identity_v1_identity_proto_rawDesc = "" +
 	"\x04user\x18\x01 \x01(\v2\x1b.innkeeper.identity.v1.UserR\x04user\"\x10\n" +
 	"\x0eSignOutRequest\"\x11\n" +
 	"\x0fSignOutResponse\"\x17\n" +
-	"\x15GetCurrentUserRequest\"I\n" +
+	"\x15GetCurrentUserRequest\"\x7f\n" +
 	"\x16GetCurrentUserResponse\x12/\n" +
-	"\x04user\x18\x01 \x01(\v2\x1b.innkeeper.identity.v1.UserR\x04user2\xbc\x03\n" +
+	"\x04user\x18\x01 \x01(\v2\x1b.innkeeper.identity.v1.UserR\x04user\x12\x12\n" +
+	"\x04role\x18\x02 \x01(\tR\x04role\x12 \n" +
+	"\vpermissions\x18\x03 \x03(\tR\vpermissions\"\x1a\n" +
+	"\x18BeginVerificationRequest\"n\n" +
+	"\x19BeginVerificationResponse\x12\x1f\n" +
+	"\vceremony_id\x18\x01 \x01(\tR\n" +
+	"ceremonyId\x120\n" +
+	"\x14request_options_json\x18\x02 \x01(\tR\x12requestOptionsJson\"e\n" +
+	"\x19FinishVerificationRequest\x12\x1f\n" +
+	"\vceremony_id\x18\x01 \x01(\tR\n" +
+	"ceremonyId\x12'\n" +
+	"\x0fcredential_json\x18\x02 \x01(\tR\x0ecredentialJson\"\x1c\n" +
+	"\x1aFinishVerificationResponse2\xbf\x05\n" +
 	"\vAuthService\x12j\n" +
 	"\vBeginSignIn\x12).innkeeper.identity.v1.BeginSignInRequest\x1a*.innkeeper.identity.v1.BeginSignInResponse\"\x04\xc8\xf3\x18\x02\x12m\n" +
 	"\fFinishSignIn\x12*.innkeeper.identity.v1.FinishSignInRequest\x1a+.innkeeper.identity.v1.FinishSignInResponse\"\x04\xc8\xf3\x18\x02\x12^\n" +
-	"\aSignOut\x12%.innkeeper.identity.v1.SignOutRequest\x1a&.innkeeper.identity.v1.SignOutResponse\"\x04\xc8\xf3\x18\x02\x12r\n" +
-	"\x0eGetCurrentUser\x12,.innkeeper.identity.v1.GetCurrentUserRequest\x1a-.innkeeper.identity.v1.GetCurrentUserResponse\"\x03\x90\x02\x01B\xeb\x01\n" +
+	"\aSignOut\x12%.innkeeper.identity.v1.SignOutRequest\x1a&.innkeeper.identity.v1.SignOutResponse\"\x04\xc8\xf3\x18\x02\x12v\n" +
+	"\x0eGetCurrentUser\x12,.innkeeper.identity.v1.GetCurrentUserRequest\x1a-.innkeeper.identity.v1.GetCurrentUserResponse\"\a\xc8\xf3\x18\x01\x90\x02\x01\x12|\n" +
+	"\x11BeginVerification\x12/.innkeeper.identity.v1.BeginVerificationRequest\x1a0.innkeeper.identity.v1.BeginVerificationResponse\"\x04\xc8\xf3\x18\x01\x12\x7f\n" +
+	"\x12FinishVerification\x120.innkeeper.identity.v1.FinishVerificationRequest\x1a1.innkeeper.identity.v1.FinishVerificationResponse\"\x04\xc8\xf3\x18\x01B\xeb\x01\n" +
 	"\x19com.innkeeper.identity.v1B\rIdentityProtoP\x01ZIgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/identity/v1;identityv1\xa2\x02\x03IIX\xaa\x02\x15Innkeeper.Identity.V1\xca\x02\x15Innkeeper\\Identity\\V1\xe2\x02!Innkeeper\\Identity\\V1\\GPBMetadata\xea\x02\x17Innkeeper::Identity::V1b\x06proto3"
 
 var (
@@ -483,34 +701,42 @@ func file_innkeeper_identity_v1_identity_proto_rawDescGZIP() []byte {
 	return file_innkeeper_identity_v1_identity_proto_rawDescData
 }
 
-var file_innkeeper_identity_v1_identity_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_innkeeper_identity_v1_identity_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_innkeeper_identity_v1_identity_proto_goTypes = []any{
-	(*User)(nil),                   // 0: innkeeper.identity.v1.User
-	(*BeginSignInRequest)(nil),     // 1: innkeeper.identity.v1.BeginSignInRequest
-	(*BeginSignInResponse)(nil),    // 2: innkeeper.identity.v1.BeginSignInResponse
-	(*FinishSignInRequest)(nil),    // 3: innkeeper.identity.v1.FinishSignInRequest
-	(*FinishSignInResponse)(nil),   // 4: innkeeper.identity.v1.FinishSignInResponse
-	(*SignOutRequest)(nil),         // 5: innkeeper.identity.v1.SignOutRequest
-	(*SignOutResponse)(nil),        // 6: innkeeper.identity.v1.SignOutResponse
-	(*GetCurrentUserRequest)(nil),  // 7: innkeeper.identity.v1.GetCurrentUserRequest
-	(*GetCurrentUserResponse)(nil), // 8: innkeeper.identity.v1.GetCurrentUserResponse
+	(*User)(nil),                       // 0: innkeeper.identity.v1.User
+	(*BeginSignInRequest)(nil),         // 1: innkeeper.identity.v1.BeginSignInRequest
+	(*BeginSignInResponse)(nil),        // 2: innkeeper.identity.v1.BeginSignInResponse
+	(*FinishSignInRequest)(nil),        // 3: innkeeper.identity.v1.FinishSignInRequest
+	(*FinishSignInResponse)(nil),       // 4: innkeeper.identity.v1.FinishSignInResponse
+	(*SignOutRequest)(nil),             // 5: innkeeper.identity.v1.SignOutRequest
+	(*SignOutResponse)(nil),            // 6: innkeeper.identity.v1.SignOutResponse
+	(*GetCurrentUserRequest)(nil),      // 7: innkeeper.identity.v1.GetCurrentUserRequest
+	(*GetCurrentUserResponse)(nil),     // 8: innkeeper.identity.v1.GetCurrentUserResponse
+	(*BeginVerificationRequest)(nil),   // 9: innkeeper.identity.v1.BeginVerificationRequest
+	(*BeginVerificationResponse)(nil),  // 10: innkeeper.identity.v1.BeginVerificationResponse
+	(*FinishVerificationRequest)(nil),  // 11: innkeeper.identity.v1.FinishVerificationRequest
+	(*FinishVerificationResponse)(nil), // 12: innkeeper.identity.v1.FinishVerificationResponse
 }
 var file_innkeeper_identity_v1_identity_proto_depIdxs = []int32{
-	0, // 0: innkeeper.identity.v1.FinishSignInResponse.user:type_name -> innkeeper.identity.v1.User
-	0, // 1: innkeeper.identity.v1.GetCurrentUserResponse.user:type_name -> innkeeper.identity.v1.User
-	1, // 2: innkeeper.identity.v1.AuthService.BeginSignIn:input_type -> innkeeper.identity.v1.BeginSignInRequest
-	3, // 3: innkeeper.identity.v1.AuthService.FinishSignIn:input_type -> innkeeper.identity.v1.FinishSignInRequest
-	5, // 4: innkeeper.identity.v1.AuthService.SignOut:input_type -> innkeeper.identity.v1.SignOutRequest
-	7, // 5: innkeeper.identity.v1.AuthService.GetCurrentUser:input_type -> innkeeper.identity.v1.GetCurrentUserRequest
-	2, // 6: innkeeper.identity.v1.AuthService.BeginSignIn:output_type -> innkeeper.identity.v1.BeginSignInResponse
-	4, // 7: innkeeper.identity.v1.AuthService.FinishSignIn:output_type -> innkeeper.identity.v1.FinishSignInResponse
-	6, // 8: innkeeper.identity.v1.AuthService.SignOut:output_type -> innkeeper.identity.v1.SignOutResponse
-	8, // 9: innkeeper.identity.v1.AuthService.GetCurrentUser:output_type -> innkeeper.identity.v1.GetCurrentUserResponse
-	6, // [6:10] is the sub-list for method output_type
-	2, // [2:6] is the sub-list for method input_type
-	2, // [2:2] is the sub-list for extension type_name
-	2, // [2:2] is the sub-list for extension extendee
-	0, // [0:2] is the sub-list for field type_name
+	0,  // 0: innkeeper.identity.v1.FinishSignInResponse.user:type_name -> innkeeper.identity.v1.User
+	0,  // 1: innkeeper.identity.v1.GetCurrentUserResponse.user:type_name -> innkeeper.identity.v1.User
+	1,  // 2: innkeeper.identity.v1.AuthService.BeginSignIn:input_type -> innkeeper.identity.v1.BeginSignInRequest
+	3,  // 3: innkeeper.identity.v1.AuthService.FinishSignIn:input_type -> innkeeper.identity.v1.FinishSignInRequest
+	5,  // 4: innkeeper.identity.v1.AuthService.SignOut:input_type -> innkeeper.identity.v1.SignOutRequest
+	7,  // 5: innkeeper.identity.v1.AuthService.GetCurrentUser:input_type -> innkeeper.identity.v1.GetCurrentUserRequest
+	9,  // 6: innkeeper.identity.v1.AuthService.BeginVerification:input_type -> innkeeper.identity.v1.BeginVerificationRequest
+	11, // 7: innkeeper.identity.v1.AuthService.FinishVerification:input_type -> innkeeper.identity.v1.FinishVerificationRequest
+	2,  // 8: innkeeper.identity.v1.AuthService.BeginSignIn:output_type -> innkeeper.identity.v1.BeginSignInResponse
+	4,  // 9: innkeeper.identity.v1.AuthService.FinishSignIn:output_type -> innkeeper.identity.v1.FinishSignInResponse
+	6,  // 10: innkeeper.identity.v1.AuthService.SignOut:output_type -> innkeeper.identity.v1.SignOutResponse
+	8,  // 11: innkeeper.identity.v1.AuthService.GetCurrentUser:output_type -> innkeeper.identity.v1.GetCurrentUserResponse
+	10, // 12: innkeeper.identity.v1.AuthService.BeginVerification:output_type -> innkeeper.identity.v1.BeginVerificationResponse
+	12, // 13: innkeeper.identity.v1.AuthService.FinishVerification:output_type -> innkeeper.identity.v1.FinishVerificationResponse
+	8,  // [8:14] is the sub-list for method output_type
+	2,  // [2:8] is the sub-list for method input_type
+	2,  // [2:2] is the sub-list for extension type_name
+	2,  // [2:2] is the sub-list for extension extendee
+	0,  // [0:2] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_identity_v1_identity_proto_init() }
@@ -524,7 +750,7 @@ func file_innkeeper_identity_v1_identity_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_identity_v1_identity_proto_rawDesc), len(file_innkeeper_identity_v1_identity_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   9,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

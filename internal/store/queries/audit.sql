@@ -17,3 +17,16 @@ RETURNING id;
 
 -- name: ListAuditEvents :many
 SELECT * FROM audit_events WHERE id > @after_id ORDER BY id LIMIT @max_count;
+
+-- name: ListAuditEventsNewestFirst :many
+-- A page of events older than before_id (0 for the newest), with the actor's
+-- current name and email address.
+SELECT
+    e.id, e.occurred_at, e.actor_user_id, e.actor_ip, e.action,
+    e.target_type, e.target_id, e.details,
+    u.name AS actor_name, u.email AS actor_email
+FROM audit_events e
+LEFT JOIN users u ON u.id = e.actor_user_id
+WHERE (@before_id::bigint = 0 OR e.id < @before_id::bigint)
+ORDER BY e.id DESC
+LIMIT @max_count;

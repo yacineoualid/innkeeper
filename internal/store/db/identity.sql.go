@@ -23,6 +23,17 @@ func (q *Queries) CountCeremonies(ctx context.Context) (int64, error) {
 	return count, err
 }
 
+const countPasskeysForUser = `-- name: CountPasskeysForUser :one
+SELECT count(*) FROM passkeys WHERE user_id = $1
+`
+
+func (q *Queries) CountPasskeysForUser(ctx context.Context, userID uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countPasskeysForUser, userID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countUsers = `-- name: CountUsers :one
 
 SELECT count(*) FROM users
@@ -45,6 +56,23 @@ func (q *Queries) DeleteExpiredCeremonies(ctx context.Context, now time.Time) er
 	return err
 }
 
+const deletePasskey = `-- name: DeletePasskey :execrows
+DELETE FROM passkeys WHERE id = $1 AND user_id = $2
+`
+
+type DeletePasskeyParams struct {
+	ID     []byte
+	UserID uuid.UUID
+}
+
+func (q *Queries) DeletePasskey(ctx context.Context, arg DeletePasskeyParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deletePasskey, arg.ID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteUnusedSetupTokens = `-- name: DeleteUnusedSetupTokens :exec
 DELETE FROM setup_tokens WHERE used_at IS NULL
 `
@@ -60,6 +88,24 @@ SELECT id, email, name, webauthn_handle, created_at, disabled_at FROM users WHER
 
 func (q *Queries) GetUser(ctx context.Context, id uuid.UUID) (User, error) {
 	row := q.db.QueryRow(ctx, getUser, id)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.Name,
+		&i.WebauthnHandle,
+		&i.CreatedAt,
+		&i.DisabledAt,
+	)
+	return i, err
+}
+
+const getUserByEmail = `-- name: GetUserByEmail :one
+SELECT id, email, name, webauthn_handle, created_at, disabled_at FROM users WHERE lower(email) = lower($1)
+`
+
+func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error) {
+	row := q.db.QueryRow(ctx, getUserByEmail, email)
 	var i User
 	err := row.Scan(
 		&i.ID,
@@ -92,22 +138,23 @@ func (q *Queries) GetUserByWebAuthnHandle(ctx context.Context, webauthnHandle []
 
 const insertCeremony = `-- name: InsertCeremony :one
 INSERT INTO webauthn_ceremonies (
-    kind, session_data, user_name, user_email, user_handle, setup_token_hash, created_at, expires_at
+    kind, session_data, user_name, user_email, user_handle, user_id, token_hash, created_at, expires_at
 ) VALUES (
-    $1, $2, $3, $4, $5, $6, $7, $8
+    $1, $2, $3, $4, $5, $6, $7, $8, $9
 )
 RETURNING id
 `
 
 type InsertCeremonyParams struct {
-	Kind           string
-	SessionData    []byte
-	UserName       string
-	UserEmail      string
-	UserHandle     []byte
-	SetupTokenHash []byte
-	Now            time.Time
-	ExpiresAt      time.Time
+	Kind        string
+	SessionData []byte
+	UserName    string
+	UserEmail   string
+	UserHandle  []byte
+	UserID      *uuid.UUID
+	TokenHash   []byte
+	Now         time.Time
+	ExpiresAt   time.Time
 }
 
 func (q *Queries) InsertCeremony(ctx context.Context, arg InsertCeremonyParams) (uuid.UUID, error) {
@@ -117,7 +164,8 @@ func (q *Queries) InsertCeremony(ctx context.Context, arg InsertCeremonyParams) 
 		arg.UserName,
 		arg.UserEmail,
 		arg.UserHandle,
-		arg.SetupTokenHash,
+		arg.UserID,
+		arg.TokenHash,
 		arg.Now,
 		arg.ExpiresAt,
 	)
@@ -172,9 +220,10 @@ func (q *Queries) InsertOrganization(ctx context.Context, arg InsertOrganization
 	return i, err
 }
 
-const insertPasskey = `-- name: InsertPasskey :exec
+const insertPasskey = `-- name: InsertPasskey :one
 INSERT INTO passkeys (id, user_id, name, credential, created_at)
 VALUES ($1, $2, $3, $4, $5)
+RETURNING id, user_id, name, credential, created_at, last_used_at
 `
 
 type InsertPasskeyParams struct {
@@ -185,15 +234,24 @@ type InsertPasskeyParams struct {
 	Now        time.Time
 }
 
-func (q *Queries) InsertPasskey(ctx context.Context, arg InsertPasskeyParams) error {
-	_, err := q.db.Exec(ctx, insertPasskey,
+func (q *Queries) InsertPasskey(ctx context.Context, arg InsertPasskeyParams) (Passkey, error) {
+	row := q.db.QueryRow(ctx, insertPasskey,
 		arg.ID,
 		arg.UserID,
 		arg.Name,
 		arg.Credential,
 		arg.Now,
 	)
-	return err
+	var i Passkey
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Name,
+		&i.Credential,
+		&i.CreatedAt,
+		&i.LastUsedAt,
+	)
+	return i, err
 }
 
 const insertSetupToken = `-- name: InsertSetupToken :exec
@@ -304,10 +362,38 @@ func (q *Queries) LockInstallation(ctx context.Context) error {
 	return err
 }
 
+const lockUser = `-- name: LockUser :exec
+SELECT id FROM users WHERE id = $1 FOR UPDATE
+`
+
+// Serialises changes to a user's passkeys.
+func (q *Queries) LockUser(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, lockUser, id)
+	return err
+}
+
+const renamePasskey = `-- name: RenamePasskey :execrows
+UPDATE passkeys SET name = $1 WHERE id = $2 AND user_id = $3
+`
+
+type RenamePasskeyParams struct {
+	Name   string
+	ID     []byte
+	UserID uuid.UUID
+}
+
+func (q *Queries) RenamePasskey(ctx context.Context, arg RenamePasskeyParams) (int64, error) {
+	result, err := q.db.Exec(ctx, renamePasskey, arg.Name, arg.ID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const takeCeremony = `-- name: TakeCeremony :one
 DELETE FROM webauthn_ceremonies
 WHERE id = $1 AND kind = $2 AND expires_at > $3
-RETURNING id, kind, session_data, user_name, user_email, user_handle, setup_token_hash, created_at, expires_at
+RETURNING id, kind, session_data, user_name, user_email, user_handle, token_hash, created_at, expires_at, user_id
 `
 
 type TakeCeremonyParams struct {
@@ -327,9 +413,10 @@ func (q *Queries) TakeCeremony(ctx context.Context, arg TakeCeremonyParams) (Web
 		&i.UserName,
 		&i.UserEmail,
 		&i.UserHandle,
-		&i.SetupTokenHash,
+		&i.TokenHash,
 		&i.CreatedAt,
 		&i.ExpiresAt,
+		&i.UserID,
 	)
 	return i, err
 }

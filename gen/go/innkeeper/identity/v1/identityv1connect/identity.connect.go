@@ -34,6 +34,12 @@ const (
 	AuthServiceSignOutProcedure = "/innkeeper.identity.v1.AuthService/SignOut"
 	// AuthServiceGetCurrentUserProcedure is the procedure name of the AuthService's GetCurrentUser RPC.
 	AuthServiceGetCurrentUserProcedure = "/innkeeper.identity.v1.AuthService/GetCurrentUser"
+	// AuthServiceBeginVerificationProcedure is the procedure name of the AuthService's
+	// BeginVerification RPC.
+	AuthServiceBeginVerificationProcedure = "/innkeeper.identity.v1.AuthService/BeginVerification"
+	// AuthServiceFinishVerificationProcedure is the procedure name of the AuthService's
+	// FinishVerification RPC.
+	AuthServiceFinishVerificationProcedure = "/innkeeper.identity.v1.AuthService/FinishVerification"
 )
 
 var (
@@ -66,6 +72,20 @@ var (
 			IdempotencyLevel: connect.IdempotencyNoSideEffects,
 		}
 	})
+	authServiceBeginVerificationSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_identity_v1_identity_proto.Services().ByName("AuthService").Methods().ByName("BeginVerification"),
+			Procedure:  AuthServiceBeginVerificationProcedure,
+		}
+	})
+	authServiceFinishVerificationSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_identity_v1_identity_proto.Services().ByName("AuthService").Methods().ByName("FinishVerification"),
+			Procedure:  AuthServiceFinishVerificationProcedure,
+		}
+	})
 )
 
 // AuthServiceClient is a client for the innkeeper.identity.v1.AuthService service.
@@ -78,8 +98,16 @@ type AuthServiceClient interface {
 	FinishSignIn(context.Context, *v1.FinishSignInRequest) (*v1.FinishSignInResponse, error)
 	// SignOut ends the current session, if there is one, and clears the cookie.
 	SignOut(context.Context, *v1.SignOutRequest) (*v1.SignOutResponse, error)
-	// GetCurrentUser returns the signed-in user.
+	// GetCurrentUser returns the signed-in user, with their role and
+	// permissions in the host organisation.
 	GetCurrentUser(context.Context, *v1.GetCurrentUserRequest) (*v1.GetCurrentUserResponse, error)
+	// BeginVerification starts a passkey confirmation for the signed-in user.
+	// Only that user's passkeys are accepted. Sensitive actions need one in the
+	// last 10 minutes (see innkeeper.options.v1.StepUpRequired).
+	BeginVerification(context.Context, *v1.BeginVerificationRequest) (*v1.BeginVerificationResponse, error)
+	// FinishVerification checks the passkey's answer and records the
+	// confirmation on the current session.
+	FinishVerification(context.Context, *v1.FinishVerificationRequest) (*v1.FinishVerificationResponse, error)
 }
 
 // NewAuthServiceClient constructs a client for the innkeeper.identity.v1.AuthService service.
@@ -98,8 +126,16 @@ type AuthServiceHandler interface {
 	FinishSignIn(context.Context, *v1.FinishSignInRequest) (*v1.FinishSignInResponse, error)
 	// SignOut ends the current session, if there is one, and clears the cookie.
 	SignOut(context.Context, *v1.SignOutRequest) (*v1.SignOutResponse, error)
-	// GetCurrentUser returns the signed-in user.
+	// GetCurrentUser returns the signed-in user, with their role and
+	// permissions in the host organisation.
 	GetCurrentUser(context.Context, *v1.GetCurrentUserRequest) (*v1.GetCurrentUserResponse, error)
+	// BeginVerification starts a passkey confirmation for the signed-in user.
+	// Only that user's passkeys are accepted. Sensitive actions need one in the
+	// last 10 minutes (see innkeeper.options.v1.StepUpRequired).
+	BeginVerification(context.Context, *v1.BeginVerificationRequest) (*v1.BeginVerificationResponse, error)
+	// FinishVerification checks the passkey's answer and records the
+	// confirmation on the current session.
+	FinishVerification(context.Context, *v1.FinishVerificationRequest) (*v1.FinishVerificationResponse, error)
 }
 
 // RegisterAuthServiceHandler registers svc as the innkeeper.identity.v1.AuthService implementation
@@ -111,6 +147,8 @@ func RegisterAuthServiceHandler(server *connect.Server, svc AuthServiceHandler) 
 		connect.Method{Spec: authServiceFinishSignInSpec(), Handler: adapter.finishSignIn},
 		connect.Method{Spec: authServiceSignOutSpec(), Handler: adapter.signOut},
 		connect.Method{Spec: authServiceGetCurrentUserSpec(), Handler: adapter.getCurrentUser},
+		connect.Method{Spec: authServiceBeginVerificationSpec(), Handler: adapter.beginVerification},
+		connect.Method{Spec: authServiceFinishVerificationSpec(), Handler: adapter.finishVerification},
 	)
 }
 
@@ -131,6 +169,14 @@ func (UnimplementedAuthServiceHandler) SignOut(context.Context, *v1.SignOutReque
 
 func (UnimplementedAuthServiceHandler) GetCurrentUser(context.Context, *v1.GetCurrentUserRequest) (*v1.GetCurrentUserResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.identity.v1.AuthService.GetCurrentUser is not implemented")
+}
+
+func (UnimplementedAuthServiceHandler) BeginVerification(context.Context, *v1.BeginVerificationRequest) (*v1.BeginVerificationResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.identity.v1.AuthService.BeginVerification is not implemented")
+}
+
+func (UnimplementedAuthServiceHandler) FinishVerification(context.Context, *v1.FinishVerificationRequest) (*v1.FinishVerificationResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.identity.v1.AuthService.FinishVerification is not implemented")
 }
 
 type authServiceClient struct {
@@ -164,6 +210,22 @@ func (c *authServiceClient) SignOut(ctx context.Context, req *v1.SignOutRequest)
 func (c *authServiceClient) GetCurrentUser(ctx context.Context, req *v1.GetCurrentUserRequest) (*v1.GetCurrentUserResponse, error) {
 	var res v1.GetCurrentUserResponse
 	if err := c.client.CallUnary(ctx, authServiceGetCurrentUserSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *authServiceClient) BeginVerification(ctx context.Context, req *v1.BeginVerificationRequest) (*v1.BeginVerificationResponse, error) {
+	var res v1.BeginVerificationResponse
+	if err := c.client.CallUnary(ctx, authServiceBeginVerificationSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *authServiceClient) FinishVerification(ctx context.Context, req *v1.FinishVerificationRequest) (*v1.FinishVerificationResponse, error) {
+	var res v1.FinishVerificationResponse
+	if err := c.client.CallUnary(ctx, authServiceFinishVerificationSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -213,6 +275,30 @@ func (h authServiceHandler) getCurrentUser(ctx context.Context, _ connect.Spec, 
 		return err
 	}
 	res, err := h.svc.GetCurrentUser(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h authServiceHandler) beginVerification(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.BeginVerificationRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.BeginVerification(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h authServiceHandler) finishVerification(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.FinishVerificationRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.FinishVerification(ctx, &req)
 	if err != nil {
 		return err
 	}

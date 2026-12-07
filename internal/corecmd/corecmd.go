@@ -18,6 +18,9 @@ import (
 	"syscall"
 	"time"
 
+	"connectrpc.com/connect/v2"
+
+	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/core"
 	"github.com/yacineoualid/innkeeper/internal/identity"
 	"github.com/yacineoualid/innkeeper/internal/logging"
@@ -36,6 +39,9 @@ const usage = `innkeeper-core is the Innkeeper control plane.
 Usage:
   innkeeper-core [flags]             Serve the API and the web app
   innkeeper-core setup-url [flags]   Print a new setup URL for the first administrator
+  innkeeper-core recovery-url --email ADDRESS [flags]
+                                     Print a one-time link that lets the account add a new
+                                     passkey, valid for one hour
 
 Settings come from flags, then environment variables, then the file %s.
 
@@ -54,12 +60,13 @@ type options struct {
 	logLevel     string
 	logFormat    string
 	showVersion  bool
+	email        string // recovery-url only
 }
 
 // Run runs innkeeper-core with args and returns the exit code.
 func Run(args []string, stdout, stderr io.Writer) int {
 	sub := "serve"
-	if len(args) > 0 && args[0] == "setup-url" {
+	if len(args) > 0 && (args[0] == "setup-url" || args[0] == "recovery-url") {
 		sub, args = args[0], args[1:]
 	}
 
@@ -98,6 +105,9 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	fs.StringVar(&o.logLevel, "log-level", env.get("INNKEEPER_LOG_LEVEL", "info"), "log level: debug, info, warn or error")
 	fs.StringVar(&o.logFormat, "log-format", env.get("INNKEEPER_LOG_FORMAT", "text"), "log format: text or json")
 	fs.BoolVar(&o.showVersion, "version", false, "print the version and exit")
+	if sub == "recovery-url" {
+		fs.StringVar(&o.email, "email", "", "recovery-url: email address of the account to recover")
+	}
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
@@ -111,6 +121,10 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	if o.showVersion {
 		fmt.Fprintln(stdout, "innkeeper-core", version.Get())
 		return 0
+	}
+	if sub == "recovery-url" && strings.TrimSpace(o.email) == "" {
+		fmt.Fprintln(stderr, "innkeeper-core: recovery-url needs --email")
+		return 2
 	}
 	if o.publicURL == "" {
 		if o.tlsCert != "" {
@@ -133,8 +147,11 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	if sub == "setup-url" {
+	switch sub {
+	case "setup-url":
 		return setupURL(ctx, o, log, stdout)
+	case "recovery-url":
+		return recoveryURL(ctx, o, log, stdout)
 	}
 	return serve(ctx, o, log)
 }
@@ -182,7 +199,10 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 		TLSKeyFile:    o.tlsKey,
 		WebAssets:     assets,
 		Authenticator: svc,
-		Register:      svc.Register,
+		Register: func(server *connect.Server) {
+			svc.Register(server)
+			audit.NewService(st, log).Register(server)
+		},
 	}, log)
 	if err != nil {
 		log.Error("invalid configuration", "error", err)
@@ -216,6 +236,22 @@ func setupURL(ctx context.Context, o options, log *slog.Logger, stdout io.Writer
 	u, err := svc.IssueSetupToken(ctx)
 	if err != nil {
 		log.Error("cannot create a setup URL", "error", err)
+		return 1
+	}
+	fmt.Fprintln(stdout, u)
+	return 0
+}
+
+func recoveryURL(ctx context.Context, o options, log *slog.Logger, stdout io.Writer) int {
+	st, svc, err := openIdentity(ctx, o, log)
+	if err != nil {
+		log.Error("cannot create a recovery link", "error", err)
+		return 1
+	}
+	defer st.Close()
+	u, err := svc.IssueRecoveryURL(ctx, strings.TrimSpace(o.email))
+	if err != nil {
+		log.Error("cannot create a recovery link", "email", o.email, "error", err)
 		return 1
 	}
 	fmt.Fprintln(stdout, u)

@@ -18,6 +18,7 @@ import (
 	identityv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/identity/v1"
 	setupv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/setup/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
+	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
 
@@ -124,11 +125,11 @@ func (h setupHandler) BeginCreateFirstAdmin(ctx context.Context, req *setupv1.Be
 		return nil, s.internal(ctx, "begin passkey registration", err)
 	}
 	id, err := s.openCeremony(ctx, db.InsertCeremonyParams{
-		Kind:           kindFirstAdmin,
-		UserName:       name,
-		UserEmail:      email,
-		UserHandle:     user.handle,
-		SetupTokenHash: tokenHash,
+		Kind:       kindFirstAdmin,
+		UserName:   name,
+		UserEmail:  email,
+		UserHandle: user.handle,
+		TokenHash:  tokenHash,
 	}, session)
 	if err != nil {
 		return nil, s.internal(ctx, "store ceremony", err)
@@ -181,7 +182,7 @@ func (h setupHandler) FinishCreateFirstAdmin(ctx context.Context, req *setupv1.F
 		if n > 0 {
 			return errAlreadySetUp
 		}
-		used, err := q.UseSetupToken(ctx, db.UseSetupTokenParams{Now: now, TokenHash: c.SetupTokenHash})
+		used, err := q.UseSetupToken(ctx, db.UseSetupTokenParams{Now: now, TokenHash: c.TokenHash})
 		if err != nil {
 			return err
 		}
@@ -199,11 +200,11 @@ func (h setupHandler) FinishCreateFirstAdmin(ctx context.Context, req *setupv1.F
 			return err
 		}
 		if err := q.InsertMembership(ctx, db.InsertMembershipParams{
-			UserID: created.ID, OrganizationID: org.ID, Role: "owner", Now: now,
+			UserID: created.ID, OrganizationID: org.ID, Role: auth.RoleOwner, Now: now,
 		}); err != nil {
 			return err
 		}
-		if err := q.InsertPasskey(ctx, db.InsertPasskeyParams{
+		if _, err := q.InsertPasskey(ctx, db.InsertPasskeyParams{
 			ID: credential.ID, UserID: created.ID, Credential: stored, Now: now,
 		}); err != nil {
 			return err

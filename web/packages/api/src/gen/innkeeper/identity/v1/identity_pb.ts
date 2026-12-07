@@ -13,7 +13,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/identity/v1/identity.proto.
  */
 export const file_innkeeper_identity_v1_identity: GenFile = /*@__PURE__*/
-  fileDesc("CiRpbm5rZWVwZXIvaWRlbnRpdHkvdjEvaWRlbnRpdHkucHJvdG8SFWlubmtlZXBlci5pZGVudGl0eS52MSIvCgRVc2VyEgoKAmlkGAEgASgJEg0KBWVtYWlsGAIgASgJEgwKBG5hbWUYAyABKAkiFAoSQmVnaW5TaWduSW5SZXF1ZXN0IkgKE0JlZ2luU2lnbkluUmVzcG9uc2USEwoLY2VyZW1vbnlfaWQYASABKAkSHAoUcmVxdWVzdF9vcHRpb25zX2pzb24YAiABKAkiQwoTRmluaXNoU2lnbkluUmVxdWVzdBITCgtjZXJlbW9ueV9pZBgBIAEoCRIXCg9jcmVkZW50aWFsX2pzb24YAiABKAkiQQoURmluaXNoU2lnbkluUmVzcG9uc2USKQoEdXNlchgBIAEoCzIbLmlubmtlZXBlci5pZGVudGl0eS52MS5Vc2VyIhAKDlNpZ25PdXRSZXF1ZXN0IhEKD1NpZ25PdXRSZXNwb25zZSIXChVHZXRDdXJyZW50VXNlclJlcXVlc3QiQwoWR2V0Q3VycmVudFVzZXJSZXNwb25zZRIpCgR1c2VyGAEgASgLMhsuaW5ua2VlcGVyLmlkZW50aXR5LnYxLlVzZXIyvAMKC0F1dGhTZXJ2aWNlEmoKC0JlZ2luU2lnbkluEikuaW5ua2VlcGVyLmlkZW50aXR5LnYxLkJlZ2luU2lnbkluUmVxdWVzdBoqLmlubmtlZXBlci5pZGVudGl0eS52MS5CZWdpblNpZ25JblJlc3BvbnNlIgTI8xgCEm0KDEZpbmlzaFNpZ25JbhIqLmlubmtlZXBlci5pZGVudGl0eS52MS5GaW5pc2hTaWduSW5SZXF1ZXN0GisuaW5ua2VlcGVyLmlkZW50aXR5LnYxLkZpbmlzaFNpZ25JblJlc3BvbnNlIgTI8xgCEl4KB1NpZ25PdXQSJS5pbm5rZWVwZXIuaWRlbnRpdHkudjEuU2lnbk91dFJlcXVlc3QaJi5pbm5rZWVwZXIuaWRlbnRpdHkudjEuU2lnbk91dFJlc3BvbnNlIgTI8xgCEnIKDkdldEN1cnJlbnRVc2VyEiwuaW5ua2VlcGVyLmlkZW50aXR5LnYxLkdldEN1cnJlbnRVc2VyUmVxdWVzdBotLmlubmtlZXBlci5pZGVudGl0eS52MS5HZXRDdXJyZW50VXNlclJlc3BvbnNlIgOQAgFC6wEKGWNvbS5pbm5rZWVwZXIuaWRlbnRpdHkudjFCDUlkZW50aXR5UHJvdG9QAVpJZ2l0aHViLmNvbS95YWNpbmVvdWFsaWQvaW5ua2VlcGVyL2dlbi9nby9pbm5rZWVwZXIvaWRlbnRpdHkvdjE7aWRlbnRpdHl2MaICA0lJWKoCFUlubmtlZXBlci5JZGVudGl0eS5WMcoCFUlubmtlZXBlclxJZGVudGl0eVxWMeICIUlubmtlZXBlclxJZGVudGl0eVxWMVxHUEJNZXRhZGF0YeoCF0lubmtlZXBlcjo6SWRlbnRpdHk6OlYxYgZwcm90bzM", [file_innkeeper_options_v1_options]);
+  fileDesc("CiRpbm5rZWVwZXIvaWRlbnRpdHkvdjEvaWRlbnRpdHkucHJvdG8SFWlubmtlZXBlci5pZGVudGl0eS52MSIvCgRVc2VyEgoKAmlkGAEgASgJEg0KBWVtYWlsGAIgASgJEgwKBG5hbWUYAyABKAkiFAoSQmVnaW5TaWduSW5SZXF1ZXN0IkgKE0JlZ2luU2lnbkluUmVzcG9uc2USEwoLY2VyZW1vbnlfaWQYASABKAkSHAoUcmVxdWVzdF9vcHRpb25zX2pzb24YAiABKAkiQwoTRmluaXNoU2lnbkluUmVxdWVzdBITCgtjZXJlbW9ueV9pZBgBIAEoCRIXCg9jcmVkZW50aWFsX2pzb24YAiABKAkiQQoURmluaXNoU2lnbkluUmVzcG9uc2USKQoEdXNlchgBIAEoCzIbLmlubmtlZXBlci5pZGVudGl0eS52MS5Vc2VyIhAKDlNpZ25PdXRSZXF1ZXN0IhEKD1NpZ25PdXRSZXNwb25zZSIXChVHZXRDdXJyZW50VXNlclJlcXVlc3QiZgoWR2V0Q3VycmVudFVzZXJSZXNwb25zZRIpCgR1c2VyGAEgASgLMhsuaW5ua2VlcGVyLmlkZW50aXR5LnYxLlVzZXISDAoEcm9sZRgCIAEoCRITCgtwZXJtaXNzaW9ucxgDIAMoCSIaChhCZWdpblZlcmlmaWNhdGlvblJlcXVlc3QiTgoZQmVnaW5WZXJpZmljYXRpb25SZXNwb25zZRITCgtjZXJlbW9ueV9pZBgBIAEoCRIcChRyZXF1ZXN0X29wdGlvbnNfanNvbhgCIAEoCSJJChlGaW5pc2hWZXJpZmljYXRpb25SZXF1ZXN0EhMKC2NlcmVtb255X2lkGAEgASgJEhcKD2NyZWRlbnRpYWxfanNvbhgCIAEoCSIcChpGaW5pc2hWZXJpZmljYXRpb25SZXNwb25zZTK/BQoLQXV0aFNlcnZpY2USagoLQmVnaW5TaWduSW4SKS5pbm5rZWVwZXIuaWRlbnRpdHkudjEuQmVnaW5TaWduSW5SZXF1ZXN0GiouaW5ua2VlcGVyLmlkZW50aXR5LnYxLkJlZ2luU2lnbkluUmVzcG9uc2UiBMjzGAISbQoMRmluaXNoU2lnbkluEiouaW5ua2VlcGVyLmlkZW50aXR5LnYxLkZpbmlzaFNpZ25JblJlcXVlc3QaKy5pbm5rZWVwZXIuaWRlbnRpdHkudjEuRmluaXNoU2lnbkluUmVzcG9uc2UiBMjzGAISXgoHU2lnbk91dBIlLmlubmtlZXBlci5pZGVudGl0eS52MS5TaWduT3V0UmVxdWVzdBomLmlubmtlZXBlci5pZGVudGl0eS52MS5TaWduT3V0UmVzcG9uc2UiBMjzGAISdgoOR2V0Q3VycmVudFVzZXISLC5pbm5rZWVwZXIuaWRlbnRpdHkudjEuR2V0Q3VycmVudFVzZXJSZXF1ZXN0Gi0uaW5ua2VlcGVyLmlkZW50aXR5LnYxLkdldEN1cnJlbnRVc2VyUmVzcG9uc2UiB5ACAcjzGAESfAoRQmVnaW5WZXJpZmljYXRpb24SLy5pbm5rZWVwZXIuaWRlbnRpdHkudjEuQmVnaW5WZXJpZmljYXRpb25SZXF1ZXN0GjAuaW5ua2VlcGVyLmlkZW50aXR5LnYxLkJlZ2luVmVyaWZpY2F0aW9uUmVzcG9uc2UiBMjzGAESfwoSRmluaXNoVmVyaWZpY2F0aW9uEjAuaW5ua2VlcGVyLmlkZW50aXR5LnYxLkZpbmlzaFZlcmlmaWNhdGlvblJlcXVlc3QaMS5pbm5rZWVwZXIuaWRlbnRpdHkudjEuRmluaXNoVmVyaWZpY2F0aW9uUmVzcG9uc2UiBMjzGAFC6wEKGWNvbS5pbm5rZWVwZXIuaWRlbnRpdHkudjFCDUlkZW50aXR5UHJvdG9QAVpJZ2l0aHViLmNvbS95YWNpbmVvdWFsaWQvaW5ua2VlcGVyL2dlbi9nby9pbm5rZWVwZXIvaWRlbnRpdHkvdjE7aWRlbnRpdHl2MaICA0lJWKoCFUlubmtlZXBlci5JZGVudGl0eS5WMcoCFUlubmtlZXBlclxJZGVudGl0eVxWMeICIUlubmtlZXBlclxJZGVudGl0eVxWMVxHUEJNZXRhZGF0YeoCF0lubmtlZXBlcjo6SWRlbnRpdHk6OlYxYgZwcm90bzM", [file_innkeeper_options_v1_options]);
 
 /**
  * User is a person who can sign in.
@@ -198,6 +198,21 @@ export type GetCurrentUserResponse = Message<"innkeeper.identity.v1.GetCurrentUs
    * @generated from field: innkeeper.identity.v1.User user = 1;
    */
   user?: User | undefined;
+
+  /**
+   * The user's role in the host organisation, such as "owner"; empty if they
+   * have none.
+   *
+   * @generated from field: string role = 2;
+   */
+  role: string;
+
+  /**
+   * The permissions that role grants, such as "audit.read".
+   *
+   * @generated from field: repeated string permissions = 3;
+   */
+  permissions: string[];
 };
 
 /**
@@ -206,6 +221,93 @@ export type GetCurrentUserResponse = Message<"innkeeper.identity.v1.GetCurrentUs
  */
 export const GetCurrentUserResponseSchema: GenMessage<GetCurrentUserResponse> = /*@__PURE__*/
   messageDesc(file_innkeeper_identity_v1_identity, 8);
+
+/**
+ * BeginVerificationRequest has no fields.
+ *
+ * @generated from message innkeeper.identity.v1.BeginVerificationRequest
+ */
+export type BeginVerificationRequest = Message<"innkeeper.identity.v1.BeginVerificationRequest"> & {
+};
+
+/**
+ * Describes the message innkeeper.identity.v1.BeginVerificationRequest.
+ * Use `create(BeginVerificationRequestSchema)` to create a new message.
+ */
+export const BeginVerificationRequestSchema: GenMessage<BeginVerificationRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_identity_v1_identity, 9);
+
+/**
+ * BeginVerificationResponse holds what the browser needs to ask for a passkey.
+ *
+ * @generated from message innkeeper.identity.v1.BeginVerificationResponse
+ */
+export type BeginVerificationResponse = Message<"innkeeper.identity.v1.BeginVerificationResponse"> & {
+  /**
+   * Identifies this attempt; pass it to FinishVerification.
+   *
+   * @generated from field: string ceremony_id = 1;
+   */
+  ceremonyId: string;
+
+  /**
+   * PublicKeyCredentialRequestOptions in their WebAuthn JSON form.
+   *
+   * @generated from field: string request_options_json = 2;
+   */
+  requestOptionsJson: string;
+};
+
+/**
+ * Describes the message innkeeper.identity.v1.BeginVerificationResponse.
+ * Use `create(BeginVerificationResponseSchema)` to create a new message.
+ */
+export const BeginVerificationResponseSchema: GenMessage<BeginVerificationResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_identity_v1_identity, 10);
+
+/**
+ * FinishVerificationRequest carries the passkey's answer.
+ *
+ * @generated from message innkeeper.identity.v1.FinishVerificationRequest
+ */
+export type FinishVerificationRequest = Message<"innkeeper.identity.v1.FinishVerificationRequest"> & {
+  /**
+   * The ceremony_id from BeginVerification.
+   *
+   * @generated from field: string ceremony_id = 1;
+   */
+  ceremonyId: string;
+
+  /**
+   * The PublicKeyCredential returned by the browser, in its WebAuthn JSON
+   * form (AuthenticationResponseJSON).
+   *
+   * @generated from field: string credential_json = 2;
+   */
+  credentialJson: string;
+};
+
+/**
+ * Describes the message innkeeper.identity.v1.FinishVerificationRequest.
+ * Use `create(FinishVerificationRequestSchema)` to create a new message.
+ */
+export const FinishVerificationRequestSchema: GenMessage<FinishVerificationRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_identity_v1_identity, 11);
+
+/**
+ * FinishVerificationResponse has no fields.
+ *
+ * @generated from message innkeeper.identity.v1.FinishVerificationResponse
+ */
+export type FinishVerificationResponse = Message<"innkeeper.identity.v1.FinishVerificationResponse"> & {
+};
+
+/**
+ * Describes the message innkeeper.identity.v1.FinishVerificationResponse.
+ * Use `create(FinishVerificationResponseSchema)` to create a new message.
+ */
+export const FinishVerificationResponseSchema: GenMessage<FinishVerificationResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_identity_v1_identity, 12);
 
 /**
  * AuthService signs people in and out with passkeys. A successful sign-in
@@ -247,7 +349,8 @@ export const AuthService: GenService<{
     output: typeof SignOutResponseSchema;
   },
   /**
-   * GetCurrentUser returns the signed-in user.
+   * GetCurrentUser returns the signed-in user, with their role and
+   * permissions in the host organisation.
    *
    * @generated from rpc innkeeper.identity.v1.AuthService.GetCurrentUser
    */
@@ -255,6 +358,29 @@ export const AuthService: GenService<{
     methodKind: "unary";
     input: typeof GetCurrentUserRequestSchema;
     output: typeof GetCurrentUserResponseSchema;
+  },
+  /**
+   * BeginVerification starts a passkey confirmation for the signed-in user.
+   * Only that user's passkeys are accepted. Sensitive actions need one in the
+   * last 10 minutes (see innkeeper.options.v1.StepUpRequired).
+   *
+   * @generated from rpc innkeeper.identity.v1.AuthService.BeginVerification
+   */
+  beginVerification: {
+    methodKind: "unary";
+    input: typeof BeginVerificationRequestSchema;
+    output: typeof BeginVerificationResponseSchema;
+  },
+  /**
+   * FinishVerification checks the passkey's answer and records the
+   * confirmation on the current session.
+   *
+   * @generated from rpc innkeeper.identity.v1.AuthService.FinishVerification
+   */
+  finishVerification: {
+    methodKind: "unary";
+    input: typeof FinishVerificationRequestSchema;
+    output: typeof FinishVerificationResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_innkeeper_identity_v1_identity, 0);

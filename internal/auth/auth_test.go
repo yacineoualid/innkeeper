@@ -8,16 +8,24 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connecthttp"
+	"connectrpc.com/connect/v2/connectproto"
 	"github.com/google/uuid"
 	"google.golang.org/protobuf/reflect/protoreflect"
+	"google.golang.org/protobuf/reflect/protoregistry"
 
+	_ "github.com/yacineoualid/innkeeper/gen/go/innkeeper/audit/v1"
 	identityv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/identity/v1"
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/identity/v1/identityv1connect"
 	optionsv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/options/v1"
+	_ "github.com/yacineoualid/innkeeper/gen/go/innkeeper/setup/v1"
+	_ "github.com/yacineoualid/innkeeper/gen/go/innkeeper/system/v1"
+	teamv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/team/v1"
+	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/team/v1/teamv1connect"
 	"github.com/yacineoualid/innkeeper/internal/auth"
 )
 
@@ -34,34 +42,61 @@ func (stubAuth) GetCurrentUser(ctx context.Context, _ *identityv1.GetCurrentUser
 	return &identityv1.GetCurrentUserResponse{User: &identityv1.User{Id: p.UserID.String(), Email: p.Email}}, nil
 }
 
-func (stubAuth) SignOut(ctx context.Context, _ *identityv1.SignOutRequest) (*identityv1.SignOutResponse, error) {
+func (stubAuth) SignOut(context.Context, *identityv1.SignOutRequest) (*identityv1.SignOutResponse, error) {
 	return &identityv1.SignOutResponse{}, nil
 }
 
-// headerAuth signs in calls whose X-Test-User header is "alice".
+// stubTeam answers the team methods that the tests call.
+type stubTeam struct {
+	teamv1connect.UnimplementedTeamServiceHandler
+}
+
+func (stubTeam) ListRoles(context.Context, *teamv1.ListRolesRequest) (*teamv1.ListRolesResponse, error) {
+	return &teamv1.ListRolesResponse{}, nil
+}
+
+func (stubTeam) CreateInvitation(context.Context, *teamv1.CreateInvitationRequest) (*teamv1.CreateInvitationResponse, error) {
+	return &teamv1.CreateInvitationResponse{}, nil
+}
+
+// headerAuth signs in the callers named in the X-Test-User header.
 type headerAuth struct{ err error }
 
-var alice = &auth.Principal{UserID: uuid.New(), SessionID: uuid.New(), Email: "alice@example.com", Name: "Alice"}
+var users = map[string]*auth.Principal{
+	"owner":      {UserID: uuid.New(), Email: "owner@example.com", Role: auth.RoleOwner, RecentlyVerified: true},
+	"stale":      {UserID: uuid.New(), Email: "stale@example.com", Role: auth.RoleOwner},
+	"support":    {UserID: uuid.New(), Email: "support@example.com", Role: auth.RoleSupport, RecentlyVerified: true},
+	"no-role":    {UserID: uuid.New(), Email: "nobody@example.com", RecentlyVerified: true},
+	"odd-role":   {UserID: uuid.New(), Email: "odd@example.com", Role: "superuser", RecentlyVerified: true},
+	"sysadmin":   {UserID: uuid.New(), Email: "sys@example.com", Role: auth.RoleSysadmin, RecentlyVerified: true},
+	"auditor":    {UserID: uuid.New(), Email: "auditor@example.com", Role: auth.RoleAuditor},
+	"billing":    {UserID: uuid.New(), Email: "billing@example.com", Role: auth.RoleBilling},
+	"no-session": nil,
+}
 
 func (a headerAuth) Authenticate(_ context.Context, h *connect.Header) (*auth.Principal, error) {
 	if a.err != nil {
 		return nil, a.err
 	}
-	if h.Get("X-Test-User") == "alice" {
-		return alice, nil
-	}
-	return nil, nil
+	return users[h.Get("X-Test-User")], nil
 }
 
-func newClient(t *testing.T, a auth.Authenticator) identityv1connect.AuthServiceClient {
+type clients struct {
+	auth identityv1connect.AuthServiceClient
+	team teamv1connect.TeamServiceClient
+}
+
+func newClients(t *testing.T, a auth.Authenticator) clients {
 	t.Helper()
 	server := connect.NewServer(auth.NewInterceptor(a, slog.New(slog.DiscardHandler)))
 	identityv1connect.RegisterAuthServiceHandler(server, stubAuth{})
+	teamv1connect.RegisterTeamServiceHandler(server, stubTeam{})
 	mux := http.NewServeMux()
 	connecthttp.Mount(mux, server)
 	ts := httptest.NewServer(mux)
 	t.Cleanup(ts.Close)
-	return identityv1connect.NewAuthServiceClient(connect.NewClient(connecthttp.NewTransport(ts.Client(), ts.URL)))
+	c := connect.NewClient(connecthttp.NewTransport(ts.Client(), ts.URL))
+	return clients{auth: identityv1connect.NewAuthServiceClient(c), team: teamv1connect.NewTeamServiceClient(c)}
 }
 
 func asUser(name string) context.Context {
@@ -70,27 +105,107 @@ func asUser(name string) context.Context {
 	return ctx
 }
 
-func TestAccessOf(t *testing.T) {
-	methods := identityv1.File_innkeeper_identity_v1_identity_proto.Services().ByName("AuthService").Methods()
+func TestRuleOf(t *testing.T) {
+	authMethods := identityv1.File_innkeeper_identity_v1_identity_proto.Services().ByName("AuthService").Methods()
+	teamMethods := teamv1.File_innkeeper_team_v1_team_proto.Services().ByName("TeamService").Methods()
 	tests := []struct {
-		method string
-		want   optionsv1.Access
+		method protoreflect.MethodDescriptor
+		want   auth.Rule
 	}{
-		{"BeginSignIn", optionsv1.Access_ACCESS_PUBLIC},
-		{"FinishSignIn", optionsv1.Access_ACCESS_PUBLIC},
-		{"SignOut", optionsv1.Access_ACCESS_PUBLIC},
-		{"GetCurrentUser", optionsv1.Access_ACCESS_SIGNED_IN}, // no option: protected
+		{authMethods.ByName("SignOut"), auth.Rule{Access: optionsv1.Access_ACCESS_PUBLIC}},
+		{authMethods.ByName("GetCurrentUser"), auth.Rule{Access: optionsv1.Access_ACCESS_SIGNED_IN}},
+		{teamMethods.ByName("ListRoles"), auth.Rule{Permission: auth.PermStaffRead}},
+		{teamMethods.ByName("CreateInvitation"), auth.Rule{Permission: auth.PermStaffManage, StepUp: true}},
 	}
 	for _, tt := range tests {
-		t.Run(tt.method, func(t *testing.T) {
-			spec := connect.Spec{Schema: methods.ByName(protoreflect.Name(tt.method))}
-			if got := auth.AccessOf(spec); got != tt.want {
-				t.Errorf("AccessOf(%s) = %v, want %v", tt.method, got, tt.want)
-			}
-		})
+		if got := auth.RuleOf(tt.method); got != tt.want {
+			t.Errorf("RuleOf(%s) = %+v, want %+v", tt.method.Name(), got, tt.want)
+		}
 	}
-	if got := auth.AccessOf(connect.Spec{}); got != optionsv1.Access_ACCESS_SIGNED_IN {
-		t.Errorf("AccessOf(no schema) = %v, want signed in", got)
+}
+
+func TestRuleCheck(t *testing.T) {
+	public := optionsv1.Access_ACCESS_PUBLIC
+	signedIn := optionsv1.Access_ACCESS_SIGNED_IN
+	tests := []struct {
+		rule auth.Rule
+		ok   bool
+	}{
+		{auth.Rule{}, false}, // no rule at all: refused to everyone
+		{auth.Rule{Access: public}, true},
+		{auth.Rule{Access: public, Permission: auth.PermAuditRead}, false},
+		{auth.Rule{Access: public, StepUp: true}, false},
+		{auth.Rule{Access: signedIn}, true},
+		{auth.Rule{Access: signedIn, StepUp: true}, true},
+		{auth.Rule{Access: signedIn, Permission: auth.PermAuditRead}, false},
+		{auth.Rule{Permission: auth.PermAuditRead}, true},
+		{auth.Rule{Permission: auth.PermStaffManage, StepUp: true}, true},
+		{auth.Rule{Permission: "audit.write"}, false},
+		{auth.Rule{Access: 99}, false},
+	}
+	for _, tt := range tests {
+		if err := tt.rule.Check(); (err == nil) != tt.ok {
+			t.Errorf("%+v.Check() = %v, want ok=%v", tt.rule, err, tt.ok)
+		}
+	}
+}
+
+// TestEveryMethodHasARule checks the contract itself: every Innkeeper
+// method says who may call it, with a permission the control plane knows.
+func TestEveryMethodHasARule(t *testing.T) {
+	if err := auth.CheckRules(protoregistry.GlobalFiles); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRoles(t *testing.T) {
+	roles := auth.Roles()
+	if len(roles) == 0 || roles[0].ID != auth.RoleOwner {
+		t.Fatalf("the first role is %v, want the owner", roles)
+	}
+	seen := map[string]bool{}
+	for _, r := range roles {
+		if seen[r.ID] || r.ID == "" || r.Name == "" || r.Description == "" {
+			t.Errorf("role %+v is duplicated or incomplete", r)
+		}
+		seen[r.ID] = true
+		for _, p := range r.Permissions {
+			if !auth.KnownPermission(p) {
+				t.Errorf("role %s grants unknown permission %q", r.ID, p)
+			}
+		}
+	}
+	// The owner can do everything any other role can.
+	owner, _ := auth.RoleByID(auth.RoleOwner)
+	for _, r := range roles {
+		for _, p := range r.Permissions {
+			if !slices.Contains(owner.Permissions, p) {
+				t.Errorf("role %s grants %s, which the owner lacks", r.ID, p)
+			}
+		}
+	}
+	// Callers cannot change the built-in roles through the returned copies.
+	roles[0].Permissions[0] = "changed"
+	if again, _ := auth.RoleByID(auth.RoleOwner); again.Permissions[0] == "changed" {
+		t.Error("Roles returned the internal slice")
+	}
+}
+
+func TestPrincipalPermissions(t *testing.T) {
+	tests := []struct {
+		user string
+		want []string
+	}{
+		{"owner", []string{"staff.read", "staff.manage", "audit.read"}},
+		{"auditor", []string{"staff.read", "audit.read"}},
+		{"billing", []string{"staff.read"}},
+		{"no-role", []string{}},
+		{"odd-role", []string{}},
+	}
+	for _, tt := range tests {
+		if got := users[tt.user].Permissions(); !slices.Equal(got, tt.want) {
+			t.Errorf("%s permissions = %v, want %v", tt.user, got, tt.want)
+		}
 	}
 }
 
@@ -99,35 +214,93 @@ func TestInterceptor(t *testing.T) {
 		name string
 		auth auth.Authenticator
 		user string
-		want connect.Code // for GetCurrentUser; 0 means success
+		// Expected codes for GetCurrentUser (signed in), ListRoles
+		// (staff.read) and CreateInvitation (staff.manage with step-up);
+		// 0 means success.
+		signedIn, read, manage connect.Code
 	}{
-		{name: "no authenticator", auth: nil, user: "alice", want: connect.CodeUnauthenticated},
-		{name: "anonymous", auth: headerAuth{}, user: "", want: connect.CodeUnauthenticated},
-		{name: "unknown user", auth: headerAuth{}, user: "mallory", want: connect.CodeUnauthenticated},
-		{name: "signed in", auth: headerAuth{}, user: "alice"},
-		{name: "authenticator fails", auth: headerAuth{err: errors.New("database down")}, user: "alice", want: connect.CodeUnavailable},
+		{"no authenticator", nil, "owner", connect.CodeUnauthenticated, connect.CodeUnauthenticated, connect.CodeUnauthenticated},
+		{"anonymous", headerAuth{}, "", connect.CodeUnauthenticated, connect.CodeUnauthenticated, connect.CodeUnauthenticated},
+		{"unknown user", headerAuth{}, "no-session", connect.CodeUnauthenticated, connect.CodeUnauthenticated, connect.CodeUnauthenticated},
+		{"owner", headerAuth{}, "owner", 0, 0, 0},
+		{"owner without recent passkey", headerAuth{}, "stale", 0, 0, connect.CodePermissionDenied},
+		{"support", headerAuth{}, "support", 0, 0, connect.CodePermissionDenied},
+		{"no role", headerAuth{}, "no-role", 0, connect.CodePermissionDenied, connect.CodePermissionDenied},
+		{"unknown role", headerAuth{}, "odd-role", 0, connect.CodePermissionDenied, connect.CodePermissionDenied},
+		{"authenticator fails", headerAuth{err: errors.New("database down")}, "owner", connect.CodeUnavailable, connect.CodeUnavailable, connect.CodeUnavailable},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			client := newClient(t, tt.auth)
+			c := newClients(t, tt.auth)
 			ctx := asUser(tt.user)
 
-			res, err := client.GetCurrentUser(ctx, &identityv1.GetCurrentUserRequest{})
-			if tt.want == 0 {
-				if err != nil {
-					t.Fatalf("GetCurrentUser: %v", err)
-				}
-				if res.GetUser().GetEmail() != alice.Email {
-					t.Errorf("GetCurrentUser = %v, want alice", res)
-				}
-			} else if code := connect.CodeOf(err); code != tt.want {
-				t.Errorf("GetCurrentUser code = %v (%v), want %v", code, err, tt.want)
+			res, err := c.auth.GetCurrentUser(ctx, &identityv1.GetCurrentUserRequest{})
+			if checkCode(t, "GetCurrentUser", err, tt.signedIn) && res.GetUser().GetEmail() != users[tt.user].Email {
+				t.Errorf("GetCurrentUser = %v, want %s", res, tt.user)
 			}
+			_, err = c.team.ListRoles(ctx, &teamv1.ListRolesRequest{})
+			checkCode(t, "ListRoles", err, tt.read)
+			_, err = c.team.CreateInvitation(ctx, &teamv1.CreateInvitationRequest{})
+			checkCode(t, "CreateInvitation", err, tt.manage)
 
 			// A public method works for everybody, even when authentication fails.
-			if _, err := client.SignOut(ctx, &identityv1.SignOutRequest{}); err != nil {
+			if _, err := c.auth.SignOut(ctx, &identityv1.SignOutRequest{}); err != nil {
 				t.Errorf("SignOut: %v", err)
 			}
 		})
+	}
+}
+
+// checkCode reports whether err is a success, after checking it has code
+// want (0 for success).
+func checkCode(t *testing.T, method string, err error, want connect.Code) bool {
+	t.Helper()
+	if want == 0 {
+		if err != nil {
+			t.Errorf("%s: %v", method, err)
+		}
+		return err == nil
+	}
+	if code := connect.CodeOf(err); code != want {
+		t.Errorf("%s code = %v (%v), want %v", method, code, err, want)
+	}
+	return false
+}
+
+func TestStepUpErrorDetail(t *testing.T) {
+	c := newClients(t, headerAuth{})
+	_, err := c.team.CreateInvitation(asUser("stale"), &teamv1.CreateInvitationRequest{})
+	var ce *connect.Error
+	if !errors.As(err, &ce) {
+		t.Fatalf("CreateInvitation error = %v, want a Connect error", err)
+	}
+	found := false
+	for _, d := range ce.Details() {
+		msg, derr := connectproto.UnmarshalErrorDetail(d)
+		if _, ok := msg.(*optionsv1.StepUpRequired); derr == nil && ok {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("CreateInvitation error %v has no StepUpRequired detail", err)
+	}
+	// A missing permission is not a step-up problem.
+	_, err = c.team.CreateInvitation(asUser("support"), &teamv1.CreateInvitationRequest{})
+	if errors.As(err, &ce) && len(ce.Details()) != 0 {
+		t.Errorf("permission error carries details %v", ce.Details())
+	}
+}
+
+func TestInterceptorRefusesMethodWithoutRule(t *testing.T) {
+	called := false
+	next := func(context.Context, connect.Spec, connect.ServerStream) error {
+		called = true
+		return nil
+	}
+	intercept := auth.NewInterceptor(headerAuth{}, slog.New(slog.DiscardHandler))
+	ctx := auth.WithPrincipal(context.Background(), users["owner"])
+	err := intercept(next)(ctx, connect.Spec{Procedure: "/innkeeper.example.v1.ExampleService/Unruled"}, nil)
+	if connect.CodeOf(err) != connect.CodePermissionDenied || called {
+		t.Errorf("method without a rule: err = %v, handler called = %v; want refused", err, called)
 	}
 }
