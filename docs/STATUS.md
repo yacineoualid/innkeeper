@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-12-07.
+Last updated: 2026-12-09.
 
 **Current milestone: P0 · Foundations** (plan §11.3). Nothing is installable for real use yet.
 
@@ -9,7 +9,8 @@ Last updated: 2026-12-07.
 - Feature inventory of WHM, cPanel and WHMCS; development plan; feature parity matrix.
 - Licences: AGPL-3.0-only for server code, Apache-2.0 for `api/`, `gen/` and `web/packages/`; SPDX headers checked in CI.
 - ADR-0001 to ADR-0008 written. 0005 (isolation) and 0006 (edge) stay *Proposed* until their spikes pass.
-- ADR-0009 (identity, passkeys and sessions) and ADR-0010 (roles, staff invitations and account security) written and implemented; both *Proposed* until the owner accepts them. Threat note in `docs/security/threat-note-identity.md`.
+- ADR-0009 (identity, passkeys and sessions) and ADR-0010 (roles, staff invitations and account security) written, implemented and accepted. ADR-0009's open question (a host name for fresh servers) is still open. Threat note in `docs/security/threat-note-identity.md`.
+- Both slices merged into `main` (PR #2).
 - Code skeleton:
   - Go module, `innkeeper-core` (serves `/healthz`, the Connect API under `/rpc/` and the embedded web app; refuses plain HTTP off loopback; security headers; cross-origin protection), `innkeeperd` (`run`, and `facts` with OS, kernel, memory and cgroup v2 checks), `ik` (`version`).
   - API contract pipeline: `innkeeper.system.v1.SystemService/GetVersion`, generated Go and TypeScript code.
@@ -35,7 +36,7 @@ Last updated: 2026-12-07.
 
 ## Next (P0)
 
-1. **Spikes** (each ends by accepting or changing an ADR). They need two test VMs, one Ubuntu 24.04 and one AlmaLinux 9, with root access:
+1. **Spikes** (each ends by accepting or changing an ADR). They need two test VMs, one Ubuntu 24.04 and one AlmaLinux 9, with root access. Recommended to the owner on 2026-12-09: two small KVM VPSes (2 vCPU, 4 GB RAM, 40 GB disk, public IPv4), with Claude Code on the Ubuntu one attached to the session through Remote Control, and SSH from there to the AlmaLinux one. The edge spike can use sslip.io names and the Let's Encrypt staging service, so it does not wait for the project domain. Waiting for the servers:
    - account isolation: cgroup slices, the bubblewrap cage, project quotas, SELinux (ADR-0005);
    - edge routing with request holding and on-demand TLS (ADR-0006);
    - `cpmove` archive parser against real cPanel backups;
@@ -60,7 +61,7 @@ P0 exit: on fresh Ubuntu 24.04 and AlmaLinux 9 servers, install, finish the wiza
 
 ## Open questions for the owner
 
-- Accept ADR-0009, and choose how a fresh server without its own host name gets one for passkeys (ADR-0009, open question: own host name, sslip.io fallback, or TOTP for the first sign-in).
-- Accept ADR-0010 (roles, invitations, step-up and recovery), or say what to change. In particular: the five roles and what each may do, the 10-minute step-up window, and recovery only from the server's command line.
-- Project domain and the contact address for security reports (see `SECURITY.md`).
-- Test servers for the spikes: provider and budget.
+- How a fresh server without its own host name gets one for passkeys (ADR-0009, open question: own host name, sslip.io fallback, or TOTP for the first sign-in). The edge spike will show how well the sslip.io fallback works.
+- Project domain and the contact address for security reports (see `SECURITY.md`): the owner will give them later.
+- Order the two test servers (see Next, item 1).
+- Make `main` the default branch in the repository settings (GitHub still lists `claude/happy-rubin-6m39iv`; Claude cannot change repository settings).

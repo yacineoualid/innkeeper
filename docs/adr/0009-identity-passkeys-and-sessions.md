@@ -1,6 +1,6 @@
 # 0009. Identity: passkeys, sessions and first-admin setup
 
-- **Status**: Proposed
+- **Status**: Accepted (2026-12-09). The open question at the end is still open.
 - **Date**: 2026-12-06
 
 ## Context
