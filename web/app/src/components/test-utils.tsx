@@ -1,0 +1,74 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import type { Transport } from "@connectrpc/connect";
+import { TransportProvider } from "@connectrpc/connect-query";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterProvider,
+} from "@tanstack/react-router";
+import { render } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { vi } from "vitest";
+
+/** Renders ui inside a router and the API providers, with transport. */
+export function renderWithApi(ui: ReactNode, transport: Transport) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const router = createRouter({
+    routeTree: createRootRoute({ component: () => ui }),
+    history: createMemoryHistory({ initialEntries: ["/"] }),
+  });
+  return render(
+    <TransportProvider transport={transport}>
+      <QueryClientProvider client={client}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>
+    </TransportProvider>,
+  );
+}
+
+/** Fakes a browser with passkey support; returns the credentials mocks. */
+export function fakePasskeys(supported = true) {
+  const credentials = { create: vi.fn(), get: vi.fn() };
+  Object.defineProperty(navigator, "credentials", { value: credentials, configurable: true });
+  Object.defineProperty(window, "isSecureContext", { value: supported, configurable: true });
+  if (supported) vi.stubGlobal("PublicKeyCredential", class {});
+  return credentials;
+}
+
+const buffer = (...values: number[]) => new Uint8Array(values).buffer;
+
+/** A fake answer to navigator.credentials.get(). */
+export function fakeAssertion() {
+  return {
+    id: "AQI",
+    rawId: buffer(1, 2),
+    type: "public-key",
+    authenticatorAttachment: "platform",
+    getClientExtensionResults: () => ({}),
+    response: {
+      clientDataJSON: buffer(3),
+      authenticatorData: buffer(4),
+      signature: buffer(5),
+      userHandle: buffer(6),
+    },
+  };
+}
+
+/** A fake answer to navigator.credentials.create(). */
+export function fakeRegistration() {
+  return {
+    id: "AQI",
+    rawId: buffer(1, 2),
+    type: "public-key",
+    authenticatorAttachment: "platform",
+    getClientExtensionResults: () => ({}),
+    response: {
+      clientDataJSON: buffer(3),
+      attestationObject: buffer(4),
+      getTransports: () => ["internal"],
+    },
+  };
+}

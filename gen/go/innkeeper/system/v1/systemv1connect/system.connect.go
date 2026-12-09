@@ -44,6 +44,7 @@ var (
 // SystemServiceClient is a client for the innkeeper.system.v1.SystemService service.
 type SystemServiceClient interface {
 	// GetVersion returns the version of the control plane that answers the call.
+	// It is public so that the CLI can check which version it talks to.
 	GetVersion(context.Context, *v1.GetVersionRequest) (*v1.GetVersionResponse, error)
 }
 
@@ -56,6 +57,7 @@ func NewSystemServiceClient(client *connect.Client) SystemServiceClient {
 // SystemServiceHandler is an implementation of the innkeeper.system.v1.SystemService service.
 type SystemServiceHandler interface {
 	// GetVersion returns the version of the control plane that answers the call.
+	// It is public so that the CLI can check which version it talks to.
 	GetVersion(context.Context, *v1.GetVersionRequest) (*v1.GetVersionResponse, error)
 }
 

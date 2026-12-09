@@ -22,6 +22,14 @@ description: |
 depends:
   - systemd
   - innkeeper-agent
+# PostgreSQL may run on another server, so it is only recommended.
+overrides:
+  deb:
+    recommends:
+      - postgresql
+  rpm:
+    recommends:
+      - postgresql-server
 contents:
   - src: ${BIN_DIR}/innkeeper-core
     dst: /usr/bin/innkeeper-core
@@ -31,6 +39,11 @@ contents:
     dst: /usr/lib/systemd/system/innkeeper-core.service
     file_info:
       mode: 0644
+  - src: packaging/config/core.env
+    dst: /etc/innkeeper/core.env
+    type: config|noreplace
+    file_info:
+      mode: 0640
   - src: packaging/sysusers/innkeeper.conf
     dst: /usr/lib/sysusers.d/innkeeper.conf
     file_info:

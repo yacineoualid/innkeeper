@@ -18,10 +18,13 @@ export interface NavItem {
 export function AreaShell({
   area,
   nav,
+  account,
   children,
 }: {
   area: string;
   nav: NavItem[];
+  /** The signed-in user's menu, if any. */
+  account?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -34,8 +37,9 @@ export function AreaShell({
           <span className="rounded-full bg-canvas px-2.5 py-0.5 text-xs font-medium text-fg-muted">
             {area}
           </span>
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center gap-3">
             <ThemeToggle />
+            {account}
           </div>
         </div>
       </header>

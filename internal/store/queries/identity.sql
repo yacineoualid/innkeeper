@@ -1,0 +1,92 @@
+-- SPDX-License-Identifier: AGPL-3.0-only
+
+-- name: CountUsers :one
+SELECT count(*) FROM users;
+
+-- name: LockInstallation :exec
+-- Serialises first-admin creation.
+SELECT id FROM installation FOR UPDATE;
+
+-- name: DeleteUnusedSetupTokens :exec
+DELETE FROM setup_tokens WHERE used_at IS NULL;
+
+-- name: InsertSetupToken :exec
+INSERT INTO setup_tokens (token_hash, created_at, expires_at)
+VALUES (@token_hash, @now, @expires_at);
+
+-- name: IsSetupTokenValid :one
+SELECT EXISTS (
+    SELECT 1 FROM setup_tokens
+    WHERE token_hash = @token_hash AND used_at IS NULL AND expires_at > @now
+);
+
+-- name: UseSetupToken :execrows
+UPDATE setup_tokens SET used_at = @now::timestamptz
+WHERE token_hash = @token_hash AND used_at IS NULL AND expires_at > @now;
+
+-- name: InsertUser :one
+INSERT INTO users (email, name, webauthn_handle, created_at)
+VALUES (@email, @name, @webauthn_handle, @now)
+RETURNING *;
+
+-- name: GetUser :one
+SELECT * FROM users WHERE id = @id;
+
+-- name: GetUserByWebAuthnHandle :one
+SELECT * FROM users WHERE webauthn_handle = @webauthn_handle;
+
+-- name: GetUserByEmail :one
+SELECT * FROM users WHERE lower(email) = lower(@email);
+
+-- name: LockUser :exec
+-- Serialises changes to a user's passkeys.
+SELECT id FROM users WHERE id = @id FOR UPDATE;
+
+-- name: InsertOrganization :one
+INSERT INTO organizations (name, kind, created_at)
+VALUES (@name, @kind, @now)
+RETURNING *;
+
+-- name: InsertMembership :exec
+INSERT INTO memberships (user_id, organization_id, role, created_at)
+VALUES (@user_id, @organization_id, @role, @now);
+
+-- name: InsertPasskey :one
+INSERT INTO passkeys (id, user_id, name, credential, created_at)
+VALUES (@id, @user_id, @name, @credential, @now)
+RETURNING *;
+
+-- name: ListPasskeysForUser :many
+SELECT * FROM passkeys WHERE user_id = @user_id ORDER BY created_at, id;
+
+-- name: CountPasskeysForUser :one
+SELECT count(*) FROM passkeys WHERE user_id = @user_id;
+
+-- name: RenamePasskey :execrows
+UPDATE passkeys SET name = @name WHERE id = @id AND user_id = @user_id;
+
+-- name: DeletePasskey :execrows
+DELETE FROM passkeys WHERE id = @id AND user_id = @user_id;
+
+-- name: UpdatePasskeyAfterUse :exec
+UPDATE passkeys SET credential = @credential, last_used_at = @now::timestamptz WHERE id = @id;
+
+-- name: DeleteExpiredCeremonies :exec
+DELETE FROM webauthn_ceremonies WHERE expires_at <= @now;
+
+-- name: CountCeremonies :one
+SELECT count(*) FROM webauthn_ceremonies;
+
+-- name: InsertCeremony :one
+INSERT INTO webauthn_ceremonies (
+    kind, session_data, user_name, user_email, user_handle, user_id, token_hash, created_at, expires_at
+) VALUES (
+    @kind, @session_data, @user_name, @user_email, @user_handle, @user_id, @token_hash, @now, @expires_at
+)
+RETURNING id;
+
+-- name: TakeCeremony :one
+-- Deletes and returns the ceremony, so each one can be finished only once.
+DELETE FROM webauthn_ceremonies
+WHERE id = @id AND kind = @kind AND expires_at > @now
+RETURNING *;

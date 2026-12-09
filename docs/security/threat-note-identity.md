@@ -1,0 +1,57 @@
+# Threat note: identity and access
+
+This note covers identity and access in the control plane:
+- the setup token, first-admin creation, passkey sign-in, sessions and the audit log ([ADR-0009](../adr/0009-identity-passkeys-and-sessions.md));
+- roles and permissions, staff invitations, step-up confirmation, passkey and session management, account recovery and the audit log view ([ADR-0010](../adr/0010-roles-invitations-and-account-security.md)).
+
+It is listed for the external security audit.
+
+## Assets
+
+- Admin sessions: an admin controls every server and customer.
+- The setup token: whoever uses it first becomes the owner of the installation.
+- Invitation links: whoever uses one joins the staff with the role it names.
+- Recovery links: whoever uses one adds a passkey to the account and signs in as that person.
+- Roles: the owner role controls the staff, and so everything else.
+- The audit log: the record that shows what happened after an incident.
+
+## Threats and mitigations
+
+| Threat | Mitigation | Test |
+|---|---|---|
+| Phishing for credentials | Passkeys are bound to the panel's origin; there are no passwords | `TestSignInRejections` (foreign origin), `TestCeremonyIsSingleUse` |
+| Someone else uses the setup URL first | A 256-bit setup token is required, stored hashed, valid 24 hours, single use; a new token cancels the old one; setup stops working once a user exists; creating the first admin is serialised by a row lock | `TestSetupToken`, `TestSetupTokenExpiresBeforeFinish`, `TestSetupOnlyOnce` |
+| Setup token disclosed | It is written only to the service log (readable by root and the `adm` group) and printed by `innkeeper-core setup-url`, which needs database access. It travels in the URL fragment, which browsers never send to a server or in a `Referer` header | – (operational) |
+| Session theft through cross-site scripting | `HttpOnly` cookie; a strict Content-Security-Policy with no inline scripts; React escapes output | `TestHealthz` (security headers) |
+| Cross-site request forgery | Go's cross-origin protection rejects cross-site browser requests; `SameSite=Lax` cookies; Connect requires a JSON or Protobuf content type | `TestCrossSiteRPCRejected` |
+| Session fixation | Tokens are created by the server, and a new one at every sign-in | `TestSessionCookie` |
+| Cookie overwritten from a subdomain | Over HTTPS the cookie is `__Host-ik_session`: `Secure`, `Path=/`, no `Domain` | `TestSessionCookie` |
+| Database leak | Session tokens and setup tokens are stored as SHA-256 hashes; passkeys are public keys | `TestSessionCookie` |
+| Replay of a passkey response | Challenges are single use (taken from the database before verification) and expire after 5 minutes | `TestCeremonyIsSingleUse`, `TestCeremonyExpires` |
+| Cloned authenticator | If the signature counter goes backwards, sign-in is refused and an audit event is written | `TestClonedPasskeyRefused` (synced passkeys report no counter, so this rarely applies) |
+| Filling the database | Ceremonies expire, expired ones are deleted, and at most 1,000 can be open. Failed sign-ins are audited only when the passkey matches a known user, so anonymous callers cannot grow the audit log | `TestCeremonyCap`, `TestSignInRejections` |
+| Using a disabled account or a revoked session | Every request checks the session and the user's state; sessions end after 12 hours idle or 7 days | `TestDisabledUser`, `TestSessionTimeouts`, `TestFirstAdminThenSignIn` |
+| A new API method left unprotected | Every method in the contract states its rule: public, any signed-in user, or a named permission. A method with no rule, or a permission the server does not know, is refused to everyone, and the server will not start | `TestRuleOf`, `TestRuleCheck`, `TestEveryMethodHasARule`, `TestInterceptorRefusesMethodWithoutRule`, `TestInterceptor` |
+| A staff member does more than their role allows | The interceptor checks the permission before the handler runs. Roles are fixed in code and read with the session, so a role change applies at the next request | `TestInterceptor`, `TestRoles`, `TestInvitationNewAccount` (support cannot invite or read the audit log), `TestInvitationLifecycle` |
+| An administrator raises their own role, or locks everyone out | Nobody can change their own role or remove themselves; the last owner cannot be demoted; only owners hold `staff.manage` | `TestTeamRules` |
+| A stolen session cookie used to take over the account for good | Adding or removing a passkey, inviting staff, changing a role and removing a member need a passkey confirmation from the last 10 minutes (step-up). The confirmation must come from the session's own user, and from a ceremony that session started | `TestStepUp`, `TestStepUpErrorDetail` |
+| A removed staff member keeps access | Removal ends all their sessions at once; their account stays, without a role | `TestInvitationLifecycle` |
+| An invitation link is intercepted or reused | A 256-bit token, stored hashed, sent in the URL fragment, valid 7 days and single use. A new invitation to the same address replaces the open one, and an owner can cancel it. An existing account can accept only when signed in with the invited address; a new account gets that address | `TestInvitationNewAccount`, `TestInvitationLifecycle`, `TestInvitationExistingAccount` |
+| A ceremony for one purpose used for another | Each ceremony has a kind (sign-in, verify, add passkey, invitation, recovery), and a finish call takes only its own kind. A wrong attempt does not use the ceremony up | `TestPasskeyCeremonyKinds` |
+| Losing the last passkey, or piling up passkeys | The last passkey cannot be removed; at most 20 per person. The browser is told which passkeys the account has, so one device does not register twice, and the server refuses a repeat | `TestPasskeyManagement`, `TestPasskeyLimits` |
+| One user acting on another's passkeys or sessions | Passkeys and sessions are looked up with the caller's user ID; others' look not found | `TestPasskeyManagement`, `TestSessionManagement` |
+| Account recovery abused | Only someone with root on the server can make a recovery link (`innkeeper-core recovery-url`, which needs the database). It is valid 1 hour and once; a new one replaces the old. Recovery adds a passkey, ends every other session, and is audited with the number of sessions ended | `TestRecovery`, `TestRecoveryURL` |
+| Reading the audit log without the right | `ListEvents` and `VerifyLog` need `audit.read` (owner, system administrator, auditor) | `TestAuditService`, `TestInvitationNewAccount` |
+| Tampering with the audit log | Hash chain, plus triggers that block updates, deletes and truncation | `TestDatabaseRejectsChanges`, `TestVerifyFindsTampering` |
+
+## Known gaps (accepted for now)
+
+- No per-IP rate limits yet on the public sign-in methods. Planned with the API gateway work; the ceremony cap limits the damage meanwhile.
+- A database superuser can rewrite the audit log and recompute the chain. Shipping events to an external SIEM (plan §7.1) closes this.
+- `SystemService.GetVersion` is public, so anyone can read the exact version. Revisit when API tokens exist.
+- The IP address in sessions and the audit log is the direct peer. Behind a reverse proxy it will be the proxy's, until trusted proxy headers are handled with the edge (ADR-0006).
+- On plain-HTTP `localhost` (development, or an SSH tunnel) the cookie cannot be `Secure`. The control plane refuses plain HTTP anywhere else.
+- Invitation links are passed on by hand until the control plane can send email. Whoever holds a link for a new account can create it under the invited address, because the address is not confirmed separately. Send links over a channel you trust, and cancel any link that may have leaked.
+- Recovery adds a passkey but does not remove the old ones, because the person may still hold some. After a recovery, they should remove the passkey they lost (the admin guide says so).
+- Roles are fixed in code. Custom roles come later (ADR-0010).
+- The public invitation and recovery methods have no per-IP rate limits yet; guessing a 256-bit token is not practical, and the ceremony cap still applies.

@@ -10,7 +10,7 @@ cd "$(git rev-parse --show-toplevel)"
 status=0
 while IFS= read -r -d '' file; do
   case "$file" in
-    *.gen.ts) continue ;; # written by tools that cannot add headers
+    *.gen.ts | internal/store/db/*) continue ;; # written by tools that cannot add headers
   esac
   case "$file" in
     api/* | gen/* | web/packages/*) want="Apache-2.0" ;;

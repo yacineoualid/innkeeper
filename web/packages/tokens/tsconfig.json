@@ -1,7 +1,10 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "types": ["node"]
+    "types": ["node"],
+    // Node runs these files by stripping types, which cannot handle enums.
+    // Not set in the base: the generated API code uses enums.
+    "erasableSyntaxOnly": true
   },
   "include": ["src", "scripts"]
 }

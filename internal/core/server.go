@@ -17,8 +17,10 @@ import (
 
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connecthttp"
+	"google.golang.org/protobuf/reflect/protoregistry"
 
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/system/v1/systemv1connect"
+	"github.com/yacineoualid/innkeeper/internal/auth"
 )
 
 // DefaultListen is the address of the web UI and API listener (ADR-0004).
@@ -38,6 +40,11 @@ type Config struct {
 	TLSKeyFile  string
 	// WebAssets holds the built web app, or nil when the binary has none.
 	WebAssets fs.FS
+	// Authenticator finds the signed-in user of each call. With nil, nobody
+	// is signed in and only public methods work.
+	Authenticator auth.Authenticator
+	// Register adds more Connect services, such as sign-in, to the server.
+	Register func(*connect.Server)
 }
 
 // Server is the control plane's HTTP server.
@@ -55,10 +62,14 @@ func New(cfg Config, log *slog.Logger) (*Server, error) {
 	if (cfg.TLSCertFile == "") != (cfg.TLSKeyFile == "") {
 		return nil, errors.New("set both the TLS certificate and the TLS key, or neither")
 	}
-	// Until authentication exists, every RPC is public: refuse plain HTTP
-	// anywhere but loopback.
+	// Session cookies and setup tokens must not cross the network in clear
+	// text: refuse plain HTTP anywhere but loopback.
 	if cfg.TLSCertFile == "" && !isLoopback(cfg.Listen) {
 		return nil, fmt.Errorf("listen address %q is not a loopback address: TLS is required", cfg.Listen)
+	}
+	// Every method linked into the binary must say who may call it.
+	if err := auth.CheckRules(protoregistry.GlobalFiles); err != nil {
+		return nil, fmt.Errorf("API access rules: %w", err)
 	}
 	return &Server{cfg: cfg, log: log, handler: newHandler(cfg, log)}, nil
 }
@@ -126,8 +137,11 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 }
 
 func newHandler(cfg Config, log *slog.Logger) http.Handler {
-	rpc := connect.NewServer()
+	rpc := connect.NewServer(auth.NewInterceptor(cfg.Authenticator, log))
 	systemv1connect.RegisterSystemServiceHandler(rpc, systemService{})
+	if cfg.Register != nil {
+		cfg.Register(rpc)
+	}
 	rpcMux := http.NewServeMux()
 	connecthttp.Mount(rpcMux, rpc)
 
@@ -137,7 +151,7 @@ func newHandler(cfg Config, log *slog.Logger) http.Handler {
 		w.Header().Set("Cache-Control", "no-store")
 		_, _ = w.Write([]byte("ok\n"))
 	})
-	mux.Handle(RPCPrefix+"/", http.StripPrefix(RPCPrefix, rpcMux))
+	mux.Handle(RPCPrefix+"/", noStore(http.StripPrefix(RPCPrefix, rpcMux)))
 	mux.Handle("/", newWebHandler(cfg.WebAssets))
 
 	return securityHeaders(http.NewCrossOriginProtection().Handler(logRequests(log, mux)))

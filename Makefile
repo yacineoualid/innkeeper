@@ -21,6 +21,8 @@ ARCH    ?= $(shell go env GOARCH)
 DIST    := dist
 BIN_DIR := $(DIST)/linux_$(ARCH)
 TOOLS   := $(CURDIR)/.bin
+# The web targets call workspace commands directly, never the root package.json
+# scripts, which run a nested bare `pnpm` that is not on PATH with Corepack alone.
 PNPM    ?= corepack pnpm
 export COREPACK_ENABLE_DOWNLOAD_PROMPT := 0
 
@@ -31,6 +33,10 @@ PROTOC_GEN_CONNECT_GO_VERSION := v2.0.2
 GOLANGCI_LINT_VERSION        := v2.15.0
 GOVULNCHECK_VERSION          := v1.10.0
 NFPM_VERSION                 := v2.49.0
+SQLC_VERSION                 := v1.31.1
+
+# Local development database; see CONTRIBUTING.md to create it.
+DEV_DATABASE_URL ?= postgres://innkeeper_dev:innkeeper_dev@localhost:5432/innkeeper_dev?sslmode=disable
 
 GEN_TOOLS := \
 	github.com/bufbuild/buf/cmd/buf@$(BUF_VERSION) \
@@ -50,8 +56,10 @@ help: ## Show this help
 
 .PHONY: tools tools-gen tools-lint tools-pkg
 tools: tools-gen tools-lint tools-pkg ## Install all pinned Go tools into .bin/
-tools-gen: ## Install the code generators (buf and plugins)
+tools-gen: ## Install the code generators (buf and plugins, sqlc)
 	$(call install-tools,$(GEN_TOOLS))
+	@# sqlc parses SQL with the PostgreSQL parser, a C library: it needs cgo.
+	GOBIN=$(TOOLS) CGO_ENABLED=1 go install github.com/sqlc-dev/sqlc/cmd/sqlc@$(SQLC_VERSION)
 tools-lint: ## Install golangci-lint and govulncheck
 	$(call install-tools,$(LINT_TOOLS))
 tools-pkg: ## Install nFPM
@@ -62,13 +70,14 @@ web-deps: ## Install the web dependencies
 	cd web && $(PNPM) install --frozen-lockfile
 
 .PHONY: generate
-generate: ## Regenerate API code (Go and TypeScript) and design token CSS
+generate: ## Regenerate API code (Go and TypeScript), database queries and design token CSS
 	$(TOOLS)/buf generate
-	cd web && $(PNPM) tokens
+	$(TOOLS)/sqlc generate
+	cd web && $(PNPM) --filter @innkeeper/tokens generate
 
 .PHONY: check-generated
 check-generated: generate ## Fail if generated files are out of date
-	@git diff --exit-code -- gen web/packages/api/src/gen web/packages/tokens || \
+	@git diff --exit-code -- gen internal/store/db web/packages/api/src/gen web/packages/tokens || \
 		{ echo "Generated files are out of date: run 'make generate' and commit the result."; exit 1; }
 
 .PHONY: build
@@ -77,7 +86,7 @@ build: ## Build the binaries without the web app into dist/linux_<arch>/
 
 .PHONY: web
 web: ## Build the web app into web/app/dist/
-	cd web && $(PNPM) build
+	cd web && $(PNPM) --filter @innkeeper/app build
 
 .PHONY: build-webui
 build-webui: web ## Build the binaries with the web app embedded
@@ -87,12 +96,12 @@ build-webui: web ## Build the binaries with the web app embedded
 test: test-go test-web ## Run all unit tests
 
 .PHONY: test-go
-test-go: ## Run the Go tests
+test-go: ## Run the Go tests (database tests need INNKEEPER_TEST_DATABASE_URL)
 	go test ./...
 
 .PHONY: test-web
 test-web: ## Run the web tests
-	cd web && $(PNPM) test
+	cd web && $(PNPM) -r test
 
 .PHONY: lint
 lint: ## Run all linters and format checks
@@ -100,7 +109,7 @@ lint: ## Run all linters and format checks
 	$(TOOLS)/golangci-lint fmt --diff ./...
 	$(TOOLS)/buf lint
 	$(TOOLS)/buf format --diff --exit-code
-	cd web && $(PNPM) lint && $(PNPM) typecheck
+	cd web && $(PNPM) lint && $(PNPM) -r typecheck
 	scripts/check-spdx.sh
 
 .PHONY: fmt
@@ -128,13 +137,20 @@ package: build-webui ## Build deb and rpm packages into dist/
 		done; \
 	done
 
+# In development, people use the web app through `make dev-web` on port 5173.
+DEV_CORE_FLAGS := --env-file= --public-url http://localhost:5173 --extra-origins http://localhost:8443
+
 .PHONY: dev-core
-dev-core: ## Run the control plane on 127.0.0.1:8443 (API only)
-	go run ./cmd/innkeeper-core --log-level debug
+dev-core: ## Run the control plane on 127.0.0.1:8443 (API only) with the dev database
+	INNKEEPER_DATABASE_URL='$(DEV_DATABASE_URL)' go run ./cmd/innkeeper-core $(DEV_CORE_FLAGS) --log-level debug
+
+.PHONY: dev-setup-url
+dev-setup-url: ## Print a new setup URL for the dev web app
+	@INNKEEPER_DATABASE_URL='$(DEV_DATABASE_URL)' go run ./cmd/innkeeper-core setup-url $(DEV_CORE_FLAGS) --log-level warn
 
 .PHONY: dev-web
 dev-web: ## Run the web app with hot reload (proxies the API to dev-core)
-	cd web && $(PNPM) dev
+	cd web && $(PNPM) --filter @innkeeper/app dev
 
 .PHONY: clean
 clean: ## Remove build output

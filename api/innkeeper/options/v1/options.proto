@@ -1,0 +1,39 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.options.v1;
+
+import "google/protobuf/descriptor.proto";
+
+// Access says who may call a method. Together with the permission option it
+// is the method's access rule (ADR-0009, ADR-0010).
+enum Access {
+  // Not set: the method needs the permission named by the permission option.
+  // A method with neither is refused to everyone, so a new method stays
+  // closed until it says who may call it.
+  ACCESS_UNSPECIFIED = 0;
+  // Any signed-in user. For methods that read or change only the caller's
+  // own account.
+  ACCESS_SIGNED_IN = 1;
+  // Anyone, signed in or not. Use only for methods that must work before
+  // sign-in, such as the sign-in methods themselves.
+  ACCESS_PUBLIC = 2;
+}
+
+extend google.protobuf.MethodOptions {
+  // Who may call the method. The control plane enforces it for every call.
+  Access access = 51001;
+  // The permission the caller needs, such as "audit.read". It implies a
+  // signed-in user, and is checked against the caller's role in the host
+  // organisation (ADR-0010).
+  string permission = 51002;
+  // Whether the caller must have used a passkey in the last 10 minutes, to
+  // sign in or to confirm. For sensitive actions (ADR-0010).
+  bool step_up = 51003;
+}
+
+// StepUpRequired is an error detail. The call needs a recent passkey
+// confirmation: confirm with AuthService.BeginVerification and
+// FinishVerification, then try again.
+message StepUpRequired {}

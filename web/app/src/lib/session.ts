@@ -1,0 +1,23 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { useQuery } from "@connectrpc/connect-query";
+import { AuthService, type GetCurrentUserResponse } from "@innkeeper/api";
+
+/** Permissions named in the API contract (ADR-0010). */
+export const Permission = {
+  StaffRead: "staff.read",
+  StaffManage: "staff.manage",
+  AuditRead: "audit.read",
+} as const;
+
+export type PermissionName = (typeof Permission)[keyof typeof Permission];
+
+/** The signed-in user, their role and permissions. */
+export function useCurrentUser() {
+  return useQuery(AuthService.method.getCurrentUser);
+}
+
+/** Whether the signed-in user's role grants permission. */
+export function can(me: GetCurrentUserResponse | undefined, permission: PermissionName): boolean {
+  return me?.permissions.includes(permission) ?? false;
+}

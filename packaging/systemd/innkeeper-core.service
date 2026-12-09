@@ -2,13 +2,14 @@
 [Unit]
 Description=Innkeeper control plane
 Documentation=https://github.com/yacineoualid/innkeeper
-After=network-online.target
+After=network-online.target postgresql.service
 Wants=network-online.target
 
 [Service]
 Type=exec
 User=innkeeper
 Group=innkeeper
+EnvironmentFile=-/etc/innkeeper/core.env
 ExecStart=/usr/bin/innkeeper-core --log-format json
 Restart=on-failure
 RestartSec=5s

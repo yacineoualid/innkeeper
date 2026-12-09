@@ -1,0 +1,226 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+// Package audit writes and verifies the audit log: an append-only,
+// hash-chained record of security-relevant actions (ADR-0009).
+//
+// Each event stores the SHA-256 hash of the event before it, so removing or
+// changing an event breaks the chain from that point on. The database also
+// rejects updates and deletes with a trigger.
+package audit
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/binary"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"hash"
+	"net/netip"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/yacineoualid/innkeeper/internal/store"
+	"github.com/yacineoualid/innkeeper/internal/store/db"
+)
+
+// Actions recorded in the audit log.
+const (
+	ActionSetupTokenIssued  = "setup.token_issued" //nolint:gosec // an action name, not a credential
+	ActionFirstAdminCreated = "setup.first_admin_created"
+
+	ActionSignIn       = "auth.sign_in"
+	ActionSignInFailed = "auth.sign_in_failed"
+	ActionSignOut      = "auth.sign_out"
+	ActionCloneWarning = "auth.passkey_clone_warning"
+	ActionVerified     = "auth.verified"
+
+	ActionPasskeyAdded         = "account.passkey_added"
+	ActionPasskeyRemoved       = "account.passkey_removed"
+	ActionSessionRevoked       = "account.session_revoked"
+	ActionOtherSessionsRevoked = "account.other_sessions_revoked"
+	ActionInvitationCreated    = "team.invitation_created"
+	ActionInvitationRevoked    = "team.invitation_revoked"
+	ActionInvitationAccepted   = "team.invitation_accepted"
+	ActionMemberRoleChanged    = "team.member_role_changed"
+	ActionMemberRemoved        = "team.member_removed"
+	ActionRecoveryLinkIssued   = "recovery.link_issued"
+	ActionRecoveryCompleted    = "recovery.completed"
+)
+
+// Event is one entry in the audit log.
+type Event struct {
+	Action      string
+	ActorUserID *uuid.UUID
+	ActorIP     *netip.Addr
+	TargetType  string
+	TargetID    string
+	// Details holds extra facts. String values only, so the hash input is
+	// the same before and after a round trip through the database.
+	Details map[string]string
+}
+
+// genesis is the previous hash of the first event.
+var genesis = make([]byte, sha256.Size)
+
+// Append adds e to the log through q, which should belong to the transaction
+// that makes the change e describes. It returns the new event's ID.
+func Append(ctx context.Context, q *db.Queries, now time.Time, e Event) (int64, error) {
+	if e.Action == "" {
+		return 0, errors.New("audit event without an action")
+	}
+	if err := q.LockAuditLog(ctx); err != nil {
+		return 0, fmt.Errorf("lock audit log: %w", err)
+	}
+	prev, err := q.LastAuditHash(ctx)
+	if store.IsNotFound(err) {
+		prev = genesis
+	} else if err != nil {
+		return 0, fmt.Errorf("read last audit hash: %w", err)
+	}
+
+	details, err := json.Marshal(nonNil(e.Details))
+	if err != nil {
+		return 0, err
+	}
+	var ip *netip.Addr
+	if e.ActorIP != nil && e.ActorIP.IsValid() {
+		a := e.ActorIP.Unmap()
+		ip = &a
+	}
+	occurred := now.UTC().Truncate(time.Microsecond) // PostgreSQL's precision
+	r := record{
+		occurredAt: occurred,
+		actor:      e.ActorUserID,
+		ip:         ip,
+		action:     e.Action,
+		targetType: e.TargetType,
+		targetID:   e.TargetID,
+		details:    details,
+	}
+	id, err := q.InsertAuditEvent(ctx, db.InsertAuditEventParams{
+		OccurredAt:  occurred,
+		ActorUserID: e.ActorUserID,
+		ActorIp:     ip,
+		Action:      e.Action,
+		TargetType:  e.TargetType,
+		TargetID:    e.TargetID,
+		Details:     details,
+		PrevHash:    prev,
+		Hash:        r.hash(prev),
+	})
+	if err != nil {
+		return 0, fmt.Errorf("write audit event: %w", err)
+	}
+	return id, nil
+}
+
+// BrokenChainError reports the first event whose hash does not match.
+type BrokenChainError struct {
+	EventID int64
+	Reason  string
+}
+
+func (e *BrokenChainError) Error() string {
+	return fmt.Sprintf("audit log is broken at event %d: %s", e.EventID, e.Reason)
+}
+
+// Verify checks the whole chain and returns the number of events checked.
+// If the chain is broken, the error is a *BrokenChainError.
+func Verify(ctx context.Context, q *db.Queries) (int64, error) {
+	const page = 1000
+	prev := genesis
+	var after, count int64
+	for {
+		events, err := q.ListAuditEvents(ctx, db.ListAuditEventsParams{AfterID: after, MaxCount: page})
+		if err != nil {
+			return count, fmt.Errorf("read audit events: %w", err)
+		}
+		for _, ev := range events {
+			if string(ev.PrevHash) != string(prev) {
+				return count, &BrokenChainError{ev.ID, "it does not link to the event before it"}
+			}
+			details, err := canonicalDetails(ev.Details)
+			if err != nil {
+				return count, &BrokenChainError{ev.ID, "its details are not valid"}
+			}
+			r := record{
+				occurredAt: ev.OccurredAt,
+				actor:      ev.ActorUserID,
+				ip:         ev.ActorIp,
+				action:     ev.Action,
+				targetType: ev.TargetType,
+				targetID:   ev.TargetID,
+				details:    details,
+			}
+			if string(r.hash(prev)) != string(ev.Hash) {
+				return count, &BrokenChainError{ev.ID, "its content does not match its hash"}
+			}
+			prev, after = ev.Hash, ev.ID
+			count++
+		}
+		if len(events) < page {
+			return count, nil
+		}
+	}
+}
+
+type record struct {
+	occurredAt time.Time
+	actor      *uuid.UUID
+	ip         *netip.Addr
+	action     string
+	targetType string
+	targetID   string
+	details    []byte
+}
+
+// hash returns SHA-256 over prev and every field, each prefixed with its
+// length so that no two different events produce the same input.
+func (r record) hash(prev []byte) []byte {
+	h := sha256.New()
+	put := func(b []byte) { writeField(h, b) }
+	put([]byte("innkeeper-audit-v1"))
+	put(prev)
+	put([]byte(r.occurredAt.UTC().Format(time.RFC3339Nano)))
+	if r.actor != nil {
+		put([]byte(r.actor.String()))
+	} else {
+		put(nil)
+	}
+	if r.ip != nil {
+		put([]byte(r.ip.String()))
+	} else {
+		put(nil)
+	}
+	put([]byte(r.action))
+	put([]byte(r.targetType))
+	put([]byte(r.targetID))
+	put(r.details)
+	return h.Sum(nil)
+}
+
+func writeField(h hash.Hash, b []byte) {
+	var n [4]byte
+	binary.BigEndian.PutUint32(n[:], uint32(len(b))) //nolint:gosec // fields are far below 4 GiB
+	h.Write(n[:])
+	h.Write(b)
+}
+
+// canonicalDetails re-encodes details read from the database exactly as
+// Append encoded them.
+func canonicalDetails(stored []byte) ([]byte, error) {
+	var m map[string]string
+	if err := json.Unmarshal(stored, &m); err != nil {
+		return nil, err
+	}
+	return json.Marshal(nonNil(m))
+}
+
+func nonNil(m map[string]string) map[string]string {
+	if m == nil {
+		return map[string]string{}
+	}
+	return m
+}

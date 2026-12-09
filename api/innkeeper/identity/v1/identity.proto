@@ -1,0 +1,122 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.identity.v1;
+
+import "innkeeper/options/v1/options.proto";
+
+// AuthService signs people in and out with passkeys. A successful sign-in
+// sets a session cookie; the browser sends it with every later call.
+service AuthService {
+  // BeginSignIn starts a passkey sign-in. The options work with any passkey
+  // of this installation, so no user name is needed.
+  rpc BeginSignIn(BeginSignInRequest) returns (BeginSignInResponse) {
+    option (innkeeper.options.v1.access) = ACCESS_PUBLIC;
+  }
+  // FinishSignIn checks the passkey's answer and, if it is valid, starts a
+  // session.
+  rpc FinishSignIn(FinishSignInRequest) returns (FinishSignInResponse) {
+    option (innkeeper.options.v1.access) = ACCESS_PUBLIC;
+  }
+  // SignOut ends the current session, if there is one, and clears the cookie.
+  rpc SignOut(SignOutRequest) returns (SignOutResponse) {
+    option (innkeeper.options.v1.access) = ACCESS_PUBLIC;
+  }
+  // GetCurrentUser returns the signed-in user, with their role and
+  // permissions in the host organisation.
+  rpc GetCurrentUser(GetCurrentUserRequest) returns (GetCurrentUserResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.access) = ACCESS_SIGNED_IN;
+  }
+  // BeginVerification starts a passkey confirmation for the signed-in user.
+  // Only that user's passkeys are accepted. Sensitive actions need one in the
+  // last 10 minutes (see innkeeper.options.v1.StepUpRequired).
+  rpc BeginVerification(BeginVerificationRequest) returns (BeginVerificationResponse) {
+    option (innkeeper.options.v1.access) = ACCESS_SIGNED_IN;
+  }
+  // FinishVerification checks the passkey's answer and records the
+  // confirmation on the current session.
+  rpc FinishVerification(FinishVerificationRequest) returns (FinishVerificationResponse) {
+    option (innkeeper.options.v1.access) = ACCESS_SIGNED_IN;
+  }
+}
+
+// User is a person who can sign in.
+message User {
+  // Unique ID (a UUID).
+  string id = 1;
+  // Email address.
+  string email = 2;
+  // Name shown in the interface.
+  string name = 3;
+}
+
+// BeginSignInRequest has no fields.
+message BeginSignInRequest {}
+
+// BeginSignInResponse holds what the browser needs to ask for a passkey.
+message BeginSignInResponse {
+  // Identifies this sign-in attempt; pass it to FinishSignIn. Valid for five
+  // minutes and for one attempt.
+  string ceremony_id = 1;
+  // PublicKeyCredentialRequestOptions in their WebAuthn JSON form, for
+  // navigator.credentials.get().
+  string request_options_json = 2;
+}
+
+// FinishSignInRequest carries the passkey's answer.
+message FinishSignInRequest {
+  // The ceremony_id from BeginSignIn.
+  string ceremony_id = 1;
+  // The PublicKeyCredential returned by the browser, in its WebAuthn JSON
+  // form (AuthenticationResponseJSON).
+  string credential_json = 2;
+}
+
+// FinishSignInResponse describes the user who signed in.
+message FinishSignInResponse {
+  User user = 1;
+}
+
+// SignOutRequest has no fields.
+message SignOutRequest {}
+
+// SignOutResponse has no fields.
+message SignOutResponse {}
+
+// GetCurrentUserRequest has no fields.
+message GetCurrentUserRequest {}
+
+// GetCurrentUserResponse describes the signed-in user.
+message GetCurrentUserResponse {
+  User user = 1;
+  // The user's role in the host organisation, such as "owner"; empty if they
+  // have none.
+  string role = 2;
+  // The permissions that role grants, such as "audit.read".
+  repeated string permissions = 3;
+}
+
+// BeginVerificationRequest has no fields.
+message BeginVerificationRequest {}
+
+// BeginVerificationResponse holds what the browser needs to ask for a passkey.
+message BeginVerificationResponse {
+  // Identifies this attempt; pass it to FinishVerification.
+  string ceremony_id = 1;
+  // PublicKeyCredentialRequestOptions in their WebAuthn JSON form.
+  string request_options_json = 2;
+}
+
+// FinishVerificationRequest carries the passkey's answer.
+message FinishVerificationRequest {
+  // The ceremony_id from BeginVerification.
+  string ceremony_id = 1;
+  // The PublicKeyCredential returned by the browser, in its WebAuthn JSON
+  // form (AuthenticationResponseJSON).
+  string credential_json = 2;
+}
+
+// FinishVerificationResponse has no fields.
+message FinishVerificationResponse {}

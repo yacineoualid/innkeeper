@@ -27,6 +27,15 @@ func securityHeaders(next http.Handler) http.Handler {
 	})
 }
 
+// noStore stops browsers and proxies from caching API responses, which can
+// hold personal data even when they come from GET requests.
+func noStore(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		next.ServeHTTP(w, r)
+	})
+}
+
 // logRequests logs each request at debug level.
 func logRequests(log *slog.Logger, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

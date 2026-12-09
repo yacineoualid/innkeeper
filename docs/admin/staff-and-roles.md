@@ -1,0 +1,99 @@
+# Staff, roles and account security
+
+This guide covers the people who run an Innkeeper installation: inviting staff, giving them roles, keeping passkeys safe, and getting back into an account after losing every passkey. The decisions behind it are in [ADR-0010](../adr/0010-roles-invitations-and-account-security.md).
+
+You need to be signed in to the Admin console. Creating the first administrator is in [Create the first administrator](first-administrator.md).
+
+## Roles
+
+Every member of staff has one role. A role is a fixed set of permissions; custom roles come later.
+
+| Role | See the staff | Manage the staff | Read the audit log |
+|---|---|---|---|
+| Owner | yes | yes | yes |
+| System administrator | yes | | yes |
+| Billing | yes | | |
+| Support | yes | | |
+| Auditor | yes | | yes |
+
+The roles will gain more permissions as servers, hosting accounts and billing arrive. The first administrator is an owner. Keep at least two owners, so losing one person does not leave nobody able to manage the staff.
+
+The menu shows only the sections your role allows.
+
+## Invite someone
+
+You need the owner role.
+
+1. Open **Staff and roles**.
+2. Under **Invitations**, enter the person's email address, choose a role, then choose **Invite**.
+3. Copy the **invitation link** and send it to them over a channel you trust, such as your team chat. Innkeeper cannot send email yet.
+
+The link works **once**, for **7 days**. Inviting the same address again cancels the earlier link. To cancel a link, choose **Cancel invitation** next to it. Anyone who has the link can use it, so cancel it if it may have leaked.
+
+The person opens the link and then:
+
+- **with no account yet**, enters their name and creates a passkey. They join with the invited address and are signed in;
+- **with an account already**, signs in with that account and chooses **Accept the invitation**. The account's email address must be the invited one.
+
+## Change a role or remove someone
+
+You need the owner role. Open **Staff and roles**.
+
+- **Change a role** with the role list on the person's row. The change applies to their next request; they do not need to sign in again.
+- **Remove** someone with **Remove**, then confirm. They are signed out everywhere at once. Their account stays, without a role, so the audit log keeps their name and you can invite them again later.
+
+You cannot change your own role or remove yourself; ask another owner. The last owner cannot be given another role.
+
+## Confirm it is you
+
+Some changes ask for your passkey again if you have not used it in the last **10 minutes**:
+
+- adding or removing a passkey;
+- inviting someone;
+- changing a role;
+- removing someone.
+
+A box titled **Confirm it is you** appears. Choose **Use passkey** and confirm on your device; the change then goes ahead. This means a stolen session cannot be used to add the thief's own passkey or to hand out roles.
+
+## Your passkeys and sessions
+
+Open **Your account**, or choose your name at the top right.
+
+- **Passkeys.** Keep at least two, on different devices, such as your phone and a security key. Give each a name so you can tell them apart. You cannot remove your last passkey, and you can have up to 20. A device that already holds a passkey for your account cannot add a second one.
+- **Where you are signed in.** Each browser that is signed in, with when it was last used and from which address. Sign out any you do not recognise, or choose **Sign out everywhere else**.
+
+## Recover an account
+
+If someone has lost every passkey, a person with root access to the server makes a **recovery link** for them:
+
+```bash
+sudo -u innkeeper innkeeper-core recovery-url --email grace@example.com
+```
+
+The link works **once**, for **1 hour**. Making a new one cancels the old one. Send it to the person over a channel you trust, after checking that it really is them who asks.
+
+They open the link and choose **Create a new passkey**. Innkeeper then:
+
+- adds the new passkey to their account;
+- signs them out everywhere else;
+- signs them in, on **Your account**.
+
+Their old passkeys are kept, because they may still hold some. They should remove the one they lost.
+
+## The audit log
+
+Owners, system administrators and auditors can open **Audit log**. It lists every sign-in, failed sign-in, invitation, role change, passkey change and recovery, newest first. Choose **Load older events** to go further back.
+
+Each event holds a fingerprint of the one before it, so changing or deleting an event breaks the chain. **Check the log** reads the whole log and says whether it is intact, or where the chain first breaks. A break means someone changed the database directly; treat it as a security incident.
+
+## If something goes wrong
+
+| Message | What to do |
+|---|---|
+| "This invitation link is invalid, expired or already used" | Ask an owner for a new invitation. |
+| "An account with this email address already exists" | Sign in with that account first, then open the invitation link again. |
+| "This invitation is for another email address" | Sign out, then sign in with the invited account. |
+| "This device already has a passkey for this account" | Use another device or security key, or keep the passkey you have. |
+| "Your role does not allow this" | Ask an owner for a role that includes it. |
+| "This recovery link is invalid, expired or already used" | Ask the server's administrator for a new link. |
+| `no account has this email address` from `recovery-url` | Check the address. A person who never joined needs an invitation instead. |
