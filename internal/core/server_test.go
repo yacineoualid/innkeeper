@@ -19,6 +19,7 @@ import (
 
 	systemv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/system/v1"
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/system/v1/systemv1connect"
+	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/version"
 )
 
@@ -235,5 +236,19 @@ func TestServeShutsDownOnCancel(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("Serve did not return after cancel")
+	}
+}
+
+func TestPublicCallsAreRateLimited(t *testing.T) {
+	ts := newTestServer(t, nil)
+	c := systemv1connect.NewSystemServiceClient(connect.NewClient(connecthttp.NewTransport(ts.Client(), ts.URL+RPCPrefix)))
+	for i := range auth.DefaultPublicBurst {
+		if _, err := c.GetVersion(context.Background(), &systemv1.GetVersionRequest{}); err != nil {
+			t.Fatalf("call %d: %v", i+1, err)
+		}
+	}
+	_, err := c.GetVersion(context.Background(), &systemv1.GetVersionRequest{})
+	if code := connect.CodeOf(err); code != connect.CodeResourceExhausted {
+		t.Errorf("call over the default limit: %v, want ResourceExhausted", err)
 	}
 }

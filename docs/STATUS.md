@@ -33,6 +33,7 @@ Last updated: 2026-12-09.
   - Recovery: `innkeeper-core recovery-url --email` (root only) makes a one-hour link that adds a passkey and ends every other session.
   - Audit log view: newest first, paged, with a check of the whole hash chain.
   - Web: Staff and roles, Your account and Audit log in the console; `/invite` and `/recover` pages. Checked end to end in Chromium with virtual authenticators. Admin guide: `docs/admin/staff-and-roles.md`.
+- Rate limits: anonymous calls to public methods are limited per client address (IPv6 per /64), with `ResourceExhausted` and `Retry-After` over the limit.
 
 ## Next (P0)
 
@@ -41,7 +42,7 @@ Last updated: 2026-12-09.
    - edge routing with request holding and on-demand TLS (ADR-0006);
    - `cpmove` archive parser against real cPanel backups;
    - race-free static file serving.
-2. **Control plane foundations**, rest: jobs and the event outbox (needed before the agent can run work), and per-IP rate limits on the public methods.
+2. **Control plane foundations**, rest: jobs and the event outbox (needed before the agent can run work).
 3. **Agent**: enrollment with join tokens, the mTLS stream, desired-state sync, the first reconciler (Linux user and cgroup slice).
 4. **Installer and setup wizard** skeleton: all questions asked, profile stored.
 5. **Design system**: core components and prototypes of the wizard, Customer panel home and checkout.
@@ -53,7 +54,7 @@ P0 exit: on fresh Ubuntu 24.04 and AlmaLinux 9 servers, install, finish the wiza
 - govulncheck v1.10.0 cannot type-check Go 1.27 source, so `make vuln` and CI scan the built binaries instead (less precise: it reports every vulnerable module, used or not). Switch back to source mode when a newer govulncheck supports Go 1.27.
 - The systemd units are written but not yet tested on a real server (this needs the test VMs below).
 - The PostgreSQL service image in CI is pinned by tag (`postgres:16`), not by digest: the registry lookup was rate-limited. Pin it by digest.
-- No per-IP rate limits on the public sign-in, invitation and recovery methods yet (threat note, known gaps).
+- Rate limits on the public methods are in memory and per process, and use the direct peer's address (threat note, known gaps).
 - Invitation links are copied and sent by hand: the control plane cannot send email yet. Account recovery is only through the `recovery-url` command on the server.
 - Roles are fixed in code; custom roles come later. The host organisation is always called "Host" until a settings page can rename it.
 - Passkey autofill (conditional mediation) is not used yet: sign-in is a button.

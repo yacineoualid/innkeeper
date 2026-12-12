@@ -45,6 +45,10 @@ type Config struct {
 	Authenticator auth.Authenticator
 	// Register adds more Connect services, such as sign-in, to the server.
 	Register func(*connect.Server)
+	// PublicLimiter caps anonymous calls to public methods per client
+	// address. With nil, New uses auth.DefaultPublicBurst and
+	// auth.DefaultPublicRefill.
+	PublicLimiter *auth.Limiter
 }
 
 // Server is the control plane's HTTP server.
@@ -66,6 +70,9 @@ func New(cfg Config, log *slog.Logger) (*Server, error) {
 	// text: refuse plain HTTP anywhere but loopback.
 	if cfg.TLSCertFile == "" && !isLoopback(cfg.Listen) {
 		return nil, fmt.Errorf("listen address %q is not a loopback address: TLS is required", cfg.Listen)
+	}
+	if cfg.PublicLimiter == nil {
+		cfg.PublicLimiter = auth.NewLimiter(auth.DefaultPublicBurst, auth.DefaultPublicRefill, nil)
 	}
 	// Every method linked into the binary must say who may call it.
 	if err := auth.CheckRules(protoregistry.GlobalFiles); err != nil {
@@ -137,7 +144,7 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 }
 
 func newHandler(cfg Config, log *slog.Logger) http.Handler {
-	rpc := connect.NewServer(auth.NewInterceptor(cfg.Authenticator, log))
+	rpc := connect.NewServer(auth.NewInterceptor(cfg.Authenticator, cfg.PublicLimiter, log))
 	systemv1connect.RegisterSystemServiceHandler(rpc, systemService{})
 	if cfg.Register != nil {
 		cfg.Register(rpc)

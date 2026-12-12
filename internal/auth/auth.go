@@ -10,7 +10,8 @@
 //
 // A method with none of these is refused to everyone, so a new method stays
 // closed until it says who may call it. (innkeeper.options.v1.step_up) also
-// asks for a passkey used in the last few minutes.
+// asks for a passkey used in the last few minutes. Anonymous calls to public
+// methods are rate limited per client address.
 package auth
 
 import (
@@ -18,7 +19,11 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
+	"net/netip"
+	"strconv"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connectproto"
@@ -158,7 +163,10 @@ func StepUpError() error {
 // NewInterceptor returns a server interceptor that authenticates every call
 // with a and enforces the method's access rule. With a nil Authenticator
 // nobody is signed in, so only public methods work.
-func NewInterceptor(a Authenticator, log *slog.Logger) connect.ServerInterceptor {
+//
+// limit, when not nil, caps anonymous calls to public methods per client
+// address. Signed-in calls are not counted.
+func NewInterceptor(a Authenticator, limit *Limiter, log *slog.Logger) connect.ServerInterceptor {
 	return func(next connect.ServerFunc) connect.ServerFunc {
 		return func(ctx context.Context, spec connect.Spec, stream connect.ServerStream) error {
 			var rule Rule
@@ -188,6 +196,12 @@ func NewInterceptor(a Authenticator, log *slog.Logger) connect.ServerInterceptor
 					ctx = WithPrincipal(ctx, p)
 				}
 			}
+			if _, signedIn := PrincipalFrom(ctx); public && !signedIn && limit != nil {
+				if ok, wait := limit.Allow(peerAddr(ctx)); !ok {
+					log.WarnContext(ctx, "rate limit reached", "procedure", spec.Procedure, "peer", peerAddr(ctx))
+					return rateLimited(ctx, wait)
+				}
+			}
 			if !public {
 				p, ok := PrincipalFrom(ctx)
 				switch {
@@ -202,4 +216,31 @@ func NewInterceptor(a Authenticator, log *slog.Logger) connect.ServerInterceptor
 			return next(ctx, spec, stream)
 		}
 	}
+}
+
+// peerAddr returns the address of the client that made the call. It is the
+// direct peer: behind a reverse proxy, the proxy's address.
+func peerAddr(ctx context.Context) netip.Addr {
+	info, ok := connect.CallInfoForServerContext(ctx)
+	if !ok {
+		return netip.Addr{}
+	}
+	if ap, err := netip.ParseAddrPort(info.PeerAddr); err == nil {
+		return ap.Addr().Unmap()
+	}
+	if ip, err := netip.ParseAddr(info.PeerAddr); err == nil {
+		return ip.Unmap()
+	}
+	return netip.Addr{}
+}
+
+// rateLimited is the error for a call over the limit. A Retry-After header
+// tells clients how many seconds to wait.
+func rateLimited(ctx context.Context, wait time.Duration) error {
+	if info, ok := connect.CallInfoForServerContext(ctx); ok {
+		seconds := max(1, int(math.Ceil(wait.Seconds())))
+		info.ResponseHeader().Set("Retry-After", strconv.Itoa(seconds))
+	}
+	return connect.NewError(connect.CodeResourceExhausted,
+		"too many requests from your address; wait a moment and try again")
 }

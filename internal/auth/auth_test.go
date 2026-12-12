@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"slices"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connecthttp"
@@ -86,9 +87,9 @@ type clients struct {
 	team teamv1connect.TeamServiceClient
 }
 
-func newClients(t *testing.T, a auth.Authenticator) clients {
+func newClients(t *testing.T, a auth.Authenticator, limit *auth.Limiter) clients {
 	t.Helper()
-	server := connect.NewServer(auth.NewInterceptor(a, slog.New(slog.DiscardHandler)))
+	server := connect.NewServer(auth.NewInterceptor(a, limit, slog.New(slog.DiscardHandler)))
 	identityv1connect.RegisterAuthServiceHandler(server, stubAuth{})
 	teamv1connect.RegisterTeamServiceHandler(server, stubTeam{})
 	mux := http.NewServeMux()
@@ -231,7 +232,7 @@ func TestInterceptor(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			c := newClients(t, tt.auth)
+			c := newClients(t, tt.auth, nil)
 			ctx := asUser(tt.user)
 
 			res, err := c.auth.GetCurrentUser(ctx, &identityv1.GetCurrentUserRequest{})
@@ -268,7 +269,7 @@ func checkCode(t *testing.T, method string, err error, want connect.Code) bool {
 }
 
 func TestStepUpErrorDetail(t *testing.T) {
-	c := newClients(t, headerAuth{})
+	c := newClients(t, headerAuth{}, nil)
 	_, err := c.team.CreateInvitation(asUser("stale"), &teamv1.CreateInvitationRequest{})
 	var ce *connect.Error
 	if !errors.As(err, &ce) {
@@ -297,10 +298,38 @@ func TestInterceptorRefusesMethodWithoutRule(t *testing.T) {
 		called = true
 		return nil
 	}
-	intercept := auth.NewInterceptor(headerAuth{}, slog.New(slog.DiscardHandler))
+	intercept := auth.NewInterceptor(headerAuth{}, nil, slog.New(slog.DiscardHandler))
 	ctx := auth.WithPrincipal(context.Background(), users["owner"])
 	err := intercept(next)(ctx, connect.Spec{Procedure: "/innkeeper.example.v1.ExampleService/Unruled"}, nil)
 	if connect.CodeOf(err) != connect.CodePermissionDenied || called {
 		t.Errorf("method without a rule: err = %v, handler called = %v; want refused", err, called)
 	}
+}
+
+func TestInterceptorRateLimit(t *testing.T) {
+	limit := auth.NewLimiter(2, time.Hour, nil)
+	c := newClients(t, headerAuth{}, limit)
+
+	// Anonymous calls to a public method use up the bucket...
+	for i := range 2 {
+		if _, err := c.auth.SignOut(asUser(""), &identityv1.SignOutRequest{}); err != nil {
+			t.Fatalf("anonymous call %d: %v", i+1, err)
+		}
+	}
+	ctx, info := connect.NewClientContext(context.Background())
+	_, err := c.auth.SignOut(ctx, &identityv1.SignOutRequest{})
+	if code := connect.CodeOf(err); code != connect.CodeResourceExhausted {
+		t.Fatalf("over the limit: %v, want ResourceExhausted", err)
+	}
+	if got := info.ResponseHeader().Get("Retry-After"); got != "3600" {
+		t.Errorf("Retry-After = %q, want 3600", got)
+	}
+
+	// ...but signed-in callers are not counted, and methods that need
+	// sign-in still answer Unauthenticated rather than ResourceExhausted.
+	if _, err := c.auth.SignOut(asUser("owner"), &identityv1.SignOutRequest{}); err != nil {
+		t.Errorf("signed-in call over the anonymous limit: %v", err)
+	}
+	_, err = c.auth.GetCurrentUser(asUser(""), &identityv1.GetCurrentUserRequest{})
+	checkCode(t, "GetCurrentUser", err, connect.CodeUnauthenticated)
 }
