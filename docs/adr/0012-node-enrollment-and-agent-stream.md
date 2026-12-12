@@ -1,6 +1,6 @@
 # 0012. Node enrollment, the internal CA and the agent stream
 
-- **Status**: Proposed
+- **Status**: Accepted (2026-12-12)
 - **Date**: 2026-12-12
 
 ## Context

@@ -40,8 +40,7 @@ Last updated: 2026-12-12.
   - Hourly housekeeping deletes expired ceremonies and the sessions, invitations, recovery and setup links that ended over 30 days ago.
   - `innkeeper.jobs.v1.JobService` and a console **Jobs** page: list by state, input, output and failed attempts; retry and cancel, audited. New permissions `jobs.read` (owner, system administrator, auditor) and `jobs.manage` (owner, system administrator).
   - Checked in Chromium in both themes. Admin guide: `docs/admin/background-jobs.md`; threat note: `docs/security/threat-note-jobs.md`.
-  - Merge request: PR #3 (rate limits, jobs, Go 1.27.5), open on 2026-12-12 with all checks passing.
-- Servers: enrollment and the agent stream (ADR-0012, *Proposed*; on the branch, not yet in a pull request):
+- Servers: enrollment and the agent stream (ADR-0012, accepted):
   - Internal CA (ECDSA P-256, 10 years), made at the first start. Its key is sealed in the database with a key-encryption key kept in `/var/lib/innkeeper/core/kek` (`internal/secrets`, `internal/pki`).
   - Join tokens: `ikjoin_…`, single use, one hour, pinning the CA's fingerprint. Made in the console (with step-up) or by `innkeeper-core join-token --roles …`; cancellable.
   - `innkeeperd join` makes the server's key, enrols through the agent listener (port 8444, TLS 1.3), writes its state with mode 0600 and starts the service. `innkeeperd run` waits to be joined, keeps the stream open (hello, welcome, heartbeats every 30 s, facts when they change), reconnects with jittered backoff and renews its 30-day certificate after 20 days.
@@ -49,6 +48,7 @@ Last updated: 2026-12-12.
   - New permissions `nodes.read` (owner, system administrator, support, auditor) and `nodes.manage` (owner, system administrator). Tokens and removals are audited.
   - Console **Servers** page: status, roles, system, failed checks; add a server, open tokens, remove with confirmation. Checked in Chromium with a real agent, in both themes and on a phone-sized screen.
   - `make dev-agent-join` and `make dev-agent` run a local agent. Admin guide: `docs/admin/servers.md`; threat note: `docs/security/threat-note-nodes.md`.
+- Rate limits, jobs, servers and Go 1.27.5 merged into `main` (PR #3).
 
 ## Next (P0)
 
@@ -81,8 +81,6 @@ P0 exit: on fresh Ubuntu 24.04 and AlmaLinux 9 servers, install, finish the wiza
 - govulncheck reports GO-2026-5932 in `golang.org/x/crypto` v0.58.0 (required through go-webauthn). Innkeeper does not call the affected code, and the fix is not in a tagged release yet. Upgrade when it is.
 
 ## Open questions for the owner
-
-- Accept ADR-0012 (node enrollment and the agent stream), or ask for changes. It is implemented on the branch.
 
 - How a fresh server without its own host name gets one for passkeys (ADR-0009, open question: own host name, sslip.io fallback, or TOTP for the first sign-in). The edge spike will show how well the sslip.io fallback works.
 - Project domain and the contact address for security reports (see `SECURITY.md`): the owner will give them later.
