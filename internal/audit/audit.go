@@ -47,6 +47,8 @@ const (
 	ActionMemberRemoved        = "team.member_removed"
 	ActionRecoveryLinkIssued   = "recovery.link_issued"
 	ActionRecoveryCompleted    = "recovery.completed"
+	ActionJobRetried           = "jobs.job_retried"
+	ActionJobCancelled         = "jobs.job_cancelled"
 )
 
 // Event is one entry in the audit log.

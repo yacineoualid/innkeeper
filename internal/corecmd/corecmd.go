@@ -23,6 +23,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/core"
 	"github.com/yacineoualid/innkeeper/internal/identity"
+	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/logging"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/version"
@@ -192,6 +193,12 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 	}
 	defer st.Close()
 
+	runner, err := jobs.New(st, jobs.Config{}, log)
+	if err != nil {
+		log.Error("cannot start", "error", err)
+		return 1
+	}
+
 	assets, _ := web.Assets()
 	srv, err := core.New(core.Config{
 		Listen:        o.listen,
@@ -202,6 +209,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 		Register: func(server *connect.Server) {
 			svc.Register(server)
 			audit.NewService(st, log).Register(server)
+			jobs.NewService(runner, log).Register(server)
 		},
 	}, log)
 	if err != nil {
@@ -219,11 +227,20 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 			"`innkeeper-core setup-url` prints a new one", "setup_url", u)
 	}
 
-	if err := srv.Run(ctx); err != nil {
-		log.Error("control plane stopped", "error", err)
+	if err := runner.Start(ctx); err != nil {
+		log.Error("cannot start", "error", err)
 		return 1
 	}
-	return 0
+	code := 0
+	if err := srv.Run(ctx); err != nil {
+		log.Error("control plane stopped", "error", err)
+		code = 1
+	}
+	if err := runner.Stop(ctx); err != nil {
+		log.Error("job runner stopped", "error", err)
+		code = 1
+	}
+	return code
 }
 
 func setupURL(ctx context.Context, o options, log *slog.Logger, stdout io.Writer) int {

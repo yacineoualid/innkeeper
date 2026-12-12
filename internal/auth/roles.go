@@ -10,11 +10,13 @@ const (
 	PermStaffRead   = "staff.read"
 	PermStaffManage = "staff.manage"
 	PermAuditRead   = "audit.read"
+	PermJobsRead    = "jobs.read"
+	PermJobsManage  = "jobs.manage"
 )
 
 // permissions lists every known permission. A method that names another one
 // is refused, and the control plane does not start.
-var permissions = []string{PermStaffRead, PermStaffManage, PermAuditRead}
+var permissions = []string{PermStaffRead, PermStaffManage, PermAuditRead, PermJobsRead, PermJobsManage}
 
 // KnownPermission reports whether p is a permission the control plane knows.
 func KnownPermission(p string) bool { return slices.Contains(permissions, p) }
@@ -42,13 +44,13 @@ var roles = []Role{
 		ID:          RoleOwner,
 		Name:        "Owner",
 		Description: "Full control of the installation, including staff and roles.",
-		Permissions: []string{PermStaffRead, PermStaffManage, PermAuditRead},
+		Permissions: []string{PermStaffRead, PermStaffManage, PermAuditRead, PermJobsRead, PermJobsManage},
 	},
 	{
 		ID:          RoleSysadmin,
 		Name:        "System administrator",
 		Description: "Runs servers and hosting, and reads the audit log.",
-		Permissions: []string{PermStaffRead, PermAuditRead},
+		Permissions: []string{PermStaffRead, PermAuditRead, PermJobsRead, PermJobsManage},
 	},
 	{
 		ID:          RoleBilling,
@@ -66,7 +68,7 @@ var roles = []Role{
 		ID:          RoleAuditor,
 		Name:        "Auditor",
 		Description: "Reads the audit log, and changes nothing.",
-		Permissions: []string{PermStaffRead, PermAuditRead},
+		Permissions: []string{PermStaffRead, PermAuditRead, PermJobsRead},
 	},
 }
 

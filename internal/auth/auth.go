@@ -197,8 +197,8 @@ func NewInterceptor(a Authenticator, limit *Limiter, log *slog.Logger) connect.S
 				}
 			}
 			if _, signedIn := PrincipalFrom(ctx); public && !signedIn && limit != nil {
-				if ok, wait := limit.Allow(peerAddr(ctx)); !ok {
-					log.WarnContext(ctx, "rate limit reached", "procedure", spec.Procedure, "peer", peerAddr(ctx))
+				if ok, wait := limit.Allow(PeerAddr(ctx)); !ok {
+					log.WarnContext(ctx, "rate limit reached", "procedure", spec.Procedure, "peer", PeerAddr(ctx))
 					return rateLimited(ctx, wait)
 				}
 			}
@@ -218,9 +218,10 @@ func NewInterceptor(a Authenticator, limit *Limiter, log *slog.Logger) connect.S
 	}
 }
 
-// peerAddr returns the address of the client that made the call. It is the
-// direct peer: behind a reverse proxy, the proxy's address.
-func peerAddr(ctx context.Context) netip.Addr {
+// PeerAddr returns the address of the client that made the call, or the zero
+// Addr if unknown. It is the direct peer: behind a reverse proxy, the proxy's
+// address.
+func PeerAddr(ctx context.Context) netip.Addr {
 	info, ok := connect.CallInfoForServerContext(ctx)
 	if !ok {
 		return netip.Addr{}

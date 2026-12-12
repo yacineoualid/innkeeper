@@ -1,0 +1,120 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.jobs.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+
+// JobService shows the background jobs of the control plane and lets staff
+// retry or cancel them (ADR-0011).
+service JobService {
+  // ListJobs returns jobs, newest first, one page at a time.
+  rpc ListJobs(ListJobsRequest) returns (ListJobsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "jobs.read";
+  }
+  // RetryJob makes a job run again as soon as possible. A running job is left
+  // alone. A job that used all its attempts gets one more.
+  rpc RetryJob(RetryJobRequest) returns (RetryJobResponse) {
+    option (innkeeper.options.v1.permission) = "jobs.manage";
+  }
+  // CancelJob stops a job from running again. A running job is asked to stop
+  // and is cancelled when it returns. A finished job is left alone.
+  rpc CancelJob(CancelJobRequest) returns (CancelJobResponse) {
+    option (innkeeper.options.v1.permission) = "jobs.manage";
+  }
+}
+
+// JobState is where a job is in its life.
+enum JobState {
+  JOB_STATE_UNSPECIFIED = 0;
+  // Waiting for a worker.
+  JOB_STATE_AVAILABLE = 1;
+  // Waiting for its time to run.
+  JOB_STATE_SCHEDULED = 2;
+  // A worker has it now.
+  JOB_STATE_RUNNING = 3;
+  // Failed and will be tried again.
+  JOB_STATE_RETRYABLE = 4;
+  // Finished without error.
+  JOB_STATE_COMPLETED = 5;
+  // Stopped by staff or by its own work; it will not run again.
+  JOB_STATE_CANCELLED = 6;
+  // Failed every attempt; it will not run again unless retried.
+  JOB_STATE_DISCARDED = 7;
+  // Held back until something releases it.
+  JOB_STATE_PENDING = 8;
+}
+
+// Job is one unit of background work.
+message Job {
+  // Later jobs have larger IDs.
+  int64 id = 1;
+  // What the job does, such as "cleanup" or "event".
+  string kind = 2;
+  JobState state = 3;
+  string queue = 4;
+  // How many times it has started, and how many it may.
+  int32 attempt = 5;
+  int32 max_attempts = 6;
+  google.protobuf.Timestamp created_at = 7;
+  // When it runs, or ran, or will run next.
+  google.protobuf.Timestamp scheduled_at = 8;
+  // When its last attempt started; unset if it has not started.
+  google.protobuf.Timestamp attempted_at = 9;
+  // When it reached a final state; unset if it has not.
+  google.protobuf.Timestamp finalized_at = 10;
+  // The job's input, as JSON. Jobs never carry secrets (ADR-0011).
+  string args_json = 11;
+  // What the job reported, as JSON; empty if it reported nothing.
+  string output_json = 12;
+  // Its failed attempts, oldest first.
+  repeated JobError errors = 13;
+}
+
+// JobError is one failed attempt.
+message JobError {
+  int32 attempt = 1;
+  google.protobuf.Timestamp at = 2;
+  // The error message. Stack traces stay on the server.
+  string message = 3;
+}
+
+// ListJobsRequest asks for a page of jobs.
+message ListJobsRequest {
+  // Only jobs in these states; all states if empty.
+  repeated JobState states = 1;
+  // At most this many jobs; 1 to 200, default 50.
+  int32 page_size = 2;
+  // Only jobs older than this ID; 0 for the newest.
+  int64 before_id = 3;
+}
+
+// ListJobsResponse holds a page of jobs.
+message ListJobsResponse {
+  repeated Job jobs = 1;
+  // Pass as before_id for the next page; 0 when there are no more jobs.
+  int64 next_before_id = 2;
+}
+
+// RetryJobRequest names the job to retry.
+message RetryJobRequest {
+  int64 id = 1;
+}
+
+// RetryJobResponse holds the job after the change.
+message RetryJobResponse {
+  Job job = 1;
+}
+
+// CancelJobRequest names the job to cancel.
+message CancelJobRequest {
+  int64 id = 1;
+}
+
+// CancelJobResponse holds the job after the change.
+message CancelJobResponse {
+  Job job = 1;
+}

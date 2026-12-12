@@ -156,7 +156,7 @@ func TestCurrentUserRole(t *testing.T) {
 	b := h.browser()
 	h.createFirstAdmin(b)
 	me := b.me(t)
-	if me.GetRole() != "owner" || !slices.Equal(me.GetPermissions(), []string{"staff.read", "staff.manage", "audit.read"}) {
+	if me.GetRole() != "owner" || !slices.Equal(me.GetPermissions(), []string{"staff.read", "staff.manage", "audit.read", "jobs.read", "jobs.manage"}) {
 		t.Errorf("GetCurrentUser = role %q, permissions %v", me.GetRole(), me.GetPermissions())
 	}
 }
