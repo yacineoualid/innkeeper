@@ -170,16 +170,20 @@ func (a *accounts) Apply(ctx context.Context, obj *agentv1.DesiredObject) Result
 		return failed("SystemError", err.Error())
 	}
 
-	// The limits.
-	if !a.systemd.Running() {
-		return degraded("NoSystemd", "the Linux user is ready, but its limits are not applied: systemd is not running on this server")
-	}
-	changed, err := writeIfChanged(a.dropIn(id), dropInContent(spec.GetLimits()))
+	// The limits. The drop-in is written even without systemd, which reads
+	// it when it starts.
+	path := a.dropIn(id)
+	changed, err := writeIfChanged(path, dropInContent(spec.GetLimits()))
 	if err != nil {
 		return failed("SystemError", err.Error())
 	}
+	if !a.systemd.Running() {
+		return degraded("NoSystemd", "the Linux user is ready, but its limits are not applied: systemd is not running on this server")
+	}
 	if changed {
 		if err := a.systemd.Reload(ctx); err != nil {
+			// Without the file, the retry writes it again and reloads.
+			_, _ = removeDropIn(path)
 			return failed("SystemdReload", err.Error())
 		}
 	}

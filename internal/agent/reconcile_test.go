@@ -344,13 +344,16 @@ func (f *fakeUsers) take() []string {
 type fakeSystemd struct {
 	running bool
 	reloads int
+	fail    error // returned by the next Reload
 }
 
 func (f *fakeSystemd) Running() bool { return f.running }
 
 func (f *fakeSystemd) Reload(context.Context) error {
 	f.reloads++
-	return nil
+	err := f.fail
+	f.fail = nil
+	return err
 }
 
 // testAccounts is the account reconciler on fakes, with its file system
@@ -444,13 +447,33 @@ func TestAccountsApply(t *testing.T) {
 		t.Errorf("home mode %v after repair", info.Mode().Perm())
 	}
 
-	// Without systemd, the user is made but the limits wait.
+	// A failed reload is tried again, though the drop-in is written.
+	obj.GetAccount().GetLimits().TasksMax = 300
+	sd.fail = errors.New("connection refused")
+	if r := a.Apply(bg, obj); r.State != agentv1.ObjectState_OBJECT_STATE_FAILED || r.Reason != "SystemdReload" {
+		t.Errorf("Apply with a failing reload = %+v", r)
+	}
+	if r := a.Apply(bg, obj); r.State != agentv1.ObjectState_OBJECT_STATE_READY || sd.reloads != 4 {
+		t.Errorf("Apply after a failed reload = %+v, %d reloads", r, sd.reloads)
+	}
+	if b, _ := os.ReadFile(dropIn); !strings.Contains(string(b), "TasksMax=300") {
+		t.Errorf("drop-in %q", b)
+	}
+
+	// Without systemd, the user and the drop-in are made but the limits
+	// wait for systemd.
 	sd.running = false
 	if r := a.Apply(bg, accountObj("b", "blog", 100001, 1, false)); r.State != agentv1.ObjectState_OBJECT_STATE_DEGRADED || r.Reason != "NoSystemd" {
 		t.Errorf("without systemd: %+v", r)
 	}
 	if _, ok := users.users["blog"]; !ok {
 		t.Error("without systemd, the user was not made")
+	}
+	if _, err := os.Stat(filepath.Join(a.root, "etc/systemd/system/user-100001.slice.d/50-innkeeper.conf")); err != nil {
+		t.Errorf("without systemd, the drop-in was not written: %v", err)
+	}
+	if sd.reloads != 4 {
+		t.Errorf("reloaded without systemd: %d", sd.reloads)
 	}
 }
 
