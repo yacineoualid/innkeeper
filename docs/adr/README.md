@@ -14,6 +14,7 @@ Each significant technical choice is recorded here as a short ADR, so the reason
 | [0008](0008-frontend.md) | Frontend stack and one web app | Accepted |
 | [0009](0009-identity-passkeys-and-sessions.md) | Identity: passkeys, sessions and first-admin setup | Accepted |
 | [0010](0010-roles-invitations-and-account-security.md) | Roles, staff invitations and account security | Accepted |
+| [0011](0011-jobs-and-events.md) | Durable jobs and transactional events | Proposed |
 
 ## Process
 
