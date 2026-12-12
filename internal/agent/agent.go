@@ -3,24 +3,65 @@
 // Package agent is innkeeperd, the node agent that runs on every server.
 //
 // The agent dials out to the control plane, receives desired state and
-// reports status (ADR-0003, ADR-0004). This skeleton only collects node facts;
-// enrollment and the control stream arrive in milestone P1.
+// reports status (ADR-0003, ADR-0004). It joins the installation with a
+// join token, then keeps a stream open to the control plane (ADR-0012).
+// Desired state arrives on that stream in a later step.
 package agent
 
 import (
 	"context"
+	"crypto/ecdsa"
+	"crypto/tls"
+	"crypto/x509"
+	"errors"
+	"io"
 	"log/slog"
+	"math/rand/v2"
+	"net"
 	"os"
+	"reflect"
+	"sync"
+	"time"
+
+	"connectrpc.com/connect/v2"
+	"github.com/google/uuid"
+
+	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
+	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1/agentv1connect"
+	"github.com/yacineoualid/innkeeper/internal/pki"
+	"github.com/yacineoualid/innkeeper/internal/version"
+)
+
+// DefaultStateDir is where the agent keeps its state.
+const DefaultStateDir = "/var/lib/innkeeper/agent"
+
+const (
+	// defaultPollInterval is how often an agent that cannot connect checks
+	// its state directory for a new identity.
+	defaultPollInterval = 5 * time.Second
+	// defaultHeartbeat applies if the control plane names no interval.
+	defaultHeartbeat = 30 * time.Second
+	// welcomeTimeout is how long the agent waits for the control plane's
+	// welcome.
+	welcomeTimeout = 30 * time.Second
+	// Reconnection delays: one second, doubling up to a minute.
+	minBackoff = time.Second
+	maxBackoff = time.Minute
 )
 
 // Config configures the agent.
 type Config struct {
 	// StateDir holds the node key, certificates and cached desired state.
 	StateDir string
+	// Facts collects the node's facts; nil reads them from the root file
+	// system.
+	Facts func() Facts
+	// Now is the clock for certificate renewal; nil means time.Now.
+	Now func() time.Time
+	// PollInterval is how often the agent checks its state directory while
+	// it waits to be joined; zero means five seconds.
+	PollInterval time.Duration
 }
-
-// DefaultStateDir is where the agent keeps its state.
-const DefaultStateDir = "/var/lib/innkeeper/agent"
 
 // Agent is the node agent.
 type Agent struct {
@@ -33,25 +74,308 @@ func New(cfg Config, log *slog.Logger) *Agent {
 	if cfg.StateDir == "" {
 		cfg.StateDir = DefaultStateDir
 	}
+	if cfg.Facts == nil {
+		cfg.Facts = func() Facts { return CollectFacts(os.DirFS("/")) }
+	}
+	if cfg.Now == nil {
+		cfg.Now = time.Now
+	}
+	if cfg.PollInterval == 0 {
+		cfg.PollInterval = defaultPollInterval
+	}
 	return &Agent{cfg: cfg, log: log}
 }
 
-// Run runs the agent until ctx is cancelled.
+// errIdentityChanged ends a stream when the server joined again.
+var errIdentityChanged = errors.New("the server joined again")
+
+// Run runs the agent until ctx is cancelled: it waits to be joined, then
+// keeps a stream open to the control plane, reconnecting when it breaks.
 func (a *Agent) Run(ctx context.Context) error {
-	facts := CollectFacts(os.DirFS("/"))
+	facts := a.cfg.Facts()
 	a.log.Info("agent starting",
 		"hostname", facts.Hostname,
 		"os", facts.OS.PrettyName,
 		"kernel", facts.Kernel,
 		"cgroup_v2", facts.CgroupV2,
 		"supported", facts.Supported,
+		"state_dir", a.cfg.StateDir,
 	)
 	for _, p := range facts.Problems {
 		a.log.Warn("node check failed", "problem", p)
 	}
-	a.log.Info("node is not enrolled: enrollment arrives in milestone P1", "state_dir", a.cfg.StateDir)
 
-	<-ctx.Done()
+	var retry backoff
+	var waiting string // the reason last logged, so a wait is logged once
+	for ctx.Err() == nil {
+		id, err := LoadIdentity(a.cfg.StateDir)
+		if err != nil {
+			if msg := err.Error(); msg != waiting {
+				waiting = msg
+				a.log.Warn("waiting to be joined", "reason", msg)
+			}
+			sleep(ctx, a.cfg.PollInterval)
+			continue
+		}
+		waiting = ""
+		if a.cfg.Now().After(id.Cert.NotAfter) {
+			a.log.Error("the node certificate has expired: remove the server in the console, then join it again with innkeeperd join --force",
+				"node", id.NodeID, "expired", id.Cert.NotAfter)
+			a.waitForNewIdentity(ctx, id.NodeID)
+			continue
+		}
+
+		connected, err := a.session(ctx, id)
+		if connected {
+			retry.reset()
+		}
+		a.afterSession(ctx, id, err, &retry)
+	}
 	a.log.Info("agent stopped")
 	return nil
+}
+
+// afterSession waits as the way a stream ended calls for.
+func (a *Agent) afterSession(ctx context.Context, id *Identity, err error, retry *backoff) {
+	if ctx.Err() != nil {
+		return
+	}
+	switch code := connect.CodeOf(err); {
+	case errors.Is(err, errIdentityChanged):
+		a.log.Info("the server joined again; reconnecting as the new node")
+	case code == connect.CodePermissionDenied || code == connect.CodeUnauthenticated:
+		a.log.Error("the control plane refused this server; if it was removed, join it again with innkeeperd join --force",
+			"node", id.NodeID, "error", err)
+		a.waitForNewIdentity(ctx, id.NodeID)
+		retry.reset()
+	default:
+		d := retry.next()
+		a.log.Warn("lost the connection to the control plane", "address", id.Address, "error", err, "retry_in", d.Round(time.Millisecond))
+		sleep(ctx, d)
+	}
+}
+
+// waitForNewIdentity waits until the state directory names another node.
+func (a *Agent) waitForNewIdentity(ctx context.Context, old uuid.UUID) {
+	for ctx.Err() == nil {
+		if id, err := readNodeFile(a.cfg.StateDir); err == nil && id.NodeID != old {
+			return
+		}
+		sleep(ctx, a.cfg.PollInterval)
+	}
+}
+
+// session runs one stream. connected reports whether the control plane
+// welcomed the agent.
+func (a *Agent) session(ctx context.Context, id *Identity) (connected bool, err error) {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	current := &keyPair{}
+	current.set(id.Key, id.Cert)
+	client := newHTTPClient(nodeTLSConfig(id, current))
+	defer client.CloseIdleConnections()
+	svc := agentv1connect.NewAgentServiceClient(newClient(client, id.Address))
+
+	stream, err := svc.Connect(ctx)
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = stream.Close() }()
+	msgs := make(chan *agentv1.ConnectResponse)
+	errc := make(chan error, 1)
+	go func() {
+		for {
+			m, err := stream.Receive()
+			if err != nil {
+				if errors.Is(err, io.EOF) {
+					err = errors.New("the control plane closed the stream")
+				}
+				errc <- err
+				return
+			}
+			select {
+			case msgs <- m:
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
+	// A failed send says little: the reason arrives on the receive side.
+	sendErr := func(err error) error {
+		select {
+		case rerr := <-errc:
+			return rerr
+		case <-time.After(5 * time.Second):
+			return err
+		}
+	}
+
+	facts := a.cfg.Facts()
+	if err := stream.Send(&agentv1.ConnectRequest{Message: &agentv1.ConnectRequest_Hello{Hello: &agentv1.Hello{
+		AgentVersion: version.Version,
+		Facts:        facts.Proto(),
+	}}}); err != nil {
+		return false, sendErr(err)
+	}
+	var welcome *agentv1.Welcome
+	timer := time.NewTimer(welcomeTimeout)
+	defer timer.Stop()
+	select {
+	case m := <-msgs:
+		if welcome = m.GetWelcome(); welcome == nil {
+			return false, errors.New("the control plane did not start with a welcome")
+		}
+	case err := <-errc:
+		return false, err
+	case <-timer.C:
+		return false, errors.New("no welcome from the control plane within 30 seconds")
+	case <-ctx.Done():
+		return false, ctx.Err()
+	}
+	interval := welcome.GetHeartbeatInterval().AsDuration()
+	if interval <= 0 {
+		interval = defaultHeartbeat
+	}
+	a.log.Info("connected to the control plane", "node", id.NodeID, "address", id.Address,
+		"control_plane_version", welcome.GetControlPlaneVersion(), "heartbeat", interval)
+
+	a.renewIfDue(ctx, svc, id, current)
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	heartbeat := &agentv1.ConnectRequest{Message: &agentv1.ConnectRequest_Heartbeat{Heartbeat: &agentv1.Heartbeat{}}}
+	for {
+		select {
+		case <-ticker.C:
+			if err := stream.Send(heartbeat); err != nil {
+				return true, sendErr(err)
+			}
+			if f := a.cfg.Facts(); !reflect.DeepEqual(f, facts) {
+				facts = f
+				if err := stream.Send(&agentv1.ConnectRequest{Message: &agentv1.ConnectRequest_FactsChanged{
+					FactsChanged: &agentv1.FactsChanged{Facts: f.Proto()},
+				}}); err != nil {
+					return true, sendErr(err)
+				}
+				a.log.Info("reported new facts")
+			}
+			a.renewIfDue(ctx, svc, id, current)
+			if n, err := readNodeFile(a.cfg.StateDir); err == nil && n.NodeID != id.NodeID {
+				return true, errIdentityChanged
+			}
+		case m := <-msgs:
+			a.log.Debug("ignored a message from the control plane", "message", m)
+		case err := <-errc:
+			return true, err
+		case <-ctx.Done():
+			_ = stream.CloseSend()
+			return true, ctx.Err()
+		}
+	}
+}
+
+// renewIfDue renews the node certificate once two thirds of its lifetime
+// has passed (ADR-0012). A failure is retried at the next heartbeat.
+func (a *Agent) renewIfDue(ctx context.Context, svc agentv1connect.AgentServiceClient, id *Identity, current *keyPair) {
+	if !renewalDue(id.Cert, a.cfg.Now()) {
+		return
+	}
+	key, err := pki.NewKey()
+	if err != nil {
+		a.log.Error("cannot make a key", "error", err)
+		return
+	}
+	csr, err := pki.CertificateRequest(key, id.NodeID.String())
+	if err != nil {
+		a.log.Error("cannot make a certificate request", "error", err)
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	res, err := svc.RenewCertificate(ctx, &agentv1.RenewCertificateRequest{CertificateRequest: csr})
+	if err != nil {
+		a.log.Warn("cannot renew the node certificate; will try again", "expires", id.Cert.NotAfter, "error", err)
+		return
+	}
+	cert, err := checkCertificate(res.GetCertificate(), id.CA, key, id.NodeID)
+	if err != nil {
+		a.log.Error("refused the renewed certificate", "error", err)
+		return
+	}
+	// The control plane now expects the new certificate, so use it even if
+	// it cannot be saved.
+	id.Key, id.Cert = key, cert
+	current.set(key, cert)
+	if err := saveKeyPair(a.cfg.StateDir, key, cert); err != nil {
+		a.log.Error("cannot save the renewed certificate; after a restart this server must be joined again "+
+			"once the old certificate expires", "expires", cert.NotAfter, "error", err)
+		return
+	}
+	a.log.Info("renewed the node certificate", "until", cert.NotAfter)
+}
+
+// renewalDue reports whether two thirds of cert's lifetime has passed.
+func renewalDue(cert *x509.Certificate, now time.Time) bool {
+	lifetime := cert.NotAfter.Sub(cert.NotBefore)
+	return !now.Before(cert.NotBefore.Add(lifetime * 2 / 3))
+}
+
+// keyPair is the certificate that new connections present, replaced on
+// renewal.
+type keyPair struct {
+	mu   sync.Mutex
+	cert *tls.Certificate
+}
+
+func (k *keyPair) set(key *ecdsa.PrivateKey, cert *x509.Certificate) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	k.cert = &tls.Certificate{Certificate: [][]byte{cert.Raw}, PrivateKey: key, Leaf: cert}
+}
+
+func (k *keyPair) get() *tls.Certificate {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	return k.cert
+}
+
+// nodeTLSConfig trusts only the installation's CA and presents the node's
+// certificate.
+func nodeTLSConfig(id *Identity, current *keyPair) *tls.Config {
+	roots := x509.NewCertPool()
+	roots.AddCert(id.CA)
+	host, _, _ := net.SplitHostPort(id.Address)
+	return &tls.Config{
+		MinVersion: tls.VersionTLS13,
+		RootCAs:    roots,
+		ServerName: host,
+		GetClientCertificate: func(*tls.CertificateRequestInfo) (*tls.Certificate, error) {
+			return current.get(), nil
+		},
+	}
+}
+
+// backoff is the reconnection delay: it doubles from minBackoff to
+// maxBackoff, and each delay is cut by up to half at random so that nodes
+// do not reconnect all at once.
+type backoff struct{ attempts int }
+
+func (b *backoff) next() time.Duration {
+	d := maxBackoff
+	if b.attempts < 6 {
+		d = min(minBackoff<<b.attempts, maxBackoff)
+	}
+	b.attempts++
+	return d/2 + rand.N(d/2+1) //nolint:gosec // jitter needs no secure randomness
+}
+
+func (b *backoff) reset() { b.attempts = 0 }
+
+// sleep waits for d or until ctx is cancelled.
+func sleep(ctx context.Context, d time.Duration) {
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-t.C:
+	case <-ctx.Done():
+	}
 }

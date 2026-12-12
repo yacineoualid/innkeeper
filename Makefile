@@ -150,9 +150,14 @@ dev-core: ## Run the control plane on 127.0.0.1:8443 (API only) with the dev dat
 dev-setup-url: ## Print a new setup URL for the dev web app
 	@INNKEEPER_DATABASE_URL='$(DEV_DATABASE_URL)' go run ./cmd/innkeeper-core setup-url $(DEV_CORE_FLAGS) --log-level warn
 
-.PHONY: dev-join-token
-dev-join-token: ## Print a join token for a dev agent with the web role
-	@INNKEEPER_DATABASE_URL='$(DEV_DATABASE_URL)' go run ./cmd/innkeeper-core join-token --roles web $(DEV_CORE_FLAGS) --log-level warn
+.PHONY: dev-agent-join
+dev-agent-join: ## Join a dev agent (state in .dev/agent) to dev-core with the web role
+	@INNKEEPER_DATABASE_URL='$(DEV_DATABASE_URL)' go run ./cmd/innkeeper-core join-token --roles web $(DEV_CORE_FLAGS) --log-level warn \
+		| go run ./cmd/innkeeperd join --force --state-dir .dev/agent -
+
+.PHONY: dev-agent
+dev-agent: ## Run a dev agent against dev-core; join it first with make dev-agent-join
+	go run ./cmd/innkeeperd run --state-dir .dev/agent --log-level debug
 
 .PHONY: dev-web
 dev-web: ## Run the web app with hot reload (proxies the API to dev-core)

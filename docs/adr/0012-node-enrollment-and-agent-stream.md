@@ -45,7 +45,7 @@ Desired-state sync and the first reconciler come next, on top of this. They are 
      - a random 128-bit serial.
 
      The same transaction writes a `nodes.node_enrolled` audit event (no user; the node's address, the token and who created it).
-   - The agent writes `node.key`, `node.crt`, `ca.crt` and `node.json` (node ID, agent address) to `/var/lib/innkeeper/agent`, mode 0600, each replaced atomically.
+   - The agent writes `node.pem` (its key and certificate in one file, so a renewal replaces both together), `ca.crt` and `node.json` (node ID, agent address) to `/var/lib/innkeeper/agent`, mode 0600, each replaced atomically. `node.json` is written last: once it exists, the node has joined.
    - A running agent that is not enrolled waits and checks for these files every few seconds, so the node connects within seconds of `join`.
    - Joining an enrolled node again needs `--force`.
    - `Enroll` is public on the agent listener and rate limited like the other public methods (ADR-0009).
