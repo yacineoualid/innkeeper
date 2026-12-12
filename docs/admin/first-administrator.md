@@ -72,6 +72,8 @@ You are now signed in to the Admin console. Your account owns the host organisat
 
 - Add a second passkey on another device under **Your account**, so losing one device does not lock you out.
 - Invite the rest of your team, and a second owner. See [Staff, roles and account security](staff-and-roles.md), which also explains how to recover an account.
+- Back up `/var/lib/innkeeper/core/kek` with your database backups. The control plane makes this key file at its first start; see [Servers](servers.md#back-up-the-key-file).
+- Add your servers, including this one, under **Servers**. See [Servers](servers.md).
 
 ## If something goes wrong
 

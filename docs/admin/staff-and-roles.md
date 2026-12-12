@@ -18,7 +18,7 @@ Every member of staff has one role. A role is a fixed set of permissions; custom
 
 The roles will gain more permissions as servers, hosting accounts and billing arrive. The first administrator is an owner. Keep at least two owners, so losing one person does not leave nobody able to manage the staff.
 
-The menu shows only the sections your role allows. Jobs are covered in [Background jobs](background-jobs.md).
+The menu shows only the sections your role allows. Jobs are covered in [Background jobs](background-jobs.md), servers in [Servers](servers.md).
 
 ## Invite someone
 
