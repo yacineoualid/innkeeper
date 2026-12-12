@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-12-07.
+Last updated: 2026-12-12.
 
 **Current milestone: P0 · Foundations** (plan §11.3). Nothing is installable for real use yet.
 
@@ -32,6 +32,7 @@ Last updated: 2026-12-07.
   - Recovery: `innkeeper-core recovery-url --email` (root only) makes a one-hour link that adds a passkey and ends every other session.
   - Audit log view: newest first, paged, with a check of the whole hash chain.
   - Web: Staff and roles, Your account and Audit log in the console; `/invite` and `/recover` pages. Checked end to end in Chromium with virtual authenticators. Admin guide: `docs/admin/staff-and-roles.md`.
+- Web on phones: the page header of the console, panel and storefront fits from 320 px wide without sideways scrolling. Below 640 px the area label is hidden and sign-out shows only its icon; long names and addresses are cut short. The staff table no longer widens the page. Checked in Chromium from 320 to 1280 px in both themes.
 
 ## Next (P0)
 
