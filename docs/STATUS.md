@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-12-09.
+Last updated: 2026-12-12.
 
 **Current milestone: P0 · Foundations** (plan §11.3). Nothing is installable for real use yet.
 
@@ -34,6 +34,12 @@ Last updated: 2026-12-09.
   - Audit log view: newest first, paged, with a check of the whole hash chain.
   - Web: Staff and roles, Your account and Audit log in the console; `/invite` and `/recover` pages. Checked end to end in Chromium with virtual authenticators. Admin guide: `docs/admin/staff-and-roles.md`.
 - Rate limits: anonymous calls to public methods are limited per client address (IPv6 per /64), with `ResourceExhausted` and `Retry-After` over the limit.
+- Jobs and events (ADR-0011, *Proposed*):
+  - River (MPL-2.0) runs in every control-plane process; its migrations run after ours under an advisory lock.
+  - `jobs.Publish` adds one job per event subscriber in the caller's transaction: delivered after commit, at least once, each subscriber retried on its own. No event types or subscribers exist yet; they come with the agent work.
+  - Hourly housekeeping deletes expired ceremonies and the sessions, invitations, recovery and setup links that ended over 30 days ago.
+  - `innkeeper.jobs.v1.JobService` and a console **Jobs** page: list by state, input, output and failed attempts; retry and cancel, audited. New permissions `jobs.read` (owner, system administrator, auditor) and `jobs.manage` (owner, system administrator).
+  - Checked in Chromium in both themes. Admin guide: `docs/admin/background-jobs.md`; threat note: `docs/security/threat-note-jobs.md`.
 
 ## Next (P0)
 
@@ -42,10 +48,9 @@ Last updated: 2026-12-09.
    - edge routing with request holding and on-demand TLS (ADR-0006);
    - `cpmove` archive parser against real cPanel backups;
    - race-free static file serving.
-2. **Control plane foundations**, rest: jobs and the event outbox (needed before the agent can run work).
-3. **Agent**: enrollment with join tokens, the mTLS stream, desired-state sync, the first reconciler (Linux user and cgroup slice).
-4. **Installer and setup wizard** skeleton: all questions asked, profile stored.
-5. **Design system**: core components and prototypes of the wizard, Customer panel home and checkout.
+2. **Agent**: enrollment with join tokens, the mTLS stream, desired-state sync, the first reconciler (Linux user and cgroup slice). It will publish the first events and run its work as jobs.
+3. **Installer and setup wizard** skeleton: all questions asked, profile stored.
+4. **Design system**: core components and prototypes of the wizard, Customer panel home and checkout.
 
 P0 exit: on fresh Ubuntu 24.04 and AlmaLinux 9 servers, install, finish the wizard, sign in with a passkey and create a resource-limited Linux user from the UI.
 
@@ -58,10 +63,13 @@ P0 exit: on fresh Ubuntu 24.04 and AlmaLinux 9 servers, install, finish the wiza
 - Invitation links are copied and sent by hand: the control plane cannot send email yet. Account recovery is only through the `recovery-url` command on the server.
 - Roles are fixed in code; custom roles come later. The host organisation is always called "Host" until a settings page can rename it.
 - Passkey autofill (conditional mediation) is not used yet: sign-in is a button.
+- Jobs need PostgreSQL `LISTEN`/`NOTIFY`, so a pooler in front of the database must not use transaction pooling (ADR-0011). Without notifications River falls back to polling.
+- The Jobs page refreshes on request, not live.
 - govulncheck reports GO-2026-5932 in `golang.org/x/crypto` v0.58.0 (required through go-webauthn). Innkeeper does not call the affected code, and the fix is not in a tagged release yet. Upgrade when it is.
 
 ## Open questions for the owner
 
+- Accept ADR-0011 (jobs and events), or ask for changes. It is implemented as written.
 - How a fresh server without its own host name gets one for passkeys (ADR-0009, open question: own host name, sslip.io fallback, or TOTP for the first sign-in). The edge spike will show how well the sslip.io fallback works.
 - Project domain and the contact address for security reports (see `SECURITY.md`): the owner will give them later.
 - Order the two test servers (see Next, item 1).
