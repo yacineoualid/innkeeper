@@ -7,6 +7,7 @@ import (
 	"errors"
 	"log/slog"
 	"strconv"
+	"strings"
 
 	"connectrpc.com/connect/v2"
 	"github.com/jackc/pgx/v5"
@@ -195,13 +196,17 @@ func jobMessage(j *rivertype.JobRow) *jobsv1.Job {
 		m.Errors = append(m.Errors, &jobsv1.JobError{
 			Attempt: int32(min(e.Attempt, maxInt32)), //nolint:gosec // clamped
 			At:      timestamppb.New(e.At),
-			Message: e.Error,
+			Message: strings.TrimPrefix(e.Error, cancelPrefix),
 		})
 	}
 	return m
 }
 
 const maxInt32 = 1<<31 - 1
+
+// cancelPrefix starts the error of a job that cancelled itself with
+// river.JobCancel. The state already says the job was cancelled.
+const cancelPrefix = "JobCancelError: "
 
 func protoState(s rivertype.JobState) jobsv1.JobState {
 	switch s {

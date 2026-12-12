@@ -20,5 +20,11 @@ describe("consoleNav", () => {
       "Audit log",
       "Your account",
     ]);
+    expect(links(["audit.read", "jobs.read"])).toEqual([
+      "Overview",
+      "Audit log",
+      "Jobs",
+      "Your account",
+    ]);
   });
 });

@@ -15,6 +15,7 @@ export function consoleNav(me: GetCurrentUserResponse | undefined): NavItem[] {
     { label: "Support", milestone: "P3" },
     ...(can(me, Permission.StaffRead) ? [{ label: "Staff and roles", to: "/console/staff" }] : []),
     ...(can(me, Permission.AuditRead) ? [{ label: "Audit log", to: "/console/audit" }] : []),
+    ...(can(me, Permission.JobsRead) ? [{ label: "Jobs", to: "/console/jobs" }] : []),
     { label: "Your account", to: "/console/account" },
     { label: "Settings", milestone: "P0" },
   ];

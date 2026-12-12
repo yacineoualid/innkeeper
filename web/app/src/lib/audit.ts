@@ -20,6 +20,8 @@ const actions: Record<string, string> = {
   "team.member_removed": "Staff member removed",
   "recovery.link_issued": "Recovery link created",
   "recovery.completed": "Account recovered",
+  "jobs.job_retried": "Job retried",
+  "jobs.job_cancelled": "Job cancelled",
 };
 
 /** A sentence for an audit action, or the action itself if it is unknown. */

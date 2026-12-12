@@ -284,12 +284,18 @@ func TestJobErrorsHaveNoTraces(t *testing.T) {
 		WHERE id = $1`, id); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := r.store.Pool().Exec(bg, `UPDATE river_job SET errors = errors ||
+		jsonb_build_object('at', now(), 'attempt', 2, 'error', 'JobCancelError: no such mailbox', 'trace', '')
+		WHERE id = $1`, id); err != nil {
+		t.Fatal(err)
+	}
 	res, err := svc.ListJobs(staff(auth.RoleAuditor), &jobsv1.ListJobsRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	errs := res.GetJobs()[0].GetErrors()
-	if len(errs) != 1 || errs[0].GetMessage() != "mail server said no" || errs[0].GetAttempt() != 1 || errs[0].GetAt() == nil {
+	if len(errs) != 2 || errs[0].GetMessage() != "mail server said no" || errs[0].GetAttempt() != 1 ||
+		errs[0].GetAt() == nil || errs[1].GetMessage() != "no such mailbox" {
 		t.Errorf("errors = %v", errs)
 	}
 	if strings.Contains(res.String(), "goroutine") {
