@@ -165,7 +165,8 @@ function JoinCommand({ token }: { token: string }) {
     <Notice tone="info">
       <div className="flex flex-col gap-2">
         <p>
-          Run this on the new server. The token works once, for one hour, and is shown only now.
+          Run this on the new server: it joins the installation and starts the agent. The token
+          works once, for one hour, and is shown only now.
         </p>
         <div className="flex gap-2">
           <input

@@ -11,6 +11,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"os/exec"
 	"os/signal"
 	"strings"
 	"syscall"
@@ -147,9 +148,30 @@ func join(args []string) int {
 		return 1
 	}
 	fmt.Printf("Joined the installation as %s (node %s).\n", facts.Hostname, id.NodeID)
-	fmt.Println("The agent connects within a few seconds. If it is not running, start it with: systemctl enable --now innkeeperd")
+	startService(ctx, *stateDir)
 	for _, p := range facts.Problems {
 		fmt.Println("Warning:", p)
 	}
 	return 0
+}
+
+// startService enables and starts the agent's systemd service after a join
+// into the default state directory. A running agent notices the new
+// identity by itself.
+func startService(ctx context.Context, stateDir string) {
+	const hint = "Start the agent with: systemctl enable --now innkeeperd"
+	if stateDir != agent.DefaultStateDir {
+		fmt.Println(hint)
+		return
+	}
+	if _, err := os.Stat("/run/systemd/system"); err != nil {
+		fmt.Println(hint)
+		return
+	}
+	out, err := exec.CommandContext(ctx, "systemctl", "enable", "--now", "innkeeperd.service").CombinedOutput()
+	if err != nil {
+		fmt.Printf("Could not start the agent: %v: %s\n%s\n", err, strings.TrimSpace(string(out)), hint)
+		return
+	}
+	fmt.Println("The agent is running and connects within a few seconds.")
 }
