@@ -12,6 +12,7 @@ import (
 	"io"
 	"log/slog"
 	"net"
+	"net/url"
 	"os"
 	"os/signal"
 	"strings"
@@ -23,7 +24,10 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/core"
 	"github.com/yacineoualid/innkeeper/internal/identity"
+	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/logging"
+	"github.com/yacineoualid/innkeeper/internal/nodes"
+	"github.com/yacineoualid/innkeeper/internal/secrets"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/version"
 	"github.com/yacineoualid/innkeeper/web"
@@ -34,6 +38,10 @@ import (
 // setup-url` sees the same settings as the service.
 const DefaultEnvFile = "/etc/innkeeper/core.env"
 
+// DefaultKeyFile is where the packaged service keeps its key-encryption
+// key (ADR-0012).
+const DefaultKeyFile = "/var/lib/innkeeper/core/kek"
+
 const usage = `innkeeper-core is the Innkeeper control plane.
 
 Usage:
@@ -42,6 +50,9 @@ Usage:
   innkeeper-core recovery-url --email ADDRESS [flags]
                                      Print a one-time link that lets the account add a new
                                      passkey, valid for one hour
+  innkeeper-core join-token --roles ROLE,... [flags]
+                                     Print a token that adds a server to the installation,
+                                     valid for one hour: run "innkeeperd join TOKEN" on it
 
 Settings come from flags, then environment variables, then the file %s.
 
@@ -59,14 +70,18 @@ type options struct {
 	tlsKey       string
 	logLevel     string
 	logFormat    string
+	keyFile      string
+	agentListen  string
+	agentAddress string
 	showVersion  bool
 	email        string // recovery-url only
+	roles        string // join-token only
 }
 
 // Run runs innkeeper-core with args and returns the exit code.
 func Run(args []string, stdout, stderr io.Writer) int {
 	sub := "serve"
-	if len(args) > 0 && (args[0] == "setup-url" || args[0] == "recovery-url") {
+	if len(args) > 0 && (args[0] == "setup-url" || args[0] == "recovery-url" || args[0] == "join-token") {
 		sub, args = args[0], args[1:]
 	}
 
@@ -102,11 +117,21 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	fs.StringVar(&o.listen, "listen", env.get("INNKEEPER_LISTEN", core.DefaultListen), "address of the web UI and API listener (INNKEEPER_LISTEN)")
 	fs.StringVar(&o.tlsCert, "tls-cert", env.get("INNKEEPER_TLS_CERT", ""), "TLS certificate file, required off loopback (INNKEEPER_TLS_CERT)")
 	fs.StringVar(&o.tlsKey, "tls-key", env.get("INNKEEPER_TLS_KEY", ""), "TLS private key file (INNKEEPER_TLS_KEY)")
+	fs.StringVar(&o.keyFile, "key-file", env.get("INNKEEPER_KEY_FILE", DefaultKeyFile),
+		"key-encryption key that seals the internal CA's key; made at the first start, back it up (INNKEEPER_KEY_FILE)")
+	fs.StringVar(&o.agentListen, "agent-listen", env.get("INNKEEPER_AGENT_LISTEN", nodes.DefaultAgentListen),
+		"address of the listener that servers' agents connect to (INNKEEPER_AGENT_LISTEN)")
+	fs.StringVar(&o.agentAddress, "agent-address", env.get("INNKEEPER_AGENT_ADDRESS", ""),
+		"host:port that servers dial to reach the agent listener; defaults to the public URL's host on port "+
+			nodes.DefaultAgentPort+" (INNKEEPER_AGENT_ADDRESS)")
 	fs.StringVar(&o.logLevel, "log-level", env.get("INNKEEPER_LOG_LEVEL", "info"), "log level: debug, info, warn or error")
 	fs.StringVar(&o.logFormat, "log-format", env.get("INNKEEPER_LOG_FORMAT", "text"), "log format: text or json")
 	fs.BoolVar(&o.showVersion, "version", false, "print the version and exit")
 	if sub == "recovery-url" {
 		fs.StringVar(&o.email, "email", "", "recovery-url: email address of the account to recover")
+	}
+	if sub == "join-token" {
+		fs.StringVar(&o.roles, "roles", "", "join-token: comma-separated roles of the new server: "+strings.Join(nodes.RoleIDs(), ", "))
 	}
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -126,6 +151,10 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "innkeeper-core: recovery-url needs --email")
 		return 2
 	}
+	if sub == "join-token" && strings.TrimSpace(o.roles) == "" {
+		fmt.Fprintln(stderr, "innkeeper-core: join-token needs --roles, such as --roles web or --roles web,database")
+		return 2
+	}
 	if o.publicURL == "" {
 		if o.tlsCert != "" {
 			fmt.Fprintln(stderr, "innkeeper-core: set --public-url when TLS is on")
@@ -137,6 +166,18 @@ func Run(args []string, stdout, stderr io.Writer) int {
 			return 2
 		}
 		o.publicURL = "http://localhost:" + port
+	}
+	if o.agentAddress == "" {
+		u, err := url.Parse(o.publicURL)
+		if err != nil {
+			fmt.Fprintf(stderr, "innkeeper-core: invalid public URL %q\n", o.publicURL)
+			return 2
+		}
+		o.agentAddress = nodes.DefaultAgentAddress(u.Hostname())
+	}
+	if _, _, err := net.SplitHostPort(o.agentAddress); err != nil {
+		fmt.Fprintf(stderr, "innkeeper-core: invalid agent address %q: use host:port\n", o.agentAddress)
+		return 2
 	}
 
 	log, err := logging.New(stderr, o.logLevel, o.logFormat)
@@ -152,6 +193,8 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		return setupURL(ctx, o, log, stdout)
 	case "recovery-url":
 		return recoveryURL(ctx, o, log, stdout)
+	case "join-token":
+		return joinToken(ctx, o, log, stdout)
 	}
 	return serve(ctx, o, log)
 }
@@ -192,6 +235,26 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 	}
 	defer st.Close()
 
+	runner, err := jobs.New(st, jobs.Config{}, log)
+	if err != nil {
+		log.Error("cannot start", "error", err)
+		return 1
+	}
+	keyring, created, err := secrets.LoadOrCreate(o.keyFile)
+	if err != nil {
+		log.Error("cannot start", "error", err)
+		return 1
+	}
+	if created {
+		log.Warn("created the key-encryption key: back it up with the database; without it, a restored database "+
+			"cannot sign certificates for servers", "key_file", o.keyFile)
+	}
+	nodeSvc, err := nodes.New(ctx, st, keyring, nodes.Config{AgentAddress: o.agentAddress}, log)
+	if err != nil {
+		log.Error("cannot start", "error", err)
+		return 1
+	}
+
 	assets, _ := web.Assets()
 	srv, err := core.New(core.Config{
 		Listen:        o.listen,
@@ -202,6 +265,8 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 		Register: func(server *connect.Server) {
 			svc.Register(server)
 			audit.NewService(st, log).Register(server)
+			jobs.NewService(runner, log).Register(server)
+			nodeSvc.RegisterConsole(server)
 		},
 	}, log)
 	if err != nil {
@@ -219,11 +284,34 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 			"`innkeeper-core setup-url` prints a new one", "setup_url", u)
 	}
 
-	if err := srv.Run(ctx); err != nil {
-		log.Error("control plane stopped", "error", err)
+	if err := runner.Start(ctx); err != nil {
+		log.Error("cannot start", "error", err)
 		return 1
 	}
-	return 0
+	// The two listeners stop together: if one fails, the other shuts down.
+	serveCtx, stopServing := context.WithCancel(ctx)
+	defer stopServing()
+	agentErr := make(chan error, 1)
+	go func() {
+		err := nodeSvc.RunAgentListener(serveCtx, o.agentListen)
+		stopServing()
+		agentErr <- err
+	}()
+	code := 0
+	if err := srv.Run(serveCtx); err != nil {
+		log.Error("control plane stopped", "error", err)
+		code = 1
+	}
+	stopServing()
+	if err := <-agentErr; err != nil {
+		log.Error("agent listener stopped", "error", err)
+		code = 1
+	}
+	if err := runner.Stop(ctx); err != nil {
+		log.Error("job runner stopped", "error", err)
+		code = 1
+	}
+	return code
 }
 
 func setupURL(ctx context.Context, o options, log *slog.Logger, stdout io.Writer) int {
@@ -255,5 +343,29 @@ func recoveryURL(ctx context.Context, o options, log *slog.Logger, stdout io.Wri
 		return 1
 	}
 	fmt.Fprintln(stdout, u)
+	return 0
+}
+
+// joinToken prints a join token. It runs as root on the control plane's
+// server, so the audit log records no user.
+func joinToken(ctx context.Context, o options, log *slog.Logger, stdout io.Writer) int {
+	st, _, err := openIdentity(ctx, o, log)
+	if err != nil {
+		log.Error("cannot create a join token", "error", err)
+		return 1
+	}
+	defer st.Close()
+	var roles []string
+	for r := range strings.SplitSeq(o.roles, ",") {
+		if r = strings.TrimSpace(r); r != "" {
+			roles = append(roles, r)
+		}
+	}
+	tok, _, err := nodes.IssueJoinToken(ctx, st, o.agentAddress, roles, nil, nil, time.Now())
+	if err != nil {
+		log.Error("cannot create a join token", "error", err)
+		return 1
+	}
+	fmt.Fprintln(stdout, tok.String())
 	return 0
 }

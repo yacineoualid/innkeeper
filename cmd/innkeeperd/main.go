@@ -4,14 +4,18 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"os"
+	"os/exec"
 	"os/signal"
+	"strings"
 	"syscall"
+	"time"
 
 	"github.com/yacineoualid/innkeeper/internal/agent"
 	"github.com/yacineoualid/innkeeper/internal/logging"
@@ -21,9 +25,12 @@ import (
 const usage = `innkeeperd is the Innkeeper node agent.
 
 Usage:
-  innkeeperd run [flags]   Run the agent (systemd starts this)
-  innkeeperd facts         Print this node's facts and checks as JSON
-  innkeeperd version       Print the version
+  innkeeperd join [--force] TOKEN   Join this server to an installation, as root. Get
+                                    the token from the console's Servers page; "-"
+                                    reads it from standard input
+  innkeeperd run [flags]            Run the agent (systemd starts this)
+  innkeeperd facts                  Print this server's facts and checks as JSON
+  innkeeperd version                Print the version
 `
 
 func main() { os.Exit(run(os.Args[1:])) }
@@ -34,6 +41,8 @@ func run(args []string) int {
 		return 2
 	}
 	switch args[0] {
+	case "join":
+		return join(args[1:])
 	case "run":
 		return runAgent(args[1:])
 	case "facts":
@@ -85,4 +94,84 @@ func runAgent(args []string) int {
 		return 1
 	}
 	return 0
+}
+
+func join(args []string) int {
+	fs := flag.NewFlagSet("innkeeperd join", flag.ContinueOnError)
+	stateDir := fs.String("state-dir", agent.DefaultStateDir, "directory for the node key, certificates and cached state")
+	force := fs.Bool("force", false, "join again, replacing this server's current identity")
+	fs.Usage = func() {
+		fmt.Fprint(os.Stderr, "Usage: innkeeperd join [--force] [--state-dir DIR] TOKEN\n\n")
+		fs.PrintDefaults()
+	}
+	// Flags may come before or after the token.
+	var rest []string
+	for {
+		if err := fs.Parse(args); err != nil {
+			if errors.Is(err, flag.ErrHelp) {
+				return 0
+			}
+			return 2
+		}
+		if fs.NArg() == 0 {
+			break
+		}
+		rest = append(rest, fs.Arg(0))
+		args = fs.Args()[1:]
+	}
+	if len(rest) != 1 {
+		fs.Usage()
+		return 2
+	}
+	token := rest[0]
+	if token == "-" {
+		line, err := bufio.NewReader(os.Stdin).ReadString('\n')
+		if err != nil && line == "" {
+			fmt.Fprintln(os.Stderr, "innkeeperd: no token on standard input")
+			return 2
+		}
+		token = line
+	}
+	if os.Geteuid() != 0 && *stateDir == agent.DefaultStateDir {
+		fmt.Fprintln(os.Stderr, "innkeeperd: join must run as root: sudo innkeeperd join TOKEN")
+		return 1
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	ctx, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
+	facts := agent.CollectFacts(os.DirFS("/"))
+	id, err := agent.Join(ctx, strings.TrimSpace(token), agent.JoinOptions{StateDir: *stateDir, Force: *force, Facts: facts})
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "innkeeperd:", err)
+		return 1
+	}
+	fmt.Printf("Joined the installation as %s (node %s).\n", facts.Hostname, id.NodeID)
+	startService(ctx, *stateDir)
+	for _, p := range facts.Problems {
+		fmt.Println("Warning:", p)
+	}
+	return 0
+}
+
+// startService enables and starts the agent's systemd service after a join
+// into the default state directory. A running agent notices the new
+// identity by itself.
+func startService(ctx context.Context, stateDir string) {
+	const hint = "Start the agent with: systemctl enable --now innkeeperd"
+	if stateDir != agent.DefaultStateDir {
+		fmt.Println(hint)
+		return
+	}
+	if _, err := os.Stat("/run/systemd/system"); err != nil {
+		fmt.Println(hint)
+		return
+	}
+	out, err := exec.CommandContext(ctx, "systemctl", "enable", "--now", "innkeeperd.service").CombinedOutput()
+	if err != nil {
+		fmt.Printf("Could not start the agent: %v: %s\n%s\n", err, strings.TrimSpace(string(out)), hint)
+		return
+	}
+	fmt.Println("The agent is running and connects within a few seconds.")
 }

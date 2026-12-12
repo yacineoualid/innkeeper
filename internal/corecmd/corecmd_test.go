@@ -5,12 +5,17 @@ package corecmd
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/yacineoualid/innkeeper/internal/nodes"
+	"github.com/yacineoualid/innkeeper/internal/pki"
+	"github.com/yacineoualid/innkeeper/internal/secrets"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 	"github.com/yacineoualid/innkeeper/internal/store/storetest"
@@ -38,6 +43,8 @@ func TestBadArguments(t *testing.T) {
 		{"--env-file", "", "--listen", "nonsense"},
 		{"--env-file", "", "--email", "a@example.com"}, // a recovery-url flag
 		{"recovery-url", "--env-file", ""},             // no address
+		{"join-token", "--env-file", ""},               // no roles
+		{"--env-file", "", "--agent-address", "nonsense"},
 	} {
 		if code, _, _ := run(t, args...); code != 2 {
 			t.Errorf("%q exited with %d, want 2", args, code)
@@ -125,5 +132,55 @@ func TestRecoveryURL(t *testing.T) {
 	code, out, stderr = run(t, append(args, "--email", "Ada@Example.com")...)
 	if code != 0 || !strings.HasPrefix(out, "https://panel.example.com/recover#token=") {
 		t.Fatalf("recovery-url = %d %q %s", code, out, stderr)
+	}
+}
+
+func TestJoinToken(t *testing.T) {
+	dbURL := storetest.NewDatabase(t)
+	args := []string{"join-token", "--env-file", "", "--database-url", dbURL, "--public-url", "https://panel.example.com"}
+
+	// The CA is made by the first start of the control plane.
+	code, out, stderr := run(t, append(args, "--roles", "web")...)
+	if code != 1 || out != "" || !strings.Contains(stderr, "start innkeeper-core once") {
+		t.Fatalf("join-token before the first start = %d %q %s", code, out, stderr)
+	}
+	ctx := context.Background()
+	st, err := store.Open(ctx, dbURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	kek := make([]byte, secrets.KeySize)
+	_, _ = rand.Read(kek)
+	keyring, err := secrets.NewKeyring(kek)
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc, err := nodes.New(ctx, st, keyring, nodes.Config{AgentAddress: "panel.example.com:8444"}, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tt := range []struct {
+		extra []string
+		addr  string
+	}{
+		{[]string{"--roles", "web, database"}, "panel.example.com:8444"},
+		{[]string{"--roles", "dns", "--agent-address", "10.0.0.1:9444"}, "10.0.0.1:9444"},
+	} {
+		code, out, stderr := run(t, append(args, tt.extra...)...)
+		if code != 0 {
+			t.Fatalf("join-token %q = %d %s", tt.extra, code, stderr)
+		}
+		tok, err := pki.ParseJoinToken(out)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if tok.Address != tt.addr || tok.CAFingerprint != pki.Fingerprint(svc.CA()) {
+			t.Errorf("join-token %q = %+v, want address %s and the CA's fingerprint", tt.extra, tok, tt.addr)
+		}
+	}
+	if code, _, stderr := run(t, append(args, "--roles", "mail")...); code != 1 || !strings.Contains(stderr, "unknown role") {
+		t.Errorf("join-token with an unknown role = %d %s", code, stderr)
 	}
 }

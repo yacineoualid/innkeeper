@@ -1,0 +1,333 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package nodes
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/base64"
+	"errors"
+	"io"
+	"net/netip"
+	"sync"
+	"time"
+
+	"connectrpc.com/connect/v2"
+	"github.com/google/uuid"
+	"google.golang.org/protobuf/types/known/durationpb"
+
+	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
+	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1/agentv1connect"
+	"github.com/yacineoualid/innkeeper/internal/audit"
+	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/pki"
+	"github.com/yacineoualid/innkeeper/internal/store"
+	"github.com/yacineoualid/innkeeper/internal/store/db"
+	"github.com/yacineoualid/innkeeper/internal/version"
+)
+
+// helloTimeout is how long an agent has to say hello after opening its
+// stream.
+const helloTimeout = 30 * time.Second
+
+type enrollHandler struct{ s *Service }
+
+var errBadJoinToken = connect.NewError(connect.CodeNotFound,
+	"this join token is invalid, expired, cancelled or already used; make a new one in Servers")
+
+// Enroll uses up a join token and returns the new node's certificate.
+func (h enrollHandler) Enroll(ctx context.Context, req *agentv1.EnrollRequest) (*agentv1.EnrollResponse, error) {
+	s := h.s
+	secret, err := base64.RawURLEncoding.DecodeString(req.GetSecret())
+	if err != nil || len(secret) != pki.SecretSize {
+		return nil, errBadJoinToken
+	}
+	hash := sha256.Sum256(secret)
+	now := s.cfg.Now()
+	id := uuid.New()
+	cert, err := s.ca.SignNode(req.GetCertificateRequest(), id, now, s.cfg.NodeLifetime)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error())
+	}
+	facts, err := factsJSON(req.GetFacts())
+	if err != nil {
+		return nil, s.fail(ctx, "encode facts", err)
+	}
+	name := nodeName(req.GetFacts())
+	ip := auth.PeerAddr(ctx)
+	var addr *netip.Addr
+	if ip.IsValid() {
+		addr = &ip
+	}
+
+	err = s.store.Tx(ctx, func(q *db.Queries) error {
+		tok, err := q.TakeJoinToken(ctx, db.TakeJoinTokenParams{TokenHash: hash[:], Now: now})
+		if store.IsNotFound(err) {
+			return errBadJoinToken
+		}
+		if err != nil {
+			return err
+		}
+		if _, err := q.InsertNode(ctx, db.InsertNodeParams{
+			ID:            id,
+			Name:          name,
+			Roles:         tok.Roles,
+			Now:           now,
+			CertSerial:    pki.Serial(cert),
+			CertExpiresAt: cert.NotAfter,
+			AgentVersion:  truncate(req.GetAgentVersion(), maxFactString),
+			Facts:         facts,
+			Address:       addr,
+		}); err != nil {
+			return err
+		}
+		if err := q.SetJoinTokenNode(ctx, db.SetJoinTokenNodeParams{NodeID: &id, ID: tok.ID}); err != nil {
+			return err
+		}
+		createdBy := "server"
+		if tok.CreatedBy != nil {
+			createdBy = tok.CreatedBy.String()
+		}
+		_, err = audit.Append(ctx, q, now, audit.Event{
+			Action:     audit.ActionNodeEnrolled,
+			ActorIP:    addr,
+			TargetType: "node",
+			TargetID:   id.String(),
+			Details:    map[string]string{"name": name, "join_token": tok.ID.String(), "token_created_by": createdBy},
+		})
+		return err
+	})
+	if err != nil {
+		return nil, s.fail(ctx, "enrol node", err)
+	}
+	s.log.InfoContext(ctx, "node enrolled", "node", id, "name", name, "address", ip)
+	return &agentv1.EnrollResponse{NodeId: id.String(), Certificate: cert.Raw, CaCertificate: s.ca.Cert.Raw}, nil
+}
+
+type agentHandler struct{ s *Service }
+
+var _ agentv1connect.AgentServiceHandler = agentHandler{}
+
+// RenewCertificate signs a new certificate for the calling node. Only the
+// node's current certificate may renew, so a replaced one cannot.
+func (h agentHandler) RenewCertificate(ctx context.Context, req *agentv1.RenewCertificateRequest) (*agentv1.RenewCertificateResponse, error) {
+	s := h.s
+	c, ok := callerFrom(ctx)
+	if !ok {
+		return nil, connect.NewError(connect.CodeUnauthenticated, "this method needs the node's certificate")
+	}
+	now := s.cfg.Now()
+	cert, err := s.ca.SignNode(req.GetCertificateRequest(), c.node.ID, now, s.cfg.NodeLifetime)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error())
+	}
+	n, err := s.store.Queries().RenewNodeCertificate(ctx, db.RenewNodeCertificateParams{
+		ID:            c.node.ID,
+		CertSerial:    pki.Serial(cert),
+		CertExpiresAt: cert.NotAfter,
+		CurrentSerial: pki.Serial(c.cert),
+	})
+	if err != nil {
+		return nil, s.fail(ctx, "renew node certificate", err)
+	}
+	if n == 0 {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, "renew with the node's current certificate")
+	}
+	s.log.InfoContext(ctx, "renewed node certificate", "node", c.node.ID, "until", cert.NotAfter)
+	return &agentv1.RenewCertificateResponse{Certificate: cert.Raw}, nil
+}
+
+// Connect runs a node's stream: hello and welcome, then heartbeats until
+// the agent hangs up, goes quiet, or the node is removed.
+func (h agentHandler) Connect(ctx context.Context, stream agentv1connect.AgentServiceConnectServerStream) error {
+	s := h.s
+	c, ok := callerFrom(ctx)
+	if !ok {
+		return connect.NewError(connect.CodeUnauthenticated, "this method needs the node's certificate")
+	}
+	id := c.node.ID
+	ctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	defer s.conns.add(id, cancel)()
+
+	msgs := make(chan *agentv1.ConnectRequest)
+	errc := make(chan error, 1)
+	go func() {
+		for {
+			m, err := stream.Receive()
+			if err != nil {
+				errc <- err
+				return
+			}
+			select {
+			case msgs <- m:
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
+
+	var hello *agentv1.Hello
+	timer := time.NewTimer(helloTimeout)
+	defer timer.Stop()
+	select {
+	case m := <-msgs:
+		if hello = m.GetHello(); hello == nil {
+			return connect.NewError(connect.CodeInvalidArgument, "the stream must start with a hello")
+		}
+	case err := <-errc:
+		return endOfStream(err)
+	case <-timer.C:
+		return connect.NewError(connect.CodeDeadlineExceeded, "no hello within 30 seconds")
+	case <-ctx.Done():
+		return context.Cause(ctx)
+	}
+	if err := version.CheckAgent(hello.GetAgentVersion(), version.Version); err != nil {
+		s.log.WarnContext(ctx, "agent version refused", "node", id, "error", err)
+		return connect.NewError(connect.CodeFailedPrecondition, err.Error())
+	}
+	facts, err := factsJSON(hello.GetFacts())
+	if err != nil {
+		return s.fail(ctx, "encode facts", err)
+	}
+	ip := auth.PeerAddr(ctx)
+	var addr *netip.Addr
+	if ip.IsValid() {
+		addr = &ip
+	}
+	q := s.store.Queries()
+	n, err := q.NodeConnected(ctx, db.NodeConnectedParams{
+		ID:           id,
+		AgentVersion: truncate(hello.GetAgentVersion(), maxFactString),
+		Facts:        facts,
+		Now:          s.cfg.Now(),
+		Address:      addr,
+	})
+	if err != nil {
+		return s.fail(ctx, "record node connection", err)
+	}
+	if n == 0 {
+		return errNodeRemoved
+	}
+	if err := stream.Send(&agentv1.ConnectResponse{Message: &agentv1.ConnectResponse_Welcome{Welcome: &agentv1.Welcome{
+		NodeId:              id.String(),
+		ControlPlaneVersion: version.Version,
+		HeartbeatInterval:   durationpb.New(s.cfg.HeartbeatInterval),
+	}}}); err != nil {
+		return err
+	}
+	s.log.InfoContext(ctx, "node connected", "node", id, "name", c.node.Name, "agent_version", hello.GetAgentVersion(), "address", ip)
+
+	quiet := 3 * s.cfg.HeartbeatInterval
+	idle := time.NewTimer(quiet)
+	defer idle.Stop()
+	for {
+		select {
+		case m := <-msgs:
+			n := int64(1)
+			switch msg := m.GetMessage().(type) {
+			case *agentv1.ConnectRequest_Heartbeat:
+				n, err = q.NodeSeen(ctx, db.NodeSeenParams{ID: id, Now: s.cfg.Now()})
+			case *agentv1.ConnectRequest_FactsChanged:
+				var f []byte
+				if f, err = factsJSON(msg.FactsChanged.GetFacts()); err == nil {
+					n, err = q.SetNodeFacts(ctx, db.SetNodeFactsParams{ID: id, Facts: f, Now: s.cfg.Now()})
+				}
+			case *agentv1.ConnectRequest_Hello:
+				return connect.NewError(connect.CodeInvalidArgument, "only the first message is a hello")
+			}
+			if err != nil {
+				return s.fail(ctx, "record node message", err)
+			}
+			if n == 0 {
+				return errNodeRemoved
+			}
+			idle.Reset(quiet)
+		case err := <-errc:
+			s.log.InfoContext(ctx, "node disconnected", "node", id)
+			return endOfStream(err)
+		case <-idle.C:
+			s.log.WarnContext(ctx, "node went quiet", "node", id)
+			return connect.NewError(connect.CodeDeadlineExceeded, "no heartbeat for too long")
+		case <-ctx.Done():
+			cause := context.Cause(ctx)
+			s.log.InfoContext(ctx, "closed node stream", "node", id, "reason", cause)
+			var ce *connect.Error
+			if errors.As(cause, &ce) {
+				return ce
+			}
+			return connect.NewError(connect.CodeCanceled, "the stream was closed")
+		}
+	}
+}
+
+// endOfStream turns the end of the agent's side of the stream into the
+// handler's result.
+func endOfStream(err error) error {
+	if errors.Is(err, io.EOF) {
+		return nil
+	}
+	return err
+}
+
+func truncate(s string, n int) string {
+	if len(s) > n {
+		return s[:n]
+	}
+	return s
+}
+
+// registry tracks the open streams of this process, so removing a node can
+// close its stream.
+type registry struct {
+	mu    sync.Mutex
+	conns map[uuid.UUID]*context.CancelCauseFunc
+}
+
+func newRegistry() *registry { return &registry{conns: map[uuid.UUID]*context.CancelCauseFunc{}} }
+
+var errReplaced = connect.NewError(connect.CodeAborted, "the node opened a newer stream")
+
+// add records a node's stream and returns the function that forgets it. A
+// node has one stream: an older one is closed.
+func (r *registry) add(id uuid.UUID, cancel context.CancelCauseFunc) (release func()) {
+	ref := &cancel
+	r.mu.Lock()
+	if old, ok := r.conns[id]; ok {
+		(*old)(errReplaced)
+	}
+	r.conns[id] = ref
+	r.mu.Unlock()
+	return func() {
+		r.mu.Lock()
+		if r.conns[id] == ref {
+			delete(r.conns, id)
+		}
+		r.mu.Unlock()
+	}
+}
+
+func (r *registry) disconnect(id uuid.UUID, cause error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if c, ok := r.conns[id]; ok {
+		(*c)(cause)
+		delete(r.conns, id)
+	}
+}
+
+func (r *registry) disconnectAll(cause error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for id, c := range r.conns {
+		(*c)(cause)
+		delete(r.conns, id)
+	}
+}
+
+// Connected returns how many nodes have a stream open to this process.
+func (s *Service) Connected() int {
+	s.conns.mu.Lock()
+	defer s.conns.mu.Unlock()
+	return len(s.conns.conns)
+}

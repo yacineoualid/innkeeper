@@ -15,7 +15,7 @@ Code contributions from outside the core team will be accepted once the Contribu
 You need:
 
 - Linux or macOS, Git and GNU Make;
-- Go 1.21 or later (the pinned toolchain, Go 1.27.4, is downloaded automatically) and a C compiler, which `sqlc` needs;
+- Go 1.21 or later (the pinned toolchain, Go 1.27.5, is downloaded automatically) and a C compiler, which `sqlc` needs;
 - Node.js 22.18 or later with Corepack;
 - PostgreSQL 16, for the control plane and its tests.
 
@@ -41,6 +41,8 @@ make build-webui
 Without `INNKEEPER_TEST_DATABASE_URL`, the database tests are skipped (in CI they fail instead).
 
 The binaries are in `dist/linux_<arch>/`. To run the control plane and the web app with hot reload, use `make dev-core` in one terminal and `make dev-web` in another. On the first run, open the setup link that `make dev-core` logs (or get a new one with `make dev-setup-url`) to create your local administrator with a passkey. After that, open http://localhost:5173.
+
+To try a server agent against your local control plane, run `make dev-agent-join` once (it makes a join token and joins an agent whose state lives in `.dev/agent`), then `make dev-agent`. The server appears under **Servers** in the console. `make dev-core` keeps its key-encryption key in `.dev/core/kek`: if you delete it, also reset the dev database, because the internal CA in it cannot be opened without that key.
 
 ## Conventions
 

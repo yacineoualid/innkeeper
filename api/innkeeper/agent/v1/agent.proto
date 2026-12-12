@@ -1,0 +1,102 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.agent.v1;
+
+import "google/protobuf/duration.proto";
+import "innkeeper/node/v1/node.proto";
+import "innkeeper/options/v1/options.proto";
+
+// EnrollmentService turns a join token into a node certificate. Only the
+// agent listener serves it (ADR-0012).
+service EnrollmentService {
+  // Enroll uses up a join token, creates the node and signs its
+  // certificate.
+  rpc Enroll(EnrollRequest) returns (EnrollResponse) {
+    option (innkeeper.options.v1.access) = ACCESS_PUBLIC;
+  }
+}
+
+// AgentService is how an enrolled node's agent talks to the control plane.
+// Only the agent listener serves it, to callers with a node certificate.
+service AgentService {
+  // Connect is the agent's long-lived stream. The agent opens with a hello,
+  // then sends heartbeats; the control plane answers with a welcome.
+  rpc Connect(stream ConnectRequest) returns (stream ConnectResponse) {
+    option (innkeeper.options.v1.access) = ACCESS_NODE;
+  }
+  // RenewCertificate signs a new certificate for the calling node.
+  rpc RenewCertificate(RenewCertificateRequest) returns (RenewCertificateResponse) {
+    option (innkeeper.options.v1.access) = ACCESS_NODE;
+  }
+}
+
+// EnrollRequest carries the join token's secret and the new node's request.
+message EnrollRequest {
+  // The secret from the join token, base64url.
+  string secret = 1;
+  // A DER certificate signing request for the node's ECDSA P-256 key.
+  bytes certificate_request = 2;
+  string agent_version = 3;
+  innkeeper.node.v1.NodeFacts facts = 4;
+}
+
+// EnrollResponse holds the node's identity.
+message EnrollResponse {
+  string node_id = 1;
+  // The node's certificate, DER.
+  bytes certificate = 2;
+  // The CA certificate, DER, to verify the control plane from now on.
+  bytes ca_certificate = 3;
+}
+
+// ConnectRequest is a message from the agent.
+message ConnectRequest {
+  oneof message {
+    Hello hello = 1;
+    Heartbeat heartbeat = 2;
+    FactsChanged facts_changed = 3;
+  }
+}
+
+// Hello opens the stream.
+message Hello {
+  string agent_version = 1;
+  innkeeper.node.v1.NodeFacts facts = 2;
+}
+
+// Heartbeat says the agent is alive.
+message Heartbeat {}
+
+// FactsChanged carries the node's facts after they changed.
+message FactsChanged {
+  innkeeper.node.v1.NodeFacts facts = 1;
+}
+
+// ConnectResponse is a message from the control plane.
+message ConnectResponse {
+  oneof message {
+    Welcome welcome = 1;
+  }
+}
+
+// Welcome answers the hello.
+message Welcome {
+  string node_id = 1;
+  string control_plane_version = 2;
+  // How often the agent sends a heartbeat.
+  google.protobuf.Duration heartbeat_interval = 3;
+}
+
+// RenewCertificateRequest carries a request for the node's new key.
+message RenewCertificateRequest {
+  // A DER certificate signing request for a new ECDSA P-256 key.
+  bytes certificate_request = 1;
+}
+
+// RenewCertificateResponse holds the new certificate.
+message RenewCertificateResponse {
+  // DER.
+  bytes certificate = 1;
+}

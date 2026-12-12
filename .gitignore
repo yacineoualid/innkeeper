@@ -1,6 +1,9 @@
 # Pinned tool binaries installed by `make tools`
 /.bin/
 
+# Development state: keys and agent files from `make dev-core` and friends
+/.dev/
+
 # Go build output
 /dist/
 *.test

@@ -1,0 +1,130 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package auth
+
+import (
+	"net/netip"
+	"sync"
+	"time"
+)
+
+// Defaults for anonymous calls to public methods (sign-in, setup,
+// invitations, recovery): a burst of 30 calls per client address, refilled
+// at one call every 2 seconds.
+const (
+	DefaultPublicBurst  = 30
+	DefaultPublicRefill = 2 * time.Second
+
+	// defaultMaxKeys bounds the memory a flood from many addresses can take.
+	defaultMaxKeys = 100_000
+)
+
+// Limiter is a token bucket per client address, kept in memory. IPv4
+// addresses count one by one; IPv6 addresses count per /64 network, because
+// one machine usually has a whole /64.
+type Limiter struct {
+	burst   float64
+	refill  time.Duration
+	maxKeys int
+	now     func() time.Time
+
+	mu        sync.Mutex
+	buckets   map[netip.Prefix]*bucket
+	lastSweep time.Time
+}
+
+type bucket struct {
+	tokens float64
+	at     time.Time
+}
+
+// NewLimiter returns a limiter that allows burst calls at once and gives one
+// call back every refill. now is the clock; nil means time.Now.
+func NewLimiter(burst int, refill time.Duration, now func() time.Time) *Limiter {
+	if now == nil {
+		now = time.Now
+	}
+	return &Limiter{
+		burst:   float64(max(burst, 1)),
+		refill:  max(refill, time.Nanosecond),
+		maxKeys: defaultMaxKeys,
+		now:     now,
+		buckets: make(map[netip.Prefix]*bucket),
+	}
+}
+
+// key groups addresses: one IPv4 address, or one IPv6 /64 network. Calls
+// without a readable address share one bucket.
+func key(addr netip.Addr) netip.Prefix {
+	addr = addr.Unmap()
+	switch {
+	case addr.Is4():
+		return netip.PrefixFrom(addr, 32)
+	case addr.Is6():
+		p, _ := addr.Prefix(64)
+		return p
+	default:
+		return netip.Prefix{}
+	}
+}
+
+// Allow takes one call from addr's bucket. When the bucket is empty, it
+// returns false and how long until the next call is allowed.
+func (l *Limiter) Allow(addr netip.Addr) (bool, time.Duration) {
+	k := key(addr)
+	now := l.now()
+
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	b, ok := l.buckets[k]
+	if !ok {
+		if now.Sub(l.lastSweep) >= l.fullAfter() || len(l.buckets) >= l.maxKeys {
+			l.sweep(now)
+		}
+		if len(l.buckets) >= l.maxKeys {
+			// Too many addresses at once: refuse new ones rather than grow
+			// without bound. Known addresses keep their buckets.
+			return false, l.refill
+		}
+		b = &bucket{tokens: l.burst, at: now}
+		l.buckets[k] = b
+	}
+	l.fill(b, now)
+	if b.tokens >= 1 {
+		b.tokens--
+		return true, 0
+	}
+	return false, time.Duration((1 - b.tokens) * float64(l.refill))
+}
+
+// fill adds the calls earned since the bucket was last used.
+func (l *Limiter) fill(b *bucket, now time.Time) {
+	if elapsed := now.Sub(b.at); elapsed > 0 {
+		b.tokens = min(l.burst, b.tokens+float64(elapsed)/float64(l.refill))
+	}
+	b.at = now
+}
+
+// fullAfter is how long an empty bucket takes to fill up.
+func (l *Limiter) fullAfter() time.Duration {
+	return time.Duration(l.burst * float64(l.refill))
+}
+
+// sweep forgets addresses whose buckets have filled up again: they would
+// start full anyway.
+func (l *Limiter) sweep(now time.Time) {
+	for k, b := range l.buckets {
+		if now.Sub(b.at) >= l.fullAfter() {
+			delete(l.buckets, k)
+		}
+	}
+	l.lastSweep = now
+}
+
+// size returns the number of addresses tracked, for tests.
+func (l *Limiter) size() int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return len(l.buckets)
+}

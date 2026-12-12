@@ -8,6 +8,8 @@ export * from "./gen/innkeeper/identity/v1/account_pb.ts";
 export * from "./gen/innkeeper/identity/v1/identity_pb.ts";
 export * from "./gen/innkeeper/identity/v1/invitation_pb.ts";
 export * from "./gen/innkeeper/identity/v1/recovery_pb.ts";
+export * from "./gen/innkeeper/jobs/v1/jobs_pb.ts";
+export * from "./gen/innkeeper/node/v1/node_pb.ts";
 export * from "./gen/innkeeper/options/v1/options_pb.ts";
 export * from "./gen/innkeeper/setup/v1/setup_pb.ts";
 export * from "./gen/innkeeper/system/v1/system_pb.ts";

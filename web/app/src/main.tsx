@@ -11,7 +11,8 @@ import { routeTree } from "./routeTree.gen.ts";
 import "./styles.css";
 
 const transport = createTransport();
-// Retrying cannot fix a missing session or a refused permission.
+// Retrying at once cannot fix a missing session, a refused permission or a
+// rate limit.
 const final = new Set([
   Code.Unauthenticated,
   Code.PermissionDenied,
@@ -19,6 +20,7 @@ const final = new Set([
   Code.NotFound,
   Code.FailedPrecondition,
   Code.AlreadyExists,
+  Code.ResourceExhausted,
 ]);
 const queryClient = new QueryClient({
   defaultOptions: {

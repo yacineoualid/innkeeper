@@ -1,6 +1,6 @@
 # 0010. Roles, staff invitations and account security
 
-- **Status**: Proposed
+- **Status**: Accepted (2026-12-09)
 - **Date**: 2026-12-07
 
 ## Context

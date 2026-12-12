@@ -10,7 +10,8 @@
 //
 // A method with none of these is refused to everyone, so a new method stays
 // closed until it says who may call it. (innkeeper.options.v1.step_up) also
-// asks for a passkey used in the last few minutes.
+// asks for a passkey used in the last few minutes. Anonymous calls to public
+// methods are rate limited per client address.
 package auth
 
 import (
@@ -18,7 +19,11 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
+	"net/netip"
+	"strconv"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connectproto"
@@ -107,6 +112,10 @@ func (r Rule) Check() error {
 		if r.Permission != "" {
 			return errors.New("set either access = ACCESS_SIGNED_IN or a permission, not both")
 		}
+	case optionsv1.Access_ACCESS_NODE:
+		if r.Permission != "" || r.StepUp {
+			return errors.New("a node method cannot need a permission or step-up")
+		}
 	case optionsv1.Access_ACCESS_UNSPECIFIED:
 		if r.Permission == "" {
 			return errors.New("no access rule: set access or permission")
@@ -158,7 +167,10 @@ func StepUpError() error {
 // NewInterceptor returns a server interceptor that authenticates every call
 // with a and enforces the method's access rule. With a nil Authenticator
 // nobody is signed in, so only public methods work.
-func NewInterceptor(a Authenticator, log *slog.Logger) connect.ServerInterceptor {
+//
+// limit, when not nil, caps anonymous calls to public methods per client
+// address. Signed-in calls are not counted.
+func NewInterceptor(a Authenticator, limit *Limiter, log *slog.Logger) connect.ServerInterceptor {
 	return func(next connect.ServerFunc) connect.ServerFunc {
 		return func(ctx context.Context, spec connect.Spec, stream connect.ServerStream) error {
 			var rule Rule
@@ -167,6 +179,11 @@ func NewInterceptor(a Authenticator, log *slog.Logger) connect.ServerInterceptor
 			}
 			if err := rule.Check(); err != nil {
 				log.ErrorContext(ctx, "method has no valid access rule", "procedure", spec.Procedure, "error", err)
+				return connect.NewError(connect.CodePermissionDenied, "this method is not available")
+			}
+			if rule.Access == optionsv1.Access_ACCESS_NODE {
+				// Node methods belong on the agent listener only (ADR-0012).
+				log.ErrorContext(ctx, "node method served to users", "procedure", spec.Procedure)
 				return connect.NewError(connect.CodePermissionDenied, "this method is not available")
 			}
 			public := rule.Access == optionsv1.Access_ACCESS_PUBLIC
@@ -188,6 +205,12 @@ func NewInterceptor(a Authenticator, log *slog.Logger) connect.ServerInterceptor
 					ctx = WithPrincipal(ctx, p)
 				}
 			}
+			if _, signedIn := PrincipalFrom(ctx); public && !signedIn && limit != nil {
+				if ok, wait := limit.Allow(PeerAddr(ctx)); !ok {
+					log.WarnContext(ctx, "rate limit reached", "procedure", spec.Procedure, "peer", PeerAddr(ctx))
+					return RateLimitError(ctx, wait)
+				}
+			}
 			if !public {
 				p, ok := PrincipalFrom(ctx)
 				switch {
@@ -202,4 +225,32 @@ func NewInterceptor(a Authenticator, log *slog.Logger) connect.ServerInterceptor
 			return next(ctx, spec, stream)
 		}
 	}
+}
+
+// PeerAddr returns the address of the client that made the call, or the zero
+// Addr if unknown. It is the direct peer: behind a reverse proxy, the proxy's
+// address.
+func PeerAddr(ctx context.Context) netip.Addr {
+	info, ok := connect.CallInfoForServerContext(ctx)
+	if !ok {
+		return netip.Addr{}
+	}
+	if ap, err := netip.ParseAddrPort(info.PeerAddr); err == nil {
+		return ap.Addr().Unmap()
+	}
+	if ip, err := netip.ParseAddr(info.PeerAddr); err == nil {
+		return ip.Unmap()
+	}
+	return netip.Addr{}
+}
+
+// RateLimitError is the error for a call over the limit. A Retry-After
+// header tells clients how many seconds to wait.
+func RateLimitError(ctx context.Context, wait time.Duration) error {
+	if info, ok := connect.CallInfoForServerContext(ctx); ok {
+		seconds := max(1, int(math.Ceil(wait.Seconds())))
+		info.ResponseHeader().Set("Retry-After", strconv.Itoa(seconds))
+	}
+	return connect.NewError(connect.CodeResourceExhausted,
+		"too many requests from your address; wait a moment and try again")
 }

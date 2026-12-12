@@ -1,0 +1,171 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.node.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+
+// NodeService lists the servers in the installation and adds and removes
+// them (ADR-0012).
+service NodeService {
+  // ListNodes returns the servers, most recently enrolled first.
+  rpc ListNodes(ListNodesRequest) returns (ListNodesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "nodes.read";
+  }
+  // ListJoinTokens returns the join tokens that can still be used.
+  rpc ListJoinTokens(ListJoinTokensRequest) returns (ListJoinTokensResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "nodes.read";
+  }
+  // CreateJoinToken makes a one-time token that enrols a new server. The
+  // token text is returned once and never stored.
+  rpc CreateJoinToken(CreateJoinTokenRequest) returns (CreateJoinTokenResponse) {
+    option (innkeeper.options.v1.permission) = "nodes.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // CancelJoinToken stops a join token from being used.
+  rpc CancelJoinToken(CancelJoinTokenRequest) returns (CancelJoinTokenResponse) {
+    option (innkeeper.options.v1.permission) = "nodes.manage";
+  }
+  // RemoveNode removes a server: its certificate is refused from then on and
+  // its connection is closed. Nothing on the server itself is changed.
+  rpc RemoveNode(RemoveNodeRequest) returns (RemoveNodeResponse) {
+    option (innkeeper.options.v1.permission) = "nodes.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+}
+
+// NodeRole is a set of services a node runs (plan §4.4).
+enum NodeRole {
+  NODE_ROLE_UNSPECIFIED = 0;
+  NODE_ROLE_CONTROL = 1;
+  NODE_ROLE_EDGE = 2;
+  NODE_ROLE_WEB = 3;
+  NODE_ROLE_DATABASE = 4;
+  NODE_ROLE_MAIL_MX = 5;
+  NODE_ROLE_MAIL_STORE = 6;
+  NODE_ROLE_MAIL_OUT = 7;
+  NODE_ROLE_DNS = 8;
+  NODE_ROLE_BACKUP = 9;
+  NODE_ROLE_BUILD = 10;
+  NODE_ROLE_GATEWAY = 11;
+}
+
+// NodeStatus says whether the control plane hears from a node.
+enum NodeStatus {
+  NODE_STATUS_UNSPECIFIED = 0;
+  // Its agent sent a heartbeat in the last 90 seconds.
+  NODE_STATUS_ONLINE = 1;
+  // Its agent has not been heard from for 90 seconds or more.
+  NODE_STATUS_OFFLINE = 2;
+  // Enrolled, but its agent has never connected.
+  NODE_STATUS_WAITING = 3;
+  // Removed by staff; its certificate is refused.
+  NODE_STATUS_REMOVED = 4;
+}
+
+// Node is a server in the installation.
+message Node {
+  string id = 1;
+  // The host name the server had when it joined.
+  string name = 2;
+  repeated NodeRole roles = 3;
+  NodeStatus status = 4;
+  google.protobuf.Timestamp enrolled_at = 5;
+  // When its agent was last heard from; unset if never.
+  google.protobuf.Timestamp last_seen_at = 6;
+  // The version its agent reported; empty if it never connected.
+  string agent_version = 7;
+  // The IP address its agent last connected from.
+  string address = 8;
+  NodeFacts facts = 9;
+  // When the node's certificate expires. The agent renews it well before.
+  google.protobuf.Timestamp certificate_expires_at = 10;
+  // When it was removed; unset if it was not.
+  google.protobuf.Timestamp removed_at = 11;
+}
+
+// NodeFacts describe a server, as its agent reports them.
+message NodeFacts {
+  string hostname = 1;
+  // From /etc/os-release, such as "ubuntu", "24.04" and "Ubuntu 24.04.1 LTS".
+  string os_id = 2;
+  string os_version = 3;
+  string os_name = 4;
+  string kernel = 5;
+  // Go's name for the architecture, such as "amd64" or "arm64".
+  string arch = 6;
+  int32 cpus = 7;
+  uint64 memory_bytes = 8;
+  bool cgroup_v2 = 9;
+  repeated string cgroup_controllers = 10;
+  // Whether the server meets every requirement; problems says what is
+  // missing otherwise.
+  bool supported = 11;
+  repeated string problems = 12;
+}
+
+// JoinToken describes a token that can still enrol a server. Its secret is
+// never shown again.
+message JoinToken {
+  string id = 1;
+  repeated NodeRole roles = 2;
+  google.protobuf.Timestamp created_at = 3;
+  google.protobuf.Timestamp expires_at = 4;
+  // Who made it; empty if it was made on the server with
+  // `innkeeper-core join-token`.
+  string created_by_name = 5;
+}
+
+// ListNodesRequest asks for the servers.
+message ListNodesRequest {
+  // Also list removed servers.
+  bool include_removed = 1;
+}
+
+// ListNodesResponse holds the servers.
+message ListNodesResponse {
+  repeated Node nodes = 1;
+}
+
+// ListJoinTokensRequest has no fields.
+message ListJoinTokensRequest {}
+
+// ListJoinTokensResponse holds the tokens that can still be used.
+message ListJoinTokensResponse {
+  repeated JoinToken join_tokens = 1;
+}
+
+// CreateJoinTokenRequest says what the new server will do.
+message CreateJoinTokenRequest {
+  // The roles of the new server; at least one.
+  repeated NodeRole roles = 1;
+}
+
+// CreateJoinTokenResponse holds the new token.
+message CreateJoinTokenResponse {
+  JoinToken join_token = 1;
+  // The text to give to `innkeeperd join` on the new server. Shown once.
+  string token = 2;
+}
+
+// CancelJoinTokenRequest names the token to cancel.
+message CancelJoinTokenRequest {
+  string id = 1;
+}
+
+// CancelJoinTokenResponse has no fields.
+message CancelJoinTokenResponse {}
+
+// RemoveNodeRequest names the server to remove.
+message RemoveNodeRequest {
+  string id = 1;
+}
+
+// RemoveNodeResponse holds the server after the change.
+message RemoveNodeResponse {
+  Node node = 1;
+}

@@ -20,6 +20,12 @@ const actions: Record<string, string> = {
   "team.member_removed": "Staff member removed",
   "recovery.link_issued": "Recovery link created",
   "recovery.completed": "Account recovered",
+  "jobs.job_retried": "Job retried",
+  "jobs.job_cancelled": "Job cancelled",
+  "nodes.join_token_created": "Server join token created",
+  "nodes.join_token_cancelled": "Server join token cancelled",
+  "nodes.node_enrolled": "Server joined",
+  "nodes.node_removed": "Server removed",
 };
 
 /** A sentence for an audit action, or the action itself if it is unknown. */

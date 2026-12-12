@@ -39,6 +39,9 @@ const (
 	// Anyone, signed in or not. Use only for methods that must work before
 	// sign-in, such as the sign-in methods themselves.
 	Access_ACCESS_PUBLIC Access = 2
+	// An enrolled node, identified by its client certificate. Only the agent
+	// listener serves these methods (ADR-0012).
+	Access_ACCESS_NODE Access = 3
 )
 
 // Enum value maps for Access.
@@ -47,11 +50,13 @@ var (
 		0: "ACCESS_UNSPECIFIED",
 		1: "ACCESS_SIGNED_IN",
 		2: "ACCESS_PUBLIC",
+		3: "ACCESS_NODE",
 	}
 	Access_value = map[string]int32{
 		"ACCESS_UNSPECIFIED": 0,
 		"ACCESS_SIGNED_IN":   1,
 		"ACCESS_PUBLIC":      2,
+		"ACCESS_NODE":        3,
 	}
 )
 
@@ -172,11 +177,12 @@ var File_innkeeper_options_v1_options_proto protoreflect.FileDescriptor
 const file_innkeeper_options_v1_options_proto_rawDesc = "" +
 	"\n" +
 	"\"innkeeper/options/v1/options.proto\x12\x14innkeeper.options.v1\x1a google/protobuf/descriptor.proto\"\x10\n" +
-	"\x0eStepUpRequired*I\n" +
+	"\x0eStepUpRequired*Z\n" +
 	"\x06Access\x12\x16\n" +
 	"\x12ACCESS_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10ACCESS_SIGNED_IN\x10\x01\x12\x11\n" +
-	"\rACCESS_PUBLIC\x10\x02:V\n" +
+	"\rACCESS_PUBLIC\x10\x02\x12\x0f\n" +
+	"\vACCESS_NODE\x10\x03:V\n" +
 	"\x06access\x12\x1e.google.protobuf.MethodOptions\x18\xb9\x8e\x03 \x01(\x0e2\x1c.innkeeper.options.v1.AccessR\x06access:@\n" +
 	"\n" +
 	"permission\x12\x1e.google.protobuf.MethodOptions\x18\xba\x8e\x03 \x01(\tR\n" +

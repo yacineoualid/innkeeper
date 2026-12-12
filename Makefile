@@ -5,7 +5,7 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
 # Go toolchain from go.mod; downloaded automatically if the local Go is older.
-export GOTOOLCHAIN := go1.27.4
+export GOTOOLCHAIN := go1.27.5
 export CGO_ENABLED := 0
 
 MODULE  := github.com/yacineoualid/innkeeper
@@ -138,7 +138,9 @@ package: build-webui ## Build deb and rpm packages into dist/
 	done
 
 # In development, people use the web app through `make dev-web` on port 5173.
-DEV_CORE_FLAGS := --env-file= --public-url http://localhost:5173 --extra-origins http://localhost:8443
+# Keys and agent state live in .dev/, which git ignores.
+DEV_CORE_FLAGS := --env-file= --public-url http://localhost:5173 --extra-origins http://localhost:8443 \
+	--key-file .dev/core/kek --agent-listen 127.0.0.1:8444
 
 .PHONY: dev-core
 dev-core: ## Run the control plane on 127.0.0.1:8443 (API only) with the dev database
@@ -147,6 +149,15 @@ dev-core: ## Run the control plane on 127.0.0.1:8443 (API only) with the dev dat
 .PHONY: dev-setup-url
 dev-setup-url: ## Print a new setup URL for the dev web app
 	@INNKEEPER_DATABASE_URL='$(DEV_DATABASE_URL)' go run ./cmd/innkeeper-core setup-url $(DEV_CORE_FLAGS) --log-level warn
+
+.PHONY: dev-agent-join
+dev-agent-join: ## Join a dev agent (state in .dev/agent) to dev-core with the web role
+	@INNKEEPER_DATABASE_URL='$(DEV_DATABASE_URL)' go run ./cmd/innkeeper-core join-token --roles web $(DEV_CORE_FLAGS) --log-level warn \
+		| go run ./cmd/innkeeperd join --force --state-dir .dev/agent -
+
+.PHONY: dev-agent
+dev-agent: ## Run a dev agent against dev-core; join it first with make dev-agent-join
+	go run ./cmd/innkeeperd run --state-dir .dev/agent --log-level debug
 
 .PHONY: dev-web
 dev-web: ## Run the web app with hot reload (proxies the API to dev-core)

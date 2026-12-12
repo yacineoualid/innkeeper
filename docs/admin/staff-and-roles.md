@@ -8,17 +8,17 @@ You need to be signed in to the Admin console. Creating the first administrator 
 
 Every member of staff has one role. A role is a fixed set of permissions; custom roles come later.
 
-| Role | See the staff | Manage the staff | Read the audit log |
-|---|---|---|---|
-| Owner | yes | yes | yes |
-| System administrator | yes | | yes |
-| Billing | yes | | |
-| Support | yes | | |
-| Auditor | yes | | yes |
+| Role | See the staff | Manage the staff | Read the audit log | See jobs | Retry or cancel jobs |
+|---|---|---|---|---|---|
+| Owner | yes | yes | yes | yes | yes |
+| System administrator | yes | | yes | yes | yes |
+| Billing | yes | | | | |
+| Support | yes | | | | |
+| Auditor | yes | | yes | yes | |
 
 The roles will gain more permissions as servers, hosting accounts and billing arrive. The first administrator is an owner. Keep at least two owners, so losing one person does not leave nobody able to manage the staff.
 
-The menu shows only the sections your role allows.
+The menu shows only the sections your role allows. Jobs are covered in [Background jobs](background-jobs.md), servers in [Servers](servers.md).
 
 ## Invite someone
 
@@ -82,7 +82,7 @@ Their old passkeys are kept, because they may still hold some. They should remov
 
 ## The audit log
 
-Owners, system administrators and auditors can open **Audit log**. It lists every sign-in, failed sign-in, invitation, role change, passkey change and recovery, newest first. Choose **Load older events** to go further back.
+Owners, system administrators and auditors can open **Audit log**. It lists every sign-in, failed sign-in, invitation, role change, passkey change, recovery, and job retried or cancelled, newest first. Choose **Load older events** to go further back.
 
 Each event holds a fingerprint of the one before it, so changing or deleting an event breaks the chain. **Check the log** reads the whole log and says whether it is intact, or where the chain first breaks. A break means someone changed the database directly; treat it as a security incident.
 

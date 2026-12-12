@@ -6,10 +6,13 @@ import (
 	"bufio"
 	"fmt"
 	"io/fs"
+	"math"
 	"runtime"
 	"slices"
 	"strconv"
 	"strings"
+
+	nodev1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/node/v1"
 )
 
 // Facts describe a node. The agent reports them to the control plane, and
@@ -158,4 +161,22 @@ func readTrimmed(root fs.FS, name string) string {
 		return ""
 	}
 	return strings.TrimSpace(string(b))
+}
+
+// Proto returns the facts as the control plane's API has them.
+func (f Facts) Proto() *nodev1.NodeFacts {
+	return &nodev1.NodeFacts{
+		Hostname:          f.Hostname,
+		OsId:              f.OS.ID,
+		OsVersion:         f.OS.VersionID,
+		OsName:            f.OS.PrettyName,
+		Kernel:            f.Kernel,
+		Arch:              f.Arch,
+		Cpus:              int32(min(f.CPUs, math.MaxInt32)), //nolint:gosec // capped above
+		MemoryBytes:       f.MemoryBytes,
+		CgroupV2:          f.CgroupV2,
+		CgroupControllers: f.CgroupControllers,
+		Supported:         f.Supported,
+		Problems:          f.Problems,
+	}
 }

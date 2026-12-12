@@ -47,6 +47,12 @@ const (
 	ActionMemberRemoved        = "team.member_removed"
 	ActionRecoveryLinkIssued   = "recovery.link_issued"
 	ActionRecoveryCompleted    = "recovery.completed"
+	ActionJobRetried           = "jobs.job_retried"
+	ActionJobCancelled         = "jobs.job_cancelled"
+	ActionJoinTokenCreated     = "nodes.join_token_created" //nolint:gosec // an action name, not a credential
+	ActionJoinTokenCancelled   = "nodes.join_token_cancelled"
+	ActionNodeEnrolled         = "nodes.node_enrolled"
+	ActionNodeRemoved          = "nodes.node_removed"
 )
 
 // Event is one entry in the audit log.

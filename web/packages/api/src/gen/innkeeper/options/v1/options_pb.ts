@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/options/v1/options.proto.
  */
 export const file_innkeeper_options_v1_options: GenFile = /*@__PURE__*/
-  fileDesc("CiJpbm5rZWVwZXIvb3B0aW9ucy92MS9vcHRpb25zLnByb3RvEhRpbm5rZWVwZXIub3B0aW9ucy52MSIQCg5TdGVwVXBSZXF1aXJlZCpJCgZBY2Nlc3MSFgoSQUNDRVNTX1VOU1BFQ0lGSUVEEAASFAoQQUNDRVNTX1NJR05FRF9JThABEhEKDUFDQ0VTU19QVUJMSUMQAjpWCgZhY2Nlc3MSHi5nb29nbGUucHJvdG9idWYuTWV0aG9kT3B0aW9ucxi5jgMgASgOMhwuaW5ua2VlcGVyLm9wdGlvbnMudjEuQWNjZXNzUgZhY2Nlc3M6QAoKcGVybWlzc2lvbhIeLmdvb2dsZS5wcm90b2J1Zi5NZXRob2RPcHRpb25zGLqOAyABKAlSCnBlcm1pc3Npb246OQoHc3RlcF91cBIeLmdvb2dsZS5wcm90b2J1Zi5NZXRob2RPcHRpb25zGLuOAyABKAhSBnN0ZXBVcELjAQoYY29tLmlubmtlZXBlci5vcHRpb25zLnYxQgxPcHRpb25zUHJvdG9QAVpHZ2l0aHViLmNvbS95YWNpbmVvdWFsaWQvaW5ua2VlcGVyL2dlbi9nby9pbm5rZWVwZXIvb3B0aW9ucy92MTtvcHRpb25zdjGiAgNJT1iqAhRJbm5rZWVwZXIuT3B0aW9ucy5WMcoCFElubmtlZXBlclxPcHRpb25zXFYx4gIgSW5ua2VlcGVyXE9wdGlvbnNcVjFcR1BCTWV0YWRhdGHqAhZJbm5rZWVwZXI6Ok9wdGlvbnM6OlYxYgZwcm90bzM", [file_google_protobuf_descriptor]);
+  fileDesc("CiJpbm5rZWVwZXIvb3B0aW9ucy92MS9vcHRpb25zLnByb3RvEhRpbm5rZWVwZXIub3B0aW9ucy52MSIQCg5TdGVwVXBSZXF1aXJlZCpaCgZBY2Nlc3MSFgoSQUNDRVNTX1VOU1BFQ0lGSUVEEAASFAoQQUNDRVNTX1NJR05FRF9JThABEhEKDUFDQ0VTU19QVUJMSUMQAhIPCgtBQ0NFU1NfTk9ERRADOlYKBmFjY2VzcxIeLmdvb2dsZS5wcm90b2J1Zi5NZXRob2RPcHRpb25zGLmOAyABKA4yHC5pbm5rZWVwZXIub3B0aW9ucy52MS5BY2Nlc3NSBmFjY2VzczpACgpwZXJtaXNzaW9uEh4uZ29vZ2xlLnByb3RvYnVmLk1ldGhvZE9wdGlvbnMYuo4DIAEoCVIKcGVybWlzc2lvbjo5CgdzdGVwX3VwEh4uZ29vZ2xlLnByb3RvYnVmLk1ldGhvZE9wdGlvbnMYu44DIAEoCFIGc3RlcFVwQuMBChhjb20uaW5ua2VlcGVyLm9wdGlvbnMudjFCDE9wdGlvbnNQcm90b1ABWkdnaXRodWIuY29tL3lhY2luZW91YWxpZC9pbm5rZWVwZXIvZ2VuL2dvL2lubmtlZXBlci9vcHRpb25zL3YxO29wdGlvbnN2MaICA0lPWKoCFElubmtlZXBlci5PcHRpb25zLlYxygIUSW5ua2VlcGVyXE9wdGlvbnNcVjHiAiBJbm5rZWVwZXJcT3B0aW9uc1xWMVxHUEJNZXRhZGF0YeoCFklubmtlZXBlcjo6T3B0aW9uczo6VjFiBnByb3RvMw", [file_google_protobuf_descriptor]);
 
 /**
  * StepUpRequired is an error detail. The call needs a recent passkey
@@ -64,6 +64,14 @@ export enum Access {
    * @generated from enum value: ACCESS_PUBLIC = 2;
    */
   PUBLIC = 2,
+
+  /**
+   * An enrolled node, identified by its client certificate. Only the agent
+   * listener serves these methods (ADR-0012).
+   *
+   * @generated from enum value: ACCESS_NODE = 3;
+   */
+  NODE = 3,
 }
 
 /**

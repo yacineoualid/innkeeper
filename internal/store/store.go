@@ -19,6 +19,8 @@ import (
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
 	"github.com/pressly/goose/v3/lock"
+	"github.com/riverqueue/river/riverdriver/riverpgxv5"
+	"github.com/riverqueue/river/rivermigrate"
 
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -29,6 +31,10 @@ const DefaultURL = "postgres:///innkeeper?host=/run/postgresql"
 
 //go:embed migrations/*.sql
 var migrations embed.FS
+
+// riverMigrationLock is the advisory lock key held while River's tables are
+// migrated, so that several processes starting at once take turns.
+const riverMigrationLock = 0x696b_7276 // "ikrv"
 
 // Store is a pool of database connections.
 type Store struct {
@@ -62,9 +68,17 @@ func (s *Store) Pool() *pgxpool.Pool { return s.pool }
 // Queries returns the typed queries, run outside a transaction.
 func (s *Store) Queries() *db.Queries { return db.New(s.pool) }
 
-// Migrate applies every pending migration. A PostgreSQL advisory lock makes
-// concurrent calls from several processes safe.
+// Migrate applies every pending migration: ours, then River's (ADR-0011).
+// PostgreSQL advisory locks make concurrent calls from several processes
+// safe.
 func (s *Store) Migrate(ctx context.Context, log *slog.Logger) error {
+	if err := s.migrateOwn(ctx, log); err != nil {
+		return err
+	}
+	return s.migrateRiver(ctx, log)
+}
+
+func (s *Store) migrateOwn(ctx context.Context, log *slog.Logger) error {
 	fsys, err := fs.Sub(migrations, "migrations")
 	if err != nil {
 		return err
@@ -91,14 +105,57 @@ func (s *Store) Migrate(ctx context.Context, log *slog.Logger) error {
 	return nil
 }
 
+// migrateRiver creates and updates the job queue's tables with River's own
+// migrator, which always matches the River version in go.mod.
+func (s *Store) migrateRiver(ctx context.Context, log *slog.Logger) error {
+	migrator, err := rivermigrate.New(riverpgxv5.New(s.pool), &rivermigrate.Config{
+		Logger: slog.New(slog.DiscardHandler),
+	})
+	if err != nil {
+		return fmt.Errorf("prepare job queue migrations: %w", err)
+	}
+	// Some of River's migrations must commit before the next one runs (a
+	// new enum value cannot be used in the transaction that adds it), so the
+	// migrator commits each one, and a session lock on a connection of its
+	// own makes other processes wait.
+	conn, err := s.pool.Acquire(ctx)
+	if err != nil {
+		return fmt.Errorf("lock job queue migrations: %w", err)
+	}
+	defer conn.Release()
+	if _, err := conn.Exec(ctx, "SELECT pg_advisory_lock($1)", riverMigrationLock); err != nil {
+		return fmt.Errorf("lock job queue migrations: %w", err)
+	}
+	defer func() {
+		if _, err := conn.Exec(context.WithoutCancel(ctx), "SELECT pg_advisory_unlock($1)", riverMigrationLock); err != nil {
+			// Closing the connection releases the lock anyway.
+			_ = conn.Conn().Close(context.WithoutCancel(ctx))
+		}
+	}()
+	res, err := migrator.Migrate(ctx, rivermigrate.DirectionUp, nil)
+	if err != nil {
+		return fmt.Errorf("migrate the job queue: %w", err)
+	}
+	for _, v := range res.Versions {
+		log.Info("applied job queue migration", "version", v.Version, "name", v.Name, "duration", v.Duration)
+	}
+	return nil
+}
+
 // Tx runs fn in a transaction. The transaction commits if fn returns nil and
 // rolls back otherwise.
 func (s *Store) Tx(ctx context.Context, fn func(q *db.Queries) error) error {
+	return s.TxPgx(ctx, func(_ pgx.Tx, q *db.Queries) error { return fn(q) })
+}
+
+// TxPgx is Tx for code that also needs the pgx transaction itself, such as
+// River adding a job in the same transaction as a change (ADR-0011).
+func (s *Store) TxPgx(ctx context.Context, fn func(tx pgx.Tx, q *db.Queries) error) error {
 	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
 	if err != nil {
 		return fmt.Errorf("begin transaction: %w", err)
 	}
-	if err := fn(db.New(tx)); err != nil {
+	if err := fn(tx, db.New(tx)); err != nil {
 		return errors.Join(err, rollback(ctx, tx))
 	}
 	if err := tx.Commit(ctx); err != nil {

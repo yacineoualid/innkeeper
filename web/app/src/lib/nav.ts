@@ -8,13 +8,14 @@ import { can, Permission } from "./session.ts";
 export function consoleNav(me: GetCurrentUserResponse | undefined): NavItem[] {
   return [
     { label: "Overview", to: "/console" },
-    { label: "Servers", milestone: "P0" },
+    ...(can(me, Permission.NodesRead) ? [{ label: "Servers", to: "/console/servers" }] : []),
     { label: "Sites and apps", milestone: "P1" },
     { label: "Hosting accounts", milestone: "P2" },
     { label: "Customers and billing", milestone: "P3" },
     { label: "Support", milestone: "P3" },
     ...(can(me, Permission.StaffRead) ? [{ label: "Staff and roles", to: "/console/staff" }] : []),
     ...(can(me, Permission.AuditRead) ? [{ label: "Audit log", to: "/console/audit" }] : []),
+    ...(can(me, Permission.JobsRead) ? [{ label: "Jobs", to: "/console/jobs" }] : []),
     { label: "Your account", to: "/console/account" },
     { label: "Settings", milestone: "P0" },
   ];

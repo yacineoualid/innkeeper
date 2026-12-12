@@ -24,6 +24,13 @@ type AuditEvent struct {
 	Hash        []byte
 }
 
+type CertificateAuthority struct {
+	ID          int16
+	Certificate []byte
+	SealedKey   []byte
+	CreatedAt   time.Time
+}
+
 type Installation struct {
 	ID        bool
 	CreatedAt time.Time
@@ -43,11 +50,38 @@ type Invitation struct {
 	RevokedAt      *time.Time
 }
 
+type JoinToken struct {
+	ID          uuid.UUID
+	TokenHash   []byte
+	Roles       []string
+	CreatedBy   *uuid.UUID
+	CreatedAt   time.Time
+	ExpiresAt   time.Time
+	UsedAt      *time.Time
+	NodeID      *uuid.UUID
+	CancelledAt *time.Time
+}
+
 type Membership struct {
 	UserID         uuid.UUID
 	OrganizationID uuid.UUID
 	Role           string
 	CreatedAt      time.Time
+}
+
+type Node struct {
+	ID             uuid.UUID
+	Name           string
+	Roles          []string
+	EnrolledAt     time.Time
+	RemovedAt      *time.Time
+	CertSerial     string
+	PrevCertSerial *string
+	CertExpiresAt  time.Time
+	AgentVersion   string
+	Facts          []byte
+	LastSeenAt     *time.Time
+	LastAddress    *netip.Addr
 }
 
 type Organization struct {

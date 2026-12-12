@@ -106,6 +106,36 @@ export function Button({
   );
 }
 
+/** A labelled checkbox, with an optional line of help under the label. */
+export function Checkbox({
+  label,
+  hint,
+  ...input
+}: { label: string; hint?: string } & Omit<ComponentProps<"input">, "type">) {
+  const id = useId();
+  return (
+    <div className="flex items-start gap-2">
+      <input
+        id={id}
+        type="checkbox"
+        aria-describedby={hint ? `${id}-hint` : undefined}
+        className="mt-0.5 size-4 shrink-0 accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-60"
+        {...input}
+      />
+      <div className="flex flex-col">
+        <label htmlFor={id} className="text-sm">
+          {label}
+        </label>
+        {hint && (
+          <p id={`${id}-hint`} className="text-xs text-fg-muted">
+            {hint}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /** A labelled drop-down list. */
 export function SelectField({
   label,

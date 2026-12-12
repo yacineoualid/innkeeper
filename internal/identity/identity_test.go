@@ -28,6 +28,7 @@ import (
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/setup/v1/setupv1connect"
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/team/v1/teamv1connect"
 	"github.com/yacineoualid/innkeeper/internal/audit"
+	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/core"
 	"github.com/yacineoualid/innkeeper/internal/identity"
 	"github.com/yacineoualid/innkeeper/internal/store"
@@ -97,6 +98,9 @@ func newHarness(t *testing.T) *harness {
 	}
 	srv, err := core.New(core.Config{
 		Authenticator: svc,
+		// Tests make many anonymous calls from one address; core's tests
+		// cover the default limit.
+		PublicLimiter: auth.NewLimiter(1_000_000, time.Nanosecond, nil),
 		Register: func(server *connect.Server) {
 			svc.Register(server)
 			audit.NewService(s, log).Register(server)

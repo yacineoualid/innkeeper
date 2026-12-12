@@ -30,6 +30,7 @@ It is listed for the external security audit.
 | Replay of a passkey response | Challenges are single use (taken from the database before verification) and expire after 5 minutes | `TestCeremonyIsSingleUse`, `TestCeremonyExpires` |
 | Cloned authenticator | If the signature counter goes backwards, sign-in is refused and an audit event is written | `TestClonedPasskeyRefused` (synced passkeys report no counter, so this rarely applies) |
 | Filling the database | Ceremonies expire, expired ones are deleted, and at most 1,000 can be open. Failed sign-ins are audited only when the passkey matches a known user, so anonymous callers cannot grow the audit log | `TestCeremonyCap`, `TestSignInRejections` |
+| Flooding or guessing through the public methods | Anonymous calls to public methods (sign-in, setup, invitations, recovery) are rate limited per client address: a burst of 30, then one call every 2 seconds. IPv6 addresses count per /64. Signed-in calls are not counted. The table of addresses is capped, so a flood from many addresses cannot exhaust memory | `TestLimiterBurstAndRefill`, `TestLimiterKeys`, `TestLimiterForgetsIdleAddresses`, `TestLimiterCapsAddresses`, `TestInterceptorRateLimit`, `TestPublicCallsAreRateLimited` |
 | Using a disabled account or a revoked session | Every request checks the session and the user's state; sessions end after 12 hours idle or 7 days | `TestDisabledUser`, `TestSessionTimeouts`, `TestFirstAdminThenSignIn` |
 | A new API method left unprotected | Every method in the contract states its rule: public, any signed-in user, or a named permission. A method with no rule, or a permission the server does not know, is refused to everyone, and the server will not start | `TestRuleOf`, `TestRuleCheck`, `TestEveryMethodHasARule`, `TestInterceptorRefusesMethodWithoutRule`, `TestInterceptor` |
 | A staff member does more than their role allows | The interceptor checks the permission before the handler runs. Roles are fixed in code and read with the session, so a role change applies at the next request | `TestInterceptor`, `TestRoles`, `TestInvitationNewAccount` (support cannot invite or read the audit log), `TestInvitationLifecycle` |
@@ -46,7 +47,6 @@ It is listed for the external security audit.
 
 ## Known gaps (accepted for now)
 
-- No per-IP rate limits yet on the public sign-in methods. Planned with the API gateway work; the ceremony cap limits the damage meanwhile.
 - A database superuser can rewrite the audit log and recompute the chain. Shipping events to an external SIEM (plan §7.1) closes this.
 - `SystemService.GetVersion` is public, so anyone can read the exact version. Revisit when API tokens exist.
 - The IP address in sessions and the audit log is the direct peer. Behind a reverse proxy it will be the proxy's, until trusted proxy headers are handled with the edge (ADR-0006).
@@ -54,4 +54,4 @@ It is listed for the external security audit.
 - Invitation links are passed on by hand until the control plane can send email. Whoever holds a link for a new account can create it under the invited address, because the address is not confirmed separately. Send links over a channel you trust, and cancel any link that may have leaked.
 - Recovery adds a passkey but does not remove the old ones, because the person may still hold some. After a recovery, they should remove the passkey they lost (the admin guide says so).
 - Roles are fixed in code. Custom roles come later (ADR-0010).
-- The public invitation and recovery methods have no per-IP rate limits yet; guessing a 256-bit token is not practical, and the ceremony cap still applies.
+- Rate limits are kept in memory, per control plane process, and use the direct peer's address. Behind a reverse proxy every caller shares the proxy's address until trusted proxy headers are handled (see above). A caller with a made-up session cookie still costs one indexed database lookup per call before the limit applies.

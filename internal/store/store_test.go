@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 	"github.com/yacineoualid/innkeeper/internal/store/storetest"
 )
@@ -24,6 +25,38 @@ func TestMigrateIsIdempotent(t *testing.T) {
 	}
 	if rows != 1 {
 		t.Fatalf("installation has %d rows, want 1", rows)
+	}
+	// River's job queue tables exist, and its migrations ran once.
+	var jobs, versions int
+	err := s.Pool().QueryRow(context.Background(),
+		"SELECT (SELECT count(*) FROM river_job), (SELECT count(*) FROM river_migration)").Scan(&jobs, &versions)
+	if err != nil {
+		t.Fatalf("job queue tables: %v", err)
+	}
+	if jobs != 0 || versions == 0 {
+		t.Errorf("river_job has %d rows and river_migration %d, want 0 and some", jobs, versions)
+	}
+}
+
+func TestMigrateConcurrently(t *testing.T) {
+	url := storetest.NewDatabase(t)
+	ctx := context.Background()
+	errs := make(chan error, 3)
+	for range 3 {
+		go func() {
+			s, err := store.Open(ctx, url)
+			if err != nil {
+				errs <- err
+				return
+			}
+			defer s.Close()
+			errs <- s.Migrate(ctx, slog.New(slog.DiscardHandler))
+		}()
+	}
+	for range 3 {
+		if err := <-errs; err != nil {
+			t.Errorf("concurrent migration: %v", err)
+		}
 	}
 }
 

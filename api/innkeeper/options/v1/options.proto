@@ -19,6 +19,9 @@ enum Access {
   // Anyone, signed in or not. Use only for methods that must work before
   // sign-in, such as the sign-in methods themselves.
   ACCESS_PUBLIC = 2;
+  // An enrolled node, identified by its client certificate. Only the agent
+  // listener serves these methods (ADR-0012).
+  ACCESS_NODE = 3;
 }
 
 extend google.protobuf.MethodOptions {
