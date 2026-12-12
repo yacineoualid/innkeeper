@@ -100,6 +100,7 @@ describe("AccountList", () => {
   it("shows each account's server, limits and state", async () => {
     renderList(false);
     const first = await item("shop");
+    expect(screen.getByText("3 accounts")).toBeInTheDocument();
     expect(within(first).getByText("UID 100000 · web-1 · /home/shop")).toBeInTheDocument();
     expect(within(first).getByText("1 CPU · 1.0 GiB memory · 100 processes")).toBeInTheDocument();
     expect(within(first).getByText("Ready")).toBeInTheDocument();
@@ -108,7 +109,7 @@ describe("AccountList", () => {
     const failed = await item("blog");
     expect(within(failed).getByText("Failed")).toBeInTheDocument();
     expect(within(failed).getByRole("alert")).toHaveTextContent(
-      "a user named blog already exists on the server (NameTaken)",
+      "A user named blog already exists on the server. (NameTaken)",
     );
     expect(within(failed).queryByText(/Changed/)).not.toBeInTheDocument();
     expect(within(await item("old")).getByText("Server removed")).toBeInTheDocument();

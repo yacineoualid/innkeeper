@@ -2,6 +2,7 @@
 
 import { create } from "@bufbuild/protobuf";
 import { type Account, AccountState, type Limits, LimitsSchema, type Server } from "@innkeeper/api";
+import { sentence } from "./format.ts";
 import { formatBytes } from "./nodes.ts";
 import type { Tone } from "./tone.ts";
 
@@ -63,7 +64,7 @@ export function stateDetail(account: Account): string | undefined {
     case AccountState.DEGRADED:
     case AccountState.FAILED:
       return [
-        account.message || "The server gave no details.",
+        account.message ? sentence(account.message) : "The server gave no details.",
         account.reason && `(${account.reason})`,
       ]
         .filter(Boolean)

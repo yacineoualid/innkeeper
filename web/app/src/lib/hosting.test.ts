@@ -89,7 +89,7 @@ describe("states", () => {
       reason: "NameTaken",
       message: "a user named shop already exists",
     });
-    expect(stateDetail(failed)).toBe("a user named shop already exists (NameTaken)");
+    expect(stateDetail(failed)).toBe("A user named shop already exists. (NameTaken)");
     expect(stateDetail(create(AccountSchema, { state: AccountState.READY }))).toBeUndefined();
     expect(
       stateDetail(create(AccountSchema, { state: AccountState.APPLYING, nodeName: "web-1" })),

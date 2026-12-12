@@ -37,7 +37,11 @@ export function AccountList({ canManage }: { canManage: boolean }) {
   return (
     <Card title="Accounts">
       <div className="flex flex-col gap-4">
-        <div className="flex justify-end">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-fg-muted">
+            {accounts.length > 0 &&
+              `${accounts.length} ${accounts.length === 1 ? "account" : "accounts"}`}
+          </p>
           <Button busy={isRefetching} onClick={() => void refetch()}>
             {!isRefetching && <RefreshCw aria-hidden size={14} />}
             Refresh

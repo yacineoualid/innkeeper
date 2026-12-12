@@ -10,6 +10,14 @@ export function formatTime(ts: Timestamp | undefined, fallback = "never"): strin
   return ts ? dateTime.format(timestampDate(ts)) : fallback;
 }
 
+/** Text as a sentence: a capital first letter and a full stop at the end. */
+export function sentence(text: string): string {
+  const s = text.trim();
+  if (s === "") return s;
+  const capital = s.charAt(0).toUpperCase() + s.slice(1);
+  return /[.!?]$/.test(capital) ? capital : `${capital}.`;
+}
+
 const browsers: [RegExp, string][] = [
   [/Edg\//, "Edge"],
   [/OPR\/|Opera/, "Opera"],
