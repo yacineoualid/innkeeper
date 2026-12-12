@@ -570,6 +570,40 @@ func TestAccountsDelete(t *testing.T) {
 	}
 }
 
+// TestAccountsDoNotFollowLinks checks that a home directory replaced by a
+// symbolic link is neither taken over nor followed.
+func TestAccountsDoNotFollowLinks(t *testing.T) {
+	a, users, _, owners := testAccounts(t)
+	secret := filepath.Join(a.root, "etc/secret")
+	if err := os.MkdirAll(secret, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(secret, filepath.Join(a.root, "home/link")); err != nil {
+		t.Fatal(err)
+	}
+	users.groups["link"] = Group{Name: "link", GID: 100005}
+	users.users["link"] = User{Name: "link", UID: 100005, GID: 100005, Home: "/home/link", Shell: account.Shell}
+
+	r := a.Apply(bg, accountObj("l", "link", 100005, 1, false))
+	if r.State != agentv1.ObjectState_OBJECT_STATE_FAILED || !strings.Contains(r.Message, "not a directory") {
+		t.Errorf("Apply with a linked home = %+v", r)
+	}
+	if _, ok := owners[secret]; ok {
+		t.Error("the link's target was given away")
+	}
+	if info, err := os.Stat(secret); err != nil || info.Mode().Perm() != 0o700 {
+		t.Errorf("the link's target changed: %v %v", info, err)
+	}
+
+	delete(users.users, "link")
+	if r := a.Delete(bg, accountObj("l", "link", 100005, 1, true)); r.State != agentv1.ObjectState_OBJECT_STATE_DELETED {
+		t.Errorf("Delete = %+v", r)
+	}
+	if _, err := os.Stat(secret); err != nil {
+		t.Errorf("the link's target was removed: %v", err)
+	}
+}
+
 func TestDropInContent(t *testing.T) {
 	got := string(dropInContent(&agentv1.AccountLimits{CpuPercent: 6400, MemoryMaxBytes: 128 << 20, TasksMax: 10}))
 	want := "# Managed by Innkeeper: changes here are overwritten.\n[Slice]\nCPUQuota=6400%\n" +
