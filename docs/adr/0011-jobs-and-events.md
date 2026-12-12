@@ -1,6 +1,6 @@
 # 0011. Durable jobs and transactional events
 
-- **Status**: Proposed
+- **Status**: Accepted (2026-12-12)
 - **Date**: 2026-12-12
 
 ## Context

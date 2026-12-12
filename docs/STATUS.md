@@ -34,7 +34,7 @@ Last updated: 2026-12-12.
   - Audit log view: newest first, paged, with a check of the whole hash chain.
   - Web: Staff and roles, Your account and Audit log in the console; `/invite` and `/recover` pages. Checked end to end in Chromium with virtual authenticators. Admin guide: `docs/admin/staff-and-roles.md`.
 - Rate limits: anonymous calls to public methods are limited per client address (IPv6 per /64), with `ResourceExhausted` and `Retry-After` over the limit.
-- Jobs and events (ADR-0011, *Proposed*):
+- Jobs and events (ADR-0011, accepted):
   - River (MPL-2.0) runs in every control-plane process; its migrations run after ours under an advisory lock.
   - `jobs.Publish` adds one job per event subscriber in the caller's transaction: delivered after commit, at least once, each subscriber retried on its own. No event types or subscribers exist yet; they come with the agent work.
   - Hourly housekeeping deletes expired ceremonies and the sessions, invitations, recovery and setup links that ended over 30 days ago.
@@ -69,8 +69,6 @@ P0 exit: on fresh Ubuntu 24.04 and AlmaLinux 9 servers, install, finish the wiza
 
 ## Open questions for the owner
 
-- Accept ADR-0011 (jobs and events), or ask for changes. It is implemented as written.
 - How a fresh server without its own host name gets one for passkeys (ADR-0009, open question: own host name, sslip.io fallback, or TOTP for the first sign-in). The edge spike will show how well the sslip.io fallback works.
 - Project domain and the contact address for security reports (see `SECURITY.md`): the owner will give them later.
 - Order the two test servers (see Next, item 1).
-- Make `main` the default branch in the repository settings (GitHub still lists `claude/happy-rubin-6m39iv`; Claude cannot change repository settings).
