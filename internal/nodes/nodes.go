@@ -68,6 +68,9 @@ type Service struct {
 	cfg   Config
 	log   *slog.Logger
 	conns *registry
+	// deleted holds what to do when a node confirms it removed an object,
+	// by kind.
+	deleted map[string]DeletedFunc
 
 	certMu     sync.Mutex
 	serverCert *tls.Certificate

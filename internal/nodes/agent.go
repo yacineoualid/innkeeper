@@ -148,7 +148,8 @@ func (h agentHandler) Connect(ctx context.Context, stream agentv1connect.AgentSe
 	id := c.node.ID
 	ctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
-	defer s.conns.add(id, cancel)()
+	wake, release := s.conns.add(id, cancel)
+	defer release()
 
 	msgs := make(chan *agentv1.ConnectRequest)
 	errc := make(chan error, 1)
@@ -216,7 +217,13 @@ func (h agentHandler) Connect(ctx context.Context, stream agentv1connect.AgentSe
 	}}}); err != nil {
 		return err
 	}
-	s.log.InfoContext(ctx, "node connected", "node", id, "name", c.node.Name, "agent_version", hello.GetAgentVersion(), "address", ip)
+	s.log.InfoContext(ctx, "node connected", "node", id, "name", c.node.Name, "agent_version", hello.GetAgentVersion(),
+		"address", ip, "desired_revision", hello.GetDesiredRevision())
+
+	sync := &syncer{s: s, node: id}
+	if err := sync.catchUp(ctx, stream, hello.GetDesiredRevision()); err != nil {
+		return s.streamFail(ctx, "send desired state", err)
+	}
 
 	quiet := 3 * s.cfg.HeartbeatInterval
 	idle := time.NewTimer(quiet)
@@ -227,7 +234,19 @@ func (h agentHandler) Connect(ctx context.Context, stream agentv1connect.AgentSe
 			n := int64(1)
 			switch msg := m.GetMessage().(type) {
 			case *agentv1.ConnectRequest_Heartbeat:
-				n, err = q.NodeSeen(ctx, db.NodeSeenParams{ID: id, Now: s.cfg.Now()})
+				// A heartbeat is also when the stream looks for changes it
+				// was not woken for.
+				if n, err = q.NodeSeen(ctx, db.NodeSeenParams{ID: id, Now: s.cfg.Now()}); err == nil && n > 0 {
+					if err := sync.update(ctx, stream); err != nil {
+						return s.streamFail(ctx, "send desired state", err)
+					}
+				}
+			case *agentv1.ConnectRequest_DesiredAck:
+				n, err = sync.ack(ctx, msg.DesiredAck.GetRevision())
+			case *agentv1.ConnectRequest_ObjectStatus:
+				if err := sync.status(ctx, msg.ObjectStatus); err != nil {
+					return s.streamFail(ctx, "record object status", err)
+				}
 			case *agentv1.ConnectRequest_FactsChanged:
 				var f []byte
 				if f, err = factsJSON(msg.FactsChanged.GetFacts()); err == nil {
@@ -243,6 +262,10 @@ func (h agentHandler) Connect(ctx context.Context, stream agentv1connect.AgentSe
 				return errNodeRemoved
 			}
 			idle.Reset(quiet)
+		case <-wake:
+			if err := sync.update(ctx, stream); err != nil {
+				return s.streamFail(ctx, "send desired state", err)
+			}
 		case err := <-errc:
 			s.log.InfoContext(ctx, "node disconnected", "node", id)
 			return endOfStream(err)
@@ -259,6 +282,20 @@ func (h agentHandler) Connect(ctx context.Context, stream agentv1connect.AgentSe
 			return connect.NewError(connect.CodeCanceled, "the stream was closed")
 		}
 	}
+}
+
+// streamFail ends a stream after an error: a connect error (such as a bad
+// message) as it is, a failed send as it is (the agent is gone), and any
+// other error as an internal one.
+func (s *Service) streamFail(ctx context.Context, what string, err error) error {
+	var ce *connect.Error
+	if errors.As(err, &ce) {
+		return ce
+	}
+	if ctx.Err() != nil {
+		return context.Cause(ctx)
+	}
+	return s.fail(ctx, what, err)
 }
 
 // endOfStream turns the end of the agent's side of the stream into the
@@ -278,32 +315,52 @@ func truncate(s string, n int) string {
 }
 
 // registry tracks the open streams of this process, so removing a node can
-// close its stream.
+// close its stream and a change can wake it.
 type registry struct {
 	mu    sync.Mutex
-	conns map[uuid.UUID]*context.CancelCauseFunc
+	conns map[uuid.UUID]*conn
 }
 
-func newRegistry() *registry { return &registry{conns: map[uuid.UUID]*context.CancelCauseFunc{}} }
+type conn struct {
+	cancel context.CancelCauseFunc
+	// wake holds at most one pending wake-up.
+	wake chan struct{}
+}
+
+func newRegistry() *registry { return &registry{conns: map[uuid.UUID]*conn{}} }
 
 var errReplaced = connect.NewError(connect.CodeAborted, "the node opened a newer stream")
 
-// add records a node's stream and returns the function that forgets it. A
-// node has one stream: an older one is closed.
-func (r *registry) add(id uuid.UUID, cancel context.CancelCauseFunc) (release func()) {
-	ref := &cancel
+// add records a node's stream and returns the channel that wakes it and
+// the function that forgets it. A node has one stream: an older one is
+// closed.
+func (r *registry) add(id uuid.UUID, cancel context.CancelCauseFunc) (wake <-chan struct{}, release func()) {
+	c := &conn{cancel: cancel, wake: make(chan struct{}, 1)}
 	r.mu.Lock()
 	if old, ok := r.conns[id]; ok {
-		(*old)(errReplaced)
+		old.cancel(errReplaced)
 	}
-	r.conns[id] = ref
+	r.conns[id] = c
 	r.mu.Unlock()
-	return func() {
+	return c.wake, func() {
 		r.mu.Lock()
-		if r.conns[id] == ref {
+		if r.conns[id] == c {
 			delete(r.conns, id)
 		}
 		r.mu.Unlock()
+	}
+}
+
+// wake tells a node's stream to look for changes. It never blocks: one
+// pending wake-up is enough.
+func (r *registry) wake(id uuid.UUID) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if c, ok := r.conns[id]; ok {
+		select {
+		case c.wake <- struct{}{}:
+		default:
+		}
 	}
 }
 
@@ -311,7 +368,7 @@ func (r *registry) disconnect(id uuid.UUID, cause error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if c, ok := r.conns[id]; ok {
-		(*c)(cause)
+		c.cancel(cause)
 		delete(r.conns, id)
 	}
 }
@@ -320,7 +377,7 @@ func (r *registry) disconnectAll(cause error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	for id, c := range r.conns {
-		(*c)(cause)
+		c.cancel(cause)
 		delete(r.conns, id)
 	}
 }
