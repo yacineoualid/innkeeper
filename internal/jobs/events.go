@@ -56,6 +56,18 @@ func checkSubscribers(subs []Subscriber) error {
 	return nil
 }
 
+// Subscribe adds subscribers. Call it before Start, and before anything
+// publishes: services that publish events can also subscribe to them, so
+// they are made after the runner.
+func (r *Runner) Subscribe(subs ...Subscriber) error {
+	all := append(slices.Clone(r.subscribers), subs...)
+	if err := checkSubscribers(all); err != nil {
+		return err
+	}
+	r.subscribers = all
+	return nil
+}
+
 // eventArgs is the job that delivers one event to one subscriber.
 type eventArgs struct {
 	Subscriber string `json:"subscriber"`

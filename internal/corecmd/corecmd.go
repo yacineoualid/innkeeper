@@ -23,6 +23,7 @@ import (
 
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/core"
+	"github.com/yacineoualid/innkeeper/internal/hosting"
 	"github.com/yacineoualid/innkeeper/internal/identity"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/logging"
@@ -254,6 +255,11 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 		log.Error("cannot start", "error", err)
 		return 1
 	}
+	hostingSvc := hosting.New(st, nodeSvc, runner, hosting.Config{}, log)
+	if err := runner.Subscribe(hostingSvc.Subscribers()...); err != nil {
+		log.Error("cannot start", "error", err)
+		return 1
+	}
 
 	assets, _ := web.Assets()
 	srv, err := core.New(core.Config{
@@ -267,6 +273,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 			audit.NewService(st, log).Register(server)
 			jobs.NewService(runner, log).Register(server)
 			nodeSvc.RegisterConsole(server)
+			hostingSvc.Register(server)
 		},
 	}, log)
 	if err != nil {

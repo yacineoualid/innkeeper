@@ -53,6 +53,9 @@ const (
 	ActionJoinTokenCancelled   = "nodes.join_token_cancelled"
 	ActionNodeEnrolled         = "nodes.node_enrolled"
 	ActionNodeRemoved          = "nodes.node_removed"
+	ActionAccountCreated       = "hosting.account_created"
+	ActionAccountUpdated       = "hosting.account_updated"
+	ActionAccountRemoved       = "hosting.account_removed"
 )
 
 // Event is one entry in the audit log.

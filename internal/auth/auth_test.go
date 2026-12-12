@@ -203,9 +203,12 @@ func TestPrincipalPermissions(t *testing.T) {
 		user string
 		want []string
 	}{
-		{"owner", []string{"staff.read", "staff.manage", "audit.read", "jobs.read", "jobs.manage", "nodes.read", "nodes.manage"}},
-		{"auditor", []string{"staff.read", "audit.read", "jobs.read", "nodes.read"}},
-		{"billing", []string{"staff.read"}},
+		{"owner", []string{
+			"staff.read", "staff.manage", "audit.read", "jobs.read", "jobs.manage", "nodes.read", "nodes.manage",
+			"hosting.read", "hosting.manage",
+		}},
+		{"auditor", []string{"staff.read", "audit.read", "jobs.read", "nodes.read", "hosting.read"}},
+		{"billing", []string{"staff.read", "hosting.read"}},
 		{"no-role", []string{}},
 		{"odd-role", []string{}},
 	}
