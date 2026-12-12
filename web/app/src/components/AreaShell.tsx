@@ -34,10 +34,12 @@ export function AreaShell({
           <Link to="/" className="shrink-0 rounded-md">
             <Logo />
           </Link>
-          <span className="rounded-full bg-canvas px-2.5 py-0.5 text-xs font-medium text-fg-muted">
+          {/* Phones have no room for the label; the nav below still carries
+              the area's name for screen readers. */}
+          <span className="hidden shrink-0 whitespace-nowrap rounded-full bg-canvas px-2.5 py-0.5 text-xs font-medium text-fg-muted sm:inline">
             {area}
           </span>
-          <div className="ml-auto flex items-center gap-3">
+          <div className="ml-auto flex min-w-0 items-center gap-3">
             <ThemeToggle />
             {account}
           </div>

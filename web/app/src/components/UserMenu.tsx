@@ -28,23 +28,26 @@ export function UserMenu({ user }: { user: User }) {
   }
 
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex min-w-0 items-center gap-3">
+      {/* Long names and addresses are cut short rather than widen the header. */}
       <Link
         to="/console/account"
         title="Your account"
-        className="hidden rounded-md px-1 text-right text-sm leading-tight hover:bg-canvas sm:block"
+        className="hidden min-w-0 rounded-md px-1 text-right text-sm leading-tight hover:bg-canvas sm:block"
       >
-        <span className="block font-medium">{user.name}</span>
-        <span className="block text-xs text-fg-muted">{user.email}</span>
+        <span className="block truncate font-medium">{user.name}</span>
+        <span className="block truncate text-xs text-fg-muted">{user.email}</span>
       </Link>
+      {/* An icon on phones; the label keeps the same name at every width. */}
       <button
         type="button"
         onClick={signOut}
         disabled={busy}
-        className="inline-flex items-center gap-1.5 rounded-md border border-line px-2.5 py-1.5 text-sm font-medium text-fg-muted hover:bg-canvas hover:text-fg focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-60"
+        aria-label="Sign out"
+        className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-line p-2 text-sm font-medium text-fg-muted hover:bg-canvas hover:text-fg focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-60 sm:px-2.5 sm:py-1.5"
       >
         <LogOut aria-hidden size={16} />
-        Sign out
+        <span className="hidden sm:inline">Sign out</span>
       </button>
     </div>
   );

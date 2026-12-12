@@ -57,7 +57,7 @@ A box titled **Confirm it is you** appears. Choose **Use passkey** and confirm o
 
 ## Your passkeys and sessions
 
-Open **Your account**, or choose your name at the top right.
+Open **Your account**, or, on a wider screen, choose your name at the top right.
 
 - **Passkeys.** Keep at least two, on different devices, such as your phone and a security key. Give each a name so you can tell them apart. You cannot remove your last passkey, and you can have up to 20. A device that already holds a passkey for your account cannot add a second one.
 - **Where you are signed in.** Each browser that is signed in, with when it was last used and from which address. Sign out any you do not recognise, or choose **Sign out everywhere else**.

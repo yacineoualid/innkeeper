@@ -65,7 +65,7 @@ You are now signed in to the Admin console. Your account owns the host organisat
 ## Signing in and out
 
 - Open the panel and choose **Sign in with a passkey**. You do not need to type your email address.
-- **Sign out** is at the top right of the Admin console.
+- **Sign out** is at the top right of the Admin console. On a phone it shows only its icon, an arrow leaving a door.
 - A session ends after 12 hours without use, or 7 days after sign-in.
 
 ## Next steps
