@@ -1,0 +1,62 @@
+-- SPDX-License-Identifier: AGPL-3.0-only
+-- Desired state per node (ADR-0013).
+
+-- name: NextNodeRevision :one
+-- Raises the node's revision and locks its row until the transaction ends,
+-- so the node's revisions follow commit order. No row if it was removed.
+UPDATE nodes SET desired_revision = desired_revision + 1
+WHERE id = @id AND removed_at IS NULL
+RETURNING desired_revision;
+
+-- name: GetNodeObject :one
+SELECT * FROM node_objects
+WHERE node_id = @node_id AND kind = @kind AND object_id = @object_id;
+
+-- name: PutNodeObject :exec
+INSERT INTO node_objects (node_id, kind, object_id, generation, spec, revision, deleted)
+VALUES (@node_id, @kind, @object_id, @generation, @spec, @revision, @deleted)
+ON CONFLICT (node_id, kind, object_id) DO UPDATE
+SET generation = EXCLUDED.generation, spec = EXCLUDED.spec, revision = EXCLUDED.revision,
+    deleted = EXCLUDED.deleted;
+
+-- name: NodeObjectsAfter :many
+-- The node's rows changed after a revision, in order. With live_only, the
+-- tombstones are left out (for a reset).
+SELECT * FROM node_objects
+WHERE node_id = @node_id AND revision > @after AND (NOT deleted OR NOT @live_only::boolean)
+ORDER BY revision
+LIMIT @max_rows;
+
+-- name: GetNodeRevisions :one
+SELECT desired_revision, acked_revision, compacted_revision FROM nodes WHERE id = @id;
+
+-- name: AckNodeRevision :execrows
+UPDATE nodes SET acked_revision = @revision WHERE id = @id AND removed_at IS NULL;
+
+-- name: SetNodeObjectStatus :one
+-- Records what the node reported. No row if the object is not on the node.
+UPDATE node_objects
+SET observed_generation = @observed_generation, state = @state, reason = @reason, message = @message,
+    status_at = @now::timestamptz
+WHERE node_id = @node_id AND kind = @kind AND object_id = @object_id
+RETURNING generation, revision, deleted;
+
+-- name: DeleteNodeObject :exec
+DELETE FROM node_objects WHERE node_id = @node_id AND kind = @kind AND object_id = @object_id;
+
+-- name: CompactNode :exec
+UPDATE nodes SET compacted_revision = greatest(compacted_revision, @revision::bigint) WHERE id = @id;
+
+-- name: LockNode :one
+-- Locks the node's row until the transaction ends. Every change to a node's
+-- desired state takes this lock first, so changes to one node never
+-- deadlock (ADR-0013).
+SELECT removed_at FROM nodes WHERE id = @id FOR UPDATE;
+
+-- name: OpenTombstones :many
+-- Tombstones the agent already has but has not confirmed: sent again at
+-- each connection, in case a confirmation was lost.
+SELECT * FROM node_objects
+WHERE node_id = @node_id AND deleted AND revision > @after AND revision <= @upto
+ORDER BY revision
+LIMIT @max_rows;

@@ -31,6 +31,22 @@ type CertificateAuthority struct {
 	CreatedAt   time.Time
 }
 
+type HostingAccount struct {
+	ID          uuid.UUID
+	Name        string
+	Uid         int32
+	NodeID      uuid.UUID
+	Generation  int64
+	CpuPercent  int32
+	MemoryBytes int64
+	Processes   int32
+	CreatedBy   *uuid.UUID
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+	RemovedAt   *time.Time
+	DeletedAt   *time.Time
+}
+
 type Installation struct {
 	ID        bool
 	CreatedAt time.Time
@@ -70,18 +86,36 @@ type Membership struct {
 }
 
 type Node struct {
-	ID             uuid.UUID
-	Name           string
-	Roles          []string
-	EnrolledAt     time.Time
-	RemovedAt      *time.Time
-	CertSerial     string
-	PrevCertSerial *string
-	CertExpiresAt  time.Time
-	AgentVersion   string
-	Facts          []byte
-	LastSeenAt     *time.Time
-	LastAddress    *netip.Addr
+	ID                uuid.UUID
+	Name              string
+	Roles             []string
+	EnrolledAt        time.Time
+	RemovedAt         *time.Time
+	CertSerial        string
+	PrevCertSerial    *string
+	CertExpiresAt     time.Time
+	AgentVersion      string
+	Facts             []byte
+	LastSeenAt        *time.Time
+	LastAddress       *netip.Addr
+	DesiredRevision   int64
+	AckedRevision     int64
+	CompactedRevision int64
+}
+
+type NodeObject struct {
+	NodeID             uuid.UUID
+	Kind               string
+	ObjectID           uuid.UUID
+	Generation         int64
+	Spec               []byte
+	Revision           int64
+	Deleted            bool
+	ObservedGeneration int64
+	State              string
+	Reason             string
+	Message            string
+	StatusAt           *time.Time
 }
 
 type Organization struct {

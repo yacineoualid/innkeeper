@@ -26,6 +26,70 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// ObjectState is how far a node got in applying an object.
+type ObjectState int32
+
+const (
+	ObjectState_OBJECT_STATE_UNSPECIFIED ObjectState = 0
+	// Being applied.
+	ObjectState_OBJECT_STATE_PROGRESSING ObjectState = 1
+	// Applied as the spec says.
+	ObjectState_OBJECT_STATE_READY ObjectState = 2
+	// Applied in part; the reason says what is missing.
+	ObjectState_OBJECT_STATE_DEGRADED ObjectState = 3
+	// Could not be applied; it is tried again later.
+	ObjectState_OBJECT_STATE_FAILED ObjectState = 4
+	// Removed from the node after the control plane deleted it.
+	ObjectState_OBJECT_STATE_DELETED ObjectState = 5
+)
+
+// Enum value maps for ObjectState.
+var (
+	ObjectState_name = map[int32]string{
+		0: "OBJECT_STATE_UNSPECIFIED",
+		1: "OBJECT_STATE_PROGRESSING",
+		2: "OBJECT_STATE_READY",
+		3: "OBJECT_STATE_DEGRADED",
+		4: "OBJECT_STATE_FAILED",
+		5: "OBJECT_STATE_DELETED",
+	}
+	ObjectState_value = map[string]int32{
+		"OBJECT_STATE_UNSPECIFIED": 0,
+		"OBJECT_STATE_PROGRESSING": 1,
+		"OBJECT_STATE_READY":       2,
+		"OBJECT_STATE_DEGRADED":    3,
+		"OBJECT_STATE_FAILED":      4,
+		"OBJECT_STATE_DELETED":     5,
+	}
+)
+
+func (x ObjectState) Enum() *ObjectState {
+	p := new(ObjectState)
+	*p = x
+	return p
+}
+
+func (x ObjectState) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ObjectState) Descriptor() protoreflect.EnumDescriptor {
+	return file_innkeeper_agent_v1_agent_proto_enumTypes[0].Descriptor()
+}
+
+func (ObjectState) Type() protoreflect.EnumType {
+	return &file_innkeeper_agent_v1_agent_proto_enumTypes[0]
+}
+
+func (x ObjectState) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ObjectState.Descriptor instead.
+func (ObjectState) EnumDescriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{0}
+}
+
 // EnrollRequest carries the join token's secret and the new node's request.
 type EnrollRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -168,6 +232,8 @@ type ConnectRequest struct {
 	//	*ConnectRequest_Hello
 	//	*ConnectRequest_Heartbeat
 	//	*ConnectRequest_FactsChanged
+	//	*ConnectRequest_DesiredAck
+	//	*ConnectRequest_ObjectStatus
 	Message       isConnectRequest_Message `protobuf_oneof:"message"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -237,6 +303,24 @@ func (x *ConnectRequest) GetFactsChanged() *FactsChanged {
 	return nil
 }
 
+func (x *ConnectRequest) GetDesiredAck() *DesiredAck {
+	if x != nil {
+		if x, ok := x.Message.(*ConnectRequest_DesiredAck); ok {
+			return x.DesiredAck
+		}
+	}
+	return nil
+}
+
+func (x *ConnectRequest) GetObjectStatus() *ObjectStatus {
+	if x != nil {
+		if x, ok := x.Message.(*ConnectRequest_ObjectStatus); ok {
+			return x.ObjectStatus
+		}
+	}
+	return nil
+}
+
 type isConnectRequest_Message interface {
 	isConnectRequest_Message()
 }
@@ -253,19 +337,34 @@ type ConnectRequest_FactsChanged struct {
 	FactsChanged *FactsChanged `protobuf:"bytes,3,opt,name=facts_changed,json=factsChanged,proto3,oneof"`
 }
 
+type ConnectRequest_DesiredAck struct {
+	DesiredAck *DesiredAck `protobuf:"bytes,4,opt,name=desired_ack,json=desiredAck,proto3,oneof"`
+}
+
+type ConnectRequest_ObjectStatus struct {
+	ObjectStatus *ObjectStatus `protobuf:"bytes,5,opt,name=object_status,json=objectStatus,proto3,oneof"`
+}
+
 func (*ConnectRequest_Hello) isConnectRequest_Message() {}
 
 func (*ConnectRequest_Heartbeat) isConnectRequest_Message() {}
 
 func (*ConnectRequest_FactsChanged) isConnectRequest_Message() {}
 
+func (*ConnectRequest_DesiredAck) isConnectRequest_Message() {}
+
+func (*ConnectRequest_ObjectStatus) isConnectRequest_Message() {}
+
 // Hello opens the stream.
 type Hello struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	AgentVersion  string                 `protobuf:"bytes,1,opt,name=agent_version,json=agentVersion,proto3" json:"agent_version,omitempty"`
-	Facts         *v1.NodeFacts          `protobuf:"bytes,2,opt,name=facts,proto3" json:"facts,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	AgentVersion string                 `protobuf:"bytes,1,opt,name=agent_version,json=agentVersion,proto3" json:"agent_version,omitempty"`
+	Facts        *v1.NodeFacts          `protobuf:"bytes,2,opt,name=facts,proto3" json:"facts,omitempty"`
+	// The revision of the desired state the agent has saved; 0 if it has
+	// none. The control plane sends what came after it.
+	DesiredRevision int64 `protobuf:"varint,3,opt,name=desired_revision,json=desiredRevision,proto3" json:"desired_revision,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *Hello) Reset() {
@@ -310,6 +409,13 @@ func (x *Hello) GetFacts() *v1.NodeFacts {
 		return x.Facts
 	}
 	return nil
+}
+
+func (x *Hello) GetDesiredRevision() int64 {
+	if x != nil {
+		return x.DesiredRevision
+	}
+	return 0
 }
 
 // Heartbeat says the agent is alive.
@@ -394,12 +500,147 @@ func (x *FactsChanged) GetFacts() *v1.NodeFacts {
 	return nil
 }
 
+// DesiredAck says the agent saved the desired state up to a revision.
+type DesiredAck struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Revision      int64                  `protobuf:"varint,1,opt,name=revision,proto3" json:"revision,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DesiredAck) Reset() {
+	*x = DesiredAck{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DesiredAck) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DesiredAck) ProtoMessage() {}
+
+func (x *DesiredAck) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DesiredAck.ProtoReflect.Descriptor instead.
+func (*DesiredAck) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *DesiredAck) GetRevision() int64 {
+	if x != nil {
+		return x.Revision
+	}
+	return 0
+}
+
+// ObjectStatus reports what a node made of an object.
+type ObjectStatus struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The object's kind and ID, as in DesiredObject.
+	Kind string `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
+	Id   string `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	// The generation the node applied or tried to apply.
+	Generation int64       `protobuf:"varint,3,opt,name=generation,proto3" json:"generation,omitempty"`
+	State      ObjectState `protobuf:"varint,4,opt,name=state,proto3,enum=innkeeper.agent.v1.ObjectState" json:"state,omitempty"`
+	// A short code such as "NameTaken"; empty when ready.
+	Reason string `protobuf:"bytes,5,opt,name=reason,proto3" json:"reason,omitempty"`
+	// What happened, for people.
+	Message       string `protobuf:"bytes,6,opt,name=message,proto3" json:"message,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ObjectStatus) Reset() {
+	*x = ObjectStatus{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ObjectStatus) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ObjectStatus) ProtoMessage() {}
+
+func (x *ObjectStatus) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ObjectStatus.ProtoReflect.Descriptor instead.
+func (*ObjectStatus) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *ObjectStatus) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *ObjectStatus) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ObjectStatus) GetGeneration() int64 {
+	if x != nil {
+		return x.Generation
+	}
+	return 0
+}
+
+func (x *ObjectStatus) GetState() ObjectState {
+	if x != nil {
+		return x.State
+	}
+	return ObjectState_OBJECT_STATE_UNSPECIFIED
+}
+
+func (x *ObjectStatus) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *ObjectStatus) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
 // ConnectResponse is a message from the control plane.
 type ConnectResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Types that are valid to be assigned to Message:
 	//
 	//	*ConnectResponse_Welcome
+	//	*ConnectResponse_DesiredState
 	Message       isConnectResponse_Message `protobuf_oneof:"message"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -407,7 +648,7 @@ type ConnectResponse struct {
 
 func (x *ConnectResponse) Reset() {
 	*x = ConnectResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[6]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -419,7 +660,7 @@ func (x *ConnectResponse) String() string {
 func (*ConnectResponse) ProtoMessage() {}
 
 func (x *ConnectResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[6]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -432,7 +673,7 @@ func (x *ConnectResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConnectResponse.ProtoReflect.Descriptor instead.
 func (*ConnectResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{6}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ConnectResponse) GetMessage() isConnectResponse_Message {
@@ -451,6 +692,15 @@ func (x *ConnectResponse) GetWelcome() *Welcome {
 	return nil
 }
 
+func (x *ConnectResponse) GetDesiredState() *DesiredState {
+	if x != nil {
+		if x, ok := x.Message.(*ConnectResponse_DesiredState); ok {
+			return x.DesiredState
+		}
+	}
+	return nil
+}
+
 type isConnectResponse_Message interface {
 	isConnectResponse_Message()
 }
@@ -459,7 +709,323 @@ type ConnectResponse_Welcome struct {
 	Welcome *Welcome `protobuf:"bytes,1,opt,name=welcome,proto3,oneof"`
 }
 
+type ConnectResponse_DesiredState struct {
+	DesiredState *DesiredState `protobuf:"bytes,2,opt,name=desired_state,json=desiredState,proto3,oneof"`
+}
+
 func (*ConnectResponse_Welcome) isConnectResponse_Message() {}
+
+func (*ConnectResponse_DesiredState) isConnectResponse_Message() {}
+
+// DesiredState carries changes to the node's desired state, in revision
+// order.
+type DesiredState struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The agent must replace its desired state: the objects in this message
+	// and the ones after it, up to the one marked synced, are all of it.
+	Replace bool             `protobuf:"varint,1,opt,name=replace,proto3" json:"replace,omitempty"`
+	Objects []*DesiredObject `protobuf:"bytes,2,rep,name=objects,proto3" json:"objects,omitempty"`
+	// The node's revision once these objects are applied. The agent
+	// acknowledges it after saving them.
+	Revision int64 `protobuf:"varint,3,opt,name=revision,proto3" json:"revision,omitempty"`
+	// The agent has everything the control plane had when it sent this.
+	Synced        bool `protobuf:"varint,4,opt,name=synced,proto3" json:"synced,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DesiredState) Reset() {
+	*x = DesiredState{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DesiredState) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DesiredState) ProtoMessage() {}
+
+func (x *DesiredState) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DesiredState.ProtoReflect.Descriptor instead.
+func (*DesiredState) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *DesiredState) GetReplace() bool {
+	if x != nil {
+		return x.Replace
+	}
+	return false
+}
+
+func (x *DesiredState) GetObjects() []*DesiredObject {
+	if x != nil {
+		return x.Objects
+	}
+	return nil
+}
+
+func (x *DesiredState) GetRevision() int64 {
+	if x != nil {
+		return x.Revision
+	}
+	return 0
+}
+
+func (x *DesiredState) GetSynced() bool {
+	if x != nil {
+		return x.Synced
+	}
+	return false
+}
+
+// DesiredObject is one object placed on the node, or a tombstone for one
+// taken off it.
+type DesiredObject struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The kind, such as "account". An agent that does not know a kind
+	// reports the object failed.
+	Kind string `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
+	Id   string `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	// The object's version; it goes up on every change to the spec.
+	Generation int64 `protobuf:"varint,3,opt,name=generation,proto3" json:"generation,omitempty"`
+	// The object was taken off the node: the agent removes it. The spec is
+	// its last one.
+	Deleted bool `protobuf:"varint,4,opt,name=deleted,proto3" json:"deleted,omitempty"`
+	// Types that are valid to be assigned to Spec:
+	//
+	//	*DesiredObject_Account
+	Spec          isDesiredObject_Spec `protobuf_oneof:"spec"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DesiredObject) Reset() {
+	*x = DesiredObject{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DesiredObject) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DesiredObject) ProtoMessage() {}
+
+func (x *DesiredObject) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DesiredObject.ProtoReflect.Descriptor instead.
+func (*DesiredObject) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *DesiredObject) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *DesiredObject) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *DesiredObject) GetGeneration() int64 {
+	if x != nil {
+		return x.Generation
+	}
+	return 0
+}
+
+func (x *DesiredObject) GetDeleted() bool {
+	if x != nil {
+		return x.Deleted
+	}
+	return false
+}
+
+func (x *DesiredObject) GetSpec() isDesiredObject_Spec {
+	if x != nil {
+		return x.Spec
+	}
+	return nil
+}
+
+func (x *DesiredObject) GetAccount() *AccountSpec {
+	if x != nil {
+		if x, ok := x.Spec.(*DesiredObject_Account); ok {
+			return x.Account
+		}
+	}
+	return nil
+}
+
+type isDesiredObject_Spec interface {
+	isDesiredObject_Spec()
+}
+
+type DesiredObject_Account struct {
+	Account *AccountSpec `protobuf:"bytes,10,opt,name=account,proto3,oneof"`
+}
+
+func (*DesiredObject_Account) isDesiredObject_Spec() {}
+
+// AccountSpec is a hosting account: a Linux user with resource limits
+// (ADR-0005, ADR-0013). The agent derives the home directory
+// (/home/<name>), the group (same name, GID = UID) and the shell.
+type AccountSpec struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The Linux user name: 3 to 16 lowercase letters and digits, starting
+	// with a letter.
+	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// From the reserved range 100000 to 199999.
+	Uid           uint32         `protobuf:"varint,2,opt,name=uid,proto3" json:"uid,omitempty"`
+	Limits        *AccountLimits `protobuf:"bytes,3,opt,name=limits,proto3" json:"limits,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AccountSpec) Reset() {
+	*x = AccountSpec{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AccountSpec) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AccountSpec) ProtoMessage() {}
+
+func (x *AccountSpec) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AccountSpec.ProtoReflect.Descriptor instead.
+func (*AccountSpec) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *AccountSpec) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *AccountSpec) GetUid() uint32 {
+	if x != nil {
+		return x.Uid
+	}
+	return 0
+}
+
+func (x *AccountSpec) GetLimits() *AccountLimits {
+	if x != nil {
+		return x.Limits
+	}
+	return nil
+}
+
+// AccountLimits are the limits of an account's cgroup slice.
+type AccountLimits struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Percent of one CPU core (CPUQuota).
+	CpuPercent uint32 `protobuf:"varint,1,opt,name=cpu_percent,json=cpuPercent,proto3" json:"cpu_percent,omitempty"`
+	// Hard memory limit in bytes (MemoryMax).
+	MemoryMaxBytes uint64 `protobuf:"varint,2,opt,name=memory_max_bytes,json=memoryMaxBytes,proto3" json:"memory_max_bytes,omitempty"`
+	// Processes and threads (TasksMax).
+	TasksMax      uint32 `protobuf:"varint,3,opt,name=tasks_max,json=tasksMax,proto3" json:"tasks_max,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AccountLimits) Reset() {
+	*x = AccountLimits{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AccountLimits) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AccountLimits) ProtoMessage() {}
+
+func (x *AccountLimits) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AccountLimits.ProtoReflect.Descriptor instead.
+func (*AccountLimits) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *AccountLimits) GetCpuPercent() uint32 {
+	if x != nil {
+		return x.CpuPercent
+	}
+	return 0
+}
+
+func (x *AccountLimits) GetMemoryMaxBytes() uint64 {
+	if x != nil {
+		return x.MemoryMaxBytes
+	}
+	return 0
+}
+
+func (x *AccountLimits) GetTasksMax() uint32 {
+	if x != nil {
+		return x.TasksMax
+	}
+	return 0
+}
 
 // Welcome answers the hello.
 type Welcome struct {
@@ -474,7 +1040,7 @@ type Welcome struct {
 
 func (x *Welcome) Reset() {
 	*x = Welcome{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[7]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -486,7 +1052,7 @@ func (x *Welcome) String() string {
 func (*Welcome) ProtoMessage() {}
 
 func (x *Welcome) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[7]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -499,7 +1065,7 @@ func (x *Welcome) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Welcome.ProtoReflect.Descriptor instead.
 func (*Welcome) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{7}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *Welcome) GetNodeId() string {
@@ -534,7 +1100,7 @@ type RenewCertificateRequest struct {
 
 func (x *RenewCertificateRequest) Reset() {
 	*x = RenewCertificateRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[8]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -546,7 +1112,7 @@ func (x *RenewCertificateRequest) String() string {
 func (*RenewCertificateRequest) ProtoMessage() {}
 
 func (x *RenewCertificateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[8]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -559,7 +1125,7 @@ func (x *RenewCertificateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenewCertificateRequest.ProtoReflect.Descriptor instead.
 func (*RenewCertificateRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{8}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *RenewCertificateRequest) GetCertificateRequest() []byte {
@@ -580,7 +1146,7 @@ type RenewCertificateResponse struct {
 
 func (x *RenewCertificateResponse) Reset() {
 	*x = RenewCertificateResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[9]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -592,7 +1158,7 @@ func (x *RenewCertificateResponse) String() string {
 func (*RenewCertificateResponse) ProtoMessage() {}
 
 func (x *RenewCertificateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[9]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -605,7 +1171,7 @@ func (x *RenewCertificateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenewCertificateResponse.ProtoReflect.Descriptor instead.
 func (*RenewCertificateResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{9}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *RenewCertificateResponse) GetCertificate() []byte {
@@ -628,21 +1194,62 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\x0eEnrollResponse\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12 \n" +
 	"\vcertificate\x18\x02 \x01(\fR\vcertificate\x12%\n" +
-	"\x0eca_certificate\x18\x03 \x01(\fR\rcaCertificate\"\xd6\x01\n" +
+	"\x0eca_certificate\x18\x03 \x01(\fR\rcaCertificate\"\xe2\x02\n" +
 	"\x0eConnectRequest\x121\n" +
 	"\x05hello\x18\x01 \x01(\v2\x19.innkeeper.agent.v1.HelloH\x00R\x05hello\x12=\n" +
 	"\theartbeat\x18\x02 \x01(\v2\x1d.innkeeper.agent.v1.HeartbeatH\x00R\theartbeat\x12G\n" +
-	"\rfacts_changed\x18\x03 \x01(\v2 .innkeeper.agent.v1.FactsChangedH\x00R\ffactsChangedB\t\n" +
-	"\amessage\"`\n" +
+	"\rfacts_changed\x18\x03 \x01(\v2 .innkeeper.agent.v1.FactsChangedH\x00R\ffactsChanged\x12A\n" +
+	"\vdesired_ack\x18\x04 \x01(\v2\x1e.innkeeper.agent.v1.DesiredAckH\x00R\n" +
+	"desiredAck\x12G\n" +
+	"\robject_status\x18\x05 \x01(\v2 .innkeeper.agent.v1.ObjectStatusH\x00R\fobjectStatusB\t\n" +
+	"\amessage\"\x8b\x01\n" +
 	"\x05Hello\x12#\n" +
 	"\ragent_version\x18\x01 \x01(\tR\fagentVersion\x122\n" +
-	"\x05facts\x18\x02 \x01(\v2\x1c.innkeeper.node.v1.NodeFactsR\x05facts\"\v\n" +
+	"\x05facts\x18\x02 \x01(\v2\x1c.innkeeper.node.v1.NodeFactsR\x05facts\x12)\n" +
+	"\x10desired_revision\x18\x03 \x01(\x03R\x0fdesiredRevision\"\v\n" +
 	"\tHeartbeat\"B\n" +
 	"\fFactsChanged\x122\n" +
-	"\x05facts\x18\x01 \x01(\v2\x1c.innkeeper.node.v1.NodeFactsR\x05facts\"U\n" +
+	"\x05facts\x18\x01 \x01(\v2\x1c.innkeeper.node.v1.NodeFactsR\x05facts\"(\n" +
+	"\n" +
+	"DesiredAck\x12\x1a\n" +
+	"\brevision\x18\x01 \x01(\x03R\brevision\"\xbb\x01\n" +
+	"\fObjectStatus\x12\x12\n" +
+	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x0e\n" +
+	"\x02id\x18\x02 \x01(\tR\x02id\x12\x1e\n" +
+	"\n" +
+	"generation\x18\x03 \x01(\x03R\n" +
+	"generation\x125\n" +
+	"\x05state\x18\x04 \x01(\x0e2\x1f.innkeeper.agent.v1.ObjectStateR\x05state\x12\x16\n" +
+	"\x06reason\x18\x05 \x01(\tR\x06reason\x12\x18\n" +
+	"\amessage\x18\x06 \x01(\tR\amessage\"\x9e\x01\n" +
 	"\x0fConnectResponse\x127\n" +
-	"\awelcome\x18\x01 \x01(\v2\x1b.innkeeper.agent.v1.WelcomeH\x00R\awelcomeB\t\n" +
-	"\amessage\"\xa0\x01\n" +
+	"\awelcome\x18\x01 \x01(\v2\x1b.innkeeper.agent.v1.WelcomeH\x00R\awelcome\x12G\n" +
+	"\rdesired_state\x18\x02 \x01(\v2 .innkeeper.agent.v1.DesiredStateH\x00R\fdesiredStateB\t\n" +
+	"\amessage\"\x99\x01\n" +
+	"\fDesiredState\x12\x18\n" +
+	"\areplace\x18\x01 \x01(\bR\areplace\x12;\n" +
+	"\aobjects\x18\x02 \x03(\v2!.innkeeper.agent.v1.DesiredObjectR\aobjects\x12\x1a\n" +
+	"\brevision\x18\x03 \x01(\x03R\brevision\x12\x16\n" +
+	"\x06synced\x18\x04 \x01(\bR\x06synced\"\xb2\x01\n" +
+	"\rDesiredObject\x12\x12\n" +
+	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x0e\n" +
+	"\x02id\x18\x02 \x01(\tR\x02id\x12\x1e\n" +
+	"\n" +
+	"generation\x18\x03 \x01(\x03R\n" +
+	"generation\x12\x18\n" +
+	"\adeleted\x18\x04 \x01(\bR\adeleted\x12;\n" +
+	"\aaccount\x18\n" +
+	" \x01(\v2\x1f.innkeeper.agent.v1.AccountSpecH\x00R\aaccountB\x06\n" +
+	"\x04spec\"n\n" +
+	"\vAccountSpec\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x10\n" +
+	"\x03uid\x18\x02 \x01(\rR\x03uid\x129\n" +
+	"\x06limits\x18\x03 \x01(\v2!.innkeeper.agent.v1.AccountLimitsR\x06limits\"w\n" +
+	"\rAccountLimits\x12\x1f\n" +
+	"\vcpu_percent\x18\x01 \x01(\rR\n" +
+	"cpuPercent\x12(\n" +
+	"\x10memory_max_bytes\x18\x02 \x01(\x04R\x0ememoryMaxBytes\x12\x1b\n" +
+	"\ttasks_max\x18\x03 \x01(\rR\btasksMax\"\xa0\x01\n" +
 	"\aWelcome\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x122\n" +
 	"\x15control_plane_version\x18\x02 \x01(\tR\x13controlPlaneVersion\x12H\n" +
@@ -650,7 +1257,14 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\x17RenewCertificateRequest\x12/\n" +
 	"\x13certificate_request\x18\x01 \x01(\fR\x12certificateRequest\"<\n" +
 	"\x18RenewCertificateResponse\x12 \n" +
-	"\vcertificate\x18\x01 \x01(\fR\vcertificate2j\n" +
+	"\vcertificate\x18\x01 \x01(\fR\vcertificate*\xaf\x01\n" +
+	"\vObjectState\x12\x1c\n" +
+	"\x18OBJECT_STATE_UNSPECIFIED\x10\x00\x12\x1c\n" +
+	"\x18OBJECT_STATE_PROGRESSING\x10\x01\x12\x16\n" +
+	"\x12OBJECT_STATE_READY\x10\x02\x12\x19\n" +
+	"\x15OBJECT_STATE_DEGRADED\x10\x03\x12\x17\n" +
+	"\x13OBJECT_STATE_FAILED\x10\x04\x12\x18\n" +
+	"\x14OBJECT_STATE_DELETED\x10\x052j\n" +
 	"\x11EnrollmentService\x12U\n" +
 	"\x06Enroll\x12!.innkeeper.agent.v1.EnrollRequest\x1a\".innkeeper.agent.v1.EnrollResponse\"\x04\xc8\xf3\x18\x022\xe1\x01\n" +
 	"\fAgentService\x12\\\n" +
@@ -671,41 +1285,56 @@ func file_innkeeper_agent_v1_agent_proto_rawDescGZIP() []byte {
 	return file_innkeeper_agent_v1_agent_proto_rawDescData
 }
 
-var file_innkeeper_agent_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
+var file_innkeeper_agent_v1_agent_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_innkeeper_agent_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
 var file_innkeeper_agent_v1_agent_proto_goTypes = []any{
-	(*EnrollRequest)(nil),            // 0: innkeeper.agent.v1.EnrollRequest
-	(*EnrollResponse)(nil),           // 1: innkeeper.agent.v1.EnrollResponse
-	(*ConnectRequest)(nil),           // 2: innkeeper.agent.v1.ConnectRequest
-	(*Hello)(nil),                    // 3: innkeeper.agent.v1.Hello
-	(*Heartbeat)(nil),                // 4: innkeeper.agent.v1.Heartbeat
-	(*FactsChanged)(nil),             // 5: innkeeper.agent.v1.FactsChanged
-	(*ConnectResponse)(nil),          // 6: innkeeper.agent.v1.ConnectResponse
-	(*Welcome)(nil),                  // 7: innkeeper.agent.v1.Welcome
-	(*RenewCertificateRequest)(nil),  // 8: innkeeper.agent.v1.RenewCertificateRequest
-	(*RenewCertificateResponse)(nil), // 9: innkeeper.agent.v1.RenewCertificateResponse
-	(*v1.NodeFacts)(nil),             // 10: innkeeper.node.v1.NodeFacts
-	(*durationpb.Duration)(nil),      // 11: google.protobuf.Duration
+	(ObjectState)(0),                 // 0: innkeeper.agent.v1.ObjectState
+	(*EnrollRequest)(nil),            // 1: innkeeper.agent.v1.EnrollRequest
+	(*EnrollResponse)(nil),           // 2: innkeeper.agent.v1.EnrollResponse
+	(*ConnectRequest)(nil),           // 3: innkeeper.agent.v1.ConnectRequest
+	(*Hello)(nil),                    // 4: innkeeper.agent.v1.Hello
+	(*Heartbeat)(nil),                // 5: innkeeper.agent.v1.Heartbeat
+	(*FactsChanged)(nil),             // 6: innkeeper.agent.v1.FactsChanged
+	(*DesiredAck)(nil),               // 7: innkeeper.agent.v1.DesiredAck
+	(*ObjectStatus)(nil),             // 8: innkeeper.agent.v1.ObjectStatus
+	(*ConnectResponse)(nil),          // 9: innkeeper.agent.v1.ConnectResponse
+	(*DesiredState)(nil),             // 10: innkeeper.agent.v1.DesiredState
+	(*DesiredObject)(nil),            // 11: innkeeper.agent.v1.DesiredObject
+	(*AccountSpec)(nil),              // 12: innkeeper.agent.v1.AccountSpec
+	(*AccountLimits)(nil),            // 13: innkeeper.agent.v1.AccountLimits
+	(*Welcome)(nil),                  // 14: innkeeper.agent.v1.Welcome
+	(*RenewCertificateRequest)(nil),  // 15: innkeeper.agent.v1.RenewCertificateRequest
+	(*RenewCertificateResponse)(nil), // 16: innkeeper.agent.v1.RenewCertificateResponse
+	(*v1.NodeFacts)(nil),             // 17: innkeeper.node.v1.NodeFacts
+	(*durationpb.Duration)(nil),      // 18: google.protobuf.Duration
 }
 var file_innkeeper_agent_v1_agent_proto_depIdxs = []int32{
-	10, // 0: innkeeper.agent.v1.EnrollRequest.facts:type_name -> innkeeper.node.v1.NodeFacts
-	3,  // 1: innkeeper.agent.v1.ConnectRequest.hello:type_name -> innkeeper.agent.v1.Hello
-	4,  // 2: innkeeper.agent.v1.ConnectRequest.heartbeat:type_name -> innkeeper.agent.v1.Heartbeat
-	5,  // 3: innkeeper.agent.v1.ConnectRequest.facts_changed:type_name -> innkeeper.agent.v1.FactsChanged
-	10, // 4: innkeeper.agent.v1.Hello.facts:type_name -> innkeeper.node.v1.NodeFacts
-	10, // 5: innkeeper.agent.v1.FactsChanged.facts:type_name -> innkeeper.node.v1.NodeFacts
-	7,  // 6: innkeeper.agent.v1.ConnectResponse.welcome:type_name -> innkeeper.agent.v1.Welcome
-	11, // 7: innkeeper.agent.v1.Welcome.heartbeat_interval:type_name -> google.protobuf.Duration
-	0,  // 8: innkeeper.agent.v1.EnrollmentService.Enroll:input_type -> innkeeper.agent.v1.EnrollRequest
-	2,  // 9: innkeeper.agent.v1.AgentService.Connect:input_type -> innkeeper.agent.v1.ConnectRequest
-	8,  // 10: innkeeper.agent.v1.AgentService.RenewCertificate:input_type -> innkeeper.agent.v1.RenewCertificateRequest
-	1,  // 11: innkeeper.agent.v1.EnrollmentService.Enroll:output_type -> innkeeper.agent.v1.EnrollResponse
-	6,  // 12: innkeeper.agent.v1.AgentService.Connect:output_type -> innkeeper.agent.v1.ConnectResponse
-	9,  // 13: innkeeper.agent.v1.AgentService.RenewCertificate:output_type -> innkeeper.agent.v1.RenewCertificateResponse
-	11, // [11:14] is the sub-list for method output_type
-	8,  // [8:11] is the sub-list for method input_type
-	8,  // [8:8] is the sub-list for extension type_name
-	8,  // [8:8] is the sub-list for extension extendee
-	0,  // [0:8] is the sub-list for field type_name
+	17, // 0: innkeeper.agent.v1.EnrollRequest.facts:type_name -> innkeeper.node.v1.NodeFacts
+	4,  // 1: innkeeper.agent.v1.ConnectRequest.hello:type_name -> innkeeper.agent.v1.Hello
+	5,  // 2: innkeeper.agent.v1.ConnectRequest.heartbeat:type_name -> innkeeper.agent.v1.Heartbeat
+	6,  // 3: innkeeper.agent.v1.ConnectRequest.facts_changed:type_name -> innkeeper.agent.v1.FactsChanged
+	7,  // 4: innkeeper.agent.v1.ConnectRequest.desired_ack:type_name -> innkeeper.agent.v1.DesiredAck
+	8,  // 5: innkeeper.agent.v1.ConnectRequest.object_status:type_name -> innkeeper.agent.v1.ObjectStatus
+	17, // 6: innkeeper.agent.v1.Hello.facts:type_name -> innkeeper.node.v1.NodeFacts
+	17, // 7: innkeeper.agent.v1.FactsChanged.facts:type_name -> innkeeper.node.v1.NodeFacts
+	0,  // 8: innkeeper.agent.v1.ObjectStatus.state:type_name -> innkeeper.agent.v1.ObjectState
+	14, // 9: innkeeper.agent.v1.ConnectResponse.welcome:type_name -> innkeeper.agent.v1.Welcome
+	10, // 10: innkeeper.agent.v1.ConnectResponse.desired_state:type_name -> innkeeper.agent.v1.DesiredState
+	11, // 11: innkeeper.agent.v1.DesiredState.objects:type_name -> innkeeper.agent.v1.DesiredObject
+	12, // 12: innkeeper.agent.v1.DesiredObject.account:type_name -> innkeeper.agent.v1.AccountSpec
+	13, // 13: innkeeper.agent.v1.AccountSpec.limits:type_name -> innkeeper.agent.v1.AccountLimits
+	18, // 14: innkeeper.agent.v1.Welcome.heartbeat_interval:type_name -> google.protobuf.Duration
+	1,  // 15: innkeeper.agent.v1.EnrollmentService.Enroll:input_type -> innkeeper.agent.v1.EnrollRequest
+	3,  // 16: innkeeper.agent.v1.AgentService.Connect:input_type -> innkeeper.agent.v1.ConnectRequest
+	15, // 17: innkeeper.agent.v1.AgentService.RenewCertificate:input_type -> innkeeper.agent.v1.RenewCertificateRequest
+	2,  // 18: innkeeper.agent.v1.EnrollmentService.Enroll:output_type -> innkeeper.agent.v1.EnrollResponse
+	9,  // 19: innkeeper.agent.v1.AgentService.Connect:output_type -> innkeeper.agent.v1.ConnectResponse
+	16, // 20: innkeeper.agent.v1.AgentService.RenewCertificate:output_type -> innkeeper.agent.v1.RenewCertificateResponse
+	18, // [18:21] is the sub-list for method output_type
+	15, // [15:18] is the sub-list for method input_type
+	15, // [15:15] is the sub-list for extension type_name
+	15, // [15:15] is the sub-list for extension extendee
+	0,  // [0:15] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_agent_v1_agent_proto_init() }
@@ -717,22 +1346,29 @@ func file_innkeeper_agent_v1_agent_proto_init() {
 		(*ConnectRequest_Hello)(nil),
 		(*ConnectRequest_Heartbeat)(nil),
 		(*ConnectRequest_FactsChanged)(nil),
+		(*ConnectRequest_DesiredAck)(nil),
+		(*ConnectRequest_ObjectStatus)(nil),
 	}
-	file_innkeeper_agent_v1_agent_proto_msgTypes[6].OneofWrappers = []any{
+	file_innkeeper_agent_v1_agent_proto_msgTypes[8].OneofWrappers = []any{
 		(*ConnectResponse_Welcome)(nil),
+		(*ConnectResponse_DesiredState)(nil),
+	}
+	file_innkeeper_agent_v1_agent_proto_msgTypes[10].OneofWrappers = []any{
+		(*DesiredObject_Account)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_agent_v1_agent_proto_rawDesc), len(file_innkeeper_agent_v1_agent_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   10,
+			NumEnums:      1,
+			NumMessages:   16,
 			NumExtensions: 0,
 			NumServices:   2,
 		},
 		GoTypes:           file_innkeeper_agent_v1_agent_proto_goTypes,
 		DependencyIndexes: file_innkeeper_agent_v1_agent_proto_depIdxs,
+		EnumInfos:         file_innkeeper_agent_v1_agent_proto_enumTypes,
 		MessageInfos:      file_innkeeper_agent_v1_agent_proto_msgTypes,
 	}.Build()
 	File_innkeeper_agent_v1_agent_proto = out.File

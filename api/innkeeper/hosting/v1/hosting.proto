@@ -1,0 +1,139 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.hosting.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+
+// HostingService manages hosting accounts: Linux users with resource
+// limits on web servers (ADR-0013).
+service HostingService {
+  // ListAccounts returns the accounts that are not deleted, by name, and
+  // the servers that can take new ones.
+  rpc ListAccounts(ListAccountsRequest) returns (ListAccountsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
+  // CreateAccount creates an account on a web server. Its server creates
+  // the Linux user shortly after.
+  rpc CreateAccount(CreateAccountRequest) returns (CreateAccountResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // UpdateAccount changes an account's limits.
+  rpc UpdateAccount(UpdateAccountRequest) returns (UpdateAccountResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // RemoveAccount removes an account: its server deletes the Linux user,
+  // its home directory and its limits.
+  rpc RemoveAccount(RemoveAccountRequest) returns (RemoveAccountResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+}
+
+// AccountState says how far an account's server got with it.
+enum AccountState {
+  ACCOUNT_STATE_UNSPECIFIED = 0;
+  // Not on its server yet.
+  ACCOUNT_STATE_WAITING = 1;
+  // Its server is applying the latest change.
+  ACCOUNT_STATE_APPLYING = 2;
+  // Its server applied the latest change.
+  ACCOUNT_STATE_READY = 3;
+  // Applied in part; the message says what is missing.
+  ACCOUNT_STATE_DEGRADED = 4;
+  // Its server could not apply it; it tries again later.
+  ACCOUNT_STATE_FAILED = 5;
+  // Being deleted on its server.
+  ACCOUNT_STATE_REMOVING = 6;
+  // Its server was removed from the installation.
+  ACCOUNT_STATE_SERVER_REMOVED = 7;
+}
+
+// Limits are an account's resource limits.
+message Limits {
+  // Percent of one CPU core: 100 is one core.
+  uint32 cpu_percent = 1;
+  // Hard memory limit in bytes.
+  uint64 memory_bytes = 2;
+  // Processes and threads.
+  uint32 processes = 3;
+}
+
+// Account is a hosting account.
+message Account {
+  string id = 1;
+  // The Linux user name.
+  string name = 2;
+  uint32 uid = 3;
+  // The home directory on its server.
+  string home = 4;
+  string node_id = 5;
+  string node_name = 6;
+  Limits limits = 7;
+  AccountState state = 8;
+  // A short code from the server, such as "NameTaken", when the state is
+  // degraded or failed.
+  string reason = 9;
+  // The server's message, when the state is degraded or failed.
+  string message = 10;
+  google.protobuf.Timestamp created_at = 11;
+  google.protobuf.Timestamp updated_at = 12;
+}
+
+// Server is a web server that can take new accounts.
+message Server {
+  string id = 1;
+  string name = 2;
+  bool online = 3;
+  // How many accounts it has.
+  int32 accounts = 4;
+}
+
+// ListAccountsRequest has no fields.
+message ListAccountsRequest {}
+
+// ListAccountsResponse holds the accounts.
+message ListAccountsResponse {
+  repeated Account accounts = 1;
+  // Servers with the web role that are not removed, in the order Innkeeper
+  // would choose them.
+  repeated Server servers = 2;
+  // The limits a new account gets when none are given.
+  Limits default_limits = 3;
+}
+
+// CreateAccountRequest describes a new account.
+message CreateAccountRequest {
+  string name = 1;
+  // The server; empty to let Innkeeper choose.
+  string node_id = 2;
+  // Unset for the default limits.
+  Limits limits = 3;
+}
+
+// CreateAccountResponse holds the new account.
+message CreateAccountResponse {
+  Account account = 1;
+}
+
+// UpdateAccountRequest changes an account's limits.
+message UpdateAccountRequest {
+  string id = 1;
+  Limits limits = 2;
+}
+
+// UpdateAccountResponse holds the changed account.
+message UpdateAccountResponse {
+  Account account = 1;
+}
+
+// RemoveAccountRequest names the account to remove.
+message RemoveAccountRequest {
+  string id = 1;
+}
+
+// RemoveAccountResponse has no fields.
+message RemoveAccountResponse {}
