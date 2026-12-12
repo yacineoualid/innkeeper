@@ -21,7 +21,8 @@ service HostingService {
   rpc CreateAccount(CreateAccountRequest) returns (CreateAccountResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
   }
-  // UpdateAccount changes an account's limits.
+  // UpdateAccount changes an account's limits. It fails with
+  // FailedPrecondition when the account's server was removed.
   rpc UpdateAccount(UpdateAccountRequest) returns (UpdateAccountResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
   }

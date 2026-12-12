@@ -446,7 +446,8 @@ export const HostingService: GenService<{
     output: typeof CreateAccountResponseSchema;
   },
   /**
-   * UpdateAccount changes an account's limits.
+   * UpdateAccount changes an account's limits. It fails with
+   * FailedPrecondition when the account's server was removed.
    *
    * @generated from rpc innkeeper.hosting.v1.HostingService.UpdateAccount
    */

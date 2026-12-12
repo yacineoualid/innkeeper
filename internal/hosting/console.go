@@ -184,6 +184,15 @@ func (h handler) UpdateAccount(ctx context.Context, req *hostingv1.UpdateAccount
 		if err != nil {
 			return err
 		}
+		// Nothing would apply the change on a removed server.
+		n, err := q.GetNode(ctx, a.NodeID)
+		if err != nil {
+			return err
+		}
+		if n.RemovedAt != nil {
+			return connect.NewError(connect.CodeFailedPrecondition,
+				"the server of this account was removed, so the account cannot change; remove it instead")
+		}
 		old := limits{cpuPercent: a.CpuPercent, memoryBytes: a.MemoryBytes, processes: a.Processes}
 		l, err := limitsFrom(req.GetLimits(), old)
 		if err != nil {

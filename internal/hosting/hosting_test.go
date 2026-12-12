@@ -478,10 +478,19 @@ func TestRemovalWithoutAServer(t *testing.T) {
 	if got := h.account(b.GetId()).GetState(); got != hostingv1.AccountState_ACCOUNT_STATE_SERVER_REMOVED {
 		t.Errorf("state %v, want server removed", got)
 	}
-	if _, err := h.h.UpdateAccount(h.owner, &hostingv1.UpdateAccountRequest{Id: b.GetId(), Limits: &hostingv1.Limits{CpuPercent: 200}}); err != nil {
+	_, err := h.h.UpdateAccount(h.owner, &hostingv1.UpdateAccountRequest{Id: b.GetId(), Limits: &hostingv1.Limits{CpuPercent: 200}})
+	if code(err) != connect.CodeFailedPrecondition {
+		t.Errorf("UpdateAccount on a removed server = %v, want FailedPrecondition", err)
+	}
+	// A change that slipped past the check is not sent either.
+	if _, err := h.st.Queries().UpdateHostingAccountLimits(bg, db.UpdateHostingAccountLimitsParams{
+		ID: uuid.MustParse(b.GetId()), CpuPercent: 200, MemoryBytes: account.DefaultMemoryBytes, Processes: account.DefaultProcesses, Now: h.now,
+	}); err != nil {
 		t.Fatal(err)
 	}
-	h.sync()
+	if err := h.svc.syncAccount(bg, jobs.Event{Type: EventAccountChanged, Subject: b.GetId()}); err != nil {
+		t.Fatal(err)
+	}
 	if o, _ := h.object(web.String(), b.GetId()); o.Generation != 1 {
 		t.Errorf("a removed server got generation %d", o.Generation)
 	}

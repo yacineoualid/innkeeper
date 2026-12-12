@@ -80,7 +80,8 @@ type HostingServiceClient interface {
 	// CreateAccount creates an account on a web server. Its server creates
 	// the Linux user shortly after.
 	CreateAccount(context.Context, *v1.CreateAccountRequest) (*v1.CreateAccountResponse, error)
-	// UpdateAccount changes an account's limits.
+	// UpdateAccount changes an account's limits. It fails with
+	// FailedPrecondition when the account's server was removed.
 	UpdateAccount(context.Context, *v1.UpdateAccountRequest) (*v1.UpdateAccountResponse, error)
 	// RemoveAccount removes an account: its server deletes the Linux user,
 	// its home directory and its limits.
@@ -101,7 +102,8 @@ type HostingServiceHandler interface {
 	// CreateAccount creates an account on a web server. Its server creates
 	// the Linux user shortly after.
 	CreateAccount(context.Context, *v1.CreateAccountRequest) (*v1.CreateAccountResponse, error)
-	// UpdateAccount changes an account's limits.
+	// UpdateAccount changes an account's limits. It fails with
+	// FailedPrecondition when the account's server was removed.
 	UpdateAccount(context.Context, *v1.UpdateAccountRequest) (*v1.UpdateAccountResponse, error)
 	// RemoveAccount removes an account: its server deletes the Linux user,
 	// its home directory and its limits.
