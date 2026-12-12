@@ -21,3 +21,7 @@ WHERE accepted_at < @before::timestamptz OR revoked_at < @before OR expires_at <
 
 -- name: CleanupRecoveryTokens :execrows
 DELETE FROM recovery_tokens WHERE used_at < @before::timestamptz OR expires_at < @before;
+
+-- name: CleanupJoinTokens :execrows
+DELETE FROM join_tokens
+WHERE used_at < @before::timestamptz OR cancelled_at < @before OR expires_at < @before;

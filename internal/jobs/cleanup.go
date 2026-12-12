@@ -33,6 +33,7 @@ type CleanupResult struct {
 	SetupTokens    int64 `json:"setup_tokens"`
 	Invitations    int64 `json:"invitations"`
 	RecoveryTokens int64 `json:"recovery_tokens"`
+	JoinTokens     int64 `json:"join_tokens"`
 }
 
 // Cleanup deletes expired sign-in attempts at once, and sessions and links
@@ -54,7 +55,10 @@ func Cleanup(ctx context.Context, st *store.Store, now time.Time) (CleanupResult
 		if r.Invitations, err = q.CleanupInvitations(ctx, before); err != nil {
 			return err
 		}
-		r.RecoveryTokens, err = q.CleanupRecoveryTokens(ctx, before)
+		if r.RecoveryTokens, err = q.CleanupRecoveryTokens(ctx, before); err != nil {
+			return err
+		}
+		r.JoinTokens, err = q.CleanupJoinTokens(ctx, before)
 		return err
 	})
 	if err != nil {
@@ -75,7 +79,7 @@ func (w *cleanupWorker) Work(ctx context.Context, _ *river.Job[CleanupArgs]) err
 	}
 	w.runner.log.InfoContext(ctx, "housekeeping done",
 		"ceremonies", r.Ceremonies, "sessions", r.Sessions, "setup_tokens", r.SetupTokens,
-		"invitations", r.Invitations, "recovery_tokens", r.RecoveryTokens)
+		"invitations", r.Invitations, "recovery_tokens", r.RecoveryTokens, "join_tokens", r.JoinTokens)
 	// The Jobs page shows what each run removed.
 	return river.RecordOutput(ctx, r)
 }

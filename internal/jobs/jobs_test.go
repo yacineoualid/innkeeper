@@ -303,12 +303,15 @@ func TestCleanup(t *testing.T) {
 	exec(`INSERT INTO recovery_tokens (token_hash, user_id, created_at, expires_at, used_at)
 		VALUES ('a', $1, $2, $3, $2), ('b', $1, $2, $2, NULL), ('c', $1, $4, $5, NULL)`,
 		user, old, now.Add(time.Hour), recent, now.Add(time.Hour))
+	exec(`INSERT INTO join_tokens (token_hash, created_at, expires_at, used_at, cancelled_at)
+		VALUES ('a', $1, $2, $1, NULL), ('b', $1, $2, NULL, $1), ('c', $1, $1, NULL, NULL), ('d', $1, $2, NULL, NULL), ('e', $3, $3, NULL, NULL)`,
+		old, now.Add(time.Hour), recent)
 
 	got, err := Cleanup(bg, st, now)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := CleanupResult{Ceremonies: 1, Sessions: 3, SetupTokens: 2, Invitations: 3, RecoveryTokens: 2}
+	want := CleanupResult{Ceremonies: 1, Sessions: 3, SetupTokens: 2, Invitations: 3, RecoveryTokens: 2, JoinTokens: 3}
 	if got != want {
 		t.Errorf("Cleanup = %+v, want %+v", got, want)
 	}

@@ -40,6 +40,19 @@ func (q *Queries) CleanupInvitations(ctx context.Context, before time.Time) (int
 	return result.RowsAffected(), nil
 }
 
+const cleanupJoinTokens = `-- name: CleanupJoinTokens :execrows
+DELETE FROM join_tokens
+WHERE used_at < $1::timestamptz OR cancelled_at < $1 OR expires_at < $1
+`
+
+func (q *Queries) CleanupJoinTokens(ctx context.Context, before time.Time) (int64, error) {
+	result, err := q.db.Exec(ctx, cleanupJoinTokens, before)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const cleanupRecoveryTokens = `-- name: CleanupRecoveryTokens :execrows
 DELETE FROM recovery_tokens WHERE used_at < $1::timestamptz OR expires_at < $1
 `

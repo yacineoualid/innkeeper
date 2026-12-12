@@ -20,7 +20,7 @@ It is listed for the external security audit.
 | Work done for a change that was rolled back, or lost after a commit | Jobs and events are inserted in the caller's transaction | `TestPublishDeliversAfterCommit`, `TestPublishRolledBackDeliversNothing` |
 | One failing subscriber blocks or repeats others' work | Each subscriber gets its own job, retried alone. An event for a subscriber that no longer exists is cancelled, not retried | `TestFailingSubscriberRetriesAlone`, `TestEventForRemovedSubscriberIsCancelled` |
 | An event delivered twice does the work twice | Delivery is at least once by design; every subscriber must be idempotent (ADR-0011) | – (review rule for new subscribers) |
-| Housekeeping deletes rows still in use | It deletes only expired ceremonies, and sessions, invitations, recovery and setup links that ended more than 30 days ago, in one transaction. The audit log is never cleaned | `TestCleanup` |
+| Housekeeping deletes rows still in use | It deletes only expired ceremonies, and sessions, invitations, recovery and setup links and join tokens that ended more than 30 days ago, in one transaction. The audit log is never cleaned | `TestCleanup` |
 | Two control planes migrate the job tables at once | River's migrations run after ours under a PostgreSQL advisory lock | `TestMigrateConcurrently`, `TestMigrateIsIdempotent` |
 
 ## Known gaps (accepted for now)

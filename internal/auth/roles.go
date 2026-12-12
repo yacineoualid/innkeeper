@@ -12,11 +12,15 @@ const (
 	PermAuditRead   = "audit.read"
 	PermJobsRead    = "jobs.read"
 	PermJobsManage  = "jobs.manage"
+	PermNodesRead   = "nodes.read"
+	PermNodesManage = "nodes.manage"
 )
 
 // permissions lists every known permission. A method that names another one
 // is refused, and the control plane does not start.
-var permissions = []string{PermStaffRead, PermStaffManage, PermAuditRead, PermJobsRead, PermJobsManage}
+var permissions = []string{
+	PermStaffRead, PermStaffManage, PermAuditRead, PermJobsRead, PermJobsManage, PermNodesRead, PermNodesManage,
+}
 
 // KnownPermission reports whether p is a permission the control plane knows.
 func KnownPermission(p string) bool { return slices.Contains(permissions, p) }
@@ -44,13 +48,15 @@ var roles = []Role{
 		ID:          RoleOwner,
 		Name:        "Owner",
 		Description: "Full control of the installation, including staff and roles.",
-		Permissions: []string{PermStaffRead, PermStaffManage, PermAuditRead, PermJobsRead, PermJobsManage},
+		Permissions: []string{
+			PermStaffRead, PermStaffManage, PermAuditRead, PermJobsRead, PermJobsManage, PermNodesRead, PermNodesManage,
+		},
 	},
 	{
 		ID:          RoleSysadmin,
 		Name:        "System administrator",
 		Description: "Runs servers and hosting, and reads the audit log.",
-		Permissions: []string{PermStaffRead, PermAuditRead, PermJobsRead, PermJobsManage},
+		Permissions: []string{PermStaffRead, PermAuditRead, PermJobsRead, PermJobsManage, PermNodesRead, PermNodesManage},
 	},
 	{
 		ID:          RoleBilling,
@@ -62,13 +68,13 @@ var roles = []Role{
 		ID:          RoleSupport,
 		Name:        "Support",
 		Description: "Answers customers and looks after their services.",
-		Permissions: []string{PermStaffRead},
+		Permissions: []string{PermStaffRead, PermNodesRead},
 	},
 	{
 		ID:          RoleAuditor,
 		Name:        "Auditor",
 		Description: "Reads the audit log, and changes nothing.",
-		Permissions: []string{PermStaffRead, PermAuditRead, PermJobsRead},
+		Permissions: []string{PermStaffRead, PermAuditRead, PermJobsRead, PermNodesRead},
 	},
 }
 

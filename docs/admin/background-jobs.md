@@ -15,7 +15,7 @@ The control plane does some work in the background: housekeeping now, and soon t
 Every hour, and when the control plane starts, a **Housekeeping** job deletes rows that are no longer needed:
 
 - passkey ceremonies that have expired;
-- sessions, invitations, recovery links and setup links that ended more than 30 days ago.
+- sessions, invitations, recovery links, setup links and server join tokens that ended more than 30 days ago.
 
 The audit log is never cleaned: it keeps the record of everything housekeeping deletes. Open a Housekeeping job's **Details** to see how many rows each run deleted.
 

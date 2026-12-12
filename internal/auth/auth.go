@@ -112,6 +112,10 @@ func (r Rule) Check() error {
 		if r.Permission != "" {
 			return errors.New("set either access = ACCESS_SIGNED_IN or a permission, not both")
 		}
+	case optionsv1.Access_ACCESS_NODE:
+		if r.Permission != "" || r.StepUp {
+			return errors.New("a node method cannot need a permission or step-up")
+		}
 	case optionsv1.Access_ACCESS_UNSPECIFIED:
 		if r.Permission == "" {
 			return errors.New("no access rule: set access or permission")
@@ -177,6 +181,11 @@ func NewInterceptor(a Authenticator, limit *Limiter, log *slog.Logger) connect.S
 				log.ErrorContext(ctx, "method has no valid access rule", "procedure", spec.Procedure, "error", err)
 				return connect.NewError(connect.CodePermissionDenied, "this method is not available")
 			}
+			if rule.Access == optionsv1.Access_ACCESS_NODE {
+				// Node methods belong on the agent listener only (ADR-0012).
+				log.ErrorContext(ctx, "node method served to users", "procedure", spec.Procedure)
+				return connect.NewError(connect.CodePermissionDenied, "this method is not available")
+			}
 			public := rule.Access == optionsv1.Access_ACCESS_PUBLIC
 
 			if a != nil {
@@ -199,7 +208,7 @@ func NewInterceptor(a Authenticator, limit *Limiter, log *slog.Logger) connect.S
 			if _, signedIn := PrincipalFrom(ctx); public && !signedIn && limit != nil {
 				if ok, wait := limit.Allow(PeerAddr(ctx)); !ok {
 					log.WarnContext(ctx, "rate limit reached", "procedure", spec.Procedure, "peer", PeerAddr(ctx))
-					return rateLimited(ctx, wait)
+					return RateLimitError(ctx, wait)
 				}
 			}
 			if !public {
@@ -235,9 +244,9 @@ func PeerAddr(ctx context.Context) netip.Addr {
 	return netip.Addr{}
 }
 
-// rateLimited is the error for a call over the limit. A Retry-After header
-// tells clients how many seconds to wait.
-func rateLimited(ctx context.Context, wait time.Duration) error {
+// RateLimitError is the error for a call over the limit. A Retry-After
+// header tells clients how many seconds to wait.
+func RateLimitError(ctx context.Context, wait time.Duration) error {
 	if info, ok := connect.CallInfoForServerContext(ctx); ok {
 		seconds := max(1, int(math.Ceil(wait.Seconds())))
 		info.ResponseHeader().Set("Retry-After", strconv.Itoa(seconds))

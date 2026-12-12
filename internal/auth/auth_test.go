@@ -19,9 +19,11 @@ import (
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/reflect/protoregistry"
 
+	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	_ "github.com/yacineoualid/innkeeper/gen/go/innkeeper/audit/v1"
 	identityv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/identity/v1"
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/identity/v1/identityv1connect"
+	_ "github.com/yacineoualid/innkeeper/gen/go/innkeeper/jobs/v1"
 	optionsv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/options/v1"
 	_ "github.com/yacineoualid/innkeeper/gen/go/innkeeper/setup/v1"
 	_ "github.com/yacineoualid/innkeeper/gen/go/innkeeper/system/v1"
@@ -128,6 +130,7 @@ func TestRuleOf(t *testing.T) {
 func TestRuleCheck(t *testing.T) {
 	public := optionsv1.Access_ACCESS_PUBLIC
 	signedIn := optionsv1.Access_ACCESS_SIGNED_IN
+	node := optionsv1.Access_ACCESS_NODE
 	tests := []struct {
 		rule auth.Rule
 		ok   bool
@@ -142,6 +145,9 @@ func TestRuleCheck(t *testing.T) {
 		{auth.Rule{Permission: auth.PermAuditRead}, true},
 		{auth.Rule{Permission: auth.PermStaffManage, StepUp: true}, true},
 		{auth.Rule{Permission: "audit.write"}, false},
+		{auth.Rule{Access: node}, true},
+		{auth.Rule{Access: node, Permission: auth.PermNodesRead}, false},
+		{auth.Rule{Access: node, StepUp: true}, false},
 		{auth.Rule{Access: 99}, false},
 	}
 	for _, tt := range tests {
@@ -197,8 +203,8 @@ func TestPrincipalPermissions(t *testing.T) {
 		user string
 		want []string
 	}{
-		{"owner", []string{"staff.read", "staff.manage", "audit.read", "jobs.read", "jobs.manage"}},
-		{"auditor", []string{"staff.read", "audit.read", "jobs.read"}},
+		{"owner", []string{"staff.read", "staff.manage", "audit.read", "jobs.read", "jobs.manage", "nodes.read", "nodes.manage"}},
+		{"auditor", []string{"staff.read", "audit.read", "jobs.read", "nodes.read"}},
 		{"billing", []string{"staff.read"}},
 		{"no-role", []string{}},
 		{"odd-role", []string{}},
@@ -332,4 +338,19 @@ func TestInterceptorRateLimit(t *testing.T) {
 	}
 	_, err = c.auth.GetCurrentUser(asUser(""), &identityv1.GetCurrentUserRequest{})
 	checkCode(t, "GetCurrentUser", err, connect.CodeUnauthenticated)
+}
+
+func TestInterceptorRefusesNodeMethods(t *testing.T) {
+	called := false
+	next := func(context.Context, connect.Spec, connect.ServerStream) error {
+		called = true
+		return nil
+	}
+	intercept := auth.NewInterceptor(headerAuth{}, nil, slog.New(slog.DiscardHandler))
+	ctx := auth.WithPrincipal(context.Background(), users["owner"])
+	md := agentv1.File_innkeeper_agent_v1_agent_proto.Services().ByName("AgentService").Methods().ByName("Connect")
+	err := intercept(next)(ctx, connect.Spec{Procedure: "/innkeeper.agent.v1.AgentService/Connect", Schema: md}, nil)
+	if connect.CodeOf(err) != connect.CodePermissionDenied || called {
+		t.Errorf("node method on the user API: err = %v, handler called = %v; want refused", err, called)
+	}
 }
