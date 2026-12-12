@@ -111,6 +111,10 @@ func TestRealAccount(t *testing.T) {
 		t.Errorf("home %v, mode %v, owner %+v", info.Name(), info.Mode().Perm(), st)
 	}
 
+	if _, err := os.Stat(a.dropIn(uid)); err != nil {
+		t.Errorf("the drop-in is missing: %v", err)
+	}
+
 	obj.Deleted = true
 	obj.Generation = 2
 	for range 2 {
@@ -124,7 +128,9 @@ func TestRealAccount(t *testing.T) {
 	if g, _ := a.users.GroupByName(name); g != nil {
 		t.Error("the group is still there")
 	}
-	if _, err := os.Stat(account.Home(name)); !os.IsNotExist(err) {
-		t.Errorf("the home directory is still there: %v", err)
+	for _, p := range []string{account.Home(name), filepath.Dir(a.dropIn(uid))} {
+		if _, err := os.Stat(p); !os.IsNotExist(err) {
+			t.Errorf("%s is still there: %v", p, err)
+		}
 	}
 }
