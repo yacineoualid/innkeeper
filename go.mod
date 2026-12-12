@@ -2,7 +2,7 @@ module github.com/yacineoualid/innkeeper
 
 go 1.27
 
-toolchain go1.27.4
+toolchain go1.27.5
 
 // pnpm creates node_modules folders under web/; some npm packages ship .go files.
 ignore node_modules

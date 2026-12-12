@@ -5,7 +5,7 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
 # Go toolchain from go.mod; downloaded automatically if the local Go is older.
-export GOTOOLCHAIN := go1.27.4
+export GOTOOLCHAIN := go1.27.5
 export CGO_ENABLED := 0
 
 MODULE  := github.com/yacineoualid/innkeeper

@@ -15,7 +15,7 @@ Code contributions from outside the core team will be accepted once the Contribu
 You need:
 
 - Linux or macOS, Git and GNU Make;
-- Go 1.21 or later (the pinned toolchain, Go 1.27.4, is downloaded automatically) and a C compiler, which `sqlc` needs;
+- Go 1.21 or later (the pinned toolchain, Go 1.27.5, is downloaded automatically) and a C compiler, which `sqlc` needs;
 - Node.js 22.18 or later with Corepack;
 - PostgreSQL 16, for the control plane and its tests.
 

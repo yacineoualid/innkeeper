@@ -35,7 +35,7 @@ make dev-web          # web app with hot reload, proxying /rpc to dev-core
 make dev-setup-url    # a new setup link for the dev web app
 ```
 
-- Go: the toolchain is pinned in `go.mod`; the Makefile sets `GOTOOLCHAIN=go1.27.4`. Outside make, export it too.
+- Go: the toolchain is pinned in `go.mod`; the Makefile sets `GOTOOLCHAIN=go1.27.5`. Outside make, export it too.
 - Database tests need `INNKEEPER_TEST_DATABASE_URL` (see CONTRIBUTING.md for the dev database); without it they are skipped locally and fail in CI.
 - Web: use `corepack pnpm` (pnpm is pinned in `web/package.json`). pnpm refuses package versions published less than a day ago; exact exceptions are listed in `web/pnpm-workspace.yaml`.
 
