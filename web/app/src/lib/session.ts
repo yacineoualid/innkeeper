@@ -10,6 +10,8 @@ export const Permission = {
   AuditRead: "audit.read",
   JobsRead: "jobs.read",
   JobsManage: "jobs.manage",
+  NodesRead: "nodes.read",
+  NodesManage: "nodes.manage",
 } as const;
 
 export type PermissionName = (typeof Permission)[keyof typeof Permission];

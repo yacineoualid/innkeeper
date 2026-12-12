@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { type Job, JobState } from "@innkeeper/api";
+import type { Tone } from "./tone.ts";
 
 /** The choices of the Jobs page's filter, with the states each one shows. */
 export const jobFilters = [
@@ -26,8 +27,6 @@ export type JobFilterId = (typeof jobFilters)[number]["id"];
 export function filterStates(id: string): JobState[] {
   return [...(jobFilters.find((f) => f.id === id)?.states ?? [])];
 }
-
-export type Tone = "neutral" | "info" | "success" | "warning" | "danger";
 
 const states: Record<JobState, { label: string; tone: Tone }> = {
   [JobState.UNSPECIFIED]: { label: "Unknown", tone: "neutral" },

@@ -16,9 +16,9 @@ import {
   lastError,
   offersRetry,
   prettyJson,
-  type Tone,
 } from "../../lib/jobs.ts";
 import { Card } from "../AreaShell.tsx";
+import { Badge } from "../Badge.tsx";
 import { Button, Notice, SelectField } from "../Form.tsx";
 
 const pageSize = 50;
@@ -213,21 +213,9 @@ function timeline(job: Job): string {
   }
 }
 
-const badgeStyles: Record<Tone, string> = {
-  neutral: "border-line-strong bg-canvas text-fg-muted",
-  info: "border-info bg-info-soft text-info-fg",
-  success: "border-success bg-success-soft text-success-fg",
-  warning: "border-warning bg-warning-soft text-warning-fg",
-  danger: "border-danger bg-danger-soft text-danger-fg",
-};
-
 function StateBadge({ state }: { state: JobState }) {
   const { label, tone } = describeState(state);
-  return (
-    <span className={`rounded-full border px-2 py-0.5 text-xs font-medium ${badgeStyles[tone]}`}>
-      {label}
-    </span>
-  );
+  return <Badge tone={tone}>{label}</Badge>;
 }
 
 function Detail({ term, children }: { term: string; children: ReactNode }) {

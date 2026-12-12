@@ -26,5 +26,11 @@ describe("consoleNav", () => {
       "Jobs",
       "Your account",
     ]);
+    expect(links(["nodes.read", "staff.read"])).toEqual([
+      "Overview",
+      "Servers",
+      "Staff and roles",
+      "Your account",
+    ]);
   });
 });

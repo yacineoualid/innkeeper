@@ -19,6 +19,7 @@ import { Route as ConsoleIndexRouteImport } from './routes/console/index'
 import { Route as ConsoleAccountRouteImport } from './routes/console/account'
 import { Route as ConsoleAuditRouteImport } from './routes/console/audit'
 import { Route as ConsoleJobsRouteImport } from './routes/console/jobs'
+import { Route as ConsoleServersRouteImport } from './routes/console/servers'
 import { Route as ConsoleStaffRouteImport } from './routes/console/staff'
 import { Route as PanelIndexRouteImport } from './routes/panel/index'
 import { Route as StoreIndexRouteImport } from './routes/store/index'
@@ -73,6 +74,11 @@ const ConsoleJobsRoute = ConsoleJobsRouteImport.update({
   path: '/jobs',
   getParentRoute: () => ConsoleRouteRoute,
 } as any)
+const ConsoleServersRoute = ConsoleServersRouteImport.update({
+  id: '/servers',
+  path: '/servers',
+  getParentRoute: () => ConsoleRouteRoute,
+} as any)
 const ConsoleStaffRoute = ConsoleStaffRouteImport.update({
   id: '/staff',
   path: '/staff',
@@ -99,6 +105,7 @@ export interface FileRoutesByFullPath {
   '/console/account': typeof ConsoleAccountRoute
   '/console/audit': typeof ConsoleAuditRoute
   '/console/jobs': typeof ConsoleJobsRoute
+  '/console/servers': typeof ConsoleServersRoute
   '/console/staff': typeof ConsoleStaffRoute
   '/console/': typeof ConsoleIndexRoute
   '/panel/': typeof PanelIndexRoute
@@ -113,6 +120,7 @@ export interface FileRoutesByTo {
   '/console/account': typeof ConsoleAccountRoute
   '/console/audit': typeof ConsoleAuditRoute
   '/console/jobs': typeof ConsoleJobsRoute
+  '/console/servers': typeof ConsoleServersRoute
   '/console/staff': typeof ConsoleStaffRoute
   '/console': typeof ConsoleIndexRoute
   '/panel': typeof PanelIndexRoute
@@ -129,6 +137,7 @@ export interface FileRoutesById {
   '/console/account': typeof ConsoleAccountRoute
   '/console/audit': typeof ConsoleAuditRoute
   '/console/jobs': typeof ConsoleJobsRoute
+  '/console/servers': typeof ConsoleServersRoute
   '/console/staff': typeof ConsoleStaffRoute
   '/console/': typeof ConsoleIndexRoute
   '/panel/': typeof PanelIndexRoute
@@ -146,6 +155,7 @@ export interface FileRouteTypes {
     | '/console/account'
     | '/console/audit'
     | '/console/jobs'
+    | '/console/servers'
     | '/console/staff'
     | '/console/'
     | '/panel/'
@@ -160,6 +170,7 @@ export interface FileRouteTypes {
     | '/console/account'
     | '/console/audit'
     | '/console/jobs'
+    | '/console/servers'
     | '/console/staff'
     | '/console'
     | '/panel'
@@ -175,6 +186,7 @@ export interface FileRouteTypes {
     | '/console/account'
     | '/console/audit'
     | '/console/jobs'
+    | '/console/servers'
     | '/console/staff'
     | '/console/'
     | '/panel/'
@@ -264,6 +276,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConsoleJobsRouteImport
       parentRoute: typeof ConsoleRouteRoute
     }
+    '/console/servers': {
+      id: '/console/servers'
+      path: '/servers'
+      fullPath: '/console/servers'
+      preLoaderRoute: typeof ConsoleServersRouteImport
+      parentRoute: typeof ConsoleRouteRoute
+    }
     '/console/staff': {
       id: '/console/staff'
       path: '/staff'
@@ -292,6 +311,7 @@ interface ConsoleRouteRouteChildren {
   ConsoleAccountRoute: typeof ConsoleAccountRoute
   ConsoleAuditRoute: typeof ConsoleAuditRoute
   ConsoleJobsRoute: typeof ConsoleJobsRoute
+  ConsoleServersRoute: typeof ConsoleServersRoute
   ConsoleStaffRoute: typeof ConsoleStaffRoute
   ConsoleIndexRoute: typeof ConsoleIndexRoute
 }
@@ -300,6 +320,7 @@ const ConsoleRouteRouteChildren: ConsoleRouteRouteChildren = {
   ConsoleAccountRoute: ConsoleAccountRoute,
   ConsoleAuditRoute: ConsoleAuditRoute,
   ConsoleJobsRoute: ConsoleJobsRoute,
+  ConsoleServersRoute: ConsoleServersRoute,
   ConsoleStaffRoute: ConsoleStaffRoute,
   ConsoleIndexRoute: ConsoleIndexRoute,
 }
