@@ -174,7 +174,10 @@ func parseKeyPair(b []byte) (*ecdsa.PrivateKey, *x509.Certificate, error) {
 
 // writeFileAtomic replaces path with data, readable only by the owner: a
 // crash leaves the old file or the new one, never a mix.
-func writeFileAtomic(path string, data []byte) error {
+func writeFileAtomic(path string, data []byte) error { return writeFileMode(path, data, 0o600) }
+
+// writeFileMode replaces path with data atomically, with the given mode.
+func writeFileMode(path string, data []byte, mode os.FileMode) error {
 	dir := filepath.Dir(path)
 	f, err := os.CreateTemp(dir, "."+filepath.Base(path)+".*")
 	if err != nil {
@@ -182,7 +185,7 @@ func writeFileAtomic(path string, data []byte) error {
 	}
 	tmp := f.Name()
 	defer func() { _ = os.Remove(tmp) }() // a no-op after the rename
-	err = f.Chmod(0o600)
+	err = f.Chmod(mode)
 	if err == nil {
 		_, err = f.Write(data)
 	}
