@@ -49,6 +49,14 @@ Last updated: 2026-12-12.
   - Console **Servers** page: status, roles, system, failed checks; add a server, open tokens, remove with confirmation. Checked in Chromium with a real agent, in both themes and on a phone-sized screen.
   - `make dev-agent-join` and `make dev-agent` run a local agent. Admin guide: `docs/admin/servers.md`; threat note: `docs/security/threat-note-nodes.md`.
 - Rate limits, jobs, servers and Go 1.27.5 merged into `main` (PR #3).
+- Desired state and hosting accounts (ADR-0013, **proposed**, waiting for the owner):
+  - Desired state on the agent stream: one row per object per server (`node_objects`), a generation per object and a revision per server raised under the server's row lock. The stream catches an agent up when it connects (by changes, or a full replacement when it is too far behind), sends changes when woken or at each heartbeat, in batches of 100, and keeps tombstones until the server reports the object deleted.
+  - The agent caches its desired state in `desired.json`, acks each revision once saved, reconciles one object at a time, every 10 minutes to repair drift, and retries a failure after a minute. It reports each object's state.
+  - The first reconciler, for hosting accounts: group and user with a fixed ID (100000–199999, never reused) through the shadow tools, home `/home/<name>` (0750), shell `nologin`, and limits in a systemd drop-in for `user-<uid>.slice` (CPU, memory, no swap, processes) followed by `daemon-reload`. It never takes over a user, group or ID it did not make.
+  - The first event, `hosting.account_changed`, delivered to the `hosting-sync` job, which writes the account to its server's desired state.
+  - `innkeeper.hosting.v1.HostingService`; new permissions `hosting.read` (every role) and `hosting.manage` (owner, system administrator); removal needs step-up. Changes are audited.
+  - Console **Hosting accounts** page: list with server, limits and state; create (automatic or chosen web server, default limits), change limits, remove with a warning. Checked in Chromium against real binaries with a root agent: users, groups, homes and drop-ins were created, changed and deleted from the UI, in both themes and on a phone-sized screen. An end-to-end Go test runs the console, the job runner and a real agent together.
+  - Admin guide: `docs/admin/hosting-accounts.md`; threat note: `docs/security/threat-note-accounts.md`.
 
 ## Next (P0)
 
@@ -57,11 +65,12 @@ Last updated: 2026-12-12.
    - edge routing with request holding and on-demand TLS (ADR-0006);
    - `cpmove` archive parser against real cPanel backups;
    - race-free static file serving.
-2. **Agent, desired state**: desired-state revisions on the stream, status reports, and the first reconciler (Linux user and cgroup slice, which needs the isolation spike). It will publish the first events and run its work as jobs. Enrollment and the stream are done (above).
-3. **Installer and setup wizard** skeleton: all questions asked, profile stored.
-4. **Design system**: core components and prototypes of the wizard, Customer panel home and checkout.
 
-P0 exit: on fresh Ubuntu 24.04 and AlmaLinux 9 servers, install, finish the wizard, sign in with a passkey and create a resource-limited Linux user from the UI.
+   The account isolation spike also checks the hosting-account reconciler on both systems: the slice drop-ins, whether `daemon-reload` applies new limits to processes already running, and `useradd` with SELinux labels on AlmaLinux.
+2. **Installer and setup wizard** skeleton: all questions asked, profile stored.
+3. **Design system**: core components and prototypes of the wizard, Customer panel home and checkout.
+
+P0 exit: on fresh Ubuntu 24.04 and AlmaLinux 9 servers, install, finish the wizard, sign in with a passkey and create a resource-limited Linux user from the UI. Creating the user from the UI works (checked in a container without systemd); what is left is the installer, the wizard and the check on real servers.
 
 ## Known limitations
 
@@ -74,13 +83,22 @@ P0 exit: on fresh Ubuntu 24.04 and AlmaLinux 9 servers, install, finish the wiza
 - Passkey autofill (conditional mediation) is not used yet: sign-in is a button.
 - Jobs need PostgreSQL `LISTEN`/`NOTIFY`, so a pooler in front of the database must not use transaction pooling (ADR-0011). Without notifications River falls back to polling.
 - The Jobs page refreshes on request, not live.
-- Server roles are recorded but nothing acts on them yet.
+- Only the web role is used (to place hosting accounts); the other server roles are recorded but nothing acts on them yet.
+- Hosting accounts:
+  - Removing an account deletes its home directory with no backup: backups come later.
+  - Their limits are applied only where systemd runs; elsewhere they show as Degraded (`NoSystemd`). Whether a reload applies new limits to processes already running is checked by the isolation spike.
+  - Accounts cannot log in yet (shell `nologin`), and the rest of the isolation model (cage, quotas, SELinux) waits for the spike (ADR-0005).
+  - Removing a server leaves its accounts' users and files on it.
+  - A refused creation can use up a user ID, so IDs have gaps.
+  - The page refreshes on a timer (3 seconds while a change is on its way), not live.
 - There is no certificate revocation list: removing a server is the way to cut it off. A stolen server key also stops working at the second renewal after the theft. The CA has no rotation procedure yet (threat note, known gaps).
 - The key-encryption key is a plain file; a TPM or an external KMS comes later.
 - On a phone-sized screen the console header is wider than the screen ("Sign out" is cut off). Not specific to any page.
 - govulncheck reports GO-2026-5932 in `golang.org/x/crypto` v0.58.0 (required through go-webauthn). Innkeeper does not call the affected code, and the fix is not in a tagged release yet. Upgrade when it is.
 
 ## Open questions for the owner
+
+- Accept ADR-0013 (desired-state sync and hosting accounts), or ask for changes.
 
 - How a fresh server without its own host name gets one for passkeys (ADR-0009, open question: own host name, sslip.io fallback, or TOTP for the first sign-in). The edge spike will show how well the sslip.io fallback works.
 - Project domain and the contact address for security reports (see `SECURITY.md`): the owner will give them later.

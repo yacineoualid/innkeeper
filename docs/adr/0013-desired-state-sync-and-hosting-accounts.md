@@ -59,12 +59,12 @@ This ADR fixes how desired state is stored per node, how it reaches the agent, h
      - creates the group and the user with `groupadd` and `useradd`, with fixed IDs, and fixes drift with `usermod`. The shadow tools handle locking, the shadow files and SELinux labels, which writing `/etc/passwd` directly would not;
      - never touches a user or group of that name with another ID, or an ID held by another name, and reports **failed** (`NameTaken`, `IdTaken`);
      - sets the home directory's owner and mode;
-     - writes the limits to `/etc/systemd/system/user-<uid>.slice.d/50-innkeeper.conf` and runs `systemctl daemon-reload` when the file changed (ADR-0005 §2). Without systemd (a container or a development machine), the account is **degraded** (`NoSystemd`);
+     - writes the limits to `/etc/systemd/system/user-<uid>.slice.d/50-innkeeper.conf` and runs `systemctl daemon-reload` when the file changed (ADR-0005 §2). If the reload fails, it removes the file, so the retry writes it again and reloads. Without systemd (a container or a development machine), the file is still written, but the account is **degraded** (`NoSystemd`);
      - on deletion: removes the drop-in, runs `userdel --remove` only for a user with the spec's UID, then removes the group if it is left.
    - The isolation spike checks this on Ubuntu 24.04 and AlmaLinux 9, including whether a reload applies new limits to a running slice.
 
 6. **The console**
-   - **Accounts** lists the accounts with their server, limits and state: *Waiting* (not on its server yet), *Applying*, *Ready*, *Applied in part*, *Failed* (with the server's message), *Removing* or *Server removed*.
+   - **Hosting accounts** lists the accounts with their server, limits and state: *Waiting* (not on its server yet), *Applying*, *Ready*, *Degraded* (applied in part), *Failed* (both with the server's message), *Removing* or *Server removed*.
    - Staff with `hosting.manage` can create an account, change its limits and remove it.
 
 ## Consequences

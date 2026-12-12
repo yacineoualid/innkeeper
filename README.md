@@ -31,6 +31,7 @@ Innkeeper is an open-source web hosting platform that combines what WHM, cPanel 
 | [Staff and roles](docs/admin/staff-and-roles.md) | Inviting staff, roles, passkeys and sessions, account recovery and the audit log |
 | [Background jobs](docs/admin/background-jobs.md) | Housekeeping, and seeing, retrying and cancelling background jobs |
 | [Servers](docs/admin/servers.md) | Adding servers with join tokens, their status, removing them, and backing up the key file |
+| [Hosting accounts](docs/admin/hosting-accounts.md) | Creating Linux users with CPU, memory and process limits, changing and removing them, and what each state means |
 | [Threat notes](docs/security/) | Threats and mitigations for sensitive areas, such as identity |
 | [Contributing](CONTRIBUTING.md) | Building from source, reporting issues, conventions |
 | [Brand kit](brand/README.md) | Logo files, colours, typography and usage rules |

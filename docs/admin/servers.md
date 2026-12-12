@@ -4,7 +4,7 @@ An installation is one control plane and any number of servers. Each server runs
 
 The control plane's own server is added the same way.
 
-Roles are recorded now, but nothing acts on them yet: the agent does not yet install or configure anything. That arrives in the next steps of milestone P0.
+The **web** role is used: [hosting accounts](hosting-accounts.md) are placed on web servers, and the agent creates their Linux users. Other roles are recorded, but nothing acts on them yet.
 
 ## Before you start
 
@@ -39,7 +39,7 @@ sudo innkeeperd join -
 - The agent makes a private key on the server. The key never leaves the server.
 - It connects to the agent address and checks that the control plane's certificate comes from the installation's own certificate authority. The token carries that authority's fingerprint, so a server cannot be tricked into joining another control plane.
 - The control plane uses up the token and signs a certificate for the server. The certificate is valid for 30 days and is renewed automatically after 20 days.
-- The agent keeps its key, its certificate and the authority's certificate in `/var/lib/innkeeper/agent`, readable by root only.
+- The agent keeps its key, its certificate and the authority's certificate in `/var/lib/innkeeper/agent`, readable by root only. It also keeps there what it was last asked to set up, in `desired.json`.
 
 ## The Servers page
 
@@ -67,7 +67,7 @@ Open join tokens are listed under the form, with who made them and when they exp
 
 ## Remove a server
 
-Choose **Remove** next to the server, then confirm, with your passkey if asked. The control plane refuses the server's certificate from then on and closes its connection. Nothing on the server is changed.
+Choose **Remove** next to the server, then confirm, with your passkey if asked. The control plane refuses the server's certificate from then on and closes its connection. Nothing on the server is changed: hosting accounts on it keep their Linux users and files there, and show as **Server removed** in the console.
 
 To use the server again, make a new token and run `sudo innkeeperd join --force <token>` on it. It joins as a new server.
 
