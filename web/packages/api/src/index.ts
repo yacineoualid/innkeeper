@@ -4,6 +4,7 @@ import type { Transport } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
 
 export * from "./gen/innkeeper/audit/v1/audit_pb.ts";
+export * from "./gen/innkeeper/hosting/v1/hosting_pb.ts";
 export * from "./gen/innkeeper/identity/v1/account_pb.ts";
 export * from "./gen/innkeeper/identity/v1/identity_pb.ts";
 export * from "./gen/innkeeper/identity/v1/invitation_pb.ts";

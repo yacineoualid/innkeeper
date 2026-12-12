@@ -1,0 +1,170 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { create } from "@bufbuild/protobuf";
+import { type Account, AccountState, type Limits, LimitsSchema, type Server } from "@innkeeper/api";
+import { formatBytes } from "./nodes.ts";
+import type { Tone } from "./tone.ts";
+
+const MiB = 1024n * 1024n;
+
+/** The ranges the control plane accepts for limits (ADR-0013). */
+export const limitRanges = {
+  cpuPercent: { min: 10, max: 6400 },
+  memoryMiB: { min: 128, max: 256 * 1024 },
+  processes: { min: 10, max: 10_000 },
+} as const;
+
+/** An account name: 3 to 16 lowercase letters and digits, starting with a letter. */
+export const namePattern = /^[a-z][a-z0-9]{2,15}$/;
+
+/** Why name cannot be an account name, or undefined if it can. Reserved names are checked by the control plane. */
+export function checkName(name: string): string | undefined {
+  if (name === "") return "Enter a name.";
+  if (!namePattern.test(name)) {
+    return "Use 3 to 16 lowercase letters and digits, starting with a letter.";
+  }
+  return undefined;
+}
+
+const states: Record<AccountState, { label: string; tone: Tone }> = {
+  [AccountState.UNSPECIFIED]: { label: "Unknown", tone: "neutral" },
+  [AccountState.WAITING]: { label: "Waiting", tone: "neutral" },
+  [AccountState.APPLYING]: { label: "Applying", tone: "info" },
+  [AccountState.READY]: { label: "Ready", tone: "success" },
+  [AccountState.DEGRADED]: { label: "Degraded", tone: "warning" },
+  [AccountState.FAILED]: { label: "Failed", tone: "danger" },
+  [AccountState.REMOVING]: { label: "Removing", tone: "neutral" },
+  [AccountState.SERVER_REMOVED]: { label: "Server removed", tone: "warning" },
+};
+
+/** A label and a colour tone for an account's state. */
+export function describeState(state: AccountState): { label: string; tone: Tone } {
+  return states[state] ?? states[AccountState.UNSPECIFIED];
+}
+
+/** States that should change on their own within seconds. */
+const moving = new Set([AccountState.WAITING, AccountState.APPLYING, AccountState.REMOVING]);
+
+/**
+ * How often the Accounts page refreshes: every 3 seconds while a change is
+ * on its way to a server, otherwise every 15.
+ */
+export function refreshInterval(accounts: Account[]): number {
+  return accounts.some((a) => moving.has(a.state)) ? 3_000 : 15_000;
+}
+
+/** A sentence for what the account's server reported, when that matters. */
+export function stateDetail(account: Account): string | undefined {
+  switch (account.state) {
+    case AccountState.WAITING:
+      return "Innkeeper is about to send the account to its server.";
+    case AccountState.APPLYING:
+      return `Waiting for ${account.nodeName || "its server"} to apply the latest change. A server that is offline applies it when it reconnects.`;
+    case AccountState.DEGRADED:
+    case AccountState.FAILED:
+      return [
+        account.message || "The server gave no details.",
+        account.reason && `(${account.reason})`,
+      ]
+        .filter(Boolean)
+        .join(" ");
+    case AccountState.REMOVING:
+      return `${account.nodeName || "Its server"} is deleting the account.`;
+    case AccountState.SERVER_REMOVED:
+      return `${account.nodeName || "Its server"} was removed from the installation, so the account cannot change any more. Remove the account to free its name.`;
+    default:
+      return undefined;
+  }
+}
+
+/** Whether an account's server reported a problem. */
+export function hasProblem(account: Account): boolean {
+  return account.state === AccountState.DEGRADED || account.state === AccountState.FAILED;
+}
+
+/** Whether an account can still be changed or removed from the console. */
+export function canChange(account: Account): boolean {
+  return account.state !== AccountState.REMOVING;
+}
+
+/** CPU as cores, such as "1 CPU" or "1.5 CPUs". */
+export function formatCpu(percent: number): string {
+  const cores = percent / 100;
+  return `${cores.toLocaleString("en", { maximumFractionDigits: 2 })} ${cores > 1 ? "CPUs" : "CPU"}`;
+}
+
+/** Limits in one line, such as "1 CPU · 1.0 GiB memory · 100 processes". */
+export function describeLimits(limits: Limits | undefined): string {
+  if (!limits) return "";
+  return [
+    formatCpu(limits.cpuPercent),
+    `${formatBytes(limits.memoryBytes)} memory`,
+    `${limits.processes} processes`,
+  ].join(" · ");
+}
+
+/** A server in the drop-down list, such as "web-1 (online, 3 accounts)". */
+export function describeServer(server: Server): string {
+  const count = `${server.accounts} ${server.accounts === 1 ? "account" : "accounts"}`;
+  return `${server.name} (${server.online ? "online" : "offline"}, ${count})`;
+}
+
+/** Limits as the strings of a form's inputs. */
+export interface LimitsDraft {
+  cpuPercent: string;
+  memoryMiB: string;
+  processes: string;
+}
+
+/** The draft that shows limits. */
+export function draftFrom(limits: Limits | undefined): LimitsDraft {
+  if (!limits) return { cpuPercent: "", memoryMiB: "", processes: "" };
+  return {
+    cpuPercent: String(limits.cpuPercent),
+    memoryMiB: String(limits.memoryBytes / MiB),
+    processes: String(limits.processes),
+  };
+}
+
+function whole(text: string, range: { min: number; max: number }): number | undefined {
+  const value = Number(text.trim());
+  if (text.trim() === "" || !Number.isInteger(value) || value < range.min || value > range.max) {
+    return undefined;
+  }
+  return value;
+}
+
+/** The limits a draft gives, or why it gives none. */
+export function limitsFrom(draft: LimitsDraft): { limits: Limits } | { error: string } {
+  const r = limitRanges;
+  const cpuPercent = whole(draft.cpuPercent, r.cpuPercent);
+  if (cpuPercent === undefined) {
+    return {
+      error: `CPU must be a whole number from ${r.cpuPercent.min} to ${r.cpuPercent.max} percent.`,
+    };
+  }
+  const memoryMiB = whole(draft.memoryMiB, r.memoryMiB);
+  if (memoryMiB === undefined) {
+    return {
+      error: `Memory must be a whole number from ${r.memoryMiB.min} to ${r.memoryMiB.max} MiB.`,
+    };
+  }
+  const processes = whole(draft.processes, r.processes);
+  if (processes === undefined) {
+    return {
+      error: `Processes must be a whole number from ${r.processes.min} to ${r.processes.max}.`,
+    };
+  }
+  return {
+    limits: create(LimitsSchema, { cpuPercent, memoryBytes: BigInt(memoryMiB) * MiB, processes }),
+  };
+}
+
+/** Whether two sets of limits are the same. */
+export function sameLimits(a: Limits | undefined, b: Limits | undefined): boolean {
+  return (
+    a?.cpuPercent === b?.cpuPercent &&
+    a?.memoryBytes === b?.memoryBytes &&
+    a?.processes === b?.processes
+  );
+}

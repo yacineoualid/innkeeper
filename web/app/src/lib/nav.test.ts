@@ -32,5 +32,11 @@ describe("consoleNav", () => {
       "Staff and roles",
       "Your account",
     ]);
+    expect(links(["nodes.read", "hosting.read"])).toEqual([
+      "Overview",
+      "Servers",
+      "Hosting accounts",
+      "Your account",
+    ]);
   });
 });

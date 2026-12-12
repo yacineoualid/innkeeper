@@ -10,7 +10,9 @@ export function consoleNav(me: GetCurrentUserResponse | undefined): NavItem[] {
     { label: "Overview", to: "/console" },
     ...(can(me, Permission.NodesRead) ? [{ label: "Servers", to: "/console/servers" }] : []),
     { label: "Sites and apps", milestone: "P1" },
-    { label: "Hosting accounts", milestone: "P2" },
+    ...(can(me, Permission.HostingRead)
+      ? [{ label: "Hosting accounts", to: "/console/accounts" }]
+      : []),
     { label: "Customers and billing", milestone: "P3" },
     { label: "Support", milestone: "P3" },
     ...(can(me, Permission.StaffRead) ? [{ label: "Staff and roles", to: "/console/staff" }] : []),

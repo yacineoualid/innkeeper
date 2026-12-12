@@ -26,6 +26,9 @@ const actions: Record<string, string> = {
   "nodes.join_token_cancelled": "Server join token cancelled",
   "nodes.node_enrolled": "Server joined",
   "nodes.node_removed": "Server removed",
+  "hosting.account_created": "Hosting account created",
+  "hosting.account_updated": "Hosting account limits changed",
+  "hosting.account_removed": "Hosting account removed",
 };
 
 /** A sentence for an audit action, or the action itself if it is unknown. */

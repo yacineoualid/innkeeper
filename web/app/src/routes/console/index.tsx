@@ -24,8 +24,9 @@ function Overview() {
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Get started">
           <p className="text-fg-muted">
-            Adding servers arrives later in milestone P0, sites and apps in P1, and hosting accounts
-            in P2. For now, this console shows the control plane it is connected to.
+            Add a web server on the Servers page, then create hosting accounts on it: each is a
+            Linux user with limits on CPU, memory and processes. Sites and apps arrive in milestone
+            P1.
           </p>
         </Card>
         <Card title="Control plane">
