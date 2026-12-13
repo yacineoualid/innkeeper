@@ -10,11 +10,18 @@
 # Run it again to upgrade: the data is kept. "bash install.sh --help" lists
 # the options. Everything the package managers print goes to
 # /var/log/innkeeper-install.log.
+#
+# Packages are checked against the release's SHA256SUMS, and SHA256SUMS
+# against its signature when cosign 3 or later is installed (ADR-0015).
 
 set -euo pipefail
 umask 022
 
 readonly REPO="yacineoualid/innkeeper"
+# Who signs releases (ADR-0015): this repository's release workflow, through
+# GitHub's OIDC issuer.
+readonly RELEASE_WORKFLOW="https://github.com/$REPO/.github/workflows/release.yml"
+readonly RELEASE_ISSUER=https://token.actions.githubusercontent.com
 readonly ENV_FILE=/etc/innkeeper/core.env
 readonly TLS_DIR=/etc/innkeeper/tls
 readonly AGENT_DIR=/var/lib/innkeeper/agent
@@ -56,7 +63,8 @@ Secondary server:
 
 Both:
   --from DIR             Install the deb or rpm packages in DIR instead of
-                         downloading them from the latest GitHub release
+                         downloading them from the latest GitHub release;
+                         checked against DIR/SHA256SUMS when it is there
   --version VERSION      Download this release, such as v0.1.0
   --unsupported-os       Go on with an operating system other than Ubuntu
                          24.04 or AlmaLinux 9
@@ -632,7 +640,8 @@ install_postgres() {
 }
 
 # fetch_packages NAME... sets packages to the files of the named packages,
-# from --from or from the GitHub release, checked against its SHA256SUMS.
+# from --from or from the GitHub release, checked against its SHA256SUMS and
+# its signature (ADR-0015).
 packages=()
 fetch_packages() {
 	local name patterns=() pattern
@@ -657,6 +666,12 @@ fetch_packages() {
 			*) die "--from: several packages like $pattern in $from_dir; keep one" ;;
 			esac
 		done
+		if [[ -f $from_dir/SHA256SUMS ]]; then
+			verify_signature "$from_dir"
+			check_sums "$from_dir" "${packages[@]##*/}"
+		else
+			say "$from_dir has no SHA256SUMS, so the packages were not checked."
+		fi
 		return
 	fi
 
@@ -669,7 +684,8 @@ fetch_packages() {
 	chmod 0755 "$work_dir" # apt reads local packages as its own user
 	say "Downloading from $base"
 	run curl -fsSL --proto '=https' --tlsv1.2 --retry 3 -o "$work_dir/SHA256SUMS" "$base/SHA256SUMS"
-	local sum file chosen=""
+	verify_signature "$work_dir" "$base"
+	local sum file names=()
 	for pattern in "${patterns[@]}"; do
 		file=""
 		while read -r sum name; do
@@ -677,17 +693,70 @@ fetch_packages() {
 			# shellcheck disable=SC2053 # the pattern is meant to match
 			if [[ $name == $pattern && $name != */* && $sum =~ ^[0-9a-f]{64}$ ]]; then
 				file=$name
-				chosen+="$sum  $name"$'\n'
 				break
 			fi
 		done <"$work_dir/SHA256SUMS"
 		[[ -n $file ]] || die "the release has no package like $pattern"
 		run curl -fsSL --proto '=https' --tlsv1.2 --retry 3 -o "$work_dir/$file" "$base/$file"
 		packages+=("$work_dir/$file")
+		names+=("$file")
 	done
-	printf '%s' "$chosen" >"$work_dir/chosen.sums"
-	(cd "$work_dir" && sha256sum --quiet -c chosen.sums) >>"$LOG_FILE" 2>&1 ||
-		die "the downloaded packages do not match the release's SHA256SUMS; nothing was installed"
+	check_sums "$work_dir" "${names[@]}"
+}
+
+# verify_signature DIR [URL] checks DIR/SHA256SUMS against its Sigstore
+# bundle, downloaded from URL or found in DIR, when cosign 3 or later is
+# installed. The bundle must show that the release workflow of this
+# repository signed it, at the tag given with --version or at any release
+# tag. A missing bundle is fine only for files given with --from.
+verify_signature() {
+	local dir=$1 base=${2:-} major bundle
+	if ! command -v cosign >/dev/null 2>&1; then
+		say "cosign is not installed, so the signature of SHA256SUMS was not checked:"
+		say "the checksums show that the packages are complete, not who built them."
+		return 0
+	fi
+	major=$(cosign version 2>/dev/null | sed -n 's/^GitVersion: *v\{0,1\}\([0-9][0-9]*\)\..*/\1/p' | head -n 1)
+	if [[ -z $major ]] || ((major < 3)); then
+		say "Checking the signature of SHA256SUMS needs cosign 3 or later; this one is older, so it was not checked."
+		return 0
+	fi
+	bundle=$dir/SHA256SUMS.sigstore.json
+	if [[ -n $base ]]; then
+		curl -fsSL --proto '=https' --tlsv1.2 --retry 3 -o "$bundle" "$base/SHA256SUMS.sigstore.json" 2>>"$LOG_FILE" ||
+			die "the release has no signature (SHA256SUMS.sigstore.json); nothing was installed"
+	elif [[ ! -f $bundle ]]; then
+		say "$dir has no SHA256SUMS.sigstore.json, so the signature was not checked."
+		return 0
+	fi
+	local identity=(--certificate-identity-regexp "^${RELEASE_WORKFLOW//./\\.}@refs/tags/v[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?\$")
+	if [[ -n $release ]]; then identity=(--certificate-identity "$RELEASE_WORKFLOW@refs/tags/$release"); fi
+	printf '+ cosign verify-blob %s/SHA256SUMS %s\n' "$dir" "${identity[*]}" >>"$LOG_FILE"
+	cosign verify-blob "$dir/SHA256SUMS" --bundle "$bundle" "${identity[@]}" \
+		--certificate-oidc-issuer "$RELEASE_ISSUER" >>"$LOG_FILE" 2>&1 ||
+		die "the signature of SHA256SUMS is not from Innkeeper's release workflow; nothing was installed (details in $LOG_FILE)"
+	say "Checked the signature: Innkeeper's release workflow signed SHA256SUMS."
+}
+
+# check_sums DIR NAME... checks the named files in DIR against DIR/SHA256SUMS.
+check_sums() {
+	local dir=$1 sums name sum listed found
+	shift
+	sums=$(mktemp)
+	temporary+=("$sums")
+	for name in "$@"; do
+		found=""
+		while read -r sum listed; do
+			if [[ ${listed#\*} == "$name" && $sum =~ ^[0-9a-f]{64}$ ]]; then
+				found=$sum
+				break
+			fi
+		done <"$dir/SHA256SUMS"
+		[[ -n $found ]] || die "SHA256SUMS lists no $name; nothing was installed"
+		printf '%s  %s\n' "$found" "$name" >>"$sums"
+	done
+	(cd "$dir" && sha256sum --quiet -c "$sums") >>"$LOG_FILE" 2>&1 ||
+		die "the packages do not match SHA256SUMS; nothing was installed"
 	say "Checked the packages against SHA256SUMS."
 }
 

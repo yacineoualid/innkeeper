@@ -393,3 +393,151 @@ func TestArguments(t *testing.T) {
 		t.Errorf("--public-url http://localhost:8443/ = %d %q", code, out)
 	}
 }
+
+// harness runs one of the installer's package checks (ADR-0015) in bash: it
+// defines the helpers they use and loads verify_signature and check_sums from
+// install.sh. PATH holds only the fake commands and the tools the checks use,
+// so a cosign or curl installed on the machine stays out. It returns the exit
+// code, the output and the arguments the fake cosign got.
+func harness(t *testing.T, commands map[string]string, release string, call ...string) (int, string, string) {
+	t.Helper()
+	bash, err := exec.LookPath("bash")
+	if err != nil {
+		t.Skip("bash is not installed")
+	}
+	bin := t.TempDir()
+	for _, tool := range []string{"head", "mktemp", "sed", "sha256sum"} {
+		path, err := exec.LookPath(tool)
+		if err != nil {
+			t.Skipf("%s is not installed", tool)
+		}
+		if err := os.Symlink(path, filepath.Join(bin, tool)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, body := range commands {
+		if err := os.WriteFile(filepath.Join(bin, name), []byte("#!/bin/sh\n"+body+"\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	script := `set -euo pipefail
+REPO=yacineoualid/innkeeper
+RELEASE_WORKFLOW="https://github.com/$REPO/.github/workflows/release.yml"
+RELEASE_ISSUER=https://token.actions.githubusercontent.com
+LOG_FILE=/dev/null
+release=$1
+shift
+temporary=()
+say() { printf '%s\n' "$*"; }
+die() { printf 'install.sh: %s\n' "$*"; exit 1; }
+eval "$(sed -n '/^verify_signature() {/,/^}/p; /^check_sums() {/,/^}/p' install.sh)"
+"$@"
+`
+	cmd := exec.Command(bash, append([]string{"-c", script, "harness", release}, call...)...) //nolint:gosec // the test's own script
+	cmd.Env = []string{"PATH=" + bin, "ARGS=" + filepath.Join(bin, "args")}
+	out, err := cmd.CombinedOutput()
+	code := 0
+	if exitErr := (*exec.ExitError)(nil); errors.As(err, &exitErr) {
+		code = exitErr.ExitCode()
+	} else if err != nil {
+		t.Fatal(err)
+	}
+	args, _ := os.ReadFile(filepath.Join(bin, "args"))
+	return code, string(out), string(args)
+}
+
+func TestPackageChecks(t *testing.T) {
+	if _, err := exec.LookPath("sha256sum"); err != nil {
+		t.Skip("sha256sum is not installed")
+	}
+	const (
+		deb      = "innkeeper_0.1.0_amd64.deb"
+		cosign3  = `if [ "$1" = version ]; then echo "GitVersion:    v3.1.6"; exit 0; fi; printf '%s\n' "$@" >"$ARGS"`
+		cosign2  = `if [ "$1" = version ]; then echo "GitVersion:    v2.5.0"; fi`
+		badSig   = `if [ "$1" = version ]; then echo "GitVersion:    v3.1.6"; exit 0; fi; exit 1`
+		curlOK   = `while [ $# -gt 1 ]; do if [ "$1" = -o ]; then out=$2; fi; shift; done; echo '{}' >"$out"`
+		curlFail = `exit 22`
+		anyTag   = `^https://github\.com/yacineoualid/innkeeper/\.github/workflows/release\.yml@refs/tags/v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$`
+	)
+	// release makes a folder with a package, its SHA256SUMS and, if bundle,
+	// a signature bundle.
+	release := func(t *testing.T, bundle bool) string {
+		dir := t.TempDir()
+		files := map[string]string{
+			deb: "package\n",
+			// sha256sum of "package\n", after another file's line.
+			"SHA256SUMS": strings.Repeat("0", 64) + "  other.deb\n" +
+				"4e9416efcf77b84013f263e1f9008c656861298be5aabc82f458e6e47c60d9ff  " + deb + "\n",
+		}
+		if bundle {
+			files["SHA256SUMS.sigstore.json"] = "{}\n"
+		}
+		for name, body := range files {
+			if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return dir
+	}
+
+	tests := []struct {
+		name     string
+		bundle   bool
+		commands map[string]string
+		release  string
+		download bool
+		code     int
+		want     string
+		args     []string
+	}{
+		{name: "no cosign", want: "cosign is not installed"},
+		{name: "old cosign", commands: map[string]string{"cosign": cosign2}, bundle: true, want: "needs cosign 3 or later"},
+		{name: "--from without a bundle", commands: map[string]string{"cosign": cosign3}, want: "no SHA256SUMS.sigstore.json, so the signature was not checked"},
+		{
+			name: "--from with a bundle", commands: map[string]string{"cosign": cosign3}, bundle: true,
+			want: "release workflow signed SHA256SUMS",
+			args: []string{"verify-blob", "--certificate-identity-regexp\n" + anyTag + "\n", "--certificate-oidc-issuer\nhttps://token.actions.githubusercontent.com\n"},
+		},
+		{
+			name: "download of a version", commands: map[string]string{"cosign": cosign3, "curl": curlOK}, release: "v0.1.0", download: true,
+			want: "release workflow signed SHA256SUMS",
+			args: []string{"--certificate-identity\nhttps://github.com/yacineoualid/innkeeper/.github/workflows/release.yml@refs/tags/v0.1.0\n"},
+		},
+		{name: "download without a bundle", commands: map[string]string{"cosign": cosign3, "curl": curlFail}, download: true, code: 1, want: "the release has no signature"},
+		{name: "bad signature", commands: map[string]string{"cosign": badSig}, bundle: true, code: 1, want: "is not from Innkeeper's release workflow; nothing was installed"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := release(t, tt.bundle)
+			call := []string{"verify_signature", dir}
+			if tt.download {
+				call = append(call, "https://github.com/yacineoualid/innkeeper/releases/download/v0.1.0")
+			}
+			code, out, args := harness(t, tt.commands, tt.release, call...)
+			if code != tt.code || !strings.Contains(out, tt.want) {
+				t.Errorf("verify_signature = %d %q, want %d and %q", code, out, tt.code, tt.want)
+			}
+			for _, a := range tt.args {
+				if !strings.Contains(args, a) {
+					t.Errorf("cosign arguments lack %q:\n%s", a, args)
+				}
+			}
+		})
+	}
+
+	t.Run("checksums", func(t *testing.T) {
+		dir := release(t, false)
+		if code, out, _ := harness(t, nil, "", "check_sums", dir, deb); code != 0 || !strings.Contains(out, "Checked the packages") {
+			t.Errorf("check_sums = %d %q", code, out)
+		}
+		if code, out, _ := harness(t, nil, "", "check_sums", dir, "innkeeper_9.9.9_amd64.deb"); code != 1 || !strings.Contains(out, "SHA256SUMS lists no innkeeper_9.9.9_amd64.deb") {
+			t.Errorf("check_sums of an unlisted file = %d %q", code, out)
+		}
+		if err := os.WriteFile(filepath.Join(dir, deb), []byte("changed\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if code, out, _ := harness(t, nil, "", "check_sums", dir, deb); code != 1 || !strings.Contains(out, "do not match SHA256SUMS") {
+			t.Errorf("check_sums of a changed file = %d %q", code, out)
+		}
+	})
+}
