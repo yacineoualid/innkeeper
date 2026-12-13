@@ -63,6 +63,12 @@ jobs:
           done
       - name: Check licence headers
         run: scripts/check-spdx.sh
+      - name: Check shell scripts
+        # The installer's checks are tested in packaging/install; installing
+        # needs systemd and root, so it is checked on the test servers.
+        run: |
+          command -v shellcheck >/dev/null || sudo apt-get install -y shellcheck
+          shellcheck packaging/install/install.sh packaging/scripts/*.sh
 
   api:
     name: API contract
