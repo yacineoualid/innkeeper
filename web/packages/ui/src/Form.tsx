@@ -32,13 +32,15 @@ function Help({ id, hint, error }: { id: string; hint?: string; error?: string }
 
 /** A labelled text input, with an optional hint and error. */
 export function Field({
+  id: givenId,
   label,
   hint,
   error,
   className,
   ...input
 }: { label: string; hint?: string; error?: string } & ComponentProps<"input">) {
-  const id = useId();
+  const generated = useId();
+  const id = givenId ?? generated;
   return (
     <div className={cx("flex flex-col gap-1.5", className)}>
       <label htmlFor={id} className="text-sm font-medium">
@@ -58,12 +60,14 @@ export function Field({
 
 /** A labelled text area. */
 export function TextArea({
+  id: givenId,
   label,
   hint,
   error,
   ...area
 }: { label: string; hint?: string; error?: string } & ComponentProps<"textarea">) {
-  const id = useId();
+  const generated = useId();
+  const id = givenId ?? generated;
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={id} className="text-sm font-medium">
@@ -83,6 +87,7 @@ export function TextArea({
 
 /** A labelled drop-down list. */
 export function SelectField({
+  id: givenId,
   label,
   hint,
   error,
@@ -94,7 +99,8 @@ export function SelectField({
   error?: string;
   children: ReactNode;
 } & ComponentProps<"select">) {
-  const id = useId();
+  const generated = useId();
+  const id = givenId ?? generated;
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={id} className="text-sm font-medium">
@@ -114,25 +120,30 @@ export function SelectField({
   );
 }
 
-/** A labelled checkbox, with an optional line of help under the label. */
+/** A labelled checkbox, with optional lines of help and error under the label. */
 export function Checkbox({
+  id: givenId,
   label,
   hint,
+  error,
   aside,
   ...input
 }: {
   label: string;
   hint?: string;
+  error?: string;
   /** Shown at the end of the line, such as a price. */
   aside?: ReactNode;
 } & Omit<ComponentProps<"input">, "type">) {
-  const id = useId();
+  const generated = useId();
+  const id = givenId ?? generated;
   return (
     <div className="flex items-start gap-2">
       <input
         id={id}
         type="checkbox"
-        aria-describedby={hint ? `${id}-hint` : undefined}
+        aria-describedby={describedBy(id, hint, error)}
+        aria-invalid={error ? true : undefined}
         className="mt-0.5 size-4 shrink-0 accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-60"
         {...input}
       />
@@ -140,11 +151,7 @@ export function Checkbox({
         <label htmlFor={id} className="text-sm">
           {label}
         </label>
-        {hint && (
-          <p id={`${id}-hint`} className="text-xs text-fg-muted">
-            {hint}
-          </p>
-        )}
+        <Help id={id} hint={hint} error={error} />
       </div>
       {aside && <div className="shrink-0 text-sm">{aside}</div>}
     </div>
@@ -187,7 +194,7 @@ export function ChoiceGroup<T extends string | number>({
       <div
         className={cx(
           "grid gap-2",
-          layout === "grid" && "sm:grid-cols-[repeat(auto-fit,minmax(12rem,1fr))]",
+          layout === "grid" && "sm:grid-cols-[repeat(auto-fit,minmax(11rem,1fr))]",
         )}
       >
         {choices.map((c) => {

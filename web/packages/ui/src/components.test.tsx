@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { Button, PrimaryButton } from "./Button.tsx";
 import { Dialog, DialogClose } from "./Dialog.tsx";
 import { Notice } from "./Feedback.tsx";
-import { ChoiceGroup, Field, SegmentedControl, Switch } from "./Form.tsx";
+import { Checkbox, ChoiceGroup, Field, SegmentedControl, Switch } from "./Form.tsx";
 import { Meter } from "./Layout.tsx";
 import { Menu, MenuItem, MenuRadioGroup, MenuRadioItem } from "./Menu.tsx";
 
@@ -36,6 +36,22 @@ describe("Field", () => {
   it("is valid without an error", () => {
     render(<Field label="Email" />);
     expect(screen.getByLabelText("Email")).not.toHaveAttribute("aria-invalid");
+  });
+
+  it("keeps a given id, so an error summary can link to it", () => {
+    render(<Field id="email" label="Email" error="Enter an email address." />);
+    const input = screen.getByLabelText("Email");
+    expect(input).toHaveAttribute("id", "email");
+    expect(input).toHaveAccessibleDescription("Enter an email address.");
+  });
+});
+
+describe("Checkbox", () => {
+  it("links its error and marks itself invalid", () => {
+    render(<Checkbox label="I accept the terms" error="Accept the terms to continue." />);
+    const box = screen.getByRole("checkbox", { name: "I accept the terms" });
+    expect(box).toHaveAttribute("aria-invalid", "true");
+    expect(box).toHaveAccessibleDescription("Accept the terms to continue.");
   });
 });
 

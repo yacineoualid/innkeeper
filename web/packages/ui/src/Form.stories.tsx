@@ -58,6 +58,7 @@ export const Checkboxes: Story = {
       <Checkbox label="Daily backups" hint="Kept for 30 days." aside="€2.00/mo" defaultChecked />
       <Checkbox label="Dedicated IP address" aside="€3.00/mo" />
       <Checkbox label="Not available yet" disabled />
+      <Checkbox label="I accept the terms of service." error="Accept the terms to continue." />
     </div>
   ),
 };
