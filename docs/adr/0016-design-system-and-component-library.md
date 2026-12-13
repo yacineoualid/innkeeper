@@ -1,6 +1,6 @@
 # 0016. Design system and component library
 
-- **Status**: Proposed
+- **Status**: Accepted (2026-12-13)
 - **Date**: 2026-12-13
 
 ## Context
