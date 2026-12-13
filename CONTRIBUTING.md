@@ -38,12 +38,18 @@ make lint test
 make build-webui
 ```
 
-Without `INNKEEPER_TEST_DATABASE_URL`, the database tests are skipped (in CI they fail instead).
+Without `INNKEEPER_TEST_DATABASE_URL`, the database tests are skipped (in CI they fail instead). `make lint` also checks the shell scripts when [ShellCheck](https://www.shellcheck.net/) is installed; CI always does.
+
+`make package` builds the deb and rpm packages into `dist/`, for the architecture in `ARCH` (`amd64` or `arm64`; by default, the build machine's). To try them on a server, copy them with `packaging/install/install.sh` and run the installer with `--from`; see [Installation](docs/admin/installation.md).
+
+Builds are reproducible: their times come from the last commit, so building a commit twice gives the same packages. `make release-files` builds every file of a release into `dist/release/`, as the release workflow does but unsigned; it needs `make tools-sbom` for the SBOM. [Releases](docs/releases.md) describes the whole process.
 
 The binaries are in `dist/linux_<arch>/`. To run the control plane and the web app with hot reload, use `make dev-core` in one terminal and `make dev-web` in another. On the first run, open the setup link that `make dev-core` logs (or get a new one with `make dev-setup-url`) to create your local administrator with a passkey. After that, open http://localhost:5173.
 
-To try a server agent against your local control plane, run `make dev-agent-join` once (it makes a join token and joins an agent whose state lives in `.dev/agent`), then `make dev-agent`. The server appears under **Servers** in the console. `make dev-core` keeps its key-encryption key in `.dev/core/kek`: if you delete it, also reset the dev database, because the internal CA in it cannot be opened without that key.
+For screens, `make storybook` serves the component catalogue on http://127.0.0.1:6006. New shared components go in `web/packages/ui`, each with stories, which the tests check with axe. The [design system guide](docs/design-system.md) has the rules and the definition of done for screens.
+
+To try a server agent against your local control plane, run `make dev-agent-join` once (it makes a join token and joins an agent whose state lives in `.dev/agent`), then `make dev-agent`. The server appears under **Servers** in the console. Hosting accounts you create then go to this agent: run as yourself, it reports them **Failed** (`NotRoot`) and changes nothing; run as root (`sudo -E make dev-agent`), it creates real Linux users and files under `/home` and `/etc/systemd/system`, so do that only on a throwaway machine. `make dev-core` keeps its key-encryption key in `.dev/core/kek`: if you delete it, also reset the dev database, because the internal CA in it cannot be opened without that key.
 
 ## Conventions
 
-The conventions for code, API contracts, design tokens, documentation and commit messages are in [CLAUDE.md](CLAUDE.md#conventions). In short: SPDX licence headers on every file, generated code committed and never edited by hand, Conventional Commits, and tests and docs as part of every change.
+The conventions for code, API contracts, design tokens, documentation and commit messages are in [CLAUDE.md](CLAUDE.md#conventions). In short: SPDX licence headers on every file, generated code committed and never edited by hand, Conventional Commits, and tests and docs as part of every change. Commit subjects become the release notes, so write them for the people who read those.

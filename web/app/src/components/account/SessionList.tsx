@@ -3,12 +3,11 @@
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
 import { AccountService, type Session } from "@innkeeper/api";
+import { Button, Card, Notice } from "@innkeeper/ui";
 import { Monitor } from "lucide-react";
 import { useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { describeUserAgent, formatTime } from "../../lib/format.ts";
-import { Card } from "../AreaShell.tsx";
-import { Button, Notice } from "../Form.tsx";
 
 /** The signed-in user's sessions, with remote sign-out. */
 export function SessionList() {
@@ -62,7 +61,7 @@ export function SessionList() {
                   <p className="font-medium">
                     {describeUserAgent(s.userAgent)}
                     {s.current && (
-                      <span className="ml-2 rounded-full bg-success-soft px-2 py-0.5 text-xs font-medium text-success-fg">
+                      <span className="ms-2 rounded-full bg-success-soft px-2 py-0.5 text-xs font-medium text-success-fg">
                         This browser
                       </span>
                     )}

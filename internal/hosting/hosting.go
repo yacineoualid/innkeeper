@@ -1,0 +1,306 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+// Package hosting manages hosting accounts: Linux users with resource
+// limits on web servers (ADR-0013). The console's HostingService writes an
+// account and an event; a job then places the account's spec in its
+// server's desired state, and the server reports back on its stream.
+package hosting
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"log/slog"
+	"slices"
+	"strconv"
+	"time"
+
+	"connectrpc.com/connect/v2"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
+	hostingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1"
+	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1/hostingv1connect"
+	"github.com/yacineoualid/innkeeper/internal/hosting/account"
+	"github.com/yacineoualid/innkeeper/internal/jobs"
+	"github.com/yacineoualid/innkeeper/internal/nodes"
+	"github.com/yacineoualid/innkeeper/internal/store"
+	"github.com/yacineoualid/innkeeper/internal/store/db"
+)
+
+// EventAccountChanged is published when an account is created, changed or
+// removed. Its subject is the account's ID.
+const EventAccountChanged = "hosting.account_changed"
+
+// Publisher adds events to a transaction; *jobs.Runner is one.
+type Publisher interface {
+	Publish(ctx context.Context, tx pgx.Tx, e jobs.Event) error
+}
+
+// Config configures the service.
+type Config struct {
+	// Now is the clock; nil means time.Now.
+	Now func() time.Time
+}
+
+// Service manages hosting accounts.
+type Service struct {
+	store  *store.Store
+	nodes  *nodes.Service
+	events Publisher
+	cfg    Config
+	log    *slog.Logger
+}
+
+// New returns the service. It tells nodeSvc to delete an account once its
+// server confirms the removal. Add Subscribers to the job runner before it
+// starts.
+func New(st *store.Store, nodeSvc *nodes.Service, events Publisher, cfg Config, log *slog.Logger) *Service {
+	if cfg.Now == nil {
+		cfg.Now = time.Now
+	}
+	s := &Service{store: st, nodes: nodeSvc, events: events, cfg: cfg, log: log}
+	nodeSvc.OnDeleted(nodes.KindAccount, s.accountDeleted)
+	return s
+}
+
+// Register adds innkeeper.hosting.v1.HostingService to the web API server.
+// The interceptor in package auth checks hosting.read, hosting.manage and
+// step-up before every call.
+func (s *Service) Register(server *connect.Server) {
+	hostingv1connect.RegisterHostingServiceHandler(server, handler{s})
+}
+
+// Subscribers returns the job that places changed accounts on their
+// servers.
+func (s *Service) Subscribers() []jobs.Subscriber {
+	return []jobs.Subscriber{{Name: "hosting-sync", Types: []string{EventAccountChanged}, Handle: s.syncAccount}}
+}
+
+// syncAccount writes an account's spec into its server's desired state, or
+// a tombstone once it is removed, and wakes the server's stream. It reads
+// the account as it is now, under the server's lock, so a repeated or late
+// event changes nothing (ADR-0013).
+func (s *Service) syncAccount(ctx context.Context, e jobs.Event) error {
+	id, ok := parseID(e.Subject)
+	if !ok {
+		s.log.WarnContext(ctx, "ignored an account event without an account ID", "subject", e.Subject)
+		return nil
+	}
+	a, err := s.store.Queries().GetHostingAccount(ctx, id)
+	if store.IsNotFound(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	changed := false
+	err = s.store.Tx(ctx, func(q *db.Queries) error {
+		removed, err := nodes.LockNode(ctx, q, a.NodeID)
+		if err != nil {
+			return err
+		}
+		if a, err = q.GetHostingAccount(ctx, id); err != nil || a.DeletedAt != nil {
+			return err
+		}
+		if a.RemovedAt != nil {
+			placed, err := nodes.Placed(ctx, q, a.NodeID, nodes.KindAccount, a.ID)
+			if err != nil {
+				return err
+			}
+			if removed || !placed {
+				// Nothing on a server to remove.
+				_, err := q.MarkHostingAccountDeleted(ctx, db.MarkHostingAccountDeletedParams{ID: a.ID, Now: s.cfg.Now()})
+				return err
+			}
+		} else if removed {
+			// The console shows that the account's server was removed.
+			return nil
+		}
+		changed, err = nodes.Put(ctx, q, a.NodeID, nodes.Object{
+			Kind:       nodes.KindAccount,
+			ID:         a.ID,
+			Generation: a.Generation,
+			Deleted:    a.RemovedAt != nil,
+			Spec:       accountSpec(a),
+		})
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	if changed {
+		s.nodes.Notify(a.NodeID)
+	}
+	return nil
+}
+
+func parseID(s string) (uuid.UUID, bool) {
+	id, err := uuid.Parse(s)
+	return id, err == nil
+}
+
+// accountDeleted runs when the account's server confirms that it removed
+// the account.
+func (s *Service) accountDeleted(ctx context.Context, q *db.Queries, id uuid.UUID, now time.Time) error {
+	_, err := q.MarkHostingAccountDeleted(ctx, db.MarkHostingAccountDeletedParams{ID: id, Now: now})
+	return err
+}
+
+// accountSpec is what the account's server needs.
+func accountSpec(a db.HostingAccount) *agentv1.DesiredObject {
+	return &agentv1.DesiredObject{Spec: &agentv1.DesiredObject_Account{Account: &agentv1.AccountSpec{
+		Name: a.Name,
+		Uid:  uint32(a.Uid), //nolint:gosec // from the reserved range, checked by the database sequence
+		Limits: &agentv1.AccountLimits{
+			CpuPercent:     uint32(a.CpuPercent),  //nolint:gosec // checked against the limit ranges
+			MemoryMaxBytes: uint64(a.MemoryBytes), //nolint:gosec // checked against the limit ranges
+			TasksMax:       uint32(a.Processes),   //nolint:gosec // checked against the limit ranges
+		},
+	}}}
+}
+
+// limits are an account's resource limits.
+type limits struct {
+	cpuPercent  int32
+	memoryBytes int64
+	processes   int32
+}
+
+var defaultLimits = limits{
+	cpuPercent:  account.DefaultCPUPercent,
+	memoryBytes: account.DefaultMemoryBytes,
+	processes:   account.DefaultProcesses,
+}
+
+// limitsFrom checks the limits in a request. A field left at zero takes
+// its value from base.
+func limitsFrom(m *hostingv1.Limits, base limits) (limits, error) {
+	l := base
+	if v := m.GetCpuPercent(); v != 0 {
+		if v < account.MinCPUPercent || v > account.MaxCPUPercent {
+			return l, errors.New("CPU must be between 10% and 6400% of one core")
+		}
+		l.cpuPercent = int32(v)
+	}
+	if v := m.GetMemoryBytes(); v != 0 {
+		if v < account.MinMemoryBytes || v > account.MaxMemoryBytes {
+			return l, errors.New("memory must be between 128 MiB and 256 GiB")
+		}
+		l.memoryBytes = int64(v)
+	}
+	if v := m.GetProcesses(); v != 0 {
+		if v < account.MinProcesses || v > account.MaxProcesses {
+			return l, errors.New("processes must be between 10 and 10,000")
+		}
+		l.processes = int32(v)
+	}
+	return l, nil
+}
+
+func (l limits) message() *hostingv1.Limits {
+	return &hostingv1.Limits{
+		CpuPercent:  uint32(l.cpuPercent),  //nolint:gosec // checked against the limit ranges
+		MemoryBytes: uint64(l.memoryBytes), //nolint:gosec // checked against the limit ranges
+		Processes:   uint32(l.processes),   //nolint:gosec // checked against the limit ranges
+	}
+}
+
+func (l limits) details() map[string]string {
+	return map[string]string{
+		"cpu_percent":  strconv.Itoa(int(l.cpuPercent)),
+		"memory_bytes": strconv.FormatInt(l.memoryBytes, 10),
+		"processes":    strconv.Itoa(int(l.processes)),
+	}
+}
+
+// accountState works out what the console shows for an account.
+func accountState(r db.ListHostingAccountsRow) (state hostingv1.AccountState, reason, message string) {
+	switch {
+	case r.RemovedAt != nil:
+		return hostingv1.AccountState_ACCOUNT_STATE_REMOVING, "", ""
+	case r.NodeRemovedAt != nil:
+		return hostingv1.AccountState_ACCOUNT_STATE_SERVER_REMOVED, "", ""
+	case !r.Placed:
+		return hostingv1.AccountState_ACCOUNT_STATE_WAITING, "", ""
+	case r.ObservedGeneration < r.Generation:
+		return hostingv1.AccountState_ACCOUNT_STATE_APPLYING, "", ""
+	}
+	switch r.State {
+	case "ready":
+		return hostingv1.AccountState_ACCOUNT_STATE_READY, "", ""
+	case "degraded":
+		return hostingv1.AccountState_ACCOUNT_STATE_DEGRADED, r.Reason, r.Message
+	case "failed":
+		return hostingv1.AccountState_ACCOUNT_STATE_FAILED, r.Reason, r.Message
+	default:
+		return hostingv1.AccountState_ACCOUNT_STATE_APPLYING, "", ""
+	}
+}
+
+func accountMessage(r db.ListHostingAccountsRow) *hostingv1.Account {
+	state, reason, msg := accountState(r)
+	return &hostingv1.Account{
+		Id:       r.ID.String(),
+		Name:     r.Name,
+		Uid:      uint32(r.Uid), //nolint:gosec // from the reserved range
+		Home:     account.Home(r.Name),
+		NodeId:   r.NodeID.String(),
+		NodeName: r.NodeName,
+		Limits: limits{
+			cpuPercent:  r.CpuPercent,
+			memoryBytes: r.MemoryBytes,
+			processes:   r.Processes,
+		}.message(),
+		State:     state,
+		Reason:    reason,
+		Message:   msg,
+		CreatedAt: timestamppb.New(r.CreatedAt),
+		UpdatedAt: timestamppb.New(r.UpdatedAt),
+	}
+}
+
+// server is a web server that can take new accounts.
+type server struct {
+	db.WebServersRow
+	online bool
+}
+
+// webServers returns the servers that can take new accounts, in the order
+// Innkeeper chooses them: online first, then the fewest accounts, then the
+// first to join (ADR-0013).
+func (s *Service) webServers(ctx context.Context, q *db.Queries) ([]server, error) {
+	rows, err := q.WebServers(ctx)
+	if err != nil {
+		return nil, err
+	}
+	now := s.cfg.Now()
+	out := make([]server, len(rows))
+	for i, r := range rows {
+		out[i] = server{WebServersRow: r, online: r.LastSeenAt != nil && now.Sub(*r.LastSeenAt) < nodes.OnlineWindow}
+	}
+	slices.SortStableFunc(out, func(a, b server) int {
+		if a.online != b.online {
+			if a.online {
+				return -1
+			}
+			return 1
+		}
+		if c := cmp.Compare(a.Accounts, b.Accounts); c != 0 {
+			return c
+		}
+		return a.EnrolledAt.Compare(b.EnrolledAt)
+	})
+	return out, nil
+}
+
+func (s *Service) fail(ctx context.Context, what string, err error) error {
+	var ce *connect.Error
+	if errors.As(err, &ce) {
+		return ce
+	}
+	s.log.ErrorContext(ctx, what, "error", err)
+	return connect.NewError(connect.CodeInternal, "internal error")
+}

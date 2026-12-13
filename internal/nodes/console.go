@@ -56,7 +56,7 @@ func (h consoleHandler) ListJoinTokens(ctx context.Context, _ *nodev1.ListJoinTo
 	for _, t := range rows {
 		m := &nodev1.JoinToken{
 			Id:        t.ID.String(),
-			Roles:     roleEnums(t.Roles),
+			Roles:     RoleEnums(t.Roles),
 			CreatedAt: timestamppb.New(t.CreatedAt),
 			ExpiresAt: timestamppb.New(t.ExpiresAt),
 		}
@@ -73,7 +73,7 @@ func (h consoleHandler) CreateJoinToken(ctx context.Context, req *nodev1.CreateJ
 	if !ok {
 		return nil, connect.NewError(connect.CodeUnauthenticated, "sign in to continue")
 	}
-	ids, err := roleIDsOf(req.GetRoles())
+	ids, err := RoleIDsOf(req.GetRoles())
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error())
 	}
@@ -85,7 +85,7 @@ func (h consoleHandler) CreateJoinToken(ctx context.Context, req *nodev1.CreateJ
 	return &nodev1.CreateJoinTokenResponse{
 		JoinToken: &nodev1.JoinToken{
 			Id:            row.ID.String(),
-			Roles:         roleEnums(row.Roles),
+			Roles:         RoleEnums(row.Roles),
 			CreatedAt:     timestamppb.New(row.CreatedAt),
 			ExpiresAt:     timestamppb.New(row.ExpiresAt),
 			CreatedByName: p.Name,

@@ -10,8 +10,9 @@ import {
   RouterProvider,
 } from "@tanstack/react-router";
 import { render } from "@testing-library/react";
+import axe from "axe-core";
 import type { ReactNode } from "react";
-import { vi } from "vitest";
+import { expect, vi } from "vitest";
 
 /** Renders ui inside a router and the API providers, with transport. */
 export function renderWithApi(ui: ReactNode, transport: Transport) {
@@ -71,4 +72,21 @@ export function fakeRegistration() {
       getTransports: () => ["internal"],
     },
   };
+}
+
+/**
+ * Fails if axe finds a WCAG 2.2 A or AA violation in the page. Colour
+ * contrast cannot be measured in jsdom; the tokens' tests check it.
+ */
+export async function expectAccessible(root: Element = document.body) {
+  const results = await axe.run(root, {
+    runOnly: {
+      type: "tag",
+      values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"],
+    },
+    rules: { "color-contrast": { enabled: false } },
+  });
+  expect(
+    results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`),
+  ).toEqual([]);
 }

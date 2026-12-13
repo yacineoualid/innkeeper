@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { type Job, JobState } from "@innkeeper/api";
-import type { Tone } from "./tone.ts";
+import type { Tone } from "@innkeeper/ui";
 
 /** The choices of the Jobs page's filter, with the states each one shows. */
 export const jobFilters = [

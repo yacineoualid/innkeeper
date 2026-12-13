@@ -34,6 +34,17 @@ const (
 	// SetupServiceFinishCreateFirstAdminProcedure is the procedure name of the SetupService's
 	// FinishCreateFirstAdmin RPC.
 	SetupServiceFinishCreateFirstAdminProcedure = "/innkeeper.setup.v1.SetupService/FinishCreateFirstAdmin"
+	// SetupServiceGetInstallationProcedure is the procedure name of the SetupService's GetInstallation
+	// RPC.
+	SetupServiceGetInstallationProcedure = "/innkeeper.setup.v1.SetupService/GetInstallation"
+	// SetupServiceGetSetupProcedure is the procedure name of the SetupService's GetSetup RPC.
+	SetupServiceGetSetupProcedure = "/innkeeper.setup.v1.SetupService/GetSetup"
+	// SetupServiceSaveSetupProcedure is the procedure name of the SetupService's SaveSetup RPC.
+	SetupServiceSaveSetupProcedure = "/innkeeper.setup.v1.SetupService/SaveSetup"
+	// SetupServiceCheckEmailProcedure is the procedure name of the SetupService's CheckEmail RPC.
+	SetupServiceCheckEmailProcedure = "/innkeeper.setup.v1.SetupService/CheckEmail"
+	// SetupServiceFinishSetupProcedure is the procedure name of the SetupService's FinishSetup RPC.
+	SetupServiceFinishSetupProcedure = "/innkeeper.setup.v1.SetupService/FinishSetup"
 )
 
 var (
@@ -59,6 +70,43 @@ var (
 			Procedure:  SetupServiceFinishCreateFirstAdminProcedure,
 		}
 	})
+	setupServiceGetInstallationSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_setup_v1_setup_proto.Services().ByName("SetupService").Methods().ByName("GetInstallation"),
+			Procedure:        SetupServiceGetInstallationProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	setupServiceGetSetupSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_setup_v1_setup_proto.Services().ByName("SetupService").Methods().ByName("GetSetup"),
+			Procedure:        SetupServiceGetSetupProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	setupServiceSaveSetupSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_setup_v1_setup_proto.Services().ByName("SetupService").Methods().ByName("SaveSetup"),
+			Procedure:  SetupServiceSaveSetupProcedure,
+		}
+	})
+	setupServiceCheckEmailSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_setup_v1_setup_proto.Services().ByName("SetupService").Methods().ByName("CheckEmail"),
+			Procedure:  SetupServiceCheckEmailProcedure,
+		}
+	})
+	setupServiceFinishSetupSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_setup_v1_setup_proto.Services().ByName("SetupService").Methods().ByName("FinishSetup"),
+			Procedure:  SetupServiceFinishSetupProcedure,
+		}
+	})
 )
 
 // SetupServiceClient is a client for the innkeeper.setup.v1.SetupService service.
@@ -73,6 +121,23 @@ type SetupServiceClient interface {
 	// administrator and the host organisation, uses up the setup token and
 	// signs the administrator in.
 	FinishCreateFirstAdmin(context.Context, *v1.FinishCreateFirstAdminRequest) (*v1.FinishCreateFirstAdminResponse, error)
+	// GetInstallation returns the installation's profile and the features it
+	// turns on, for every signed-in user.
+	GetInstallation(context.Context, *v1.GetInstallationRequest) (*v1.GetInstallationResponse, error)
+	// GetSetup returns the setup answers, what the control plane detected
+	// about its server, and this server's agent.
+	GetSetup(context.Context, *v1.GetSetupRequest) (*v1.GetSetupResponse, error)
+	// SaveSetup stores the answers and secrets. Once setup is finished, the
+	// purpose, hosting model and roles can no longer change
+	// (FailedPrecondition).
+	SaveSetup(context.Context, *v1.SaveSetupRequest) (*v1.SaveSetupResponse, error)
+	// CheckEmail checks whether this server can send mail: outbound port 25
+	// and reverse DNS of its public addresses.
+	CheckEmail(context.Context, *v1.CheckEmailRequest) (*v1.CheckEmailResponse, error)
+	// FinishSetup checks that the answers are complete for the profile
+	// (FailedPrecondition otherwise, and once setup is finished), applies what
+	// can be applied now and marks setup finished.
+	FinishSetup(context.Context, *v1.FinishSetupRequest) (*v1.FinishSetupResponse, error)
 }
 
 // NewSetupServiceClient constructs a client for the innkeeper.setup.v1.SetupService service.
@@ -93,6 +158,23 @@ type SetupServiceHandler interface {
 	// administrator and the host organisation, uses up the setup token and
 	// signs the administrator in.
 	FinishCreateFirstAdmin(context.Context, *v1.FinishCreateFirstAdminRequest) (*v1.FinishCreateFirstAdminResponse, error)
+	// GetInstallation returns the installation's profile and the features it
+	// turns on, for every signed-in user.
+	GetInstallation(context.Context, *v1.GetInstallationRequest) (*v1.GetInstallationResponse, error)
+	// GetSetup returns the setup answers, what the control plane detected
+	// about its server, and this server's agent.
+	GetSetup(context.Context, *v1.GetSetupRequest) (*v1.GetSetupResponse, error)
+	// SaveSetup stores the answers and secrets. Once setup is finished, the
+	// purpose, hosting model and roles can no longer change
+	// (FailedPrecondition).
+	SaveSetup(context.Context, *v1.SaveSetupRequest) (*v1.SaveSetupResponse, error)
+	// CheckEmail checks whether this server can send mail: outbound port 25
+	// and reverse DNS of its public addresses.
+	CheckEmail(context.Context, *v1.CheckEmailRequest) (*v1.CheckEmailResponse, error)
+	// FinishSetup checks that the answers are complete for the profile
+	// (FailedPrecondition otherwise, and once setup is finished), applies what
+	// can be applied now and marks setup finished.
+	FinishSetup(context.Context, *v1.FinishSetupRequest) (*v1.FinishSetupResponse, error)
 }
 
 // RegisterSetupServiceHandler registers svc as the innkeeper.setup.v1.SetupService implementation
@@ -103,6 +185,11 @@ func RegisterSetupServiceHandler(server *connect.Server, svc SetupServiceHandler
 		connect.Method{Spec: setupServiceGetSetupStateSpec(), Handler: adapter.getSetupState},
 		connect.Method{Spec: setupServiceBeginCreateFirstAdminSpec(), Handler: adapter.beginCreateFirstAdmin},
 		connect.Method{Spec: setupServiceFinishCreateFirstAdminSpec(), Handler: adapter.finishCreateFirstAdmin},
+		connect.Method{Spec: setupServiceGetInstallationSpec(), Handler: adapter.getInstallation},
+		connect.Method{Spec: setupServiceGetSetupSpec(), Handler: adapter.getSetup},
+		connect.Method{Spec: setupServiceSaveSetupSpec(), Handler: adapter.saveSetup},
+		connect.Method{Spec: setupServiceCheckEmailSpec(), Handler: adapter.checkEmail},
+		connect.Method{Spec: setupServiceFinishSetupSpec(), Handler: adapter.finishSetup},
 	)
 }
 
@@ -119,6 +206,26 @@ func (UnimplementedSetupServiceHandler) BeginCreateFirstAdmin(context.Context, *
 
 func (UnimplementedSetupServiceHandler) FinishCreateFirstAdmin(context.Context, *v1.FinishCreateFirstAdminRequest) (*v1.FinishCreateFirstAdminResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.setup.v1.SetupService.FinishCreateFirstAdmin is not implemented")
+}
+
+func (UnimplementedSetupServiceHandler) GetInstallation(context.Context, *v1.GetInstallationRequest) (*v1.GetInstallationResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.setup.v1.SetupService.GetInstallation is not implemented")
+}
+
+func (UnimplementedSetupServiceHandler) GetSetup(context.Context, *v1.GetSetupRequest) (*v1.GetSetupResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.setup.v1.SetupService.GetSetup is not implemented")
+}
+
+func (UnimplementedSetupServiceHandler) SaveSetup(context.Context, *v1.SaveSetupRequest) (*v1.SaveSetupResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.setup.v1.SetupService.SaveSetup is not implemented")
+}
+
+func (UnimplementedSetupServiceHandler) CheckEmail(context.Context, *v1.CheckEmailRequest) (*v1.CheckEmailResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.setup.v1.SetupService.CheckEmail is not implemented")
+}
+
+func (UnimplementedSetupServiceHandler) FinishSetup(context.Context, *v1.FinishSetupRequest) (*v1.FinishSetupResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.setup.v1.SetupService.FinishSetup is not implemented")
 }
 
 type setupServiceClient struct {
@@ -144,6 +251,46 @@ func (c *setupServiceClient) BeginCreateFirstAdmin(ctx context.Context, req *v1.
 func (c *setupServiceClient) FinishCreateFirstAdmin(ctx context.Context, req *v1.FinishCreateFirstAdminRequest) (*v1.FinishCreateFirstAdminResponse, error) {
 	var res v1.FinishCreateFirstAdminResponse
 	if err := c.client.CallUnary(ctx, setupServiceFinishCreateFirstAdminSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *setupServiceClient) GetInstallation(ctx context.Context, req *v1.GetInstallationRequest) (*v1.GetInstallationResponse, error) {
+	var res v1.GetInstallationResponse
+	if err := c.client.CallUnary(ctx, setupServiceGetInstallationSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *setupServiceClient) GetSetup(ctx context.Context, req *v1.GetSetupRequest) (*v1.GetSetupResponse, error) {
+	var res v1.GetSetupResponse
+	if err := c.client.CallUnary(ctx, setupServiceGetSetupSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *setupServiceClient) SaveSetup(ctx context.Context, req *v1.SaveSetupRequest) (*v1.SaveSetupResponse, error) {
+	var res v1.SaveSetupResponse
+	if err := c.client.CallUnary(ctx, setupServiceSaveSetupSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *setupServiceClient) CheckEmail(ctx context.Context, req *v1.CheckEmailRequest) (*v1.CheckEmailResponse, error) {
+	var res v1.CheckEmailResponse
+	if err := c.client.CallUnary(ctx, setupServiceCheckEmailSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *setupServiceClient) FinishSetup(ctx context.Context, req *v1.FinishSetupRequest) (*v1.FinishSetupResponse, error) {
+	var res v1.FinishSetupResponse
+	if err := c.client.CallUnary(ctx, setupServiceFinishSetupSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -181,6 +328,66 @@ func (h setupServiceHandler) finishCreateFirstAdmin(ctx context.Context, _ conne
 		return err
 	}
 	res, err := h.svc.FinishCreateFirstAdmin(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h setupServiceHandler) getInstallation(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetInstallationRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetInstallation(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h setupServiceHandler) getSetup(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetSetupRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetSetup(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h setupServiceHandler) saveSetup(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SaveSetupRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SaveSetup(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h setupServiceHandler) checkEmail(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.CheckEmailRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CheckEmail(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h setupServiceHandler) finishSetup(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.FinishSetupRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.FinishSetup(ctx, &req)
 	if err != nil {
 		return err
 	}

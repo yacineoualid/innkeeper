@@ -17,6 +17,7 @@ import (
 
 	identityv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/identity/v1"
 	setupv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/setup/v1"
+	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/setup/v1/setupv1connect"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
@@ -76,8 +77,14 @@ func (s *Service) SetupURL(token string) string {
 	return s.publicURL.String() + "/setup#token=" + token
 }
 
-// setupHandler implements innkeeper.setup.v1.SetupService.
-type setupHandler struct{ s *Service }
+// setupHandler implements innkeeper.setup.v1.SetupService: the first
+// administrator here, the rest of the wizard in Wizard.
+type setupHandler struct {
+	s *Service
+	Wizard
+}
+
+var _ setupv1connect.SetupServiceHandler = setupHandler{}
 
 func (h setupHandler) GetSetupState(ctx context.Context, _ *setupv1.GetSetupStateRequest) (*setupv1.GetSetupStateResponse, error) {
 	n, err := h.s.store.Queries().CountUsers(ctx)

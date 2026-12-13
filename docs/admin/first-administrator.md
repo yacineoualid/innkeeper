@@ -2,7 +2,7 @@
 
 Innkeeper has no passwords. Every person signs in with a **passkey**: a key kept by their phone, computer or security key, unlocked with a fingerprint, face or PIN. The first administrator creates theirs with a one-time **setup link**.
 
-This guide is for the development builds of milestone P0. The installer and setup wizard will later do the database and address steps for you.
+The [installer](installation.md) does the database and address steps for you, then prints the setup link: go to [Create your account](#4-create-your-account). Steps 1 to 3 are for installing by hand from the packages.
 
 ## Before you start
 
@@ -56,24 +56,25 @@ Keep the link private: whoever uses it first becomes the owner of the installati
 
 ## 4. Create your account
 
-1. Open the setup link.
+1. Open the setup link. The page welcomes you and asks for the language, then whether this is the main server. Choose **This is the main server**. For a server you want to add to another installation, the page explains how instead; see [Installation](installation.md#add-a-secondary-server).
 2. Enter your name and email address, then choose **Create passkey and continue**.
 3. Your browser asks where to save the passkey. Confirm with your fingerprint, face, PIN or security key.
 
-You are now signed in to the Admin console. Your account owns the host organisation, and the setup link no longer works.
+You are now signed in to the Admin console, which opens the rest of setup. Your account owns the host organisation, and the setup link no longer works.
 
 ## Signing in and out
 
 - Open the panel and choose **Sign in with a passkey**. You do not need to type your email address.
-- **Sign out** is at the top right of the Admin console.
+- **Sign out** is in the menu under your name (on a phone, your initials) at the top right of the Admin console.
 - A session ends after 12 hours without use, or 7 days after sign-in.
 
 ## Next steps
 
+- Answer the setup questions and finish setup. See [Setup and Settings](setup-and-settings.md).
 - Add a second passkey on another device under **Your account**, so losing one device does not lock you out.
 - Invite the rest of your team, and a second owner. See [Staff, roles and account security](staff-and-roles.md), which also explains how to recover an account.
 - Back up `/var/lib/innkeeper/core/kek` with your database backups. The control plane makes this key file at its first start; see [Servers](servers.md#back-up-the-key-file).
-- Add your servers, including this one, under **Servers**. See [Servers](servers.md).
+- Add your other servers under **Servers**. See [Servers](servers.md). The installer has already added this one.
 
 ## If something goes wrong
 

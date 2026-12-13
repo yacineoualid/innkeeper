@@ -1,0 +1,181 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+#
+# Publishes a release when the owner pushes a version tag such as v0.1.0
+# (ADR-0015; docs/releases.md explains the process). A manual run from
+# the Actions page is a dry run: it builds every file, then keeps them as a
+# workflow artefact instead of signing and publishing them.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  GOTOOLCHAIN: go1.27.5
+
+jobs:
+  prepare:
+    name: Prepare
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+      publish: ${{ steps.version.outputs.publish }}
+      sign: ${{ steps.version.outputs.sign }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Check the version
+        id: version
+        env:
+          EVENT: ${{ github.event_name }}
+          TAG: ${{ github.ref_name }}
+          PRIVATE: ${{ github.event.repository.private }}
+        run: |
+          if [[ $EVENT == push ]]; then
+            semver='^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$'
+            if [[ ! $TAG =~ $semver ]]; then
+              echo "::error::$TAG is not a release tag such as v0.1.0 or v0.2.0-rc.1."
+              exit 1
+            fi
+            commit=$(git rev-parse "refs/tags/$TAG^{commit}")
+            if ! git merge-base --is-ancestor "$commit" origin/main; then
+              echo "::error::$TAG points to $commit, which is not on main."
+              exit 1
+            fi
+            version=${TAG#v}
+            publish=true
+          else
+            version=$(make -s version)
+            TAG=v$version
+            publish=false
+          fi
+          prerelease=false
+          if [[ $version == *-* ]]; then prerelease=true; fi
+          # Signing a private repository's release would publish its name,
+          # tag and commit in Sigstore's public log.
+          sign=true
+          if [[ $PRIVATE == true ]]; then sign=false; fi
+          {
+            echo "tag=$TAG"
+            echo "version=$version"
+            echo "prerelease=$prerelease"
+            echo "publish=$publish"
+            echo "sign=$sign"
+          } >>"$GITHUB_OUTPUT"
+          echo "Version $version: pre-release $prerelease, publish $publish, sign $sign."
+      - name: Write the release notes
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+          SIGN: ${{ steps.version.outputs.sign }}
+        run: |
+          mkdir -p dist
+          flags=()
+          if [[ $SIGN != true ]]; then flags+=(--unsigned); fi
+          packaging/release/notes.sh "${flags[@]}" "$TAG" HEAD >dist/release-notes.md
+          cat dist/release-notes.md >>"$GITHUB_STEP_SUMMARY"
+      - name: Write the SBOM
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: make tools-sbom sbom VERSION="$VERSION"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-prepare
+          path: |
+            dist/release-notes.md
+            dist/innkeeper-*.spdx.json
+          if-no-files-found: error
+          retention-days: 7
+
+  # The same checks as a pull request, on the tagged commit. Its package jobs
+  # build the deb and rpm packages that the release publishes.
+  ci:
+    name: CI
+    needs: prepare
+    uses: ./.github/workflows/ci.yml
+    with:
+      version: ${{ needs.prepare.outputs.version }}
+
+  # The only job that can write to the repository or get an OIDC token. It
+  # does not build Innkeeper or run npm or project code: it runs only the
+  # release scripts, sha256sum, cosign (built from checksummed Go source) and gh.
+  publish:
+    name: Sign and publish
+    needs: [prepare, ci]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # create the release
+      id-token: write # sign with this workflow's identity
+      actions: read # download this run's artefacts
+    env:
+      TAG: ${{ needs.prepare.outputs.tag }}
+      VERSION: ${{ needs.prepare.outputs.version }}
+      PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
+      PUBLISH: ${{ needs.prepare.outputs.publish }}
+      SIGN: ${{ needs.prepare.outputs.publish == 'true' && needs.prepare.outputs.sign == 'true' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: env.SIGN == 'true'
+        with:
+          go-version-file: go.mod
+          # No cache in the job that signs: build cosign from checked modules.
+          cache: false
+      - name: Install cosign
+        if: env.SIGN == 'true'
+        run: make tools-sign
+      - name: Download the packages, release notes and SBOM
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --dir dist/downloads \
+            --pattern 'packages-*' --pattern release-prepare
+          find dist/downloads -type f | sort
+      - name: Gather the files and write SHA256SUMS
+        run: packaging/release/assemble.sh "$VERSION" dist/release dist/downloads/*
+      - name: Sign SHA256SUMS
+        if: env.SIGN == 'true'
+        working-directory: dist/release
+        run: |
+          "$GITHUB_WORKSPACE/.bin/cosign" sign-blob --yes --bundle SHA256SUMS.sigstore.json SHA256SUMS
+          # Check it as people will: this workflow's identity at this tag.
+          "$GITHUB_WORKSPACE/.bin/cosign" verify-blob SHA256SUMS --bundle SHA256SUMS.sigstore.json \
+            --certificate-identity "https://github.com/$GITHUB_REPOSITORY/.github/workflows/release.yml@refs/tags/$TAG" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com
+      - name: Publish the release
+        if: env.PUBLISH == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          flags=(--verify-tag --title "Innkeeper $VERSION" --notes-file dist/downloads/release-prepare/release-notes.md)
+          if [[ $PRERELEASE == true ]]; then flags+=(--prerelease); fi
+          gh release create "$TAG" "${flags[@]}" dist/release/*
+          echo "Published https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG" >>"$GITHUB_STEP_SUMMARY"
+      - name: Keep the files of the dry run
+        if: env.PUBLISH != 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-dry-run
+          path: |
+            dist/release/
+            dist/downloads/release-prepare/release-notes.md
+          if-no-files-found: error
+          retention-days: 7

@@ -2,9 +2,8 @@
 
 import { useQuery } from "@connectrpc/connect-query";
 import { TeamService } from "@innkeeper/api";
+import { Card, Notice } from "@innkeeper/ui";
 import { createFileRoute } from "@tanstack/react-router";
-import { Card } from "../../components/AreaShell.tsx";
-import { Notice } from "../../components/Form.tsx";
 import { Invitations } from "../../components/staff/Invitations.tsx";
 import { MemberList } from "../../components/staff/MemberList.tsx";
 import { errorMessage } from "../../lib/errors.ts";

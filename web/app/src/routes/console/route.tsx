@@ -1,21 +1,24 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { createFileRoute, Outlet, useNavigate } from "@tanstack/react-router";
+import { Notice } from "@innkeeper/ui";
+import { createFileRoute, Link, Outlet, useLocation, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { AreaShell } from "../../components/AreaShell.tsx";
-import { Notice } from "../../components/Form.tsx";
 import { StepUpProvider } from "../../components/StepUp.tsx";
 import { UserMenu } from "../../components/UserMenu.tsx";
 import { errorMessage, isUnauthenticated } from "../../lib/errors.ts";
 import { consoleNav } from "../../lib/nav.ts";
-import { useCurrentUser } from "../../lib/session.ts";
+import { can, Permission, useCurrentUser } from "../../lib/session.ts";
+import { useInstallation } from "../../lib/setup.ts";
 
 export const Route = createFileRoute("/console")({ component: ConsoleLayout });
 
 /** The Admin console frame. Only signed-in users see it. */
 function ConsoleLayout() {
   const { data, error, isPending } = useCurrentUser();
+  const installation = useInstallation();
   const navigate = useNavigate();
+  const path = useLocation({ select: (l) => l.pathname });
   const signedOut = isUnauthenticated(error);
 
   // Send people who are not signed in (or whose session ended) to sign-in,
@@ -46,9 +49,26 @@ function ConsoleLayout() {
     <StepUpProvider>
       <AreaShell
         area="Admin console"
-        nav={consoleNav(data)}
+        nav={consoleNav(data, installation.data)}
         account={<UserMenu user={data.user} />}
       >
+        {installation.data &&
+          !installation.data.setupFinished &&
+          path !== "/console" &&
+          path !== "/console/setup" && (
+            <div className="mb-6">
+              <Notice tone="info">
+                Setup is not finished.{" "}
+                {can(data, Permission.SettingsManage) ? (
+                  <Link to="/console/setup" className="underline underline-offset-4">
+                    Continue setup
+                  </Link>
+                ) : (
+                  "An owner or a system administrator needs to finish it."
+                )}
+              </Notice>
+            </div>
+          )}
         <Outlet />
       </AreaShell>
     </StepUpProvider>

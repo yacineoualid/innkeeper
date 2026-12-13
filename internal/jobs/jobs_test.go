@@ -245,6 +245,23 @@ func TestSubscribersAreChecked(t *testing.T) {
 			t.Errorf("%s: accepted", name)
 		}
 	}
+
+	// Subscribe checks the new subscribers against the ones already there,
+	// and keeps them when they are refused.
+	r, err := New(st, Config{Subscribers: []Subscriber{{Name: "s", Types: []string{"a"}, Handle: ok}}},
+		slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Subscribe(Subscriber{Name: "s", Types: []string{"b"}, Handle: ok}); err == nil {
+		t.Error("Subscribe accepted a second subscriber named s")
+	}
+	if err := r.Subscribe(Subscriber{Name: "t", Types: []string{"b"}, Handle: ok}); err != nil {
+		t.Errorf("Subscribe = %v", err)
+	}
+	if len(r.subscribers) != 2 {
+		t.Errorf("%d subscribers, want 2", len(r.subscribers))
+	}
 }
 
 func TestCleanup(t *testing.T) {

@@ -5,6 +5,14 @@ on:
   push:
     branches: [main]
   pull_request:
+  # The release workflow runs CI on a release tag and publishes the packages
+  # this workflow builds (ADR-0015).
+  workflow_call:
+    inputs:
+      version:
+        description: Version of the packages (git describe gives it by default)
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -63,6 +71,12 @@ jobs:
           done
       - name: Check licence headers
         run: scripts/check-spdx.sh
+      - name: Check shell scripts
+        # The installer's checks are tested in packaging/install; installing
+        # needs systemd and root, so it is checked on the test servers.
+        run: |
+          command -v shellcheck >/dev/null || sudo apt-get install -y shellcheck
+          shellcheck packaging/install/install.sh packaging/scripts/*.sh packaging/release/*.sh
 
   api:
     name: API contract
@@ -119,6 +133,8 @@ jobs:
         run: pnpm test
       - name: Build
         run: pnpm build
+      - name: Build Storybook
+        run: pnpm --filter @innkeeper/ui build-storybook
 
   package:
     name: Package (${{ matrix.arch }})
@@ -138,7 +154,14 @@ jobs:
         with:
           node-version: 22
       - name: Build deb and rpm packages
-        run: make tools-pkg web-deps package ARCH=${{ matrix.arch }}
+        env:
+          ARCH: ${{ matrix.arch }}
+          VERSION_INPUT: ${{ inputs.version }}
+        run: |
+          args=("ARCH=$ARCH")
+          if [[ -n $VERSION_INPUT ]]; then args+=("VERSION=$VERSION_INPUT"); fi
+          make tools-pkg web-deps package "${args[@]}"
+      # release.yml publishes these artefacts: keep their names.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: packages-${{ matrix.arch }}

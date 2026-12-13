@@ -8,9 +8,9 @@ It is listed for the external security audit.
 
 - **The CA's private key.** It signs every server's certificate and the agent listener's certificate. Whoever holds it can pose as any server to the control plane, and as the control plane to every agent.
 - **The key-encryption key** (`/var/lib/innkeeper/core/kek`), which seals the CA's key in the database.
-- **Join tokens.** A token lets one machine become a server of the installation. Soon servers will receive desired state, which includes customers' data and secrets.
+- **Join tokens.** A token lets one machine become a server of the installation. Servers receive desired state, which already creates Linux users and will soon include customers' data and secrets. Desired state and accounts have their own [threat note](threat-note-accounts.md).
 - **Each server's private key and certificate**, which identify it to the control plane.
-- **The agent**, which runs as root on every server and will soon change users, services and the firewall on the control plane's word.
+- **The agent**, which runs as root on every server and changes users (and later services and the firewall) on the control plane's word.
 
 ## Threats and mitigations
 

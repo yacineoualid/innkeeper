@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { Notice } from "@innkeeper/ui";
 import { createFileRoute } from "@tanstack/react-router";
 import { AuditLog } from "../../components/audit/AuditLog.tsx";
-import { Notice } from "../../components/Form.tsx";
 import { can, Permission, useCurrentUser } from "../../lib/session.ts";
 
 export const Route = createFileRoute("/console/audit")({ component: AuditPage });

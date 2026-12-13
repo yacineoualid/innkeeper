@@ -13,6 +13,7 @@ coverage.*
 # Web
 node_modules/
 web/app/dist/
+web/packages/ui/dist/
 *.tsbuildinfo
 
 # Editors and OS

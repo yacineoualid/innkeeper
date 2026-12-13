@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-12-12.
+Last updated: 2026-12-13.
 
 **Current milestone: P0 · Foundations** (plan §11.3). Nothing is installable for real use yet.
 
@@ -49,6 +49,37 @@ Last updated: 2026-12-12.
   - Console **Servers** page: status, roles, system, failed checks; add a server, open tokens, remove with confirmation. Checked in Chromium with a real agent, in both themes and on a phone-sized screen.
   - `make dev-agent-join` and `make dev-agent` run a local agent. Admin guide: `docs/admin/servers.md`; threat note: `docs/security/threat-note-nodes.md`.
 - Rate limits, jobs, servers and Go 1.27.5 merged into `main` (PR #3).
+- Desired state and hosting accounts (ADR-0013, accepted):
+  - Desired state on the agent stream: one row per object per server (`node_objects`), a generation per object and a revision per server raised under the server's row lock. The stream catches an agent up when it connects (by changes, or a full replacement when it is too far behind), sends changes when woken or at each heartbeat, in batches of 100, and keeps tombstones until the server reports the object deleted.
+  - The agent caches its desired state in `desired.json`, acks each revision once saved, reconciles one object at a time, every 10 minutes to repair drift, and retries a failure after a minute. It reports each object's state.
+  - The first reconciler, for hosting accounts: group and user with a fixed ID (100000–199999, never reused) through the shadow tools, home `/home/<name>` (0750), shell `nologin`, and limits in a systemd drop-in for `user-<uid>.slice` (CPU, memory, no swap, processes) followed by `daemon-reload`. It never takes over a user, group or ID it did not make.
+  - The first event, `hosting.account_changed`, delivered to the `hosting-sync` job, which writes the account to its server's desired state.
+  - `innkeeper.hosting.v1.HostingService`; new permissions `hosting.read` (every role) and `hosting.manage` (owner, system administrator); removal needs step-up. Changes are audited.
+  - Console **Hosting accounts** page: list with server, limits and state; create (automatic or chosen web server, default limits), change limits, remove with a warning. Checked in Chromium against real binaries with a root agent: users, groups, homes and drop-ins were created, changed and deleted from the UI, in both themes and on a phone-sized screen. An end-to-end Go test runs the console, the job runner and a real agent together.
+  - Admin guide: `docs/admin/hosting-accounts.md`; threat note: `docs/security/threat-note-accounts.md`.
+- Installer, setup wizard and profiles (ADR-0014, accepted):
+  - Setup answers stored on the installation (`answers` JSON, `profile`, `setup_finished_at`), secrets sealed with the key-encryption key in `settings_secrets`. Four profiles (personal server, personal shared, commercial single, commercial shared) turn on the features commerce, support, customers, multi-server and resellers.
+  - `innkeeper.setup.v1.SetupService`: the profile for every signed-in user; read, save (one step at a time, audited, the purpose, hosting model and roles fixed after finish), email health checks (outbound port 25, forward-confirmed reverse DNS) and finish (applies this server's roles, keeps web while it has accounts). New permissions `settings.read` (owner, system administrator, auditor) and `settings.manage` (owner, system administrator).
+  - `innkeeper-core setup-answers --file` stores answers from a strict YAML file, with secrets from their own files; `packaging/install/setup.example.yaml` documents it. `join-token --roles all` gives every role.
+  - Web: the setup link now welcomes, asks for the language and whether this is the main server, then creates the administrator. `/console/setup` asks the rest, saves each step, resumes, and ends with a review and finish. **Settings** shows the profile and answers and edits the sections that stay editable. The Overview has a Get started checklist, and the console hides billing and support when the profile does not use them.
+  - `packaging/install/install.sh`: preflight checks (`--check`), PostgreSQL with peer authentication, packages from `--from` or the release with `SHA256SUMS`, TLS settings, firewall ports, the local agent joined over loopback, `--config`, the setup link; `--join` for secondary servers; reruns upgrade. Go tests run its checks against fake system files; CI runs shellcheck.
+  - Checked end to end in a container with a stand-in for systemd: the installer with `--config` and both secrets, a rerun, a `--join` to another control plane, then in Chromium the first administrator, the review, a changed step, the email checks, finish, Settings and the Overview.
+  - Admin guides: `docs/admin/installation.md`, `docs/admin/setup-and-settings.md`; threat note: `docs/security/threat-note-setup.md`.
+- Releases (ADR-0015, accepted):
+  - `.github/workflows/release.yml` runs on a `v*` tag: prepare (the tag must be a semantic version on `main`; release notes and SBOM), the whole of CI with the tag's version (its package jobs build the packages), then sign and publish. Only the last job can write or get an OIDC token, and it runs no npm or project code. A manual run is a dry run that keeps the files as an artefact.
+  - A release holds the eight packages, `install.sh`, `setup.example.yaml`, an SPDX SBOM from syft, `SHA256SUMS` and, while the repository is public, `SHA256SUMS.sigstore.json` from cosign's keyless signing. The workflow checks the signature before publishing.
+  - `packaging/release/notes.sh` writes the release notes from Conventional Commits; `assemble.sh` gathers the files and writes `SHA256SUMS`. `make release-files` does the same locally; `make tools-sbom` and `make tools-sign` install the pinned syft and cosign.
+  - Builds are reproducible: `SOURCE_DATE_EPOCH` and the build time come from the last commit. Two builds of the same commit gave packages with identical checksums.
+  - The installer checks the signature of `SHA256SUMS` when cosign 3 or later is installed (exactly the tag with `--version`), and checks `--from` folders against their `SHA256SUMS`. Checked with Go tests and with the installer in a container: a bad signature stops it before anything is installed, and an upgrade from `make release-files` output works.
+  - Guide: `docs/releases.md`; threat note: `docs/security/threat-note-releases.md`; the installation guide shows how to check a download.
+- Design system (ADR-0016, accepted):
+  - `@innkeeper/ui` (`web/packages/ui`, Apache-2.0): buttons, form fields with hints and errors, radio cards, segmented controls, switches, notices, badges, spinners, skeletons, empty states, cards, usage meters, and dialogs and menus on Radix primitives. The app's own copies are gone; its pages use the package.
+  - Storybook 11 (`make storybook`, loopback only): every component in its states, page templates, a light and dark toolbar and the accessibility panel. CI builds it. Every story is also a Vitest test that runs axe with the WCAG 2.2 A and AA rules.
+  - Prototypes on sample data, marked as such:
+    - `/panel`: the Customer panel home, with a service switcher, attention items, site health, usage meters, invoices with a payment dialog, tickets, next steps, and the new-customer, loading and error states;
+    - `/store`: the one-page checkout, with plans, domain search, add-ons, a passkey for the account, VAT by country with the reverse charge, a coupon, an error summary and the "Your site is being prepared" screen.
+  - Header: the theme toggle and the user menu are now menus, so the header fits a 360 px screen. Layout classes are logical (`ms-`, `pe-`, `text-start`) for right-to-left languages.
+  - Checked in Chromium in both themes and on a phone, signed in as a real administrator for the console header. Guide: `docs/design-system.md`.
 
 ## Next (P0)
 
@@ -57,16 +88,23 @@ Last updated: 2026-12-12.
    - edge routing with request holding and on-demand TLS (ADR-0006);
    - `cpmove` archive parser against real cPanel backups;
    - race-free static file serving.
-2. **Agent, desired state**: desired-state revisions on the stream, status reports, and the first reconciler (Linux user and cgroup slice, which needs the isolation spike). It will publish the first events and run its work as jobs. Enrollment and the stream are done (above).
-3. **Installer and setup wizard** skeleton: all questions asked, profile stored.
-4. **Design system**: core components and prototypes of the wizard, Customer panel home and checkout.
 
-P0 exit: on fresh Ubuntu 24.04 and AlmaLinux 9 servers, install, finish the wizard, sign in with a passkey and create a resource-limited Linux user from the UI.
+   The account isolation spike also checks the hosting-account reconciler on both systems: the slice drop-ins, whether `daemon-reload` applies new limits to processes already running, and `useradd` with SELinux labels on AlmaLinux.
+2. **First pre-release**: the release workflow is on `main`. Next, a dry run from the Actions page, then the owner tags `v0.1.0-rc.1` ([releases guide](releases.md)). While the repository is private, the release is unsigned and is installed with `gh release download` and `--from`. It also gives the test servers their packages.
+3. **Design review** by the owner: Storybook (`make storybook`) and the two prototypes (`make dev-web`, then `/panel` and `/store`). What changes goes into the components before P2 builds the real screens. Usability tests with 5–8 people per persona come at each phase's beta (plan §8.4).
+
+P0 exit: on fresh Ubuntu 24.04 and AlmaLinux 9 servers, install, finish the wizard, sign in with a passkey and create a resource-limited Linux user from the UI. Each part works in a container with a stand-in for systemd; what is left is the check on real servers.
 
 ## Known limitations
 
 - govulncheck v1.10.0 cannot type-check Go 1.27 source, so `make vuln` and CI scan the built binaries instead (less precise: it reports every vulnerable module, used or not). Switch back to source mode when a newer govulncheck supports Go 1.27.
 - The systemd units are written but not yet tested on a real server (this needs the test VMs below). This includes `innkeeperd join` starting the agent service.
+- The installer has run only in a container with a stand-in for systemd, on Ubuntu 24.04. Its AlmaLinux path (the `postgresql:16` module stream, `postgresql-setup`, firewalld) and its download path (no release exists yet) are checked on the test servers.
+- The release workflow has not run yet. Its first tag checks the call of `ci.yml` and `gh run download`; signing waits until the repository is public. There is no SLSA provenance yet, and reproducibility has been checked on one machine only (ADR-0015).
+- Setup answers:
+  - Most are stored and shown but not yet acted on: the panel domain, nameservers, backups, business details and AI wait for later milestones, as the finish page says.
+  - The profile cannot change after setup; a guided migration comes later.
+  - The setup pages are in English only.
 - The PostgreSQL service image in CI is pinned by tag (`postgres:16`), not by digest: the registry lookup was rate-limited. Pin it by digest.
 - Rate limits on the public methods are in memory and per process, and use the direct peer's address (threat note, known gaps).
 - Invitation links are copied and sent by hand: the control plane cannot send email yet. Account recovery is only through the `recovery-url` command on the server.
@@ -74,10 +112,21 @@ P0 exit: on fresh Ubuntu 24.04 and AlmaLinux 9 servers, install, finish the wiza
 - Passkey autofill (conditional mediation) is not used yet: sign-in is a button.
 - Jobs need PostgreSQL `LISTEN`/`NOTIFY`, so a pooler in front of the database must not use transaction pooling (ADR-0011). Without notifications River falls back to polling.
 - The Jobs page refreshes on request, not live.
-- Server roles are recorded but nothing acts on them yet.
+- Only the web role is used (to place hosting accounts); the other server roles are recorded but nothing acts on them yet.
+- Hosting accounts:
+  - Removing an account deletes its home directory with no backup: backups come later.
+  - Their limits are applied only where systemd runs; elsewhere they show as Degraded (`NoSystemd`). Whether a reload applies new limits to processes already running is checked by the isolation spike.
+  - Accounts cannot log in yet (shell `nologin`), and the rest of the isolation model (cage, quotas, SELinux) waits for the spike (ADR-0005).
+  - Removing a server leaves its accounts' users and files on it.
+  - A refused creation can use up a user ID, so IDs have gaps.
+  - The page refreshes on a timer (3 seconds while a change is on its way), not live.
 - There is no certificate revocation list: removing a server is the way to cut it off. A stolen server key also stops working at the second renewal after the theft. The CA has no rotation procedure yet (threat note, known gaps).
 - The key-encryption key is a plain file; a TPM or an external KMS comes later.
-- On a phone-sized screen the console header is wider than the screen ("Sign out" is cut off). Not specific to any page.
+- Design system:
+  - axe runs in jsdom in the tests, so it cannot check colour contrast or layout. The token tests check contrast, and Storybook's accessibility panel checks it in a browser; there are no browser tests yet (Playwright comes later, ADR-0008).
+  - Layouts use logical classes but have not been tried with a right-to-left language, and there are no translations yet. A few components write English words themselves ("Close", "of", "unlimited").
+  - The prototypes use sample data, are open without sign-in and call no API. Their prices and VAT rules are not the tax engine.
+  - On a phone, the checkout's total and Pay button are at the bottom of the page. A total bar that stays in view is worth trying in the design review.
 - govulncheck reports GO-2026-5932 in `golang.org/x/crypto` v0.58.0 (required through go-webauthn). Innkeeper does not call the affected code, and the fix is not in a tagged release yet. Upgrade when it is.
 
 ## Open questions for the owner
@@ -85,3 +134,4 @@ P0 exit: on fresh Ubuntu 24.04 and AlmaLinux 9 servers, install, finish the wiza
 - How a fresh server without its own host name gets one for passkeys (ADR-0009, open question: own host name, sslip.io fallback, or TOTP for the first sign-in). The edge spike will show how well the sslip.io fallback works.
 - Project domain and the contact address for security reports (see `SECURITY.md`): the owner will give them later.
 - Order the two test servers (see Next, item 1).
+- When to make the repository public: until then, releases are unsigned and the installer cannot download them (ADR-0015). Before the first public release, turn on a tag ruleset for `v*`, immutable releases and read-only workflow permissions ([releases guide](releases.md#settings-to-turn-on-before-the-first-public-release)).

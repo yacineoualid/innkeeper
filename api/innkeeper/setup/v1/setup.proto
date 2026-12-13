@@ -4,13 +4,16 @@ syntax = "proto3";
 
 package innkeeper.setup.v1;
 
+import "google/protobuf/timestamp.proto";
 import "innkeeper/identity/v1/identity.proto";
+import "innkeeper/node/v1/node.proto";
 import "innkeeper/options/v1/options.proto";
 
-// SetupService creates the first administrator of a new installation. Its
-// methods work only while the installation has no user, and creating the
-// administrator needs the one-time setup token that the control plane writes
-// to its log (`innkeeper-core setup-url` prints a fresh one).
+// SetupService sets up a new installation (ADR-0009, ADR-0014). The first
+// administrator is created with the one-time setup token that the control
+// plane writes to its log (`innkeeper-core setup-url` prints a fresh one);
+// those methods work only while the installation has no user. The rest of
+// the setup wizard is answered by a signed-in administrator.
 service SetupService {
   // GetSetupState tells whether the installation still needs its first
   // administrator.
@@ -28,6 +31,35 @@ service SetupService {
   // signs the administrator in.
   rpc FinishCreateFirstAdmin(FinishCreateFirstAdminRequest) returns (FinishCreateFirstAdminResponse) {
     option (innkeeper.options.v1.access) = ACCESS_PUBLIC;
+  }
+  // GetInstallation returns the installation's profile and the features it
+  // turns on, for every signed-in user.
+  rpc GetInstallation(GetInstallationRequest) returns (GetInstallationResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.access) = ACCESS_SIGNED_IN;
+  }
+  // GetSetup returns the setup answers, what the control plane detected
+  // about its server, and this server's agent.
+  rpc GetSetup(GetSetupRequest) returns (GetSetupResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "settings.read";
+  }
+  // SaveSetup stores the answers and secrets. Once setup is finished, the
+  // purpose, hosting model and roles can no longer change
+  // (FailedPrecondition).
+  rpc SaveSetup(SaveSetupRequest) returns (SaveSetupResponse) {
+    option (innkeeper.options.v1.permission) = "settings.manage";
+  }
+  // CheckEmail checks whether this server can send mail: outbound port 25
+  // and reverse DNS of its public addresses.
+  rpc CheckEmail(CheckEmailRequest) returns (CheckEmailResponse) {
+    option (innkeeper.options.v1.permission) = "settings.manage";
+  }
+  // FinishSetup checks that the answers are complete for the profile
+  // (FailedPrecondition otherwise, and once setup is finished), applies what
+  // can be applied now and marks setup finished.
+  rpc FinishSetup(FinishSetupRequest) returns (FinishSetupResponse) {
+    option (innkeeper.options.v1.permission) = "settings.manage";
   }
 }
 
@@ -74,4 +106,329 @@ message FinishCreateFirstAdminRequest {
 // now signed in.
 message FinishCreateFirstAdminResponse {
   innkeeper.identity.v1.User user = 1;
+}
+
+// Purpose is what the installation is for.
+enum Purpose {
+  PURPOSE_UNSPECIFIED = 0;
+  // My own apps and sites.
+  PURPOSE_OWN = 1;
+  // A commercial hosting service.
+  PURPOSE_COMMERCIAL = 2;
+}
+
+// HostingModel is how the installation hosts.
+enum HostingModel {
+  HOSTING_MODEL_UNSPECIFIED = 0;
+  // Manage only this server or VPS.
+  HOSTING_MODEL_SINGLE = 1;
+  // Shared hosting: many isolated accounts, can grow to many servers.
+  HOSTING_MODEL_SHARED = 2;
+}
+
+// Profile follows from the purpose and the hosting model (plan §3.3).
+enum Profile {
+  PROFILE_UNSPECIFIED = 0;
+  PROFILE_PERSONAL_SERVER = 1;
+  PROFILE_PERSONAL_SHARED = 2;
+  PROFILE_COMMERCIAL_SINGLE = 3;
+  PROFILE_COMMERCIAL_SHARED = 4;
+}
+
+// SetupStep is a step of the signed-in part of the setup wizard.
+enum SetupStep {
+  SETUP_STEP_UNSPECIFIED = 0;
+  SETUP_STEP_PURPOSE = 1;
+  SETUP_STEP_HOSTING_MODEL = 2;
+  SETUP_STEP_ROLES = 3;
+  SETUP_STEP_IDENTITY = 4;
+  SETUP_STEP_EMAIL = 5;
+  SETUP_STEP_BACKUPS = 6;
+  SETUP_STEP_BUSINESS = 7;
+  SETUP_STEP_AI = 8;
+}
+
+// Nameservers says who serves the DNS zones of hosted domains.
+enum Nameservers {
+  NAMESERVERS_UNSPECIFIED = 0;
+  // This installation, with its own ns1 and ns2.
+  NAMESERVERS_OWN = 1;
+  // An external DNS provider.
+  NAMESERVERS_EXTERNAL = 2;
+}
+
+// BackupTarget is where backups go.
+enum BackupTarget {
+  BACKUP_TARGET_UNSPECIFIED = 0;
+  // No backups for now.
+  BACKUP_TARGET_NONE = 1;
+  // A directory on this server.
+  BACKUP_TARGET_LOCAL = 2;
+  // An S3-compatible bucket.
+  BACKUP_TARGET_S3 = 3;
+  // Another server, over SSH.
+  BACKUP_TARGET_REMOTE = 4;
+}
+
+// TaxRegime is how invoices are taxed.
+enum TaxRegime {
+  TAX_REGIME_UNSPECIFIED = 0;
+  // No tax on invoices.
+  TAX_REGIME_NONE = 1;
+  // EU VAT, with the One-Stop Shop for consumers in other member states.
+  TAX_REGIME_EU_VAT = 2;
+  // Another regime, set up later.
+  TAX_REGIME_OTHER = 3;
+}
+
+// AiProvider is a provider of AI models.
+enum AiProvider {
+  AI_PROVIDER_UNSPECIFIED = 0;
+  // No AI features.
+  AI_PROVIDER_NONE = 1;
+  AI_PROVIDER_ANTHROPIC = 2;
+  AI_PROVIDER_OPENAI = 3;
+  AI_PROVIDER_GOOGLE = 4;
+  AI_PROVIDER_MISTRAL = 5;
+  // Any OpenAI-compatible endpoint, such as Ollama or vLLM.
+  AI_PROVIDER_OPENAI_COMPATIBLE = 6;
+}
+
+// SetupAnswers are the answers to the setup wizard. The unattended
+// installer reads the same fields from YAML.
+message SetupAnswers {
+  // The panel's language, as a BCP 47 tag. Only "en" for now.
+  string language = 1;
+  Purpose purpose = 2;
+  HostingModel hosting_model = 3;
+  // The roles of this server. The control role is always kept.
+  repeated innkeeper.node.v1.NodeRole roles = 4;
+  ServerIdentity identity = 5;
+  Backups backups = 6;
+  // Commercial profiles only.
+  Business business = 7;
+  AISettings ai = 8;
+  // The steps the administrator has completed.
+  repeated SetupStep done = 9;
+}
+
+// ServerIdentity is how the installation names itself.
+message ServerIdentity {
+  // The server's fully qualified host name, such as host1.example.com.
+  string hostname = 1;
+  // The public addresses. Behind NAT, the public address that maps to this
+  // server.
+  string public_ipv4 = 2;
+  string public_ipv6 = 3;
+  // The host name people use for the panel, such as panel.example.com.
+  string panel_domain = 4;
+  Nameservers nameservers = 5;
+  // With own nameservers: their names, such as ns1.example.com, at least
+  // two.
+  repeated string nameserver_names = 6;
+  // The contact address for certificate authorities such as Let's Encrypt.
+  string acme_email = 7;
+}
+
+// Backups says where backups go. The S3 secret key is set apart, in
+// SetupSecrets.
+message Backups {
+  BackupTarget target = 1;
+  // With BACKUP_TARGET_LOCAL: an absolute path.
+  string local_path = 2;
+  // With BACKUP_TARGET_S3.
+  S3Target s3 = 3;
+  // With BACKUP_TARGET_REMOTE.
+  RemoteTarget remote = 4;
+}
+
+// S3Target is an S3-compatible bucket.
+message S3Target {
+  // An https URL, such as https://s3.eu-central-1.amazonaws.com.
+  string endpoint = 1;
+  string region = 2;
+  string bucket = 3;
+  string access_key_id = 4;
+}
+
+// RemoteTarget is a server reached over SSH.
+message RemoteTarget {
+  string host = 1;
+  // 22 when unset.
+  uint32 port = 2;
+  string user = 3;
+  // An absolute path on that server.
+  string path = 4;
+}
+
+// Business describes the hosting business, for invoices and the
+// storefront.
+message Business {
+  string legal_name = 1;
+  // The postal address, on several lines.
+  string address = 2;
+  // ISO 3166-1 alpha-2, such as "FR".
+  string country = 3;
+  // A VAT or other tax number, if any.
+  string tax_id = 4;
+  // ISO 4217, such as "EUR".
+  string currency = 5;
+  TaxRegime tax_regime = 6;
+  // Invoice numbers start with this, such as "INV-".
+  string invoice_prefix = 7;
+  // The number of the next invoice.
+  uint64 invoice_next_number = 8;
+  // The storefront's host name, such as example.com.
+  string storefront_domain = 9;
+  // The brand colour, as #rrggbb.
+  string brand_color = 10;
+}
+
+// AISettings says which AI provider to use. The key is set apart, in
+// SetupSecrets.
+message AISettings {
+  AiProvider provider = 1;
+  // With AI_PROVIDER_OPENAI_COMPATIBLE: the endpoint's base URL.
+  string base_url = 2;
+}
+
+// SetupSecrets are secrets to store. A field that is not set leaves the
+// secret as it is; an empty string removes it.
+message SetupSecrets {
+  optional string s3_secret_key = 1;
+  optional string ai_key = 2;
+}
+
+// SecretsSet says which secrets are stored. Their values are never
+// returned.
+message SecretsSet {
+  bool s3_secret_key = 1;
+  bool ai_key = 2;
+}
+
+// DetectedServer is what the control plane sees of its own server.
+message DetectedServer {
+  string hostname = 1;
+  repeated DetectedAddress addresses = 2;
+  // The host of the control plane's public URL.
+  string public_url_host = 3;
+  // True when the server has no public IPv4 address, so it is probably
+  // behind NAT.
+  bool behind_nat = 4;
+}
+
+// DetectedAddress is an address of one of the server's interfaces.
+message DetectedAddress {
+  string ip = 1;
+  // False for private, loopback and link-local addresses.
+  bool public = 2;
+}
+
+// LocalServer is this server's agent: the one server with the control
+// role.
+message LocalServer {
+  string id = 1;
+  string name = 2;
+  repeated innkeeper.node.v1.NodeRole roles = 3;
+  bool online = 4;
+}
+
+// Setup is the state of the setup wizard.
+message Setup {
+  SetupAnswers answers = 1;
+  // Set once the purpose and the hosting model are.
+  Profile profile = 2;
+  // Set once setup is finished.
+  google.protobuf.Timestamp finished_at = 3;
+  DetectedServer detected = 4;
+  SecretsSet secrets = 5;
+  // Unset when no server has the control role.
+  LocalServer local_server = 6;
+  // What still needs an answer before setup can finish.
+  repeated SetupIssue issues = 7;
+}
+
+// SetupIssue is an answer that setup needs before it can finish.
+message SetupIssue {
+  // The step that asks for it.
+  SetupStep step = 1;
+  // What to do, as a sentence.
+  string message = 2;
+}
+
+// GetInstallationRequest has no fields.
+message GetInstallationRequest {}
+
+// GetInstallationResponse describes the installation.
+message GetInstallationResponse {
+  Profile profile = 1;
+  bool setup_finished = 2;
+  // The features the profile turns on, such as "commerce" (ADR-0014).
+  repeated string features = 3;
+}
+
+// GetSetupRequest has no fields.
+message GetSetupRequest {}
+
+// GetSetupResponse holds the state of the setup wizard.
+message GetSetupResponse {
+  Setup setup = 1;
+}
+
+// SaveSetupRequest holds the answers to store.
+message SaveSetupRequest {
+  // All the answers; they replace the stored ones.
+  SetupAnswers answers = 1;
+  SetupSecrets secrets = 2;
+  // The step just completed, if any; it is added to answers.done.
+  SetupStep step = 3;
+}
+
+// SaveSetupResponse holds the new state.
+message SaveSetupResponse {
+  Setup setup = 1;
+}
+
+// CheckResult is the outcome of a check.
+enum CheckResult {
+  CHECK_RESULT_UNSPECIFIED = 0;
+  CHECK_RESULT_PASS = 1;
+  CHECK_RESULT_WARNING = 2;
+  CHECK_RESULT_FAILURE = 3;
+}
+
+// Check is one check and its outcome.
+message Check {
+  // Such as "port25" or "rdns".
+  string id = 1;
+  CheckResult result = 2;
+  // A sentence about what was found.
+  string message = 3;
+  // How to fix it, when it did not pass.
+  string fix = 4;
+}
+
+// CheckEmailRequest has no fields.
+message CheckEmailRequest {}
+
+// CheckEmailResponse holds the checks.
+message CheckEmailResponse {
+  repeated Check checks = 1;
+}
+
+// FinishSetupRequest has no fields.
+message FinishSetupRequest {}
+
+// AppliedItem is one part of the setup and what became of it.
+message AppliedItem {
+  string title = 1;
+  // True when applied now; false when a later milestone applies it.
+  bool applied = 2;
+  string detail = 3;
+}
+
+// FinishSetupResponse says what was applied.
+message FinishSetupResponse {
+  Setup setup = 1;
+  repeated AppliedItem items = 2;
 }

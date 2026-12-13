@@ -3,15 +3,28 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { useQuery } from "@connectrpc/connect-query";
 import { SystemService } from "@innkeeper/api";
-import { createFileRoute } from "@tanstack/react-router";
-import { Card } from "../../components/AreaShell.tsx";
-import { Notice } from "../../components/Form.tsx";
-import { useCurrentUser } from "../../lib/session.ts";
+import { Card, Notice } from "@innkeeper/ui";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useEffect } from "react";
+import { Checklist } from "../../components/setup/Checklist.tsx";
+import { can, Permission, useCurrentUser } from "../../lib/session.ts";
+import { useInstallation } from "../../lib/setup.ts";
 
 export const Route = createFileRoute("/console/")({ component: Overview });
 
 function Overview() {
   const me = useCurrentUser().data;
+  const installation = useInstallation().data;
+  const navigate = useNavigate();
+  const settingUp = installation !== undefined && !installation.setupFinished;
+  const canSetUp = can(me, Permission.SettingsManage);
+
+  // Until setup is finished, those who can finish it land on the wizard.
+  useEffect(() => {
+    if (settingUp && canSetUp) void navigate({ to: "/console/setup", replace: true });
+  }, [settingUp, canSetUp, navigate]);
+
+  if (settingUp && canSetUp) return null;
   return (
     <div className="flex flex-col gap-6">
       <h1 className="text-2xl font-semibold">Overview</h1>
@@ -21,12 +34,17 @@ function Overview() {
           owner to invite you again.
         </Notice>
       )}
+      {settingUp && (
+        <Notice tone="info">
+          Setup is not finished yet. An owner or a system administrator needs to finish it.
+        </Notice>
+      )}
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Get started">
-          <p className="text-fg-muted">
-            Adding servers arrives later in milestone P0, sites and apps in P1, and hosting accounts
-            in P2. For now, this console shows the control plane it is connected to.
-          </p>
+          <div className="flex flex-col gap-3">
+            <Checklist me={me} />
+            <p className="text-sm text-fg-muted">Sites and apps arrive in milestone P1.</p>
+          </div>
         </Card>
         <Card title="Control plane">
           <VersionDetails />

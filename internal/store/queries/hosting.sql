@@ -1,0 +1,52 @@
+-- SPDX-License-Identifier: AGPL-3.0-only
+-- Hosting accounts (ADR-0013).
+
+-- name: InsertHostingAccount :one
+INSERT INTO hosting_accounts (name, node_id, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at)
+VALUES (@name, @node_id, @cpu_percent, @memory_bytes, @processes, @created_by, @now, @now)
+RETURNING *;
+
+-- name: GetHostingAccount :one
+SELECT * FROM hosting_accounts WHERE id = @id;
+
+-- name: ListHostingAccounts :many
+SELECT a.id, a.name, a.uid, a.node_id, a.generation, a.cpu_percent, a.memory_bytes, a.processes,
+    a.created_at, a.updated_at, a.removed_at,
+    n.name AS node_name, n.removed_at AS node_removed_at,
+    (o.object_id IS NOT NULL)::boolean AS placed,
+    COALESCE(o.generation, 0)::bigint AS placed_generation,
+    COALESCE(o.observed_generation, 0)::bigint AS observed_generation,
+    COALESCE(o.state, '')::text AS state,
+    COALESCE(o.reason, '')::text AS reason,
+    COALESCE(o.message, '')::text AS message
+FROM hosting_accounts a
+JOIN nodes n ON n.id = a.node_id
+LEFT JOIN node_objects o ON o.node_id = a.node_id AND o.kind = 'account' AND o.object_id = a.id
+WHERE a.deleted_at IS NULL AND (@id::uuid = '00000000-0000-0000-0000-000000000000' OR a.id = @id)
+ORDER BY a.name;
+
+-- name: UpdateHostingAccountLimits :one
+UPDATE hosting_accounts
+SET cpu_percent = @cpu_percent, memory_bytes = @memory_bytes, processes = @processes,
+    generation = generation + 1, updated_at = @now
+WHERE id = @id AND removed_at IS NULL
+RETURNING *;
+
+-- name: RemoveHostingAccount :one
+UPDATE hosting_accounts
+SET removed_at = @now::timestamptz, generation = generation + 1, updated_at = @now
+WHERE id = @id AND removed_at IS NULL
+RETURNING *;
+
+-- name: MarkHostingAccountDeleted :execrows
+UPDATE hosting_accounts SET deleted_at = @now::timestamptz
+WHERE id = @id AND removed_at IS NOT NULL AND deleted_at IS NULL;
+
+-- name: WebServers :many
+-- Servers that can take new accounts, with how many they have.
+SELECT n.id, n.name, n.last_seen_at, n.enrolled_at, count(a.id)::integer AS accounts
+FROM nodes n
+LEFT JOIN hosting_accounts a ON a.node_id = n.id AND a.deleted_at IS NULL
+WHERE n.removed_at IS NULL AND 'web' = ANY (n.roles)
+GROUP BY n.id
+ORDER BY n.enrolled_at;

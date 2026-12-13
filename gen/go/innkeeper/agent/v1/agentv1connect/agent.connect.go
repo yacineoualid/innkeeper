@@ -129,8 +129,10 @@ var (
 
 // AgentServiceClient is a client for the innkeeper.agent.v1.AgentService service.
 type AgentServiceClient interface {
-	// Connect is the agent's long-lived stream. The agent opens with a hello,
-	// then sends heartbeats; the control plane answers with a welcome.
+	// Connect is the agent's long-lived stream (ADR-0012, ADR-0013). The
+	// agent opens with a hello, then sends heartbeats, acknowledgements and
+	// object statuses. The control plane answers with a welcome, then sends
+	// the node's desired state.
 	Connect(context.Context) (AgentServiceConnectClientStream, error)
 	// RenewCertificate signs a new certificate for the calling node.
 	RenewCertificate(context.Context, *v1.RenewCertificateRequest) (*v1.RenewCertificateResponse, error)
@@ -180,8 +182,10 @@ func (s AgentServiceConnectClientStream) Close() error {
 
 // AgentServiceHandler is an implementation of the innkeeper.agent.v1.AgentService service.
 type AgentServiceHandler interface {
-	// Connect is the agent's long-lived stream. The agent opens with a hello,
-	// then sends heartbeats; the control plane answers with a welcome.
+	// Connect is the agent's long-lived stream (ADR-0012, ADR-0013). The
+	// agent opens with a hello, then sends heartbeats, acknowledgements and
+	// object statuses. The control plane answers with a welcome, then sends
+	// the node's desired state.
 	Connect(context.Context, AgentServiceConnectServerStream) error
 	// RenewCertificate signs a new certificate for the calling node.
 	RenewCertificate(context.Context, *v1.RenewCertificateRequest) (*v1.RenewCertificateResponse, error)

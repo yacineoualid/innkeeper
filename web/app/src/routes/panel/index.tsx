@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { createFileRoute } from "@tanstack/react-router";
-import { AreaShell, Card, type NavItem } from "../../components/AreaShell.tsx";
+import { AreaShell, type NavItem } from "../../components/AreaShell.tsx";
+import { PanelHome } from "../../components/panel/PanelHome.tsx";
 
 export const Route = createFileRoute("/panel/")({ component: Panel });
 
@@ -17,15 +18,7 @@ const nav: NavItem[] = [
 function Panel() {
   return (
     <AreaShell area="Customer panel" nav={nav}>
-      <h1 className="text-2xl font-semibold">Welcome</h1>
-      <div className="mt-6 max-w-2xl">
-        <Card title="One panel for everything">
-          <p className="text-fg-muted">
-            Customers will manage their sites, email, domains, invoices and support tickets here,
-            with a single sign-in. The first screens arrive in milestone P2.
-          </p>
-        </Card>
-      </div>
+      <PanelHome />
     </AreaShell>
   );
 }

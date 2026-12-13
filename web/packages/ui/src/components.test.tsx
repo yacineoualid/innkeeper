@@ -1,0 +1,254 @@
+// SPDX-License-Identifier: Apache-2.0
+
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
+import { describe, expect, it, vi } from "vitest";
+import { Button, PrimaryButton } from "./Button.tsx";
+import { Dialog, DialogClose } from "./Dialog.tsx";
+import { Notice } from "./Feedback.tsx";
+import { Checkbox, ChoiceGroup, Field, SegmentedControl, Switch } from "./Form.tsx";
+import { Meter } from "./Layout.tsx";
+import { Menu, MenuItem, MenuRadioGroup, MenuRadioItem } from "./Menu.tsx";
+
+describe("Button", () => {
+  it("is disabled and busy while busy", () => {
+    render(<Button busy>Save</Button>);
+    const button = screen.getByRole("button", { name: "Save" });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute("aria-busy", "true");
+    expect(button).toHaveAttribute("type", "button");
+  });
+
+  it("submits a form as the primary button", () => {
+    render(<PrimaryButton>Continue</PrimaryButton>);
+    expect(screen.getByRole("button", { name: "Continue" })).toHaveAttribute("type", "submit");
+  });
+});
+
+describe("Field", () => {
+  it("links the hint and the error, and marks the input invalid", () => {
+    render(<Field label="Email" hint="For receipts." error="Enter an email address." />);
+    const input = screen.getByLabelText("Email");
+    expect(input).toHaveAttribute("aria-invalid", "true");
+    expect(input).toHaveAccessibleDescription("For receipts. Enter an email address.");
+  });
+
+  it("is valid without an error", () => {
+    render(<Field label="Email" />);
+    expect(screen.getByLabelText("Email")).not.toHaveAttribute("aria-invalid");
+  });
+
+  it("keeps a given id, so an error summary can link to it", () => {
+    render(<Field id="email" label="Email" error="Enter an email address." />);
+    const input = screen.getByLabelText("Email");
+    expect(input).toHaveAttribute("id", "email");
+    expect(input).toHaveAccessibleDescription("Enter an email address.");
+  });
+});
+
+describe("Checkbox", () => {
+  it("links its error and marks itself invalid", () => {
+    render(<Checkbox label="I accept the terms" error="Accept the terms to continue." />);
+    const box = screen.getByRole("checkbox", { name: "I accept the terms" });
+    expect(box).toHaveAttribute("aria-invalid", "true");
+    expect(box).toHaveAccessibleDescription("Accept the terms to continue.");
+  });
+});
+
+describe("ChoiceGroup", () => {
+  it("reports the chosen value and skips disabled choices", () => {
+    const onChange = vi.fn();
+    render(
+      <ChoiceGroup
+        legend="Plan"
+        name="plan"
+        value="a"
+        onChange={onChange}
+        choices={[
+          { value: "a", label: "Starter", hint: "1 site" },
+          { value: "b", label: "Pro", aside: "€9/mo" },
+          { value: "c", label: "Agency", disabled: true },
+        ]}
+      />,
+    );
+    expect(screen.getByRole("group", { name: "Plan" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Starter" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Starter" })).toHaveAccessibleDescription("1 site");
+    fireEvent.click(screen.getByRole("radio", { name: "Pro" }));
+    expect(onChange).toHaveBeenCalledWith("b");
+    expect(screen.getByRole("radio", { name: "Agency" })).toBeDisabled();
+  });
+});
+
+describe("SegmentedControl", () => {
+  it("is a group of radios named by its legend", () => {
+    const onChange = vi.fn();
+    render(
+      <SegmentedControl
+        legend="Billing period"
+        hideLegend
+        name="period"
+        value="monthly"
+        onChange={onChange}
+        options={[
+          { value: "monthly", label: "Monthly" },
+          { value: "yearly", label: "Yearly" },
+        ]}
+      />,
+    );
+    expect(screen.getByRole("group", { name: "Billing period" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Monthly" })).toBeChecked();
+    fireEvent.click(screen.getByRole("radio", { name: "Yearly" }));
+    expect(onChange).toHaveBeenCalledWith("yearly");
+  });
+});
+
+function SwitchHarness() {
+  const [on, setOn] = useState(false);
+  return (
+    <Switch
+      label="Automatic renewal"
+      hint="At the end of each period."
+      checked={on}
+      onChange={setOn}
+    />
+  );
+}
+
+describe("Switch", () => {
+  it("toggles and says whether it is on", () => {
+    render(<SwitchHarness />);
+    const sw = screen.getByRole("switch", { name: "Automatic renewal" });
+    expect(sw).toHaveAttribute("aria-checked", "false");
+    expect(sw).toHaveAccessibleDescription("At the end of each period.");
+    fireEvent.click(sw);
+    expect(sw).toHaveAttribute("aria-checked", "true");
+  });
+});
+
+describe("Meter", () => {
+  it("writes out the values and exposes them as a meter", () => {
+    render(<Meter label="Disk space" value={45} max={50} format={(v) => `${v} GB`} />);
+    const meter = screen.getByRole("meter", { name: "Disk space" });
+    expect(meter).toHaveAttribute("aria-valuenow", "45");
+    expect(meter).toHaveAttribute("aria-valuemax", "50");
+    expect(meter).toHaveAttribute("aria-valuetext", "45 GB of 50 GB");
+    expect(screen.getByText("45 GB of 50 GB")).toHaveClass("text-warning-fg");
+  });
+
+  it("turns red near the limit and caps the bar at the maximum", () => {
+    render(<Meter label="Mailboxes" value={12} max={10} />);
+    expect(screen.getByRole("meter")).toHaveAttribute("aria-valuenow", "10");
+    expect(screen.getByText("12 of 10")).toHaveClass("text-danger-fg");
+  });
+
+  it("shows only the value when the allowance is unlimited", () => {
+    render(<Meter label="Databases" value={3} />);
+    expect(screen.queryByRole("meter")).not.toBeInTheDocument();
+    expect(screen.getByText("3, unlimited")).toBeInTheDocument();
+  });
+});
+
+describe("Notice", () => {
+  it("announces errors at once and other messages politely", () => {
+    render(
+      <>
+        <Notice tone="danger">Failed.</Notice>
+        <Notice tone="success" title="Paid">
+          Thank you.
+        </Notice>
+      </>,
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("Failed.");
+    expect(screen.getByRole("status")).toHaveTextContent("PaidThank you.");
+  });
+});
+
+describe("Dialog", () => {
+  it("opens from its trigger, closes with Escape and returns focus", async () => {
+    render(
+      <Dialog
+        title="Delete site?"
+        description="This cannot be undone."
+        trigger={<Button>Delete</Button>}
+        footer={
+          <DialogClose asChild>
+            <Button>Cancel</Button>
+          </DialogClose>
+        }
+      />,
+    );
+    const trigger = screen.getByRole("button", { name: "Delete" });
+    trigger.focus();
+    fireEvent.click(trigger);
+    const dialog = await screen.findByRole("dialog", { name: "Delete site?" });
+    expect(dialog).toHaveAccessibleDescription("This cannot be undone.");
+    expect(screen.getByRole("button", { name: "Close" })).toBeInTheDocument();
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await waitFor(() => expect(trigger).toHaveFocus());
+  });
+
+  it("closes from a DialogClose button", async () => {
+    render(
+      <Dialog
+        title="Pay invoice"
+        trigger={<Button>Pay</Button>}
+        footer={
+          <DialogClose asChild>
+            <Button>Not now</Button>
+          </DialogClose>
+        }
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Pay" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Not now" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+});
+
+describe("Menu", () => {
+  it("opens from the keyboard and runs the chosen item", async () => {
+    const onSelect = vi.fn();
+    render(
+      <Menu trigger={<Button>Actions</Button>}>
+        <MenuItem onSelect={onSelect}>Rename</MenuItem>
+        <MenuItem danger>Delete</MenuItem>
+      </Menu>,
+    );
+    const trigger = screen.getByRole("button", { name: "Actions" });
+    expect(trigger).toHaveAttribute("aria-haspopup", "menu");
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: "Enter" });
+    const item = await screen.findByRole("menuitem", { name: "Rename" });
+    await act(async () => {
+      fireEvent.click(item);
+    });
+    expect(onSelect).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
+
+  it("chooses one item of a radio group", async () => {
+    const onChange = vi.fn();
+    render(
+      <Menu trigger={<Button>Pro hosting</Button>}>
+        <MenuRadioGroup value="pro" onChange={onChange}>
+          <MenuRadioItem value="pro">Pro hosting</MenuRadioItem>
+          <MenuRadioItem value="starter">Starter hosting</MenuRadioItem>
+        </MenuRadioGroup>
+      </Menu>,
+    );
+    const trigger = screen.getByRole("button", { name: "Pro hosting" });
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: "Enter" });
+    expect(await screen.findByRole("menu", { name: "Pro hosting" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitemradio", { name: "Pro hosting" })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+    await act(async () => {
+      fireEvent.click(screen.getByRole("menuitemradio", { name: "Starter hosting" }));
+    });
+    expect(onChange).toHaveBeenCalledWith("starter");
+  });
+});

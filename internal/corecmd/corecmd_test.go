@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -44,6 +45,8 @@ func TestBadArguments(t *testing.T) {
 		{"--env-file", "", "--email", "a@example.com"}, // a recovery-url flag
 		{"recovery-url", "--env-file", ""},             // no address
 		{"join-token", "--env-file", ""},               // no roles
+		{"setup-answers", "--env-file", ""},            // no file
+		{"--env-file", "", "--file", "setup.yaml"},     // a setup-answers flag
 		{"--env-file", "", "--agent-address", "nonsense"},
 	} {
 		if code, _, _ := run(t, args...); code != 2 {
@@ -182,5 +185,88 @@ func TestJoinToken(t *testing.T) {
 	}
 	if code, _, stderr := run(t, append(args, "--roles", "mail")...); code != 1 || !strings.Contains(stderr, "unknown role") {
 		t.Errorf("join-token with an unknown role = %d %s", code, stderr)
+	}
+
+	// "all" gives every role, as the installer asks for the main server.
+	if code, _, stderr := run(t, append(args, "--roles", "all")...); code != 0 {
+		t.Fatalf("join-token --roles all = %d %s", code, stderr)
+	}
+	var roles []string
+	if err := st.Pool().QueryRow(ctx, `SELECT roles FROM join_tokens ORDER BY created_at DESC, id LIMIT 1`).Scan(&roles); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(roles, nodes.RoleIDs()) {
+		t.Errorf("join-token --roles all gave roles %v, want %v", roles, nodes.RoleIDs())
+	}
+}
+
+func TestSetupAnswers(t *testing.T) {
+	dbURL := storetest.NewDatabase(t)
+	dir := t.TempDir()
+	write := func(name, content string) string {
+		t.Helper()
+		p := filepath.Join(dir, name)
+		if err := os.WriteFile(p, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	answers := write("setup.yaml", "purpose: own\nhosting_model: single\nai: {provider: anthropic}\n")
+	keyFile := filepath.Join(dir, "kek")
+	args := []string{
+		"setup-answers", "--env-file", "", "--database-url", dbURL, "--public-url", "https://panel.example.com",
+		"--key-file", keyFile, "--file", answers,
+	}
+
+	code, out, stderr := run(t, args...)
+	if code != 0 || !strings.Contains(out, "Profile: Personal server.") || !strings.Contains(out, "  - AI: Enter the provider's API key.") {
+		t.Fatalf("setup-answers = %d %q %s", code, out, stderr)
+	}
+
+	// Secrets need the key that the control plane makes at its first start.
+	aiKey := write("ai.key", "sk-test\n")
+	code, _, stderr = run(t, append(args, "--ai-key-file", aiKey)...)
+	if code != 1 || !strings.Contains(stderr, "start innkeeper-core once first") {
+		t.Fatalf("setup-answers before the key exists = %d %s", code, stderr)
+	}
+	if _, err := os.Stat(keyFile); err == nil {
+		t.Fatal("setup-answers made a key-encryption key")
+	}
+	if _, _, err := secrets.LoadOrCreate(keyFile); err != nil {
+		t.Fatal(err)
+	}
+	code, out, stderr = run(t, append(args, "--ai-key-file", aiKey)...)
+	if code != 0 || strings.Contains(out, "AI:") {
+		t.Fatalf("setup-answers with the AI key = %d %q %s", code, out, stderr)
+	}
+	ctx := context.Background()
+	st, err := store.Open(ctx, dbURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	if _, err := st.Queries().GetSettingsSecret(ctx, "ai_key"); err != nil {
+		t.Errorf("the AI key was not stored: %v", err)
+	}
+
+	for _, tt := range []struct{ name, content, want string }{
+		{"unknown.yaml", "purpose: own\nai_key: sk-1\n", "--ai-key-file"},
+		{"bad.yaml", "identity: {hostname: localhost}\n", "identity.hostname"},
+	} {
+		code, _, stderr := run(t, append(args[:len(args)-1], write(tt.name, tt.content))...)
+		if code != 1 || !strings.Contains(stderr, tt.want) {
+			t.Errorf("setup-answers %s = %d %s", tt.name, code, stderr)
+		}
+	}
+	empty := write("empty.key", "\n")
+	if code, _, stderr := run(t, append(args, "--ai-key-file", empty)...); code != 1 || !strings.Contains(stderr, "empty") {
+		t.Errorf("setup-answers with an empty key file = %d %s", code, stderr)
+	}
+}
+
+func TestReadInput(t *testing.T) {
+	b, err := readInput("-", strings.NewReader("purpose: own\n"))
+	if err != nil || string(b) != "purpose: own\n" {
+		t.Errorf("readInput(-) = %q, %v", b, err)
 	}
 }

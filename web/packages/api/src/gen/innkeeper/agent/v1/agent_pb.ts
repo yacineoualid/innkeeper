@@ -4,8 +4,8 @@
 // @generated from file innkeeper/agent/v1/agent.proto (package innkeeper.agent.v1, syntax proto3)
 /* eslint-disable */
 
-import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Duration } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_duration } from "@bufbuild/protobuf/wkt";
 import type { NodeFacts } from "../../node/v1/node_pb";
@@ -17,7 +17,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/agent/v1/agent.proto.
  */
 export const file_innkeeper_agent_v1_agent: GenFile = /*@__PURE__*/
-  fileDesc("Ch5pbm5rZWVwZXIvYWdlbnQvdjEvYWdlbnQucHJvdG8SEmlubmtlZXBlci5hZ2VudC52MSKAAQoNRW5yb2xsUmVxdWVzdBIOCgZzZWNyZXQYASABKAkSGwoTY2VydGlmaWNhdGVfcmVxdWVzdBgCIAEoDBIVCg1hZ2VudF92ZXJzaW9uGAMgASgJEisKBWZhY3RzGAQgASgLMhwuaW5ua2VlcGVyLm5vZGUudjEuTm9kZUZhY3RzIk4KDkVucm9sbFJlc3BvbnNlEg8KB25vZGVfaWQYASABKAkSEwoLY2VydGlmaWNhdGUYAiABKAwSFgoOY2FfY2VydGlmaWNhdGUYAyABKAwitgEKDkNvbm5lY3RSZXF1ZXN0EioKBWhlbGxvGAEgASgLMhkuaW5ua2VlcGVyLmFnZW50LnYxLkhlbGxvSAASMgoJaGVhcnRiZWF0GAIgASgLMh0uaW5ua2VlcGVyLmFnZW50LnYxLkhlYXJ0YmVhdEgAEjkKDWZhY3RzX2NoYW5nZWQYAyABKAsyIC5pbm5rZWVwZXIuYWdlbnQudjEuRmFjdHNDaGFuZ2VkSABCCQoHbWVzc2FnZSJLCgVIZWxsbxIVCg1hZ2VudF92ZXJzaW9uGAEgASgJEisKBWZhY3RzGAIgASgLMhwuaW5ua2VlcGVyLm5vZGUudjEuTm9kZUZhY3RzIgsKCUhlYXJ0YmVhdCI7CgxGYWN0c0NoYW5nZWQSKwoFZmFjdHMYASABKAsyHC5pbm5rZWVwZXIubm9kZS52MS5Ob2RlRmFjdHMiTAoPQ29ubmVjdFJlc3BvbnNlEi4KB3dlbGNvbWUYASABKAsyGy5pbm5rZWVwZXIuYWdlbnQudjEuV2VsY29tZUgAQgkKB21lc3NhZ2UicAoHV2VsY29tZRIPCgdub2RlX2lkGAEgASgJEh0KFWNvbnRyb2xfcGxhbmVfdmVyc2lvbhgCIAEoCRI1ChJoZWFydGJlYXRfaW50ZXJ2YWwYAyABKAsyGS5nb29nbGUucHJvdG9idWYuRHVyYXRpb24iNgoXUmVuZXdDZXJ0aWZpY2F0ZVJlcXVlc3QSGwoTY2VydGlmaWNhdGVfcmVxdWVzdBgBIAEoDCIvChhSZW5ld0NlcnRpZmljYXRlUmVzcG9uc2USEwoLY2VydGlmaWNhdGUYASABKAwyagoRRW5yb2xsbWVudFNlcnZpY2USVQoGRW5yb2xsEiEuaW5ua2VlcGVyLmFnZW50LnYxLkVucm9sbFJlcXVlc3QaIi5pbm5rZWVwZXIuYWdlbnQudjEuRW5yb2xsUmVzcG9uc2UiBMjzGAIy4QEKDEFnZW50U2VydmljZRJcCgdDb25uZWN0EiIuaW5ua2VlcGVyLmFnZW50LnYxLkNvbm5lY3RSZXF1ZXN0GiMuaW5ua2VlcGVyLmFnZW50LnYxLkNvbm5lY3RSZXNwb25zZSIEyPMYAygBMAEScwoQUmVuZXdDZXJ0aWZpY2F0ZRIrLmlubmtlZXBlci5hZ2VudC52MS5SZW5ld0NlcnRpZmljYXRlUmVxdWVzdBosLmlubmtlZXBlci5hZ2VudC52MS5SZW5ld0NlcnRpZmljYXRlUmVzcG9uc2UiBMjzGANC0wEKFmNvbS5pbm5rZWVwZXIuYWdlbnQudjFCCkFnZW50UHJvdG9QAVpDZ2l0aHViLmNvbS95YWNpbmVvdWFsaWQvaW5ua2VlcGVyL2dlbi9nby9pbm5rZWVwZXIvYWdlbnQvdjE7YWdlbnR2MaICA0lBWKoCEklubmtlZXBlci5BZ2VudC5WMcoCEklubmtlZXBlclxBZ2VudFxWMeICHklubmtlZXBlclxBZ2VudFxWMVxHUEJNZXRhZGF0YeoCFElubmtlZXBlcjo6QWdlbnQ6OlYxYgZwcm90bzM", [file_google_protobuf_duration, file_innkeeper_node_v1_node, file_innkeeper_options_v1_options]);
+  fileDesc("Ch5pbm5rZWVwZXIvYWdlbnQvdjEvYWdlbnQucHJvdG8SEmlubmtlZXBlci5hZ2VudC52MSKAAQoNRW5yb2xsUmVxdWVzdBIOCgZzZWNyZXQYASABKAkSGwoTY2VydGlmaWNhdGVfcmVxdWVzdBgCIAEoDBIVCg1hZ2VudF92ZXJzaW9uGAMgASgJEisKBWZhY3RzGAQgASgLMhwuaW5ua2VlcGVyLm5vZGUudjEuTm9kZUZhY3RzIk4KDkVucm9sbFJlc3BvbnNlEg8KB25vZGVfaWQYASABKAkSEwoLY2VydGlmaWNhdGUYAiABKAwSFgoOY2FfY2VydGlmaWNhdGUYAyABKAwiqAIKDkNvbm5lY3RSZXF1ZXN0EioKBWhlbGxvGAEgASgLMhkuaW5ua2VlcGVyLmFnZW50LnYxLkhlbGxvSAASMgoJaGVhcnRiZWF0GAIgASgLMh0uaW5ua2VlcGVyLmFnZW50LnYxLkhlYXJ0YmVhdEgAEjkKDWZhY3RzX2NoYW5nZWQYAyABKAsyIC5pbm5rZWVwZXIuYWdlbnQudjEuRmFjdHNDaGFuZ2VkSAASNQoLZGVzaXJlZF9hY2sYBCABKAsyHi5pbm5rZWVwZXIuYWdlbnQudjEuRGVzaXJlZEFja0gAEjkKDW9iamVjdF9zdGF0dXMYBSABKAsyIC5pbm5rZWVwZXIuYWdlbnQudjEuT2JqZWN0U3RhdHVzSABCCQoHbWVzc2FnZSJlCgVIZWxsbxIVCg1hZ2VudF92ZXJzaW9uGAEgASgJEisKBWZhY3RzGAIgASgLMhwuaW5ua2VlcGVyLm5vZGUudjEuTm9kZUZhY3RzEhgKEGRlc2lyZWRfcmV2aXNpb24YAyABKAMiCwoJSGVhcnRiZWF0IjsKDEZhY3RzQ2hhbmdlZBIrCgVmYWN0cxgBIAEoCzIcLmlubmtlZXBlci5ub2RlLnYxLk5vZGVGYWN0cyIeCgpEZXNpcmVkQWNrEhAKCHJldmlzaW9uGAEgASgDIo0BCgxPYmplY3RTdGF0dXMSDAoEa2luZBgBIAEoCRIKCgJpZBgCIAEoCRISCgpnZW5lcmF0aW9uGAMgASgDEi4KBXN0YXRlGAQgASgOMh8uaW5ua2VlcGVyLmFnZW50LnYxLk9iamVjdFN0YXRlEg4KBnJlYXNvbhgFIAEoCRIPCgdtZXNzYWdlGAYgASgJIocBCg9Db25uZWN0UmVzcG9uc2USLgoHd2VsY29tZRgBIAEoCzIbLmlubmtlZXBlci5hZ2VudC52MS5XZWxjb21lSAASOQoNZGVzaXJlZF9zdGF0ZRgCIAEoCzIgLmlubmtlZXBlci5hZ2VudC52MS5EZXNpcmVkU3RhdGVIAEIJCgdtZXNzYWdlInUKDERlc2lyZWRTdGF0ZRIPCgdyZXBsYWNlGAEgASgIEjIKB29iamVjdHMYAiADKAsyIS5pbm5rZWVwZXIuYWdlbnQudjEuRGVzaXJlZE9iamVjdBIQCghyZXZpc2lvbhgDIAEoAxIOCgZzeW5jZWQYBCABKAgiigEKDURlc2lyZWRPYmplY3QSDAoEa2luZBgBIAEoCRIKCgJpZBgCIAEoCRISCgpnZW5lcmF0aW9uGAMgASgDEg8KB2RlbGV0ZWQYBCABKAgSMgoHYWNjb3VudBgKIAEoCzIfLmlubmtlZXBlci5hZ2VudC52MS5BY2NvdW50U3BlY0gAQgYKBHNwZWMiWwoLQWNjb3VudFNwZWMSDAoEbmFtZRgBIAEoCRILCgN1aWQYAiABKA0SMQoGbGltaXRzGAMgASgLMiEuaW5ua2VlcGVyLmFnZW50LnYxLkFjY291bnRMaW1pdHMiUQoNQWNjb3VudExpbWl0cxITCgtjcHVfcGVyY2VudBgBIAEoDRIYChBtZW1vcnlfbWF4X2J5dGVzGAIgASgEEhEKCXRhc2tzX21heBgDIAEoDSJwCgdXZWxjb21lEg8KB25vZGVfaWQYASABKAkSHQoVY29udHJvbF9wbGFuZV92ZXJzaW9uGAIgASgJEjUKEmhlYXJ0YmVhdF9pbnRlcnZhbBgDIAEoCzIZLmdvb2dsZS5wcm90b2J1Zi5EdXJhdGlvbiI2ChdSZW5ld0NlcnRpZmljYXRlUmVxdWVzdBIbChNjZXJ0aWZpY2F0ZV9yZXF1ZXN0GAEgASgMIi8KGFJlbmV3Q2VydGlmaWNhdGVSZXNwb25zZRITCgtjZXJ0aWZpY2F0ZRgBIAEoDCqvAQoLT2JqZWN0U3RhdGUSHAoYT0JKRUNUX1NUQVRFX1VOU1BFQ0lGSUVEEAASHAoYT0JKRUNUX1NUQVRFX1BST0dSRVNTSU5HEAESFgoST0JKRUNUX1NUQVRFX1JFQURZEAISGQoVT0JKRUNUX1NUQVRFX0RFR1JBREVEEAMSFwoTT0JKRUNUX1NUQVRFX0ZBSUxFRBAEEhgKFE9CSkVDVF9TVEFURV9ERUxFVEVEEAUyagoRRW5yb2xsbWVudFNlcnZpY2USVQoGRW5yb2xsEiEuaW5ua2VlcGVyLmFnZW50LnYxLkVucm9sbFJlcXVlc3QaIi5pbm5rZWVwZXIuYWdlbnQudjEuRW5yb2xsUmVzcG9uc2UiBMjzGAIy4QEKDEFnZW50U2VydmljZRJcCgdDb25uZWN0EiIuaW5ua2VlcGVyLmFnZW50LnYxLkNvbm5lY3RSZXF1ZXN0GiMuaW5ua2VlcGVyLmFnZW50LnYxLkNvbm5lY3RSZXNwb25zZSIEyPMYAygBMAEScwoQUmVuZXdDZXJ0aWZpY2F0ZRIrLmlubmtlZXBlci5hZ2VudC52MS5SZW5ld0NlcnRpZmljYXRlUmVxdWVzdBosLmlubmtlZXBlci5hZ2VudC52MS5SZW5ld0NlcnRpZmljYXRlUmVzcG9uc2UiBMjzGANC0wEKFmNvbS5pbm5rZWVwZXIuYWdlbnQudjFCCkFnZW50UHJvdG9QAVpDZ2l0aHViLmNvbS95YWNpbmVvdWFsaWQvaW5ua2VlcGVyL2dlbi9nby9pbm5rZWVwZXIvYWdlbnQvdjE7YWdlbnR2MaICA0lBWKoCEklubmtlZXBlci5BZ2VudC5WMcoCEklubmtlZXBlclxBZ2VudFxWMeICHklubmtlZXBlclxBZ2VudFxWMVxHUEJNZXRhZGF0YeoCFElubmtlZXBlcjo6QWdlbnQ6OlYxYgZwcm90bzM", [file_google_protobuf_duration, file_innkeeper_node_v1_node, file_innkeeper_options_v1_options]);
 
 /**
  * EnrollRequest carries the join token's secret and the new node's request.
@@ -117,6 +117,18 @@ export type ConnectRequest = Message<"innkeeper.agent.v1.ConnectRequest"> & {
      */
     value: FactsChanged;
     case: "factsChanged";
+  } | {
+    /**
+     * @generated from field: innkeeper.agent.v1.DesiredAck desired_ack = 4;
+     */
+    value: DesiredAck;
+    case: "desiredAck";
+  } | {
+    /**
+     * @generated from field: innkeeper.agent.v1.ObjectStatus object_status = 5;
+     */
+    value: ObjectStatus;
+    case: "objectStatus";
   } | { case: undefined; value?: undefined };
 };
 
@@ -142,6 +154,14 @@ export type Hello = Message<"innkeeper.agent.v1.Hello"> & {
    * @generated from field: innkeeper.node.v1.NodeFacts facts = 2;
    */
   facts?: NodeFacts | undefined;
+
+  /**
+   * The revision of the desired state the agent has saved; 0 if it has
+   * none. The control plane sends what came after it.
+   *
+   * @generated from field: int64 desired_revision = 3;
+   */
+  desiredRevision: bigint;
 };
 
 /**
@@ -186,6 +206,77 @@ export const FactsChangedSchema: GenMessage<FactsChanged> = /*@__PURE__*/
   messageDesc(file_innkeeper_agent_v1_agent, 5);
 
 /**
+ * DesiredAck says the agent saved the desired state up to a revision.
+ *
+ * @generated from message innkeeper.agent.v1.DesiredAck
+ */
+export type DesiredAck = Message<"innkeeper.agent.v1.DesiredAck"> & {
+  /**
+   * @generated from field: int64 revision = 1;
+   */
+  revision: bigint;
+};
+
+/**
+ * Describes the message innkeeper.agent.v1.DesiredAck.
+ * Use `create(DesiredAckSchema)` to create a new message.
+ */
+export const DesiredAckSchema: GenMessage<DesiredAck> = /*@__PURE__*/
+  messageDesc(file_innkeeper_agent_v1_agent, 6);
+
+/**
+ * ObjectStatus reports what a node made of an object.
+ *
+ * @generated from message innkeeper.agent.v1.ObjectStatus
+ */
+export type ObjectStatus = Message<"innkeeper.agent.v1.ObjectStatus"> & {
+  /**
+   * The object's kind and ID, as in DesiredObject.
+   *
+   * @generated from field: string kind = 1;
+   */
+  kind: string;
+
+  /**
+   * @generated from field: string id = 2;
+   */
+  id: string;
+
+  /**
+   * The generation the node applied or tried to apply.
+   *
+   * @generated from field: int64 generation = 3;
+   */
+  generation: bigint;
+
+  /**
+   * @generated from field: innkeeper.agent.v1.ObjectState state = 4;
+   */
+  state: ObjectState;
+
+  /**
+   * A short code such as "NameTaken"; empty when ready.
+   *
+   * @generated from field: string reason = 5;
+   */
+  reason: string;
+
+  /**
+   * What happened, for people.
+   *
+   * @generated from field: string message = 6;
+   */
+  message: string;
+};
+
+/**
+ * Describes the message innkeeper.agent.v1.ObjectStatus.
+ * Use `create(ObjectStatusSchema)` to create a new message.
+ */
+export const ObjectStatusSchema: GenMessage<ObjectStatus> = /*@__PURE__*/
+  messageDesc(file_innkeeper_agent_v1_agent, 7);
+
+/**
  * ConnectResponse is a message from the control plane.
  *
  * @generated from message innkeeper.agent.v1.ConnectResponse
@@ -200,6 +291,12 @@ export type ConnectResponse = Message<"innkeeper.agent.v1.ConnectResponse"> & {
      */
     value: Welcome;
     case: "welcome";
+  } | {
+    /**
+     * @generated from field: innkeeper.agent.v1.DesiredState desired_state = 2;
+     */
+    value: DesiredState;
+    case: "desiredState";
   } | { case: undefined; value?: undefined };
 };
 
@@ -208,7 +305,175 @@ export type ConnectResponse = Message<"innkeeper.agent.v1.ConnectResponse"> & {
  * Use `create(ConnectResponseSchema)` to create a new message.
  */
 export const ConnectResponseSchema: GenMessage<ConnectResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_agent_v1_agent, 6);
+  messageDesc(file_innkeeper_agent_v1_agent, 8);
+
+/**
+ * DesiredState carries changes to the node's desired state, in revision
+ * order.
+ *
+ * @generated from message innkeeper.agent.v1.DesiredState
+ */
+export type DesiredState = Message<"innkeeper.agent.v1.DesiredState"> & {
+  /**
+   * The agent must replace its desired state: the objects in this message
+   * and the ones after it, up to the one marked synced, are all of it.
+   *
+   * @generated from field: bool replace = 1;
+   */
+  replace: boolean;
+
+  /**
+   * @generated from field: repeated innkeeper.agent.v1.DesiredObject objects = 2;
+   */
+  objects: DesiredObject[];
+
+  /**
+   * The node's revision once these objects are applied. The agent
+   * acknowledges it after saving them.
+   *
+   * @generated from field: int64 revision = 3;
+   */
+  revision: bigint;
+
+  /**
+   * The agent has everything the control plane had when it sent this.
+   *
+   * @generated from field: bool synced = 4;
+   */
+  synced: boolean;
+};
+
+/**
+ * Describes the message innkeeper.agent.v1.DesiredState.
+ * Use `create(DesiredStateSchema)` to create a new message.
+ */
+export const DesiredStateSchema: GenMessage<DesiredState> = /*@__PURE__*/
+  messageDesc(file_innkeeper_agent_v1_agent, 9);
+
+/**
+ * DesiredObject is one object placed on the node, or a tombstone for one
+ * taken off it.
+ *
+ * @generated from message innkeeper.agent.v1.DesiredObject
+ */
+export type DesiredObject = Message<"innkeeper.agent.v1.DesiredObject"> & {
+  /**
+   * The kind, such as "account". An agent that does not know a kind
+   * reports the object failed.
+   *
+   * @generated from field: string kind = 1;
+   */
+  kind: string;
+
+  /**
+   * @generated from field: string id = 2;
+   */
+  id: string;
+
+  /**
+   * The object's version; it goes up on every change to the spec.
+   *
+   * @generated from field: int64 generation = 3;
+   */
+  generation: bigint;
+
+  /**
+   * The object was taken off the node: the agent removes it. The spec is
+   * its last one.
+   *
+   * @generated from field: bool deleted = 4;
+   */
+  deleted: boolean;
+
+  /**
+   * @generated from oneof innkeeper.agent.v1.DesiredObject.spec
+   */
+  spec: {
+    /**
+     * @generated from field: innkeeper.agent.v1.AccountSpec account = 10;
+     */
+    value: AccountSpec;
+    case: "account";
+  } | { case: undefined; value?: undefined };
+};
+
+/**
+ * Describes the message innkeeper.agent.v1.DesiredObject.
+ * Use `create(DesiredObjectSchema)` to create a new message.
+ */
+export const DesiredObjectSchema: GenMessage<DesiredObject> = /*@__PURE__*/
+  messageDesc(file_innkeeper_agent_v1_agent, 10);
+
+/**
+ * AccountSpec is a hosting account: a Linux user with resource limits
+ * (ADR-0005, ADR-0013). The agent derives the home directory
+ * (/home/<name>), the group (same name, GID = UID) and the shell.
+ *
+ * @generated from message innkeeper.agent.v1.AccountSpec
+ */
+export type AccountSpec = Message<"innkeeper.agent.v1.AccountSpec"> & {
+  /**
+   * The Linux user name: 3 to 16 lowercase letters and digits, starting
+   * with a letter.
+   *
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * From the reserved range 100000 to 199999.
+   *
+   * @generated from field: uint32 uid = 2;
+   */
+  uid: number;
+
+  /**
+   * @generated from field: innkeeper.agent.v1.AccountLimits limits = 3;
+   */
+  limits?: AccountLimits | undefined;
+};
+
+/**
+ * Describes the message innkeeper.agent.v1.AccountSpec.
+ * Use `create(AccountSpecSchema)` to create a new message.
+ */
+export const AccountSpecSchema: GenMessage<AccountSpec> = /*@__PURE__*/
+  messageDesc(file_innkeeper_agent_v1_agent, 11);
+
+/**
+ * AccountLimits are the limits of an account's cgroup slice.
+ *
+ * @generated from message innkeeper.agent.v1.AccountLimits
+ */
+export type AccountLimits = Message<"innkeeper.agent.v1.AccountLimits"> & {
+  /**
+   * Percent of one CPU core (CPUQuota).
+   *
+   * @generated from field: uint32 cpu_percent = 1;
+   */
+  cpuPercent: number;
+
+  /**
+   * Hard memory limit in bytes (MemoryMax).
+   *
+   * @generated from field: uint64 memory_max_bytes = 2;
+   */
+  memoryMaxBytes: bigint;
+
+  /**
+   * Processes and threads (TasksMax).
+   *
+   * @generated from field: uint32 tasks_max = 3;
+   */
+  tasksMax: number;
+};
+
+/**
+ * Describes the message innkeeper.agent.v1.AccountLimits.
+ * Use `create(AccountLimitsSchema)` to create a new message.
+ */
+export const AccountLimitsSchema: GenMessage<AccountLimits> = /*@__PURE__*/
+  messageDesc(file_innkeeper_agent_v1_agent, 12);
 
 /**
  * Welcome answers the hello.
@@ -239,7 +504,7 @@ export type Welcome = Message<"innkeeper.agent.v1.Welcome"> & {
  * Use `create(WelcomeSchema)` to create a new message.
  */
 export const WelcomeSchema: GenMessage<Welcome> = /*@__PURE__*/
-  messageDesc(file_innkeeper_agent_v1_agent, 7);
+  messageDesc(file_innkeeper_agent_v1_agent, 13);
 
 /**
  * RenewCertificateRequest carries a request for the node's new key.
@@ -260,7 +525,7 @@ export type RenewCertificateRequest = Message<"innkeeper.agent.v1.RenewCertifica
  * Use `create(RenewCertificateRequestSchema)` to create a new message.
  */
 export const RenewCertificateRequestSchema: GenMessage<RenewCertificateRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_agent_v1_agent, 8);
+  messageDesc(file_innkeeper_agent_v1_agent, 14);
 
 /**
  * RenewCertificateResponse holds the new certificate.
@@ -281,7 +546,60 @@ export type RenewCertificateResponse = Message<"innkeeper.agent.v1.RenewCertific
  * Use `create(RenewCertificateResponseSchema)` to create a new message.
  */
 export const RenewCertificateResponseSchema: GenMessage<RenewCertificateResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_agent_v1_agent, 9);
+  messageDesc(file_innkeeper_agent_v1_agent, 15);
+
+/**
+ * ObjectState is how far a node got in applying an object.
+ *
+ * @generated from enum innkeeper.agent.v1.ObjectState
+ */
+export enum ObjectState {
+  /**
+   * @generated from enum value: OBJECT_STATE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * Being applied.
+   *
+   * @generated from enum value: OBJECT_STATE_PROGRESSING = 1;
+   */
+  PROGRESSING = 1,
+
+  /**
+   * Applied as the spec says.
+   *
+   * @generated from enum value: OBJECT_STATE_READY = 2;
+   */
+  READY = 2,
+
+  /**
+   * Applied in part; the reason says what is missing.
+   *
+   * @generated from enum value: OBJECT_STATE_DEGRADED = 3;
+   */
+  DEGRADED = 3,
+
+  /**
+   * Could not be applied; it is tried again later.
+   *
+   * @generated from enum value: OBJECT_STATE_FAILED = 4;
+   */
+  FAILED = 4,
+
+  /**
+   * Removed from the node after the control plane deleted it.
+   *
+   * @generated from enum value: OBJECT_STATE_DELETED = 5;
+   */
+  DELETED = 5,
+}
+
+/**
+ * Describes the enum innkeeper.agent.v1.ObjectState.
+ */
+export const ObjectStateSchema: GenEnum<ObjectState> = /*@__PURE__*/
+  enumDesc(file_innkeeper_agent_v1_agent, 0);
 
 /**
  * EnrollmentService turns a join token into a node certificate. Only the
@@ -312,8 +630,10 @@ export const EnrollmentService: GenService<{
  */
 export const AgentService: GenService<{
   /**
-   * Connect is the agent's long-lived stream. The agent opens with a hello,
-   * then sends heartbeats; the control plane answers with a welcome.
+   * Connect is the agent's long-lived stream (ADR-0012, ADR-0013). The
+   * agent opens with a hello, then sends heartbeats, acknowledgements and
+   * object statuses. The control plane answers with a welcome, then sends
+   * the node's desired state.
    *
    * @generated from rpc innkeeper.agent.v1.AgentService.Connect
    */

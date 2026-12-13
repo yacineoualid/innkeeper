@@ -3,11 +3,11 @@
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
 import { SetupService } from "@innkeeper/api";
+import { Field, Notice, PrimaryButton } from "@innkeeper/ui";
 import { Link } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { errorMessage } from "../lib/errors.ts";
 import { createPasskey, passkeysSupported } from "../lib/webauthn.ts";
-import { Field, Notice, PrimaryButton } from "./Form.tsx";
 
 /**
  * Creates the first administrator with the setup token from the setup URL,

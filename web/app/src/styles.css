@@ -4,6 +4,9 @@
 @import "@innkeeper/tokens/theme.css";
 @import "@fontsource-variable/dm-sans";
 
+/* The shared components keep their classes in their own package. */
+@source "../../packages/ui/src";
+
 @layer base {
   html {
     background-color: var(--ik-canvas);

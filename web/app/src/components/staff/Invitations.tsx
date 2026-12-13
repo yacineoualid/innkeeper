@@ -3,13 +3,12 @@
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
 import { type CreateInvitationResponse, type Role, TeamService } from "@innkeeper/api";
+import { Button, Card, Field, Notice, SelectField } from "@innkeeper/ui";
 import { Check, Copy, UserPlus } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
 import { StepUpCancelled } from "../../lib/stepup.ts";
-import { Card } from "../AreaShell.tsx";
-import { Button, Field, Notice, SelectField } from "../Form.tsx";
 import { useStepUp } from "../StepUp.tsx";
 
 /** Pending invitations, and for managers a form to invite someone. */

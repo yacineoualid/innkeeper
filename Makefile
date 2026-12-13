@@ -11,7 +11,11 @@ export CGO_ENABLED := 0
 MODULE  := github.com/yacineoualid/innkeeper
 VERSION ?= $(or $(shell git describe --tags --match 'v*' --dirty 2>/dev/null | sed 's/^v//'),0.0.0-dev)
 COMMIT  ?= $(shell git rev-parse HEAD 2>/dev/null)
-BUILD_TIME ?= $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
+# Builds are reproducible (ADR-0015): times come from the last commit, not the
+# clock. nFPM reads SOURCE_DATE_EPOCH for the times inside the packages.
+SOURCE_DATE_EPOCH ?= $(or $(shell git log -1 --format=%ct 2>/dev/null),$(shell date +%s))
+export SOURCE_DATE_EPOCH
+BUILD_TIME ?= $(shell TZ=UTC git log -1 --format=%cd --date=format-local:%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u +%Y-%m-%dT%H:%M:%SZ)
 LDFLAGS := -s -w \
 	-X $(MODULE)/internal/version.Version=$(VERSION) \
 	-X $(MODULE)/internal/version.Commit=$(COMMIT) \
@@ -34,6 +38,8 @@ GOLANGCI_LINT_VERSION        := v2.15.0
 GOVULNCHECK_VERSION          := v1.10.0
 NFPM_VERSION                 := v2.49.0
 SQLC_VERSION                 := v1.31.1
+SYFT_VERSION                 := v1.57.2
+COSIGN_VERSION               := v3.1.6
 
 # Local development database; see CONTRIBUTING.md to create it.
 DEV_DATABASE_URL ?= postgres://innkeeper_dev:innkeeper_dev@localhost:5432/innkeeper_dev?sslmode=disable
@@ -54,7 +60,7 @@ install-tools = @mkdir -p $(TOOLS) && for t in $(1); do echo "go install $$t"; G
 help: ## Show this help
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  \033[1m%-16s\033[0m %s\n", $$1, $$2}'
 
-.PHONY: tools tools-gen tools-lint tools-pkg
+.PHONY: tools tools-gen tools-lint tools-pkg tools-sbom tools-sign
 tools: tools-gen tools-lint tools-pkg ## Install all pinned Go tools into .bin/
 tools-gen: ## Install the code generators (buf and plugins, sqlc)
 	$(call install-tools,$(GEN_TOOLS))
@@ -64,6 +70,12 @@ tools-lint: ## Install golangci-lint and govulncheck
 	$(call install-tools,$(LINT_TOOLS))
 tools-pkg: ## Install nFPM
 	$(call install-tools,$(PKG_TOOLS))
+tools-sbom: ## Install syft, which writes the release SBOM
+	@mkdir -p $(TOOLS)
+	@# syft names itself and its version in every SBOM it writes.
+	GOBIN=$(TOOLS) go install -ldflags '-X main.version=$(SYFT_VERSION:v%=%)' github.com/anchore/syft/cmd/syft@$(SYFT_VERSION)
+tools-sign: ## Install cosign, which signs and checks releases
+	$(call install-tools,github.com/sigstore/cosign/v3/cmd/cosign@$(COSIGN_VERSION))
 
 .PHONY: web-deps
 web-deps: ## Install the web dependencies
@@ -88,6 +100,14 @@ build: ## Build the binaries without the web app into dist/linux_<arch>/
 web: ## Build the web app into web/app/dist/
 	cd web && $(PNPM) --filter @innkeeper/app build
 
+.PHONY: storybook
+storybook: ## Run Storybook, the component catalogue, on 127.0.0.1:6006
+	cd web && $(PNPM) --filter @innkeeper/ui storybook
+
+.PHONY: storybook-build
+storybook-build: ## Build Storybook as static files into web/packages/ui/dist/storybook/
+	cd web && $(PNPM) --filter @innkeeper/ui build-storybook
+
 .PHONY: build-webui
 build-webui: web ## Build the binaries with the web app embedded
 	GOOS=linux GOARCH=$(ARCH) go build -tags webui -trimpath -ldflags '$(LDFLAGS)' -o $(BIN_DIR)/ ./cmd/...
@@ -111,6 +131,9 @@ lint: ## Run all linters and format checks
 	$(TOOLS)/buf format --diff --exit-code
 	cd web && $(PNPM) lint && $(PNPM) -r typecheck
 	scripts/check-spdx.sh
+	@if command -v shellcheck >/dev/null 2>&1; then \
+		shellcheck packaging/install/install.sh packaging/scripts/*.sh packaging/release/*.sh; \
+	else echo "shellcheck is not installed: skipped the shell scripts (CI checks them)"; fi
 
 .PHONY: fmt
 fmt: ## Format Go, Protobuf and web code
@@ -136,6 +159,27 @@ package: build-webui ## Build deb and rpm packages into dist/
 				--config $(DIST)/$$pkg-$(ARCH).nfpm.yaml --packager $$fmt --target $(DIST)/ || exit 1; \
 		done; \
 	done
+
+.PHONY: version
+version: ## Print the version that builds get
+	@echo $(VERSION)
+
+.PHONY: sbom
+sbom: ## Write the SBOM of the source tree into dist/ (needs make tools-sbom)
+	@test -x $(TOOLS)/syft || { echo "syft is not installed: run make tools-sbom"; exit 1; }
+	@mkdir -p $(DIST)
+	@# Every Go module in go.sum and npm package in the pnpm lockfile, build-only
+	@# ones included; installed copies and build output are left out.
+	$(TOOLS)/syft scan dir:. --quiet --source-name innkeeper --source-version $(VERSION) \
+		--exclude './**/node_modules/**' --exclude './dist/**' --exclude './.bin/**' --exclude './.dev/**' \
+		--output spdx-json=$(DIST)/innkeeper-$(VERSION).spdx.json
+
+.PHONY: release-files
+release-files: ## Build every file of a release into dist/release, as the release workflow does
+	$(MAKE) package ARCH=amd64 VERSION=$(VERSION)
+	$(MAKE) package ARCH=arm64 VERSION=$(VERSION)
+	$(MAKE) sbom VERSION=$(VERSION)
+	packaging/release/assemble.sh $(VERSION) $(DIST)/release $(DIST)
 
 # In development, people use the web app through `make dev-web` on port 5173.
 # Keys and agent state live in .dev/, which git ignores.
@@ -165,4 +209,4 @@ dev-web: ## Run the web app with hot reload (proxies the API to dev-core)
 
 .PHONY: clean
 clean: ## Remove build output
-	rm -rf $(DIST) web/app/dist
+	rm -rf $(DIST) web/app/dist web/packages/ui/dist

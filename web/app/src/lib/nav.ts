@@ -1,22 +1,36 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import type { GetCurrentUserResponse } from "@innkeeper/api";
+import type { GetCurrentUserResponse, GetInstallationResponse } from "@innkeeper/api";
 import type { NavItem } from "../components/AreaShell.tsx";
 import { can, Permission } from "./session.ts";
+import { Feature } from "./setup.ts";
 
-/** The console's sections. Items without a path are planned. */
-export function consoleNav(me: GetCurrentUserResponse | undefined): NavItem[] {
+/**
+ * The console's sections, by the user's permissions and the features of the
+ * installation's profile. Items without a path are planned.
+ */
+export function consoleNav(
+  me: GetCurrentUserResponse | undefined,
+  installation: GetInstallationResponse | undefined,
+): NavItem[] {
+  const has = (feature: string) => installation?.features.includes(feature) ?? false;
+  const settingUp = installation !== undefined && !installation.setupFinished;
   return [
     { label: "Overview", to: "/console" },
+    ...(settingUp && can(me, Permission.SettingsManage)
+      ? [{ label: "Finish setup", to: "/console/setup" }]
+      : []),
     ...(can(me, Permission.NodesRead) ? [{ label: "Servers", to: "/console/servers" }] : []),
     { label: "Sites and apps", milestone: "P1" },
-    { label: "Hosting accounts", milestone: "P2" },
-    { label: "Customers and billing", milestone: "P3" },
-    { label: "Support", milestone: "P3" },
+    ...(can(me, Permission.HostingRead)
+      ? [{ label: "Hosting accounts", to: "/console/accounts" }]
+      : []),
+    ...(has(Feature.Commerce) ? [{ label: "Customers and billing", milestone: "P3" }] : []),
+    ...(has(Feature.Support) ? [{ label: "Support", milestone: "P3" }] : []),
     ...(can(me, Permission.StaffRead) ? [{ label: "Staff and roles", to: "/console/staff" }] : []),
     ...(can(me, Permission.AuditRead) ? [{ label: "Audit log", to: "/console/audit" }] : []),
     ...(can(me, Permission.JobsRead) ? [{ label: "Jobs", to: "/console/jobs" }] : []),
     { label: "Your account", to: "/console/account" },
-    { label: "Settings", milestone: "P0" },
+    ...(can(me, Permission.SettingsRead) ? [{ label: "Settings", to: "/console/settings" }] : []),
   ];
 }

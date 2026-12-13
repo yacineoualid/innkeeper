@@ -27,6 +27,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/identity/v1/identityv1connect"
+	setupv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/setup/v1"
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/setup/v1/setupv1connect"
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/team/v1/teamv1connect"
 	"github.com/yacineoualid/innkeeper/internal/auth"
@@ -137,10 +138,24 @@ func New(s *store.Store, cfg Config, log *slog.Logger) (*Service, error) {
 	}, nil
 }
 
+// Wizard answers the setup service's methods for the signed-in part of the
+// setup wizard (ADR-0014); package setup implements it.
+type Wizard interface {
+	GetInstallation(context.Context, *setupv1.GetInstallationRequest) (*setupv1.GetInstallationResponse, error)
+	GetSetup(context.Context, *setupv1.GetSetupRequest) (*setupv1.GetSetupResponse, error)
+	SaveSetup(context.Context, *setupv1.SaveSetupRequest) (*setupv1.SaveSetupResponse, error)
+	CheckEmail(context.Context, *setupv1.CheckEmailRequest) (*setupv1.CheckEmailResponse, error)
+	FinishSetup(context.Context, *setupv1.FinishSetupRequest) (*setupv1.FinishSetupResponse, error)
+}
+
 // Register adds the setup, sign-in, account, invitation, recovery and team
-// services to server.
-func (s *Service) Register(server *connect.Server) {
-	setupv1connect.RegisterSetupServiceHandler(server, setupHandler{s})
+// services to server. The setup service's wizard methods go to wizard; with
+// nil, they answer Unimplemented.
+func (s *Service) Register(server *connect.Server, wizard Wizard) {
+	if wizard == nil {
+		wizard = setupv1connect.UnimplementedSetupServiceHandler{}
+	}
+	setupv1connect.RegisterSetupServiceHandler(server, setupHandler{s: s, Wizard: wizard})
 	identityv1connect.RegisterAuthServiceHandler(server, authHandler{s})
 	identityv1connect.RegisterAccountServiceHandler(server, accountHandler{s})
 	identityv1connect.RegisterInvitationServiceHandler(server, invitationHandler{s})

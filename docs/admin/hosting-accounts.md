@@ -1,0 +1,101 @@
+# Hosting accounts
+
+A hosting account is a Linux user on a web server, with its own group, its own home directory and limits on CPU, memory and processes. Everything the account runs will run inside those limits. For now an account is only that: sites, databases, mail and SSH access are added to accounts in later milestones.
+
+This guide covers creating, changing and removing accounts, and what each state on the **Hosting accounts** page means. The decisions behind it are in [ADR-0013](../adr/0013-desired-state-sync-and-hosting-accounts.md); the isolation model they build on is [ADR-0005](../adr/0005-account-isolation.md).
+
+## Before you start
+
+- You need at least one server with the **web** role. See [Servers](servers.md) to add one.
+- The agent runs as root. The `innkeeper-agent` package's service already does.
+- Limits are applied by systemd. On a server without systemd, such as a container, accounts are created but their limits are not applied, and they show as **Degraded**.
+
+## Who can do what
+
+| Role | See accounts | Create, change and remove accounts |
+|---|---|---|
+| Owner | yes | yes |
+| System administrator | yes | yes |
+| Billing, Support, Auditor | yes | |
+
+Removing an account also asks for your passkey, if you have not used it in the last 10 minutes.
+
+## Create an account
+
+1. In the Admin console, open **Hosting accounts**.
+2. Under **Create an account**, enter a **Name**. It becomes the Linux user name, so it must be 3 to 16 lowercase letters and digits, starting with a letter. Names that system users and services use, such as `root`, `admin`, `www`, `mail` or `mysql`, are refused. The name cannot be changed later.
+3. Choose a **Server**, or leave **Let Innkeeper choose**. Innkeeper then picks an online web server first, then the one with the fewest accounts, then the one that joined first.
+4. Set the **Limits**, or keep the defaults:
+
+   | Limit | Default | Range | Meaning |
+   |---|---|---|---|
+   | CPU (percent) | 100 | 10 to 6400 | Percent of one processor core: 100 is one core, 250 is two and a half |
+   | Memory (MiB) | 1024 | 128 to 262144 | The hard memory limit. Swap is not allowed |
+   | Processes | 100 | 10 to 10000 | Processes and threads together |
+
+5. Choose **Create account**. The account appears in the list as **Waiting** or **Applying**, and turns **Ready** within seconds if its server is online.
+
+### What the server does
+
+The agent on the account's server:
+
+- creates a group and a user with the account's name and the same number as user and group ID. IDs come from the range 100000 to 199999 and are never used twice, even after an account is removed. Gaps in the numbers are normal: an attempt that was refused can use one up;
+- gives the user the home directory `/home/<name>`, owned by the account, with mode `0750`, and the shell `/usr/sbin/nologin`: nobody can log in as an account yet;
+- writes the limits to `/etc/systemd/system/user-<uid>.slice.d/50-innkeeper.conf`, then runs `systemctl daemon-reload`. The file sets `CPUQuota`, `MemoryMax`, `MemoryHigh` (90% of the hard limit, where the kernel starts to reclaim memory), `MemorySwapMax=0` and `TasksMax`;
+- checks every account again every 10 minutes and puts back what was changed by hand, such as the shell, the home directory's mode or the limits file.
+
+The agent never takes over a user or group that already exists with another ID, nor an ID that another user or group holds. The account then shows as **Failed**, and nothing on the server is changed.
+
+## The Hosting accounts page
+
+Each account shows its user ID, its server, its home directory, its limits and its state. The page refreshes every 3 seconds while a change is on its way to a server, and every 15 seconds otherwise.
+
+| State | Meaning |
+|---|---|
+| **Waiting** | Innkeeper is about to send the account to its server. |
+| **Applying** | The server has not yet applied the latest change. A server that is offline applies it when it reconnects. |
+| **Ready** | The server applied the latest change. |
+| **Degraded** | The server applied the change in part. The message says what is missing. |
+| **Failed** | The server could not apply the change. The message and its code say why. The server tries again every minute. |
+| **Removing** | The server is deleting the account. |
+| **Server removed** | The account's server was removed from the installation. The account can no longer change. |
+
+## Change the limits
+
+Choose **Change limits** next to the account, enter the new limits, then **Save limits**. The account shows **Applying** until its server has written the new limits.
+
+## Remove an account
+
+Choose **Remove** next to the account, read the warning, then choose **Remove** with the account's name, and use your passkey if asked.
+
+**Removing an account deletes its files.** The server deletes the limits file, the user with its home directory and every file in it, then the group. Innkeeper does not back up accounts yet, so this cannot be undone.
+
+The account shows **Removing** until its server confirms, then leaves the list. Its name can then be used again; its ID is not.
+
+## Servers that are offline or removed
+
+- **Offline server.** Changes wait for it. When the agent reconnects, it gets every change it missed, in order. The agent keeps its last known accounts in `/var/lib/innkeeper/agent/desired.json` and keeps checking them while the control plane is out of reach.
+- **Removed server.** Its accounts show **Server removed**, and nothing on the server is changed: the Linux users and their files stay there. Removing such an account only removes it from Innkeeper. Delete the users on the old server by hand, with `userdel --remove <name>`, if you need to.
+- **A server that joins again** joins as a new server. Users left from before are not its accounts: creating an account with one of their names on it fails with `NameTaken` until the old user is deleted.
+
+## Audit log and jobs
+
+Creating an account, changing its limits (with the old and new values) and removing it are recorded in the audit log.
+
+Each change is sent to its server by a background job, listed on the **Jobs** page as *Deliver hosting.account_changed to hosting-sync*. If an account stays **Waiting**, look there for a failed job.
+
+## If something goes wrong
+
+The code in brackets after the server's message says what happened.
+
+| Code | Meaning and what to do |
+|---|---|
+| `NoSystemd` | systemd is not running on the server, so the limits are not applied. The user, its home directory and the limits file are there. Use a server where systemd runs (not a container). |
+| `NotRoot` | The agent does not run as root. Start it with the `innkeeperd` service from the package. |
+| `NameTaken` | A user or group with this name already exists on the server, with another ID. Innkeeper does not take it over. Remove the account and choose another name, or delete the old user on the server if it is left over. |
+| `IdTaken` | The account's ID is held by another user or group on the server, probably made by hand in Innkeeper's range. Remove the account and create it again, which gives it a new ID, or move the other user out of the range 100000 to 199999. |
+| `SystemError` | A command such as `useradd` failed. The message holds its output. The server tries again every minute. |
+| `SystemdReload` | `systemctl daemon-reload` failed. Check `systemctl status` and `journalctl -u innkeeperd` on the server. The server tries again every minute. |
+| `BadSpec`, `UnknownKind` | The agent did not understand the account. Upgrade the agent to the control plane's version. |
+
+An account that stays **Applying** usually means that its server is offline: check the **Servers** page, then `systemctl status innkeeperd` and `journalctl -u innkeeperd` on the server.

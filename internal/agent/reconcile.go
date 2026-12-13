@@ -1,0 +1,233 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package agent
+
+import (
+	"context"
+	"log/slog"
+	"maps"
+	"slices"
+	"sync"
+	"time"
+
+	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
+)
+
+const (
+	// defaultResync is how often every object is reconciled again, to
+	// repair drift (ADR-0013).
+	defaultResync = 10 * time.Minute
+	// defaultRetry is how soon an object that failed is tried again.
+	defaultRetry = time.Minute
+)
+
+// Reconciler applies the objects of one kind (ADR-0003). Both methods must
+// be idempotent: running one twice changes nothing the second time.
+type Reconciler interface {
+	// Apply makes the node match the object's spec.
+	Apply(ctx context.Context, obj *agentv1.DesiredObject) Result
+	// Delete removes what Apply made. It reports OBJECT_STATE_DELETED when
+	// nothing is left.
+	Delete(ctx context.Context, obj *agentv1.DesiredObject) Result
+}
+
+// Result is what a reconciler reached.
+type Result struct {
+	State   agentv1.ObjectState
+	Reason  string
+	Message string
+}
+
+func ready() Result { return Result{State: agentv1.ObjectState_OBJECT_STATE_READY} }
+
+func deleted() Result { return Result{State: agentv1.ObjectState_OBJECT_STATE_DELETED} }
+
+func failed(reason, message string) Result {
+	return Result{State: agentv1.ObjectState_OBJECT_STATE_FAILED, Reason: reason, Message: message}
+}
+
+func degraded(reason, message string) Result {
+	return Result{State: agentv1.ObjectState_OBJECT_STATE_DEGRADED, Reason: reason, Message: message}
+}
+
+// worker reconciles the desired state, one object at a time, and keeps
+// the statuses to report. It runs whether or not the control plane is
+// reachable.
+type worker struct {
+	desired     *desired
+	reconcilers map[string]Reconciler
+	resync      time.Duration
+	retry       time.Duration
+	log         *slog.Logger
+
+	mu       sync.Mutex
+	due      map[key]bool
+	statuses map[key]*agentv1.ObjectStatus
+	unsent   map[key]bool
+	kick     chan struct{} // wakes the worker
+	report   chan struct{} // tells the stream that statuses wait
+}
+
+func newWorker(d *desired, reconcilers map[string]Reconciler, resync, retry time.Duration, log *slog.Logger) *worker {
+	return &worker{
+		desired:     d,
+		reconcilers: reconcilers,
+		resync:      resync,
+		retry:       retry,
+		log:         log,
+		due:         map[key]bool{},
+		statuses:    map[key]*agentv1.ObjectStatus{},
+		unsent:      map[key]bool{},
+		kick:        make(chan struct{}, 1),
+		report:      make(chan struct{}, 1),
+	}
+}
+
+// run reconciles until ctx is cancelled: everything at start and every
+// resync interval, and what changed whenever enqueue is called.
+func (w *worker) run(ctx context.Context) {
+	w.enqueue(w.desired.keys()...)
+	ticker := time.NewTicker(w.resync)
+	defer ticker.Stop()
+	for {
+		for {
+			k, ok := w.next()
+			if !ok {
+				break
+			}
+			w.reconcile(ctx, k)
+			if ctx.Err() != nil {
+				return
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-w.kick:
+		case <-ticker.C:
+			w.enqueue(w.desired.keys()...)
+		}
+	}
+}
+
+// enqueue marks objects to be reconciled.
+func (w *worker) enqueue(keys ...key) {
+	if len(keys) == 0 {
+		return
+	}
+	w.mu.Lock()
+	for _, k := range keys {
+		w.due[k] = true
+	}
+	w.mu.Unlock()
+	select {
+	case w.kick <- struct{}{}:
+	default:
+	}
+}
+
+// next takes a due object, in a stable order.
+func (w *worker) next() (key, bool) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if len(w.due) == 0 {
+		return key{}, false
+	}
+	keys := slices.SortedFunc(maps.Keys(w.due), func(a, b key) int { return compare(a.String(), b.String()) })
+	delete(w.due, keys[0])
+	return keys[0], true
+}
+
+func (w *worker) reconcile(ctx context.Context, k key) {
+	obj := w.desired.get(k)
+	if obj == nil {
+		return
+	}
+	var res Result
+	switch r := w.reconcilers[k.Kind]; {
+	case r == nil:
+		res = failed("UnknownKind", "this agent does not know objects of kind "+k.Kind+"; update it")
+	case obj.GetDeleted():
+		res = r.Delete(ctx, obj)
+	default:
+		res = r.Apply(ctx, obj)
+	}
+	if ctx.Err() != nil {
+		return // stopped half-way: the next run starts again
+	}
+	log := w.log.With("object", k.String(), "generation", obj.GetGeneration())
+	switch res.State {
+	case agentv1.ObjectState_OBJECT_STATE_DELETED:
+		if err := w.desired.forget(k, obj.GetGeneration()); err != nil {
+			log.Error("cannot save the desired state", "error", err)
+		}
+	case agentv1.ObjectState_OBJECT_STATE_FAILED:
+		log.Warn("could not apply an object; will try again", "reason", res.Reason, "message", res.Message,
+			"retry_in", w.retry)
+		time.AfterFunc(w.retry, func() { w.enqueue(k) })
+	}
+	w.setStatus(&agentv1.ObjectStatus{
+		Kind:       k.Kind,
+		Id:         k.ID,
+		Generation: obj.GetGeneration(),
+		State:      res.State,
+		Reason:     res.Reason,
+		Message:    res.Message,
+	}, log)
+}
+
+// setStatus records a status; it is sent when it changed.
+func (w *worker) setStatus(st *agentv1.ObjectStatus, log *slog.Logger) {
+	k := key{Kind: st.GetKind(), ID: st.GetId()}
+	w.mu.Lock()
+	old := w.statuses[k]
+	same := old != nil && old.GetGeneration() == st.GetGeneration() && old.GetState() == st.GetState() &&
+		old.GetReason() == st.GetReason() && old.GetMessage() == st.GetMessage()
+	if !same {
+		w.statuses[k] = st
+		w.unsent[k] = true
+	}
+	w.mu.Unlock()
+	if same {
+		return
+	}
+	log.Info("object reconciled", "state", st.GetState().String(), "reason", st.GetReason())
+	select {
+	case w.report <- struct{}{}:
+	default:
+	}
+}
+
+// takeUnsent returns the statuses not sent yet. Statuses of deleted objects
+// are dropped once taken: nothing more will be said about them.
+func (w *worker) takeUnsent() []*agentv1.ObjectStatus {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	out := make([]*agentv1.ObjectStatus, 0, len(w.unsent))
+	for k := range w.unsent {
+		st := w.statuses[k]
+		out = append(out, st)
+		if st.GetState() == agentv1.ObjectState_OBJECT_STATE_DELETED {
+			delete(w.statuses, k)
+		}
+	}
+	clear(w.unsent)
+	slices.SortFunc(out, func(a, b *agentv1.ObjectStatus) int { return compare(a.GetId(), b.GetId()) })
+	return out
+}
+
+// resendAll marks every status to be sent again, for a new stream.
+func (w *worker) resendAll() {
+	w.mu.Lock()
+	for k := range w.statuses {
+		w.unsent[k] = true
+	}
+	n := len(w.unsent)
+	w.mu.Unlock()
+	if n > 0 {
+		select {
+		case w.report <- struct{}{}:
+		default:
+		}
+	}
+}

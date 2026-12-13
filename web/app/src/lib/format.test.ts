@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { describe, expect, it } from "vitest";
-import { describeUserAgent } from "./format.ts";
+import { describeUserAgent, formatMoney, sentence } from "./format.ts";
 
 describe("describeUserAgent", () => {
   it.each([
@@ -26,5 +26,23 @@ describe("describeUserAgent", () => {
     ["", "Unknown device"],
   ])("%s", (ua, want) => {
     expect(describeUserAgent(ua)).toBe(want);
+  });
+});
+
+describe("sentence", () => {
+  it.each([
+    ["systemd is not running", "Systemd is not running."],
+    ["Done!", "Done!"],
+    [" already a sentence. ", "Already a sentence."],
+    ["", ""],
+  ])("%j", (text, want) => {
+    expect(sentence(text)).toBe(want);
+  });
+});
+
+describe("formatMoney", () => {
+  it("writes euros", () => {
+    expect(formatMoney(1299, "en-GB")).toBe("€12.99");
+    expect(formatMoney(-120, "en-GB")).toBe("-€1.20");
   });
 });

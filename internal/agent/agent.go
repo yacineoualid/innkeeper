@@ -4,8 +4,10 @@
 //
 // The agent dials out to the control plane, receives desired state and
 // reports status (ADR-0003, ADR-0004). It joins the installation with a
-// join token, then keeps a stream open to the control plane (ADR-0012).
-// Desired state arrives on that stream in a later step.
+// join token, then keeps a stream open to the control plane (ADR-0012). On
+// that stream it receives the node's desired state, saves it, applies it
+// with one reconciler per kind of object, and reports what it did
+// (ADR-0013).
 package agent
 
 import (
@@ -28,6 +30,7 @@ import (
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1/agentv1connect"
+	"github.com/yacineoualid/innkeeper/internal/hosting/account"
 	"github.com/yacineoualid/innkeeper/internal/pki"
 	"github.com/yacineoualid/innkeeper/internal/version"
 )
@@ -61,6 +64,14 @@ type Config struct {
 	// PollInterval is how often the agent checks its state directory while
 	// it waits to be joined; zero means five seconds.
 	PollInterval time.Duration
+	// Reconcilers apply objects, by kind; nil means the real ones.
+	Reconcilers map[string]Reconciler
+	// ResyncInterval is how often every object is reconciled again; zero
+	// means ten minutes.
+	ResyncInterval time.Duration
+	// RetryInterval is how soon a failed object is tried again; zero means
+	// one minute.
+	RetryInterval time.Duration
 }
 
 // Agent is the node agent.
@@ -82,6 +93,15 @@ func New(cfg Config, log *slog.Logger) *Agent {
 	}
 	if cfg.PollInterval == 0 {
 		cfg.PollInterval = defaultPollInterval
+	}
+	if cfg.Reconcilers == nil {
+		cfg.Reconcilers = map[string]Reconciler{account.Kind: newAccounts()}
+	}
+	if cfg.ResyncInterval == 0 {
+		cfg.ResyncInterval = defaultResync
+	}
+	if cfg.RetryInterval == 0 {
+		cfg.RetryInterval = defaultRetry
 	}
 	return &Agent{cfg: cfg, log: log}
 }
@@ -107,6 +127,12 @@ func (a *Agent) Run(ctx context.Context) error {
 
 	var retry backoff
 	var waiting string // the reason last logged, so a wait is logged once
+	var nw *nodeWorker
+	defer func() {
+		if nw != nil {
+			nw.stop()
+		}
+	}()
 	for ctx.Err() == nil {
 		id, err := LoadIdentity(a.cfg.StateDir)
 		if err != nil {
@@ -125,7 +151,13 @@ func (a *Agent) Run(ctx context.Context) error {
 			continue
 		}
 
-		connected, err := a.session(ctx, id)
+		if nw == nil || nw.node != id.NodeID {
+			if nw != nil {
+				nw.stop()
+			}
+			nw = a.startWorker(ctx, id.NodeID)
+		}
+		connected, err := a.session(ctx, id, nw.w)
 		if connected {
 			retry.reset()
 		}
@@ -133,6 +165,35 @@ func (a *Agent) Run(ctx context.Context) error {
 	}
 	a.log.Info("agent stopped")
 	return nil
+}
+
+// nodeWorker is the worker that applies one node's desired state.
+type nodeWorker struct {
+	node uuid.UUID
+	w    *worker
+	stop func()
+}
+
+// startWorker loads the node's desired state and starts applying it, even
+// before the control plane answers (ADR-0003 §5).
+func (a *Agent) startWorker(ctx context.Context, node uuid.UUID) *nodeWorker {
+	d, err := loadDesired(a.cfg.StateDir, node)
+	switch {
+	case errors.Is(err, errOtherNode):
+		a.log.Warn(err.Error())
+	case err != nil:
+		a.log.Error("cannot read the saved desired state; starting without it", "error", err)
+	default:
+		a.log.Info("loaded the desired state", "revision", d.revision, "objects", len(d.objects))
+	}
+	w := newWorker(d, a.cfg.Reconcilers, a.cfg.ResyncInterval, a.cfg.RetryInterval, a.log)
+	ctx, cancel := context.WithCancel(ctx)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		w.run(ctx)
+	}()
+	return &nodeWorker{node: node, w: w, stop: func() { cancel(); <-done }}
 }
 
 // afterSession waits as the way a stream ended calls for.
@@ -167,7 +228,7 @@ func (a *Agent) waitForNewIdentity(ctx context.Context, old uuid.UUID) {
 
 // session runs one stream. connected reports whether the control plane
 // welcomed the agent.
-func (a *Agent) session(ctx context.Context, id *Identity) (connected bool, err error) {
+func (a *Agent) session(ctx context.Context, id *Identity, w *worker) (connected bool, err error) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	current := &keyPair{}
@@ -212,8 +273,9 @@ func (a *Agent) session(ctx context.Context, id *Identity) (connected bool, err 
 
 	facts := a.cfg.Facts()
 	if err := stream.Send(&agentv1.ConnectRequest{Message: &agentv1.ConnectRequest_Hello{Hello: &agentv1.Hello{
-		AgentVersion: version.Version,
-		Facts:        facts.Proto(),
+		AgentVersion:    version.Version,
+		Facts:           facts.Proto(),
+		DesiredRevision: w.desired.Revision(),
 	}}}); err != nil {
 		return false, sendErr(err)
 	}
@@ -240,6 +302,8 @@ func (a *Agent) session(ctx context.Context, id *Identity) (connected bool, err 
 		"control_plane_version", welcome.GetControlPlaneVersion(), "heartbeat", interval)
 
 	a.renewIfDue(ctx, svc, id, current)
+	// The control plane may have missed statuses while the stream was down.
+	w.resendAll()
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 	heartbeat := &agentv1.ConnectRequest{Message: &agentv1.ConnectRequest_Heartbeat{Heartbeat: &agentv1.Heartbeat{}}}
@@ -263,7 +327,32 @@ func (a *Agent) session(ctx context.Context, id *Identity) (connected bool, err 
 				return true, errIdentityChanged
 			}
 		case m := <-msgs:
-			a.log.Debug("ignored a message from the control plane", "message", m)
+			ds := m.GetDesiredState()
+			if ds == nil {
+				a.log.Debug("ignored a message from the control plane", "message", m)
+				continue
+			}
+			keys, err := w.desired.apply(ds)
+			if err != nil {
+				// Applied in memory, but not acknowledged: after a restart
+				// the control plane sends it again.
+				a.log.Error("cannot save the desired state", "error", err)
+			} else if err := stream.Send(&agentv1.ConnectRequest{Message: &agentv1.ConnectRequest_DesiredAck{
+				DesiredAck: &agentv1.DesiredAck{Revision: ds.GetRevision()},
+			}}); err != nil {
+				return true, sendErr(err)
+			}
+			if len(keys) > 0 || ds.GetReplace() {
+				a.log.Info("received desired state", "revision", ds.GetRevision(), "objects", len(keys),
+					"replace", ds.GetReplace(), "synced", ds.GetSynced())
+			}
+			w.enqueue(keys...)
+		case <-w.report:
+			for _, st := range w.takeUnsent() {
+				if err := stream.Send(&agentv1.ConnectRequest{Message: &agentv1.ConnectRequest_ObjectStatus{ObjectStatus: st}}); err != nil {
+					return true, sendErr(err)
+				}
+			}
 		case err := <-errc:
 			return true, err
 		case <-ctx.Done():

@@ -3,12 +3,12 @@
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
 import { AuthService, SetupService } from "@innkeeper/api";
+import { Notice, PrimaryButton } from "@innkeeper/ui";
 import { Link } from "@tanstack/react-router";
 import { KeyRound } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { errorMessage } from "../lib/errors.ts";
 import { getPasskey, passkeysSupported } from "../lib/webauthn.ts";
-import { Notice, PrimaryButton } from "./Form.tsx";
 
 /** Signs in with a passkey, then calls onSignedIn. */
 export function SignInForm({ onSignedIn }: { onSignedIn: () => void }) {

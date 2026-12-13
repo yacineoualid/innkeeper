@@ -1,0 +1,614 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package agent
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"syscall"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+
+	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
+	"github.com/yacineoualid/innkeeper/internal/hosting/account"
+)
+
+func accountObj(id, name string, uid uint32, generation int64, deleted bool) *agentv1.DesiredObject {
+	return &agentv1.DesiredObject{
+		Kind:       account.Kind,
+		Id:         id,
+		Generation: generation,
+		Deleted:    deleted,
+		Spec: &agentv1.DesiredObject_Account{Account: &agentv1.AccountSpec{
+			Name:   name,
+			Uid:    uid,
+			Limits: &agentv1.AccountLimits{CpuPercent: 150, MemoryMaxBytes: 1 << 30, TasksMax: 80},
+		}},
+	}
+}
+
+func names(d *desired) []string {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	var out []string
+	for _, e := range d.objects {
+		s := fmt.Sprintf("%s@%d", e.obj.GetAccount().GetName(), e.obj.GetGeneration())
+		if e.obj.GetDeleted() {
+			s += "-deleted"
+		}
+		if e.stale {
+			s += "-stale"
+		}
+		out = append(out, s)
+	}
+	slices.Sort(out)
+	return out
+}
+
+func TestDesiredApply(t *testing.T) {
+	dir := t.TempDir()
+	node := uuid.New()
+	d, err := loadDesired(dir, node)
+	if err != nil || d.Revision() != 0 || len(d.objects) != 0 {
+		t.Fatalf("empty load: %v, revision %d", err, d.Revision())
+	}
+
+	keys, err := d.apply(&agentv1.DesiredState{Replace: true, Synced: true, Revision: 2, Objects: []*agentv1.DesiredObject{
+		accountObj("a", "alpha", 100000, 1, false), accountObj("b", "bravo", 100001, 1, false),
+	}})
+	if err != nil || len(keys) != 2 || d.Revision() != 2 {
+		t.Fatalf("apply: %v %v", keys, err)
+	}
+	if info, err := os.Stat(filepath.Join(dir, desiredFile)); err != nil || info.Mode().Perm() != 0o600 {
+		t.Errorf("saved file: %v %v", info, err)
+	}
+
+	// An older generation is ignored; a newer one replaces.
+	keys, _ = d.apply(&agentv1.DesiredState{Revision: 3, Objects: []*agentv1.DesiredObject{
+		accountObj("a", "alpha", 100000, 0, false), accountObj("b", "bravo", 100001, 2, false),
+	}})
+	if !slices.Equal(keys, []key{{account.Kind, "b"}}) || !slices.Equal(names(d), []string{"alpha@1", "bravo@2"}) {
+		t.Errorf("after update: %v %v", keys, names(d))
+	}
+
+	// A replacement in two messages: what it does not name becomes a
+	// deletion when it ends, even across a restart in the middle.
+	if _, err := d.apply(&agentv1.DesiredState{Replace: true, Revision: 5, Objects: []*agentv1.DesiredObject{
+		accountObj("c", "charlie", 100002, 1, false),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := names(d); !slices.Equal(got, []string{"alpha@1-stale", "bravo@2-stale", "charlie@1"}) {
+		t.Errorf("mid-replacement %v", got)
+	}
+	d, err = loadDesired(dir, node)
+	if err != nil || !d.replacing || d.Revision() != 5 {
+		t.Fatalf("reload mid-replacement: %v, replacing %v", err, d.replacing)
+	}
+	keys, _ = d.apply(&agentv1.DesiredState{Synced: true, Revision: 6, Objects: []*agentv1.DesiredObject{
+		accountObj("b", "bravo", 100001, 2, false),
+	}})
+	if got := names(d); !slices.Equal(got, []string{"alpha@1-deleted", "bravo@2", "charlie@1"}) || d.replacing || len(keys) != 2 {
+		t.Errorf("after the replacement: %v, keys %v", got, keys)
+	}
+
+	// A deleted object is forgotten once removed, unless it changed again.
+	if err := d.forget(key{account.Kind, "a"}, 2); err != nil || len(d.objects) != 3 {
+		t.Errorf("forget with another generation: %v", err)
+	}
+	if err := d.forget(key{account.Kind, "b"}, 2); err != nil || len(d.objects) != 3 {
+		t.Errorf("forget of a live object: %v", err)
+	}
+	if err := d.forget(key{account.Kind, "a"}, 1); err != nil || !slices.Equal(names(d), []string{"bravo@2", "charlie@1"}) {
+		t.Errorf("forget: %v %v", err, names(d))
+	}
+	d, err = loadDesired(dir, node)
+	if err != nil || !slices.Equal(names(d), []string{"bravo@2", "charlie@1"}) || d.Revision() != 6 {
+		t.Errorf("reload: %v %v", err, names(d))
+	}
+
+	// The state of another node is not used.
+	other, err := loadDesired(dir, uuid.New())
+	if !errors.Is(err, errOtherNode) || len(other.objects) != 0 || other.Revision() != 0 {
+		t.Errorf("another node's state: %v, %d objects", err, len(other.objects))
+	}
+	// Nor is a damaged file.
+	if err := os.WriteFile(filepath.Join(dir, desiredFile), []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if d, err := loadDesired(dir, node); err == nil || len(d.objects) != 0 {
+		t.Errorf("damaged file: %v", err)
+	}
+}
+
+// fakeReconciler records calls and answers with set results.
+type fakeReconciler struct {
+	mu      sync.Mutex
+	calls   []string
+	results map[string]Result // by object ID; ready otherwise
+}
+
+func (f *fakeReconciler) result(op string, obj *agentv1.DesiredObject) Result {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls = append(f.calls, fmt.Sprintf("%s %s@%d", op, obj.GetId(), obj.GetGeneration()))
+	if r, ok := f.results[obj.GetId()]; ok {
+		return r
+	}
+	if op == "delete" {
+		return deleted()
+	}
+	return ready()
+}
+
+func (f *fakeReconciler) Apply(_ context.Context, obj *agentv1.DesiredObject) Result {
+	return f.result("apply", obj)
+}
+
+func (f *fakeReconciler) Delete(_ context.Context, obj *agentv1.DesiredObject) Result {
+	return f.result("delete", obj)
+}
+
+func (f *fakeReconciler) set(id string, r Result) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.results[id] = r
+}
+
+func (f *fakeReconciler) seen() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.calls)
+}
+
+// collect gathers statuses as the stream would send them.
+func collect(t *testing.T, w *worker, n int) map[string]*agentv1.ObjectStatus {
+	t.Helper()
+	got := map[string]*agentv1.ObjectStatus{}
+	deadline := time.After(5 * time.Second)
+	for len(got) < n {
+		select {
+		case <-w.report:
+			for _, st := range w.takeUnsent() {
+				got[st.GetId()] = st
+			}
+		case <-deadline:
+			t.Fatalf("got %d statuses, want %d: %v", len(got), n, got)
+		}
+	}
+	return got
+}
+
+func TestWorker(t *testing.T) {
+	d, _ := loadDesired(t.TempDir(), uuid.New())
+	fake := &fakeReconciler{results: map[string]Result{"b": failed("NameTaken", "taken")}}
+	w := newWorker(d, map[string]Reconciler{account.Kind: fake}, time.Hour, 50*time.Millisecond, slog.New(slog.DiscardHandler))
+	ctx, cancel := context.WithCancel(bg)
+	done := make(chan struct{})
+	go func() { defer close(done); w.run(ctx) }()
+	defer func() { cancel(); <-done }()
+
+	keys, _ := d.apply(&agentv1.DesiredState{Replace: true, Synced: true, Revision: 3, Objects: []*agentv1.DesiredObject{
+		accountObj("a", "alpha", 100000, 1, false),
+		accountObj("b", "bravo", 100001, 1, false),
+		{Kind: "mailbox", Id: "m", Generation: 1},
+	}})
+	w.enqueue(keys...)
+	got := collect(t, w, 3)
+	if st := got["a"]; st.GetState() != agentv1.ObjectState_OBJECT_STATE_READY || st.GetGeneration() != 1 || st.GetKind() != account.Kind {
+		t.Errorf("a: %v", st)
+	}
+	if st := got["b"]; st.GetState() != agentv1.ObjectState_OBJECT_STATE_FAILED || st.GetReason() != "NameTaken" {
+		t.Errorf("b: %v", st)
+	}
+	if st := got["m"]; st.GetState() != agentv1.ObjectState_OBJECT_STATE_FAILED || st.GetReason() != "UnknownKind" {
+		t.Errorf("m: %v", st)
+	}
+
+	// A failed object is tried again soon; an unchanged status is not sent
+	// again.
+	fake.set("b", ready())
+	if st := collect(t, w, 1)["b"]; st.GetState() != agentv1.ObjectState_OBJECT_STATE_READY {
+		t.Errorf("b after the retry: %v", st)
+	}
+	before := len(fake.seen())
+	w.enqueue(key{account.Kind, "a"})
+	waitFor(t, "a to be reconciled again", func() bool { return len(fake.seen()) > before })
+	select {
+	case <-w.report:
+		if sts := w.takeUnsent(); len(sts) != 0 {
+			t.Errorf("unchanged statuses sent again: %v", sts)
+		}
+	case <-time.After(100 * time.Millisecond):
+	}
+
+	// A new stream gets every status again.
+	w.resendAll()
+	if got := collect(t, w, 3); len(got) != 3 {
+		t.Errorf("resent %d statuses", len(got))
+	}
+
+	// A deleted object is removed, reported once, then forgotten.
+	keys, _ = d.apply(&agentv1.DesiredState{Revision: 4, Objects: []*agentv1.DesiredObject{accountObj("a", "alpha", 100000, 2, true)}})
+	w.enqueue(keys...)
+	if st := collect(t, w, 1)["a"]; st.GetState() != agentv1.ObjectState_OBJECT_STATE_DELETED || st.GetGeneration() != 2 {
+		t.Errorf("a after deletion: %v", st)
+	}
+	if d.get(key{account.Kind, "a"}) != nil {
+		t.Error("a deleted object is still in the desired state")
+	}
+	w.resendAll()
+	if got := collect(t, w, 2); got["a"] != nil {
+		t.Errorf("the deleted object's status was sent again: %v", got["a"])
+	}
+	if !slices.Contains(fake.seen(), "delete a@2") {
+		t.Errorf("calls %v", fake.seen())
+	}
+}
+
+// fakeUsers is a user database in memory. Adding a user makes its home
+// directory, as useradd --create-home does.
+type fakeUsers struct {
+	root   string
+	users  map[string]User
+	groups map[string]Group
+	calls  []string
+}
+
+func newFakeUsers(root string) *fakeUsers {
+	return &fakeUsers{root: root, users: map[string]User{}, groups: map[string]Group{}}
+}
+
+func (f *fakeUsers) UserByName(name string) (*User, error) {
+	if u, ok := f.users[name]; ok {
+		return &u, nil
+	}
+	return nil, nil
+}
+
+func (f *fakeUsers) UserByID(uid uint32) (*User, error) {
+	for _, u := range f.users {
+		if u.UID == uid {
+			return &u, nil
+		}
+	}
+	return nil, nil
+}
+
+func (f *fakeUsers) GroupByName(name string) (*Group, error) {
+	if g, ok := f.groups[name]; ok {
+		return &g, nil
+	}
+	return nil, nil
+}
+
+func (f *fakeUsers) GroupByID(gid uint32) (*Group, error) {
+	for _, g := range f.groups {
+		if g.GID == gid {
+			return &g, nil
+		}
+	}
+	return nil, nil
+}
+
+func (f *fakeUsers) AddGroup(_ context.Context, g Group) error {
+	f.calls = append(f.calls, "groupadd "+g.Name)
+	f.groups[g.Name] = g
+	return nil
+}
+
+func (f *fakeUsers) AddUser(_ context.Context, u User) error {
+	f.calls = append(f.calls, "useradd "+u.Name)
+	f.users[u.Name] = u
+	return os.Mkdir(filepath.Join(f.root, u.Home), 0o700)
+}
+
+func (f *fakeUsers) ModifyUser(_ context.Context, u User) error {
+	f.calls = append(f.calls, "usermod "+u.Name)
+	f.users[u.Name] = u
+	return nil
+}
+
+func (f *fakeUsers) DeleteUser(_ context.Context, name string, removeHome bool) error {
+	f.calls = append(f.calls, fmt.Sprintf("userdel %s %v", name, removeHome))
+	if removeHome {
+		if err := os.RemoveAll(filepath.Join(f.root, f.users[name].Home)); err != nil {
+			return err
+		}
+	}
+	delete(f.users, name)
+	return nil
+}
+
+func (f *fakeUsers) DeleteGroup(_ context.Context, name string) error {
+	f.calls = append(f.calls, "groupdel "+name)
+	delete(f.groups, name)
+	return nil
+}
+
+func (f *fakeUsers) take() []string {
+	out := f.calls
+	f.calls = nil
+	return out
+}
+
+type fakeSystemd struct {
+	running bool
+	reloads int
+	fail    error // returned by the next Reload
+}
+
+func (f *fakeSystemd) Running() bool { return f.running }
+
+func (f *fakeSystemd) Reload(context.Context) error {
+	f.reloads++
+	err := f.fail
+	f.fail = nil
+	return err
+}
+
+// testAccounts is the account reconciler on fakes, with its file system
+// under a temporary directory.
+func testAccounts(t *testing.T) (*accounts, *fakeUsers, *fakeSystemd, map[string]uint32) {
+	t.Helper()
+	root := t.TempDir()
+	if err := os.Mkdir(filepath.Join(root, "home"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	users := newFakeUsers(root)
+	sd := &fakeSystemd{running: true}
+	owners := map[string]uint32{}
+	a := &accounts{
+		users:   users,
+		systemd: sd,
+		root:    root,
+		isRoot:  func() bool { return true },
+		chown: func(p string, uid, _ int) error {
+			owners[p] = uint32(uid) //nolint:gosec // test IDs
+			return nil
+		},
+		ownerOf: func(p string, _ os.FileInfo) (uint32, bool) {
+			uid, ok := owners[p]
+			return uid, ok
+		},
+	}
+	return a, users, sd, owners
+}
+
+func TestAccountsApply(t *testing.T) {
+	// The agent's service runs with UMask=0077; modes must not depend on it.
+	old := syscall.Umask(0o077)
+	defer syscall.Umask(old)
+	a, users, sd, owners := testAccounts(t)
+	obj := accountObj("a", "shop", 100000, 1, false)
+	if r := a.Apply(bg, obj); r.State != agentv1.ObjectState_OBJECT_STATE_READY {
+		t.Fatalf("Apply = %+v", r)
+	}
+	if calls := users.take(); !slices.Equal(calls, []string{"groupadd shop", "useradd shop"}) {
+		t.Errorf("calls %v", calls)
+	}
+	want := User{Name: "shop", UID: 100000, GID: 100000, Home: "/home/shop", Shell: "/usr/sbin/nologin"}
+	if users.users["shop"] != want || users.groups["shop"] != (Group{Name: "shop", GID: 100000}) {
+		t.Errorf("user %+v, group %+v", users.users["shop"], users.groups["shop"])
+	}
+	home := filepath.Join(a.root, "home/shop")
+	if info, err := os.Stat(home); err != nil || info.Mode().Perm() != 0o750 || owners[home] != 100000 {
+		t.Errorf("home %v %v, owner %d", info, err, owners[home])
+	}
+	dropIn := filepath.Join(a.root, "etc/systemd/system/user-100000.slice.d/50-innkeeper.conf")
+	b, err := os.ReadFile(dropIn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantDropIn := "# Managed by Innkeeper: changes here are overwritten.\n[Slice]\nCPUQuota=150%\n" +
+		"MemoryHigh=966367638\nMemoryMax=1073741824\nMemorySwapMax=0\nTasksMax=80\n"
+	if string(b) != wantDropIn || sd.reloads != 1 {
+		t.Errorf("drop-in %q, %d reloads", b, sd.reloads)
+	}
+	if info, _ := os.Stat(dropIn); info.Mode().Perm() != 0o644 {
+		t.Errorf("drop-in mode %v", info.Mode().Perm())
+	}
+	if info, _ := os.Stat(filepath.Dir(dropIn)); info.Mode().Perm() != 0o755 {
+		t.Errorf("drop-in directory mode %v", info.Mode().Perm())
+	}
+
+	// Again: nothing to do.
+	if r := a.Apply(bg, obj); r.State != agentv1.ObjectState_OBJECT_STATE_READY || len(users.take()) != 0 || sd.reloads != 1 {
+		t.Errorf("second Apply = %+v, reloads %d", r, sd.reloads)
+	}
+
+	// New limits rewrite the drop-in; drift in the user is repaired.
+	obj.GetAccount().GetLimits().TasksMax = 200
+	u := users.users["shop"]
+	u.Shell = "/bin/bash"
+	users.users["shop"] = u
+	if err := os.Chmod(home, 0o777); err != nil {
+		t.Fatal(err)
+	}
+	if r := a.Apply(bg, obj); r.State != agentv1.ObjectState_OBJECT_STATE_READY {
+		t.Fatalf("Apply = %+v", r)
+	}
+	if calls := users.take(); !slices.Equal(calls, []string{"usermod shop"}) || users.users["shop"].Shell != account.Shell {
+		t.Errorf("calls %v, user %+v", calls, users.users["shop"])
+	}
+	if b, _ := os.ReadFile(dropIn); string(b) != strings.Replace(wantDropIn, "TasksMax=80", "TasksMax=200", 1) || sd.reloads != 2 {
+		t.Errorf("drop-in %q, %d reloads", b, sd.reloads)
+	}
+	if info, _ := os.Stat(home); info.Mode().Perm() != 0o750 {
+		t.Errorf("home mode %v after repair", info.Mode().Perm())
+	}
+
+	// A failed reload is tried again, though the drop-in is written.
+	obj.GetAccount().GetLimits().TasksMax = 300
+	sd.fail = errors.New("connection refused")
+	if r := a.Apply(bg, obj); r.State != agentv1.ObjectState_OBJECT_STATE_FAILED || r.Reason != "SystemdReload" {
+		t.Errorf("Apply with a failing reload = %+v", r)
+	}
+	if r := a.Apply(bg, obj); r.State != agentv1.ObjectState_OBJECT_STATE_READY || sd.reloads != 4 {
+		t.Errorf("Apply after a failed reload = %+v, %d reloads", r, sd.reloads)
+	}
+	if b, _ := os.ReadFile(dropIn); !strings.Contains(string(b), "TasksMax=300") {
+		t.Errorf("drop-in %q", b)
+	}
+
+	// Without systemd, the user and the drop-in are made but the limits
+	// wait for systemd.
+	sd.running = false
+	if r := a.Apply(bg, accountObj("b", "blog", 100001, 1, false)); r.State != agentv1.ObjectState_OBJECT_STATE_DEGRADED || r.Reason != "NoSystemd" {
+		t.Errorf("without systemd: %+v", r)
+	}
+	if _, ok := users.users["blog"]; !ok {
+		t.Error("without systemd, the user was not made")
+	}
+	if _, err := os.Stat(filepath.Join(a.root, "etc/systemd/system/user-100001.slice.d/50-innkeeper.conf")); err != nil {
+		t.Errorf("without systemd, the drop-in was not written: %v", err)
+	}
+	if sd.reloads != 4 {
+		t.Errorf("reloaded without systemd: %d", sd.reloads)
+	}
+}
+
+func TestAccountsRefuse(t *testing.T) {
+	a, users, _, _ := testAccounts(t)
+	users.users["taken"] = User{Name: "taken", UID: 1001, GID: 1001, Home: "/home/taken", Shell: "/bin/bash"}
+	users.groups["grp"] = Group{Name: "grp", GID: 1002}
+	users.users["other"] = User{Name: "other", UID: 100005, GID: 100005}
+	users.groups["othergrp"] = Group{Name: "othergrp", GID: 100006}
+
+	tests := []struct {
+		name   string
+		obj    *agentv1.DesiredObject
+		reason string
+	}{
+		{"user name taken", accountObj("1", "taken", 100001, 1, false), "NameTaken"},
+		{"group name taken", accountObj("2", "grp", 100002, 1, false), "NameTaken"},
+		{"UID taken", accountObj("3", "newuser", 100005, 1, false), "IdTaken"},
+		{"GID taken", accountObj("4", "newgrp", 100006, 1, false), "IdTaken"},
+		{"bad name", accountObj("5", "../etc", 100007, 1, false), "BadSpec"},
+		{"system UID", accountObj("6", "sysuser", 0, 1, false), "BadSpec"},
+		{"no spec", &agentv1.DesiredObject{Kind: account.Kind, Id: "7", Generation: 1}, "BadSpec"},
+	}
+	for _, tt := range tests {
+		if r := a.Apply(bg, tt.obj); r.State != agentv1.ObjectState_OBJECT_STATE_FAILED || r.Reason != tt.reason || r.Message == "" {
+			t.Errorf("%s: %+v, want failed %s", tt.name, r, tt.reason)
+		}
+	}
+	if users.users["taken"].UID != 1001 {
+		t.Error("an existing user was changed")
+	}
+	// Deleting refuses a bad spec too, and leaves a user it does not own.
+	if r := a.Delete(bg, accountObj("5", "../etc", 100007, 1, true)); r.Reason != "BadSpec" {
+		t.Errorf("Delete with a bad name: %+v", r)
+	}
+	if r := a.Delete(bg, accountObj("1", "taken", 100001, 1, true)); r.State != agentv1.ObjectState_OBJECT_STATE_DELETED {
+		t.Errorf("Delete of another's user = %+v", r)
+	}
+	if _, ok := users.users["taken"]; !ok {
+		t.Error("Delete removed a user the account does not own")
+	}
+
+	a.isRoot = func() bool { return false }
+	if r := a.Apply(bg, accountObj("8", "shop", 100008, 1, false)); r.Reason != "NotRoot" {
+		t.Errorf("not root: %+v", r)
+	}
+}
+
+func TestAccountsDelete(t *testing.T) {
+	a, users, sd, _ := testAccounts(t)
+	obj := accountObj("a", "shop", 100000, 1, false)
+	if r := a.Apply(bg, obj); r.State != agentv1.ObjectState_OBJECT_STATE_READY {
+		t.Fatalf("Apply = %+v", r)
+	}
+	if err := os.WriteFile(filepath.Join(a.root, "home/shop/index.html"), []byte("hello"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	users.take()
+	obj.Deleted = true
+	if r := a.Delete(bg, obj); r.State != agentv1.ObjectState_OBJECT_STATE_DELETED {
+		t.Fatalf("Delete = %+v", r)
+	}
+	if calls := users.take(); !slices.Equal(calls, []string{"userdel shop true", "groupdel shop"}) {
+		t.Errorf("calls %v", calls)
+	}
+	for _, p := range []string{"home/shop", "etc/systemd/system/user-100000.slice.d"} {
+		if _, err := os.Stat(filepath.Join(a.root, p)); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("%s is still there: %v", p, err)
+		}
+	}
+	if sd.reloads != 2 {
+		t.Errorf("%d reloads, want 2", sd.reloads)
+	}
+	// Again: nothing left to do.
+	if r := a.Delete(bg, obj); r.State != agentv1.ObjectState_OBJECT_STATE_DELETED || len(users.take()) != 0 || sd.reloads != 2 {
+		t.Errorf("second Delete = %+v", r)
+	}
+
+	// A home left behind is removed only while the account still owns it.
+	a.chown(filepath.Join(a.root, "home/left"), 100003, 100003) //nolint:errcheck // the fake does not fail
+	for name, uid := range map[string]uint32{"left": 100003, "kept": 100004} {
+		if err := os.Mkdir(filepath.Join(a.root, "home", name), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if r := a.Delete(bg, accountObj(name, name, uid, 1, true)); r.State != agentv1.ObjectState_OBJECT_STATE_DELETED {
+			t.Errorf("Delete %s = %+v", name, r)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(a.root, "home/left")); !errors.Is(err, os.ErrNotExist) {
+		t.Error("a home the account owns was left")
+	}
+	if _, err := os.Stat(filepath.Join(a.root, "home/kept")); err != nil {
+		t.Error("a home the account does not own was removed")
+	}
+}
+
+// TestAccountsDoNotFollowLinks checks that a home directory replaced by a
+// symbolic link is neither taken over nor followed.
+func TestAccountsDoNotFollowLinks(t *testing.T) {
+	a, users, _, owners := testAccounts(t)
+	secret := filepath.Join(a.root, "etc/secret")
+	if err := os.MkdirAll(secret, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(secret, filepath.Join(a.root, "home/link")); err != nil {
+		t.Fatal(err)
+	}
+	users.groups["link"] = Group{Name: "link", GID: 100005}
+	users.users["link"] = User{Name: "link", UID: 100005, GID: 100005, Home: "/home/link", Shell: account.Shell}
+
+	r := a.Apply(bg, accountObj("l", "link", 100005, 1, false))
+	if r.State != agentv1.ObjectState_OBJECT_STATE_FAILED || !strings.Contains(r.Message, "not a directory") {
+		t.Errorf("Apply with a linked home = %+v", r)
+	}
+	if _, ok := owners[secret]; ok {
+		t.Error("the link's target was given away")
+	}
+	if info, err := os.Stat(secret); err != nil || info.Mode().Perm() != 0o700 {
+		t.Errorf("the link's target changed: %v %v", info, err)
+	}
+
+	delete(users.users, "link")
+	if r := a.Delete(bg, accountObj("l", "link", 100005, 1, true)); r.State != agentv1.ObjectState_OBJECT_STATE_DELETED {
+		t.Errorf("Delete = %+v", r)
+	}
+	if _, err := os.Stat(secret); err != nil {
+		t.Errorf("the link's target was removed: %v", err)
+	}
+}
+
+func TestDropInContent(t *testing.T) {
+	got := string(dropInContent(&agentv1.AccountLimits{CpuPercent: 6400, MemoryMaxBytes: 128 << 20, TasksMax: 10}))
+	want := "# Managed by Innkeeper: changes here are overwritten.\n[Slice]\nCPUQuota=6400%\n" +
+		"MemoryHigh=120795948\nMemoryMax=134217728\nMemorySwapMax=0\nTasksMax=10\n"
+	if got != want {
+		t.Errorf("drop-in\n%s\nwant\n%s", got, want)
+	}
+}
