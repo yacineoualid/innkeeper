@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+#
+# Answers to the setup wizard, for an unattended install (ADR-0014):
+#
+#   install.sh --config setup.yaml --ai-key-file ai.key
+#
+# or, on a running control plane:
+#
+#   sudo -u innkeeper innkeeper-core setup-answers --file setup.yaml
+#
+# Every field is optional: the wizard asks for what is missing. Secrets do
+# not go in this file; pass them with --s3-secret-file and --ai-key-file.
+# The first administrator still makes a passkey in the browser.
+
+language: en
+
+# own (my own apps and sites) or commercial (a commercial hosting service).
+purpose: own
+# single (manage only this server) or shared (shared hosting).
+hosting_model: single
+
+# This server's roles. It always keeps the control role. Leave this out to
+# keep the roles the installer gave it (all of them).
+roles: [edge, web, database, mail-mx, mail-store, mail-out, dns, backup, build]
+
+identity:
+  hostname: host1.example.com
+  public_ipv4: 192.0.2.10
+  public_ipv6: 2001:db8::10
+  panel_domain: panel.example.com
+  # own (ns1 and ns2 on this installation) or external (a DNS provider).
+  nameservers: own
+  nameserver_names: [ns1.example.com, ns2.example.com]
+  acme_email: admin@example.com
+
+backups:
+  # none, local, s3 or remote.
+  target: s3
+  s3:
+    endpoint: https://s3.eu-central-1.amazonaws.com
+    region: eu-central-1
+    bucket: example-backups
+    access_key_id: AKIAEXAMPLE
+  # local_path: /var/backups/innkeeper
+  # remote: {host: backup.example.com, port: 22, user: backup, path: /srv/backups}
+
+# Only for purpose: commercial.
+# business:
+#   legal_name: Example Hosting SAS
+#   address: |
+#     1 rue de l'Exemple
+#     75001 Paris
+#   country: FR
+#   tax_id: FR12345678901
+#   currency: EUR
+#   tax_regime: eu-vat
+#   invoice_prefix: INV-
+#   invoice_next_number: 1
+#   storefront_domain: example.com
+#   brand_color: "#7a1f3d"
+
+ai:
+  # none, anthropic, openai, google, mistral or openai-compatible.
+  provider: anthropic
+  # base_url: http://localhost:11434/v1   # for openai-compatible

@@ -1,0 +1,444 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+// Package setup keeps the answers to the setup wizard and the setup
+// profile, and finishes setup (ADR-0014). The first administrator is made
+// by package identity; everything after that is here.
+package setup
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/netip"
+	"net/url"
+	"os"
+	"slices"
+	"strings"
+	"sync/atomic"
+	"time"
+
+	"connectrpc.com/connect/v2"
+	"github.com/google/uuid"
+	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	setupv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/setup/v1"
+	"github.com/yacineoualid/innkeeper/internal/audit"
+	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/nodes"
+	"github.com/yacineoualid/innkeeper/internal/secrets"
+	"github.com/yacineoualid/innkeeper/internal/store"
+	"github.com/yacineoualid/innkeeper/internal/store/db"
+)
+
+// Names of the stored secrets.
+const (
+	SecretS3 = "s3_secret_key" //nolint:gosec // a name, not a credential
+	SecretAI = "ai_key"
+)
+
+// Config configures the service. Nil functions mean the real system.
+type Config struct {
+	// PublicURL is the control plane's public URL; its host is offered as
+	// the panel's domain.
+	PublicURL string
+	// Now is the clock.
+	Now func() time.Time
+	// Hostname returns the server's host name.
+	Hostname func() (string, error)
+	// InterfaceAddrs lists the server's interface addresses.
+	InterfaceAddrs func() ([]net.Addr, error)
+	// Resolver looks up DNS records for the email checks.
+	Resolver Resolver
+	// Dial opens connections for the email checks.
+	Dial func(ctx context.Context, network, address string) (net.Conn, error)
+}
+
+// Service implements the signed-in part of innkeeper.setup.v1.SetupService
+// (see identity.Wizard) and the unattended answers.
+type Service struct {
+	store      *store.Store
+	keyring    *secrets.Keyring
+	cfg        Config
+	log        *slog.Logger
+	publicHost string
+	checking   atomic.Bool
+}
+
+// New returns the service. keyring seals the secrets; it may be nil for
+// commands that store no secret.
+func New(st *store.Store, keyring *secrets.Keyring, cfg Config, log *slog.Logger) *Service {
+	if cfg.Now == nil {
+		cfg.Now = time.Now
+	}
+	if cfg.Hostname == nil {
+		cfg.Hostname = os.Hostname
+	}
+	if cfg.InterfaceAddrs == nil {
+		cfg.InterfaceAddrs = net.InterfaceAddrs
+	}
+	if cfg.Resolver == nil {
+		cfg.Resolver = net.DefaultResolver
+	}
+	if cfg.Dial == nil {
+		cfg.Dial = (&net.Dialer{}).DialContext
+	}
+	host := ""
+	if u, err := url.Parse(cfg.PublicURL); err == nil {
+		host = strings.ToLower(u.Hostname())
+	}
+	return &Service{store: st, keyring: keyring, cfg: cfg, log: log, publicHost: host}
+}
+
+// Actor is who changes the answers, for the audit log.
+type Actor struct {
+	UserID *uuid.UUID
+	IP     *netip.Addr
+	// Source is "console" or "cli".
+	Source string
+}
+
+func actorOf(ctx context.Context) (Actor, error) {
+	p, ok := auth.PrincipalFrom(ctx)
+	if !ok {
+		return Actor{}, connect.NewError(connect.CodeUnauthenticated, "sign in to continue")
+	}
+	ip := auth.PeerAddr(ctx)
+	return Actor{UserID: &p.UserID, IP: &ip, Source: "console"}, nil
+}
+
+var (
+	errFinished = connect.NewError(connect.CodeFailedPrecondition, "setup is already finished")
+	errFixed    = connect.NewError(connect.CodeFailedPrecondition,
+		"the purpose, the hosting model and this server's roles are fixed once setup is finished")
+	errBusy = connect.NewError(connect.CodeUnavailable, "the email checks are already running; try again in a moment")
+)
+
+var answersJSON = protojson.MarshalOptions{UseProtoNames: true}
+
+func readAnswers(b []byte) (*setupv1.SetupAnswers, error) {
+	a := &setupv1.SetupAnswers{}
+	if err := (protojson.UnmarshalOptions{DiscardUnknown: true}).Unmarshal(b, a); err != nil {
+		return nil, err
+	}
+	return a, nil
+}
+
+// GetInstallation returns the profile and its features.
+func (s *Service) GetInstallation(ctx context.Context, _ *setupv1.GetInstallationRequest) (*setupv1.GetInstallationResponse, error) {
+	row, err := s.store.Queries().GetInstallation(ctx)
+	if err != nil {
+		return nil, s.fail(ctx, "read installation", err)
+	}
+	p := parseProfile(row.Profile)
+	return &setupv1.GetInstallationResponse{
+		Profile:       p,
+		SetupFinished: row.SetupFinishedAt != nil,
+		Features:      Features(p),
+	}, nil
+}
+
+// GetSetup returns the state of the wizard.
+func (s *Service) GetSetup(ctx context.Context, _ *setupv1.GetSetupRequest) (*setupv1.GetSetupResponse, error) {
+	st, err := s.state(ctx, s.store.Queries())
+	if err != nil {
+		return nil, s.fail(ctx, "read setup", err)
+	}
+	return &setupv1.GetSetupResponse{Setup: st}, nil
+}
+
+// SaveSetup stores the answers of a signed-in administrator.
+func (s *Service) SaveSetup(ctx context.Context, req *setupv1.SaveSetupRequest) (*setupv1.SaveSetupResponse, error) {
+	who, err := actorOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	in := Input{Answers: req.GetAnswers(), Secrets: req.GetSecrets(), Step: req.GetStep()}
+	if err := s.Save(ctx, who, in); err != nil {
+		return nil, s.fail(ctx, "save setup", err)
+	}
+	st, err := s.state(ctx, s.store.Queries())
+	if err != nil {
+		return nil, s.fail(ctx, "read setup", err)
+	}
+	return &setupv1.SaveSetupResponse{Setup: st}, nil
+}
+
+// CheckEmail runs the email health checks.
+func (s *Service) CheckEmail(ctx context.Context, _ *setupv1.CheckEmailRequest) (*setupv1.CheckEmailResponse, error) {
+	if !s.checking.CompareAndSwap(false, true) {
+		return nil, errBusy
+	}
+	defer s.checking.Store(false)
+	row, err := s.store.Queries().GetInstallation(ctx)
+	if err != nil {
+		return nil, s.fail(ctx, "read installation", err)
+	}
+	a, err := readAnswers(row.Answers)
+	if err != nil {
+		return nil, s.fail(ctx, "read answers", err)
+	}
+	return &setupv1.CheckEmailResponse{Checks: s.emailChecks(ctx, a, s.detect())}, nil
+}
+
+// state builds the wizard's state from the database.
+func (s *Service) state(ctx context.Context, q *db.Queries) (*setupv1.Setup, error) {
+	row, err := q.GetInstallation(ctx)
+	if err != nil {
+		return nil, err
+	}
+	a, err := readAnswers(row.Answers)
+	if err != nil {
+		return nil, err
+	}
+	set, err := secretsSet(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	st := &setupv1.Setup{
+		Answers:  a,
+		Profile:  ProfileOf(a.GetPurpose(), a.GetHostingModel()),
+		Detected: s.detect(),
+		Secrets:  set,
+		Issues:   issues(a, set),
+	}
+	if row.SetupFinishedAt != nil {
+		st.Profile = parseProfile(row.Profile)
+		st.FinishedAt = timestamppb.New(*row.SetupFinishedAt)
+	}
+	servers, err := q.ControlNodes(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if len(servers) > 0 {
+		n := servers[0]
+		st.LocalServer = &setupv1.LocalServer{
+			Id:     n.ID.String(),
+			Name:   n.Name,
+			Roles:  nodes.RoleEnums(n.Roles),
+			Online: n.LastSeenAt != nil && s.cfg.Now().Sub(*n.LastSeenAt) < nodes.OnlineWindow,
+		}
+	}
+	return st, nil
+}
+
+func secretsSet(ctx context.Context, q *db.Queries) (*setupv1.SecretsSet, error) {
+	names, err := q.ListSettingsSecretNames(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &setupv1.SecretsSet{
+		S3SecretKey: slices.Contains(names, SecretS3),
+		AiKey:       slices.Contains(names, SecretAI),
+	}, nil
+}
+
+// Input is what Save stores.
+type Input struct {
+	// Answers replace the stored ones.
+	Answers *setupv1.SetupAnswers
+	// Secrets that are set are stored; an empty one is removed.
+	Secrets *setupv1.SetupSecrets
+	// Step is added to the done steps, if set.
+	Step setupv1.SetupStep
+	// MarkComplete marks done every step whose answers are complete, for
+	// the unattended file.
+	MarkComplete bool
+}
+
+// Save checks and stores answers and secrets. Once setup is finished, the
+// purpose, hosting model and roles cannot change. It returns a *FieldError
+// for an answer that is not valid.
+func (s *Service) Save(ctx context.Context, who Actor, in Input) error {
+	a, err := clean(in.Answers)
+	if err != nil {
+		return err
+	}
+	step, sec := in.Step, in.Secrets
+	if step != setupv1.SetupStep_SETUP_STEP_UNSPECIFIED {
+		if err := checkEnum("step", step); err != nil {
+			return err
+		}
+		if !slices.Contains(a.GetDone(), step) {
+			a.Done = append(a.Done, step)
+			slices.Sort(a.Done)
+		}
+	}
+	type secret struct{ name, value string }
+	var toStore []secret
+	if sec != nil && sec.S3SecretKey != nil {
+		v, err := cleanSecret("s3_secret_key", sec.GetS3SecretKey())
+		if err != nil {
+			return err
+		}
+		toStore = append(toStore, secret{SecretS3, v})
+	}
+	if sec != nil && sec.AiKey != nil {
+		v, err := cleanSecret("ai_key", sec.GetAiKey())
+		if err != nil {
+			return err
+		}
+		toStore = append(toStore, secret{SecretAI, v})
+	}
+	if len(toStore) > 0 && s.keyring == nil {
+		return errors.New("no key-encryption key to seal secrets with")
+	}
+
+	now := s.cfg.Now()
+	return s.store.Tx(ctx, func(q *db.Queries) error {
+		row, err := q.LockInstallationSetup(ctx)
+		if err != nil {
+			return err
+		}
+		old, err := readAnswers(row.Answers)
+		if err != nil {
+			return err
+		}
+		if row.SetupFinishedAt != nil && (a.GetPurpose() != old.GetPurpose() ||
+			a.GetHostingModel() != old.GetHostingModel() || !slices.Equal(a.GetRoles(), old.GetRoles())) {
+			return errFixed
+		}
+		event := func(action string, details map[string]string) error {
+			details["source"] = who.Source
+			_, err := audit.Append(ctx, q, now, audit.Event{
+				Action: action, ActorUserID: who.UserID, ActorIP: who.IP,
+				TargetType: "installation", TargetID: "setup", Details: details,
+			})
+			return err
+		}
+		for _, sc := range toStore {
+			if sc.value == "" {
+				n, err := q.DeleteSettingsSecret(ctx, sc.name)
+				if err != nil {
+					return err
+				}
+				if n > 0 {
+					if err := event(audit.ActionSetupSecretCleared, map[string]string{"name": sc.name}); err != nil {
+						return err
+					}
+				}
+				continue
+			}
+			sealed, err := s.keyring.Seal([]byte(sc.value), secretAAD(sc.name))
+			if err != nil {
+				return err
+			}
+			if err := q.PutSettingsSecret(ctx, db.PutSettingsSecretParams{Name: sc.name, Sealed: sealed, Now: now}); err != nil {
+				return err
+			}
+			if err := event(audit.ActionSetupSecretSet, map[string]string{"name": sc.name}); err != nil {
+				return err
+			}
+		}
+		if in.MarkComplete {
+			set, err := secretsSet(ctx, q)
+			if err != nil {
+				return err
+			}
+			a.Done = completeSteps(a, set)
+		}
+		changed := changedAreas(old, a)
+		if len(changed) == 0 {
+			return nil
+		}
+		b, err := answersJSON.Marshal(a)
+		if err != nil {
+			return err
+		}
+		profile := row.Profile
+		if row.SetupFinishedAt == nil {
+			profile = profileID(ProfileOf(a.GetPurpose(), a.GetHostingModel()))
+		}
+		if err := q.SaveSetupAnswers(ctx, db.SaveSetupAnswersParams{Answers: b, Profile: profile, Now: now}); err != nil {
+			return err
+		}
+		details := map[string]string{"changed": strings.Join(changed, ","), "profile": profile}
+		if step != setupv1.SetupStep_SETUP_STEP_UNSPECIFIED {
+			details["step"] = stepID(step)
+		}
+		return event(audit.ActionSetupAnswersSaved, details)
+	})
+}
+
+// secretAAD binds a sealed secret to its name.
+func secretAAD(name string) []byte { return []byte("innkeeper/settings/" + name) }
+
+// changedAreas names the top-level answers that differ.
+func changedAreas(old, a *setupv1.SetupAnswers) []string {
+	var out []string
+	m, n := old.ProtoReflect(), a.ProtoReflect()
+	fields := m.Descriptor().Fields()
+	for i := range fields.Len() {
+		f := fields.Get(i)
+		if !m.Get(f).Equal(n.Get(f)) || m.Has(f) != n.Has(f) {
+			out = append(out, string(f.Name()))
+		}
+	}
+	return out
+}
+
+// stepID names a step in the audit log, such as "identity".
+func stepID(s setupv1.SetupStep) string {
+	return strings.ToLower(strings.TrimPrefix(s.String(), "SETUP_STEP_"))
+}
+
+func (s *Service) fail(ctx context.Context, what string, err error) error {
+	var ce *connect.Error
+	if errors.As(err, &ce) {
+		return ce
+	}
+	var fe *FieldError
+	if errors.As(err, &fe) {
+		return connect.NewError(connect.CodeInvalidArgument, fe.ForPeople())
+	}
+	s.log.ErrorContext(ctx, what, "error", err)
+	return connect.NewError(connect.CodeInternal, "internal error")
+}
+
+// Summary describes the stored answers, for the command line.
+func (s *Service) Summary(ctx context.Context) (string, error) {
+	st, err := s.state(ctx, s.store.Queries())
+	if err != nil {
+		return "", err
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "Stored the setup answers. Profile: %s.\n", profileName(st.GetProfile()))
+	switch {
+	case st.GetFinishedAt() != nil:
+		b.WriteString("Setup is finished; the other answers are in Settings.\n")
+	case len(st.GetIssues()) == 0:
+		b.WriteString("Every step is answered: sign in, check the answers and finish setup.\n")
+	default:
+		b.WriteString("Still to answer in the setup wizard:\n")
+		for _, i := range st.GetIssues() {
+			fmt.Fprintf(&b, "  - %s: %s\n", stepTitle(i.GetStep()), i.GetMessage())
+		}
+	}
+	return b.String(), nil
+}
+
+// stepTitle is a step's title in the wizard.
+func stepTitle(s setupv1.SetupStep) string {
+	switch s {
+	case setupv1.SetupStep_SETUP_STEP_PURPOSE:
+		return "Purpose"
+	case setupv1.SetupStep_SETUP_STEP_HOSTING_MODEL:
+		return "Hosting model"
+	case setupv1.SetupStep_SETUP_STEP_ROLES:
+		return "Roles of this server"
+	case setupv1.SetupStep_SETUP_STEP_IDENTITY:
+		return "Server identity"
+	case setupv1.SetupStep_SETUP_STEP_EMAIL:
+		return "Email health"
+	case setupv1.SetupStep_SETUP_STEP_BACKUPS:
+		return "Backups"
+	case setupv1.SetupStep_SETUP_STEP_BUSINESS:
+		return "Business"
+	case setupv1.SetupStep_SETUP_STEP_AI:
+		return "AI"
+	default:
+		return "Setup"
+	}
+}

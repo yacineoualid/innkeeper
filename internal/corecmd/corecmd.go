@@ -15,12 +15,14 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
 
 	"connectrpc.com/connect/v2"
 
+	setupv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/setup/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/core"
 	"github.com/yacineoualid/innkeeper/internal/hosting"
@@ -29,6 +31,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/logging"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
 	"github.com/yacineoualid/innkeeper/internal/secrets"
+	"github.com/yacineoualid/innkeeper/internal/setup"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/version"
 	"github.com/yacineoualid/innkeeper/web"
@@ -54,6 +57,9 @@ Usage:
   innkeeper-core join-token --roles ROLE,... [flags]
                                      Print a token that adds a server to the installation,
                                      valid for one hour: run "innkeeperd join TOKEN" on it
+  innkeeper-core setup-answers --file FILE [--s3-secret-file FILE] [--ai-key-file FILE] [flags]
+                                     Store the setup wizard's answers from a YAML file
+                                     ("-" for standard input)
 
 Settings come from flags, then environment variables, then the file %s.
 
@@ -77,12 +83,15 @@ type options struct {
 	showVersion  bool
 	email        string // recovery-url only
 	roles        string // join-token only
+	answersFile  string // setup-answers only
+	s3SecretFile string // setup-answers only
+	aiKeyFile    string // setup-answers only
 }
 
 // Run runs innkeeper-core with args and returns the exit code.
 func Run(args []string, stdout, stderr io.Writer) int {
 	sub := "serve"
-	if len(args) > 0 && (args[0] == "setup-url" || args[0] == "recovery-url" || args[0] == "join-token") {
+	if len(args) > 0 && slices.Contains([]string{"setup-url", "recovery-url", "join-token", "setup-answers"}, args[0]) {
 		sub, args = args[0], args[1:]
 	}
 
@@ -134,6 +143,11 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	if sub == "join-token" {
 		fs.StringVar(&o.roles, "roles", "", "join-token: comma-separated roles of the new server: "+strings.Join(nodes.RoleIDs(), ", "))
 	}
+	if sub == "setup-answers" {
+		fs.StringVar(&o.answersFile, "file", "", "setup-answers: YAML file of answers, or - for standard input")
+		fs.StringVar(&o.s3SecretFile, "s3-secret-file", "", "setup-answers: file holding the S3 secret key")
+		fs.StringVar(&o.aiKeyFile, "ai-key-file", "", "setup-answers: file holding the AI provider's key")
+	}
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
@@ -154,6 +168,10 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	}
 	if sub == "join-token" && strings.TrimSpace(o.roles) == "" {
 		fmt.Fprintln(stderr, "innkeeper-core: join-token needs --roles, such as --roles web or --roles web,database")
+		return 2
+	}
+	if sub == "setup-answers" && o.answersFile == "" {
+		fmt.Fprintln(stderr, "innkeeper-core: setup-answers needs --file, such as --file setup.yaml")
 		return 2
 	}
 	if o.publicURL == "" {
@@ -196,21 +214,32 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		return recoveryURL(ctx, o, log, stdout)
 	case "join-token":
 		return joinToken(ctx, o, log, stdout)
+	case "setup-answers":
+		return setupAnswers(ctx, o, log, os.Stdin, stdout)
 	}
 	return serve(ctx, o, log)
+}
+
+// openStore connects to the database and applies migrations.
+func openStore(ctx context.Context, o options, log *slog.Logger) (*store.Store, error) {
+	connectCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	st, err := store.Open(connectCtx, o.databaseURL)
+	if err != nil {
+		return nil, err
+	}
+	if err := st.Migrate(ctx, log); err != nil {
+		st.Close()
+		return nil, err
+	}
+	return st, nil
 }
 
 // openIdentity connects to the database, applies migrations and builds the
 // identity service.
 func openIdentity(ctx context.Context, o options, log *slog.Logger) (*store.Store, *identity.Service, error) {
-	connectCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
-	defer cancel()
-	st, err := store.Open(connectCtx, o.databaseURL)
+	st, err := openStore(ctx, o, log)
 	if err != nil {
-		return nil, nil, err
-	}
-	if err := st.Migrate(ctx, log); err != nil {
-		st.Close()
 		return nil, nil, err
 	}
 	var origins []string
@@ -256,6 +285,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 		return 1
 	}
 	hostingSvc := hosting.New(st, nodeSvc, runner, hosting.Config{}, log)
+	setupSvc := setup.New(st, keyring, setup.Config{PublicURL: o.publicURL}, log)
 	if err := runner.Subscribe(hostingSvc.Subscribers()...); err != nil {
 		log.Error("cannot start", "error", err)
 		return 1
@@ -269,7 +299,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 		WebAssets:     assets,
 		Authenticator: svc,
 		Register: func(server *connect.Server) {
-			svc.Register(server, nil)
+			svc.Register(server, setupSvc)
 			audit.NewService(st, log).Register(server)
 			jobs.NewService(runner, log).Register(server)
 			nodeSvc.RegisterConsole(server)
@@ -375,4 +405,83 @@ func joinToken(ctx context.Context, o options, log *slog.Logger, stdout io.Write
 	}
 	fmt.Fprintln(stdout, tok.String())
 	return 0
+}
+
+// setupAnswers stores the setup wizard's answers from the unattended file
+// (ADR-0014). Secrets come from their own files, so the answers file never
+// holds them. It runs on the control plane's server, so the audit log
+// records no user.
+func setupAnswers(ctx context.Context, o options, log *slog.Logger, stdin io.Reader, stdout io.Writer) int {
+	data, err := readInput(o.answersFile, stdin)
+	if err != nil {
+		log.Error("cannot read the answers", "error", err)
+		return 1
+	}
+	answers, err := setup.ParseFile(data)
+	if err != nil {
+		log.Error("cannot read the answers", "file", o.answersFile, "error", err)
+		return 1
+	}
+	sec := &setupv1.SetupSecrets{}
+	for _, f := range []struct {
+		path string
+		dst  **string
+	}{{o.s3SecretFile, &sec.S3SecretKey}, {o.aiKeyFile, &sec.AiKey}} {
+		if f.path == "" {
+			continue
+		}
+		v, err := readSecret(f.path)
+		if err != nil {
+			log.Error("cannot read a secret", "file", f.path, "error", err)
+			return 1
+		}
+		*f.dst = &v
+	}
+	var keyring *secrets.Keyring
+	if sec.S3SecretKey != nil || sec.AiKey != nil {
+		if keyring, err = secrets.Load(o.keyFile); err != nil {
+			log.Error("cannot store secrets: start innkeeper-core once first, so that it makes its key", "error", err)
+			return 1
+		}
+	}
+	st, err := openStore(ctx, o, log)
+	if err != nil {
+		log.Error("cannot store the answers", "error", err)
+		return 1
+	}
+	defer st.Close()
+	svc := setup.New(st, keyring, setup.Config{PublicURL: o.publicURL}, log)
+	in := setup.Input{Answers: answers, Secrets: sec, MarkComplete: true}
+	if err := svc.Save(ctx, setup.Actor{Source: "cli"}, in); err != nil {
+		log.Error("cannot store the answers", "file", o.answersFile, "error", err)
+		return 1
+	}
+	summary, err := svc.Summary(ctx)
+	if err != nil {
+		log.Error("cannot read the answers back", "error", err)
+		return 1
+	}
+	fmt.Fprint(stdout, summary)
+	return 0
+}
+
+// readInput reads path, or standard input for "-".
+func readInput(path string, stdin io.Reader) ([]byte, error) {
+	if path == "-" {
+		return io.ReadAll(io.LimitReader(stdin, 1<<20))
+	}
+	return os.ReadFile(path) //nolint:gosec // the path is the admin's own argument
+}
+
+// readSecret reads a secret from a file, without its trailing new line.
+func readSecret(path string) (string, error) {
+	b, err := os.ReadFile(path) //nolint:gosec // the path is the admin's own argument
+	if err != nil {
+		return "", err
+	}
+	v := strings.TrimSpace(string(b))
+	if v == "" {
+		return "", errors.New("the file is empty")
+	}
+	return v, nil
 }
