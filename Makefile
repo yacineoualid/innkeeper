@@ -100,6 +100,14 @@ build: ## Build the binaries without the web app into dist/linux_<arch>/
 web: ## Build the web app into web/app/dist/
 	cd web && $(PNPM) --filter @innkeeper/app build
 
+.PHONY: storybook
+storybook: ## Run Storybook, the component catalogue, on 127.0.0.1:6006
+	cd web && $(PNPM) --filter @innkeeper/ui storybook
+
+.PHONY: storybook-build
+storybook-build: ## Build Storybook as static files into web/packages/ui/dist/storybook/
+	cd web && $(PNPM) --filter @innkeeper/ui build-storybook
+
 .PHONY: build-webui
 build-webui: web ## Build the binaries with the web app embedded
 	GOOS=linux GOARCH=$(ARCH) go build -tags webui -trimpath -ldflags '$(LDFLAGS)' -o $(BIN_DIR)/ ./cmd/...
@@ -201,4 +209,4 @@ dev-web: ## Run the web app with hot reload (proxies the API to dev-core)
 
 .PHONY: clean
 clean: ## Remove build output
-	rm -rf $(DIST) web/app/dist
+	rm -rf $(DIST) web/app/dist web/packages/ui/dist

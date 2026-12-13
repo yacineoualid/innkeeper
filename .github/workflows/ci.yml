@@ -133,6 +133,8 @@ jobs:
         run: pnpm test
       - name: Build
         run: pnpm build
+      - name: Build Storybook
+        run: pnpm --filter @innkeeper/ui build-storybook
 
   package:
     name: Package (${{ matrix.arch }})
