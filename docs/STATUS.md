@@ -49,7 +49,7 @@ Last updated: 2026-12-13.
   - Console **Servers** page: status, roles, system, failed checks; add a server, open tokens, remove with confirmation. Checked in Chromium with a real agent, in both themes and on a phone-sized screen.
   - `make dev-agent-join` and `make dev-agent` run a local agent. Admin guide: `docs/admin/servers.md`; threat note: `docs/security/threat-note-nodes.md`.
 - Rate limits, jobs, servers and Go 1.27.5 merged into `main` (PR #3).
-- Desired state and hosting accounts (ADR-0013, **proposed**, waiting for the owner):
+- Desired state and hosting accounts (ADR-0013, accepted):
   - Desired state on the agent stream: one row per object per server (`node_objects`), a generation per object and a revision per server raised under the server's row lock. The stream catches an agent up when it connects (by changes, or a full replacement when it is too far behind), sends changes when woken or at each heartbeat, in batches of 100, and keeps tombstones until the server reports the object deleted.
   - The agent caches its desired state in `desired.json`, acks each revision once saved, reconciles one object at a time, every 10 minutes to repair drift, and retries a failure after a minute. It reports each object's state.
   - The first reconciler, for hosting accounts: group and user with a fixed ID (100000–199999, never reused) through the shadow tools, home `/home/<name>` (0750), shell `nologin`, and limits in a systemd drop-in for `user-<uid>.slice` (CPU, memory, no swap, processes) followed by `daemon-reload`. It never takes over a user, group or ID it did not make.
@@ -57,7 +57,7 @@ Last updated: 2026-12-13.
   - `innkeeper.hosting.v1.HostingService`; new permissions `hosting.read` (every role) and `hosting.manage` (owner, system administrator); removal needs step-up. Changes are audited.
   - Console **Hosting accounts** page: list with server, limits and state; create (automatic or chosen web server, default limits), change limits, remove with a warning. Checked in Chromium against real binaries with a root agent: users, groups, homes and drop-ins were created, changed and deleted from the UI, in both themes and on a phone-sized screen. An end-to-end Go test runs the console, the job runner and a real agent together.
   - Admin guide: `docs/admin/hosting-accounts.md`; threat note: `docs/security/threat-note-accounts.md`.
-- Installer, setup wizard and profiles (ADR-0014, **proposed**, waiting for the owner):
+- Installer, setup wizard and profiles (ADR-0014, accepted):
   - Setup answers stored on the installation (`answers` JSON, `profile`, `setup_finished_at`), secrets sealed with the key-encryption key in `settings_secrets`. Four profiles (personal server, personal shared, commercial single, commercial shared) turn on the features commerce, support, customers, multi-server and resellers.
   - `innkeeper.setup.v1.SetupService`: the profile for every signed-in user; read, save (one step at a time, audited, the purpose, hosting model and roles fixed after finish), email health checks (outbound port 25, forward-confirmed reverse DNS) and finish (applies this server's roles, keeps web while it has accounts). New permissions `settings.read` (owner, system administrator, auditor) and `settings.manage` (owner, system administrator).
   - `innkeeper-core setup-answers --file` stores answers from a strict YAML file, with secrets from their own files; `packaging/install/setup.example.yaml` documents it. `join-token --roles all` gives every role.
@@ -110,9 +110,6 @@ P0 exit: on fresh Ubuntu 24.04 and AlmaLinux 9 servers, install, finish the wiza
 - govulncheck reports GO-2026-5932 in `golang.org/x/crypto` v0.58.0 (required through go-webauthn). Innkeeper does not call the affected code, and the fix is not in a tagged release yet. Upgrade when it is.
 
 ## Open questions for the owner
-
-- Accept ADR-0013 (desired-state sync and hosting accounts), or ask for changes.
-- Accept ADR-0014 (installer, setup wizard and profiles), or ask for changes.
 
 - How a fresh server without its own host name gets one for passkeys (ADR-0009, open question: own host name, sslip.io fallback, or TOTP for the first sign-in). The edge spike will show how well the sslip.io fallback works.
 - Project domain and the contact address for security reports (see `SECURITY.md`): the owner will give them later.

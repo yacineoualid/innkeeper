@@ -1,6 +1,6 @@
 # 0014. Installer, setup wizard and setup profiles
 
-- **Status**: Proposed
+- **Status**: Accepted (2026-12-13)
 - **Date**: 2026-12-13
 
 ## Context

@@ -1,6 +1,6 @@
 # 0013. Desired-state sync and hosting accounts
 
-- **Status**: Proposed
+- **Status**: Accepted (2026-12-13)
 - **Date**: 2026-12-12
 
 ## Context
