@@ -38,7 +38,9 @@ make lint test
 make build-webui
 ```
 
-Without `INNKEEPER_TEST_DATABASE_URL`, the database tests are skipped (in CI they fail instead).
+Without `INNKEEPER_TEST_DATABASE_URL`, the database tests are skipped (in CI they fail instead). `make lint` also checks the shell scripts when [ShellCheck](https://www.shellcheck.net/) is installed; CI always does.
+
+`make package` builds the deb and rpm packages into `dist/`, for the architecture in `ARCH` (`amd64` or `arm64`; by default, the build machine's). To try them on a server, copy them with `packaging/install/install.sh` and run the installer with `--from`; see [Installation](docs/admin/installation.md).
 
 The binaries are in `dist/linux_<arch>/`. To run the control plane and the web app with hot reload, use `make dev-core` in one terminal and `make dev-web` in another. On the first run, open the setup link that `make dev-core` logs (or get a new one with `make dev-setup-url`) to create your local administrator with a passkey. After that, open http://localhost:5173.
 

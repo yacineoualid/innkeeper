@@ -89,20 +89,23 @@ Some things are not settled yet:
 
 7. **The installer** is `packaging/install/install.sh`, a bash script run as root. It is published as a release asset until the domain exists.
    - **Preflight checks**, each reported as pass, warning or failure. Failures stop the install; `--check` runs only the checks.
-     - Failures: root; Ubuntu 24.04 or AlmaLinux 9 (others only with `--unsupported-os`); x86_64 or arm64; systemd running; cgroup v2; at least 2 GiB of memory; at least 10 GiB free on `/` and `/var`; no other control panel (cPanel, Plesk, DirectAdmin, Webmin, HestiaCP, CyberPanel, ISPConfig); the control plane's ports (8443, 8444) free.
-     - Warnings: less than 4 GiB of memory or 40 GiB of disk; `/home` not on ext4 or XFS; a host name that is not a fully qualified domain name; the clock not synchronised; ports 80 and 443 taken; no public address (NAT); outbound port 25 blocked.
+     - Failures: root; Ubuntu 24.04 or AlmaLinux 9 (others only with `--unsupported-os`, and only with apt or dnf); x86_64 or arm64; systemd running; cgroup v2; at least 2 GB of memory; at least 10 GB free on `/` and `/var`; no other control panel (cPanel, Plesk, DirectAdmin, Webmin, HestiaCP, CyberPanel, ISPConfig); on the main server, the control plane's ports (the panel's, 8443 by default, and 8444) free, or used by `innkeeper-core` itself.
+     - Warnings: less than 4 GB of memory or 40 GB of disk for `/home`; `/home` not on ext4 or XFS; a host name that is not a fully qualified domain name; the clock not synchronised; ports 80 and 443 taken; no public IPv4 address (NAT); outbound port 25 blocked.
+     - The memory and disk limits leave room for what the kernel and the file system keep (1.75 GiB and 3.5 GiB of memory, 35 GiB of disk), so a server sold with 2 GB passes.
    - **Main server** (the default):
      - installs PostgreSQL 16 from the operating system and creates the `innkeeper` role and database with peer authentication, which matches the default database URL, so no password is stored;
-     - installs `innkeeper` and `innkeeper-agent` from `--from <dir>`, or downloads them from the GitHub release and checks them against its `SHA256SUMS`;
-     - writes `--public-url`, `--tls-cert` and `--tls-key` to `core.env` when given, then starts `innkeeper-core`;
-     - joins this server's agent with every role (`innkeeper-core join-token | innkeeperd join -`);
+     - installs `innkeeper` and `innkeeper-agent` from `--from <dir>`, or downloads them from the latest GitHub release (or `--version`) and checks them against its `SHA256SUMS`;
+     - writes `--public-url`, `--tls-cert` and `--tls-key` to `core.env` when given, then starts `innkeeper-core`. With a certificate, the panel listens on the public URL's port, which must be above 1024 until the edge owns 443. Without a public URL, the agent address defaults to this server's public IPv4 address, so join tokens do not name `localhost`;
+     - opens the agent port, and the panel's port with a certificate, when firewalld or ufw is on;
+     - joins this server's agent with every role (`innkeeper-core join-token --roles all | innkeeperd join -`) over 127.0.0.1, so the join does not depend on DNS. The token goes through the pipe, never an argument;
      - stores the unattended answers, then prints the setup link, with a QR code when `qrencode` is installed.
-   - **Secondary server**: `--join <token>` (or `-` for standard input) installs only the agent and joins.
+   - **Secondary server**: `--join <token>` (or `-` for standard input) installs only the agent and joins. A control plane found on the server (the installer ran without `--join` first) is stopped and disabled, and an agent that joined it is moved. An agent that joined another installation is moved only with `--force`.
    - **Unattended**: `--config setup.yaml` answers the signed-in steps through `innkeeper-core setup-answers --file`.
      - The file is YAML with the same fields as `SetupAnswers`, parsed strictly: an unknown field is an error. Enum values can be short, such as `purpose: own` or `roles: [web, mail-mx]`.
      - Secrets come from separate files (`--s3-secret-file`, `--ai-key-file`), so they never sit in the answers file. Storing them needs the key-encryption key, which only the control plane creates, at its first start.
      - Every step whose answers are complete is marked done. The administrator still makes a passkey in the browser; the wizard then opens at the first step left, or at the review.
-   - Running it again upgrades the packages and keeps the data.
+   - Running it again upgrades the packages and keeps the data. A server whose agent joined another installation, and whose control plane is not enabled, is a secondary server: only its agent is upgraded.
+   - Package managers' output goes to `/var/log/innkeeper-install.log`; a failed step shows its last lines.
    - **Without a certificate**, the panel listens on 127.0.0.1:8443. The installer explains how to reach it through an SSH tunnel, and warns that passkeys made on `localhost` will not work under a domain later. ACME certificates come with the edge (ADR-0006); ADR-0009's open question stays open.
 
 ## Consequences
@@ -110,7 +113,7 @@ Some things are not settled yet:
 - The P0 exit test has a path: run the installer on each server, open the link through a tunnel or with a certificate, then finish the wizard.
 - Most answers are stored and shown but not yet acted on: nameservers, backups, business details and AI. Each later milestone reads them from one place, and the review step says plainly which ones wait.
 - One more dependency, `go.yaml.in/yaml/v3`, for the unattended file. It is maintained by the YAML organisation and already in the module graph.
-- The installer cannot be fully tested in CI, which has no systemd. CI runs shellcheck and the preflight checks against fake system files; the full install is checked on the test servers.
+- The installer cannot be fully tested in CI, which has no systemd. CI runs shellcheck, and Go tests run the preflight checks and the argument checks against fake system files and commands (the fake root is honoured only with `--check`). The full install is checked on the test servers.
 - Packages are checked only against checksums from the same release. That guards against corruption, not a compromised release. Signing comes with the package repositories, once the domain exists.
 
 ## Alternatives considered

@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-12-12.
+Last updated: 2026-12-13.
 
 **Current milestone: P0 · Foundations** (plan §11.3). Nothing is installable for real use yet.
 
@@ -57,6 +57,14 @@ Last updated: 2026-12-12.
   - `innkeeper.hosting.v1.HostingService`; new permissions `hosting.read` (every role) and `hosting.manage` (owner, system administrator); removal needs step-up. Changes are audited.
   - Console **Hosting accounts** page: list with server, limits and state; create (automatic or chosen web server, default limits), change limits, remove with a warning. Checked in Chromium against real binaries with a root agent: users, groups, homes and drop-ins were created, changed and deleted from the UI, in both themes and on a phone-sized screen. An end-to-end Go test runs the console, the job runner and a real agent together.
   - Admin guide: `docs/admin/hosting-accounts.md`; threat note: `docs/security/threat-note-accounts.md`.
+- Installer, setup wizard and profiles (ADR-0014, **proposed**, waiting for the owner):
+  - Setup answers stored on the installation (`answers` JSON, `profile`, `setup_finished_at`), secrets sealed with the key-encryption key in `settings_secrets`. Four profiles (personal server, personal shared, commercial single, commercial shared) turn on the features commerce, support, customers, multi-server and resellers.
+  - `innkeeper.setup.v1.SetupService`: the profile for every signed-in user; read, save (one step at a time, audited, the purpose, hosting model and roles fixed after finish), email health checks (outbound port 25, forward-confirmed reverse DNS) and finish (applies this server's roles, keeps web while it has accounts). New permissions `settings.read` (owner, system administrator, auditor) and `settings.manage` (owner, system administrator).
+  - `innkeeper-core setup-answers --file` stores answers from a strict YAML file, with secrets from their own files; `packaging/install/setup.example.yaml` documents it. `join-token --roles all` gives every role.
+  - Web: the setup link now welcomes, asks for the language and whether this is the main server, then creates the administrator. `/console/setup` asks the rest, saves each step, resumes, and ends with a review and finish. **Settings** shows the profile and answers and edits the sections that stay editable. The Overview has a Get started checklist, and the console hides billing and support when the profile does not use them.
+  - `packaging/install/install.sh`: preflight checks (`--check`), PostgreSQL with peer authentication, packages from `--from` or the release with `SHA256SUMS`, TLS settings, firewall ports, the local agent joined over loopback, `--config`, the setup link; `--join` for secondary servers; reruns upgrade. Go tests run its checks against fake system files; CI runs shellcheck.
+  - Checked end to end in a container with a stand-in for systemd: the installer with `--config` and both secrets, a rerun, a `--join` to another control plane, then in Chromium the first administrator, the review, a changed step, the email checks, finish, Settings and the Overview.
+  - Admin guides: `docs/admin/installation.md`, `docs/admin/setup-and-settings.md`; threat note: `docs/security/threat-note-setup.md`.
 
 ## Next (P0)
 
@@ -67,15 +75,20 @@ Last updated: 2026-12-12.
    - race-free static file serving.
 
    The account isolation spike also checks the hosting-account reconciler on both systems: the slice drop-ins, whether `daemon-reload` applies new limits to processes already running, and `useradd` with SELinux labels on AlmaLinux.
-2. **Installer and setup wizard** skeleton: all questions asked, profile stored.
-3. **Design system**: core components and prototypes of the wizard, Customer panel home and checkout.
+2. **Release workflow**: on a version tag, build the packages, `SHA256SUMS` and `install.sh` and publish them as a GitHub release, so the installer can download them. Until then, use `--from` with packages from `make package`.
+3. **Design system**: core components and prototypes of the Customer panel home and checkout.
 
-P0 exit: on fresh Ubuntu 24.04 and AlmaLinux 9 servers, install, finish the wizard, sign in with a passkey and create a resource-limited Linux user from the UI. Creating the user from the UI works (checked in a container without systemd); what is left is the installer, the wizard and the check on real servers.
+P0 exit: on fresh Ubuntu 24.04 and AlmaLinux 9 servers, install, finish the wizard, sign in with a passkey and create a resource-limited Linux user from the UI. Each part works in a container with a stand-in for systemd; what is left is the check on real servers.
 
 ## Known limitations
 
 - govulncheck v1.10.0 cannot type-check Go 1.27 source, so `make vuln` and CI scan the built binaries instead (less precise: it reports every vulnerable module, used or not). Switch back to source mode when a newer govulncheck supports Go 1.27.
 - The systemd units are written but not yet tested on a real server (this needs the test VMs below). This includes `innkeeperd join` starting the agent service.
+- The installer has run only in a container with a stand-in for systemd, on Ubuntu 24.04. Its AlmaLinux path (the `postgresql:16` module stream, `postgresql-setup`, firewalld) and its download path (no release exists yet) are checked on the test servers.
+- Setup answers:
+  - Most are stored and shown but not yet acted on: the panel domain, nameservers, backups, business details and AI wait for later milestones, as the finish page says.
+  - The profile cannot change after setup; a guided migration comes later.
+  - The setup pages are in English only.
 - The PostgreSQL service image in CI is pinned by tag (`postgres:16`), not by digest: the registry lookup was rate-limited. Pin it by digest.
 - Rate limits on the public methods are in memory and per process, and use the direct peer's address (threat note, known gaps).
 - Invitation links are copied and sent by hand: the control plane cannot send email yet. Account recovery is only through the `recovery-url` command on the server.
@@ -99,6 +112,7 @@ P0 exit: on fresh Ubuntu 24.04 and AlmaLinux 9 servers, install, finish the wiza
 ## Open questions for the owner
 
 - Accept ADR-0013 (desired-state sync and hosting accounts), or ask for changes.
+- Accept ADR-0014 (installer, setup wizard and profiles), or ask for changes.
 
 - How a fresh server without its own host name gets one for passkeys (ADR-0009, open question: own host name, sslip.io fallback, or TOTP for the first sign-in). The edge spike will show how well the sslip.io fallback works.
 - Project domain and the contact address for security reports (see `SECURITY.md`): the owner will give them later.

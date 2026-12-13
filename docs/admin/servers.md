@@ -2,7 +2,7 @@
 
 An installation is one control plane and any number of servers. Each server runs the Innkeeper agent, `innkeeperd`. The agent connects out to the control plane and keeps the connection open. This guide covers adding a server, what the **Servers** page shows, and removing a server. The decisions behind it are in [ADR-0012](../adr/0012-node-enrollment-and-agent-stream.md).
 
-The control plane's own server is added the same way.
+The [installer](installation.md) adds the main server itself, with every role; setup then keeps the roles you choose. If you install by hand, add the control plane's own server the same way as the others.
 
 The **web** role is used: [hosting accounts](hosting-accounts.md) are placed on web servers, and the agent creates their Linux users. Other roles are recorded, but nothing acts on them yet.
 
@@ -10,14 +10,15 @@ The **web** role is used: [hosting accounts](hosting-accounts.md) are placed on 
 
 - On the control plane, open **TCP port 8444** to the servers you will add. Agents connect to it; the control plane never connects to them.
 - Servers dial the address that servers use to reach the control plane, the *agent address*. By default this is the host of the public URL (`INNKEEPER_PUBLIC_URL`) on port 8444. Set `INNKEEPER_AGENT_ADDRESS` in `/etc/innkeeper/core.env` if servers use another name or a private address, for example `10.0.0.2:8444`, then restart `innkeeper-core`. Join tokens made before the change still name the old address.
-- On the new server: Ubuntu 24.04 or AlmaLinux 9, with the `innkeeper-agent` package installed, and its clock set by NTP.
+- On the new server: Ubuntu 24.04 or AlmaLinux 9, with its clock set by NTP. The installer's `--join` option installs the agent and joins in one step; by hand, install the `innkeeper-agent` package first.
+- Without a public URL, the installer sets the agent address to the main server's public IPv4 address and port 8444, and opens port 8444 if firewalld or ufw is on.
 
 ## Add a server
 
 1. In the Admin console, open **Servers**.
 2. Under **Add a server**, choose the server's roles, then **Create join token**. Confirm with your passkey if asked.
 3. Copy the command shown. It looks like `sudo innkeeperd join ikjoin_…`. The token works **once**, for **one hour**, and is shown only now.
-4. Run the command on the new server. It joins the installation, then enables and starts the agent.
+4. Run the command on the new server. It joins the installation, then enables and starts the agent. On a fresh server, run the installer with the token instead: `sudo bash install.sh --join ikjoin_…`. See [Installation](installation.md#add-a-secondary-server).
 5. The server appears on the **Servers** page within a few seconds and turns **Online**.
 
 To make a token on the control plane's own server instead, for example in a script:
@@ -26,7 +27,7 @@ To make a token on the control plane's own server instead, for example in a scri
 sudo -u innkeeper innkeeper-core join-token --roles web,database
 ```
 
-The roles are `control`, `edge`, `web`, `database`, `mail-mx`, `mail-store`, `mail-out`, `dns`, `backup`, `build` and `gateway`.
+The roles are `control`, `edge`, `web`, `database`, `mail-mx`, `mail-store`, `mail-out`, `dns`, `backup`, `build` and `gateway`, or `all` for every one.
 
 `innkeeperd join` can also read the token from standard input, which keeps it out of the shell history:
 

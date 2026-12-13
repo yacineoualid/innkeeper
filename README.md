@@ -16,7 +16,7 @@ Innkeeper is an open-source web hosting platform that combines what WHM, cPanel 
 - **One panel per customer** for everything they buy and run, signed in with a passkey.
 - **AI assistance** for support replies, troubleshooting and server health, turned on when an admin adds a provider key.
 
-> **Status:** foundations (milestone P0). The control plane runs with PostgreSQL. Staff sign in with passkeys and have roles, owners can invite staff and read the audit log, and background jobs run with a page to watch them, but nothing is ready to install for real use yet. See [docs/STATUS.md](docs/STATUS.md).
+> **Status:** foundations (milestone P0). An installer sets up the main server and adds others, and a setup wizard chooses the installation's profile. Staff sign in with passkeys and have roles, servers join with an agent, and hosting accounts become resource-limited Linux users. Nothing is ready for real use yet. See [docs/STATUS.md](docs/STATUS.md).
 
 ## Documentation
 
@@ -27,6 +27,8 @@ Innkeeper is an open-source web hosting platform that combines what WHM, cPanel 
 | [Feature parity matrix](docs/03-feature-parity-matrix.md) | Each inventory group mapped to an Innkeeper module and roadmap phase |
 | [Architecture decisions](docs/adr/README.md) | The technical choices and why they were made |
 | [Status](docs/STATUS.md) | What is done and what comes next |
+| [Installation](docs/admin/installation.md) | The installer: checks, the main server, secondary servers, answers in a file and upgrades |
+| [Setup and Settings](docs/admin/setup-and-settings.md) | The setup questions, profiles, the Settings page and the email health checks |
 | [First administrator](docs/admin/first-administrator.md) | Creating the first administrator and signing in with a passkey |
 | [Staff and roles](docs/admin/staff-and-roles.md) | Inviting staff, roles, passkeys and sessions, account recovery and the audit log |
 | [Background jobs](docs/admin/background-jobs.md) | Housekeeping, and seeing, retrying and cancelling background jobs |
