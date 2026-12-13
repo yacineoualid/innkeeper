@@ -1,6 +1,6 @@
 # 0015. Releases, signatures and the supply chain
 
-- **Status**: Proposed
+- **Status**: Accepted (2026-12-13)
 - **Date**: 2026-12-13
 
 ## Context
