@@ -3,7 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { AuthLayout } from "../components/AuthLayout.tsx";
-import { SetupForm } from "../components/SetupForm.tsx";
+import { FirstRun } from "../components/setup/FirstRun.tsx";
 import { useFragmentToken } from "../lib/fragment.ts";
 
 export const Route = createFileRoute("/setup")({ component: SetupPage });
@@ -15,15 +15,12 @@ function SetupPage() {
 
   async function done() {
     queryClient.removeQueries();
-    await navigate({ to: "/console", hash: "", replace: true });
+    await navigate({ to: "/console/setup", hash: "", replace: true });
   }
 
   return (
-    <AuthLayout
-      title="Set up Innkeeper"
-      intro="Create the first administrator. This account owns the installation and can invite others later."
-    >
-      <SetupForm token={token} onCreated={done} />
+    <AuthLayout title="Set up Innkeeper">
+      <FirstRun token={token} onCreated={done} />
     </AuthLayout>
   );
 }

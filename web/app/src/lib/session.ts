@@ -14,6 +14,8 @@ export const Permission = {
   NodesManage: "nodes.manage",
   HostingRead: "hosting.read",
   HostingManage: "hosting.manage",
+  SettingsRead: "settings.read",
+  SettingsManage: "settings.manage",
 } as const;
 
 export type PermissionName = (typeof Permission)[keyof typeof Permission];

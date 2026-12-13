@@ -29,6 +29,11 @@ const actions: Record<string, string> = {
   "hosting.account_created": "Hosting account created",
   "hosting.account_updated": "Hosting account limits changed",
   "hosting.account_removed": "Hosting account removed",
+  "setup.answers_saved": "Setup answers saved",
+  "setup.secret_set": "Settings secret stored",
+  "setup.secret_cleared": "Settings secret removed",
+  "setup.finished": "Setup finished",
+  "nodes.node_roles_changed": "Server roles changed",
 };
 
 /** A sentence for an audit action, or the action itself if it is unknown. */

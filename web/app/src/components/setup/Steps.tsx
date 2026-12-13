@@ -1,0 +1,740 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { createClient } from "@connectrpc/connect";
+import { useTransport } from "@connectrpc/connect-query";
+import {
+  AiProvider,
+  BackupTarget,
+  type Check,
+  Nameservers,
+  type Setup,
+  type SetupAnswers,
+  SetupService,
+  SetupStep,
+} from "@innkeeper/api";
+import { type ReactNode, useState } from "react";
+import { errorMessage } from "../../lib/errors.ts";
+import { nodeRoles } from "../../lib/nodes.ts";
+import {
+  aiProviders,
+  backupTargets,
+  describeCheck,
+  isControl,
+  models,
+  nameserverChoices,
+  needsKey,
+  profileName,
+  profileOf,
+  purposes,
+  suggestNameservers,
+  taxRegimes,
+} from "../../lib/setup.ts";
+import { Badge } from "../Badge.tsx";
+import { Button, Checkbox, ChoiceGroup, Field, Notice, SelectField, TextArea } from "../Form.tsx";
+
+/** Secrets typed in the wizard; a field left undefined keeps the stored one. */
+export interface SecretsDraft {
+  s3SecretKey?: string;
+  aiKey?: string;
+}
+
+/** What every step gets: the answers being edited and the wizard's state. */
+export interface StepProps {
+  answers: SetupAnswers;
+  update: (change: (a: SetupAnswers) => void) => void;
+  setup: Setup;
+  secrets: SecretsDraft;
+  setSecrets: (s: SecretsDraft) => void;
+}
+
+/** The form of one step. */
+export function StepFields({ step, ...props }: { step: SetupStep } & StepProps) {
+  switch (step) {
+    case SetupStep.PURPOSE:
+      return <PurposeStep {...props} />;
+    case SetupStep.HOSTING_MODEL:
+      return <ModelStep {...props} />;
+    case SetupStep.ROLES:
+      return <RolesStep {...props} />;
+    case SetupStep.IDENTITY:
+      return <IdentityStep {...props} />;
+    case SetupStep.EMAIL:
+      return <EmailStep {...props} />;
+    case SetupStep.BACKUPS:
+      return <BackupsStep {...props} />;
+    case SetupStep.BUSINESS:
+      return <BusinessStep {...props} />;
+    case SetupStep.AI:
+      return <AiStep {...props} />;
+    default:
+      return null;
+  }
+}
+
+function Intro({ children }: { children: ReactNode }) {
+  return <p className="text-sm text-fg-muted">{children}</p>;
+}
+
+function Fixed({ setup }: { setup: Setup }) {
+  if (!setup.finishedAt) return null;
+  return (
+    <Notice tone="info">
+      Setup is finished, so this answer is fixed. Changing the profile later will be a guided
+      migration.
+    </Notice>
+  );
+}
+
+function PurposeStep({ answers, update, setup }: StepProps) {
+  return (
+    <div className="flex flex-col gap-4">
+      <Intro>
+        This decides which sections the console shows. A commercial service adds customers, billing
+        and support; your own apps and sites keep things simple.
+      </Intro>
+      <Fixed setup={setup} />
+      <ChoiceGroup
+        legend="What are you installing Innkeeper for?"
+        name="purpose"
+        choices={purposes}
+        value={answers.purpose}
+        onChange={(v) =>
+          !setup.finishedAt &&
+          update((a) => {
+            a.purpose = v;
+          })
+        }
+      />
+    </div>
+  );
+}
+
+function ModelStep({ answers, update, setup }: StepProps) {
+  const profile = profileOf(answers.purpose, answers.hostingModel);
+  return (
+    <div className="flex flex-col gap-4">
+      <Intro>Shared hosting isolates each account and can spread over many servers.</Intro>
+      <Fixed setup={setup} />
+      <ChoiceGroup
+        legend="How will you host?"
+        name="model"
+        choices={models}
+        value={answers.hostingModel}
+        onChange={(v) =>
+          !setup.finishedAt &&
+          update((a) => {
+            a.hostingModel = v;
+          })
+        }
+      />
+      {profile !== 0 && (
+        <p className="text-sm">
+          Profile: <strong>{profileName(profile)}</strong>
+        </p>
+      )}
+    </div>
+  );
+}
+
+function RolesStep({ answers, update, setup }: StepProps) {
+  const local = setup.localServer;
+  return (
+    <div className="flex flex-col gap-4">
+      <Intro>
+        A role is a job this server does. One server can do them all; with shared hosting you can
+        move roles to other servers later. Roles that later milestones deliver do nothing yet.
+      </Intro>
+      {local ? (
+        <p className="text-sm">
+          This server is <strong>{local.name}</strong>
+          {local.online ? ", online." : ", not connected right now."}
+        </p>
+      ) : (
+        <Notice tone="warning">
+          This server's agent has not joined yet, so these roles will not be set when you finish.
+          The installer joins it; you can also add it on the Servers page.
+        </Notice>
+      )}
+      <Fixed setup={setup} />
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-1 text-sm font-medium">Roles of this server</legend>
+        {nodeRoles.map((r) => (
+          <Checkbox
+            key={r.role}
+            label={r.name}
+            hint={isControl(r.role) ? "Always on this server." : r.description}
+            checked={isControl(r.role) || answers.roles.includes(r.role)}
+            disabled={isControl(r.role) || Boolean(setup.finishedAt)}
+            onChange={(e) =>
+              update((a) => {
+                a.roles = e.target.checked
+                  ? [...a.roles, r.role]
+                  : a.roles.filter((role) => role !== r.role);
+              })
+            }
+          />
+        ))}
+      </fieldset>
+    </div>
+  );
+}
+
+function IdentityStep({ answers, update, setup }: StepProps) {
+  const id = answers.identity;
+  const [names, setNames] = useState(id?.nameserverNames.join(", ") ?? "");
+  if (!id) return null;
+  const detected = setup.detected;
+  return (
+    <div className="flex flex-col gap-4">
+      <Intro>
+        How the installation names itself. The fields start with what this server detected.
+      </Intro>
+      <Field
+        label="Host name"
+        value={id.hostname}
+        onChange={(e) =>
+          update((a) => {
+            if (a.identity) a.identity.hostname = e.target.value;
+          })
+        }
+        hint="The server's full name, such as host1.example.com."
+        autoComplete="off"
+      />
+      {detected?.behindNat && (
+        <Notice tone="warning">
+          This server has no public IPv4 address, so it is probably behind NAT. Enter the public
+          address that reaches it.
+        </Notice>
+      )}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field
+          label="Public IPv4 address"
+          value={id.publicIpv4}
+          onChange={(e) =>
+            update((a) => {
+              if (a.identity) a.identity.publicIpv4 = e.target.value;
+            })
+          }
+          inputMode="decimal"
+          autoComplete="off"
+        />
+        <Field
+          label="Public IPv6 address"
+          value={id.publicIpv6}
+          onChange={(e) =>
+            update((a) => {
+              if (a.identity) a.identity.publicIpv6 = e.target.value;
+            })
+          }
+          autoComplete="off"
+        />
+      </div>
+      {detected && detected.addresses.length > 0 && (
+        <p className="text-xs text-fg-muted">
+          Detected:{" "}
+          {detected.addresses.map((d) => `${d.ip}${d.public ? "" : " (private)"}`).join(", ")}
+        </p>
+      )}
+      <Field
+        label="Panel domain"
+        value={id.panelDomain}
+        onChange={(e) =>
+          update((a) => {
+            if (a.identity) a.identity.panelDomain = e.target.value;
+          })
+        }
+        hint="The address people use for the panel, such as panel.example.com. Passkeys are tied to it."
+        autoComplete="off"
+      />
+      <ChoiceGroup
+        legend="Who serves DNS for hosted domains?"
+        name="nameservers"
+        choices={nameserverChoices}
+        value={id.nameservers}
+        onChange={(v) => {
+          update((a) => {
+            if (!a.identity) return;
+            a.identity.nameservers = v;
+            if (v === Nameservers.OWN && a.identity.nameserverNames.length === 0) {
+              a.identity.nameserverNames = suggestNameservers(a.identity.hostname);
+              setNames(a.identity.nameserverNames.join(", "));
+            }
+          });
+        }}
+      />
+      {id.nameservers === Nameservers.OWN && (
+        <Field
+          label="Nameservers"
+          value={names}
+          onChange={(e) => {
+            setNames(e.target.value);
+            const list = e.target.value
+              .split(",")
+              .map((n) => n.trim())
+              .filter(Boolean);
+            update((a) => {
+              if (a.identity) a.identity.nameserverNames = list;
+            });
+          }}
+          hint="At least two, separated by commas, such as ns1.example.com, ns2.example.com."
+          autoComplete="off"
+        />
+      )}
+      <Field
+        label="Contact email for certificates"
+        type="email"
+        value={id.acmeEmail}
+        onChange={(e) =>
+          update((a) => {
+            if (a.identity) a.identity.acmeEmail = e.target.value;
+          })
+        }
+        hint="Let's Encrypt writes here about certificates that are about to expire."
+      />
+    </div>
+  );
+}
+
+/** Runs the email health checks and shows their results. */
+export function EmailChecks() {
+  const transport = useTransport();
+  const [checks, setChecks] = useState<Check[]>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+
+  async function run() {
+    setBusy(true);
+    setError(undefined);
+    try {
+      const res = await createClient(SetupService, transport).checkEmail({});
+      setChecks(res.checks);
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div>
+        <Button busy={busy} onClick={run}>
+          {checks ? "Check again" : "Run the checks"}
+        </Button>
+      </div>
+      {error && <Notice tone="danger">{error}</Notice>}
+      {checks && (
+        <ul className="flex flex-col gap-3" aria-label="Email health checks">
+          {checks.map((c) => {
+            const d = describeCheck(c.result);
+            return (
+              <li key={c.id} className="flex flex-col gap-1 rounded-md border border-line p-3">
+                <div className="flex items-start gap-2">
+                  <Badge tone={d.tone}>{d.label}</Badge>
+                  <p className="text-sm">{c.message}</p>
+                </div>
+                {c.fix && <p className="text-sm text-fg-muted">{c.fix}</p>}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function EmailStep(_: StepProps) {
+  return (
+    <div className="flex flex-col gap-4">
+      <Intro>
+        Mail from this server reaches inboxes only if it can open port 25 to other mail servers and
+        its addresses have reverse DNS that points back. The checks take up to 20 seconds. They are
+        advice: nothing here blocks setup.
+      </Intro>
+      <EmailChecks />
+    </div>
+  );
+}
+
+function SecretField({
+  label,
+  stored,
+  value,
+  onChange,
+  hint,
+}: {
+  label: string;
+  stored: boolean;
+  value: string | undefined;
+  onChange: (v: string | undefined) => void;
+  hint?: string;
+}) {
+  const removing = value === "" && stored;
+  return (
+    <div className="flex flex-col gap-2">
+      <Field
+        label={label}
+        type="password"
+        autoComplete="off"
+        value={value ?? ""}
+        onChange={(e) => onChange(e.target.value === "" ? undefined : e.target.value)}
+        hint={
+          stored
+            ? "A key is stored. It is never shown; type a new one to replace it."
+            : (hint ?? "Stored encrypted. It is never shown again.")
+        }
+      />
+      {stored && (
+        <div className="flex items-center gap-3">
+          <Button
+            variant="secondary"
+            onClick={() => onChange(removing ? undefined : "")}
+            aria-pressed={removing}
+          >
+            {removing ? "Keep the stored key" : "Remove the stored key"}
+          </Button>
+          {removing && <span className="text-sm text-fg-muted">It is removed when you save.</span>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function BackupsStep({ answers, update, setup, secrets, setSecrets }: StepProps) {
+  const b = answers.backups;
+  if (!b) return null;
+  return (
+    <div className="flex flex-col gap-4">
+      <Intro>
+        Where nightly backups of sites, databases and mail go. Backups start with milestone P1; this
+        stores where they will go.
+      </Intro>
+      <ChoiceGroup
+        legend="Backups go to"
+        name="target"
+        choices={backupTargets}
+        value={b.target}
+        onChange={(v) =>
+          update((a) => {
+            if (a.backups) a.backups.target = v;
+          })
+        }
+      />
+      {b.target === BackupTarget.NONE && (
+        <Notice tone="warning">
+          Without backups, a failed disk or a mistake can lose every site for good.
+        </Notice>
+      )}
+      {b.target === BackupTarget.LOCAL && (
+        <Field
+          label="Directory"
+          value={b.localPath}
+          onChange={(e) =>
+            update((a) => {
+              if (a.backups) a.backups.localPath = e.target.value;
+            })
+          }
+          hint="An absolute path, ideally on another disk, such as /var/backups/innkeeper."
+          autoComplete="off"
+        />
+      )}
+      {b.target === BackupTarget.S3 && b.s3 && (
+        <>
+          <Field
+            label="Endpoint"
+            type="url"
+            value={b.s3.endpoint}
+            onChange={(e) =>
+              update((a) => {
+                if (a.backups?.s3) a.backups.s3.endpoint = e.target.value;
+              })
+            }
+            hint="An https URL, such as https://s3.eu-central-1.amazonaws.com."
+          />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field
+              label="Bucket"
+              value={b.s3.bucket}
+              onChange={(e) =>
+                update((a) => {
+                  if (a.backups?.s3) a.backups.s3.bucket = e.target.value;
+                })
+              }
+              autoComplete="off"
+            />
+            <Field
+              label="Region"
+              value={b.s3.region}
+              onChange={(e) =>
+                update((a) => {
+                  if (a.backups?.s3) a.backups.s3.region = e.target.value;
+                })
+              }
+              hint="If the provider needs one."
+              autoComplete="off"
+            />
+          </div>
+          <Field
+            label="Access key ID"
+            value={b.s3.accessKeyId}
+            onChange={(e) =>
+              update((a) => {
+                if (a.backups?.s3) a.backups.s3.accessKeyId = e.target.value;
+              })
+            }
+            autoComplete="off"
+          />
+          <SecretField
+            label="Secret key"
+            stored={Boolean(setup.secrets?.s3SecretKey)}
+            value={secrets.s3SecretKey}
+            onChange={(v) => setSecrets({ ...secrets, s3SecretKey: v })}
+          />
+        </>
+      )}
+      {b.target === BackupTarget.REMOTE && b.remote && (
+        <>
+          <div className="grid gap-4 sm:grid-cols-[1fr_8rem]">
+            <Field
+              label="Server"
+              value={b.remote.host}
+              onChange={(e) =>
+                update((a) => {
+                  if (a.backups?.remote) a.backups.remote.host = e.target.value;
+                })
+              }
+              hint="A host name or an IP address."
+              autoComplete="off"
+            />
+            <Field
+              label="Port"
+              type="number"
+              min={1}
+              max={65535}
+              value={b.remote.port || ""}
+              placeholder="22"
+              onChange={(e) =>
+                update((a) => {
+                  if (a.backups?.remote) a.backups.remote.port = Number(e.target.value);
+                })
+              }
+            />
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field
+              label="User"
+              value={b.remote.user}
+              onChange={(e) =>
+                update((a) => {
+                  if (a.backups?.remote) a.backups.remote.user = e.target.value;
+                })
+              }
+              autoComplete="off"
+            />
+            <Field
+              label="Directory there"
+              value={b.remote.path}
+              onChange={(e) =>
+                update((a) => {
+                  if (a.backups?.remote) a.backups.remote.path = e.target.value;
+                })
+              }
+              autoComplete="off"
+            />
+          </div>
+          <p className="text-xs text-fg-muted">
+            The control plane will show an SSH public key to add to that user when backups start.
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
+
+function BusinessStep({ answers, update }: StepProps) {
+  const biz = answers.business;
+  if (!biz) return null;
+  const set = (change: (b: NonNullable<SetupAnswers["business"]>) => void) =>
+    update((a) => a.business && change(a.business));
+  return (
+    <div className="flex flex-col gap-4">
+      <Intro>
+        Invoices and the storefront use these details from milestone P3. Payment gateways and plans
+        are set up then.
+      </Intro>
+      <Field
+        label="Legal name"
+        value={biz.legalName}
+        onChange={(e) =>
+          set((b) => {
+            b.legalName = e.target.value;
+          })
+        }
+        autoComplete="organization"
+      />
+      <TextArea
+        label="Address"
+        rows={3}
+        value={biz.address}
+        onChange={(e) =>
+          set((b) => {
+            b.address = e.target.value;
+          })
+        }
+        autoComplete="street-address"
+      />
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Field
+          label="Country"
+          value={biz.country}
+          maxLength={2}
+          onChange={(e) =>
+            set((b) => {
+              b.country = e.target.value.toUpperCase();
+            })
+          }
+          hint="Two letters, such as FR."
+          autoComplete="country"
+        />
+        <Field
+          label="Currency"
+          value={biz.currency}
+          maxLength={3}
+          onChange={(e) =>
+            set((b) => {
+              b.currency = e.target.value.toUpperCase();
+            })
+          }
+          hint="Three letters, such as EUR."
+        />
+        <Field
+          label="Tax number"
+          value={biz.taxId}
+          onChange={(e) =>
+            set((b) => {
+              b.taxId = e.target.value;
+            })
+          }
+          hint="If you have one."
+        />
+      </div>
+      <SelectField
+        label="Tax regime"
+        value={biz.taxRegime}
+        onChange={(e) =>
+          set((b) => {
+            b.taxRegime = Number(e.target.value);
+          })
+        }
+      >
+        <option value={0} disabled>
+          Choose…
+        </option>
+        {taxRegimes.map((t) => (
+          <option key={t.value} value={t.value}>
+            {t.label}
+          </option>
+        ))}
+      </SelectField>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field
+          label="Invoice prefix"
+          value={biz.invoicePrefix}
+          onChange={(e) =>
+            set((b) => {
+              b.invoicePrefix = e.target.value;
+            })
+          }
+        />
+        <Field
+          label="Next invoice number"
+          type="number"
+          min={1}
+          value={biz.invoiceNextNumber.toString()}
+          onChange={(e) =>
+            set((b) => {
+              b.invoiceNextNumber = BigInt(e.target.value || "1");
+            })
+          }
+        />
+      </div>
+      <div className="grid gap-4 sm:grid-cols-[1fr_8rem]">
+        <Field
+          label="Storefront domain"
+          value={biz.storefrontDomain}
+          onChange={(e) =>
+            set((b) => {
+              b.storefrontDomain = e.target.value;
+            })
+          }
+          hint="Where customers order, such as example.com. Optional."
+          autoComplete="off"
+        />
+        <Field
+          label="Brand colour"
+          type="color"
+          value={biz.brandColor || "#000000"}
+          onChange={(e) =>
+            set((b) => {
+              b.brandColor = e.target.value;
+            })
+          }
+        />
+      </div>
+    </div>
+  );
+}
+
+function AiStep({ answers, update, setup, secrets, setSecrets }: StepProps) {
+  const ai = answers.ai;
+  if (!ai) return null;
+  const compatible = ai.provider === AiProvider.OPENAI_COMPATIBLE;
+  return (
+    <div className="flex flex-col gap-4">
+      <Intro>
+        Optional. With a provider's key, the panel can explain problems and draft answers; AI
+        features arrive with milestone P2 and stay hidden without a key.
+      </Intro>
+      <SelectField
+        label="AI provider"
+        value={ai.provider}
+        onChange={(e) =>
+          update((a) => {
+            if (a.ai) a.ai.provider = Number(e.target.value);
+          })
+        }
+      >
+        <option value={0} disabled>
+          Choose…
+        </option>
+        {aiProviders.map((p) => (
+          <option key={p.value} value={p.value}>
+            {p.label}
+          </option>
+        ))}
+      </SelectField>
+      {compatible && (
+        <Field
+          label="Base URL"
+          type="url"
+          value={ai.baseUrl}
+          onChange={(e) =>
+            update((a) => {
+              if (a.ai) a.ai.baseUrl = e.target.value;
+            })
+          }
+          hint="Such as http://localhost:11434/v1 for Ollama."
+        />
+      )}
+      {(needsKey(ai.provider) || compatible || setup.secrets?.aiKey) && (
+        <SecretField
+          label="API key"
+          stored={Boolean(setup.secrets?.aiKey)}
+          value={secrets.aiKey}
+          onChange={(v) => setSecrets({ ...secrets, aiKey: v })}
+          hint={compatible ? "If the endpoint needs one." : undefined}
+        />
+      )}
+    </div>
+  );
+}

@@ -165,3 +165,83 @@ export function SelectField({
     </div>
   );
 }
+
+/** A group of radio buttons with a legend; each choice can have a line of help. */
+export function ChoiceGroup<T extends string | number>({
+  legend,
+  name,
+  choices,
+  value,
+  onChange,
+}: {
+  legend: string;
+  name: string;
+  choices: { value: T; label: string; hint?: string }[];
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  const id = useId();
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="mb-1 text-sm font-medium">{legend}</legend>
+      {choices.map((c) => {
+        const inputId = `${id}-${c.value}`;
+        return (
+          <label
+            key={c.value}
+            htmlFor={inputId}
+            className="flex cursor-pointer items-start gap-3 rounded-md border border-line-strong bg-surface px-3 py-2.5 has-[:checked]:border-primary has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-focus"
+          >
+            <input
+              id={inputId}
+              type="radio"
+              name={`${id}-${name}`}
+              checked={value === c.value}
+              onChange={() => onChange(c.value)}
+              aria-labelledby={`${inputId}-label`}
+              aria-describedby={c.hint ? `${inputId}-hint` : undefined}
+              className="mt-1 size-4 shrink-0 accent-primary outline-none"
+            />
+            <span className="flex flex-col">
+              <span id={`${inputId}-label`} className="text-sm font-medium">
+                {c.label}
+              </span>
+              {c.hint && (
+                <span id={`${inputId}-hint`} className="text-xs text-fg-muted">
+                  {c.hint}
+                </span>
+              )}
+            </span>
+          </label>
+        );
+      })}
+    </fieldset>
+  );
+}
+
+/** A labelled text area. */
+export function TextArea({
+  label,
+  hint,
+  ...area
+}: { label: string; hint?: string } & ComponentProps<"textarea">) {
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="text-sm font-medium">
+        {label}
+      </label>
+      <textarea
+        id={id}
+        aria-describedby={hint ? `${id}-hint` : undefined}
+        className="rounded-md border border-line-strong bg-surface px-3 py-2 text-fg outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-60"
+        {...area}
+      />
+      {hint && (
+        <p id={`${id}-hint`} className="text-xs text-fg-muted">
+          {hint}
+        </p>
+      )}
+    </div>
+  );
+}
