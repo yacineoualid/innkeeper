@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-12-12.
+Last updated: 2026-12-13.
 
 **Current milestone: P0 · Foundations** (plan §11.3). Nothing is installable for real use yet.
 
@@ -49,6 +49,7 @@ Last updated: 2026-12-12.
   - Console **Servers** page: status, roles, system, failed checks; add a server, open tokens, remove with confirmation. Checked in Chromium with a real agent, in both themes and on a phone-sized screen.
   - `make dev-agent-join` and `make dev-agent` run a local agent. Admin guide: `docs/admin/servers.md`; threat note: `docs/security/threat-note-nodes.md`.
 - Rate limits, jobs, servers and Go 1.27.5 merged into `main` (PR #3).
+- Web: the console header fits phone-sized screens (360 px and up) with no sideways scroll. Below 768 px the area name is kept for screen readers only, and the account link and "Sign out" show icons; their names stay in the accessible names. Checked in Chromium at 320, 360, 390, 640, 768 and 1280 px in both themes; the desktop header is unchanged.
 
 ## Next (P0)
 
@@ -77,7 +78,6 @@ P0 exit: on fresh Ubuntu 24.04 and AlmaLinux 9 servers, install, finish the wiza
 - Server roles are recorded but nothing acts on them yet.
 - There is no certificate revocation list: removing a server is the way to cut it off. A stolen server key also stops working at the second renewal after the theft. The CA has no rotation procedure yet (threat note, known gaps).
 - The key-encryption key is a plain file; a TPM or an external KMS comes later.
-- On a phone-sized screen the console header is wider than the screen ("Sign out" is cut off). Not specific to any page.
 - govulncheck reports GO-2026-5932 in `golang.org/x/crypto` v0.58.0 (required through go-webauthn). Innkeeper does not call the affected code, and the fix is not in a tagged release yet. Upgrade when it is.
 
 ## Open questions for the owner

@@ -30,14 +30,19 @@ export function AreaShell({
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="border-b border-line bg-surface">
-        <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3 sm:px-6">
+        {/*
+          Below md the header is compact: the area name is kept for screen
+          readers only, and the account controls show icons. flex-wrap is a
+          last resort for screens narrower than about 350 px.
+        */}
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-6">
           <Link to="/" className="shrink-0 rounded-md">
             <Logo />
           </Link>
-          <span className="rounded-full bg-canvas px-2.5 py-0.5 text-xs font-medium text-fg-muted">
+          <span className="sr-only md:not-sr-only md:whitespace-nowrap md:rounded-full md:bg-canvas md:px-2.5 md:py-0.5 md:text-xs md:font-medium md:text-fg-muted">
             {area}
           </span>
-          <div className="ml-auto flex items-center gap-3">
+          <div className="ml-auto flex items-center gap-2 md:gap-3">
             <ThemeToggle />
             {account}
           </div>
