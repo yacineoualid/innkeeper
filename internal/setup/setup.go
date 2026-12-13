@@ -113,7 +113,7 @@ var (
 	errFinished = connect.NewError(connect.CodeFailedPrecondition, "setup is already finished")
 	errFixed    = connect.NewError(connect.CodeFailedPrecondition,
 		"the purpose, the hosting model and this server's roles are fixed once setup is finished")
-	errBusy = connect.NewError(connect.CodeUnavailable, "the email checks are already running; try again in a moment")
+	errBusy = connect.NewError(connect.CodeAborted, "the email checks are already running; try again in a moment")
 )
 
 var answersJSON = protojson.MarshalOptions{UseProtoNames: true}

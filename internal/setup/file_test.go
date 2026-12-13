@@ -27,7 +27,7 @@ func TestExampleFile(t *testing.T) {
 		t.Fatalf("the example's answers are not valid: %v", err)
 	}
 	if a.GetPurpose() != setupv1.Purpose_PURPOSE_OWN || a.GetIdentity().GetNameservers() != setupv1.Nameservers_NAMESERVERS_OWN ||
-		a.GetBackups().GetS3().GetBucket() != "example-backups" || a.GetAi().GetProvider() != setupv1.AIProvider_AI_PROVIDER_ANTHROPIC ||
+		a.GetBackups().GetS3().GetBucket() != "example-backups" || a.GetAi().GetProvider() != setupv1.AiProvider_AI_PROVIDER_ANTHROPIC ||
 		len(a.GetRoles()) != 9 || a.GetRoles()[3] != nodev1.NodeRole_NODE_ROLE_MAIL_MX {
 		t.Errorf("example = %v", a)
 	}
@@ -80,7 +80,7 @@ ai:
 		Business: &setupv1.Business{
 			TaxRegime: setupv1.TaxRegime_TAX_REGIME_EU_VAT, InvoiceNextNumber: 1001, BrandColor: "#7a1f3d", Address: "1 Road\nTown\n",
 		},
-		Ai: &setupv1.AISettings{Provider: setupv1.AIProvider_AI_PROVIDER_OPENAI_COMPATIBLE},
+		Ai: &setupv1.AISettings{Provider: setupv1.AiProvider_AI_PROVIDER_OPENAI_COMPATIBLE},
 	}
 	if !proto.Equal(a, want) {
 		t.Errorf("ParseFile =\n%v\nwant\n%v", a, want)

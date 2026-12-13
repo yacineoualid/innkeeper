@@ -174,7 +174,7 @@ func appliedItems(a *setupv1.SetupAnswers, server *db.Node, roles string) []*set
 			Detail: "Invoices, tax and the storefront use them from Commerce and support (P3).",
 		})
 	}
-	if a.GetAi().GetProvider() == setupv1.AIProvider_AI_PROVIDER_NONE {
+	if a.GetAi().GetProvider() == setupv1.AiProvider_AI_PROVIDER_NONE {
 		items = append(items, &setupv1.AppliedItem{
 			Title: "AI", Applied: true, Detail: "No AI provider. AI features stay hidden.",
 		})

@@ -423,24 +423,24 @@ func (TaxRegime) EnumDescriptor() ([]byte, []int) {
 	return file_innkeeper_setup_v1_setup_proto_rawDescGZIP(), []int{6}
 }
 
-// AIProvider is a provider of AI models.
-type AIProvider int32
+// AiProvider is a provider of AI models.
+type AiProvider int32
 
 const (
-	AIProvider_AI_PROVIDER_UNSPECIFIED AIProvider = 0
+	AiProvider_AI_PROVIDER_UNSPECIFIED AiProvider = 0
 	// No AI features.
-	AIProvider_AI_PROVIDER_NONE      AIProvider = 1
-	AIProvider_AI_PROVIDER_ANTHROPIC AIProvider = 2
-	AIProvider_AI_PROVIDER_OPENAI    AIProvider = 3
-	AIProvider_AI_PROVIDER_GOOGLE    AIProvider = 4
-	AIProvider_AI_PROVIDER_MISTRAL   AIProvider = 5
+	AiProvider_AI_PROVIDER_NONE      AiProvider = 1
+	AiProvider_AI_PROVIDER_ANTHROPIC AiProvider = 2
+	AiProvider_AI_PROVIDER_OPENAI    AiProvider = 3
+	AiProvider_AI_PROVIDER_GOOGLE    AiProvider = 4
+	AiProvider_AI_PROVIDER_MISTRAL   AiProvider = 5
 	// Any OpenAI-compatible endpoint, such as Ollama or vLLM.
-	AIProvider_AI_PROVIDER_OPENAI_COMPATIBLE AIProvider = 6
+	AiProvider_AI_PROVIDER_OPENAI_COMPATIBLE AiProvider = 6
 )
 
-// Enum value maps for AIProvider.
+// Enum value maps for AiProvider.
 var (
-	AIProvider_name = map[int32]string{
+	AiProvider_name = map[int32]string{
 		0: "AI_PROVIDER_UNSPECIFIED",
 		1: "AI_PROVIDER_NONE",
 		2: "AI_PROVIDER_ANTHROPIC",
@@ -449,7 +449,7 @@ var (
 		5: "AI_PROVIDER_MISTRAL",
 		6: "AI_PROVIDER_OPENAI_COMPATIBLE",
 	}
-	AIProvider_value = map[string]int32{
+	AiProvider_value = map[string]int32{
 		"AI_PROVIDER_UNSPECIFIED":       0,
 		"AI_PROVIDER_NONE":              1,
 		"AI_PROVIDER_ANTHROPIC":         2,
@@ -460,30 +460,30 @@ var (
 	}
 )
 
-func (x AIProvider) Enum() *AIProvider {
-	p := new(AIProvider)
+func (x AiProvider) Enum() *AiProvider {
+	p := new(AiProvider)
 	*p = x
 	return p
 }
 
-func (x AIProvider) String() string {
+func (x AiProvider) String() string {
 	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
 }
 
-func (AIProvider) Descriptor() protoreflect.EnumDescriptor {
+func (AiProvider) Descriptor() protoreflect.EnumDescriptor {
 	return file_innkeeper_setup_v1_setup_proto_enumTypes[7].Descriptor()
 }
 
-func (AIProvider) Type() protoreflect.EnumType {
+func (AiProvider) Type() protoreflect.EnumType {
 	return &file_innkeeper_setup_v1_setup_proto_enumTypes[7]
 }
 
-func (x AIProvider) Number() protoreflect.EnumNumber {
+func (x AiProvider) Number() protoreflect.EnumNumber {
 	return protoreflect.EnumNumber(x)
 }
 
-// Deprecated: Use AIProvider.Descriptor instead.
-func (AIProvider) EnumDescriptor() ([]byte, []int) {
+// Deprecated: Use AiProvider.Descriptor instead.
+func (AiProvider) EnumDescriptor() ([]byte, []int) {
 	return file_innkeeper_setup_v1_setup_proto_rawDescGZIP(), []int{7}
 }
 
@@ -1405,7 +1405,7 @@ func (x *Business) GetBrandColor() string {
 // SetupSecrets.
 type AISettings struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
-	Provider AIProvider             `protobuf:"varint,1,opt,name=provider,proto3,enum=innkeeper.setup.v1.AIProvider" json:"provider,omitempty"`
+	Provider AiProvider             `protobuf:"varint,1,opt,name=provider,proto3,enum=innkeeper.setup.v1.AiProvider" json:"provider,omitempty"`
 	// With AI_PROVIDER_OPENAI_COMPATIBLE: the endpoint's base URL.
 	BaseUrl       string `protobuf:"bytes,2,opt,name=base_url,json=baseUrl,proto3" json:"base_url,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -1442,11 +1442,11 @@ func (*AISettings) Descriptor() ([]byte, []int) {
 	return file_innkeeper_setup_v1_setup_proto_rawDescGZIP(), []int{12}
 }
 
-func (x *AISettings) GetProvider() AIProvider {
+func (x *AISettings) GetProvider() AiProvider {
 	if x != nil {
 		return x.Provider
 	}
-	return AIProvider_AI_PROVIDER_UNSPECIFIED
+	return AiProvider_AI_PROVIDER_UNSPECIFIED
 }
 
 func (x *AISettings) GetBaseUrl() string {
@@ -2584,7 +2584,7 @@ const file_innkeeper_setup_v1_setup_proto_rawDesc = "" +
 	"brandColor\"c\n" +
 	"\n" +
 	"AISettings\x12:\n" +
-	"\bprovider\x18\x01 \x01(\x0e2\x1e.innkeeper.setup.v1.AIProviderR\bprovider\x12\x19\n" +
+	"\bprovider\x18\x01 \x01(\x0e2\x1e.innkeeper.setup.v1.AiProviderR\bprovider\x12\x19\n" +
 	"\bbase_url\x18\x02 \x01(\tR\abaseUrl\"p\n" +
 	"\fSetupSecrets\x12'\n" +
 	"\rs3_secret_key\x18\x01 \x01(\tH\x00R\vs3SecretKey\x88\x01\x01\x12\x1a\n" +
@@ -2692,7 +2692,7 @@ const file_innkeeper_setup_v1_setup_proto_rawDesc = "" +
 	"\x11TAX_REGIME_EU_VAT\x10\x02\x12\x14\n" +
 	"\x10TAX_REGIME_OTHER\x10\x03*\xc6\x01\n" +
 	"\n" +
-	"AIProvider\x12\x1b\n" +
+	"AiProvider\x12\x1b\n" +
 	"\x17AI_PROVIDER_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10AI_PROVIDER_NONE\x10\x01\x12\x19\n" +
 	"\x15AI_PROVIDER_ANTHROPIC\x10\x02\x12\x16\n" +
@@ -2740,7 +2740,7 @@ var file_innkeeper_setup_v1_setup_proto_goTypes = []any{
 	(Nameservers)(0),                       // 4: innkeeper.setup.v1.Nameservers
 	(BackupTarget)(0),                      // 5: innkeeper.setup.v1.BackupTarget
 	(TaxRegime)(0),                         // 6: innkeeper.setup.v1.TaxRegime
-	(AIProvider)(0),                        // 7: innkeeper.setup.v1.AIProvider
+	(AiProvider)(0),                        // 7: innkeeper.setup.v1.AiProvider
 	(CheckResult)(0),                       // 8: innkeeper.setup.v1.CheckResult
 	(*GetSetupStateRequest)(nil),           // 9: innkeeper.setup.v1.GetSetupStateRequest
 	(*GetSetupStateResponse)(nil),          // 10: innkeeper.setup.v1.GetSetupStateResponse
@@ -2793,7 +2793,7 @@ var file_innkeeper_setup_v1_setup_proto_depIdxs = []int32{
 	18, // 11: innkeeper.setup.v1.Backups.s3:type_name -> innkeeper.setup.v1.S3Target
 	19, // 12: innkeeper.setup.v1.Backups.remote:type_name -> innkeeper.setup.v1.RemoteTarget
 	6,  // 13: innkeeper.setup.v1.Business.tax_regime:type_name -> innkeeper.setup.v1.TaxRegime
-	7,  // 14: innkeeper.setup.v1.AISettings.provider:type_name -> innkeeper.setup.v1.AIProvider
+	7,  // 14: innkeeper.setup.v1.AISettings.provider:type_name -> innkeeper.setup.v1.AiProvider
 	25, // 15: innkeeper.setup.v1.DetectedServer.addresses:type_name -> innkeeper.setup.v1.DetectedAddress
 	42, // 16: innkeeper.setup.v1.LocalServer.roles:type_name -> innkeeper.node.v1.NodeRole
 	15, // 17: innkeeper.setup.v1.Setup.answers:type_name -> innkeeper.setup.v1.SetupAnswers

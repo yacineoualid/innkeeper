@@ -523,10 +523,10 @@ func issues(a *setupv1.SetupAnswers, set *setupv1.SecretsSet) []*setupv1.SetupIs
 	ai := a.GetAi()
 	const aiStep = setupv1.SetupStep_SETUP_STEP_AI
 	switch ai.GetProvider() {
-	case setupv1.AIProvider_AI_PROVIDER_UNSPECIFIED:
+	case setupv1.AiProvider_AI_PROVIDER_UNSPECIFIED:
 		add(aiStep, "Choose an AI provider, or none.")
-	case setupv1.AIProvider_AI_PROVIDER_NONE:
-	case setupv1.AIProvider_AI_PROVIDER_OPENAI_COMPATIBLE:
+	case setupv1.AiProvider_AI_PROVIDER_NONE:
+	case setupv1.AiProvider_AI_PROVIDER_OPENAI_COMPATIBLE:
 		if ai.GetBaseUrl() == "" {
 			add(aiStep, "Enter the endpoint's base URL.")
 		}

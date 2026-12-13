@@ -183,7 +183,7 @@ func complete() *setupv1.SetupAnswers {
 			Nameservers: setupv1.Nameservers_NAMESERVERS_EXTERNAL, AcmeEmail: "admin@example.com",
 		},
 		Backups: &setupv1.Backups{Target: setupv1.BackupTarget_BACKUP_TARGET_NONE},
-		Ai:      &setupv1.AISettings{Provider: setupv1.AIProvider_AI_PROVIDER_NONE},
+		Ai:      &setupv1.AISettings{Provider: setupv1.AiProvider_AI_PROVIDER_NONE},
 	}
 }
 
@@ -258,16 +258,16 @@ func TestIssues(t *testing.T) {
 			}
 		}, none, nil},
 		{"AI without a key", func(a *setupv1.SetupAnswers) {
-			a.Ai.Provider = setupv1.AIProvider_AI_PROVIDER_ANTHROPIC
+			a.Ai.Provider = setupv1.AiProvider_AI_PROVIDER_ANTHROPIC
 		}, none, []setupv1.SetupStep{ai}},
 		{"AI with a key", func(a *setupv1.SetupAnswers) {
-			a.Ai.Provider = setupv1.AIProvider_AI_PROVIDER_MISTRAL
+			a.Ai.Provider = setupv1.AiProvider_AI_PROVIDER_MISTRAL
 		}, &setupv1.SecretsSet{AiKey: true}, nil},
 		{"compatible without a URL", func(a *setupv1.SetupAnswers) {
-			a.Ai.Provider = setupv1.AIProvider_AI_PROVIDER_OPENAI_COMPATIBLE
+			a.Ai.Provider = setupv1.AiProvider_AI_PROVIDER_OPENAI_COMPATIBLE
 		}, none, []setupv1.SetupStep{ai}},
 		{"compatible without a key", func(a *setupv1.SetupAnswers) {
-			a.Ai = &setupv1.AISettings{Provider: setupv1.AIProvider_AI_PROVIDER_OPENAI_COMPATIBLE, BaseUrl: "http://localhost:11434/v1"}
+			a.Ai = &setupv1.AISettings{Provider: setupv1.AiProvider_AI_PROVIDER_OPENAI_COMPATIBLE, BaseUrl: "http://localhost:11434/v1"}
 		}, none, nil},
 	}
 	for _, tt := range tests {

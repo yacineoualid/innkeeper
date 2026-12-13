@@ -181,8 +181,8 @@ enum TaxRegime {
   TAX_REGIME_OTHER = 3;
 }
 
-// AIProvider is a provider of AI models.
-enum AIProvider {
+// AiProvider is a provider of AI models.
+enum AiProvider {
   AI_PROVIDER_UNSPECIFIED = 0;
   // No AI features.
   AI_PROVIDER_NONE = 1;
@@ -287,7 +287,7 @@ message Business {
 // AISettings says which AI provider to use. The key is set apart, in
 // SetupSecrets.
 message AISettings {
-  AIProvider provider = 1;
+  AiProvider provider = 1;
   // With AI_PROVIDER_OPENAI_COMPATIBLE: the endpoint's base URL.
   string base_url = 2;
 }

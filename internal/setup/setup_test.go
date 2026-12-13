@@ -476,7 +476,7 @@ func TestFinishWithoutRoles(t *testing.T) {
 	a.Identity.Nameservers = setupv1.Nameservers_NAMESERVERS_OWN
 	a.Identity.NameserverNames = []string{"ns1.example.com", "ns2.example.com"}
 	a.Backups = &setupv1.Backups{Target: setupv1.BackupTarget_BACKUP_TARGET_LOCAL, LocalPath: "/var/backups"}
-	a.Ai = &setupv1.AISettings{Provider: setupv1.AIProvider_AI_PROVIDER_ANTHROPIC}
+	a.Ai = &setupv1.AISettings{Provider: setupv1.AiProvider_AI_PROVIDER_ANTHROPIC}
 	h.mustSave(a, 0, &setupv1.SetupSecrets{AiKey: proto.String("sk-1")})
 
 	// No server has joined: setup still finishes.
@@ -631,5 +631,5 @@ func TestEmailChecks(t *testing.T) {
 	// One check at a time.
 	h.svc.checking.Store(true)
 	_, err := h.svc.CheckEmail(h.owner, &setupv1.CheckEmailRequest{})
-	wantCode(t, "a second check at once", err, connect.CodeUnavailable)
+	wantCode(t, "a second check at once", err, connect.CodeAborted)
 }
