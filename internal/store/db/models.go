@@ -48,8 +48,12 @@ type HostingAccount struct {
 }
 
 type Installation struct {
-	ID        bool
-	CreatedAt time.Time
+	ID              bool
+	CreatedAt       time.Time
+	Answers         []byte
+	Profile         string
+	SetupFinishedAt *time.Time
+	UpdatedAt       time.Time
 }
 
 type Invitation struct {
@@ -153,6 +157,12 @@ type Session struct {
 	UserAgent  string
 	IpAddress  *netip.Addr
 	VerifiedAt time.Time
+}
+
+type SettingsSecret struct {
+	Name      string
+	Sealed    []byte
+	UpdatedAt time.Time
 }
 
 type SetupToken struct {

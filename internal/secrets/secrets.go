@@ -76,12 +76,8 @@ func LoadOrCreate(path string) (k *Keyring, created bool, err error) {
 	case err != nil:
 		return nil, false, fmt.Errorf("read the key-encryption key: %w", err)
 	default:
-		info, err := os.Stat(path)
-		if err != nil {
-			return nil, false, fmt.Errorf("read the key-encryption key: %w", err)
-		}
-		if info.Mode().Perm()&0o077 != 0 {
-			return nil, false, fmt.Errorf("the key-encryption key %s can be read by other users; run chmod 600 on it", path)
+		if err := checkPrivate(path); err != nil {
+			return nil, false, err
 		}
 	}
 	k, err = NewKeyring(b)
@@ -89,6 +85,34 @@ func LoadOrCreate(path string) (k *Keyring, created bool, err error) {
 		return nil, false, fmt.Errorf("key-encryption key %s: %w", path, err)
 	}
 	return k, created, nil
+}
+
+// Load reads the key-encryption key from path, which must exist. Commands
+// other than the control plane use it, so that they never create a key.
+func Load(path string) (*Keyring, error) {
+	b, err := os.ReadFile(path) //nolint:gosec // the path is the admin's configuration
+	if err != nil {
+		return nil, fmt.Errorf("read the key-encryption key: %w", err)
+	}
+	if err := checkPrivate(path); err != nil {
+		return nil, err
+	}
+	k, err := NewKeyring(b)
+	if err != nil {
+		return nil, fmt.Errorf("key-encryption key %s: %w", path, err)
+	}
+	return k, nil
+}
+
+func checkPrivate(path string) error {
+	info, err := os.Stat(path)
+	if err != nil {
+		return fmt.Errorf("read the key-encryption key: %w", err)
+	}
+	if info.Mode().Perm()&0o077 != 0 {
+		return fmt.Errorf("the key-encryption key %s can be read by other users; run chmod 600 on it", path)
+	}
+	return nil
 }
 
 func create(path string) ([]byte, error) {

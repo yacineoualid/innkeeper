@@ -99,3 +99,31 @@ func TestLoadOrCreate(t *testing.T) {
 		t.Error("a short key file was accepted")
 	}
 }
+
+func TestLoad(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "kek")
+	if _, err := secrets.Load(path); err == nil {
+		t.Fatal("Load accepted a missing key file")
+	}
+	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("Load created a key file: %v", err)
+	}
+	k1, _, err := secrets.LoadOrCreate(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sealed, _ := k1.Seal([]byte("x"), nil)
+	k2, err := secrets.Load(path)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if got, err := k2.Open(sealed, nil); err != nil || string(got) != "x" {
+		t.Errorf("the loaded key cannot open: %q, %v", got, err)
+	}
+	if err := os.Chmod(path, 0o604); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := secrets.Load(path); err == nil {
+		t.Error("a world-readable key file was accepted")
+	}
+}

@@ -265,7 +265,8 @@ func isRole(id string) bool {
 	return false
 }
 
-func roleIDsOf(rs []nodev1.NodeRole) ([]string, error) {
+// RoleIDsOf returns the names of roles, checked as by CheckRoles.
+func RoleIDsOf(rs []nodev1.NodeRole) ([]string, error) {
 	ids := make([]string, 0, len(rs))
 	for _, role := range rs {
 		id := ""
@@ -282,7 +283,8 @@ func roleIDsOf(rs []nodev1.NodeRole) ([]string, error) {
 	return CheckRoles(ids)
 }
 
-func roleEnums(ids []string) []nodev1.NodeRole {
+// RoleEnums returns the API values of role names, leaving out unknown ones.
+func RoleEnums(ids []string) []nodev1.NodeRole {
 	out := make([]nodev1.NodeRole, 0, len(ids))
 	for _, id := range ids {
 		for _, r := range roles {
@@ -312,7 +314,7 @@ func nodeMessage(n db.Node, now time.Time) *nodev1.Node {
 	m := &nodev1.Node{
 		Id:                   n.ID.String(),
 		Name:                 n.Name,
-		Roles:                roleEnums(n.Roles),
+		Roles:                RoleEnums(n.Roles),
 		Status:               status(n, now),
 		EnrolledAt:           timestamppb.New(n.EnrolledAt),
 		AgentVersion:         n.AgentVersion,

@@ -4,10 +4,14 @@
 // @generated from file innkeeper/setup/v1/setup.proto (package innkeeper.setup.v1, syntax proto3)
 /* eslint-disable */
 
-import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { Timestamp } from "@bufbuild/protobuf/wkt";
+import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { User } from "../../identity/v1/identity_pb";
 import { file_innkeeper_identity_v1_identity } from "../../identity/v1/identity_pb";
+import type { NodeRole } from "../../node/v1/node_pb";
+import { file_innkeeper_node_v1_node } from "../../node/v1/node_pb";
 import { file_innkeeper_options_v1_options } from "../../options/v1/options_pb";
 import type { Message } from "@bufbuild/protobuf";
 
@@ -15,7 +19,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/setup/v1/setup.proto.
  */
 export const file_innkeeper_setup_v1_setup: GenFile = /*@__PURE__*/
-  fileDesc("Ch5pbm5rZWVwZXIvc2V0dXAvdjEvc2V0dXAucHJvdG8SEmlubmtlZXBlci5zZXR1cC52MSIWChRHZXRTZXR1cFN0YXRlUmVxdWVzdCIyChVHZXRTZXR1cFN0YXRlUmVzcG9uc2USGQoRbmVlZHNfZmlyc3RfYWRtaW4YASABKAgiUAocQmVnaW5DcmVhdGVGaXJzdEFkbWluUmVxdWVzdBITCgtzZXR1cF90b2tlbhgBIAEoCRIMCgRuYW1lGAIgASgJEg0KBWVtYWlsGAMgASgJIlMKHUJlZ2luQ3JlYXRlRmlyc3RBZG1pblJlc3BvbnNlEhMKC2NlcmVtb255X2lkGAEgASgJEh0KFWNyZWF0aW9uX29wdGlvbnNfanNvbhgCIAEoCSJNCh1GaW5pc2hDcmVhdGVGaXJzdEFkbWluUmVxdWVzdBITCgtjZXJlbW9ueV9pZBgBIAEoCRIXCg9jcmVkZW50aWFsX2pzb24YAiABKAkiSwoeRmluaXNoQ3JlYXRlRmlyc3RBZG1pblJlc3BvbnNlEikKBHVzZXIYASABKAsyGy5pbm5rZWVwZXIuaWRlbnRpdHkudjEuVXNlcjKKAwoMU2V0dXBTZXJ2aWNlEm0KDUdldFNldHVwU3RhdGUSKC5pbm5rZWVwZXIuc2V0dXAudjEuR2V0U2V0dXBTdGF0ZVJlcXVlc3QaKS5pbm5rZWVwZXIuc2V0dXAudjEuR2V0U2V0dXBTdGF0ZVJlc3BvbnNlIgeQAgHI8xgCEoIBChVCZWdpbkNyZWF0ZUZpcnN0QWRtaW4SMC5pbm5rZWVwZXIuc2V0dXAudjEuQmVnaW5DcmVhdGVGaXJzdEFkbWluUmVxdWVzdBoxLmlubmtlZXBlci5zZXR1cC52MS5CZWdpbkNyZWF0ZUZpcnN0QWRtaW5SZXNwb25zZSIEyPMYAhKFAQoWRmluaXNoQ3JlYXRlRmlyc3RBZG1pbhIxLmlubmtlZXBlci5zZXR1cC52MS5GaW5pc2hDcmVhdGVGaXJzdEFkbWluUmVxdWVzdBoyLmlubmtlZXBlci5zZXR1cC52MS5GaW5pc2hDcmVhdGVGaXJzdEFkbWluUmVzcG9uc2UiBMjzGAJC0wEKFmNvbS5pbm5rZWVwZXIuc2V0dXAudjFCClNldHVwUHJvdG9QAVpDZ2l0aHViLmNvbS95YWNpbmVvdWFsaWQvaW5ua2VlcGVyL2dlbi9nby9pbm5rZWVwZXIvc2V0dXAvdjE7c2V0dXB2MaICA0lTWKoCEklubmtlZXBlci5TZXR1cC5WMcoCEklubmtlZXBlclxTZXR1cFxWMeICHklubmtlZXBlclxTZXR1cFxWMVxHUEJNZXRhZGF0YeoCFElubmtlZXBlcjo6U2V0dXA6OlYxYgZwcm90bzM", [file_innkeeper_identity_v1_identity, file_innkeeper_options_v1_options]);
+  fileDesc("Ch5pbm5rZWVwZXIvc2V0dXAvdjEvc2V0dXAucHJvdG8SEmlubmtlZXBlci5zZXR1cC52MSIWChRHZXRTZXR1cFN0YXRlUmVxdWVzdCIyChVHZXRTZXR1cFN0YXRlUmVzcG9uc2USGQoRbmVlZHNfZmlyc3RfYWRtaW4YASABKAgiUAocQmVnaW5DcmVhdGVGaXJzdEFkbWluUmVxdWVzdBITCgtzZXR1cF90b2tlbhgBIAEoCRIMCgRuYW1lGAIgASgJEg0KBWVtYWlsGAMgASgJIlMKHUJlZ2luQ3JlYXRlRmlyc3RBZG1pblJlc3BvbnNlEhMKC2NlcmVtb255X2lkGAEgASgJEh0KFWNyZWF0aW9uX29wdGlvbnNfanNvbhgCIAEoCSJNCh1GaW5pc2hDcmVhdGVGaXJzdEFkbWluUmVxdWVzdBITCgtjZXJlbW9ueV9pZBgBIAEoCRIXCg9jcmVkZW50aWFsX2pzb24YAiABKAkiSwoeRmluaXNoQ3JlYXRlRmlyc3RBZG1pblJlc3BvbnNlEikKBHVzZXIYASABKAsyGy5pbm5rZWVwZXIuaWRlbnRpdHkudjEuVXNlciKgAwoMU2V0dXBBbnN3ZXJzEhAKCGxhbmd1YWdlGAEgASgJEiwKB3B1cnBvc2UYAiABKA4yGy5pbm5rZWVwZXIuc2V0dXAudjEuUHVycG9zZRI3Cg1ob3N0aW5nX21vZGVsGAMgASgOMiAuaW5ua2VlcGVyLnNldHVwLnYxLkhvc3RpbmdNb2RlbBIqCgVyb2xlcxgEIAMoDjIbLmlubmtlZXBlci5ub2RlLnYxLk5vZGVSb2xlEjQKCGlkZW50aXR5GAUgASgLMiIuaW5ua2VlcGVyLnNldHVwLnYxLlNlcnZlcklkZW50aXR5EiwKB2JhY2t1cHMYBiABKAsyGy5pbm5rZWVwZXIuc2V0dXAudjEuQmFja3VwcxIuCghidXNpbmVzcxgHIAEoCzIcLmlubmtlZXBlci5zZXR1cC52MS5CdXNpbmVzcxIqCgJhaRgIIAEoCzIeLmlubmtlZXBlci5zZXR1cC52MS5BSVNldHRpbmdzEisKBGRvbmUYCSADKA4yHS5pbm5rZWVwZXIuc2V0dXAudjEuU2V0dXBTdGVwIsYBCg5TZXJ2ZXJJZGVudGl0eRIQCghob3N0bmFtZRgBIAEoCRITCgtwdWJsaWNfaXB2NBgCIAEoCRITCgtwdWJsaWNfaXB2NhgDIAEoCRIUCgxwYW5lbF9kb21haW4YBCABKAkSNAoLbmFtZXNlcnZlcnMYBSABKA4yHy5pbm5rZWVwZXIuc2V0dXAudjEuTmFtZXNlcnZlcnMSGAoQbmFtZXNlcnZlcl9uYW1lcxgGIAMoCRISCgphY21lX2VtYWlsGAcgASgJIqsBCgdCYWNrdXBzEjAKBnRhcmdldBgBIAEoDjIgLmlubmtlZXBlci5zZXR1cC52MS5CYWNrdXBUYXJnZXQSEgoKbG9jYWxfcGF0aBgCIAEoCRIoCgJzMxgDIAEoCzIcLmlubmtlZXBlci5zZXR1cC52MS5TM1RhcmdldBIwCgZyZW1vdGUYBCABKAsyIC5pbm5rZWVwZXIuc2V0dXAudjEuUmVtb3RlVGFyZ2V0IlMKCFMzVGFyZ2V0EhAKCGVuZHBvaW50GAEgASgJEg4KBnJlZ2lvbhgCIAEoCRIOCgZidWNrZXQYAyABKAkSFQoNYWNjZXNzX2tleV9pZBgEIAEoCSJGCgxSZW1vdGVUYXJnZXQSDAoEaG9zdBgBIAEoCRIMCgRwb3J0GAIgASgNEgwKBHVzZXIYAyABKAkSDAoEcGF0aBgEIAEoCSL6AQoIQnVzaW5lc3MSEgoKbGVnYWxfbmFtZRgBIAEoCRIPCgdhZGRyZXNzGAIgASgJEg8KB2NvdW50cnkYAyABKAkSDgoGdGF4X2lkGAQgASgJEhAKCGN1cnJlbmN5GAUgASgJEjEKCnRheF9yZWdpbWUYBiABKA4yHS5pbm5rZWVwZXIuc2V0dXAudjEuVGF4UmVnaW1lEhYKDmludm9pY2VfcHJlZml4GAcgASgJEhsKE2ludm9pY2VfbmV4dF9udW1iZXIYCCABKAQSGQoRc3RvcmVmcm9udF9kb21haW4YCSABKAkSEwoLYnJhbmRfY29sb3IYCiABKAkiUAoKQUlTZXR0aW5ncxIwCghwcm92aWRlchgBIAEoDjIeLmlubmtlZXBlci5zZXR1cC52MS5BSVByb3ZpZGVyEhAKCGJhc2VfdXJsGAIgASgJIlwKDFNldHVwU2VjcmV0cxIaCg1zM19zZWNyZXRfa2V5GAEgASgJSACIAQESEwoGYWlfa2V5GAIgASgJSAGIAQFCEAoOX3MzX3NlY3JldF9rZXlCCQoHX2FpX2tleSIzCgpTZWNyZXRzU2V0EhUKDXMzX3NlY3JldF9rZXkYASABKAgSDgoGYWlfa2V5GAIgASgIIocBCg5EZXRlY3RlZFNlcnZlchIQCghob3N0bmFtZRgBIAEoCRI2CglhZGRyZXNzZXMYAiADKAsyIy5pbm5rZWVwZXIuc2V0dXAudjEuRGV0ZWN0ZWRBZGRyZXNzEhcKD3B1YmxpY191cmxfaG9zdBgDIAEoCRISCgpiZWhpbmRfbmF0GAQgASgIIi0KD0RldGVjdGVkQWRkcmVzcxIKCgJpcBgBIAEoCRIOCgZwdWJsaWMYAiABKAgiYwoLTG9jYWxTZXJ2ZXISCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIqCgVyb2xlcxgDIAMoDjIbLmlubmtlZXBlci5ub2RlLnYxLk5vZGVSb2xlEg4KBm9ubGluZRgEIAEoCCLnAgoFU2V0dXASMQoHYW5zd2VycxgBIAEoCzIgLmlubmtlZXBlci5zZXR1cC52MS5TZXR1cEFuc3dlcnMSLAoHcHJvZmlsZRgCIAEoDjIbLmlubmtlZXBlci5zZXR1cC52MS5Qcm9maWxlEi8KC2ZpbmlzaGVkX2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBI0CghkZXRlY3RlZBgEIAEoCzIiLmlubmtlZXBlci5zZXR1cC52MS5EZXRlY3RlZFNlcnZlchIvCgdzZWNyZXRzGAUgASgLMh4uaW5ua2VlcGVyLnNldHVwLnYxLlNlY3JldHNTZXQSNQoMbG9jYWxfc2VydmVyGAYgASgLMh8uaW5ua2VlcGVyLnNldHVwLnYxLkxvY2FsU2VydmVyEi4KBmlzc3VlcxgHIAMoCzIeLmlubmtlZXBlci5zZXR1cC52MS5TZXR1cElzc3VlIkoKClNldHVwSXNzdWUSKwoEc3RlcBgBIAEoDjIdLmlubmtlZXBlci5zZXR1cC52MS5TZXR1cFN0ZXASDwoHbWVzc2FnZRgCIAEoCSIYChZHZXRJbnN0YWxsYXRpb25SZXF1ZXN0InEKF0dldEluc3RhbGxhdGlvblJlc3BvbnNlEiwKB3Byb2ZpbGUYASABKA4yGy5pbm5rZWVwZXIuc2V0dXAudjEuUHJvZmlsZRIWCg5zZXR1cF9maW5pc2hlZBgCIAEoCBIQCghmZWF0dXJlcxgDIAMoCSIRCg9HZXRTZXR1cFJlcXVlc3QiPAoQR2V0U2V0dXBSZXNwb25zZRIoCgVzZXR1cBgBIAEoCzIZLmlubmtlZXBlci5zZXR1cC52MS5TZXR1cCKlAQoQU2F2ZVNldHVwUmVxdWVzdBIxCgdhbnN3ZXJzGAEgASgLMiAuaW5ua2VlcGVyLnNldHVwLnYxLlNldHVwQW5zd2VycxIxCgdzZWNyZXRzGAIgASgLMiAuaW5ua2VlcGVyLnNldHVwLnYxLlNldHVwU2VjcmV0cxIrCgRzdGVwGAMgASgOMh0uaW5ua2VlcGVyLnNldHVwLnYxLlNldHVwU3RlcCI9ChFTYXZlU2V0dXBSZXNwb25zZRIoCgVzZXR1cBgBIAEoCzIZLmlubmtlZXBlci5zZXR1cC52MS5TZXR1cCJiCgVDaGVjaxIKCgJpZBgBIAEoCRIvCgZyZXN1bHQYAiABKA4yHy5pbm5rZWVwZXIuc2V0dXAudjEuQ2hlY2tSZXN1bHQSDwoHbWVzc2FnZRgDIAEoCRILCgNmaXgYBCABKAkiEwoRQ2hlY2tFbWFpbFJlcXVlc3QiPwoSQ2hlY2tFbWFpbFJlc3BvbnNlEikKBmNoZWNrcxgBIAMoCzIZLmlubmtlZXBlci5zZXR1cC52MS5DaGVjayIUChJGaW5pc2hTZXR1cFJlcXVlc3QiPQoLQXBwbGllZEl0ZW0SDQoFdGl0bGUYASABKAkSDwoHYXBwbGllZBgCIAEoCBIOCgZkZXRhaWwYAyABKAkibwoTRmluaXNoU2V0dXBSZXNwb25zZRIoCgVzZXR1cBgBIAEoCzIZLmlubmtlZXBlci5zZXR1cC52MS5TZXR1cBIuCgVpdGVtcxgCIAMoCzIfLmlubmtlZXBlci5zZXR1cC52MS5BcHBsaWVkSXRlbSpLCgdQdXJwb3NlEhcKE1BVUlBPU0VfVU5TUEVDSUZJRUQQABIPCgtQVVJQT1NFX09XThABEhYKElBVUlBPU0VfQ09NTUVSQ0lBTBACKmEKDEhvc3RpbmdNb2RlbBIdChlIT1NUSU5HX01PREVMX1VOU1BFQ0lGSUVEEAASGAoUSE9TVElOR19NT0RFTF9TSU5HTEUQARIYChRIT1NUSU5HX01PREVMX1NIQVJFRBACKpoBCgdQcm9maWxlEhcKE1BST0ZJTEVfVU5TUEVDSUZJRUQQABIbChdQUk9GSUxFX1BFUlNPTkFMX1NFUlZFUhABEhsKF1BST0ZJTEVfUEVSU09OQUxfU0hBUkVEEAISHQoZUFJPRklMRV9DT01NRVJDSUFMX1NJTkdMRRADEh0KGVBST0ZJTEVfQ09NTUVSQ0lBTF9TSEFSRUQQBCrmAQoJU2V0dXBTdGVwEhoKFlNFVFVQX1NURVBfVU5TUEVDSUZJRUQQABIWChJTRVRVUF9TVEVQX1BVUlBPU0UQARIcChhTRVRVUF9TVEVQX0hPU1RJTkdfTU9ERUwQAhIUChBTRVRVUF9TVEVQX1JPTEVTEAMSFwoTU0VUVVBfU1RFUF9JREVOVElUWRAEEhQKEFNFVFVQX1NURVBfRU1BSUwQBRIWChJTRVRVUF9TVEVQX0JBQ0tVUFMQBhIXChNTRVRVUF9TVEVQX0JVU0lORVNTEAcSEQoNU0VUVVBfU1RFUF9BSRAIKlkKC05hbWVzZXJ2ZXJzEhsKF05BTUVTRVJWRVJTX1VOU1BFQ0lGSUVEEAASEwoPTkFNRVNFUlZFUlNfT1dOEAESGAoUTkFNRVNFUlZFUlNfRVhURVJOQUwQAiqOAQoMQmFja3VwVGFyZ2V0Eh0KGUJBQ0tVUF9UQVJHRVRfVU5TUEVDSUZJRUQQABIWChJCQUNLVVBfVEFSR0VUX05PTkUQARIXChNCQUNLVVBfVEFSR0VUX0xPQ0FMEAISFAoQQkFDS1VQX1RBUkdFVF9TMxADEhgKFEJBQ0tVUF9UQVJHRVRfUkVNT1RFEAQqaQoJVGF4UmVnaW1lEhoKFlRBWF9SRUdJTUVfVU5TUEVDSUZJRUQQABITCg9UQVhfUkVHSU1FX05PTkUQARIVChFUQVhfUkVHSU1FX0VVX1ZBVBACEhQKEFRBWF9SRUdJTUVfT1RIRVIQAyrGAQoKQUlQcm92aWRlchIbChdBSV9QUk9WSURFUl9VTlNQRUNJRklFRBAAEhQKEEFJX1BST1ZJREVSX05PTkUQARIZChVBSV9QUk9WSURFUl9BTlRIUk9QSUMQAhIWChJBSV9QUk9WSURFUl9PUEVOQUkQAxIWChJBSV9QUk9WSURFUl9HT09HTEUQBBIXChNBSV9QUk9WSURFUl9NSVNUUkFMEAUSIQodQUlfUFJPVklERVJfT1BFTkFJX0NPTVBBVElCTEUQBip2CgtDaGVja1Jlc3VsdBIcChhDSEVDS19SRVNVTFRfVU5TUEVDSUZJRUQQABIVChFDSEVDS19SRVNVTFRfUEFTUxABEhgKFENIRUNLX1JFU1VMVF9XQVJOSU5HEAISGAoUQ0hFQ0tfUkVTVUxUX0ZBSUxVUkUQAzLCBwoMU2V0dXBTZXJ2aWNlEm0KDUdldFNldHVwU3RhdGUSKC5pbm5rZWVwZXIuc2V0dXAudjEuR2V0U2V0dXBTdGF0ZVJlcXVlc3QaKS5pbm5rZWVwZXIuc2V0dXAudjEuR2V0U2V0dXBTdGF0ZVJlc3BvbnNlIgeQAgHI8xgCEoIBChVCZWdpbkNyZWF0ZUZpcnN0QWRtaW4SMC5pbm5rZWVwZXIuc2V0dXAudjEuQmVnaW5DcmVhdGVGaXJzdEFkbWluUmVxdWVzdBoxLmlubmtlZXBlci5zZXR1cC52MS5CZWdpbkNyZWF0ZUZpcnN0QWRtaW5SZXNwb25zZSIEyPMYAhKFAQoWRmluaXNoQ3JlYXRlRmlyc3RBZG1pbhIxLmlubmtlZXBlci5zZXR1cC52MS5GaW5pc2hDcmVhdGVGaXJzdEFkbWluUmVxdWVzdBoyLmlubmtlZXBlci5zZXR1cC52MS5GaW5pc2hDcmVhdGVGaXJzdEFkbWluUmVzcG9uc2UiBMjzGAIScwoPR2V0SW5zdGFsbGF0aW9uEiouaW5ua2VlcGVyLnNldHVwLnYxLkdldEluc3RhbGxhdGlvblJlcXVlc3QaKy5pbm5rZWVwZXIuc2V0dXAudjEuR2V0SW5zdGFsbGF0aW9uUmVzcG9uc2UiB5ACAcjzGAESawoIR2V0U2V0dXASIy5pbm5rZWVwZXIuc2V0dXAudjEuR2V0U2V0dXBSZXF1ZXN0GiQuaW5ua2VlcGVyLnNldHVwLnYxLkdldFNldHVwUmVzcG9uc2UiFJACAdLzGA1zZXR0aW5ncy5yZWFkEm0KCVNhdmVTZXR1cBIkLmlubmtlZXBlci5zZXR1cC52MS5TYXZlU2V0dXBSZXF1ZXN0GiUuaW5ua2VlcGVyLnNldHVwLnYxLlNhdmVTZXR1cFJlc3BvbnNlIhPS8xgPc2V0dGluZ3MubWFuYWdlEnAKCkNoZWNrRW1haWwSJS5pbm5rZWVwZXIuc2V0dXAudjEuQ2hlY2tFbWFpbFJlcXVlc3QaJi5pbm5rZWVwZXIuc2V0dXAudjEuQ2hlY2tFbWFpbFJlc3BvbnNlIhPS8xgPc2V0dGluZ3MubWFuYWdlEnMKC0ZpbmlzaFNldHVwEiYuaW5ua2VlcGVyLnNldHVwLnYxLkZpbmlzaFNldHVwUmVxdWVzdBonLmlubmtlZXBlci5zZXR1cC52MS5GaW5pc2hTZXR1cFJlc3BvbnNlIhPS8xgPc2V0dGluZ3MubWFuYWdlQtMBChZjb20uaW5ua2VlcGVyLnNldHVwLnYxQgpTZXR1cFByb3RvUAFaQ2dpdGh1Yi5jb20veWFjaW5lb3VhbGlkL2lubmtlZXBlci9nZW4vZ28vaW5ua2VlcGVyL3NldHVwL3YxO3NldHVwdjGiAgNJU1iqAhJJbm5rZWVwZXIuU2V0dXAuVjHKAhJJbm5rZWVwZXJcU2V0dXBcVjHiAh5Jbm5rZWVwZXJcU2V0dXBcVjFcR1BCTWV0YWRhdGHqAhRJbm5rZWVwZXI6OlNldHVwOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_innkeeper_identity_v1_identity, file_innkeeper_node_v1_node, file_innkeeper_options_v1_options]);
 
 /**
  * GetSetupStateRequest has no fields.
@@ -169,10 +173,1236 @@ export const FinishCreateFirstAdminResponseSchema: GenMessage<FinishCreateFirstA
   messageDesc(file_innkeeper_setup_v1_setup, 5);
 
 /**
- * SetupService creates the first administrator of a new installation. Its
- * methods work only while the installation has no user, and creating the
- * administrator needs the one-time setup token that the control plane writes
- * to its log (`innkeeper-core setup-url` prints a fresh one).
+ * SetupAnswers are the answers to the setup wizard. The unattended
+ * installer reads the same fields from YAML.
+ *
+ * @generated from message innkeeper.setup.v1.SetupAnswers
+ */
+export type SetupAnswers = Message<"innkeeper.setup.v1.SetupAnswers"> & {
+  /**
+   * The panel's language, as a BCP 47 tag. Only "en" for now.
+   *
+   * @generated from field: string language = 1;
+   */
+  language: string;
+
+  /**
+   * @generated from field: innkeeper.setup.v1.Purpose purpose = 2;
+   */
+  purpose: Purpose;
+
+  /**
+   * @generated from field: innkeeper.setup.v1.HostingModel hosting_model = 3;
+   */
+  hostingModel: HostingModel;
+
+  /**
+   * The roles of this server. The control role is always kept.
+   *
+   * @generated from field: repeated innkeeper.node.v1.NodeRole roles = 4;
+   */
+  roles: NodeRole[];
+
+  /**
+   * @generated from field: innkeeper.setup.v1.ServerIdentity identity = 5;
+   */
+  identity?: ServerIdentity | undefined;
+
+  /**
+   * @generated from field: innkeeper.setup.v1.Backups backups = 6;
+   */
+  backups?: Backups | undefined;
+
+  /**
+   * Commercial profiles only.
+   *
+   * @generated from field: innkeeper.setup.v1.Business business = 7;
+   */
+  business?: Business | undefined;
+
+  /**
+   * @generated from field: innkeeper.setup.v1.AISettings ai = 8;
+   */
+  ai?: AISettings | undefined;
+
+  /**
+   * The steps the administrator has completed.
+   *
+   * @generated from field: repeated innkeeper.setup.v1.SetupStep done = 9;
+   */
+  done: SetupStep[];
+};
+
+/**
+ * Describes the message innkeeper.setup.v1.SetupAnswers.
+ * Use `create(SetupAnswersSchema)` to create a new message.
+ */
+export const SetupAnswersSchema: GenMessage<SetupAnswers> = /*@__PURE__*/
+  messageDesc(file_innkeeper_setup_v1_setup, 6);
+
+/**
+ * ServerIdentity is how the installation names itself.
+ *
+ * @generated from message innkeeper.setup.v1.ServerIdentity
+ */
+export type ServerIdentity = Message<"innkeeper.setup.v1.ServerIdentity"> & {
+  /**
+   * The server's fully qualified host name, such as host1.example.com.
+   *
+   * @generated from field: string hostname = 1;
+   */
+  hostname: string;
+
+  /**
+   * The public addresses. Behind NAT, the public address that maps to this
+   * server.
+   *
+   * @generated from field: string public_ipv4 = 2;
+   */
+  publicIpv4: string;
+
+  /**
+   * @generated from field: string public_ipv6 = 3;
+   */
+  publicIpv6: string;
+
+  /**
+   * The host name people use for the panel, such as panel.example.com.
+   *
+   * @generated from field: string panel_domain = 4;
+   */
+  panelDomain: string;
+
+  /**
+   * @generated from field: innkeeper.setup.v1.Nameservers nameservers = 5;
+   */
+  nameservers: Nameservers;
+
+  /**
+   * With own nameservers: their names, such as ns1.example.com, at least
+   * two.
+   *
+   * @generated from field: repeated string nameserver_names = 6;
+   */
+  nameserverNames: string[];
+
+  /**
+   * The contact address for certificate authorities such as Let's Encrypt.
+   *
+   * @generated from field: string acme_email = 7;
+   */
+  acmeEmail: string;
+};
+
+/**
+ * Describes the message innkeeper.setup.v1.ServerIdentity.
+ * Use `create(ServerIdentitySchema)` to create a new message.
+ */
+export const ServerIdentitySchema: GenMessage<ServerIdentity> = /*@__PURE__*/
+  messageDesc(file_innkeeper_setup_v1_setup, 7);
+
+/**
+ * Backups says where backups go. The S3 secret key is set apart, in
+ * SetupSecrets.
+ *
+ * @generated from message innkeeper.setup.v1.Backups
+ */
+export type Backups = Message<"innkeeper.setup.v1.Backups"> & {
+  /**
+   * @generated from field: innkeeper.setup.v1.BackupTarget target = 1;
+   */
+  target: BackupTarget;
+
+  /**
+   * With BACKUP_TARGET_LOCAL: an absolute path.
+   *
+   * @generated from field: string local_path = 2;
+   */
+  localPath: string;
+
+  /**
+   * With BACKUP_TARGET_S3.
+   *
+   * @generated from field: innkeeper.setup.v1.S3Target s3 = 3;
+   */
+  s3?: S3Target | undefined;
+
+  /**
+   * With BACKUP_TARGET_REMOTE.
+   *
+   * @generated from field: innkeeper.setup.v1.RemoteTarget remote = 4;
+   */
+  remote?: RemoteTarget | undefined;
+};
+
+/**
+ * Describes the message innkeeper.setup.v1.Backups.
+ * Use `create(BackupsSchema)` to create a new message.
+ */
+export const BackupsSchema: GenMessage<Backups> = /*@__PURE__*/
+  messageDesc(file_innkeeper_setup_v1_setup, 8);
+
+/**
+ * S3Target is an S3-compatible bucket.
+ *
+ * @generated from message innkeeper.setup.v1.S3Target
+ */
+export type S3Target = Message<"innkeeper.setup.v1.S3Target"> & {
+  /**
+   * An https URL, such as https://s3.eu-central-1.amazonaws.com.
+   *
+   * @generated from field: string endpoint = 1;
+   */
+  endpoint: string;
+
+  /**
+   * @generated from field: string region = 2;
+   */
+  region: string;
+
+  /**
+   * @generated from field: string bucket = 3;
+   */
+  bucket: string;
+
+  /**
+   * @generated from field: string access_key_id = 4;
+   */
+  accessKeyId: string;
+};
+
+/**
+ * Describes the message innkeeper.setup.v1.S3Target.
+ * Use `create(S3TargetSchema)` to create a new message.
+ */
+export const S3TargetSchema: GenMessage<S3Target> = /*@__PURE__*/
+  messageDesc(file_innkeeper_setup_v1_setup, 9);
+
+/**
+ * RemoteTarget is a server reached over SSH.
+ *
+ * @generated from message innkeeper.setup.v1.RemoteTarget
+ */
+export type RemoteTarget = Message<"innkeeper.setup.v1.RemoteTarget"> & {
+  /**
+   * @generated from field: string host = 1;
+   */
+  host: string;
+
+  /**
+   * 22 when unset.
+   *
+   * @generated from field: uint32 port = 2;
+   */
+  port: number;
+
+  /**
+   * @generated from field: string user = 3;
+   */
+  user: string;
+
+  /**
+   * An absolute path on that server.
+   *
+   * @generated from field: string path = 4;
+   */
+  path: string;
+};
+
+/**
+ * Describes the message innkeeper.setup.v1.RemoteTarget.
+ * Use `create(RemoteTargetSchema)` to create a new message.
+ */
+export const RemoteTargetSchema: GenMessage<RemoteTarget> = /*@__PURE__*/
+  messageDesc(file_innkeeper_setup_v1_setup, 10);
+
+/**
+ * Business describes the hosting business, for invoices and the
+ * storefront.
+ *
+ * @generated from message innkeeper.setup.v1.Business
+ */
+export type Business = Message<"innkeeper.setup.v1.Business"> & {
+  /**
+   * @generated from field: string legal_name = 1;
+   */
+  legalName: string;
+
+  /**
+   * The postal address, on several lines.
+   *
+   * @generated from field: string address = 2;
+   */
+  address: string;
+
+  /**
+   * ISO 3166-1 alpha-2, such as "FR".
+   *
+   * @generated from field: string country = 3;
+   */
+  country: string;
+
+  /**
+   * A VAT or other tax number, if any.
+   *
+   * @generated from field: string tax_id = 4;
+   */
+  taxId: string;
+
+  /**
+   * ISO 4217, such as "EUR".
+   *
+   * @generated from field: string currency = 5;
+   */
+  currency: string;
+
+  /**
+   * @generated from field: innkeeper.setup.v1.TaxRegime tax_regime = 6;
+   */
+  taxRegime: TaxRegime;
+
+  /**
+   * Invoice numbers start with this, such as "INV-".
+   *
+   * @generated from field: string invoice_prefix = 7;
+   */
+  invoicePrefix: string;
+
+  /**
+   * The number of the next invoice.
+   *
+   * @generated from field: uint64 invoice_next_number = 8;
+   */
+  invoiceNextNumber: bigint;
+
+  /**
+   * The storefront's host name, such as example.com.
+   *
+   * @generated from field: string storefront_domain = 9;
+   */
+  storefrontDomain: string;
+
+  /**
+   * The brand colour, as #rrggbb.
+   *
+   * @generated from field: string brand_color = 10;
+   */
+  brandColor: string;
+};
+
+/**
+ * Describes the message innkeeper.setup.v1.Business.
+ * Use `create(BusinessSchema)` to create a new message.
+ */
+export const BusinessSchema: GenMessage<Business> = /*@__PURE__*/
+  messageDesc(file_innkeeper_setup_v1_setup, 11);
+
+/**
+ * AISettings says which AI provider to use. The key is set apart, in
+ * SetupSecrets.
+ *
+ * @generated from message innkeeper.setup.v1.AISettings
+ */
+export type AISettings = Message<"innkeeper.setup.v1.AISettings"> & {
+  /**
+   * @generated from field: innkeeper.setup.v1.AIProvider provider = 1;
+   */
+  provider: AIProvider;
+
+  /**
+   * With AI_PROVIDER_OPENAI_COMPATIBLE: the endpoint's base URL.
+   *
+   * @generated from field: string base_url = 2;
+   */
+  baseUrl: string;
+};
+
+/**
+ * Describes the message innkeeper.setup.v1.AISettings.
+ * Use `create(AISettingsSchema)` to create a new message.
+ */
+export const AISettingsSchema: GenMessage<AISettings> = /*@__PURE__*/
+  messageDesc(file_innkeeper_setup_v1_setup, 12);
+
+/**
+ * SetupSecrets are secrets to store. A field that is not set leaves the
+ * secret as it is; an empty string removes it.
+ *
+ * @generated from message innkeeper.setup.v1.SetupSecrets
+ */
+export type SetupSecrets = Message<"innkeeper.setup.v1.SetupSecrets"> & {
+  /**
+   * @generated from field: optional string s3_secret_key = 1;
+   */
+  s3SecretKey?: string | undefined;
+
+  /**
+   * @generated from field: optional string ai_key = 2;
+   */
+  aiKey?: string | undefined;
+};
+
+/**
+ * Describes the message innkeeper.setup.v1.SetupSecrets.
+ * Use `create(SetupSecretsSchema)` to create a new message.
+ */
+export const SetupSecretsSchema: GenMessage<SetupSecrets> = /*@__PURE__*/
+  messageDesc(file_innkeeper_setup_v1_setup, 13);
+
+/**
+ * SecretsSet says which secrets are stored. Their values are never
+ * returned.
+ *
+ * @generated from message innkeeper.setup.v1.SecretsSet
+ */
+export type SecretsSet = Message<"innkeeper.setup.v1.SecretsSet"> & {
+  /**
+   * @generated from field: bool s3_secret_key = 1;
+   */
+  s3SecretKey: boolean;
+
+  /**
+   * @generated from field: bool ai_key = 2;
+   */
+  aiKey: boolean;
+};
+
+/**
+ * Describes the message innkeeper.setup.v1.SecretsSet.
+ * Use `create(SecretsSetSchema)` to create a new message.
+ */
+export const SecretsSetSchema: GenMessage<SecretsSet> = /*@__PURE__*/
+  messageDesc(file_innkeeper_setup_v1_setup, 14);
+
+/**
+ * DetectedServer is what the control plane sees of its own server.
+ *
+ * @generated from message innkeeper.setup.v1.DetectedServer
+ */
+export type DetectedServer = Message<"innkeeper.setup.v1.DetectedServer"> & {
+  /**
+   * @generated from field: string hostname = 1;
+   */
+  hostname: string;
+
+  /**
+   * @generated from field: repeated innkeeper.setup.v1.DetectedAddress addresses = 2;
+   */
+  addresses: DetectedAddress[];
+
+  /**
+   * The host of the control plane's public URL.
+   *
+   * @generated from field: string public_url_host = 3;
+   */
+  publicUrlHost: string;
+
+  /**
+   * True when the server has no public IPv4 address, so it is probably
+   * behind NAT.
+   *
+   * @generated from field: bool behind_nat = 4;
+   */
+  behindNat: boolean;
+};
+
+/**
+ * Describes the message innkeeper.setup.v1.DetectedServer.
+ * Use `create(DetectedServerSchema)` to create a new message.
+ */
+export const DetectedServerSchema: GenMessage<DetectedServer> = /*@__PURE__*/
+  messageDesc(file_innkeeper_setup_v1_setup, 15);
+
+/**
+ * DetectedAddress is an address of one of the server's interfaces.
+ *
+ * @generated from message innkeeper.setup.v1.DetectedAddress
+ */
+export type DetectedAddress = Message<"innkeeper.setup.v1.DetectedAddress"> & {
+  /**
+   * @generated from field: string ip = 1;
+   */
+  ip: string;
+
+  /**
+   * False for private, loopback and link-local addresses.
+   *
+   * @generated from field: bool public = 2;
+   */
+  public: boolean;
+};
+
+/**
+ * Describes the message innkeeper.setup.v1.DetectedAddress.
+ * Use `create(DetectedAddressSchema)` to create a new message.
+ */
+export const DetectedAddressSchema: GenMessage<DetectedAddress> = /*@__PURE__*/
+  messageDesc(file_innkeeper_setup_v1_setup, 16);
+
+/**
+ * LocalServer is this server's agent: the one server with the control
+ * role.
+ *
+ * @generated from message innkeeper.setup.v1.LocalServer
+ */
+export type LocalServer = Message<"innkeeper.setup.v1.LocalServer"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * @generated from field: repeated innkeeper.node.v1.NodeRole roles = 3;
+   */
+  roles: NodeRole[];
+
+  /**
+   * @generated from field: bool online = 4;
+   */
+  online: boolean;
+};
+
+/**
+ * Describes the message innkeeper.setup.v1.LocalServer.
+ * Use `create(LocalServerSchema)` to create a new message.
+ */
+export const LocalServerSchema: GenMessage<LocalServer> = /*@__PURE__*/
+  messageDesc(file_innkeeper_setup_v1_setup, 17);
+
+/**
+ * Setup is the state of the setup wizard.
+ *
+ * @generated from message innkeeper.setup.v1.Setup
+ */
+export type Setup = Message<"innkeeper.setup.v1.Setup"> & {
+  /**
+   * @generated from field: innkeeper.setup.v1.SetupAnswers answers = 1;
+   */
+  answers?: SetupAnswers | undefined;
+
+  /**
+   * Set once the purpose and the hosting model are.
+   *
+   * @generated from field: innkeeper.setup.v1.Profile profile = 2;
+   */
+  profile: Profile;
+
+  /**
+   * Set once setup is finished.
+   *
+   * @generated from field: google.protobuf.Timestamp finished_at = 3;
+   */
+  finishedAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: innkeeper.setup.v1.DetectedServer detected = 4;
+   */
+  detected?: DetectedServer | undefined;
+
+  /**
+   * @generated from field: innkeeper.setup.v1.SecretsSet secrets = 5;
+   */
+  secrets?: SecretsSet | undefined;
+
+  /**
+   * Unset when no server has the control role.
+   *
+   * @generated from field: innkeeper.setup.v1.LocalServer local_server = 6;
+   */
+  localServer?: LocalServer | undefined;
+
+  /**
+   * What still needs an answer before setup can finish.
+   *
+   * @generated from field: repeated innkeeper.setup.v1.SetupIssue issues = 7;
+   */
+  issues: SetupIssue[];
+};
+
+/**
+ * Describes the message innkeeper.setup.v1.Setup.
+ * Use `create(SetupSchema)` to create a new message.
+ */
+export const SetupSchema: GenMessage<Setup> = /*@__PURE__*/
+  messageDesc(file_innkeeper_setup_v1_setup, 18);
+
+/**
+ * SetupIssue is an answer that setup needs before it can finish.
+ *
+ * @generated from message innkeeper.setup.v1.SetupIssue
+ */
+export type SetupIssue = Message<"innkeeper.setup.v1.SetupIssue"> & {
+  /**
+   * The step that asks for it.
+   *
+   * @generated from field: innkeeper.setup.v1.SetupStep step = 1;
+   */
+  step: SetupStep;
+
+  /**
+   * What to do, as a sentence.
+   *
+   * @generated from field: string message = 2;
+   */
+  message: string;
+};
+
+/**
+ * Describes the message innkeeper.setup.v1.SetupIssue.
+ * Use `create(SetupIssueSchema)` to create a new message.
+ */
+export const SetupIssueSchema: GenMessage<SetupIssue> = /*@__PURE__*/
+  messageDesc(file_innkeeper_setup_v1_setup, 19);
+
+/**
+ * GetInstallationRequest has no fields.
+ *
+ * @generated from message innkeeper.setup.v1.GetInstallationRequest
+ */
+export type GetInstallationRequest = Message<"innkeeper.setup.v1.GetInstallationRequest"> & {
+};
+
+/**
+ * Describes the message innkeeper.setup.v1.GetInstallationRequest.
+ * Use `create(GetInstallationRequestSchema)` to create a new message.
+ */
+export const GetInstallationRequestSchema: GenMessage<GetInstallationRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_setup_v1_setup, 20);
+
+/**
+ * GetInstallationResponse describes the installation.
+ *
+ * @generated from message innkeeper.setup.v1.GetInstallationResponse
+ */
+export type GetInstallationResponse = Message<"innkeeper.setup.v1.GetInstallationResponse"> & {
+  /**
+   * @generated from field: innkeeper.setup.v1.Profile profile = 1;
+   */
+  profile: Profile;
+
+  /**
+   * @generated from field: bool setup_finished = 2;
+   */
+  setupFinished: boolean;
+
+  /**
+   * The features the profile turns on, such as "commerce" (ADR-0014).
+   *
+   * @generated from field: repeated string features = 3;
+   */
+  features: string[];
+};
+
+/**
+ * Describes the message innkeeper.setup.v1.GetInstallationResponse.
+ * Use `create(GetInstallationResponseSchema)` to create a new message.
+ */
+export const GetInstallationResponseSchema: GenMessage<GetInstallationResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_setup_v1_setup, 21);
+
+/**
+ * GetSetupRequest has no fields.
+ *
+ * @generated from message innkeeper.setup.v1.GetSetupRequest
+ */
+export type GetSetupRequest = Message<"innkeeper.setup.v1.GetSetupRequest"> & {
+};
+
+/**
+ * Describes the message innkeeper.setup.v1.GetSetupRequest.
+ * Use `create(GetSetupRequestSchema)` to create a new message.
+ */
+export const GetSetupRequestSchema: GenMessage<GetSetupRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_setup_v1_setup, 22);
+
+/**
+ * GetSetupResponse holds the state of the setup wizard.
+ *
+ * @generated from message innkeeper.setup.v1.GetSetupResponse
+ */
+export type GetSetupResponse = Message<"innkeeper.setup.v1.GetSetupResponse"> & {
+  /**
+   * @generated from field: innkeeper.setup.v1.Setup setup = 1;
+   */
+  setup?: Setup | undefined;
+};
+
+/**
+ * Describes the message innkeeper.setup.v1.GetSetupResponse.
+ * Use `create(GetSetupResponseSchema)` to create a new message.
+ */
+export const GetSetupResponseSchema: GenMessage<GetSetupResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_setup_v1_setup, 23);
+
+/**
+ * SaveSetupRequest holds the answers to store.
+ *
+ * @generated from message innkeeper.setup.v1.SaveSetupRequest
+ */
+export type SaveSetupRequest = Message<"innkeeper.setup.v1.SaveSetupRequest"> & {
+  /**
+   * All the answers; they replace the stored ones.
+   *
+   * @generated from field: innkeeper.setup.v1.SetupAnswers answers = 1;
+   */
+  answers?: SetupAnswers | undefined;
+
+  /**
+   * @generated from field: innkeeper.setup.v1.SetupSecrets secrets = 2;
+   */
+  secrets?: SetupSecrets | undefined;
+
+  /**
+   * The step just completed, if any; it is added to answers.done.
+   *
+   * @generated from field: innkeeper.setup.v1.SetupStep step = 3;
+   */
+  step: SetupStep;
+};
+
+/**
+ * Describes the message innkeeper.setup.v1.SaveSetupRequest.
+ * Use `create(SaveSetupRequestSchema)` to create a new message.
+ */
+export const SaveSetupRequestSchema: GenMessage<SaveSetupRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_setup_v1_setup, 24);
+
+/**
+ * SaveSetupResponse holds the new state.
+ *
+ * @generated from message innkeeper.setup.v1.SaveSetupResponse
+ */
+export type SaveSetupResponse = Message<"innkeeper.setup.v1.SaveSetupResponse"> & {
+  /**
+   * @generated from field: innkeeper.setup.v1.Setup setup = 1;
+   */
+  setup?: Setup | undefined;
+};
+
+/**
+ * Describes the message innkeeper.setup.v1.SaveSetupResponse.
+ * Use `create(SaveSetupResponseSchema)` to create a new message.
+ */
+export const SaveSetupResponseSchema: GenMessage<SaveSetupResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_setup_v1_setup, 25);
+
+/**
+ * Check is one check and its outcome.
+ *
+ * @generated from message innkeeper.setup.v1.Check
+ */
+export type Check = Message<"innkeeper.setup.v1.Check"> & {
+  /**
+   * Such as "port25" or "rdns".
+   *
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: innkeeper.setup.v1.CheckResult result = 2;
+   */
+  result: CheckResult;
+
+  /**
+   * A sentence about what was found.
+   *
+   * @generated from field: string message = 3;
+   */
+  message: string;
+
+  /**
+   * How to fix it, when it did not pass.
+   *
+   * @generated from field: string fix = 4;
+   */
+  fix: string;
+};
+
+/**
+ * Describes the message innkeeper.setup.v1.Check.
+ * Use `create(CheckSchema)` to create a new message.
+ */
+export const CheckSchema: GenMessage<Check> = /*@__PURE__*/
+  messageDesc(file_innkeeper_setup_v1_setup, 26);
+
+/**
+ * CheckEmailRequest has no fields.
+ *
+ * @generated from message innkeeper.setup.v1.CheckEmailRequest
+ */
+export type CheckEmailRequest = Message<"innkeeper.setup.v1.CheckEmailRequest"> & {
+};
+
+/**
+ * Describes the message innkeeper.setup.v1.CheckEmailRequest.
+ * Use `create(CheckEmailRequestSchema)` to create a new message.
+ */
+export const CheckEmailRequestSchema: GenMessage<CheckEmailRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_setup_v1_setup, 27);
+
+/**
+ * CheckEmailResponse holds the checks.
+ *
+ * @generated from message innkeeper.setup.v1.CheckEmailResponse
+ */
+export type CheckEmailResponse = Message<"innkeeper.setup.v1.CheckEmailResponse"> & {
+  /**
+   * @generated from field: repeated innkeeper.setup.v1.Check checks = 1;
+   */
+  checks: Check[];
+};
+
+/**
+ * Describes the message innkeeper.setup.v1.CheckEmailResponse.
+ * Use `create(CheckEmailResponseSchema)` to create a new message.
+ */
+export const CheckEmailResponseSchema: GenMessage<CheckEmailResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_setup_v1_setup, 28);
+
+/**
+ * FinishSetupRequest has no fields.
+ *
+ * @generated from message innkeeper.setup.v1.FinishSetupRequest
+ */
+export type FinishSetupRequest = Message<"innkeeper.setup.v1.FinishSetupRequest"> & {
+};
+
+/**
+ * Describes the message innkeeper.setup.v1.FinishSetupRequest.
+ * Use `create(FinishSetupRequestSchema)` to create a new message.
+ */
+export const FinishSetupRequestSchema: GenMessage<FinishSetupRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_setup_v1_setup, 29);
+
+/**
+ * AppliedItem is one part of the setup and what became of it.
+ *
+ * @generated from message innkeeper.setup.v1.AppliedItem
+ */
+export type AppliedItem = Message<"innkeeper.setup.v1.AppliedItem"> & {
+  /**
+   * @generated from field: string title = 1;
+   */
+  title: string;
+
+  /**
+   * True when applied now; false when a later milestone applies it.
+   *
+   * @generated from field: bool applied = 2;
+   */
+  applied: boolean;
+
+  /**
+   * @generated from field: string detail = 3;
+   */
+  detail: string;
+};
+
+/**
+ * Describes the message innkeeper.setup.v1.AppliedItem.
+ * Use `create(AppliedItemSchema)` to create a new message.
+ */
+export const AppliedItemSchema: GenMessage<AppliedItem> = /*@__PURE__*/
+  messageDesc(file_innkeeper_setup_v1_setup, 30);
+
+/**
+ * FinishSetupResponse says what was applied.
+ *
+ * @generated from message innkeeper.setup.v1.FinishSetupResponse
+ */
+export type FinishSetupResponse = Message<"innkeeper.setup.v1.FinishSetupResponse"> & {
+  /**
+   * @generated from field: innkeeper.setup.v1.Setup setup = 1;
+   */
+  setup?: Setup | undefined;
+
+  /**
+   * @generated from field: repeated innkeeper.setup.v1.AppliedItem items = 2;
+   */
+  items: AppliedItem[];
+};
+
+/**
+ * Describes the message innkeeper.setup.v1.FinishSetupResponse.
+ * Use `create(FinishSetupResponseSchema)` to create a new message.
+ */
+export const FinishSetupResponseSchema: GenMessage<FinishSetupResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_setup_v1_setup, 31);
+
+/**
+ * Purpose is what the installation is for.
+ *
+ * @generated from enum innkeeper.setup.v1.Purpose
+ */
+export enum Purpose {
+  /**
+   * @generated from enum value: PURPOSE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * My own apps and sites.
+   *
+   * @generated from enum value: PURPOSE_OWN = 1;
+   */
+  OWN = 1,
+
+  /**
+   * A commercial hosting service.
+   *
+   * @generated from enum value: PURPOSE_COMMERCIAL = 2;
+   */
+  COMMERCIAL = 2,
+}
+
+/**
+ * Describes the enum innkeeper.setup.v1.Purpose.
+ */
+export const PurposeSchema: GenEnum<Purpose> = /*@__PURE__*/
+  enumDesc(file_innkeeper_setup_v1_setup, 0);
+
+/**
+ * HostingModel is how the installation hosts.
+ *
+ * @generated from enum innkeeper.setup.v1.HostingModel
+ */
+export enum HostingModel {
+  /**
+   * @generated from enum value: HOSTING_MODEL_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * Manage only this server or VPS.
+   *
+   * @generated from enum value: HOSTING_MODEL_SINGLE = 1;
+   */
+  SINGLE = 1,
+
+  /**
+   * Shared hosting: many isolated accounts, can grow to many servers.
+   *
+   * @generated from enum value: HOSTING_MODEL_SHARED = 2;
+   */
+  SHARED = 2,
+}
+
+/**
+ * Describes the enum innkeeper.setup.v1.HostingModel.
+ */
+export const HostingModelSchema: GenEnum<HostingModel> = /*@__PURE__*/
+  enumDesc(file_innkeeper_setup_v1_setup, 1);
+
+/**
+ * Profile follows from the purpose and the hosting model (plan §3.3).
+ *
+ * @generated from enum innkeeper.setup.v1.Profile
+ */
+export enum Profile {
+  /**
+   * @generated from enum value: PROFILE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: PROFILE_PERSONAL_SERVER = 1;
+   */
+  PERSONAL_SERVER = 1,
+
+  /**
+   * @generated from enum value: PROFILE_PERSONAL_SHARED = 2;
+   */
+  PERSONAL_SHARED = 2,
+
+  /**
+   * @generated from enum value: PROFILE_COMMERCIAL_SINGLE = 3;
+   */
+  COMMERCIAL_SINGLE = 3,
+
+  /**
+   * @generated from enum value: PROFILE_COMMERCIAL_SHARED = 4;
+   */
+  COMMERCIAL_SHARED = 4,
+}
+
+/**
+ * Describes the enum innkeeper.setup.v1.Profile.
+ */
+export const ProfileSchema: GenEnum<Profile> = /*@__PURE__*/
+  enumDesc(file_innkeeper_setup_v1_setup, 2);
+
+/**
+ * SetupStep is a step of the signed-in part of the setup wizard.
+ *
+ * @generated from enum innkeeper.setup.v1.SetupStep
+ */
+export enum SetupStep {
+  /**
+   * @generated from enum value: SETUP_STEP_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: SETUP_STEP_PURPOSE = 1;
+   */
+  PURPOSE = 1,
+
+  /**
+   * @generated from enum value: SETUP_STEP_HOSTING_MODEL = 2;
+   */
+  HOSTING_MODEL = 2,
+
+  /**
+   * @generated from enum value: SETUP_STEP_ROLES = 3;
+   */
+  ROLES = 3,
+
+  /**
+   * @generated from enum value: SETUP_STEP_IDENTITY = 4;
+   */
+  IDENTITY = 4,
+
+  /**
+   * @generated from enum value: SETUP_STEP_EMAIL = 5;
+   */
+  EMAIL = 5,
+
+  /**
+   * @generated from enum value: SETUP_STEP_BACKUPS = 6;
+   */
+  BACKUPS = 6,
+
+  /**
+   * @generated from enum value: SETUP_STEP_BUSINESS = 7;
+   */
+  BUSINESS = 7,
+
+  /**
+   * @generated from enum value: SETUP_STEP_AI = 8;
+   */
+  AI = 8,
+}
+
+/**
+ * Describes the enum innkeeper.setup.v1.SetupStep.
+ */
+export const SetupStepSchema: GenEnum<SetupStep> = /*@__PURE__*/
+  enumDesc(file_innkeeper_setup_v1_setup, 3);
+
+/**
+ * Nameservers says who serves the DNS zones of hosted domains.
+ *
+ * @generated from enum innkeeper.setup.v1.Nameservers
+ */
+export enum Nameservers {
+  /**
+   * @generated from enum value: NAMESERVERS_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * This installation, with its own ns1 and ns2.
+   *
+   * @generated from enum value: NAMESERVERS_OWN = 1;
+   */
+  OWN = 1,
+
+  /**
+   * An external DNS provider.
+   *
+   * @generated from enum value: NAMESERVERS_EXTERNAL = 2;
+   */
+  EXTERNAL = 2,
+}
+
+/**
+ * Describes the enum innkeeper.setup.v1.Nameservers.
+ */
+export const NameserversSchema: GenEnum<Nameservers> = /*@__PURE__*/
+  enumDesc(file_innkeeper_setup_v1_setup, 4);
+
+/**
+ * BackupTarget is where backups go.
+ *
+ * @generated from enum innkeeper.setup.v1.BackupTarget
+ */
+export enum BackupTarget {
+  /**
+   * @generated from enum value: BACKUP_TARGET_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * No backups for now.
+   *
+   * @generated from enum value: BACKUP_TARGET_NONE = 1;
+   */
+  NONE = 1,
+
+  /**
+   * A directory on this server.
+   *
+   * @generated from enum value: BACKUP_TARGET_LOCAL = 2;
+   */
+  LOCAL = 2,
+
+  /**
+   * An S3-compatible bucket.
+   *
+   * @generated from enum value: BACKUP_TARGET_S3 = 3;
+   */
+  S3 = 3,
+
+  /**
+   * Another server, over SSH.
+   *
+   * @generated from enum value: BACKUP_TARGET_REMOTE = 4;
+   */
+  REMOTE = 4,
+}
+
+/**
+ * Describes the enum innkeeper.setup.v1.BackupTarget.
+ */
+export const BackupTargetSchema: GenEnum<BackupTarget> = /*@__PURE__*/
+  enumDesc(file_innkeeper_setup_v1_setup, 5);
+
+/**
+ * TaxRegime is how invoices are taxed.
+ *
+ * @generated from enum innkeeper.setup.v1.TaxRegime
+ */
+export enum TaxRegime {
+  /**
+   * @generated from enum value: TAX_REGIME_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * No tax on invoices.
+   *
+   * @generated from enum value: TAX_REGIME_NONE = 1;
+   */
+  NONE = 1,
+
+  /**
+   * EU VAT, with the One-Stop Shop for consumers in other member states.
+   *
+   * @generated from enum value: TAX_REGIME_EU_VAT = 2;
+   */
+  EU_VAT = 2,
+
+  /**
+   * Another regime, set up later.
+   *
+   * @generated from enum value: TAX_REGIME_OTHER = 3;
+   */
+  OTHER = 3,
+}
+
+/**
+ * Describes the enum innkeeper.setup.v1.TaxRegime.
+ */
+export const TaxRegimeSchema: GenEnum<TaxRegime> = /*@__PURE__*/
+  enumDesc(file_innkeeper_setup_v1_setup, 6);
+
+/**
+ * AIProvider is a provider of AI models.
+ *
+ * @generated from enum innkeeper.setup.v1.AIProvider
+ */
+export enum AIProvider {
+  /**
+   * @generated from enum value: AI_PROVIDER_UNSPECIFIED = 0;
+   */
+  AI_PROVIDER_UNSPECIFIED = 0,
+
+  /**
+   * No AI features.
+   *
+   * @generated from enum value: AI_PROVIDER_NONE = 1;
+   */
+  AI_PROVIDER_NONE = 1,
+
+  /**
+   * @generated from enum value: AI_PROVIDER_ANTHROPIC = 2;
+   */
+  AI_PROVIDER_ANTHROPIC = 2,
+
+  /**
+   * @generated from enum value: AI_PROVIDER_OPENAI = 3;
+   */
+  AI_PROVIDER_OPENAI = 3,
+
+  /**
+   * @generated from enum value: AI_PROVIDER_GOOGLE = 4;
+   */
+  AI_PROVIDER_GOOGLE = 4,
+
+  /**
+   * @generated from enum value: AI_PROVIDER_MISTRAL = 5;
+   */
+  AI_PROVIDER_MISTRAL = 5,
+
+  /**
+   * Any OpenAI-compatible endpoint, such as Ollama or vLLM.
+   *
+   * @generated from enum value: AI_PROVIDER_OPENAI_COMPATIBLE = 6;
+   */
+  AI_PROVIDER_OPENAI_COMPATIBLE = 6,
+}
+
+/**
+ * Describes the enum innkeeper.setup.v1.AIProvider.
+ */
+export const AIProviderSchema: GenEnum<AIProvider> = /*@__PURE__*/
+  enumDesc(file_innkeeper_setup_v1_setup, 7);
+
+/**
+ * CheckResult is the outcome of a check.
+ *
+ * @generated from enum innkeeper.setup.v1.CheckResult
+ */
+export enum CheckResult {
+  /**
+   * @generated from enum value: CHECK_RESULT_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: CHECK_RESULT_PASS = 1;
+   */
+  PASS = 1,
+
+  /**
+   * @generated from enum value: CHECK_RESULT_WARNING = 2;
+   */
+  WARNING = 2,
+
+  /**
+   * @generated from enum value: CHECK_RESULT_FAILURE = 3;
+   */
+  FAILURE = 3,
+}
+
+/**
+ * Describes the enum innkeeper.setup.v1.CheckResult.
+ */
+export const CheckResultSchema: GenEnum<CheckResult> = /*@__PURE__*/
+  enumDesc(file_innkeeper_setup_v1_setup, 8);
+
+/**
+ * SetupService sets up a new installation (ADR-0009, ADR-0014). The first
+ * administrator is created with the one-time setup token that the control
+ * plane writes to its log (`innkeeper-core setup-url` prints a fresh one);
+ * those methods work only while the installation has no user. The rest of
+ * the setup wizard is answered by a signed-in administrator.
  *
  * @generated from service innkeeper.setup.v1.SetupService
  */
@@ -210,6 +1440,63 @@ export const SetupService: GenService<{
     methodKind: "unary";
     input: typeof FinishCreateFirstAdminRequestSchema;
     output: typeof FinishCreateFirstAdminResponseSchema;
+  },
+  /**
+   * GetInstallation returns the installation's profile and the features it
+   * turns on, for every signed-in user.
+   *
+   * @generated from rpc innkeeper.setup.v1.SetupService.GetInstallation
+   */
+  getInstallation: {
+    methodKind: "unary";
+    input: typeof GetInstallationRequestSchema;
+    output: typeof GetInstallationResponseSchema;
+  },
+  /**
+   * GetSetup returns the setup answers, what the control plane detected
+   * about its server, and this server's agent.
+   *
+   * @generated from rpc innkeeper.setup.v1.SetupService.GetSetup
+   */
+  getSetup: {
+    methodKind: "unary";
+    input: typeof GetSetupRequestSchema;
+    output: typeof GetSetupResponseSchema;
+  },
+  /**
+   * SaveSetup stores the answers and secrets. Once setup is finished, the
+   * purpose, hosting model and roles can no longer change
+   * (FailedPrecondition).
+   *
+   * @generated from rpc innkeeper.setup.v1.SetupService.SaveSetup
+   */
+  saveSetup: {
+    methodKind: "unary";
+    input: typeof SaveSetupRequestSchema;
+    output: typeof SaveSetupResponseSchema;
+  },
+  /**
+   * CheckEmail checks whether this server can send mail: outbound port 25
+   * and reverse DNS of its public addresses.
+   *
+   * @generated from rpc innkeeper.setup.v1.SetupService.CheckEmail
+   */
+  checkEmail: {
+    methodKind: "unary";
+    input: typeof CheckEmailRequestSchema;
+    output: typeof CheckEmailResponseSchema;
+  },
+  /**
+   * FinishSetup checks that the answers are complete for the profile
+   * (FailedPrecondition otherwise, and once setup is finished), applies what
+   * can be applied now and marks setup finished.
+   *
+   * @generated from rpc innkeeper.setup.v1.SetupService.FinishSetup
+   */
+  finishSetup: {
+    methodKind: "unary";
+    input: typeof FinishSetupRequestSchema;
+    output: typeof FinishSetupResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_innkeeper_setup_v1_setup, 0);

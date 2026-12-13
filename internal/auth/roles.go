@@ -7,22 +7,24 @@ import "slices"
 // Permissions that API methods can require with the
 // (innkeeper.options.v1.permission) option (ADR-0010).
 const (
-	PermStaffRead     = "staff.read"
-	PermStaffManage   = "staff.manage"
-	PermAuditRead     = "audit.read"
-	PermJobsRead      = "jobs.read"
-	PermJobsManage    = "jobs.manage"
-	PermNodesRead     = "nodes.read"
-	PermNodesManage   = "nodes.manage"
-	PermHostingRead   = "hosting.read"
-	PermHostingManage = "hosting.manage"
+	PermStaffRead      = "staff.read"
+	PermStaffManage    = "staff.manage"
+	PermAuditRead      = "audit.read"
+	PermJobsRead       = "jobs.read"
+	PermJobsManage     = "jobs.manage"
+	PermNodesRead      = "nodes.read"
+	PermNodesManage    = "nodes.manage"
+	PermHostingRead    = "hosting.read"
+	PermHostingManage  = "hosting.manage"
+	PermSettingsRead   = "settings.read"
+	PermSettingsManage = "settings.manage"
 )
 
 // permissions lists every known permission. A method that names another one
 // is refused, and the control plane does not start.
 var permissions = []string{
 	PermStaffRead, PermStaffManage, PermAuditRead, PermJobsRead, PermJobsManage, PermNodesRead, PermNodesManage,
-	PermHostingRead, PermHostingManage,
+	PermHostingRead, PermHostingManage, PermSettingsRead, PermSettingsManage,
 }
 
 // KnownPermission reports whether p is a permission the control plane knows.
@@ -53,16 +55,16 @@ var roles = []Role{
 		Description: "Full control of the installation, including staff and roles.",
 		Permissions: []string{
 			PermStaffRead, PermStaffManage, PermAuditRead, PermJobsRead, PermJobsManage, PermNodesRead, PermNodesManage,
-			PermHostingRead, PermHostingManage,
+			PermHostingRead, PermHostingManage, PermSettingsRead, PermSettingsManage,
 		},
 	},
 	{
 		ID:          RoleSysadmin,
 		Name:        "System administrator",
-		Description: "Runs servers and hosting, and reads the audit log.",
+		Description: "Runs servers, hosting and settings, and reads the audit log.",
 		Permissions: []string{
 			PermStaffRead, PermAuditRead, PermJobsRead, PermJobsManage, PermNodesRead, PermNodesManage,
-			PermHostingRead, PermHostingManage,
+			PermHostingRead, PermHostingManage, PermSettingsRead, PermSettingsManage,
 		},
 	},
 	{
@@ -81,7 +83,9 @@ var roles = []Role{
 		ID:          RoleAuditor,
 		Name:        "Auditor",
 		Description: "Reads the audit log, and changes nothing.",
-		Permissions: []string{PermStaffRead, PermAuditRead, PermJobsRead, PermNodesRead, PermHostingRead},
+		Permissions: []string{
+			PermStaffRead, PermAuditRead, PermJobsRead, PermNodesRead, PermHostingRead, PermSettingsRead,
+		},
 	},
 }
 

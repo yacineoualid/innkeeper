@@ -102,7 +102,7 @@ func newHarness(t *testing.T) *harness {
 		// cover the default limit.
 		PublicLimiter: auth.NewLimiter(1_000_000, time.Nanosecond, nil),
 		Register: func(server *connect.Server) {
-			svc.Register(server)
+			svc.Register(server, nil)
 			audit.NewService(s, log).Register(server)
 		},
 	}, log)

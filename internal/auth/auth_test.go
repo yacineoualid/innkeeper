@@ -25,7 +25,7 @@ import (
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/identity/v1/identityv1connect"
 	_ "github.com/yacineoualid/innkeeper/gen/go/innkeeper/jobs/v1"
 	optionsv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/options/v1"
-	_ "github.com/yacineoualid/innkeeper/gen/go/innkeeper/setup/v1"
+	setupv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/setup/v1"
 	_ "github.com/yacineoualid/innkeeper/gen/go/innkeeper/system/v1"
 	teamv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/team/v1"
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/team/v1/teamv1connect"
@@ -111,6 +111,7 @@ func asUser(name string) context.Context {
 func TestRuleOf(t *testing.T) {
 	authMethods := identityv1.File_innkeeper_identity_v1_identity_proto.Services().ByName("AuthService").Methods()
 	teamMethods := teamv1.File_innkeeper_team_v1_team_proto.Services().ByName("TeamService").Methods()
+	setupMethods := setupv1.File_innkeeper_setup_v1_setup_proto.Services().ByName("SetupService").Methods()
 	tests := []struct {
 		method protoreflect.MethodDescriptor
 		want   auth.Rule
@@ -119,6 +120,12 @@ func TestRuleOf(t *testing.T) {
 		{authMethods.ByName("GetCurrentUser"), auth.Rule{Access: optionsv1.Access_ACCESS_SIGNED_IN}},
 		{teamMethods.ByName("ListRoles"), auth.Rule{Permission: auth.PermStaffRead}},
 		{teamMethods.ByName("CreateInvitation"), auth.Rule{Permission: auth.PermStaffManage, StepUp: true}},
+		{setupMethods.ByName("BeginCreateFirstAdmin"), auth.Rule{Access: optionsv1.Access_ACCESS_PUBLIC}},
+		{setupMethods.ByName("GetInstallation"), auth.Rule{Access: optionsv1.Access_ACCESS_SIGNED_IN}},
+		{setupMethods.ByName("GetSetup"), auth.Rule{Permission: auth.PermSettingsRead}},
+		{setupMethods.ByName("SaveSetup"), auth.Rule{Permission: auth.PermSettingsManage}},
+		{setupMethods.ByName("CheckEmail"), auth.Rule{Permission: auth.PermSettingsManage}},
+		{setupMethods.ByName("FinishSetup"), auth.Rule{Permission: auth.PermSettingsManage}},
 	}
 	for _, tt := range tests {
 		if got := auth.RuleOf(tt.method); got != tt.want {
@@ -205,9 +212,9 @@ func TestPrincipalPermissions(t *testing.T) {
 	}{
 		{"owner", []string{
 			"staff.read", "staff.manage", "audit.read", "jobs.read", "jobs.manage", "nodes.read", "nodes.manage",
-			"hosting.read", "hosting.manage",
+			"hosting.read", "hosting.manage", "settings.read", "settings.manage",
 		}},
-		{"auditor", []string{"staff.read", "audit.read", "jobs.read", "nodes.read", "hosting.read"}},
+		{"auditor", []string{"staff.read", "audit.read", "jobs.read", "nodes.read", "hosting.read", "settings.read"}},
 		{"billing", []string{"staff.read", "hosting.read"}},
 		{"no-role", []string{}},
 		{"odd-role", []string{}},

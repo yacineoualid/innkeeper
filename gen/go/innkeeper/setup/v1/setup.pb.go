@@ -10,9 +10,11 @@ package setupv1
 
 import (
 	v1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/identity/v1"
+	v11 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/node/v1"
 	_ "github.com/yacineoualid/innkeeper/gen/go/innkeeper/options/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -24,6 +26,519 @@ const (
 	// Verify that runtime/protoimpl is sufficiently up-to-date.
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
+
+// Purpose is what the installation is for.
+type Purpose int32
+
+const (
+	Purpose_PURPOSE_UNSPECIFIED Purpose = 0
+	// My own apps and sites.
+	Purpose_PURPOSE_OWN Purpose = 1
+	// A commercial hosting service.
+	Purpose_PURPOSE_COMMERCIAL Purpose = 2
+)
+
+// Enum value maps for Purpose.
+var (
+	Purpose_name = map[int32]string{
+		0: "PURPOSE_UNSPECIFIED",
+		1: "PURPOSE_OWN",
+		2: "PURPOSE_COMMERCIAL",
+	}
+	Purpose_value = map[string]int32{
+		"PURPOSE_UNSPECIFIED": 0,
+		"PURPOSE_OWN":         1,
+		"PURPOSE_COMMERCIAL":  2,
+	}
+)
+
+func (x Purpose) Enum() *Purpose {
+	p := new(Purpose)
+	*p = x
+	return p
+}
+
+func (x Purpose) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (Purpose) Descriptor() protoreflect.EnumDescriptor {
+	return file_innkeeper_setup_v1_setup_proto_enumTypes[0].Descriptor()
+}
+
+func (Purpose) Type() protoreflect.EnumType {
+	return &file_innkeeper_setup_v1_setup_proto_enumTypes[0]
+}
+
+func (x Purpose) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use Purpose.Descriptor instead.
+func (Purpose) EnumDescriptor() ([]byte, []int) {
+	return file_innkeeper_setup_v1_setup_proto_rawDescGZIP(), []int{0}
+}
+
+// HostingModel is how the installation hosts.
+type HostingModel int32
+
+const (
+	HostingModel_HOSTING_MODEL_UNSPECIFIED HostingModel = 0
+	// Manage only this server or VPS.
+	HostingModel_HOSTING_MODEL_SINGLE HostingModel = 1
+	// Shared hosting: many isolated accounts, can grow to many servers.
+	HostingModel_HOSTING_MODEL_SHARED HostingModel = 2
+)
+
+// Enum value maps for HostingModel.
+var (
+	HostingModel_name = map[int32]string{
+		0: "HOSTING_MODEL_UNSPECIFIED",
+		1: "HOSTING_MODEL_SINGLE",
+		2: "HOSTING_MODEL_SHARED",
+	}
+	HostingModel_value = map[string]int32{
+		"HOSTING_MODEL_UNSPECIFIED": 0,
+		"HOSTING_MODEL_SINGLE":      1,
+		"HOSTING_MODEL_SHARED":      2,
+	}
+)
+
+func (x HostingModel) Enum() *HostingModel {
+	p := new(HostingModel)
+	*p = x
+	return p
+}
+
+func (x HostingModel) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (HostingModel) Descriptor() protoreflect.EnumDescriptor {
+	return file_innkeeper_setup_v1_setup_proto_enumTypes[1].Descriptor()
+}
+
+func (HostingModel) Type() protoreflect.EnumType {
+	return &file_innkeeper_setup_v1_setup_proto_enumTypes[1]
+}
+
+func (x HostingModel) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use HostingModel.Descriptor instead.
+func (HostingModel) EnumDescriptor() ([]byte, []int) {
+	return file_innkeeper_setup_v1_setup_proto_rawDescGZIP(), []int{1}
+}
+
+// Profile follows from the purpose and the hosting model (plan §3.3).
+type Profile int32
+
+const (
+	Profile_PROFILE_UNSPECIFIED       Profile = 0
+	Profile_PROFILE_PERSONAL_SERVER   Profile = 1
+	Profile_PROFILE_PERSONAL_SHARED   Profile = 2
+	Profile_PROFILE_COMMERCIAL_SINGLE Profile = 3
+	Profile_PROFILE_COMMERCIAL_SHARED Profile = 4
+)
+
+// Enum value maps for Profile.
+var (
+	Profile_name = map[int32]string{
+		0: "PROFILE_UNSPECIFIED",
+		1: "PROFILE_PERSONAL_SERVER",
+		2: "PROFILE_PERSONAL_SHARED",
+		3: "PROFILE_COMMERCIAL_SINGLE",
+		4: "PROFILE_COMMERCIAL_SHARED",
+	}
+	Profile_value = map[string]int32{
+		"PROFILE_UNSPECIFIED":       0,
+		"PROFILE_PERSONAL_SERVER":   1,
+		"PROFILE_PERSONAL_SHARED":   2,
+		"PROFILE_COMMERCIAL_SINGLE": 3,
+		"PROFILE_COMMERCIAL_SHARED": 4,
+	}
+)
+
+func (x Profile) Enum() *Profile {
+	p := new(Profile)
+	*p = x
+	return p
+}
+
+func (x Profile) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (Profile) Descriptor() protoreflect.EnumDescriptor {
+	return file_innkeeper_setup_v1_setup_proto_enumTypes[2].Descriptor()
+}
+
+func (Profile) Type() protoreflect.EnumType {
+	return &file_innkeeper_setup_v1_setup_proto_enumTypes[2]
+}
+
+func (x Profile) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use Profile.Descriptor instead.
+func (Profile) EnumDescriptor() ([]byte, []int) {
+	return file_innkeeper_setup_v1_setup_proto_rawDescGZIP(), []int{2}
+}
+
+// SetupStep is a step of the signed-in part of the setup wizard.
+type SetupStep int32
+
+const (
+	SetupStep_SETUP_STEP_UNSPECIFIED   SetupStep = 0
+	SetupStep_SETUP_STEP_PURPOSE       SetupStep = 1
+	SetupStep_SETUP_STEP_HOSTING_MODEL SetupStep = 2
+	SetupStep_SETUP_STEP_ROLES         SetupStep = 3
+	SetupStep_SETUP_STEP_IDENTITY      SetupStep = 4
+	SetupStep_SETUP_STEP_EMAIL         SetupStep = 5
+	SetupStep_SETUP_STEP_BACKUPS       SetupStep = 6
+	SetupStep_SETUP_STEP_BUSINESS      SetupStep = 7
+	SetupStep_SETUP_STEP_AI            SetupStep = 8
+)
+
+// Enum value maps for SetupStep.
+var (
+	SetupStep_name = map[int32]string{
+		0: "SETUP_STEP_UNSPECIFIED",
+		1: "SETUP_STEP_PURPOSE",
+		2: "SETUP_STEP_HOSTING_MODEL",
+		3: "SETUP_STEP_ROLES",
+		4: "SETUP_STEP_IDENTITY",
+		5: "SETUP_STEP_EMAIL",
+		6: "SETUP_STEP_BACKUPS",
+		7: "SETUP_STEP_BUSINESS",
+		8: "SETUP_STEP_AI",
+	}
+	SetupStep_value = map[string]int32{
+		"SETUP_STEP_UNSPECIFIED":   0,
+		"SETUP_STEP_PURPOSE":       1,
+		"SETUP_STEP_HOSTING_MODEL": 2,
+		"SETUP_STEP_ROLES":         3,
+		"SETUP_STEP_IDENTITY":      4,
+		"SETUP_STEP_EMAIL":         5,
+		"SETUP_STEP_BACKUPS":       6,
+		"SETUP_STEP_BUSINESS":      7,
+		"SETUP_STEP_AI":            8,
+	}
+)
+
+func (x SetupStep) Enum() *SetupStep {
+	p := new(SetupStep)
+	*p = x
+	return p
+}
+
+func (x SetupStep) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (SetupStep) Descriptor() protoreflect.EnumDescriptor {
+	return file_innkeeper_setup_v1_setup_proto_enumTypes[3].Descriptor()
+}
+
+func (SetupStep) Type() protoreflect.EnumType {
+	return &file_innkeeper_setup_v1_setup_proto_enumTypes[3]
+}
+
+func (x SetupStep) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use SetupStep.Descriptor instead.
+func (SetupStep) EnumDescriptor() ([]byte, []int) {
+	return file_innkeeper_setup_v1_setup_proto_rawDescGZIP(), []int{3}
+}
+
+// Nameservers says who serves the DNS zones of hosted domains.
+type Nameservers int32
+
+const (
+	Nameservers_NAMESERVERS_UNSPECIFIED Nameservers = 0
+	// This installation, with its own ns1 and ns2.
+	Nameservers_NAMESERVERS_OWN Nameservers = 1
+	// An external DNS provider.
+	Nameservers_NAMESERVERS_EXTERNAL Nameservers = 2
+)
+
+// Enum value maps for Nameservers.
+var (
+	Nameservers_name = map[int32]string{
+		0: "NAMESERVERS_UNSPECIFIED",
+		1: "NAMESERVERS_OWN",
+		2: "NAMESERVERS_EXTERNAL",
+	}
+	Nameservers_value = map[string]int32{
+		"NAMESERVERS_UNSPECIFIED": 0,
+		"NAMESERVERS_OWN":         1,
+		"NAMESERVERS_EXTERNAL":    2,
+	}
+)
+
+func (x Nameservers) Enum() *Nameservers {
+	p := new(Nameservers)
+	*p = x
+	return p
+}
+
+func (x Nameservers) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (Nameservers) Descriptor() protoreflect.EnumDescriptor {
+	return file_innkeeper_setup_v1_setup_proto_enumTypes[4].Descriptor()
+}
+
+func (Nameservers) Type() protoreflect.EnumType {
+	return &file_innkeeper_setup_v1_setup_proto_enumTypes[4]
+}
+
+func (x Nameservers) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use Nameservers.Descriptor instead.
+func (Nameservers) EnumDescriptor() ([]byte, []int) {
+	return file_innkeeper_setup_v1_setup_proto_rawDescGZIP(), []int{4}
+}
+
+// BackupTarget is where backups go.
+type BackupTarget int32
+
+const (
+	BackupTarget_BACKUP_TARGET_UNSPECIFIED BackupTarget = 0
+	// No backups for now.
+	BackupTarget_BACKUP_TARGET_NONE BackupTarget = 1
+	// A directory on this server.
+	BackupTarget_BACKUP_TARGET_LOCAL BackupTarget = 2
+	// An S3-compatible bucket.
+	BackupTarget_BACKUP_TARGET_S3 BackupTarget = 3
+	// Another server, over SSH.
+	BackupTarget_BACKUP_TARGET_REMOTE BackupTarget = 4
+)
+
+// Enum value maps for BackupTarget.
+var (
+	BackupTarget_name = map[int32]string{
+		0: "BACKUP_TARGET_UNSPECIFIED",
+		1: "BACKUP_TARGET_NONE",
+		2: "BACKUP_TARGET_LOCAL",
+		3: "BACKUP_TARGET_S3",
+		4: "BACKUP_TARGET_REMOTE",
+	}
+	BackupTarget_value = map[string]int32{
+		"BACKUP_TARGET_UNSPECIFIED": 0,
+		"BACKUP_TARGET_NONE":        1,
+		"BACKUP_TARGET_LOCAL":       2,
+		"BACKUP_TARGET_S3":          3,
+		"BACKUP_TARGET_REMOTE":      4,
+	}
+)
+
+func (x BackupTarget) Enum() *BackupTarget {
+	p := new(BackupTarget)
+	*p = x
+	return p
+}
+
+func (x BackupTarget) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (BackupTarget) Descriptor() protoreflect.EnumDescriptor {
+	return file_innkeeper_setup_v1_setup_proto_enumTypes[5].Descriptor()
+}
+
+func (BackupTarget) Type() protoreflect.EnumType {
+	return &file_innkeeper_setup_v1_setup_proto_enumTypes[5]
+}
+
+func (x BackupTarget) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use BackupTarget.Descriptor instead.
+func (BackupTarget) EnumDescriptor() ([]byte, []int) {
+	return file_innkeeper_setup_v1_setup_proto_rawDescGZIP(), []int{5}
+}
+
+// TaxRegime is how invoices are taxed.
+type TaxRegime int32
+
+const (
+	TaxRegime_TAX_REGIME_UNSPECIFIED TaxRegime = 0
+	// No tax on invoices.
+	TaxRegime_TAX_REGIME_NONE TaxRegime = 1
+	// EU VAT, with the One-Stop Shop for consumers in other member states.
+	TaxRegime_TAX_REGIME_EU_VAT TaxRegime = 2
+	// Another regime, set up later.
+	TaxRegime_TAX_REGIME_OTHER TaxRegime = 3
+)
+
+// Enum value maps for TaxRegime.
+var (
+	TaxRegime_name = map[int32]string{
+		0: "TAX_REGIME_UNSPECIFIED",
+		1: "TAX_REGIME_NONE",
+		2: "TAX_REGIME_EU_VAT",
+		3: "TAX_REGIME_OTHER",
+	}
+	TaxRegime_value = map[string]int32{
+		"TAX_REGIME_UNSPECIFIED": 0,
+		"TAX_REGIME_NONE":        1,
+		"TAX_REGIME_EU_VAT":      2,
+		"TAX_REGIME_OTHER":       3,
+	}
+)
+
+func (x TaxRegime) Enum() *TaxRegime {
+	p := new(TaxRegime)
+	*p = x
+	return p
+}
+
+func (x TaxRegime) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (TaxRegime) Descriptor() protoreflect.EnumDescriptor {
+	return file_innkeeper_setup_v1_setup_proto_enumTypes[6].Descriptor()
+}
+
+func (TaxRegime) Type() protoreflect.EnumType {
+	return &file_innkeeper_setup_v1_setup_proto_enumTypes[6]
+}
+
+func (x TaxRegime) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use TaxRegime.Descriptor instead.
+func (TaxRegime) EnumDescriptor() ([]byte, []int) {
+	return file_innkeeper_setup_v1_setup_proto_rawDescGZIP(), []int{6}
+}
+
+// AIProvider is a provider of AI models.
+type AIProvider int32
+
+const (
+	AIProvider_AI_PROVIDER_UNSPECIFIED AIProvider = 0
+	// No AI features.
+	AIProvider_AI_PROVIDER_NONE      AIProvider = 1
+	AIProvider_AI_PROVIDER_ANTHROPIC AIProvider = 2
+	AIProvider_AI_PROVIDER_OPENAI    AIProvider = 3
+	AIProvider_AI_PROVIDER_GOOGLE    AIProvider = 4
+	AIProvider_AI_PROVIDER_MISTRAL   AIProvider = 5
+	// Any OpenAI-compatible endpoint, such as Ollama or vLLM.
+	AIProvider_AI_PROVIDER_OPENAI_COMPATIBLE AIProvider = 6
+)
+
+// Enum value maps for AIProvider.
+var (
+	AIProvider_name = map[int32]string{
+		0: "AI_PROVIDER_UNSPECIFIED",
+		1: "AI_PROVIDER_NONE",
+		2: "AI_PROVIDER_ANTHROPIC",
+		3: "AI_PROVIDER_OPENAI",
+		4: "AI_PROVIDER_GOOGLE",
+		5: "AI_PROVIDER_MISTRAL",
+		6: "AI_PROVIDER_OPENAI_COMPATIBLE",
+	}
+	AIProvider_value = map[string]int32{
+		"AI_PROVIDER_UNSPECIFIED":       0,
+		"AI_PROVIDER_NONE":              1,
+		"AI_PROVIDER_ANTHROPIC":         2,
+		"AI_PROVIDER_OPENAI":            3,
+		"AI_PROVIDER_GOOGLE":            4,
+		"AI_PROVIDER_MISTRAL":           5,
+		"AI_PROVIDER_OPENAI_COMPATIBLE": 6,
+	}
+)
+
+func (x AIProvider) Enum() *AIProvider {
+	p := new(AIProvider)
+	*p = x
+	return p
+}
+
+func (x AIProvider) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (AIProvider) Descriptor() protoreflect.EnumDescriptor {
+	return file_innkeeper_setup_v1_setup_proto_enumTypes[7].Descriptor()
+}
+
+func (AIProvider) Type() protoreflect.EnumType {
+	return &file_innkeeper_setup_v1_setup_proto_enumTypes[7]
+}
+
+func (x AIProvider) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use AIProvider.Descriptor instead.
+func (AIProvider) EnumDescriptor() ([]byte, []int) {
+	return file_innkeeper_setup_v1_setup_proto_rawDescGZIP(), []int{7}
+}
+
+// CheckResult is the outcome of a check.
+type CheckResult int32
+
+const (
+	CheckResult_CHECK_RESULT_UNSPECIFIED CheckResult = 0
+	CheckResult_CHECK_RESULT_PASS        CheckResult = 1
+	CheckResult_CHECK_RESULT_WARNING     CheckResult = 2
+	CheckResult_CHECK_RESULT_FAILURE     CheckResult = 3
+)
+
+// Enum value maps for CheckResult.
+var (
+	CheckResult_name = map[int32]string{
+		0: "CHECK_RESULT_UNSPECIFIED",
+		1: "CHECK_RESULT_PASS",
+		2: "CHECK_RESULT_WARNING",
+		3: "CHECK_RESULT_FAILURE",
+	}
+	CheckResult_value = map[string]int32{
+		"CHECK_RESULT_UNSPECIFIED": 0,
+		"CHECK_RESULT_PASS":        1,
+		"CHECK_RESULT_WARNING":     2,
+		"CHECK_RESULT_FAILURE":     3,
+	}
+)
+
+func (x CheckResult) Enum() *CheckResult {
+	p := new(CheckResult)
+	*p = x
+	return p
+}
+
+func (x CheckResult) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (CheckResult) Descriptor() protoreflect.EnumDescriptor {
+	return file_innkeeper_setup_v1_setup_proto_enumTypes[8].Descriptor()
+}
+
+func (CheckResult) Type() protoreflect.EnumType {
+	return &file_innkeeper_setup_v1_setup_proto_enumTypes[8]
+}
+
+func (x CheckResult) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use CheckResult.Descriptor instead.
+func (CheckResult) EnumDescriptor() ([]byte, []int) {
+	return file_innkeeper_setup_v1_setup_proto_rawDescGZIP(), []int{8}
+}
 
 // GetSetupStateRequest has no fields.
 type GetSetupStateRequest struct {
@@ -332,11 +847,1671 @@ func (x *FinishCreateFirstAdminResponse) GetUser() *v1.User {
 	return nil
 }
 
+// SetupAnswers are the answers to the setup wizard. The unattended
+// installer reads the same fields from YAML.
+type SetupAnswers struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The panel's language, as a BCP 47 tag. Only "en" for now.
+	Language     string       `protobuf:"bytes,1,opt,name=language,proto3" json:"language,omitempty"`
+	Purpose      Purpose      `protobuf:"varint,2,opt,name=purpose,proto3,enum=innkeeper.setup.v1.Purpose" json:"purpose,omitempty"`
+	HostingModel HostingModel `protobuf:"varint,3,opt,name=hosting_model,json=hostingModel,proto3,enum=innkeeper.setup.v1.HostingModel" json:"hosting_model,omitempty"`
+	// The roles of this server. The control role is always kept.
+	Roles    []v11.NodeRole  `protobuf:"varint,4,rep,packed,name=roles,proto3,enum=innkeeper.node.v1.NodeRole" json:"roles,omitempty"`
+	Identity *ServerIdentity `protobuf:"bytes,5,opt,name=identity,proto3" json:"identity,omitempty"`
+	Backups  *Backups        `protobuf:"bytes,6,opt,name=backups,proto3" json:"backups,omitempty"`
+	// Commercial profiles only.
+	Business *Business   `protobuf:"bytes,7,opt,name=business,proto3" json:"business,omitempty"`
+	Ai       *AISettings `protobuf:"bytes,8,opt,name=ai,proto3" json:"ai,omitempty"`
+	// The steps the administrator has completed.
+	Done          []SetupStep `protobuf:"varint,9,rep,packed,name=done,proto3,enum=innkeeper.setup.v1.SetupStep" json:"done,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetupAnswers) Reset() {
+	*x = SetupAnswers{}
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetupAnswers) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetupAnswers) ProtoMessage() {}
+
+func (x *SetupAnswers) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetupAnswers.ProtoReflect.Descriptor instead.
+func (*SetupAnswers) Descriptor() ([]byte, []int) {
+	return file_innkeeper_setup_v1_setup_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *SetupAnswers) GetLanguage() string {
+	if x != nil {
+		return x.Language
+	}
+	return ""
+}
+
+func (x *SetupAnswers) GetPurpose() Purpose {
+	if x != nil {
+		return x.Purpose
+	}
+	return Purpose_PURPOSE_UNSPECIFIED
+}
+
+func (x *SetupAnswers) GetHostingModel() HostingModel {
+	if x != nil {
+		return x.HostingModel
+	}
+	return HostingModel_HOSTING_MODEL_UNSPECIFIED
+}
+
+func (x *SetupAnswers) GetRoles() []v11.NodeRole {
+	if x != nil {
+		return x.Roles
+	}
+	return nil
+}
+
+func (x *SetupAnswers) GetIdentity() *ServerIdentity {
+	if x != nil {
+		return x.Identity
+	}
+	return nil
+}
+
+func (x *SetupAnswers) GetBackups() *Backups {
+	if x != nil {
+		return x.Backups
+	}
+	return nil
+}
+
+func (x *SetupAnswers) GetBusiness() *Business {
+	if x != nil {
+		return x.Business
+	}
+	return nil
+}
+
+func (x *SetupAnswers) GetAi() *AISettings {
+	if x != nil {
+		return x.Ai
+	}
+	return nil
+}
+
+func (x *SetupAnswers) GetDone() []SetupStep {
+	if x != nil {
+		return x.Done
+	}
+	return nil
+}
+
+// ServerIdentity is how the installation names itself.
+type ServerIdentity struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The server's fully qualified host name, such as host1.example.com.
+	Hostname string `protobuf:"bytes,1,opt,name=hostname,proto3" json:"hostname,omitempty"`
+	// The public addresses. Behind NAT, the public address that maps to this
+	// server.
+	PublicIpv4 string `protobuf:"bytes,2,opt,name=public_ipv4,json=publicIpv4,proto3" json:"public_ipv4,omitempty"`
+	PublicIpv6 string `protobuf:"bytes,3,opt,name=public_ipv6,json=publicIpv6,proto3" json:"public_ipv6,omitempty"`
+	// The host name people use for the panel, such as panel.example.com.
+	PanelDomain string      `protobuf:"bytes,4,opt,name=panel_domain,json=panelDomain,proto3" json:"panel_domain,omitempty"`
+	Nameservers Nameservers `protobuf:"varint,5,opt,name=nameservers,proto3,enum=innkeeper.setup.v1.Nameservers" json:"nameservers,omitempty"`
+	// With own nameservers: their names, such as ns1.example.com, at least
+	// two.
+	NameserverNames []string `protobuf:"bytes,6,rep,name=nameserver_names,json=nameserverNames,proto3" json:"nameserver_names,omitempty"`
+	// The contact address for certificate authorities such as Let's Encrypt.
+	AcmeEmail     string `protobuf:"bytes,7,opt,name=acme_email,json=acmeEmail,proto3" json:"acme_email,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ServerIdentity) Reset() {
+	*x = ServerIdentity{}
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ServerIdentity) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ServerIdentity) ProtoMessage() {}
+
+func (x *ServerIdentity) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ServerIdentity.ProtoReflect.Descriptor instead.
+func (*ServerIdentity) Descriptor() ([]byte, []int) {
+	return file_innkeeper_setup_v1_setup_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *ServerIdentity) GetHostname() string {
+	if x != nil {
+		return x.Hostname
+	}
+	return ""
+}
+
+func (x *ServerIdentity) GetPublicIpv4() string {
+	if x != nil {
+		return x.PublicIpv4
+	}
+	return ""
+}
+
+func (x *ServerIdentity) GetPublicIpv6() string {
+	if x != nil {
+		return x.PublicIpv6
+	}
+	return ""
+}
+
+func (x *ServerIdentity) GetPanelDomain() string {
+	if x != nil {
+		return x.PanelDomain
+	}
+	return ""
+}
+
+func (x *ServerIdentity) GetNameservers() Nameservers {
+	if x != nil {
+		return x.Nameservers
+	}
+	return Nameservers_NAMESERVERS_UNSPECIFIED
+}
+
+func (x *ServerIdentity) GetNameserverNames() []string {
+	if x != nil {
+		return x.NameserverNames
+	}
+	return nil
+}
+
+func (x *ServerIdentity) GetAcmeEmail() string {
+	if x != nil {
+		return x.AcmeEmail
+	}
+	return ""
+}
+
+// Backups says where backups go. The S3 secret key is set apart, in
+// SetupSecrets.
+type Backups struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Target BackupTarget           `protobuf:"varint,1,opt,name=target,proto3,enum=innkeeper.setup.v1.BackupTarget" json:"target,omitempty"`
+	// With BACKUP_TARGET_LOCAL: an absolute path.
+	LocalPath string `protobuf:"bytes,2,opt,name=local_path,json=localPath,proto3" json:"local_path,omitempty"`
+	// With BACKUP_TARGET_S3.
+	S3 *S3Target `protobuf:"bytes,3,opt,name=s3,proto3" json:"s3,omitempty"`
+	// With BACKUP_TARGET_REMOTE.
+	Remote        *RemoteTarget `protobuf:"bytes,4,opt,name=remote,proto3" json:"remote,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Backups) Reset() {
+	*x = Backups{}
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Backups) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Backups) ProtoMessage() {}
+
+func (x *Backups) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Backups.ProtoReflect.Descriptor instead.
+func (*Backups) Descriptor() ([]byte, []int) {
+	return file_innkeeper_setup_v1_setup_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *Backups) GetTarget() BackupTarget {
+	if x != nil {
+		return x.Target
+	}
+	return BackupTarget_BACKUP_TARGET_UNSPECIFIED
+}
+
+func (x *Backups) GetLocalPath() string {
+	if x != nil {
+		return x.LocalPath
+	}
+	return ""
+}
+
+func (x *Backups) GetS3() *S3Target {
+	if x != nil {
+		return x.S3
+	}
+	return nil
+}
+
+func (x *Backups) GetRemote() *RemoteTarget {
+	if x != nil {
+		return x.Remote
+	}
+	return nil
+}
+
+// S3Target is an S3-compatible bucket.
+type S3Target struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// An https URL, such as https://s3.eu-central-1.amazonaws.com.
+	Endpoint      string `protobuf:"bytes,1,opt,name=endpoint,proto3" json:"endpoint,omitempty"`
+	Region        string `protobuf:"bytes,2,opt,name=region,proto3" json:"region,omitempty"`
+	Bucket        string `protobuf:"bytes,3,opt,name=bucket,proto3" json:"bucket,omitempty"`
+	AccessKeyId   string `protobuf:"bytes,4,opt,name=access_key_id,json=accessKeyId,proto3" json:"access_key_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *S3Target) Reset() {
+	*x = S3Target{}
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *S3Target) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*S3Target) ProtoMessage() {}
+
+func (x *S3Target) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use S3Target.ProtoReflect.Descriptor instead.
+func (*S3Target) Descriptor() ([]byte, []int) {
+	return file_innkeeper_setup_v1_setup_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *S3Target) GetEndpoint() string {
+	if x != nil {
+		return x.Endpoint
+	}
+	return ""
+}
+
+func (x *S3Target) GetRegion() string {
+	if x != nil {
+		return x.Region
+	}
+	return ""
+}
+
+func (x *S3Target) GetBucket() string {
+	if x != nil {
+		return x.Bucket
+	}
+	return ""
+}
+
+func (x *S3Target) GetAccessKeyId() string {
+	if x != nil {
+		return x.AccessKeyId
+	}
+	return ""
+}
+
+// RemoteTarget is a server reached over SSH.
+type RemoteTarget struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Host  string                 `protobuf:"bytes,1,opt,name=host,proto3" json:"host,omitempty"`
+	// 22 when unset.
+	Port uint32 `protobuf:"varint,2,opt,name=port,proto3" json:"port,omitempty"`
+	User string `protobuf:"bytes,3,opt,name=user,proto3" json:"user,omitempty"`
+	// An absolute path on that server.
+	Path          string `protobuf:"bytes,4,opt,name=path,proto3" json:"path,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RemoteTarget) Reset() {
+	*x = RemoteTarget{}
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemoteTarget) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemoteTarget) ProtoMessage() {}
+
+func (x *RemoteTarget) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemoteTarget.ProtoReflect.Descriptor instead.
+func (*RemoteTarget) Descriptor() ([]byte, []int) {
+	return file_innkeeper_setup_v1_setup_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *RemoteTarget) GetHost() string {
+	if x != nil {
+		return x.Host
+	}
+	return ""
+}
+
+func (x *RemoteTarget) GetPort() uint32 {
+	if x != nil {
+		return x.Port
+	}
+	return 0
+}
+
+func (x *RemoteTarget) GetUser() string {
+	if x != nil {
+		return x.User
+	}
+	return ""
+}
+
+func (x *RemoteTarget) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+// Business describes the hosting business, for invoices and the
+// storefront.
+type Business struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	LegalName string                 `protobuf:"bytes,1,opt,name=legal_name,json=legalName,proto3" json:"legal_name,omitempty"`
+	// The postal address, on several lines.
+	Address string `protobuf:"bytes,2,opt,name=address,proto3" json:"address,omitempty"`
+	// ISO 3166-1 alpha-2, such as "FR".
+	Country string `protobuf:"bytes,3,opt,name=country,proto3" json:"country,omitempty"`
+	// A VAT or other tax number, if any.
+	TaxId string `protobuf:"bytes,4,opt,name=tax_id,json=taxId,proto3" json:"tax_id,omitempty"`
+	// ISO 4217, such as "EUR".
+	Currency  string    `protobuf:"bytes,5,opt,name=currency,proto3" json:"currency,omitempty"`
+	TaxRegime TaxRegime `protobuf:"varint,6,opt,name=tax_regime,json=taxRegime,proto3,enum=innkeeper.setup.v1.TaxRegime" json:"tax_regime,omitempty"`
+	// Invoice numbers start with this, such as "INV-".
+	InvoicePrefix string `protobuf:"bytes,7,opt,name=invoice_prefix,json=invoicePrefix,proto3" json:"invoice_prefix,omitempty"`
+	// The number of the next invoice.
+	InvoiceNextNumber uint64 `protobuf:"varint,8,opt,name=invoice_next_number,json=invoiceNextNumber,proto3" json:"invoice_next_number,omitempty"`
+	// The storefront's host name, such as example.com.
+	StorefrontDomain string `protobuf:"bytes,9,opt,name=storefront_domain,json=storefrontDomain,proto3" json:"storefront_domain,omitempty"`
+	// The brand colour, as #rrggbb.
+	BrandColor    string `protobuf:"bytes,10,opt,name=brand_color,json=brandColor,proto3" json:"brand_color,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Business) Reset() {
+	*x = Business{}
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Business) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Business) ProtoMessage() {}
+
+func (x *Business) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Business.ProtoReflect.Descriptor instead.
+func (*Business) Descriptor() ([]byte, []int) {
+	return file_innkeeper_setup_v1_setup_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *Business) GetLegalName() string {
+	if x != nil {
+		return x.LegalName
+	}
+	return ""
+}
+
+func (x *Business) GetAddress() string {
+	if x != nil {
+		return x.Address
+	}
+	return ""
+}
+
+func (x *Business) GetCountry() string {
+	if x != nil {
+		return x.Country
+	}
+	return ""
+}
+
+func (x *Business) GetTaxId() string {
+	if x != nil {
+		return x.TaxId
+	}
+	return ""
+}
+
+func (x *Business) GetCurrency() string {
+	if x != nil {
+		return x.Currency
+	}
+	return ""
+}
+
+func (x *Business) GetTaxRegime() TaxRegime {
+	if x != nil {
+		return x.TaxRegime
+	}
+	return TaxRegime_TAX_REGIME_UNSPECIFIED
+}
+
+func (x *Business) GetInvoicePrefix() string {
+	if x != nil {
+		return x.InvoicePrefix
+	}
+	return ""
+}
+
+func (x *Business) GetInvoiceNextNumber() uint64 {
+	if x != nil {
+		return x.InvoiceNextNumber
+	}
+	return 0
+}
+
+func (x *Business) GetStorefrontDomain() string {
+	if x != nil {
+		return x.StorefrontDomain
+	}
+	return ""
+}
+
+func (x *Business) GetBrandColor() string {
+	if x != nil {
+		return x.BrandColor
+	}
+	return ""
+}
+
+// AISettings says which AI provider to use. The key is set apart, in
+// SetupSecrets.
+type AISettings struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Provider AIProvider             `protobuf:"varint,1,opt,name=provider,proto3,enum=innkeeper.setup.v1.AIProvider" json:"provider,omitempty"`
+	// With AI_PROVIDER_OPENAI_COMPATIBLE: the endpoint's base URL.
+	BaseUrl       string `protobuf:"bytes,2,opt,name=base_url,json=baseUrl,proto3" json:"base_url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AISettings) Reset() {
+	*x = AISettings{}
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AISettings) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AISettings) ProtoMessage() {}
+
+func (x *AISettings) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AISettings.ProtoReflect.Descriptor instead.
+func (*AISettings) Descriptor() ([]byte, []int) {
+	return file_innkeeper_setup_v1_setup_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *AISettings) GetProvider() AIProvider {
+	if x != nil {
+		return x.Provider
+	}
+	return AIProvider_AI_PROVIDER_UNSPECIFIED
+}
+
+func (x *AISettings) GetBaseUrl() string {
+	if x != nil {
+		return x.BaseUrl
+	}
+	return ""
+}
+
+// SetupSecrets are secrets to store. A field that is not set leaves the
+// secret as it is; an empty string removes it.
+type SetupSecrets struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	S3SecretKey   *string                `protobuf:"bytes,1,opt,name=s3_secret_key,json=s3SecretKey,proto3,oneof" json:"s3_secret_key,omitempty"`
+	AiKey         *string                `protobuf:"bytes,2,opt,name=ai_key,json=aiKey,proto3,oneof" json:"ai_key,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetupSecrets) Reset() {
+	*x = SetupSecrets{}
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetupSecrets) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetupSecrets) ProtoMessage() {}
+
+func (x *SetupSecrets) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetupSecrets.ProtoReflect.Descriptor instead.
+func (*SetupSecrets) Descriptor() ([]byte, []int) {
+	return file_innkeeper_setup_v1_setup_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *SetupSecrets) GetS3SecretKey() string {
+	if x != nil && x.S3SecretKey != nil {
+		return *x.S3SecretKey
+	}
+	return ""
+}
+
+func (x *SetupSecrets) GetAiKey() string {
+	if x != nil && x.AiKey != nil {
+		return *x.AiKey
+	}
+	return ""
+}
+
+// SecretsSet says which secrets are stored. Their values are never
+// returned.
+type SecretsSet struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	S3SecretKey   bool                   `protobuf:"varint,1,opt,name=s3_secret_key,json=s3SecretKey,proto3" json:"s3_secret_key,omitempty"`
+	AiKey         bool                   `protobuf:"varint,2,opt,name=ai_key,json=aiKey,proto3" json:"ai_key,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SecretsSet) Reset() {
+	*x = SecretsSet{}
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SecretsSet) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SecretsSet) ProtoMessage() {}
+
+func (x *SecretsSet) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SecretsSet.ProtoReflect.Descriptor instead.
+func (*SecretsSet) Descriptor() ([]byte, []int) {
+	return file_innkeeper_setup_v1_setup_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *SecretsSet) GetS3SecretKey() bool {
+	if x != nil {
+		return x.S3SecretKey
+	}
+	return false
+}
+
+func (x *SecretsSet) GetAiKey() bool {
+	if x != nil {
+		return x.AiKey
+	}
+	return false
+}
+
+// DetectedServer is what the control plane sees of its own server.
+type DetectedServer struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Hostname  string                 `protobuf:"bytes,1,opt,name=hostname,proto3" json:"hostname,omitempty"`
+	Addresses []*DetectedAddress     `protobuf:"bytes,2,rep,name=addresses,proto3" json:"addresses,omitempty"`
+	// The host of the control plane's public URL.
+	PublicUrlHost string `protobuf:"bytes,3,opt,name=public_url_host,json=publicUrlHost,proto3" json:"public_url_host,omitempty"`
+	// True when the server has no public IPv4 address, so it is probably
+	// behind NAT.
+	BehindNat     bool `protobuf:"varint,4,opt,name=behind_nat,json=behindNat,proto3" json:"behind_nat,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DetectedServer) Reset() {
+	*x = DetectedServer{}
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DetectedServer) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DetectedServer) ProtoMessage() {}
+
+func (x *DetectedServer) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DetectedServer.ProtoReflect.Descriptor instead.
+func (*DetectedServer) Descriptor() ([]byte, []int) {
+	return file_innkeeper_setup_v1_setup_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *DetectedServer) GetHostname() string {
+	if x != nil {
+		return x.Hostname
+	}
+	return ""
+}
+
+func (x *DetectedServer) GetAddresses() []*DetectedAddress {
+	if x != nil {
+		return x.Addresses
+	}
+	return nil
+}
+
+func (x *DetectedServer) GetPublicUrlHost() string {
+	if x != nil {
+		return x.PublicUrlHost
+	}
+	return ""
+}
+
+func (x *DetectedServer) GetBehindNat() bool {
+	if x != nil {
+		return x.BehindNat
+	}
+	return false
+}
+
+// DetectedAddress is an address of one of the server's interfaces.
+type DetectedAddress struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Ip    string                 `protobuf:"bytes,1,opt,name=ip,proto3" json:"ip,omitempty"`
+	// False for private, loopback and link-local addresses.
+	Public        bool `protobuf:"varint,2,opt,name=public,proto3" json:"public,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DetectedAddress) Reset() {
+	*x = DetectedAddress{}
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DetectedAddress) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DetectedAddress) ProtoMessage() {}
+
+func (x *DetectedAddress) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DetectedAddress.ProtoReflect.Descriptor instead.
+func (*DetectedAddress) Descriptor() ([]byte, []int) {
+	return file_innkeeper_setup_v1_setup_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *DetectedAddress) GetIp() string {
+	if x != nil {
+		return x.Ip
+	}
+	return ""
+}
+
+func (x *DetectedAddress) GetPublic() bool {
+	if x != nil {
+		return x.Public
+	}
+	return false
+}
+
+// LocalServer is this server's agent: the one server with the control
+// role.
+type LocalServer struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Roles         []v11.NodeRole         `protobuf:"varint,3,rep,packed,name=roles,proto3,enum=innkeeper.node.v1.NodeRole" json:"roles,omitempty"`
+	Online        bool                   `protobuf:"varint,4,opt,name=online,proto3" json:"online,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LocalServer) Reset() {
+	*x = LocalServer{}
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LocalServer) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LocalServer) ProtoMessage() {}
+
+func (x *LocalServer) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LocalServer.ProtoReflect.Descriptor instead.
+func (*LocalServer) Descriptor() ([]byte, []int) {
+	return file_innkeeper_setup_v1_setup_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *LocalServer) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *LocalServer) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *LocalServer) GetRoles() []v11.NodeRole {
+	if x != nil {
+		return x.Roles
+	}
+	return nil
+}
+
+func (x *LocalServer) GetOnline() bool {
+	if x != nil {
+		return x.Online
+	}
+	return false
+}
+
+// Setup is the state of the setup wizard.
+type Setup struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Answers *SetupAnswers          `protobuf:"bytes,1,opt,name=answers,proto3" json:"answers,omitempty"`
+	// Set once the purpose and the hosting model are.
+	Profile Profile `protobuf:"varint,2,opt,name=profile,proto3,enum=innkeeper.setup.v1.Profile" json:"profile,omitempty"`
+	// Set once setup is finished.
+	FinishedAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=finished_at,json=finishedAt,proto3" json:"finished_at,omitempty"`
+	Detected   *DetectedServer        `protobuf:"bytes,4,opt,name=detected,proto3" json:"detected,omitempty"`
+	Secrets    *SecretsSet            `protobuf:"bytes,5,opt,name=secrets,proto3" json:"secrets,omitempty"`
+	// Unset when no server has the control role.
+	LocalServer *LocalServer `protobuf:"bytes,6,opt,name=local_server,json=localServer,proto3" json:"local_server,omitempty"`
+	// What still needs an answer before setup can finish.
+	Issues        []*SetupIssue `protobuf:"bytes,7,rep,name=issues,proto3" json:"issues,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Setup) Reset() {
+	*x = Setup{}
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Setup) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Setup) ProtoMessage() {}
+
+func (x *Setup) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Setup.ProtoReflect.Descriptor instead.
+func (*Setup) Descriptor() ([]byte, []int) {
+	return file_innkeeper_setup_v1_setup_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *Setup) GetAnswers() *SetupAnswers {
+	if x != nil {
+		return x.Answers
+	}
+	return nil
+}
+
+func (x *Setup) GetProfile() Profile {
+	if x != nil {
+		return x.Profile
+	}
+	return Profile_PROFILE_UNSPECIFIED
+}
+
+func (x *Setup) GetFinishedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.FinishedAt
+	}
+	return nil
+}
+
+func (x *Setup) GetDetected() *DetectedServer {
+	if x != nil {
+		return x.Detected
+	}
+	return nil
+}
+
+func (x *Setup) GetSecrets() *SecretsSet {
+	if x != nil {
+		return x.Secrets
+	}
+	return nil
+}
+
+func (x *Setup) GetLocalServer() *LocalServer {
+	if x != nil {
+		return x.LocalServer
+	}
+	return nil
+}
+
+func (x *Setup) GetIssues() []*SetupIssue {
+	if x != nil {
+		return x.Issues
+	}
+	return nil
+}
+
+// SetupIssue is an answer that setup needs before it can finish.
+type SetupIssue struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The step that asks for it.
+	Step SetupStep `protobuf:"varint,1,opt,name=step,proto3,enum=innkeeper.setup.v1.SetupStep" json:"step,omitempty"`
+	// What to do, as a sentence.
+	Message       string `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetupIssue) Reset() {
+	*x = SetupIssue{}
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetupIssue) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetupIssue) ProtoMessage() {}
+
+func (x *SetupIssue) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetupIssue.ProtoReflect.Descriptor instead.
+func (*SetupIssue) Descriptor() ([]byte, []int) {
+	return file_innkeeper_setup_v1_setup_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *SetupIssue) GetStep() SetupStep {
+	if x != nil {
+		return x.Step
+	}
+	return SetupStep_SETUP_STEP_UNSPECIFIED
+}
+
+func (x *SetupIssue) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
+// GetInstallationRequest has no fields.
+type GetInstallationRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetInstallationRequest) Reset() {
+	*x = GetInstallationRequest{}
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetInstallationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetInstallationRequest) ProtoMessage() {}
+
+func (x *GetInstallationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetInstallationRequest.ProtoReflect.Descriptor instead.
+func (*GetInstallationRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_setup_v1_setup_proto_rawDescGZIP(), []int{20}
+}
+
+// GetInstallationResponse describes the installation.
+type GetInstallationResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Profile       Profile                `protobuf:"varint,1,opt,name=profile,proto3,enum=innkeeper.setup.v1.Profile" json:"profile,omitempty"`
+	SetupFinished bool                   `protobuf:"varint,2,opt,name=setup_finished,json=setupFinished,proto3" json:"setup_finished,omitempty"`
+	// The features the profile turns on, such as "commerce" (ADR-0014).
+	Features      []string `protobuf:"bytes,3,rep,name=features,proto3" json:"features,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetInstallationResponse) Reset() {
+	*x = GetInstallationResponse{}
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetInstallationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetInstallationResponse) ProtoMessage() {}
+
+func (x *GetInstallationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetInstallationResponse.ProtoReflect.Descriptor instead.
+func (*GetInstallationResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_setup_v1_setup_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *GetInstallationResponse) GetProfile() Profile {
+	if x != nil {
+		return x.Profile
+	}
+	return Profile_PROFILE_UNSPECIFIED
+}
+
+func (x *GetInstallationResponse) GetSetupFinished() bool {
+	if x != nil {
+		return x.SetupFinished
+	}
+	return false
+}
+
+func (x *GetInstallationResponse) GetFeatures() []string {
+	if x != nil {
+		return x.Features
+	}
+	return nil
+}
+
+// GetSetupRequest has no fields.
+type GetSetupRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetSetupRequest) Reset() {
+	*x = GetSetupRequest{}
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetSetupRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetSetupRequest) ProtoMessage() {}
+
+func (x *GetSetupRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetSetupRequest.ProtoReflect.Descriptor instead.
+func (*GetSetupRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_setup_v1_setup_proto_rawDescGZIP(), []int{22}
+}
+
+// GetSetupResponse holds the state of the setup wizard.
+type GetSetupResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Setup         *Setup                 `protobuf:"bytes,1,opt,name=setup,proto3" json:"setup,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetSetupResponse) Reset() {
+	*x = GetSetupResponse{}
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetSetupResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetSetupResponse) ProtoMessage() {}
+
+func (x *GetSetupResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetSetupResponse.ProtoReflect.Descriptor instead.
+func (*GetSetupResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_setup_v1_setup_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *GetSetupResponse) GetSetup() *Setup {
+	if x != nil {
+		return x.Setup
+	}
+	return nil
+}
+
+// SaveSetupRequest holds the answers to store.
+type SaveSetupRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// All the answers; they replace the stored ones.
+	Answers *SetupAnswers `protobuf:"bytes,1,opt,name=answers,proto3" json:"answers,omitempty"`
+	Secrets *SetupSecrets `protobuf:"bytes,2,opt,name=secrets,proto3" json:"secrets,omitempty"`
+	// The step just completed, if any; it is added to answers.done.
+	Step          SetupStep `protobuf:"varint,3,opt,name=step,proto3,enum=innkeeper.setup.v1.SetupStep" json:"step,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SaveSetupRequest) Reset() {
+	*x = SaveSetupRequest{}
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SaveSetupRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SaveSetupRequest) ProtoMessage() {}
+
+func (x *SaveSetupRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SaveSetupRequest.ProtoReflect.Descriptor instead.
+func (*SaveSetupRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_setup_v1_setup_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *SaveSetupRequest) GetAnswers() *SetupAnswers {
+	if x != nil {
+		return x.Answers
+	}
+	return nil
+}
+
+func (x *SaveSetupRequest) GetSecrets() *SetupSecrets {
+	if x != nil {
+		return x.Secrets
+	}
+	return nil
+}
+
+func (x *SaveSetupRequest) GetStep() SetupStep {
+	if x != nil {
+		return x.Step
+	}
+	return SetupStep_SETUP_STEP_UNSPECIFIED
+}
+
+// SaveSetupResponse holds the new state.
+type SaveSetupResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Setup         *Setup                 `protobuf:"bytes,1,opt,name=setup,proto3" json:"setup,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SaveSetupResponse) Reset() {
+	*x = SaveSetupResponse{}
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SaveSetupResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SaveSetupResponse) ProtoMessage() {}
+
+func (x *SaveSetupResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SaveSetupResponse.ProtoReflect.Descriptor instead.
+func (*SaveSetupResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_setup_v1_setup_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *SaveSetupResponse) GetSetup() *Setup {
+	if x != nil {
+		return x.Setup
+	}
+	return nil
+}
+
+// Check is one check and its outcome.
+type Check struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Such as "port25" or "rdns".
+	Id     string      `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Result CheckResult `protobuf:"varint,2,opt,name=result,proto3,enum=innkeeper.setup.v1.CheckResult" json:"result,omitempty"`
+	// A sentence about what was found.
+	Message string `protobuf:"bytes,3,opt,name=message,proto3" json:"message,omitempty"`
+	// How to fix it, when it did not pass.
+	Fix           string `protobuf:"bytes,4,opt,name=fix,proto3" json:"fix,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Check) Reset() {
+	*x = Check{}
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Check) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Check) ProtoMessage() {}
+
+func (x *Check) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Check.ProtoReflect.Descriptor instead.
+func (*Check) Descriptor() ([]byte, []int) {
+	return file_innkeeper_setup_v1_setup_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *Check) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *Check) GetResult() CheckResult {
+	if x != nil {
+		return x.Result
+	}
+	return CheckResult_CHECK_RESULT_UNSPECIFIED
+}
+
+func (x *Check) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
+func (x *Check) GetFix() string {
+	if x != nil {
+		return x.Fix
+	}
+	return ""
+}
+
+// CheckEmailRequest has no fields.
+type CheckEmailRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CheckEmailRequest) Reset() {
+	*x = CheckEmailRequest{}
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CheckEmailRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CheckEmailRequest) ProtoMessage() {}
+
+func (x *CheckEmailRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CheckEmailRequest.ProtoReflect.Descriptor instead.
+func (*CheckEmailRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_setup_v1_setup_proto_rawDescGZIP(), []int{27}
+}
+
+// CheckEmailResponse holds the checks.
+type CheckEmailResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Checks        []*Check               `protobuf:"bytes,1,rep,name=checks,proto3" json:"checks,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CheckEmailResponse) Reset() {
+	*x = CheckEmailResponse{}
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CheckEmailResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CheckEmailResponse) ProtoMessage() {}
+
+func (x *CheckEmailResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CheckEmailResponse.ProtoReflect.Descriptor instead.
+func (*CheckEmailResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_setup_v1_setup_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *CheckEmailResponse) GetChecks() []*Check {
+	if x != nil {
+		return x.Checks
+	}
+	return nil
+}
+
+// FinishSetupRequest has no fields.
+type FinishSetupRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FinishSetupRequest) Reset() {
+	*x = FinishSetupRequest{}
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FinishSetupRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FinishSetupRequest) ProtoMessage() {}
+
+func (x *FinishSetupRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FinishSetupRequest.ProtoReflect.Descriptor instead.
+func (*FinishSetupRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_setup_v1_setup_proto_rawDescGZIP(), []int{29}
+}
+
+// AppliedItem is one part of the setup and what became of it.
+type AppliedItem struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Title string                 `protobuf:"bytes,1,opt,name=title,proto3" json:"title,omitempty"`
+	// True when applied now; false when a later milestone applies it.
+	Applied       bool   `protobuf:"varint,2,opt,name=applied,proto3" json:"applied,omitempty"`
+	Detail        string `protobuf:"bytes,3,opt,name=detail,proto3" json:"detail,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AppliedItem) Reset() {
+	*x = AppliedItem{}
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AppliedItem) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AppliedItem) ProtoMessage() {}
+
+func (x *AppliedItem) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AppliedItem.ProtoReflect.Descriptor instead.
+func (*AppliedItem) Descriptor() ([]byte, []int) {
+	return file_innkeeper_setup_v1_setup_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *AppliedItem) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *AppliedItem) GetApplied() bool {
+	if x != nil {
+		return x.Applied
+	}
+	return false
+}
+
+func (x *AppliedItem) GetDetail() string {
+	if x != nil {
+		return x.Detail
+	}
+	return ""
+}
+
+// FinishSetupResponse says what was applied.
+type FinishSetupResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Setup         *Setup                 `protobuf:"bytes,1,opt,name=setup,proto3" json:"setup,omitempty"`
+	Items         []*AppliedItem         `protobuf:"bytes,2,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FinishSetupResponse) Reset() {
+	*x = FinishSetupResponse{}
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FinishSetupResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FinishSetupResponse) ProtoMessage() {}
+
+func (x *FinishSetupResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FinishSetupResponse.ProtoReflect.Descriptor instead.
+func (*FinishSetupResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_setup_v1_setup_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *FinishSetupResponse) GetSetup() *Setup {
+	if x != nil {
+		return x.Setup
+	}
+	return nil
+}
+
+func (x *FinishSetupResponse) GetItems() []*AppliedItem {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
 var File_innkeeper_setup_v1_setup_proto protoreflect.FileDescriptor
 
 const file_innkeeper_setup_v1_setup_proto_rawDesc = "" +
 	"\n" +
-	"\x1einnkeeper/setup/v1/setup.proto\x12\x12innkeeper.setup.v1\x1a$innkeeper/identity/v1/identity.proto\x1a\"innkeeper/options/v1/options.proto\"\x16\n" +
+	"\x1einnkeeper/setup/v1/setup.proto\x12\x12innkeeper.setup.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a$innkeeper/identity/v1/identity.proto\x1a\x1cinnkeeper/node/v1/node.proto\x1a\"innkeeper/options/v1/options.proto\"\x16\n" +
 	"\x14GetSetupStateRequest\"C\n" +
 	"\x15GetSetupStateResponse\x12*\n" +
 	"\x11needs_first_admin\x18\x01 \x01(\bR\x0fneedsFirstAdmin\"i\n" +
@@ -354,11 +2529,192 @@ const file_innkeeper_setup_v1_setup_proto_rawDesc = "" +
 	"ceremonyId\x12'\n" +
 	"\x0fcredential_json\x18\x02 \x01(\tR\x0ecredentialJson\"Q\n" +
 	"\x1eFinishCreateFirstAdminResponse\x12/\n" +
-	"\x04user\x18\x01 \x01(\v2\x1b.innkeeper.identity.v1.UserR\x04user2\x8a\x03\n" +
+	"\x04user\x18\x01 \x01(\v2\x1b.innkeeper.identity.v1.UserR\x04user\"\xef\x03\n" +
+	"\fSetupAnswers\x12\x1a\n" +
+	"\blanguage\x18\x01 \x01(\tR\blanguage\x125\n" +
+	"\apurpose\x18\x02 \x01(\x0e2\x1b.innkeeper.setup.v1.PurposeR\apurpose\x12E\n" +
+	"\rhosting_model\x18\x03 \x01(\x0e2 .innkeeper.setup.v1.HostingModelR\fhostingModel\x121\n" +
+	"\x05roles\x18\x04 \x03(\x0e2\x1b.innkeeper.node.v1.NodeRoleR\x05roles\x12>\n" +
+	"\bidentity\x18\x05 \x01(\v2\".innkeeper.setup.v1.ServerIdentityR\bidentity\x125\n" +
+	"\abackups\x18\x06 \x01(\v2\x1b.innkeeper.setup.v1.BackupsR\abackups\x128\n" +
+	"\bbusiness\x18\a \x01(\v2\x1c.innkeeper.setup.v1.BusinessR\bbusiness\x12.\n" +
+	"\x02ai\x18\b \x01(\v2\x1e.innkeeper.setup.v1.AISettingsR\x02ai\x121\n" +
+	"\x04done\x18\t \x03(\x0e2\x1d.innkeeper.setup.v1.SetupStepR\x04done\"\x9e\x02\n" +
+	"\x0eServerIdentity\x12\x1a\n" +
+	"\bhostname\x18\x01 \x01(\tR\bhostname\x12\x1f\n" +
+	"\vpublic_ipv4\x18\x02 \x01(\tR\n" +
+	"publicIpv4\x12\x1f\n" +
+	"\vpublic_ipv6\x18\x03 \x01(\tR\n" +
+	"publicIpv6\x12!\n" +
+	"\fpanel_domain\x18\x04 \x01(\tR\vpanelDomain\x12A\n" +
+	"\vnameservers\x18\x05 \x01(\x0e2\x1f.innkeeper.setup.v1.NameserversR\vnameservers\x12)\n" +
+	"\x10nameserver_names\x18\x06 \x03(\tR\x0fnameserverNames\x12\x1d\n" +
+	"\n" +
+	"acme_email\x18\a \x01(\tR\tacmeEmail\"\xca\x01\n" +
+	"\aBackups\x128\n" +
+	"\x06target\x18\x01 \x01(\x0e2 .innkeeper.setup.v1.BackupTargetR\x06target\x12\x1d\n" +
+	"\n" +
+	"local_path\x18\x02 \x01(\tR\tlocalPath\x12,\n" +
+	"\x02s3\x18\x03 \x01(\v2\x1c.innkeeper.setup.v1.S3TargetR\x02s3\x128\n" +
+	"\x06remote\x18\x04 \x01(\v2 .innkeeper.setup.v1.RemoteTargetR\x06remote\"z\n" +
+	"\bS3Target\x12\x1a\n" +
+	"\bendpoint\x18\x01 \x01(\tR\bendpoint\x12\x16\n" +
+	"\x06region\x18\x02 \x01(\tR\x06region\x12\x16\n" +
+	"\x06bucket\x18\x03 \x01(\tR\x06bucket\x12\"\n" +
+	"\raccess_key_id\x18\x04 \x01(\tR\vaccessKeyId\"^\n" +
+	"\fRemoteTarget\x12\x12\n" +
+	"\x04host\x18\x01 \x01(\tR\x04host\x12\x12\n" +
+	"\x04port\x18\x02 \x01(\rR\x04port\x12\x12\n" +
+	"\x04user\x18\x03 \x01(\tR\x04user\x12\x12\n" +
+	"\x04path\x18\x04 \x01(\tR\x04path\"\xf3\x02\n" +
+	"\bBusiness\x12\x1d\n" +
+	"\n" +
+	"legal_name\x18\x01 \x01(\tR\tlegalName\x12\x18\n" +
+	"\aaddress\x18\x02 \x01(\tR\aaddress\x12\x18\n" +
+	"\acountry\x18\x03 \x01(\tR\acountry\x12\x15\n" +
+	"\x06tax_id\x18\x04 \x01(\tR\x05taxId\x12\x1a\n" +
+	"\bcurrency\x18\x05 \x01(\tR\bcurrency\x12<\n" +
+	"\n" +
+	"tax_regime\x18\x06 \x01(\x0e2\x1d.innkeeper.setup.v1.TaxRegimeR\ttaxRegime\x12%\n" +
+	"\x0einvoice_prefix\x18\a \x01(\tR\rinvoicePrefix\x12.\n" +
+	"\x13invoice_next_number\x18\b \x01(\x04R\x11invoiceNextNumber\x12+\n" +
+	"\x11storefront_domain\x18\t \x01(\tR\x10storefrontDomain\x12\x1f\n" +
+	"\vbrand_color\x18\n" +
+	" \x01(\tR\n" +
+	"brandColor\"c\n" +
+	"\n" +
+	"AISettings\x12:\n" +
+	"\bprovider\x18\x01 \x01(\x0e2\x1e.innkeeper.setup.v1.AIProviderR\bprovider\x12\x19\n" +
+	"\bbase_url\x18\x02 \x01(\tR\abaseUrl\"p\n" +
+	"\fSetupSecrets\x12'\n" +
+	"\rs3_secret_key\x18\x01 \x01(\tH\x00R\vs3SecretKey\x88\x01\x01\x12\x1a\n" +
+	"\x06ai_key\x18\x02 \x01(\tH\x01R\x05aiKey\x88\x01\x01B\x10\n" +
+	"\x0e_s3_secret_keyB\t\n" +
+	"\a_ai_key\"G\n" +
+	"\n" +
+	"SecretsSet\x12\"\n" +
+	"\rs3_secret_key\x18\x01 \x01(\bR\vs3SecretKey\x12\x15\n" +
+	"\x06ai_key\x18\x02 \x01(\bR\x05aiKey\"\xb6\x01\n" +
+	"\x0eDetectedServer\x12\x1a\n" +
+	"\bhostname\x18\x01 \x01(\tR\bhostname\x12A\n" +
+	"\taddresses\x18\x02 \x03(\v2#.innkeeper.setup.v1.DetectedAddressR\taddresses\x12&\n" +
+	"\x0fpublic_url_host\x18\x03 \x01(\tR\rpublicUrlHost\x12\x1d\n" +
+	"\n" +
+	"behind_nat\x18\x04 \x01(\bR\tbehindNat\"9\n" +
+	"\x0fDetectedAddress\x12\x0e\n" +
+	"\x02ip\x18\x01 \x01(\tR\x02ip\x12\x16\n" +
+	"\x06public\x18\x02 \x01(\bR\x06public\"|\n" +
+	"\vLocalServer\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x121\n" +
+	"\x05roles\x18\x03 \x03(\x0e2\x1b.innkeeper.node.v1.NodeRoleR\x05roles\x12\x16\n" +
+	"\x06online\x18\x04 \x01(\bR\x06online\"\xad\x03\n" +
+	"\x05Setup\x12:\n" +
+	"\aanswers\x18\x01 \x01(\v2 .innkeeper.setup.v1.SetupAnswersR\aanswers\x125\n" +
+	"\aprofile\x18\x02 \x01(\x0e2\x1b.innkeeper.setup.v1.ProfileR\aprofile\x12;\n" +
+	"\vfinished_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"finishedAt\x12>\n" +
+	"\bdetected\x18\x04 \x01(\v2\".innkeeper.setup.v1.DetectedServerR\bdetected\x128\n" +
+	"\asecrets\x18\x05 \x01(\v2\x1e.innkeeper.setup.v1.SecretsSetR\asecrets\x12B\n" +
+	"\flocal_server\x18\x06 \x01(\v2\x1f.innkeeper.setup.v1.LocalServerR\vlocalServer\x126\n" +
+	"\x06issues\x18\a \x03(\v2\x1e.innkeeper.setup.v1.SetupIssueR\x06issues\"Y\n" +
+	"\n" +
+	"SetupIssue\x121\n" +
+	"\x04step\x18\x01 \x01(\x0e2\x1d.innkeeper.setup.v1.SetupStepR\x04step\x12\x18\n" +
+	"\amessage\x18\x02 \x01(\tR\amessage\"\x18\n" +
+	"\x16GetInstallationRequest\"\x93\x01\n" +
+	"\x17GetInstallationResponse\x125\n" +
+	"\aprofile\x18\x01 \x01(\x0e2\x1b.innkeeper.setup.v1.ProfileR\aprofile\x12%\n" +
+	"\x0esetup_finished\x18\x02 \x01(\bR\rsetupFinished\x12\x1a\n" +
+	"\bfeatures\x18\x03 \x03(\tR\bfeatures\"\x11\n" +
+	"\x0fGetSetupRequest\"C\n" +
+	"\x10GetSetupResponse\x12/\n" +
+	"\x05setup\x18\x01 \x01(\v2\x19.innkeeper.setup.v1.SetupR\x05setup\"\xbd\x01\n" +
+	"\x10SaveSetupRequest\x12:\n" +
+	"\aanswers\x18\x01 \x01(\v2 .innkeeper.setup.v1.SetupAnswersR\aanswers\x12:\n" +
+	"\asecrets\x18\x02 \x01(\v2 .innkeeper.setup.v1.SetupSecretsR\asecrets\x121\n" +
+	"\x04step\x18\x03 \x01(\x0e2\x1d.innkeeper.setup.v1.SetupStepR\x04step\"D\n" +
+	"\x11SaveSetupResponse\x12/\n" +
+	"\x05setup\x18\x01 \x01(\v2\x19.innkeeper.setup.v1.SetupR\x05setup\"|\n" +
+	"\x05Check\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x127\n" +
+	"\x06result\x18\x02 \x01(\x0e2\x1f.innkeeper.setup.v1.CheckResultR\x06result\x12\x18\n" +
+	"\amessage\x18\x03 \x01(\tR\amessage\x12\x10\n" +
+	"\x03fix\x18\x04 \x01(\tR\x03fix\"\x13\n" +
+	"\x11CheckEmailRequest\"G\n" +
+	"\x12CheckEmailResponse\x121\n" +
+	"\x06checks\x18\x01 \x03(\v2\x19.innkeeper.setup.v1.CheckR\x06checks\"\x14\n" +
+	"\x12FinishSetupRequest\"U\n" +
+	"\vAppliedItem\x12\x14\n" +
+	"\x05title\x18\x01 \x01(\tR\x05title\x12\x18\n" +
+	"\aapplied\x18\x02 \x01(\bR\aapplied\x12\x16\n" +
+	"\x06detail\x18\x03 \x01(\tR\x06detail\"}\n" +
+	"\x13FinishSetupResponse\x12/\n" +
+	"\x05setup\x18\x01 \x01(\v2\x19.innkeeper.setup.v1.SetupR\x05setup\x125\n" +
+	"\x05items\x18\x02 \x03(\v2\x1f.innkeeper.setup.v1.AppliedItemR\x05items*K\n" +
+	"\aPurpose\x12\x17\n" +
+	"\x13PURPOSE_UNSPECIFIED\x10\x00\x12\x0f\n" +
+	"\vPURPOSE_OWN\x10\x01\x12\x16\n" +
+	"\x12PURPOSE_COMMERCIAL\x10\x02*a\n" +
+	"\fHostingModel\x12\x1d\n" +
+	"\x19HOSTING_MODEL_UNSPECIFIED\x10\x00\x12\x18\n" +
+	"\x14HOSTING_MODEL_SINGLE\x10\x01\x12\x18\n" +
+	"\x14HOSTING_MODEL_SHARED\x10\x02*\x9a\x01\n" +
+	"\aProfile\x12\x17\n" +
+	"\x13PROFILE_UNSPECIFIED\x10\x00\x12\x1b\n" +
+	"\x17PROFILE_PERSONAL_SERVER\x10\x01\x12\x1b\n" +
+	"\x17PROFILE_PERSONAL_SHARED\x10\x02\x12\x1d\n" +
+	"\x19PROFILE_COMMERCIAL_SINGLE\x10\x03\x12\x1d\n" +
+	"\x19PROFILE_COMMERCIAL_SHARED\x10\x04*\xe6\x01\n" +
+	"\tSetupStep\x12\x1a\n" +
+	"\x16SETUP_STEP_UNSPECIFIED\x10\x00\x12\x16\n" +
+	"\x12SETUP_STEP_PURPOSE\x10\x01\x12\x1c\n" +
+	"\x18SETUP_STEP_HOSTING_MODEL\x10\x02\x12\x14\n" +
+	"\x10SETUP_STEP_ROLES\x10\x03\x12\x17\n" +
+	"\x13SETUP_STEP_IDENTITY\x10\x04\x12\x14\n" +
+	"\x10SETUP_STEP_EMAIL\x10\x05\x12\x16\n" +
+	"\x12SETUP_STEP_BACKUPS\x10\x06\x12\x17\n" +
+	"\x13SETUP_STEP_BUSINESS\x10\a\x12\x11\n" +
+	"\rSETUP_STEP_AI\x10\b*Y\n" +
+	"\vNameservers\x12\x1b\n" +
+	"\x17NAMESERVERS_UNSPECIFIED\x10\x00\x12\x13\n" +
+	"\x0fNAMESERVERS_OWN\x10\x01\x12\x18\n" +
+	"\x14NAMESERVERS_EXTERNAL\x10\x02*\x8e\x01\n" +
+	"\fBackupTarget\x12\x1d\n" +
+	"\x19BACKUP_TARGET_UNSPECIFIED\x10\x00\x12\x16\n" +
+	"\x12BACKUP_TARGET_NONE\x10\x01\x12\x17\n" +
+	"\x13BACKUP_TARGET_LOCAL\x10\x02\x12\x14\n" +
+	"\x10BACKUP_TARGET_S3\x10\x03\x12\x18\n" +
+	"\x14BACKUP_TARGET_REMOTE\x10\x04*i\n" +
+	"\tTaxRegime\x12\x1a\n" +
+	"\x16TAX_REGIME_UNSPECIFIED\x10\x00\x12\x13\n" +
+	"\x0fTAX_REGIME_NONE\x10\x01\x12\x15\n" +
+	"\x11TAX_REGIME_EU_VAT\x10\x02\x12\x14\n" +
+	"\x10TAX_REGIME_OTHER\x10\x03*\xc6\x01\n" +
+	"\n" +
+	"AIProvider\x12\x1b\n" +
+	"\x17AI_PROVIDER_UNSPECIFIED\x10\x00\x12\x14\n" +
+	"\x10AI_PROVIDER_NONE\x10\x01\x12\x19\n" +
+	"\x15AI_PROVIDER_ANTHROPIC\x10\x02\x12\x16\n" +
+	"\x12AI_PROVIDER_OPENAI\x10\x03\x12\x16\n" +
+	"\x12AI_PROVIDER_GOOGLE\x10\x04\x12\x17\n" +
+	"\x13AI_PROVIDER_MISTRAL\x10\x05\x12!\n" +
+	"\x1dAI_PROVIDER_OPENAI_COMPATIBLE\x10\x06*v\n" +
+	"\vCheckResult\x12\x1c\n" +
+	"\x18CHECK_RESULT_UNSPECIFIED\x10\x00\x12\x15\n" +
+	"\x11CHECK_RESULT_PASS\x10\x01\x12\x18\n" +
+	"\x14CHECK_RESULT_WARNING\x10\x02\x12\x18\n" +
+	"\x14CHECK_RESULT_FAILURE\x10\x032\xc2\a\n" +
 	"\fSetupService\x12m\n" +
 	"\rGetSetupState\x12(.innkeeper.setup.v1.GetSetupStateRequest\x1a).innkeeper.setup.v1.GetSetupStateResponse\"\a\xc8\xf3\x18\x02\x90\x02\x01\x12\x82\x01\n" +
 	"\x15BeginCreateFirstAdmin\x120.innkeeper.setup.v1.BeginCreateFirstAdminRequest\x1a1.innkeeper.setup.v1.BeginCreateFirstAdminResponse\"\x04\xc8\xf3\x18\x02\x12\x85\x01\n" +
-	"\x16FinishCreateFirstAdmin\x121.innkeeper.setup.v1.FinishCreateFirstAdminRequest\x1a2.innkeeper.setup.v1.FinishCreateFirstAdminResponse\"\x04\xc8\xf3\x18\x02B\xd3\x01\n" +
+	"\x16FinishCreateFirstAdmin\x121.innkeeper.setup.v1.FinishCreateFirstAdminRequest\x1a2.innkeeper.setup.v1.FinishCreateFirstAdminResponse\"\x04\xc8\xf3\x18\x02\x12s\n" +
+	"\x0fGetInstallation\x12*.innkeeper.setup.v1.GetInstallationRequest\x1a+.innkeeper.setup.v1.GetInstallationResponse\"\a\xc8\xf3\x18\x01\x90\x02\x01\x12k\n" +
+	"\bGetSetup\x12#.innkeeper.setup.v1.GetSetupRequest\x1a$.innkeeper.setup.v1.GetSetupResponse\"\x14\xd2\xf3\x18\rsettings.read\x90\x02\x01\x12m\n" +
+	"\tSaveSetup\x12$.innkeeper.setup.v1.SaveSetupRequest\x1a%.innkeeper.setup.v1.SaveSetupResponse\"\x13\xd2\xf3\x18\x0fsettings.manage\x12p\n" +
+	"\n" +
+	"CheckEmail\x12%.innkeeper.setup.v1.CheckEmailRequest\x1a&.innkeeper.setup.v1.CheckEmailResponse\"\x13\xd2\xf3\x18\x0fsettings.manage\x12s\n" +
+	"\vFinishSetup\x12&.innkeeper.setup.v1.FinishSetupRequest\x1a'.innkeeper.setup.v1.FinishSetupResponse\"\x13\xd2\xf3\x18\x0fsettings.manageB\xd3\x01\n" +
 	"\x16com.innkeeper.setup.v1B\n" +
 	"SetupProtoP\x01ZCgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/setup/v1;setupv1\xa2\x02\x03ISX\xaa\x02\x12Innkeeper.Setup.V1\xca\x02\x12Innkeeper\\Setup\\V1\xe2\x02\x1eInnkeeper\\Setup\\V1\\GPBMetadata\xea\x02\x14Innkeeper::Setup::V1b\x06proto3"
 
@@ -374,29 +2730,111 @@ func file_innkeeper_setup_v1_setup_proto_rawDescGZIP() []byte {
 	return file_innkeeper_setup_v1_setup_proto_rawDescData
 }
 
-var file_innkeeper_setup_v1_setup_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
+var file_innkeeper_setup_v1_setup_proto_enumTypes = make([]protoimpl.EnumInfo, 9)
+var file_innkeeper_setup_v1_setup_proto_msgTypes = make([]protoimpl.MessageInfo, 32)
 var file_innkeeper_setup_v1_setup_proto_goTypes = []any{
-	(*GetSetupStateRequest)(nil),           // 0: innkeeper.setup.v1.GetSetupStateRequest
-	(*GetSetupStateResponse)(nil),          // 1: innkeeper.setup.v1.GetSetupStateResponse
-	(*BeginCreateFirstAdminRequest)(nil),   // 2: innkeeper.setup.v1.BeginCreateFirstAdminRequest
-	(*BeginCreateFirstAdminResponse)(nil),  // 3: innkeeper.setup.v1.BeginCreateFirstAdminResponse
-	(*FinishCreateFirstAdminRequest)(nil),  // 4: innkeeper.setup.v1.FinishCreateFirstAdminRequest
-	(*FinishCreateFirstAdminResponse)(nil), // 5: innkeeper.setup.v1.FinishCreateFirstAdminResponse
-	(*v1.User)(nil),                        // 6: innkeeper.identity.v1.User
+	(Purpose)(0),                           // 0: innkeeper.setup.v1.Purpose
+	(HostingModel)(0),                      // 1: innkeeper.setup.v1.HostingModel
+	(Profile)(0),                           // 2: innkeeper.setup.v1.Profile
+	(SetupStep)(0),                         // 3: innkeeper.setup.v1.SetupStep
+	(Nameservers)(0),                       // 4: innkeeper.setup.v1.Nameservers
+	(BackupTarget)(0),                      // 5: innkeeper.setup.v1.BackupTarget
+	(TaxRegime)(0),                         // 6: innkeeper.setup.v1.TaxRegime
+	(AIProvider)(0),                        // 7: innkeeper.setup.v1.AIProvider
+	(CheckResult)(0),                       // 8: innkeeper.setup.v1.CheckResult
+	(*GetSetupStateRequest)(nil),           // 9: innkeeper.setup.v1.GetSetupStateRequest
+	(*GetSetupStateResponse)(nil),          // 10: innkeeper.setup.v1.GetSetupStateResponse
+	(*BeginCreateFirstAdminRequest)(nil),   // 11: innkeeper.setup.v1.BeginCreateFirstAdminRequest
+	(*BeginCreateFirstAdminResponse)(nil),  // 12: innkeeper.setup.v1.BeginCreateFirstAdminResponse
+	(*FinishCreateFirstAdminRequest)(nil),  // 13: innkeeper.setup.v1.FinishCreateFirstAdminRequest
+	(*FinishCreateFirstAdminResponse)(nil), // 14: innkeeper.setup.v1.FinishCreateFirstAdminResponse
+	(*SetupAnswers)(nil),                   // 15: innkeeper.setup.v1.SetupAnswers
+	(*ServerIdentity)(nil),                 // 16: innkeeper.setup.v1.ServerIdentity
+	(*Backups)(nil),                        // 17: innkeeper.setup.v1.Backups
+	(*S3Target)(nil),                       // 18: innkeeper.setup.v1.S3Target
+	(*RemoteTarget)(nil),                   // 19: innkeeper.setup.v1.RemoteTarget
+	(*Business)(nil),                       // 20: innkeeper.setup.v1.Business
+	(*AISettings)(nil),                     // 21: innkeeper.setup.v1.AISettings
+	(*SetupSecrets)(nil),                   // 22: innkeeper.setup.v1.SetupSecrets
+	(*SecretsSet)(nil),                     // 23: innkeeper.setup.v1.SecretsSet
+	(*DetectedServer)(nil),                 // 24: innkeeper.setup.v1.DetectedServer
+	(*DetectedAddress)(nil),                // 25: innkeeper.setup.v1.DetectedAddress
+	(*LocalServer)(nil),                    // 26: innkeeper.setup.v1.LocalServer
+	(*Setup)(nil),                          // 27: innkeeper.setup.v1.Setup
+	(*SetupIssue)(nil),                     // 28: innkeeper.setup.v1.SetupIssue
+	(*GetInstallationRequest)(nil),         // 29: innkeeper.setup.v1.GetInstallationRequest
+	(*GetInstallationResponse)(nil),        // 30: innkeeper.setup.v1.GetInstallationResponse
+	(*GetSetupRequest)(nil),                // 31: innkeeper.setup.v1.GetSetupRequest
+	(*GetSetupResponse)(nil),               // 32: innkeeper.setup.v1.GetSetupResponse
+	(*SaveSetupRequest)(nil),               // 33: innkeeper.setup.v1.SaveSetupRequest
+	(*SaveSetupResponse)(nil),              // 34: innkeeper.setup.v1.SaveSetupResponse
+	(*Check)(nil),                          // 35: innkeeper.setup.v1.Check
+	(*CheckEmailRequest)(nil),              // 36: innkeeper.setup.v1.CheckEmailRequest
+	(*CheckEmailResponse)(nil),             // 37: innkeeper.setup.v1.CheckEmailResponse
+	(*FinishSetupRequest)(nil),             // 38: innkeeper.setup.v1.FinishSetupRequest
+	(*AppliedItem)(nil),                    // 39: innkeeper.setup.v1.AppliedItem
+	(*FinishSetupResponse)(nil),            // 40: innkeeper.setup.v1.FinishSetupResponse
+	(*v1.User)(nil),                        // 41: innkeeper.identity.v1.User
+	(v11.NodeRole)(0),                      // 42: innkeeper.node.v1.NodeRole
+	(*timestamppb.Timestamp)(nil),          // 43: google.protobuf.Timestamp
 }
 var file_innkeeper_setup_v1_setup_proto_depIdxs = []int32{
-	6, // 0: innkeeper.setup.v1.FinishCreateFirstAdminResponse.user:type_name -> innkeeper.identity.v1.User
-	0, // 1: innkeeper.setup.v1.SetupService.GetSetupState:input_type -> innkeeper.setup.v1.GetSetupStateRequest
-	2, // 2: innkeeper.setup.v1.SetupService.BeginCreateFirstAdmin:input_type -> innkeeper.setup.v1.BeginCreateFirstAdminRequest
-	4, // 3: innkeeper.setup.v1.SetupService.FinishCreateFirstAdmin:input_type -> innkeeper.setup.v1.FinishCreateFirstAdminRequest
-	1, // 4: innkeeper.setup.v1.SetupService.GetSetupState:output_type -> innkeeper.setup.v1.GetSetupStateResponse
-	3, // 5: innkeeper.setup.v1.SetupService.BeginCreateFirstAdmin:output_type -> innkeeper.setup.v1.BeginCreateFirstAdminResponse
-	5, // 6: innkeeper.setup.v1.SetupService.FinishCreateFirstAdmin:output_type -> innkeeper.setup.v1.FinishCreateFirstAdminResponse
-	4, // [4:7] is the sub-list for method output_type
-	1, // [1:4] is the sub-list for method input_type
-	1, // [1:1] is the sub-list for extension type_name
-	1, // [1:1] is the sub-list for extension extendee
-	0, // [0:1] is the sub-list for field type_name
+	41, // 0: innkeeper.setup.v1.FinishCreateFirstAdminResponse.user:type_name -> innkeeper.identity.v1.User
+	0,  // 1: innkeeper.setup.v1.SetupAnswers.purpose:type_name -> innkeeper.setup.v1.Purpose
+	1,  // 2: innkeeper.setup.v1.SetupAnswers.hosting_model:type_name -> innkeeper.setup.v1.HostingModel
+	42, // 3: innkeeper.setup.v1.SetupAnswers.roles:type_name -> innkeeper.node.v1.NodeRole
+	16, // 4: innkeeper.setup.v1.SetupAnswers.identity:type_name -> innkeeper.setup.v1.ServerIdentity
+	17, // 5: innkeeper.setup.v1.SetupAnswers.backups:type_name -> innkeeper.setup.v1.Backups
+	20, // 6: innkeeper.setup.v1.SetupAnswers.business:type_name -> innkeeper.setup.v1.Business
+	21, // 7: innkeeper.setup.v1.SetupAnswers.ai:type_name -> innkeeper.setup.v1.AISettings
+	3,  // 8: innkeeper.setup.v1.SetupAnswers.done:type_name -> innkeeper.setup.v1.SetupStep
+	4,  // 9: innkeeper.setup.v1.ServerIdentity.nameservers:type_name -> innkeeper.setup.v1.Nameservers
+	5,  // 10: innkeeper.setup.v1.Backups.target:type_name -> innkeeper.setup.v1.BackupTarget
+	18, // 11: innkeeper.setup.v1.Backups.s3:type_name -> innkeeper.setup.v1.S3Target
+	19, // 12: innkeeper.setup.v1.Backups.remote:type_name -> innkeeper.setup.v1.RemoteTarget
+	6,  // 13: innkeeper.setup.v1.Business.tax_regime:type_name -> innkeeper.setup.v1.TaxRegime
+	7,  // 14: innkeeper.setup.v1.AISettings.provider:type_name -> innkeeper.setup.v1.AIProvider
+	25, // 15: innkeeper.setup.v1.DetectedServer.addresses:type_name -> innkeeper.setup.v1.DetectedAddress
+	42, // 16: innkeeper.setup.v1.LocalServer.roles:type_name -> innkeeper.node.v1.NodeRole
+	15, // 17: innkeeper.setup.v1.Setup.answers:type_name -> innkeeper.setup.v1.SetupAnswers
+	2,  // 18: innkeeper.setup.v1.Setup.profile:type_name -> innkeeper.setup.v1.Profile
+	43, // 19: innkeeper.setup.v1.Setup.finished_at:type_name -> google.protobuf.Timestamp
+	24, // 20: innkeeper.setup.v1.Setup.detected:type_name -> innkeeper.setup.v1.DetectedServer
+	23, // 21: innkeeper.setup.v1.Setup.secrets:type_name -> innkeeper.setup.v1.SecretsSet
+	26, // 22: innkeeper.setup.v1.Setup.local_server:type_name -> innkeeper.setup.v1.LocalServer
+	28, // 23: innkeeper.setup.v1.Setup.issues:type_name -> innkeeper.setup.v1.SetupIssue
+	3,  // 24: innkeeper.setup.v1.SetupIssue.step:type_name -> innkeeper.setup.v1.SetupStep
+	2,  // 25: innkeeper.setup.v1.GetInstallationResponse.profile:type_name -> innkeeper.setup.v1.Profile
+	27, // 26: innkeeper.setup.v1.GetSetupResponse.setup:type_name -> innkeeper.setup.v1.Setup
+	15, // 27: innkeeper.setup.v1.SaveSetupRequest.answers:type_name -> innkeeper.setup.v1.SetupAnswers
+	22, // 28: innkeeper.setup.v1.SaveSetupRequest.secrets:type_name -> innkeeper.setup.v1.SetupSecrets
+	3,  // 29: innkeeper.setup.v1.SaveSetupRequest.step:type_name -> innkeeper.setup.v1.SetupStep
+	27, // 30: innkeeper.setup.v1.SaveSetupResponse.setup:type_name -> innkeeper.setup.v1.Setup
+	8,  // 31: innkeeper.setup.v1.Check.result:type_name -> innkeeper.setup.v1.CheckResult
+	35, // 32: innkeeper.setup.v1.CheckEmailResponse.checks:type_name -> innkeeper.setup.v1.Check
+	27, // 33: innkeeper.setup.v1.FinishSetupResponse.setup:type_name -> innkeeper.setup.v1.Setup
+	39, // 34: innkeeper.setup.v1.FinishSetupResponse.items:type_name -> innkeeper.setup.v1.AppliedItem
+	9,  // 35: innkeeper.setup.v1.SetupService.GetSetupState:input_type -> innkeeper.setup.v1.GetSetupStateRequest
+	11, // 36: innkeeper.setup.v1.SetupService.BeginCreateFirstAdmin:input_type -> innkeeper.setup.v1.BeginCreateFirstAdminRequest
+	13, // 37: innkeeper.setup.v1.SetupService.FinishCreateFirstAdmin:input_type -> innkeeper.setup.v1.FinishCreateFirstAdminRequest
+	29, // 38: innkeeper.setup.v1.SetupService.GetInstallation:input_type -> innkeeper.setup.v1.GetInstallationRequest
+	31, // 39: innkeeper.setup.v1.SetupService.GetSetup:input_type -> innkeeper.setup.v1.GetSetupRequest
+	33, // 40: innkeeper.setup.v1.SetupService.SaveSetup:input_type -> innkeeper.setup.v1.SaveSetupRequest
+	36, // 41: innkeeper.setup.v1.SetupService.CheckEmail:input_type -> innkeeper.setup.v1.CheckEmailRequest
+	38, // 42: innkeeper.setup.v1.SetupService.FinishSetup:input_type -> innkeeper.setup.v1.FinishSetupRequest
+	10, // 43: innkeeper.setup.v1.SetupService.GetSetupState:output_type -> innkeeper.setup.v1.GetSetupStateResponse
+	12, // 44: innkeeper.setup.v1.SetupService.BeginCreateFirstAdmin:output_type -> innkeeper.setup.v1.BeginCreateFirstAdminResponse
+	14, // 45: innkeeper.setup.v1.SetupService.FinishCreateFirstAdmin:output_type -> innkeeper.setup.v1.FinishCreateFirstAdminResponse
+	30, // 46: innkeeper.setup.v1.SetupService.GetInstallation:output_type -> innkeeper.setup.v1.GetInstallationResponse
+	32, // 47: innkeeper.setup.v1.SetupService.GetSetup:output_type -> innkeeper.setup.v1.GetSetupResponse
+	34, // 48: innkeeper.setup.v1.SetupService.SaveSetup:output_type -> innkeeper.setup.v1.SaveSetupResponse
+	37, // 49: innkeeper.setup.v1.SetupService.CheckEmail:output_type -> innkeeper.setup.v1.CheckEmailResponse
+	40, // 50: innkeeper.setup.v1.SetupService.FinishSetup:output_type -> innkeeper.setup.v1.FinishSetupResponse
+	43, // [43:51] is the sub-list for method output_type
+	35, // [35:43] is the sub-list for method input_type
+	35, // [35:35] is the sub-list for extension type_name
+	35, // [35:35] is the sub-list for extension extendee
+	0,  // [0:35] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_setup_v1_setup_proto_init() }
@@ -404,18 +2842,20 @@ func file_innkeeper_setup_v1_setup_proto_init() {
 	if File_innkeeper_setup_v1_setup_proto != nil {
 		return
 	}
+	file_innkeeper_setup_v1_setup_proto_msgTypes[13].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_setup_v1_setup_proto_rawDesc), len(file_innkeeper_setup_v1_setup_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   6,
+			NumEnums:      9,
+			NumMessages:   32,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_innkeeper_setup_v1_setup_proto_goTypes,
 		DependencyIndexes: file_innkeeper_setup_v1_setup_proto_depIdxs,
+		EnumInfos:         file_innkeeper_setup_v1_setup_proto_enumTypes,
 		MessageInfos:      file_innkeeper_setup_v1_setup_proto_msgTypes,
 	}.Build()
 	File_innkeeper_setup_v1_setup_proto = out.File

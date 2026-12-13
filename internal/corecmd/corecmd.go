@@ -269,7 +269,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 		WebAssets:     assets,
 		Authenticator: svc,
 		Register: func(server *connect.Server) {
-			svc.Register(server)
+			svc.Register(server, nil)
 			audit.NewService(st, log).Register(server)
 			jobs.NewService(runner, log).Register(server)
 			nodeSvc.RegisterConsole(server)
