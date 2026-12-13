@@ -3,49 +3,72 @@
 import { createClient } from "@connectrpc/connect";
 import { useTransport } from "@connectrpc/connect-query";
 import { AuthService, type User } from "@innkeeper/api";
+import { Menu, MenuItem, MenuLabel, MenuSeparator } from "@innkeeper/ui";
 import { useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
-import { LogOut } from "lucide-react";
-import { useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
+import { ChevronDown, LogOut, UserRound } from "lucide-react";
 
-/** The signed-in user's name and a sign-out button. */
+/** Up to two initials, such as "AM" for "Alex Martin". */
+export function initials(name: string, email: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  const first = words[0]?.[0] ?? email[0] ?? "?";
+  const last = words.length > 1 ? (words.at(-1)?.[0] ?? "") : "";
+  return (first + last).toUpperCase();
+}
+
+/**
+ * The signed-in user's menu: their name, Your account and Sign out. On a
+ * phone only the initials show.
+ */
 export function UserMenu({ user }: { user: User }) {
   const transport = useTransport();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const [busy, setBusy] = useState(false);
 
   async function signOut() {
-    setBusy(true);
     try {
       await createClient(AuthService, transport).signOut({});
     } finally {
       // Forget everything cached for this user, even if the call failed.
       queryClient.removeQueries();
-      setBusy(false);
       await navigate({ to: "/sign-in" });
     }
   }
 
   return (
-    <div className="flex items-center gap-3">
-      <Link
-        to="/console/account"
-        title="Your account"
-        className="hidden rounded-md px-1 text-end text-sm leading-tight hover:bg-canvas sm:block"
+    <Menu
+      align="end"
+      trigger={
+        <button
+          type="button"
+          className="flex items-center gap-2 rounded-full p-0.5 text-sm font-medium hover:bg-canvas focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:pe-2"
+        >
+          <span
+            aria-hidden
+            className="grid size-8 place-items-center rounded-full bg-primary text-xs font-semibold text-on-primary"
+          >
+            {initials(user.name, user.email)}
+          </span>
+          <span className="sr-only">Account: </span>
+          <span className="sr-only sm:not-sr-only">{user.name}</span>
+          <ChevronDown aria-hidden size={14} className="hidden text-fg-muted sm:block" />
+        </button>
+      }
+    >
+      <MenuLabel>
+        <span className="block text-sm text-fg">{user.name}</span>
+        {user.email}
+      </MenuLabel>
+      <MenuSeparator />
+      <MenuItem
+        icon={<UserRound size={16} />}
+        onSelect={() => navigate({ to: "/console/account" })}
       >
-        <span className="block font-medium">{user.name}</span>
-        <span className="block text-xs text-fg-muted">{user.email}</span>
-      </Link>
-      <button
-        type="button"
-        onClick={signOut}
-        disabled={busy}
-        className="inline-flex items-center gap-1.5 rounded-md border border-line px-2.5 py-1.5 text-sm font-medium text-fg-muted hover:bg-canvas hover:text-fg focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-60"
-      >
-        <LogOut aria-hidden size={16} />
+        Your account
+      </MenuItem>
+      <MenuItem icon={<LogOut size={16} />} onSelect={signOut}>
         Sign out
-      </button>
-    </div>
+      </MenuItem>
+    </Menu>
   );
 }

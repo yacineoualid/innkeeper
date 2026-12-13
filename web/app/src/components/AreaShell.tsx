@@ -34,7 +34,7 @@ export function AreaShell({
           <Link to="/" className="shrink-0 rounded-md">
             <Logo />
           </Link>
-          <span className="rounded-full bg-canvas px-2.5 py-0.5 text-xs font-medium text-fg-muted">
+          <span className="hidden rounded-full bg-canvas px-2.5 py-0.5 text-xs font-medium text-fg-muted min-[24rem]:inline">
             {area}
           </span>
           <div className="ms-auto flex items-center gap-3">
