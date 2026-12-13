@@ -1,0 +1,121 @@
+// SPDX-License-Identifier: Apache-2.0
+
+import * as RadixMenu from "@radix-ui/react-dropdown-menu";
+import { Check } from "lucide-react";
+import type { ReactNode } from "react";
+import { cx } from "./cx.ts";
+
+const item =
+  "flex cursor-default select-none items-center gap-2 rounded-md px-2.5 py-1.5 text-sm outline-none data-[disabled]:opacity-60 data-[highlighted]:bg-canvas";
+
+/**
+ * A menu that opens from a button. Radix handles the arrow keys, typing to
+ * jump to an item, Escape and focus. The trigger must be a button; it also
+ * names the menu, as the WAI-ARIA menu button pattern says.
+ */
+export function Menu({
+  trigger,
+  align = "start",
+  children,
+}: {
+  trigger: ReactNode;
+  align?: "start" | "end";
+  children: ReactNode;
+}) {
+  return (
+    <RadixMenu.Root>
+      <RadixMenu.Trigger asChild>{trigger}</RadixMenu.Trigger>
+      <RadixMenu.Portal>
+        <RadixMenu.Content
+          align={align}
+          sideOffset={6}
+          className="z-50 min-w-56 rounded-lg border border-line bg-raised p-1 text-fg shadow-lg"
+        >
+          {children}
+        </RadixMenu.Content>
+      </RadixMenu.Portal>
+    </RadixMenu.Root>
+  );
+}
+
+/** An action in a menu. A danger item is for destructive actions. */
+export function MenuItem({
+  icon,
+  danger,
+  disabled,
+  onSelect,
+  children,
+}: {
+  icon?: ReactNode;
+  danger?: boolean;
+  disabled?: boolean;
+  onSelect?: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <RadixMenu.Item
+      disabled={disabled}
+      onSelect={onSelect}
+      className={cx(item, danger && "text-danger-fg")}
+    >
+      {icon && (
+        <span aria-hidden className="text-fg-muted">
+          {icon}
+        </span>
+      )}
+      {children}
+    </RadixMenu.Item>
+  );
+}
+
+/** A heading inside a menu. */
+export function MenuLabel({ children }: { children: ReactNode }) {
+  return (
+    <RadixMenu.Label className="px-2.5 pt-1.5 pb-1 text-xs font-medium text-fg-muted">
+      {children}
+    </RadixMenu.Label>
+  );
+}
+
+export function MenuSeparator() {
+  return <RadixMenu.Separator className="my-1 h-px bg-line" />;
+}
+
+/** A set of menu items of which one is chosen, such as the current service. */
+export function MenuRadioGroup<T extends string>({
+  value,
+  onChange,
+  children,
+}: {
+  value: T;
+  onChange: (value: T) => void;
+  children: ReactNode;
+}) {
+  return (
+    <RadixMenu.RadioGroup value={value} onValueChange={(v) => onChange(v as T)}>
+      {children}
+    </RadixMenu.RadioGroup>
+  );
+}
+
+export function MenuRadioItem({
+  value,
+  hint,
+  children,
+}: {
+  value: string;
+  hint?: string;
+  children: ReactNode;
+}) {
+  return (
+    <RadixMenu.RadioItem value={value} className={cx(item, "ps-8 relative")}>
+      <RadixMenu.ItemIndicator className="absolute start-2.5">
+        <Check aria-hidden size={14} />
+      </RadixMenu.ItemIndicator>
+      <span className="flex flex-col">
+        <span>{children}</span>
+        {hint && <span className="text-xs text-fg-muted">{hint}</span>}
+      </span>
+    </RadixMenu.RadioItem>
+  );
+}

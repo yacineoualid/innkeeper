@@ -3,6 +3,11 @@ packages:
   - packages/*
 engineStrict: true
 
+# No dependency runs install scripts. esbuild (for Storybook) gets its binary
+# from its platform package, so its script is not needed.
+allowBuilds:
+  esbuild: false
+
 # pnpm skips versions published less than a day ago (supply-chain protection).
 # These exact versions were newer than that when they were pinned.
 minimumReleaseAgeExclude:

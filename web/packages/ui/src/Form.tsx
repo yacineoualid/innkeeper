@@ -1,0 +1,322 @@
+// SPDX-License-Identifier: Apache-2.0
+
+import { type ComponentProps, type ReactNode, useId } from "react";
+import { cx } from "./cx.ts";
+
+const control =
+  "rounded-md border border-line-strong bg-surface px-3 py-2 text-fg outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-60 aria-invalid:border-danger";
+
+/** The ids of a control's hint and error, for aria-describedby. */
+function describedBy(id: string, hint?: string, error?: string): string | undefined {
+  const ids = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean);
+  return ids.length ? ids.join(" ") : undefined;
+}
+
+/** The hint and error lines under a control. */
+function Help({ id, hint, error }: { id: string; hint?: string; error?: string }) {
+  return (
+    <>
+      {hint && (
+        <p id={`${id}-hint`} className="text-xs text-fg-muted">
+          {hint}
+        </p>
+      )}
+      {error && (
+        <p id={`${id}-error`} className="text-xs font-medium text-danger-fg">
+          {error}
+        </p>
+      )}
+    </>
+  );
+}
+
+/** A labelled text input, with an optional hint and error. */
+export function Field({
+  label,
+  hint,
+  error,
+  className,
+  ...input
+}: { label: string; hint?: string; error?: string } & ComponentProps<"input">) {
+  const id = useId();
+  return (
+    <div className={cx("flex flex-col gap-1.5", className)}>
+      <label htmlFor={id} className="text-sm font-medium">
+        {label}
+      </label>
+      <input
+        id={id}
+        aria-describedby={describedBy(id, hint, error)}
+        aria-invalid={error ? true : undefined}
+        className={control}
+        {...input}
+      />
+      <Help id={id} hint={hint} error={error} />
+    </div>
+  );
+}
+
+/** A labelled text area. */
+export function TextArea({
+  label,
+  hint,
+  error,
+  ...area
+}: { label: string; hint?: string; error?: string } & ComponentProps<"textarea">) {
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="text-sm font-medium">
+        {label}
+      </label>
+      <textarea
+        id={id}
+        aria-describedby={describedBy(id, hint, error)}
+        aria-invalid={error ? true : undefined}
+        className={control}
+        {...area}
+      />
+      <Help id={id} hint={hint} error={error} />
+    </div>
+  );
+}
+
+/** A labelled drop-down list. */
+export function SelectField({
+  label,
+  hint,
+  error,
+  children,
+  ...select
+}: {
+  label: string;
+  hint?: string;
+  error?: string;
+  children: ReactNode;
+} & ComponentProps<"select">) {
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="text-sm font-medium">
+        {label}
+      </label>
+      <select
+        id={id}
+        aria-describedby={describedBy(id, hint, error)}
+        aria-invalid={error ? true : undefined}
+        className={control}
+        {...select}
+      >
+        {children}
+      </select>
+      <Help id={id} hint={hint} error={error} />
+    </div>
+  );
+}
+
+/** A labelled checkbox, with an optional line of help under the label. */
+export function Checkbox({
+  label,
+  hint,
+  aside,
+  ...input
+}: {
+  label: string;
+  hint?: string;
+  /** Shown at the end of the line, such as a price. */
+  aside?: ReactNode;
+} & Omit<ComponentProps<"input">, "type">) {
+  const id = useId();
+  return (
+    <div className="flex items-start gap-2">
+      <input
+        id={id}
+        type="checkbox"
+        aria-describedby={hint ? `${id}-hint` : undefined}
+        className="mt-0.5 size-4 shrink-0 accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-60"
+        {...input}
+      />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <label htmlFor={id} className="text-sm">
+          {label}
+        </label>
+        {hint && (
+          <p id={`${id}-hint`} className="text-xs text-fg-muted">
+            {hint}
+          </p>
+        )}
+      </div>
+      {aside && <div className="shrink-0 text-sm">{aside}</div>}
+    </div>
+  );
+}
+
+export interface Choice<T> {
+  value: T;
+  label: string;
+  hint?: string;
+  /** Shown at the end of the choice, such as a price or a badge. */
+  aside?: ReactNode;
+  disabled?: boolean;
+}
+
+/**
+ * A group of radio buttons drawn as cards, with a legend; each choice can have
+ * a line of help. The arrow keys move between choices, as with any radios.
+ */
+export function ChoiceGroup<T extends string | number>({
+  legend,
+  name,
+  choices,
+  value,
+  onChange,
+  layout = "stack",
+}: {
+  legend: string;
+  name: string;
+  choices: Choice<T>[];
+  value: T;
+  onChange: (value: T) => void;
+  /** "grid" puts the choices side by side on wider screens. */
+  layout?: "stack" | "grid";
+}) {
+  const id = useId();
+  return (
+    <fieldset>
+      <legend className="mb-2 text-sm font-medium">{legend}</legend>
+      <div
+        className={cx(
+          "grid gap-2",
+          layout === "grid" && "sm:grid-cols-[repeat(auto-fit,minmax(12rem,1fr))]",
+        )}
+      >
+        {choices.map((c) => {
+          const inputId = `${id}-${c.value}`;
+          return (
+            <label
+              key={c.value}
+              htmlFor={inputId}
+              className="flex cursor-pointer items-start gap-3 rounded-md border border-line-strong bg-surface px-3 py-2.5 has-[:checked]:border-primary has-[:checked]:ring-1 has-[:checked]:ring-primary has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-focus"
+            >
+              <input
+                id={inputId}
+                type="radio"
+                name={`${id}-${name}`}
+                checked={value === c.value}
+                disabled={c.disabled}
+                onChange={() => onChange(c.value)}
+                aria-labelledby={`${inputId}-label`}
+                aria-describedby={c.hint ? `${inputId}-hint` : undefined}
+                className="mt-1 size-4 shrink-0 accent-primary outline-none"
+              />
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span id={`${inputId}-label`} className="text-sm font-medium">
+                  {c.label}
+                </span>
+                {c.hint && (
+                  <span id={`${inputId}-hint`} className="text-xs text-fg-muted">
+                    {c.hint}
+                  </span>
+                )}
+              </span>
+              {c.aside && <span className="shrink-0 text-sm">{c.aside}</span>}
+            </label>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
+/**
+ * A small group of radio buttons drawn as joined buttons, for switching
+ * between a few options such as monthly or yearly billing.
+ */
+export function SegmentedControl<T extends string>({
+  legend,
+  hideLegend,
+  name,
+  options,
+  value,
+  onChange,
+}: {
+  legend: string;
+  /** Keeps the legend for screen readers only, when the context shows it. */
+  hideLegend?: boolean;
+  name: string;
+  options: { value: T; label: string; aside?: ReactNode }[];
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  const id = useId();
+  return (
+    <fieldset className="flex flex-col gap-1.5">
+      <legend className={hideLegend ? "sr-only" : "mb-1.5 text-sm font-medium"}>{legend}</legend>
+      <div className="inline-flex w-fit flex-wrap gap-0.5 rounded-lg border border-line-strong bg-surface p-0.5">
+        {options.map((o) => (
+          <label
+            key={o.value}
+            className="flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium text-fg-muted hover:text-fg has-[:checked]:bg-primary has-[:checked]:text-on-primary has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-focus has-[:focus-visible]:ring-offset-1"
+          >
+            <input
+              type="radio"
+              name={`${id}-${name}`}
+              value={o.value}
+              checked={value === o.value}
+              onChange={() => onChange(o.value)}
+              className="sr-only"
+            />
+            {o.label}
+            {o.aside}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+/** An on/off switch with a visible label, for settings that apply at once. */
+export function Switch({
+  label,
+  hint,
+  checked,
+  onChange,
+  disabled,
+}: {
+  label: string;
+  hint?: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  disabled?: boolean;
+}) {
+  const id = useId();
+  return (
+    <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-col">
+        <span id={`${id}-label`} className="text-sm font-medium">
+          {label}
+        </span>
+        {hint && (
+          <span id={`${id}-hint`} className="text-xs text-fg-muted">
+            {hint}
+          </span>
+        )}
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-labelledby={`${id}-label`}
+        aria-describedby={hint ? `${id}-hint` : undefined}
+        disabled={disabled}
+        onClick={() => onChange(!checked)}
+        className="group relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border border-line-strong bg-canvas transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-60 aria-checked:border-primary aria-checked:bg-primary"
+      >
+        <span
+          aria-hidden
+          className="ms-0.5 size-4.5 rounded-full bg-fg-muted shadow-xs transition-transform motion-reduce:transition-none group-aria-checked:translate-x-5 rtl:group-aria-checked:-translate-x-5 group-aria-checked:bg-on-primary"
+        />
+      </button>
+    </div>
+  );
+}

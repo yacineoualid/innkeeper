@@ -1,0 +1,14 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+@import "tailwindcss";
+@import "@innkeeper/tokens/tokens.css";
+@import "@innkeeper/tokens/theme.css";
+@import "@fontsource-variable/dm-sans";
+@source "../src";
+
+html,
+body {
+  background-color: var(--ik-canvas);
+  color: var(--ik-fg);
+  font-family: var(--ik-font-sans);
+  -webkit-font-smoothing: antialiased;
+}
