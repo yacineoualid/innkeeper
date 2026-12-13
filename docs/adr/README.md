@@ -17,6 +17,7 @@ Each significant technical choice is recorded here as a short ADR, so the reason
 | [0011](0011-jobs-and-events.md) | Durable jobs and transactional events | Accepted |
 | [0012](0012-node-enrollment-and-agent-stream.md) | Node enrollment, the internal CA and the agent stream | Accepted |
 | [0013](0013-desired-state-sync-and-hosting-accounts.md) | Desired-state sync and hosting accounts | Proposed |
+| [0014](0014-installer-setup-wizard-and-profiles.md) | Installer, setup wizard and setup profiles | Proposed |
 
 ## Process
 
