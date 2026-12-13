@@ -27,13 +27,14 @@ Innkeeper is an open-source web hosting platform that combines what WHM, cPanel 
 | [Feature parity matrix](docs/03-feature-parity-matrix.md) | Each inventory group mapped to an Innkeeper module and roadmap phase |
 | [Architecture decisions](docs/adr/README.md) | The technical choices and why they were made |
 | [Status](docs/STATUS.md) | What is done and what comes next |
-| [Installation](docs/admin/installation.md) | The installer: checks, the main server, secondary servers, answers in a file and upgrades |
+| [Installation](docs/admin/installation.md) | The installer: getting and checking it, the main server, secondary servers, answers in a file and upgrades |
 | [Setup and Settings](docs/admin/setup-and-settings.md) | The setup questions, profiles, the Settings page and the email health checks |
 | [First administrator](docs/admin/first-administrator.md) | Creating the first administrator and signing in with a passkey |
 | [Staff and roles](docs/admin/staff-and-roles.md) | Inviting staff, roles, passkeys and sessions, account recovery and the audit log |
 | [Background jobs](docs/admin/background-jobs.md) | Housekeeping, and seeing, retrying and cancelling background jobs |
 | [Servers](docs/admin/servers.md) | Adding servers with join tokens, their status, removing them, and backing up the key file |
 | [Hosting accounts](docs/admin/hosting-accounts.md) | Creating Linux users with CPU, memory and process limits, changing and removing them, and what each state means |
+| [Releases](docs/releases.md) | Versions, how a release is made, what it contains, and how to check its signature or rebuild it |
 | [Threat notes](docs/security/) | Threats and mitigations for sensitive areas, such as identity |
 | [Contributing](CONTRIBUTING.md) | Building from source, reporting issues, conventions |
 | [Brand kit](brand/README.md) | Logo files, colours, typography and usage rules |

@@ -24,7 +24,7 @@ It is listed for the external security audit.
 | Bad or hostile input is stored and later used in configuration | Every field is checked and tidied: host names, addresses, URLs, email addresses, country and currency codes, lengths, and no control characters. Secrets are at most 4096 characters, without control characters | `TestClean`, `TestCleanRefuses`, `TestCleanSecret` |
 | The unattended file smuggles in secrets or unexpected values | The file is at most 64 KiB, one document, parsed strictly: unknown or repeated fields, aliases and the `done` list are refused. Secret field names are refused with a pointer to the secret files | `TestParseFile`, `TestParseFileRefuses`, `TestExampleFile` |
 | The email checks are used to probe the network or tie up the server | They need `settings.manage`, dial only the mail servers of gmail.com and reverse-DNS names of the installation's own addresses, time out after 20 seconds, and run one at a time | `TestEmailChecks` |
-| Tampered packages are installed | Downloads use HTTPS only (TLS 1.2 or later). Packages are checked against the release's `SHA256SUMS` before anything is installed | Checked on the test servers |
+| Tampered packages are installed | Downloads use HTTPS only (TLS 1.2 or later). Packages are checked against the release's `SHA256SUMS`, and `SHA256SUMS` against its signature when cosign is installed, before anything is installed. See the [releases threat note](threat-note-releases.md) | `TestPackageChecks` |
 | The join token leaks on the server | The installer passes it to `innkeeperd join` through a pipe, never as an argument, and never logs it. The main server's own token is made and used at once, over loopback | Checked in a container with a stand-in for systemd |
 | Secrets or the certificate key are left readable | The answers and secret files are copied for the `innkeeper` user into a 0750 directory (files 0640, group `innkeeper`), removed on exit. `core.env` and the TLS key are 0640, group `innkeeper`; the install log is 0600 | Checked in a container with a stand-in for systemd |
 | The installer's test hook points it at other files | `INNKEEPER_INSTALL_TEST_ROOT` is honoured only with `--check`, which changes nothing | `TestChecks` |
@@ -32,8 +32,8 @@ It is listed for the external security audit.
 
 ## Known gaps (accepted for now)
 
-- `SHA256SUMS` comes from the same release as the packages, so it guards against corrupted downloads, not against a compromised release. Signed releases come later.
-- The installer itself is fetched by hand and run as root. People should read it first; until the project domain exists it is published as a release asset.
+- Without cosign on the server, `SHA256SUMS` comes from the same release as the packages, so it guards against corrupted downloads, not against a compromised release. See the [releases threat note](threat-note-releases.md).
+- The installer itself is fetched by hand and run as root. People should read it or check its signature first; until the project domain exists it is published as a release asset.
 - The installer opens the agent port (8444) to everyone when firewalld or ufw is on. The listener needs a client certificate or a join token, and enrolment is rate limited ([servers threat note](threat-note-nodes.md)).
 - The answers are stored as plain JSON in the database. They hold business details, which are personal data: database backups must be protected like the database.
 - The key-encryption key is a plain file on the control plane; see the [servers threat note](threat-note-nodes.md).

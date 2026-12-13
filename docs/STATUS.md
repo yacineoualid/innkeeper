@@ -65,6 +65,13 @@ Last updated: 2026-12-13.
   - `packaging/install/install.sh`: preflight checks (`--check`), PostgreSQL with peer authentication, packages from `--from` or the release with `SHA256SUMS`, TLS settings, firewall ports, the local agent joined over loopback, `--config`, the setup link; `--join` for secondary servers; reruns upgrade. Go tests run its checks against fake system files; CI runs shellcheck.
   - Checked end to end in a container with a stand-in for systemd: the installer with `--config` and both secrets, a rerun, a `--join` to another control plane, then in Chromium the first administrator, the review, a changed step, the email checks, finish, Settings and the Overview.
   - Admin guides: `docs/admin/installation.md`, `docs/admin/setup-and-settings.md`; threat note: `docs/security/threat-note-setup.md`.
+- Releases (ADR-0015, proposed):
+  - `.github/workflows/release.yml` runs on a `v*` tag: prepare (the tag must be a semantic version on `main`; release notes and SBOM), the whole of CI with the tag's version (its package jobs build the packages), then sign and publish. Only the last job can write or get an OIDC token, and it runs no npm or project code. A manual run is a dry run that keeps the files as an artefact.
+  - A release holds the eight packages, `install.sh`, `setup.example.yaml`, an SPDX SBOM from syft, `SHA256SUMS` and, while the repository is public, `SHA256SUMS.sigstore.json` from cosign's keyless signing. The workflow checks the signature before publishing.
+  - `packaging/release/notes.sh` writes the release notes from Conventional Commits; `assemble.sh` gathers the files and writes `SHA256SUMS`. `make release-files` does the same locally; `make tools-sbom` and `make tools-sign` install the pinned syft and cosign.
+  - Builds are reproducible: `SOURCE_DATE_EPOCH` and the build time come from the last commit. Two builds of the same commit gave packages with identical checksums.
+  - The installer checks the signature of `SHA256SUMS` when cosign 3 or later is installed (exactly the tag with `--version`), and checks `--from` folders against their `SHA256SUMS`. Checked with Go tests and with the installer in a container: a bad signature stops it before anything is installed, and an upgrade from `make release-files` output works.
+  - Guide: `docs/releases.md`; threat note: `docs/security/threat-note-releases.md`; the installation guide shows how to check a download.
 
 ## Next (P0)
 
@@ -75,7 +82,7 @@ Last updated: 2026-12-13.
    - race-free static file serving.
 
    The account isolation spike also checks the hosting-account reconciler on both systems: the slice drop-ins, whether `daemon-reload` applies new limits to processes already running, and `useradd` with SELinux labels on AlmaLinux.
-2. **Release workflow**: on a version tag, build the packages, `SHA256SUMS` and `install.sh` and publish them as a GitHub release, so the installer can download them. Until then, use `--from` with packages from `make package`.
+2. **First pre-release**: once ADR-0015 is accepted, a dry run of the Release workflow from the Actions page, then the owner tags `v0.1.0-rc.1` ([releases guide](releases.md)). While the repository is private, the release is unsigned and is installed with `gh release download` and `--from`. It also gives the test servers their packages.
 3. **Design system**: core components and prototypes of the Customer panel home and checkout.
 
 P0 exit: on fresh Ubuntu 24.04 and AlmaLinux 9 servers, install, finish the wizard, sign in with a passkey and create a resource-limited Linux user from the UI. Each part works in a container with a stand-in for systemd; what is left is the check on real servers.
@@ -85,6 +92,7 @@ P0 exit: on fresh Ubuntu 24.04 and AlmaLinux 9 servers, install, finish the wiza
 - govulncheck v1.10.0 cannot type-check Go 1.27 source, so `make vuln` and CI scan the built binaries instead (less precise: it reports every vulnerable module, used or not). Switch back to source mode when a newer govulncheck supports Go 1.27.
 - The systemd units are written but not yet tested on a real server (this needs the test VMs below). This includes `innkeeperd join` starting the agent service.
 - The installer has run only in a container with a stand-in for systemd, on Ubuntu 24.04. Its AlmaLinux path (the `postgresql:16` module stream, `postgresql-setup`, firewalld) and its download path (no release exists yet) are checked on the test servers.
+- The release workflow has not run yet. Its first tag checks the call of `ci.yml` and `gh run download`; signing waits until the repository is public. There is no SLSA provenance yet, and reproducibility has been checked on one machine only (ADR-0015).
 - Setup answers:
   - Most are stored and shown but not yet acted on: the panel domain, nameservers, backups, business details and AI wait for later milestones, as the finish page says.
   - The profile cannot change after setup; a guided migration comes later.
@@ -114,3 +122,5 @@ P0 exit: on fresh Ubuntu 24.04 and AlmaLinux 9 servers, install, finish the wiza
 - How a fresh server without its own host name gets one for passkeys (ADR-0009, open question: own host name, sslip.io fallback, or TOTP for the first sign-in). The edge spike will show how well the sslip.io fallback works.
 - Project domain and the contact address for security reports (see `SECURITY.md`): the owner will give them later.
 - Order the two test servers (see Next, item 1).
+- Accept ADR-0015 (releases, signatures and the supply chain).
+- When to make the repository public: until then, releases are unsigned and the installer cannot download them (ADR-0015). Before the first public release, turn on a tag ruleset for `v*`, immutable releases and read-only workflow permissions ([releases guide](releases.md#settings-to-turn-on-before-the-first-public-release)).

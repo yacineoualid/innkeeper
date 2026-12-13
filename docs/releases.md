@@ -1,0 +1,147 @@
+# Releases
+
+How a release of Innkeeper is made and checked. The decisions behind it are in [ADR-0015](adr/0015-releases-and-supply-chain.md). To install a release, see the [installation guide](admin/installation.md).
+
+## Versions
+
+- Versions follow [Semantic Versioning](https://semver.org/). A release is a tag on a commit of `main`: `v0.1.0`, or `v0.2.0-rc.1` for a pre-release.
+- Before 1.0, a minor version (`v0.2.0`) may change anything. The release notes say what changed.
+- A pre-release (a tag with `-rc.N` or `-beta.N`) is marked as such on GitHub. The installer's default, the latest release, skips it; install it with `--version v0.2.0-rc.1`.
+- Only the owner pushes release tags. Claude prepares a release and suggests the tag, and never pushes one without the owner's go-ahead.
+
+## Release notes come from commit messages
+
+The release notes list the commits since the previous release, grouped by their [Conventional Commits](https://www.conventionalcommits.org/) type:
+
+| Commit | Section |
+|---|---|
+| `feat!: …`, or `BREAKING CHANGE:` in the body | Breaking changes |
+| `feat: …` | Features |
+| `fix: …` | Fixes |
+| `perf: …` | Performance |
+| `docs: …` | Documentation |
+| anything else | Other changes |
+
+A stable release counts from the previous stable release, so `v0.2.0` covers everything since `v0.1.0`, its release candidates included. A pre-release counts from the previous tag of any kind.
+
+So write each commit subject for the reader of the release notes. To see the notes for the next release before tagging:
+
+```bash
+packaging/release/notes.sh v0.2.0 HEAD
+```
+
+## Settings to turn on before the first public release
+
+In the repository's settings on GitHub:
+
+1. **A tag ruleset** for `v*`: restrict creating, updating and deleting matching tags, with only the owner allowed to bypass. Nobody else can then publish a release or move a tag.
+2. **Immutable releases**: once published, a release's files and its tag cannot change.
+3. **Read-only workflow permissions by default** (Actions, General, Workflow permissions). The release workflow asks for write access only in the job that publishes.
+
+## Make a release
+
+1. Check that `main` is green and that `docs/STATUS.md` says what this release contains.
+2. Optionally, do a dry run. On the Actions page, open **Release**, choose **Run workflow** on `main`, and wait for it. The `release-dry-run` artefact holds every file and the release notes, but nothing is signed or published.
+3. Tag the commit and push the tag:
+
+   ```bash
+   git switch main && git pull --ff-only
+   ```
+
+   ```bash
+   git tag -s v0.1.0 -m "Innkeeper 0.1.0"
+   ```
+
+   ```bash
+   git push origin v0.1.0
+   ```
+
+   `-s` signs the tag with the GPG or SSH key that GitHub knows for your account. Use `-a` if you have none.
+4. The **Release** workflow starts. It takes about as long as CI. The release then appears on the Releases page, with its notes.
+
+## What the workflow does
+
+| Job | What it does |
+|---|---|
+| **Prepare** | Checks that the tag is a version on `main`, and writes the release notes and the SBOM. |
+| **CI** | Runs every CI check on the tagged commit and builds the deb and rpm packages, for amd64 and arm64, with the tag's version. |
+| **Sign and publish** | Gathers the files, writes `SHA256SUMS`, signs it with Sigstore, checks the signature and creates the release. This is the only job that can write to the repository. |
+
+A release contains:
+
+| File | What |
+|---|---|
+| `innkeeper_<version>_<arch>.deb`, `innkeeper-agent_<version>_<arch>.deb` and the rpm equivalents | The packages for amd64 (x86_64) and arm64 (aarch64) |
+| `install.sh` | The installer |
+| `setup.example.yaml` | Every setup answer, for `install.sh --config` |
+| `innkeeper-<version>.spdx.json` | The SBOM: every Go module and npm package the source uses, build-only ones included |
+| `SHA256SUMS` | The SHA-256 of every file above |
+| `SHA256SUMS.sigstore.json` | The signature of `SHA256SUMS`, with its certificate and transparency log proof |
+
+The packages carry the version from the tag. A pre-release version is written with `~` in package names (`0.2.0~rc.1`), so that the package managers sort it before `0.2.0`.
+
+`make release-files` builds the same files, without the signature, into `dist/release/`. It needs `make tools-pkg tools-sbom web-deps` first.
+
+## Check a release
+
+With [cosign](https://docs.sigstore.dev/) 3 or later, in a folder with the release's files:
+
+```bash
+cosign verify-blob SHA256SUMS --bundle SHA256SUMS.sigstore.json \
+  --certificate-identity https://github.com/yacineoualid/innkeeper/.github/workflows/release.yml@refs/tags/v0.1.0 \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+```bash
+sha256sum --ignore-missing -c SHA256SUMS
+```
+
+The first command proves that this repository's release workflow signed `SHA256SUMS` for the tag `v0.1.0`. The second checks every file you downloaded against it.
+
+### Rebuild it yourself
+
+Builds are reproducible: their times come from the commit, not the clock. On Linux, with Node.js 22 and Corepack, the packages built from a tag should have the same SHA-256 as the release's:
+
+```bash
+git switch --detach v0.1.0
+```
+
+```bash
+make tools-pkg web-deps
+```
+
+```bash
+make package ARCH=amd64 VERSION=0.1.0
+```
+
+```bash
+sha256sum dist/*.deb dist/*.rpm
+```
+
+Use the version without the `v`. If the checksums differ from the release's `SHA256SUMS`, please open an issue: either the build is not as reproducible as it should be, or the release was not built from that tag.
+
+## If the workflow fails
+
+- **Before the publish job**, nothing was published. Fix the problem on `main`, then delete the tag and push it again on the fixed commit:
+
+  ```bash
+  git push --delete origin v0.1.0
+  ```
+
+  ```bash
+  git tag -d v0.1.0
+  ```
+
+- **In the publish job**, Sigstore or GitHub may have been unavailable. Re-run the failed jobs from the run's page. If a draft release was left behind, delete it first on the Releases page.
+- **Never reuse a version that was published.** Make a new patch release instead.
+
+## While the repository is private
+
+- **The workflow does not sign the release.** A signature would publish the repository's name, the tag and the commit in Sigstore's public log. The release notes say that the release is unsigned. The first release after the repository is made public should be a pre-release, to try the signing step.
+- **The installer cannot download private releases.** Download the release with the GitHub CLI and use the installer's `--from` (see the [installation guide](admin/installation.md#get-the-installer)).
+
+## Later
+
+- SLSA provenance attestations for each package.
+- Signed apt and dnf repositories, and the `get.<domain>` address, once the project has a domain.
+- Release channels: nightly builds from `main`, and long-term support branches from 1.0.

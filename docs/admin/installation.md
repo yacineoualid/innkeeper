@@ -14,9 +14,29 @@ Innkeeper is in milestone P0: install it on test servers, not for real use yet.
 
 ## Get the installer
 
-The installer is `packaging/install/install.sh` in the source code. It will be published with each release. Read it before you run it as root.
+Each [release](https://github.com/yacineoualid/innkeeper/releases) has the packages, the installer `install.sh` and `SHA256SUMS`. [Releases](../releases.md) explains how they are made.
 
-Until the first release, build the packages yourself (see [CONTRIBUTING.md](../../CONTRIBUTING.md)) and copy them to the server with the script:
+**Once the repository is public**, download the installer on the server:
+
+```bash
+curl -fsSLO https://github.com/yacineoualid/innkeeper/releases/latest/download/install.sh
+```
+
+The installer then downloads the packages from the latest release. `--version v0.1.0` picks another release, pre-releases included.
+
+**While the repository is private**, only its members can download releases, so the installer cannot. Download the release with the [GitHub CLI](https://cli.github.com/) on a computer where you are signed in, and copy it to the server:
+
+```bash
+gh release download v0.1.0 --repo yacineoualid/innkeeper --dir innkeeper-v0.1.0
+```
+
+```bash
+scp -r innkeeper-v0.1.0 root@your-server:/root/
+```
+
+On the server, run the commands below in `/root/innkeeper-v0.1.0`, and add `--from /root/innkeeper-v0.1.0` to them.
+
+**To try changes before a release**, build the packages yourself (see [CONTRIBUTING.md](../../CONTRIBUTING.md)) and copy them with the script:
 
 ```bash
 make package
@@ -26,7 +46,27 @@ make package
 scp dist/*.deb dist/*.rpm packaging/install/install.sh root@your-server:/root/innkeeper/
 ```
 
-Then add `--from /root/innkeeper` to the commands below. Without `--from`, the installer downloads the packages from the latest GitHub release and checks them against the release's `SHA256SUMS`; `--version v0.1.0` picks a release.
+Then add `--from /root/innkeeper` to the commands below. Read the script before you run it as root.
+
+### How the download is checked
+
+- The installer checks every package it downloads against the release's `SHA256SUMS`. With `--from`, it does the same when the folder has a `SHA256SUMS`, as a downloaded release does.
+- When [cosign](https://docs.sigstore.dev/) 3 or later is installed on the server, it also checks the signature of `SHA256SUMS`. The signature must come from this repository's release workflow: at the tag given with `--version`, or at any release tag. If the signature is missing or wrong, nothing is installed.
+- Without cosign, the checksums show that the packages are complete, but not who built them. Ubuntu and AlmaLinux do not package cosign.
+
+The installer cannot check itself: a changed script would skip its own check. To check `install.sh` before you run it, download the release's `SHA256SUMS` and `SHA256SUMS.sigstore.json` next to it, then run:
+
+```bash
+cosign verify-blob SHA256SUMS --bundle SHA256SUMS.sigstore.json \
+  --certificate-identity https://github.com/yacineoualid/innkeeper/.github/workflows/release.yml@refs/tags/v0.1.0 \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+```bash
+sha256sum --ignore-missing -c SHA256SUMS
+```
+
+Use the release's tag instead of `v0.1.0`. Releases published while the repository was private are not signed: check them with `sha256sum` alone.
 
 ## Check the server first
 
@@ -134,7 +174,9 @@ A server that already joined another installation is refused. Remove it there fi
 
 ## Upgrade
 
-Run the installer again with the same options. It upgrades the packages and keeps the data, the settings and the join. On a secondary server, it upgrades only the agent.
+Get the new release's installer, then run it again with the same options: first on the main server, then on the other servers. It upgrades the packages and keeps the data, the settings and the join. On a secondary server, it upgrades only the agent.
+
+Without `--version` or `--from`, it installs the latest release.
 
 ## Files
 
@@ -153,7 +195,10 @@ Run the installer again with the same options. It upgrades the packages and keep
 | "FAIL … is not supported" | Use Ubuntu 24.04 or AlmaLinux 9, or add `--unsupported-os` to try anyway. |
 | "Port 8443 is in use by …" | Stop that program, or choose another port in `--public-url`. |
 | "Failed: …" followed by log lines | A command failed; the end of `/var/log/innkeeper-install.log` says why. Fix it and run the installer again. |
-| "the downloaded packages do not match the release's SHA256SUMS" | Nothing was installed. Run it again; if it repeats, report it, since the download may have been tampered with. |
+| "the packages do not match SHA256SUMS" | Nothing was installed. Download again; if it repeats, report it, since the files may have been tampered with. |
+| "the signature of SHA256SUMS is not from Innkeeper's release workflow" | Nothing was installed. Check that `--version` names the release you meant. If it repeats, report it: the files may have been tampered with. The log has cosign's reason. |
+| "the release has no signature" | The release was published while the repository was private, or the download failed. Install a signed release, or download the release and use `--from`, which checks `SHA256SUMS` only. |
+| "SHA256SUMS lists no …" | The `--from` folder mixes files of different releases. Keep one release per folder. |
 | "innkeeper-core did not start" | The installer shows the service's last log lines. Check `/etc/innkeeper/core.env`, then `journalctl -u innkeeper-core`. |
 | "This server has already joined the installation at …" | Remove the server on that installation's **Servers** page, then run the installer with `--join TOKEN --force`. |
 | "this is not a join token" | Copy the whole token again from **Servers**; it starts with `ikjoin_`. |
