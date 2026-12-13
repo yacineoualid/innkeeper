@@ -54,7 +54,7 @@ Usage:
   innkeeper-core recovery-url --email ADDRESS [flags]
                                      Print a one-time link that lets the account add a new
                                      passkey, valid for one hour
-  innkeeper-core join-token --roles ROLE,... [flags]
+  innkeeper-core join-token --roles ROLE,...|all [flags]
                                      Print a token that adds a server to the installation,
                                      valid for one hour: run "innkeeperd join TOKEN" on it
   innkeeper-core setup-answers --file FILE [--s3-secret-file FILE] [--ai-key-file FILE] [flags]
@@ -141,7 +141,7 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		fs.StringVar(&o.email, "email", "", "recovery-url: email address of the account to recover")
 	}
 	if sub == "join-token" {
-		fs.StringVar(&o.roles, "roles", "", "join-token: comma-separated roles of the new server: "+strings.Join(nodes.RoleIDs(), ", "))
+		fs.StringVar(&o.roles, "roles", "", "join-token: comma-separated roles of the new server, or all: "+strings.Join(nodes.RoleIDs(), ", "))
 	}
 	if sub == "setup-answers" {
 		fs.StringVar(&o.answersFile, "file", "", "setup-answers: YAML file of answers, or - for standard input")
@@ -397,6 +397,11 @@ func joinToken(ctx context.Context, o options, log *slog.Logger, stdout io.Write
 		if r = strings.TrimSpace(r); r != "" {
 			roles = append(roles, r)
 		}
+	}
+	// The installer joins the main server with every role (ADR-0014);
+	// setup then keeps the ones chosen in the wizard.
+	if len(roles) == 1 && roles[0] == "all" {
+		roles = nodes.RoleIDs()
 	}
 	tok, _, err := nodes.IssueJoinToken(ctx, st, o.agentAddress, roles, nil, nil, time.Now())
 	if err != nil {

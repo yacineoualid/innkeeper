@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -184,6 +185,18 @@ func TestJoinToken(t *testing.T) {
 	}
 	if code, _, stderr := run(t, append(args, "--roles", "mail")...); code != 1 || !strings.Contains(stderr, "unknown role") {
 		t.Errorf("join-token with an unknown role = %d %s", code, stderr)
+	}
+
+	// "all" gives every role, as the installer asks for the main server.
+	if code, _, stderr := run(t, append(args, "--roles", "all")...); code != 0 {
+		t.Fatalf("join-token --roles all = %d %s", code, stderr)
+	}
+	var roles []string
+	if err := st.Pool().QueryRow(ctx, `SELECT roles FROM join_tokens ORDER BY created_at DESC, id LIMIT 1`).Scan(&roles); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(roles, nodes.RoleIDs()) {
+		t.Errorf("join-token --roles all gave roles %v, want %v", roles, nodes.RoleIDs())
 	}
 }
 
