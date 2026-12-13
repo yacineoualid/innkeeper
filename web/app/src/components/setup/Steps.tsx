@@ -12,6 +12,16 @@ import {
   SetupService,
   SetupStep,
 } from "@innkeeper/api";
+import {
+  Badge,
+  Button,
+  Checkbox,
+  ChoiceGroup,
+  Field,
+  Notice,
+  SelectField,
+  TextArea,
+} from "@innkeeper/ui";
 import { type ReactNode, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { nodeRoles } from "../../lib/nodes.ts";
@@ -29,8 +39,6 @@ import {
   suggestNameservers,
   taxRegimes,
 } from "../../lib/setup.ts";
-import { Badge } from "../Badge.tsx";
-import { Button, Checkbox, ChoiceGroup, Field, Notice, SelectField, TextArea } from "../Form.tsx";
 
 /** Secrets typed in the wizard; a field left undefined keeps the stored one. */
 export interface SecretsDraft {

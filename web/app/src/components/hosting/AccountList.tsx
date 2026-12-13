@@ -3,6 +3,7 @@
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
 import { type Account, AccountState, HostingService } from "@innkeeper/api";
+import { Badge, Button, Card, Notice } from "@innkeeper/ui";
 import { RefreshCw } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
@@ -19,9 +20,6 @@ import {
   stateDetail,
 } from "../../lib/hosting.ts";
 import { StepUpCancelled } from "../../lib/stepup.ts";
-import { Card } from "../AreaShell.tsx";
-import { Badge } from "../Badge.tsx";
-import { Button, Notice } from "../Form.tsx";
 import { useStepUp } from "../StepUp.tsx";
 import { LimitsFields } from "./LimitsFields.tsx";
 

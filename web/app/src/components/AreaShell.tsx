@@ -37,7 +37,7 @@ export function AreaShell({
           <span className="rounded-full bg-canvas px-2.5 py-0.5 text-xs font-medium text-fg-muted">
             {area}
           </span>
-          <div className="ml-auto flex items-center gap-3">
+          <div className="ms-auto flex items-center gap-3">
             <ThemeToggle />
             {account}
           </div>
@@ -83,15 +83,5 @@ export function AreaShell({
         </div>
       </footer>
     </div>
-  );
-}
-
-/** Card with a title, used for page sections. */
-export function Card({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="rounded-xl border border-line bg-surface p-5 shadow-xs">
-      <h2 className="text-base font-semibold">{title}</h2>
-      <div className="mt-3 text-sm">{children}</div>
-    </section>
   );
 }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { type Node, NodeRole, NodeStatus } from "@innkeeper/api";
-import type { Tone } from "./tone.ts";
+import type { Tone } from "@innkeeper/ui";
 
 /** Server roles in the order of the plan, with a name and what each does. */
 export const nodeRoles: { role: NodeRole; name: string; description: string }[] = [

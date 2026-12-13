@@ -3,12 +3,11 @@
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
 import { type Member, type Role, TeamService } from "@innkeeper/api";
+import { Button, Card, Notice } from "@innkeeper/ui";
 import { useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
 import { StepUpCancelled } from "../../lib/stepup.ts";
-import { Card } from "../AreaShell.tsx";
-import { Button, Notice } from "../Form.tsx";
 import { useStepUp } from "../StepUp.tsx";
 
 /** The staff of the installation, with role changes and removal for managers. */
@@ -30,16 +29,16 @@ export function MemberList({
       {isPending && <p className="text-fg-muted">Loading…</p>}
       {data && (
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
+          <table className="w-full text-start text-sm">
             <thead className="text-xs text-fg-muted">
               <tr>
-                <th scope="col" className="py-2 pr-4 font-medium">
+                <th scope="col" className="py-2 pe-4 font-medium">
                   Name
                 </th>
-                <th scope="col" className="py-2 pr-4 font-medium">
+                <th scope="col" className="py-2 pe-4 font-medium">
                   Role
                 </th>
-                <th scope="col" className="py-2 pr-4 font-medium">
+                <th scope="col" className="py-2 pe-4 font-medium">
                   Last active
                 </th>
                 {canManage && (
@@ -120,7 +119,7 @@ function MemberRow({
 
   return (
     <tr className="align-top">
-      <td className="py-2.5 pr-4">
+      <td className="py-2.5 pe-4">
         <p className="font-medium">{user.name}</p>
         <p className="text-xs text-fg-muted">{user.email}</p>
         {error && (
@@ -129,7 +128,7 @@ function MemberRow({
           </div>
         )}
       </td>
-      <td className="py-2.5 pr-4">
+      <td className="py-2.5 pe-4">
         {editable ? (
           <select
             aria-label={`Role of ${user.name}`}
@@ -148,9 +147,9 @@ function MemberRow({
           roleName
         )}
       </td>
-      <td className="py-2.5 pr-4 text-fg-muted">{formatTime(member.lastActiveAt)}</td>
+      <td className="py-2.5 pe-4 text-fg-muted">{formatTime(member.lastActiveAt)}</td>
       {showActions && (
-        <td className="py-2.5 text-right">
+        <td className="py-2.5 text-end">
           {editable &&
             (confirming ? (
               <div className="flex justify-end gap-2">

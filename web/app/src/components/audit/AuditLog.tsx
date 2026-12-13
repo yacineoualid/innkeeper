@@ -3,13 +3,12 @@
 import { createClient } from "@connectrpc/connect";
 import { useInfiniteQuery, useTransport } from "@connectrpc/connect-query";
 import { type AuditEvent, AuditService, type VerifyLogResponse } from "@innkeeper/api";
+import { Button, Card, Notice } from "@innkeeper/ui";
 import { ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { describeAction } from "../../lib/audit.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
-import { Card } from "../AreaShell.tsx";
-import { Button, Notice } from "../Form.tsx";
 
 const pageSize = 50;
 
@@ -35,16 +34,16 @@ export function AuditLog() {
         {data && events.length === 0 && <p className="text-fg-muted">No events yet.</p>}
         {events.length > 0 && (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+            <table className="w-full text-start text-sm">
               <thead className="text-xs text-fg-muted">
                 <tr>
-                  <th scope="col" className="py-2 pr-4 font-medium">
+                  <th scope="col" className="py-2 pe-4 font-medium">
                     When
                   </th>
-                  <th scope="col" className="py-2 pr-4 font-medium">
+                  <th scope="col" className="py-2 pe-4 font-medium">
                     Who
                   </th>
-                  <th scope="col" className="py-2 pr-4 font-medium">
+                  <th scope="col" className="py-2 pe-4 font-medium">
                     What
                   </th>
                   <th scope="col" className="py-2 font-medium">
@@ -78,12 +77,12 @@ function EventRow({ event }: { event: AuditEvent }) {
   const details = Object.entries(event.details).sort(([a], [b]) => a.localeCompare(b));
   return (
     <tr className="align-top">
-      <td className="whitespace-nowrap py-2 pr-4 text-fg-muted">{formatTime(event.occurredAt)}</td>
-      <td className="py-2 pr-4">
+      <td className="whitespace-nowrap py-2 pe-4 text-fg-muted">{formatTime(event.occurredAt)}</td>
+      <td className="py-2 pe-4">
         <p>{who}</p>
         {event.actorIp && <p className="font-mono text-xs text-fg-muted">{event.actorIp}</p>}
       </td>
-      <td className="py-2 pr-4">
+      <td className="py-2 pe-4">
         <p>{describeAction(event.action)}</p>
         <p className="font-mono text-xs text-fg-muted">{event.action}</p>
       </td>

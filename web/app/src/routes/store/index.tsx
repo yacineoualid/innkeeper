@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { Card } from "@innkeeper/ui";
 import { createFileRoute } from "@tanstack/react-router";
-import { AreaShell, Card, type NavItem } from "../../components/AreaShell.tsx";
+import { AreaShell, type NavItem } from "../../components/AreaShell.tsx";
 
 export const Route = createFileRoute("/store/")({ component: Store });
 

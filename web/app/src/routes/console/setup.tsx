@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { Notice } from "@innkeeper/ui";
 import { createFileRoute } from "@tanstack/react-router";
-import { Notice } from "../../components/Form.tsx";
 import { Wizard } from "../../components/setup/Wizard.tsx";
 import { can, Permission, useCurrentUser } from "../../lib/session.ts";
 

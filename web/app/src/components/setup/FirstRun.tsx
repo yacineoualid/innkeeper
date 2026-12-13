@@ -2,8 +2,8 @@
 
 import { useQuery } from "@connectrpc/connect-query";
 import { SetupService } from "@innkeeper/api";
+import { Button, ChoiceGroup, PrimaryButton, SelectField } from "@innkeeper/ui";
 import { type FormEvent, useState } from "react";
-import { Button, ChoiceGroup, PrimaryButton, SelectField } from "../Form.tsx";
 import { SetupForm } from "../SetupForm.tsx";
 
 type Page = "welcome" | "kind" | "secondary" | "admin";
@@ -82,7 +82,7 @@ export function FirstRun({ token, onCreated }: { token: string; onCreated: () =>
       return (
         <div className="flex flex-col gap-4 text-sm">
           <p>Nothing is stored here. To add this server to your existing installation:</p>
-          <ol className="flex list-decimal flex-col gap-2 pl-5">
+          <ol className="flex list-decimal flex-col gap-2 ps-5">
             <li>
               In the main installation's console, open <strong>Servers</strong> and create a join
               token with this server's roles.

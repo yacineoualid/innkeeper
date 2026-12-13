@@ -3,11 +3,11 @@
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
 import { RecoveryService } from "@innkeeper/api";
+import { Notice, PrimaryButton } from "@innkeeper/ui";
 import { type FormEvent, useState } from "react";
 import { errorMessage } from "../lib/errors.ts";
 import { formatTime } from "../lib/format.ts";
 import { createPasskey, passkeysSupported } from "../lib/webauthn.ts";
-import { Notice, PrimaryButton } from "./Form.tsx";
 
 /** Adds a new passkey with a recovery link, then calls onRecovered. */
 export function RecoverForm({ token, onRecovered }: { token: string; onRecovered: () => void }) {

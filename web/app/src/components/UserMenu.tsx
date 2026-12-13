@@ -32,7 +32,7 @@ export function UserMenu({ user }: { user: User }) {
       <Link
         to="/console/account"
         title="Your account"
-        className="hidden rounded-md px-1 text-right text-sm leading-tight hover:bg-canvas sm:block"
+        className="hidden rounded-md px-1 text-end text-sm leading-tight hover:bg-canvas sm:block"
       >
         <span className="block font-medium">{user.name}</span>
         <span className="block text-xs text-fg-muted">{user.email}</span>

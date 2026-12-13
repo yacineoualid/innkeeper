@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { useTransport } from "@connectrpc/connect-query";
+import { Button, Notice } from "@innkeeper/ui";
 import { KeyRound } from "lucide-react";
 import {
   createContext,
@@ -15,7 +16,6 @@ import {
 } from "react";
 import { errorMessage } from "../lib/errors.ts";
 import { confirmWithPasskey, isStepUpRequired, StepUpCancelled } from "../lib/stepup.ts";
-import { Button, Notice } from "./Form.tsx";
 
 type RunWithStepUp = <T>(action: () => Promise<T>) => Promise<T>;
 

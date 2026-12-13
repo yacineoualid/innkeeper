@@ -3,6 +3,7 @@
 import { createClient } from "@connectrpc/connect";
 import { useInfiniteQuery, useTransport } from "@connectrpc/connect-query";
 import { type Job, JobService, JobState } from "@innkeeper/api";
+import { Badge, Button, Card, Notice, SelectField } from "@innkeeper/ui";
 import { RefreshCw } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
@@ -17,9 +18,6 @@ import {
   offersRetry,
   prettyJson,
 } from "../../lib/jobs.ts";
-import { Card } from "../AreaShell.tsx";
-import { Badge } from "../Badge.tsx";
-import { Button, Notice, SelectField } from "../Form.tsx";
 
 const pageSize = 50;
 

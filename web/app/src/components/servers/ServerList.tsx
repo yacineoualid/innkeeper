@@ -3,15 +3,13 @@
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
 import { type Node, NodeService, NodeStatus } from "@innkeeper/api";
+import { Badge, Button, Card, Checkbox, Notice } from "@innkeeper/ui";
 import { RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
 import { describeStatus, describeSystem, refreshInterval, roleName } from "../../lib/nodes.ts";
 import { StepUpCancelled } from "../../lib/stepup.ts";
-import { Card } from "../AreaShell.tsx";
-import { Badge } from "../Badge.tsx";
-import { Button, Checkbox, Notice } from "../Form.tsx";
 import { useStepUp } from "../StepUp.tsx";
 
 /** The installation's servers, with removal for managers. */
@@ -127,7 +125,7 @@ function ServerItem({
       {problems.length > 0 && !removed && (
         <Notice tone="warning">
           <p>This server does not meet every requirement:</p>
-          <ul className="list-disc pl-5">
+          <ul className="list-disc ps-5">
             {problems.map((p) => (
               <li key={p}>{p}</li>
             ))}

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { Field } from "@innkeeper/ui";
 import { type LimitsDraft, limitRanges } from "../../lib/hosting.ts";
-import { Field } from "../Form.tsx";
 
 /** The three limits of an account, as number inputs. */
 export function LimitsFields({

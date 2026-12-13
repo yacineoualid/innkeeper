@@ -8,14 +8,13 @@ import {
   NodeRole,
   NodeService,
 } from "@innkeeper/api";
+import { Button, Card, Checkbox, Notice } from "@innkeeper/ui";
 import { Check, Copy, Plus } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
 import { joinCommand, nodeRoles, refreshInterval, roleName } from "../../lib/nodes.ts";
 import { StepUpCancelled } from "../../lib/stepup.ts";
-import { Card } from "../AreaShell.tsx";
-import { Button, Checkbox, Notice } from "../Form.tsx";
 import { useStepUp } from "../StepUp.tsx";
 
 /** Open join tokens, and for managers a form to add a server. */

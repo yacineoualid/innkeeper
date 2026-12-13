@@ -11,6 +11,7 @@ import {
   SetupService,
   type SetupStep,
 } from "@innkeeper/api";
+import { Badge, Button, Notice, PrimaryButton } from "@innkeeper/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Check } from "lucide-react";
@@ -28,8 +29,6 @@ import {
   withDefaults,
   wizardSteps,
 } from "../../lib/setup.ts";
-import { Badge } from "../Badge.tsx";
-import { Button, Notice, PrimaryButton } from "../Form.tsx";
 import { type SecretsDraft, StepFields } from "./Steps.tsx";
 
 /**
@@ -135,7 +134,7 @@ function WizardForm({ initial, email }: { initial: Setup; email: string }) {
                   type="button"
                   onClick={() => go(s)}
                   aria-current={current ? "step" : undefined}
-                  className={`flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-left text-sm focus-visible:outline-2 focus-visible:outline-focus ${
+                  className={`flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-start text-sm focus-visible:outline-2 focus-visible:outline-focus ${
                     current ? "bg-primary text-on-primary" : "text-fg-muted hover:bg-surface"
                   }`}
                 >
@@ -178,7 +177,7 @@ function WizardForm({ initial, email }: { initial: Setup; email: string }) {
               Back
             </Button>
           )}
-          <div className="ml-auto">
+          <div className="ms-auto">
             {page === REVIEW ? (
               !setup.finishedAt && (
                 <PrimaryButton
@@ -224,13 +223,13 @@ function Review({
       ) : setup.issues.length > 0 ? (
         <Notice tone="warning">
           <p>Setup needs these answers before it can finish:</p>
-          <ul className="mt-1 list-disc pl-5">
+          <ul className="mt-1 list-disc ps-5">
             {setup.issues.map((i) => (
               <li key={`${i.step}-${i.message}`}>
                 <button
                   type="button"
                   onClick={() => onEdit(i.step)}
-                  className="text-left underline underline-offset-4"
+                  className="text-start underline underline-offset-4"
                 >
                   {stepTitle(i.step)}
                 </button>

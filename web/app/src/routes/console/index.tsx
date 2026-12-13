@@ -3,10 +3,9 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { useQuery } from "@connectrpc/connect-query";
 import { SystemService } from "@innkeeper/api";
+import { Card, Notice } from "@innkeeper/ui";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
-import { Card } from "../../components/AreaShell.tsx";
-import { Notice } from "../../components/Form.tsx";
 import { Checklist } from "../../components/setup/Checklist.tsx";
 import { can, Permission, useCurrentUser } from "../../lib/session.ts";
 import { useInstallation } from "../../lib/setup.ts";

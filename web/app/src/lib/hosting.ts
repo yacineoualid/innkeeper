@@ -2,9 +2,9 @@
 
 import { create } from "@bufbuild/protobuf";
 import { type Account, AccountState, type Limits, LimitsSchema, type Server } from "@innkeeper/api";
+import type { Tone } from "@innkeeper/ui";
 import { sentence } from "./format.ts";
 import { formatBytes } from "./nodes.ts";
-import type { Tone } from "./tone.ts";
 
 const MiB = 1024n * 1024n;
 

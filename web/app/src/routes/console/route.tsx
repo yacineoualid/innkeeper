@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { Notice } from "@innkeeper/ui";
 import { createFileRoute, Link, Outlet, useLocation, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { AreaShell } from "../../components/AreaShell.tsx";
-import { Notice } from "../../components/Form.tsx";
 import { StepUpProvider } from "../../components/StepUp.tsx";
 import { UserMenu } from "../../components/UserMenu.tsx";
 import { errorMessage, isUnauthenticated } from "../../lib/errors.ts";

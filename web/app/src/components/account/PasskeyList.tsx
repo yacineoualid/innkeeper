@@ -3,14 +3,13 @@
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
 import { AccountService, type Passkey } from "@innkeeper/api";
+import { Button, Card, Field, Notice } from "@innkeeper/ui";
 import { KeyRound, Plus } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
 import { StepUpCancelled } from "../../lib/stepup.ts";
 import { createPasskey, passkeysSupported } from "../../lib/webauthn.ts";
-import { Card } from "../AreaShell.tsx";
-import { Button, Field, Notice } from "../Form.tsx";
 import { useStepUp } from "../StepUp.tsx";
 
 /** The signed-in user's passkeys: list, add, rename and remove. */

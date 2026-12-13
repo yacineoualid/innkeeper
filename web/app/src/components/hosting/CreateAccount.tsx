@@ -3,6 +3,7 @@
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
 import { type Account, HostingService } from "@innkeeper/api";
+import { Button, Card, Field, Notice, SelectField } from "@innkeeper/ui";
 import { Link } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
 import { type FormEvent, useState } from "react";
@@ -14,8 +15,6 @@ import {
   type LimitsDraft,
   limitsFrom,
 } from "../../lib/hosting.ts";
-import { Card } from "../AreaShell.tsx";
-import { Button, Field, Notice, SelectField } from "../Form.tsx";
 import { LimitsFields } from "./LimitsFields.tsx";
 
 /** A form that creates a hosting account on a web server. */

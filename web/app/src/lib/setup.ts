@@ -25,8 +25,8 @@ import {
   SetupStep,
   TaxRegime,
 } from "@innkeeper/api";
+import type { Tone } from "@innkeeper/ui";
 import { nodeRoles, roleName } from "./nodes.ts";
-import type { Tone } from "./tone.ts";
 
 /** Features that a setup profile turns on (ADR-0014). */
 export const Feature = {

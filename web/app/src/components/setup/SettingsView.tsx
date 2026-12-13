@@ -11,6 +11,7 @@ import {
   SetupService,
   SetupStep,
 } from "@innkeeper/api";
+import { Button, Card, Notice, PrimaryButton } from "@innkeeper/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
@@ -25,8 +26,6 @@ import {
   useInstallation,
   withDefaults,
 } from "../../lib/setup.ts";
-import { Card } from "../AreaShell.tsx";
-import { Button, Notice, PrimaryButton } from "../Form.tsx";
 import { EmailChecks, type SecretsDraft, StepFields } from "./Steps.tsx";
 
 /** Sections that stay editable after setup, in Settings. */
