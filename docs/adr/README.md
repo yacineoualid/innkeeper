@@ -20,6 +20,7 @@ Each significant technical choice is recorded here as a short ADR, so the reason
 | [0014](0014-installer-setup-wizard-and-profiles.md) | Installer, setup wizard and setup profiles | Accepted |
 | [0015](0015-releases-and-supply-chain.md) | Releases, signatures and the supply chain | Accepted |
 | [0016](0016-design-system-and-component-library.md) | Design system and component library | Accepted |
+| [0017](0017-web-server-file-access.md) | How web servers read account files | Proposed (pending spike on the test servers) |
 
 ## Process
 

@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-12-13.
+Last updated: 2026-12-14.
 
 **Current milestone: P0 · Foundations** (plan §11.3). Nothing is installable for real use yet.
 
@@ -72,6 +72,7 @@ Last updated: 2026-12-13.
   - Builds are reproducible: `SOURCE_DATE_EPOCH` and the build time come from the last commit. Two builds of the same commit gave packages with identical checksums.
   - The installer checks the signature of `SHA256SUMS` when cosign 3 or later is installed (exactly the tag with `--version`), and checks `--from` folders against their `SHA256SUMS`. Checked with Go tests and with the installer in a container: a bad signature stops it before anything is installed, and an upgrade from `make release-files` output works.
   - Guide: `docs/releases.md`; threat note: `docs/security/threat-note-releases.md`; the installation guide shows how to check a download.
+  - First dry run on `main` (2026-12-13): every job passed. The artefact held the eight packages, the SBOM, `SHA256SUMS`, `install.sh`, `setup.example.yaml` and the release notes; nothing was signed or published.
 - Design system (ADR-0016, accepted):
   - `@innkeeper/ui` (`web/packages/ui`, Apache-2.0): buttons, form fields with hints and errors, radio cards, segmented controls, switches, notices, badges, spinners, skeletons, empty states, cards, usage meters, and dialogs and menus on Radix primitives. The app's own copies are gone; its pages use the package.
   - Storybook 11 (`make storybook`, loopback only): every component in its states, page templates, a light and dark toolbar and the accessibility panel. CI builds it. Every story is also a Vitest test that runs axe with the WCAG 2.2 A and AA rules.
@@ -80,6 +81,12 @@ Last updated: 2026-12-13.
     - `/store`: the one-page checkout, with plans, domain search, add-ons, a passkey for the account, VAT by country with the reverse charge, a coupon, an error summary and the "Your site is being prepared" screen.
   - Header: the theme toggle and the user menu are now menus, so the header fits a 360 px screen. Layout classes are logical (`ms-`, `pe-`, `text-start`) for right-to-left languages.
   - Checked in Chromium in both themes and on a phone, signed in as a real administrator for the console header. Guide: `docs/design-system.md`.
+- Static-file spike, first run (ADR-0017, proposed), in `spikes/static-files/`:
+  - `run.sh` tries each attack of one hosting account on another through the web server against Apache, NGINX and Go, and prints a report. The attacks are a symlink, a symlink race, a `.htaccess` symlink, a FIFO (as a file, as a `.htaccess` file and in a race) and a hard link.
+  - Results on Ubuntu 24.04 (in the development container): stock Apache leaks through a race or a `.htaccess` link whatever its `Options`; with `SymLinksIfOwnerMatch` it lost the race 549 times in 4,000. Apache blocks on FIFOs in every configuration. NGINX's `disable_symlinks if_not_owner` and the new `internal/webfs` pass every test. A `nosymfollow` view of `/home` stops every link attack, but not FIFOs.
+  - ADR-0017 therefore chooses: `openat2` with `RESOLVE_BENEATH` for the edge, `disable_symlinks if_not_owner` for NGINX, a `nosymfollow` view for Apache, and a seccomp filter so accounts cannot create FIFOs. There is no patched web server.
+  - `internal/webfs` opens files beneath a document root without following links out of it and without blocking. Its race test swaps a file and a link about 450,000 times in two seconds, and catches a check-then-open version. Node facts now report `fs.protected_hardlinks` not being 1 and `user_allow_other` in `/etc/fuse.conf`.
+  - Threat note: `docs/security/threat-note-web-files.md`.
 
 ## Next (P0)
 
@@ -87,10 +94,10 @@ Last updated: 2026-12-13.
    - account isolation: cgroup slices, the bubblewrap cage, project quotas, SELinux (ADR-0005);
    - edge routing with request holding and on-demand TLS (ADR-0006);
    - `cpmove` archive parser against real cPanel backups;
-   - race-free static file serving.
+   - race-free static file serving: run `spikes/static-files/run.sh` on both servers. It must also cover AlmaLinux with SELinux enforcing, and whether systemd's `BindReadOnlyPaths=` keeps `nosymfollow` (the script checks it). Then ADR-0017 can be accepted.
 
-   The account isolation spike also checks the hosting-account reconciler on both systems: the slice drop-ins, whether `daemon-reload` applies new limits to processes already running, and `useradd` with SELinux labels on AlmaLinux.
-2. **First pre-release**: the release workflow is on `main`. Next, a dry run from the Actions page, then the owner tags `v0.1.0-rc.1` ([releases guide](releases.md)). While the repository is private, the release is unsigned and is installed with `gh release download` and `--from`. It also gives the test servers their packages.
+   The account isolation spike also checks that `mkfifo` fails in every kind of account process (ADR-0017), and the hosting-account reconciler on both systems: the slice drop-ins, whether `daemon-reload` applies new limits to processes already running, and `useradd` with SELinux labels on AlmaLinux.
+2. **First pre-release**: the release workflow is on `main`, and its dry run passed on 2026-12-13. Next, the owner tags `v0.1.0-rc.1` ([releases guide](releases.md)). While the repository is private, the release is unsigned and is installed with `gh release download` and `--from`. It also gives the test servers their packages.
 3. **Design review** by the owner: Storybook (`make storybook`) and the two prototypes (`make dev-web`, then `/panel` and `/store`). What changes goes into the components before P2 builds the real screens. Usability tests with 5–8 people per persona come at each phase's beta (plan §8.4).
 
 P0 exit: on fresh Ubuntu 24.04 and AlmaLinux 9 servers, install, finish the wizard, sign in with a passkey and create a resource-limited Linux user from the UI. Each part works in a container with a stand-in for systemd; what is left is the check on real servers.
@@ -122,6 +129,7 @@ P0 exit: on fresh Ubuntu 24.04 and AlmaLinux 9 servers, install, finish the wiza
   - The page refreshes on a timer (3 seconds while a change is on its way), not live.
 - There is no certificate revocation list: removing a server is the way to cut it off. A stolen server key also stops working at the second renewal after the theft. The CA has no rotation procedure yet (threat note, known gaps).
 - The key-encryption key is a plain file; a TPM or an external KMS comes later.
+- Web file isolation (ADR-0017): only `internal/webfs` and the host checks exist. The edge's static server, the Apache and NGINX configurations, the `nosymfollow` view and the FIFO filter come with sites in P1. The spike has not run on AlmaLinux or under systemd yet.
 - Design system:
   - axe runs in jsdom in the tests, so it cannot check colour contrast or layout. The token tests check contrast, and Storybook's accessibility panel checks it in a browser; there are no browser tests yet (Playwright comes later, ADR-0008).
   - Layouts use logical classes but have not been tried with a right-to-left language, and there are no translations yet. A few components write English words themselves ("Close", "of", "unlimited").

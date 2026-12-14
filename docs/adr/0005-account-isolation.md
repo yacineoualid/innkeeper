@@ -17,7 +17,8 @@ Shared hosting needs per-account limits on CPU, memory, disk IO and processes, a
    Everything the account runs is placed in that slice: PHP-FPM pool, app services, cron timers, SSH sessions (through `pam_systemd`), rootless containers (delegated cgroup subtree), builds.
 3. **Cage**:
    - services use systemd sandboxing (`ProtectSystem=strict`, `ProtectHome=tmpfs` plus `BindPaths=` for the account's own home, `PrivateTmp=yes`, `ProtectProc=invisible`, `NoNewPrivileges=yes`, restricted capabilities and system calls);
-   - interactive shells and SFTP use `ik-cage`, a launcher built on **bubblewrap** that builds the same view: read-only system directories, a synthesized `/etc/passwd` and `/etc/group`, the account's home, private `/tmp`.
+   - interactive shells and SFTP use `ik-cage`, a launcher built on **bubblewrap** that builds the same view: read-only system directories, a synthesized `/etc/passwd` and `/etc/group`, the account's home, private `/tmp`;
+   - both refuse the `mknod` and `mknodat` system calls, so accounts cannot create FIFOs that would block the web server ([ADR-0017](0017-web-server-file-access.md)).
 4. **Disk quotas**: XFS or ext4 **project quotas** on the filesystem holding account homes (blocks and inodes), so container storage under the home is counted too.
 5. **Network**: nftables rules matching the socket's cgroup or UID block direct outbound SMTP and can rate-limit egress.
 6. **Visibility**: the agent reads `cpu.stat`, `memory.events`, `io.stat` and `pids.events` per slice and reports usage and limit hits.
@@ -29,6 +30,7 @@ Shared hosting needs per-account limits on CPU, memory, disk IO and processes, a
 - From inside the cage, an account cannot list or read other accounts' homes, see their processes, or read `/etc/shadow`.
 - Quotas count container storage.
 - SELinux stays enforcing with no denials during the benchmark.
+- `mkfifo` fails in every kind of account process: PHP, an application, a cron job, a shell, SFTP and a rootless container.
 
 ## Consequences
 
