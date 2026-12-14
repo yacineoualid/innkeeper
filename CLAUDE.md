@@ -18,6 +18,7 @@ Innkeeper is an open-source hosting platform that replaces WHM, cPanel and WHMCS
 | `web/` | pnpm workspace: `app` (the one web app: `/console`, `/panel`, `/store`), `packages/tokens`, `packages/api`, `packages/ui` (components and Storybook; see `docs/design-system.md`) |
 | `web/assets*.go` | Embeds `web/app/dist` into `innkeeper-core` when built with `-tags webui` |
 | `packaging/` | nFPM definitions, systemd units, install scripts |
+| `spikes/` | Spike scripts and test programs, each with a README of results; they end in an ADR |
 | `brand/` | Logo kit; all rights reserved, not under the code licences |
 
 ## Commands
