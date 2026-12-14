@@ -132,7 +132,7 @@ lint: ## Run all linters and format checks
 	cd web && $(PNPM) lint && $(PNPM) -r typecheck
 	scripts/check-spdx.sh
 	@if command -v shellcheck >/dev/null 2>&1; then \
-		shellcheck packaging/install/install.sh packaging/scripts/*.sh packaging/release/*.sh; \
+		shellcheck packaging/install/install.sh packaging/scripts/*.sh packaging/release/*.sh spikes/*/*.sh; \
 	else echo "shellcheck is not installed: skipped the shell scripts (CI checks them)"; fi
 
 .PHONY: fmt

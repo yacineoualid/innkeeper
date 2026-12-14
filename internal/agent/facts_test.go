@@ -27,10 +27,11 @@ PRETTY_NAME="AlmaLinux 9.7 (Moss Jungle Cat)"
 
 func node(osRelease, controllers string) fstest.MapFS {
 	m := fstest.MapFS{
-		"etc/os-release":            {Data: []byte(osRelease)},
-		"proc/sys/kernel/hostname":  {Data: []byte("web1\n")},
-		"proc/sys/kernel/osrelease": {Data: []byte("6.8.0-90-generic\n")},
-		"proc/meminfo":              {Data: []byte("MemTotal:       16303512 kB\nMemFree:         1000 kB\n")},
+		"etc/os-release":                  {Data: []byte(osRelease)},
+		"proc/sys/kernel/hostname":        {Data: []byte("web1\n")},
+		"proc/sys/kernel/osrelease":       {Data: []byte("6.8.0-90-generic\n")},
+		"proc/meminfo":                    {Data: []byte("MemTotal:       16303512 kB\nMemFree:         1000 kB\n")},
+		"proc/sys/fs/protected_hardlinks": {Data: []byte("1\n")},
 	}
 	if controllers != "" {
 		m["sys/fs/cgroup/cgroup.controllers"] = &fstest.MapFile{Data: []byte(controllers)}
@@ -96,6 +97,15 @@ func TestCollectFactsProblems(t *testing.T) {
 func TestCollectFactsEmptyRoot(t *testing.T) {
 	f := CollectFacts(fstest.MapFS{})
 	if f.Supported || len(f.Problems) < 2 {
+		t.Fatalf("Supported = %v, problems = %v", f.Supported, f.Problems)
+	}
+}
+
+func TestCollectFactsHardlinks(t *testing.T) {
+	m := node(ubuntuRelease, "cpu io memory pids")
+	m["proc/sys/fs/protected_hardlinks"] = &fstest.MapFile{Data: []byte("0\n")}
+	f := CollectFacts(m)
+	if f.Supported || !slices.ContainsFunc(f.Problems, func(p string) bool { return strings.Contains(p, "protected_hardlinks") }) {
 		t.Fatalf("Supported = %v, problems = %v", f.Supported, f.Problems)
 	}
 }
