@@ -33,6 +33,7 @@ Usage:
 
 Commands:
   version   Print the version of ik and of the control plane
+  cpmove    Inspect a cPanel account archive, offline
   help      Show this help
 
 Run "ik <command> -h" for the flags of a command.
@@ -47,6 +48,8 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	switch args[0] {
 	case "version":
 		return versionCmd(ctx, args[1:], stdout, stderr)
+	case "cpmove":
+		return cpmoveCmd(args[1:], stdout, stderr)
 	case "help", "-h", "-help", "--help":
 		fmt.Fprint(stdout, usage)
 		return 0
