@@ -87,12 +87,16 @@ Last updated: 2026-12-14.
   - ADR-0017 therefore chooses: `openat2` with `RESOLVE_BENEATH` for the edge, `disable_symlinks if_not_owner` for NGINX, a `nosymfollow` view for Apache, and a seccomp filter so accounts cannot create FIFOs. There is no patched web server.
   - `internal/webfs` opens files beneath a document root without following links out of it and without blocking. Its race test swaps a file and a link about 450,000 times in two seconds, and catches a check-then-open version. Node facts now report `fs.protected_hardlinks` not being 1 and `user_allow_other` in `/etc/fuse.conf`.
   - Threat note: `docs/security/threat-note-web-files.md`.
+- Edge spike, local run (ADR-0006, still proposed), in `spikes/edge/`, a separate Go module so that Caddy stays out of the product's `go.mod` for now:
+  - Caddy v2.11.9 as a library, with the routing table, request holding and the on-demand TLS permission as Caddy modules, and a control API. `run.sh` measures it against Pebble (a local ACME server) and two local origins.
+  - All three exit criteria passed in the development container: 1,000 new certificates in 12.8 s and flat memory over a 5-minute soak; a site moved between origins under load with no failed request and 117 ms of hold; the whole table of 1,000 routes replaced every 200 ms with no failed request and no dropped connection.
+  - Found: CertMagic throttles itself to 10 orders per 10 seconds and Let's Encrypt allows 300 new orders per account every 3 hours, so ADR-0006 now issues certificates ahead of time as a paced job, with on-demand as the fallback; the ACME account needs an email; Pebble v2.10.3 can deadlock, so `run.sh` builds it with a one-function fix.
 
 ## Next (P0)
 
 1. **Spikes** (each ends by accepting or changing an ADR). They need two test VMs, one Ubuntu 24.04 and one AlmaLinux 9, with root access. Recommended to the owner on 2026-12-09: two small KVM VPSes (2 vCPU, 4 GB RAM, 40 GB disk, public IPv4), with Claude Code on the Ubuntu one attached to the session through Remote Control, and SSH from there to the AlmaLinux one. The edge spike can use sslip.io names and the Let's Encrypt staging service, so it does not wait for the project domain. Waiting for the servers:
    - account isolation: cgroup slices, the bubblewrap cage, project quotas, SELinux (ADR-0005);
-   - edge routing with request holding and on-demand TLS (ADR-0006);
+   - the edge (ADR-0006): run `spikes/edge` with the two origins on the two servers, then against Let's Encrypt's staging service with sslip.io names. It passed locally; what is left is listed in its README;
    - `cpmove` archive parser against real cPanel backups;
    - race-free static file serving: run `spikes/static-files/run.sh` on both servers. It must also cover AlmaLinux with SELinux enforcing, and whether systemd's `BindReadOnlyPaths=` keeps `nosymfollow` (the script checks it). Then ADR-0017 can be accepted.
 
@@ -139,7 +143,7 @@ P0 exit: on fresh Ubuntu 24.04 and AlmaLinux 9 servers, install, finish the wiza
 
 ## Open questions for the owner
 
-- How a fresh server without its own host name gets one for passkeys (ADR-0009, open question: own host name, sslip.io fallback, or TOTP for the first sign-in). The edge spike will show how well the sslip.io fallback works.
+- How a fresh server without its own host name gets one for passkeys (ADR-0009, open question: own host name, sslip.io fallback, or TOTP for the first sign-in). The edge spike's run on the test servers will show how well the sslip.io fallback works.
 - Project domain and the contact address for security reports (see `SECURITY.md`): the owner will give them later.
 - Order the two test servers (see Next, item 1).
 - When to make the repository public: until then, releases are unsigned and the installer cannot download them (ADR-0015). Before the first public release, turn on a tag ruleset for `v*`, immutable releases and read-only workflow permissions ([releases guide](releases.md#settings-to-turn-on-before-the-first-public-release)).
