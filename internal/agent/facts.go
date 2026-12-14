@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	nodev1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/node/v1"
+	"github.com/yacineoualid/innkeeper/internal/webfs"
 )
 
 // Facts describe a node. The agent reports them to the control plane, and
@@ -82,6 +83,7 @@ func CollectFacts(root fs.FS) Facts {
 			}
 		}
 	}
+	f.Problems = append(f.Problems, webfs.CheckHost(root)...)
 	f.Supported = len(f.Problems) == 0
 	return f
 }

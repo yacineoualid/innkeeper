@@ -62,7 +62,14 @@ Each server shows its status, its roles, its system (operating system, kernel, p
 | **Not connected yet** | The server joined, but its agent has never connected. |
 | **Removed** | The server was removed. Tick **Show removed servers** to list it. |
 
-A warning lists the checks a server fails, such as cgroup v2 not being mounted. Such a server can join, but it cannot host accounts until the problem is fixed.
+A warning lists the checks a server fails, such as cgroup v2 not being mounted. Such a server can join, but it cannot host accounts until the problem is fixed. The checks are:
+
+- a supported operating system (Ubuntu 24.04 or AlmaLinux 9);
+- cgroup v2, with the `cpu`, `io`, `memory` and `pids` controllers;
+- `fs.protected_hardlinks` set to 1, the default on both systems;
+- no `user_allow_other` line in `/etc/fuse.conf`.
+
+The last two keep one hosting account from reading another's files through the web server ([ADR-0017](../adr/0017-web-server-file-access.md)).
 
 Open join tokens are listed under the form, with who made them and when they expire. **Cancel token** makes one unusable at once.
 
