@@ -32,6 +32,26 @@ Shared hosting needs per-account limits on CPU, memory, disk IO and processes, a
 - SELinux stays enforcing with no denials during the benchmark.
 - `mkfifo` fails in every kind of account process: PHP, an application, a cron job, a shell, SFTP and a rootless container.
 
+## Spike preparation (2026-12-15)
+
+The spike is ready: `ik-cage` is written (`internal/cage`), and [`spikes/isolation/run.sh`](../../spikes/isolation/README.md) tests every exit criterion on a test server. In the development container (no systemd, cgroup v1, no quota support) only the cage and rootless podman could be tested. The cage held: no other home, no other account's file, no `/etc/shadow`, a three-user `/etc/passwd`, no other process, a private `/tmp`, and `mkfifo` refused, for both a shell and SFTP. The rest waits for the Ubuntu 24.04 and AlmaLinux 9 servers.
+
+What the preparation found:
+
+- **Rootless containers and the `mknod` refusal conflict.** Rootless podman needs its setuid `newuidmap`, so it cannot run under no_new_privs. systemd implies no_new_privs for `User=` with most sandbox options, and bubblewrap always sets it. Podman's conmon makes a FIFO in the container storage, so podman cannot run under the `mknod` filter. It mounts, so it cannot run under Landlock either, which could otherwise have allowed FIFOs by path. FIFOs can then be refused inside containers only by the container's own seccomp profile. An account that drives podman itself can override that profile (`--security-opt seccomp=unconfined`).
+- **A PHP-FPM master per account** is what puts a pool in the account's slice and sandbox. An idle master holds about 30 MiB of private memory, so masters must start on demand and stop when idle. A cold start to the first answered request took 31 to 43 ms. The edge can hold the first request meanwhile ([ADR-0006](0006-edge.md)).
+- **`SystemCallFilter=` kills the process by default.** Services need `SystemCallErrorNumber=EPERM`, so that a refused `mknod` fails the call instead.
+- **The cage needs the account's runtime directory** (`/run/user/<uid>`), where tools keep state and record its path. It also needs **the account's own cgroup** at `/sys/fs/cgroup`, where runtimes read their memory limit. Both are in `internal/cage`; other accounts' cgroups stay hidden.
+- **Subordinate IDs**: the distributions' default range for new users starts at 100000, inside the account range. Innkeeper must give out subordinate ranges itself, from well above (the spike uses 1,000,000,000 upwards), and only to accounts that use containers: 32 bits hold about 50,000 ranges of 65,536 above that base.
+
+Decisions this raises, for the owner:
+
+1. **How accounts get containers.** (a) Only through Innkeeper: the agent writes the container units, which start podman without no_new_privs or the `mknod` filter but always give the container Innkeeper's seccomp profile. Accounts get no podman API socket, and podman cannot run in the cage. The FIFO criterion then holds for everything accounts run, except the FIFOs podman itself makes in its storage. (b) Accounts also drive podman themselves, through their own podman service. FIFOs then become possible inside their containers, and every shared reader must stay safe with them, as the edge already is ([ADR-0017](0017-web-server-file-access.md)). Recommended: (a) for the MVP, with (b) later as an opt-in for developer plans.
+2. **PHP-FPM**: one master per account, started on demand and stopped when idle, as above. The alternative, one shared master per PHP version, would cost less memory, but its pools would run outside the account's sandbox and filter. Recommended: per account, on demand.
+3. **Nested user namespaces in the cage.** bubblewrap's `--disable-userns` would shrink the kernel surface open to accounts. Some tools need nested user namespaces, such as headless Chrome's sandbox. Recommended: allow them in the MVP, and revisit after the external audit.
+
+The threats and known gaps are in the [isolation threat note](../security/threat-note-isolation.md).
+
 ## Consequences
 
 - No extra licence; relies on mature kernel and systemd features.

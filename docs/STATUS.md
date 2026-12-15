@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-12-14.
+Last updated: 2026-12-15.
 
 **Current milestone: P0 · Foundations** (plan §11.3). Nothing is installable for real use yet.
 
@@ -96,11 +96,16 @@ Last updated: 2026-12-14.
   - It refuses archives with entries that could land outside their place (absolute paths, `..`, a second top-level directory, paths beneath a symbolic link, hard links out of the archive), and has limits on entries, size and metadata. It keeps no secret: hashes become the name of their scheme, cron lines a count. `mysql.sql` is read by a small tokenizer, never run.
   - `ik cpmove inspect [-json] FILE` prints the report, offline. Admin guide: `docs/admin/cpanel-archives.md`; threat note: `docs/security/threat-note-cpmove.md`.
   - Tested on a hand-made archive for a fictional account, an attack suite (paths, links, devices, limits, a YAML alias bomb, other compressions) and fuzz tests. The formats inside the archive come from cPanel servers as remembered, not from documentation, so the spike ends with real archives.
+- Account isolation spike, prepared (ADR-0005, still proposed), in `spikes/isolation/`:
+  - `internal/cage` builds the `ik-cage` command line for bubblewrap: read-only system directories, a three-user `/etc/passwd`, only the account's home, a private `/tmp`, the account's runtime directory and cgroup, a cleared environment, and a seccomp filter that refuses `mknod` and `mknodat` on every architecture. Tests run the filter in the kernel. Nothing uses the cage yet: accounts still cannot log in.
+  - `run.sh` makes two accounts on a test server and checks every exit criterion: what PHP, an application, a cron job, a shell, SFTP and rootless containers can see and whether `mkfifo` fails; a noisy neighbour (CPU, memory, fork, disk) against the other account's PHP site; a live change of limits; PHP-FPM memory and cold start; project quotas on ext4 and XFS with container storage; SELinux denials. It prints a Markdown report.
+  - In the development container only the cage and rootless podman could be tested. The cage held for a shell and for SFTP. Rootless podman cannot run under the `mknod` filter or no_new_privs, so containers need their own seccomp profile (ADR-0005, decision 1). An idle PHP-FPM master costs about 30 MiB, so masters will start on demand. Results and findings are in the spike's README.
+  - Threat note: `docs/security/threat-note-isolation.md`.
 
 ## Next (P0)
 
 1. **Spikes** (each ends by accepting or changing an ADR). They need two test VMs, one Ubuntu 24.04 and one AlmaLinux 9, with root access. Recommended to the owner on 2026-12-09: two small KVM VPSes (2 vCPU, 4 GB RAM, 40 GB disk, public IPv4), with Claude Code on the Ubuntu one attached to the session through Remote Control, and SSH from there to the AlmaLinux one. The edge spike can use sslip.io names and the Let's Encrypt staging service, so it does not wait for the project domain. Waiting for the servers:
-   - account isolation: cgroup slices, the bubblewrap cage, project quotas, SELinux (ADR-0005);
+   - account isolation (ADR-0005): run `spikes/isolation/run.sh deps`, then `run.sh` on both servers, and send back the reports. It checks the cgroup slices, the systemd sandbox, the cage, project quotas and SELinux;
    - the edge (ADR-0006): run `spikes/edge` with the two origins on the two servers, then against Let's Encrypt's staging service with sslip.io names. It passed locally; what is left is listed in its README;
    - `cpmove` archives (ADR-0018): the reader and `ik cpmove inspect` exist. What is left is reading real archives from a cPanel server, as listed in the ADR: at least two cPanel versions, gzip and plain tar, an account with every kind of item. This needs a cPanel server rather than the two test servers (see the open questions);
    - race-free static file serving: run `spikes/static-files/run.sh` on both servers. It must also cover AlmaLinux with SELinux enforcing, and whether systemd's `BindReadOnlyPaths=` keeps `nosymfollow` (the script checks it). Then ADR-0017 can be accepted.
@@ -132,13 +137,14 @@ P0 exit: on fresh Ubuntu 24.04 and AlmaLinux 9 servers, install, finish the wiza
 - Hosting accounts:
   - Removing an account deletes its home directory with no backup: backups come later.
   - Their limits are applied only where systemd runs; elsewhere they show as Degraded (`NoSystemd`). Whether a reload applies new limits to processes already running is checked by the isolation spike.
-  - Accounts cannot log in yet (shell `nologin`), and the rest of the isolation model (cage, quotas, SELinux) waits for the spike (ADR-0005).
+  - Accounts cannot log in yet (shell `nologin`). The cage exists (`internal/cage`) but is not used yet; quotas and the SELinux policy wait for the spike (ADR-0005).
   - Removing a server leaves its accounts' users and files on it.
   - A refused creation can use up a user ID, so IDs have gaps.
   - The page refreshes on a timer (3 seconds while a change is on its way), not live.
 - There is no certificate revocation list: removing a server is the way to cut it off. A stolen server key also stops working at the second renewal after the theft. The CA has no rotation procedure yet (threat note, known gaps).
 - The key-encryption key is a plain file; a TPM or an external KMS comes later.
 - `cpmove` archives: the formats inside an archive are assumed until real archives are read (ADR-0018). Split archives (`.partNNNNN`) are not joined, and zone files are only checked lightly. The import comes in P4.
+- Account isolation (ADR-0005): rootless containers cannot run under the `mknod` filter, so FIFOs inside containers are refused only by the container's own seccomp profile, which an account driving podman itself could override. A PHP-FPM master per account costs about 30 MiB while idle. Neither cgroup limits, the systemd sandbox, quotas nor SELinux have been tested yet: the development container has no systemd and cgroup v1.
 - Web file isolation (ADR-0017): only `internal/webfs` and the host checks exist. The edge's static server, the Apache and NGINX configurations, the `nosymfollow` view and the FIFO filter come with sites in P1. The spike has not run on AlmaLinux or under systemd yet.
 - Design system:
   - axe runs in jsdom in the tests, so it cannot check colour contrast or layout. The token tests check contrast, and Storybook's accessibility panel checks it in a browser; there are no browser tests yet (Playwright comes later, ADR-0008).
@@ -152,5 +158,6 @@ P0 exit: on fresh Ubuntu 24.04 and AlmaLinux 9 servers, install, finish the wiza
 - How a fresh server without its own host name gets one for passkeys (ADR-0009, open question: own host name, sslip.io fallback, or TOTP for the first sign-in). The edge spike's run on the test servers will show how well the sslip.io fallback works.
 - Project domain and the contact address for security reports (see `SECURITY.md`): the owner will give them later.
 - Order the two test servers (see Next, item 1).
+- Account isolation (ADR-0005, "Decisions this raises"): whether accounts get containers only through Innkeeper (recommended for the MVP) or may also drive podman themselves; PHP-FPM masters per account, started on demand (recommended); nested user namespaces in the cage (recommended: allowed for now).
 - Real cPanel archives for ADR-0018: a cPanel server with a throwaway account. A cPanel trial licence on a separate small VPS would do (cPanel takes over the server it is installed on, so not one of the two test servers). Claude can then make the account, its domains, mail and databases, and run `pkgacct`. Archives of real customers are not needed and should not be shared.
 - When to make the repository public: until then, releases are unsigned and the installer cannot download them (ADR-0015). Before the first public release, turn on a tag ruleset for `v*`, immutable releases and read-only workflow permissions ([releases guide](releases.md#settings-to-turn-on-before-the-first-public-release)).
