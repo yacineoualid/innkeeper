@@ -1,0 +1,292 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package cage
+
+import (
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"slices"
+	"strings"
+	"testing"
+	"unsafe"
+
+	"golang.org/x/sys/unix"
+)
+
+var jdoe = Account{Name: "jdoe", UID: 100001, GID: 100001, Home: "/home/jdoe", Shell: "/bin/bash"}
+
+// pairs returns the values that follow each occurrence of flag in args.
+func pairs(args []string, flag string, n int) [][]string {
+	var out [][]string
+	for i := 0; i+n < len(args); i++ {
+		if args[i] == flag {
+			out = append(out, args[i+1:i+1+n])
+		}
+	}
+	return out
+}
+
+func TestBuild(t *testing.T) {
+	root := t.TempDir()
+	if err := os.Symlink("usr/bin", filepath.Join(root, "bin")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(root, "lib"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	p, err := Build(jdoe, []string{"/usr/lib/openssh/sftp-server"}, Options{
+		Root: root,
+		Env:  map[string]string{"TERM": "xterm", "LD_PRELOAD": "", "BAD=NAME": "x", "HOME": "/root"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := p.Args
+
+	for _, want := range []string{"--unshare-user", "--unshare-pid", "--unshare-ipc", "--die-with-parent", "--new-session", "--clearenv"} {
+		if !slices.Contains(a, want) {
+			t.Errorf("no %s in %q", want, a)
+		}
+	}
+	if got := a[len(a)-2:]; !slices.Equal(got, []string{"--", "/usr/lib/openssh/sftp-server"}) {
+		t.Errorf("the command is %q", got)
+	}
+	if !slices.ContainsFunc(pairs(a, "--symlink", 2), func(p []string) bool { return p[0] == "usr/bin" && p[1] == "/bin" }) {
+		t.Errorf("/bin is not a link to usr/bin: %q", pairs(a, "--symlink", 2))
+	}
+	if !slices.ContainsFunc(pairs(a, "--ro-bind", 2), func(p []string) bool { return p[0] == "/lib" }) {
+		t.Errorf("/lib is not shown: %q", pairs(a, "--ro-bind", 2))
+	}
+	for _, p := range pairs(a, "--ro-bind-try", 2) {
+		if strings.Contains(p[0], "shadow") || strings.Contains(p[0], "innkeeper") || p[0] == "/etc/passwd" {
+			t.Errorf("the cage shows %s", p[0])
+		}
+	}
+
+	// The home: a private parent with only the account's own home in it.
+	if !slices.ContainsFunc(pairs(a, "--tmpfs", 1), func(p []string) bool { return p[0] == "/home" }) {
+		t.Error("/home is not a private tmpfs")
+	}
+	if !slices.ContainsFunc(pairs(a, "--bind", 2), func(p []string) bool { return p[0] == "/home/jdoe" && p[1] == "/home/jdoe" }) {
+		t.Error("the home is not bound")
+	}
+	for _, d := range []string{"/tmp", "/var/tmp", "/run"} {
+		if !slices.ContainsFunc(pairs(a, "--tmpfs", 1), func(p []string) bool { return p[0] == d }) {
+			t.Errorf("%s is not private", d)
+		}
+	}
+	// Only the account's own runtime directory is shown in /run/user.
+	run := pairs(a, "--bind-try", 2)
+	if len(run) != 1 || run[0][0] != "/run/user/100001" || run[0][1] != "/run/user/100001" {
+		t.Errorf("runtime directory binds: %q", run)
+	}
+	if i, j := slices.Index(a, "/run"), slices.Index(a, "/run/user/100001"); i < 0 || j < i {
+		t.Error("the runtime directory is bound before /run is replaced")
+	}
+	// Only the account's own cgroup is shown in /sys.
+	var sys [][]string
+	for _, p := range pairs(a, "--ro-bind-try", 2) {
+		if strings.HasPrefix(p[0], "/sys") || strings.HasPrefix(p[1], "/sys") {
+			sys = append(sys, p)
+		}
+	}
+	if len(sys) != 1 || sys[0][0] != "/sys/fs/cgroup/user.slice/user-100001.slice" || sys[0][1] != "/sys/fs/cgroup" {
+		t.Errorf("/sys binds: %q", sys)
+	}
+	if slices.Contains(a, "--sys") || slices.ContainsFunc(pairs(a, "--ro-bind", 2), func(p []string) bool { return p[0] == "/sys" }) {
+		t.Error("the host's /sys is shown")
+	}
+
+	env := map[string]string{}
+	for _, p := range pairs(a, "--setenv", 2) {
+		env[p[0]] = p[1]
+	}
+	if env["HOME"] != "/home/jdoe" || env["USER"] != "jdoe" || env["TERM"] != "xterm" || env["PATH"] == "" {
+		t.Errorf("environment = %v", env)
+	}
+	if _, ok := env["BAD=NAME"]; ok {
+		t.Errorf("an invalid name was passed: %v", env)
+	}
+
+	// The files: passwd, group and the filter, in that order.
+	if len(p.Files) != 3 {
+		t.Fatalf("%d files, want 3", len(p.Files))
+	}
+	files := map[string]string{}
+	for _, f := range pairs(a, "--file", 2) {
+		files[f[1]] = f[0]
+	}
+	if files["/etc/passwd"] != "3" || files["/etc/group"] != "4" || pairs(a, "--seccomp", 1)[0][0] != "5" {
+		t.Errorf("file descriptors: %v, seccomp %q", files, pairs(a, "--seccomp", 1))
+	}
+	if string(p.Files[2]) != string(Filter()) {
+		t.Error("the third file is not the filter")
+	}
+}
+
+func TestBuildShell(t *testing.T) {
+	p, err := Build(jdoe, nil, Options{Interactive: true, Root: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if slices.Contains(p.Args, "--new-session") {
+		t.Error("an interactive shell gets a new session, which takes its job control")
+	}
+	if got := p.Args[len(p.Args)-3:]; !slices.Equal(got, []string{"--", "/bin/bash", "-l"}) {
+		t.Errorf("the command is %q", got)
+	}
+}
+
+func TestBuildRefuses(t *testing.T) {
+	cases := map[string]Account{
+		"root":         {Name: "root", UID: 0, GID: 0, Home: "/root", Shell: "/bin/bash"},
+		"bad name":     {Name: "../x", UID: 1, GID: 1, Home: "/home/x", Shell: "/bin/bash"},
+		"relative":     {Name: "x", UID: 1, GID: 1, Home: "home/x", Shell: "/bin/bash"},
+		"unclean":      {Name: "x", UID: 1, GID: 1, Home: "/home/../etc", Shell: "/bin/bash"},
+		"top level":    {Name: "x", UID: 1, GID: 1, Home: "/x", Shell: "/bin/bash"},
+		"root dir":     {Name: "x", UID: 1, GID: 1, Home: "/", Shell: "/bin/bash"},
+		"shell":        {Name: "x", UID: 1, GID: 1, Home: "/home/x", Shell: "bash"},
+		"uppercase":    {Name: "X", UID: 1, GID: 1, Home: "/home/x", Shell: "/bin/bash"},
+		"empty name":   {UID: 1, GID: 1, Home: "/home/x", Shell: "/bin/bash"},
+		"group root":   {Name: "x", UID: 1, GID: 0, Home: "/home/x", Shell: "/bin/bash"},
+		"long name":    {Name: strings.Repeat("a", 33), UID: 1, GID: 1, Home: "/home/x", Shell: "/bin/bash"},
+		"space":        {Name: "a b", UID: 1, GID: 1, Home: "/home/x", Shell: "/bin/bash"},
+		"digit first":  {Name: "1ab", UID: 1, GID: 1, Home: "/home/x", Shell: "/bin/bash"},
+		"dot dot home": {Name: "x", UID: 1, GID: 1, Home: "/home/x/..", Shell: "/bin/bash"},
+	}
+	for name, a := range cases {
+		if _, err := Build(a, nil, Options{}); err == nil {
+			t.Errorf("%s: Build accepted %+v", name, a)
+		}
+	}
+}
+
+func TestPasswdAndGroup(t *testing.T) {
+	pw := string(Passwd(jdoe))
+	if !strings.Contains(pw, "jdoe:x:100001:100001::/home/jdoe:/bin/bash\n") || strings.Count(pw, "\n") != 3 {
+		t.Errorf("passwd = %q", pw)
+	}
+	if g := string(Group(jdoe)); !strings.Contains(g, "jdoe:x:100001:\n") || strings.Count(g, "\n") != 3 {
+		t.Errorf("group = %q", g)
+	}
+}
+
+func TestFilterRefuses(t *testing.T) {
+	const (
+		x8664   = 0xc000003e
+		i386    = 0x40000003
+		aarch64 = 0xc00000b7
+		arm     = 0x40000028
+	)
+	cases := []struct {
+		name    string
+		arch    uint32
+		nr      uint32
+		refused bool
+	}{
+		{"x86_64 mknod", x8664, 133, true},
+		{"x86_64 mknodat", x8664, 259, true},
+		{"x86_64 openat", x8664, 257, false},
+		{"x86_64 read", x8664, 0, false},
+		{"x86_64 mkdirat", x8664, 258, false},
+		{"x32 mknod", x8664, x32Bit | 133, true},
+		{"x32 mknodat", x8664, x32Bit | 259, true},
+		{"x32 openat", x8664, x32Bit | 257, false},
+		{"i386 mknod", i386, 14, true},
+		{"i386 mknodat", i386, 297, true},
+		{"i386 open", i386, 5, false},
+		{"aarch64 mknodat", aarch64, 33, true},
+		{"aarch64 openat", aarch64, 56, false},
+		{"aarch64 mkdirat", aarch64, 34, false},
+		{"arm mknod", arm, 14, true},
+		{"arm mknodat", arm, 324, true},
+		{"arm open", arm, 5, false},
+		{"unknown architecture", 0x4000000f, 5, true},
+	}
+	for _, c := range cases {
+		if got := Refused(c.arch, c.nr); got != c.refused {
+			t.Errorf("%s: refused = %v, want %v", c.name, got, c.refused)
+		}
+	}
+	if len(Filter()) != 8*len(program()) {
+		t.Errorf("the filter is %d bytes for %d instructions", len(Filter()), len(program()))
+	}
+	if len(Arches()) != 4 {
+		t.Errorf("arches = %v", Arches())
+	}
+}
+
+// TestFilterInKernel loads the filter into a child process and checks that
+// the kernel refuses mknod with EPERM and still allows other calls.
+func TestFilterInKernel(t *testing.T) {
+	if dir := os.Getenv("IK_CAGE_FILTER_CHILD"); dir != "" {
+		filterChild(dir)
+		return
+	}
+	if runtime.GOARCH != "amd64" && runtime.GOARCH != "arm64" {
+		t.Skip("the filter is for amd64 and arm64")
+	}
+	dir := t.TempDir()
+	cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestFilterInKernel$") //nolint:gosec // the test binary itself
+	cmd.Env = append(os.Environ(), "IK_CAGE_FILTER_CHILD="+dir)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("child: %v\n%s", err, out)
+	}
+	for _, want := range []string{"mknodat: operation not permitted", "file: ok"} {
+		if !strings.Contains(string(out), want) {
+			t.Errorf("no %q in the child's output:\n%s", want, out)
+		}
+	}
+	if runtime.GOARCH == "amd64" && !strings.Contains(string(out), "mknod: operation not permitted") {
+		t.Errorf("mknod was not refused:\n%s", out)
+	}
+	if _, err := os.Lstat(filepath.Join(dir, "fifo")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("a FIFO was made: %v", err)
+	}
+}
+
+func filterChild(dir string) {
+	runtime.LockOSThread() // the filter applies to this thread only
+	report := func(what string, err error) {
+		if err == nil {
+			_, _ = os.Stdout.WriteString(what + ": ok\n")
+			return
+		}
+		_, _ = os.Stdout.WriteString(what + ": " + err.Error() + "\n")
+	}
+	raw := Filter()
+	prog := make([]unix.SockFilter, len(raw)/8)
+	for i := range prog {
+		in := program()[i]
+		prog[i] = unix.SockFilter{Code: in.code, Jt: in.jt, Jf: in.jf, K: in.k}
+	}
+	fprog := unix.SockFprog{Len: uint16(len(prog)), Filter: &prog[0]} //nolint:gosec // a few instructions
+	if err := unix.Prctl(unix.PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0); err != nil {
+		report("no_new_privs", err)
+		os.Exit(1)
+	}
+	if err := unix.Prctl(unix.PR_SET_SECCOMP, unix.SECCOMP_MODE_FILTER, uintptr(unsafe.Pointer(&fprog)), 0, 0); err != nil {
+		report("seccomp", err)
+		os.Exit(1)
+	}
+	report("mknodat", unix.Mknodat(unix.AT_FDCWD, filepath.Join(dir, "fifo"), unix.S_IFIFO|0o600, 0))
+	if runtime.GOARCH == "amd64" {
+		p, _ := unix.BytePtrFromString(filepath.Join(dir, "fifo"))
+		_, _, errno := unix.Syscall(133, uintptr(unsafe.Pointer(p)), unix.S_IFIFO|0o600, 0) // mknod
+		if errno != 0 {
+			report("mknod", errno)
+		} else {
+			report("mknod", nil)
+		}
+	}
+	fd, err := unix.Open(filepath.Join(dir, "file"), unix.O_CREAT|unix.O_WRONLY, 0o600)
+	if err == nil {
+		_ = unix.Close(fd)
+	}
+	report("file", err)
+	os.Exit(0)
+}
