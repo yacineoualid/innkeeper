@@ -112,8 +112,13 @@ func TestRealAccount(t *testing.T) {
 		t.Fatal(err)
 	}
 	st, _ := info.Sys().(*syscall.Stat_t)
-	if !info.IsDir() || info.Mode().Perm() != account.HomeMode || st == nil || st.Uid != uid || st.Gid != uid {
-		t.Errorf("home %v, mode %v, owner %+v", info.Name(), info.Mode().Perm(), st)
+	// Where the web servers' group exists, homes have it (ADR-0017).
+	wantGID, wantMode := uid, os.FileMode(account.HomeMode)
+	if web, err := a.users.GroupByName(account.WebGroup); err == nil && web != nil {
+		wantGID, wantMode = web.GID, account.WebHomeMode
+	}
+	if !info.IsDir() || info.Mode().Perm() != wantMode || st == nil || st.Uid != uid || st.Gid != wantGID {
+		t.Errorf("home %v, mode %v, owner %+v; want mode %v, group %d", info.Name(), info.Mode().Perm(), st, wantMode, wantGID)
 	}
 
 	if _, err := os.Stat(a.dropIn(uid)); err != nil {

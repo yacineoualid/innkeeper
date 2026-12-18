@@ -33,6 +33,13 @@ type Reconciler interface {
 	Delete(ctx context.Context, obj *agentv1.DesiredObject) Result
 }
 
+// desiredAware is a reconciler that needs every object of its kind on the
+// node, such as the site reconciler, which builds the edge's whole routing
+// table.
+type desiredAware interface {
+	useDesired(objects func(kind string) []*agentv1.DesiredObject)
+}
+
 // Result is what a reconciler reached.
 type Result struct {
 	State   agentv1.ObjectState

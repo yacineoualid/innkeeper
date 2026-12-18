@@ -191,6 +191,19 @@ func (d *desired) get(k key) *agentv1.DesiredObject {
 	return nil
 }
 
+// ofKind returns the objects of a kind, deleted ones included.
+func (d *desired) ofKind(kind string) []*agentv1.DesiredObject {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	var out []*agentv1.DesiredObject
+	for k, e := range d.objects {
+		if k.Kind == kind {
+			out = append(out, e.obj)
+		}
+	}
+	return out
+}
+
 // keys returns every object's key.
 func (d *desired) keys() []key {
 	d.mu.Lock()

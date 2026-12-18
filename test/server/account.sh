@@ -64,7 +64,11 @@ check_identity() {
 	expect "user $name home" "$home" "/home/$name"
 	expect "user $name shell" "${shell##*/}" nologin
 	expect "group $name GID" "$(getent group "$name" | cut -d: -f3)" "$uid"
-	expect "home owner and mode" "$(stat -c '%u:%g %a' "/home/$name" 2>&1)" "$uid:$uid 750"
+	# Homes have the web servers' group and mode 0710 (ADR-0017).
+	local web
+	web=$(getent group innkeeper-web | cut -d: -f3)
+	[[ -n $web ]] || fail "the innkeeper-web group is missing"
+	expect "home owner and mode" "$(stat -c '%u:%g %a' "/home/$name" 2>&1)" "$uid:$web 710"
 }
 
 # check_limits CPU MEMORY_MIB TASKS: the drop-in and what systemd read from it.

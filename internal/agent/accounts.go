@@ -294,14 +294,24 @@ func dropInContent(l *agentv1.AccountLimits) []byte {
 	return b.Bytes()
 }
 
-// ensureHome makes the home directory exist, owned by the user, with the
-// account's mode.
+// ensureHome makes the home directory exist, owned by the user. Where the
+// web servers' group exists it is the home's group, with mode 0710, so they
+// may reach the sites in it and nothing else (ADR-0017); elsewhere the
+// account's own group, with mode 0750.
 func (a *accounts) ensureHome(u User) error {
+	gid, mode := int(u.GID), os.FileMode(account.HomeMode)
+	web, err := a.users.GroupByName(account.WebGroup)
+	if err != nil {
+		return fmt.Errorf("look up the %s group: %w", account.WebGroup, err)
+	}
+	if web != nil {
+		gid, mode = int(web.GID), account.WebHomeMode
+	}
 	home := a.path(u.Home)
 	fi, err := os.Lstat(home)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		if err := os.Mkdir(home, account.HomeMode); err != nil {
+		if err := os.Mkdir(home, mode); err != nil {
 			return fmt.Errorf("create the home directory: %w", err)
 		}
 	case err != nil:
@@ -309,10 +319,10 @@ func (a *accounts) ensureHome(u User) error {
 	case !fi.IsDir():
 		return fmt.Errorf("%s is not a directory", u.Home)
 	}
-	if err := a.chown(home, int(u.UID), int(u.GID)); err != nil {
+	if err := a.chown(home, int(u.UID), gid); err != nil {
 		return fmt.Errorf("set the owner of the home directory: %w", err)
 	}
-	if err := os.Chmod(home, account.HomeMode); err != nil {
+	if err := os.Chmod(home, mode); err != nil {
 		return fmt.Errorf("set the mode of the home directory: %w", err)
 	}
 	return nil

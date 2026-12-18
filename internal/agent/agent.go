@@ -32,6 +32,7 @@ import (
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1/agentv1connect"
 	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
+	"github.com/yacineoualid/innkeeper/internal/hosting/site"
 	"github.com/yacineoualid/innkeeper/internal/pki"
 	"github.com/yacineoualid/innkeeper/internal/version"
 )
@@ -96,7 +97,7 @@ func New(cfg Config, log *slog.Logger) *Agent {
 		cfg.PollInterval = defaultPollInterval
 	}
 	if cfg.Reconcilers == nil {
-		cfg.Reconcilers = map[string]Reconciler{account.Kind: newAccounts(), edgeapi.Kind: newEdge()}
+		cfg.Reconcilers = map[string]Reconciler{account.Kind: newAccounts(), edgeapi.Kind: newEdge(), site.Kind: newSites()}
 	}
 	if cfg.ResyncInterval == 0 {
 		cfg.ResyncInterval = defaultResync
@@ -186,6 +187,11 @@ func (a *Agent) startWorker(ctx context.Context, node uuid.UUID) *nodeWorker {
 		a.log.Error("cannot read the saved desired state; starting without it", "error", err)
 	default:
 		a.log.Info("loaded the desired state", "revision", d.revision, "objects", len(d.objects))
+	}
+	for _, r := range a.cfg.Reconcilers {
+		if da, ok := r.(desiredAware); ok {
+			da.useDesired(d.ofKind)
+		}
 	}
 	w := newWorker(d, a.cfg.Reconcilers, a.cfg.ResyncInterval, a.cfg.RetryInterval, a.log)
 	ctx, cancel := context.WithCancel(ctx)

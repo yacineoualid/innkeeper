@@ -1,0 +1,274 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package agent
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"golang.org/x/sys/unix"
+
+	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
+	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
+	"github.com/yacineoualid/innkeeper/internal/hosting/account"
+	"github.com/yacineoualid/innkeeper/internal/hosting/site"
+)
+
+// SiteEdge is the part of the edge's control API the site reconciler uses;
+// *edgeapi.Client is one.
+type SiteEdge interface {
+	Routes(ctx context.Context) ([]edgeapi.Route, error)
+	PutRoutes(ctx context.Context, routes []edgeapi.Route) error
+}
+
+// Modes of a site's directories (ADR-0017, ADR-0020): the web servers'
+// group may pass through sites/ and sites/<name>/ and read public/, whose
+// setgid bit gives new files and directories that group.
+const (
+	sitesDirMode = 0o710
+	publicMode   = 0o2750
+)
+
+// sites applies site objects (ADR-0020): it makes each site's document
+// root in its account's home, and gives the edge the routing table of every
+// site on the node.
+type sites struct {
+	edge  SiteEdge
+	users Users
+	// root is where the file system starts: "/" on a server, a temporary
+	// directory in tests.
+	root string
+	// fchown sets an open file's owner; tests replace it, as only root can
+	// give files away.
+	fchown func(fd, uid, gid int) error
+	// objects returns the node's desired objects of a kind (useDesired).
+	objects func(kind string) []*agentv1.DesiredObject
+}
+
+// newSites returns the reconciler for a real server.
+func newSites() *sites {
+	return &sites{edge: edgeapi.NewClient(edgeapi.DefaultSocket), users: shadowUsers{root: "/"}, root: "/", fchown: unix.Fchown}
+}
+
+// useDesired gives the reconciler every object of the node, to build the
+// edge's whole routing table.
+func (s *sites) useDesired(objects func(kind string) []*agentv1.DesiredObject) { s.objects = objects }
+
+// siteOf checks a site spec again before it is used in paths.
+func siteOf(obj *agentv1.DesiredObject) (*agentv1.SiteSpec, *Result) {
+	spec := obj.GetSite()
+	bad := func(msg string) (*agentv1.SiteSpec, *Result) {
+		r := failed("BadSpec", msg)
+		return nil, &r
+	}
+	switch {
+	case spec == nil:
+		return bad("the object has no site spec")
+	case account.CheckName(spec.GetAccount()) != nil:
+		return bad(fmt.Sprintf("account name %q is not valid", spec.GetAccount()))
+	case account.CheckUID(spec.GetUid()) != nil:
+		return bad(fmt.Sprintf("UID %d is outside the range for accounts", spec.GetUid()))
+	case site.CheckName(spec.GetName()) != nil:
+		return bad(fmt.Sprintf("site name %q is not valid", spec.GetName()))
+	case spec.GetKind() != "static":
+		return bad(fmt.Sprintf("this agent does not serve sites of kind %q; update it", spec.GetKind()))
+	case spec.GetDocumentRoot() != site.DocumentRoot(spec.GetAccount(), spec.GetName()):
+		return bad(fmt.Sprintf("document root %q is not the site's", spec.GetDocumentRoot()))
+	}
+	for _, d := range spec.GetDomains() {
+		if n, err := site.CleanDomain(d.GetName()); err != nil || n != d.GetName() {
+			return bad(fmt.Sprintf("domain %q is not valid", d.GetName()))
+		}
+	}
+	return spec, nil
+}
+
+func (s *sites) Apply(ctx context.Context, obj *agentv1.DesiredObject) Result {
+	spec, bad := siteOf(obj)
+	if bad != nil {
+		return *bad
+	}
+	if err := s.ensureDocumentRoot(spec); err != nil {
+		return failed("DocumentRoot", err.Error())
+	}
+	if r := s.publish(ctx); r != nil {
+		return *r
+	}
+	return ready()
+}
+
+// Delete takes the site's routes off the edge. Its files stay in the
+// account's home, which goes when the account goes.
+func (s *sites) Delete(ctx context.Context, _ *agentv1.DesiredObject) Result {
+	if r := s.publish(ctx); r != nil {
+		return *r
+	}
+	return deleted()
+}
+
+// routes builds the routing table of every site on the node that is not
+// deleted, sorted by host.
+func (s *sites) routes() []edgeapi.Route {
+	var out []edgeapi.Route
+	if s.objects == nil {
+		return out
+	}
+	for _, o := range s.objects(site.Kind) {
+		spec, bad := siteOf(o)
+		if bad != nil || o.GetDeleted() {
+			continue
+		}
+		home := account.Home(spec.GetAccount())
+		root := strings.TrimPrefix(spec.GetDocumentRoot(), home+"/")
+		for _, d := range spec.GetDomains() {
+			r := edgeapi.Route{Host: d.GetName()}
+			if d.GetRedirectTo() != "" {
+				r.Redirect = d.GetRedirectTo()
+			} else {
+				r.Home, r.Root = home, root
+			}
+			out = append(out, r)
+		}
+	}
+	slices.SortFunc(out, func(a, b edgeapi.Route) int { return strings.Compare(a.Host, b.Host) })
+	return out
+}
+
+// publish gives the edge the node's routing table if it differs from the
+// one the edge has. It returns a failed result if the edge does not take
+// it.
+func (s *sites) publish(ctx context.Context) *Result {
+	want := s.routes()
+	have, err := s.edge.Routes(ctx)
+	if err == nil && slices.Equal(have, want) {
+		return nil
+	}
+	if err == nil {
+		err = s.edge.PutRoutes(ctx, want)
+	}
+	switch {
+	case errors.Is(err, edgeapi.ErrNotRunning):
+		r := failed("EdgeNotRunning", "innkeeper-edge does not answer on "+edgeapi.DefaultSocket+
+			": install the innkeeper-edge package, or see systemctl status innkeeper-edge")
+		return &r
+	case err != nil:
+		r := failed("EdgeRefused", err.Error())
+		return &r
+	}
+	return nil
+}
+
+// ensureDocumentRoot makes sites/<name>/public in the account's home, with
+// the web servers' group, and a placeholder index.html if it is empty. The
+// account controls its home, so every step works on open directories and
+// never follows a link: a link it planted cannot make root change anything
+// outside the home.
+func (s *sites) ensureDocumentRoot(spec *agentv1.SiteSpec) error {
+	web, err := s.users.GroupByName(account.WebGroup)
+	if err != nil {
+		return fmt.Errorf("look up the %s group: %w", account.WebGroup, err)
+	}
+	if web == nil {
+		return fmt.Errorf("the %s group does not exist: reinstall the innkeeper-agent package", account.WebGroup)
+	}
+	uid, gid := int(spec.GetUid()), int(web.GID)
+	home := filepath.Join(s.root, account.Home(spec.GetAccount()))
+	dir, err := unix.Open(home, unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC|unix.O_RDONLY, 0)
+	if err != nil {
+		return fmt.Errorf("open the home %s: %w", account.Home(spec.GetAccount()), err)
+	}
+	steps := []struct {
+		name string
+		mode uint32
+	}{{"sites", sitesDirMode}, {spec.GetName(), sitesDirMode}, {"public", publicMode}}
+	for _, step := range steps {
+		next, err := s.ensureDir(dir, step.name, step.mode, uid, gid)
+		_ = unix.Close(dir)
+		if err != nil {
+			return err
+		}
+		dir = next
+	}
+	defer func() { _ = unix.Close(dir) }()
+	return s.ensurePlaceholder(dir, spec, uid)
+}
+
+// ensureDir makes name in the open directory parent, owned by uid and gid
+// with mode, and returns it open. A name that is not a directory, a link
+// included, is refused.
+func (s *sites) ensureDir(parent int, name string, mode uint32, uid, gid int) (int, error) {
+	err := unix.Mkdirat(parent, name, 0o700)
+	if err != nil && !errors.Is(err, unix.EEXIST) {
+		return -1, fmt.Errorf("create %s: %w", name, err)
+	}
+	fd, err := unix.Openat(parent, name, unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC|unix.O_RDONLY, 0)
+	if err != nil {
+		return -1, fmt.Errorf("open %s (it must be a directory, not a link): %w", name, err)
+	}
+	if err := s.fchown(fd, uid, gid); err != nil {
+		_ = unix.Close(fd)
+		return -1, fmt.Errorf("set the owner of %s: %w", name, err)
+	}
+	if err := unix.Fchmod(fd, mode); err != nil {
+		_ = unix.Close(fd)
+		return -1, fmt.Errorf("set the mode of %s: %w", name, err)
+	}
+	return fd, nil
+}
+
+// ensurePlaceholder writes index.html into an empty document root, so a new
+// site answers with a page that says it works.
+func (s *sites) ensurePlaceholder(dir int, spec *agentv1.SiteSpec, uid int) error {
+	f := os.NewFile(uintptr(dupFD(dir)), "public")
+	if f == nil {
+		return errors.New("read the document root")
+	}
+	defer func() { _ = f.Close() }()
+	names, err := f.Readdirnames(1)
+	if err != nil && !errors.Is(err, io.EOF) {
+		return fmt.Errorf("read the document root: %w", err)
+	}
+	if len(names) > 0 {
+		return nil
+	}
+	fd, err := unix.Openat(dir, "index.html", unix.O_WRONLY|unix.O_CREAT|unix.O_EXCL|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0o644)
+	if errors.Is(err, unix.EEXIST) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("write index.html: %w", err)
+	}
+	page := os.NewFile(uintptr(fd), "index.html")
+	defer func() { _ = page.Close() }()
+	if _, err := page.WriteString(placeholder(spec)); err != nil {
+		return fmt.Errorf("write index.html: %w", err)
+	}
+	if err := s.fchown(fd, uid, uid); err != nil {
+		return fmt.Errorf("set the owner of index.html: %w", err)
+	}
+	return nil
+}
+
+// dupFD duplicates a descriptor, or returns -1.
+func dupFD(fd int) int {
+	d, err := unix.FcntlInt(uintptr(fd), unix.F_DUPFD_CLOEXEC, 0)
+	if err != nil {
+		return -1
+	}
+	return d
+}
+
+// placeholder is a new site's first page.
+func placeholder(spec *agentv1.SiteSpec) string {
+	name := spec.GetName()
+	return "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>" + name +
+		"</title></head><body><h1>" + name + "</h1><p>This site is ready. Upload its files to " +
+		path.Join("sites", name, "public") + " in the project's home.</p></body></html>\n"
+}
