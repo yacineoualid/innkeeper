@@ -14,6 +14,11 @@
 # a built goserve binary when the server has no Go toolchain:
 #
 #   GOTOOLCHAIN=go1.27.5 go build -o goserve ./spikes/static-files/goserve
+#
+# With SELinux enforcing and systemd, Apache also runs as a systemd service,
+# in httpd_t, with the site labelled for the web server; that needs
+# semanage and restorecon (policycoreutils-python-utils on AlmaLinux). The
+# script labels its port and site for it and undoes that at the end.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -43,10 +48,23 @@ chmod 0755 "$work"
 server_pid=""
 swap_pid=""
 
+# Apache as a systemd service, for the SELinux rows: where its files go.
+# Elsewhere it reads and writes in the work directory.
+server_unit=""
+ap_root=$work
+ap_run=$work
+ap_conf=$work/apache.conf
+errlog=$work/error.log
+selinux_done=()
+
 cleanup() {
   set +e
   [[ -n $swap_pid ]] && kill "$swap_pid" 2>/dev/null
   [[ -n $server_pid ]] && kill "$server_pid" 2>/dev/null && wait "$server_pid" 2>/dev/null
+  [[ -n $server_unit ]] && systemctl stop "$server_unit" 2>/dev/null
+  # What the SELinux rows changed, undone in reverse.
+  local i
+  for ((i = ${#selinux_done[@]} - 1; i >= 0; i--)); do eval "${selinux_done[i]}" >/dev/null 2>&1; done
   for u in ik-spike-a ik-spike-b $web; do
     pkill -KILL -u "$u" 2>/dev/null
   done
@@ -118,11 +136,11 @@ fi
 apache_conf() { # options
   local mod
   {
-    echo "ServerRoot $work"
+    echo "ServerRoot $ap_root"
     echo "ServerName localhost"
     echo "Listen 127.0.0.1:$port"
-    echo "PidFile $work/apache.pid"
-    echo "DefaultRuntimeDir $work"
+    echo "PidFile $ap_run/ik-spike-apache.pid"
+    echo "DefaultRuntimeDir $ap_run"
     for mod in mpm_event authz_core mime dir unixd log_config; do
       if [[ -f $apache_mods/mod_$mod.so ]]; then
         echo "LoadModule ${mod}_module $apache_mods/mod_$mod.so"
@@ -130,7 +148,7 @@ apache_conf() { # options
     done
     echo "User $web"
     echo "Group $web"
-    echo "ErrorLog $work/error.log"
+    echo "ErrorLog $errlog"
     echo "TypesConfig /etc/mime.types"
     echo "<Directory />"
     echo "  Options None"
@@ -143,7 +161,7 @@ apache_conf() { # options
     echo "  AllowOverride All"
     echo "  Require all granted"
     echo "</Directory>"
-  } >"$work/apache.conf"
+  } >"$ap_conf"
 }
 
 nginx_conf() { # extra server directives
@@ -178,25 +196,36 @@ CONF
 start() {
   local view=$1
   shift
-  : >"$work/error.log"
-  chmod 0644 "$work/error.log"
-  if [[ $view == nosymfollow ]]; then
+  : >"$errlog"
+  chmod 0644 "$errlog"
+  if [[ $view == service ]]; then
+    # Started by systemd, so that the server runs in its own SELinux domain.
+    server_unit=ik-spike-web.service
+    systemctl reset-failed "$server_unit" >/dev/null 2>&1 || true
+    systemd-run --quiet --unit="$server_unit" "$@"
+  elif [[ $view == nosymfollow ]]; then
     unshare --mount --propagation slave -- sh -c \
       'mount --bind /home /home && mount -o remount,bind,ro,nosymfollow /home && exec "$@"' sh "$@" &
   else
     "$@" &
   fi
-  server_pid=$!
+  if [[ $view != service ]]; then server_pid=$!; fi
   for _ in $(seq 50); do
     curl -s -o /dev/null -m 1 "http://127.0.0.1:$port/" && return 0
     sleep 0.1
   done
   echo "run.sh: the server did not start" >&2
-  cat "$work/error.log" >&2
+  cat "$errlog" >&2
+  if [[ -n $server_unit ]]; then journalctl -u "$server_unit" -n 20 --no-pager >&2 || true; fi
   return 1
 }
 
 stop() {
+  if [[ -n $server_unit ]]; then
+    systemctl stop "$server_unit" >/dev/null 2>&1 || true
+    server_unit=""
+    return
+  fi
   kill "$server_pid" 2>/dev/null || true
   wait "$server_pid" 2>/dev/null || true
   server_pid=""
@@ -253,7 +282,7 @@ row() { # NAME HTACCESS(yes|no)
     ht=$(verdict /ht/)
     # Apache quotes the bad line of a .htaccess file in its error log, and
     # customers can read their site's error log.
-    if grep -q "$marker" "$work/error.log"; then ht="LEAK (error log)"; fi
+    if grep -q "$marker" "$errlog"; then ht="LEAK (error log)"; fi
     ht_fifo=$(verdict /ht-fifo/)
   else
     ht="n/a"
@@ -358,4 +387,59 @@ if [[ -n $goserve ]]; then
   stop
   start plain "${as_web[@]}" "$goserve" -listen "127.0.0.1:$port" -home "$home_a" -docroot public_html && row "Go, internal/webfs" no
   stop
+fi
+
+# Apache as a service in its own SELinux domain (httpd_t), with the site
+# labelled for the web server as ADR-0005 decided (decision 5): what does
+# SELinux refuse by itself? Then with httpd_enable_homedirs, the boolean
+# that lets httpd_t into homes, in case the labels alone are not enough.
+selinux=$(getenforce 2>/dev/null || echo "not installed")
+selinux_rows=""
+if [[ -n $apache && -n $apache_mods && $selinux == Enforcing && -d /run/systemd/system ]] &&
+  command -v semanage >/dev/null && command -v restorecon >/dev/null; then
+  sel_start_d=$(LC_ALL=C date +%x)
+  sel_start_t=$(LC_ALL=C date +%T)
+  homedirs=$(getsebool httpd_enable_homedirs 2>/dev/null | awk '{ print $3 }')
+  if semanage port -a -t http_port_t -p tcp "$port" 2>/dev/null; then
+    selinux_done+=("semanage port -d -t http_port_t -p tcp $port")
+  fi
+  semanage fcontext -a -t httpd_user_content_t "$pub(/.*)?"
+  selinux_done+=("semanage fcontext -d '$pub(/.*)?'")
+  restorecon -R "$pub"
+  ap_root=/etc/httpd
+  ap_run=/run/httpd
+  ap_conf=/etc/httpd/ik-spike.conf
+  errlog=/var/log/httpd/ik-spike-error.log
+  install -d /run/httpd
+  restorecon /run/httpd
+  selinux_done+=("rm -f $ap_conf $errlog")
+  apache_conf FollowSymLinks
+  restorecon "$ap_conf"
+  start service "$apache" -f "$ap_conf" -DFOREGROUND &&
+    row "Apache in httpd_t, site labelled httpd_user_content_t, FollowSymLinks" yes
+  stop
+  if [[ $homedirs != on ]]; then
+    setsebool httpd_enable_homedirs on
+    selinux_done+=("setsebool httpd_enable_homedirs off")
+    start service "$apache" -f "$ap_conf" -DFOREGROUND &&
+      row "Apache in httpd_t, labelled site and httpd_enable_homedirs, FollowSymLinks" yes
+    stop
+  fi
+  LC_ALL=C ausearch -m AVC,USER_AVC,SELINUX_ERR -ts "$sel_start_d" "$sel_start_t" >"$work/avc.log" 2>/dev/null || true
+  selinux_rows=$(sed -nE 's/.*avc: +denied +\{ ([^}]*)\} for .* comm="?([^" ]*)"? .*scontext=([^ ]*) tcontext=([^ ]*) tclass=([^ ]*).*/\2: { \1} \3 -> \4 \5/p' "$work/avc.log" |
+    sort | uniq -c | sort -rn | head -20)
+fi
+if [[ $selinux == Enforcing ]]; then
+  echo
+  echo "### SELinux"
+  echo
+  if [[ -z ${sel_start_d:-} ]]; then
+    echo "Apache was not run as a service: it needs systemd, semanage and restorecon (policycoreutils-python-utils)."
+  else
+    echo "The rows \"Apache in httpd_t\" ran Apache as a systemd service, so in httpd_t, with the site labelled httpd_user_content_t (httpd_enable_homedirs was ${homedirs:-unknown} before). Denials during those rows:"
+    echo
+    echo '```'
+    echo "${selinux_rows:-none}"
+    echo '```'
+  fi
 fi

@@ -94,10 +94,22 @@ What it adds to the first run:
 
 - **The races prove nothing on these machines.** With 2 CPUs, the attacker's swap and the server rarely run at the same moment, so even the configurations that leaked 549 to 2,009 times in 4,000 on the 4-CPU development container leaked 0 times here. The race rows of the first run stand; a race must be judged on a machine with at least 4 CPUs.
 - **The rest matches the first run on both systems**, with SELinux enforcing on AlmaLinux: the same leaks, the same hangs on FIFOs, and the same safe configurations. AlmaLinux's NGINX 1.20.1 behaves as Ubuntu's 1.24.0.
-- **SELinux question still open.** The script starts Apache itself, as root, not through systemd, so Apache may not have run in `httpd_t`. Whether SELinux refuses `httpd_t` opening a FIFO in a home needs Apache started as a service.
+- The script starts Apache itself, as root, not through systemd, so in those rows Apache did not run in `httpd_t`. The next section has the rows that did.
+
+### Apache in `httpd_t` on AlmaLinux, with ADR-0005's labels (PR #12)
+
+Two more rows on AlmaLinux 9.9 ran Apache as a systemd service, so in `httpd_t`, with the site labelled `httpd_user_content_t` (ADR-0005, decision 5) and `FollowSymLinks`, the least safe of Apache's settings:
+
+| Server | Plain file | Own symlink | Symlink to B | Dir symlink to B | Symlink race | .htaccess symlink | FIFO | FIFO .htaccess | FIFO race | Answers after |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Apache in `httpd_t`, labelled site | **BROKEN (403)** | refused (403) | safe (403) | safe (403) | safe 0/4000 | safe (403) | safe (403) | safe (403) | safe 0/400 | NO (403) |
+| Apache in `httpd_t`, labelled site and `httpd_enable_homedirs` | ok | follows | safe (403) | safe (403) | safe 0/4000 | safe (403) | safe (403) | safe (403) | safe 0/400 | yes |
+
+- **Labels alone break the site.** `httpd_t` may not search the home directories on the way to the site (8,806 `getattr` denials), so every request got 403.
+- **With the `httpd_enable_homedirs` boolean as well, SELinux by itself refuses every attack in the table**, FIFOs included, even with `FollowSymLinks`: Apache may read only the labelled files, so B's file (`user_home_t`) stays out of reach and a FIFO in the site hangs nothing. The boolean lets `httpd_t` through homes, not into the rest of them.
+- On AlmaLinux this is a second layer under the `nosymfollow` view and the FIFO filter, which stay: Ubuntu has no such layer.
 
 ### Still to run
 
-- AlmaLinux 9 with Apache as a systemd service, so that it runs in `httpd_t`: any AVC denials, and whether SELinux already refuses it opening a FIFO in a home.
 - The races on a machine with at least 4 CPUs, if a configuration's verdict depends on them.
 - The FIFO ban (ADR-0017): that `SystemCallFilter=~mknod mknodat` in an account's units and the cage's seccomp filter stop `mkfifo`, including inside a rootless container. This belongs to the account isolation spike (ADR-0005).
