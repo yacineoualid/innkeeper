@@ -15,7 +15,92 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/hosting/v1/sites.proto.
  */
 export const file_innkeeper_hosting_v1_sites: GenFile = /*@__PURE__*/
-  fileDesc("CiBpbm5rZWVwZXIvaG9zdGluZy92MS9zaXRlcy5wcm90bxIUaW5ua2VlcGVyLmhvc3RpbmcudjEikwEKBkRvbWFpbhIMCgRuYW1lGAEgASgJEg8KB3ByaW1hcnkYAiABKAgSEwoLcmVkaXJlY3RfdG8YAyABKAkSOQoVY2VydGlmaWNhdGVfbm90X2FmdGVyGAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIaChJjZXJ0aWZpY2F0ZV9pc3N1ZXIYBSABKAkiVAoLRG9tYWluQ2hlY2sSDAoEbmFtZRgBIAEoCRITCgtwb2ludHNfaGVyZRgCIAEoCBIRCglhZGRyZXNzZXMYAyADKAkSDwoHcHJvYmxlbRgEIAEoCSI2CglEbnNSZWNvcmQSDAoEbmFtZRgBIAEoCRIMCgR0eXBlGAIgASgJEg0KBXZhbHVlGAMgASgJIo0DCgRTaXRlEgoKAmlkGAEgASgJEhIKCnByb2plY3RfaWQYAiABKAkSFAoMcHJvamVjdF9uYW1lGAMgASgJEgwKBG5hbWUYBCABKAkSLAoEa2luZBgFIAEoDjIeLmlubmtlZXBlci5ob3N0aW5nLnYxLlNpdGVLaW5kEi0KB2RvbWFpbnMYBiADKAsyHC5pbm5rZWVwZXIuaG9zdGluZy52MS5Eb21haW4SFQoNZG9jdW1lbnRfcm9vdBgHIAEoCRIuCgVzdGF0ZRgIIAEoDjIfLmlubmtlZXBlci5ob3N0aW5nLnYxLlNpdGVTdGF0ZRI0CgtkbnNfcmVjb3JkcxgJIAMoCzIfLmlubmtlZXBlci5ob3N0aW5nLnYxLkRuc1JlY29yZBIuCgpjcmVhdGVkX2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIOCgZyZWFzb24YCyABKAkSDwoHbWVzc2FnZRgMIAEoCRIWCg5wcmV2aWV3X2RvbWFpbhgNIAEoCSImChBMaXN0U2l0ZXNSZXF1ZXN0EhIKCnByb2plY3RfaWQYASABKAkiPgoRTGlzdFNpdGVzUmVzcG9uc2USKQoFc2l0ZXMYASADKAsyGi5pbm5rZWVwZXIuaG9zdGluZy52MS5TaXRlIlYKEUNyZWF0ZVNpdGVSZXF1ZXN0EhIKCnByb2plY3RfaWQYASABKAkSDAoEbmFtZRgCIAEoCRIOCgZkb21haW4YAyABKAkSDwoHYWRkX3d3dxgEIAEoCCI+ChJDcmVhdGVTaXRlUmVzcG9uc2USKAoEc2l0ZRgBIAEoCzIaLmlubmtlZXBlci5ob3N0aW5nLnYxLlNpdGUiRAoQQWRkRG9tYWluUmVxdWVzdBIPCgdzaXRlX2lkGAEgASgJEg4KBmRvbWFpbhgCIAEoCRIPCgdhZGRfd3d3GAMgASgIIj0KEUFkZERvbWFpblJlc3BvbnNlEigKBHNpdGUYASABKAsyGi5pbm5rZWVwZXIuaG9zdGluZy52MS5TaXRlIjYKE1JlbW92ZURvbWFpblJlcXVlc3QSDwoHc2l0ZV9pZBgBIAEoCRIOCgZkb21haW4YAiABKAkiQAoUUmVtb3ZlRG9tYWluUmVzcG9uc2USKAoEc2l0ZRgBIAEoCzIaLmlubmtlZXBlci5ob3N0aW5nLnYxLlNpdGUiJgoTQ2hlY2tEb21haW5zUmVxdWVzdBIPCgdzaXRlX2lkGAEgASgJIkkKFENoZWNrRG9tYWluc1Jlc3BvbnNlEjEKBmNoZWNrcxgBIAMoCzIhLmlubmtlZXBlci5ob3N0aW5nLnYxLkRvbWFpbkNoZWNrIh8KEVJlbW92ZVNpdGVSZXF1ZXN0EgoKAmlkGAEgASgJIhQKElJlbW92ZVNpdGVSZXNwb25zZSo7CghTaXRlS2luZBIZChVTSVRFX0tJTkRfVU5TUEVDSUZJRUQQABIUChBTSVRFX0tJTkRfU1RBVElDEAEqngEKCVNpdGVTdGF0ZRIaChZTSVRFX1NUQVRFX1VOU1BFQ0lGSUVEEAASFgoSU0lURV9TVEFURV9XQUlUSU5HEAESFwoTU0lURV9TVEFURV9BUFBMWUlORxACEhQKEFNJVEVfU1RBVEVfUkVBRFkQAxIXChNTSVRFX1NUQVRFX0RFR1JBREVEEAQSFQoRU0lURV9TVEFURV9GQUlMRUQQBTLTBQoLU2l0ZVNlcnZpY2UScQoJTGlzdFNpdGVzEiYuaW5ua2VlcGVyLmhvc3RpbmcudjEuTGlzdFNpdGVzUmVxdWVzdBonLmlubmtlZXBlci5ob3N0aW5nLnYxLkxpc3RTaXRlc1Jlc3BvbnNlIhOQAgHS8xgMaG9zdGluZy5yZWFkEnMKCkNyZWF0ZVNpdGUSJy5pbm5rZWVwZXIuaG9zdGluZy52MS5DcmVhdGVTaXRlUmVxdWVzdBooLmlubmtlZXBlci5ob3N0aW5nLnYxLkNyZWF0ZVNpdGVSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEnAKCUFkZERvbWFpbhImLmlubmtlZXBlci5ob3N0aW5nLnYxLkFkZERvbWFpblJlcXVlc3QaJy5pbm5rZWVwZXIuaG9zdGluZy52MS5BZGREb21haW5SZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEnkKDFJlbW92ZURvbWFpbhIpLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlbW92ZURvbWFpblJlcXVlc3QaKi5pbm5rZWVwZXIuaG9zdGluZy52MS5SZW1vdmVEb21haW5SZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEnoKDENoZWNrRG9tYWlucxIpLmlubmtlZXBlci5ob3N0aW5nLnYxLkNoZWNrRG9tYWluc1JlcXVlc3QaKi5pbm5rZWVwZXIuaG9zdGluZy52MS5DaGVja0RvbWFpbnNSZXNwb25zZSITkAIB0vMYDGhvc3RpbmcucmVhZBJzCgpSZW1vdmVTaXRlEicuaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVtb3ZlU2l0ZVJlcXVlc3QaKC5pbm5rZWVwZXIuaG9zdGluZy52MS5SZW1vdmVTaXRlUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZULhAQoYY29tLmlubmtlZXBlci5ob3N0aW5nLnYxQgpTaXRlc1Byb3RvUAFaR2dpdGh1Yi5jb20veWFjaW5lb3VhbGlkL2lubmtlZXBlci9nZW4vZ28vaW5ua2VlcGVyL2hvc3RpbmcvdjE7aG9zdGluZ3YxogIDSUhYqgIUSW5ua2VlcGVyLkhvc3RpbmcuVjHKAhRJbm5rZWVwZXJcSG9zdGluZ1xWMeICIElubmtlZXBlclxIb3N0aW5nXFYxXEdQQk1ldGFkYXRh6gIWSW5ua2VlcGVyOjpIb3N0aW5nOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options]);
+  fileDesc("CiBpbm5rZWVwZXIvaG9zdGluZy92MS9zaXRlcy5wcm90bxIUaW5ua2VlcGVyLmhvc3RpbmcudjEidgoLUGhwU2V0dGluZ3MSGAoQbWVtb3J5X2xpbWl0X21pYhgBIAEoDRIWCg51cGxvYWRfbWF4X21pYhgCIAEoDRIdChVtYXhfZXhlY3V0aW9uX3NlY29uZHMYAyABKA0SFgoOZGlzcGxheV9lcnJvcnMYBCABKAgiiQEKClBocFZlcnNpb24SDwoHdmVyc2lvbhgBIAEoCRI6ChZzZWN1cml0eV9zdXBwb3J0X3VudGlsGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIaChJzZWN1cml0eV9zdXBwb3J0ZWQYAyABKAgSEgoKaXNfZGVmYXVsdBgEIAEoCCKTAQoGRG9tYWluEgwKBG5hbWUYASABKAkSDwoHcHJpbWFyeRgCIAEoCBITCgtyZWRpcmVjdF90bxgDIAEoCRI5ChVjZXJ0aWZpY2F0ZV9ub3RfYWZ0ZXIYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhoKEmNlcnRpZmljYXRlX2lzc3VlchgFIAEoCSJUCgtEb21haW5DaGVjaxIMCgRuYW1lGAEgASgJEhMKC3BvaW50c19oZXJlGAIgASgIEhEKCWFkZHJlc3NlcxgDIAMoCRIPCgdwcm9ibGVtGAQgASgJIjYKCURuc1JlY29yZBIMCgRuYW1lGAEgASgJEgwKBHR5cGUYAiABKAkSDQoFdmFsdWUYAyABKAki2wMKBFNpdGUSCgoCaWQYASABKAkSEgoKcHJvamVjdF9pZBgCIAEoCRIUCgxwcm9qZWN0X25hbWUYAyABKAkSDAoEbmFtZRgEIAEoCRIsCgRraW5kGAUgASgOMh4uaW5ua2VlcGVyLmhvc3RpbmcudjEuU2l0ZUtpbmQSLQoHZG9tYWlucxgGIAMoCzIcLmlubmtlZXBlci5ob3N0aW5nLnYxLkRvbWFpbhIVCg1kb2N1bWVudF9yb290GAcgASgJEi4KBXN0YXRlGAggASgOMh8uaW5ua2VlcGVyLmhvc3RpbmcudjEuU2l0ZVN0YXRlEjQKC2Ruc19yZWNvcmRzGAkgAygLMh8uaW5ua2VlcGVyLmhvc3RpbmcudjEuRG5zUmVjb3JkEi4KCmNyZWF0ZWRfYXQYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg4KBnJlYXNvbhgLIAEoCRIPCgdtZXNzYWdlGAwgASgJEhYKDnByZXZpZXdfZG9tYWluGA0gASgJEhMKC3BocF92ZXJzaW9uGA4gASgJEjcKDHBocF9zZXR0aW5ncxgPIAEoCzIhLmlubmtlZXBlci5ob3N0aW5nLnYxLlBocFNldHRpbmdzIiYKEExpc3RTaXRlc1JlcXVlc3QSEgoKcHJvamVjdF9pZBgBIAEoCSI+ChFMaXN0U2l0ZXNSZXNwb25zZRIpCgVzaXRlcxgBIAMoCzIaLmlubmtlZXBlci5ob3N0aW5nLnYxLlNpdGUimQEKEUNyZWF0ZVNpdGVSZXF1ZXN0EhIKCnByb2plY3RfaWQYASABKAkSDAoEbmFtZRgCIAEoCRIOCgZkb21haW4YAyABKAkSDwoHYWRkX3d3dxgEIAEoCBIsCgRraW5kGAUgASgOMh4uaW5ua2VlcGVyLmhvc3RpbmcudjEuU2l0ZUtpbmQSEwoLcGhwX3ZlcnNpb24YBiABKAkiPgoSQ3JlYXRlU2l0ZVJlc3BvbnNlEigKBHNpdGUYASABKAsyGi5pbm5rZWVwZXIuaG9zdGluZy52MS5TaXRlIkQKEEFkZERvbWFpblJlcXVlc3QSDwoHc2l0ZV9pZBgBIAEoCRIOCgZkb21haW4YAiABKAkSDwoHYWRkX3d3dxgDIAEoCCI9ChFBZGREb21haW5SZXNwb25zZRIoCgRzaXRlGAEgASgLMhouaW5ua2VlcGVyLmhvc3RpbmcudjEuU2l0ZSI2ChNSZW1vdmVEb21haW5SZXF1ZXN0Eg8KB3NpdGVfaWQYASABKAkSDgoGZG9tYWluGAIgASgJIkAKFFJlbW92ZURvbWFpblJlc3BvbnNlEigKBHNpdGUYASABKAsyGi5pbm5rZWVwZXIuaG9zdGluZy52MS5TaXRlIiYKE0NoZWNrRG9tYWluc1JlcXVlc3QSDwoHc2l0ZV9pZBgBIAEoCSJJChRDaGVja0RvbWFpbnNSZXNwb25zZRIxCgZjaGVja3MYASADKAsyIS5pbm5rZWVwZXIuaG9zdGluZy52MS5Eb21haW5DaGVjayKbAQoRVXBkYXRlU2l0ZVJlcXVlc3QSCgoCaWQYASABKAkSLAoEa2luZBgCIAEoDjIeLmlubmtlZXBlci5ob3N0aW5nLnYxLlNpdGVLaW5kEhMKC3BocF92ZXJzaW9uGAMgASgJEjcKDHBocF9zZXR0aW5ncxgEIAEoCzIhLmlubmtlZXBlci5ob3N0aW5nLnYxLlBocFNldHRpbmdzIj4KElVwZGF0ZVNpdGVSZXNwb25zZRIoCgRzaXRlGAEgASgLMhouaW5ua2VlcGVyLmhvc3RpbmcudjEuU2l0ZSIYChZMaXN0UGhwVmVyc2lvbnNSZXF1ZXN0Ik0KF0xpc3RQaHBWZXJzaW9uc1Jlc3BvbnNlEjIKCHZlcnNpb25zGAEgAygLMiAuaW5ua2VlcGVyLmhvc3RpbmcudjEuUGhwVmVyc2lvbiIfChFSZW1vdmVTaXRlUmVxdWVzdBIKCgJpZBgBIAEoCSIUChJSZW1vdmVTaXRlUmVzcG9uc2UqTgoIU2l0ZUtpbmQSGQoVU0lURV9LSU5EX1VOU1BFQ0lGSUVEEAASFAoQU0lURV9LSU5EX1NUQVRJQxABEhEKDVNJVEVfS0lORF9QSFAQAiqeAQoJU2l0ZVN0YXRlEhoKFlNJVEVfU1RBVEVfVU5TUEVDSUZJRUQQABIWChJTSVRFX1NUQVRFX1dBSVRJTkcQARIXChNTSVRFX1NUQVRFX0FQUExZSU5HEAISFAoQU0lURV9TVEFURV9SRUFEWRADEhcKE1NJVEVfU1RBVEVfREVHUkFERUQQBBIVChFTSVRFX1NUQVRFX0ZBSUxFRBAFMs4HCgtTaXRlU2VydmljZRJxCglMaXN0U2l0ZXMSJi5pbm5rZWVwZXIuaG9zdGluZy52MS5MaXN0U2l0ZXNSZXF1ZXN0GicuaW5ua2VlcGVyLmhvc3RpbmcudjEuTGlzdFNpdGVzUmVzcG9uc2UiE5ACAdLzGAxob3N0aW5nLnJlYWQScwoKQ3JlYXRlU2l0ZRInLmlubmtlZXBlci5ob3N0aW5nLnYxLkNyZWF0ZVNpdGVSZXF1ZXN0GiguaW5ua2VlcGVyLmhvc3RpbmcudjEuQ3JlYXRlU2l0ZVJlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2UScAoJQWRkRG9tYWluEiYuaW5ua2VlcGVyLmhvc3RpbmcudjEuQWRkRG9tYWluUmVxdWVzdBonLmlubmtlZXBlci5ob3N0aW5nLnYxLkFkZERvbWFpblJlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2USeQoMUmVtb3ZlRG9tYWluEikuaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVtb3ZlRG9tYWluUmVxdWVzdBoqLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlbW92ZURvbWFpblJlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2USegoMQ2hlY2tEb21haW5zEikuaW5ua2VlcGVyLmhvc3RpbmcudjEuQ2hlY2tEb21haW5zUmVxdWVzdBoqLmlubmtlZXBlci5ob3N0aW5nLnYxLkNoZWNrRG9tYWluc1Jlc3BvbnNlIhOQAgHS8xgMaG9zdGluZy5yZWFkEnMKClVwZGF0ZVNpdGUSJy5pbm5rZWVwZXIuaG9zdGluZy52MS5VcGRhdGVTaXRlUmVxdWVzdBooLmlubmtlZXBlci5ob3N0aW5nLnYxLlVwZGF0ZVNpdGVSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEoMBCg9MaXN0UGhwVmVyc2lvbnMSLC5pbm5rZWVwZXIuaG9zdGluZy52MS5MaXN0UGhwVmVyc2lvbnNSZXF1ZXN0Gi0uaW5ua2VlcGVyLmhvc3RpbmcudjEuTGlzdFBocFZlcnNpb25zUmVzcG9uc2UiE5ACAdLzGAxob3N0aW5nLnJlYWQScwoKUmVtb3ZlU2l0ZRInLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlbW92ZVNpdGVSZXF1ZXN0GiguaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVtb3ZlU2l0ZVJlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2VC4QEKGGNvbS5pbm5rZWVwZXIuaG9zdGluZy52MUIKU2l0ZXNQcm90b1ABWkdnaXRodWIuY29tL3lhY2luZW91YWxpZC9pbm5rZWVwZXIvZ2VuL2dvL2lubmtlZXBlci9ob3N0aW5nL3YxO2hvc3Rpbmd2MaICA0lIWKoCFElubmtlZXBlci5Ib3N0aW5nLlYxygIUSW5ua2VlcGVyXEhvc3RpbmdcVjHiAiBJbm5rZWVwZXJcSG9zdGluZ1xWMVxHUEJNZXRhZGF0YeoCFklubmtlZXBlcjo6SG9zdGluZzo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options]);
+
+/**
+ * PhpSettings are a PHP site's php.ini settings that the panel offers
+ * (ADR-0021, Q3). The project's own .user.ini files can set others.
+ *
+ * @generated from message innkeeper.hosting.v1.PhpSettings
+ */
+export type PhpSettings = Message<"innkeeper.hosting.v1.PhpSettings"> & {
+  /**
+   * memory_limit, 32 to 4096 MiB.
+   *
+   * @generated from field: uint32 memory_limit_mib = 1;
+   */
+  memoryLimitMib: number;
+
+  /**
+   * upload_max_filesize and post_max_size, 1 to 2048 MiB.
+   *
+   * @generated from field: uint32 upload_max_mib = 2;
+   */
+  uploadMaxMib: number;
+
+  /**
+   * max_execution_time, 1 to 3600 seconds.
+   *
+   * @generated from field: uint32 max_execution_seconds = 3;
+   */
+  maxExecutionSeconds: number;
+
+  /**
+   * display_errors: show errors in pages, for development only.
+   *
+   * @generated from field: bool display_errors = 4;
+   */
+  displayErrors: boolean;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.PhpSettings.
+ * Use `create(PhpSettingsSchema)` to create a new message.
+ */
+export const PhpSettingsSchema: GenMessage<PhpSettings> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_sites, 0);
+
+/**
+ * PhpVersion is a PHP version that sites can use.
+ *
+ * @generated from message innkeeper.hosting.v1.PhpVersion
+ */
+export type PhpVersion = Message<"innkeeper.hosting.v1.PhpVersion"> & {
+  /**
+   * Such as 8.4.
+   *
+   * @generated from field: string version = 1;
+   */
+  version: string;
+
+  /**
+   * When the PHP project stops fixing its security problems.
+   *
+   * @generated from field: google.protobuf.Timestamp security_support_until = 2;
+   */
+  securitySupportUntil?: Timestamp | undefined;
+
+  /**
+   * The PHP project still fixes its security problems.
+   *
+   * @generated from field: bool security_supported = 3;
+   */
+  securitySupported: boolean;
+
+  /**
+   * New PHP sites get this version unless another is chosen.
+   *
+   * @generated from field: bool is_default = 4;
+   */
+  isDefault: boolean;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.PhpVersion.
+ * Use `create(PhpVersionSchema)` to create a new message.
+ */
+export const PhpVersionSchema: GenMessage<PhpVersion> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_sites, 1);
 
 /**
  * Domain is a host name of a site.
@@ -65,7 +150,7 @@ export type Domain = Message<"innkeeper.hosting.v1.Domain"> & {
  * Use `create(DomainSchema)` to create a new message.
  */
 export const DomainSchema: GenMessage<Domain> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_sites, 0);
+  messageDesc(file_innkeeper_hosting_v1_sites, 2);
 
 /**
  * DomainCheck is where a domain points.
@@ -105,7 +190,7 @@ export type DomainCheck = Message<"innkeeper.hosting.v1.DomainCheck"> & {
  * Use `create(DomainCheckSchema)` to create a new message.
  */
 export const DomainCheckSchema: GenMessage<DomainCheck> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_sites, 1);
+  messageDesc(file_innkeeper_hosting_v1_sites, 3);
 
 /**
  * DnsRecord is a record to add at the domain's DNS provider.
@@ -136,7 +221,7 @@ export type DnsRecord = Message<"innkeeper.hosting.v1.DnsRecord"> & {
  * Use `create(DnsRecordSchema)` to create a new message.
  */
 export const DnsRecordSchema: GenMessage<DnsRecord> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_sites, 2);
+  messageDesc(file_innkeeper_hosting_v1_sites, 4);
 
 /**
  * Site is a site in a project.
@@ -226,6 +311,19 @@ export type Site = Message<"innkeeper.hosting.v1.Site"> & {
    * @generated from field: string preview_domain = 13;
    */
   previewDomain: string;
+
+  /**
+   * For a PHP site, its PHP version, such as 8.4, and settings. Kept when
+   * the site turns static, for when it turns back.
+   *
+   * @generated from field: string php_version = 14;
+   */
+  phpVersion: string;
+
+  /**
+   * @generated from field: innkeeper.hosting.v1.PhpSettings php_settings = 15;
+   */
+  phpSettings?: PhpSettings | undefined;
 };
 
 /**
@@ -233,7 +331,7 @@ export type Site = Message<"innkeeper.hosting.v1.Site"> & {
  * Use `create(SiteSchema)` to create a new message.
  */
 export const SiteSchema: GenMessage<Site> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_sites, 3);
+  messageDesc(file_innkeeper_hosting_v1_sites, 5);
 
 /**
  * ListSitesRequest says which sites to list.
@@ -254,7 +352,7 @@ export type ListSitesRequest = Message<"innkeeper.hosting.v1.ListSitesRequest"> 
  * Use `create(ListSitesRequestSchema)` to create a new message.
  */
 export const ListSitesRequestSchema: GenMessage<ListSitesRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_sites, 4);
+  messageDesc(file_innkeeper_hosting_v1_sites, 6);
 
 /**
  * ListSitesResponse holds the sites.
@@ -273,7 +371,7 @@ export type ListSitesResponse = Message<"innkeeper.hosting.v1.ListSitesResponse"
  * Use `create(ListSitesResponseSchema)` to create a new message.
  */
 export const ListSitesResponseSchema: GenMessage<ListSitesResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_sites, 5);
+  messageDesc(file_innkeeper_hosting_v1_sites, 7);
 
 /**
  * CreateSiteRequest creates a site.
@@ -304,6 +402,20 @@ export type CreateSiteRequest = Message<"innkeeper.hosting.v1.CreateSiteRequest"
    * @generated from field: bool add_www = 4;
    */
   addWww: boolean;
+
+  /**
+   * What it runs; unspecified means static.
+   *
+   * @generated from field: innkeeper.hosting.v1.SiteKind kind = 5;
+   */
+  kind: SiteKind;
+
+  /**
+   * For a PHP site, its PHP version; empty for the default.
+   *
+   * @generated from field: string php_version = 6;
+   */
+  phpVersion: string;
 };
 
 /**
@@ -311,7 +423,7 @@ export type CreateSiteRequest = Message<"innkeeper.hosting.v1.CreateSiteRequest"
  * Use `create(CreateSiteRequestSchema)` to create a new message.
  */
 export const CreateSiteRequestSchema: GenMessage<CreateSiteRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_sites, 6);
+  messageDesc(file_innkeeper_hosting_v1_sites, 8);
 
 /**
  * CreateSiteResponse holds the new site.
@@ -330,7 +442,7 @@ export type CreateSiteResponse = Message<"innkeeper.hosting.v1.CreateSiteRespons
  * Use `create(CreateSiteResponseSchema)` to create a new message.
  */
 export const CreateSiteResponseSchema: GenMessage<CreateSiteResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_sites, 7);
+  messageDesc(file_innkeeper_hosting_v1_sites, 9);
 
 /**
  * AddDomainRequest adds a domain to a site.
@@ -361,7 +473,7 @@ export type AddDomainRequest = Message<"innkeeper.hosting.v1.AddDomainRequest"> 
  * Use `create(AddDomainRequestSchema)` to create a new message.
  */
 export const AddDomainRequestSchema: GenMessage<AddDomainRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_sites, 8);
+  messageDesc(file_innkeeper_hosting_v1_sites, 10);
 
 /**
  * AddDomainResponse holds the changed site.
@@ -380,7 +492,7 @@ export type AddDomainResponse = Message<"innkeeper.hosting.v1.AddDomainResponse"
  * Use `create(AddDomainResponseSchema)` to create a new message.
  */
 export const AddDomainResponseSchema: GenMessage<AddDomainResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_sites, 9);
+  messageDesc(file_innkeeper_hosting_v1_sites, 11);
 
 /**
  * RemoveDomainRequest takes a domain off a site.
@@ -404,7 +516,7 @@ export type RemoveDomainRequest = Message<"innkeeper.hosting.v1.RemoveDomainRequ
  * Use `create(RemoveDomainRequestSchema)` to create a new message.
  */
 export const RemoveDomainRequestSchema: GenMessage<RemoveDomainRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_sites, 10);
+  messageDesc(file_innkeeper_hosting_v1_sites, 12);
 
 /**
  * RemoveDomainResponse holds the changed site.
@@ -423,7 +535,7 @@ export type RemoveDomainResponse = Message<"innkeeper.hosting.v1.RemoveDomainRes
  * Use `create(RemoveDomainResponseSchema)` to create a new message.
  */
 export const RemoveDomainResponseSchema: GenMessage<RemoveDomainResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_sites, 11);
+  messageDesc(file_innkeeper_hosting_v1_sites, 13);
 
 /**
  * CheckDomainsRequest names the site.
@@ -442,7 +554,7 @@ export type CheckDomainsRequest = Message<"innkeeper.hosting.v1.CheckDomainsRequ
  * Use `create(CheckDomainsRequestSchema)` to create a new message.
  */
 export const CheckDomainsRequestSchema: GenMessage<CheckDomainsRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_sites, 12);
+  messageDesc(file_innkeeper_hosting_v1_sites, 14);
 
 /**
  * CheckDomainsResponse holds a check per domain.
@@ -461,7 +573,97 @@ export type CheckDomainsResponse = Message<"innkeeper.hosting.v1.CheckDomainsRes
  * Use `create(CheckDomainsResponseSchema)` to create a new message.
  */
 export const CheckDomainsResponseSchema: GenMessage<CheckDomainsResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_sites, 13);
+  messageDesc(file_innkeeper_hosting_v1_sites, 15);
+
+/**
+ * UpdateSiteRequest says what the site runs from now on.
+ *
+ * @generated from message innkeeper.hosting.v1.UpdateSiteRequest
+ */
+export type UpdateSiteRequest = Message<"innkeeper.hosting.v1.UpdateSiteRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: innkeeper.hosting.v1.SiteKind kind = 2;
+   */
+  kind: SiteKind;
+
+  /**
+   * For a PHP site: the PHP version, empty for the site's current one or
+   * the default, and the settings, unset to keep the current ones.
+   *
+   * @generated from field: string php_version = 3;
+   */
+  phpVersion: string;
+
+  /**
+   * @generated from field: innkeeper.hosting.v1.PhpSettings php_settings = 4;
+   */
+  phpSettings?: PhpSettings | undefined;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.UpdateSiteRequest.
+ * Use `create(UpdateSiteRequestSchema)` to create a new message.
+ */
+export const UpdateSiteRequestSchema: GenMessage<UpdateSiteRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_sites, 16);
+
+/**
+ * UpdateSiteResponse holds the changed site.
+ *
+ * @generated from message innkeeper.hosting.v1.UpdateSiteResponse
+ */
+export type UpdateSiteResponse = Message<"innkeeper.hosting.v1.UpdateSiteResponse"> & {
+  /**
+   * @generated from field: innkeeper.hosting.v1.Site site = 1;
+   */
+  site?: Site | undefined;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.UpdateSiteResponse.
+ * Use `create(UpdateSiteResponseSchema)` to create a new message.
+ */
+export const UpdateSiteResponseSchema: GenMessage<UpdateSiteResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_sites, 17);
+
+/**
+ * ListPhpVersionsRequest has no fields.
+ *
+ * @generated from message innkeeper.hosting.v1.ListPhpVersionsRequest
+ */
+export type ListPhpVersionsRequest = Message<"innkeeper.hosting.v1.ListPhpVersionsRequest"> & {
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.ListPhpVersionsRequest.
+ * Use `create(ListPhpVersionsRequestSchema)` to create a new message.
+ */
+export const ListPhpVersionsRequestSchema: GenMessage<ListPhpVersionsRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_sites, 18);
+
+/**
+ * ListPhpVersionsResponse holds the versions, newest first.
+ *
+ * @generated from message innkeeper.hosting.v1.ListPhpVersionsResponse
+ */
+export type ListPhpVersionsResponse = Message<"innkeeper.hosting.v1.ListPhpVersionsResponse"> & {
+  /**
+   * @generated from field: repeated innkeeper.hosting.v1.PhpVersion versions = 1;
+   */
+  versions: PhpVersion[];
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.ListPhpVersionsResponse.
+ * Use `create(ListPhpVersionsResponseSchema)` to create a new message.
+ */
+export const ListPhpVersionsResponseSchema: GenMessage<ListPhpVersionsResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_sites, 19);
 
 /**
  * RemoveSiteRequest removes a site.
@@ -480,7 +682,7 @@ export type RemoveSiteRequest = Message<"innkeeper.hosting.v1.RemoveSiteRequest"
  * Use `create(RemoveSiteRequestSchema)` to create a new message.
  */
 export const RemoveSiteRequestSchema: GenMessage<RemoveSiteRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_sites, 14);
+  messageDesc(file_innkeeper_hosting_v1_sites, 20);
 
 /**
  * RemoveSiteResponse has no fields.
@@ -495,7 +697,7 @@ export type RemoveSiteResponse = Message<"innkeeper.hosting.v1.RemoveSiteRespons
  * Use `create(RemoveSiteResponseSchema)` to create a new message.
  */
 export const RemoveSiteResponseSchema: GenMessage<RemoveSiteResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_sites, 15);
+  messageDesc(file_innkeeper_hosting_v1_sites, 21);
 
 /**
  * SiteKind is what a site runs.
@@ -514,6 +716,14 @@ export enum SiteKind {
    * @generated from enum value: SITE_KIND_STATIC = 1;
    */
   STATIC = 1,
+
+  /**
+   * Classic PHP: Apache with .htaccess files, in front of the project's
+   * PHP-FPM for the site's PHP version (ADR-0021).
+   *
+   * @generated from enum value: SITE_KIND_PHP = 2;
+   */
+  PHP = 2,
 }
 
 /**
@@ -634,6 +844,28 @@ export const SiteService: GenService<{
     methodKind: "unary";
     input: typeof CheckDomainsRequestSchema;
     output: typeof CheckDomainsResponseSchema;
+  },
+  /**
+   * UpdateSite changes what a site runs: its kind, and for a PHP site its
+   * PHP version and settings. Its files and domains stay as they are.
+   *
+   * @generated from rpc innkeeper.hosting.v1.SiteService.UpdateSite
+   */
+  updateSite: {
+    methodKind: "unary";
+    input: typeof UpdateSiteRequestSchema;
+    output: typeof UpdateSiteResponseSchema;
+  },
+  /**
+   * ListPhpVersions returns the PHP versions a site can use, newest first
+   * (ADR-0021).
+   *
+   * @generated from rpc innkeeper.hosting.v1.SiteService.ListPhpVersions
+   */
+  listPhpVersions: {
+    methodKind: "unary";
+    input: typeof ListPhpVersionsRequestSchema;
+    output: typeof ListPhpVersionsResponseSchema;
   },
   /**
    * RemoveSite removes a site and frees its domains. Its files stay in the

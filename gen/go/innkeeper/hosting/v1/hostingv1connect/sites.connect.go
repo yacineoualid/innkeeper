@@ -36,6 +36,11 @@ const (
 	SiteServiceRemoveDomainProcedure = "/innkeeper.hosting.v1.SiteService/RemoveDomain"
 	// SiteServiceCheckDomainsProcedure is the procedure name of the SiteService's CheckDomains RPC.
 	SiteServiceCheckDomainsProcedure = "/innkeeper.hosting.v1.SiteService/CheckDomains"
+	// SiteServiceUpdateSiteProcedure is the procedure name of the SiteService's UpdateSite RPC.
+	SiteServiceUpdateSiteProcedure = "/innkeeper.hosting.v1.SiteService/UpdateSite"
+	// SiteServiceListPhpVersionsProcedure is the procedure name of the SiteService's ListPhpVersions
+	// RPC.
+	SiteServiceListPhpVersionsProcedure = "/innkeeper.hosting.v1.SiteService/ListPhpVersions"
 	// SiteServiceRemoveSiteProcedure is the procedure name of the SiteService's RemoveSite RPC.
 	SiteServiceRemoveSiteProcedure = "/innkeeper.hosting.v1.SiteService/RemoveSite"
 )
@@ -78,6 +83,21 @@ var (
 			IdempotencyLevel: connect.IdempotencyNoSideEffects,
 		}
 	})
+	siteServiceUpdateSiteSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_sites_proto.Services().ByName("SiteService").Methods().ByName("UpdateSite"),
+			Procedure:  SiteServiceUpdateSiteProcedure,
+		}
+	})
+	siteServiceListPhpVersionsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_hosting_v1_sites_proto.Services().ByName("SiteService").Methods().ByName("ListPhpVersions"),
+			Procedure:        SiteServiceListPhpVersionsProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
 	siteServiceRemoveSiteSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -102,6 +122,12 @@ type SiteServiceClient interface {
 	// CheckDomains looks up where a site's domains point: whether their A
 	// and AAAA records lead to the server's public addresses.
 	CheckDomains(context.Context, *v1.CheckDomainsRequest) (*v1.CheckDomainsResponse, error)
+	// UpdateSite changes what a site runs: its kind, and for a PHP site its
+	// PHP version and settings. Its files and domains stay as they are.
+	UpdateSite(context.Context, *v1.UpdateSiteRequest) (*v1.UpdateSiteResponse, error)
+	// ListPhpVersions returns the PHP versions a site can use, newest first
+	// (ADR-0021).
+	ListPhpVersions(context.Context, *v1.ListPhpVersionsRequest) (*v1.ListPhpVersionsResponse, error)
 	// RemoveSite removes a site and frees its domains. Its files stay in the
 	// project's home.
 	RemoveSite(context.Context, *v1.RemoveSiteRequest) (*v1.RemoveSiteResponse, error)
@@ -128,6 +154,12 @@ type SiteServiceHandler interface {
 	// CheckDomains looks up where a site's domains point: whether their A
 	// and AAAA records lead to the server's public addresses.
 	CheckDomains(context.Context, *v1.CheckDomainsRequest) (*v1.CheckDomainsResponse, error)
+	// UpdateSite changes what a site runs: its kind, and for a PHP site its
+	// PHP version and settings. Its files and domains stay as they are.
+	UpdateSite(context.Context, *v1.UpdateSiteRequest) (*v1.UpdateSiteResponse, error)
+	// ListPhpVersions returns the PHP versions a site can use, newest first
+	// (ADR-0021).
+	ListPhpVersions(context.Context, *v1.ListPhpVersionsRequest) (*v1.ListPhpVersionsResponse, error)
 	// RemoveSite removes a site and frees its domains. Its files stay in the
 	// project's home.
 	RemoveSite(context.Context, *v1.RemoveSiteRequest) (*v1.RemoveSiteResponse, error)
@@ -143,6 +175,8 @@ func RegisterSiteServiceHandler(server *connect.Server, svc SiteServiceHandler) 
 		connect.Method{Spec: siteServiceAddDomainSpec(), Handler: adapter.addDomain},
 		connect.Method{Spec: siteServiceRemoveDomainSpec(), Handler: adapter.removeDomain},
 		connect.Method{Spec: siteServiceCheckDomainsSpec(), Handler: adapter.checkDomains},
+		connect.Method{Spec: siteServiceUpdateSiteSpec(), Handler: adapter.updateSite},
+		connect.Method{Spec: siteServiceListPhpVersionsSpec(), Handler: adapter.listPhpVersions},
 		connect.Method{Spec: siteServiceRemoveSiteSpec(), Handler: adapter.removeSite},
 	)
 }
@@ -168,6 +202,14 @@ func (UnimplementedSiteServiceHandler) RemoveDomain(context.Context, *v1.RemoveD
 
 func (UnimplementedSiteServiceHandler) CheckDomains(context.Context, *v1.CheckDomainsRequest) (*v1.CheckDomainsResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.SiteService.CheckDomains is not implemented")
+}
+
+func (UnimplementedSiteServiceHandler) UpdateSite(context.Context, *v1.UpdateSiteRequest) (*v1.UpdateSiteResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.SiteService.UpdateSite is not implemented")
+}
+
+func (UnimplementedSiteServiceHandler) ListPhpVersions(context.Context, *v1.ListPhpVersionsRequest) (*v1.ListPhpVersionsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.SiteService.ListPhpVersions is not implemented")
 }
 
 func (UnimplementedSiteServiceHandler) RemoveSite(context.Context, *v1.RemoveSiteRequest) (*v1.RemoveSiteResponse, error) {
@@ -213,6 +255,22 @@ func (c *siteServiceClient) RemoveDomain(ctx context.Context, req *v1.RemoveDoma
 func (c *siteServiceClient) CheckDomains(ctx context.Context, req *v1.CheckDomainsRequest) (*v1.CheckDomainsResponse, error) {
 	var res v1.CheckDomainsResponse
 	if err := c.client.CallUnary(ctx, siteServiceCheckDomainsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *siteServiceClient) UpdateSite(ctx context.Context, req *v1.UpdateSiteRequest) (*v1.UpdateSiteResponse, error) {
+	var res v1.UpdateSiteResponse
+	if err := c.client.CallUnary(ctx, siteServiceUpdateSiteSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *siteServiceClient) ListPhpVersions(ctx context.Context, req *v1.ListPhpVersionsRequest) (*v1.ListPhpVersionsResponse, error) {
+	var res v1.ListPhpVersionsResponse
+	if err := c.client.CallUnary(ctx, siteServiceListPhpVersionsSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -282,6 +340,30 @@ func (h siteServiceHandler) checkDomains(ctx context.Context, _ connect.Spec, st
 		return err
 	}
 	res, err := h.svc.CheckDomains(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h siteServiceHandler) updateSite(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.UpdateSiteRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.UpdateSite(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h siteServiceHandler) listPhpVersions(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListPhpVersionsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListPhpVersions(ctx, &req)
 	if err != nil {
 		return err
 	}

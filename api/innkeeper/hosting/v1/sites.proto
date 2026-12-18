@@ -35,6 +35,17 @@ service SiteService {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "hosting.read";
   }
+  // UpdateSite changes what a site runs: its kind, and for a PHP site its
+  // PHP version and settings. Its files and domains stay as they are.
+  rpc UpdateSite(UpdateSiteRequest) returns (UpdateSiteResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // ListPhpVersions returns the PHP versions a site can use, newest first
+  // (ADR-0021).
+  rpc ListPhpVersions(ListPhpVersionsRequest) returns (ListPhpVersionsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
   // RemoveSite removes a site and frees its domains. Its files stay in the
   // project's home.
   rpc RemoveSite(RemoveSiteRequest) returns (RemoveSiteResponse) {
@@ -47,6 +58,34 @@ enum SiteKind {
   SITE_KIND_UNSPECIFIED = 0;
   // Files served by the edge.
   SITE_KIND_STATIC = 1;
+  // Classic PHP: Apache with .htaccess files, in front of the project's
+  // PHP-FPM for the site's PHP version (ADR-0021).
+  SITE_KIND_PHP = 2;
+}
+
+// PhpSettings are a PHP site's php.ini settings that the panel offers
+// (ADR-0021, Q3). The project's own .user.ini files can set others.
+message PhpSettings {
+  // memory_limit, 32 to 4096 MiB.
+  uint32 memory_limit_mib = 1;
+  // upload_max_filesize and post_max_size, 1 to 2048 MiB.
+  uint32 upload_max_mib = 2;
+  // max_execution_time, 1 to 3600 seconds.
+  uint32 max_execution_seconds = 3;
+  // display_errors: show errors in pages, for development only.
+  bool display_errors = 4;
+}
+
+// PhpVersion is a PHP version that sites can use.
+message PhpVersion {
+  // Such as 8.4.
+  string version = 1;
+  // When the PHP project stops fixing its security problems.
+  google.protobuf.Timestamp security_support_until = 2;
+  // The PHP project still fixes its security problems.
+  bool security_supported = 3;
+  // New PHP sites get this version unless another is chosen.
+  bool is_default = 4;
 }
 
 // SiteState says how far the site's server got with it.
@@ -125,6 +164,10 @@ message Site {
   // such as blog-alice.203-0-113-10.sslip.io; empty without a public IPv4
   // address in setup (ADR-0020, Q2).
   string preview_domain = 13;
+  // For a PHP site, its PHP version, such as 8.4, and settings. Kept when
+  // the site turns static, for when it turns back.
+  string php_version = 14;
+  PhpSettings php_settings = 15;
 }
 
 // ListSitesRequest says which sites to list.
@@ -146,6 +189,10 @@ message CreateSiteRequest {
   string domain = 3;
   // Also add www.<domain>, redirecting to it.
   bool add_www = 4;
+  // What it runs; unspecified means static.
+  SiteKind kind = 5;
+  // For a PHP site, its PHP version; empty for the default.
+  string php_version = 6;
 }
 
 // CreateSiteResponse holds the new site.
@@ -185,6 +232,29 @@ message CheckDomainsRequest {
 // CheckDomainsResponse holds a check per domain.
 message CheckDomainsResponse {
   repeated DomainCheck checks = 1;
+}
+
+// UpdateSiteRequest says what the site runs from now on.
+message UpdateSiteRequest {
+  string id = 1;
+  SiteKind kind = 2;
+  // For a PHP site: the PHP version, empty for the site's current one or
+  // the default, and the settings, unset to keep the current ones.
+  string php_version = 3;
+  PhpSettings php_settings = 4;
+}
+
+// UpdateSiteResponse holds the changed site.
+message UpdateSiteResponse {
+  Site site = 1;
+}
+
+// ListPhpVersionsRequest has no fields.
+message ListPhpVersionsRequest {}
+
+// ListPhpVersionsResponse holds the versions, newest first.
+message ListPhpVersionsResponse {
+  repeated PhpVersion versions = 1;
 }
 
 // RemoveSiteRequest removes a site.

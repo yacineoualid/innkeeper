@@ -201,12 +201,25 @@ message SiteSpec {
   uint32 uid = 2;
   // The site's name, unique within the account.
   string name = 3;
-  // "static": the edge serves the files.
+  // "static": the edge serves the files. "php": Apache and the account's
+  // PHP-FPM serve them (ADR-0021).
   string kind = 4;
   // The document root, inside the account's home, such as
   // /home/alice/sites/blog/public.
   string document_root = 5;
   repeated SiteDomain domains = 6;
+  // For a PHP site.
+  PhpSpec php = 7;
+}
+
+// PhpSpec is what a PHP site runs with.
+message PhpSpec {
+  // Such as 8.4.
+  string version = 1;
+  uint32 memory_limit_mib = 2;
+  uint32 upload_max_mib = 3;
+  uint32 max_execution_seconds = 4;
+  bool display_errors = 5;
 }
 
 // SiteDomain is a host name of a site.
