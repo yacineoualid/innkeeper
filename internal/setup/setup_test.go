@@ -16,11 +16,13 @@ import (
 
 	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/proto"
 
 	nodev1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/node/v1"
 	setupv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/setup/v1"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/secrets"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
@@ -632,4 +634,41 @@ func TestEmailChecks(t *testing.T) {
 	h.svc.checking.Store(true)
 	_, err := h.svc.CheckEmail(h.owner, &setupv1.CheckEmailRequest{})
 	wantCode(t, "a second check at once", err, connect.CodeAborted)
+}
+
+// fakePublisher records the events published.
+type fakePublisher struct{ got []jobs.Event }
+
+func (f *fakePublisher) Publish(_ context.Context, _ pgx.Tx, e jobs.Event) error {
+	f.got = append(f.got, e)
+	return nil
+}
+
+func TestEvents(t *testing.T) {
+	h := newHarness(t)
+	pub := &fakePublisher{}
+	h.svc.cfg.Events = pub
+	a := complete()
+	if err := h.svc.Save(bg, Actor{Source: "cli"}, Input{Answers: a}); err != nil {
+		t.Fatal(err)
+	}
+	if len(pub.got) != 1 || pub.got[0].Type != EventChanged || !strings.Contains(pub.got[0].Data["changed"], "identity") {
+		t.Fatalf("events after a save = %+v", pub.got)
+	}
+	// The same answers again change nothing, so nothing is published.
+	if err := h.svc.Save(bg, Actor{Source: "cli"}, Input{Answers: a}); err != nil {
+		t.Fatal(err)
+	}
+	if len(pub.got) != 1 {
+		t.Errorf("events after the same answers = %+v", pub.got)
+	}
+	if email, err := ACMEEmail(bg, h.st.Queries()); err != nil || email != a.GetIdentity().GetAcmeEmail() {
+		t.Errorf("ACMEEmail = %q, %v", email, err)
+	}
+	if _, err := h.svc.FinishSetup(h.owner, &setupv1.FinishSetupRequest{}); err != nil {
+		t.Fatal(err)
+	}
+	if len(pub.got) != 2 || pub.got[1].Data["changed"] != "finished" {
+		t.Errorf("events after finishing = %+v", pub.got)
+	}
 }
