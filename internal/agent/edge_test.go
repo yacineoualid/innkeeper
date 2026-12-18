@@ -1,0 +1,60 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package agent
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
+	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
+)
+
+type fakeEdge struct {
+	got []edgeapi.Settings
+	err error
+}
+
+func (f *fakeEdge) PutSettings(_ context.Context, s edgeapi.Settings) error {
+	f.got = append(f.got, s)
+	return f.err
+}
+
+func TestEdgeReconciler(t *testing.T) {
+	edgeObj := func(email string) *agentv1.DesiredObject {
+		return &agentv1.DesiredObject{
+			Kind: edgeapi.Kind, Id: "n1", Generation: 1,
+			Spec: &agentv1.DesiredObject_Edge{Edge: &agentv1.EdgeSpec{AcmeEmail: email}},
+		}
+	}
+	for _, tc := range []struct {
+		name   string
+		obj    *agentv1.DesiredObject
+		err    error
+		state  agentv1.ObjectState
+		reason string
+		sent   bool
+	}{
+		{"with an email", edgeObj("admin@example.com"), nil, agentv1.ObjectState_OBJECT_STATE_READY, "", true},
+		{"without one", edgeObj(""), nil, agentv1.ObjectState_OBJECT_STATE_DEGRADED, "NoContactEmail", true},
+		{"a bad email", edgeObj("not an address"), nil, agentv1.ObjectState_OBJECT_STATE_FAILED, "BadSpec", false},
+		{"no spec", &agentv1.DesiredObject{Kind: edgeapi.Kind, Id: "n1"}, nil, agentv1.ObjectState_OBJECT_STATE_FAILED, "BadSpec", false},
+		{"edge not running", edgeObj("admin@example.com"), edgeapi.ErrNotRunning, agentv1.ObjectState_OBJECT_STATE_FAILED, "EdgeNotRunning", true},
+		{"edge refuses", edgeObj("admin@example.com"), errors.New("no"), agentv1.ObjectState_OBJECT_STATE_FAILED, "EdgeRefused", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := &fakeEdge{err: tc.err}
+			r := (&edge{client: f}).Apply(context.Background(), tc.obj)
+			if r.State != tc.state || r.Reason != tc.reason {
+				t.Errorf("Apply = %v %q (%s), want %v %q", r.State, r.Reason, r.Message, tc.state, tc.reason)
+			}
+			if sent := len(f.got) == 1; sent != tc.sent {
+				t.Errorf("settings sent: %v, want %v", sent, tc.sent)
+			}
+		})
+	}
+	if r := (&edge{client: &fakeEdge{}}).Delete(context.Background(), edgeObj("")); r.State != agentv1.ObjectState_OBJECT_STATE_DELETED {
+		t.Errorf("Delete = %v", r.State)
+	}
+}

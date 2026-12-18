@@ -21,12 +21,14 @@ import (
 
 	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	setupv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/setup/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
 	"github.com/yacineoualid/innkeeper/internal/secrets"
 	"github.com/yacineoualid/innkeeper/internal/store"
@@ -44,6 +46,9 @@ type Config struct {
 	// PublicURL is the control plane's public URL; its host is offered as
 	// the panel's domain.
 	PublicURL string
+	// Events receives EventChanged when the answers change or setup
+	// finishes; nil publishes nothing.
+	Events Publisher
 	// Now is the clock.
 	Now func() time.Time
 	// Hostname returns the server's host name.
@@ -58,6 +63,40 @@ type Config struct {
 
 // Service implements the signed-in part of innkeeper.setup.v1.SetupService
 // (see identity.Wizard) and the unattended answers.
+// EventChanged is published, in the same transaction, when setup's answers
+// change or setup finishes. Its subject is "setup"; Data["changed"] lists
+// the top-level answers that changed.
+const EventChanged = "setup.changed"
+
+// Publisher adds events to a transaction; *jobs.Runner is one.
+type Publisher interface {
+	Publish(ctx context.Context, tx pgx.Tx, e jobs.Event) error
+}
+
+// publish sends EventChanged, if there is anywhere to send it.
+func (s *Service) publish(ctx context.Context, tx pgx.Tx, changed []string) error {
+	if s.cfg.Events == nil {
+		return nil
+	}
+	return s.cfg.Events.Publish(ctx, tx, jobs.Event{
+		Type: EventChanged, Subject: "setup", Data: map[string]string{"changed": strings.Join(changed, ",")},
+	})
+}
+
+// ACMEEmail returns the contact email for certificate authorities from the
+// stored answers; empty if there is none yet.
+func ACMEEmail(ctx context.Context, q *db.Queries) (string, error) {
+	row, err := q.GetInstallation(ctx)
+	if err != nil {
+		return "", fmt.Errorf("read the setup answers: %w", err)
+	}
+	a, err := readAnswers(row.Answers)
+	if err != nil {
+		return "", fmt.Errorf("read the setup answers: %w", err)
+	}
+	return a.GetIdentity().GetAcmeEmail(), nil
+}
+
 type Service struct {
 	store      *store.Store
 	keyring    *secrets.Keyring
@@ -287,7 +326,7 @@ func (s *Service) Save(ctx context.Context, who Actor, in Input) error {
 	}
 
 	now := s.cfg.Now()
-	return s.store.Tx(ctx, func(q *db.Queries) error {
+	return s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		row, err := q.LockInstallationSetup(ctx)
 		if err != nil {
 			return err
@@ -358,7 +397,10 @@ func (s *Service) Save(ctx context.Context, who Actor, in Input) error {
 		if step != setupv1.SetupStep_SETUP_STEP_UNSPECIFIED {
 			details["step"] = stepID(step)
 		}
-		return event(audit.ActionSetupAnswersSaved, details)
+		if err := event(audit.ActionSetupAnswersSaved, details); err != nil {
+			return err
+		}
+		return s.publish(ctx, tx, changed)
 	})
 }
 

@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/tls"
 	"encoding/json"
+	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -16,6 +17,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
 )
 
 func TestState(t *testing.T) {
@@ -44,8 +47,8 @@ func TestState(t *testing.T) {
 }
 
 func TestControlAPI(t *testing.T) {
-	a := &App{State: filepath.Join(t.TempDir(), "routes.json"), table: NewTable()}
-	srv := httptest.NewServer(a.controlAPI())
+	sh := &shared{state: filepath.Join(t.TempDir(), "routes.json"), table: NewTable()}
+	srv := httptest.NewServer(sh.controlAPI())
 	defer srv.Close()
 	do := func(method, path, body string) (int, string) {
 		t.Helper()
@@ -71,7 +74,7 @@ func TestControlAPI(t *testing.T) {
 	if code, _ := do("PUT", "/routes", `[{"host":"a.test","backend":"127.0.0.1:1"}]`); code != http.StatusNoContent {
 		t.Fatalf("PUT /routes: %d", code)
 	}
-	if saved, err := readState(a.State); err != nil || len(saved) != 1 {
+	if saved, err := readState(sh.state); err != nil || len(saved) != 1 {
 		t.Errorf("the table was not saved: %v, %v", saved, err)
 	}
 	if code, body := do("GET", "/routes", ""); code != http.StatusOK || !strings.Contains(body, `"a.test"`) {
@@ -90,18 +93,94 @@ func TestControlAPI(t *testing.T) {
 		t.Errorf("hold of an unknown host: %d", code)
 	}
 	code, body := do("GET", "/status", "")
-	var st Status
+	var st edgeapi.Status
 	if code != http.StatusOK || json.Unmarshal([]byte(body), &st) != nil || st.Hosts != 1 {
 		t.Errorf("GET /status: %d %s", code, body)
 	}
 
 	// A table that cannot be saved is refused and not used.
-	a.State = filepath.Join(t.TempDir(), "missing", "routes.json")
+	sh.state = filepath.Join(t.TempDir(), "missing", "routes.json")
 	if code, _ := do("PUT", "/routes", `[]`); code != http.StatusInternalServerError {
 		t.Errorf("PUT with an unwritable state file: %d", code)
 	}
-	if a.table.Len() != 1 {
+	if sh.table.Len() != 1 {
 		t.Error("the table changed although it could not be saved")
+	}
+}
+
+func TestSettings(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "settings.json")
+	sh, err := newShared("", "", file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(sh.controlAPI())
+	defer srv.Close()
+	put := func(body string) int {
+		t.Helper()
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodPut, srv.URL+"/settings", strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = resp.Body.Close()
+		return resp.StatusCode
+	}
+
+	// Without Run, nothing can apply them.
+	if code := put(`{"acme_email":"a@example.com"}`); code != http.StatusConflict {
+		t.Errorf("without Run: %d, want 409", code)
+	}
+	if _, err := os.Stat(file); err == nil {
+		t.Error("settings that were not used were saved")
+	}
+
+	var applied []edgeapi.Settings
+	fail := false
+	sh.apply = func(s edgeapi.Settings) error {
+		if fail {
+			return errors.New("refused")
+		}
+		applied = append(applied, s)
+		return nil
+	}
+	for _, bad := range []string{`not json`, `{"acme_email":"not an address"}`, `{"acme_email":"Admin <a@example.com>"}`, `{"other":1}`} {
+		if code := put(bad); code != http.StatusBadRequest {
+			t.Errorf("%s: %d, want 400", bad, code)
+		}
+	}
+	if code := put(`{"acme_email":"a@example.com"}`); code != http.StatusNoContent {
+		t.Fatalf("PUT /settings: %d", code)
+	}
+	if code := put(`{"acme_email":"a@example.com"}`); code != http.StatusNoContent || len(applied) != 1 {
+		t.Errorf("the same settings again: %d, applied %d times", code, len(applied))
+	}
+	if s, ok, err := readSettings(file); err != nil || !ok || s.ACMEEmail != "a@example.com" {
+		t.Errorf("saved settings = %+v, %v, %v", s, ok, err)
+	}
+
+	// Settings Caddy refuses are not kept.
+	fail = true
+	if code := put(`{"acme_email":"b@example.com"}`); code != http.StatusInternalServerError {
+		t.Errorf("refused settings: %d, want 500", code)
+	}
+	if s, _, _ := readSettings(file); s.ACMEEmail != "a@example.com" {
+		t.Errorf("after a refusal the file holds %+v", s)
+	}
+	if s, _ := sh.current(); s.ACMEEmail != "a@example.com" {
+		t.Errorf("after a refusal the edge uses %+v", s)
+	}
+
+	// A broken file stops the edge rather than leave it with other settings.
+	if err := os.WriteFile(file, []byte(`{"acme_email":"bad address"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := newShared("", "", file); err == nil {
+		t.Error("settings with a bad email were read")
 	}
 }
 
@@ -246,10 +325,27 @@ func TestEdge(t *testing.T) {
 		if resp.StatusCode/100 != 3 || !strings.HasPrefix(resp.Header.Get("Location"), "https://site.test") {
 			t.Errorf("plain HTTP: %d, Location %q", resp.StatusCode, resp.Header.Get("Location"))
 		}
+
+		// New settings reload Caddy; the table and the control API stay.
+		api := edgeapi.NewClient(c.Control)
+		if err := api.PutSettings(t.Context(), edgeapi.Settings{ACMEEmail: "admin@example.com"}); err != nil {
+			t.Fatal(err)
+		}
+		code, body, _, err = fetch(t, c, "site.test")
+		if err != nil || code != http.StatusOK || body != "hello from site.test" {
+			t.Errorf("after new settings: %d %q, %v", code, body, err)
+		}
+		if st, err := api.Status(t.Context()); err != nil || st.Hosts != 1 || !st.Issuing || st.CertsAllowed == 0 {
+			t.Errorf("status after new settings = %+v, %v", st, err)
+		}
 	})
 
-	// After a restart, the saved table is back without the agent's help.
+	// After a restart, the saved table and settings are back without the
+	// agent's help.
 	run(func(c Config) {
+		if s, err := edgeapi.NewClient(c.Control).Settings(t.Context()); err != nil || s.ACMEEmail != "admin@example.com" {
+			t.Errorf("settings after a restart = %+v, %v", s, err)
+		}
 		code, body, _, err := fetch(t, c, "site.test")
 		if err != nil || code != http.StatusOK || body != "hello from site.test" {
 			t.Errorf("after a restart: %d %q, %v", code, body, err)
@@ -266,6 +362,7 @@ func startEdge(ctx context.Context, t *testing.T, dir string) (Config, <-chan er
 	c.HTTPPort, c.HTTPSPort = freePort(ctx, t), freePort(ctx, t)
 	c.Control = filepath.Join(dir, "control.sock")
 	c.State = filepath.Join(dir, "routes.json")
+	c.Settings = filepath.Join(dir, "settings.json")
 	c.Storage = filepath.Join(dir, "caddy")
 	c.Issuer = IssuerInternal
 	c.LogLevel = "ERROR"

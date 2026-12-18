@@ -71,6 +71,9 @@ type Service struct {
 	// deleted holds what to do when a node confirms it removed an object,
 	// by kind.
 	deleted map[string]DeletedFunc
+	// onConnect runs when a node's stream opens, before its desired state
+	// is sent.
+	onConnect []ConnectFunc
 
 	certMu     sync.Mutex
 	serverCert *tls.Certificate

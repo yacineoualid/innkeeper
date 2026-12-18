@@ -220,6 +220,13 @@ func (h agentHandler) Connect(ctx context.Context, stream agentv1connect.AgentSe
 	s.log.InfoContext(ctx, "node connected", "node", id, "name", c.node.Name, "agent_version", hello.GetAgentVersion(),
 		"address", ip, "desired_revision", hello.GetDesiredRevision())
 
+	for _, fn := range s.onConnect {
+		// A failure leaves the object as it was; the next change or
+		// connection tries again.
+		if err := fn(ctx, id); err != nil {
+			s.log.WarnContext(ctx, "could not bring the node's desired state up to date", "node", id, "error", err)
+		}
+	}
 	sync := &syncer{s: s, node: id}
 	if err := sync.catchUp(ctx, stream, hello.GetDesiredRevision()); err != nil {
 		return s.streamFail(ctx, "send desired state", err)

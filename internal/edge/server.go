@@ -19,6 +19,8 @@ import (
 	_ "github.com/caddyserver/caddy/v2/modules/caddypki"
 	_ "github.com/caddyserver/caddy/v2/modules/caddytls"
 	_ "github.com/caddyserver/caddy/v2/modules/filestorage"
+
+	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
 )
 
 // LetsEncrypt is the ACME directory the edge uses unless told otherwise.
@@ -38,8 +40,10 @@ type Config struct {
 	// serves the sites.
 	HTTPPort, HTTPSPort int
 	// Control is the control API's Unix socket; State is the file that keeps
-	// the routing table; Storage holds certificates and ACME accounts.
-	Control, State, Storage string
+	// the routing table; Settings keeps the settings from the control plane
+	// (edgeapi.Settings), which replace ACMEEmail once there; Storage holds
+	// certificates and ACME accounts.
+	Control, State, Settings, Storage string
 	// Issuer is IssuerACME or IssuerInternal.
 	Issuer string
 	// ACMEDirectory is the ACME CA's directory URL; ACMEEmail is the
@@ -61,6 +65,7 @@ func Defaults() Config {
 		HTTPSPort:     443,
 		Control:       "/run/innkeeper-edge/control.sock",
 		State:         "/var/lib/innkeeper/edge/routes.json",
+		Settings:      "/var/lib/innkeeper/edge/settings.json",
 		Storage:       "/var/lib/innkeeper/edge/caddy",
 		Issuer:        IssuerACME,
 		ACMEDirectory: LetsEncrypt,
@@ -93,6 +98,16 @@ func (c Config) Issuing() bool {
 	return c.Issuer == IssuerInternal || c.ACMEEmail != ""
 }
 
+// with returns the configuration with the control plane's settings.
+func (c Config) with(s edgeapi.Settings) Config {
+	c.ACMEEmail = s.ACMEEmail
+	return c
+}
+
+// gracePeriod is how long requests in progress may take to finish when
+// Caddy reloads or stops.
+const gracePeriod = 10 * time.Second
+
 // CaddyConfig returns Caddy's JSON configuration for the edge.
 func CaddyConfig(c Config) ([]byte, error) {
 	if err := c.check(); err != nil {
@@ -106,10 +121,11 @@ func CaddyConfig(c Config) ([]byte, error) {
 		}
 	}
 	apps := map[string]any{
-		"innkeeper": map[string]any{"control": c.Control, "state": c.State},
+		"innkeeper": map[string]any{"control": c.Control, "state": c.State, "settings": c.Settings},
 		"http": map[string]any{
-			"http_port":  c.HTTPPort,
-			"https_port": c.HTTPSPort,
+			"http_port":    c.HTTPPort,
+			"https_port":   c.HTTPSPort,
+			"grace_period": gracePeriod.String(),
 			"servers": map[string]any{
 				"edge": map[string]any{
 					"listen": []string{net.JoinHostPort(c.Bind, strconv.Itoa(c.HTTPSPort))},
@@ -145,21 +161,62 @@ func CaddyConfig(c Config) ([]byte, error) {
 	return json.Marshal(cfg)
 }
 
-// Run serves until ctx ends.
+// Run serves until ctx ends. Settings the control plane gave, saved
+// earlier, replace c's; new ones reload Caddy's configuration, which keeps
+// connections, the routing table and the certificates.
 func Run(ctx context.Context, c Config) error {
+	if err := c.check(); err != nil {
+		return err
+	}
+	sh, key, err := loadShared(c.Control, c.State, c.Settings)
+	if err != nil {
+		return err
+	}
+	defer func() { _, _ = pool.Delete(key) }()
+	if s, saved := sh.current(); saved {
+		c = c.with(s)
+	} else {
+		sh.mu.Lock()
+		sh.settings = edgeapi.Settings{ACMEEmail: c.ACMEEmail}
+		sh.mu.Unlock()
+	}
 	b, err := CaddyConfig(c)
 	if err != nil {
 		return err
 	}
-	if !c.Issuing() {
-		slog.Warn("no ACME contact email (INNKEEPER_EDGE_ACME_EMAIL): the edge gets no certificates until it has one")
-	}
+	warnIfNotIssuing(c)
 	if err := caddy.Load(b, true); err != nil {
 		return fmt.Errorf("edge: start: %w", err)
 	}
+	sh.issuing.Store(c.Issuing())
+	sh.mu.Lock()
+	sh.apply = func(s edgeapi.Settings) error {
+		nc := c.with(s)
+		b, err := CaddyConfig(nc)
+		if err != nil {
+			return err
+		}
+		if err := caddy.Load(b, false); err != nil {
+			return fmt.Errorf("edge: use the new settings: %w", err)
+		}
+		sh.issuing.Store(nc.Issuing())
+		slog.Info("edge settings changed", "issuing", nc.Issuing())
+		warnIfNotIssuing(nc)
+		return nil
+	}
+	sh.mu.Unlock()
 	<-ctx.Done()
+	sh.mu.Lock()
+	sh.apply = nil
+	sh.mu.Unlock()
 	if err := caddy.Stop(); err != nil {
 		return fmt.Errorf("edge: stop: %w", err)
 	}
 	return nil
+}
+
+func warnIfNotIssuing(c Config) {
+	if !c.Issuing() {
+		slog.Warn("no ACME contact email: the edge gets no certificates until setup gives one")
+	}
 }

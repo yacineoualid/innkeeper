@@ -151,6 +151,7 @@ message DesiredObject {
   bool deleted = 4;
   oneof spec {
     AccountSpec account = 10;
+    EdgeSpec edge = 11;
   }
 }
 
@@ -164,6 +165,14 @@ message AccountSpec {
   // From the reserved range 100000 to 199999.
   uint32 uid = 2;
   AccountLimits limits = 3;
+}
+
+// EdgeSpec is the settings of the node's edge, innkeeper-edge (ADR-0006).
+// A node with the edge role has one, whose ID is the node's.
+message EdgeSpec {
+  // The contact email for the ACME certificate authority, from setup.
+  // Empty: the edge gets no certificates.
+  string acme_email = 1;
 }
 
 // AccountLimits are the limits of an account's cgroup slice.

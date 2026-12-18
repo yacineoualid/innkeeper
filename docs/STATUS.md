@@ -140,7 +140,8 @@ For the owner, besides the reviews:
   - Its own package, `innkeeper-edge`, with a sandboxed unit that may only bind ports 80 and 443. The installer installs and starts it on the main server and opens 80 and 443. Ports 80 and 443 taken by another program now fail the preflight checks on the main server. Releases have twelve packages.
   - The server checks require it to run and its control socket to answer.
   - Admin guide: `docs/admin/edge.md`; threat note: `docs/security/threat-note-edge.md`.
-  - Next in the slice: the routing table from the desired state through the agent, the ACME email from setup, certificates ahead of time, and the screens.
+  - Second pull request: the edge's settings through the desired state. Every server with the edge role gets an object of kind `edge` with the ACME email from setup, brought up to date when the answers change (a `setup.changed` event) and when its agent connects. The agent gives it to the edge, which saves it and reloads in place without dropping connections. The server checks require the edge to have setup's email.
+  - Next in the slice: the routing table from the desired state through the agent, certificates ahead of time, Pebble in the server checks, and the screens.
 
 ## Next (P0)
 

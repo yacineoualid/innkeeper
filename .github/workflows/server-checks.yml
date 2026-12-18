@@ -18,7 +18,10 @@ on:
       - internal/agent/**
       - internal/cage/**
       - internal/corecmd/**
+      - internal/edge/**
+      - internal/edges/**
       - internal/hosting/**
+      - internal/nodes/**
       - internal/setup/**
       - internal/webfs/**
       - packaging/**
@@ -34,7 +37,10 @@ on:
       - internal/agent/**
       - internal/cage/**
       - internal/corecmd/**
+      - internal/edge/**
+      - internal/edges/**
       - internal/hosting/**
+      - internal/nodes/**
       - internal/setup/**
       - internal/webfs/**
       - packaging/**

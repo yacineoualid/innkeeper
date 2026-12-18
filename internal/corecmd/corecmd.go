@@ -25,6 +25,7 @@ import (
 	setupv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/setup/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/core"
+	"github.com/yacineoualid/innkeeper/internal/edges"
 	"github.com/yacineoualid/innkeeper/internal/hosting"
 	"github.com/yacineoualid/innkeeper/internal/identity"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
@@ -285,8 +286,10 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 		return 1
 	}
 	hostingSvc := hosting.New(st, nodeSvc, runner, hosting.Config{}, log)
-	setupSvc := setup.New(st, keyring, setup.Config{PublicURL: o.publicURL}, log)
-	if err := runner.Subscribe(hostingSvc.Subscribers()...); err != nil {
+	edgeSvc := edges.New(st, nodeSvc, log)
+	edgeSvc.Register(nodeSvc)
+	setupSvc := setup.New(st, keyring, setup.Config{PublicURL: o.publicURL, Events: runner}, log)
+	if err := runner.Subscribe(append(hostingSvc.Subscribers(), edgeSvc.Subscribers()...)...); err != nil {
 		log.Error("cannot start", "error", err)
 		return 1
 	}
@@ -455,7 +458,17 @@ func setupAnswers(ctx context.Context, o options, log *slog.Logger, stdin io.Rea
 		return 1
 	}
 	defer st.Close()
-	svc := setup.New(st, keyring, setup.Config{PublicURL: o.publicURL}, log)
+	// The running control plane updates what derives from the answers,
+	// such as the edges' settings: this command only publishes the event.
+	events, err := jobs.New(st, jobs.Config{NoPeriodicJobs: true}, log)
+	if err == nil {
+		err = events.Subscribe(edges.New(st, nil, log).Subscribers()...)
+	}
+	if err != nil {
+		log.Error("cannot store the answers", "error", err)
+		return 1
+	}
+	svc := setup.New(st, keyring, setup.Config{PublicURL: o.publicURL, Events: events}, log)
 	in := setup.Input{Answers: answers, Secrets: sec, MarkComplete: true}
 	if err := svc.Save(ctx, setup.Actor{Source: "cli"}, in); err != nil {
 		log.Error("cannot store the answers", "file", o.answersFile, "error", err)

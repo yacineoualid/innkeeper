@@ -49,7 +49,7 @@ func (h *Handler) Provision(ctx caddy.Context) error {
 }
 
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyhttp.Handler) error {
-	t := h.app.table
+	t := h.app.sh.table
 	var timer *time.Timer
 	for {
 		s := t.lookup(r.Host)
@@ -64,7 +64,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 			return next.ServeHTTP(w, r)
 		}
 		if timer == nil {
-			h.app.held.Add(1)
+			h.app.sh.held.Add(1)
 			timer = time.NewTimer(time.Duration(h.MaxHold))
 			defer timer.Stop()
 		}
@@ -72,7 +72,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 		case <-s.hold:
 			// Look again: the site may have a new backend, or be held again.
 		case <-timer.C:
-			h.app.expired.Add(1)
+			h.app.sh.expired.Add(1)
 			w.Header().Set("Retry-After", "1")
 			return caddyhttp.Error(http.StatusServiceUnavailable, errors.New("site held too long"))
 		case <-r.Context().Done():
@@ -117,11 +117,11 @@ func (p *Permission) Provision(ctx caddy.Context) error {
 
 // CertificateAllowed implements caddytls.OnDemandPermission.
 func (p *Permission) CertificateAllowed(_ context.Context, name string) error {
-	if p.app.table.Has(name) {
-		p.app.allowed.Add(1)
+	if p.app.sh.table.Has(name) {
+		p.app.sh.allowed.Add(1)
 		return nil
 	}
-	p.app.denied.Add(1)
+	p.app.sh.denied.Add(1)
 	return fmt.Errorf("%w: %q is not a site", caddytls.ErrPermissionDenied, name)
 }
 

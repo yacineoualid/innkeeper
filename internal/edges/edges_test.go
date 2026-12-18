@@ -1,0 +1,134 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package edges
+
+import (
+	"context"
+	"log/slog"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
+
+	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
+	setupv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/setup/v1"
+	"github.com/yacineoualid/innkeeper/internal/store"
+	"github.com/yacineoualid/innkeeper/internal/store/db"
+	"github.com/yacineoualid/innkeeper/internal/store/storetest"
+)
+
+var bg = context.Background()
+
+type notifier struct{ woken []uuid.UUID }
+
+func (n *notifier) Notify(id uuid.UUID) { n.woken = append(n.woken, id) }
+
+func addNode(t *testing.T, q *db.Queries, name string, roles ...string) uuid.UUID {
+	t.Helper()
+	id := uuid.New()
+	now := time.Now()
+	if _, err := q.InsertNode(bg, db.InsertNodeParams{
+		ID: id, Name: name, Roles: roles, Now: now, CertSerial: id.String(), CertExpiresAt: now.Add(time.Hour),
+		AgentVersion: "dev", Facts: []byte(`{}`),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	return id
+}
+
+func setEmail(t *testing.T, q *db.Queries, email string) {
+	t.Helper()
+	b, err := protojson.Marshal(&setupv1.SetupAnswers{Identity: &setupv1.ServerIdentity{AcmeEmail: email}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := q.SaveSetupAnswers(bg, db.SaveSetupAnswersParams{Answers: b, Profile: "", Now: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// object returns the node's edge object: its generation, whether it is a
+// tombstone and its email; generation 0 if there is none.
+func object(t *testing.T, q *db.Queries, id uuid.UUID) (gen int64, deleted bool, email string) {
+	t.Helper()
+	row, err := q.GetNodeObject(bg, db.GetNodeObjectParams{NodeID: id, Kind: Kind, ObjectID: id})
+	if store.IsNotFound(err) {
+		return 0, false, ""
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	o := &agentv1.DesiredObject{}
+	if err := proto.Unmarshal(row.Spec, o); err != nil {
+		t.Fatal(err)
+	}
+	return row.Generation, row.Deleted, o.GetEdge().GetAcmeEmail()
+}
+
+func TestSync(t *testing.T) {
+	st := storetest.New(t)
+	q := st.Queries()
+	edge := addNode(t, q, "main", "control", "edge", "web")
+	web := addNode(t, q, "web1", "web")
+	n := &notifier{}
+	svc := New(st, n, slog.New(slog.DiscardHandler))
+
+	// Before setup has an email, the edge gets an empty one.
+	if err := svc.SyncAll(bg); err != nil {
+		t.Fatal(err)
+	}
+	if gen, del, email := object(t, q, edge); gen != 1 || del || email != "" {
+		t.Errorf("edge before setup: generation %d, deleted %v, email %q", gen, del, email)
+	}
+	if gen, _, _ := object(t, q, web); gen != 0 {
+		t.Errorf("a server without the edge role got an edge object (generation %d)", gen)
+	}
+
+	setEmail(t, q, "admin@example.com")
+	n.woken = nil
+	for range 2 { // the second time changes nothing
+		if err := svc.SyncAll(bg); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if gen, del, email := object(t, q, edge); gen != 2 || del || email != "admin@example.com" {
+		t.Errorf("edge after setup: generation %d, deleted %v, email %q", gen, del, email)
+	}
+	if len(n.woken) != 1 || n.woken[0] != edge {
+		t.Errorf("woken = %v, want the edge's server once", n.woken)
+	}
+
+	// The server loses the edge role: the object is taken off it, once.
+	if err := q.SetNodeRoles(bg, db.SetNodeRolesParams{ID: edge, Roles: []string{"control", "web"}}); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err := svc.Sync(bg, edge); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if gen, del, email := object(t, q, edge); gen != 3 || !del || email != "admin@example.com" {
+		t.Errorf("after the role went: generation %d, deleted %v, email %q", gen, del, email)
+	}
+
+	// It gets the role back: the object is placed again.
+	if err := q.SetNodeRoles(bg, db.SetNodeRolesParams{ID: edge, Roles: []string{"control", "edge", "web"}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.Sync(bg, edge); err != nil {
+		t.Fatal(err)
+	}
+	if gen, del, _ := object(t, q, edge); gen != 4 || del {
+		t.Errorf("after the role came back: generation %d, deleted %v", gen, del)
+	}
+
+	// A removed server is left alone.
+	if _, err := q.RemoveNode(bg, db.RemoveNodeParams{ID: web, Now: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.Sync(bg, web); err != nil {
+		t.Errorf("Sync of a removed server: %v", err)
+	}
+}

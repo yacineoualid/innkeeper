@@ -11,18 +11,22 @@ The edge is the first part of milestone P1. It runs and answers, but it has no s
 - It serves only the hosts in its **routing table**. Another host gets no certificate, so its HTTPS connection fails; a request whose host is not a site gets **421 Misdirected Request**.
 - It gets a **certificate** for a host the first time someone asks for it, and only for hosts in the table. Certificates come from Let's Encrypt.
 - Plain HTTP on port 80 is redirected to HTTPS, apart from the CA's challenges.
-- The agent will give it its routing table, through a local socket. The table is saved to disk, so the sites keep working when the edge restarts.
+- The agent gives it its settings, and will give it its routing table, through a local socket. Both are saved to disk, so the sites keep working when the edge restarts.
 
 ## Settings
 
-`/etc/innkeeper/edge.env` holds the edge's settings:
+**The contact email for certificates** comes from setup: the *Contact email for certificates* answer, in the server identity step. **Without it the edge gets no certificates**, as an account without an email can break when two certificates are asked for at once.
+
+The control plane gives it to the edge of every server with the edge role, through the server's agent, as soon as the answer is saved and whenever the agent reconnects. The edge saves it and reloads in place: open connections and certificates are kept, and requests in progress get 10 seconds to finish. Until it has an email, the server shows the edge as *Degraded* (`NoContactEmail`).
+
+`/etc/innkeeper/edge.env` holds the settings that do not come from setup:
 
 | Setting | Meaning |
 |---|---|
-| `INNKEEPER_EDGE_ACME_EMAIL` | The contact email for the certificate authority. **Without it the edge gets no certificates**, as an account without an email can break when two certificates are asked for at once. Setup will fill it in from the *Contact email for certificates* answer once sites arrive. |
 | `INNKEEPER_EDGE_ACME_DIRECTORY` | The certificate authority. Let's Encrypt by default. To try things out, use its staging service: `https://acme-staging-v02.api.letsencrypt.org/directory`. |
+| `INNKEEPER_EDGE_ACME_EMAIL` | A contact email for an edge that runs without Innkeeper's agent. The one from setup replaces it. |
 
-After a change, restart it:
+After a change to this file, restart the edge:
 
 ```bash
 sudo systemctl restart innkeeper-edge
@@ -33,6 +37,7 @@ sudo systemctl restart innkeeper-edge
 | Path | What |
 |---|---|
 | `/var/lib/innkeeper/edge/routes.json` | The routing table, as the edge last received it |
+| `/var/lib/innkeeper/edge/settings.json` | The settings from the control plane, as the edge last received them |
 | `/var/lib/innkeeper/edge/caddy/` | Certificates and the ACME account |
 | `/run/innkeeper-edge/control.sock` | The control socket, for the agent; only root can use it |
 
@@ -48,10 +53,16 @@ systemctl status innkeeper-edge
 journalctl -u innkeeper-edge
 ```
 
-The number of sites in its table and its certificate counters:
+The number of sites in its table, whether it gets certificates, and its certificate counters:
 
 ```bash
 sudo curl --unix-socket /run/innkeeper-edge/control.sock http://edge/status
+```
+
+The settings it uses:
+
+```bash
+sudo curl --unix-socket /run/innkeeper-edge/control.sock http://edge/settings
 ```
 
 Its threats are in the [edge threat note](../security/threat-note-edge.md).

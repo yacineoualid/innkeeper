@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"connectrpc.com/connect/v2"
+	"github.com/jackc/pgx/v5"
 
 	nodev1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/node/v1"
 	setupv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/setup/v1"
@@ -30,7 +31,7 @@ func (s *Service) FinishSetup(ctx context.Context, _ *setupv1.FinishSetupRequest
 		server *db.Node
 		roles  string
 	)
-	err = s.store.Tx(ctx, func(q *db.Queries) error {
+	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		row, err := q.LockInstallationSetup(ctx)
 		if err != nil {
 			return err
@@ -71,7 +72,10 @@ func (s *Service) FinishSetup(ctx context.Context, _ *setupv1.FinishSetupRequest
 			TargetType: "installation", TargetID: "setup",
 			Details: map[string]string{"profile": profile, "source": who.Source},
 		})
-		return err
+		if err != nil {
+			return err
+		}
+		return s.publish(ctx, tx, []string{"finished"})
 	})
 	if err != nil {
 		return nil, s.fail(ctx, "finish setup", err)

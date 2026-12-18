@@ -1,0 +1,147 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+// Package edgeapi is what the rest of Innkeeper knows of the edge
+// (ADR-0006): the messages of its control API and a client for its Unix
+// socket. It does not link Caddy, so the agent and the control plane can
+// use it.
+package edgeapi
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/mail"
+	"strings"
+	"syscall"
+	"time"
+)
+
+// Kind is the kind of the edge's object in a node's desired state.
+const Kind = "edge"
+
+// DefaultSocket is the control API's socket on a server.
+const DefaultSocket = "/run/innkeeper-edge/control.sock"
+
+// Settings are the edge's settings that come from the control plane.
+type Settings struct {
+	// ACMEEmail is the contact email for the ACME certificate authority.
+	// Without it the edge gets no certificates.
+	ACMEEmail string `json:"acme_email"`
+}
+
+// maxEmail is the longest email address (RFC 5321's path limit).
+const maxEmail = 254
+
+// Check reports what is wrong with the settings.
+func (s Settings) Check() error {
+	e := s.ACMEEmail
+	if e == "" {
+		return nil
+	}
+	a, err := mail.ParseAddress(e)
+	if err != nil || a.Name != "" || a.Address != e || len(e) > maxEmail || strings.ContainsAny(e, " \t\r\n") {
+		return fmt.Errorf("edge: %q is not an email address", e)
+	}
+	return nil
+}
+
+// Status is what the edge reports about itself.
+type Status struct {
+	// Hosts is the number of hosts in the routing table.
+	Hosts int `json:"hosts"`
+	// Issuing reports whether the edge gets certificates.
+	Issuing      bool  `json:"issuing"`
+	CertsAllowed int64 `json:"certs_allowed"`
+	CertsDenied  int64 `json:"certs_denied"`
+	Held         int64 `json:"requests_held"`
+	HoldsExpired int64 `json:"holds_expired"`
+}
+
+// ErrNotRunning means nothing answers on the control socket.
+var ErrNotRunning = errors.New("innkeeper-edge is not running")
+
+// maxBody is the most of an answer the client reads.
+const maxBody = 1 << 20
+
+// Client talks to the edge's control API.
+type Client struct {
+	http *http.Client
+}
+
+// NewClient returns a client for the control API on socket.
+func NewClient(socket string) *Client {
+	tr := &http.Transport{
+		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			var d net.Dialer
+			c, err := d.DialContext(ctx, "unix", socket)
+			if errors.Is(err, syscall.ENOENT) || errors.Is(err, syscall.ECONNREFUSED) {
+				return nil, fmt.Errorf("%w (%s)", ErrNotRunning, socket)
+			}
+			return c, err
+		},
+		MaxIdleConns: 1,
+	}
+	// Changing settings reloads Caddy, which waits for requests in
+	// progress (the edge's grace period).
+	return &Client{http: &http.Client{Transport: tr, Timeout: time.Minute}}
+}
+
+// PutSettings gives the edge its settings. It returns once the edge uses
+// them.
+func (c *Client) PutSettings(ctx context.Context, s Settings) error {
+	b, err := json.Marshal(s)
+	if err != nil {
+		return err
+	}
+	return c.do(ctx, http.MethodPut, "/settings", b, nil)
+}
+
+// Settings returns the settings the edge uses.
+func (c *Client) Settings(ctx context.Context) (Settings, error) {
+	var s Settings
+	err := c.do(ctx, http.MethodGet, "/settings", nil, &s)
+	return s, err
+}
+
+// Status returns the edge's status.
+func (c *Client) Status(ctx context.Context) (Status, error) {
+	var s Status
+	err := c.do(ctx, http.MethodGet, "/status", nil, &s)
+	return s, err
+}
+
+func (c *Client) do(ctx context.Context, method, path string, body []byte, out any) error {
+	req, err := http.NewRequestWithContext(ctx, method, "http://edge"+path, bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	resp, err := c.http.Do(req)
+	if err != nil {
+		if errors.Is(err, ErrNotRunning) {
+			return ErrNotRunning
+		}
+		return fmt.Errorf("edge: %s %s: %w", method, path, err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	b, err := io.ReadAll(io.LimitReader(resp.Body, maxBody))
+	if err != nil {
+		return fmt.Errorf("edge: %s %s: %w", method, path, err)
+	}
+	if resp.StatusCode/100 != 2 {
+		return fmt.Errorf("edge: %s %s: %s: %s", method, path, resp.Status, strings.TrimSpace(string(b)))
+	}
+	if out != nil {
+		if err := json.Unmarshal(b, out); err != nil {
+			return fmt.Errorf("edge: %s %s: %w", method, path, err)
+		}
+	}
+	return nil
+}

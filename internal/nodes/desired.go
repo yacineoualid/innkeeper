@@ -127,6 +127,16 @@ func (s *Service) OnDeleted(kind string, fn DeletedFunc) {
 	s.deleted[kind] = fn
 }
 
+// ConnectFunc brings objects that derive from a node's settings up to date
+// in its desired state, such as its edge's settings. It must be idempotent.
+type ConnectFunc func(ctx context.Context, nodeID uuid.UUID) error
+
+// OnConnect registers fn to run each time a node's stream opens, before the
+// node's desired state is sent: so a new node, or one that missed a change,
+// gets what derives from its roles and the installation's settings. Call it
+// before the agent listener starts.
+func (s *Service) OnConnect(fn ConnectFunc) { s.onConnect = append(s.onConnect, fn) }
+
 // syncer sends a node's desired state on its stream.
 type syncer struct {
 	s    *Service
