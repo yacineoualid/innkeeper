@@ -108,6 +108,7 @@ done
 if (($(nproc) < 2)); then say "warning: one CPU; account A's CPU limit leaves nothing for B"; fi
 
 work=$(mktemp -d /var/tmp/ik-spike.XXXXXX)
+selinux_module=""
 units=()
 mounts=()
 
@@ -135,6 +136,7 @@ cleanup() {
       if [[ -f $f ]]; then apparmor_parser -R "$f" >/dev/null 2>&1; fi
     done
   fi
+  if [[ -n $selinux_module ]]; then semodule -r "$selinux_module" >/dev/null 2>&1; fi
   if [[ -n ${KEEP:-} ]]; then say "kept $work"; else rm -rf "$work"; fi
 }
 trap cleanup EXIT
@@ -204,6 +206,27 @@ if command -v podman >/dev/null; then echo "- $(podman --version)"; fi
 echo "- SELinux: $selinux; kernel.apparmor_restrict_unprivileged_userns=$aa_userns"
 if ((${#acct_ctx[@]} > 0)); then
   echo "- Account units run in the SELinux context unconfined_service_t (ADR-0005, decision 4)"
+  # Account units have NoNewPrivileges=yes, which the mknod filter implies
+  # anyway, and a switch of domain under no_new_privs needs the policy's
+  # nnp_transition permission. Try without, then with a one-rule module.
+  nnp_probe() {
+    systemd-run --quiet --wait --collect "${acct_ctx[@]}" -p NoNewPrivileges=yes -p User=nobody /bin/true >/dev/null 2>&1
+  }
+  if nnp_probe; then
+    echo "  - with NoNewPrivileges=yes they start as they are"
+  else
+    printf '(allow init_t unconfined_service_t (process2 (nnp_transition nosuid_transition)))\n' >"$work/ikspikennp.cil"
+    if ! semodule -i "$work/ikspikennp.cil"; then
+      echo "  - **with NoNewPrivileges=yes they cannot start, and the policy module that would allow it did not load**"
+    else
+      selinux_module=ikspikennp
+      if nnp_probe; then
+        echo "  - with NoNewPrivileges=yes they cannot start (systemd's exec is refused) until a policy module allows it: the spike loads one, \`(allow init_t unconfined_service_t (process2 (nnp_transition nosuid_transition)))\`"
+      else
+        echo "  - **with NoNewPrivileges=yes they cannot start, even with a policy module that allows nnp_transition**"
+      fi
+    fi
+  fi
 fi
 echo "- Security modules: $(cat /sys/kernel/security/lsm 2>/dev/null || echo "unknown (securityfs not mounted)")"
 echo "- user.max_user_namespaces=$(sysval user.max_user_namespaces), kernel.unprivileged_userns_clone=$(sysval kernel.unprivileged_userns_clone)"
