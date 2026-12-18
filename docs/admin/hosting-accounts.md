@@ -33,6 +33,8 @@ Removing an account also asks for your passkey, if you have not used it in the l
    | Memory (MiB) | 1024 | 128 to 262144 | The hard memory limit. Swap is not allowed |
    | Processes | 100 | 10 to 10000 | Processes and threads together |
 
+   On a **personal server** (the setup profile), each account is one of your projects rather than a customer's, so the defaults are the whole server instead: 100 for each of its CPUs, all its memory and 10000 processes, within the ranges above. The form shows them for the server Innkeeper would choose. A server that has not reported its size yet gets the standard defaults.
+
 5. Choose **Create account**. The account appears in the list as **Waiting** or **Applying**, and turns **Ready** within seconds if its server is online.
 
 ### What the server does
