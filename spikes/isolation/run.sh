@@ -159,15 +159,22 @@ pipe_run() {
 run_as() {
   local user=$1 slice=$2
   shift 2
-  pipe_run --slice="$slice" -p "User=$user" -p "Group=$user" "$@"
+  pipe_run --slice="$slice" -p "User=$user" -p "Group=$user" "${acct_ctx[@]}" "$@"
 }
 
 # sandbox HOME: sets sb to the systemd sandbox of an account's services
 # (ADR-0005), without the mknod filter, NoNewPrivileges= and the capability
 # bounding set, which the caller adds or leaves out. With User=, most of
 # these options imply NoNewPrivileges=yes.
+# ADR-0005, decision 4: under SELinux, account units get an explicit
+# context, unconfined_service_t, so that they do not stay in systemd's own
+# domain (init_t) or take the web server's (httpd_t for PHP-FPM).
+acct_ctx=()
+if [[ $(getenforce 2>/dev/null) == Enforcing ]]; then
+  acct_ctx=(-p SELinuxContext=system_u:system_r:unconfined_service_t:s0)
+fi
 sandbox() {
-  sb=(-p ProtectSystem=strict -p ProtectHome=tmpfs -p "BindPaths=$1" -p PrivateTmp=yes
+  sb=("${acct_ctx[@]}" -p ProtectSystem=strict -p ProtectHome=tmpfs -p "BindPaths=$1" -p PrivateTmp=yes
     -p PrivateDevices=yes -p ProtectProc=invisible -p ProtectKernelTunables=yes
     -p ProtectKernelModules=yes -p ProtectControlGroups=yes -p LockPersonality=yes
     -p RestrictSUIDSGID=yes -p SystemCallArchitectures=native)
@@ -195,6 +202,9 @@ echo "- Controllers under user.slice: $(cat /sys/fs/cgroup/user.slice/cgroup.sub
 echo "- $(bwrap --version); $("$fpm" -v | head -1 | cut -d' ' -f1-2)"
 if command -v podman >/dev/null; then echo "- $(podman --version)"; fi
 echo "- SELinux: $selinux; kernel.apparmor_restrict_unprivileged_userns=$aa_userns"
+if ((${#acct_ctx[@]} > 0)); then
+  echo "- Account units run in the SELinux context unconfined_service_t (ADR-0005, decision 4)"
+fi
 echo "- Security modules: $(cat /sys/kernel/security/lsm 2>/dev/null || echo "unknown (securityfs not mounted)")"
 echo "- user.max_user_namespaces=$(sysval user.max_user_namespaces), kernel.unprivileged_userns_clone=$(sysval kernel.unprivileged_userns_clone)"
 echo "- fs.protected_fifos=$(sysval fs.protected_fifos), fs.protected_regular=$(sysval fs.protected_regular), fs.protected_symlinks=$(sysval fs.protected_symlinks), fs.protected_hardlinks=$(sysval fs.protected_hardlinks)"
