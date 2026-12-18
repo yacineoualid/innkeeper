@@ -45,6 +45,10 @@ The edge runs as the `innkeeper-edge` system user. Its only privilege is to bind
 
 ## Look at it
 
+In the admin console, **Servers** shows the edge of each server with the edge role: its state (*Ready*, *Degraded* with the reason, or *Failed*), the number of sites, whether it gets certificates, and its certificates with their expiry dates, the soonest first. A certificate that expires within 14 days is marked. The agent refreshes this every 10 minutes, and whenever the edge's settings change.
+
+On the server:
+
 ```bash
 systemctl status innkeeper-edge
 ```
