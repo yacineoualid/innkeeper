@@ -61,11 +61,11 @@ The spike ran on Ubuntu 24.04 (a GitHub runner) and AlmaLinux 9.9 (a virtual mac
 - **On Ubuntu 24.04 the cage fails for accounts**: with `kernel.apparmor_restrict_unprivileged_userns=1`, bubblewrap cannot write its UID map, also with the spike's AppArmor profile. ik-cage needs a working AppArmor profile, or another way in, before shells and SFTP can ship on Ubuntu. On AlmaLinux the cage held.
 - **On AlmaLinux, SELinux confines account processes in ways Innkeeper must choose**: processes that systemd starts from binaries without a program label stay in `init_t`, PHP-FPM runs in `httpd_t` and may not read sites in homes (`user_home_t`), and podman under no_new_privs may not switch to `container_runtime_t`.
 
-Decisions this adds, for the owner:
+Decisions this adds. The owner took all three as recommended on 2026-12-18:
 
-4. **SELinux domain of account processes.** (a) Give account units an explicit context (`SELinuxContext=`), such as `unconfined_service_t`, and rely on the sandbox, the cage and the filters. (b) Write an Innkeeper policy module with a confined domain for account processes. Recommended: (a) for the MVP, with (b) after the external audit.
-5. **Web content under SELinux.** (a) Label each site's files for the web server (`httpd_user_content_t`, and `httpd_user_rw_content_t` where the site writes) with `semanage fcontext` when the agent creates them. (b) Turn on booleans such as `httpd_read_user_content` for every home. Recommended: (a), which keeps the rest of each home out of the web server's reach.
-6. **The cage on Ubuntu.** Ship an AppArmor profile for bwrap that allows its user namespace, and test it in the server checks. Recommended, as the cage is the only isolation for shells and SFTP.
+4. **SELinux domain of account processes.** (a) Give account units an explicit context (`SELinuxContext=`), such as `unconfined_service_t`, and rely on the sandbox, the cage and the filters. (b) Write an Innkeeper policy module with a confined domain for account processes. Recommended: (a) for the MVP, with (b) after the external audit. **Decided: (a) for the MVP, (b) after the external audit.**
+5. **Web content under SELinux.** (a) Label each site's files for the web server (`httpd_user_content_t`, and `httpd_user_rw_content_t` where the site writes) with `semanage fcontext` when the agent creates them. (b) Turn on booleans such as `httpd_read_user_content` for every home. Recommended: (a), which keeps the rest of each home out of the web server's reach. **Decided: (a).**
+6. **The cage on Ubuntu.** Ship an AppArmor profile for bwrap that allows its user namespace, and test it in the server checks. Recommended, as the cage is the only isolation for shells and SFTP. **Decided: yes.** The spike's first profile (`flags=(unconfined)` with `userns,`, attached to `/usr/bin/bwrap`) did not let bwrap write its UID map on the runner, so the profile still has to be worked out.
 
 ## Consequences
 
