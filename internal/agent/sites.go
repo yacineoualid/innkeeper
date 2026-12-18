@@ -3,6 +3,7 @@
 package agent
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -137,8 +138,16 @@ func (s *sites) routes() []edgeapi.Route {
 			out = append(out, r)
 		}
 	}
-	slices.SortFunc(out, func(a, b edgeapi.Route) int { return strings.Compare(a.Host, b.Host) })
-	return out
+	// The control plane keeps each host to one site, but while a domain
+	// moves between sites the old and the new object can both name it. The
+	// edge refuses a table with a host twice, which would stop every site's
+	// changes, so the table keeps one route per host, the same one each
+	// time, until the old object catches up.
+	slices.SortFunc(out, func(a, b edgeapi.Route) int {
+		return cmp.Or(strings.Compare(a.Host, b.Host), strings.Compare(a.Redirect, b.Redirect),
+			strings.Compare(a.Home, b.Home), strings.Compare(a.Root, b.Root))
+	})
+	return slices.CompactFunc(out, func(a, b edgeapi.Route) bool { return a.Host == b.Host })
 }
 
 // publish gives the edge the node's routing table if it differs from the

@@ -135,3 +135,22 @@ func TestSiteReconciler(t *testing.T) {
 }
 
 func itoa(n int) string { return strconv.Itoa(n) }
+
+// A domain that moves between sites can be in both objects for a while; the
+// table keeps it once, the same route whatever the order.
+func TestSiteRoutesHostOnce(t *testing.T) {
+	blog := siteObject("alice", "blog", 100000, false, &agentv1.SiteDomain{Name: "example.com"})
+	shop := siteObject("bob", "shop", 100001, false,
+		&agentv1.SiteDomain{Name: "example.com"}, &agentv1.SiteDomain{Name: "shop.example"})
+	want := []edgeapi.Route{
+		{Host: "example.com", Home: "/home/alice", Root: "sites/blog/public"},
+		{Host: "shop.example", Home: "/home/bob", Root: "sites/shop/public"},
+	}
+	for _, objects := range [][]*agentv1.DesiredObject{{blog, shop}, {shop, blog}} {
+		s := &sites{}
+		s.useDesired(func(string) []*agentv1.DesiredObject { return objects })
+		if got := s.routes(); !slices.Equal(got, want) {
+			t.Errorf("routes = %+v, want %+v", got, want)
+		}
+	}
+}
