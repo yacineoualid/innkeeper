@@ -18,7 +18,9 @@ import (
 // with internal/webfs beneath the document root, so no link and no ".."
 // leads out of it, and FIFOs and devices are refused (ADR-0017). A
 // directory serves its index.html; there are no directory listings. Names
-// that start with a dot, such as .git or .env, are not served.
+// that start with a dot, such as .git or .env, are not served, and neither
+// is PHP source: a PHP site that turns static keeps its .php files, such as
+// a wp-config.php with its database password (ADR-0021).
 func serveStatic(w http.ResponseWriter, r *http.Request, home, root string) error {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		w.Header().Set("Allow", "GET, HEAD")
@@ -29,6 +31,9 @@ func serveStatic(w http.ResponseWriter, r *http.Request, home, root string) erro
 		if strings.HasPrefix(part, ".") {
 			return caddyhttp.Error(http.StatusNotFound, errors.New("hidden file"))
 		}
+	}
+	if phpSource[strings.ToLower(path.Ext(name))] {
+		return caddyhttp.Error(http.StatusNotFound, errors.New("PHP source"))
 	}
 	d, err := webfs.OpenDocroot(home, root)
 	if err != nil {
@@ -62,6 +67,13 @@ func serveStatic(w http.ResponseWriter, r *http.Request, home, root string) erro
 	}
 	http.ServeContent(w, r, fi.Name(), fi.ModTime(), f)
 	return nil
+}
+
+// phpSource are the extensions of files that PHP runs, never served as
+// files.
+var phpSource = map[string]bool{
+	".php": true, ".phtml": true, ".phar": true, ".phps": true,
+	".php3": true, ".php4": true, ".php5": true, ".php7": true, ".php8": true,
 }
 
 // statusOf maps an open error to an HTTP status.

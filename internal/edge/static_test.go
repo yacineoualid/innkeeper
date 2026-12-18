@@ -58,6 +58,8 @@ func TestServeStatic(t *testing.T) {
 	write("docs/index.html", "docs page")
 	write("style.css", "body{}")
 	write(".env", "SECRET=1")
+	write("wp-config.php", "<?php define('DB_PASSWORD', 'x');")
+	write("old.PHTML", "<?php echo 1;")
 	secret := filepath.Join(t.TempDir(), "secret")
 	if err := os.WriteFile(secret, []byte("other account"), 0o644); err != nil {
 		t.Fatal(err)
@@ -87,16 +89,18 @@ func TestServeStatic(t *testing.T) {
 		body string
 		loc  string
 	}{
-		"/":          {http.StatusOK, "home page", ""},
-		"/style.css": {http.StatusOK, "body{}", ""},
-		"/docs/":     {http.StatusOK, "docs page", ""},
-		"/docs?x=1":  {http.StatusPermanentRedirect, "", "/docs/?x=1"},
-		"/empty/":    {http.StatusNotFound, "", ""},
-		"/missing":   {http.StatusNotFound, "", ""},
-		"/.env":      {http.StatusNotFound, "", ""},
-		"/link.txt":  {http.StatusNotFound, "", ""},
-		"/pipe":      {http.StatusForbidden, "", ""},
-		"/../../x":   {http.StatusNotFound, "", ""},
+		"/":              {http.StatusOK, "home page", ""},
+		"/style.css":     {http.StatusOK, "body{}", ""},
+		"/docs/":         {http.StatusOK, "docs page", ""},
+		"/docs?x=1":      {http.StatusPermanentRedirect, "", "/docs/?x=1"},
+		"/empty/":        {http.StatusNotFound, "", ""},
+		"/missing":       {http.StatusNotFound, "", ""},
+		"/.env":          {http.StatusNotFound, "", ""},
+		"/wp-config.php": {http.StatusNotFound, "", ""},
+		"/old.PHTML":     {http.StatusNotFound, "", ""},
+		"/link.txt":      {http.StatusNotFound, "", ""},
+		"/pipe":          {http.StatusForbidden, "", ""},
+		"/../../x":       {http.StatusNotFound, "", ""},
 	} {
 		code, body, loc := get(http.MethodGet, target)
 		if code != want.code || body != want.body || loc != want.loc {
