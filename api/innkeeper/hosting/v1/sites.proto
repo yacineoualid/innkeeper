@@ -1,0 +1,148 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.hosting.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+
+// SiteService manages sites: what a project serves on its domains
+// (ADR-0020).
+service SiteService {
+  // ListSites returns the sites that are not removed, by project and name.
+  rpc ListSites(ListSitesRequest) returns (ListSitesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
+  // CreateSite creates a site in a project, with a first domain if given.
+  rpc CreateSite(CreateSiteRequest) returns (CreateSiteResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // AddDomain adds a domain to a site. A site's first domain is its
+  // primary one.
+  rpc AddDomain(AddDomainRequest) returns (AddDomainResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // RemoveDomain takes a domain off a site, with the www. alias that
+  // redirects to it.
+  rpc RemoveDomain(RemoveDomainRequest) returns (RemoveDomainResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // RemoveSite removes a site and frees its domains. Its files stay in the
+  // project's home.
+  rpc RemoveSite(RemoveSiteRequest) returns (RemoveSiteResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+}
+
+// SiteKind is what a site runs.
+enum SiteKind {
+  SITE_KIND_UNSPECIFIED = 0;
+  // Files served by the edge.
+  SITE_KIND_STATIC = 1;
+}
+
+// SiteState says how far the site's server got with it.
+enum SiteState {
+  SITE_STATE_UNSPECIFIED = 0;
+  // Not on its server yet.
+  SITE_STATE_WAITING = 1;
+}
+
+// Domain is a host name of a site.
+message Domain {
+  // Lowercase, such as www.example.com.
+  string name = 1;
+  // The site's main domain; the others redirect to it or serve the same
+  // files.
+  bool primary = 2;
+  // For an alias that redirects, such as www., the domain it redirects to.
+  string redirect_to = 3;
+}
+
+// DnsRecord is a record to add at the domain's DNS provider.
+message DnsRecord {
+  string name = 1;
+  // A or AAAA.
+  string type = 2;
+  string value = 3;
+}
+
+// Site is a site in a project.
+message Site {
+  string id = 1;
+  // The project (hosting account) it belongs to.
+  string project_id = 2;
+  string project_name = 3;
+  // 3 to 32 lowercase letters, digits and hyphens.
+  string name = 4;
+  SiteKind kind = 5;
+  // The primary domain first.
+  repeated Domain domains = 6;
+  // Where its files are on the server, such as /home/alice/sites/blog/public.
+  string document_root = 7;
+  SiteState state = 8;
+  // The records that point its domains at its server, from the server's
+  // public addresses in setup.
+  repeated DnsRecord dns_records = 9;
+  google.protobuf.Timestamp created_at = 10;
+}
+
+// ListSitesRequest says which sites to list.
+message ListSitesRequest {
+  // Only the sites of this project; empty for every project.
+  string project_id = 1;
+}
+
+// ListSitesResponse holds the sites.
+message ListSitesResponse {
+  repeated Site sites = 1;
+}
+
+// CreateSiteRequest creates a site.
+message CreateSiteRequest {
+  string project_id = 1;
+  string name = 2;
+  // The first domain, such as example.com; empty for none yet.
+  string domain = 3;
+  // Also add www.<domain>, redirecting to it.
+  bool add_www = 4;
+}
+
+// CreateSiteResponse holds the new site.
+message CreateSiteResponse {
+  Site site = 1;
+}
+
+// AddDomainRequest adds a domain to a site.
+message AddDomainRequest {
+  string site_id = 1;
+  string domain = 2;
+  // Also add www.<domain>, redirecting to the site's primary domain.
+  bool add_www = 3;
+}
+
+// AddDomainResponse holds the changed site.
+message AddDomainResponse {
+  Site site = 1;
+}
+
+// RemoveDomainRequest takes a domain off a site.
+message RemoveDomainRequest {
+  string site_id = 1;
+  string domain = 2;
+}
+
+// RemoveDomainResponse holds the changed site.
+message RemoveDomainResponse {
+  Site site = 1;
+}
+
+// RemoveSiteRequest removes a site.
+message RemoveSiteRequest {
+  string id = 1;
+}
+
+// RemoveSiteResponse has no fields.
+message RemoveSiteResponse {}
