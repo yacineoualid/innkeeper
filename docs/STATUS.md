@@ -161,7 +161,6 @@ P0 exit: on fresh Ubuntu 24.04 and AlmaLinux 9 servers, install, finish the wiza
   - Most are stored and shown but not yet acted on: the panel domain, nameservers, backups, business details and AI wait for later milestones, as the finish page says.
   - The profile cannot change after setup; a guided migration comes later.
   - The setup pages are in English only.
-- The PostgreSQL service image in CI is pinned by tag (`postgres:16`), not by digest: the registry lookup was rate-limited. Pin it by digest.
 - Rate limits on the public methods are in memory and per process, and use the direct peer's address (threat note, known gaps).
 - Invitation links are copied and sent by hand: the control plane cannot send email yet. Account recovery is only through the `recovery-url` command on the server.
 - Roles are fixed in code; custom roles come later. The host organisation is always called "Host" until a settings page can rename it.
@@ -186,7 +185,6 @@ P0 exit: on fresh Ubuntu 24.04 and AlmaLinux 9 servers, install, finish the wiza
   - Layouts use logical classes but have not been tried with a right-to-left language, and there are no translations yet. A few components write English words themselves ("Close", "of", "unlimited").
   - The prototypes use sample data, are open without sign-in and call no API. Their prices and VAT rules are not the tax engine.
   - On a phone, the checkout's total and Pay button are at the bottom of the page. A total bar that stays in view is worth trying in the design review.
-- govulncheck reports GO-2026-5932 in `golang.org/x/crypto` v0.58.0 (required through go-webauthn). Innkeeper does not call the affected code, and the fix is not in a tagged release yet. Upgrade when it is.
 
 ## Open questions for the owner
 

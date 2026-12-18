@@ -15,6 +15,11 @@ updates:
     groups:
       web:
         patterns: ["*"]
+    ignore:
+      # The types follow the Node.js major the project runs on (22, in
+      # web/package.json and CI), so they cannot describe APIs it lacks.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
