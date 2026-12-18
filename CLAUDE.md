@@ -15,9 +15,10 @@ Innkeeper is an open-source hosting platform that replaces WHM, cPanel and WHMCS
 | `internal/` | All Go packages, by domain (`core`, `corecmd`, `identity`, `auth`, `audit`, `store`, `agent`, `cli`, …) |
 | `internal/store/` | PostgreSQL: `migrations/` (goose), `queries/` (SQL for sqlc), `db/` (generated, never edit), `storetest/` |
 | `docs/admin/`, `docs/security/` | Admin guides; threat notes for sensitive areas |
-| `web/` | pnpm workspace: `app` (the one web app: `/console`, `/panel`, `/store`), `packages/tokens`, `packages/api`, `packages/ui` (components and Storybook; see `docs/design-system.md`) |
+| `web/` | pnpm workspace: `app` (the one web app: `/console`, `/panel`, `/store`), `e2e` (the browser test, Playwright), `packages/tokens`, `packages/api`, `packages/ui` (components and Storybook; see `docs/design-system.md`) |
 | `web/assets*.go` | Embeds `web/app/dist` into `innkeeper-core` when built with `-tags webui` |
 | `packaging/` | nFPM definitions, systemd units, install scripts |
+| `test/server/` | Server checks: scripts that install and check Innkeeper on a real system, run by `.github/workflows/server-checks.yml` (see `docs/testing.md`) |
 | `spikes/` | Spike scripts and test programs, each with a README of results; they end in an ADR |
 | `brand/` | Logo kit; all rights reserved, not under the code licences |
 
@@ -35,6 +36,7 @@ make dev-core         # control plane on 127.0.0.1:8443, with the dev database
 make dev-web          # web app with hot reload, proxying /rpc to dev-core
 make dev-setup-url    # a new setup link for the dev web app
 make storybook        # the component catalogue on 127.0.0.1:6006
+make e2e              # the browser test against an installed Innkeeper (docs/testing.md)
 ```
 
 - Go: the toolchain is pinned in `go.mod`; the Makefile sets `GOTOOLCHAIN=go1.27.5`. Outside make, export it too.

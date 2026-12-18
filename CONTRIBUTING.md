@@ -46,6 +46,8 @@ Builds are reproducible: their times come from the last commit, so building a co
 
 The binaries are in `dist/linux_<arch>/`. To run the control plane and the web app with hot reload, use `make dev-core` in one terminal and `make dev-web` in another. On the first run, open the setup link that `make dev-core` logs (or get a new one with `make dev-setup-url`) to create your local administrator with a passkey. After that, open http://localhost:5173.
 
+Some checks need a real system with systemd: the installer, the hosting-account reconciler, the spikes and the browser test of the P0 exit check. The **Server checks** workflow runs them on GitHub's runners; [Testing](docs/testing.md) explains them and how to run them on a test server.
+
 For screens, `make storybook` serves the component catalogue on http://127.0.0.1:6006. New shared components go in `web/packages/ui`, each with stories, which the tests check with axe. The [design system guide](docs/design-system.md) has the rules and the definition of done for screens.
 
 To try a server agent against your local control plane, run `make dev-agent-join` once (it makes a join token and joins an agent whose state lives in `.dev/agent`), then `make dev-agent`. The server appears under **Servers** in the console. Hosting accounts you create then go to this agent: run as yourself, it reports them **Failed** (`NotRoot`) and changes nothing; run as root (`sudo -E make dev-agent`), it creates real Linux users and files under `/home` and `/etc/systemd/system`, so do that only on a throwaway machine. `make dev-core` keeps its key-encryption key in `.dev/core/kek`: if you delete it, also reset the dev database, because the internal CA in it cannot be opened without that key.
