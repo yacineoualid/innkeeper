@@ -109,6 +109,7 @@ Last updated: 2026-12-15.
   - **First runs, on PR #9 (2026-12-18): all green.**
     - **The P0 exit check passes** on Ubuntu 24.04.5 (a runner, kernel 7.0, systemd 255) and on AlmaLinux 9.9 (a VM, kernel 5.14, systemd 252, SELinux enforcing): install, every wizard step and finish, sign-in with a passkey, and a resource-limited Linux user created, changed while a process runs in its slice, and removed from the console. The installer's rerun keeps the setup and the agent's enrollment. No SELinux denial was logged on AlmaLinux after the install and the browser test.
     - `daemon-reload` applies new limits to a slice whose processes already run (CPU, memory and processes, on both systems).
+    - Project quotas on ext4 and XFS count a rootless container's storage against its account (Ubuntu; on AlmaLinux SELinux kept the test from writing).
     - A full run took 17.5 minutes of runner time (billed as 19); CI takes 11. The runners have 2 CPUs, so races and latencies there are a guide only.
     - The isolation spike's own setup failed at first on AlmaLinux: under SELinux, PID 1 may not use files root makes in `/var/tmp`, and the denial is not logged. Fixed in the spike.
     - The spike results are in the [static-file](../spikes/static-files/README.md) and [isolation](../spikes/isolation/README.md) READMEs and in ADR-0005 and ADR-0017.

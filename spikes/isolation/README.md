@@ -134,7 +134,7 @@ Two runs of the same commit differed widely (the CPU burn's p50 was +54% in the 
 
 **PHP-FPM** with 4 static workers: the whole pool's `memory.current` was 18 MiB on Ubuntu and 8 MiB on AlmaLinux; the master's private memory 2 MiB. A cold start to the first answer took 76 to 90 ms on Ubuntu and 58 to 61 ms on AlmaLinux.
 
-**Project quotas.** On Ubuntu, ext4 and XFS stopped A at 63 to 64 MiB, and counted a subordinate UID's 40 MiB against A. The container row printed a podman warning instead of its result; `run.sh` now picks fill's line. On AlmaLinux nothing was measured: A's writer ran in `init_t`, which SELinux does not let create files on the test file systems.
+**Project quotas.** On Ubuntu, ext4 and XFS stopped A at 63 to 64 MiB, and counted a subordinate UID's 40 MiB against A. **They count container storage too**: a rootless container writing as its UID 1000, with podman's storage on the quota, stopped at 58 MiB on both, the image taking the rest. On AlmaLinux nothing was measured: A's writer ran in `init_t`, which SELinux does not let create files on the test file systems.
 
 **SELinux on AlmaLinux** stayed enforcing. 15,882 denials were logged during the run:
 

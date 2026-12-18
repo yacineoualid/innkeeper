@@ -57,6 +57,7 @@ The threats and known gaps are in the [isolation threat note](../security/threat
 The spike ran on Ubuntu 24.04 (a GitHub runner) and AlmaLinux 9.9 (a virtual machine with SELinux enforcing) in the server checks ([ADR-0019](0019-server-checks-on-ci-runners.md)). The results are in the [spike's README](../../spikes/isolation/README.md#server-checks-ubuntu-2404-and-almalinux-9-2026-12-18). What they change here:
 
 - **Limits change live**: `daemon-reload` applied a changed drop-in to a running slice on systemd 255 and 252. The memory, fork and disk-bandwidth limits held B's latency; on 2-CPU runners the CPU row is a guide only.
+- **Project quotas count container storage**: on Ubuntu, ext4 and XFS stopped a rootless container's writes at the account's quota, as they stopped the account and a subordinate UID. On AlmaLinux the quotas were not measured (below).
 - **On Ubuntu 24.04 the cage fails for accounts**: with `kernel.apparmor_restrict_unprivileged_userns=1`, bubblewrap cannot write its UID map, also with the spike's AppArmor profile. ik-cage needs a working AppArmor profile, or another way in, before shells and SFTP can ship on Ubuntu. On AlmaLinux the cage held.
 - **On AlmaLinux, SELinux confines account processes in ways Innkeeper must choose**: processes that systemd starts from binaries without a program label stay in `init_t`, PHP-FPM runs in `httpd_t` and may not read sites in homes (`user_home_t`), and podman under no_new_privs may not switch to `container_runtime_t`.
 
