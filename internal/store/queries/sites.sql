@@ -42,3 +42,19 @@ UPDATE sites SET generation = generation + 1, updated_at = @now WHERE id = @id;
 UPDATE sites SET removed_at = @now::timestamptz, updated_at = @now, generation = generation + 1
 WHERE id = @id AND removed_at IS NULL
 RETURNING *;
+
+-- name: GetSiteForSync :one
+-- A site, removed or not, with its project's user and server.
+SELECT s.*, a.name AS account_name, a.uid, a.node_id
+FROM sites s
+JOIN hosting_accounts a ON a.id = s.account_id
+WHERE s.id = @id;
+
+-- name: RemoveAccountSites :many
+-- Removes the sites of an account that is being removed.
+UPDATE sites SET removed_at = @now::timestamptz, updated_at = @now, generation = generation + 1
+WHERE account_id = @account_id AND removed_at IS NULL
+RETURNING id;
+
+-- name: DeleteAccountSiteDomains :exec
+DELETE FROM site_domains WHERE site_id IN (SELECT id FROM sites WHERE account_id = @account_id);

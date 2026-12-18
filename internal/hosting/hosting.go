@@ -77,7 +77,10 @@ func (s *Service) Register(server *connect.Server) {
 // Subscribers returns the job that places changed accounts on their
 // servers.
 func (s *Service) Subscribers() []jobs.Subscriber {
-	return []jobs.Subscriber{{Name: "hosting-sync", Types: []string{EventAccountChanged}, Handle: s.syncAccount}}
+	return []jobs.Subscriber{
+		{Name: "hosting-sync", Types: []string{EventAccountChanged}, Handle: s.syncAccount},
+		{Name: "sites-sync", Types: []string{EventSiteChanged}, Handle: s.syncSite},
+	}
 }
 
 // syncAccount writes an account's spec into its server's desired state, or

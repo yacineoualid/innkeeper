@@ -267,6 +267,19 @@ func (h handler) RemoveAccount(ctx context.Context, req *hostingv1.RemoveAccount
 		}); err != nil {
 			return err
 		}
+		// Its sites go with it: their routes leave the edge.
+		siteIDs, err := q.RemoveAccountSites(ctx, db.RemoveAccountSitesParams{AccountID: id, Now: now})
+		if err != nil {
+			return err
+		}
+		if err := q.DeleteAccountSiteDomains(ctx, id); err != nil {
+			return err
+		}
+		for _, sid := range siteIDs {
+			if err := s.events.Publish(ctx, tx, jobs.Event{Type: EventSiteChanged, Subject: sid.String()}); err != nil {
+				return err
+			}
+		}
 		return s.events.Publish(ctx, tx, jobs.Event{Type: EventAccountChanged, Subject: id.String()})
 	})
 	if err != nil {

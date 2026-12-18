@@ -12,6 +12,15 @@ import (
 	"github.com/google/uuid"
 )
 
+const deleteAccountSiteDomains = `-- name: DeleteAccountSiteDomains :exec
+DELETE FROM site_domains WHERE site_id IN (SELECT id FROM sites WHERE account_id = $1)
+`
+
+func (q *Queries) DeleteAccountSiteDomains(ctx context.Context, accountID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteAccountSiteDomains, accountID)
+	return err
+}
+
 const deleteSiteDomain = `-- name: DeleteSiteDomain :execrows
 DELETE FROM site_domains WHERE site_id = $1 AND (name = $2 OR redirect_to = $2)
 `
@@ -37,6 +46,49 @@ DELETE FROM site_domains WHERE site_id = $1
 func (q *Queries) DeleteSiteDomains(ctx context.Context, siteID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, deleteSiteDomains, siteID)
 	return err
+}
+
+const getSiteForSync = `-- name: GetSiteForSync :one
+SELECT s.id, s.account_id, s.name, s.kind, s.generation, s.created_by, s.created_at, s.updated_at, s.removed_at, a.name AS account_name, a.uid, a.node_id
+FROM sites s
+JOIN hosting_accounts a ON a.id = s.account_id
+WHERE s.id = $1
+`
+
+type GetSiteForSyncRow struct {
+	ID          uuid.UUID
+	AccountID   uuid.UUID
+	Name        string
+	Kind        string
+	Generation  int64
+	CreatedBy   *uuid.UUID
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+	RemovedAt   *time.Time
+	AccountName string
+	Uid         int32
+	NodeID      uuid.UUID
+}
+
+// A site, removed or not, with its project's user and server.
+func (q *Queries) GetSiteForSync(ctx context.Context, id uuid.UUID) (GetSiteForSyncRow, error) {
+	row := q.db.QueryRow(ctx, getSiteForSync, id)
+	var i GetSiteForSyncRow
+	err := row.Scan(
+		&i.ID,
+		&i.AccountID,
+		&i.Name,
+		&i.Kind,
+		&i.Generation,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.RemovedAt,
+		&i.AccountName,
+		&i.Uid,
+		&i.NodeID,
+	)
+	return i, err
 }
 
 const insertSite = `-- name: InsertSite :one
@@ -211,6 +263,38 @@ func (q *Queries) LockSite(ctx context.Context, id uuid.UUID) (Site, error) {
 		&i.RemovedAt,
 	)
 	return i, err
+}
+
+const removeAccountSites = `-- name: RemoveAccountSites :many
+UPDATE sites SET removed_at = $1::timestamptz, updated_at = $1, generation = generation + 1
+WHERE account_id = $2 AND removed_at IS NULL
+RETURNING id
+`
+
+type RemoveAccountSitesParams struct {
+	Now       time.Time
+	AccountID uuid.UUID
+}
+
+// Removes the sites of an account that is being removed.
+func (q *Queries) RemoveAccountSites(ctx context.Context, arg RemoveAccountSitesParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, removeAccountSites, arg.Now, arg.AccountID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const removeSite = `-- name: RemoveSite :one

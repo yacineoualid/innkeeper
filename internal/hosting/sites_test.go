@@ -8,8 +8,12 @@ import (
 	"time"
 
 	"connectrpc.com/connect/v2"
+	"github.com/google/uuid"
+	"google.golang.org/protobuf/proto"
 
+	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	hostingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1"
+	"github.com/yacineoualid/innkeeper/internal/hosting/site"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
 
@@ -142,5 +146,88 @@ func TestSites(t *testing.T) {
 	}
 	if seen["hosting.site_created"] != 3 || seen["hosting.domain_added"] != 1 || seen["hosting.domain_removed"] != 1 || seen["hosting.site_removed"] != 1 {
 		t.Errorf("audit events = %v", seen)
+	}
+}
+
+// TestSitePlacement: a site goes to its project's server as a site object,
+// changes raise its generation, and removal sends a tombstone; its state
+// follows what the server reports.
+func TestSitePlacement(t *testing.T) {
+	h := newHarness(t)
+	sites := siteHandler{h.svc}
+	q := h.st.Queries()
+	node := h.addNode("main", time.Second, "web")
+	alice := h.mustCreate("alice", "")
+	h.sync()
+	res, err := sites.CreateSite(h.owner, &hostingv1.CreateSiteRequest{ProjectId: alice.GetId(), Name: "blog", Domain: "example.com", AddWww: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	blog := res.GetSite()
+	if blog.GetState() != hostingv1.SiteState_SITE_STATE_WAITING {
+		t.Errorf("before the sync job: %v", blog.GetState())
+	}
+	h.sync()
+	object := func() (db.NodeObject, *agentv1.SiteSpec) {
+		t.Helper()
+		row, err := q.GetNodeObject(bg, db.GetNodeObjectParams{NodeID: node, Kind: site.Kind, ObjectID: uuid.MustParse(blog.GetId())})
+		if err != nil {
+			t.Fatal(err)
+		}
+		o := &agentv1.DesiredObject{}
+		if err := proto.Unmarshal(row.Spec, o); err != nil {
+			t.Fatal(err)
+		}
+		return row, o.GetSite()
+	}
+	row, spec := object()
+	if row.Generation != 1 || row.Deleted || spec.GetAccount() != "alice" || spec.GetUid() != alice.GetUid() ||
+		spec.GetDocumentRoot() != "/home/alice/sites/blog/public" || spec.GetKind() != "static" || len(spec.GetDomains()) != 2 ||
+		spec.GetDomains()[1].GetRedirectTo() != "example.com" {
+		t.Errorf("placed: generation %d, deleted %v, spec %v", row.Generation, row.Deleted, spec)
+	}
+	stateOf := func() hostingv1.SiteState {
+		t.Helper()
+		list, err := sites.ListSites(h.owner, &hostingv1.ListSitesRequest{ProjectId: alice.GetId()})
+		if err != nil || len(list.GetSites()) != 1 {
+			t.Fatalf("ListSites = %v, %v", list, err)
+		}
+		return list.GetSites()[0].GetState()
+	}
+	if s := stateOf(); s != hostingv1.SiteState_SITE_STATE_APPLYING {
+		t.Errorf("placed, not yet applied: %v", s)
+	}
+	report := func(generation int64, state string) {
+		t.Helper()
+		if _, err := q.SetNodeObjectStatus(bg, db.SetNodeObjectStatusParams{
+			ObservedGeneration: generation, State: state, Now: h.now, NodeID: node, Kind: site.Kind, ObjectID: uuid.MustParse(blog.GetId()),
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	report(1, "ready")
+	if s := stateOf(); s != hostingv1.SiteState_SITE_STATE_READY {
+		t.Errorf("after the server's report: %v", s)
+	}
+
+	// A new domain is the next generation.
+	if _, err := sites.AddDomain(h.owner, &hostingv1.AddDomainRequest{SiteId: blog.GetId(), Domain: "example.org"}); err != nil {
+		t.Fatal(err)
+	}
+	h.sync()
+	if row, spec := object(); row.Generation != 2 || len(spec.GetDomains()) != 3 {
+		t.Errorf("after a new domain: generation %d, %v", row.Generation, spec.GetDomains())
+	}
+	if s := stateOf(); s != hostingv1.SiteState_SITE_STATE_APPLYING {
+		t.Errorf("new domain not yet applied: %v", s)
+	}
+
+	// Removing the project removes its sites: a tombstone with the last spec.
+	if _, err := h.h.RemoveAccount(h.owner, &hostingv1.RemoveAccountRequest{Id: alice.GetId()}); err != nil {
+		t.Fatal(err)
+	}
+	h.sync()
+	if row, spec := object(); !row.Deleted || row.Generation != 3 || spec.GetName() != "blog" {
+		t.Errorf("after the project's removal: deleted %v, generation %d, %v", row.Deleted, row.Generation, spec)
 	}
 }

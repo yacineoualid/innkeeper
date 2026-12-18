@@ -9,20 +9,31 @@ import (
 
 	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	hostingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/hosting/site"
+	"github.com/yacineoualid/innkeeper/internal/jobs"
+	"github.com/yacineoualid/innkeeper/internal/nodes"
 	"github.com/yacineoualid/innkeeper/internal/setup"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
 
-// siteHandler serves innkeeper.hosting.v1.SiteService (ADR-0020). Sites are
-// kept here; their servers get them in the next step of slice 2.
+// siteHandler serves innkeeper.hosting.v1.SiteService (ADR-0020). Each
+// change publishes EventSiteChanged; a job then places the site in its
+// project's server's desired state, where the agent serves it through the
+// edge.
 type siteHandler struct{ s *Service }
+
+// EventSiteChanged is published when a site is created, changed or removed.
+// Its subject is the site's ID.
+const EventSiteChanged = "hosting.site_changed"
 
 var errNoSite = connect.NewError(connect.CodeNotFound, "no site has this ID, or it was removed")
 
@@ -67,9 +78,20 @@ func (h siteHandler) list(ctx context.Context, q *db.Queries, account *uuid.UUID
 	if err != nil {
 		return nil, err
 	}
+	placed, err := q.ListLiveNodeObjects(ctx, site.Kind)
+	if err != nil {
+		return nil, err
+	}
+	objects := make(map[uuid.UUID]db.NodeObject, len(placed))
+	for _, o := range placed {
+		objects[o.ObjectID] = o
+	}
 	out := make([]*hostingv1.Site, len(rows))
 	for i, r := range rows {
 		out[i] = siteMessage(r, bySite[r.ID], ipv4, ipv6)
+		if o, ok := objects[r.ID]; ok {
+			out[i].State, out[i].Reason, out[i].Message = siteState(r.Generation, o)
+		}
 	}
 	return out, nil
 }
@@ -136,7 +158,7 @@ func (h siteHandler) CreateSite(ctx context.Context, req *hostingv1.CreateSiteRe
 	ip := auth.PeerAddr(ctx)
 	now := s.cfg.Now()
 	var created db.Site
-	err = s.store.Tx(ctx, func(q *db.Queries) error {
+	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		a, err := q.GetHostingAccount(ctx, accountID)
 		if store.IsNotFound(err) || (err == nil && (a.RemovedAt != nil || a.DeletedAt != nil)) {
 			return connect.NewError(connect.CodeNotFound, "no project has this ID, or it is being removed")
@@ -161,7 +183,10 @@ func (h siteHandler) CreateSite(ctx context.Context, req *hostingv1.CreateSiteRe
 			TargetType: "site", TargetID: created.ID.String(),
 			Details: map[string]string{"name": name, "project": a.Name, "domains": domainNames(domains)},
 		})
-		return err
+		if err != nil {
+			return err
+		}
+		return s.events.Publish(ctx, tx, jobs.Event{Type: EventSiteChanged, Subject: created.ID.String()})
 	})
 	if err != nil {
 		return nil, s.fail(ctx, "create site", err)
@@ -186,7 +211,7 @@ func (h siteHandler) AddDomain(ctx context.Context, req *hostingv1.AddDomainRequ
 	ip := auth.PeerAddr(ctx)
 	now := s.cfg.Now()
 	var account uuid.UUID
-	err = s.store.Tx(ctx, func(q *db.Queries) error {
+	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		st, err := q.LockSite(ctx, id)
 		if store.IsNotFound(err) {
 			return errNoSite
@@ -223,7 +248,10 @@ func (h siteHandler) AddDomain(ctx context.Context, req *hostingv1.AddDomainRequ
 			TargetType: "site", TargetID: id.String(),
 			Details: map[string]string{"site": st.Name, "domains": domainNames(domains)},
 		})
-		return err
+		if err != nil {
+			return err
+		}
+		return s.events.Publish(ctx, tx, jobs.Event{Type: EventSiteChanged, Subject: id.String()})
 	})
 	if err != nil {
 		return nil, s.fail(ctx, "add a domain", err)
@@ -249,7 +277,7 @@ func (h siteHandler) RemoveDomain(ctx context.Context, req *hostingv1.RemoveDoma
 	ip := auth.PeerAddr(ctx)
 	now := s.cfg.Now()
 	var account uuid.UUID
-	err = s.store.Tx(ctx, func(q *db.Queries) error {
+	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		st, err := q.LockSite(ctx, id)
 		if store.IsNotFound(err) {
 			return errNoSite
@@ -281,7 +309,10 @@ func (h siteHandler) RemoveDomain(ctx context.Context, req *hostingv1.RemoveDoma
 			TargetType: "site", TargetID: id.String(),
 			Details: map[string]string{"site": st.Name, "domain": name},
 		})
-		return err
+		if err != nil {
+			return err
+		}
+		return s.events.Publish(ctx, tx, jobs.Event{Type: EventSiteChanged, Subject: id.String()})
 	})
 	if err != nil {
 		return nil, s.fail(ctx, "remove a domain", err)
@@ -305,7 +336,7 @@ func (h siteHandler) RemoveSite(ctx context.Context, req *hostingv1.RemoveSiteRe
 	}
 	ip := auth.PeerAddr(ctx)
 	now := s.cfg.Now()
-	err = s.store.Tx(ctx, func(q *db.Queries) error {
+	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		st, err := q.RemoveSite(ctx, db.RemoveSiteParams{ID: id, Now: now})
 		if store.IsNotFound(err) {
 			return errNoSite
@@ -320,7 +351,10 @@ func (h siteHandler) RemoveSite(ctx context.Context, req *hostingv1.RemoveSiteRe
 			Action: audit.ActionSiteRemoved, ActorUserID: &p.UserID, ActorIP: &ip,
 			TargetType: "site", TargetID: id.String(), Details: map[string]string{"name": st.Name},
 		})
-		return err
+		if err != nil {
+			return err
+		}
+		return s.events.Publish(ctx, tx, jobs.Event{Type: EventSiteChanged, Subject: id.String()})
 	})
 	if err != nil {
 		return nil, s.fail(ctx, "remove site", err)
@@ -395,4 +429,91 @@ func domainNames(ds []newDomain) string {
 		names[i] = d.name
 	}
 	return strings.Join(names, ",")
+}
+
+// siteState works out a placed site's state from what its server reported.
+func siteState(generation int64, o db.NodeObject) (hostingv1.SiteState, string, string) {
+	if o.ObservedGeneration < generation {
+		return hostingv1.SiteState_SITE_STATE_APPLYING, "", ""
+	}
+	switch o.State {
+	case "ready":
+		return hostingv1.SiteState_SITE_STATE_READY, "", ""
+	case "degraded":
+		return hostingv1.SiteState_SITE_STATE_DEGRADED, o.Reason, o.Message
+	case "failed":
+		return hostingv1.SiteState_SITE_STATE_FAILED, o.Reason, o.Message
+	}
+	return hostingv1.SiteState_SITE_STATE_APPLYING, "", ""
+}
+
+// syncSite writes a site's spec into its project's server's desired state,
+// or a tombstone once it is removed, and wakes the server's stream. It reads
+// the site as it is now, under the server's lock, so a repeated or late
+// event changes nothing (ADR-0013).
+func (s *Service) syncSite(ctx context.Context, e jobs.Event) error {
+	id, ok := parseID(e.Subject)
+	if !ok {
+		s.log.WarnContext(ctx, "ignored a site event without a site ID", "subject", e.Subject)
+		return nil
+	}
+	first, err := s.store.Queries().GetSiteForSync(ctx, id)
+	if store.IsNotFound(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	changed := false
+	err = s.store.Tx(ctx, func(q *db.Queries) error {
+		removed, err := nodes.LockNode(ctx, q, first.NodeID)
+		if err != nil || removed {
+			return err
+		}
+		st, err := q.GetSiteForSync(ctx, id)
+		if err != nil {
+			return err
+		}
+		obj := nodes.Object{Kind: site.Kind, ID: st.ID, Generation: st.Generation}
+		if st.RemovedAt != nil {
+			row, err := q.GetNodeObject(ctx, db.GetNodeObjectParams{NodeID: st.NodeID, Kind: site.Kind, ObjectID: st.ID})
+			if store.IsNotFound(err) {
+				return nil // never placed: nothing to take off
+			}
+			if err != nil {
+				return err
+			}
+			last := &agentv1.DesiredObject{}
+			if err := proto.Unmarshal(row.Spec, last); err != nil {
+				return err
+			}
+			obj.Deleted, obj.Spec = true, last
+		} else {
+			domains, err := q.ListSiteDomains(ctx, []uuid.UUID{st.ID})
+			if err != nil {
+				return err
+			}
+			spec := &agentv1.SiteSpec{
+				Account: st.AccountName, Uid: uint32(st.Uid), Name: st.Name, Kind: st.Kind, //nolint:gosec // UIDs are in the account range
+				DocumentRoot: site.DocumentRoot(st.AccountName, st.Name),
+			}
+			for _, d := range domains {
+				sd := &agentv1.SiteDomain{Name: d.Name}
+				if d.RedirectTo != nil {
+					sd.RedirectTo = *d.RedirectTo
+				}
+				spec.Domains = append(spec.Domains, sd)
+			}
+			obj.Spec = &agentv1.DesiredObject{Spec: &agentv1.DesiredObject_Site{Site: spec}}
+		}
+		changed, err = nodes.Put(ctx, q, st.NodeID, obj)
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	if changed {
+		s.nodes.Notify(first.NodeID)
+	}
+	return nil
 }

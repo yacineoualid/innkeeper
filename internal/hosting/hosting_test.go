@@ -148,8 +148,12 @@ func (h *harness) mustCreate(name, node string) *hostingv1.Account {
 func (h *harness) sync() {
 	h.t.Helper()
 	for _, e := range h.events.take() {
-		if err := h.svc.syncAccount(bg, e); err != nil {
-			h.t.Fatalf("syncAccount(%v): %v", e, err)
+		sync := h.svc.syncAccount
+		if e.Type == EventSiteChanged {
+			sync = h.svc.syncSite
+		}
+		if err := sync(bg, e); err != nil {
+			h.t.Fatalf("sync(%v): %v", e, err)
 		}
 	}
 }
