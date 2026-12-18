@@ -18,11 +18,13 @@ This note covers `innkeeper-edge`, which ends TLS for every site on a server and
 | A bad table, sent by mistake, takes every site down or is kept after a restart | The control API checks a table (hosts, backends, no repeats) before taking it, and saves it before using it; a table that cannot be saved is refused. A saved table that does not pass the same checks stops the edge at start rather than serve a wrong table | `TestControlAPI`, `TestState` |
 | A flaw in the edge leads to the rest of the server | It runs as its own user, with only `CAP_NET_BIND_SERVICE`, `NoNewPrivileges`, a read-only system, no access to homes, its own `/tmp`, no device files, and a system call filter (`innkeeper-edge.service`) | The server checks' `systemd-analyze security` row |
 | A site under cutover holds requests for ever | A held request waits at most 5 seconds, then gets 503 with `Retry-After` | `TestTable`; the edge spike |
-| An ACME account without an email breaks when two certificates are asked for at once (found by the edge spike) | Without an email, the edge issues nothing and says so in its log | `TestCaddyConfigRefuses` |
+| An ACME account without an email breaks when two certificates are asked for at once (found by the edge spike) | Without an email, the edge issues nothing, says so in its log, and its object on the server is *Degraded* (`NoContactEmail`) | `TestCaddyConfigRefuses`, `TestEdgeReconciler` |
+| A local user changes the edge's settings, to take over its ACME account or stop issuance | The settings come through the same socket as the table, so the same permissions apply. They are checked (an email address, nothing else) before they are saved, and saved before they are used; settings Caddy refuses are not kept. A saved file that does not pass the checks stops the edge at start | `TestSettings` |
+| Changing the settings drops the sites' connections | The edge reloads Caddy in place: listeners, certificates, the routing table and the control API outlive the reload, and requests in progress get 10 seconds | `TestEdge` (a site answers after new settings) |
 
 ## Known gaps (accepted for now)
 
-- **No sites yet.** The agent does not send the table, and setup does not pass on the ACME email, until the next pull requests of P1 slice 1.
+- **No sites yet.** The agent does not send the table until the next pull requests of P1 slice 1. It sends the edge's settings: the ACME email from setup.
 - **No WAF, rate limits or PROXY protocol yet** (ADR-0006, points 2 and 3). They come later in P1 and in P5.
 - **No certificates ahead of time yet**: the paced job of ADR-0006 comes with the agent's part.
 - **The control API has no authentication of its own**: the socket's permissions are its only protection. Root can always use it.
