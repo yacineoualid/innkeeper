@@ -4,6 +4,7 @@ package agent
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -159,8 +160,20 @@ func TestSiteRoutesHostOnce(t *testing.T) {
 	}
 }
 
-// A PHP site gets its document root, but no route until the agent runs PHP
-// (ADR-0021): served as static files, its PHP code would show.
+// fakeWeb records the PHP versions it was asked for.
+type fakeWeb struct {
+	versions [][]string
+	err      error
+}
+
+func (f *fakeWeb) Ensure(_ context.Context, versions []string) error {
+	f.versions = append(f.versions, versions)
+	return f.err
+}
+
+// A PHP site gets its document root, Apache and its PHP version, but no
+// route until the agent runs its pool (ADR-0021): served as static files,
+// its PHP code would show.
 func TestPHPSiteNotRoutedYet(t *testing.T) {
 	root := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(root, "home", "alice"), 0o710); err != nil {
@@ -169,17 +182,25 @@ func TestPHPSiteNotRoutedYet(t *testing.T) {
 	users := newFakeUsers(root)
 	users.groups[account.WebGroup] = Group{Name: account.WebGroup, GID: 990}
 	edge := &fakeSiteEdge{routes: []edgeapi.Route{{Host: "example.com", Home: "/home/alice", Root: "sites/blog/public"}}}
-	s := &sites{edge: edge, users: users, root: root, fchown: func(int, int, int) error { return nil }}
+	web := &fakeWeb{}
+	s := &sites{edge: edge, web: web, users: users, root: root, fchown: func(int, int, int) error { return nil }}
 	blog := siteObject("alice", "blog", 100000, false, &agentv1.SiteDomain{Name: "example.com"})
 	blog.GetSite().Kind = site.KindPHP
-	blog.GetSite().Php = &agentv1.PhpSpec{Version: site.DefaultPHPVersion, MemoryLimitMib: 256}
+	blog.GetSite().Php = &agentv1.PhpSpec{Version: "8.4", MemoryLimitMib: 256}
+	old := siteObject("alice", "old", 100000, false)
+	old.GetSite().Kind = site.KindPHP
+	old.GetSite().Php = &agentv1.PhpSpec{Version: "7.4", MemoryLimitMib: 128}
 	shop := siteObject("alice", "shop", 100000, false, &agentv1.SiteDomain{Name: "shop.example"})
-	objects := []*agentv1.DesiredObject{blog, shop}
+	objects := []*agentv1.DesiredObject{blog, old, shop}
 	s.useDesired(func(string) []*agentv1.DesiredObject { return objects })
 
 	r := s.Apply(context.Background(), blog)
-	if r.State != agentv1.ObjectState_OBJECT_STATE_FAILED || r.Reason != "PhpNotAvailable" {
+	if r.State != agentv1.ObjectState_OBJECT_STATE_DEGRADED || r.Reason != "PhpNotServedYet" || !strings.Contains(r.Message, "PHP 8.4 are installed") {
 		t.Errorf("Apply = %+v", r)
+	}
+	// Every version the node's PHP sites use, the site's own included.
+	if len(web.versions) != 1 || !slices.Contains(web.versions[0], "8.4") || !slices.Contains(web.versions[0], "7.4") {
+		t.Errorf("Ensure got %v", web.versions)
 	}
 	if _, err := os.Stat(filepath.Join(root, "home/alice/sites/blog/public/index.html")); err != nil {
 		t.Errorf("no document root: %v", err)
@@ -190,8 +211,21 @@ func TestPHPSiteNotRoutedYet(t *testing.T) {
 		t.Errorf("routes = %+v, want %+v", edge.routes, want)
 	}
 
+	// Installing fails: the site fails, to be tried again.
+	web.err = errors.New("E: Unable to locate package php8.4-fpm")
+	if r := s.Apply(context.Background(), blog); r.State != agentv1.ObjectState_OBJECT_STATE_FAILED || r.Reason != "WebStack" ||
+		!strings.Contains(r.Message, "Unable to locate package") {
+		t.Errorf("install failed: %+v", r)
+	}
+
 	blog.GetSite().Php.Version = "5.6"
 	if r := s.Apply(context.Background(), blog); r.State != agentv1.ObjectState_OBJECT_STATE_FAILED || r.Reason != "BadSpec" {
 		t.Errorf("unknown version: %+v", r)
+	}
+	// A static site never touches Apache.
+	n := len(web.versions)
+	s.Apply(context.Background(), shop)
+	if len(web.versions) != n {
+		t.Error("a static site asked for Apache")
 	}
 }

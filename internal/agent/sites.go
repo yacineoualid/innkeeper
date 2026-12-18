@@ -17,6 +17,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
+	"github.com/yacineoualid/innkeeper/internal/agent/webstack"
 	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
 	"github.com/yacineoualid/innkeeper/internal/hosting/site"
@@ -41,7 +42,9 @@ const (
 // root in its account's home, and gives the edge the routing table of every
 // site on the node.
 type sites struct {
-	edge  SiteEdge
+	edge SiteEdge
+	// web installs and configures Apache and PHP for PHP sites (ADR-0021).
+	web   WebStack
 	users Users
 	// root is where the file system starts: "/" on a server, a temporary
 	// directory in tests.
@@ -53,9 +56,36 @@ type sites struct {
 	objects func(kind string) []*agentv1.DesiredObject
 }
 
+// WebStack installs and configures Apache and the PHP versions that the
+// server's PHP sites use (ADR-0021).
+type WebStack interface {
+	Ensure(ctx context.Context, phpVersions []string) error
+}
+
 // newSites returns the reconciler for a real server.
 func newSites() *sites {
-	return &sites{edge: edgeapi.NewClient(edgeapi.DefaultSocket), users: shadowUsers{root: "/"}, root: "/", fchown: unix.Fchown}
+	var o OSRelease
+	if b, err := os.ReadFile("/etc/os-release"); err == nil {
+		o = parseOSRelease(string(b))
+	}
+	web := webstack.New(webstack.OS{ID: o.ID, IDLike: o.IDLike, VersionID: o.VersionID, Codename: o.VersionCodename})
+	return &sites{
+		edge: edgeapi.NewClient(edgeapi.DefaultSocket), web: web, users: shadowUsers{root: "/"}, root: "/", fchown: unix.Fchown,
+	}
+}
+
+// phpVersions are the PHP versions that the node's PHP sites use.
+func (s *sites) phpVersions() []string {
+	var out []string
+	if s.objects == nil {
+		return out
+	}
+	for _, o := range s.objects(site.Kind) {
+		if spec, bad := siteOf(o); bad == nil && !o.GetDeleted() && spec.GetKind() == site.KindPHP {
+			out = append(out, spec.GetPhp().GetVersion())
+		}
+	}
+	return out
 }
 
 // useDesired gives the reconciler every object of the node, to build the
@@ -112,11 +142,17 @@ func (s *sites) Apply(ctx context.Context, obj *agentv1.DesiredObject) Result {
 		return *r
 	}
 	if spec.GetKind() == site.KindPHP {
-		// Apache and the accounts' PHP-FPM come with the next steps of P1's
-		// slice 3 (ADR-0021). Until then the edge gets no route for the
-		// site: serving its files as static ones would show its PHP code.
-		return failed("PhpNotAvailable", "this server cannot run PHP sites yet: Apache and PHP-FPM come with a later "+
-			"version of innkeeper-agent; until then the site's files are kept but not served")
+		// Apache and the site's PHP version are installed on first use.
+		versions := append(s.phpVersions(), spec.GetPhp().GetVersion())
+		if err := s.web.Ensure(ctx, versions); err != nil {
+			return failed("WebStack", "installing or configuring Apache and PHP failed: "+err.Error())
+		}
+		// The accounts' PHP-FPM pools and the sites' virtual hosts come
+		// with the next step of P1's slice 3. Until then the edge gets no
+		// route for the site: serving its files as static ones would show
+		// its PHP code.
+		return degraded("PhpNotServedYet", "Apache and PHP "+spec.GetPhp().GetVersion()+" are installed and running; "+
+			"the site's PHP pool and virtual host come with a later version of innkeeper-agent, so it is not served yet")
 	}
 	return ready()
 }
