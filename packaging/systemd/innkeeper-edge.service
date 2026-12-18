@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+[Unit]
+Description=Innkeeper edge (TLS and routing for the sites)
+Documentation=https://github.com/yacineoualid/innkeeper
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+User=innkeeper-edge
+Group=innkeeper-edge
+EnvironmentFile=-/etc/innkeeper/edge.env
+ExecStart=/usr/bin/innkeeper-edge
+Restart=on-failure
+RestartSec=2s
+# Routes and certificates; the control socket for the agent.
+StateDirectory=innkeeper/edge
+StateDirectoryMode=0700
+RuntimeDirectory=innkeeper-edge
+RuntimeDirectoryMode=0700
+UMask=0077
+# Ports 80 and 443, and nothing else.
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+LimitNOFILE=1048576
+
+# Sandboxing: the edge needs the network and its own state.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectProc=invisible
+ProcSubset=pid
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged
+# Fail filtered calls with an error instead of killing the process.
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target

@@ -156,7 +156,7 @@ vuln: ## Check the binaries for known vulnerabilities
 .PHONY: package
 package: build-webui ## Build deb and rpm packages into dist/
 	@# nFPM expands VERSION and ARCH itself, but not variables in file paths.
-	@for pkg in innkeeper-agent innkeeper; do \
+	@for pkg in innkeeper-agent innkeeper-edge innkeeper; do \
 		sed 's|$${BIN_DIR}|$(BIN_DIR)|g' packaging/nfpm/$$pkg.yaml > $(DIST)/$$pkg-$(ARCH).nfpm.yaml; \
 		for fmt in deb rpm; do \
 			VERSION=$(VERSION) ARCH=$(ARCH) $(TOOLS)/nfpm package \
