@@ -50,15 +50,21 @@ services() {
 	say "postgresql, innkeeper-core, innkeeperd and innkeeper-edge run; the panel and the edge answer."
 }
 
-# firewall: where a firewall runs, the installer opened the agent's port.
+# firewall: where a firewall runs, the installer opened the agent's port
+# and the edge's (80 and 443, on the main server).
 firewall() {
+	local port ports=(8444 80 443)
 	if systemctl is-active --quiet firewalld.service 2>/dev/null; then
-		firewall-cmd --list-ports | tr ' ' '\n' | grep -qx 8444/tcp ||
-			die "firewalld runs, but 8444/tcp is not open: $(firewall-cmd --list-ports)"
-		say "firewalld runs; 8444/tcp is open."
+		for port in "${ports[@]}"; do
+			firewall-cmd --list-ports | tr ' ' '\n' | grep -qx "$port/tcp" ||
+				die "firewalld runs, but $port/tcp is not open: $(firewall-cmd --list-ports)"
+		done
+		say "firewalld runs; ${ports[*]} (TCP) are open."
 	elif command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q '^Status: active'; then
-		ufw status | grep -qE '^8444/tcp +ALLOW' || die "ufw runs, but 8444/tcp is not allowed: $(ufw status)"
-		say "ufw runs; 8444/tcp is allowed."
+		for port in "${ports[@]}"; do
+			ufw status | grep -qE "^$port/tcp +ALLOW" || die "ufw runs, but $port/tcp is not allowed: $(ufw status)"
+		done
+		say "ufw runs; ${ports[*]} (TCP) are allowed."
 	else
 		say "No firewall runs, so there was none to open."
 	fi

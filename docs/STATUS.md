@@ -6,12 +6,10 @@ Last updated: 2026-12-18.
 
 ## In review (2026-12-18)
 
-Pull requests waiting for the owner, in the order to merge them; #9, #10, #11 and #14 are merged. Each stacked one moves to `main` when the one below it merges.
+Pull requests waiting for the owner; #9 to #14 are merged. #16 moves to `main` when #15 merges.
 
 | Pull request | Base | What |
 |---|---|---|
-| #12 | `main` | ADR-0005's SELinux decisions tried on AlmaLinux: they work, with `ik-cage` in `/usr/libexec` and a small policy module (decision 4), and the `httpd_enable_homedirs` boolean (decision 5) |
-| #13 | `main` | The installer's firewall step, checked with ufw and firewalld |
 | #15 | `main` | P1 slice 1: `innkeeper-edge`, packaged and installed on the main server |
 | #16 | #15 | P1 slice 1: the edge's settings from setup, through the desired state |
 
@@ -164,7 +162,7 @@ P0 exit: on fresh Ubuntu 24.04 and AlmaLinux 9 servers, install, finish the wiza
 
 - govulncheck v1.10.0 cannot type-check Go 1.27 source, so `make vuln` and CI scan the built binaries instead (less precise: it reports every vulnerable module, used or not). Switch back to source mode when a newer govulncheck supports Go 1.27.
 - The systemd units run in the server checks. `systemd-analyze security` rates `innkeeper-core` 1.4 (OK) and `innkeeperd` 9.6 (UNSAFE): the agent runs as root with little sandboxing, because it manages users, groups and systemd files. Narrowing it is for later.
-- The installer runs in the server checks on Ubuntu 24.04 and AlmaLinux 9.9, the `postgresql:16` module stream and `postgresql-setup` included. The server checks turn on ufw (Ubuntu) and firewalld (AlmaLinux) before installing, so the installer's firewall step runs there too, and `server.sh` checks that the agent's port is open. Not run yet: its download path (no release exists yet).
+- The installer runs in the server checks on Ubuntu 24.04 and AlmaLinux 9.9, the `postgresql:16` module stream and `postgresql-setup` included. The server checks turn on ufw (Ubuntu) and firewalld (AlmaLinux) before installing, so the installer's firewall step runs there too, and `server.sh` checks that the agent's port is open, and 80 and 443 for the edge. Not run yet: its download path (no release exists yet).
 - The release workflow has not run yet. Its first tag checks the call of `ci.yml` and `gh run download`; signing waits until the repository is public. There is no SLSA provenance yet, and reproducibility has been checked on one machine only (ADR-0015).
 - Setup answers:
   - Most are stored and shown but not yet acted on: the panel domain, nameservers, backups, business details and AI wait for later milestones, as the finish page says.
