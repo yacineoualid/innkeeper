@@ -50,6 +50,23 @@ services() {
 	say "postgresql, innkeeper-core, innkeeperd and innkeeper-edge run; the panel and the edge answer."
 }
 
+# edge_settings: the control plane gave the edge, through the agent, the
+# contact email for certificates from test/server/setup.yaml (ADR-0006).
+edge_settings() {
+	local want got=""
+	want=$(sed -n 's/^ *acme_email: *//p' "$repo/test/server/setup.yaml")
+	for _ in $(seq 60); do
+		got=$(curl -fsS --unix-socket /run/innkeeper-edge/control.sock http://edge/settings 2>/dev/null |
+			sed -n 's/.*"acme_email":"\([^"]*\)".*/\1/p')
+		if [[ $got == "$want" ]]; then
+			say "the edge has the contact email from setup"
+			return 0
+		fi
+		sleep 1
+	done
+	die "the edge's contact email is '$got', not '$want' from setup"
+}
+
 cmd_install() {
 	local dist=$1 link
 	[[ -f $dist/SHA256SUMS ]] || die "$dist has no SHA256SUMS"
@@ -60,6 +77,7 @@ cmd_install() {
 	bash "$installer" --from "$dist" --config "$repo/test/server/setup.yaml" 2>&1 |
 		tee "$state/install.log" >&2
 	services
+	edge_settings
 	link=$(grep -oE 'https?://[^ ]+/setup#token=[A-Za-z0-9_-]+' "$state/install.log" | tail -n 1)
 	[[ -n $link ]] || die "the installer printed no setup link"
 	printf '%s\n' "$link"
@@ -72,6 +90,7 @@ cmd_upgrade() {
 	grep -q 'Setup is done' "$state/upgrade.log" || die "the installer did not see the finished setup"
 	grep -q 'already joined' "$state/upgrade.log" || die "the installer did not keep the agent's enrollment"
 	services
+	edge_settings
 }
 
 cmd_report() {
@@ -87,6 +106,8 @@ cmd_report() {
 		printf '| %s | %s | %s |\n' "$s" "$(systemctl is-active "$s.service" 2>/dev/null || true)" "${exposure:-n/a}"
 	done
 	printf '\n'
+	printf -- '- Edge: %s\n' "$(curl -fsS --unix-socket /run/innkeeper-edge/control.sock http://edge/status 2>/dev/null ||
+		echo "no answer")"
 	if command -v getenforce >/dev/null 2>&1; then
 		local denials
 		denials=$(ausearch -m AVC,USER_AVC,SELINUX_ERR -ts boot -i 2>/dev/null | grep -c '^type=' || true)
