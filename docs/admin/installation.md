@@ -85,7 +85,7 @@ This only runs the checks and changes nothing. Each check reports **pass**, **wa
 | Memory | Under 2 GB | Under 4 GB |
 | Disk | Under 10 GB free on `/` or `/var` | The disk holding `/home` is under 40 GB, or `/home` is not on ext4 or XFS |
 | Other control panels | One is installed | |
-| Ports | 8443 or 8444 is taken (main server only) | 80 or 443 is taken |
+| Ports | 8443, 8444, 80 or 443 is taken on the main server, unless by Innkeeper | 80 or 443 is taken on a secondary server |
 | Host name | | It is not a fully qualified domain name |
 | Clock | | It is not synchronised |
 | Network | | No public IPv4 address (the server is behind NAT), or outbound port 25 is blocked |
@@ -120,10 +120,10 @@ Passkeys made on `localhost` do not work under a domain later. To use a domain f
 ### What the installer does
 
 1. Installs PostgreSQL from the operating system (version 16 on both systems) and creates the `innkeeper` role and database. The control plane connects over the local socket as the `innkeeper` system user, so no password is stored. If `INNKEEPER_DATABASE_URL` in `/etc/innkeeper/core.env` points elsewhere, this step is skipped.
-2. Installs the `innkeeper-agent` and `innkeeper` packages.
+2. Installs the `innkeeper-agent`, `innkeeper-edge` and `innkeeper` packages.
 3. Writes the public URL and certificate to `/etc/innkeeper/core.env`. Without a public URL, it sets the address other servers join through (`INNKEEPER_AGENT_ADDRESS`) to this server's public IPv4 address and port 8444.
 4. Opens TCP port 8444, and the panel's port when it has a certificate, if firewalld or ufw is on.
-5. Enables and starts `innkeeper-core`.
+5. Enables and starts `innkeeper-core`, then the edge, `innkeeper-edge`, on ports 80 and 443 ([The edge](edge.md)), and opens those ports if firewalld or ufw is on.
 6. Joins this server's agent with every role, over `127.0.0.1`, so it works before DNS points at the server. Setup then keeps the roles you choose.
 7. Stores the answers of `--config`, if given (see below).
 8. Prints the setup link, with a QR code if `qrencode` is installed.
@@ -194,6 +194,8 @@ Without `--version` or `--from`, it installs the latest release.
 |---|---|
 | "FAIL … is not supported" | Use Ubuntu 24.04 or AlmaLinux 9, or add `--unsupported-os` to try anyway. |
 | "Port 8443 is in use by …" | Stop that program, or choose another port in `--public-url`. |
+| "Port 80 is in use by …" or "Port 443 is in use by …" | Another web server runs on the main server. Innkeeper's edge serves the sites on these ports: stop the other server, or install on a server without one. |
+| "innkeeper-edge did not start" | The installer prints the edge's last log lines. Look for a port in use, then run the installer again. |
 | "Failed: …" followed by log lines | A command failed; the end of `/var/log/innkeeper-install.log` says why. Fix it and run the installer again. |
 | "the packages do not match SHA256SUMS" | Nothing was installed. Download again; if it repeats, report it, since the files may have been tampered with. |
 | "the signature of SHA256SUMS is not from Innkeeper's release workflow" | Nothing was installed. Check that `--version` names the release you meant. If it repeats, report it: the files may have been tampered with. The log has cosign's reason. |

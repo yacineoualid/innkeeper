@@ -212,7 +212,6 @@ func TestChecks(t *testing.T) {
 					"timedatectl": "echo no",
 					"ip":          "printf '2: eth0    inet 10.0.0.5/24 scope global eth0\\n3: eth1    inet 100.64.1.2/10 scope global eth1\\n'",
 					"timeout":     "exit 1",
-					"ss":          listening(map[string]string{"80": "apache2"}),
 				}),
 			want: []string{
 				"warn  2.9 GiB of memory: 4 GB or more is recommended.",
@@ -222,9 +221,14 @@ func TestChecks(t *testing.T) {
 				"warn  The clock is not synchronised.",
 				"warn  No public IPv4 address: this server seems to be behind NAT.",
 				"warn  Outbound port 25 seems blocked.",
-				"warn  Port 80 is in use by apache2.",
-				"0 failure(s), 8 warning(s).",
+				"0 failure(s), 7 warning(s).",
 			},
+		},
+		{
+			name: "another web server on the main server",
+			sys:  healthy().with(nil, map[string]string{"ss": listening(map[string]string{"80": "apache2"})}),
+			code: 1,
+			want: []string{"FAIL  Port 80 is in use by apache2.", "pass  Port 443 is free"},
 		},
 		{
 			name: "a server sold with 2 GB passes",
@@ -260,6 +264,14 @@ func TestChecks(t *testing.T) {
 			not:  []string{"FAIL", "only its agent"},
 		},
 		{
+			name: "upgrade of the main server, with its edge",
+			sys: healthy().with(joined("127.0.0.1:8444"), map[string]string{"ss": listening(map[string]string{
+				"8443": "innkeeper-core", "8444": "innkeeper-core", "80": "innkeeper-edge", "443": "innkeeper-edge",
+			})}),
+			want: []string{"pass  Port 80 is used by Innkeeper's edge", "pass  Port 443 is used by Innkeeper's edge"},
+			not:  []string{"FAIL"},
+		},
+		{
 			name: "upgrade of a secondary server",
 			sys: healthy().with(joined("panel.example.com:8444"),
 				map[string]string{"ss": listening(map[string]string{"8443": "nginx"})}),
@@ -290,6 +302,13 @@ func TestChecks(t *testing.T) {
 			sys:  healthy().with(nil, map[string]string{"ss": listening(map[string]string{"8443": "nginx", "8444": "nginx"})}),
 			args: []string{"--join", token},
 			not:  []string{"FAIL", "Port 8443", "Port 8444"},
+		},
+		{
+			name: "a web server on a secondary server is only a warning",
+			sys:  healthy().with(nil, map[string]string{"ss": listening(map[string]string{"80": "apache2"})}),
+			args: []string{"--join", token},
+			want: []string{"warn  Port 80 is in use by apache2."},
+			not:  []string{"FAIL", "Port 443 is free"},
 		},
 		{
 			name:  "joining with the token on standard input",
