@@ -31,8 +31,9 @@ jobs:
     runs-on: ubuntu-24.04
     services:
       postgres:
-        # Not yet pinned by digest (the registry lookup was rate-limited); see docs/STATUS.md.
-        image: postgres:16
+        # PostgreSQL 16, pinned by digest. Dependabot does not update service
+        # images, so update the digest by hand with a new minor release.
+        image: postgres:16@sha256:a58e0deb74f7f4e9241cabc21dc18b9ba9d1e6d311fe099edbfd52fc8692c811
         env:
           POSTGRES_USER: innkeeper_test
           POSTGRES_PASSWORD: innkeeper_test

@@ -127,6 +127,51 @@ func TestBuild(t *testing.T) {
 	}
 }
 
+// TestBuildSockets checks that the cage shows only the database sockets
+// that the account can reach: bubblewrap stops at one it may not reach.
+func TestBuildSockets(t *testing.T) {
+	root := t.TempDir()
+	for _, d := range []string{"run/mysqld", "var/lib/mysql"} {
+		if err := os.MkdirAll(filepath.Join(root, d), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(root, "var/lib/mysql/mysql.sock"), nil, 0o644); err != nil { //nolint:gosec // test file
+		t.Fatal(err)
+	}
+	shown := func() []string {
+		t.Helper()
+		p, err := Build(jdoe, nil, Options{Root: root})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, b := range pairs(p.Args, "--ro-bind-try", 2) {
+			if slices.Contains(sockets, b[0]) {
+				out = append(out, b[0])
+			}
+		}
+		return out
+	}
+	// /run/postgresql is missing.
+	if got := shown(); !slices.Equal(got, []string{"/run/mysqld", "/var/lib/mysql/mysql.sock"}) {
+		t.Errorf("sockets shown: %q", got)
+	}
+
+	// A socket in a directory the account may not enter. Root enters
+	// every directory, so this part needs another user.
+	if os.Geteuid() == 0 {
+		t.Skip("root can reach every path; run as another user to check an unreachable socket")
+	}
+	if err := os.Chmod(filepath.Join(root, "var/lib/mysql"), 0o000); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(filepath.Join(root, "var/lib/mysql"), 0o755) })
+	if got := shown(); !slices.Equal(got, []string{"/run/mysqld"}) {
+		t.Errorf("sockets shown with /var/lib/mysql closed: %q", got)
+	}
+}
+
 func TestBuildShell(t *testing.T) {
 	p, err := Build(jdoe, nil, Options{Interactive: true, Root: t.TempDir()})
 	if err != nil {

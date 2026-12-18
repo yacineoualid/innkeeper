@@ -28,7 +28,9 @@ export function MemberList({
       {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
       {isPending && <p className="text-fg-muted">Loading…</p>}
       {data && (
-        <div className="overflow-x-auto">
+        // relative: the table's sr-only header is absolutely positioned and
+        // would otherwise escape this scroll area and widen the page on phones.
+        <div className="relative overflow-x-auto">
           <table className="w-full text-start text-sm">
             <thead className="text-xs text-fg-muted">
               <tr>

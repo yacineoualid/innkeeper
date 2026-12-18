@@ -39,8 +39,9 @@ It runs on request, every Monday, and for pull requests and pushes to `main` tha
 2. saves every step of the setup wizard and finishes it;
 3. signs out, then signs in with the passkey;
 4. creates a hosting account with limits;
-5. starts a process in the account's slice and changes the limits;
-6. removes the account while that process runs.
+5. runs commands as the account through the installed ik-cage, and checks what it sees: its own home only, a three-line `/etc/passwd`, no `/etc/shadow`, no FIFOs, only the cage's processes;
+6. starts a process in the account's slice and changes the limits;
+7. removes the account while that process runs.
 
 Its settings come from the environment:
 
@@ -84,6 +85,6 @@ Without systemd, accounts end up **Degraded** and `account.sh` cannot run. The b
 | Script | Runs on | What it does |
 |---|---|---|
 | `test/server/server.sh` | the server, as root | `install`, `upgrade`, `report` and `logs` |
-| `test/server/account.sh` | the server, as root | checks a hosting account: `present`, `start`, `limits`, `absent` |
+| `test/server/account.sh` | the server, as root | checks a hosting account: `present`, `cage`, `start`, `limits`, `absent` |
 | `test/server/vm.sh` | the runner | boots the AlmaLinux 9 machine, runs commands in it, copies files and forwards ports |
 | `test/server/setup.yaml` | — | the setup answers for the install: a personal server with example names |

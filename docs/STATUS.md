@@ -6,24 +6,20 @@ Last updated: 2026-12-18.
 
 ## In review (2026-12-18)
 
-Pull requests waiting for the owner, in the order to merge them. Each stacked one moves to `main` when the one below it merges; expect small conflicts in `CLAUDE.md` (the `cmd/` row) and in this file's bullets.
+Pull requests waiting for the owner, in the order to merge them; #9, #10, #11 and #14 are merged. Each stacked one moves to `main` when the one below it merges.
 
 | Pull request | Base | What |
 |---|---|---|
-| #9 | `main` | Server checks on GitHub's runners (ADR-0019); the P0 exit check passes on Ubuntu 24.04 and AlmaLinux 9 |
-| #11 | `main` | Housekeeping: x/crypto v0.62.0, the CI database image pinned by digest, the staff table on phones |
-| #14 | `main` | The P1 plan (`docs/p1-plan.md`), its six decisions taken |
-| #10 | #9 | The cage ships, with its AppArmor profile on Ubuntu (ADR-0005, decision 6) |
-| #12 | #10 | ADR-0005's SELinux decisions tried on AlmaLinux: they work, with `ik-cage` in `/usr/libexec` and a small policy module (decision 4), and the `httpd_enable_homedirs` boolean (decision 5) |
-| #13 | #9 | The installer's firewall step, checked with ufw and firewalld |
-| #15 | #9 | P1 slice 1: `innkeeper-edge`, packaged and installed on the main server |
+| #12 | `main` | ADR-0005's SELinux decisions tried on AlmaLinux: they work, with `ik-cage` in `/usr/libexec` and a small policy module (decision 4), and the `httpd_enable_homedirs` boolean (decision 5) |
+| #13 | `main` | The installer's firewall step, checked with ufw and firewalld |
+| #15 | `main` | P1 slice 1: `innkeeper-edge`, packaged and installed on the main server |
 | #16 | #15 | P1 slice 1: the edge's settings from setup, through the desired state |
 
 For the owner, besides the reviews:
 
 - Register the project domain before slice 2 of P1, which uses it for preview URLs (decision D2 of the P1 plan).
-- Tag `v0.1.0-rc.1` once #9 is on `main` (item 2 below), order the two test servers, and do the design review (item 3).
-- Delete the branches `claude/nice-fermat-elm6qs` and, once #11 is merged, `claude/dreamy-brown-9w1wk2`: their work is merged, and Claude's sessions cannot delete branches.
+- Tag `v0.1.0-rc.1` now that #9 is on `main` (item 2 below), order the two test servers, and do the design review (item 3).
+- Delete the branches `claude/nice-fermat-elm6qs` and `claude/dreamy-brown-9w1wk2`: their work is merged, and Claude's sessions cannot delete branches.
 
 ## Done
 
@@ -135,6 +131,12 @@ For the owner, besides the reviews:
     - The isolation spike's own setup failed at first on AlmaLinux: under SELinux, PID 1 may not use files root makes in `/var/tmp`, and the denial is not logged. Fixed in the spike.
     - The spike results are in the [static-file](../spikes/static-files/README.md) and [isolation](../spikes/isolation/README.md) READMEs and in ADR-0005 and ADR-0017.
 
+- The account cage ships (ADR-0005, decision 6; PR #10):
+  - `ik-cage`, the cage's launcher, is in the agent package at `/usr/lib/innkeeper/ik-cage`, with bubblewrap as a dependency. It runs only `/usr/bin/bwrap`. The spike's launcher now uses the same code (`cage.Launch`).
+  - On Ubuntu, the deb installs and loads an AppArmor profile for ik-cage (`/etc/apparmor.d/innkeeper-cage`) that lets it make the cage's user namespace.
+  - The cage no longer fails where MySQL or MariaDB keep `/var/lib/mysql` closed: it shows only the database sockets the account can reach.
+  - The browser test of the server checks now runs commands as the account through the installed ik-cage, and passes on Ubuntu 24.04 (with the profile loaded) and AlmaLinux 9: one home, a three-line `/etc/passwd`, no `/etc/shadow`, `mkfifo` refused, only the cage's processes. In the isolation spike on Ubuntu, the cage's shell and SFTP rows now pass every check.
+
 - P1 started early, at the owner's request (2026-12-18), on the [P1 plan](p1-plan.md). Slice 1, the edge, first pull request:
   - `innkeeper-edge` (`cmd/innkeeper-edge`, `internal/edge`): Caddy with the spike's modules. Its control API is on a Unix socket for the agent; its routing table is checked, saved and reloaded at start; without an ACME contact email it issues no certificate. `TestEdge` runs it end to end with Caddy's internal CA.
   - Its own package, `innkeeper-edge`, with a sandboxed unit that may only bind ports 80 and 443. The installer installs and starts it on the main server and opens 80 and 443. Ports 80 and 443 taken by another program now fail the preflight checks on the main server. Releases have twelve packages.
@@ -147,7 +149,7 @@ For the owner, besides the reviews:
 
 1. **Spikes** (each ends by accepting or changing an ADR). The server checks (ADR-0019) ran the isolation and static-file spikes on Ubuntu 24.04 and AlmaLinux 9 on 2026-12-18:
    - **ADR-0017** has its answers but two: `BindReadOnlyPaths=` keeps `nosymfollow` on both systems, and the results match the first run with SELinux enforcing. Left: Apache started as a service on AlmaLinux (to run in `httpd_t`), and the races on a machine with at least 4 CPUs.
-   - **ADR-0005**: the owner took all six of its decisions as recommended on 2026-12-18. From the spike's preparation: containers only through Innkeeper for the MVP (an opt-in for developer plans later), a PHP-FPM master per account started on demand, and nested user namespaces allowed in the cage until the external audit. From the server checks: account units get an explicit SELinux context (`unconfined_service_t` for the MVP, a policy module after the external audit); each site's files are labelled for the web server (PHP-FPM in `httpd_t` cannot read sites in homes); and the cage gets an AppArmor profile for bwrap, as **the cage fails for accounts on Ubuntu 24.04**: AppArmor stops bwrap's user namespace (`setting up uid map: Permission denied`), and with a profile that allows it, the cage fails on its mount of `/var/lib/mysql/mysql.sock`, which accounts cannot reach where MySQL is installed. On AlmaLinux, without MySQL, the cage held. Next work here, in PR #10: the profile shipped with the cage's launcher, the socket mounts fixed, and both tested in the server checks. The SELinux context and the labels come with account units and sites in P1.
+   - **ADR-0005**: the owner took all six of its decisions as recommended on 2026-12-18. From the spike's preparation: containers only through Innkeeper for the MVP (an opt-in for developer plans later), a PHP-FPM master per account started on demand, and nested user namespaces allowed in the cage until the external audit. From the server checks: account units get an explicit SELinux context (`unconfined_service_t` for the MVP, a policy module after the external audit); each site's files are labelled for the web server (PHP-FPM in `httpd_t` cannot read sites in homes); and the cage gets an AppArmor profile for bwrap, as **the cage fails for accounts on Ubuntu 24.04**: AppArmor stops bwrap's user namespace (`setting up uid map: Permission denied`), and with a profile that allows it, the cage fails on its mount of `/var/lib/mysql/mysql.sock`, which accounts cannot reach where MySQL is installed. On AlmaLinux, without MySQL, the cage held. Both are fixed in PR #10 (below). The SELinux context and the labels come with account units and sites in P1.
 
    Real servers are still needed for the edge spike (a public address, ports 80 and 443), for cPanel archives, and for timings on more than 2 CPUs. The test VMs: one Ubuntu 24.04 and one AlmaLinux 9, with root access. Recommended to the owner on 2026-12-09: two small KVM VPSes (2 vCPU, 4 GB RAM, 40 GB disk, public IPv4), with Claude Code on the Ubuntu one attached to the session through Remote Control, and SSH from there to the AlmaLinux one. The edge spike can use sslip.io names and the Let's Encrypt staging service, so it does not wait for the project domain. Waiting for the servers:
    - account isolation (ADR-0005): the noisy-neighbour timings with more CPUs, and the project quotas on AlmaLinux once account processes get their SELinux domain (decision 4);
@@ -169,7 +171,6 @@ P0 exit: on fresh Ubuntu 24.04 and AlmaLinux 9 servers, install, finish the wiza
   - Most are stored and shown but not yet acted on: the panel domain, nameservers, backups, business details and AI wait for later milestones, as the finish page says.
   - The profile cannot change after setup; a guided migration comes later.
   - The setup pages are in English only.
-- The PostgreSQL service image in CI is pinned by tag (`postgres:16`), not by digest: the registry lookup was rate-limited. Pin it by digest.
 - Rate limits on the public methods are in memory and per process, and use the direct peer's address (threat note, known gaps).
 - Invitation links are copied and sent by hand: the control plane cannot send email yet. Account recovery is only through the `recovery-url` command on the server.
 - Roles are fixed in code; custom roles come later. The host organisation is always called "Host" until a settings page can rename it.
@@ -187,14 +188,13 @@ P0 exit: on fresh Ubuntu 24.04 and AlmaLinux 9 servers, install, finish the wiza
 - There is no certificate revocation list: removing a server is the way to cut it off. A stolen server key also stops working at the second renewal after the theft. The CA has no rotation procedure yet (threat note, known gaps).
 - The key-encryption key is a plain file; a TPM or an external KMS comes later.
 - `cpmove` archives: the formats inside an archive are assumed until real archives are read (ADR-0018). Split archives (`.partNNNNN`) are not joined, and zone files are only checked lightly. The import comes in P4.
-- Account isolation (ADR-0005): FIFOs inside containers are refused only by Innkeeper's seccomp profile, so accounts get containers only through Innkeeper (decision 1). The cage fails for accounts on Ubuntu 24.04 until it ships with its AppArmor profile, and wherever MySQL keeps its socket in a directory accounts cannot enter, until its socket mounts are fixed (PR #10). On AlmaLinux, account units need an explicit SELinux context and sites need labels (decisions 4 and 5); both come with P1. The server checks tested the limits, the systemd sandbox, quotas and SELinux; CPU timings on more than 2 CPUs and quotas under SELinux are still to do.
+- Account isolation (ADR-0005): FIFOs inside containers are refused only by Innkeeper's seccomp profile, so accounts get containers only through Innkeeper (decision 1). ik-cage ships with its AppArmor profile on Ubuntu, which waives Ubuntu's user namespace restriction for the cage; accounts cannot log in yet, so nothing uses it. On AlmaLinux, account units need an explicit SELinux context and sites need labels (decisions 4 and 5); both come with P1. The server checks tested the limits, the systemd sandbox, quotas and SELinux; CPU timings on more than 2 CPUs and quotas under SELinux are still to do.
 - Web file isolation (ADR-0017): only `internal/webfs` and the host checks exist. The edge's static server, the Apache and NGINX configurations, the `nosymfollow` view and the FIFO filter come with sites in P1. The spike has not run on AlmaLinux or under systemd yet.
 - Design system:
   - axe runs in jsdom in the tests, so it cannot check colour contrast or layout. The token tests check contrast, and Storybook's accessibility panel checks it in a browser; there are no browser tests yet (Playwright comes later, ADR-0008).
   - Layouts use logical classes but have not been tried with a right-to-left language, and there are no translations yet. A few components write English words themselves ("Close", "of", "unlimited").
   - The prototypes use sample data, are open without sign-in and call no API. Their prices and VAT rules are not the tax engine.
   - On a phone, the checkout's total and Pay button are at the bottom of the page. A total bar that stays in view is worth trying in the design review.
-- govulncheck reports GO-2026-5932 in `golang.org/x/crypto` v0.58.0 (required through go-webauthn). Innkeeper does not call the affected code, and the fix is not in a tagged release yet. Upgrade when it is.
 
 ## Open questions for the owner
 

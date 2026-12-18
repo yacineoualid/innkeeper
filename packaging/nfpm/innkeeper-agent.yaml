@@ -18,6 +18,8 @@ description: |
   (sites, accounts, mail, DNS, databases) and reports the node's status.
 depends:
   - systemd
+  # ik-cage builds the account cage with bubblewrap (ADR-0005).
+  - bubblewrap
 contents:
   - src: ${BIN_DIR}/innkeeperd
     dst: /usr/bin/innkeeperd
@@ -27,6 +29,18 @@ contents:
     dst: /usr/bin/ik
     file_info:
       mode: 0755
+  - src: ${BIN_DIR}/ik-cage
+    dst: /usr/lib/innkeeper/ik-cage
+    file_info:
+      mode: 0755
+  # Lets ik-cage make the cage's user namespace where AppArmor restricts
+  # them (Ubuntu). AlmaLinux has no AppArmor, so only the deb has it.
+  - src: packaging/apparmor/innkeeper-cage
+    dst: /etc/apparmor.d/innkeeper-cage
+    type: config
+    packager: deb
+    file_info:
+      mode: 0644
   - src: packaging/systemd/innkeeperd.service
     dst: /usr/lib/systemd/system/innkeeperd.service
     file_info:
