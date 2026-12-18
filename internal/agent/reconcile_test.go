@@ -342,9 +342,11 @@ func (f *fakeUsers) take() []string {
 }
 
 type fakeSystemd struct {
-	running bool
-	reloads int
-	fail    error // returned by the next Reload
+	running  bool
+	reloads  int
+	fail     error // returned by the next Reload
+	stopped  []string
+	stopFail error // returned by the next Stop
 }
 
 func (f *fakeSystemd) Running() bool { return f.running }
@@ -353,6 +355,30 @@ func (f *fakeSystemd) Reload(context.Context) error {
 	f.reloads++
 	err := f.fail
 	f.fail = nil
+	return err
+}
+
+func (f *fakeSystemd) Stop(_ context.Context, unit string) error {
+	err := f.stopFail
+	f.stopFail = nil
+	if err == nil {
+		f.stopped = append(f.stopped, unit)
+	}
+	return err
+}
+
+// fakeProcesses records whose processes were killed.
+type fakeProcesses struct {
+	killed []uint32
+	fail   error // returned by the next KillUser
+}
+
+func (f *fakeProcesses) KillUser(_ context.Context, uid uint32) error {
+	err := f.fail
+	f.fail = nil
+	if err == nil {
+		f.killed = append(f.killed, uid)
+	}
 	return err
 }
 
@@ -368,10 +394,11 @@ func testAccounts(t *testing.T) (*accounts, *fakeUsers, *fakeSystemd, map[string
 	sd := &fakeSystemd{running: true}
 	owners := map[string]uint32{}
 	a := &accounts{
-		users:   users,
-		systemd: sd,
-		root:    root,
-		isRoot:  func() bool { return true },
+		users:     users,
+		systemd:   sd,
+		processes: &fakeProcesses{},
+		root:      root,
+		isRoot:    func() bool { return true },
 		chown: func(p string, uid, _ int) error {
 			owners[p] = uint32(uid) //nolint:gosec // test IDs
 			return nil
@@ -539,6 +566,10 @@ func TestAccountsDelete(t *testing.T) {
 	if calls := users.take(); !slices.Equal(calls, []string{"userdel shop true", "groupdel shop"}) {
 		t.Errorf("calls %v", calls)
 	}
+	procs := a.processes.(*fakeProcesses) //nolint:forcetypeassert // set by testAccounts
+	if !slices.Equal(sd.stopped, []string{"user-100000.slice"}) || !slices.Equal(procs.killed, []uint32{100000}) {
+		t.Errorf("stopped %v, killed %v; want the account's slice and processes", sd.stopped, procs.killed)
+	}
 	for _, p := range []string{"home/shop", "etc/systemd/system/user-100000.slice.d"} {
 		if _, err := os.Stat(filepath.Join(a.root, p)); !errors.Is(err, os.ErrNotExist) {
 			t.Errorf("%s is still there: %v", p, err)
@@ -548,7 +579,8 @@ func TestAccountsDelete(t *testing.T) {
 		t.Errorf("%d reloads, want 2", sd.reloads)
 	}
 	// Again: nothing left to do.
-	if r := a.Delete(bg, obj); r.State != agentv1.ObjectState_OBJECT_STATE_DELETED || len(users.take()) != 0 || sd.reloads != 2 {
+	if r := a.Delete(bg, obj); r.State != agentv1.ObjectState_OBJECT_STATE_DELETED || len(users.take()) != 0 || sd.reloads != 2 ||
+		len(sd.stopped) != 1 || len(procs.killed) != 1 {
 		t.Errorf("second Delete = %+v", r)
 	}
 
@@ -568,6 +600,73 @@ func TestAccountsDelete(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(a.root, "home/kept")); err != nil {
 		t.Error("a home the account does not own was removed")
 	}
+}
+
+// TestAccountsDeleteEndsProcesses checks that the account's processes end
+// before its user is deleted, and only the account's own.
+func TestAccountsDeleteEndsProcesses(t *testing.T) {
+	setup := func(t *testing.T) (*accounts, *fakeUsers, *fakeSystemd, *fakeProcesses, *agentv1.DesiredObject) {
+		t.Helper()
+		a, users, sd, _ := testAccounts(t)
+		obj := accountObj("a", "shop", 100000, 1, false)
+		if r := a.Apply(bg, obj); r.State != agentv1.ObjectState_OBJECT_STATE_READY {
+			t.Fatalf("Apply = %+v", r)
+		}
+		users.take()
+		obj.Deleted = true
+		return a, users, sd, a.processes.(*fakeProcesses), obj //nolint:forcetypeassert // set by testAccounts
+	}
+
+	t.Run("systemd cannot stop the slice", func(t *testing.T) {
+		a, users, sd, procs, obj := setup(t)
+		sd.stopFail = errors.New("systemctl: Job for user-100000.slice canceled")
+		if r := a.Delete(bg, obj); r.State != agentv1.ObjectState_OBJECT_STATE_FAILED || r.Reason != "SystemdStop" {
+			t.Errorf("Delete = %+v, want Failed SystemdStop", r)
+		}
+		if calls := users.take(); len(calls) != 0 || len(procs.killed) != 0 {
+			t.Errorf("went on after the failure: calls %v, killed %v", calls, procs.killed)
+		}
+		// The retry finishes the job.
+		if r := a.Delete(bg, obj); r.State != agentv1.ObjectState_OBJECT_STATE_DELETED {
+			t.Errorf("retry = %+v", r)
+		}
+	})
+
+	t.Run("processes are left", func(t *testing.T) {
+		a, users, _, procs, obj := setup(t)
+		procs.fail = errors.New("processes of UID 100000 still run after SIGKILL: [42]")
+		if r := a.Delete(bg, obj); r.State != agentv1.ObjectState_OBJECT_STATE_FAILED || r.Reason != "ProcessesLeft" {
+			t.Errorf("Delete = %+v, want Failed ProcessesLeft", r)
+		}
+		if calls := users.take(); len(calls) != 0 {
+			t.Errorf("deleted the user anyway: %v", calls)
+		}
+	})
+
+	t.Run("without systemd", func(t *testing.T) {
+		a, _, sd, procs, obj := setup(t)
+		sd.running = false
+		if r := a.Delete(bg, obj); r.State != agentv1.ObjectState_OBJECT_STATE_DELETED {
+			t.Errorf("Delete = %+v", r)
+		}
+		if len(sd.stopped) != 0 || !slices.Equal(procs.killed, []uint32{100000}) {
+			t.Errorf("stopped %v, killed %v; want no slice stopped, the processes killed", sd.stopped, procs.killed)
+		}
+	})
+
+	t.Run("the name belongs to another UID", func(t *testing.T) {
+		a, users, sd, procs, obj := setup(t)
+		users.users["shop"] = User{Name: "shop", UID: 1001, GID: 1001, Home: "/home/shop", Shell: "/bin/bash"}
+		if r := a.Delete(bg, obj); r.State != agentv1.ObjectState_OBJECT_STATE_DELETED {
+			t.Errorf("Delete = %+v", r)
+		}
+		if len(sd.stopped) != 0 || len(procs.killed) != 0 {
+			t.Errorf("stopped %v, killed %v of a user that is not the account's", sd.stopped, procs.killed)
+		}
+		if _, ok := users.users["shop"]; !ok {
+			t.Error("deleted a user that is not the account's")
+		}
+	})
 }
 
 // TestAccountsDoNotFollowLinks checks that a home directory replaced by a

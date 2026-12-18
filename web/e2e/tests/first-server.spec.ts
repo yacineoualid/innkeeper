@@ -1,0 +1,156 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { type CDPSession, expect, type Locator, type Page, test } from "@playwright/test";
+import { addVirtualAuthenticator } from "../lib/passkey.ts";
+import { settings } from "../lib/settings.ts";
+import { canCheckSystem, systemCheck } from "../lib/system.ts";
+
+/**
+ * The P0 exit check (plan §11.3), on a freshly installed server: create the
+ * first administrator with a passkey, finish the setup wizard, sign in
+ * again with the passkey, then create a resource-limited Linux user from
+ * the console, change its limits while a process runs in it, and remove it.
+ * Where IK_SYSTEM_CHECK is set, test/server/account.sh checks each step on
+ * the server itself.
+ */
+
+test.describe.configure({ mode: "serial" });
+
+const admin = { name: "Ada Admin", email: "ada@example.com" };
+const account = "e2esite";
+// Limits when the account is created, then after the change: CPU in
+// percent, memory in MiB, processes.
+const before = { cpu: "50", memory: "256", tasks: "100" };
+const after = { cpu: "150", memory: "384", tasks: "200" };
+
+let page: Page;
+let authenticator: CDPSession;
+let uid = "";
+
+test.beforeAll(async ({ browser }) => {
+  page = await browser.newPage();
+  authenticator = await addVirtualAuthenticator(page);
+});
+
+test.afterAll(async () => {
+  await authenticator?.detach();
+  await page?.close();
+});
+
+/** The account's entry in the list of hosting accounts. */
+function accountItem(): Locator {
+  return page
+    .getByRole("list", { name: "Hosting accounts" })
+    .getByRole("listitem")
+    .filter({ has: page.getByText(account, { exact: true }) });
+}
+
+async function fillLimits(scope: Locator, limits: typeof before) {
+  await scope.getByLabel("CPU (percent)").fill(limits.cpu);
+  await scope.getByLabel("Memory (MiB)").fill(limits.memory);
+  await scope.getByLabel("Processes").fill(limits.tasks);
+}
+
+test("creates the first administrator with a passkey", async () => {
+  test.skip(!settings.setupURL, "IK_SETUP_URL is not set");
+  await page.goto(settings.setupURL);
+  await expect(page.getByRole("heading", { name: "Set up Innkeeper" })).toBeVisible();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("radio", { name: /This is the main server/ })).toBeChecked();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByLabel("Your name").fill(admin.name);
+  await page.getByLabel("Email address").fill(admin.email);
+  await page.getByRole("button", { name: "Create passkey and continue" }).click();
+  await expect(page).toHaveURL(/\/console\/setup$/);
+});
+
+test("finishes the setup wizard", async () => {
+  // Every step was answered from test/server/setup.yaml. Save each one
+  // again through its form, from the first.
+  const title = page.locator("#setup-step-title");
+  await page
+    .getByRole("navigation", { name: "Setup steps" })
+    .getByRole("button", { name: /Purpose/ })
+    .click();
+  await expect(title).toHaveText("Purpose");
+  for (let i = 0; i < 12; i++) {
+    const current = (await title.textContent()) ?? "";
+    if (current === "Review and finish") break;
+    await page.getByRole("button", { name: "Save and continue" }).click();
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    await expect(title).not.toHaveText(current);
+  }
+  await expect(title).toHaveText("Review and finish");
+  await page.getByRole("button", { name: "Finish setup" }).click();
+  await expect(page.getByRole("heading", { name: "Setup is finished" })).toBeVisible();
+});
+
+test("signs out, then signs in with the passkey", async () => {
+  await page.getByRole("button", { name: `Account: ${admin.name}` }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  await expect(page).toHaveURL(/\/sign-in/);
+  await page.getByRole("button", { name: "Sign in with a passkey" }).click();
+  await expect(page).toHaveURL(/\/console/);
+  await expect(page.getByRole("button", { name: `Account: ${admin.name}` })).toBeVisible();
+});
+
+test("creates a hosting account with limits", async () => {
+  await page.goto("/console/accounts");
+  const form = page.locator("form").filter({
+    has: page.getByRole("button", { name: "Create account" }),
+  });
+  await form.getByLabel("Name", { exact: true }).fill(account);
+  await fillLimits(form, before);
+  await form.getByRole("button", { name: "Create account" }).click();
+
+  const item = accountItem();
+  await expect(item.getByText(settings.accountState, { exact: true })).toBeVisible({
+    timeout: 90_000,
+  });
+  const meta = (await item.getByText(/^UID \d+/).textContent()) ?? "";
+  uid = /^UID (\d+)/.exec(meta)?.[1] ?? "";
+  expect(uid, "the list shows the account's UID").not.toBe("");
+
+  if (canCheckSystem) {
+    systemCheck("present", account, uid, before.cpu, before.memory, before.tasks);
+  }
+});
+
+test("applies new limits to an account with a running process", async () => {
+  if (canCheckSystem) systemCheck("start", account, uid);
+
+  const item = accountItem();
+  await item.getByRole("button", { name: `Change the limits of ${account}` }).click();
+  const form = page.getByRole("form", { name: `Limits of ${account}` });
+  await fillLimits(form, after);
+  await form.getByRole("button", { name: "Save limits" }).click();
+  await expect(form).toHaveCount(0);
+
+  if (canCheckSystem) {
+    // The agent applies the change when the stream delivers it.
+    await expect(() =>
+      systemCheck("limits", account, uid, after.cpu, after.memory, after.tasks),
+    ).toPass({ timeout: 90_000 });
+  }
+  await expect(item.getByText(settings.accountState, { exact: true })).toBeVisible({
+    timeout: 90_000,
+  });
+});
+
+test("removes the account while its process runs", async () => {
+  const item = accountItem();
+  await item.getByRole("button", { name: `Remove ${account}` }).click();
+  await item.getByRole("button", { name: `Remove ${account}` }).click();
+
+  // Removal needs a passkey used in the last 10 minutes (ADR-0010); the
+  // console asks for it again when the sign-in is older.
+  const stepUp = page.getByRole("dialog", { name: "Confirm it is you" });
+  await expect(async () => {
+    if (await stepUp.isVisible()) await stepUp.getByRole("button", { name: "Use passkey" }).click();
+    await expect(item).toHaveCount(0, { timeout: 2_000 });
+  }).toPass({ timeout: 120_000 });
+
+  if (canCheckSystem) {
+    await expect(() => systemCheck("absent", account, uid)).toPass({ timeout: 90_000 });
+  }
+});

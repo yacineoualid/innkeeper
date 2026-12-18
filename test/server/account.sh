@@ -1,0 +1,170 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-only
+#
+# Checks a hosting account on the server, for the browser test of the
+# server checks (docs/testing.md). Run it as root:
+#
+#   account.sh present NAME UID CPU MEMORY_MIB TASKS   the user, group, home and limits
+#   account.sh start NAME UID                           start a process in the account's slice
+#   account.sh limits NAME UID CPU MEMORY_MIB TASKS     the limits, applied to that process
+#   account.sh absent NAME UID                          everything of the account is gone
+#
+# CPU is in percent. Each check prints "ok" or "FAIL" with what it found;
+# the script exits 1 when any fails.
+set -euo pipefail
+
+state_dir=/run/ik-server-checks
+failures=0
+
+ok() { printf 'ok    %s\n' "$*"; }
+fail() {
+	printf 'FAIL  %s\n' "$*"
+	failures=$((failures + 1))
+}
+# expect WHAT GOT WANT
+expect() {
+	if [[ $2 == "$3" ]]; then ok "$1: $2"; else fail "$1: got '$2', want '$3'"; fi
+}
+usage() {
+	sed -n '7,10p' "$0" >&2
+	exit 2
+}
+
+[[ $EUID -eq 0 ]] || {
+	echo "account.sh: run me as root" >&2
+	exit 2
+}
+(($# >= 3)) || usage
+action=$1 name=$2 uid=$3
+[[ $name =~ ^[a-z][a-z0-9]*$ && $uid =~ ^[0-9]+$ ]] || usage
+slice=user-$uid.slice
+drop_in=/etc/systemd/system/$slice.d/50-innkeeper.conf
+cgroup=/sys/fs/cgroup/user.slice/$slice
+unit=ik-check-$name.service
+
+# memory_high BYTES: 90% of the hard limit, rounded as the agent does.
+memory_high() {
+	# shellcheck disable=SC2017 # the agent's own order of operations
+	echo $(($1 / 10 * 9))
+}
+
+# check_identity: the user, its group and its home, as the agent makes them.
+check_identity() {
+	local entry
+	entry=$(getent passwd "$name" || true)
+	if [[ -z $entry ]]; then
+		fail "user $name: missing"
+		return
+	fi
+	local _n _x u g _c home shell
+	IFS=: read -r _n _x u g _c home shell <<<"$entry"
+	expect "user $name UID" "$u" "$uid"
+	expect "user $name GID" "$g" "$uid"
+	expect "user $name home" "$home" "/home/$name"
+	expect "user $name shell" "${shell##*/}" nologin
+	expect "group $name GID" "$(getent group "$name" | cut -d: -f3)" "$uid"
+	expect "home owner and mode" "$(stat -c '%u:%g %a' "/home/$name" 2>&1)" "$uid:$uid 750"
+}
+
+# check_limits CPU MEMORY_MIB TASKS: the drop-in and what systemd read from it.
+check_limits() {
+	local cpu=$1 mem=$(($2 * 1048576)) tasks=$3 high
+	high=$(memory_high "$mem")
+	if [[ ! -f $drop_in ]]; then
+		fail "drop-in $drop_in: missing"
+		return
+	fi
+	local line
+	for line in "CPUQuota=$cpu%" "MemoryHigh=$high" "MemoryMax=$mem" "MemorySwapMax=0" "TasksMax=$tasks"; do
+		if grep -qx -- "$line" "$drop_in"; then ok "drop-in has $line"; else fail "drop-in lacks $line"; fi
+	done
+	local -A show
+	local key value
+	while IFS='=' read -r key value; do show[$key]=$value; done < <(
+		systemctl show "$slice" -p MemoryHigh -p MemoryMax -p MemorySwapMax -p TasksMax -p FragmentPath -p DropInPaths
+	)
+	expect "systemd $slice MemoryHigh" "${show[MemoryHigh]:-}" "$high"
+	expect "systemd $slice MemoryMax" "${show[MemoryMax]:-}" "$mem"
+	expect "systemd $slice MemorySwapMax" "${show[MemorySwapMax]:-}" 0
+	expect "systemd $slice TasksMax" "${show[TasksMax]:-}" "$tasks"
+	if [[ " ${show[DropInPaths]:-} " == *" $drop_in "* ]]; then
+		ok "systemd reads $drop_in"
+	else
+		fail "systemd does not read $drop_in (drop-ins: ${show[DropInPaths]:-none})"
+	fi
+}
+
+# check_cgroup CPU MEMORY_MIB TASKS: the limits in force on the running slice.
+check_cgroup() {
+	local cpu=$1 mem=$(($2 * 1048576)) tasks=$3
+	if [[ ! -d $cgroup ]]; then
+		fail "cgroup $cgroup: missing"
+		return
+	fi
+	# systemd's CPU period is 100 ms. The kernel keeps memory limits in
+	# whole pages, rounded down.
+	local page high
+	page=$(getconf PAGESIZE)
+	high=$(memory_high "$mem")
+	expect "cgroup cpu.max" "$(<"$cgroup/cpu.max")" "$((cpu * 1000)) 100000"
+	expect "cgroup memory.high" "$(<"$cgroup/memory.high")" "$((high / page * page))"
+	expect "cgroup memory.max" "$(<"$cgroup/memory.max")" "$((mem / page * page))"
+	expect "cgroup memory.swap.max" "$(<"$cgroup/memory.swap.max")" 0
+	expect "cgroup pids.max" "$(<"$cgroup/pids.max")" "$tasks"
+}
+
+# check_process: the process that start began still runs, in the slice.
+check_process() {
+	local want pid
+	want=$(cat "$state_dir/$name.pid" 2>/dev/null || true)
+	pid=$(systemctl show "$unit" -p MainPID --value 2>/dev/null || true)
+	if [[ -z $want || $pid != "$want" ]]; then
+		fail "process of $unit: got PID '${pid:-none}', want the one started, '${want:-none}'"
+		return
+	fi
+	ok "process $pid still runs"
+	expect "process $pid cgroup" "$(cut -d: -f3 "/proc/$pid/cgroup")" "/user.slice/$slice/$unit"
+	expect "process $pid user" "$(stat -c %u "/proc/$pid")" "$uid"
+}
+
+case $action in
+present)
+	(($# == 6)) || usage
+	check_identity
+	check_limits "$4" "$5" "$6"
+	;;
+start)
+	(($# == 3)) || usage
+	systemctl reset-failed "$unit" 2>/dev/null || true
+	systemd-run --quiet --unit="$unit" --slice="$slice" --uid="$uid" --gid="$uid" \
+		--working-directory="/home/$name" sleep infinity
+	mkdir -p "$state_dir"
+	pid=$(systemctl show "$unit" -p MainPID --value)
+	echo "$pid" >"$state_dir/$name.pid"
+	expect "$unit" "$(systemctl is-active "$unit" || true)" active
+	check_process
+	;;
+limits)
+	(($# == 6)) || usage
+	check_limits "$4" "$5" "$6"
+	check_cgroup "$4" "$5" "$6"
+	check_process
+	;;
+absent)
+	(($# == 3)) || usage
+	expect "user $name" "$(getent passwd "$name" || echo none)" none
+	expect "user with UID $uid" "$(getent passwd "$uid" || echo none)" none
+	expect "group $name" "$(getent group "$name" || echo none)" none
+	expect "/home/$name" "$(test -e "/home/$name" && echo exists || echo none)" none
+	expect "drop-ins of $slice" "$(test -e "${drop_in%/*}" && echo exists || echo none)" none
+	expect "processes of UID $uid" "$(pgrep -u "$uid" | tr '\n' ' ' || true)" ""
+	if systemctl is-active --quiet "$unit"; then fail "$unit: still active"; else ok "$unit: stopped"; fi
+	rm -f "$state_dir/$name.pid"
+	;;
+*) usage ;;
+esac
+
+if ((failures > 0)); then
+	printf '%d check(s) failed.\n' "$failures"
+	exit 1
+fi

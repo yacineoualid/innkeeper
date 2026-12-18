@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { execFileSync } from "node:child_process";
+import { settings } from "./settings.ts";
+
+/** Whether IK_SYSTEM_CHECK is set, so the tests can check the server. */
+export const canCheckSystem = settings.systemCheck !== "";
+
+/**
+ * Runs test/server/account.sh with the given arguments through
+ * IK_SYSTEM_CHECK and returns what it printed. It throws with the script's
+ * output when a check fails.
+ */
+export function systemCheck(...args: string[]): string {
+  const [command, ...prefix] = settings.systemCheck.split(/\s+/);
+  if (!command) throw new Error("IK_SYSTEM_CHECK is not set");
+  try {
+    return execFileSync(command, [...prefix, ...args], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+      timeout: 60_000,
+    });
+  } catch (e) {
+    const out = e as { stdout?: string; stderr?: string; message: string };
+    throw new Error(
+      `account.sh ${args.join(" ")} failed:\n${out.stdout ?? ""}${out.stderr ?? ""}`.trim() ||
+        out.message,
+    );
+  }
+}

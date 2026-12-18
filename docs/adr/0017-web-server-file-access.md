@@ -59,6 +59,13 @@ Before this ADR is accepted, the spike must also run on the test servers:
 - **systemd as PID 1**: `BindReadOnlyPaths=` must keep `nosymfollow`. The kernel keeps it when a `nosymfollow` mount is bound again, but systemd remounts the bind read-only itself. If it drops the option, Apache's document roots point at the view's own path instead, and `SCRIPT_FILENAME` is mapped back to `/home` for PHP-FPM.
 - **The `mknod` filter** must stop `mkfifo` in each kind of account process, a rootless container included. This belongs to the account isolation spike (ADR-0005).
 
+The server checks ([ADR-0019](0019-server-checks-on-ci-runners.md)) ran the spike on Ubuntu 24.04 and on AlmaLinux 9.9 with SELinux enforcing, with systemd as PID 1 (2026-12-18, [results](../../spikes/static-files/README.md#server-checks-ubuntu-2404-and-almalinux-9-2026-12-18)):
+
+- **`BindReadOnlyPaths=` keeps `nosymfollow`** on systemd 255 and 252, so the drop-in above works as written.
+- The table matches the first run on both systems, with no denial logged on AlmaLinux. Apache was started by the script, though, not as a service, so it may not have run in `httpd_t`; that check is still to do.
+- The races found nothing on these 2-CPU machines, so they prove nothing there; the first run's race results stand.
+- The `mknod` filter refused `mkfifo` in an app and a cron job on both systems, in the PHP-FPM pool on Ubuntu (on AlmaLinux the pool could not read the site at all), in the cage's shell on AlmaLinux (on Ubuntu the cage did not start; SFTP has no such operation), and in containers with Innkeeper's seccomp profile. A container that the account runs with podman's own profile can still make a FIFO (ADR-0005).
+
 ## Consequences
 
 - There is no patched web server to build and maintain. The protections come from the kernel (`openat2`, `nosymfollow`, seccomp) or from NGINX itself.

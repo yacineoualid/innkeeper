@@ -1,6 +1,6 @@
 # 0005. Account isolation with cgroups v2 and a namespace cage
 
-- **Status**: Proposed (pending the P0 isolation spike)
+- **Status**: Proposed (its six open decisions were taken on 2026-12-18; pending the rest of the spike: the cage on Ubuntu, timings on more CPUs, quotas under SELinux)
 - **Date**: 2026-12-06
 
 ## Context
@@ -44,13 +44,28 @@ What the preparation found:
 - **The cage needs the account's runtime directory** (`/run/user/<uid>`), where tools keep state and record its path. It also needs **the account's own cgroup** at `/sys/fs/cgroup`, where runtimes read their memory limit. Both are in `internal/cage`; other accounts' cgroups stay hidden.
 - **Subordinate IDs**: the distributions' default range for new users starts at 100000, inside the account range. Innkeeper must give out subordinate ranges itself, from well above (the spike uses 1,000,000,000 upwards), and only to accounts that use containers: 32 bits hold about 50,000 ranges of 65,536 above that base.
 
-Decisions this raises, for the owner:
+Decisions this raises. The owner took all three as recommended on 2026-12-18:
 
-1. **How accounts get containers.** (a) Only through Innkeeper: the agent writes the container units, which start podman without no_new_privs or the `mknod` filter but always give the container Innkeeper's seccomp profile. Accounts get no podman API socket, and podman cannot run in the cage. The FIFO criterion then holds for everything accounts run, except the FIFOs podman itself makes in its storage. (b) Accounts also drive podman themselves, through their own podman service. FIFOs then become possible inside their containers, and every shared reader must stay safe with them, as the edge already is ([ADR-0017](0017-web-server-file-access.md)). Recommended: (a) for the MVP, with (b) later as an opt-in for developer plans.
-2. **PHP-FPM**: one master per account, started on demand and stopped when idle, as above. The alternative, one shared master per PHP version, would cost less memory, but its pools would run outside the account's sandbox and filter. Recommended: per account, on demand.
-3. **Nested user namespaces in the cage.** bubblewrap's `--disable-userns` would shrink the kernel surface open to accounts. Some tools need nested user namespaces, such as headless Chrome's sandbox. Recommended: allow them in the MVP, and revisit after the external audit.
+1. **How accounts get containers.** (a) Only through Innkeeper: the agent writes the container units, which start podman without no_new_privs or the `mknod` filter but always give the container Innkeeper's seccomp profile. Accounts get no podman API socket, and podman cannot run in the cage. The FIFO criterion then holds for everything accounts run, except the FIFOs podman itself makes in its storage. (b) Accounts also drive podman themselves, through their own podman service. FIFOs then become possible inside their containers, and every shared reader must stay safe with them, as the edge already is ([ADR-0017](0017-web-server-file-access.md)). Recommended: (a) for the MVP, with (b) later as an opt-in for developer plans. **Decided: (a) for the MVP, (b) later as an opt-in.**
+2. **PHP-FPM**: one master per account, started on demand and stopped when idle, as above. The alternative, one shared master per PHP version, would cost less memory, but its pools would run outside the account's sandbox and filter. Recommended: per account, on demand. **Decided: per account, on demand.**
+3. **Nested user namespaces in the cage.** bubblewrap's `--disable-userns` would shrink the kernel surface open to accounts. Some tools need nested user namespaces, such as headless Chrome's sandbox. Recommended: allow them in the MVP, and revisit after the external audit. **Decided: allowed in the MVP, revisited after the external audit.**
 
 The threats and known gaps are in the [isolation threat note](../security/threat-note-isolation.md).
+
+## Server checks (2026-12-18)
+
+The spike ran on Ubuntu 24.04 (a GitHub runner) and AlmaLinux 9.9 (a virtual machine with SELinux enforcing) in the server checks ([ADR-0019](0019-server-checks-on-ci-runners.md)). The results are in the [spike's README](../../spikes/isolation/README.md#server-checks-ubuntu-2404-and-almalinux-9-2026-12-18). What they change here:
+
+- **Limits change live**: `daemon-reload` applied a changed drop-in to a running slice on systemd 255 and 252. The memory, fork and disk-bandwidth limits held B's latency; on 2-CPU runners the CPU row is a guide only.
+- **Project quotas count container storage**: on Ubuntu, ext4 and XFS stopped a rootless container's writes at the account's quota, as they stopped the account and a subordinate UID. On AlmaLinux the quotas were not measured (below).
+- **On Ubuntu 24.04 the cage fails for accounts**: with `kernel.apparmor_restrict_unprivileged_userns=1`, bubblewrap cannot write its UID map. An AppArmor profile that allows user namespaces gets past that; the cage then fails on its mount of `/var/lib/mysql/mysql.sock`, which the account cannot reach where MySQL is installed. On AlmaLinux, without MySQL, the cage held.
+- **On AlmaLinux, SELinux confines account processes in ways Innkeeper must choose**: processes that systemd starts from binaries without a program label stay in `init_t`, PHP-FPM runs in `httpd_t` and may not read sites in homes (`user_home_t`), and podman under no_new_privs may not switch to `container_runtime_t`.
+
+Decisions this adds. The owner took all three as recommended on 2026-12-18:
+
+4. **SELinux domain of account processes.** (a) Give account units an explicit context (`SELinuxContext=`), such as `unconfined_service_t`, and rely on the sandbox, the cage and the filters. (b) Write an Innkeeper policy module with a confined domain for account processes. Recommended: (a) for the MVP, with (b) after the external audit. **Decided: (a) for the MVP, (b) after the external audit.**
+5. **Web content under SELinux.** (a) Label each site's files for the web server (`httpd_user_content_t`, and `httpd_user_rw_content_t` where the site writes) with `semanage fcontext` when the agent creates them. (b) Turn on booleans such as `httpd_read_user_content` for every home. Recommended: (a), which keeps the rest of each home out of the web server's reach. **Decided: (a).**
+6. **The cage on Ubuntu.** Ship an AppArmor profile for bwrap that allows its user namespace, and test it in the server checks. Recommended, as the cage is the only isolation for shells and SFTP. **Decided: yes.** The profile Ubuntu documents (`flags=(unconfined)` with `userns,`) works, attached to `/usr/bin/bwrap` or to the cage's launcher; the cage's database socket mounts need a fix as well.
 
 ## Consequences
 

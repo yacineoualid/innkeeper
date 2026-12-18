@@ -1,0 +1,138 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-only
+#
+# An AlmaLinux 9 virtual machine for the server checks (docs/testing.md),
+# on a Linux machine with KVM, such as a GitHub runner. Needs QEMU,
+# qemu-img, cloud-localds (cloud-image-utils), curl and OpenSSH.
+#
+#   vm.sh boot              download the cloud image, start the machine, wait for SSH
+#   vm.sh ssh COMMAND...    run a command in the machine as root
+#   vm.sh push DIR          copy DIR (a checkout with its dist folder) to /root/ik
+#   vm.sh pull PATH DIR     copy a path out of the machine into DIR
+#   vm.sh tunnel PORT       forward 127.0.0.1:PORT to the machine's localhost:PORT
+#   vm.sh stop              stop the machine
+#
+# VM_DIR is the working directory (default /var/tmp/ik-vm). VM_IMAGE is the
+# image's URL, by default the latest AlmaLinux 9 GenericCloud image; it is
+# checked against the CHECKSUM file next to it. VM_MEMORY (MiB, default 4096)
+# and VM_CPUS (default 2) size the machine.
+set -euo pipefail
+
+dir=${VM_DIR:-/var/tmp/ik-vm}
+image_url=${VM_IMAGE:-https://repo.almalinux.org/almalinux/9/cloud/x86_64/images/AlmaLinux-9-GenericCloud-latest.x86_64.qcow2}
+ssh_port=2222
+
+say() { printf 'vm.sh: %s\n' "$*" >&2; }
+die() {
+	say "$*"
+	exit 1
+}
+usage() {
+	sed -n '8,13p' "$0" >&2
+	exit 2
+}
+vm_ssh() { ssh -F "$dir/ssh_config" vm "$@"; }
+
+boot() {
+	[[ -w /dev/kvm ]] || die "/dev/kvm is missing or not writable: this machine cannot run the virtual machine"
+	mkdir -p "$dir"
+	local base=$dir/base.qcow2
+	if [[ ! -f $base ]]; then
+		say "Downloading $image_url"
+		curl -fsSL --proto '=https' --retry 3 -o "$base.part" "$image_url"
+		curl -fsSL --proto '=https' --retry 3 -o "$dir/CHECKSUM" "${image_url%/*}/CHECKSUM"
+		local sum
+		sum=$(sha256sum "$base.part" | cut -d' ' -f1)
+		grep -q "$sum" "$dir/CHECKSUM" || die "the image's SHA-256 $sum is not in ${image_url%/*}/CHECKSUM"
+		say "Checked the image: $(grep "$sum" "$dir/CHECKSUM" | head -n 1)"
+		mv "$base.part" "$base"
+	fi
+
+	# A throwaway key, for this machine only.
+	[[ -f $dir/key ]] || ssh-keygen -q -t ed25519 -N '' -C ik-vm -f "$dir/key"
+	cat >"$dir/user-data" <<EOF
+#cloud-config
+hostname: alma9
+fqdn: alma9.example.test
+disable_root: false
+ssh_authorized_keys:
+  - $(cat "$dir/key.pub")
+EOF
+	printf 'instance-id: ik-alma9\nlocal-hostname: alma9\n' >"$dir/meta-data"
+	cloud-localds "$dir/seed.img" "$dir/user-data" "$dir/meta-data"
+	cat >"$dir/ssh_config" <<EOF
+Host vm
+	HostName 127.0.0.1
+	Port $ssh_port
+	User root
+	IdentityFile $dir/key
+	IdentitiesOnly yes
+	StrictHostKeyChecking no
+	UserKnownHostsFile /dev/null
+	LogLevel ERROR
+	ServerAliveInterval 15
+	ServerAliveCountMax 8
+EOF
+
+	# A copy-on-write disk of 40 GB: the installer wants 10 GB free, and
+	# cloud-init grows the root file system to fill it.
+	rm -f "$dir/disk.qcow2"
+	qemu-img create -q -f qcow2 -F qcow2 -b "$base" "$dir/disk.qcow2" 40G
+	say "Starting the machine"
+	qemu-system-x86_64 -machine q35,accel=kvm -cpu host \
+		-smp "${VM_CPUS:-2}" -m "${VM_MEMORY:-4096}" \
+		-drive "if=virtio,file=$dir/disk.qcow2" \
+		-drive "if=virtio,format=raw,file=$dir/seed.img" \
+		-netdev "user,id=net0,hostfwd=tcp:127.0.0.1:$ssh_port-:22" \
+		-device virtio-net-pci,netdev=net0 \
+		-display none -serial "file:$dir/serial.log" \
+		-daemonize -pidfile "$dir/qemu.pid"
+
+	local i
+	for ((i = 0; i < 60; i++)); do
+		if vm_ssh -o ConnectTimeout=5 true 2>/dev/null; then
+			# cloud-init may still be growing the disk or adding packages.
+			vm_ssh cloud-init status --wait >/dev/null 2>&1 || true
+			say "The machine is up: $(vm_ssh 'cat /etc/redhat-release; uname -r' | tr '\n' ' ')"
+			return
+		fi
+		sleep 5
+	done
+	tail -n 40 "$dir/serial.log" >&2 || true
+	die "the machine did not answer on SSH within five minutes"
+}
+
+[[ ${1:-} ]] || usage
+action=$1
+shift
+case $action in
+boot)
+	(($# == 0)) || usage
+	boot
+	;;
+ssh)
+	(($# > 0)) || usage
+	vm_ssh "$@"
+	;;
+push)
+	(($# == 1)) || usage
+	tar -C "$1" --exclude=./.git --exclude='./web/*/node_modules' --exclude=./web/node_modules -cf - . |
+		vm_ssh 'rm -rf /root/ik && mkdir -p /root/ik && tar -C /root/ik -xf -'
+	;;
+pull)
+	(($# == 2)) || usage
+	mkdir -p "$2"
+	vm_ssh tar -C "$(dirname "$1")" -cf - "$(basename "$1")" | tar -C "$2" -xf -
+	;;
+tunnel)
+	if (($# != 1)) || [[ ! $1 =~ ^[0-9]+$ ]]; then usage; fi
+	ssh -F "$dir/ssh_config" -f -N -o ExitOnForwardFailure=yes -L "127.0.0.1:$1:localhost:$1" vm
+	;;
+stop)
+	if [[ -f $dir/qemu.pid ]]; then
+		kill "$(cat "$dir/qemu.pid")" 2>/dev/null || true
+		rm -f "$dir/qemu.pid"
+	fi
+	;;
+*) usage ;;
+esac
