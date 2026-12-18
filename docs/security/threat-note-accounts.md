@@ -25,12 +25,13 @@ It is listed for the external security audit.
 | Lost, repeated or reordered messages leave a server with stale state, or bring back a removed account | Revisions rise under the node's row lock, so they follow commit order. The agent saves before it acks. An agent too far behind gets a full replacement; tombstones stay until the server reports the object deleted and are sent again at each connect. Older generations are ignored | `TestDesiredStateCatchUp`, `TestDesiredState`, `TestDesiredStateBatches`, `TestDesiredApply`, `TestAccountEndToEnd` |
 | A change is written for a removed server | Writing desired state takes the node's row lock and refuses a removed node. Accounts on a removed server can only be removed, which changes nothing on it | `TestPutOnARemovedNode`, `TestRemovalWithoutAServer`, `TestAccountState` |
 | `desired.json` is read or changed on the server | It lives in the agent's state directory (mode `0700`), with mode `0600`, replaced atomically. A file written for another node ID is ignored | `TestDesiredApply` |
+| A removed account keeps running, or its processes stop the removal for good (`userdel` refuses a user that still runs a process) | Before deleting the user, the agent stops the account's slice, so its services stop instead of restarting, then kills every process left whose real, effective, saved or file-system UID is the account's. Only when the user with the account's name has the account's ID: a UID held by someone else is never touched | `TestAccountsDeleteEndsProcesses`, `TestProcKiller`, `TestRealAccount`, the browser test in the server checks |
 | A failed `daemon-reload` leaves old limits in force while the account shows ready | The drop-in is removed when the reload fails, so the retry writes it and reloads again | `TestAccountsApply` |
 
 ## Known gaps (accepted for now)
 
 - Removing an account deletes its files with no backup. Backups come in a later milestone.
 - The agent does what the control plane asks. A control plane taken over can delete every account on every server. Signed desired state is not planned yet.
-- Limits are systemd slice settings only. The rest of the isolation model (the bubblewrap cage, disk quotas, SELinux) waits for the isolation spike (ADR-0005). The spike also checks that a reload applies new limits to processes already running.
+- Limits are systemd slice settings only. The rest of the isolation model (the bubblewrap cage, disk quotas, SELinux) waits for the isolation spike (ADR-0005). The server checks ([testing](../testing.md)) check that a reload applies new limits to a slice whose processes already run.
 - Removing a server leaves its accounts' users and files on it.
 - A refused account creation can use up an ID. The range holds 100,000 IDs, so this is harmless, but IDs have gaps.

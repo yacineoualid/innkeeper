@@ -56,14 +56,25 @@ type Systemd interface {
 	Running() bool
 	// Reload makes systemd read changed unit files (daemon-reload).
 	Reload(ctx context.Context) error
+	// Stop stops a unit and, for a slice, every unit and process in it. A
+	// unit systemd does not know counts as stopped.
+	Stop(ctx context.Context, unit string) error
+}
+
+// Processes ends processes.
+type Processes interface {
+	// KillUser kills every process that runs as uid, by its real, effective
+	// or saved UID, and returns once none is left.
+	KillUser(ctx context.Context, uid uint32) error
 }
 
 // accounts reconciles hosting accounts: a Linux user and group with fixed
 // IDs, a home directory and the limits of the user's slice (ADR-0005,
 // ADR-0013).
 type accounts struct {
-	users   Users
-	systemd Systemd
+	users     Users
+	systemd   Systemd
+	processes Processes
 	// root is where the file system starts: "/" on a server, a temporary
 	// directory in tests.
 	root string
@@ -78,12 +89,13 @@ type accounts struct {
 // newAccounts returns the reconciler for a real server.
 func newAccounts() *accounts {
 	return &accounts{
-		users:   shadowUsers{root: "/"},
-		systemd: systemdManager{root: "/"},
-		root:    "/",
-		isRoot:  func() bool { return os.Geteuid() == 0 },
-		chown:   os.Lchown,
-		ownerOf: fileOwner,
+		users:     shadowUsers{root: "/"},
+		systemd:   systemdManager{root: "/"},
+		processes: newProcKiller("/"),
+		root:      "/",
+		isRoot:    func() bool { return os.Geteuid() == 0 },
+		chown:     os.Lchown,
+		ownerOf:   fileOwner,
 	}
 }
 
@@ -200,8 +212,28 @@ func (a *accounts) Delete(ctx context.Context, obj *agentv1.DesiredObject) Resul
 	}
 	name, id := spec.GetName(), spec.GetUid()
 	home := account.Home(name)
+	u, err := a.users.UserByName(name)
+	if err != nil {
+		return failed("SystemError", err.Error())
+	}
+	own := u != nil && u.UID == id
 
-	// The limits first, so nothing is left that names the user.
+	// userdel refuses a user that still runs processes. End them first:
+	// through systemd for the account's slice, so that its services stop
+	// instead of restarting, then any left outside it. Only the account's
+	// own user: the UID may belong to someone else.
+	if own {
+		if a.systemd.Running() {
+			if err := a.systemd.Stop(ctx, sliceName(id)); err != nil {
+				return failed("SystemdStop", err.Error())
+			}
+		}
+		if err := a.processes.KillUser(ctx, id); err != nil {
+			return failed("ProcessesLeft", err.Error())
+		}
+	}
+
+	// Then the limits, so nothing is left that names the user.
 	dir := filepath.Dir(a.dropIn(id))
 	removed, err := removeDropIn(a.dropIn(id))
 	if err != nil {
@@ -215,11 +247,7 @@ func (a *accounts) Delete(ctx context.Context, obj *agentv1.DesiredObject) Resul
 	_ = os.Remove(dir) // only if nothing else is in it
 
 	// The user, only if it is the account's own.
-	u, err := a.users.UserByName(name)
-	if err != nil {
-		return failed("SystemError", err.Error())
-	}
-	if u != nil && u.UID == id {
+	if own {
 		if err := a.users.DeleteUser(ctx, name, u.Home == home); err != nil {
 			return failed("SystemError", err.Error())
 		}
@@ -242,9 +270,14 @@ func (a *accounts) Delete(ctx context.Context, obj *agentv1.DesiredObject) Resul
 
 func (a *accounts) path(p string) string { return filepath.Join(a.root, p) }
 
+// sliceName is the systemd slice of a user's processes.
+func sliceName(uid uint32) string {
+	return "user-" + strconv.FormatUint(uint64(uid), 10) + ".slice"
+}
+
 // dropIn is the file that holds the limits of the account's slice.
 func (a *accounts) dropIn(uid uint32) string {
-	return a.path(filepath.Join("etc/systemd/system", "user-"+strconv.FormatUint(uint64(uid), 10)+".slice.d", "50-innkeeper.conf"))
+	return a.path(filepath.Join("etc/systemd/system", sliceName(uid)+".d", "50-innkeeper.conf"))
 }
 
 // dropInContent is the drop-in for the limits (ADR-0005 §2). MemoryHigh,

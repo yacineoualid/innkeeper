@@ -68,7 +68,7 @@ Choose **Change limits** next to the account, enter the new limits, then **Save 
 
 Choose **Remove** next to the account, read the warning, then choose **Remove** with the account's name, and use your passkey if asked.
 
-**Removing an account deletes its files.** The server deletes the limits file, the user with its home directory and every file in it, then the group. Innkeeper does not back up accounts yet, so this cannot be undone.
+**Removing an account deletes its files.** The server first stops everything the account runs: the services in its slice, then any process left that runs as its user. Then it deletes the limits file, the user with its home directory and every file in it, and the group. Innkeeper does not back up accounts yet, so this cannot be undone.
 
 The account shows **Removing** until its server confirms, then leaves the list. Its name can then be used again; its ID is not.
 
@@ -96,6 +96,8 @@ The code in brackets after the server's message says what happened.
 | `IdTaken` | The account's ID is held by another user or group on the server, probably made by hand in Innkeeper's range. Remove the account and create it again, which gives it a new ID, or move the other user out of the range 100000 to 199999. |
 | `SystemError` | A command such as `useradd` failed. The message holds its output. The server tries again every minute. |
 | `SystemdReload` | `systemctl daemon-reload` failed. Check `systemctl status` and `journalctl -u innkeeperd` on the server. The server tries again every minute. |
+| `SystemdStop` | While removing the account, systemd could not stop its slice (`user-<ID>.slice`). Check `systemctl status user-<ID>.slice` on the server. The server tries again every minute. |
+| `ProcessesLeft` | While removing the account, some of its processes did not end within five seconds of being killed. The message lists them; look at them with `ps -o pid,stat,cmd -p <PID>` (a process stuck in the kernel shows `D`). The server tries again every minute. |
 | `BadSpec`, `UnknownKind` | The agent did not understand the account. Upgrade the agent to the control plane's version. |
 
 An account that stays **Applying** usually means that its server is offline: check the **Servers** page, then `systemctl status innkeeperd` and `journalctl -u innkeeperd` on the server.
