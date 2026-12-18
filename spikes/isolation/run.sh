@@ -272,6 +272,47 @@ if ! systemd_can_use_work; then
   echo "- The work directory has the SELinux type $work_label: systemd may not use files of root's default type there."
 fi
 
+# ADR-0005, decision 4: systemd starts an account unit's program straight
+# into unconfined_service_t, so the program's type must be an entry point
+# of that domain, or systemd's exec fails (exit 203). Try each kind of
+# program the spike starts that way. The spike's own programs, under
+# /usr/local/lib (lib_t, like /usr/lib), get bin_t, the type of programs
+# in /usr/libexec; other programs get a one-rule module for their type.
+if ((${#acct_ctx[@]} > 0)); then
+  if command -v sesearch >/dev/null; then
+    echo "- Types unconfined_service_t may start from: $(sesearch -A -s unconfined_service_t -c file -p entrypoint 2>/dev/null |
+      sed -E 's/^allow [^ ]+ ([^:]+):.*/\1/' | sort -u | paste -sd, - | sed 's/,/, /g')"
+  fi
+  entry_refused() { # PROGRAM [ARGS]: is systemd's exec of PROGRAM refused?
+    local rc=0
+    systemd-run --quiet --wait --collect "${acct_ctx[@]}" -p User=nobody "$@" >/dev/null 2>&1 || rc=$?
+    ((rc == 203))
+  }
+  setype() { stat -c %C "$1" | cut -d: -f3; }
+  if entry_refused "$ik"; then
+    t=$(setype "$ik")
+    chcon -R -t bin_t "$bin"
+    if entry_refused "$ik"; then
+      echo "  - **iktest ($t) cannot start, even as bin_t**"
+    else
+      echo "  - iktest, in /usr/local/lib ($t), cannot start; as bin_t it can"
+    fi
+  fi
+  for p in "$fpm:ikspikefpm" "$(command -v podman || true):ikspikepod"; do
+    prog=${p%:*}
+    if [[ -z $prog ]] || ! entry_refused "$prog" --version; then continue; fi
+    t=$(setype "$(readlink -f "$prog")")
+    printf '(allow unconfined_service_t %s (file (entrypoint)))\n' "$t" >"$work/${p#*:}.cil"
+    semodule -i "$work/${p#*:}.cil" || die "the policy module for ${prog##*/} did not load"
+    selinux_modules+=("${p#*:}")
+    if entry_refused "$prog" --version; then
+      echo "  - **${prog##*/} ($t) cannot start, even with \`(allow unconfined_service_t $t (file (entrypoint)))\`**"
+    else
+      echo "  - ${prog##*/} ($t) cannot start until a module allows it: \`(allow unconfined_service_t $t (file (entrypoint)))\`"
+    fi
+  done
+fi
+
 say "creating the accounts"
 # Homes are 0711 and the secrets 0644, weaker than Innkeeper's 0750, as on
 # many cPanel servers: the report then shows what the cage itself hides.
@@ -363,10 +404,9 @@ pm = static
 pm.max_children = 4
 CONF
 
-fpm_selinux=()
 start_fpm() {
   systemd-run --quiet --collect --unit=$fpm_unit --slice="$slice_b" -p User=ik-spike-b -p Group=ik-spike-b \
-    -p RuntimeDirectory=$fpm_unit "${sb_b[@]}" "${fpm_selinux[@]}" "$fpm" -y /etc/ik-spike/fpm-b.conf
+    -p RuntimeDirectory=$fpm_unit "${sb_b[@]}" "$fpm" -y /etc/ik-spike/fpm-b.conf
   units+=("$fpm_unit.service")
   for _ in $(seq 1000); do
     if "$ik" fcgi -socket "$sock" -script "$home_b/index.php" >/dev/null 2>&1; then return 0; fi
@@ -375,26 +415,10 @@ start_fpm() {
   return 1
 }
 say "starting B's PHP-FPM"
-fpm_note=""
 if ! start_fpm; then
   journalctl -u $fpm_unit -n 20 --no-pager >&2 || true
-  systemctl stop $fpm_unit >/dev/null 2>&1 || true
-  [[ $selinux == Enforcing ]] || die "B's PHP-FPM does not answer"
-  if ((${#acct_ctx[@]} > 0)); then
-    # php-fpm is labelled httpd_exec_t, which the policy does not allow as
-    # an entry point into unconfined_service_t: systemd's exec of it is
-    # refused. One rule allows it.
-    printf '(allow unconfined_service_t httpd_exec_t (file (entrypoint)))\n' >"$work/ikspikefpm.cil"
-    semodule -i "$work/ikspikefpm.cil" || die "the policy module for PHP-FPM did not load"
-    selinux_modules+=(ikspikefpm)
-    fpm_note="PHP-FPM could not start in unconfined_service_t: its program is labelled httpd_exec_t, which the policy does not allow as an entry point of that domain. The spike loads a module with one rule, \`(allow unconfined_service_t httpd_exec_t (file (entrypoint)))\`."
-  else
-    fpm_note="B's PHP-FPM did not answer in its default SELinux domain (see the denials below), so it runs as unconfined_service_t."
-    fpm_selinux=(-p SELinuxContext=system_u:system_r:unconfined_service_t:s0)
-  fi
-  start_fpm || die "B's PHP-FPM does not answer, even in unconfined_service_t"
+  die "B's PHP-FPM does not answer"
 fi
-if [[ -n $fpm_note ]]; then echo "- **$fpm_note**"; fi
 
 # --- Isolation ----------------------------------------------------------------
 iso_labels=()
