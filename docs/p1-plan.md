@@ -1,6 +1,6 @@
 # P1 · Personal server: the plan in slices
 
-**Status**: proposed, for the owner's review (2026-12-18).
+**Status**: the owner took the six decisions below as recommended on 2026-12-18. The slices are the plan of record, to be adjusted as P1 goes.
 
 P1 turns Innkeeper into something a developer can run their own sites and apps on. The plan sets its scope and exit in [§11.3](02-development-plan.md#113-milestone-contents-and-exit-criteria):
 
@@ -12,7 +12,7 @@ This document breaks P1 into **vertical slices**, in order. Each slice:
 - runs end to end: the API contract, the agent's reconciler, the screens, the user docs and a threat note where the area is sensitive;
 - adds to the server checks, so that each slice is checked on Ubuntu 24.04 and AlmaLinux 9 from the day it lands, and the exit check is the last slice's test.
 
-The decisions that are the owner's are listed first, each with a recommendation. Slices that need one say so.
+The decisions that are the owner's are listed first. Slices that depend on one say so.
 
 ## Before P1 starts
 
@@ -25,12 +25,14 @@ P1 starts when P0 is closed:
 
 ADR-0005 (isolation) and ADR-0017 (web server file access) can be accepted with what is left listed in them. ADR-0006 (the edge) waits for its run between two servers, but slice 1 can start on its local results.
 
-## Decisions for the owner
+## Decisions
 
-| # | Decision | Recommendation | Needed by |
+Taken by the owner on 2026-12-18, as recommended.
+
+| # | Question | Decision | Needed by |
 |---|---|---|---|
 | D1 | **Where a personal server's sites are managed.** The plan organises a personal server by *projects*, with team members as the only logins. | The **Customer panel** (`/panel`), in every profile. On a personal server, a project is a hosting account, so isolation and limits come for free: the limits default to the whole server. The Admin console keeps infrastructure, staff and settings. | Slice 1 |
-| D2 | **The project domain** (plan §13.2). Sites need a domain for temporary preview URLs (`<site>.<preview-domain>`), and the installer and package repositories need one before the v0.1 alpha. | Register it before slice 2. Until then, previews use sslip.io names, which the edge spike already tried. | Slice 2 |
+| D2 | **The project domain** (plan §13.2). Sites need a domain for temporary preview URLs (`<site>.<preview-domain>`), and the installer and package repositories need one before the v0.1 alpha. | The owner registers it before slice 2. Until then, previews use sslip.io names, which the edge spike already tried. | Slice 2 |
 | D3 | **Where PHP comes from.** P1 offers PHP 8.1 to 8.5, and 7.4 for legacy sites; the distributions ship one version each. | The usual third-party repositories, with their signing keys pinned: Ondřej Surý's packages on Ubuntu and Remi's on AlmaLinux. Building our own packages can come later, if needed. | Slice 3 |
 | D4 | **Which web servers ship first.** The plan has two PHP profiles: Apache with `.htaccess`, and NGINX. | **Apache first** (Classic PHP, with the `nosymfollow` view of ADR-0017), as WordPress and migrated sites expect `.htaccess`. NGINX + PHP follows within P1, after the catalogue. | Slice 3 |
 | D5 | **How a personal server sends email** (alerts, invitations) while it hosts no email. | An outgoing SMTP relay in Settings: host, port, user and a sealed password, with a test button. Direct delivery waits for the mail stack in P2. | Slice 9 |
