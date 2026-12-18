@@ -67,6 +67,14 @@ Decisions this adds. The owner took all three as recommended on 2026-12-18:
 5. **Web content under SELinux.** (a) Label each site's files for the web server (`httpd_user_content_t`, and `httpd_user_rw_content_t` where the site writes) with `semanage fcontext` when the agent creates them. (b) Turn on booleans such as `httpd_read_user_content` for every home. Recommended: (a), which keeps the rest of each home out of the web server's reach. **Decided: (a).**
 6. **The cage on Ubuntu.** Ship an AppArmor profile for bwrap that allows its user namespace, and test it in the server checks. Recommended, as the cage is the only isolation for shells and SFTP. **Decided: yes.** The profile Ubuntu documents (`flags=(unconfined)` with `userns,`) works, attached to `/usr/bin/bwrap` or to the cage's launcher; the cage's database socket mounts need a fix as well. It ships attached to the launcher, `/usr/lib/innkeeper/ik-cage`, in the agent's deb, so that the system's own bubblewrap keeps its behaviour and any profile a newer Ubuntu gives it. The launcher runs only `/usr/bin/bwrap`.
 
+### Decisions 4 and 5 tried (PR #12)
+
+The server checks ran both spikes again on AlmaLinux 9.9 with decisions 4 and 5 applied ([isolation](../../spikes/isolation/README.md#server-checks-with-adr-0005s-selinux-decision-almalinux-9-2026-12-18), [static files](../../spikes/static-files/README.md#apache-in-httpd_t-on-almalinux-with-adr-0005s-labels-pr-12)). Both work, each with one more piece:
+
+- **Decision 4 needs programs that `unconfined_service_t` may start.** systemd starts a unit's program in that domain only if its type is an entry point: `bin_t`, `shell_exec_t` and `usr_t` are; `lib_t` (anything in `/usr/lib`), PHP-FPM's `httpd_exec_t` and podman's `container_runtime_exec_t` are not. So `ik-cage` moves to `/usr/libexec/innkeeper/`, where it is `bin_t`; the agent's rpm ships a policy module with two rules, `(allow unconfined_service_t httpd_exec_t (file (entrypoint)))` and the same for `container_runtime_exec_t`; and app units start an app in a home through a shell or `ik-cage`, never directly. `NoNewPrivileges=yes` needs no rule. With that, the results match Ubuntu's: the same isolation, limits that hold, and project quotas that count container storage under SELinux.
+- **Decision 5 needs the `httpd_enable_homedirs` boolean.** With labels alone, Apache in `httpd_t` cannot search the homes on its way to the site and answers 403 to everything. With the boolean too, SELinux by itself refused every attack of the static-file spike, FIFOs included, even with `FollowSymLinks`; the rest of each home stayed out of reach.
+- Containers (slice 7 of the P1 plan) need another look: SELinux refused podman's switch from `unconfined_service_t` to `container_runtime_t` (`nosuid_transition`), although containers with Innkeeper's profile ran.
+
 ## Consequences
 
 - No extra licence; relies on mature kernel and systemd features.

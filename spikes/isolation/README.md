@@ -147,9 +147,49 @@ Two runs of the same commit differed widely (the CPU burn's p50 was +54% in the 
 
 **The cage on Ubuntu, fixed (PR #10).** With the cage's database sockets fixed and the AppArmor profile that Ubuntu documents, the shell and SFTP rows passed every check on Ubuntu as on AlmaLinux: one home, 3 users, other processes hidden, a private `/tmp`, `mkfifo` refused, seccomp and no_new_privs set. Containers in the cage still fail on both systems, as podman cannot run there (finding 1). The browser test of the server checks also runs commands as an account through the installed `/usr/lib/innkeeper/ik-cage`, with its profile loaded on Ubuntu, and passes on both systems.
 
+### Server checks with ADR-0005's SELinux decision: AlmaLinux 9, 2026-12-18
+
+PR #12 ran the spike again on AlmaLinux 9.9 with decision 4 applied: every account unit gets `SELinuxContext=system_u:system_r:unconfined_service_t:s0`.
+
+**What systemd may start in `unconfined_service_t`.** With `NoNewPrivileges=yes` the units start as they are; no `nnp_transition` rule is needed. But systemd may start a unit's program in that domain only if the program's type is one of the domain's entry points: `bin_t`, `shell_exec_t`, `usr_t`, and three container types (`container_ro_file_t`, `container_var_lib_t`, `fusefs_t`), as `sesearch` lists them. Three kinds of program are not, and their units fail with exit 203:
+
+| Program | Type | What the spike does |
+|---|---|---|
+| Its own programs, in `/usr/local/lib` (as anything in `/usr/lib`) | `lib_t` | labels them `bin_t`, the type of programs in `/usr/libexec` |
+| PHP-FPM | `httpd_exec_t` | loads a one-rule module: `(allow unconfined_service_t httpd_exec_t (file (entrypoint)))` |
+| podman | `container_runtime_exec_t` | the same rule for `container_runtime_exec_t` |
+
+**Isolation.** With that, AlmaLinux gives the same results as Ubuntu:
+
+| Process | AlmaLinux 9, account units in `unconfined_service_t` |
+|---|---|
+| Account process, no cage (control) | sees the other home's listing and file, all users and processes, the host's `/tmp`; makes a FIFO: as on Ubuntu, `unconfined_service_t` adds no confinement of its own |
+| PHP-FPM pool, app service, cron job | isolated except `/etc/passwd`; `mkfifo` refused; seccomp and no_new_privs set |
+| Shell and SFTP (ik-cage) | isolated: one home, 3 users, other processes hidden, a private `/tmp`, `mkfifo` refused |
+| Container, podman's default profile; the account overriding Innkeeper's | a FIFO can be made |
+| Container with Innkeeper's profile | isolated; `mkfifo` refused |
+| Container in ik-cage, through the account's podman service, or under NoNewPrivileges, the `mknod` filter or Landlock | fail, as before |
+
+**Noisy neighbour.** B's page alone: p50 3.13 ms, p95 3.72 ms.
+
+| Noise from A | p50 vs alone | p95 vs alone | A's slice |
+|---|---|---|---|
+| CPU burn (A limited to one CPU of two) | +18% | +112% | throttled 250 times |
+| CPU burn, no limits (control) | +77% | +141% | 2 errors |
+| Memory hog | -2% | -1% | `memory.high` 668 times, no OOM kill |
+| Fork bomb | -4% | -1% | 195 processes, 2,412 forks refused |
+| Disk writer (A at 20 MB/s) | -3% | +4% | 480 MiB written |
+| Disk writer, no limits (control) | +4,030% | +3,475% | 2,848 MiB written |
+
+**Project quotas, under SELinux.** ext4 stopped A at 63 MiB and XFS at 64 MiB. On ext4 a subordinate UID's 40 MiB counted against A (A then got 23 MiB). A rootless container stopped at 58 MiB on both. On XFS the subordinate-UID row did not run: the spike's own file was not created (`no such file or directory`), which it was on Ubuntu; this is a gap in the spike, not a quota result.
+
+**PHP-FPM**: the pool's `memory.current` 9 MiB, the master's private memory 2 MiB; a cold start took 50 to 63 ms.
+
+**SELinux** stayed enforcing, with 20 denials: the three refused entry points above, each once before the spike fixed it; podman's switch from `unconfined_service_t` to `container_runtime_t`, refused 12 times for `nosuid_transition` and 4 times under no_new_privs, although the containers with Innkeeper's profile ran; and the spike's own work directory before its relabel.
+
 ## Findings so far
 
-Findings 1 to 7 are recorded in ADR-0005 under "Spike preparation", and 8 to 11 under "Server checks".
+Findings 1 to 7 are recorded in ADR-0005 under "Spike preparation", and 8 to 13 under "Server checks".
 
 1. **Rootless containers and FIFOs conflict.** Rootless podman needs setuid `newuidmap` (so no no_new_privs), makes FIFOs itself (so no `mknod` filter), and mounts (so no Landlock file-system rule). FIFOs can be refused inside containers only through the container's own seccomp profile. An account that drives podman itself can override that profile. The exit criterion holds only if accounts get containers through Innkeeper, which sets the profile, and not through podman directly.
 2. **A PHP-FPM master per account is affordable only on demand.** An idle master costs about 30 MiB. Masters should start on the first request (the edge holds requests, ADR-0006) and stop when idle. A cold start took 31 to 43 ms.
@@ -162,3 +202,5 @@ Findings 1 to 7 are recorded in ADR-0005 under "Spike preparation", and 8 to 11 
 9. **On AlmaLinux, SELinux decides what account processes may do, and Innkeeper must choose for it.** Processes that systemd starts from binaries without a program label stay in `init_t`, and account apps run from homes need the same care. PHP-FPM runs in `httpd_t`, which may not read sites in homes. Innkeeper must give account units an explicit SELinux context and label web content (or set the matching booleans). This is a decision for the ADR.
 10. **`daemon-reload` applies changed limits to running slices**, on systemd 255 and 252. The agent can keep changing limits with a drop-in and a reload.
 11. **A PHP-FPM pool cost less than measured in the container**: 8 to 18 MiB for a whole pool with 4 idle workers, under its unit. Starting masters on demand (finding 2) still saves that, but the case for it is weaker; measure again with real sites.
+12. **In `unconfined_service_t`, systemd starts only programs that are entry points of that domain** (decision 4): `bin_t`, `shell_exec_t` and `usr_t` are; `lib_t` (anything in `/usr/lib`), PHP-FPM's `httpd_exec_t` and podman's `container_runtime_exec_t` are not. So Innkeeper should install `ik-cage` in `/usr/libexec/innkeeper/`, where it is `bin_t`, rather than `/usr/lib/innkeeper/`, and ship a small policy module in the agent's rpm with the two entry-point rules for PHP-FPM and podman. An app in an account's home (`user_home_t`) cannot be a unit's program either: app units start it through a shell or `ik-cage`. No `nnp_transition` rule is needed.
+13. **With decision 4 applied, AlmaLinux matches Ubuntu**: the same isolation, limits that hold (CPU +18% at p50 with A limited, +77% without; disk +4% at p95 with A limited, +3,475% without), and project quotas that count container storage under SELinux.

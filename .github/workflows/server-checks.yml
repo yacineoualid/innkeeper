@@ -115,6 +115,13 @@ jobs:
         run: |
           gh run download "$GITHUB_RUN_ID" --name server-checks-files --dir dist
           chmod +x dist/tools/*
+      - name: Turn on the firewall
+        # The installer opens the agent's port where ufw or firewalld runs.
+        # Incoming connections are refused; the runner only connects out.
+        run: |
+          sudo ufw default deny incoming
+          sudo ufw default allow outgoing
+          sudo ufw --force enable
       - name: Install Innkeeper
         run: |
           link=$(sudo test/server/server.sh install dist)
@@ -269,6 +276,8 @@ jobs:
           sudo apt-get install -yq --no-install-recommends qemu-system-x86 qemu-utils cloud-image-utils
           test/server/vm.sh boot
           test/server/vm.sh push .
+          # As on most AlmaLinux servers: the installer opens its ports in it.
+          test/server/vm.sh ssh 'dnf install -y -q firewalld && systemctl enable --now firewalld'
       - name: Install Innkeeper
         if: steps.kvm.outputs.available == 'true'
         run: |
@@ -310,7 +319,7 @@ jobs:
       - name: Run the static-file spike
         if: always() && steps.kvm.outputs.available == 'true'
         run: |
-          test/server/vm.sh ssh dnf install -y -q httpd nginx
+          test/server/vm.sh ssh dnf install -y -q httpd nginx policycoreutils-python-utils setools-console
           test/server/vm.sh ssh 'GOSERVE=/root/ik/dist/tools/goserve bash /root/ik/spikes/static-files/run.sh </dev/null' \
             > "$RUNNER_TEMP/static-files.md"
       - name: Run the isolation spike

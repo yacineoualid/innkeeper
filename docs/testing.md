@@ -16,7 +16,7 @@ The **Server checks** workflow (`.github/workflows/server-checks.yml`) installs 
 - **Ubuntu 24.04**, on a GitHub runner;
 - **AlmaLinux 9**, in a virtual machine on a runner, with SELinux enforcing.
 
-On each it runs the installer twice (an install, then an upgrade), the real-system tests, the browser test, and the static-file and isolation spikes.
+On each it turns on a firewall first (ufw on Ubuntu, firewalld on AlmaLinux), so that the installer opens its port in it as on a real server. Then it runs the installer twice (an install, then an upgrade), the real-system tests, the browser test, and the static-file and isolation spikes.
 
 It runs on request, every Monday, and for pull requests and pushes to `main` that change the agent, the installer and packaging, setup, the spikes or the checks. To run it by hand, open **Actions**, then **Server checks**, then **Run workflow**.
 

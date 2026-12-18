@@ -108,6 +108,7 @@ done
 if (($(nproc) < 2)); then say "warning: one CPU; account A's CPU limit leaves nothing for B"; fi
 
 work=$(mktemp -d /var/tmp/ik-spike.XXXXXX)
+selinux_modules=()
 units=()
 mounts=()
 
@@ -135,6 +136,7 @@ cleanup() {
       if [[ -f $f ]]; then apparmor_parser -R "$f" >/dev/null 2>&1; fi
     done
   fi
+  for m in "${selinux_modules[@]}"; do semodule -r "$m" >/dev/null 2>&1; done
   if [[ -n ${KEEP:-} ]]; then say "kept $work"; else rm -rf "$work"; fi
 }
 trap cleanup EXIT
@@ -159,15 +161,22 @@ pipe_run() {
 run_as() {
   local user=$1 slice=$2
   shift 2
-  pipe_run --slice="$slice" -p "User=$user" -p "Group=$user" "$@"
+  pipe_run --slice="$slice" -p "User=$user" -p "Group=$user" "${acct_ctx[@]}" "$@"
 }
 
 # sandbox HOME: sets sb to the systemd sandbox of an account's services
 # (ADR-0005), without the mknod filter, NoNewPrivileges= and the capability
 # bounding set, which the caller adds or leaves out. With User=, most of
 # these options imply NoNewPrivileges=yes.
+# ADR-0005, decision 4: under SELinux, account units get an explicit
+# context, unconfined_service_t, so that they do not stay in systemd's own
+# domain (init_t) or take the web server's (httpd_t for PHP-FPM).
+acct_ctx=()
+if [[ $(getenforce 2>/dev/null) == Enforcing ]]; then
+  acct_ctx=(-p SELinuxContext=system_u:system_r:unconfined_service_t:s0)
+fi
 sandbox() {
-  sb=(-p ProtectSystem=strict -p ProtectHome=tmpfs -p "BindPaths=$1" -p PrivateTmp=yes
+  sb=("${acct_ctx[@]}" -p ProtectSystem=strict -p ProtectHome=tmpfs -p "BindPaths=$1" -p PrivateTmp=yes
     -p PrivateDevices=yes -p ProtectProc=invisible -p ProtectKernelTunables=yes
     -p ProtectKernelModules=yes -p ProtectControlGroups=yes -p LockPersonality=yes
     -p RestrictSUIDSGID=yes -p SystemCallArchitectures=native)
@@ -195,6 +204,30 @@ echo "- Controllers under user.slice: $(cat /sys/fs/cgroup/user.slice/cgroup.sub
 echo "- $(bwrap --version); $("$fpm" -v | head -1 | cut -d' ' -f1-2)"
 if command -v podman >/dev/null; then echo "- $(podman --version)"; fi
 echo "- SELinux: $selinux; kernel.apparmor_restrict_unprivileged_userns=$aa_userns"
+if ((${#acct_ctx[@]} > 0)); then
+  echo "- Account units run in the SELinux context unconfined_service_t (ADR-0005, decision 4)"
+  # Account units have NoNewPrivileges=yes, which the mknod filter implies
+  # anyway, and a switch of domain under no_new_privs needs the policy's
+  # nnp_transition permission. Try without, then with a one-rule module.
+  nnp_probe() {
+    systemd-run --quiet --wait --collect "${acct_ctx[@]}" -p NoNewPrivileges=yes -p User=nobody /bin/true >/dev/null 2>&1
+  }
+  if nnp_probe; then
+    echo "  - with NoNewPrivileges=yes they start as they are"
+  else
+    printf '(allow init_t unconfined_service_t (process2 (nnp_transition nosuid_transition)))\n' >"$work/ikspikennp.cil"
+    if ! semodule -i "$work/ikspikennp.cil"; then
+      echo "  - **with NoNewPrivileges=yes they cannot start, and the policy module that would allow it did not load**"
+    else
+      selinux_modules+=(ikspikennp)
+      if nnp_probe; then
+        echo "  - with NoNewPrivileges=yes they cannot start (systemd's exec is refused) until a policy module allows it: the spike loads one, \`(allow init_t unconfined_service_t (process2 (nnp_transition nosuid_transition)))\`"
+      else
+        echo "  - **with NoNewPrivileges=yes they cannot start, even with a policy module that allows nnp_transition**"
+      fi
+    fi
+  fi
+fi
 echo "- Security modules: $(cat /sys/kernel/security/lsm 2>/dev/null || echo "unknown (securityfs not mounted)")"
 echo "- user.max_user_namespaces=$(sysval user.max_user_namespaces), kernel.unprivileged_userns_clone=$(sysval kernel.unprivileged_userns_clone)"
 echo "- fs.protected_fifos=$(sysval fs.protected_fifos), fs.protected_regular=$(sysval fs.protected_regular), fs.protected_symlinks=$(sysval fs.protected_symlinks), fs.protected_hardlinks=$(sysval fs.protected_hardlinks)"
@@ -237,6 +270,47 @@ if ! systemd_can_use_work; then
   [[ -n $work_label ]] ||
     die "systemd cannot use files in $work: $(tr '\n' ' ' <"$work/selftest-pipe" 2>/dev/null)"
   echo "- The work directory has the SELinux type $work_label: systemd may not use files of root's default type there."
+fi
+
+# ADR-0005, decision 4: systemd starts an account unit's program straight
+# into unconfined_service_t, so the program's type must be an entry point
+# of that domain, or systemd's exec fails (exit 203). Try each kind of
+# program the spike starts that way. The spike's own programs, under
+# /usr/local/lib (lib_t, like /usr/lib), get bin_t, the type of programs
+# in /usr/libexec; other programs get a one-rule module for their type.
+if ((${#acct_ctx[@]} > 0)); then
+  if command -v sesearch >/dev/null; then
+    echo "- Types unconfined_service_t may start from: $(sesearch -A -s unconfined_service_t -c file -p entrypoint 2>/dev/null |
+      sed -E 's/^allow [^ ]+ ([^:]+):.*/\1/' | sort -u | paste -sd, - | sed 's/,/, /g')"
+  fi
+  entry_refused() { # PROGRAM [ARGS]: is systemd's exec of PROGRAM refused?
+    local rc=0
+    systemd-run --quiet --wait --collect "${acct_ctx[@]}" -p User=nobody "$@" >/dev/null 2>&1 || rc=$?
+    ((rc == 203))
+  }
+  setype() { stat -c %C "$1" | cut -d: -f3; }
+  if entry_refused "$ik"; then
+    t=$(setype "$ik")
+    chcon -R -t bin_t "$bin"
+    if entry_refused "$ik"; then
+      echo "  - **iktest ($t) cannot start, even as bin_t**"
+    else
+      echo "  - iktest, in /usr/local/lib ($t), cannot start; as bin_t it can"
+    fi
+  fi
+  for p in "$fpm:ikspikefpm" "$(command -v podman || true):ikspikepod"; do
+    prog=${p%:*}
+    if [[ -z $prog ]] || ! entry_refused "$prog" --version; then continue; fi
+    t=$(setype "$(readlink -f "$prog")")
+    printf '(allow unconfined_service_t %s (file (entrypoint)))\n' "$t" >"$work/${p#*:}.cil"
+    semodule -i "$work/${p#*:}.cil" || die "the policy module for ${prog##*/} did not load"
+    selinux_modules+=("${p#*:}")
+    if entry_refused "$prog" --version; then
+      echo "  - **${prog##*/} ($t) cannot start, even with \`(allow unconfined_service_t $t (file (entrypoint)))\`**"
+    else
+      echo "  - ${prog##*/} ($t) cannot start until a module allows it: \`(allow unconfined_service_t $t (file (entrypoint)))\`"
+    fi
+  done
 fi
 
 say "creating the accounts"
@@ -330,10 +404,9 @@ pm = static
 pm.max_children = 4
 CONF
 
-fpm_selinux=()
 start_fpm() {
   systemd-run --quiet --collect --unit=$fpm_unit --slice="$slice_b" -p User=ik-spike-b -p Group=ik-spike-b \
-    -p RuntimeDirectory=$fpm_unit "${sb_b[@]}" "${fpm_selinux[@]}" "$fpm" -y /etc/ik-spike/fpm-b.conf
+    -p RuntimeDirectory=$fpm_unit "${sb_b[@]}" "$fpm" -y /etc/ik-spike/fpm-b.conf
   units+=("$fpm_unit.service")
   for _ in $(seq 1000); do
     if "$ik" fcgi -socket "$sock" -script "$home_b/index.php" >/dev/null 2>&1; then return 0; fi
@@ -342,16 +415,10 @@ start_fpm() {
   return 1
 }
 say "starting B's PHP-FPM"
-fpm_note=""
 if ! start_fpm; then
   journalctl -u $fpm_unit -n 20 --no-pager >&2 || true
-  systemctl stop $fpm_unit >/dev/null 2>&1 || true
-  [[ $selinux == Enforcing ]] || die "B's PHP-FPM does not answer"
-  fpm_note="B's PHP-FPM did not answer in its default SELinux domain (see the denials below), so it runs as unconfined_service_t."
-  fpm_selinux=(-p SELinuxContext=system_u:system_r:unconfined_service_t:s0)
-  start_fpm || die "B's PHP-FPM does not answer, even unconfined by SELinux"
+  die "B's PHP-FPM does not answer"
 fi
-if [[ -n $fpm_note ]]; then echo "- **$fpm_note**"; fi
 
 # --- Isolation ----------------------------------------------------------------
 iso_labels=()
