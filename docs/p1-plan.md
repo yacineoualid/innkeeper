@@ -62,7 +62,7 @@ Sizes are rough: **S** is about one pull request, **M** two or three, **L** four
 
 - The *Classic PHP* profile: Apache behind the edge, with its `nosymfollow` view of `/home` (ADR-0017).
 - **One PHP-FPM master per account, started on demand** and stopped when idle (ADR-0005, decision 2), in the account's slice and sandbox, with the `mknod` filter and the explicit SELinux context `unconfined_service_t` (decision 4).
-  - The spike found on AlmaLinux that such a unit cannot start under `NoNewPrivileges=yes`, which the `mknod` filter implies. SELinux refuses the switch of domain without the `nnp_transition` permission. A one-rule policy module that allows it, shipped in the agent's rpm, is being tried in the server checks.
+  - The spike (PR #12) showed that `NoNewPrivileges=yes` is no problem, but systemd may start a program in `unconfined_service_t` only if its type is an entry point of that domain. Programs in `/usr/lib` (`lib_t`), PHP-FPM (`httpd_exec_t`) and podman (`container_runtime_exec_t`) are not. So `ik-cage` moves to `/usr/libexec/innkeeper/` (`bin_t`), the agent's rpm ships a policy module with two entry-point rules, for PHP-FPM and podman, and app units start an app in a home through a shell or `ik-cage`. With that, the results on AlmaLinux matched Ubuntu's.
 - On AlmaLinux, each site's files labelled for the web server (decision 5), **with the `httpd_enable_homedirs` boolean**. The spike showed that labels alone leave Apache unable to read the site. With both, Apache can read only the labelled files, and SELinux by itself refused every static-file attack, FIFOs included, even with `FollowSymLinks`.
 - PHP versions from D3, chosen per site; basic `php.ini` settings.
 - Access and error logs per site, readable in the panel.
