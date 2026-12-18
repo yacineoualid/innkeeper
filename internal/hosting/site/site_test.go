@@ -52,7 +52,7 @@ func TestPreviewDomain(t *testing.T) {
 			t.Errorf("PreviewDomain(%q) = %q, want none", ip, got)
 		}
 	}
-	if d, err := cleanName(PreviewDomain(strings.Repeat("a", 32), strings.Repeat("b", 16), "203.0.113.10")); err != nil || d == "" {
+	if d, err := CleanHost(PreviewDomain(strings.Repeat("a", 32), strings.Repeat("b", 16), "203.0.113.10")); err != nil || d == "" {
 		t.Errorf("the longest preview domain is not a valid domain: %v", err)
 	}
 }
