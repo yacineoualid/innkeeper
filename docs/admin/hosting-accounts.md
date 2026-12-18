@@ -78,6 +78,12 @@ The account shows **Removing** until its server confirms, then leaves the list. 
 - **Removed server.** Its accounts show **Server removed**, and nothing on the server is changed: the Linux users and their files stay there. Removing such an account only removes it from Innkeeper. Delete the users on the old server by hand, with `userdel --remove <name>`, if you need to.
 - **A server that joins again** joins as a new server. Users left from before are not its accounts: creating an account with one of their names on it fails with `NameTaken` until the old user is deleted.
 
+## Projects in the Customer panel
+
+The **Customer panel** (`/panel`) shows the same accounts as **projects**: on a personal server, each project is a hosting account, so its sites and apps are isolated and limited like the account. Anyone whose role can see hosting accounts sees the projects; those who can manage them can create one there, with the default limits, by its name alone.
+
+Each project's page shows its state, its server, its user and home directory, and its limits. Its **Sites and apps** section is empty for now: static sites come next, then PHP sites and apps (P1). Changing limits and removing a project stay in the Admin console for now.
+
 ## Audit log and jobs
 
 Creating an account, changing its limits (with the old and new values) and removing it are recorded in the audit log.

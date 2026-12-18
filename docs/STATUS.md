@@ -92,7 +92,7 @@ For the owner, besides the reviews:
   - `@innkeeper/ui` (`web/packages/ui`, Apache-2.0): buttons, form fields with hints and errors, radio cards, segmented controls, switches, notices, badges, spinners, skeletons, empty states, cards, usage meters, and dialogs and menus on Radix primitives. The app's own copies are gone; its pages use the package.
   - Storybook 11 (`make storybook`, loopback only): every component in its states, page templates, a light and dark toolbar and the accessibility panel. CI builds it. Every story is also a Vitest test that runs axe with the WCAG 2.2 A and AA rules.
   - Prototypes on sample data, marked as such:
-    - `/panel`: the Customer panel home, with a service switcher, attention items, site health, usage meters, invoices with a payment dialog, tickets, next steps, and the new-customer, loading and error states;
+    - `/prototypes/panel` (at `/panel` until P1): the Customer panel home, with a service switcher, attention items, site health, usage meters, invoices with a payment dialog, tickets, next steps, and the new-customer, loading and error states;
     - `/store`: the one-page checkout, with plans, domain search, add-ons, a passkey for the account, VAT by country with the reverse charge, a coupon, an error summary and the "Your site is being prepared" screen.
   - Header: the theme toggle and the user menu are now menus, so the header fits a 360 px screen. Layout classes are logical (`ms-`, `pe-`, `text-start`) for right-to-left languages.
   - Checked in Chromium in both themes and on a phone, signed in as a real administrator for the console header. Guide: `docs/design-system.md`.
@@ -142,7 +142,8 @@ For the owner, besides the reviews:
   - Admin guide: `docs/admin/edge.md`; threat note: `docs/security/threat-note-edge.md`.
   - Second pull request: the edge's settings through the desired state. Every server with the edge role gets an object of kind `edge` with the ACME email from setup, brought up to date when the answers change (a `setup.changed` event) and when its agent connects. The agent gives it to the edge, which saves it and reloads in place without dropping connections. The server checks require the edge to have setup's email.
   - The edge in the console: the agent reports, with the edge object's status, the hosts, whether the edge issues, and its certificates (soonest to expire first, at most 100). The Servers page shows each server's edge, its state and its certificates, marking those that expire within 14 days. The browser test checks that the edge is Ready after setup.
-  - Next in the slice: the routing table from the desired state through the agent, certificates ahead of time, and the panel's frame (D1).
+  - The panel's frame (D1): `/panel` is now the real Customer panel, behind sign-in. It lists the projects (on a personal server, a project is a hosting account), creates one with the default limits, and shows each project with an empty *Sites and apps* section and its resources. The sample-data prototype moved to `/prototypes/panel` for the design review. The browser test opens the account it made as a project.
+  - Next: the routing table from the desired state and certificates ahead of time, which need sites, so they come with slice 2; and a personal server's projects getting the whole server's resources by default (D1).
 
 ## Next (P0)
 
@@ -156,7 +157,7 @@ For the owner, besides the reviews:
    - `cpmove` archives (ADR-0018): the reader and `ik cpmove inspect` exist. What is left is reading real archives from a cPanel server, as listed in the ADR: at least two cPanel versions, gzip and plain tar, an account with every kind of item. This needs a cPanel server rather than the two test servers (see the open questions);
    - race-free static file serving: the races with at least 4 CPUs. Then ADR-0017 can be accepted.
 2. **First pre-release**: the release workflow is on `main`, and its dry run passed on 2026-12-13. Next, the owner tags `v0.1.0-rc.1` ([releases guide](releases.md)). While the repository is private, the release is unsigned and is installed with `gh release download` and `--from`. It also gives the test servers their packages.
-3. **Design review** by the owner: Storybook (`make storybook`) and the two prototypes (`make dev-web`, then `/panel` and `/store`). What changes goes into the components before P2 builds the real screens. Usability tests with 5–8 people per persona come at each phase's beta (plan §8.4).
+3. **Design review** by the owner: Storybook (`make storybook`) and the two prototypes (`make dev-web`, then `/prototypes/panel` and `/store`). What changes goes into the components before P2 builds the real screens. Usability tests with 5–8 people per persona come at each phase's beta (plan §8.4).
 
 P0 exit: on fresh Ubuntu 24.04 and AlmaLinux 9 servers, install, finish the wizard, sign in with a passkey and create a resource-limited Linux user from the UI. **It passes in the server checks** on an Ubuntu runner and an AlmaLinux VM; what is left is a short confirmation on fresh VPSes.
 
