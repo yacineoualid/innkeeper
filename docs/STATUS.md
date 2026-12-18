@@ -67,7 +67,7 @@ Last updated: 2026-12-15.
   - Admin guides: `docs/admin/installation.md`, `docs/admin/setup-and-settings.md`; threat note: `docs/security/threat-note-setup.md`.
 - Releases (ADR-0015, accepted):
   - `.github/workflows/release.yml` runs on a `v*` tag: prepare (the tag must be a semantic version on `main`; release notes and SBOM), the whole of CI with the tag's version (its package jobs build the packages), then sign and publish. Only the last job can write or get an OIDC token, and it runs no npm or project code. A manual run is a dry run that keeps the files as an artefact.
-  - A release holds the eight packages, `install.sh`, `setup.example.yaml`, an SPDX SBOM from syft, `SHA256SUMS` and, while the repository is public, `SHA256SUMS.sigstore.json` from cosign's keyless signing. The workflow checks the signature before publishing.
+  - A release holds the packages (twelve since the edge has its own), `install.sh`, `setup.example.yaml`, an SPDX SBOM from syft, `SHA256SUMS` and, while the repository is public, `SHA256SUMS.sigstore.json` from cosign's keyless signing. The workflow checks the signature before publishing.
   - `packaging/release/notes.sh` writes the release notes from Conventional Commits; `assemble.sh` gathers the files and writes `SHA256SUMS`. `make release-files` does the same locally; `make tools-sbom` and `make tools-sign` install the pinned syft and cosign.
   - Builds are reproducible: `SOURCE_DATE_EPOCH` and the build time come from the last commit. Two builds of the same commit gave packages with identical checksums.
   - The installer checks the signature of `SHA256SUMS` when cosign 3 or later is installed (exactly the tag with `--version`), and checks `--from` folders against their `SHA256SUMS`. Checked with Go tests and with the installer in a container: a bad signature stops it before anything is installed, and an upgrade from `make release-files` output works.
@@ -113,6 +113,13 @@ Last updated: 2026-12-15.
     - A full run took 17.5 minutes of runner time (billed as 19); CI takes 11. The runners have 2 CPUs, so races and latencies there are a guide only.
     - The isolation spike's own setup failed at first on AlmaLinux: under SELinux, PID 1 may not use files root makes in `/var/tmp`, and the denial is not logged. Fixed in the spike.
     - The spike results are in the [static-file](../spikes/static-files/README.md) and [isolation](../spikes/isolation/README.md) READMEs and in ADR-0005 and ADR-0017.
+
+- P1 started early, at the owner's request (2026-12-18), on the [P1 plan](p1-plan.md). Slice 1, the edge, first pull request:
+  - `innkeeper-edge` (`cmd/innkeeper-edge`, `internal/edge`): Caddy with the spike's modules. Its control API is on a Unix socket for the agent; its routing table is checked, saved and reloaded at start; without an ACME contact email it issues no certificate. `TestEdge` runs it end to end with Caddy's internal CA.
+  - Its own package, `innkeeper-edge`, with a sandboxed unit that may only bind ports 80 and 443. The installer installs and starts it on the main server and opens 80 and 443. Ports 80 and 443 taken by another program now fail the preflight checks on the main server. Releases have twelve packages.
+  - The server checks require it to run and its control socket to answer.
+  - Admin guide: `docs/admin/edge.md`; threat note: `docs/security/threat-note-edge.md`.
+  - Next in the slice: the routing table from the desired state through the agent, the ACME email from setup, certificates ahead of time, and the screens.
 
 ## Next (P0)
 

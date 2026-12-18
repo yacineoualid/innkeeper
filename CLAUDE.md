@@ -11,7 +11,7 @@ Innkeeper is an open-source hosting platform that replaces WHM, cPanel and WHMCS
 | `docs/STATUS.md` | What is done, in progress and next |
 | `api/` | Protobuf contracts (`innkeeper.<area>.v1`), Apache-2.0 |
 | `gen/` | Generated Go code, committed, Apache-2.0. Never edit by hand |
-| `cmd/` | `innkeeper-core` (control plane), `innkeeperd` (node agent), `ik` (CLI); keep `main` thin |
+| `cmd/` | `innkeeper-core` (control plane), `innkeeperd` (node agent), `innkeeper-edge` (the edge, ADR-0006), `ik` (CLI); keep `main` thin |
 | `internal/` | All Go packages, by domain (`core`, `corecmd`, `identity`, `auth`, `audit`, `store`, `agent`, `cli`, …) |
 | `internal/store/` | PostgreSQL: `migrations/` (goose), `queries/` (SQL for sqlc), `db/` (generated, never edit), `storetest/` |
 | `docs/admin/`, `docs/security/` | Admin guides; threat notes for sensitive areas |

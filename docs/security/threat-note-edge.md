@@ -1,0 +1,28 @@
+# Threat note: the edge
+
+This note covers `innkeeper-edge`, which ends TLS for every site on a server and routes its requests ([ADR-0006](../adr/0006-edge.md)). It is listed for the external security audit. Sites do not use it yet: this note covers the service as P1's first pull request ships it.
+
+## Assets
+
+- **Certificates and their private keys**, and the ACME account's key.
+- **The routing table**: which host goes to which backend.
+- **Availability**: every site on the server depends on the edge.
+- **The CA's rate limits**: hitting them stops new certificates for every site for hours.
+
+## Threats and mitigations
+
+| Threat | Mitigation | Test |
+|---|---|---|
+| Someone gets a certificate for any name pointed at the server, using up the CA's limits or issuing for names that are not sites | On-demand issuance is allowed only for hosts in the routing table (`tls.permission.innkeeper`); any other name gets no certificate and no answer | `TestEdge` ("unknown.test") |
+| A local user changes the routing table, to send a site's visitors elsewhere | The control API listens only on a Unix socket, mode 0600, in a runtime directory of mode 0700 owned by `innkeeper-edge`; only that user and root can reach it. The saved table is mode 0600 in a state directory of mode 0700 | `TestState`; the unit's `RuntimeDirectoryMode` and `StateDirectoryMode` |
+| A bad table, sent by mistake, takes every site down or is kept after a restart | The control API checks a table (hosts, backends, no repeats) before taking it, and saves it before using it; a table that cannot be saved is refused. A saved table that does not pass the same checks stops the edge at start rather than serve a wrong table | `TestControlAPI`, `TestState` |
+| A flaw in the edge leads to the rest of the server | It runs as its own user, with only `CAP_NET_BIND_SERVICE`, `NoNewPrivileges`, a read-only system, no access to homes, its own `/tmp`, no device files, and a system call filter (`innkeeper-edge.service`) | The server checks' `systemd-analyze security` row |
+| A site under cutover holds requests for ever | A held request waits at most 5 seconds, then gets 503 with `Retry-After` | `TestTable`; the edge spike |
+| An ACME account without an email breaks when two certificates are asked for at once (found by the edge spike) | Without an email, the edge issues nothing and says so in its log | `TestCaddyConfigRefuses` |
+
+## Known gaps (accepted for now)
+
+- **No sites yet.** The agent does not send the table, and setup does not pass on the ACME email, until the next pull requests of P1 slice 1.
+- **No WAF, rate limits or PROXY protocol yet** (ADR-0006, points 2 and 3). They come later in P1 and in P5.
+- **No certificates ahead of time yet**: the paced job of ADR-0006 comes with the agent's part.
+- **The control API has no authentication of its own**: the socket's permissions are its only protection. Root can always use it.
