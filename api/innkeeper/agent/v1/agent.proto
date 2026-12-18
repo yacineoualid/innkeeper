@@ -113,6 +113,23 @@ message ObjectStatus {
   string reason = 5;
   // What happened, for people.
   string message = 6;
+  // What the node found besides the state, for some kinds.
+  oneof report {
+    EdgeReport edge = 7;
+  }
+}
+
+// EdgeReport is what the node's edge has, as its agent found it when it
+// last applied the edge object.
+message EdgeReport {
+  // Hosts in its routing table.
+  int32 hosts = 1;
+  // Whether it gets certificates.
+  bool issuing = 2;
+  // Its certificates, soonest to expire first, at most 100.
+  repeated innkeeper.node.v1.EdgeCertificate certificates = 3;
+  // How many certificates it has in all.
+  int32 certificates_total = 4;
 }
 
 // ConnectResponse is a message from the control plane.
