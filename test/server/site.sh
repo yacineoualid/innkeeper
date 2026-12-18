@@ -9,6 +9,7 @@
 #   site.sh site NAME UID SITE DOMAIN    the document root; the site served over HTTPS, its www. redirected
 #   site.sh links NAME UID SITE DOMAIN   the account's links, swap races and FIFOs reach no other account's file
 #   site.sh unserved NAME UID DOMAIN     the edge no longer routes the domain
+#   site.sh webstack NAME UID VERSION    Apache and PHP VERSION, installed for the account's PHP site (ADR-0021)
 #
 # Each check prints "ok" or "FAIL" with what it found; the script exits 1
 # when any fails.
@@ -30,7 +31,7 @@ expect() {
 	if [[ $2 == "$3" ]]; then ok "$1: $2"; else fail "$1: got '$2', want '$3'"; fi
 }
 usage() {
-	sed -n '9,11p' "$0" >&2
+	sed -n '9,12p' "$0" >&2
 	exit 2
 }
 
@@ -225,7 +226,59 @@ check_unserved() {
 	fi
 }
 
+# check_webstack VERSION: Apache and PHP, installed on first use and
+# configured as ADR-0021 says.
+check_webstack() {
+	local version=$1 svc user ctl fpm distro_fpm m mods pid opts code owners listening
+	if [[ -d /etc/apache2 ]]; then
+		svc=apache2 user=www-data ctl=apache2ctl fpm=/usr/sbin/php-fpm$version distro_fpm=php$version-fpm
+	else
+		svc=httpd user=apache ctl=apachectl fpm=/opt/remi/php${version/./}/root/usr/sbin/php-fpm distro_fpm=php${version/./}-php-fpm
+	fi
+	expect "$svc" "$(systemctl is-active "$svc.service" 2>&1)" active
+	expect "$svc at boot" "$(systemctl is-enabled "$svc.service" 2>&1)" enabled
+	# Apache on loopback only; ports 80 and 443 are the edge's alone.
+	listening=$(ss -Hltnp | grep -E '"(apache2|httpd)"' | awk '{ print $4 }' | sort -u | paste -sd' ')
+	expect "Apache listens on" "$listening" 127.0.0.1:8008
+	for port in 80 443; do
+		owners=$(ss -Hltnp "sport = :$port" | grep -o 'users:(("[^"]*"' | cut -d'"' -f2 | sort -u | paste -sd' ')
+		expect "port $port is" "$owners" innkeeper-edge
+	done
+	# Only the edge and root may connect to it (an nftables rule).
+	code=$(curl -s --noproxy '*' --max-time 5 -o /dev/null -w '%{http_code}' -H 'Host: unknown.invalid' http://127.0.0.1:8008/ || true)
+	expect "root, an unknown host" "$code" 403
+	code=$(setpriv --reuid=innkeeper-edge --regid=innkeeper-edge --clear-groups curl -s --noproxy '*' --max-time 5 \
+		-o /dev/null -w '%{http_code}' -H 'Host: unknown.invalid' http://127.0.0.1:8008/ || true)
+	expect "the edge's user, an unknown host" "$code" 403
+	code=$(as_account curl -s --noproxy '*' --max-time 5 -o /dev/null -w '%{http_code}' http://127.0.0.1:8008/ || true)
+	expect "the account connects to Apache" "$code" 000
+	# Apache sees /home through the view: read-only, no symbolic links.
+	opts=$(findmnt -no OPTIONS /run/innkeeper/webhome 2>&1 || true)
+	if [[ ,$opts, == *,ro,* && ,$opts, == *,nosymfollow,* ]]; then ok "the view: $opts"; else fail "the view: '$opts'"; fi
+	pid=$(systemctl show -p MainPID --value "$svc.service")
+	opts=$(nsenter -t "$pid" -m findmnt -no OPTIONS /home 2>&1 || true)
+	if [[ ,$opts, == *,nosymfollow,* ]]; then ok "/home in Apache's namespace: $opts"; else fail "/home in Apache's namespace: '$opts'"; fi
+	if id -nG "$user" | tr ' ' '\n' | grep -qx innkeeper-web; then ok "$user is in innkeeper-web"; else fail "$user is not in innkeeper-web"; fi
+	# Only the listed modules: none a .htaccess file could run programs with.
+	mods=$("$ctl" -M 2>/dev/null | awk 'NR > 1 { print $1 }')
+	for m in cgi_module cgid_module include_module lua_module status_module info_module userdir_module; do
+		if grep -qx "$m" <<<"$mods"; then fail "Apache loads $m"; else ok "Apache does not load $m"; fi
+	done
+	if grep -qx proxy_fcgi_module <<<"$mods"; then ok "Apache loads proxy_fcgi_module"; else fail "no proxy_fcgi_module"; fi
+	# PHP, with the distribution's own PHP-FPM service masked.
+	if [[ -x $fpm ]] && "$fpm" -v 2>&1 | head -1 | grep -q "^PHP $version\."; then
+		ok "$("$fpm" -v 2>&1 | head -1)"
+	else
+		fail "$fpm: not PHP $version"
+	fi
+	expect "$distro_fpm.service" "$(systemctl is-enabled "$distro_fpm.service" 2>&1)" masked
+}
+
 case $action in
+webstack)
+	(($# == 4)) || usage
+	check_webstack "$4"
+	;;
 site)
 	(($# == 5)) || usage
 	check_site "$4" "$5"

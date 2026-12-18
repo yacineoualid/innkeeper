@@ -30,6 +30,10 @@ const after = { cpu: "150", memory: "384", tasks: "200" };
 const site = { name: "blog", domain: "blog.innkeeper.test" };
 // Without an edge, sites fail with EdgeNotRunning.
 const siteState = settings.edgeState === "Ready" ? "Ready" : "Failed";
+// A PHP site: the agent installs Apache and PHP for it, then reports it
+// Degraded until the next step of P1's slice 3 serves it (ADR-0021).
+// Without systemd and the edge, installing fails.
+const phpSite = { name: "shop", state: settings.edgeState === "Ready" ? "Degraded" : "Failed" };
 
 let page: Page;
 let authenticator: CDPSession;
@@ -53,12 +57,12 @@ function accountItem(): Locator {
     .filter({ has: page.getByText(account, { exact: true }) });
 }
 
-/** The site's entry in the project's list of sites. */
-function siteItem(): Locator {
+/** A site's entry in the project's list of sites. */
+function siteItem(name = site.name): Locator {
   return page
     .getByRole("list", { name: "Sites" })
     .getByRole("listitem")
-    .filter({ has: page.getByRole("heading", { name: site.name, exact: true }) });
+    .filter({ has: page.getByRole("heading", { name, exact: true }) });
 }
 
 async function fillLimits(scope: Locator, limits: typeof before) {
@@ -196,6 +200,27 @@ test("serves none of another account's files through the account's links", async
     "IK_SYSTEM_CHECK is not set, or no edge runs",
   );
   systemCheck("links", account, uid, site.name, site.domain);
+});
+
+test("installs Apache and PHP for a PHP site", async () => {
+  // Installing the packages takes a few minutes on a fresh server.
+  test.setTimeout(10 * 60_000);
+  const form = page.getByRole("form", { name: "New site" });
+  await form.getByLabel("Site name").fill(phpSite.name);
+  await form.getByRole("radio", { name: "PHP", exact: true }).check();
+  await expect(form.getByLabel("PHP version")).toHaveValue(/^\d+\.\d+$/);
+  await form.getByRole("button", { name: "Create site" }).click();
+
+  const item = siteItem(phpSite.name);
+  await expect(item.getByText(phpSite.state, { exact: true })).toBeVisible({ timeout: 8 * 60_000 });
+  const version = ((await item.getByText(/^PHP \d+\.\d+$/).textContent()) ?? "").replace(
+    "PHP ",
+    "",
+  );
+  expect(version, "the site shows its PHP version").not.toBe("");
+  if (canCheckSystem && phpSite.state === "Degraded") {
+    systemCheck("webstack", account, uid, version);
+  }
 });
 
 test("runs the account's commands in its cage", async () => {

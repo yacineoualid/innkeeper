@@ -9,7 +9,7 @@
 #   account.sh start NAME UID                           start a process in the account's slice
 #   account.sh limits NAME UID CPU MEMORY_MIB TASKS     the limits, applied to that process
 #   account.sh absent NAME UID                          everything of the account is gone
-#   account.sh site|links|unserved NAME UID ...         the account's static site: see site.sh
+#   account.sh site|links|unserved|webstack NAME UID ...  the account's sites: see site.sh
 #
 # CPU is in percent. Each check prints "ok" or "FAIL" with what it found;
 # the script exits 1 when any fails.
@@ -165,7 +165,7 @@ check_cage() {
 }
 
 case $action in
-site | links | unserved)
+site | links | unserved | webstack)
 	exec bash "$(dirname "$0")/site.sh" "$@"
 	;;
 cage)
