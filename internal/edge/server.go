@@ -121,7 +121,7 @@ func CaddyConfig(c Config) ([]byte, error) {
 		}
 	}
 	apps := map[string]any{
-		"innkeeper": map[string]any{"control": c.Control, "state": c.State, "settings": c.Settings},
+		"innkeeper": map[string]any{"control": c.Control, "state": c.State, "settings": c.Settings, "storage": c.Storage},
 		"http": map[string]any{
 			"http_port":    c.HTTPPort,
 			"https_port":   c.HTTPSPort,

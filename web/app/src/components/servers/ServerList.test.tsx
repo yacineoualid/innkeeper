@@ -4,8 +4,11 @@ import { create } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { createRouterTransport } from "@connectrpc/connect";
 import {
+  EdgeCertificateSchema,
+  EdgeState,
   type ListNodesRequest,
   ListNodesResponseSchema,
+  NodeEdgeSchema,
   NodeFactsSchema,
   NodeRole,
   NodeSchema,
@@ -39,6 +42,20 @@ const web = create(NodeSchema, {
     memoryBytes: 8n * 1024n ** 3n,
     supported: true,
   }),
+  edge: create(NodeEdgeSchema, {
+    state: EdgeState.READY,
+    hosts: 2,
+    issuing: true,
+    reportedAt: now,
+    certificatesTotal: 1,
+    certificates: [
+      create(EdgeCertificateSchema, {
+        host: "shop.example.com",
+        issuer: "R11",
+        notAfter: timestampFromDate(new Date("2099-03-01T00:00:00Z")),
+      }),
+    ],
+  }),
 });
 
 const old = create(NodeSchema, {
@@ -48,6 +65,11 @@ const old = create(NodeSchema, {
   status: NodeStatus.OFFLINE,
   enrolledAt: now,
   facts: create(NodeFactsSchema, { problems: ["cgroup v2 is not mounted"] }),
+  edge: create(NodeEdgeSchema, {
+    state: EdgeState.DEGRADED,
+    reason: "NoContactEmail",
+    message: "the edge gets no certificates until setup has a contact email for certificates",
+  }),
 });
 
 function server(onList: (req: ListNodesRequest) => void, onRemove = vi.fn()) {
@@ -92,6 +114,25 @@ describe("ServerList", () => {
     expect(within(second).getByText("Offline")).toBeInTheDocument();
     expect(within(second).getByText("cgroup v2 is not mounted")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Remove/ })).not.toBeInTheDocument();
+  });
+
+  it("shows each server's edge and its certificates", async () => {
+    renderList(false);
+    const edge = await screen.findByRole("region", { name: "Edge of web-1" });
+    expect(within(edge).getByText("Ready")).toBeInTheDocument();
+    expect(within(edge).getByText(/2 sites · Gets certificates · Reported/)).toBeInTheDocument();
+    const table = within(edge).getByRole("table", { name: "Certificates of web-1" });
+    expect(within(table).getByRole("cell", { name: "shop.example.com" })).toBeInTheDocument();
+    expect(within(table).getByRole("cell", { name: "R11" })).toBeInTheDocument();
+
+    const other = screen.getByRole("region", { name: "Edge of old-box" });
+    expect(within(other).getByText("Degraded")).toBeInTheDocument();
+    expect(
+      within(other).getByText(
+        "The edge gets no certificates until setup has a contact email for certificates.",
+      ),
+    ).toBeInTheDocument();
+    expect(within(other).queryByRole("table")).not.toBeInTheDocument();
   });
 
   it("removes a server after confirmation", async () => {

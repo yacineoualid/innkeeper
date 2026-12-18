@@ -8,7 +8,7 @@ import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobu
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Duration } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_duration } from "@bufbuild/protobuf/wkt";
-import type { NodeFacts } from "../../node/v1/node_pb";
+import type { EdgeCertificate, NodeFacts } from "../../node/v1/node_pb";
 import { file_innkeeper_node_v1_node } from "../../node/v1/node_pb";
 import { file_innkeeper_options_v1_options } from "../../options/v1/options_pb";
 import type { Message } from "@bufbuild/protobuf";
@@ -17,7 +17,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/agent/v1/agent.proto.
  */
 export const file_innkeeper_agent_v1_agent: GenFile = /*@__PURE__*/
-  fileDesc("Ch5pbm5rZWVwZXIvYWdlbnQvdjEvYWdlbnQucHJvdG8SEmlubmtlZXBlci5hZ2VudC52MSKAAQoNRW5yb2xsUmVxdWVzdBIOCgZzZWNyZXQYASABKAkSGwoTY2VydGlmaWNhdGVfcmVxdWVzdBgCIAEoDBIVCg1hZ2VudF92ZXJzaW9uGAMgASgJEisKBWZhY3RzGAQgASgLMhwuaW5ua2VlcGVyLm5vZGUudjEuTm9kZUZhY3RzIk4KDkVucm9sbFJlc3BvbnNlEg8KB25vZGVfaWQYASABKAkSEwoLY2VydGlmaWNhdGUYAiABKAwSFgoOY2FfY2VydGlmaWNhdGUYAyABKAwiqAIKDkNvbm5lY3RSZXF1ZXN0EioKBWhlbGxvGAEgASgLMhkuaW5ua2VlcGVyLmFnZW50LnYxLkhlbGxvSAASMgoJaGVhcnRiZWF0GAIgASgLMh0uaW5ua2VlcGVyLmFnZW50LnYxLkhlYXJ0YmVhdEgAEjkKDWZhY3RzX2NoYW5nZWQYAyABKAsyIC5pbm5rZWVwZXIuYWdlbnQudjEuRmFjdHNDaGFuZ2VkSAASNQoLZGVzaXJlZF9hY2sYBCABKAsyHi5pbm5rZWVwZXIuYWdlbnQudjEuRGVzaXJlZEFja0gAEjkKDW9iamVjdF9zdGF0dXMYBSABKAsyIC5pbm5rZWVwZXIuYWdlbnQudjEuT2JqZWN0U3RhdHVzSABCCQoHbWVzc2FnZSJlCgVIZWxsbxIVCg1hZ2VudF92ZXJzaW9uGAEgASgJEisKBWZhY3RzGAIgASgLMhwuaW5ua2VlcGVyLm5vZGUudjEuTm9kZUZhY3RzEhgKEGRlc2lyZWRfcmV2aXNpb24YAyABKAMiCwoJSGVhcnRiZWF0IjsKDEZhY3RzQ2hhbmdlZBIrCgVmYWN0cxgBIAEoCzIcLmlubmtlZXBlci5ub2RlLnYxLk5vZGVGYWN0cyIeCgpEZXNpcmVkQWNrEhAKCHJldmlzaW9uGAEgASgDIo0BCgxPYmplY3RTdGF0dXMSDAoEa2luZBgBIAEoCRIKCgJpZBgCIAEoCRISCgpnZW5lcmF0aW9uGAMgASgDEi4KBXN0YXRlGAQgASgOMh8uaW5ua2VlcGVyLmFnZW50LnYxLk9iamVjdFN0YXRlEg4KBnJlYXNvbhgFIAEoCRIPCgdtZXNzYWdlGAYgASgJIocBCg9Db25uZWN0UmVzcG9uc2USLgoHd2VsY29tZRgBIAEoCzIbLmlubmtlZXBlci5hZ2VudC52MS5XZWxjb21lSAASOQoNZGVzaXJlZF9zdGF0ZRgCIAEoCzIgLmlubmtlZXBlci5hZ2VudC52MS5EZXNpcmVkU3RhdGVIAEIJCgdtZXNzYWdlInUKDERlc2lyZWRTdGF0ZRIPCgdyZXBsYWNlGAEgASgIEjIKB29iamVjdHMYAiADKAsyIS5pbm5rZWVwZXIuYWdlbnQudjEuRGVzaXJlZE9iamVjdBIQCghyZXZpc2lvbhgDIAEoAxIOCgZzeW5jZWQYBCABKAgiuAEKDURlc2lyZWRPYmplY3QSDAoEa2luZBgBIAEoCRIKCgJpZBgCIAEoCRISCgpnZW5lcmF0aW9uGAMgASgDEg8KB2RlbGV0ZWQYBCABKAgSMgoHYWNjb3VudBgKIAEoCzIfLmlubmtlZXBlci5hZ2VudC52MS5BY2NvdW50U3BlY0gAEiwKBGVkZ2UYCyABKAsyHC5pbm5rZWVwZXIuYWdlbnQudjEuRWRnZVNwZWNIAEIGCgRzcGVjIlsKC0FjY291bnRTcGVjEgwKBG5hbWUYASABKAkSCwoDdWlkGAIgASgNEjEKBmxpbWl0cxgDIAEoCzIhLmlubmtlZXBlci5hZ2VudC52MS5BY2NvdW50TGltaXRzIh4KCEVkZ2VTcGVjEhIKCmFjbWVfZW1haWwYASABKAkiUQoNQWNjb3VudExpbWl0cxITCgtjcHVfcGVyY2VudBgBIAEoDRIYChBtZW1vcnlfbWF4X2J5dGVzGAIgASgEEhEKCXRhc2tzX21heBgDIAEoDSJwCgdXZWxjb21lEg8KB25vZGVfaWQYASABKAkSHQoVY29udHJvbF9wbGFuZV92ZXJzaW9uGAIgASgJEjUKEmhlYXJ0YmVhdF9pbnRlcnZhbBgDIAEoCzIZLmdvb2dsZS5wcm90b2J1Zi5EdXJhdGlvbiI2ChdSZW5ld0NlcnRpZmljYXRlUmVxdWVzdBIbChNjZXJ0aWZpY2F0ZV9yZXF1ZXN0GAEgASgMIi8KGFJlbmV3Q2VydGlmaWNhdGVSZXNwb25zZRITCgtjZXJ0aWZpY2F0ZRgBIAEoDCqvAQoLT2JqZWN0U3RhdGUSHAoYT0JKRUNUX1NUQVRFX1VOU1BFQ0lGSUVEEAASHAoYT0JKRUNUX1NUQVRFX1BST0dSRVNTSU5HEAESFgoST0JKRUNUX1NUQVRFX1JFQURZEAISGQoVT0JKRUNUX1NUQVRFX0RFR1JBREVEEAMSFwoTT0JKRUNUX1NUQVRFX0ZBSUxFRBAEEhgKFE9CSkVDVF9TVEFURV9ERUxFVEVEEAUyagoRRW5yb2xsbWVudFNlcnZpY2USVQoGRW5yb2xsEiEuaW5ua2VlcGVyLmFnZW50LnYxLkVucm9sbFJlcXVlc3QaIi5pbm5rZWVwZXIuYWdlbnQudjEuRW5yb2xsUmVzcG9uc2UiBMjzGAIy4QEKDEFnZW50U2VydmljZRJcCgdDb25uZWN0EiIuaW5ua2VlcGVyLmFnZW50LnYxLkNvbm5lY3RSZXF1ZXN0GiMuaW5ua2VlcGVyLmFnZW50LnYxLkNvbm5lY3RSZXNwb25zZSIEyPMYAygBMAEScwoQUmVuZXdDZXJ0aWZpY2F0ZRIrLmlubmtlZXBlci5hZ2VudC52MS5SZW5ld0NlcnRpZmljYXRlUmVxdWVzdBosLmlubmtlZXBlci5hZ2VudC52MS5SZW5ld0NlcnRpZmljYXRlUmVzcG9uc2UiBMjzGANC0wEKFmNvbS5pbm5rZWVwZXIuYWdlbnQudjFCCkFnZW50UHJvdG9QAVpDZ2l0aHViLmNvbS95YWNpbmVvdWFsaWQvaW5ua2VlcGVyL2dlbi9nby9pbm5rZWVwZXIvYWdlbnQvdjE7YWdlbnR2MaICA0lBWKoCEklubmtlZXBlci5BZ2VudC5WMcoCEklubmtlZXBlclxBZ2VudFxWMeICHklubmtlZXBlclxBZ2VudFxWMVxHUEJNZXRhZGF0YeoCFElubmtlZXBlcjo6QWdlbnQ6OlYxYgZwcm90bzM", [file_google_protobuf_duration, file_innkeeper_node_v1_node, file_innkeeper_options_v1_options]);
+  fileDesc("Ch5pbm5rZWVwZXIvYWdlbnQvdjEvYWdlbnQucHJvdG8SEmlubmtlZXBlci5hZ2VudC52MSKAAQoNRW5yb2xsUmVxdWVzdBIOCgZzZWNyZXQYASABKAkSGwoTY2VydGlmaWNhdGVfcmVxdWVzdBgCIAEoDBIVCg1hZ2VudF92ZXJzaW9uGAMgASgJEisKBWZhY3RzGAQgASgLMhwuaW5ua2VlcGVyLm5vZGUudjEuTm9kZUZhY3RzIk4KDkVucm9sbFJlc3BvbnNlEg8KB25vZGVfaWQYASABKAkSEwoLY2VydGlmaWNhdGUYAiABKAwSFgoOY2FfY2VydGlmaWNhdGUYAyABKAwiqAIKDkNvbm5lY3RSZXF1ZXN0EioKBWhlbGxvGAEgASgLMhkuaW5ua2VlcGVyLmFnZW50LnYxLkhlbGxvSAASMgoJaGVhcnRiZWF0GAIgASgLMh0uaW5ua2VlcGVyLmFnZW50LnYxLkhlYXJ0YmVhdEgAEjkKDWZhY3RzX2NoYW5nZWQYAyABKAsyIC5pbm5rZWVwZXIuYWdlbnQudjEuRmFjdHNDaGFuZ2VkSAASNQoLZGVzaXJlZF9hY2sYBCABKAsyHi5pbm5rZWVwZXIuYWdlbnQudjEuRGVzaXJlZEFja0gAEjkKDW9iamVjdF9zdGF0dXMYBSABKAsyIC5pbm5rZWVwZXIuYWdlbnQudjEuT2JqZWN0U3RhdHVzSABCCQoHbWVzc2FnZSJlCgVIZWxsbxIVCg1hZ2VudF92ZXJzaW9uGAEgASgJEisKBWZhY3RzGAIgASgLMhwuaW5ua2VlcGVyLm5vZGUudjEuTm9kZUZhY3RzEhgKEGRlc2lyZWRfcmV2aXNpb24YAyABKAMiCwoJSGVhcnRiZWF0IjsKDEZhY3RzQ2hhbmdlZBIrCgVmYWN0cxgBIAEoCzIcLmlubmtlZXBlci5ub2RlLnYxLk5vZGVGYWN0cyIeCgpEZXNpcmVkQWNrEhAKCHJldmlzaW9uGAEgASgDIscBCgxPYmplY3RTdGF0dXMSDAoEa2luZBgBIAEoCRIKCgJpZBgCIAEoCRISCgpnZW5lcmF0aW9uGAMgASgDEi4KBXN0YXRlGAQgASgOMh8uaW5ua2VlcGVyLmFnZW50LnYxLk9iamVjdFN0YXRlEg4KBnJlYXNvbhgFIAEoCRIPCgdtZXNzYWdlGAYgASgJEi4KBGVkZ2UYByABKAsyHi5pbm5rZWVwZXIuYWdlbnQudjEuRWRnZVJlcG9ydEgAQggKBnJlcG9ydCKCAQoKRWRnZVJlcG9ydBINCgVob3N0cxgBIAEoBRIPCgdpc3N1aW5nGAIgASgIEjgKDGNlcnRpZmljYXRlcxgDIAMoCzIiLmlubmtlZXBlci5ub2RlLnYxLkVkZ2VDZXJ0aWZpY2F0ZRIaChJjZXJ0aWZpY2F0ZXNfdG90YWwYBCABKAUihwEKD0Nvbm5lY3RSZXNwb25zZRIuCgd3ZWxjb21lGAEgASgLMhsuaW5ua2VlcGVyLmFnZW50LnYxLldlbGNvbWVIABI5Cg1kZXNpcmVkX3N0YXRlGAIgASgLMiAuaW5ua2VlcGVyLmFnZW50LnYxLkRlc2lyZWRTdGF0ZUgAQgkKB21lc3NhZ2UidQoMRGVzaXJlZFN0YXRlEg8KB3JlcGxhY2UYASABKAgSMgoHb2JqZWN0cxgCIAMoCzIhLmlubmtlZXBlci5hZ2VudC52MS5EZXNpcmVkT2JqZWN0EhAKCHJldmlzaW9uGAMgASgDEg4KBnN5bmNlZBgEIAEoCCK4AQoNRGVzaXJlZE9iamVjdBIMCgRraW5kGAEgASgJEgoKAmlkGAIgASgJEhIKCmdlbmVyYXRpb24YAyABKAMSDwoHZGVsZXRlZBgEIAEoCBIyCgdhY2NvdW50GAogASgLMh8uaW5ua2VlcGVyLmFnZW50LnYxLkFjY291bnRTcGVjSAASLAoEZWRnZRgLIAEoCzIcLmlubmtlZXBlci5hZ2VudC52MS5FZGdlU3BlY0gAQgYKBHNwZWMiWwoLQWNjb3VudFNwZWMSDAoEbmFtZRgBIAEoCRILCgN1aWQYAiABKA0SMQoGbGltaXRzGAMgASgLMiEuaW5ua2VlcGVyLmFnZW50LnYxLkFjY291bnRMaW1pdHMiHgoIRWRnZVNwZWMSEgoKYWNtZV9lbWFpbBgBIAEoCSJRCg1BY2NvdW50TGltaXRzEhMKC2NwdV9wZXJjZW50GAEgASgNEhgKEG1lbW9yeV9tYXhfYnl0ZXMYAiABKAQSEQoJdGFza3NfbWF4GAMgASgNInAKB1dlbGNvbWUSDwoHbm9kZV9pZBgBIAEoCRIdChVjb250cm9sX3BsYW5lX3ZlcnNpb24YAiABKAkSNQoSaGVhcnRiZWF0X2ludGVydmFsGAMgASgLMhkuZ29vZ2xlLnByb3RvYnVmLkR1cmF0aW9uIjYKF1JlbmV3Q2VydGlmaWNhdGVSZXF1ZXN0EhsKE2NlcnRpZmljYXRlX3JlcXVlc3QYASABKAwiLwoYUmVuZXdDZXJ0aWZpY2F0ZVJlc3BvbnNlEhMKC2NlcnRpZmljYXRlGAEgASgMKq8BCgtPYmplY3RTdGF0ZRIcChhPQkpFQ1RfU1RBVEVfVU5TUEVDSUZJRUQQABIcChhPQkpFQ1RfU1RBVEVfUFJPR1JFU1NJTkcQARIWChJPQkpFQ1RfU1RBVEVfUkVBRFkQAhIZChVPQkpFQ1RfU1RBVEVfREVHUkFERUQQAxIXChNPQkpFQ1RfU1RBVEVfRkFJTEVEEAQSGAoUT0JKRUNUX1NUQVRFX0RFTEVURUQQBTJqChFFbnJvbGxtZW50U2VydmljZRJVCgZFbnJvbGwSIS5pbm5rZWVwZXIuYWdlbnQudjEuRW5yb2xsUmVxdWVzdBoiLmlubmtlZXBlci5hZ2VudC52MS5FbnJvbGxSZXNwb25zZSIEyPMYAjLhAQoMQWdlbnRTZXJ2aWNlElwKB0Nvbm5lY3QSIi5pbm5rZWVwZXIuYWdlbnQudjEuQ29ubmVjdFJlcXVlc3QaIy5pbm5rZWVwZXIuYWdlbnQudjEuQ29ubmVjdFJlc3BvbnNlIgTI8xgDKAEwARJzChBSZW5ld0NlcnRpZmljYXRlEisuaW5ua2VlcGVyLmFnZW50LnYxLlJlbmV3Q2VydGlmaWNhdGVSZXF1ZXN0GiwuaW5ua2VlcGVyLmFnZW50LnYxLlJlbmV3Q2VydGlmaWNhdGVSZXNwb25zZSIEyPMYA0LTAQoWY29tLmlubmtlZXBlci5hZ2VudC52MUIKQWdlbnRQcm90b1ABWkNnaXRodWIuY29tL3lhY2luZW91YWxpZC9pbm5rZWVwZXIvZ2VuL2dvL2lubmtlZXBlci9hZ2VudC92MTthZ2VudHYxogIDSUFYqgISSW5ua2VlcGVyLkFnZW50LlYxygISSW5ua2VlcGVyXEFnZW50XFYx4gIeSW5ua2VlcGVyXEFnZW50XFYxXEdQQk1ldGFkYXRh6gIUSW5ua2VlcGVyOjpBZ2VudDo6VjFiBnByb3RvMw", [file_google_protobuf_duration, file_innkeeper_node_v1_node, file_innkeeper_options_v1_options]);
 
 /**
  * EnrollRequest carries the join token's secret and the new node's request.
@@ -267,6 +267,19 @@ export type ObjectStatus = Message<"innkeeper.agent.v1.ObjectStatus"> & {
    * @generated from field: string message = 6;
    */
   message: string;
+
+  /**
+   * What the node found besides the state, for some kinds.
+   *
+   * @generated from oneof innkeeper.agent.v1.ObjectStatus.report
+   */
+  report: {
+    /**
+     * @generated from field: innkeeper.agent.v1.EdgeReport edge = 7;
+     */
+    value: EdgeReport;
+    case: "edge";
+  } | { case: undefined; value?: undefined };
 };
 
 /**
@@ -275,6 +288,49 @@ export type ObjectStatus = Message<"innkeeper.agent.v1.ObjectStatus"> & {
  */
 export const ObjectStatusSchema: GenMessage<ObjectStatus> = /*@__PURE__*/
   messageDesc(file_innkeeper_agent_v1_agent, 7);
+
+/**
+ * EdgeReport is what the node's edge has, as its agent found it when it
+ * last applied the edge object.
+ *
+ * @generated from message innkeeper.agent.v1.EdgeReport
+ */
+export type EdgeReport = Message<"innkeeper.agent.v1.EdgeReport"> & {
+  /**
+   * Hosts in its routing table.
+   *
+   * @generated from field: int32 hosts = 1;
+   */
+  hosts: number;
+
+  /**
+   * Whether it gets certificates.
+   *
+   * @generated from field: bool issuing = 2;
+   */
+  issuing: boolean;
+
+  /**
+   * Its certificates, soonest to expire first, at most 100.
+   *
+   * @generated from field: repeated innkeeper.node.v1.EdgeCertificate certificates = 3;
+   */
+  certificates: EdgeCertificate[];
+
+  /**
+   * How many certificates it has in all.
+   *
+   * @generated from field: int32 certificates_total = 4;
+   */
+  certificatesTotal: number;
+};
+
+/**
+ * Describes the message innkeeper.agent.v1.EdgeReport.
+ * Use `create(EdgeReportSchema)` to create a new message.
+ */
+export const EdgeReportSchema: GenMessage<EdgeReport> = /*@__PURE__*/
+  messageDesc(file_innkeeper_agent_v1_agent, 8);
 
 /**
  * ConnectResponse is a message from the control plane.
@@ -305,7 +361,7 @@ export type ConnectResponse = Message<"innkeeper.agent.v1.ConnectResponse"> & {
  * Use `create(ConnectResponseSchema)` to create a new message.
  */
 export const ConnectResponseSchema: GenMessage<ConnectResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_agent_v1_agent, 8);
+  messageDesc(file_innkeeper_agent_v1_agent, 9);
 
 /**
  * DesiredState carries changes to the node's desired state, in revision
@@ -348,7 +404,7 @@ export type DesiredState = Message<"innkeeper.agent.v1.DesiredState"> & {
  * Use `create(DesiredStateSchema)` to create a new message.
  */
 export const DesiredStateSchema: GenMessage<DesiredState> = /*@__PURE__*/
-  messageDesc(file_innkeeper_agent_v1_agent, 9);
+  messageDesc(file_innkeeper_agent_v1_agent, 10);
 
 /**
  * DesiredObject is one object placed on the node, or a tombstone for one
@@ -408,7 +464,7 @@ export type DesiredObject = Message<"innkeeper.agent.v1.DesiredObject"> & {
  * Use `create(DesiredObjectSchema)` to create a new message.
  */
 export const DesiredObjectSchema: GenMessage<DesiredObject> = /*@__PURE__*/
-  messageDesc(file_innkeeper_agent_v1_agent, 10);
+  messageDesc(file_innkeeper_agent_v1_agent, 11);
 
 /**
  * AccountSpec is a hosting account: a Linux user with resource limits
@@ -444,7 +500,7 @@ export type AccountSpec = Message<"innkeeper.agent.v1.AccountSpec"> & {
  * Use `create(AccountSpecSchema)` to create a new message.
  */
 export const AccountSpecSchema: GenMessage<AccountSpec> = /*@__PURE__*/
-  messageDesc(file_innkeeper_agent_v1_agent, 11);
+  messageDesc(file_innkeeper_agent_v1_agent, 12);
 
 /**
  * EdgeSpec is the settings of the node's edge, innkeeper-edge (ADR-0006).
@@ -467,7 +523,7 @@ export type EdgeSpec = Message<"innkeeper.agent.v1.EdgeSpec"> & {
  * Use `create(EdgeSpecSchema)` to create a new message.
  */
 export const EdgeSpecSchema: GenMessage<EdgeSpec> = /*@__PURE__*/
-  messageDesc(file_innkeeper_agent_v1_agent, 12);
+  messageDesc(file_innkeeper_agent_v1_agent, 13);
 
 /**
  * AccountLimits are the limits of an account's cgroup slice.
@@ -502,7 +558,7 @@ export type AccountLimits = Message<"innkeeper.agent.v1.AccountLimits"> & {
  * Use `create(AccountLimitsSchema)` to create a new message.
  */
 export const AccountLimitsSchema: GenMessage<AccountLimits> = /*@__PURE__*/
-  messageDesc(file_innkeeper_agent_v1_agent, 13);
+  messageDesc(file_innkeeper_agent_v1_agent, 14);
 
 /**
  * Welcome answers the hello.
@@ -533,7 +589,7 @@ export type Welcome = Message<"innkeeper.agent.v1.Welcome"> & {
  * Use `create(WelcomeSchema)` to create a new message.
  */
 export const WelcomeSchema: GenMessage<Welcome> = /*@__PURE__*/
-  messageDesc(file_innkeeper_agent_v1_agent, 14);
+  messageDesc(file_innkeeper_agent_v1_agent, 15);
 
 /**
  * RenewCertificateRequest carries a request for the node's new key.
@@ -554,7 +610,7 @@ export type RenewCertificateRequest = Message<"innkeeper.agent.v1.RenewCertifica
  * Use `create(RenewCertificateRequestSchema)` to create a new message.
  */
 export const RenewCertificateRequestSchema: GenMessage<RenewCertificateRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_agent_v1_agent, 15);
+  messageDesc(file_innkeeper_agent_v1_agent, 16);
 
 /**
  * RenewCertificateResponse holds the new certificate.
@@ -575,7 +631,7 @@ export type RenewCertificateResponse = Message<"innkeeper.agent.v1.RenewCertific
  * Use `create(RenewCertificateResponseSchema)` to create a new message.
  */
 export const RenewCertificateResponseSchema: GenMessage<RenewCertificateResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_agent_v1_agent, 16);
+  messageDesc(file_innkeeper_agent_v1_agent, 17);
 
 /**
  * ObjectState is how far a node got in applying an object.
