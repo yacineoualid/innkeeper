@@ -24,6 +24,7 @@ Each significant technical choice is recorded here as a short ADR, so the reason
 | [0018](0018-cpanel-account-archives.md) | Reading cPanel account archives | Proposed (pending real archives from cPanel servers) |
 | [0019](0019-server-checks-on-ci-runners.md) | Server checks on GitHub's runners | Proposed |
 | [0020](0020-sites-and-the-edge-routing-table.md) | Sites, their domains and the edge's routing table | Proposed |
+| [0021](0021-php-sites.md) | PHP sites: Apache, and PHP-FPM per account | Proposed |
 
 ## Process
 

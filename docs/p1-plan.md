@@ -68,6 +68,7 @@ Sizes are rough: **S** is about one pull request, **M** two or three, **L** four
 - PHP versions from D3, chosen per site; basic `php.ini` settings.
 - Access and error logs per site, readable in the panel.
 - Server checks: a PHP site on both systems, with SELinux enforcing; ADR-0017 accepted.
+- Design: [ADR-0021](adr/0021-php-sites.md), proposed, with four questions for the owner (when Apache and PHP are installed, the default PHP version and 7.4, PHP settings per site, what `.htaccess` may do). It starts each account's PHP-FPM master through a systemd socket, so the first request waits in the socket's queue rather than at the edge. Its pull requests: the contract and the panel; packages and Apache; pools and virtual hosts; logs, the threat note and the attacks against Apache.
 
 ### 4. Databases (M)
 
