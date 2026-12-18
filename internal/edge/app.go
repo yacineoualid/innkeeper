@@ -45,6 +45,8 @@ type App struct {
 	State string `json:"state,omitempty"`
 	// Settings is the file that keeps the settings the control plane gave.
 	Settings string `json:"settings,omitempty"`
+	// Storage is Caddy's storage directory, where the certificates are.
+	Storage string `json:"storage,omitempty"`
 
 	key string
 	sh  *shared
@@ -77,6 +79,9 @@ func loadShared(control, state, settings string) (sh *shared, key string, err er
 func (a *App) Provision(caddy.Context) error {
 	var err error
 	a.sh, a.key, err = loadShared(a.Control, a.State, a.Settings)
+	if err == nil {
+		a.sh.storage.Store(&a.Storage)
+	}
 	return err
 }
 
@@ -112,6 +117,8 @@ func app(ctx caddy.Context) (*App, error) {
 // configuration.
 type shared struct {
 	control, state, settingsFile string
+	// storage is Caddy's storage directory, as the latest App has it.
+	storage atomic.Pointer[string]
 
 	table   *Table
 	allowed atomic.Int64
@@ -308,6 +315,7 @@ func writeJSON(path, pattern string, v any) error {
 //	GET  /inflight?host=H           requests being proxied for a site
 //	PUT  /settings                  the settings: {"acme_email":…}
 //	GET  /settings                  the settings in use
+//	GET  /certificates              the certificates, soonest to expire first
 //	GET  /status                    counters
 func (sh *shared) controlAPI() http.Handler {
 	mux := http.NewServeMux()
@@ -382,6 +390,19 @@ func (sh *shared) controlAPI() http.Handler {
 		s, _ := sh.current()
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(s)
+	})
+	mux.HandleFunc("GET /certificates", func(w http.ResponseWriter, _ *http.Request) {
+		dir := ""
+		if p := sh.storage.Load(); p != nil {
+			dir = *p
+		}
+		certs, err := certificates(dir)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(certs)
 	})
 	mux.HandleFunc("GET /status", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
