@@ -5,6 +5,7 @@
 # server checks (docs/testing.md). Run it as root:
 #
 #   account.sh present NAME UID CPU MEMORY_MIB TASKS   the user, group, home and limits
+#   account.sh cage NAME UID                            the account's commands run in its cage
 #   account.sh start NAME UID                           start a process in the account's slice
 #   account.sh limits NAME UID CPU MEMORY_MIB TASKS     the limits, applied to that process
 #   account.sh absent NAME UID                          everything of the account is gone
@@ -26,7 +27,7 @@ expect() {
 	if [[ $2 == "$3" ]]; then ok "$1: $2"; else fail "$1: got '$2', want '$3'"; fi
 }
 usage() {
-	sed -n '7,10p' "$0" >&2
+	sed -n '7,11p' "$0" >&2
 	exit 2
 }
 
@@ -127,7 +128,42 @@ check_process() {
 	expect "process $pid user" "$(stat -c %u "/proc/$pid")" "$uid"
 }
 
+# check_cage: commands that the account runs through the installed
+# ik-cage see only what the cage shows (ADR-0005).
+check_cage() {
+	local launcher=/usr/lib/innkeeper/ik-cage out key value
+	if [[ ! -x $launcher ]]; then
+		fail "$launcher: missing"
+		return
+	fi
+	# shellcheck disable=SC2016 # expanded in the cage, not here
+	out=$(cd / && setpriv --reuid="$uid" --regid="$uid" --clear-groups \
+		env -i PATH=/usr/bin:/bin "HOME=/home/$name" "$launcher" -- /bin/sh -c '
+		echo "uid=$(id -u)"
+		echo "homes=$(ls -A /home | paste -sd, -)"
+		echo "passwd=$(wc -l </etc/passwd)"
+		if cat /etc/shadow >/dev/null 2>&1; then echo shadow=readable; else echo shadow=refused; fi
+		if mkfifo /tmp/ik-check-fifo 2>/dev/null; then echo fifo=made; else echo fifo=refused; fi
+		echo "procs=$(ls /proc | grep -c "^[0-9]")"' 2>&1) || true
+	local -A seen=()
+	while IFS='=' read -r key value; do
+		if [[ $key =~ ^[a-z]+$ ]]; then seen[$key]=$value; fi
+	done <<<"$out"
+	local before=$failures
+	expect "cage: user ID" "${seen[uid]:-}" "$uid"
+	expect "cage: /home lists" "${seen[homes]:-}" "$name"
+	expect "cage: /etc/passwd lines" "${seen[passwd]:-}" 3
+	expect "cage: /etc/shadow" "${seen[shadow]:-}" refused
+	expect "cage: mkfifo" "${seen[fifo]:-}" refused
+	if [[ ${seen[procs]:-99} -le 6 ]]; then ok "cage: ${seen[procs]} processes visible"; else fail "cage: ${seen[procs]:-no} processes visible"; fi
+	if ((failures > before)); then printf 'ik-cage printed:\n%s\n' "$out"; fi
+}
+
 case $action in
+cage)
+	(($# == 3)) || usage
+	check_cage
+	;;
 present)
 	(($# == 6)) || usage
 	check_identity

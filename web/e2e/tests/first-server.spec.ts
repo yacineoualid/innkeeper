@@ -9,7 +9,8 @@ import { canCheckSystem, systemCheck } from "../lib/system.ts";
  * The P0 exit check (plan §11.3), on a freshly installed server: create the
  * first administrator with a passkey, finish the setup wizard, sign in
  * again with the passkey, then create a resource-limited Linux user from
- * the console, change its limits while a process runs in it, and remove it.
+ * the console, run its commands in its cage, change its limits while a
+ * process runs in it, and remove it.
  * Where IK_SYSTEM_CHECK is set, test/server/account.sh checks each step on
  * the server itself.
  */
@@ -114,6 +115,11 @@ test("creates a hosting account with limits", async () => {
   if (canCheckSystem) {
     systemCheck("present", account, uid, before.cpu, before.memory, before.tasks);
   }
+});
+
+test("runs the account's commands in its cage", async () => {
+  test.skip(!canCheckSystem, "IK_SYSTEM_CHECK is not set");
+  systemCheck("cage", account, uid);
 });
 
 test("applies new limits to an account with a running process", async () => {
