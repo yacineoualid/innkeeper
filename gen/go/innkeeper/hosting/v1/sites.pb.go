@@ -80,6 +80,14 @@ const (
 	SiteState_SITE_STATE_UNSPECIFIED SiteState = 0
 	// Not on its server yet.
 	SiteState_SITE_STATE_WAITING SiteState = 1
+	// Its server has not applied the latest change yet.
+	SiteState_SITE_STATE_APPLYING SiteState = 2
+	// Its server serves it as it is.
+	SiteState_SITE_STATE_READY SiteState = 3
+	// Its server applied it in part; the reason says what is missing.
+	SiteState_SITE_STATE_DEGRADED SiteState = 4
+	// Its server could not apply it; it tries again.
+	SiteState_SITE_STATE_FAILED SiteState = 5
 )
 
 // Enum value maps for SiteState.
@@ -87,10 +95,18 @@ var (
 	SiteState_name = map[int32]string{
 		0: "SITE_STATE_UNSPECIFIED",
 		1: "SITE_STATE_WAITING",
+		2: "SITE_STATE_APPLYING",
+		3: "SITE_STATE_READY",
+		4: "SITE_STATE_DEGRADED",
+		5: "SITE_STATE_FAILED",
 	}
 	SiteState_value = map[string]int32{
 		"SITE_STATE_UNSPECIFIED": 0,
 		"SITE_STATE_WAITING":     1,
+		"SITE_STATE_APPLYING":    2,
+		"SITE_STATE_READY":       3,
+		"SITE_STATE_DEGRADED":    4,
+		"SITE_STATE_FAILED":      5,
 	}
 )
 
@@ -265,8 +281,12 @@ type Site struct {
 	State        SiteState `protobuf:"varint,8,opt,name=state,proto3,enum=innkeeper.hosting.v1.SiteState" json:"state,omitempty"`
 	// The records that point its domains at its server, from the server's
 	// public addresses in setup.
-	DnsRecords    []*DnsRecord           `protobuf:"bytes,9,rep,name=dns_records,json=dnsRecords,proto3" json:"dns_records,omitempty"`
-	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	DnsRecords []*DnsRecord           `protobuf:"bytes,9,rep,name=dns_records,json=dnsRecords,proto3" json:"dns_records,omitempty"`
+	CreatedAt  *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// A short code from the server, such as "EdgeNotRunning", when the state
+	// is degraded or failed, and its message.
+	Reason        string `protobuf:"bytes,11,opt,name=reason,proto3" json:"reason,omitempty"`
+	Message       string `protobuf:"bytes,12,opt,name=message,proto3" json:"message,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -369,6 +389,20 @@ func (x *Site) GetCreatedAt() *timestamppb.Timestamp {
 		return x.CreatedAt
 	}
 	return nil
+}
+
+func (x *Site) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *Site) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
 }
 
 // ListSitesRequest says which sites to list.
@@ -878,7 +912,7 @@ const file_innkeeper_hosting_v1_sites_proto_rawDesc = "" +
 	"\tDnsRecord\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04type\x18\x02 \x01(\tR\x04type\x12\x14\n" +
-	"\x05value\x18\x03 \x01(\tR\x05value\"\xb1\x03\n" +
+	"\x05value\x18\x03 \x01(\tR\x05value\"\xe3\x03\n" +
 	"\x04Site\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -893,7 +927,9 @@ const file_innkeeper_hosting_v1_sites_proto_rawDesc = "" +
 	"dnsRecords\x129\n" +
 	"\n" +
 	"created_at\x18\n" +
-	" \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"1\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x16\n" +
+	"\x06reason\x18\v \x01(\tR\x06reason\x12\x18\n" +
+	"\amessage\x18\f \x01(\tR\amessage\"1\n" +
 	"\x10ListSitesRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\"E\n" +
@@ -923,10 +959,14 @@ const file_innkeeper_hosting_v1_sites_proto_rawDesc = "" +
 	"\x12RemoveSiteResponse*;\n" +
 	"\bSiteKind\x12\x19\n" +
 	"\x15SITE_KIND_UNSPECIFIED\x10\x00\x12\x14\n" +
-	"\x10SITE_KIND_STATIC\x10\x01*?\n" +
+	"\x10SITE_KIND_STATIC\x10\x01*\x9e\x01\n" +
 	"\tSiteState\x12\x1a\n" +
 	"\x16SITE_STATE_UNSPECIFIED\x10\x00\x12\x16\n" +
-	"\x12SITE_STATE_WAITING\x10\x012\xd7\x04\n" +
+	"\x12SITE_STATE_WAITING\x10\x01\x12\x17\n" +
+	"\x13SITE_STATE_APPLYING\x10\x02\x12\x14\n" +
+	"\x10SITE_STATE_READY\x10\x03\x12\x17\n" +
+	"\x13SITE_STATE_DEGRADED\x10\x04\x12\x15\n" +
+	"\x11SITE_STATE_FAILED\x10\x052\xd7\x04\n" +
 	"\vSiteService\x12q\n" +
 	"\tListSites\x12&.innkeeper.hosting.v1.ListSitesRequest\x1a'.innkeeper.hosting.v1.ListSitesResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12s\n" +
 	"\n" +

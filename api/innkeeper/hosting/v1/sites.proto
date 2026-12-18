@@ -48,6 +48,14 @@ enum SiteState {
   SITE_STATE_UNSPECIFIED = 0;
   // Not on its server yet.
   SITE_STATE_WAITING = 1;
+  // Its server has not applied the latest change yet.
+  SITE_STATE_APPLYING = 2;
+  // Its server serves it as it is.
+  SITE_STATE_READY = 3;
+  // Its server applied it in part; the reason says what is missing.
+  SITE_STATE_DEGRADED = 4;
+  // Its server could not apply it; it tries again.
+  SITE_STATE_FAILED = 5;
 }
 
 // Domain is a host name of a site.
@@ -87,6 +95,10 @@ message Site {
   // public addresses in setup.
   repeated DnsRecord dns_records = 9;
   google.protobuf.Timestamp created_at = 10;
+  // A short code from the server, such as "EdgeNotRunning", when the state
+  // is degraded or failed, and its message.
+  string reason = 11;
+  string message = 12;
 }
 
 // ListSitesRequest says which sites to list.

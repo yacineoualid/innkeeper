@@ -169,6 +169,7 @@ message DesiredObject {
   oneof spec {
     AccountSpec account = 10;
     EdgeSpec edge = 11;
+    SiteSpec site = 12;
   }
 }
 
@@ -190,6 +191,30 @@ message EdgeSpec {
   // The contact email for the ACME certificate authority, from setup.
   // Empty: the edge gets no certificates.
   string acme_email = 1;
+}
+
+// SiteSpec is a site on the node (ADR-0020): its files in a hosting
+// account's home, served by the node's edge on its domains.
+message SiteSpec {
+  // The account's Linux user name and UID.
+  string account = 1;
+  uint32 uid = 2;
+  // The site's name, unique within the account.
+  string name = 3;
+  // "static": the edge serves the files.
+  string kind = 4;
+  // The document root, inside the account's home, such as
+  // /home/alice/sites/blog/public.
+  string document_root = 5;
+  repeated SiteDomain domains = 6;
+}
+
+// SiteDomain is a host name of a site.
+message SiteDomain {
+  string name = 1;
+  // For an alias that redirects, the domain it redirects to; empty for a
+  // domain that serves the site.
+  string redirect_to = 2;
 }
 
 // AccountLimits are the limits of an account's cgroup slice.
