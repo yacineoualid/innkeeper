@@ -7,7 +7,7 @@
 # DIST:
 #
 #   server.sh install DIST   preflight checks, install with test/server/setup.yaml,
-#                            check the services; prints the setup link on standard output
+#                            check the services and the firewall; prints the setup link
 #   server.sh upgrade DIST   run the installer again; check that everything still runs
 #   server.sh report         Markdown: the system, the services, their sandboxing, denials
 #   server.sh logs DIR       copy the logs into DIR
@@ -45,6 +45,20 @@ services() {
 	say "postgresql, innkeeper-core and innkeeperd run; the panel answers."
 }
 
+# firewall: where a firewall runs, the installer opened the agent's port.
+firewall() {
+	if systemctl is-active --quiet firewalld.service 2>/dev/null; then
+		firewall-cmd --list-ports | tr ' ' '\n' | grep -qx 8444/tcp ||
+			die "firewalld runs, but 8444/tcp is not open: $(firewall-cmd --list-ports)"
+		say "firewalld runs; 8444/tcp is open."
+	elif command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q '^Status: active'; then
+		ufw status | grep -qE '^8444/tcp +ALLOW' || die "ufw runs, but 8444/tcp is not allowed: $(ufw status)"
+		say "ufw runs; 8444/tcp is allowed."
+	else
+		say "No firewall runs, so there was none to open."
+	fi
+}
+
 cmd_install() {
 	local dist=$1 link
 	[[ -f $dist/SHA256SUMS ]] || die "$dist has no SHA256SUMS"
@@ -55,6 +69,7 @@ cmd_install() {
 	bash "$installer" --from "$dist" --config "$repo/test/server/setup.yaml" 2>&1 |
 		tee "$state/install.log" >&2
 	services
+	firewall
 	link=$(grep -oE 'https?://[^ ]+/setup#token=[A-Za-z0-9_-]+' "$state/install.log" | tail -n 1)
 	[[ -n $link ]] || die "the installer printed no setup link"
 	printf '%s\n' "$link"
@@ -67,6 +82,7 @@ cmd_upgrade() {
 	grep -q 'Setup is done' "$state/upgrade.log" || die "the installer did not see the finished setup"
 	grep -q 'already joined' "$state/upgrade.log" || die "the installer did not keep the agent's enrollment"
 	services
+	firewall
 }
 
 cmd_report() {
@@ -82,6 +98,13 @@ cmd_report() {
 		printf '| %s | %s | %s |\n' "$s" "$(systemctl is-active "$s.service" 2>/dev/null || true)" "${exposure:-n/a}"
 	done
 	printf '\n'
+	if systemctl is-active --quiet firewalld.service 2>/dev/null; then
+		printf -- '- Firewall: firewalld, open ports: %s\n' "$(firewall-cmd --list-ports)"
+	elif command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q '^Status: active'; then
+		printf -- '- Firewall: ufw, allowed: %s\n' "$(ufw status | awk '/ALLOW/ { print $1 }' | sort -u | tr '\n' ' ')"
+	else
+		printf -- '- Firewall: none running\n'
+	fi
 	if command -v getenforce >/dev/null 2>&1; then
 		local denials
 		denials=$(ausearch -m AVC,USER_AVC,SELINUX_ERR -ts boot -i 2>/dev/null | grep -c '^type=' || true)
