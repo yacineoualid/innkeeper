@@ -1,9 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { create } from "@bufbuild/protobuf";
-import { NodeFactsSchema, NodeRole, NodeSchema, NodeStatus } from "@innkeeper/api";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import {
+  EdgeCertificateSchema,
+  EdgeState,
+  NodeEdgeSchema,
+  NodeFactsSchema,
+  NodeRole,
+  NodeSchema,
+  NodeStatus,
+} from "@innkeeper/api";
 import { describe, expect, it } from "vitest";
 import {
+  certificateExpiry,
+  describeEdge,
+  describeEdgeState,
   describeStatus,
   describeSystem,
   formatBytes,
@@ -63,5 +75,29 @@ describe("nodes", () => {
 
   it("builds the join command", () => {
     expect(joinCommand("ikjoin_abc")).toBe("sudo innkeeperd join ikjoin_abc");
+  });
+
+  it("describes an edge", () => {
+    expect(describeEdgeState(EdgeState.DEGRADED)).toEqual({ label: "Degraded", tone: "warning" });
+    expect(describeEdgeState(99 as EdgeState).label).toBe("Unknown");
+    const cert = create(EdgeCertificateSchema, { host: "a.test" });
+    expect(describeEdge(create(NodeEdgeSchema, { hosts: 1, issuing: true }))).toBe(
+      "1 site · Gets certificates",
+    );
+    expect(
+      describeEdge(
+        create(NodeEdgeSchema, { hosts: 3, certificates: [cert, cert], certificatesTotal: 5 }),
+      ),
+    ).toBe("3 sites · Gets no certificates · The 2 certificates that expire first, of 5");
+  });
+
+  it("flags certificates that expire soon", () => {
+    const now = new Date("2026-12-18T12:00:00Z");
+    const until = (iso: string) =>
+      create(EdgeCertificateSchema, { notAfter: timestampFromDate(new Date(iso)) });
+    expect(certificateExpiry(until("2027-03-01T00:00:00Z"), now)).toBeUndefined();
+    expect(certificateExpiry(until("2026-12-25T00:00:00Z"), now)?.label).toBe("Expires soon");
+    expect(certificateExpiry(until("2026-12-01T00:00:00Z"), now)?.label).toBe("Expired");
+    expect(certificateExpiry(create(EdgeCertificateSchema, {}), now)).toBeUndefined();
   });
 });

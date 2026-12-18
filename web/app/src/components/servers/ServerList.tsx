@@ -11,6 +11,7 @@ import { formatTime } from "../../lib/format.ts";
 import { describeStatus, describeSystem, refreshInterval, roleName } from "../../lib/nodes.ts";
 import { StepUpCancelled } from "../../lib/stepup.ts";
 import { useStepUp } from "../StepUp.tsx";
+import { EdgeSummary } from "./EdgeSummary.tsx";
 
 /** The installation's servers, with removal for managers. */
 export function ServerList({ canManage }: { canManage: boolean }) {
@@ -132,6 +133,7 @@ function ServerItem({
           </ul>
         </Notice>
       )}
+      {node.edge && !removed && <EdgeSummary edge={node.edge} server={node.name} />}
       {confirming && (
         <p className="text-sm text-fg-muted">
           The server will no longer be able to connect. Nothing on it is changed. To use it again,
