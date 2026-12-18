@@ -34,6 +34,8 @@ const (
 	SiteServiceAddDomainProcedure = "/innkeeper.hosting.v1.SiteService/AddDomain"
 	// SiteServiceRemoveDomainProcedure is the procedure name of the SiteService's RemoveDomain RPC.
 	SiteServiceRemoveDomainProcedure = "/innkeeper.hosting.v1.SiteService/RemoveDomain"
+	// SiteServiceCheckDomainsProcedure is the procedure name of the SiteService's CheckDomains RPC.
+	SiteServiceCheckDomainsProcedure = "/innkeeper.hosting.v1.SiteService/CheckDomains"
 	// SiteServiceRemoveSiteProcedure is the procedure name of the SiteService's RemoveSite RPC.
 	SiteServiceRemoveSiteProcedure = "/innkeeper.hosting.v1.SiteService/RemoveSite"
 )
@@ -68,6 +70,14 @@ var (
 			Procedure:  SiteServiceRemoveDomainProcedure,
 		}
 	})
+	siteServiceCheckDomainsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_hosting_v1_sites_proto.Services().ByName("SiteService").Methods().ByName("CheckDomains"),
+			Procedure:        SiteServiceCheckDomainsProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
 	siteServiceRemoveSiteSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -89,6 +99,9 @@ type SiteServiceClient interface {
 	// RemoveDomain takes a domain off a site, with the www. alias that
 	// redirects to it.
 	RemoveDomain(context.Context, *v1.RemoveDomainRequest) (*v1.RemoveDomainResponse, error)
+	// CheckDomains looks up where a site's domains point: whether their A
+	// and AAAA records lead to the server's public addresses.
+	CheckDomains(context.Context, *v1.CheckDomainsRequest) (*v1.CheckDomainsResponse, error)
 	// RemoveSite removes a site and frees its domains. Its files stay in the
 	// project's home.
 	RemoveSite(context.Context, *v1.RemoveSiteRequest) (*v1.RemoveSiteResponse, error)
@@ -112,6 +125,9 @@ type SiteServiceHandler interface {
 	// RemoveDomain takes a domain off a site, with the www. alias that
 	// redirects to it.
 	RemoveDomain(context.Context, *v1.RemoveDomainRequest) (*v1.RemoveDomainResponse, error)
+	// CheckDomains looks up where a site's domains point: whether their A
+	// and AAAA records lead to the server's public addresses.
+	CheckDomains(context.Context, *v1.CheckDomainsRequest) (*v1.CheckDomainsResponse, error)
 	// RemoveSite removes a site and frees its domains. Its files stay in the
 	// project's home.
 	RemoveSite(context.Context, *v1.RemoveSiteRequest) (*v1.RemoveSiteResponse, error)
@@ -126,6 +142,7 @@ func RegisterSiteServiceHandler(server *connect.Server, svc SiteServiceHandler) 
 		connect.Method{Spec: siteServiceCreateSiteSpec(), Handler: adapter.createSite},
 		connect.Method{Spec: siteServiceAddDomainSpec(), Handler: adapter.addDomain},
 		connect.Method{Spec: siteServiceRemoveDomainSpec(), Handler: adapter.removeDomain},
+		connect.Method{Spec: siteServiceCheckDomainsSpec(), Handler: adapter.checkDomains},
 		connect.Method{Spec: siteServiceRemoveSiteSpec(), Handler: adapter.removeSite},
 	)
 }
@@ -147,6 +164,10 @@ func (UnimplementedSiteServiceHandler) AddDomain(context.Context, *v1.AddDomainR
 
 func (UnimplementedSiteServiceHandler) RemoveDomain(context.Context, *v1.RemoveDomainRequest) (*v1.RemoveDomainResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.SiteService.RemoveDomain is not implemented")
+}
+
+func (UnimplementedSiteServiceHandler) CheckDomains(context.Context, *v1.CheckDomainsRequest) (*v1.CheckDomainsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.SiteService.CheckDomains is not implemented")
 }
 
 func (UnimplementedSiteServiceHandler) RemoveSite(context.Context, *v1.RemoveSiteRequest) (*v1.RemoveSiteResponse, error) {
@@ -184,6 +205,14 @@ func (c *siteServiceClient) AddDomain(ctx context.Context, req *v1.AddDomainRequ
 func (c *siteServiceClient) RemoveDomain(ctx context.Context, req *v1.RemoveDomainRequest) (*v1.RemoveDomainResponse, error) {
 	var res v1.RemoveDomainResponse
 	if err := c.client.CallUnary(ctx, siteServiceRemoveDomainSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *siteServiceClient) CheckDomains(ctx context.Context, req *v1.CheckDomainsRequest) (*v1.CheckDomainsResponse, error) {
+	var res v1.CheckDomainsResponse
+	if err := c.client.CallUnary(ctx, siteServiceCheckDomainsSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -241,6 +270,18 @@ func (h siteServiceHandler) removeDomain(ctx context.Context, _ connect.Spec, st
 		return err
 	}
 	res, err := h.svc.RemoveDomain(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h siteServiceHandler) checkDomains(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.CheckDomainsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CheckDomains(ctx, &req)
 	if err != nil {
 		return err
 	}

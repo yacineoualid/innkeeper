@@ -146,9 +146,14 @@ type Domain struct {
 	// files.
 	Primary bool `protobuf:"varint,2,opt,name=primary,proto3" json:"primary,omitempty"`
 	// For an alias that redirects, such as www., the domain it redirects to.
-	RedirectTo    string `protobuf:"bytes,3,opt,name=redirect_to,json=redirectTo,proto3" json:"redirect_to,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	RedirectTo string `protobuf:"bytes,3,opt,name=redirect_to,json=redirectTo,proto3" json:"redirect_to,omitempty"`
+	// The certificate the server's edge holds for it, as the edge last
+	// reported; unset if it has none yet (it gets one at the first visit over
+	// HTTPS once the domain points at the server).
+	CertificateNotAfter *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=certificate_not_after,json=certificateNotAfter,proto3" json:"certificate_not_after,omitempty"`
+	CertificateIssuer   string                 `protobuf:"bytes,5,opt,name=certificate_issuer,json=certificateIssuer,proto3" json:"certificate_issuer,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *Domain) Reset() {
@@ -202,6 +207,92 @@ func (x *Domain) GetRedirectTo() string {
 	return ""
 }
 
+func (x *Domain) GetCertificateNotAfter() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CertificateNotAfter
+	}
+	return nil
+}
+
+func (x *Domain) GetCertificateIssuer() string {
+	if x != nil {
+		return x.CertificateIssuer
+	}
+	return ""
+}
+
+// DomainCheck is where a domain points.
+type DomainCheck struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// Its A and AAAA records lead to the server's public addresses.
+	PointsHere bool `protobuf:"varint,2,opt,name=points_here,json=pointsHere,proto3" json:"points_here,omitempty"`
+	// The addresses it resolves to.
+	Addresses []string `protobuf:"bytes,3,rep,name=addresses,proto3" json:"addresses,omitempty"`
+	// Why it could not be looked up, if it could not.
+	Problem       string `protobuf:"bytes,4,opt,name=problem,proto3" json:"problem,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DomainCheck) Reset() {
+	*x = DomainCheck{}
+	mi := &file_innkeeper_hosting_v1_sites_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DomainCheck) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DomainCheck) ProtoMessage() {}
+
+func (x *DomainCheck) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_hosting_v1_sites_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DomainCheck.ProtoReflect.Descriptor instead.
+func (*DomainCheck) Descriptor() ([]byte, []int) {
+	return file_innkeeper_hosting_v1_sites_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *DomainCheck) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *DomainCheck) GetPointsHere() bool {
+	if x != nil {
+		return x.PointsHere
+	}
+	return false
+}
+
+func (x *DomainCheck) GetAddresses() []string {
+	if x != nil {
+		return x.Addresses
+	}
+	return nil
+}
+
+func (x *DomainCheck) GetProblem() string {
+	if x != nil {
+		return x.Problem
+	}
+	return ""
+}
+
 // DnsRecord is a record to add at the domain's DNS provider.
 type DnsRecord struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -215,7 +306,7 @@ type DnsRecord struct {
 
 func (x *DnsRecord) Reset() {
 	*x = DnsRecord{}
-	mi := &file_innkeeper_hosting_v1_sites_proto_msgTypes[1]
+	mi := &file_innkeeper_hosting_v1_sites_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -227,7 +318,7 @@ func (x *DnsRecord) String() string {
 func (*DnsRecord) ProtoMessage() {}
 
 func (x *DnsRecord) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_sites_proto_msgTypes[1]
+	mi := &file_innkeeper_hosting_v1_sites_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -240,7 +331,7 @@ func (x *DnsRecord) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DnsRecord.ProtoReflect.Descriptor instead.
 func (*DnsRecord) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_sites_proto_rawDescGZIP(), []int{1}
+	return file_innkeeper_hosting_v1_sites_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *DnsRecord) GetName() string {
@@ -285,15 +376,19 @@ type Site struct {
 	CreatedAt  *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	// A short code from the server, such as "EdgeNotRunning", when the state
 	// is degraded or failed, and its message.
-	Reason        string `protobuf:"bytes,11,opt,name=reason,proto3" json:"reason,omitempty"`
-	Message       string `protobuf:"bytes,12,opt,name=message,proto3" json:"message,omitempty"`
+	Reason  string `protobuf:"bytes,11,opt,name=reason,proto3" json:"reason,omitempty"`
+	Message string `protobuf:"bytes,12,opt,name=message,proto3" json:"message,omitempty"`
+	// A name that serves the site before its domains point at the server,
+	// such as blog-alice.203-0-113-10.sslip.io; empty without a public IPv4
+	// address in setup (ADR-0020, Q2).
+	PreviewDomain string `protobuf:"bytes,13,opt,name=preview_domain,json=previewDomain,proto3" json:"preview_domain,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Site) Reset() {
 	*x = Site{}
-	mi := &file_innkeeper_hosting_v1_sites_proto_msgTypes[2]
+	mi := &file_innkeeper_hosting_v1_sites_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -305,7 +400,7 @@ func (x *Site) String() string {
 func (*Site) ProtoMessage() {}
 
 func (x *Site) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_sites_proto_msgTypes[2]
+	mi := &file_innkeeper_hosting_v1_sites_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -318,7 +413,7 @@ func (x *Site) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Site.ProtoReflect.Descriptor instead.
 func (*Site) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_sites_proto_rawDescGZIP(), []int{2}
+	return file_innkeeper_hosting_v1_sites_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *Site) GetId() string {
@@ -405,6 +500,13 @@ func (x *Site) GetMessage() string {
 	return ""
 }
 
+func (x *Site) GetPreviewDomain() string {
+	if x != nil {
+		return x.PreviewDomain
+	}
+	return ""
+}
+
 // ListSitesRequest says which sites to list.
 type ListSitesRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -416,7 +518,7 @@ type ListSitesRequest struct {
 
 func (x *ListSitesRequest) Reset() {
 	*x = ListSitesRequest{}
-	mi := &file_innkeeper_hosting_v1_sites_proto_msgTypes[3]
+	mi := &file_innkeeper_hosting_v1_sites_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -428,7 +530,7 @@ func (x *ListSitesRequest) String() string {
 func (*ListSitesRequest) ProtoMessage() {}
 
 func (x *ListSitesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_sites_proto_msgTypes[3]
+	mi := &file_innkeeper_hosting_v1_sites_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -441,7 +543,7 @@ func (x *ListSitesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSitesRequest.ProtoReflect.Descriptor instead.
 func (*ListSitesRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_sites_proto_rawDescGZIP(), []int{3}
+	return file_innkeeper_hosting_v1_sites_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ListSitesRequest) GetProjectId() string {
@@ -461,7 +563,7 @@ type ListSitesResponse struct {
 
 func (x *ListSitesResponse) Reset() {
 	*x = ListSitesResponse{}
-	mi := &file_innkeeper_hosting_v1_sites_proto_msgTypes[4]
+	mi := &file_innkeeper_hosting_v1_sites_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -473,7 +575,7 @@ func (x *ListSitesResponse) String() string {
 func (*ListSitesResponse) ProtoMessage() {}
 
 func (x *ListSitesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_sites_proto_msgTypes[4]
+	mi := &file_innkeeper_hosting_v1_sites_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -486,7 +588,7 @@ func (x *ListSitesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSitesResponse.ProtoReflect.Descriptor instead.
 func (*ListSitesResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_sites_proto_rawDescGZIP(), []int{4}
+	return file_innkeeper_hosting_v1_sites_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ListSitesResponse) GetSites() []*Site {
@@ -511,7 +613,7 @@ type CreateSiteRequest struct {
 
 func (x *CreateSiteRequest) Reset() {
 	*x = CreateSiteRequest{}
-	mi := &file_innkeeper_hosting_v1_sites_proto_msgTypes[5]
+	mi := &file_innkeeper_hosting_v1_sites_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -523,7 +625,7 @@ func (x *CreateSiteRequest) String() string {
 func (*CreateSiteRequest) ProtoMessage() {}
 
 func (x *CreateSiteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_sites_proto_msgTypes[5]
+	mi := &file_innkeeper_hosting_v1_sites_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -536,7 +638,7 @@ func (x *CreateSiteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateSiteRequest.ProtoReflect.Descriptor instead.
 func (*CreateSiteRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_sites_proto_rawDescGZIP(), []int{5}
+	return file_innkeeper_hosting_v1_sites_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *CreateSiteRequest) GetProjectId() string {
@@ -577,7 +679,7 @@ type CreateSiteResponse struct {
 
 func (x *CreateSiteResponse) Reset() {
 	*x = CreateSiteResponse{}
-	mi := &file_innkeeper_hosting_v1_sites_proto_msgTypes[6]
+	mi := &file_innkeeper_hosting_v1_sites_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -589,7 +691,7 @@ func (x *CreateSiteResponse) String() string {
 func (*CreateSiteResponse) ProtoMessage() {}
 
 func (x *CreateSiteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_sites_proto_msgTypes[6]
+	mi := &file_innkeeper_hosting_v1_sites_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -602,7 +704,7 @@ func (x *CreateSiteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateSiteResponse.ProtoReflect.Descriptor instead.
 func (*CreateSiteResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_sites_proto_rawDescGZIP(), []int{6}
+	return file_innkeeper_hosting_v1_sites_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *CreateSiteResponse) GetSite() *Site {
@@ -625,7 +727,7 @@ type AddDomainRequest struct {
 
 func (x *AddDomainRequest) Reset() {
 	*x = AddDomainRequest{}
-	mi := &file_innkeeper_hosting_v1_sites_proto_msgTypes[7]
+	mi := &file_innkeeper_hosting_v1_sites_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -637,7 +739,7 @@ func (x *AddDomainRequest) String() string {
 func (*AddDomainRequest) ProtoMessage() {}
 
 func (x *AddDomainRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_sites_proto_msgTypes[7]
+	mi := &file_innkeeper_hosting_v1_sites_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -650,7 +752,7 @@ func (x *AddDomainRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddDomainRequest.ProtoReflect.Descriptor instead.
 func (*AddDomainRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_sites_proto_rawDescGZIP(), []int{7}
+	return file_innkeeper_hosting_v1_sites_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *AddDomainRequest) GetSiteId() string {
@@ -684,7 +786,7 @@ type AddDomainResponse struct {
 
 func (x *AddDomainResponse) Reset() {
 	*x = AddDomainResponse{}
-	mi := &file_innkeeper_hosting_v1_sites_proto_msgTypes[8]
+	mi := &file_innkeeper_hosting_v1_sites_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -696,7 +798,7 @@ func (x *AddDomainResponse) String() string {
 func (*AddDomainResponse) ProtoMessage() {}
 
 func (x *AddDomainResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_sites_proto_msgTypes[8]
+	mi := &file_innkeeper_hosting_v1_sites_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -709,7 +811,7 @@ func (x *AddDomainResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddDomainResponse.ProtoReflect.Descriptor instead.
 func (*AddDomainResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_sites_proto_rawDescGZIP(), []int{8}
+	return file_innkeeper_hosting_v1_sites_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *AddDomainResponse) GetSite() *Site {
@@ -730,7 +832,7 @@ type RemoveDomainRequest struct {
 
 func (x *RemoveDomainRequest) Reset() {
 	*x = RemoveDomainRequest{}
-	mi := &file_innkeeper_hosting_v1_sites_proto_msgTypes[9]
+	mi := &file_innkeeper_hosting_v1_sites_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -742,7 +844,7 @@ func (x *RemoveDomainRequest) String() string {
 func (*RemoveDomainRequest) ProtoMessage() {}
 
 func (x *RemoveDomainRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_sites_proto_msgTypes[9]
+	mi := &file_innkeeper_hosting_v1_sites_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -755,7 +857,7 @@ func (x *RemoveDomainRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveDomainRequest.ProtoReflect.Descriptor instead.
 func (*RemoveDomainRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_sites_proto_rawDescGZIP(), []int{9}
+	return file_innkeeper_hosting_v1_sites_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *RemoveDomainRequest) GetSiteId() string {
@@ -782,7 +884,7 @@ type RemoveDomainResponse struct {
 
 func (x *RemoveDomainResponse) Reset() {
 	*x = RemoveDomainResponse{}
-	mi := &file_innkeeper_hosting_v1_sites_proto_msgTypes[10]
+	mi := &file_innkeeper_hosting_v1_sites_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -794,7 +896,7 @@ func (x *RemoveDomainResponse) String() string {
 func (*RemoveDomainResponse) ProtoMessage() {}
 
 func (x *RemoveDomainResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_sites_proto_msgTypes[10]
+	mi := &file_innkeeper_hosting_v1_sites_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -807,12 +909,102 @@ func (x *RemoveDomainResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveDomainResponse.ProtoReflect.Descriptor instead.
 func (*RemoveDomainResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_sites_proto_rawDescGZIP(), []int{10}
+	return file_innkeeper_hosting_v1_sites_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *RemoveDomainResponse) GetSite() *Site {
 	if x != nil {
 		return x.Site
+	}
+	return nil
+}
+
+// CheckDomainsRequest names the site.
+type CheckDomainsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SiteId        string                 `protobuf:"bytes,1,opt,name=site_id,json=siteId,proto3" json:"site_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CheckDomainsRequest) Reset() {
+	*x = CheckDomainsRequest{}
+	mi := &file_innkeeper_hosting_v1_sites_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CheckDomainsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CheckDomainsRequest) ProtoMessage() {}
+
+func (x *CheckDomainsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_hosting_v1_sites_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CheckDomainsRequest.ProtoReflect.Descriptor instead.
+func (*CheckDomainsRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_hosting_v1_sites_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *CheckDomainsRequest) GetSiteId() string {
+	if x != nil {
+		return x.SiteId
+	}
+	return ""
+}
+
+// CheckDomainsResponse holds a check per domain.
+type CheckDomainsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Checks        []*DomainCheck         `protobuf:"bytes,1,rep,name=checks,proto3" json:"checks,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CheckDomainsResponse) Reset() {
+	*x = CheckDomainsResponse{}
+	mi := &file_innkeeper_hosting_v1_sites_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CheckDomainsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CheckDomainsResponse) ProtoMessage() {}
+
+func (x *CheckDomainsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_hosting_v1_sites_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CheckDomainsResponse.ProtoReflect.Descriptor instead.
+func (*CheckDomainsResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_hosting_v1_sites_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *CheckDomainsResponse) GetChecks() []*DomainCheck {
+	if x != nil {
+		return x.Checks
 	}
 	return nil
 }
@@ -827,7 +1019,7 @@ type RemoveSiteRequest struct {
 
 func (x *RemoveSiteRequest) Reset() {
 	*x = RemoveSiteRequest{}
-	mi := &file_innkeeper_hosting_v1_sites_proto_msgTypes[11]
+	mi := &file_innkeeper_hosting_v1_sites_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -839,7 +1031,7 @@ func (x *RemoveSiteRequest) String() string {
 func (*RemoveSiteRequest) ProtoMessage() {}
 
 func (x *RemoveSiteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_sites_proto_msgTypes[11]
+	mi := &file_innkeeper_hosting_v1_sites_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -852,7 +1044,7 @@ func (x *RemoveSiteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveSiteRequest.ProtoReflect.Descriptor instead.
 func (*RemoveSiteRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_sites_proto_rawDescGZIP(), []int{11}
+	return file_innkeeper_hosting_v1_sites_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *RemoveSiteRequest) GetId() string {
@@ -871,7 +1063,7 @@ type RemoveSiteResponse struct {
 
 func (x *RemoveSiteResponse) Reset() {
 	*x = RemoveSiteResponse{}
-	mi := &file_innkeeper_hosting_v1_sites_proto_msgTypes[12]
+	mi := &file_innkeeper_hosting_v1_sites_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -883,7 +1075,7 @@ func (x *RemoveSiteResponse) String() string {
 func (*RemoveSiteResponse) ProtoMessage() {}
 
 func (x *RemoveSiteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_sites_proto_msgTypes[12]
+	mi := &file_innkeeper_hosting_v1_sites_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -896,23 +1088,31 @@ func (x *RemoveSiteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveSiteResponse.ProtoReflect.Descriptor instead.
 func (*RemoveSiteResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_sites_proto_rawDescGZIP(), []int{12}
+	return file_innkeeper_hosting_v1_sites_proto_rawDescGZIP(), []int{15}
 }
 
 var File_innkeeper_hosting_v1_sites_proto protoreflect.FileDescriptor
 
 const file_innkeeper_hosting_v1_sites_proto_rawDesc = "" +
 	"\n" +
-	" innkeeper/hosting/v1/sites.proto\x12\x14innkeeper.hosting.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\"W\n" +
+	" innkeeper/hosting/v1/sites.proto\x12\x14innkeeper.hosting.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\"\xd6\x01\n" +
 	"\x06Domain\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
 	"\aprimary\x18\x02 \x01(\bR\aprimary\x12\x1f\n" +
 	"\vredirect_to\x18\x03 \x01(\tR\n" +
-	"redirectTo\"I\n" +
+	"redirectTo\x12N\n" +
+	"\x15certificate_not_after\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x13certificateNotAfter\x12-\n" +
+	"\x12certificate_issuer\x18\x05 \x01(\tR\x11certificateIssuer\"z\n" +
+	"\vDomainCheck\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1f\n" +
+	"\vpoints_here\x18\x02 \x01(\bR\n" +
+	"pointsHere\x12\x1c\n" +
+	"\taddresses\x18\x03 \x03(\tR\taddresses\x12\x18\n" +
+	"\aproblem\x18\x04 \x01(\tR\aproblem\"I\n" +
 	"\tDnsRecord\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04type\x18\x02 \x01(\tR\x04type\x12\x14\n" +
-	"\x05value\x18\x03 \x01(\tR\x05value\"\xe3\x03\n" +
+	"\x05value\x18\x03 \x01(\tR\x05value\"\x8a\x04\n" +
 	"\x04Site\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -929,7 +1129,8 @@ const file_innkeeper_hosting_v1_sites_proto_rawDesc = "" +
 	"created_at\x18\n" +
 	" \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x16\n" +
 	"\x06reason\x18\v \x01(\tR\x06reason\x12\x18\n" +
-	"\amessage\x18\f \x01(\tR\amessage\"1\n" +
+	"\amessage\x18\f \x01(\tR\amessage\x12%\n" +
+	"\x0epreview_domain\x18\r \x01(\tR\rpreviewDomain\"1\n" +
 	"\x10ListSitesRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\"E\n" +
@@ -953,7 +1154,11 @@ const file_innkeeper_hosting_v1_sites_proto_rawDesc = "" +
 	"\asite_id\x18\x01 \x01(\tR\x06siteId\x12\x16\n" +
 	"\x06domain\x18\x02 \x01(\tR\x06domain\"F\n" +
 	"\x14RemoveDomainResponse\x12.\n" +
-	"\x04site\x18\x01 \x01(\v2\x1a.innkeeper.hosting.v1.SiteR\x04site\"#\n" +
+	"\x04site\x18\x01 \x01(\v2\x1a.innkeeper.hosting.v1.SiteR\x04site\".\n" +
+	"\x13CheckDomainsRequest\x12\x17\n" +
+	"\asite_id\x18\x01 \x01(\tR\x06siteId\"Q\n" +
+	"\x14CheckDomainsResponse\x129\n" +
+	"\x06checks\x18\x01 \x03(\v2!.innkeeper.hosting.v1.DomainCheckR\x06checks\"#\n" +
 	"\x11RemoveSiteRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x14\n" +
 	"\x12RemoveSiteResponse*;\n" +
@@ -966,13 +1171,14 @@ const file_innkeeper_hosting_v1_sites_proto_rawDesc = "" +
 	"\x13SITE_STATE_APPLYING\x10\x02\x12\x14\n" +
 	"\x10SITE_STATE_READY\x10\x03\x12\x17\n" +
 	"\x13SITE_STATE_DEGRADED\x10\x04\x12\x15\n" +
-	"\x11SITE_STATE_FAILED\x10\x052\xd7\x04\n" +
+	"\x11SITE_STATE_FAILED\x10\x052\xd3\x05\n" +
 	"\vSiteService\x12q\n" +
 	"\tListSites\x12&.innkeeper.hosting.v1.ListSitesRequest\x1a'.innkeeper.hosting.v1.ListSitesResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12s\n" +
 	"\n" +
 	"CreateSite\x12'.innkeeper.hosting.v1.CreateSiteRequest\x1a(.innkeeper.hosting.v1.CreateSiteResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12p\n" +
 	"\tAddDomain\x12&.innkeeper.hosting.v1.AddDomainRequest\x1a'.innkeeper.hosting.v1.AddDomainResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12y\n" +
-	"\fRemoveDomain\x12).innkeeper.hosting.v1.RemoveDomainRequest\x1a*.innkeeper.hosting.v1.RemoveDomainResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12s\n" +
+	"\fRemoveDomain\x12).innkeeper.hosting.v1.RemoveDomainRequest\x1a*.innkeeper.hosting.v1.RemoveDomainResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12z\n" +
+	"\fCheckDomains\x12).innkeeper.hosting.v1.CheckDomainsRequest\x1a*.innkeeper.hosting.v1.CheckDomainsResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12s\n" +
 	"\n" +
 	"RemoveSite\x12'.innkeeper.hosting.v1.RemoveSiteRequest\x1a(.innkeeper.hosting.v1.RemoveSiteResponse\"\x12\xd2\xf3\x18\x0ehosting.manageB\xe1\x01\n" +
 	"\x18com.innkeeper.hosting.v1B\n" +
@@ -991,50 +1197,57 @@ func file_innkeeper_hosting_v1_sites_proto_rawDescGZIP() []byte {
 }
 
 var file_innkeeper_hosting_v1_sites_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_innkeeper_hosting_v1_sites_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
+var file_innkeeper_hosting_v1_sites_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
 var file_innkeeper_hosting_v1_sites_proto_goTypes = []any{
 	(SiteKind)(0),                 // 0: innkeeper.hosting.v1.SiteKind
 	(SiteState)(0),                // 1: innkeeper.hosting.v1.SiteState
 	(*Domain)(nil),                // 2: innkeeper.hosting.v1.Domain
-	(*DnsRecord)(nil),             // 3: innkeeper.hosting.v1.DnsRecord
-	(*Site)(nil),                  // 4: innkeeper.hosting.v1.Site
-	(*ListSitesRequest)(nil),      // 5: innkeeper.hosting.v1.ListSitesRequest
-	(*ListSitesResponse)(nil),     // 6: innkeeper.hosting.v1.ListSitesResponse
-	(*CreateSiteRequest)(nil),     // 7: innkeeper.hosting.v1.CreateSiteRequest
-	(*CreateSiteResponse)(nil),    // 8: innkeeper.hosting.v1.CreateSiteResponse
-	(*AddDomainRequest)(nil),      // 9: innkeeper.hosting.v1.AddDomainRequest
-	(*AddDomainResponse)(nil),     // 10: innkeeper.hosting.v1.AddDomainResponse
-	(*RemoveDomainRequest)(nil),   // 11: innkeeper.hosting.v1.RemoveDomainRequest
-	(*RemoveDomainResponse)(nil),  // 12: innkeeper.hosting.v1.RemoveDomainResponse
-	(*RemoveSiteRequest)(nil),     // 13: innkeeper.hosting.v1.RemoveSiteRequest
-	(*RemoveSiteResponse)(nil),    // 14: innkeeper.hosting.v1.RemoveSiteResponse
-	(*timestamppb.Timestamp)(nil), // 15: google.protobuf.Timestamp
+	(*DomainCheck)(nil),           // 3: innkeeper.hosting.v1.DomainCheck
+	(*DnsRecord)(nil),             // 4: innkeeper.hosting.v1.DnsRecord
+	(*Site)(nil),                  // 5: innkeeper.hosting.v1.Site
+	(*ListSitesRequest)(nil),      // 6: innkeeper.hosting.v1.ListSitesRequest
+	(*ListSitesResponse)(nil),     // 7: innkeeper.hosting.v1.ListSitesResponse
+	(*CreateSiteRequest)(nil),     // 8: innkeeper.hosting.v1.CreateSiteRequest
+	(*CreateSiteResponse)(nil),    // 9: innkeeper.hosting.v1.CreateSiteResponse
+	(*AddDomainRequest)(nil),      // 10: innkeeper.hosting.v1.AddDomainRequest
+	(*AddDomainResponse)(nil),     // 11: innkeeper.hosting.v1.AddDomainResponse
+	(*RemoveDomainRequest)(nil),   // 12: innkeeper.hosting.v1.RemoveDomainRequest
+	(*RemoveDomainResponse)(nil),  // 13: innkeeper.hosting.v1.RemoveDomainResponse
+	(*CheckDomainsRequest)(nil),   // 14: innkeeper.hosting.v1.CheckDomainsRequest
+	(*CheckDomainsResponse)(nil),  // 15: innkeeper.hosting.v1.CheckDomainsResponse
+	(*RemoveSiteRequest)(nil),     // 16: innkeeper.hosting.v1.RemoveSiteRequest
+	(*RemoveSiteResponse)(nil),    // 17: innkeeper.hosting.v1.RemoveSiteResponse
+	(*timestamppb.Timestamp)(nil), // 18: google.protobuf.Timestamp
 }
 var file_innkeeper_hosting_v1_sites_proto_depIdxs = []int32{
-	0,  // 0: innkeeper.hosting.v1.Site.kind:type_name -> innkeeper.hosting.v1.SiteKind
-	2,  // 1: innkeeper.hosting.v1.Site.domains:type_name -> innkeeper.hosting.v1.Domain
-	1,  // 2: innkeeper.hosting.v1.Site.state:type_name -> innkeeper.hosting.v1.SiteState
-	3,  // 3: innkeeper.hosting.v1.Site.dns_records:type_name -> innkeeper.hosting.v1.DnsRecord
-	15, // 4: innkeeper.hosting.v1.Site.created_at:type_name -> google.protobuf.Timestamp
-	4,  // 5: innkeeper.hosting.v1.ListSitesResponse.sites:type_name -> innkeeper.hosting.v1.Site
-	4,  // 6: innkeeper.hosting.v1.CreateSiteResponse.site:type_name -> innkeeper.hosting.v1.Site
-	4,  // 7: innkeeper.hosting.v1.AddDomainResponse.site:type_name -> innkeeper.hosting.v1.Site
-	4,  // 8: innkeeper.hosting.v1.RemoveDomainResponse.site:type_name -> innkeeper.hosting.v1.Site
-	5,  // 9: innkeeper.hosting.v1.SiteService.ListSites:input_type -> innkeeper.hosting.v1.ListSitesRequest
-	7,  // 10: innkeeper.hosting.v1.SiteService.CreateSite:input_type -> innkeeper.hosting.v1.CreateSiteRequest
-	9,  // 11: innkeeper.hosting.v1.SiteService.AddDomain:input_type -> innkeeper.hosting.v1.AddDomainRequest
-	11, // 12: innkeeper.hosting.v1.SiteService.RemoveDomain:input_type -> innkeeper.hosting.v1.RemoveDomainRequest
-	13, // 13: innkeeper.hosting.v1.SiteService.RemoveSite:input_type -> innkeeper.hosting.v1.RemoveSiteRequest
-	6,  // 14: innkeeper.hosting.v1.SiteService.ListSites:output_type -> innkeeper.hosting.v1.ListSitesResponse
-	8,  // 15: innkeeper.hosting.v1.SiteService.CreateSite:output_type -> innkeeper.hosting.v1.CreateSiteResponse
-	10, // 16: innkeeper.hosting.v1.SiteService.AddDomain:output_type -> innkeeper.hosting.v1.AddDomainResponse
-	12, // 17: innkeeper.hosting.v1.SiteService.RemoveDomain:output_type -> innkeeper.hosting.v1.RemoveDomainResponse
-	14, // 18: innkeeper.hosting.v1.SiteService.RemoveSite:output_type -> innkeeper.hosting.v1.RemoveSiteResponse
-	14, // [14:19] is the sub-list for method output_type
-	9,  // [9:14] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	18, // 0: innkeeper.hosting.v1.Domain.certificate_not_after:type_name -> google.protobuf.Timestamp
+	0,  // 1: innkeeper.hosting.v1.Site.kind:type_name -> innkeeper.hosting.v1.SiteKind
+	2,  // 2: innkeeper.hosting.v1.Site.domains:type_name -> innkeeper.hosting.v1.Domain
+	1,  // 3: innkeeper.hosting.v1.Site.state:type_name -> innkeeper.hosting.v1.SiteState
+	4,  // 4: innkeeper.hosting.v1.Site.dns_records:type_name -> innkeeper.hosting.v1.DnsRecord
+	18, // 5: innkeeper.hosting.v1.Site.created_at:type_name -> google.protobuf.Timestamp
+	5,  // 6: innkeeper.hosting.v1.ListSitesResponse.sites:type_name -> innkeeper.hosting.v1.Site
+	5,  // 7: innkeeper.hosting.v1.CreateSiteResponse.site:type_name -> innkeeper.hosting.v1.Site
+	5,  // 8: innkeeper.hosting.v1.AddDomainResponse.site:type_name -> innkeeper.hosting.v1.Site
+	5,  // 9: innkeeper.hosting.v1.RemoveDomainResponse.site:type_name -> innkeeper.hosting.v1.Site
+	3,  // 10: innkeeper.hosting.v1.CheckDomainsResponse.checks:type_name -> innkeeper.hosting.v1.DomainCheck
+	6,  // 11: innkeeper.hosting.v1.SiteService.ListSites:input_type -> innkeeper.hosting.v1.ListSitesRequest
+	8,  // 12: innkeeper.hosting.v1.SiteService.CreateSite:input_type -> innkeeper.hosting.v1.CreateSiteRequest
+	10, // 13: innkeeper.hosting.v1.SiteService.AddDomain:input_type -> innkeeper.hosting.v1.AddDomainRequest
+	12, // 14: innkeeper.hosting.v1.SiteService.RemoveDomain:input_type -> innkeeper.hosting.v1.RemoveDomainRequest
+	14, // 15: innkeeper.hosting.v1.SiteService.CheckDomains:input_type -> innkeeper.hosting.v1.CheckDomainsRequest
+	16, // 16: innkeeper.hosting.v1.SiteService.RemoveSite:input_type -> innkeeper.hosting.v1.RemoveSiteRequest
+	7,  // 17: innkeeper.hosting.v1.SiteService.ListSites:output_type -> innkeeper.hosting.v1.ListSitesResponse
+	9,  // 18: innkeeper.hosting.v1.SiteService.CreateSite:output_type -> innkeeper.hosting.v1.CreateSiteResponse
+	11, // 19: innkeeper.hosting.v1.SiteService.AddDomain:output_type -> innkeeper.hosting.v1.AddDomainResponse
+	13, // 20: innkeeper.hosting.v1.SiteService.RemoveDomain:output_type -> innkeeper.hosting.v1.RemoveDomainResponse
+	15, // 21: innkeeper.hosting.v1.SiteService.CheckDomains:output_type -> innkeeper.hosting.v1.CheckDomainsResponse
+	17, // 22: innkeeper.hosting.v1.SiteService.RemoveSite:output_type -> innkeeper.hosting.v1.RemoveSiteResponse
+	17, // [17:23] is the sub-list for method output_type
+	11, // [11:17] is the sub-list for method input_type
+	11, // [11:11] is the sub-list for extension type_name
+	11, // [11:11] is the sub-list for extension extendee
+	0,  // [0:11] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_hosting_v1_sites_proto_init() }
@@ -1048,7 +1261,7 @@ func file_innkeeper_hosting_v1_sites_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_hosting_v1_sites_proto_rawDesc), len(file_innkeeper_hosting_v1_sites_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   13,
+			NumMessages:   16,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
