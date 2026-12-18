@@ -86,7 +86,7 @@ Each project's page shows its state, its server, its user and home directory, an
 
 ### Sites
 
-A project's **Sites and apps** section holds its sites ([ADR-0020](../adr/0020-sites-and-the-edge-routing-table.md)). Static sites come first; PHP sites and apps follow in P1.
+A project's **Sites and apps** section holds its sites ([ADR-0020](../adr/0020-sites-and-the-edge-routing-table.md)). A site runs **static files**, served by the edge, or **PHP** ([ADR-0021](../adr/0021-php-sites.md)); apps follow in P1.
 
 - **New site**: a name (3 to 32 lowercase letters, digits and hyphens, unique in the project) and, optionally, a first domain. **Also www.** adds `www.<domain>`, which redirects to it. A site's files go in `~/sites/<name>/public` in the project's home.
 - **Domains**: the first domain is the site's primary domain; others can be added, each with its `www.` alias. A domain belongs to one site in the whole installation. The primary domain can be removed only once it is the site's last.
@@ -94,6 +94,11 @@ A project's **Sites and apps** section holds its sites ([ADR-0020](../adr/0020-s
 - **Check DNS** looks each domain up and says whether it points at this server: every address it resolves to must be one of the server's public addresses from setup. Otherwise it shows the addresses it found, or why the lookup failed. A domain that does not point here gets no certificate.
 - **Preview**: each site has a preview address, `<site>-<project>.<server IPv4 with dashes>.sslip.io`, such as `blog-alice.203-0-113-10.sslip.io`, so it can be tried before its domains point here. sslip.io answers with the address written in the name. A server without a public IPv4 address in setup gets no preview. When the project registers its own domain, previews move to it. Let's Encrypt limits the certificates for each registered domain per week, and sslip.io is not on the public suffix list, so its names may share that limit with sslip.io's other users: a preview's certificate can be refused for a while.
 - **Certificates**: each domain shows its certificate's expiry date and issuer once the edge has one. The edge asks for it the first time someone opens the domain over HTTPS, and the panel shows it after the agent's next report (at most 10 minutes).
+- **Runs**: *Static files* or *PHP*, chosen when the site is made and changed later with **Change**. The files and domains stay the same.
+  - **PHP version**: one per site. The versions that the PHP project still fixes are offered, newest first, with the default marked. Older versions (7.4 and 8.1 today) are offered for old sites only and marked *no security fixes*; the panel says since when.
+  - **PHP settings**: the memory limit (32 to 4096 MiB), the upload size (1 to 2048 MiB, for both `upload_max_filesize` and `post_max_size`), the execution time (1 to 3600 seconds), and whether errors show in pages, for development only. Other settings go in a `.user.ini` file in the site's files.
+  - **A PHP site that turns static** keeps its PHP version and settings for later. The edge serves no PHP source as a file (`.php`, `.phtml`, `.phar` and the like), so a `wp-config.php` stays private.
+  - **For now, PHP sites are not served**: Apache and PHP-FPM arrive with the next steps of P1's slice 3. Until then a PHP site shows **Failed** (`PhpNotAvailable`); its document root is made, but the edge gets no route for it.
 - **Remove** takes a site away and frees its domains; its files stay in the project's home.
 
 Each change goes to the project's server, where the agent makes the document root and gives the edge its routes. The site shows **Applying** until the server has done so, then **Ready**, or **Failed** with the reason, such as `EdgeNotRunning`. A new site's empty document root gets a placeholder `index.html` that says it is ready; upload the site's files over it. Removing a project removes its sites.

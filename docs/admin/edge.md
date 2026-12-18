@@ -12,7 +12,7 @@ The edge is the first part of milestone P1. It serves static sites ([ADR-0020](.
 - It gets a **certificate** for a host the first time someone asks for it, and only for hosts in the table. Certificates come from Let's Encrypt.
 - Plain HTTP on port 80 is redirected to HTTPS, apart from the CA's challenges.
 - The agent gives it its settings and its routing table through a local socket: each site's domains and its preview address go to its document root, `~/sites/<site>/public`, and each `www.` alias redirects to its primary domain. Both are saved to disk, so the sites keep working when the edge restarts.
-- A static site's files are opened beneath its document root without following any link out of it (ADR-0017). A directory serves its `index.html`, nothing is listed, and names that start with a dot (`.env`, `.git`) are not served. FIFOs and device files are refused.
+- A static site's files are opened beneath its document root without following any link out of it (ADR-0017). A directory serves its `index.html`, nothing is listed, and names that start with a dot (`.env`, `.git`) are not served, nor is PHP source (`.php`, `.phtml`, `.phar` and the like). FIFOs and device files are refused.
 - The edge reads homes read-only, as a member of the `innkeeper-web` group: homes are `0710` and sites' directories `0710`/`2750` with that group, so it can reach the sites and nothing else.
 
 ## Settings
