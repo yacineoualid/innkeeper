@@ -138,7 +138,7 @@ jobs:
       - name: Report
         if: always()
         run: |
-          { printf '### Ubuntu 24.04\n\n'; sudo test/server/server.sh report; } >> "$GITHUB_STEP_SUMMARY"
+          { printf '### Ubuntu 24.04\n\n'; sudo test/server/server.sh report; } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Collect the logs
         if: always()
         run: sudo test/server/server.sh logs "$RUNNER_TEMP/logs"
@@ -181,7 +181,7 @@ jobs:
       - name: Report
         if: always()
         run: |
-          { printf '### Static-file spike, Ubuntu 24.04\n\n'; cat "$RUNNER_TEMP/static-files.md"; } >> "$GITHUB_STEP_SUMMARY"
+          { printf '### Static-file spike, Ubuntu 24.04\n\n'; cat "$RUNNER_TEMP/static-files.md"; } | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -216,7 +216,7 @@ jobs:
       - name: Report
         if: always()
         run: |
-          { printf '### Isolation spike, Ubuntu 24.04\n\n'; cat "$RUNNER_TEMP/isolation.md"; } >> "$GITHUB_STEP_SUMMARY"
+          { printf '### Isolation spike, Ubuntu 24.04\n\n'; cat "$RUNNER_TEMP/isolation.md"; } | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -300,7 +300,7 @@ jobs:
       - name: Report
         if: always() && steps.kvm.outputs.available == 'true'
         run: |
-          { printf '### AlmaLinux 9\n\n'; test/server/vm.sh ssh /root/ik/test/server/server.sh report; } >> "$GITHUB_STEP_SUMMARY"
+          { printf '### AlmaLinux 9\n\n'; test/server/vm.sh ssh /root/ik/test/server/server.sh report; } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Run the static-file spike
         if: always() && steps.kvm.outputs.available == 'true'
         run: |
@@ -318,9 +318,17 @@ jobs:
         run: |
           for spike in static-files isolation; do
             if [[ -s $RUNNER_TEMP/$spike.md ]]; then
-              { printf '### %s spike, AlmaLinux 9\n\n' "$spike"; cat "$RUNNER_TEMP/$spike.md"; echo; } >> "$GITHUB_STEP_SUMMARY"
+              { printf '### %s spike, AlmaLinux 9\n\n' "$spike"; cat "$RUNNER_TEMP/$spike.md"; echo; } | tee -a "$GITHUB_STEP_SUMMARY"
             fi
           done
+      - name: Show the machine's state
+        if: failure() && steps.kvm.outputs.available == 'true'
+        run: |
+          test/server/vm.sh ssh 'systemctl is-system-running; systemctl --failed --no-pager;
+            journalctl -b -p warning --no-pager | tail -n 200;
+            ausearch -m AVC,USER_AVC,SELINUX_ERR -ts boot -i 2>/dev/null | grep "^type=" | tail -n 60' || true
+          echo "--- serial console"
+          tail -n 100 /var/tmp/ik-vm/serial.log || true
       - name: Collect the logs
         if: always() && steps.kvm.outputs.available == 'true'
         run: |
