@@ -135,7 +135,9 @@ func CaddyConfig(c Config) ([]byte, error) {
 		apps["pki"] = map[string]any{"certificate_authorities": map[string]any{"local": map[string]any{"install_trust": false}}}
 	}
 	cfg := map[string]any{
-		"admin":   map[string]any{"disabled": true},
+		// No admin API, and no copy of the configuration on disk: the
+		// edge builds it at every start.
+		"admin":   map[string]any{"disabled": true, "config": map[string]any{"persist": false}},
 		"logging": map[string]any{"logs": map[string]any{"default": map[string]any{"level": c.LogLevel}}},
 		"storage": map[string]any{"module": "file_system", "root": c.Storage},
 		"apps":    apps,
