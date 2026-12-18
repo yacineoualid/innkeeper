@@ -86,6 +86,49 @@ message Node {
   google.protobuf.Timestamp certificate_expires_at = 10;
   // When it was removed; unset if it was not.
   google.protobuf.Timestamp removed_at = 11;
+  // Its edge, innkeeper-edge, if it has the edge role; unset otherwise.
+  NodeEdge edge = 12;
+}
+
+// EdgeState is how far a server's edge got with its settings.
+enum EdgeState {
+  EDGE_STATE_UNSPECIFIED = 0;
+  // The settings are on their way to the server.
+  EDGE_STATE_APPLYING = 1;
+  // The edge runs with its settings.
+  EDGE_STATE_READY = 2;
+  // It runs, but something is missing; the reason says what.
+  EDGE_STATE_DEGRADED = 3;
+  // The agent could not give the edge its settings; it tries again.
+  EDGE_STATE_FAILED = 4;
+}
+
+// NodeEdge is a server's edge, as its agent last reported it.
+message NodeEdge {
+  EdgeState state = 1;
+  // A short code such as "NoContactEmail"; empty when ready.
+  string reason = 2;
+  // What happened, for people.
+  string message = 3;
+  // When the agent last reported; unset if it has not yet.
+  google.protobuf.Timestamp reported_at = 4;
+  // Hosts in its routing table.
+  int32 hosts = 5;
+  // Whether it gets certificates.
+  bool issuing = 6;
+  // Its certificates, soonest to expire first, at most 100.
+  repeated EdgeCertificate certificates = 7;
+  // How many certificates it has in all.
+  int32 certificates_total = 8;
+}
+
+// EdgeCertificate is a certificate an edge holds.
+message EdgeCertificate {
+  // The name it is for.
+  string host = 1;
+  // The common name of the CA that issued it.
+  string issuer = 2;
+  google.protobuf.Timestamp not_after = 3;
 }
 
 // NodeFacts describe a server, as its agent reports them.

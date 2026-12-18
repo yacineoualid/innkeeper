@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { type Node, NodeRole, NodeStatus } from "@innkeeper/api";
+import { timestampDate } from "@bufbuild/protobuf/wkt";
+import {
+  type EdgeCertificate,
+  EdgeState,
+  type Node,
+  type NodeEdge,
+  NodeRole,
+  NodeStatus,
+} from "@innkeeper/api";
 import type { Tone } from "@innkeeper/ui";
 
 /** Server roles in the order of the plan, with a name and what each does. */
@@ -83,4 +91,43 @@ export function describeSystem(node: Node): string {
 /** The command that joins a server with token. */
 export function joinCommand(token: string): string {
   return `sudo innkeeperd join ${token}`;
+}
+
+const edgeStates: Record<EdgeState, { label: string; tone: Tone }> = {
+  [EdgeState.UNSPECIFIED]: { label: "Unknown", tone: "neutral" },
+  [EdgeState.APPLYING]: { label: "Applying its settings", tone: "neutral" },
+  [EdgeState.READY]: { label: "Ready", tone: "success" },
+  [EdgeState.DEGRADED]: { label: "Degraded", tone: "warning" },
+  [EdgeState.FAILED]: { label: "Failed", tone: "danger" },
+};
+
+/** A label and a colour tone for the state of a server's edge. */
+export function describeEdgeState(state: EdgeState): { label: string; tone: Tone } {
+  return edgeStates[state] ?? edgeStates[EdgeState.UNSPECIFIED];
+}
+
+/** One line about a server's edge, such as "3 sites · Gets certificates". */
+export function describeEdge(edge: NodeEdge): string {
+  const parts = [
+    `${edge.hosts} ${edge.hosts === 1 ? "site" : "sites"}`,
+    edge.issuing ? "Gets certificates" : "Gets no certificates",
+  ];
+  if (edge.certificatesTotal > edge.certificates.length) {
+    parts.push(
+      `The ${edge.certificates.length} certificates that expire first, of ${edge.certificatesTotal}`,
+    );
+  }
+  return parts.join(" · ");
+}
+
+/** How soon a certificate expires, as a tone and a word, or undefined if not soon. */
+export function certificateExpiry(
+  cert: EdgeCertificate,
+  now = new Date(),
+): { label: string; tone: Tone } | undefined {
+  if (!cert.notAfter) return undefined;
+  const days = (timestampDate(cert.notAfter).getTime() - now.getTime()) / 86_400_000;
+  if (days < 0) return { label: "Expired", tone: "danger" };
+  if (days < 14) return { label: "Expires soon", tone: "warning" };
+  return undefined;
 }

@@ -11,6 +11,9 @@ import (
 	"testing"
 	"time"
 
+	"google.golang.org/protobuf/proto"
+
+	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	setupv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/setup/v1"
 	"github.com/yacineoualid/innkeeper/internal/agent"
 	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
@@ -33,6 +36,15 @@ func (f *fakeEdge) PutSettings(_ context.Context, s edgeapi.Settings) error {
 	defer f.mu.Unlock()
 	f.got = append(f.got, s)
 	return nil
+}
+
+func (f *fakeEdge) Status(context.Context) (edgeapi.Status, error) {
+	s, _ := f.last()
+	return edgeapi.Status{Hosts: 1, Issuing: s.ACMEEmail != ""}, nil
+}
+
+func (f *fakeEdge) Certificates(context.Context) ([]edgeapi.Certificate, error) {
+	return []edgeapi.Certificate{{Host: "site.test", Issuer: "Test CA", NotAfter: time.Date(2027, 3, 1, 0, 0, 0, 0, time.UTC)}}, nil
 }
 
 func (f *fakeEdge) last() (edgeapi.Settings, bool) {
@@ -149,4 +161,12 @@ func TestEndToEnd(t *testing.T) {
 	}
 	waitFor(t, "the new email", func() bool { s, _ := edge.last(); return s.ACMEEmail == "admin@example.com" })
 	waitFor(t, "the ready state", func() bool { return state() == "ready/" })
+
+	// The agent reported what the edge has.
+	waitFor(t, "the edge's report", func() bool {
+		row, err := st.Queries().GetNodeObject(bg, db.GetNodeObjectParams{NodeID: nodeID, Kind: Kind, ObjectID: nodeID})
+		r := &agentv1.EdgeReport{}
+		return err == nil && proto.Unmarshal(row.Report, r) == nil && r.GetIssuing() && r.GetHosts() == 1 &&
+			len(r.GetCertificates()) == 1 && r.GetCertificates()[0].GetHost() == "site.test"
+	})
 }

@@ -60,6 +60,9 @@ func TestClient(t *testing.T) {
 	mux.HandleFunc("GET /settings", func(w http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(w).Encode(got)
 	})
+	mux.HandleFunc("GET /certificates", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `[{"host":"a.test","issuer":"Test CA","not_after":"2027-03-01T00:00:00Z"}]`)
+	})
 	mux.HandleFunc("GET /status", func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = io.WriteString(w, `{"hosts":3,"issuing":true,"certs_allowed":2}`)
 	})
@@ -74,6 +77,10 @@ func TestClient(t *testing.T) {
 	}
 	if st, err := c.Status(ctx); err != nil || st.Hosts != 3 || !st.Issuing || st.CertsAllowed != 2 {
 		t.Errorf("Status = %+v, %v", st, err)
+	}
+	if certs, err := c.Certificates(ctx); err != nil || len(certs) != 1 || certs[0].Host != "a.test" ||
+		certs[0].Issuer != "Test CA" || certs[0].NotAfter.Year() != 2027 {
+		t.Errorf("Certificates = %+v, %v", certs, err)
 	}
 	err := c.PutSettings(ctx, Settings{ACMEEmail: "refuse@example.com"})
 	if err == nil || !strings.Contains(err.Error(), "refused here") {

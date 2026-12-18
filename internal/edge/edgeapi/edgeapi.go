@@ -62,11 +62,20 @@ type Status struct {
 	HoldsExpired int64 `json:"holds_expired"`
 }
 
+// Certificate is a certificate the edge holds.
+type Certificate struct {
+	// Host is the name it is for.
+	Host string `json:"host"`
+	// Issuer is the common name of the CA that issued it.
+	Issuer   string    `json:"issuer"`
+	NotAfter time.Time `json:"not_after"`
+}
+
 // ErrNotRunning means nothing answers on the control socket.
 var ErrNotRunning = errors.New("innkeeper-edge is not running")
 
 // maxBody is the most of an answer the client reads.
-const maxBody = 1 << 20
+const maxBody = 16 << 20
 
 // Client talks to the edge's control API.
 type Client struct {
@@ -113,6 +122,13 @@ func (c *Client) Status(ctx context.Context) (Status, error) {
 	var s Status
 	err := c.do(ctx, http.MethodGet, "/status", nil, &s)
 	return s, err
+}
+
+// Certificates returns the edge's certificates, soonest to expire first.
+func (c *Client) Certificates(ctx context.Context) ([]Certificate, error) {
+	var out []Certificate
+	err := c.do(ctx, http.MethodGet, "/certificates", nil, &out)
+	return out, err
 }
 
 func (c *Client) do(ctx context.Context, method, path string, body []byte, out any) error {

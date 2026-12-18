@@ -120,6 +120,7 @@ type NodeObject struct {
 	Reason             string
 	Message            string
 	StatusAt           *time.Time
+	Report             []byte
 }
 
 type Organization struct {

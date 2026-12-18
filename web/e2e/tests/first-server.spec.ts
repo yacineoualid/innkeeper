@@ -95,6 +95,18 @@ test("signs out, then signs in with the passkey", async () => {
   await expect(page.getByRole("button", { name: `Account: ${admin.name}` })).toBeVisible();
 });
 
+test("shows the server's edge, with the contact email from setup", async () => {
+  await page.goto("/console/servers");
+  const edge = page.getByRole("region", { name: /^Edge of / }).first();
+  // The page refreshes every 15 seconds; the agent reports within one.
+  await expect(edge.getByText(settings.edgeState, { exact: true })).toBeVisible({
+    timeout: 90_000,
+  });
+  if (settings.edgeState === "Ready") {
+    await expect(edge.getByText(/Gets certificates/)).toBeVisible();
+  }
+});
+
 test("creates a hosting account with limits", async () => {
   await page.goto("/console/accounts");
   const form = page.locator("form").filter({

@@ -312,6 +312,17 @@ func TestEdge(t *testing.T) {
 		if _, _, _, err := fetch(t, c, "unknown.test"); err == nil {
 			t.Error("unknown.test got a certificate and an answer")
 		}
+		// The certificate is listed, from Caddy's storage.
+		var certs []edgeapi.Certificate
+		waitUntil(t, "site.test's certificate in the list", func() bool {
+			var err error
+			certs, err = edgeapi.NewClient(c.Control).Certificates(t.Context())
+			return err == nil && len(certs) == 1
+		})
+		if certs[0].Host != "site.test" || !strings.Contains(certs[0].Issuer, "Caddy Local Authority") ||
+			certs[0].NotAfter.Before(time.Now()) {
+			t.Errorf("certificates = %+v", certs)
+		}
 
 		// Plain HTTP is redirected to HTTPS.
 		client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
@@ -351,6 +362,18 @@ func TestEdge(t *testing.T) {
 			t.Errorf("after a restart: %d %q, %v", code, body, err)
 		}
 	})
+}
+
+// waitUntil polls ok for a few seconds.
+func waitUntil(t *testing.T, what string, ok func() bool) {
+	t.Helper()
+	for range 100 {
+		if ok() {
+			return
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	t.Fatalf("timed out waiting for %s", what)
 }
 
 // startEdge runs the edge with Caddy's internal CA until ctx ends. Run's

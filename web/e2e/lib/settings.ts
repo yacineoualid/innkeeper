@@ -11,6 +11,9 @@
  *   check only what the browser shows.
  * - IK_ACCOUNT_STATE: the state a new account should reach, "Ready" by
  *   default. A server without systemd reports "Degraded".
+ * - IK_EDGE_STATE: the state the server's edge should reach once setup is
+ *   finished, "Ready" by default. Where innkeeper-edge does not run, it is
+ *   "Failed".
  * - IK_CHROMIUM: a Chromium to use instead of the one Playwright installed.
  */
 const setupURL = process.env.IK_SETUP_URL ?? "";
@@ -20,5 +23,6 @@ export const settings = {
   baseURL: setupURL ? new URL(setupURL).origin : "http://localhost:8443",
   systemCheck: (process.env.IK_SYSTEM_CHECK ?? "").trim(),
   accountState: process.env.IK_ACCOUNT_STATE || "Ready",
+  edgeState: process.env.IK_EDGE_STATE || "Ready",
   chromium: process.env.IK_CHROMIUM || undefined,
 };

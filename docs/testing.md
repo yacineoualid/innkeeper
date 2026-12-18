@@ -50,6 +50,7 @@ Its settings come from the environment:
 | `IK_SETUP_URL` | The setup link that the installer printed. The panel's address is taken from it. |
 | `IK_SYSTEM_CHECK` | The command that runs `test/server/account.sh` on the server, such as `sudo /path/to/test/server/account.sh`. Without it, the test checks only what the browser shows. |
 | `IK_ACCOUNT_STATE` | The state a new account should reach: `Ready` by default, `Degraded` on a machine without systemd. |
+| `IK_EDGE_STATE` | The state the server's edge should show on the Servers page: `Ready` by default, `Failed` where `innkeeper-edge` does not run. |
 | `IK_CHROMIUM` | A Chromium to use instead of the one Playwright installs. |
 
 ### On a test server
@@ -78,7 +79,7 @@ Afterwards, `sudo test/server/server.sh report` prints the same summary as the w
 
 ### In the development container
 
-Without systemd, accounts end up **Degraded** and `account.sh` cannot run. The browser part still works: build with `make build-webui`, then run `dist/linux_amd64/innkeeper-core` on a fresh database with `--env-file= --public-url http://localhost:8443` and a key file of its own. Store the answers with `innkeeper-core setup-answers --file test/server/setup.yaml`, join an agent run as root, and run the test with `IK_ACCOUNT_STATE=Degraded` and no `IK_SYSTEM_CHECK`.
+Without systemd, accounts end up **Degraded** and `account.sh` cannot run. The browser part still works: build with `make build-webui`, then run `dist/linux_amd64/innkeeper-core` on a fresh database with `--env-file= --public-url http://localhost:8443` and a key file of its own. Store the answers with `innkeeper-core setup-answers --file test/server/setup.yaml`, join an agent run as root, and run the test with `IK_ACCOUNT_STATE=Degraded`, `IK_EDGE_STATE=Failed` and no `IK_SYSTEM_CHECK`.
 
 ## The scripts
 
