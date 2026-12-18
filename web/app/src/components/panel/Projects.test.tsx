@@ -11,7 +11,9 @@ import {
   HostingService,
   LimitsSchema,
   ListAccountsResponseSchema,
+  ListSitesResponseSchema,
   ServerSchema,
+  SiteService,
 } from "@innkeeper/api";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
@@ -46,6 +48,7 @@ function api(
         });
       },
     });
+    service(SiteService, { listSites: () => create(ListSitesResponseSchema, { sites: [] }) });
   });
 }
 
@@ -102,7 +105,7 @@ describe("ProjectPage", () => {
   it("shows the project's empty sites and its resources", async () => {
     renderWithApi(<ProjectPage id="a1" />, api());
     expect(await screen.findByRole("heading", { name: "shop" })).toBeInTheDocument();
-    expect(screen.getByText("No sites or apps yet")).toBeInTheDocument();
+    expect(await screen.findByText("No sites yet")).toBeInTheDocument();
     expect(screen.getByText("shop (UID 100001)")).toBeInTheDocument();
     expect(screen.getByText("/home/shop")).toBeInTheDocument();
     expect(screen.getByText("1.0 GiB")).toBeInTheDocument();

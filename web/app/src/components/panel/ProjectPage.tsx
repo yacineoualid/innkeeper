@@ -2,16 +2,18 @@
 
 import { useQuery } from "@connectrpc/connect-query";
 import { HostingService } from "@innkeeper/api";
-import { Badge, Card, EmptyState, Notice } from "@innkeeper/ui";
+import { Badge, Card, Notice } from "@innkeeper/ui";
 import { Link } from "@tanstack/react-router";
-import { Globe } from "lucide-react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
 import { describeState, formatCpu, refreshInterval, stateDetail } from "../../lib/hosting.ts";
 import { formatBytes } from "../../lib/nodes.ts";
+import { can, Permission, useCurrentUser } from "../../lib/session.ts";
+import { Sites } from "./Sites.tsx";
 
-/** A project: its sites and apps (none yet), and what it runs on. */
+/** A project: its sites and apps, and what it runs on. */
 export function ProjectPage({ id }: { id: string }) {
+  const canManage = can(useCurrentUser().data, Permission.HostingManage);
   const { data, error, isPending } = useQuery(
     HostingService.method.listAccounts,
     {},
@@ -47,12 +49,7 @@ export function ProjectPage({ id }: { id: string }) {
         {detail && <p className="text-sm text-fg-muted">{detail}</p>}
       </div>
 
-      <Card title="Sites and apps">
-        <EmptyState icon={<Globe size={28} />} title="No sites or apps yet">
-          Static sites come next, then PHP sites, apps, databases and containers, each with its
-          domains and certificates.
-        </EmptyState>
-      </Card>
+      <Sites projectId={project.id} canManage={canManage} />
 
       <Card title="Resources">
         <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[max-content_1fr]">

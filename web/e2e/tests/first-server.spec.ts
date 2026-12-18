@@ -133,7 +133,7 @@ test("shows the account as a project in the panel", async () => {
   await page.goto("/panel");
   await page.getByRole("list", { name: "Projects" }).getByRole("link", { name: account }).click();
   await expect(page.getByRole("heading", { name: account })).toBeVisible();
-  await expect(page.getByText("No sites or apps yet")).toBeVisible();
+  await expect(page.getByText("No sites yet")).toBeVisible();
   await expect(page.getByText(`${account} (UID ${uid})`)).toBeVisible();
 });
 
