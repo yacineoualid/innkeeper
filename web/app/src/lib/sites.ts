@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { SiteState } from "@innkeeper/api";
+import { type Site, SiteState } from "@innkeeper/api";
 import type { Tone } from "@innkeeper/ui";
+import { sentence } from "./format.ts";
 
 /** Site names: 3 to 32 lowercase letters, digits and hyphens (ADR-0020). */
 export const siteNamePattern = /^[a-z][a-z0-9-]{1,30}[a-z0-9]$/;
@@ -20,11 +21,32 @@ const states: Record<SiteState, { label: string; tone: Tone; detail: string }> =
   [SiteState.WAITING]: {
     label: "Waiting",
     tone: "neutral",
-    detail: "Sites are not sent to servers yet; that comes with the next update.",
+    detail: "Innkeeper is about to send the site to its server.",
   },
+  [SiteState.APPLYING]: {
+    label: "Applying",
+    tone: "info",
+    detail: "Waiting for its server to apply the latest change.",
+  },
+  [SiteState.READY]: {
+    label: "Ready",
+    tone: "success",
+    detail: "Served over HTTPS on its domains once they point at the server.",
+  },
+  [SiteState.DEGRADED]: { label: "Degraded", tone: "warning", detail: "" },
+  [SiteState.FAILED]: { label: "Failed", tone: "danger", detail: "" },
 };
 
-/** A label, a tone and a sentence for a site's state. */
-export function describeSiteState(state: SiteState): { label: string; tone: Tone; detail: string } {
-  return states[state] ?? states[SiteState.UNSPECIFIED];
+/** A label, a tone and a sentence for a site's state, with the server's message if any. */
+export function describeSiteState(site: Pick<Site, "state" | "reason" | "message">): {
+  label: string;
+  tone: Tone;
+  detail: string;
+} {
+  const s = states[site.state] ?? states[SiteState.UNSPECIFIED];
+  if (site.state === SiteState.DEGRADED || site.state === SiteState.FAILED) {
+    const msg = site.message ? sentence(site.message) : "The server gave no details.";
+    return { ...s, detail: site.reason ? `${msg} (${site.reason})` : msg };
+  }
+  return s;
 }

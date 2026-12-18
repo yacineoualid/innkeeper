@@ -49,7 +49,7 @@ function SiteItem({
   const transport = useTransport();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const { label, tone, detail } = describeSiteState(site.state);
+  const { label, tone, detail } = describeSiteState(site);
 
   async function run(action: () => Promise<unknown>) {
     setBusy(true);
