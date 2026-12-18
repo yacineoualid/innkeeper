@@ -34,7 +34,7 @@ usage() {
 # services: the three services run and the panel answers.
 services() {
 	local s
-	for s in postgresql innkeeper-core innkeeperd; do
+	for s in postgresql innkeeper-core innkeeperd innkeeper-edge; do
 		systemctl is-active --quiet "$s.service" || {
 			systemctl status --no-pager "$s.service" >&2 || true
 			die "$s is not running"
@@ -42,7 +42,12 @@ services() {
 	done
 	curl -fsS --retry 10 --retry-delay 1 --retry-all-errors -o /dev/null "$panel/healthz" ||
 		die "the panel does not answer at $panel/healthz"
-	say "postgresql, innkeeper-core and innkeeperd run; the panel answers."
+	# The edge: its control socket answers, and HTTPS listens.
+	curl -fsS --retry 5 --retry-delay 1 --retry-all-errors -o /dev/null \
+		--unix-socket /run/innkeeper-edge/control.sock http://edge/status ||
+		die "the edge's control socket does not answer"
+	[[ -n $(ss -Hltn 'sport = :443') ]] || die "nothing listens on port 443"
+	say "postgresql, innkeeper-core, innkeeperd and innkeeper-edge run; the panel and the edge answer."
 }
 
 cmd_install() {
@@ -76,7 +81,7 @@ cmd_report() {
 		"$(awk '/^MemTotal:/ { print int($2 / 1024) }' /proc/meminfo)"
 	printf '| Service | State | Exposure (systemd-analyze security) |\n|---|---|---|\n'
 	local s exposure
-	for s in innkeeper-core innkeeperd postgresql; do
+	for s in innkeeper-core innkeeperd innkeeper-edge postgresql; do
 		exposure=$({ systemd-analyze security --no-pager "$s.service" 2>/dev/null || true; } |
 			sed -n 's/^→ Overall exposure level for [^:]*: //p' | tail -n 1)
 		printf '| %s | %s | %s |\n' "$s" "$(systemctl is-active "$s.service" 2>/dev/null || true)" "${exposure:-n/a}"
@@ -101,7 +106,7 @@ cmd_report() {
 cmd_logs() {
 	local dir=$1
 	mkdir -p "$dir"
-	journalctl -b --no-pager -u innkeeper-core -u innkeeperd -u 'postgresql*' >"$dir/journal.txt" 2>&1 || true
+	journalctl -b --no-pager -u innkeeper-core -u innkeeperd -u innkeeper-edge -u 'postgresql*' >"$dir/journal.txt" 2>&1 || true
 	cp /var/log/innkeeper-install.log "$dir/" 2>/dev/null || true
 	cp "$state"/*.log "$dir/" 2>/dev/null || true
 	if command -v ausearch >/dev/null 2>&1; then
