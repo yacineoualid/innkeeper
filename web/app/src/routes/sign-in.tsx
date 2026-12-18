@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { AuthLayout } from "../components/AuthLayout.tsx";
 import { SignInForm } from "../components/SignInForm.tsx";
-import { isLocalPath } from "../lib/paths.ts";
+import { afterSignIn } from "../lib/paths.ts";
 
 interface SignInSearch {
   /** Where to go after sign-in: a path on this site. */
@@ -13,9 +13,10 @@ interface SignInSearch {
 
 export const Route = createFileRoute("/sign-in")({
   validateSearch: (search: Record<string, unknown>): SignInSearch => {
-    const r = search.redirect;
-    // Only local paths, so the page cannot send people to another site.
-    return typeof r === "string" && isLocalPath(r) ? { redirect: r } : {};
+    // Only local paths, so the page cannot send people to another site, and
+    // never back to sign-in.
+    const redirect = afterSignIn(search.redirect);
+    return redirect ? { redirect } : {};
   },
   component: SignInPage,
 });

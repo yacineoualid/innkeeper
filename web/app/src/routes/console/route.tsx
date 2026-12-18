@@ -27,6 +27,9 @@ function ConsoleLayout() {
   useEffect(() => {
     if (!signedOut) return;
     const here = window.location.pathname + window.location.search;
+    // Signing out leaves the console for sign-in, and the last check of the
+    // user can end after that: then there is nothing to come back to.
+    if (!here.startsWith("/console")) return;
     void navigate({ to: "/sign-in", search: { redirect: here }, replace: true });
   }, [signedOut, navigate]);
 
