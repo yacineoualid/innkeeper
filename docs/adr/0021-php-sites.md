@@ -92,7 +92,9 @@ What the spikes measured:
 
 ## Questions for the owner
 
-| | Question | Recommended |
+The owner took all four recommendations on 2026-12-18.
+
+| | Question | Recommended and decided |
 |---|---|---|
 | Q1 | **When Apache and PHP are installed.** (a) By the agent, on first use, from the fixed list above. (b) By the installer, which would install Apache and the default PHP on every web server up front, with other versions on first use. | **(a)**. Servers that never run PHP stay without Apache and PHP, and installing takes a minute at most when the first PHP site is made. The agent already runs as root; it installs only from its own list. |
 | Q2 | **The default PHP version, and 7.4.** | The default for new sites is the newest version that WordPress supports without exceptions when the slice ships; check it then. **7.4 is offered for old sites only**, marked in the panel as having no security support from the PHP project. Both repositories publish 7.4 for both systems today; the server checks confirm it. |
