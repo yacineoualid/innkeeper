@@ -94,13 +94,60 @@ The plain process sees `/home` with 5 entries, 60 users in `/etc/passwd`, about 
 - An idle master with `pm = ondemand` (no workers) holds about 31 MiB of private memory, 29 MiB without opcache. A thousand accounts with a master each running would hold about 30 GiB.
 - From starting the master to the first answered request: 31 to 43 ms.
 
-### Test servers
+### Server checks: Ubuntu 24.04 and AlmaLinux 9, 2026-12-18
 
-Not run yet. Ubuntu 24.04 and AlmaLinux 9 reports go here.
+Run by the server checks ([ADR-0019](../../docs/adr/0019-server-checks-on-ci-runners.md), [testing](../../docs/testing.md)) with systemd as PID 1 and cgroup v2. The full reports are in each run's summary and job log.
+
+- **Ubuntu 24.04.5** on a GitHub runner: kernel 7.0.0-1020-azure, 2 CPUs, 7.7 GiB, systemd 255, bubblewrap 0.9.0, PHP 8.3.6, podman 4.9.3, AppArmor with `kernel.apparmor_restrict_unprivileged_userns=1`.
+- **AlmaLinux 9.9** in a virtual machine on a runner: kernel 5.14.0-741.27.1.el9_9, 2 CPUs, 3.8 GiB, systemd 252, bubblewrap 0.6.3, PHP 8.3.37, podman 5.8.2, **SELinux enforcing**.
+
+The first AlmaLinux runs failed in the spike itself: under SELinux, PID 1 may not use files that root makes in `/var/tmp` (`user_tmp_t`), and the denial is not logged. `run.sh` now checks this first, gives its work directory a type PID 1 can use (`init_var_run_t` on AlmaLinux), and hands systemd files rather than pipes.
+
+**Isolation.** Rows that are the same on both systems are merged.
+
+| Process | Ubuntu 24.04 | AlmaLinux 9 |
+|---|---|---|
+| Account process, no cage (control) | sees the other home's listing, the other's file, all users, all processes, the host's `/tmp`; makes a FIFO | the same, except that SELinux refuses the other's file and the FIFO: the process ran in `init_t` (below) |
+| PHP-FPM pool (B, checking A) | isolated except `/etc/passwd`; `mkfifo` refused by the filter and in PHP | **no result**: PHP-FPM runs in `httpd_t` and may not read B's files (`user_home_t`); every request got 403 |
+| App service, cron job (timer) | isolated except `/etc/passwd`; `mkfifo` refused (`EPERM`) | the same |
+| Shell and SFTP (ik-cage) | **fail**: `bwrap: setting up uid map: Permission denied`, also with the spike's AppArmor profile for bwrap | **isolated**: one home, 3 users, 2 processes, a private `/tmp`, `mkfifo` refused; SFTP uploads work |
+| Container, podman's default profile; the account overriding Innkeeper's (`seccomp=unconfined`) | a FIFO can be made | the same |
+| Container with Innkeeper's profile (`--security-opt`, or the default in `containers.conf`) | isolated; `mkfifo` refused | the same |
+| Container started in ik-cage | fails (the cage fails) | fails: no subordinate IDs in the cage |
+| Container through the account's podman service | fails: the service cannot bind its socket | fails: the service did not start |
+| Container under NoNewPrivileges, the `mknod` filter or Landlock | fail, as in the development container | fail; SELinux also refuses podman's switch to `container_runtime_t` under no_new_privs (`nnp_transition`) |
+
+**Noisy neighbour** (Ubuntu only: on AlmaLinux B's page answered 403). B's page alone: p50 2.16 ms, p95 2.76 ms.
+
+| Noise from A | p50 vs alone | p95 vs alone | A's slice |
+|---|---|---|---|
+| CPU burn (A limited to one CPU of two) | +20% | +139% | throttled 250 times |
+| CPU burn, no limits (control) | +80% | +124% | |
+| Memory hog | +11% | +7% | `memory.high` 2,416 times, no OOM kill |
+| Fork bomb | +12% | +9% | 194 processes, 2,418 forks refused |
+| Disk writer (A at 20 MB/s) | +10% | +1,773% | 480 MiB written |
+| Disk writer, no limits (control) | +4,516% | +5,268% | 3,216 MiB written |
+
+Two runs of the same commit differed widely (the CPU burn's p50 was +54% in the other), so on 2-CPU runners these are a guide only. The limits are clearly doing their work against memory, forks and disk bandwidth; the CPU row needs the test servers.
+
+**Limits change live.** On both systems, `daemon-reload` after a changed drop-in applied the new `TasksMax` to the running slice. The browser test of the server checks shows the same for CPU, memory and processes on the agent's own path ([testing](../../docs/testing.md)).
+
+**PHP-FPM** with 4 static workers: the whole pool's `memory.current` was 18 MiB on Ubuntu and 8 MiB on AlmaLinux; the master's private memory 2 MiB. A cold start to the first answer took 76 to 90 ms on Ubuntu and 58 to 61 ms on AlmaLinux.
+
+**Project quotas.** On Ubuntu, ext4 and XFS stopped A at 63 to 64 MiB, and counted a subordinate UID's 40 MiB against A. The container row printed a podman warning instead of its result; `run.sh` now picks fill's line. On AlmaLinux nothing was measured: A's writer ran in `init_t`, which SELinux does not let create files on the test file systems.
+
+**SELinux on AlmaLinux** stayed enforcing. 15,882 denials were logged during the run:
+
+- 15,868: `php-fpm` in `httpd_t` reading `user_home_t` files, B's site;
+- `init_t` creating or reading files and a FIFO in homes and on the test file systems: account processes started by systemd from a binary not labelled as a program (here `/usr/local/lib`, `lib_t`) stay in `init_t`;
+- `nnp_transition` to `container_runtime_t`, for podman under no_new_privs;
+- one `init_t` write to `user_tmp_t`: the spike's own work directory, before it was relabelled.
+
+`useradd` gave homes `user_home_dir_t` and their files `user_home_t`.
 
 ## Findings so far
 
-These are recorded in ADR-0005 under "Spike preparation".
+Findings 1 to 7 are recorded in ADR-0005 under "Spike preparation", and 8 to 11 under "Server checks".
 
 1. **Rootless containers and FIFOs conflict.** Rootless podman needs setuid `newuidmap` (so no no_new_privs), makes FIFOs itself (so no `mknod` filter), and mounts (so no Landlock file-system rule). FIFOs can be refused inside containers only through the container's own seccomp profile. An account that drives podman itself can override that profile. The exit criterion holds only if accounts get containers through Innkeeper, which sets the profile, and not through podman directly.
 2. **A PHP-FPM master per account is affordable only on demand.** An idle master costs about 30 MiB. Masters should start on the first request (the edge holds requests, ADR-0006) and stop when idle. A cold start took 31 to 43 ms.
@@ -109,3 +156,7 @@ These are recorded in ADR-0005 under "Spike preparation".
 5. **Subordinate IDs overlap the account range.** The distributions' default `SUB_UID_MIN` is 100000, inside Innkeeper's account UIDs (100000–199999). Innkeeper must give out subordinate ranges itself, from far above (the spike uses 1,000,000,000 upwards). With 65,536 IDs each, 32 bits hold about 50,000 ranges above that base, so they should go only to accounts that use containers.
 6. **bubblewrap always sets no_new_privs.** setuid programs do nothing in a shell. This is wanted, but it also rules out rootless podman in the cage (finding 1).
 7. **Nested user namespaces stay possible in the cage** (`--disable-userns` is not used). Since podman cannot run there anyway, turning them off would shrink the kernel surface. Some tools use them, though, such as headless Chrome's sandbox. This is a decision for the ADR.
+8. **On Ubuntu 24.04, the cage fails for accounts.** With `kernel.apparmor_restrict_unprivileged_userns=1`, bubblewrap run by an account cannot write its UID map (`Permission denied`), and the spike's AppArmor profile for bwrap did not change that. ik-cage needs an AppArmor profile that works, or another way in. On AlmaLinux 9 the cage held for a shell and for SFTP.
+9. **On AlmaLinux, SELinux decides what account processes may do, and Innkeeper must choose for it.** Processes that systemd starts from binaries without a program label stay in `init_t`, and account apps run from homes need the same care. PHP-FPM runs in `httpd_t`, which may not read sites in homes. Innkeeper must give account units an explicit SELinux context and label web content (or set the matching booleans). This is a decision for the ADR.
+10. **`daemon-reload` applies changed limits to running slices**, on systemd 255 and 252. The agent can keep changing limits with a drop-in and a reload.
+11. **A PHP-FPM pool cost less than measured in the container**: 8 to 18 MiB for a whole pool with 4 idle workers, under its unit. Starting masters on demand (finding 2) still saves that, but the case for it is weaker; measure again with real sites.

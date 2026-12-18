@@ -32,6 +32,6 @@ It is listed for the external security audit.
 
 - Removing an account deletes its files with no backup. Backups come in a later milestone.
 - The agent does what the control plane asks. A control plane taken over can delete every account on every server. Signed desired state is not planned yet.
-- Limits are systemd slice settings only. The rest of the isolation model (the bubblewrap cage, disk quotas, SELinux) waits for the isolation spike (ADR-0005). The server checks ([testing](../testing.md)) check that a reload applies new limits to a slice whose processes already run.
+- Limits are systemd slice settings only. The rest of the isolation model (the bubblewrap cage, disk quotas, SELinux) waits for the isolation spike (ADR-0005). The server checks ([testing](../testing.md)) show that a reload applies new limits to a slice whose processes already run, on systemd 255 (Ubuntu 24.04) and 252 (AlmaLinux 9).
 - Removing a server leaves its accounts' users and files on it.
 - A refused account creation can use up an ID. The range holds 100,000 IDs, so this is harmless, but IDs have gaps.

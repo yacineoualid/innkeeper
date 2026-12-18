@@ -22,7 +22,8 @@ It runs on request, every Monday, and for pull requests and pushes to `main` tha
 
 ### Reading the results
 
-- The run's **summary** has one section per system: the operating system and kernel, the services and how well systemd sandboxes them, and SELinux or AppArmor denials. The spike reports follow.
+- The run's **summary** has one section per system: the operating system and kernel, the services and how well systemd sandboxes them, and SELinux or AppArmor denials. The spike reports follow. Each report is also printed in its job's log, and a failed AlmaLinux job prints the machine's journal, SELinux denials and serial console there.
+- The runners have 2 CPUs, so the spikes' races and latencies are a guide only.
 - Each job keeps its files as an artefact for 14 to 30 days:
   - the installer's logs and the journal of the services;
   - the browser test's report, with screenshots and a trace of any test that failed (open it with `pnpm exec playwright show-trace`);

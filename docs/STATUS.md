@@ -106,27 +106,34 @@ Last updated: 2026-12-15.
   - `.github/workflows/server-checks.yml` builds the packages and installs them on Ubuntu 24.04 (a GitHub runner, with systemd) and on AlmaLinux 9 (a QEMU/KVM virtual machine on a runner, SELinux enforcing). On each it runs the installer twice, `TestRealAccount` as root, the browser test and the static-file and isolation spikes, and writes a report into the run's summary. It runs on request, on Mondays and for changes to what it checks.
   - The browser test (`web/e2e`, Playwright 1.66.0, a virtual passkey) is the P0 exit check: first administrator, every wizard step and finish, sign-out and sign-in, then a hosting account created, its limits changed while a process runs in its slice, and removed. `test/server/account.sh` checks the server at each step, down to the cgroup files. It passed in the development container without systemd (accounts **Degraded**, no system checks).
   - Fixed on the way: after signing out and in again, the console sent people back to the sign-in page; and removing an account failed for good while any of its processes ran, because `userdel` refuses such a user. The agent now stops the account's slice and kills its remaining processes first (threat note updated).
-  - **Not run on GitHub yet**: its first run needs a pull request from this branch.
+  - **First runs, on PR #9 (2026-12-18): all green.**
+    - **The P0 exit check passes** on Ubuntu 24.04.5 (a runner, kernel 7.0, systemd 255) and on AlmaLinux 9.9 (a VM, kernel 5.14, systemd 252, SELinux enforcing): install, every wizard step and finish, sign-in with a passkey, and a resource-limited Linux user created, changed while a process runs in its slice, and removed from the console. The installer's rerun keeps the setup and the agent's enrollment. No SELinux denial was logged on AlmaLinux after the install and the browser test.
+    - `daemon-reload` applies new limits to a slice whose processes already run (CPU, memory and processes, on both systems).
+    - A full run took 17.5 minutes of runner time (billed as 19); CI takes 11. The runners have 2 CPUs, so races and latencies there are a guide only.
+    - The isolation spike's own setup failed at first on AlmaLinux: under SELinux, PID 1 may not use files root makes in `/var/tmp`, and the denial is not logged. Fixed in the spike.
+    - The spike results are in the [static-file](../spikes/static-files/README.md) and [isolation](../spikes/isolation/README.md) READMEs and in ADR-0005 and ADR-0017.
 
 ## Next (P0)
 
-1. **Spikes** (each ends by accepting or changing an ADR). The server checks (ADR-0019) now run the isolation and static-file spikes on Ubuntu 24.04 and AlmaLinux 9; once their reports are in, ADR-0005 and ADR-0017 can be decided, apart from what needs real servers. Real servers are still needed for the edge spike (a public address, ports 80 and 443) and for cPanel archives. The test VMs: one Ubuntu 24.04 and one AlmaLinux 9, with root access. Recommended to the owner on 2026-12-09: two small KVM VPSes (2 vCPU, 4 GB RAM, 40 GB disk, public IPv4), with Claude Code on the Ubuntu one attached to the session through Remote Control, and SSH from there to the AlmaLinux one. The edge spike can use sslip.io names and the Let's Encrypt staging service, so it does not wait for the project domain. Waiting for the servers:
-   - account isolation (ADR-0005): run `spikes/isolation/run.sh deps`, then `run.sh` on both servers, and send back the reports. It checks the cgroup slices, the systemd sandbox, the cage, project quotas and SELinux;
+1. **Spikes** (each ends by accepting or changing an ADR). The server checks (ADR-0019) ran the isolation and static-file spikes on Ubuntu 24.04 and AlmaLinux 9 on 2026-12-18:
+   - **ADR-0017** has its answers but two: `BindReadOnlyPaths=` keeps `nosymfollow` on both systems, and the results match the first run with SELinux enforcing. Left: Apache started as a service on AlmaLinux (to run in `httpd_t`), and the races on a machine with at least 4 CPUs.
+   - **ADR-0005** has results and three new decisions for the owner: the SELinux domain of account processes, the labels of web content under SELinux (PHP-FPM in `httpd_t` cannot read sites in homes), and an AppArmor profile for bwrap, as **the cage fails for accounts on Ubuntu 24.04** (`bwrap: setting up uid map: Permission denied`). On AlmaLinux the cage held. Next work here: an AppArmor profile for the cage, tested in the server checks.
+
+   Real servers are still needed for the edge spike (a public address, ports 80 and 443), for cPanel archives, and for timings on more than 2 CPUs. The test VMs: one Ubuntu 24.04 and one AlmaLinux 9, with root access. Recommended to the owner on 2026-12-09: two small KVM VPSes (2 vCPU, 4 GB RAM, 40 GB disk, public IPv4), with Claude Code on the Ubuntu one attached to the session through Remote Control, and SSH from there to the AlmaLinux one. The edge spike can use sslip.io names and the Let's Encrypt staging service, so it does not wait for the project domain. Waiting for the servers:
+   - account isolation (ADR-0005): the noisy-neighbour timings with more CPUs, and the project quotas on AlmaLinux once account processes get their SELinux domain (decision 4);
    - the edge (ADR-0006): run `spikes/edge` with the two origins on the two servers, then against Let's Encrypt's staging service with sslip.io names. It passed locally; what is left is listed in its README;
    - `cpmove` archives (ADR-0018): the reader and `ik cpmove inspect` exist. What is left is reading real archives from a cPanel server, as listed in the ADR: at least two cPanel versions, gzip and plain tar, an account with every kind of item. This needs a cPanel server rather than the two test servers (see the open questions);
-   - race-free static file serving: run `spikes/static-files/run.sh` on both servers. It must also cover AlmaLinux with SELinux enforcing, and whether systemd's `BindReadOnlyPaths=` keeps `nosymfollow` (the script checks it). Then ADR-0017 can be accepted.
-
-   The account isolation spike also checks that `mkfifo` fails in every kind of account process (ADR-0017), and the hosting-account reconciler on both systems: the slice drop-ins, whether `daemon-reload` applies new limits to processes already running, and `useradd` with SELinux labels on AlmaLinux.
+   - race-free static file serving: the races with at least 4 CPUs, and Apache as a service in `httpd_t` on AlmaLinux. Then ADR-0017 can be accepted.
 2. **First pre-release**: the release workflow is on `main`, and its dry run passed on 2026-12-13. Next, the owner tags `v0.1.0-rc.1` ([releases guide](releases.md)). While the repository is private, the release is unsigned and is installed with `gh release download` and `--from`. It also gives the test servers their packages.
 3. **Design review** by the owner: Storybook (`make storybook`) and the two prototypes (`make dev-web`, then `/panel` and `/store`). What changes goes into the components before P2 builds the real screens. Usability tests with 5–8 people per persona come at each phase's beta (plan §8.4).
 
-P0 exit: on fresh Ubuntu 24.04 and AlmaLinux 9 servers, install, finish the wizard, sign in with a passkey and create a resource-limited Linux user from the UI. Each part works in a container with a stand-in for systemd; what is left is the check on real servers.
+P0 exit: on fresh Ubuntu 24.04 and AlmaLinux 9 servers, install, finish the wizard, sign in with a passkey and create a resource-limited Linux user from the UI. **It passes in the server checks** on an Ubuntu runner and an AlmaLinux VM; what is left is a short confirmation on fresh VPSes.
 
 ## Known limitations
 
 - govulncheck v1.10.0 cannot type-check Go 1.27 source, so `make vuln` and CI scan the built binaries instead (less precise: it reports every vulnerable module, used or not). Switch back to source mode when a newer govulncheck supports Go 1.27.
-- The systemd units are written but not yet tested on a real server (this needs the test VMs below). This includes `innkeeperd join` starting the agent service.
-- The installer has run only in a container with a stand-in for systemd, on Ubuntu 24.04. Its AlmaLinux path (the `postgresql:16` module stream, `postgresql-setup`, firewalld) and its download path (no release exists yet) are checked on the test servers.
+- The systemd units run in the server checks. `systemd-analyze security` rates `innkeeper-core` 1.4 (OK) and `innkeeperd` 9.6 (UNSAFE): the agent runs as root with little sandboxing, because it manages users, groups and systemd files. Narrowing it is for later.
+- The installer runs in the server checks on Ubuntu 24.04 and AlmaLinux 9.9, the `postgresql:16` module stream and `postgresql-setup` included. Not run yet: its firewalld and ufw steps (neither firewall is active on the runner or in AlmaLinux's cloud image) and its download path (no release exists yet).
 - The release workflow has not run yet. Its first tag checks the call of `ci.yml` and `gh run download`; signing waits until the repository is public. There is no SLSA provenance yet, and reproducibility has been checked on one machine only (ADR-0015).
 - Setup answers:
   - Most are stored and shown but not yet acted on: the panel domain, nameservers, backups, business details and AI wait for later milestones, as the finish page says.
@@ -142,7 +149,7 @@ P0 exit: on fresh Ubuntu 24.04 and AlmaLinux 9 servers, install, finish the wiza
 - Only the web role is used (to place hosting accounts); the other server roles are recorded but nothing acts on them yet.
 - Hosting accounts:
   - Removing an account deletes its home directory with no backup: backups come later.
-  - Their limits are applied only where systemd runs; elsewhere they show as Degraded (`NoSystemd`). Whether a reload applies new limits to processes already running is checked by the isolation spike.
+  - Their limits are applied only where systemd runs; elsewhere they show as Degraded (`NoSystemd`). A reload applies new limits to processes already running (server checks, systemd 255 and 252).
   - Accounts cannot log in yet (shell `nologin`). The cage exists (`internal/cage`) but is not used yet; quotas and the SELinux policy wait for the spike (ADR-0005).
   - Removing a server leaves its accounts' users and files on it.
   - A refused creation can use up a user ID, so IDs have gaps.
@@ -164,6 +171,8 @@ P0 exit: on fresh Ubuntu 24.04 and AlmaLinux 9 servers, install, finish the wiza
 - How a fresh server without its own host name gets one for passkeys (ADR-0009, open question: own host name, sslip.io fallback, or TOTP for the first sign-in). The edge spike's run on the test servers will show how well the sslip.io fallback works.
 - Project domain and the contact address for security reports (see `SECURITY.md`): the owner will give them later.
 - Order the two test servers (see Next, item 1).
-- Account isolation (ADR-0005, "Decisions this raises"): whether accounts get containers only through Innkeeper (recommended for the MVP) or may also drive podman themselves; PHP-FPM masters per account, started on demand (recommended); nested user namespaces in the cage (recommended: allowed for now).
+- Account isolation (ADR-0005), six decisions:
+  - from the spike's preparation: whether accounts get containers only through Innkeeper (recommended for the MVP) or may also drive podman themselves; PHP-FPM masters per account, started on demand (recommended); nested user namespaces in the cage (recommended: allowed for now);
+  - from the server checks: an explicit SELinux context for account units (recommended: `unconfined_service_t` for the MVP, a policy module later); web content labelled per site for the web server rather than booleans for every home (recommended); an AppArmor profile for bwrap so the cage works on Ubuntu (recommended).
 - Real cPanel archives for ADR-0018: a cPanel server with a throwaway account. A cPanel trial licence on a separate small VPS would do (cPanel takes over the server it is installed on, so not one of the two test servers). Claude can then make the account, its domains, mail and databases, and run `pkgacct`. Archives of real customers are not needed and should not be shared.
 - When to make the repository public: until then, releases are unsigned and the installer cannot download them (ADR-0015). Before the first public release, turn on a tag ruleset for `v*`, immutable releases and read-only workflow permissions ([releases guide](releases.md#settings-to-turn-on-before-the-first-public-release)).

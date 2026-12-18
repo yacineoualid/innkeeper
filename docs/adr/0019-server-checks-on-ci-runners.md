@@ -22,7 +22,7 @@ The plan asks for reconciler integration tests in real virtual machines or syste
    - **the P0 exit check in a browser**, with Playwright and a virtual passkey. It creates the first administrator, saves every step of the wizard and finishes it, then signs out and in again. It then creates a hosting account, changes its limits while a process runs in the account's slice, and removes the account. At each step, `test/server/account.sh` checks the server: the user, group and home, the drop-in, what systemd read from it, and the limits in force in the cgroup;
    - the static-file spike (ADR-0017) and the isolation spike (ADR-0005). Their reports go into the run's summary.
 3. **The steps are scripts**, so they also work by hand on a real test server: `test/server/server.sh` runs on the server, `vm.sh` manages the virtual machine, and `account.sh` checks an account.
-4. **When**: on request, every Monday, and for pull requests and pushes to `main` that change what the checks cover (the agent, the installer and packaging, setup, the spikes, the checks themselves). Not on every pull request, because a run takes far more runner time than CI.
+4. **When**: on request, every Monday, and for pull requests and pushes to `main` that change what the checks cover (the agent, the installer and packaging, setup, the spikes, the checks themselves). Not on every pull request: a run takes about twice the runner time of CI (19 billed minutes against 11).
 5. **The browser test** lives in `web/e2e` (`@innkeeper/e2e`), with `@playwright/test` pinned. It never runs in `pnpm test`.
 
 ## Consequences
@@ -34,12 +34,14 @@ The plan asks for reconciler integration tests in real virtual machines or syste
   - soaks of several hours;
   - other kernels and hosting providers;
   - real cPanel archives (ADR-0018).
-- **A runner is not a fresh server.** It comes with many packages installed (PostgreSQL, Apache, NGINX, Docker and more) and runs Azure's kernel. The AlmaLinux machine is fresh but runs nested, on two CPUs. Timings, such as the noisy-neighbour latencies, are a guide only. The final P0 check on a fresh VPS stays, but becomes a short confirmation.
-- **Cost.** While the repository is private, the minutes count against the account's allowance (2,000 a month on GitHub Free). A full run uses roughly an hour of runner time across its five jobs; the first runs give the real figure. Public repositories run for free.
-- **KVM.** If a runner has no `/dev/kvm`, the AlmaLinux job says so in a warning and the summary, and checks nothing. This is not a failure, so watch for the warning.
+- **A runner is not a fresh server.** It comes with many packages installed (PostgreSQL, Apache, NGINX, Docker and more) and runs a cloud kernel. This repository's runners have 2 CPUs and 7.7 GiB. The AlmaLinux machine is fresh but runs nested, on 2 CPUs. Timings and races are a guide only: on 2 CPUs the static-file spike's races found nothing, even where the 4-CPU development container leaked, and two runs of the noisy-neighbour test differed widely. The final P0 check on a fresh VPS stays, but becomes a short confirmation.
+- **Cost.** While the repository is private, the minutes count against the account's allowance (2,000 a month on GitHub Free). A full run took 17.5 minutes of runner time across its five jobs (billed as 19, as each job rounds up): build 2, Ubuntu 2, static-file spike 2.5, isolation spike 4.5 and AlmaLinux 7. Public repositories run for free.
+- **Results come back through the run.** Its summary and job log hold every report. Artefacts are kept as well; they are served from a storage host that the development environment's network does not allow, so the reports are also printed into the log.
+- **KVM.** This repository's runners have `/dev/kvm`. If one does not, the AlmaLinux job says so in a warning and the summary, and checks nothing. This is not a failure, so watch for the warning.
 - **The image follows AlmaLinux 9's latest minor release**, as new installs do. The summary records which image was used.
 - **The spike jobs are temporary.** Once ADR-0005 and ADR-0017 are accepted, they can be removed or run monthly.
 - Two bugs found while writing the checks were fixed with them. After signing out and in again, the console sent people back to the sign-in page. Removing an account failed for good while any of its processes ran, because `userdel` refuses such a user.
+- **The first runs (2026-12-18)** passed the P0 exit check on both systems and gave ADR-0005 and ADR-0017 most of their missing results. On AlmaLinux the isolation spike first failed in its own setup: under SELinux, PID 1 may not use files that root makes in `/var/tmp`, and the denial is not logged. The spike now checks for this before it starts.
 
 ## Alternatives considered
 
