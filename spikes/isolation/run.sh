@@ -685,11 +685,14 @@ echo "### Noisy neighbour"
 echo
 echo "B's page (2,000 SHA-256 rounds and an fsync) over FastCGI, 2 requests in flight, ${probe_s} s per row, while A makes noise in its slice."
 echo "Baseline: p50 $base50 ms, p95 $base95 ms, $(num "$base" requests) requests. Alone again at the end: p50 $(num "$after" p50_ms) ms, p95 $(num "$after" p95_ms) ms."
-for probed in "$base" "$after"; do
+for when in before after; do
+  if [[ $when == before ]]; then probed=$base; else probed=$after; fi
   if [[ -z $probed ]]; then
-    echo "- **The probe of B's page alone printed nothing.**"
+    echo "- **The probe of B's page alone ($when the noise) printed nothing.**"
+  elif [[ $probed != *'"errors"'* ]]; then
+    echo "- **The probe of B's page alone ($when the noise) failed: $probed**"
   elif [[ $(num "$probed" errors) != 0 ]]; then
-    echo "- **B's page failed alone: $(num "$probed" errors) errors; the first: $(sed -n 's/.*"first_error":"\([^"]*\)".*/\1/p' <<<"$probed")**"
+    echo "- **B's page failed alone ($when the noise): $(num "$probed" errors) errors; the first: $(sed -n 's/.*"first_error":"\([^"]*\)".*/\1/p' <<<"$probed")**"
   fi
 done
 echo
@@ -812,7 +815,10 @@ quota_fs() {
   if [[ -n $podman ]]; then
     local pod=(--root "$d/storage" --runroot "$podrun/q-$fs")
     podman_a -- "${pod[@]}" import -q "$bin/image.tar" "$img" >"$work/quota-import-$fs.out" 2>&1 || true
-    r3=$(podman_a -- "${pod[@]}" "${ctr_run[@]}" --user 1000:1000 "$img" /iktest fill -file /data/c.bin -mib 100 2>&1 | tail -1)
+    # The result is fill's line; podman's warnings may come after it.
+    r3=$(podman_a -- "${pod[@]}" "${ctr_run[@]}" --user 1000:1000 "$img" /iktest fill -file /data/c.bin -mib 100 2>&1 |
+      awk '/fill:/ { line = $0 } END { print line }')
+    [[ -n $r3 ]] || r3="no result from fill"
   fi
   echo "| $fs | $r1 | $r2 | $r3 |"
 }
