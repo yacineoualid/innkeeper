@@ -13,8 +13,6 @@ Pull requests waiting for the owner; #9 to #16, #19 and #20 are merged.
 | #21 | `main` | P1 slice 1: the Customer panel's frame (D1), projects with an empty *Sites and apps* section |
 | #18 | `main` | Dependabot: 12 web dependency updates, not yet checked |
 
-GitHub Actions stopped starting jobs on 2026-12-18 ("recent account payments have failed or your spending limit needs to be increased"): CI and the server checks need the account's billing fixed, then a re-run on #21.
-
 For the owner, besides the reviews:
 
 - Register the project domain before slice 2 of P1, which uses it for preview URLs (decision D2 of the P1 plan).
