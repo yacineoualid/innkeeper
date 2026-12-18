@@ -93,7 +93,9 @@ A project's **Sites and apps** section holds its sites ([ADR-0020](../adr/0020-s
 - **DNS records**: each site lists the `A` and `AAAA` records to add at the domain's DNS provider, with the server's public addresses from setup. Innkeeper does not host DNS yet.
 - **Remove** takes a site away and frees its domains; its files stay in the project's home.
 
-For now sites are kept by the control plane only, and show as **Waiting**: the next update sends them to their server, where the edge serves them over HTTPS.
+Each change goes to the project's server, where the agent makes the document root and gives the edge its routes. The site shows **Applying** until the server has done so, then **Ready**, or **Failed** with the reason, such as `EdgeNotRunning`. A new site's empty document root gets a placeholder `index.html` that says it is ready; upload the site's files over it. Removing a project removes its sites.
+
+On a server where the `innkeeper-web` group exists (it comes with the agent's package), home directories are `0710` with that group, instead of `0750` with the account's own group, so the web servers can reach the sites and nothing else (ADR-0017).
 
 ## Audit log and jobs
 
