@@ -108,7 +108,7 @@ done
 if (($(nproc) < 2)); then say "warning: one CPU; account A's CPU limit leaves nothing for B"; fi
 
 work=$(mktemp -d /var/tmp/ik-spike.XXXXXX)
-selinux_module=""
+selinux_modules=()
 units=()
 mounts=()
 
@@ -136,7 +136,7 @@ cleanup() {
       if [[ -f $f ]]; then apparmor_parser -R "$f" >/dev/null 2>&1; fi
     done
   fi
-  if [[ -n $selinux_module ]]; then semodule -r "$selinux_module" >/dev/null 2>&1; fi
+  for m in "${selinux_modules[@]}"; do semodule -r "$m" >/dev/null 2>&1; done
   if [[ -n ${KEEP:-} ]]; then say "kept $work"; else rm -rf "$work"; fi
 }
 trap cleanup EXIT
@@ -219,7 +219,7 @@ if ((${#acct_ctx[@]} > 0)); then
     if ! semodule -i "$work/ikspikennp.cil"; then
       echo "  - **with NoNewPrivileges=yes they cannot start, and the policy module that would allow it did not load**"
     else
-      selinux_module=ikspikennp
+      selinux_modules+=(ikspikennp)
       if nnp_probe; then
         echo "  - with NoNewPrivileges=yes they cannot start (systemd's exec is refused) until a policy module allows it: the spike loads one, \`(allow init_t unconfined_service_t (process2 (nnp_transition nosuid_transition)))\`"
       else
@@ -380,9 +380,19 @@ if ! start_fpm; then
   journalctl -u $fpm_unit -n 20 --no-pager >&2 || true
   systemctl stop $fpm_unit >/dev/null 2>&1 || true
   [[ $selinux == Enforcing ]] || die "B's PHP-FPM does not answer"
-  fpm_note="B's PHP-FPM did not answer in its default SELinux domain (see the denials below), so it runs as unconfined_service_t."
-  fpm_selinux=(-p SELinuxContext=system_u:system_r:unconfined_service_t:s0)
-  start_fpm || die "B's PHP-FPM does not answer, even unconfined by SELinux"
+  if ((${#acct_ctx[@]} > 0)); then
+    # php-fpm is labelled httpd_exec_t, which the policy does not allow as
+    # an entry point into unconfined_service_t: systemd's exec of it is
+    # refused. One rule allows it.
+    printf '(allow unconfined_service_t httpd_exec_t (file (entrypoint)))\n' >"$work/ikspikefpm.cil"
+    semodule -i "$work/ikspikefpm.cil" || die "the policy module for PHP-FPM did not load"
+    selinux_modules+=(ikspikefpm)
+    fpm_note="PHP-FPM could not start in unconfined_service_t: its program is labelled httpd_exec_t, which the policy does not allow as an entry point of that domain. The spike loads a module with one rule, \`(allow unconfined_service_t httpd_exec_t (file (entrypoint)))\`."
+  else
+    fpm_note="B's PHP-FPM did not answer in its default SELinux domain (see the denials below), so it runs as unconfined_service_t."
+    fpm_selinux=(-p SELinuxContext=system_u:system_r:unconfined_service_t:s0)
+  fi
+  start_fpm || die "B's PHP-FPM does not answer, even in unconfined_service_t"
 fi
 if [[ -n $fpm_note ]]; then echo "- **$fpm_note**"; fi
 
