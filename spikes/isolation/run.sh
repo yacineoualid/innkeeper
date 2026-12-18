@@ -138,12 +138,26 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 1' INT TERM
 
+# pipe_run [systemd-run options] COMMAND...: systemd-run --wait --pipe, with
+# the standard streams handed to systemd as files in $work, which PID 1 may
+# use (see systemd_can_use_work); under SELinux it may not use our pipes.
+# Standard input is the file in PIPE_IN, or /dev/null. Output and errors
+# come back together, with the exit status.
+pipe_run() {
+  local out rc=0
+  out=$(mktemp "$work/pipe.XXXXXX")
+  systemd-run --quiet --wait --pipe --collect "$@" <"${PIPE_IN:-/dev/null}" >"$out" 2>&1 || rc=$?
+  cat "$out"
+  rm -f "$out"
+  return "$rc"
+}
+
 # run_as USER SLICE [systemd-run options] COMMAND...: run COMMAND as USER in
 # SLICE through systemd, wait for it, and pass its exit status and output on.
 run_as() {
   local user=$1 slice=$2
   shift 2
-  systemd-run --quiet --wait --pipe --collect --slice="$slice" -p "User=$user" -p "Group=$user" "$@"
+  pipe_run --slice="$slice" -p "User=$user" -p "Group=$user" "$@"
 }
 
 # sandbox HOME: sets sb to the systemd sandbox of an account's services
@@ -196,6 +210,32 @@ else
   die "no Go here: build iktest elsewhere and pass it in IKTEST"
 fi
 echo "host /tmp" >"$marker"
+
+# systemd opens the files that units write to in PID 1's SELinux domain:
+# the standard streams that systemd-run --pipe hands over, and
+# StandardOutput= files. PID 1 may not use what root makes in /var/tmp
+# (user_tmp_t), and the denial is not logged. Find a type it can use for
+# the work directory, and stop now if there is none.
+systemd_can_use_work() {
+  rm -f "$work/selftest-pipe" "$work/selftest-unit"
+  systemd-run --quiet --wait --pipe --collect echo pipe </dev/null >"$work/selftest-pipe" 2>&1 &&
+    grep -qx pipe "$work/selftest-pipe" &&
+    systemd-run --quiet --wait --collect -p "StandardOutput=truncate:$work/selftest-unit" echo unit \
+      >/dev/null 2>&1 &&
+    grep -qx unit "$work/selftest-unit"
+}
+work_label=""
+if ! systemd_can_use_work; then
+  for t in init_var_run_t var_run_t init_tmp_t; do
+    if [[ $selinux != "not installed" ]] && chcon -t "$t" "$work" 2>/dev/null && systemd_can_use_work; then
+      work_label=$t
+      break
+    fi
+  done
+  [[ -n $work_label ]] ||
+    die "systemd cannot use files in $work: $(tr '\n' ' ' <"$work/selftest-pipe" 2>/dev/null)"
+  echo "- The work directory has the SELinux type $work_label: systemd may not use files of root's default type there."
+fi
 
 say "creating the accounts"
 # Homes are 0711 and the secrets 0644, weaker than Innkeeper's 0750, as on
@@ -345,8 +385,9 @@ cron_check() {
 
 # sftp1 COMMAND: run one SFTP command as A, with sftp-server in the cage.
 sftp1() {
-  printf '%s\n' "$1" | systemd-run --quiet --wait --pipe --collect --slice="$slice_a" \
-    -p User=ik-spike-a -p Group=ik-spike-a sftp -q -b - -D "$ik cage -- $sftp_server" 2>&1
+  printf '%s\n' "$1" >"$work/sftp-batch"
+  PIPE_IN=$work/sftp-batch pipe_run --slice="$slice_a" \
+    -p User=ik-spike-a -p Group=ik-spike-a sftp -q -b - -D "$ik cage -- $sftp_server"
 }
 
 # sftp_check prints what A reaches over SFTP, in the format of iktest inside.
@@ -423,12 +464,12 @@ root_then_a() {
 mapfile -t root_filter_a < <(root_then_a "${sb_base_a[@]}" "${mknod_filter[@]}")
 mapfile -t root_plain_a < <(root_then_a "${sb_base_a[@]}" -E "CONTAINERS_CONF_OVERRIDE=$bin/ik-containers.conf")
 ctr_root() { # [podman run options]
-  systemd-run --quiet --wait --pipe --collect "${root_filter_a[@]}" podman "${ctr_run[@]}" "$@" "$img" "${ctr_in[@]}"
+  pipe_run "${root_filter_a[@]}" podman "${ctr_run[@]}" "$@" "$img" "${ctr_in[@]}"
 }
 # ctr_landlock: Landlock may refuse FIFOs by path, beneath the home but not
 # in podman's own storage; the unit starts as root, as for ctr_root.
 ctr_landlock() {
-  systemd-run --quiet --wait --pipe --collect --slice="$slice_a" "${sb_base_a[@]}" -p "ReadWritePaths=-$podrun" \
+  pipe_run --slice="$slice_a" "${sb_base_a[@]}" -p "ReadWritePaths=-$podrun" \
     -p "WorkingDirectory=$home_a" -E "HOME=$home_a" -E USER=ik-spike-a -E LOGNAME=ik-spike-a \
     -E "XDG_RUNTIME_DIR=$podrun" "$ik" landlock -allow "$podrun,$home_a/.local/share/containers" -- \
     setpriv "--reuid=$uid_a" "--regid=$uid_a" --init-groups podman "${ctr_run[@]}" "$img" "${ctr_in[@]}"
@@ -596,7 +637,8 @@ probe() { "$ik" probe -socket "$sock" -script "$home_b/index.php" -duration "${p
 
 say "probing B's page alone"
 "$ik" probe -socket "$sock" -script "$home_b/index.php" -duration 3s >/dev/null 2>&1 || true
-base=$(probe)
+# A probe that fails is reported, not fatal: the later sections still count.
+base=$(probe) || true
 base50=$(num "$base" p50_ms)
 base95=$(num "$base" p95_ms)
 
@@ -612,7 +654,7 @@ noisy() {
     -p OOMPolicy=continue -p "RuntimeMaxSec=$((probe_s + 8))" "${sb_a[@]}" "$@" </dev/null >"$out" 2>&1 &
   pid=$!
   sleep 3
-  res=$(probe)
+  res=$(probe) || true
   wait "$pid" || true
   snap s1
   echo "probe: $res" >>"$out"
@@ -636,13 +678,20 @@ noisy "Disk writer (fsync every 16 MiB)" "$slice_a" disk "$ik" noise disk -durat
 noisy "Disk writer, no limits (control)" "$free_slice" disk-free "$ik" noise disk -duration "${noise_s}s" -dir "$home_a"
 
 say "probing B's page alone again"
-after=$(probe)
+after=$(probe) || true
 
 echo
 echo "### Noisy neighbour"
 echo
 echo "B's page (2,000 SHA-256 rounds and an fsync) over FastCGI, 2 requests in flight, ${probe_s} s per row, while A makes noise in its slice."
 echo "Baseline: p50 $base50 ms, p95 $base95 ms, $(num "$base" requests) requests. Alone again at the end: p50 $(num "$after" p50_ms) ms, p95 $(num "$after" p95_ms) ms."
+for probed in "$base" "$after"; do
+  if [[ -z $probed ]]; then
+    echo "- **The probe of B's page alone printed nothing.**"
+  elif [[ $(num "$probed" errors) != 0 ]]; then
+    echo "- **B's page failed alone: $(num "$probed" errors) errors; the first: $(sed -n 's/.*"first_error":"\([^"]*\)".*/\1/p' <<<"$probed")**"
+  fi
+done
 echo
 echo "| Noise from A | p50 ms | vs baseline | p95 ms | vs baseline | Errors | p50 within 20% | A's slice | Noise |"
 echo "|---|---|---|---|---|---|---|---|---|"

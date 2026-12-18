@@ -305,13 +305,13 @@ jobs:
         if: always() && steps.kvm.outputs.available == 'true'
         run: |
           test/server/vm.sh ssh dnf install -y -q httpd nginx
-          test/server/vm.sh ssh GOSERVE=/root/ik/dist/tools/goserve bash /root/ik/spikes/static-files/run.sh \
+          test/server/vm.sh ssh 'GOSERVE=/root/ik/dist/tools/goserve bash /root/ik/spikes/static-files/run.sh </dev/null' \
             > "$RUNNER_TEMP/static-files.md"
       - name: Run the isolation spike
         if: always() && steps.kvm.outputs.available == 'true'
         run: |
           test/server/vm.sh ssh bash /root/ik/spikes/isolation/run.sh deps
-          test/server/vm.sh ssh IKTEST=/root/ik/dist/tools/iktest bash /root/ik/spikes/isolation/run.sh \
+          test/server/vm.sh ssh 'IKTEST=/root/ik/dist/tools/iktest bash /root/ik/spikes/isolation/run.sh </dev/null' \
             > "$RUNNER_TEMP/isolation.md"
       - name: Spike reports
         if: always() && steps.kvm.outputs.available == 'true'
