@@ -97,6 +97,20 @@ func ACMEEmail(ctx context.Context, q *db.Queries) (string, error) {
 	return a.GetIdentity().GetAcmeEmail(), nil
 }
 
+// PublicAddresses returns the server's public addresses from the stored
+// answers; each is empty if not given.
+func PublicAddresses(ctx context.Context, q *db.Queries) (ipv4, ipv6 string, err error) {
+	row, err := q.GetInstallation(ctx)
+	if err != nil {
+		return "", "", fmt.Errorf("read the setup answers: %w", err)
+	}
+	a, err := readAnswers(row.Answers)
+	if err != nil {
+		return "", "", fmt.Errorf("read the setup answers: %w", err)
+	}
+	return a.GetIdentity().GetPublicIpv4(), a.GetIdentity().GetPublicIpv6(), nil
+}
+
 type Service struct {
 	store      *store.Store
 	keyring    *secrets.Keyring

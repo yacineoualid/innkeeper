@@ -71,6 +71,7 @@ func New(st *store.Store, nodeSvc *nodes.Service, events Publisher, cfg Config, 
 // step-up before every call.
 func (s *Service) Register(server *connect.Server) {
 	hostingv1connect.RegisterHostingServiceHandler(server, handler{s})
+	hostingv1connect.RegisterSiteServiceHandler(server, siteHandler{s})
 }
 
 // Subscribers returns the job that places changed accounts on their

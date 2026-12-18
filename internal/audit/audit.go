@@ -56,6 +56,10 @@ const (
 	ActionAccountCreated       = "hosting.account_created"
 	ActionAccountUpdated       = "hosting.account_updated"
 	ActionAccountRemoved       = "hosting.account_removed"
+	ActionSiteCreated          = "hosting.site_created"
+	ActionSiteRemoved          = "hosting.site_removed"
+	ActionDomainAdded          = "hosting.domain_added"
+	ActionDomainRemoved        = "hosting.domain_removed"
 	ActionSetupAnswersSaved    = "setup.answers_saved"
 	ActionSetupSecretSet       = "setup.secret_set" //nolint:gosec // an action name, not a credential
 	ActionSetupSecretCleared   = "setup.secret_cleared"

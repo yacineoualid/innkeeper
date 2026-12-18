@@ -173,6 +173,26 @@ type SetupToken struct {
 	UsedAt    *time.Time
 }
 
+type Site struct {
+	ID         uuid.UUID
+	AccountID  uuid.UUID
+	Name       string
+	Kind       string
+	Generation int64
+	CreatedBy  *uuid.UUID
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+	RemovedAt  *time.Time
+}
+
+type SiteDomain struct {
+	Name       string
+	SiteID     uuid.UUID
+	IsPrimary  bool
+	RedirectTo *string
+	CreatedAt  time.Time
+}
+
 type User struct {
 	ID             uuid.UUID
 	Email          string
