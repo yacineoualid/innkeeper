@@ -1,6 +1,6 @@
 # 0005. Account isolation with cgroups v2 and a namespace cage
 
-- **Status**: Proposed (pending the P0 isolation spike)
+- **Status**: Proposed (its six open decisions were taken on 2026-12-18; pending the rest of the spike: the cage on Ubuntu, timings on more CPUs, quotas under SELinux)
 - **Date**: 2026-12-06
 
 ## Context
@@ -44,11 +44,11 @@ What the preparation found:
 - **The cage needs the account's runtime directory** (`/run/user/<uid>`), where tools keep state and record its path. It also needs **the account's own cgroup** at `/sys/fs/cgroup`, where runtimes read their memory limit. Both are in `internal/cage`; other accounts' cgroups stay hidden.
 - **Subordinate IDs**: the distributions' default range for new users starts at 100000, inside the account range. Innkeeper must give out subordinate ranges itself, from well above (the spike uses 1,000,000,000 upwards), and only to accounts that use containers: 32 bits hold about 50,000 ranges of 65,536 above that base.
 
-Decisions this raises, for the owner:
+Decisions this raises. The owner took all three as recommended on 2026-12-18:
 
-1. **How accounts get containers.** (a) Only through Innkeeper: the agent writes the container units, which start podman without no_new_privs or the `mknod` filter but always give the container Innkeeper's seccomp profile. Accounts get no podman API socket, and podman cannot run in the cage. The FIFO criterion then holds for everything accounts run, except the FIFOs podman itself makes in its storage. (b) Accounts also drive podman themselves, through their own podman service. FIFOs then become possible inside their containers, and every shared reader must stay safe with them, as the edge already is ([ADR-0017](0017-web-server-file-access.md)). Recommended: (a) for the MVP, with (b) later as an opt-in for developer plans.
-2. **PHP-FPM**: one master per account, started on demand and stopped when idle, as above. The alternative, one shared master per PHP version, would cost less memory, but its pools would run outside the account's sandbox and filter. Recommended: per account, on demand.
-3. **Nested user namespaces in the cage.** bubblewrap's `--disable-userns` would shrink the kernel surface open to accounts. Some tools need nested user namespaces, such as headless Chrome's sandbox. Recommended: allow them in the MVP, and revisit after the external audit.
+1. **How accounts get containers.** (a) Only through Innkeeper: the agent writes the container units, which start podman without no_new_privs or the `mknod` filter but always give the container Innkeeper's seccomp profile. Accounts get no podman API socket, and podman cannot run in the cage. The FIFO criterion then holds for everything accounts run, except the FIFOs podman itself makes in its storage. (b) Accounts also drive podman themselves, through their own podman service. FIFOs then become possible inside their containers, and every shared reader must stay safe with them, as the edge already is ([ADR-0017](0017-web-server-file-access.md)). Recommended: (a) for the MVP, with (b) later as an opt-in for developer plans. **Decided: (a) for the MVP, (b) later as an opt-in.**
+2. **PHP-FPM**: one master per account, started on demand and stopped when idle, as above. The alternative, one shared master per PHP version, would cost less memory, but its pools would run outside the account's sandbox and filter. Recommended: per account, on demand. **Decided: per account, on demand.**
+3. **Nested user namespaces in the cage.** bubblewrap's `--disable-userns` would shrink the kernel surface open to accounts. Some tools need nested user namespaces, such as headless Chrome's sandbox. Recommended: allow them in the MVP, and revisit after the external audit. **Decided: allowed in the MVP, revisited after the external audit.**
 
 The threats and known gaps are in the [isolation threat note](../security/threat-note-isolation.md).
 
