@@ -145,6 +145,7 @@ For the owner, besides the reviews:
   - Pebble in the server checks: they run Let's Encrypt's test CA, built from its pinned Go module. On Ubuntu 24.04 and AlmaLinux 9 the installed edge gets a certificate for a test host through a real ACME challenge and serves it over HTTPS; a host outside its routing table gets none, and plain HTTP redirects to HTTPS.
   - The panel's frame (D1): `/panel` is now the real Customer panel, behind sign-in. It lists the projects (on a personal server, a project is a hosting account), creates one with the default limits, and shows each project with an empty *Sites and apps* section and its resources. The sample-data prototype moved to `/prototypes/panel` for the design review. The browser test opens the account it made as a project.
   - Next: the routing table from the desired state and certificates ahead of time, which need sites, so they come with slice 2; and a personal server's projects getting the whole server's resources by default (D1).
+- P1 slice 2 (static sites and domains, [ADR-0020](adr/0020-sites-and-the-edge-routing-table.md)), first pull request: sites in the contract (`SiteService`), the store (sites and their domains, a domain unique in the installation) and the panel. A project's page lists its sites with their domains, their `www.` aliases and the DNS records to add, and creates, changes and removes them. Sites are not yet sent to servers (**Waiting**); the site reconciler and the edge's static routes come next.
 
 ## Next (P0)
 

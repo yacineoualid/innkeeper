@@ -82,7 +82,18 @@ The account shows **Removing** until its server confirms, then leaves the list. 
 
 The **Customer panel** (`/panel`) shows the same accounts as **projects**: on a personal server, each project is a hosting account, so its sites and apps are isolated and limited like the account. Anyone whose role can see hosting accounts sees the projects; those who can manage them can create one there, with the default limits, by its name alone.
 
-Each project's page shows its state, its server, its user and home directory, and its limits. Its **Sites and apps** section is empty for now: static sites come next, then PHP sites and apps (P1). Changing limits and removing a project stay in the Admin console for now.
+Each project's page shows its state, its server, its user and home directory, and its limits. Changing limits and removing a project stay in the Admin console for now.
+
+### Sites
+
+A project's **Sites and apps** section holds its sites ([ADR-0020](../adr/0020-sites-and-the-edge-routing-table.md)). Static sites come first; PHP sites and apps follow in P1.
+
+- **New site**: a name (3 to 32 lowercase letters, digits and hyphens, unique in the project) and, optionally, a first domain. **Also www.** adds `www.<domain>`, which redirects to it. A site's files go in `~/sites/<name>/public` in the project's home.
+- **Domains**: the first domain is the site's primary domain; others can be added, each with its `www.` alias. A domain belongs to one site in the whole installation. The primary domain can be removed only once it is the site's last.
+- **DNS records**: each site lists the `A` and `AAAA` records to add at the domain's DNS provider, with the server's public addresses from setup. Innkeeper does not host DNS yet.
+- **Remove** takes a site away and frees its domains; its files stay in the project's home.
+
+For now sites are kept by the control plane only, and show as **Waiting**: the next update sends them to their server, where the edge serves them over HTTPS.
 
 ## Audit log and jobs
 
