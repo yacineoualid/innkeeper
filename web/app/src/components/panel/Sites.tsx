@@ -2,11 +2,12 @@
 
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
-import { type Site, SiteService } from "@innkeeper/api";
+import { type DomainCheck, type Site, SiteService } from "@innkeeper/api";
 import { Badge, Button, Card, Checkbox, EmptyState, Field, Notice } from "@innkeeper/ui";
 import { Globe, Plus } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
+import { formatTime } from "../../lib/format.ts";
 import { checkSiteName, describeSiteState } from "../../lib/sites.ts";
 
 /** A project's sites: their domains, the DNS records to add, and forms to change them. */
@@ -49,7 +50,21 @@ function SiteItem({
   const transport = useTransport();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const [checks, setChecks] = useState<Record<string, DomainCheck>>();
   const { label, tone, detail } = describeSiteState(site);
+
+  async function checkDns() {
+    setBusy(true);
+    setError(undefined);
+    try {
+      const res = await sites.checkDomains({ siteId: site.id });
+      setChecks(Object.fromEntries(res.checks.map((c) => [c.name, c])));
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function run(action: () => Promise<unknown>) {
     setBusy(true);
@@ -86,6 +101,19 @@ function SiteItem({
       <p className="text-xs text-fg-muted">
         {detail} Files: <span className="font-mono">{site.documentRoot}</span>
       </p>
+      {site.previewDomain && (
+        <p className="text-sm">
+          Preview:{" "}
+          <a
+            href={`https://${site.previewDomain}/`}
+            className="break-all underline underline-offset-4"
+            target="_blank"
+            rel="noreferrer"
+          >
+            {site.previewDomain}
+          </a>
+        </p>
+      )}
       {site.domains.length > 0 ? (
         <ul aria-label={`Domains of ${site.name}`} className="flex flex-col gap-1 text-sm">
           {site.domains.map((d) => (
@@ -95,6 +123,12 @@ function SiteItem({
               {d.redirectTo && (
                 <span className="text-xs text-fg-muted">redirects to {d.redirectTo}</span>
               )}
+              <span className="text-xs text-fg-muted">
+                {d.certificateNotAfter
+                  ? `Certificate until ${formatTime(d.certificateNotAfter)}${d.certificateIssuer ? `, issued by ${d.certificateIssuer}` : ""}`
+                  : "No certificate yet"}
+              </span>
+              <DnsResult check={checks?.[d.name]} />
               {canManage && (
                 <Button
                   aria-label={`Remove ${d.name}`}
@@ -143,6 +177,13 @@ function SiteItem({
           </table>
         </div>
       )}
+      {site.domains.length > 0 && (
+        <div>
+          <Button busy={busy} onClick={() => void checkDns()}>
+            Check DNS
+          </Button>
+        </div>
+      )}
       {canManage && (
         <AddDomain
           siteName={site.name}
@@ -154,6 +195,19 @@ function SiteItem({
       )}
       {error && <Notice tone="danger">{error}</Notice>}
     </li>
+  );
+}
+
+/** Where a domain points, from Check DNS. */
+function DnsResult({ check }: { check: DomainCheck | undefined }) {
+  if (!check) return null;
+  if (check.pointsHere) return <Badge tone="success">Points here</Badge>;
+  const detail = check.problem || `points at ${check.addresses.join(", ")}`;
+  return (
+    <span className="inline-flex flex-wrap items-center gap-2">
+      <Badge tone="warning">Not pointing here</Badge>
+      <span className="text-xs text-fg-muted">{detail}</span>
+    </span>
   );
 }
 

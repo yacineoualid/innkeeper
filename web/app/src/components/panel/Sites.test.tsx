@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { create } from "@bufbuild/protobuf";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { createRouterTransport } from "@connectrpc/connect";
 import {
   AddDomainResponseSchema,
+  CheckDomainsResponseSchema,
   type CreateSiteRequest,
   CreateSiteResponseSchema,
   DnsRecordSchema,
+  DomainCheckSchema,
   DomainSchema,
   ListSitesResponseSchema,
   RemoveSiteResponseSchema,
@@ -25,9 +28,15 @@ const blog = create(SiteSchema, {
   projectId: "a1",
   projectName: "alice",
   documentRoot: "/home/alice/sites/blog/public",
-  state: SiteState.WAITING,
+  state: SiteState.READY,
+  previewDomain: "blog-alice.203-0-113-10.sslip.io",
   domains: [
-    create(DomainSchema, { name: "example.com", primary: true }),
+    create(DomainSchema, {
+      name: "example.com",
+      primary: true,
+      certificateNotAfter: timestampFromDate(new Date("2027-03-01T00:00:00Z")),
+      certificateIssuer: "R11",
+    }),
     create(DomainSchema, { name: "www.example.com", redirectTo: "example.com" }),
   ],
   dnsRecords: [
@@ -53,6 +62,16 @@ function api(calls: Record<string, (req: unknown) => void>, sites = [blog]) {
         calls.add?.(req);
         return create(AddDomainResponseSchema, { site: blog });
       },
+      checkDomains: () =>
+        create(CheckDomainsResponseSchema, {
+          checks: [
+            create(DomainCheckSchema, { name: "example.com", pointsHere: true }),
+            create(DomainCheckSchema, {
+              name: "www.example.com",
+              addresses: ["198.51.100.7"],
+            }),
+          ],
+        }),
       removeSite: (req) => {
         calls.remove?.(req);
         return create(RemoveSiteResponseSchema, {});
@@ -67,7 +86,12 @@ describe("Sites", () => {
     renderWithApi(<Sites projectId="a1" canManage={false} />, api({ list }));
     const sites = await screen.findByRole("list", { name: "Sites" });
     expect(within(sites).getByRole("heading", { name: "blog" })).toBeInTheDocument();
-    expect(within(sites).getByText("Waiting")).toBeInTheDocument();
+    expect(within(sites).getByText("Ready")).toBeInTheDocument();
+    expect(
+      within(sites).getByRole("link", { name: "blog-alice.203-0-113-10.sslip.io" }),
+    ).toHaveAttribute("href", "https://blog-alice.203-0-113-10.sslip.io/");
+    expect(within(sites).getByText(/^Certificate until .*, issued by R11$/)).toBeInTheDocument();
+    expect(within(sites).getByText("No certificate yet")).toBeInTheDocument();
     expect(within(sites).getByText("/home/alice/sites/blog/public")).toBeInTheDocument();
     const domains = within(sites).getByRole("list", { name: "Domains of blog" });
     expect(within(domains).getByText("Primary")).toBeInTheDocument();
@@ -108,6 +132,14 @@ describe("Sites", () => {
       ),
     );
     await expectAccessible();
+  });
+
+  it("checks where the domains point", async () => {
+    renderWithApi(<Sites projectId="a1" canManage={false} />, api({}));
+    fireEvent.click(await screen.findByRole("button", { name: "Check DNS" }));
+    expect(await screen.findByText("Points here")).toBeInTheDocument();
+    expect(screen.getByText("Not pointing here")).toBeInTheDocument();
+    expect(screen.getByText("points at 198.51.100.7")).toBeInTheDocument();
   });
 
   it("adds a domain and removes a site", async () => {
