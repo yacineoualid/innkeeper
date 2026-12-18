@@ -39,6 +39,9 @@ type OSRelease struct {
 	IDLike     []string `json:"id_like,omitempty"`
 	VersionID  string   `json:"version_id"`
 	PrettyName string   `json:"pretty_name"`
+	// VersionCodename names the release, such as noble; Ubuntu's package
+	// repositories are named after it.
+	VersionCodename string `json:"version_codename,omitempty"`
 }
 
 // requiredControllers are the cgroup v2 controllers that account limits use
@@ -118,6 +121,8 @@ func parseOSRelease(s string) OSRelease {
 			o.VersionID = value
 		case "PRETTY_NAME":
 			o.PrettyName = value
+		case "VERSION_CODENAME":
+			o.VersionCodename = value
 		}
 	}
 	return o
