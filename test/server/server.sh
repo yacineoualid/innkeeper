@@ -9,6 +9,8 @@
 #   server.sh install DIST   preflight checks, install with test/server/setup.yaml,
 #                            check the services and the firewall; prints the setup link
 #   server.sh upgrade DIST   run the installer again; check that everything still runs
+#   server.sh acme TOOLS     the edge gets a certificate from Pebble, Let's Encrypt's test
+#                            CA (TOOLS has its binary and pebble-certs/), and serves a site
 #   server.sh report         Markdown: the system, the services, their sandboxing, denials
 #   server.sh logs DIR       copy the logs into DIR
 #
@@ -27,7 +29,7 @@ die() {
 	exit 1
 }
 usage() {
-	sed -n '9,13p' "$0" >&2
+	sed -n '9,15p' "$0" >&2
 	exit 2
 }
 
@@ -115,6 +117,69 @@ cmd_upgrade() {
 	edge_settings
 }
 
+# cmd_acme: the installed edge, under its sandbox (and SELinux), gets a
+# certificate from Pebble for a host in its routing table, through a real
+# ACME challenge on port 80 or 443, and serves the host over HTTPS; a host
+# not in the table gets none. The edge keeps Pebble as its CA afterwards: run
+# this last but for the report.
+acme_host=site.innkeeper.test
+acme_other=other.innkeeper.test
+cmd_acme() {
+	local tools=$1 w=$state/acme sock=/run/innkeeper-edge/control.sock env=/etc/innkeeper/edge.env
+	local root=/etc/innkeeper/pebble.minica.pem body issuer code status
+	mkdir -p "$w/site"
+	install -m 0644 "$tools/pebble-certs/pebble.minica.pem" "$root"
+	# Pebble validates on the edge's ports, not its defaults (5002, 5001).
+	cat >"$w/pebble.json" <<-EOF
+		{"pebble": {"listenAddress": "127.0.0.1:14000", "managementListenAddress": "127.0.0.1:15000",
+		 "certificate": "$tools/pebble-certs/cert.pem", "privateKey": "$tools/pebble-certs/key.pem",
+		 "httpPort": 80, "tlsPort": 443, "ocspResponderURL": "", "externalAccountBindingRequired": false}}
+	EOF
+	grep -q " $acme_host" /etc/hosts || echo "127.0.0.1 $acme_host $acme_other" >>/etc/hosts
+	echo "hello from $acme_host" >"$w/site/index.html"
+	# No random waits and no refused nonces: the checks want one quick run.
+	PEBBLE_VA_NOSLEEP=1 PEBBLE_WFE_NONCEREJECT=0 setsid "$tools/pebble" -config "$w/pebble.json" \
+		>"$w/pebble.log" 2>&1 </dev/null &
+	echo $! >"$w/pebble.pid"
+	setsid python3 -m http.server 8099 --bind 127.0.0.1 --directory "$w/site" >"$w/site.log" 2>&1 </dev/null &
+	echo $! >"$w/site.pid"
+	curl -fsS --noproxy '*' --retry 20 --retry-delay 1 --retry-all-errors --cacert "$root" -o /dev/null \
+		https://localhost:14000/dir || die "Pebble does not answer: $(tail -5 "$w/pebble.log")"
+
+	say "Pointing the edge at Pebble"
+	sed -i '/^INNKEEPER_EDGE_ACME_\(DIRECTORY\|ROOT\)=/d' "$env"
+	printf 'INNKEEPER_EDGE_ACME_DIRECTORY=https://localhost:14000/dir\nINNKEEPER_EDGE_ACME_ROOT=%s\n' "$root" >>"$env"
+	systemctl restart innkeeper-edge.service
+	curl -fsS --retry 10 --retry-delay 1 --retry-all-errors -o /dev/null --unix-socket "$sock" http://edge/status ||
+		die "the edge did not come back"
+	curl -fsS -X PUT --unix-socket "$sock" http://edge/routes \
+		-d "[{\"host\":\"$acme_host\",\"backend\":\"127.0.0.1:8099\"}]" || die "the edge refused the route"
+	curl -fsS --noproxy '*' --cacert "$root" https://localhost:15000/roots/0 >"$w/root.pem"
+
+	say "Asking the edge for https://$acme_host/"
+	body=$(curl -fsS --noproxy '*' --max-time 60 --retry 5 --retry-delay 2 --retry-all-errors \
+		--resolve "$acme_host:443:127.0.0.1" --cacert "$w/root.pem" "https://$acme_host/") || {
+		journalctl -u innkeeper-edge -n 30 --no-pager >&2
+		die "no answer over HTTPS for $acme_host: $(tail -5 "$w/pebble.log")"
+	}
+	[[ $body == "hello from $acme_host" ]] || die "$acme_host answered '$body'"
+	issuer=$(openssl s_client -connect 127.0.0.1:443 -servername "$acme_host" </dev/null 2>/dev/null |
+		openssl x509 -noout -issuer 2>/dev/null | sed 's/^issuer= *//')
+	if curl -fsS --noproxy '*' --max-time 20 --resolve "$acme_other:443:127.0.0.1" --cacert "$w/root.pem" \
+		-o /dev/null "https://$acme_other/" 2>/dev/null; then
+		die "$acme_other, which is not in the routing table, got a certificate"
+	fi
+	code=$(curl -sS --noproxy '*' -o /dev/null -w '%{http_code} %{redirect_url}' --resolve "$acme_host:80:127.0.0.1" \
+		"http://$acme_host/")
+	[[ $code == "308 https://$acme_host/" ]] || die "plain HTTP answered '$code', not a redirect to HTTPS"
+	status=$(curl -fsS --unix-socket "$sock" http://edge/status)
+	say "the edge serves $acme_host over HTTPS with a certificate from Pebble ($issuer); $acme_other got none"
+	printf -- '- ACME with Pebble: %s served over HTTPS, certificate issued by %s; %s refused; plain HTTP redirected. Edge: %s\n' \
+		"$acme_host" "$issuer" "$acme_other" "$status" >"$state/acme.md"
+
+	kill "$(cat "$w/pebble.pid")" "$(cat "$w/site.pid")" 2>/dev/null || true
+}
+
 cmd_report() {
 	# shellcheck source=/dev/null
 	. /etc/os-release
@@ -130,6 +195,7 @@ cmd_report() {
 	printf '\n'
 	printf -- '- Edge: %s\n' "$(curl -fsS --unix-socket /run/innkeeper-edge/control.sock http://edge/status 2>/dev/null ||
 		echo "no answer")"
+	if [[ -f $state/acme.md ]]; then cat "$state/acme.md"; fi
 	if systemctl is-active --quiet firewalld.service 2>/dev/null; then
 		printf -- '- Firewall: firewalld, open ports: %s\n' "$(firewall-cmd --list-ports)"
 	elif command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q '^Status: active'; then
@@ -169,7 +235,7 @@ cmd_logs() {
 
 [[ $EUID -eq 0 ]] || die "run me as root on a disposable server"
 case ${1:-} in
-install | upgrade)
+install | upgrade | acme)
 	(($# == 2)) || usage
 	"cmd_$1" "$(cd "$2" && pwd)"
 	;;

@@ -58,6 +58,7 @@ concurrency:
 
 env:
   GOTOOLCHAIN: go1.27.5
+  PEBBLE_VERSION: v2.10.3
   COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
 
 jobs:
@@ -84,6 +85,12 @@ jobs:
           mkdir -p dist/tools
           go build -trimpath -o dist/tools/ ./spikes/static-files/goserve ./spikes/isolation/iktest
           go test -c -trimpath -o dist/tools/agent.test ./internal/agent
+          # Pebble, Let's Encrypt's test CA, for the edge's ACME check, with
+          # the certificates it serves its API with.
+          GOBIN=$PWD/dist/tools go install -trimpath "github.com/letsencrypt/pebble/v2/cmd/pebble@$PEBBLE_VERSION"
+          mkdir -p dist/tools/pebble-certs
+          certs=$(go env GOMODCACHE)/github.com/letsencrypt/pebble/v2@$PEBBLE_VERSION/test/certs
+          cp "$certs/pebble.minica.pem" "$certs/localhost/cert.pem" "$certs/localhost/key.pem" dist/tools/pebble-certs/
       - name: Write SHA256SUMS
         working-directory: dist
         run: sha256sum -- *.deb *.rpm > SHA256SUMS
@@ -148,6 +155,8 @@ jobs:
         run: pnpm --filter @innkeeper/e2e e2e
       - name: Run the installer again
         run: sudo test/server/server.sh upgrade dist
+      - name: Get a certificate from Pebble
+        run: sudo test/server/server.sh acme dist/tools
       - name: Report
         if: always()
         run: |
@@ -312,6 +321,9 @@ jobs:
       - name: Run the installer again
         if: steps.kvm.outputs.available == 'true'
         run: test/server/vm.sh ssh /root/ik/test/server/server.sh upgrade /root/ik/dist
+      - name: Get a certificate from Pebble
+        if: steps.kvm.outputs.available == 'true'
+        run: test/server/vm.sh ssh /root/ik/test/server/server.sh acme /root/ik/dist/tools
       - name: Report
         if: always() && steps.kvm.outputs.available == 'true'
         run: |

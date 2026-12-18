@@ -25,6 +25,7 @@ The control plane gives it to the edge of every server with the edge role, throu
 |---|---|
 | `INNKEEPER_EDGE_ACME_DIRECTORY` | The certificate authority. Let's Encrypt by default. To try things out, use its staging service: `https://acme-staging-v02.api.letsencrypt.org/directory`. |
 | `INNKEEPER_EDGE_ACME_EMAIL` | A contact email for an edge that runs without Innkeeper's agent. The one from setup replaces it. |
+| `INNKEEPER_EDGE_ACME_ROOT` | A PEM file of the CA that signs the certificate authority's own HTTPS certificate, for a test CA such as Pebble. Not needed for Let's Encrypt. |
 
 After a change to this file, restart the edge:
 
