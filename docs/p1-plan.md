@@ -57,7 +57,7 @@ Sizes are rough: **S** is about one pull request, **M** two or three, **L** four
 - Force HTTPS, simple redirects, temporary preview URLs (D2).
 - Panel: create a site, add domains, see the records to add at the DNS provider (DNS is not hosted in P1), see the certificate's state.
 - Server checks: a static site created in the browser test, fetched through the edge, with a symlink-attack row from the static-file spike against the edge.
-- Design: [ADR-0020](adr/0020-sites-and-the-edge-routing-table.md), with three questions for the owner (where site files live, previews before the project domain, `www.`). Its pull requests: the model and API with the panel's site form; the site reconciler with the edge's static and redirect routes; DNS checks, certificate state and previews; the server checks.
+- Design: [ADR-0020](adr/0020-sites-and-the-edge-routing-table.md), its three questions decided by the owner on 2026-12-18 as recommended. Its pull requests: the model and API with the panel's site form; the site reconciler with the edge's static and redirect routes; DNS checks, certificate state and previews; the server checks.
 
 ### 3. PHP sites (L)
 

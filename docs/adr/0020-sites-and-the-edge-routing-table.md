@@ -53,7 +53,9 @@ What exists:
 
 ## Questions for the owner
 
-| | Question | Recommended |
+The owner took all three recommendations on 2026-12-18.
+
+| | Question | Recommended and decided |
 |---|---|---|
 | Q1 | Where a site's files live. | `~/sites/<site>/public`, so a project holds several sites. `cpmove` imports map `public_html` to a site. The cPanel habit, `~/public_html`, fits one site per account only. |
 | Q2 | Previews before the project domain. | sslip.io names, as D2 planned, so slice 2 does not wait for the domain. |
