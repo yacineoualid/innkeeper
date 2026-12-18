@@ -16,7 +16,9 @@ The **Server checks** workflow (`.github/workflows/server-checks.yml`) installs 
 - **Ubuntu 24.04**, on a GitHub runner;
 - **AlmaLinux 9**, in a virtual machine on a runner, with SELinux enforcing.
 
-On each it turns on a firewall first (ufw on Ubuntu, firewalld on AlmaLinux), so that the installer opens its port in it as on a real server. Then it runs the installer twice (an install, then an upgrade), the real-system tests, the browser test, an ACME check of the edge, and the static-file and isolation spikes. The ACME check runs [Pebble](https://github.com/letsencrypt/pebble), Let's Encrypt's test CA, on the server: the installed edge must get a certificate for a test host through a real challenge on port 80 or 443 and serve it over HTTPS, while a host outside its routing table gets none.
+On each it turns on a firewall first (ufw on Ubuntu, firewalld on AlmaLinux), so that the installer opens its port in it as on a real server. Then it runs the installer twice (an install, then an upgrade), the real-system tests, the browser test, an ACME check of the edge, and the static-file and isolation spikes.
+
+The edge gets its certificates from [Pebble](https://github.com/letsencrypt/pebble), Let's Encrypt's test CA, run on the server. Before the browser test, `server.sh pebble` starts it, points the edge at it, puts setup's public IPv4 address (`192.0.2.10`) on the loopback interface and maps the browser test's site domains to it in `/etc/hosts`. So the panel's DNS check finds them pointing at the server, and Pebble's challenges reach the edge through a real challenge on port 80 or 443. After the browser test, the ACME check gives the edge a backend route of its own: it must serve it over HTTPS, while a host outside its routing table gets no certificate.
 
 It runs on request, every Monday, and for pull requests and pushes to `main` that change the agent, the installer and packaging, setup, the spikes or the checks. To run it by hand, open **Actions**, then **Server checks**, then **Run workflow**.
 
@@ -40,15 +42,18 @@ It runs on request, every Monday, and for pull requests and pushes to `main` tha
 3. signs out, then signs in with the passkey;
 4. creates a hosting account with limits;
 5. runs commands as the account through the installed ik-cage, and checks what it sees: its own home only, a three-line `/etc/passwd`, no `/etc/shadow`, no FIFOs, only the cage's processes;
-6. starts a process in the account's slice and changes the limits;
-7. removes the account while that process runs.
+6. creates a static site with a domain and its `www.` alias in the panel (ADR-0020), waits for it to be ready, and checks where its domains point;
+7. on the server, checks the site's document root, fetches it through the edge over HTTPS with a certificate from Pebble, writes the account's own page and fetches it, and follows the `www.` redirect;
+8. runs the static-file spike's attacks against the edge, as the account (ADR-0017): links to another account's secret (absolute, relative and through a directory), a FIFO, and swap races that exchange a harmless file with a link to the secret or with a FIFO thousands of times while the edge is asked for it. The edge must serve none of the secret and answer every request. A control first checks that the edge's user can read the secret directly, so the attacks are real;
+9. starts a process in the account's slice and changes the limits;
+10. removes the account while that process runs, and checks that its site left the edge's routing table.
 
 Its settings come from the environment:
 
 | Variable | Meaning |
 |---|---|
 | `IK_SETUP_URL` | The setup link that the installer printed. The panel's address is taken from it. |
-| `IK_SYSTEM_CHECK` | The command that runs `test/server/account.sh` on the server, such as `sudo /path/to/test/server/account.sh`. Without it, the test checks only what the browser shows. |
+| `IK_SYSTEM_CHECK` | The command that runs `test/server/account.sh` on the server, such as `sudo /path/to/test/server/account.sh`. Without it, the test checks only what the browser shows. With it, run `server.sh pebble` on the server first. |
 | `IK_ACCOUNT_STATE` | The state a new account should reach: `Ready` by default, `Degraded` on a machine without systemd. |
 | `IK_EDGE_STATE` | The state the server's edge should show on the Servers page: `Ready` by default, `Failed` where `innkeeper-edge` does not run. |
 | `IK_CHROMIUM` | A Chromium to use instead of the one Playwright installs. |
@@ -61,7 +66,13 @@ On a disposable server with a checkout and the packages from `make package` (wit
 sudo test/server/server.sh install dist
 ```
 
-It prints the setup link last. The panel listens on the server's `127.0.0.1:8443`, so on your computer, open a tunnel first:
+It prints the setup link last. Then start Pebble and point the site's domains at the server, with Pebble built as the workflow builds it (`dist/tools/pebble` and `dist/tools/pebble-certs/`):
+
+```bash
+sudo test/server/server.sh pebble dist/tools
+```
+
+The panel listens on the server's `127.0.0.1:8443`, so on your computer, open a tunnel first:
 
 ```bash
 ssh -L 8443:localhost:8443 root@SERVER
@@ -85,7 +96,8 @@ Without systemd, accounts end up **Degraded** and `account.sh` cannot run. The b
 
 | Script | Runs on | What it does |
 |---|---|---|
-| `test/server/server.sh` | the server, as root | `install`, `upgrade`, `report` and `logs` |
-| `test/server/account.sh` | the server, as root | checks a hosting account: `present`, `cage`, `start`, `limits`, `absent` |
+| `test/server/server.sh` | the server, as root | `install`, `upgrade`, `pebble`, `acme`, `report` and `logs` |
+| `test/server/account.sh` | the server, as root | checks a hosting account: `present`, `cage`, `start`, `limits`, `absent`; its site through `site.sh` |
+| `test/server/site.sh` | the server, as root | checks an account's static site: `site` (served through the edge), `links` (the attacks), `unserved` |
 | `test/server/vm.sh` | the runner | boots the AlmaLinux 9 machine, runs commands in it, copies files and forwards ports |
 | `test/server/setup.yaml` | — | the setup answers for the install: a personal server with example names |
