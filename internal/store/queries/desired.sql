@@ -37,7 +37,7 @@ UPDATE nodes SET acked_revision = @revision WHERE id = @id AND removed_at IS NUL
 -- Records what the node reported. No row if the object is not on the node.
 UPDATE node_objects
 SET observed_generation = @observed_generation, state = @state, reason = @reason, message = @message,
-    status_at = @now::timestamptz
+    report = @report, status_at = @now::timestamptz
 WHERE node_id = @node_id AND kind = @kind AND object_id = @object_id
 RETURNING generation, revision, deleted;
 
@@ -60,3 +60,7 @@ SELECT * FROM node_objects
 WHERE node_id = @node_id AND deleted AND revision > @after AND revision <= @upto
 ORDER BY revision
 LIMIT @max_rows;
+
+-- name: ListLiveNodeObjects :many
+-- The objects of a kind on every node, without tombstones.
+SELECT * FROM node_objects WHERE kind = @kind AND NOT deleted;

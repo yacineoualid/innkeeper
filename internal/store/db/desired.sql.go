@@ -59,7 +59,7 @@ func (q *Queries) DeleteNodeObject(ctx context.Context, arg DeleteNodeObjectPara
 }
 
 const getNodeObject = `-- name: GetNodeObject :one
-SELECT node_id, kind, object_id, generation, spec, revision, deleted, observed_generation, state, reason, message, status_at FROM node_objects
+SELECT node_id, kind, object_id, generation, spec, revision, deleted, observed_generation, state, reason, message, status_at, report FROM node_objects
 WHERE node_id = $1 AND kind = $2 AND object_id = $3
 `
 
@@ -85,6 +85,7 @@ func (q *Queries) GetNodeObject(ctx context.Context, arg GetNodeObjectParams) (N
 		&i.Reason,
 		&i.Message,
 		&i.StatusAt,
+		&i.Report,
 	)
 	return i, err
 }
@@ -104,6 +105,45 @@ func (q *Queries) GetNodeRevisions(ctx context.Context, id uuid.UUID) (GetNodeRe
 	var i GetNodeRevisionsRow
 	err := row.Scan(&i.DesiredRevision, &i.AckedRevision, &i.CompactedRevision)
 	return i, err
+}
+
+const listLiveNodeObjects = `-- name: ListLiveNodeObjects :many
+SELECT node_id, kind, object_id, generation, spec, revision, deleted, observed_generation, state, reason, message, status_at, report FROM node_objects WHERE kind = $1 AND NOT deleted
+`
+
+// The objects of a kind on every node, without tombstones.
+func (q *Queries) ListLiveNodeObjects(ctx context.Context, kind string) ([]NodeObject, error) {
+	rows, err := q.db.Query(ctx, listLiveNodeObjects, kind)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []NodeObject{}
+	for rows.Next() {
+		var i NodeObject
+		if err := rows.Scan(
+			&i.NodeID,
+			&i.Kind,
+			&i.ObjectID,
+			&i.Generation,
+			&i.Spec,
+			&i.Revision,
+			&i.Deleted,
+			&i.ObservedGeneration,
+			&i.State,
+			&i.Reason,
+			&i.Message,
+			&i.StatusAt,
+			&i.Report,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const lockNode = `-- name: LockNode :one
@@ -139,7 +179,7 @@ func (q *Queries) NextNodeRevision(ctx context.Context, id uuid.UUID) (int64, er
 }
 
 const nodeObjectsAfter = `-- name: NodeObjectsAfter :many
-SELECT node_id, kind, object_id, generation, spec, revision, deleted, observed_generation, state, reason, message, status_at FROM node_objects
+SELECT node_id, kind, object_id, generation, spec, revision, deleted, observed_generation, state, reason, message, status_at, report FROM node_objects
 WHERE node_id = $1 AND revision > $2 AND (NOT deleted OR NOT $3::boolean)
 ORDER BY revision
 LIMIT $4
@@ -181,6 +221,7 @@ func (q *Queries) NodeObjectsAfter(ctx context.Context, arg NodeObjectsAfterPara
 			&i.Reason,
 			&i.Message,
 			&i.StatusAt,
+			&i.Report,
 		); err != nil {
 			return nil, err
 		}
@@ -193,7 +234,7 @@ func (q *Queries) NodeObjectsAfter(ctx context.Context, arg NodeObjectsAfterPara
 }
 
 const openTombstones = `-- name: OpenTombstones :many
-SELECT node_id, kind, object_id, generation, spec, revision, deleted, observed_generation, state, reason, message, status_at FROM node_objects
+SELECT node_id, kind, object_id, generation, spec, revision, deleted, observed_generation, state, reason, message, status_at, report FROM node_objects
 WHERE node_id = $1 AND deleted AND revision > $2 AND revision <= $3
 ORDER BY revision
 LIMIT $4
@@ -235,6 +276,7 @@ func (q *Queries) OpenTombstones(ctx context.Context, arg OpenTombstonesParams) 
 			&i.Reason,
 			&i.Message,
 			&i.StatusAt,
+			&i.Report,
 		); err != nil {
 			return nil, err
 		}
@@ -280,8 +322,8 @@ func (q *Queries) PutNodeObject(ctx context.Context, arg PutNodeObjectParams) er
 const setNodeObjectStatus = `-- name: SetNodeObjectStatus :one
 UPDATE node_objects
 SET observed_generation = $1, state = $2, reason = $3, message = $4,
-    status_at = $5::timestamptz
-WHERE node_id = $6 AND kind = $7 AND object_id = $8
+    report = $5, status_at = $6::timestamptz
+WHERE node_id = $7 AND kind = $8 AND object_id = $9
 RETURNING generation, revision, deleted
 `
 
@@ -290,6 +332,7 @@ type SetNodeObjectStatusParams struct {
 	State              string
 	Reason             string
 	Message            string
+	Report             []byte
 	Now                time.Time
 	NodeID             uuid.UUID
 	Kind               string
@@ -309,6 +352,7 @@ func (q *Queries) SetNodeObjectStatus(ctx context.Context, arg SetNodeObjectStat
 		arg.State,
 		arg.Reason,
 		arg.Message,
+		arg.Report,
 		arg.Now,
 		arg.NodeID,
 		arg.Kind,

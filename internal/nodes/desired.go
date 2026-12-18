@@ -34,6 +34,9 @@ const batchSize = 100
 const (
 	maxReason  = 64
 	maxMessage = 1000
+	// maxReport is the largest report kept, encoded; a larger one is
+	// dropped rather than stored.
+	maxReport = 64 << 10
 )
 
 // ErrNodeRemoved is returned when an object is placed on a removed node.
@@ -282,6 +285,23 @@ var objectStates = map[agentv1.ObjectState]string{
 	agentv1.ObjectState_OBJECT_STATE_DELETED:     "deleted",
 }
 
+// reportBytes encodes a status's report for the database: nil if there is
+// none, or if it is too large to keep.
+func reportBytes(st *agentv1.ObjectStatus) []byte {
+	var m proto.Message
+	switch r := st.GetReport().(type) {
+	case *agentv1.ObjectStatus_Edge:
+		m = r.Edge
+	default:
+		return nil
+	}
+	b, err := proto.Marshal(m)
+	if err != nil || len(b) > maxReport {
+		return nil
+	}
+	return b
+}
+
 // status records what the node reported about an object. A report on an
 // object the node does not have is ignored. When the node confirms that it
 // removed an object taken off it, the tombstone is cleared.
@@ -302,6 +322,7 @@ func (y *syncer) status(ctx context.Context, st *agentv1.ObjectStatus) error {
 		State:              state,
 		Reason:             truncate(st.GetReason(), maxReason),
 		Message:            truncate(st.GetMessage(), maxMessage),
+		Report:             reportBytes(st),
 		Now:                now,
 		NodeID:             y.node,
 		Kind:               kind,

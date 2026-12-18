@@ -9,17 +9,21 @@ import (
 	"encoding/base64"
 	"errors"
 	"net/netip"
+	"slices"
 	"strings"
 	"time"
 
 	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	nodev1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/node/v1"
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/node/v1/nodev1connect"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
 	"github.com/yacineoualid/innkeeper/internal/pki"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
@@ -39,10 +43,22 @@ func (h consoleHandler) ListNodes(ctx context.Context, req *nodev1.ListNodesRequ
 	if err != nil {
 		return nil, h.s.fail(ctx, "list nodes", err)
 	}
+	edges, err := h.s.store.Queries().ListLiveNodeObjects(ctx, edgeapi.Kind)
+	if err != nil {
+		return nil, h.s.fail(ctx, "list edges", err)
+	}
+	byNode := make(map[uuid.UUID]*db.NodeObject, len(edges))
+	for i := range edges {
+		byNode[edges[i].NodeID] = &edges[i]
+	}
 	now := h.s.cfg.Now()
 	res := &nodev1.ListNodesResponse{Nodes: make([]*nodev1.Node, 0, len(rows))}
 	for _, n := range rows {
-		res.Nodes = append(res.Nodes, nodeMessage(n, now))
+		m := nodeMessage(n, now)
+		if o := byNode[n.ID]; o != nil || slices.Contains(n.Roles, "edge") {
+			m.Edge = nodeEdge(o)
+		}
+		res.Nodes = append(res.Nodes, m)
 	}
 	return res, nil
 }
@@ -229,4 +245,33 @@ func (s *Service) fail(ctx context.Context, what string, err error) error {
 	}
 	s.log.ErrorContext(ctx, what, "error", err)
 	return connect.NewError(connect.CodeInternal, "internal error")
+}
+
+// edgeStates maps an edge object's recorded state to the API's.
+var edgeStates = map[string]nodev1.EdgeState{
+	"progressing": nodev1.EdgeState_EDGE_STATE_APPLYING,
+	"ready":       nodev1.EdgeState_EDGE_STATE_READY,
+	"degraded":    nodev1.EdgeState_EDGE_STATE_DEGRADED,
+	"failed":      nodev1.EdgeState_EDGE_STATE_FAILED,
+}
+
+// nodeEdge describes a server's edge from its edge object: applying until
+// the agent reports on the latest settings, then what it reported. The last
+// report of what the edge has is kept while new settings are on their way.
+func nodeEdge(o *db.NodeObject) *nodev1.NodeEdge {
+	e := &nodev1.NodeEdge{State: nodev1.EdgeState_EDGE_STATE_APPLYING}
+	if o == nil {
+		return e
+	}
+	if o.StatusAt != nil {
+		e.ReportedAt = timestamppb.New(*o.StatusAt)
+	}
+	if st, ok := edgeStates[o.State]; ok && o.ObservedGeneration >= o.Generation {
+		e.State, e.Reason, e.Message = st, o.Reason, o.Message
+	}
+	r := &agentv1.EdgeReport{}
+	if len(o.Report) > 0 && proto.Unmarshal(o.Report, r) == nil {
+		e.Hosts, e.Issuing, e.Certificates, e.CertificatesTotal = r.GetHosts(), r.GetIssuing(), r.GetCertificates(), r.GetCertificatesTotal()
+	}
+	return e
 }
