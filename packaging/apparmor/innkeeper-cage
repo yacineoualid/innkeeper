@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+#
+# Innkeeper's account cage (ADR-0005). Ubuntu 23.10 and later refuse user
+# namespaces to unprivileged programs without an AppArmor profile that
+# allows them (kernel.apparmor_restrict_unprivileged_userns=1), and
+# bubblewrap needs one to build the cage. This profile lets ik-cage make
+# it, and bubblewrap inherits the profile from ik-cage, which runs no
+# other program. Everything else stays unconfined, as without the profile.
+
+abi <abi/4.0>,
+include <tunables/global>
+
+profile innkeeper-cage /usr/lib/innkeeper/ik-cage flags=(unconfined) {
+  userns,
+
+  # Site-specific additions; see /etc/apparmor.d/local/README.
+  include if exists <local/innkeeper-cage>
+}

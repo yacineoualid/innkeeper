@@ -8,3 +8,9 @@ if [ -d /run/systemd/system ]; then
   # Restart after an upgrade; does nothing if the service is not running.
   systemctl try-restart innkeeperd.service >/dev/null 2>&1 || true
 fi
+# The cage's AppArmor profile (deb only), where AppArmor runs.
+profile=/etc/apparmor.d/innkeeper-cage
+if [ -f "$profile" ] && [ -d /sys/kernel/security/apparmor ] && command -v apparmor_parser >/dev/null 2>&1; then
+  apparmor_parser -r -W "$profile" >/dev/null 2>&1 ||
+    echo "innkeeper-agent: could not load $profile; shells and SFTP will not work until it loads" >&2
+fi
