@@ -10,7 +10,7 @@ The question, from [ADR-0005](../../docs/adr/0005-account-isolation.md): can sto
 
 ## What is here
 
-- `internal/cage` (in the main tree): ik-cage, the launcher for shells and SFTP. It builds the bubblewrap command line and the seccomp filter that refuses `mknod` and `mknodat`. This is product code; the spike tests it. Its threats are in the [isolation threat note](../../docs/security/threat-note-isolation.md).
+- `internal/cage` and `cmd/ik-cage` (in the main tree): ik-cage, the launcher for shells and SFTP. It builds the bubblewrap command line and the seccomp filter that refuses `mknod` and `mknodat`, and runs bubblewrap. This is product code, installed by the agent package with its AppArmor profile; the spike tests it. Its threats are in the [isolation threat note](../../docs/security/threat-note-isolation.md).
 - `iktest/`: a helper that `run.sh` builds once, statically, and runs as the accounts:
   - `cage`: runs a command in the account's cage, as ik-cage will;
   - `inside`: prints what the process can see and do (other homes, another account's file, `/etc/shadow`, `/etc/passwd`, other users' processes, the host's `/tmp`, `mkfifo`, its seccomp and no_new_privs state);
