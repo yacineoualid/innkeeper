@@ -88,7 +88,9 @@ func Slice(a Account) string {
 }
 
 // Build returns the bubblewrap command line that runs cmd as the account in
-// its cage. With no cmd it runs the account's shell as a login shell.
+// its cage. With no cmd it runs the account's shell as a login shell. Call
+// it as the account: it leaves out the database sockets that the account
+// cannot reach.
 func Build(a Account, cmd []string, o Options) (*Plan, error) {
 	if err := a.check(); err != nil {
 		return nil, err
@@ -131,7 +133,9 @@ func Build(a Account, cmd []string, o Options) (*Plan, error) {
 	add("--proc", "/proc", "--dev", "/dev")
 	add("--tmpfs", "/tmp", "--tmpfs", "/var/tmp", "--tmpfs", "/run")
 	for _, s := range sockets {
-		add("--ro-bind-try", s, s)
+		if reachable(path.Join(root, s)) {
+			add("--ro-bind-try", s, s)
+		}
 	}
 	// The account's own runtime directory, which pam_systemd makes for a
 	// login. Tools such as rootless podman keep state there and record its
@@ -188,6 +192,15 @@ func (a Account) check() error {
 		return fmt.Errorf("cage: the shell %q is not an absolute path", a.Shell)
 	}
 	return nil
+}
+
+// reachable reports whether the caller can reach a path. bubblewrap's -try
+// options skip a source that is missing, but stop at one the account may
+// not reach, such as MySQL's socket in /var/lib/mysql, a mode 0700
+// directory on Debian and Ubuntu.
+func reachable(p string) bool {
+	_, err := os.Stat(p)
+	return err == nil
 }
 
 // Passwd returns the cage's /etc/passwd: root, nobody and the account.

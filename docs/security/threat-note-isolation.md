@@ -2,7 +2,7 @@
 
 This note covers how hosting accounts on one server are kept apart: ik-cage for shells and SFTP (`internal/cage`), the systemd sandbox for an account's services, the `mknod` filter, and the account's slice ([ADR-0005](../adr/0005-account-isolation.md)). Creating accounts and writing their slice drop-ins is in the [accounts threat note](threat-note-accounts.md); web servers reading account files are in the [web files threat note](threat-note-web-files.md).
 
-It is listed for the external security audit. The design is still being tested by the [isolation spike](../../spikes/isolation/README.md); nothing here is in production use yet.
+It is listed for the external security audit. The design is still being tested by the [isolation spike](../../spikes/isolation/README.md). The agent package installs ik-cage (`/usr/lib/innkeeper/ik-cage`), but accounts cannot log in yet, so nothing uses it in production.
 
 ## Assets
 
@@ -24,13 +24,16 @@ It is listed for the external security audit. The design is still being tested b
 | An account gains privileges through a setuid program in the cage | bubblewrap sets no_new_privs and drops every capability; the cage's `/usr` is read-only | `TestBuild`; spike column "Seccomp, NNP" |
 | Hostile environment variables (`LD_PRELOAD`, a bad `PATH`) reach the cage | The environment is cleared; only `HOME`, `USER`, `LOGNAME`, `SHELL`, `PATH` and the few names the launcher passes on (`TERM`, `LANG`…), if valid, are set | `TestBuild` |
 | A crafted account record makes ik-cage bind the wrong directory or run as root | `Build` refuses a bad name, UID or GID 0, a relative or unclean home, a home at the top level, and a relative shell | `TestBuildRefuses` |
+| ik-cage's AppArmor profile, which lets it make user namespaces where Ubuntu restricts them, is used to give another program that power | The profile attaches only to `/usr/lib/innkeeper/ik-cage`, a root-owned file, and ik-cage runs only `/usr/bin/bwrap`, never a program found through the account's `PATH`. What bubblewrap then runs is in the cage, where nested user namespaces are allowed anyway (ADR-0005, decision 3) | `TestLaunch`; the server checks' cage check on Ubuntu |
+| The cage fails for every account because a path it shows cannot be reached | The database sockets are shown only when the account can reach them: bubblewrap's `-try` options skip a missing path but stop at an unreachable one, such as `/var/lib/mysql/mysql.sock` on Debian and Ubuntu | `TestBuildSockets`; the server checks' cage check on Ubuntu, which has MySQL |
 | An account escapes its session's terminal with `TIOCSTI` | Non-interactive commands run in a new session (`--new-session`) | `TestBuild` |
 | One account starves the others of CPU, memory, processes or disk bandwidth | Everything an account runs is placed in its slice, with the agent's limits | Spike "Noisy neighbour" table |
 
 ## Known gaps (accepted for now)
 
-- **Rootless containers.** Rootless podman cannot run under no_new_privs, under the `mknod` filter (its conmon makes a FIFO in the container storage) or under a Landlock file-system rule (which refuses mounts). Inside containers, FIFOs can then be refused only by the container's own seccomp profile, which an account driving podman itself can override. ADR-0005 must decide whether accounts get containers only through Innkeeper. Until then, every shared reader must stay safe with FIFOs: the edge already is ([ADR-0017](../adr/0017-web-server-file-access.md)).
+- **Rootless containers.** Rootless podman cannot run under no_new_privs, under the `mknod` filter (its conmon makes a FIFO in the container storage) or under a Landlock file-system rule (which refuses mounts). Inside containers, FIFOs can then be refused only by the container's own seccomp profile, which an account driving podman itself can override. So accounts get containers only through Innkeeper for the MVP (ADR-0005, decision 1). Every shared reader must still stay safe with FIFOs: the edge already is ([ADR-0017](../adr/0017-web-server-file-access.md)).
+- **Ubuntu's user namespace restriction is waived for the cage.** Any account can run ik-cage, and so make a user namespace, which Ubuntu otherwise refuses to unprivileged programs to shrink the kernel surface they reach. This is the price of the cage on Ubuntu (ADR-0005, decision 6).
 - **The kernel is shared.** The cage is weaker than a virtual machine: a kernel bug reachable from an unprivileged user namespace or a system call can break it. Nested user namespaces are still allowed in the cage.
 - **The cage shows the account's own cgroup** at `/sys/fs/cgroup`, read-only, and its runtime directory. Neither holds other accounts' data, but `/sys/fs/cgroup` gives away the account's own usage counters, which it could read anyway.
-- **Not yet tested on the target systems.** The spike has run only in a container without systemd, cgroup v2, quotas, SELinux or AppArmor. The test servers decide whether these mitigations hold on Ubuntu 24.04 and AlmaLinux 9.
+- **Tested on runners, not yet on servers.** The server checks run the spike and the installed ik-cage on Ubuntu 24.04 and AlmaLinux 9 ([testing](../testing.md)). Timings on more than 2 CPUs, and quotas under SELinux, wait for the test servers.
 - **Quotas** (ADR-0005, point 4) and **network rules** (point 5) are not written yet.

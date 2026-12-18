@@ -98,6 +98,8 @@ cmd_report() {
 		fi
 	fi
 	if [[ -d /sys/kernel/security/apparmor ]]; then
+		printf -- '- AppArmor profile of the cage: %s\n' \
+			"$(grep -m1 '^innkeeper-cage ' /sys/kernel/security/apparmor/profiles 2>/dev/null || echo 'not loaded')"
 		printf -- '- AppArmor denials since boot: %s\n' \
 			"$(journalctl -k -b --no-pager 2>/dev/null | grep -c 'apparmor="DENIED"' || true)"
 	fi
