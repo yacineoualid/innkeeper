@@ -62,7 +62,8 @@ Before this ADR is accepted, the spike must also run on the test servers:
 The server checks ([ADR-0019](0019-server-checks-on-ci-runners.md)) ran the spike on Ubuntu 24.04 and on AlmaLinux 9.9 with SELinux enforcing, with systemd as PID 1 (2026-12-18, [results](../../spikes/static-files/README.md#server-checks-ubuntu-2404-and-almalinux-9-2026-12-18)):
 
 - **`BindReadOnlyPaths=` keeps `nosymfollow`** on systemd 255 and 252, so the drop-in above works as written.
-- The table matches the first run on both systems, with no denial logged on AlmaLinux. Apache was started by the script, though, not as a service, so it may not have run in `httpd_t`; that check is still to do.
+- The table matches the first run on both systems, with no denial logged on AlmaLinux. Apache was started by the script there, not as a service, so it did not run in `httpd_t`.
+- **Apache as a service, in `httpd_t`** (PR #12, [results](../../spikes/static-files/README.md#apache-in-httpd_t-on-almalinux-with-adr-0005s-labels-pr-12)): with the site labelled `httpd_user_content_t` and the `httpd_enable_homedirs` boolean (ADR-0005, decision 5), SELinux by itself refused every attack in the table, FIFOs included, even with `FollowSymLinks`. Labels without the boolean break the site. On AlmaLinux this is a second layer; the `nosymfollow` view and the FIFO filter stay, as Ubuntu has no such layer.
 - The races found nothing on these 2-CPU machines, so they prove nothing there; the first run's race results stand.
 - The `mknod` filter refused `mkfifo` in an app and a cron job on both systems, in the PHP-FPM pool on Ubuntu (on AlmaLinux the pool could not read the site at all), in the cage's shell on AlmaLinux (on Ubuntu the cage did not start; SFTP has no such operation), and in containers with Innkeeper's seccomp profile. A container that the account runs with podman's own profile can still make a FIFO (ADR-0005).
 

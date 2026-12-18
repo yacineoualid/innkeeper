@@ -304,7 +304,7 @@ jobs:
       - name: Run the static-file spike
         if: always() && steps.kvm.outputs.available == 'true'
         run: |
-          test/server/vm.sh ssh dnf install -y -q httpd nginx
+          test/server/vm.sh ssh dnf install -y -q httpd nginx policycoreutils-python-utils setools-console
           test/server/vm.sh ssh 'GOSERVE=/root/ik/dist/tools/goserve bash /root/ik/spikes/static-files/run.sh </dev/null' \
             > "$RUNNER_TEMP/static-files.md"
       - name: Run the isolation spike
