@@ -2,13 +2,28 @@
 
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
-import { type DomainCheck, type Site, SiteService } from "@innkeeper/api";
+import { type DomainCheck, type PhpVersion, type Site, SiteService } from "@innkeeper/api";
 import { Badge, Button, Card, Checkbox, EmptyState, Field, Notice } from "@innkeeper/ui";
 import { Globe, Plus } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
-import { checkSiteName, describeSiteState, siteRefreshInterval } from "../../lib/sites.ts";
+import {
+  checkSiteName,
+  describeSiteState,
+  kindLabel,
+  siteRefreshInterval,
+} from "../../lib/sites.ts";
+import {
+  defaultPhpVersion,
+  type KindChoice,
+  KindControl,
+  PhpVersionSelect,
+  type SiteStack,
+  SiteStackForm,
+  siteKind,
+  usePhpVersions,
+} from "./SiteStack.tsx";
 
 /** A project's sites: their domains, the DNS records to add, and forms to change them. */
 export function Sites({ projectId, canManage }: { projectId: string; canManage: boolean }) {
@@ -18,6 +33,7 @@ export function Sites({ projectId, canManage }: { projectId: string; canManage: 
     { refetchInterval: (query) => siteRefreshInterval(query.state.data?.sites ?? []) },
   );
   const sites = data?.sites ?? [];
+  const versions = usePhpVersions();
   return (
     <Card title="Sites and apps">
       <div className="flex flex-col gap-4">
@@ -32,11 +48,17 @@ export function Sites({ projectId, canManage }: { projectId: string; canManage: 
         {sites.length > 0 && (
           <ul aria-label="Sites" className="divide-y divide-line">
             {sites.map((s) => (
-              <SiteItem key={s.id} site={s} canManage={canManage} onChange={refetch} />
+              <SiteItem
+                key={s.id}
+                site={s}
+                canManage={canManage}
+                versions={versions}
+                onChange={refetch}
+              />
             ))}
           </ul>
         )}
-        {canManage && <NewSite projectId={projectId} onCreated={refetch} />}
+        {canManage && <NewSite projectId={projectId} versions={versions} onCreated={refetch} />}
       </div>
     </Card>
   );
@@ -45,12 +67,15 @@ export function Sites({ projectId, canManage }: { projectId: string; canManage: 
 function SiteItem({
   site,
   canManage,
+  versions,
   onChange,
 }: {
   site: Site;
   canManage: boolean;
+  versions: PhpVersion[];
   onChange: () => Promise<unknown>;
 }) {
+  const [changing, setChanging] = useState(false);
   const transport = useTransport();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -70,14 +95,17 @@ function SiteItem({
     }
   }
 
-  async function run(action: () => Promise<unknown>) {
+  /** Runs a change and refreshes the list; false if it failed, with the error shown. */
+  async function run(action: () => Promise<unknown>): Promise<boolean> {
     setBusy(true);
     setError(undefined);
     try {
       await action();
       await onChange();
+      return true;
     } catch (e) {
       setError(errorMessage(e));
+      return false;
     } finally {
       setBusy(false);
     }
@@ -90,18 +118,41 @@ function SiteItem({
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="font-medium">{site.name}</h3>
           <Badge tone={tone}>{label}</Badge>
+          <Badge tone="neutral">{kindLabel(site)}</Badge>
         </div>
         {canManage && (
-          <Button
-            variant="danger"
-            busy={busy}
-            aria-label={`Remove ${site.name}`}
-            onClick={() => void run(() => sites.removeSite({ id: site.id }))}
-          >
-            Remove
-          </Button>
+          <div className="flex gap-2">
+            {!changing && (
+              <Button
+                aria-label={`Change what ${site.name} runs`}
+                disabled={busy}
+                onClick={() => setChanging(true)}
+              >
+                Change
+              </Button>
+            )}
+            <Button
+              variant="danger"
+              busy={busy}
+              aria-label={`Remove ${site.name}`}
+              onClick={() => void run(() => sites.removeSite({ id: site.id }))}
+            >
+              Remove
+            </Button>
+          </div>
         )}
       </div>
+      {changing && (
+        <SiteStackForm
+          site={site}
+          versions={versions}
+          busy={busy}
+          onCancel={() => setChanging(false)}
+          onSave={async (stack: SiteStack) => {
+            if (await run(() => sites.updateSite({ id: site.id, ...stack }))) setChanging(false);
+          }}
+        />
+      )}
       <p className="text-xs text-fg-muted">
         {detail} Files: <span className="font-mono">{site.documentRoot}</span>
       </p>
@@ -221,15 +272,15 @@ function AddDomain({
   busy,
 }: {
   siteName: string;
-  onAdd: (domain: string, addWww: boolean) => Promise<void>;
+  /** Adds the domain; false if that failed. */
+  onAdd: (domain: string, addWww: boolean) => Promise<boolean>;
   busy: boolean;
 }) {
   const [domain, setDomain] = useState("");
   const [www, setWww] = useState(true);
   async function submit(event: FormEvent) {
     event.preventDefault();
-    await onAdd(domain.trim(), www);
-    setDomain("");
+    if (await onAdd(domain.trim(), www)) setDomain("");
   }
   return (
     <form onSubmit={submit} noValidate className="flex flex-wrap items-end gap-3">
@@ -253,15 +304,20 @@ function AddDomain({
 /** A form that creates a site, with its first domain if given. */
 function NewSite({
   projectId,
+  versions,
   onCreated,
 }: {
   projectId: string;
+  versions: PhpVersion[];
   onCreated: () => Promise<unknown>;
 }) {
   const transport = useTransport();
   const [name, setName] = useState("");
   const [domain, setDomain] = useState("");
   const [www, setWww] = useState(true);
+  const [kind, setKind] = useState<KindChoice>("static");
+  const [chosenVersion, setVersion] = useState("");
+  const version = chosenVersion || defaultPhpVersion(versions);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -281,6 +337,8 @@ function NewSite({
         name: wanted,
         domain: domain.trim(),
         addWww: domain.trim() !== "" && www,
+        kind: siteKind(kind),
+        phpVersion: kind === "php" ? version : "",
       });
       setName("");
       setDomain("");
@@ -327,6 +385,10 @@ function NewSite({
         checked={www}
         onChange={(e) => setWww(e.target.checked)}
       />
+      <KindControl name={`new-site-kind-${projectId}`} value={kind} onChange={setKind} />
+      {kind === "php" && (
+        <PhpVersionSelect versions={versions} value={version} onChange={setVersion} />
+      )}
       {error && <Notice tone="danger">{error}</Notice>}
       <div>
         <Button type="submit" variant="primary" busy={busy}>

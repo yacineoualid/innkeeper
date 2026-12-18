@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { type Site, SiteState } from "@innkeeper/api";
+import { type PhpSettings, type PhpVersion, type Site, SiteKind, SiteState } from "@innkeeper/api";
 import type { Tone } from "@innkeeper/ui";
-import { sentence } from "./format.ts";
+import { formatDate, sentence } from "./format.ts";
 
 /** Site names: 3 to 32 lowercase letters, digits and hyphens (ADR-0020). */
 export const siteNamePattern = /^[a-z][a-z0-9-]{1,30}[a-z0-9]$/;
@@ -59,4 +59,50 @@ export function describeSiteState(site: Pick<Site, "state" | "reason" | "message
     return { ...s, detail: site.reason ? `${msg} (${site.reason})` : msg };
   }
   return s;
+}
+
+/** What a site runs, in a word or two: "Static" or "PHP 8.4". */
+export function kindLabel(site: Pick<Site, "kind" | "phpVersion">): string {
+  return site.kind === SiteKind.PHP ? `PHP ${site.phpVersion}` : "Static";
+}
+
+/** A PHP version as the version list shows it. */
+export function phpVersionLabel(
+  v: Pick<PhpVersion, "version" | "isDefault" | "securitySupported">,
+): string {
+  if (!v.securitySupported) return `${v.version}, no security fixes`;
+  return v.isDefault ? `${v.version} (default)` : v.version;
+}
+
+/** Why a version should be avoided, or undefined if it is supported. */
+export function phpVersionWarning(
+  v: Pick<PhpVersion, "version" | "securitySupported" | "securitySupportUntil"> | undefined,
+): string | undefined {
+  if (!v || v.securitySupported) return undefined;
+  const since = v.securitySupportUntil ? ` since ${formatDate(v.securitySupportUntil)}` : "";
+  return `The PHP project has fixed no security problems in PHP ${v.version}${since}. Use it only for an old site that cannot move to a newer version yet.`;
+}
+
+/** The ranges of the PHP settings, as the server checks them (ADR-0021). */
+export const phpLimits = {
+  memoryLimitMib: { min: 32, max: 4096 },
+  uploadMaxMib: { min: 1, max: 2048 },
+  maxExecutionSeconds: { min: 1, max: 3600 },
+} as const;
+
+/** Why the settings cannot be saved, or undefined if they can. */
+export function checkPhpSettings(
+  s: Pick<PhpSettings, "memoryLimitMib" | "uploadMaxMib" | "maxExecutionSeconds">,
+): string | undefined {
+  const { memoryLimitMib: m, uploadMaxMib: u, maxExecutionSeconds: t } = phpLimits;
+  if (!(s.memoryLimitMib >= m.min && s.memoryLimitMib <= m.max)) {
+    return `Use a memory limit of ${m.min} to ${m.max} MiB.`;
+  }
+  if (!(s.uploadMaxMib >= u.min && s.uploadMaxMib <= u.max)) {
+    return `Use an upload size of ${u.min} to ${u.max} MiB.`;
+  }
+  if (!(s.maxExecutionSeconds >= t.min && s.maxExecutionSeconds <= t.max)) {
+    return `Use an execution time of ${t.min} to ${t.max} seconds.`;
+  }
+  return undefined;
 }

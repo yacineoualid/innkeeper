@@ -11,11 +11,16 @@ import {
   DnsRecordSchema,
   DomainCheckSchema,
   DomainSchema,
+  ListPhpVersionsResponseSchema,
   ListSitesResponseSchema,
+  PhpSettingsSchema,
+  PhpVersionSchema,
   RemoveSiteResponseSchema,
+  SiteKind,
   SiteSchema,
   SiteService,
   SiteState,
+  UpdateSiteResponseSchema,
 } from "@innkeeper/api";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
@@ -44,6 +49,41 @@ const blog = create(SiteSchema, {
     create(DnsRecordSchema, { name: "www.example.com", type: "A", value: "203.0.113.10" }),
   ],
 });
+
+const php = create(SiteSchema, {
+  id: "s3",
+  name: "shop",
+  projectId: "a1",
+  projectName: "alice",
+  documentRoot: "/home/alice/sites/shop/public",
+  state: SiteState.READY,
+  kind: SiteKind.PHP,
+  phpVersion: "8.3",
+  phpSettings: create(PhpSettingsSchema, {
+    memoryLimitMib: 256,
+    uploadMaxMib: 64,
+    maxExecutionSeconds: 60,
+  }),
+});
+
+const until = (year: number) => timestampFromDate(new Date(Date.UTC(year, 11, 31)));
+const versions = [
+  create(PhpVersionSchema, {
+    version: "8.4",
+    isDefault: true,
+    securitySupported: true,
+    securitySupportUntil: until(2028),
+  }),
+  create(PhpVersionSchema, {
+    version: "8.3",
+    securitySupported: true,
+    securitySupportUntil: until(2027),
+  }),
+  create(PhpVersionSchema, {
+    version: "7.4",
+    securitySupportUntil: timestampFromDate(new Date(Date.UTC(2022, 10, 28))),
+  }),
+];
 
 function api(calls: Record<string, (req: unknown) => void>, sites = [blog]) {
   return createRouterTransport(({ service }) => {
@@ -76,6 +116,11 @@ function api(calls: Record<string, (req: unknown) => void>, sites = [blog]) {
         calls.remove?.(req);
         return create(RemoveSiteResponseSchema, {});
       },
+      updateSite: (req) => {
+        calls.update?.(req);
+        return create(UpdateSiteResponseSchema, { site: php });
+      },
+      listPhpVersions: () => create(ListPhpVersionsResponseSchema, { versions }),
     });
   });
 }
@@ -156,5 +201,94 @@ describe("Sites", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Remove blog" }));
     await waitFor(() => expect(remove).toHaveBeenCalledWith(expect.objectContaining({ id: "s1" })));
+  });
+
+  it("creates a PHP site with the default version, and warns about old ones", async () => {
+    const create = vi.fn();
+    renderWithApi(<Sites projectId="a1" canManage />, api({ create }, []));
+    const form = await screen.findByRole("form", { name: "New site" });
+    expect(within(form).queryByLabelText("PHP version")).not.toBeInTheDocument();
+    fireEvent.click(within(form).getByRole("radio", { name: "PHP" }));
+    const select = await within(form).findByLabelText("PHP version");
+    await waitFor(() => expect(select).toHaveValue("8.4"));
+    expect(within(form).getByRole("option", { name: "8.4 (default)" })).toBeInTheDocument();
+    expect(
+      within(form).getByRole("option", { name: "7.4, no security fixes" }),
+    ).toBeInTheDocument();
+
+    fireEvent.change(select, { target: { value: "7.4" } });
+    expect(
+      within(form).getByText(/fixed no security problems in PHP 7.4 since/),
+    ).toBeInTheDocument();
+    fireEvent.change(select, { target: { value: "8.4" } });
+
+    fireEvent.change(within(form).getByLabelText("Site name"), { target: { value: "shop" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Create site" }));
+    await waitFor(() =>
+      expect(create).toHaveBeenCalledWith(
+        expect.objectContaining({ name: "shop", kind: SiteKind.PHP, phpVersion: "8.4" }),
+      ),
+    );
+    await expectAccessible();
+  });
+
+  it("changes a PHP site's version and settings, checked first", async () => {
+    const update = vi.fn();
+    renderWithApi(<Sites projectId="a1" canManage />, api({ update }, [php]));
+    const sites = await screen.findByRole("list", { name: "Sites" });
+    expect(within(sites).getByText("PHP 8.3")).toBeInTheDocument();
+    fireEvent.click(within(sites).getByRole("button", { name: "Change what shop runs" }));
+    const form = screen.getByRole("form", { name: "What shop runs" });
+    expect(within(form).getByLabelText("PHP version")).toHaveValue("8.3");
+
+    fireEvent.change(within(form).getByLabelText("Memory limit (MiB)"), {
+      target: { value: "8" },
+    });
+    fireEvent.click(within(form).getByRole("button", { name: "Save" }));
+    expect(
+      await within(form).findByText("Use a memory limit of 32 to 4096 MiB."),
+    ).toBeInTheDocument();
+    expect(update).not.toHaveBeenCalled();
+
+    fireEvent.change(within(form).getByLabelText("Memory limit (MiB)"), {
+      target: { value: "512" },
+    });
+    fireEvent.change(within(form).getByLabelText("PHP version"), { target: { value: "8.4" } });
+    fireEvent.click(within(form).getByLabelText(/Show errors in pages/));
+    fireEvent.click(within(form).getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: "s3",
+          kind: SiteKind.PHP,
+          phpVersion: "8.4",
+          phpSettings: expect.objectContaining({
+            memoryLimitMib: 512,
+            uploadMaxMib: 64,
+            maxExecutionSeconds: 60,
+            displayErrors: true,
+          }),
+        }),
+      ),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("form", { name: "What shop runs" })).not.toBeInTheDocument(),
+    );
+    await expectAccessible();
+  });
+
+  it("turns a PHP site static, keeping its PHP for later", async () => {
+    const update = vi.fn();
+    renderWithApi(<Sites projectId="a1" canManage />, api({ update }, [php]));
+    fireEvent.click(await screen.findByRole("button", { name: "Change what shop runs" }));
+    const form = screen.getByRole("form", { name: "What shop runs" });
+    fireEvent.click(within(form).getByRole("radio", { name: "Static files" }));
+    expect(within(form).getByText(/PHP files are neither run nor served/)).toBeInTheDocument();
+    fireEvent.click(within(form).getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(update).toHaveBeenCalledWith(
+        expect.objectContaining({ id: "s3", kind: SiteKind.STATIC }),
+      ),
+    );
   });
 });

@@ -1,10 +1,54 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { SiteState } from "@innkeeper/api";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { SiteKind, SiteState } from "@innkeeper/api";
 import { describe, expect, it } from "vitest";
-import { checkSiteName, describeSiteState, siteRefreshInterval } from "./sites.ts";
+import {
+  checkPhpSettings,
+  checkSiteName,
+  describeSiteState,
+  kindLabel,
+  phpVersionLabel,
+  phpVersionWarning,
+  siteRefreshInterval,
+} from "./sites.ts";
 
 describe("sites", () => {
+  it("labels kinds and PHP versions", () => {
+    expect(kindLabel({ kind: SiteKind.STATIC, phpVersion: "8.3" })).toBe("Static");
+    expect(kindLabel({ kind: SiteKind.PHP, phpVersion: "8.3" })).toBe("PHP 8.3");
+    expect(phpVersionLabel({ version: "8.4", isDefault: true, securitySupported: true })).toBe(
+      "8.4 (default)",
+    );
+    expect(phpVersionLabel({ version: "8.3", isDefault: false, securitySupported: true })).toBe(
+      "8.3",
+    );
+    expect(phpVersionLabel({ version: "7.4", isDefault: false, securitySupported: false })).toBe(
+      "7.4, no security fixes",
+    );
+  });
+
+  it("warns about versions without security fixes, with the date in UTC", () => {
+    expect(phpVersionWarning(undefined)).toBeUndefined();
+    expect(phpVersionWarning({ version: "8.4", securitySupported: true })).toBeUndefined();
+    const warning = phpVersionWarning({
+      version: "8.1",
+      securitySupported: false,
+      securitySupportUntil: timestampFromDate(new Date(Date.UTC(2025, 11, 31))),
+    });
+    expect(warning).toMatch(/PHP 8\.1 since/);
+    expect(warning).toMatch(/2025/);
+    expect(warning).toMatch(/31/);
+  });
+
+  it("checks PHP settings against the server's ranges", () => {
+    const ok = { memoryLimitMib: 256, uploadMaxMib: 64, maxExecutionSeconds: 60 };
+    expect(checkPhpSettings(ok)).toBeUndefined();
+    expect(checkPhpSettings({ ...ok, memoryLimitMib: 31 })).toMatch(/memory/);
+    expect(checkPhpSettings({ ...ok, uploadMaxMib: 2049 })).toMatch(/upload/);
+    expect(checkPhpSettings({ ...ok, maxExecutionSeconds: Number.NaN })).toMatch(/execution/);
+  });
+
   it("refreshes often while a site is being applied", () => {
     expect(siteRefreshInterval([])).toBe(15_000);
     expect(siteRefreshInterval([{ state: SiteState.READY }])).toBe(15_000);

@@ -10,6 +10,14 @@ export function formatTime(ts: Timestamp | undefined, fallback = "never"): strin
   return ts ? dateTime.format(timestampDate(ts)) : fallback;
 }
 
+const calendarDate = new Intl.DateTimeFormat(undefined, { dateStyle: "long", timeZone: "UTC" });
+
+/** A calendar date for people, such as 31 December 2026. The date is read
+ * in UTC, where such dates are kept. */
+export function formatDate(ts: Timestamp): string {
+  return calendarDate.format(timestampDate(ts));
+}
+
 /** An amount in euros for people, such as "€12.99". */
 export function formatMoney(cents: number, locale?: string): string {
   return new Intl.NumberFormat(locale, { style: "currency", currency: "EUR" }).format(cents / 100);

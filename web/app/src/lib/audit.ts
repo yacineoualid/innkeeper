@@ -30,6 +30,7 @@ const actions: Record<string, string> = {
   "hosting.account_updated": "Hosting account limits changed",
   "hosting.account_removed": "Hosting account removed",
   "hosting.site_created": "Site created",
+  "hosting.site_updated": "Site changed",
   "hosting.site_removed": "Site removed",
   "hosting.domain_added": "Domain added",
   "hosting.domain_removed": "Domain removed",
