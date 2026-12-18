@@ -45,8 +45,9 @@ It runs on request, every Monday, and for pull requests and pushes to `main` tha
 6. creates a static site with a domain and its `www.` alias in the panel (ADR-0020), waits for it to be ready, and checks where its domains point;
 7. on the server, checks the site's document root, fetches it through the edge over HTTPS with a certificate from Pebble, writes the account's own page and fetches it, and follows the `www.` redirect;
 8. runs the static-file spike's attacks against the edge, as the account (ADR-0017): links to another account's secret (absolute, relative and through a directory), a FIFO, and swap races that exchange a harmless file with a link to the secret or with a FIFO thousands of times while the edge is asked for it. The edge must serve none of the secret and answer every request. A control first checks that the edge's user can read the secret directly, so the attacks are real;
-9. starts a process in the account's slice and changes the limits;
-10. removes the account while that process runs, and checks that its site left the edge's routing table.
+9. creates a PHP site, waits while the agent installs Apache and PHP, and checks them on the server ([Apache and PHP](admin/apache-and-php.md)): Apache only on `127.0.0.1:8008`, ports 80 and 443 the edge's alone, the firewall rule letting in the edge and refusing the account, `/home` in Apache's namespace without links, no CGI, SSI, Lua or status modules, PHP-FPM of the site's version, and the distribution's own PHP-FPM service masked;
+10. starts a process in the account's slice and changes the limits;
+11. removes the account while that process runs, and checks that its site left the edge's routing table.
 
 Its settings come from the environment:
 
@@ -98,6 +99,6 @@ Without systemd, accounts end up **Degraded** and `account.sh` cannot run. The b
 |---|---|---|
 | `test/server/server.sh` | the server, as root | `install`, `upgrade`, `pebble`, `acme`, `report` and `logs` |
 | `test/server/account.sh` | the server, as root | checks a hosting account: `present`, `cage`, `start`, `limits`, `absent`; its site through `site.sh` |
-| `test/server/site.sh` | the server, as root | checks an account's static site: `site` (served through the edge), `links` (the attacks), `unserved` |
+| `test/server/site.sh` | the server, as root | checks an account's sites: `site` (served through the edge), `links` (the attacks), `unserved`, and `webstack` (Apache and PHP) |
 | `test/server/vm.sh` | the runner | boots the AlmaLinux 9 machine, runs commands in it, copies files and forwards ports |
 | `test/server/setup.yaml` | — | the setup answers for the install: a personal server with example names |
