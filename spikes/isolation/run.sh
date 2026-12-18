@@ -130,8 +130,10 @@ cleanup() {
   sed -i '/^ik-spike-[ab]:/d' /etc/subuid /etc/subgid 2>/dev/null
   rm -rf "/etc/systemd/system/$slice_a.d" "/etc/systemd/system/$slice_b.d" /etc/ik-spike "$bin" "$marker" "$podrun"
   systemctl daemon-reload
-  if command -v apparmor_parser >/dev/null && [[ -f $work/bwrap.apparmor ]]; then
-    apparmor_parser -R "$work/bwrap.apparmor" >/dev/null 2>&1
+  if command -v apparmor_parser >/dev/null; then
+    for f in "$work"/aa-bwrap "$work"/aa-copy "$work"/aa-launcher; do
+      if [[ -f $f ]]; then apparmor_parser -R "$f" >/dev/null 2>&1; fi
+    done
   fi
   if [[ -n ${KEEP:-} ]]; then say "kept $work"; else rm -rf "$work"; fi
 }
@@ -387,7 +389,7 @@ cron_check() {
 sftp1() {
   printf '%s\n' "$1" >"$work/sftp-batch"
   PIPE_IN=$work/sftp-batch pipe_run --slice="$slice_a" \
-    -p User=ik-spike-a -p Group=ik-spike-a sftp -q -b - -D "$ik cage -- $sftp_server"
+    -p User=ik-spike-a -p Group=ik-spike-a sftp -q -b - -D "$ik cage ${cage_args[*]} -- $sftp_server"
 }
 
 # sftp_check prints what A reaches over SFTP, in the format of iktest inside.
@@ -491,7 +493,7 @@ remote_check() {
     sleep 0.2
   done
   if [[ -S $pod_sock ]]; then
-    run_as ik-spike-a "$slice_a" -E "XDG_RUNTIME_DIR=$podrun" "$ik" cage -- \
+    run_as ik-spike-a "$slice_a" -E "XDG_RUNTIME_DIR=$podrun" "$ik" cage "${cage_args[@]}" -- \
       podman --remote --url "unix://$pod_sock" "${ctr_run[@]}" "$img" "${ctr_in[@]}" || rc=$?
   else
     echo "start=FAIL the podman service did not start"
@@ -504,12 +506,14 @@ remote_check() {
   return $rc
 }
 
+# cage_args: extra arguments for the cage launcher, such as another bwrap.
+cage_args=()
 cage_rows() { # SUFFIX
-  iso "Shell (ik-cage)$1" "shell$2" run_as ik-spike-a "$slice_a" "$ik" cage -- /bin/bash -lc "$ik ${in_a[*]}"
+  iso "Shell (ik-cage)$1" "shell$2" run_as ik-spike-a "$slice_a" "$ik" cage "${cage_args[@]}" -- /bin/bash -lc "$ik ${in_a[*]}"
   iso "SFTP (ik-cage)$1" "sftp$2" sftp_check
   if [[ -n $podman ]]; then
     iso "Container started in ik-cage$1" "ctr-cage$2" run_as ik-spike-a "$slice_a" -E "XDG_RUNTIME_DIR=$podrun" \
-      "$ik" cage -- podman "${ctr_run[@]}" "$img" "${ctr_in[@]}"
+      "$ik" cage "${cage_args[@]}" -- podman "${ctr_run[@]}" "$img" "${ctr_in[@]}"
     iso "Container from ik-cage, through the account's podman service$1" "ctr-remote$2" remote_check
   fi
 }
@@ -579,18 +583,53 @@ if [[ -n $podman ]]; then
   iso "Container, Landlock FIFO rule set as root, then setpriv" ctr-landlock ctr_landlock
 fi
 # Ubuntu's AppArmor can refuse unprivileged user namespaces. If the cage
-# failed for that, try again with a profile that allows them for bwrap.
-if [[ $aa_userns == 1 ]] && ! grep -q '^identity=' "$work/iso-shell.out"; then
-  cat >"$work/bwrap.apparmor" <<'AA'
-abi <abi/4.0>,
-include <tunables/global>
-profile ik-spike-bwrap /usr/bin/bwrap flags=(unconfined) {
-  userns,
+# failed for that, try profiles that allow them, one at a time, until the
+# cage's shell works:
+#   bwrap     a profile for the system's /usr/bin/bwrap;
+#   copy      a profile for a copy of bwrap at a path of its own, in case
+#             another profile already claims /usr/bin/bwrap;
+#   launcher  a profile for the cage's launcher, which bwrap then runs under.
+# The kernel log of the attempts goes into the report.
+aa_tried=()
+aa_worked=""
+aa_profile_for() { # NAME PATH [RULES]: an unconfined profile that may make user namespaces
+  printf 'abi <abi/4.0>,\ninclude <tunables/global>\nprofile %s %s flags=(unconfined) {\n  userns,\n%s}\n' "$1" "$2" "${3:-}"
 }
-AA
-  if apparmor_parser -r "$work/bwrap.apparmor"; then
-    cage_rows ", AppArmor profile for bwrap" "-aa"
+if [[ $aa_userns == 1 ]] && ! grep -q '^identity=' "$work/iso-shell.out"; then
+  aa_since=$(date '+%Y-%m-%d %H:%M:%S')
+  aa_loaded_before=$(grep -i -E 'bwrap|userns' /sys/kernel/security/apparmor/profiles 2>/dev/null | tr '\n' ';' || true)
+  aa_files=$(grep -l -E '/usr/bin/bwrap|userns' /etc/apparmor.d/* 2>/dev/null | tr '\n' ' ' || true)
+  install -m 0755 "$(command -v bwrap)" "$bin/bwrap"
+  for variant in bwrap copy launcher; do
+    case $variant in
+    bwrap) aa_profile_for ik-spike-bwrap /usr/bin/bwrap >"$work/aa-$variant" ;;
+    copy) aa_profile_for ik-spike-bwrap-copy "$bin/bwrap" >"$work/aa-$variant" ;;
+    launcher) aa_profile_for ik-spike-launcher "$ik" >"$work/aa-$variant" ;;
+    esac
+    cage_args=()
+    if [[ $variant == copy ]]; then cage_args=(-bwrap "$bin/bwrap"); fi
+    if ! apparmor_parser -r "$work/aa-$variant" 2>"$work/aa-$variant.err"; then
+      aa_tried+=("$variant: the profile did not load: $(tr '\n' ' ' <"$work/aa-$variant.err")")
+      continue
+    fi
+    iso "Shell (ik-cage), AppArmor profile: $variant" "shell-aa-$variant" run_as ik-spike-a "$slice_a" \
+      "$ik" cage "${cage_args[@]}" -- /bin/bash -lc "$ik ${in_a[*]}"
+    if grep -q '^identity=' "$work/iso-shell-aa-$variant.out"; then
+      aa_tried+=("$variant: the cage works")
+      aa_worked=$variant
+      break
+    fi
+    aa_tried+=("$variant: $(grep -v '^exit=' "$work/iso-shell-aa-$variant.out" | head -1)")
+    apparmor_parser -R "$work/aa-$variant" >/dev/null 2>&1 || true
+  done
+  aa_log=$(journalctl -k --since "$aa_since" --no-pager 2>/dev/null | grep 'apparmor=' |
+    sed -E 's/.*(apparmor="[A-Z]+").*(operation="[^"]*").*(profile="[^"]*").*(comm="[^"]*").*/\1 \2 \3 \4/' |
+    sort | uniq -c | sort -rn | head -20 || true)
+  if [[ -n $aa_worked ]]; then
+    cage_rows ", AppArmor profile: $aa_worked" "-aa"
+    apparmor_parser -R "$work/aa-$aa_worked" >/dev/null 2>&1 || true
   fi
+  cage_args=()
 fi
 
 # cell FILE CHECK: the verdict of one check, or a dash.
@@ -859,6 +898,31 @@ else
   else
     echo "- ausearch is missing: denials not counted"
   fi
+fi
+
+if ((${#aa_tried[@]} > 0)); then
+  echo
+  echo "### AppArmor"
+  echo
+  echo "The cage failed with kernel.apparmor_restrict_unprivileged_userns=1, so profiles that allow user namespaces were tried in turn."
+  echo
+  echo "- Profiles naming bwrap or userns loaded before: ${aa_loaded_before:-none}"
+  echo "- Files in /etc/apparmor.d naming /usr/bin/bwrap or userns: ${aa_files:-none}"
+  for t in "${aa_tried[@]}"; do echo "- $t"; done
+  if [[ -n $aa_worked ]]; then
+    echo
+    echo "The profile that works:"
+    echo
+    echo '```'
+    cat "$work/aa-$aa_worked"
+    echo '```'
+  fi
+  echo
+  echo "AppArmor messages in the kernel log during the attempts:"
+  echo
+  echo '```'
+  echo "${aa_log:-none}"
+  echo '```'
 fi
 
 # --- Details ------------------------------------------------------------------
