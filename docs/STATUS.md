@@ -118,7 +118,7 @@ Last updated: 2026-12-15.
   - `ik-cage`, the cage's launcher, is in the agent package at `/usr/lib/innkeeper/ik-cage`, with bubblewrap as a dependency. It runs only `/usr/bin/bwrap`. The spike's launcher now uses the same code (`cage.Launch`).
   - On Ubuntu, the deb installs and loads an AppArmor profile for ik-cage (`/etc/apparmor.d/innkeeper-cage`) that lets it make the cage's user namespace.
   - The cage no longer fails where MySQL or MariaDB keep `/var/lib/mysql` closed: it shows only the database sockets the account can reach.
-  - The browser test of the server checks now runs commands as the account through the installed ik-cage on both systems. Checked in the development container (without AppArmor); the server checks' results follow.
+  - The browser test of the server checks now runs commands as the account through the installed ik-cage, and passes on Ubuntu 24.04 (with the profile loaded) and AlmaLinux 9: one home, a three-line `/etc/passwd`, no `/etc/shadow`, `mkfifo` refused, only the cage's processes. In the isolation spike on Ubuntu, the cage's shell and SFTP rows now pass every check.
 
 ## Next (P0)
 

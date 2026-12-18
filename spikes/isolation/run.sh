@@ -612,7 +612,7 @@ if [[ $aa_userns == 1 ]] && ! grep -q '^identity=' "$work/iso-shell.out"; then
       aa_tried+=("$variant: the profile did not load: $(tr '\n' ' ' <"$work/aa-$variant.err")")
       continue
     fi
-    iso "Shell (ik-cage), AppArmor profile: $variant" "shell-aa-$variant" run_as ik-spike-a "$slice_a" \
+    iso "Shell (ik-cage), trying the AppArmor profile: $variant" "shell-aa-$variant" run_as ik-spike-a "$slice_a" \
       "$ik" cage "${cage_args[@]}" -- /bin/bash -lc "$ik ${in_a[*]}"
     if grep -q '^identity=' "$work/iso-shell-aa-$variant.out"; then
       aa_tried+=("$variant: the cage works")

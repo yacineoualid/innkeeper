@@ -145,6 +145,8 @@ Two runs of the same commit differed widely (the CPU burn's p50 was +54% in the 
 
 `useradd` gave homes `user_home_dir_t` and their files `user_home_t`.
 
+**The cage on Ubuntu, fixed (PR #10).** With the cage's database sockets fixed and the AppArmor profile that Ubuntu documents, the shell and SFTP rows passed every check on Ubuntu as on AlmaLinux: one home, 3 users, other processes hidden, a private `/tmp`, `mkfifo` refused, seccomp and no_new_privs set. Containers in the cage still fail on both systems, as podman cannot run there (finding 1). The browser test of the server checks also runs commands as an account through the installed `/usr/lib/innkeeper/ik-cage`, with its profile loaded on Ubuntu, and passes on both systems.
+
 ## Findings so far
 
 Findings 1 to 7 are recorded in ADR-0005 under "Spike preparation", and 8 to 11 under "Server checks".
