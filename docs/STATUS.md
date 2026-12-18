@@ -141,7 +141,8 @@ For the owner, besides the reviews:
   - The server checks require it to run and its control socket to answer.
   - Admin guide: `docs/admin/edge.md`; threat note: `docs/security/threat-note-edge.md`.
   - Second pull request: the edge's settings through the desired state. Every server with the edge role gets an object of kind `edge` with the ACME email from setup, brought up to date when the answers change (a `setup.changed` event) and when its agent connects. The agent gives it to the edge, which saves it and reloads in place without dropping connections. The server checks require the edge to have setup's email.
-  - Next in the slice: the routing table from the desired state through the agent, certificates ahead of time, Pebble in the server checks, and the screens.
+  - Third pull request: the server checks run Pebble, Let's Encrypt's test CA, built from its pinned Go module. On Ubuntu 24.04 and AlmaLinux 9 the installed edge gets a certificate for a test host through a real ACME challenge and serves it over HTTPS; a host outside its routing table gets none, and plain HTTP redirects to HTTPS.
+  - Next in the slice: the routing table from the desired state through the agent, certificates ahead of time, and the screens.
 
 ## Next (P0)
 
