@@ -8,11 +8,15 @@ import { Globe, Plus } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
-import { checkSiteName, describeSiteState } from "../../lib/sites.ts";
+import { checkSiteName, describeSiteState, siteRefreshInterval } from "../../lib/sites.ts";
 
 /** A project's sites: their domains, the DNS records to add, and forms to change them. */
 export function Sites({ projectId, canManage }: { projectId: string; canManage: boolean }) {
-  const { data, error, isPending, refetch } = useQuery(SiteService.method.listSites, { projectId });
+  const { data, error, isPending, refetch } = useQuery(
+    SiteService.method.listSites,
+    { projectId },
+    { refetchInterval: (query) => siteRefreshInterval(query.state.data?.sites ?? []) },
+  );
   const sites = data?.sites ?? [];
   return (
     <Card title="Sites and apps">

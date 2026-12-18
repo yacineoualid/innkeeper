@@ -37,6 +37,16 @@ const states: Record<SiteState, { label: string; tone: Tone; detail: string }> =
   [SiteState.FAILED]: { label: "Failed", tone: "danger", detail: "" },
 };
 
+const moving = new Set([SiteState.WAITING, SiteState.APPLYING]);
+
+/**
+ * How often to refresh a project's sites, in milliseconds: often while one
+ * is being applied, so its new state shows as soon as the server reports it.
+ */
+export function siteRefreshInterval(sites: Pick<Site, "state">[]): number {
+  return sites.some((s) => moving.has(s.state)) ? 3_000 : 15_000;
+}
+
 /** A label, a tone and a sentence for a site's state, with the server's message if any. */
 export function describeSiteState(site: Pick<Site, "state" | "reason" | "message">): {
   label: string;
