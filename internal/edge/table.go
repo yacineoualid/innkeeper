@@ -22,22 +22,24 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"path"
 	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
+
+	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
 )
 
-// Route sends a host to a backend address (host:port).
-type Route struct {
-	Host    string `json:"host"`
-	Backend string `json:"backend"`
-}
+// Route says what the edge does with a host's requests (edgeapi.Route).
+type Route = edgeapi.Route
 
 // site is one host's entry. Entries are never changed once published: a
 // change makes a new entry and publishes a new table.
 type site struct {
-	backend string
+	backend    string
+	home, root string
+	redirect   string
 	// hold is closed when the hold ends; nil when the site is not held.
 	hold chan struct{}
 }
@@ -66,8 +68,10 @@ func normalise(host string) string {
 	return strings.TrimSuffix(strings.ToLower(host), ".")
 }
 
-// CheckRoutes refuses a table with an empty or repeated host, or a backend
-// that is not host:port.
+// CheckRoutes refuses a table with an empty or repeated host, or a route
+// that is not exactly one of a backend (host:port), a document root (an
+// absolute, clean home and a relative root that stays in it) or a redirect
+// (a host name).
 func CheckRoutes(routes []Route) error {
 	seen := make(map[string]bool, len(routes))
 	for _, r := range routes {
@@ -78,8 +82,30 @@ func CheckRoutes(routes []Route) error {
 		case seen[h]:
 			return fmt.Errorf("edge: host %q appears twice", h)
 		}
-		if _, _, err := net.SplitHostPort(r.Backend); err != nil {
-			return fmt.Errorf("edge: backend %q of %s is not host:port", r.Backend, h)
+		kinds := 0
+		if r.Backend != "" {
+			kinds++
+			if _, _, err := net.SplitHostPort(r.Backend); err != nil {
+				return fmt.Errorf("edge: backend %q of %s is not host:port", r.Backend, h)
+			}
+		}
+		if r.Home != "" || r.Root != "" {
+			kinds++
+			if !path.IsAbs(r.Home) || path.Clean(r.Home) != r.Home || r.Home == "/" {
+				return fmt.Errorf("edge: home %q of %s is not an absolute, clean path", r.Home, h)
+			}
+			if r.Root == "" || path.IsAbs(r.Root) || path.Clean(r.Root) != r.Root || r.Root == ".." || strings.HasPrefix(r.Root, "../") {
+				return fmt.Errorf("edge: root %q of %s is not a relative path inside the home", r.Root, h)
+			}
+		}
+		if r.Redirect != "" {
+			kinds++
+			if n := normalise(r.Redirect); n == "" || n != r.Redirect || strings.ContainsAny(n, "/ \t:") {
+				return fmt.Errorf("edge: redirect %q of %s is not a host name", r.Redirect, h)
+			}
+		}
+		if kinds != 1 {
+			return fmt.Errorf("edge: %s needs exactly one of a backend, a document root or a redirect", h)
 		}
 		seen[h] = true
 	}
@@ -101,7 +127,7 @@ func (t *Table) Routes() []Route {
 	m := *t.sites.Load()
 	out := make([]Route, 0, len(m))
 	for h, s := range m {
-		out = append(out, Route{Host: h, Backend: s.backend})
+		out = append(out, Route{Host: h, Backend: s.backend, Home: s.home, Root: s.root, Redirect: s.redirect})
 	}
 	slices.SortFunc(out, func(a, b Route) int { return strings.Compare(a.Host, b.Host) })
 	return out
@@ -115,7 +141,7 @@ func (t *Table) Replace(routes []Route) {
 	m := make(map[string]*site, len(routes))
 	for _, r := range routes {
 		h := normalise(r.Host)
-		s := &site{backend: r.Backend}
+		s := &site{backend: r.Backend, home: r.Home, root: r.Root, redirect: r.Redirect}
 		if o := old[h]; o != nil {
 			s.hold = o.hold
 		}

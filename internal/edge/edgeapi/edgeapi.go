@@ -62,6 +62,21 @@ type Status struct {
 	HoldsExpired int64 `json:"holds_expired"`
 }
 
+// Route says what the edge does with a host's requests: one of
+//
+//   - Backend: proxy them to an address (host:port);
+//   - Home and Root: serve the files of the document root Root, a path
+//     relative to the account's home Home, opened with internal/webfs
+//     (ADR-0017, ADR-0020);
+//   - Redirect: redirect them to the same path on another host, with 308.
+type Route struct {
+	Host     string `json:"host"`
+	Backend  string `json:"backend,omitempty"`
+	Home     string `json:"home,omitempty"`
+	Root     string `json:"root,omitempty"`
+	Redirect string `json:"redirect,omitempty"`
+}
+
 // Certificate is a certificate the edge holds.
 type Certificate struct {
 	// Host is the name it is for.
@@ -122,6 +137,26 @@ func (c *Client) Status(ctx context.Context) (Status, error) {
 	var s Status
 	err := c.do(ctx, http.MethodGet, "/status", nil, &s)
 	return s, err
+}
+
+// PutRoutes replaces the edge's routing table. The edge saves it before it
+// uses it.
+func (c *Client) PutRoutes(ctx context.Context, routes []Route) error {
+	if routes == nil {
+		routes = []Route{}
+	}
+	b, err := json.Marshal(routes)
+	if err != nil {
+		return err
+	}
+	return c.do(ctx, http.MethodPut, "/routes", b, nil)
+}
+
+// Routes returns the edge's routing table, sorted by host.
+func (c *Client) Routes(ctx context.Context) ([]Route, error) {
+	var out []Route
+	err := c.do(ctx, http.MethodGet, "/routes", nil, &out)
+	return out, err
 }
 
 // Certificates returns the edge's certificates, soonest to expire first.

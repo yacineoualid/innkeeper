@@ -60,6 +60,14 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 			c := t.counter(r.Host)
 			c.Add(1)
 			defer c.Add(-1)
+			switch {
+			case s.redirect != "":
+				w.Header().Set("Location", "https://"+s.redirect+r.URL.RequestURI())
+				w.WriteHeader(http.StatusPermanentRedirect)
+				return nil
+			case s.root != "":
+				return serveStatic(w, r, s.home, s.root)
+			}
 			caddyhttp.SetVar(r.Context(), VarBackend, s.backend)
 			return next.ServeHTTP(w, r)
 		}
