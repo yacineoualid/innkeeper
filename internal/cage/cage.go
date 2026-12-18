@@ -1,0 +1,229 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+// Package cage builds the sandbox in which a hosting account's shells and
+// SFTP sessions run, the "ik-cage" of ADR-0005. It uses bubblewrap, run by
+// the account itself:
+//
+//   - system directories are shown read-only, and /etc only in part;
+//   - /etc/passwd and /etc/group list the account and a few system users;
+//   - the account sees its own home and no other;
+//   - /tmp and /var/tmp are private, and /proc shows only the account's own
+//     processes;
+//   - a seccomp filter refuses mknod and mknodat, so that the account cannot
+//     make named pipes that would block the web server (ADR-0017).
+//
+// Services (PHP, applications, cron jobs) get the same view from systemd's
+// sandboxing options instead.
+package cage
+
+import (
+	"errors"
+	"fmt"
+	"maps"
+	"os"
+	"path"
+	"slices"
+	"strconv"
+	"strings"
+)
+
+// Account is the account that the cage is for.
+type Account struct {
+	Name  string
+	UID   uint32
+	GID   uint32
+	Home  string // absolute, such as /home/jdoe
+	Shell string // the login shell inside the cage, such as /bin/bash
+}
+
+// Options change the cage.
+type Options struct {
+	// Interactive keeps the caller's terminal session, for a login shell.
+	// Without it the command runs in a new session, so that it cannot push
+	// input into the caller's terminal.
+	Interactive bool
+	// Env holds variables to pass in, such as TERM and LANG. HOME, USER,
+	// LOGNAME, SHELL and PATH are always set.
+	Env map[string]string
+	// Root is the host's file system root, "/" when empty. Tests set it.
+	Root string
+}
+
+// Plan is a bubblewrap command line. Args refer to file descriptors 3, 4,
+// and so on, whose content is in Files: the caller passes them to
+// bubblewrap as extra files, in order.
+type Plan struct {
+	Args  []string
+	Files [][]byte
+}
+
+// etcFiles are the parts of /etc that a shell needs, shown read-only when
+// the host has them. Anything else in /etc, such as shadow, ssh host keys
+// and Innkeeper's own settings, is not there.
+var etcFiles = []string{
+	"alternatives", "bash.bashrc", "bashrc", "ca-certificates", "crypto-policies",
+	"gitconfig", "host.conf", "hosts", "inputrc", "ld.so.cache", "ld.so.conf",
+	"ld.so.conf.d", "locale.alias", "locale.conf", "localtime", "lsb-release",
+	"mime.types", "nanorc", "nsswitch.conf", "os-release", "php", "php.d", "php.ini",
+	"pki", "profile", "profile.d", "protocols", "resolv.conf", "services", "skel",
+	"ssl", "terminfo", "timezone", "vim", "vimrc", "wgetrc",
+}
+
+// sockets are directories of local database sockets, shown read-only:
+// connecting to a socket needs no write access to its mount.
+var sockets = []string{"/run/mysqld", "/run/postgresql", "/var/lib/mysql/mysql.sock"}
+
+// topLinks are the top-level directories that merged-/usr systems (Ubuntu
+// 24.04 and AlmaLinux 9) make links into /usr.
+var topLinks = []string{"bin", "sbin", "lib", "lib32", "lib64", "libx32"}
+
+// RuntimeDir is the account's runtime directory, $XDG_RUNTIME_DIR.
+func RuntimeDir(a Account) string {
+	return "/run/user/" + strconv.FormatUint(uint64(a.UID), 10)
+}
+
+// Slice is the account's cgroup, the user-UID.slice of ADR-0005.
+func Slice(a Account) string {
+	return "/sys/fs/cgroup/user.slice/user-" + strconv.FormatUint(uint64(a.UID), 10) + ".slice"
+}
+
+// Build returns the bubblewrap command line that runs cmd as the account in
+// its cage. With no cmd it runs the account's shell as a login shell.
+func Build(a Account, cmd []string, o Options) (*Plan, error) {
+	if err := a.check(); err != nil {
+		return nil, err
+	}
+	root := o.Root
+	if root == "" {
+		root = "/"
+	}
+	p := &Plan{}
+	file := func(content []byte) string {
+		p.Files = append(p.Files, content)
+		return strconv.Itoa(2 + len(p.Files))
+	}
+	add := func(args ...string) { p.Args = append(p.Args, args...) }
+
+	add("--unshare-user", "--unshare-pid", "--unshare-ipc", "--unshare-uts", "--unshare-cgroup-try")
+	add("--die-with-parent")
+	if !o.Interactive {
+		add("--new-session")
+	}
+	add("--cap-drop", "ALL")
+
+	// The system, read-only.
+	add("--ro-bind", "/usr", "/usr")
+	for _, d := range topLinks {
+		hostPath := path.Join(root, d)
+		if target, err := os.Readlink(hostPath); err == nil {
+			add("--symlink", target, "/"+d)
+		} else if fi, err := os.Stat(hostPath); err == nil && fi.IsDir() {
+			add("--ro-bind", "/"+d, "/"+d)
+		}
+	}
+	for _, f := range etcFiles {
+		add("--ro-bind-try", "/etc/"+f, "/etc/"+f)
+	}
+	add("--file", file(Passwd(a)), "/etc/passwd")
+	add("--file", file(Group(a)), "/etc/group")
+
+	// Private kernel views and temporary directories.
+	add("--proc", "/proc", "--dev", "/dev")
+	add("--tmpfs", "/tmp", "--tmpfs", "/var/tmp", "--tmpfs", "/run")
+	for _, s := range sockets {
+		add("--ro-bind-try", s, s)
+	}
+	// The account's own runtime directory, which pam_systemd makes for a
+	// login. Tools such as rootless podman keep state there and record its
+	// path, so it must be the same inside the cage as outside.
+	run := RuntimeDir(a)
+	add("--bind-try", run, run)
+	// The account's own cgroup, read-only, where tools look for their
+	// limits (Node.js and Java size their heaps from memory.max; podman
+	// checks the cgroup version). Other accounts' cgroups are not shown.
+	add("--ro-bind-try", Slice(a), "/sys/fs/cgroup")
+
+	// The account's home and nothing else under its parent.
+	add("--tmpfs", path.Dir(a.Home))
+	add("--bind", a.Home, a.Home)
+	add("--chdir", a.Home)
+
+	// A clean environment.
+	add("--clearenv")
+	env := map[string]string{}
+	for k, v := range o.Env {
+		if validEnvName(k) && !strings.ContainsRune(v, 0) {
+			env[k] = v
+		}
+	}
+	env["HOME"] = a.Home
+	env["USER"] = a.Name
+	env["LOGNAME"] = a.Name
+	env["SHELL"] = a.Shell
+	env["PATH"] = "/usr/local/bin:/usr/bin:/bin"
+	for _, k := range slices.Sorted(maps.Keys(env)) {
+		add("--setenv", k, env[k])
+	}
+
+	add("--seccomp", file(Filter()))
+	if len(cmd) == 0 {
+		cmd = []string{a.Shell, "-l"}
+	}
+	add("--")
+	add(cmd...)
+	return p, nil
+}
+
+func (a Account) check() error {
+	switch {
+	case !validName(a.Name):
+		return fmt.Errorf("cage: the account name %q is not valid", a.Name)
+	case a.UID == 0 || a.GID == 0:
+		return errors.New("cage: the account cannot be root")
+	case !path.IsAbs(a.Home) || path.Clean(a.Home) != a.Home:
+		return fmt.Errorf("cage: the home directory %q is not a clean absolute path", a.Home)
+	case path.Dir(a.Home) == "/":
+		return fmt.Errorf("cage: the home directory %q is at the top of the file system", a.Home)
+	case !path.IsAbs(a.Shell):
+		return fmt.Errorf("cage: the shell %q is not an absolute path", a.Shell)
+	}
+	return nil
+}
+
+// Passwd returns the cage's /etc/passwd: root, nobody and the account.
+func Passwd(a Account) []byte {
+	return fmt.Appendf(nil, "root:x:0:0:root:/root:/usr/sbin/nologin\n"+
+		"%s:x:%d:%d::%s:%s\n"+
+		"nobody:x:65534:65534:nobody:/nonexistent:/usr/sbin/nologin\n",
+		a.Name, a.UID, a.GID, a.Home, a.Shell)
+}
+
+// Group returns the cage's /etc/group: root, nogroup and the account's
+// group.
+func Group(a Account) []byte {
+	return fmt.Appendf(nil, "root:x:0:\n%s:x:%d:\nnogroup:x:65534:\n", a.Name, a.GID)
+}
+
+func validName(n string) bool {
+	if n == "" || len(n) > 32 || n[0] < 'a' || n[0] > 'z' {
+		return false
+	}
+	for _, c := range []byte(n) {
+		if (c < 'a' || c > 'z') && (c < '0' || c > '9') && c != '-' && c != '_' {
+			return false
+		}
+	}
+	return true
+}
+
+func validEnvName(k string) bool {
+	if k == "" {
+		return false
+	}
+	for i, c := range []byte(k) {
+		if c != '_' && (c < 'A' || c > 'Z') && (c < 'a' || c > 'z') && (i == 0 || c < '0' || c > '9') {
+			return false
+		}
+	}
+	return true
+}

@@ -8,8 +8,8 @@ Each significant technical choice is recorded here as a short ADR, so the reason
 | [0002](0002-api-contract.md) | API contract: Protobuf and Connect | Accepted |
 | [0003](0003-desired-state-and-reconciliation.md) | Desired state and reconciliation | Accepted |
 | [0004](0004-agent-transport-and-enrollment.md) | Agent transport and enrollment | Accepted |
-| [0005](0005-account-isolation.md) | Account isolation with cgroups v2 and a namespace cage | Proposed (pending spike) |
-| [0006](0006-edge.md) | Edge built on Caddy | Proposed (pending spike) |
+| [0005](0005-account-isolation.md) | Account isolation with cgroups v2 and a namespace cage | Proposed (spike ready; run on the test servers pending) |
+| [0006](0006-edge.md) | Edge built on Caddy | Proposed (local spike passed; run on the test servers pending) |
 | [0007](0007-data-stores.md) | Data stores | Accepted |
 | [0008](0008-frontend.md) | Frontend stack and one web app | Accepted |
 | [0009](0009-identity-passkeys-and-sessions.md) | Identity: passkeys, sessions and first-admin setup | Accepted |
@@ -21,6 +21,7 @@ Each significant technical choice is recorded here as a short ADR, so the reason
 | [0015](0015-releases-and-supply-chain.md) | Releases, signatures and the supply chain | Accepted |
 | [0016](0016-design-system-and-component-library.md) | Design system and component library | Accepted |
 | [0017](0017-web-server-file-access.md) | How web servers read account files | Proposed (pending spike on the test servers) |
+| [0018](0018-cpanel-account-archives.md) | Reading cPanel account archives | Proposed (pending real archives from cPanel servers) |
 
 ## Process
 

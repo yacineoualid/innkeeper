@@ -27,5 +27,6 @@ It is listed for the external security audit.
 
 - The edge's static server, the Apache and NGINX configurations and the FIFO filter arrive with sites in P1. Until then only `internal/webfs` and the host checks exist.
 - The spike has run on Ubuntu 24.04 in a container without systemd. AlmaLinux with SELinux, systemd's `BindReadOnlyPaths=` and the `mknod` filter are checked on the test servers before ADR-0017 is accepted.
+- Rootless containers cannot run under the `mknod` filter: podman itself makes a FIFO in the container storage, in the home, and an account driving podman directly can let its containers make FIFOs ([isolation spike](../../spikes/isolation/README.md)). Shared readers must therefore stay safe with FIFOs even after the filter arrives, and must not read container storage.
 - If an account already has a FIFO when the filter arrives (from an old import, for example), Apache can still block on it. The agent should look for special files in homes when the filter is turned on.
 - Anything inside an account's own home that the web server can read but the account cannot would be exposed through the edge's links within the document root. Innkeeper must keep no such file in a home.

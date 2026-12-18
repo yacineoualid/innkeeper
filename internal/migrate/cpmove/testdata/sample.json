@@ -1,0 +1,427 @@
+{
+  "top_dir": "cpmove-jdoe",
+  "compressed": true,
+  "version": "pkgacct version: 10",
+  "account": {
+    "user": "jdoe",
+    "plan": "default",
+    "owner": "root",
+    "contact_email": "owner@example.net",
+    "ip": "192.0.2.10",
+    "theme": "jupiter",
+    "locale": "en",
+    "created": "2020-09-13T12:26:40Z",
+    "shell": "/bin/bash",
+    "quota_bytes": 1073741824,
+    "home_path": "/home/jdoe",
+    "password_scheme": "sha512-crypt"
+  },
+  "domains": [
+    {
+      "name": "example.com",
+      "kind": "main",
+      "document_root": "public_html",
+      "php_version": "ea-php82",
+      "aliases": [
+        "mail.example.com",
+        "www.example.com"
+      ],
+      "tls": true
+    },
+    {
+      "name": "example.net",
+      "kind": "addon",
+      "document_root": "example.net",
+      "php_version": "ea-php81",
+      "aliases": [
+        "www.example.net"
+      ],
+      "via": "net.example.com"
+    },
+    {
+      "name": "example.org",
+      "kind": "parked"
+    },
+    {
+      "name": "blog.example.com",
+      "kind": "sub",
+      "document_root": "public_html/blog",
+      "aliases": [
+        "www.blog.example.com"
+      ]
+    }
+  ],
+  "dns_zones": [
+    {
+      "domain": "example.com",
+      "bytes": 133,
+      "soa": true
+    },
+    {
+      "domain": "example.net",
+      "bytes": 110,
+      "soa": true
+    },
+    {
+      "domain": "example.org",
+      "bytes": 29,
+      "soa": false
+    }
+  ],
+  "mail": {
+    "accounts": [
+      {
+        "address": "info@example.com",
+        "quota_bytes": 1073741824,
+        "password_scheme": "sha512-crypt",
+        "mailbox_bytes": 40,
+        "mailbox_files": 2
+      },
+      {
+        "address": "sales@example.com",
+        "password_scheme": "locked",
+        "mailbox_bytes": 0,
+        "mailbox_files": 0
+      }
+    ],
+    "forwarders": [
+      {
+        "from": "*@example.com",
+        "to": [
+          {
+            "kind": "fail",
+            "value": "No Such User Here"
+          }
+        ]
+      },
+      {
+        "from": "*@example.net",
+        "to": [
+          {
+            "kind": "local",
+            "value": "jdoe"
+          }
+        ]
+      },
+      {
+        "from": "archive@example.com",
+        "to": [
+          {
+            "kind": "file",
+            "value": "/home/jdoe/archive.mbox"
+          }
+        ]
+      },
+      {
+        "from": "hook@example.com",
+        "to": [
+          {
+            "kind": "pipe",
+            "value": "/usr/local/bin/php"
+          }
+        ]
+      },
+      {
+        "from": "info@example.com",
+        "to": [
+          {
+            "kind": "address",
+            "value": "owner@example.net"
+          },
+          {
+            "kind": "local",
+            "value": "jdoe"
+          }
+        ]
+      },
+      {
+        "from": "sales@example.com",
+        "to": [
+          {
+            "kind": "autorespond",
+            "value": "sales@example.com"
+          }
+        ]
+      },
+      {
+        "from": "spam@example.com",
+        "to": [
+          {
+            "kind": "blackhole",
+            "value": ""
+          }
+        ]
+      }
+    ],
+    "domain_aliases": [
+      {
+        "from": "example.org",
+        "to": "example.com"
+      }
+    ],
+    "filter_domains": [
+      "example.com"
+    ],
+    "autoresponders": 1,
+    "default_mailbox_bytes": 17
+  },
+  "databases": {
+    "mysql": [
+      {
+        "name": "jdoe_shop",
+        "dump_bytes": 8
+      },
+      {
+        "name": "jdoe_wp",
+        "dump_bytes": 40
+      }
+    ],
+    "postgresql": [
+      {
+        "name": "jdoe_app",
+        "dump_bytes": 7
+      }
+    ],
+    "users": [
+      {
+        "name": "jdoe",
+        "host": "localhost",
+        "password_scheme": "mysql-native",
+        "grants": [
+          {
+            "database": "jdoe_shop",
+            "privileges": [
+              "ALL"
+            ]
+          },
+          {
+            "database": "jdoe_wp",
+            "privileges": [
+              "ALL"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "jdoe_wp",
+        "host": "192.0.2.20",
+        "password_scheme": "mysql-native",
+        "grants": [
+          {
+            "database": "jdoe_wp",
+            "privileges": [
+              "SELECT"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "jdoe_wp",
+        "host": "localhost",
+        "password_scheme": "caching-sha2",
+        "grants": [
+          {
+            "database": "jdoe_wp",
+            "privileges": [
+              "DELETE",
+              "INSERT",
+              "LOCK TABLES",
+              "SELECT",
+              "UPDATE"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "tls": [
+    {
+      "domain": "example.com",
+      "names": [
+        "example.com",
+        "www.example.com"
+      ],
+      "not_after": "2030-01-01T00:00:00Z",
+      "issuer": "example.com",
+      "self_signed": true,
+      "certificates": 1,
+      "key": true
+    }
+  ],
+  "ftp": [
+    {
+      "login": "deploy@example.com",
+      "home": "public_html",
+      "password_scheme": "md5-crypt"
+    },
+    {
+      "login": "jdoe",
+      "home": ".",
+      "password_scheme": "md5-crypt",
+      "main": true
+    }
+  ],
+  "cron_jobs": 2,
+  "ssh_keys": 2,
+  "dkim": [
+    "example.com"
+  ],
+  "home": {
+    "files": 13,
+    "dirs": 5,
+    "symlinks": 3,
+    "hard_links": 1,
+    "bytes": 628,
+    "absolute_links": 1,
+    "escaping_links": 1,
+    "setid_bits": 1,
+    "special": 0,
+    "largest": ".ssh/authorized_keys",
+    "largest_bytes": 191
+  },
+  "items": [
+    {
+      "name": "apache_tls",
+      "use": "import",
+      "entries": 1,
+      "bytes": 742
+    },
+    {
+      "name": "bandwidth_db.json",
+      "use": "ignore",
+      "entries": 1,
+      "bytes": 2
+    },
+    {
+      "name": "cp",
+      "use": "import",
+      "entries": 2,
+      "bytes": 300
+    },
+    {
+      "name": "cron",
+      "use": "import",
+      "entries": 1,
+      "bytes": 136
+    },
+    {
+      "name": "dnszones",
+      "use": "import",
+      "entries": 4,
+      "bytes": 272
+    },
+    {
+      "name": "domainkeys",
+      "use": "import",
+      "entries": 2,
+      "bytes": 124
+    },
+    {
+      "name": "homedir",
+      "use": "import",
+      "entries": 23,
+      "bytes": 628
+    },
+    {
+      "name": "homedir_paths",
+      "use": "import",
+      "entries": 1,
+      "bytes": 11
+    },
+    {
+      "name": "httpfiles",
+      "use": "review",
+      "entries": 1,
+      "bytes": 0
+    },
+    {
+      "name": "logs",
+      "use": "ignore",
+      "entries": 1,
+      "bytes": 3
+    },
+    {
+      "name": "mysql",
+      "use": "import",
+      "entries": 4,
+      "bytes": 75
+    },
+    {
+      "name": "mysql.sql",
+      "use": "import",
+      "entries": 1,
+      "bytes": 674
+    },
+    {
+      "name": "newthing",
+      "use": "unknown",
+      "entries": 1,
+      "bytes": 1
+    },
+    {
+      "name": "proftpdpasswd",
+      "use": "import",
+      "entries": 1,
+      "bytes": 268
+    },
+    {
+      "name": "psql",
+      "use": "import",
+      "entries": 1,
+      "bytes": 7
+    },
+    {
+      "name": "quota",
+      "use": "import",
+      "entries": 1,
+      "bytes": 5
+    },
+    {
+      "name": "shadow",
+      "use": "ignore",
+      "entries": 1,
+      "bytes": 68
+    },
+    {
+      "name": "shell",
+      "use": "import",
+      "entries": 1,
+      "bytes": 10
+    },
+    {
+      "name": "userdata",
+      "use": "import",
+      "entries": 7,
+      "bytes": 703
+    },
+    {
+      "name": "va",
+      "use": "import",
+      "entries": 3,
+      "bytes": 334
+    },
+    {
+      "name": "vad",
+      "use": "import",
+      "entries": 1,
+      "bytes": 25
+    },
+    {
+      "name": "version",
+      "use": "import",
+      "entries": 1,
+      "bytes": 39
+    },
+    {
+      "name": "vf",
+      "use": "review",
+      "entries": 2,
+      "bytes": 84
+    }
+  ],
+  "warnings": [
+    "dnszones/example.org.db has no SOA record",
+    "1 mailboxes in homedir/mail have no mail account; they are not imported",
+    "the archive has items that Innkeeper does not know: newthing"
+  ]
+}
