@@ -158,3 +158,40 @@ func TestSiteRoutesHostOnce(t *testing.T) {
 		}
 	}
 }
+
+// A PHP site gets its document root, but no route until the agent runs PHP
+// (ADR-0021): served as static files, its PHP code would show.
+func TestPHPSiteNotRoutedYet(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "home", "alice"), 0o710); err != nil {
+		t.Fatal(err)
+	}
+	users := newFakeUsers(root)
+	users.groups[account.WebGroup] = Group{Name: account.WebGroup, GID: 990}
+	edge := &fakeSiteEdge{routes: []edgeapi.Route{{Host: "example.com", Home: "/home/alice", Root: "sites/blog/public"}}}
+	s := &sites{edge: edge, users: users, root: root, fchown: func(int, int, int) error { return nil }}
+	blog := siteObject("alice", "blog", 100000, false, &agentv1.SiteDomain{Name: "example.com"})
+	blog.GetSite().Kind = site.KindPHP
+	blog.GetSite().Php = &agentv1.PhpSpec{Version: site.DefaultPHPVersion, MemoryLimitMib: 256}
+	shop := siteObject("alice", "shop", 100000, false, &agentv1.SiteDomain{Name: "shop.example"})
+	objects := []*agentv1.DesiredObject{blog, shop}
+	s.useDesired(func(string) []*agentv1.DesiredObject { return objects })
+
+	r := s.Apply(context.Background(), blog)
+	if r.State != agentv1.ObjectState_OBJECT_STATE_FAILED || r.Reason != "PhpNotAvailable" {
+		t.Errorf("Apply = %+v", r)
+	}
+	if _, err := os.Stat(filepath.Join(root, "home/alice/sites/blog/public/index.html")); err != nil {
+		t.Errorf("no document root: %v", err)
+	}
+	// The static site keeps its route; the PHP site's is gone.
+	want := []edgeapi.Route{{Host: "shop.example", Home: "/home/alice", Root: "sites/shop/public"}}
+	if !slices.Equal(edge.routes, want) {
+		t.Errorf("routes = %+v, want %+v", edge.routes, want)
+	}
+
+	blog.GetSite().Php.Version = "5.6"
+	if r := s.Apply(context.Background(), blog); r.State != agentv1.ObjectState_OBJECT_STATE_FAILED || r.Reason != "BadSpec" {
+		t.Errorf("unknown version: %+v", r)
+	}
+}

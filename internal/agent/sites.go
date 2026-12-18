@@ -78,8 +78,10 @@ func siteOf(obj *agentv1.DesiredObject) (*agentv1.SiteSpec, *Result) {
 		return bad(fmt.Sprintf("UID %d is outside the range for accounts", spec.GetUid()))
 	case site.CheckName(spec.GetName()) != nil:
 		return bad(fmt.Sprintf("site name %q is not valid", spec.GetName()))
-	case spec.GetKind() != "static":
+	case spec.GetKind() != site.KindStatic && spec.GetKind() != site.KindPHP:
 		return bad(fmt.Sprintf("this agent does not serve sites of kind %q; update it", spec.GetKind()))
+	case spec.GetKind() == site.KindPHP && !knownPHP(spec.GetPhp().GetVersion()):
+		return bad(fmt.Sprintf("PHP version %q is not one this agent knows", spec.GetPhp().GetVersion()))
 	case spec.GetDocumentRoot() != site.DocumentRoot(spec.GetAccount(), spec.GetName()):
 		return bad(fmt.Sprintf("document root %q is not the site's", spec.GetDocumentRoot()))
 	}
@@ -92,6 +94,12 @@ func siteOf(obj *agentv1.DesiredObject) (*agentv1.SiteSpec, *Result) {
 	return spec, nil
 }
 
+// knownPHP reports whether a PHP version is one that sites can use.
+func knownPHP(version string) bool {
+	_, ok := site.FindPHPVersion(version)
+	return ok
+}
+
 func (s *sites) Apply(ctx context.Context, obj *agentv1.DesiredObject) Result {
 	spec, bad := siteOf(obj)
 	if bad != nil {
@@ -102,6 +110,13 @@ func (s *sites) Apply(ctx context.Context, obj *agentv1.DesiredObject) Result {
 	}
 	if r := s.publish(ctx); r != nil {
 		return *r
+	}
+	if spec.GetKind() == site.KindPHP {
+		// Apache and the accounts' PHP-FPM come with the next steps of P1's
+		// slice 3 (ADR-0021). Until then the edge gets no route for the
+		// site: serving its files as static ones would show its PHP code.
+		return failed("PhpNotAvailable", "this server cannot run PHP sites yet: Apache and PHP-FPM come with a later "+
+			"version of innkeeper-agent; until then the site's files are kept but not served")
 	}
 	return ready()
 }
@@ -124,7 +139,7 @@ func (s *sites) routes() []edgeapi.Route {
 	}
 	for _, o := range s.objects(site.Kind) {
 		spec, bad := siteOf(o)
-		if bad != nil || o.GetDeleted() {
+		if bad != nil || o.GetDeleted() || spec.GetKind() != site.KindStatic {
 			continue
 		}
 		home := account.Home(spec.GetAccount())
