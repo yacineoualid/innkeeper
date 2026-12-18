@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ConsoleRouteRouteImport } from './routes/console/route'
 import { Route as InviteRouteImport } from './routes/invite'
+import { Route as PanelRouteRouteImport } from './routes/panel/route'
 import { Route as RecoverRouteImport } from './routes/recover'
 import { Route as SetupRouteImport } from './routes/setup'
 import { Route as SignInRouteImport } from './routes/sign-in'
@@ -25,7 +26,9 @@ import { Route as ConsoleSettingsRouteImport } from './routes/console/settings'
 import { Route as ConsoleSetupRouteImport } from './routes/console/setup'
 import { Route as ConsoleStaffRouteImport } from './routes/console/staff'
 import { Route as PanelIndexRouteImport } from './routes/panel/index'
+import { Route as PrototypesPanelRouteImport } from './routes/prototypes/panel'
 import { Route as StoreIndexRouteImport } from './routes/store/index'
+import { Route as PanelProjectsProjectIdRouteImport } from './routes/panel/projects.$projectId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -40,6 +43,11 @@ const ConsoleRouteRoute = ConsoleRouteRouteImport.update({
 const InviteRoute = InviteRouteImport.update({
   id: '/invite',
   path: '/invite',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PanelRouteRoute = PanelRouteRouteImport.update({
+  id: '/panel',
+  path: '/panel',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RecoverRoute = RecoverRouteImport.update({
@@ -103,8 +111,13 @@ const ConsoleStaffRoute = ConsoleStaffRouteImport.update({
   getParentRoute: () => ConsoleRouteRoute,
 } as any)
 const PanelIndexRoute = PanelIndexRouteImport.update({
-  id: '/panel/',
-  path: '/panel/',
+  id: '/',
+  path: '/',
+  getParentRoute: () => PanelRouteRoute,
+} as any)
+const PrototypesPanelRoute = PrototypesPanelRouteImport.update({
+  id: '/prototypes/panel',
+  path: '/prototypes/panel',
   getParentRoute: () => rootRouteImport,
 } as any)
 const StoreIndexRoute = StoreIndexRouteImport.update({
@@ -112,10 +125,16 @@ const StoreIndexRoute = StoreIndexRouteImport.update({
   path: '/store/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PanelProjectsProjectIdRoute = PanelProjectsProjectIdRouteImport.update({
+  id: '/projects/$projectId',
+  path: '/projects/$projectId',
+  getParentRoute: () => PanelRouteRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/console': typeof ConsoleRouteRouteWithChildren
+  '/panel': typeof PanelRouteRouteWithChildren
   '/invite': typeof InviteRoute
   '/recover': typeof RecoverRoute
   '/setup': typeof SetupRoute
@@ -128,9 +147,11 @@ export interface FileRoutesByFullPath {
   '/console/settings': typeof ConsoleSettingsRoute
   '/console/setup': typeof ConsoleSetupRoute
   '/console/staff': typeof ConsoleStaffRoute
+  '/prototypes/panel': typeof PrototypesPanelRoute
   '/console/': typeof ConsoleIndexRoute
   '/panel/': typeof PanelIndexRoute
   '/store/': typeof StoreIndexRoute
+  '/panel/projects/$projectId': typeof PanelProjectsProjectIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -146,14 +167,17 @@ export interface FileRoutesByTo {
   '/console/settings': typeof ConsoleSettingsRoute
   '/console/setup': typeof ConsoleSetupRoute
   '/console/staff': typeof ConsoleStaffRoute
+  '/prototypes/panel': typeof PrototypesPanelRoute
   '/console': typeof ConsoleIndexRoute
   '/panel': typeof PanelIndexRoute
   '/store': typeof StoreIndexRoute
+  '/panel/projects/$projectId': typeof PanelProjectsProjectIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/console': typeof ConsoleRouteRouteWithChildren
+  '/panel': typeof PanelRouteRouteWithChildren
   '/invite': typeof InviteRoute
   '/recover': typeof RecoverRoute
   '/setup': typeof SetupRoute
@@ -166,15 +190,18 @@ export interface FileRoutesById {
   '/console/settings': typeof ConsoleSettingsRoute
   '/console/setup': typeof ConsoleSetupRoute
   '/console/staff': typeof ConsoleStaffRoute
+  '/prototypes/panel': typeof PrototypesPanelRoute
   '/console/': typeof ConsoleIndexRoute
   '/panel/': typeof PanelIndexRoute
   '/store/': typeof StoreIndexRoute
+  '/panel/projects/$projectId': typeof PanelProjectsProjectIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/console'
+    | '/panel'
     | '/invite'
     | '/recover'
     | '/setup'
@@ -187,9 +214,11 @@ export interface FileRouteTypes {
     | '/console/settings'
     | '/console/setup'
     | '/console/staff'
+    | '/prototypes/panel'
     | '/console/'
     | '/panel/'
     | '/store/'
+    | '/panel/projects/$projectId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -205,13 +234,16 @@ export interface FileRouteTypes {
     | '/console/settings'
     | '/console/setup'
     | '/console/staff'
+    | '/prototypes/panel'
     | '/console'
     | '/panel'
     | '/store'
+    | '/panel/projects/$projectId'
   id:
     | '__root__'
     | '/'
     | '/console'
+    | '/panel'
     | '/invite'
     | '/recover'
     | '/setup'
@@ -224,19 +256,22 @@ export interface FileRouteTypes {
     | '/console/settings'
     | '/console/setup'
     | '/console/staff'
+    | '/prototypes/panel'
     | '/console/'
     | '/panel/'
     | '/store/'
+    | '/panel/projects/$projectId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ConsoleRouteRoute: typeof ConsoleRouteRouteWithChildren
+  PanelRouteRoute: typeof PanelRouteRouteWithChildren
   InviteRoute: typeof InviteRoute
   RecoverRoute: typeof RecoverRoute
   SetupRoute: typeof SetupRoute
   SignInRoute: typeof SignInRoute
-  PanelIndexRoute: typeof PanelIndexRoute
+  PrototypesPanelRoute: typeof PrototypesPanelRoute
   StoreIndexRoute: typeof StoreIndexRoute
 }
 
@@ -261,6 +296,13 @@ declare module '@tanstack/react-router' {
       path: '/invite'
       fullPath: '/invite'
       preLoaderRoute: typeof InviteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/panel': {
+      id: '/panel'
+      path: '/panel'
+      fullPath: '/panel'
+      preLoaderRoute: typeof PanelRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/recover': {
@@ -349,9 +391,16 @@ declare module '@tanstack/react-router' {
     }
     '/panel/': {
       id: '/panel/'
-      path: '/panel'
+      path: '/'
       fullPath: '/panel/'
       preLoaderRoute: typeof PanelIndexRouteImport
+      parentRoute: typeof PanelRouteRoute
+    }
+    '/prototypes/panel': {
+      id: '/prototypes/panel'
+      path: '/prototypes/panel'
+      fullPath: '/prototypes/panel'
+      preLoaderRoute: typeof PrototypesPanelRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/store/': {
@@ -360,6 +409,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/store/'
       preLoaderRoute: typeof StoreIndexRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/panel/projects/$projectId': {
+      id: '/panel/projects/$projectId'
+      path: '/projects/$projectId'
+      fullPath: '/panel/projects/$projectId'
+      preLoaderRoute: typeof PanelProjectsProjectIdRouteImport
+      parentRoute: typeof PanelRouteRoute
     }
   }
 }
@@ -392,14 +448,29 @@ const ConsoleRouteRouteWithChildren = ConsoleRouteRoute._addFileChildren(
   ConsoleRouteRouteChildren,
 )
 
+interface PanelRouteRouteChildren {
+  PanelIndexRoute: typeof PanelIndexRoute
+  PanelProjectsProjectIdRoute: typeof PanelProjectsProjectIdRoute
+}
+
+const PanelRouteRouteChildren: PanelRouteRouteChildren = {
+  PanelIndexRoute: PanelIndexRoute,
+  PanelProjectsProjectIdRoute: PanelProjectsProjectIdRoute,
+}
+
+const PanelRouteRouteWithChildren = PanelRouteRoute._addFileChildren(
+  PanelRouteRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ConsoleRouteRoute: ConsoleRouteRouteWithChildren,
+  PanelRouteRoute: PanelRouteRouteWithChildren,
   InviteRoute: InviteRoute,
   RecoverRoute: RecoverRoute,
   SetupRoute: SetupRoute,
   SignInRoute: SignInRoute,
-  PanelIndexRoute: PanelIndexRoute,
+  PrototypesPanelRoute: PrototypesPanelRoute,
   StoreIndexRoute: StoreIndexRoute,
 }
 export const routeTree = rootRouteImport

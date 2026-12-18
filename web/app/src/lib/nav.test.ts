@@ -3,7 +3,7 @@
 import { create } from "@bufbuild/protobuf";
 import { GetCurrentUserResponseSchema, GetInstallationResponseSchema } from "@innkeeper/api";
 import { describe, expect, it } from "vitest";
-import { consoleNav } from "./nav.ts";
+import { consoleNav, panelNav } from "./nav.ts";
 
 const finished = create(GetInstallationResponseSchema, { setupFinished: true });
 
@@ -72,6 +72,29 @@ describe("consoleNav", () => {
       "Sites and apps",
       "Customers and billing",
       "Support",
+    ]);
+  });
+});
+
+describe("panelNav", () => {
+  const items = (features: string[], signedIn = true) =>
+    panelNav(
+      signedIn ? create(GetCurrentUserResponseSchema) : undefined,
+      create(GetInstallationResponseSchema, { setupFinished: true, features }),
+    ).map((item) => (item.to ? item.label : `${item.label} (${item.milestone})`));
+
+  it("shows projects, the planned sections, and the way to the console", () => {
+    expect(items([])).toEqual(["Projects", "Email (P2)", "Domains and DNS (P3)", "Admin console"]);
+  });
+
+  it("adds billing and support where the profile has them", () => {
+    expect(items(["commerce", "support"])).toEqual([
+      "Projects",
+      "Email (P2)",
+      "Domains and DNS (P3)",
+      "Billing (P3)",
+      "Support (P3)",
+      "Admin console",
     ]);
   });
 });

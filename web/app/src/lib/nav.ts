@@ -34,3 +34,23 @@ export function consoleNav(
     ...(can(me, Permission.SettingsRead) ? [{ label: "Settings", to: "/console/settings" }] : []),
   ];
 }
+
+/**
+ * The Customer panel's sections (P1 plan, decision D1), by the features of
+ * the installation's profile. Items without a path are planned.
+ */
+export function panelNav(
+  me: GetCurrentUserResponse | undefined,
+  installation: GetInstallationResponse | undefined,
+): NavItem[] {
+  const has = (feature: string) => installation?.features.includes(feature) ?? false;
+  return [
+    { label: "Projects", to: "/panel" },
+    { label: "Email", milestone: "P2" },
+    { label: "Domains and DNS", milestone: "P3" },
+    ...(has(Feature.Commerce) ? [{ label: "Billing", milestone: "P3" }] : []),
+    ...(has(Feature.Support) ? [{ label: "Support", milestone: "P3" }] : []),
+    // Every signed-in user is staff until customers can sign in (P3).
+    ...(me ? [{ label: "Admin console", to: "/console" }] : []),
+  ];
+}
