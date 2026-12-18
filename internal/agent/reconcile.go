@@ -10,6 +10,8 @@ import (
 	"sync"
 	"time"
 
+	"google.golang.org/protobuf/proto"
+
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 )
 
@@ -36,6 +38,8 @@ type Result struct {
 	State   agentv1.ObjectState
 	Reason  string
 	Message string
+	// Edge is what the edge has, for an edge object; nil otherwise.
+	Edge *agentv1.EdgeReport
 }
 
 func ready() Result { return Result{State: agentv1.ObjectState_OBJECT_STATE_READY} }
@@ -166,14 +170,18 @@ func (w *worker) reconcile(ctx context.Context, k key) {
 			"retry_in", w.retry)
 		time.AfterFunc(w.retry, func() { w.enqueue(k) })
 	}
-	w.setStatus(&agentv1.ObjectStatus{
+	st := &agentv1.ObjectStatus{
 		Kind:       k.Kind,
 		Id:         k.ID,
 		Generation: obj.GetGeneration(),
 		State:      res.State,
 		Reason:     res.Reason,
 		Message:    res.Message,
-	}, log)
+	}
+	if res.Edge != nil {
+		st.Report = &agentv1.ObjectStatus_Edge{Edge: res.Edge}
+	}
+	w.setStatus(st, log)
 }
 
 // setStatus records a status; it is sent when it changed.
@@ -181,8 +189,7 @@ func (w *worker) setStatus(st *agentv1.ObjectStatus, log *slog.Logger) {
 	k := key{Kind: st.GetKind(), ID: st.GetId()}
 	w.mu.Lock()
 	old := w.statuses[k]
-	same := old != nil && old.GetGeneration() == st.GetGeneration() && old.GetState() == st.GetState() &&
-		old.GetReason() == st.GetReason() && old.GetMessage() == st.GetMessage()
+	same := old != nil && proto.Equal(old, st)
 	if !same {
 		w.statuses[k] = st
 		w.unsent[k] = true
