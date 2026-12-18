@@ -84,7 +84,8 @@ func siteOf(obj *agentv1.DesiredObject) (*agentv1.SiteSpec, *Result) {
 		return bad(fmt.Sprintf("document root %q is not the site's", spec.GetDocumentRoot()))
 	}
 	for _, d := range spec.GetDomains() {
-		if n, err := site.CleanDomain(d.GetName()); err != nil || n != d.GetName() {
+		// CleanHost, not CleanDomain: the site's preview is one of its hosts.
+		if n, err := site.CleanHost(d.GetName()); err != nil || n != d.GetName() {
 			return bad(fmt.Sprintf("domain %q is not valid", d.GetName()))
 		}
 	}

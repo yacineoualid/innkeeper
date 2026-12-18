@@ -38,7 +38,7 @@ func CheckName(name string) error {
 // address, at most 253 characters. Names in other scripts are entered in
 // their xn-- form in P1.
 func CleanDomain(name string) (string, error) {
-	d, err := cleanName(name)
+	d, err := CleanHost(name)
 	if err != nil {
 		return "", err
 	}
@@ -50,9 +50,10 @@ func CleanDomain(name string) (string, error) {
 	return d, nil
 }
 
-// cleanName lowercases a host name, drops a final dot and checks its
-// syntax.
-func cleanName(name string) (string, error) {
+// CleanHost lowercases a host name, drops a final dot and checks its
+// syntax. Unlike CleanDomain, it takes preview names: the agent checks a
+// site's hosts with it, previews included.
+func CleanHost(name string) (string, error) {
 	d := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(name)), ".")
 	switch {
 	case d == "":

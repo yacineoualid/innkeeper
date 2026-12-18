@@ -57,8 +57,11 @@ func TestSiteReconciler(t *testing.T) {
 		owners = append(owners, strings.Join([]string{itoa(uid), itoa(gid)}, ":"))
 		return nil
 	}}
+	// The control plane sends the preview with the domains (ADR-0020); a
+	// customer may not add such a name, but the agent must take it.
 	blog := siteObject("alice", "blog", 100000, false,
-		&agentv1.SiteDomain{Name: "example.com"}, &agentv1.SiteDomain{Name: "www.example.com", RedirectTo: "example.com"})
+		&agentv1.SiteDomain{Name: "example.com"}, &agentv1.SiteDomain{Name: "www.example.com", RedirectTo: "example.com"},
+		&agentv1.SiteDomain{Name: "blog-alice.203-0-113-10.sslip.io"})
 	objects := []*agentv1.DesiredObject{blog}
 	s.useDesired(func(string) []*agentv1.DesiredObject { return objects })
 
@@ -83,6 +86,7 @@ func TestSiteReconciler(t *testing.T) {
 		t.Errorf("owners = %v", owners)
 	}
 	want := []edgeapi.Route{
+		{Host: "blog-alice.203-0-113-10.sslip.io", Home: "/home/alice", Root: "sites/blog/public"},
 		{Host: "example.com", Home: "/home/alice", Root: "sites/blog/public"},
 		{Host: "www.example.com", Redirect: "example.com"},
 	}
