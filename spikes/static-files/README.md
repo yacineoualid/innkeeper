@@ -65,8 +65,39 @@ What it shows:
 - **NGINX's `disable_symlinks if_not_owner` is race-free** (it opens each part of the path with `O_NOFOLLOW` and compares owners on the open files) and opens files with `O_NONBLOCK`, so FIFOs are refused. The site's own links keep working.
 - **`internal/webfs` is race-free and never blocks.** Its unit test races a swap about 450,000 times in two seconds without a leak, and catches a check-then-open version of the same code (65,788 leaks).
 
-### Still to run on the test servers
+### Server checks: Ubuntu 24.04 and AlmaLinux 9, 2026-12-18
 
-- AlmaLinux 9 with SELinux enforcing: the same table with httpd from AppStream, any AVC denials, and whether SELinux already refuses `httpd_t` opening a FIFO in a home.
-- Both systems with systemd as PID 1: whether a unit's `BindReadOnlyPaths=` of a `nosymfollow` mount keeps `nosymfollow` (the script checks it).
+Run by the server checks ([ADR-0019](../../docs/adr/0019-server-checks-on-ci-runners.md), [testing](../../docs/testing.md)) with systemd as PID 1:
+
+- **Ubuntu 24.04.5** on a GitHub runner: kernel 7.0.0-1020-azure, 2 CPUs, systemd 255, Apache 2.4.58, NGINX 1.24.0, no SELinux.
+- **AlmaLinux 9.9** in a virtual machine on a runner: kernel 5.14.0-741.27.1.el9_9, 2 CPUs, systemd 252, Apache 2.4.62, NGINX 1.20.1, **SELinux enforcing**.
+
+On both:
+
+- fs.protected_hardlinks=1, fs.protected_symlinks=1; a hard link to B's file is refused.
+- **systemd's `BindReadOnlyPaths=` of a `nosymfollow` mount keeps `nosymfollow`**, on systemd 255 and 252. ADR-0017's `nosymfollow` view for Apache works as a unit setting.
+- The table was the same on both systems:
+
+| Server | Plain file | Own symlink | Symlink to B | Dir symlink to B | Symlink race | .htaccess symlink | FIFO | FIFO .htaccess | FIFO race | Answers after |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Apache, FollowSymLinks | ok | follows | LEAK | LEAK | safe 0/4000 | LEAK (error log) | HANGS | HANGS | safe 0/400 | yes |
+| Apache, SymLinksIfOwnerMatch | ok | follows | safe (403) | safe (403) | safe 0/4000 | LEAK (error log) | safe (403) | HANGS | safe 0/400 | yes |
+| Apache, nosymfollow view, FollowSymLinks | ok | refused (403) | safe (403) | safe (403) | safe 0/4000 | safe (403) | HANGS | HANGS | safe 0/400 | yes |
+| Apache, nosymfollow view, SymLinksIfOwnerMatch | ok | refused (403) | safe (403) | safe (403) | safe 0/4000 | safe (403) | safe (403) | HANGS | safe 0/400 | yes |
+| NGINX, default | ok | follows | LEAK | LEAK | safe 0/4000 | n/a | safe (404) | n/a | safe 0/400 | yes |
+| NGINX, disable_symlinks if_not_owner | ok | follows | safe (403) | safe (403) | safe 0/4000 | n/a | safe (404) | n/a | safe 0/400 | yes |
+| NGINX, nosymfollow view | ok | refused (403) | safe (403) | safe (403) | safe 0/4000 | n/a | safe (404) | n/a | safe 0/400 | yes |
+| Go, http.Dir | ok | follows | LEAK | LEAK | safe 0/4000 | n/a | HANGS | n/a | safe 0/400 | yes |
+| Go, internal/webfs | ok | follows | safe (403) | safe (403) | safe 0/4000 | n/a | safe (403) | n/a | safe 0/400 | yes |
+
+What it adds to the first run:
+
+- **The races prove nothing on these machines.** With 2 CPUs, the attacker's swap and the server rarely run at the same moment, so even the configurations that leaked 549 to 2,009 times in 4,000 on the 4-CPU development container leaked 0 times here. The race rows of the first run stand; a race must be judged on a machine with at least 4 CPUs.
+- **The rest matches the first run on both systems**, with SELinux enforcing on AlmaLinux: the same leaks, the same hangs on FIFOs, and the same safe configurations. AlmaLinux's NGINX 1.20.1 behaves as Ubuntu's 1.24.0.
+- **SELinux question still open.** The script starts Apache itself, as root, not through systemd, so Apache may not have run in `httpd_t`. Whether SELinux refuses `httpd_t` opening a FIFO in a home needs Apache started as a service.
+
+### Still to run
+
+- AlmaLinux 9 with Apache as a systemd service, so that it runs in `httpd_t`: any AVC denials, and whether SELinux already refuses it opening a FIFO in a home.
+- The races on a machine with at least 4 CPUs, if a configuration's verdict depends on them.
 - The FIFO ban (ADR-0017): that `SystemCallFilter=~mknod mknodat` in an account's units and the cage's seccomp filter stop `mkfifo`, including inside a rootless container. This belongs to the account isolation spike (ADR-0005).
