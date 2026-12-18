@@ -6,24 +6,18 @@ Last updated: 2026-12-18.
 
 ## In review (2026-12-18)
 
-Pull requests waiting for the owner, in the order to merge them. Each stacked one moves to `main` when the one below it merges; expect small conflicts in `CLAUDE.md` (the `cmd/` row) and in this file's bullets.
+Pull requests waiting for the owner; #9 to #14 are merged. #16 moves to `main` when #15 merges.
 
 | Pull request | Base | What |
 |---|---|---|
-| #9 | `main` | Server checks on GitHub's runners (ADR-0019); the P0 exit check passes on Ubuntu 24.04 and AlmaLinux 9 |
-| #11 | `main` | Housekeeping: x/crypto v0.62.0, the CI database image pinned by digest, the staff table on phones |
-| #14 | `main` | The P1 plan (`docs/p1-plan.md`), its six decisions taken |
-| #10 | #9 | The cage ships, with its AppArmor profile on Ubuntu (ADR-0005, decision 6) |
-| #12 | #10 | ADR-0005's SELinux decisions tried on AlmaLinux: they work, with `ik-cage` in `/usr/libexec` and a small policy module (decision 4), and the `httpd_enable_homedirs` boolean (decision 5) |
-| #13 | #9 | The installer's firewall step, checked with ufw and firewalld |
-| #15 | #9 | P1 slice 1: `innkeeper-edge`, packaged and installed on the main server |
+| #15 | `main` | P1 slice 1: `innkeeper-edge`, packaged and installed on the main server |
 | #16 | #15 | P1 slice 1: the edge's settings from setup, through the desired state |
 
 For the owner, besides the reviews:
 
 - Register the project domain before slice 2 of P1, which uses it for preview URLs (decision D2 of the P1 plan).
-- Tag `v0.1.0-rc.1` once #9 is on `main` (item 2 below), order the two test servers, and do the design review (item 3).
-- Delete the branches `claude/nice-fermat-elm6qs` and, once #11 is merged, `claude/dreamy-brown-9w1wk2`: their work is merged, and Claude's sessions cannot delete branches.
+- Tag `v0.1.0-rc.1` now that #9 is on `main` (item 2 below), order the two test servers, and do the design review (item 3).
+- Delete the branches `claude/nice-fermat-elm6qs` and `claude/dreamy-brown-9w1wk2`: their work is merged, and Claude's sessions cannot delete branches.
 
 ## Done
 
@@ -88,7 +82,7 @@ For the owner, besides the reviews:
   - Admin guides: `docs/admin/installation.md`, `docs/admin/setup-and-settings.md`; threat note: `docs/security/threat-note-setup.md`.
 - Releases (ADR-0015, accepted):
   - `.github/workflows/release.yml` runs on a `v*` tag: prepare (the tag must be a semantic version on `main`; release notes and SBOM), the whole of CI with the tag's version (its package jobs build the packages), then sign and publish. Only the last job can write or get an OIDC token, and it runs no npm or project code. A manual run is a dry run that keeps the files as an artefact.
-  - A release holds the eight packages, `install.sh`, `setup.example.yaml`, an SPDX SBOM from syft, `SHA256SUMS` and, while the repository is public, `SHA256SUMS.sigstore.json` from cosign's keyless signing. The workflow checks the signature before publishing.
+  - A release holds the packages (twelve since the edge has its own), `install.sh`, `setup.example.yaml`, an SPDX SBOM from syft, `SHA256SUMS` and, while the repository is public, `SHA256SUMS.sigstore.json` from cosign's keyless signing. The workflow checks the signature before publishing.
   - `packaging/release/notes.sh` writes the release notes from Conventional Commits; `assemble.sh` gathers the files and writes `SHA256SUMS`. `make release-files` does the same locally; `make tools-sbom` and `make tools-sign` install the pinned syft and cosign.
   - Builds are reproducible: `SOURCE_DATE_EPOCH` and the build time come from the last commit. Two builds of the same commit gave packages with identical checksums.
   - The installer checks the signature of `SHA256SUMS` when cosign 3 or later is installed (exactly the tag with `--version`), and checks `--from` folders against their `SHA256SUMS`. Checked with Go tests and with the installer in a container: a bad signature stops it before anything is installed, and an upgrade from `make release-files` output works.
@@ -141,6 +135,13 @@ For the owner, besides the reviews:
   - The cage no longer fails where MySQL or MariaDB keep `/var/lib/mysql` closed: it shows only the database sockets the account can reach.
   - The browser test of the server checks now runs commands as the account through the installed ik-cage, and passes on Ubuntu 24.04 (with the profile loaded) and AlmaLinux 9: one home, a three-line `/etc/passwd`, no `/etc/shadow`, `mkfifo` refused, only the cage's processes. In the isolation spike on Ubuntu, the cage's shell and SFTP rows now pass every check.
 
+- P1 started early, at the owner's request (2026-12-18), on the [P1 plan](p1-plan.md). Slice 1, the edge, first pull request:
+  - `innkeeper-edge` (`cmd/innkeeper-edge`, `internal/edge`): Caddy with the spike's modules. Its control API is on a Unix socket for the agent; its routing table is checked, saved and reloaded at start; without an ACME contact email it issues no certificate. `TestEdge` runs it end to end with Caddy's internal CA.
+  - Its own package, `innkeeper-edge`, with a sandboxed unit that may only bind ports 80 and 443. The installer installs and starts it on the main server and opens 80 and 443. Ports 80 and 443 taken by another program now fail the preflight checks on the main server. Releases have twelve packages.
+  - The server checks require it to run and its control socket to answer.
+  - Admin guide: `docs/admin/edge.md`; threat note: `docs/security/threat-note-edge.md`.
+  - Next in the slice: the routing table from the desired state through the agent, the ACME email from setup, certificates ahead of time, and the screens.
+
 ## Next (P0)
 
 1. **Spikes** (each ends by accepting or changing an ADR). The server checks (ADR-0019) ran the isolation and static-file spikes on Ubuntu 24.04 and AlmaLinux 9 on 2026-12-18:
@@ -161,7 +162,7 @@ P0 exit: on fresh Ubuntu 24.04 and AlmaLinux 9 servers, install, finish the wiza
 
 - govulncheck v1.10.0 cannot type-check Go 1.27 source, so `make vuln` and CI scan the built binaries instead (less precise: it reports every vulnerable module, used or not). Switch back to source mode when a newer govulncheck supports Go 1.27.
 - The systemd units run in the server checks. `systemd-analyze security` rates `innkeeper-core` 1.4 (OK) and `innkeeperd` 9.6 (UNSAFE): the agent runs as root with little sandboxing, because it manages users, groups and systemd files. Narrowing it is for later.
-- The installer runs in the server checks on Ubuntu 24.04 and AlmaLinux 9.9, the `postgresql:16` module stream and `postgresql-setup` included. The server checks turn on ufw (Ubuntu) and firewalld (AlmaLinux) before installing, so the installer's firewall step runs there too, and `server.sh` checks that the agent's port is open. Not run yet: its download path (no release exists yet).
+- The installer runs in the server checks on Ubuntu 24.04 and AlmaLinux 9.9, the `postgresql:16` module stream and `postgresql-setup` included. The server checks turn on ufw (Ubuntu) and firewalld (AlmaLinux) before installing, so the installer's firewall step runs there too, and `server.sh` checks that the agent's port is open, and 80 and 443 for the edge. Not run yet: its download path (no release exists yet).
 - The release workflow has not run yet. Its first tag checks the call of `ci.yml` and `gh run download`; signing waits until the repository is public. There is no SLSA provenance yet, and reproducibility has been checked on one machine only (ADR-0015).
 - Setup answers:
   - Most are stored and shown but not yet acted on: the panel domain, nameservers, backups, business details and AI wait for later milestones, as the finish page says.

@@ -5,7 +5,7 @@
 #
 #   packaging/release/assemble.sh VERSION OUT_DIR IN_DIR...
 #
-# copies the eight packages of VERSION and its SBOM from the IN_DIRs, and
+# copies the twelve packages of VERSION and its SBOM from the IN_DIRs, and
 # install.sh and setup.example.yaml from the source tree, into OUT_DIR, then
 # writes SHA256SUMS there. It stops if a file is missing, is there twice or
 # has another version. The release workflow signs SHA256SUMS afterwards.
@@ -52,7 +52,7 @@ mkdir -p -- "$out"
 [[ -z $(ls -A -- "$out") ]] || die "$out is not empty"
 
 files=()
-for pkg in innkeeper innkeeper-agent; do
+for pkg in innkeeper innkeeper-agent innkeeper-edge; do
 	for arch in amd64:x86_64 arm64:aarch64; do
 		deb=$(find_one "${pkg}_*_${arch%:*}.deb")
 		# The rpm comes from the same build; the deb's name shows its version.

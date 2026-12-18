@@ -415,9 +415,16 @@ check_ports() {
 			fi
 		done
 	fi
+	# The main server runs the edge on 80 and 443 (ADR-0006).
 	for port in 80 443; do
 		users=$(port_users "$port")
-		if [[ -n $users ]]; then
+		if [[ -z $users ]]; then
+			if [[ $mode == main ]]; then pass "Port $port is free"; fi
+		elif [[ $users == innkeeper-edge ]]; then
+			pass "Port $port is used by Innkeeper's edge"
+		elif [[ $mode == main ]]; then
+			fail "Port $port is in use by $users." "Innkeeper's edge serves the sites on ports 80 and 443: stop $users, or use a server without another web server."
+		else
 			warn "Port $port is in use by $users." "The web server role will need it."
 		fi
 	done
@@ -847,6 +854,26 @@ start_core() {
 	exit 1
 }
 
+start_edge() {
+	step "Starting the edge"
+	run systemctl daemon-reload
+	run systemctl enable innkeeper-edge.service
+	run systemctl restart innkeeper-edge.service
+	local i
+	for ((i = 0; i < 30; i++)); do
+		if [[ -n $(ss -Hltn "sport = :443" 2>/dev/null) ]]; then
+			say "innkeeper-edge is running on ports 80 and 443."
+			open_ports 80 443
+			return
+		fi
+		if ! systemctl is-active --quiet innkeeper-edge.service; then break; fi
+		sleep 1
+	done
+	printf '\ninnkeeper-edge did not start. Its last log lines:\n' >&2
+	journalctl -u innkeeper-edge.service -n 30 --no-pager >&2 || true
+	exit 1
+}
+
 join_local_agent() {
 	step "Joining this server's agent"
 	if [[ -f $AGENT_DIR/node.json ]]; then
@@ -923,9 +950,10 @@ EOF
 
 install_main() {
 	install_postgres
-	install_packages innkeeper-agent innkeeper
+	install_packages innkeeper-agent innkeeper-edge innkeeper
 	configure_core
 	start_core
+	start_edge
 	join_local_agent
 	apply_config
 	print_setup_link

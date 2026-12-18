@@ -34,7 +34,7 @@ usage() {
 # services: the three services run and the panel answers.
 services() {
 	local s
-	for s in postgresql innkeeper-core innkeeperd; do
+	for s in postgresql innkeeper-core innkeeperd innkeeper-edge; do
 		systemctl is-active --quiet "$s.service" || {
 			systemctl status --no-pager "$s.service" >&2 || true
 			die "$s is not running"
@@ -42,18 +42,29 @@ services() {
 	done
 	curl -fsS --retry 10 --retry-delay 1 --retry-all-errors -o /dev/null "$panel/healthz" ||
 		die "the panel does not answer at $panel/healthz"
-	say "postgresql, innkeeper-core and innkeeperd run; the panel answers."
+	# The edge: its control socket answers, and HTTPS listens.
+	curl -fsS --retry 5 --retry-delay 1 --retry-all-errors -o /dev/null \
+		--unix-socket /run/innkeeper-edge/control.sock http://edge/status ||
+		die "the edge's control socket does not answer"
+	[[ -n $(ss -Hltn 'sport = :443') ]] || die "nothing listens on port 443"
+	say "postgresql, innkeeper-core, innkeeperd and innkeeper-edge run; the panel and the edge answer."
 }
 
-# firewall: where a firewall runs, the installer opened the agent's port.
+# firewall: where a firewall runs, the installer opened the agent's port
+# and the edge's (80 and 443, on the main server).
 firewall() {
+	local port ports=(8444 80 443)
 	if systemctl is-active --quiet firewalld.service 2>/dev/null; then
-		firewall-cmd --list-ports | tr ' ' '\n' | grep -qx 8444/tcp ||
-			die "firewalld runs, but 8444/tcp is not open: $(firewall-cmd --list-ports)"
-		say "firewalld runs; 8444/tcp is open."
+		for port in "${ports[@]}"; do
+			firewall-cmd --list-ports | tr ' ' '\n' | grep -qx "$port/tcp" ||
+				die "firewalld runs, but $port/tcp is not open: $(firewall-cmd --list-ports)"
+		done
+		say "firewalld runs; ${ports[*]} (TCP) are open."
 	elif command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q '^Status: active'; then
-		ufw status | grep -qE '^8444/tcp +ALLOW' || die "ufw runs, but 8444/tcp is not allowed: $(ufw status)"
-		say "ufw runs; 8444/tcp is allowed."
+		for port in "${ports[@]}"; do
+			ufw status | grep -qE "^$port/tcp +ALLOW" || die "ufw runs, but $port/tcp is not allowed: $(ufw status)"
+		done
+		say "ufw runs; ${ports[*]} (TCP) are allowed."
 	else
 		say "No firewall runs, so there was none to open."
 	fi
@@ -92,7 +103,7 @@ cmd_report() {
 		"$(awk '/^MemTotal:/ { print int($2 / 1024) }' /proc/meminfo)"
 	printf '| Service | State | Exposure (systemd-analyze security) |\n|---|---|---|\n'
 	local s exposure
-	for s in innkeeper-core innkeeperd postgresql; do
+	for s in innkeeper-core innkeeperd innkeeper-edge postgresql; do
 		exposure=$({ systemd-analyze security --no-pager "$s.service" 2>/dev/null || true; } |
 			sed -n 's/^→ Overall exposure level for [^:]*: //p' | tail -n 1)
 		printf '| %s | %s | %s |\n' "$s" "$(systemctl is-active "$s.service" 2>/dev/null || true)" "${exposure:-n/a}"
@@ -126,7 +137,7 @@ cmd_report() {
 cmd_logs() {
 	local dir=$1
 	mkdir -p "$dir"
-	journalctl -b --no-pager -u innkeeper-core -u innkeeperd -u 'postgresql*' >"$dir/journal.txt" 2>&1 || true
+	journalctl -b --no-pager -u innkeeper-core -u innkeeperd -u innkeeper-edge -u 'postgresql*' >"$dir/journal.txt" 2>&1 || true
 	cp /var/log/innkeeper-install.log "$dir/" 2>/dev/null || true
 	cp "$state"/*.log "$dir/" 2>/dev/null || true
 	if command -v ausearch >/dev/null 2>&1; then

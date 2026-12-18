@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# The edge: TLS and routing for the sites (ADR-0006). Installed on servers
+# with the edge role, which on a single server is the main server.
+# Built by `make package`, which sets VERSION and ARCH and fills in BIN_DIR.
+name: innkeeper-edge
+arch: ${ARCH}
+platform: linux
+version: ${VERSION}
+version_schema: semver
+section: web
+priority: optional
+maintainer: Innkeeper project
+vendor: Innkeeper project
+homepage: https://github.com/yacineoualid/innkeeper
+license: AGPL-3.0-only
+description: |
+  Innkeeper edge: TLS and routing for the sites on a server.
+  innkeeper-edge terminates TLS, gets certificates and routes each request
+  to the site's backend. The node agent gives it its routing table.
+depends:
+  - systemd
+contents:
+  - src: ${BIN_DIR}/innkeeper-edge
+    dst: /usr/bin/innkeeper-edge
+    file_info:
+      mode: 0755
+  - src: packaging/systemd/innkeeper-edge.service
+    dst: /usr/lib/systemd/system/innkeeper-edge.service
+    file_info:
+      mode: 0644
+  - src: packaging/config/edge.env
+    dst: /etc/innkeeper/edge.env
+    type: config|noreplace
+    file_info:
+      mode: 0644
+  - src: packaging/sysusers/innkeeper-edge.conf
+    dst: /usr/lib/sysusers.d/innkeeper-edge.conf
+    file_info:
+      mode: 0644
+  - src: LICENSE
+    dst: /usr/share/doc/innkeeper-edge/LICENSE
+    file_info:
+      mode: 0644
+scripts:
+  postinstall: packaging/scripts/innkeeper-edge-postinstall.sh
+  preremove: packaging/scripts/innkeeper-edge-preremove.sh

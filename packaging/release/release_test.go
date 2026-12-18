@@ -180,10 +180,10 @@ func release(t *testing.T, names ...string) string {
 	return dir
 }
 
-// packages lists the eight packages of a version, as nFPM names them.
+// packages lists the twelve packages of a version, as nFPM names them.
 func packages(deb, rpm string) []string {
 	var names []string
-	for _, pkg := range []string{"innkeeper", "innkeeper-agent"} {
+	for _, pkg := range []string{"innkeeper", "innkeeper-agent", "innkeeper-edge"} {
 		names = append(names,
 			pkg+"_"+deb+"_amd64.deb", pkg+"_"+deb+"_arm64.deb",
 			pkg+"-"+rpm+"-1.x86_64.rpm", pkg+"-"+rpm+"-1.aarch64.rpm")
@@ -262,7 +262,7 @@ func TestAssembleRefuses(t *testing.T) {
 		{"missing package", full[1:], "no file like innkeeper_*_amd64.deb"},
 		{"two of a package", append(slices.Clone(full), "innkeeper_0.1.0_amd64.deb"), "several files like innkeeper_*_amd64.deb"},
 		{"other version", append(packages("0.1.0", "0.1.0"), "innkeeper-0.2.0.spdx.json"), "innkeeper_0.1.0_amd64.deb is not version 0.2.0"},
-		{"no SBOM", full[:8], "no file like innkeeper-0.2.0.spdx.json"},
+		{"no SBOM", full[:len(full)-1], "no file like innkeeper-0.2.0.spdx.json"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
