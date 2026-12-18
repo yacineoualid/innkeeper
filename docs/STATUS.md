@@ -1,8 +1,29 @@
 # Status
 
-Last updated: 2026-12-15.
+Last updated: 2026-12-18.
 
 **Current milestone: P0 · Foundations** (plan §11.3). Nothing is installable for real use yet.
+
+## In review (2026-12-18)
+
+Pull requests waiting for the owner, in the order to merge them. Each stacked one moves to `main` when the one below it merges; expect small conflicts in `CLAUDE.md` (the `cmd/` row) and in this file's bullets.
+
+| Pull request | Base | What |
+|---|---|---|
+| #9 | `main` | Server checks on GitHub's runners (ADR-0019); the P0 exit check passes on Ubuntu 24.04 and AlmaLinux 9 |
+| #11 | `main` | Housekeeping: x/crypto v0.62.0, the CI database image pinned by digest, the staff table on phones |
+| #14 | `main` | The P1 plan (`docs/p1-plan.md`), its six decisions taken |
+| #10 | #9 | The cage ships, with its AppArmor profile on Ubuntu (ADR-0005, decision 6) |
+| #12 | #10 | ADR-0005's SELinux decisions tried on AlmaLinux: they work, with `ik-cage` in `/usr/libexec` and a small policy module (decision 4), and the `httpd_enable_homedirs` boolean (decision 5) |
+| #13 | #9 | The installer's firewall step, checked with ufw and firewalld |
+| #15 | #9 | P1 slice 1: `innkeeper-edge`, packaged and installed on the main server |
+| #16 | #15 | P1 slice 1: the edge's settings from setup, through the desired state |
+
+For the owner, besides the reviews:
+
+- Register the project domain before slice 2 of P1, which uses it for preview URLs (decision D2 of the P1 plan).
+- Tag `v0.1.0-rc.1` once #9 is on `main` (item 2 below), order the two test servers, and do the design review (item 3).
+- Delete the branches `claude/nice-fermat-elm6qs` and, once #11 is merged, `claude/dreamy-brown-9w1wk2`: their work is merged, and Claude's sessions cannot delete branches.
 
 ## Done
 
