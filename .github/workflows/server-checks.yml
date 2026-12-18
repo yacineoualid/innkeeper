@@ -1,0 +1,340 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+name: Server checks
+
+# Installs Innkeeper on real Linux systems and checks what containers cannot
+# show: systemd, cgroups, quotas, SELinux, and the P0 exit check in a
+# browser (ADR-0019, docs/testing.md). Ubuntu 24.04 runs on GitHub's
+# runners; AlmaLinux 9 runs in a virtual machine on one, where the runner
+# has KVM. The checks take a while, so they run on request, every week, and
+# for changes to what they check.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "41 2 * * 1" # Mondays, 02:41 UTC
+  pull_request:
+    paths:
+      - .github/workflows/server-checks.yml
+      - cmd/**
+      - internal/agent/**
+      - internal/cage/**
+      - internal/corecmd/**
+      - internal/hosting/**
+      - internal/setup/**
+      - internal/webfs/**
+      - packaging/**
+      - spikes/isolation/**
+      - spikes/static-files/**
+      - test/server/**
+      - web/e2e/**
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/server-checks.yml
+      - cmd/**
+      - internal/agent/**
+      - internal/cage/**
+      - internal/corecmd/**
+      - internal/hosting/**
+      - internal/setup/**
+      - internal/webfs/**
+      - packaging/**
+      - spikes/isolation/**
+      - spikes/static-files/**
+      - test/server/**
+      - web/e2e/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: server-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GOTOOLCHAIN: go1.27.5
+  COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Build the packages
+        run: make tools-pkg web-deps package ARCH=amd64
+      - name: Build the test programs
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          mkdir -p dist/tools
+          go build -trimpath -o dist/tools/ ./spikes/static-files/goserve ./spikes/isolation/iktest
+          go test -c -trimpath -o dist/tools/agent.test ./internal/agent
+      - name: Write SHA256SUMS
+        working-directory: dist
+        run: sha256sum -- *.deb *.rpm > SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: server-checks-files
+          path: |
+            dist/*.deb
+            dist/*.rpm
+            dist/SHA256SUMS
+            dist/tools/
+          if-no-files-found: error
+          retention-days: 3
+
+  ubuntu:
+    name: Ubuntu 24.04
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read # download this run's artefacts
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Get the packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --name server-checks-files --dir dist
+          chmod +x dist/tools/*
+      - name: Install Innkeeper
+        run: |
+          link=$(sudo test/server/server.sh install dist)
+          echo "IK_SETUP_URL=$link" >> "$GITHUB_ENV"
+      - name: Test the account reconciler on this system
+        run: sudo INNKEEPER_TEST_SYSTEM=1 dist/tools/agent.test -test.run '^TestRealAccount$' -test.v
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: Install the browser test
+        working-directory: web
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --filter @innkeeper/e2e exec playwright install --with-deps chromium
+      - name: "Browser test: the P0 exit check"
+        working-directory: web
+        env:
+          IK_SYSTEM_CHECK: sudo ${{ github.workspace }}/test/server/account.sh
+        run: pnpm --filter @innkeeper/e2e e2e
+      - name: Run the installer again
+        run: sudo test/server/server.sh upgrade dist
+      - name: Report
+        if: always()
+        run: |
+          { printf '### Ubuntu 24.04\n\n'; sudo test/server/server.sh report; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Collect the logs
+        if: always()
+        run: sudo test/server/server.sh logs "$RUNNER_TEMP/logs"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: server-checks-ubuntu
+          path: |
+            ${{ runner.temp }}/logs
+            web/e2e/playwright-report
+            web/e2e/test-results
+          if-no-files-found: ignore
+          retention-days: 14
+
+  static-files:
+    name: Static-file spike, Ubuntu 24.04
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read # download this run's artefacts
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Get the test programs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --name server-checks-files --dir dist
+          chmod +x dist/tools/*
+      - name: Install Apache and NGINX
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq apache2 nginx
+      - name: Run the spike
+        run: |
+          # shellcheck disable=SC2024 # the report belongs to the runner, not root
+          sudo GOSERVE="$PWD/dist/tools/goserve" bash spikes/static-files/run.sh > "$RUNNER_TEMP/static-files.md"
+      - name: Report
+        if: always()
+        run: |
+          { printf '### Static-file spike, Ubuntu 24.04\n\n'; cat "$RUNNER_TEMP/static-files.md"; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: spike-static-files-ubuntu
+          path: ${{ runner.temp }}/static-files.md
+          if-no-files-found: ignore
+          retention-days: 30
+
+  isolation:
+    name: Isolation spike, Ubuntu 24.04
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      actions: read # download this run's artefacts
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Get the test programs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --name server-checks-files --dir dist
+          chmod +x dist/tools/*
+      - name: Install what the spike needs
+        run: sudo bash spikes/isolation/run.sh deps
+      - name: Run the spike
+        run: |
+          # shellcheck disable=SC2024 # the report belongs to the runner, not root
+          sudo IKTEST="$PWD/dist/tools/iktest" bash spikes/isolation/run.sh > "$RUNNER_TEMP/isolation.md"
+      - name: Report
+        if: always()
+        run: |
+          { printf '### Isolation spike, Ubuntu 24.04\n\n'; cat "$RUNNER_TEMP/isolation.md"; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: spike-isolation-ubuntu
+          path: ${{ runner.temp }}/isolation.md
+          if-no-files-found: ignore
+          retention-days: 30
+
+  almalinux:
+    name: AlmaLinux 9 (virtual machine)
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    permissions:
+      contents: read
+      actions: read # download this run's artefacts
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Get the packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --name server-checks-files --dir dist
+          chmod +x dist/tools/*
+      - name: Check for KVM
+        id: kvm
+        run: |
+          if [[ -e /dev/kvm ]]; then
+            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
+              sudo tee /etc/udev/rules.d/99-kvm.rules >/dev/null
+            sudo udevadm control --reload-rules
+            sudo udevadm trigger --name-match=kvm
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            printf '### AlmaLinux 9\n\nNot run: this runner has no KVM.\n' >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning::This runner has no KVM, so the AlmaLinux 9 checks did not run."
+          fi
+      - name: Start the virtual machine
+        if: steps.kvm.outputs.available == 'true'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends qemu-system-x86 qemu-utils cloud-image-utils
+          test/server/vm.sh boot
+          test/server/vm.sh push .
+      - name: Install Innkeeper
+        if: steps.kvm.outputs.available == 'true'
+        run: |
+          link=$(test/server/vm.sh ssh /root/ik/test/server/server.sh install /root/ik/dist)
+          echo "IK_SETUP_URL=$link" >> "$GITHUB_ENV"
+          test/server/vm.sh tunnel 8443
+      - name: Test the account reconciler on this system
+        if: steps.kvm.outputs.available == 'true'
+        run: test/server/vm.sh ssh INNKEEPER_TEST_SYSTEM=1 /root/ik/dist/tools/agent.test -test.run "'^TestRealAccount\$'" -test.v
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: steps.kvm.outputs.available == 'true'
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.kvm.outputs.available == 'true'
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: Install the browser test
+        if: steps.kvm.outputs.available == 'true'
+        working-directory: web
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --filter @innkeeper/e2e exec playwright install --with-deps chromium
+      - name: "Browser test: the P0 exit check"
+        if: steps.kvm.outputs.available == 'true'
+        working-directory: web
+        env:
+          IK_SYSTEM_CHECK: ${{ github.workspace }}/test/server/vm.sh ssh /root/ik/test/server/account.sh
+        run: pnpm --filter @innkeeper/e2e e2e
+      - name: Run the installer again
+        if: steps.kvm.outputs.available == 'true'
+        run: test/server/vm.sh ssh /root/ik/test/server/server.sh upgrade /root/ik/dist
+      - name: Report
+        if: always() && steps.kvm.outputs.available == 'true'
+        run: |
+          { printf '### AlmaLinux 9\n\n'; test/server/vm.sh ssh /root/ik/test/server/server.sh report; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Run the static-file spike
+        if: always() && steps.kvm.outputs.available == 'true'
+        run: |
+          test/server/vm.sh ssh dnf install -y -q httpd nginx
+          test/server/vm.sh ssh GOSERVE=/root/ik/dist/tools/goserve bash /root/ik/spikes/static-files/run.sh \
+            > "$RUNNER_TEMP/static-files.md"
+      - name: Run the isolation spike
+        if: always() && steps.kvm.outputs.available == 'true'
+        run: |
+          test/server/vm.sh ssh bash /root/ik/spikes/isolation/run.sh deps
+          test/server/vm.sh ssh IKTEST=/root/ik/dist/tools/iktest bash /root/ik/spikes/isolation/run.sh \
+            > "$RUNNER_TEMP/isolation.md"
+      - name: Spike reports
+        if: always() && steps.kvm.outputs.available == 'true'
+        run: |
+          for spike in static-files isolation; do
+            if [[ -s $RUNNER_TEMP/$spike.md ]]; then
+              { printf '### %s spike, AlmaLinux 9\n\n' "$spike"; cat "$RUNNER_TEMP/$spike.md"; echo; } >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
+      - name: Collect the logs
+        if: always() && steps.kvm.outputs.available == 'true'
+        run: |
+          test/server/vm.sh ssh /root/ik/test/server/server.sh logs /root/logs || true
+          test/server/vm.sh pull /root/logs "$RUNNER_TEMP" || true
+          cp /var/tmp/ik-vm/serial.log "$RUNNER_TEMP/logs/" 2>/dev/null || true
+          cp "$RUNNER_TEMP"/*.md "$RUNNER_TEMP/logs/" 2>/dev/null || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && steps.kvm.outputs.available == 'true'
+        with:
+          name: server-checks-almalinux
+          path: |
+            ${{ runner.temp }}/logs
+            web/e2e/playwright-report
+            web/e2e/test-results
+          if-no-files-found: ignore
+          retention-days: 30
