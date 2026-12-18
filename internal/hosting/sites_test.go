@@ -3,6 +3,9 @@
 package hosting
 
 import (
+	"context"
+	"net"
+	"net/netip"
 	"slices"
 	"testing"
 	"time"
@@ -10,10 +13,14 @@ import (
 	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	hostingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1"
+	nodev1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/node/v1"
+	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
 	"github.com/yacineoualid/innkeeper/internal/hosting/site"
+	"github.com/yacineoualid/innkeeper/internal/nodes"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
 
@@ -229,5 +236,120 @@ func TestSitePlacement(t *testing.T) {
 	h.sync()
 	if row, spec := object(); !row.Deleted || row.Generation != 3 || spec.GetName() != "blog" {
 		t.Errorf("after the project's removal: deleted %v, generation %d, %v", row.Deleted, row.Generation, spec)
+	}
+}
+
+type fakeResolver map[string][]netip.Addr
+
+func (f fakeResolver) LookupNetIP(_ context.Context, _, host string) ([]netip.Addr, error) {
+	if a, ok := f[host]; ok {
+		return a, nil
+	}
+	return nil, &net.DNSError{Err: "no such host", Name: host, IsNotFound: true}
+}
+
+// TestPreviewsCertificatesAndDNS: a site's preview name from the server's
+// public address, served with its domains; each domain's certificate from
+// the edge's report; and where each domain points.
+func TestPreviewsCertificatesAndDNS(t *testing.T) {
+	h := newHarness(t)
+	sites := siteHandler{h.svc}
+	q := h.st.Queries()
+	node := h.addNode("main", time.Second, "web", "edge")
+	if err := q.SaveSetupAnswers(bg, db.SaveSetupAnswersParams{
+		Answers: []byte(`{"identity": {"publicIpv4": "203.0.113.10", "publicIpv6": "2001:db8::10"}}`), Now: h.now,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	alice := h.mustCreate("alice", "")
+	res, err := sites.CreateSite(h.owner, &hostingv1.CreateSiteRequest{ProjectId: alice.GetId(), Name: "blog", Domain: "example.com", AddWww: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	blog := res.GetSite()
+	if blog.GetPreviewDomain() != "blog-alice.203-0-113-10.sslip.io" {
+		t.Errorf("preview = %q", blog.GetPreviewDomain())
+	}
+	h.sync()
+	row, err := q.GetNodeObject(bg, db.GetNodeObjectParams{NodeID: node, Kind: site.Kind, ObjectID: uuid.MustParse(blog.GetId())})
+	if err != nil {
+		t.Fatal(err)
+	}
+	o := &agentv1.DesiredObject{}
+	if err := proto.Unmarshal(row.Spec, o); err != nil {
+		t.Fatal(err)
+	}
+	if ds := o.GetSite().GetDomains(); len(ds) != 3 || ds[2].GetName() != "blog-alice.203-0-113-10.sslip.io" || ds[2].GetRedirectTo() != "" {
+		t.Errorf("served domains = %v", ds)
+	}
+
+	// The edge reported a certificate for example.com.
+	notAfter := time.Date(2027, 3, 1, 0, 0, 0, 0, time.UTC)
+	report, _ := proto.Marshal(&agentv1.EdgeReport{Certificates: []*nodev1.EdgeCertificate{
+		{Host: "example.com", Issuer: "R11", NotAfter: timestamppb.New(notAfter)},
+	}})
+	h.svcPutEdge(t, node, report)
+	list, err := sites.ListSites(h.owner, &hostingv1.ListSitesRequest{ProjectId: alice.GetId()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range list.GetSites()[0].GetDomains() {
+		switch d.GetName() {
+		case "example.com":
+			if !d.GetCertificateNotAfter().AsTime().Equal(notAfter) || d.GetCertificateIssuer() != "R11" {
+				t.Errorf("example.com's certificate = %v %q", d.GetCertificateNotAfter(), d.GetCertificateIssuer())
+			}
+		default:
+			if d.GetCertificateNotAfter() != nil {
+				t.Errorf("%s has a certificate", d.GetName())
+			}
+		}
+	}
+
+	// Where the domains point.
+	h.svc.cfg.Resolver = fakeResolver{
+		"example.com":     {netip.MustParseAddr("203.0.113.10"), netip.MustParseAddr("2001:db8::10")},
+		"www.example.com": {netip.MustParseAddr("198.51.100.7")},
+	}
+	checks, err := sites.CheckDomains(h.owner, &hostingv1.CheckDomainsRequest{SiteId: blog.GetId()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]*hostingv1.DomainCheck{}
+	for _, c := range checks.GetChecks() {
+		got[c.GetName()] = c
+	}
+	if c := got["example.com"]; !c.GetPointsHere() || len(c.GetAddresses()) != 2 {
+		t.Errorf("example.com = %v", c)
+	}
+	if c := got["www.example.com"]; c.GetPointsHere() || c.GetAddresses()[0] != "198.51.100.7" {
+		t.Errorf("www.example.com = %v", c)
+	}
+	if _, err := sites.CheckDomains(h.owner, &hostingv1.CheckDomainsRequest{SiteId: uuid.NewString()}); code(err) != connect.CodeNotFound {
+		t.Errorf("no such site: %v", err)
+	}
+}
+
+// svcPutEdge records an edge object with a report on node, as the node
+// service does when the agent reports.
+func (h *harness) svcPutEdge(t *testing.T, node uuid.UUID, report []byte) {
+	t.Helper()
+	err := h.st.Tx(bg, func(q *db.Queries) error {
+		if _, err := nodes.LockNode(bg, q, node); err != nil {
+			return err
+		}
+		_, err := nodes.Put(bg, q, node, nodes.Object{
+			Kind: edgeapi.Kind, ID: node, Generation: 1,
+			Spec: &agentv1.DesiredObject{Spec: &agentv1.DesiredObject_Edge{Edge: &agentv1.EdgeSpec{}}},
+		})
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.st.Queries().SetNodeObjectStatus(bg, db.SetNodeObjectStatusParams{
+		ObservedGeneration: 1, State: "ready", Report: report, Now: h.now, NodeID: node, Kind: edgeapi.Kind, ObjectID: node,
+	}); err != nil {
+		t.Fatal(err)
 	}
 }

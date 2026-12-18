@@ -4,7 +4,11 @@ package hosting
 
 import (
 	"context"
+	"errors"
+	"net"
+	"net/netip"
 	"strings"
+	"sync"
 	"time"
 
 	"connectrpc.com/connect/v2"
@@ -15,8 +19,10 @@ import (
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	hostingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1"
+	nodev1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/node/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
 	"github.com/yacineoualid/innkeeper/internal/hosting/site"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
@@ -86,11 +92,21 @@ func (h siteHandler) list(ctx context.Context, q *db.Queries, account *uuid.UUID
 	for _, o := range placed {
 		objects[o.ObjectID] = o
 	}
+	certs, err := edgeCertificates(ctx, q)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]*hostingv1.Site, len(rows))
 	for i, r := range rows {
 		out[i] = siteMessage(r, bySite[r.ID], ipv4, ipv6)
+		out[i].PreviewDomain = site.PreviewDomain(r.Name, r.AccountName, ipv4)
 		if o, ok := objects[r.ID]; ok {
 			out[i].State, out[i].Reason, out[i].Message = siteState(r.Generation, o)
+		}
+		for _, d := range out[i].GetDomains() {
+			if c := certs[r.NodeID][d.GetName()]; c != nil {
+				d.CertificateNotAfter, d.CertificateIssuer = c.GetNotAfter(), c.GetIssuer()
+			}
 		}
 	}
 	return out, nil
@@ -504,6 +520,13 @@ func (s *Service) syncSite(ctx context.Context, e jobs.Event) error {
 				}
 				spec.Domains = append(spec.Domains, sd)
 			}
+			ipv4, _, err := setup.PublicAddresses(ctx, q)
+			if err != nil {
+				return err
+			}
+			if p := site.PreviewDomain(st.Name, st.AccountName, ipv4); p != "" {
+				spec.Domains = append(spec.Domains, &agentv1.SiteDomain{Name: p})
+			}
 			obj.Spec = &agentv1.DesiredObject{Spec: &agentv1.DesiredObject_Site{Site: spec}}
 		}
 		changed, err = nodes.Put(ctx, q, st.NodeID, obj)
@@ -516,4 +539,110 @@ func (s *Service) syncSite(ctx context.Context, e jobs.Event) error {
 		s.nodes.Notify(first.NodeID)
 	}
 	return nil
+}
+
+// edgeCertificates returns the certificates each server's edge last
+// reported, by server and host.
+func edgeCertificates(ctx context.Context, q *db.Queries) (map[uuid.UUID]map[string]*nodev1.EdgeCertificate, error) {
+	edges, err := q.ListLiveNodeObjects(ctx, edgeapi.Kind)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID]map[string]*nodev1.EdgeCertificate, len(edges))
+	for _, e := range edges {
+		r := &agentv1.EdgeReport{}
+		if len(e.Report) == 0 || proto.Unmarshal(e.Report, r) != nil {
+			continue
+		}
+		m := make(map[string]*nodev1.EdgeCertificate, len(r.GetCertificates()))
+		for _, c := range r.GetCertificates() {
+			if old := m[c.GetHost()]; old == nil || c.GetNotAfter().AsTime().After(old.GetNotAfter().AsTime()) {
+				m[c.GetHost()] = c
+			}
+		}
+		out[e.NodeID] = m
+	}
+	return out, nil
+}
+
+// syncAllSites places every site again, after setup's answers changed: the
+// server's public address names their previews.
+func (s *Service) syncAllSites(ctx context.Context, _ jobs.Event) error {
+	rows, err := s.store.Queries().ListSites(ctx, nil)
+	if err != nil {
+		return err
+	}
+	for _, r := range rows {
+		if err := s.syncSite(ctx, jobs.Event{Type: EventSiteChanged, Subject: r.ID.String()}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// dnsTimeout bounds the lookups of one domain.
+const dnsTimeout = 5 * time.Second
+
+func (h siteHandler) CheckDomains(ctx context.Context, req *hostingv1.CheckDomainsRequest) (*hostingv1.CheckDomainsResponse, error) {
+	id, err := uuid.Parse(req.GetSiteId())
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "the site ID is not valid")
+	}
+	q := h.s.store.Queries()
+	st, err := q.GetSiteForSync(ctx, id)
+	if store.IsNotFound(err) || (err == nil && st.RemovedAt != nil) {
+		return nil, errNoSite
+	}
+	if err != nil {
+		return nil, h.s.fail(ctx, "read the site", err)
+	}
+	domains, err := q.ListSiteDomains(ctx, []uuid.UUID{id})
+	if err != nil {
+		return nil, h.s.fail(ctx, "read the domains", err)
+	}
+	ipv4, ipv6, err := setup.PublicAddresses(ctx, q)
+	if err != nil {
+		return nil, h.s.fail(ctx, "read the public addresses", err)
+	}
+	want := map[netip.Addr]bool{}
+	for _, a := range []string{ipv4, ipv6} {
+		if ip, err := netip.ParseAddr(a); err == nil {
+			want[ip.Unmap()] = true
+		}
+	}
+	// The lookups run together, so a site with many domains takes as long
+	// as its slowest one.
+	res := &hostingv1.CheckDomainsResponse{Checks: make([]*hostingv1.DomainCheck, len(domains))}
+	var wg sync.WaitGroup
+	for i, d := range domains {
+		wg.Go(func() { res.Checks[i] = h.checkDomain(ctx, d.Name, want) })
+	}
+	wg.Wait()
+	return res, nil
+}
+
+// checkDomain looks up a domain: it points here if it resolves to at least
+// one address and every address is one of the server's.
+func (h siteHandler) checkDomain(ctx context.Context, name string, want map[netip.Addr]bool) *hostingv1.DomainCheck {
+	c := &hostingv1.DomainCheck{Name: name}
+	ctx, cancel := context.WithTimeout(ctx, dnsTimeout)
+	defer cancel()
+	addrs, err := h.s.cfg.Resolver.LookupNetIP(ctx, "ip", name)
+	if err != nil {
+		var dnsErr *net.DNSError
+		if errors.As(err, &dnsErr) && dnsErr.IsNotFound {
+			c.Problem = "it has no A or AAAA record yet"
+		} else {
+			c.Problem = "the lookup failed: " + err.Error()
+		}
+		return c
+	}
+	c.PointsHere = len(addrs) > 0 && len(want) > 0
+	for _, a := range addrs {
+		c.Addresses = append(c.Addresses, a.Unmap().String())
+		if !want[a.Unmap()] {
+			c.PointsHere = false
+		}
+	}
+	return c
 }

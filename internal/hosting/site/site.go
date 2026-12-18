@@ -38,6 +38,21 @@ func CheckName(name string) error {
 // address, at most 253 characters. Names in other scripts are entered in
 // their xn-- form in P1.
 func CleanDomain(name string) (string, error) {
+	d, err := cleanName(name)
+	if err != nil {
+		return "", err
+	}
+	if d == PreviewZone || strings.HasSuffix(d, "."+PreviewZone) {
+		// Each name there is a site's preview: a site that took another's
+		// would give the edge one host twice.
+		return "", errors.New(PreviewZone + " names are kept for the sites' previews")
+	}
+	return d, nil
+}
+
+// cleanName lowercases a host name, drops a final dot and checks its
+// syntax.
+func cleanName(name string) (string, error) {
 	d := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(name)), ".")
 	switch {
 	case d == "":
@@ -74,4 +89,21 @@ func WWW(domain string) string {
 // project's home (ADR-0020, Q1).
 func DocumentRoot(accountName, siteName string) string {
 	return path.Join(account.Home(accountName), "sites", siteName, "public")
+}
+
+// PreviewZone holds the previews' names until the project's own domain
+// exists (ADR-0020, Q2). Customers cannot add names in it.
+const PreviewZone = "sslip.io"
+
+// PreviewDomain is the name that serves a site before its domains point at
+// the server: <site>-<account>.<IPv4 with dashes>.sslip.io, which resolves
+// to the server's address (ADR-0020, Q2). Account names have no hyphens,
+// so the name is never ambiguous. It is empty if ipv4 is not an IPv4
+// address.
+func PreviewDomain(siteName, accountName, ipv4 string) string {
+	a, err := netip.ParseAddr(ipv4)
+	if err != nil || !a.Is4() {
+		return ""
+	}
+	return siteName + "-" + accountName + "." + strings.ReplaceAll(a.String(), ".", "-") + "." + PreviewZone
 }

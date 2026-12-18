@@ -11,6 +11,8 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"net"
+	"net/netip"
 	"slices"
 	"strconv"
 	"time"
@@ -26,6 +28,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
+	"github.com/yacineoualid/innkeeper/internal/setup"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -43,6 +46,13 @@ type Publisher interface {
 type Config struct {
 	// Now is the clock; nil means time.Now.
 	Now func() time.Time
+	// Resolver looks up where sites' domains point; nil means the system's.
+	Resolver Resolver
+}
+
+// Resolver looks up a host's addresses; *net.Resolver is one.
+type Resolver interface {
+	LookupNetIP(ctx context.Context, network, host string) ([]netip.Addr, error)
 }
 
 // Service manages hosting accounts.
@@ -60,6 +70,9 @@ type Service struct {
 func New(st *store.Store, nodeSvc *nodes.Service, events Publisher, cfg Config, log *slog.Logger) *Service {
 	if cfg.Now == nil {
 		cfg.Now = time.Now
+	}
+	if cfg.Resolver == nil {
+		cfg.Resolver = net.DefaultResolver
 	}
 	s := &Service{store: st, nodes: nodeSvc, events: events, cfg: cfg, log: log}
 	nodeSvc.OnDeleted(nodes.KindAccount, s.accountDeleted)
@@ -80,6 +93,8 @@ func (s *Service) Subscribers() []jobs.Subscriber {
 	return []jobs.Subscriber{
 		{Name: "hosting-sync", Types: []string{EventAccountChanged}, Handle: s.syncAccount},
 		{Name: "sites-sync", Types: []string{EventSiteChanged}, Handle: s.syncSite},
+		// The server's public address names the sites' previews.
+		{Name: "sites-preview-sync", Types: []string{setup.EventChanged}, Handle: s.syncAllSites},
 	}
 }
 
