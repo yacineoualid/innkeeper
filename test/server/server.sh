@@ -9,8 +9,10 @@
 #   server.sh install DIST   preflight checks, install with test/server/setup.yaml,
 #                            check the services and the firewall; prints the setup link
 #   server.sh upgrade DIST   run the installer again; check that everything still runs
-#   server.sh acme TOOLS     the edge gets a certificate from Pebble, Let's Encrypt's test
-#                            CA (TOOLS has its binary and pebble-certs/), and serves a site
+#   server.sh pebble TOOLS   before the browser test: the edge gets its certificates from
+#                            Pebble, Let's Encrypt's test CA (TOOLS has its binary and
+#                            pebble-certs/), and the browser test's site domains point here
+#   server.sh acme TOOLS     the edge gets a certificate from Pebble and serves a backend
 #   server.sh report         Markdown: the system, the services, their sandboxing, denials
 #   server.sh logs DIR       copy the logs into DIR
 #
@@ -29,7 +31,7 @@ die() {
 	exit 1
 }
 usage() {
-	sed -n '9,15p' "$0" >&2
+	sed -n '9,17p' "$0" >&2
 	exit 2
 }
 
@@ -117,44 +119,77 @@ cmd_upgrade() {
 	edge_settings
 }
 
+# Pebble, Let's Encrypt's test CA, and the edge pointed at it. Pebble
+# makes a new root at each start; $acme/root.pem is the running one's, which
+# test/server/site.sh trusts.
+acme=$state/acme
+sock=/run/innkeeper-edge/control.sock
+
+# pebble_start TOOLS: start Pebble unless it runs, and point the edge at it.
+pebble_start() {
+	local tools=$1 env=/etc/innkeeper/edge.env root=/etc/innkeeper/pebble.minica.pem
+	mkdir -p "$acme"
+	if [[ -f $acme/pebble.pid ]] && kill -0 "$(cat "$acme/pebble.pid")" 2>/dev/null; then
+		say "Pebble already runs"
+	else
+		install -m 0644 "$tools/pebble-certs/pebble.minica.pem" "$root"
+		# Pebble validates on the edge's ports, not its defaults (5002, 5001).
+		cat >"$acme/pebble.json" <<-EOF
+			{"pebble": {"listenAddress": "127.0.0.1:14000", "managementListenAddress": "127.0.0.1:15000",
+			 "certificate": "$tools/pebble-certs/cert.pem", "privateKey": "$tools/pebble-certs/key.pem",
+			 "httpPort": 80, "tlsPort": 443, "ocspResponderURL": "", "externalAccountBindingRequired": false}}
+		EOF
+		# No random waits and no refused nonces: the checks want one quick run.
+		PEBBLE_VA_NOSLEEP=1 PEBBLE_WFE_NONCEREJECT=0 setsid "$tools/pebble" -config "$acme/pebble.json" \
+			>"$acme/pebble.log" 2>&1 </dev/null &
+		echo $! >"$acme/pebble.pid"
+		curl -fsS --noproxy '*' --retry 20 --retry-delay 1 --retry-all-errors --cacert "$root" -o /dev/null \
+			https://localhost:14000/dir || die "Pebble does not answer: $(tail -5 "$acme/pebble.log")"
+		curl -fsS --noproxy '*' --cacert "$root" https://localhost:15000/roots/0 >"$acme/root.pem"
+	fi
+	if ! grep -qx 'INNKEEPER_EDGE_ACME_DIRECTORY=https://localhost:14000/dir' "$env"; then
+		say "Pointing the edge at Pebble"
+		sed -i '/^INNKEEPER_EDGE_ACME_\(DIRECTORY\|ROOT\)=/d' "$env"
+		printf 'INNKEEPER_EDGE_ACME_DIRECTORY=https://localhost:14000/dir\nINNKEEPER_EDGE_ACME_ROOT=%s\n' "$root" >>"$env"
+		systemctl restart innkeeper-edge.service
+	fi
+	curl -fsS --retry 10 --retry-delay 1 --retry-all-errors -o /dev/null --unix-socket "$sock" http://edge/status ||
+		die "the edge did not come back"
+}
+
+# cmd_pebble: before the browser test. The edge gets its certificates from
+# Pebble, and the domains of the browser test's site point at this server:
+# the public IPv4 address from setup.yaml goes on the loopback interface and
+# /etc/hosts maps the domains to it, so the panel's DNS check finds them
+# pointing here and Pebble's challenges reach the edge.
+site_hosts=(blog.innkeeper.test www.blog.innkeeper.test)
+cmd_pebble() {
+	local tools=$1 ipv4
+	ipv4=$(sed -n 's/^ *public_ipv4: *//p' "$repo/test/server/setup.yaml")
+	[[ -n $ipv4 ]] || die "setup.yaml has no public_ipv4"
+	ip -4 addr show dev lo | grep -q " $ipv4/" || ip addr add "$ipv4/32" dev lo
+	grep -q " ${site_hosts[0]}" /etc/hosts || echo "$ipv4 ${site_hosts[*]}" >>/etc/hosts
+	pebble_start "$tools"
+	say "the edge gets certificates from Pebble; ${site_hosts[*]} point at $ipv4, on this server"
+}
+
 # cmd_acme: the installed edge, under its sandbox (and SELinux), gets a
 # certificate from Pebble for a host in its routing table, through a real
 # ACME challenge on port 80 or 443, and serves the host over HTTPS; a host
-# not in the table gets none. The edge keeps Pebble as its CA afterwards: run
-# this last but for the report.
+# not in the table gets none. It replaces the edge's routing table, and the
+# edge keeps Pebble as its CA afterwards: run this after the browser test.
 acme_host=site.innkeeper.test
 acme_other=other.innkeeper.test
 cmd_acme() {
-	local tools=$1 w=$state/acme sock=/run/innkeeper-edge/control.sock env=/etc/innkeeper/edge.env
-	local root=/etc/innkeeper/pebble.minica.pem body issuer code status
+	local tools=$1 w=$acme body issuer code status
+	pebble_start "$tools"
 	mkdir -p "$w/site"
-	install -m 0644 "$tools/pebble-certs/pebble.minica.pem" "$root"
-	# Pebble validates on the edge's ports, not its defaults (5002, 5001).
-	cat >"$w/pebble.json" <<-EOF
-		{"pebble": {"listenAddress": "127.0.0.1:14000", "managementListenAddress": "127.0.0.1:15000",
-		 "certificate": "$tools/pebble-certs/cert.pem", "privateKey": "$tools/pebble-certs/key.pem",
-		 "httpPort": 80, "tlsPort": 443, "ocspResponderURL": "", "externalAccountBindingRequired": false}}
-	EOF
 	grep -q " $acme_host" /etc/hosts || echo "127.0.0.1 $acme_host $acme_other" >>/etc/hosts
 	echo "hello from $acme_host" >"$w/site/index.html"
-	# No random waits and no refused nonces: the checks want one quick run.
-	PEBBLE_VA_NOSLEEP=1 PEBBLE_WFE_NONCEREJECT=0 setsid "$tools/pebble" -config "$w/pebble.json" \
-		>"$w/pebble.log" 2>&1 </dev/null &
-	echo $! >"$w/pebble.pid"
 	setsid python3 -m http.server 8099 --bind 127.0.0.1 --directory "$w/site" >"$w/site.log" 2>&1 </dev/null &
 	echo $! >"$w/site.pid"
-	curl -fsS --noproxy '*' --retry 20 --retry-delay 1 --retry-all-errors --cacert "$root" -o /dev/null \
-		https://localhost:14000/dir || die "Pebble does not answer: $(tail -5 "$w/pebble.log")"
-
-	say "Pointing the edge at Pebble"
-	sed -i '/^INNKEEPER_EDGE_ACME_\(DIRECTORY\|ROOT\)=/d' "$env"
-	printf 'INNKEEPER_EDGE_ACME_DIRECTORY=https://localhost:14000/dir\nINNKEEPER_EDGE_ACME_ROOT=%s\n' "$root" >>"$env"
-	systemctl restart innkeeper-edge.service
-	curl -fsS --retry 10 --retry-delay 1 --retry-all-errors -o /dev/null --unix-socket "$sock" http://edge/status ||
-		die "the edge did not come back"
 	curl -fsS -X PUT --unix-socket "$sock" http://edge/routes \
 		-d "[{\"host\":\"$acme_host\",\"backend\":\"127.0.0.1:8099\"}]" || die "the edge refused the route"
-	curl -fsS --noproxy '*' --cacert "$root" https://localhost:15000/roots/0 >"$w/root.pem"
 
 	say "Asking the edge for https://$acme_host/"
 	body=$(curl -fsS --noproxy '*' --max-time 60 --retry 5 --retry-delay 2 --retry-all-errors \
@@ -235,7 +270,7 @@ cmd_logs() {
 
 [[ $EUID -eq 0 ]] || die "run me as root on a disposable server"
 case ${1:-} in
-install | upgrade | acme)
+install | upgrade | pebble | acme)
 	(($# == 2)) || usage
 	"cmd_$1" "$(cd "$2" && pwd)"
 	;;

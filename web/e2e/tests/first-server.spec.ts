@@ -10,9 +10,12 @@ import { canCheckSystem, systemCheck } from "../lib/system.ts";
  * first administrator with a passkey, finish the setup wizard, sign in
  * again with the passkey, then create a resource-limited Linux user from
  * the console, run its commands in its cage, change its limits while a
- * process runs in it, and remove it.
+ * process runs in it, and remove it. In between, P1's first site: a static
+ * site made in the panel and served by the edge (ADR-0020).
  * Where IK_SYSTEM_CHECK is set, test/server/account.sh checks each step on
- * the server itself.
+ * the server itself; the server must then be prepared with
+ * `test/server/server.sh pebble`, which points the site's domains at it and
+ * the edge at Pebble.
  */
 
 test.describe.configure({ mode: "serial" });
@@ -23,6 +26,10 @@ const account = "e2esite";
 // percent, memory in MiB, processes.
 const before = { cpu: "50", memory: "256", tasks: "100" };
 const after = { cpu: "150", memory: "384", tasks: "200" };
+// The site; server.sh pebble points its domain and www. alias at the server.
+const site = { name: "blog", domain: "blog.innkeeper.test" };
+// Without an edge, sites fail with EdgeNotRunning.
+const siteState = settings.edgeState === "Ready" ? "Ready" : "Failed";
 
 let page: Page;
 let authenticator: CDPSession;
@@ -44,6 +51,14 @@ function accountItem(): Locator {
     .getByRole("list", { name: "Hosting accounts" })
     .getByRole("listitem")
     .filter({ has: page.getByText(account, { exact: true }) });
+}
+
+/** The site's entry in the project's list of sites. */
+function siteItem(): Locator {
+  return page
+    .getByRole("list", { name: "Sites" })
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("heading", { name: site.name, exact: true }) });
 }
 
 async function fillLimits(scope: Locator, limits: typeof before) {
@@ -137,6 +152,52 @@ test("shows the account as a project in the panel", async () => {
   await expect(page.getByText(`${account} (UID ${uid})`)).toBeVisible();
 });
 
+test("creates a static site with a domain in the panel", async () => {
+  const form = page.getByRole("form", { name: "New site" });
+  await form.getByLabel("Site name").fill(site.name);
+  await form.getByLabel("Domain", { exact: true }).fill(site.domain);
+  await expect(form.getByLabel("Also www., redirecting to the domain")).toBeChecked();
+  await form.getByRole("button", { name: "Create site" }).click();
+
+  // The panel refreshes while the server applies the site.
+  const item = siteItem();
+  await expect(item.getByText(siteState, { exact: true })).toBeVisible({ timeout: 90_000 });
+  const domains = item.getByRole("list", { name: `Domains of ${site.name}` });
+  await expect(domains.getByText(site.domain, { exact: true })).toBeVisible();
+  await expect(domains.getByText(`www.${site.domain}`, { exact: true })).toBeVisible();
+  await expect(domains.getByText(`redirects to ${site.domain}`)).toBeVisible();
+  await expect(item.getByRole("link", { name: /^blog-e2esite\..+\.sslip\.io$/ })).toBeVisible();
+  await expect(item.getByRole("table")).toContainText(site.domain);
+});
+
+test("checks where the site's domains point", async () => {
+  const item = siteItem();
+  await item.getByRole("button", { name: "Check DNS" }).click();
+  const domains = item.getByRole("list", { name: `Domains of ${site.name}` });
+  if (canCheckSystem) {
+    // server.sh pebble pointed both names at the server's public address.
+    await expect(domains.getByText("Points here", { exact: true })).toHaveCount(2);
+  } else {
+    await expect(domains.getByText(/^(Points here|Not pointing here)$/)).toHaveCount(2);
+  }
+});
+
+test("serves the site through the edge, with a certificate from Pebble", async () => {
+  test.skip(
+    !canCheckSystem || siteState !== "Ready",
+    "IK_SYSTEM_CHECK is not set, or no edge runs",
+  );
+  systemCheck("site", account, uid, site.name, site.domain);
+});
+
+test("serves none of another account's files through the account's links", async () => {
+  test.skip(
+    !canCheckSystem || siteState !== "Ready",
+    "IK_SYSTEM_CHECK is not set, or no edge runs",
+  );
+  systemCheck("links", account, uid, site.name, site.domain);
+});
+
 test("runs the account's commands in its cage", async () => {
   test.skip(!canCheckSystem, "IK_SYSTEM_CHECK is not set");
   systemCheck("cage", account, uid);
@@ -178,5 +239,9 @@ test("removes the account while its process runs", async () => {
 
   if (canCheckSystem) {
     await expect(() => systemCheck("absent", account, uid)).toPass({ timeout: 90_000 });
+    // Its site went with it.
+    await expect(() => systemCheck("unserved", account, uid, site.domain)).toPass({
+      timeout: 90_000,
+    });
   }
 });

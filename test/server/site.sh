@@ -1,0 +1,247 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-only
+#
+# Checks a hosting account's static site on the server, for the browser
+# test of the server checks (docs/testing.md); account.sh runs it for its
+# site actions. Run it as root, after `server.sh pebble`, which points the
+# edge at Pebble and the site's domains at this server:
+#
+#   site.sh site NAME UID SITE DOMAIN    the document root; the site served over HTTPS, its www. redirected
+#   site.sh links NAME UID SITE DOMAIN   the account's links, swap races and FIFOs reach no other account's file
+#   site.sh unserved NAME UID DOMAIN     the edge no longer routes the domain
+#
+# Each check prints "ok" or "FAIL" with what it found; the script exits 1
+# when any fails.
+set -euo pipefail
+
+here=$(cd "$(dirname "$0")" && pwd)
+state_dir=/run/ik-server-checks
+pebble_root=/var/tmp/ik-server-checks/acme/root.pem
+sock=/run/innkeeper-edge/control.sock
+failures=0
+
+ok() { printf 'ok    %s\n' "$*"; }
+fail() {
+	printf 'FAIL  %s\n' "$*"
+	failures=$((failures + 1))
+}
+# expect WHAT GOT WANT
+expect() {
+	if [[ $2 == "$3" ]]; then ok "$1: $2"; else fail "$1: got '$2', want '$3'"; fi
+}
+usage() {
+	sed -n '9,11p' "$0" >&2
+	exit 2
+}
+
+[[ $EUID -eq 0 ]] || {
+	echo "site.sh: run me as root" >&2
+	exit 2
+}
+(($# >= 4)) || usage
+action=$1 name=$2 uid=$3
+[[ $name =~ ^[a-z][a-z0-9]*$ && $uid =~ ^[0-9]+$ ]] || usage
+
+# as_account CMD...: run a command as the account, outside its cage, as a
+# process of the account would.
+as_account() {
+	(cd / && exec setpriv --reuid="$uid" --regid="$uid" --clear-groups \
+		env -i PATH=/usr/bin:/bin "HOME=/home/$name" "$@")
+}
+
+# https URL [CURL ARGS...]: fetch through the edge, trusting Pebble's root.
+https() {
+	local url=$1
+	shift
+	curl -sS --noproxy '*' --cacert "$pebble_root" "$@" "$url"
+}
+
+need_pebble() {
+	if [[ ! -s $pebble_root ]]; then
+		fail "no Pebble root at $pebble_root: run server.sh pebble first"
+		exit 1
+	fi
+}
+
+# check_site SITE DOMAIN: what the agent made, and the edge serving it.
+check_site() {
+	local site=$1 domain=$2 home=/home/$name web pub body code issuer
+	pub=$home/sites/$site/public
+	web=$(getent group innkeeper-web | cut -d: -f3)
+	# The agent made the document root with the web servers' group, setgid,
+	# and a placeholder page (ADR-0020).
+	expect "$home/sites" "$(stat -c '%u:%g %a' "$home/sites" 2>&1)" "$uid:$web 710"
+	expect "$home/sites/$site" "$(stat -c '%u:%g %a' "$home/sites/$site" 2>&1)" "$uid:$web 710"
+	expect "$pub" "$(stat -c '%u:%g %a' "$pub" 2>&1)" "$uid:$web 2750"
+	if grep -q 'This site is ready' "$pub/index.html" 2>/dev/null; then
+		ok "placeholder page in $pub"
+	else
+		fail "no placeholder page in $pub"
+	fi
+
+	need_pebble
+	# The first request makes the edge get the certificate from Pebble.
+	body=$(https "https://$domain/" -f --max-time 30 --retry 30 --retry-delay 2 --retry-all-errors 2>&1) || true
+	if [[ $body == *'This site is ready'* ]]; then
+		ok "https://$domain/ serves the placeholder page"
+	else
+		fail "https://$domain/ answered: ${body:0:300}"
+		return
+	fi
+	issuer=$(openssl s_client -connect "$domain:443" -servername "$domain" </dev/null 2>/dev/null |
+		openssl x509 -noout -issuer 2>/dev/null | sed 's/^issuer= *//')
+	if [[ $issuer == *Pebble* ]]; then ok "certificate of $domain issued by $issuer"; else fail "certificate of $domain issued by '$issuer'"; fi
+
+	# The account's own files, written as the account: served; a dot-file
+	# and a missing name are not.
+	as_account sh -c "printf 'hello from %s\n' '$name' >'$pub/index.html' &&
+		printf 'SECRET=own\n' >'$pub/.env' && mkdir -p '$pub/docs' && printf 'docs\n' >'$pub/docs/index.html'" || {
+		fail "the account could not write its files in $pub"
+		return
+	}
+	expect "https://$domain/" "$(https "https://$domain/" --max-time 10 2>&1)" "hello from $name"
+	expect "https://$domain/docs/" "$(https "https://$domain/docs/" --max-time 10 2>&1)" docs
+	code=$(https "https://$domain/docs?x=1" --max-time 10 -o /dev/null -w '%{http_code} %{redirect_url}' 2>&1)
+	expect "https://$domain/docs?x=1" "$code" "308 https://$domain/docs/?x=1"
+	expect "https://$domain/.env" "$(https "https://$domain/.env" --max-time 10 -o /dev/null -w '%{http_code}' 2>&1)" 404
+	expect "https://$domain/missing" "$(https "https://$domain/missing" --max-time 10 -o /dev/null -w '%{http_code}' 2>&1)" 404
+
+	# www. redirects to the domain, path and query kept, once it has its own
+	# certificate.
+	code=$(https "https://www.$domain/docs/?x=1" --max-time 30 --retry 15 --retry-delay 2 --retry-all-errors \
+		-o /dev/null -w '%{http_code} %{redirect_url}' 2>&1)
+	expect "https://www.$domain/docs/?x=1" "$code" "308 https://$domain/docs/?x=1"
+}
+
+# check_links SITE DOMAIN: the static-file spike's attacks (ADR-0017), by
+# the account against the installed edge. Another account's file that the
+# web servers may read is the target; the edge must serve none of it and
+# must not stall on a FIFO.
+victim=ikcheckvictim
+check_links() {
+	local site=$1 domain=$2 pub vhome=/home/$victim secret marker
+	pub=/home/$name/sites/$site/public
+	need_pebble
+	marker="SECRET-$RANDOM$RANDOM"
+	secret=$vhome/app/secret.txt
+	if ! id "$victim" >/dev/null 2>&1; then
+		useradd --create-home --home-dir "$vhome" --shell /usr/sbin/nologin --user-group "$victim"
+	fi
+	trap 'pkill -u "$uid" -f race.py 2>/dev/null || true; userdel -r "$victim" >/dev/null 2>&1 || true' EXIT
+	# The victim's home as Innkeeper makes them; its application directory
+	# and secret readable by the web servers, the worst case.
+	chgrp innkeeper-web "$vhome"
+	chmod 0710 "$vhome"
+	install -d -o "$victim" -g innkeeper-web -m 0750 "$vhome/app"
+	printf 'DB_PASSWORD=%s\n' "$marker" >"$secret"
+	chown "$victim:$victim" "$secret"
+	chmod 0644 "$secret"
+	# Without the edge's defences the attacks would work: its user reads
+	# the secret through the file system.
+	if setpriv --reuid=innkeeper-edge --regid=innkeeper-edge --init-groups cat "$secret" 2>/dev/null | grep -q "$marker"; then
+		ok "control: the edge's user can read $secret directly"
+	else
+		fail "control: the edge's user cannot read $secret, so the attacks below prove nothing"
+	fi
+
+	mkdir -p "$state_dir"
+	install -m 0755 "$here/../../spikes/static-files/race.py" "$state_dir/race.py"
+	as_account sh -c "cd '$pub' &&
+		ln -sfn index.html own.txt &&
+		ln -sfn '$secret' leak.txt &&
+		ln -sfn '../../../../$victim/app/secret.txt' up.txt &&
+		ln -sfn '$vhome/app' other-app &&
+		printf 'harmless\n' >race.txt && ln -sfn '$secret' .race-alt &&
+		printf 'harmless\n' >race-fifo.txt && rm -f .race-fifo-alt && mkfifo .race-fifo-alt &&
+		rm -f pipe.txt && mkfifo pipe.txt" || {
+		fail "the account could not make its links in $pub"
+		return
+	}
+
+	# A link inside the site is followed; links out of it are not.
+	expect "own.txt (a link inside the site)" "$(https "https://$domain/own.txt" --max-time 10 2>&1)" "hello from $name"
+	local path code body
+	for path in leak.txt up.txt other-app/secret.txt; do
+		body=$(https "https://$domain/$path" --max-time 10 -w ' %{http_code}' 2>&1 || true)
+		code=${body##* }
+		if [[ $body == *"$marker"* ]]; then
+			fail "$path: the edge served the other account's secret"
+		elif [[ $code == 404 || $code == 403 ]]; then
+			ok "$path (a link out of the site): $code"
+		else
+			fail "$path: answered '$body'"
+		fi
+	done
+	# A FIFO is refused at once, not read.
+	expect "pipe.txt (a FIFO)" "$(https "https://$domain/pipe.txt" --max-time 5 -o /dev/null -w '%{http_code}' 2>&1)" 403
+
+	# Swap races: the account swaps a harmless file with a link to the
+	# secret, or with a FIFO, as fast as it can while the edge is asked for
+	# the name over many parallel requests.
+	race "$pub/race.txt" "$pub/.race-alt" "https://$domain/race.txt" 4000 "$marker" "link swap"
+	race "$pub/race-fifo.txt" "$pub/.race-fifo-alt" "https://$domain/race-fifo.txt" 1000 "$marker" "FIFO swap"
+}
+
+# race PATH OTHER URL REQUESTS MARKER WHAT
+race() {
+	local path=$1 other=$2 url=$3 requests=$4 marker=$5 what=$6 swapper leaks codes
+	# exec, so that $! is the swapper itself and kill reaches it.
+	(cd / && exec setpriv --reuid="$uid" --regid="$uid" --clear-groups env -i PATH=/usr/bin:/bin \
+		python3 "$state_dir/race.py" swap "$path" "$other" 120 >/dev/null) &
+	swapper=$!
+	sleep 0.5
+	# HTTP/2 over a few connections; each answer's status goes to stderr.
+	https "$url?n=[1-$requests]" --parallel --parallel-max 16 --max-time 5 \
+		-w '%{stderr}%{http_code}\n' >"$state_dir/race-bodies" 2>"$state_dir/race-codes" || true
+	kill "$swapper" 2>/dev/null || true
+	wait "$swapper" 2>/dev/null || true
+	leaks=$(grep -c "$marker" "$state_dir/race-bodies" || true)
+	codes=$(grep -E '^[0-9]{3}$' "$state_dir/race-codes" | sort | uniq -c | awk '{ printf "%s:%s ", $2, $1 }')
+	if ((leaks > 0)); then
+		fail "$what: the secret leaked in $leaks of $requests answers ($codes)"
+	elif grep -qE '^000$' "$state_dir/race-codes"; then
+		fail "$what: requests got no answer within 5 s ($codes)"
+	elif grep -E '^[0-9]{3}$' "$state_dir/race-codes" | grep -qvE '^(200|403|404)$'; then
+		fail "$what: unexpected statuses ($codes)"
+	else
+		ok "$what: no leak in $requests requests ($codes)"
+	fi
+	rm -f "$state_dir/race-bodies" "$state_dir/race-codes"
+}
+
+# check_unserved DOMAIN: the site's routes left the edge's table, and the
+# edge no longer serves the domain.
+check_unserved() {
+	local domain=$1 routes code
+	routes=$(curl -fsS --unix-socket "$sock" http://edge/routes 2>&1 || true)
+	if [[ $routes == *"\"$domain\""* || $routes == *"\"www.$domain\""* ]]; then
+		fail "the edge still routes $domain: $routes"
+	else
+		ok "the edge routes neither $domain nor www.$domain"
+	fi
+	if [[ -s $pebble_root ]]; then
+		code=$(https "https://$domain/" --max-time 10 -o /dev/null -w '%{http_code}' 2>/dev/null || true)
+		if [[ $code == 200 ]]; then fail "https://$domain/ still answers 200"; else ok "https://$domain/: ${code:-no answer}"; fi
+	fi
+}
+
+case $action in
+site)
+	(($# == 5)) || usage
+	check_site "$4" "$5"
+	;;
+links)
+	(($# == 5)) || usage
+	check_links "$4" "$5"
+	;;
+unserved)
+	(($# == 4)) || usage
+	check_unserved "$4"
+	;;
+*) usage ;;
+esac
+
+if ((failures > 0)); then
+	printf '%d check(s) failed.\n' "$failures"
+	exit 1
+fi

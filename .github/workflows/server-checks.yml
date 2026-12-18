@@ -133,6 +133,8 @@ jobs:
         run: |
           link=$(sudo test/server/server.sh install dist)
           echo "IK_SETUP_URL=$link" >> "$GITHUB_ENV"
+      - name: Point the browser test's site here and the edge at Pebble
+        run: sudo test/server/server.sh pebble dist/tools
       - name: Test the account reconciler on this system
         run: sudo INNKEEPER_TEST_SYSTEM=1 dist/tools/agent.test -test.run '^TestRealAccount$' -test.v
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -148,7 +150,7 @@ jobs:
         run: |
           pnpm install --frozen-lockfile
           pnpm --filter @innkeeper/e2e exec playwright install --with-deps chromium
-      - name: "Browser test: the P0 exit check"
+      - name: "Browser test: the P0 exit check and a static site"
         working-directory: web
         env:
           IK_SYSTEM_CHECK: sudo ${{ github.workspace }}/test/server/account.sh
@@ -293,6 +295,9 @@ jobs:
           link=$(test/server/vm.sh ssh /root/ik/test/server/server.sh install /root/ik/dist)
           echo "IK_SETUP_URL=$link" >> "$GITHUB_ENV"
           test/server/vm.sh tunnel 8443
+      - name: Point the browser test's site here and the edge at Pebble
+        if: steps.kvm.outputs.available == 'true'
+        run: test/server/vm.sh ssh /root/ik/test/server/server.sh pebble /root/ik/dist/tools
       - name: Test the account reconciler on this system
         if: steps.kvm.outputs.available == 'true'
         run: test/server/vm.sh ssh INNKEEPER_TEST_SYSTEM=1 /root/ik/dist/tools/agent.test -test.run "'^TestRealAccount\$'" -test.v
@@ -312,7 +317,7 @@ jobs:
         run: |
           pnpm install --frozen-lockfile
           pnpm --filter @innkeeper/e2e exec playwright install --with-deps chromium
-      - name: "Browser test: the P0 exit check"
+      - name: "Browser test: the P0 exit check and a static site"
         if: steps.kvm.outputs.available == 'true'
         working-directory: web
         env:

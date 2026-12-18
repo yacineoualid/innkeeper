@@ -18,7 +18,9 @@ export function systemCheck(...args: string[]): string {
     return execFileSync(command, [...prefix, ...args], {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
-      timeout: 60_000,
+      // Long enough for the edge to get a certificate and for the site's
+      // attacks to run.
+      timeout: 180_000,
     });
   } catch (e) {
     const out = e as { stdout?: string; stderr?: string; message: string };
