@@ -101,10 +101,14 @@ check_cgroup() {
 		fail "cgroup $cgroup: missing"
 		return
 	fi
-	# systemd's CPU period is 100 ms.
+	# systemd's CPU period is 100 ms. The kernel keeps memory limits in
+	# whole pages, rounded down.
+	local page high
+	page=$(getconf PAGESIZE)
+	high=$(memory_high "$mem")
 	expect "cgroup cpu.max" "$(<"$cgroup/cpu.max")" "$((cpu * 1000)) 100000"
-	expect "cgroup memory.high" "$(<"$cgroup/memory.high")" "$(memory_high "$mem")"
-	expect "cgroup memory.max" "$(<"$cgroup/memory.max")" "$mem"
+	expect "cgroup memory.high" "$(<"$cgroup/memory.high")" "$((high / page * page))"
+	expect "cgroup memory.max" "$(<"$cgroup/memory.max")" "$((mem / page * page))"
 	expect "cgroup memory.swap.max" "$(<"$cgroup/memory.swap.max")" 0
 	expect "cgroup pids.max" "$(<"$cgroup/pids.max")" "$tasks"
 }
