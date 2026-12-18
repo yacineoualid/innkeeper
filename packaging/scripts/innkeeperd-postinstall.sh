@@ -3,6 +3,10 @@
 # Runs after the package is installed or upgraded (deb and rpm).
 # Services are not enabled here: the setup wizard enables them.
 set -e
+# The web servers' group, before the agent gives homes to it.
+if command -v systemd-sysusers >/dev/null 2>&1; then
+  systemd-sysusers innkeeper-agent.conf
+fi
 if [ -d /run/systemd/system ]; then
   systemctl daemon-reload >/dev/null 2>&1 || true
   # Restart after an upgrade; does nothing if the service is not running.

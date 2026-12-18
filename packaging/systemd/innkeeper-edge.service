@@ -27,7 +27,10 @@ LimitNOFILE=1048576
 # Sandboxing: the edge needs the network and its own state.
 NoNewPrivileges=yes
 ProtectSystem=strict
-ProtectHome=yes
+# Static sites are served from account homes, read-only, through the
+# innkeeper-web group (ADR-0017, ADR-0020).
+ProtectHome=read-only
+SupplementaryGroups=innkeeper-web
 PrivateTmp=yes
 PrivateDevices=yes
 ProtectProc=invisible
