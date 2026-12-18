@@ -1,0 +1,89 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package edgeapi
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"net"
+	"net/http"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestSettingsCheck(t *testing.T) {
+	for email, ok := range map[string]bool{
+		"":                          true,
+		"admin@example.com":         true,
+		"a.b+certs@sub.example.org": true,
+		"not an address":            false,
+		"Admin <admin@example.com>": false,
+		"admin@example.com\n":       false,
+		"<admin@example.com>":       false,
+		strings.Repeat("a", 250) + "@example.com": false,
+	} {
+		if err := (Settings{ACMEEmail: email}).Check(); (err == nil) != ok {
+			t.Errorf("Check(%q) = %v, want ok %v", email, err, ok)
+		}
+	}
+}
+
+// serve answers on a Unix socket in a temporary directory.
+func serve(t *testing.T, h http.Handler) string {
+	t.Helper()
+	sock := filepath.Join(t.TempDir(), "control.sock")
+	var lc net.ListenConfig
+	ln, err := lc.Listen(t.Context(), "unix", sock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := &http.Server{Handler: h} //nolint:gosec // a test server
+	go func() { _ = srv.Serve(ln) }()
+	t.Cleanup(func() { _ = srv.Close() })
+	return sock
+}
+
+func TestClient(t *testing.T) {
+	var got Settings
+	mux := http.NewServeMux()
+	mux.HandleFunc("PUT /settings", func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		if err := json.Unmarshal(b, &got); err != nil || got.ACMEEmail == "refuse@example.com" {
+			http.Error(w, "refused here", http.StatusInternalServerError)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	mux.HandleFunc("GET /settings", func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(got)
+	})
+	mux.HandleFunc("GET /status", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `{"hosts":3,"issuing":true,"certs_allowed":2}`)
+	})
+	c := NewClient(serve(t, mux))
+	ctx := context.Background()
+
+	if err := c.PutSettings(ctx, Settings{ACMEEmail: "admin@example.com"}); err != nil {
+		t.Fatal(err)
+	}
+	if s, err := c.Settings(ctx); err != nil || s.ACMEEmail != "admin@example.com" {
+		t.Errorf("Settings = %+v, %v", s, err)
+	}
+	if st, err := c.Status(ctx); err != nil || st.Hosts != 3 || !st.Issuing || st.CertsAllowed != 2 {
+		t.Errorf("Status = %+v, %v", st, err)
+	}
+	err := c.PutSettings(ctx, Settings{ACMEEmail: "refuse@example.com"})
+	if err == nil || !strings.Contains(err.Error(), "refused here") {
+		t.Errorf("a refusal = %v; want the edge's message", err)
+	}
+}
+
+func TestClientNotRunning(t *testing.T) {
+	c := NewClient(filepath.Join(t.TempDir(), "control.sock"))
+	if _, err := c.Status(context.Background()); !errors.Is(err, ErrNotRunning) {
+		t.Errorf("no socket: %v, want ErrNotRunning", err)
+	}
+}
