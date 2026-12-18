@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+#
+# Setup answers for the server checks (docs/testing.md): a personal server
+# with example names and addresses. The browser test saves each step of
+# the wizard again, then finishes setup.
+
+language: en
+purpose: own
+hosting_model: single
+
+identity:
+  hostname: host1.example.com
+  public_ipv4: 192.0.2.10
+  panel_domain: panel.example.com
+  nameservers: external
+  acme_email: admin@example.com
+
+backups:
+  target: none
+
+ai:
+  provider: none

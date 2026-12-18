@@ -123,6 +123,10 @@ test-go: ## Run the Go tests (database tests need INNKEEPER_TEST_DATABASE_URL)
 test-web: ## Run the web tests
 	cd web && $(PNPM) -r test
 
+.PHONY: e2e
+e2e: ## Run the browser test against an installed Innkeeper (IK_SETUP_URL; see docs/testing.md)
+	cd web && $(PNPM) --filter @innkeeper/e2e e2e
+
 .PHONY: lint
 lint: ## Run all linters and format checks
 	$(TOOLS)/golangci-lint run ./...
@@ -132,7 +136,7 @@ lint: ## Run all linters and format checks
 	cd web && $(PNPM) lint && $(PNPM) -r typecheck
 	scripts/check-spdx.sh
 	@if command -v shellcheck >/dev/null 2>&1; then \
-		shellcheck packaging/install/install.sh packaging/scripts/*.sh packaging/release/*.sh spikes/*/*.sh; \
+		shellcheck packaging/install/install.sh packaging/scripts/*.sh packaging/release/*.sh spikes/*/*.sh test/server/*.sh; \
 	else echo "shellcheck is not installed: skipped the shell scripts (CI checks them)"; fi
 
 .PHONY: fmt
