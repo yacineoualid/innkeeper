@@ -1,0 +1,137 @@
+# P1 · Personal server: the plan in slices
+
+**Status**: proposed, for the owner's review (2026-12-18).
+
+P1 turns Innkeeper into something a developer can run their own sites and apps on. The plan sets its scope and exit in [§11.3](02-development-plan.md#113-milestone-contents-and-exit-criteria):
+
+> **Exit**: from a fresh VPS, a developer runs WordPress, a Laravel app, a Node.js app and a Compose app with HTTPS and nightly backups in under 15 minutes.
+
+This document breaks P1 into **vertical slices**, in order. Each slice:
+
+- ends in one pull request, or a few small ones, that leave `main` working and installable;
+- runs end to end: the API contract, the agent's reconciler, the screens, the user docs and a threat note where the area is sensitive;
+- adds to the server checks, so that each slice is checked on Ubuntu 24.04 and AlmaLinux 9 from the day it lands, and the exit check is the last slice's test.
+
+The decisions that are the owner's are listed first, each with a recommendation. Slices that need one say so.
+
+## Before P1 starts
+
+P1 starts when P0 is closed:
+
+- the P0 pull requests are merged: the server checks, the cage, the firewall step and the AlmaLinux spike runs;
+- `v0.1.0-rc.1` is tagged;
+- the design review of the components and prototypes is done, as the first P1 screens use them;
+- the P0 exit check has been confirmed once on fresh test servers.
+
+ADR-0005 (isolation) and ADR-0017 (web server file access) can be accepted with what is left listed in them. ADR-0006 (the edge) waits for its run between two servers, but slice 1 can start on its local results.
+
+## Decisions for the owner
+
+| # | Decision | Recommendation | Needed by |
+|---|---|---|---|
+| D1 | **Where a personal server's sites are managed.** The plan organises a personal server by *projects*, with team members as the only logins. | The **Customer panel** (`/panel`), in every profile. On a personal server, a project is a hosting account, so isolation and limits come for free: the limits default to the whole server. The Admin console keeps infrastructure, staff and settings. | Slice 1 |
+| D2 | **The project domain** (plan §13.2). Sites need a domain for temporary preview URLs (`<site>.<preview-domain>`), and the installer and package repositories need one before the v0.1 alpha. | Register it before slice 2. Until then, previews use sslip.io names, which the edge spike already tried. | Slice 2 |
+| D3 | **Where PHP comes from.** P1 offers PHP 8.1 to 8.5, and 7.4 for legacy sites; the distributions ship one version each. | The usual third-party repositories, with their signing keys pinned: Ondřej Surý's packages on Ubuntu and Remi's on AlmaLinux. Building our own packages can come later, if needed. | Slice 3 |
+| D4 | **Which web servers ship first.** The plan has two PHP profiles: Apache with `.htaccess`, and NGINX. | **Apache first** (Classic PHP, with the `nosymfollow` view of ADR-0017), as WordPress and migrated sites expect `.htaccess`. NGINX + PHP follows within P1, after the catalogue. | Slice 3 |
+| D5 | **How a personal server sends email** (alerts, invitations) while it hosts no email. | An outgoing SMTP relay in Settings: host, port, user and a sealed password, with a test button. Direct delivery waits for the mail stack in P2. | Slice 9 |
+| D6 | **The edge as its own package.** | `innkeeper-edge`, its own binary and systemd service in its own package, installed on servers with the edge role (ADR-0006). Its Caddy modules join the main `go.mod`. | Slice 1 |
+
+## The slices
+
+Sizes are rough: **S** is about one pull request, **M** two or three, **L** four or more.
+
+### 1. The edge in the product (L)
+
+- `innkeeper-edge` from the spike, packaged and run under systemd on servers with the edge role (D6). The agent gives it its routing table through the desired state, and it reports routes and certificates back.
+- Certificates: on-demand issuance only for hosts in the table, and a paced job that fetches them ahead of time once a domain points at the server (ADR-0006). The ACME account uses the email from setup.
+- The panel's frame for a personal server (D1): its projects, and an empty *Sites & apps* section.
+- Admin console: the edge on each server, its routes and certificates.
+- Server checks: the edge with Pebble, Let's Encrypt's test server, serving a test host over HTTPS.
+
+### 2. Static sites and domains (M)
+
+- `Site` in the contract and the store: domains (primary, aliases, www handling), a document root in the account's home, a stack profile (*static* first).
+- The agent's site reconciler writes the document root and the edge's routes. The edge serves static files through `internal/webfs`, so it never follows a link out of the site (ADR-0017).
+- Force HTTPS, simple redirects, temporary preview URLs (D2).
+- Panel: create a site, add domains, see the records to add at the DNS provider (DNS is not hosted in P1), see the certificate's state.
+- Server checks: a static site created in the browser test, fetched through the edge, with a symlink-attack row from the static-file spike against the edge.
+
+### 3. PHP sites (L)
+
+- The *Classic PHP* profile: Apache behind the edge, with its `nosymfollow` view of `/home` (ADR-0017).
+- **One PHP-FPM master per account, started on demand** and stopped when idle (ADR-0005, decision 2), in the account's slice and sandbox, with the `mknod` filter and the explicit SELinux context `unconfined_service_t` (decision 4).
+  - The spike found on AlmaLinux that such a unit cannot start under `NoNewPrivileges=yes`, which the `mknod` filter implies. SELinux refuses the switch of domain without the `nnp_transition` permission. A one-rule policy module that allows it, shipped in the agent's rpm, is being tried in the server checks.
+- On AlmaLinux, each site's files labelled for the web server (decision 5), **with the `httpd_enable_homedirs` boolean**. The spike showed that labels alone leave Apache unable to read the site. With both, Apache can read only the labelled files, and SELinux by itself refused every static-file attack, FIFOs included, even with `FollowSymLinks`.
+- PHP versions from D3, chosen per site; basic `php.ini` settings.
+- Access and error logs per site, readable in the panel.
+- Server checks: a PHP site on both systems, with SELinux enforcing; ADR-0017 accepted.
+
+### 4. Databases (M)
+
+- MariaDB (the default) and PostgreSQL on the server, installed when first used.
+- Databases and users per account, with generated passwords, privilege presets and connection strings to copy.
+- phpMyAdmin and Adminer behind the edge, with single sign-on through short-lived signed tokens.
+- The cage already hides database sockets an account cannot reach.
+- Server checks: a database created from the panel, reached from a PHP site and through Adminer.
+
+### 5. Files, SFTP and the terminal (M)
+
+- SSH keys per account. `sshd` runs `ik-cage` for shells and the SFTP server, so every login is in the cage that P0 shipped.
+- A web terminal in the panel, in the same cage.
+- A file manager: list, upload, edit, move and delete, through the agent with the same no-following rules as `internal/webfs`.
+- Threat note: logins and the file API.
+- Server checks: SFTP and a shell over SSH as an account, run through the cage.
+
+### 6. Process apps, workers and cron jobs (M)
+
+- Node.js and Python apps as systemd services in the account's slice and sandbox: start command, environment and secrets, health check, restart policy, logs. The edge routes a domain or a path to them, WebSockets included.
+- Workers with no HTTP port; cron jobs as systemd timers, with their output and history.
+- Server checks: a Node.js app and a cron job.
+
+### 7. Docker Compose with rootless Podman (M)
+
+- Containers only through Innkeeper (ADR-0005, decision 1): the agent writes the container units, which always give containers Innkeeper's seccomp profile. Accounts get no podman socket.
+- Subordinate ID ranges given out by Innkeeper, from far above the account range, only to accounts that use containers.
+- Import a `compose.yaml`, expose its services on domains through the edge, see their logs.
+- Project quotas on the homes' file system, so container storage counts (the spike showed it does).
+- Server checks: a Compose app with two services.
+
+### 8. App Catalog and WordPress (M)
+
+- Versioned manifests in a public Git repository, read by the control plane.
+- WordPress: install (site, database, WP-CLI), update with a backup first, magic login. A few container apps through slice 7.
+- NGINX + PHP as a second PHP profile, with WordPress and Laravel rewrite presets (D4).
+- Server checks: WordPress installed from the catalogue, and a Laravel app.
+
+### 9. Backups (M)
+
+- Per-account restic repositories, on local disk or S3-compatible storage (from setup): files, database dumps and the account's configuration in one snapshot.
+- Nightly policy by default; restore a site, a database or a file, to the same place or a new one.
+- Email when a backup fails (D5).
+- Server checks: a backup and a restore of a site and its database.
+
+### 10. Monitoring, firewall and Guard basics (M)
+
+- Server metrics, and per-site request rates and errors from the edge, in the panel and the console.
+- Email alerts on a few fixed rules: a disk filling up, a failed backup, a site down (D5).
+- Firewall: the ports of each role, in nftables, shown in the console.
+- Guard: bans by address after failed panel and SSH logins.
+
+### 11. The exit check and v0.1 alpha (S)
+
+- The server checks' browser test grows into the exit check, timed from install. On a fresh server it installs WordPress, a Laravel app, a Node.js app and a Compose app, each with HTTPS and a nightly backup policy, and the whole run must take under 15 minutes.
+- User docs for the personal server, release notes, `v0.1.0`.
+
+## How the work runs
+
+- **One slice at a time**, in this order; a later slice may start while an earlier one waits for review, if it does not depend on it.
+- **Every slice adds to the server checks** on both systems, so a regression on AlmaLinux or under SELinux shows the day it happens.
+- **Sensitive slices** (1, 3, 5, 7 and 9) each come with a threat note and are listed for the external audit.
+- The server checks' runners have 2 CPUs; timings and races wait for the test servers.
+
+## Risks
+
+- **The edge is the largest new part.** Slice 1 builds on the spike's local results; the run between two servers may still change ADR-0006.
+- **Third-party PHP repositories** (D3) can lag behind or change their keys. The server checks install from them on every run, so a broken repository shows quickly.
+- **SELinux** on AlmaLinux needs care in every slice that adds a service. The AlmaLinux spike runs give the starting point: account units need a small policy module (decision 4), and sites need their labels and one boolean (decision 5).
+- **Review time** is the pace-setter, as the plan says. Slices are kept small so that each can be reviewed in one sitting.
