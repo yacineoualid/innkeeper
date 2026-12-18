@@ -10,6 +10,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"slices"
 	"strconv"
@@ -18,11 +19,13 @@ import (
 	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	hostingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1"
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1/hostingv1connect"
+	nodev1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/node/v1"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
@@ -173,6 +176,53 @@ var defaultLimits = limits{
 	cpuPercent:  account.DefaultCPUPercent,
 	memoryBytes: account.DefaultMemoryBytes,
 	processes:   account.DefaultProcesses,
+}
+
+// profilePersonalServer is the setup profile of a personal server
+// (ADR-0014), where an account is one of the owner's projects.
+const profilePersonalServer = "personal_server"
+
+// wholeServer is the limits of an account that may use the whole server:
+// every CPU, all the memory, the most processes. ok is false if the server
+// has not reported its size.
+func wholeServer(f *nodev1.NodeFacts) (l limits, ok bool) {
+	if f.GetCpus() <= 0 || f.GetMemoryBytes() == 0 {
+		return defaultLimits, false
+	}
+	cpu := min(int64(f.GetCpus())*100, account.MaxCPUPercent)
+	mem := min(max(f.GetMemoryBytes(), account.MinMemoryBytes), account.MaxMemoryBytes)
+	return limits{
+		cpuPercent:  int32(max(cpu, account.MinCPUPercent)), //nolint:gosec // within the limit ranges
+		memoryBytes: int64(mem),                             //nolint:gosec // within the limit ranges
+		processes:   account.MaxProcesses,
+	}, true
+}
+
+// defaultsFor returns the default limits of a new account on node. On a
+// personal server, each account is a project of the owner, so it may use
+// the whole server (P1 plan, decision D1); elsewhere accounts share their
+// server and get the standard limits.
+func defaultsFor(ctx context.Context, q *db.Queries, servers []server, node uuid.UUID) (limits, error) {
+	inst, err := q.GetInstallation(ctx)
+	if err != nil {
+		return defaultLimits, fmt.Errorf("read the setup profile: %w", err)
+	}
+	if inst.Profile != profilePersonalServer {
+		return defaultLimits, nil
+	}
+	for _, sv := range servers {
+		if sv.ID != node {
+			continue
+		}
+		// Facts that cannot be read count as a server of unknown size.
+		f := &nodev1.NodeFacts{}
+		if (protojson.UnmarshalOptions{DiscardUnknown: true}).Unmarshal(sv.Facts, f) != nil {
+			f.Reset()
+		}
+		l, _ := wholeServer(f)
+		return l, nil
+	}
+	return defaultLimits, nil
 }
 
 // limitsFrom checks the limits in a request. A field left at zero takes
