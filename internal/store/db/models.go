@@ -174,15 +174,20 @@ type SetupToken struct {
 }
 
 type Site struct {
-	ID         uuid.UUID
-	AccountID  uuid.UUID
-	Name       string
-	Kind       string
-	Generation int64
-	CreatedBy  *uuid.UUID
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
-	RemovedAt  *time.Time
+	ID                     uuid.UUID
+	AccountID              uuid.UUID
+	Name                   string
+	Kind                   string
+	Generation             int64
+	CreatedBy              *uuid.UUID
+	CreatedAt              time.Time
+	UpdatedAt              time.Time
+	RemovedAt              *time.Time
+	PhpVersion             string
+	PhpMemoryLimitMib      int32
+	PhpUploadMaxMib        int32
+	PhpMaxExecutionSeconds int32
+	PhpDisplayErrors       bool
 }
 
 type SiteDomain struct {

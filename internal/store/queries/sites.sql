@@ -2,8 +2,17 @@
 -- Sites and their domains (ADR-0020).
 
 -- name: InsertSite :one
-INSERT INTO sites (account_id, name, kind, created_by, created_at, updated_at)
-VALUES (@account_id, @name, @kind, @created_by, @now, @now)
+INSERT INTO sites (account_id, name, kind, php_version, created_by, created_at, updated_at)
+VALUES (@account_id, @name, @kind, @php_version, @created_by, @now, @now)
+RETURNING *;
+
+-- name: UpdateSiteStack :one
+-- What a site runs: its kind, PHP version and settings.
+UPDATE sites SET kind = @kind, php_version = @php_version,
+    php_memory_limit_mib = @php_memory_limit_mib, php_upload_max_mib = @php_upload_max_mib,
+    php_max_execution_seconds = @php_max_execution_seconds, php_display_errors = @php_display_errors,
+    generation = generation + 1, updated_at = @now
+WHERE id = @id AND removed_at IS NULL
 RETURNING *;
 
 -- name: ListSites :many

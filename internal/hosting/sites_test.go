@@ -18,6 +18,7 @@ import (
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	hostingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1"
 	nodev1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/node/v1"
+	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
 	"github.com/yacineoualid/innkeeper/internal/hosting/site"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
@@ -351,5 +352,116 @@ func (h *harness) svcPutEdge(t *testing.T, node uuid.UUID, report []byte) {
 		ObservedGeneration: 1, State: "ready", Report: report, Now: h.now, NodeID: node, Kind: edgeapi.Kind, ObjectID: node,
 	}); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// TestPHPSites: a PHP site gets the default version and settings, its
+// server gets them in the spec, and UpdateSite changes the version, the
+// settings and the kind, checked (ADR-0021).
+func TestPHPSites(t *testing.T) {
+	h := newHarness(t)
+	sites := siteHandler{h.svc}
+	q := h.st.Queries()
+	node := h.addNode("main", time.Second, "web")
+	alice := h.mustCreate("alice", "")
+	h.sync()
+	res, err := sites.CreateSite(h.owner, &hostingv1.CreateSiteRequest{
+		ProjectId: alice.GetId(), Name: "blog", Domain: "example.com", Kind: hostingv1.SiteKind_SITE_KIND_PHP,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	blog := res.GetSite()
+	ps := blog.GetPhpSettings()
+	if blog.GetKind() != hostingv1.SiteKind_SITE_KIND_PHP || blog.GetPhpVersion() != site.DefaultPHPVersion ||
+		ps.GetMemoryLimitMib() != 256 || ps.GetUploadMaxMib() != 64 || ps.GetMaxExecutionSeconds() != 60 || ps.GetDisplayErrors() {
+		t.Errorf("new PHP site: %v", blog)
+	}
+	spec := func() *agentv1.SiteSpec {
+		t.Helper()
+		h.sync()
+		row, err := q.GetNodeObject(bg, db.GetNodeObjectParams{NodeID: node, Kind: site.Kind, ObjectID: uuid.MustParse(blog.GetId())})
+		if err != nil {
+			t.Fatal(err)
+		}
+		o := &agentv1.DesiredObject{}
+		if err := proto.Unmarshal(row.Spec, o); err != nil {
+			t.Fatal(err)
+		}
+		return o.GetSite()
+	}
+	if s := spec(); s.GetKind() != "php" || s.GetPhp().GetVersion() != site.DefaultPHPVersion || s.GetPhp().GetMemoryLimitMib() != 256 {
+		t.Errorf("spec: %v", s)
+	}
+
+	// Another version and settings.
+	up, err := sites.UpdateSite(h.owner, &hostingv1.UpdateSiteRequest{
+		Id: blog.GetId(), Kind: hostingv1.SiteKind_SITE_KIND_PHP, PhpVersion: "8.3",
+		PhpSettings: &hostingv1.PhpSettings{MemoryLimitMib: 512, UploadMaxMib: 128, MaxExecutionSeconds: 120, DisplayErrors: true},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if up.GetSite().GetPhpVersion() != "8.3" || up.GetSite().GetPhpSettings().GetMemoryLimitMib() != 512 {
+		t.Errorf("updated: %v", up.GetSite())
+	}
+	if s := spec(); s.GetPhp().GetVersion() != "8.3" || s.GetPhp().GetUploadMaxMib() != 128 || !s.GetPhp().GetDisplayErrors() {
+		t.Errorf("updated spec: %v", s)
+	}
+
+	// Checked: a version not offered, settings out of range, a kind unknown.
+	for _, bad := range []*hostingv1.UpdateSiteRequest{
+		{Id: blog.GetId(), Kind: hostingv1.SiteKind_SITE_KIND_PHP, PhpVersion: "5.6"},
+		{Id: blog.GetId(), Kind: hostingv1.SiteKind_SITE_KIND_PHP, PhpSettings: &hostingv1.PhpSettings{MemoryLimitMib: 8, UploadMaxMib: 64, MaxExecutionSeconds: 60}},
+		{Id: blog.GetId(), Kind: hostingv1.SiteKind(99)},
+	} {
+		if _, err := sites.UpdateSite(h.owner, bad); connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Errorf("UpdateSite(%v) = %v, want invalid argument", bad, err)
+		}
+	}
+	if _, err := sites.CreateSite(h.owner, &hostingv1.CreateSiteRequest{
+		ProjectId: alice.GetId(), Name: "old", Kind: hostingv1.SiteKind_SITE_KIND_PHP, PhpVersion: "5.6",
+	}); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("CreateSite with PHP 5.6 = %v", err)
+	}
+
+	// Static again: the server gets a static spec, and the PHP version and
+	// settings are kept for later.
+	up, err = sites.UpdateSite(h.owner, &hostingv1.UpdateSiteRequest{Id: blog.GetId(), Kind: hostingv1.SiteKind_SITE_KIND_STATIC})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if up.GetSite().GetKind() != hostingv1.SiteKind_SITE_KIND_STATIC || up.GetSite().GetPhpVersion() != "8.3" {
+		t.Errorf("static again: %v", up.GetSite())
+	}
+	if s := spec(); s.GetKind() != "static" || s.GetPhp() != nil {
+		t.Errorf("static spec: %v", s)
+	}
+	back, err := sites.UpdateSite(h.owner, &hostingv1.UpdateSiteRequest{Id: blog.GetId(), Kind: hostingv1.SiteKind_SITE_KIND_PHP})
+	if err != nil || back.GetSite().GetPhpVersion() != "8.3" || back.GetSite().GetPhpSettings().GetMemoryLimitMib() != 512 {
+		t.Errorf("PHP again = %v, %v; want 8.3 and 512 MiB kept", back.GetSite(), err)
+	}
+
+	// Each change is in the audit log.
+	n, err := h.st.Pool().Exec(bg, "SELECT 1 FROM audit_events WHERE action = $1", audit.ActionSiteUpdated)
+	if err != nil || n.RowsAffected() != 3 {
+		t.Errorf("audit rows for site changes: %v, %v; want 3", n.RowsAffected(), err)
+	}
+
+	versions, err := sites.ListPhpVersions(h.owner, &hostingv1.ListPhpVersionsRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defaults := 0
+	for _, v := range versions.GetVersions() {
+		if v.GetIsDefault() {
+			defaults++
+		}
+		if v.GetVersion() == "7.4" && v.GetSecuritySupported() {
+			t.Error("7.4 is marked as supported")
+		}
+	}
+	if len(versions.GetVersions()) != len(site.PHPVersions) || defaults != 1 {
+		t.Errorf("ListPhpVersions = %v", versions)
 	}
 }

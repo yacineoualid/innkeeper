@@ -58,6 +58,7 @@ const (
 	ActionAccountRemoved       = "hosting.account_removed"
 	ActionSiteCreated          = "hosting.site_created"
 	ActionSiteRemoved          = "hosting.site_removed"
+	ActionSiteUpdated          = "hosting.site_updated"
 	ActionDomainAdded          = "hosting.domain_added"
 	ActionDomainRemoved        = "hosting.domain_removed"
 	ActionSetupAnswersSaved    = "setup.answers_saved"

@@ -3,8 +3,10 @@
 package hosting
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"net"
 	"net/netip"
 	"strings"
@@ -42,9 +44,6 @@ type siteHandler struct{ s *Service }
 const EventSiteChanged = "hosting.site_changed"
 
 var errNoSite = connect.NewError(connect.CodeNotFound, "no site has this ID, or it was removed")
-
-// siteKindStatic is the kind of static sites in the database.
-const siteKindStatic = "static"
 
 func (h siteHandler) ListSites(ctx context.Context, req *hostingv1.ListSitesRequest) (*hostingv1.ListSitesResponse, error) {
 	var account *uuid.UUID
@@ -118,10 +117,17 @@ func siteMessage(r db.ListSitesRow, domains []db.SiteDomain, ipv4, ipv6 string) 
 		ProjectId:    r.AccountID.String(),
 		ProjectName:  r.AccountName,
 		Name:         r.Name,
-		Kind:         hostingv1.SiteKind_SITE_KIND_STATIC,
+		Kind:         kindMessage(r.Kind),
 		DocumentRoot: site.DocumentRoot(r.AccountName, r.Name),
 		State:        hostingv1.SiteState_SITE_STATE_WAITING,
 		CreatedAt:    timestamppb.New(r.CreatedAt),
+		PhpVersion:   r.PhpVersion,
+		PhpSettings: &hostingv1.PhpSettings{
+			MemoryLimitMib:      uint32(r.PhpMemoryLimitMib),      //nolint:gosec // 32 to 4096, checked by the database
+			UploadMaxMib:        uint32(r.PhpUploadMaxMib),        //nolint:gosec // 1 to 2048
+			MaxExecutionSeconds: uint32(r.PhpMaxExecutionSeconds), //nolint:gosec // 1 to 3600
+			DisplayErrors:       r.PhpDisplayErrors,
+		},
 	}
 	for _, d := range domains {
 		dm := &hostingv1.Domain{Name: d.Name, Primary: d.IsPrimary}
@@ -171,6 +177,16 @@ func (h siteHandler) CreateSite(ctx context.Context, req *hostingv1.CreateSiteRe
 	if err != nil {
 		return nil, err
 	}
+	kind, err := kindOf(req.GetKind())
+	if err != nil {
+		return nil, err
+	}
+	phpVersion := ""
+	if kind == site.KindPHP {
+		if phpVersion, err = checkPHPVersion(req.GetPhpVersion(), ""); err != nil {
+			return nil, err
+		}
+	}
 	ip := auth.PeerAddr(ctx)
 	now := s.cfg.Now()
 	var created db.Site
@@ -183,7 +199,7 @@ func (h siteHandler) CreateSite(ctx context.Context, req *hostingv1.CreateSiteRe
 			return err
 		}
 		created, err = q.InsertSite(ctx, db.InsertSiteParams{
-			AccountID: accountID, Name: name, Kind: siteKindStatic, CreatedBy: &p.UserID, Now: now,
+			AccountID: accountID, Name: name, Kind: kind, PhpVersion: phpVersion, CreatedBy: &p.UserID, Now: now,
 		})
 		if store.IsUniqueViolation(err) {
 			return connect.NewError(connect.CodeAlreadyExists, "the project already has a site named "+name)
@@ -197,7 +213,9 @@ func (h siteHandler) CreateSite(ctx context.Context, req *hostingv1.CreateSiteRe
 		_, err = audit.Append(ctx, q, now, audit.Event{
 			Action: audit.ActionSiteCreated, ActorUserID: &p.UserID, ActorIP: &ip,
 			TargetType: "site", TargetID: created.ID.String(),
-			Details: map[string]string{"name": name, "project": a.Name, "domains": domainNames(domains)},
+			Details: map[string]string{
+				"name": name, "project": a.Name, "domains": domainNames(domains), "kind": kind, "php": phpVersion,
+			},
 		})
 		if err != nil {
 			return err
@@ -378,6 +396,128 @@ func (h siteHandler) RemoveSite(ctx context.Context, req *hostingv1.RemoveSiteRe
 	return &hostingv1.RemoveSiteResponse{}, nil
 }
 
+// kindMessage is the API's name for a kind from the database.
+func kindMessage(kind string) hostingv1.SiteKind {
+	if kind == site.KindPHP {
+		return hostingv1.SiteKind_SITE_KIND_PHP
+	}
+	return hostingv1.SiteKind_SITE_KIND_STATIC
+}
+
+// kindOf is the database's name for a kind from the API; unspecified is
+// static.
+func kindOf(k hostingv1.SiteKind) (string, error) {
+	switch k {
+	case hostingv1.SiteKind_SITE_KIND_UNSPECIFIED, hostingv1.SiteKind_SITE_KIND_STATIC:
+		return site.KindStatic, nil
+	case hostingv1.SiteKind_SITE_KIND_PHP:
+		return site.KindPHP, nil
+	}
+	return "", connect.NewError(connect.CodeInvalidArgument, "choose static or PHP")
+}
+
+// checkPHPVersion returns the version a PHP site gets: the one asked for,
+// else the current one, else the default.
+func checkPHPVersion(asked, current string) (string, error) {
+	v := cmp.Or(asked, current, site.DefaultPHPVersion)
+	if _, ok := site.FindPHPVersion(v); !ok {
+		return "", connect.NewError(connect.CodeInvalidArgument, site.ErrUnknownPHPVersion.Error())
+	}
+	return v, nil
+}
+
+func (h siteHandler) UpdateSite(ctx context.Context, req *hostingv1.UpdateSiteRequest) (*hostingv1.UpdateSiteResponse, error) {
+	s := h.s
+	p, ok := auth.PrincipalFrom(ctx)
+	if !ok {
+		return nil, connect.NewError(connect.CodeUnauthenticated, "sign in to continue")
+	}
+	id, err := uuid.Parse(req.GetId())
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "the site ID is not valid")
+	}
+	kind, err := kindOf(req.GetKind())
+	if err != nil {
+		return nil, err
+	}
+	ip := auth.PeerAddr(ctx)
+	now := s.cfg.Now()
+	var updated db.Site
+	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+		st, err := q.LockSite(ctx, id)
+		if store.IsNotFound(err) {
+			return errNoSite
+		}
+		if err != nil {
+			return err
+		}
+		version := st.PhpVersion
+		settings := site.PHPSettings{
+			MemoryLimitMiB: int(st.PhpMemoryLimitMib), UploadMaxMiB: int(st.PhpUploadMaxMib),
+			MaxExecutionSeconds: int(st.PhpMaxExecutionSeconds), DisplayErrors: st.PhpDisplayErrors,
+		}
+		if kind == site.KindPHP {
+			if version, err = checkPHPVersion(req.GetPhpVersion(), st.PhpVersion); err != nil {
+				return err
+			}
+			if ps := req.GetPhpSettings(); ps != nil {
+				settings = site.PHPSettings{
+					MemoryLimitMiB: int(ps.GetMemoryLimitMib()), UploadMaxMiB: int(ps.GetUploadMaxMib()),
+					MaxExecutionSeconds: int(ps.GetMaxExecutionSeconds()), DisplayErrors: ps.GetDisplayErrors(),
+				}
+				if err := settings.Check(); err != nil {
+					return connect.NewError(connect.CodeInvalidArgument, "PHP settings: "+err.Error())
+				}
+			}
+		}
+		updated, err = q.UpdateSiteStack(ctx, db.UpdateSiteStackParams{
+			ID: id, Kind: kind, PhpVersion: version,
+			PhpMemoryLimitMib: int32(settings.MemoryLimitMiB), PhpUploadMaxMib: int32(settings.UploadMaxMiB), //nolint:gosec // checked above
+			PhpMaxExecutionSeconds: int32(settings.MaxExecutionSeconds), PhpDisplayErrors: settings.DisplayErrors, //nolint:gosec // checked above
+			Now: now,
+		})
+		if err != nil {
+			return err
+		}
+		details := map[string]string{"name": st.Name, "kind": kind}
+		if kind == site.KindPHP {
+			details["php"] = version
+			details["settings"] = fmt.Sprintf("memory %d MiB, upload %d MiB, %d s, errors shown %t",
+				settings.MemoryLimitMiB, settings.UploadMaxMiB, settings.MaxExecutionSeconds, settings.DisplayErrors)
+		}
+		_, err = audit.Append(ctx, q, now, audit.Event{
+			Action: audit.ActionSiteUpdated, ActorUserID: &p.UserID, ActorIP: &ip,
+			TargetType: "site", TargetID: id.String(), Details: details,
+		})
+		if err != nil {
+			return err
+		}
+		return s.events.Publish(ctx, tx, jobs.Event{Type: EventSiteChanged, Subject: id.String()})
+	})
+	if err != nil {
+		return nil, s.fail(ctx, "change site", err)
+	}
+	m, err := h.one(ctx, updated.AccountID, id)
+	if err != nil {
+		return nil, err
+	}
+	return &hostingv1.UpdateSiteResponse{Site: m}, nil
+}
+
+func (h siteHandler) ListPhpVersions(context.Context, *hostingv1.ListPhpVersionsRequest) (*hostingv1.ListPhpVersionsResponse, error) {
+	now := h.s.cfg.Now()
+	res := &hostingv1.ListPhpVersionsResponse{}
+	for _, v := range site.PHPVersions {
+		res.Versions = append(res.Versions, &hostingv1.PhpVersion{
+			Version:              v.Version,
+			SecuritySupportUntil: timestamppb.New(v.SecurityUntil),
+			SecuritySupported:    v.SecuritySupported(now),
+			IsDefault:            v.Version == site.DefaultPHPVersion,
+		})
+	}
+	return res, nil
+}
+
 // newDomain is a domain to add.
 type newDomain struct {
 	name       string
@@ -512,6 +652,15 @@ func (s *Service) syncSite(ctx context.Context, e jobs.Event) error {
 			spec := &agentv1.SiteSpec{
 				Account: st.AccountName, Uid: uint32(st.Uid), Name: st.Name, Kind: st.Kind, //nolint:gosec // UIDs are in the account range
 				DocumentRoot: site.DocumentRoot(st.AccountName, st.Name),
+			}
+			if st.Kind == site.KindPHP {
+				spec.Php = &agentv1.PhpSpec{
+					Version:             st.PhpVersion,
+					MemoryLimitMib:      uint32(st.PhpMemoryLimitMib),      //nolint:gosec // 32 to 4096, checked by the database
+					UploadMaxMib:        uint32(st.PhpUploadMaxMib),        //nolint:gosec // 1 to 2048
+					MaxExecutionSeconds: uint32(st.PhpMaxExecutionSeconds), //nolint:gosec // 1 to 3600
+					DisplayErrors:       st.PhpDisplayErrors,
+				}
 			}
 			for _, d := range domains {
 				sd := &agentv1.SiteDomain{Name: d.Name}

@@ -49,25 +49,30 @@ func (q *Queries) DeleteSiteDomains(ctx context.Context, siteID uuid.UUID) error
 }
 
 const getSiteForSync = `-- name: GetSiteForSync :one
-SELECT s.id, s.account_id, s.name, s.kind, s.generation, s.created_by, s.created_at, s.updated_at, s.removed_at, a.name AS account_name, a.uid, a.node_id
+SELECT s.id, s.account_id, s.name, s.kind, s.generation, s.created_by, s.created_at, s.updated_at, s.removed_at, s.php_version, s.php_memory_limit_mib, s.php_upload_max_mib, s.php_max_execution_seconds, s.php_display_errors, a.name AS account_name, a.uid, a.node_id
 FROM sites s
 JOIN hosting_accounts a ON a.id = s.account_id
 WHERE s.id = $1
 `
 
 type GetSiteForSyncRow struct {
-	ID          uuid.UUID
-	AccountID   uuid.UUID
-	Name        string
-	Kind        string
-	Generation  int64
-	CreatedBy   *uuid.UUID
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
-	RemovedAt   *time.Time
-	AccountName string
-	Uid         int32
-	NodeID      uuid.UUID
+	ID                     uuid.UUID
+	AccountID              uuid.UUID
+	Name                   string
+	Kind                   string
+	Generation             int64
+	CreatedBy              *uuid.UUID
+	CreatedAt              time.Time
+	UpdatedAt              time.Time
+	RemovedAt              *time.Time
+	PhpVersion             string
+	PhpMemoryLimitMib      int32
+	PhpUploadMaxMib        int32
+	PhpMaxExecutionSeconds int32
+	PhpDisplayErrors       bool
+	AccountName            string
+	Uid                    int32
+	NodeID                 uuid.UUID
 }
 
 // A site, removed or not, with its project's user and server.
@@ -84,6 +89,11 @@ func (q *Queries) GetSiteForSync(ctx context.Context, id uuid.UUID) (GetSiteForS
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.RemovedAt,
+		&i.PhpVersion,
+		&i.PhpMemoryLimitMib,
+		&i.PhpUploadMaxMib,
+		&i.PhpMaxExecutionSeconds,
+		&i.PhpDisplayErrors,
 		&i.AccountName,
 		&i.Uid,
 		&i.NodeID,
@@ -93,17 +103,18 @@ func (q *Queries) GetSiteForSync(ctx context.Context, id uuid.UUID) (GetSiteForS
 
 const insertSite = `-- name: InsertSite :one
 
-INSERT INTO sites (account_id, name, kind, created_by, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $5)
-RETURNING id, account_id, name, kind, generation, created_by, created_at, updated_at, removed_at
+INSERT INTO sites (account_id, name, kind, php_version, created_by, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $6)
+RETURNING id, account_id, name, kind, generation, created_by, created_at, updated_at, removed_at, php_version, php_memory_limit_mib, php_upload_max_mib, php_max_execution_seconds, php_display_errors
 `
 
 type InsertSiteParams struct {
-	AccountID uuid.UUID
-	Name      string
-	Kind      string
-	CreatedBy *uuid.UUID
-	Now       time.Time
+	AccountID  uuid.UUID
+	Name       string
+	Kind       string
+	PhpVersion string
+	CreatedBy  *uuid.UUID
+	Now        time.Time
 }
 
 // SPDX-License-Identifier: AGPL-3.0-only
@@ -113,6 +124,7 @@ func (q *Queries) InsertSite(ctx context.Context, arg InsertSiteParams) (Site, e
 		arg.AccountID,
 		arg.Name,
 		arg.Kind,
+		arg.PhpVersion,
 		arg.CreatedBy,
 		arg.Now,
 	)
@@ -127,6 +139,11 @@ func (q *Queries) InsertSite(ctx context.Context, arg InsertSiteParams) (Site, e
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.RemovedAt,
+		&i.PhpVersion,
+		&i.PhpMemoryLimitMib,
+		&i.PhpUploadMaxMib,
+		&i.PhpMaxExecutionSeconds,
+		&i.PhpDisplayErrors,
 	)
 	return i, err
 }
@@ -187,7 +204,7 @@ func (q *Queries) ListSiteDomains(ctx context.Context, siteIds []uuid.UUID) ([]S
 }
 
 const listSites = `-- name: ListSites :many
-SELECT s.id, s.account_id, s.name, s.kind, s.generation, s.created_by, s.created_at, s.updated_at, s.removed_at, a.name AS account_name, a.node_id
+SELECT s.id, s.account_id, s.name, s.kind, s.generation, s.created_by, s.created_at, s.updated_at, s.removed_at, s.php_version, s.php_memory_limit_mib, s.php_upload_max_mib, s.php_max_execution_seconds, s.php_display_errors, a.name AS account_name, a.node_id
 FROM sites s
 JOIN hosting_accounts a ON a.id = s.account_id
 WHERE s.removed_at IS NULL
@@ -196,17 +213,22 @@ ORDER BY a.name, s.name
 `
 
 type ListSitesRow struct {
-	ID          uuid.UUID
-	AccountID   uuid.UUID
-	Name        string
-	Kind        string
-	Generation  int64
-	CreatedBy   *uuid.UUID
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
-	RemovedAt   *time.Time
-	AccountName string
-	NodeID      uuid.UUID
+	ID                     uuid.UUID
+	AccountID              uuid.UUID
+	Name                   string
+	Kind                   string
+	Generation             int64
+	CreatedBy              *uuid.UUID
+	CreatedAt              time.Time
+	UpdatedAt              time.Time
+	RemovedAt              *time.Time
+	PhpVersion             string
+	PhpMemoryLimitMib      int32
+	PhpUploadMaxMib        int32
+	PhpMaxExecutionSeconds int32
+	PhpDisplayErrors       bool
+	AccountName            string
+	NodeID                 uuid.UUID
 }
 
 // Sites not removed, with their project, by project and name; one project's
@@ -230,6 +252,11 @@ func (q *Queries) ListSites(ctx context.Context, accountID *uuid.UUID) ([]ListSi
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.RemovedAt,
+			&i.PhpVersion,
+			&i.PhpMemoryLimitMib,
+			&i.PhpUploadMaxMib,
+			&i.PhpMaxExecutionSeconds,
+			&i.PhpDisplayErrors,
 			&i.AccountName,
 			&i.NodeID,
 		); err != nil {
@@ -244,7 +271,7 @@ func (q *Queries) ListSites(ctx context.Context, accountID *uuid.UUID) ([]ListSi
 }
 
 const lockSite = `-- name: LockSite :one
-SELECT id, account_id, name, kind, generation, created_by, created_at, updated_at, removed_at FROM sites WHERE id = $1 AND removed_at IS NULL FOR UPDATE
+SELECT id, account_id, name, kind, generation, created_by, created_at, updated_at, removed_at, php_version, php_memory_limit_mib, php_upload_max_mib, php_max_execution_seconds, php_display_errors FROM sites WHERE id = $1 AND removed_at IS NULL FOR UPDATE
 `
 
 // A site not removed, locked until the transaction ends.
@@ -261,6 +288,11 @@ func (q *Queries) LockSite(ctx context.Context, id uuid.UUID) (Site, error) {
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.RemovedAt,
+		&i.PhpVersion,
+		&i.PhpMemoryLimitMib,
+		&i.PhpUploadMaxMib,
+		&i.PhpMaxExecutionSeconds,
+		&i.PhpDisplayErrors,
 	)
 	return i, err
 }
@@ -300,7 +332,7 @@ func (q *Queries) RemoveAccountSites(ctx context.Context, arg RemoveAccountSites
 const removeSite = `-- name: RemoveSite :one
 UPDATE sites SET removed_at = $1::timestamptz, updated_at = $1, generation = generation + 1
 WHERE id = $2 AND removed_at IS NULL
-RETURNING id, account_id, name, kind, generation, created_by, created_at, updated_at, removed_at
+RETURNING id, account_id, name, kind, generation, created_by, created_at, updated_at, removed_at, php_version, php_memory_limit_mib, php_upload_max_mib, php_max_execution_seconds, php_display_errors
 `
 
 type RemoveSiteParams struct {
@@ -321,6 +353,11 @@ func (q *Queries) RemoveSite(ctx context.Context, arg RemoveSiteParams) (Site, e
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.RemovedAt,
+		&i.PhpVersion,
+		&i.PhpMemoryLimitMib,
+		&i.PhpUploadMaxMib,
+		&i.PhpMaxExecutionSeconds,
+		&i.PhpDisplayErrors,
 	)
 	return i, err
 }
@@ -337,4 +374,56 @@ type TouchSiteParams struct {
 func (q *Queries) TouchSite(ctx context.Context, arg TouchSiteParams) error {
 	_, err := q.db.Exec(ctx, touchSite, arg.Now, arg.ID)
 	return err
+}
+
+const updateSiteStack = `-- name: UpdateSiteStack :one
+UPDATE sites SET kind = $1, php_version = $2,
+    php_memory_limit_mib = $3, php_upload_max_mib = $4,
+    php_max_execution_seconds = $5, php_display_errors = $6,
+    generation = generation + 1, updated_at = $7
+WHERE id = $8 AND removed_at IS NULL
+RETURNING id, account_id, name, kind, generation, created_by, created_at, updated_at, removed_at, php_version, php_memory_limit_mib, php_upload_max_mib, php_max_execution_seconds, php_display_errors
+`
+
+type UpdateSiteStackParams struct {
+	Kind                   string
+	PhpVersion             string
+	PhpMemoryLimitMib      int32
+	PhpUploadMaxMib        int32
+	PhpMaxExecutionSeconds int32
+	PhpDisplayErrors       bool
+	Now                    time.Time
+	ID                     uuid.UUID
+}
+
+// What a site runs: its kind, PHP version and settings.
+func (q *Queries) UpdateSiteStack(ctx context.Context, arg UpdateSiteStackParams) (Site, error) {
+	row := q.db.QueryRow(ctx, updateSiteStack,
+		arg.Kind,
+		arg.PhpVersion,
+		arg.PhpMemoryLimitMib,
+		arg.PhpUploadMaxMib,
+		arg.PhpMaxExecutionSeconds,
+		arg.PhpDisplayErrors,
+		arg.Now,
+		arg.ID,
+	)
+	var i Site
+	err := row.Scan(
+		&i.ID,
+		&i.AccountID,
+		&i.Name,
+		&i.Kind,
+		&i.Generation,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.RemovedAt,
+		&i.PhpVersion,
+		&i.PhpMemoryLimitMib,
+		&i.PhpUploadMaxMib,
+		&i.PhpMaxExecutionSeconds,
+		&i.PhpDisplayErrors,
+	)
+	return i, err
 }
