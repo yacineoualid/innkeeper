@@ -84,6 +84,7 @@ Sizes are rough: **S** is about one pull request, **M** two or three, **L** four
 - A web terminal in the panel, in the same cage.
 - A file manager: list, upload, edit, move and delete, through the agent with the same no-following rules as `internal/webfs`.
 - Threat note: logins and the file API.
+- The file manager and the terminal reach the server through agent requests and their tunnels ([ADR-0022](adr/0022-agent-requests.md)), whose first use is reading a PHP site's logs in slice 3.
 - Server checks: SFTP and a shell over SSH as an account, run through the cage.
 
 ### 6. Process apps, workers and cron jobs (M)

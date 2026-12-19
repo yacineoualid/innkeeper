@@ -25,6 +25,7 @@ Each significant technical choice is recorded here as a short ADR, so the reason
 | [0019](0019-server-checks-on-ci-runners.md) | Server checks on GitHub's runners | Proposed |
 | [0020](0020-sites-and-the-edge-routing-table.md) | Sites, their domains and the edge's routing table | Proposed |
 | [0021](0021-php-sites.md) | PHP sites: Apache, and PHP-FPM per account | Proposed |
+| [0022](0022-agent-requests.md) | Agent requests: the control plane asks, the agent answers | Proposed |
 
 ## Process
 
