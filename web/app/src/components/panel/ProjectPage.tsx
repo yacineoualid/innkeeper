@@ -9,6 +9,7 @@ import { formatTime } from "../../lib/format.ts";
 import { describeState, formatCpu, refreshInterval, stateDetail } from "../../lib/hosting.ts";
 import { formatBytes } from "../../lib/nodes.ts";
 import { can, Permission, useCurrentUser } from "../../lib/session.ts";
+import { Databases } from "./Databases.tsx";
 import { Sites } from "./Sites.tsx";
 
 /** A project: its sites and apps, and what it runs on. */
@@ -50,6 +51,8 @@ export function ProjectPage({ id }: { id: string }) {
       </div>
 
       <Sites projectId={project.id} canManage={canManage} />
+
+      <Databases projectId={project.id} projectName={project.name} canManage={canManage} />
 
       <Card title="Resources">
         <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[max-content_1fr]">
