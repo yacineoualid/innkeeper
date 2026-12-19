@@ -31,6 +31,13 @@ export const engineLabels: Record<DatabaseEngine, string> = {
   [DatabaseEngine.POSTGRESQL]: "PostgreSQL",
 };
 
+/** The tool that opens an engine's databases in the browser. */
+export const databaseToolLabels: Record<DatabaseEngine, string> = {
+  [DatabaseEngine.UNSPECIFIED]: "the tool",
+  [DatabaseEngine.MARIADB]: "phpMyAdmin",
+  [DatabaseEngine.POSTGRESQL]: "Adminer",
+};
+
 export const presetLabels: Record<DatabasePreset, string> = {
   [DatabasePreset.UNSPECIFIED]: "No access",
   [DatabasePreset.ALL]: "All",

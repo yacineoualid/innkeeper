@@ -22,12 +22,13 @@ import {
   SegmentedControl,
   SelectField,
 } from "@innkeeper/ui";
-import { Check, Copy, DatabaseIcon, Plus } from "lucide-react";
+import { Check, Copy, DatabaseIcon, ExternalLink, Plus } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import {
   checkDatabaseName,
   connectionUrl,
   databaseRefreshInterval,
+  databaseToolLabels,
   describeDatabaseState,
   engineLabels,
   grantsLabel,
@@ -115,6 +116,14 @@ export function Databases({
               />
             ))}
           </ul>
+        )}
+        {canManage && databases.length > 0 && (
+          <DatabaseTools
+            projectId={projectId}
+            engines={[DatabaseEngine.MARIADB, DatabaseEngine.POSTGRESQL].filter((e) =>
+              databases.some((d) => d.engine === e),
+            )}
+          />
         )}
         {users.length > 0 && (
           <div className="flex flex-col gap-2">
@@ -217,6 +226,76 @@ function CopyField({ label, value }: { label: string; value: string }) {
         {copied ? <Check aria-hidden size={14} /> : <Copy aria-hidden size={14} />}
         {copied ? "Copied" : "Copy"}
       </Button>
+    </div>
+  );
+}
+
+/**
+ * Buttons that open phpMyAdmin or Adminer, signed in to the project's
+ * databases of an engine (ADR-0023). The tab opens on the click, before the
+ * request, so browsers do not block it; the ticket goes after the URL's #,
+ * which browsers do not send to the server.
+ */
+function DatabaseTools({ projectId, engines }: { projectId: string; engines: DatabaseEngine[] }) {
+  const transport = useTransport();
+  const [busy, setBusy] = useState<DatabaseEngine>();
+  const [error, setError] = useState<string>();
+  // Where the tool waits when the browser blocked the new tab.
+  const [blocked, setBlocked] = useState<{ engine: DatabaseEngine; href: string }>();
+
+  async function open(engine: DatabaseEngine) {
+    setError(undefined);
+    setBlocked(undefined);
+    const tab = window.open("", "_blank");
+    // The tool's pages get no handle on the panel.
+    if (tab) tab.opener = null;
+    setBusy(engine);
+    try {
+      const res = await createClient(DatabaseService, transport).openDatabaseTool({
+        projectId,
+        engine,
+      });
+      const href = `${res.url}#${res.ticket}`;
+      if (tab) tab.location.href = href;
+      else setBlocked({ engine, href });
+    } catch (e) {
+      tab?.close();
+      setError(errorMessage(e));
+    } finally {
+      setBusy(undefined);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap gap-2">
+        {engines.map((engine) => (
+          <Button key={engine} busy={busy === engine} onClick={() => void open(engine)}>
+            <ExternalLink aria-hidden size={14} />
+            Open {databaseToolLabels[engine]}
+          </Button>
+        ))}
+      </div>
+      <p className="text-xs text-fg-muted">
+        Each opens in a new tab, signed in as a temporary user with access to the project's
+        databases of its engine. The user stops working after an hour.
+      </p>
+      {blocked && (
+        <Notice tone="info">
+          Your browser blocked the new tab.{" "}
+          <a
+            href={blocked.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-medium text-primary-fg underline underline-offset-2"
+            onClick={() => setBlocked(undefined)}
+          >
+            Open {databaseToolLabels[blocked.engine]}
+          </a>{" "}
+          within a minute, or try again.
+        </Notice>
+      )}
+      {error && <Notice tone="danger">{error}</Notice>}
     </div>
   );
 }

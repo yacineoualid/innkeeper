@@ -17,6 +17,8 @@ import {
   DatabaseState,
   DatabaseUserSchema,
   ListDatabasesResponseSchema,
+  type OpenDatabaseToolRequest,
+  OpenDatabaseToolResponseSchema,
   ReadDatabaseSizesResponseSchema,
   RemoveDatabaseResponseSchema,
   RemoveDatabaseUserResponseSchema,
@@ -118,6 +120,16 @@ function api(calls: Record<string, (req: unknown) => void>, databases = [shop, a
       resetDatabasePassword: (req) => {
         calls.reset?.(req);
         return create(ResetDatabasePasswordResponseSchema, { user: shopUser, password });
+      },
+      openDatabaseTool: (req: OpenDatabaseToolRequest) => {
+        calls.openTool?.(req);
+        if (req.engine === DatabaseEngine.POSTGRESQL) {
+          throw new ConnectError("the project's server did not answer", Code.FailedPrecondition);
+        }
+        return create(OpenDatabaseToolResponseSchema, {
+          url: "https://db.203-0-113-10.sslip.io/phpmyadmin/signon.php",
+          ticket: "T".repeat(43),
+        });
       },
       removeDatabaseUser: (req) => {
         calls.removeUser?.(req);
@@ -293,5 +305,57 @@ describe("Databases", () => {
     await waitFor(() =>
       expect(removeDatabase).toHaveBeenCalledWith(expect.objectContaining({ id: "d1" })),
     );
+  });
+
+  it("opens a tool in a new tab, with the ticket after the #", async () => {
+    const openTool = vi.fn();
+    const tab = { opener: {} as unknown, location: { href: "" }, close: vi.fn() };
+    const open = vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);
+    try {
+      show({ openTool });
+      fireEvent.click(await screen.findByRole("button", { name: "Open phpMyAdmin" }));
+      // The tab opens on the click, before the answer, cut off from the panel.
+      expect(open).toHaveBeenCalledWith("", "_blank");
+      expect(tab.opener).toBeNull();
+      await waitFor(() =>
+        expect(tab.location.href).toBe(
+          `https://db.203-0-113-10.sslip.io/phpmyadmin/signon.php#${"T".repeat(43)}`,
+        ),
+      );
+      expect(openTool).toHaveBeenCalledWith(
+        expect.objectContaining({ projectId: "a1", engine: DatabaseEngine.MARIADB }),
+      );
+      await expectAccessible();
+      // A failure closes the tab and says why.
+      fireEvent.click(screen.getByRole("button", { name: "Open Adminer" }));
+      expect(await screen.findByText("The project's server did not answer.")).toBeInTheDocument();
+      expect(tab.close).toHaveBeenCalled();
+    } finally {
+      open.mockRestore();
+    }
+  });
+
+  it("offers a link when the browser blocks the tab", async () => {
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    try {
+      show({});
+      fireEvent.click(await screen.findByRole("button", { name: "Open phpMyAdmin" }));
+      const link = await screen.findByRole("link", { name: "Open phpMyAdmin" });
+      expect(link).toHaveAttribute(
+        "href",
+        `https://db.203-0-113-10.sslip.io/phpmyadmin/signon.php#${"T".repeat(43)}`,
+      );
+      expect(link).toHaveAttribute("rel", "noopener noreferrer");
+      expect(screen.getByText(/blocked the new tab/)).toBeInTheDocument();
+      await expectAccessible();
+    } finally {
+      open.mockRestore();
+    }
+  });
+
+  it("offers each engine's tool only to managers, and only with a database", async () => {
+    show({}, false);
+    await screen.findByRole("list", { name: "Databases" });
+    expect(screen.queryByRole("button", { name: /^Open / })).not.toBeInTheDocument();
   });
 });
