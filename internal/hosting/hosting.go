@@ -63,6 +63,10 @@ type Service struct {
 	events Publisher
 	cfg    Config
 	log    *slog.Logger
+	// terms are the terminals open through this process (ADR-0024), and
+	// tunnels how they reach the servers.
+	terms   *terminalSessions
+	tunnels tunnelOpener
 }
 
 // New returns the service. It tells nodeSvc to delete an account once its
@@ -75,7 +79,7 @@ func New(st *store.Store, nodeSvc *nodes.Service, events Publisher, cfg Config, 
 	if cfg.Resolver == nil {
 		cfg.Resolver = net.DefaultResolver
 	}
-	s := &Service{store: st, nodes: nodeSvc, events: events, cfg: cfg, log: log}
+	s := &Service{store: st, nodes: nodeSvc, events: events, cfg: cfg, log: log, terms: newTerminalSessions(), tunnels: nodeTunnels(nodeSvc)}
 	nodeSvc.OnDeleted(nodes.KindAccount, s.accountDeleted)
 	nodeSvc.OnDeleted(database.Kind, s.databaseDeleted)
 	nodeSvc.OnDeleted(database.UserKind, s.databaseUserDeleted)
@@ -90,6 +94,7 @@ func (s *Service) Register(server *connect.Server) {
 	hostingv1connect.RegisterSiteServiceHandler(server, siteHandler{s})
 	hostingv1connect.RegisterDatabaseServiceHandler(server, databaseHandler{s})
 	hostingv1connect.RegisterSshKeyServiceHandler(server, sshKeyHandler{s})
+	hostingv1connect.RegisterTerminalServiceHandler(server, terminalHandler{s})
 }
 
 // Subscribers returns the job that places changed accounts on their
