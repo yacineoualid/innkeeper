@@ -306,6 +306,12 @@ func (f *fakeUsers) AddGroup(_ context.Context, g Group) error {
 	return nil
 }
 
+func (f *fakeUsers) AddSystemGroup(_ context.Context, name string) error {
+	f.calls = append(f.calls, "groupadd --system "+name)
+	f.groups[name] = Group{Name: name, GID: 990}
+	return nil
+}
+
 func (f *fakeUsers) AddUser(_ context.Context, u User) error {
 	f.calls = append(f.calls, "useradd "+u.Name)
 	f.users[u.Name] = u
@@ -407,8 +413,43 @@ func testAccounts(t *testing.T) (*accounts, *fakeUsers, *fakeSystemd, map[string
 			uid, ok := owners[p]
 			return uid, ok
 		},
+		ssh: &sshAccess{root: root, sshd: newFakeSSHD()},
 	}
 	return a, users, sd, owners
+}
+
+// fakeSSHD stands for OpenSSH's server: installed, its settings passing,
+// and the drop-in's settings in effect for every account.
+type fakeSSHD struct {
+	installed bool
+	testErr   error
+	eff       map[string][]string
+	tests     int
+	reloads   int
+}
+
+func newFakeSSHD() *fakeSSHD {
+	eff := map[string][]string{}
+	for k, v := range sshdSettings {
+		eff[k] = strings.Fields(v)
+	}
+	return &fakeSSHD{installed: true, eff: eff}
+}
+
+func (f *fakeSSHD) Installed() bool { return f.installed }
+
+func (f *fakeSSHD) Test(context.Context) error {
+	f.tests++
+	return f.testErr
+}
+
+func (f *fakeSSHD) Effective(context.Context, string) (map[string][]string, error) {
+	return f.eff, nil
+}
+
+func (f *fakeSSHD) Reload(context.Context) error {
+	f.reloads++
+	return nil
 }
 
 func TestAccountsApply(t *testing.T) {
@@ -420,10 +461,12 @@ func TestAccountsApply(t *testing.T) {
 	if r := a.Apply(bg, obj); r.State != agentv1.ObjectState_OBJECT_STATE_READY {
 		t.Fatalf("Apply = %+v", r)
 	}
-	if calls := users.take(); !slices.Equal(calls, []string{"groupadd shop", "useradd shop"}) {
+	if calls := users.take(); !slices.Equal(calls, []string{"groupadd --system innkeeper-accounts", "groupadd shop", "useradd shop"}) {
 		t.Errorf("calls %v", calls)
 	}
-	want := User{Name: "shop", UID: 100000, GID: 100000, Home: "/home/shop", Shell: "/usr/sbin/nologin"}
+	// The cage is its login shell, and it is in the accounts' group that
+	// the sshd drop-in matches (ADR-0024).
+	want := User{Name: "shop", UID: 100000, GID: 100000, Home: "/home/shop", Shell: "/usr/libexec/innkeeper/ik-cage", Groups: "innkeeper-accounts"}
 	if users.users["shop"] != want || users.groups["shop"] != (Group{Name: "shop", GID: 100000}) {
 		t.Errorf("user %+v, group %+v", users.users["shop"], users.groups["shop"])
 	}

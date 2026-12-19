@@ -24,6 +24,9 @@ type User struct {
 	GID   uint32
 	Home  string
 	Shell string
+	// Groups are its supplementary groups, as /etc/group lists them:
+	// sorted, joined by commas.
+	Groups string
 }
 
 // Group is a Linux group, as /etc/group lists it.
@@ -41,9 +44,12 @@ type Users interface {
 	GroupByName(name string) (*Group, error)
 	GroupByID(gid uint32) (*Group, error)
 	AddGroup(ctx context.Context, g Group) error
+	// AddSystemGroup creates a group with a GID from the system range.
+	AddSystemGroup(ctx context.Context, name string) error
 	// AddUser creates the user and its home directory.
 	AddUser(ctx context.Context, u User) error
-	// ModifyUser sets the user's group, home and shell.
+	// ModifyUser sets the user's group, home, shell and supplementary
+	// groups.
 	ModifyUser(ctx context.Context, u User) error
 	// DeleteUser deletes the user, and its home directory with removeHome.
 	DeleteUser(ctx context.Context, name string, removeHome bool) error
@@ -84,6 +90,8 @@ type accounts struct {
 	// as only root can give files away.
 	chown   func(path string, uid, gid int) error
 	ownerOf func(path string, fi fs.FileInfo) (uint32, bool)
+	// ssh sets up the accounts' SSH logins (ADR-0024).
+	ssh *sshAccess
 }
 
 // newAccounts returns the reconciler for a real server.
@@ -96,6 +104,7 @@ func newAccounts() *accounts {
 		isRoot:    func() bool { return os.Geteuid() == 0 },
 		chown:     os.Lchown,
 		ownerOf:   fileOwner,
+		ssh:       &sshAccess{root: "/", sshd: openSSH{root: "/"}},
 	}
 }
 
@@ -136,7 +145,12 @@ func (a *accounts) Apply(ctx context.Context, obj *agentv1.DesiredObject) Result
 		return failed("NotRoot", "the agent must run as root to manage Linux users")
 	}
 	name, id := spec.GetName(), spec.GetUid()
-	want := User{Name: name, UID: id, GID: id, Home: account.Home(name), Shell: account.Shell}
+	// The cage is the login shell, and the accounts' group is what the
+	// sshd drop-in matches (ADR-0024).
+	want := User{Name: name, UID: id, GID: id, Home: account.Home(name), Shell: account.Shell, Groups: account.Group}
+	if err := a.ensureAccountsGroup(ctx); err != nil {
+		return failed("SystemError", err.Error())
+	}
 
 	// The group, then the user, each with the account's ID. Never take
 	// over a user or group that has the name or the ID already.
@@ -182,6 +196,17 @@ func (a *accounts) Apply(ctx context.Context, obj *agentv1.DesiredObject) Result
 		return failed("SystemError", err.Error())
 	}
 
+	// SSH (ADR-0024): no systemd user manager, which would run outside the
+	// cage; the account's keys in root's file; sshd's drop-in.
+	masked, err := maskUserManager(a.root, id)
+	if err != nil {
+		return failed("SystemError", err.Error())
+	}
+	if err := a.ssh.writeKeys(name, spec.GetSshKeys()); err != nil {
+		return failed("SshKeys", err.Error())
+	}
+	sshProblem := a.sshState(ctx, name, len(spec.GetSshKeys()) > 0)
+
 	// The limits. The drop-in is written even without systemd, which reads
 	// it when it starts.
 	path := a.dropIn(id)
@@ -192,14 +217,52 @@ func (a *accounts) Apply(ctx context.Context, obj *agentv1.DesiredObject) Result
 	if !a.systemd.Running() {
 		return degraded("NoSystemd", "the Linux user is ready, but its limits are not applied: systemd is not running on this server")
 	}
-	if changed {
+	if changed || masked {
 		if err := a.systemd.Reload(ctx); err != nil {
-			// Without the file, the retry writes it again and reloads.
+			// Without the files, the retry writes them again and reloads.
 			_, _ = removeDropIn(path)
+			_, _ = unmaskUserManager(a.root, id)
 			return failed("SystemdReload", err.Error())
 		}
 	}
+	if sshProblem != nil {
+		return *sshProblem
+	}
 	return ready()
+}
+
+// ensureAccountsGroup makes the group that every account is in, if the
+// agent's package has not.
+func (a *accounts) ensureAccountsGroup(ctx context.Context) error {
+	g, err := a.users.GroupByName(account.Group)
+	if err != nil || g != nil {
+		return err
+	}
+	return a.users.AddSystemGroup(ctx, account.Group)
+}
+
+// sshState sets up sshd for accounts and checks that its settings apply to
+// this one. A server without OpenSSH's server is a problem only for an
+// account with keys. Settings that override Innkeeper's are one for every
+// account: a key planted in a home could then sign in.
+func (a *accounts) sshState(ctx context.Context, name string, hasKeys bool) *Result {
+	err := a.ssh.ensure(ctx)
+	switch {
+	case errors.Is(err, errNoSSHD):
+		if hasKeys {
+			r := degraded("SshNotAvailable", err.Error())
+			return &r
+		}
+		return nil
+	case err != nil:
+		r := degraded("SshNotConfigured", err.Error())
+		return &r
+	}
+	if err := a.ssh.check(ctx, name); err != nil {
+		r := degraded("SshOverridden", err.Error())
+		return &r
+	}
+	return nil
 }
 
 func (a *accounts) Delete(ctx context.Context, obj *agentv1.DesiredObject) Result {
@@ -233,13 +296,21 @@ func (a *accounts) Delete(ctx context.Context, obj *agentv1.DesiredObject) Resul
 		}
 	}
 
-	// Then the limits, so nothing is left that names the user.
+	// Then its keys, the mask of its user manager and the limits, so
+	// nothing is left that names the user.
+	if err := a.ssh.removeKeys(name); err != nil {
+		return failed("SystemError", err.Error())
+	}
+	unmasked, err := unmaskUserManager(a.root, id)
+	if err != nil {
+		return failed("SystemError", err.Error())
+	}
 	dir := filepath.Dir(a.dropIn(id))
 	removed, err := removeDropIn(a.dropIn(id))
 	if err != nil {
 		return failed("SystemError", err.Error())
 	}
-	if removed && a.systemd.Running() {
+	if (removed || unmasked) && a.systemd.Running() {
 		if err := a.systemd.Reload(ctx); err != nil {
 			return failed("SystemdReload", err.Error())
 		}
