@@ -1,0 +1,225 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package webstack
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/yacineoualid/innkeeper/internal/hosting/site"
+)
+
+func phpSite(acct string, uid uint32, name, version string, hosts ...string) Site {
+	return Site{
+		Account: acct, UID: uid, Name: name, Root: "/home/" + acct + "/sites/" + name + "/public",
+		Hosts: hosts, PHP: version, Settings: site.DefaultPHPSettings, MaxChildren: 8,
+	}
+}
+
+func TestSyncUbuntu(t *testing.T) {
+	s, run, root := newStack(t, noble)
+	touch(t, root, "usr/sbin/apache2")
+	sites := []Site{
+		phpSite("alice", 100000, "blog", "8.4", "example.com", "blog-alice.203-0-113-10.sslip.io"),
+		phpSite("alice", 100000, "shop", "8.4", "shop.example"),
+		phpSite("bob", 100001, "app", "8.3"),
+	}
+	if err := s.Sync(context.Background(), sites); err != nil {
+		t.Fatal(err)
+	}
+	// One pool per account and version.
+	for _, f := range []string{
+		"etc/innkeeper/php/alice-84.conf", "etc/innkeeper/php/bob-83.conf",
+		"etc/systemd/system/innkeeper-php-alice-84.socket", "etc/systemd/system/innkeeper-php-alice-84.service",
+		"etc/apache2/innkeeper/sites/alice-blog.conf", "etc/apache2/innkeeper/sites/alice-shop.conf",
+		"etc/apache2/innkeeper/sites/bob-app.conf",
+	} {
+		if _, err := os.Stat(filepath.Join(root, f)); err != nil {
+			t.Errorf("%s: %v", f, err)
+		}
+	}
+	svc := read(t, root, "etc/systemd/system/innkeeper-php-alice-84.service")
+	for _, want := range []string{
+		"User=alice\n", "Slice=user-100000.slice\n", "Environment=FPM_SOCKETS=/run/innkeeper/php/alice-84.sock=3\n",
+		"ExecStart=/usr/sbin/php-fpm8.4 --nodaemonize --fpm-config /etc/innkeeper/php/alice-84.conf\n",
+		"ProtectHome=tmpfs\nBindPaths=/home/alice\n", "SystemCallFilter=~mknod mknodat\nSystemCallErrorNumber=EPERM\n",
+	} {
+		if !strings.Contains(svc, want) {
+			t.Errorf("the service lacks %q", want)
+		}
+	}
+	if strings.Contains(svc, "SELinuxContext") {
+		t.Error("a SELinux context on Ubuntu")
+	}
+	if sock := read(t, root, "etc/systemd/system/innkeeper-php-alice-84.socket"); !strings.Contains(sock, "SocketGroup=www-data\nSocketMode=0660\n") {
+		t.Errorf("socket: %s", sock)
+	}
+	if conf := read(t, root, "etc/innkeeper/php/alice-84.conf"); !strings.Contains(conf, "listen = /run/innkeeper/php/alice-84.sock\n") ||
+		!strings.Contains(conf, "php_admin_value[session.save_path] = /home/alice/.php/sessions\n") {
+		t.Errorf("pool: %s", conf)
+	}
+	vhost := read(t, root, "etc/apache2/innkeeper/sites/alice-blog.conf")
+	for _, want := range []string{
+		"ServerName example.com\n", "ServerAlias blog-alice.203-0-113-10.sslip.io\n",
+		"DocumentRoot /home/alice/sites/blog/public\n",
+		`SetHandler "proxy:unix:/run/innkeeper/php/alice-84.sock|fcgi://php-alice-84/"`,
+		`ProxyFCGISetEnvIf "true" SCRIPT_FILENAME "%{DOCUMENT_ROOT}%{reqenv:SCRIPT_NAME}"`,
+		`ProxyFCGISetEnvIf "true" PHP_VALUE "memory_limit=256M\nupload_max_filesize=64M\npost_max_size=64M\nmax_execution_time=60\ndisplay_errors=Off"`,
+		"AllowOverride AuthConfig Indexes Limit Options Nonfatal=All\n",
+	} {
+		if !strings.Contains(vhost, want) {
+			t.Errorf("the virtual host lacks %q", want)
+		}
+	}
+	// .htaccess files may not set FastCGI parameters (ADR-0021).
+	list := vhost[strings.Index(vhost, "AllowOverrideList"):]
+	list = list[:strings.Index(list, "\n")]
+	if strings.Contains(list, "ProxyFCGI") || !strings.Contains(list, " RewriteRule ") {
+		t.Errorf("AllowOverrideList: %s", list)
+	}
+	for _, want := range []string{
+		"systemctl daemon-reload",
+		"systemctl enable --now innkeeper-php-alice-84.socket innkeeper-php-bob-83.socket",
+		"systemctl try-restart innkeeper-php-alice-84.service innkeeper-php-bob-83.service",
+		"apache2ctl -t", "systemctl reload apache2.service",
+	} {
+		if run.index(want) < 0 {
+			t.Errorf("no %q in %q", want, run.cmds)
+		}
+	}
+
+	// The same sites again: nothing to do. (The sockets' wants links are
+	// systemd's; make them as enable would.)
+	touch(t, root, "etc/systemd/system/sockets.target.wants/innkeeper-php-alice-84.socket",
+		"etc/systemd/system/sockets.target.wants/innkeeper-php-bob-83.socket")
+	n := len(run.cmds)
+	if err := s.Sync(context.Background(), sites); err != nil || len(run.cmds) != n {
+		t.Errorf("again: %v, %q", err, run.cmds[n:])
+	}
+
+	// Alice's sites go: her pool stops and its files go; bob's stays.
+	n = len(run.cmds)
+	if err := s.Sync(context.Background(), sites[2:]); err != nil {
+		t.Fatal(err)
+	}
+	more := run.cmds[n:]
+	if !slices.Contains(more, "systemctl disable --now innkeeper-php-alice-84.socket innkeeper-php-alice-84.service") ||
+		!slices.Contains(more, "systemctl reload apache2.service") {
+		t.Errorf("removal: %q", more)
+	}
+	for _, f := range []string{"etc/innkeeper/php/alice-84.conf", "etc/systemd/system/innkeeper-php-alice-84.service", "etc/apache2/innkeeper/sites/alice-blog.conf"} {
+		if _, err := os.Stat(filepath.Join(root, f)); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("%s is still there: %v", f, err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(root, "etc/innkeeper/php/bob-83.conf")); err != nil {
+		t.Error("bob's pool went too")
+	}
+
+	// A configuration Apache refuses is not loaded, and is undone: a new
+	// virtual host goes, a changed one gets its old content back.
+	run.fail["apache2ctl -t"] = errors.New("Syntax error on line 3")
+	before := read(t, root, "etc/apache2/innkeeper/sites/bob-app.conf")
+	changed := sites[2]
+	changed.Hosts = []string{"app.example"}
+	n = len(run.cmds)
+	if err := s.Sync(context.Background(), []Site{sites[0], changed}); err == nil || !strings.Contains(err.Error(), "Syntax error") {
+		t.Errorf("a failed check: %v", err)
+	}
+	if got := read(t, root, "etc/apache2/innkeeper/sites/bob-app.conf"); got != before {
+		t.Errorf("bob's virtual host was not restored: %s", got)
+	}
+	if _, err := os.Stat(filepath.Join(root, "etc/apache2/innkeeper/sites/alice-blog.conf")); !errors.Is(err, os.ErrNotExist) {
+		t.Error("the new virtual host was left")
+	}
+	if slices.Contains(run.cmds[n:], "systemctl reload apache2.service") {
+		t.Error("Apache was reloaded with the refused configuration")
+	}
+}
+
+func TestSyncWithoutApache(t *testing.T) {
+	s, run, _ := newStack(t, noble)
+	if err := s.Sync(context.Background(), nil); err != nil || len(run.cmds) != 0 {
+		t.Errorf("no Apache, no sites: %v, %q", err, run.cmds)
+	}
+	if err := s.Sync(context.Background(), []Site{phpSite("alice", 100000, "blog", "8.4")}); err == nil {
+		t.Error("a site without Apache")
+	}
+}
+
+func TestSyncRHELSELinux(t *testing.T) {
+	s, run, root := newStack(t, OS{ID: "almalinux", IDLike: []string{"rhel"}, VersionID: "9.5"})
+	touch(t, root, "usr/sbin/httpd", "sys/fs/selinux/enforce")
+	run.fail["semanage fcontext -a -t httpd_var_run_t"] = errors.New("ValueError: File context for /run/innkeeper/php(/.*)? already defined")
+	if err := s.Sync(context.Background(), []Site{phpSite("alice", 100000, "blog", "8.4", "example.com")}); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"semodule -i /etc/innkeeper/selinux/innkeeper-php.cil",
+		"semanage fcontext -m -t httpd_var_run_t /run/innkeeper/php(/.*)?",
+		"setsebool -P httpd_enable_homedirs on",
+		"semanage fcontext -a -t httpd_user_content_t /home/alice/sites/blog/public(/.*)?",
+		"restorecon -R /home/alice/sites/blog/public",
+		"apachectl -t", "systemctl reload httpd.service",
+	} {
+		if run.index(want) < 0 {
+			t.Errorf("no %q in %q", want, run.cmds)
+		}
+	}
+	if !strings.Contains(read(t, root, "etc/innkeeper/selinux/innkeeper-php.cil"), "(allow unconfined_service_t httpd_exec_t (file (entrypoint)))") {
+		t.Error("the policy module")
+	}
+	svc := read(t, root, "etc/systemd/system/innkeeper-php-alice-84.service")
+	if !strings.Contains(svc, "SELinuxContext=system_u:system_r:unconfined_service_t:s0\n") ||
+		!strings.Contains(svc, "ExecStart=/opt/remi/php84/root/usr/sbin/php-fpm ") {
+		t.Errorf("service: %s", svc)
+	}
+	if !strings.Contains(read(t, root, "etc/systemd/system/innkeeper-php-alice-84.socket"), "SocketGroup=apache\n") {
+		t.Error("the socket's group")
+	}
+	// Labels are set once per process.
+	n := len(run.cmds)
+	if err := s.Sync(context.Background(), []Site{phpSite("alice", 100000, "blog", "8.4", "example.com")}); err != nil || slices.ContainsFunc(run.cmds[n:], func(c string) bool { return strings.HasPrefix(c, "semanage") }) {
+		t.Errorf("again: %v, %q", err, run.cmds[n:])
+	}
+}
+
+func TestStopIdle(t *testing.T) {
+	s, run, root := newStack(t, noble)
+	touch(t, root, "etc/systemd/system/innkeeper-php-alice-84.service", "etc/systemd/system/innkeeper-php-bob-83.service",
+		"etc/systemd/system/innkeeper-php-carol-84.service", "etc/systemd/system/innkeeper-php-alice-84.socket")
+	tasks := map[string]int{"innkeeper-php-alice-84.service": 1, "innkeeper-php-bob-83.service": 3}
+	state := func(unit string) (bool, int, error) {
+		n, ok := tasks[unit]
+		return ok, n, nil
+	}
+	t0 := time.Date(2026, 12, 19, 10, 0, 0, 0, time.UTC)
+	for _, now := range []time.Time{t0, t0.Add(10 * time.Minute)} {
+		if err := s.StopIdle(context.Background(), now, state); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(run.cmds) != 0 {
+		t.Errorf("stopped before 15 minutes: %q", run.cmds)
+	}
+	if err := s.StopIdle(context.Background(), t0.Add(IdleAfter), state); err != nil {
+		t.Fatal(err)
+	}
+	// Alice's master only had itself for 15 minutes; bob's has workers;
+	// carol's does not run.
+	if !slices.Equal(run.cmds, []string{"systemctl stop innkeeper-php-alice-84.service"}) {
+		t.Errorf("commands: %q", run.cmds)
+	}
+	// A worker since: the clock starts again.
+	tasks["innkeeper-php-bob-83.service"] = 1
+	run.cmds = nil
+	if err := s.StopIdle(context.Background(), t0.Add(20*time.Minute), state); err != nil || len(run.cmds) != 0 {
+		t.Errorf("bob idle for 5 minutes: %v %q", err, run.cmds)
+	}
+}

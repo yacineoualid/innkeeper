@@ -95,6 +95,15 @@ func (ExecRunner) Run(ctx context.Context, env []string, name string, args ...st
 	return nil
 }
 
+// outputOf runs a command and returns its standard output.
+func outputOf(ctx context.Context, name string, args ...string) (string, error) {
+	out, err := exec.CommandContext(ctx, name, args...).Output() //nolint:gosec // fixed commands from this package
+	if err != nil {
+		return "", fmt.Errorf("%s %s: %w", name, strings.Join(args, " "), err)
+	}
+	return string(out), nil
+}
+
 // OS is what Stack needs to know of the distribution, from /etc/os-release.
 type OS struct {
 	ID        string
@@ -145,6 +154,8 @@ type Stack struct {
 	// ready holds the PHP versions this process has made sure of, so that
 	// each site's apply does not run the whole sequence again.
 	ready map[string]bool
+	// busy is when each pool's master last had a worker (StopIdle).
+	busy map[string]time.Time
 }
 
 // New returns the Stack for a real server.
@@ -313,7 +324,8 @@ func phpPackages(fam family, version string) (required, optional []string) {
 		return required, optional
 	}
 	scl := "php" + strings.ReplaceAll(version, ".", "") + "-php-"
-	for _, e := range []string{"fpm", "mysqlnd", "pgsql", "intl", "mbstring", "xml", "gd", "pecl-zip", "bcmath"} {
+	// process is posix and pcntl, which Debian builds into PHP itself.
+	for _, e := range []string{"fpm", "mysqlnd", "pgsql", "intl", "mbstring", "xml", "gd", "pecl-zip", "bcmath", "process"} {
 		required = append(required, scl+e)
 	}
 	for _, e := range []string{"opcache", "sodium", "json"} {

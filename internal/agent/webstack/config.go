@@ -4,6 +4,7 @@ package webstack
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 )
 
@@ -159,4 +160,160 @@ ExecStop=/usr/sbin/nft delete table inet ` + nftTable + `
 [Install]
 WantedBy=multi-user.target
 `
+}
+
+// htaccessDirectives are what .htaccess files may use besides the
+// AuthConfig, Indexes, Limit and Options classes: the FileInfo directives
+// of the loaded modules, but for ProxyFCGISetEnvIf and
+// ProxyFCGIBackendType. With those, one account's .htaccess could send
+// another account's pool a script and PHP settings of its own: shown in a
+// test on Apache 2.4.58, where neither <Proxy> rules nor <If> sections in
+// the virtual host stopped it, as a .htaccess <If> can always nest deeper.
+var htaccessDirectives = []string{
+	"AcceptPathInfo", "AddCharset", "AddDefaultCharset", "AddEncoding", "AddHandler", "AddInputFilter",
+	"AddLanguage", "AddOutputFilter", "AddOutputFilterByType", "AddType", "BrowserMatch", "BrowserMatchNoCase",
+	"CGIVar", "DefaultLanguage", "ErrorDocument", "FileETag", "ForceLanguagePriority", "ForceType", "Header",
+	"LanguagePriority", "ModMimeUsePathInfo", "MultiviewsMatch", "PassEnv", "Redirect", "RedirectMatch",
+	"RedirectPermanent", "RedirectTemp", "RemoveCharset", "RemoveEncoding", "RemoveHandler", "RemoveInputFilter",
+	"RemoveLanguage", "RemoveOutputFilter", "RemoveType", "RequestHeader", "RewriteBase", "RewriteCond",
+	"RewriteEngine", "RewriteOptions", "RewriteRule", "SetEnv", "SetEnvIf", "SetEnvIfExpr", "SetEnvIfNoCase",
+	"SetHandler", "SetInputFilter", "SetOutputFilter", "UnsetEnv",
+}
+
+// vhostConf is a PHP site's virtual host. Whatever its .htaccess files
+// do, PHP gets a script inside the site's own document root, and the
+// panel's settings: the <Location> section comes after them. A request
+// that a .htaccess sends to another account's pool therefore names a file
+// that pool cannot see, as each pool sees only its own home.
+func vhostConf(st Site) string {
+	name := st.Account + "-" + st.Name + ".site.innkeeper.invalid"
+	aliases := ""
+	if len(st.Hosts) > 0 {
+		name = st.Hosts[0]
+		if len(st.Hosts) > 1 {
+			aliases = "    ServerAlias " + strings.Join(st.Hosts[1:], " ") + "\n"
+		}
+	}
+	p := poolName(st.Account, st.PHP)
+	display := "Off"
+	if st.Settings.DisplayErrors {
+		display = "On"
+	}
+	phpValue := fmt.Sprintf(`memory_limit=%dM\nupload_max_filesize=%dM\npost_max_size=%dM\nmax_execution_time=%d\ndisplay_errors=%s`,
+		st.Settings.MemoryLimitMiB, st.Settings.UploadMaxMiB, st.Settings.UploadMaxMiB, st.Settings.MaxExecutionSeconds, display)
+	return header + "# " + st.Account + "'s site " + st.Name + ", PHP " + st.PHP + `
+<VirtualHost ` + ApacheAddr + `>
+    ServerName ` + name + `
+` + aliases + `    DocumentRoot ` + st.Root + `
+    <Directory ` + st.Root + `>
+        Options SymLinksIfOwnerMatch
+        AllowOverride AuthConfig Indexes Limit Options Nonfatal=All
+        AllowOverrideList ` + strings.Join(htaccessDirectives, " ") + `
+        Require all granted
+        DirectoryIndex index.php index.html
+    </Directory>
+    <FilesMatch "\.php$">
+        SetHandler "proxy:unix:` + SocketPath(st.Account, st.PHP) + `|fcgi://php-` + p + `/"
+    </FilesMatch>
+    <Location "/">
+        ProxyFCGISetEnvIf "true" !PHP_ADMIN_VALUE
+        ProxyFCGISetEnvIf "true" SCRIPT_FILENAME "%{DOCUMENT_ROOT}%{reqenv:SCRIPT_NAME}"
+        ProxyFCGISetEnvIf "true" PHP_VALUE "` + phpValue + `"
+        ProxyFCGISetEnvIf "true" HTTPS "on"
+        ProxyFCGISetEnvIf "true" REQUEST_SCHEME "https"
+        ProxyFCGISetEnvIf "true" SERVER_PORT "443"
+    </Location>
+</VirtualHost>
+`
+}
+
+// poolConf is the configuration of an account's PHP-FPM master for a
+// version. It runs as the account; systemd hands it its socket, which
+// FPM_SOCKETS names (serviceUnit).
+func poolConf(p pool) string {
+	name := poolName(p.account, p.version)
+	return fmt.Sprintf(`; Written by innkeeper-agent (ADR-0021): %[1]s's PHP %[2]s.
+[global]
+error_log = syslog
+syslog.ident = %[3]s%[4]s
+daemonize = no
+
+[%[1]s]
+listen = %[5]s
+pm = ondemand
+pm.max_children = %[6]d
+pm.process_idle_timeout = 10s
+pm.max_requests = 500
+clear_env = yes
+security.limit_extensions = .php
+php_admin_value[session.save_path] = /home/%[1]s/.php/sessions
+php_admin_flag[expose_php] = off
+`, p.account, p.version, unitPrefix, name, SocketPath(p.account, p.version), p.maxChildren)
+}
+
+// socketUnit is the pool's socket: open whether or not the master runs,
+// so the first request starts it; Apache's group may connect.
+func socketUnit(p pool, apacheGroup string) string {
+	return `# Written by innkeeper-agent (ADR-0021).
+[Unit]
+Description=Innkeeper: PHP ` + p.version + ` for ` + p.account + `
+
+[Socket]
+ListenStream=` + SocketPath(p.account, p.version) + `
+SocketUser=root
+SocketGroup=` + apacheGroup + `
+SocketMode=0660
+DirectoryMode=0755
+
+[Install]
+WantedBy=sockets.target
+`
+}
+
+// serviceUnit runs the account's PHP-FPM master in its slice and sandbox
+// (ADR-0005): its own home only, a private /tmp, no other process, no
+// FIFOs (ADR-0017), and on AlmaLinux in unconfined_service_t.
+func serviceUnit(p pool, fam family, selinux bool) string {
+	name := poolName(p.account, p.version)
+	uid := strconv.FormatUint(uint64(p.uid), 10)
+	ctx := ""
+	if selinux {
+		ctx = "SELinuxContext=system_u:system_r:unconfined_service_t:s0\n"
+	}
+	return `# Written by innkeeper-agent (ADR-0005, ADR-0021).
+[Unit]
+Description=Innkeeper: PHP ` + p.version + ` for ` + p.account + `
+Requires=` + unitPrefix + name + `.socket
+After=` + unitPrefix + name + `.socket
+
+[Service]
+Type=notify
+User=` + p.account + `
+Group=` + p.account + `
+Slice=user-` + uid + `.slice
+Environment=FPM_SOCKETS=` + SocketPath(p.account, p.version) + `=3
+ExecStart=` + fpmBinary(fam, p.version) + ` --nodaemonize --fpm-config ` + poolConfDir + `/` + name + `.conf
+ExecReload=/bin/kill -USR2 $MAINPID
+KillMode=mixed
+UMask=0022
+ProtectSystem=strict
+ProtectHome=tmpfs
+BindPaths=/home/` + p.account + `
+PrivateTmp=yes
+ProtectProc=invisible
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+SystemCallArchitectures=native
+SystemCallFilter=~mknod mknodat
+SystemCallErrorNumber=EPERM
+` + ctx
 }

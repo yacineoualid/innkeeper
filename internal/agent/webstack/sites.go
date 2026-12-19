@@ -1,0 +1,368 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package webstack
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/yacineoualid/innkeeper/internal/hosting/site"
+)
+
+// Site is a PHP site, as Apache and its account's PHP-FPM serve it
+// (ADR-0021).
+type Site struct {
+	Account string
+	UID     uint32
+	Name    string
+	// Root is the document root, such as /home/alice/sites/blog/public.
+	Root string
+	// Hosts are the names Apache answers for the site: its domains that
+	// serve it and its preview. Aliases that redirect stay at the edge.
+	Hosts    []string
+	PHP      string
+	Settings site.PHPSettings
+	// MaxChildren bounds the account's PHP workers for this version.
+	MaxChildren int
+}
+
+// pool is one PHP-FPM master: an account's PHP version.
+type pool struct {
+	account     string
+	uid         uint32
+	version     string
+	maxChildren int
+}
+
+// poolName names a pool's files and units, such as alice-84.
+func poolName(account, version string) string {
+	return account + "-" + strings.ReplaceAll(version, ".", "")
+}
+
+// Where pools live.
+const (
+	poolConfDir = "/etc/innkeeper/php"
+	poolSockDir = "/run/innkeeper/php"
+	unitDir     = "/etc/systemd/system"
+	unitPrefix  = "innkeeper-php-"
+	// IdleAfter is how long a master may run without a worker before the
+	// agent stops it; its socket stays, so the next request starts it.
+	IdleAfter = 15 * time.Minute
+)
+
+// SocketPath is the socket of an account's pool for a PHP version.
+func SocketPath(account, version string) string {
+	return poolSockDir + "/" + poolName(account, version) + ".sock"
+}
+
+// Sync makes Apache's virtual hosts and the accounts' PHP-FPM pools match
+// the server's PHP sites: it writes what is missing or changed, removes
+// what no site needs, and reloads Apache once if anything changed. Ensure
+// must have installed Apache and the sites' PHP versions.
+func (s *Stack) Sync(ctx context.Context, sites []Site) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	fam, err := familyOf(s.OS)
+	if err != nil {
+		return err
+	}
+	lay := layouts[fam]
+	if !s.exists(lay.binary) {
+		if len(sites) == 0 {
+			return nil // Apache was never installed; nothing to remove.
+		}
+		return errors.New("apache is not installed")
+	}
+	pools := map[string]pool{}
+	vhosts := map[string]string{}
+	for _, st := range sites {
+		if _, ok := site.FindPHPVersion(st.PHP); !ok {
+			return fmt.Errorf("PHP %q is not a version sites can use", st.PHP)
+		}
+		name := poolName(st.Account, st.PHP)
+		p := pools[name]
+		p.account, p.uid, p.version = st.Account, st.UID, st.PHP
+		p.maxChildren = max(p.maxChildren, st.MaxChildren)
+		pools[name] = p
+		vhosts[st.Account+"-"+st.Name+".conf"] = vhostConf(st)
+	}
+
+	var unitsChanged, apacheChanged bool
+	var restart, start []string
+	write := func(path, body string, changed *bool) (bool, error) {
+		c, err := s.write(path, []byte(body), 0o644)
+		*changed = *changed || c
+		return c, err
+	}
+	for name, p := range pools {
+		conf, err := write(poolConfDir+"/"+name+".conf", poolConf(p), &unitsChanged)
+		if err != nil {
+			return err
+		}
+		sock, err := write(unitDir+"/"+unitPrefix+name+".socket", socketUnit(p, lay.user), &unitsChanged)
+		if err != nil {
+			return err
+		}
+		svc, err := write(unitDir+"/"+unitPrefix+name+".service", serviceUnit(p, fam, s.selinux()), &unitsChanged)
+		if err != nil {
+			return err
+		}
+		if sock || !s.exists(unitDir+"/sockets.target.wants/"+unitPrefix+name+".socket") {
+			start = append(start, unitPrefix+name+".socket")
+		}
+		if conf || svc {
+			restart = append(restart, unitPrefix+name+".service")
+		}
+	}
+	// What the virtual hosts were before, so that a configuration Apache
+	// refuses is undone: left on disk, it would stop Apache at its next
+	// start, every site with it.
+	previous := map[string][]byte{}
+	for name, body := range vhosts {
+		path := lay.sitesDir + "/" + name
+		old, err := os.ReadFile(s.path(path)) //nolint:gosec // a path from this package
+		if err != nil {
+			old = nil
+		}
+		changed, err := write(path, body, &apacheChanged)
+		if err != nil {
+			return err
+		}
+		if changed {
+			previous[path] = old
+		}
+	}
+
+	// What no site needs any more goes, its pool stopped first.
+	gone, err := s.removeExtra(ctx, lay, pools, vhosts)
+	if err != nil {
+		return err
+	}
+	apacheChanged = apacheChanged || gone.vhosts
+	unitsChanged = unitsChanged || gone.units
+
+	if err := s.labelSites(ctx, sites); err != nil {
+		return err
+	}
+	if unitsChanged {
+		if err := s.Run.Run(ctx, nil, "systemctl", "daemon-reload"); err != nil {
+			return err
+		}
+	}
+	slices.Sort(start)
+	slices.Sort(restart)
+	if len(start) > 0 {
+		if err := s.Run.Run(ctx, nil, "systemctl", append([]string{"enable", "--now"}, start...)...); err != nil {
+			return err
+		}
+	}
+	if len(restart) > 0 {
+		// A running master takes its new configuration; a stopped one
+		// starts with it at its next request.
+		if err := s.Run.Run(ctx, nil, "systemctl", append([]string{"try-restart"}, restart...)...); err != nil {
+			return err
+		}
+	}
+	if apacheChanged {
+		if err := s.Run.Run(ctx, nil, lay.ctl, "-t"); err != nil {
+			for path, old := range previous {
+				if old == nil {
+					_ = os.Remove(s.path(path))
+				} else {
+					_, _ = s.write(path, old, 0o644)
+				}
+			}
+			return fmt.Errorf("the Apache configuration does not pass its check, so the sites' changes were undone: %w", err)
+		}
+		if err := s.Run.Run(ctx, nil, "systemctl", "reload", lay.service); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// removed says what removeExtra took away.
+type removed struct{ vhosts, units bool }
+
+// removeExtra removes the virtual hosts and pools that no site needs.
+func (s *Stack) removeExtra(ctx context.Context, lay layout, pools map[string]pool, vhosts map[string]string) (removed, error) {
+	var r removed
+	entries, err := os.ReadDir(s.path(lay.sitesDir))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return r, err
+	}
+	for _, e := range entries {
+		if _, ok := vhosts[e.Name()]; ok || !strings.HasSuffix(e.Name(), ".conf") {
+			continue
+		}
+		if err := os.Remove(s.path(lay.sitesDir + "/" + e.Name())); err != nil {
+			return r, err
+		}
+		r.vhosts = true
+	}
+	units, err := os.ReadDir(s.path(unitDir))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return r, err
+	}
+	for _, e := range units {
+		name, ok := strings.CutSuffix(strings.TrimPrefix(e.Name(), unitPrefix), ".socket")
+		if !ok || !strings.HasPrefix(e.Name(), unitPrefix) {
+			continue
+		}
+		if _, keep := pools[name]; keep {
+			continue
+		}
+		unit := unitPrefix + name
+		if err := s.Run.Run(ctx, nil, "systemctl", "disable", "--now", unit+".socket", unit+".service"); err != nil {
+			return r, err
+		}
+		for _, f := range []string{unitDir + "/" + unit + ".socket", unitDir + "/" + unit + ".service", poolConfDir + "/" + name + ".conf"} {
+			if err := os.Remove(s.path(f)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+				return r, err
+			}
+		}
+		r.units = true
+	}
+	return r, nil
+}
+
+// selinux reports whether SELinux is on, so that pools need their context
+// and sites their labels (ADR-0005, decisions 4 and 5).
+func (s *Stack) selinux() bool {
+	fam, _ := familyOf(s.OS)
+	return fam == rhel && s.exists("/sys/fs/selinux/enforce")
+}
+
+// selinuxModule lets systemd start the version's PHP-FPM in
+// unconfined_service_t, and Apache (httpd_t) connect to the pools'
+// sockets, which that domain owns.
+const selinuxModule = `; Written by innkeeper-agent (ADR-0005, ADR-0021).
+(allow unconfined_service_t httpd_exec_t (file (entrypoint)))
+(allow httpd_t unconfined_service_t (unix_stream_socket (connectto)))
+`
+
+// labelSites labels the PHP sites' document roots for Apache, on
+// AlmaLinux with SELinux on: httpd_user_content_t, with the
+// httpd_enable_homedirs boolean, so Apache reads the sites and nothing
+// else in homes. It also loads Innkeeper's policy module and labels the
+// pools' sockets.
+func (s *Stack) labelSites(ctx context.Context, sites []Site) error {
+	if !s.selinux() || len(sites) == 0 {
+		return nil
+	}
+	if !s.ready["selinux"] {
+		mod, err := s.write("/etc/innkeeper/selinux/innkeeper-php.cil", []byte(selinuxModule), 0o644)
+		if err != nil {
+			return err
+		}
+		if mod || !s.ready["selinux"] {
+			if err := s.Run.Run(ctx, nil, "semodule", "-i", "/etc/innkeeper/selinux/innkeeper-php.cil"); err != nil {
+				return err
+			}
+		}
+		if err := s.fcontext(ctx, "httpd_var_run_t", poolSockDir+"(/.*)?"); err != nil {
+			return err
+		}
+		if err := s.Run.Run(ctx, nil, "setsebool", "-P", "httpd_enable_homedirs", "on"); err != nil {
+			return err
+		}
+		if s.ready == nil {
+			s.ready = map[string]bool{}
+		}
+		s.ready["selinux"] = true
+	}
+	for _, st := range sites {
+		if s.ready["label "+st.Root] {
+			continue
+		}
+		if err := s.fcontext(ctx, "httpd_user_content_t", st.Root+"(/.*)?"); err != nil {
+			return err
+		}
+		if err := s.Run.Run(ctx, nil, "restorecon", "-R", st.Root); err != nil {
+			return err
+		}
+		s.ready["label "+st.Root] = true
+	}
+	return nil
+}
+
+// fcontext adds a file context rule, or changes the one that exists.
+func (s *Stack) fcontext(ctx context.Context, typ, spec string) error {
+	err := s.Run.Run(ctx, nil, "semanage", "fcontext", "-a", "-t", typ, spec)
+	if err != nil && strings.Contains(err.Error(), "already defined") {
+		err = s.Run.Run(ctx, nil, "semanage", "fcontext", "-m", "-t", typ, spec)
+	}
+	return err
+}
+
+// StopIdle stops the PHP-FPM masters that have run no worker for
+// IdleAfter. With pm = ondemand, an idle master is its only task.
+func (s *Stack) StopIdle(ctx context.Context, now time.Time, tasks func(unit string) (active bool, n int, err error)) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	units, err := os.ReadDir(s.path(unitDir))
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+		return err
+	}
+	if s.busy == nil {
+		s.busy = map[string]time.Time{}
+	}
+	var errs []error
+	for _, e := range units {
+		if !strings.HasPrefix(e.Name(), unitPrefix) || !strings.HasSuffix(e.Name(), ".service") {
+			continue
+		}
+		active, n, err := tasks(e.Name())
+		switch {
+		case err != nil:
+			errs = append(errs, err)
+		case !active:
+			delete(s.busy, e.Name())
+		case n > 1:
+			s.busy[e.Name()] = now
+		default:
+			last, seen := s.busy[e.Name()]
+			if !seen {
+				s.busy[e.Name()] = now
+			} else if now.Sub(last) >= IdleAfter {
+				if err := s.Run.Run(ctx, nil, "systemctl", "stop", e.Name()); err != nil {
+					errs = append(errs, err)
+				}
+				delete(s.busy, e.Name())
+			}
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// SystemdTasks reads a unit's state and task count from systemd.
+func SystemdTasks(ctx context.Context) func(unit string) (bool, int, error) {
+	return func(unit string) (bool, int, error) {
+		out, err := outputOf(ctx, "systemctl", "show", "-p", "ActiveState", "-p", "TasksCurrent", unit)
+		if err != nil {
+			return false, 0, err
+		}
+		var active bool
+		n := 0
+		for line := range strings.SplitSeq(out, "\n") {
+			k, v, _ := strings.Cut(strings.TrimSpace(line), "=")
+			switch k {
+			case "ActiveState":
+				active = v == "active"
+			case "TasksCurrent":
+				n, _ = strconv.Atoi(v)
+			}
+		}
+		return active, n, nil
+	}
+}
