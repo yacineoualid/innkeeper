@@ -35,6 +35,8 @@ const (
 	// AgentServiceRenewCertificateProcedure is the procedure name of the AgentService's
 	// RenewCertificate RPC.
 	AgentServiceRenewCertificateProcedure = "/innkeeper.agent.v1.AgentService/RenewCertificate"
+	// AgentServiceTunnelProcedure is the procedure name of the AgentService's Tunnel RPC.
+	AgentServiceTunnelProcedure = "/innkeeper.agent.v1.AgentService/Tunnel"
 )
 
 var (
@@ -125,6 +127,13 @@ var (
 			Procedure:  AgentServiceRenewCertificateProcedure,
 		}
 	})
+	agentServiceTunnelSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeBidi,
+			Schema:     v1.File_innkeeper_agent_v1_agent_proto.Services().ByName("AgentService").Methods().ByName("Tunnel"),
+			Procedure:  AgentServiceTunnelProcedure,
+		}
+	})
 )
 
 // AgentServiceClient is a client for the innkeeper.agent.v1.AgentService service.
@@ -136,6 +145,12 @@ type AgentServiceClient interface {
 	Connect(context.Context) (AgentServiceConnectClientStream, error)
 	// RenewCertificate signs a new certificate for the calling node.
 	RenewCertificate(context.Context, *v1.RenewCertificateRequest) (*v1.RenewCertificateResponse, error)
+	// Tunnel carries one terminal between the control plane and the agent,
+	// on a stream of its own with its own flow control (ADR-0022, decision
+	// 6). The agent opens it for a request that asks for one, such as
+	// OpenTerminal, and names the request in its first message; the control
+	// plane refuses a tunnel for any other.
+	Tunnel(context.Context) (AgentServiceTunnelClientStream, error)
 }
 
 // NewAgentServiceClient constructs a client for the innkeeper.agent.v1.AgentService service.
@@ -180,6 +195,42 @@ func (s AgentServiceConnectClientStream) Close() error {
 	return s.stream.Close()
 }
 
+// AgentServiceTunnelClientStream is the client stream for the AgentService's Tunnel RPC.
+type AgentServiceTunnelClientStream struct {
+	stream connect.ClientStream
+}
+
+// SendHeaders opens the stream and flushes the request headers without a message. The first Send or
+// Receive does this implicitly.
+func (s AgentServiceTunnelClientStream) SendHeaders() error {
+	return s.stream.SendHeaders()
+}
+
+// Send sends a request message to the server.
+func (s AgentServiceTunnelClientStream) Send(req *v1.TunnelRequest) error {
+	return s.stream.Send(req)
+}
+
+// CloseSend closes the request side of the stream.
+func (s AgentServiceTunnelClientStream) CloseSend() error {
+	return s.stream.CloseSend()
+}
+
+// Receive returns the next response message from the server.
+func (s AgentServiceTunnelClientStream) Receive() (*v1.TunnelResponse, error) {
+	var res v1.TunnelResponse
+	if err := s.stream.Receive(&res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+// Close releases the stream's resources. It is idempotent and is typically deferred to clean up a
+// stream abandoned before io.EOF.
+func (s AgentServiceTunnelClientStream) Close() error {
+	return s.stream.Close()
+}
+
 // AgentServiceHandler is an implementation of the innkeeper.agent.v1.AgentService service.
 type AgentServiceHandler interface {
 	// Connect is the agent's long-lived stream (ADR-0012, ADR-0013). The
@@ -189,6 +240,12 @@ type AgentServiceHandler interface {
 	Connect(context.Context, AgentServiceConnectServerStream) error
 	// RenewCertificate signs a new certificate for the calling node.
 	RenewCertificate(context.Context, *v1.RenewCertificateRequest) (*v1.RenewCertificateResponse, error)
+	// Tunnel carries one terminal between the control plane and the agent,
+	// on a stream of its own with its own flow control (ADR-0022, decision
+	// 6). The agent opens it for a request that asks for one, such as
+	// OpenTerminal, and names the request in its first message; the control
+	// plane refuses a tunnel for any other.
+	Tunnel(context.Context, AgentServiceTunnelServerStream) error
 }
 
 // RegisterAgentServiceHandler registers svc as the innkeeper.agent.v1.AgentService implementation
@@ -198,6 +255,7 @@ func RegisterAgentServiceHandler(server *connect.Server, svc AgentServiceHandler
 	server.Register(
 		connect.Method{Spec: agentServiceConnectSpec(), Handler: adapter.connect},
 		connect.Method{Spec: agentServiceRenewCertificateSpec(), Handler: adapter.renewCertificate},
+		connect.Method{Spec: agentServiceTunnelSpec(), Handler: adapter.tunnel},
 	)
 }
 
@@ -225,6 +283,30 @@ func (s AgentServiceConnectServerStream) Send(res *v1.ConnectResponse) error {
 	return s.stream.Send(res)
 }
 
+// AgentServiceTunnelServerStream is the server stream for the AgentService's Tunnel RPC.
+type AgentServiceTunnelServerStream struct {
+	stream connect.ServerStream
+}
+
+// Receive returns the next request message from the client.
+func (s AgentServiceTunnelServerStream) Receive() (*v1.TunnelRequest, error) {
+	var req v1.TunnelRequest
+	if err := s.stream.Receive(&req); err != nil {
+		return nil, err
+	}
+	return &req, nil
+}
+
+// SendHeaders flushes the response headers without a message. The first Send does this implicitly.
+func (s AgentServiceTunnelServerStream) SendHeaders() error {
+	return s.stream.SendHeaders()
+}
+
+// Send sends a response message to the client.
+func (s AgentServiceTunnelServerStream) Send(res *v1.TunnelResponse) error {
+	return s.stream.Send(res)
+}
+
 // UnimplementedAgentServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedAgentServiceHandler struct{}
 
@@ -234,6 +316,10 @@ func (UnimplementedAgentServiceHandler) Connect(context.Context, AgentServiceCon
 
 func (UnimplementedAgentServiceHandler) RenewCertificate(context.Context, *v1.RenewCertificateRequest) (*v1.RenewCertificateResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.agent.v1.AgentService.RenewCertificate is not implemented")
+}
+
+func (UnimplementedAgentServiceHandler) Tunnel(context.Context, AgentServiceTunnelServerStream) error {
+	return connect.NewError(connect.CodeUnimplemented, "innkeeper.agent.v1.AgentService.Tunnel is not implemented")
 }
 
 type agentServiceClient struct {
@@ -256,6 +342,14 @@ func (c *agentServiceClient) RenewCertificate(ctx context.Context, req *v1.Renew
 	return &res, nil
 }
 
+func (c *agentServiceClient) Tunnel(ctx context.Context) (AgentServiceTunnelClientStream, error) {
+	stream, err := c.client.CallClientStream(ctx, agentServiceTunnelSpec())
+	if err != nil {
+		return AgentServiceTunnelClientStream{}, err
+	}
+	return AgentServiceTunnelClientStream{stream: stream}, nil
+}
+
 type agentServiceHandler struct{ svc AgentServiceHandler }
 
 func (h agentServiceHandler) connect(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
@@ -272,4 +366,8 @@ func (h agentServiceHandler) renewCertificate(ctx context.Context, _ connect.Spe
 		return err
 	}
 	return stream.Send(res)
+}
+
+func (h agentServiceHandler) tunnel(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	return h.svc.Tunnel(ctx, AgentServiceTunnelServerStream{stream: stream})
 }

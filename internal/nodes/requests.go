@@ -39,11 +39,16 @@ const (
 // timeout. The answer may be an AgentError; a node that is not connected
 // gives ErrOffline at once.
 func (s *Service) Ask(ctx context.Context, node uuid.UUID, req *agentv1.AgentRequest, timeout time.Duration) (*agentv1.AgentResponse, error) {
+	req.Id = uuid.NewString()
+	return s.ask(ctx, node, req, timeout)
+}
+
+// ask is Ask for a request whose ID is set.
+func (s *Service) ask(ctx context.Context, node uuid.UUID, req *agentv1.AgentRequest, timeout time.Duration) (*agentv1.AgentResponse, error) {
 	if timeout <= 0 {
 		timeout = DefaultRequestTimeout
 	}
 	timeout = min(timeout, MaxRequestTimeout)
-	req.Id = uuid.NewString()
 	req.Timeout = durationpb.New(timeout)
 	answer, forget, err := s.conns.ask(node, req)
 	if err != nil {

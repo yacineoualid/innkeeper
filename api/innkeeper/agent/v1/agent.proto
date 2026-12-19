@@ -33,6 +33,14 @@ service AgentService {
   rpc RenewCertificate(RenewCertificateRequest) returns (RenewCertificateResponse) {
     option (innkeeper.options.v1.access) = ACCESS_NODE;
   }
+  // Tunnel carries one terminal between the control plane and the agent,
+  // on a stream of its own with its own flow control (ADR-0022, decision
+  // 6). The agent opens it for a request that asks for one, such as
+  // OpenTerminal, and names the request in its first message; the control
+  // plane refuses a tunnel for any other.
+  rpc Tunnel(stream TunnelRequest) returns (stream TunnelResponse) {
+    option (innkeeper.options.v1.access) = ACCESS_NODE;
+  }
 }
 
 // EnrollRequest carries the join token's secret and the new node's request.
@@ -158,6 +166,7 @@ message AgentRequest {
     ReadSiteLogRequest read_site_log = 10;
     ReadDatabaseSizesRequest read_database_sizes = 11;
     OpenDatabaseToolRequest open_database_tool = 12;
+    OpenTerminalRequest open_terminal = 13;
   }
 }
 
@@ -169,6 +178,7 @@ message AgentResponse {
     ReadSiteLogResponse read_site_log = 10;
     ReadDatabaseSizesResponse read_database_sizes = 11;
     OpenDatabaseToolResponse open_database_tool = 12;
+    OpenTerminalResponse open_terminal = 13;
   }
 }
 
@@ -237,6 +247,50 @@ message OpenDatabaseToolResponse {
   google.protobuf.Timestamp session_expires_at = 3;
   // The temporary user's name, for the audit log.
   string user = 4;
+}
+
+// OpenTerminalRequest asks for a shell as an account, in its cage and its
+// slice, on a pseudo-terminal (ADR-0024, decision 5). The agent starts it,
+// opens a tunnel for it, then answers.
+message OpenTerminalRequest {
+  // The account's Linux user name and UID, which must match an account of
+  // the node's desired state.
+  string account = 1;
+  uint32 uid = 2;
+  TerminalSize size = 3;
+}
+
+message OpenTerminalResponse {}
+
+// TerminalSize is a terminal's size in characters.
+message TerminalSize {
+  uint32 cols = 1;
+  uint32 rows = 2;
+}
+
+// TunnelRequest is the agent's side of a tunnel.
+message TunnelRequest {
+  // In the first message only: the request the tunnel is for.
+  string request_id = 1;
+  // What the terminal shows; at most 32 KiB a message.
+  bytes data = 2;
+  // The last message: the terminal ended.
+  TunnelEnd end = 3;
+}
+
+// TunnelResponse is the control plane's side of a tunnel.
+message TunnelResponse {
+  // What was typed; at most 64 KiB a message.
+  bytes data = 1;
+  // The terminal's new size.
+  TerminalSize size = 2;
+}
+
+// TunnelEnd says why a terminal ended.
+message TunnelEnd {
+  // The shell's exit status, or -1 if it did not exit by itself.
+  int32 exit_code = 1;
+  string reason = 2;
 }
 
 // DatabaseSize is a database's size, as its engine estimates it.

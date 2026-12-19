@@ -343,6 +343,8 @@ type conn struct {
 	// once the stream ended.
 	requests chan *agentv1.AgentRequest
 	pending  map[string]chan *agentv1.AgentResponse
+	// tunnels are the requests that wait for their tunnel, by ID.
+	tunnels map[string]chan *Tunnel
 }
 
 func newRegistry() *registry { return &registry{conns: map[uuid.UUID]*conn{}} }
@@ -357,6 +359,7 @@ func (r *registry) add(id uuid.UUID, cancel context.CancelCauseFunc) (wake <-cha
 	c := &conn{
 		cancel: cancel, wake: make(chan struct{}, 1),
 		requests: make(chan *agentv1.AgentRequest, maxPending), pending: map[string]chan *agentv1.AgentResponse{},
+		tunnels: map[string]chan *Tunnel{},
 	}
 	r.mu.Lock()
 	if old, ok := r.conns[id]; ok {
