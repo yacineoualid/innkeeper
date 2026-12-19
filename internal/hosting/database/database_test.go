@@ -44,6 +44,10 @@ func TestCheckFullName(t *testing.T) {
 		{"alice", "alice_Shop", false},
 		{"al", "al_shop", false}, // not an account name
 		{"alice", "alice_" + strings.Repeat("a", 33), false},
+		// The engines' own databases.
+		{"performance", "performance_schema", false},
+		{"information", "information_schema", false},
+		{"performance", "performance_schemas", true},
 	} {
 		if err := CheckFullName(tc.account, tc.name); (err == nil) != tc.ok {
 			t.Errorf("CheckFullName(%q, %q) = %v, want ok %v", tc.account, tc.name, err, tc.ok)

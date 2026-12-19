@@ -17,6 +17,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
@@ -83,6 +84,11 @@ func CheckName(part string) error {
 // alice_shop. It fits both engines: at most 49 characters.
 func FullName(accountName, part string) string { return accountName + "_" + part }
 
+// reserved are names that the engines keep for themselves and that an
+// account's prefix could otherwise spell, such as an account named
+// performance with a database named schema.
+var reserved = []string{"information_schema", "performance_schema"}
+
 // CheckFullName reports whether name is a valid name of one of the
 // account's databases or users. The agent checks every name it gets.
 func CheckFullName(accountName, name string) error {
@@ -91,6 +97,9 @@ func CheckFullName(accountName, name string) error {
 	}
 	if !fullRE.MatchString(name) || !strings.HasPrefix(name, accountName+"_") {
 		return fmt.Errorf("%q is not a name of the account %s", name, accountName)
+	}
+	if slices.Contains(reserved, name) {
+		return fmt.Errorf("%s is the database server's own name", name)
 	}
 	return nil
 }
