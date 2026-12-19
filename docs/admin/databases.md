@@ -64,13 +64,30 @@ PostgreSQL's port is 5433, not the usual 5432: sites' databases have a cluster o
 
 ## Database tools
 
-phpMyAdmin (for MariaDB) and Adminer (for PostgreSQL) come in the next version, on a host name of their own: `db.<server's address with dashes>.sslip.io` until the project has its domain, never the panel's. This version has what signs you in to them:
+The panel opens **phpMyAdmin** for a project's MariaDB databases and **Adminer** for its PostgreSQL databases, signed in, with **Open phpMyAdmin** and **Open Adminer** under the list of databases. They need the right to manage projects (Owner, System administrator). Each opens in a new tab, as a temporary user with all privileges on the project's databases of that engine, for an hour.
 
-- `DatabaseService.OpenDatabaseTool` needs the right to manage projects, and is recorded in the audit log (`hosting.database_tool_opened`) with the temporary user's name.
-- The project's server makes a **temporary database user** with all privileges on the project's databases of that engine, valid for **one hour**. Its name, `ik_tmp_<expiry>_<random>`, carries its expiry, and no project's names can start with `ik_`. In MariaDB it signs in over the socket only; in PostgreSQL it works as each database's owner, like a user with **All**.
-- The server writes a **one-time ticket** for it, valid for **one minute**, in `/run/innkeeper/dbtools/tickets`, under the SHA-256 of the ticket, readable by root only. Neither the panel, nor the control plane, nor the browser ever holds the temporary user's password.
-- The panel will open the tool with the ticket after the URL's `#`, which browsers do not send to servers or write to logs. The panel's own security policy lets its forms post to itself only.
-- Every minute, the agent drops the temporary users that expired and ends their sessions, and deletes the tickets past their minute. It also does this when it starts.
+The tools have a host name of their own, `db.<server's IPv4 address with dashes>.sslip.io` (`db.203-0-113-10.sslip.io`), never the panel's, so a flaw in a tool cannot act in the panel. The edge gets its certificate like a site's. A server serves them from its first database on, and installs Apache and PHP for them if no PHP site has yet. A server with no public IPv4 address in the setup has no tools' host yet.
+
+How the sign-on works:
+
+- `DatabaseService.OpenDatabaseTool` is recorded in the audit log (`hosting.database_tool_opened`) with the temporary user's name.
+- The project's server makes a **temporary database user**, valid for **one hour**. Its name, `ik_tmp_<expiry>_<random>`, carries its expiry, and no project's names can start with `ik_`. In MariaDB it signs in over the socket only; in PostgreSQL it works as each database's owner, like a user with **All**. Each may hold 10 connections.
+- The server writes a **one-time ticket** for it, valid for **one minute**, in `/run/innkeeper/dbtools/tickets`, under the SHA-256 of the ticket, readable by the tools' user only. Neither the panel, nor the control plane, nor the browser ever holds the temporary user's password.
+- The panel opens the tool's sign-on page with the ticket after the URL's `#`, which browsers do not send to servers or write to logs. The page takes it out of the address bar and posts it to its own server, which takes the ticket's file and signs in. A second use, or a late one, gets *used or expired*: open the tool again from the panel.
+- If the browser blocks the new tab, the panel offers a link instead, which works for a minute.
+- Every minute, the agent drops the temporary users that expired and ends their sessions, and deletes the tickets past their minute. It also does this when it starts. Signing out of the panel does not end a tool's session before its hour.
+
+On the server:
+
+| | |
+|---|---|
+| Releases | phpMyAdmin 5.2.3 (English) and Adminer 6.3.3, pinned in the agent with their SHA-256 sums; the agent downloads them from `files.phpmyadmin.net` and `github.com`, checks them, and does not install phpMyAdmin's `setup` pages. New releases come with Innkeeper's |
+| Files | `/usr/share/innkeeper/dbtools`, root's; phpMyAdmin's settings, with its cookie secret, in `phpmyadmin/config.inc.php`, readable by the tools' group |
+| Data | `/var/lib/innkeeper/dbtools` (sessions, temporary files, the cookie secret) and `/run/innkeeper/dbtools` (tickets) |
+| PHP | its own PHP-FPM pool, `innkeeper-php-innkeeper-dbtools.service`, run as `innkeeper-dbtools` with PHP 8.4. That user is not in `innkeeper-web`, so it reads no site; it sees no home, only its own directories, and runs no programs |
+| Web server | the virtual host `innkeeper-dbtools.conf`, which refuses the tools' internal files |
+
+Adminer reaches only the sites' PostgreSQL cluster, as the temporary user: it has no login form, and refuses another server, driver or user in its URL. phpMyAdmin reaches only MariaDB on `localhost`.
 
 ## Sizes
 

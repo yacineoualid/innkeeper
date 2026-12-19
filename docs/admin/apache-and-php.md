@@ -55,6 +55,8 @@ Each account has a PHP-FPM master for each PHP version its sites use, **started 
 - **Sessions** are kept in `~/.php/sessions`, as `/tmp` is emptied whenever an idle master stops.
 - The configuration is `/etc/innkeeper/php/alice-84.conf`. The master's own messages go to the journal (`journalctl -u innkeeper-php-alice-84`); PHP's errors go to the site's Apache error log.
 
+The database tools have a master of their own, `innkeeper-php-innkeeper-dbtools`, run as the `innkeeper-dbtools` user with PHP 8.4, on `/run/innkeeper/php/innkeeper-dbtools.sock`, and a virtual host of their own, `innkeeper/sites/innkeeper-dbtools.conf` (see [Databases](databases.md#database-tools)).
+
 ## Each site's virtual host
 
 Each PHP site has a virtual host, `innkeeper/sites/<account>-<site>.conf` under Apache's directory. It names the site's domains and preview (`www.` aliases redirect at the edge), its document root, and its account's socket for its PHP version. It gives PHP:
