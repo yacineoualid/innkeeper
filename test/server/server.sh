@@ -162,7 +162,7 @@ pebble_start() {
 # the public IPv4 address from setup.yaml goes on the loopback interface and
 # /etc/hosts maps the domains to it, so the panel's DNS check finds them
 # pointing here and Pebble's challenges reach the edge.
-site_hosts=(blog.innkeeper.test www.blog.innkeeper.test)
+site_hosts=(blog.innkeeper.test www.blog.innkeeper.test shop.innkeeper.test)
 cmd_pebble() {
 	local tools=$1 ipv4
 	ipv4=$(sed -n 's/^ *public_ipv4: *//p' "$repo/test/server/setup.yaml")

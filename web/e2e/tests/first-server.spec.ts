@@ -30,10 +30,14 @@ const after = { cpu: "150", memory: "384", tasks: "200" };
 const site = { name: "blog", domain: "blog.innkeeper.test" };
 // Without an edge, sites fail with EdgeNotRunning.
 const siteState = settings.edgeState === "Ready" ? "Ready" : "Failed";
-// A PHP site: the agent installs Apache and PHP for it, then reports it
-// Degraded until the next step of P1's slice 3 serves it (ADR-0021).
-// Without systemd and the edge, installing fails.
-const phpSite = { name: "shop", state: settings.edgeState === "Ready" ? "Degraded" : "Failed" };
+// A PHP site: the agent installs Apache and PHP for it, and the account's
+// PHP-FPM serves it behind Apache (ADR-0021). server.sh pebble points its
+// domain at the server. Without systemd and the edge, installing fails.
+const phpSite = {
+  name: "shop",
+  domain: "shop.innkeeper.test",
+  state: settings.edgeState === "Ready" ? "Ready" : "Failed",
+};
 
 let page: Page;
 let authenticator: CDPSession;
@@ -202,11 +206,13 @@ test("serves none of another account's files through the account's links", async
   systemCheck("links", account, uid, site.name, site.domain);
 });
 
-test("installs Apache and PHP for a PHP site", async () => {
+test("serves a PHP site through Apache and the account's PHP-FPM", async () => {
   // Installing the packages takes a few minutes on a fresh server.
   test.setTimeout(10 * 60_000);
   const form = page.getByRole("form", { name: "New site" });
   await form.getByLabel("Site name").fill(phpSite.name);
+  await form.getByLabel("Domain", { exact: true }).fill(phpSite.domain);
+  await form.getByLabel("Also www., redirecting to the domain").uncheck();
   await form.getByRole("radio", { name: "PHP", exact: true }).check();
   await expect(form.getByLabel("PHP version")).toHaveValue(/^\d+\.\d+$/);
   await form.getByRole("button", { name: "Create site" }).click();
@@ -218,8 +224,9 @@ test("installs Apache and PHP for a PHP site", async () => {
     "",
   );
   expect(version, "the site shows its PHP version").not.toBe("");
-  if (canCheckSystem && phpSite.state === "Degraded") {
+  if (canCheckSystem && phpSite.state === "Ready") {
     systemCheck("webstack", account, uid, version);
+    systemCheck("php", account, uid, phpSite.name, phpSite.domain, version);
   }
 });
 

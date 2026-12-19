@@ -10,6 +10,7 @@
 #   site.sh links NAME UID SITE DOMAIN   the account's links, swap races and FIFOs reach no other account's file
 #   site.sh unserved NAME UID DOMAIN     the edge no longer routes the domain
 #   site.sh webstack NAME UID VERSION    Apache and PHP VERSION, installed for the account's PHP site (ADR-0021)
+#   site.sh php NAME UID SITE DOMAIN VERSION  the PHP site served through the edge, its PHP in the account's sandbox
 #
 # Each check prints "ok" or "FAIL" with what it found; the script exits 1
 # when any fails.
@@ -31,7 +32,7 @@ expect() {
 	if [[ $2 == "$3" ]]; then ok "$1: $2"; else fail "$1: got '$2', want '$3'"; fi
 }
 usage() {
-	sed -n '9,12p' "$0" >&2
+	sed -n '9,13p' "$0" >&2
 	exit 2
 }
 
@@ -274,7 +275,71 @@ check_webstack() {
 	expect "$distro_fpm.service" "$(systemctl is-enabled "$distro_fpm.service" 2>&1)" masked
 }
 
+# check_php SITE DOMAIN VERSION: a PHP site, served by Apache and the
+# account's own PHP-FPM master, in the account's slice and sandbox.
+check_php() {
+	local site=$1 domain=$2 version=$3 pub unit sock group out ms cgroup ctx
+	pub=/home/$name/sites/$site/public
+	unit=innkeeper-php-$name-${version/./}
+	sock=/run/innkeeper/php/$name-${version/./}.sock
+	if [[ -d /etc/apache2 ]]; then group=www-data; else group=apache; fi
+	need_pebble
+	# The account's page reports what its PHP can see and do.
+	as_account sh -c "cat >'$pub/check.php'" <<-'PHP' || {
+		<?php
+		header('Content-Type: text/plain');
+		echo "uid=", posix_geteuid(), "\n";
+		echo "version=", PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION, "\n";
+		echo "homes=", implode(",", array_values(array_diff(scandir("/home"), [".", ".."]))), "\n";
+		echo "shadow=", (@file_get_contents("/etc/shadow") === false ? "refused" : "readable"), "\n";
+		echo "fifo=", (function_exists("posix_mkfifo") ? (@posix_mkfifo(sys_get_temp_dir() . "/ik-fifo", 0600) ? "made" : "refused") : "no-posix"), "\n";
+		echo "sessions=", ini_get("session.save_path"), "\n";
+		echo "https=", $_SERVER["HTTPS"] ?? "", "\n";
+		PHP
+		fail "the account could not write check.php"
+		return
+	}
+	out=$(https "https://$domain/check.php" -f --max-time 30 --retry 15 --retry-delay 2 --retry-all-errors 2>&1) || true
+	local -A seen=()
+	local key value
+	while IFS='=' read -r key value; do
+		if [[ $key =~ ^[a-z]+$ ]]; then seen[$key]=$value; fi
+	done <<<"$out"
+	local before=$failures
+	expect "PHP runs as" "${seen[uid]:-}" "$uid"
+	expect "PHP version" "${seen[version]:-}" "$version"
+	expect "PHP sees in /home" "${seen[homes]:-}" "$name"
+	expect "PHP reads /etc/shadow" "${seen[shadow]:-}" refused
+	if [[ ${seen[fifo]:-} == no-posix ]]; then ok "PHP has no posix_mkfifo"; else expect "PHP makes a FIFO" "${seen[fifo]:-}" refused; fi
+	expect "PHP's sessions" "${seen[sessions]:-}" "/home/$name/.php/sessions"
+	expect "PHP sees HTTPS" "${seen[https]:-}" on
+	if ((failures > before)); then printf 'check.php answered:\n%s\n' "$out"; fi
+	# The master runs in the account's slice; its socket only Apache's group
+	# may use.
+	cgroup=$(systemctl show -p ControlGroup --value "$unit.service")
+	if [[ $cgroup == */user-$uid.slice/* ]]; then ok "$unit in user-$uid.slice"; else fail "$unit in '$cgroup'"; fi
+	expect "$sock" "$(stat -c '%U:%G %a' "$sock" 2>&1)" "root:$group 660"
+	# A cold start: the next request starts the master through its socket.
+	systemctl stop "$unit.service"
+	ms=$(https "https://$domain/check.php" -f --max-time 30 -o /dev/null -w '%{time_total}' 2>/dev/null | awk '{ printf "%d", $1 * 1000 }') || true
+	if [[ -n $ms ]] && systemctl is-active --quiet "$unit.service"; then
+		ok "cold start: the first request took $ms ms, the master started"
+	else
+		fail "cold start: no answer, or $unit did not start"
+	fi
+	if command -v getenforce >/dev/null 2>&1 && [[ $(getenforce) != Disabled ]]; then
+		ctx=$(ps -o label= -p "$(systemctl show -p MainPID --value "$unit.service")" 2>&1)
+		if [[ $ctx == *:unconfined_service_t:* ]]; then ok "$unit in $ctx"; else fail "$unit in '$ctx'"; fi
+		ctx=$(stat -c %C "$pub/check.php" 2>&1)
+		if [[ $ctx == *:httpd_user_content_t:* ]]; then ok "check.php labelled $ctx"; else fail "check.php labelled '$ctx'"; fi
+	fi
+}
+
 case $action in
+php)
+	(($# == 6)) || usage
+	check_php "$4" "$5" "$6"
+	;;
 webstack)
 	(($# == 4)) || usage
 	check_webstack "$4"
