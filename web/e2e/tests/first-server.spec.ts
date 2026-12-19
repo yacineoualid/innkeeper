@@ -42,6 +42,12 @@ const phpSite = {
 // files try to reach (ADR-0021, decision 3).
 const victim = { account: "e2evictim", site: "vault" };
 let phpVersion = "";
+// The PHP site's MariaDB database and its user, named alike (ADR-0023).
+// A third project's name extends the first's, so that a grant on
+// e2esite_shop_db written plainly would match its e2esitexshop_db.
+const shopDb = { part: "shop_db", name: `${account}_shop_db` };
+const trap = { account: `${account}xshop`, db: `${account}xshop_db` };
+let dbPassword = "";
 
 let page: Page;
 let authenticator: CDPSession;
@@ -69,6 +75,14 @@ function accountItem(name = account): Locator {
 function siteItem(name = site.name): Locator {
   return page
     .getByRole("list", { name: "Sites" })
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("heading", { name, exact: true }) });
+}
+
+/** A database's entry in the project's list of databases. */
+function databaseItem(name: string): Locator {
+  return page
+    .getByRole("list", { name: "Databases" })
     .getByRole("listitem")
     .filter({ has: page.getByRole("heading", { name, exact: true }) });
 }
@@ -300,6 +314,92 @@ test("keeps one project's .htaccess files away from another project's PHP", asyn
   }
 });
 
+test("creates a MariaDB database in the panel, which the PHP site uses", async () => {
+  test.skip(phpSite.state !== "Ready", "no edge runs");
+  // Installing MariaDB takes a few minutes on a fresh server.
+  test.setTimeout(10 * 60_000);
+  await page.goto("/panel");
+  await page
+    .getByRole("list", { name: "Projects" })
+    .getByRole("link", { name: account, exact: true })
+    .click();
+  const form = page.getByRole("form", { name: "New database" });
+  await form.getByLabel("Database name").fill(shopDb.part);
+  // MariaDB offers the database's own name for its user, as on cPanel.
+  await expect(form.getByLabel("User name")).toHaveValue(shopDb.part);
+  await form.getByRole("button", { name: "Create database" }).click();
+
+  // The password is shown once.
+  dbPassword = await page.getByLabel("Password", { exact: true }).inputValue();
+  expect(dbPassword).toMatch(/^[A-Za-z0-9]{24}$/);
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByLabel("Password", { exact: true })).toHaveCount(0);
+
+  await expect(databaseItem(shopDb.name).getByText("Ready", { exact: true })).toBeVisible({
+    timeout: 8 * 60_000,
+  });
+  const user = page
+    .getByRole("list", { name: "Database users" })
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("heading", { name: shopDb.name, exact: true }) });
+  await expect(user.getByText("Ready", { exact: true })).toBeVisible({ timeout: 60_000 });
+  if (canCheckSystem) {
+    systemCheck(
+      "mariadb",
+      account,
+      uid,
+      phpSite.name,
+      phpSite.domain,
+      shopDb.name,
+      shopDb.name,
+      dbPassword,
+    );
+    // The panel asks the server for the size of what the site wrote.
+    await page.reload();
+    await expect(databaseItem(shopDb.name)).toContainText(/Size \d/);
+  }
+});
+
+test("keeps one project's MariaDB databases away from another's", async () => {
+  test.skip(dbPassword === "", "no database was made");
+  test.setTimeout(5 * 60_000);
+  await page.goto("/console/accounts");
+  const form = page.locator("form").filter({
+    has: page.getByRole("button", { name: "Create account" }),
+  });
+  await form.getByLabel("Name", { exact: true }).fill(trap.account);
+  await fillLimits(form, before);
+  await form.getByRole("button", { name: "Create account" }).click();
+  await expect(
+    accountItem(trap.account).getByText(settings.accountState, { exact: true }),
+  ).toBeVisible({ timeout: 90_000 });
+
+  await page.goto("/panel");
+  await page
+    .getByRole("list", { name: "Projects" })
+    .getByRole("link", { name: trap.account, exact: true })
+    .click();
+  const db = page.getByRole("form", { name: "New database" });
+  await db.getByLabel("Database name").fill("db");
+  await db.getByRole("button", { name: "Create database" }).click();
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(databaseItem(trap.db).getByText("Ready", { exact: true })).toBeVisible({
+    timeout: 2 * 60_000,
+  });
+  if (canCheckSystem) {
+    systemCheck(
+      "mariadb-attacks",
+      account,
+      uid,
+      shopDb.name,
+      shopDb.name,
+      dbPassword,
+      trap.account,
+      trap.db,
+    );
+  }
+});
+
 test("runs the account's commands in its cage", async () => {
   test.skip(!canCheckSystem, "IK_SYSTEM_CHECK is not set");
   systemCheck("cage", account, uid);
@@ -347,5 +447,9 @@ test("removes the account while its process runs", async () => {
     await expect(() => systemCheck("unserved", account, uid, site.domain)).toPass({
       timeout: 90_000,
     });
+    // So did its database and user.
+    if (dbPassword !== "") {
+      await expect(() => systemCheck("mariadb-gone", account, uid)).toPass({ timeout: 90_000 });
+    }
   }
 });

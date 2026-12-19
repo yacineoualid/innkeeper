@@ -10,6 +10,7 @@
 #   account.sh limits NAME UID CPU MEMORY_MIB TASKS     the limits, applied to that process
 #   account.sh absent NAME UID                          everything of the account is gone
 #   account.sh site|links|unserved|webstack|php|attacks NAME UID ...  the account's sites: see site.sh
+#   account.sh mariadb|mariadb-attacks|mariadb-gone NAME ...           the account's databases: see database.sh
 #
 # CPU is in percent. Each check prints "ok" or "FAIL" with what it found;
 # the script exits 1 when any fails.
@@ -28,7 +29,7 @@ expect() {
 	if [[ $2 == "$3" ]]; then ok "$1: $2"; else fail "$1: got '$2', want '$3'"; fi
 }
 usage() {
-	sed -n '7,12p' "$0" >&2
+	sed -n '7,13p' "$0" >&2
 	exit 2
 }
 
@@ -167,6 +168,9 @@ check_cage() {
 case $action in
 site | links | unserved | webstack | php | attacks)
 	exec bash "$(dirname "$0")/site.sh" "$@"
+	;;
+mariadb | mariadb-attacks | mariadb-gone)
+	exec bash "$(dirname "$0")/database.sh" "$@"
 	;;
 cage)
 	(($# == 3)) || usage
