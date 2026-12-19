@@ -31,6 +31,41 @@ type CertificateAuthority struct {
 	CreatedAt   time.Time
 }
 
+type Database struct {
+	ID         uuid.UUID
+	AccountID  uuid.UUID
+	Engine     string
+	Name       string
+	Generation int64
+	CreatedBy  *uuid.UUID
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+	RemovedAt  *time.Time
+	DeletedAt  *time.Time
+}
+
+type DatabaseGrant struct {
+	UserID     uuid.UUID
+	DatabaseID uuid.UUID
+	Preset     string
+}
+
+type DatabaseUser struct {
+	ID              uuid.UUID
+	AccountID       uuid.UUID
+	Engine          string
+	Name            string
+	Verifier        string
+	ConnectionLimit int32
+	PasswordSetAt   time.Time
+	Generation      int64
+	CreatedBy       *uuid.UUID
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+	RemovedAt       *time.Time
+	DeletedAt       *time.Time
+}
+
 type HostingAccount struct {
 	ID          uuid.UUID
 	Name        string
