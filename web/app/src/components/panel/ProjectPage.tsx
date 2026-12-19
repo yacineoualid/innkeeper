@@ -11,6 +11,7 @@ import { formatBytes } from "../../lib/nodes.ts";
 import { can, Permission, useCurrentUser } from "../../lib/session.ts";
 import { Databases } from "./Databases.tsx";
 import { Sites } from "./Sites.tsx";
+import { SshKeys } from "./SshKeys.tsx";
 
 /** A project: its sites and apps, and what it runs on. */
 export function ProjectPage({ id }: { id: string }) {
@@ -53,6 +54,8 @@ export function ProjectPage({ id }: { id: string }) {
       <Sites projectId={project.id} canManage={canManage} />
 
       <Databases projectId={project.id} projectName={project.name} canManage={canManage} />
+
+      <SshKeys projectId={project.id} canManage={canManage} />
 
       <Card title="Resources">
         <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[max-content_1fr]">

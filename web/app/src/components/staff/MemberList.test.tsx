@@ -7,9 +7,13 @@ import {
   BeginVerificationResponseSchema,
   FinishVerificationResponseSchema,
   ListMembersResponseSchema,
+  ListSshKeysResponseSchema,
   type Member,
   MemberSchema,
+  RemoveMemberResponseSchema,
   RoleSchema,
+  SshKeySchema,
+  SshKeyService,
   StepUpRequiredSchema,
   TeamService,
   UpdateMemberRoleResponseSchema,
@@ -111,5 +115,52 @@ describe("MemberList", () => {
 
     await waitFor(() => expect(select).toHaveValue("support"));
     expect(calls).toEqual([]);
+  });
+
+  it("lists the SSH keys a person added before removing them", async () => {
+    const removed = vi.fn();
+    renderWithApi(
+      <StepUpProvider>
+        <MemberList roles={roles} myId="ada" canManage />
+      </StepUpProvider>,
+      createRouterTransport(({ service }) => {
+        service(TeamService, {
+          listMembers: () =>
+            create(ListMembersResponseSchema, {
+              members: [member("ada", "Ada", "owner"), member("grace", "Grace", "support")],
+            }),
+          removeMember: (req) => {
+            removed(req.userId);
+            return create(RemoveMemberResponseSchema, {});
+          },
+        });
+        service(SshKeyService, {
+          listSshKeys: (req) =>
+            create(ListSshKeysResponseSchema, {
+              keys:
+                req.addedBy === "grace"
+                  ? [
+                      create(SshKeySchema, {
+                        id: "k1",
+                        projectId: "a1",
+                        projectName: "alice",
+                        name: "laptop",
+                      }),
+                    ]
+                  : [],
+            }),
+        });
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Remove Grace" }));
+    const keys = await screen.findByRole("list", { name: "SSH keys they added" });
+    expect(keys).toHaveTextContent("alice: laptop");
+    expect(screen.getByRole("link", { name: "alice" })).toHaveAttribute(
+      "href",
+      "/panel/projects/a1",
+    );
+    expect(screen.getByText(/keep working after they go/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Remove Grace" }));
+    await waitFor(() => expect(removed).toHaveBeenCalledWith("grace"));
   });
 });

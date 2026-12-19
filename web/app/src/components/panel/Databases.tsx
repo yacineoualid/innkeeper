@@ -22,7 +22,7 @@ import {
   SegmentedControl,
   SelectField,
 } from "@innkeeper/ui";
-import { Check, Copy, DatabaseIcon, ExternalLink, Plus } from "lucide-react";
+import { DatabaseIcon, ExternalLink, Plus } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import {
   checkDatabaseName,
@@ -38,6 +38,7 @@ import { errorMessage } from "../../lib/errors.ts";
 import { formatBytes } from "../../lib/nodes.ts";
 import { StepUpCancelled } from "../../lib/stepup.ts";
 import { useStepUp } from "../StepUp.tsx";
+import { CopyField } from "./CopyField.tsx";
 
 type EngineChoice = "mariadb" | "postgresql";
 
@@ -204,29 +205,6 @@ function CredentialsNotice({
         </div>
       </div>
     </Notice>
-  );
-}
-
-function CopyField({ label, value }: { label: string; value: string }) {
-  const [copied, setCopied] = useState(false);
-  async function copy() {
-    await navigator.clipboard.writeText(value);
-    setCopied(true);
-  }
-  return (
-    <div className="flex gap-2">
-      <input
-        readOnly
-        aria-label={label}
-        value={value}
-        onFocus={(e) => e.target.select()}
-        className="min-w-0 flex-1 rounded-md border border-line-strong bg-surface px-2 py-1 font-mono text-xs text-fg"
-      />
-      <Button aria-label={`Copy the ${label.toLowerCase()}`} onClick={() => void copy()}>
-        {copied ? <Check aria-hidden size={14} /> : <Copy aria-hidden size={14} />}
-        {copied ? "Copied" : "Copy"}
-      </Button>
-    </div>
   );
 }
 

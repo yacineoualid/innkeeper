@@ -1,0 +1,207 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { createClient } from "@connectrpc/connect";
+import { useQuery, useTransport } from "@connectrpc/connect-query";
+import { type SshKey, SshKeyService } from "@innkeeper/api";
+import { Badge, Button, Card, Field, Notice, TextArea } from "@innkeeper/ui";
+import { type FormEvent, useState } from "react";
+import { errorMessage } from "../../lib/errors.ts";
+import { formatTime } from "../../lib/format.ts";
+import { checkKeyName, checkPublicKey, sshKeyTypeLabel } from "../../lib/ssh.ts";
+import { StepUpCancelled } from "../../lib/stepup.ts";
+import { useStepUp } from "../StepUp.tsx";
+import { CopyField } from "./CopyField.tsx";
+
+/** How to sign in to a project's user over SSH and SFTP, and its keys (ADR-0024). */
+export function SshKeys({ projectId, canManage }: { projectId: string; canManage: boolean }) {
+  const { data, error, isPending, refetch } = useQuery(SshKeyService.method.listSshKeys, {
+    projectId,
+  });
+  const conn = data?.connection;
+  const keys = data?.keys ?? [];
+  return (
+    <Card title="SSH and SFTP">
+      <div className="flex flex-col gap-4">
+        {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
+        {isPending && <p className="text-fg-muted">Loading…</p>}
+        {conn && (
+          <div className="flex flex-col gap-2 text-sm">
+            <p>
+              Sign in as the project's user, <span className="font-mono">{conn.user}</span>, with
+              one of the keys below: for a shell, or for SFTP in a client such as FileZilla. Shells
+              and SFTP run in the project's sandbox, which sees its own files only.
+            </p>
+            {conn.host ? (
+              <>
+                <CopyField label="SSH command" value={`ssh ${conn.user}@${conn.host}`} />
+                <p className="text-xs text-fg-muted">
+                  For SFTP: host <span className="font-mono">{conn.host}</span>, user{" "}
+                  <span className="font-mono">{conn.user}</span>, and your key. There are no
+                  passwords.
+                </p>
+              </>
+            ) : (
+              <p className="text-xs text-fg-muted">
+                Add the server's public IPv4 address in the settings to see where to connect.
+              </p>
+            )}
+          </div>
+        )}
+        {data && keys.length === 0 && (
+          <p className="text-sm text-fg-muted">
+            No keys yet. Add the public key of each computer or service that signs in.
+          </p>
+        )}
+        {keys.length > 0 && (
+          <ul aria-label="SSH keys" className="divide-y divide-line">
+            {keys.map((k) => (
+              <KeyItem key={k.id} sshKey={k} canManage={canManage} onChange={refetch} />
+            ))}
+          </ul>
+        )}
+        {canManage && data && <NewKey projectId={projectId} onAdded={refetch} />}
+      </div>
+    </Card>
+  );
+}
+
+function KeyItem({
+  sshKey: k,
+  canManage,
+  onChange,
+}: {
+  sshKey: SshKey;
+  canManage: boolean;
+  onChange: () => Promise<unknown>;
+}) {
+  const transport = useTransport();
+  const [removing, setRemoving] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+
+  async function remove() {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await createClient(SshKeyService, transport).removeSshKey({ id: k.id });
+      await onChange();
+    } catch (e) {
+      setError(errorMessage(e));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <li className="flex flex-col gap-2 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <h4 className="font-medium break-all">{k.name}</h4>
+          <Badge tone="neutral">{sshKeyTypeLabel(k.type)}</Badge>
+        </div>
+        {canManage &&
+          (removing ? (
+            <div className="flex gap-2">
+              <Button variant="danger" busy={busy} onClick={() => void remove()}>
+                Remove key
+              </Button>
+              <Button onClick={() => setRemoving(false)} disabled={busy}>
+                Keep
+              </Button>
+            </div>
+          ) : (
+            <Button aria-label={`Remove the key ${k.name}`} onClick={() => setRemoving(true)}>
+              Remove
+            </Button>
+          ))}
+      </div>
+      <p className="font-mono text-xs break-all text-fg-muted">{k.fingerprint}</p>
+      <p className="text-xs text-fg-muted">
+        Added {k.createdBy ? `by ${k.createdBy} ` : ""}
+        {formatTime(k.createdAt)}.
+      </p>
+      {removing && (
+        <p className="text-sm">
+          The key stops signing in once the server applies the change. Sessions already open
+          continue.
+        </p>
+      )}
+      {error && <Notice tone="danger">{error}</Notice>}
+    </li>
+  );
+}
+
+function NewKey({ projectId, onAdded }: { projectId: string; onAdded: () => Promise<unknown> }) {
+  const transport = useTransport();
+  const stepUp = useStepUp();
+  const [name, setName] = useState("");
+  const [publicKey, setPublicKey] = useState("");
+  const [nameError, setNameError] = useState<string>();
+  const [keyError, setKeyError] = useState<string>();
+  const [error, setError] = useState<string>();
+  const [busy, setBusy] = useState(false);
+
+  async function add(event: FormEvent) {
+    event.preventDefault();
+    const n = checkKeyName(name);
+    const k = checkPublicKey(publicKey);
+    setNameError(n);
+    setKeyError(k);
+    setError(undefined);
+    if (n || k) return;
+    setBusy(true);
+    try {
+      await stepUp(() =>
+        createClient(SshKeyService, transport).addSshKey({
+          projectId,
+          name: name.trim(),
+          publicKey: publicKey.trim(),
+        }),
+      );
+      setName("");
+      setPublicKey("");
+      await onAdded();
+    } catch (e) {
+      if (!(e instanceof StepUpCancelled)) setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form
+      aria-label="New SSH key"
+      onSubmit={(e) => void add(e)}
+      noValidate
+      className="flex flex-col gap-3 border-t border-line pt-4"
+    >
+      <h3 className="font-medium">Add a key</h3>
+      <Field
+        label="Name"
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        hint="Such as the computer or service it is on."
+        error={nameError}
+        maxLength={64}
+        autoComplete="off"
+      />
+      <TextArea
+        label="Public key"
+        value={publicKey}
+        onChange={(e) => setPublicKey(e.target.value)}
+        hint="The contents of a .pub file, such as ~/.ssh/id_ed25519.pub. Never the private key. Ed25519, ECDSA, security keys, or RSA of at least 2048 bits."
+        error={keyError}
+        rows={3}
+        spellCheck={false}
+        autoCapitalize="none"
+        autoComplete="off"
+        className="font-mono text-xs"
+      />
+      {error && <Notice tone="danger">{error}</Notice>}
+      <div>
+        <Button type="submit" variant="primary" busy={busy}>
+          Add key
+        </Button>
+      </div>
+    </form>
+  );
+}
