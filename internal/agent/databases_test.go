@@ -17,7 +17,10 @@ import (
 	"testing"
 	"time"
 
+	"golang.org/x/sys/unix"
+
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
+	"github.com/yacineoualid/innkeeper/internal/agent/dbtools"
 	"github.com/yacineoualid/innkeeper/internal/hosting/database"
 )
 
@@ -272,6 +275,8 @@ func TestOpenDatabaseTool(t *testing.T) {
 	r := &databases{
 		engines: map[string]Engine{database.MariaDB: m, database.PostgreSQL: pg},
 		root:    root, now: func() time.Time { return now }, log: slog.New(slog.DiscardHandler),
+		// The test's own user stands for the tools' user.
+		toolsOwner: func() (int, int, bool) { return os.Getuid(), os.Getgid(), true },
 	}
 	r.useDesired(func(kind string) []*agentv1.DesiredObject {
 		if kind != database.Kind {
@@ -301,7 +306,7 @@ func TestOpenDatabaseTool(t *testing.T) {
 	}
 	// The ticket's file is named by its hash, and holds what the tool needs.
 	sum := sha256.Sum256([]byte(got.GetTicket()))
-	path := filepath.Join(root, ticketDir, hex.EncodeToString(sum[:]))
+	path := filepath.Join(root, dbtools.TicketDir, hex.EncodeToString(sum[:]))
 	body, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
@@ -353,11 +358,32 @@ func TestOpenDatabaseTool(t *testing.T) {
 	if want := []string{"sweep at 2026-12-19T10:00:30Z"}; !slices.Equal(m.calls, want) || len(pg.calls) != 0 {
 		t.Errorf("sweep calls %q and %q", m.calls, pg.calls)
 	}
-	if err := os.WriteFile(filepath.Join(root, ticketDir, "garbage"), []byte("x"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(root, dbtools.TicketDir, "garbage"), []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	// The folder is the tools' user's: a link to a ticket elsewhere is no
+	// ticket, and a pipe does not hold the sweep.
+	outside := filepath.Join(t.TempDir(), "ticket")
+	if err := os.WriteFile(outside, []byte(`{"expires": 9999999999}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(root, dbtools.TicketDir, "link")); err != nil {
+		t.Fatal(err)
+	}
+	if err := unix.Mkfifo(filepath.Join(root, dbtools.TicketDir, "pipe"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r.sweep(bg, now.Add(40*time.Second))
+	for _, name := range []string{"garbage", "link", "pipe"} {
+		if _, err := os.Lstat(filepath.Join(root, dbtools.TicketDir, name)); err == nil {
+			t.Errorf("%s stayed", name)
+		}
+	}
+	if _, err := os.Stat(outside); err != nil {
+		t.Errorf("the link's target went: %v", err)
+	}
 	r.sweep(bg, now.Add(2*time.Minute))
-	if entries, _ := os.ReadDir(filepath.Join(root, ticketDir)); len(entries) != 0 {
+	if entries, _ := os.ReadDir(filepath.Join(root, dbtools.TicketDir)); len(entries) != 0 {
 		t.Errorf("left after their minute: %v", entries)
 	}
 }

@@ -9,7 +9,9 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"maps"
 	"os"
@@ -18,9 +20,11 @@ import (
 	"sync/atomic"
 	"time"
 
+	"golang.org/x/sys/unix"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
+	"github.com/yacineoualid/innkeeper/internal/agent/dbtools"
 	"github.com/yacineoualid/innkeeper/internal/agent/mariadb"
 	"github.com/yacineoualid/innkeeper/internal/agent/postgres"
 	"github.com/yacineoualid/innkeeper/internal/agent/webstack"
@@ -57,6 +61,9 @@ type databases struct {
 	// sweeping keeps one sweep running: the reconciler serves two kinds,
 	// so the agent starts its background twice.
 	sweeping atomic.Bool
+	// toolsOwner is the database tools' system user, who reads and
+	// deletes tickets; nil looks up dbtools.User.
+	toolsOwner func() (uid, gid int, ok bool)
 }
 
 // newDatabases returns the reconciler for a real server.
@@ -199,10 +206,7 @@ func (d *databases) accountDatabases(acct string) map[string][]string {
 // The one-time tickets of database tools' sign-ons (ADR-0023, decision 7),
 // on tmpfs: the tool's sign-on page reads one, deletes it, and signs in
 // with what it holds.
-const (
-	ticketDir      = "/run/innkeeper/dbtools/tickets"
-	ticketLifetime = time.Minute
-)
+const ticketLifetime = time.Minute
 
 // ticketFile is what a ticket's file holds; its name is the SHA-256 of the
 // ticket, so the files do not hold the tickets themselves.
@@ -260,13 +264,22 @@ func (d *databases) openTool(ctx context.Context, req *agentv1.AgentRequest, ot 
 	}}}
 }
 
-// writeTicket writes a ticket's file, readable by root only, and returns
-// the ticket: 256 random bits.
+// writeTicket writes a ticket's file, readable by the tools' user only,
+// who takes it, and returns the ticket: 256 random bits.
 func (d *databases) writeTicket(t ticketFile) (string, error) {
-	dir := filepath.Join(d.root, ticketDir)
-	if err := os.MkdirAll(dir, 0o700); err != nil {
+	owner := d.toolsOwner
+	if owner == nil {
+		owner = dbtools.LookupUser
+	}
+	uid, gid, ok := owner()
+	if !ok {
+		return "", dbtools.ErrNoUser
+	}
+	// The tools' user deletes the tickets it takes, in its own folder.
+	if err := dbtools.MakeDirs(d.root, uid, gid); err != nil {
 		return "", err
 	}
+	dir := filepath.Join(d.root, dbtools.TicketDir)
 	raw := make([]byte, 32)
 	_, _ = rand.Read(raw) // never fails (crypto/rand)
 	ticket := base64.RawURLEncoding.EncodeToString(raw)
@@ -284,6 +297,12 @@ func (d *databases) writeTicket(t ticketFile) (string, error) {
 	if _, err := f.Write(body); err != nil {
 		_ = f.Close()
 		return "", err
+	}
+	if os.Geteuid() == 0 {
+		if err := f.Chown(uid, gid); err != nil {
+			_ = f.Close()
+			return "", err
+		}
 	}
 	return ticket, f.Close()
 }
@@ -319,20 +338,39 @@ func (d *databases) sweep(ctx context.Context, now time.Time) {
 			d.log.Info("dropped expired temporary database users", "engine", engine, "count", n)
 		}
 	}
-	dir := filepath.Join(d.root, ticketDir)
+	// The folder is the tools' user's: what is in it may be anything.
+	dir := filepath.Join(d.root, dbtools.TicketDir)
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return
 	}
 	for _, e := range entries {
 		path := filepath.Join(dir, e.Name())
-		var t ticketFile
-		b, err := os.ReadFile(path) //nolint:gosec // a file in the agent's own directory
-		if err == nil && json.Unmarshal(b, &t) == nil && now.Unix() < t.Expires {
+		if t, err := readTicket(path); err == nil && now.Unix() < t.Expires {
 			continue
 		}
 		_ = os.Remove(path)
 	}
+}
+
+// readTicket reads a ticket's file. It follows no link, reads only a
+// regular file, and at most 64 KiB.
+func readTicket(path string) (ticketFile, error) {
+	var t ticketFile
+	fd, err := unix.Open(path, unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK|unix.O_CLOEXEC, 0)
+	if err != nil {
+		return t, err
+	}
+	f := os.NewFile(uintptr(fd), path)
+	defer func() { _ = f.Close() }()
+	if fi, err := f.Stat(); err != nil || !fi.Mode().IsRegular() {
+		return t, errors.New("not a regular file")
+	}
+	b, err := io.ReadAll(io.LimitReader(f, 64<<10))
+	if err != nil {
+		return t, err
+	}
+	return t, json.Unmarshal(b, &t)
 }
 
 // checkDatabaseObject checks a database's or user's spec: its names belong
