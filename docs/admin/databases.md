@@ -2,8 +2,6 @@
 
 A project can have MariaDB and PostgreSQL databases, on its server, for its sites and apps ([ADR-0023](../adr/0023-databases.md)). They are managed in the panel, on the project's page, under **Databases**.
 
-> **In this version** MariaDB works. The agent does not install PostgreSQL yet: PostgreSQL databases and users show **Degraded** (`EngineNotAvailable`) until the next version.
-
 ## Who can do what
 
 | Role | See databases and users | Create, change and remove them |
@@ -42,6 +40,8 @@ A user signs in to the project's databases of its engine. For each database it h
 
 Each user may have 20 connections open at once.
 
+In PostgreSQL, each database is owned by a role of its own that cannot log in, named like the database. A user with **All** is a member of that role, and its sessions switch to it, so every table belongs to the database whichever user made it: two users of one site can both run its migrations. **Read and write** and **Read only** cover the tables and sequences of the `public` schema, those there now and those made later; other schemas are for users with **All**.
+
 **New database** can also make a user with **All** on it, in one step, as WordPress and most apps need. For MariaDB the user is offered the database's own name, as on cPanel.
 
 ## Passwords
@@ -64,7 +64,7 @@ PostgreSQL's port is 5433, not the usual 5432: sites' databases have a cluster o
 
 ## Sizes
 
-The panel shows each database's size: its tables' data and indexes, as MariaDB estimates them. It asks the project's server each time the page opens, so the server must be connected; nothing is stored. Sizes do not count against the project's limits yet.
+The panel shows each database's size: for MariaDB, its tables' data and indexes, as MariaDB estimates them; for PostgreSQL, the database's files. It asks the project's server each time the page opens, so the server must be connected; nothing is stored. Sizes do not count against the project's limits yet.
 
 ## MariaDB on the server
 
@@ -92,6 +92,34 @@ To look at it, on the server:
 ```bash
 sudo mariadb -e 'SELECT User, Host FROM mysql.global_priv ORDER BY User'
 sudo mariadb -e 'SHOW GRANTS FOR `alice_shop`@`localhost`'
+```
+
+## PostgreSQL on the server
+
+Sites' databases live in a PostgreSQL cluster of their own, apart from the one that holds Innkeeper's own database. The agent makes it the first time a project on the server makes a PostgreSQL database, with PostgreSQL 16 from the distribution, the version Innkeeper itself uses.
+
+| | Ubuntu 24.04 | AlmaLinux 9 |
+|---|---|---|
+| Package | `postgresql-16` | `postgresql-server`, from the `postgresql:16` stream |
+| The cluster | `16/sites`, made with `pg_createcluster` | `/var/lib/pgsql/sites`, made with `initdb` |
+| Its service | `postgresql@16-sites.service` | `postgresql-sites.service`, Innkeeper's own unit |
+| Innkeeper's settings | `/etc/postgresql/16/sites/conf.d/90-innkeeper.conf` | `/var/lib/pgsql/sites/innkeeper.conf`, included from `postgresql.conf` |
+
+Innkeeper's settings and access rules:
+
+- port 5433, `listen_addresses = 'localhost'`, the socket in `/run/postgresql`;
+- passwords checked with SCRAM-SHA-256, over the socket and loopback, for every user but `postgres`;
+- `postgres` only by peer authentication, which a map lets the system's root use: the agent works as `postgres`, and no password is stored on the server;
+- no one but `postgres` may connect to the `postgres` and `template1` databases;
+- on AlmaLinux with SELinux, port 5433 labelled `postgresql_port_t`.
+
+Any user can read the list of the cluster's databases and roles, so projects can see each other's database names, though not reach them. This is PostgreSQL's catalogue, and it is why the sites' cluster is not Innkeeper's own.
+
+To look at it, on the server:
+
+```bash
+sudo -u postgres psql -p 5433 -c '\l'
+sudo -u postgres psql -p 5433 -c '\du'
 ```
 
 ## Removing
