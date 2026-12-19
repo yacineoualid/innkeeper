@@ -1,6 +1,6 @@
 # SSH, files and the terminal
 
-A project's user on its server can be reached over SSH and SFTP with keys that the panel manages ([ADR-0024](../adr/0024-ssh-files-and-terminal.md)). Shells and SFTP run in the project's sandbox, `ik-cage`, which sees the project's own files only ([ADR-0005](../adr/0005-account-isolation.md)). A web terminal and a file manager in the panel follow in later versions.
+A project's user on its server can be reached over SSH and SFTP with keys that the panel manages ([ADR-0024](../adr/0024-ssh-files-and-terminal.md)). Shells and SFTP run in the project's sandbox, `ik-cage`, which sees the project's own files only ([ADR-0005](../adr/0005-account-isolation.md)). The panel also has a terminal in the same sandbox; a file manager follows in a later version.
 
 ## SSH keys
 
@@ -29,6 +29,18 @@ The section shows the command to connect, such as `ssh alice@203.0.113.10`, with
 The section also lists the server's host key fingerprints, such as `ED25519 SHA256:…`. The first time you connect, your client shows one of them: check that it matches before you accept it.
 
 A key works once the server has applied the change, usually within seconds.
+
+## The terminal
+
+The project's page has a **Terminal** section for people who manage the project (Owner, System administrator). **Open terminal** starts a shell as the project's user on its server, in its sandbox: bash, in the project's home, seeing its own files only, as over SSH.
+
+- It needs no SSH key and no open port: the panel reaches the server through the agent's own connection.
+- A person may have **4 terminals** open at once, and a server runs at most **16**.
+- A terminal closes after **30 minutes without input**, after **12 hours** in any case, when you close it or leave the page, and when the server's agent restarts. Closing it ends the shell and anything it started.
+- **Opening and closing are recorded** in the audit log (`hosting.terminal_opened`, `hosting.terminal_closed`, with how long it was open and why it closed). What you type and what it shows are not recorded.
+- The shell runs in the project's slice, so the project's CPU, memory and process limits apply.
+
+How it works: the panel asks the control plane, which asks the server's agent. The agent starts the shell on a pseudo-terminal that it holds, with `systemd-run --scope` in the account's slice, and opens a second stream to the control plane for it, a tunnel ([ADR-0022](../adr/0022-agent-requests.md), decision 6). What the terminal shows reaches the browser as a stream; what you type goes up in small calls, in order.
 
 ## On the server
 
