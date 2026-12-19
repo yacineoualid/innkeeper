@@ -161,16 +161,19 @@ pebble_start() {
 # Pebble, and the domains of the browser test's site point at this server:
 # the public IPv4 address from setup.yaml goes on the loopback interface and
 # /etc/hosts maps the domains to it, so the panel's DNS check finds them
-# pointing here and Pebble's challenges reach the edge.
+# pointing here and Pebble's challenges reach the edge. The database tools'
+# host (ADR-0023) is the address's sslip.io name, mapped here too, as the
+# documentation address does not resolve to this server.
 site_hosts=(blog.innkeeper.test www.blog.innkeeper.test shop.innkeeper.test)
 cmd_pebble() {
-	local tools=$1 ipv4
+	local tools=$1 ipv4 hosts
 	ipv4=$(sed -n 's/^ *public_ipv4: *//p' "$repo/test/server/setup.yaml")
 	[[ -n $ipv4 ]] || die "setup.yaml has no public_ipv4"
+	hosts=("${site_hosts[@]}" "db.${ipv4//./-}.sslip.io")
 	ip -4 addr show dev lo | grep -q " $ipv4/" || ip addr add "$ipv4/32" dev lo
-	grep -q " ${site_hosts[0]}" /etc/hosts || echo "$ipv4 ${site_hosts[*]}" >>/etc/hosts
+	grep -q " ${hosts[-1]}" /etc/hosts || echo "$ipv4 ${hosts[*]}" >>/etc/hosts
 	pebble_start "$tools"
-	say "the edge gets certificates from Pebble; ${site_hosts[*]} point at $ipv4, on this server"
+	say "the edge gets certificates from Pebble; ${hosts[*]} point at $ipv4, on this server"
 }
 
 # cmd_acme: the installed edge, under its sandbox (and SELinux), gets a

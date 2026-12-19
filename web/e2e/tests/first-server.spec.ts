@@ -478,6 +478,46 @@ test("keeps one project's PostgreSQL databases away from another's", async () =>
   }
 });
 
+test("opens phpMyAdmin and Adminer from the panel, signed in once", async () => {
+  test.skip(pgPassword === "" || dbPassword === "", "no database was made");
+  test.setTimeout(5 * 60_000);
+  await page.goto("/panel");
+  await page
+    .getByRole("list", { name: "Projects" })
+    .getByRole("link", { name: account, exact: true })
+    .click();
+  // The tools' host is the server's sslip.io name. The new tab is answered
+  // here, so the ticket after the URL's # stays unused: the server check
+  // walks the sign-on with it, through the edge.
+  const toolsHost = /^https:\/\/db\.[0-9-]+\.sslip\.io\//;
+  await page
+    .context()
+    .route(toolsHost, (route) =>
+      route.fulfill({ contentType: "text/html", body: "<title>Database tool</title>" }),
+    );
+  try {
+    for (const [tool, engine, db] of [
+      ["phpMyAdmin", "mariadb", shopDb.name],
+      ["Adminer", "postgres", pgDb.name],
+    ] as const) {
+      const [tab] = await Promise.all([
+        page.waitForEvent("popup"),
+        page.getByRole("button", { name: `Open ${tool}` }).click(),
+      ]);
+      await expect
+        .poll(() => tab.url(), { timeout: 60_000 })
+        .toMatch(/^https:\/\/db\.[0-9-]+\.sslip\.io\/[a-z]+\/signon\.php#[A-Za-z0-9_-]{43}$/);
+      const url = tab.url();
+      // The tab cannot reach back to the panel.
+      expect(await tab.evaluate(() => window.opener)).toBeNull();
+      await tab.close();
+      if (canCheckSystem) systemCheck("tools", account, uid, url, db, engine);
+    }
+  } finally {
+    await page.context().unroute(toolsHost);
+  }
+});
+
 test("runs the account's commands in its cage", async () => {
   test.skip(!canCheckSystem, "IK_SYSTEM_CHECK is not set");
   systemCheck("cage", account, uid);

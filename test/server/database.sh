@@ -17,6 +17,10 @@
 #   database.sh postgres-attacks NAME UID DB USER PASSWORD OTHER_DB
 #       the account's user against another account's database, the
 #       control plane's cluster, the server's files and its own limits
+#   database.sh tools NAME UID URL DB ENGINE
+#       the database tool's sign-on through the edge with URL, the panel's
+#       link with the ticket after its #, as a temporary user on DB, and
+#       how the tools run; ENGINE is mariadb or postgres
 #   database.sh databases-gone NAME UID
 #       no database or user of the account is left, in either engine
 #
@@ -37,7 +41,7 @@ expect() {
 	if [[ $2 == "$3" ]]; then ok "$1: $2"; else fail "$1: got '$2', want '$3'"; fi
 }
 usage() {
-	sed -n '9,24p' "$0" >&2
+	sed -n '8,25p' "$0" >&2
 	exit 2
 }
 
@@ -247,6 +251,116 @@ check_postgres_attacks() {
 	wait
 }
 
+# tool_curl JAR ARGS...: a request to the database tools' host, through
+# the edge, keeping cookies in JAR as a browser would.
+tool_curl() {
+	local jar=$1
+	shift
+	curl -sS --noproxy '*' --cacert "$pebble_root" --max-time 30 -c "$jar" -b "$jar" "$@" 2>&1
+}
+
+# tool_status JAR URL [ARGS...]: the HTTP status of a request to the tools.
+tool_status() {
+	local jar=$1 url=$2
+	shift 2
+	tool_curl "$jar" -o /dev/null -w '%{http_code}' "$@" "$url"
+}
+
+# check_tools URL ENGINE: the tool's sign-on through the edge, as the
+# panel's new tab walks it (ADR-0023, decision 7), and how the tools run.
+check_tools() {
+	local url=$1 engine=$2 host tool ticket page base want out code tmp signed fresh p sum
+	local tools=/usr/share/innkeeper/dbtools data=/var/lib/innkeeper/dbtools unit=innkeeper-php-innkeeper-dbtools.service
+	if [[ ! $url =~ ^https://(db\.[0-9]+-[0-9]+-[0-9]+-[0-9]+\.sslip\.io)/(phpmyadmin|adminer)/signon\.php#([A-Za-z0-9_-]{43})$ ]]; then
+		fail "the tool's URL: $url"
+		return
+	fi
+	host=${BASH_REMATCH[1]} tool=${BASH_REMATCH[2]} ticket=${BASH_REMATCH[3]}
+	page=https://$host/$tool/signon.php base=https://$host/$tool
+	want=phpmyadmin
+	[[ $engine == postgres ]] && want=adminer
+	expect "$engine's tool" "$tool" "$want"
+	signed=$(mktemp) fresh=$(mktemp)
+
+	# The page the panel's tab opens: its script posts the ticket from the
+	# URL's #, which the browser never sent. The edge may still be getting
+	# the host's certificate.
+	out=$(tool_curl "$fresh" -D - -f --retry 10 --retry-delay 3 --retry-all-errors "$page")
+	if [[ $out == *innkeeper-signon.js* ]]; then ok "the sign-on page"; else fail "the sign-on page: ${out:0:300}"; fi
+	if [[ ${out,,} == *"content-security-policy: default-src 'none'; script-src 'self';"* ]]; then
+		ok "the sign-on page's CSP"
+	else
+		fail "the sign-on page's CSP: $(grep -i '^content-security-policy' <<<"$out")"
+	fi
+
+	# The ticket signs in once, as a temporary user, to the account's
+	# databases of the engine.
+	out=$(tool_curl "$signed" -L -d "ticket=$ticket" -w '\n%{http_code} %{url_effective}' "$page")
+	code=${out##*$'\n'}
+	tmp=$(grep -oE 'ik_tmp_[0-9]{10}_[0-9a-f]{16}' <<<"$out" | head -1 || true)
+	if [[ $code == "200 "* && -n $tmp && $out == *"$db"* ]]; then
+		ok "the ticket signed in to $db as $tmp"
+	else
+		fail "the ticket: $code, ${tmp:-no temporary user}: $(tail -c 300 <<<"${out%$'\n'*}")"
+	fi
+	sum=$(printf %s "$ticket" | sha256sum | cut -d' ' -f1)
+	if [[ ! -e /run/innkeeper/dbtools/tickets/$sum ]]; then ok "the tool took the ticket's file"; else fail "the ticket's file stayed"; fi
+	expect "the ticket a second time" "$(tool_status "$fresh" "$page" -d "ticket=$ticket")" 403
+	if [[ -n $tmp ]]; then
+		if [[ $engine == postgres ]]; then
+			expect "$tmp's roles" "$(root_psql "SELECT string_agg(r.rolname, ',' ORDER BY r.rolname) FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.roleid JOIN pg_roles u ON u.oid = m.member WHERE u.rolname = '$tmp'")" "$db"
+			expect "$tmp's expiry and limit" "$(root_psql "SELECT rolvaliduntil BETWEEN now() + interval '50 minutes' AND now() + interval '1 hour', rolconnlimit FROM pg_roles WHERE rolname = '$tmp'")" "t|10"
+		else
+			expect "$tmp's hosts" "$(root_sql "SELECT GROUP_CONCAT(Host) FROM mysql.global_priv WHERE User = '$tmp'")" localhost
+			expect "$tmp's grants" "$(root_sql "SELECT GROUP_CONCAT(DISTINCT Db) FROM mysql.db WHERE User = '$tmp'")" "${db//_/\\_}"
+			expect "$tmp's connection limit" "$(root_sql "SELECT max_user_connections FROM mysql.user WHERE User = '$tmp'")" 10
+		fi
+	fi
+
+	# What only the tool includes is never served, and nothing works
+	# without a sign-on.
+	if [[ $tool == phpmyadmin ]]; then
+		for p in config.inc.php libraries/classes/Config.php vendor/autoload.php composer.json .innkeeper-release; do
+			expect "$tool/$p" "$(tool_status "$fresh" "$base/$p")" 403
+		done
+		expect "$tool/setup/" "$(tool_status "$fresh" "$base/setup/")" 404
+		expect "$tool without a sign-on" "$(tool_status "$fresh" "$base/index.php")" 302
+	else
+		for p in adminer.php innkeeper.php .innkeeper-release; do
+			expect "$tool/$p" "$(tool_status "$fresh" "$base/$p")" 403
+		done
+		out=$(tool_curl "$fresh" "$base/")
+		if [[ $out == *"Open Adminer from Innkeeper's panel"* && $out != *ik_tmp_* ]]; then
+			ok "$tool without a sign-on shows no login form"
+		else
+			fail "$tool without a sign-on: $(grep -m1 -o '<title>[^<]*' <<<"$out")"
+		fi
+		expect "$tool as $tmp without its session" "$(tool_status "$fresh" "$base/?pgsql=127.0.0.1:5433&username=$tmp&db=$db")" 403
+		# Signed in, the tool reaches no other server, driver or user.
+		expect "$tool to the control plane's cluster" "$(tool_status "$signed" "$base/?pgsql=127.0.0.1:5432&username=$tmp")" 403
+		expect "$tool to MariaDB" "$(tool_status "$signed" "$base/?server=localhost&username=$tmp")" 403
+		expect "$tool as postgres" "$(tool_status "$signed" "$base/?pgsql=127.0.0.1:5433&username=postgres")" 403
+	fi
+
+	# The tools run as their own user, away from accounts' homes, from
+	# pinned releases that only root can change.
+	expect "the tools' PHP user" "$(systemctl show -p User --value "$unit")" innkeeper-dbtools
+	expect "the tools' PHP ProtectHome" "$(systemctl show -p ProtectHome --value "$unit")" yes
+	expect "innkeeper-dbtools's groups" "$(id -nG innkeeper-dbtools)" innkeeper-dbtools
+	out=$(setpriv --reuid="$(id -u innkeeper-dbtools)" --regid="$(id -g innkeeper-dbtools)" --init-groups ls "/home/$name" 2>&1) || true
+	if [[ $out == *"Permission denied"* ]]; then ok "innkeeper-dbtools cannot read /home/$name"; else fail "innkeeper-dbtools reads /home/$name: $out"; fi
+	expect "$tools/$tool" "$(stat -c '%a %U %G' "$tools/$tool")" "755 root root"
+	expect "$tools/phpmyadmin/config.inc.php" "$(stat -c '%a %U %G' "$tools/phpmyadmin/config.inc.php")" "640 root innkeeper-dbtools"
+	expect "$data" "$(stat -c '%a %U %G' "$data")" "711 root root"
+	expect "$data/phpmyadmin-secret" "$(stat -c '%a %U %G' "$data/phpmyadmin-secret")" "600 root root"
+	expect "$data/sessions" "$(stat -c '%a %U %G' "$data/sessions")" "700 innkeeper-dbtools innkeeper-dbtools"
+	expect "/run/innkeeper/dbtools/tickets" "$(stat -c '%a %U %G' /run/innkeeper/dbtools/tickets)" "700 innkeeper-dbtools innkeeper-dbtools"
+	expect "phpMyAdmin's release" "$(cut -d' ' -f1 "$tools/phpmyadmin/.innkeeper-release")" 5.2.3
+	expect "Adminer's release" "$(cut -d' ' -f1 "$tools/adminer/.innkeeper-release")" 6.3.3
+	if [[ ! -e $tools/phpmyadmin/setup ]]; then ok "phpMyAdmin's setup pages are not installed"; else fail "phpMyAdmin's setup pages are installed"; fi
+	rm -f "$signed" "$fresh"
+}
+
 # check_gone: nothing of the account is left in either engine.
 check_gone() {
 	if command -v mariadb >/dev/null && systemctl is-active -q mariadb.service; then
@@ -291,6 +405,17 @@ postgres-attacks)
 	uid=$3 db=$4 db_user=$5 db_password=$6
 	check_names "$uid" "$db" "$db_user" "$db_password" "$7"
 	check_postgres_attacks "$7"
+	;;
+tools)
+	(($# == 6)) || usage
+	uid=$3 db=$5
+	check_names "$uid" "$db"
+	[[ $6 == mariadb || $6 == postgres ]] || usage
+	[[ -s $pebble_root ]] || {
+		fail "no Pebble root at $pebble_root: run server.sh pebble first"
+		exit 1
+	}
+	check_tools "$4" "$6"
 	;;
 databases-gone)
 	(($# == 3)) || usage
