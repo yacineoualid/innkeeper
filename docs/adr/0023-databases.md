@@ -90,9 +90,9 @@ The lab below (2026-12-19) tried MariaDB 10.11 and two PostgreSQL 16 clusters on
      - Apache serves them in a virtual host of their own; a server with no PHP site yet gets Apache and PHP with them (ADR-0021). The edge routes a **host name of their own** to it: `db.<server's sslip.io name>` until the project domain (D2). Never the panel's origin, so a flaw in a tool cannot act in the panel.
    - **Sign-on from the panel**, opened from a database's *Open in phpMyAdmin* or *Open in Adminer*. It needs `hosting.manage` and is audited.
      1. The control plane asks the server (an agent request).
-     2. The agent makes a **temporary database user** with *All* on the project's databases of that engine, valid for one hour.
+     2. The agent makes a **temporary database user** with *All* on the project's databases of that engine, valid for one hour. Its name, `ik_tmp_<expiry>_<random>`, carries its expiry and cannot be a project's. In MariaDB it signs in over the socket only.
      3. It also makes a **one-time ticket**: a random value, valid for 60 seconds, in a file that only the tools' user reads. It answers with the ticket.
-     4. The panel posts the ticket to the tool in a new tab, so it stays out of URLs and logs.
+     4. The panel opens the tool in a new tab with the ticket after the URL's `#`, which browsers do not send, and the tool's page posts it to its own origin, so it stays out of logs. (A form posting it straight to the tool, the first idea, cannot be: the panel's CSP has `form-action 'self'`. Settled in the fourth pull request.)
      5. The tool's sign-on page reads the ticket, deletes it and signs in as the temporary user.
 
      Neither the browser nor the control plane ever sees that user's password.
