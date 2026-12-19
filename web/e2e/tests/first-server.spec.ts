@@ -206,6 +206,8 @@ test("runs the account's commands in its cage", async () => {
 test("applies new limits to an account with a running process", async () => {
   if (canCheckSystem) systemCheck("start", account, uid);
 
+  // Back from the panel to the console's list of accounts.
+  await page.goto("/console/accounts");
   const item = accountItem();
   await item.getByRole("button", { name: `Change the limits of ${account}` }).click();
   const form = page.getByRole("form", { name: `Limits of ${account}` });
