@@ -87,7 +87,7 @@ Sizes are rough: **S** is about one pull request, **M** two or three, **L** four
 - Threat note: logins and the file API.
 - The file manager and the terminal reach the server through agent requests and their tunnels ([ADR-0022](adr/0022-agent-requests.md)), whose first use is reading a PHP site's logs in slice 3.
 - Server checks: SFTP and a shell over SSH as an account, run through the cage.
-- Design: [ADR-0024](adr/0024-ssh-files-and-terminal.md), its six questions waiting for the owner. The server's own OpenSSH, with a drop-in for accounts only; the cage as every account's login shell; no systemd user manager for accounts; keys per project; the terminal over Connect; the file manager as the account, through OpenSSH's `sftp-server` in its cage. Its pull requests: SSH; tunnels and the terminal; the file manager; the threat note.
+- Design: [ADR-0024](adr/0024-ssh-files-and-terminal.md), its six questions decided by the owner on 2026-12-19 as recommended: the server's own OpenSSH, with a drop-in for accounts only; the cage as every account's login shell; no systemd user manager for accounts; keys per project; the terminal over Connect; the file manager as the account, through OpenSSH's `sftp-server` in its cage. Its pull requests: SSH; tunnels and the terminal; the file manager; the threat note.
 
 ### 6. Process apps, workers and cron jobs (M)
 

@@ -123,9 +123,9 @@ What exists:
 
 ## Questions for the owner
 
-Waiting for the owner.
+The owner took all six recommendations on 2026-12-19.
 
-| | Question | Recommended |
+| | Question | Recommended and decided |
 |---|---|---|
 | Q1 | **Which SSH server.** (a) The server's own OpenSSH, with Innkeeper's drop-in for accounts only (decision 1). (b) An SSH server of Innkeeper's own, in Go, on another port. | **(a)**. OpenSSH is what people's tools expect, on the usual port, and it separates privileges itself. (b) would add a second network daemon running as root, written and audited by Innkeeper, on a port people must remember. The lab showed that the drop-in changes nothing for the administrator's own logins. |
 | Q2 | **Whose SSH keys.** (a) The project's keys: anyone who manages the project adds or removes them, and each shows who added it. (b) Each person's own keys, which work on every project they may manage. (c) Both. | **(a)** for P1. It covers keys for machines too, such as a CI job that deploys, and it is how cPanel works. Under (a), a person who leaves keeps access through keys they added until someone removes them, so the console lists those keys when a staff member is removed. (b) would end that access with their role, and can join with customers' own logins in P2. |
