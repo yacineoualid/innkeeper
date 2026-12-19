@@ -2,7 +2,7 @@
 
 import { create } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
-import { createRouterTransport } from "@connectrpc/connect";
+import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
 import {
   AddDomainResponseSchema,
   CheckDomainsResponseSchema,
@@ -15,8 +15,11 @@ import {
   ListSitesResponseSchema,
   PhpSettingsSchema,
   PhpVersionSchema,
+  type ReadSiteLogRequest,
+  ReadSiteLogResponseSchema,
   RemoveSiteResponseSchema,
   SiteKind,
+  SiteLog,
   SiteSchema,
   SiteService,
   SiteState,
@@ -121,6 +124,26 @@ function api(calls: Record<string, (req: unknown) => void>, sites = [blog]) {
         return create(UpdateSiteResponseSchema, { site: php });
       },
       listPhpVersions: () => create(ListPhpVersionsResponseSchema, { versions }),
+      readSiteLog: (req: ReadSiteLogRequest) => {
+        calls.log?.(req);
+        if (calls.logFails)
+          throw new ConnectError(
+            "the site's server is not connected; try again once it is online",
+            Code.FailedPrecondition,
+          );
+        const lines =
+          req.log === SiteLog.ACCESS
+            ? [
+                '203.0.113.7 - - [19/Dec/2026:10:00:00 +0000] "GET /cart.php HTTP/1.1" 200 512',
+                '203.0.113.8 - - [19/Dec/2026:10:00:01 +0000] "GET /<img src=x onerror=alert(1)> HTTP/1.1" 404 0',
+              ]
+            : [];
+        return create(ReadSiteLogResponseSchema, {
+          lines,
+          sizeBytes: BigInt(lines.join("\n").length),
+          readAt: timestampFromDate(new Date("2026-12-19T10:00:05Z")),
+        });
+      },
     });
   });
 }
@@ -275,6 +298,48 @@ describe("Sites", () => {
       expect(screen.queryByRole("form", { name: "What shop runs" })).not.toBeInTheDocument(),
     );
     await expectAccessible();
+  });
+
+  it("shows the end of a PHP site's logs, to readers too", async () => {
+    const log = vi.fn();
+    renderWithApi(<Sites projectId="a1" canManage={false} />, api({ log }, [php, blog]));
+    const sites = await screen.findByRole("list", { name: "Sites" });
+    expect(within(sites).queryByRole("button", { name: "Logs of blog" })).not.toBeInTheDocument();
+    const button = within(sites).getByRole("button", { name: "Logs of shop" });
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(button);
+    expect(button).toHaveAttribute("aria-expanded", "true");
+    const logs = screen.getByRole("region", { name: "Logs of shop" });
+    expect(await within(logs).findByText("No lines yet.")).toBeInTheDocument();
+    expect(log).toHaveBeenLastCalledWith(
+      expect.objectContaining({ siteId: "s3", log: SiteLog.ERROR, lines: 100 }),
+    );
+
+    fireEvent.click(within(logs).getByRole("radio", { name: "Requests" }));
+    const access = await within(logs).findByRole("region", { name: "Access log of shop" });
+    expect(access).toHaveTextContent("GET /cart.php");
+    // A visitor's markup stays text.
+    expect(access).toHaveTextContent("GET /<img src=x onerror=alert(1)>");
+    expect(access.querySelector("img")).toBeNull();
+    expect(
+      within(logs).getByText(/^Every line, read .*\. Logs are kept 14 days\.$/),
+    ).toBeInTheDocument();
+    expect(log).toHaveBeenLastCalledWith(expect.objectContaining({ log: SiteLog.ACCESS }));
+    await expectAccessible();
+
+    const calls = log.mock.calls.length;
+    fireEvent.click(within(logs).getByRole("button", { name: "Fetch again" }));
+    await waitFor(() => expect(log).toHaveBeenCalledTimes(calls + 1));
+
+    fireEvent.click(button);
+    expect(screen.queryByRole("region", { name: "Logs of shop" })).not.toBeInTheDocument();
+  });
+
+  it("says when a site's logs cannot be read", async () => {
+    renderWithApi(<Sites projectId="a1" canManage />, api({ logFails: () => {} }, [php]));
+    fireEvent.click(await screen.findByRole("button", { name: "Logs of shop" }));
+    const logs = screen.getByRole("region", { name: "Logs of shop" });
+    expect(await within(logs).findByText(/server is not connected/)).toBeInTheDocument();
   });
 
   it("turns a PHP site static, keeping its PHP for later", async () => {

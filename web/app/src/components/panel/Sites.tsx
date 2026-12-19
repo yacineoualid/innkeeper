@@ -2,7 +2,13 @@
 
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
-import { type DomainCheck, type PhpVersion, type Site, SiteService } from "@innkeeper/api";
+import {
+  type DomainCheck,
+  type PhpVersion,
+  type Site,
+  SiteKind,
+  SiteService,
+} from "@innkeeper/api";
 import { Badge, Button, Card, Checkbox, EmptyState, Field, Notice } from "@innkeeper/ui";
 import { Globe, Plus } from "lucide-react";
 import { type FormEvent, useState } from "react";
@@ -14,6 +20,7 @@ import {
   kindLabel,
   siteRefreshInterval,
 } from "../../lib/sites.ts";
+import { SiteLogs } from "./SiteLogs.tsx";
 import {
   defaultPhpVersion,
   type KindChoice,
@@ -76,6 +83,7 @@ function SiteItem({
   onChange: () => Promise<unknown>;
 }) {
   const [changing, setChanging] = useState(false);
+  const [showLogs, setShowLogs] = useState(false);
   const transport = useTransport();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -120,17 +128,26 @@ function SiteItem({
           <Badge tone={tone}>{label}</Badge>
           <Badge tone="neutral">{kindLabel(site)}</Badge>
         </div>
-        {canManage && (
-          <div className="flex gap-2">
-            {!changing && (
-              <Button
-                aria-label={`Change what ${site.name} runs`}
-                disabled={busy}
-                onClick={() => setChanging(true)}
-              >
-                Change
-              </Button>
-            )}
+        <div className="flex gap-2">
+          {site.kind === SiteKind.PHP && (
+            <Button
+              aria-label={`Logs of ${site.name}`}
+              aria-expanded={showLogs}
+              onClick={() => setShowLogs(!showLogs)}
+            >
+              Logs
+            </Button>
+          )}
+          {canManage && !changing && (
+            <Button
+              aria-label={`Change what ${site.name} runs`}
+              disabled={busy}
+              onClick={() => setChanging(true)}
+            >
+              Change
+            </Button>
+          )}
+          {canManage && (
             <Button
               variant="danger"
               busy={busy}
@@ -139,9 +156,10 @@ function SiteItem({
             >
               Remove
             </Button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
+      {showLogs && <SiteLogs site={site} />}
       {changing && (
         <SiteStackForm
           site={site}
