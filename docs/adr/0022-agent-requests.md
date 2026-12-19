@@ -48,7 +48,9 @@ What exists:
 
 ## Questions for the owner
 
-| | Question | Recommended |
+The owner took all three recommendations on 2026-12-19.
+
+| | Question | Recommended and decided |
 |---|---|---|
 | Q1 | **How terminals and file transfers travel.** (a) A tunnel per session, a stream of its own that the agent opens (decision 6). (b) Everything on the one stream, divided into numbered frames. | **(a)**. HTTP/2 gives each tunnel its own flow control, so one busy session cannot slow the heartbeats, the desired state or other sessions. One stream would need flow control of Innkeeper's own. |
 | Q2 | **Who may read a site's logs, and is each read audited?** Logs hold visitors' addresses and the pages they asked for, which is personal data. (a) Anyone with `hosting.read`, with no audit event per read. (b) A new permission, `hosting.logs`, with an audit event per read. | **(a)** for now. Only staff use the console and panel in P1, and `hosting.read` already shows them the sites. A per-read audit event would mostly be noise. Customers' own logins (P2) will see only their own sites' logs. Terminal sessions and file changes (slice 5) will be audited. |
