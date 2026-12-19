@@ -34,6 +34,7 @@ import {
   presetLabels,
 } from "../../lib/databases.ts";
 import { errorMessage } from "../../lib/errors.ts";
+import { formatBytes } from "../../lib/nodes.ts";
 import { StepUpCancelled } from "../../lib/stepup.ts";
 import { useStepUp } from "../StepUp.tsx";
 
@@ -82,6 +83,13 @@ export function Databases({
   );
   const [shown, setShown] = useState<Credentials>();
   const databases = data?.databases ?? [];
+  // Sizes come from the project's server, when it answers (ADR-0022).
+  const sizes = useQuery(
+    DatabaseService.method.readDatabaseSizes,
+    { projectId },
+    { enabled: databases.length > 0, retry: false, refetchOnWindowFocus: false },
+  );
+  const sizeOf = new Map(sizes.data?.sizes.map((s) => [s.databaseId, s.bytes]));
   const users = data?.users ?? [];
   return (
     <Card title="Databases">
@@ -98,7 +106,13 @@ export function Databases({
         {databases.length > 0 && (
           <ul aria-label="Databases" className="divide-y divide-line">
             {databases.map((d) => (
-              <DatabaseItem key={d.id} database={d} canManage={canManage} onChange={refetch} />
+              <DatabaseItem
+                key={d.id}
+                database={d}
+                size={sizeOf.get(d.id)}
+                canManage={canManage}
+                onChange={refetch}
+              />
             ))}
           </ul>
         )}
@@ -209,10 +223,13 @@ function CopyField({ label, value }: { label: string; value: string }) {
 
 function DatabaseItem({
   database: d,
+  size,
   canManage,
   onChange,
 }: {
   database: Database;
+  /** Its size in bytes, if its server told. */
+  size?: bigint;
   canManage: boolean;
   onChange: () => Promise<unknown>;
 }) {
@@ -253,6 +270,7 @@ function DatabaseItem({
       </div>
       <p className="text-xs text-fg-muted">
         {detail && `${detail} `}Host <span className="font-mono">{d.host}</span>, port {d.port}.
+        {size !== undefined && ` Size ${formatBytes(size)}.`}
       </p>
       {removing && (
         <div className="flex flex-col gap-2 rounded-md border border-line p-3">

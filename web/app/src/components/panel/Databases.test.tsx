@@ -13,9 +13,11 @@ import {
   DatabasePreset,
   DatabaseSchema,
   DatabaseService,
+  DatabaseSizeSchema,
   DatabaseState,
   DatabaseUserSchema,
   ListDatabasesResponseSchema,
+  ReadDatabaseSizesResponseSchema,
   RemoveDatabaseResponseSchema,
   RemoveDatabaseUserResponseSchema,
   ResetDatabasePasswordResponseSchema,
@@ -73,6 +75,10 @@ function api(calls: Record<string, (req: unknown) => void>, databases = [shop, a
   return createRouterTransport(({ service }) => {
     service(DatabaseService, {
       listDatabases: () => create(ListDatabasesResponseSchema, { databases, users: [shopUser] }),
+      readDatabaseSizes: () =>
+        create(ReadDatabaseSizesResponseSchema, {
+          sizes: [create(DatabaseSizeSchema, { databaseId: "d1", bytes: 3_250_000n })],
+        }),
       createDatabase: (req: CreateDatabaseRequest) => {
         calls.createDatabase?.(req);
         const d = create(DatabaseSchema, {
@@ -147,6 +153,9 @@ describe("Databases", () => {
       within(first).getByText(/does not install MariaDB yet\. \(EngineNotAvailable\)/),
     ).toBeInTheDocument();
     expect(second).toHaveTextContent("Host 127.0.0.1, port 5433.");
+    // The size the server gave; none for a database it did not measure.
+    expect(await within(first).findByText(/Size 3\.1 MiB\./)).toBeInTheDocument();
+    expect(second).not.toHaveTextContent("Size");
     const users = screen.getByRole("list", { name: "Database users" });
     expect(within(users).getByText("alice_shop: All")).toBeInTheDocument();
     // Readers see no buttons and no forms.
