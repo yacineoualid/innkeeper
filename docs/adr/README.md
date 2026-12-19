@@ -27,6 +27,7 @@ Each significant technical choice is recorded here as a short ADR, so the reason
 | [0021](0021-php-sites.md) | PHP sites: Apache, and PHP-FPM per account | Proposed |
 | [0022](0022-agent-requests.md) | Agent requests: the control plane asks, the agent answers | Proposed |
 | [0023](0023-databases.md) | Databases: MariaDB and PostgreSQL for projects | Proposed |
+| [0024](0024-ssh-files-and-terminal.md) | SSH, files and the terminal for projects | Proposed |
 
 ## Process
 
