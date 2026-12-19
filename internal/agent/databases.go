@@ -11,28 +11,28 @@ import (
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	"github.com/yacineoualid/innkeeper/internal/agent/mariadb"
+	"github.com/yacineoualid/innkeeper/internal/agent/postgres"
 	"github.com/yacineoualid/innkeeper/internal/agent/webstack"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
 	"github.com/yacineoualid/innkeeper/internal/hosting/database"
 )
 
-// MariaDB makes MariaDB databases and users (ADR-0023); *mariadb.Server
-// is one.
-type MariaDB interface {
+// Engine makes one engine's databases and users (ADR-0023);
+// *mariadb.Server and *postgres.Server are engines.
+type Engine interface {
 	Installed() bool
 	Ensure(ctx context.Context) error
 	ApplyDatabase(ctx context.Context, name string) error
 	DropDatabase(ctx context.Context, name string) error
-	ApplyUser(ctx context.Context, u mariadb.User) error
+	ApplyUser(ctx context.Context, u database.User) error
 	DropUser(ctx context.Context, name string) error
 	Sizes(ctx context.Context, names []string) (map[string]uint64, error)
 }
 
 // databases reconciles databases and their users (ADR-0023). It installs
-// MariaDB with a project's first MariaDB database; PostgreSQL comes in the
-// next pull request, so its objects are reported degraded until then.
+// an engine with a project's first database of it.
 type databases struct {
-	mariadb MariaDB
+	engines map[string]Engine
 	objects func(kind string) []*agentv1.DesiredObject
 }
 
@@ -42,14 +42,26 @@ func newDatabases() *databases {
 	if b, err := os.ReadFile("/etc/os-release"); err == nil {
 		o = parseOSRelease(string(b))
 	}
-	return &databases{mariadb: mariadb.New(
-		mariadb.OS{ID: o.ID, IDLike: o.IDLike, VersionID: o.VersionID, Codename: o.VersionCodename},
-		webstack.ExecRunner{},
-	)}
+	return &databases{engines: map[string]Engine{
+		database.MariaDB: mariadb.New(
+			mariadb.OS{ID: o.ID, IDLike: o.IDLike, VersionID: o.VersionID, Codename: o.VersionCodename},
+			webstack.ExecRunner{}),
+		database.PostgreSQL: postgres.New(
+			postgres.OS{ID: o.ID, IDLike: o.IDLike, VersionID: o.VersionID, Codename: o.VersionCodename},
+			webstack.ExecRunner{}),
+	}}
 }
 
 func (d *databases) useDesired(objects func(kind string) []*agentv1.DesiredObject) {
 	d.objects = objects
+}
+
+// engineName is an engine's name in reasons and messages.
+func engineName(engine string) string {
+	if engine == database.PostgreSQL {
+		return "PostgreSQL"
+	}
+	return "MariaDB"
 }
 
 func (d *databases) Apply(ctx context.Context, obj *agentv1.DesiredObject) Result {
@@ -57,25 +69,26 @@ func (d *databases) Apply(ctx context.Context, obj *agentv1.DesiredObject) Resul
 	if err != nil {
 		return failed("InvalidSpec", err.Error())
 	}
-	if engine == database.PostgreSQL {
-		return degraded("EngineNotAvailable", "this version of the agent does not install PostgreSQL yet")
+	e := d.engines[engine]
+	if e == nil {
+		return degraded("EngineNotAvailable", "this agent does not run "+engineName(engine))
 	}
-	if err := d.mariadb.Ensure(ctx); err != nil {
-		return failed("MariaDB", err.Error())
+	if err := e.Ensure(ctx); err != nil {
+		return failed(engineName(engine), err.Error())
 	}
 	if spec := obj.GetDatabase(); spec != nil {
-		err = d.mariadb.ApplyDatabase(ctx, spec.GetName())
+		err = e.ApplyDatabase(ctx, spec.GetName())
 	} else {
-		err = d.mariadb.ApplyUser(ctx, mariadbUser(obj.GetDatabaseUser()))
+		err = e.ApplyUser(ctx, userOf(obj.GetDatabaseUser()))
 	}
 	if err != nil {
-		return failed("MariaDB", err.Error())
+		return failed(engineName(engine), err.Error())
 	}
 	return ready()
 }
 
-func mariadbUser(spec *agentv1.DatabaseUserSpec) mariadb.User {
-	u := mariadb.User{
+func userOf(spec *agentv1.DatabaseUserSpec) database.User {
+	u := database.User{
 		Name: spec.GetName(), Verifier: spec.GetVerifier(), ConnectionLimit: spec.GetConnectionLimit(),
 		Grants: make(map[string]string, len(spec.GetGrants())),
 	}
@@ -86,22 +99,26 @@ func mariadbUser(spec *agentv1.DatabaseUserSpec) mariadb.User {
 }
 
 // Delete drops a database with its data, or a user. A spec the agent never
-// applied, or MariaDB that is not installed, leaves nothing to drop.
+// applied, or an engine that is not installed, leaves nothing to drop.
 func (d *databases) Delete(ctx context.Context, obj *agentv1.DesiredObject) Result {
 	engine, err := checkDatabaseObject(obj)
-	if err != nil || engine == database.PostgreSQL || !d.mariadb.Installed() {
+	if err != nil {
 		return deleted()
 	}
-	if err := d.mariadb.Ensure(ctx); err != nil {
-		return failed("MariaDB", err.Error())
+	e := d.engines[engine]
+	if e == nil || !e.Installed() {
+		return deleted()
+	}
+	if err := e.Ensure(ctx); err != nil {
+		return failed(engineName(engine), err.Error())
 	}
 	if spec := obj.GetDatabase(); spec != nil {
-		err = d.mariadb.DropDatabase(ctx, spec.GetName())
+		err = e.DropDatabase(ctx, spec.GetName())
 	} else {
-		err = d.mariadb.DropUser(ctx, obj.GetDatabaseUser().GetName())
+		err = e.DropUser(ctx, obj.GetDatabaseUser().GetName())
 	}
 	if err != nil {
-		return failed("MariaDB", err.Error())
+		return failed(engineName(engine), err.Error())
 	}
 	return deleted()
 }
@@ -116,26 +133,30 @@ func (d *databases) answer(ctx context.Context, req *agentv1.AgentRequest) (*age
 	if err := account.CheckName(rs.GetAccount()); err != nil {
 		return requestError(req, agentv1.AgentError_CODE_INVALID, err.Error()), true
 	}
-	var names []string
+	byEngine := map[string][]string{}
 	if d.objects != nil {
 		for _, o := range d.objects(database.Kind) {
 			spec := o.GetDatabase()
-			if o.GetDeleted() || spec.GetAccount() != rs.GetAccount() || spec.GetEngine() != database.MariaDB {
+			if o.GetDeleted() || spec.GetAccount() != rs.GetAccount() {
 				continue
 			}
 			if database.CheckFullName(spec.GetAccount(), spec.GetName()) == nil {
-				names = append(names, spec.GetName())
+				byEngine[spec.GetEngine()] = append(byEngine[spec.GetEngine()], spec.GetName())
 			}
 		}
 	}
 	out := &agentv1.ReadDatabaseSizesResponse{}
-	if len(names) > 0 && d.mariadb.Installed() {
-		sizes, err := d.mariadb.Sizes(ctx, names)
+	for _, engine := range slices.Sorted(maps.Keys(byEngine)) {
+		e := d.engines[engine]
+		if e == nil || !e.Installed() {
+			continue
+		}
+		sizes, err := e.Sizes(ctx, byEngine[engine])
 		if err != nil {
-			return requestError(req, agentv1.AgentError_CODE_FAILED, err.Error()), true
+			return requestError(req, agentv1.AgentError_CODE_FAILED, engineName(engine)+": "+err.Error()), true
 		}
 		for _, n := range slices.Sorted(maps.Keys(sizes)) {
-			out.Sizes = append(out.Sizes, &agentv1.DatabaseSize{Name: n, Engine: database.MariaDB, Bytes: sizes[n]})
+			out.Sizes = append(out.Sizes, &agentv1.DatabaseSize{Name: n, Engine: engine, Bytes: sizes[n]})
 		}
 	}
 	return &agentv1.AgentResponse{Result: &agentv1.AgentResponse_ReadDatabaseSizes{ReadDatabaseSizes: out}}, true

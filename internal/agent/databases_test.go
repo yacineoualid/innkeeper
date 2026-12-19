@@ -11,21 +11,20 @@ import (
 	"testing"
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
-	"github.com/yacineoualid/innkeeper/internal/agent/mariadb"
 	"github.com/yacineoualid/innkeeper/internal/hosting/database"
 )
 
-// fakeMariaDB records what the reconciler asks of MariaDB.
-type fakeMariaDB struct {
+// fakeEngine records what the reconciler asks of an engine.
+type fakeEngine struct {
 	installed bool
 	calls     []string
-	user      mariadb.User
+	user      database.User
 	fail      error
 	ensureErr error
 }
 
-func (f *fakeMariaDB) Installed() bool { return f.installed }
-func (f *fakeMariaDB) Ensure(context.Context) error {
+func (f *fakeEngine) Installed() bool { return f.installed }
+func (f *fakeEngine) Ensure(context.Context) error {
 	f.calls = append(f.calls, "ensure")
 	if f.ensureErr == nil {
 		f.installed = true
@@ -33,28 +32,28 @@ func (f *fakeMariaDB) Ensure(context.Context) error {
 	return f.ensureErr
 }
 
-func (f *fakeMariaDB) ApplyDatabase(_ context.Context, name string) error {
+func (f *fakeEngine) ApplyDatabase(_ context.Context, name string) error {
 	f.calls = append(f.calls, "apply "+name)
 	return f.fail
 }
 
-func (f *fakeMariaDB) DropDatabase(_ context.Context, name string) error {
+func (f *fakeEngine) DropDatabase(_ context.Context, name string) error {
 	f.calls = append(f.calls, "drop "+name)
 	return f.fail
 }
 
-func (f *fakeMariaDB) ApplyUser(_ context.Context, u mariadb.User) error {
+func (f *fakeEngine) ApplyUser(_ context.Context, u database.User) error {
 	f.calls = append(f.calls, "apply user "+u.Name)
 	f.user = u
 	return f.fail
 }
 
-func (f *fakeMariaDB) DropUser(_ context.Context, name string) error {
+func (f *fakeEngine) DropUser(_ context.Context, name string) error {
 	f.calls = append(f.calls, "drop user "+name)
 	return f.fail
 }
 
-func (f *fakeMariaDB) Sizes(_ context.Context, names []string) (map[string]uint64, error) {
+func (f *fakeEngine) Sizes(_ context.Context, names []string) (map[string]uint64, error) {
 	f.calls = append(f.calls, "sizes "+strings.Join(names, ","))
 	out := map[string]uint64{}
 	for i, n := range names {
@@ -93,8 +92,8 @@ func TestDatabasesReconciler(t *testing.T) {
 		obj    *agentv1.DesiredObject
 		reason string
 	}{
-		{"a PostgreSQL database", dbObject("alice", database.PostgreSQL, "alice_shop"), "EngineNotAvailable"},
-		{"a PostgreSQL user", userObject(t, func(u *agentv1.DatabaseUserSpec) {
+		{"a database of an engine the agent does not run", dbObject("alice", database.PostgreSQL, "alice_shop"), "EngineNotAvailable"},
+		{"a user of an engine the agent does not run", userObject(t, func(u *agentv1.DatabaseUserSpec) {
 			u.Engine, u.Verifier = database.PostgreSQL, pgVerifier
 		}), "EngineNotAvailable"},
 		{"another account's name", dbObject("alice", database.MariaDB, "alicexa_shop"), "InvalidSpec"},
@@ -109,8 +108,9 @@ func TestDatabasesReconciler(t *testing.T) {
 		{"no connections", userObject(t, func(u *agentv1.DatabaseUserSpec) { u.ConnectionLimit = 0 }), "InvalidSpec"},
 		{"no spec", &agentv1.DesiredObject{Kind: database.Kind}, "InvalidSpec"},
 	} {
-		m := &fakeMariaDB{}
-		r := &databases{mariadb: m}
+		// This reconciler runs MariaDB only.
+		m := &fakeEngine{}
+		r := &databases{engines: map[string]Engine{database.MariaDB: m}}
 		if got := r.Apply(bg, tc.obj); got.Reason != tc.reason {
 			t.Errorf("%s: %v %s %s, want %s", tc.name, got.State, got.Reason, got.Message, tc.reason)
 		}
@@ -121,8 +121,8 @@ func TestDatabasesReconciler(t *testing.T) {
 }
 
 func TestDatabasesMariaDB(t *testing.T) {
-	m := &fakeMariaDB{}
-	r := &databases{mariadb: m}
+	m := &fakeEngine{}
+	r := &databases{engines: map[string]Engine{database.MariaDB: m}}
 	if got := r.Apply(bg, dbObject("alice", database.MariaDB, "alice_shop")); got.State != agentv1.ObjectState_OBJECT_STATE_READY {
 		t.Errorf("database: %v", got)
 	}
@@ -162,8 +162,8 @@ func TestDatabasesMariaDB(t *testing.T) {
 	if want := []string{"ensure", "drop alice_shop", "ensure", "drop user alice_app"}; !slices.Equal(m.calls, want) {
 		t.Errorf("calls %q, want %q", m.calls, want)
 	}
-	fresh := &fakeMariaDB{}
-	if got := (&databases{mariadb: fresh}).Delete(bg, dbObject("alice", database.MariaDB, "alice_shop")); got.State != agentv1.ObjectState_OBJECT_STATE_DELETED || len(fresh.calls) != 0 {
+	fresh := &fakeEngine{}
+	if got := (&databases{engines: map[string]Engine{database.MariaDB: fresh}}).Delete(bg, dbObject("alice", database.MariaDB, "alice_shop")); got.State != agentv1.ObjectState_OBJECT_STATE_DELETED || len(fresh.calls) != 0 {
 		t.Errorf("not installed: %v, %q", got, fresh.calls)
 	}
 	m.fail = errors.New("ERROR 1010")
@@ -173,8 +173,8 @@ func TestDatabasesMariaDB(t *testing.T) {
 }
 
 func TestDatabaseSizes(t *testing.T) {
-	m := &fakeMariaDB{installed: true}
-	r := &databases{mariadb: m}
+	m, pg := &fakeEngine{installed: true}, &fakeEngine{installed: true}
+	r := &databases{engines: map[string]Engine{database.MariaDB: m, database.PostgreSQL: pg}}
 	gone := dbObject("alice", database.MariaDB, "alice_old")
 	gone.Deleted = true
 	objects := []*agentv1.DesiredObject{
@@ -202,9 +202,10 @@ func TestDatabaseSizes(t *testing.T) {
 	for _, s := range resp.GetReadDatabaseSizes().GetSizes() {
 		got = append(got, s.GetName())
 	}
-	// Only alice's MariaDB databases that are not removed.
-	if !slices.Equal(got, []string{"alice_logs", "alice_shop"}) || m.calls[0] != "sizes alice_shop,alice_logs" {
-		t.Errorf("sizes %v, calls %q", got, m.calls)
+	// Only alice's databases that are not removed, from each engine.
+	if !slices.Equal(got, []string{"alice_logs", "alice_shop", "alice_app"}) || m.calls[0] != "sizes alice_shop,alice_logs" ||
+		pg.calls[0] != "sizes alice_app" {
+		t.Errorf("sizes %v, calls %q %q", got, m.calls, pg.calls)
 	}
 	if e := ask("x").GetError(); e.GetCode() != agentv1.AgentError_CODE_INVALID {
 		t.Errorf("a bad account: %v", e)
@@ -218,5 +219,31 @@ func TestDatabaseSizes(t *testing.T) {
 	}
 	if _, ok := r.answer(bg, &agentv1.AgentRequest{}); ok {
 		t.Error("answered a request of another kind")
+	}
+}
+
+func TestDatabasesPostgreSQL(t *testing.T) {
+	m, pg := &fakeEngine{}, &fakeEngine{}
+	r := &databases{engines: map[string]Engine{database.MariaDB: m, database.PostgreSQL: pg}}
+	verifier, err := database.Verifier(database.PostgreSQL, "x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	user := userObject(t, func(u *agentv1.DatabaseUserSpec) { u.Engine, u.Verifier = database.PostgreSQL, verifier })
+	for _, obj := range []*agentv1.DesiredObject{dbObject("alice", database.PostgreSQL, "alice_shop"), user} {
+		if got := r.Apply(bg, obj); got.State != agentv1.ObjectState_OBJECT_STATE_READY {
+			t.Errorf("apply: %v", got)
+		}
+	}
+	if want := []string{"ensure", "apply alice_shop", "ensure", "apply user alice_app"}; !slices.Equal(pg.calls, want) || len(m.calls) != 0 {
+		t.Errorf("calls %q and %q", pg.calls, m.calls)
+	}
+	pg.fail = errors.New("ERROR: permission denied")
+	if got := r.Apply(bg, user); got.Reason != "PostgreSQL" {
+		t.Errorf("a failure: %v", got)
+	}
+	pg.fail = nil
+	if got := r.Delete(bg, user); got.State != agentv1.ObjectState_OBJECT_STATE_DELETED || pg.calls[len(pg.calls)-1] != "drop user alice_app" {
+		t.Errorf("delete: %v, %q", got, pg.calls)
 	}
 }

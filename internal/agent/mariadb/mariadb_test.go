@@ -251,7 +251,7 @@ func TestGrantChanges(t *testing.T) {
 		},
 	} {
 		var b strings.Builder
-		grantChanges(&b, User{Name: "alice_app", Grants: tc.grants}, "localhost", tc.rows)
+		grantChanges(&b, database.User{Name: "alice_app", Grants: tc.grants}, "localhost", tc.rows)
 		if b.String() != tc.want {
 			t.Errorf("%s:\n%s\nwant\n%s", tc.name, b.String(), tc.want)
 		}
@@ -265,9 +265,9 @@ func TestChecksNames(t *testing.T) {
 		s.ApplyDatabase(bg, "alice_shop`; DROP DATABASE mysql; --"),
 		s.ApplyDatabase(bg, "performance_schema"),
 		s.DropDatabase(bg, "mysql"),
-		s.ApplyUser(bg, User{Name: "alice_app", Verifier: "*' OR 1"}),
-		s.ApplyUser(bg, User{Name: "alice_app", Verifier: verifier, Grants: map[string]string{"bob_shop": "all"}}),
-		s.ApplyUser(bg, User{Name: "alice_app", Verifier: verifier, Grants: map[string]string{"alice_shop": "superuser"}}),
+		s.ApplyUser(bg, database.User{Name: "alice_app", Verifier: "*' OR 1"}),
+		s.ApplyUser(bg, database.User{Name: "alice_app", Verifier: verifier, Grants: map[string]string{"bob_shop": "all"}}),
+		s.ApplyUser(bg, database.User{Name: "alice_app", Verifier: verifier, Grants: map[string]string{"alice_shop": "superuser"}}),
 		s.DropUser(bg, "root"),
 	} {
 		if err == nil {
@@ -307,7 +307,7 @@ func TestLiveServer(t *testing.T) {
 	if _, err := clientSQL(bg, "CREATE USER 'iktalice_app'@'%' IDENTIFIED BY 'x';"); err != nil {
 		t.Fatal(err)
 	}
-	u := User{Name: "iktalice_app", Verifier: verifier, ConnectionLimit: 20, Grants: map[string]string{"iktalice_a_b": "all"}}
+	u := database.User{Name: "iktalice_app", Verifier: verifier, ConnectionLimit: 20, Grants: map[string]string{"iktalice_a_b": "all"}}
 	if err := s.ApplyUser(bg, u); err != nil {
 		t.Fatal(err)
 	}

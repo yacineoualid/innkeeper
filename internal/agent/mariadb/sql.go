@@ -13,17 +13,6 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/hosting/database"
 )
 
-// User is a database user as the server must have it.
-type User struct {
-	// Name is the full name, such as alice_app.
-	Name string
-	// Verifier is its mysql_native_password hash.
-	Verifier        string
-	ConnectionLimit uint32
-	// Grants maps the full names of databases to presets.
-	Grants map[string]string
-}
-
 // ident quotes an identifier. Names are checked before they get here; the
 // quoting keeps any other value an identifier all the same.
 func ident(name string) string { return "`" + strings.ReplaceAll(name, "`", "``") + "`" }
@@ -108,7 +97,7 @@ func (s *Server) DropDatabase(ctx context.Context, name string) error {
 // ApplyUser makes a user, for the socket and loopback, with its verifier,
 // connection limit and exactly the grants listed. It changes only what
 // differs, so a site never loses a privilege it keeps, even for a moment.
-func (s *Server) ApplyUser(ctx context.Context, u User) error {
+func (s *Server) ApplyUser(ctx context.Context, u database.User) error {
 	if err := checkName(u.Name); err != nil {
 		return err
 	}
@@ -167,7 +156,7 @@ func (s *Server) ApplyUser(ctx context.Context, u User) error {
 // grantChanges writes the GRANT and REVOKE statements that make a user's
 // grants for one host what u lists. rows are the user's rows of mysql.db,
 // with all their columns.
-func grantChanges(script *strings.Builder, u User, host string, rows []map[string]string) {
+func grantChanges(script *strings.Builder, u database.User, host string, rows []map[string]string) {
 	who := account(u.Name, host)
 	have := map[string]map[string]string{}
 	for _, r := range rows {

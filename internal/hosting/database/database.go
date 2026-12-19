@@ -54,6 +54,17 @@ const (
 	PostgreSQLPort = 5433
 )
 
+// User is a database user as its server must have it.
+type User struct {
+	// Name is the full name, such as alice_app.
+	Name string
+	// Verifier is what the engine checks the password against.
+	Verifier        string
+	ConnectionLimit uint32
+	// Grants maps the full names of the account's databases to presets.
+	Grants map[string]string
+}
+
 // DefaultConnectionLimit is how many connections a user may have open at
 // once.
 const DefaultConnectionLimit = 20
