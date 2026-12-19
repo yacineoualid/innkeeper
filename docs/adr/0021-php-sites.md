@@ -54,10 +54,11 @@ What the spikes measured:
      - `pm = ondemand`, and workers stop after 10 seconds without work;
      - the agent stops a master that has had no worker for 15 minutes; its socket stays, so the next request starts it again;
      - `pm.max_children` follows the account's memory limit.
-   - **Only the account's own sites reach its pools.** Apache's user may connect to every pool's socket. A `.htaccess` file can send a request on to any socket (`RewriteRule … [P]`), with FastCGI parameters of its own (`SetEnv PHP_ADMIN_VALUE …`). Sent to another account's pool, such a request would run code as that account.
-     - Each pool's `<Proxy>` section therefore requires the request's document root to be in its account's home (`Require expr`). A `.htaccess` file cannot change the document root.
-     - The server checks attack this from one account's site against another's pool.
-     - If the check misses a way in, the fallback is socket names that cannot be guessed. They would sit in a directory that Apache may pass through but not list, and Innkeeper's Apache files would be readable by root only.
+   - **Only the account's own sites reach its pools.** Apache's user may connect to every pool's socket, and a `.htaccess` file can send a request to any of them (`SetHandler proxy:unix:…`). If it could also choose the script and PHP settings (`ProxyFCGISetEnvIf`), it would run code as the other account. Three measures together stop this. They were tried in a lab (below), after the first idea failed there.
+     - **Each virtual host forces the script into its own document root.** A `<Location />` section, which Apache merges after `.htaccess` files, sets `SCRIPT_FILENAME` from the document root and the script's path, removes `PHP_ADMIN_VALUE`, and sends the panel's settings as `PHP_VALUE`.
+     - **`.htaccess` files may not set FastCGI parameters**: `ProxyFCGISetEnvIf` and `ProxyFCGIBackendType` are left out of what they may use (Q4, as refined below). Otherwise an `<If>` section in `.htaccess`, which Apache merges after `<Location>`, could undo the first measure.
+     - **Each pool sees only its own account's home** (its sandbox). A request that another account's `.htaccess` sends to it names a file inside that other account's site, which the pool cannot open.
+     - **Not used:** the first idea was a `<Proxy>` section per pool requiring the request's document root to be in its account's home. It does not apply to proxying that a `.htaccess` file starts, and failed in the lab. Unguessable socket names would not help either: every user can read the sockets' paths in `/proc/net/unix`.
    - **Sessions** go to `~/.php/sessions`, not `/tmp`. A private `/tmp` is emptied whenever the idle master stops, which would sign visitors out.
    - **PHP's errors** go to the site's Apache error log, through FastCGI.
 4. **Packages are installed on first use** (Q1), from a fixed list in the agent's code. The control plane never names a package. The list:
@@ -100,6 +101,25 @@ The owner took all four recommendations on 2026-12-18.
 | Q2 | **The default PHP version, and 7.4.** | The default for new sites is the newest version that WordPress supports without exceptions when the slice ships; check it then. **7.4 is offered for old sites only**, marked in the panel as having no security support from the PHP project. Both repositories publish 7.4 for both systems today; the server checks confirm it. |
 | Q3 | **PHP settings per site.** (a) A short list in the panel: memory limit, upload size, execution time, and whether errors are shown. (b) A free `php.ini` editor. | **(a)**, applied through the FastCGI parameters that the site's virtual host sends (`PHP_VALUE`). The account's own `.user.ini` files keep working, as cPanel users expect, for anything else. A free editor can come later. |
 | Q4 | **What `.htaccess` files may do.** (a) `AllowOverride All`, as on cPanel. (b) A narrower list, such as `AuthConfig FileInfo Indexes Limit` and a few `Options`. | **(a)**, so that sites moved from cPanel work unchanged. What `.htaccess` could abuse is closed elsewhere: links by the `nosymfollow` view, FIFOs by the filter, CGI, SSI and the status pages by leaving their modules off, and other accounts' pools by the check in decision 3. |
+
+**Q4, as refined on 2026-12-19.** `AllowOverride All` lets `.htaccess` files use `ProxyFCGISetEnvIf`, which the lab showed is enough for one account to run code as another (decision 3). Virtual hosts therefore allow every directive class but `FileInfo`, plus each `FileInfo` directive of the loaded modules but `ProxyFCGISetEnvIf` and `ProxyFCGIBackendType` (`AllowOverrideList`). With `Nonfatal=All`, a directive left out, or one that Apache does not know such as mod_php's `php_value`, is ignored and logged rather than failing the site. Sites keep what they use: the lab ran WordPress's rules, cPanel's leftover `AddHandler` line, headers, expiry rules, authentication, `Options`, `SetHandler none` in an uploads folder and `<Files>` rules unchanged. This keeps the owner's aim for Q4, that sites from cPanel work unchanged; the owner is asked to confirm it.
+
+## Pool isolation, tried in a lab (2026-12-19)
+
+A lab in the development container ran Ubuntu 24.04's Apache 2.4.58 and PHP-FPM 8.3 with two accounts, alice and bob, each with a pool whose socket Apache's group may use. Bob's `admin/` was password-protected by his `.htaccess`, and alice's `.htaccess` tried to reach his pool:
+
+| Attack from alice's `.htaccess` | No defence | `<Proxy>` rule (first idea) | `<Location>` override | + no `ProxyFCGISetEnvIf` in `.htaccess` |
+|---|---|---|---|---|
+| `RewriteRule … "unix:…bob.sock…" [P]` | refused by Apache | | | refused by Apache |
+| `[P]` to bob's pool by its FastCGI name | fails (no such host) | | | fails |
+| `SetHandler` to bob's socket, alice's own file | 404, bob's pool cannot read it | | | 404 |
+| `SetHandler` to bob's socket and `ProxyFCGISetEnvIf SCRIPT_FILENAME` bob's admin page | **runs bob's admin page as bob**, past his password | **runs it** | 404 | 404 |
+| the same in an `<If>` section | | | **runs it** | 404 |
+| the same in an `<If>` within an `<If>` (against an override in `<Location>` within `<If>`) | | | **runs it** | 404 |
+| `RewriteRule … [H=proxy:unix:…bob.sock…, E=SCRIPT_FILENAME:…, E=PHP_ADMIN_VALUE:…]` | | | 404 | 404 |
+| `SetEnv SCRIPT_FILENAME`, `ProxyFCGIBackendType GENERIC`, `<Else>`, `PHP_ADMIN_VALUE` | | | 404 | 404 |
+
+The last column is what the agent writes. The lab also ran the virtual hosts exactly as the agent renders them, and each account's PHP-FPM master as the account, its socket handed over the way systemd does (`FPM_SOCKETS`, as PHP-FPM logged: "using inherited socket fd=3"). With them, alice's and bob's sites worked, bob's admin page still asked for his password, the panel's settings and HTTPS reached PHP, and all eleven attacks failed. The server checks run a cross-account attack against the installed Apache on both systems (slice 3, fourth pull request).
 
 ## Consequences
 
