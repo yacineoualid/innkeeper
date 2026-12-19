@@ -2,7 +2,7 @@
 
 PHP sites run on Apache with `.htaccess` files, in front of PHP-FPM ([ADR-0021](../adr/0021-php-sites.md)). Innkeeper installs both on a server **the first time one of its sites runs PHP**, and each PHP version the first time a site uses it. A server without PHP sites has neither.
 
-For now Innkeeper installs and configures Apache and PHP, but does not serve PHP sites yet: their PHP-FPM pools and virtual hosts come with the next step of P1. Until then a PHP site shows **Degraded** (`PhpNotServedYet`), and the edge has no route for it.
+The edge passes a PHP site's requests to Apache, which runs `.htaccess` files and hands `.php` files to the account's own PHP-FPM, in the account's limits and sandbox.
 
 ## What the agent installs
 
@@ -43,6 +43,33 @@ Before any reload, the agent runs `apache2ctl -t` or `apachectl -t`. Then it che
 
 Files that Innkeeper writes start with `Written by innkeeper-agent`: changes made to them by hand are overwritten.
 
+## Each account's PHP
+
+Each account has a PHP-FPM master for each PHP version its sites use, **started by the first request** and stopped when idle:
+
+- **The socket**, `innkeeper-php-<account>-<version>.socket` (such as `innkeeper-php-alice-84.socket`), is always open: `/run/innkeeper/php/alice-84.sock`, owned by root with Apache's group, mode `0660`. Apache can reach it; accounts cannot.
+- **The master**, `innkeeper-php-alice-84.service`, runs as the account in its slice (`user-<uid>.slice`), so the account's CPU, memory and process limits hold. systemd hands it the socket, so the first request starts it: the connection waits in the socket's queue for the few tens of milliseconds a start takes.
+- **The sandbox** (ADR-0005): the account's own home and nothing else of `/home`, a private `/tmp`, no other process, the system read-only, and no FIFOs (ADR-0017). On AlmaLinux it runs in `unconfined_service_t`.
+- **Idle masters stop**: with no worker for 15 minutes, the agent stops the master. Its socket stays, and the next request starts it again. Workers themselves stop after 10 seconds without work.
+- **Workers**: at most one per 64 MiB of the account's memory limit, between 2 and 32.
+- **Sessions** are kept in `~/.php/sessions`, as `/tmp` is emptied whenever an idle master stops.
+- The configuration is `/etc/innkeeper/php/alice-84.conf`. The master's own messages go to the journal (`journalctl -u innkeeper-php-alice-84`); PHP's errors go to the site's Apache error log.
+
+## Each site's virtual host
+
+Each PHP site has a virtual host, `innkeeper/sites/<account>-<site>.conf` under Apache's directory. It names the site's domains and preview (`www.` aliases redirect at the edge), its document root, and its account's socket for its PHP version. It gives PHP:
+
+- **the panel's settings**: memory limit, upload size (also the largest POST), execution time and whether errors show. A setting in the site's own `.user.ini` file wins over the panel's; PHP reads `.user.ini` again within 5 minutes of a change;
+- `HTTPS=on`, port 443 and the scheme `https`, as every request reached the edge over HTTPS.
+
+### What `.htaccess` files may do
+
+Everything that sites usually use works: rewrites (WordPress, Laravel), redirects, headers, expiry rules, authentication, access rules, `Options`, error documents, MIME types, `SetHandler` and `SetEnv`.
+
+Two directives are ignored: `ProxyFCGISetEnvIf` and `ProxyFCGIBackendType`. With them, one account's `.htaccess` could make Apache send another account's PHP a script and settings of its own, and run code as that account. Innkeeper's own test on Apache 2.4.58 showed this; it is described in [ADR-0021](../adr/0021-php-sites.md). Every virtual host also forces the script PHP runs to be inside its own document root, so a request that a `.htaccess` sends to another account's PHP names a file that PHP cannot see.
+
+Directives that Apache does not know, such as mod_php's `php_value` and `php_flag` lines that sites moved from other hosts often carry, are ignored too, instead of failing the whole site. Put such settings in `.user.ini`. Apache logs every ignored line in its error log (`AH02295` for the two FastCGI directives).
+
 ## Look at it
 
 ```bash
@@ -50,6 +77,7 @@ systemctl status apache2           # or httpd
 apache2ctl -M                      # the modules loaded; apachectl -M on AlmaLinux
 findmnt /run/innkeeper/webhome     # ro and nosymfollow
 sudo nft list table inet innkeeper_web
+systemctl list-units 'innkeeper-php-*'   # the accounts' PHP: sockets, and masters that run
 ```
 
 If installing fails, for instance when a repository cannot be reached, the PHP site shows **Failed** (`WebStack`) with the error. The agent tries again by itself.
