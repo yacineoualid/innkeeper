@@ -47,6 +47,9 @@ const (
 	// DatabaseServiceReadDatabaseSizesProcedure is the procedure name of the DatabaseService's
 	// ReadDatabaseSizes RPC.
 	DatabaseServiceReadDatabaseSizesProcedure = "/innkeeper.hosting.v1.DatabaseService/ReadDatabaseSizes"
+	// DatabaseServiceOpenDatabaseToolProcedure is the procedure name of the DatabaseService's
+	// OpenDatabaseTool RPC.
+	DatabaseServiceOpenDatabaseToolProcedure = "/innkeeper.hosting.v1.DatabaseService/OpenDatabaseTool"
 	// DatabaseServiceRemoveDatabaseUserProcedure is the procedure name of the DatabaseService's
 	// RemoveDatabaseUser RPC.
 	DatabaseServiceRemoveDatabaseUserProcedure = "/innkeeper.hosting.v1.DatabaseService/RemoveDatabaseUser"
@@ -104,6 +107,13 @@ var (
 			IdempotencyLevel: connect.IdempotencyNoSideEffects,
 		}
 	})
+	databaseServiceOpenDatabaseToolSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_databases_proto.Services().ByName("DatabaseService").Methods().ByName("OpenDatabaseTool"),
+			Procedure:  DatabaseServiceOpenDatabaseToolProcedure,
+		}
+	})
 	databaseServiceRemoveDatabaseUserSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -136,6 +146,11 @@ type DatabaseServiceClient interface {
 	// its databases (ADR-0022). Databases whose engine the server does not
 	// run yet are left out.
 	ReadDatabaseSizes(context.Context, *v1.ReadDatabaseSizesRequest) (*v1.ReadDatabaseSizesResponse, error)
+	// OpenDatabaseTool signs the caller in to the project's databases of an
+	// engine in its tool (phpMyAdmin for MariaDB, Adminer for PostgreSQL),
+	// through a temporary database user that the server makes, valid for an
+	// hour (ADR-0023, decision 7). It is audited.
+	OpenDatabaseTool(context.Context, *v1.OpenDatabaseToolRequest) (*v1.OpenDatabaseToolResponse, error)
 	// RemoveDatabaseUser removes a user. Its databases stay.
 	RemoveDatabaseUser(context.Context, *v1.RemoveDatabaseUserRequest) (*v1.RemoveDatabaseUserResponse, error)
 }
@@ -169,6 +184,11 @@ type DatabaseServiceHandler interface {
 	// its databases (ADR-0022). Databases whose engine the server does not
 	// run yet are left out.
 	ReadDatabaseSizes(context.Context, *v1.ReadDatabaseSizesRequest) (*v1.ReadDatabaseSizesResponse, error)
+	// OpenDatabaseTool signs the caller in to the project's databases of an
+	// engine in its tool (phpMyAdmin for MariaDB, Adminer for PostgreSQL),
+	// through a temporary database user that the server makes, valid for an
+	// hour (ADR-0023, decision 7). It is audited.
+	OpenDatabaseTool(context.Context, *v1.OpenDatabaseToolRequest) (*v1.OpenDatabaseToolResponse, error)
 	// RemoveDatabaseUser removes a user. Its databases stay.
 	RemoveDatabaseUser(context.Context, *v1.RemoveDatabaseUserRequest) (*v1.RemoveDatabaseUserResponse, error)
 }
@@ -185,6 +205,7 @@ func RegisterDatabaseServiceHandler(server *connect.Server, svc DatabaseServiceH
 		connect.Method{Spec: databaseServiceSetDatabaseGrantsSpec(), Handler: adapter.setDatabaseGrants},
 		connect.Method{Spec: databaseServiceResetDatabasePasswordSpec(), Handler: adapter.resetDatabasePassword},
 		connect.Method{Spec: databaseServiceReadDatabaseSizesSpec(), Handler: adapter.readDatabaseSizes},
+		connect.Method{Spec: databaseServiceOpenDatabaseToolSpec(), Handler: adapter.openDatabaseTool},
 		connect.Method{Spec: databaseServiceRemoveDatabaseUserSpec(), Handler: adapter.removeDatabaseUser},
 	)
 }
@@ -218,6 +239,10 @@ func (UnimplementedDatabaseServiceHandler) ResetDatabasePassword(context.Context
 
 func (UnimplementedDatabaseServiceHandler) ReadDatabaseSizes(context.Context, *v1.ReadDatabaseSizesRequest) (*v1.ReadDatabaseSizesResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.DatabaseService.ReadDatabaseSizes is not implemented")
+}
+
+func (UnimplementedDatabaseServiceHandler) OpenDatabaseTool(context.Context, *v1.OpenDatabaseToolRequest) (*v1.OpenDatabaseToolResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.DatabaseService.OpenDatabaseTool is not implemented")
 }
 
 func (UnimplementedDatabaseServiceHandler) RemoveDatabaseUser(context.Context, *v1.RemoveDatabaseUserRequest) (*v1.RemoveDatabaseUserResponse, error) {
@@ -279,6 +304,14 @@ func (c *databaseServiceClient) ResetDatabasePassword(ctx context.Context, req *
 func (c *databaseServiceClient) ReadDatabaseSizes(ctx context.Context, req *v1.ReadDatabaseSizesRequest) (*v1.ReadDatabaseSizesResponse, error) {
 	var res v1.ReadDatabaseSizesResponse
 	if err := c.client.CallUnary(ctx, databaseServiceReadDatabaseSizesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *databaseServiceClient) OpenDatabaseTool(ctx context.Context, req *v1.OpenDatabaseToolRequest) (*v1.OpenDatabaseToolResponse, error) {
+	var res v1.OpenDatabaseToolResponse
+	if err := c.client.CallUnary(ctx, databaseServiceOpenDatabaseToolSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -372,6 +405,18 @@ func (h databaseServiceHandler) readDatabaseSizes(ctx context.Context, _ connect
 		return err
 	}
 	res, err := h.svc.ReadDatabaseSizes(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h databaseServiceHandler) openDatabaseTool(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.OpenDatabaseToolRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.OpenDatabaseTool(ctx, &req)
 	if err != nil {
 		return err
 	}

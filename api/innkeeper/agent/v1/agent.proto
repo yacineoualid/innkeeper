@@ -5,6 +5,7 @@ syntax = "proto3";
 package innkeeper.agent.v1;
 
 import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
 import "innkeeper/node/v1/node.proto";
 import "innkeeper/options/v1/options.proto";
 
@@ -156,6 +157,7 @@ message AgentRequest {
   oneof body {
     ReadSiteLogRequest read_site_log = 10;
     ReadDatabaseSizesRequest read_database_sizes = 11;
+    OpenDatabaseToolRequest open_database_tool = 12;
   }
 }
 
@@ -166,6 +168,7 @@ message AgentResponse {
     AgentError error = 2;
     ReadSiteLogResponse read_site_log = 10;
     ReadDatabaseSizesResponse read_database_sizes = 11;
+    OpenDatabaseToolResponse open_database_tool = 12;
   }
 }
 
@@ -214,6 +217,26 @@ message ReadDatabaseSizesRequest {
 
 message ReadDatabaseSizesResponse {
   repeated DatabaseSize sizes = 1;
+}
+
+// OpenDatabaseToolRequest asks for a database tool's sign-on (ADR-0023,
+// decision 7): a temporary user with all privileges on the account's
+// databases of an engine, in the node's desired state, and a one-time
+// ticket that the tool's sign-on page takes.
+message OpenDatabaseToolRequest {
+  string account = 1;
+  // "mariadb" or "postgresql".
+  string engine = 2;
+}
+
+message OpenDatabaseToolResponse {
+  // Works once, until ticket_expires_at.
+  string ticket = 1;
+  google.protobuf.Timestamp ticket_expires_at = 2;
+  // When the temporary user stops working.
+  google.protobuf.Timestamp session_expires_at = 3;
+  // The temporary user's name, for the audit log.
+  string user = 4;
 }
 
 // DatabaseSize is a database's size, as its engine estimates it.

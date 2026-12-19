@@ -67,6 +67,7 @@ const (
 	ActionDatabaseUserRemoved   = "hosting.database_user_removed"
 	ActionDatabaseGrantsChanged = "hosting.database_grants_changed"
 	ActionDatabasePasswordReset = "hosting.database_password_reset" //nolint:gosec // an action name, not a credential
+	ActionDatabaseToolOpened    = "hosting.database_tool_opened"
 	ActionSetupAnswersSaved     = "setup.answers_saved"
 	ActionSetupSecretSet        = "setup.secret_set" //nolint:gosec // an action name, not a credential
 	ActionSetupSecretCleared    = "setup.secret_cleared"

@@ -22,6 +22,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/hosting/database"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
+	"github.com/yacineoualid/innkeeper/internal/setup"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -695,6 +696,77 @@ func (h databaseHandler) ReadDatabaseSizes(ctx context.Context, req *hostingv1.R
 	out.Sizes = matchSizes(dbs, resp.GetReadDatabaseSizes().GetSizes())
 	out.ReadAt = timestamppb.New(h.s.cfg.Now())
 	return out, nil
+}
+
+func (h databaseHandler) OpenDatabaseTool(ctx context.Context, req *hostingv1.OpenDatabaseToolRequest) (*hostingv1.OpenDatabaseToolResponse, error) {
+	s := h.s
+	p, ok := auth.PrincipalFrom(ctx)
+	if !ok {
+		return nil, connect.NewError(connect.CodeUnauthenticated, "sign in to continue")
+	}
+	accountID, err := uuid.Parse(req.GetProjectId())
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "the project ID is not valid")
+	}
+	engine, err := engineOf(req.GetEngine())
+	if err != nil {
+		return nil, err
+	}
+	q := s.store.Queries()
+	a, err := q.GetHostingAccount(ctx, accountID)
+	if store.IsNotFound(err) || (err == nil && a.RemovedAt != nil) {
+		return nil, errNoProject
+	}
+	if err != nil {
+		return nil, s.fail(ctx, "read the project", err)
+	}
+	dbs, err := q.ListDatabases(ctx, accountID)
+	if err != nil {
+		return nil, s.fail(ctx, "list databases", err)
+	}
+	if !slices.ContainsFunc(dbs, func(d db.ListDatabasesRow) bool { return d.Engine == engine }) {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, "the project has no "+engineName(engine)+" database yet")
+	}
+	ipv4, _, err := setup.PublicAddresses(ctx, q)
+	if err != nil {
+		return nil, s.fail(ctx, "read the server's address", err)
+	}
+	host := database.ToolsHost(ipv4)
+	if host == "" {
+		return nil, connect.NewError(connect.CodeFailedPrecondition,
+			"the server has no public IPv4 address in the settings, which names the database tools' host")
+	}
+	resp, err := s.nodes.Ask(ctx, a.NodeID, &agentv1.AgentRequest{Body: &agentv1.AgentRequest_OpenDatabaseTool{
+		OpenDatabaseTool: &agentv1.OpenDatabaseToolRequest{Account: a.Name, Engine: engine},
+	}}, 0)
+	if err := s.askError(ctx, "ask the server for a database tool's sign-on", resp, err); err != nil {
+		return nil, err
+	}
+	got := resp.GetOpenDatabaseTool()
+	if got.GetTicket() == "" {
+		return nil, connect.NewError(connect.CodeInternal, "the server's answer holds no ticket")
+	}
+	// Signing in to a tool gives the caller every privilege on the
+	// project's databases: it is audited.
+	ip := auth.PeerAddr(ctx)
+	err = s.store.Tx(ctx, func(q *db.Queries) error {
+		_, err := audit.Append(ctx, q, s.cfg.Now(), audit.Event{
+			Action: audit.ActionDatabaseToolOpened, ActorUserID: &p.UserID, ActorIP: &ip,
+			TargetType: "hosting_account", TargetID: accountID.String(),
+			Details: map[string]string{
+				"project": a.Name, "engine": engine, "tool": database.ToolName(engine), "user": got.GetUser(),
+				"until": got.GetSessionExpiresAt().AsTime().UTC().Format(time.RFC3339),
+			},
+		})
+		return err
+	})
+	if err != nil {
+		return nil, s.fail(ctx, "record the sign-on", err)
+	}
+	return &hostingv1.OpenDatabaseToolResponse{
+		Url: "https://" + host + database.ToolPath(engine), Ticket: got.GetTicket(),
+		TicketExpiresAt: got.GetTicketExpiresAt(), SessionExpiresAt: got.GetSessionExpiresAt(),
+	}, nil
 }
 
 // matchSizes gives the sizes an agent sent to the project's databases by

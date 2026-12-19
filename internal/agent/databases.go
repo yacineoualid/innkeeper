@@ -4,10 +4,21 @@ package agent
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
 	"fmt"
+	"log/slog"
 	"maps"
 	"os"
+	"path/filepath"
 	"slices"
+	"sync/atomic"
+	"time"
+
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	"github.com/yacineoualid/innkeeper/internal/agent/mariadb"
@@ -27,6 +38,11 @@ type Engine interface {
 	ApplyUser(ctx context.Context, u database.User) error
 	DropUser(ctx context.Context, name string) error
 	Sizes(ctx context.Context, names []string) (map[string]uint64, error)
+	// CreateTemporaryUser makes a user for a database tool, with all
+	// privileges on the databases, until it expires.
+	CreateTemporaryUser(ctx context.Context, databases []string, expires time.Time) (name, password string, err error)
+	// DropExpiredTemporaryUsers drops those that expired by now.
+	DropExpiredTemporaryUsers(ctx context.Context, now time.Time) (int, error)
 }
 
 // databases reconciles databases and their users (ADR-0023). It installs
@@ -34,6 +50,13 @@ type Engine interface {
 type databases struct {
 	engines map[string]Engine
 	objects func(kind string) []*agentv1.DesiredObject
+	// root is where the file system starts: "/" on a server.
+	root string
+	now  func() time.Time
+	log  *slog.Logger
+	// sweeping keeps one sweep running: the reconciler serves two kinds,
+	// so the agent starts its background twice.
+	sweeping atomic.Bool
 }
 
 // newDatabases returns the reconciler for a real server.
@@ -42,7 +65,7 @@ func newDatabases() *databases {
 	if b, err := os.ReadFile("/etc/os-release"); err == nil {
 		o = parseOSRelease(string(b))
 	}
-	return &databases{engines: map[string]Engine{
+	return &databases{root: "/", now: time.Now, log: slog.Default(), engines: map[string]Engine{
 		database.MariaDB: mariadb.New(
 			mariadb.OS{ID: o.ID, IDLike: o.IDLike, VersionID: o.VersionID, Codename: o.VersionCodename},
 			webstack.ExecRunner{}),
@@ -123,9 +146,12 @@ func (d *databases) Delete(ctx context.Context, obj *agentv1.DesiredObject) Resu
 	return deleted()
 }
 
-// answer reads the sizes of an account's databases: only those in this
-// node's desired state.
+// answer reads the sizes of an account's databases, or opens a database
+// tool's sign-on: only for databases in this node's desired state.
 func (d *databases) answer(ctx context.Context, req *agentv1.AgentRequest) (*agentv1.AgentResponse, bool) {
+	if ot := req.GetOpenDatabaseTool(); ot != nil {
+		return d.openTool(ctx, req, ot), true
+	}
 	rs := req.GetReadDatabaseSizes()
 	if rs == nil {
 		return nil, false
@@ -133,18 +159,7 @@ func (d *databases) answer(ctx context.Context, req *agentv1.AgentRequest) (*age
 	if err := account.CheckName(rs.GetAccount()); err != nil {
 		return requestError(req, agentv1.AgentError_CODE_INVALID, err.Error()), true
 	}
-	byEngine := map[string][]string{}
-	if d.objects != nil {
-		for _, o := range d.objects(database.Kind) {
-			spec := o.GetDatabase()
-			if o.GetDeleted() || spec.GetAccount() != rs.GetAccount() {
-				continue
-			}
-			if database.CheckFullName(spec.GetAccount(), spec.GetName()) == nil {
-				byEngine[spec.GetEngine()] = append(byEngine[spec.GetEngine()], spec.GetName())
-			}
-		}
-	}
+	byEngine := d.accountDatabases(rs.GetAccount())
 	out := &agentv1.ReadDatabaseSizesResponse{}
 	for _, engine := range slices.Sorted(maps.Keys(byEngine)) {
 		e := d.engines[engine]
@@ -160,6 +175,164 @@ func (d *databases) answer(ctx context.Context, req *agentv1.AgentRequest) (*age
 		}
 	}
 	return &agentv1.AgentResponse{Result: &agentv1.AgentResponse_ReadDatabaseSizes{ReadDatabaseSizes: out}}, true
+}
+
+// accountDatabases returns an account's databases in this node's desired
+// state that are not removed, by engine.
+func (d *databases) accountDatabases(acct string) map[string][]string {
+	out := map[string][]string{}
+	if d.objects == nil {
+		return out
+	}
+	for _, o := range d.objects(database.Kind) {
+		spec := o.GetDatabase()
+		if o.GetDeleted() || spec.GetAccount() != acct {
+			continue
+		}
+		if database.CheckFullName(spec.GetAccount(), spec.GetName()) == nil {
+			out[spec.GetEngine()] = append(out[spec.GetEngine()], spec.GetName())
+		}
+	}
+	return out
+}
+
+// The one-time tickets of database tools' sign-ons (ADR-0023, decision 7),
+// on tmpfs: the tool's sign-on page reads one, deletes it, and signs in
+// with what it holds.
+const (
+	ticketDir      = "/run/innkeeper/dbtools/tickets"
+	ticketLifetime = time.Minute
+)
+
+// ticketFile is what a ticket's file holds; its name is the SHA-256 of the
+// ticket, so the files do not hold the tickets themselves.
+type ticketFile struct {
+	Engine    string   `json:"engine"`
+	User      string   `json:"user"`
+	Password  string   `json:"password"`
+	Host      string   `json:"host"`
+	Port      int      `json:"port"`
+	Databases []string `json:"databases"`
+	// Expires is when the ticket stops working; SessionExpires, the user.
+	Expires        int64 `json:"expires"`
+	SessionExpires int64 `json:"session_expires"`
+}
+
+// openTool makes a temporary user on the account's databases of an engine
+// and a ticket for it.
+func (d *databases) openTool(ctx context.Context, req *agentv1.AgentRequest, ot *agentv1.OpenDatabaseToolRequest) *agentv1.AgentResponse {
+	if err := account.CheckName(ot.GetAccount()); err != nil {
+		return requestError(req, agentv1.AgentError_CODE_INVALID, err.Error())
+	}
+	engine := ot.GetEngine()
+	if err := database.CheckEngine(engine); err != nil {
+		return requestError(req, agentv1.AgentError_CODE_INVALID, err.Error())
+	}
+	names := d.accountDatabases(ot.GetAccount())[engine]
+	e := d.engines[engine]
+	if len(names) == 0 || e == nil || !e.Installed() {
+		return requestError(req, agentv1.AgentError_CODE_NOT_FOUND, "the project has no "+engineName(engine)+" database on this server")
+	}
+	slices.Sort(names)
+	now := d.now()
+	session := now.Add(database.TemporaryLifetime).Truncate(time.Second)
+	if err := e.Ensure(ctx); err != nil {
+		return requestError(req, agentv1.AgentError_CODE_FAILED, err.Error())
+	}
+	user, password, err := e.CreateTemporaryUser(ctx, names, session)
+	if err != nil {
+		return requestError(req, agentv1.AgentError_CODE_FAILED, err.Error())
+	}
+	t := ticketFile{
+		Engine: engine, User: user, Password: password, Databases: names,
+		Host: database.MariaDBHost, Port: database.MariaDBPort,
+		Expires: now.Add(ticketLifetime).Unix(), SessionExpires: session.Unix(),
+	}
+	if engine == database.PostgreSQL {
+		t.Host, t.Port = postgres.SocketDir, database.PostgreSQLPort
+	}
+	ticket, err := d.writeTicket(t)
+	if err != nil {
+		return requestError(req, agentv1.AgentError_CODE_FAILED, "write the ticket: "+err.Error())
+	}
+	return &agentv1.AgentResponse{Result: &agentv1.AgentResponse_OpenDatabaseTool{OpenDatabaseTool: &agentv1.OpenDatabaseToolResponse{
+		Ticket: ticket, TicketExpiresAt: timestamppb.New(time.Unix(t.Expires, 0)), SessionExpiresAt: timestamppb.New(session), User: user,
+	}}}
+}
+
+// writeTicket writes a ticket's file, readable by root only, and returns
+// the ticket: 256 random bits.
+func (d *databases) writeTicket(t ticketFile) (string, error) {
+	dir := filepath.Join(d.root, ticketDir)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", err
+	}
+	raw := make([]byte, 32)
+	_, _ = rand.Read(raw) // never fails (crypto/rand)
+	ticket := base64.RawURLEncoding.EncodeToString(raw)
+	// The tool needs the temporary password; the file is root's only and
+	// goes within a minute.
+	body, err := json.Marshal(t) //nolint:gosec // see above
+	if err != nil {
+		return "", err
+	}
+	sum := sha256.Sum256([]byte(ticket))
+	f, err := os.OpenFile(filepath.Join(dir, hex.EncodeToString(sum[:])), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600) //nolint:gosec // a name made here
+	if err != nil {
+		return "", err
+	}
+	if _, err := f.Write(body); err != nil {
+		_ = f.Close()
+		return "", err
+	}
+	return ticket, f.Close()
+}
+
+// background drops expired temporary users and tickets: once at start, so
+// that none outlives a stopped agent long, then every minute.
+func (d *databases) background(ctx context.Context) {
+	if !d.sweeping.CompareAndSwap(false, true) {
+		return
+	}
+	defer d.sweeping.Store(false)
+	t := time.NewTicker(time.Minute)
+	defer t.Stop()
+	for {
+		d.sweep(ctx, d.now())
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
+}
+
+func (d *databases) sweep(ctx context.Context, now time.Time) {
+	for _, engine := range slices.Sorted(maps.Keys(d.engines)) {
+		e := d.engines[engine]
+		if !e.Installed() {
+			continue
+		}
+		if n, err := e.DropExpiredTemporaryUsers(ctx, now); err != nil {
+			d.log.Warn("drop expired temporary database users", "engine", engine, "error", err)
+		} else if n > 0 {
+			d.log.Info("dropped expired temporary database users", "engine", engine, "count", n)
+		}
+	}
+	dir := filepath.Join(d.root, ticketDir)
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		path := filepath.Join(dir, e.Name())
+		var t ticketFile
+		b, err := os.ReadFile(path) //nolint:gosec // a file in the agent's own directory
+		if err == nil && json.Unmarshal(b, &t) == nil && now.Unix() < t.Expires {
+			continue
+		}
+		_ = os.Remove(path)
+	}
 }
 
 // checkDatabaseObject checks a database's or user's spec: its names belong

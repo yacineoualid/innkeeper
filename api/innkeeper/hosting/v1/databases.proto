@@ -52,6 +52,13 @@ service DatabaseService {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "hosting.read";
   }
+  // OpenDatabaseTool signs the caller in to the project's databases of an
+  // engine in its tool (phpMyAdmin for MariaDB, Adminer for PostgreSQL),
+  // through a temporary database user that the server makes, valid for an
+  // hour (ADR-0023, decision 7). It is audited.
+  rpc OpenDatabaseTool(OpenDatabaseToolRequest) returns (OpenDatabaseToolResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
   // RemoveDatabaseUser removes a user. Its databases stay.
   rpc RemoveDatabaseUser(RemoveDatabaseUserRequest) returns (RemoveDatabaseUserResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
@@ -222,6 +229,23 @@ message ReadDatabaseSizesResponse {
 message DatabaseSize {
   string database_id = 1;
   uint64 bytes = 2;
+}
+
+message OpenDatabaseToolRequest {
+  string project_id = 1;
+  DatabaseEngine engine = 2;
+}
+
+message OpenDatabaseToolResponse {
+  // The tool's sign-on page, on a host of its own, never the panel's.
+  string url = 1;
+  // Goes after the URL's #, which browsers do not send: the page posts it
+  // to its own server, so it stays out of logs. It works once, until
+  // ticket_expires_at.
+  string ticket = 2;
+  google.protobuf.Timestamp ticket_expires_at = 3;
+  // When the temporary user stops working.
+  google.protobuf.Timestamp session_expires_at = 4;
 }
 
 message RemoveDatabaseUserRequest {

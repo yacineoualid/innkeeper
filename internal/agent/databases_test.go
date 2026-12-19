@@ -4,11 +4,18 @@ package agent
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
+	"log/slog"
 	"maps"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	"github.com/yacineoualid/innkeeper/internal/hosting/database"
@@ -60,6 +67,16 @@ func (f *fakeEngine) Sizes(_ context.Context, names []string) (map[string]uint64
 		out[n] = uint64(1000 * (i + 1))
 	}
 	return out, f.fail
+}
+
+func (f *fakeEngine) CreateTemporaryUser(_ context.Context, dbs []string, expires time.Time) (string, string, error) {
+	f.calls = append(f.calls, "temporary "+strings.Join(dbs, ",")+" until "+expires.UTC().Format(time.RFC3339))
+	return "ik_tmp_1800000000_0123456789abcdef", "Abcdefghijklmnopqrstuv12", f.fail
+}
+
+func (f *fakeEngine) DropExpiredTemporaryUsers(_ context.Context, now time.Time) (int, error) {
+	f.calls = append(f.calls, "sweep at "+now.UTC().Format(time.RFC3339))
+	return 1, f.fail
 }
 
 func dbObject(account, engine, name string) *agentv1.DesiredObject {
@@ -245,5 +262,102 @@ func TestDatabasesPostgreSQL(t *testing.T) {
 	pg.fail = nil
 	if got := r.Delete(bg, user); got.State != agentv1.ObjectState_OBJECT_STATE_DELETED || pg.calls[len(pg.calls)-1] != "drop user alice_app" {
 		t.Errorf("delete: %v, %q", got, pg.calls)
+	}
+}
+
+func TestOpenDatabaseTool(t *testing.T) {
+	root := t.TempDir()
+	now := time.Date(2026, 12, 19, 10, 0, 0, 0, time.UTC)
+	m, pg := &fakeEngine{installed: true}, &fakeEngine{}
+	r := &databases{
+		engines: map[string]Engine{database.MariaDB: m, database.PostgreSQL: pg},
+		root:    root, now: func() time.Time { return now }, log: slog.New(slog.DiscardHandler),
+	}
+	r.useDesired(func(kind string) []*agentv1.DesiredObject {
+		if kind != database.Kind {
+			return nil
+		}
+		return []*agentv1.DesiredObject{
+			dbObject("alice", database.MariaDB, "alice_shop"), dbObject("alice", database.MariaDB, "alice_logs"),
+			dbObject("alice", database.PostgreSQL, "alice_app"), dbObject("bobby", database.MariaDB, "bobby_shop"),
+		}
+	})
+	open := func(acct, engine string) *agentv1.AgentResponse {
+		t.Helper()
+		resp, ok := r.answer(bg, &agentv1.AgentRequest{Id: "r", Body: &agentv1.AgentRequest_OpenDatabaseTool{
+			OpenDatabaseTool: &agentv1.OpenDatabaseToolRequest{Account: acct, Engine: engine},
+		}})
+		if !ok {
+			t.Fatal("not answered")
+		}
+		return resp
+	}
+
+	got := open("alice", database.MariaDB).GetOpenDatabaseTool()
+	// A temporary user on alice's MariaDB databases only, for an hour.
+	if !slices.Contains(m.calls, "temporary alice_logs,alice_shop until 2026-12-19T11:00:00Z") ||
+		!got.GetSessionExpiresAt().AsTime().Equal(now.Add(time.Hour)) || !got.GetTicketExpiresAt().AsTime().Equal(now.Add(time.Minute)) {
+		t.Fatalf("answer %v, calls %q", got, m.calls)
+	}
+	// The ticket's file is named by its hash, and holds what the tool needs.
+	sum := sha256.Sum256([]byte(got.GetTicket()))
+	path := filepath.Join(root, ticketDir, hex.EncodeToString(sum[:]))
+	body, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var tf ticketFile
+	if err := json.Unmarshal(body, &tf); err != nil {
+		t.Fatal(err)
+	}
+	if tf.User != "ik_tmp_1800000000_0123456789abcdef" || tf.Password != "Abcdefghijklmnopqrstuv12" || tf.Host != "localhost" ||
+		tf.Port != 3306 || !slices.Equal(tf.Databases, []string{"alice_logs", "alice_shop"}) || tf.Expires != now.Add(time.Minute).Unix() {
+		t.Errorf("ticket file: %+v", tf)
+	}
+	if strings.Contains(string(body), got.GetTicket()) || len(got.GetTicket()) < 43 {
+		t.Errorf("ticket %q, file %s", got.GetTicket(), body)
+	}
+	for p, want := range map[string]os.FileMode{path: 0o600, filepath.Dir(path): 0o700} {
+		if fi, err := os.Stat(p); err != nil || fi.Mode().Perm() != want {
+			t.Errorf("%s: %v, %v", p, fi.Mode(), err)
+		}
+	}
+
+	for _, tc := range []struct {
+		acct, engine string
+		code         agentv1.AgentError_Code
+	}{
+		{"x", database.MariaDB, agentv1.AgentError_CODE_INVALID},
+		{"alice", "mysql", agentv1.AgentError_CODE_INVALID},
+		{"carol", database.MariaDB, agentv1.AgentError_CODE_NOT_FOUND},
+		// PostgreSQL is not installed on this server.
+		{"alice", database.PostgreSQL, agentv1.AgentError_CODE_NOT_FOUND},
+	} {
+		if e := open(tc.acct, tc.engine).GetError(); e.GetCode() != tc.code {
+			t.Errorf("%s %s: %v, want %v", tc.acct, tc.engine, e, tc.code)
+		}
+	}
+	m.fail = errors.New("ERROR 1396")
+	if e := open("alice", database.MariaDB).GetError(); e.GetCode() != agentv1.AgentError_CODE_FAILED {
+		t.Errorf("a failure: %v", e)
+	}
+	m.fail = nil
+
+	// The sweep drops expired users of installed engines, and tickets past
+	// their minute.
+	m.calls = nil
+	r.sweep(bg, now.Add(30*time.Second))
+	if _, err := os.Stat(path); err != nil {
+		t.Errorf("a ticket within its minute went: %v", err)
+	}
+	if want := []string{"sweep at 2026-12-19T10:00:30Z"}; !slices.Equal(m.calls, want) || len(pg.calls) != 0 {
+		t.Errorf("sweep calls %q and %q", m.calls, pg.calls)
+	}
+	if err := os.WriteFile(filepath.Join(root, ticketDir, "garbage"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r.sweep(bg, now.Add(2*time.Minute))
+	if entries, _ := os.ReadDir(filepath.Join(root, ticketDir)); len(entries) != 0 {
+		t.Errorf("left after their minute: %v", entries)
 	}
 }

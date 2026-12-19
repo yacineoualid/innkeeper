@@ -429,3 +429,55 @@ func TestReadDatabaseSizes(t *testing.T) {
 		t.Errorf("matchSizes = %v", got)
 	}
 }
+
+func TestOpenDatabaseToolChecks(t *testing.T) {
+	h := newHarness(t)
+	dbs := databaseHandler{h.svc}
+	h.addNode("main", time.Second, "web")
+	alice := h.mustCreate("alice", "")
+	h.sync()
+	open := func(project string, engine hostingv1.DatabaseEngine) error {
+		_, err := dbs.OpenDatabaseTool(h.owner, &hostingv1.OpenDatabaseToolRequest{ProjectId: project, Engine: engine})
+		return err
+	}
+	if err := open(alice.GetId(), mariadb); code(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "no MariaDB database") {
+		t.Errorf("no database: %v", err)
+	}
+	if _, err := dbs.CreateDatabase(h.owner, &hostingv1.CreateDatabaseRequest{ProjectId: alice.GetId(), Engine: mariadb, Name: "shop"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := open(alice.GetId(), mariadb); code(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "public IPv4") {
+		t.Errorf("no public address: %v", err)
+	}
+	if err := h.st.Queries().SaveSetupAnswers(bg, db.SaveSetupAnswersParams{
+		Answers: []byte(`{"identity": {"publicIpv4": "203.0.113.10"}}`), Now: h.now,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		project string
+		engine  hostingv1.DatabaseEngine
+		code    connect.Code
+	}{
+		{"x", mariadb, connect.CodeInvalidArgument},
+		{alice.GetId(), hostingv1.DatabaseEngine_DATABASE_ENGINE_UNSPECIFIED, connect.CodeInvalidArgument},
+		{uuid.NewString(), mariadb, connect.CodeNotFound},
+		{alice.GetId(), postgres, connect.CodeFailedPrecondition},
+		// The test's server has no stream open.
+		{alice.GetId(), mariadb, connect.CodeFailedPrecondition},
+	} {
+		if err := open(tc.project, tc.engine); code(err) != tc.code {
+			t.Errorf("OpenDatabaseTool(%s, %v) = %v, want %v", tc.project, tc.engine, err, tc.code)
+		}
+	}
+	// Nothing was opened, so nothing is in the audit log.
+	rows, err := h.st.Queries().ListAuditEventsNewestFirst(bg, db.ListAuditEventsNewestFirstParams{MaxCount: 50})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range rows {
+		if r.Action == audit.ActionDatabaseToolOpened {
+			t.Errorf("an audit event for a refused sign-on: %+v", r)
+		}
+	}
+}

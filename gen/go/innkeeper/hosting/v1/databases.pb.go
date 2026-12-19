@@ -1287,6 +1287,131 @@ func (x *DatabaseSize) GetBytes() uint64 {
 	return 0
 }
 
+type OpenDatabaseToolRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	Engine        DatabaseEngine         `protobuf:"varint,2,opt,name=engine,proto3,enum=innkeeper.hosting.v1.DatabaseEngine" json:"engine,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OpenDatabaseToolRequest) Reset() {
+	*x = OpenDatabaseToolRequest{}
+	mi := &file_innkeeper_hosting_v1_databases_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OpenDatabaseToolRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OpenDatabaseToolRequest) ProtoMessage() {}
+
+func (x *OpenDatabaseToolRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_hosting_v1_databases_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OpenDatabaseToolRequest.ProtoReflect.Descriptor instead.
+func (*OpenDatabaseToolRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_hosting_v1_databases_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *OpenDatabaseToolRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *OpenDatabaseToolRequest) GetEngine() DatabaseEngine {
+	if x != nil {
+		return x.Engine
+	}
+	return DatabaseEngine_DATABASE_ENGINE_UNSPECIFIED
+}
+
+type OpenDatabaseToolResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The tool's sign-on page, on a host of its own, never the panel's.
+	Url string `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
+	// Goes after the URL's #, which browsers do not send: the page posts it
+	// to its own server, so it stays out of logs. It works once, until
+	// ticket_expires_at.
+	Ticket          string                 `protobuf:"bytes,2,opt,name=ticket,proto3" json:"ticket,omitempty"`
+	TicketExpiresAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=ticket_expires_at,json=ticketExpiresAt,proto3" json:"ticket_expires_at,omitempty"`
+	// When the temporary user stops working.
+	SessionExpiresAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=session_expires_at,json=sessionExpiresAt,proto3" json:"session_expires_at,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *OpenDatabaseToolResponse) Reset() {
+	*x = OpenDatabaseToolResponse{}
+	mi := &file_innkeeper_hosting_v1_databases_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OpenDatabaseToolResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OpenDatabaseToolResponse) ProtoMessage() {}
+
+func (x *OpenDatabaseToolResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_hosting_v1_databases_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OpenDatabaseToolResponse.ProtoReflect.Descriptor instead.
+func (*OpenDatabaseToolResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_hosting_v1_databases_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *OpenDatabaseToolResponse) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+func (x *OpenDatabaseToolResponse) GetTicket() string {
+	if x != nil {
+		return x.Ticket
+	}
+	return ""
+}
+
+func (x *OpenDatabaseToolResponse) GetTicketExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.TicketExpiresAt
+	}
+	return nil
+}
+
+func (x *OpenDatabaseToolResponse) GetSessionExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.SessionExpiresAt
+	}
+	return nil
+}
+
 type RemoveDatabaseUserRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -1296,7 +1421,7 @@ type RemoveDatabaseUserRequest struct {
 
 func (x *RemoveDatabaseUserRequest) Reset() {
 	*x = RemoveDatabaseUserRequest{}
-	mi := &file_innkeeper_hosting_v1_databases_proto_msgTypes[18]
+	mi := &file_innkeeper_hosting_v1_databases_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1308,7 +1433,7 @@ func (x *RemoveDatabaseUserRequest) String() string {
 func (*RemoveDatabaseUserRequest) ProtoMessage() {}
 
 func (x *RemoveDatabaseUserRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_databases_proto_msgTypes[18]
+	mi := &file_innkeeper_hosting_v1_databases_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1321,7 +1446,7 @@ func (x *RemoveDatabaseUserRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveDatabaseUserRequest.ProtoReflect.Descriptor instead.
 func (*RemoveDatabaseUserRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_databases_proto_rawDescGZIP(), []int{18}
+	return file_innkeeper_hosting_v1_databases_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *RemoveDatabaseUserRequest) GetId() string {
@@ -1339,7 +1464,7 @@ type RemoveDatabaseUserResponse struct {
 
 func (x *RemoveDatabaseUserResponse) Reset() {
 	*x = RemoveDatabaseUserResponse{}
-	mi := &file_innkeeper_hosting_v1_databases_proto_msgTypes[19]
+	mi := &file_innkeeper_hosting_v1_databases_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1351,7 +1476,7 @@ func (x *RemoveDatabaseUserResponse) String() string {
 func (*RemoveDatabaseUserResponse) ProtoMessage() {}
 
 func (x *RemoveDatabaseUserResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_databases_proto_msgTypes[19]
+	mi := &file_innkeeper_hosting_v1_databases_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1364,7 +1489,7 @@ func (x *RemoveDatabaseUserResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveDatabaseUserResponse.ProtoReflect.Descriptor instead.
 func (*RemoveDatabaseUserResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_databases_proto_rawDescGZIP(), []int{19}
+	return file_innkeeper_hosting_v1_databases_proto_rawDescGZIP(), []int{21}
 }
 
 var File_innkeeper_hosting_v1_databases_proto protoreflect.FileDescriptor
@@ -1453,7 +1578,16 @@ const file_innkeeper_hosting_v1_databases_proto_rawDesc = "" +
 	"\fDatabaseSize\x12\x1f\n" +
 	"\vdatabase_id\x18\x01 \x01(\tR\n" +
 	"databaseId\x12\x14\n" +
-	"\x05bytes\x18\x02 \x01(\x04R\x05bytes\"+\n" +
+	"\x05bytes\x18\x02 \x01(\x04R\x05bytes\"v\n" +
+	"\x17OpenDatabaseToolRequest\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x12<\n" +
+	"\x06engine\x18\x02 \x01(\x0e2$.innkeeper.hosting.v1.DatabaseEngineR\x06engine\"\xd6\x01\n" +
+	"\x18OpenDatabaseToolResponse\x12\x10\n" +
+	"\x03url\x18\x01 \x01(\tR\x03url\x12\x16\n" +
+	"\x06ticket\x18\x02 \x01(\tR\x06ticket\x12F\n" +
+	"\x11ticket_expires_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x0fticketExpiresAt\x12H\n" +
+	"\x12session_expires_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x10sessionExpiresAt\"+\n" +
 	"\x19RemoveDatabaseUserRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x1c\n" +
 	"\x1aRemoveDatabaseUserResponse*n\n" +
@@ -1472,7 +1606,7 @@ const file_innkeeper_hosting_v1_databases_proto_rawDesc = "" +
 	"\x17DATABASE_STATE_APPLYING\x10\x02\x12\x18\n" +
 	"\x14DATABASE_STATE_READY\x10\x03\x12\x1b\n" +
 	"\x17DATABASE_STATE_DEGRADED\x10\x04\x12\x19\n" +
-	"\x15DATABASE_STATE_FAILED\x10\x052\xe1\b\n" +
+	"\x15DATABASE_STATE_FAILED\x10\x052\xe9\t\n" +
 	"\x0fDatabaseService\x12}\n" +
 	"\rListDatabases\x12*.innkeeper.hosting.v1.ListDatabasesRequest\x1a+.innkeeper.hosting.v1.ListDatabasesResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12\x7f\n" +
 	"\x0eCreateDatabase\x12+.innkeeper.hosting.v1.CreateDatabaseRequest\x1a,.innkeeper.hosting.v1.CreateDatabaseResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x83\x01\n" +
@@ -1480,7 +1614,8 @@ const file_innkeeper_hosting_v1_databases_proto_rawDesc = "" +
 	"\x12CreateDatabaseUser\x12/.innkeeper.hosting.v1.CreateDatabaseUserRequest\x1a0.innkeeper.hosting.v1.CreateDatabaseUserResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x88\x01\n" +
 	"\x11SetDatabaseGrants\x12..innkeeper.hosting.v1.SetDatabaseGrantsRequest\x1a/.innkeeper.hosting.v1.SetDatabaseGrantsResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x94\x01\n" +
 	"\x15ResetDatabasePassword\x122.innkeeper.hosting.v1.ResetDatabasePasswordRequest\x1a3.innkeeper.hosting.v1.ResetDatabasePasswordResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x89\x01\n" +
-	"\x11ReadDatabaseSizes\x12..innkeeper.hosting.v1.ReadDatabaseSizesRequest\x1a/.innkeeper.hosting.v1.ReadDatabaseSizesResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12\x8b\x01\n" +
+	"\x11ReadDatabaseSizes\x12..innkeeper.hosting.v1.ReadDatabaseSizesRequest\x1a/.innkeeper.hosting.v1.ReadDatabaseSizesResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12\x85\x01\n" +
+	"\x10OpenDatabaseTool\x12-.innkeeper.hosting.v1.OpenDatabaseToolRequest\x1a..innkeeper.hosting.v1.OpenDatabaseToolResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x8b\x01\n" +
 	"\x12RemoveDatabaseUser\x12/.innkeeper.hosting.v1.RemoveDatabaseUserRequest\x1a0.innkeeper.hosting.v1.RemoveDatabaseUserResponse\"\x12\xd2\xf3\x18\x0ehosting.manageB\xe5\x01\n" +
 	"\x18com.innkeeper.hosting.v1B\x0eDatabasesProtoP\x01ZGgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1;hostingv1\xa2\x02\x03IHX\xaa\x02\x14Innkeeper.Hosting.V1\xca\x02\x14Innkeeper\\Hosting\\V1\xe2\x02 Innkeeper\\Hosting\\V1\\GPBMetadata\xea\x02\x16Innkeeper::Hosting::V1b\x06proto3"
 
@@ -1497,7 +1632,7 @@ func file_innkeeper_hosting_v1_databases_proto_rawDescGZIP() []byte {
 }
 
 var file_innkeeper_hosting_v1_databases_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_innkeeper_hosting_v1_databases_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
+var file_innkeeper_hosting_v1_databases_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
 var file_innkeeper_hosting_v1_databases_proto_goTypes = []any{
 	(DatabaseEngine)(0),                   // 0: innkeeper.hosting.v1.DatabaseEngine
 	(DatabasePreset)(0),                   // 1: innkeeper.hosting.v1.DatabasePreset
@@ -1520,20 +1655,22 @@ var file_innkeeper_hosting_v1_databases_proto_goTypes = []any{
 	(*ReadDatabaseSizesRequest)(nil),      // 18: innkeeper.hosting.v1.ReadDatabaseSizesRequest
 	(*ReadDatabaseSizesResponse)(nil),     // 19: innkeeper.hosting.v1.ReadDatabaseSizesResponse
 	(*DatabaseSize)(nil),                  // 20: innkeeper.hosting.v1.DatabaseSize
-	(*RemoveDatabaseUserRequest)(nil),     // 21: innkeeper.hosting.v1.RemoveDatabaseUserRequest
-	(*RemoveDatabaseUserResponse)(nil),    // 22: innkeeper.hosting.v1.RemoveDatabaseUserResponse
-	(*timestamppb.Timestamp)(nil),         // 23: google.protobuf.Timestamp
+	(*OpenDatabaseToolRequest)(nil),       // 21: innkeeper.hosting.v1.OpenDatabaseToolRequest
+	(*OpenDatabaseToolResponse)(nil),      // 22: innkeeper.hosting.v1.OpenDatabaseToolResponse
+	(*RemoveDatabaseUserRequest)(nil),     // 23: innkeeper.hosting.v1.RemoveDatabaseUserRequest
+	(*RemoveDatabaseUserResponse)(nil),    // 24: innkeeper.hosting.v1.RemoveDatabaseUserResponse
+	(*timestamppb.Timestamp)(nil),         // 25: google.protobuf.Timestamp
 }
 var file_innkeeper_hosting_v1_databases_proto_depIdxs = []int32{
 	0,  // 0: innkeeper.hosting.v1.Database.engine:type_name -> innkeeper.hosting.v1.DatabaseEngine
 	2,  // 1: innkeeper.hosting.v1.Database.state:type_name -> innkeeper.hosting.v1.DatabaseState
-	23, // 2: innkeeper.hosting.v1.Database.created_at:type_name -> google.protobuf.Timestamp
+	25, // 2: innkeeper.hosting.v1.Database.created_at:type_name -> google.protobuf.Timestamp
 	1,  // 3: innkeeper.hosting.v1.DatabaseGrant.preset:type_name -> innkeeper.hosting.v1.DatabasePreset
 	0,  // 4: innkeeper.hosting.v1.DatabaseUser.engine:type_name -> innkeeper.hosting.v1.DatabaseEngine
 	4,  // 5: innkeeper.hosting.v1.DatabaseUser.grants:type_name -> innkeeper.hosting.v1.DatabaseGrant
 	2,  // 6: innkeeper.hosting.v1.DatabaseUser.state:type_name -> innkeeper.hosting.v1.DatabaseState
-	23, // 7: innkeeper.hosting.v1.DatabaseUser.created_at:type_name -> google.protobuf.Timestamp
-	23, // 8: innkeeper.hosting.v1.DatabaseUser.password_set_at:type_name -> google.protobuf.Timestamp
+	25, // 7: innkeeper.hosting.v1.DatabaseUser.created_at:type_name -> google.protobuf.Timestamp
+	25, // 8: innkeeper.hosting.v1.DatabaseUser.password_set_at:type_name -> google.protobuf.Timestamp
 	3,  // 9: innkeeper.hosting.v1.ListDatabasesResponse.databases:type_name -> innkeeper.hosting.v1.Database
 	5,  // 10: innkeeper.hosting.v1.ListDatabasesResponse.users:type_name -> innkeeper.hosting.v1.DatabaseUser
 	0,  // 11: innkeeper.hosting.v1.CreateDatabaseRequest.engine:type_name -> innkeeper.hosting.v1.DatabaseEngine
@@ -1546,28 +1683,33 @@ var file_innkeeper_hosting_v1_databases_proto_depIdxs = []int32{
 	5,  // 18: innkeeper.hosting.v1.SetDatabaseGrantsResponse.user:type_name -> innkeeper.hosting.v1.DatabaseUser
 	5,  // 19: innkeeper.hosting.v1.ResetDatabasePasswordResponse.user:type_name -> innkeeper.hosting.v1.DatabaseUser
 	20, // 20: innkeeper.hosting.v1.ReadDatabaseSizesResponse.sizes:type_name -> innkeeper.hosting.v1.DatabaseSize
-	23, // 21: innkeeper.hosting.v1.ReadDatabaseSizesResponse.read_at:type_name -> google.protobuf.Timestamp
-	6,  // 22: innkeeper.hosting.v1.DatabaseService.ListDatabases:input_type -> innkeeper.hosting.v1.ListDatabasesRequest
-	8,  // 23: innkeeper.hosting.v1.DatabaseService.CreateDatabase:input_type -> innkeeper.hosting.v1.CreateDatabaseRequest
-	10, // 24: innkeeper.hosting.v1.DatabaseService.RemoveDatabase:input_type -> innkeeper.hosting.v1.RemoveDatabaseRequest
-	12, // 25: innkeeper.hosting.v1.DatabaseService.CreateDatabaseUser:input_type -> innkeeper.hosting.v1.CreateDatabaseUserRequest
-	14, // 26: innkeeper.hosting.v1.DatabaseService.SetDatabaseGrants:input_type -> innkeeper.hosting.v1.SetDatabaseGrantsRequest
-	16, // 27: innkeeper.hosting.v1.DatabaseService.ResetDatabasePassword:input_type -> innkeeper.hosting.v1.ResetDatabasePasswordRequest
-	18, // 28: innkeeper.hosting.v1.DatabaseService.ReadDatabaseSizes:input_type -> innkeeper.hosting.v1.ReadDatabaseSizesRequest
-	21, // 29: innkeeper.hosting.v1.DatabaseService.RemoveDatabaseUser:input_type -> innkeeper.hosting.v1.RemoveDatabaseUserRequest
-	7,  // 30: innkeeper.hosting.v1.DatabaseService.ListDatabases:output_type -> innkeeper.hosting.v1.ListDatabasesResponse
-	9,  // 31: innkeeper.hosting.v1.DatabaseService.CreateDatabase:output_type -> innkeeper.hosting.v1.CreateDatabaseResponse
-	11, // 32: innkeeper.hosting.v1.DatabaseService.RemoveDatabase:output_type -> innkeeper.hosting.v1.RemoveDatabaseResponse
-	13, // 33: innkeeper.hosting.v1.DatabaseService.CreateDatabaseUser:output_type -> innkeeper.hosting.v1.CreateDatabaseUserResponse
-	15, // 34: innkeeper.hosting.v1.DatabaseService.SetDatabaseGrants:output_type -> innkeeper.hosting.v1.SetDatabaseGrantsResponse
-	17, // 35: innkeeper.hosting.v1.DatabaseService.ResetDatabasePassword:output_type -> innkeeper.hosting.v1.ResetDatabasePasswordResponse
-	19, // 36: innkeeper.hosting.v1.DatabaseService.ReadDatabaseSizes:output_type -> innkeeper.hosting.v1.ReadDatabaseSizesResponse
-	22, // 37: innkeeper.hosting.v1.DatabaseService.RemoveDatabaseUser:output_type -> innkeeper.hosting.v1.RemoveDatabaseUserResponse
-	30, // [30:38] is the sub-list for method output_type
-	22, // [22:30] is the sub-list for method input_type
-	22, // [22:22] is the sub-list for extension type_name
-	22, // [22:22] is the sub-list for extension extendee
-	0,  // [0:22] is the sub-list for field type_name
+	25, // 21: innkeeper.hosting.v1.ReadDatabaseSizesResponse.read_at:type_name -> google.protobuf.Timestamp
+	0,  // 22: innkeeper.hosting.v1.OpenDatabaseToolRequest.engine:type_name -> innkeeper.hosting.v1.DatabaseEngine
+	25, // 23: innkeeper.hosting.v1.OpenDatabaseToolResponse.ticket_expires_at:type_name -> google.protobuf.Timestamp
+	25, // 24: innkeeper.hosting.v1.OpenDatabaseToolResponse.session_expires_at:type_name -> google.protobuf.Timestamp
+	6,  // 25: innkeeper.hosting.v1.DatabaseService.ListDatabases:input_type -> innkeeper.hosting.v1.ListDatabasesRequest
+	8,  // 26: innkeeper.hosting.v1.DatabaseService.CreateDatabase:input_type -> innkeeper.hosting.v1.CreateDatabaseRequest
+	10, // 27: innkeeper.hosting.v1.DatabaseService.RemoveDatabase:input_type -> innkeeper.hosting.v1.RemoveDatabaseRequest
+	12, // 28: innkeeper.hosting.v1.DatabaseService.CreateDatabaseUser:input_type -> innkeeper.hosting.v1.CreateDatabaseUserRequest
+	14, // 29: innkeeper.hosting.v1.DatabaseService.SetDatabaseGrants:input_type -> innkeeper.hosting.v1.SetDatabaseGrantsRequest
+	16, // 30: innkeeper.hosting.v1.DatabaseService.ResetDatabasePassword:input_type -> innkeeper.hosting.v1.ResetDatabasePasswordRequest
+	18, // 31: innkeeper.hosting.v1.DatabaseService.ReadDatabaseSizes:input_type -> innkeeper.hosting.v1.ReadDatabaseSizesRequest
+	21, // 32: innkeeper.hosting.v1.DatabaseService.OpenDatabaseTool:input_type -> innkeeper.hosting.v1.OpenDatabaseToolRequest
+	23, // 33: innkeeper.hosting.v1.DatabaseService.RemoveDatabaseUser:input_type -> innkeeper.hosting.v1.RemoveDatabaseUserRequest
+	7,  // 34: innkeeper.hosting.v1.DatabaseService.ListDatabases:output_type -> innkeeper.hosting.v1.ListDatabasesResponse
+	9,  // 35: innkeeper.hosting.v1.DatabaseService.CreateDatabase:output_type -> innkeeper.hosting.v1.CreateDatabaseResponse
+	11, // 36: innkeeper.hosting.v1.DatabaseService.RemoveDatabase:output_type -> innkeeper.hosting.v1.RemoveDatabaseResponse
+	13, // 37: innkeeper.hosting.v1.DatabaseService.CreateDatabaseUser:output_type -> innkeeper.hosting.v1.CreateDatabaseUserResponse
+	15, // 38: innkeeper.hosting.v1.DatabaseService.SetDatabaseGrants:output_type -> innkeeper.hosting.v1.SetDatabaseGrantsResponse
+	17, // 39: innkeeper.hosting.v1.DatabaseService.ResetDatabasePassword:output_type -> innkeeper.hosting.v1.ResetDatabasePasswordResponse
+	19, // 40: innkeeper.hosting.v1.DatabaseService.ReadDatabaseSizes:output_type -> innkeeper.hosting.v1.ReadDatabaseSizesResponse
+	22, // 41: innkeeper.hosting.v1.DatabaseService.OpenDatabaseTool:output_type -> innkeeper.hosting.v1.OpenDatabaseToolResponse
+	24, // 42: innkeeper.hosting.v1.DatabaseService.RemoveDatabaseUser:output_type -> innkeeper.hosting.v1.RemoveDatabaseUserResponse
+	34, // [34:43] is the sub-list for method output_type
+	25, // [25:34] is the sub-list for method input_type
+	25, // [25:25] is the sub-list for extension type_name
+	25, // [25:25] is the sub-list for extension extendee
+	0,  // [0:25] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_hosting_v1_databases_proto_init() }
@@ -1581,7 +1723,7 @@ func file_innkeeper_hosting_v1_databases_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_hosting_v1_databases_proto_rawDesc), len(file_innkeeper_hosting_v1_databases_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   20,
+			NumMessages:   22,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
