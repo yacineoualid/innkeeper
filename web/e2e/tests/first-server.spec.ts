@@ -48,6 +48,10 @@ let phpVersion = "";
 const shopDb = { part: "shop_db", name: `${account}_shop_db` };
 const trap = { account: `${account}xshop`, db: `${account}xshop_db` };
 let dbPassword = "";
+// Its PostgreSQL database; the user cannot have the database's name, so the
+// panel offers <name>_app.
+const pgDb = { part: "shop", name: `${account}_shop`, user: `${account}_shop_app` };
+let pgPassword = "";
 
 let page: Page;
 let authenticator: CDPSession;
@@ -400,6 +404,80 @@ test("keeps one project's MariaDB databases away from another's", async () => {
   }
 });
 
+test("creates a PostgreSQL database in the panel, which the PHP site uses", async () => {
+  test.skip(phpSite.state !== "Ready", "no edge runs");
+  test.setTimeout(5 * 60_000);
+  await page.goto("/panel");
+  await page
+    .getByRole("list", { name: "Projects" })
+    .getByRole("link", { name: account, exact: true })
+    .click();
+  const form = page.getByRole("form", { name: "New database" });
+  await form.getByRole("radio", { name: "PostgreSQL", exact: true }).check();
+  await form.getByLabel("Database name").fill(pgDb.part);
+  await expect(form.getByLabel("User name")).toHaveValue(`${pgDb.part}_app`);
+  await form.getByRole("button", { name: "Create database" }).click();
+  pgPassword = await page.getByLabel("Password", { exact: true }).inputValue();
+  expect(pgPassword).toMatch(/^[A-Za-z0-9]{24}$/);
+  await expect(page.getByLabel("Connection URL")).toHaveValue(
+    `postgresql://${pgDb.user}:${pgPassword}@127.0.0.1:5433/${pgDb.name}`,
+  );
+  await page.getByRole("button", { name: "Done" }).click();
+
+  const item = page
+    .getByRole("list", { name: "Databases" })
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("heading", { name: pgDb.name, exact: true }) })
+    .filter({ hasText: "PostgreSQL" });
+  await expect(item.getByText("Ready", { exact: true })).toBeVisible({ timeout: 3 * 60_000 });
+  const user = page
+    .getByRole("list", { name: "Database users" })
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("heading", { name: pgDb.user, exact: true }) });
+  await expect(user.getByText("Ready", { exact: true })).toBeVisible({ timeout: 60_000 });
+  if (canCheckSystem) {
+    systemCheck(
+      "postgres",
+      account,
+      uid,
+      phpSite.name,
+      phpSite.domain,
+      pgDb.name,
+      pgDb.user,
+      pgPassword,
+    );
+    await page.reload();
+    await expect(item).toContainText(/Size \d/);
+  }
+});
+
+test("keeps one project's PostgreSQL databases away from another's", async () => {
+  test.skip(pgPassword === "" || dbPassword === "", "no database was made");
+  test.setTimeout(3 * 60_000);
+  // The third project, made with the MariaDB databases.
+  await page.goto("/panel");
+  await page
+    .getByRole("list", { name: "Projects" })
+    .getByRole("link", { name: trap.account, exact: true })
+    .click();
+  const db = page.getByRole("form", { name: "New database" });
+  await db.getByRole("radio", { name: "PostgreSQL", exact: true }).check();
+  await db.getByLabel("Database name").fill("db");
+  await db.getByRole("button", { name: "Create database" }).click();
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(
+    page
+      .getByRole("list", { name: "Databases" })
+      .getByRole("listitem")
+      .filter({ has: page.getByRole("heading", { name: trap.db, exact: true }) })
+      .filter({ hasText: "PostgreSQL" })
+      .getByText("Ready", { exact: true }),
+  ).toBeVisible({ timeout: 2 * 60_000 });
+  if (canCheckSystem) {
+    systemCheck("postgres-attacks", account, uid, pgDb.name, pgDb.user, pgPassword, trap.db);
+  }
+});
+
 test("runs the account's commands in its cage", async () => {
   test.skip(!canCheckSystem, "IK_SYSTEM_CHECK is not set");
   systemCheck("cage", account, uid);
@@ -447,9 +525,9 @@ test("removes the account while its process runs", async () => {
     await expect(() => systemCheck("unserved", account, uid, site.domain)).toPass({
       timeout: 90_000,
     });
-    // So did its database and user.
-    if (dbPassword !== "") {
-      await expect(() => systemCheck("mariadb-gone", account, uid)).toPass({ timeout: 90_000 });
+    // So did its databases and users, in both engines.
+    if (dbPassword !== "" || pgPassword !== "") {
+      await expect(() => systemCheck("databases-gone", account, uid)).toPass({ timeout: 90_000 });
     }
   }
 });
