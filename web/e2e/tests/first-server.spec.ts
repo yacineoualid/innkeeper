@@ -38,6 +38,10 @@ const phpSite = {
   domain: "shop.innkeeper.test",
   state: settings.edgeState === "Ready" ? "Ready" : "Failed",
 };
+// Another project, with a PHP site whose PHP the first project's .htaccess
+// files try to reach (ADR-0021, decision 3).
+const victim = { account: "e2evictim", site: "vault" };
+let phpVersion = "";
 
 let page: Page;
 let authenticator: CDPSession;
@@ -53,12 +57,12 @@ test.afterAll(async () => {
   await page?.close();
 });
 
-/** The account's entry in the list of hosting accounts. */
-function accountItem(): Locator {
+/** An account's entry in the list of hosting accounts. */
+function accountItem(name = account): Locator {
   return page
     .getByRole("list", { name: "Hosting accounts" })
     .getByRole("listitem")
-    .filter({ has: page.getByText(account, { exact: true }) });
+    .filter({ has: page.getByText(name, { exact: true }) });
 }
 
 /** A site's entry in the project's list of sites. */
@@ -224,9 +228,58 @@ test("serves a PHP site through Apache and the account's PHP-FPM", async () => {
     "",
   );
   expect(version, "the site shows its PHP version").not.toBe("");
+  phpVersion = version;
   if (canCheckSystem && phpSite.state === "Ready") {
     systemCheck("webstack", account, uid, version);
     systemCheck("php", account, uid, phpSite.name, phpSite.domain, version);
+  }
+});
+
+test("keeps one project's .htaccess files away from another project's PHP", async () => {
+  test.skip(phpSite.state !== "Ready", "no edge runs");
+  test.setTimeout(5 * 60_000);
+  await page.goto("/console/accounts");
+  const form = page.locator("form").filter({
+    has: page.getByRole("button", { name: "Create account" }),
+  });
+  await form.getByLabel("Name", { exact: true }).fill(victim.account);
+  await fillLimits(form, before);
+  await form.getByRole("button", { name: "Create account" }).click();
+  const item = accountItem(victim.account);
+  await expect(item.getByText(settings.accountState, { exact: true })).toBeVisible({
+    timeout: 90_000,
+  });
+  const victimUid =
+    /^UID (\d+)/.exec((await item.getByText(/^UID \d+/).textContent()) ?? "")?.[1] ?? "";
+  expect(victimUid, "the list shows the second account's UID").not.toBe("");
+
+  // The second project's PHP site, on the same PHP version.
+  await page.goto("/panel");
+  await page
+    .getByRole("list", { name: "Projects" })
+    .getByRole("link", { name: victim.account })
+    .click();
+  const site = page.getByRole("form", { name: "New site" });
+  await site.getByLabel("Site name").fill(victim.site);
+  await site.getByRole("radio", { name: "PHP", exact: true }).check();
+  await site.getByLabel("PHP version").selectOption(phpVersion);
+  await site.getByRole("button", { name: "Create site" }).click();
+  await expect(siteItem(victim.site).getByText("Ready", { exact: true })).toBeVisible({
+    timeout: 3 * 60_000,
+  });
+
+  if (canCheckSystem) {
+    systemCheck(
+      "attacks",
+      account,
+      uid,
+      phpSite.name,
+      phpSite.domain,
+      victim.account,
+      victimUid,
+      victim.site,
+      phpVersion,
+    );
   }
 });
 

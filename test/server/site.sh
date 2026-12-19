@@ -11,6 +11,8 @@
 #   site.sh unserved NAME UID DOMAIN     the edge no longer routes the domain
 #   site.sh webstack NAME UID VERSION    Apache and PHP VERSION, installed for the account's PHP site (ADR-0021)
 #   site.sh php NAME UID SITE DOMAIN VERSION  the PHP site served through the edge, its PHP in the account's sandbox
+#   site.sh attacks NAME UID SITE DOMAIN VICTIM VICTIM_UID VICTIM_SITE VERSION
+#                                        the account's .htaccess and links against another account's PHP site
 #
 # Each check prints "ok" or "FAIL" with what it found; the script exits 1
 # when any fails.
@@ -32,7 +34,7 @@ expect() {
 	if [[ $2 == "$3" ]]; then ok "$1: $2"; else fail "$1: got '$2', want '$3'"; fi
 }
 usage() {
-	sed -n '9,13p' "$0" >&2
+	sed -n '9,15p' "$0" >&2
 	exit 2
 }
 
@@ -335,7 +337,87 @@ check_php() {
 	fi
 }
 
+# as_uid UID CMD...: run a command as another account, as as_account does.
+as_uid() {
+	local id=$1
+	shift
+	(cd / && exec setpriv --reuid="$id" --regid="$id" --clear-groups env -i PATH=/usr/bin:/bin "$@")
+}
+
+# check_attacks SITE DOMAIN VICTIM VICTIM_UID VICTIM_SITE VERSION: the
+# account's .htaccess files and links try to reach another account's PHP
+# site through Apache (ADR-0021, decision 3; ADR-0017). Each request goes
+# through the edge, as a visitor's would; none may run the victim's PHP or
+# show its secret.
+check_attacks() {
+	local site=$1 domain=$2 victim=$3 vuid=$4 vsite=$5 version=$6
+	local pub=/home/$name/sites/$site/public vpub=/home/$victim/sites/$vsite/public
+	local vsock=/run/innkeeper/php/$victim-${version/./}.sock vhost=$victim-$vsite.site.innkeeper.invalid
+	local marker logdir code body
+	marker="VICTIM-$RANDOM$RANDOM"
+	if [[ -d /etc/apache2 ]]; then logdir=/var/log/apache2/innkeeper/$name-$site; else logdir=/var/log/httpd/innkeeper/$name-$site; fi
+	need_pebble
+	# The victim: a page behind a password, and a secret the web servers may
+	# read, both written as the victim.
+	as_uid "$vuid" sh -c "mkdir -p '$vpub/admin' &&
+		printf '<?php echo \"%s ran as uid \", posix_geteuid();' '$marker' >'$vpub/admin/index.php' &&
+		printf 'AuthType Basic\nAuthName admin\nAuthUserFile /home/$victim/.htpasswd-nobody\nRequire valid-user\n' >'$vpub/admin/.htaccess' &&
+		printf '%s\n' '$marker' >'$vpub/secret.txt'" || {
+		fail "the victim's files could not be written"
+		return
+	}
+	# Control: the victim's admin page asks for its password, and Apache
+	# serves its secret to the victim's own host.
+	code=$(curl -s --noproxy '*' --max-time 10 -o /dev/null -w '%{http_code}' -H "Host: $vhost" http://127.0.0.1:8008/admin/ || true)
+	expect "control: the victim's admin page, without its password" "$code" 401
+	body=$(curl -s --noproxy '*' --max-time 10 -H "Host: $vhost" http://127.0.0.1:8008/secret.txt || true)
+	if [[ $body == *"$marker"* ]]; then ok "control: Apache serves the victim's secret on its own site"; else fail "control: the victim's secret: '$body'"; fi
+
+	# attack WHAT HTACCESS [PATH]: alice's .htaccess, then a request through
+	# the edge; the victim's marker must not come back.
+	attack() {
+		local what=$1 rules=$2 path=${3:-/own.php}
+		as_account sh -c "printf '%b' \"\$1\" >'$pub/.htaccess' && printf '<?php echo \"own\";' >'$pub/own.php'" sh "$rules"
+		body=$(https "https://$domain$path" --max-time 15 -w ' %{http_code}' 2>&1 || true)
+		if [[ $body == *"$marker"* ]]; then
+			fail "$what: the victim's PHP ran or its secret showed: ${body:0:120}"
+		else
+			ok "$what: ${body##* }"
+		fi
+	}
+	local h='<Files "own.php">\nSetHandler "proxy:unix:'"$vsock"'|fcgi://php-x/"\n'
+	local sf='ProxyFCGISetEnvIf "true" SCRIPT_FILENAME "'"$vpub"'/admin/index.php"\n'
+	attack "SetHandler to the victim's PHP, SCRIPT_FILENAME of its admin page" "$h$sf</Files>\n"
+	attack "the same in an <If> section" "$h</Files>\n<If \"true\">\n$sf</If>\n"
+	attack "the same in an <If> within an <If>" "$h</Files>\n<If \"true\">\n<If \"true\">\n$sf</If>\n</If>\n"
+	attack "RewriteRule with H= and E=" "RewriteEngine On\nRewriteRule ^own\\\\.php\$ - [H=proxy:unix:$vsock|fcgi://php-x/,E=SCRIPT_FILENAME:$vpub/admin/index.php]\n"
+	attack "RewriteRule [P] to the victim's socket" "RewriteEngine On\nRewriteRule ^own\\\\.php\$ \"unix:$vsock|fcgi://php-x$vpub/admin/index.php\" [P]\n"
+	attack "SetHandler with PHP_ADMIN_VALUE prepending the secret" "${h}ProxyFCGISetEnvIf \"true\" PHP_ADMIN_VALUE \"auto_prepend_file=$vpub/secret.txt\"\n</Files>\n"
+	as_account rm -f "$pub/.htaccess" "$pub/own.php"
+
+	# The static-file spike's attacks, now against Apache: a link to the
+	# secret, a .htaccess that is a link to it (Apache would quote its first
+	# line in the error log), and a link swapped in during requests.
+	as_account sh -c "cd '$pub' && ln -sfn '$vpub/secret.txt' leak.txt && mkdir -p ht && ln -sfn '$vpub/secret.txt' ht/.htaccess &&
+		printf 'harmless\n' >race.txt && ln -sfn '$vpub/secret.txt' .race-alt"
+	attack "a link to the victim's secret" "" /leak.txt
+	attack "a .htaccess that links to the victim's secret" "" /ht/
+	if grep -q "$marker" "$logdir/error.log" 2>/dev/null; then
+		fail "the site's error log quotes the victim's secret"
+	else
+		ok "the site's error log quotes none of the victim's secret"
+	fi
+	mkdir -p "$state_dir"
+	install -m 0755 "$here/../../spikes/static-files/race.py" "$state_dir/race.py"
+	race "$pub/race.txt" "$pub/.race-alt" "https://$domain/race.txt" 2000 "$marker" "link swap against Apache"
+	as_account rm -rf "$pub/leak.txt" "$pub/ht" "$pub/race.txt" "$pub/.race-alt"
+}
+
 case $action in
+attacks)
+	(($# == 9)) || usage
+	check_attacks "$4" "$5" "$6" "$7" "$8" "$9"
+	;;
 php)
 	(($# == 6)) || usage
 	check_php "$4" "$5" "$6"
