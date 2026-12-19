@@ -229,6 +229,18 @@ func TestDatabases(t *testing.T) {
 	if d := h.auditDetails(audit.ActionDatabasePasswordReset, "database_user"); d["name"] != "alice_report" {
 		t.Errorf("audit: %v", d)
 	}
+	// No event holds a password or a verifier.
+	events, err := h.st.Queries().ListAuditEventsNewestFirst(bg, db.ListAuditEventsNewestFirstParams{MaxCount: 100})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range events {
+		for _, secret := range []string{password, ures.GetPassword(), r.GetPassword(), h.verifierOf(report.GetId()), h.verifierOf(user.GetId())} {
+			if secret != "" && strings.Contains(string(e.Details), secret) {
+				t.Errorf("%s holds a secret: %s", e.Action, e.Details)
+			}
+		}
+	}
 	for _, id := range []string{uuid.NewString(), "x"} {
 		if _, err := dbs.ResetDatabasePassword(h.owner, &hostingv1.ResetDatabasePasswordRequest{UserId: id}); err == nil {
 			t.Errorf("reset for %q", id)
