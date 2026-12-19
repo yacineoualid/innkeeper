@@ -235,6 +235,23 @@ test("serves a PHP site through Apache and the account's PHP-FPM", async () => {
   }
 });
 
+test("shows the PHP site's requests in the panel", async () => {
+  test.skip(
+    !canCheckSystem || phpSite.state !== "Ready",
+    "IK_SYSTEM_CHECK is not set, or no edge runs",
+  );
+  // The php check above fetched check.php through the edge; the panel reads
+  // the site's access log from its server (ADR-0022).
+  const item = siteItem(phpSite.name);
+  await item.getByRole("button", { name: `Logs of ${phpSite.name}` }).click();
+  const logs = item.getByRole("region", { name: `Logs of ${phpSite.name}` });
+  await logs.getByRole("radio", { name: "Requests", exact: true }).check();
+  await expect(logs.getByRole("region", { name: `Access log of ${phpSite.name}` })).toContainText(
+    '"GET /check.php HTTP/',
+  );
+  await expect(logs.getByText(/Logs are kept 14 days\.$/)).toBeVisible();
+});
+
 test("keeps one project's .htaccess files away from another project's PHP", async () => {
   test.skip(phpSite.state !== "Ready", "no edge runs");
   test.setTimeout(5 * 60_000);
