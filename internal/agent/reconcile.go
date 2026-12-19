@@ -40,6 +40,12 @@ type desiredAware interface {
 	useDesired(objects func(kind string) []*agentv1.DesiredObject)
 }
 
+// backgrounder is a reconciler with work of its own while the worker runs,
+// such as stopping idle PHP-FPM masters.
+type backgrounder interface {
+	background(ctx context.Context)
+}
+
 // Result is what a reconciler reached.
 type Result struct {
 	State   agentv1.ObjectState

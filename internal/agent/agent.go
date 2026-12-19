@@ -195,12 +195,14 @@ func (a *Agent) startWorker(ctx context.Context, node uuid.UUID) *nodeWorker {
 	}
 	w := newWorker(d, a.cfg.Reconcilers, a.cfg.ResyncInterval, a.cfg.RetryInterval, a.log)
 	ctx, cancel := context.WithCancel(ctx)
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		w.run(ctx)
-	}()
-	return &nodeWorker{node: node, w: w, stop: func() { cancel(); <-done }}
+	var wg sync.WaitGroup
+	wg.Go(func() { w.run(ctx) })
+	for _, r := range a.cfg.Reconcilers {
+		if b, ok := r.(backgrounder); ok {
+			wg.Go(func() { b.background(ctx) })
+		}
+	}
+	return &nodeWorker{node: node, w: w, stop: func() { cancel(); wg.Wait() }}
 }
 
 // afterSession waits as the way a stream ended calls for.

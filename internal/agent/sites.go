@@ -8,11 +8,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"path"
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"golang.org/x/sys/unix"
 
@@ -54,12 +56,20 @@ type sites struct {
 	fchown func(fd, uid, gid int) error
 	// objects returns the node's desired objects of a kind (useDesired).
 	objects func(kind string) []*agentv1.DesiredObject
+	// systemd runs the PHP-FPM masters; background stops idle ones.
+	systemd Systemd
+	log     *slog.Logger
 }
 
 // WebStack installs and configures Apache and the PHP versions that the
 // server's PHP sites use (ADR-0021).
 type WebStack interface {
 	Ensure(ctx context.Context, phpVersions []string) error
+	// Sync makes Apache's virtual hosts and the PHP-FPM pools match the
+	// PHP sites.
+	Sync(ctx context.Context, sites []webstack.Site) error
+	// StopIdle stops the PHP-FPM masters that have been idle long enough.
+	StopIdle(ctx context.Context, now time.Time, tasks func(unit string) (bool, int, error)) error
 }
 
 // newSites returns the reconciler for a real server.
@@ -71,21 +81,98 @@ func newSites() *sites {
 	web := webstack.New(webstack.OS{ID: o.ID, IDLike: o.IDLike, VersionID: o.VersionID, Codename: o.VersionCodename})
 	return &sites{
 		edge: edgeapi.NewClient(edgeapi.DefaultSocket), web: web, users: shadowUsers{root: "/"}, root: "/", fchown: unix.Fchown,
+		systemd: systemdManager{root: "/"}, log: slog.Default(),
 	}
 }
 
-// phpVersions are the PHP versions that the node's PHP sites use.
-func (s *sites) phpVersions() []string {
-	var out []string
+// phpSites are the node's PHP sites, as Apache and PHP-FPM serve them.
+func (s *sites) phpSites() []webstack.Site {
+	var out []webstack.Site
 	if s.objects == nil {
 		return out
 	}
-	for _, o := range s.objects(site.Kind) {
-		if spec, bad := siteOf(o); bad == nil && !o.GetDeleted() && spec.GetKind() == site.KindPHP {
-			out = append(out, spec.GetPhp().GetVersion())
+	memory := map[string]uint64{}
+	for _, o := range s.objects(account.Kind) {
+		if a := o.GetAccount(); a != nil && !o.GetDeleted() {
+			memory[a.GetName()] = a.GetLimits().GetMemoryMaxBytes()
 		}
 	}
+	for _, o := range s.objects(site.Kind) {
+		spec, bad := siteOf(o)
+		if bad != nil || o.GetDeleted() || spec.GetKind() != site.KindPHP {
+			continue
+		}
+		php := spec.GetPhp()
+		st := webstack.Site{
+			Account: spec.GetAccount(), UID: spec.GetUid(), Name: spec.GetName(), Root: spec.GetDocumentRoot(),
+			PHP: php.GetVersion(), MaxChildren: maxChildren(memory[spec.GetAccount()]),
+			Settings: site.PHPSettings{
+				MemoryLimitMiB: int(php.GetMemoryLimitMib()), UploadMaxMiB: int(php.GetUploadMaxMib()),
+				MaxExecutionSeconds: int(php.GetMaxExecutionSeconds()), DisplayErrors: php.GetDisplayErrors(),
+			},
+		}
+		for _, d := range spec.GetDomains() {
+			if d.GetRedirectTo() == "" {
+				st.Hosts = append(st.Hosts, d.GetName())
+			}
+		}
+		out = append(out, st)
+	}
 	return out
+}
+
+// maxChildren is a pool's worker limit, from its account's memory limit:
+// a worker for every 64 MiB, between 2 and 32. The account's slice holds
+// the real limit; this keeps a busy site from queuing in a pool that the
+// memory could never serve.
+func maxChildren(memoryBytes uint64) int {
+	if memoryBytes == 0 {
+		return 8
+	}
+	return min(max(int(memoryBytes/(64<<20)), 2), 32) //nolint:gosec // bounded above
+}
+
+// syncWeb installs what the node's PHP sites need and makes Apache and the
+// pools match them; with no PHP site left, it removes what they had.
+func (s *sites) syncWeb(ctx context.Context) error {
+	if s.web == nil {
+		return nil
+	}
+	sites := s.phpSites()
+	if len(sites) > 0 {
+		versions := make([]string, 0, len(sites))
+		for _, st := range sites {
+			versions = append(versions, st.PHP)
+			if err := s.ensureSessions(st.Account, st.UID); err != nil {
+				return err
+			}
+		}
+		if err := s.web.Ensure(ctx, versions); err != nil {
+			return err
+		}
+	}
+	return s.web.Sync(ctx, sites)
+}
+
+// background stops PHP-FPM masters that have been idle for
+// webstack.IdleAfter, checking every minute. Their sockets stay, so the
+// next request starts them again.
+func (s *sites) background(ctx context.Context) {
+	if s.web == nil || s.systemd == nil || !s.systemd.Running() {
+		return
+	}
+	t := time.NewTicker(time.Minute)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case now := <-t.C:
+			if err := s.web.StopIdle(ctx, now, webstack.SystemdTasks(ctx)); err != nil && s.log != nil {
+				s.log.Warn("stop idle PHP-FPM masters", "error", err)
+			}
+		}
+	}
 }
 
 // useDesired gives the reconciler every object of the node, to build the
@@ -138,21 +225,19 @@ func (s *sites) Apply(ctx context.Context, obj *agentv1.DesiredObject) Result {
 	if err := s.ensureDocumentRoot(spec); err != nil {
 		return failed("DocumentRoot", err.Error())
 	}
-	if r := s.publish(ctx); r != nil {
-		return *r
-	}
-	if spec.GetKind() == site.KindPHP {
-		// Apache and the site's PHP version are installed on first use.
-		versions := append(s.phpVersions(), spec.GetPhp().GetVersion())
-		if err := s.web.Ensure(ctx, versions); err != nil {
+	// Apache and the pools first: the edge routes a PHP site to Apache only
+	// once Apache serves it.
+	if err := s.syncWeb(ctx); err != nil {
+		if spec.GetKind() == site.KindPHP {
 			return failed("WebStack", "installing or configuring Apache and PHP failed: "+err.Error())
 		}
-		// The accounts' PHP-FPM pools and the sites' virtual hosts come
-		// with the next step of P1's slice 3. Until then the edge gets no
-		// route for the site: serving its files as static ones would show
-		// its PHP code.
-		return degraded("PhpNotServedYet", "Apache and PHP "+spec.GetPhp().GetVersion()+" are installed and running; "+
-			"the site's PHP pool and virtual host come with a later version of innkeeper-agent, so it is not served yet")
+		// Another site's PHP failed; it reports that itself.
+		if s.log != nil {
+			s.log.Warn("Apache and PHP for the node's PHP sites", "error", err)
+		}
+	}
+	if r := s.publish(ctx); r != nil {
+		return *r
 	}
 	return ready()
 }
@@ -160,8 +245,13 @@ func (s *sites) Apply(ctx context.Context, obj *agentv1.DesiredObject) Result {
 // Delete takes the site's routes off the edge. Its files stay in the
 // account's home, which goes when the account goes.
 func (s *sites) Delete(ctx context.Context, _ *agentv1.DesiredObject) Result {
+	// The routes go first, then the virtual host and, if no other site uses
+	// it, the pool.
 	if r := s.publish(ctx); r != nil {
 		return *r
+	}
+	if err := s.syncWeb(ctx); err != nil {
+		return failed("WebStack", "removing the site from Apache failed: "+err.Error())
 	}
 	return deleted()
 }
@@ -175,16 +265,20 @@ func (s *sites) routes() []edgeapi.Route {
 	}
 	for _, o := range s.objects(site.Kind) {
 		spec, bad := siteOf(o)
-		if bad != nil || o.GetDeleted() || spec.GetKind() != site.KindStatic {
+		if bad != nil || o.GetDeleted() {
 			continue
 		}
 		home := account.Home(spec.GetAccount())
 		root := strings.TrimPrefix(spec.GetDocumentRoot(), home+"/")
 		for _, d := range spec.GetDomains() {
 			r := edgeapi.Route{Host: d.GetName()}
-			if d.GetRedirectTo() != "" {
+			switch {
+			case d.GetRedirectTo() != "":
 				r.Redirect = d.GetRedirectTo()
-			} else {
+			case spec.GetKind() == site.KindPHP:
+				// Apache serves PHP sites, static files included (ADR-0021).
+				r.Backend = webstack.ApacheAddr
+			default:
 				r.Home, r.Root = home, root
 			}
 			out = append(out, r)
@@ -282,6 +376,28 @@ func (s *sites) ensureDir(parent int, name string, mode uint32, uid, gid int) (i
 		return -1, fmt.Errorf("set the mode of %s: %w", name, err)
 	}
 	return fd, nil
+}
+
+// ensureSessions makes ~/.php/sessions, where the account's PHP keeps
+// sessions: not in /tmp, which is private to each PHP-FPM master and goes
+// when an idle master stops (ADR-0021). Like the document root, it is made
+// without following any link the account planted.
+func (s *sites) ensureSessions(acct string, uid uint32) error {
+	home := filepath.Join(s.root, account.Home(acct))
+	dir, err := unix.Open(home, unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC|unix.O_RDONLY, 0)
+	if err != nil {
+		return fmt.Errorf("open the home %s: %w", account.Home(acct), err)
+	}
+	id := int(uid)
+	for _, name := range []string{".php", "sessions"} {
+		next, err := s.ensureDir(dir, name, 0o700, id, id)
+		_ = unix.Close(dir)
+		if err != nil {
+			return fmt.Errorf("make ~/.php/sessions: %w", err)
+		}
+		dir = next
+	}
+	return unix.Close(dir)
 }
 
 // ensurePlaceholder writes index.html into an empty document root, so a new

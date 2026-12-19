@@ -7,12 +7,15 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
+	"github.com/yacineoualid/innkeeper/internal/agent/webstack"
 	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
 	"github.com/yacineoualid/innkeeper/internal/hosting/site"
@@ -160,9 +163,10 @@ func TestSiteRoutesHostOnce(t *testing.T) {
 	}
 }
 
-// fakeWeb records the PHP versions it was asked for.
+// fakeWeb records what the reconciler asked of Apache and PHP.
 type fakeWeb struct {
 	versions [][]string
+	synced   [][]webstack.Site
 	err      error
 }
 
@@ -171,61 +175,102 @@ func (f *fakeWeb) Ensure(_ context.Context, versions []string) error {
 	return f.err
 }
 
-// A PHP site gets its document root, Apache and its PHP version, but no
-// route until the agent runs its pool (ADR-0021): served as static files,
-// its PHP code would show.
-func TestPHPSiteNotRoutedYet(t *testing.T) {
+func (f *fakeWeb) Sync(_ context.Context, sites []webstack.Site) error {
+	f.synced = append(f.synced, sites)
+	return f.err
+}
+
+func (f *fakeWeb) StopIdle(context.Context, time.Time, func(string) (bool, int, error)) error {
+	return nil
+}
+
+// A PHP site gets Apache, its PHP version, a pool and a virtual host, then
+// the edge routes its hosts to Apache (ADR-0021).
+func TestPHPSiteServedByApache(t *testing.T) {
 	root := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(root, "home", "alice"), 0o710); err != nil {
 		t.Fatal(err)
 	}
 	users := newFakeUsers(root)
 	users.groups[account.WebGroup] = Group{Name: account.WebGroup, GID: 990}
-	edge := &fakeSiteEdge{routes: []edgeapi.Route{{Host: "example.com", Home: "/home/alice", Root: "sites/blog/public"}}}
+	edge := &fakeSiteEdge{}
 	web := &fakeWeb{}
 	s := &sites{edge: edge, web: web, users: users, root: root, fchown: func(int, int, int) error { return nil }}
-	blog := siteObject("alice", "blog", 100000, false, &agentv1.SiteDomain{Name: "example.com"})
+	blog := siteObject("alice", "blog", 100000, false,
+		&agentv1.SiteDomain{Name: "example.com"}, &agentv1.SiteDomain{Name: "www.example.com", RedirectTo: "example.com"})
 	blog.GetSite().Kind = site.KindPHP
-	blog.GetSite().Php = &agentv1.PhpSpec{Version: "8.4", MemoryLimitMib: 256}
-	old := siteObject("alice", "old", 100000, false)
-	old.GetSite().Kind = site.KindPHP
-	old.GetSite().Php = &agentv1.PhpSpec{Version: "7.4", MemoryLimitMib: 128}
+	blog.GetSite().Php = &agentv1.PhpSpec{Version: "8.4", MemoryLimitMib: 256, UploadMaxMib: 64, MaxExecutionSeconds: 60}
 	shop := siteObject("alice", "shop", 100000, false, &agentv1.SiteDomain{Name: "shop.example"})
-	objects := []*agentv1.DesiredObject{blog, old, shop}
-	s.useDesired(func(string) []*agentv1.DesiredObject { return objects })
+	alice := &agentv1.DesiredObject{Kind: account.Kind, Id: "a", Spec: &agentv1.DesiredObject_Account{Account: &agentv1.AccountSpec{
+		Name: "alice", Uid: 100000, Limits: &agentv1.AccountLimits{MemoryMaxBytes: 512 << 20},
+	}}}
+	objects := map[string][]*agentv1.DesiredObject{site.Kind: {blog, shop}, account.Kind: {alice}}
+	s.useDesired(func(kind string) []*agentv1.DesiredObject { return objects[kind] })
 
-	r := s.Apply(context.Background(), blog)
-	if r.State != agentv1.ObjectState_OBJECT_STATE_DEGRADED || r.Reason != "PhpNotServedYet" || !strings.Contains(r.Message, "PHP 8.4 are installed") {
-		t.Errorf("Apply = %+v", r)
+	if r := s.Apply(context.Background(), blog); r.State != agentv1.ObjectState_OBJECT_STATE_READY {
+		t.Fatalf("Apply = %+v", r)
 	}
-	// Every version the node's PHP sites use, the site's own included.
-	if len(web.versions) != 1 || !slices.Contains(web.versions[0], "8.4") || !slices.Contains(web.versions[0], "7.4") {
+	if len(web.versions) != 1 || !slices.Equal(web.versions[0], []string{"8.4"}) {
 		t.Errorf("Ensure got %v", web.versions)
 	}
-	if _, err := os.Stat(filepath.Join(root, "home/alice/sites/blog/public/index.html")); err != nil {
-		t.Errorf("no document root: %v", err)
+	got := web.synced[len(web.synced)-1]
+	want := webstack.Site{
+		Account: "alice", UID: 100000, Name: "blog", Root: "/home/alice/sites/blog/public",
+		Hosts: []string{"example.com"}, PHP: "8.4", MaxChildren: 8,
+		Settings: site.PHPSettings{MemoryLimitMiB: 256, UploadMaxMiB: 64, MaxExecutionSeconds: 60},
 	}
-	// The static site keeps its route; the PHP site's is gone.
-	want := []edgeapi.Route{{Host: "shop.example", Home: "/home/alice", Root: "sites/shop/public"}}
-	if !slices.Equal(edge.routes, want) {
-		t.Errorf("routes = %+v, want %+v", edge.routes, want)
+	if len(got) != 1 || !reflect.DeepEqual(got[0], want) {
+		t.Errorf("Sync got %+v, want %+v", got, want)
+	}
+	// Apache serves the PHP site; the www. alias still redirects at the
+	// edge, and the static site keeps its root.
+	routes := []edgeapi.Route{
+		{Host: "example.com", Backend: webstack.ApacheAddr},
+		{Host: "shop.example", Home: "/home/alice", Root: "sites/shop/public"},
+		{Host: "www.example.com", Redirect: "example.com"},
+	}
+	if !slices.Equal(edge.routes, routes) {
+		t.Errorf("routes = %+v, want %+v", edge.routes, routes)
+	}
+	if fi, err := os.Lstat(filepath.Join(root, "home/alice/.php/sessions")); err != nil || !fi.IsDir() || fi.Mode().Perm() != 0o700 {
+		t.Errorf("sessions directory: %v, %v", fi, err)
 	}
 
-	// Installing fails: the site fails, to be tried again.
+	// Installing fails: the PHP site fails, to be tried again; a static
+	// site does not fail for it.
 	web.err = errors.New("E: Unable to locate package php8.4-fpm")
 	if r := s.Apply(context.Background(), blog); r.State != agentv1.ObjectState_OBJECT_STATE_FAILED || r.Reason != "WebStack" ||
 		!strings.Contains(r.Message, "Unable to locate package") {
 		t.Errorf("install failed: %+v", r)
 	}
+	if r := s.Apply(context.Background(), shop); r.State != agentv1.ObjectState_OBJECT_STATE_READY {
+		t.Errorf("a static site, while PHP fails: %+v", r)
+	}
+	web.err = nil
 
+	// Removed: Apache keeps no site, so Sync gets none.
+	blog.Deleted = true
+	if r := s.Delete(context.Background(), blog); r.State != agentv1.ObjectState_OBJECT_STATE_DELETED {
+		t.Errorf("Delete = %+v", r)
+	}
+	if last := web.synced[len(web.synced)-1]; len(last) != 0 {
+		t.Errorf("after removal, Sync got %+v", last)
+	}
+	if slices.ContainsFunc(edge.routes, func(r edgeapi.Route) bool { return r.Host == "example.com" }) {
+		t.Error("the removed site is still routed")
+	}
+
+	blog.Deleted = false
 	blog.GetSite().Php.Version = "5.6"
 	if r := s.Apply(context.Background(), blog); r.State != agentv1.ObjectState_OBJECT_STATE_FAILED || r.Reason != "BadSpec" {
 		t.Errorf("unknown version: %+v", r)
 	}
-	// A static site never touches Apache.
-	n := len(web.versions)
-	s.Apply(context.Background(), shop)
-	if len(web.versions) != n {
-		t.Error("a static site asked for Apache")
+}
+
+func TestMaxChildren(t *testing.T) {
+	for mem, want := range map[uint64]int{0: 8, 64 << 20: 2, 512 << 20: 8, 1 << 30: 16, 8 << 30: 32} {
+		if got := maxChildren(mem); got != want {
+			t.Errorf("maxChildren(%d MiB) = %d, want %d", mem>>20, got, want)
+		}
 	}
 }
