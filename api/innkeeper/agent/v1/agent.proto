@@ -242,6 +242,8 @@ message DesiredObject {
     AccountSpec account = 10;
     EdgeSpec edge = 11;
     SiteSpec site = 12;
+    DatabaseSpec database = 13;
+    DatabaseUserSpec database_user = 14;
   }
 }
 
@@ -300,6 +302,46 @@ message SiteDomain {
   // For an alias that redirects, the domain it redirects to; empty for a
   // domain that serves the site.
   string redirect_to = 2;
+}
+
+// DatabaseSpec is a database of a hosting account (ADR-0023). The agent
+// installs its engine on first use, and drops the database, with its data,
+// when the object is deleted.
+message DatabaseSpec {
+  // The hosting account's name.
+  string account = 1;
+  // "mariadb" or "postgresql".
+  string engine = 2;
+  // The full name, such as alice_shop: the account's name, an underscore,
+  // then lowercase letters, digits and underscores.
+  string name = 3;
+}
+
+// DatabaseUserSpec is a user that a hosting account's sites and apps sign
+// in as (ADR-0023).
+message DatabaseUserSpec {
+  string account = 1;
+  // "mariadb" or "postgresql".
+  string engine = 2;
+  // The full name, such as alice_shop.
+  string name = 3;
+  // What the engine checks the password against, never the password: for
+  // MariaDB a mysql_native_password hash (*, then 40 hex digits), for
+  // PostgreSQL a SCRAM-SHA-256 verifier.
+  string verifier = 4;
+  // Connections the user may have open at once.
+  uint32 connection_limit = 5;
+  // All of the user's grants; the agent revokes any other.
+  repeated DatabaseGrantSpec grants = 6;
+}
+
+// DatabaseGrantSpec is a user's access to one database of the same engine
+// and account.
+message DatabaseGrantSpec {
+  // The database's full name.
+  string database = 1;
+  // "all", "read_write" or "read_only".
+  string preset = 2;
 }
 
 // AccountLimits are the limits of an account's cgroup slice.
