@@ -62,6 +62,16 @@ From the project's sites and apps on the same server:
 
 PostgreSQL's port is 5433, not the usual 5432: sites' databases have a cluster of their own, apart from Innkeeper's own database.
 
+## Database tools
+
+phpMyAdmin (for MariaDB) and Adminer (for PostgreSQL) come in the next version, on a host name of their own: `db.<server's address with dashes>.sslip.io` until the project has its domain, never the panel's. This version has what signs you in to them:
+
+- `DatabaseService.OpenDatabaseTool` needs the right to manage projects, and is recorded in the audit log (`hosting.database_tool_opened`) with the temporary user's name.
+- The project's server makes a **temporary database user** with all privileges on the project's databases of that engine, valid for **one hour**. Its name, `ik_tmp_<expiry>_<random>`, carries its expiry, and no project's names can start with `ik_`. In MariaDB it signs in over the socket only; in PostgreSQL it works as each database's owner, like a user with **All**.
+- The server writes a **one-time ticket** for it, valid for **one minute**, in `/run/innkeeper/dbtools/tickets`, under the SHA-256 of the ticket, readable by root only. Neither the panel, nor the control plane, nor the browser ever holds the temporary user's password.
+- The panel will open the tool with the ticket after the URL's `#`, which browsers do not send to servers or write to logs. The panel's own security policy lets its forms post to itself only.
+- Every minute, the agent drops the temporary users that expired and ends their sessions, and deletes the tickets past their minute. It also does this when it starts.
+
 ## Sizes
 
 The panel shows each database's size: for MariaDB, its tables' data and indexes, as MariaDB estimates them; for PostgreSQL, the database's files. It asks the project's server each time the page opens, so the server must be connected; nothing is stored. Sizes do not count against the project's limits yet.
