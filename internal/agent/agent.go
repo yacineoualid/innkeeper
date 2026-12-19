@@ -256,6 +256,19 @@ func (a *Agent) session(ctx context.Context, id *Identity, w *worker) (connected
 		return false, err
 	}
 	defer func() { _ = stream.Close() }()
+	// Requests that ask for a tunnel open it on this connection, for as
+	// long as the stream lasts (ADR-0022, decision 6).
+	tunnels := withTunnels(ctx, tunnelOpener{base: ctx, open: func(ctx context.Context, requestID string) (tunnel, error) {
+		t, err := svc.Tunnel(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if err := t.Send(&agentv1.TunnelRequest{RequestId: requestID}); err != nil {
+			_ = t.Close()
+			return nil, err
+		}
+		return t, nil
+	}})
 	msgs := make(chan *agentv1.ConnectResponse)
 	errc := make(chan error, 1)
 	go func() {
@@ -342,7 +355,7 @@ func (a *Agent) session(ctx context.Context, id *Identity, w *worker) (connected
 			}
 		case m := <-msgs:
 			if req := m.GetRequest(); req != nil {
-				w.requests.start(ctx, req)
+				w.requests.start(tunnels, req)
 				continue
 			}
 			ds := m.GetDesiredState()

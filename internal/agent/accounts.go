@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -92,6 +93,25 @@ type accounts struct {
 	ownerOf func(path string, fi fs.FileInfo) (uint32, bool)
 	// ssh sets up the accounts' SSH logins (ADR-0024).
 	ssh *sshAccess
+	// terminals runs the panel's terminals (ADR-0024, decision 5).
+	terminals *terminals
+}
+
+// useDesired gives the terminals the node's accounts, which a terminal
+// must be for.
+func (a *accounts) useDesired(objects func(kind string) []*agentv1.DesiredObject) {
+	if a.terminals != nil {
+		a.terminals.objects = objects
+	}
+}
+
+// answer opens terminals.
+func (a *accounts) answer(ctx context.Context, req *agentv1.AgentRequest) (*agentv1.AgentResponse, bool) {
+	ot := req.GetOpenTerminal()
+	if ot == nil || a.terminals == nil {
+		return nil, false
+	}
+	return a.terminals.open(ctx, req, ot), true
 }
 
 // newAccounts returns the reconciler for a real server.
@@ -105,6 +125,7 @@ func newAccounts() *accounts {
 		chown:     os.Lchown,
 		ownerOf:   fileOwner,
 		ssh:       &sshAccess{root: "/", sshd: openSSH{root: "/"}},
+		terminals: newTerminals(systemdManager{root: "/"}, slog.Default()),
 	}
 }
 
