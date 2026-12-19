@@ -26,6 +26,7 @@ import (
 	hostingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1"
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1/hostingv1connect"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
+	"github.com/yacineoualid/innkeeper/internal/hosting/database"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
 	"github.com/yacineoualid/innkeeper/internal/setup"
@@ -76,6 +77,8 @@ func New(st *store.Store, nodeSvc *nodes.Service, events Publisher, cfg Config, 
 	}
 	s := &Service{store: st, nodes: nodeSvc, events: events, cfg: cfg, log: log}
 	nodeSvc.OnDeleted(nodes.KindAccount, s.accountDeleted)
+	nodeSvc.OnDeleted(database.Kind, s.databaseDeleted)
+	nodeSvc.OnDeleted(database.UserKind, s.databaseUserDeleted)
 	return s
 }
 
@@ -85,6 +88,7 @@ func New(st *store.Store, nodeSvc *nodes.Service, events Publisher, cfg Config, 
 func (s *Service) Register(server *connect.Server) {
 	hostingv1connect.RegisterHostingServiceHandler(server, handler{s})
 	hostingv1connect.RegisterSiteServiceHandler(server, siteHandler{s})
+	hostingv1connect.RegisterDatabaseServiceHandler(server, databaseHandler{s})
 }
 
 // Subscribers returns the job that places changed accounts on their
@@ -93,6 +97,8 @@ func (s *Service) Subscribers() []jobs.Subscriber {
 	return []jobs.Subscriber{
 		{Name: "hosting-sync", Types: []string{EventAccountChanged}, Handle: s.syncAccount},
 		{Name: "sites-sync", Types: []string{EventSiteChanged}, Handle: s.syncSite},
+		{Name: "databases-sync", Types: []string{EventDatabaseChanged}, Handle: s.syncDatabase},
+		{Name: "database-users-sync", Types: []string{EventDatabaseUserChanged}, Handle: s.syncDatabaseUser},
 		// The server's public address names the sites' previews.
 		{Name: "sites-preview-sync", Types: []string{setup.EventChanged}, Handle: s.syncAllSites},
 	}

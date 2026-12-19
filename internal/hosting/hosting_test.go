@@ -149,8 +149,13 @@ func (h *harness) sync() {
 	h.t.Helper()
 	for _, e := range h.events.take() {
 		sync := h.svc.syncAccount
-		if e.Type == EventSiteChanged {
+		switch e.Type {
+		case EventSiteChanged:
 			sync = h.svc.syncSite
+		case EventDatabaseChanged:
+			sync = h.svc.syncDatabase
+		case EventDatabaseUserChanged:
+			sync = h.svc.syncDatabaseUser
 		}
 		if err := sync(bg, e); err != nil {
 			h.t.Fatalf("sync(%v): %v", e, err)

@@ -1,0 +1,388 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package hosting
+
+import (
+	"encoding/json"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"connectrpc.com/connect/v2"
+	"github.com/google/uuid"
+	"google.golang.org/protobuf/proto"
+
+	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
+	hostingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1"
+	"github.com/yacineoualid/innkeeper/internal/audit"
+	"github.com/yacineoualid/innkeeper/internal/hosting/database"
+	"github.com/yacineoualid/innkeeper/internal/store"
+	"github.com/yacineoualid/innkeeper/internal/store/db"
+)
+
+const (
+	mariadb  = hostingv1.DatabaseEngine_DATABASE_ENGINE_MARIADB
+	postgres = hostingv1.DatabaseEngine_DATABASE_ENGINE_POSTGRESQL
+	all      = hostingv1.DatabasePreset_DATABASE_PRESET_ALL
+	readOnly = hostingv1.DatabasePreset_DATABASE_PRESET_READ_ONLY
+)
+
+// verifierOf returns the verifier stored for a user.
+func (h *harness) verifierOf(id string) string {
+	h.t.Helper()
+	u, err := h.st.Queries().GetDatabaseUser(bg, uuid.MustParse(id))
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	return u.Verifier
+}
+
+// auditDetails returns the details of the newest audit event of an action.
+func (h *harness) auditDetails(action, targetType string) map[string]string {
+	h.t.Helper()
+	rows, err := h.st.Queries().ListAuditEventsNewestFirst(bg, db.ListAuditEventsNewestFirstParams{MaxCount: 50})
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	for _, r := range rows {
+		if r.Action == action {
+			details := map[string]string{}
+			if err := json.Unmarshal(r.Details, &details); err != nil {
+				h.t.Fatal(err)
+			}
+			if r.ActorUserID == nil || *r.ActorUserID != h.ownerID || r.TargetType != targetType {
+				h.t.Errorf("%s: event %+v", action, r)
+			}
+			return details
+		}
+	}
+	h.t.Fatalf("no %s audit event", action)
+	return nil
+}
+
+// matches reports whether a password matches a stored verifier: MariaDB's
+// is the same for one password; PostgreSQL's is salted, so its form is
+// checked.
+func matches(engine, password, verifier string) bool {
+	if engine == database.PostgreSQL {
+		return database.CheckVerifier(engine, verifier) == nil && !strings.Contains(verifier, password)
+	}
+	v, _ := database.Verifier(engine, password)
+	return v == verifier
+}
+
+func TestDatabases(t *testing.T) {
+	h := newHarness(t)
+	dbs := databaseHandler{h.svc}
+	h.addNode("main", time.Second, "web")
+	alice := h.mustCreate("alice", "")
+	bob := h.mustCreate("bobby", "")
+	h.events.take()
+
+	// A MariaDB database with a user that has all privileges on it.
+	res, err := dbs.CreateDatabase(h.owner, &hostingv1.CreateDatabaseRequest{
+		ProjectId: alice.GetId(), Engine: mariadb, Name: "shop", UserName: "shop",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	shop, user, password := res.GetDatabase(), res.GetUser(), res.GetPassword()
+	if shop.GetName() != "alice_shop" || shop.GetHost() != "localhost" || shop.GetPort() != 3306 ||
+		shop.GetState() != hostingv1.DatabaseState_DATABASE_STATE_WAITING || shop.GetEngine() != mariadb {
+		t.Errorf("database = %v", shop)
+	}
+	if user.GetName() != "alice_shop" || len(user.GetGrants()) != 1 || user.GetGrants()[0].GetDatabaseName() != "alice_shop" ||
+		user.GetGrants()[0].GetPreset() != all || user.GetConnectionLimit() != 20 {
+		t.Errorf("user = %v", user)
+	}
+	if len(password) != database.PasswordLength || !matches(database.MariaDB, password, h.verifierOf(user.GetId())) {
+		t.Errorf("password %q, verifier %s", password, h.verifierOf(user.GetId()))
+	}
+	if d := h.auditDetails(audit.ActionDatabaseCreated, "database"); d["name"] != "alice_shop" || d["user"] != "alice_shop" || d["engine"] != "mariadb" {
+		t.Errorf("audit: %v", d)
+	}
+	if got := h.events.take(); len(got) != 2 || got[0].Type != EventDatabaseChanged || got[1].Type != EventDatabaseUserChanged {
+		t.Errorf("events = %v", got)
+	}
+
+	// PostgreSQL: its own host and port, and a user cannot take a
+	// database's name.
+	res, err = dbs.CreateDatabase(h.owner, &hostingv1.CreateDatabaseRequest{ProjectId: alice.GetId(), Engine: postgres, Name: "app"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	app := res.GetDatabase()
+	if app.GetHost() != "127.0.0.1" || app.GetPort() != 5433 || res.GetUser() != nil || res.GetPassword() != "" {
+		t.Errorf("PostgreSQL database = %v", res)
+	}
+	h.events.take()
+
+	for _, tc := range []struct {
+		name string
+		req  *hostingv1.CreateDatabaseRequest
+		code connect.Code
+	}{
+		{"a taken name", &hostingv1.CreateDatabaseRequest{ProjectId: alice.GetId(), Engine: mariadb, Name: "shop"}, connect.CodeAlreadyExists},
+		{"a bad name", &hostingv1.CreateDatabaseRequest{ProjectId: alice.GetId(), Engine: mariadb, Name: "Shop!"}, connect.CodeInvalidArgument},
+		{"a bad user name", &hostingv1.CreateDatabaseRequest{ProjectId: alice.GetId(), Engine: mariadb, Name: "s2", UserName: "x-y"}, connect.CodeInvalidArgument},
+		{"no engine", &hostingv1.CreateDatabaseRequest{ProjectId: alice.GetId(), Name: "s3"}, connect.CodeInvalidArgument},
+		{"a PostgreSQL user named as its database", &hostingv1.CreateDatabaseRequest{ProjectId: alice.GetId(), Engine: postgres, Name: "s4", UserName: "s4"}, connect.CodeInvalidArgument},
+		{"a PostgreSQL user named as another database", &hostingv1.CreateDatabaseRequest{ProjectId: alice.GetId(), Engine: postgres, Name: "s5", UserName: "app"}, connect.CodeAlreadyExists},
+		{"an unknown project", &hostingv1.CreateDatabaseRequest{ProjectId: uuid.NewString(), Engine: mariadb, Name: "s6"}, connect.CodeNotFound},
+	} {
+		if _, err := dbs.CreateDatabase(h.owner, tc.req); code(err) != tc.code {
+			t.Errorf("%s: %v, want %v", tc.name, err, tc.code)
+		}
+	}
+	// The refused PostgreSQL user rolled its database back.
+	if _, err := dbs.CreateDatabase(h.owner, &hostingv1.CreateDatabaseRequest{ProjectId: alice.GetId(), Engine: postgres, Name: "s5"}); err != nil {
+		t.Errorf("the name of a refused request stayed taken: %v", err)
+	}
+	// MariaDB names may be the same as PostgreSQL's, and another project's
+	// databases have its own prefix.
+	if _, err := dbs.CreateDatabase(h.owner, &hostingv1.CreateDatabaseRequest{ProjectId: alice.GetId(), Engine: mariadb, Name: "app"}); err != nil {
+		t.Errorf("a MariaDB database named as a PostgreSQL one: %v", err)
+	}
+	res, err = dbs.CreateDatabase(h.owner, &hostingv1.CreateDatabaseRequest{ProjectId: bob.GetId(), Engine: mariadb, Name: "shop"})
+	if err != nil || res.GetDatabase().GetName() != "bobby_shop" {
+		t.Fatalf("bob's database: %v, %v", res, err)
+	}
+	bobShop := res.GetDatabase()
+	h.events.take()
+
+	// A read-only user; grants are checked against the project's databases
+	// of the same engine.
+	grant := func(d *hostingv1.Database, p hostingv1.DatabasePreset) *hostingv1.DatabaseGrant {
+		return &hostingv1.DatabaseGrant{DatabaseId: d.GetId(), Preset: p}
+	}
+	for _, tc := range []struct {
+		name   string
+		grants []*hostingv1.DatabaseGrant
+	}{
+		{"another project's database", []*hostingv1.DatabaseGrant{grant(bobShop, all)}},
+		{"another engine's database", []*hostingv1.DatabaseGrant{grant(app, all)}},
+		{"no preset", []*hostingv1.DatabaseGrant{grant(shop, hostingv1.DatabasePreset_DATABASE_PRESET_UNSPECIFIED)}},
+		{"a database twice", []*hostingv1.DatabaseGrant{grant(shop, all), grant(shop, readOnly)}},
+		{"a bad ID", []*hostingv1.DatabaseGrant{{DatabaseId: "x", Preset: all}}},
+	} {
+		_, err := dbs.CreateDatabaseUser(h.owner, &hostingv1.CreateDatabaseUserRequest{
+			ProjectId: alice.GetId(), Engine: mariadb, Name: "report", Grants: tc.grants,
+		})
+		if code(err) != connect.CodeInvalidArgument {
+			t.Errorf("%s: %v", tc.name, err)
+		}
+	}
+	ures, err := dbs.CreateDatabaseUser(h.owner, &hostingv1.CreateDatabaseUserRequest{
+		ProjectId: alice.GetId(), Engine: mariadb, Name: "report", Grants: []*hostingv1.DatabaseGrant{grant(shop, readOnly)},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	report := ures.GetUser()
+	if report.GetName() != "alice_report" || report.GetGrants()[0].GetPreset() != readOnly || ures.GetPassword() == password {
+		t.Errorf("report = %v", ures)
+	}
+	if _, err := dbs.CreateDatabaseUser(h.owner, &hostingv1.CreateDatabaseUserRequest{
+		ProjectId: alice.GetId(), Engine: mariadb, Name: "report",
+	}); code(err) != connect.CodeAlreadyExists {
+		t.Errorf("a taken user name: %v", err)
+	}
+	if d := h.auditDetails(audit.ActionDatabaseUserCreated, "database_user"); d["grants"] != "alice_shop:read_only" {
+		t.Errorf("audit: %v", d)
+	}
+	h.events.take()
+
+	// The list.
+	list, err := dbs.ListDatabases(h.owner, &hostingv1.ListDatabasesRequest{ProjectId: alice.GetId()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, d := range list.GetDatabases() {
+		names = append(names, d.GetName())
+	}
+	if !slices.Equal(names, []string{"alice_app", "alice_shop", "alice_app", "alice_s5"}) || len(list.GetUsers()) != 2 {
+		t.Errorf("list: %v, %d users", names, len(list.GetUsers()))
+	}
+
+	// Grants and passwords change; each change is the user's next
+	// generation.
+	if _, err := dbs.SetDatabaseGrants(h.owner, &hostingv1.SetDatabaseGrantsRequest{
+		UserId: report.GetId(), Grants: []*hostingv1.DatabaseGrant{grant(bobShop, all)},
+	}); code(err) != connect.CodeInvalidArgument {
+		t.Errorf("a grant on another project's database: %v", err)
+	}
+	g, err := dbs.SetDatabaseGrants(h.owner, &hostingv1.SetDatabaseGrantsRequest{
+		UserId: report.GetId(), Grants: []*hostingv1.DatabaseGrant{grant(shop, all)},
+	})
+	if err != nil || g.GetUser().GetGrants()[0].GetPreset() != all {
+		t.Errorf("SetDatabaseGrants = %v, %v", g, err)
+	}
+	old := h.verifierOf(report.GetId())
+	r, err := dbs.ResetDatabasePassword(h.owner, &hostingv1.ResetDatabasePasswordRequest{UserId: report.GetId()})
+	if err != nil || r.GetPassword() == ures.GetPassword() || h.verifierOf(report.GetId()) == old ||
+		!matches(database.MariaDB, r.GetPassword(), h.verifierOf(report.GetId())) {
+		t.Errorf("ResetDatabasePassword = %v, %v", r, err)
+	}
+	if d := h.auditDetails(audit.ActionDatabasePasswordReset, "database_user"); d["name"] != "alice_report" {
+		t.Errorf("audit: %v", d)
+	}
+	for _, id := range []string{uuid.NewString(), "x"} {
+		if _, err := dbs.ResetDatabasePassword(h.owner, &hostingv1.ResetDatabasePasswordRequest{UserId: id}); err == nil {
+			t.Errorf("reset for %q", id)
+		}
+	}
+	// No password is stored anywhere.
+	var found bool
+	if err := h.st.Pool().QueryRow(bg, `SELECT EXISTS (
+		SELECT 1 FROM database_users WHERE verifier LIKE '%' || $1 || '%'
+		UNION ALL SELECT 1 FROM audit_events WHERE details::text LIKE '%' || $1 || '%')`, r.GetPassword()).Scan(&found); err != nil || found {
+		t.Errorf("the password is in the database: %v, %v", found, err)
+	}
+}
+
+// object returns a database or user object on a node, with its spec.
+func (h *harness) dbObject(node uuid.UUID, kind, id string) (db.NodeObject, *agentv1.DesiredObject) {
+	h.t.Helper()
+	row, err := h.st.Queries().GetNodeObject(bg, db.GetNodeObjectParams{NodeID: node, Kind: kind, ObjectID: uuid.MustParse(id)})
+	if store.IsNotFound(err) {
+		return row, nil
+	}
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	o := &agentv1.DesiredObject{}
+	if err := proto.Unmarshal(row.Spec, o); err != nil {
+		h.t.Fatal(err)
+	}
+	return row, o
+}
+
+func TestDatabasePlacement(t *testing.T) {
+	h := newHarness(t)
+	dbs := databaseHandler{h.svc}
+	q := h.st.Queries()
+	node := h.addNode("main", time.Second, "web")
+	alice := h.mustCreate("alice", "")
+	h.sync()
+	res, err := dbs.CreateDatabase(h.owner, &hostingv1.CreateDatabaseRequest{
+		ProjectId: alice.GetId(), Engine: postgres, Name: "shop", UserName: "app",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	shop, user := res.GetDatabase(), res.GetUser()
+	h.sync()
+
+	row, o := h.dbObject(node, database.Kind, shop.GetId())
+	if d := o.GetDatabase(); row.Generation != 1 || d.GetAccount() != "alice" || d.GetEngine() != "postgresql" || d.GetName() != "alice_shop" {
+		t.Errorf("database object: %v %v", row, o)
+	}
+	row, o = h.dbObject(node, database.UserKind, user.GetId())
+	u := o.GetDatabaseUser()
+	if row.Generation != 1 || u.GetName() != "alice_app" || u.GetConnectionLimit() != 20 ||
+		database.CheckVerifier(database.PostgreSQL, u.GetVerifier()) != nil || len(u.GetGrants()) != 1 ||
+		u.GetGrants()[0].GetDatabase() != "alice_shop" || u.GetGrants()[0].GetPreset() != "all" {
+		t.Errorf("user object: %v", u)
+	}
+
+	// What the server reports shows in the list.
+	if _, err := q.SetNodeObjectStatus(bg, db.SetNodeObjectStatusParams{
+		ObservedGeneration: 1, State: "degraded", Reason: "EngineNotAvailable", Message: "not yet", Now: h.now,
+		NodeID: node, Kind: database.Kind, ObjectID: uuid.MustParse(shop.GetId()),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	list, err := dbs.ListDatabases(h.owner, &hostingv1.ListDatabasesRequest{ProjectId: alice.GetId()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d := list.GetDatabases()[0]; d.GetState() != hostingv1.DatabaseState_DATABASE_STATE_DEGRADED || d.GetReason() != "EngineNotAvailable" {
+		t.Errorf("reported: %v", d)
+	}
+	if u := list.GetUsers()[0]; u.GetState() != hostingv1.DatabaseState_DATABASE_STATE_APPLYING {
+		t.Errorf("user not yet applied: %v", u.GetState())
+	}
+
+	// Removing the database: a tombstone with its last spec, and its user
+	// loses the grant at its next generation.
+	if _, err := dbs.RemoveDatabase(h.owner, &hostingv1.RemoveDatabaseRequest{Id: shop.GetId()}); err != nil {
+		t.Fatal(err)
+	}
+	if d := h.auditDetails(audit.ActionDatabaseRemoved, "database"); d["name"] != "alice_shop" {
+		t.Errorf("audit: %v", d)
+	}
+	h.sync()
+	if row, o := h.dbObject(node, database.Kind, shop.GetId()); !row.Deleted || row.Generation != 2 || o.GetDatabase().GetName() != "alice_shop" {
+		t.Errorf("after removal: %v %v", row, o)
+	}
+	if row, o := h.dbObject(node, database.UserKind, user.GetId()); row.Generation != 2 || len(o.GetDatabaseUser().GetGrants()) != 0 {
+		t.Errorf("the user after its database went: %v %v", row, o)
+	}
+	if _, err := dbs.RemoveDatabase(h.owner, &hostingv1.RemoveDatabaseRequest{Id: shop.GetId()}); code(err) != connect.CodeNotFound {
+		t.Errorf("removed twice: %v", err)
+	}
+	// The name stays taken until the server confirms that it dropped the
+	// database, so a new one cannot be dropped in its place.
+	again := &hostingv1.CreateDatabaseRequest{ProjectId: alice.GetId(), Engine: postgres, Name: "shop"}
+	if _, err := dbs.CreateDatabase(h.owner, again); code(err) != connect.CodeAlreadyExists {
+		t.Errorf("a name still being dropped: %v", err)
+	}
+	err = h.st.Tx(bg, func(q *db.Queries) error { return h.svc.databaseDeleted(bg, q, uuid.MustParse(shop.GetId()), h.now) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err = dbs.CreateDatabase(h.owner, again)
+	if err != nil {
+		t.Fatalf("after the server dropped it: %v", err)
+	}
+	h.sync()
+
+	// A database removed before it reached its server is gone at once.
+	unplaced, err := dbs.CreateDatabase(h.owner, &hostingv1.CreateDatabaseRequest{ProjectId: alice.GetId(), Engine: postgres, Name: "tmp"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.events.take()
+	if _, err := dbs.RemoveDatabase(h.owner, &hostingv1.RemoveDatabaseRequest{Id: unplaced.GetDatabase().GetId()}); err != nil {
+		t.Fatal(err)
+	}
+	h.sync()
+	if d, err := q.GetDatabase(bg, uuid.MustParse(unplaced.GetDatabase().GetId())); err != nil || d.DeletedAt == nil {
+		t.Errorf("never placed: %v, %v", d.DeletedAt, err)
+	}
+
+	// Removing the user; then the project, with its databases and users.
+	if _, err := dbs.RemoveDatabaseUser(h.owner, &hostingv1.RemoveDatabaseUserRequest{Id: user.GetId()}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := dbs.ResetDatabasePassword(h.owner, &hostingv1.ResetDatabasePasswordRequest{UserId: user.GetId()}); code(err) != connect.CodeNotFound {
+		t.Errorf("a removed user's password: %v", err)
+	}
+	h.sync()
+	if row, _ := h.dbObject(node, database.UserKind, user.GetId()); !row.Deleted {
+		t.Errorf("removed user: %v", row)
+	}
+	second, err := dbs.CreateDatabaseUser(h.owner, &hostingv1.CreateDatabaseUserRequest{
+		ProjectId: alice.GetId(), Engine: postgres, Name: "other",
+		Grants: []*hostingv1.DatabaseGrant{{DatabaseId: res.GetDatabase().GetId(), Preset: readOnly}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.sync()
+	if _, err := h.h.RemoveAccount(h.owner, &hostingv1.RemoveAccountRequest{Id: alice.GetId()}); err != nil {
+		t.Fatal(err)
+	}
+	h.sync()
+	if row, _ := h.dbObject(node, database.Kind, res.GetDatabase().GetId()); !row.Deleted {
+		t.Errorf("the project's database after its removal: %v", row)
+	}
+	if row, _ := h.dbObject(node, database.UserKind, second.GetUser().GetId()); !row.Deleted {
+		t.Errorf("the project's user after its removal: %v", row)
+	}
+	if _, err := dbs.CreateDatabase(h.owner, &hostingv1.CreateDatabaseRequest{ProjectId: alice.GetId(), Engine: mariadb, Name: "late"}); code(err) != connect.CodeNotFound {
+		t.Errorf("a database in a project being removed: %v", err)
+	}
+}
