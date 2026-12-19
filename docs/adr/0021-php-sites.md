@@ -70,10 +70,10 @@ What the spikes measured:
    - **AlmaLinux:** Remi's repository, with EPEL, which it requires, and its parallel `phpXY-php-fpm` packages under `/opt/remi`.
 
    The distributions' own PHP-FPM services are masked; only Innkeeper's units run PHP. While a package installs, the site shows *Applying* with what is being installed.
-5. **Logs stay out of homes.** Apache writes each site's access and error logs as root, in `/var/log/innkeeper/sites/<site>/`.
+5. **Logs stay out of homes.** Apache writes each site's access and error logs as root, in a folder per site inside the distribution's own log directory: `/var/log/apache2/innkeeper/<account>-<site>/` or `/var/log/httpd/innkeeper/<account>-<site>/`. On AlmaLinux that directory's label already lets Apache write, so no new label is needed. (This ADR first named `/var/log/innkeeper/sites/`, which would have needed one.)
    - Never in a home: a link planted there would make root write to any file.
    - The logs rotate daily and are kept 14 days.
-   - The panel shows a site's latest lines, read by the agent.
+   - The panel is to show a site's latest lines, read by the agent. That needs the control plane to ask an agent for something and wait for its answer, which the agent's stream cannot do yet; the file manager and the terminal of slice 5 need the same. It is the next design step, so slice 3 ships the logs without the panel's view of them.
    - Copies in the account's home come with files and SFTP (slice 5).
 6. **SELinux on AlmaLinux.**
    - **Labels:** the agent labels each PHP site's document root `httpd_user_content_t` (`semanage fcontext`, then `restorecon`) and turns on `httpd_enable_homedirs` (ADR-0005, decision 5). Apache only reads; PHP runs as the account in `unconfined_service_t` and writes where the account may, so no `rw` label is needed.
@@ -132,7 +132,7 @@ The last column is what the agent writes. The lab also ran the virtual hosts exa
   1. **the contract and the panel**: the PHP kind, versions and settings, and changing a site's kind;
   2. **packages and Apache**: the repositories with their pinned keys, installation on first use, Apache's configuration, drop-in and view, and the firewall rule. The server checks install Apache and PHP on both systems; only the edge may listen on 80 and 443;
   3. **pools and virtual hosts**: the socket-started masters, the idle stop, the virtual hosts, the edge's routes to Apache, and the SELinux labels and rules. The server checks run a PHP site from the browser test and time its cold start;
-  4. **logs in the panel, the threat note, and the attacks against Apache** in the server checks, including an attack on another account's pool; then ADR-0017 is accepted.
+  4. **the logs, the threat note, and the attacks against Apache** in the server checks, including an attack on another account's pool; ADR-0017 is accepted once they pass. Reading the logs in the panel waits for the agent's request channel (decision 5).
 
 ## Alternatives considered
 
