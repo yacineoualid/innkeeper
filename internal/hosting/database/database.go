@@ -16,11 +16,15 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"net/netip"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
+	"github.com/yacineoualid/innkeeper/internal/hosting/site"
 )
 
 // Kinds in a node's desired state.
@@ -63,6 +67,70 @@ type User struct {
 	ConnectionLimit uint32
 	// Grants maps the full names of the account's databases to presets.
 	Grants map[string]string
+}
+
+// Temporary users let a database tool sign in for a while (ADR-0023,
+// decision 7). Their names carry when they expire, so the agent can drop
+// them after a restart, and start with ik_, which no account's names do:
+// account names have at least three characters and no underscore.
+const (
+	TemporaryPrefix = "ik_tmp_"
+	// TemporaryLifetime is how long a temporary user works.
+	TemporaryLifetime = time.Hour
+	// TemporaryConnectionLimit bounds a tool's connections.
+	TemporaryConnectionLimit = 10
+)
+
+var temporaryRE = regexp.MustCompile(`^ik_tmp_([0-9]{10})_[0-9a-f]{16}$`)
+
+// TemporaryName names a temporary user that expires at a time.
+func TemporaryName(expires time.Time) string {
+	b := make([]byte, 8)
+	_, _ = rand.Read(b) // never fails (crypto/rand)
+	return fmt.Sprintf("%s%010d_%s", TemporaryPrefix, expires.Unix(), hex.EncodeToString(b))
+}
+
+// TemporaryExpiry reports when a temporary user expires, and false if the
+// name is not a temporary user's.
+func TemporaryExpiry(name string) (time.Time, bool) {
+	m := temporaryRE.FindStringSubmatch(name)
+	if m == nil {
+		return time.Time{}, false
+	}
+	n, err := strconv.ParseInt(m[1], 10, 64)
+	if err != nil {
+		return time.Time{}, false
+	}
+	return time.Unix(n, 0), true
+}
+
+// ToolsHost is the host name of a server's database tools: a host of
+// their own, never the panel's, on the server's sslip.io name until the
+// project has its domain (ADR-0023, decision 7). Empty without a public
+// IPv4 address.
+func ToolsHost(ipv4 string) string {
+	a, err := netip.ParseAddr(ipv4)
+	if err != nil || !a.Is4() {
+		return ""
+	}
+	return "db." + strings.ReplaceAll(a.String(), ".", "-") + "." + site.PreviewZone
+}
+
+// ToolPath is the sign-on page of an engine's tool: phpMyAdmin for
+// MariaDB, Adminer for PostgreSQL.
+func ToolPath(engine string) string {
+	if engine == PostgreSQL {
+		return "/adminer/signon.php"
+	}
+	return "/phpmyadmin/signon.php"
+}
+
+// ToolName is the name of an engine's tool.
+func ToolName(engine string) string {
+	if engine == PostgreSQL {
+		return "Adminer"
+	}
+	return "phpMyAdmin"
 }
 
 // DefaultConnectionLimit is how many connections a user may have open at

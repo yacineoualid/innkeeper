@@ -5,6 +5,7 @@ package database
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestCheckName(t *testing.T) {
@@ -137,5 +138,44 @@ func TestCheckVerifier(t *testing.T) {
 		if err := CheckVerifier(tc.engine, tc.v); (err == nil) != tc.ok {
 			t.Errorf("CheckVerifier(%s, %q) = %v, want ok %v", tc.engine, tc.v, err, tc.ok)
 		}
+	}
+}
+
+func TestTemporaryNames(t *testing.T) {
+	at := time.Unix(1_800_000_000, 0)
+	n := TemporaryName(at)
+	if len(n) != len("ik_tmp_1800000000_0123456789abcdef") || !strings.HasPrefix(n, "ik_tmp_1800000000_") {
+		t.Fatalf("name %q", n)
+	}
+	if got, ok := TemporaryExpiry(n); !ok || !got.Equal(at) {
+		t.Errorf("TemporaryExpiry(%s) = %v, %v", n, got, ok)
+	}
+	if TemporaryName(at) == n {
+		t.Error("two temporary names alike")
+	}
+	// No account's database or user is a temporary user, and the other
+	// way round.
+	if CheckFullName("ik", n) == nil {
+		t.Error("a temporary name passed as an account's")
+	}
+	for _, bad := range []string{"ik_tmp_1800000000", "ik_tmp_1800000000_0123456789ABCDEF", "alice_tmp_1800000000_0123456789abcdef", "ik_tmp_1800000000_0123456789abcdef'"} {
+		if _, ok := TemporaryExpiry(bad); ok {
+			t.Errorf("%q passed as a temporary name", bad)
+		}
+	}
+}
+
+func TestToolsHost(t *testing.T) {
+	if got := ToolsHost("203.0.113.10"); got != "db.203-0-113-10.sslip.io" {
+		t.Errorf("ToolsHost = %s", got)
+	}
+	for _, ip := range []string{"", "2001:db8::1", "not an address"} {
+		if got := ToolsHost(ip); got != "" {
+			t.Errorf("ToolsHost(%q) = %s", ip, got)
+		}
+	}
+	// Previews are <site>-<project>, with a hyphen: never db.
+	if ToolPath(MariaDB) != "/phpmyadmin/signon.php" || ToolPath(PostgreSQL) != "/adminer/signon.php" {
+		t.Error("ToolPath")
 	}
 }
