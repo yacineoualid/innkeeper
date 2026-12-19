@@ -465,3 +465,48 @@ func TestPHPSites(t *testing.T) {
 		t.Errorf("ListPhpVersions = %v", versions)
 	}
 }
+
+// TestReadSiteLogChecks: what ReadSiteLog refuses before it asks the server,
+// and a server that is not connected (ADR-0022). The route over a real
+// stream is tested in internal/agent.
+func TestReadSiteLogChecks(t *testing.T) {
+	h := newHarness(t)
+	sites := siteHandler{h.svc}
+	h.addNode("main", time.Second, "web")
+	alice := h.mustCreate("alice", "")
+	h.sync()
+	static, err := sites.CreateSite(h.owner, &hostingv1.CreateSiteRequest{ProjectId: alice.GetId(), Name: "shop"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	php, err := sites.CreateSite(h.owner, &hostingv1.CreateSiteRequest{ProjectId: alice.GetId(), Name: "blog", Kind: hostingv1.SiteKind_SITE_KIND_PHP})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		req  *hostingv1.ReadSiteLogRequest
+		code connect.Code
+	}{
+		{&hostingv1.ReadSiteLogRequest{SiteId: static.GetSite().GetId(), Log: hostingv1.SiteLog_SITE_LOG_ACCESS}, connect.CodeFailedPrecondition},
+		{&hostingv1.ReadSiteLogRequest{SiteId: php.GetSite().GetId()}, connect.CodeInvalidArgument},
+		{&hostingv1.ReadSiteLogRequest{SiteId: php.GetSite().GetId(), Log: hostingv1.SiteLog_SITE_LOG_ERROR, Lines: 1001}, connect.CodeInvalidArgument},
+		{&hostingv1.ReadSiteLogRequest{SiteId: uuid.NewString(), Log: hostingv1.SiteLog_SITE_LOG_ERROR}, connect.CodeNotFound},
+		// The test's server has no stream open.
+		{&hostingv1.ReadSiteLogRequest{SiteId: php.GetSite().GetId(), Log: hostingv1.SiteLog_SITE_LOG_ERROR}, connect.CodeFailedPrecondition},
+	} {
+		if _, err := sites.ReadSiteLog(h.owner, tc.req); connect.CodeOf(err) != tc.code {
+			t.Errorf("ReadSiteLog(%v) = %v, want %v", tc.req, err, tc.code)
+		}
+	}
+	for code, want := range map[agentv1.AgentError_Code]connect.Code{
+		agentv1.AgentError_CODE_UNSUPPORTED: connect.CodeUnimplemented,
+		agentv1.AgentError_CODE_NOT_FOUND:   connect.CodeNotFound,
+		agentv1.AgentError_CODE_INVALID:     connect.CodeInvalidArgument,
+		agentv1.AgentError_CODE_BUSY:        connect.CodeResourceExhausted,
+		agentv1.AgentError_CODE_FAILED:      connect.CodeInternal,
+	} {
+		if got := connect.CodeOf(agentError(&agentv1.AgentError{Code: code, Message: "m"})); got != want {
+			t.Errorf("agentError(%v) = %v, want %v", code, got, want)
+		}
+	}
+}
