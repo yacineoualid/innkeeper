@@ -32,6 +32,7 @@ import (
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1/agentv1connect"
 	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
+	"github.com/yacineoualid/innkeeper/internal/hosting/database"
 	"github.com/yacineoualid/innkeeper/internal/hosting/site"
 	"github.com/yacineoualid/innkeeper/internal/pki"
 	"github.com/yacineoualid/innkeeper/internal/version"
@@ -97,7 +98,11 @@ func New(cfg Config, log *slog.Logger) *Agent {
 		cfg.PollInterval = defaultPollInterval
 	}
 	if cfg.Reconcilers == nil {
-		cfg.Reconcilers = map[string]Reconciler{account.Kind: newAccounts(), edgeapi.Kind: newEdge(), site.Kind: newSites()}
+		dbs := newDatabases()
+		cfg.Reconcilers = map[string]Reconciler{
+			account.Kind: newAccounts(), edgeapi.Kind: newEdge(), site.Kind: newSites(),
+			database.Kind: dbs, database.UserKind: dbs,
+		}
 	}
 	if cfg.ResyncInterval == 0 {
 		cfg.ResyncInterval = defaultResync
