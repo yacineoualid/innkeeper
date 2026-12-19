@@ -149,6 +149,11 @@ message NodeFacts {
   // missing otherwise.
   bool supported = 11;
   repeated string problems = 12;
+  // The SSH host keys' fingerprints, as ssh-keygen -l shows them, such as
+  // "ED25519 SHA256:…", for people to check on their first connection.
+  repeated string ssh_host_keys = 13;
+  // The port sshd listens on; 0 when the server has no sshd settings.
+  uint32 ssh_port = 14;
 }
 
 // JoinToken describes a token that can still enrol a server. Its secret is

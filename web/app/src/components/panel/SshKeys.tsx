@@ -7,7 +7,7 @@ import { Badge, Button, Card, Field, Notice, TextArea } from "@innkeeper/ui";
 import { type FormEvent, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
-import { checkKeyName, checkPublicKey, sshKeyTypeLabel } from "../../lib/ssh.ts";
+import { checkKeyName, checkPublicKey, sshCommand, sshKeyTypeLabel } from "../../lib/ssh.ts";
 import { StepUpCancelled } from "../../lib/stepup.ts";
 import { useStepUp } from "../StepUp.tsx";
 import { CopyField } from "./CopyField.tsx";
@@ -33,12 +33,30 @@ export function SshKeys({ projectId, canManage }: { projectId: string; canManage
             </p>
             {conn.host ? (
               <>
-                <CopyField label="SSH command" value={`ssh ${conn.user}@${conn.host}`} />
+                <CopyField
+                  label="SSH command"
+                  value={sshCommand(conn.user, conn.host, conn.port)}
+                />
                 <p className="text-xs text-fg-muted">
-                  For SFTP: host <span className="font-mono">{conn.host}</span>, user{" "}
-                  <span className="font-mono">{conn.user}</span>, and your key. There are no
-                  passwords.
+                  For SFTP: host <span className="font-mono">{conn.host}</span>, port{" "}
+                  {conn.port || 22}, user <span className="font-mono">{conn.user}</span>, and your
+                  key. There are no passwords.
                 </p>
+                {conn.hostKeys.length > 0 && (
+                  <div className="text-xs text-fg-muted">
+                    <p>
+                      The first time you connect, check that the server shows one of these
+                      fingerprints:
+                    </p>
+                    <ul aria-label="Server's host keys" className="mt-1 flex flex-col gap-0.5">
+                      {conn.hostKeys.map((k) => (
+                        <li key={k} className="font-mono break-all">
+                          {k}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </>
             ) : (
               <p className="text-xs text-fg-muted">

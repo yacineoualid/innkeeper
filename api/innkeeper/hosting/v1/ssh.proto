@@ -55,6 +55,12 @@ message SshConnection {
   // The server's public address, from the settings; empty when it has
   // none.
   string host = 2;
+  // sshd's port on the server, as its agent reports it; 22 when it has not
+  // said.
+  uint32 port = 3;
+  // The server's SSH host keys' fingerprints, such as "ED25519 SHA256:…",
+  // to check on the first connection.
+  repeated string host_keys = 4;
 }
 
 message ListSshKeysRequest {

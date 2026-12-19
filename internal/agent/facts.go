@@ -27,6 +27,10 @@ type Facts struct {
 	MemoryBytes       uint64    `json:"memory_bytes"`
 	CgroupV2          bool      `json:"cgroup_v2"`
 	CgroupControllers []string  `json:"cgroup_controllers,omitempty"`
+	// SSHHostKeys are the SSH host keys' fingerprints, such as
+	// "ED25519 SHA256:…", and SSHPort sshd's port (ADR-0024).
+	SSHHostKeys []string `json:"ssh_host_keys,omitempty"`
+	SSHPort     uint32   `json:"ssh_port,omitempty"`
 	// Supported is true when the node meets every requirement; Problems
 	// says what is missing otherwise.
 	Supported bool     `json:"supported"`
@@ -86,6 +90,7 @@ func CollectFacts(root fs.FS) Facts {
 			}
 		}
 	}
+	f.SSHHostKeys, f.SSHPort = sshHostKeys(root), sshPort(root)
 	f.Problems = append(f.Problems, webfs.CheckHost(root)...)
 	f.Supported = len(f.Problems) == 0
 	return f
@@ -185,5 +190,7 @@ func (f Facts) Proto() *nodev1.NodeFacts {
 		CgroupControllers: f.CgroupControllers,
 		Supported:         f.Supported,
 		Problems:          f.Problems,
+		SshHostKeys:       f.SSHHostKeys,
+		SshPort:           f.SSHPort,
 	}
 }

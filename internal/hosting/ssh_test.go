@@ -125,8 +125,17 @@ func TestSSHKeys(t *testing.T) {
 	}
 
 	list, err = keys.ListSshKeys(h.owner, &hostingv1.ListSshKeysRequest{ProjectId: alice.GetId()})
-	if err != nil || len(list.GetKeys()) != 1 || list.GetConnection().GetHost() != "203.0.113.10" {
+	if err != nil || len(list.GetKeys()) != 1 || list.GetConnection().GetHost() != "203.0.113.10" ||
+		list.GetConnection().GetPort() != 22 || len(list.GetConnection().GetHostKeys()) != 0 {
 		t.Errorf("ListSshKeys = %v, %v", list, err)
+	}
+	// The port and host keys come from what the server reported.
+	if _, err := h.st.Pool().Exec(bg, `UPDATE nodes SET facts = '{"sshPort": 2222, "sshHostKeys": ["ED25519 SHA256:abc"]}' WHERE id = $1`, node); err != nil {
+		t.Fatal(err)
+	}
+	list, err = keys.ListSshKeys(h.owner, &hostingv1.ListSshKeysRequest{ProjectId: alice.GetId()})
+	if c := list.GetConnection(); err != nil || c.GetPort() != 2222 || len(c.GetHostKeys()) != 1 || c.GetHostKeys()[0] != "ED25519 SHA256:abc" {
+		t.Errorf("with the server's facts: %v, %v", c, err)
 	}
 	// A person's keys, on every project.
 	mine, err := keys.ListSshKeys(h.owner, &hostingv1.ListSshKeysRequest{AddedBy: h.ownerID.String()})

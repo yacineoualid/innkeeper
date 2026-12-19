@@ -11,6 +11,11 @@ const typeLabels: Record<string, string> = {
   "ssh-rsa": "RSA",
 };
 
+/** The command that connects to a project's user, with -p for another port than 22. */
+export function sshCommand(user: string, host: string, port?: number): string {
+  return port && port !== 22 ? `ssh -p ${port} ${user}@${host}` : `ssh ${user}@${host}`;
+}
+
 /** A key's type for people, such as "Ed25519". */
 export function sshKeyTypeLabel(type: string): string {
   return typeLabels[type] ?? type;

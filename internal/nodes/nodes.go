@@ -380,6 +380,11 @@ func factsJSON(f *nodev1.NodeFacts) ([]byte, error) {
 		CgroupControllers: trimList(f.GetCgroupControllers()),
 		Supported:         f.GetSupported(),
 		Problems:          trimList(f.GetProblems()),
+		SshHostKeys:       trimList(f.GetSshHostKeys()),
+		SshPort:           f.GetSshPort(),
+	}
+	if c.SshPort > 65535 {
+		c.SshPort = 0
 	}
 	return protojson.Marshal(c)
 }

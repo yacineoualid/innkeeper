@@ -138,7 +138,13 @@ type SshConnection struct {
 	User string `protobuf:"bytes,1,opt,name=user,proto3" json:"user,omitempty"`
 	// The server's public address, from the settings; empty when it has
 	// none.
-	Host          string `protobuf:"bytes,2,opt,name=host,proto3" json:"host,omitempty"`
+	Host string `protobuf:"bytes,2,opt,name=host,proto3" json:"host,omitempty"`
+	// sshd's port on the server, as its agent reports it; 22 when it has not
+	// said.
+	Port uint32 `protobuf:"varint,3,opt,name=port,proto3" json:"port,omitempty"`
+	// The server's SSH host keys' fingerprints, such as "ED25519 SHA256:…",
+	// to check on the first connection.
+	HostKeys      []string `protobuf:"bytes,4,rep,name=host_keys,json=hostKeys,proto3" json:"host_keys,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -185,6 +191,20 @@ func (x *SshConnection) GetHost() string {
 		return x.Host
 	}
 	return ""
+}
+
+func (x *SshConnection) GetPort() uint32 {
+	if x != nil {
+		return x.Port
+	}
+	return 0
+}
+
+func (x *SshConnection) GetHostKeys() []string {
+	if x != nil {
+		return x.HostKeys
+	}
+	return nil
 }
 
 type ListSshKeysRequest struct {
@@ -498,10 +518,12 @@ const file_innkeeper_hosting_v1_ssh_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x1d\n" +
 	"\n" +
-	"created_by\x18\b \x01(\tR\tcreatedBy\"7\n" +
+	"created_by\x18\b \x01(\tR\tcreatedBy\"h\n" +
 	"\rSshConnection\x12\x12\n" +
 	"\x04user\x18\x01 \x01(\tR\x04user\x12\x12\n" +
-	"\x04host\x18\x02 \x01(\tR\x04host\"N\n" +
+	"\x04host\x18\x02 \x01(\tR\x04host\x12\x12\n" +
+	"\x04port\x18\x03 \x01(\rR\x04port\x12\x1b\n" +
+	"\thost_keys\x18\x04 \x03(\tR\bhostKeys\"N\n" +
 	"\x12ListSshKeysRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x19\n" +

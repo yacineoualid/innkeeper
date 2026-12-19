@@ -550,8 +550,13 @@ type NodeFacts struct {
 	CgroupControllers []string `protobuf:"bytes,10,rep,name=cgroup_controllers,json=cgroupControllers,proto3" json:"cgroup_controllers,omitempty"`
 	// Whether the server meets every requirement; problems says what is
 	// missing otherwise.
-	Supported     bool     `protobuf:"varint,11,opt,name=supported,proto3" json:"supported,omitempty"`
-	Problems      []string `protobuf:"bytes,12,rep,name=problems,proto3" json:"problems,omitempty"`
+	Supported bool     `protobuf:"varint,11,opt,name=supported,proto3" json:"supported,omitempty"`
+	Problems  []string `protobuf:"bytes,12,rep,name=problems,proto3" json:"problems,omitempty"`
+	// The SSH host keys' fingerprints, as ssh-keygen -l shows them, such as
+	// "ED25519 SHA256:…", for people to check on their first connection.
+	SshHostKeys []string `protobuf:"bytes,13,rep,name=ssh_host_keys,json=sshHostKeys,proto3" json:"ssh_host_keys,omitempty"`
+	// The port sshd listens on; 0 when the server has no sshd settings.
+	SshPort       uint32 `protobuf:"varint,14,opt,name=ssh_port,json=sshPort,proto3" json:"ssh_port,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -668,6 +673,20 @@ func (x *NodeFacts) GetProblems() []string {
 		return x.Problems
 	}
 	return nil
+}
+
+func (x *NodeFacts) GetSshHostKeys() []string {
+	if x != nil {
+		return x.SshHostKeys
+	}
+	return nil
+}
+
+func (x *NodeFacts) GetSshPort() uint32 {
+	if x != nil {
+		return x.SshPort
+	}
+	return 0
 }
 
 // JoinToken describes a token that can still enrol a server. Its secret is
@@ -1230,7 +1249,7 @@ const file_innkeeper_node_v1_node_proto_rawDesc = "" +
 	"\x0fEdgeCertificate\x12\x12\n" +
 	"\x04host\x18\x01 \x01(\tR\x04host\x12\x16\n" +
 	"\x06issuer\x18\x02 \x01(\tR\x06issuer\x127\n" +
-	"\tnot_after\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\bnotAfter\"\xdd\x02\n" +
+	"\tnot_after\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\bnotAfter\"\x9c\x03\n" +
 	"\tNodeFacts\x12\x1a\n" +
 	"\bhostname\x18\x01 \x01(\tR\bhostname\x12\x13\n" +
 	"\x05os_id\x18\x02 \x01(\tR\x04osId\x12\x1d\n" +
@@ -1245,7 +1264,9 @@ const file_innkeeper_node_v1_node_proto_rawDesc = "" +
 	"\x12cgroup_controllers\x18\n" +
 	" \x03(\tR\x11cgroupControllers\x12\x1c\n" +
 	"\tsupported\x18\v \x01(\bR\tsupported\x12\x1a\n" +
-	"\bproblems\x18\f \x03(\tR\bproblems\"\xec\x01\n" +
+	"\bproblems\x18\f \x03(\tR\bproblems\x12\"\n" +
+	"\rssh_host_keys\x18\r \x03(\tR\vsshHostKeys\x12\x19\n" +
+	"\bssh_port\x18\x0e \x01(\rR\asshPort\"\xec\x01\n" +
 	"\tJoinToken\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x121\n" +
 	"\x05roles\x18\x02 \x03(\x0e2\x1b.innkeeper.node.v1.NodeRoleR\x05roles\x129\n" +

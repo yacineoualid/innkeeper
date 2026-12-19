@@ -40,7 +40,12 @@ function api(calls: Record<string, (req: unknown) => void>, host = "203.0.113.10
       listSshKeys: () =>
         create(ListSshKeysResponseSchema, {
           keys,
-          connection: create(SshConnectionSchema, { user: "alice", host }),
+          connection: create(SshConnectionSchema, {
+            user: "alice",
+            host,
+            port: 2222,
+            hostKeys: ["ED25519 SHA256:hostkeyfingerprint"],
+          }),
         }),
       addSshKey: (req: AddSshKeyRequest) => {
         calls.add?.(req);
@@ -72,7 +77,13 @@ function show(calls: Record<string, (req: unknown) => void>, canManage = true, h
 describe("SshKeys", () => {
   it("shows how to connect, and the project's keys", async () => {
     show({}, false);
-    expect(await screen.findByLabelText("SSH command")).toHaveValue("ssh alice@203.0.113.10");
+    expect(await screen.findByLabelText("SSH command")).toHaveValue(
+      "ssh -p 2222 alice@203.0.113.10",
+    );
+    expect(screen.getByText(/port 2222/)).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Server's host keys" })).toHaveTextContent(
+      "ED25519 SHA256:hostkeyfingerprint",
+    );
     const list = screen.getByRole("list", { name: "SSH keys" });
     expect(within(list).getByRole("heading", { name: "Ada's laptop" })).toBeInTheDocument();
     expect(within(list).getByText("Ed25519")).toBeInTheDocument();

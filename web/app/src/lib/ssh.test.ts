@@ -1,9 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { describe, expect, it } from "vitest";
-import { checkKeyName, checkPublicKey, sshKeyTypeLabel } from "./ssh.ts";
+import { checkKeyName, checkPublicKey, sshCommand, sshKeyTypeLabel } from "./ssh.ts";
 
 describe("ssh", () => {
+  it("writes the command to connect", () => {
+    expect(sshCommand("alice", "203.0.113.10", 22)).toBe("ssh alice@203.0.113.10");
+    expect(sshCommand("alice", "203.0.113.10", 0)).toBe("ssh alice@203.0.113.10");
+    expect(sshCommand("alice", "203.0.113.10", 2222)).toBe("ssh -p 2222 alice@203.0.113.10");
+  });
+
   it("names key types", () => {
     expect(sshKeyTypeLabel("ssh-ed25519")).toBe("Ed25519");
     expect(sshKeyTypeLabel("sk-ssh-ed25519@openssh.com")).toBe("Security key");

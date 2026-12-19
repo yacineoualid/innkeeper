@@ -10,10 +10,12 @@ import (
 	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	hostingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1"
+	nodev1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/node/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/hosting/sshkey"
@@ -51,7 +53,19 @@ func (h sshKeyHandler) ListSshKeys(ctx context.Context, req *hostingv1.ListSshKe
 		if err != nil {
 			return nil, h.s.fail(ctx, "read the server's address", err)
 		}
-		out.Connection = &hostingv1.SshConnection{User: a.Name, Host: ipv4}
+		out.Connection = &hostingv1.SshConnection{User: a.Name, Host: ipv4, Port: 22}
+		// What the project's server reported about its sshd.
+		n, err := q.GetNode(ctx, a.NodeID)
+		if err != nil {
+			return nil, h.s.fail(ctx, "read the project's server", err)
+		}
+		var facts nodev1.NodeFacts
+		if err := (protojson.UnmarshalOptions{DiscardUnknown: true}).Unmarshal(n.Facts, &facts); err == nil {
+			if p := facts.GetSshPort(); p > 0 && p <= 65535 {
+				out.Connection.Port = p
+			}
+			out.Connection.HostKeys = facts.GetSshHostKeys()
+		}
 		params.AccountID = &id
 	case req.GetAddedBy() != "" && req.GetProjectId() == "":
 		id, err := uuid.Parse(req.GetAddedBy())
