@@ -69,7 +69,11 @@ Each PHP site has an access log and an error log, which Apache writes as root in
 - Ubuntu: `/var/log/apache2/innkeeper/<account>-<site>/access.log` and `error.log`.
 - AlmaLinux: `/var/log/httpd/innkeeper/<account>-<site>/`.
 
-The access log gives each visitor's address, which the edge passes on. PHP's errors go to the error log. The logs rotate daily and are kept 14 days (`/etc/logrotate.d/innkeeper-sites`). A site's logs go when the site goes. They cannot be read in the panel yet; until then:
+The access log gives each visitor's address, which the edge passes on. PHP's errors go to the error log. The logs rotate daily and are kept 14 days (`/etc/logrotate.d/innkeeper-sites`). A site's logs go when the site goes.
+
+In the panel, **Logs** on a PHP site shows the latest 100 lines of its error log (*Errors*) or its access log (*Requests*), read from the server when asked; **Fetch again** reads them again. Anyone who can see the project's sites can read them (the `hosting.read` permission); reads are not recorded in the audit log. The server must be connected: the control plane asks its agent, which answers within 10 seconds ([ADR-0022](../adr/0022-agent-requests.md)). The agent reads at most the last 256 KiB of a log, opens it without following links, and shows bytes that are not UTF-8 as `�`. Only the current day's file is read, not the rotated ones.
+
+To follow a log as it grows, on the server:
 
 ```bash
 sudo tail -f /var/log/apache2/innkeeper/alice-blog/error.log
