@@ -2,7 +2,7 @@
 
 A project can have MariaDB and PostgreSQL databases, on its server, for its sites and apps ([ADR-0023](../adr/0023-databases.md)). They are managed in the panel, on the project's page, under **Databases**.
 
-> **In this version** the panel and the API manage databases and users, and send them to the project's server, but the agent does not install MariaDB or PostgreSQL yet: databases and users show **Degraded** (`EngineNotAvailable`). MariaDB and PostgreSQL come in the next versions.
+> **In this version** MariaDB works. The agent does not install PostgreSQL yet: PostgreSQL databases and users show **Degraded** (`EngineNotAvailable`) until the next version.
 
 ## Who can do what
 
@@ -26,6 +26,7 @@ The agent installs each engine the first time a project on the server makes a da
 A database's or user's name is the project's name, an underscore and a name of 1 to 32 lowercase letters, digits and underscores that starts with a letter: `alice_shop`. This is cPanel's convention, so sites moved from cPanel keep their names.
 
 - MariaDB and PostgreSQL each have their own names: `alice_shop` can exist in both.
+- `information_schema` and `performance_schema` are the engines' own, and cannot be a project's, whatever the project's name.
 - In PostgreSQL, a user cannot have a database's name, because the database's owner role takes it. The panel offers `<name>_app` instead.
 - The name of a removed database or user stays taken until its server has dropped it, so that a new database cannot be dropped in its place.
 
@@ -60,6 +61,38 @@ From the project's sites and apps on the same server:
 | URL | `mysql://user:password@127.0.0.1:3306/database` | `postgresql://user:password@127.0.0.1:5433/database` |
 
 PostgreSQL's port is 5433, not the usual 5432: sites' databases have a cluster of their own, apart from Innkeeper's own database.
+
+## Sizes
+
+The panel shows each database's size: its tables' data and indexes, as MariaDB estimates them. It asks the project's server each time the page opens, so the server must be connected; nothing is stored. Sizes do not count against the project's limits yet.
+
+## MariaDB on the server
+
+The agent installs MariaDB the first time a project on the server makes a MariaDB database, from MariaDB's own repository. It installs only from a fixed list in its code.
+
+| | Ubuntu 24.04 | AlmaLinux 9 |
+|---|---|---|
+| Repository | `https://deb.mariadb.org/11.4/ubuntu`, in `/etc/apt/sources.list.d/innkeeper-mariadb.sources` | `https://rpm.mariadb.org/11.4/rhel/9/…`, in `/etc/yum.repos.d/innkeeper-mariadb.repo` |
+| Its signing key | pinned in the agent: `177F 4010 FE56 CA33 3630 0305 F165 6F24 C74C D1D8`, in `/etc/apt/keyrings/innkeeper-mariadb.asc` | the same key, in `/etc/pki/rpm-gpg/RPM-GPG-KEY-innkeeper-mariadb` |
+| Packages | `mariadb-server`, `mariadb-client` | `MariaDB-server`, `MariaDB-client` |
+| Innkeeper's settings | `/etc/mysql/mariadb.conf.d/90-innkeeper.cnf` | `/etc/my.cnf.d/innkeeper.cnf` |
+| Socket | `/run/mysqld/mysqld.sock` | `/var/lib/mysql/mysql.sock` |
+
+Innkeeper's settings:
+
+- `bind-address = 127.0.0.1`: MariaDB listens on loopback and its socket only.
+- `skip-name-resolve`: users exist for `localhost` (the socket) and `127.0.0.1`, never by host name.
+- `local-infile = 0` and `skip-symbolic-links`.
+- `secure-file-priv = /var/lib/mysql-files`, an empty directory. MariaDB does not start without it, so the agent makes it first.
+
+MariaDB's `root` user signs in only as the system's root, over the socket (`unix_socket`): the agent uses it, and no MariaDB password is stored on the server. The agent removes anonymous users and the `test` database. It gives each user exactly the grants listed in the panel, written so that `_` in a database's name matches only `_`.
+
+To look at it, on the server:
+
+```bash
+sudo mariadb -e 'SELECT User, Host FROM mysql.global_priv ORDER BY User'
+sudo mariadb -e 'SHOW GRANTS FOR `alice_shop`@`localhost`'
+```
 
 ## Removing
 
