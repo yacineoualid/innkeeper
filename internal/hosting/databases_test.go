@@ -17,6 +17,7 @@ import (
 	hostingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/hosting/database"
+	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -479,5 +480,76 @@ func TestOpenDatabaseToolChecks(t *testing.T) {
 		if r.Action == audit.ActionDatabaseToolOpened {
 			t.Errorf("an audit event for a refused sign-on: %+v", r)
 		}
+	}
+}
+
+func TestDatabaseToolsPlacement(t *testing.T) {
+	h := newHarness(t)
+	dbs := databaseHandler{h.svc}
+	q := h.st.Queries()
+	node := h.addNode("main", time.Second, "web")
+	alice := h.mustCreate("alice", "")
+	h.sync()
+	tools := func() (db.NodeObject, string, bool) {
+		t.Helper()
+		row, o := h.dbObject(node, database.ToolsKind, node.String())
+		if o == nil {
+			return row, "", false
+		}
+		return row, o.GetDatabaseTools().GetHost(), true
+	}
+	setIP := func(ip string) {
+		t.Helper()
+		if err := q.SaveSetupAnswers(bg, db.SaveSetupAnswersParams{Answers: []byte(`{"identity": {"publicIpv4": "` + ip + `"}}`), Now: h.now}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Without a public address there is no host for the tools.
+	res, err := dbs.CreateDatabase(h.owner, &hostingv1.CreateDatabaseRequest{ProjectId: alice.GetId(), Engine: mariadb, Name: "shop"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.sync()
+	if _, _, ok := tools(); ok {
+		t.Error("tools without a host")
+	}
+	setIP("203.0.113.10")
+	if err := h.svc.syncAllDatabaseTools(bg, jobs.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	row, host, ok := tools()
+	if !ok || host != "db.203-0-113-10.sslip.io" || row.Generation != 1 || row.Deleted {
+		t.Errorf("placed: %v %s %v", row, host, ok)
+	}
+	// Nothing changed: nothing written.
+	if err := h.svc.syncDatabaseTools(bg, node); err != nil {
+		t.Fatal(err)
+	}
+	if row, _, _ := tools(); row.Generation != 1 {
+		t.Errorf("generation %d after a sync that changed nothing", row.Generation)
+	}
+	// A new address moves the tools.
+	setIP("198.51.100.7")
+	if err := h.svc.syncAllDatabaseTools(bg, jobs.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	if row, host, _ := tools(); host != "db.198-51-100-7.sslip.io" || row.Generation != 2 {
+		t.Errorf("after the address changed: %v %s", row, host)
+	}
+	// The last database takes them; a new one brings them back.
+	if _, err := dbs.RemoveDatabase(h.owner, &hostingv1.RemoveDatabaseRequest{Id: res.GetDatabase().GetId()}); err != nil {
+		t.Fatal(err)
+	}
+	h.sync()
+	if row, host, _ := tools(); !row.Deleted || row.Generation != 3 || host != "db.198-51-100-7.sslip.io" {
+		t.Errorf("after the last database: %v %s", row, host)
+	}
+	if _, err := dbs.CreateDatabase(h.owner, &hostingv1.CreateDatabaseRequest{ProjectId: alice.GetId(), Engine: postgres, Name: "app"}); err != nil {
+		t.Fatal(err)
+	}
+	h.sync()
+	if row, _, _ := tools(); row.Deleted || row.Generation != 4 {
+		t.Errorf("with a database again: %v", row)
 	}
 }

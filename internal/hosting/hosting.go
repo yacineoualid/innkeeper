@@ -99,6 +99,8 @@ func (s *Service) Subscribers() []jobs.Subscriber {
 		{Name: "sites-sync", Types: []string{EventSiteChanged}, Handle: s.syncSite},
 		{Name: "databases-sync", Types: []string{EventDatabaseChanged}, Handle: s.syncDatabase},
 		{Name: "database-users-sync", Types: []string{EventDatabaseUserChanged}, Handle: s.syncDatabaseUser},
+		// The server's public address names the database tools' host.
+		{Name: "database-tools-sync", Types: []string{setup.EventChanged}, Handle: s.syncAllDatabaseTools},
 		// The server's public address names the sites' previews.
 		{Name: "sites-preview-sync", Types: []string{setup.EventChanged}, Handle: s.syncAllSites},
 	}

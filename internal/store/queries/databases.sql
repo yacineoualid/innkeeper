@@ -127,3 +127,9 @@ RETURNING id;
 UPDATE database_users SET removed_at = @now::timestamptz, updated_at = @now, generation = generation + 1
 WHERE account_id = @account_id AND removed_at IS NULL
 RETURNING id;
+
+-- name: CountNodeDatabases :one
+-- How many databases that are not removed a server holds.
+SELECT COUNT(*)::integer FROM databases d
+JOIN hosting_accounts a ON a.id = d.account_id
+WHERE a.node_id = @node_id AND d.removed_at IS NULL;

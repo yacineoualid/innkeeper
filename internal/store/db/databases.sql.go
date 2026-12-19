@@ -12,6 +12,20 @@ import (
 	"github.com/google/uuid"
 )
 
+const countNodeDatabases = `-- name: CountNodeDatabases :one
+SELECT COUNT(*)::integer FROM databases d
+JOIN hosting_accounts a ON a.id = d.account_id
+WHERE a.node_id = $1 AND d.removed_at IS NULL
+`
+
+// How many databases that are not removed a server holds.
+func (q *Queries) CountNodeDatabases(ctx context.Context, nodeID uuid.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, countNodeDatabases, nodeID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const deleteDatabaseGrants = `-- name: DeleteDatabaseGrants :many
 DELETE FROM database_grants WHERE database_id = $1 RETURNING user_id
 `

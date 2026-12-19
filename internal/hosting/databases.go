@@ -795,11 +795,13 @@ func (s *Service) syncDatabase(ctx context.Context, e jobs.Event) error {
 		s.log.WarnContext(ctx, "ignored a database event without an ID", "subject", e.Subject)
 		return nil
 	}
-	return s.syncObject(ctx, database.Kind, id, func(q *db.Queries) (placement, error) {
+	var node uuid.UUID
+	err := s.syncObject(ctx, database.Kind, id, func(q *db.Queries) (placement, error) {
 		d, err := q.GetDatabase(ctx, id)
 		if err != nil {
 			return placement{}, err
 		}
+		node = d.NodeID
 		return placement{
 			node: d.NodeID, generation: d.Generation, removed: d.RemovedAt != nil, deleted: d.DeletedAt != nil,
 			spec: &agentv1.DesiredObject{Spec: &agentv1.DesiredObject_Database{Database: &agentv1.DatabaseSpec{
@@ -811,6 +813,84 @@ func (s *Service) syncDatabase(ctx context.Context, e jobs.Event) error {
 			},
 		}, nil
 	})
+	if err != nil || node == uuid.Nil {
+		return err
+	}
+	// A server's first database brings the tools, its last takes them.
+	return s.syncDatabaseTools(ctx, node)
+}
+
+// syncDatabaseTools places a server's database tools object while the
+// server has databases and the installation a public IPv4 address, which
+// names the tools' host, and a tombstone otherwise (ADR-0023, decision 7).
+// It writes only when that changes.
+func (s *Service) syncDatabaseTools(ctx context.Context, node uuid.UUID) error {
+	changed := false
+	err := s.store.Tx(ctx, func(q *db.Queries) error {
+		removed, err := nodes.LockNode(ctx, q, node)
+		if err != nil || removed {
+			return err
+		}
+		n, err := q.CountNodeDatabases(ctx, node)
+		if err != nil {
+			return err
+		}
+		ipv4, _, err := setup.PublicAddresses(ctx, q)
+		if err != nil {
+			return err
+		}
+		host := database.ToolsHost(ipv4)
+		want := &agentv1.DesiredObject{Spec: &agentv1.DesiredObject_DatabaseTools{DatabaseTools: &agentv1.DatabaseToolsSpec{Host: host}}}
+		row, err := q.GetNodeObject(ctx, db.GetNodeObjectParams{NodeID: node, Kind: database.ToolsKind, ObjectID: node})
+		placed := err == nil
+		if err != nil && !store.IsNotFound(err) {
+			return err
+		}
+		obj := nodes.Object{Kind: database.ToolsKind, ID: node, Generation: 1, Spec: want}
+		if placed {
+			obj.Generation = row.Generation + 1
+			have := &agentv1.DesiredObject{}
+			if err := proto.Unmarshal(row.Spec, have); err != nil {
+				return err
+			}
+			if n > 0 && host != "" && !row.Deleted && proto.Equal(have, want) {
+				return nil
+			}
+			obj.Spec = have
+		}
+		if n == 0 || host == "" {
+			if !placed || row.Deleted {
+				return nil
+			}
+			obj.Deleted = true
+		} else {
+			obj.Spec = want
+		}
+		changed, err = nodes.Put(ctx, q, node, obj)
+		return err
+	})
+	if err != nil {
+		return fmt.Errorf("the database tools of server %s: %w", node, err)
+	}
+	if changed {
+		s.nodes.Notify(node)
+	}
+	return nil
+}
+
+// syncAllDatabaseTools brings every server's tools up to date, after the
+// setup's answers changed: the public address names their host.
+func (s *Service) syncAllDatabaseTools(ctx context.Context, _ jobs.Event) error {
+	servers, err := s.store.Queries().ListNodes(ctx, false)
+	if err != nil {
+		return err
+	}
+	for _, n := range servers {
+		if err := s.syncDatabaseTools(ctx, n.ID); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // syncDatabaseUser writes a user's spec, with its verifier and grants.
