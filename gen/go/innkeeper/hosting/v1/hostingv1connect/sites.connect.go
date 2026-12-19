@@ -41,6 +41,8 @@ const (
 	// SiteServiceListPhpVersionsProcedure is the procedure name of the SiteService's ListPhpVersions
 	// RPC.
 	SiteServiceListPhpVersionsProcedure = "/innkeeper.hosting.v1.SiteService/ListPhpVersions"
+	// SiteServiceReadSiteLogProcedure is the procedure name of the SiteService's ReadSiteLog RPC.
+	SiteServiceReadSiteLogProcedure = "/innkeeper.hosting.v1.SiteService/ReadSiteLog"
 	// SiteServiceRemoveSiteProcedure is the procedure name of the SiteService's RemoveSite RPC.
 	SiteServiceRemoveSiteProcedure = "/innkeeper.hosting.v1.SiteService/RemoveSite"
 )
@@ -98,6 +100,14 @@ var (
 			IdempotencyLevel: connect.IdempotencyNoSideEffects,
 		}
 	})
+	siteServiceReadSiteLogSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_hosting_v1_sites_proto.Services().ByName("SiteService").Methods().ByName("ReadSiteLog"),
+			Procedure:        SiteServiceReadSiteLogProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
 	siteServiceRemoveSiteSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -128,6 +138,10 @@ type SiteServiceClient interface {
 	// ListPhpVersions returns the PHP versions a site can use, newest first
 	// (ADR-0021).
 	ListPhpVersions(context.Context, *v1.ListPhpVersionsRequest) (*v1.ListPhpVersionsResponse, error)
+	// ReadSiteLog returns the end of a PHP site's access or error log, read
+	// from its server when asked (ADR-0022). A server that is not connected
+	// answers Unavailable.
+	ReadSiteLog(context.Context, *v1.ReadSiteLogRequest) (*v1.ReadSiteLogResponse, error)
 	// RemoveSite removes a site and frees its domains. Its files stay in the
 	// project's home.
 	RemoveSite(context.Context, *v1.RemoveSiteRequest) (*v1.RemoveSiteResponse, error)
@@ -160,6 +174,10 @@ type SiteServiceHandler interface {
 	// ListPhpVersions returns the PHP versions a site can use, newest first
 	// (ADR-0021).
 	ListPhpVersions(context.Context, *v1.ListPhpVersionsRequest) (*v1.ListPhpVersionsResponse, error)
+	// ReadSiteLog returns the end of a PHP site's access or error log, read
+	// from its server when asked (ADR-0022). A server that is not connected
+	// answers Unavailable.
+	ReadSiteLog(context.Context, *v1.ReadSiteLogRequest) (*v1.ReadSiteLogResponse, error)
 	// RemoveSite removes a site and frees its domains. Its files stay in the
 	// project's home.
 	RemoveSite(context.Context, *v1.RemoveSiteRequest) (*v1.RemoveSiteResponse, error)
@@ -177,6 +195,7 @@ func RegisterSiteServiceHandler(server *connect.Server, svc SiteServiceHandler) 
 		connect.Method{Spec: siteServiceCheckDomainsSpec(), Handler: adapter.checkDomains},
 		connect.Method{Spec: siteServiceUpdateSiteSpec(), Handler: adapter.updateSite},
 		connect.Method{Spec: siteServiceListPhpVersionsSpec(), Handler: adapter.listPhpVersions},
+		connect.Method{Spec: siteServiceReadSiteLogSpec(), Handler: adapter.readSiteLog},
 		connect.Method{Spec: siteServiceRemoveSiteSpec(), Handler: adapter.removeSite},
 	)
 }
@@ -210,6 +229,10 @@ func (UnimplementedSiteServiceHandler) UpdateSite(context.Context, *v1.UpdateSit
 
 func (UnimplementedSiteServiceHandler) ListPhpVersions(context.Context, *v1.ListPhpVersionsRequest) (*v1.ListPhpVersionsResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.SiteService.ListPhpVersions is not implemented")
+}
+
+func (UnimplementedSiteServiceHandler) ReadSiteLog(context.Context, *v1.ReadSiteLogRequest) (*v1.ReadSiteLogResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.SiteService.ReadSiteLog is not implemented")
 }
 
 func (UnimplementedSiteServiceHandler) RemoveSite(context.Context, *v1.RemoveSiteRequest) (*v1.RemoveSiteResponse, error) {
@@ -271,6 +294,14 @@ func (c *siteServiceClient) UpdateSite(ctx context.Context, req *v1.UpdateSiteRe
 func (c *siteServiceClient) ListPhpVersions(ctx context.Context, req *v1.ListPhpVersionsRequest) (*v1.ListPhpVersionsResponse, error) {
 	var res v1.ListPhpVersionsResponse
 	if err := c.client.CallUnary(ctx, siteServiceListPhpVersionsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *siteServiceClient) ReadSiteLog(ctx context.Context, req *v1.ReadSiteLogRequest) (*v1.ReadSiteLogResponse, error) {
+	var res v1.ReadSiteLogResponse
+	if err := c.client.CallUnary(ctx, siteServiceReadSiteLogSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -364,6 +395,18 @@ func (h siteServiceHandler) listPhpVersions(ctx context.Context, _ connect.Spec,
 		return err
 	}
 	res, err := h.svc.ListPhpVersions(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h siteServiceHandler) readSiteLog(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ReadSiteLogRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ReadSiteLog(ctx, &req)
 	if err != nil {
 		return err
 	}
