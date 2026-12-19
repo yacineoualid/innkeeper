@@ -70,6 +70,8 @@ type WebStack interface {
 	Sync(ctx context.Context, sites []webstack.Site) error
 	// StopIdle stops the PHP-FPM masters that have been idle long enough.
 	StopIdle(ctx context.Context, now time.Time, tasks func(unit string) (bool, int, error)) error
+	// LogFile is where a PHP site's access or error log is.
+	LogFile(account, site string, errorLog bool) (string, error)
 }
 
 // newSites returns the reconciler for a real server.
@@ -448,4 +450,108 @@ func placeholder(spec *agentv1.SiteSpec) string {
 	return "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>" + name +
 		"</title></head><body><h1>" + name + "</h1><p>This site is ready. Upload its files to " +
 		path.Join("sites", name, "public") + " in the project's home.</p></body></html>\n"
+}
+
+// maxLogRead is how much of the end of a log the agent reads to answer a
+// request: the answer stays well under 1 MiB (ADR-0022).
+const maxLogRead = 256 << 10
+
+// answer answers ReadSiteLog requests (ADR-0022).
+func (s *sites) answer(_ context.Context, req *agentv1.AgentRequest) (*agentv1.AgentResponse, bool) {
+	rl := req.GetReadSiteLog()
+	if rl == nil {
+		return nil, false
+	}
+	return s.readSiteLog(rl), true
+}
+
+// readSiteLog reads the end of a PHP site's log. It reads only a site of
+// this node's desired state, from the place the agent itself configured.
+func (s *sites) readSiteLog(rl *agentv1.ReadSiteLogRequest) *agentv1.AgentResponse {
+	refuse := func(code agentv1.AgentError_Code, msg string) *agentv1.AgentResponse {
+		return &agentv1.AgentResponse{Result: &agentv1.AgentResponse_Error{Error: &agentv1.AgentError{Code: code, Message: msg}}}
+	}
+	log := rl.GetLog()
+	switch {
+	case account.CheckName(rl.GetAccount()) != nil || site.CheckName(rl.GetSite()) != nil:
+		return refuse(agentv1.AgentError_CODE_INVALID, "the account or site name is not valid")
+	case rl.GetLines() < 1 || rl.GetLines() > 1000:
+		return refuse(agentv1.AgentError_CODE_INVALID, "ask for 1 to 1000 lines")
+	case log != agentv1.SiteLog_SITE_LOG_ACCESS && log != agentv1.SiteLog_SITE_LOG_ERROR:
+		return refuse(agentv1.AgentError_CODE_INVALID, "choose the access log or the error log")
+	case s.web == nil || s.objects == nil:
+		return refuse(agentv1.AgentError_CODE_FAILED, "this agent runs no PHP sites")
+	}
+	found := false
+	for _, o := range s.objects(site.Kind) {
+		spec, bad := siteOf(o)
+		if bad != nil || o.GetDeleted() || spec.GetAccount() != rl.GetAccount() || spec.GetName() != rl.GetSite() {
+			continue
+		}
+		if spec.GetKind() != site.KindPHP {
+			return refuse(agentv1.AgentError_CODE_NOT_FOUND, "static sites have no logs yet")
+		}
+		found = true
+	}
+	if !found {
+		return refuse(agentv1.AgentError_CODE_NOT_FOUND, "this server has no such site")
+	}
+	path, err := s.web.LogFile(rl.GetAccount(), rl.GetSite(), log == agentv1.SiteLog_SITE_LOG_ERROR)
+	if err != nil {
+		return refuse(agentv1.AgentError_CODE_FAILED, err.Error())
+	}
+	lines, size, truncated, err := tailFile(path, int(rl.GetLines()), maxLogRead)
+	if err != nil {
+		return refuse(agentv1.AgentError_CODE_FAILED, err.Error())
+	}
+	return &agentv1.AgentResponse{Result: &agentv1.AgentResponse_ReadSiteLog{ReadSiteLog: &agentv1.ReadSiteLogResponse{
+		Lines: lines, Size: size, Truncated: truncated,
+	}}}
+}
+
+// tailFile returns the last n lines of a file, read from at most its last
+// limit bytes, oldest first, and the file's size. It follows no link and
+// reads only a regular file; a missing file has no lines yet. Lines are
+// made valid UTF-8, as a log holds whatever visitors sent.
+func tailFile(path string, n int, limit int64) (lines []string, size uint64, truncated bool, err error) {
+	fd, err := unix.Open(path, unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK|unix.O_CLOEXEC, 0)
+	if errors.Is(err, unix.ENOENT) {
+		return nil, 0, false, nil
+	}
+	if err != nil {
+		return nil, 0, false, fmt.Errorf("open the log: %w", err)
+	}
+	f := os.NewFile(uintptr(fd), path)
+	defer func() { _ = f.Close() }()
+	fi, err := f.Stat()
+	if err != nil {
+		return nil, 0, false, fmt.Errorf("read the log: %w", err)
+	}
+	if !fi.Mode().IsRegular() {
+		return nil, 0, false, errors.New("the log is not a regular file")
+	}
+	start := max(fi.Size()-limit, 0)
+	buf := make([]byte, fi.Size()-start)
+	got, err := f.ReadAt(buf, start)
+	if err != nil && !errors.Is(err, io.EOF) {
+		return nil, 0, false, fmt.Errorf("read the log: %w", err)
+	}
+	text := string(buf[:got])
+	if start > 0 {
+		// The first line read is cut: drop it.
+		_, text, _ = strings.Cut(text, "\n")
+	}
+	text = strings.TrimSuffix(text, "\n")
+	if text == "" {
+		return nil, uint64(fi.Size()), start > 0, nil //nolint:gosec // a file size is not negative
+	}
+	lines = strings.Split(text, "\n")
+	truncated = start > 0 || len(lines) > n
+	if len(lines) > n {
+		lines = lines[len(lines)-n:]
+	}
+	for i, l := range lines {
+		lines[i] = strings.ToValidUTF8(l, "\uFFFD")
+	}
+	return lines, uint64(fi.Size()), truncated, nil //nolint:gosec // a file size is not negative
 }

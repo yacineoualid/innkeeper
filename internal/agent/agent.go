@@ -336,6 +336,10 @@ func (a *Agent) session(ctx context.Context, id *Identity, w *worker) (connected
 				return true, errIdentityChanged
 			}
 		case m := <-msgs:
+			if req := m.GetRequest(); req != nil {
+				w.requests.start(ctx, req)
+				continue
+			}
 			ds := m.GetDesiredState()
 			if ds == nil {
 				a.log.Debug("ignored a message from the control plane", "message", m)
@@ -356,6 +360,10 @@ func (a *Agent) session(ctx context.Context, id *Identity, w *worker) (connected
 					"replace", ds.GetReplace(), "synced", ds.GetSynced())
 			}
 			w.enqueue(keys...)
+		case resp := <-w.requests.answers:
+			if err := stream.Send(&agentv1.ConnectRequest{Message: &agentv1.ConnectRequest_Response{Response: resp}}); err != nil {
+				return true, sendErr(err)
+			}
 		case <-w.report:
 			for _, st := range w.takeUnsent() {
 				if err := stream.Send(&agentv1.ConnectRequest{Message: &agentv1.ConnectRequest_ObjectStatus{ObjectStatus: st}}); err != nil {

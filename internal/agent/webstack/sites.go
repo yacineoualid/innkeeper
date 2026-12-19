@@ -375,3 +375,16 @@ func SystemdTasks(ctx context.Context) func(unit string) (bool, int, error) {
 		return active, n, nil
 	}
 }
+
+// LogFile is where Apache writes a PHP site's access or error log.
+func (s *Stack) LogFile(account, siteName string, errorLog bool) (string, error) {
+	fam, err := familyOf(s.OS)
+	if err != nil {
+		return "", err
+	}
+	name := "access.log"
+	if errorLog {
+		name = "error.log"
+	}
+	return s.path(layouts[fam].logDir + "/" + account + "-" + siteName + "/" + name), nil
+}

@@ -83,6 +83,9 @@ type worker struct {
 	unsent   map[key]bool
 	kick     chan struct{} // wakes the worker
 	report   chan struct{} // tells the stream that statuses wait
+	// requests answers the control plane's requests beside the worker
+	// (ADR-0022).
+	requests *requests
 }
 
 func newWorker(d *desired, reconcilers map[string]Reconciler, resync, retry time.Duration, log *slog.Logger) *worker {
@@ -97,6 +100,7 @@ func newWorker(d *desired, reconcilers map[string]Reconciler, resync, retry time
 		unsent:      map[key]bool{},
 		kick:        make(chan struct{}, 1),
 		report:      make(chan struct{}, 1),
+		requests:    newRequests(reconcilers),
 	}
 }
 

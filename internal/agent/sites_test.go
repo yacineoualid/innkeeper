@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -168,6 +169,7 @@ type fakeWeb struct {
 	versions [][]string
 	synced   [][]webstack.Site
 	err      error
+	logDir   string
 }
 
 func (f *fakeWeb) Ensure(_ context.Context, versions []string) error {
@@ -182,6 +184,14 @@ func (f *fakeWeb) Sync(_ context.Context, sites []webstack.Site) error {
 
 func (f *fakeWeb) StopIdle(context.Context, time.Time, func(string) (bool, int, error)) error {
 	return nil
+}
+
+func (f *fakeWeb) LogFile(account, siteName string, errorLog bool) (string, error) {
+	name := "access.log"
+	if errorLog {
+		name = "error.log"
+	}
+	return filepath.Join(f.logDir, account+"-"+siteName, name), nil
 }
 
 // A PHP site gets Apache, its PHP version, a pool and a virtual host, then
@@ -272,5 +282,102 @@ func TestMaxChildren(t *testing.T) {
 		if got := maxChildren(mem); got != want {
 			t.Errorf("maxChildren(%d MiB) = %d, want %d", mem>>20, got, want)
 		}
+	}
+}
+
+func TestTailFile(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, body string) string {
+		t.Helper()
+		p := filepath.Join(dir, name)
+		if err := os.WriteFile(p, []byte(body), 0o640); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	// A log not written yet has no lines.
+	if lines, size, cut, err := tailFile(filepath.Join(dir, "missing.log"), 10, maxLogRead); err != nil || lines != nil || size != 0 || cut {
+		t.Errorf("missing: %v %d %v %v", lines, size, cut, err)
+	}
+	short := write("short.log", "one\ntwo\nthree\n")
+	if lines, size, cut, err := tailFile(short, 10, maxLogRead); err != nil || !slices.Equal(lines, []string{"one", "two", "three"}) || size != 14 || cut {
+		t.Errorf("short: %q %d %v %v", lines, size, cut, err)
+	}
+	if lines, _, cut, _ := tailFile(short, 2, maxLogRead); !slices.Equal(lines, []string{"two", "three"}) || !cut {
+		t.Errorf("last 2: %q %v", lines, cut)
+	}
+	// Only the end is read; the line cut by the window is dropped.
+	long := write("long.log", "first line\nsecond\nthird\n")
+	if lines, _, cut, _ := tailFile(long, 10, 10); !slices.Equal(lines, []string{"third"}) || !cut {
+		t.Errorf("window: %q %v", lines, cut)
+	}
+	// Whatever a visitor sent becomes valid UTF-8.
+	bad := write("bad.log", "GET /\xff\xfe\n")
+	if lines, _, _, _ := tailFile(bad, 10, maxLogRead); len(lines) != 1 || lines[0] != "GET /\uFFFD" {
+		t.Errorf("invalid UTF-8: %q", lines)
+	}
+	// No link is followed, and only a regular file is read.
+	if err := os.Symlink(short, filepath.Join(dir, "link.log")); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, _, err := tailFile(filepath.Join(dir, "link.log"), 10, maxLogRead); err == nil {
+		t.Error("a link was followed")
+	}
+	if err := syscall.Mkfifo(filepath.Join(dir, "fifo.log"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, _, err := tailFile(filepath.Join(dir, "fifo.log"), 10, maxLogRead); err == nil {
+		t.Error("a FIFO was read")
+	}
+}
+
+func TestReadSiteLog(t *testing.T) {
+	logs := t.TempDir()
+	s := &sites{web: &fakeWeb{logDir: logs}}
+	blog := siteObject("alice", "blog", 100000, false)
+	blog.GetSite().Kind = site.KindPHP
+	blog.GetSite().Php = &agentv1.PhpSpec{Version: "8.4", MemoryLimitMib: 256}
+	shop := siteObject("alice", "shop", 100000, false)
+	s.useDesired(func(string) []*agentv1.DesiredObject { return []*agentv1.DesiredObject{blog, shop} })
+	if err := os.MkdirAll(filepath.Join(logs, "alice-blog"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(logs, "alice-blog", "error.log"), []byte("PHP Warning: one\nPHP Warning: two\n"), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	ask := func(rl *agentv1.ReadSiteLogRequest) *agentv1.AgentResponse {
+		t.Helper()
+		resp, ok := s.answer(context.Background(), &agentv1.AgentRequest{Body: &agentv1.AgentRequest_ReadSiteLog{ReadSiteLog: rl}})
+		if !ok {
+			t.Fatal("the site reconciler does not answer ReadSiteLog")
+		}
+		return resp
+	}
+	got := ask(&agentv1.ReadSiteLogRequest{Account: "alice", Site: "blog", Log: agentv1.SiteLog_SITE_LOG_ERROR, Lines: 1})
+	if l := got.GetReadSiteLog(); !slices.Equal(l.GetLines(), []string{"PHP Warning: two"}) || !l.GetTruncated() || l.GetSize() != 34 {
+		t.Errorf("error log: %v", got)
+	}
+	// No access log written yet: no lines.
+	got = ask(&agentv1.ReadSiteLogRequest{Account: "alice", Site: "blog", Log: agentv1.SiteLog_SITE_LOG_ACCESS, Lines: 10})
+	if got.GetReadSiteLog() == nil || len(got.GetReadSiteLog().GetLines()) != 0 {
+		t.Errorf("access log: %v", got)
+	}
+	for _, tc := range []struct {
+		rl   *agentv1.ReadSiteLogRequest
+		code agentv1.AgentError_Code
+	}{
+		{&agentv1.ReadSiteLogRequest{Account: "alice", Site: "shop", Log: agentv1.SiteLog_SITE_LOG_ACCESS, Lines: 10}, agentv1.AgentError_CODE_NOT_FOUND},
+		{&agentv1.ReadSiteLogRequest{Account: "bob", Site: "blog", Log: agentv1.SiteLog_SITE_LOG_ACCESS, Lines: 10}, agentv1.AgentError_CODE_NOT_FOUND},
+		{&agentv1.ReadSiteLogRequest{Account: "alice", Site: "blog", Log: agentv1.SiteLog_SITE_LOG_ACCESS, Lines: 1001}, agentv1.AgentError_CODE_INVALID},
+		{&agentv1.ReadSiteLogRequest{Account: "../etc", Site: "blog", Log: agentv1.SiteLog_SITE_LOG_ACCESS, Lines: 10}, agentv1.AgentError_CODE_INVALID},
+		{&agentv1.ReadSiteLogRequest{Account: "alice", Site: "blog", Lines: 10}, agentv1.AgentError_CODE_INVALID},
+	} {
+		if got := ask(tc.rl); got.GetError().GetCode() != tc.code {
+			t.Errorf("%v: %v, want %v", tc.rl, got, tc.code)
+		}
+	}
+	// Another kind of request is not the site reconciler's.
+	if _, ok := s.answer(context.Background(), &agentv1.AgentRequest{}); ok {
+		t.Error("answered a request with no body")
 	}
 }
