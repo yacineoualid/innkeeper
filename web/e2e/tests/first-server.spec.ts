@@ -554,6 +554,28 @@ test("signs in over SSH and SFTP with a key added in the panel, in the cage", as
   });
 });
 
+test("opens a terminal in the panel, in the project's cage", async () => {
+  test.setTimeout(3 * 60_000);
+  await page.goto("/panel");
+  await page
+    .getByRole("list", { name: "Projects" })
+    .getByRole("link", { name: account, exact: true })
+    .click();
+  await page.getByRole("button", { name: "Open terminal" }).click();
+  await expect(page.getByText(/^Connected\./)).toBeVisible({ timeout: 60_000 });
+  const term = page.getByRole("region", { name: "Terminal" });
+  const rows = term.locator(".xterm-rows");
+  await term.click();
+  // Typed, sent in small calls, run by bash in the cage; the reply comes
+  // back on the stream.
+  await page.keyboard.type("echo innkeeper-$((6*7)); ls -A /home; id -un\n");
+  await expect(rows).toContainText("innkeeper-42", { timeout: 30_000 });
+  await expect(rows).toContainText(account);
+  if (phpSite.state === "Ready") await expect(rows).not.toContainText(victim.account);
+  await page.getByRole("button", { name: "Close terminal" }).click();
+  await expect(page.getByRole("button", { name: "Open terminal" })).toBeVisible();
+});
+
 test("runs the account's commands in its cage", async () => {
   test.skip(!canCheckSystem, "IK_SYSTEM_CHECK is not set");
   systemCheck("cage", account, uid);
