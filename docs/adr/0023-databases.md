@@ -38,16 +38,16 @@ The lab below (2026-12-19) tried MariaDB 10.11 and two PostgreSQL 16 clusters on
 ## Decision
 
 1. **Engines and where they come from** (Q1):
-   - **MariaDB 11.4 LTS** from MariaDB's own repository (`mirror.mariadb.org`). It is signed with MariaDB's key, which the agent pins and fetches by fingerprint from Ubuntu's keyserver, as for PHP (D3). It is the plan's version, the same on both systems, and supported by MariaDB until May 2029.
+   - **MariaDB 11.4 LTS** from MariaDB's own repository (`deb.mariadb.org` and `rpm.mariadb.org`, the MariaDB Foundation's redirectors to its mirrors). It is signed with MariaDB's key, which the agent pins and fetches by fingerprint from Ubuntu's keyserver, as for PHP (D3). It is the plan's version, the same on both systems, and supported by MariaDB until May 2029.
    - **PostgreSQL 16** from the distributions. It is the PostgreSQL that the control plane already uses: in Ubuntu's `main`, and the stream that the installer enables on AlmaLinux.
    - The agent installs an engine when a project's first database of that engine is made, from its own fixed list (as for PHP, ADR-0021 Q1).
    - More versions per server, and the plan's PostgreSQL 17, come with database servers (plan §7.7), after P1.
 2. **How the servers are set up**, through Innkeeper's own files only:
-   - **MariaDB** listens on `127.0.0.1` and its socket, the distribution's default path (`/run/mysqld/mysqld.sock` on Ubuntu, `/var/lib/mysql/mysql.sock` on AlmaLinux). It has `skip-name-resolve`, `local-infile=0`, `skip-symbolic-links` and `secure-file-priv` set to an empty directory of its own. The agent connects as `root` over the socket with `unix_socket` authentication, never with a password.
+   - **MariaDB** listens on `127.0.0.1` and its socket, the distribution's default path (`/run/mysqld/mysqld.sock` on Ubuntu, `/var/lib/mysql/mysql.sock` on AlmaLinux). It has `skip-name-resolve`, `local-infile=0`, `skip-symbolic-links` and `secure-file-priv` set to an empty directory of its own, `/var/lib/mysql-files`; MariaDB refuses to start while that directory is missing (seen while building), so the agent makes it first. The agent connects as `root` over the socket with `unix_socket` authentication, never with a password.
    - **PostgreSQL** gets a **cluster of its own for sites** (Q2): port 5433, `listen_addresses = 'localhost'` and its socket in `/run/postgresql`. Site users sign in with SCRAM-SHA-256 over the socket and loopback; the agent uses `postgres` by peer authentication. `CONNECT` is taken from `PUBLIC` on every database, `postgres` and `template1` included. On Ubuntu the cluster is `pg_createcluster 16 sites`. On AlmaLinux it is a second unit with its own data directory, made with `postgresql-setup --initdb --unit`.
    - Neither engine is reachable from other machines in P1. Remote work goes through SSH tunnels (slice 5).
 3. **Databases and users belong to a project.**
-   - **Names** are `<account>_<name>`, such as `alice_shop`. The name part is 1 to 32 lowercase letters, digits and underscores, starting with a letter. That is cPanel's convention, so imported names stay the same. The longest name has 49 characters, which fits both engines (PostgreSQL 63, MariaDB 64 for databases and 80 for users).
+   - **Names** are `<account>_<name>`, such as `alice_shop`. The name part is 1 to 32 lowercase letters, digits and underscores, starting with a letter. That is cPanel's convention, so imported names stay the same. The longest name has 49 characters, which fits both engines (PostgreSQL 63, MariaDB 64 for databases and 80 for users). `information_schema` and `performance_schema` are refused: an account named `performance` could otherwise make a database named `schema` (found while building).
    - Names are unique per project and engine. In PostgreSQL, a user cannot take a database's name: the database's owner role has it (below).
    - **A user has grants** on any of the project's databases of the same engine, each with a **preset**: *All*, *Read and write* or *Read only*.
      - In MariaDB:
@@ -146,7 +146,7 @@ On Ubuntu 24.04 in Claude's container: MariaDB 10.11.14 from Ubuntu, and a secon
 
 - **Two engines and one more PostgreSQL cluster on a personal server**, installed only once a project uses them. MariaDB's idle memory (about 98 MiB with its defaults) counts against the plan's small-server budget; sizing its buffer pool to the server's memory can come later.
 - **One more third-party repository** (MariaDB's), with a pinned key. The server checks install from it on every run, so a broken repository shows quickly.
-- **The agent talks to both engines.** It needs a MariaDB client: the `mariadb` command, with statements built only from checked names and hex verifiers, or a Go driver, which would be a new dependency, chosen in the second pull request. It uses pgx, already a dependency, for PostgreSQL.
+- **The agent talks to both engines.** For MariaDB it uses the `mariadb` command, with statements built only from checked names and verifiers, so no Go driver is added (settled in the second pull request). It uses pgx, already a dependency, for PostgreSQL.
 - **No password is stored anywhere in Innkeeper.** Support cannot recover one; people reset it.
 - **Database names are cPanel's,** so P4's imports keep names, users, grants and passwords.
 - **Known gaps for the threat note:**
