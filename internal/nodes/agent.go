@@ -148,7 +148,7 @@ func (h agentHandler) Connect(ctx context.Context, stream agentv1connect.AgentSe
 	id := c.node.ID
 	ctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
-	wake, release := s.conns.add(id, cancel)
+	wake, requests, release := s.conns.add(id, cancel)
 	defer release()
 
 	msgs := make(chan *agentv1.ConnectRequest)
@@ -259,6 +259,8 @@ func (h agentHandler) Connect(ctx context.Context, stream agentv1connect.AgentSe
 				if f, err = factsJSON(msg.FactsChanged.GetFacts()); err == nil {
 					n, err = q.SetNodeFacts(ctx, db.SetNodeFactsParams{ID: id, Facts: f, Now: s.cfg.Now()})
 				}
+			case *agentv1.ConnectRequest_Response:
+				s.conns.answer(id, msg.Response)
 			case *agentv1.ConnectRequest_Hello:
 				return connect.NewError(connect.CodeInvalidArgument, "only the first message is a hello")
 			}
@@ -272,6 +274,10 @@ func (h agentHandler) Connect(ctx context.Context, stream agentv1connect.AgentSe
 		case <-wake:
 			if err := sync.update(ctx, stream); err != nil {
 				return s.streamFail(ctx, "send desired state", err)
+			}
+		case req := <-requests:
+			if err := stream.Send(&agentv1.ConnectResponse{Message: &agentv1.ConnectResponse_Request{Request: req}}); err != nil {
+				return s.streamFail(ctx, "send a request", err)
 			}
 		case err := <-errc:
 			s.log.InfoContext(ctx, "node disconnected", "node", id)
@@ -332,28 +338,41 @@ type conn struct {
 	cancel context.CancelCauseFunc
 	// wake holds at most one pending wake-up.
 	wake chan struct{}
+	// requests are the agent requests to send (ADR-0022); pending are the
+	// ones sent or queued that wait for an answer, by ID. pending is nil
+	// once the stream ended.
+	requests chan *agentv1.AgentRequest
+	pending  map[string]chan *agentv1.AgentResponse
 }
 
 func newRegistry() *registry { return &registry{conns: map[uuid.UUID]*conn{}} }
 
 var errReplaced = connect.NewError(connect.CodeAborted, "the node opened a newer stream")
 
-// add records a node's stream and returns the channel that wakes it and
-// the function that forgets it. A node has one stream: an older one is
-// closed.
-func (r *registry) add(id uuid.UUID, cancel context.CancelCauseFunc) (wake <-chan struct{}, release func()) {
-	c := &conn{cancel: cancel, wake: make(chan struct{}, 1)}
+// add records a node's stream and returns the channel that wakes it, the
+// requests to send on it, and the function that forgets it. A node has one
+// stream: an older one is closed. Forgetting a stream fails the requests
+// that wait on it.
+func (r *registry) add(id uuid.UUID, cancel context.CancelCauseFunc) (wake <-chan struct{}, requests <-chan *agentv1.AgentRequest, release func()) {
+	c := &conn{
+		cancel: cancel, wake: make(chan struct{}, 1),
+		requests: make(chan *agentv1.AgentRequest, maxPending), pending: map[string]chan *agentv1.AgentResponse{},
+	}
 	r.mu.Lock()
 	if old, ok := r.conns[id]; ok {
 		old.cancel(errReplaced)
 	}
 	r.conns[id] = c
 	r.mu.Unlock()
-	return c.wake, func() {
+	return c.wake, c.requests, func() {
 		r.mu.Lock()
 		if r.conns[id] == c {
 			delete(r.conns, id)
 		}
+		for _, answer := range c.pending {
+			close(answer)
+		}
+		c.pending = nil
 		r.mu.Unlock()
 	}
 }
