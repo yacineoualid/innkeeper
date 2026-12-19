@@ -518,6 +518,42 @@ test("opens phpMyAdmin and Adminer from the panel, signed in once", async () => 
   }
 });
 
+test("signs in over SSH and SFTP with a key added in the panel, in the cage", async () => {
+  test.skip(!canCheckSystem, "IK_SYSTEM_CHECK is not set");
+  // The checks compare with the second project, made with the PHP sites.
+  test.skip(phpSite.state !== "Ready", "no edge runs");
+  test.setTimeout(5 * 60_000);
+  // The server makes the key pair: its private half never leaves it.
+  const publicKey = systemCheck("ssh-key", account, uid).trim();
+  expect(publicKey).toMatch(/^ssh-ed25519 \S+/);
+  await page.goto("/panel");
+  await page
+    .getByRole("list", { name: "Projects" })
+    .getByRole("link", { name: account, exact: true })
+    .click();
+  const form = page.getByRole("form", { name: "New SSH key" });
+  await form.getByLabel("Name").fill("server checks");
+  await form.getByLabel("Public key").fill(publicKey);
+  await form.getByRole("button", { name: "Add key" }).click();
+  // Adding a key needs a passkey used in the last 10 minutes.
+  const stepUp = page.getByRole("dialog", { name: "Confirm it is you" });
+  const keys = page.getByRole("list", { name: "SSH keys" });
+  await expect(async () => {
+    if (await stepUp.isVisible()) await stepUp.getByRole("button", { name: "Use passkey" }).click();
+    await expect(keys.getByRole("heading", { name: "server checks" })).toBeVisible({
+      timeout: 2_000,
+    });
+  }).toPass({ timeout: 60_000 });
+  await expect(page.getByLabel("SSH command")).toHaveValue(
+    new RegExp(`^ssh (-p \\d+ )?${account}@\\S+$`),
+  );
+  await expect(page.getByRole("list", { name: "Server's host keys" })).toContainText("SHA256:");
+  // The server applies the key within moments.
+  await expect(() => systemCheck("ssh", account, uid, victim.account)).toPass({
+    timeout: 90_000,
+  });
+});
+
 test("runs the account's commands in its cage", async () => {
   test.skip(!canCheckSystem, "IK_SYSTEM_CHECK is not set");
   systemCheck("cage", account, uid);

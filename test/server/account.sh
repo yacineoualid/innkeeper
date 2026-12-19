@@ -11,6 +11,7 @@
 #   account.sh absent NAME UID                          everything of the account is gone
 #   account.sh site|links|unserved|webstack|php|attacks NAME UID ...  the account's sites: see site.sh
 #   account.sh mariadb|mariadb-attacks|postgres|postgres-attacks|tools|databases-gone NAME ...  the account's databases: see database.sh
+#   account.sh ssh-key|ssh NAME UID ...                 the account's SSH and SFTP: see ssh.sh
 #
 # CPU is in percent. Each check prints "ok" or "FAIL" with what it found;
 # the script exits 1 when any fails.
@@ -29,7 +30,7 @@ expect() {
 	if [[ $2 == "$3" ]]; then ok "$1: $2"; else fail "$1: got '$2', want '$3'"; fi
 }
 usage() {
-	sed -n '7,13p' "$0" >&2
+	sed -n '7,14p' "$0" >&2
 	exit 2
 }
 
@@ -64,7 +65,14 @@ check_identity() {
 	expect "user $name UID" "$u" "$uid"
 	expect "user $name GID" "$g" "$uid"
 	expect "user $name home" "$home" "/home/$name"
-	expect "user $name shell" "${shell##*/}" nologin
+	# The cage is the login shell, and the account is in the group that the
+	# sshd drop-in matches (ADR-0024).
+	expect "user $name shell" "$shell" /usr/libexec/innkeeper/ik-cage
+	if id -nG "$name" | tr ' ' '\n' | grep -qx innkeeper-accounts; then
+		ok "user $name is in innkeeper-accounts"
+	else
+		fail "user $name groups: $(id -nG "$name")"
+	fi
 	expect "group $name GID" "$(getent group "$name" | cut -d: -f3)" "$uid"
 	# Homes have the web servers' group and mode 0710 (ADR-0017).
 	local web
@@ -137,7 +145,7 @@ check_process() {
 # check_cage: commands that the account runs through the installed
 # ik-cage see only what the cage shows (ADR-0005).
 check_cage() {
-	local launcher=/usr/lib/innkeeper/ik-cage out key value
+	local launcher=/usr/libexec/innkeeper/ik-cage out key value
 	if [[ ! -x $launcher ]]; then
 		fail "$launcher: missing"
 		return
@@ -171,6 +179,9 @@ site | links | unserved | webstack | php | attacks)
 	;;
 mariadb | mariadb-attacks | postgres | postgres-attacks | tools | databases-gone)
 	exec bash "$(dirname "$0")/database.sh" "$@"
+	;;
+ssh-key | ssh)
+	exec bash "$(dirname "$0")/ssh.sh" "$@"
 	;;
 cage)
 	(($# == 3)) || usage

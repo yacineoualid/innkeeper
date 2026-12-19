@@ -173,7 +173,29 @@ cmd_pebble() {
 	ip -4 addr show dev lo | grep -q " $ipv4/" || ip addr add "$ipv4/32" dev lo
 	grep -q " ${hosts[-1]}" /etc/hosts || echo "$ipv4 ${hosts[*]}" >>/etc/hosts
 	pebble_start "$tools"
+	ssh_ready
 	say "the edge gets certificates from Pebble; ${hosts[*]} point at $ipv4, on this server"
+}
+
+# ssh_ready: OpenSSH's server runs, for the browser test's SSH and SFTP
+# checks (ADR-0024). Servers have it; a CI runner may not.
+ssh_ready() {
+	local u
+	if [[ ! -x /usr/sbin/sshd ]]; then
+		say "Installing OpenSSH's server"
+		if command -v apt-get >/dev/null; then
+			DEBIAN_FRONTEND=noninteractive apt-get install -yq openssh-server >/dev/null
+		else
+			dnf install -yq openssh-server >/dev/null
+		fi
+	fi
+	for u in ssh.socket ssh.service sshd.service; do
+		systemctl is-active -q "$u" 2>/dev/null && return 0
+	done
+	for u in ssh.socket sshd.service ssh.service; do
+		systemctl enable --now "$u" >/dev/null 2>&1 && return 0
+	done
+	die "OpenSSH's server does not start"
 }
 
 # cmd_acme: the installed edge, under its sandbox (and SELinux), gets a
