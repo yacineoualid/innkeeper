@@ -44,6 +44,9 @@ const (
 	// DatabaseServiceResetDatabasePasswordProcedure is the procedure name of the DatabaseService's
 	// ResetDatabasePassword RPC.
 	DatabaseServiceResetDatabasePasswordProcedure = "/innkeeper.hosting.v1.DatabaseService/ResetDatabasePassword"
+	// DatabaseServiceReadDatabaseSizesProcedure is the procedure name of the DatabaseService's
+	// ReadDatabaseSizes RPC.
+	DatabaseServiceReadDatabaseSizesProcedure = "/innkeeper.hosting.v1.DatabaseService/ReadDatabaseSizes"
 	// DatabaseServiceRemoveDatabaseUserProcedure is the procedure name of the DatabaseService's
 	// RemoveDatabaseUser RPC.
 	DatabaseServiceRemoveDatabaseUserProcedure = "/innkeeper.hosting.v1.DatabaseService/RemoveDatabaseUser"
@@ -93,6 +96,14 @@ var (
 			Procedure:  DatabaseServiceResetDatabasePasswordProcedure,
 		}
 	})
+	databaseServiceReadDatabaseSizesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_hosting_v1_databases_proto.Services().ByName("DatabaseService").Methods().ByName("ReadDatabaseSizes"),
+			Procedure:        DatabaseServiceReadDatabaseSizesProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
 	databaseServiceRemoveDatabaseUserSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -121,6 +132,10 @@ type DatabaseServiceClient interface {
 	// ResetDatabasePassword gives a user a new password, which the answer
 	// holds once. The old one stops working.
 	ResetDatabasePassword(context.Context, *v1.ResetDatabasePasswordRequest) (*v1.ResetDatabasePasswordResponse, error)
+	// ReadDatabaseSizes asks the project's server for the size of each of
+	// its databases (ADR-0022). Databases whose engine the server does not
+	// run yet are left out.
+	ReadDatabaseSizes(context.Context, *v1.ReadDatabaseSizesRequest) (*v1.ReadDatabaseSizesResponse, error)
 	// RemoveDatabaseUser removes a user. Its databases stay.
 	RemoveDatabaseUser(context.Context, *v1.RemoveDatabaseUserRequest) (*v1.RemoveDatabaseUserResponse, error)
 }
@@ -150,6 +165,10 @@ type DatabaseServiceHandler interface {
 	// ResetDatabasePassword gives a user a new password, which the answer
 	// holds once. The old one stops working.
 	ResetDatabasePassword(context.Context, *v1.ResetDatabasePasswordRequest) (*v1.ResetDatabasePasswordResponse, error)
+	// ReadDatabaseSizes asks the project's server for the size of each of
+	// its databases (ADR-0022). Databases whose engine the server does not
+	// run yet are left out.
+	ReadDatabaseSizes(context.Context, *v1.ReadDatabaseSizesRequest) (*v1.ReadDatabaseSizesResponse, error)
 	// RemoveDatabaseUser removes a user. Its databases stay.
 	RemoveDatabaseUser(context.Context, *v1.RemoveDatabaseUserRequest) (*v1.RemoveDatabaseUserResponse, error)
 }
@@ -165,6 +184,7 @@ func RegisterDatabaseServiceHandler(server *connect.Server, svc DatabaseServiceH
 		connect.Method{Spec: databaseServiceCreateDatabaseUserSpec(), Handler: adapter.createDatabaseUser},
 		connect.Method{Spec: databaseServiceSetDatabaseGrantsSpec(), Handler: adapter.setDatabaseGrants},
 		connect.Method{Spec: databaseServiceResetDatabasePasswordSpec(), Handler: adapter.resetDatabasePassword},
+		connect.Method{Spec: databaseServiceReadDatabaseSizesSpec(), Handler: adapter.readDatabaseSizes},
 		connect.Method{Spec: databaseServiceRemoveDatabaseUserSpec(), Handler: adapter.removeDatabaseUser},
 	)
 }
@@ -194,6 +214,10 @@ func (UnimplementedDatabaseServiceHandler) SetDatabaseGrants(context.Context, *v
 
 func (UnimplementedDatabaseServiceHandler) ResetDatabasePassword(context.Context, *v1.ResetDatabasePasswordRequest) (*v1.ResetDatabasePasswordResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.DatabaseService.ResetDatabasePassword is not implemented")
+}
+
+func (UnimplementedDatabaseServiceHandler) ReadDatabaseSizes(context.Context, *v1.ReadDatabaseSizesRequest) (*v1.ReadDatabaseSizesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.DatabaseService.ReadDatabaseSizes is not implemented")
 }
 
 func (UnimplementedDatabaseServiceHandler) RemoveDatabaseUser(context.Context, *v1.RemoveDatabaseUserRequest) (*v1.RemoveDatabaseUserResponse, error) {
@@ -247,6 +271,14 @@ func (c *databaseServiceClient) SetDatabaseGrants(ctx context.Context, req *v1.S
 func (c *databaseServiceClient) ResetDatabasePassword(ctx context.Context, req *v1.ResetDatabasePasswordRequest) (*v1.ResetDatabasePasswordResponse, error) {
 	var res v1.ResetDatabasePasswordResponse
 	if err := c.client.CallUnary(ctx, databaseServiceResetDatabasePasswordSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *databaseServiceClient) ReadDatabaseSizes(ctx context.Context, req *v1.ReadDatabaseSizesRequest) (*v1.ReadDatabaseSizesResponse, error) {
+	var res v1.ReadDatabaseSizesResponse
+	if err := c.client.CallUnary(ctx, databaseServiceReadDatabaseSizesSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -328,6 +360,18 @@ func (h databaseServiceHandler) resetDatabasePassword(ctx context.Context, _ con
 		return err
 	}
 	res, err := h.svc.ResetDatabasePassword(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h databaseServiceHandler) readDatabaseSizes(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ReadDatabaseSizesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ReadDatabaseSizes(ctx, &req)
 	if err != nil {
 		return err
 	}

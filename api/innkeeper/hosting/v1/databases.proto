@@ -45,6 +45,13 @@ service DatabaseService {
   rpc ResetDatabasePassword(ResetDatabasePasswordRequest) returns (ResetDatabasePasswordResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
   }
+  // ReadDatabaseSizes asks the project's server for the size of each of
+  // its databases (ADR-0022). Databases whose engine the server does not
+  // run yet are left out.
+  rpc ReadDatabaseSizes(ReadDatabaseSizesRequest) returns (ReadDatabaseSizesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
   // RemoveDatabaseUser removes a user. Its databases stay.
   rpc RemoveDatabaseUser(RemoveDatabaseUserRequest) returns (RemoveDatabaseUserResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
@@ -199,6 +206,22 @@ message ResetDatabasePasswordResponse {
   DatabaseUser user = 1;
   // Shown once, kept nowhere.
   string password = 2;
+}
+
+message ReadDatabaseSizesRequest {
+  string project_id = 1;
+}
+
+message ReadDatabaseSizesResponse {
+  repeated DatabaseSize sizes = 1;
+  google.protobuf.Timestamp read_at = 2;
+}
+
+// DatabaseSize is a database's size: its tables' data and indexes, as its
+// engine estimates them.
+message DatabaseSize {
+  string database_id = 1;
+  uint64 bytes = 2;
 }
 
 message RemoveDatabaseUserRequest {

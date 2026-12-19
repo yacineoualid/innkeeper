@@ -386,3 +386,46 @@ func TestDatabasePlacement(t *testing.T) {
 		t.Errorf("a database in a project being removed: %v", err)
 	}
 }
+
+func TestReadDatabaseSizes(t *testing.T) {
+	h := newHarness(t)
+	dbs := databaseHandler{h.svc}
+	h.addNode("main", time.Second, "web")
+	alice := h.mustCreate("alice", "")
+	empty := h.mustCreate("bobby", "")
+	h.sync()
+	res, err := dbs.CreateDatabase(h.owner, &hostingv1.CreateDatabaseRequest{ProjectId: alice.GetId(), Engine: mariadb, Name: "shop"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		project string
+		code    connect.Code
+	}{
+		{"x", connect.CodeInvalidArgument},
+		{uuid.NewString(), connect.CodeNotFound},
+		// The test's server has no stream open.
+		{alice.GetId(), connect.CodeFailedPrecondition},
+	} {
+		if _, err := dbs.ReadDatabaseSizes(h.owner, &hostingv1.ReadDatabaseSizesRequest{ProjectId: tc.project}); code(err) != tc.code {
+			t.Errorf("ReadDatabaseSizes(%s) = %v, want %v", tc.project, err, tc.code)
+		}
+	}
+	// A project without databases does not ask its server.
+	if r, err := dbs.ReadDatabaseSizes(h.owner, &hostingv1.ReadDatabaseSizesRequest{ProjectId: empty.GetId()}); err != nil || len(r.GetSizes()) != 0 || r.GetReadAt() == nil {
+		t.Errorf("no databases: %v, %v", r, err)
+	}
+
+	rows, err := h.st.Queries().ListDatabases(bg, uuid.MustParse(alice.GetId()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := matchSizes(rows, []*agentv1.DatabaseSize{
+		{Name: "alice_shop", Engine: "mariadb", Bytes: 4096},
+		{Name: "alice_shop", Engine: "postgresql", Bytes: 1}, // not the project's
+		{Name: "bobby_shop", Engine: "mariadb", Bytes: 2},    // another project's
+	})
+	if len(got) != 1 || got[0].GetDatabaseId() != res.GetDatabase().GetId() || got[0].GetBytes() != 4096 {
+		t.Errorf("matchSizes = %v", got)
+	}
+}

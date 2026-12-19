@@ -219,6 +219,9 @@ func checkPostgresName(ctx context.Context, q *db.Queries, engine, name string) 
 // newUser makes a user with a new password, in q's transaction.
 func newUser(ctx context.Context, q *db.Queries, a db.HostingAccount, engine, part string, createdBy uuid.UUID, now time.Time) (db.DatabaseUser, string, error) {
 	name := database.FullName(a.Name, part)
+	if err := database.CheckFullName(a.Name, name); err != nil {
+		return db.DatabaseUser{}, "", connect.NewError(connect.CodeInvalidArgument, "user name: "+err.Error())
+	}
 	if err := checkPostgresName(ctx, q, engine, name); err != nil {
 		return db.DatabaseUser{}, "", err
 	}
@@ -276,6 +279,9 @@ func (h databaseHandler) CreateDatabase(ctx context.Context, req *hostingv1.Crea
 			return err
 		}
 		name := database.FullName(a.Name, req.GetName())
+		if err := database.CheckFullName(a.Name, name); err != nil {
+			return connect.NewError(connect.CodeInvalidArgument, "database name: "+err.Error())
+		}
 		if err := checkPostgresName(ctx, q, engine, name); err != nil {
 			return err
 		}
@@ -656,6 +662,57 @@ func (h databaseHandler) RemoveDatabaseUser(ctx context.Context, req *hostingv1.
 		return nil, err
 	}
 	return &hostingv1.RemoveDatabaseUserResponse{}, nil
+}
+
+func (h databaseHandler) ReadDatabaseSizes(ctx context.Context, req *hostingv1.ReadDatabaseSizesRequest) (*hostingv1.ReadDatabaseSizesResponse, error) {
+	accountID, err := uuid.Parse(req.GetProjectId())
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "the project ID is not valid")
+	}
+	q := h.s.store.Queries()
+	a, err := q.GetHostingAccount(ctx, accountID)
+	if store.IsNotFound(err) || (err == nil && a.RemovedAt != nil) {
+		return nil, errNoProject
+	}
+	if err != nil {
+		return nil, h.s.fail(ctx, "read the project", err)
+	}
+	dbs, err := q.ListDatabases(ctx, accountID)
+	if err != nil {
+		return nil, h.s.fail(ctx, "list databases", err)
+	}
+	out := &hostingv1.ReadDatabaseSizesResponse{}
+	if len(dbs) == 0 {
+		out.ReadAt = timestamppb.New(h.s.cfg.Now())
+		return out, nil
+	}
+	resp, err := h.s.nodes.Ask(ctx, a.NodeID, &agentv1.AgentRequest{Body: &agentv1.AgentRequest_ReadDatabaseSizes{
+		ReadDatabaseSizes: &agentv1.ReadDatabaseSizesRequest{Account: a.Name},
+	}}, 0)
+	if err := h.s.askError(ctx, "ask the server for database sizes", resp, err); err != nil {
+		return nil, err
+	}
+	out.Sizes = matchSizes(dbs, resp.GetReadDatabaseSizes().GetSizes())
+	out.ReadAt = timestamppb.New(h.s.cfg.Now())
+	return out, nil
+}
+
+// matchSizes gives the sizes an agent sent to the project's databases by
+// ID. A name that is not one of the project's databases is left out,
+// whatever the agent sent.
+func matchSizes(dbs []db.ListDatabasesRow, sizes []*agentv1.DatabaseSize) []*hostingv1.DatabaseSize {
+	type key struct{ engine, name string }
+	ids := make(map[key]string, len(dbs))
+	for _, d := range dbs {
+		ids[key{d.Engine, d.Name}] = d.ID.String()
+	}
+	var out []*hostingv1.DatabaseSize
+	for _, sz := range sizes {
+		if id, ok := ids[key{sz.GetEngine(), sz.GetName()}]; ok {
+			out = append(out, &hostingv1.DatabaseSize{DatabaseId: id, Bytes: sz.GetBytes()})
+		}
+	}
+	return out
 }
 
 // syncDatabase writes a database's spec into its project's server's

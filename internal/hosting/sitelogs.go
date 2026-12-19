@@ -61,20 +61,8 @@ func (h siteHandler) ReadSiteLog(ctx context.Context, req *hostingv1.ReadSiteLog
 	resp, err := h.s.nodes.Ask(ctx, st.NodeID, &agentv1.AgentRequest{Body: &agentv1.AgentRequest_ReadSiteLog{
 		ReadSiteLog: &agentv1.ReadSiteLogRequest{Account: st.AccountName, Site: st.Name, Log: log, Lines: lines},
 	}}, 0)
-	switch {
-	case errors.Is(err, nodes.ErrOffline):
-		// Not Unavailable: that code means the control plane itself did not
-		// answer, and the panel says so.
-		return nil, connect.NewError(connect.CodeFailedPrecondition, "the site's server is not connected; try again once it is online")
-	case errors.Is(err, nodes.ErrBusy):
-		return nil, connect.NewError(connect.CodeResourceExhausted, "the site's server is busy; try again in a moment")
-	case errors.Is(err, context.DeadlineExceeded):
-		return nil, connect.NewError(connect.CodeDeadlineExceeded, "the site's server did not answer in time")
-	case err != nil:
-		return nil, h.s.fail(ctx, "ask the server for the log", err)
-	}
-	if e := resp.GetError(); e != nil {
-		return nil, agentError(e)
+	if err := h.s.askError(ctx, "ask the server for the log", resp, err); err != nil {
+		return nil, err
 	}
 	got := resp.GetReadSiteLog()
 	if got == nil {
@@ -83,6 +71,27 @@ func (h siteHandler) ReadSiteLog(ctx context.Context, req *hostingv1.ReadSiteLog
 	return &hostingv1.ReadSiteLogResponse{
 		Lines: got.GetLines(), SizeBytes: got.GetSize(), Truncated: got.GetTruncated(), ReadAt: timestamppb.New(h.s.cfg.Now()),
 	}, nil
+}
+
+// askError turns what Ask returned into an API error, or nil if the agent
+// answered.
+func (s *Service) askError(ctx context.Context, what string, resp *agentv1.AgentResponse, err error) error {
+	switch {
+	case errors.Is(err, nodes.ErrOffline):
+		// Not Unavailable: that code means the control plane itself did not
+		// answer, and the panel says so.
+		return connect.NewError(connect.CodeFailedPrecondition, "the project's server is not connected; try again once it is online")
+	case errors.Is(err, nodes.ErrBusy):
+		return connect.NewError(connect.CodeResourceExhausted, "the project's server is busy; try again in a moment")
+	case errors.Is(err, context.DeadlineExceeded):
+		return connect.NewError(connect.CodeDeadlineExceeded, "the project's server did not answer in time")
+	case err != nil:
+		return s.fail(ctx, what, err)
+	}
+	if e := resp.GetError(); e != nil {
+		return agentError(e)
+	}
+	return nil
 }
 
 // agentError turns an agent's refusal into an API error.
@@ -96,7 +105,7 @@ func agentError(e *agentv1.AgentError) error {
 	case agentv1.AgentError_CODE_INVALID:
 		return connect.NewError(connect.CodeInvalidArgument, msg)
 	case agentv1.AgentError_CODE_BUSY:
-		return connect.NewError(connect.CodeResourceExhausted, "the site's server is busy; try again in a moment")
+		return connect.NewError(connect.CodeResourceExhausted, "the project's server is busy; try again in a moment")
 	}
 	return connect.NewError(connect.CodeInternal, "the server could not answer: "+msg)
 }
