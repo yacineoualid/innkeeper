@@ -4,11 +4,13 @@ package mariadb
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/yacineoualid/innkeeper/internal/hosting/database"
 )
@@ -311,4 +313,53 @@ func (s *Server) query(ctx context.Context, q string) ([]map[string]string, erro
 		rows = append(rows, r)
 	}
 	return rows, nil
+}
+
+// CreateTemporaryUser makes a user that a database tool signs in as (ADR-0023,
+// decision 7): all privileges on the given databases, over the socket only,
+// until it expires. It returns the user's name and password, which only the
+// tool's ticket holds.
+func (s *Server) CreateTemporaryUser(ctx context.Context, databases []string, expires time.Time) (name, password string, err error) {
+	if len(databases) == 0 {
+		return "", "", errors.New("a temporary user needs a database")
+	}
+	for _, db := range databases {
+		if err := checkName(db); err != nil {
+			return "", "", err
+		}
+	}
+	name, password = database.TemporaryName(expires), database.GeneratePassword()
+	who := account(name, "localhost")
+	var script strings.Builder
+	script.WriteString("CREATE USER " + who + " IDENTIFIED BY " + literal(password) +
+		" WITH MAX_USER_CONNECTIONS " + strconv.Itoa(database.TemporaryConnectionLimit) + ";\n")
+	for _, db := range databases {
+		script.WriteString("GRANT ALL PRIVILEGES ON " + ident(pattern(db)) + ".* TO " + who + ";\n")
+	}
+	if _, err := s.sql(ctx, script.String()); err != nil {
+		return "", "", err
+	}
+	return name, password, nil
+}
+
+// DropExpiredTemporaryUsers drops the temporary users that expired by now.
+// Their open sessions lose their privileges at once (ADR-0023's lab).
+func (s *Server) DropExpiredTemporaryUsers(ctx context.Context, now time.Time) (int, error) {
+	rows, err := s.query(ctx, "SELECT User, Host FROM mysql.global_priv WHERE User LIKE 'ik\\\\_tmp\\\\_%';\n")
+	if err != nil {
+		return 0, err
+	}
+	var script strings.Builder
+	n := 0
+	for _, r := range rows {
+		if exp, ok := database.TemporaryExpiry(r["User"]); ok && !now.Before(exp) {
+			script.WriteString("DROP USER IF EXISTS " + account(r["User"], r["Host"]) + ";\n")
+			n++
+		}
+	}
+	if n == 0 {
+		return 0, nil
+	}
+	_, err = s.sql(ctx, script.String())
+	return n, err
 }

@@ -4,11 +4,13 @@ package postgres
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -466,4 +468,72 @@ func (s *Server) Sizes(ctx context.Context, names []string) (map[string]uint64, 
 		out[r[0]] = n
 	}
 	return out, nil
+}
+
+// CreateTemporaryUser makes a role that a database tool signs in as
+// (ADR-0023, decision 7): a member of each database's owner, switched to
+// it, valid until it expires. It returns the role's name and password,
+// which only the tool's ticket holds.
+func (s *Server) CreateTemporaryUser(ctx context.Context, databases []string, expires time.Time) (name, password string, err error) {
+	if len(databases) == 0 {
+		return "", "", errors.New("a temporary user needs a database")
+	}
+	for _, db := range databases {
+		if _, err := checkName(db); err != nil {
+			return "", "", err
+		}
+	}
+	name, password = database.TemporaryName(expires), database.GeneratePassword()
+	n := ident(name)
+	stmts := []string{"CREATE ROLE " + n + " LOGIN PASSWORD " + literal(password) +
+		" VALID UNTIL " + literal(expires.UTC().Format(time.RFC3339)) +
+		" CONNECTION LIMIT " + strconv.Itoa(database.TemporaryConnectionLimit)}
+	for _, db := range databases {
+		d := ident(db)
+		stmts = append(stmts, "GRANT CONNECT ON DATABASE "+d+" TO "+n, "GRANT "+d+" TO "+n,
+			"ALTER ROLE "+n+" IN DATABASE "+d+" SET role = "+literal(db))
+	}
+	if err := s.exec(ctx, "postgres", strings.Join(stmts, "; ")); err != nil {
+		return "", "", err
+	}
+	return name, password, nil
+}
+
+// DropExpiredTemporaryUsers ends the sessions of the temporary roles that
+// expired by now, then drops them. What they made stays the databases'.
+func (s *Server) DropExpiredTemporaryUsers(ctx context.Context, now time.Time) (int, error) {
+	sess, err := s.open(ctx, "postgres")
+	if err != nil {
+		return 0, err
+	}
+	rows, err := sess.Query(ctx, `SELECT rolname FROM pg_roles WHERE rolname LIKE 'ik\_tmp\_%'`)
+	_ = sess.Close(ctx)
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, r := range rows {
+		exp, ok := database.TemporaryExpiry(r[0])
+		if !ok || now.Before(exp) {
+			continue
+		}
+		if err := s.endSessions(ctx, r[0]); err != nil {
+			return n, err
+		}
+		if err := s.dropRole(ctx, r[0]); err != nil {
+			return n, err
+		}
+		n++
+	}
+	return n, nil
+}
+
+func (s *Server) endSessions(ctx context.Context, role string) error {
+	sess, err := s.open(ctx, "postgres")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = sess.Close(ctx) }()
+	_, err = sess.Query(ctx, "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE usename = $1", role)
+	return err
 }

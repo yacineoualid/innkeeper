@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/yacineoualid/innkeeper/internal/hosting/database"
 )
@@ -208,6 +209,9 @@ func TestLiveCluster(t *testing.T) {
 		t.Skip("INNKEEPER_TEST_POSTGRES is not set")
 	}
 	s := &Server{Root: "/", OS: OS{ID: "ubuntu"}}
+	if err := s.harden(bg); err != nil {
+		t.Fatal(err)
+	}
 	names := []string{"iktalice_shop", "iktalicexa_db"}
 	users := []string{"iktalice_app", "iktalice_deploy", "iktalice_report", "iktalice_writer"}
 	cleanup := func() {
@@ -349,4 +353,67 @@ type countingSession struct {
 func (c countingSession) Exec(ctx context.Context, sql string) error {
 	*c.execs = append(*c.execs, sql)
 	return c.Session.Exec(ctx, sql)
+}
+
+// TestLiveTemporaryUsers runs against a sites' cluster on this machine when
+// INNKEEPER_TEST_POSTGRES is set.
+func TestLiveTemporaryUsers(t *testing.T) {
+	if os.Getenv("INNKEEPER_TEST_POSTGRES") == "" {
+		t.Skip("INNKEEPER_TEST_POSTGRES is not set")
+	}
+	s := &Server{Root: "/", OS: OS{ID: "ubuntu"}}
+	cleanup := func() {
+		_, _ = s.DropExpiredTemporaryUsers(bg, time.Now().Add(2*time.Hour))
+		for _, n := range []string{"iktalice_shop", "iktbob_shop"} {
+			_ = s.DropDatabase(bg, n)
+		}
+	}
+	cleanup()
+	t.Cleanup(cleanup)
+	for _, n := range []string{"iktalice_shop", "iktbob_shop"} {
+		if err := s.ApplyDatabase(bg, n); err != nil {
+			t.Fatal(err)
+		}
+	}
+	expires := time.Now().Add(time.Hour).Truncate(time.Second)
+	name, password, err := s.CreateTemporaryUser(bg, []string{"iktalice_shop"}, expires)
+	if err != nil {
+		t.Fatal(err)
+	}
+	as := func(db, sql string) (string, error) {
+		cmd := exec.CommandContext(bg, "psql", "-X", "-q", "-At", "-v", "ON_ERROR_STOP=1", "-h", "/run/postgresql", "-p", "5433", "-U", name, "-d", db, "-c", sql)
+		cmd.Env = append(os.Environ(), "PGPASSWORD="+password)
+		out, err := cmd.CombinedOutput()
+		return strings.TrimSpace(string(out)), err
+	}
+	// The tool works as the database's owner.
+	if out, err := as("iktalice_shop", "CREATE TABLE t (x int); SELECT current_user"); err != nil || out != "iktalice_shop" {
+		t.Errorf("the tool's user: %s, %v", out, err)
+	}
+	if out, err := as("iktbob_shop", "SELECT 1"); err == nil {
+		t.Errorf("another project's database: %s", out)
+	}
+	if n, err := s.DropExpiredTemporaryUsers(bg, time.Now()); err != nil || n != 0 {
+		t.Errorf("before it expired: %d, %v", n, err)
+	}
+	// A session left open ends with the sweep; what it made as itself stays
+	// the database's.
+	if out, err := as("iktalice_shop", "RESET ROLE; CREATE TABLE own (x int)"); err != nil {
+		t.Fatalf("made as itself: %s", out)
+	}
+	if n, err := s.DropExpiredTemporaryUsers(bg, expires); err != nil || n != 1 {
+		t.Errorf("once it expired: %d, %v", n, err)
+	}
+	if out, err := as("iktalice_shop", "SELECT 1"); err == nil {
+		t.Errorf("after the sweep: %s", out)
+	}
+	sess, err := connectPgx(bg, "iktalice_shop")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = sess.Close(bg) }()
+	if rows, err := sess.Query(bg, "SELECT tableowner FROM pg_tables WHERE tablename IN ('t', 'own') ORDER BY tablename"); err != nil ||
+		len(rows) != 2 || rows[0][0] != "iktalice_shop" || rows[1][0] != "iktalice_shop" {
+		t.Errorf("owners: %v, %v", rows, err)
+	}
 }

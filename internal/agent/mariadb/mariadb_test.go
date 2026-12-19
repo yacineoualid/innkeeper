@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/yacineoualid/innkeeper/internal/hosting/database"
 )
@@ -386,5 +387,63 @@ func TestLiveServer(t *testing.T) {
 	}
 	if err := s.DropUser(bg, u.Name); err != nil {
 		t.Errorf("dropping a missing user: %v", err)
+	}
+}
+
+// TestLiveTemporaryUsers runs against the MariaDB on this machine when
+// INNKEEPER_TEST_MARIADB is set.
+func TestLiveTemporaryUsers(t *testing.T) {
+	if os.Getenv("INNKEEPER_TEST_MARIADB") == "" {
+		t.Skip("INNKEEPER_TEST_MARIADB is not set")
+	}
+	s := &Server{Root: "/", OS: noble}
+	cleanup := func() {
+		_, _ = clientSQL(bg, "DROP DATABASE IF EXISTS iktalice_shop; DROP DATABASE IF EXISTS iktbob_shop;")
+		_, _ = s.DropExpiredTemporaryUsers(bg, time.Now().Add(2*time.Hour))
+	}
+	cleanup()
+	t.Cleanup(cleanup)
+	for _, db := range []string{"iktalice_shop", "iktbob_shop"} {
+		if err := s.ApplyDatabase(bg, db); err != nil {
+			t.Fatal(err)
+		}
+	}
+	expires := time.Now().Add(time.Hour).Truncate(time.Second)
+	name, password, err := s.CreateTemporaryUser(bg, []string{"iktalice_shop"}, expires)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, ok := database.TemporaryExpiry(name); !ok || !got.Equal(expires) {
+		t.Errorf("name %s", name)
+	}
+	as := func(sql string, tcp bool) (string, error) {
+		args := []string{"--batch", "--skip-column-names", "-u", name, "-p" + password, "-e", sql}
+		if tcp {
+			args = append(args, "-h", "127.0.0.1", "--protocol=tcp")
+		}
+		out, err := exec.CommandContext(bg, "mariadb", args...).CombinedOutput()
+		return strings.TrimSpace(string(out)), err
+	}
+	if out, err := as("CREATE TABLE iktalice_shop.t (x int); DROP TABLE iktalice_shop.t", false); err != nil {
+		t.Errorf("the tool's user: %s", out)
+	}
+	if out, err := as("SELECT 1 FROM iktbob_shop.dual", false); err == nil {
+		t.Errorf("another project's database: %s", out)
+	}
+	// Over the socket only.
+	if out, err := as("SELECT 1", true); err == nil {
+		t.Errorf("over TCP: %s", out)
+	}
+	if n, err := s.DropExpiredTemporaryUsers(bg, time.Now()); err != nil || n != 0 {
+		t.Errorf("before it expired: %d, %v", n, err)
+	}
+	if n, err := s.DropExpiredTemporaryUsers(bg, expires); err != nil || n != 1 {
+		t.Errorf("once it expired: %d, %v", n, err)
+	}
+	if out, err := as("SELECT 1", false); err == nil {
+		t.Errorf("after the sweep: %s", out)
+	}
+	if _, _, err := s.CreateTemporaryUser(bg, []string{"bob_shop`"}, expires); err == nil {
+		t.Error("a bad name was taken")
 	}
 }

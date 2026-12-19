@@ -217,14 +217,18 @@ func (s *Server) Ensure(ctx context.Context) error {
 	if err := s.waitReady(ctx); err != nil {
 		return err
 	}
-	// Sites' users reach only their own databases: postgres and template1
-	// are open to everyone by default, and a member of a database's owner
-	// could drop it from there (ADR-0023's lab).
-	if err := s.exec(ctx, "postgres", "REVOKE ALL ON DATABASE postgres FROM PUBLIC; REVOKE ALL ON DATABASE template1 FROM PUBLIC;"); err != nil {
+	if err := s.harden(ctx); err != nil {
 		return err
 	}
 	s.ready = true
 	return nil
+}
+
+// harden keeps sites' users to their own databases: postgres and template1
+// are open to everyone by default, and a member of a database's owner
+// could drop it from there (ADR-0023's lab).
+func (s *Server) harden(ctx context.Context) error {
+	return s.exec(ctx, "postgres", "REVOKE ALL ON DATABASE postgres FROM PUBLIC; REVOKE ALL ON DATABASE template1 FROM PUBLIC;")
 }
 
 func (s *Server) install(ctx context.Context, fam family) error {
