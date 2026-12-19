@@ -77,7 +77,7 @@ Sizes are rough: **S** is about one pull request, **M** two or three, **L** four
 - phpMyAdmin and Adminer behind the edge, with single sign-on through short-lived signed tokens.
 - The cage already hides database sockets an account cannot reach.
 - Server checks: a database created from the panel, reached from a PHP site and through Adminer.
-- Design: [ADR-0023](adr/0023-databases.md), proposed, with four questions for the owner. Recommended: MariaDB 11.4 LTS from MariaDB's repository and PostgreSQL 16 from the distributions (the plan's 17 comes later); sites' PostgreSQL in a cluster of its own; passwords shown once, with only the engines' verifiers kept; phpMyAdmin and Adminer on a host name of their own, with sign-on through temporary database users. Its pull requests: the contract, store and panel; MariaDB; PostgreSQL; the tools and the threat note.
+- Design: [ADR-0023](adr/0023-databases.md), its four questions decided by the owner on 2026-12-19 as recommended: MariaDB 11.4 LTS from MariaDB's repository and PostgreSQL 16 from the distributions (the plan's 17 comes later); sites' PostgreSQL in a cluster of its own; passwords shown once, with only the engines' verifiers kept; phpMyAdmin and Adminer on a host name of their own, with sign-on through temporary database users. Its pull requests: the contract, store and panel; MariaDB; PostgreSQL; the tools and the threat note.
 
 ### 5. Files, SFTP and the terminal (M)
 

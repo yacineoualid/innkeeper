@@ -111,7 +111,9 @@ The lab below (2026-12-19) tried MariaDB 10.11 and two PostgreSQL 16 clusters on
 
 ## Questions for the owner
 
-| | Question | Recommended |
+The owner took all four recommendations on 2026-12-19.
+
+| | Question | Recommended and decided |
 |---|---|---|
 | Q1 | **Which MariaDB and PostgreSQL, from where.** (a) The distributions: MariaDB 10.11 and PostgreSQL 16 on both systems. (b) MariaDB 11.4 LTS from MariaDB's repository, PostgreSQL 16 from the distributions. (c) The vendors' repositories for both: MariaDB 11.4 and PostgreSQL 17 or newer (PGDG). | **(b)**. Ubuntu's MariaDB is in `universe`, without Canonical's security commitment; MariaDB's own repository gives the same LTS on both systems, supported to May 2029, and it is the plan's version. Its key is pinned like the PHP repositories' (D3). PostgreSQL 16 is in Ubuntu's `main` and is what the control plane runs, so it adds nothing to install. PGDG on AlmaLinux would ask to turn off the `postgresql` module that the installer enables. |
 | Q2 | **Where sites' PostgreSQL databases live.** (a) A cluster of their own, port 5433. (b) The control plane's cluster, port 5432. | **(a)**. Sites need passwords over the socket, while the control plane's cluster takes peer authentication only. In the lab, any role could list every database's and role's name: in a shared cluster, sites would see Innkeeper's own. A cluster of its own also keeps connection slots, memory, restarts and a flaw in a site's session away from the control plane's data. It costs about 22 MiB when idle (lab). Its port is not the usual one, which the connection strings show. On AlmaLinux, SELinux may need port 5433 labelled: the server checks will show it, and the agent's policy module can do it. |
