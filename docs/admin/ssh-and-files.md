@@ -24,6 +24,45 @@ Keys belong to the project, not to the person who added them, so keys for machin
 
 ## Connecting
 
-The section shows the command to connect, such as `ssh alice@203.0.113.10`: the project's name is its user on the server, and the host is the server's public IPv4 address from the settings. SFTP clients, such as FileZilla, use the same host, user and key. There are no passwords.
+The section shows the command to connect, such as `ssh alice@203.0.113.10`, with `-p` when the server's SSH port is not 22. The project's name is its user on the server, and the host is the server's public IPv4 address from the settings. SFTP clients, such as FileZilla, use the same host, port, user and key. There are no passwords.
 
-This version keeps the keys and sends them to the project's server in its desired state. The agent of the next version writes them, sets up OpenSSH for projects, and makes logins work.
+The section also lists the server's host key fingerprints, such as `ED25519 SHA256:…`. The first time you connect, your client shows one of them: check that it matches before you accept it.
+
+A key works once the server has applied the change, usually within seconds.
+
+## On the server
+
+Innkeeper uses the server's own OpenSSH, and changes it for hosting accounts only ([ADR-0024](../adr/0024-ssh-files-and-terminal.md)). Your own logins, as root or as your administrator user, keep their settings.
+
+- **Every account's login shell is the cage**, `/usr/libexec/innkeeper/ik-cage`, listed in `/etc/shells`. A shell, a command and SFTP all run in it: the project's home and nothing else under `/home`, part of `/etc`, its own `/tmp` and processes, and no named pipes. Inside, the shell is bash. `su - <project>`, as root, lands in the cage too.
+- **Every account is in the `innkeeper-accounts` group**, which the agent's package makes.
+- **The agent writes one file for sshd**, `/etc/ssh/sshd_config.d/00-innkeeper.conf`, with a single `Match Group innkeeper-accounts` block. For accounts only, it sets:
+  - keys from `/etc/innkeeper/ssh/authorized_keys/<project>`, a file only root writes, never from the home's `~/.ssh/authorized_keys`;
+  - no passwords or keyboard-interactive logins;
+  - no forwarding of any kind (`DisableForwarding`), no tunnels, no `~/.ssh/rc`, at most 4 sessions per connection;
+  - `ForceCommand /usr/libexec/innkeeper/ik-cage -ssh`, so that SFTP runs in the cage even where sshd is set to `internal-sftp`.
+- The agent checks the file with `sshd -t` before it reloads sshd, and takes it out again if the check fails. It then reads the settings that apply to each account with `sshd -T`.
+- **Each key** is written with the options `restrict,pty` and its name as the comment.
+- **No systemd user manager runs for an account.** logind starts one for a user's first login. It would run outside the cage, so the agent masks `user@<uid>.service` for each account. SSH sessions still go in the account's slice, with its limits.
+- The server's SSH port and host keys are among the facts the agent reports.
+
+Removing a project removes its keys file and the mask. Removing the `innkeeper-agent` package removes the sshd file and the `/etc/shells` entry.
+
+To look at it, on the server:
+
+```bash
+sudo cat /etc/ssh/sshd_config.d/00-innkeeper.conf
+sudo sshd -T -C user=alice,host=localhost,addr=127.0.0.1 | grep -E '^(forcecommand|authorizedkeysfile|passwordauthentication) '
+sudo cat /etc/innkeeper/ssh/authorized_keys/alice
+systemctl is-enabled user@100000.service   # masked
+```
+
+### When a project's SSH is not ready
+
+The project's state in the panel says why:
+
+| Reason | What it means | What to do |
+|---|---|---|
+| `SshNotAvailable` | The project has keys, but the server has no OpenSSH server. | Install `openssh-server`. |
+| `SshNotConfigured` | The server's sshd settings do not pass `sshd -t`, so Innkeeper's file was taken out again. The message quotes sshd. | Fix the setting that sshd names; the agent tries again. |
+| `SshOverridden` | A setting of the server's own wins over Innkeeper's for the project's user: an earlier `Match` block, or `AllowUsers`, `AllowGroups`, `DenyUsers` or `DenyGroups`. The message names it. Every project shows it, keys or not, as a key planted in a home could then sign in. | Change that setting so that it leaves the `innkeeper-accounts` group to Innkeeper's file. |
