@@ -62,6 +62,19 @@ Each PHP site has a virtual host, `innkeeper/sites/<account>-<site>.conf` under 
 - **the panel's settings**: memory limit, upload size (also the largest POST), execution time and whether errors show. A setting in the site's own `.user.ini` file wins over the panel's; PHP reads `.user.ini` again within 5 minutes of a change;
 - `HTTPS=on`, port 443 and the scheme `https`, as every request reached the edge over HTTPS.
 
+#### Logs
+
+Each PHP site has an access log and an error log, which Apache writes as root in the distribution's own log directory, never in a home. A link an account planted there would otherwise let Apache write to any file.
+
+- Ubuntu: `/var/log/apache2/innkeeper/<account>-<site>/access.log` and `error.log`.
+- AlmaLinux: `/var/log/httpd/innkeeper/<account>-<site>/`.
+
+The access log gives each visitor's address, which the edge passes on. PHP's errors go to the error log. The logs rotate daily and are kept 14 days (`/etc/logrotate.d/innkeeper-sites`). A site's logs go when the site goes. They cannot be read in the panel yet; until then:
+
+```bash
+sudo tail -f /var/log/apache2/innkeeper/alice-blog/error.log
+```
+
 ### What `.htaccess` files may do
 
 Everything that sites usually use works: rewrites (WordPress, Laravel), redirects, headers, expiry rules, authentication, access rules, `Options`, error documents, MIME types, `SetHandler` and `SetEnv`.
