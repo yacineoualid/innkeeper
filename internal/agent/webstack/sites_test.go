@@ -72,10 +72,16 @@ func TestSyncUbuntu(t *testing.T) {
 		`ProxyFCGISetEnvIf "true" SCRIPT_FILENAME "%{DOCUMENT_ROOT}%{reqenv:SCRIPT_NAME}"`,
 		`ProxyFCGISetEnvIf "true" PHP_VALUE "memory_limit=256M\nupload_max_filesize=64M\npost_max_size=64M\nmax_execution_time=60\ndisplay_errors=Off"`,
 		"AllowOverride AuthConfig Indexes Limit Options Nonfatal=All\n",
+		"ErrorLog /var/log/apache2/innkeeper/alice-blog/error.log\n",
+		"CustomLog /var/log/apache2/innkeeper/alice-blog/access.log innkeeper\n",
 	} {
 		if !strings.Contains(vhost, want) {
 			t.Errorf("the virtual host lacks %q", want)
 		}
+	}
+	// Logs out of homes, readable by root only.
+	if fi, err := os.Stat(filepath.Join(root, "var/log/apache2/innkeeper/alice-blog")); err != nil || fi.Mode().Perm() != 0o750 {
+		t.Errorf("the site's log directory: %v, %v", fi, err)
 	}
 	// .htaccess files may not set FastCGI parameters (ADR-0021).
 	list := vhost[strings.Index(vhost, "AllowOverrideList"):]
@@ -113,7 +119,10 @@ func TestSyncUbuntu(t *testing.T) {
 		!slices.Contains(more, "systemctl reload apache2.service") {
 		t.Errorf("removal: %q", more)
 	}
-	for _, f := range []string{"etc/innkeeper/php/alice-84.conf", "etc/systemd/system/innkeeper-php-alice-84.service", "etc/apache2/innkeeper/sites/alice-blog.conf"} {
+	for _, f := range []string{
+		"etc/innkeeper/php/alice-84.conf", "etc/systemd/system/innkeeper-php-alice-84.service",
+		"etc/apache2/innkeeper/sites/alice-blog.conf", "var/log/apache2/innkeeper/alice-blog",
+	} {
 		if _, err := os.Stat(filepath.Join(root, f)); !errors.Is(err, os.ErrNotExist) {
 			t.Errorf("%s is still there: %v", f, err)
 		}

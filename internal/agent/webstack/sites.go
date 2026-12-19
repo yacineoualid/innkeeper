@@ -91,7 +91,12 @@ func (s *Stack) Sync(ctx context.Context, sites []Site) error {
 		p.account, p.uid, p.version = st.Account, st.UID, st.PHP
 		p.maxChildren = max(p.maxChildren, st.MaxChildren)
 		pools[name] = p
-		vhosts[st.Account+"-"+st.Name+".conf"] = vhostConf(st)
+		vhosts[st.Account+"-"+st.Name+".conf"] = vhostConf(st, lay.logDir)
+		// Logs stay out of homes: Apache opens them as root, so a link in a
+		// home would let it write anywhere (ADR-0021).
+		if err := s.mkdirMode(lay.logDir+"/"+st.Account+"-"+st.Name, 0o750); err != nil {
+			return err
+		}
 	}
 
 	var unitsChanged, apacheChanged bool
@@ -203,6 +208,10 @@ func (s *Stack) removeExtra(ctx context.Context, lay layout, pools map[string]po
 			continue
 		}
 		if err := os.Remove(s.path(lay.sitesDir + "/" + e.Name())); err != nil {
+			return r, err
+		}
+		// The site's logs go with it.
+		if err := os.RemoveAll(s.path(lay.logDir + "/" + strings.TrimSuffix(e.Name(), ".conf"))); err != nil {
 			return r, err
 		}
 		r.vhosts = true

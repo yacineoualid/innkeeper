@@ -168,17 +168,22 @@ type layout struct {
 	binary   string // Apache's program, which shows it is installed
 	ctl      string
 	confFile string // Innkeeper's Apache configuration
-	sitesDir string // the sites' virtual hosts, from slice 3's next step
+	sitesDir string // the sites' virtual hosts
+	// logDir holds a folder of logs per site, inside the distribution's
+	// own log directory, whose SELinux label Apache may write.
+	logDir string
 }
 
 var layouts = map[family]layout{
 	ubuntu: {
 		service: "apache2.service", user: "www-data", binary: "/usr/sbin/apache2", ctl: "apache2ctl",
 		confFile: "/etc/apache2/conf-available/innkeeper.conf", sitesDir: "/etc/apache2/innkeeper/sites",
+		logDir: "/var/log/apache2/innkeeper",
 	},
 	rhel: {
 		service: "httpd.service", user: "apache", binary: "/usr/sbin/httpd", ctl: "apachectl",
 		confFile: "/etc/httpd/conf.d/innkeeper.conf", sitesDir: "/etc/httpd/innkeeper/sites",
+		logDir: "/var/log/httpd/innkeeper",
 	},
 }
 
@@ -366,6 +371,11 @@ func (s *Stack) configure(ctx context.Context, fam family, lay layout) error {
 		return err
 	}
 	if err := write(lay.confFile, innkeeperConf(lay.sitesDir), &apacheChanged); err != nil {
+		return err
+	}
+	// The sites' logs rotate daily and are kept 14 days.
+	var rotated bool
+	if err := write("/etc/logrotate.d/innkeeper-sites", logrotateConf(lay), &rotated); err != nil {
 		return err
 	}
 	configureFamily := s.configureRHEL
@@ -625,6 +635,19 @@ func (s *Stack) write(path string, body []byte, mode fs.FileMode) (bool, error) 
 		return false, err
 	}
 	return true, nil
+}
+
+// mkdirMode makes a directory with its missing parents, and gives the
+// directory itself the mode.
+func (s *Stack) mkdirMode(path string, mode fs.FileMode) error {
+	if err := s.mkdir(filepath.Dir(path)); err != nil {
+		return err
+	}
+	p := s.path(path)
+	if err := os.Mkdir(p, mode); err != nil && !errors.Is(err, fs.ErrExist) {
+		return err
+	}
+	return os.Chmod(p, mode)
 }
 
 // mkdir makes a directory and its missing parents, 0755 whatever the

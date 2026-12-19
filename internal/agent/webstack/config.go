@@ -70,6 +70,10 @@ func innkeeperConf(sitesDir string) string {
 	return header + `
 ServerName ` + ApacheHost + `
 ServerTokens Prod
+
+# The sites' access logs give the visitor's address, which the edge passes
+# on (%a, through remoteip).
+LogFormat "%a %l %u %t \"%r\" %>s %O \"%{Referer}i\" \"%{User-Agent}i\"" innkeeper
 ServerSignature Off
 TraceEnable Off
 
@@ -185,7 +189,7 @@ var htaccessDirectives = []string{
 // panel's settings: the <Location> section comes after them. A request
 // that a .htaccess sends to another account's pool therefore names a file
 // that pool cannot see, as each pool sees only its own home.
-func vhostConf(st Site) string {
+func vhostConf(st Site, logDir string) string {
 	name := st.Account + "-" + st.Name + ".site.innkeeper.invalid"
 	aliases := ""
 	if len(st.Hosts) > 0 {
@@ -205,6 +209,8 @@ func vhostConf(st Site) string {
 <VirtualHost ` + ApacheAddr + `>
     ServerName ` + name + `
 ` + aliases + `    DocumentRoot ` + st.Root + `
+    ErrorLog ` + logDir + "/" + st.Account + "-" + st.Name + `/error.log
+    CustomLog ` + logDir + "/" + st.Account + "-" + st.Name + `/access.log innkeeper
     <Directory ` + st.Root + `>
         Options SymLinksIfOwnerMatch
         AllowOverride AuthConfig Indexes Limit Options Nonfatal=All
@@ -316,4 +322,22 @@ SystemCallArchitectures=native
 SystemCallFilter=~mknod mknodat
 SystemCallErrorNumber=EPERM
 ` + ctx
+}
+
+// logrotateConf rotates the sites' logs daily and keeps 14 days of them
+// (ADR-0021); Apache reopens them after a graceful reload.
+func logrotateConf(lay layout) string {
+	return header + lay.logDir + `/*/*.log {
+    daily
+    rotate 14
+    missingok
+    notifempty
+    compress
+    delaycompress
+    sharedscripts
+    postrotate
+        systemctl reload ` + lay.service + ` >/dev/null 2>&1 || true
+    endscript
+}
+`
 }

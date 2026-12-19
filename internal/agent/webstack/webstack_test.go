@@ -129,6 +129,10 @@ func TestEnsureUbuntu(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(root, "etc/apache2/innkeeper/sites")); err != nil {
 		t.Errorf("no sites directory: %v", err)
 	}
+	if got := read(t, root, "etc/logrotate.d/innkeeper-sites"); !strings.Contains(got, "/var/log/apache2/innkeeper/*/*.log {") ||
+		!strings.Contains(got, "rotate 14\n") || !strings.Contains(got, "systemctl reload apache2.service") {
+		t.Errorf("logrotate: %s", got)
+	}
 
 	// The view, the firewall and the drop-in, then Apache, checked first.
 	if !strings.Contains(read(t, root, "etc/systemd/system/"+ViewUnit), "Options=bind,ro,nosymfollow") {
