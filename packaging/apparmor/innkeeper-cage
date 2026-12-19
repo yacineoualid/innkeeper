@@ -10,7 +10,7 @@
 abi <abi/4.0>,
 include <tunables/global>
 
-profile innkeeper-cage /usr/lib/innkeeper/ik-cage flags=(unconfined) {
+profile innkeeper-cage /usr/libexec/innkeeper/ik-cage flags=(unconfined) {
   userns,
 
   # Site-specific additions; see /etc/apparmor.d/local/README.

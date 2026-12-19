@@ -29,8 +29,10 @@ contents:
     dst: /usr/bin/ik
     file_info:
       mode: 0755
+  # Every account's login shell (ADR-0024). In /usr/libexec, whose
+  # programs SELinux lets a login or a service start (ADR-0005).
   - src: ${BIN_DIR}/ik-cage
-    dst: /usr/lib/innkeeper/ik-cage
+    dst: /usr/libexec/innkeeper/ik-cage
     file_info:
       mode: 0755
   # Lets ik-cage make the cage's user namespace where AppArmor restricts

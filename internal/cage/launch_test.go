@@ -16,18 +16,28 @@ func TestLoginShell(t *testing.T) {
 	data := "root:x:0:0:root:/root:/bin/bash\n" +
 		"jdoe:x:100001:100001:Innkeeper account:/home/jdoe:/bin/bash\n" +
 		"shop:x:100002:100002:Innkeeper account:/home/shop:/usr/sbin/nologin\n" +
-		"odd:x:100003:100003::/home/odd:bash\n"
+		"odd:x:100003:100003::/home/odd:bash\n" +
+		"caged:x:100004:100004:Innkeeper account:/home/caged:/usr/libexec/innkeeper/ik-cage\n" +
+		"zsh:x:100005:100005::/home/zsh:/usr/bin/zsh\n"
 	if err := os.WriteFile(f, []byte(data), 0o644); err != nil { //nolint:gosec // test file
 		t.Fatal(err)
 	}
 	old := passwdFile
 	passwdFile = f
 	t.Cleanup(func() { passwdFile = old })
+	// Bash where the login shell is the cage, nologin, odd or missing (or
+	// /bin/sh on a system without bash).
+	fallback := Shell
+	if _, err := os.Stat(Shell); err != nil {
+		fallback = "/bin/sh"
+	}
 	for name, want := range map[string]string{
 		"jdoe":    "/bin/bash",
-		"shop":    "/bin/sh", // nologin
-		"odd":     "/bin/sh", // not an absolute path
-		"missing": "/bin/sh",
+		"zsh":     "/usr/bin/zsh",
+		"caged":   fallback, // the cage itself
+		"shop":    fallback, // nologin
+		"odd":     fallback, // not an absolute path
+		"missing": fallback,
 	} {
 		if got := loginShell(name); got != want {
 			t.Errorf("loginShell(%q) = %q, want %q", name, got, want)

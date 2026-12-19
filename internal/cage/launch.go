@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"os/user"
+	"path"
 	"strconv"
 	"strings"
 
@@ -34,9 +35,12 @@ type LaunchOptions struct {
 	Bwrap string
 	// Interactive keeps the terminal session, for a login shell.
 	Interactive bool
-	Stdin       io.Reader
-	Stdout      io.Writer
-	Stderr      io.Writer
+	// ShellCommand, if set, is run by the account's shell with -c, in place
+	// of cmd.
+	ShellCommand string
+	Stdin        io.Reader
+	Stdout       io.Writer
+	Stderr       io.Writer
 }
 
 // Current returns the account that runs this process, with its login
@@ -76,6 +80,9 @@ func Launch(cmd []string, o LaunchOptions) (int, error) {
 		if v, ok := os.LookupEnv(k); ok {
 			env[k] = v
 		}
+	}
+	if o.ShellCommand != "" {
+		cmd = []string{a.Shell, "-c", o.ShellCommand}
 	}
 	plan, err := Build(a, cmd, Options{Interactive: o.Interactive, Env: env})
 	if err != nil {
@@ -127,18 +134,24 @@ func memfile(name string, content []byte) (*os.File, error) {
 }
 
 // loginShell reads the user's shell from /etc/passwd, which os/user does
-// not report. A missing or nologin shell gives /bin/sh, so that commands
-// still run.
+// not report, for use inside the cage. Where the login shell is the cage
+// itself, or nologin, or missing, the cage runs bash, or /bin/sh where
+// there is no bash.
 func loginShell(name string) string {
+	fallback := Shell
+	if _, err := os.Stat(Shell); err != nil {
+		fallback = "/bin/sh"
+	}
 	b, err := os.ReadFile(passwdFile)
 	if err != nil {
-		return "/bin/sh"
+		return fallback
 	}
 	for l := range strings.SplitSeq(string(b), "\n") {
 		f := strings.Split(l, ":")
-		if len(f) == 7 && f[0] == name && strings.HasPrefix(f[6], "/") && !strings.HasSuffix(f[6], "nologin") {
+		if len(f) == 7 && f[0] == name && strings.HasPrefix(f[6], "/") &&
+			!strings.HasSuffix(f[6], "nologin") && path.Base(f[6]) != path.Base(Path) {
 			return f[6]
 		}
 	}
-	return "/bin/sh"
+	return fallback
 }

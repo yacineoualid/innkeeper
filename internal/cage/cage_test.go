@@ -78,13 +78,17 @@ func TestBuild(t *testing.T) {
 			t.Errorf("%s is not private", d)
 		}
 	}
-	// Only the account's own runtime directory is shown in /run/user.
-	run := pairs(a, "--bind-try", 2)
-	if len(run) != 1 || run[0][0] != "/run/user/100001" || run[0][1] != "/run/user/100001" {
-		t.Errorf("runtime directory binds: %q", run)
+	// The cage's runtime directory is its own, in its private /run: the
+	// account's real one, where a user manager would keep its sockets, is
+	// not shown (ADR-0024, decision 3).
+	if run := pairs(a, "--bind-try", 2); len(run) != 0 {
+		t.Errorf("binds: %q", run)
+	}
+	if !slices.ContainsFunc(pairs(a, "--dir", 1), func(p []string) bool { return p[0] == "/run/user/100001" }) {
+		t.Error("no runtime directory")
 	}
 	if i, j := slices.Index(a, "/run"), slices.Index(a, "/run/user/100001"); i < 0 || j < i {
-		t.Error("the runtime directory is bound before /run is replaced")
+		t.Error("the runtime directory is made before /run is replaced")
 	}
 	// Only the account's own cgroup is shown in /sys.
 	var sys [][]string

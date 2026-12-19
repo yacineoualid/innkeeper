@@ -3,8 +3,8 @@
 # Runs after the package is installed or upgraded (deb and rpm).
 # Services are not enabled here: the setup wizard enables them.
 set -e
-# The web servers' group, before the agent gives homes to it, and the
-# database tools' user.
+# The web servers' group, before the agent gives homes to it, the
+# accounts' group and the database tools' user.
 if command -v systemd-sysusers >/dev/null 2>&1; then
   systemd-sysusers innkeeper-agent.conf
 fi
@@ -18,4 +18,8 @@ profile=/etc/apparmor.d/innkeeper-cage
 if [ -f "$profile" ] && [ -d /sys/kernel/security/apparmor ] && command -v apparmor_parser >/dev/null 2>&1; then
   apparmor_parser -r -W "$profile" >/dev/null 2>&1 ||
     echo "innkeeper-agent: could not load $profile; shells and SFTP will not work until it loads" >&2
+fi
+# The cage is every account's login shell (ADR-0024).
+if ! grep -qx /usr/libexec/innkeeper/ik-cage /etc/shells 2>/dev/null; then
+  echo /usr/libexec/innkeeper/ik-cage >>/etc/shells
 fi

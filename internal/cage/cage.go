@@ -137,11 +137,11 @@ func Build(a Account, cmd []string, o Options) (*Plan, error) {
 			add("--ro-bind-try", s, s)
 		}
 	}
-	// The account's own runtime directory, which pam_systemd makes for a
-	// login. Tools such as rootless podman keep state there and record its
-	// path, so it must be the same inside the cage as outside.
-	run := RuntimeDir(a)
-	add("--bind-try", run, run)
+	// A runtime directory of the cage's own, at the usual path, in the
+	// cage's private /run. The account's real one is not shown: a systemd
+	// user manager would keep its sockets there, and through them start
+	// programs outside the cage (ADR-0024, decision 3).
+	add("--dir", RuntimeDir(a))
 	// The account's own cgroup, read-only, where tools look for their
 	// limits (Node.js and Java size their heaps from memory.max; podman
 	// checks the cgroup version). Other accounts' cgroups are not shown.
