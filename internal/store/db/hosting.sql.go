@@ -12,6 +12,22 @@ import (
 	"github.com/google/uuid"
 )
 
+const bumpHostingAccount = `-- name: BumpHostingAccount :exec
+UPDATE hosting_accounts SET generation = generation + 1, updated_at = $1
+WHERE id = $2 AND removed_at IS NULL
+`
+
+type BumpHostingAccountParams struct {
+	Now time.Time
+	ID  uuid.UUID
+}
+
+// What the account's server must apply changed, such as its SSH keys.
+func (q *Queries) BumpHostingAccount(ctx context.Context, arg BumpHostingAccountParams) error {
+	_, err := q.db.Exec(ctx, bumpHostingAccount, arg.Now, arg.ID)
+	return err
+}
+
 const getHostingAccount = `-- name: GetHostingAccount :one
 SELECT id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at FROM hosting_accounts WHERE id = $1
 `

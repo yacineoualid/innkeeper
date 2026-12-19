@@ -233,6 +233,17 @@ type SiteDomain struct {
 	CreatedAt  time.Time
 }
 
+type SshKey struct {
+	ID          uuid.UUID
+	AccountID   uuid.UUID
+	Name        string
+	Type        string
+	PublicKey   string
+	Fingerprint string
+	CreatedBy   *uuid.UUID
+	CreatedAt   time.Time
+}
+
 type User struct {
 	ID             uuid.UUID
 	Email          string

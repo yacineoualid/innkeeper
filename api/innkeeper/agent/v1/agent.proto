@@ -302,6 +302,20 @@ message AccountSpec {
   // From the reserved range 100000 to 199999.
   uint32 uid = 2;
   AccountLimits limits = 3;
+  // The keys that sign in as the account over SSH and SFTP (ADR-0024),
+  // oldest first. The agent writes them, and only them, into the
+  // account's root-owned keys file.
+  repeated SshKey ssh_keys = 4;
+}
+
+// SshKey is a public key of an account. Nothing in it is secret.
+message SshKey {
+  // The key's type, such as ssh-ed25519; checked by the control plane.
+  string type = 1;
+  // The key, base64-encoded as in an authorized_keys file.
+  string public_key = 2;
+  // A name for people, written as the key's comment.
+  string name = 3;
 }
 
 // EdgeSpec is the settings of the node's edge, innkeeper-edge (ADR-0006).

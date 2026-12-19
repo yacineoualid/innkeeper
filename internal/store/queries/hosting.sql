@@ -50,3 +50,8 @@ LEFT JOIN hosting_accounts a ON a.node_id = n.id AND a.deleted_at IS NULL
 WHERE n.removed_at IS NULL AND 'web' = ANY (n.roles)
 GROUP BY n.id
 ORDER BY n.enrolled_at;
+
+-- name: BumpHostingAccount :exec
+-- What the account's server must apply changed, such as its SSH keys.
+UPDATE hosting_accounts SET generation = generation + 1, updated_at = @now
+WHERE id = @id AND removed_at IS NULL;

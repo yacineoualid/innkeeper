@@ -89,6 +89,7 @@ func (s *Service) Register(server *connect.Server) {
 	hostingv1connect.RegisterHostingServiceHandler(server, handler{s})
 	hostingv1connect.RegisterSiteServiceHandler(server, siteHandler{s})
 	hostingv1connect.RegisterDatabaseServiceHandler(server, databaseHandler{s})
+	hostingv1connect.RegisterSshKeyServiceHandler(server, sshKeyHandler{s})
 }
 
 // Subscribers returns the job that places changed accounts on their
@@ -146,12 +147,16 @@ func (s *Service) syncAccount(ctx context.Context, e jobs.Event) error {
 			// The console shows that the account's server was removed.
 			return nil
 		}
+		keys, err := q.ListAccountSshKeys(ctx, a.ID)
+		if err != nil {
+			return err
+		}
 		changed, err = nodes.Put(ctx, q, a.NodeID, nodes.Object{
 			Kind:       nodes.KindAccount,
 			ID:         a.ID,
 			Generation: a.Generation,
 			Deleted:    a.RemovedAt != nil,
-			Spec:       accountSpec(a),
+			Spec:       accountSpec(a, keys),
 		})
 		return err
 	})
@@ -176,11 +181,13 @@ func (s *Service) accountDeleted(ctx context.Context, q *db.Queries, id uuid.UUI
 	return err
 }
 
-// accountSpec is what the account's server needs.
-func accountSpec(a db.HostingAccount) *agentv1.DesiredObject {
+// accountSpec is what the account's server needs: its user, its limits
+// and its SSH keys.
+func accountSpec(a db.HostingAccount, keys []db.ListAccountSshKeysRow) *agentv1.DesiredObject {
 	return &agentv1.DesiredObject{Spec: &agentv1.DesiredObject_Account{Account: &agentv1.AccountSpec{
-		Name: a.Name,
-		Uid:  uint32(a.Uid), //nolint:gosec // from the reserved range, checked by the database sequence
+		SshKeys: accountSSHKeys(keys),
+		Name:    a.Name,
+		Uid:     uint32(a.Uid), //nolint:gosec // from the reserved range, checked by the database sequence
 		Limits: &agentv1.AccountLimits{
 			CpuPercent:     uint32(a.CpuPercent),  //nolint:gosec // checked against the limit ranges
 			MemoryMaxBytes: uint64(a.MemoryBytes), //nolint:gosec // checked against the limit ranges
