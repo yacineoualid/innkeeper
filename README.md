@@ -36,6 +36,7 @@ Innkeeper is an open-source web hosting platform that combines what WHM, cPanel 
 | [Hosting accounts](docs/admin/hosting-accounts.md) | Creating Linux users with CPU, memory and process limits, changing and removing them, and what each state means; projects and their sites in the panel |
 | [The edge](docs/admin/edge.md) | The web server in front of every site: certificates, the routing table, static sites, and its settings |
 | [Apache and PHP](docs/admin/apache-and-php.md) | What Innkeeper installs and configures for PHP sites, and how to look at it |
+| [Databases](docs/admin/databases.md) | A project's MariaDB and PostgreSQL databases and users, their passwords and how sites connect |
 | [Design system](docs/design-system.md) | The component library, Storybook, the rules every screen follows and the panel and checkout prototypes |
 | [Releases](docs/releases.md) | Versions, how a release is made, what it contains, and how to check its signature or rebuild it |
 | [Threat notes](docs/security/) | Threats and mitigations for sensitive areas, such as identity |

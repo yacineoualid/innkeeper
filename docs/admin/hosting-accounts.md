@@ -102,7 +102,7 @@ A project's **Sites and apps** section holds its sites ([ADR-0020](../adr/0020-s
   - **Apache serves PHP sites**, with `.htaccess` files, and hands their PHP to the project's own PHP-FPM, which runs as the project's user in its limits and sandbox, starting at the first request ([Apache and PHP](apache-and-php.md)). If installing or configuring fails, the site shows **Failed** (`WebStack`) with the error, and the agent tries again.
 - **Remove** takes a site away and frees its domains; its files stay in the project's home.
 
-Each change goes to the project's server, where the agent makes the document root and gives the edge its routes. The site shows **Applying** until the server has done so, then **Ready**, or **Failed** with the reason, such as `EdgeNotRunning`. A new site's empty document root gets a placeholder `index.html` that says it is ready; upload the site's files over it. Removing a project removes its sites.
+Each change goes to the project's server, where the agent makes the document root and gives the edge its routes. The site shows **Applying** until the server has done so, then **Ready**, or **Failed** with the reason, such as `EdgeNotRunning`. A new site's empty document root gets a placeholder `index.html` that says it is ready; upload the site's files over it. Removing a project removes its sites, and its databases and their users ([Databases](databases.md)).
 
 On a server where the `innkeeper-web` group exists (it comes with the agent's package), home directories are `0710` with that group, instead of `0750` with the account's own group, so the web servers can reach the sites and nothing else (ADR-0017).
 
