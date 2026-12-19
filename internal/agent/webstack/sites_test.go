@@ -30,7 +30,7 @@ func TestSyncUbuntu(t *testing.T) {
 		phpSite("alice", 100000, "shop", "8.4", "shop.example"),
 		phpSite("bob", 100001, "app", "8.3"),
 	}
-	if err := s.Sync(context.Background(), sites); err != nil {
+	if err := s.Sync(context.Background(), sites, nil); err != nil {
 		t.Fatal(err)
 	}
 	// One pool per account and version.
@@ -105,13 +105,13 @@ func TestSyncUbuntu(t *testing.T) {
 	touch(t, root, "etc/systemd/system/sockets.target.wants/innkeeper-php-alice-84.socket",
 		"etc/systemd/system/sockets.target.wants/innkeeper-php-bob-83.socket")
 	n := len(run.cmds)
-	if err := s.Sync(context.Background(), sites); err != nil || len(run.cmds) != n {
+	if err := s.Sync(context.Background(), sites, nil); err != nil || len(run.cmds) != n {
 		t.Errorf("again: %v, %q", err, run.cmds[n:])
 	}
 
 	// Alice's sites go: her pool stops and its files go; bob's stays.
 	n = len(run.cmds)
-	if err := s.Sync(context.Background(), sites[2:]); err != nil {
+	if err := s.Sync(context.Background(), sites[2:], nil); err != nil {
 		t.Fatal(err)
 	}
 	more := run.cmds[n:]
@@ -138,7 +138,7 @@ func TestSyncUbuntu(t *testing.T) {
 	changed := sites[2]
 	changed.Hosts = []string{"app.example"}
 	n = len(run.cmds)
-	if err := s.Sync(context.Background(), []Site{sites[0], changed}); err == nil || !strings.Contains(err.Error(), "Syntax error") {
+	if err := s.Sync(context.Background(), []Site{sites[0], changed}, nil); err == nil || !strings.Contains(err.Error(), "Syntax error") {
 		t.Errorf("a failed check: %v", err)
 	}
 	if got := read(t, root, "etc/apache2/innkeeper/sites/bob-app.conf"); got != before {
@@ -154,10 +154,10 @@ func TestSyncUbuntu(t *testing.T) {
 
 func TestSyncWithoutApache(t *testing.T) {
 	s, run, _ := newStack(t, noble)
-	if err := s.Sync(context.Background(), nil); err != nil || len(run.cmds) != 0 {
+	if err := s.Sync(context.Background(), nil, nil); err != nil || len(run.cmds) != 0 {
 		t.Errorf("no Apache, no sites: %v, %q", err, run.cmds)
 	}
-	if err := s.Sync(context.Background(), []Site{phpSite("alice", 100000, "blog", "8.4")}); err == nil {
+	if err := s.Sync(context.Background(), []Site{phpSite("alice", 100000, "blog", "8.4")}, nil); err == nil {
 		t.Error("a site without Apache")
 	}
 }
@@ -166,7 +166,7 @@ func TestSyncRHELSELinux(t *testing.T) {
 	s, run, root := newStack(t, OS{ID: "almalinux", IDLike: []string{"rhel"}, VersionID: "9.5"})
 	touch(t, root, "usr/sbin/httpd", "sys/fs/selinux/enforce")
 	run.fail["semanage fcontext -a -t httpd_var_run_t"] = errors.New("ValueError: File context for /run/innkeeper/php(/.*)? already defined")
-	if err := s.Sync(context.Background(), []Site{phpSite("alice", 100000, "blog", "8.4", "example.com")}); err != nil {
+	if err := s.Sync(context.Background(), []Site{phpSite("alice", 100000, "blog", "8.4", "example.com")}, nil); err != nil {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
@@ -194,7 +194,7 @@ func TestSyncRHELSELinux(t *testing.T) {
 	}
 	// Labels are set once per process.
 	n := len(run.cmds)
-	if err := s.Sync(context.Background(), []Site{phpSite("alice", 100000, "blog", "8.4", "example.com")}); err != nil || slices.ContainsFunc(run.cmds[n:], func(c string) bool { return strings.HasPrefix(c, "semanage") }) {
+	if err := s.Sync(context.Background(), []Site{phpSite("alice", 100000, "blog", "8.4", "example.com")}, nil); err != nil || slices.ContainsFunc(run.cmds[n:], func(c string) bool { return strings.HasPrefix(c, "semanage") }) {
 		t.Errorf("again: %v, %q", err, run.cmds[n:])
 	}
 }
@@ -230,5 +230,74 @@ func TestStopIdle(t *testing.T) {
 	run.cmds = nil
 	if err := s.StopIdle(context.Background(), t0.Add(20*time.Minute), state); err != nil || len(run.cmds) != 0 {
 		t.Errorf("bob idle for 5 minutes: %v %q", err, run.cmds)
+	}
+}
+
+// The database tools get a virtual host and a pool of their own (ADR-0023,
+// decision 7), and lose them when the server has no database left.
+func TestSyncTools(t *testing.T) {
+	s, run, root := newStack(t, noble)
+	touch(t, root, "usr/sbin/apache2")
+	tools := &Tools{Host: "db.192-0-2-10.sslip.io", PHP: "8.4"}
+	if err := s.Sync(context.Background(), []Site{phpSite("alice", 100000, "blog", "8.4", "example.com")}, tools); err != nil {
+		t.Fatal(err)
+	}
+	vhost := read(t, root, "etc/apache2/innkeeper/sites/innkeeper-dbtools.conf")
+	for _, want := range []string{
+		"ServerName db.192-0-2-10.sslip.io\n", "DocumentRoot /usr/share/innkeeper/dbtools/root\n",
+		"Alias /phpmyadmin /usr/share/innkeeper/dbtools/phpmyadmin\n", "Alias /adminer /usr/share/innkeeper/dbtools/adminer\n",
+		"AllowOverride None\n", "proxy:unix:/run/innkeeper/php/innkeeper-dbtools.sock|fcgi://innkeeper-dbtools/",
+		`^(adminer|innkeeper|config\.inc|ticket)\.php$`, "(libraries|templates|vendor|sql|examples|doc|locale)",
+		"ErrorLog /var/log/apache2/innkeeper/innkeeper-dbtools/error.log\n",
+	} {
+		if !strings.Contains(vhost, want) {
+			t.Errorf("virtual host lacks %q", want)
+		}
+	}
+	pool := read(t, root, "etc/innkeeper/php/innkeeper-dbtools.conf")
+	for _, want := range []string{
+		"listen = /run/innkeeper/php/innkeeper-dbtools.sock\n", "php_admin_value[open_basedir] = /usr/share/innkeeper/dbtools/:/var/lib/innkeeper/dbtools/:/run/innkeeper/dbtools/\n",
+		"php_admin_value[disable_functions] = exec,passthru,shell_exec,system,proc_open,popen,pcntl_exec\n",
+		"php_admin_value[session.save_path] = /var/lib/innkeeper/dbtools/sessions\n",
+	} {
+		if !strings.Contains(pool, want) {
+			t.Errorf("pool lacks %q", want)
+		}
+	}
+	unit := read(t, root, "etc/systemd/system/innkeeper-php-innkeeper-dbtools.service")
+	for _, want := range []string{"User=innkeeper-dbtools\n", "ProtectHome=yes\n", "ReadWritePaths=/var/lib/innkeeper/dbtools /run/innkeeper/dbtools\n", "SystemCallFilter=~mknod mknodat\n"} {
+		if !strings.Contains(unit, want) {
+			t.Errorf("unit lacks %q", want)
+		}
+	}
+	// No account's slice or home for the tools.
+	if strings.Contains(unit, "Slice=") || strings.Contains(unit, "BindPaths=/home") {
+		t.Errorf("unit:\n%s", unit)
+	}
+	if run.index("systemctl enable --now innkeeper-php-alice-84.socket innkeeper-php-innkeeper-dbtools.socket") < 0 {
+		t.Errorf("sockets: %q", run.cmds)
+	}
+
+	// Without databases, the tools' virtual host and pool go; the site's
+	// stay.
+	if err := s.Sync(context.Background(), []Site{phpSite("alice", 100000, "blog", "8.4", "example.com")}, nil); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range []string{"etc/apache2/innkeeper/sites/innkeeper-dbtools.conf", "etc/innkeeper/php/innkeeper-dbtools.conf", "etc/systemd/system/innkeeper-php-innkeeper-dbtools.service"} {
+		if _, err := os.Stat(filepath.Join(root, f)); err == nil {
+			t.Errorf("%s stayed", f)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(root, "etc/apache2/innkeeper/sites/alice-blog.conf")); err != nil {
+		t.Error("the site's virtual host went")
+	}
+
+	// Tools alone need Apache, and a host name.
+	if err := s.Sync(context.Background(), nil, &Tools{Host: "db.example.com\nInclude /etc/shadow", PHP: "8.4"}); err == nil {
+		t.Error("a bad host was taken")
+	}
+	s2, _, _ := newStack(t, noble)
+	if err := s2.Sync(context.Background(), nil, tools); err == nil {
+		t.Error("tools without Apache")
 	}
 }

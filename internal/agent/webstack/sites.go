@@ -33,12 +33,33 @@ type Site struct {
 	MaxChildren int
 }
 
-// pool is one PHP-FPM master: an account's PHP version.
+// Tools are the database tools (ADR-0023, decision 7): phpMyAdmin and
+// Adminer, in their own virtual host on a host name of their own, with
+// their own PHP-FPM pool, run by their own user.
+type Tools struct {
+	// Host is their host name, such as db.203-0-113-10.sslip.io.
+	Host string
+	PHP  string
+}
+
+// ToolsName names the tools' virtual host, pool and logs. No account can
+// have it: account names have no hyphen.
+const ToolsName = "innkeeper-dbtools"
+
+// Where the tools live (see package dbtools).
+const (
+	toolsDir     = "/usr/share/innkeeper/dbtools"
+	toolsDataDir = "/var/lib/innkeeper/dbtools"
+	toolsRunDir  = "/run/innkeeper/dbtools"
+)
+
+// pool is one PHP-FPM master: an account's PHP version, or the tools'.
 type pool struct {
 	account     string
 	uid         uint32
 	version     string
 	maxChildren int
+	tools       bool
 }
 
 // poolName names a pool's files and units, such as alice-84.
@@ -62,11 +83,22 @@ func SocketPath(account, version string) string {
 	return poolSockDir + "/" + poolName(account, version) + ".sock"
 }
 
+// toolsSocket is the tools' pool's socket.
+const toolsSocket = poolSockDir + "/" + ToolsName + ".sock"
+
+func (p pool) socket() string {
+	if p.tools {
+		return toolsSocket
+	}
+	return SocketPath(p.account, p.version)
+}
+
 // Sync makes Apache's virtual hosts and the accounts' PHP-FPM pools match
-// the server's PHP sites: it writes what is missing or changed, removes
-// what no site needs, and reloads Apache once if anything changed. Ensure
-// must have installed Apache and the sites' PHP versions.
-func (s *Stack) Sync(ctx context.Context, sites []Site) error {
+// the server's PHP sites, and the database tools if tools is set: it writes
+// what is missing or changed, removes what nothing needs, and reloads
+// Apache once if anything changed. Ensure must have installed Apache and
+// the PHP versions, and package dbtools the tools.
+func (s *Stack) Sync(ctx context.Context, sites []Site, tools *Tools) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	fam, err := familyOf(s.OS)
@@ -75,7 +107,7 @@ func (s *Stack) Sync(ctx context.Context, sites []Site) error {
 	}
 	lay := layouts[fam]
 	if !s.exists(lay.binary) {
-		if len(sites) == 0 {
+		if len(sites) == 0 && tools == nil {
 			return nil // Apache was never installed; nothing to remove.
 		}
 		return errors.New("apache is not installed")
@@ -95,6 +127,20 @@ func (s *Stack) Sync(ctx context.Context, sites []Site) error {
 		// Logs stay out of homes: Apache opens them as root, so a link in a
 		// home would let it write anywhere (ADR-0021).
 		if err := s.mkdirMode(lay.logDir+"/"+st.Account+"-"+st.Name, 0o750); err != nil {
+			return err
+		}
+	}
+
+	if tools != nil {
+		if _, ok := site.FindPHPVersion(tools.PHP); !ok {
+			return fmt.Errorf("PHP %q is not a version the tools can use", tools.PHP)
+		}
+		if h, err := site.CleanHost(tools.Host); err != nil || h != tools.Host {
+			return fmt.Errorf("the tools' host %q is not a host name", tools.Host)
+		}
+		pools[ToolsName] = pool{version: tools.PHP, maxChildren: 4, tools: true}
+		vhosts[ToolsName+".conf"] = toolsVhostConf(*tools, lay.logDir)
+		if err := s.mkdirMode(lay.logDir+"/"+ToolsName, 0o750); err != nil {
 			return err
 		}
 	}
@@ -153,7 +199,7 @@ func (s *Stack) Sync(ctx context.Context, sites []Site) error {
 	apacheChanged = apacheChanged || gone.vhosts
 	unitsChanged = unitsChanged || gone.units
 
-	if err := s.labelSites(ctx, sites); err != nil {
+	if err := s.labelSites(ctx, sites, tools != nil); err != nil {
 		return err
 	}
 	if unitsChanged {
@@ -262,8 +308,8 @@ const selinuxModule = `; Written by innkeeper-agent (ADR-0005, ADR-0021).
 // httpd_enable_homedirs boolean, so Apache reads the sites and nothing
 // else in homes. It also loads Innkeeper's policy module and labels the
 // pools' sockets.
-func (s *Stack) labelSites(ctx context.Context, sites []Site) error {
-	if !s.selinux() || len(sites) == 0 {
+func (s *Stack) labelSites(ctx context.Context, sites []Site, tools bool) error {
+	if !s.selinux() || (len(sites) == 0 && !tools) {
 		return nil
 	}
 	if !s.ready["selinux"] {
@@ -298,6 +344,16 @@ func (s *Stack) labelSites(ctx context.Context, sites []Site) error {
 			return err
 		}
 		s.ready["label "+st.Root] = true
+	}
+	// The database tools' files, which Apache serves the static parts of.
+	if tools && !s.ready["label tools"] {
+		if err := s.fcontext(ctx, "httpd_sys_content_t", toolsDir+"(/.*)?"); err != nil {
+			return err
+		}
+		if err := s.Run.Run(ctx, nil, "restorecon", "-R", toolsDir); err != nil {
+			return err
+		}
+		s.ready["label tools"] = true
 	}
 	return nil
 }

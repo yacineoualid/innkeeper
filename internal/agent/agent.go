@@ -98,10 +98,10 @@ func New(cfg Config, log *slog.Logger) *Agent {
 		cfg.PollInterval = defaultPollInterval
 	}
 	if cfg.Reconcilers == nil {
-		dbs := newDatabases()
+		dbs, web := newDatabases(), newSites()
 		cfg.Reconcilers = map[string]Reconciler{
-			account.Kind: newAccounts(), edgeapi.Kind: newEdge(), site.Kind: newSites(),
-			database.Kind: dbs, database.UserKind: dbs,
+			account.Kind: newAccounts(), edgeapi.Kind: newEdge(), site.Kind: web,
+			database.Kind: dbs, database.UserKind: dbs, database.ToolsKind: toolsReconciler{web},
 		}
 	}
 	if cfg.ResyncInterval == 0 {

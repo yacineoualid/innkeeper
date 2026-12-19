@@ -233,10 +233,82 @@ func vhostConf(st Site, logDir string) string {
 `
 }
 
+// toolsVhostConf is the database tools' virtual host (ADR-0023, decision
+// 7): phpMyAdmin and Adminer under their own host name, never the panel's.
+// What they only include is never served: phpMyAdmin's code, Adminer
+// itself, Innkeeper's includes and settings.
+func toolsVhostConf(t Tools, logDir string) string {
+	return header + "# The database tools (ADR-0023)" + `
+<VirtualHost ` + ApacheAddr + `>
+    ServerName ` + t.Host + `
+    DocumentRoot ` + toolsDir + `/root
+    ErrorLog ` + logDir + "/" + ToolsName + `/error.log
+    CustomLog ` + logDir + "/" + ToolsName + `/access.log innkeeper
+    Alias /phpmyadmin ` + toolsDir + `/phpmyadmin
+    Alias /adminer ` + toolsDir + `/adminer
+    <Directory ` + toolsDir + `>
+        Options None
+        AllowOverride None
+        Require all granted
+        DirectoryIndex index.php index.html
+    </Directory>
+    <DirectoryMatch "^` + toolsDir + `/phpmyadmin/(libraries|templates|vendor|sql|examples|doc|locale)/">
+        Require all denied
+    </DirectoryMatch>
+    <FilesMatch "^(adminer|innkeeper|config\.inc|ticket)\.php$|^(composer\.(json|lock)|package\.json|yarn\.lock|ChangeLog|README|RELEASE-DATE-.*|\.innkeeper-release)$">
+        Require all denied
+    </FilesMatch>
+    <FilesMatch "\.php$">
+        SetHandler "proxy:unix:` + toolsSocket + `|fcgi://` + ToolsName + `/"
+    </FilesMatch>
+    <Location "/">
+        ProxyFCGISetEnvIf "true" HTTPS "on"
+        ProxyFCGISetEnvIf "true" REQUEST_SCHEME "https"
+        ProxyFCGISetEnvIf "true" SERVER_PORT "443"
+    </Location>
+    Header always set Referrer-Policy "no-referrer"
+    Header always set X-Content-Type-Options "nosniff"
+</VirtualHost>
+`
+}
+
+// toolsPoolConf is the tools' PHP-FPM master: their own user, no program
+// run from PHP, and files only in their own directories.
+func toolsPoolConf() string {
+	return `; Written by innkeeper-agent (ADR-0023): the database tools.
+[global]
+error_log = syslog
+syslog.ident = ` + unitPrefix + ToolsName + `
+daemonize = no
+
+[` + ToolsName + `]
+listen = ` + toolsSocket + `
+pm = ondemand
+pm.max_children = 4
+pm.process_idle_timeout = 10s
+pm.max_requests = 500
+clear_env = yes
+security.limit_extensions = .php
+php_admin_value[session.save_path] = ` + toolsDataDir + `/sessions
+php_admin_value[upload_tmp_dir] = ` + toolsDataDir + `/tmp
+php_admin_value[sys_temp_dir] = ` + toolsDataDir + `/tmp
+php_admin_value[open_basedir] = ` + toolsDir + `/:` + toolsDataDir + `/:` + toolsRunDir + `/
+php_admin_value[disable_functions] = exec,passthru,shell_exec,system,proc_open,popen,pcntl_exec
+php_admin_value[memory_limit] = 256M
+php_admin_value[upload_max_filesize] = 64M
+php_admin_value[post_max_size] = 64M
+php_admin_value[max_execution_time] = 300
+php_admin_flag[expose_php] = off
+`
+}
+
 // poolConf is the configuration of an account's PHP-FPM master for a
 // version. It runs as the account; systemd hands it its socket, which
 // FPM_SOCKETS names (serviceUnit).
 func poolConf(p pool) string {
+	if p.tools {
+		return toolsPoolConf()
+	}
 	name := poolName(p.account, p.version)
 	return fmt.Sprintf(`; Written by innkeeper-agent (ADR-0021): %[1]s's PHP %[2]s.
 [global]
@@ -260,12 +332,16 @@ php_admin_flag[expose_php] = off
 // socketUnit is the pool's socket: open whether or not the master runs,
 // so the first request starts it; Apache's group may connect.
 func socketUnit(p pool, apacheGroup string) string {
+	what := p.account
+	if p.tools {
+		what = "the database tools"
+	}
 	return `# Written by innkeeper-agent (ADR-0021).
 [Unit]
-Description=Innkeeper: PHP ` + p.version + ` for ` + p.account + `
+Description=Innkeeper: PHP ` + p.version + ` for ` + what + `
 
 [Socket]
-ListenStream=` + SocketPath(p.account, p.version) + `
+ListenStream=` + p.socket() + `
 SocketUser=root
 SocketGroup=` + apacheGroup + `
 SocketMode=0660
@@ -280,6 +356,9 @@ WantedBy=sockets.target
 // (ADR-0005): its own home only, a private /tmp, no other process, no
 // FIFOs (ADR-0017), and on AlmaLinux in unconfined_service_t.
 func serviceUnit(p pool, fam family, selinux bool) string {
+	if p.tools {
+		return toolsServiceUnit(p, fam, selinux)
+	}
 	name := poolName(p.account, p.version)
 	uid := strconv.FormatUint(uint64(p.uid), 10)
 	ctx := ""
@@ -305,6 +384,52 @@ UMask=0022
 ProtectSystem=strict
 ProtectHome=tmpfs
 BindPaths=/home/` + p.account + `
+PrivateTmp=yes
+ProtectProc=invisible
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+SystemCallArchitectures=native
+SystemCallFilter=~mknod mknodat
+SystemCallErrorNumber=EPERM
+` + ctx
+}
+
+// toolsServiceUnit runs the tools' PHP-FPM master as their own user, who
+// reads no home and writes only the tools' own directories.
+func toolsServiceUnit(p pool, fam family, selinux bool) string {
+	ctx := ""
+	if selinux {
+		ctx = "SELinuxContext=system_u:system_r:unconfined_service_t:s0\n"
+	}
+	return `# Written by innkeeper-agent (ADR-0023): the database tools.
+[Unit]
+Description=Innkeeper: PHP ` + p.version + ` for the database tools
+Requires=` + unitPrefix + ToolsName + `.socket
+After=` + unitPrefix + ToolsName + `.socket
+
+[Service]
+Type=notify
+User=` + ToolsName + `
+Group=` + ToolsName + `
+Environment=FPM_SOCKETS=` + toolsSocket + `=3
+ExecStart=` + fpmBinary(fam, p.version) + ` --nodaemonize --fpm-config ` + poolConfDir + `/` + ToolsName + `.conf
+ExecReload=/bin/kill -USR2 $MAINPID
+KillMode=mixed
+UMask=0077
+MemoryMax=512M
+TasksMax=64
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=` + toolsDataDir + ` ` + toolsRunDir + `
 PrivateTmp=yes
 ProtectProc=invisible
 NoNewPrivileges=yes

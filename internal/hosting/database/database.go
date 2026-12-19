@@ -31,6 +31,8 @@ import (
 const (
 	Kind     = "database"
 	UserKind = "database_user"
+	// ToolsKind is the database tools of a node, one per node.
+	ToolsKind = "database_tools"
 )
 
 // Engines.

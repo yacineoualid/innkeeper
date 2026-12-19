@@ -288,6 +288,7 @@ message DesiredObject {
     SiteSpec site = 12;
     DatabaseSpec database = 13;
     DatabaseUserSpec database_user = 14;
+    DatabaseToolsSpec database_tools = 15;
   }
 }
 
@@ -377,6 +378,15 @@ message DatabaseUserSpec {
   uint32 connection_limit = 5;
   // All of the user's grants; the agent revokes any other.
   repeated DatabaseGrantSpec grants = 6;
+}
+
+// DatabaseToolsSpec is the database tools of a node with databases
+// (ADR-0023, decision 7): phpMyAdmin and Adminer, on a host name of their
+// own, which the edge routes to Apache. There is one per node, its ID the
+// node's.
+message DatabaseToolsSpec {
+  // Such as db.203-0-113-10.sslip.io; never the panel's host.
+  string host = 1;
 }
 
 // DatabaseGrantSpec is a user's access to one database of the same engine

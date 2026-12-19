@@ -19,6 +19,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/agent/webstack"
 	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
+	"github.com/yacineoualid/innkeeper/internal/hosting/database"
 	"github.com/yacineoualid/innkeeper/internal/hosting/site"
 )
 
@@ -168,6 +169,7 @@ func TestSiteRoutesHostOnce(t *testing.T) {
 type fakeWeb struct {
 	versions [][]string
 	synced   [][]webstack.Site
+	tools    []*webstack.Tools
 	err      error
 	logDir   string
 }
@@ -177,7 +179,8 @@ func (f *fakeWeb) Ensure(_ context.Context, versions []string) error {
 	return f.err
 }
 
-func (f *fakeWeb) Sync(_ context.Context, sites []webstack.Site) error {
+func (f *fakeWeb) Sync(_ context.Context, sites []webstack.Site, tools *webstack.Tools) error {
+	f.tools = append(f.tools, tools)
 	f.synced = append(f.synced, sites)
 	return f.err
 }
@@ -379,5 +382,62 @@ func TestReadSiteLog(t *testing.T) {
 	// Another kind of request is not the site reconciler's.
 	if _, ok := s.answer(context.Background(), &agentv1.AgentRequest{}); ok {
 		t.Error("answered a request with no body")
+	}
+}
+
+type fakeTools struct {
+	n   int
+	err error
+}
+
+func (f *fakeTools) Ensure(context.Context) error {
+	f.n++
+	return f.err
+}
+
+// The database tools: their files, Apache's virtual host and pool, and the
+// edge's route to their host (ADR-0023, decision 7).
+func TestDatabaseToolsServed(t *testing.T) {
+	edge, web, installer := &fakeSiteEdge{}, &fakeWeb{}, &fakeTools{}
+	s := &sites{edge: edge, web: web, root: t.TempDir(), tools: installer, fchown: func(int, int, int) error { return nil }}
+	obj := &agentv1.DesiredObject{Kind: database.ToolsKind, Id: "n", Spec: &agentv1.DesiredObject_DatabaseTools{
+		DatabaseTools: &agentv1.DatabaseToolsSpec{Host: "db.192-0-2-10.sslip.io"},
+	}}
+	objects := map[string][]*agentv1.DesiredObject{database.ToolsKind: {obj}}
+	s.useDesired(func(kind string) []*agentv1.DesiredObject { return objects[kind] })
+	r := toolsReconciler{s}
+
+	if res := r.Apply(bg, obj); res.State != agentv1.ObjectState_OBJECT_STATE_READY {
+		t.Fatalf("Apply = %+v", res)
+	}
+	if len(web.versions) != 1 || !slices.Equal(web.versions[0], []string{site.DefaultPHPVersion}) || installer.n != 1 {
+		t.Errorf("Ensure: %v, installer %d", web.versions, installer.n)
+	}
+	if got := web.tools[len(web.tools)-1]; got == nil || got.Host != "db.192-0-2-10.sslip.io" || got.PHP != site.DefaultPHPVersion {
+		t.Errorf("Sync's tools: %+v", got)
+	}
+	if want := []edgeapi.Route{{Host: "db.192-0-2-10.sslip.io", Backend: webstack.ApacheAddr}}; !slices.Equal(edge.routes, want) {
+		t.Errorf("routes = %+v", edge.routes)
+	}
+
+	installer.err = errors.New("download: refused")
+	if res := r.Apply(bg, obj); res.Reason != "DatabaseTools" || !strings.Contains(res.Message, "refused") {
+		t.Errorf("a failed install: %+v", res)
+	}
+	installer.err = nil
+	bad := &agentv1.DesiredObject{Kind: database.ToolsKind, Spec: &agentv1.DesiredObject_DatabaseTools{
+		DatabaseTools: &agentv1.DatabaseToolsSpec{Host: "db.example.com/../x"},
+	}}
+	if res := r.Apply(bg, bad); res.Reason != "InvalidSpec" {
+		t.Errorf("a bad host: %+v", res)
+	}
+
+	// Taken off: the route goes, then the virtual host and pool.
+	obj.Deleted = true
+	if res := r.Delete(bg, obj); res.State != agentv1.ObjectState_OBJECT_STATE_DELETED {
+		t.Fatalf("Delete = %+v", res)
+	}
+	if len(edge.routes) != 0 || web.tools[len(web.tools)-1] != nil {
+		t.Errorf("after Delete: routes %+v, tools %+v", edge.routes, web.tools[len(web.tools)-1])
 	}
 }

@@ -19,9 +19,11 @@ import (
 	"golang.org/x/sys/unix"
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
+	"github.com/yacineoualid/innkeeper/internal/agent/dbtools"
 	"github.com/yacineoualid/innkeeper/internal/agent/webstack"
 	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
+	"github.com/yacineoualid/innkeeper/internal/hosting/database"
 	"github.com/yacineoualid/innkeeper/internal/hosting/site"
 )
 
@@ -59,6 +61,15 @@ type sites struct {
 	// systemd runs the PHP-FPM masters; background stops idle ones.
 	systemd Systemd
 	log     *slog.Logger
+	// tools installs the database tools' files (ADR-0023, decision 7),
+	// which Apache serves with the sites.
+	tools ToolsInstaller
+}
+
+// ToolsInstaller puts the database tools in place; *dbtools.Installer is
+// one.
+type ToolsInstaller interface {
+	Ensure(ctx context.Context) error
 }
 
 // WebStack installs and configures Apache and the PHP versions that the
@@ -66,8 +77,8 @@ type sites struct {
 type WebStack interface {
 	Ensure(ctx context.Context, phpVersions []string) error
 	// Sync makes Apache's virtual hosts and the PHP-FPM pools match the
-	// PHP sites.
-	Sync(ctx context.Context, sites []webstack.Site) error
+	// PHP sites and the database tools, if tools is set.
+	Sync(ctx context.Context, sites []webstack.Site, tools *webstack.Tools) error
 	// StopIdle stops the PHP-FPM masters that have been idle long enough.
 	StopIdle(ctx context.Context, now time.Time, tasks func(unit string) (bool, int, error)) error
 	// LogFile is where a PHP site's access or error log is.
@@ -83,7 +94,7 @@ func newSites() *sites {
 	web := webstack.New(webstack.OS{ID: o.ID, IDLike: o.IDLike, VersionID: o.VersionID, Codename: o.VersionCodename})
 	return &sites{
 		edge: edgeapi.NewClient(edgeapi.DefaultSocket), web: web, users: shadowUsers{root: "/"}, root: "/", fchown: unix.Fchown,
-		systemd: systemdManager{root: "/"}, log: slog.Default(),
+		systemd: systemdManager{root: "/"}, log: slog.Default(), tools: dbtools.New(),
 	}
 }
 
@@ -134,26 +145,85 @@ func maxChildren(memoryBytes uint64) int {
 	return min(max(int(memoryBytes/(64<<20)), 2), 32) //nolint:gosec // bounded above
 }
 
-// syncWeb installs what the node's PHP sites need and makes Apache and the
-// pools match them; with no PHP site left, it removes what they had.
+// syncWeb installs what the node's PHP sites and database tools need and
+// makes Apache and the pools match them; with none left, it removes what
+// they had.
 func (s *sites) syncWeb(ctx context.Context) error {
 	if s.web == nil {
 		return nil
 	}
-	sites := s.phpSites()
-	if len(sites) > 0 {
-		versions := make([]string, 0, len(sites))
-		for _, st := range sites {
-			versions = append(versions, st.PHP)
-			if err := s.ensureSessions(st.Account, st.UID); err != nil {
-				return err
-			}
+	sites, tools := s.phpSites(), s.databaseTools()
+	versions := make([]string, 0, len(sites)+1)
+	for _, st := range sites {
+		versions = append(versions, st.PHP)
+		if err := s.ensureSessions(st.Account, st.UID); err != nil {
+			return err
 		}
+	}
+	if tools != nil {
+		versions = append(versions, tools.PHP)
+	}
+	if len(versions) > 0 {
 		if err := s.web.Ensure(ctx, versions); err != nil {
 			return err
 		}
 	}
-	return s.web.Sync(ctx, sites)
+	if tools != nil && s.tools != nil {
+		if err := s.tools.Ensure(ctx); err != nil {
+			return fmt.Errorf("install the database tools: %w", err)
+		}
+	}
+	return s.web.Sync(ctx, sites, tools)
+}
+
+// databaseTools is the node's database tools, if its desired state has
+// them (ADR-0023, decision 7): on their host, with the default PHP version.
+func (s *sites) databaseTools() *webstack.Tools {
+	if s.objects == nil {
+		return nil
+	}
+	for _, o := range s.objects(database.ToolsKind) {
+		host := o.GetDatabaseTools().GetHost()
+		if o.GetDeleted() || host == "" {
+			continue
+		}
+		if h, err := site.CleanHost(host); err != nil || h != host {
+			continue
+		}
+		return &webstack.Tools{Host: host, PHP: site.DefaultPHPVersion}
+	}
+	return nil
+}
+
+// toolsReconciler reconciles the node's database tools object: Apache serves the
+// tools on their host, and the edge routes it. The site reconciler does
+// the work, as it owns Apache, the pools and the edge's routing table.
+type toolsReconciler struct{ s *sites }
+
+func (t toolsReconciler) Apply(ctx context.Context, obj *agentv1.DesiredObject) Result {
+	host := obj.GetDatabaseTools().GetHost()
+	if h, err := site.CleanHost(host); err != nil || h != host {
+		return failed("InvalidSpec", fmt.Sprintf("%q is not a host name", host))
+	}
+	if err := t.s.syncWeb(ctx); err != nil {
+		return failed("DatabaseTools", "installing or configuring the database tools failed: "+err.Error())
+	}
+	if r := t.s.publish(ctx); r != nil {
+		return *r
+	}
+	return ready()
+}
+
+// Delete takes the tools' route off the edge, then their virtual host and
+// pool off Apache. Their files stay, for the next database.
+func (t toolsReconciler) Delete(ctx context.Context, _ *agentv1.DesiredObject) Result {
+	if r := t.s.publish(ctx); r != nil {
+		return *r
+	}
+	if err := t.s.syncWeb(ctx); err != nil {
+		return failed("DatabaseTools", "removing the database tools from Apache failed: "+err.Error())
+	}
+	return deleted()
 }
 
 // background stops PHP-FPM masters that have been idle for
@@ -285,6 +355,10 @@ func (s *sites) routes() []edgeapi.Route {
 			}
 			out = append(out, r)
 		}
+	}
+	// The database tools, on their own host, served by Apache.
+	if t := s.databaseTools(); t != nil {
+		out = append(out, edgeapi.Route{Host: t.Host, Backend: webstack.ApacheAddr})
 	}
 	// The control plane keeps each host to one site, but while a domain
 	// moves between sites the old and the new object can both name it. The
