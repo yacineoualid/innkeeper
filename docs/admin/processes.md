@@ -2,7 +2,7 @@
 
 A project can run its own programs on its server, besides its sites: a Node.js or Python app, a queue worker, or a job on a schedule ([ADR-0025](../adr/0025-process-apps-workers-and-cron-jobs.md)). They are managed in the panel, on the project's page, under **Apps, workers and scheduled jobs**.
 
-> **In this version, servers run web apps and workers without a runtime.** Runtimes (Node.js, Python and PHP) and scheduled jobs come in the next versions, then sites routing to web apps. Until then, a process with a runtime shows **Degraded** with `RuntimeNotInstalledYet`, and a scheduled job with `ScheduledJobsNotRunYet`.
+> **In this version, servers run web apps and workers, with their runtimes; sites do not route to web apps yet.** That comes in the next version, then scheduled jobs, which show **Degraded** with `ScheduledJobsNotRunYet` until then.
 
 ## Who can do what
 
@@ -26,7 +26,7 @@ A project can have **20** processes. A process's name is 2 to 32 lowercase lette
 
 - **Command**: one line, such as `node server.js`, which the project's shell runs as a login shell, reading `~/.profile` as the terminal does: a command that works in the terminal works here the same way.
 - **Folder**: where it runs, from the project's home, such as `apps/api`; empty for the home.
-- **Runtime**: Node.js (22, 24 or 26, from Node.js's own builds), Python 3.12, PHP (the versions PHP sites have), or none. The runtime puts its programs first in `PATH`. With none, the command runs as it is: a program of your own in the home works too, or a Node.js from `nvm`.
+- **Runtime**: Node.js (22, 24 or 26, from Node.js's own builds), Python 3.12, PHP (the versions PHP sites have), or none. The runtime puts its programs first in `PATH` (see [Runtimes](#runtimes)). With none, the command runs as it is: a program of your own in the home works too, or a Node.js from `nvm`.
 - **Health-check path** (web apps): such as `/healthz`, asked every 30 seconds; empty to check only that the port takes connections.
 - **Memory cap**: optional, at least 64 MiB, within the project's own limit.
 - **Build command**: optional, such as `npm ci && npm run build`, run when you build from the panel.
@@ -43,11 +43,22 @@ Each web app and worker runs as a service of the server's, started again when th
 | **Degraded**, `HealthCheckFailing` | Its health check failed 3 times in a row, so the server restarted it. |
 | **Degraded**, `PortTaken` | Another project's program was listening on the web app's port; the server ended it (see below). |
 | **Failed**, `AccountNotReady` | The project's user is not on the server yet; it starts once it is. |
+| **Failed**, `RuntimeNotInstalled` | Its runtime could not be installed; the reason is shown, and the server tries again after 10 minutes. |
 
 - A web app's **health check** runs every 30 seconds from the server itself: its health-check path must answer with a status below 400 (redirects count), or, without one, its port must take connections. An app that listens on another port than `$PORT`, or on another address than `127.0.0.1`, fails it.
 - A change to a process's settings, or to an environment it gets, **restarts** it with the change.
 - To **stop**, a process gets `SIGTERM`, which reaches its own program, and 30 seconds to finish, then it is killed. A program that ends on `SIGTERM` without handling it stops cleanly too.
 - Its **output**, standard output and errors, goes to the server's journal. The panel shows its last lines when it stops; the whole log comes to the panel in a later version.
+
+## Runtimes
+
+The server installs a runtime the first time a process asks for it, which can take a minute; a runtime that cannot be installed shows the process **Failed** with `RuntimeNotInstalled` and the reason, and is tried again after 10 minutes.
+
+- **Node.js**: the newest release of the line, from [Node.js's own builds](https://nodejs.org/dist/). The server checks each download against the release's list of checksums, and that list's signature against the Node.js releasers' keys, which Innkeeper carries; a release that fails either is not installed. Once a day the server looks for a newer release of each line in use, installs it, and restarts that line's processes. It never goes back to an older release. `node`, `npm`, `npx` and `corepack` come first in `PATH`. The runtime is read-only: install packages in the project (`npm ci`), not globally.
+- **Python 3.12**: the distribution's, with what virtual environments need. `python` and `python3` are 3.12, also on AlmaLinux, whose own `python3` is 3.9. Make a virtual environment in the project, such as `python3 -m venv .venv`, and use its programs: `.venv/bin/pip install -r requirements.txt`, then a command such as `.venv/bin/gunicorn app:app`.
+- **PHP**: the command-line program of the version, with the extensions PHP sites have, as `php`. Laravel's queue worker is `php artisan queue:work`.
+
+The runtimes are also in the terminal, under `/opt/innkeeper/runtimes`, though not in its `PATH`.
 
 ## Ports
 
@@ -80,6 +91,7 @@ Apps that read a `.env` file of their own, such as Laravel, can keep doing so: e
 ## For administrators
 
 - Each process is a systemd service, `innkeeper-proc-<project>-<name>.service`, in the project's slice: `systemctl status` and `journalctl -u` work on it as root.
+- Runtimes are in `/opt/innkeeper/runtimes`: `node-<line>` is a link to the release in use, `python-3.12` and `php-<version>` are folders of links to the distribution's programs. The keys that sign Node.js's releases are in the agent; when Node.js's releasers change, a new version of Innkeeper brings theirs.
 - What a process runs, its command, folder and environment with its secrets, is in `/etc/innkeeper/processes/<project>/<name>.json`, which only root reads. systemd opens it as root and gives it to the process's sandbox on its standard input, so none of it is in the unit file or on a command line.
 - The rule on the ports is the nftables table `inet innkeeper-apps`, which `innkeeper-apps-firewall.service` loads; the agent loads it again if it goes, such as when nftables's own service is restarted.
 
