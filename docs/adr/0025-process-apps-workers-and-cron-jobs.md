@@ -23,7 +23,7 @@ What exists:
 - **The edge** keeps a routing table of hosts, each with one action: files of a document root, a redirect, or a backend address (ADR-0020). PHP sites use the backend `127.0.0.1:8008`, Apache, which an nftables rule lets only root and the edge reach (`meta skuid`, ADR-0021).
 - **Agent requests** read a server's logs for the panel (ADR-0022); **sealed secrets** use the control plane's key-encryption key, as setup's secrets do (ADR-0014).
 - **Runtimes on the servers**: Ubuntu 24.04 ships Node.js 18.19 (out of support since April 2025) and Python 3.12; AlmaLinux 9 offers Node.js 18 to 22 as module streams, and Python 3.9, with 3.11 and 3.12 alongside. Node.js's supported LTS lines are 22, 24 and 26. PHP's CLI comes with slice 3's versions.
-- **systemd** is 255 on Ubuntu 24.04 and 252 on AlmaLinux 9: both have `SocketBindAllow=`/`SocketBindDeny=` (from 249); only 255 has `RestartSteps=` (from 254).
+- **systemd** is 255 on Ubuntu 24.04 and 252 on AlmaLinux 9: both know `SocketBindAllow=`/`SocketBindDeny=` (from 249), but neither is built with the BPF framework they need (second lab, below); only 255 has `RestartSteps=` (from 254).
 
 ## Decision
 
@@ -35,15 +35,15 @@ What exists:
 2. **Each process is a systemd service of the agent's, run as the account in its cage** (Q4).
    - `innkeeper-proc-<account>-<name>.service`: `User=` and `Group=` the account, `Slice=user-<uid>.slice`, so the account's limits cover it, `MemoryMax=` if set, and `ExecStart=` running `ik-cage` with bash and the command. The process sees what the terminal sees, so a command that works in the terminal works as a process.
    - Around the cage, the same hardening as PHP-FPM's units where bubblewrap allows it; on AlmaLinux, `unconfined_service_t`, as for the other account units.
-   - The environment comes from a file only root reads, `/etc/innkeeper/processes/<account>/<name>.env`, which systemd reads before it drops privileges.
-   - Web apps and workers restart when they exit (`Restart=always`), after 5 seconds; after 5 starts within 5 minutes, systemd stops trying, and the process shows **Failed** with its last lines of output.
+   - What the process runs, its command, folder and environment, comes from a file only root reads, `/etc/innkeeper/processes/<account>/<name>.json`, which systemd opens before it drops privileges and gives `ik-cage` on its standard input. So the unit holds nothing people wrote, and nothing of it is on a command line (amended; see below).
+   - Web apps and workers restart when they exit (`Restart=always`), after 5 seconds; after 5 starts within 5 minutes, systemd stops trying, and the process shows **Failed** with its last lines of output. The agent starts it again 5 minutes later, as the cause may have passed, such as a database that was down.
    - A scheduled job is a service started by a timer of the same name; `RuntimeMaxSec=` ends a run at its time limit.
    - Removing a process stops and removes its units and its file.
 3. **The edge reaches a web app on a loopback port that Innkeeper gives it** (Q1).
    - The control plane gives each web app a port from 20000 to 29999, unique on its server, and the process gets `PORT` and `HOST=127.0.0.1`.
    - **Connecting:** an nftables rule lets only root, the edge and the port's own account connect to it, on any of the server's own addresses, and drops the range from outside (lab).
-   - **Binding:** on each account's slice, `SocketBindAllow=` lists the account's own ports and `SocketBindDeny=` the rest of the range, so one account cannot take another's port while its app is down. The lab could not try this without systemd: the server checks confirm it on both systems before the agent relies on it.
-   - **And the edge checks the listener:** before it forwards a request, the edge reads which user owns the port's listening socket (`/proc/net/tcp`, which it may read as itself), and answers 502 if it is not the app's account. The lab showed that the nftables rule alone lets the edge reach another account's process on a free port.
+   - **Binding** (amended; see below): every 30 seconds, the agent reads who listens on each web app's port, ends another account's process it finds there, and restarts the app, which shows `PortTaken` until its next check passes. systemd's `SocketBindDeny=` would stop such a bind, but it does nothing on either supported system.
+   - **And the edge checks the listener:** the edge reads which user owns the other end of each connection it opens to an app (`/proc/net/tcp`, which it may read as itself), and answers 502 if it is not the app's account. Checking after connecting, rather than before, leaves no moment in which another process could take the port (amended). The lab showed that the nftables rule alone lets the edge reach another account's process on a free port.
 4. **Sites route to web apps** (Q6).
    - A new site kind, **App**, sends its domains to one of the project's web apps; it keeps everything sites have: `www.` aliases, previews, certificates, DNS checks.
    - Any site may also send **path prefixes** to the project's web apps, such as `/api` to a Node.js app behind a PHP site. The prefix is kept in the request, and the longest prefix wins.
@@ -107,12 +107,23 @@ In Claude's container (Ubuntu 24.04, nftables 1.0.9, Node.js 22, systemd-analyze
 | Cron's `*/15 * * * *`, `30 2 * * 1-5`, `0 0 1 * *`, `0 3 * * 0`, `5 4 * * *` as timer lines, through `systemd-analyze calendar` | Each gave cron's next runs |
 | Cron's `0 0 13 * 5` (the 13th or a Friday) | One timer line would mean Friday the 13th; two lines, `*-*-13` and `Fri *-*-*`, gave cron's runs |
 
-Not tried here, for the server checks: `SocketBindAllow=`/`SocketBindDeny=` on a slice, and whether a service's own rules can widen its slice's (the BPF programs of a cgroup and its parents all apply); bubblewrap inside a hardened system service under Ubuntu's AppArmor and AlmaLinux's SELinux; `gpgv` on Node.js's signed sums on both systems.
+Not tried here, for the server checks: bubblewrap inside a hardened system service under Ubuntu's AppArmor and AlmaLinux's SELinux; `gpgv` on Node.js's signed sums on both systems.
+
+A second lab, building the agent's part (slice 6's second pull request), in the same container:
+
+| What was tried | Result |
+|---|---|
+| The feature list of Ubuntu 24.04's systemd 255 (`systemctl --version`), and of AlmaLinux 9's 252, read from its package (`systemd-252-79.el9_9.1`) | Both are built `-BPF_FRAMEWORK`. `SocketBindAllow=` and `SocketBindDeny=` need it, so on both systems they would be ignored: decision 3's guard on binding cannot come from systemd |
+| The cage under mounts like systemd's hardening, one at a time | `/proc/sys` read-only (`ProtectKernelTunables=`) or `/proc/kmsg` covered (`ProtectKernelLogs=`): bubblewrap cannot mount the cage's `/proc` ("Operation not permitted"), as the kernel refuses a new `/proc` where parts of the old one are covered. A `/proc` with `hidepid=invisible` (`ProtectProc=`), a read-only `/sys/fs/cgroup` (`ProtectControlGroups=`), read-only `/usr` and `/etc` with a covered `/usr/lib/modules`, a tmpfs `/home` with the home bound back, and no new privileges: the cage works |
+| A credential (`LoadCredential=`) for the environment | Not used: systemd caps a credential at 1 MiB, and two environments of 100 values of 32 KiB are larger. `StandardInput=file:` has no such cap |
+| bubblewrap reading its options from a file descriptor (`--args`) | Options and `--setenv` values, multi-line ones included, come through; the command must stay on the command line. A secret then appears in no `/proc/<pid>/cmdline` |
+| Stopping a caged app with a `SIGTERM` handler, the signal sent to every process of the tree, as systemd's default does | The app was killed before its handler ran: bubblewrap's outer process died of the signal, and `--die-with-parent` ended the cage. Sent to `ik-cage` alone, which passes it to the command's process group in the cage, the handler ran and `ik-cage` returned the app's status (0, or 143 for an app without a handler) |
+| The connect rule loaded as the agent writes it, an app as account 100000 in the cage, then a squatter as account 100001 on the freed port | Root, the edge and the owner reached the app on `127.0.0.1` and the server's address; 100001 was refused. The agent read the squatter's UID from `/proc/net/tcp`, found its process by the socket's inode, killed it, and the port was free |
 
 ## Consequences
 
-- **The agent manages more units**: a service per process, a timer per job, a one-off service per build, an nftables set and a bind rule per account's slice. A process is gone when its project is.
-- **The edge does more than route**: it checks a port's listener before forwarding, and matches path prefixes. Both are in its hot path; the listener check can be cached for a few seconds per port.
+- **The agent manages more units**: a service per process, a timer per job, a one-off service per build, and an nftables set; it checks who listens on the apps' ports, and ends another account's process there. A process is gone when its project is.
+- **The edge does more than route**: it checks the listener of each connection it opens to an app, and matches path prefixes. Both are in its hot path; the check costs a read of the kernel's socket table per new connection, not per request, as connections are reused.
 - **Secrets travel differently** from other settings: sealed in the stored desired state, unsealed on the way to the server. ADR-0013's desired state gains that step.
 - **Node.js updates restart processes**, briefly, without a release of Innkeeper; the Node.js release keys pinned in the agent change with Node.js's release team, and need an Innkeeper release then.
 - **journald holds processes' output**: its size limit is the server's, and people read it in the panel, not over SSH, as their user manager is masked.
@@ -121,7 +132,15 @@ Not tried here, for the server checks: `SocketBindAllow=`/`SocketBindDeny=` on a
   - all of an account's processes share its limits and its sandbox; one process can read another's files, as the same user;
   - outgoing network is open, as for PHP; ADR-0005's network limits are still to come;
   - secrets are plain in each process's environment, which the account's own processes can read;
-  - between the edge's listener check and its connection, a squatter would need the app's port to come free at that instant, and `SocketBindDeny=` to have failed.
+  - another account can listen on an app's free port, such as while the app restarts, for up to the agent's 30 seconds between checks; the edge does not forward to it, so it can keep the app from starting again only that long.
+
+## Amendment (2026-12-20, for the owner to confirm)
+
+The second lab, above, changed three things while the agent's part was built:
+
+1. **The guard on binding.** `SocketBindDeny=` does nothing on Ubuntu 24.04 or AlmaLinux 9: their systemd has no BPF framework. Instead the agent ends another account's process that listens on a web app's port, within 30 seconds, and restarts the app; and the edge checks the listener after connecting, which has no race. Recommended. The other way is a small BPF program of the agent's own, attached to the accounts' cgroups, which would refuse the bind itself; it needs testing on both kernels and its own loader, so it is left for after the external audit.
+2. **The file the process's settings come from** holds the command and folder as well as the environment, as JSON, and reaches `ik-cage` on its standard input. A line break in a command could otherwise start a directive in the unit file, and `ik-cage` passes everything to bubblewrap through a file, as a command line can be read by other users.
+3. **Failed processes are tried again** 5 minutes after systemd stops trying.
 
 ## Alternatives considered
 
