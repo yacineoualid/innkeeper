@@ -35,14 +35,14 @@ What exists:
 2. **Each process is a systemd service of the agent's, run as the account in its cage** (Q4).
    - `innkeeper-proc-<account>-<name>.service`: `User=` and `Group=` the account, `Slice=user-<uid>.slice`, so the account's limits cover it, `MemoryMax=` if set, and `ExecStart=` running `ik-cage` with bash and the command. The process sees what the terminal sees, so a command that works in the terminal works as a process.
    - Around the cage, the same hardening as PHP-FPM's units where bubblewrap allows it; on AlmaLinux, `unconfined_service_t`, as for the other account units.
-   - What the process runs, its command, folder and environment, comes from a file only root reads, `/etc/innkeeper/processes/<account>/<name>.json`, which systemd opens before it drops privileges and gives `ik-cage` on its standard input. So the unit holds nothing people wrote, and nothing of it is on a command line (amended; see below).
+   - What the process runs, its command, folder and environment, comes from a file only root reads, `/etc/innkeeper/processes/<account>/<name>.json`, which systemd opens before it drops privileges and gives `ik-cage` on its standard input. So the unit holds nothing people wrote, and nothing of it is on a command line (amended, see below).
    - Web apps and workers restart when they exit (`Restart=always`), after 5 seconds; after 5 starts within 5 minutes, systemd stops trying, and the process shows **Failed** with its last lines of output. The agent starts it again 5 minutes later, as the cause may have passed, such as a database that was down.
    - A scheduled job is a service started by a timer of the same name; `RuntimeMaxSec=` ends a run at its time limit.
    - Removing a process stops and removes its units and its file.
 3. **The edge reaches a web app on a loopback port that Innkeeper gives it** (Q1).
    - The control plane gives each web app a port from 20000 to 29999, unique on its server, and the process gets `PORT` and `HOST=127.0.0.1`.
    - **Connecting:** an nftables rule lets only root, the edge and the port's own account connect to it, on any of the server's own addresses, and drops the range from outside (lab).
-   - **Binding** (amended; see below): every 30 seconds, the agent reads who listens on each web app's port, ends another account's process it finds there, and restarts the app, which shows `PortTaken` until its next check passes. systemd's `SocketBindDeny=` would stop such a bind, but it does nothing on either supported system.
+   - **Binding** (amended, see below): every 30 seconds, the agent reads who listens on each web app's port, ends another account's process it finds there, and restarts the app, which shows `PortTaken` until its next check passes. systemd's `SocketBindDeny=` would stop such a bind, but it does nothing on either supported system.
    - **And the edge checks the listener:** the edge reads which user owns the other end of each connection it opens to an app (`/proc/net/tcp`, which it may read as itself), and answers 502 if it is not the app's account. Checking after connecting, rather than before, leaves no moment in which another process could take the port (amended). The lab showed that the nftables rule alone lets the edge reach another account's process on a free port.
 4. **Sites route to web apps** (Q6).
    - A new site kind, **App**, sends its domains to one of the project's web apps; it keeps everything sites have: `www.` aliases, previews, certificates, DNS checks.
@@ -83,7 +83,7 @@ What exists:
 
 ## Questions for the owner
 
-The owner took all six recommendations on 2026-12-20.
+The owner took all six recommendations on 2026-12-20, and accepted the amendment below the same day.
 
 | | Question | Recommended and decided |
 |---|---|---|
@@ -134,7 +134,7 @@ A second lab, building the agent's part (slice 6's second pull request), in the 
   - secrets are plain in each process's environment, which the account's own processes can read;
   - another account can listen on an app's free port, such as while the app restarts, for up to the agent's 30 seconds between checks; the edge does not forward to it, so it can keep the app from starting again only that long.
 
-## Amendment (2026-12-20, for the owner to confirm)
+## Amendment (2026-12-20, accepted by the owner)
 
 The second lab, above, changed three things while the agent's part was built:
 
