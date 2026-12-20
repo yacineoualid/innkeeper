@@ -46,10 +46,11 @@ func TestLoginShell(t *testing.T) {
 }
 
 // TestLaunch runs the launcher with a stand-in for bubblewrap that prints
-// its arguments and the first file it was given, then exits with 7.
+// its arguments, the first file it was given and its options, then exits
+// with 7.
 func TestLaunch(t *testing.T) {
 	fake := filepath.Join(t.TempDir(), "bwrap")
-	script := "#!/bin/sh\necho \"$@\"\ncat <&3\nexit 7\n"
+	script := "#!/bin/sh\necho \"$@\"\ncat <&3\ntr '\\000' ' ' <&6\nexit 7\n"
 	if err := os.WriteFile(fake, []byte(script), 0o755); err != nil { //nolint:gosec // a test program
 		t.Fatal(err)
 	}
@@ -75,8 +76,13 @@ func TestLaunch(t *testing.T) {
 		t.Fatal(err)
 	}
 	lines := strings.SplitN(out.String(), "\n", 2)
-	if !strings.Contains(lines[0], "--unshare-user") || !strings.HasSuffix(lines[0], "-- /bin/true") {
+	// The options come through a file: only the command is on the command
+	// line, which other users may read.
+	if lines[0] != "--args 6 -- /bin/true" {
 		t.Errorf("bubblewrap's arguments: %q", lines[0])
+	}
+	if !strings.Contains(out.String(), "--unshare-user") || !strings.Contains(out.String(), "--clearenv") {
+		t.Errorf("bubblewrap's options: %q", out.String())
 	}
 	if len(lines) < 2 || !strings.Contains(lines[1], me.Username+":x:"+me.Uid+":") {
 		t.Errorf("the cage's /etc/passwd does not list %s: %q", me.Username, out.String())

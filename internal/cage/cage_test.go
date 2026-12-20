@@ -54,6 +54,12 @@ func TestBuild(t *testing.T) {
 	if got := a[len(a)-2:]; !slices.Equal(got, []string{"--", "/usr/lib/openssh/sftp-server"}) {
 		t.Errorf("the command is %q", got)
 	}
+	if !slices.Equal(p.Command, []string{"/usr/lib/openssh/sftp-server"}) || len(p.Options()) != len(a)-2 {
+		t.Errorf("command %q, options end %q", p.Command, p.Options()[len(p.Options())-2:])
+	}
+	if !slices.ContainsFunc(pairs(a, "--chdir", 1), func(p []string) bool { return p[0] == "/home/jdoe" }) {
+		t.Errorf("starts in %q", pairs(a, "--chdir", 1))
+	}
 	if !slices.ContainsFunc(pairs(a, "--symlink", 2), func(p []string) bool { return p[0] == "usr/bin" && p[1] == "/bin" }) {
 		t.Errorf("/bin is not a link to usr/bin: %q", pairs(a, "--symlink", 2))
 	}
@@ -113,6 +119,9 @@ func TestBuild(t *testing.T) {
 	}
 	if _, ok := env["BAD=NAME"]; ok {
 		t.Errorf("an invalid name was passed: %v", env)
+	}
+	if env["PATH"] != DefaultPath {
+		t.Errorf("PATH = %q", env["PATH"])
 	}
 
 	// The files: passwd, group and the filter, in that order.
@@ -338,4 +347,52 @@ func filterChild(dir string) {
 	}
 	report("file", err)
 	os.Exit(0)
+}
+
+// TestBuildFolder checks the folder a command starts in, and a PATH of the
+// caller's.
+func TestBuildFolder(t *testing.T) {
+	p, err := Build(jdoe, []string{"node", "server.js"}, Options{
+		Dir: "/home/jdoe/apps/api", Env: map[string]string{"PATH": "/opt/node/bin:/usr/bin", "HOME": "/elsewhere"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	env := map[string]string{}
+	for _, p := range pairs(p.Args, "--setenv", 2) {
+		env[p[0]] = p[1]
+	}
+	if env["PATH"] != "/opt/node/bin:/usr/bin" || env["HOME"] != "/home/jdoe" {
+		t.Errorf("environment = %v", env)
+	}
+	if got := pairs(p.Args, "--chdir", 1); len(got) != 1 || got[0][0] != "/home/jdoe/apps/api" {
+		t.Errorf("starts in %q", got)
+	}
+	for _, dir := range []string{"/home/other", "/home/jdoe2", "/home/jdoe/../other", "apps", "/home/jdoe/"} {
+		if _, err := Build(jdoe, nil, Options{Dir: dir}); err == nil {
+			t.Errorf("Build with folder %q passed", dir)
+		}
+	}
+}
+
+func TestService(t *testing.T) {
+	s := Service{Command: "npm start", Folder: "/home/jdoe/app", Env: map[string]string{"B": "2", "A": "line\nnext\x01"}}
+	b := s.Marshal()
+	if string(b) != string(s.Marshal()) {
+		t.Error("Marshal is not stable")
+	}
+	got, err := ReadService(strings.NewReader(string(b)))
+	if err != nil || got.Command != s.Command || got.Folder != s.Folder || got.Env["A"] != s.Env["A"] || len(got.Env) != 2 {
+		t.Errorf("ReadService = %+v, %v", got, err)
+	}
+	for name, in := range map[string]string{
+		"no command":    `{"command":" ","folder":"/home/jdoe"}`,
+		"unknown field": `{"command":"x","folder":"/home/jdoe","user":"root"}`,
+		"not JSON":      `command=x`,
+		"too large":     `{"command":"` + strings.Repeat("x", maxService) + `"}`,
+	} {
+		if _, err := ReadService(strings.NewReader(in)); err == nil {
+			t.Errorf("%s: read", name)
+		}
+	}
 }

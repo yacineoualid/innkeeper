@@ -5,12 +5,16 @@
 // in /usr/libexec/innkeeper, where its AppArmor profile on Ubuntu applies:
 //
 //	ik-cage [-interactive] [-- COMMAND [ARG...]]
+//	ik-cage -service        a project's process, as its systemd service
+//	                        runs it (ADR-0025): what it runs comes on
+//	                        standard input, from a file only root reads
 //	-ik-cage                a login, as login programs start a shell
 //	ik-cage -c COMMAND      a command, as sshd and su run one; sshd's
 //	                        forced command hands over SSH_ORIGINAL_COMMAND
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -29,20 +33,37 @@ func main() {
 	} else {
 		flags := flag.NewFlagSet("ik-cage", flag.ExitOnError)
 		interactive := flags.Bool("interactive", false, "keep the terminal session, for a login shell")
+		service := flags.Bool("service", false, "run a project's process as its systemd service: what it runs comes on standard input")
 		flags.Usage = func() {
 			fmt.Fprintln(flags.Output(), "Usage: ik-cage [-interactive] [-- COMMAND [ARG...]]")
+			fmt.Fprintln(flags.Output(), "       ik-cage -service < SERVICE")
 			fmt.Fprintln(flags.Output(), "Runs COMMAND, or the account's shell, in the account's cage.")
 			flags.PrintDefaults()
 		}
 		_ = flags.Parse(os.Args[1:])
 		cmd, o.Interactive = flags.Args(), *interactive
+		if *service {
+			if len(cmd) > 0 || o.Interactive {
+				fail(errors.New("-service takes no command and no other option"))
+			}
+			s, err := cage.ReadService(os.Stdin)
+			if err != nil {
+				fail(err)
+			}
+			// The command reads nothing: its input was the service.
+			o.Service, o.Stdin = &s, nil
+		}
 	}
 	code, err := cage.Launch(cmd, o)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "ik-cage: %v\n", err)
-		os.Exit(1)
+		fail(err)
 	}
 	os.Exit(code)
+}
+
+func fail(err error) {
+	fmt.Fprintf(os.Stderr, "ik-cage: %v\n", err)
+	os.Exit(1)
 }
 
 // isTerminal reports whether f is a terminal.
