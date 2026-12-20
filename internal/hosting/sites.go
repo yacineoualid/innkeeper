@@ -25,6 +25,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
+	"github.com/yacineoualid/innkeeper/internal/hosting/process"
 	"github.com/yacineoualid/innkeeper/internal/hosting/site"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
@@ -79,6 +80,16 @@ func (h siteHandler) list(ctx context.Context, q *db.Queries, account *uuid.UUID
 	for _, d := range domains {
 		bySite[d.SiteID] = append(bySite[d.SiteID], d)
 	}
+	routes, err := q.ListSitePathRoutes(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	routesBySite := map[uuid.UUID][]*hostingv1.PathRoute{}
+	for _, r := range routes {
+		routesBySite[r.SiteID] = append(routesBySite[r.SiteID], &hostingv1.PathRoute{
+			Prefix: r.Prefix, ProcessId: r.ProcessID.String(), ProcessName: r.ProcessName,
+		})
+	}
 	ipv4, ipv6, err := setup.PublicAddresses(ctx, q)
 	if err != nil {
 		return nil, err
@@ -98,6 +109,7 @@ func (h siteHandler) list(ctx context.Context, q *db.Queries, account *uuid.UUID
 	out := make([]*hostingv1.Site, len(rows))
 	for i, r := range rows {
 		out[i] = siteMessage(r, bySite[r.ID], ipv4, ipv6)
+		out[i].PathRoutes = routesBySite[r.ID]
 		out[i].PreviewDomain = site.PreviewDomain(r.Name, r.AccountName, ipv4)
 		if o, ok := objects[r.ID]; ok {
 			out[i].State, out[i].Reason, out[i].Message = siteState(r.Generation, o)
@@ -128,6 +140,9 @@ func siteMessage(r db.ListSitesRow, domains []db.SiteDomain, ipv4, ipv6 string) 
 			MaxExecutionSeconds: uint32(r.PhpMaxExecutionSeconds), //nolint:gosec // 1 to 3600
 			DisplayErrors:       r.PhpDisplayErrors,
 		},
+	}
+	if r.AppProcessID != nil && r.AppName != nil {
+		m.AppProcessId, m.AppName = r.AppProcessID.String(), *r.AppName
 	}
 	for _, d := range domains {
 		dm := &hostingv1.Domain{Name: d.Name, Primary: d.IsPrimary}
@@ -187,6 +202,9 @@ func (h siteHandler) CreateSite(ctx context.Context, req *hostingv1.CreateSiteRe
 			return nil, err
 		}
 	}
+	if kind == site.KindApp && req.GetAppProcessId() == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "choose the web app that serves the site")
+	}
 	ip := auth.PeerAddr(ctx)
 	now := s.cfg.Now()
 	var created db.Site
@@ -198,8 +216,18 @@ func (h siteHandler) CreateSite(ctx context.Context, req *hostingv1.CreateSiteRe
 		if err != nil {
 			return err
 		}
+		var app *uuid.UUID
+		appName := ""
+		if kind == site.KindApp {
+			pr, err := webApp(ctx, q, accountID, req.GetAppProcessId())
+			if err != nil {
+				return err
+			}
+			app, appName = &pr.ID, pr.Name
+		}
 		created, err = q.InsertSite(ctx, db.InsertSiteParams{
-			AccountID: accountID, Name: name, Kind: kind, PhpVersion: phpVersion, CreatedBy: &p.UserID, Now: now,
+			AccountID: accountID, Name: name, Kind: kind, PhpVersion: phpVersion, AppProcessID: app,
+			CreatedBy: &p.UserID, Now: now,
 		})
 		if store.IsUniqueViolation(err) {
 			return connect.NewError(connect.CodeAlreadyExists, "the project already has a site named "+name)
@@ -214,7 +242,7 @@ func (h siteHandler) CreateSite(ctx context.Context, req *hostingv1.CreateSiteRe
 			Action: audit.ActionSiteCreated, ActorUserID: &p.UserID, ActorIP: &ip,
 			TargetType: "site", TargetID: created.ID.String(),
 			Details: map[string]string{
-				"name": name, "project": a.Name, "domains": domainNames(domains), "kind": kind, "php": phpVersion,
+				"name": name, "project": a.Name, "domains": domainNames(domains), "kind": kind, "php": phpVersion, "app": appName,
 			},
 		})
 		if err != nil {
@@ -381,6 +409,9 @@ func (h siteHandler) RemoveSite(ctx context.Context, req *hostingv1.RemoveSiteRe
 		if err := q.DeleteSiteDomains(ctx, id); err != nil {
 			return err
 		}
+		if err := q.DeleteSitePathRoutes(ctx, id); err != nil {
+			return err
+		}
 		_, err = audit.Append(ctx, q, now, audit.Event{
 			Action: audit.ActionSiteRemoved, ActorUserID: &p.UserID, ActorIP: &ip,
 			TargetType: "site", TargetID: id.String(), Details: map[string]string{"name": st.Name},
@@ -398,8 +429,11 @@ func (h siteHandler) RemoveSite(ctx context.Context, req *hostingv1.RemoveSiteRe
 
 // kindMessage is the API's name for a kind from the database.
 func kindMessage(kind string) hostingv1.SiteKind {
-	if kind == site.KindPHP {
+	switch kind {
+	case site.KindPHP:
 		return hostingv1.SiteKind_SITE_KIND_PHP
+	case site.KindApp:
+		return hostingv1.SiteKind_SITE_KIND_APP
 	}
 	return hostingv1.SiteKind_SITE_KIND_STATIC
 }
@@ -412,8 +446,32 @@ func kindOf(k hostingv1.SiteKind) (string, error) {
 		return site.KindStatic, nil
 	case hostingv1.SiteKind_SITE_KIND_PHP:
 		return site.KindPHP, nil
+	case hostingv1.SiteKind_SITE_KIND_APP:
+		return site.KindApp, nil
 	}
-	return "", connect.NewError(connect.CodeInvalidArgument, "choose static or PHP")
+	return "", connect.NewError(connect.CodeInvalidArgument, "choose static files, PHP or an app")
+}
+
+// webApp returns the web app that a site of the project may send requests
+// to: a process of the same project, not removed, of kind web (ADR-0025,
+// decision 4). Another project's process reads as none.
+func webApp(ctx context.Context, q *db.Queries, accountID uuid.UUID, idText string) (db.GetProcessRow, error) {
+	id, err := uuid.Parse(idText)
+	if err != nil {
+		return db.GetProcessRow{}, connect.NewError(connect.CodeInvalidArgument, "the web app's ID is not valid")
+	}
+	pr, err := q.GetProcess(ctx, id)
+	if store.IsNotFound(err) || (err == nil && (pr.AccountID != accountID || pr.RemovedAt != nil)) {
+		return db.GetProcessRow{}, connect.NewError(connect.CodeNotFound, "the project has no web app with this ID")
+	}
+	if err != nil {
+		return db.GetProcessRow{}, err
+	}
+	if pr.Kind != process.KindWeb {
+		return db.GetProcessRow{}, connect.NewError(connect.CodeInvalidArgument,
+			pr.Name+" is not a web app: only a web app, which listens on a port, can answer a site's requests")
+	}
+	return pr, nil
 }
 
 // checkPHPVersion returns the version a PHP site gets: the one asked for,
@@ -452,6 +510,22 @@ func (h siteHandler) UpdateSite(ctx context.Context, req *hostingv1.UpdateSiteRe
 			return err
 		}
 		version := st.PhpVersion
+		var app *uuid.UUID
+		appName := ""
+		if kind == site.KindApp {
+			wanted := req.GetAppProcessId()
+			if wanted == "" && st.AppProcessID != nil {
+				wanted = st.AppProcessID.String()
+			}
+			if wanted == "" {
+				return connect.NewError(connect.CodeInvalidArgument, "choose the web app that serves the site")
+			}
+			pr, err := webApp(ctx, q, st.AccountID, wanted)
+			if err != nil {
+				return err
+			}
+			app, appName = &pr.ID, pr.Name
+		}
 		settings := site.PHPSettings{
 			MemoryLimitMiB: int(st.PhpMemoryLimitMib), UploadMaxMiB: int(st.PhpUploadMaxMib),
 			MaxExecutionSeconds: int(st.PhpMaxExecutionSeconds), DisplayErrors: st.PhpDisplayErrors,
@@ -471,7 +545,7 @@ func (h siteHandler) UpdateSite(ctx context.Context, req *hostingv1.UpdateSiteRe
 			}
 		}
 		updated, err = q.UpdateSiteStack(ctx, db.UpdateSiteStackParams{
-			ID: id, Kind: kind, PhpVersion: version,
+			ID: id, Kind: kind, PhpVersion: version, AppProcessID: app,
 			PhpMemoryLimitMib: int32(settings.MemoryLimitMiB), PhpUploadMaxMib: int32(settings.UploadMaxMiB), //nolint:gosec // checked above
 			PhpMaxExecutionSeconds: int32(settings.MaxExecutionSeconds), PhpDisplayErrors: settings.DisplayErrors, //nolint:gosec // checked above
 			Now: now,
@@ -480,6 +554,9 @@ func (h siteHandler) UpdateSite(ctx context.Context, req *hostingv1.UpdateSiteRe
 			return err
 		}
 		details := map[string]string{"name": st.Name, "kind": kind}
+		if kind == site.KindApp {
+			details["app"] = appName
+		}
 		if kind == site.KindPHP {
 			details["php"] = version
 			details["settings"] = fmt.Sprintf("memory %d MiB, upload %d MiB, %d s, errors shown %t",
@@ -653,6 +730,18 @@ func (s *Service) syncSite(ctx context.Context, e jobs.Event) error {
 				Account: st.AccountName, Uid: uint32(st.Uid), Name: st.Name, Kind: st.Kind, //nolint:gosec // UIDs are in the account range
 				DocumentRoot: site.DocumentRoot(st.AccountName, st.Name),
 			}
+			if st.Kind == site.KindApp && st.AppPort.Valid {
+				spec.AppPort = uint32(st.AppPort.Int32) //nolint:gosec // 20000 to 29999, checked by the database
+			}
+			routes, err := q.ListSitePathRoutes(ctx, []uuid.UUID{st.ID})
+			if err != nil {
+				return err
+			}
+			for _, r := range routes {
+				if r.Port.Valid {
+					spec.PathRoutes = append(spec.PathRoutes, &agentv1.SitePathRoute{Prefix: r.Prefix, Port: uint32(r.Port.Int32)}) //nolint:gosec // as above
+				}
+			}
 			if st.Kind == site.KindPHP {
 				spec.Php = &agentv1.PhpSpec{
 					Version:             st.PhpVersion,
@@ -794,4 +883,123 @@ func (h siteHandler) checkDomain(ctx context.Context, name string, want map[neti
 		}
 	}
 	return c
+}
+
+func (h siteHandler) AddPathRoute(ctx context.Context, req *hostingv1.AddPathRouteRequest) (*hostingv1.AddPathRouteResponse, error) {
+	s := h.s
+	p, ok := auth.PrincipalFrom(ctx)
+	if !ok {
+		return nil, connect.NewError(connect.CodeUnauthenticated, "sign in to continue")
+	}
+	id, err := uuid.Parse(req.GetSiteId())
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "the site ID is not valid")
+	}
+	prefix := strings.TrimSpace(req.GetPrefix())
+	if err := site.CheckPathPrefix(prefix); err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error())
+	}
+	ip := auth.PeerAddr(ctx)
+	now := s.cfg.Now()
+	var account uuid.UUID
+	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+		st, err := q.LockSite(ctx, id)
+		if store.IsNotFound(err) {
+			return errNoSite
+		}
+		if err != nil {
+			return err
+		}
+		account = st.AccountID
+		pr, err := webApp(ctx, q, st.AccountID, req.GetProcessId())
+		if err != nil {
+			return err
+		}
+		if n, err := q.CountSitePathRoutes(ctx, id); err != nil {
+			return err
+		} else if n >= site.MaxPathRoutes {
+			return connect.NewError(connect.CodeResourceExhausted,
+				fmt.Sprintf("a site can have %d path routes: remove one first", site.MaxPathRoutes))
+		}
+		err = q.InsertSitePathRoute(ctx, db.InsertSitePathRouteParams{SiteID: id, Prefix: prefix, ProcessID: pr.ID, Now: now})
+		if store.IsUniqueViolation(err) {
+			return connect.NewError(connect.CodeAlreadyExists, "the site sends "+prefix+" to an app already: remove that route first")
+		}
+		if err != nil {
+			return err
+		}
+		if err := q.TouchSite(ctx, db.TouchSiteParams{ID: id, Now: now}); err != nil {
+			return err
+		}
+		_, err = audit.Append(ctx, q, now, audit.Event{
+			Action: audit.ActionPathRouteAdded, ActorUserID: &p.UserID, ActorIP: &ip,
+			TargetType: "site", TargetID: id.String(),
+			Details: map[string]string{"site": st.Name, "prefix": prefix, "app": pr.Name},
+		})
+		if err != nil {
+			return err
+		}
+		return s.events.Publish(ctx, tx, jobs.Event{Type: EventSiteChanged, Subject: id.String()})
+	})
+	if err != nil {
+		return nil, s.fail(ctx, "add a path route", err)
+	}
+	m, err := h.one(ctx, account, id)
+	if err != nil {
+		return nil, err
+	}
+	return &hostingv1.AddPathRouteResponse{Site: m}, nil
+}
+
+func (h siteHandler) RemovePathRoute(ctx context.Context, req *hostingv1.RemovePathRouteRequest) (*hostingv1.RemovePathRouteResponse, error) {
+	s := h.s
+	p, ok := auth.PrincipalFrom(ctx)
+	if !ok {
+		return nil, connect.NewError(connect.CodeUnauthenticated, "sign in to continue")
+	}
+	id, err := uuid.Parse(req.GetSiteId())
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "the site ID is not valid")
+	}
+	prefix := strings.TrimSpace(req.GetPrefix())
+	ip := auth.PeerAddr(ctx)
+	now := s.cfg.Now()
+	var account uuid.UUID
+	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+		st, err := q.LockSite(ctx, id)
+		if store.IsNotFound(err) {
+			return errNoSite
+		}
+		if err != nil {
+			return err
+		}
+		account = st.AccountID
+		n, err := q.DeleteSitePathRoute(ctx, db.DeleteSitePathRouteParams{SiteID: id, Prefix: prefix})
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			return connect.NewError(connect.CodeNotFound, "the site has no path route "+prefix)
+		}
+		if err := q.TouchSite(ctx, db.TouchSiteParams{ID: id, Now: now}); err != nil {
+			return err
+		}
+		_, err = audit.Append(ctx, q, now, audit.Event{
+			Action: audit.ActionPathRouteRemoved, ActorUserID: &p.UserID, ActorIP: &ip,
+			TargetType: "site", TargetID: id.String(),
+			Details: map[string]string{"site": st.Name, "prefix": prefix},
+		})
+		if err != nil {
+			return err
+		}
+		return s.events.Publish(ctx, tx, jobs.Event{Type: EventSiteChanged, Subject: id.String()})
+	})
+	if err != nil {
+		return nil, s.fail(ctx, "remove a path route", err)
+	}
+	m, err := h.one(ctx, account, id)
+	if err != nil {
+		return nil, err
+	}
+	return &hostingv1.RemovePathRouteResponse{Site: m}, nil
 }

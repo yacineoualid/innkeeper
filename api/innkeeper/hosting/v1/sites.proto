@@ -35,9 +35,19 @@ service SiteService {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "hosting.read";
   }
-  // UpdateSite changes what a site runs: its kind, and for a PHP site its
-  // PHP version and settings. Its files and domains stay as they are.
+  // UpdateSite changes what a site runs: its kind, for a PHP site its PHP
+  // version and settings, and for an App site its web app. Its files and
+  // domains stay as they are.
   rpc UpdateSite(UpdateSiteRequest) returns (UpdateSiteResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // AddPathRoute sends a path prefix of a site, such as /api, to one of the
+  // project's web apps (ADR-0025, decision 4).
+  rpc AddPathRoute(AddPathRouteRequest) returns (AddPathRouteResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // RemovePathRoute takes a path prefix off a site.
+  rpc RemovePathRoute(RemovePathRouteRequest) returns (RemovePathRouteResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
   }
   // ListPhpVersions returns the PHP versions a site can use, newest first
@@ -68,6 +78,8 @@ enum SiteKind {
   // Classic PHP: Apache with .htaccess files, in front of the project's
   // PHP-FPM for the site's PHP version (ADR-0021).
   SITE_KIND_PHP = 2;
+  // Sends its requests to one of the project's web apps (ADR-0025).
+  SITE_KIND_APP = 3;
 }
 
 // PhpSettings are a PHP site's php.ini settings that the panel offers
@@ -175,6 +187,21 @@ message Site {
   // the site turns static, for when it turns back.
   string php_version = 14;
   PhpSettings php_settings = 15;
+  // For an App site, its web app, one of the same project's.
+  string app_process_id = 16;
+  string app_name = 17;
+  // Path prefixes that go to the project's web apps, such as /api: the
+  // longest that matches wins, before the site's own files or app.
+  repeated PathRoute path_routes = 18;
+}
+
+// PathRoute sends a path prefix of a site to a web app. The path reaches
+// the app as it is.
+message PathRoute {
+  // Such as /api: it matches /api and the paths under /api/.
+  string prefix = 1;
+  string process_id = 2;
+  string process_name = 3;
 }
 
 // ListSitesRequest says which sites to list.
@@ -200,6 +227,8 @@ message CreateSiteRequest {
   SiteKind kind = 5;
   // For a PHP site, its PHP version; empty for the default.
   string php_version = 6;
+  // For an App site, its web app.
+  string app_process_id = 7;
 }
 
 // CreateSiteResponse holds the new site.
@@ -249,10 +278,36 @@ message UpdateSiteRequest {
   // the default, and the settings, unset to keep the current ones.
   string php_version = 3;
   PhpSettings php_settings = 4;
+  // For an App site: its web app; empty keeps the current one.
+  string app_process_id = 5;
 }
 
 // UpdateSiteResponse holds the changed site.
 message UpdateSiteResponse {
+  Site site = 1;
+}
+
+// AddPathRouteRequest sends a path prefix of a site to a web app.
+message AddPathRouteRequest {
+  string site_id = 1;
+  string prefix = 2;
+  // A web app of the site's project.
+  string process_id = 3;
+}
+
+// AddPathRouteResponse holds the changed site.
+message AddPathRouteResponse {
+  Site site = 1;
+}
+
+// RemovePathRouteRequest takes a path prefix off a site.
+message RemovePathRouteRequest {
+  string site_id = 1;
+  string prefix = 2;
+}
+
+// RemovePathRouteResponse holds the changed site.
+message RemovePathRouteResponse {
   Site site = 1;
 }
 

@@ -38,6 +38,11 @@ const (
 	SiteServiceCheckDomainsProcedure = "/innkeeper.hosting.v1.SiteService/CheckDomains"
 	// SiteServiceUpdateSiteProcedure is the procedure name of the SiteService's UpdateSite RPC.
 	SiteServiceUpdateSiteProcedure = "/innkeeper.hosting.v1.SiteService/UpdateSite"
+	// SiteServiceAddPathRouteProcedure is the procedure name of the SiteService's AddPathRoute RPC.
+	SiteServiceAddPathRouteProcedure = "/innkeeper.hosting.v1.SiteService/AddPathRoute"
+	// SiteServiceRemovePathRouteProcedure is the procedure name of the SiteService's RemovePathRoute
+	// RPC.
+	SiteServiceRemovePathRouteProcedure = "/innkeeper.hosting.v1.SiteService/RemovePathRoute"
 	// SiteServiceListPhpVersionsProcedure is the procedure name of the SiteService's ListPhpVersions
 	// RPC.
 	SiteServiceListPhpVersionsProcedure = "/innkeeper.hosting.v1.SiteService/ListPhpVersions"
@@ -92,6 +97,20 @@ var (
 			Procedure:  SiteServiceUpdateSiteProcedure,
 		}
 	})
+	siteServiceAddPathRouteSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_sites_proto.Services().ByName("SiteService").Methods().ByName("AddPathRoute"),
+			Procedure:  SiteServiceAddPathRouteProcedure,
+		}
+	})
+	siteServiceRemovePathRouteSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_sites_proto.Services().ByName("SiteService").Methods().ByName("RemovePathRoute"),
+			Procedure:  SiteServiceRemovePathRouteProcedure,
+		}
+	})
 	siteServiceListPhpVersionsSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType:       connect.StreamTypeUnary,
@@ -132,9 +151,15 @@ type SiteServiceClient interface {
 	// CheckDomains looks up where a site's domains point: whether their A
 	// and AAAA records lead to the server's public addresses.
 	CheckDomains(context.Context, *v1.CheckDomainsRequest) (*v1.CheckDomainsResponse, error)
-	// UpdateSite changes what a site runs: its kind, and for a PHP site its
-	// PHP version and settings. Its files and domains stay as they are.
+	// UpdateSite changes what a site runs: its kind, for a PHP site its PHP
+	// version and settings, and for an App site its web app. Its files and
+	// domains stay as they are.
 	UpdateSite(context.Context, *v1.UpdateSiteRequest) (*v1.UpdateSiteResponse, error)
+	// AddPathRoute sends a path prefix of a site, such as /api, to one of the
+	// project's web apps (ADR-0025, decision 4).
+	AddPathRoute(context.Context, *v1.AddPathRouteRequest) (*v1.AddPathRouteResponse, error)
+	// RemovePathRoute takes a path prefix off a site.
+	RemovePathRoute(context.Context, *v1.RemovePathRouteRequest) (*v1.RemovePathRouteResponse, error)
 	// ListPhpVersions returns the PHP versions a site can use, newest first
 	// (ADR-0021).
 	ListPhpVersions(context.Context, *v1.ListPhpVersionsRequest) (*v1.ListPhpVersionsResponse, error)
@@ -168,9 +193,15 @@ type SiteServiceHandler interface {
 	// CheckDomains looks up where a site's domains point: whether their A
 	// and AAAA records lead to the server's public addresses.
 	CheckDomains(context.Context, *v1.CheckDomainsRequest) (*v1.CheckDomainsResponse, error)
-	// UpdateSite changes what a site runs: its kind, and for a PHP site its
-	// PHP version and settings. Its files and domains stay as they are.
+	// UpdateSite changes what a site runs: its kind, for a PHP site its PHP
+	// version and settings, and for an App site its web app. Its files and
+	// domains stay as they are.
 	UpdateSite(context.Context, *v1.UpdateSiteRequest) (*v1.UpdateSiteResponse, error)
+	// AddPathRoute sends a path prefix of a site, such as /api, to one of the
+	// project's web apps (ADR-0025, decision 4).
+	AddPathRoute(context.Context, *v1.AddPathRouteRequest) (*v1.AddPathRouteResponse, error)
+	// RemovePathRoute takes a path prefix off a site.
+	RemovePathRoute(context.Context, *v1.RemovePathRouteRequest) (*v1.RemovePathRouteResponse, error)
 	// ListPhpVersions returns the PHP versions a site can use, newest first
 	// (ADR-0021).
 	ListPhpVersions(context.Context, *v1.ListPhpVersionsRequest) (*v1.ListPhpVersionsResponse, error)
@@ -194,6 +225,8 @@ func RegisterSiteServiceHandler(server *connect.Server, svc SiteServiceHandler) 
 		connect.Method{Spec: siteServiceRemoveDomainSpec(), Handler: adapter.removeDomain},
 		connect.Method{Spec: siteServiceCheckDomainsSpec(), Handler: adapter.checkDomains},
 		connect.Method{Spec: siteServiceUpdateSiteSpec(), Handler: adapter.updateSite},
+		connect.Method{Spec: siteServiceAddPathRouteSpec(), Handler: adapter.addPathRoute},
+		connect.Method{Spec: siteServiceRemovePathRouteSpec(), Handler: adapter.removePathRoute},
 		connect.Method{Spec: siteServiceListPhpVersionsSpec(), Handler: adapter.listPhpVersions},
 		connect.Method{Spec: siteServiceReadSiteLogSpec(), Handler: adapter.readSiteLog},
 		connect.Method{Spec: siteServiceRemoveSiteSpec(), Handler: adapter.removeSite},
@@ -225,6 +258,14 @@ func (UnimplementedSiteServiceHandler) CheckDomains(context.Context, *v1.CheckDo
 
 func (UnimplementedSiteServiceHandler) UpdateSite(context.Context, *v1.UpdateSiteRequest) (*v1.UpdateSiteResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.SiteService.UpdateSite is not implemented")
+}
+
+func (UnimplementedSiteServiceHandler) AddPathRoute(context.Context, *v1.AddPathRouteRequest) (*v1.AddPathRouteResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.SiteService.AddPathRoute is not implemented")
+}
+
+func (UnimplementedSiteServiceHandler) RemovePathRoute(context.Context, *v1.RemovePathRouteRequest) (*v1.RemovePathRouteResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.SiteService.RemovePathRoute is not implemented")
 }
 
 func (UnimplementedSiteServiceHandler) ListPhpVersions(context.Context, *v1.ListPhpVersionsRequest) (*v1.ListPhpVersionsResponse, error) {
@@ -286,6 +327,22 @@ func (c *siteServiceClient) CheckDomains(ctx context.Context, req *v1.CheckDomai
 func (c *siteServiceClient) UpdateSite(ctx context.Context, req *v1.UpdateSiteRequest) (*v1.UpdateSiteResponse, error) {
 	var res v1.UpdateSiteResponse
 	if err := c.client.CallUnary(ctx, siteServiceUpdateSiteSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *siteServiceClient) AddPathRoute(ctx context.Context, req *v1.AddPathRouteRequest) (*v1.AddPathRouteResponse, error) {
+	var res v1.AddPathRouteResponse
+	if err := c.client.CallUnary(ctx, siteServiceAddPathRouteSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *siteServiceClient) RemovePathRoute(ctx context.Context, req *v1.RemovePathRouteRequest) (*v1.RemovePathRouteResponse, error) {
+	var res v1.RemovePathRouteResponse
+	if err := c.client.CallUnary(ctx, siteServiceRemovePathRouteSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -383,6 +440,30 @@ func (h siteServiceHandler) updateSite(ctx context.Context, _ connect.Spec, stre
 		return err
 	}
 	res, err := h.svc.UpdateSite(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h siteServiceHandler) addPathRoute(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.AddPathRouteRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.AddPathRoute(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h siteServiceHandler) removePathRoute(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.RemovePathRouteRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RemovePathRoute(ctx, &req)
 	if err != nil {
 		return err
 	}

@@ -4,9 +4,11 @@ package hosting
 
 import (
 	"context"
+	"fmt"
 	"net"
 	"net/netip"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -508,5 +510,163 @@ func TestReadSiteLogChecks(t *testing.T) {
 		if got := connect.CodeOf(agentError(&agentv1.AgentError{Code: code, Message: "m"})); got != want {
 			t.Errorf("agentError(%v) = %v, want %v", code, got, want)
 		}
+	}
+}
+
+// TestAppSitesAndPathRoutes: an App site and path routes send requests to
+// a web app of the same project, and reach the server with its port
+// (ADR-0025, decision 4); a web app that a site uses cannot be removed.
+func TestAppSitesAndPathRoutes(t *testing.T) {
+	h := newHarness(t)
+	sites, procs := siteHandler{h.svc}, processHandler{h.svc}
+	q := h.st.Queries()
+	node := h.addNode("main", time.Second, "web")
+	alice := h.mustCreate("alice", "")
+	bob := h.mustCreate("bobby", "")
+	h.sync()
+	newProcess := func(project *hostingv1.Account, name string, kind hostingv1.ProcessKind) *hostingv1.Process {
+		t.Helper()
+		res, err := procs.CreateProcess(h.owner, &hostingv1.CreateProcessRequest{
+			ProjectId: project.GetId(), Name: name, Kind: kind,
+			Settings: &hostingv1.ProcessSettings{Command: "node server.js", Runtime: node22()},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.GetProcess()
+	}
+	api := newProcess(alice, "api", hostingv1.ProcessKind_PROCESS_KIND_WEB)
+	queue := newProcess(alice, "queue", hostingv1.ProcessKind_PROCESS_KIND_WORKER)
+	bobs := newProcess(bob, "site", hostingv1.ProcessKind_PROCESS_KIND_WEB)
+	app := hostingv1.SiteKind_SITE_KIND_APP
+
+	// An App site.
+	res, err := sites.CreateSite(h.owner, &hostingv1.CreateSiteRequest{
+		ProjectId: alice.GetId(), Name: "shop", Domain: "shop.example", Kind: app, AppProcessId: api.GetId(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	shop := res.GetSite()
+	if shop.GetKind() != app || shop.GetAppName() != "api" || shop.GetAppProcessId() != api.GetId() {
+		t.Errorf("shop = %v", shop)
+	}
+	if d := h.auditDetails(audit.ActionSiteCreated, "site"); d["kind"] != "app" || d["app"] != "api" {
+		t.Errorf("audit %v", d)
+	}
+	for name, tc := range map[string]struct {
+		app  string
+		code connect.Code
+	}{
+		"no app":                 {"", connect.CodeInvalidArgument},
+		"a worker":               {queue.GetId(), connect.CodeInvalidArgument},
+		"another project's app":  {bobs.GetId(), connect.CodeNotFound},
+		"not an ID":              {"api", connect.CodeInvalidArgument},
+		"an app that is not one": {uuid.NewString(), connect.CodeNotFound},
+	} {
+		_, err := sites.CreateSite(h.owner, &hostingv1.CreateSiteRequest{ProjectId: alice.GetId(), Name: "other", Kind: app, AppProcessId: tc.app})
+		if code(err) != tc.code {
+			t.Errorf("%s: %v, want %v", name, err, tc.code)
+		}
+	}
+
+	// Path routes on a static site.
+	res, err = sites.CreateSite(h.owner, &hostingv1.CreateSiteRequest{ProjectId: alice.GetId(), Name: "blog", Domain: "blog.example"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	blog := res.GetSite()
+	added, err := sites.AddPathRoute(h.owner, &hostingv1.AddPathRouteRequest{SiteId: blog.GetId(), Prefix: "/api", ProcessId: api.GetId()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := added.GetSite().GetPathRoutes(); len(r) != 1 || r[0].GetPrefix() != "/api" || r[0].GetProcessName() != "api" {
+		t.Errorf("path routes %v", r)
+	}
+	if d := h.auditDetails(audit.ActionPathRouteAdded, "site"); d["site"] != "blog" || d["prefix"] != "/api" || d["app"] != "api" {
+		t.Errorf("audit %v", d)
+	}
+	for name, tc := range map[string]struct {
+		prefix, app string
+		code        connect.Code
+	}{
+		"a trailing slash":      {"/api/", api.GetId(), connect.CodeInvalidArgument},
+		"the root":              {"/", api.GetId(), connect.CodeInvalidArgument},
+		"a worker":              {"/queue", queue.GetId(), connect.CodeInvalidArgument},
+		"another project's app": {"/bob", bobs.GetId(), connect.CodeNotFound},
+		"the same prefix":       {"/api", api.GetId(), connect.CodeAlreadyExists},
+	} {
+		_, err := sites.AddPathRoute(h.owner, &hostingv1.AddPathRouteRequest{SiteId: blog.GetId(), Prefix: tc.prefix, ProcessId: tc.app})
+		if code(err) != tc.code {
+			t.Errorf("%s: %v, want %v", name, err, tc.code)
+		}
+	}
+	for i := 1; i < site.MaxPathRoutes; i++ {
+		if _, err := sites.AddPathRoute(h.owner, &hostingv1.AddPathRouteRequest{SiteId: blog.GetId(), Prefix: fmt.Sprintf("/p%d", i), ProcessId: api.GetId()}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := sites.AddPathRoute(h.owner, &hostingv1.AddPathRouteRequest{SiteId: blog.GetId(), Prefix: "/one-more", ProcessId: api.GetId()}); code(err) != connect.CodeResourceExhausted {
+		t.Errorf("past the limit: %v", err)
+	}
+
+	// The server gets the apps' ports.
+	h.sync()
+	spec := func(id string) *agentv1.SiteSpec {
+		t.Helper()
+		row, err := q.GetNodeObject(bg, db.GetNodeObjectParams{NodeID: node, Kind: site.Kind, ObjectID: uuid.MustParse(id)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		o := &agentv1.DesiredObject{}
+		if err := proto.Unmarshal(row.Spec, o); err != nil {
+			t.Fatal(err)
+		}
+		return o.GetSite()
+	}
+	if sp := spec(shop.GetId()); sp.GetKind() != "app" || sp.GetAppPort() != api.GetPort() || len(sp.GetPathRoutes()) != 0 {
+		t.Errorf("shop's spec %v", sp)
+	}
+	if sp := spec(blog.GetId()); sp.GetKind() != "static" || sp.GetAppPort() != 0 || len(sp.GetPathRoutes()) != site.MaxPathRoutes ||
+		sp.GetPathRoutes()[0].GetPrefix() != "/api" || sp.GetPathRoutes()[0].GetPort() != api.GetPort() {
+		t.Errorf("blog's spec %v", sp)
+	}
+
+	// A web app that sites use stays until they no longer do.
+	_, err = procs.RemoveProcess(h.owner, &hostingv1.RemoveProcessRequest{Id: api.GetId()})
+	if code(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "blog, shop") {
+		t.Errorf("removing a used app: %v", err)
+	}
+	// Turned static, shop lets its app go; turned back, it needs one.
+	up, err := sites.UpdateSite(h.owner, &hostingv1.UpdateSiteRequest{Id: shop.GetId(), Kind: hostingv1.SiteKind_SITE_KIND_STATIC})
+	if err != nil || up.GetSite().GetAppProcessId() != "" {
+		t.Fatalf("static shop %v, %v", up, err)
+	}
+	if _, err := sites.UpdateSite(h.owner, &hostingv1.UpdateSiteRequest{Id: shop.GetId(), Kind: app}); code(err) != connect.CodeInvalidArgument {
+		t.Errorf("App without an app: %v", err)
+	}
+	if up, err := sites.UpdateSite(h.owner, &hostingv1.UpdateSiteRequest{Id: shop.GetId(), Kind: app, AppProcessId: api.GetId()}); err != nil || up.GetSite().GetAppName() != "api" {
+		t.Errorf("App again: %v, %v", up, err)
+	}
+	if up, err := sites.UpdateSite(h.owner, &hostingv1.UpdateSiteRequest{Id: shop.GetId(), Kind: app}); err != nil || up.GetSite().GetAppName() != "api" {
+		t.Errorf("App, keeping its app: %v, %v", up, err)
+	}
+	if _, err := sites.RemovePathRoute(h.owner, &hostingv1.RemovePathRouteRequest{SiteId: blog.GetId(), Prefix: "/nothing"}); code(err) != connect.CodeNotFound {
+		t.Errorf("removing no route: %v", err)
+	}
+	if _, err := sites.RemovePathRoute(h.owner, &hostingv1.RemovePathRouteRequest{SiteId: blog.GetId(), Prefix: "/api"}); err != nil {
+		t.Fatal(err)
+	}
+	if d := h.auditDetails(audit.ActionPathRouteRemoved, "site"); d["prefix"] != "/api" {
+		t.Errorf("audit %v", d)
+	}
+	// Removing the sites frees the app.
+	for _, s := range []*hostingv1.Site{shop, blog} {
+		if _, err := sites.RemoveSite(h.owner, &hostingv1.RemoveSiteRequest{Id: s.GetId()}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := procs.RemoveProcess(h.owner, &hostingv1.RemoveProcessRequest{Id: api.GetId()}); err != nil {
+		t.Errorf("removing a free app: %v", err)
 	}
 }

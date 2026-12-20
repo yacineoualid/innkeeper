@@ -477,7 +477,8 @@ message SiteSpec {
   // The site's name, unique within the account.
   string name = 3;
   // "static": the edge serves the files. "php": Apache and the account's
-  // PHP-FPM serve them (ADR-0021).
+  // PHP-FPM serve them (ADR-0021). "app": the account's web app on
+  // app_port answers (ADR-0025).
   string kind = 4;
   // The document root, inside the account's home, such as
   // /home/alice/sites/blog/public.
@@ -485,6 +486,19 @@ message SiteSpec {
   repeated SiteDomain domains = 6;
   // For a PHP site.
   PhpSpec php = 7;
+  // For an App site: its web app's port on 127.0.0.1, which the edge uses
+  // only when the account's user listens on it (ADR-0025, decision 3).
+  uint32 app_port = 8;
+  // Path prefixes that go to the account's web apps, with the same check.
+  repeated SitePathRoute path_routes = 9;
+}
+
+// SitePathRoute sends a path prefix of a site to a web app.
+message SitePathRoute {
+  // Such as /api.
+  string prefix = 1;
+  // The web app's port on 127.0.0.1.
+  uint32 port = 2;
 }
 
 // PhpSpec is what a PHP site runs with.

@@ -61,6 +61,8 @@ const (
 	ActionSiteUpdated           = "hosting.site_updated"
 	ActionDomainAdded           = "hosting.domain_added"
 	ActionDomainRemoved         = "hosting.domain_removed"
+	ActionPathRouteAdded        = "hosting.path_route_added"
+	ActionPathRouteRemoved      = "hosting.path_route_removed"
 	ActionDatabaseCreated       = "hosting.database_created"
 	ActionDatabaseRemoved       = "hosting.database_removed"
 	ActionDatabaseUserCreated   = "hosting.database_user_created"

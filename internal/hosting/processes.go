@@ -10,6 +10,7 @@ import (
 	"path"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect/v2"
@@ -487,6 +488,15 @@ func (h processHandler) RemoveProcess(ctx context.Context, req *hostingv1.Remove
 		if err != nil {
 			return err
 		}
+		// A site's requests would have nowhere to go (ADR-0025, decision 4).
+		using, err := q.SitesUsingProcess(ctx, &pr.ID)
+		if err != nil {
+			return err
+		}
+		if len(using) > 0 {
+			return connect.NewError(connect.CodeFailedPrecondition, fmt.Sprintf(
+				"%s serves %s: change or remove %s first", pr.Name, strings.Join(using, ", "), plural(len(using), "that site", "those sites")))
+		}
 		if _, err := q.RemoveProcess(ctx, db.RemoveProcessParams{ID: pr.ID, Now: now}); err != nil {
 			return err
 		}
@@ -771,4 +781,12 @@ func (s *Service) removeAccountProcesses(ctx context.Context, tx pgx.Tx, q *db.Q
 		events = append(events, jobs.Event{Type: EventProcessChanged, Subject: id.String()})
 	}
 	return publishAll(ctx, s.events, tx, events)
+}
+
+// plural picks a phrase by count.
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return one
+	}
+	return many
 }
