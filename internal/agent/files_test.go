@@ -239,6 +239,17 @@ func TestFilesChanges(t *testing.T) {
 	if c := op(remove(in("none"), false)); c != agentv1.AgentError_CODE_NOT_FOUND {
 		t.Errorf("delete what is not there: %v", c)
 	}
+	// A delete stops once its request has timed out.
+	writeTestFile(t, in("big/one/a"), "a", 0o644)
+	writeTestFile(t, in("big/two/b"), "b", 0o644)
+	done, cancel := context.WithCancel(bg)
+	cancel()
+	if c := code(ask(f, done, remove(in("big"), true))); c != agentv1.AgentError_CODE_FAILED {
+		t.Errorf("a delete after its time: %v", c)
+	}
+	if _, err := os.Stat(in("big")); err != nil {
+		t.Errorf("deleted anyway: %v", err)
+	}
 }
 
 func TestFilesRefuses(t *testing.T) {

@@ -303,7 +303,7 @@ func (f *files) answer(ctx context.Context, req *agentv1.AgentRequest, fr *agent
 	case *agentv1.FileRequest_Rename:
 		err = renameFile(c, op.Rename.GetFrom(), op.Rename.GetTo(), home)
 	case *agentv1.FileRequest_Remove:
-		err = removeFile(c, op.Remove.GetPath(), op.Remove.GetRecursive(), home)
+		err = removeFile(ctx, c, op.Remove.GetPath(), op.Remove.GetRecursive(), home)
 	case *agentv1.FileRequest_ChangeMode:
 		err = changeMode(c, op.ChangeMode.GetPath(), op.ChangeMode.GetMode())
 	case *agentv1.FileRequest_Read:
@@ -448,9 +448,9 @@ func renameFile(c *sftp.Client, from, to, home string) error {
 	return c.Rename(from, to)
 }
 
-// removeFile removes a file or link, or a folder; with recursive, what is
-// in it too. Links are removed, never followed.
-func removeFile(c *sftp.Client, p string, recursive bool, home string) error {
+// removeFile deletes a file, a link or a folder; with recursive, what is
+// in the folder first, without following links. It stops when ctx ends.
+func removeFile(ctx context.Context, c *sftp.Client, p string, recursive bool, home string) error {
 	if p == home {
 		return userError{"the home cannot be deleted"}
 	}
@@ -467,7 +467,10 @@ func removeFile(c *sftp.Client, p string, recursive bool, home string) error {
 			return err
 		}
 		for _, info := range infos {
-			if err := removeFile(c, path.Join(p, info.Name()), true, home); err != nil {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			if err := removeFile(ctx, c, path.Join(p, info.Name()), true, home); err != nil {
 				return err
 			}
 		}
