@@ -33,6 +33,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
 	"github.com/yacineoualid/innkeeper/internal/hosting/database"
+	"github.com/yacineoualid/innkeeper/internal/hosting/process"
 	"github.com/yacineoualid/innkeeper/internal/hosting/site"
 	"github.com/yacineoualid/innkeeper/internal/pki"
 	"github.com/yacineoualid/innkeeper/internal/version"
@@ -102,6 +103,7 @@ func New(cfg Config, log *slog.Logger) *Agent {
 		cfg.Reconcilers = map[string]Reconciler{
 			account.Kind: newAccounts(), edgeapi.Kind: newEdge(), site.Kind: web,
 			database.Kind: dbs, database.UserKind: dbs, database.ToolsKind: toolsReconciler{web},
+			process.Kind: processes{},
 		}
 	}
 	if cfg.ResyncInterval == 0 {
