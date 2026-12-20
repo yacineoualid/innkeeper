@@ -301,6 +301,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 		TLSKeyFile:    o.tlsKey,
 		WebAssets:     assets,
 		Authenticator: svc,
+		Routes:        hostingSvc.Routes(),
 		Register: func(server *connect.Server) {
 			svc.Register(server, setupSvc)
 			audit.NewService(st, log).Register(server)

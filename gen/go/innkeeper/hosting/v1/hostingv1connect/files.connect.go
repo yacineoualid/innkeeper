@@ -40,6 +40,15 @@ const (
 	FileServiceDeleteFileProcedure = "/innkeeper.hosting.v1.FileService/DeleteFile"
 	// FileServiceChangeFileModeProcedure is the procedure name of the FileService's ChangeFileMode RPC.
 	FileServiceChangeFileModeProcedure = "/innkeeper.hosting.v1.FileService/ChangeFileMode"
+	// FileServiceStartUploadProcedure is the procedure name of the FileService's StartUpload RPC.
+	FileServiceStartUploadProcedure = "/innkeeper.hosting.v1.FileService/StartUpload"
+	// FileServiceSendUploadChunkProcedure is the procedure name of the FileService's SendUploadChunk
+	// RPC.
+	FileServiceSendUploadChunkProcedure = "/innkeeper.hosting.v1.FileService/SendUploadChunk"
+	// FileServiceCancelUploadProcedure is the procedure name of the FileService's CancelUpload RPC.
+	FileServiceCancelUploadProcedure = "/innkeeper.hosting.v1.FileService/CancelUpload"
+	// FileServiceCreateDownloadProcedure is the procedure name of the FileService's CreateDownload RPC.
+	FileServiceCreateDownloadProcedure = "/innkeeper.hosting.v1.FileService/CreateDownload"
 )
 
 var (
@@ -94,6 +103,34 @@ var (
 			Procedure:  FileServiceChangeFileModeProcedure,
 		}
 	})
+	fileServiceStartUploadSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_files_proto.Services().ByName("FileService").Methods().ByName("StartUpload"),
+			Procedure:  FileServiceStartUploadProcedure,
+		}
+	})
+	fileServiceSendUploadChunkSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_files_proto.Services().ByName("FileService").Methods().ByName("SendUploadChunk"),
+			Procedure:  FileServiceSendUploadChunkProcedure,
+		}
+	})
+	fileServiceCancelUploadSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_files_proto.Services().ByName("FileService").Methods().ByName("CancelUpload"),
+			Procedure:  FileServiceCancelUploadProcedure,
+		}
+	})
+	fileServiceCreateDownloadSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_files_proto.Services().ByName("FileService").Methods().ByName("CreateDownload"),
+			Procedure:  FileServiceCreateDownloadProcedure,
+		}
+	})
 )
 
 // FileServiceClient is a client for the innkeeper.hosting.v1.FileService service.
@@ -114,6 +151,21 @@ type FileServiceClient interface {
 	DeleteFile(context.Context, *v1.DeleteFileRequest) (*v1.DeleteFileResponse, error)
 	// ChangeFileMode sets a file's or folder's permission bits.
 	ChangeFileMode(context.Context, *v1.ChangeFileModeRequest) (*v1.ChangeFileModeResponse, error)
+	// StartUpload begins an upload of a file of up to 4 GiB. Its bytes follow
+	// in order in SendUploadChunk calls, from the person who started it. The
+	// file is written beside its place and put there once whole; an upload
+	// without a chunk for 2 minutes is given up.
+	StartUpload(context.Context, *v1.StartUploadRequest) (*v1.StartUploadResponse, error)
+	// SendUploadChunk sends the next bytes of an upload, at most 1 MiB. The
+	// last chunk returns once the file is in place.
+	SendUploadChunk(context.Context, *v1.SendUploadChunkRequest) (*v1.SendUploadChunkResponse, error)
+	// CancelUpload gives up an upload: the file stays as it was.
+	CancelUpload(context.Context, *v1.CancelUploadRequest) (*v1.CancelUploadResponse, error)
+	// CreateDownload returns a link that downloads a file of up to 4 GiB: once,
+	// within a minute, and only in the session that asked for it. The link is
+	// a plain GET outside /rpc/, as browsers save files from navigations
+	// (ADR-0024, decision 6).
+	CreateDownload(context.Context, *v1.CreateDownloadRequest) (*v1.CreateDownloadResponse, error)
 }
 
 // NewFileServiceClient constructs a client for the innkeeper.hosting.v1.FileService service.
@@ -140,6 +192,21 @@ type FileServiceHandler interface {
 	DeleteFile(context.Context, *v1.DeleteFileRequest) (*v1.DeleteFileResponse, error)
 	// ChangeFileMode sets a file's or folder's permission bits.
 	ChangeFileMode(context.Context, *v1.ChangeFileModeRequest) (*v1.ChangeFileModeResponse, error)
+	// StartUpload begins an upload of a file of up to 4 GiB. Its bytes follow
+	// in order in SendUploadChunk calls, from the person who started it. The
+	// file is written beside its place and put there once whole; an upload
+	// without a chunk for 2 minutes is given up.
+	StartUpload(context.Context, *v1.StartUploadRequest) (*v1.StartUploadResponse, error)
+	// SendUploadChunk sends the next bytes of an upload, at most 1 MiB. The
+	// last chunk returns once the file is in place.
+	SendUploadChunk(context.Context, *v1.SendUploadChunkRequest) (*v1.SendUploadChunkResponse, error)
+	// CancelUpload gives up an upload: the file stays as it was.
+	CancelUpload(context.Context, *v1.CancelUploadRequest) (*v1.CancelUploadResponse, error)
+	// CreateDownload returns a link that downloads a file of up to 4 GiB: once,
+	// within a minute, and only in the session that asked for it. The link is
+	// a plain GET outside /rpc/, as browsers save files from navigations
+	// (ADR-0024, decision 6).
+	CreateDownload(context.Context, *v1.CreateDownloadRequest) (*v1.CreateDownloadResponse, error)
 }
 
 // RegisterFileServiceHandler registers svc as the innkeeper.hosting.v1.FileService implementation
@@ -154,6 +221,10 @@ func RegisterFileServiceHandler(server *connect.Server, svc FileServiceHandler) 
 		connect.Method{Spec: fileServiceRenameFileSpec(), Handler: adapter.renameFile},
 		connect.Method{Spec: fileServiceDeleteFileSpec(), Handler: adapter.deleteFile},
 		connect.Method{Spec: fileServiceChangeFileModeSpec(), Handler: adapter.changeFileMode},
+		connect.Method{Spec: fileServiceStartUploadSpec(), Handler: adapter.startUpload},
+		connect.Method{Spec: fileServiceSendUploadChunkSpec(), Handler: adapter.sendUploadChunk},
+		connect.Method{Spec: fileServiceCancelUploadSpec(), Handler: adapter.cancelUpload},
+		connect.Method{Spec: fileServiceCreateDownloadSpec(), Handler: adapter.createDownload},
 	)
 }
 
@@ -186,6 +257,22 @@ func (UnimplementedFileServiceHandler) DeleteFile(context.Context, *v1.DeleteFil
 
 func (UnimplementedFileServiceHandler) ChangeFileMode(context.Context, *v1.ChangeFileModeRequest) (*v1.ChangeFileModeResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.FileService.ChangeFileMode is not implemented")
+}
+
+func (UnimplementedFileServiceHandler) StartUpload(context.Context, *v1.StartUploadRequest) (*v1.StartUploadResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.FileService.StartUpload is not implemented")
+}
+
+func (UnimplementedFileServiceHandler) SendUploadChunk(context.Context, *v1.SendUploadChunkRequest) (*v1.SendUploadChunkResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.FileService.SendUploadChunk is not implemented")
+}
+
+func (UnimplementedFileServiceHandler) CancelUpload(context.Context, *v1.CancelUploadRequest) (*v1.CancelUploadResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.FileService.CancelUpload is not implemented")
+}
+
+func (UnimplementedFileServiceHandler) CreateDownload(context.Context, *v1.CreateDownloadRequest) (*v1.CreateDownloadResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.FileService.CreateDownload is not implemented")
 }
 
 type fileServiceClient struct {
@@ -243,6 +330,38 @@ func (c *fileServiceClient) DeleteFile(ctx context.Context, req *v1.DeleteFileRe
 func (c *fileServiceClient) ChangeFileMode(ctx context.Context, req *v1.ChangeFileModeRequest) (*v1.ChangeFileModeResponse, error) {
 	var res v1.ChangeFileModeResponse
 	if err := c.client.CallUnary(ctx, fileServiceChangeFileModeSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *fileServiceClient) StartUpload(ctx context.Context, req *v1.StartUploadRequest) (*v1.StartUploadResponse, error) {
+	var res v1.StartUploadResponse
+	if err := c.client.CallUnary(ctx, fileServiceStartUploadSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *fileServiceClient) SendUploadChunk(ctx context.Context, req *v1.SendUploadChunkRequest) (*v1.SendUploadChunkResponse, error) {
+	var res v1.SendUploadChunkResponse
+	if err := c.client.CallUnary(ctx, fileServiceSendUploadChunkSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *fileServiceClient) CancelUpload(ctx context.Context, req *v1.CancelUploadRequest) (*v1.CancelUploadResponse, error) {
+	var res v1.CancelUploadResponse
+	if err := c.client.CallUnary(ctx, fileServiceCancelUploadSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *fileServiceClient) CreateDownload(ctx context.Context, req *v1.CreateDownloadRequest) (*v1.CreateDownloadResponse, error) {
+	var res v1.CreateDownloadResponse
+	if err := c.client.CallUnary(ctx, fileServiceCreateDownloadSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -328,6 +447,54 @@ func (h fileServiceHandler) changeFileMode(ctx context.Context, _ connect.Spec, 
 		return err
 	}
 	res, err := h.svc.ChangeFileMode(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h fileServiceHandler) startUpload(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.StartUploadRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.StartUpload(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h fileServiceHandler) sendUploadChunk(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SendUploadChunkRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SendUploadChunk(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h fileServiceHandler) cancelUpload(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.CancelUploadRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CancelUpload(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h fileServiceHandler) createDownload(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.CreateDownloadRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CreateDownload(ctx, &req)
 	if err != nil {
 		return err
 	}

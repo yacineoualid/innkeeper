@@ -70,6 +70,10 @@ type Service struct {
 	// ask asks a server's agent; the file manager uses it, and tests
 	// replace it.
 	ask askFunc
+	// uploads and downloads are the file transfers under way through this
+	// process.
+	uploads   *uploads
+	downloads *downloads
 }
 
 // New returns the service. It tells nodeSvc to delete an account once its
@@ -84,7 +88,7 @@ func New(st *store.Store, nodeSvc *nodes.Service, events Publisher, cfg Config, 
 	}
 	s := &Service{
 		store: st, nodes: nodeSvc, events: events, cfg: cfg, log: log, terms: newTerminalSessions(), tunnels: nodeTunnels(nodeSvc),
-		ask: nodeSvc.Ask,
+		ask: nodeSvc.Ask, uploads: newUploads(), downloads: newDownloads(),
 	}
 	nodeSvc.OnDeleted(nodes.KindAccount, s.accountDeleted)
 	nodeSvc.OnDeleted(database.Kind, s.databaseDeleted)
