@@ -10,6 +10,7 @@ import { describeState, formatCpu, refreshInterval, stateDetail } from "../../li
 import { formatBytes } from "../../lib/nodes.ts";
 import { can, Permission, useCurrentUser } from "../../lib/session.ts";
 import { Databases } from "./Databases.tsx";
+import { FilesCard } from "./Files.tsx";
 import { Sites } from "./Sites.tsx";
 import { SshKeys } from "./SshKeys.tsx";
 import { TerminalCard } from "./Terminal.tsx";
@@ -57,6 +58,8 @@ export function ProjectPage({ id }: { id: string }) {
       <Databases projectId={project.id} projectName={project.name} canManage={canManage} />
 
       <SshKeys projectId={project.id} canManage={canManage} />
+
+      <FilesCard projectId={project.id} canManage={canManage} />
 
       <TerminalCard projectId={project.id} canManage={canManage} />
 
