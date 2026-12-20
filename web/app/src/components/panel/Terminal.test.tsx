@@ -26,7 +26,10 @@ const xterm = vi.hoisted(() => {
     constructor() {
       xterm.instances.push(this);
     }
-    loadAddon() {}
+    addons: unknown[] = [];
+    loadAddon(a: unknown) {
+      this.addons.push(a);
+    }
     open() {}
     focus() {}
     onData(cb: (d: string) => void) {
@@ -47,7 +50,7 @@ const xterm = vi.hoisted(() => {
 });
 vi.mock("@xterm/xterm", () => ({ Terminal: xterm.FakeTerminal }));
 vi.mock("@xterm/addon-fit", () => ({
-  FitAddon: class {
+  FitAddon: class FitAddon {
     fit() {}
   },
 }));
@@ -100,6 +103,9 @@ describe("TerminalCard", () => {
     const term = xterm.instances.at(-1);
     if (!term) throw new Error("no terminal");
     await waitFor(() => expect(term.written.join("")).toBe("alice@host:~$ "));
+    // Only the fit add-on: no add-on that opens links or writes the
+    // clipboard from what the shell prints.
+    expect(term.addons.map((a) => (a as object).constructor.name)).toEqual(["FitAddon"]);
     await expectAccessible();
 
     term.typed?.("ls -la\r");
