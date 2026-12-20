@@ -27,8 +27,10 @@ import (
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1/hostingv1connect"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
 	"github.com/yacineoualid/innkeeper/internal/hosting/database"
+	"github.com/yacineoualid/innkeeper/internal/hosting/process"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
+	"github.com/yacineoualid/innkeeper/internal/secrets"
 	"github.com/yacineoualid/innkeeper/internal/setup"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
@@ -49,6 +51,9 @@ type Config struct {
 	Now func() time.Time
 	// Resolver looks up where sites' domains point; nil means the system's.
 	Resolver Resolver
+	// Keyring seals processes' secrets (ADR-0025); without it, secrets
+	// cannot be set.
+	Keyring *secrets.Keyring
 }
 
 // Resolver looks up a host's addresses; *net.Resolver is one.
@@ -93,6 +98,7 @@ func New(st *store.Store, nodeSvc *nodes.Service, events Publisher, cfg Config, 
 	nodeSvc.OnDeleted(nodes.KindAccount, s.accountDeleted)
 	nodeSvc.OnDeleted(database.Kind, s.databaseDeleted)
 	nodeSvc.OnDeleted(database.UserKind, s.databaseUserDeleted)
+	nodeSvc.OnDeleted(process.Kind, s.processDeleted)
 	return s
 }
 
@@ -106,6 +112,7 @@ func (s *Service) Register(server *connect.Server) {
 	hostingv1connect.RegisterSshKeyServiceHandler(server, sshKeyHandler{s})
 	hostingv1connect.RegisterTerminalServiceHandler(server, terminalHandler{s})
 	hostingv1connect.RegisterFileServiceHandler(server, fileHandler{s})
+	hostingv1connect.RegisterProcessServiceHandler(server, processHandler{s})
 }
 
 // Subscribers returns the job that places changed accounts on their
@@ -116,6 +123,7 @@ func (s *Service) Subscribers() []jobs.Subscriber {
 		{Name: "sites-sync", Types: []string{EventSiteChanged}, Handle: s.syncSite},
 		{Name: "databases-sync", Types: []string{EventDatabaseChanged}, Handle: s.syncDatabase},
 		{Name: "database-users-sync", Types: []string{EventDatabaseUserChanged}, Handle: s.syncDatabaseUser},
+		{Name: "processes-sync", Types: []string{EventProcessChanged}, Handle: s.syncProcess},
 		// The server's public address names the database tools' host.
 		{Name: "database-tools-sync", Types: []string{setup.EventChanged}, Handle: s.syncAllDatabaseTools},
 		// The server's public address names the sites' previews.

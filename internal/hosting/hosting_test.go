@@ -61,6 +61,7 @@ type harness struct {
 	svc     *Service
 	h       handler
 	events  *recorder
+	keyring *secrets.Keyring
 	now     time.Time
 	joined  int
 	owner   context.Context
@@ -76,13 +77,13 @@ func newHarness(t *testing.T) *harness {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := &harness{t: t, st: st, events: &recorder{}, now: time.Now().UTC().Truncate(time.Microsecond)}
+	h := &harness{t: t, st: st, events: &recorder{}, keyring: keyring, now: time.Now().UTC().Truncate(time.Microsecond)}
 	log := slog.New(slog.DiscardHandler)
 	nodeSvc, err := nodes.New(bg, st, keyring, nodes.Config{AgentAddress: "localhost:8444", Now: h.clock}, log)
 	if err != nil {
 		t.Fatal(err)
 	}
-	h.svc = New(st, nodeSvc, h.events, Config{Now: h.clock}, log)
+	h.svc = New(st, nodeSvc, h.events, Config{Now: h.clock, Keyring: keyring}, log)
 	h.h = handler{h.svc}
 	h.owner, h.ownerID = addOwner(t, st)
 	return h
@@ -156,6 +157,8 @@ func (h *harness) sync() {
 			sync = h.svc.syncDatabase
 		case EventDatabaseUserChanged:
 			sync = h.svc.syncDatabaseUser
+		case EventProcessChanged:
+			sync = h.svc.syncProcess
 		}
 		if err := sync(bg, e); err != nil {
 			h.t.Fatalf("sync(%v): %v", e, err)

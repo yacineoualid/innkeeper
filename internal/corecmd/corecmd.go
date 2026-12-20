@@ -285,7 +285,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 		log.Error("cannot start", "error", err)
 		return 1
 	}
-	hostingSvc := hosting.New(st, nodeSvc, runner, hosting.Config{}, log)
+	hostingSvc := hosting.New(st, nodeSvc, runner, hosting.Config{Keyring: keyring}, log)
 	edgeSvc := edges.New(st, nodeSvc, log)
 	edgeSvc.Register(nodeSvc)
 	setupSvc := setup.New(st, keyring, setup.Config{PublicURL: o.publicURL, Events: runner}, log)

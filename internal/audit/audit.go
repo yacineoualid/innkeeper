@@ -78,6 +78,11 @@ const (
 	ActionFileDeleted           = "hosting.file_deleted"
 	ActionFileModeChanged       = "hosting.file_mode_changed"
 	ActionFileUploaded          = "hosting.file_uploaded"
+	ActionProcessCreated        = "hosting.process_created"
+	ActionProcessUpdated        = "hosting.process_updated"
+	ActionProcessRemoved        = "hosting.process_removed"
+	ActionEnvironmentSet        = "hosting.environment_variable_set"
+	ActionEnvironmentRemoved    = "hosting.environment_variable_removed"
 	ActionSetupAnswersSaved     = "setup.answers_saved"
 	ActionSetupSecretSet        = "setup.secret_set" //nolint:gosec // an action name, not a credential
 	ActionSetupSecretCleared    = "setup.secret_cleared"
