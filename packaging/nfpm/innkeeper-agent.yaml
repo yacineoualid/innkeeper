@@ -20,6 +20,9 @@ depends:
   - systemd
   # ik-cage builds the account cage with bubblewrap (ADR-0005).
   - bubblewrap
+  # The guards on Apache's port and on the apps' ports are nftables rules
+  # (ADR-0021, ADR-0025).
+  - nftables
 contents:
   - src: ${BIN_DIR}/innkeeperd
     dst: /usr/bin/innkeeperd
