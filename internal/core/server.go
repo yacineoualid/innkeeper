@@ -49,6 +49,11 @@ type Config struct {
 	// address. With nil, New uses auth.DefaultPublicBurst and
 	// auth.DefaultPublicRefill.
 	PublicLimiter *auth.Limiter
+	// Routes are plain HTTP handlers outside /rpc/, such as file downloads,
+	// by ServeMux pattern. Their requests carry the signed-in user's
+	// principal, if any (auth.PrincipalFrom); each handler decides who may
+	// use it. Responses are not cached.
+	Routes map[string]http.Handler
 }
 
 // Server is the control plane's HTTP server.
@@ -159,6 +164,9 @@ func newHandler(cfg Config, log *slog.Logger) http.Handler {
 		_, _ = w.Write([]byte("ok\n"))
 	})
 	mux.Handle(RPCPrefix+"/", noStore(http.StripPrefix(RPCPrefix, rpcMux)))
+	for pattern, h := range cfg.Routes {
+		mux.Handle(pattern, noStore(withPrincipal(cfg.Authenticator, log, h)))
+	}
 	mux.Handle("/", newWebHandler(cfg.WebAssets))
 
 	return securityHeaders(http.NewCrossOriginProtection().Handler(logRequests(log, mux)))

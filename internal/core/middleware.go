@@ -6,6 +6,10 @@ import (
 	"log/slog"
 	"net/http"
 	"time"
+
+	"connectrpc.com/connect/v2"
+
+	"github.com/yacineoualid/innkeeper/internal/auth"
 )
 
 const contentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
@@ -77,3 +81,27 @@ func (w *statusWriter) Flush() {
 }
 
 func (w *statusWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+
+// withPrincipal finds the signed-in user of a plain HTTP request, as the
+// API does from the same headers, and gives it to next in the request's
+// context. Without credentials, next gets the request as it is.
+func withPrincipal(a auth.Authenticator, log *slog.Logger, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if a != nil {
+			var h connect.Header
+			for k, vs := range r.Header {
+				h.SetValues(k, vs)
+			}
+			p, err := a.Authenticate(r.Context(), &h)
+			if err != nil {
+				log.ErrorContext(r.Context(), "cannot check a request's session", "path", r.URL.Path, "error", err)
+				http.Error(w, "The control plane could not check your session. Try again.", http.StatusServiceUnavailable)
+				return
+			}
+			if p != nil {
+				r = r.WithContext(auth.WithPrincipal(r.Context(), p))
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
+}
