@@ -39,8 +39,9 @@ const processes = [
     kind: ProcessKind.WEB,
     port: 20000,
     state: ProcessState.DEGRADED,
-    reason: "ProcessesNotRunYet",
-    message: "this version of the agent does not run processes yet",
+    reason: "Restarting",
+    message:
+      "it stopped (exit-code) and starts again in 5 seconds; systemd has started it again 2 times.\nError: Cannot find module 'express'\n    at Module._resolveFilename",
     settings: {
       command: "node server.js",
       folder: "apps/api",
@@ -150,7 +151,12 @@ describe("ProcessesCard", () => {
     const api = within(list).getAllByRole("listitem")[0] as HTMLElement;
     expect(within(api).getByText("Web app")).toBeInTheDocument();
     expect(within(api).getByText("Degraded")).toBeInTheDocument();
-    expect(within(api).getByText(/does not run processes yet/)).toBeInTheDocument();
+    expect(within(api).getByText(/starts again in 5 seconds.*\(Restarting\)$/)).toBeInTheDocument();
+    // Its last output, apart from the sentence, line by line.
+    const output = within(api).getByRole("figure", { name: "Its last output" });
+    expect(output.querySelector("pre")?.textContent).toBe(
+      "Error: Cannot find module 'express'\n    at Module._resolveFilename",
+    );
     expect(within(api).getByText("node server.js")).toBeInTheDocument();
     expect(within(api).getByText("Node.js 22", { exact: false })).toBeInTheDocument();
     expect(within(api).getByText("/healthz")).toBeInTheDocument();

@@ -47,10 +47,37 @@ describe("processes", () => {
       describeProcessState({
         state: ProcessState.DEGRADED,
         kind: ProcessKind.WEB,
-        reason: "ProcessesNotRunYet",
-        message: "not yet",
+        reason: "HealthCheckFailing",
+        message: "its health check failed",
       }),
-    ).toEqual({ label: "Degraded", tone: "warning", detail: "Not yet. (ProcessesNotRunYet)" });
+    ).toEqual({
+      label: "Degraded",
+      tone: "warning",
+      detail: "Its health check failed. (HealthCheckFailing)",
+      output: [],
+    });
+    // The lines after the sentence are the process's last output.
+    expect(
+      describeProcessState({
+        state: ProcessState.FAILED,
+        kind: ProcessKind.WORKER,
+        reason: "Stopped",
+        message: "it stopped 5 times within 5 minutes\nline one\n  line two",
+      }),
+    ).toEqual({
+      label: "Failed",
+      tone: "danger",
+      detail: "It stopped 5 times within 5 minutes. (Stopped)",
+      output: ["line one", "  line two"],
+    });
+    expect(
+      describeProcessState({
+        state: ProcessState.FAILED,
+        kind: ProcessKind.WEB,
+        reason: "",
+        message: "",
+      }).detail,
+    ).toBe("The server gave no details.");
     expect(processRefreshInterval([{ state: ProcessState.APPLYING }])).toBe(3_000);
     expect(processRefreshInterval([{ state: ProcessState.READY }])).toBe(15_000);
   });

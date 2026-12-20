@@ -25,7 +25,7 @@ import {
   SelectField,
 } from "@innkeeper/ui";
 import { Cog, Plus } from "lucide-react";
-import { type FormEvent, useDeferredValue, useState } from "react";
+import { type FormEvent, useDeferredValue, useId, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
 import { formatBytes } from "../../lib/nodes.ts";
@@ -138,7 +138,8 @@ function ProcessItem({
   const [removing, setRemoving] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const { label, tone, detail } = describeProcessState(p);
+  const { label, tone, detail, output } = describeProcessState(p);
+  const outputId = useId();
   const s = p.settings;
 
   async function remove() {
@@ -187,6 +188,16 @@ function ProcessItem({
         )}
       </div>
       {detail && <p className="text-sm text-fg-muted">{detail}</p>}
+      {output.length > 0 && (
+        <figure className="flex flex-col gap-1" aria-labelledby={outputId}>
+          <figcaption id={outputId} className="text-xs text-fg-muted">
+            Its last output
+          </figcaption>
+          <pre className="max-h-48 overflow-auto rounded-md border border-line bg-canvas p-2 font-mono text-xs whitespace-pre-wrap break-all">
+            {output.join("\n")}
+          </pre>
+        </figure>
+      )}
       <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[max-content_1fr]">
         <dt className="text-fg-muted">Command</dt>
         <dd className="font-mono text-xs leading-5 break-all">{s?.command}</dd>

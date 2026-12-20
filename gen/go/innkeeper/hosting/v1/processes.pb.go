@@ -396,8 +396,9 @@ type Process struct {
 	// The process's own environment.
 	Environment []*EnvironmentVariable `protobuf:"bytes,7,rep,name=environment,proto3" json:"environment,omitempty"`
 	State       ProcessState           `protobuf:"varint,8,opt,name=state,proto3,enum=innkeeper.hosting.v1.ProcessState" json:"state,omitempty"`
-	// A short code from the server, such as "ProcessesNotRunYet", when the
-	// state is degraded or failed, and its message.
+	// A short code from the server, such as "HealthCheckFailing", when the
+	// state is degraded or failed, and its message: a sentence, then, for a
+	// process that stopped, its last lines of output, one per line.
 	Reason    string                 `protobuf:"bytes,9,opt,name=reason,proto3" json:"reason,omitempty"`
 	Message   string                 `protobuf:"bytes,10,opt,name=message,proto3" json:"message,omitempty"`
 	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`

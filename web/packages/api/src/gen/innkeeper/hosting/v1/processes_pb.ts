@@ -177,8 +177,9 @@ export type Process = Message<"innkeeper.hosting.v1.Process"> & {
   state: ProcessState;
 
   /**
-   * A short code from the server, such as "ProcessesNotRunYet", when the
-   * state is degraded or failed, and its message.
+   * A short code from the server, such as "HealthCheckFailing", when the
+   * state is degraded or failed, and its message: a sentence, then, for a
+   * process that stopped, its last lines of output, one per line.
    *
    * @generated from field: string reason = 9;
    */

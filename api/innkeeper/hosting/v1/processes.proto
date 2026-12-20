@@ -133,8 +133,9 @@ message Process {
   // The process's own environment.
   repeated EnvironmentVariable environment = 7;
   ProcessState state = 8;
-  // A short code from the server, such as "ProcessesNotRunYet", when the
-  // state is degraded or failed, and its message.
+  // A short code from the server, such as "HealthCheckFailing", when the
+  // state is degraded or failed, and its message: a sentence, then, for a
+  // process that stopped, its last lines of output, one per line.
   string reason = 9;
   string message = 10;
   google.protobuf.Timestamp created_at = 11;

@@ -47,20 +47,26 @@ const states: Record<ProcessState, { label: string; tone: Tone }> = {
   [ProcessState.FAILED]: { label: "Failed", tone: "danger" },
 };
 
-/** A label, a tone and a sentence for a process's state. */
+/**
+ * A label, a tone and a sentence for a process's state, and, for one that
+ * stopped, its last lines of output, which the server sends after the
+ * sentence, one per line.
+ */
 export function describeProcessState(p: Pick<Process, "state" | "reason" | "message" | "kind">): {
   label: string;
   tone: Tone;
   detail: string;
+  output: string[];
 } {
   const s = states[p.state] ?? states[ProcessState.UNSPECIFIED];
   const label =
     p.state === ProcessState.READY && p.kind === ProcessKind.SCHEDULED ? "Scheduled" : s.label;
   if (p.state === ProcessState.DEGRADED || p.state === ProcessState.FAILED) {
-    const msg = p.message ? sentence(p.message) : "The server gave no details.";
-    return { label, tone: s.tone, detail: p.reason ? `${msg} (${p.reason})` : msg };
+    const [first = "", ...output] = p.message.split("\n");
+    const msg = first.trim() ? sentence(first) : "The server gave no details.";
+    return { label, tone: s.tone, detail: p.reason ? `${msg} (${p.reason})` : msg, output };
   }
-  return { label, tone: s.tone, detail: "" };
+  return { label, tone: s.tone, detail: "", output: [] };
 }
 
 const moving = new Set([ProcessState.WAITING, ProcessState.APPLYING]);
