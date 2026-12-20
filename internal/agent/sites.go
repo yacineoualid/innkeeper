@@ -9,10 +9,12 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"os"
 	"path"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -24,6 +26,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
 	"github.com/yacineoualid/innkeeper/internal/hosting/database"
+	"github.com/yacineoualid/innkeeper/internal/hosting/process"
 	"github.com/yacineoualid/innkeeper/internal/hosting/site"
 )
 
@@ -267,12 +270,28 @@ func siteOf(obj *agentv1.DesiredObject) (*agentv1.SiteSpec, *Result) {
 		return bad(fmt.Sprintf("UID %d is outside the range for accounts", spec.GetUid()))
 	case site.CheckName(spec.GetName()) != nil:
 		return bad(fmt.Sprintf("site name %q is not valid", spec.GetName()))
-	case spec.GetKind() != site.KindStatic && spec.GetKind() != site.KindPHP:
+	case spec.GetKind() != site.KindStatic && spec.GetKind() != site.KindPHP && spec.GetKind() != site.KindApp:
 		return bad(fmt.Sprintf("this agent does not serve sites of kind %q; update it", spec.GetKind()))
+	case spec.GetKind() == site.KindApp && !appPort(spec.GetAppPort()):
+		return bad(fmt.Sprintf("an App site's port %d is outside the apps' range", spec.GetAppPort()))
+	case spec.GetKind() != site.KindApp && spec.GetAppPort() != 0:
+		return bad("only an App site has an app's port")
+	case len(spec.GetPathRoutes()) > site.MaxPathRoutes:
+		return bad(fmt.Sprintf("a site has at most %d path routes", site.MaxPathRoutes))
 	case spec.GetKind() == site.KindPHP && !knownPHP(spec.GetPhp().GetVersion()):
 		return bad(fmt.Sprintf("PHP version %q is not one this agent knows", spec.GetPhp().GetVersion()))
 	case spec.GetDocumentRoot() != site.DocumentRoot(spec.GetAccount(), spec.GetName()):
 		return bad(fmt.Sprintf("document root %q is not the site's", spec.GetDocumentRoot()))
+	}
+	prefixes := map[string]bool{}
+	for _, r := range spec.GetPathRoutes() {
+		if err := site.CheckPathPrefix(r.GetPrefix()); err != nil || prefixes[r.GetPrefix()] {
+			return bad(fmt.Sprintf("path prefix %q is not valid, or appears twice", r.GetPrefix()))
+		}
+		if !appPort(r.GetPort()) {
+			return bad(fmt.Sprintf("the port %d of path prefix %s is outside the apps' range", r.GetPort(), r.GetPrefix()))
+		}
+		prefixes[r.GetPrefix()] = true
 	}
 	for _, d := range spec.GetDomains() {
 		// CleanHost, not CleanDomain: the site's preview is one of its hosts.
@@ -281,6 +300,14 @@ func siteOf(obj *agentv1.DesiredObject) (*agentv1.SiteSpec, *Result) {
 		}
 	}
 	return spec, nil
+}
+
+// appPort reports whether a port is one that web apps get.
+func appPort(p uint32) bool { return p >= process.FirstPort && p <= process.LastPort }
+
+// appBackend is a web app's address, as the edge reaches it.
+func appBackend(port uint32) string {
+	return net.JoinHostPort("127.0.0.1", strconv.FormatUint(uint64(port), 10))
 }
 
 // knownPHP reports whether a PHP version is one that sites can use.
@@ -294,8 +321,11 @@ func (s *sites) Apply(ctx context.Context, obj *agentv1.DesiredObject) Result {
 	if bad != nil {
 		return *bad
 	}
-	if err := s.ensureDocumentRoot(spec); err != nil {
-		return failed("DocumentRoot", err.Error())
+	// An App site has no files: its app answers.
+	if spec.GetKind() != site.KindApp {
+		if err := s.ensureDocumentRoot(spec); err != nil {
+			return failed("DocumentRoot", err.Error())
+		}
 	}
 	// Apache and the pools first: the edge routes a PHP site to Apache only
 	// once Apache serves it.
@@ -342,6 +372,20 @@ func (s *sites) routes() []edgeapi.Route {
 		}
 		home := account.Home(spec.GetAccount())
 		root := strings.TrimPrefix(spec.GetDocumentRoot(), home+"/")
+		// The account's web apps answer only if its user listens on their
+		// ports (ADR-0025, decision 3).
+		owner := spec.GetUid()
+		paths := make([]edgeapi.PathRoute, 0, len(spec.GetPathRoutes()))
+		for _, p := range spec.GetPathRoutes() {
+			paths = append(paths, edgeapi.PathRoute{Prefix: p.GetPrefix(), Backend: appBackend(p.GetPort()), Owner: &owner})
+		}
+		// As the edge keeps them: longest first, then by prefix.
+		slices.SortStableFunc(paths, func(a, b edgeapi.PathRoute) int {
+			return cmp.Or(len(b.Prefix)-len(a.Prefix), strings.Compare(a.Prefix, b.Prefix))
+		})
+		if len(paths) == 0 {
+			paths = nil
+		}
 		for _, d := range spec.GetDomains() {
 			r := edgeapi.Route{Host: d.GetName()}
 			switch {
@@ -350,8 +394,13 @@ func (s *sites) routes() []edgeapi.Route {
 			case spec.GetKind() == site.KindPHP:
 				// Apache serves PHP sites, static files included (ADR-0021).
 				r.Backend = webstack.ApacheAddr
+			case spec.GetKind() == site.KindApp:
+				r.Backend, r.Owner = appBackend(spec.GetAppPort()), &owner
 			default:
 				r.Home, r.Root = home, root
+			}
+			if r.Redirect == "" {
+				r.Paths = paths
 			}
 			out = append(out, r)
 		}

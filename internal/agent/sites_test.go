@@ -441,3 +441,77 @@ func TestDatabaseToolsServed(t *testing.T) {
 		t.Errorf("after Delete: routes %+v, tools %+v", edge.routes, web.tools[len(web.tools)-1])
 	}
 }
+
+// TestAppSitesAndPathRoutes checks the routes of an App site and of path
+// routes: each to a web app's port on 127.0.0.1, which only the site's
+// account may own (ADR-0025, decisions 3 and 4).
+func TestAppSitesAndPathRoutes(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "home", "alice"), 0o710); err != nil {
+		t.Fatal(err)
+	}
+	users := newFakeUsers(root)
+	users.groups[account.WebGroup] = Group{Name: account.WebGroup, GID: 990}
+	edge := &fakeSiteEdge{}
+	s := &sites{edge: edge, users: users, root: root, fchown: func(int, int, int) error { return nil }}
+
+	app := siteObject("alice", "shop", 100000, false,
+		&agentv1.SiteDomain{Name: "shop.example"}, &agentv1.SiteDomain{Name: "www.shop.example", RedirectTo: "shop.example"})
+	app.GetSite().Kind, app.GetSite().AppPort = site.KindApp, 21000
+	blog := siteObject("alice", "blog", 100000, false, &agentv1.SiteDomain{Name: "blog.example"})
+	blog.GetSite().PathRoutes = []*agentv1.SitePathRoute{{Prefix: "/api", Port: 21000}, {Prefix: "/api/admin", Port: 21001}, {Prefix: "/ws", Port: 21002}}
+	objects := []*agentv1.DesiredObject{app, blog}
+	s.useDesired(func(string) []*agentv1.DesiredObject { return objects })
+	for _, o := range objects {
+		if r := s.Apply(bg, o); r.State != agentv1.ObjectState_OBJECT_STATE_READY {
+			t.Fatalf("Apply %s = %+v", o.GetId(), r)
+		}
+	}
+	uid := uint32(100000)
+	paths := []edgeapi.PathRoute{
+		{Prefix: "/api/admin", Backend: "127.0.0.1:21001", Owner: &uid},
+		{Prefix: "/api", Backend: "127.0.0.1:21000", Owner: &uid},
+		{Prefix: "/ws", Backend: "127.0.0.1:21002", Owner: &uid},
+	}
+	want := []edgeapi.Route{
+		{Host: "blog.example", Home: "/home/alice", Root: "sites/blog/public", Paths: paths},
+		{Host: "shop.example", Backend: "127.0.0.1:21000", Owner: &uid},
+		{Host: "www.shop.example", Redirect: "shop.example"},
+	}
+	if !slices.EqualFunc(edge.routes, want, edgeapi.Route.Equal) {
+		t.Errorf("routes = %+v", edge.routes)
+	}
+	// An App site has no files.
+	if _, err := os.Stat(filepath.Join(root, "home/alice/sites/shop")); err == nil {
+		t.Error("an App site got a document root")
+	}
+	// Applied again, the edge's table is left as it is: the paths compare
+	// in the edge's order.
+	puts := edge.puts
+	s.Apply(bg, blog)
+	if edge.puts != puts {
+		t.Error("the same table was sent again")
+	}
+
+	for name, mutate := range map[string]func(*agentv1.SiteSpec){
+		"an App site without a port":   func(s *agentv1.SiteSpec) { s.Kind, s.AppPort = site.KindApp, 0 },
+		"an App port out of the range": func(s *agentv1.SiteSpec) { s.Kind, s.AppPort = site.KindApp, 8008 },
+		"a static site with an app":    func(s *agentv1.SiteSpec) { s.AppPort = 21000 },
+		"a bad prefix":                 func(s *agentv1.SiteSpec) { s.PathRoutes = []*agentv1.SitePathRoute{{Prefix: "/api/", Port: 21000}} },
+		"a prefix twice": func(s *agentv1.SiteSpec) {
+			s.PathRoutes = []*agentv1.SitePathRoute{{Prefix: "/a", Port: 21000}, {Prefix: "/a", Port: 21001}}
+		},
+		"a path port out of the range": func(s *agentv1.SiteSpec) { s.PathRoutes = []*agentv1.SitePathRoute{{Prefix: "/a", Port: 443}} },
+		"too many path routes": func(s *agentv1.SiteSpec) {
+			for i := range site.MaxPathRoutes + 1 {
+				s.PathRoutes = append(s.PathRoutes, &agentv1.SitePathRoute{Prefix: "/p" + itoa(i), Port: 21000})
+			}
+		},
+	} {
+		o := siteObject("alice", "bad", 100000, false, &agentv1.SiteDomain{Name: "bad.example"})
+		mutate(o.GetSite())
+		if r := s.Apply(bg, o); r.Reason != "BadSpec" {
+			t.Errorf("%s: %+v", name, r)
+		}
+	}
+}
