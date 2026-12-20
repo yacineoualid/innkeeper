@@ -36,7 +36,8 @@ export function TerminalSession({
     const term = new XTerm({
       cursorBlink: true,
       fontFamily:
-        getComputedStyle(document.documentElement).getPropertyValue("--font-mono") || "monospace",
+        getComputedStyle(document.documentElement).getPropertyValue("--ik-font-mono") ||
+        "monospace",
       fontSize: 14,
       theme: terminalTheme(getComputedStyle(document.documentElement)),
     });
