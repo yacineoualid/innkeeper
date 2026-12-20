@@ -8,11 +8,14 @@ import (
 	"time"
 )
 
-// KindStatic and KindPHP are the kinds of sites, as the database and the
-// agent name them.
+// KindStatic, KindPHP and KindApp are the kinds of sites, as the database
+// and the agent name them.
 const (
 	KindStatic = "static"
 	KindPHP    = "php"
+	// KindApp sends a site's requests to one of its project's web apps
+	// (ADR-0025, decision 4).
+	KindApp = "app"
 )
 
 // PHPVersion is a PHP version that sites can use (ADR-0021, D3 of the P1

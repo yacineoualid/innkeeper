@@ -260,6 +260,7 @@ type Site struct {
 	PhpUploadMaxMib        int32
 	PhpMaxExecutionSeconds int32
 	PhpDisplayErrors       bool
+	AppProcessID           *uuid.UUID
 }
 
 type SiteDomain struct {
@@ -268,6 +269,13 @@ type SiteDomain struct {
 	IsPrimary  bool
 	RedirectTo *string
 	CreatedAt  time.Time
+}
+
+type SitePathRoute struct {
+	SiteID    uuid.UUID
+	Prefix    string
+	ProcessID uuid.UUID
+	CreatedAt time.Time
 }
 
 type SshKey struct {

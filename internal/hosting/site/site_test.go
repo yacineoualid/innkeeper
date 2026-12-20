@@ -92,3 +92,16 @@ func TestPHPSettings(t *testing.T) {
 		}
 	}
 }
+
+func TestCheckPathPrefix(t *testing.T) {
+	for _, ok := range []string{"/api", "/api/v1", "/.well-known/x", "/a-b_c~d.e", "/@user"} {
+		if err := CheckPathPrefix(ok); err != nil {
+			t.Errorf("CheckPathPrefix(%q) = %v", ok, err)
+		}
+	}
+	for _, bad := range []string{"", "/", "api", "/api/", "/api//v1", "/api/../x", "/./api", "/a b", "/a?b", "/a#b", "/a%2f", "/a\\b", "/caf\u00e9", "/" + strings.Repeat("a", 256)} {
+		if err := CheckPathPrefix(bad); err == nil {
+			t.Errorf("CheckPathPrefix(%q) passed", bad)
+		}
+	}
+}
