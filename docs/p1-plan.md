@@ -94,6 +94,7 @@ Sizes are rough: **S** is about one pull request, **M** two or three, **L** four
 - Node.js and Python apps as systemd services in the account's slice and sandbox: start command, environment and secrets, health check, restart policy, logs. The edge routes a domain or a path to them, WebSockets included.
 - Workers with no HTTP port; cron jobs as systemd timers, with their output and history.
 - Server checks: a Node.js app and a cron job.
+- Design: [ADR-0025](adr/0025-process-apps-workers-and-cron-jobs.md), proposed, with six questions for the owner: how the edge reaches a web app (a guarded loopback port), where runtimes come from, environment and secrets, the sandbox around a process, how schedules are written, and path routes.
 
 ### 7. Docker Compose with rootless Podman (M)
 
