@@ -6,7 +6,7 @@ On a single server, the installer sets it up on the main server, listening on po
 
 ## What it does today
 
-The edge is the first part of milestone P1. It serves static sites ([ADR-0020](../adr/0020-sites-and-the-edge-routing-table.md)), passes PHP sites to Apache ([ADR-0021](../adr/0021-php-sites.md)), and can pass a site, or part of it, to a project's web app ([ADR-0025](../adr/0025-process-apps-workers-and-cron-jobs.md)); App sites and path routes reach it from the panel in the next version.
+The edge is the first part of milestone P1. It serves static sites ([ADR-0020](../adr/0020-sites-and-the-edge-routing-table.md)), passes PHP sites to Apache ([ADR-0021](../adr/0021-php-sites.md)), and passes App sites, and sites' path routes, to their project's web apps ([ADR-0025](../adr/0025-process-apps-workers-and-cron-jobs.md); see [Apps, workers and scheduled jobs](processes.md#serving-a-web-app)).
 
 - It serves only the hosts in its **routing table**. Another host gets no certificate, so its HTTPS connection fails; a request whose host is not a site gets **421 Misdirected Request**.
 - It gets a **certificate** for a host the first time someone asks for it, and only for hosts in the table. Certificates come from Let's Encrypt.

@@ -2,7 +2,7 @@
 
 A project can run its own programs on its server, besides its sites: a Node.js or Python app, a queue worker, or a job on a schedule ([ADR-0025](../adr/0025-process-apps-workers-and-cron-jobs.md)). They are managed in the panel, on the project's page, under **Apps, workers and scheduled jobs**.
 
-> **In this version, servers run web apps and workers, with their runtimes; sites do not route to web apps yet.** That comes in the next version, then scheduled jobs, which show **Degraded** with `ScheduledJobsNotRunYet` until then.
+> **In this version, scheduled jobs do not run yet**: they show **Degraded** with `ScheduledJobsNotRunYet` until the next version. Web apps and workers run, with their runtimes, and sites send their visitors to web apps.
 
 ## Who can do what
 
@@ -49,6 +49,17 @@ Each web app and worker runs as a service of the server's, started again when th
 - A change to a process's settings, or to an environment it gets, **restarts** it with the change.
 - To **stop**, a process gets `SIGTERM`, which reaches its own program, and 30 seconds to finish, then it is killed. A program that ends on `SIGTERM` without handling it stops cleanly too.
 - Its **output**, standard output and errors, goes to the server's journal. The panel shows its last lines when it stops; the whole log comes to the panel in a later version.
+
+## Serving a web app
+
+A web app answers visitors through a site, in one of two ways (ADR-0025, decision 4):
+
+- **An App site** sends all of its domains' requests to one web app: choose *An app* as what the site runs, when you create the site or with **Change**, and pick the web app. The site keeps everything sites have: its domains and `www.` aliases, its preview address, its certificates and the DNS check. It has no files.
+- **A path route** sends one path of any site, static, PHP or App, to a web app, such as `/api` to a Node.js app behind a PHP site. `/api` takes `/api` and every path under `/api/`, not `/apix`; the longest path that matches wins, and the path reaches the app as it is, so the app answers `/api/users`, not `/users`. A path route comes before the site's own files: the site's page lists its path routes, so that none hides files by surprise. A site can have 20.
+
+Only a web app of the same project can serve a site. A web app that a site uses cannot be removed: change or remove the site, or its path route, first.
+
+The edge reaches the web app on its port, on `127.0.0.1`, and only if the project's own program accepted the connection: another program on the port gets no visitor, and the visitor gets **502** (see [Ports](#ports) and the [edge's guide](edge.md)). WebSockets pass through.
 
 ## Runtimes
 
