@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { type CDPSession, expect, type Locator, type Page, test } from "@playwright/test";
+import { type CDPSession, expect, type Locator, type Page, request, test } from "@playwright/test";
 import { addVirtualAuthenticator } from "../lib/passkey.ts";
 import { settings } from "../lib/settings.ts";
 import { canCheckSystem, systemCheck } from "../lib/system.ts";
@@ -662,6 +662,114 @@ test("uploads and downloads a site's file in the panel", async () => {
     .click();
   await expect(files.getByRole("button", { name: `${uploaded.name}, file` })).toHaveCount(0);
   if (served) systemCheck("file", account, uid, site.name, site.domain, uploaded.name, "-");
+});
+
+test("keeps the file API inside the project", async () => {
+  test.setTimeout(3 * 60_000);
+  // The panel's own session calls the API, as a script in it could.
+  const projectId = /\/projects\/([0-9a-f-]{36})/.exec(page.url())?.[1] ?? "";
+  expect(projectId, "the page is the project's").not.toBe("");
+  const pub = `sites/${site.name}/public`;
+  const call = async (method: string, body: Record<string, unknown>) => {
+    const res = await page.request.post(`/rpc/innkeeper.hosting.v1.FileService/${method}`, {
+      data: body,
+      headers: { "Connect-Protocol-Version": "1" },
+    });
+    const json = (await res.json().catch(() => ({}))) as { code?: string; url?: string };
+    return { code: json.code ?? (res.ok() ? "ok" : String(res.status())), json };
+  };
+  const base64 = (s: string) => Buffer.from(s).toString("base64");
+
+  // Paths out of the home are refused before the server is asked.
+  for (const path of [`../${victim.account}/x`, "/etc/passwd", `sites/../../${victim.account}`]) {
+    expect((await call("ReadFile", { projectId, path })).code, path).toBe("invalid_argument");
+  }
+  expect(
+    (await call("SendUploadChunk", { uploadId: "made-up", offset: "0", data: "eA==" })).code,
+  ).toBe("not_found");
+
+  // A download link works once, in this session only, as an attachment.
+  const link = async (path: string) => {
+    const r = await call("CreateDownload", { projectId, path });
+    expect(r.code, `a link to ${path}`).toBe("ok");
+    return r.json.url ?? "";
+  };
+  const url = await link(`${pub}/index.html`);
+  const anon = await request.newContext({ baseURL: settings.baseURL, ignoreHTTPSErrors: true });
+  expect((await anon.get(url)).status(), "without the session").toBe(404);
+  await anon.dispose();
+  const res = await page.request.get(url);
+  expect(res.status()).toBe(200);
+  expect(res.headers()["content-type"]).toBe("application/octet-stream");
+  expect(res.headers()["content-disposition"]).toBe("attachment; filename=index.html");
+  expect(res.headers()["content-security-policy"]).toBe("default-src 'none'; sandbox");
+  expect(res.headers()["x-content-type-options"]).toBe("nosniff");
+  expect((await page.request.get(url)).status(), "a second use").toBe(404);
+
+  if (!canCheckSystem) return;
+  // The account's links out of its home, with the cage the only barrier:
+  // files.sh shows that outside the cage the account reads the secret.
+  const planted = systemCheck("files-plant", account, uid, site.name, victim.account);
+  const marker = /marker=(\S+)/.exec(planted)?.[1] ?? "";
+  expect(marker, "files.sh printed its marker").not.toBe("");
+  const attacks: [string, Record<string, unknown>, string[]][] = [
+    ["ListFiles", { path: `${pub}/ik-other-home` }, ["not_found"]],
+    ["ReadFile", { path: `${pub}/ik-other-home/ik-files-check-secret` }, ["not_found"]],
+    ["ReadFile", { path: `${pub}/ik-other-secret` }, ["invalid_argument"]],
+    ["ReadFile", { path: `${pub}/ik-etc/shadow` }, ["not_found"]],
+    ["ReadFile", { path: `${pub}/ik-shadow` }, ["invalid_argument"]],
+    [
+      "WriteFile",
+      {
+        path: `${pub}/ik-other-home/planted.html`,
+        content: base64("<h1>planted</h1>"),
+        create: true,
+      },
+      ["not_found"],
+    ],
+    ["MakeDirectory", { path: `${pub}/ik-other-home/planted` }, ["not_found"]],
+    ["ChangeFileMode", { path: `${pub}/ik-other-home`, mode: 0o777 }, ["invalid_argument"]],
+    [
+      "ChangeFileMode",
+      { path: `${pub}/ik-other-home/ik-files-check-secret`, mode: 0o777 },
+      ["not_found"],
+    ],
+    ["StartUpload", { path: `${pub}/ik-other-home/planted.bin`, size: "4" }, ["not_found"]],
+  ];
+  for (const [method, body, codes] of attacks) {
+    const r = await call(method, { projectId, ...body });
+    expect(codes, `${method} ${body.path}: ${JSON.stringify(r.json)}`).toContain(r.code);
+    expect(JSON.stringify(r.json)).not.toContain(marker);
+  }
+  expect(
+    (
+      await call("WriteFile", {
+        projectId,
+        path: `${pub}/plant.txt`,
+        content: base64("x"),
+        create: true,
+      })
+    ).code,
+  ).toBe("ok");
+  const moved = await call("RenameFile", {
+    projectId,
+    from: `${pub}/plant.txt`,
+    to: `${pub}/ik-other-home/planted.txt`,
+  });
+  expect(moved.code).toBe("not_found");
+  // Downloads through the links: the link is refused, the linked folder is
+  // not there.
+  for (const path of [`${pub}/ik-other-secret`, `${pub}/ik-other-home/ik-files-check-secret`]) {
+    const got = await page.request.get(await link(path));
+    expect(got.status(), path).not.toBe(200);
+    expect(await got.text()).not.toContain(marker);
+  }
+  // Deleting the link to the other home, with what is in it, deletes the
+  // link only.
+  expect(
+    (await call("DeleteFile", { projectId, path: `${pub}/ik-other-home`, recursive: true })).code,
+  ).toBe("ok");
+  systemCheck("files-check", account, uid, site.name, victim.account);
 });
 
 test("runs the account's commands in its cage", async () => {

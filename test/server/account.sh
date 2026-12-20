@@ -10,6 +10,7 @@
 #   account.sh limits NAME UID CPU MEMORY_MIB TASKS     the limits, applied to that process
 #   account.sh absent NAME UID                          everything of the account is gone
 #   account.sh site|links|unserved|webstack|php|attacks|file NAME UID ...  the account's sites: see site.sh
+#   account.sh files-plant|files-check NAME UID ...  attacks on the file manager: see files.sh
 #   account.sh mariadb|mariadb-attacks|postgres|postgres-attacks|tools|databases-gone NAME ...  the account's databases: see database.sh
 #   account.sh ssh-key|ssh NAME UID ...                 the account's SSH and SFTP: see ssh.sh
 #
@@ -179,6 +180,9 @@ site | links | unserved | webstack | php | attacks | file)
 	;;
 mariadb | mariadb-attacks | postgres | postgres-attacks | tools | databases-gone)
 	exec bash "$(dirname "$0")/database.sh" "$@"
+	;;
+files-plant | files-check)
+	exec bash "$(dirname "$0")/files.sh" "$@"
 	;;
 ssh-key | ssh)
 	exec bash "$(dirname "$0")/ssh.sh" "$@"
