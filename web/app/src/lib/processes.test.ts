@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { ProcessKind, ProcessState, RuntimeKind } from "@innkeeper/api";
+import { describe, expect, it } from "vitest";
+import {
+  checkCommand,
+  checkProcessName,
+  checkVariableName,
+  describeProcessState,
+  memoryMiB,
+  parseMemoryMiB,
+  parseRuntimeKey,
+  parseTimeLimitMinutes,
+  processRefreshInterval,
+  runtimeKey,
+  runtimeLabel,
+} from "./processes.ts";
+
+describe("processes", () => {
+  it("names runtimes and keeps them in forms", () => {
+    expect(runtimeLabel({ kind: RuntimeKind.NODE, version: "22" })).toBe("Node.js 22");
+    expect(runtimeLabel({ kind: RuntimeKind.NONE, version: "" })).toBe("No runtime");
+    expect(runtimeLabel(undefined)).toBe("No runtime");
+    const key = runtimeKey({ kind: RuntimeKind.PHP, version: "8.4" });
+    expect(parseRuntimeKey(key)).toEqual({ kind: RuntimeKind.PHP, version: "8.4" });
+    expect(parseRuntimeKey(runtimeKey(undefined))).toEqual({ kind: RuntimeKind.NONE, version: "" });
+  });
+
+  it("describes states", () => {
+    expect(
+      describeProcessState({
+        state: ProcessState.READY,
+        kind: ProcessKind.WEB,
+        reason: "",
+        message: "",
+      }).label,
+    ).toBe("Running");
+    expect(
+      describeProcessState({
+        state: ProcessState.READY,
+        kind: ProcessKind.SCHEDULED,
+        reason: "",
+        message: "",
+      }).label,
+    ).toBe("Scheduled");
+    expect(
+      describeProcessState({
+        state: ProcessState.DEGRADED,
+        kind: ProcessKind.WEB,
+        reason: "ProcessesNotRunYet",
+        message: "not yet",
+      }),
+    ).toEqual({ label: "Degraded", tone: "warning", detail: "Not yet. (ProcessesNotRunYet)" });
+    expect(processRefreshInterval([{ state: ProcessState.APPLYING }])).toBe(3_000);
+    expect(processRefreshInterval([{ state: ProcessState.READY }])).toBe(15_000);
+  });
+
+  it("checks names, commands and variables as the control plane does", () => {
+    expect(checkProcessName("queue-worker")).toBeUndefined();
+    for (const bad of ["", "a", "Api", "1api", "api-", "api_1"])
+      expect(checkProcessName(bad), bad).toBeDefined();
+    expect(checkCommand("node server.js")).toBeUndefined();
+    expect(checkCommand(" ")).toBe("Enter the command.");
+    expect(checkCommand("a\nb")).toBe("The command must be one line.");
+    expect(checkCommand("x".repeat(4097), "the build command")).toBe(
+      "The build command is longer than 4 KiB.",
+    );
+    expect(checkVariableName("DATABASE_URL")).toBeUndefined();
+    expect(checkVariableName("PORT")).toBe("PORT is set by Innkeeper.");
+    expect(checkVariableName("1A")).toBeDefined();
+  });
+
+  it("reads memory caps and time limits", () => {
+    expect(parseMemoryMiB("")).toBe(0n);
+    expect(parseMemoryMiB("512")).toBe(512n * 1024n * 1024n);
+    expect(parseMemoryMiB("32")).toBe("A memory cap is at least 64 MiB.");
+    expect(parseMemoryMiB("1.5")).toBe("Enter a number of MiB, such as 512.");
+    expect(memoryMiB(256n * 1024n * 1024n)).toBe("256");
+    expect(memoryMiB(0n)).toBe("");
+    expect(parseTimeLimitMinutes("")).toBe(0);
+    expect(parseTimeLimitMinutes("90")).toBe(5400);
+    expect(parseTimeLimitMinutes("0")).toBeTypeOf("string");
+    expect(parseTimeLimitMinutes("1441")).toBeTypeOf("string");
+  });
+});
