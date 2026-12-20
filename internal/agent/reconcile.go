@@ -46,6 +46,13 @@ type backgrounder interface {
 	background(ctx context.Context)
 }
 
+// requeuer is a reconciler whose background work can change what Apply
+// reports, such as a process's health checks: it asks for an object to be
+// reconciled again.
+type requeuer interface {
+	useRequeue(requeue func(kind, id string))
+}
+
 // Result is what a reconciler reached.
 type Result struct {
 	State   agentv1.ObjectState
@@ -101,6 +108,19 @@ func newWorker(d *desired, reconcilers map[string]Reconciler, resync, retry time
 		kick:        make(chan struct{}, 1),
 		report:      make(chan struct{}, 1),
 		requests:    newRequests(reconcilers),
+	}
+}
+
+// connect gives the reconcilers what they ask of the worker: the node's
+// objects, and a way to have one reconciled again.
+func (w *worker) connect() {
+	for _, r := range w.reconcilers {
+		if da, ok := r.(desiredAware); ok {
+			da.useDesired(w.desired.ofKind)
+		}
+		if rq, ok := r.(requeuer); ok {
+			rq.useRequeue(func(kind, id string) { w.enqueue(key{Kind: kind, ID: id}) })
+		}
 	}
 }
 

@@ -103,7 +103,7 @@ func New(cfg Config, log *slog.Logger) *Agent {
 		cfg.Reconcilers = map[string]Reconciler{
 			account.Kind: newAccounts(), edgeapi.Kind: newEdge(), site.Kind: web,
 			database.Kind: dbs, database.UserKind: dbs, database.ToolsKind: toolsReconciler{web},
-			process.Kind: processes{},
+			process.Kind: newProcesses(),
 		}
 	}
 	if cfg.ResyncInterval == 0 {
@@ -195,12 +195,8 @@ func (a *Agent) startWorker(ctx context.Context, node uuid.UUID) *nodeWorker {
 	default:
 		a.log.Info("loaded the desired state", "revision", d.revision, "objects", len(d.objects))
 	}
-	for _, r := range a.cfg.Reconcilers {
-		if da, ok := r.(desiredAware); ok {
-			da.useDesired(d.ofKind)
-		}
-	}
 	w := newWorker(d, a.cfg.Reconcilers, a.cfg.ResyncInterval, a.cfg.RetryInterval, a.log)
+	w.connect()
 	ctx, cancel := context.WithCancel(ctx)
 	var wg sync.WaitGroup
 	wg.Go(func() { w.run(ctx) })

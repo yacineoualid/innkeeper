@@ -4,17 +4,703 @@ package agent
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
+	"github.com/yacineoualid/innkeeper/internal/agent/webstack"
+	"github.com/yacineoualid/innkeeper/internal/cage"
+	"github.com/yacineoualid/innkeeper/internal/hosting/account"
+	"github.com/yacineoualid/innkeeper/internal/hosting/process"
 )
 
-// processes will run projects' web apps, workers and scheduled jobs
-// (ADR-0025). Until then it says so, and lets removed ones go, so that
-// their names and ports come free.
-type processes struct{}
+const (
+	// procUnitPrefix starts the names of the processes' units:
+	// innkeeper-proc-<account>-<name>.service. Account names have no
+	// hyphen, so two accounts' names never meet.
+	procUnitPrefix = "innkeeper-proc-"
+	// processDir holds each process's Service, in a folder per account,
+	// which only root reads.
+	processDir = "/etc/innkeeper/processes"
+	// AppsFirewallUnit loads the rule on the apps' ports.
+	AppsFirewallUnit = "innkeeper-apps-firewall.service"
+	appsFirewallFile = "/etc/innkeeper/apps-firewall.nft"
+	appsTable        = "innkeeper-apps"
+	unitDir          = "/etc/systemd/system"
+	wantsDir         = unitDir + "/multi-user.target.wants"
+	nftProgram       = "/usr/sbin/nft"
 
-func (processes) Apply(context.Context, *agentv1.DesiredObject) Result {
-	return degraded("ProcessesNotRunYet", "this version of the agent does not run processes yet; the next one does")
+	// restartDelay, startBurst and startWindow are systemd's restart
+	// policy: a process that ends starts again after 5 seconds, and after
+	// 5 starts within 5 minutes systemd stops trying.
+	restartDelay = 5 * time.Second
+	startBurst   = 5
+	startWindow  = 5 * time.Minute
+	// failedRetry is how long a process that systemd stopped trying stays
+	// stopped before the agent starts it again, as it may have failed for a
+	// while only, such as when its database was down.
+	failedRetry = 5 * time.Minute
+	// outputLines is how many of its last lines of output a process's
+	// status shows when it does not run.
+	outputLines = 10
+)
+
+// processes runs a project's web apps and workers as systemd services of
+// the agent's, each as its account, in the account's slice and cage
+// (ADR-0025, decision 2). Web apps' ports are guarded (decision 3), and
+// their health is checked in the background (decision 7).
+type processes struct {
+	// root is where the file system starts: "/" on a server, a temporary
+	// directory in tests.
+	root    string
+	units   unitManager
+	users   Users
+	ports   portTable
+	isRoot  func() bool
+	selinux func() bool
+	// probe checks a web app: its health path, or that its port takes
+	// connections.
+	probe func(ctx context.Context, port uint32, path string) error
+	// guardCheck reports whether the rule on the ports is loaded; nil asks
+	// nft.
+	guardCheck func(ctx context.Context) bool
+	now        func() time.Time
+	log        *slog.Logger
+
+	objects func(kind string) []*agentv1.DesiredObject
+	requeue func(kind, id string)
+
+	mu sync.Mutex
+	// health is what the background checks found, by object ID.
+	health map[string]*health
+	// started is when the agent last started a process that systemd had
+	// stopped trying, by object ID.
+	started map[string]time.Time
+	// seen is each process's unit state at the last background check.
+	seen map[string]string
 }
 
-func (processes) Delete(context.Context, *agentv1.DesiredObject) Result { return deleted() }
+// health is the state of a web app's checks.
+type health struct {
+	// failures counts the checks that failed in a row.
+	failures int
+	// reason and message are the problem shown until a check passes.
+	reason, message string
+}
+
+func newProcesses() *processes {
+	return &processes{
+		root:    "/",
+		units:   systemctlUnits{root: "/"},
+		users:   shadowUsers{root: "/"},
+		ports:   procPorts{root: "/"},
+		isRoot:  func() bool { return os.Geteuid() == 0 },
+		selinux: func() bool { return rhelSELinux("/") },
+		probe:   probeApp,
+		now:     time.Now,
+		log:     slog.Default(),
+	}
+}
+
+// useDesired gives the reconciler the node's processes, for the rule on
+// their ports and their health checks.
+func (p *processes) useDesired(objects func(kind string) []*agentv1.DesiredObject) {
+	p.objects = objects
+}
+
+// useRequeue lets the background checks ask for a process to be applied
+// again, so that its status shows what they found.
+func (p *processes) useRequeue(requeue func(kind, id string)) { p.requeue = requeue }
+
+// processOf checks a process spec again before it is used in paths, unit
+// files and commands.
+func processOf(obj *agentv1.DesiredObject) (*agentv1.ProcessSpec, *Result) {
+	spec := obj.GetProcess()
+	bad := func(msg string) (*agentv1.ProcessSpec, *Result) {
+		r := failed("BadSpec", msg)
+		return nil, &r
+	}
+	if spec == nil {
+		return bad("the object has no process spec")
+	}
+	a := cage.Account{Name: spec.GetAccount(), Home: account.Home(spec.GetAccount())}
+	switch kind, port := spec.GetKind(), spec.GetPort(); {
+	case account.CheckName(spec.GetAccount()) != nil:
+		return bad(fmt.Sprintf("account name %q is not valid", spec.GetAccount()))
+	case account.CheckUID(spec.GetUid()) != nil:
+		return bad(fmt.Sprintf("UID %d is outside the range for accounts", spec.GetUid()))
+	case process.CheckName(spec.GetName()) != nil:
+		return bad(fmt.Sprintf("process name %q is not valid", spec.GetName()))
+	case kind != process.KindWeb && kind != process.KindWorker && kind != process.KindScheduled:
+		return bad(fmt.Sprintf("this agent does not run processes of kind %q; update it", kind))
+	case process.CheckCommand("the command", spec.GetCommand()) != nil:
+		return bad("the command is not one line of text")
+	case !cage.InHome(a, spec.GetFolder()):
+		return bad(fmt.Sprintf("the folder %q is not in the account's home", spec.GetFolder()))
+	case kind == process.KindWeb && (port < process.FirstPort || port > process.LastPort):
+		return bad(fmt.Sprintf("port %d is outside the apps' range", port))
+	case kind != process.KindWeb && port != 0:
+		return bad("only a web app has a port")
+	case process.CheckHealthPath(spec.GetHealthPath()) != nil:
+		return bad(fmt.Sprintf("health-check path %q is not valid", spec.GetHealthPath()))
+	case spec.GetMemoryMaxBytes() != 0 && spec.GetMemoryMaxBytes() < process.MinMemory:
+		return bad("the memory cap is below 64 MiB")
+	}
+	for _, e := range spec.GetEnvironment() {
+		if err := process.CheckVariable(e.GetName(), e.GetValue().GetValue()); err != nil {
+			return bad(fmt.Sprintf("environment variable %q: %v", e.GetName(), err))
+		}
+		if len(e.GetValue().GetSealed()) > 0 {
+			r := failed("SealedSecret", fmt.Sprintf("the secret %s came sealed: the control plane must open it as it sends it", e.GetName()))
+			return nil, &r
+		}
+	}
+	return spec, nil
+}
+
+// processUnit is the name of a process's service.
+func processUnit(spec *agentv1.ProcessSpec) string {
+	return procUnitPrefix + spec.GetAccount() + "-" + spec.GetName() + ".service"
+}
+
+// serviceFile is where a process's Service is kept.
+func serviceFile(spec *agentv1.ProcessSpec) string {
+	return processDir + "/" + spec.GetAccount() + "/" + spec.GetName() + ".json"
+}
+
+func (p *processes) path(name string) string { return filepath.Join(p.root, name) }
+
+func (p *processes) Apply(ctx context.Context, obj *agentv1.DesiredObject) Result {
+	spec, bad := processOf(obj)
+	if bad != nil {
+		return *bad
+	}
+	switch {
+	case spec.GetKind() == process.KindScheduled:
+		return degraded("ScheduledJobsNotRunYet", "this version of the agent does not run scheduled jobs yet; the next one does")
+	case spec.GetRuntime() != "":
+		return degraded("RuntimeNotInstalledYet", fmt.Sprintf(
+			"this version of the agent does not install %s yet; the next one does. Without a runtime, the command runs as it is", spec.GetRuntime()))
+	case !p.isRoot():
+		return failed("NotRoot", "the agent must run as root to run processes")
+	case !p.units.Running():
+		return failed("NoSystemd", "processes run as systemd services, and systemd is not running on this server")
+	}
+	if u, err := p.users.UserByName(spec.GetAccount()); err != nil {
+		return failed("SystemError", err.Error())
+	} else if u == nil || u.UID != spec.GetUid() {
+		return failed("AccountNotReady", "the account's Linux user is not on this server yet")
+	}
+
+	serviceChanged, err := p.writeService(spec)
+	if err != nil {
+		return failed("SystemError", err.Error())
+	}
+	unit := processUnit(spec)
+	unitChanged, err := p.writeUnit(unit, processUnitFile(spec, p.selinux()))
+	if err != nil {
+		return failed("SystemError", err.Error())
+	}
+	guard, err := p.writeGuard()
+	if err != nil {
+		return failed("PortGuard", err.Error())
+	}
+	if unitChanged || guard.unitChanged {
+		if err := p.units.Systemctl(ctx, "daemon-reload"); err != nil {
+			return failed("SystemdReload", err.Error())
+		}
+	}
+	if err := p.loadGuard(ctx, guard); err != nil {
+		return failed("PortGuard", err.Error())
+	}
+
+	st, err := p.units.State(ctx, unit)
+	if err != nil {
+		return failed("SystemError", err.Error())
+	}
+	id := obj.GetId()
+	var start []string
+	switch {
+	case serviceChanged || unitChanged:
+		// A new setting or environment: the process starts again with it.
+		start = []string{"restart", unit}
+		p.forgetHealth(id)
+	case st.Active == "failed" && p.retryDue(id):
+		start = []string{"start", unit}
+	case st.Active == "inactive":
+		start = []string{"start", unit}
+	}
+	if start != nil {
+		_ = p.units.Systemctl(ctx, "reset-failed", unit) // only clears a count
+		if err := p.units.Systemctl(ctx, start...); err != nil {
+			return failed("StartFailed", strings.ReplaceAll(err.Error(), "\n", " ")+p.output(ctx, unit))
+		}
+		p.markStarted(id)
+		if st, err = p.units.State(ctx, unit); err != nil {
+			return failed("SystemError", err.Error())
+		}
+	}
+	return p.result(ctx, id, spec, unit, st)
+}
+
+// result is what a process's unit state and health checks say.
+func (p *processes) result(ctx context.Context, id string, spec *agentv1.ProcessSpec, unit string, st unitState) Result {
+	switch st.Active {
+	case "active":
+		if h := p.healthOf(id); h.reason != "" {
+			return degraded(h.reason, h.message)
+		}
+		return ready()
+	case "activating", "reloading":
+		if st.Sub == "auto-restart" {
+			return degraded("Restarting", fmt.Sprintf("it stopped (%s) and starts again in %d seconds; systemd has started it again %d times.%s",
+				st.Result, int(restartDelay.Seconds()), st.Restarts, p.output(ctx, unit)))
+		}
+		return degraded("Starting", "it is starting")
+	case "failed":
+		why := fmt.Sprintf("it stopped (%s), and systemd did not start it again", st.Result)
+		if st.Result == "start-limit-hit" {
+			why = fmt.Sprintf("it stopped %d times within %d minutes, so systemd stopped trying", startBurst, int(startWindow.Minutes()))
+		}
+		return failed("Stopped", fmt.Sprintf("%s; the agent starts it again %d minutes after it last did.%s",
+			why, int(failedRetry.Minutes()), p.output(ctx, unit)))
+	}
+	return degraded("NotRunning", fmt.Sprintf("it is %s; the agent starts it again at its next check", st.Active))
+}
+
+// output returns a unit's last lines of output, for a status message: the
+// message is a sentence, then these lines, one per line, which the panel
+// shows apart.
+func (p *processes) output(ctx context.Context, unit string) string {
+	lines := p.units.Journal(ctx, unit, outputLines)
+	if len(lines) == 0 {
+		return ""
+	}
+	return "\n" + strings.Join(lines, "\n")
+}
+
+func (p *processes) Delete(ctx context.Context, obj *agentv1.DesiredObject) Result {
+	spec, bad := processOf(obj)
+	if bad != nil {
+		return *bad
+	}
+	if !p.isRoot() {
+		return failed("NotRoot", "the agent must run as root to run processes")
+	}
+	unit := processUnit(spec)
+	running := p.units.Running()
+	if running {
+		if err := p.units.Systemctl(ctx, "stop", unit); err != nil && !strings.Contains(err.Error(), "not loaded") {
+			return failed("SystemdStop", err.Error())
+		}
+	}
+	removed := false
+	for _, f := range []string{filepath.Join(wantsDir, unit), filepath.Join(unitDir, unit), serviceFile(spec)} {
+		gone, err := removeDropIn(p.path(f))
+		if err != nil {
+			return failed("SystemError", err.Error())
+		}
+		removed = removed || (gone && f != serviceFile(spec))
+	}
+	_ = os.Remove(p.path(filepath.Dir(serviceFile(spec)))) // only if nothing else is in it
+	if running {
+		if removed {
+			if err := p.units.Systemctl(ctx, "daemon-reload"); err != nil {
+				return failed("SystemdReload", err.Error())
+			}
+		}
+		_ = p.units.Systemctl(ctx, "reset-failed", unit) // a failed unit stays listed until then
+		// The rule on the ports, without this app's port. The rule is only
+		// written where processes ran: a server never had it otherwise.
+		if _, err := os.Stat(p.path(appsFirewallFile)); err == nil {
+			guard, err := p.writeGuard()
+			if err == nil {
+				err = p.loadGuard(ctx, guard)
+			}
+			if err != nil {
+				return failed("PortGuard", err.Error())
+			}
+		}
+	}
+	p.forgetHealth(obj.GetId())
+	return deleted()
+}
+
+// writeService writes the process's Service, which only root reads, and
+// reports whether it changed.
+func (p *processes) writeService(spec *agentv1.ProcessSpec) (bool, error) {
+	s := cage.Service{Command: spec.GetCommand(), Folder: spec.GetFolder(), Env: map[string]string{}}
+	if spec.GetKind() == process.KindWeb {
+		s.Env["PORT"] = strconv.FormatUint(uint64(spec.GetPort()), 10)
+		s.Env["HOST"] = "127.0.0.1"
+	}
+	// The project's environment comes first, then the process's own: a
+	// later entry wins.
+	for _, e := range spec.GetEnvironment() {
+		s.Env[e.GetName()] = e.GetValue().GetValue()
+	}
+	path := p.path(serviceFile(spec))
+	body := s.Marshal()
+	if old, err := os.ReadFile(path); err == nil && string(old) == string(body) { //nolint:gosec // a path the agent builds
+		return false, nil
+	}
+	for _, dir := range []string{processDir, filepath.Dir(serviceFile(spec))} {
+		if err := os.MkdirAll(p.path(dir), 0o700); err != nil {
+			return false, fmt.Errorf("create %s: %w", dir, err)
+		}
+		if err := os.Chmod(p.path(dir), 0o700); err != nil { //nolint:gosec // a directory, root's alone
+			return false, fmt.Errorf("set the mode of %s: %w", dir, err)
+		}
+	}
+	return true, writeFileMode(path, body, 0o600)
+}
+
+// writeUnit writes a unit file and the link that starts it at boot, and
+// reports whether either changed.
+func (p *processes) writeUnit(unit, body string) (bool, error) {
+	changed, err := writeIfChanged(p.path(filepath.Join(unitDir, unit)), []byte(body))
+	if err != nil {
+		return false, err
+	}
+	linked, err := p.link(unit)
+	return changed || linked, err
+}
+
+// link enables a unit as systemctl enable does for WantedBy=
+// multi-user.target, and reports whether it was not.
+func (p *processes) link(unit string) (bool, error) {
+	link, target := p.path(filepath.Join(wantsDir, unit)), filepath.Join(unitDir, unit)
+	if t, err := os.Readlink(link); err == nil && t == target {
+		return false, nil
+	}
+	if err := os.MkdirAll(filepath.Dir(link), 0o755); err != nil { //nolint:gosec // systemd's directory
+		return false, err
+	}
+	_ = os.Remove(link)
+	if err := os.Symlink(target, link); err != nil {
+		return false, fmt.Errorf("enable %s: %w", unit, err)
+	}
+	return true, nil
+}
+
+// guardFiles is what writeGuard changed.
+type guardFiles struct{ rulesChanged, unitChanged bool }
+
+// writeGuard writes the rule on the apps' ports from every web app of the
+// node, and the unit that loads it.
+func (p *processes) writeGuard() (guardFiles, error) {
+	var g guardFiles
+	if _, err := os.Stat(p.path(nftProgram)); err != nil {
+		return g, errors.New("nftables is not installed: install the nftables package, which guards the apps' ports")
+	}
+	var edge *uint32
+	if u, err := p.users.UserByName(webstack.EdgeUser); err == nil && u != nil {
+		edge = &u.UID
+	}
+	var err error
+	if g.rulesChanged, err = writeIfChanged(p.path(appsFirewallFile), []byte(appsFirewallRules(edge, p.webApps()))); err != nil {
+		return g, err
+	}
+	g.unitChanged, err = p.writeUnit(AppsFirewallUnit, appsFirewallUnit)
+	return g, err
+}
+
+// loadGuard makes the rule apply: systemd loads it again, as one change,
+// when it changed or when it is not loaded.
+func (p *processes) loadGuard(ctx context.Context, g guardFiles) error {
+	st, err := p.units.State(ctx, AppsFirewallUnit)
+	if err != nil {
+		return err
+	}
+	if g.rulesChanged || g.unitChanged || st.Active != "active" {
+		// Reloading, rather than restarting, never leaves the ports without
+		// the rule, nor restarts the web apps, which require the unit.
+		return p.units.Systemctl(ctx, "reload-or-restart", AppsFirewallUnit)
+	}
+	return nil
+}
+
+// portOwner is a web app's port and the account that may connect to it.
+type portOwner struct{ port, uid uint32 }
+
+// webApps returns the node's web apps' ports and accounts.
+func (p *processes) webApps() []portOwner {
+	var out []portOwner
+	for _, spec := range p.live() {
+		if spec.GetKind() == process.KindWeb {
+			out = append(out, portOwner{port: spec.GetPort(), uid: spec.GetUid()})
+		}
+	}
+	slices.SortFunc(out, func(a, b portOwner) int { return int(a.port) - int(b.port) })
+	return out
+}
+
+// live returns the node's processes that are not being removed, with valid
+// specs, by object ID.
+func (p *processes) live() map[string]*agentv1.ProcessSpec {
+	out := map[string]*agentv1.ProcessSpec{}
+	if p.objects == nil {
+		return out
+	}
+	for _, o := range p.objects(process.Kind) {
+		if spec, bad := processOf(o); bad == nil && !o.GetDeleted() {
+			out[o.GetId()] = spec
+		}
+	}
+	return out
+}
+
+func (p *processes) retryDue(id string) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.now().Sub(p.started[id]) >= failedRetry
+}
+
+func (p *processes) markStarted(id string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.started == nil {
+		p.started = map[string]time.Time{}
+	}
+	p.started[id] = p.now()
+}
+
+func (p *processes) healthOf(id string) health {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if h := p.health[id]; h != nil {
+		return *h
+	}
+	return health{}
+}
+
+func (p *processes) forgetHealth(id string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	delete(p.health, id)
+	delete(p.seen, id)
+}
+
+// rhelSELinux reports whether the server is of the RHEL family with SELinux
+// on, where the processes' units run in unconfined_service_t, as PHP-FPM's
+// do (ADR-0021).
+func rhelSELinux(root string) bool {
+	if _, err := os.Stat(filepath.Join(root, "sys/fs/selinux/enforce")); err != nil {
+		return false
+	}
+	b, err := os.ReadFile(filepath.Join(root, "etc/os-release")) //nolint:gosec // a fixed path
+	if err != nil {
+		return false
+	}
+	o := parseOSRelease(string(b))
+	return slices.ContainsFunc(append([]string{o.ID}, o.IDLike...), func(id string) bool {
+		return id == "rhel" || id == "fedora" || id == "centos"
+	})
+}
+
+// processUnitFile is a process's service (ADR-0025, decision 2). It holds
+// no text that people wrote: the command, the folder and the environment
+// come from the Service file on standard input, which systemd opens as
+// root, before it drops privileges. Names are checked by processOf.
+//
+// The hardening is PHP-FPM's (ADR-0021), but for three options that
+// bubblewrap cannot work under: ProtectKernelTunables= and
+// ProtectKernelLogs= cover parts of /proc, after which the kernel refuses
+// the cage a /proc of its own; the system call filter is the cage's.
+func processUnitFile(spec *agentv1.ProcessSpec, selinux bool) string {
+	var b strings.Builder
+	what := "worker"
+	if spec.GetKind() == process.KindWeb {
+		what = "web app"
+	}
+	b.WriteString("# Written by innkeeper-agent (ADR-0025). Changes here are overwritten.\n[Unit]\n")
+	fmt.Fprintf(&b, "Description=Innkeeper: the %s %s of %s\n", what, spec.GetName(), spec.GetAccount())
+	if spec.GetKind() == process.KindWeb {
+		// Not without the rule on the ports.
+		fmt.Fprintf(&b, "Requires=%s\nAfter=network.target %s\n", AppsFirewallUnit, AppsFirewallUnit)
+	} else {
+		b.WriteString("After=network.target\n")
+	}
+	fmt.Fprintf(&b, "StartLimitIntervalSec=%d\nStartLimitBurst=%d\n\n", int(startWindow.Seconds()), startBurst)
+	b.WriteString("[Service]\nType=exec\n")
+	fmt.Fprintf(&b, "User=%s\nGroup=%s\nSlice=user-%d.slice\n", spec.GetAccount(), spec.GetAccount(), spec.GetUid())
+	fmt.Fprintf(&b, "StandardInput=file:%s\nStandardOutput=journal\nStandardError=journal\nSyslogIdentifier=%s\n", serviceFile(spec), spec.GetName())
+	fmt.Fprintf(&b, "ExecStart=%s -service\n", cage.Path)
+	// systemd signals only ik-cage, which passes the signal on to the
+	// command in the cage and waits for it; 143 is a command ended by it.
+	fmt.Fprintf(&b, "Restart=always\nRestartSec=%d\nKillMode=mixed\nTimeoutStopSec=30\nSuccessExitStatus=143\n", int(restartDelay.Seconds()))
+	if m := spec.GetMemoryMaxBytes(); m > 0 {
+		fmt.Fprintf(&b, "MemoryMax=%d\n", m)
+	}
+	fmt.Fprintf(&b, `UMask=0022
+ProtectSystem=strict
+ProtectHome=tmpfs
+BindPaths=%s
+PrivateTmp=yes
+ProtectProc=invisible
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+SystemCallArchitectures=native
+`, account.Home(spec.GetAccount()))
+	if selinux {
+		b.WriteString("SELinuxContext=system_u:system_r:unconfined_service_t:s0\n")
+	}
+	b.WriteString("\n[Install]\nWantedBy=multi-user.target\n")
+	return b.String()
+}
+
+// appsFirewallRules guards the apps' ports (ADR-0025, decision 3): on any
+// of the server's own addresses, only root, the edge and the port's own
+// account may connect to a port of the range, and the range is closed to
+// the outside, as an app may listen on every address.
+func appsFirewallRules(edgeUID *uint32, owners []portOwner) string {
+	allowed := "0"
+	if edgeUID != nil {
+		allowed = "0, " + strconv.FormatUint(uint64(*edgeUID), 10)
+	}
+	elements := ""
+	if len(owners) > 0 {
+		pairs := make([]string, len(owners))
+		for i, o := range owners {
+			pairs[i] = fmt.Sprintf("%d . %d", o.port, o.uid)
+		}
+		elements = "\n\t\telements = { " + strings.Join(pairs, ", ") + " }"
+	}
+	return fmt.Sprintf(`#!/usr/sbin/nft -f
+# Written by innkeeper-agent (ADR-0025): who may connect to the apps' ports.
+table inet %[1]s
+delete table inet %[1]s
+table inet %[1]s {
+	set owners {
+		type inet_service . uid%[2]s
+	}
+	chain output {
+		type filter hook output priority filter; policy accept;
+		tcp dport %[3]d-%[4]d fib daddr type local meta skuid != { %[5]s } tcp dport . meta skuid != @owners reject with tcp reset
+	}
+	chain input {
+		type filter hook input priority filter; policy accept;
+		iifname != "lo" tcp dport %[3]d-%[4]d drop
+	}
+}
+`, appsTable, elements, process.FirstPort, process.LastPort, allowed)
+}
+
+// appsFirewallUnit loads the rule at boot, before the web apps, which
+// require it. Reloading replaces the whole table as one change.
+const appsFirewallUnit = `# Written by innkeeper-agent (ADR-0025).
+[Unit]
+Description=Innkeeper: who may connect to the apps' ports
+After=nftables.service firewalld.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=` + nftProgram + ` -f ` + appsFirewallFile + `
+ExecReload=` + nftProgram + ` -f ` + appsFirewallFile + `
+ExecStop=` + nftProgram + ` delete table inet ` + appsTable + `
+
+[Install]
+WantedBy=multi-user.target
+`
+
+// unitState is what systemd says of a unit.
+type unitState struct {
+	// Active is ActiveState: active, activating, deactivating, inactive,
+	// failed or reloading.
+	Active string
+	// Sub is SubState, such as running or auto-restart.
+	Sub string
+	// Result is how it last ended, such as exit-code or start-limit-hit.
+	Result string
+	// Restarts is NRestarts, the automatic restarts since it was started.
+	Restarts int
+}
+
+// unitManager runs systemctl and journalctl; tests replace it.
+type unitManager interface {
+	Running() bool
+	Systemctl(ctx context.Context, args ...string) error
+	State(ctx context.Context, unit string) (unitState, error)
+	// Journal returns a unit's last lines of output, or none.
+	Journal(ctx context.Context, unit string, lines int) []string
+}
+
+// systemctlUnits is the real unitManager.
+type systemctlUnits struct{ root string }
+
+func (u systemctlUnits) Running() bool { return systemdManager(u).Running() }
+
+func (systemctlUnits) Systemctl(ctx context.Context, args ...string) error {
+	return run(ctx, "systemctl", args...)
+}
+
+func (systemctlUnits) State(ctx context.Context, unit string) (unitState, error) {
+	out, err := output(ctx, "systemctl", "show", "--property=ActiveState,SubState,Result,NRestarts", "--", unit)
+	if err != nil {
+		return unitState{}, err
+	}
+	return parseUnitState(out), nil
+}
+
+func (systemctlUnits) Journal(ctx context.Context, unit string, n int) []string {
+	out, err := output(ctx, "journalctl", "--unit="+unit, "--lines="+strconv.Itoa(n), "--output=cat", "--no-pager", "--quiet")
+	if err != nil {
+		return nil
+	}
+	return outputTail(out, n)
+}
+
+// parseUnitState reads systemctl show's KEY=VALUE lines.
+func parseUnitState(out string) unitState {
+	var st unitState
+	for l := range strings.SplitSeq(out, "\n") {
+		k, v, _ := strings.Cut(l, "=")
+		switch k {
+		case "ActiveState":
+			st.Active = v
+		case "SubState":
+			st.Sub = v
+		case "Result":
+			st.Result = v
+		case "NRestarts":
+			st.Restarts, _ = strconv.Atoi(v)
+		}
+	}
+	return st
+}
+
+// outputTail returns the last n lines of out, each cut to 200 bytes of
+// text, for a status message.
+func outputTail(out string, n int) []string {
+	lines := strings.Split(strings.TrimRight(out, "\n"), "\n")
+	if len(lines) == 1 && lines[0] == "" {
+		return nil
+	}
+	if len(lines) > n {
+		lines = lines[len(lines)-n:]
+	}
+	for i, l := range lines {
+		l = strings.ToValidUTF8(l, "?")
+		if len(l) > 200 {
+			l = strings.ToValidUTF8(l[:200], "") + "…"
+		}
+		lines[i] = l
+	}
+	return lines
+}

@@ -754,3 +754,28 @@ func TestDropInContent(t *testing.T) {
 		t.Errorf("drop-in\n%s\nwant\n%s", got, want)
 	}
 }
+
+// requeueReconciler asks for objects again, as the processes' health
+// checks do.
+type requeueReconciler struct {
+	fakeReconciler
+	objects func(string) []*agentv1.DesiredObject
+	requeue func(kind, id string)
+}
+
+func (r *requeueReconciler) useDesired(o func(string) []*agentv1.DesiredObject) { r.objects = o }
+func (r *requeueReconciler) useRequeue(q func(kind, id string))                 { r.requeue = q }
+
+func TestWorkerConnect(t *testing.T) {
+	d, _ := loadDesired(t.TempDir(), uuid.New())
+	r := &requeueReconciler{}
+	w := newWorker(d, map[string]Reconciler{"process": r}, time.Hour, time.Minute, slog.New(slog.DiscardHandler))
+	w.connect()
+	if r.objects == nil || r.requeue == nil {
+		t.Fatal("the reconciler was not connected")
+	}
+	r.requeue("process", "p1")
+	if k, ok := w.next(); !ok || k != (key{Kind: "process", ID: "p1"}) {
+		t.Errorf("next = %v, %v", k, ok)
+	}
+}

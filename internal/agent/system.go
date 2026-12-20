@@ -172,6 +172,21 @@ func run(ctx context.Context, name string, args ...string) error {
 	return nil
 }
 
+// output runs a command, as run does, and returns its standard output.
+func output(ctx context.Context, name string, args ...string) (string, error) {
+	cmd := exec.CommandContext(ctx, name, args...) //nolint:gosec // as run
+	var out, errs bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &errs
+	if err := cmd.Run(); err != nil {
+		msg := strings.TrimSpace(errs.String())
+		if msg == "" {
+			msg = err.Error()
+		}
+		return "", fmt.Errorf("%s: %s", name, msg)
+	}
+	return out.String(), nil
+}
+
 // systemdManager talks to systemd with systemctl.
 type systemdManager struct{ root string }
 
