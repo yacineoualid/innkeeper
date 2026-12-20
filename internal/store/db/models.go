@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type AuditEvent struct {
@@ -64,6 +65,17 @@ type DatabaseUser struct {
 	UpdatedAt       time.Time
 	RemovedAt       *time.Time
 	DeletedAt       *time.Time
+}
+
+type EnvironmentVariable struct {
+	ID        uuid.UUID
+	AccountID uuid.UUID
+	ProcessID *uuid.UUID
+	Name      string
+	Value     *string
+	Sealed    []byte
+	UpdatedBy *uuid.UUID
+	UpdatedAt time.Time
 }
 
 type HostingAccount struct {
@@ -172,6 +184,31 @@ type Passkey struct {
 	Credential []byte
 	CreatedAt  time.Time
 	LastUsedAt *time.Time
+}
+
+type Process struct {
+	ID               uuid.UUID
+	AccountID        uuid.UUID
+	NodeID           uuid.UUID
+	Name             string
+	Kind             string
+	Command          string
+	Folder           string
+	RuntimeKind      string
+	RuntimeVersion   string
+	MemoryMaxBytes   int64
+	Port             pgtype.Int4
+	HealthPath       string
+	Schedule         string
+	TimeZone         string
+	TimeLimitSeconds int32
+	BuildCommand     string
+	Generation       int64
+	CreatedBy        *uuid.UUID
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+	RemovedAt        *time.Time
+	DeletedAt        *time.Time
 }
 
 type RecoveryToken struct {
