@@ -2837,6 +2837,7 @@ type DesiredObject struct {
 	//	*DesiredObject_Database
 	//	*DesiredObject_DatabaseUser
 	//	*DesiredObject_DatabaseTools
+	//	*DesiredObject_Process
 	Spec          isDesiredObject_Spec `protobuf_oneof:"spec"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2961,6 +2962,15 @@ func (x *DesiredObject) GetDatabaseTools() *DatabaseToolsSpec {
 	return nil
 }
 
+func (x *DesiredObject) GetProcess() *ProcessSpec {
+	if x != nil {
+		if x, ok := x.Spec.(*DesiredObject_Process); ok {
+			return x.Process
+		}
+	}
+	return nil
+}
+
 type isDesiredObject_Spec interface {
 	isDesiredObject_Spec()
 }
@@ -2989,6 +2999,10 @@ type DesiredObject_DatabaseTools struct {
 	DatabaseTools *DatabaseToolsSpec `protobuf:"bytes,15,opt,name=database_tools,json=databaseTools,proto3,oneof"`
 }
 
+type DesiredObject_Process struct {
+	Process *ProcessSpec `protobuf:"bytes,16,opt,name=process,proto3,oneof"`
+}
+
 func (*DesiredObject_Account) isDesiredObject_Spec() {}
 
 func (*DesiredObject_Edge) isDesiredObject_Spec() {}
@@ -3000,6 +3014,8 @@ func (*DesiredObject_Database) isDesiredObject_Spec() {}
 func (*DesiredObject_DatabaseUser) isDesiredObject_Spec() {}
 
 func (*DesiredObject_DatabaseTools) isDesiredObject_Spec() {}
+
+func (*DesiredObject_Process) isDesiredObject_Spec() {}
 
 // AccountSpec is a hosting account: a Linux user with resource limits
 // (ADR-0005, ADR-0013). The agent derives the home directory
@@ -3633,6 +3649,290 @@ func (x *DatabaseToolsSpec) GetHost() string {
 	return ""
 }
 
+// ProcessSpec is a project's web app, worker or scheduled job: a systemd
+// service of the agent's, run as the account in its cage and slice
+// (ADR-0025).
+type ProcessSpec struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The account it runs as.
+	Account string `protobuf:"bytes,1,opt,name=account,proto3" json:"account,omitempty"`
+	Uid     uint32 `protobuf:"varint,2,opt,name=uid,proto3" json:"uid,omitempty"`
+	// 2 to 32 lowercase letters, digits and hyphens, unique in the account.
+	Name string `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	// "web", "worker" or "scheduled".
+	Kind string `protobuf:"bytes,4,opt,name=kind,proto3" json:"kind,omitempty"`
+	// The line bash runs, in the cage.
+	Command string `protobuf:"bytes,5,opt,name=command,proto3" json:"command,omitempty"`
+	// The working folder: the home, or a folder in it, as an absolute path.
+	Folder string `protobuf:"bytes,6,opt,name=folder,proto3" json:"folder,omitempty"`
+	// "node-22", "python-3.12", "php-8.4", or "" for none: it sets PATH.
+	Runtime string `protobuf:"bytes,7,opt,name=runtime,proto3" json:"runtime,omitempty"`
+	// A memory cap below the account's; 0 for none.
+	MemoryMaxBytes uint64 `protobuf:"varint,8,opt,name=memory_max_bytes,json=memoryMaxBytes,proto3" json:"memory_max_bytes,omitempty"`
+	// A web app's port, from 20000 to 29999; 0 for other kinds.
+	Port uint32 `protobuf:"varint,9,opt,name=port,proto3" json:"port,omitempty"`
+	// A web app's health-check path, such as /healthz; "" checks the port.
+	HealthPath string `protobuf:"bytes,10,opt,name=health_path,json=healthPath,proto3" json:"health_path,omitempty"`
+	// A scheduled job's timer lines (OnCalendar=), with their time zone.
+	Calendar []string `protobuf:"bytes,11,rep,name=calendar,proto3" json:"calendar,omitempty"`
+	// A scheduled job's time limit; a run is ended after it.
+	TimeLimitSeconds uint32 `protobuf:"varint,12,opt,name=time_limit_seconds,json=timeLimitSeconds,proto3" json:"time_limit_seconds,omitempty"`
+	// Run on demand before a restart; "" for none.
+	BuildCommand string `protobuf:"bytes,13,opt,name=build_command,json=buildCommand,proto3" json:"build_command,omitempty"`
+	// The project's environment, then the process's own: a later entry of
+	// the same name wins.
+	Environment   []*EnvironmentEntry `protobuf:"bytes,14,rep,name=environment,proto3" json:"environment,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProcessSpec) Reset() {
+	*x = ProcessSpec{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[46]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProcessSpec) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProcessSpec) ProtoMessage() {}
+
+func (x *ProcessSpec) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[46]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProcessSpec.ProtoReflect.Descriptor instead.
+func (*ProcessSpec) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{46}
+}
+
+func (x *ProcessSpec) GetAccount() string {
+	if x != nil {
+		return x.Account
+	}
+	return ""
+}
+
+func (x *ProcessSpec) GetUid() uint32 {
+	if x != nil {
+		return x.Uid
+	}
+	return 0
+}
+
+func (x *ProcessSpec) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *ProcessSpec) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *ProcessSpec) GetCommand() string {
+	if x != nil {
+		return x.Command
+	}
+	return ""
+}
+
+func (x *ProcessSpec) GetFolder() string {
+	if x != nil {
+		return x.Folder
+	}
+	return ""
+}
+
+func (x *ProcessSpec) GetRuntime() string {
+	if x != nil {
+		return x.Runtime
+	}
+	return ""
+}
+
+func (x *ProcessSpec) GetMemoryMaxBytes() uint64 {
+	if x != nil {
+		return x.MemoryMaxBytes
+	}
+	return 0
+}
+
+func (x *ProcessSpec) GetPort() uint32 {
+	if x != nil {
+		return x.Port
+	}
+	return 0
+}
+
+func (x *ProcessSpec) GetHealthPath() string {
+	if x != nil {
+		return x.HealthPath
+	}
+	return ""
+}
+
+func (x *ProcessSpec) GetCalendar() []string {
+	if x != nil {
+		return x.Calendar
+	}
+	return nil
+}
+
+func (x *ProcessSpec) GetTimeLimitSeconds() uint32 {
+	if x != nil {
+		return x.TimeLimitSeconds
+	}
+	return 0
+}
+
+func (x *ProcessSpec) GetBuildCommand() string {
+	if x != nil {
+		return x.BuildCommand
+	}
+	return ""
+}
+
+func (x *ProcessSpec) GetEnvironment() []*EnvironmentEntry {
+	if x != nil {
+		return x.Environment
+	}
+	return nil
+}
+
+// EnvironmentEntry is an environment variable of a process.
+type EnvironmentEntry struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Value         *SealedValue           `protobuf:"bytes,2,opt,name=value,proto3" json:"value,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EnvironmentEntry) Reset() {
+	*x = EnvironmentEntry{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[47]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EnvironmentEntry) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EnvironmentEntry) ProtoMessage() {}
+
+func (x *EnvironmentEntry) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[47]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EnvironmentEntry.ProtoReflect.Descriptor instead.
+func (*EnvironmentEntry) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{47}
+}
+
+func (x *EnvironmentEntry) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *EnvironmentEntry) GetValue() *SealedValue {
+	if x != nil {
+		return x.Value
+	}
+	return nil
+}
+
+// SealedValue is a value the control plane may keep sealed. In its stored
+// desired state, a secret has sealed and aad set; the control plane opens
+// it into value as it sends the desired state, so the agent always gets
+// value (ADR-0025, decision 6). A plain setting has value only.
+type SealedValue struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Value string                 `protobuf:"bytes,1,opt,name=value,proto3" json:"value,omitempty"`
+	// Sealed with the control plane's key-encryption key.
+	Sealed []byte `protobuf:"bytes,2,opt,name=sealed,proto3" json:"sealed,omitempty"`
+	// What the seal is bound to; not secret.
+	Aad           []byte `protobuf:"bytes,3,opt,name=aad,proto3" json:"aad,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SealedValue) Reset() {
+	*x = SealedValue{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[48]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SealedValue) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SealedValue) ProtoMessage() {}
+
+func (x *SealedValue) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[48]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SealedValue.ProtoReflect.Descriptor instead.
+func (*SealedValue) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{48}
+}
+
+func (x *SealedValue) GetValue() string {
+	if x != nil {
+		return x.Value
+	}
+	return ""
+}
+
+func (x *SealedValue) GetSealed() []byte {
+	if x != nil {
+		return x.Sealed
+	}
+	return nil
+}
+
+func (x *SealedValue) GetAad() []byte {
+	if x != nil {
+		return x.Aad
+	}
+	return nil
+}
+
 // DatabaseGrantSpec is a user's access to one database of the same engine
 // and account.
 type DatabaseGrantSpec struct {
@@ -3647,7 +3947,7 @@ type DatabaseGrantSpec struct {
 
 func (x *DatabaseGrantSpec) Reset() {
 	*x = DatabaseGrantSpec{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[46]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3659,7 +3959,7 @@ func (x *DatabaseGrantSpec) String() string {
 func (*DatabaseGrantSpec) ProtoMessage() {}
 
 func (x *DatabaseGrantSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[46]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3672,7 +3972,7 @@ func (x *DatabaseGrantSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DatabaseGrantSpec.ProtoReflect.Descriptor instead.
 func (*DatabaseGrantSpec) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{46}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *DatabaseGrantSpec) GetDatabase() string {
@@ -3704,7 +4004,7 @@ type AccountLimits struct {
 
 func (x *AccountLimits) Reset() {
 	*x = AccountLimits{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[47]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3716,7 +4016,7 @@ func (x *AccountLimits) String() string {
 func (*AccountLimits) ProtoMessage() {}
 
 func (x *AccountLimits) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[47]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3729,7 +4029,7 @@ func (x *AccountLimits) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AccountLimits.ProtoReflect.Descriptor instead.
 func (*AccountLimits) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{47}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *AccountLimits) GetCpuPercent() uint32 {
@@ -3766,7 +4066,7 @@ type Welcome struct {
 
 func (x *Welcome) Reset() {
 	*x = Welcome{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[48]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3778,7 +4078,7 @@ func (x *Welcome) String() string {
 func (*Welcome) ProtoMessage() {}
 
 func (x *Welcome) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[48]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3791,7 +4091,7 @@ func (x *Welcome) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Welcome.ProtoReflect.Descriptor instead.
 func (*Welcome) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{48}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *Welcome) GetNodeId() string {
@@ -3826,7 +4126,7 @@ type RenewCertificateRequest struct {
 
 func (x *RenewCertificateRequest) Reset() {
 	*x = RenewCertificateRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[49]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3838,7 +4138,7 @@ func (x *RenewCertificateRequest) String() string {
 func (*RenewCertificateRequest) ProtoMessage() {}
 
 func (x *RenewCertificateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[49]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3851,7 +4151,7 @@ func (x *RenewCertificateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenewCertificateRequest.ProtoReflect.Descriptor instead.
 func (*RenewCertificateRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{49}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *RenewCertificateRequest) GetCertificateRequest() []byte {
@@ -3872,7 +4172,7 @@ type RenewCertificateResponse struct {
 
 func (x *RenewCertificateResponse) Reset() {
 	*x = RenewCertificateResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[50]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3884,7 +4184,7 @@ func (x *RenewCertificateResponse) String() string {
 func (*RenewCertificateResponse) ProtoMessage() {}
 
 func (x *RenewCertificateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[50]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3897,7 +4197,7 @@ func (x *RenewCertificateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenewCertificateResponse.ProtoReflect.Descriptor instead.
 func (*RenewCertificateResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{50}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *RenewCertificateResponse) GetCertificate() []byte {
@@ -4087,7 +4387,7 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\areplace\x18\x01 \x01(\bR\areplace\x12;\n" +
 	"\aobjects\x18\x02 \x03(\v2!.innkeeper.agent.v1.DesiredObjectR\aobjects\x12\x1a\n" +
 	"\brevision\x18\x03 \x01(\x03R\brevision\x12\x16\n" +
-	"\x06synced\x18\x04 \x01(\bR\x06synced\"\xf7\x03\n" +
+	"\x06synced\x18\x04 \x01(\bR\x06synced\"\xb4\x04\n" +
 	"\rDesiredObject\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12\x1e\n" +
@@ -4101,7 +4401,8 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\x04site\x18\f \x01(\v2\x1c.innkeeper.agent.v1.SiteSpecH\x00R\x04site\x12>\n" +
 	"\bdatabase\x18\r \x01(\v2 .innkeeper.agent.v1.DatabaseSpecH\x00R\bdatabase\x12K\n" +
 	"\rdatabase_user\x18\x0e \x01(\v2$.innkeeper.agent.v1.DatabaseUserSpecH\x00R\fdatabaseUser\x12N\n" +
-	"\x0edatabase_tools\x18\x0f \x01(\v2%.innkeeper.agent.v1.DatabaseToolsSpecH\x00R\rdatabaseToolsB\x06\n" +
+	"\x0edatabase_tools\x18\x0f \x01(\v2%.innkeeper.agent.v1.DatabaseToolsSpecH\x00R\rdatabaseTools\x12;\n" +
+	"\aprocess\x18\x10 \x01(\v2\x1f.innkeeper.agent.v1.ProcessSpecH\x00R\aprocessB\x06\n" +
 	"\x04spec\"\xa5\x01\n" +
 	"\vAccountSpec\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x10\n" +
@@ -4147,7 +4448,31 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\x10connection_limit\x18\x05 \x01(\rR\x0fconnectionLimit\x12=\n" +
 	"\x06grants\x18\x06 \x03(\v2%.innkeeper.agent.v1.DatabaseGrantSpecR\x06grants\"'\n" +
 	"\x11DatabaseToolsSpec\x12\x12\n" +
-	"\x04host\x18\x01 \x01(\tR\x04host\"G\n" +
+	"\x04host\x18\x01 \x01(\tR\x04host\"\xc3\x03\n" +
+	"\vProcessSpec\x12\x18\n" +
+	"\aaccount\x18\x01 \x01(\tR\aaccount\x12\x10\n" +
+	"\x03uid\x18\x02 \x01(\rR\x03uid\x12\x12\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name\x12\x12\n" +
+	"\x04kind\x18\x04 \x01(\tR\x04kind\x12\x18\n" +
+	"\acommand\x18\x05 \x01(\tR\acommand\x12\x16\n" +
+	"\x06folder\x18\x06 \x01(\tR\x06folder\x12\x18\n" +
+	"\aruntime\x18\a \x01(\tR\aruntime\x12(\n" +
+	"\x10memory_max_bytes\x18\b \x01(\x04R\x0ememoryMaxBytes\x12\x12\n" +
+	"\x04port\x18\t \x01(\rR\x04port\x12\x1f\n" +
+	"\vhealth_path\x18\n" +
+	" \x01(\tR\n" +
+	"healthPath\x12\x1a\n" +
+	"\bcalendar\x18\v \x03(\tR\bcalendar\x12,\n" +
+	"\x12time_limit_seconds\x18\f \x01(\rR\x10timeLimitSeconds\x12#\n" +
+	"\rbuild_command\x18\r \x01(\tR\fbuildCommand\x12F\n" +
+	"\venvironment\x18\x0e \x03(\v2$.innkeeper.agent.v1.EnvironmentEntryR\venvironment\"]\n" +
+	"\x10EnvironmentEntry\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x125\n" +
+	"\x05value\x18\x02 \x01(\v2\x1f.innkeeper.agent.v1.SealedValueR\x05value\"M\n" +
+	"\vSealedValue\x12\x14\n" +
+	"\x05value\x18\x01 \x01(\tR\x05value\x12\x16\n" +
+	"\x06sealed\x18\x02 \x01(\fR\x06sealed\x12\x10\n" +
+	"\x03aad\x18\x03 \x01(\fR\x03aad\"G\n" +
 	"\x11DatabaseGrantSpec\x12\x1a\n" +
 	"\bdatabase\x18\x01 \x01(\tR\bdatabase\x12\x16\n" +
 	"\x06preset\x18\x02 \x01(\tR\x06preset\"w\n" +
@@ -4197,7 +4522,7 @@ func file_innkeeper_agent_v1_agent_proto_rawDescGZIP() []byte {
 }
 
 var file_innkeeper_agent_v1_agent_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_innkeeper_agent_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 51)
+var file_innkeeper_agent_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 54)
 var file_innkeeper_agent_v1_agent_proto_goTypes = []any{
 	(ObjectState)(0),                  // 0: innkeeper.agent.v1.ObjectState
 	(SiteLog)(0),                      // 1: innkeeper.agent.v1.SiteLog
@@ -4248,33 +4573,36 @@ var file_innkeeper_agent_v1_agent_proto_goTypes = []any{
 	(*DatabaseSpec)(nil),              // 46: innkeeper.agent.v1.DatabaseSpec
 	(*DatabaseUserSpec)(nil),          // 47: innkeeper.agent.v1.DatabaseUserSpec
 	(*DatabaseToolsSpec)(nil),         // 48: innkeeper.agent.v1.DatabaseToolsSpec
-	(*DatabaseGrantSpec)(nil),         // 49: innkeeper.agent.v1.DatabaseGrantSpec
-	(*AccountLimits)(nil),             // 50: innkeeper.agent.v1.AccountLimits
-	(*Welcome)(nil),                   // 51: innkeeper.agent.v1.Welcome
-	(*RenewCertificateRequest)(nil),   // 52: innkeeper.agent.v1.RenewCertificateRequest
-	(*RenewCertificateResponse)(nil),  // 53: innkeeper.agent.v1.RenewCertificateResponse
-	(*v1.NodeFacts)(nil),              // 54: innkeeper.node.v1.NodeFacts
-	(*v1.EdgeCertificate)(nil),        // 55: innkeeper.node.v1.EdgeCertificate
-	(*durationpb.Duration)(nil),       // 56: google.protobuf.Duration
-	(*timestamppb.Timestamp)(nil),     // 57: google.protobuf.Timestamp
+	(*ProcessSpec)(nil),               // 49: innkeeper.agent.v1.ProcessSpec
+	(*EnvironmentEntry)(nil),          // 50: innkeeper.agent.v1.EnvironmentEntry
+	(*SealedValue)(nil),               // 51: innkeeper.agent.v1.SealedValue
+	(*DatabaseGrantSpec)(nil),         // 52: innkeeper.agent.v1.DatabaseGrantSpec
+	(*AccountLimits)(nil),             // 53: innkeeper.agent.v1.AccountLimits
+	(*Welcome)(nil),                   // 54: innkeeper.agent.v1.Welcome
+	(*RenewCertificateRequest)(nil),   // 55: innkeeper.agent.v1.RenewCertificateRequest
+	(*RenewCertificateResponse)(nil),  // 56: innkeeper.agent.v1.RenewCertificateResponse
+	(*v1.NodeFacts)(nil),              // 57: innkeeper.node.v1.NodeFacts
+	(*v1.EdgeCertificate)(nil),        // 58: innkeeper.node.v1.EdgeCertificate
+	(*durationpb.Duration)(nil),       // 59: google.protobuf.Duration
+	(*timestamppb.Timestamp)(nil),     // 60: google.protobuf.Timestamp
 }
 var file_innkeeper_agent_v1_agent_proto_depIdxs = []int32{
-	54, // 0: innkeeper.agent.v1.EnrollRequest.facts:type_name -> innkeeper.node.v1.NodeFacts
+	57, // 0: innkeeper.agent.v1.EnrollRequest.facts:type_name -> innkeeper.node.v1.NodeFacts
 	6,  // 1: innkeeper.agent.v1.ConnectRequest.hello:type_name -> innkeeper.agent.v1.Hello
 	7,  // 2: innkeeper.agent.v1.ConnectRequest.heartbeat:type_name -> innkeeper.agent.v1.Heartbeat
 	8,  // 3: innkeeper.agent.v1.ConnectRequest.facts_changed:type_name -> innkeeper.agent.v1.FactsChanged
 	9,  // 4: innkeeper.agent.v1.ConnectRequest.desired_ack:type_name -> innkeeper.agent.v1.DesiredAck
 	10, // 5: innkeeper.agent.v1.ConnectRequest.object_status:type_name -> innkeeper.agent.v1.ObjectStatus
 	14, // 6: innkeeper.agent.v1.ConnectRequest.response:type_name -> innkeeper.agent.v1.AgentResponse
-	54, // 7: innkeeper.agent.v1.Hello.facts:type_name -> innkeeper.node.v1.NodeFacts
-	54, // 8: innkeeper.agent.v1.FactsChanged.facts:type_name -> innkeeper.node.v1.NodeFacts
+	57, // 7: innkeeper.agent.v1.Hello.facts:type_name -> innkeeper.node.v1.NodeFacts
+	57, // 8: innkeeper.agent.v1.FactsChanged.facts:type_name -> innkeeper.node.v1.NodeFacts
 	0,  // 9: innkeeper.agent.v1.ObjectStatus.state:type_name -> innkeeper.agent.v1.ObjectState
 	11, // 10: innkeeper.agent.v1.ObjectStatus.edge:type_name -> innkeeper.agent.v1.EdgeReport
-	55, // 11: innkeeper.agent.v1.EdgeReport.certificates:type_name -> innkeeper.node.v1.EdgeCertificate
-	51, // 12: innkeeper.agent.v1.ConnectResponse.welcome:type_name -> innkeeper.agent.v1.Welcome
+	58, // 11: innkeeper.agent.v1.EdgeReport.certificates:type_name -> innkeeper.node.v1.EdgeCertificate
+	54, // 12: innkeeper.agent.v1.ConnectResponse.welcome:type_name -> innkeeper.agent.v1.Welcome
 	38, // 13: innkeeper.agent.v1.ConnectResponse.desired_state:type_name -> innkeeper.agent.v1.DesiredState
 	13, // 14: innkeeper.agent.v1.ConnectResponse.request:type_name -> innkeeper.agent.v1.AgentRequest
-	56, // 15: innkeeper.agent.v1.AgentRequest.timeout:type_name -> google.protobuf.Duration
+	59, // 15: innkeeper.agent.v1.AgentRequest.timeout:type_name -> google.protobuf.Duration
 	16, // 16: innkeeper.agent.v1.AgentRequest.read_site_log:type_name -> innkeeper.agent.v1.ReadSiteLogRequest
 	17, // 17: innkeeper.agent.v1.AgentRequest.read_database_sizes:type_name -> innkeeper.agent.v1.ReadDatabaseSizesRequest
 	19, // 18: innkeeper.agent.v1.AgentRequest.open_database_tool:type_name -> innkeeper.agent.v1.OpenDatabaseToolRequest
@@ -4289,8 +4617,8 @@ var file_innkeeper_agent_v1_agent_proto_depIdxs = []int32{
 	2,  // 27: innkeeper.agent.v1.AgentError.code:type_name -> innkeeper.agent.v1.AgentError.Code
 	1,  // 28: innkeeper.agent.v1.ReadSiteLogRequest.log:type_name -> innkeeper.agent.v1.SiteLog
 	36, // 29: innkeeper.agent.v1.ReadDatabaseSizesResponse.sizes:type_name -> innkeeper.agent.v1.DatabaseSize
-	57, // 30: innkeeper.agent.v1.OpenDatabaseToolResponse.ticket_expires_at:type_name -> google.protobuf.Timestamp
-	57, // 31: innkeeper.agent.v1.OpenDatabaseToolResponse.session_expires_at:type_name -> google.protobuf.Timestamp
+	60, // 30: innkeeper.agent.v1.OpenDatabaseToolResponse.ticket_expires_at:type_name -> google.protobuf.Timestamp
+	60, // 31: innkeeper.agent.v1.OpenDatabaseToolResponse.session_expires_at:type_name -> google.protobuf.Timestamp
 	32, // 32: innkeeper.agent.v1.OpenTerminalRequest.size:type_name -> innkeeper.agent.v1.TerminalSize
 	24, // 33: innkeeper.agent.v1.FileRequest.list:type_name -> innkeeper.agent.v1.FilePath
 	24, // 34: innkeeper.agent.v1.FileRequest.make_directory:type_name -> innkeeper.agent.v1.FilePath
@@ -4301,7 +4629,7 @@ var file_innkeeper_agent_v1_agent_proto_depIdxs = []int32{
 	29, // 39: innkeeper.agent.v1.FileRequest.write:type_name -> innkeeper.agent.v1.WriteFile
 	31, // 40: innkeeper.agent.v1.FileResponse.entries:type_name -> innkeeper.agent.v1.FileEntry
 	31, // 41: innkeeper.agent.v1.FileResponse.entry:type_name -> innkeeper.agent.v1.FileEntry
-	57, // 42: innkeeper.agent.v1.FileEntry.modified:type_name -> google.protobuf.Timestamp
+	60, // 42: innkeeper.agent.v1.FileEntry.modified:type_name -> google.protobuf.Timestamp
 	35, // 43: innkeeper.agent.v1.TunnelRequest.end:type_name -> innkeeper.agent.v1.TunnelEnd
 	32, // 44: innkeeper.agent.v1.TunnelResponse.size:type_name -> innkeeper.agent.v1.TerminalSize
 	39, // 45: innkeeper.agent.v1.DesiredState.objects:type_name -> innkeeper.agent.v1.DesiredObject
@@ -4311,25 +4639,28 @@ var file_innkeeper_agent_v1_agent_proto_depIdxs = []int32{
 	46, // 49: innkeeper.agent.v1.DesiredObject.database:type_name -> innkeeper.agent.v1.DatabaseSpec
 	47, // 50: innkeeper.agent.v1.DesiredObject.database_user:type_name -> innkeeper.agent.v1.DatabaseUserSpec
 	48, // 51: innkeeper.agent.v1.DesiredObject.database_tools:type_name -> innkeeper.agent.v1.DatabaseToolsSpec
-	50, // 52: innkeeper.agent.v1.AccountSpec.limits:type_name -> innkeeper.agent.v1.AccountLimits
-	41, // 53: innkeeper.agent.v1.AccountSpec.ssh_keys:type_name -> innkeeper.agent.v1.SshKey
-	45, // 54: innkeeper.agent.v1.SiteSpec.domains:type_name -> innkeeper.agent.v1.SiteDomain
-	44, // 55: innkeeper.agent.v1.SiteSpec.php:type_name -> innkeeper.agent.v1.PhpSpec
-	49, // 56: innkeeper.agent.v1.DatabaseUserSpec.grants:type_name -> innkeeper.agent.v1.DatabaseGrantSpec
-	56, // 57: innkeeper.agent.v1.Welcome.heartbeat_interval:type_name -> google.protobuf.Duration
-	3,  // 58: innkeeper.agent.v1.EnrollmentService.Enroll:input_type -> innkeeper.agent.v1.EnrollRequest
-	5,  // 59: innkeeper.agent.v1.AgentService.Connect:input_type -> innkeeper.agent.v1.ConnectRequest
-	52, // 60: innkeeper.agent.v1.AgentService.RenewCertificate:input_type -> innkeeper.agent.v1.RenewCertificateRequest
-	33, // 61: innkeeper.agent.v1.AgentService.Tunnel:input_type -> innkeeper.agent.v1.TunnelRequest
-	4,  // 62: innkeeper.agent.v1.EnrollmentService.Enroll:output_type -> innkeeper.agent.v1.EnrollResponse
-	12, // 63: innkeeper.agent.v1.AgentService.Connect:output_type -> innkeeper.agent.v1.ConnectResponse
-	53, // 64: innkeeper.agent.v1.AgentService.RenewCertificate:output_type -> innkeeper.agent.v1.RenewCertificateResponse
-	34, // 65: innkeeper.agent.v1.AgentService.Tunnel:output_type -> innkeeper.agent.v1.TunnelResponse
-	62, // [62:66] is the sub-list for method output_type
-	58, // [58:62] is the sub-list for method input_type
-	58, // [58:58] is the sub-list for extension type_name
-	58, // [58:58] is the sub-list for extension extendee
-	0,  // [0:58] is the sub-list for field type_name
+	49, // 52: innkeeper.agent.v1.DesiredObject.process:type_name -> innkeeper.agent.v1.ProcessSpec
+	53, // 53: innkeeper.agent.v1.AccountSpec.limits:type_name -> innkeeper.agent.v1.AccountLimits
+	41, // 54: innkeeper.agent.v1.AccountSpec.ssh_keys:type_name -> innkeeper.agent.v1.SshKey
+	45, // 55: innkeeper.agent.v1.SiteSpec.domains:type_name -> innkeeper.agent.v1.SiteDomain
+	44, // 56: innkeeper.agent.v1.SiteSpec.php:type_name -> innkeeper.agent.v1.PhpSpec
+	52, // 57: innkeeper.agent.v1.DatabaseUserSpec.grants:type_name -> innkeeper.agent.v1.DatabaseGrantSpec
+	50, // 58: innkeeper.agent.v1.ProcessSpec.environment:type_name -> innkeeper.agent.v1.EnvironmentEntry
+	51, // 59: innkeeper.agent.v1.EnvironmentEntry.value:type_name -> innkeeper.agent.v1.SealedValue
+	59, // 60: innkeeper.agent.v1.Welcome.heartbeat_interval:type_name -> google.protobuf.Duration
+	3,  // 61: innkeeper.agent.v1.EnrollmentService.Enroll:input_type -> innkeeper.agent.v1.EnrollRequest
+	5,  // 62: innkeeper.agent.v1.AgentService.Connect:input_type -> innkeeper.agent.v1.ConnectRequest
+	55, // 63: innkeeper.agent.v1.AgentService.RenewCertificate:input_type -> innkeeper.agent.v1.RenewCertificateRequest
+	33, // 64: innkeeper.agent.v1.AgentService.Tunnel:input_type -> innkeeper.agent.v1.TunnelRequest
+	4,  // 65: innkeeper.agent.v1.EnrollmentService.Enroll:output_type -> innkeeper.agent.v1.EnrollResponse
+	12, // 66: innkeeper.agent.v1.AgentService.Connect:output_type -> innkeeper.agent.v1.ConnectResponse
+	56, // 67: innkeeper.agent.v1.AgentService.RenewCertificate:output_type -> innkeeper.agent.v1.RenewCertificateResponse
+	34, // 68: innkeeper.agent.v1.AgentService.Tunnel:output_type -> innkeeper.agent.v1.TunnelResponse
+	65, // [65:69] is the sub-list for method output_type
+	61, // [61:65] is the sub-list for method input_type
+	61, // [61:61] is the sub-list for extension type_name
+	61, // [61:61] is the sub-list for extension extendee
+	0,  // [0:61] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_agent_v1_agent_proto_init() }
@@ -4384,6 +4715,7 @@ func file_innkeeper_agent_v1_agent_proto_init() {
 		(*DesiredObject_Database)(nil),
 		(*DesiredObject_DatabaseUser)(nil),
 		(*DesiredObject_DatabaseTools)(nil),
+		(*DesiredObject_Process)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -4391,7 +4723,7 @@ func file_innkeeper_agent_v1_agent_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_agent_v1_agent_proto_rawDesc), len(file_innkeeper_agent_v1_agent_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   51,
+			NumMessages:   54,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

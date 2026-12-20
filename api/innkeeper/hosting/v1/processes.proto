@@ -1,0 +1,226 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.hosting.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+
+// ProcessService manages a project's processes: web apps, workers and
+// scheduled jobs, run by its server as the project's user in its cage
+// (ADR-0025), and the environment they get.
+service ProcessService {
+  // ListProcesses returns a project's processes, its environment and the
+  // runtimes a process may use. Secrets' values are never returned.
+  rpc ListProcesses(ListProcessesRequest) returns (ListProcessesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
+  // CreateProcess adds a process. A web app gets its port.
+  rpc CreateProcess(CreateProcessRequest) returns (CreateProcessResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // UpdateProcess changes a process's settings; its name and kind stay.
+  rpc UpdateProcess(UpdateProcessRequest) returns (UpdateProcessResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // RemoveProcess stops a process and removes it from its server.
+  rpc RemoveProcess(RemoveProcessRequest) returns (RemoveProcessResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // SetEnvironmentVariable sets a variable of the project's environment,
+  // or of one process's own. A secret's value is sealed and never shown
+  // again.
+  rpc SetEnvironmentVariable(SetEnvironmentVariableRequest) returns (SetEnvironmentVariableResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // RemoveEnvironmentVariable removes one.
+  rpc RemoveEnvironmentVariable(RemoveEnvironmentVariableRequest) returns (RemoveEnvironmentVariableResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // PreviewSchedule checks a schedule, in cron's five fields, and returns
+  // its next runs and the timer lines it becomes.
+  rpc PreviewSchedule(PreviewScheduleRequest) returns (PreviewScheduleResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
+}
+
+// ProcessKind is what a process is.
+enum ProcessKind {
+  PROCESS_KIND_UNSPECIFIED = 0;
+  // Listens on a port that Innkeeper gives it; sites route to it.
+  PROCESS_KIND_WEB = 1;
+  // Runs in the background, with no port.
+  PROCESS_KIND_WORKER = 2;
+  // Runs on a schedule, within a time limit.
+  PROCESS_KIND_SCHEDULED = 3;
+}
+
+// RuntimeKind is what a process runs on.
+enum RuntimeKind {
+  RUNTIME_KIND_UNSPECIFIED = 0;
+  // The command runs as it is, with the system's PATH.
+  RUNTIME_KIND_NONE = 1;
+  // Node.js, from its official builds.
+  RUNTIME_KIND_NODE = 2;
+  // Python, from the distribution.
+  RUNTIME_KIND_PYTHON = 3;
+  // PHP's CLI, of the versions PHP sites use.
+  RUNTIME_KIND_PHP = 4;
+}
+
+// Runtime is a runtime and its version, such as Node.js 22.
+message Runtime {
+  RuntimeKind kind = 1;
+  // Such as "22" for Node.js, "3.12" for Python, "8.4" for PHP; "" for
+  // none.
+  string version = 2;
+}
+
+// ProcessState is where a process is on its server.
+enum ProcessState {
+  PROCESS_STATE_UNSPECIFIED = 0;
+  // Not on its server yet.
+  PROCESS_STATE_WAITING = 1;
+  // Its server has not applied the latest change yet.
+  PROCESS_STATE_APPLYING = 2;
+  // It runs as it is (a scheduled job: its timer is set).
+  PROCESS_STATE_READY = 3;
+  // It runs, but something is missing; the reason says what.
+  PROCESS_STATE_DEGRADED = 4;
+  // It does not run; the reason says why.
+  PROCESS_STATE_FAILED = 5;
+}
+
+// ProcessSettings are what people choose for a process.
+message ProcessSettings {
+  // The line bash runs, such as "node server.js": one line, at most 4 KiB.
+  string command = 1;
+  // The working folder, from the project's home, such as "apps/api"; "" is
+  // the home.
+  string folder = 2;
+  Runtime runtime = 3;
+  // A memory cap in bytes, at least 64 MiB; 0 for the project's limit
+  // only.
+  uint64 memory_max_bytes = 4;
+  // A web app's health-check path, such as "/healthz"; "" checks that its
+  // port takes connections.
+  string health_path = 5;
+  // A scheduled job's schedule: cron's five fields, such as "*/15 * * * *",
+  // or @hourly, @daily, @weekly, @monthly or @yearly.
+  string schedule = 6;
+  // A scheduled job's time zone, such as "Europe/Paris"; "" is UTC.
+  string time_zone = 7;
+  // A scheduled job's time limit, from 60 seconds to a day; 0 is an hour.
+  uint32 time_limit_seconds = 8;
+  // Run on demand before a restart, such as "npm ci && npm run build"; ""
+  // for none.
+  string build_command = 9;
+}
+
+// Process is a web app, a worker or a scheduled job of a project.
+message Process {
+  string id = 1;
+  string project_id = 2;
+  // 2 to 32 lowercase letters, digits and hyphens, starting with a letter.
+  string name = 3;
+  ProcessKind kind = 4;
+  ProcessSettings settings = 5;
+  // A web app's port on its server, from 20000 to 29999.
+  uint32 port = 6;
+  // The process's own environment.
+  repeated EnvironmentVariable environment = 7;
+  ProcessState state = 8;
+  // A short code from the server, such as "ProcessesNotRunYet", when the
+  // state is degraded or failed, and its message.
+  string reason = 9;
+  string message = 10;
+  google.protobuf.Timestamp created_at = 11;
+  // A scheduled job's next runs, at most five.
+  repeated google.protobuf.Timestamp next_runs = 12;
+}
+
+// EnvironmentVariable is a variable of the project's environment or of a
+// process's own.
+message EnvironmentVariable {
+  // Letters, digits and underscores, not starting with a digit.
+  string name = 1;
+  // A setting's value; empty for a secret, which is never shown.
+  string value = 2;
+  bool secret = 3;
+  google.protobuf.Timestamp updated_at = 4;
+}
+
+message ListProcessesRequest {
+  string project_id = 1;
+}
+
+message ListProcessesResponse {
+  repeated Process processes = 1;
+  // The project's environment, which every process gets.
+  repeated EnvironmentVariable environment = 2;
+  // The runtimes a process may use, newest first within a kind.
+  repeated Runtime runtimes = 3;
+}
+
+message CreateProcessRequest {
+  string project_id = 1;
+  string name = 2;
+  ProcessKind kind = 3;
+  ProcessSettings settings = 4;
+}
+
+message CreateProcessResponse {
+  Process process = 1;
+}
+
+message UpdateProcessRequest {
+  string id = 1;
+  ProcessSettings settings = 2;
+}
+
+message UpdateProcessResponse {
+  Process process = 1;
+}
+
+message RemoveProcessRequest {
+  string id = 1;
+}
+
+message RemoveProcessResponse {}
+
+message SetEnvironmentVariableRequest {
+  string project_id = 1;
+  // A process of the project, for its own environment; "" for the
+  // project's.
+  string process_id = 2;
+  string name = 3;
+  // At most 32 KiB. For a secret, it is sealed at once.
+  string value = 4;
+  bool secret = 5;
+}
+
+message SetEnvironmentVariableResponse {}
+
+message RemoveEnvironmentVariableRequest {
+  string project_id = 1;
+  string process_id = 2;
+  string name = 3;
+}
+
+message RemoveEnvironmentVariableResponse {}
+
+message PreviewScheduleRequest {
+  string schedule = 1;
+  string time_zone = 2;
+}
+
+message PreviewScheduleResponse {
+  // The next five runs.
+  repeated google.protobuf.Timestamp next_runs = 1;
+  // The systemd timer lines it becomes, such as "Mon..Fri *-*-* 02:30:00
+  // UTC".
+  repeated string timer_lines = 2;
+}

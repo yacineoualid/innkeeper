@@ -430,6 +430,7 @@ message DesiredObject {
     DatabaseSpec database = 13;
     DatabaseUserSpec database_user = 14;
     DatabaseToolsSpec database_tools = 15;
+    ProcessSpec process = 16;
   }
 }
 
@@ -542,6 +543,58 @@ message DatabaseUserSpec {
 message DatabaseToolsSpec {
   // Such as db.203-0-113-10.sslip.io; never the panel's host.
   string host = 1;
+}
+
+// ProcessSpec is a project's web app, worker or scheduled job: a systemd
+// service of the agent's, run as the account in its cage and slice
+// (ADR-0025).
+message ProcessSpec {
+  // The account it runs as.
+  string account = 1;
+  uint32 uid = 2;
+  // 2 to 32 lowercase letters, digits and hyphens, unique in the account.
+  string name = 3;
+  // "web", "worker" or "scheduled".
+  string kind = 4;
+  // The line bash runs, in the cage.
+  string command = 5;
+  // The working folder: the home, or a folder in it, as an absolute path.
+  string folder = 6;
+  // "node-22", "python-3.12", "php-8.4", or "" for none: it sets PATH.
+  string runtime = 7;
+  // A memory cap below the account's; 0 for none.
+  uint64 memory_max_bytes = 8;
+  // A web app's port, from 20000 to 29999; 0 for other kinds.
+  uint32 port = 9;
+  // A web app's health-check path, such as /healthz; "" checks the port.
+  string health_path = 10;
+  // A scheduled job's timer lines (OnCalendar=), with their time zone.
+  repeated string calendar = 11;
+  // A scheduled job's time limit; a run is ended after it.
+  uint32 time_limit_seconds = 12;
+  // Run on demand before a restart; "" for none.
+  string build_command = 13;
+  // The project's environment, then the process's own: a later entry of
+  // the same name wins.
+  repeated EnvironmentEntry environment = 14;
+}
+
+// EnvironmentEntry is an environment variable of a process.
+message EnvironmentEntry {
+  string name = 1;
+  SealedValue value = 2;
+}
+
+// SealedValue is a value the control plane may keep sealed. In its stored
+// desired state, a secret has sealed and aad set; the control plane opens
+// it into value as it sends the desired state, so the agent always gets
+// value (ADR-0025, decision 6). A plain setting has value only.
+message SealedValue {
+  string value = 1;
+  // Sealed with the control plane's key-encryption key.
+  bytes sealed = 2;
+  // What the seal is bound to; not secret.
+  bytes aad = 3;
 }
 
 // DatabaseGrantSpec is a user's access to one database of the same engine
