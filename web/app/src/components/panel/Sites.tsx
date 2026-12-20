@@ -5,6 +5,7 @@ import { useQuery, useTransport } from "@connectrpc/connect-query";
 import {
   type DomainCheck,
   type PhpVersion,
+  type Process,
   type Site,
   SiteKind,
   SiteService,
@@ -15,6 +16,7 @@ import { type FormEvent, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
 import {
+  checkPathPrefix,
   checkSiteName,
   describeSiteState,
   kindLabel,
@@ -22,6 +24,7 @@ import {
 } from "../../lib/sites.ts";
 import { SiteLogs } from "./SiteLogs.tsx";
 import {
+  AppSelect,
   defaultPhpVersion,
   type KindChoice,
   KindControl,
@@ -30,6 +33,7 @@ import {
   SiteStackForm,
   siteKind,
   usePhpVersions,
+  useWebApps,
 } from "./SiteStack.tsx";
 
 /** A project's sites: their domains, the DNS records to add, and forms to change them. */
@@ -41,6 +45,7 @@ export function Sites({ projectId, canManage }: { projectId: string; canManage: 
   );
   const sites = data?.sites ?? [];
   const versions = usePhpVersions();
+  const apps = useWebApps(projectId);
   return (
     <Card title="Sites and apps">
       <div className="flex flex-col gap-4">
@@ -60,12 +65,15 @@ export function Sites({ projectId, canManage }: { projectId: string; canManage: 
                 site={s}
                 canManage={canManage}
                 versions={versions}
+                apps={apps}
                 onChange={refetch}
               />
             ))}
           </ul>
         )}
-        {canManage && <NewSite projectId={projectId} versions={versions} onCreated={refetch} />}
+        {canManage && (
+          <NewSite projectId={projectId} versions={versions} apps={apps} onCreated={refetch} />
+        )}
       </div>
     </Card>
   );
@@ -75,11 +83,13 @@ function SiteItem({
   site,
   canManage,
   versions,
+  apps,
   onChange,
 }: {
   site: Site;
   canManage: boolean;
   versions: PhpVersion[];
+  apps: Process[];
   onChange: () => Promise<unknown>;
 }) {
   const [changing, setChanging] = useState(false);
@@ -164,6 +174,7 @@ function SiteItem({
         <SiteStackForm
           site={site}
           versions={versions}
+          apps={apps}
           busy={busy}
           onCancel={() => setChanging(false)}
           onSave={async (stack: SiteStack) => {
@@ -172,8 +183,17 @@ function SiteItem({
         />
       )}
       <p className="text-xs text-fg-muted">
-        {detail} Files: <span className="font-mono">{site.documentRoot}</span>
+        {site.kind === SiteKind.APP ? (
+          <>
+            {detail} The web app {site.appName} answers its requests.
+          </>
+        ) : (
+          <>
+            {detail} Files: <span className="font-mono">{site.documentRoot}</span>
+          </>
+        )}
       </p>
+      <PathRoutes site={site} apps={apps} canManage={canManage} busy={busy} run={run} />
       {site.previewDomain && (
         <p className="text-sm">
           Preview:{" "}
@@ -271,6 +291,93 @@ function SiteItem({
   );
 }
 
+/**
+ * A site's path routes: path prefixes that go to the project's web apps,
+ * before the site's own files or app (ADR-0025, decision 4).
+ */
+function PathRoutes({
+  site,
+  apps,
+  canManage,
+  busy,
+  run,
+}: {
+  site: Site;
+  apps: Process[];
+  canManage: boolean;
+  busy: boolean;
+  run: (action: () => Promise<unknown>) => Promise<boolean>;
+}) {
+  const sites = createClient(SiteService, useTransport());
+  const [prefix, setPrefix] = useState("");
+  const [chosenApp, setApp] = useState("");
+  const app = chosenApp || apps[0]?.id || "";
+  const [problem, setProblem] = useState<string>();
+  const canAdd = canManage && apps.length > 0;
+  if (site.pathRoutes.length === 0 && !canAdd) return null;
+
+  async function add(event: FormEvent) {
+    event.preventDefault();
+    const wanted = prefix.trim();
+    const bad = checkPathPrefix(wanted);
+    setProblem(bad);
+    if (bad) return;
+    if (await run(() => sites.addPathRoute({ siteId: site.id, prefix: wanted, processId: app }))) {
+      setPrefix("");
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      {site.pathRoutes.length > 0 && (
+        <ul aria-label={`Path routes of ${site.name}`} className="flex flex-col gap-1 text-sm">
+          {site.pathRoutes.map((r) => (
+            <li key={r.prefix} className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-xs break-all">{r.prefix}</span>
+              <span className="text-xs text-fg-muted">goes to the web app {r.processName}</span>
+              {canManage && (
+                <Button
+                  aria-label={`Remove the path route ${r.prefix}`}
+                  disabled={busy}
+                  onClick={() =>
+                    void run(() => sites.removePathRoute({ siteId: site.id, prefix: r.prefix }))
+                  }
+                >
+                  Remove
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {canAdd && (
+        <form onSubmit={add} noValidate className="flex flex-wrap items-end gap-3">
+          <Field
+            label={`Send a path of ${site.name} to an app`}
+            hint="Such as /api: it and the paths under it go to the app, as they are, before the site's own."
+            value={prefix}
+            onChange={(e) => setPrefix(e.target.value)}
+            placeholder="/api"
+            error={problem}
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+          />
+          <AppSelect
+            label={`App for the path of ${site.name}`}
+            apps={apps}
+            value={app}
+            onChange={setApp}
+          />
+          <Button type="submit" busy={busy}>
+            Add path route
+          </Button>
+        </form>
+      )}
+    </div>
+  );
+}
+
 /** Where a domain points, from Check DNS. */
 function DnsResult({ check }: { check: DomainCheck | undefined }) {
   if (!check) return null;
@@ -323,10 +430,12 @@ function AddDomain({
 function NewSite({
   projectId,
   versions,
+  apps,
   onCreated,
 }: {
   projectId: string;
   versions: PhpVersion[];
+  apps: Process[];
   onCreated: () => Promise<unknown>;
 }) {
   const transport = useTransport();
@@ -336,6 +445,8 @@ function NewSite({
   const [kind, setKind] = useState<KindChoice>("static");
   const [chosenVersion, setVersion] = useState("");
   const version = chosenVersion || defaultPhpVersion(versions);
+  const [chosenApp, setApp] = useState("");
+  const app = chosenApp || apps[0]?.id || "";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -357,6 +468,7 @@ function NewSite({
         addWww: domain.trim() !== "" && www,
         kind: siteKind(kind),
         phpVersion: kind === "php" ? version : "",
+        appProcessId: kind === "app" ? app : "",
       });
       setName("");
       setDomain("");
@@ -403,10 +515,16 @@ function NewSite({
         checked={www}
         onChange={(e) => setWww(e.target.checked)}
       />
-      <KindControl name={`new-site-kind-${projectId}`} value={kind} onChange={setKind} />
+      <KindControl
+        name={`new-site-kind-${projectId}`}
+        value={kind}
+        onChange={setKind}
+        withApps={apps.length > 0}
+      />
       {kind === "php" && (
         <PhpVersionSelect versions={versions} value={version} onChange={setVersion} />
       )}
+      {kind === "app" && <AppSelect apps={apps} value={app} onChange={setApp} />}
       {error && <Notice tone="danger">{error}</Notice>}
       <div>
         <Button type="submit" variant="primary" busy={busy}>

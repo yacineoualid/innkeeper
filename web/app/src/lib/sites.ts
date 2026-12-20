@@ -61,9 +61,43 @@ export function describeSiteState(site: Pick<Site, "state" | "reason" | "message
   return s;
 }
 
-/** What a site runs, in a word or two: "Static" or "PHP 8.4". */
-export function kindLabel(site: Pick<Site, "kind" | "phpVersion">): string {
-  return site.kind === SiteKind.PHP ? `PHP ${site.phpVersion}` : "Static";
+/** What a site runs, in a word or two: "Static", "PHP 8.4" or "App: api". */
+export function kindLabel(site: Pick<Site, "kind" | "phpVersion" | "appName">): string {
+  if (site.kind === SiteKind.PHP) return `PHP ${site.phpVersion}`;
+  if (site.kind === SiteKind.APP) return site.appName ? `App: ${site.appName}` : "App";
+  return "Static";
+}
+
+/** A path with its "." and ".." parts and doubled slashes resolved, as the server reads it. */
+function cleanPath(p: string): string {
+  const out: string[] = [];
+  for (const part of p.split("/")) {
+    if (part === "" || part === ".") continue;
+    if (part === "..") out.pop();
+    else out.push(part);
+  }
+  return `/${out.join("/")}`;
+}
+
+/**
+ * Why a path route's prefix cannot be used, or undefined if it can: the
+ * server's rule (ADR-0025). It starts with a slash, is not the root, is a
+ * clean path, and has printable ASCII only, without ?, #, % or a backslash.
+ */
+export function checkPathPrefix(prefix: string): string | undefined {
+  if (prefix === "") return "Enter a path, such as /api.";
+  if (
+    !prefix.startsWith("/") ||
+    prefix === "/" ||
+    prefix.length > 256 ||
+    cleanPath(prefix) !== prefix
+  ) {
+    return "A path starts with a slash and does not end with one, such as /api.";
+  }
+  if (/[^\x21-\x7e]|[?#%\\]/.test(prefix)) {
+    return "A path has the characters a web address allows, without spaces, ?, #, % or \\.";
+  }
+  return undefined;
 }
 
 /** A PHP version as the version list shows it. */

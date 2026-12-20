@@ -5,6 +5,7 @@ import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
 import {
   AddDomainResponseSchema,
+  AddPathRouteResponseSchema,
   CheckDomainsResponseSchema,
   type CreateSiteRequest,
   CreateSiteResponseSchema,
@@ -12,11 +13,17 @@ import {
   DomainCheckSchema,
   DomainSchema,
   ListPhpVersionsResponseSchema,
+  ListProcessesResponseSchema,
   ListSitesResponseSchema,
+  PathRouteSchema,
   PhpSettingsSchema,
   PhpVersionSchema,
+  ProcessKind,
+  ProcessSchema,
+  ProcessService,
   type ReadSiteLogRequest,
   ReadSiteLogResponseSchema,
+  RemovePathRouteResponseSchema,
   RemoveSiteResponseSchema,
   SiteKind,
   SiteLog,
@@ -88,8 +95,30 @@ const versions = [
   }),
 ];
 
-function api(calls: Record<string, (req: unknown) => void>, sites = [blog]) {
+const apps = [
+  create(ProcessSchema, { id: "p1", name: "api", kind: ProcessKind.WEB, port: 20000 }),
+  create(ProcessSchema, { id: "p2", name: "next", kind: ProcessKind.WEB, port: 20001 }),
+  create(ProcessSchema, { id: "p3", name: "queue", kind: ProcessKind.WORKER }),
+];
+
+const shop = create(SiteSchema, {
+  id: "s4",
+  name: "store",
+  projectId: "a1",
+  projectName: "alice",
+  documentRoot: "/home/alice/sites/store/public",
+  state: SiteState.READY,
+  kind: SiteKind.APP,
+  appProcessId: "p2",
+  appName: "next",
+  pathRoutes: [create(PathRouteSchema, { prefix: "/api", processId: "p1", processName: "api" })],
+});
+
+function api(calls: Record<string, (req: unknown) => void>, sites = [blog], processes = apps) {
   return createRouterTransport(({ service }) => {
+    service(ProcessService, {
+      listProcesses: () => create(ListProcessesResponseSchema, { processes }),
+    });
     service(SiteService, {
       listSites: (req) => {
         calls.list?.(req);
@@ -104,6 +133,14 @@ function api(calls: Record<string, (req: unknown) => void>, sites = [blog]) {
       addDomain: (req) => {
         calls.add?.(req);
         return create(AddDomainResponseSchema, { site: blog });
+      },
+      addPathRoute: (req) => {
+        calls.addRoute?.(req);
+        return create(AddPathRouteResponseSchema, { site: shop });
+      },
+      removePathRoute: (req) => {
+        calls.removeRoute?.(req);
+        return create(RemovePathRouteResponseSchema, { site: shop });
       },
       checkDomains: () =>
         create(CheckDomainsResponseSchema, {
@@ -353,6 +390,92 @@ describe("Sites", () => {
     await waitFor(() =>
       expect(update).toHaveBeenCalledWith(
         expect.objectContaining({ id: "s3", kind: SiteKind.STATIC }),
+      ),
+    );
+  });
+
+  it("shows an App site, with its app and its path routes", async () => {
+    renderWithApi(<Sites projectId="a1" canManage={false} />, api({}, [shop]));
+    const sites = await screen.findByRole("list", { name: "Sites" });
+    expect(within(sites).getByText("App: next")).toBeInTheDocument();
+    expect(within(sites).getByText(/The web app next answers its requests/)).toBeInTheDocument();
+    expect(within(sites).queryByText("/home/alice/sites/store/public")).not.toBeInTheDocument();
+    const routes = within(sites).getByRole("list", { name: "Path routes of store" });
+    expect(within(routes).getByText("/api")).toBeInTheDocument();
+    expect(within(routes).getByText("goes to the web app api")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Remove the path route/ })).not.toBeInTheDocument();
+    await expectAccessible();
+  });
+
+  it("adds a path route, checked first, and removes one", async () => {
+    const addRoute = vi.fn();
+    const removeRoute = vi.fn();
+    renderWithApi(<Sites projectId="a1" canManage />, api({ addRoute, removeRoute }, [shop]));
+    const path = await screen.findByLabelText("Send a path of store to an app");
+    // Only web apps: a worker listens on no port.
+    const app = screen.getByLabelText("App for the path of store");
+    await waitFor(() => expect(within(app).getAllByRole("option")).toHaveLength(2));
+
+    fireEvent.change(path, { target: { value: "/admin/" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add path route" }));
+    expect(
+      await screen.findByText(
+        "A path starts with a slash and does not end with one, such as /api.",
+      ),
+    ).toBeInTheDocument();
+    expect(path).toHaveAttribute("aria-invalid", "true");
+    expect(addRoute).not.toHaveBeenCalled();
+
+    fireEvent.change(path, { target: { value: "/admin" } });
+    fireEvent.change(app, { target: { value: "p2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add path route" }));
+    await waitFor(() =>
+      expect(addRoute).toHaveBeenCalledWith(
+        expect.objectContaining({ siteId: "s4", prefix: "/admin", processId: "p2" }),
+      ),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Remove the path route /api" }));
+    await waitFor(() =>
+      expect(removeRoute).toHaveBeenCalledWith(
+        expect.objectContaining({ siteId: "s4", prefix: "/api" }),
+      ),
+    );
+  });
+
+  it("creates an App site, and offers apps only when the project has one", async () => {
+    const create = vi.fn();
+    const { unmount } = renderWithApi(<Sites projectId="a1" canManage />, api({ create }, [], []));
+    const empty = await screen.findByRole("form", { name: "New site" });
+    expect(within(empty).queryByRole("radio", { name: "An app" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Send a path of/)).not.toBeInTheDocument();
+    unmount();
+
+    renderWithApi(<Sites projectId="a1" canManage />, api({ create }, []));
+    const form = await screen.findByRole("form", { name: "New site" });
+    fireEvent.click(await within(form).findByRole("radio", { name: "An app" }));
+    fireEvent.change(within(form).getByLabelText("Web app"), { target: { value: "p2" } });
+    fireEvent.change(within(form).getByLabelText("Site name"), { target: { value: "store" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Create site" }));
+    await waitFor(() =>
+      expect(create).toHaveBeenCalledWith(
+        expect.objectContaining({ name: "store", kind: SiteKind.APP, appProcessId: "p2" }),
+      ),
+    );
+    await expectAccessible();
+  });
+
+  it("turns a static site into an App site", async () => {
+    const update = vi.fn();
+    renderWithApi(<Sites projectId="a1" canManage />, api({ update }));
+    fireEvent.click(await screen.findByRole("button", { name: "Change what blog runs" }));
+    const form = screen.getByRole("form", { name: "What blog runs" });
+    fireEvent.click(await within(form).findByRole("radio", { name: "An app" }));
+    expect(within(form).getByText(/its files are no longer served/)).toBeInTheDocument();
+    expect(within(form).getByLabelText("Web app")).toHaveValue("p1");
+    fireEvent.click(within(form).getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(update).toHaveBeenCalledWith(
+        expect.objectContaining({ id: "s1", kind: SiteKind.APP, appProcessId: "p1" }),
       ),
     );
   });

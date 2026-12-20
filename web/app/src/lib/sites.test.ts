@@ -4,6 +4,7 @@ import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { SiteKind, SiteState } from "@innkeeper/api";
 import { describe, expect, it } from "vitest";
 import {
+  checkPathPrefix,
   checkPhpSettings,
   checkSiteName,
   describeSiteState,
@@ -14,9 +15,33 @@ import {
 } from "./sites.ts";
 
 describe("sites", () => {
+  it("checks path prefixes as the server does", () => {
+    for (const ok of ["/api", "/api/v1", "/.well-known/x", "/a-b_c~d.e", "/@user"]) {
+      expect(checkPathPrefix(ok), ok).toBeUndefined();
+    }
+    expect(checkPathPrefix("")).toBe("Enter a path, such as /api.");
+    for (const bad of [
+      "/",
+      "api",
+      "/api/",
+      "/api//v1",
+      "/api/../x",
+      "/./api",
+      `/${"a".repeat(256)}`,
+    ]) {
+      expect(checkPathPrefix(bad), bad).toBe(
+        "A path starts with a slash and does not end with one, such as /api.",
+      );
+    }
+    for (const bad of ["/a b", "/a?b", "/a#b", "/a%2f", "/a\\b", "/caf\u00e9"]) {
+      expect(checkPathPrefix(bad), bad).toMatch(/without spaces/);
+    }
+  });
+
   it("labels kinds and PHP versions", () => {
-    expect(kindLabel({ kind: SiteKind.STATIC, phpVersion: "8.3" })).toBe("Static");
-    expect(kindLabel({ kind: SiteKind.PHP, phpVersion: "8.3" })).toBe("PHP 8.3");
+    expect(kindLabel({ kind: SiteKind.STATIC, phpVersion: "8.3", appName: "" })).toBe("Static");
+    expect(kindLabel({ kind: SiteKind.PHP, phpVersion: "8.3", appName: "" })).toBe("PHP 8.3");
+    expect(kindLabel({ kind: SiteKind.APP, phpVersion: "", appName: "api" })).toBe("App: api");
     expect(phpVersionLabel({ version: "8.4", isDefault: true, securitySupported: true })).toBe(
       "8.4 (default)",
     );

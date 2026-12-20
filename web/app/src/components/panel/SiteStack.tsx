@@ -1,7 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { useQuery } from "@connectrpc/connect-query";
-import { type PhpVersion, type Site, SiteKind, SiteService } from "@innkeeper/api";
+import {
+  type PhpVersion,
+  type Process,
+  ProcessKind,
+  ProcessService,
+  type Site,
+  SiteKind,
+  SiteService,
+} from "@innkeeper/api";
 import { Button, Checkbox, Field, Notice, SegmentedControl, SelectField } from "@innkeeper/ui";
 import { type FormEvent, useState } from "react";
 import {
@@ -12,14 +20,45 @@ import {
 } from "../../lib/sites.ts";
 
 /** What a site runs, as the forms choose it. */
-export type KindChoice = "static" | "php";
+export type KindChoice = "static" | "php" | "app";
 
 export function kindChoice(kind: SiteKind): KindChoice {
-  return kind === SiteKind.PHP ? "php" : "static";
+  if (kind === SiteKind.PHP) return "php";
+  return kind === SiteKind.APP ? "app" : "static";
 }
 
 export function siteKind(choice: KindChoice): SiteKind {
-  return choice === "php" ? SiteKind.PHP : SiteKind.STATIC;
+  if (choice === "php") return SiteKind.PHP;
+  return choice === "app" ? SiteKind.APP : SiteKind.STATIC;
+}
+
+/** The project's web apps, which sites can send requests to (ADR-0025). */
+export function useWebApps(projectId: string): Process[] {
+  const { data } = useQuery(ProcessService.method.listProcesses, { projectId });
+  return (data?.processes ?? []).filter((p) => p.kind === ProcessKind.WEB);
+}
+
+/** A web app of the project, to serve a site or a path of it. */
+export function AppSelect({
+  label = "Web app",
+  apps,
+  value,
+  onChange,
+}: {
+  label?: string;
+  apps: Process[];
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <SelectField label={label} value={value} onChange={(e) => onChange(e.target.value)}>
+      {apps.map((a) => (
+        <option key={a.id} value={a.id}>
+          {a.name} (port {a.port})
+        </option>
+      ))}
+    </SelectField>
+  );
 }
 
 /** The PHP versions that sites can use, newest first. */
@@ -33,24 +72,28 @@ export function defaultPhpVersion(versions: PhpVersion[]): string {
   return versions.find((v) => v.isDefault)?.version ?? "";
 }
 
-/** Static files or PHP. */
+/** Static files, PHP, or one of the project's web apps when it has one. */
 export function KindControl({
   name,
   value,
   onChange,
+  withApps = false,
 }: {
   name: string;
   value: KindChoice;
   onChange: (value: KindChoice) => void;
+  withApps?: boolean;
 }) {
+  const options: { value: KindChoice; label: string }[] = [
+    { value: "static", label: "Static files" },
+    { value: "php", label: "PHP" },
+  ];
+  if (withApps || value === "app") options.push({ value: "app", label: "An app" });
   return (
     <SegmentedControl
       legend="Runs"
       name={name}
-      options={[
-        { value: "static", label: "Static files" },
-        { value: "php", label: "PHP" },
-      ]}
+      options={options}
       value={value}
       onChange={onChange}
     />
@@ -86,6 +129,8 @@ export function PhpVersionSelect({
 export interface SiteStack {
   kind: SiteKind;
   phpVersion: string;
+  /** For an App site, its web app. */
+  appProcessId?: string;
   phpSettings?: {
     memoryLimitMib: number;
     uploadMaxMib: number;
@@ -101,18 +146,23 @@ export interface SiteStack {
 export function SiteStackForm({
   site,
   versions,
+  apps,
   busy,
   onSave,
   onCancel,
 }: {
   site: Site;
   versions: PhpVersion[];
+  apps: Process[];
   busy: boolean;
   onSave: (stack: SiteStack) => Promise<void>;
   onCancel: () => void;
 }) {
   const settings = site.phpSettings;
   const [kind, setKind] = useState<KindChoice>(kindChoice(site.kind));
+  const [chosenApp, setApp] = useState(site.appProcessId);
+  // The apps load after the form may: the first stands until one is chosen.
+  const app = chosenApp || apps[0]?.id || "";
   const [version, setVersion] = useState(site.phpVersion || defaultPhpVersion(versions));
   const [memory, setMemory] = useState(String(settings?.memoryLimitMib ?? 256));
   const [upload, setUpload] = useState(String(settings?.uploadMaxMib ?? 64));
@@ -124,6 +174,15 @@ export function SiteStackForm({
     event.preventDefault();
     if (kind === "static") {
       await onSave({ kind: SiteKind.STATIC, phpVersion: "" });
+      return;
+    }
+    if (kind === "app") {
+      if (!app) {
+        setError("Add a web app to the project first.");
+        return;
+      }
+      setError(undefined);
+      await onSave({ kind: SiteKind.APP, phpVersion: "", appProcessId: app });
       return;
     }
     const phpSettings = {
@@ -149,7 +208,20 @@ export function SiteStackForm({
       aria-label={`What ${site.name} runs`}
       className="flex flex-col gap-3 rounded-lg border border-line p-4"
     >
-      <KindControl name={`kind-${site.id}`} value={kind} onChange={setKind} />
+      <KindControl
+        name={`kind-${site.id}`}
+        value={kind}
+        onChange={setKind}
+        withApps={apps.length > 0}
+      />
+      {kind === "app" &&
+        (apps.length > 0 ? (
+          <AppSelect apps={apps} value={app} onChange={setApp} />
+        ) : (
+          <Notice tone="warning">
+            The project has no web app left: add one, or choose another kind.
+          </Notice>
+        ))}
       {kind === "php" && (
         <>
           <PhpVersionSelect versions={versions} value={version} onChange={setVersion} />
@@ -193,6 +265,12 @@ export function SiteStackForm({
             files, which PHP reads as usual.
           </p>
         </>
+      )}
+      {kind === "app" && site.kind !== SiteKind.APP && (
+        <Notice tone="info">
+          The app answers every request of the site's domains: its files are no longer served, but
+          stay in the project's home.
+        </Notice>
       )}
       {kind === "static" && site.kind === SiteKind.PHP && (
         <Notice tone="info">

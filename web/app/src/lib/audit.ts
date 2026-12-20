@@ -34,6 +34,8 @@ const actions: Record<string, string> = {
   "hosting.site_removed": "Site removed",
   "hosting.domain_added": "Domain added",
   "hosting.domain_removed": "Domain removed",
+  "hosting.path_route_added": "Path route added",
+  "hosting.path_route_removed": "Path route removed",
   "setup.answers_saved": "Setup answers saved",
   "setup.secret_set": "Settings secret stored",
   "setup.secret_cleared": "Settings secret removed",
