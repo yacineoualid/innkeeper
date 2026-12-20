@@ -72,6 +72,11 @@ const (
 	ActionSSHKeyRemoved         = "hosting.ssh_key_removed"
 	ActionTerminalOpened        = "hosting.terminal_opened"
 	ActionTerminalClosed        = "hosting.terminal_closed"
+	ActionFileWritten           = "hosting.file_written"
+	ActionDirectoryMade         = "hosting.directory_made"
+	ActionFileRenamed           = "hosting.file_renamed"
+	ActionFileDeleted           = "hosting.file_deleted"
+	ActionFileModeChanged       = "hosting.file_mode_changed"
 	ActionSetupAnswersSaved     = "setup.answers_saved"
 	ActionSetupSecretSet        = "setup.secret_set" //nolint:gosec // an action name, not a credential
 	ActionSetupSecretCleared    = "setup.secret_cleared"

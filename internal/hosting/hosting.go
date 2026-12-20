@@ -67,6 +67,9 @@ type Service struct {
 	// tunnels how they reach the servers.
 	terms   *terminalSessions
 	tunnels tunnelOpener
+	// ask asks a server's agent; the file manager uses it, and tests
+	// replace it.
+	ask askFunc
 }
 
 // New returns the service. It tells nodeSvc to delete an account once its
@@ -79,7 +82,10 @@ func New(st *store.Store, nodeSvc *nodes.Service, events Publisher, cfg Config, 
 	if cfg.Resolver == nil {
 		cfg.Resolver = net.DefaultResolver
 	}
-	s := &Service{store: st, nodes: nodeSvc, events: events, cfg: cfg, log: log, terms: newTerminalSessions(), tunnels: nodeTunnels(nodeSvc)}
+	s := &Service{
+		store: st, nodes: nodeSvc, events: events, cfg: cfg, log: log, terms: newTerminalSessions(), tunnels: nodeTunnels(nodeSvc),
+		ask: nodeSvc.Ask,
+	}
 	nodeSvc.OnDeleted(nodes.KindAccount, s.accountDeleted)
 	nodeSvc.OnDeleted(database.Kind, s.databaseDeleted)
 	nodeSvc.OnDeleted(database.UserKind, s.databaseUserDeleted)
@@ -95,6 +101,7 @@ func (s *Service) Register(server *connect.Server) {
 	hostingv1connect.RegisterDatabaseServiceHandler(server, databaseHandler{s})
 	hostingv1connect.RegisterSshKeyServiceHandler(server, sshKeyHandler{s})
 	hostingv1connect.RegisterTerminalServiceHandler(server, terminalHandler{s})
+	hostingv1connect.RegisterFileServiceHandler(server, fileHandler{s})
 }
 
 // Subscribers returns the job that places changed accounts on their
