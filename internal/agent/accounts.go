@@ -93,8 +93,10 @@ type accounts struct {
 	ownerOf func(path string, fi fs.FileInfo) (uint32, bool)
 	// ssh sets up the accounts' SSH logins (ADR-0024).
 	ssh *sshAccess
-	// terminals runs the panel's terminals (ADR-0024, decision 5).
+	// terminals runs the panel's terminals (ADR-0024, decision 5), and
+	// files its file manager's work (decision 6).
 	terminals *terminals
+	files     *files
 }
 
 // useDesired gives the terminals the node's accounts, which a terminal
@@ -103,15 +105,20 @@ func (a *accounts) useDesired(objects func(kind string) []*agentv1.DesiredObject
 	if a.terminals != nil {
 		a.terminals.objects = objects
 	}
+	if a.files != nil {
+		a.files.objects = objects
+	}
 }
 
-// answer opens terminals.
+// answer opens terminals and works on files.
 func (a *accounts) answer(ctx context.Context, req *agentv1.AgentRequest) (*agentv1.AgentResponse, bool) {
-	ot := req.GetOpenTerminal()
-	if ot == nil || a.terminals == nil {
-		return nil, false
+	if ot := req.GetOpenTerminal(); ot != nil && a.terminals != nil {
+		return a.terminals.open(ctx, req, ot), true
 	}
-	return a.terminals.open(ctx, req, ot), true
+	if fr := req.GetFile(); fr != nil && a.files != nil {
+		return a.files.answer(ctx, req, fr), true
+	}
+	return nil, false
 }
 
 // newAccounts returns the reconciler for a real server.
@@ -126,6 +133,7 @@ func newAccounts() *accounts {
 		ownerOf:   fileOwner,
 		ssh:       &sshAccess{root: "/", sshd: openSSH{root: "/"}},
 		terminals: newTerminals(systemdManager{root: "/"}, slog.Default()),
+		files:     newFiles(systemdManager{root: "/"}, slog.Default()),
 	}
 }
 
