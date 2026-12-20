@@ -37,15 +37,17 @@ import (
 const (
 	// maxFileSessions is how many sftp-servers a server runs at once.
 	maxFileSessions = 32
-	// maxListAnswer bounds the entries of one listing, under the answer's
-	// 1 MiB.
-	maxListAnswer = 900 << 10
 	// maxWriteSize is the largest file one write puts in place.
 	maxWriteSize = 4 << 30
 )
 
-// fileSessionIdle closes a session unused for that long; tests shorten it.
-var fileSessionIdle = 5 * time.Minute
+var (
+	// fileSessionIdle closes a session unused for that long, and
+	// maxListAnswer bounds the entries of one listing, under the answer's
+	// 1 MiB. Tests shorten them.
+	fileSessionIdle = 5 * time.Minute
+	maxListAnswer   = 900 << 10
+)
 
 // fileSession is an sftp-server of one account, for one client.
 type fileSession struct {

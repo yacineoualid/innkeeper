@@ -136,6 +136,15 @@ func TestFilesList(t *testing.T) {
 	if code(ask(f, bg, &agentv1.FileRequest{Op: &agentv1.FileRequest_List{List: &agentv1.FilePath{Path: home + "/none"}}})) != agentv1.AgentError_CODE_NOT_FOUND {
 		t.Error("a missing folder")
 	}
+
+	// A listing larger than the answer may carry is cut short, and says so.
+	budget := maxListAnswer
+	maxListAnswer = 100
+	t.Cleanup(func() { maxListAnswer = budget })
+	r = ask(f, bg, &agentv1.FileRequest{Op: &agentv1.FileRequest_List{List: &agentv1.FilePath{Path: home}}})
+	if got := len(r.GetFile().GetEntries()); !r.GetFile().GetTruncated() || got == 0 || got >= 4 {
+		t.Errorf("a cut listing: %d entries, truncated %v", got, r.GetFile().GetTruncated())
+	}
 }
 
 func TestFilesChanges(t *testing.T) {
