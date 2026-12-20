@@ -44,9 +44,16 @@ How it works: the panel asks the control plane, which asks the server's agent. T
 
 ## The file manager
 
-The file manager works on a project's files as the project's user, in its sandbox, through OpenSSH's `sftp-server`: it can do what SFTP can do as that user, and nothing more. Its API, `innkeeper.hosting.v1.FileService`, is in place; its screens in the panel come in a later version.
+The project's page has a **Files** section for people who manage the project (Owner, System administrator). It works on the project's files as the project's user, in its sandbox, through OpenSSH's `sftp-server`: it can do what SFTP can do as that user, and nothing more. Nothing reaches the server until you select **Browse files**.
 
-- People who manage the project (Owner, System administrator) can list folders, open and save files of up to **2 MiB**, make folders, rename and move, delete, and change permission bits.
+- It starts in the project's home, with a shortcut to each site's folder, such as `sites/blog/public`. Select a folder to open it, and the path above the list to go back.
+- **Select a file to open it in the editor**, with line numbers and colours for PHP, HTML, CSS, JavaScript, JSON, Markdown, YAML and XML. **Save**, or Ctrl-S (⌘-S on a Mac), writes it back. The editor keeps the file's line endings (Windows' or Unix's) and its byte order mark. It opens UTF-8 text of up to 2 MiB; for other files, use the terminal or SFTP.
+- A save replaces the whole file. If the file changed on the server after you opened it, the save overwrites that change.
+- **New file** and **New folder** make them in the folder you are in; a new file opens in the editor.
+- Each entry's menu (**⋯**) can **rename or move** it (give its new path from the home), change its **permissions** (in octal, such as `644`), or **delete** it. Deleting a folder deletes everything in it, after a confirmation.
+
+What it can reach, and how it changes files:
+
 - **Paths are relative to the project's home**, such as `sites/blog/public`. Nothing outside the home is reached: the control plane refuses absolute paths and `..`, the agent checks the server's path again, and `sftp-server` runs in the cage, which sees the project's home only.
 - **Links are never followed** to delete, to change permissions, to open or to save. A listing shows where each link points.
 - **A save** writes a new file beside the old one, then puts it in the old one's place with the old one's permissions, so a site never reads half a file. A transfer that stops leaves the old file as it was. Saving a new file refuses one that is there; a rename refuses a name that is taken.
