@@ -77,6 +77,12 @@ var etcFiles = []string{
 	"ssl", "terminfo", "timezone", "vim", "vimrc", "wgetrc",
 }
 
+// shared are folders of programs that the cage shows read-only when the
+// host has them: the runtimes Innkeeper installs for processes (ADR-0025),
+// and on AlmaLinux Remi's PHP versions with their settings, whose
+// command-line programs processes and terminals may run.
+var shared = []string{"/opt/innkeeper/runtimes", "/opt/remi", "/etc/opt/remi"}
+
 // sockets are directories of local database sockets, shown read-only:
 // connecting to a socket needs no write access to its mount.
 var sockets = []string{"/run/mysqld", "/run/postgresql", "/var/lib/mysql/mysql.sock"}
@@ -133,6 +139,9 @@ func Build(a Account, cmd []string, o Options) (*Plan, error) {
 	}
 	for _, f := range etcFiles {
 		add("--ro-bind-try", "/etc/"+f, "/etc/"+f)
+	}
+	for _, d := range shared {
+		add("--ro-bind-try", d, d)
 	}
 	add("--file", file(Passwd(a)), "/etc/passwd")
 	add("--file", file(Group(a)), "/etc/group")

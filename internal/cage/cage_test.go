@@ -67,8 +67,14 @@ func TestBuild(t *testing.T) {
 		t.Errorf("/lib is not shown: %q", pairs(a, "--ro-bind", 2))
 	}
 	for _, p := range pairs(a, "--ro-bind-try", 2) {
-		if strings.Contains(p[0], "shadow") || strings.Contains(p[0], "innkeeper") || p[0] == "/etc/passwd" {
+		if strings.Contains(p[0], "shadow") || strings.HasPrefix(p[0], "/etc/innkeeper") || p[0] == "/etc/passwd" {
 			t.Errorf("the cage shows %s", p[0])
+		}
+	}
+	// The runtimes and Remi's PHP, read-only, where they are.
+	for _, d := range []string{"/opt/innkeeper/runtimes", "/opt/remi", "/etc/opt/remi"} {
+		if !slices.ContainsFunc(pairs(a, "--ro-bind-try", 2), func(p []string) bool { return p[0] == d && p[1] == d }) {
+			t.Errorf("%s is not shown", d)
 		}
 	}
 
