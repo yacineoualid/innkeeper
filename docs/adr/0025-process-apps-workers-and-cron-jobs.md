@@ -83,7 +83,9 @@ What exists:
 
 ## Questions for the owner
 
-| | Question | Recommended |
+The owner took all six recommendations on 2026-12-20.
+
+| | Question | Recommended and decided |
 |---|---|---|
 | Q1 | **How the edge reaches a web app.** (a) A loopback port from Innkeeper's range, guarded three ways: nftables for who connects, `SocketBindDeny=` for who binds, and the edge checking who listens (decision 3). (b) A Unix socket per app, in a folder only its account may write, which the edge's group may reach. (c) Both: a socket when the app can listen on one. | **(a)**. Every framework listens on `PORT`; few listen on a socket (`next start` cannot), and (c) would make two paths to test and explain. A socket's permissions would make the guards needless, but each guard of (a) is small, and the lab showed two of them working. |
 | Q2 | **Where runtimes come from.** (a) Node.js's official builds, checked against its release keys, newest release of each LTS line, with the distribution's Python and slice 3's PHP (decision 5). (b) The distributions' packages only. (c) None from Innkeeper: people bring their own (`nvm`, `pyenv`) and give the full command. | **(a)**, with (c) always possible. Ubuntu 24.04's Node.js is out of support, and AlmaLinux's choices differ; one version per server would not let two apps use two lines. Pinning keys rather than sums lets the agent take security releases without an Innkeeper release, unlike phpMyAdmin's pinned sums (ADR-0023). Python's distribution packages are current enough on both systems. |
