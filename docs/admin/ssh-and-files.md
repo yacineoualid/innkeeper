@@ -1,6 +1,6 @@
 # SSH, files and the terminal
 
-A project's user on its server can be reached over SSH and SFTP with keys that the panel manages ([ADR-0024](../adr/0024-ssh-files-and-terminal.md)). Shells and SFTP run in the project's sandbox, `ik-cage`, which sees the project's own files only ([ADR-0005](../adr/0005-account-isolation.md)). The panel also has a terminal in the same sandbox; a file manager follows in a later version.
+A project's user on its server can be reached over SSH and SFTP with keys that the panel manages ([ADR-0024](../adr/0024-ssh-files-and-terminal.md)). Shells and SFTP run in the project's sandbox, `ik-cage`, which sees the project's own files only ([ADR-0005](../adr/0005-account-isolation.md)). The panel also has a terminal and a file manager in the same sandbox.
 
 ## SSH keys
 
@@ -41,6 +41,21 @@ The project's page has a **Terminal** section for people who manage the project 
 - The shell runs in the project's slice, so the project's CPU, memory and process limits apply.
 
 How it works: the panel asks the control plane, which asks the server's agent. The agent starts the shell on a pseudo-terminal that it holds, with `systemd-run --scope` in the account's slice, and opens a second stream to the control plane for it, a tunnel ([ADR-0022](../adr/0022-agent-requests.md), decision 6). What the terminal shows reaches the browser as a stream; what you type goes up in small calls, in order.
+
+## The file manager
+
+The file manager works on a project's files as the project's user, in its sandbox, through OpenSSH's `sftp-server`: it can do what SFTP can do as that user, and nothing more. Its API, `innkeeper.hosting.v1.FileService`, is in place; its screens in the panel come in a later version.
+
+- People who manage the project (Owner, System administrator) can list folders, open and save files of up to **2 MiB**, make folders, rename and move, delete, and change permission bits.
+- **Paths are relative to the project's home**, such as `sites/blog/public`. Nothing outside the home is reached: the control plane refuses absolute paths and `..`, the agent checks the server's path again, and `sftp-server` runs in the cage, which sees the project's home only.
+- **Links are never followed** to delete, to change permissions, to open or to save. A listing shows where each link points.
+- **A save** writes a new file beside the old one, then puts it in the old one's place with the old one's permissions, so a site never reads half a file. A transfer that stops leaves the old file as it was. Saving a new file refuses one that is there; a rename refuses a name that is taken.
+- **Permissions** are the bits up to `0777`: no setuid, setgid or sticky bit.
+- A folder that is not empty is deleted only when you ask for what is in it too. That must finish within a minute: if it does not, it stops, part of the folder may be gone, and the panel says so. Delete large folders, such as `node_modules`, from the terminal.
+- A listing shows folders first, then the rest, by name. A folder with very many entries is cut short at about 900 KiB of entries, and says so.
+- **Changes are recorded** in the audit log, with their paths from the home: `hosting.file_written` (with the size and whether the file is new), `hosting.directory_made`, `hosting.file_renamed`, `hosting.file_deleted` (with `finished: false` when a delete ran out of time) and `hosting.file_mode_changed`. Listing and opening files are not recorded.
+
+How it works: for each person and project, the agent starts `sftp-server` as the account in its cage, as it starts the terminal's shell, and speaks SFTP to it. That session stays for 5 minutes after its last use, and a server keeps at most 32. The bytes of a file that is opened or saved go through a tunnel, not in the request.
 
 ## On the server
 
