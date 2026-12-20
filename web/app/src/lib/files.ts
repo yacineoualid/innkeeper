@@ -162,3 +162,74 @@ export function languageFor(name: string): Language | undefined {
   if (dot <= 0) return undefined;
   return languages[name.slice(dot + 1).toLowerCase()];
 }
+
+/** The largest file uploaded or downloaded through the panel. */
+export const maxTransferBytes = 4 * 1024 ** 3;
+/** How much of a file one upload call carries. */
+export const uploadChunkBytes = 1024 * 1024;
+
+/** What sendFile needs of FileService's client. */
+export interface UploadClient {
+  startUpload(req: {
+    projectId: string;
+    path: string;
+    size: bigint;
+    replace: boolean;
+  }): Promise<{ uploadId: string; done: boolean }>;
+  sendUploadChunk(req: {
+    uploadId: string;
+    offset: bigint;
+    data: Uint8Array;
+  }): Promise<{ received: bigint; done: boolean }>;
+  cancelUpload(req: { uploadId: string }): Promise<unknown>;
+}
+
+/** Thrown by sendFile when its signal stops it. */
+export class UploadCancelled extends Error {
+  constructor() {
+    super("The upload was cancelled.");
+  }
+}
+
+/**
+ * Uploads file to path, in pieces of uploadChunkBytes, one call at a time
+ * and in order. onProgress gets the bytes sent so far. When anything stops
+ * it, the upload is cancelled on the server, so the file stays as it was.
+ */
+export async function sendFile(
+  client: UploadClient,
+  target: { projectId: string; path: string; replace: boolean },
+  file: Blob,
+  onProgress: (sent: number) => void,
+  signal: AbortSignal,
+): Promise<void> {
+  if (signal.aborted) throw new UploadCancelled();
+  const start = await client.startUpload({ ...target, size: BigInt(file.size) });
+  if (start.done) {
+    onProgress(file.size);
+    return;
+  }
+  let offset = 0;
+  try {
+    while (offset < file.size) {
+      if (signal.aborted) throw new UploadCancelled();
+      const data = new Uint8Array(
+        await file.slice(offset, offset + uploadChunkBytes).arrayBuffer(),
+      );
+      const res = await client.sendUploadChunk({
+        uploadId: start.uploadId,
+        offset: BigInt(offset),
+        data,
+      });
+      offset += data.length;
+      onProgress(offset);
+      if (res.done) return;
+    }
+    throw new Error("The server did not confirm that the file arrived whole.");
+  } catch (e) {
+    void client.cancelUpload({ uploadId: start.uploadId }).catch(() => {
+      // It may have ended on the server already.
+    });
+    throw e;
+  }
+}

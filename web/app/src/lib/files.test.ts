@@ -16,6 +16,10 @@ import {
   parentPath,
   parseMode,
   relativeTo,
+  sendFile,
+  UploadCancelled,
+  type UploadClient,
+  uploadChunkBytes,
 } from "./files.ts";
 
 describe("paths", () => {
@@ -105,5 +109,93 @@ describe("text", () => {
     expect(languageFor("docker-compose.yml")).toBe("yaml");
     expect(languageFor(".htaccess")).toBeUndefined();
     expect(languageFor("README")).toBeUndefined();
+  });
+});
+
+describe("sendFile", () => {
+  function fakeClient(doneAt?: number) {
+    const calls = {
+      start: [] as unknown[],
+      chunks: [] as { offset: bigint; size: number }[],
+      cancels: 0,
+    };
+    let received = 0n;
+    const client: UploadClient = {
+      async startUpload(req) {
+        calls.start.push(req);
+        return { uploadId: "u1", done: req.size === 0n };
+      },
+      async sendUploadChunk(req) {
+        calls.chunks.push({ offset: req.offset, size: req.data.length });
+        received += BigInt(req.data.length);
+        return { received, done: doneAt === undefined ? false : Number(received) >= doneAt };
+      },
+      async cancelUpload() {
+        calls.cancels++;
+      },
+    };
+    return { client, calls };
+  }
+  const target = { projectId: "a1", path: "sites/blog/public/photo.jpg", replace: false };
+
+  it("sends a file in order, a mebibyte at a time", async () => {
+    const size = 2.5 * uploadChunkBytes;
+    const { client, calls } = fakeClient(size);
+    const progress: number[] = [];
+    await sendFile(
+      client,
+      target,
+      new Blob([new Uint8Array(size)]),
+      (n) => progress.push(n),
+      new AbortController().signal,
+    );
+    expect(calls.start).toEqual([{ ...target, size: BigInt(size) }]);
+    expect(calls.chunks).toEqual([
+      { offset: 0n, size: uploadChunkBytes },
+      { offset: BigInt(uploadChunkBytes), size: uploadChunkBytes },
+      { offset: BigInt(2 * uploadChunkBytes), size: uploadChunkBytes / 2 },
+    ]);
+    expect(progress.at(-1)).toBe(size);
+    expect(calls.cancels).toBe(0);
+  });
+
+  it("needs no chunk for an empty file", async () => {
+    const { client, calls } = fakeClient();
+    await sendFile(client, target, new Blob([]), () => {}, new AbortController().signal);
+    expect(calls.chunks).toHaveLength(0);
+  });
+
+  it("cancels on the server when stopped or refused", async () => {
+    const stop = new AbortController();
+    const { client, calls } = fakeClient();
+    const progress = (n: number) => {
+      if (n >= uploadChunkBytes) stop.abort();
+    };
+    await expect(
+      sendFile(
+        client,
+        target,
+        new Blob([new Uint8Array(3 * uploadChunkBytes)]),
+        progress,
+        stop.signal,
+      ),
+    ).rejects.toBeInstanceOf(UploadCancelled);
+    expect(calls.chunks).toHaveLength(1);
+    expect(calls.cancels).toBe(1);
+
+    const refused = fakeClient();
+    refused.client.sendUploadChunk = async () => {
+      throw new Error("no space left on device");
+    };
+    await expect(
+      sendFile(refused.client, target, new Blob(["abc"]), () => {}, new AbortController().signal),
+    ).rejects.toThrow("no space");
+    expect(refused.calls.cancels).toBe(1);
+
+    // A server that never says the file is whole.
+    const silent = fakeClient();
+    await expect(
+      sendFile(silent.client, target, new Blob(["abc"]), () => {}, new AbortController().signal),
+    ).rejects.toThrow("did not confirm");
   });
 });

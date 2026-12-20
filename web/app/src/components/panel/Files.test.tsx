@@ -4,7 +4,9 @@ import { create } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
 import {
+  type CancelUploadRequest,
   type ChangeFileModeRequest,
+  type CreateDownloadRequest,
   type DeleteFileRequest,
   FileEntrySchema,
   FileService,
@@ -13,8 +15,10 @@ import {
   type MakeDirectoryRequest,
   type ReadFileRequest,
   type RenameFileRequest,
+  type SendUploadChunkRequest,
   SiteSchema,
   SiteService,
+  type StartUploadRequest,
   type WriteFileRequest,
 } from "@innkeeper/api";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
@@ -100,9 +104,20 @@ interface Calls {
   rename: RenameFileRequest[];
   mode: ChangeFileModeRequest[];
   remove: DeleteFileRequest[];
+  start: StartUploadRequest[];
+  chunks: SendUploadChunkRequest[];
+  cancels: CancelUploadRequest[];
+  downloads: CreateDownloadRequest[];
 }
 
-function api(refuseRename = false) {
+/** How the fake server takes transfers. */
+interface TransferOptions {
+  /** Chunks wait for it. */
+  holdChunks?: Promise<void>;
+  refuseDownload?: boolean;
+}
+
+function api(refuseRename = false, transfers: TransferOptions = {}) {
   const calls: Calls = {
     list: [],
     read: [],
@@ -111,7 +126,12 @@ function api(refuseRename = false) {
     rename: [],
     mode: [],
     remove: [],
+    start: [],
+    chunks: [],
+    cancels: [],
+    downloads: [],
   };
+  const sizes = new Map<string, bigint>();
   const transport = createRouterTransport(({ service }) => {
     service(FileService, {
       listFiles(req) {
@@ -154,6 +174,29 @@ function api(refuseRename = false) {
         calls.remove.push(req);
         return {};
       },
+      startUpload(req) {
+        calls.start.push(req);
+        const uploadId = `u${calls.start.length}`;
+        sizes.set(uploadId, req.size);
+        return { uploadId, done: req.size === 0n };
+      },
+      async sendUploadChunk(req) {
+        calls.chunks.push(req);
+        await transfers.holdChunks;
+        const received = req.offset + BigInt(req.data.length);
+        return { received, done: received === sizes.get(req.uploadId) };
+      },
+      cancelUpload(req) {
+        calls.cancels.push(req);
+        return {};
+      },
+      createDownload(req) {
+        calls.downloads.push(req);
+        if (transfers.refuseDownload) {
+          throw new ConnectError("the project's server is not connected", Code.FailedPrecondition);
+        }
+        return { url: "/files/download/t1" };
+      },
     });
     service(SiteService, {
       listSites: () => ({
@@ -166,8 +209,8 @@ function api(refuseRename = false) {
   return { calls, transport };
 }
 
-async function browse(refuseRename = false) {
-  const a = api(refuseRename);
+async function browse(refuseRename = false, transfers: TransferOptions = {}) {
+  const a = api(refuseRename, transfers);
   renderWithApi(<FilesCard projectId="a1" canManage />, a.transport);
   fireEvent.click(await screen.findByRole("button", { name: "Browse files" }));
   await screen.findByRole("table", { name: "Files in the home" });
@@ -375,5 +418,120 @@ describe("FilesCard", () => {
     expect(await screen.findByText("No such file or folder.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     await screen.findByRole("table", { name: "Files in the home" });
+  });
+
+  it("uploads files, and asks before it replaces one", async () => {
+    const calls = await browse();
+    const listed = calls.list.length;
+    const picker = screen.getByLabelText("Files to upload");
+    fireEvent.change(picker, {
+      target: { files: [new File(["hello"], "hello.txt"), new File(["<?php"], "index.php")] },
+    });
+    const uploads = await screen.findByRole("list", { name: "Uploads" });
+    await waitFor(() => expect(within(uploads).getByText("Uploaded")).toBeInTheDocument());
+    expect(calls.start[0]).toMatchObject({
+      projectId: "a1",
+      path: "hello.txt",
+      size: 5n,
+      replace: false,
+    });
+    expect(calls.chunks[0]).toMatchObject({ uploadId: "u1", offset: 0n });
+    expect(decode(calls.chunks[0]?.data ?? new Uint8Array())).toBe("hello");
+    await waitFor(() => expect(calls.list.length).toBeGreaterThan(listed));
+
+    // index.php is there: nothing is sent until the person says so.
+    expect(within(uploads).getByText("A file of this name is there.")).toBeInTheDocument();
+    expect(calls.start).toHaveLength(1);
+    await expectAccessible();
+    fireEvent.click(within(uploads).getByRole("button", { name: "Replace index.php" }));
+    await waitFor(() => expect(within(uploads).getAllByText("Uploaded")).toHaveLength(2));
+    expect(calls.start[1]).toMatchObject({ path: "index.php", replace: true });
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear finished" }));
+    expect(screen.queryByRole("list", { name: "Uploads" })).toBeNull();
+  });
+
+  it("refuses a file larger than 4 GiB before sending it", async () => {
+    const calls = await browse();
+    const huge = new File(["x"], "disk.img");
+    Object.defineProperty(huge, "size", { value: 5 * 1024 ** 3 });
+    fireEvent.change(screen.getByLabelText("Files to upload"), { target: { files: [huge] } });
+    expect(await screen.findByText(/upload files of at most 4 GiB/)).toBeInTheDocument();
+    expect(calls.start).toHaveLength(0);
+  });
+
+  it("shows an upload's progress, and cancels it", async () => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const calls = await browse(false, { holdChunks: held });
+    const big = new File([new Uint8Array(1.5 * 1024 * 1024)], "photo.jpg");
+    fireEvent.change(screen.getByLabelText("Files to upload"), {
+      target: { files: [big, new File(["b"], "b.txt")] },
+    });
+    const bar = await screen.findByRole("progressbar", { name: "Uploading photo.jpg" });
+    expect(bar).toHaveAttribute("aria-valuetext", "0 B of 1.5 MiB");
+    // The second waits its turn; cancelled, it is never sent.
+    fireEvent.click(screen.getByRole("button", { name: "Cancel b.txt" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel photo.jpg" }));
+    release();
+    const uploads = screen.getByRole("list", { name: "Uploads" });
+    await waitFor(() => expect(within(uploads).getAllByText("Cancelled")).toHaveLength(2));
+    expect(calls.cancels).toEqual([expect.objectContaining({ uploadId: "u1" })]);
+    expect(calls.start.map((r) => r.path)).toEqual(["photo.jpg"]);
+  });
+
+  it("takes files dropped on it, and leaves folders out", async () => {
+    const calls = await browse();
+    const file = new File(["hi"], "dropped.txt");
+    const folder = new File([], "assets");
+    fireEvent.drop(screen.getByRole("region", { name: "File manager" }), {
+      dataTransfer: {
+        types: ["Files"],
+        files: [file, folder],
+        items: [
+          { kind: "file", getAsFile: () => file, webkitGetAsEntry: () => ({ isDirectory: false }) },
+          {
+            kind: "file",
+            getAsFile: () => folder,
+            webkitGetAsEntry: () => ({ isDirectory: true }),
+          },
+        ],
+      },
+    });
+    await waitFor(() => expect(calls.start).toHaveLength(1));
+    expect(calls.start[0]?.path).toBe("dropped.txt");
+  });
+
+  it("downloads a file through a link that works once", async () => {
+    const clicked: { href: string; download: string }[] = [];
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      clicked.push({ href: this.getAttribute("href") ?? "", download: this.download });
+    });
+    try {
+      const calls = await browse();
+      openMenu("index.php");
+      fireEvent.click(await screen.findByRole("menuitem", { name: "Download" }));
+      await waitFor(() => expect(clicked).toHaveLength(1));
+      expect(calls.downloads[0]).toMatchObject({ projectId: "a1", path: "index.php" });
+      expect(clicked[0]).toEqual({ href: "/files/download/t1", download: "index.php" });
+
+      // Folders and links have no download.
+      openMenu("sites");
+      await screen.findByRole("menuitem", { name: "Rename or move" });
+      expect(screen.queryByRole("menuitem", { name: "Download" })).toBeNull();
+    } finally {
+      click.mockRestore();
+    }
+  });
+
+  it("says why a download did not start", async () => {
+    await browse(false, { refuseDownload: true });
+    openMenu("index.php");
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Download" }));
+    expect(await screen.findByText("The project's server is not connected.")).toBeInTheDocument();
   });
 });

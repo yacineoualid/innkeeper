@@ -16,6 +16,7 @@ import {
 } from "@innkeeper/ui";
 import {
   ChevronRight,
+  Download,
   File,
   FilePlus,
   FileText,
@@ -28,8 +29,10 @@ import {
   Pencil,
   RefreshCw,
   Trash2,
+  Upload,
 } from "lucide-react";
 import {
+  type DragEvent,
   type FormEvent,
   lazy,
   type ReactNode,
@@ -52,6 +55,7 @@ import {
   joinPath,
   languageFor,
   maxEditorBytes,
+  maxTransferBytes,
   modeOctal,
   modeString,
   parentPath,
@@ -61,6 +65,7 @@ import {
 import { formatTime } from "../../lib/format.ts";
 import { formatBytes } from "../../lib/nodes.ts";
 import type { CodeEditorHandle } from "./CodeEditor.tsx";
+import { UploadList, useUploads } from "./Uploads.tsx";
 
 const CodeEditor = lazy(() => import("./CodeEditor.tsx").then((m) => ({ default: m.CodeEditor })));
 
@@ -79,8 +84,9 @@ export function FilesCard({ projectId, canManage }: { projectId: string; canMana
       ) : (
         <div className="flex flex-col items-start gap-3">
           <p className="text-sm text-fg-muted">
-            The project's files, as its user, in its sandbox: open and edit text files, make
-            folders, rename, delete and change permissions. Changes are recorded in the audit log.
+            The project's files, as its user, in its sandbox: upload and download, open and edit
+            text files, make folders, rename, delete and change permissions. Changes are recorded in
+            the audit log.
           </p>
           <Button onClick={() => setOpened(true)}>
             <FolderOpen aria-hidden size={14} />
@@ -104,8 +110,17 @@ function FileBrowser({ projectId }: { projectId: string }) {
   const [path, setPath] = useState("");
   const [editing, setEditing] = useState<{ path: string; size: bigint }>();
   const [action, setAction] = useState<Action>();
+  const transport = useTransport();
   const list = useQuery(FileService.method.listFiles, { projectId, path });
   const sites = useQuery(SiteService.method.listSites, { projectId });
+  const refetch = list.refetch;
+  const uploads = useUploads(
+    projectId,
+    useCallback(() => void refetch(), [refetch]),
+  );
+  const picker = useRef<HTMLInputElement>(null);
+  const [dragging, setDragging] = useState(false);
+  const [downloadError, setDownloadError] = useState<string>();
   const home = list.data?.home;
   const shortcuts = useMemo(() => {
     if (!home) return [];
@@ -136,8 +151,60 @@ function FileBrowser({ projectId }: { projectId: string }) {
     if (e.type === FileType.FILE) setEditing({ path: p, size: e.size });
     else setPath(p);
   };
+  const upload = (files: File[]) => {
+    if (files.length > 0) uploads.add(files, here, new Set(entries.map((e) => e.name)));
+  };
+  // A browser saves a file only from a navigation: a link the panel asked
+  // for, which works once (ADR-0024, decision 6).
+  const download = async (e: FileEntry) => {
+    setDownloadError(undefined);
+    try {
+      const d = await createClient(FileService, transport).createDownload({
+        projectId,
+        path: joinPath(here, e.name),
+      });
+      const a = document.createElement("a");
+      a.href = d.url;
+      a.download = e.name;
+      document.body.append(a);
+      a.click();
+      a.remove();
+    } catch (err) {
+      setDownloadError(errorMessage(err));
+    }
+  };
+  const onDrop = (e: DragEvent) => {
+    e.preventDefault();
+    setDragging(false);
+    const files: File[] = [];
+    const items = Array.from(e.dataTransfer.items ?? []);
+    if (items.length > 0) {
+      for (const item of items) {
+        // A dropped folder comes as a file of no size: it is left out.
+        if (item.kind !== "file" || item.webkitGetAsEntry?.()?.isDirectory) continue;
+        const f = item.getAsFile();
+        if (f) files.push(f);
+      }
+    } else {
+      files.push(...Array.from(e.dataTransfer.files));
+    }
+    upload(files);
+  };
   return (
-    <div className="flex flex-col gap-4">
+    // Dropping files is the mouse's way to upload; Upload is the keyboard's.
+    <section
+      aria-label="File manager"
+      className={`flex flex-col gap-4 rounded-lg ${dragging ? "outline-2 outline-offset-4 outline-focus outline-dashed" : ""}`}
+      onDragOver={(e) => {
+        if (!list.data || !e.dataTransfer.types.includes("Files")) return;
+        e.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
+      }}
+      onDrop={onDrop}
+    >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <nav aria-label="Folder" className="min-w-0">
           <ol className="flex flex-wrap items-center gap-1 text-sm">
@@ -162,6 +229,21 @@ function FileBrowser({ projectId }: { projectId: string }) {
           </ol>
         </nav>
         <div className="flex flex-wrap gap-2">
+          <Button onClick={() => picker.current?.click()} disabled={!list.data}>
+            <Upload aria-hidden size={14} />
+            Upload
+          </Button>
+          <input
+            ref={picker}
+            type="file"
+            multiple
+            hidden
+            aria-label="Files to upload"
+            onChange={(e) => {
+              upload(Array.from(e.target.files ?? []));
+              e.target.value = "";
+            }}
+          />
           <Button onClick={() => setAction({ kind: "new-file" })} disabled={!list.data}>
             <FilePlus aria-hidden size={14} />
             New file
@@ -193,6 +275,13 @@ function FileBrowser({ projectId }: { projectId: string }) {
         </div>
       )}
 
+      {dragging && (
+        <p className="text-sm font-medium text-primary-fg">
+          Drop files to upload them to {here === "" ? "the home" : here}.
+        </p>
+      )}
+      <UploadList uploads={uploads} />
+      {downloadError && <Notice tone="danger">{downloadError}</Notice>}
       {list.error && (
         <div className="flex flex-col items-start gap-2">
           <Notice tone="danger">{errorMessage(list.error)}</Notice>
@@ -238,6 +327,7 @@ function FileBrowser({ projectId }: { projectId: string }) {
                   key={e.name}
                   entry={e}
                   onOpen={() => open(e)}
+                  onDownload={() => void download(e)}
                   onAction={(kind) => setAction({ kind, entry: e })}
                 />
               ))}
@@ -259,7 +349,7 @@ function FileBrowser({ projectId }: { projectId: string }) {
           }}
         />
       )}
-    </div>
+    </section>
   );
 }
 
@@ -282,10 +372,12 @@ const typeNames: Record<FileType, string> = {
 function EntryRow({
   entry: e,
   onOpen,
+  onDownload,
   onAction,
 }: {
   entry: FileEntry;
   onOpen: () => void;
+  onDownload: () => void;
   onAction: (kind: "rename" | "mode" | "delete") => void;
 }) {
   const opens = e.type !== FileType.OTHER;
@@ -332,6 +424,11 @@ function EntryRow({
             </Button>
           }
         >
+          {e.type === FileType.FILE && e.size <= BigInt(maxTransferBytes) && (
+            <MenuItem icon={<Download size={14} />} onSelect={onDownload}>
+              Download
+            </MenuItem>
+          )}
           <MenuItem icon={<Pencil size={14} />} onSelect={() => onAction("rename")}>
             Rename or move
           </MenuItem>
