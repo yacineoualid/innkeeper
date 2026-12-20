@@ -30,6 +30,11 @@ const (
 	// healthFailures is how many checks fail in a row before a web app
 	// shows Degraded and is restarted.
 	healthFailures = 3
+	// runtimeCheck is how often the agent looks at whether a Node.js line
+	// is due for a check, and runtimeInterval how often each is checked
+	// for a new release (ADR-0025, decision 5).
+	runtimeCheck    = time.Hour
+	runtimeInterval = 24 * time.Hour
 )
 
 // background checks the processes every healthInterval.
@@ -39,12 +44,56 @@ func (p *processes) background(ctx context.Context) {
 	}
 	t := time.NewTicker(healthInterval)
 	defer t.Stop()
+	updates := time.NewTicker(runtimeCheck)
+	defer updates.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-t.C:
 			p.checkAll(ctx)
+		case <-updates.C:
+			p.updateRuntimes(ctx)
+		}
+	}
+}
+
+// updateRuntimes moves each Node.js line that processes use to its newest
+// release, once a day, and restarts the processes on a line that moved.
+// The release they ran stays until the line moves again.
+func (p *processes) updateRuntimes(ctx context.Context) {
+	byLine := map[string][]*agentv1.ProcessSpec{}
+	for _, spec := range p.live() {
+		if line, ok := strings.CutPrefix(spec.GetRuntime(), "node-"); ok && spec.GetKind() != process.KindScheduled {
+			byLine[line] = append(byLine[line], spec)
+		}
+	}
+	for line, specs := range byLine {
+		p.mu.Lock()
+		due := p.now().Sub(p.checked[line]) >= runtimeInterval
+		if due {
+			if p.checked == nil {
+				p.checked = map[string]time.Time{}
+			}
+			p.checked[line] = p.now()
+		}
+		p.mu.Unlock()
+		if !due {
+			continue
+		}
+		moved, err := p.runtimes.UpdateNode(ctx, line)
+		if err != nil {
+			p.log.Warn("cannot check Node.js for a new release", "line", line, "error", err)
+			continue
+		}
+		if !moved {
+			continue
+		}
+		p.log.Info("Node.js moved to its newest release; restarting its processes", "line", line, "processes", len(specs))
+		for _, spec := range specs {
+			if err := p.units.Systemctl(ctx, "restart", processUnit(spec)); err != nil {
+				p.log.Error("cannot restart a process on the new Node.js", "process", processUnit(spec), "error", err)
+			}
 		}
 	}
 }
@@ -57,7 +106,7 @@ func (p *processes) background(ctx context.Context) {
 func (p *processes) checkAll(ctx context.Context) {
 	web := false
 	for id, spec := range p.live() {
-		if spec.GetKind() == process.KindScheduled || spec.GetRuntime() != "" {
+		if spec.GetKind() == process.KindScheduled {
 			continue
 		}
 		st, err := p.units.State(ctx, processUnit(spec))

@@ -30,6 +30,7 @@ import (
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1/agentv1connect"
+	"github.com/yacineoualid/innkeeper/internal/agent/webstack"
 	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
 	"github.com/yacineoualid/innkeeper/internal/hosting/database"
@@ -100,10 +101,14 @@ func New(cfg Config, log *slog.Logger) *Agent {
 	}
 	if cfg.Reconcilers == nil {
 		dbs, web := newDatabases(), newSites()
+		var php func(context.Context, string) (string, error)
+		if st, ok := web.web.(*webstack.Stack); ok {
+			php = st.EnsureCLI
+		}
 		cfg.Reconcilers = map[string]Reconciler{
 			account.Kind: newAccounts(), edgeapi.Kind: newEdge(), site.Kind: web,
 			database.Kind: dbs, database.UserKind: dbs, database.ToolsKind: toolsReconciler{web},
-			process.Kind: newProcesses(),
+			process.Kind: newProcesses(php),
 		}
 	}
 	if cfg.ResyncInterval == 0 {

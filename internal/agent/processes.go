@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
@@ -16,6 +17,7 @@ import (
 	"time"
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
+	"github.com/yacineoualid/innkeeper/internal/agent/runtimes"
 	"github.com/yacineoualid/innkeeper/internal/agent/webstack"
 	"github.com/yacineoualid/innkeeper/internal/cage"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
@@ -60,12 +62,14 @@ const (
 type processes struct {
 	// root is where the file system starts: "/" on a server, a temporary
 	// directory in tests.
-	root    string
-	units   unitManager
-	users   Users
-	ports   portTable
-	isRoot  func() bool
-	selinux func() bool
+	root  string
+	units unitManager
+	users Users
+	ports portTable
+	// runtimes installs the runtimes that processes ask for.
+	runtimes runtimeManager
+	isRoot   func() bool
+	selinux  func() bool
 	// probe checks a web app: its health path, or that its port takes
 	// connections.
 	probe func(ctx context.Context, port uint32, path string) error
@@ -86,6 +90,15 @@ type processes struct {
 	started map[string]time.Time
 	// seen is each process's unit state at the last background check.
 	seen map[string]string
+	// checked is when each Node.js line was last checked for a new
+	// release.
+	checked map[string]time.Time
+}
+
+// runtimeManager installs runtimes; tests replace it.
+type runtimeManager interface {
+	Ensure(ctx context.Context, name string) error
+	UpdateNode(ctx context.Context, line string) (bool, error)
 }
 
 // health is the state of a web app's checks.
@@ -96,12 +109,28 @@ type health struct {
 	reason, message string
 }
 
-func newProcesses() *processes {
+// newProcesses returns the reconciler for a real server. php installs a PHP
+// version's command-line program, for the PHP runtime.
+func newProcesses(php func(ctx context.Context, version string) (string, error)) *processes {
+	var o OSRelease
+	if b, err := os.ReadFile("/etc/os-release"); err == nil {
+		o = parseOSRelease(string(b))
+	}
 	return &processes{
-		root:    "/",
-		units:   systemctlUnits{root: "/"},
-		users:   shadowUsers{root: "/"},
-		ports:   procPorts{root: "/"},
+		root:  "/",
+		units: systemctlUnits{root: "/"},
+		users: shadowUsers{root: "/"},
+		ports: procPorts{root: "/"},
+		runtimes: &runtimes.Manager{
+			Root:     "/",
+			Ubuntu:   o.ID == "ubuntu" || slices.Contains(o.IDLike, "ubuntu") || slices.Contains(o.IDLike, "debian"),
+			Run:      webstack.ExecRunner{},
+			HTTP:     &http.Client{Timeout: 10 * time.Minute},
+			NodeDist: "https://nodejs.org/dist",
+			Arch:     runtimes.NodeArch(),
+			GPGV:     "/usr/bin/gpgv",
+			PHP:      php,
+		},
 		isRoot:  func() bool { return os.Geteuid() == 0 },
 		selinux: func() bool { return rhelSELinux("/") },
 		probe:   probeApp,
@@ -149,6 +178,8 @@ func processOf(obj *agentv1.DesiredObject) (*agentv1.ProcessSpec, *Result) {
 		return bad(fmt.Sprintf("port %d is outside the apps' range", port))
 	case kind != process.KindWeb && port != 0:
 		return bad("only a web app has a port")
+	case spec.GetRuntime() != "" && runtimeErr(spec.GetRuntime()) != nil:
+		return bad(runtimeErr(spec.GetRuntime()).Error())
 	case process.CheckHealthPath(spec.GetHealthPath()) != nil:
 		return bad(fmt.Sprintf("health-check path %q is not valid", spec.GetHealthPath()))
 	case spec.GetMemoryMaxBytes() != 0 && spec.GetMemoryMaxBytes() < process.MinMemory:
@@ -164,6 +195,12 @@ func processOf(obj *agentv1.DesiredObject) (*agentv1.ProcessSpec, *Result) {
 		}
 	}
 	return spec, nil
+}
+
+// runtimeErr says why the agent does not know a runtime, or returns nil.
+func runtimeErr(name string) error {
+	_, _, err := runtimes.Parse(name)
+	return err
 }
 
 // processUnit is the name of a process's service.
@@ -186,9 +223,6 @@ func (p *processes) Apply(ctx context.Context, obj *agentv1.DesiredObject) Resul
 	switch {
 	case spec.GetKind() == process.KindScheduled:
 		return degraded("ScheduledJobsNotRunYet", "this version of the agent does not run scheduled jobs yet; the next one does")
-	case spec.GetRuntime() != "":
-		return degraded("RuntimeNotInstalledYet", fmt.Sprintf(
-			"this version of the agent does not install %s yet; the next one does. Without a runtime, the command runs as it is", spec.GetRuntime()))
 	case !p.isRoot():
 		return failed("NotRoot", "the agent must run as root to run processes")
 	case !p.units.Running():
@@ -200,6 +234,12 @@ func (p *processes) Apply(ctx context.Context, obj *agentv1.DesiredObject) Resul
 		return failed("AccountNotReady", "the account's Linux user is not on this server yet")
 	}
 
+	if rt := spec.GetRuntime(); rt != "" {
+		if err := p.runtimes.Ensure(ctx, rt); err != nil {
+			return failed("RuntimeNotInstalled", fmt.Sprintf("%s could not be installed: %s; the agent tries again in a few minutes",
+				rt, strings.ReplaceAll(err.Error(), "\n", " ")))
+		}
+	}
 	serviceChanged, err := p.writeService(spec)
 	if err != nil {
 		return failed("SystemError", err.Error())
@@ -341,6 +381,10 @@ func (p *processes) writeService(spec *agentv1.ProcessSpec) (bool, error) {
 	if spec.GetKind() == process.KindWeb {
 		s.Env["PORT"] = strconv.FormatUint(uint64(spec.GetPort()), 10)
 		s.Env["HOST"] = "127.0.0.1"
+	}
+	// The runtime's programs come first.
+	if rt := spec.GetRuntime(); rt != "" {
+		s.Env["PATH"] = runtimes.Bin(rt) + ":" + cage.DefaultPath
 	}
 	// The project's environment comes first, then the process's own: a
 	// later entry wins.

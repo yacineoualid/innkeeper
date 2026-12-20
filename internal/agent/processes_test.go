@@ -68,6 +68,24 @@ func (f *fakeUnits) take() []string {
 	return c
 }
 
+// fakeRuntimes records the runtimes asked for.
+type fakeRuntimes struct {
+	ensured []string
+	err     error
+	updated []string
+	moves   map[string]bool
+}
+
+func (f *fakeRuntimes) Ensure(_ context.Context, name string) error {
+	f.ensured = append(f.ensured, name)
+	return f.err
+}
+
+func (f *fakeRuntimes) UpdateNode(_ context.Context, line string) (bool, error) {
+	f.updated = append(f.updated, line)
+	return f.moves[line], nil
+}
+
 // fakePorts answers who listens on ports.
 type fakePorts struct {
 	listeners map[uint32][]listener
@@ -102,14 +120,15 @@ func processObject(name, kind string, port uint32, deleted bool, env ...string) 
 }
 
 type processTest struct {
-	p       *processes
-	units   *fakeUnits
-	ports   *fakePorts
-	users   *fakeUsers
-	objects []*agentv1.DesiredObject
-	now     time.Time
-	probes  map[uint32]error
-	asked   []string
+	p        *processes
+	units    *fakeUnits
+	ports    *fakePorts
+	runtimes *fakeRuntimes
+	users    *fakeUsers
+	objects  []*agentv1.DesiredObject
+	now      time.Time
+	probes   map[uint32]error
+	asked    []string
 }
 
 func newProcessTest(t *testing.T) *processTest {
@@ -122,16 +141,17 @@ func newProcessTest(t *testing.T) *processTest {
 		t.Fatal(err)
 	}
 	pt := &processTest{
-		units:  &fakeUnits{running: true, states: map[string]unitState{}},
-		ports:  &fakePorts{listeners: map[uint32][]listener{}},
-		users:  newFakeUsers(root),
-		now:    time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC),
-		probes: map[uint32]error{},
+		units:    &fakeUnits{running: true, states: map[string]unitState{}},
+		ports:    &fakePorts{listeners: map[uint32][]listener{}},
+		runtimes: &fakeRuntimes{moves: map[string]bool{}},
+		users:    newFakeUsers(root),
+		now:      time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC),
+		probes:   map[uint32]error{},
 	}
 	pt.users.users["shop"] = User{Name: "shop", UID: 100000}
 	pt.users.users["innkeeper-edge"] = User{Name: "innkeeper-edge", UID: 996}
 	pt.p = &processes{
-		root: root, units: pt.units, users: pt.users, ports: pt.ports,
+		root: root, units: pt.units, users: pt.users, ports: pt.ports, runtimes: pt.runtimes,
 		isRoot:     func() bool { return true },
 		selinux:    func() bool { return false },
 		probe:      func(_ context.Context, port uint32, _ string) error { return pt.probes[port] },
@@ -302,10 +322,10 @@ func TestProcessesApplyRefusals(t *testing.T) {
 	if r := pt.p.Apply(bg, scheduled); r.Reason != "ScheduledJobsNotRunYet" {
 		t.Errorf("scheduled: %+v", r)
 	}
-	node := processObject("api", process.KindWeb, 21000, false)
-	node.GetProcess().Runtime = "node-22"
-	if r := pt.p.Apply(bg, node); r.Reason != "RuntimeNotInstalledYet" || !strings.Contains(r.Message, "node-22") {
-		t.Errorf("runtime: %+v", r)
+	old := processObject("api", process.KindWeb, 21000, false)
+	old.GetProcess().Runtime = "node-18"
+	if r := pt.p.Apply(bg, old); r.Reason != "BadSpec" || !strings.Contains(r.Message, "node-18") {
+		t.Errorf("an unknown runtime: %+v", r)
 	}
 	sealed := processObject("api", process.KindWeb, 21000, false, "KEY", "")
 	sealed.GetProcess().Environment[0].Value.Sealed = []byte("sealed")
@@ -603,5 +623,62 @@ func TestParseUnitState(t *testing.T) {
 	}
 	if outputTail("", 5) != nil {
 		t.Error("empty output gave lines")
+	}
+}
+
+func TestProcessesRuntimes(t *testing.T) {
+	pt := newProcessTest(t)
+	api := processObject("api", process.KindWeb, 21000, false, "PATH_EXTRA", "x")
+	api.GetProcess().Runtime = "node-22"
+	queue := processObject("queue", process.KindWorker, 0, false)
+	queue.GetProcess().Runtime = "php-8.4"
+	pt.objects = []*agentv1.DesiredObject{api, queue}
+
+	// Not installable: Failed, with the reason, and nothing written.
+	pt.runtimes.err = errors.New("the SHASUMS256.txt of Node.js 22.24.0 is not signed by a pinned releaser's key")
+	if r := pt.p.Apply(bg, api); r.Reason != "RuntimeNotInstalled" || !strings.Contains(r.Message, "not signed") {
+		t.Errorf("not installed: %+v", r)
+	}
+	if _, err := os.Stat(filepath.Join(pt.p.root, "etc/innkeeper/processes/shop/api.json")); err == nil {
+		t.Error("the service was written without its runtime")
+	}
+
+	// Installed: its programs come first in PATH.
+	pt.runtimes.err = nil
+	for _, o := range pt.objects {
+		if r := pt.p.Apply(bg, o); r.State != agentv1.ObjectState_OBJECT_STATE_READY {
+			t.Fatalf("Apply = %+v", r)
+		}
+	}
+	if !slices.Equal(pt.runtimes.ensured, []string{"node-22", "node-22", "php-8.4"}) {
+		t.Errorf("ensured %q", pt.runtimes.ensured)
+	}
+	f, err := os.Open(filepath.Join(pt.p.root, "etc/innkeeper/processes/shop/api.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := cage.ReadService(f)
+	_ = f.Close()
+	if err != nil || s.Env["PATH"] != "/opt/innkeeper/runtimes/node-22/bin:/usr/local/bin:/usr/bin:/bin" {
+		t.Errorf("service %+v, %v", s, err)
+	}
+
+	// A new Node.js release, checked once a day, restarts the line's
+	// processes only.
+	pt.units.take()
+	pt.runtimes.moves["22"] = true
+	pt.p.updateRuntimes(bg)
+	if calls := pt.units.take(); !slices.Equal(pt.runtimes.updated, []string{"22"}) || !slices.Equal(calls, []string{"restart innkeeper-proc-shop-api.service"}) {
+		t.Errorf("updated %q, calls %q", pt.runtimes.updated, calls)
+	}
+	pt.p.updateRuntimes(bg)
+	if len(pt.runtimes.updated) != 1 {
+		t.Errorf("checked again within a day: %q", pt.runtimes.updated)
+	}
+	pt.now = pt.now.Add(runtimeInterval)
+	pt.runtimes.moves["22"] = false
+	pt.p.updateRuntimes(bg)
+	if len(pt.runtimes.updated) != 2 || len(pt.units.take()) != 0 {
+		t.Errorf("a day later: updated %q", pt.runtimes.updated)
 	}
 }
