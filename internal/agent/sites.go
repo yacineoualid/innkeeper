@@ -378,7 +378,7 @@ func (s *sites) routes() []edgeapi.Route {
 func (s *sites) publish(ctx context.Context) *Result {
 	want := s.routes()
 	have, err := s.edge.Routes(ctx)
-	if err == nil && slices.Equal(have, want) {
+	if err == nil && slices.EqualFunc(have, want, edgeapi.Route.Equal) {
 		return nil
 	}
 	if err == nil {

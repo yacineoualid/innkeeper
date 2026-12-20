@@ -16,6 +16,7 @@ import (
 	"net"
 	"net/http"
 	"net/mail"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -69,13 +70,40 @@ type Status struct {
 //     relative to the account's home Home, opened with internal/webfs
 //     (ADR-0017, ADR-0020);
 //   - Redirect: redirect them to the same path on another host, with 308.
+//
+// Besides, a host that is not a redirect may send path prefixes to
+// backends of their own (ADR-0025, decision 4).
 type Route struct {
-	Host     string `json:"host"`
-	Backend  string `json:"backend,omitempty"`
-	Home     string `json:"home,omitempty"`
-	Root     string `json:"root,omitempty"`
-	Redirect string `json:"redirect,omitempty"`
+	Host    string `json:"host"`
+	Backend string `json:"backend,omitempty"`
+	// Owner, with Backend, is the user whose listener must have accepted
+	// each connection the edge opens to it; the edge answers 502 otherwise
+	// (ADR-0025, decision 3). Nil checks nothing, as for Apache.
+	Owner    *uint32     `json:"owner,omitempty"`
+	Home     string      `json:"home,omitempty"`
+	Root     string      `json:"root,omitempty"`
+	Redirect string      `json:"redirect,omitempty"`
+	Paths    []PathRoute `json:"paths,omitempty"`
 }
+
+// PathRoute sends the requests whose path is Prefix, or starts with Prefix
+// and a slash, to Backend, with their path as it is. The longest prefix
+// that matches wins, before the host's own route.
+type PathRoute struct {
+	Prefix  string  `json:"prefix"`
+	Backend string  `json:"backend"`
+	Owner   *uint32 `json:"owner,omitempty"`
+}
+
+// Equal reports whether two routes say the same, owners by their value.
+func (r Route) Equal(o Route) bool {
+	return r.Host == o.Host && r.Backend == o.Backend && sameOwner(r.Owner, o.Owner) && r.Home == o.Home &&
+		r.Root == o.Root && r.Redirect == o.Redirect && slices.EqualFunc(r.Paths, o.Paths, func(a, b PathRoute) bool {
+		return a.Prefix == b.Prefix && a.Backend == b.Backend && sameOwner(a.Owner, b.Owner)
+	})
+}
+
+func sameOwner(a, b *uint32) bool { return (a == nil) == (b == nil) && (a == nil || *a == *b) }
 
 // Certificate is a certificate the edge holds.
 type Certificate struct {

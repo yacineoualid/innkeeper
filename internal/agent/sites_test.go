@@ -96,7 +96,7 @@ func TestSiteReconciler(t *testing.T) {
 		{Host: "example.com", Home: "/home/alice", Root: "sites/blog/public"},
 		{Host: "www.example.com", Redirect: "example.com"},
 	}
-	if !slices.Equal(edge.routes, want) {
+	if !slices.EqualFunc(edge.routes, want, edgeapi.Route.Equal) {
 		t.Errorf("routes = %+v", edge.routes)
 	}
 
@@ -159,7 +159,7 @@ func TestSiteRoutesHostOnce(t *testing.T) {
 	for _, objects := range [][]*agentv1.DesiredObject{{blog, shop}, {shop, blog}} {
 		s := &sites{}
 		s.useDesired(func(string) []*agentv1.DesiredObject { return objects })
-		if got := s.routes(); !slices.Equal(got, want) {
+		if got := s.routes(); !slices.EqualFunc(got, want, edgeapi.Route.Equal) {
 			t.Errorf("routes = %+v, want %+v", got, want)
 		}
 	}
@@ -242,7 +242,7 @@ func TestPHPSiteServedByApache(t *testing.T) {
 		{Host: "shop.example", Home: "/home/alice", Root: "sites/shop/public"},
 		{Host: "www.example.com", Redirect: "example.com"},
 	}
-	if !slices.Equal(edge.routes, routes) {
+	if !slices.EqualFunc(edge.routes, routes, edgeapi.Route.Equal) {
 		t.Errorf("routes = %+v, want %+v", edge.routes, routes)
 	}
 	if fi, err := os.Lstat(filepath.Join(root, "home/alice/.php/sessions")); err != nil || !fi.IsDir() || fi.Mode().Perm() != 0o700 {
@@ -416,7 +416,7 @@ func TestDatabaseToolsServed(t *testing.T) {
 	if got := web.tools[len(web.tools)-1]; got == nil || got.Host != "db.192-0-2-10.sslip.io" || got.PHP != site.DefaultPHPVersion {
 		t.Errorf("Sync's tools: %+v", got)
 	}
-	if want := []edgeapi.Route{{Host: "db.192-0-2-10.sslip.io", Backend: webstack.ApacheAddr}}; !slices.Equal(edge.routes, want) {
+	if want := []edgeapi.Route{{Host: "db.192-0-2-10.sslip.io", Backend: webstack.ApacheAddr}}; !slices.EqualFunc(edge.routes, want, edgeapi.Route.Equal) {
 		t.Errorf("routes = %+v", edge.routes)
 	}
 

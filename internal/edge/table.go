@@ -7,9 +7,13 @@
 //     file and reloaded at start, and a control API on a Unix socket that
 //     replaces the table and holds or releases a site;
 //   - http.handlers.innkeeper_route: finds the request's site, waits while
-//     the site is held, and picks its backend;
+//     the site is held, and picks its backend, by its path where the site
+//     has path routes;
 //   - http.reverse_proxy.upstreams.innkeeper: hands that backend to Caddy's
 //     reverse proxy;
+//   - http.reverse_proxy.transport.innkeeper: Caddy's HTTP transport, which
+//     uses a new connection to a backend only if the backend's owner
+//     accepted it;
 //   - tls.permission.innkeeper: allows an on-demand certificate only for a
 //     host in the routing table.
 //
@@ -34,14 +38,60 @@ import (
 // Route says what the edge does with a host's requests (edgeapi.Route).
 type Route = edgeapi.Route
 
+// PathRoute sends a path prefix to a backend (edgeapi.PathRoute).
+type PathRoute = edgeapi.PathRoute
+
 // site is one host's entry. Entries are never changed once published: a
 // change makes a new entry and publishes a new table.
 type site struct {
 	backend    string
+	owner      *uint32
 	home, root string
 	redirect   string
+	// paths are the path routes, longest prefix first.
+	paths []PathRoute
 	// hold is closed when the hold ends; nil when the site is not held.
 	hold chan struct{}
+}
+
+// maxPrefix is the longest path prefix.
+const maxPrefix = 256
+
+// pathRoute returns the path route for a request's path, or nil.
+func (s *site) pathRoute(p string) *PathRoute {
+	if len(s.paths) == 0 {
+		return nil
+	}
+	p = cleanPath(p)
+	for i := range s.paths {
+		r := &s.paths[i]
+		if p == r.Prefix || strings.HasPrefix(p, r.Prefix+"/") {
+			return r
+		}
+	}
+	return nil
+}
+
+// cleanPath is a request's path with its dot segments and repeated slashes
+// resolved, as the backends behind would read it, so that a path such as
+// /static/../api cannot pass a prefix by.
+func cleanPath(p string) string {
+	return path.Clean("/" + p)
+}
+
+// checkPrefix says why a path prefix is not valid: it starts with a slash,
+// is not the root, is clean, and has printable ASCII only, without ?, #, %
+// or a backslash.
+func checkPrefix(p string) error {
+	if !strings.HasPrefix(p, "/") || p == "/" || len(p) > maxPrefix || path.Clean(p) != p {
+		return fmt.Errorf("path prefix %q is not a clean path such as /api", p)
+	}
+	for _, c := range []byte(p) {
+		if c <= ' ' || c >= 0x7f || strings.IndexByte("?#%\\", c) >= 0 {
+			return fmt.Errorf("path prefix %q has a character a prefix may not", p)
+		}
+	}
+	return nil
 }
 
 // Table is the routing table. Readers never lock; writers copy the map and
@@ -107,6 +157,25 @@ func CheckRoutes(routes []Route) error {
 		if kinds != 1 {
 			return fmt.Errorf("edge: %s needs exactly one of a backend, a document root or a redirect", h)
 		}
+		if r.Owner != nil && r.Backend == "" {
+			return fmt.Errorf("edge: %s has an owner but no backend", h)
+		}
+		if len(r.Paths) > 0 && r.Redirect != "" {
+			return fmt.Errorf("edge: %s redirects, so it has no path routes", h)
+		}
+		prefixes := map[string]bool{}
+		for _, p := range r.Paths {
+			if err := checkPrefix(p.Prefix); err != nil {
+				return fmt.Errorf("edge: %s: %w", h, err)
+			}
+			if prefixes[p.Prefix] {
+				return fmt.Errorf("edge: %s has the path prefix %s twice", h, p.Prefix)
+			}
+			prefixes[p.Prefix] = true
+			if _, _, err := net.SplitHostPort(p.Backend); err != nil {
+				return fmt.Errorf("edge: backend %q of %s%s is not host:port", p.Backend, h, p.Prefix)
+			}
+		}
 		seen[h] = true
 	}
 	return nil
@@ -127,7 +196,7 @@ func (t *Table) Routes() []Route {
 	m := *t.sites.Load()
 	out := make([]Route, 0, len(m))
 	for h, s := range m {
-		out = append(out, Route{Host: h, Backend: s.backend, Home: s.home, Root: s.root, Redirect: s.redirect})
+		out = append(out, Route{Host: h, Backend: s.backend, Owner: s.owner, Home: s.home, Root: s.root, Redirect: s.redirect, Paths: s.paths})
 	}
 	slices.SortFunc(out, func(a, b Route) int { return strings.Compare(a.Host, b.Host) })
 	return out
@@ -141,7 +210,11 @@ func (t *Table) Replace(routes []Route) {
 	m := make(map[string]*site, len(routes))
 	for _, r := range routes {
 		h := normalise(r.Host)
-		s := &site{backend: r.Backend, home: r.Home, root: r.Root, redirect: r.Redirect}
+		s := &site{backend: r.Backend, owner: r.Owner, home: r.Home, root: r.Root, redirect: r.Redirect}
+		if len(r.Paths) > 0 {
+			s.paths = slices.Clone(r.Paths)
+			slices.SortStableFunc(s.paths, func(a, b PathRoute) int { return len(b.Prefix) - len(a.Prefix) })
+		}
 		if o := old[h]; o != nil {
 			s.hold = o.hold
 		}
