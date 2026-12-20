@@ -13,6 +13,8 @@
 #   site.sh php NAME UID SITE DOMAIN VERSION  the PHP site served through the edge, its PHP in the account's sandbox
 #   site.sh attacks NAME UID SITE DOMAIN VICTIM VICTIM_UID VICTIM_SITE VERSION
 #                                        the account's .htaccess and links against another account's PHP site
+#   site.sh file NAME UID SITE DOMAIN FILE TEXT  a file the panel saved in the site: the account's, readable by the edge, served
+#   site.sh file NAME UID SITE DOMAIN FILE -     a file the panel deleted: gone, and not served
 #
 # Each check prints "ok" or "FAIL" with what it found; the script exits 1
 # when any fails.
@@ -34,7 +36,7 @@ expect() {
 	if [[ $2 == "$3" ]]; then ok "$1: $2"; else fail "$1: got '$2', want '$3'"; fi
 }
 usage() {
-	sed -n '9,15p' "$0" >&2
+	sed -n '9,17p' "$0" >&2
 	exit 2
 }
 
@@ -413,7 +415,35 @@ check_attacks() {
 	as_account rm -rf "$pub/leak.txt" "$pub/ht" "$pub/race.txt" "$pub/.race-alt"
 }
 
+# check_file SITE DOMAIN FILE TEXT: a file that the panel's file manager
+# saved in the site's document root (ADR-0024, decision 6), or deleted when
+# TEXT is "-". Saved as the account through sftp-server in its cage, it is
+# the account's, in the web servers' group (the folder is setgid), and 0644.
+check_file() {
+	local site=$1 domain=$2 file=$3 text=$4 pub web
+	pub=/home/$name/sites/$site/public
+	web=$(getent group innkeeper-web | cut -d: -f3)
+	need_pebble
+	if [[ $text == - ]]; then
+		if [[ -e $pub/$file ]]; then fail "$pub/$file is still there"; else ok "$pub/$file is gone"; fi
+		expect "https://$domain/$file" "$(https "https://$domain/$file" --max-time 10 -o /dev/null -w '%{http_code}' 2>&1)" 404
+		return
+	fi
+	expect "$pub/$file" "$(stat -c '%u:%g %a' "$pub/$file" 2>&1)" "$uid:$web 644"
+	expect "$pub/$file contents" "$(cat "$pub/$file" 2>&1)" "$text"
+	if compgen -G "$pub/.innkeeper-*.tmp" >/dev/null; then
+		fail "a save left a temporary file in $pub"
+	else
+		ok "no temporary file left in $pub"
+	fi
+	expect "https://$domain/$file" "$(https "https://$domain/$file" --max-time 10 2>&1)" "$text"
+}
+
 case $action in
+file)
+	(($# == 7)) || usage
+	check_file "$4" "$5" "$6" "$7"
+	;;
 attacks)
 	(($# == 9)) || usage
 	check_attacks "$4" "$5" "$6" "$7" "$8" "$9"

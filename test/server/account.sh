@@ -9,7 +9,7 @@
 #   account.sh start NAME UID                           start a process in the account's slice
 #   account.sh limits NAME UID CPU MEMORY_MIB TASKS     the limits, applied to that process
 #   account.sh absent NAME UID                          everything of the account is gone
-#   account.sh site|links|unserved|webstack|php|attacks NAME UID ...  the account's sites: see site.sh
+#   account.sh site|links|unserved|webstack|php|attacks|file NAME UID ...  the account's sites: see site.sh
 #   account.sh mariadb|mariadb-attacks|postgres|postgres-attacks|tools|databases-gone NAME ...  the account's databases: see database.sh
 #   account.sh ssh-key|ssh NAME UID ...                 the account's SSH and SFTP: see ssh.sh
 #
@@ -174,7 +174,7 @@ check_cage() {
 }
 
 case $action in
-site | links | unserved | webstack | php | attacks)
+site | links | unserved | webstack | php | attacks | file)
 	exec bash "$(dirname "$0")/site.sh" "$@"
 	;;
 mariadb | mariadb-attacks | postgres | postgres-attacks | tools | databases-gone)

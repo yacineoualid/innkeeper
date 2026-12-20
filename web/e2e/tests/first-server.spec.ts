@@ -28,6 +28,8 @@ const before = { cpu: "50", memory: "256", tasks: "100" };
 const after = { cpu: "150", memory: "384", tasks: "200" };
 // The site; server.sh pebble points its domain and www. alias at the server.
 const site = { name: "blog", domain: "blog.innkeeper.test" };
+// A file made, typed and deleted in the panel's file manager, in the site.
+const panelFile = { name: "panel.txt", text: "Saved from the panel editor, 42." };
 // Without an edge, sites fail with EdgeNotRunning.
 const siteState = settings.edgeState === "Ready" ? "Ready" : "Failed";
 // A PHP site: the agent installs Apache and PHP for it, and the account's
@@ -574,6 +576,45 @@ test("opens a terminal in the panel, in the project's cage", async () => {
   if (phpSite.state === "Ready") await expect(rows).not.toContainText(victim.account);
   await page.getByRole("button", { name: "Close terminal" }).click();
   await expect(page.getByRole("button", { name: "Open terminal" })).toBeVisible();
+});
+
+test("edits a site's file in the panel, as the project's user", async () => {
+  test.setTimeout(3 * 60_000);
+  // Still on the project's page. The file manager starts sftp-server as the
+  // account, in its cage (ADR-0024, decision 6).
+  const files = page.getByRole("region", { name: "Files" });
+  await files.getByRole("button", { name: "Browse files" }).click();
+  await expect(files.getByRole("table", { name: "Files in the home" })).toBeVisible({
+    timeout: 60_000,
+  });
+  await files.getByRole("button", { name: site.name, exact: true }).click();
+  await expect(
+    files.getByRole("table", { name: `Files in sites/${site.name}/public` }),
+  ).toBeVisible();
+
+  await files.getByRole("button", { name: "New file" }).click();
+  const create = page.getByRole("dialog", { name: "New file" });
+  await create.getByLabel("Name").fill(panelFile.name);
+  await create.getByRole("button", { name: "Create file" }).click();
+  // CodeMirror's text area, typed into as a person would.
+  await files.getByRole("textbox", { name: `Contents of ${panelFile.name}` }).click();
+  await page.keyboard.type(panelFile.text);
+  await files.getByRole("button", { name: "Save" }).click();
+  await expect(files.getByRole("status")).toHaveText("Saved", { timeout: 30_000 });
+  const served = canCheckSystem && siteState === "Ready";
+  if (served) {
+    systemCheck("file", account, uid, site.name, site.domain, panelFile.name, panelFile.text);
+  }
+
+  await files.getByRole("button", { name: "Close" }).click();
+  await files.getByRole("button", { name: `Actions for ${panelFile.name}` }).click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+  await page
+    .getByRole("dialog", { name: `Delete ${panelFile.name}?` })
+    .getByRole("button", { name: "Delete file" })
+    .click();
+  await expect(files.getByRole("button", { name: `${panelFile.name}, file` })).toHaveCount(0);
+  if (served) systemCheck("file", account, uid, site.name, site.domain, panelFile.name, "-");
 });
 
 test("runs the account's commands in its cage", async () => {
