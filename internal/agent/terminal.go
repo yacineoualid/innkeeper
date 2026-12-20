@@ -90,20 +90,29 @@ func newTerminals(sd Systemd, log *slog.Logger) *terminals {
 	}
 }
 
-// cageShell runs ik-cage as the account, with bash as a login shell. With
-// systemd, it runs in a scope of its own in the account's slice, which is
-// stopped with what it still runs when the terminal ends. The agent clears
-// its own supplementary groups first, as systemd-run's scope mode keeps
-// them, and gives it a short environment, which it passes on.
+// cageShell runs ik-cage as the account, with bash as a login shell.
 func cageShell(sd Systemd, uid uint32, unit string) shell {
+	return inCage(sd, uid, unit, "TERM=xterm-256color", "-interactive")
+}
+
+// inCage runs ik-cage as the account with args, such as a shell or
+// sftp-server. With systemd, it runs in a scope of its own in the
+// account's slice, which is stopped with what it still runs at the end.
+// The agent clears its own supplementary groups first, as systemd-run's
+// scope mode keeps them, and gives it a short environment, which it passes
+// on; term is the one variable that differs.
+func inCage(sd Systemd, uid uint32, unit, term string, args ...string) shell {
 	id := strconv.FormatUint(uint64(uid), 10)
-	env := []string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin", "TERM=xterm-256color", "LANG=C.UTF-8"}
+	env := []string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin", term, "LANG=C.UTF-8"}
 	if sd.Running() {
 		// The account's name and UID were checked against the desired state;
-		// unit is the agent's own.
-		cmd := exec.Command("systemd-run", "--scope", "--quiet", "--collect", //nolint:gosec,noctx // see above; the shell outlives the request
-			"--unit="+unit, "--slice="+sliceName(uid), "--uid="+id, "--gid="+id,
-			"--", cage.Path, "-interactive")
+		// unit and args are the agent's own.
+		argv := append([]string{
+			"--scope", "--quiet", "--collect",
+			"--unit=" + unit, "--slice=" + sliceName(uid), "--uid=" + id, "--gid=" + id,
+			"--", cage.Path,
+		}, args...)
+		cmd := exec.Command("systemd-run", argv...) //nolint:gosec,noctx // see above; it outlives the request
 		cmd.Env, cmd.Dir = env, "/"
 		cmd.SysProcAttr = &syscall.SysProcAttr{Credential: &syscall.Credential{Uid: 0, Gid: 0, Groups: []uint32{}}}
 		return shell{cmd: cmd, stop: func() {
@@ -112,7 +121,7 @@ func cageShell(sd Systemd, uid uint32, unit string) shell {
 			_ = sd.Stop(ctx, unit+".scope")
 		}}
 	}
-	cmd := exec.Command(cage.Path, "-interactive") //nolint:gosec,noctx // a fixed program; the shell outlives the request
+	cmd := exec.Command(cage.Path, args...) //nolint:gosec,noctx // a fixed program and the agent's arguments; it outlives the request
 	cmd.Env, cmd.Dir = env, "/"
 	cmd.SysProcAttr = &syscall.SysProcAttr{Credential: &syscall.Credential{Uid: uid, Gid: uid, Groups: []uint32{}}}
 	return shell{cmd: cmd, stop: func() {}}
