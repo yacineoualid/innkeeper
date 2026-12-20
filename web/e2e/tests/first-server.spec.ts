@@ -30,6 +30,8 @@ const after = { cpu: "150", memory: "384", tasks: "200" };
 const site = { name: "blog", domain: "blog.innkeeper.test" };
 // A file made, typed and deleted in the panel's file manager, in the site.
 const panelFile = { name: "panel.txt", text: "Saved from the panel editor, 42." };
+// A page uploaded through the panel, served by the edge, then downloaded.
+const uploaded = { name: "uploaded.html", text: "<h1>Uploaded through the panel</h1>" };
 // Without an edge, sites fail with EdgeNotRunning.
 const siteState = settings.edgeState === "Ready" ? "Ready" : "Failed";
 // A PHP site: the agent installs Apache and PHP for it, and the account's
@@ -615,6 +617,51 @@ test("edits a site's file in the panel, as the project's user", async () => {
     .click();
   await expect(files.getByRole("button", { name: `${panelFile.name}, file` })).toHaveCount(0);
   if (served) systemCheck("file", account, uid, site.name, site.domain, panelFile.name, "-");
+});
+
+test("uploads and downloads a site's file in the panel", async () => {
+  test.setTimeout(3 * 60_000);
+  // Still in the site's folder in the file manager.
+  const files = page.getByRole("region", { name: "Files" });
+  await expect(
+    files.getByRole("table", { name: `Files in sites/${site.name}/public` }),
+  ).toBeVisible();
+  await files.getByLabel("Files to upload").setInputFiles({
+    name: uploaded.name,
+    mimeType: "text/html",
+    buffer: Buffer.from(uploaded.text),
+  });
+  const uploads = files.getByRole("list", { name: "Uploads" });
+  await expect(uploads.getByText("Uploaded", { exact: true })).toBeVisible({ timeout: 60_000 });
+  await expect(files.getByRole("button", { name: `${uploaded.name}, file` })).toBeVisible();
+  const served = canCheckSystem && siteState === "Ready";
+  if (served) {
+    systemCheck("file", account, uid, site.name, site.domain, uploaded.name, uploaded.text);
+  }
+
+  // An HTML file comes as a download, never as a page on the panel's
+  // origin.
+  const at = page.url();
+  await files.getByRole("button", { name: `Actions for ${uploaded.name}` }).click();
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("menuitem", { name: "Download" }).click(),
+  ]);
+  expect(download.suggestedFilename()).toBe(uploaded.name);
+  const stream = await download.createReadStream();
+  const chunks: Buffer[] = [];
+  for await (const c of stream) chunks.push(Buffer.from(c));
+  expect(Buffer.concat(chunks).toString()).toBe(uploaded.text);
+  expect(page.url()).toBe(at);
+
+  await files.getByRole("button", { name: `Actions for ${uploaded.name}` }).click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+  await page
+    .getByRole("dialog", { name: `Delete ${uploaded.name}?` })
+    .getByRole("button", { name: "Delete file" })
+    .click();
+  await expect(files.getByRole("button", { name: `${uploaded.name}, file` })).toHaveCount(0);
+  if (served) systemCheck("file", account, uid, site.name, site.domain, uploaded.name, "-");
 });
 
 test("runs the account's commands in its cage", async () => {
