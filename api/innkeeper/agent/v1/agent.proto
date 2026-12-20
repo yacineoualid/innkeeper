@@ -167,6 +167,7 @@ message AgentRequest {
     ReadDatabaseSizesRequest read_database_sizes = 11;
     OpenDatabaseToolRequest open_database_tool = 12;
     OpenTerminalRequest open_terminal = 13;
+    FileRequest file = 14;
   }
 }
 
@@ -179,6 +180,7 @@ message AgentResponse {
     ReadDatabaseSizesResponse read_database_sizes = 11;
     OpenDatabaseToolResponse open_database_tool = 12;
     OpenTerminalResponse open_terminal = 13;
+    FileResponse file = 14;
   }
 }
 
@@ -261,6 +263,91 @@ message OpenTerminalRequest {
 }
 
 message OpenTerminalResponse {}
+
+// FileRequest works on an account's files as the account, through
+// OpenSSH's sftp-server run in its cage, never as root (ADR-0024, decision
+// 6). Paths are absolute, clean, and within the account's home.
+message FileRequest {
+  // The account's Linux user name and UID, which must match an account of
+  // the node's desired state.
+  string account = 1;
+  uint32 uid = 2;
+  // Who works on the files, such as a person's ID: the agent keeps one
+  // session per account and client, closed after 5 idle minutes.
+  string client = 3;
+  oneof op {
+    // A folder's entries.
+    FilePath list = 10;
+    // A new folder; it must not exist.
+    FilePath make_directory = 11;
+    // A move or a new name; the target must not exist.
+    RenameFile rename = 12;
+    RemoveFile remove = 13;
+    ChangeFileMode change_mode = 14;
+    // A file's bytes, through a tunnel: the agent answers with the file,
+    // then sends its bytes and an end.
+    ReadFile read = 15;
+    // New bytes for a file, through a tunnel: the agent answers, takes
+    // size bytes, puts them in place and sends an end.
+    WriteFile write = 16;
+  }
+}
+
+message FilePath {
+  string path = 1;
+}
+
+message RenameFile {
+  string from = 1;
+  string to = 2;
+}
+
+message RemoveFile {
+  string path = 1;
+  // A folder with what is in it; links are removed, never followed.
+  bool recursive = 2;
+}
+
+message ChangeFileMode {
+  string path = 1;
+  // Permission bits only, at most 0777.
+  uint32 mode = 2;
+}
+
+message ReadFile {
+  string path = 1;
+  // A larger file is refused.
+  uint64 max_size = 2;
+}
+
+message WriteFile {
+  string path = 1;
+  uint64 size = 2;
+  // The file must not exist yet.
+  bool create = 3;
+}
+
+message FileResponse {
+  // For list: the folder's entries, by name; truncated when there were too
+  // many for one answer.
+  repeated FileEntry entries = 1;
+  bool truncated = 2;
+  // For read: the file.
+  FileEntry entry = 3;
+}
+
+// FileEntry is a file, folder or link, as lstat sees it.
+message FileEntry {
+  string name = 1;
+  // "file", "directory", "link" or "other".
+  string type = 2;
+  uint64 size = 3;
+  // Permission bits.
+  uint32 mode = 4;
+  google.protobuf.Timestamp modified = 5;
+  // For a link: where it points.
+  string link_target = 6;
+}
 
 // TerminalSize is a terminal's size in characters.
 message TerminalSize {
