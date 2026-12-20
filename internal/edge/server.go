@@ -132,7 +132,11 @@ func CaddyConfig(c Config) ([]byte, error) {
 					"routes": []any{map[string]any{
 						"handle": []any{
 							map[string]any{"handler": "innkeeper_route", "max_hold": c.MaxHold.String()},
-							map[string]any{"handler": "reverse_proxy", "dynamic_upstreams": map[string]any{"source": "innkeeper"}},
+							map[string]any{
+								"handler":           "reverse_proxy",
+								"dynamic_upstreams": map[string]any{"source": "innkeeper"},
+								"transport":         map[string]any{"protocol": "innkeeper"},
+							},
 						},
 					}},
 					"tls_connection_policies": []any{map[string]any{}},
@@ -188,6 +192,7 @@ func Run(ctx context.Context, c Config) error {
 	if err := caddy.Load(b, true); err != nil {
 		return fmt.Errorf("edge: start: %w", err)
 	}
+	sh.markReady()
 	sh.issuing.Store(c.Issuing())
 	sh.mu.Lock()
 	sh.apply = func(s edgeapi.Settings) error {

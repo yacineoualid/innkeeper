@@ -3,6 +3,7 @@
 package edge
 
 import (
+	"bufio"
 	"context"
 	"crypto/tls"
 	"encoding/json"
@@ -31,7 +32,7 @@ func TestState(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, err := readState(path)
-	if err != nil || len(got) != 1 || got[0] != want[0] {
+	if err != nil || len(got) != 1 || !got[0].Equal(want[0]) {
 		t.Fatalf("readState = %v, %v", got, err)
 	}
 	if fi, err := os.Stat(path); err != nil || fi.Mode().Perm() != 0o600 {
@@ -237,6 +238,12 @@ func control(c Config) *http.Client {
 // the name the certificate was issued for.
 func fetch(t *testing.T, c Config, host string) (int, string, string, error) {
 	t.Helper()
+	return fetchPath(t, c, host, "/")
+}
+
+// fetchPath asks the edge for a path of a host, over HTTPS.
+func fetchPath(t *testing.T, c Config, host, path string) (int, string, string, error) {
+	t.Helper()
 	tr := &http.Transport{
 		TLSClientConfig: &tls.Config{ServerName: host, InsecureSkipVerify: true}, //nolint:gosec // the test CA is not trusted; the name is checked below
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
@@ -245,7 +252,7 @@ func fetch(t *testing.T, c Config, host string) (int, string, string, error) {
 		},
 	}
 	defer tr.CloseIdleConnections()
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://"+host+"/", nil)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://"+host+path, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -395,10 +402,146 @@ func startEdge(ctx context.Context, t *testing.T, dir string) (Config, <-chan er
 		var d net.Dialer
 		if conn, err := d.DialContext(ctx, "unix", c.Control); err == nil {
 			_ = conn.Close()
+			// The control API answers once Caddy has started whole.
+			if _, err := edgeapi.NewClient(c.Control).Status(ctx); err != nil {
+				t.Fatalf("the edge's status: %v", err)
+			}
 			return c, done
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
 	t.Fatal("the edge did not start")
 	return c, done
+}
+
+// TestEdgeApps runs the edge with apps behind it (ADR-0025): a backend is
+// used only when its listener belongs to the route's owner, path prefixes
+// go to backends of their own, and WebSockets pass through.
+func TestEdgeApps(t *testing.T) {
+	if testing.Short() {
+		t.Skip("runs Caddy")
+	}
+	answer := func(name string) *httptest.Server {
+		return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_, _ = io.WriteString(w, name+" "+r.URL.Path)
+		}))
+	}
+	site, api := answer("site"), answer("api")
+	defer site.Close()
+	defer api.Close()
+	// A WebSocket echo: the handshake, then every byte back.
+	ws := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.EqualFold(r.Header.Get("Upgrade"), "websocket") {
+			http.Error(w, "not a WebSocket", http.StatusBadRequest)
+			return
+		}
+		conn, rw, err := http.NewResponseController(w).Hijack()
+		if err != nil {
+			return
+		}
+		defer func() { _ = conn.Close() }()
+		_, _ = rw.WriteString("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n" +
+			"Sec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=\r\n\r\n")
+		_ = rw.Flush()
+		buf := make([]byte, 64)
+		for {
+			n, err := rw.Read(buf)
+			if err != nil {
+				return
+			}
+			if _, err := conn.Write(buf[:n]); err != nil {
+				return
+			}
+		}
+	}))
+	defer ws.Close()
+	addr := func(s *httptest.Server) string { return strings.TrimPrefix(s.URL, "http://") }
+	me, other := uint32(os.Getuid()), uint32(os.Getuid()+1) //nolint:gosec // UIDs
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	c, done := startEdge(ctx, t, t.TempDir())
+	defer func() {
+		cancel()
+		if err := <-done; err != nil {
+			t.Errorf("Run: %v", err)
+		}
+	}()
+	routes := []Route{
+		{Host: "app.test", Backend: addr(site), Owner: &me},
+		{Host: "squatted.test", Backend: addr(site), Owner: &other},
+		{Host: "paths.test", Backend: addr(site), Paths: []PathRoute{
+			{Prefix: "/api", Backend: addr(api), Owner: &me},
+			{Prefix: "/api/other", Backend: addr(api), Owner: &other},
+			{Prefix: "/ws", Backend: addr(ws), Owner: &me},
+		}},
+	}
+	if err := edgeapi.NewClient(c.Control).PutRoutes(t.Context(), routes); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		host, path string
+		code       int
+		body       string
+	}{
+		{"app.test", "/", http.StatusOK, "site /"},
+		// The backend's listener is not the owner's: 502, and nothing of it.
+		{"squatted.test", "/", http.StatusBadGateway, ""},
+		{"paths.test", "/", http.StatusOK, "site /"},
+		{"paths.test", "/api/users", http.StatusOK, "api /api/users"},
+		{"paths.test", "/apix", http.StatusOK, "site /apix"},
+		{"paths.test", "/api/other/x", http.StatusBadGateway, ""},
+	} {
+		code, body, _, err := fetchPath(t, c, tc.host, tc.path)
+		if err != nil || code != tc.code || (tc.body != "" && body != tc.body) || (tc.body == "" && strings.Contains(body, "site")) {
+			t.Errorf("%s%s: %d %q, %v; want %d %q", tc.host, tc.path, code, body, err, tc.code, tc.body)
+		}
+	}
+
+	// A WebSocket through a path route.
+	conn, err := tls.Dial("tcp", net.JoinHostPort(c.Bind, strconv.Itoa(c.HTTPSPort)), &tls.Config{
+		ServerName: "paths.test", InsecureSkipVerify: true, NextProtos: []string{"http/1.1"}, //nolint:gosec // the test CA
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close() }()
+	_ = conn.SetDeadline(time.Now().Add(10 * time.Second))
+	_, _ = io.WriteString(conn, "GET /ws HTTP/1.1\r\nHost: paths.test\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"+
+		"Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n")
+	br := bufio.NewReader(conn)
+	resp, err := http.ReadResponse(br, nil)
+	if err != nil {
+		t.Fatalf("WebSocket handshake: %v", err)
+	}
+	_ = resp.Body.Close() // empty: the connection is the WebSocket's now
+	if resp.StatusCode != http.StatusSwitchingProtocols {
+		t.Fatalf("WebSocket handshake: %s", resp.Status)
+	}
+	_, _ = io.WriteString(conn, "ping")
+	got := make([]byte, 4)
+	if _, err := io.ReadFull(br, got); err != nil || string(got) != "ping" {
+		t.Errorf("echo %q, %v", got, err)
+	}
+}
+
+// TestControlAPIWaitsUntilReady checks that the control API answers only
+// once Run has started Caddy whole.
+func TestControlAPIWaitsUntilReady(t *testing.T) {
+	sh := &shared{ready: make(chan struct{})}
+	h := sh.whenReady(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "ok") }))
+	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer cancel()
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequestWithContext(ctx, http.MethodGet, "/status", nil))
+	if rec.Body.Len() != 0 {
+		t.Errorf("answered before ready: %q", rec.Body.String())
+	}
+	sh.markReady()
+	sh.markReady() // once is enough; twice is harmless
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/status", nil))
+	if rec.Body.String() != "ok" {
+		t.Errorf("after ready: %q", rec.Body.String())
+	}
 }

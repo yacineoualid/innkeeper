@@ -139,10 +139,30 @@ type shared struct {
 
 	srvMu sync.Mutex
 	srv   *http.Server
+	// ready is closed once Caddy has started whole: the control API's
+	// socket opens with the innkeeper app, which Caddy may start before
+	// its HTTP server, and the requests it waits for until then would
+	// otherwise reach a server still starting (Run closes it).
+	ready     chan struct{}
+	readyOnce sync.Once
+}
+
+// markReady lets the control API answer.
+func (sh *shared) markReady() { sh.readyOnce.Do(func() { close(sh.ready) }) }
+
+// whenReady makes h wait until the edge has started.
+func (sh *shared) whenReady(h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-sh.ready:
+			h.ServeHTTP(w, r)
+		case <-r.Context().Done():
+		}
+	})
 }
 
 func newShared(control, state, settingsFile string) (*shared, error) {
-	sh := &shared{control: control, state: state, settingsFile: settingsFile, table: NewTable()}
+	sh := &shared{control: control, state: state, settingsFile: settingsFile, table: NewTable(), ready: make(chan struct{})}
 	if state != "" {
 		routes, err := readState(state)
 		if err != nil {
@@ -177,7 +197,7 @@ func (sh *shared) start() error {
 		_ = ln.Close()
 		return fmt.Errorf("edge: control API: %w", err)
 	}
-	sh.srv = &http.Server{Handler: sh.controlAPI(), ReadHeaderTimeout: 5 * time.Second}
+	sh.srv = &http.Server{Handler: sh.whenReady(sh.controlAPI()), ReadHeaderTimeout: 5 * time.Second}
 	go func() { _ = sh.srv.Serve(ln) }()
 	return nil
 }

@@ -6,7 +6,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/caddyserver/caddy/v2"
@@ -18,11 +20,16 @@ import (
 func init() {
 	caddy.RegisterModule(Handler{})
 	caddy.RegisterModule(Upstreams{})
+	caddy.RegisterModule(Transport{})
 	caddy.RegisterModule(Permission{})
 }
 
-// VarBackend is the request variable that carries the chosen backend.
-const VarBackend = "innkeeper.backend"
+// The request variables that carry the chosen backend, and the user who
+// must own its socket (a uint32), when the route names one.
+const (
+	VarBackend = "innkeeper.backend"
+	VarOwner   = "innkeeper.owner"
+)
 
 // Handler finds the request's site, waits while it is held, and records its
 // backend for the reverse proxy.
@@ -60,7 +67,10 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 			c := t.counter(r.Host)
 			c.Add(1)
 			defer c.Add(-1)
-			switch {
+			backend, owner := s.backend, s.owner
+			switch p := s.pathRoute(r.URL.Path); {
+			case p != nil:
+				backend, owner = p.Backend, p.Owner
 			case s.redirect != "":
 				w.Header().Set("Location", "https://"+s.redirect+r.URL.RequestURI())
 				w.WriteHeader(http.StatusPermanentRedirect)
@@ -68,7 +78,10 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 			case s.root != "":
 				return serveStatic(w, r, s.home, s.root)
 			}
-			caddyhttp.SetVar(r.Context(), VarBackend, s.backend)
+			caddyhttp.SetVar(r.Context(), VarBackend, backend)
+			if owner != nil {
+				caddyhttp.SetVar(r.Context(), VarOwner, *owner)
+			}
 			return next.ServeHTTP(w, r)
 		}
 		if timer == nil {
@@ -106,6 +119,103 @@ func (Upstreams) GetUpstreams(r *http.Request) ([]*reverseproxy.Upstream, error)
 	return []*reverseproxy.Upstream{{Dial: b}}, nil
 }
 
+// Transport is Caddy's HTTP transport with one more step: a new connection
+// to a backend whose route names an owner is used only if that user's
+// listener accepted it, so that a process of another account that took
+// the port of an app that is down gets no visitor (ADR-0025, decision 3).
+// The check runs once the connection exists, which leaves no moment for
+// another process to come between the check and its use. A refused
+// connection makes the reverse proxy answer 502.
+//
+// Connections are kept for reuse apart for each owner: a connection checked
+// for one owner never serves a request whose route names another, such as
+// after an app's port passed to another account's app.
+type Transport struct {
+	reverseproxy.HTTPTransport
+
+	// owner finds the user of a connection's far end; tests replace it.
+	owner func(local, remote *net.TCPAddr) (uint32, error)
+	// pools holds a clone of Caddy's http.Transport for each owner.
+	pools *sync.Map // uint32 → *http.Transport
+}
+
+// CaddyModule returns the Caddy module information.
+func (Transport) CaddyModule() caddy.ModuleInfo {
+	return caddy.ModuleInfo{ID: "http.reverse_proxy.transport.innkeeper", New: func() caddy.Module { return new(Transport) }}
+}
+
+// Provision sets up Caddy's transport, then wraps its dialer.
+func (t *Transport) Provision(ctx caddy.Context) error {
+	if err := t.HTTPTransport.Provision(ctx); err != nil {
+		return err
+	}
+	if t.owner == nil {
+		t.owner = connOwner
+	}
+	t.pools = new(sync.Map)
+	dial := t.Transport.DialContext
+	t.Transport.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+		conn, err := dial(ctx, network, addr)
+		if err != nil {
+			return nil, err
+		}
+		if err := t.check(ctx, conn); err != nil {
+			_ = conn.Close()
+			return nil, err
+		}
+		return conn, nil
+	}
+	return nil
+}
+
+// RoundTrip sends a request whose route names an owner through that
+// owner's connections.
+func (t *Transport) RoundTrip(req *http.Request) (*http.Response, error) {
+	owner, ok := caddyhttp.GetVar(req.Context(), VarOwner).(uint32)
+	if !ok {
+		return t.HTTPTransport.RoundTrip(req)
+	}
+	t.SetScheme(req)
+	p, ok := t.pools.Load(owner)
+	if !ok {
+		p, _ = t.pools.LoadOrStore(owner, t.Transport.Clone())
+	}
+	return p.(*http.Transport).RoundTrip(req) //nolint:forcetypeassert // only *http.Transport is stored
+}
+
+// Cleanup closes the owners' idle connections, then Caddy's transport.
+func (t *Transport) Cleanup() error {
+	if t.pools == nil {
+		return t.HTTPTransport.Cleanup()
+	}
+	t.pools.Range(func(_, p any) bool {
+		p.(*http.Transport).CloseIdleConnections() //nolint:forcetypeassert // as above
+		return true
+	})
+	return t.HTTPTransport.Cleanup()
+}
+
+// check refuses a connection whose far end is not the route's owner's.
+func (t *Transport) check(ctx context.Context, conn net.Conn) error {
+	want, ok := caddyhttp.GetVar(ctx, VarOwner).(uint32)
+	if !ok {
+		return nil
+	}
+	local, lok := conn.LocalAddr().(*net.TCPAddr)
+	remote, rok := conn.RemoteAddr().(*net.TCPAddr)
+	if !lok || !rok {
+		return fmt.Errorf("the connection to %s is not TCP, so its owner cannot be checked", conn.RemoteAddr())
+	}
+	got, err := t.owner(local, remote)
+	if err != nil {
+		return fmt.Errorf("cannot tell who accepted the connection to %s: %w", remote, err)
+	}
+	if got != want {
+		return fmt.Errorf("the process listening on %s is user %d's, not the site's user %d", remote, got, want)
+	}
+	return nil
+}
+
 // Permission allows an on-demand certificate only for a host in the table.
 type Permission struct {
 	app *App
@@ -138,6 +248,9 @@ var (
 	_ caddyhttp.MiddlewareHandler = (*Handler)(nil)
 	_ caddy.Provisioner           = (*Handler)(nil)
 	_ reverseproxy.UpstreamSource = (*Upstreams)(nil)
+	_ http.RoundTripper           = (*Transport)(nil)
+	_ caddy.Provisioner           = (*Transport)(nil)
+	_ caddy.CleanerUpper          = (*Transport)(nil)
 	_ caddytls.OnDemandPermission = (*Permission)(nil)
 	_ caddy.Provisioner           = (*Permission)(nil)
 )
