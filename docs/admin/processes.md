@@ -2,7 +2,7 @@
 
 A project can run its own programs on its server, besides its sites: a Node.js or Python app, a queue worker, or a job on a schedule ([ADR-0025](../adr/0025-process-apps-workers-and-cron-jobs.md)). They are managed in the panel, on the project's page, under **Apps, workers and scheduled jobs**.
 
-> **In this version, servers do not run them yet.** You can set them up, with their environment, and each shows **Degraded** with `ProcessesNotRunYet`. The next version of the agent runs them, and sites route to web apps.
+> **In this version, servers run web apps and workers without a runtime.** Runtimes (Node.js, Python and PHP) and scheduled jobs come in the next versions, then sites routing to web apps. Until then, a process with a runtime shows **Degraded** with `RuntimeNotInstalledYet`, and a scheduled job with `ScheduledJobsNotRunYet`.
 
 ## Who can do what
 
@@ -24,12 +24,37 @@ A project can have **20** processes. A process's name is 2 to 32 lowercase lette
 
 ## Settings
 
-- **Command**: one line, which bash runs, such as `node server.js`. A command that works in the terminal works here the same way.
+- **Command**: one line, such as `node server.js`, which the project's shell runs as a login shell, reading `~/.profile` as the terminal does: a command that works in the terminal works here the same way.
 - **Folder**: where it runs, from the project's home, such as `apps/api`; empty for the home.
 - **Runtime**: Node.js (22, 24 or 26, from Node.js's own builds), Python 3.12, PHP (the versions PHP sites have), or none. The runtime puts its programs first in `PATH`. With none, the command runs as it is: a program of your own in the home works too, or a Node.js from `nvm`.
 - **Health-check path** (web apps): such as `/healthz`, asked every 30 seconds; empty to check only that the port takes connections.
 - **Memory cap**: optional, at least 64 MiB, within the project's own limit.
 - **Build command**: optional, such as `npm ci && npm run build`, run when you build from the panel.
+
+## Running
+
+Each web app and worker runs as a service of the server's, started again when the server starts. Its state in the panel:
+
+| State | What it means |
+|---|---|
+| **Running** | It runs; a web app also passes its health check. |
+| **Degraded**, `Restarting` | It ended, and starts again after 5 seconds. The panel shows its last lines of output. |
+| **Failed**, `Stopped` | It ended 5 times within 5 minutes, so it is not started again at once. The server tries again 5 minutes later, in case the cause has passed, such as a database that was down; saving a change starts it at once. |
+| **Degraded**, `HealthCheckFailing` | Its health check failed 3 times in a row, so the server restarted it. |
+| **Degraded**, `PortTaken` | Another project's program was listening on the web app's port; the server ended it (see below). |
+| **Failed**, `AccountNotReady` | The project's user is not on the server yet; it starts once it is. |
+
+- A web app's **health check** runs every 30 seconds from the server itself: its health-check path must answer with a status below 400 (redirects count), or, without one, its port must take connections. An app that listens on another port than `$PORT`, or on another address than `127.0.0.1`, fails it.
+- A change to a process's settings, or to an environment it gets, **restarts** it with the change.
+- To **stop**, a process gets `SIGTERM`, which reaches its own program, and 30 seconds to finish, then it is killed. A program that ends on `SIGTERM` without handling it stops cleanly too.
+- Its **output**, standard output and errors, goes to the server's journal. The panel shows its last lines when it stops; the whole log comes to the panel in a later version.
+
+## Ports
+
+A web app's port is its project's alone:
+
+- On any of the server's own addresses, only the project's own programs, the edge and the server's administrators can connect to it. Ports 20000 to 29999 are closed to the outside, even for an app that listens on every address.
+- Another project that listens on the app's port, such as while the app restarts, would get its visitors: the server checks who listens on each app's port every 30 seconds, ends another project's program it finds there, and restarts the app, which shows `PortTaken` until its next check passes.
 
 ## Schedules
 
@@ -51,6 +76,12 @@ The project has an environment that all its processes get, and each process can 
 - **Secrets**: tick *Secret* for passwords and keys. A secret is sealed with the control plane's key-encryption key at once, never shown again, and opened only on its way to the server. The server keeps it in a file only root reads, and the process gets it in its environment.
 
 Apps that read a `.env` file of their own, such as Laravel, can keep doing so: edit it in the file manager.
+
+## For administrators
+
+- Each process is a systemd service, `innkeeper-proc-<project>-<name>.service`, in the project's slice: `systemctl status` and `journalctl -u` work on it as root.
+- What a process runs, its command, folder and environment with its secrets, is in `/etc/innkeeper/processes/<project>/<name>.json`, which only root reads. systemd opens it as root and gives it to the process's sandbox on its standard input, so none of it is in the unit file or on a command line.
+- The rule on the ports is the nftables table `inet innkeeper-apps`, which `innkeeper-apps-firewall.service` loads; the agent loads it again if it goes, such as when nftables's own service is restarted.
 
 ## Audit
 
