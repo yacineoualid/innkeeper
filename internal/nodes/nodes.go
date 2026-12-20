@@ -65,9 +65,11 @@ type Config struct {
 type Service struct {
 	store *store.Store
 	ca    *pki.CA
-	cfg   Config
-	log   *slog.Logger
-	conns *registry
+	// keyring opens the secrets of the desired state as it is sent.
+	keyring *secrets.Keyring
+	cfg     Config
+	log     *slog.Logger
+	conns   *registry
 	// deleted holds what to do when a node confirms it removed an object,
 	// by kind.
 	deleted map[string]DeletedFunc
@@ -101,7 +103,7 @@ func New(ctx context.Context, st *store.Store, keyring *secrets.Keyring, cfg Con
 	if err != nil {
 		return nil, err
 	}
-	return &Service{store: st, ca: ca, cfg: cfg, log: log, conns: newRegistry()}, nil
+	return &Service{store: st, ca: ca, keyring: keyring, cfg: cfg, log: log, conns: newRegistry()}, nil
 }
 
 // CA returns the installation's CA certificate.

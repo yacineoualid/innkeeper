@@ -11,6 +11,7 @@ import (
 	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
@@ -183,7 +184,7 @@ func (y *syncer) resendTombstones(ctx context.Context, stream sender) error {
 		}
 		msg := &agentv1.DesiredState{Revision: y.sent}
 		for _, r := range rows {
-			o, err := desiredObject(r)
+			o, err := y.s.desiredObject(r)
 			if err != nil {
 				return err
 			}
@@ -232,7 +233,7 @@ func (y *syncer) send(ctx context.Context, stream sender, current int64, reset, 
 		last := len(rows) < batchSize
 		msg := &agentv1.DesiredState{Replace: reset && first, Revision: y.sent, Synced: last}
 		for _, r := range rows {
-			o, err := desiredObject(r)
+			o, err := y.s.desiredObject(r)
 			if err != nil {
 				return err
 			}
@@ -259,8 +260,11 @@ func (y *syncer) send(ctx context.Context, stream sender, current int64, reset, 
 	}
 }
 
-// desiredObject turns a row into the message the agent gets.
-func desiredObject(r db.NodeObject) (*agentv1.DesiredObject, error) {
+// desiredObject turns a row into the message the agent gets. The secrets
+// of a live object are opened on the way: the stored desired state holds
+// them sealed (ADR-0025, decision 6). A tombstone's stay sealed, as the
+// agent needs none of them to remove the object.
+func (s *Service) desiredObject(r db.NodeObject) (*agentv1.DesiredObject, error) {
 	o := &agentv1.DesiredObject{}
 	if err := proto.Unmarshal(r.Spec, o); err != nil {
 		return nil, fmt.Errorf("decode the spec of %s %s: %w", r.Kind, r.ObjectID, err)
@@ -269,7 +273,50 @@ func desiredObject(r db.NodeObject) (*agentv1.DesiredObject, error) {
 	o.Id = r.ObjectID.String()
 	o.Generation = r.Generation
 	o.Deleted = r.Deleted
+	if !r.Deleted {
+		if err := s.unseal(o.ProtoReflect()); err != nil {
+			return nil, fmt.Errorf("the secrets of %s %s: %w", r.Kind, r.ObjectID, err)
+		}
+	}
 	return o, nil
+}
+
+// sealedValueName is the message that holds a value the control plane may
+// keep sealed.
+var sealedValueName = (&agentv1.SealedValue{}).ProtoReflect().Descriptor().FullName()
+
+// unseal opens, in place, every sealed value within m.
+func (s *Service) unseal(m protoreflect.Message) error {
+	if m.Descriptor().FullName() == sealedValueName {
+		v, ok := m.Interface().(*agentv1.SealedValue)
+		if !ok || len(v.GetSealed()) == 0 {
+			return nil
+		}
+		if s.keyring == nil {
+			return errors.New("no key-encryption key to open secrets with")
+		}
+		plain, err := s.keyring.Open(v.GetSealed(), v.GetAad())
+		if err != nil {
+			return err
+		}
+		v.Value, v.Sealed, v.Aad = string(plain), nil, nil
+		return nil
+	}
+	var err error
+	m.Range(func(fd protoreflect.FieldDescriptor, val protoreflect.Value) bool {
+		switch {
+		case fd.Message() == nil || fd.IsMap():
+		case fd.IsList():
+			l := val.List()
+			for i := 0; i < l.Len() && err == nil; i++ {
+				err = s.unseal(l.Get(i).Message())
+			}
+		default:
+			err = s.unseal(val.Message())
+		}
+		return err == nil
+	})
+	return err
 }
 
 // ack records the revision the agent saved.

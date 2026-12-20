@@ -3,6 +3,7 @@
 package nodes
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -377,4 +378,79 @@ func TestObjectStatusIsChecked(t *testing.T) {
 	conn.status(KindAccount, uuid.New(), 1, agentv1.ObjectState_OBJECT_STATE_READY, "", "")
 	conn.send(heartbeat)
 	conn.quiet()
+}
+
+// The stored desired state holds secrets sealed; the agent gets them open
+// (ADR-0025, decision 6), but for a tombstone.
+func TestDesiredStateOpensSecrets(t *testing.T) {
+	h := newHarness(t, Config{HeartbeatInterval: time.Hour})
+	n := h.enroll(h.token(nodev1.NodeRole_NODE_ROLE_WEB), "web-1")
+	id := uuid.New()
+	aad := []byte("environment " + id.String() + " API_KEY")
+	sealed, err := h.keyring.Seal([]byte("s3cret-value"), aad)
+	if err != nil {
+		t.Fatal(err)
+	}
+	proc := func(generation int64, deleted bool) Object {
+		return Object{Kind: "process", ID: id, Generation: generation, Deleted: deleted, Spec: &agentv1.DesiredObject{
+			Spec: &agentv1.DesiredObject_Process{Process: &agentv1.ProcessSpec{
+				Account: "alpha", Uid: 100000, Name: "api", Kind: "web", Command: "node server.js",
+				Environment: []*agentv1.EnvironmentEntry{
+					{Name: "NODE_ENV", Value: &agentv1.SealedValue{Value: "production"}},
+					{Name: "API_KEY", Value: &agentv1.SealedValue{Sealed: sealed, Aad: aad}},
+				},
+			}},
+		}}
+	}
+	h.put(n.id, proc(1, false))
+	row, err := h.st.Queries().GetNodeObject(bg, db.GetNodeObjectParams{NodeID: n.id, Kind: "process", ObjectID: id})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(row.Spec, []byte("s3cret-value")) {
+		t.Error("the stored desired state holds the secret in the clear")
+	}
+
+	conn := h.connectAt(n, 0)
+	env := conn.desired().GetObjects()[0].GetProcess().GetEnvironment()
+	if env[0].GetValue().GetValue() != "production" || env[1].GetValue().GetValue() != "s3cret-value" ||
+		len(env[1].GetValue().GetSealed()) != 0 || len(env[1].GetValue().GetAad()) != 0 {
+		t.Errorf("the agent got %v", env)
+	}
+
+	// The tombstone: nothing opened.
+	h.put(n.id, proc(2, true))
+	o := conn.desired().GetObjects()[0]
+	if !o.GetDeleted() || o.GetProcess().GetEnvironment()[1].GetValue().GetValue() != "" {
+		t.Errorf("tombstone %v", o)
+	}
+}
+
+// A secret that does not open stops the stream rather than going out
+// wrong.
+func TestDesiredStateRefusesABrokenSecret(t *testing.T) {
+	h := newHarness(t, Config{HeartbeatInterval: time.Hour})
+	n := h.enroll(h.token(nodev1.NodeRole_NODE_ROLE_WEB), "web-1")
+	h.put(n.id, Object{Kind: "process", ID: uuid.New(), Generation: 1, Spec: &agentv1.DesiredObject{
+		Spec: &agentv1.DesiredObject_Process{Process: &agentv1.ProcessSpec{
+			Environment: []*agentv1.EnvironmentEntry{{Name: "K", Value: &agentv1.SealedValue{Sealed: []byte("not sealed"), Aad: []byte("x")}}},
+		}},
+	}})
+	stream, err := h.agent(n).Connect(bg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = stream.Close() })
+	if err := stream.Send(hello("dev")); err != nil {
+		t.Fatal(err)
+	}
+	for {
+		m, err := stream.Receive()
+		if err != nil {
+			return // the stream ended
+		}
+		if ds := m.GetDesiredState(); ds != nil && len(ds.GetObjects()) > 0 {
+			t.Fatalf("a broken secret went out: %v", ds)
+		}
+	}
 }
