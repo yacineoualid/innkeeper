@@ -1,6 +1,6 @@
 # SSH, files and the terminal
 
-A project's user on its server can be reached over SSH and SFTP with keys that the panel manages ([ADR-0024](../adr/0024-ssh-files-and-terminal.md)). Shells and SFTP run in the project's sandbox, `ik-cage`, which sees the project's own files only ([ADR-0005](../adr/0005-account-isolation.md)). The panel also has a terminal and a file manager in the same sandbox.
+A project's user on its server can be reached over SSH and SFTP with keys that the panel manages ([ADR-0024](../adr/0024-ssh-files-and-terminal.md)). Shells and SFTP run in the project's sandbox, `ik-cage`, which sees the project's own files only ([ADR-0005](../adr/0005-account-isolation.md)). The panel also has a terminal and a file manager in the same sandbox. What could go wrong, and how Innkeeper meets it, is in the [threat note on SSH, the terminal and the file manager](../security/threat-note-ssh-terminal-files.md).
 
 ## SSH keys
 
@@ -65,6 +65,8 @@ What it can reach, and how it changes files:
 - **An upload** is written beside its place and put there only once whole, like a save: an upload that stops, is cancelled, or has no new bytes for 2 minutes leaves nothing behind. A person can have 4 uploads under way.
 - **A download** goes through a link that works once, for a minute, and only in the panel session that asked for it. The file comes as an attachment (`application/octet-stream`, `X-Content-Type-Options: nosniff`, and a `sandbox` Content-Security-Policy), so an HTML or SVG file in a project never runs as a page on the panel's address.
 - **Changes are recorded** in the audit log, with their paths from the home: `hosting.file_written` (with the size and whether the file is new), `hosting.file_uploaded` (with the size and whether it replaced a file), `hosting.directory_made`, `hosting.file_renamed`, `hosting.file_deleted` (with `finished: false` when a delete ran out of time) and `hosting.file_mode_changed`. Listing, opening and downloading files are not recorded.
+
+Who sees what: people who manage projects can read every project's files, its secrets such as `wp-config.php` included. Changes are recorded; reads, downloads and what passes through a terminal are not. Give the Owner and System administrator roles only to people you trust with that.
 
 How it works: for each person and project, the agent starts `sftp-server` as the account in its cage, as it starts the terminal's shell, and speaks SFTP to it. That session stays for 5 minutes after its last use, and a server keeps at most 32. The bytes of a file that is opened, saved, uploaded or downloaded go through a tunnel, not in the request: an upload comes to the control plane in calls of 1 MiB, and a download is a plain `GET` of `/files/download/<ticket>`, as browsers save files only from a link.
 
