@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import type { Role } from "@innkeeper/tokens";
+
 /** The most one input call carries, as the control plane accepts it. */
 export const maxInputBytes = 64 * 1024;
 
@@ -60,9 +62,13 @@ function concat(parts: Uint8Array[]): Uint8Array {
   return out;
 }
 
-/** The terminal's colours, from the theme's semantic roles. */
+/**
+ * The terminal's colours, from the theme's semantic roles. They are read
+ * from the page's --ik- variables (tokens.css): Tailwind's --color- names
+ * exist only where its own classes use them.
+ */
 export function terminalTheme(style: Pick<CSSStyleDeclaration, "getPropertyValue">) {
-  const role = (name: string) => style.getPropertyValue(`--color-${name}`).trim() || undefined;
+  const role = (name: Role) => style.getPropertyValue(`--ik-${name}`).trim() || undefined;
   return {
     background: role("raised"),
     foreground: role("fg"),

@@ -72,8 +72,7 @@ describe("inputQueue", () => {
 describe("terminalTheme", () => {
   it("takes the theme's roles", () => {
     const style = {
-      getPropertyValue: (n: string) =>
-        ({ "--color-raised": " #111 ", "--color-fg": "#eee" })[n] ?? "",
+      getPropertyValue: (n: string) => ({ "--ik-raised": " #111 ", "--ik-fg": "#eee" })[n] ?? "",
     };
     expect(terminalTheme(style)).toMatchObject({
       background: "#111",
