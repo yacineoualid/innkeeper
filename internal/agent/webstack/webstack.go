@@ -227,6 +227,60 @@ func (s *Stack) Ensure(ctx context.Context, versions []string) error {
 	return nil
 }
 
+// EnsureCLI makes sure a PHP version's command-line program is installed,
+// with the extensions PHP sites get, for a project's processes (ADR-0025,
+// decision 5), and returns the program. It leaves Apache and PHP-FPM alone.
+func (s *Stack) EnsureCLI(ctx context.Context, version string) (string, error) {
+	if _, ok := site.FindPHPVersion(version); !ok {
+		return "", fmt.Errorf("PHP %q is not a version sites can use", version)
+	}
+	fam, err := familyOf(s.OS)
+	if err != nil {
+		return "", err
+	}
+	cli := CLIBinary(fam == ubuntu, version)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.exists(cli) {
+		return cli, nil
+	}
+	if err := s.repositories(ctx, fam); err != nil {
+		return "", err
+	}
+	required, optional := cliPackages(fam, version)
+	if err := s.packages(ctx, fam, required...); err != nil {
+		return "", fmt.Errorf("install %s: %w", strings.Join(required, " "), err)
+	}
+	for _, p := range optional {
+		_ = s.packages(ctx, fam, p)
+	}
+	if !s.exists(cli) {
+		return "", fmt.Errorf("PHP %s's packages are installed, but %s is not there", version, cli)
+	}
+	return cli, nil
+}
+
+// CLIBinary is a PHP version's command-line program: Debian's, or Remi's
+// under /opt/remi, which the cage shows.
+func CLIBinary(ubuntuFamily bool, version string) string {
+	if ubuntuFamily {
+		return "/usr/bin/php" + version
+	}
+	return "/opt/remi/php" + strings.ReplaceAll(version, ".", "") + "/root/usr/bin/php"
+}
+
+// cliPackages are phpPackages with the command-line program in place of
+// PHP-FPM.
+func cliPackages(fam family, version string) (required, optional []string) {
+	required, optional = phpPackages(fam, version)
+	for i, p := range required {
+		if strings.HasSuffix(p, "-fpm") {
+			required[i] = strings.TrimSuffix(p, "fpm") + "cli"
+		}
+	}
+	return required, optional
+}
+
 // install adds the repositories and installs what is missing.
 func (s *Stack) install(ctx context.Context, fam family, lay layout, versions []string) error {
 	var required, optional, masks []string

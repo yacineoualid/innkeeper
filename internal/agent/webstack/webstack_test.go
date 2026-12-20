@@ -328,3 +328,35 @@ func TestDirectoriesAre0755(t *testing.T) {
 		}
 	}
 }
+
+// TestEnsureCLI installs a PHP version's command-line program, with the
+// sites' extensions and without Apache or PHP-FPM, for processes.
+func TestEnsureCLI(t *testing.T) {
+	for _, tc := range []struct {
+		os      OS
+		install string
+		cli     string
+	}{
+		{OS{ID: "ubuntu", VersionID: "24.04", Codename: "noble"}, "DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends -o Dpkg::Options::=--force-confold php8.4-cli php8.4-mysql", "/usr/bin/php8.4"},
+		{OS{ID: "almalinux", IDLike: []string{"rhel"}, VersionID: "9.5"}, "dnf install -y -q --setopt=install_weak_deps=False php84-php-cli php84-php-mysqlnd", "/opt/remi/php84/root/usr/bin/php"},
+	} {
+		s, run, root := newStack(t, tc.os)
+		run.fail = map[string]error{}
+		got, err := s.EnsureCLI(context.Background(), "8.4")
+		if err == nil || !strings.Contains(err.Error(), "is not there") {
+			t.Errorf("%s: without the program after installing: %q, %v", tc.os.ID, got, err)
+		}
+		if run.index(tc.install) < 0 || run.index("systemctl") >= 0 || slices.ContainsFunc(run.cmds, func(c string) bool { return strings.Contains(c, "fpm") }) {
+			t.Errorf("%s: commands %q", tc.os.ID, run.cmds)
+		}
+		touch(t, root, tc.cli)
+		run.cmds = nil
+		if got, err := s.EnsureCLI(context.Background(), "8.4"); err != nil || got != tc.cli || len(run.cmds) != 0 {
+			t.Errorf("%s: installed: %q, %v, %q", tc.os.ID, got, err, run.cmds)
+		}
+	}
+	s, _, _ := newStack(t, OS{ID: "ubuntu", VersionID: "24.04", Codename: "noble"})
+	if _, err := s.EnsureCLI(context.Background(), "5.6"); err == nil {
+		t.Error("installed PHP 5.6")
+	}
+}
