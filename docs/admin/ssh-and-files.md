@@ -50,6 +50,8 @@ The project's page has a **Files** section for people who manage the project (Ow
 - **Select a file to open it in the editor**, with line numbers and colours for PHP, HTML, CSS, JavaScript, JSON, Markdown, YAML and XML. **Save**, or Ctrl-S (⌘-S on a Mac), writes it back. The editor keeps the file's line endings (Windows' or Unix's) and its byte order mark. It opens UTF-8 text of up to 2 MiB; for other files, use the terminal or SFTP.
 - A save replaces the whole file. If the file changed on the server after you opened it, the save overwrites that change.
 - **New file** and **New folder** make them in the folder you are in; a new file opens in the editor.
+- **Upload** sends files of up to **4 GiB** each into the folder you are in; you can also drop files on the list. They go one at a time, with their progress, and can be cancelled. A file of the same name is replaced only if you say so. Folders are not uploaded: upload their files, or use SFTP. Keep the page open until they are done.
+- **Download**, in a file's menu, saves a file of up to 4 GiB.
 - Each entry's menu (**⋯**) can **rename or move** it (give its new path from the home), change its **permissions** (in octal, such as `644`), or **delete** it. Deleting a folder deletes everything in it, after a confirmation.
 
 What it can reach, and how it changes files:
@@ -60,9 +62,11 @@ What it can reach, and how it changes files:
 - **Permissions** are the bits up to `0777`: no setuid, setgid or sticky bit.
 - A folder that is not empty is deleted only when you ask for what is in it too. That must finish within a minute: if it does not, it stops, part of the folder may be gone, and the panel says so. Delete large folders, such as `node_modules`, from the terminal.
 - A listing shows folders first, then the rest, by name. A folder with very many entries is cut short at about 900 KiB of entries, and says so.
-- **Changes are recorded** in the audit log, with their paths from the home: `hosting.file_written` (with the size and whether the file is new), `hosting.directory_made`, `hosting.file_renamed`, `hosting.file_deleted` (with `finished: false` when a delete ran out of time) and `hosting.file_mode_changed`. Listing and opening files are not recorded.
+- **An upload** is written beside its place and put there only once whole, like a save: an upload that stops, is cancelled, or has no new bytes for 2 minutes leaves nothing behind. A person can have 4 uploads under way.
+- **A download** goes through a link that works once, for a minute, and only in the panel session that asked for it. The file comes as an attachment (`application/octet-stream`, `X-Content-Type-Options: nosniff`, and a `sandbox` Content-Security-Policy), so an HTML or SVG file in a project never runs as a page on the panel's address.
+- **Changes are recorded** in the audit log, with their paths from the home: `hosting.file_written` (with the size and whether the file is new), `hosting.file_uploaded` (with the size and whether it replaced a file), `hosting.directory_made`, `hosting.file_renamed`, `hosting.file_deleted` (with `finished: false` when a delete ran out of time) and `hosting.file_mode_changed`. Listing, opening and downloading files are not recorded.
 
-How it works: for each person and project, the agent starts `sftp-server` as the account in its cage, as it starts the terminal's shell, and speaks SFTP to it. That session stays for 5 minutes after its last use, and a server keeps at most 32. The bytes of a file that is opened or saved go through a tunnel, not in the request.
+How it works: for each person and project, the agent starts `sftp-server` as the account in its cage, as it starts the terminal's shell, and speaks SFTP to it. That session stays for 5 minutes after its last use, and a server keeps at most 32. The bytes of a file that is opened, saved, uploaded or downloaded go through a tunnel, not in the request: an upload comes to the control plane in calls of 1 MiB, and a download is a plain `GET` of `/files/download/<ticket>`, as browsers save files only from a link.
 
 ## On the server
 
