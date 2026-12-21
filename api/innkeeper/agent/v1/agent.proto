@@ -168,6 +168,8 @@ message AgentRequest {
     OpenDatabaseToolRequest open_database_tool = 12;
     OpenTerminalRequest open_terminal = 13;
     FileRequest file = 14;
+    ReadProcessLogRequest read_process_log = 15;
+    RestartProcessRequest restart_process = 16;
   }
 }
 
@@ -181,6 +183,8 @@ message AgentResponse {
     OpenDatabaseToolResponse open_database_tool = 12;
     OpenTerminalResponse open_terminal = 13;
     FileResponse file = 14;
+    ReadProcessLogResponse read_process_log = 15;
+    RestartProcessResponse restart_process = 16;
   }
 }
 
@@ -219,6 +223,40 @@ message ReadSiteLogRequest {
   // How many lines from the end: 1 to 1000.
   uint32 lines = 4;
 }
+
+// ReadProcessLogRequest asks for the end of a process's output, which
+// journald keeps (ADR-0025, decision 7). The process must be in the node's
+// desired state.
+message ReadProcessLogRequest {
+  // The account's Linux user name, and the process's name.
+  string account = 1;
+  string name = 2;
+  // How many lines from the end: 1 to 1000.
+  uint32 lines = 3;
+}
+
+// ReadProcessLogResponse holds the lines, oldest first.
+message ReadProcessLogResponse {
+  repeated ProcessLogLine lines = 1;
+  // Older lines exist that are not in this answer.
+  bool truncated = 2;
+}
+
+// ProcessLogLine is a line of a process's output.
+message ProcessLogLine {
+  google.protobuf.Timestamp time = 1;
+  string text = 2;
+}
+
+// RestartProcessRequest restarts a process of the node's desired state
+// that is not stopped.
+message RestartProcessRequest {
+  string account = 1;
+  string name = 2;
+}
+
+// RestartProcessResponse says the process started again.
+message RestartProcessResponse {}
 
 // ReadSiteLogResponse holds the lines, oldest first.
 // ReadDatabaseSizesRequest asks for the sizes of an account's databases
@@ -591,6 +629,9 @@ message ProcessSpec {
   // The project's environment, then the process's own: a later entry of
   // the same name wins.
   repeated EnvironmentEntry environment = 14;
+  // Stopped as asked: it does not run until started again, at the
+  // server's start either.
+  bool stopped = 15;
 }
 
 // EnvironmentEntry is an environment variable of a process.

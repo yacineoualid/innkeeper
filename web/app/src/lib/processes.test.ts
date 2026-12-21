@@ -7,6 +7,7 @@ import {
   checkProcessName,
   checkVariableName,
   describeProcessState,
+  logTime,
   memoryMiB,
   parseMemoryMiB,
   parseRuntimeKey,
@@ -78,6 +79,20 @@ describe("processes", () => {
         message: "",
       }).detail,
     ).toBe("The server gave no details.");
+    expect(
+      describeProcessState({
+        state: ProcessState.STOPPED,
+        kind: ProcessKind.WEB,
+        reason: "",
+        message: "",
+      }),
+    ).toEqual({
+      label: "Stopped",
+      tone: "neutral",
+      detail: "It is stopped until you start it.",
+      output: [],
+    });
+    expect(logTime(undefined)).toBe("");
     expect(processRefreshInterval([{ state: ProcessState.APPLYING }])).toBe(3_000);
     expect(processRefreshInterval([{ state: ProcessState.READY }])).toBe(15_000);
   });

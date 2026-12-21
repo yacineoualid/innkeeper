@@ -244,6 +244,7 @@ func processMessage(r db.ListProcessesRow, now time.Time) *hostingv1.Process {
 			HealthPath:     r.HealthPath, Schedule: r.Schedule, TimeZone: r.TimeZone, BuildCommand: r.BuildCommand,
 		},
 		CreatedAt: timestamppb.New(r.CreatedAt),
+		Stopped:   r.Stopped,
 	}
 	if r.Kind == process.KindScheduled {
 		m.Settings.TimeLimitSeconds = uint32(r.TimeLimitSeconds) //nolint:gosec // 60 to 86400, checked by the database
@@ -257,6 +258,10 @@ func processMessage(r db.ListProcessesRow, now time.Time) *hostingv1.Process {
 		m.Port = uint32(r.Port.Int32) //nolint:gosec // 20000 to 29999
 	}
 	m.State, m.Reason, m.Message = processState(r.Placed, r.Generation, r.ObservedGeneration, r.State, r.Reason, r.Message)
+	if r.Stopped && m.State == hostingv1.ProcessState_PROCESS_STATE_READY {
+		// Its server applied the stop.
+		m.State = hostingv1.ProcessState_PROCESS_STATE_STOPPED
+	}
 	return m
 }
 
@@ -727,6 +732,7 @@ func processSpec(ctx context.Context, q *db.Queries, pr db.GetProcessRow) (*agen
 		Runtime:        process.Runtime{Kind: pr.RuntimeKind, Version: pr.RuntimeVersion}.Name(),
 		MemoryMaxBytes: uint64(pr.MemoryMaxBytes), //nolint:gosec // never negative
 		HealthPath:     pr.HealthPath, BuildCommand: pr.BuildCommand,
+		Stopped: pr.Stopped,
 	}
 	if pr.Port.Valid {
 		spec.Port = uint32(pr.Port.Int32) //nolint:gosec // 20000 to 29999

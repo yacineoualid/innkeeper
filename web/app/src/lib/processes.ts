@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { type Timestamp, timestampDate } from "@bufbuild/protobuf/wkt";
 import { type Process, ProcessKind, ProcessState, type Runtime, RuntimeKind } from "@innkeeper/api";
 import type { Tone } from "@innkeeper/ui";
 import { sentence } from "./format.ts";
@@ -45,6 +46,7 @@ const states: Record<ProcessState, { label: string; tone: Tone }> = {
   [ProcessState.READY]: { label: "Running", tone: "success" },
   [ProcessState.DEGRADED]: { label: "Degraded", tone: "warning" },
   [ProcessState.FAILED]: { label: "Failed", tone: "danger" },
+  [ProcessState.STOPPED]: { label: "Stopped", tone: "neutral" },
 };
 
 /**
@@ -66,7 +68,23 @@ export function describeProcessState(p: Pick<Process, "state" | "reason" | "mess
     const msg = first.trim() ? sentence(first) : "The server gave no details.";
     return { label, tone: s.tone, detail: p.reason ? `${msg} (${p.reason})` : msg, output };
   }
+  if (p.state === ProcessState.STOPPED) {
+    return { label, tone: s.tone, detail: "It is stopped until you start it.", output: [] };
+  }
   return { label, tone: s.tone, detail: "", output: [] };
+}
+
+/** A log line's time, to the second, in the browser's time zone. */
+export function logTime(ts: Timestamp | undefined): string {
+  if (!ts) return "";
+  return timestampDate(ts).toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  });
 }
 
 const moving = new Set([ProcessState.WAITING, ProcessState.APPLYING]);

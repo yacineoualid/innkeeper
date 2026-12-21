@@ -32,6 +32,10 @@ func TestProcessServiceRules(t *testing.T) {
 		"RemoveProcess":             {Permission: auth.PermHostingManage},
 		"SetEnvironmentVariable":    {Permission: auth.PermHostingManage},
 		"RemoveEnvironmentVariable": {Permission: auth.PermHostingManage},
+		"StartProcess":              {Permission: auth.PermHostingManage},
+		"StopProcess":               {Permission: auth.PermHostingManage},
+		"RestartProcess":            {Permission: auth.PermHostingManage},
+		"ReadProcessLog":            {Permission: auth.PermHostingRead},
 	}
 	if methods.Len() != len(tests) {
 		t.Errorf("ProcessService has %d methods, the test knows %d", methods.Len(), len(tests))
@@ -392,5 +396,113 @@ func TestPreviewSchedule(t *testing.T) {
 	if _, err := procs.PreviewSchedule(h.owner, &hostingv1.PreviewScheduleRequest{Schedule: "@reboot"}); codeOf(err) != connect.CodeInvalidArgument ||
 		!strings.Contains(err.Error(), "worker") {
 		t.Errorf("@reboot: %v", err)
+	}
+}
+
+// TestProcessControls: a stop is part of the desired state and shows once
+// the server applied it; restarts and log reads go to the server.
+func TestProcessControls(t *testing.T) {
+	h := newHarness(t)
+	procs := processHandler{h.svc}
+	q := h.st.Queries()
+	node := h.addNode("main", time.Second, "web")
+	alice := h.mustCreate("alice", "")
+	h.sync()
+	res, err := procs.CreateProcess(h.owner, &hostingv1.CreateProcessRequest{
+		ProjectId: alice.GetId(), Name: "api", Kind: hostingv1.ProcessKind_PROCESS_KIND_WEB,
+		Settings: &hostingv1.ProcessSettings{Command: "node server.js", Runtime: node22()},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	api := res.GetProcess()
+	h.sync()
+	report := func(generation int64) {
+		t.Helper()
+		if _, err := q.SetNodeObjectStatus(bg, db.SetNodeObjectStatusParams{
+			ObservedGeneration: generation, State: "ready", Now: h.now, NodeID: node, Kind: process.Kind, ObjectID: uuid.MustParse(api.GetId()),
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	report(1)
+
+	stopped, err := procs.StopProcess(h.owner, &hostingv1.StopProcessRequest{Id: api.GetId()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st := stopped.GetProcess().GetState(); st != hostingv1.ProcessState_PROCESS_STATE_APPLYING {
+		t.Errorf("before the server applies it: %v", st)
+	}
+	h.sync()
+	row, spec := h.processObject(node, api.GetId())
+	if !spec.GetStopped() || row.Generation != 2 {
+		t.Errorf("spec %v, generation %d", spec, row.Generation)
+	}
+	report(2)
+	list, err := procs.ListProcesses(h.owner, &hostingv1.ListProcessesRequest{ProjectId: alice.GetId()})
+	if err != nil || list.GetProcesses()[0].GetState() != hostingv1.ProcessState_PROCESS_STATE_STOPPED || !list.GetProcesses()[0].GetStopped() {
+		t.Errorf("after the server applied it: %v, %v", list.GetProcesses(), err)
+	}
+	if d := h.auditDetails(audit.ActionProcessStopped, "process"); d["name"] != "api" || d["project"] != "alice" {
+		t.Errorf("audit %v", d)
+	}
+	// Asking again changes nothing.
+	if _, err := procs.StopProcess(h.owner, &hostingv1.StopProcessRequest{Id: api.GetId()}); err != nil {
+		t.Fatal(err)
+	}
+	h.sync()
+	if row, _ := h.processObject(node, api.GetId()); row.Generation != 2 {
+		t.Errorf("a second stop made generation %d", row.Generation)
+	}
+	// Stopped, it cannot be restarted: it is started.
+	if _, err := procs.RestartProcess(h.owner, &hostingv1.RestartProcessRequest{Id: api.GetId()}); code(err) != connect.CodeFailedPrecondition {
+		t.Errorf("restarting a stopped process: %v", err)
+	}
+	started, err := procs.StartProcess(h.owner, &hostingv1.StartProcessRequest{Id: api.GetId()})
+	if err != nil || started.GetProcess().GetState() == hostingv1.ProcessState_PROCESS_STATE_STOPPED {
+		t.Fatalf("start: %v, %v", started, err)
+	}
+	h.sync()
+	if _, spec := h.processObject(node, api.GetId()); spec.GetStopped() {
+		t.Error("still stopped in the desired state")
+	}
+	if d := h.auditDetails(audit.ActionProcessStarted, "process"); d["name"] != "api" {
+		t.Errorf("audit %v", d)
+	}
+
+	// Requests to the server: checked first; the test's server has no stream.
+	for name, tc := range map[string]struct {
+		call func() error
+		code connect.Code
+	}{
+		"restart, offline": {func() error {
+			_, err := procs.RestartProcess(h.owner, &hostingv1.RestartProcessRequest{Id: api.GetId()})
+			return err
+		}, connect.CodeFailedPrecondition},
+		"log, offline": {func() error {
+			_, err := procs.ReadProcessLog(h.owner, &hostingv1.ReadProcessLogRequest{Id: api.GetId()})
+			return err
+		}, connect.CodeFailedPrecondition},
+		"log, too many lines": {func() error {
+			_, err := procs.ReadProcessLog(h.owner, &hostingv1.ReadProcessLogRequest{Id: api.GetId(), Lines: 1001})
+			return err
+		}, connect.CodeInvalidArgument},
+		"log, no such process": {func() error {
+			_, err := procs.ReadProcessLog(h.owner, &hostingv1.ReadProcessLogRequest{Id: uuid.NewString()})
+			return err
+		}, connect.CodeNotFound},
+		"restart, a bad ID": {func() error {
+			_, err := procs.RestartProcess(h.owner, &hostingv1.RestartProcessRequest{Id: "api"})
+			return err
+		}, connect.CodeInvalidArgument},
+		"stop, no such process": {func() error {
+			_, err := procs.StopProcess(h.owner, &hostingv1.StopProcessRequest{Id: uuid.NewString()})
+			return err
+		}, connect.CodeNotFound},
+	} {
+		if err := tc.call(); code(err) != tc.code {
+			t.Errorf("%s: %v, want %v", name, err, tc.code)
+		}
 	}
 }

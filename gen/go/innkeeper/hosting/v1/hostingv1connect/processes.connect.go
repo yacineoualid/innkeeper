@@ -44,6 +44,17 @@ const (
 	// ProcessServiceRemoveEnvironmentVariableProcedure is the procedure name of the ProcessService's
 	// RemoveEnvironmentVariable RPC.
 	ProcessServiceRemoveEnvironmentVariableProcedure = "/innkeeper.hosting.v1.ProcessService/RemoveEnvironmentVariable"
+	// ProcessServiceStartProcessProcedure is the procedure name of the ProcessService's StartProcess
+	// RPC.
+	ProcessServiceStartProcessProcedure = "/innkeeper.hosting.v1.ProcessService/StartProcess"
+	// ProcessServiceStopProcessProcedure is the procedure name of the ProcessService's StopProcess RPC.
+	ProcessServiceStopProcessProcedure = "/innkeeper.hosting.v1.ProcessService/StopProcess"
+	// ProcessServiceRestartProcessProcedure is the procedure name of the ProcessService's
+	// RestartProcess RPC.
+	ProcessServiceRestartProcessProcedure = "/innkeeper.hosting.v1.ProcessService/RestartProcess"
+	// ProcessServiceReadProcessLogProcedure is the procedure name of the ProcessService's
+	// ReadProcessLog RPC.
+	ProcessServiceReadProcessLogProcedure = "/innkeeper.hosting.v1.ProcessService/ReadProcessLog"
 	// ProcessServicePreviewScheduleProcedure is the procedure name of the ProcessService's
 	// PreviewSchedule RPC.
 	ProcessServicePreviewScheduleProcedure = "/innkeeper.hosting.v1.ProcessService/PreviewSchedule"
@@ -93,6 +104,35 @@ var (
 			Procedure:  ProcessServiceRemoveEnvironmentVariableProcedure,
 		}
 	})
+	processServiceStartProcessSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_processes_proto.Services().ByName("ProcessService").Methods().ByName("StartProcess"),
+			Procedure:  ProcessServiceStartProcessProcedure,
+		}
+	})
+	processServiceStopProcessSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_processes_proto.Services().ByName("ProcessService").Methods().ByName("StopProcess"),
+			Procedure:  ProcessServiceStopProcessProcedure,
+		}
+	})
+	processServiceRestartProcessSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_processes_proto.Services().ByName("ProcessService").Methods().ByName("RestartProcess"),
+			Procedure:  ProcessServiceRestartProcessProcedure,
+		}
+	})
+	processServiceReadProcessLogSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_hosting_v1_processes_proto.Services().ByName("ProcessService").Methods().ByName("ReadProcessLog"),
+			Procedure:        ProcessServiceReadProcessLogProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
 	processServicePreviewScheduleSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType:       connect.StreamTypeUnary,
@@ -120,6 +160,19 @@ type ProcessServiceClient interface {
 	SetEnvironmentVariable(context.Context, *v1.SetEnvironmentVariableRequest) (*v1.SetEnvironmentVariableResponse, error)
 	// RemoveEnvironmentVariable removes one.
 	RemoveEnvironmentVariable(context.Context, *v1.RemoveEnvironmentVariableRequest) (*v1.RemoveEnvironmentVariableResponse, error)
+	// StartProcess starts a process that was stopped: it runs again, at the
+	// server's start too.
+	StartProcess(context.Context, *v1.StartProcessRequest) (*v1.StartProcessResponse, error)
+	// StopProcess stops a process until it is started again; it keeps its
+	// settings, its environment and its port.
+	StopProcess(context.Context, *v1.StopProcessRequest) (*v1.StopProcessResponse, error)
+	// RestartProcess restarts a process that runs, or that stopped on its own,
+	// through its server at once. A server that is not connected answers
+	// FailedPrecondition.
+	RestartProcess(context.Context, *v1.RestartProcessRequest) (*v1.RestartProcessResponse, error)
+	// ReadProcessLog returns the end of a process's output, which its server's
+	// journal keeps, read when asked (ADR-0022, ADR-0025).
+	ReadProcessLog(context.Context, *v1.ReadProcessLogRequest) (*v1.ReadProcessLogResponse, error)
 	// PreviewSchedule checks a schedule, in cron's five fields, and returns
 	// its next runs and the timer lines it becomes.
 	PreviewSchedule(context.Context, *v1.PreviewScheduleRequest) (*v1.PreviewScheduleResponse, error)
@@ -148,6 +201,19 @@ type ProcessServiceHandler interface {
 	SetEnvironmentVariable(context.Context, *v1.SetEnvironmentVariableRequest) (*v1.SetEnvironmentVariableResponse, error)
 	// RemoveEnvironmentVariable removes one.
 	RemoveEnvironmentVariable(context.Context, *v1.RemoveEnvironmentVariableRequest) (*v1.RemoveEnvironmentVariableResponse, error)
+	// StartProcess starts a process that was stopped: it runs again, at the
+	// server's start too.
+	StartProcess(context.Context, *v1.StartProcessRequest) (*v1.StartProcessResponse, error)
+	// StopProcess stops a process until it is started again; it keeps its
+	// settings, its environment and its port.
+	StopProcess(context.Context, *v1.StopProcessRequest) (*v1.StopProcessResponse, error)
+	// RestartProcess restarts a process that runs, or that stopped on its own,
+	// through its server at once. A server that is not connected answers
+	// FailedPrecondition.
+	RestartProcess(context.Context, *v1.RestartProcessRequest) (*v1.RestartProcessResponse, error)
+	// ReadProcessLog returns the end of a process's output, which its server's
+	// journal keeps, read when asked (ADR-0022, ADR-0025).
+	ReadProcessLog(context.Context, *v1.ReadProcessLogRequest) (*v1.ReadProcessLogResponse, error)
 	// PreviewSchedule checks a schedule, in cron's five fields, and returns
 	// its next runs and the timer lines it becomes.
 	PreviewSchedule(context.Context, *v1.PreviewScheduleRequest) (*v1.PreviewScheduleResponse, error)
@@ -164,6 +230,10 @@ func RegisterProcessServiceHandler(server *connect.Server, svc ProcessServiceHan
 		connect.Method{Spec: processServiceRemoveProcessSpec(), Handler: adapter.removeProcess},
 		connect.Method{Spec: processServiceSetEnvironmentVariableSpec(), Handler: adapter.setEnvironmentVariable},
 		connect.Method{Spec: processServiceRemoveEnvironmentVariableSpec(), Handler: adapter.removeEnvironmentVariable},
+		connect.Method{Spec: processServiceStartProcessSpec(), Handler: adapter.startProcess},
+		connect.Method{Spec: processServiceStopProcessSpec(), Handler: adapter.stopProcess},
+		connect.Method{Spec: processServiceRestartProcessSpec(), Handler: adapter.restartProcess},
+		connect.Method{Spec: processServiceReadProcessLogSpec(), Handler: adapter.readProcessLog},
 		connect.Method{Spec: processServicePreviewScheduleSpec(), Handler: adapter.previewSchedule},
 	)
 }
@@ -193,6 +263,22 @@ func (UnimplementedProcessServiceHandler) SetEnvironmentVariable(context.Context
 
 func (UnimplementedProcessServiceHandler) RemoveEnvironmentVariable(context.Context, *v1.RemoveEnvironmentVariableRequest) (*v1.RemoveEnvironmentVariableResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.ProcessService.RemoveEnvironmentVariable is not implemented")
+}
+
+func (UnimplementedProcessServiceHandler) StartProcess(context.Context, *v1.StartProcessRequest) (*v1.StartProcessResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.ProcessService.StartProcess is not implemented")
+}
+
+func (UnimplementedProcessServiceHandler) StopProcess(context.Context, *v1.StopProcessRequest) (*v1.StopProcessResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.ProcessService.StopProcess is not implemented")
+}
+
+func (UnimplementedProcessServiceHandler) RestartProcess(context.Context, *v1.RestartProcessRequest) (*v1.RestartProcessResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.ProcessService.RestartProcess is not implemented")
+}
+
+func (UnimplementedProcessServiceHandler) ReadProcessLog(context.Context, *v1.ReadProcessLogRequest) (*v1.ReadProcessLogResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.ProcessService.ReadProcessLog is not implemented")
 }
 
 func (UnimplementedProcessServiceHandler) PreviewSchedule(context.Context, *v1.PreviewScheduleRequest) (*v1.PreviewScheduleResponse, error) {
@@ -246,6 +332,38 @@ func (c *processServiceClient) SetEnvironmentVariable(ctx context.Context, req *
 func (c *processServiceClient) RemoveEnvironmentVariable(ctx context.Context, req *v1.RemoveEnvironmentVariableRequest) (*v1.RemoveEnvironmentVariableResponse, error) {
 	var res v1.RemoveEnvironmentVariableResponse
 	if err := c.client.CallUnary(ctx, processServiceRemoveEnvironmentVariableSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *processServiceClient) StartProcess(ctx context.Context, req *v1.StartProcessRequest) (*v1.StartProcessResponse, error) {
+	var res v1.StartProcessResponse
+	if err := c.client.CallUnary(ctx, processServiceStartProcessSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *processServiceClient) StopProcess(ctx context.Context, req *v1.StopProcessRequest) (*v1.StopProcessResponse, error) {
+	var res v1.StopProcessResponse
+	if err := c.client.CallUnary(ctx, processServiceStopProcessSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *processServiceClient) RestartProcess(ctx context.Context, req *v1.RestartProcessRequest) (*v1.RestartProcessResponse, error) {
+	var res v1.RestartProcessResponse
+	if err := c.client.CallUnary(ctx, processServiceRestartProcessSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *processServiceClient) ReadProcessLog(ctx context.Context, req *v1.ReadProcessLogRequest) (*v1.ReadProcessLogResponse, error) {
+	var res v1.ReadProcessLogResponse
+	if err := c.client.CallUnary(ctx, processServiceReadProcessLogSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -327,6 +445,54 @@ func (h processServiceHandler) removeEnvironmentVariable(ctx context.Context, _ 
 		return err
 	}
 	res, err := h.svc.RemoveEnvironmentVariable(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h processServiceHandler) startProcess(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.StartProcessRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.StartProcess(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h processServiceHandler) stopProcess(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.StopProcessRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.StopProcess(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h processServiceHandler) restartProcess(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.RestartProcessRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RestartProcess(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h processServiceHandler) readProcessLog(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ReadProcessLogRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ReadProcessLog(ctx, &req)
 	if err != nil {
 		return err
 	}

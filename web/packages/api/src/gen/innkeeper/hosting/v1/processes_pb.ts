@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/hosting/v1/processes.proto.
  */
 export const file_innkeeper_hosting_v1_processes: GenFile = /*@__PURE__*/
-  fileDesc("CiRpbm5rZWVwZXIvaG9zdGluZy92MS9wcm9jZXNzZXMucHJvdG8SFGlubmtlZXBlci5ob3N0aW5nLnYxIksKB1J1bnRpbWUSLwoEa2luZBgBIAEoDjIhLmlubmtlZXBlci5ob3N0aW5nLnYxLlJ1bnRpbWVLaW5kEg8KB3ZlcnNpb24YAiABKAki6QEKD1Byb2Nlc3NTZXR0aW5ncxIPCgdjb21tYW5kGAEgASgJEg4KBmZvbGRlchgCIAEoCRIuCgdydW50aW1lGAMgASgLMh0uaW5ua2VlcGVyLmhvc3RpbmcudjEuUnVudGltZRIYChBtZW1vcnlfbWF4X2J5dGVzGAQgASgEEhMKC2hlYWx0aF9wYXRoGAUgASgJEhAKCHNjaGVkdWxlGAYgASgJEhEKCXRpbWVfem9uZRgHIAEoCRIaChJ0aW1lX2xpbWl0X3NlY29uZHMYCCABKA0SFQoNYnVpbGRfY29tbWFuZBgJIAEoCSKiAwoHUHJvY2VzcxIKCgJpZBgBIAEoCRISCgpwcm9qZWN0X2lkGAIgASgJEgwKBG5hbWUYAyABKAkSLwoEa2luZBgEIAEoDjIhLmlubmtlZXBlci5ob3N0aW5nLnYxLlByb2Nlc3NLaW5kEjcKCHNldHRpbmdzGAUgASgLMiUuaW5ua2VlcGVyLmhvc3RpbmcudjEuUHJvY2Vzc1NldHRpbmdzEgwKBHBvcnQYBiABKA0SPgoLZW52aXJvbm1lbnQYByADKAsyKS5pbm5rZWVwZXIuaG9zdGluZy52MS5FbnZpcm9ubWVudFZhcmlhYmxlEjEKBXN0YXRlGAggASgOMiIuaW5ua2VlcGVyLmhvc3RpbmcudjEuUHJvY2Vzc1N0YXRlEg4KBnJlYXNvbhgJIAEoCRIPCgdtZXNzYWdlGAogASgJEi4KCmNyZWF0ZWRfYXQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi0KCW5leHRfcnVucxgMIAMoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAicgoTRW52aXJvbm1lbnRWYXJpYWJsZRIMCgRuYW1lGAEgASgJEg0KBXZhbHVlGAIgASgJEg4KBnNlY3JldBgDIAEoCBIuCgp1cGRhdGVkX2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCIqChRMaXN0UHJvY2Vzc2VzUmVxdWVzdBISCgpwcm9qZWN0X2lkGAEgASgJIroBChVMaXN0UHJvY2Vzc2VzUmVzcG9uc2USMAoJcHJvY2Vzc2VzGAEgAygLMh0uaW5ua2VlcGVyLmhvc3RpbmcudjEuUHJvY2VzcxI+CgtlbnZpcm9ubWVudBgCIAMoCzIpLmlubmtlZXBlci5ob3N0aW5nLnYxLkVudmlyb25tZW50VmFyaWFibGUSLwoIcnVudGltZXMYAyADKAsyHS5pbm5rZWVwZXIuaG9zdGluZy52MS5SdW50aW1lIqIBChRDcmVhdGVQcm9jZXNzUmVxdWVzdBISCgpwcm9qZWN0X2lkGAEgASgJEgwKBG5hbWUYAiABKAkSLwoEa2luZBgDIAEoDjIhLmlubmtlZXBlci5ob3N0aW5nLnYxLlByb2Nlc3NLaW5kEjcKCHNldHRpbmdzGAQgASgLMiUuaW5ua2VlcGVyLmhvc3RpbmcudjEuUHJvY2Vzc1NldHRpbmdzIkcKFUNyZWF0ZVByb2Nlc3NSZXNwb25zZRIuCgdwcm9jZXNzGAEgASgLMh0uaW5ua2VlcGVyLmhvc3RpbmcudjEuUHJvY2VzcyJbChRVcGRhdGVQcm9jZXNzUmVxdWVzdBIKCgJpZBgBIAEoCRI3CghzZXR0aW5ncxgCIAEoCzIlLmlubmtlZXBlci5ob3N0aW5nLnYxLlByb2Nlc3NTZXR0aW5ncyJHChVVcGRhdGVQcm9jZXNzUmVzcG9uc2USLgoHcHJvY2VzcxgBIAEoCzIdLmlubmtlZXBlci5ob3N0aW5nLnYxLlByb2Nlc3MiIgoUUmVtb3ZlUHJvY2Vzc1JlcXVlc3QSCgoCaWQYASABKAkiFwoVUmVtb3ZlUHJvY2Vzc1Jlc3BvbnNlInQKHVNldEVudmlyb25tZW50VmFyaWFibGVSZXF1ZXN0EhIKCnByb2plY3RfaWQYASABKAkSEgoKcHJvY2Vzc19pZBgCIAEoCRIMCgRuYW1lGAMgASgJEg0KBXZhbHVlGAQgASgJEg4KBnNlY3JldBgFIAEoCCIgCh5TZXRFbnZpcm9ubWVudFZhcmlhYmxlUmVzcG9uc2UiWAogUmVtb3ZlRW52aXJvbm1lbnRWYXJpYWJsZVJlcXVlc3QSEgoKcHJvamVjdF9pZBgBIAEoCRISCgpwcm9jZXNzX2lkGAIgASgJEgwKBG5hbWUYAyABKAkiIwohUmVtb3ZlRW52aXJvbm1lbnRWYXJpYWJsZVJlc3BvbnNlIj0KFlByZXZpZXdTY2hlZHVsZVJlcXVlc3QSEAoIc2NoZWR1bGUYASABKAkSEQoJdGltZV96b25lGAIgASgJIl0KF1ByZXZpZXdTY2hlZHVsZVJlc3BvbnNlEi0KCW5leHRfcnVucxgBIAMoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEwoLdGltZXJfbGluZXMYAiADKAkqdgoLUHJvY2Vzc0tpbmQSHAoYUFJPQ0VTU19LSU5EX1VOU1BFQ0lGSUVEEAASFAoQUFJPQ0VTU19LSU5EX1dFQhABEhcKE1BST0NFU1NfS0lORF9XT1JLRVIQAhIaChZQUk9DRVNTX0tJTkRfU0NIRURVTEVEEAMqiAEKC1J1bnRpbWVLaW5kEhwKGFJVTlRJTUVfS0lORF9VTlNQRUNJRklFRBAAEhUKEVJVTlRJTUVfS0lORF9OT05FEAESFQoRUlVOVElNRV9LSU5EX05PREUQAhIXChNSVU5USU1FX0tJTkRfUFlUSE9OEAMSFAoQUlVOVElNRV9LSU5EX1BIUBAEKrMBCgxQcm9jZXNzU3RhdGUSHQoZUFJPQ0VTU19TVEFURV9VTlNQRUNJRklFRBAAEhkKFVBST0NFU1NfU1RBVEVfV0FJVElORxABEhoKFlBST0NFU1NfU1RBVEVfQVBQTFlJTkcQAhIXChNQUk9DRVNTX1NUQVRFX1JFQURZEAMSGgoWUFJPQ0VTU19TVEFURV9ERUdSQURFRBAEEhgKFFBST0NFU1NfU1RBVEVfRkFJTEVEEAUyzAcKDlByb2Nlc3NTZXJ2aWNlEn0KDUxpc3RQcm9jZXNzZXMSKi5pbm5rZWVwZXIuaG9zdGluZy52MS5MaXN0UHJvY2Vzc2VzUmVxdWVzdBorLmlubmtlZXBlci5ob3N0aW5nLnYxLkxpc3RQcm9jZXNzZXNSZXNwb25zZSITkAIB0vMYDGhvc3RpbmcucmVhZBJ8Cg1DcmVhdGVQcm9jZXNzEiouaW5ua2VlcGVyLmhvc3RpbmcudjEuQ3JlYXRlUHJvY2Vzc1JlcXVlc3QaKy5pbm5rZWVwZXIuaG9zdGluZy52MS5DcmVhdGVQcm9jZXNzUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRJ8Cg1VcGRhdGVQcm9jZXNzEiouaW5ua2VlcGVyLmhvc3RpbmcudjEuVXBkYXRlUHJvY2Vzc1JlcXVlc3QaKy5pbm5rZWVwZXIuaG9zdGluZy52MS5VcGRhdGVQcm9jZXNzUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRJ8Cg1SZW1vdmVQcm9jZXNzEiouaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVtb3ZlUHJvY2Vzc1JlcXVlc3QaKy5pbm5rZWVwZXIuaG9zdGluZy52MS5SZW1vdmVQcm9jZXNzUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRKXAQoWU2V0RW52aXJvbm1lbnRWYXJpYWJsZRIzLmlubmtlZXBlci5ob3N0aW5nLnYxLlNldEVudmlyb25tZW50VmFyaWFibGVSZXF1ZXN0GjQuaW5ua2VlcGVyLmhvc3RpbmcudjEuU2V0RW52aXJvbm1lbnRWYXJpYWJsZVJlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2USoAEKGVJlbW92ZUVudmlyb25tZW50VmFyaWFibGUSNi5pbm5rZWVwZXIuaG9zdGluZy52MS5SZW1vdmVFbnZpcm9ubWVudFZhcmlhYmxlUmVxdWVzdBo3LmlubmtlZXBlci5ob3N0aW5nLnYxLlJlbW92ZUVudmlyb25tZW50VmFyaWFibGVSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEoMBCg9QcmV2aWV3U2NoZWR1bGUSLC5pbm5rZWVwZXIuaG9zdGluZy52MS5QcmV2aWV3U2NoZWR1bGVSZXF1ZXN0Gi0uaW5ua2VlcGVyLmhvc3RpbmcudjEuUHJldmlld1NjaGVkdWxlUmVzcG9uc2UiE5ACAdLzGAxob3N0aW5nLnJlYWRC5QEKGGNvbS5pbm5rZWVwZXIuaG9zdGluZy52MUIOUHJvY2Vzc2VzUHJvdG9QAVpHZ2l0aHViLmNvbS95YWNpbmVvdWFsaWQvaW5ua2VlcGVyL2dlbi9nby9pbm5rZWVwZXIvaG9zdGluZy92MTtob3N0aW5ndjGiAgNJSFiqAhRJbm5rZWVwZXIuSG9zdGluZy5WMcoCFElubmtlZXBlclxIb3N0aW5nXFYx4gIgSW5ua2VlcGVyXEhvc3RpbmdcVjFcR1BCTWV0YWRhdGHqAhZJbm5rZWVwZXI6Okhvc3Rpbmc6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options]);
+  fileDesc("CiRpbm5rZWVwZXIvaG9zdGluZy92MS9wcm9jZXNzZXMucHJvdG8SFGlubmtlZXBlci5ob3N0aW5nLnYxIksKB1J1bnRpbWUSLwoEa2luZBgBIAEoDjIhLmlubmtlZXBlci5ob3N0aW5nLnYxLlJ1bnRpbWVLaW5kEg8KB3ZlcnNpb24YAiABKAki6QEKD1Byb2Nlc3NTZXR0aW5ncxIPCgdjb21tYW5kGAEgASgJEg4KBmZvbGRlchgCIAEoCRIuCgdydW50aW1lGAMgASgLMh0uaW5ua2VlcGVyLmhvc3RpbmcudjEuUnVudGltZRIYChBtZW1vcnlfbWF4X2J5dGVzGAQgASgEEhMKC2hlYWx0aF9wYXRoGAUgASgJEhAKCHNjaGVkdWxlGAYgASgJEhEKCXRpbWVfem9uZRgHIAEoCRIaChJ0aW1lX2xpbWl0X3NlY29uZHMYCCABKA0SFQoNYnVpbGRfY29tbWFuZBgJIAEoCSKzAwoHUHJvY2VzcxIKCgJpZBgBIAEoCRISCgpwcm9qZWN0X2lkGAIgASgJEgwKBG5hbWUYAyABKAkSLwoEa2luZBgEIAEoDjIhLmlubmtlZXBlci5ob3N0aW5nLnYxLlByb2Nlc3NLaW5kEjcKCHNldHRpbmdzGAUgASgLMiUuaW5ua2VlcGVyLmhvc3RpbmcudjEuUHJvY2Vzc1NldHRpbmdzEgwKBHBvcnQYBiABKA0SPgoLZW52aXJvbm1lbnQYByADKAsyKS5pbm5rZWVwZXIuaG9zdGluZy52MS5FbnZpcm9ubWVudFZhcmlhYmxlEjEKBXN0YXRlGAggASgOMiIuaW5ua2VlcGVyLmhvc3RpbmcudjEuUHJvY2Vzc1N0YXRlEg4KBnJlYXNvbhgJIAEoCRIPCgdtZXNzYWdlGAogASgJEi4KCmNyZWF0ZWRfYXQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi0KCW5leHRfcnVucxgMIAMoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDwoHc3RvcHBlZBgNIAEoCCJyChNFbnZpcm9ubWVudFZhcmlhYmxlEgwKBG5hbWUYASABKAkSDQoFdmFsdWUYAiABKAkSDgoGc2VjcmV0GAMgASgIEi4KCnVwZGF0ZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIioKFExpc3RQcm9jZXNzZXNSZXF1ZXN0EhIKCnByb2plY3RfaWQYASABKAkiugEKFUxpc3RQcm9jZXNzZXNSZXNwb25zZRIwCglwcm9jZXNzZXMYASADKAsyHS5pbm5rZWVwZXIuaG9zdGluZy52MS5Qcm9jZXNzEj4KC2Vudmlyb25tZW50GAIgAygLMikuaW5ua2VlcGVyLmhvc3RpbmcudjEuRW52aXJvbm1lbnRWYXJpYWJsZRIvCghydW50aW1lcxgDIAMoCzIdLmlubmtlZXBlci5ob3N0aW5nLnYxLlJ1bnRpbWUiogEKFENyZWF0ZVByb2Nlc3NSZXF1ZXN0EhIKCnByb2plY3RfaWQYASABKAkSDAoEbmFtZRgCIAEoCRIvCgRraW5kGAMgASgOMiEuaW5ua2VlcGVyLmhvc3RpbmcudjEuUHJvY2Vzc0tpbmQSNwoIc2V0dGluZ3MYBCABKAsyJS5pbm5rZWVwZXIuaG9zdGluZy52MS5Qcm9jZXNzU2V0dGluZ3MiRwoVQ3JlYXRlUHJvY2Vzc1Jlc3BvbnNlEi4KB3Byb2Nlc3MYASABKAsyHS5pbm5rZWVwZXIuaG9zdGluZy52MS5Qcm9jZXNzIlsKFFVwZGF0ZVByb2Nlc3NSZXF1ZXN0EgoKAmlkGAEgASgJEjcKCHNldHRpbmdzGAIgASgLMiUuaW5ua2VlcGVyLmhvc3RpbmcudjEuUHJvY2Vzc1NldHRpbmdzIkcKFVVwZGF0ZVByb2Nlc3NSZXNwb25zZRIuCgdwcm9jZXNzGAEgASgLMh0uaW5ua2VlcGVyLmhvc3RpbmcudjEuUHJvY2VzcyIiChRSZW1vdmVQcm9jZXNzUmVxdWVzdBIKCgJpZBgBIAEoCSIXChVSZW1vdmVQcm9jZXNzUmVzcG9uc2UiIQoTU3RhcnRQcm9jZXNzUmVxdWVzdBIKCgJpZBgBIAEoCSJGChRTdGFydFByb2Nlc3NSZXNwb25zZRIuCgdwcm9jZXNzGAEgASgLMh0uaW5ua2VlcGVyLmhvc3RpbmcudjEuUHJvY2VzcyIgChJTdG9wUHJvY2Vzc1JlcXVlc3QSCgoCaWQYASABKAkiRQoTU3RvcFByb2Nlc3NSZXNwb25zZRIuCgdwcm9jZXNzGAEgASgLMh0uaW5ua2VlcGVyLmhvc3RpbmcudjEuUHJvY2VzcyIjChVSZXN0YXJ0UHJvY2Vzc1JlcXVlc3QSCgoCaWQYASABKAkiGAoWUmVzdGFydFByb2Nlc3NSZXNwb25zZSIyChVSZWFkUHJvY2Vzc0xvZ1JlcXVlc3QSCgoCaWQYASABKAkSDQoFbGluZXMYAiABKA0ijQEKFlJlYWRQcm9jZXNzTG9nUmVzcG9uc2USMwoFbGluZXMYASADKAsyJC5pbm5rZWVwZXIuaG9zdGluZy52MS5Qcm9jZXNzTG9nTGluZRIRCgl0cnVuY2F0ZWQYAiABKAgSKwoHcmVhZF9hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiSAoOUHJvY2Vzc0xvZ0xpbmUSKAoEdGltZRgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDAoEdGV4dBgCIAEoCSJ0Ch1TZXRFbnZpcm9ubWVudFZhcmlhYmxlUmVxdWVzdBISCgpwcm9qZWN0X2lkGAEgASgJEhIKCnByb2Nlc3NfaWQYAiABKAkSDAoEbmFtZRgDIAEoCRINCgV2YWx1ZRgEIAEoCRIOCgZzZWNyZXQYBSABKAgiIAoeU2V0RW52aXJvbm1lbnRWYXJpYWJsZVJlc3BvbnNlIlgKIFJlbW92ZUVudmlyb25tZW50VmFyaWFibGVSZXF1ZXN0EhIKCnByb2plY3RfaWQYASABKAkSEgoKcHJvY2Vzc19pZBgCIAEoCRIMCgRuYW1lGAMgASgJIiMKIVJlbW92ZUVudmlyb25tZW50VmFyaWFibGVSZXNwb25zZSI9ChZQcmV2aWV3U2NoZWR1bGVSZXF1ZXN0EhAKCHNjaGVkdWxlGAEgASgJEhEKCXRpbWVfem9uZRgCIAEoCSJdChdQcmV2aWV3U2NoZWR1bGVSZXNwb25zZRItCgluZXh0X3J1bnMYASADKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhMKC3RpbWVyX2xpbmVzGAIgAygJKnYKC1Byb2Nlc3NLaW5kEhwKGFBST0NFU1NfS0lORF9VTlNQRUNJRklFRBAAEhQKEFBST0NFU1NfS0lORF9XRUIQARIXChNQUk9DRVNTX0tJTkRfV09SS0VSEAISGgoWUFJPQ0VTU19LSU5EX1NDSEVEVUxFRBADKogBCgtSdW50aW1lS2luZBIcChhSVU5USU1FX0tJTkRfVU5TUEVDSUZJRUQQABIVChFSVU5USU1FX0tJTkRfTk9ORRABEhUKEVJVTlRJTUVfS0lORF9OT0RFEAISFwoTUlVOVElNRV9LSU5EX1BZVEhPThADEhQKEFJVTlRJTUVfS0lORF9QSFAQBCrOAQoMUHJvY2Vzc1N0YXRlEh0KGVBST0NFU1NfU1RBVEVfVU5TUEVDSUZJRUQQABIZChVQUk9DRVNTX1NUQVRFX1dBSVRJTkcQARIaChZQUk9DRVNTX1NUQVRFX0FQUExZSU5HEAISFwoTUFJPQ0VTU19TVEFURV9SRUFEWRADEhoKFlBST0NFU1NfU1RBVEVfREVHUkFERUQQBBIYChRQUk9DRVNTX1NUQVRFX0ZBSUxFRBAFEhkKFVBST0NFU1NfU1RBVEVfU1RPUFBFRBAGMsMLCg5Qcm9jZXNzU2VydmljZRJ9Cg1MaXN0UHJvY2Vzc2VzEiouaW5ua2VlcGVyLmhvc3RpbmcudjEuTGlzdFByb2Nlc3Nlc1JlcXVlc3QaKy5pbm5rZWVwZXIuaG9zdGluZy52MS5MaXN0UHJvY2Vzc2VzUmVzcG9uc2UiE5ACAdLzGAxob3N0aW5nLnJlYWQSfAoNQ3JlYXRlUHJvY2VzcxIqLmlubmtlZXBlci5ob3N0aW5nLnYxLkNyZWF0ZVByb2Nlc3NSZXF1ZXN0GisuaW5ua2VlcGVyLmhvc3RpbmcudjEuQ3JlYXRlUHJvY2Vzc1Jlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2USfAoNVXBkYXRlUHJvY2VzcxIqLmlubmtlZXBlci5ob3N0aW5nLnYxLlVwZGF0ZVByb2Nlc3NSZXF1ZXN0GisuaW5ua2VlcGVyLmhvc3RpbmcudjEuVXBkYXRlUHJvY2Vzc1Jlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2USfAoNUmVtb3ZlUHJvY2VzcxIqLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlbW92ZVByb2Nlc3NSZXF1ZXN0GisuaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVtb3ZlUHJvY2Vzc1Jlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2USlwEKFlNldEVudmlyb25tZW50VmFyaWFibGUSMy5pbm5rZWVwZXIuaG9zdGluZy52MS5TZXRFbnZpcm9ubWVudFZhcmlhYmxlUmVxdWVzdBo0LmlubmtlZXBlci5ob3N0aW5nLnYxLlNldEVudmlyb25tZW50VmFyaWFibGVSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEqABChlSZW1vdmVFbnZpcm9ubWVudFZhcmlhYmxlEjYuaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVtb3ZlRW52aXJvbm1lbnRWYXJpYWJsZVJlcXVlc3QaNy5pbm5rZWVwZXIuaG9zdGluZy52MS5SZW1vdmVFbnZpcm9ubWVudFZhcmlhYmxlUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRJ5CgxTdGFydFByb2Nlc3MSKS5pbm5rZWVwZXIuaG9zdGluZy52MS5TdGFydFByb2Nlc3NSZXF1ZXN0GiouaW5ua2VlcGVyLmhvc3RpbmcudjEuU3RhcnRQcm9jZXNzUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRJ2CgtTdG9wUHJvY2VzcxIoLmlubmtlZXBlci5ob3N0aW5nLnYxLlN0b3BQcm9jZXNzUmVxdWVzdBopLmlubmtlZXBlci5ob3N0aW5nLnYxLlN0b3BQcm9jZXNzUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRJ/Cg5SZXN0YXJ0UHJvY2VzcxIrLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlc3RhcnRQcm9jZXNzUmVxdWVzdBosLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlc3RhcnRQcm9jZXNzUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRKAAQoOUmVhZFByb2Nlc3NMb2cSKy5pbm5rZWVwZXIuaG9zdGluZy52MS5SZWFkUHJvY2Vzc0xvZ1JlcXVlc3QaLC5pbm5rZWVwZXIuaG9zdGluZy52MS5SZWFkUHJvY2Vzc0xvZ1Jlc3BvbnNlIhOQAgHS8xgMaG9zdGluZy5yZWFkEoMBCg9QcmV2aWV3U2NoZWR1bGUSLC5pbm5rZWVwZXIuaG9zdGluZy52MS5QcmV2aWV3U2NoZWR1bGVSZXF1ZXN0Gi0uaW5ua2VlcGVyLmhvc3RpbmcudjEuUHJldmlld1NjaGVkdWxlUmVzcG9uc2UiE5ACAdLzGAxob3N0aW5nLnJlYWRC5QEKGGNvbS5pbm5rZWVwZXIuaG9zdGluZy52MUIOUHJvY2Vzc2VzUHJvdG9QAVpHZ2l0aHViLmNvbS95YWNpbmVvdWFsaWQvaW5ua2VlcGVyL2dlbi9nby9pbm5rZWVwZXIvaG9zdGluZy92MTtob3N0aW5ndjGiAgNJSFiqAhRJbm5rZWVwZXIuSG9zdGluZy5WMcoCFElubmtlZXBlclxIb3N0aW5nXFYx4gIgSW5ua2VlcGVyXEhvc3RpbmdcVjFcR1BCTWV0YWRhdGHqAhZJbm5rZWVwZXI6Okhvc3Rpbmc6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options]);
 
 /**
  * Runtime is a runtime and its version, such as Node.js 22.
@@ -201,6 +201,13 @@ export type Process = Message<"innkeeper.hosting.v1.Process"> & {
    * @generated from field: repeated google.protobuf.Timestamp next_runs = 12;
    */
   nextRuns: Timestamp[];
+
+  /**
+   * Stopped as asked; its state shows Stopped once its server applied it.
+   *
+   * @generated from field: bool stopped = 13;
+   */
+  stopped: boolean;
 };
 
 /**
@@ -416,6 +423,188 @@ export const RemoveProcessResponseSchema: GenMessage<RemoveProcessResponse> = /*
   messageDesc(file_innkeeper_hosting_v1_processes, 11);
 
 /**
+ * @generated from message innkeeper.hosting.v1.StartProcessRequest
+ */
+export type StartProcessRequest = Message<"innkeeper.hosting.v1.StartProcessRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.StartProcessRequest.
+ * Use `create(StartProcessRequestSchema)` to create a new message.
+ */
+export const StartProcessRequestSchema: GenMessage<StartProcessRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_processes, 12);
+
+/**
+ * StartProcessResponse holds the changed process.
+ *
+ * @generated from message innkeeper.hosting.v1.StartProcessResponse
+ */
+export type StartProcessResponse = Message<"innkeeper.hosting.v1.StartProcessResponse"> & {
+  /**
+   * @generated from field: innkeeper.hosting.v1.Process process = 1;
+   */
+  process?: Process | undefined;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.StartProcessResponse.
+ * Use `create(StartProcessResponseSchema)` to create a new message.
+ */
+export const StartProcessResponseSchema: GenMessage<StartProcessResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_processes, 13);
+
+/**
+ * @generated from message innkeeper.hosting.v1.StopProcessRequest
+ */
+export type StopProcessRequest = Message<"innkeeper.hosting.v1.StopProcessRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.StopProcessRequest.
+ * Use `create(StopProcessRequestSchema)` to create a new message.
+ */
+export const StopProcessRequestSchema: GenMessage<StopProcessRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_processes, 14);
+
+/**
+ * StopProcessResponse holds the changed process.
+ *
+ * @generated from message innkeeper.hosting.v1.StopProcessResponse
+ */
+export type StopProcessResponse = Message<"innkeeper.hosting.v1.StopProcessResponse"> & {
+  /**
+   * @generated from field: innkeeper.hosting.v1.Process process = 1;
+   */
+  process?: Process | undefined;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.StopProcessResponse.
+ * Use `create(StopProcessResponseSchema)` to create a new message.
+ */
+export const StopProcessResponseSchema: GenMessage<StopProcessResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_processes, 15);
+
+/**
+ * @generated from message innkeeper.hosting.v1.RestartProcessRequest
+ */
+export type RestartProcessRequest = Message<"innkeeper.hosting.v1.RestartProcessRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.RestartProcessRequest.
+ * Use `create(RestartProcessRequestSchema)` to create a new message.
+ */
+export const RestartProcessRequestSchema: GenMessage<RestartProcessRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_processes, 16);
+
+/**
+ * @generated from message innkeeper.hosting.v1.RestartProcessResponse
+ */
+export type RestartProcessResponse = Message<"innkeeper.hosting.v1.RestartProcessResponse"> & {
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.RestartProcessResponse.
+ * Use `create(RestartProcessResponseSchema)` to create a new message.
+ */
+export const RestartProcessResponseSchema: GenMessage<RestartProcessResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_processes, 17);
+
+/**
+ * @generated from message innkeeper.hosting.v1.ReadProcessLogRequest
+ */
+export type ReadProcessLogRequest = Message<"innkeeper.hosting.v1.ReadProcessLogRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * How many lines from the end: 1 to 1000; 0 means 100.
+   *
+   * @generated from field: uint32 lines = 2;
+   */
+  lines: number;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.ReadProcessLogRequest.
+ * Use `create(ReadProcessLogRequestSchema)` to create a new message.
+ */
+export const ReadProcessLogRequestSchema: GenMessage<ReadProcessLogRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_processes, 18);
+
+/**
+ * ReadProcessLogResponse holds the lines, oldest first.
+ *
+ * @generated from message innkeeper.hosting.v1.ReadProcessLogResponse
+ */
+export type ReadProcessLogResponse = Message<"innkeeper.hosting.v1.ReadProcessLogResponse"> & {
+  /**
+   * @generated from field: repeated innkeeper.hosting.v1.ProcessLogLine lines = 1;
+   */
+  lines: ProcessLogLine[];
+
+  /**
+   * Older lines exist that are not in this answer.
+   *
+   * @generated from field: bool truncated = 2;
+   */
+  truncated: boolean;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp read_at = 3;
+   */
+  readAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.ReadProcessLogResponse.
+ * Use `create(ReadProcessLogResponseSchema)` to create a new message.
+ */
+export const ReadProcessLogResponseSchema: GenMessage<ReadProcessLogResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_processes, 19);
+
+/**
+ * ProcessLogLine is a line the process wrote, on its standard output or
+ * standard error.
+ *
+ * @generated from message innkeeper.hosting.v1.ProcessLogLine
+ */
+export type ProcessLogLine = Message<"innkeeper.hosting.v1.ProcessLogLine"> & {
+  /**
+   * @generated from field: google.protobuf.Timestamp time = 1;
+   */
+  time?: Timestamp | undefined;
+
+  /**
+   * @generated from field: string text = 2;
+   */
+  text: string;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.ProcessLogLine.
+ * Use `create(ProcessLogLineSchema)` to create a new message.
+ */
+export const ProcessLogLineSchema: GenMessage<ProcessLogLine> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_processes, 20);
+
+/**
  * @generated from message innkeeper.hosting.v1.SetEnvironmentVariableRequest
  */
 export type SetEnvironmentVariableRequest = Message<"innkeeper.hosting.v1.SetEnvironmentVariableRequest"> & {
@@ -455,7 +644,7 @@ export type SetEnvironmentVariableRequest = Message<"innkeeper.hosting.v1.SetEnv
  * Use `create(SetEnvironmentVariableRequestSchema)` to create a new message.
  */
 export const SetEnvironmentVariableRequestSchema: GenMessage<SetEnvironmentVariableRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_processes, 12);
+  messageDesc(file_innkeeper_hosting_v1_processes, 21);
 
 /**
  * @generated from message innkeeper.hosting.v1.SetEnvironmentVariableResponse
@@ -468,7 +657,7 @@ export type SetEnvironmentVariableResponse = Message<"innkeeper.hosting.v1.SetEn
  * Use `create(SetEnvironmentVariableResponseSchema)` to create a new message.
  */
 export const SetEnvironmentVariableResponseSchema: GenMessage<SetEnvironmentVariableResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_processes, 13);
+  messageDesc(file_innkeeper_hosting_v1_processes, 22);
 
 /**
  * @generated from message innkeeper.hosting.v1.RemoveEnvironmentVariableRequest
@@ -495,7 +684,7 @@ export type RemoveEnvironmentVariableRequest = Message<"innkeeper.hosting.v1.Rem
  * Use `create(RemoveEnvironmentVariableRequestSchema)` to create a new message.
  */
 export const RemoveEnvironmentVariableRequestSchema: GenMessage<RemoveEnvironmentVariableRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_processes, 14);
+  messageDesc(file_innkeeper_hosting_v1_processes, 23);
 
 /**
  * @generated from message innkeeper.hosting.v1.RemoveEnvironmentVariableResponse
@@ -508,7 +697,7 @@ export type RemoveEnvironmentVariableResponse = Message<"innkeeper.hosting.v1.Re
  * Use `create(RemoveEnvironmentVariableResponseSchema)` to create a new message.
  */
 export const RemoveEnvironmentVariableResponseSchema: GenMessage<RemoveEnvironmentVariableResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_processes, 15);
+  messageDesc(file_innkeeper_hosting_v1_processes, 24);
 
 /**
  * @generated from message innkeeper.hosting.v1.PreviewScheduleRequest
@@ -530,7 +719,7 @@ export type PreviewScheduleRequest = Message<"innkeeper.hosting.v1.PreviewSchedu
  * Use `create(PreviewScheduleRequestSchema)` to create a new message.
  */
 export const PreviewScheduleRequestSchema: GenMessage<PreviewScheduleRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_processes, 16);
+  messageDesc(file_innkeeper_hosting_v1_processes, 25);
 
 /**
  * @generated from message innkeeper.hosting.v1.PreviewScheduleResponse
@@ -557,7 +746,7 @@ export type PreviewScheduleResponse = Message<"innkeeper.hosting.v1.PreviewSched
  * Use `create(PreviewScheduleResponseSchema)` to create a new message.
  */
 export const PreviewScheduleResponseSchema: GenMessage<PreviewScheduleResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_processes, 17);
+  messageDesc(file_innkeeper_hosting_v1_processes, 26);
 
 /**
  * ProcessKind is what a process is.
@@ -689,6 +878,13 @@ export enum ProcessState {
    * @generated from enum value: PROCESS_STATE_FAILED = 5;
    */
   FAILED = 5,
+
+  /**
+   * Stopped as asked, until it is started again.
+   *
+   * @generated from enum value: PROCESS_STATE_STOPPED = 6;
+   */
+  STOPPED = 6,
 }
 
 /**
@@ -767,6 +963,51 @@ export const ProcessService: GenService<{
     methodKind: "unary";
     input: typeof RemoveEnvironmentVariableRequestSchema;
     output: typeof RemoveEnvironmentVariableResponseSchema;
+  },
+  /**
+   * StartProcess starts a process that was stopped: it runs again, at the
+   * server's start too.
+   *
+   * @generated from rpc innkeeper.hosting.v1.ProcessService.StartProcess
+   */
+  startProcess: {
+    methodKind: "unary";
+    input: typeof StartProcessRequestSchema;
+    output: typeof StartProcessResponseSchema;
+  },
+  /**
+   * StopProcess stops a process until it is started again; it keeps its
+   * settings, its environment and its port.
+   *
+   * @generated from rpc innkeeper.hosting.v1.ProcessService.StopProcess
+   */
+  stopProcess: {
+    methodKind: "unary";
+    input: typeof StopProcessRequestSchema;
+    output: typeof StopProcessResponseSchema;
+  },
+  /**
+   * RestartProcess restarts a process that runs, or that stopped on its own,
+   * through its server at once. A server that is not connected answers
+   * FailedPrecondition.
+   *
+   * @generated from rpc innkeeper.hosting.v1.ProcessService.RestartProcess
+   */
+  restartProcess: {
+    methodKind: "unary";
+    input: typeof RestartProcessRequestSchema;
+    output: typeof RestartProcessResponseSchema;
+  },
+  /**
+   * ReadProcessLog returns the end of a process's output, which its server's
+   * journal keeps, read when asked (ADR-0022, ADR-0025).
+   *
+   * @generated from rpc innkeeper.hosting.v1.ProcessService.ReadProcessLog
+   */
+  readProcessLog: {
+    methodKind: "unary";
+    input: typeof ReadProcessLogRequestSchema;
+    output: typeof ReadProcessLogResponseSchema;
   },
   /**
    * PreviewSchedule checks a schedule, in cron's five fields, and returns
