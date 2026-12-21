@@ -43,6 +43,7 @@ import {
   runtimeKey,
   runtimeLabel,
 } from "../../lib/processes.ts";
+import { ProcessLogs } from "./ProcessLogs.tsx";
 
 /**
  * A project's web apps, workers and scheduled jobs, and the environment
@@ -136,6 +137,7 @@ function ProcessItem({
   const [editing, setEditing] = useState(false);
   const [showEnv, setShowEnv] = useState(false);
   const [removing, setRemoving] = useState(false);
+  const [showLogs, setShowLogs] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const { label, tone, detail, output } = describeProcessState(p);
@@ -154,6 +156,23 @@ function ProcessItem({
     }
   }
 
+  /** Starts, stops or restarts the process, then refreshes the list. */
+  async function control(action: "start" | "stop" | "restart") {
+    setBusy(true);
+    setError(undefined);
+    const client = createClient(ProcessService, transport);
+    try {
+      if (action === "start") await client.startProcess({ id: p.id });
+      else if (action === "stop") await client.stopProcess({ id: p.id });
+      else await client.restartProcess({ id: p.id });
+      await onChange();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <li className="flex flex-col gap-2 py-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -161,6 +180,38 @@ function ProcessItem({
           <h3 className="font-medium break-all">{p.name}</h3>
           <Badge tone="neutral">{kindLabels[p.kind]}</Badge>
           <Badge tone={tone}>{label}</Badge>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            onClick={() => setShowLogs((v) => !v)}
+            aria-expanded={showLogs}
+            aria-label={`Logs of ${p.name}`}
+          >
+            Logs
+          </Button>
+          {canManage && p.stopped && (
+            <Button
+              busy={busy}
+              onClick={() => void control("start")}
+              aria-label={`Start ${p.name}`}
+            >
+              Start
+            </Button>
+          )}
+          {canManage && !p.stopped && (
+            <Button busy={busy} onClick={() => void control("stop")} aria-label={`Stop ${p.name}`}>
+              Stop
+            </Button>
+          )}
+          {canManage && !p.stopped && p.kind !== ProcessKind.SCHEDULED && (
+            <Button
+              busy={busy}
+              onClick={() => void control("restart")}
+              aria-label={`Restart ${p.name}`}
+            >
+              Restart
+            </Button>
+          )}
         </div>
         {canManage && (
           <div className="flex flex-wrap gap-2">
@@ -188,6 +239,7 @@ function ProcessItem({
         )}
       </div>
       {detail && <p className="text-sm text-fg-muted">{detail}</p>}
+      {showLogs && <ProcessLogs process={p} />}
       {output.length > 0 && (
         <figure className="flex flex-col gap-1" aria-labelledby={outputId}>
           <figcaption id={outputId} className="text-xs text-fg-muted">

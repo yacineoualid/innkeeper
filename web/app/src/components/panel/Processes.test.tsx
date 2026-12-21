@@ -71,6 +71,7 @@ const processes = [
 ];
 
 interface Calls {
+  control: string[];
   create: CreateProcessRequest[];
   update: UpdateProcessRequest[];
   remove: RemoveProcessRequest[];
@@ -80,7 +81,15 @@ interface Calls {
 }
 
 function api() {
-  const calls: Calls = { create: [], update: [], remove: [], set: [], unset: [], preview: [] };
+  const calls: Calls = {
+    control: [],
+    create: [],
+    update: [],
+    remove: [],
+    set: [],
+    unset: [],
+    preview: [],
+  };
   const transport = createRouterTransport(({ service }) => {
     service(ProcessService, {
       listProcesses: () => ({
@@ -105,6 +114,31 @@ function api() {
       removeProcess(req) {
         calls.remove.push(req);
         return {};
+      },
+      startProcess(req) {
+        calls.control.push(`start ${req.id}`);
+        return { process: processes[0] };
+      },
+      stopProcess(req) {
+        calls.control.push(`stop ${req.id}`);
+        return { process: processes[0] };
+      },
+      restartProcess(req) {
+        calls.control.push(`restart ${req.id}`);
+        if (req.id === "p2")
+          throw new ConnectError("a scheduled job runs on its schedule", Code.InvalidArgument);
+        return {};
+      },
+      readProcessLog(req) {
+        calls.control.push(`log ${req.id} ${req.lines}`);
+        return {
+          lines: [
+            { time: when, text: "listening on 127.0.0.1:20000" },
+            { time: when, text: "<script>alert(1)</script>" },
+          ],
+          truncated: true,
+          readAt: when,
+        };
       },
       setEnvironmentVariable(req) {
         calls.set.push(req);
@@ -341,5 +375,55 @@ describe("ProcessesCard", () => {
     });
     fireEvent.click(within(project).getByRole("button", { name: "Set variable" }));
     expect(await within(project).findByText(/may have 100 variables/)).toBeInTheDocument();
+  });
+
+  it("shows a process's logs, to readers too, and fetches them again", async () => {
+    const calls = await show(false);
+    const api = screen.getAllByRole("listitem")[0] as HTMLElement;
+    fireEvent.click(within(api).getByRole("button", { name: "Logs of api" }));
+    const output = await within(api).findByRole("region", { name: "Output of api" });
+    expect(output).toHaveTextContent("listening on 127.0.0.1:20000");
+    // Text, not markup.
+    expect(output).toHaveTextContent("<script>alert(1)</script>");
+    expect(within(api).getByText(/^The latest 2 lines, read/)).toBeInTheDocument();
+    fireEvent.click(within(api).getByRole("button", { name: "Fetch again" }));
+    await waitFor(() => expect(calls.control.filter((c) => c === "log p1 200")).toHaveLength(2));
+    // Readers get no controls.
+    expect(within(api).queryByRole("button", { name: "Stop api" })).toBeNull();
+    await expectAccessible();
+  });
+
+  it("stops, starts and restarts a process", async () => {
+    const calls = await show();
+    const items = screen.getAllByRole("listitem");
+    const api = items[0] as HTMLElement;
+    fireEvent.click(within(api).getByRole("button", { name: "Restart api" }));
+    await waitFor(() => expect(calls.control).toContain("restart p1"));
+    fireEvent.click(within(api).getByRole("button", { name: "Stop api" }));
+    await waitFor(() => expect(calls.control).toContain("stop p1"));
+    // A scheduled job runs on its schedule: it has no restart.
+    const job = items[1] as HTMLElement;
+    expect(within(job).queryByRole("button", { name: "Restart scheduler" })).toBeNull();
+    expect(within(job).getByRole("button", { name: "Stop scheduler" })).toBeInTheDocument();
+  });
+
+  it("offers Start for a stopped process", async () => {
+    const a = api();
+    const first = processes[0] as (typeof processes)[number];
+    first.stopped = true;
+    first.state = ProcessState.STOPPED;
+    try {
+      renderWithApi(<ProcessesCard projectId="a1" canManage />, a.transport);
+      const list = await screen.findByRole("list", { name: "Processes" });
+      const item = within(list).getAllByRole("listitem")[0] as HTMLElement;
+      expect(within(item).getByText("Stopped")).toBeInTheDocument();
+      expect(within(item).getByText("It is stopped until you start it.")).toBeInTheDocument();
+      expect(within(item).queryByRole("button", { name: "Restart api" })).toBeNull();
+      fireEvent.click(within(item).getByRole("button", { name: "Start api" }));
+      await waitFor(() => expect(a.calls.control).toContain("start p1"));
+    } finally {
+      first.stopped = false;
+      first.state = ProcessState.DEGRADED;
+    }
   });
 });
