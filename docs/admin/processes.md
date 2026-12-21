@@ -44,11 +44,13 @@ Each web app and worker runs as a service of the server's, started again when th
 | **Degraded**, `PortTaken` | Another project's program was listening on the web app's port; the server ended it (see below). |
 | **Failed**, `AccountNotReady` | The project's user is not on the server yet; it starts once it is. |
 | **Failed**, `RuntimeNotInstalled` | Its runtime could not be installed; the reason is shown, and the server tries again after 10 minutes. |
+| **Stopped** | You stopped it: it does not run, nor start with the server, until you start it again. |
 
 - A web app's **health check** runs every 30 seconds from the server itself: its health-check path must answer with a status below 400 (redirects count), or, without one, its port must take connections. An app that listens on another port than `$PORT`, or on another address than `127.0.0.1`, fails it.
 - A change to a process's settings, or to an environment it gets, **restarts** it with the change.
 - To **stop**, a process gets `SIGTERM`, which reaches its own program, and 30 seconds to finish, then it is killed. A program that ends on `SIGTERM` without handling it stops cleanly too.
-- Its **output**, standard output and errors, goes to the server's journal. The panel shows its last lines when it stops; the whole log comes to the panel in a later version.
+- Its **output**, standard output and errors, goes to the server's journal. **Logs** shows its latest 200 lines, with the times and the server's notes on its starts and stops, read from the server when you open it; **Fetch again** reads them anew. The panel also shows its last lines when it stops. The journal keeps them as long as its size on the server allows.
+- **Stop** stops a process until you **Start** it again; it keeps its settings, its environment and its port, and a site that uses it answers 502 meanwhile. **Restart** restarts it at once, such as after you changed its code; a process that systemd stopped trying to start starts again too. A scheduled job runs on its schedule, so it has no Restart.
 
 ## Serving a web app
 
@@ -108,4 +110,4 @@ Apps that read a `.env` file of their own, such as Laravel, can keep doing so: e
 
 ## Audit
 
-Creating, changing and removing processes is recorded in the audit log (`hosting.process_created`, `hosting.process_updated`, `hosting.process_removed`), as is setting and removing variables (`hosting.environment_variable_set`, `hosting.environment_variable_removed`), with the variable's name and whether it is a secret, never its value.
+Creating, changing, removing, starting, stopping and restarting processes is recorded in the audit log (`hosting.process_created`, `hosting.process_updated`, `hosting.process_removed`, `hosting.process_started`, `hosting.process_stopped`, `hosting.process_restarted`), as is setting and removing variables (`hosting.environment_variable_set`, `hosting.environment_variable_removed`), with the variable's name and whether it is a secret, never its value.
