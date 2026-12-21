@@ -1,0 +1,179 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package agent
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"os/exec"
+	"strconv"
+	"strings"
+	"time"
+
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
+	"github.com/yacineoualid/innkeeper/internal/hosting/account"
+	"github.com/yacineoualid/innkeeper/internal/hosting/process"
+)
+
+const (
+	// maxLogLines is the most lines a log read returns.
+	maxLogLines = 1000
+	// maxLogLine is the longest line it returns, in bytes, so that 1000
+	// lines fit in one answer (maxAnswerSize).
+	maxLogLine = 900
+)
+
+// logEntry is a line of a unit's output, from the journal.
+type logEntry struct {
+	time time.Time
+	text string
+}
+
+// answer reads a process's output and restarts a process, for the control
+// plane (ADR-0022, ADR-0025, decision 7). Both are for a process of the
+// node's desired state only.
+func (p *processes) answer(ctx context.Context, req *agentv1.AgentRequest) (*agentv1.AgentResponse, bool) {
+	switch {
+	case req.GetReadProcessLog() != nil:
+		return p.readLog(ctx, req.GetReadProcessLog()), true
+	case req.GetRestartProcess() != nil:
+		return p.restart(ctx, req.GetRestartProcess()), true
+	}
+	return nil, false
+}
+
+func refusal(code agentv1.AgentError_Code, msg string) *agentv1.AgentResponse {
+	return &agentv1.AgentResponse{Result: &agentv1.AgentResponse_Error{Error: &agentv1.AgentError{Code: code, Message: msg}}}
+}
+
+// find returns a process of the node's desired state, by its account and
+// name, with its object's ID; or a refusal.
+func (p *processes) find(acct, name string) (*agentv1.ProcessSpec, string, *agentv1.AgentResponse) {
+	if account.CheckName(acct) != nil || process.CheckName(name) != nil {
+		return nil, "", refusal(agentv1.AgentError_CODE_INVALID, "the account or process name is not valid")
+	}
+	for id, spec := range p.live() {
+		if spec.GetAccount() == acct && spec.GetName() == name {
+			return spec, id, nil
+		}
+	}
+	return nil, "", refusal(agentv1.AgentError_CODE_NOT_FOUND, fmt.Sprintf("this server has no process %s of %s", name, acct))
+}
+
+func (p *processes) readLog(ctx context.Context, r *agentv1.ReadProcessLogRequest) *agentv1.AgentResponse {
+	n := int(r.GetLines())
+	if n < 1 || n > maxLogLines {
+		return refusal(agentv1.AgentError_CODE_INVALID, "ask for 1 to 1000 lines")
+	}
+	spec, _, bad := p.find(r.GetAccount(), r.GetName())
+	if bad != nil {
+		return bad
+	}
+	// One more than asked tells whether older lines exist.
+	entries, err := p.units.Log(ctx, processUnit(spec), n+1)
+	if err != nil {
+		return refusal(agentv1.AgentError_CODE_FAILED, "cannot read the process's output: "+err.Error())
+	}
+	out := &agentv1.ReadProcessLogResponse{}
+	if len(entries) > n {
+		out.Truncated, entries = true, entries[len(entries)-n:]
+	}
+	for _, e := range entries {
+		out.Lines = append(out.Lines, &agentv1.ProcessLogLine{Time: timestamppb.New(e.time), Text: e.text})
+	}
+	return &agentv1.AgentResponse{Result: &agentv1.AgentResponse_ReadProcessLog{ReadProcessLog: out}}
+}
+
+func (p *processes) restart(ctx context.Context, r *agentv1.RestartProcessRequest) *agentv1.AgentResponse {
+	spec, id, bad := p.find(r.GetAccount(), r.GetName())
+	switch {
+	case bad != nil:
+		return bad
+	case spec.GetStopped():
+		return refusal(agentv1.AgentError_CODE_INVALID, spec.GetName()+" is stopped: start it instead")
+	case spec.GetKind() == process.KindScheduled:
+		return refusal(agentv1.AgentError_CODE_INVALID, "a scheduled job runs on its schedule")
+	case !p.isRoot() || !p.units.Running():
+		return refusal(agentv1.AgentError_CODE_FAILED, "processes run as systemd services, and the agent cannot manage them here")
+	}
+	unit := processUnit(spec)
+	_ = p.units.Systemctl(ctx, "reset-failed", unit) // one that failed may start again
+	if err := p.units.Systemctl(ctx, "restart", unit); err != nil {
+		return refusal(agentv1.AgentError_CODE_FAILED, "the restart failed: "+strings.ReplaceAll(err.Error(), "\n", " "))
+	}
+	p.markStarted(id)
+	p.forgetHealth(id)
+	if p.requeue != nil {
+		p.requeue(process.Kind, id)
+	}
+	return &agentv1.AgentResponse{Result: &agentv1.AgentResponse_RestartProcess{RestartProcess: &agentv1.RestartProcessResponse{}}}
+}
+
+// Log reads a unit's last n lines of output from the journal, oldest first,
+// with systemd's own lines about the unit, as journalctl -u shows them. It
+// reads journalctl's JSON line by line, so that a long log is never held
+// whole.
+func (systemctlUnits) Log(ctx context.Context, unit string, n int) ([]logEntry, error) {
+	cmd := exec.CommandContext(ctx, "journalctl", "--unit="+unit, "--lines="+strconv.Itoa(n), //nolint:gosec // the agent's own unit name and a number
+		"--output=json", "--output-fields=MESSAGE", "--no-pager", "--quiet")
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		return nil, err
+	}
+	var errs strings.Builder
+	cmd.Stderr = &errs
+	if err := cmd.Start(); err != nil {
+		return nil, err
+	}
+	entries, perr := parseJournal(stdout, n)
+	_, _ = io.Copy(io.Discard, stdout)
+	if err := cmd.Wait(); err != nil {
+		if msg := strings.TrimSpace(errs.String()); msg != "" {
+			return nil, fmt.Errorf("journalctl: %s", msg)
+		}
+		return nil, fmt.Errorf("journalctl: %w", err)
+	}
+	return entries, perr
+}
+
+// parseJournal reads journalctl's JSON output: an object per line, whose
+// MESSAGE is a string, an array of bytes for text that is not UTF-8, or
+// null, and whose __REALTIME_TIMESTAMP is microseconds since the epoch. It
+// keeps at most n entries, each cut to maxLogLine bytes.
+func parseJournal(r io.Reader, n int) ([]logEntry, error) {
+	sc := bufio.NewScanner(r)
+	sc.Buffer(make([]byte, 64<<10), 4<<20)
+	var out []logEntry
+	for sc.Scan() && len(out) < n {
+		var rec struct {
+			Message  json.RawMessage `json:"MESSAGE"`
+			Realtime string          `json:"__REALTIME_TIMESTAMP"`
+		}
+		if json.Unmarshal(sc.Bytes(), &rec) != nil {
+			continue
+		}
+		var e logEntry
+		if us, err := strconv.ParseInt(rec.Realtime, 10, 64); err == nil {
+			e.time = time.UnixMicro(us).UTC()
+		}
+		var text string
+		var raw []byte
+		switch {
+		case json.Unmarshal(rec.Message, &text) == nil:
+		case json.Unmarshal(rec.Message, &raw) == nil:
+			text = string(raw)
+		}
+		text = strings.ToValidUTF8(strings.TrimRight(text, "\r\n"), "\uFFFD")
+		if len(text) > maxLogLine {
+			text = strings.ToValidUTF8(text[:maxLogLine], "") + "…"
+		}
+		e.text = text
+		out = append(out, e)
+	}
+	return out, sc.Err()
+}

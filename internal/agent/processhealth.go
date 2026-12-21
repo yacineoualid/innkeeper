@@ -64,7 +64,7 @@ func (p *processes) background(ctx context.Context) {
 func (p *processes) updateRuntimes(ctx context.Context) {
 	byLine := map[string][]*agentv1.ProcessSpec{}
 	for _, spec := range p.live() {
-		if line, ok := strings.CutPrefix(spec.GetRuntime(), "node-"); ok && spec.GetKind() != process.KindScheduled {
+		if line, ok := strings.CutPrefix(spec.GetRuntime(), "node-"); ok && spec.GetKind() != process.KindScheduled && !spec.GetStopped() {
 			byLine[line] = append(byLine[line], spec)
 		}
 	}
@@ -106,7 +106,7 @@ func (p *processes) updateRuntimes(ctx context.Context) {
 func (p *processes) checkAll(ctx context.Context) {
 	web := false
 	for id, spec := range p.live() {
-		if spec.GetKind() == process.KindScheduled {
+		if spec.GetKind() == process.KindScheduled || spec.GetStopped() {
 			continue
 		}
 		st, err := p.units.State(ctx, processUnit(spec))

@@ -19,6 +19,7 @@ import (
 	"syscall"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	"github.com/yacineoualid/innkeeper/internal/cage"
@@ -31,6 +32,7 @@ type fakeUnits struct {
 	calls   []string
 	states  map[string]unitState
 	journal []string
+	log     []logEntry
 	// fail makes a systemctl verb fail.
 	fail map[string]error
 }
@@ -61,6 +63,15 @@ func (f *fakeUnits) State(_ context.Context, unit string) (unitState, error) {
 }
 
 func (f *fakeUnits) Journal(context.Context, string, int) []string { return f.journal }
+
+func (f *fakeUnits) Log(_ context.Context, unit string, n int) ([]logEntry, error) {
+	f.calls = append(f.calls, "log "+unit+" "+strconv.Itoa(n))
+	out := f.log
+	if len(out) > n {
+		out = out[len(out)-n:]
+	}
+	return out, nil
+}
 
 func (f *fakeUnits) take() []string {
 	c := f.calls
@@ -680,5 +691,157 @@ func TestProcessesRuntimes(t *testing.T) {
 	pt.p.updateRuntimes(bg)
 	if len(pt.runtimes.updated) != 2 || len(pt.units.take()) != 0 {
 		t.Errorf("a day later: updated %q", pt.runtimes.updated)
+	}
+}
+
+// TestStoppedProcess: a process stopped as asked is stopped, does not start
+// with the server, and is left alone; started again, it runs.
+func TestStoppedProcess(t *testing.T) {
+	pt := newProcessTest(t)
+	api := processObject("api", process.KindWeb, 21000, false)
+	pt.objects = []*agentv1.DesiredObject{api}
+	unit := "innkeeper-proc-shop-api.service"
+	link := filepath.Join(pt.p.root, wantsDir, unit)
+	pt.p.Apply(bg, api)
+	pt.units.take()
+
+	stopped := processObject("api", process.KindWeb, 21000, false)
+	stopped.GetProcess().Stopped = true
+	pt.objects[0] = stopped
+	if r := pt.p.Apply(bg, stopped); r.State != agentv1.ObjectState_OBJECT_STATE_READY {
+		t.Fatalf("Apply = %+v", r)
+	}
+	if calls := pt.units.take(); !slices.Equal(calls, []string{"daemon-reload", "stop " + unit, "reset-failed " + unit}) {
+		t.Errorf("calls %q", calls)
+	}
+	if _, err := os.Lstat(link); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("still starts at boot: %v", err)
+	}
+	// Left alone: no restart, no health check, no Node.js update.
+	pt.p.Apply(bg, stopped)
+	pt.probes[21000] = errors.New("down")
+	for range healthFailures {
+		pt.p.checkAll(bg)
+	}
+	stopped.GetProcess().Runtime = "node-22"
+	pt.runtimes.moves["22"] = true
+	pt.p.updateRuntimes(bg)
+	if calls := pt.units.take(); slices.ContainsFunc(calls, func(c string) bool { return strings.HasPrefix(c, "start") || strings.HasPrefix(c, "restart") }) {
+		t.Errorf("a stopped process was started: %q", calls)
+	}
+
+	// Started again.
+	pt.objects[0] = api
+	if r := pt.p.Apply(bg, api); r.State != agentv1.ObjectState_OBJECT_STATE_READY {
+		t.Fatalf("Apply = %+v", r)
+	}
+	if calls := pt.units.take(); !slices.Equal(calls, []string{"daemon-reload", "reset-failed " + unit, "start " + unit}) {
+		t.Errorf("calls %q", calls)
+	}
+	if target, err := os.Readlink(link); err != nil || target != filepath.Join(unitDir, unit) {
+		t.Errorf("not linked again: %q %v", target, err)
+	}
+}
+
+func TestProcessRequests(t *testing.T) {
+	pt := newProcessTest(t)
+	api := processObject("api", process.KindWeb, 21000, false)
+	job := processObject("nightly", process.KindScheduled, 0, false)
+	pt.objects = []*agentv1.DesiredObject{api, job}
+	pt.p.Apply(bg, api)
+	pt.units.take()
+	t0 := time.Date(2026, 12, 21, 9, 0, 0, 0, time.UTC)
+	for i := range 5 {
+		pt.units.log = append(pt.units.log, logEntry{time: t0.Add(time.Duration(i) * time.Second), text: "line " + strconv.Itoa(i)})
+	}
+	ask := func(body any) *agentv1.AgentResponse {
+		t.Helper()
+		req := &agentv1.AgentRequest{}
+		switch b := body.(type) {
+		case *agentv1.ReadProcessLogRequest:
+			req.Body = &agentv1.AgentRequest_ReadProcessLog{ReadProcessLog: b}
+		case *agentv1.RestartProcessRequest:
+			req.Body = &agentv1.AgentRequest_RestartProcess{RestartProcess: b}
+		}
+		resp, ok := pt.p.answer(bg, req)
+		if !ok {
+			t.Fatal("not answered")
+		}
+		return resp
+	}
+
+	// The end of the output; one line more is asked, to tell whether older
+	// ones exist.
+	got := ask(&agentv1.ReadProcessLogRequest{Account: "shop", Name: "api", Lines: 3}).GetReadProcessLog()
+	if len(got.GetLines()) != 3 || got.GetLines()[0].GetText() != "line 2" || !got.GetTruncated() ||
+		!got.GetLines()[2].GetTime().AsTime().Equal(t0.Add(4*time.Second)) {
+		t.Errorf("log %v", got)
+	}
+	if calls := pt.units.take(); !slices.Equal(calls, []string{"log innkeeper-proc-shop-api.service 4"}) {
+		t.Errorf("calls %q", calls)
+	}
+	if got := ask(&agentv1.ReadProcessLogRequest{Account: "shop", Name: "api", Lines: 10}).GetReadProcessLog(); len(got.GetLines()) != 5 || got.GetTruncated() {
+		t.Errorf("whole log %v", got)
+	}
+	for name, tc := range map[string]struct {
+		req  any
+		code agentv1.AgentError_Code
+	}{
+		"no lines":          {&agentv1.ReadProcessLogRequest{Account: "shop", Name: "api"}, agentv1.AgentError_CODE_INVALID},
+		"too many lines":    {&agentv1.ReadProcessLogRequest{Account: "shop", Name: "api", Lines: 1001}, agentv1.AgentError_CODE_INVALID},
+		"a bad name":        {&agentv1.ReadProcessLogRequest{Account: "shop", Name: "../x", Lines: 1}, agentv1.AgentError_CODE_INVALID},
+		"another account's": {&agentv1.ReadProcessLogRequest{Account: "other", Name: "api", Lines: 1}, agentv1.AgentError_CODE_NOT_FOUND},
+		"no such process":   {&agentv1.RestartProcessRequest{Account: "shop", Name: "web"}, agentv1.AgentError_CODE_NOT_FOUND},
+		"a scheduled job":   {&agentv1.RestartProcessRequest{Account: "shop", Name: "nightly"}, agentv1.AgentError_CODE_INVALID},
+	} {
+		if e := ask(tc.req).GetError(); e.GetCode() != tc.code {
+			t.Errorf("%s: %v, want %v", name, e, tc.code)
+		}
+	}
+
+	// A restart, which the status then shows.
+	pt.asked = nil
+	pt.units.take()
+	if resp := ask(&agentv1.RestartProcessRequest{Account: "shop", Name: "api"}); resp.GetRestartProcess() == nil {
+		t.Fatalf("restart: %v", resp)
+	}
+	if calls := pt.units.take(); !slices.Equal(calls, []string{"reset-failed innkeeper-proc-shop-api.service", "restart innkeeper-proc-shop-api.service"}) {
+		t.Errorf("calls %q", calls)
+	}
+	if !slices.Equal(pt.asked, []string{"process/p-api"}) {
+		t.Errorf("asked %q", pt.asked)
+	}
+	// Not a stopped one.
+	api.GetProcess().Stopped = true
+	if e := ask(&agentv1.RestartProcessRequest{Account: "shop", Name: "api"}).GetError(); e.GetCode() != agentv1.AgentError_CODE_INVALID {
+		t.Errorf("stopped: %v", e)
+	}
+	// Other requests are not the processes'.
+	if _, ok := pt.p.answer(bg, &agentv1.AgentRequest{Body: &agentv1.AgentRequest_ReadSiteLog{}}); ok {
+		t.Error("answered a site's request")
+	}
+}
+
+func TestParseJournal(t *testing.T) {
+	long := strings.Repeat("é", maxLogLine)
+	in := `{"__REALTIME_TIMESTAMP":"1797843600000000","MESSAGE":"Started innkeeper-proc-shop-api.service"}
+{"__REALTIME_TIMESTAMP":"1797843601000000","MESSAGE":[104,105,255,10]}
+{"__REALTIME_TIMESTAMP":"1797843602000000","MESSAGE":null}
+not JSON
+{"__REALTIME_TIMESTAMP":"1797843603000000","MESSAGE":"` + long + `"}
+{"__REALTIME_TIMESTAMP":"1797843604000000","MESSAGE":"one too many"}
+`
+	got, err := parseJournal(strings.NewReader(in), 4)
+	if err != nil || len(got) != 4 {
+		t.Fatalf("parseJournal = %v, %v", got, err)
+	}
+	if got[0].text != "Started innkeeper-proc-shop-api.service" || !got[0].time.Equal(time.UnixMicro(1797843600000000).UTC()) {
+		t.Errorf("first %+v", got[0])
+	}
+	if got[1].text != "hi\uFFFD" || got[2].text != "" {
+		t.Errorf("bytes %q, null %q", got[1].text, got[2].text)
+	}
+	if !strings.HasSuffix(got[3].text, "…") || len(got[3].text) > maxLogLine+len("…") || !utf8.ValidString(got[3].text) {
+		t.Errorf("long line of %d bytes", len(got[3].text))
 	}
 }

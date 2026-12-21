@@ -245,7 +245,17 @@ func (p *processes) Apply(ctx context.Context, obj *agentv1.DesiredObject) Resul
 		return failed("SystemError", err.Error())
 	}
 	unit := processUnit(spec)
-	unitChanged, err := p.writeUnit(unit, processUnitFile(spec, p.selinux()))
+	unitChanged, err := writeIfChanged(p.path(filepath.Join(unitDir, unit)), []byte(processUnitFile(spec, p.selinux())))
+	if err != nil {
+		return failed("SystemError", err.Error())
+	}
+	// A stopped process does not start with the server either.
+	var linkChanged bool
+	if spec.GetStopped() {
+		linkChanged, err = removeDropIn(p.path(filepath.Join(wantsDir, unit)))
+	} else {
+		linkChanged, err = p.link(unit)
+	}
 	if err != nil {
 		return failed("SystemError", err.Error())
 	}
@@ -253,7 +263,7 @@ func (p *processes) Apply(ctx context.Context, obj *agentv1.DesiredObject) Resul
 	if err != nil {
 		return failed("PortGuard", err.Error())
 	}
-	if unitChanged || guard.unitChanged {
+	if unitChanged || linkChanged || guard.unitChanged {
 		if err := p.units.Systemctl(ctx, "daemon-reload"); err != nil {
 			return failed("SystemdReload", err.Error())
 		}
@@ -267,6 +277,17 @@ func (p *processes) Apply(ctx context.Context, obj *agentv1.DesiredObject) Resul
 		return failed("SystemError", err.Error())
 	}
 	id := obj.GetId()
+	if spec.GetStopped() {
+		// Stopped as asked: its settings stay up to date, ready to start.
+		p.forgetHealth(id)
+		if st.Active != "inactive" {
+			if err := p.units.Systemctl(ctx, "stop", unit); err != nil {
+				return failed("SystemdStop", err.Error())
+			}
+		}
+		_ = p.units.Systemctl(ctx, "reset-failed", unit) // a process that failed is stopped now
+		return ready()
+	}
 	var start []string
 	switch {
 	case serviceChanged || unitChanged:
@@ -683,6 +704,9 @@ type unitManager interface {
 	State(ctx context.Context, unit string) (unitState, error)
 	// Journal returns a unit's last lines of output, or none.
 	Journal(ctx context.Context, unit string, lines int) []string
+	// Log returns a unit's last lines of output with their times, oldest
+	// first.
+	Log(ctx context.Context, unit string, lines int) ([]logEntry, error)
 }
 
 // systemctlUnits is the real unitManager.
