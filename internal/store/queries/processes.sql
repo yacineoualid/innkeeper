@@ -90,3 +90,9 @@ RETURNING *;
 -- name: DeleteEnvironmentVariable :execrows
 DELETE FROM environment_variables
 WHERE account_id = @account_id AND process_id IS NOT DISTINCT FROM sqlc.narg(process_id)::uuid AND name = @name;
+
+-- name: SetProcessStopped :one
+-- Stops a process until it is started again, or starts it.
+UPDATE processes SET stopped = @stopped, generation = generation + 1, updated_at = @now
+WHERE id = @id AND removed_at IS NULL
+RETURNING *;

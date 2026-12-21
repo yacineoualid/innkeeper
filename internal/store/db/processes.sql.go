@@ -98,7 +98,7 @@ func (q *Queries) DeleteEnvironmentVariable(ctx context.Context, arg DeleteEnvir
 }
 
 const getProcess = `-- name: GetProcess :one
-SELECT p.id, p.account_id, p.node_id, p.name, p.kind, p.command, p.folder, p.runtime_kind, p.runtime_version, p.memory_max_bytes, p.port, p.health_path, p.schedule, p.time_zone, p.time_limit_seconds, p.build_command, p.generation, p.created_by, p.created_at, p.updated_at, p.removed_at, p.deleted_at, a.name AS account_name, a.uid AS account_uid
+SELECT p.id, p.account_id, p.node_id, p.name, p.kind, p.command, p.folder, p.runtime_kind, p.runtime_version, p.memory_max_bytes, p.port, p.health_path, p.schedule, p.time_zone, p.time_limit_seconds, p.build_command, p.generation, p.created_by, p.created_at, p.updated_at, p.removed_at, p.deleted_at, p.stopped, a.name AS account_name, a.uid AS account_uid
 FROM processes p
 JOIN hosting_accounts a ON a.id = p.account_id
 WHERE p.id = $1
@@ -127,6 +127,7 @@ type GetProcessRow struct {
 	UpdatedAt        time.Time
 	RemovedAt        *time.Time
 	DeletedAt        *time.Time
+	Stopped          bool
 	AccountName      string
 	AccountUid       int32
 }
@@ -158,6 +159,7 @@ func (q *Queries) GetProcess(ctx context.Context, id uuid.UUID) (GetProcessRow, 
 		&i.UpdatedAt,
 		&i.RemovedAt,
 		&i.DeletedAt,
+		&i.Stopped,
 		&i.AccountName,
 		&i.AccountUid,
 	)
@@ -172,7 +174,7 @@ INSERT INTO processes (account_id, node_id, name, kind, command, folder, runtime
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
     $9, $10, $11, $12, $13, $14,
     $15, $16, $17, $17)
-RETURNING id, account_id, node_id, name, kind, command, folder, runtime_kind, runtime_version, memory_max_bytes, port, health_path, schedule, time_zone, time_limit_seconds, build_command, generation, created_by, created_at, updated_at, removed_at, deleted_at
+RETURNING id, account_id, node_id, name, kind, command, folder, runtime_kind, runtime_version, memory_max_bytes, port, health_path, schedule, time_zone, time_limit_seconds, build_command, generation, created_by, created_at, updated_at, removed_at, deleted_at, stopped
 `
 
 type InsertProcessParams struct {
@@ -241,6 +243,7 @@ func (q *Queries) InsertProcess(ctx context.Context, arg InsertProcessParams) (P
 		&i.UpdatedAt,
 		&i.RemovedAt,
 		&i.DeletedAt,
+		&i.Stopped,
 	)
 	return i, err
 }
@@ -280,7 +283,7 @@ func (q *Queries) ListEnvironment(ctx context.Context, accountID uuid.UUID) ([]E
 }
 
 const listProcesses = `-- name: ListProcesses :many
-SELECT p.id, p.account_id, p.node_id, p.name, p.kind, p.command, p.folder, p.runtime_kind, p.runtime_version, p.memory_max_bytes, p.port, p.health_path, p.schedule, p.time_zone, p.time_limit_seconds, p.build_command, p.generation, p.created_by, p.created_at, p.updated_at, p.removed_at, p.deleted_at,
+SELECT p.id, p.account_id, p.node_id, p.name, p.kind, p.command, p.folder, p.runtime_kind, p.runtime_version, p.memory_max_bytes, p.port, p.health_path, p.schedule, p.time_zone, p.time_limit_seconds, p.build_command, p.generation, p.created_by, p.created_at, p.updated_at, p.removed_at, p.deleted_at, p.stopped,
     (o.object_id IS NOT NULL)::boolean AS placed,
     COALESCE(o.observed_generation, 0)::bigint AS observed_generation,
     COALESCE(o.state, '')::text AS state,
@@ -315,6 +318,7 @@ type ListProcessesRow struct {
 	UpdatedAt          time.Time
 	RemovedAt          *time.Time
 	DeletedAt          *time.Time
+	Stopped            bool
 	Placed             bool
 	ObservedGeneration int64
 	State              string
@@ -356,6 +360,7 @@ func (q *Queries) ListProcesses(ctx context.Context, accountID uuid.UUID) ([]Lis
 			&i.UpdatedAt,
 			&i.RemovedAt,
 			&i.DeletedAt,
+			&i.Stopped,
 			&i.Placed,
 			&i.ObservedGeneration,
 			&i.State,
@@ -425,7 +430,7 @@ func (q *Queries) RemoveAccountProcesses(ctx context.Context, arg RemoveAccountP
 const removeProcess = `-- name: RemoveProcess :one
 UPDATE processes SET removed_at = $1::timestamptz, updated_at = $1, generation = generation + 1
 WHERE id = $2 AND removed_at IS NULL
-RETURNING id, account_id, node_id, name, kind, command, folder, runtime_kind, runtime_version, memory_max_bytes, port, health_path, schedule, time_zone, time_limit_seconds, build_command, generation, created_by, created_at, updated_at, removed_at, deleted_at
+RETURNING id, account_id, node_id, name, kind, command, folder, runtime_kind, runtime_version, memory_max_bytes, port, health_path, schedule, time_zone, time_limit_seconds, build_command, generation, created_by, created_at, updated_at, removed_at, deleted_at, stopped
 `
 
 type RemoveProcessParams struct {
@@ -459,6 +464,7 @@ func (q *Queries) RemoveProcess(ctx context.Context, arg RemoveProcessParams) (P
 		&i.UpdatedAt,
 		&i.RemovedAt,
 		&i.DeletedAt,
+		&i.Stopped,
 	)
 	return i, err
 }
@@ -505,13 +511,57 @@ func (q *Queries) SetEnvironmentVariable(ctx context.Context, arg SetEnvironment
 	return i, err
 }
 
+const setProcessStopped = `-- name: SetProcessStopped :one
+UPDATE processes SET stopped = $1, generation = generation + 1, updated_at = $2
+WHERE id = $3 AND removed_at IS NULL
+RETURNING id, account_id, node_id, name, kind, command, folder, runtime_kind, runtime_version, memory_max_bytes, port, health_path, schedule, time_zone, time_limit_seconds, build_command, generation, created_by, created_at, updated_at, removed_at, deleted_at, stopped
+`
+
+type SetProcessStoppedParams struct {
+	Stopped bool
+	Now     time.Time
+	ID      uuid.UUID
+}
+
+// Stops a process until it is started again, or starts it.
+func (q *Queries) SetProcessStopped(ctx context.Context, arg SetProcessStoppedParams) (Process, error) {
+	row := q.db.QueryRow(ctx, setProcessStopped, arg.Stopped, arg.Now, arg.ID)
+	var i Process
+	err := row.Scan(
+		&i.ID,
+		&i.AccountID,
+		&i.NodeID,
+		&i.Name,
+		&i.Kind,
+		&i.Command,
+		&i.Folder,
+		&i.RuntimeKind,
+		&i.RuntimeVersion,
+		&i.MemoryMaxBytes,
+		&i.Port,
+		&i.HealthPath,
+		&i.Schedule,
+		&i.TimeZone,
+		&i.TimeLimitSeconds,
+		&i.BuildCommand,
+		&i.Generation,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.RemovedAt,
+		&i.DeletedAt,
+		&i.Stopped,
+	)
+	return i, err
+}
+
 const updateProcess = `-- name: UpdateProcess :one
 UPDATE processes SET command = $1, folder = $2, runtime_kind = $3,
     runtime_version = $4, memory_max_bytes = $5, health_path = $6,
     schedule = $7, time_zone = $8, time_limit_seconds = $9,
     build_command = $10, generation = generation + 1, updated_at = $11
 WHERE id = $12 AND removed_at IS NULL
-RETURNING id, account_id, node_id, name, kind, command, folder, runtime_kind, runtime_version, memory_max_bytes, port, health_path, schedule, time_zone, time_limit_seconds, build_command, generation, created_by, created_at, updated_at, removed_at, deleted_at
+RETURNING id, account_id, node_id, name, kind, command, folder, runtime_kind, runtime_version, memory_max_bytes, port, health_path, schedule, time_zone, time_limit_seconds, build_command, generation, created_by, created_at, updated_at, removed_at, deleted_at, stopped
 `
 
 type UpdateProcessParams struct {
@@ -568,6 +618,7 @@ func (q *Queries) UpdateProcess(ctx context.Context, arg UpdateProcessParams) (P
 		&i.UpdatedAt,
 		&i.RemovedAt,
 		&i.DeletedAt,
+		&i.Stopped,
 	)
 	return i, err
 }

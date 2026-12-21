@@ -209,6 +209,7 @@ type Process struct {
 	UpdatedAt        time.Time
 	RemovedAt        *time.Time
 	DeletedAt        *time.Time
+	Stopped          bool
 }
 
 type RecoveryToken struct {
