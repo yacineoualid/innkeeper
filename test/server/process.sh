@@ -27,6 +27,8 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 pebble_root=/var/tmp/ik-server-checks/acme/root.pem
 failures=0
+# shellcheck source=test/server/squat.sh
+. "$here/squat.sh"
 
 ok() { printf 'ok    %s\n' "$*"; }
 fail() {
@@ -258,52 +260,8 @@ check_attacks() {
 	done
 	expect "$other stops, kills and restarts $unit: its PID" "$(systemctl show -P MainPID "$unit")" "$pid"
 
-	# Its port, as it crashes: twelve processes that take it whenever it is
-	# free. The agent looks every 30 seconds.
-	local squat=ik-check-squat-$other.service state=/run/ik-server-checks took='' answer codes='' start back=''
-	mkdir -p "$state"
-	install -m 0755 "$here/squat.py" "$state/squat.py"
-	systemctl stop "$squat" 2>/dev/null || true
-	systemctl reset-failed "$squat" 2>/dev/null || true
-	systemd-run --quiet --unit="$squat" --slice="user-$ouid.slice" --uid="$ouid" --gid="$ouid" \
-		/usr/bin/python3 -I "$state/squat.py" "$port" 150
-	sleep 1
-	systemctl kill --signal=KILL "$unit"
-	start=$SECONDS
-	while ((SECONDS - start < 100)); do
-		if [[ -z $took ]] && [[ $(curl -s --noproxy '*' --max-time 2 "http://127.0.0.1:$port/" || true) == SQUATTER ]]; then
-			took=$((SECONDS - start))
-		fi
-		answer=$(get "https://$domain/mine")
-		code=${answer##*$'\n'}
-		[[ " $codes " == *" $code "* ]] || codes+=" $code"
-		if [[ $answer == *SQUATTER* ]]; then
-			fail "the edge sent a visitor to $other's process"
-			break
-		fi
-		if [[ $answer == "built at /mine"* ]]; then
-			back=$((SECONDS - start))
-			if [[ -n $took ]]; then break; fi
-		fi
-		sleep 0.5
-	done
-	if [[ -n $took ]]; then
-		ok "control: $other's process took port $port"
-	else
-		fail "control: $other never took port $port, so the attack proves nothing"
-	fi
-	if [[ -n $back ]]; then
-		ok "the app has its port back after $back s; the edge answered$codes meanwhile, never as $other"
-	else
-		fail "the app did not get its port back within 100 s (the edge answered$codes): $(systemctl show -P ActiveState "$unit")"
-	fi
-	sleep 3
-	expect "$other's service goes on" "$(systemctl is-active "$squat" || true)" active
-	expect "$other is not paused" "$(cat "/sys/fs/cgroup/user.slice/user-$ouid.slice/cgroup.freeze" 2>&1)" 0
-	expect "timers left to let it go on" "$(systemctl list-timers --all --no-legend 'innkeeper-thaw-*' | wc -l)" 0
-	expect "the app keeps its port" "$(get "https://$domain/still" | head -n 1)" "built at /still"
-	systemctl stop "$squat" 2>/dev/null || true
-	systemctl reset-failed "$squat" 2>/dev/null || true
+	# Its port, as it crashes.
+	squat_port "$unit" "$port" "https://$domain/mine" "built at /mine" "$other" "$ouid"
 }
 
 check_gone() {

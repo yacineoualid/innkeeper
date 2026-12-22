@@ -69,6 +69,53 @@ const processFolder = "apps/check";
 const processSecret = randomBytes(16).toString("hex");
 let appPort = "";
 let pythonPort = "";
+// The project's container app (ADR-0026): nginx with a folder of the
+// project's, and PostgreSQL with a volume, served on a domain of its own and
+// at a path of the static site. The images are Docker's official ones, from
+// Amazon's registry: Docker Hub lets an address download few without a
+// login, and CI's runners share theirs. container.sh writes the page.
+// server.sh pebble points the domain at the server.
+const box = {
+  name: "shelf",
+  site: "box",
+  domain: "box.innkeeper.test",
+  prefix: "/box",
+  page: "Served from a container",
+  secret: randomBytes(16).toString("hex"),
+  /** A word of the container's command, which other projects cannot read. */
+  word: `word-${randomBytes(8).toString("hex")}`,
+};
+const boxFile = `services:
+  db:
+    image: public.ecr.aws/docker/library/postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: \${API_TOKEN}
+    volumes:
+      - data:/var/lib/postgresql/data
+    healthcheck:
+      test: pg_isready -U postgres
+      interval: 5s
+      retries: 12
+  web:
+    image: public.ecr.aws/docker/library/nginx:1.29-alpine
+    init: true
+    command: ["sh", "-c", "echo started with ${box.word}; exec nginx -g 'daemon off;'"]
+    environment:
+      TOKEN: t-\${API_TOKEN}
+    ports:
+      - "8080:80"
+    volumes:
+      - ./html:/usr/share/nginx/html:ro
+    mem_limit: 128m
+    depends_on:
+      db:
+        condition: service_healthy
+volumes:
+  data:
+`;
+// What the project may use with it: images need room, also while they run.
+const room = { cpu: "200", memory: "1536", tasks: "600" };
+let boxPort = "";
 
 let page: Page;
 let authenticator: CDPSession;
@@ -110,9 +157,7 @@ function databaseItem(name: string): Locator {
 
 /** The project page's card with the file manager or its editor. */
 function filesCard(): Locator {
-  return page
-    .locator("section")
-    .filter({ has: page.getByRole("heading", { name: "Files", exact: true, level: 2 }) });
+  return card("Files");
 }
 
 /** Chooses an option of a segmented control by its label: the radio itself is hidden under it. */
@@ -128,6 +173,33 @@ function processItem(name: string): Locator {
     .getByRole("list", { name: "Processes" })
     .getByRole("listitem")
     .filter({ has: page.getByRole("heading", { name, exact: true }) });
+}
+
+/** A card of the project's page, by its heading. */
+function card(name: string): Locator {
+  return page
+    .locator("section")
+    .filter({ has: page.getByRole("heading", { name, exact: true, level: 2 }) });
+}
+
+/** A service's entry in a running container app. */
+function serviceItem(service: string, app = box.name): Locator {
+  return page
+    .getByRole("list", { name: `Services of ${app}` })
+    .locator(":scope > li")
+    .filter({ has: page.getByRole("button", { name: `Logs of ${service} in ${app}` }) });
+}
+
+/** Changes the account's limits in the console. */
+async function changeLimits(limits: typeof before) {
+  await page.goto("/console/accounts");
+  await accountItem()
+    .getByRole("button", { name: `Change the limits of ${account}` })
+    .click();
+  const form = page.getByRole("form", { name: `Limits of ${account}` });
+  await fillLimits(form, limits);
+  await form.getByRole("button", { name: "Save limits" }).click();
+  await expect(form).toHaveCount(0);
 }
 
 /** Opens a project's page in the panel. */
@@ -915,7 +987,7 @@ test("builds a Node.js app in the panel and serves it on a domain and a path", a
   await form.getByLabel("Also www., redirecting to the domain").uncheck();
   await choose(form, "An app");
   await form
-    .getByLabel("Web app", { exact: true })
+    .getByLabel("App", { exact: true })
     .selectOption({ label: `${app.name} (port ${appPort})` });
   await form.getByRole("button", { name: "Create site" }).click();
   await expect(siteItem(app.site).getByText("Ready", { exact: true })).toBeVisible({
@@ -1066,13 +1138,7 @@ test("applies new limits to an account with a running process", async () => {
   if (canCheckSystem) systemCheck("start", account, uid);
 
   // Back from the panel to the console's list of accounts.
-  await page.goto("/console/accounts");
-  const item = accountItem();
-  await item.getByRole("button", { name: `Change the limits of ${account}` }).click();
-  const form = page.getByRole("form", { name: `Limits of ${account}` });
-  await fillLimits(form, after);
-  await form.getByRole("button", { name: "Save limits" }).click();
-  await expect(form).toHaveCount(0);
+  await changeLimits(after);
 
   if (canCheckSystem) {
     // The agent applies the change when the stream delivers it.
@@ -1080,9 +1146,178 @@ test("applies new limits to an account with a running process", async () => {
       systemCheck("limits", account, uid, after.cpu, after.memory, after.tasks),
     ).toPass({ timeout: 90_000 });
   }
-  await expect(item.getByText(settings.accountState, { exact: true })).toBeVisible({
+  await expect(accountItem().getByText(settings.accountState, { exact: true })).toBeVisible({
     timeout: 90_000,
   });
+});
+
+test("runs a container app with a database, and serves it on a domain and a path", async () => {
+  test.skip(
+    !canCheckSystem || siteState !== "Ready",
+    "IK_SYSTEM_CHECK is not set, or no edge runs",
+  );
+  // The server installs Podman on first use, and downloads two images.
+  test.setTimeout(20 * 60_000);
+  await changeLimits(room);
+  await expect(() =>
+    systemCheck("present", account, uid, room.cpu, room.memory, room.tasks),
+  ).toPass({ timeout: 90_000 });
+  systemCheck("container-files", account, uid, box.name, box.page);
+
+  await openProject();
+  const apps = card("Container apps");
+  await apps.getByRole("button", { name: "New container app" }).click();
+  const form = apps.getByRole("form", { name: "New container app" });
+  await form.getByLabel("Name", { exact: true }).fill(box.name);
+  // Pasted, as people do: typed, the editor would indent it once more.
+  await form.getByRole("textbox", { name: "Compose file" }).click();
+  await page.evaluate((text) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain", text);
+    document.activeElement?.dispatchEvent(
+      new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }),
+    );
+  }, boxFile);
+  await form.getByLabel("API_TOKEN", { exact: true }).fill(box.secret);
+  await expect(form.getByRole("checkbox", { name: "API_TOKEN is a secret" })).toBeChecked();
+  await form.getByRole("button", { name: "Create container app" }).click();
+  await expect(form).toHaveCount(0);
+  for (const service of ["db", "web"]) {
+    await expect(serviceItem(service).getByText("Running", { exact: true })).toBeVisible({
+      timeout: 15 * 60_000,
+    });
+  }
+  await expect(page.getByText(box.secret)).toHaveCount(0);
+  boxPort =
+    /80 \((2\d{4}) on the server\)/.exec((await serviceItem("web").textContent()) ?? "")?.[1] ?? "";
+  expect(boxPort, "the panel shows the port").not.toBe("");
+
+  const label = `${box.name}: web (port 80)`;
+  const sites = page.getByRole("form", { name: "New site" });
+  await sites.getByLabel("Site name").fill(box.site);
+  await sites.getByLabel("Domain", { exact: true }).fill(box.domain);
+  await sites.getByLabel("Also www., redirecting to the domain").uncheck();
+  await choose(sites, "An app");
+  await sites.getByLabel("App", { exact: true }).selectOption({ label });
+  await sites.getByRole("button", { name: "Create site" }).click();
+  await expect(siteItem(box.site).getByText("Ready", { exact: true })).toBeVisible({
+    timeout: 90_000,
+  });
+  const blog = siteItem();
+  await blog.getByLabel(`Send a path of ${site.name} to an app`).fill(box.prefix);
+  await blog.getByLabel(`App for the path of ${site.name}`).selectOption({ label });
+  await blog.getByRole("button", { name: "Add path route" }).click();
+  await expect(blog.getByRole("list", { name: `Path routes of ${site.name}` })).toContainText(
+    box.prefix,
+  );
+  await expect(blog.getByText("Ready", { exact: true })).toBeVisible({ timeout: 90_000 });
+
+  systemCheck(
+    "container",
+    account,
+    uid,
+    box.name,
+    boxPort,
+    box.domain,
+    `https://${site.domain}${box.prefix}`,
+    box.secret,
+    box.word,
+  );
+  const web = serviceItem("web");
+  await web.getByRole("button", { name: `Logs of web in ${box.name}` }).click();
+  await expect(web.getByRole("region", { name: `Output of web in ${box.name}` })).toContainText(
+    `started with ${box.word}`,
+  );
+});
+
+test("updates the container app's images, and restarts what got a newer one", async () => {
+  test.skip(boxPort === "", "no container app was made");
+  test.setTimeout(6 * 60_000);
+  const apps = card("Container apps");
+  await apps.getByRole("button", { name: `Update the images of ${box.name}` }).click();
+  await apps
+    .getByRole("button", { name: `Update the images of ${box.name}` })
+    .last()
+    .click();
+  await expect(apps.getByText(/The app has the newest images|Newer images for/)).toBeVisible({
+    timeout: 4 * 60_000,
+  });
+  for (const service of ["db", "web"]) {
+    await expect(serviceItem(service).getByText("Running", { exact: true })).toBeVisible({
+      timeout: 90_000,
+    });
+  }
+});
+
+test("refuses Compose files that ask for the server's own things", async () => {
+  test.skip(boxPort === "", "no container app was made");
+  const projectId = /\/projects\/([0-9a-f-]{36})/.exec(page.url())?.[1] ?? "";
+  // The keys of ADR-0026, decision 2, sent as a script in the panel could.
+  const bad = [
+    "privileged: true",
+    "cap_add: [SYS_ADMIN]",
+    "devices: [/dev/kvm]",
+    "security_opt: ['seccomp:unconfined']",
+    "sysctls: {net.core.somaxconn: 1024}",
+    "network_mode: host",
+    "pid: host",
+    "ipc: host",
+    "uts: host",
+    "userns_mode: host",
+    "cgroup_parent: system.slice",
+    "use_api_socket: true",
+    "env_file: /etc/shadow",
+    "extends: {file: /etc/passwd, service: b}",
+    "build: .",
+    "volumes: ['/etc:/host']",
+    "volumes: ['/var/run/docker.sock:/var/run/docker.sock']",
+    `volumes: ['../../../${victim.account}:/x']`,
+    "volumes: ['~/.ssh:/x']",
+    "volumes: ['./html:/x:rshared']",
+  ].map((line) => `services:\n  a:\n    image: nginx\n    ${line}\n`);
+  bad.push(
+    "services:\n  a: {image: nginx, volumes: ['v:/x']}\nvolumes: {v: {driver_opts: {type: none, o: bind, device: /etc}}}\n",
+    "services:\n  a: {image: nginx, configs: [c]}\nconfigs: {c: {file: /etc/shadow}}\n",
+    "services:\n  a: {image: nginx, networks: [n]}\nnetworks: {n: {external: true}}\n",
+    "include: [/etc/passwd]\nservices:\n  a: {image: nginx}\n",
+  );
+  for (const file of bad) {
+    const res = await page.request.post(
+      "/rpc/innkeeper.hosting.v1.ContainerAppService/CreateContainerApp",
+      {
+        data: { projectId, name: "escape", file },
+        headers: { "Connect-Protocol-Version": "1" },
+      },
+    );
+    const { code } = (await res.json()) as { code?: string };
+    expect(code, file).toBe("invalid_argument");
+  }
+});
+
+test("keeps a container app from the project's own code and from other projects", async () => {
+  test.skip(boxPort === "" || phpVersion === "", "no container app or no PHP site was made");
+  test.setTimeout(10 * 60_000);
+  const otherUid = await ensureAccount(victim.account);
+  systemCheck(
+    "container-attacks",
+    account,
+    uid,
+    box.name,
+    boxPort,
+    box.domain,
+    box.secret,
+    box.word,
+    phpSite.name,
+    phpSite.domain,
+    victim.account,
+    otherUid,
+  );
+  await openProject();
+  for (const service of ["db", "web"]) {
+    await expect(serviceItem(service).getByText("Running", { exact: true })).toBeVisible({
+      timeout: 2 * 60_000,
+    });
+  }
 });
 
 test("removes the account while its process runs", async () => {
@@ -1108,6 +1343,10 @@ test("removes the account while its process runs", async () => {
     // So did its processes, though they ran.
     if (appPort !== "") {
       await expect(() => systemCheck("process-gone", account, uid)).toPass({ timeout: 90_000 });
+    }
+    // So did its containers, with their storage.
+    if (boxPort !== "") {
+      await expect(() => systemCheck("container-gone", account, uid)).toPass({ timeout: 90_000 });
     }
     // So did its databases and users, in both engines.
     if (dbPassword !== "" || pgPassword !== "") {

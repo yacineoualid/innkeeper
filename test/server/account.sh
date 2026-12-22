@@ -14,6 +14,7 @@
 #   account.sh mariadb|mariadb-attacks|postgres|postgres-attacks|tools|databases-gone NAME ...  the account's databases: see database.sh
 #   account.sh ssh-key|ssh NAME UID ...                 the account's SSH and SFTP: see ssh.sh
 #   account.sh process|process-files|process-health|process-attacks|process-gone NAME UID ...  its web apps, workers and jobs: see process.sh
+#   account.sh container|container-files|container-attacks|container-gone NAME UID ...  its container app: see container.sh
 #
 # CPU is in percent. Each check prints "ok" or "FAIL" with what it found;
 # the script exits 1 when any fails.
@@ -32,7 +33,7 @@ expect() {
 	if [[ $2 == "$3" ]]; then ok "$1: $2"; else fail "$1: got '$2', want '$3'"; fi
 }
 usage() {
-	sed -n '7,17p' "$0" >&2
+	sed -n '7,18p' "$0" >&2
 	exit 2
 }
 
@@ -190,6 +191,9 @@ ssh-key | ssh)
 	;;
 process | process-files | process-health | process-attacks | process-gone)
 	exec bash "$(dirname "$0")/process.sh" "$@"
+	;;
+container | container-files | container-attacks | container-gone)
+	exec bash "$(dirname "$0")/container.sh" "$@"
 	;;
 cage)
 	(($# == 3)) || usage
