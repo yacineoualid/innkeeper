@@ -1,0 +1,224 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.hosting.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/hosting/v1/processes.proto";
+import "innkeeper/options/v1/options.proto";
+
+// ContainerAppService manages a project's container apps: Compose files
+// whose services its server runs with rootless Podman, as the project's user
+// (ADR-0026), and the project's logins for image registries.
+service ContainerAppService {
+  // ListContainerApps returns a project's container apps, with what was read
+  // from their files, and its registry logins. Secrets' values and
+  // passwords are never returned.
+  rpc ListContainerApps(ListContainerAppsRequest) returns (ListContainerAppsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
+  // CheckComposeFile reads a Compose file without saving it, and returns
+  // its services, what in it has no effect or is refused, and the variables
+  // it uses.
+  rpc CheckComposeFile(CheckComposeFileRequest) returns (CheckComposeFileResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // CreateContainerApp adds a container app. A file with anything refused
+  // answers InvalidArgument.
+  rpc CreateContainerApp(CreateContainerAppRequest) returns (CreateContainerAppResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // UpdateContainerApp changes an app's file and its variables; its name
+  // stays, and so do the server's ports of the services it keeps.
+  rpc UpdateContainerApp(UpdateContainerAppRequest) returns (UpdateContainerAppResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // RemoveContainerApp stops an app and removes it from its server, with its
+  // volumes if asked.
+  rpc RemoveContainerApp(RemoveContainerAppRequest) returns (RemoveContainerAppResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // SetRegistryLogin sets the project's login for an image registry, in
+  // place of an earlier one. The password is sealed and never shown again.
+  rpc SetRegistryLogin(SetRegistryLoginRequest) returns (SetRegistryLoginResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // RemoveRegistryLogin removes one.
+  rpc RemoveRegistryLogin(RemoveRegistryLoginRequest) returns (RemoveRegistryLoginResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+}
+
+// ContainerApp is a Compose file of a project, with its variables.
+message ContainerApp {
+  string id = 1;
+  string project_id = 2;
+  // 2 to 32 lowercase letters, digits and hyphens, starting with a letter.
+  string name = 3;
+  // The file as it was saved, with ${NAME} where a variable goes.
+  string file = 4;
+  // The values for ${NAME} in the file; a secret's is never shown.
+  repeated EnvironmentVariable variables = 5;
+  repeated ComposeService services = 6;
+  // What in the file has no effect.
+  repeated ComposeFinding findings = 7;
+  ProcessState state = 8;
+  // A short code from the server when the state is degraded or failed, and
+  // its message.
+  string reason = 9;
+  string message = 10;
+  google.protobuf.Timestamp created_at = 11;
+}
+
+// ComposeService is a service of a Compose file, as Innkeeper runs it.
+message ComposeService {
+  string name = 1;
+  // The image's full name, such as docker.io/library/postgres:16.
+  string image = 2;
+  repeated ComposePort ports = 3;
+  // The named volumes it uses.
+  repeated string volumes = 4;
+  // The files and folders it uses, from the app's folder,
+  // ~/containers/<app>; "" is that folder.
+  repeated string folders = 5;
+}
+
+// ComposePort is a port that a service listens on in its container.
+message ComposePort {
+  uint32 container_port = 1;
+  // The port on the server's loopback that leads to it, from 20000 to
+  // 29999; 0 while the file is only checked.
+  uint32 port = 2;
+}
+
+// ComposeFindingKind is what a finding means for the file.
+enum ComposeFindingKind {
+  COMPOSE_FINDING_KIND_UNSPECIFIED = 0;
+  // It is left out, and the rest runs.
+  COMPOSE_FINDING_KIND_NO_EFFECT = 1;
+  // The file cannot be saved with it.
+  COMPOSE_FINDING_KIND_REFUSED = 2;
+}
+
+// ComposeFinding is something in a Compose file that Innkeeper does not run
+// as it is.
+message ComposeFinding {
+  ComposeFindingKind kind = 1;
+  // The service it is in; "" for the file's other parts.
+  string service = 2;
+  // Where it is, such as "privileged" or "deploy.replicas"; "" for the file
+  // as a whole.
+  string key = 3;
+  // Why, in a sentence.
+  string message = 4;
+}
+
+// ComposeVariable is a variable that a Compose file uses.
+message ComposeVariable {
+  string name = 1;
+  // What the file uses without a value, as in ${NAME:-value}.
+  string default_value = 2;
+  // The file needs a value, as in ${NAME:?message}.
+  bool required = 3;
+  // It has a value, saved or given with the check.
+  bool set = 4;
+  bool secret = 5;
+}
+
+// VariableInput sets a variable of a container app.
+message VariableInput {
+  string name = 1;
+  // At most 32 KiB. For a secret, it is sealed at once.
+  string value = 2;
+  bool secret = 3;
+}
+
+// RegistryLogin is a project's login for an image registry.
+message RegistryLogin {
+  // Such as ghcr.io, registry.example.com:5000, or docker.io for Docker
+  // Hub.
+  string server = 1;
+  string username = 2;
+  google.protobuf.Timestamp updated_at = 3;
+}
+
+message ListContainerAppsRequest {
+  string project_id = 1;
+}
+
+message ListContainerAppsResponse {
+  repeated ContainerApp apps = 1;
+  repeated RegistryLogin registry_logins = 2;
+}
+
+message CheckComposeFileRequest {
+  string project_id = 1;
+  // The app that the file is for, whose saved variables count; "" for a new
+  // one.
+  string app_id = 2;
+  // At most 256 KiB.
+  string file = 3;
+  // Counted as set, or as removed, for this check only.
+  repeated VariableInput set_variables = 4;
+  repeated string remove_variables = 5;
+}
+
+// CheckComposeFileResponse holds what was read. The file can be saved if no
+// finding is refused.
+message CheckComposeFileResponse {
+  repeated ComposeService services = 1;
+  repeated ComposeFinding findings = 2;
+  // By name.
+  repeated ComposeVariable variables = 3;
+}
+
+message CreateContainerAppRequest {
+  string project_id = 1;
+  string name = 2;
+  string file = 3;
+  repeated VariableInput set_variables = 4;
+}
+
+message CreateContainerAppResponse {
+  ContainerApp app = 1;
+}
+
+message UpdateContainerAppRequest {
+  string id = 1;
+  string file = 2;
+  // The app's other variables stay as they are.
+  repeated VariableInput set_variables = 3;
+  repeated string remove_variables = 4;
+}
+
+message UpdateContainerAppResponse {
+  ContainerApp app = 1;
+}
+
+message RemoveContainerAppRequest {
+  string id = 1;
+  // Also deletes the data in its named volumes. Its folder in the home
+  // stays either way.
+  bool delete_volumes = 2;
+}
+
+message RemoveContainerAppResponse {}
+
+message SetRegistryLoginRequest {
+  string project_id = 1;
+  string server = 2;
+  string username = 3;
+  // A password or an access token, at most 4 KiB.
+  string password = 4;
+}
+
+message SetRegistryLoginResponse {}
+
+message RemoveRegistryLoginRequest {
+  string project_id = 1;
+  string server = 2;
+}
+
+message RemoveRegistryLoginResponse {}
