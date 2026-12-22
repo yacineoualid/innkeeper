@@ -355,6 +355,12 @@ WantedBy=sockets.target
 // serviceUnit runs the account's PHP-FPM master in its slice and sandbox
 // (ADR-0005): its own home only, a private /tmp, no other process, no
 // FIFOs (ADR-0017), and on AlmaLinux in unconfined_service_t.
+//
+// The account's containers run as the same user. Without a user namespace of
+// its own, PHP would see their processes in /proc, and through them read and
+// write their files and Podman's storage, which no code of the project's may
+// (ADR-0026, decision 4). /run/innkeeper, where Podman keeps what runs, is
+// covered as a whole: what is made there later is out of sight too.
 func serviceUnit(p pool, fam family, selinux bool) string {
 	if p.tools {
 		return toolsServiceUnit(p, fam, selinux)
@@ -384,7 +390,10 @@ UMask=0022
 ProtectSystem=strict
 ProtectHome=tmpfs
 BindPaths=/home/` + p.account + `
+TemporaryFileSystem=/run/innkeeper:ro
+BindReadOnlyPaths=` + poolSockDir + `
 PrivateTmp=yes
+PrivateUsers=yes
 ProtectProc=invisible
 NoNewPrivileges=yes
 CapabilityBoundingSet=

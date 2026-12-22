@@ -48,7 +48,10 @@ func TestSyncUbuntu(t *testing.T) {
 	for _, want := range []string{
 		"User=alice\n", "Slice=user-100000.slice\n", "Environment=FPM_SOCKETS=/run/innkeeper/php/alice-84.sock=3\n",
 		"ExecStart=/usr/sbin/php-fpm8.4 --nodaemonize --fpm-config /etc/innkeeper/php/alice-84.conf\n",
-		"ProtectHome=tmpfs\nBindPaths=/home/alice\n", "SystemCallFilter=~mknod mknodat\nSystemCallErrorNumber=EPERM\n",
+		"ProtectHome=tmpfs\nBindPaths=/home/alice\n",
+		// Neither the processes of its containers nor Podman's files.
+		"PrivateUsers=yes\nProtectProc=invisible\n", "TemporaryFileSystem=/run/innkeeper:ro\nBindReadOnlyPaths=/run/innkeeper/php\n",
+		"SystemCallFilter=~mknod mknodat\nSystemCallErrorNumber=EPERM\n",
 	} {
 		if !strings.Contains(svc, want) {
 			t.Errorf("the service lacks %q", want)
