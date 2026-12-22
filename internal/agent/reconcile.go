@@ -53,6 +53,19 @@ type requeuer interface {
 	useRequeue(requeue func(kind, id string))
 }
 
+// laned is a reconciler whose objects are an account's. While one that works
+// beside the others has an account's object in hand, no other object of the
+// account's in a lane is reconciled, but everything else is: what an account
+// can make slow, such as its containers, holds up nobody else.
+type laned interface {
+	// lane names the object's lane, such as its account; "" for none.
+	// beside is whether its work is done beside the worker's other work.
+	lane(obj *agentv1.DesiredObject) (name string, beside bool)
+}
+
+// maxLanes is how many lanes work at once.
+const maxLanes = 8
+
 // Result is what a reconciler reached.
 type Result struct {
 	State   agentv1.ObjectState
@@ -76,9 +89,9 @@ func degraded(reason, message string) Result {
 	return Result{State: agentv1.ObjectState_OBJECT_STATE_DEGRADED, Reason: reason, Message: message}
 }
 
-// worker reconciles the desired state, one object at a time, and keeps
-// the statuses to report. It runs whether or not the control plane is
-// reachable.
+// worker reconciles the desired state, one object at a time but for those in
+// lanes of their own, and keeps the statuses to report. It runs whether or
+// not the control plane is reachable.
 type worker struct {
 	desired     *desired
 	reconcilers map[string]Reconciler
@@ -88,6 +101,7 @@ type worker struct {
 
 	mu       sync.Mutex
 	due      map[key]bool
+	busy     map[string]bool // the lanes that work
 	statuses map[key]*agentv1.ObjectStatus
 	unsent   map[key]bool
 	kick     chan struct{} // wakes the worker
@@ -105,6 +119,7 @@ func newWorker(d *desired, reconcilers map[string]Reconciler, resync, retry time
 		retry:       retry,
 		log:         log,
 		due:         map[key]bool{},
+		busy:        map[string]bool{},
 		statuses:    map[key]*agentv1.ObjectStatus{},
 		unsent:      map[key]bool{},
 		kick:        make(chan struct{}, 1),
@@ -129,16 +144,25 @@ func (w *worker) connect() {
 // run reconciles until ctx is cancelled: everything at start and every
 // resync interval, and what changed whenever enqueue is called.
 func (w *worker) run(ctx context.Context) {
+	var lanes sync.WaitGroup
+	defer lanes.Wait()
 	w.enqueue(w.desired.keys()...)
 	ticker := time.NewTicker(w.resync)
 	defer ticker.Stop()
 	for {
 		for {
-			k, ok := w.next()
+			k, lane, ok := w.next()
 			if !ok {
 				break
 			}
-			w.reconcile(ctx, k)
+			if lane != "" {
+				lanes.Go(func() {
+					w.reconcile(ctx, k)
+					w.leave(lane)
+				})
+			} else {
+				w.reconcile(ctx, k)
+			}
 			if ctx.Err() != nil {
 				return
 			}
@@ -169,16 +193,48 @@ func (w *worker) enqueue(keys ...key) {
 	}
 }
 
-// next takes a due object, in a stable order.
-func (w *worker) next() (key, bool) {
+// next takes a due object, in a stable order, whose lane is free. It returns
+// the lane that the object is to be reconciled in, beside the others, which
+// leave frees again; "" for one that the worker does itself.
+func (w *worker) next() (k key, lane string, ok bool) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if len(w.due) == 0 {
-		return key{}, false
+	for _, k := range slices.SortedFunc(maps.Keys(w.due), func(a, b key) int { return compare(a.String(), b.String()) }) {
+		name, beside := w.laneOf(k)
+		if name != "" && w.busy[name] || beside && len(w.busy) >= maxLanes {
+			continue // leave wakes the worker
+		}
+		delete(w.due, k)
+		if !beside {
+			return k, "", true
+		}
+		w.busy[name] = true
+		return k, name, true
 	}
-	keys := slices.SortedFunc(maps.Keys(w.due), func(a, b key) int { return compare(a.String(), b.String()) })
-	delete(w.due, keys[0])
-	return keys[0], true
+	return key{}, "", false
+}
+
+func (w *worker) laneOf(k key) (name string, beside bool) {
+	r, ok := w.reconcilers[k.Kind].(laned)
+	if !ok {
+		return "", false
+	}
+	obj := w.desired.get(k)
+	if obj == nil {
+		return "", false
+	}
+	name, beside = r.lane(obj)
+	return name, beside && name != ""
+}
+
+func (w *worker) leave(lane string) {
+	w.mu.Lock()
+	delete(w.busy, lane)
+	w.mu.Unlock()
+	select {
+	case w.kick <- struct{}{}:
+	default:
+	}
 }
 
 func (w *worker) reconcile(ctx context.Context, k key) {

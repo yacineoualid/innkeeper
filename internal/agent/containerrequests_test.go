@@ -123,9 +123,8 @@ func TestContainerAppStopped(t *testing.T) {
 	if r := h.apply(o); r.Reason != "Stopping" || len(h.units.take()) != 0 {
 		t.Errorf("while it stops: %+v", r)
 	}
-	slots := make(chan struct{}, checksAtOnce)
 	h.set("db", unitState{Active: "failed", Result: "exit-code"}) // it did not mind the signal
-	h.look(context.Background(), slots)
+	h.look(context.Background())
 	if r := h.news(); r.State != agentv1.ObjectState_OBJECT_STATE_READY || servicesOf(r) != "db STOPPED" {
 		t.Errorf("stopped: %+v, %s", r, servicesOf(r))
 	}

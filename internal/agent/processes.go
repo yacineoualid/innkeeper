@@ -85,6 +85,10 @@ type processes struct {
 	objects func(kind string) []*agentv1.DesiredObject
 	requeue func(kind, id string)
 
+	// guardMu is held while the rule on the ports is written and loaded, also
+	// for container apps.
+	guardMu sync.Mutex
+
 	// buildMu is held while a build's files are written and while a build is
 	// started (processbuilds.go).
 	buildMu sync.Mutex
@@ -281,17 +285,8 @@ func (p *processes) Apply(ctx context.Context, obj *agentv1.DesiredObject) Resul
 	if err != nil {
 		return failed("SystemError", err.Error())
 	}
-	guard, err := p.writeGuard()
-	if err != nil {
-		return failed("PortGuard", err.Error())
-	}
-	if unitChanged || buildChanged || linkChanged || guard.unitChanged {
-		if err := p.units.Systemctl(ctx, "daemon-reload"); err != nil {
-			return failed("SystemdReload", err.Error())
-		}
-	}
-	if err := p.loadGuard(ctx, guard); err != nil {
-		return failed("PortGuard", err.Error())
+	if reason, err := p.ensureGuard(ctx, unitChanged || buildChanged || linkChanged); err != nil {
+		return failed(reason, err.Error())
 	}
 
 	st, err := p.units.State(ctx, unit)
@@ -423,11 +418,7 @@ func (p *processes) Delete(ctx context.Context, obj *agentv1.DesiredObject) Resu
 		// The rule on the ports, without this app's port. The rule is only
 		// written where processes ran: a server never had it otherwise.
 		if _, err := os.Stat(p.path(appsFirewallFile)); err == nil {
-			guard, err := p.writeGuard()
-			if err == nil {
-				err = p.loadGuard(ctx, guard)
-			}
-			if err != nil {
+			if err := p.guardPorts(ctx); err != nil {
 				return failed("PortGuard", err.Error())
 			}
 		}
@@ -551,16 +542,25 @@ type portOwner struct{ port, uid uint32 }
 // guardPorts makes the rule on the ports as the node's web apps and
 // container apps need it, and has it loaded.
 func (p *processes) guardPorts(ctx context.Context) error {
+	_, err := p.ensureGuard(ctx, false)
+	return err
+}
+
+// ensureGuard is guardPorts with systemd reading its units again in
+// between, if they changed. It says which of the two failed.
+func (p *processes) ensureGuard(ctx context.Context, reload bool) (reason string, err error) {
+	p.guardMu.Lock()
+	defer p.guardMu.Unlock()
 	guard, err := p.writeGuard()
 	if err != nil {
-		return err
+		return "PortGuard", err
 	}
-	if guard.unitChanged {
+	if reload || guard.unitChanged {
 		if err := p.units.Systemctl(ctx, "daemon-reload"); err != nil {
-			return err
+			return "SystemdReload", err
 		}
 	}
-	return p.loadGuard(ctx, guard)
+	return "PortGuard", p.loadGuard(ctx, guard)
 }
 
 // webApps returns the ports of the node's web apps and container apps, and

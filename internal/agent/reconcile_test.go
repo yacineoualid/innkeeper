@@ -255,6 +255,105 @@ func TestWorker(t *testing.T) {
 	}
 }
 
+// slowLanes reconciles objects in lanes named by their account's name: those
+// of kind "slow" beside the others, until they are let go.
+type slowLanes struct {
+	fakeReconciler
+	beside bool
+	let    chan struct{}
+	begun  chan string
+}
+
+func (s *slowLanes) lane(obj *agentv1.DesiredObject) (string, bool) {
+	return obj.GetAccount().GetName(), s.beside
+}
+
+func (s *slowLanes) Apply(ctx context.Context, obj *agentv1.DesiredObject) Result {
+	if s.beside {
+		s.begun <- obj.GetId()
+		select {
+		case <-s.let:
+		case <-ctx.Done():
+		}
+	}
+	return s.fakeReconciler.Apply(ctx, obj)
+}
+
+// TestWorkerLanes: what one account makes slow holds up its own objects
+// only.
+func TestWorkerLanes(t *testing.T) {
+	d, _ := loadDesired(t.TempDir(), uuid.New())
+	slow := &slowLanes{beside: true, let: make(chan struct{}), begun: make(chan string, 10)}
+	quick := &slowLanes{}
+	w := newWorker(d, map[string]Reconciler{"slow": slow, account.Kind: quick}, time.Hour, time.Hour, slog.New(slog.DiscardHandler))
+	ctx, cancel := context.WithCancel(bg)
+	done := make(chan struct{})
+	go func() { defer close(done); w.run(ctx) }()
+	defer func() { cancel(); <-done }()
+
+	object := func(kind, id, name string) *agentv1.DesiredObject {
+		o := accountObj(id, name, 100000, 1, false)
+		o.Kind = kind
+		return o
+	}
+	keys, _ := d.apply(&agentv1.DesiredState{Replace: true, Synced: true, Revision: 1, Objects: []*agentv1.DesiredObject{
+		object("slow", "a1", "alpha"), object("slow", "a2", "alpha"), object("slow", "b1", "bravo"),
+	}})
+	w.enqueue(keys...)
+	// One of each account's works, beside the other's.
+	if got := []string{<-slow.begun, <-slow.begun}; !slices.Contains(got, "a1") || !slices.Contains(got, "b1") {
+		t.Errorf("began %v", got)
+	}
+	// Another account's objects go on; alpha itself waits for its lane.
+	keys, _ = d.apply(&agentv1.DesiredState{Revision: 2, Objects: []*agentv1.DesiredObject{
+		object(account.Kind, "alpha", "alpha"), object(account.Kind, "charlie", "charlie"),
+	}})
+	w.enqueue(keys...)
+	if got := collect(t, w, 1); got["charlie"] == nil {
+		t.Errorf("reconciled %v", got)
+	}
+	select {
+	case id := <-slow.begun:
+		t.Errorf("%s began while its lane was busy", id)
+	case <-time.After(50 * time.Millisecond):
+	}
+	if len(quick.seen()) != 1 {
+		t.Errorf("reconciled %v", quick.seen())
+	}
+	close(slow.let)
+	if got := collect(t, w, 4); got["a1"] == nil || got["a2"] == nil || got["b1"] == nil || got["alpha"] == nil {
+		t.Errorf("in the end: %v", got)
+	}
+}
+
+// TestWorkerManyLanes: only some lanes work at once, and the rest follow.
+func TestWorkerManyLanes(t *testing.T) {
+	d, _ := loadDesired(t.TempDir(), uuid.New())
+	slow := &slowLanes{beside: true, let: make(chan struct{}), begun: make(chan string, 50)}
+	w := newWorker(d, map[string]Reconciler{"slow": slow}, time.Hour, time.Hour, slog.New(slog.DiscardHandler))
+	ctx, cancel := context.WithCancel(bg)
+	done := make(chan struct{})
+	go func() { defer close(done); w.run(ctx) }()
+	defer func() { cancel(); <-done }()
+	var objects []*agentv1.DesiredObject
+	for i := range maxLanes + 3 {
+		o := accountObj(fmt.Sprintf("o%d", i), fmt.Sprintf("acct%d", i), 100000, 1, false)
+		o.Kind = "slow"
+		objects = append(objects, o)
+	}
+	keys, _ := d.apply(&agentv1.DesiredState{Replace: true, Synced: true, Revision: 1, Objects: objects})
+	w.enqueue(keys...)
+	waitFor(t, "the lanes to be full", func() bool { return len(slow.begun) == maxLanes })
+	time.Sleep(30 * time.Millisecond)
+	if n := len(slow.begun); n != maxLanes {
+		t.Errorf("%d work at once", n)
+	}
+	close(slow.let)
+	if got := collect(t, w, maxLanes+3); len(got) != maxLanes+3 {
+		t.Errorf("%d in the end", len(got))
+	}
+}
+
 // fakeUsers is a user database in memory. Adding a user makes its home
 // directory, as useradd --create-home does.
 type fakeUsers struct {
@@ -788,7 +887,7 @@ func TestWorkerConnect(t *testing.T) {
 		t.Fatal("the reconciler was not connected")
 	}
 	r.requeue("process", "p1")
-	if k, ok := w.next(); !ok || k != (key{Kind: "process", ID: "p1"}) {
+	if k, _, ok := w.next(); !ok || k != (key{Kind: "process", ID: "p1"}) {
 		t.Errorf("next = %v, %v", k, ok)
 	}
 }

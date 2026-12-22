@@ -60,6 +60,8 @@ type containerApps struct {
 	objects func(kind string) []*agentv1.DesiredObject
 	requeue func(kind, id string)
 
+	checksGoing sync.WaitGroup
+
 	mu sync.Mutex
 	// bg is the context of what goes on in the background.
 	bg context.Context //nolint:containedctx // set once, by background
@@ -69,8 +71,10 @@ type containerApps struct {
 	downloads map[string]*download
 	// applied is when an app was last looked at as a whole.
 	applied map[string]applied
-	// checks are the services' health checks, by unit.
-	checks map[string]*serviceCheck
+	// checks are the services' health checks, by unit, and checking how many
+	// of each account's go on.
+	checks   map[string]*serviceCheck
+	checking map[string]int
 	// started is when the agent last started a unit that systemd had stopped
 	// trying, and seen the states of each app's units that its status shows.
 	started map[string]time.Time
@@ -139,6 +143,13 @@ func newPodmanHost() *podman.Host {
 
 func (c *containerApps) useDesired(objects func(kind string) []*agentv1.DesiredObject) {
 	c.objects = objects
+}
+
+// lane has an account's apps reconciled one after the other, beside
+// everything else: Podman runs within the account's limits, and may take as
+// long as the account likes.
+func (c *containerApps) lane(obj *agentv1.DesiredObject) (string, bool) {
+	return obj.GetContainerApp().GetAccount(), true
 }
 
 func (c *containerApps) useRequeue(requeue func(kind, id string)) { c.requeue = requeue }

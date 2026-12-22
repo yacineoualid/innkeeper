@@ -301,6 +301,11 @@ func (a *accounts) sshState(ctx context.Context, name string, hasKeys bool) *Res
 	return nil
 }
 
+// lane has an account wait until nothing works on its containers.
+func (a *accounts) lane(obj *agentv1.DesiredObject) (string, bool) {
+	return obj.GetAccount().GetName(), false
+}
+
 func (a *accounts) Delete(ctx context.Context, obj *agentv1.DesiredObject) Result {
 	spec, bad := accountOf(obj)
 	if bad != nil {

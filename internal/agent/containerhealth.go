@@ -18,9 +18,10 @@ const (
 	// containerLook is how often the services' states are looked at, and how
 	// often one that has not passed its health check yet is checked.
 	containerLook = 3 * time.Second
-	// checksAtOnce bounds the health checks that run at the same time: each
-	// starts Podman.
-	checksAtOnce = 4
+	// checksAtOnce bounds an account's health checks that run at the same
+	// time: each starts Podman, in the service's own control group. Another
+	// account's do not count, as slow ones would hold up everybody's.
+	checksAtOnce = 2
 )
 
 // serviceCheck is a service's health check and how it goes. As in Compose, a
@@ -102,7 +103,6 @@ func (c *containerApps) background(ctx context.Context) {
 			}
 		}
 	}()
-	slots := make(chan struct{}, checksAtOnce)
 	t := time.NewTicker(containerLook)
 	defer t.Stop()
 	for {
@@ -110,14 +110,14 @@ func (c *containerApps) background(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-t.C:
-			c.look(ctx, slots)
+			c.look(ctx)
 		}
 	}
 }
 
 // look has every app whose services' states changed applied again, so that
 // its status shows it, and starts the health checks that are due.
-func (c *containerApps) look(ctx context.Context, slots chan struct{}) {
+func (c *containerApps) look(ctx context.Context) {
 	live := liveContainerApps(c.objects)
 	var units []string
 	for _, spec := range live {
@@ -137,7 +137,7 @@ func (c *containerApps) look(ctx context.Context, slots chan struct{}) {
 			unit := serviceUnit(spec, s.GetName())
 			names = append(names, unit)
 			if st := states[unit]; st.Active == "active" && !spec.GetStopped() {
-				c.checkDue(ctx, slots, id, spec, s.GetName(), st)
+				c.checkDue(ctx, id, spec, s.GetName(), st)
 			}
 		}
 		if c.saw(id, statesOf(names, states)) && c.requeue != nil {
@@ -171,7 +171,7 @@ func (c *containerApps) saw(id, states string) bool {
 }
 
 // checkDue starts a service's health check if it is time for one.
-func (c *containerApps) checkDue(ctx context.Context, slots chan struct{}, id string, spec *agentv1.ContainerAppSpec, service string, st unitState) {
+func (c *containerApps) checkDue(ctx context.Context, id string, spec *agentv1.ContainerAppSpec, service string, st unitState) {
 	unit, now := serviceUnit(spec, service), c.now()
 	c.mu.Lock()
 	k := c.checks[unit]
@@ -183,21 +183,26 @@ func (c *containerApps) checkDue(ctx context.Context, slots chan struct{}, id st
 		busy := k.busy // a check of the last run ends by itself
 		*k = serviceCheck{health: k.health, run: st.Run, since: now, busy: busy}
 	}
-	if k.busy || now.Before(k.next) {
-		c.mu.Unlock()
-		return
-	}
-	select {
-	case slots <- struct{}{}:
-	default: // the others first
+	acct := spec.GetAccount()
+	if k.busy || now.Before(k.next) || c.checking[acct] >= checksAtOnce {
 		c.mu.Unlock()
 		return
 	}
 	k.busy = true
+	if c.checking == nil {
+		c.checking = map[string]int{}
+	}
+	c.checking[acct]++
 	health, run := k.health, k.run
 	c.mu.Unlock()
-	go func() {
-		defer func() { <-slots }()
+	c.checksGoing.Go(func() {
+		defer func() {
+			c.mu.Lock()
+			defer c.mu.Unlock()
+			if c.checking[acct]--; c.checking[acct] == 0 {
+				delete(c.checking, acct)
+			}
+		}()
 		err := c.check(ctx, spec.GetAccount(), spec.GetUid(), st.Cgroup, podman.ContainerName(spec.GetName(), service), health)
 		if ctx.Err() != nil {
 			return
@@ -205,7 +210,7 @@ func (c *containerApps) checkDue(ctx context.Context, slots chan struct{}, id st
 		if c.checked(unit, run, err) && c.requeue != nil {
 			c.requeue(container.Kind, id)
 		}
-	}()
+	})
 }
 
 // checked records how a check went, and reports whether what the app's

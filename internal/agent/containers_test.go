@@ -276,8 +276,7 @@ func TestContainerApp(t *testing.T) {
 	h.set("web", unitState{Active: "active", Run: "1"})
 	h.units.states[holderUnit] = unitState{Active: "active"}
 	h.podman.take()
-	slots := make(chan struct{}, checksAtOnce)
-	h.look(context.Background(), slots)
+	h.look(context.Background())
 	for r = h.news(); r.State != agentv1.ObjectState_OBJECT_STATE_READY; r = h.news() {
 		if r.Reason != "Starting" || !strings.Contains(r.Message, "db is starting: its health check has not passed yet") {
 			t.Fatalf("before the check: %+v", r)
@@ -407,16 +406,10 @@ func TestContainerHealth(t *testing.T) {
 	h.set("db", unitState{Active: "active", Run: "1"})
 	h.set("web", unitState{Active: "active", Run: "1"})
 	h.apply(shopApp(1))
-	slots := make(chan struct{}, checksAtOnce)
 	// look looks once, and waits for the check it starts, if any.
 	look := func() {
-		h.look(context.Background(), slots)
-		for range cap(slots) {
-			slots <- struct{}{}
-		}
-		for range cap(slots) {
-			<-slots
-		}
+		h.look(context.Background())
+		h.checksGoing.Wait()
 	}
 	reason := func() string {
 		for len(h.again) > 0 {
@@ -464,6 +457,124 @@ func TestContainerHealth(t *testing.T) {
 	if r := reason(); !strings.HasPrefix(r, "Starting") {
 		t.Errorf("after a new start: %s", r)
 	}
+}
+
+// TestContainerChecksPerAccount: one account's slow checks leave another's
+// alone.
+func TestContainerChecksPerAccount(t *testing.T) {
+	h := newContainerHarness(t)
+	let := make(chan struct{})
+	begun := make(chan string, 20)
+	h.check = func(_ context.Context, account string, _ uint32, _, name string, _ podman.Health) error {
+		begun <- account + " " + name
+		if account == "alpha" {
+			<-let
+		}
+		return nil
+	}
+	add := func(id, account string, uid uint32, services int) {
+		o := shopApp(1)
+		o.Id = id
+		spec := o.GetContainerApp()
+		spec.Account, spec.Uid, spec.Name = account, uid, id
+		db := spec.GetServices()[0]
+		spec.Services = nil
+		for i := range services {
+			s := proto.CloneOf(db)
+			s.Name = fmt.Sprintf("db%d", i)
+			spec.Services = append(spec.Services, s)
+			unit := podman.ServiceUnit(account, id, s.GetName())
+			h.units.states[unit] = unitState{Active: "active", Run: "1"}
+			h.setCheck(unit, &podman.Health{Test: []string{"x"}, Interval: 30, Timeout: 30, Retries: 3})
+		}
+		h.apps[id] = o
+	}
+	add("slow", "alpha", 100000, 6)
+	add("shop", "bravo", 100001, 1)
+	h.look(context.Background())
+	got := map[string]int{}
+	for range checksAtOnce + 1 {
+		who, _, _ := strings.Cut(<-begun, " ")
+		got[who]++
+	}
+	h.look(context.Background()) // no more of alpha's
+	if got["alpha"] != checksAtOnce || got["bravo"] != 1 || len(begun) != 0 {
+		t.Errorf("checks %v, and %d more", got, len(begun))
+	}
+	close(let)
+	h.checksGoing.Wait()
+	if len(h.checking) != 0 {
+		t.Errorf("still counted: %v", h.checking)
+	}
+}
+
+// lockedUnits are units that several goroutines use.
+type lockedUnits struct {
+	unitManager
+	mu sync.Mutex
+}
+
+func (l *lockedUnits) Systemctl(ctx context.Context, args ...string) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.unitManager.Systemctl(ctx, args...)
+}
+
+func (l *lockedUnits) State(ctx context.Context, unit string) (unitState, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.unitManager.State(ctx, unit)
+}
+
+func (l *lockedUnits) States(ctx context.Context, units []string) (map[string]unitState, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.unitManager.States(ctx, units)
+}
+
+// TestContainerLanes works on four accounts' apps at the same time, as the
+// worker's lanes do; the race detector looks at what they share.
+func TestContainerLanes(t *testing.T) {
+	h := newContainerHarness(t)
+	h.containerApps.units = &lockedUnits{unitManager: h.units}
+	h.guard = func(context.Context) error { return nil }
+	users := newFakeUsers(h.root)
+	h.users = users
+	var objects []*agentv1.DesiredObject
+	for i := range uint32(4) {
+		name := fmt.Sprintf("acct%d", i)
+		users.users[name] = User{Name: name, UID: 100000 + i, GID: 100000 + i}
+		o := shopApp(1)
+		o.Id = name
+		spec := o.GetContainerApp()
+		spec.Account, spec.Uid, spec.IdBase = name, 100000+i, spec.GetIdBase()+i*65536
+		h.apps[o.GetId()] = o
+		objects = append(objects, o)
+	}
+	all := func(f func(o *agentv1.DesiredObject)) {
+		var wg sync.WaitGroup
+		for _, o := range objects {
+			wg.Go(func() { f(o) })
+		}
+		wg.Go(func() { h.look(context.Background()) })
+		wg.Wait()
+		h.checksGoing.Wait()
+	}
+	all(func(o *agentv1.DesiredObject) {
+		if r := h.Apply(context.Background(), o); r.State != agentv1.ObjectState_OBJECT_STATE_DEGRADED || r.Reason != "Waiting" {
+			t.Errorf("%s: %+v", o.GetId(), r)
+		}
+	})
+	for _, o := range objects {
+		if !h.exists("etc/systemd/system/" + podman.ServiceUnit(o.GetId(), "shop", "web")) {
+			t.Errorf("%s has no service", o.GetId())
+		}
+	}
+	all(func(o *agentv1.DesiredObject) {
+		if r := h.Delete(context.Background(), o); r.State != agentv1.ObjectState_OBJECT_STATE_DELETED {
+			t.Errorf("%s: %+v", o.GetId(), r)
+		}
+	})
 }
 
 func TestContainerImages(t *testing.T) {

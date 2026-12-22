@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // fakeRunner records commands; fail makes the commands that start with a
@@ -315,6 +316,28 @@ func TestExecRunnerUmask(t *testing.T) {
 	if err := (ExecRunner{}).Run(context.Background(), nil, "false"); err == nil || !strings.Contains(err.Error(), "false") {
 		t.Errorf("a failing command: %v", err)
 	}
+}
+
+func TestLockPackages(t *testing.T) {
+	name := filepath.Join(t.TempDir(), "run", "packages.lock")
+	unlock, err := lockPackages(context.Background(), name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fi, err := os.Stat(filepath.Dir(name)); err != nil || fi.Mode().Perm() != 0o755 {
+		t.Errorf("its folder: %v, %v", fi.Mode(), err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+	defer cancel()
+	if _, err := lockPackages(ctx, name); !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("a second one: %v", err)
+	}
+	time.AfterFunc(100*time.Millisecond, unlock)
+	again, err := lockPackages(context.Background(), name)
+	if err != nil {
+		t.Fatalf("once it is free: %v", err)
+	}
+	again()
 }
 
 func TestDirectoriesAre0755(t *testing.T) {

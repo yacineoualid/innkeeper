@@ -25,6 +25,9 @@ import (
 	"sync"
 	"time"
 
+	"golang.org/x/sys/unix"
+
+	"github.com/yacineoualid/innkeeper/internal/agent/sysfile"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
 	"github.com/yacineoualid/innkeeper/internal/hosting/site"
 )
@@ -70,6 +73,13 @@ type Runner interface {
 type ExecRunner struct{}
 
 func (ExecRunner) Run(ctx context.Context, env []string, name string, args ...string) error {
+	if name == "apt-get" || name == "dnf" {
+		unlock, err := lockPackages(ctx, packagesLock)
+		if err != nil {
+			return err
+		}
+		defer unlock()
+	}
 	// The commands and their arguments come from this package: package
 	// names from a fixed list and versions checked against site.PHPVersions.
 	// They run with the usual umask, 022: the agent's unit sets 077, under
@@ -93,6 +103,38 @@ func (ExecRunner) Run(ctx context.Context, env []string, name string, args ...st
 		return fmt.Errorf("%s %s: %s", name, strings.Join(args, " "), msg)
 	}
 	return nil
+}
+
+// packagesLock is the file whose lock the agent holds while it runs the
+// package manager. apt fails at once while another apt works, and the agent
+// may install Podman while it installs something else.
+const packagesLock = "/run/innkeeper/packages.lock"
+
+// lockPackages waits for the lock and returns what frees it.
+func lockPackages(ctx context.Context, name string) (unlock func(), err error) {
+	if err := sysfile.MkdirAll(filepath.Dir(name)); err != nil {
+		return nil, err
+	}
+	f, err := os.OpenFile(name, os.O_CREATE|os.O_RDWR, 0o600) //nolint:gosec // a fixed path
+	if err != nil {
+		return nil, err
+	}
+	for {
+		err := unix.Flock(int(f.Fd()), unix.LOCK_EX|unix.LOCK_NB) //nolint:gosec // a descriptor
+		if err == nil {
+			return func() { _ = f.Close() }, nil
+		}
+		if !errors.Is(err, unix.EWOULDBLOCK) && !errors.Is(err, unix.EINTR) {
+			_ = f.Close()
+			return nil, fmt.Errorf("lock %s: %w", name, err)
+		}
+		select {
+		case <-ctx.Done():
+			_ = f.Close()
+			return nil, ctx.Err()
+		case <-time.After(200 * time.Millisecond):
+		}
+	}
 }
 
 // outputOf runs a command and returns its standard output.
