@@ -1,0 +1,99 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.hosting.v1;
+
+import "innkeeper/hosting/v1/containers.proto";
+import "innkeeper/hosting/v1/sites.proto";
+import "innkeeper/options/v1/options.proto";
+
+// CatalogService installs apps from the catalogue that comes with Innkeeper
+// (ADR-0027). What it makes are ordinary container apps and sites, which
+// their own services manage from then on.
+service CatalogService {
+  // ListCatalogApps returns the apps that a project can install, and how
+  // much room its server has for them.
+  rpc ListCatalogApps(ListCatalogAppsRequest) returns (ListCatalogAppsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
+  // InstallCatalogApp makes an app with passwords of its own, and a site
+  // that leads to it. Either both are made, or nothing.
+  rpc InstallCatalogApp(InstallCatalogAppRequest) returns (InstallCatalogAppResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // UpgradeCatalogApp gives an app the catalogue's newer Compose file. An
+  // app whose file was changed by hand answers FailedPrecondition.
+  rpc UpgradeCatalogApp(UpgradeCatalogAppRequest) returns (UpgradeCatalogAppResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+}
+
+// CatalogApp is an app of the catalogue.
+message CatalogApp {
+  // Such as "ghost".
+  string id = 1;
+  string name = 2;
+  // What it is, in a sentence.
+  string summary = 3;
+  string website = 4;
+  // The app's licence, such as "MIT".
+  string licence = 5;
+  // Goes up with each change to what the catalogue installs.
+  uint32 revision = 6;
+  // What it takes: memory once it runs, and disk space for its images and
+  // its first data.
+  uint64 memory_bytes = 7;
+  uint64 disk_bytes = 8;
+  CatalogSetup setup = 9;
+}
+
+// CatalogSetup is what is left to do in an app once it runs.
+message CatalogSetup {
+  // The page to open, such as "/ghost".
+  string path = 1;
+  // What to do there, in a sentence or two.
+  string text = 2;
+}
+
+message ListCatalogAppsRequest {
+  string project_id = 1;
+}
+
+message ListCatalogAppsResponse {
+  repeated CatalogApp apps = 1;
+  // The free space where the project's server keeps images and data; 0 if
+  // the server did not say.
+  uint64 free_disk_bytes = 2;
+}
+
+message InstallCatalogAppRequest {
+  string project_id = 1;
+  // The app of the catalogue.
+  string catalog_app_id = 2;
+  // The name of the container app and of its site: 2 to 32 lowercase
+  // letters, digits and hyphens, starting with a letter.
+  string name = 3;
+  // The site's domain, such as blog.example.com. Empty for the site's
+  // preview address, which needs the server's public address.
+  string domain = 4;
+  // Also add www.<domain>, redirecting to it.
+  bool add_www = 5;
+}
+
+message InstallCatalogAppResponse {
+  ContainerApp app = 1;
+  Site site = 2;
+}
+
+message UpgradeCatalogAppRequest {
+  // The container app.
+  string id = 1;
+  // The revision that was shown, so that nobody gets another one.
+  uint32 revision = 2;
+}
+
+message UpgradeCatalogAppResponse {
+  ContainerApp app = 1;
+}

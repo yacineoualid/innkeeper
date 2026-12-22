@@ -223,31 +223,10 @@ func (h siteHandler) CreateSite(ctx context.Context, req *hostingv1.CreateSiteRe
 				return err
 			}
 		}
-		created, err = q.InsertSite(ctx, db.InsertSiteParams{
-			AccountID: accountID, Name: name, Kind: kind, PhpVersion: phpVersion, AppProcessID: app.process,
-			ContainerAppID: app.container, ContainerService: app.service, ContainerPort: app.port,
-			CreatedBy: &p.UserID, Now: now,
+		created, err = h.insert(ctx, tx, q, a, newSite{
+			name: name, kind: kind, phpVersion: phpVersion, app: app, domains: domains, by: p.UserID, ip: ip, now: now,
 		})
-		if store.IsUniqueViolation(err) {
-			return connect.NewError(connect.CodeAlreadyExists, "the project already has a site named "+name)
-		}
-		if err != nil {
-			return err
-		}
-		if err := insertDomains(ctx, q, created.ID, domains, now); err != nil {
-			return err
-		}
-		_, err = audit.Append(ctx, q, now, audit.Event{
-			Action: audit.ActionSiteCreated, ActorUserID: &p.UserID, ActorIP: &ip,
-			TargetType: "site", TargetID: created.ID.String(),
-			Details: map[string]string{
-				"name": name, "project": a.Name, "domains": domainNames(domains), "kind": kind, "php": phpVersion, "app": app.name,
-			},
-		})
-		if err != nil {
-			return err
-		}
-		return s.events.Publish(ctx, tx, jobs.Event{Type: EventSiteChanged, Subject: created.ID.String()})
+		return err
 	})
 	if err != nil {
 		return nil, s.fail(ctx, "create site", err)
@@ -257,6 +236,45 @@ func (h siteHandler) CreateSite(ctx context.Context, req *hostingv1.CreateSiteRe
 		return nil, err
 	}
 	return &hostingv1.CreateSiteResponse{Site: m}, nil
+}
+
+// newSite is a site to make, with checked values.
+type newSite struct {
+	name, kind, phpVersion string
+	// app is what serves an App site.
+	app     backend
+	domains []newDomain
+	by      uuid.UUID
+	ip      netip.Addr
+	now     time.Time
+}
+
+// insert makes a site. The caller holds the project's lock.
+func (h siteHandler) insert(ctx context.Context, tx pgx.Tx, q *db.Queries, a db.HostingAccount, n newSite) (db.Site, error) {
+	created, err := q.InsertSite(ctx, db.InsertSiteParams{
+		AccountID: a.ID, Name: n.name, Kind: n.kind, PhpVersion: n.phpVersion, AppProcessID: n.app.process,
+		ContainerAppID: n.app.container, ContainerService: n.app.service, ContainerPort: n.app.port,
+		CreatedBy: &n.by, Now: n.now,
+	})
+	if store.IsUniqueViolation(err) {
+		return created, connect.NewError(connect.CodeAlreadyExists, "the project already has a site named "+n.name)
+	}
+	if err != nil {
+		return created, err
+	}
+	if err := insertDomains(ctx, q, created.ID, n.domains, n.now); err != nil {
+		return created, err
+	}
+	if _, err := audit.Append(ctx, q, n.now, audit.Event{
+		Action: audit.ActionSiteCreated, ActorUserID: &n.by, ActorIP: &n.ip,
+		TargetType: "site", TargetID: created.ID.String(),
+		Details: map[string]string{
+			"name": n.name, "project": a.Name, "domains": domainNames(n.domains), "kind": n.kind, "php": n.phpVersion, "app": n.app.name,
+		},
+	}); err != nil {
+		return created, err
+	}
+	return created, h.s.events.Publish(ctx, tx, jobs.Event{Type: EventSiteChanged, Subject: created.ID.String()})
 }
 
 func (h siteHandler) AddDomain(ctx context.Context, req *hostingv1.AddDomainRequest) (*hostingv1.AddDomainResponse, error) {
@@ -273,14 +291,15 @@ func (h siteHandler) AddDomain(ctx context.Context, req *hostingv1.AddDomainRequ
 	now := s.cfg.Now()
 	var account uuid.UUID
 	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
-		st, err := q.LockSite(ctx, id)
-		if store.IsNotFound(err) {
-			return errNoSite
-		}
+		st, err := lockSite(ctx, q, id)
 		if err != nil {
 			return err
 		}
 		account = st.AccountID
+		before, err := addressNow(ctx, q, id)
+		if err != nil {
+			return err
+		}
 		have, err := q.ListSiteDomains(ctx, []uuid.UUID{id})
 		if err != nil {
 			return err
@@ -312,6 +331,9 @@ func (h siteHandler) AddDomain(ctx context.Context, req *hostingv1.AddDomainRequ
 		if err != nil {
 			return err
 		}
+		if err := (catalogHandler{s}).followAddress(ctx, tx, q, st, before, p.UserID, ip, now); err != nil {
+			return err
+		}
 		return s.events.Publish(ctx, tx, jobs.Event{Type: EventSiteChanged, Subject: id.String()})
 	})
 	if err != nil {
@@ -339,14 +361,15 @@ func (h siteHandler) RemoveDomain(ctx context.Context, req *hostingv1.RemoveDoma
 	now := s.cfg.Now()
 	var account uuid.UUID
 	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
-		st, err := q.LockSite(ctx, id)
-		if store.IsNotFound(err) {
-			return errNoSite
-		}
+		st, err := lockSite(ctx, q, id)
 		if err != nil {
 			return err
 		}
 		account = st.AccountID
+		before, err := addressNow(ctx, q, id)
+		if err != nil {
+			return err
+		}
 		have, err := q.ListSiteDomains(ctx, []uuid.UUID{id})
 		if err != nil {
 			return err
@@ -371,6 +394,9 @@ func (h siteHandler) RemoveDomain(ctx context.Context, req *hostingv1.RemoveDoma
 			Details: map[string]string{"site": st.Name, "domain": name},
 		})
 		if err != nil {
+			return err
+		}
+		if err := (catalogHandler{s}).followAddress(ctx, tx, q, st, before, p.UserID, ip, now); err != nil {
 			return err
 		}
 		return s.events.Publish(ctx, tx, jobs.Event{Type: EventSiteChanged, Subject: id.String()})
@@ -398,32 +424,36 @@ func (h siteHandler) RemoveSite(ctx context.Context, req *hostingv1.RemoveSiteRe
 	ip := auth.PeerAddr(ctx)
 	now := s.cfg.Now()
 	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
-		st, err := q.RemoveSite(ctx, db.RemoveSiteParams{ID: id, Now: now})
-		if store.IsNotFound(err) {
-			return errNoSite
-		}
-		if err != nil {
-			return err
-		}
-		if err := q.DeleteSiteDomains(ctx, id); err != nil {
-			return err
-		}
-		if err := q.DeleteSitePathRoutes(ctx, id); err != nil {
-			return err
-		}
-		_, err = audit.Append(ctx, q, now, audit.Event{
-			Action: audit.ActionSiteRemoved, ActorUserID: &p.UserID, ActorIP: &ip,
-			TargetType: "site", TargetID: id.String(), Details: map[string]string{"name": st.Name},
-		})
-		if err != nil {
-			return err
-		}
-		return s.events.Publish(ctx, tx, jobs.Event{Type: EventSiteChanged, Subject: id.String()})
+		return h.remove(ctx, tx, q, id, p.UserID, ip, now)
 	})
 	if err != nil {
 		return nil, s.fail(ctx, "remove site", err)
 	}
 	return &hostingv1.RemoveSiteResponse{}, nil
+}
+
+// remove removes a site.
+func (h siteHandler) remove(ctx context.Context, tx pgx.Tx, q *db.Queries, id, by uuid.UUID, ip netip.Addr, now time.Time) error {
+	st, err := q.RemoveSite(ctx, db.RemoveSiteParams{ID: id, Now: now})
+	if store.IsNotFound(err) {
+		return errNoSite
+	}
+	if err != nil {
+		return err
+	}
+	if err := q.DeleteSiteDomains(ctx, id); err != nil {
+		return err
+	}
+	if err := q.DeleteSitePathRoutes(ctx, id); err != nil {
+		return err
+	}
+	if _, err := audit.Append(ctx, q, now, audit.Event{
+		Action: audit.ActionSiteRemoved, ActorUserID: &by, ActorIP: &ip,
+		TargetType: "site", TargetID: id.String(), Details: map[string]string{"name": st.Name},
+	}); err != nil {
+		return err
+	}
+	return h.s.events.Publish(ctx, tx, jobs.Event{Type: EventSiteChanged, Subject: id.String()})
 }
 
 // kindMessage is the API's name for a kind from the database.

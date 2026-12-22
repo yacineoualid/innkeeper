@@ -13,6 +13,31 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const appSitesOfContainerApp = `-- name: AppSitesOfContainerApp :many
+SELECT id FROM sites WHERE removed_at IS NULL AND container_app_id = $1::uuid ORDER BY name
+`
+
+// The App sites, not removed, that a container app serves.
+func (q *Queries) AppSitesOfContainerApp(ctx context.Context, appID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, appSitesOfContainerApp, appID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const countSitePathRoutes = `-- name: CountSitePathRoutes :one
 SELECT count(*) FROM site_path_routes WHERE site_id = $1
 `

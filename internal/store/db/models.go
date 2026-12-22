@@ -33,22 +33,26 @@ type CertificateAuthority struct {
 }
 
 type ContainerApp struct {
-	ID            uuid.UUID
-	AccountID     uuid.UUID
-	NodeID        uuid.UUID
-	Name          string
-	File          string
-	Services      []byte
-	Findings      []byte
-	Network       int32
-	Generation    int64
-	CreatedBy     *uuid.UUID
-	CreatedAt     time.Time
-	UpdatedAt     time.Time
-	RemovedAt     *time.Time
-	DeleteVolumes bool
-	DeletedAt     *time.Time
-	Stopped       bool
+	ID                uuid.UUID
+	AccountID         uuid.UUID
+	NodeID            uuid.UUID
+	Name              string
+	File              string
+	Services          []byte
+	Findings          []byte
+	Network           int32
+	Generation        int64
+	CreatedBy         *uuid.UUID
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+	RemovedAt         *time.Time
+	DeleteVolumes     bool
+	DeletedAt         *time.Time
+	Stopped           bool
+	CatalogApp        *string
+	CatalogRevision   pgtype.Int4
+	CatalogFileSha256 []byte
+	KeptVolumes       bool
 }
 
 type ContainerAppPort struct {

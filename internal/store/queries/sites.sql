@@ -114,6 +114,10 @@ LEFT JOIN site_path_routes r ON r.site_id = s.id
 WHERE s.removed_at IS NULL AND (s.app_process_id = @process_id OR r.process_id = @process_id)
 ORDER BY s.name;
 
+-- name: AppSitesOfContainerApp :many
+-- The App sites, not removed, that a container app serves.
+SELECT id FROM sites WHERE removed_at IS NULL AND container_app_id = sqlc.arg(app_id)::uuid ORDER BY name;
+
 -- name: SitesUsingContainerApp :many
 -- The sites, not removed, that send requests to a container app, as their
 -- App or through a path route, with the services and ports they use.

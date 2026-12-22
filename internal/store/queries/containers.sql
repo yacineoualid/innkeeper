@@ -44,6 +44,18 @@ UPDATE container_apps SET file = @file, services = @services, findings = @findin
     generation = generation + 1, updated_at = @now
 WHERE id = @id AND removed_at IS NULL;
 
+-- name: SetContainerAppCatalog :exec
+-- Where in the catalogue an app and its file come from.
+UPDATE container_apps SET catalog_app = @catalog_app::text, catalog_revision = @catalog_revision::integer,
+    catalog_file_sha256 = @catalog_file_sha256::bytea
+WHERE id = @id;
+
+-- name: ContainerAppVolumesKept :one
+-- Whether the last app of that name was removed without its volumes.
+SELECT COALESCE((SELECT c.kept_volumes FROM container_apps c
+    WHERE c.account_id = @account_id AND c.name = @name AND c.removed_at IS NOT NULL
+    ORDER BY c.removed_at DESC LIMIT 1), false)::boolean;
+
 -- name: SetContainerAppStopped :execrows
 -- Stops an app until it is started again, or starts it.
 UPDATE container_apps SET stopped = @stopped, generation = generation + 1, updated_at = @now
@@ -56,14 +68,14 @@ UPDATE container_apps SET generation = generation + 1, updated_at = @now WHERE i
 
 -- name: RemoveContainerApp :execrows
 UPDATE container_apps SET removed_at = @now::timestamptz, updated_at = @now, delete_volumes = @delete_volumes,
-    generation = generation + 1
+    kept_volumes = @kept_volumes, generation = generation + 1
 WHERE id = @id AND removed_at IS NULL;
 
 -- name: RemoveAccountContainerApps :many
 -- Removes the container apps of an account that is being removed, with
 -- their volumes. Those removed before lose theirs too.
 UPDATE container_apps SET removed_at = COALESCE(removed_at, @now::timestamptz), updated_at = @now, delete_volumes = true,
-    generation = generation + 1
+    kept_volumes = false, generation = generation + 1
 WHERE account_id = @account_id AND deleted_at IS NULL
 RETURNING id;
 

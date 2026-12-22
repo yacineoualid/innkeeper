@@ -29,6 +29,25 @@ func (q *Queries) BumpContainerApp(ctx context.Context, arg BumpContainerAppPara
 	return err
 }
 
+const containerAppVolumesKept = `-- name: ContainerAppVolumesKept :one
+SELECT COALESCE((SELECT c.kept_volumes FROM container_apps c
+    WHERE c.account_id = $1 AND c.name = $2 AND c.removed_at IS NOT NULL
+    ORDER BY c.removed_at DESC LIMIT 1), false)::boolean
+`
+
+type ContainerAppVolumesKeptParams struct {
+	AccountID uuid.UUID
+	Name      string
+}
+
+// Whether the last app of that name was removed without its volumes.
+func (q *Queries) ContainerAppVolumesKept(ctx context.Context, arg ContainerAppVolumesKeptParams) (bool, error) {
+	row := q.db.QueryRow(ctx, containerAppVolumesKept, arg.AccountID, arg.Name)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const countContainerApps = `-- name: CountContainerApps :one
 SELECT count(*) FROM container_apps WHERE account_id = $1 AND removed_at IS NULL
 `
@@ -117,32 +136,36 @@ func (q *Queries) DeleteRegistryLogin(ctx context.Context, arg DeleteRegistryLog
 }
 
 const getContainerApp = `-- name: GetContainerApp :one
-SELECT c.id, c.account_id, c.node_id, c.name, c.file, c.services, c.findings, c.network, c.generation, c.created_by, c.created_at, c.updated_at, c.removed_at, c.delete_volumes, c.deleted_at, c.stopped, a.name AS account_name, a.uid AS account_uid, a.container_ids
+SELECT c.id, c.account_id, c.node_id, c.name, c.file, c.services, c.findings, c.network, c.generation, c.created_by, c.created_at, c.updated_at, c.removed_at, c.delete_volumes, c.deleted_at, c.stopped, c.catalog_app, c.catalog_revision, c.catalog_file_sha256, c.kept_volumes, a.name AS account_name, a.uid AS account_uid, a.container_ids
 FROM container_apps c
 JOIN hosting_accounts a ON a.id = c.account_id
 WHERE c.id = $1
 `
 
 type GetContainerAppRow struct {
-	ID            uuid.UUID
-	AccountID     uuid.UUID
-	NodeID        uuid.UUID
-	Name          string
-	File          string
-	Services      []byte
-	Findings      []byte
-	Network       int32
-	Generation    int64
-	CreatedBy     *uuid.UUID
-	CreatedAt     time.Time
-	UpdatedAt     time.Time
-	RemovedAt     *time.Time
-	DeleteVolumes bool
-	DeletedAt     *time.Time
-	Stopped       bool
-	AccountName   string
-	AccountUid    int32
-	ContainerIds  pgtype.Int4
+	ID                uuid.UUID
+	AccountID         uuid.UUID
+	NodeID            uuid.UUID
+	Name              string
+	File              string
+	Services          []byte
+	Findings          []byte
+	Network           int32
+	Generation        int64
+	CreatedBy         *uuid.UUID
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+	RemovedAt         *time.Time
+	DeleteVolumes     bool
+	DeletedAt         *time.Time
+	Stopped           bool
+	CatalogApp        *string
+	CatalogRevision   pgtype.Int4
+	CatalogFileSha256 []byte
+	KeptVolumes       bool
+	AccountName       string
+	AccountUid        int32
+	ContainerIds      pgtype.Int4
 }
 
 // A container app, removed or not, with its project's name, UID and range
@@ -167,6 +190,10 @@ func (q *Queries) GetContainerApp(ctx context.Context, id uuid.UUID) (GetContain
 		&i.DeleteVolumes,
 		&i.DeletedAt,
 		&i.Stopped,
+		&i.CatalogApp,
+		&i.CatalogRevision,
+		&i.CatalogFileSha256,
+		&i.KeptVolumes,
 		&i.AccountName,
 		&i.AccountUid,
 		&i.ContainerIds,
@@ -299,7 +326,7 @@ func (q *Queries) ListContainerAppVariables(ctx context.Context, appID uuid.UUID
 }
 
 const listContainerApps = `-- name: ListContainerApps :many
-SELECT c.id, c.account_id, c.node_id, c.name, c.file, c.services, c.findings, c.network, c.generation, c.created_by, c.created_at, c.updated_at, c.removed_at, c.delete_volumes, c.deleted_at, c.stopped,
+SELECT c.id, c.account_id, c.node_id, c.name, c.file, c.services, c.findings, c.network, c.generation, c.created_by, c.created_at, c.updated_at, c.removed_at, c.delete_volumes, c.deleted_at, c.stopped, c.catalog_app, c.catalog_revision, c.catalog_file_sha256, c.kept_volumes,
     (o.object_id IS NOT NULL)::boolean AS placed,
     COALESCE(o.observed_generation, 0)::bigint AS observed_generation,
     COALESCE(o.state, '')::text AS state,
@@ -329,6 +356,10 @@ type ListContainerAppsRow struct {
 	DeleteVolumes      bool
 	DeletedAt          *time.Time
 	Stopped            bool
+	CatalogApp         *string
+	CatalogRevision    pgtype.Int4
+	CatalogFileSha256  []byte
+	KeptVolumes        bool
 	Placed             bool
 	ObservedGeneration int64
 	State              string
@@ -365,6 +396,10 @@ func (q *Queries) ListContainerApps(ctx context.Context, accountID uuid.UUID) ([
 			&i.DeleteVolumes,
 			&i.DeletedAt,
 			&i.Stopped,
+			&i.CatalogApp,
+			&i.CatalogRevision,
+			&i.CatalogFileSha256,
+			&i.KeptVolumes,
 			&i.Placed,
 			&i.ObservedGeneration,
 			&i.State,
@@ -469,7 +504,7 @@ func (q *Queries) MarkContainerAppDeleted(ctx context.Context, arg MarkContainer
 
 const removeAccountContainerApps = `-- name: RemoveAccountContainerApps :many
 UPDATE container_apps SET removed_at = COALESCE(removed_at, $1::timestamptz), updated_at = $1, delete_volumes = true,
-    generation = generation + 1
+    kept_volumes = false, generation = generation + 1
 WHERE account_id = $2 AND deleted_at IS NULL
 RETURNING id
 `
@@ -503,22 +538,52 @@ func (q *Queries) RemoveAccountContainerApps(ctx context.Context, arg RemoveAcco
 
 const removeContainerApp = `-- name: RemoveContainerApp :execrows
 UPDATE container_apps SET removed_at = $1::timestamptz, updated_at = $1, delete_volumes = $2,
-    generation = generation + 1
-WHERE id = $3 AND removed_at IS NULL
+    kept_volumes = $3, generation = generation + 1
+WHERE id = $4 AND removed_at IS NULL
 `
 
 type RemoveContainerAppParams struct {
 	Now           time.Time
 	DeleteVolumes bool
+	KeptVolumes   bool
 	ID            uuid.UUID
 }
 
 func (q *Queries) RemoveContainerApp(ctx context.Context, arg RemoveContainerAppParams) (int64, error) {
-	result, err := q.db.Exec(ctx, removeContainerApp, arg.Now, arg.DeleteVolumes, arg.ID)
+	result, err := q.db.Exec(ctx, removeContainerApp,
+		arg.Now,
+		arg.DeleteVolumes,
+		arg.KeptVolumes,
+		arg.ID,
+	)
 	if err != nil {
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const setContainerAppCatalog = `-- name: SetContainerAppCatalog :exec
+UPDATE container_apps SET catalog_app = $1::text, catalog_revision = $2::integer,
+    catalog_file_sha256 = $3::bytea
+WHERE id = $4
+`
+
+type SetContainerAppCatalogParams struct {
+	CatalogApp        string
+	CatalogRevision   int32
+	CatalogFileSha256 []byte
+	ID                uuid.UUID
+}
+
+// Where in the catalogue an app and its file come from.
+func (q *Queries) SetContainerAppCatalog(ctx context.Context, arg SetContainerAppCatalogParams) error {
+	_, err := q.db.Exec(ctx, setContainerAppCatalog,
+		arg.CatalogApp,
+		arg.CatalogRevision,
+		arg.CatalogFileSha256,
+		arg.ID,
+	)
+	return err
 }
 
 const setContainerAppStopped = `-- name: SetContainerAppStopped :execrows

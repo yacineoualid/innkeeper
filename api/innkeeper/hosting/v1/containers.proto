@@ -110,6 +110,34 @@ message ContainerApp {
   // The last update of its images; not set without one, or once the
   // server's agent started again.
   ImageUpdate image_update = 13;
+  // Set for an app from the catalogue (ADR-0027).
+  CatalogOrigin catalog = 14;
+}
+
+// CatalogOrigin is where in the catalogue an app comes from.
+message CatalogOrigin {
+  // The catalogue's ID and name for it, such as "ghost" and "Ghost". The
+  // name is the ID once the catalogue no longer has the app.
+  string app_id = 1;
+  string name = 2;
+  // The revision of the catalogue that the app's file is from.
+  uint32 revision = 3;
+  // The file was changed since.
+  bool changed = 4;
+  // The page where the app is set up, such as "/ghost", and what to do
+  // there.
+  string setup_path = 5;
+  string setup_text = 6;
+  // Set when the catalogue has a newer file.
+  CatalogUpgrade upgrade = 7;
+}
+
+// CatalogUpgrade is a newer Compose file from the catalogue.
+message CatalogUpgrade {
+  uint32 revision = 1;
+  // What changed, in a sentence or two.
+  string notes = 2;
+  string file = 3;
 }
 
 // ImageUpdateState is how an update of an app's images goes.
@@ -292,6 +320,10 @@ message RemoveContainerAppRequest {
   // Also deletes the data in its named volumes. Its folder in the home
   // stays either way.
   bool delete_volumes = 2;
+  // Also removes the App sites that lead to it. Without it, an app that a
+  // site leads to cannot be removed. Path routes of other sites must be
+  // removed first either way.
+  bool remove_sites = 3;
 }
 
 message RemoveContainerAppResponse {}

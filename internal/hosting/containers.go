@@ -6,6 +6,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"net/netip"
 	"slices"
 	"strconv"
 	"strings"
@@ -21,6 +22,7 @@ import (
 	hostingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/hosting/catalog"
 	"github.com/yacineoualid/innkeeper/internal/hosting/compose"
 	"github.com/yacineoualid/innkeeper/internal/hosting/container"
 	"github.com/yacineoualid/innkeeper/internal/hosting/process"
@@ -90,6 +92,7 @@ func (h containerHandler) ListContainerApps(ctx context.Context, req *hostingv1.
 			return nil, h.s.fail(ctx, "read a container app", err)
 		}
 		m.Variables = byApp[r.ID]
+		m.Catalog = h.s.catalogOrigin(r)
 		res.Apps = append(res.Apps, m)
 	}
 	for _, l := range logins {
@@ -470,66 +473,90 @@ func (h containerHandler) CreateContainerApp(ctx context.Context, req *hostingv1
 	if err := process.CheckName(req.GetName()); err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, "name: "+err.Error())
 	}
-	id := uuid.New()
-	ip := auth.PeerAddr(ctx)
-	now := s.cfg.Now()
+	n := newApp{
+		id: uuid.New(), name: req.GetName(), file: req.GetFile(), set: req.GetSetVariables(),
+		by: p.UserID, ip: auth.PeerAddr(ctx), now: s.cfg.Now(),
+	}
 	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		a, err := lockProject(ctx, q, accountID)
 		if err != nil {
 			return err
 		}
-		n, err := q.CountContainerApps(ctx, accountID)
-		if err != nil {
-			return err
-		}
-		if n >= container.MaxPerProject {
-			return connect.NewError(connect.CodeResourceExhausted,
-				"a project may have "+strconv.Itoa(container.MaxPerProject)+" container apps; remove one first")
-		}
-		networks, err := q.UsedContainerNetworks(ctx, accountID)
-		if err != nil {
-			return err
-		}
-		network := lowestFree(networks, 1)
-		if network > container.LastNetwork {
-			return connect.NewError(connect.CodeResourceExhausted, "too many removed container apps wait for the project's server; try again once it is connected")
-		}
-		// First without its services: its variables and ports refer to it.
-		if err := q.InsertContainerApp(ctx, db.InsertContainerAppParams{
-			ID: id, AccountID: accountID, NodeID: a.NodeID, Name: req.GetName(), Services: []byte{}, Findings: []byte{},
-			Network: network, CreatedBy: &p.UserID, Now: now,
-		}); store.IsUniqueViolation(err) {
-			return connect.NewError(connect.CodeAlreadyExists,
-				"this project has a container app named "+req.GetName()+" already, or it is still being removed")
-		} else if err != nil {
-			return err
-		}
-		spec, services, findings, err := h.save(ctx, q, a, id, req.GetFile(), req.GetSetVariables(), nil, p.UserID, now)
-		if err != nil {
-			return err
-		}
-		if _, err := q.UpdateContainerApp(ctx, db.UpdateContainerAppParams{
-			ID: id, File: req.GetFile(), Services: services, Findings: findings, Now: now,
-		}); err != nil {
-			return err
-		}
-		if _, err := audit.Append(ctx, q, now, audit.Event{
-			Action: audit.ActionContainerAppCreated, ActorUserID: &p.UserID, ActorIP: &ip,
-			TargetType: "container_app", TargetID: id.String(),
-			Details: appDetails(a.Name, req.GetName(), spec, req.GetSetVariables(), nil),
-		}); err != nil {
-			return err
-		}
-		return s.events.Publish(ctx, tx, jobs.Event{Type: EventContainerAppChanged, Subject: id.String()})
+		return h.insert(ctx, tx, q, a, n)
 	})
 	if err != nil {
 		return nil, s.fail(ctx, "create container app", err)
 	}
-	m, err := h.one(ctx, accountID, id)
+	m, err := h.one(ctx, accountID, n.id)
 	if err != nil {
 		return nil, err
 	}
 	return &hostingv1.CreateContainerAppResponse{App: m}, nil
+}
+
+// newApp is a container app to make, with a checked name.
+type newApp struct {
+	id         uuid.UUID
+	name, file string
+	set        []*hostingv1.VariableInput
+	// catalog is the app of the catalogue that the file is from, if any.
+	catalog *catalog.App
+	by      uuid.UUID
+	ip      netip.Addr
+	now     time.Time
+}
+
+// insert makes a container app. The caller holds the project's lock.
+func (h containerHandler) insert(ctx context.Context, tx pgx.Tx, q *db.Queries, a db.HostingAccount, n newApp) error {
+	count, err := q.CountContainerApps(ctx, a.ID)
+	if err != nil {
+		return err
+	}
+	if count >= container.MaxPerProject {
+		return connect.NewError(connect.CodeResourceExhausted,
+			"a project may have "+strconv.Itoa(container.MaxPerProject)+" container apps; remove one first")
+	}
+	networks, err := q.UsedContainerNetworks(ctx, a.ID)
+	if err != nil {
+		return err
+	}
+	network := lowestFree(networks, 1)
+	if network > container.LastNetwork {
+		return connect.NewError(connect.CodeResourceExhausted, "too many removed container apps wait for the project's server; try again once it is connected")
+	}
+	// First without its services: its variables and ports refer to it.
+	if err := q.InsertContainerApp(ctx, db.InsertContainerAppParams{
+		ID: n.id, AccountID: a.ID, NodeID: a.NodeID, Name: n.name, Services: []byte{}, Findings: []byte{},
+		Network: network, CreatedBy: &n.by, Now: n.now,
+	}); store.IsUniqueViolation(err) {
+		return connect.NewError(connect.CodeAlreadyExists,
+			"this project has a container app named "+n.name+" already, or it is still being removed")
+	} else if err != nil {
+		return err
+	}
+	spec, services, findings, err := h.save(ctx, q, a, n.id, n.file, n.set, nil, n.by, n.now)
+	if err != nil {
+		return err
+	}
+	if _, err := q.UpdateContainerApp(ctx, db.UpdateContainerAppParams{
+		ID: n.id, File: n.file, Services: services, Findings: findings, Now: n.now,
+	}); err != nil {
+		return err
+	}
+	details := appDetails(a.Name, n.name, spec, n.set, nil)
+	if n.catalog != nil {
+		if err := q.SetContainerAppCatalog(ctx, catalogParams(n.id, *n.catalog)); err != nil {
+			return err
+		}
+		details["catalog"] = catalogDetail(*n.catalog)
+	}
+	if _, err := audit.Append(ctx, q, n.now, audit.Event{
+		Action: audit.ActionContainerAppCreated, ActorUserID: &n.by, ActorIP: &n.ip,
+		TargetType: "container_app", TargetID: n.id.String(), Details: details,
+	}); err != nil {
+		return err
+	}
+	return h.s.events.Publish(ctx, tx, jobs.Event{Type: EventContainerAppChanged, Subject: n.id.String()})
 }
 
 // lockContainerApp locks an app's project and returns both; a removed one
@@ -572,23 +599,9 @@ func (h containerHandler) UpdateContainerApp(ctx context.Context, req *hostingv1
 		if app, a, err = lockContainerApp(ctx, q, req.GetId()); err != nil {
 			return err
 		}
-		spec, services, findings, err := h.save(ctx, q, a, app.ID, req.GetFile(), req.GetSetVariables(), req.GetRemoveVariables(), p.UserID, now)
-		if err != nil {
-			return err
-		}
-		if _, err := q.UpdateContainerApp(ctx, db.UpdateContainerAppParams{
-			ID: app.ID, File: req.GetFile(), Services: services, Findings: findings, Now: now,
-		}); err != nil {
-			return err
-		}
-		if _, err := audit.Append(ctx, q, now, audit.Event{
-			Action: audit.ActionContainerAppUpdated, ActorUserID: &p.UserID, ActorIP: &ip,
-			TargetType: "container_app", TargetID: app.ID.String(),
-			Details: appDetails(a.Name, app.Name, spec, req.GetSetVariables(), req.GetRemoveVariables()),
-		}); err != nil {
-			return err
-		}
-		return s.events.Publish(ctx, tx, jobs.Event{Type: EventContainerAppChanged, Subject: app.ID.String()})
+		return h.change(ctx, tx, q, a, app, change{
+			file: req.GetFile(), set: req.GetSetVariables(), remove: req.GetRemoveVariables(), by: p.UserID, ip: ip, now: now,
+		})
 	})
 	if err != nil {
 		return nil, s.fail(ctx, "change container app", err)
@@ -598,6 +611,46 @@ func (h containerHandler) UpdateContainerApp(ctx context.Context, req *hostingv1
 		return nil, err
 	}
 	return &hostingv1.UpdateContainerAppResponse{App: m}, nil
+}
+
+// change is a new file for an app, and what changes in its variables.
+type change struct {
+	file   string
+	set    []*hostingv1.VariableInput
+	remove []string
+	// catalog is the app of the catalogue that the file is from now, if it
+	// is a new one.
+	catalog *catalog.App
+	by      uuid.UUID
+	ip      netip.Addr
+	now     time.Time
+}
+
+// change changes an app. The caller holds the project's lock.
+func (h containerHandler) change(ctx context.Context, tx pgx.Tx, q *db.Queries, a db.HostingAccount, app db.GetContainerAppRow, c change) error {
+	spec, services, findings, err := h.save(ctx, q, a, app.ID, c.file, c.set, c.remove, c.by, c.now)
+	if err != nil {
+		return err
+	}
+	if _, err := q.UpdateContainerApp(ctx, db.UpdateContainerAppParams{
+		ID: app.ID, File: c.file, Services: services, Findings: findings, Now: c.now,
+	}); err != nil {
+		return err
+	}
+	details := appDetails(a.Name, app.Name, spec, c.set, c.remove)
+	if c.catalog != nil {
+		if err := q.SetContainerAppCatalog(ctx, catalogParams(app.ID, *c.catalog)); err != nil {
+			return err
+		}
+		details["catalog"] = catalogDetail(*c.catalog)
+	}
+	if _, err := audit.Append(ctx, q, c.now, audit.Event{
+		Action: audit.ActionContainerAppUpdated, ActorUserID: &c.by, ActorIP: &c.ip,
+		TargetType: "container_app", TargetID: app.ID.String(), Details: details,
+	}); err != nil {
+		return err
+	}
+	return h.s.events.Publish(ctx, tx, jobs.Event{Type: EventContainerAppChanged, Subject: app.ID.String()})
 }
 
 func (h containerHandler) RemoveContainerApp(ctx context.Context, req *hostingv1.RemoveContainerAppRequest) (*hostingv1.RemoveContainerAppResponse, error) {
@@ -613,10 +666,27 @@ func (h containerHandler) RemoveContainerApp(ctx context.Context, req *hostingv1
 		if err != nil {
 			return err
 		}
+		var spec agentv1.ContainerAppSpec
+		if err := proto.Unmarshal(app.Services, &spec); err != nil {
+			return fmt.Errorf("the services of container app %s: %w", app.ID, err)
+		}
+		if req.GetRemoveSites() {
+			ids, err := q.AppSitesOfContainerApp(ctx, app.ID)
+			if err != nil {
+				return err
+			}
+			for _, id := range ids {
+				if err := (siteHandler{s}).remove(ctx, tx, q, id, p.UserID, ip, now); err != nil {
+					return err
+				}
+			}
+		}
 		if err := appServes(ctx, q, app); err != nil {
 			return err
 		}
-		if _, err := q.RemoveContainerApp(ctx, db.RemoveContainerAppParams{ID: app.ID, DeleteVolumes: req.GetDeleteVolumes(), Now: now}); err != nil {
+		if _, err := q.RemoveContainerApp(ctx, db.RemoveContainerAppParams{
+			ID: app.ID, DeleteVolumes: req.GetDeleteVolumes(), KeptVolumes: !req.GetDeleteVolumes() && len(spec.GetVolumes()) > 0, Now: now,
+		}); err != nil {
 			return err
 		}
 		if _, err := audit.Append(ctx, q, now, audit.Event{

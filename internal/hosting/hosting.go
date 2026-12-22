@@ -26,6 +26,7 @@ import (
 	hostingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1"
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1/hostingv1connect"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
+	"github.com/yacineoualid/innkeeper/internal/hosting/catalog"
 	"github.com/yacineoualid/innkeeper/internal/hosting/container"
 	"github.com/yacineoualid/innkeeper/internal/hosting/database"
 	"github.com/yacineoualid/innkeeper/internal/hosting/process"
@@ -55,6 +56,8 @@ type Config struct {
 	// Keyring seals processes' secrets (ADR-0025); without it, secrets
 	// cannot be set.
 	Keyring *secrets.Keyring
+	// Catalog is the apps that projects can install (ADR-0027).
+	Catalog catalog.Catalog
 }
 
 // Resolver looks up a host's addresses; *net.Resolver is one.
@@ -116,6 +119,7 @@ func (s *Service) Register(server *connect.Server) {
 	hostingv1connect.RegisterFileServiceHandler(server, fileHandler{s})
 	hostingv1connect.RegisterProcessServiceHandler(server, processHandler{s})
 	hostingv1connect.RegisterContainerAppServiceHandler(server, containerHandler{s})
+	hostingv1connect.RegisterCatalogServiceHandler(server, catalogHandler{s})
 }
 
 // Subscribers returns the job that places changed accounts on their

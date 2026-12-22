@@ -22,11 +22,13 @@ import (
 
 	"connectrpc.com/connect/v2"
 
+	catalogfiles "github.com/yacineoualid/innkeeper/catalog"
 	setupv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/setup/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/core"
 	"github.com/yacineoualid/innkeeper/internal/edges"
 	"github.com/yacineoualid/innkeeper/internal/hosting"
+	"github.com/yacineoualid/innkeeper/internal/hosting/catalog"
 	"github.com/yacineoualid/innkeeper/internal/identity"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/logging"
@@ -285,7 +287,12 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 		log.Error("cannot start", "error", err)
 		return 1
 	}
-	hostingSvc := hosting.New(st, nodeSvc, runner, hosting.Config{Keyring: keyring}, log)
+	apps, err := catalog.Load(ctx, catalogfiles.Files)
+	if err != nil {
+		log.Error("cannot start", "error", err)
+		return 1
+	}
+	hostingSvc := hosting.New(st, nodeSvc, runner, hosting.Config{Keyring: keyring, Catalog: apps}, log)
 	edgeSvc := edges.New(st, nodeSvc, log)
 	edgeSvc.Register(nodeSvc)
 	setupSvc := setup.New(st, keyring, setup.Config{PublicURL: o.publicURL, Events: runner}, log)

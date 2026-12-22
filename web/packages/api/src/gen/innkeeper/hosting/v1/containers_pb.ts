@@ -17,7 +17,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/hosting/v1/containers.proto.
  */
 export const file_innkeeper_hosting_v1_containers: GenFile = /*@__PURE__*/
-  fileDesc("CiVpbm5rZWVwZXIvaG9zdGluZy92MS9jb250YWluZXJzLnByb3RvEhRpbm5rZWVwZXIuaG9zdGluZy52MSLGAwoMQ29udGFpbmVyQXBwEgoKAmlkGAEgASgJEhIKCnByb2plY3RfaWQYAiABKAkSDAoEbmFtZRgDIAEoCRIMCgRmaWxlGAQgASgJEjwKCXZhcmlhYmxlcxgFIAMoCzIpLmlubmtlZXBlci5ob3N0aW5nLnYxLkVudmlyb25tZW50VmFyaWFibGUSNgoIc2VydmljZXMYBiADKAsyJC5pbm5rZWVwZXIuaG9zdGluZy52MS5Db21wb3NlU2VydmljZRI2CghmaW5kaW5ncxgHIAMoCzIkLmlubmtlZXBlci5ob3N0aW5nLnYxLkNvbXBvc2VGaW5kaW5nEjEKBXN0YXRlGAggASgOMiIuaW5ua2VlcGVyLmhvc3RpbmcudjEuUHJvY2Vzc1N0YXRlEg4KBnJlYXNvbhgJIAEoCRIPCgdtZXNzYWdlGAogASgJEi4KCmNyZWF0ZWRfYXQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg8KB3N0b3BwZWQYDCABKAgSNwoMaW1hZ2VfdXBkYXRlGA0gASgLMiEuaW5ua2VlcGVyLmhvc3RpbmcudjEuSW1hZ2VVcGRhdGUijwEKC0ltYWdlVXBkYXRlEjUKBXN0YXRlGAEgASgOMiYuaW5ua2VlcGVyLmhvc3RpbmcudjEuSW1hZ2VVcGRhdGVTdGF0ZRImCgJhdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDwoHbWVzc2FnZRgDIAEoCRIQCghzZXJ2aWNlcxgEIAMoCSKaAgoOQ29tcG9zZVNlcnZpY2USDAoEbmFtZRgBIAEoCRINCgVpbWFnZRgCIAEoCRIwCgVwb3J0cxgDIAMoCzIhLmlubmtlZXBlci5ob3N0aW5nLnYxLkNvbXBvc2VQb3J0Eg8KB3ZvbHVtZXMYBCADKAkSDwoHZm9sZGVycxgFIAMoCRI6CgVzdGF0ZRgGIAEoDjIrLmlubmtlZXBlci5ob3N0aW5nLnYxLkNvbnRhaW5lclNlcnZpY2VTdGF0ZRIPCgdtZXNzYWdlGAcgASgJEhQKDGltYWdlX2RpZ2VzdBgIIAEoCRI0ChBpbWFnZV9jcmVhdGVkX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCIzCgtDb21wb3NlUG9ydBIWCg5jb250YWluZXJfcG9ydBgBIAEoDRIMCgRwb3J0GAIgASgNIncKDkNvbXBvc2VGaW5kaW5nEjYKBGtpbmQYASABKA4yKC5pbm5rZWVwZXIuaG9zdGluZy52MS5Db21wb3NlRmluZGluZ0tpbmQSDwoHc2VydmljZRgCIAEoCRILCgNrZXkYAyABKAkSDwoHbWVzc2FnZRgEIAEoCSJlCg9Db21wb3NlVmFyaWFibGUSDAoEbmFtZRgBIAEoCRIVCg1kZWZhdWx0X3ZhbHVlGAIgASgJEhAKCHJlcXVpcmVkGAMgASgIEgsKA3NldBgEIAEoCBIOCgZzZWNyZXQYBSABKAgiPAoNVmFyaWFibGVJbnB1dBIMCgRuYW1lGAEgASgJEg0KBXZhbHVlGAIgASgJEg4KBnNlY3JldBgDIAEoCCJhCg1SZWdpc3RyeUxvZ2luEg4KBnNlcnZlchgBIAEoCRIQCgh1c2VybmFtZRgCIAEoCRIuCgp1cGRhdGVkX2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCIuChhMaXN0Q29udGFpbmVyQXBwc1JlcXVlc3QSEgoKcHJvamVjdF9pZBgBIAEoCSKLAQoZTGlzdENvbnRhaW5lckFwcHNSZXNwb25zZRIwCgRhcHBzGAEgAygLMiIuaW5ua2VlcGVyLmhvc3RpbmcudjEuQ29udGFpbmVyQXBwEjwKD3JlZ2lzdHJ5X2xvZ2lucxgCIAMoCzIjLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlZ2lzdHJ5TG9naW4ioQEKF0NoZWNrQ29tcG9zZUZpbGVSZXF1ZXN0EhIKCnByb2plY3RfaWQYASABKAkSDgoGYXBwX2lkGAIgASgJEgwKBGZpbGUYAyABKAkSOgoNc2V0X3ZhcmlhYmxlcxgEIAMoCzIjLmlubmtlZXBlci5ob3N0aW5nLnYxLlZhcmlhYmxlSW5wdXQSGAoQcmVtb3ZlX3ZhcmlhYmxlcxgFIAMoCSLEAQoYQ2hlY2tDb21wb3NlRmlsZVJlc3BvbnNlEjYKCHNlcnZpY2VzGAEgAygLMiQuaW5ua2VlcGVyLmhvc3RpbmcudjEuQ29tcG9zZVNlcnZpY2USNgoIZmluZGluZ3MYAiADKAsyJC5pbm5rZWVwZXIuaG9zdGluZy52MS5Db21wb3NlRmluZGluZxI4Cgl2YXJpYWJsZXMYAyADKAsyJS5pbm5rZWVwZXIuaG9zdGluZy52MS5Db21wb3NlVmFyaWFibGUihwEKGUNyZWF0ZUNvbnRhaW5lckFwcFJlcXVlc3QSEgoKcHJvamVjdF9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEgwKBGZpbGUYAyABKAkSOgoNc2V0X3ZhcmlhYmxlcxgEIAMoCzIjLmlubmtlZXBlci5ob3N0aW5nLnYxLlZhcmlhYmxlSW5wdXQiTQoaQ3JlYXRlQ29udGFpbmVyQXBwUmVzcG9uc2USLwoDYXBwGAEgASgLMiIuaW5ua2VlcGVyLmhvc3RpbmcudjEuQ29udGFpbmVyQXBwIosBChlVcGRhdGVDb250YWluZXJBcHBSZXF1ZXN0EgoKAmlkGAEgASgJEgwKBGZpbGUYAiABKAkSOgoNc2V0X3ZhcmlhYmxlcxgDIAMoCzIjLmlubmtlZXBlci5ob3N0aW5nLnYxLlZhcmlhYmxlSW5wdXQSGAoQcmVtb3ZlX3ZhcmlhYmxlcxgEIAMoCSJNChpVcGRhdGVDb250YWluZXJBcHBSZXNwb25zZRIvCgNhcHAYASABKAsyIi5pbm5rZWVwZXIuaG9zdGluZy52MS5Db250YWluZXJBcHAiPwoZUmVtb3ZlQ29udGFpbmVyQXBwUmVxdWVzdBIKCgJpZBgBIAEoCRIWCg5kZWxldGVfdm9sdW1lcxgCIAEoCCIcChpSZW1vdmVDb250YWluZXJBcHBSZXNwb25zZSImChhTdGFydENvbnRhaW5lckFwcFJlcXVlc3QSCgoCaWQYASABKAkiTAoZU3RhcnRDb250YWluZXJBcHBSZXNwb25zZRIvCgNhcHAYASABKAsyIi5pbm5rZWVwZXIuaG9zdGluZy52MS5Db250YWluZXJBcHAiJQoXU3RvcENvbnRhaW5lckFwcFJlcXVlc3QSCgoCaWQYASABKAkiSwoYU3RvcENvbnRhaW5lckFwcFJlc3BvbnNlEi8KA2FwcBgBIAEoCzIiLmlubmtlZXBlci5ob3N0aW5nLnYxLkNvbnRhaW5lckFwcCI5ChpSZXN0YXJ0Q29udGFpbmVyQXBwUmVxdWVzdBIKCgJpZBgBIAEoCRIPCgdzZXJ2aWNlGAIgASgJIh0KG1Jlc3RhcnRDb250YWluZXJBcHBSZXNwb25zZSIqChxVcGRhdGVDb250YWluZXJJbWFnZXNSZXF1ZXN0EgoKAmlkGAEgASgJIh8KHVVwZGF0ZUNvbnRhaW5lckltYWdlc1Jlc3BvbnNlIkUKF1JlYWRDb250YWluZXJMb2dSZXF1ZXN0EgoKAmlkGAEgASgJEg8KB3NlcnZpY2UYAiABKAkSDQoFbGluZXMYAyABKA0ijwEKGFJlYWRDb250YWluZXJMb2dSZXNwb25zZRIzCgVsaW5lcxgBIAMoCzIkLmlubmtlZXBlci5ob3N0aW5nLnYxLlByb2Nlc3NMb2dMaW5lEhEKCXRydW5jYXRlZBgCIAEoCBIrCgdyZWFkX2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCIkChZSZWFkVm9sdW1lU2l6ZXNSZXF1ZXN0EgoKAmlkGAEgASgJInkKF1JlYWRWb2x1bWVTaXplc1Jlc3BvbnNlEjEKB3ZvbHVtZXMYASADKAsyIC5pbm5rZWVwZXIuaG9zdGluZy52MS5Wb2x1bWVTaXplEisKB3JlYWRfYXQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIi4KClZvbHVtZVNpemUSDAoEbmFtZRgBIAEoCRISCgpzaXplX2J5dGVzGAIgASgEImEKF1NldFJlZ2lzdHJ5TG9naW5SZXF1ZXN0EhIKCnByb2plY3RfaWQYASABKAkSDgoGc2VydmVyGAIgASgJEhAKCHVzZXJuYW1lGAMgASgJEhAKCHBhc3N3b3JkGAQgASgJIhoKGFNldFJlZ2lzdHJ5TG9naW5SZXNwb25zZSJAChpSZW1vdmVSZWdpc3RyeUxvZ2luUmVxdWVzdBISCgpwcm9qZWN0X2lkGAEgASgJEg4KBnNlcnZlchgCIAEoCSIdChtSZW1vdmVSZWdpc3RyeUxvZ2luUmVzcG9uc2UqkgEKEEltYWdlVXBkYXRlU3RhdGUSIgoeSU1BR0VfVVBEQVRFX1NUQVRFX1VOU1BFQ0lGSUVEEAASHgoaSU1BR0VfVVBEQVRFX1NUQVRFX1JVTk5JTkcQARIbChdJTUFHRV9VUERBVEVfU1RBVEVfRE9ORRACEh0KGUlNQUdFX1VQREFURV9TVEFURV9GQUlMRUQQAyruAgoVQ29udGFpbmVyU2VydmljZVN0YXRlEicKI0NPTlRBSU5FUl9TRVJWSUNFX1NUQVRFX1VOU1BFQ0lGSUVEEAASIwofQ09OVEFJTkVSX1NFUlZJQ0VfU1RBVEVfU1RPUFBFRBABEiMKH0NPTlRBSU5FUl9TRVJWSUNFX1NUQVRFX1dBSVRJTkcQAhIkCiBDT05UQUlORVJfU0VSVklDRV9TVEFURV9TVEFSVElORxADEiMKH0NPTlRBSU5FUl9TRVJWSUNFX1NUQVRFX1JVTk5JTkcQBBIlCiFDT05UQUlORVJfU0VSVklDRV9TVEFURV9VTkhFQUxUSFkQBRImCiJDT05UQUlORVJfU0VSVklDRV9TVEFURV9SRVNUQVJUSU5HEAYSJAogQ09OVEFJTkVSX1NFUlZJQ0VfU1RBVEVfRklOSVNIRUQQBxIiCh5DT05UQUlORVJfU0VSVklDRV9TVEFURV9GQUlMRUQQCCqAAQoSQ29tcG9zZUZpbmRpbmdLaW5kEiQKIENPTVBPU0VfRklORElOR19LSU5EX1VOU1BFQ0lGSUVEEAASIgoeQ09NUE9TRV9GSU5ESU5HX0tJTkRfTk9fRUZGRUNUEAESIAocQ09NUE9TRV9GSU5ESU5HX0tJTkRfUkVGVVNFRBACMrYOChNDb250YWluZXJBcHBTZXJ2aWNlEokBChFMaXN0Q29udGFpbmVyQXBwcxIuLmlubmtlZXBlci5ob3N0aW5nLnYxLkxpc3RDb250YWluZXJBcHBzUmVxdWVzdBovLmlubmtlZXBlci5ob3N0aW5nLnYxLkxpc3RDb250YWluZXJBcHBzUmVzcG9uc2UiE5ACAdLzGAxob3N0aW5nLnJlYWQShQEKEENoZWNrQ29tcG9zZUZpbGUSLS5pbm5rZWVwZXIuaG9zdGluZy52MS5DaGVja0NvbXBvc2VGaWxlUmVxdWVzdBouLmlubmtlZXBlci5ob3N0aW5nLnYxLkNoZWNrQ29tcG9zZUZpbGVSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEosBChJDcmVhdGVDb250YWluZXJBcHASLy5pbm5rZWVwZXIuaG9zdGluZy52MS5DcmVhdGVDb250YWluZXJBcHBSZXF1ZXN0GjAuaW5ua2VlcGVyLmhvc3RpbmcudjEuQ3JlYXRlQ29udGFpbmVyQXBwUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRKLAQoSVXBkYXRlQ29udGFpbmVyQXBwEi8uaW5ua2VlcGVyLmhvc3RpbmcudjEuVXBkYXRlQ29udGFpbmVyQXBwUmVxdWVzdBowLmlubmtlZXBlci5ob3N0aW5nLnYxLlVwZGF0ZUNvbnRhaW5lckFwcFJlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2USiwEKElJlbW92ZUNvbnRhaW5lckFwcBIvLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlbW92ZUNvbnRhaW5lckFwcFJlcXVlc3QaMC5pbm5rZWVwZXIuaG9zdGluZy52MS5SZW1vdmVDb250YWluZXJBcHBSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEogBChFTdGFydENvbnRhaW5lckFwcBIuLmlubmtlZXBlci5ob3N0aW5nLnYxLlN0YXJ0Q29udGFpbmVyQXBwUmVxdWVzdBovLmlubmtlZXBlci5ob3N0aW5nLnYxLlN0YXJ0Q29udGFpbmVyQXBwUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRKFAQoQU3RvcENvbnRhaW5lckFwcBItLmlubmtlZXBlci5ob3N0aW5nLnYxLlN0b3BDb250YWluZXJBcHBSZXF1ZXN0Gi4uaW5ua2VlcGVyLmhvc3RpbmcudjEuU3RvcENvbnRhaW5lckFwcFJlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2USjgEKE1Jlc3RhcnRDb250YWluZXJBcHASMC5pbm5rZWVwZXIuaG9zdGluZy52MS5SZXN0YXJ0Q29udGFpbmVyQXBwUmVxdWVzdBoxLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlc3RhcnRDb250YWluZXJBcHBSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEpQBChVVcGRhdGVDb250YWluZXJJbWFnZXMSMi5pbm5rZWVwZXIuaG9zdGluZy52MS5VcGRhdGVDb250YWluZXJJbWFnZXNSZXF1ZXN0GjMuaW5ua2VlcGVyLmhvc3RpbmcudjEuVXBkYXRlQ29udGFpbmVySW1hZ2VzUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRKGAQoQUmVhZENvbnRhaW5lckxvZxItLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlYWRDb250YWluZXJMb2dSZXF1ZXN0Gi4uaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVhZENvbnRhaW5lckxvZ1Jlc3BvbnNlIhOQAgHS8xgMaG9zdGluZy5yZWFkEoMBCg9SZWFkVm9sdW1lU2l6ZXMSLC5pbm5rZWVwZXIuaG9zdGluZy52MS5SZWFkVm9sdW1lU2l6ZXNSZXF1ZXN0Gi0uaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVhZFZvbHVtZVNpemVzUmVzcG9uc2UiE5ACAdLzGAxob3N0aW5nLnJlYWQShQEKEFNldFJlZ2lzdHJ5TG9naW4SLS5pbm5rZWVwZXIuaG9zdGluZy52MS5TZXRSZWdpc3RyeUxvZ2luUmVxdWVzdBouLmlubmtlZXBlci5ob3N0aW5nLnYxLlNldFJlZ2lzdHJ5TG9naW5SZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEo4BChNSZW1vdmVSZWdpc3RyeUxvZ2luEjAuaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVtb3ZlUmVnaXN0cnlMb2dpblJlcXVlc3QaMS5pbm5rZWVwZXIuaG9zdGluZy52MS5SZW1vdmVSZWdpc3RyeUxvZ2luUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZULmAQoYY29tLmlubmtlZXBlci5ob3N0aW5nLnYxQg9Db250YWluZXJzUHJvdG9QAVpHZ2l0aHViLmNvbS95YWNpbmVvdWFsaWQvaW5ua2VlcGVyL2dlbi9nby9pbm5rZWVwZXIvaG9zdGluZy92MTtob3N0aW5ndjGiAgNJSFiqAhRJbm5rZWVwZXIuSG9zdGluZy5WMcoCFElubmtlZXBlclxIb3N0aW5nXFYx4gIgSW5ua2VlcGVyXEhvc3RpbmdcVjFcR1BCTWV0YWRhdGHqAhZJbm5rZWVwZXI6Okhvc3Rpbmc6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_innkeeper_hosting_v1_processes, file_innkeeper_options_v1_options]);
+  fileDesc("CiVpbm5rZWVwZXIvaG9zdGluZy92MS9jb250YWluZXJzLnByb3RvEhRpbm5rZWVwZXIuaG9zdGluZy52MSL8AwoMQ29udGFpbmVyQXBwEgoKAmlkGAEgASgJEhIKCnByb2plY3RfaWQYAiABKAkSDAoEbmFtZRgDIAEoCRIMCgRmaWxlGAQgASgJEjwKCXZhcmlhYmxlcxgFIAMoCzIpLmlubmtlZXBlci5ob3N0aW5nLnYxLkVudmlyb25tZW50VmFyaWFibGUSNgoIc2VydmljZXMYBiADKAsyJC5pbm5rZWVwZXIuaG9zdGluZy52MS5Db21wb3NlU2VydmljZRI2CghmaW5kaW5ncxgHIAMoCzIkLmlubmtlZXBlci5ob3N0aW5nLnYxLkNvbXBvc2VGaW5kaW5nEjEKBXN0YXRlGAggASgOMiIuaW5ua2VlcGVyLmhvc3RpbmcudjEuUHJvY2Vzc1N0YXRlEg4KBnJlYXNvbhgJIAEoCRIPCgdtZXNzYWdlGAogASgJEi4KCmNyZWF0ZWRfYXQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg8KB3N0b3BwZWQYDCABKAgSNwoMaW1hZ2VfdXBkYXRlGA0gASgLMiEuaW5ua2VlcGVyLmhvc3RpbmcudjEuSW1hZ2VVcGRhdGUSNAoHY2F0YWxvZxgOIAEoCzIjLmlubmtlZXBlci5ob3N0aW5nLnYxLkNhdGFsb2dPcmlnaW4irwEKDUNhdGFsb2dPcmlnaW4SDgoGYXBwX2lkGAEgASgJEgwKBG5hbWUYAiABKAkSEAoIcmV2aXNpb24YAyABKA0SDwoHY2hhbmdlZBgEIAEoCBISCgpzZXR1cF9wYXRoGAUgASgJEhIKCnNldHVwX3RleHQYBiABKAkSNQoHdXBncmFkZRgHIAEoCzIkLmlubmtlZXBlci5ob3N0aW5nLnYxLkNhdGFsb2dVcGdyYWRlIj8KDkNhdGFsb2dVcGdyYWRlEhAKCHJldmlzaW9uGAEgASgNEg0KBW5vdGVzGAIgASgJEgwKBGZpbGUYAyABKAkijwEKC0ltYWdlVXBkYXRlEjUKBXN0YXRlGAEgASgOMiYuaW5ua2VlcGVyLmhvc3RpbmcudjEuSW1hZ2VVcGRhdGVTdGF0ZRImCgJhdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDwoHbWVzc2FnZRgDIAEoCRIQCghzZXJ2aWNlcxgEIAMoCSKaAgoOQ29tcG9zZVNlcnZpY2USDAoEbmFtZRgBIAEoCRINCgVpbWFnZRgCIAEoCRIwCgVwb3J0cxgDIAMoCzIhLmlubmtlZXBlci5ob3N0aW5nLnYxLkNvbXBvc2VQb3J0Eg8KB3ZvbHVtZXMYBCADKAkSDwoHZm9sZGVycxgFIAMoCRI6CgVzdGF0ZRgGIAEoDjIrLmlubmtlZXBlci5ob3N0aW5nLnYxLkNvbnRhaW5lclNlcnZpY2VTdGF0ZRIPCgdtZXNzYWdlGAcgASgJEhQKDGltYWdlX2RpZ2VzdBgIIAEoCRI0ChBpbWFnZV9jcmVhdGVkX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCIzCgtDb21wb3NlUG9ydBIWCg5jb250YWluZXJfcG9ydBgBIAEoDRIMCgRwb3J0GAIgASgNIncKDkNvbXBvc2VGaW5kaW5nEjYKBGtpbmQYASABKA4yKC5pbm5rZWVwZXIuaG9zdGluZy52MS5Db21wb3NlRmluZGluZ0tpbmQSDwoHc2VydmljZRgCIAEoCRILCgNrZXkYAyABKAkSDwoHbWVzc2FnZRgEIAEoCSJlCg9Db21wb3NlVmFyaWFibGUSDAoEbmFtZRgBIAEoCRIVCg1kZWZhdWx0X3ZhbHVlGAIgASgJEhAKCHJlcXVpcmVkGAMgASgIEgsKA3NldBgEIAEoCBIOCgZzZWNyZXQYBSABKAgiPAoNVmFyaWFibGVJbnB1dBIMCgRuYW1lGAEgASgJEg0KBXZhbHVlGAIgASgJEg4KBnNlY3JldBgDIAEoCCJhCg1SZWdpc3RyeUxvZ2luEg4KBnNlcnZlchgBIAEoCRIQCgh1c2VybmFtZRgCIAEoCRIuCgp1cGRhdGVkX2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCIuChhMaXN0Q29udGFpbmVyQXBwc1JlcXVlc3QSEgoKcHJvamVjdF9pZBgBIAEoCSKLAQoZTGlzdENvbnRhaW5lckFwcHNSZXNwb25zZRIwCgRhcHBzGAEgAygLMiIuaW5ua2VlcGVyLmhvc3RpbmcudjEuQ29udGFpbmVyQXBwEjwKD3JlZ2lzdHJ5X2xvZ2lucxgCIAMoCzIjLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlZ2lzdHJ5TG9naW4ioQEKF0NoZWNrQ29tcG9zZUZpbGVSZXF1ZXN0EhIKCnByb2plY3RfaWQYASABKAkSDgoGYXBwX2lkGAIgASgJEgwKBGZpbGUYAyABKAkSOgoNc2V0X3ZhcmlhYmxlcxgEIAMoCzIjLmlubmtlZXBlci5ob3N0aW5nLnYxLlZhcmlhYmxlSW5wdXQSGAoQcmVtb3ZlX3ZhcmlhYmxlcxgFIAMoCSLEAQoYQ2hlY2tDb21wb3NlRmlsZVJlc3BvbnNlEjYKCHNlcnZpY2VzGAEgAygLMiQuaW5ua2VlcGVyLmhvc3RpbmcudjEuQ29tcG9zZVNlcnZpY2USNgoIZmluZGluZ3MYAiADKAsyJC5pbm5rZWVwZXIuaG9zdGluZy52MS5Db21wb3NlRmluZGluZxI4Cgl2YXJpYWJsZXMYAyADKAsyJS5pbm5rZWVwZXIuaG9zdGluZy52MS5Db21wb3NlVmFyaWFibGUihwEKGUNyZWF0ZUNvbnRhaW5lckFwcFJlcXVlc3QSEgoKcHJvamVjdF9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEgwKBGZpbGUYAyABKAkSOgoNc2V0X3ZhcmlhYmxlcxgEIAMoCzIjLmlubmtlZXBlci5ob3N0aW5nLnYxLlZhcmlhYmxlSW5wdXQiTQoaQ3JlYXRlQ29udGFpbmVyQXBwUmVzcG9uc2USLwoDYXBwGAEgASgLMiIuaW5ua2VlcGVyLmhvc3RpbmcudjEuQ29udGFpbmVyQXBwIosBChlVcGRhdGVDb250YWluZXJBcHBSZXF1ZXN0EgoKAmlkGAEgASgJEgwKBGZpbGUYAiABKAkSOgoNc2V0X3ZhcmlhYmxlcxgDIAMoCzIjLmlubmtlZXBlci5ob3N0aW5nLnYxLlZhcmlhYmxlSW5wdXQSGAoQcmVtb3ZlX3ZhcmlhYmxlcxgEIAMoCSJNChpVcGRhdGVDb250YWluZXJBcHBSZXNwb25zZRIvCgNhcHAYASABKAsyIi5pbm5rZWVwZXIuaG9zdGluZy52MS5Db250YWluZXJBcHAiVQoZUmVtb3ZlQ29udGFpbmVyQXBwUmVxdWVzdBIKCgJpZBgBIAEoCRIWCg5kZWxldGVfdm9sdW1lcxgCIAEoCBIUCgxyZW1vdmVfc2l0ZXMYAyABKAgiHAoaUmVtb3ZlQ29udGFpbmVyQXBwUmVzcG9uc2UiJgoYU3RhcnRDb250YWluZXJBcHBSZXF1ZXN0EgoKAmlkGAEgASgJIkwKGVN0YXJ0Q29udGFpbmVyQXBwUmVzcG9uc2USLwoDYXBwGAEgASgLMiIuaW5ua2VlcGVyLmhvc3RpbmcudjEuQ29udGFpbmVyQXBwIiUKF1N0b3BDb250YWluZXJBcHBSZXF1ZXN0EgoKAmlkGAEgASgJIksKGFN0b3BDb250YWluZXJBcHBSZXNwb25zZRIvCgNhcHAYASABKAsyIi5pbm5rZWVwZXIuaG9zdGluZy52MS5Db250YWluZXJBcHAiOQoaUmVzdGFydENvbnRhaW5lckFwcFJlcXVlc3QSCgoCaWQYASABKAkSDwoHc2VydmljZRgCIAEoCSIdChtSZXN0YXJ0Q29udGFpbmVyQXBwUmVzcG9uc2UiKgocVXBkYXRlQ29udGFpbmVySW1hZ2VzUmVxdWVzdBIKCgJpZBgBIAEoCSIfCh1VcGRhdGVDb250YWluZXJJbWFnZXNSZXNwb25zZSJFChdSZWFkQ29udGFpbmVyTG9nUmVxdWVzdBIKCgJpZBgBIAEoCRIPCgdzZXJ2aWNlGAIgASgJEg0KBWxpbmVzGAMgASgNIo8BChhSZWFkQ29udGFpbmVyTG9nUmVzcG9uc2USMwoFbGluZXMYASADKAsyJC5pbm5rZWVwZXIuaG9zdGluZy52MS5Qcm9jZXNzTG9nTGluZRIRCgl0cnVuY2F0ZWQYAiABKAgSKwoHcmVhZF9hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiJAoWUmVhZFZvbHVtZVNpemVzUmVxdWVzdBIKCgJpZBgBIAEoCSJ5ChdSZWFkVm9sdW1lU2l6ZXNSZXNwb25zZRIxCgd2b2x1bWVzGAEgAygLMiAuaW5ua2VlcGVyLmhvc3RpbmcudjEuVm9sdW1lU2l6ZRIrCgdyZWFkX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCIuCgpWb2x1bWVTaXplEgwKBG5hbWUYASABKAkSEgoKc2l6ZV9ieXRlcxgCIAEoBCJhChdTZXRSZWdpc3RyeUxvZ2luUmVxdWVzdBISCgpwcm9qZWN0X2lkGAEgASgJEg4KBnNlcnZlchgCIAEoCRIQCgh1c2VybmFtZRgDIAEoCRIQCghwYXNzd29yZBgEIAEoCSIaChhTZXRSZWdpc3RyeUxvZ2luUmVzcG9uc2UiQAoaUmVtb3ZlUmVnaXN0cnlMb2dpblJlcXVlc3QSEgoKcHJvamVjdF9pZBgBIAEoCRIOCgZzZXJ2ZXIYAiABKAkiHQobUmVtb3ZlUmVnaXN0cnlMb2dpblJlc3BvbnNlKpIBChBJbWFnZVVwZGF0ZVN0YXRlEiIKHklNQUdFX1VQREFURV9TVEFURV9VTlNQRUNJRklFRBAAEh4KGklNQUdFX1VQREFURV9TVEFURV9SVU5OSU5HEAESGwoXSU1BR0VfVVBEQVRFX1NUQVRFX0RPTkUQAhIdChlJTUFHRV9VUERBVEVfU1RBVEVfRkFJTEVEEAMq7gIKFUNvbnRhaW5lclNlcnZpY2VTdGF0ZRInCiNDT05UQUlORVJfU0VSVklDRV9TVEFURV9VTlNQRUNJRklFRBAAEiMKH0NPTlRBSU5FUl9TRVJWSUNFX1NUQVRFX1NUT1BQRUQQARIjCh9DT05UQUlORVJfU0VSVklDRV9TVEFURV9XQUlUSU5HEAISJAogQ09OVEFJTkVSX1NFUlZJQ0VfU1RBVEVfU1RBUlRJTkcQAxIjCh9DT05UQUlORVJfU0VSVklDRV9TVEFURV9SVU5OSU5HEAQSJQohQ09OVEFJTkVSX1NFUlZJQ0VfU1RBVEVfVU5IRUFMVEhZEAUSJgoiQ09OVEFJTkVSX1NFUlZJQ0VfU1RBVEVfUkVTVEFSVElORxAGEiQKIENPTlRBSU5FUl9TRVJWSUNFX1NUQVRFX0ZJTklTSEVEEAcSIgoeQ09OVEFJTkVSX1NFUlZJQ0VfU1RBVEVfRkFJTEVEEAgqgAEKEkNvbXBvc2VGaW5kaW5nS2luZBIkCiBDT01QT1NFX0ZJTkRJTkdfS0lORF9VTlNQRUNJRklFRBAAEiIKHkNPTVBPU0VfRklORElOR19LSU5EX05PX0VGRkVDVBABEiAKHENPTVBPU0VfRklORElOR19LSU5EX1JFRlVTRUQQAjK2DgoTQ29udGFpbmVyQXBwU2VydmljZRKJAQoRTGlzdENvbnRhaW5lckFwcHMSLi5pbm5rZWVwZXIuaG9zdGluZy52MS5MaXN0Q29udGFpbmVyQXBwc1JlcXVlc3QaLy5pbm5rZWVwZXIuaG9zdGluZy52MS5MaXN0Q29udGFpbmVyQXBwc1Jlc3BvbnNlIhOQAgHS8xgMaG9zdGluZy5yZWFkEoUBChBDaGVja0NvbXBvc2VGaWxlEi0uaW5ua2VlcGVyLmhvc3RpbmcudjEuQ2hlY2tDb21wb3NlRmlsZVJlcXVlc3QaLi5pbm5rZWVwZXIuaG9zdGluZy52MS5DaGVja0NvbXBvc2VGaWxlUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRKLAQoSQ3JlYXRlQ29udGFpbmVyQXBwEi8uaW5ua2VlcGVyLmhvc3RpbmcudjEuQ3JlYXRlQ29udGFpbmVyQXBwUmVxdWVzdBowLmlubmtlZXBlci5ob3N0aW5nLnYxLkNyZWF0ZUNvbnRhaW5lckFwcFJlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2USiwEKElVwZGF0ZUNvbnRhaW5lckFwcBIvLmlubmtlZXBlci5ob3N0aW5nLnYxLlVwZGF0ZUNvbnRhaW5lckFwcFJlcXVlc3QaMC5pbm5rZWVwZXIuaG9zdGluZy52MS5VcGRhdGVDb250YWluZXJBcHBSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEosBChJSZW1vdmVDb250YWluZXJBcHASLy5pbm5rZWVwZXIuaG9zdGluZy52MS5SZW1vdmVDb250YWluZXJBcHBSZXF1ZXN0GjAuaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVtb3ZlQ29udGFpbmVyQXBwUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRKIAQoRU3RhcnRDb250YWluZXJBcHASLi5pbm5rZWVwZXIuaG9zdGluZy52MS5TdGFydENvbnRhaW5lckFwcFJlcXVlc3QaLy5pbm5rZWVwZXIuaG9zdGluZy52MS5TdGFydENvbnRhaW5lckFwcFJlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2UShQEKEFN0b3BDb250YWluZXJBcHASLS5pbm5rZWVwZXIuaG9zdGluZy52MS5TdG9wQ29udGFpbmVyQXBwUmVxdWVzdBouLmlubmtlZXBlci5ob3N0aW5nLnYxLlN0b3BDb250YWluZXJBcHBSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEo4BChNSZXN0YXJ0Q29udGFpbmVyQXBwEjAuaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVzdGFydENvbnRhaW5lckFwcFJlcXVlc3QaMS5pbm5rZWVwZXIuaG9zdGluZy52MS5SZXN0YXJ0Q29udGFpbmVyQXBwUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRKUAQoVVXBkYXRlQ29udGFpbmVySW1hZ2VzEjIuaW5ua2VlcGVyLmhvc3RpbmcudjEuVXBkYXRlQ29udGFpbmVySW1hZ2VzUmVxdWVzdBozLmlubmtlZXBlci5ob3N0aW5nLnYxLlVwZGF0ZUNvbnRhaW5lckltYWdlc1Jlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2UShgEKEFJlYWRDb250YWluZXJMb2cSLS5pbm5rZWVwZXIuaG9zdGluZy52MS5SZWFkQ29udGFpbmVyTG9nUmVxdWVzdBouLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlYWRDb250YWluZXJMb2dSZXNwb25zZSITkAIB0vMYDGhvc3RpbmcucmVhZBKDAQoPUmVhZFZvbHVtZVNpemVzEiwuaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVhZFZvbHVtZVNpemVzUmVxdWVzdBotLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlYWRWb2x1bWVTaXplc1Jlc3BvbnNlIhOQAgHS8xgMaG9zdGluZy5yZWFkEoUBChBTZXRSZWdpc3RyeUxvZ2luEi0uaW5ua2VlcGVyLmhvc3RpbmcudjEuU2V0UmVnaXN0cnlMb2dpblJlcXVlc3QaLi5pbm5rZWVwZXIuaG9zdGluZy52MS5TZXRSZWdpc3RyeUxvZ2luUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRKOAQoTUmVtb3ZlUmVnaXN0cnlMb2dpbhIwLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlbW92ZVJlZ2lzdHJ5TG9naW5SZXF1ZXN0GjEuaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVtb3ZlUmVnaXN0cnlMb2dpblJlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2VC5gEKGGNvbS5pbm5rZWVwZXIuaG9zdGluZy52MUIPQ29udGFpbmVyc1Byb3RvUAFaR2dpdGh1Yi5jb20veWFjaW5lb3VhbGlkL2lubmtlZXBlci9nZW4vZ28vaW5ua2VlcGVyL2hvc3RpbmcvdjE7aG9zdGluZ3YxogIDSUhYqgIUSW5ua2VlcGVyLkhvc3RpbmcuVjHKAhRJbm5rZWVwZXJcSG9zdGluZ1xWMeICIElubmtlZXBlclxIb3N0aW5nXFYxXEdQQk1ldGFkYXRh6gIWSW5ua2VlcGVyOjpIb3N0aW5nOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_innkeeper_hosting_v1_processes, file_innkeeper_options_v1_options]);
 
 /**
  * ContainerApp is a Compose file of a project, with its variables.
@@ -105,6 +105,13 @@ export type ContainerApp = Message<"innkeeper.hosting.v1.ContainerApp"> & {
    * @generated from field: innkeeper.hosting.v1.ImageUpdate image_update = 13;
    */
   imageUpdate?: ImageUpdate | undefined;
+
+  /**
+   * Set for an app from the catalogue (ADR-0027).
+   *
+   * @generated from field: innkeeper.hosting.v1.CatalogOrigin catalog = 14;
+   */
+  catalog?: CatalogOrigin | undefined;
 };
 
 /**
@@ -113,6 +120,98 @@ export type ContainerApp = Message<"innkeeper.hosting.v1.ContainerApp"> & {
  */
 export const ContainerAppSchema: GenMessage<ContainerApp> = /*@__PURE__*/
   messageDesc(file_innkeeper_hosting_v1_containers, 0);
+
+/**
+ * CatalogOrigin is where in the catalogue an app comes from.
+ *
+ * @generated from message innkeeper.hosting.v1.CatalogOrigin
+ */
+export type CatalogOrigin = Message<"innkeeper.hosting.v1.CatalogOrigin"> & {
+  /**
+   * The catalogue's ID and name for it, such as "ghost" and "Ghost". The
+   * name is the ID once the catalogue no longer has the app.
+   *
+   * @generated from field: string app_id = 1;
+   */
+  appId: string;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * The revision of the catalogue that the app's file is from.
+   *
+   * @generated from field: uint32 revision = 3;
+   */
+  revision: number;
+
+  /**
+   * The file was changed since.
+   *
+   * @generated from field: bool changed = 4;
+   */
+  changed: boolean;
+
+  /**
+   * The page where the app is set up, such as "/ghost", and what to do
+   * there.
+   *
+   * @generated from field: string setup_path = 5;
+   */
+  setupPath: string;
+
+  /**
+   * @generated from field: string setup_text = 6;
+   */
+  setupText: string;
+
+  /**
+   * Set when the catalogue has a newer file.
+   *
+   * @generated from field: innkeeper.hosting.v1.CatalogUpgrade upgrade = 7;
+   */
+  upgrade?: CatalogUpgrade | undefined;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.CatalogOrigin.
+ * Use `create(CatalogOriginSchema)` to create a new message.
+ */
+export const CatalogOriginSchema: GenMessage<CatalogOrigin> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_containers, 1);
+
+/**
+ * CatalogUpgrade is a newer Compose file from the catalogue.
+ *
+ * @generated from message innkeeper.hosting.v1.CatalogUpgrade
+ */
+export type CatalogUpgrade = Message<"innkeeper.hosting.v1.CatalogUpgrade"> & {
+  /**
+   * @generated from field: uint32 revision = 1;
+   */
+  revision: number;
+
+  /**
+   * What changed, in a sentence or two.
+   *
+   * @generated from field: string notes = 2;
+   */
+  notes: string;
+
+  /**
+   * @generated from field: string file = 3;
+   */
+  file: string;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.CatalogUpgrade.
+ * Use `create(CatalogUpgradeSchema)` to create a new message.
+ */
+export const CatalogUpgradeSchema: GenMessage<CatalogUpgrade> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_containers, 2);
 
 /**
  * ImageUpdate is how an update of an app's images goes or went.
@@ -152,7 +251,7 @@ export type ImageUpdate = Message<"innkeeper.hosting.v1.ImageUpdate"> & {
  * Use `create(ImageUpdateSchema)` to create a new message.
  */
 export const ImageUpdateSchema: GenMessage<ImageUpdate> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_containers, 1);
+  messageDesc(file_innkeeper_hosting_v1_containers, 3);
 
 /**
  * ComposeService is a service of a Compose file, as Innkeeper runs it.
@@ -226,7 +325,7 @@ export type ComposeService = Message<"innkeeper.hosting.v1.ComposeService"> & {
  * Use `create(ComposeServiceSchema)` to create a new message.
  */
 export const ComposeServiceSchema: GenMessage<ComposeService> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_containers, 2);
+  messageDesc(file_innkeeper_hosting_v1_containers, 4);
 
 /**
  * ComposePort is a port that a service listens on in its container.
@@ -253,7 +352,7 @@ export type ComposePort = Message<"innkeeper.hosting.v1.ComposePort"> & {
  * Use `create(ComposePortSchema)` to create a new message.
  */
 export const ComposePortSchema: GenMessage<ComposePort> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_containers, 3);
+  messageDesc(file_innkeeper_hosting_v1_containers, 5);
 
 /**
  * ComposeFinding is something in a Compose file that Innkeeper does not run
@@ -295,7 +394,7 @@ export type ComposeFinding = Message<"innkeeper.hosting.v1.ComposeFinding"> & {
  * Use `create(ComposeFindingSchema)` to create a new message.
  */
 export const ComposeFindingSchema: GenMessage<ComposeFinding> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_containers, 4);
+  messageDesc(file_innkeeper_hosting_v1_containers, 6);
 
 /**
  * ComposeVariable is a variable that a Compose file uses.
@@ -340,7 +439,7 @@ export type ComposeVariable = Message<"innkeeper.hosting.v1.ComposeVariable"> & 
  * Use `create(ComposeVariableSchema)` to create a new message.
  */
 export const ComposeVariableSchema: GenMessage<ComposeVariable> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_containers, 5);
+  messageDesc(file_innkeeper_hosting_v1_containers, 7);
 
 /**
  * VariableInput sets a variable of a container app.
@@ -371,7 +470,7 @@ export type VariableInput = Message<"innkeeper.hosting.v1.VariableInput"> & {
  * Use `create(VariableInputSchema)` to create a new message.
  */
 export const VariableInputSchema: GenMessage<VariableInput> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_containers, 6);
+  messageDesc(file_innkeeper_hosting_v1_containers, 8);
 
 /**
  * RegistryLogin is a project's login for an image registry.
@@ -403,7 +502,7 @@ export type RegistryLogin = Message<"innkeeper.hosting.v1.RegistryLogin"> & {
  * Use `create(RegistryLoginSchema)` to create a new message.
  */
 export const RegistryLoginSchema: GenMessage<RegistryLogin> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_containers, 7);
+  messageDesc(file_innkeeper_hosting_v1_containers, 9);
 
 /**
  * @generated from message innkeeper.hosting.v1.ListContainerAppsRequest
@@ -420,7 +519,7 @@ export type ListContainerAppsRequest = Message<"innkeeper.hosting.v1.ListContain
  * Use `create(ListContainerAppsRequestSchema)` to create a new message.
  */
 export const ListContainerAppsRequestSchema: GenMessage<ListContainerAppsRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_containers, 8);
+  messageDesc(file_innkeeper_hosting_v1_containers, 10);
 
 /**
  * @generated from message innkeeper.hosting.v1.ListContainerAppsResponse
@@ -442,7 +541,7 @@ export type ListContainerAppsResponse = Message<"innkeeper.hosting.v1.ListContai
  * Use `create(ListContainerAppsResponseSchema)` to create a new message.
  */
 export const ListContainerAppsResponseSchema: GenMessage<ListContainerAppsResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_containers, 9);
+  messageDesc(file_innkeeper_hosting_v1_containers, 11);
 
 /**
  * @generated from message innkeeper.hosting.v1.CheckComposeFileRequest
@@ -486,7 +585,7 @@ export type CheckComposeFileRequest = Message<"innkeeper.hosting.v1.CheckCompose
  * Use `create(CheckComposeFileRequestSchema)` to create a new message.
  */
 export const CheckComposeFileRequestSchema: GenMessage<CheckComposeFileRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_containers, 10);
+  messageDesc(file_innkeeper_hosting_v1_containers, 12);
 
 /**
  * CheckComposeFileResponse holds what was read. The file can be saved if no
@@ -518,7 +617,7 @@ export type CheckComposeFileResponse = Message<"innkeeper.hosting.v1.CheckCompos
  * Use `create(CheckComposeFileResponseSchema)` to create a new message.
  */
 export const CheckComposeFileResponseSchema: GenMessage<CheckComposeFileResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_containers, 11);
+  messageDesc(file_innkeeper_hosting_v1_containers, 13);
 
 /**
  * @generated from message innkeeper.hosting.v1.CreateContainerAppRequest
@@ -550,7 +649,7 @@ export type CreateContainerAppRequest = Message<"innkeeper.hosting.v1.CreateCont
  * Use `create(CreateContainerAppRequestSchema)` to create a new message.
  */
 export const CreateContainerAppRequestSchema: GenMessage<CreateContainerAppRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_containers, 12);
+  messageDesc(file_innkeeper_hosting_v1_containers, 14);
 
 /**
  * @generated from message innkeeper.hosting.v1.CreateContainerAppResponse
@@ -567,7 +666,7 @@ export type CreateContainerAppResponse = Message<"innkeeper.hosting.v1.CreateCon
  * Use `create(CreateContainerAppResponseSchema)` to create a new message.
  */
 export const CreateContainerAppResponseSchema: GenMessage<CreateContainerAppResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_containers, 13);
+  messageDesc(file_innkeeper_hosting_v1_containers, 15);
 
 /**
  * @generated from message innkeeper.hosting.v1.UpdateContainerAppRequest
@@ -601,7 +700,7 @@ export type UpdateContainerAppRequest = Message<"innkeeper.hosting.v1.UpdateCont
  * Use `create(UpdateContainerAppRequestSchema)` to create a new message.
  */
 export const UpdateContainerAppRequestSchema: GenMessage<UpdateContainerAppRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_containers, 14);
+  messageDesc(file_innkeeper_hosting_v1_containers, 16);
 
 /**
  * @generated from message innkeeper.hosting.v1.UpdateContainerAppResponse
@@ -618,7 +717,7 @@ export type UpdateContainerAppResponse = Message<"innkeeper.hosting.v1.UpdateCon
  * Use `create(UpdateContainerAppResponseSchema)` to create a new message.
  */
 export const UpdateContainerAppResponseSchema: GenMessage<UpdateContainerAppResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_containers, 15);
+  messageDesc(file_innkeeper_hosting_v1_containers, 17);
 
 /**
  * @generated from message innkeeper.hosting.v1.RemoveContainerAppRequest
@@ -636,6 +735,15 @@ export type RemoveContainerAppRequest = Message<"innkeeper.hosting.v1.RemoveCont
    * @generated from field: bool delete_volumes = 2;
    */
   deleteVolumes: boolean;
+
+  /**
+   * Also removes the App sites that lead to it. Without it, an app that a
+   * site leads to cannot be removed. Path routes of other sites must be
+   * removed first either way.
+   *
+   * @generated from field: bool remove_sites = 3;
+   */
+  removeSites: boolean;
 };
 
 /**
@@ -643,7 +751,7 @@ export type RemoveContainerAppRequest = Message<"innkeeper.hosting.v1.RemoveCont
  * Use `create(RemoveContainerAppRequestSchema)` to create a new message.
  */
 export const RemoveContainerAppRequestSchema: GenMessage<RemoveContainerAppRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_containers, 16);
+  messageDesc(file_innkeeper_hosting_v1_containers, 18);
 
 /**
  * @generated from message innkeeper.hosting.v1.RemoveContainerAppResponse
@@ -656,7 +764,7 @@ export type RemoveContainerAppResponse = Message<"innkeeper.hosting.v1.RemoveCon
  * Use `create(RemoveContainerAppResponseSchema)` to create a new message.
  */
 export const RemoveContainerAppResponseSchema: GenMessage<RemoveContainerAppResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_containers, 17);
+  messageDesc(file_innkeeper_hosting_v1_containers, 19);
 
 /**
  * @generated from message innkeeper.hosting.v1.StartContainerAppRequest
@@ -673,7 +781,7 @@ export type StartContainerAppRequest = Message<"innkeeper.hosting.v1.StartContai
  * Use `create(StartContainerAppRequestSchema)` to create a new message.
  */
 export const StartContainerAppRequestSchema: GenMessage<StartContainerAppRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_containers, 18);
+  messageDesc(file_innkeeper_hosting_v1_containers, 20);
 
 /**
  * StartContainerAppResponse holds the changed app.
@@ -692,7 +800,7 @@ export type StartContainerAppResponse = Message<"innkeeper.hosting.v1.StartConta
  * Use `create(StartContainerAppResponseSchema)` to create a new message.
  */
 export const StartContainerAppResponseSchema: GenMessage<StartContainerAppResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_containers, 19);
+  messageDesc(file_innkeeper_hosting_v1_containers, 21);
 
 /**
  * @generated from message innkeeper.hosting.v1.StopContainerAppRequest
@@ -709,7 +817,7 @@ export type StopContainerAppRequest = Message<"innkeeper.hosting.v1.StopContaine
  * Use `create(StopContainerAppRequestSchema)` to create a new message.
  */
 export const StopContainerAppRequestSchema: GenMessage<StopContainerAppRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_containers, 20);
+  messageDesc(file_innkeeper_hosting_v1_containers, 22);
 
 /**
  * StopContainerAppResponse holds the changed app.
@@ -728,7 +836,7 @@ export type StopContainerAppResponse = Message<"innkeeper.hosting.v1.StopContain
  * Use `create(StopContainerAppResponseSchema)` to create a new message.
  */
 export const StopContainerAppResponseSchema: GenMessage<StopContainerAppResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_containers, 21);
+  messageDesc(file_innkeeper_hosting_v1_containers, 23);
 
 /**
  * @generated from message innkeeper.hosting.v1.RestartContainerAppRequest
@@ -752,7 +860,7 @@ export type RestartContainerAppRequest = Message<"innkeeper.hosting.v1.RestartCo
  * Use `create(RestartContainerAppRequestSchema)` to create a new message.
  */
 export const RestartContainerAppRequestSchema: GenMessage<RestartContainerAppRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_containers, 22);
+  messageDesc(file_innkeeper_hosting_v1_containers, 24);
 
 /**
  * @generated from message innkeeper.hosting.v1.RestartContainerAppResponse
@@ -765,7 +873,7 @@ export type RestartContainerAppResponse = Message<"innkeeper.hosting.v1.RestartC
  * Use `create(RestartContainerAppResponseSchema)` to create a new message.
  */
 export const RestartContainerAppResponseSchema: GenMessage<RestartContainerAppResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_containers, 23);
+  messageDesc(file_innkeeper_hosting_v1_containers, 25);
 
 /**
  * @generated from message innkeeper.hosting.v1.UpdateContainerImagesRequest
@@ -782,7 +890,7 @@ export type UpdateContainerImagesRequest = Message<"innkeeper.hosting.v1.UpdateC
  * Use `create(UpdateContainerImagesRequestSchema)` to create a new message.
  */
 export const UpdateContainerImagesRequestSchema: GenMessage<UpdateContainerImagesRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_containers, 24);
+  messageDesc(file_innkeeper_hosting_v1_containers, 26);
 
 /**
  * @generated from message innkeeper.hosting.v1.UpdateContainerImagesResponse
@@ -795,7 +903,7 @@ export type UpdateContainerImagesResponse = Message<"innkeeper.hosting.v1.Update
  * Use `create(UpdateContainerImagesResponseSchema)` to create a new message.
  */
 export const UpdateContainerImagesResponseSchema: GenMessage<UpdateContainerImagesResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_containers, 25);
+  messageDesc(file_innkeeper_hosting_v1_containers, 27);
 
 /**
  * @generated from message innkeeper.hosting.v1.ReadContainerLogRequest
@@ -824,7 +932,7 @@ export type ReadContainerLogRequest = Message<"innkeeper.hosting.v1.ReadContaine
  * Use `create(ReadContainerLogRequestSchema)` to create a new message.
  */
 export const ReadContainerLogRequestSchema: GenMessage<ReadContainerLogRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_containers, 26);
+  messageDesc(file_innkeeper_hosting_v1_containers, 28);
 
 /**
  * ReadContainerLogResponse holds the lines, oldest first.
@@ -855,7 +963,7 @@ export type ReadContainerLogResponse = Message<"innkeeper.hosting.v1.ReadContain
  * Use `create(ReadContainerLogResponseSchema)` to create a new message.
  */
 export const ReadContainerLogResponseSchema: GenMessage<ReadContainerLogResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_containers, 27);
+  messageDesc(file_innkeeper_hosting_v1_containers, 29);
 
 /**
  * @generated from message innkeeper.hosting.v1.ReadVolumeSizesRequest
@@ -872,7 +980,7 @@ export type ReadVolumeSizesRequest = Message<"innkeeper.hosting.v1.ReadVolumeSiz
  * Use `create(ReadVolumeSizesRequestSchema)` to create a new message.
  */
 export const ReadVolumeSizesRequestSchema: GenMessage<ReadVolumeSizesRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_containers, 28);
+  messageDesc(file_innkeeper_hosting_v1_containers, 30);
 
 /**
  * ReadVolumeSizesResponse holds the app's volumes that are on the server.
@@ -896,7 +1004,7 @@ export type ReadVolumeSizesResponse = Message<"innkeeper.hosting.v1.ReadVolumeSi
  * Use `create(ReadVolumeSizesResponseSchema)` to create a new message.
  */
 export const ReadVolumeSizesResponseSchema: GenMessage<ReadVolumeSizesResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_containers, 29);
+  messageDesc(file_innkeeper_hosting_v1_containers, 31);
 
 /**
  * VolumeSize is how much a named volume takes on the disk.
@@ -920,7 +1028,7 @@ export type VolumeSize = Message<"innkeeper.hosting.v1.VolumeSize"> & {
  * Use `create(VolumeSizeSchema)` to create a new message.
  */
 export const VolumeSizeSchema: GenMessage<VolumeSize> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_containers, 30);
+  messageDesc(file_innkeeper_hosting_v1_containers, 32);
 
 /**
  * @generated from message innkeeper.hosting.v1.SetRegistryLoginRequest
@@ -954,7 +1062,7 @@ export type SetRegistryLoginRequest = Message<"innkeeper.hosting.v1.SetRegistryL
  * Use `create(SetRegistryLoginRequestSchema)` to create a new message.
  */
 export const SetRegistryLoginRequestSchema: GenMessage<SetRegistryLoginRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_containers, 31);
+  messageDesc(file_innkeeper_hosting_v1_containers, 33);
 
 /**
  * @generated from message innkeeper.hosting.v1.SetRegistryLoginResponse
@@ -967,7 +1075,7 @@ export type SetRegistryLoginResponse = Message<"innkeeper.hosting.v1.SetRegistry
  * Use `create(SetRegistryLoginResponseSchema)` to create a new message.
  */
 export const SetRegistryLoginResponseSchema: GenMessage<SetRegistryLoginResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_containers, 32);
+  messageDesc(file_innkeeper_hosting_v1_containers, 34);
 
 /**
  * @generated from message innkeeper.hosting.v1.RemoveRegistryLoginRequest
@@ -989,7 +1097,7 @@ export type RemoveRegistryLoginRequest = Message<"innkeeper.hosting.v1.RemoveReg
  * Use `create(RemoveRegistryLoginRequestSchema)` to create a new message.
  */
 export const RemoveRegistryLoginRequestSchema: GenMessage<RemoveRegistryLoginRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_containers, 33);
+  messageDesc(file_innkeeper_hosting_v1_containers, 35);
 
 /**
  * @generated from message innkeeper.hosting.v1.RemoveRegistryLoginResponse
@@ -1002,7 +1110,7 @@ export type RemoveRegistryLoginResponse = Message<"innkeeper.hosting.v1.RemoveRe
  * Use `create(RemoveRegistryLoginResponseSchema)` to create a new message.
  */
 export const RemoveRegistryLoginResponseSchema: GenMessage<RemoveRegistryLoginResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_containers, 34);
+  messageDesc(file_innkeeper_hosting_v1_containers, 36);
 
 /**
  * ImageUpdateState is how an update of an app's images goes.
