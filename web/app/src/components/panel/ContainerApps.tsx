@@ -8,10 +8,12 @@ import {
   ImageUpdateState,
   ProcessKind,
   type RegistryLogin,
+  SiteService,
 } from "@innkeeper/api";
 import { Badge, Button, Card, Checkbox, EmptyState, Field, Notice } from "@innkeeper/ui";
 import { Container, Plus } from "lucide-react";
 import { type FormEvent, useId, useRef, useState } from "react";
+import { siteAddress, sitesOf } from "../../lib/catalogue.ts";
 import {
   appFolder,
   appVolumes,
@@ -24,6 +26,7 @@ import {
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
 import { describeProcessState } from "../../lib/processes.ts";
+import { CatalogueOrigin } from "./CatalogueOrigin.tsx";
 import { ContainerAppForm } from "./ContainerAppForm.tsx";
 import { NoEffect } from "./ContainerServices.tsx";
 import { LastOutput } from "./LastOutput.tsx";
@@ -143,6 +146,9 @@ function ContainerAppItem({
   const outputOf = outputOwner(app.services);
   const update = describeImageUpdate(app.imageUpdate);
   const volumes = appVolumes(app.services);
+  // The sites that lead to it, which go with it.
+  const listed = useQuery(SiteService.method.listSites, { projectId });
+  const sites = sitesOf(listed.data?.sites ?? [], app.id);
   // From the app's server, when it answers (ADR-0022).
   const sizes = useQuery(
     ContainerAppService.method.readVolumeSizes,
@@ -186,8 +192,9 @@ function ContainerAppItem({
       await createClient(ContainerAppService, transport).removeContainerApp({
         id: app.id,
         deleteVolumes,
+        removeSites: sites.length > 0,
       });
-      await onChange();
+      await Promise.all([onChange(), sites.length > 0 && listed.refetch()]);
     } catch (e) {
       setError(errorMessage(e));
       setBusy(false);
@@ -273,6 +280,12 @@ function ContainerAppItem({
         )}
       </div>
       {detail && !toldByServices(app) && <p className="text-sm text-fg-muted">{detail}</p>}
+      <CatalogueOrigin
+        app={app}
+        address={siteAddress(sites[0])}
+        canManage={canManage}
+        onChange={onChange}
+      />
       {!outputOf && <LastOutput lines={output} />}
       {updating && !app.stopped && (
         <div className="flex flex-col gap-3 rounded-lg border border-line p-3">
@@ -312,11 +325,17 @@ function ContainerAppItem({
           <p className="text-sm">
             Its containers stop, and the server removes them. Its folder,{" "}
             <span className="font-mono text-xs break-all">{appFolder(app.name, "")}</span>, stays.
+            {sites.length > 0 &&
+              ` ${sites.length === 1 ? "The site" : "The sites"} ${sites.map((s) => s.name).join(", ")}, which ${sites.length === 1 ? "leads" : "lead"} to it, ${sites.length === 1 ? "goes" : "go"} too.`}
           </p>
           {volumes.length > 0 && (
             <Checkbox
               label={`Delete its data too: ${describeVolumes(volumes, sizes.data?.volumes)}`}
-              hint="Deleted volumes cannot be brought back. Kept ones are there again for an app of the same name."
+              hint={
+                app.catalog
+                  ? "Deleted volumes cannot be brought back. Kept ones stay on the server, but a new installation gets other passwords and cannot open them."
+                  : "Deleted volumes cannot be brought back. Kept ones are there again for an app of the same name."
+              }
               checked={deleteVolumes}
               onChange={(e) => setDeleteVolumes(e.target.checked)}
             />

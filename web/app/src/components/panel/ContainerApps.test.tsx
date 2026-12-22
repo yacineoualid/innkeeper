@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { create } from "@bufbuild/protobuf";
+import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
 import {
+  CatalogOriginSchema,
+  CatalogService,
   type CheckComposeFileRequest,
   ComposeFindingKind,
   type ContainerApp,
@@ -18,7 +20,9 @@ import {
   type RemoveRegistryLoginRequest,
   type RestartContainerAppRequest,
   type SetRegistryLoginRequest,
+  SiteService,
   type UpdateContainerAppRequest,
+  type UpgradeCatalogAppRequest,
 } from "@innkeeper/api";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
@@ -107,10 +111,11 @@ interface Calls {
   restart: RestartContainerAppRequest[];
   log: ReadContainerLogRequest[];
   control: string[];
+  upgrade: UpgradeCatalogAppRequest[];
 }
 
 /** A fake API: a file with "privileged" in it is refused. */
-function api(apps: ContainerApp[] = [shop], offline = false) {
+function api(apps: ContainerApp[] = [shop], offline = false, sites: object[] = []) {
   const calls: Calls = {
     check: [],
     create: [],
@@ -121,6 +126,7 @@ function api(apps: ContainerApp[] = [shop], offline = false) {
     restart: [],
     log: [],
     control: [],
+    upgrade: [],
   };
   const answer = <T,>(value: T): T => {
     if (offline)
@@ -131,6 +137,13 @@ function api(apps: ContainerApp[] = [shop], offline = false) {
     return value;
   };
   const transport = createRouterTransport(({ service }) => {
+    service(SiteService, { listSites: () => ({ sites }) });
+    service(CatalogService, {
+      upgradeCatalogApp(req) {
+        calls.upgrade.push(req);
+        return { app: shop };
+      },
+    });
     service(ContainerAppService, {
       listContainerApps: () => ({
         apps,
@@ -347,6 +360,73 @@ describe("ContainerAppsCard", () => {
     expect(await screen.findByRole("button", { name: "Change shop" })).toBeInTheDocument();
   });
 
+  describe("of an app from the catalogue", () => {
+    const origin = { appId: "ghost", name: "Ghost", revision: 1, setupPath: "/ghost" };
+    const site = {
+      id: "s1",
+      name: "blog",
+      domains: [{ name: "blog.example", primary: true }],
+      appContainer: { appId: "c1", service: "web", containerPort: 80 },
+    };
+    const from = (catalog: MessageInitShape<typeof CatalogOriginSchema>) =>
+      create(ContainerAppSchema, { ...shop, catalog: create(CatalogOriginSchema, catalog) });
+
+    it("leads to the page where it is set up", async () => {
+      const app = from({ ...origin, setupText: "Make your account there now." });
+      const { transport } = api([app], false, [site]);
+      const { container } = renderWithApi(
+        <ContainerAppsCard projectId="a1" canManage />,
+        transport,
+      );
+      const link = await screen.findByRole("link", { name: "https://blog.example/ghost" });
+      expect(link.closest("p")).toHaveTextContent(
+        "Ghost, from the catalogue. Set it up at https://blog.example/ghost. Make your account there now.",
+      );
+      expect(screen.queryByText(/newer file/)).toBeNull();
+      await expectAccessible(container);
+    });
+
+    it("shows what the catalogue's newer file changes, and uses it", async () => {
+      const upgrade = { revision: 3, notes: "It needs less memory.", file: "services: {}\n# new" };
+      const { calls, transport } = api([from({ ...origin, upgrade })]);
+      const { container } = renderWithApi(
+        <ContainerAppsCard projectId="a1" canManage />,
+        transport,
+      );
+      await screen.findByText(/has a newer file for this app. It needs less memory\./);
+      click("What changes in the file of shop");
+      const changes = screen.getByRole("region", { name: "Changes to the file of shop" });
+      expect(changes).toHaveTextContent("Removed: # saved");
+      expect(changes).toHaveTextContent("Added: # new");
+      await expectAccessible(container);
+      click("Use the new file for shop");
+      await waitFor(() => expect(calls.upgrade).toHaveLength(1));
+      expect(calls.upgrade[0]).toMatchObject({ id: "c1", revision: 3 });
+    });
+
+    it("leaves a file that was changed by hand to its owner", async () => {
+      const upgrade = { revision: 3, file: "services: {}\n# new" };
+      const { transport } = api([from({ ...origin, changed: true, upgrade })]);
+      renderWithApi(<ContainerAppsCard projectId="a1" canManage />, transport);
+      await screen.findByText(/You changed this app's file/);
+      click("What changes in the file of shop");
+      screen.getByRole("region", { name: "Changes to the file of shop" });
+      expect(screen.queryByRole("button", { name: /Use the new file/ })).toBeNull();
+    });
+
+    it("goes with its site", async () => {
+      const { calls, transport } = api([from(origin)], false, [site, { id: "s2", name: "main" }]);
+      renderWithApi(<ContainerAppsCard projectId="a1" canManage />, transport);
+      await screen.findByRole("link", { name: "https://blog.example/ghost" });
+      click("Remove shop");
+      expect(screen.getByText(/The site blog, which leads to it, goes too\./)).toBeVisible();
+      expect(screen.getByText(/a new installation gets other passwords/)).toBeVisible();
+      click("Remove shop");
+      await waitFor(() => expect(calls.remove).toHaveLength(1));
+      expect(calls.remove[0]).toMatchObject({ id: "c1", removeSites: true });
+    });
+  });
+
   it("removes an app, and its data only if asked", async () => {
     const { calls, transport } = api();
     renderWithApi(<ContainerAppsCard projectId="a1" canManage />, transport);
@@ -355,7 +435,7 @@ describe("ContainerAppsCard", () => {
     expect(await screen.findByLabelText("Delete its data too: data (5.0 MiB)")).not.toBeChecked();
     click("Remove shop");
     await waitFor(() => expect(calls.remove).toHaveLength(1));
-    expect(calls.remove[0]).toMatchObject({ id: "c1", deleteVolumes: false });
+    expect(calls.remove[0]).toMatchObject({ id: "c1", deleteVolumes: false, removeSites: false });
   });
 
   it("deletes the data with it when asked", async () => {

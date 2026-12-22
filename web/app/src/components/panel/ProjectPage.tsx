@@ -9,6 +9,7 @@ import { formatTime } from "../../lib/format.ts";
 import { describeState, formatCpu, refreshInterval, stateDetail } from "../../lib/hosting.ts";
 import { formatBytes } from "../../lib/nodes.ts";
 import { can, Permission, useCurrentUser } from "../../lib/session.ts";
+import { CatalogueCard } from "./Catalogue.tsx";
 import { ContainerAppsCard } from "./ContainerApps.tsx";
 import { Databases } from "./Databases.tsx";
 import { FilesCard } from "./Files.tsx";
@@ -56,6 +57,12 @@ export function ProjectPage({ id }: { id: string }) {
       </div>
 
       <Sites projectId={project.id} canManage={canManage} />
+
+      <CatalogueCard
+        projectId={project.id}
+        memoryLimit={limits?.memoryBytes ?? 0n}
+        canManage={canManage}
+      />
 
       <ProcessesCard projectId={project.id} canManage={canManage} />
 
