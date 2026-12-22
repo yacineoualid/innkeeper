@@ -222,6 +222,7 @@ For the owner, besides the reviews:
   - *A newer file* from a later release is offered with what changes, and refused for an app whose file was changed by hand. It keeps the app's passwords, and makes those that are new.
   - *Removing* a container app now removes the sites that it serves. Kept data blocks a new installation of the same name, which could not open it.
   - The panel warns when the project's memory limit or the server's free disk space is too small, which the agent now tells (`ReadDiskSpace`).
+  - **How it was tried** (2026-12-22): the whole browser test but its step on applied limits, on a fresh AlmaLinux 9.9 (35 steps in one run, with the final build) and a fresh Ubuntu 24.04 (its last two steps in a second run, after a correction of the check itself). On Ubuntu also all three apps through the panel: they ran within a minute, Ghost took the address of a domain added later, and its owner could sign in from a second browser. **Not tried**: SELinux, AppArmor, memory limits, IPv6 and a real restart; the server checks must.
   - *Next*: the lock on new apps. Until then, whoever comes first to a new Ghost or Uptime Kuma becomes its owner, and the guide says to finish the setup at once.
 
 ## Next (P0)
