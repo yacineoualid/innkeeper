@@ -159,6 +159,8 @@ func (h *harness) sync() {
 			sync = h.svc.syncDatabaseUser
 		case EventProcessChanged:
 			sync = h.svc.syncProcess
+		case EventContainerAppChanged:
+			sync = h.svc.syncContainerApp
 		}
 		if err := sync(bg, e); err != nil {
 			h.t.Fatalf("sync(%v): %v", e, err)

@@ -426,6 +426,35 @@ func TestDesiredStateOpensSecrets(t *testing.T) {
 	}
 }
 
+// A container app holds secrets deeper: parts of a value, and passwords.
+func TestDesiredStateOpensContainerAppSecrets(t *testing.T) {
+	h := newHarness(t, Config{HeartbeatInterval: time.Hour})
+	n := h.enroll(h.token(nodev1.NodeRole_NODE_ROLE_WEB), "web-1")
+	seal := func(value, aad string) *agentv1.SealedValue {
+		sealed, err := h.keyring.Seal([]byte(value), []byte(aad))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return &agentv1.SealedValue{Sealed: sealed, Aad: []byte(aad)}
+	}
+	h.put(n.id, Object{Kind: "container_app", ID: uuid.New(), Generation: 1, Spec: &agentv1.DesiredObject{
+		Spec: &agentv1.DesiredObject_ContainerApp{ContainerApp: &agentv1.ContainerAppSpec{
+			Services: []*agentv1.ContainerServiceSpec{{Name: "db"}, {Name: "web", Environment: []*agentv1.ContainerVariable{
+				{Name: "URL", Parts: []*agentv1.SealedValue{{Value: "postgres://u:"}, seal("s3cret-value", "x/PASSWORD"), {Value: "@db"}}},
+			}}},
+			RegistryLogins: []*agentv1.RegistryLoginSpec{{Server: "ghcr.io", Username: "me", Password: seal("s3cret-token", "x/ghcr.io")}},
+		}},
+	}})
+	app := h.connectAt(n, 0).desired().GetObjects()[0].GetContainerApp()
+	var url string
+	for _, p := range app.GetServices()[1].GetEnvironment()[0].GetParts() {
+		url += p.GetValue()
+	}
+	if url != "postgres://u:s3cret-value@db" || app.GetRegistryLogins()[0].GetPassword().GetValue() != "s3cret-token" {
+		t.Errorf("the agent got %v", app)
+	}
+}
+
 // A secret that does not open stops the stream rather than going out
 // wrong.
 func TestDesiredStateRefusesABrokenSecret(t *testing.T) {

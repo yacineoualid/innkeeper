@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"path"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -297,26 +296,27 @@ func (h processHandler) one(ctx context.Context, accountID, id uuid.UUID) (*host
 	return nil, errNoProcess
 }
 
-// freePort returns the lowest port no process of the server holds. The
+// freePorts returns the lowest n ports that nothing on the server holds. The
 // caller holds the server's lock.
-func freePort(ctx context.Context, q *db.Queries, node uuid.UUID) (int32, error) {
+func freePorts(ctx context.Context, q *db.Queries, node uuid.UUID, n int) ([]int32, error) {
 	used, err := q.UsedPorts(ctx, node)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	slices.Sort(used)
-	port := int32(process.FirstPort)
+	taken := make(map[int32]bool, len(used))
 	for _, u := range used {
-		if u == port {
-			port++
-		} else if u > port {
-			break
+		taken[u] = true
+	}
+	out := make([]int32, 0, n)
+	for port := int32(process.FirstPort); port <= process.LastPort && len(out) < n; port++ {
+		if !taken[port] {
+			out = append(out, port)
 		}
 	}
-	if port > process.LastPort {
-		return 0, connect.NewError(connect.CodeResourceExhausted, "this server has no free port for another web app")
+	if len(out) < n {
+		return nil, connect.NewError(connect.CodeResourceExhausted, "this server has no free ports left")
 	}
-	return port, nil
+	return out, nil
 }
 
 func (h processHandler) CreateProcess(ctx context.Context, req *hostingv1.CreateProcessRequest) (*hostingv1.CreateProcessResponse, error) {
@@ -362,10 +362,11 @@ func (h processHandler) CreateProcess(ctx context.Context, req *hostingv1.Create
 			if _, err := nodes.LockNode(ctx, q, a.NodeID); err != nil {
 				return err
 			}
-			if port.Int32, err = freePort(ctx, q, a.NodeID); err != nil {
+			free, err := freePorts(ctx, q, a.NodeID, 1)
+			if err != nil {
 				return err
 			}
-			port.Valid = true
+			port = pgtype.Int4{Int32: free[0], Valid: true}
 		}
 		created, err = q.InsertProcess(ctx, db.InsertProcessParams{
 			AccountID: accountID, NodeID: a.NodeID, Name: req.GetName(), Kind: kind,

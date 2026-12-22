@@ -26,6 +26,7 @@ import (
 	hostingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1"
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1/hostingv1connect"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
+	"github.com/yacineoualid/innkeeper/internal/hosting/container"
 	"github.com/yacineoualid/innkeeper/internal/hosting/database"
 	"github.com/yacineoualid/innkeeper/internal/hosting/process"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
@@ -99,6 +100,7 @@ func New(st *store.Store, nodeSvc *nodes.Service, events Publisher, cfg Config, 
 	nodeSvc.OnDeleted(database.Kind, s.databaseDeleted)
 	nodeSvc.OnDeleted(database.UserKind, s.databaseUserDeleted)
 	nodeSvc.OnDeleted(process.Kind, s.processDeleted)
+	nodeSvc.OnDeleted(container.Kind, s.containerAppDeleted)
 	return s
 }
 
@@ -113,6 +115,7 @@ func (s *Service) Register(server *connect.Server) {
 	hostingv1connect.RegisterTerminalServiceHandler(server, terminalHandler{s})
 	hostingv1connect.RegisterFileServiceHandler(server, fileHandler{s})
 	hostingv1connect.RegisterProcessServiceHandler(server, processHandler{s})
+	hostingv1connect.RegisterContainerAppServiceHandler(server, containerHandler{s})
 }
 
 // Subscribers returns the job that places changed accounts on their
@@ -124,6 +127,7 @@ func (s *Service) Subscribers() []jobs.Subscriber {
 		{Name: "databases-sync", Types: []string{EventDatabaseChanged}, Handle: s.syncDatabase},
 		{Name: "database-users-sync", Types: []string{EventDatabaseUserChanged}, Handle: s.syncDatabaseUser},
 		{Name: "processes-sync", Types: []string{EventProcessChanged}, Handle: s.syncProcess},
+		{Name: "container-apps-sync", Types: []string{EventContainerAppChanged}, Handle: s.syncContainerApp},
 		// The server's public address names the database tools' host.
 		{Name: "database-tools-sync", Types: []string{setup.EventChanged}, Handle: s.syncAllDatabaseTools},
 		// The server's public address names the sites' previews.

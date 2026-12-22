@@ -288,6 +288,10 @@ func (h handler) RemoveAccount(ctx context.Context, req *hostingv1.RemoveAccount
 		if err := s.removeAccountProcesses(ctx, tx, q, id, now); err != nil {
 			return err
 		}
+		// Its container apps go with their volumes (ADR-0026).
+		if err := s.removeAccountContainerApps(ctx, tx, q, id, now); err != nil {
+			return err
+		}
 		return s.events.Publish(ctx, tx, jobs.Event{Type: EventAccountChanged, Subject: id.String()})
 	})
 	if err != nil {

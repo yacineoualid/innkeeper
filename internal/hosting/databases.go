@@ -934,6 +934,9 @@ type placement struct {
 	removed, deleted bool
 	spec             *agentv1.DesiredObject
 	markDeleted      func() error
+	// tombstone, if set, adds to the last spec of a removed object what its
+	// removal needs.
+	tombstone func(last *agentv1.DesiredObject)
 }
 
 // syncObject places an object on its project's server, or a tombstone once
@@ -970,6 +973,9 @@ func (s *Service) syncObject(ctx context.Context, kind string, id uuid.UUID, rea
 			last := &agentv1.DesiredObject{}
 			if err := proto.Unmarshal(row.Spec, last); err != nil {
 				return err
+			}
+			if o.tombstone != nil {
+				o.tombstone(last)
 			}
 			o.spec = last
 		} else if removedNode {

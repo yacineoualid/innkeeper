@@ -91,6 +91,11 @@ const (
 	ActionProcessBuildStopped   = "hosting.process_build_stopped"
 	ActionEnvironmentSet        = "hosting.environment_variable_set"
 	ActionEnvironmentRemoved    = "hosting.environment_variable_removed"
+	ActionContainerAppCreated   = "hosting.container_app_created"
+	ActionContainerAppUpdated   = "hosting.container_app_updated"
+	ActionContainerAppRemoved   = "hosting.container_app_removed"
+	ActionRegistryLoginSet      = "hosting.registry_login_set"
+	ActionRegistryLoginRemoved  = "hosting.registry_login_removed"
 	ActionSetupAnswersSaved     = "setup.answers_saved"
 	ActionSetupSecretSet        = "setup.secret_set" //nolint:gosec // an action name, not a credential
 	ActionSetupSecretCleared    = "setup.secret_cleared"
