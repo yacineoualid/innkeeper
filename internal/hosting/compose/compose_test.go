@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -482,6 +483,21 @@ func TestSecretsStayOut(t *testing.T) {
 			}
 		}
 	}
+}
+
+// TestReadAtOnce reads files side by side, as people check theirs: the
+// library keeps state of its own, which the race detector watches here.
+func TestReadAtOnce(t *testing.T) {
+	var wg sync.WaitGroup
+	for i := range 8 {
+		wg.Go(func() {
+			r := read("version: '3.8'\n"+blog, map[string]string{"DOMAIN": fmt.Sprintf("d%d.example", i)}, "DB_PASSWORD", "API_KEY")
+			if len(r.Refused()) > 0 || r.Services[2].GetEnvironment()[3].GetParts()[0].GetValue() != fmt.Sprintf("https://d%d.example/", i) {
+				t.Errorf("reader %d: %v, %v", i, r.Findings, r.Services)
+			}
+		})
+	}
+	wg.Wait()
 }
 
 // TestBounded reads files made to take long.
