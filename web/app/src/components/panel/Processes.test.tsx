@@ -8,6 +8,7 @@ import {
   EnvironmentVariableSchema,
   type PreviewScheduleRequest,
   ProcessKind,
+  ProcessRunState,
   ProcessSchema,
   ProcessService,
   ProcessState,
@@ -24,6 +25,7 @@ import { expectAccessible, renderWithApi } from "../test-utils.tsx";
 import { ProcessesCard } from "./Processes.tsx";
 
 const when = timestampFromDate(new Date("2027-01-15T12:00:00Z"));
+const earlier = timestampFromDate(new Date("2027-01-15T11:00:00Z"));
 const runtimes = [
   create(RuntimeSchema, { kind: RuntimeKind.NONE }),
   create(RuntimeSchema, { kind: RuntimeKind.NODE, version: "26" }),
@@ -130,13 +132,35 @@ function api() {
         return {};
       },
       readProcessLog(req) {
-        calls.control.push(`log ${req.id} ${req.lines}`);
+        calls.control.push(`log ${req.id} ${req.lines} ${req.runId}`.trim());
         return {
           lines: [
             { time: when, text: "listening on 127.0.0.1:20000" },
             { time: when, text: "<script>alert(1)</script>" },
           ],
           truncated: true,
+          readAt: when,
+        };
+      },
+      runProcess(req) {
+        calls.control.push(`run ${req.id}`);
+        if (calls.control.filter((c) => c.startsWith("run ")).length > 1)
+          throw new ConnectError("scheduler is running already", Code.InvalidArgument);
+        return {};
+      },
+      listProcessRuns(req) {
+        calls.control.push(`runs ${req.id}`);
+        return {
+          runs: [
+            {
+              id: "r2",
+              state: ProcessRunState.FAILED,
+              startedAt: when,
+              endedAt: timestampFromDate(new Date("2027-01-15T12:00:42Z")),
+              exitStatus: 7,
+            },
+            { id: "r1", state: ProcessRunState.TIMED_OUT, startedAt: earlier, endedAt: when },
+          ],
           readAt: when,
         };
       },
@@ -405,6 +429,49 @@ describe("ProcessesCard", () => {
     const job = items[1] as HTMLElement;
     expect(within(job).queryByRole("button", { name: "Restart scheduler" })).toBeNull();
     expect(within(job).getByRole("button", { name: "Stop scheduler" })).toBeInTheDocument();
+  });
+
+  it("shows a job's runs, to readers too, with each one's output", async () => {
+    const calls = await show(false);
+    const job = screen.getAllByRole("listitem")[1] as HTMLElement;
+    expect(within(job).queryByRole("button", { name: "Run scheduler now" })).toBeNull();
+    expect(within(job).queryByRole("button", { name: "Logs of scheduler" })).toBeNull();
+    fireEvent.click(within(job).getByRole("button", { name: "Runs of scheduler" }));
+    const list = await within(job).findByRole("list", { name: "Last runs of scheduler" });
+    const runs = within(list).getAllByRole("listitem");
+    expect(runs).toHaveLength(2);
+    expect(within(runs[0] as HTMLElement).getByText("Failed")).toBeInTheDocument();
+    expect(
+      within(runs[0] as HTMLElement).getByText("exit status 7, took 42 s"),
+    ).toBeInTheDocument();
+    expect(
+      within(runs[1] as HTMLElement).getByText("ended at its time limit, took 1 h"),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      within(runs[0] as HTMLElement).getByRole("button", { name: /^Output of the run of/ }),
+    );
+    const output = await within(job).findByRole("region", { name: /^Output of the run of/ });
+    expect(output).toHaveTextContent("listening on");
+    expect(calls.control).toContain("log p2 200 r2");
+    await expectAccessible();
+  });
+
+  it("runs a job now, and shows its runs", async () => {
+    const calls = await show();
+    const items = screen.getAllByRole("listitem");
+    const job = items[1] as HTMLElement;
+    // Only jobs have runs.
+    expect(within(items[0] as HTMLElement).queryByRole("button", { name: /now$/ })).toBeNull();
+    fireEvent.click(within(job).getByRole("button", { name: "Run scheduler now" }));
+    await within(job).findByRole("list", { name: "Last runs of scheduler" });
+    expect(calls.control).toContain("run p2");
+    expect(calls.control.filter((c) => c === "runs p2")).toHaveLength(1);
+    // Refused while one goes on.
+    await waitFor(() =>
+      expect(within(job).getByRole("button", { name: "Run scheduler now" })).toBeEnabled(),
+    );
+    fireEvent.click(within(job).getByRole("button", { name: "Run scheduler now" }));
+    expect(await within(job).findByText(/running already/i)).toBeInTheDocument();
   });
 
   it("offers Start for a stopped process", async () => {

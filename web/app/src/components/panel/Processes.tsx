@@ -44,6 +44,7 @@ import {
   runtimeLabel,
 } from "../../lib/processes.ts";
 import { ProcessLogs } from "./ProcessLogs.tsx";
+import { ProcessRuns } from "./ProcessRuns.tsx";
 
 /**
  * A project's web apps, workers and scheduled jobs, and the environment
@@ -138,11 +139,14 @@ function ProcessItem({
   const [showEnv, setShowEnv] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [showLogs, setShowLogs] = useState(false);
+  // Counts the runs asked for by hand, each of which reads the runs again.
+  const [asked, setAsked] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const { label, tone, detail, output } = describeProcessState(p);
   const outputId = useId();
   const s = p.settings;
+  const job = p.kind === ProcessKind.SCHEDULED;
 
   async function remove() {
     setBusy(true);
@@ -156,15 +160,23 @@ function ProcessItem({
     }
   }
 
-  /** Starts, stops or restarts the process, then refreshes the list. */
-  async function control(action: "start" | "stop" | "restart") {
+  /**
+   * Starts, stops or restarts the process, or runs a scheduled job once and
+   * shows its runs, then refreshes the list.
+   */
+  async function control(action: "start" | "stop" | "restart" | "run") {
     setBusy(true);
     setError(undefined);
     const client = createClient(ProcessService, transport);
     try {
       if (action === "start") await client.startProcess({ id: p.id });
       else if (action === "stop") await client.stopProcess({ id: p.id });
-      else await client.restartProcess({ id: p.id });
+      else if (action === "restart") await client.restartProcess({ id: p.id });
+      else {
+        await client.runProcess({ id: p.id });
+        setAsked((n) => n + 1);
+        setShowLogs(true);
+      }
       await onChange();
     } catch (e) {
       setError(errorMessage(e));
@@ -185,10 +197,19 @@ function ProcessItem({
           <Button
             onClick={() => setShowLogs((v) => !v)}
             aria-expanded={showLogs}
-            aria-label={`Logs of ${p.name}`}
+            aria-label={`${job ? "Runs" : "Logs"} of ${p.name}`}
           >
-            Logs
+            {job ? "Runs" : "Logs"}
           </Button>
+          {canManage && !p.stopped && job && (
+            <Button
+              busy={busy}
+              onClick={() => void control("run")}
+              aria-label={`Run ${p.name} now`}
+            >
+              Run now
+            </Button>
+          )}
           {canManage && p.stopped && (
             <Button
               busy={busy}
@@ -203,7 +224,7 @@ function ProcessItem({
               Stop
             </Button>
           )}
-          {canManage && !p.stopped && p.kind !== ProcessKind.SCHEDULED && (
+          {canManage && !p.stopped && !job && (
             <Button
               busy={busy}
               onClick={() => void control("restart")}
@@ -239,7 +260,7 @@ function ProcessItem({
         )}
       </div>
       {detail && <p className="text-sm text-fg-muted">{detail}</p>}
-      {showLogs && <ProcessLogs process={p} />}
+      {showLogs && (job ? <ProcessRuns key={asked} process={p} /> : <ProcessLogs process={p} />)}
       {output.length > 0 && (
         <figure className="flex flex-col gap-1" aria-labelledby={outputId}>
           <figcaption id={outputId} className="text-xs text-fg-muted">
@@ -273,7 +294,7 @@ function ProcessItem({
             </dd>
           </>
         )}
-        {p.kind === ProcessKind.SCHEDULED && (
+        {job && (
           <>
             <dt className="text-fg-muted">Schedule</dt>
             <dd>

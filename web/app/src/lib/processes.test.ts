@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { ProcessKind, ProcessState, RuntimeKind } from "@innkeeper/api";
+import { timestampFromMs } from "@bufbuild/protobuf/wkt";
+import { ProcessKind, ProcessRunState, ProcessState, RuntimeKind } from "@innkeeper/api";
 import { describe, expect, it } from "vitest";
 import {
   checkCommand,
   checkProcessName,
   checkVariableName,
   describeProcessState,
+  describeRun,
+  duration,
   logTime,
   memoryMiB,
   parseMemoryMiB,
@@ -95,6 +98,41 @@ describe("processes", () => {
     expect(logTime(undefined)).toBe("");
     expect(processRefreshInterval([{ state: ProcessState.APPLYING }])).toBe(3_000);
     expect(processRefreshInterval([{ state: ProcessState.READY }])).toBe(15_000);
+  });
+
+  it("describes a scheduled job's runs", () => {
+    const startedAt = timestampFromMs(1_000_000);
+    const run = (state: ProcessRunState, ms?: number, exitStatus?: number) =>
+      describeRun({
+        state,
+        startedAt,
+        endedAt: ms === undefined ? undefined : timestampFromMs(1_000_000 + ms),
+        exitStatus,
+      });
+    expect(run(ProcessRunState.RUNNING)).toEqual({ label: "Running", tone: "info", detail: "" });
+    expect(run(ProcessRunState.SUCCEEDED, 340, 0)).toEqual({
+      label: "Succeeded",
+      tone: "success",
+      detail: "took 0.3 s",
+    });
+    expect(run(ProcessRunState.FAILED, 42_000, 7).detail).toBe("exit status 7, took 42 s");
+    expect(run(ProcessRunState.FAILED, 42_000).detail).toBe("took 42 s");
+    expect(run(ProcessRunState.TIMED_OUT, 3_600_000).detail).toBe(
+      "ended at its time limit, took 1 h",
+    );
+    expect(run(ProcessRunState.OUT_OF_MEMORY, 1).label).toBe("Out of memory");
+    // The server went down with it: no end.
+    expect(run(ProcessRunState.STOPPED).detail).toBe("ended before it finished");
+    expect(run(99 as ProcessRunState).label).toBe("Unknown");
+    expect([-5, 9_990, 59_400, 59_600, 185_000, 3_599_900, 7_800_000].map(duration)).toEqual([
+      "0.0 s",
+      "10.0 s",
+      "59 s",
+      "1 min",
+      "3 min 5 s",
+      "1 h",
+      "2 h 10 min",
+    ]);
   });
 
   it("checks names, commands and variables as the control plane does", () => {

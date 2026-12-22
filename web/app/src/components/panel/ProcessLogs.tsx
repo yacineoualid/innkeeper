@@ -1,26 +1,27 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { useQuery } from "@connectrpc/connect-query";
-import { type Process, ProcessService } from "@innkeeper/api";
+import { type Process, type ProcessRun, ProcessService } from "@innkeeper/api";
 import { Button, Notice } from "@innkeeper/ui";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
 import { logTime } from "../../lib/processes.ts";
 
 /**
- * The end of a process's output, which its server's journal keeps, read
- * when asked (ADR-0022, ADR-0025): the latest lines, and a button to fetch
- * them again.
+ * The end of a process's output, or of one run's of a scheduled job, which
+ * its server's journal keeps, read when asked (ADR-0022, ADR-0025): the
+ * latest lines, and a button to fetch them again.
  */
-export function ProcessLogs({ process }: { process: Process }) {
+export function ProcessLogs({ process, run }: { process: Process; run?: ProcessRun }) {
+  const what = run ? `the run of ${logTime(run.startedAt)}` : process.name;
   const { data, error, isFetching, refetch } = useQuery(
     ProcessService.method.readProcessLog,
-    { id: process.id, lines: 200 },
+    { id: process.id, lines: 200, runId: run?.id ?? "" },
     { refetchOnWindowFocus: false, retry: false },
   );
   return (
     <section
-      aria-label={`Logs of ${process.name}`}
+      aria-label={`Logs of ${what}`}
       className="flex flex-col gap-3 rounded-lg border border-line p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -36,7 +37,7 @@ export function ProcessLogs({ process }: { process: Process }) {
       {data && data.lines.length === 0 && <p className="text-sm text-fg-muted">No output yet.</p>}
       {data && data.lines.length > 0 && (
         <section
-          aria-label={`Output of ${process.name}`}
+          aria-label={`Output of ${what}`}
           // The log scrolls, so it takes focus to scroll by keyboard.
           // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region must be focusable.
           tabIndex={0}

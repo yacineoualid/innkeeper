@@ -1,7 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { type Timestamp, timestampDate } from "@bufbuild/protobuf/wkt";
-import { type Process, ProcessKind, ProcessState, type Runtime, RuntimeKind } from "@innkeeper/api";
+import {
+  type Process,
+  ProcessKind,
+  type ProcessRun,
+  ProcessRunState,
+  ProcessState,
+  type Runtime,
+  RuntimeKind,
+} from "@innkeeper/api";
 import type { Tone } from "@innkeeper/ui";
 import { sentence } from "./format.ts";
 
@@ -85,6 +93,56 @@ export function logTime(ts: Timestamp | undefined): string {
     second: "2-digit",
     hour12: false,
   });
+}
+
+const runStates: Record<ProcessRunState, { label: string; tone: Tone; detail?: string }> = {
+  [ProcessRunState.UNSPECIFIED]: { label: "Unknown", tone: "neutral" },
+  [ProcessRunState.RUNNING]: { label: "Running", tone: "info" },
+  [ProcessRunState.SUCCEEDED]: { label: "Succeeded", tone: "success" },
+  [ProcessRunState.FAILED]: { label: "Failed", tone: "danger" },
+  [ProcessRunState.TIMED_OUT]: {
+    label: "Timed out",
+    tone: "danger",
+    detail: "ended at its time limit",
+  },
+  [ProcessRunState.OUT_OF_MEMORY]: {
+    label: "Out of memory",
+    tone: "danger",
+    detail: "ended at a memory limit",
+  },
+  [ProcessRunState.STOPPED]: {
+    label: "Stopped",
+    tone: "neutral",
+    detail: "ended before it finished",
+  },
+};
+
+/** A label, a tone and the details of a scheduled job's run: how it ended and how long it took. */
+export function describeRun(
+  run: Pick<ProcessRun, "state" | "startedAt" | "endedAt" | "exitStatus">,
+): { label: string; tone: Tone; detail: string } {
+  const s = runStates[run.state] ?? runStates[ProcessRunState.UNSPECIFIED];
+  const parts: string[] = [];
+  if (s.detail) parts.push(s.detail);
+  if (run.state === ProcessRunState.FAILED && run.exitStatus !== undefined)
+    parts.push(`exit status ${run.exitStatus}`);
+  if (run.startedAt && run.endedAt) {
+    const ms = timestampDate(run.endedAt).getTime() - timestampDate(run.startedAt).getTime();
+    parts.push(`took ${duration(ms)}`);
+  }
+  return { label: s.label, tone: s.tone, detail: parts.join(", ") };
+}
+
+/** A length of time for people, such as "0.3 s", "42 s", "3 min 5 s" or "2 h 10 min". */
+export function duration(ms: number): string {
+  if (ms < 10_000) return `${(Math.max(ms, 0) / 1000).toFixed(1)} s`;
+  const s = Math.round(ms / 1000);
+  if (s < 60) return `${s} s`;
+  const join = (a: number, unit: string, b: number, small: string) =>
+    b ? `${a} ${unit} ${b} ${small}` : `${a} ${unit}`;
+  if (s < 3600) return join(Math.floor(s / 60), "min", s % 60, "s");
+  const min = Math.round(s / 60);
+  return join(Math.floor(min / 60), "h", min % 60, "min");
 }
 
 const moving = new Set([ProcessState.WAITING, ProcessState.APPLYING]);
