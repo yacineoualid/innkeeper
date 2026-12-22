@@ -19,6 +19,8 @@ export function ProcessRuns({ process }: { process: Process }) {
     ProcessService.method.listProcessRuns,
     { id: process.id },
     {
+      // Each opening, and each run by hand, reads them again.
+      staleTime: 0,
       refetchOnWindowFocus: false,
       retry: false,
       refetchInterval: (query) =>

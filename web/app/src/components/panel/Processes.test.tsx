@@ -474,6 +474,26 @@ describe("ProcessesCard", () => {
     expect(await within(job).findByText(/running already/i)).toBeInTheDocument();
   });
 
+  it("reads runs and logs again each time they open, and after a run by hand", async () => {
+    const calls = await show();
+    const [api, job] = screen.getAllByRole("listitem") as HTMLElement[];
+    const reads = (what: string) => calls.control.filter((c) => c === what).length;
+    const toggle = (item: HTMLElement | undefined, name: string) =>
+      fireEvent.click(within(item as HTMLElement).getByRole("button", { name }));
+    toggle(job, "Runs of scheduler");
+    await within(job as HTMLElement).findByRole("list", { name: "Last runs of scheduler" });
+    expect(reads("runs p2")).toBe(1);
+    // Open already: the run asked for shows.
+    toggle(job, "Run scheduler now");
+    await waitFor(() => expect(reads("runs p2")).toBe(2));
+
+    toggle(api, "Logs of api");
+    await within(api as HTMLElement).findByRole("region", { name: "Output of api" });
+    toggle(api, "Logs of api");
+    toggle(api, "Logs of api");
+    await waitFor(() => expect(reads("log p1 200")).toBe(2));
+  });
+
   it("offers Start for a stopped process", async () => {
     const a = api();
     const first = processes[0] as (typeof processes)[number];

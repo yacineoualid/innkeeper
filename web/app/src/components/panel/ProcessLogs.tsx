@@ -17,7 +17,7 @@ export function ProcessLogs({ process, run }: { process: Process; run?: ProcessR
   const { data, error, isFetching, refetch } = useQuery(
     ProcessService.method.readProcessLog,
     { id: process.id, lines: 200, runId: run?.id ?? "" },
-    { refetchOnWindowFocus: false, retry: false },
+    { staleTime: 0, refetchOnWindowFocus: false, retry: false },
   );
   return (
     <section

@@ -14,9 +14,14 @@ import axe from "axe-core";
 import type { ReactNode } from "react";
 import { expect, vi } from "vitest";
 
-/** Renders ui inside a router and the API providers, with transport. */
+/**
+ * Renders ui inside a router and the API providers, with transport. An
+ * answer stays fresh for as long as in the app (main.tsx).
+ */
 export function renderWithApi(ui: ReactNode, transport: Transport) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = new QueryClient({
+    defaultOptions: { queries: { staleTime: 30_000, retry: false } },
+  });
   const router = createRouter({
     routeTree: createRootRoute({ component: () => ui }),
     history: createMemoryHistory({ initialEntries: ["/"] }),
