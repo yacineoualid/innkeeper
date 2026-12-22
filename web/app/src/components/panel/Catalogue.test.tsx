@@ -50,11 +50,25 @@ const wordpress = create(CatalogAppSchema, {
   },
 });
 
+const laravel = create(CatalogAppSchema, {
+  id: "laravel",
+  name: "Laravel",
+  summary: "A new app on the PHP framework, for you to build on.",
+  website: "https://laravel.com",
+  licence: "MIT",
+  memoryBytes: 150n * mib,
+  diskBytes: 100n * mib,
+  laravel: {
+    queueWorkerCommand: "php artisan queue:work",
+    schedulerCommand: "php artisan schedule:run",
+  },
+});
+
 function api({
   freeDiskBytes = 9000n * mib,
   previewDomain = "",
   refuse = false,
-  installation = {},
+  installation = {} as { appName?: string; state?: InstallationState; message?: string },
 } = {}) {
   const calls: InstallCatalogAppRequest[] = [];
   // The site that an installation makes, closed to visitors at first.
@@ -73,7 +87,7 @@ function api({
     });
     service(CatalogService, {
       listCatalogApps: () => ({
-        apps: [ghost, { ...ghost, id: "umami", name: "Umami" }, wordpress],
+        apps: [ghost, { ...ghost, id: "umami", name: "Umami" }, wordpress, laravel],
         freeDiskBytes,
       }),
       installCatalogApp: (req) => {
@@ -81,13 +95,16 @@ function api({
         if (refuse) throw new ConnectError("the domain is taken", Code.AlreadyExists);
         site.name = req.name;
         site.id = "s1";
-        site.installation = req.wordpress && create(SiteInstallationSchema, installation);
+        site.installation =
+          req.wordpress || (req.laravel && installation.state)
+            ? create(SiteInstallationSchema, installation)
+            : undefined;
         site.previewDomain = previewDomain;
         site.domains = req.domain
           ? [create(DomainSchema, { name: req.domain, primary: true })]
           : [];
         return create(InstallCatalogAppResponseSchema, {
-          app: req.wordpress ? undefined : { id: "c1", name: req.name },
+          app: req.wordpress || req.laravel ? undefined : { id: "c1", name: req.name },
           site,
         });
       },
@@ -111,7 +128,7 @@ describe("CatalogueCard", () => {
     const { transport } = api();
     const { container } = renderWithApi(card(), transport);
     const list = await screen.findByRole("list", { name: "App catalogue" });
-    expect(within(list).getAllByRole("listitem")).toHaveLength(3);
+    expect(within(list).getAllByRole("listitem")).toHaveLength(4);
     expect(list).toHaveTextContent("About 700 MiB of memory and 1.8 GiB of disk space");
     expect(within(list).getByRole("link", { name: "Ghost's website" })).toHaveAttribute(
       "href",
@@ -221,6 +238,28 @@ describe("CatalogueCard", () => {
     expect(await screen.findByRole("link", { name: "https://blog.example" })).toBeInTheDocument();
     expect(retried).toEqual(["s1"]);
     await expectAccessible(container);
+  });
+
+  it("offers Laravel's worker and scheduler, and says where its code is", async () => {
+    const { calls, transport } = api();
+    const { container } = renderWithApi(card(), transport);
+    fireEvent.click(await screen.findByRole("button", { name: "Install Laravel" }));
+    const form = within(screen.getByRole("form", { name: "Install Laravel" }));
+    expect(form.getByRole("checkbox", { name: "A queue worker" })).toBeChecked();
+    form.getByText(/php artisan queue:work/);
+    fireEvent.click(form.getByRole("checkbox", { name: "The scheduler, every minute" }));
+    fireEvent.change(form.getByLabelText("Name"), { target: { value: "shop" } });
+    fireEvent.change(form.getByLabelText("Domain"), { target: { value: "shop.example" } });
+    await expectAccessible(container);
+    fireEvent.click(form.getByRole("button", { name: "Install Laravel" }));
+    expect(await screen.findByRole("link", { name: "https://shop.example" })).toBeInTheDocument();
+    expect(calls[0]).toMatchObject({
+      catalogAppId: "laravel",
+      laravel: { queueWorker: true, scheduler: false },
+    });
+    expect(calls[0]?.wordpress).toBeUndefined();
+    expect(screen.getByText("~/sites/shop")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Open/ })).toBeNull();
   });
 
   it("asks for a domain when the site has no address", async () => {

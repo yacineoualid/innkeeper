@@ -148,6 +148,8 @@ function InstallForm({
   const [enteredEmail, setAdminEmail] = useState<string>();
   const adminEmail = enteredEmail ?? me?.email ?? "";
   const adminUser = enteredUser ?? suggestUserName(me?.email ?? "");
+  const [queueWorker, setQueueWorker] = useState(true);
+  const [scheduler, setScheduler] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -168,6 +170,7 @@ function InstallForm({
           adminUser: adminUser.trim(),
           adminEmail: adminEmail.trim(),
         },
+        laravel: app.laravel && { queueWorker, scheduler },
       });
       // The cards of sites and container apps have one more.
       void queryClient.invalidateQueries();
@@ -210,7 +213,7 @@ function InstallForm({
           placeholder="blog.example.com"
           hint={
             app.wordpress
-              ? "WordPress keeps the address that it is installed at. Leave it empty only to try it, at a preview address."
+              ? "WordPress keeps the address that it is installed at. Leave it empty to try it first, at a preview address."
               : "Leave it empty to try the app at a preview address first."
           }
           autoComplete="off"
@@ -262,6 +265,25 @@ function InstallForm({
           />
         </div>
       )}
+      {app.laravel && (
+        <fieldset className="flex flex-col gap-3">
+          <legend className="mb-2 text-sm font-medium">
+            Also run, as processes of the project
+          </legend>
+          <Checkbox
+            label="A queue worker"
+            hint={`For jobs that the app puts aside, such as sending mail: ${app.laravel.queueWorkerCommand}`}
+            checked={queueWorker}
+            onChange={(e) => setQueueWorker(e.target.checked)}
+          />
+          <Checkbox
+            label="The scheduler, every minute"
+            hint={`For tasks at set times: ${app.laravel.schedulerCommand}`}
+            checked={scheduler}
+            onChange={(e) => setScheduler(e.target.checked)}
+          />
+        </fieldset>
+      )}
       {error && <Notice tone="danger">{error}</Notice>}
       <div className="flex flex-wrap justify-end gap-2">
         <Button onClick={onClose} disabled={busy}>
@@ -295,7 +317,7 @@ function Installed({
   );
   const site = data?.sites.find((s) => s.id === made.site?.id) ?? made.site;
   const address = siteAddress(site);
-  if (app.wordpress && site) {
+  if ((app.wordpress || app.laravel) && site) {
     return (
       <div className="flex flex-col gap-3">
         <InstallationProgress site={site} canManage onChange={refetch} />
@@ -311,6 +333,13 @@ function Installed({
               {address}
             </a>
             .
+            {app.laravel && (
+              <>
+                {" "}
+                Its code is in <span className="font-mono text-xs">~/sites/{site.name}</span>:
+                change it under Files, over SFTP or in the terminal.
+              </>
+            )}
           </Notice>
         )}
         <div>
