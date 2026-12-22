@@ -17,10 +17,10 @@ Seeing the catalogue needs the right to see projects; installing needs the right
 1. **Install**, on the app. The panel warns if the project may use less memory than the app needs, or if the server has too little free disk space.
 2. **Name**: the app and its site get it. 3 to 32 lowercase letters, digits and hyphens. It cannot be changed later.
 3. **Domain**: such as `blog.example.com`. Point it at the server first, as for [any site](edge.md). Leave it empty to try the app at the site's preview address.
-4. The server downloads the app, which can take a few minutes. **Container apps** shows when it runs.
-5. **Finish the setup at once.** The panel says where. For Ghost and Uptime Kuma, the first visitor to that page becomes the owner. Umami starts with a password that everyone knows.
+4. **Open and set up** opens the app in a new tab. The server downloads it first, which can take a few minutes: the tab waits until the app has started, then goes to the page where you set it up. The panel says what to do there.
+5. **Open to everyone**, once you have made your account in the app.
 
-> New sites are found quickly: their certificates are published, and attackers read the lists. Do not leave an app without its setup finished.
+**A new app is closed to visitors until step 5.** They see a page that says *This site is being set up*. For Ghost and Uptime Kuma, the first visitor would otherwise become the owner, and Umami starts with a password that everyone knows. New sites are found quickly, as their certificates are published. The edge's guide says [how a closed site works](edge.md#closing-a-site-to-visitors).
 
 If something is wrong, such as a domain that another site has, nothing is made.
 

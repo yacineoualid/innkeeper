@@ -18,6 +18,18 @@ The edge is the first part of milestone P1. It serves static sites ([ADR-0020](.
 - For a web app or a container app, the edge connects to its port on `127.0.0.1` and **checks who accepted the connection**: the kernel's socket diagnostics tell which user owns the far end, and unless it is the project's, the edge answers **502** and sends nothing. So a program of another project that took an app's port while the app was down gets no visitor. As the check runs on the open connection, no other program can come between the check and its use. Connections are reused for the same project only.
 - **WebSockets** pass through to web apps.
 
+## Closing a site to visitors
+
+A site can be closed to visitors ([ADR-0027](../adr/0027-app-catalogue-and-wordpress.md), decision 4). A new app of the [catalogue](app-catalogue.md) is from the start; any other site with **Close to visitors**, under **Sites and apps**, for instance while you work on it.
+
+- **Visitors** get a short page, *This site is being set up*, with status **503**, on every path. Search engines come back later and keep what they had.
+- **Open in this browser** opens the site in a new tab and lets that browser in, on that domain, for 30 days. It works for the site's domains and its preview address, each on its own. It needs the right to manage the project, and is in the audit log.
+- **Open to everyone** ends it. Close the site again, and it has a new key: browsers that were let in before are visitors again.
+- **What calls the site from elsewhere is a visitor too**: webhooks, payment services, monitoring, and apps that use its API. Open the site before you count on them.
+- Certificates are still issued and renewed.
+
+The panel gives the new tab a key after the address's `#`, which browsers do not send. A page of the edge's own, at `/.innkeeper/open`, takes it and sets a cookie. The edge removes that cookie from each request, so the app never sees it. The address `/.innkeeper/open` is the edge's on every site.
+
 ## Settings
 
 **The contact email for certificates** comes from setup: the *Contact email for certificates* answer, in the server identity step. **Without it the edge gets no certificates**, as an account without an email can break when two certificates are asked for at once.
@@ -42,7 +54,7 @@ sudo systemctl restart innkeeper-edge
 
 | Path | What |
 |---|---|
-| `/var/lib/innkeeper/edge/routes.json` | The routing table, as the edge last received it |
+| `/var/lib/innkeeper/edge/routes.json` | The routing table, as the edge last received it. For a closed site it has the SHA-256 of the key, not the key |
 | `/var/lib/innkeeper/edge/settings.json` | The settings from the control plane, as the edge last received them |
 | `/var/lib/innkeeper/edge/caddy/` | Certificates and the ACME account |
 | `/run/innkeeper-edge/control.sock` | The control socket, for the agent; only root can use it |

@@ -8,6 +8,7 @@ This note covers `innkeeper-edge`, which ends TLS for every site on a server and
 - **The routing table**: which host goes to which backend.
 - **Availability**: every site on the server depends on the edge.
 - **The CA's rate limits**: hitting them stops new certificates for every site for hours.
+- **Sites that are closed to visitors**, such as a new app whose first visitor becomes its administrator ([ADR-0027](../adr/0027-app-catalogue-and-wordpress.md), decision 4).
 
 ## Threats and mitigations
 
@@ -25,7 +26,22 @@ This note covers `innkeeper-edge`, which ends TLS for every site on a server and
 | A local user changes the edge's settings, to take over its ACME account or stop issuance | The settings come through the same socket as the table, so the same permissions apply. They are checked (an email address, nothing else) before they are saved, and saved before they are used; settings Caddy refuses are not kept. A saved file that does not pass the checks stops the edge at start | `TestSettings` |
 | Changing the settings drops the sites' connections | The edge reloads Caddy in place: listeners, certificates, the routing table and the control API outlive the reload, and requests in progress get 10 seconds | `TestEdge` (a site answers after new settings) |
 
+### Sites closed to visitors
+
+| Threat | Mitigation | Test |
+|---|---|---|
+| Someone takes over a new app before its owner has set it up | A catalogue app's site is closed in the same transaction that makes it. The edge answers every path, method and path route with a page of its own unless the browser has the key: 32 random bytes, compared by hash in constant time | `TestClosedSite`, `TestCatalogAppStartsClosed`; `container.sh catalogue` |
+| Someone goes around the edge, from another project on the server | The firewall lets only root, the edge and the project itself connect to an app's port, and only root and the edge to Apache's ([web apps](threat-note-processes.md#the-ports), [PHP sites](threat-note-php-sites.md)) | `process.sh process-attacks`, `container.sh container-attacks`, `site.sh webstack` |
+| The key is read on the way: in a log, a referrer, the browser's history, or by the app | It is after the address's `#`, which browsers do not send, and the page removes it from the address first. It then travels in the body of one request and in a cookie that scripts cannot read. The edge takes that cookie out of every request before the app gets it. The page loads nothing and sends no referrer | `TestClosedSite`, `TestDropKey`; `container.sh catalogue` (not in the server's files or journal) |
+| The key is read on the server, or in the control plane's database | The routing table and the desired state have its SHA-256. The control plane keeps the key sealed, bound to its site, and forgets it when the site opens or goes | `TestSiteLock` |
+| The panel is made to send the key to another host | The address is one of the site's own domains, checked by the control plane, and never an alias that redirects | `TestSiteLock` |
+| A link to the page sends a visitor elsewhere, or runs a script on the site | The page goes only to an address of the same site, and only once the edge has taken the key. Its policy allows its own script and style, by hash, and no frame | `TestClosedSite`; the browser test |
+| Another site on the same parent domain sets the cookie, or uses it | The cookie's name starts with `__Host-`, so browsers take it from the site itself only, over HTTPS. It is `HttpOnly` and `SameSite=Lax` | `TestClosedSite` |
+| An older edge does not know closed sites, and serves one | The edge refuses a table with a field that it does not know, and the site shows the error | `TestClosedSite` |
+
 ## Known gaps (accepted for now)
+
+- **A browser that was let in stays in for 30 days**, or until the site is opened to everyone and closed again. The key is the site's, not a person's: someone who may no longer manage the project keeps their way in to a closed site until then.
 
 - **No sites yet.** The agent does not send the table until the next pull requests of P1 slice 1. It sends the edge's settings: the ACME email from setup.
 - **No WAF, rate limits or PROXY protocol yet** (ADR-0006, points 2 and 3). They come later in P1 and in P5.

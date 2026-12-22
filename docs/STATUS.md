@@ -223,7 +223,12 @@ For the owner, besides the reviews:
   - *Removing* a container app now removes the sites that it serves. Kept data blocks a new installation of the same name, which could not open it.
   - The panel warns when the project's memory limit or the server's free disk space is too small, which the agent now tells (`ReadDiskSpace`).
   - **How it was tried** (2026-12-22): the whole browser test but its step on applied limits, on a fresh AlmaLinux 9.9 (35 steps in one run, with the final build) and a fresh Ubuntu 24.04 (its last two steps in a second run, after a correction of the check itself). On Ubuntu also all three apps through the panel: they ran within a minute, Ghost took the address of a domain added later, and its owner could sign in from a second browser. **Not tried**: SELinux, AppArmor, memory limits, IPv6 and a real restart; the server checks must.
-  - *Next*: the lock on new apps. Until then, whoever comes first to a new Ghost or Uptime Kuma becomes its owner, and the guide says to finish the setup at once.
+  - *Next*: the lock on new apps.
+- P1 slice 8, second pull request: **new apps are closed to visitors until their owner opens them** (ADR-0027, decision 4; [guide](admin/edge.md#closing-a-site-to-visitors)). Any site can be closed in the same way.
+  - *The edge* answers for a closed site with a page of its own (`Route.Lock`, `internal/edge/lock.go`), unless the browser has the site's key in a cookie, which the app never sees. It takes the key at `/.innkeeper/open`, on every site. That page also waits until a new app has started. The edge now refuses a routing table with a field it does not know, so that an older one never serves a closed site.
+  - *The key* is made by the control plane and kept sealed (`SetSiteLock`, `OpenLockedSite`, `internal/hosting/sitelocks.go`, migration 00018). The server gets its SHA-256. Opening a site to everyone and closing it again makes a new one.
+  - *The panel*: **Open and set up** and **Open to everyone** on a new app, **Close to visitors** on any site.
+  - *Next*: WordPress, installed in the project's cage.
 
 ## Next (P0)
 
