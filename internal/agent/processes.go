@@ -196,6 +196,11 @@ func processOf(obj *agentv1.DesiredObject) (*agentv1.ProcessSpec, *Result) {
 	case kind == process.KindScheduled && checkJob(spec) != "":
 		return bad(checkJob(spec))
 	}
+	// A process that is removed comes with its secrets sealed: nothing opens
+	// them for it, and nothing here needs them.
+	if obj.GetDeleted() {
+		return spec, nil
+	}
 	for _, e := range spec.GetEnvironment() {
 		if err := process.CheckVariable(e.GetName(), e.GetValue().GetValue()); err != nil {
 			return bad(fmt.Sprintf("environment variable %q: %v", e.GetName(), err))

@@ -497,7 +497,9 @@ func TestProcessesDelete(t *testing.T) {
 	}
 	pt.units.take()
 
-	gone := processObject("api", process.KindWeb, 21000, true)
+	// Its secrets come sealed, as the control plane opens none for it.
+	gone := processObject("api", process.KindWeb, 21000, true, "KEY", "")
+	gone.GetProcess().GetEnvironment()[0].Value = &agentv1.SealedValue{Sealed: []byte("sealed"), Aad: []byte("aad")}
 	pt.objects[0] = gone
 	if r := pt.p.Delete(bg, gone); r.State != agentv1.ObjectState_OBJECT_STATE_DELETED {
 		t.Fatalf("Delete = %+v", r)
@@ -519,6 +521,11 @@ func TestProcessesDelete(t *testing.T) {
 	// Again: nothing is left to do.
 	if r := pt.p.Delete(bg, gone); r.State != agentv1.ObjectState_OBJECT_STATE_DELETED {
 		t.Fatalf("Delete again = %+v", r)
+	}
+	// Any other process needs them opened.
+	gone.Deleted = false
+	if r := pt.p.Apply(bg, gone); r.Reason != "SealedSecret" {
+		t.Errorf("Apply with a sealed secret = %+v", r)
 	}
 }
 
