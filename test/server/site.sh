@@ -238,7 +238,7 @@ check_webstack() {
 	if [[ -d /etc/apache2 ]]; then
 		svc=apache2 user=www-data ctl=apache2ctl fpm=/usr/sbin/php-fpm$version distro_fpm=php$version-fpm
 	else
-		svc=httpd user=apache ctl=apachectl fpm=/opt/remi/php${version/./}/root/usr/sbin/php-fpm distro_fpm=php${version/./}-php-fpm
+		svc=httpd user=apache ctl=httpd fpm=/opt/remi/php${version/./}/root/usr/sbin/php-fpm distro_fpm=php${version/./}-php-fpm
 	fi
 	expect "$svc" "$(systemctl is-active "$svc.service" 2>&1)" active
 	expect "$svc at boot" "$(systemctl is-enabled "$svc.service" 2>&1)" enabled
