@@ -15,6 +15,7 @@ import (
 	"syscall"
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
+	"github.com/yacineoualid/innkeeper/internal/agent/sysfile"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
 )
 
@@ -458,7 +459,7 @@ func writeIfChanged(path string, data []byte) (bool, error) {
 	// systemd unit directories are world-readable. The mode is set again
 	// because the agent's service runs with a strict umask.
 	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0o755); err != nil { //nolint:gosec // see above
+	if err := sysfile.MkdirAll(dir); err != nil {
 		return false, fmt.Errorf("create %s: %w", dir, err)
 	}
 	if err := os.Chmod(dir, 0o755); err != nil { //nolint:gosec // see above

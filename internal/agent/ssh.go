@@ -18,6 +18,7 @@ import (
 	"sync"
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
+	"github.com/yacineoualid/innkeeper/internal/agent/sysfile"
 	"github.com/yacineoualid/innkeeper/internal/cage"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
 	"github.com/yacineoualid/innkeeper/internal/hosting/sshkey"
@@ -239,7 +240,7 @@ func maskUserManager(root string, uid uint32) (bool, error) {
 	default:
 		return false, fmt.Errorf("%s is there and is not a link", p)
 	}
-	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil { //nolint:gosec // systemd's directory
+	if err := sysfile.MkdirAll(filepath.Dir(p)); err != nil {
 		return false, err
 	}
 	if err := os.Symlink("/dev/null", p); err != nil {
@@ -284,7 +285,7 @@ func (o openSSH) Installed() bool {
 // and -T. Ubuntu makes it when ssh.service starts, which with socket
 // activation may not have happened yet.
 func (o openSSH) privsepDir() {
-	_ = os.MkdirAll(filepath.Join(o.root, "run/sshd"), 0o755) //nolint:gosec // sshd's own, world-readable
+	_ = sysfile.MkdirAll(filepath.Join(o.root, "run/sshd"))
 }
 
 func (o openSSH) Test(ctx context.Context) error {

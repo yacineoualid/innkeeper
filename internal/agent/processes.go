@@ -18,6 +18,7 @@ import (
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	"github.com/yacineoualid/innkeeper/internal/agent/runtimes"
+	"github.com/yacineoualid/innkeeper/internal/agent/sysfile"
 	"github.com/yacineoualid/innkeeper/internal/agent/webstack"
 	"github.com/yacineoualid/innkeeper/internal/cage"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
@@ -492,7 +493,7 @@ func (p *processes) link(dir, unit string) (bool, error) {
 	if t, err := os.Readlink(link); err == nil && t == target {
 		return false, nil
 	}
-	if err := os.MkdirAll(filepath.Dir(link), 0o755); err != nil { //nolint:gosec // systemd's directory
+	if err := sysfile.MkdirAll(filepath.Dir(link)); err != nil {
 		return false, err
 	}
 	_ = os.Remove(link)

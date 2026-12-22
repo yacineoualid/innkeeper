@@ -58,6 +58,12 @@ func TestAccountsSSH(t *testing.T) {
 	if fi, _ := os.Stat(keys); fi.Mode().Perm() != 0o644 {
 		t.Errorf("keys file mode %v", fi.Mode())
 	}
+	// sshd reads the file as the user that signs in, through every folder.
+	for d := filepath.Dir(keys); d != a.root; d = filepath.Dir(d) {
+		if fi, err := os.Stat(d); err != nil || fi.Mode().Perm() != 0o755 {
+			t.Errorf("%s: %v %v", d, fi, err)
+		}
+	}
 	// The drop-in for accounts, checked and sshd reloaded, once.
 	conf, err := os.ReadFile(filepath.Join(a.root, sshdDropIn))
 	if err != nil {
