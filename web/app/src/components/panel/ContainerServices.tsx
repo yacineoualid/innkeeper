@@ -3,6 +3,7 @@
 import type { ComposeFinding, ComposeService } from "@innkeeper/api";
 import {
   appFolder,
+  describeImage,
   type FindingGroup,
   noEffectFindings,
   shortImage,
@@ -39,7 +40,8 @@ export function ServiceName({ service: s }: { service: ComposeService }) {
 
 /** A service's ports, volumes, and files from the home. */
 export function ServiceDetails({ app, service: s }: { app: string; service: ComposeService }) {
-  if (s.ports.length + s.volumes.length + s.folders.length === 0) return null;
+  const image = describeImage(s);
+  if (s.ports.length + s.volumes.length + s.folders.length === 0 && !image) return null;
   return (
     <dl className="mt-2 grid gap-x-4 gap-y-1 sm:grid-cols-[max-content_1fr]">
       {s.ports.length > 0 && (
@@ -66,6 +68,12 @@ export function ServiceDetails({ app, service: s }: { app: string; service: Comp
           <dd className="font-mono text-xs leading-5 break-all">
             {s.folders.map((f) => appFolder(app || "<name>", f)).join(", ")}
           </dd>
+        </>
+      )}
+      {image && (
+        <>
+          <dt className="text-fg-muted">Image</dt>
+          <dd className="font-mono text-xs leading-5 break-all">{image}</dd>
         </>
       )}
     </dl>

@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { create } from "@bufbuild/protobuf";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import {
   ComposeFindingKind,
   ComposeFindingSchema,
   ContainerServiceState,
+  ImageUpdateState,
   ProcessState,
 } from "@innkeeper/api";
 import { describe, expect, it } from "vitest";
@@ -12,6 +14,8 @@ import {
   appFolder,
   appVolumes,
   containerRefreshInterval,
+  describeImage,
+  describeImageUpdate,
   describeServiceState,
   describeVolumes,
   looksSecret,
@@ -160,5 +164,36 @@ describe("services' states", () => {
       "data (1.5 KiB), new",
     );
     expect(describeVolumes(["data"])).toBe("data");
+  });
+});
+
+describe("images", () => {
+  const at = timestampFromDate(new Date("2026-12-01T12:00:00Z"));
+  it("shortens a digest, and says when the image was made", () => {
+    const imageDigest = `sha256:${"0123456789abcdef".repeat(4)}`;
+    expect(describeImage({ imageDigest, imageCreatedAt: at })).toBe(
+      "sha256:0123456789ab, made December 1, 2026",
+    );
+    expect(describeImage({ imageDigest, imageCreatedAt: undefined })).toBe("sha256:0123456789ab");
+    expect(describeImage({ imageDigest: "", imageCreatedAt: undefined })).toBe("");
+  });
+
+  it("says how an update went", () => {
+    const { RUNNING, DONE, FAILED, UNSPECIFIED } = ImageUpdateState;
+    const u = (state: ImageUpdateState, services: string[] = [], message = "") =>
+      describeImageUpdate({ state, at, services, message });
+    expect(describeImageUpdate(undefined)).toBeUndefined();
+    expect(u(UNSPECIFIED)).toBeUndefined();
+    expect(u(RUNNING)?.tone).toBe("info");
+    expect(u(DONE)?.text).toMatch(/^The app has the newest images, checked Dec 1, 2026/);
+    expect(u(DONE, ["db", "web"])?.text).toMatch(/^Newer images for db, web, Dec 1, 2026/);
+    const failed = u(FAILED, [], "the registry refused nginx:1");
+    expect(failed?.tone).toBe("danger");
+    expect(failed?.text).toMatch(/runs on with those it had\. The registry refused nginx:1\.$/);
+    expect(
+      containerRefreshInterval([
+        { state: ProcessState.READY, reason: "", services: [], imageUpdate: { state: RUNNING } },
+      ]),
+    ).toBe(3_000);
   });
 });

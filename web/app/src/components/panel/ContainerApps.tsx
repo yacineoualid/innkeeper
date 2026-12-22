@@ -5,6 +5,7 @@ import { useQuery, useTransport } from "@connectrpc/connect-query";
 import {
   type ContainerApp,
   ContainerAppService,
+  ImageUpdateState,
   ProcessKind,
   type RegistryLogin,
 } from "@innkeeper/api";
@@ -15,6 +16,7 @@ import {
   appFolder,
   appVolumes,
   containerRefreshInterval,
+  describeImageUpdate,
   describeVolumes,
   outputOwner,
   toldByServices,
@@ -27,7 +29,7 @@ import { NoEffect } from "./ContainerServices.tsx";
 import { LastOutput } from "./LastOutput.tsx";
 import { RunningServices } from "./RunningServices.tsx";
 
-/** How long after a restart the services' states are refreshed often. */
+/** How long after a restart or an update the services' states are refreshed often. */
 const watchTime = 15_000;
 
 /**
@@ -133,11 +135,13 @@ function ContainerAppItem({
   const [editing, setEditing] = useState(false);
   const [showFile, setShowFile] = useState(false);
   const [removing, setRemoving] = useState(false);
+  const [updating, setUpdating] = useState(false);
   const [deleteVolumes, setDeleteVolumes] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const { label, tone, detail, output } = describeProcessState({ ...app, kind: ProcessKind.WEB });
   const outputOf = outputOwner(app.services);
+  const update = describeImageUpdate(app.imageUpdate);
   const volumes = appVolumes(app.services);
   // From the app's server, when it answers (ADR-0022).
   const sizes = useQuery(
@@ -151,15 +155,19 @@ function ContainerAppItem({
     },
   );
 
-  /** Starts, stops or restarts the app, or restarts one of its services. */
-  async function control(action: "start" | "stop" | "restart", service = "") {
+  /** Starts, stops or restarts the app, restarts one of its services, or updates its images. */
+  async function control(action: "start" | "stop" | "restart" | "update", service = "") {
     setBusy(true);
     setError(undefined);
     const client = createClient(ContainerAppService, transport);
     try {
       if (action === "start") await client.startContainerApp({ id: app.id });
       else if (action === "stop") await client.stopContainerApp({ id: app.id });
-      else {
+      else if (action === "update") {
+        await client.updateContainerImages({ id: app.id });
+        setUpdating(false);
+        onRestart();
+      } else {
         await client.restartContainerApp({ id: app.id, service });
         onRestart();
       }
@@ -234,6 +242,15 @@ function ContainerAppItem({
                 >
                   Restart
                 </Button>
+                {!updating && (
+                  <Button
+                    disabled={busy || app.imageUpdate?.state === ImageUpdateState.RUNNING}
+                    onClick={() => setUpdating(true)}
+                    aria-label={`Update the images of ${app.name}`}
+                  >
+                    Update images
+                  </Button>
+                )}
               </>
             )}
             <Button onClick={() => setEditing(true)} aria-label={`Change ${app.name}`}>
@@ -257,6 +274,24 @@ function ContainerAppItem({
       </div>
       {detail && !toldByServices(app) && <p className="text-sm text-fg-muted">{detail}</p>}
       {!outputOf && <LastOutput lines={output} />}
+      {updating && !app.stopped && (
+        <div className="flex flex-col gap-3 rounded-lg border border-line p-3">
+          <p className="text-sm">
+            The server downloads the newest image of each tag in the file, and starts the services
+            that get a newer one again. A new version can change an app's data for good, and
+            Innkeeper keeps no copy of it yet: save what you need first.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="primary" busy={busy} onClick={() => void control("update")}>
+              Update the images of {app.name}
+            </Button>
+            <Button onClick={() => setUpdating(false)} disabled={busy}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      )}
+      {update && <Notice tone={update.tone}>{update.text}</Notice>}
       <RunningServices
         app={app}
         output={output}

@@ -11,6 +11,7 @@ import {
   ContainerAppService,
   ContainerServiceState,
   type CreateContainerAppRequest,
+  ImageUpdateState,
   ProcessState,
   type ReadContainerLogRequest,
   type RemoveContainerAppRequest,
@@ -185,6 +186,10 @@ function api(apps: ContainerApp[] = [shop], offline = false) {
       },
       restartContainerApp(req) {
         calls.restart.push(req);
+        return answer({});
+      },
+      updateContainerImages(req) {
+        calls.control.push(`update ${req.id}`);
         return answer({});
       },
       readContainerLog(req) {
@@ -390,6 +395,42 @@ describe("ContainerAppsCard", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("server is not connected");
   });
 
+  it("updates an app's images, once told what that means", async () => {
+    const { calls, transport } = api();
+    const { container } = renderWithApi(<ContainerAppsCard projectId="a1" canManage />, transport);
+    fireEvent.click(await screen.findByRole("button", { name: "Update the images of shop" }));
+    expect(screen.getByText(/can change an app's data for good/)).toBeInTheDocument();
+    expect(calls.control).toEqual([]);
+    await expectAccessible(container);
+    click("Update the images of shop");
+    await waitFor(() => expect(calls.control).toEqual(["update c1"]));
+    await waitFor(() => expect(screen.queryByText(/for good/)).not.toBeInTheDocument());
+  });
+
+  it("shows how an update goes, and the images that run", async () => {
+    const updated = create(ContainerAppSchema, {
+      id: "c1",
+      name: "shop",
+      state: ProcessState.READY,
+      services: [
+        {
+          name: "web",
+          image: "docker.io/library/nginx:1",
+          state: ContainerServiceState.RUNNING,
+          imageDigest: `sha256:${"0123456789ab".padEnd(64, "0")}`,
+          imageCreatedAt: when,
+        },
+      ],
+      imageUpdate: { state: ImageUpdateState.RUNNING, at: when },
+    });
+    const { transport } = api([updated]);
+    const { container } = renderWithApi(<ContainerAppsCard projectId="a1" canManage />, transport);
+    expect(await screen.findByText(/The app runs on meanwhile/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Update the images of shop" })).toBeDisabled();
+    expect(screen.getByText("sha256:0123456789ab, made December 22, 2026")).toBeInTheDocument();
+    await expectAccessible(container);
+  });
+
   it("stops an app, and starts a stopped one", async () => {
     const { calls, transport } = api();
     const { unmount } = renderWithApi(<ContainerAppsCard projectId="a1" canManage />, transport);
@@ -443,7 +484,7 @@ describe("ContainerAppsCard", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Compose file of shop" }));
     expect(screen.getByText(/# saved/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Logs of web in shop" })).toBeInTheDocument();
-    for (const name of [/^New/, /^Change/, /^Remove/, /^Set login/, /^Stop/, /^Restart/])
+    for (const name of [/^New/, /^Change/, /^Remove/, /^Set login/, /^Stop/, /^Restart/, /^Update/])
       expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
     await expectAccessible(container);
   });

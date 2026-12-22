@@ -7,10 +7,13 @@ import {
   type ContainerApp,
   ContainerServiceState,
   type EnvironmentVariable,
+  type ImageUpdate,
+  ImageUpdateState,
   ProcessState,
   type VolumeSize,
 } from "@innkeeper/api";
 import type { Tone } from "@innkeeper/ui";
+import { formatDate, formatTime, sentence } from "./format.ts";
 import { formatBytes } from "./nodes.ts";
 
 // A project's container apps: Compose files whose services its server runs
@@ -125,6 +128,7 @@ const movingServices = new Set([
 export function containerRefreshInterval(
   apps: (Pick<ContainerApp, "state" | "reason"> & {
     services: Pick<ComposeService, "state">[];
+    imageUpdate?: Pick<ImageUpdate, "state">;
   })[],
 ): number {
   const moving = apps.some(
@@ -133,9 +137,46 @@ export function containerRefreshInterval(
       a.state === ProcessState.APPLYING ||
       a.reason === "Downloading" ||
       a.reason === "Stopping" ||
+      a.imageUpdate?.state === ImageUpdateState.RUNNING ||
       a.services.some((s) => movingServices.has(s.state)),
   );
   return moving ? 3_000 : 15_000;
+}
+
+/** The image that a service runs, such as "sha256:0123456789ab, made December 1, 2026"; "" if not known. */
+export function describeImage(s: Pick<ComposeService, "imageDigest" | "imageCreatedAt">): string {
+  if (!s.imageDigest) return "";
+  // As much of a digest as registries show.
+  const digest = s.imageDigest.replace(/^(sha256:[0-9a-f]{12})[0-9a-f]+$/, "$1");
+  return s.imageCreatedAt ? `${digest}, made ${formatDate(s.imageCreatedAt)}` : digest;
+}
+
+/** How the last update of an app's images goes or went; undefined without one. */
+export function describeImageUpdate(
+  u: Pick<ImageUpdate, "state" | "at" | "message" | "services"> | undefined,
+): { tone: "info" | "success" | "danger"; text: string } | undefined {
+  switch (u?.state) {
+    case ImageUpdateState.RUNNING:
+      return {
+        tone: "info",
+        text: "The server downloads the newest images. The app runs on meanwhile.",
+      };
+    case ImageUpdateState.DONE:
+      return {
+        tone: "success",
+        text:
+          u.services.length === 0
+            ? `The app has the newest images, checked ${formatTime(u.at)}.`
+            : `Newer images for ${u.services.join(", ")}, ${formatTime(u.at)}.`,
+      };
+    case ImageUpdateState.FAILED:
+      return {
+        tone: "danger",
+        text: `The images were not updated, ${formatTime(u.at)}, and the app runs on with those it had. ${sentence(u.message)}`,
+      };
+    default:
+      return undefined;
+  }
 }
 
 /** Volumes as people read them, with their sizes where they are known. */

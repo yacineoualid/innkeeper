@@ -70,6 +70,7 @@ const actions: Record<string, string> = {
   "hosting.container_app_started": "Container app started",
   "hosting.container_app_stopped": "Container app stopped",
   "hosting.container_app_restarted": "Container app restarted",
+  "hosting.container_app_images_updated": "Container app's images updated",
   "hosting.registry_login_set": "Registry login set",
   "hosting.registry_login_removed": "Registry login removed",
   "setup.answers_saved": "Setup answers saved",
