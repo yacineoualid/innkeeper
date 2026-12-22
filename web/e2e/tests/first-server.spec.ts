@@ -1,7 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { randomBytes } from "node:crypto";
-import { type CDPSession, expect, type Locator, type Page, request, test } from "@playwright/test";
+import {
+  type CDPSession,
+  chromium,
+  expect,
+  type Locator,
+  type Page,
+  request,
+  test,
+} from "@playwright/test";
 import { addVirtualAuthenticator } from "../lib/passkey.ts";
 import { settings } from "../lib/settings.ts";
 import { canCheckSystem, systemCheck } from "../lib/system.ts";
@@ -1323,7 +1331,46 @@ test("keeps a container app from the project's own code and from other projects"
   }
 });
 
-test("installs an app from the catalogue, and removes it with its site", async () => {
+/**
+ * What a button that opens a closed site gives its new tab. This browser
+ * does not trust the test CA, so the tab is answered here.
+ */
+async function closedSiteAddress(button: Locator, domain: string): Promise<string> {
+  const host = `https://${domain}/**`;
+  await page
+    .context()
+    .route(host, (route) => route.fulfill({ body: "", contentType: "text/html" }));
+  try {
+    const [tab] = await Promise.all([page.waitForEvent("popup"), button.click()]);
+    await expect
+      .poll(() => tab.url())
+      .toMatch(/^https:\/\/[a-z.]+\/\.innkeeper\/open#key=[A-Za-z0-9_-]{43}&to=/);
+    const address = tab.url();
+    expect(await tab.evaluate(() => window.opener)).toBeNull();
+    await tab.close();
+    return address;
+  } finally {
+    await page.context().unroute(host);
+  }
+}
+
+/** Opens an address of a site in a browser of its own, which finds the site on the server and takes the test CA. */
+async function visit(address: string, check: (tab: Page) => Promise<void>) {
+  const server = new URL(settings.baseURL).hostname;
+  const browser = await chromium.launch({
+    executablePath: settings.chromium,
+    args: [`--host-resolver-rules=MAP ${new URL(address).hostname} ${server}`, "--no-proxy-server"],
+  });
+  try {
+    const tab = await (await browser.newContext({ ignoreHTTPSErrors: true })).newPage();
+    await tab.goto(address);
+    await check(tab);
+  } finally {
+    await browser.close();
+  }
+}
+
+test("installs an app from the catalogue, opens it, and removes it with its site", async () => {
   test.skip(boxPort === "", "no container app was made");
   // The server downloads two images.
   test.setTimeout(15 * 60_000);
@@ -1334,18 +1381,34 @@ test("installs an app from the catalogue, and removes it with its site", async (
   await form.getByLabel("Name", { exact: true }).fill(stats.name);
   await form.getByLabel("Domain", { exact: true }).fill(stats.domain);
   await form.getByRole("button", { name: "Install Umami" }).click();
-  await expect(
-    catalogue.getByRole("link", { name: `https://${stats.domain}/login` }),
-  ).toBeVisible();
-  for (const service of ["db", "umami"]) {
-    await expect(
-      serviceItem(service, stats.name).getByText("Running", { exact: true }),
-    ).toBeVisible({ timeout: 12 * 60_000 });
-  }
+  // Its site is closed to visitors, and opens for its owner: the page waits
+  // until the app has started.
   await expect(siteItem(stats.name).getByText("Ready", { exact: true })).toBeVisible({
     timeout: 90_000,
   });
-  systemCheck("catalogue", account, uid, stats.name, stats.domain);
+  await expect(siteItem(stats.name).getByText("Closed to visitors")).toBeVisible();
+  const address = await closedSiteAddress(
+    catalogue.getByRole("button", { name: `Open and set up: ${stats.name}` }),
+    stats.domain,
+  );
+  await visit(address, async (tab) => {
+    await expect(tab).toHaveURL(`https://${stats.domain}/login`, { timeout: 12 * 60_000 });
+    await expect(tab.getByLabel("Password", { exact: true })).toBeVisible({ timeout: 60_000 });
+    // Neither the address nor the app's scripts have the key.
+    expect(await tab.evaluate(() => document.cookie)).not.toContain("innkeeper");
+  });
+  for (const service of ["db", "umami"]) {
+    await expect(
+      serviceItem(service, stats.name).getByText("Running", { exact: true }),
+    ).toBeVisible({ timeout: 60_000 });
+  }
+  const key = new URLSearchParams(new URL(address).hash.slice(1)).get("key") ?? "";
+  systemCheck("catalogue", account, uid, stats.name, stats.domain, key);
+  await catalogue.getByRole("button", { name: `Open to everyone: ${stats.name}` }).click();
+  await expect(
+    catalogue.getByRole("link", { name: `https://${stats.domain}`, exact: true }),
+  ).toBeVisible();
+  systemCheck("catalogue-open", account, uid, stats.name, stats.domain);
 
   const apps = card("Container apps");
   await apps.getByRole("button", { name: `Remove ${stats.name}` }).click();

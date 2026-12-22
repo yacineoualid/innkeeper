@@ -18,9 +18,11 @@
 #       the app's port, its secret, its storage and its services
 #   container.sh container-gone NAME UID
 #       nothing of the account's containers is left
-#   container.sh catalogue NAME UID APP DOMAIN
-#       Umami, installed from the catalogue as APP: it answers on DOMAIN, with
-#       a password and keys of its own
+#   container.sh catalogue NAME UID APP DOMAIN KEY
+#       Umami, installed from the catalogue as APP: closed to visitors on
+#       DOMAIN, but for a browser with KEY, with a password and keys of its own
+#   container.sh catalogue-open NAME UID APP DOMAIN
+#       APP is open to everyone
 #   container.sh catalogue-gone NAME UID APP DOMAIN
 #       nothing of APP is left, and DOMAIN is not served
 #
@@ -45,7 +47,7 @@ expect() {
 	if [[ $2 == "$3" ]]; then ok "$1: $2"; else fail "$1: got '$2', want '$3'"; fi
 }
 usage() {
-	sed -n '9,25p' "$0" >&2
+	sed -n '9,28p' "$0" >&2
 	exit 2
 }
 
@@ -403,10 +405,47 @@ check_gone() {
 	fi
 }
 
-# check_catalogue DOMAIN
+# visit DOMAIN PATH [CURL-OPTION...]: the status and the page as a browser gets
+# them, with a certificate that must be right
+visit() {
+	local domain=$1 path=$2
+	shift 2
+	curl -s --noproxy '*' --cacert "$pebble_root" --max-time 10 -w ' %{http_code}' "$@" "https://$domain$path" | tr '\n' ' '
+}
+
+# check_closed DOMAIN KEY: visitors get nothing of the site
+check_closed() {
+	local domain=$1 key=$2 path out cookie=__Host-innkeeper-open
+	for path in / /login /api/heartbeat /.innkeeper/login; do
+		out=$(visit "$domain" "$path" || true)
+		if [[ $out == *"This site is being set up"*" 503" && $out != *Umami* && $out != *'"ok"'* ]]; then
+			ok "https://$domain$path is closed to visitors"
+		else
+			fail "https://$domain$path without the key: ${out: -200}"
+		fi
+	done
+	out=$(visit "$domain" /api/heartbeat -H "Cookie: $cookie=x$key" || true)
+	if [[ $out == *" 503" ]]; then ok "another key does not open it"; else fail "with another key: ${out: -200}"; fi
+	out=$(visit "$domain" /.innkeeper/open -d "x$key" || true)
+	expect "the edge refuses another key" "$out" " 403"
+	out=$(visit "$domain" /.innkeeper/open -d "$key" -D - || true)
+	if [[ $out == *" 204"* && ${out,,} == *"set-cookie: ${cookie,,}="*"httponly; secure; samesite=lax"* ]]; then
+		ok "the key gets a cookie that scripts and other sites cannot use"
+	else
+		fail "the key: ${out//"$key"/KEY}"
+	fi
+	# What is on the server does not open the site.
+	out=$(grep -rlF -- "$key" /var/lib/innkeeper /etc/innkeeper /run/innkeeper 2>/dev/null | paste -sd' ') || true
+	expect "the key in the server's files" "${out:-none}" none
+	if journalctl -q -b --no-pager 2>/dev/null | grep -qF -- "$key"; then fail "the key is in the journal"; else ok "the key is not in the journal"; fi
+}
+
+# check_catalogue DOMAIN KEY
 check_catalogue() {
 	local domain=$1 env out key value
-	expect "https://$domain/api/heartbeat" "$(wait_page "https://$domain/api/heartbeat" '{"ok":true}')" '{"ok":true}'
+	check_closed "$domain" "$2"
+	out=$(visit "$domain" /api/heartbeat -H "Cookie: __Host-innkeeper-open=$2" || true)
+	expect "https://$domain/api/heartbeat with the key" "$out" '{"ok":true} 200'
 	env=$config/$name/$app/umami.env
 	local -A set=()
 	while IFS='=' read -r key value; do set[$key]=$value; done <"$env"
@@ -459,8 +498,13 @@ container-gone)
 	check_gone
 	;;
 catalogue)
+	(($# == 6)) || usage
+	[[ $6 =~ ^[A-Za-z0-9_-]{43}$ ]] || usage
+	check_catalogue "$5" "$6"
+	;;
+catalogue-open)
 	(($# == 5)) || usage
-	check_catalogue "$5"
+	expect "https://$5/api/heartbeat, open to everyone" "$(wait_page "https://$5/api/heartbeat" '{"ok":true}')" '{"ok":true}'
 	;;
 catalogue-gone)
 	(($# == 5)) || usage
