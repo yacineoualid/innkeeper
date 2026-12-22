@@ -35,6 +35,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
 	"github.com/yacineoualid/innkeeper/internal/hosting/container"
 	"github.com/yacineoualid/innkeeper/internal/hosting/database"
+	"github.com/yacineoualid/innkeeper/internal/hosting/installation"
 	"github.com/yacineoualid/innkeeper/internal/hosting/process"
 	"github.com/yacineoualid/innkeeper/internal/hosting/site"
 	"github.com/yacineoualid/innkeeper/internal/pki"
@@ -112,6 +113,8 @@ func New(cfg Config, log *slog.Logger) *Agent {
 			database.Kind: dbs, database.UserKind: dbs, database.ToolsKind: toolsReconciler{web},
 			process.Kind:   procs,
 			container.Kind: newContainerApps(procs.guardPorts, procs.ports),
+
+			installation.Kind: newInstallations(procs, web),
 		}
 	}
 	if cfg.ResyncInterval == 0 {

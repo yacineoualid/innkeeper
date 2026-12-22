@@ -728,6 +728,7 @@ message DesiredObject {
     DatabaseToolsSpec database_tools = 15;
     ProcessSpec process = 16;
     ContainerAppSpec container_app = 17;
+    AppInstallationSpec app_installation = 18;
   }
 }
 
@@ -912,6 +913,41 @@ message SealedValue {
   bytes sealed = 2;
   // What the seal is bound to; not secret.
   bytes aad = 3;
+}
+
+// AppInstallationSpec puts an app of the catalogue into a new site, once
+// (ADR-0027, decision 5). The agent prepares it beside the site's document
+// root, as the account and in its cage, and puts it in place when it is
+// whole. READY means that it is there. The control plane then takes the
+// object off the server. A new generation of one that failed tries again.
+message AppInstallationSpec {
+  // The account it runs as.
+  string account = 1;
+  uint32 uid = 2;
+  // The name of the site, whose document root is empty but for the page
+  // that the agent puts into a new one.
+  string site = 3;
+  // The site's PHP version, such as 8.4.
+  string php_version = 4;
+  // The app's own MariaDB database, its user, and the user's password.
+  string database = 5;
+  string database_user = 6;
+  SealedValue database_password = 7;
+  // Where the site is, such as https://example.com.
+  string url = 8;
+  oneof app {
+    WordPressInstallation wordpress = 10;
+  }
+}
+
+// WordPressInstallation is what WordPress is set up with.
+message WordPressInstallation {
+  string title = 1;
+  // One of WordPress's languages, such as en_US or fr_FR.
+  string language = 2;
+  // The first administrator, whose password nobody gets to know.
+  string admin_user = 3;
+  string admin_email = 4;
 }
 
 // ContainerAppSpec is a container app of a project: the services of a

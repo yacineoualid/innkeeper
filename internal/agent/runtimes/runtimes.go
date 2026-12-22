@@ -69,6 +69,9 @@ type Manager struct {
 	PHP func(ctx context.Context, version string) (string, error)
 	Now func() time.Time
 
+	// wpCLI replaces the pinned WP-CLI in tests.
+	wpCLI *pinned
+
 	mu     sync.Mutex
 	failed map[string]failure
 }

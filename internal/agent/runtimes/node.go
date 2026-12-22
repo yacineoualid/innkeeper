@@ -163,41 +163,15 @@ func newer(a, b string) bool {
 
 // get downloads a file of Node.js's releases, up to limit bytes.
 func (m *Manager) get(ctx context.Context, name string, limit int64) ([]byte, error) {
-	resp, err := m.open(ctx, name)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = resp.Body.Close() }()
-	b, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
-	if err != nil {
-		return nil, fmt.Errorf("download %s: %w", name, err)
-	}
-	if int64(len(b)) > limit {
-		return nil, fmt.Errorf("download %s: larger than %d bytes", name, limit)
-	}
-	return b, nil
+	return m.download(ctx, m.nodeURL(name), limit)
 }
 
 func (m *Manager) open(ctx context.Context, name string) (*http.Response, error) {
-	url := strings.TrimSuffix(m.NodeDist, "/") + "/" + name
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("User-Agent", "innkeeper-agent")
-	client := m.HTTP
-	if client == nil {
-		client = http.DefaultClient
-	}
-	resp, err := client.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("download %s: %w", url, err)
-	}
-	if resp.StatusCode != http.StatusOK {
-		_ = resp.Body.Close()
-		return nil, fmt.Errorf("download %s: %s", url, resp.Status)
-	}
-	return resp, nil
+	return m.request(ctx, m.nodeURL(name))
+}
+
+func (m *Manager) nodeURL(name string) string {
+	return strings.TrimSuffix(m.NodeDist, "/") + "/" + name
 }
 
 // newestNode returns the newest release of a line that has a build for this
