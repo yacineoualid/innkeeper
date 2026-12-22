@@ -29,6 +29,7 @@ Each significant technical choice is recorded here as a short ADR, so the reason
 | [0023](0023-databases.md) | Databases: MariaDB and PostgreSQL for projects | Proposed |
 | [0024](0024-ssh-files-and-terminal.md) | SSH, files and the terminal for projects | Proposed |
 | [0025](0025-process-apps-workers-and-cron-jobs.md) | Process apps, workers and cron jobs | Proposed |
+| [0026](0026-compose-apps.md) | Compose apps with rootless Podman | Proposed |
 
 ## Process
 

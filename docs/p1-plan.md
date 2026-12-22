@@ -103,6 +103,7 @@ Sizes are rough: **S** is about one pull request, **M** two or three, **L** four
 - Import a `compose.yaml`, expose its services on domains through the edge, see their logs.
 - Project quotas on the homes' file system, so container storage counts (the spike showed it does).
 - Server checks: a Compose app with two services.
+- Design: [ADR-0026](adr/0026-compose-apps.md), proposed, with six questions for the owner: what of a Compose file runs, `build:`, where Podman comes from, which images may run, how they are updated, and whether the quotas move to a slice of their own.
 
 ### 8. App Catalog and WordPress (M)
 
