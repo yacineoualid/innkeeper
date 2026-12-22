@@ -83,7 +83,7 @@ This only runs the checks and changes nothing. Each check reports **pass**, **wa
 | Processor | Not x86_64 or arm64 | |
 | systemd and cgroup v2 | Either is missing | |
 | Memory | Under 2 GB | Under 4 GB |
-| Disk | Under 10 GB free on `/` or `/var` | The disk holding `/home` is under 40 GB, or `/home` is not on ext4 or XFS |
+| Disk | Under 10 GB free on `/` or `/var`; for an upgrade, under 1 GB | For an upgrade, under 10 GB free; the disk holding `/home` is under 40 GB, or `/home` is not on ext4 or XFS |
 | Other control panels | One is installed | |
 | Ports | 8443, 8444, 80 or 443 is taken on the main server, unless by Innkeeper | 80 or 443 is taken on a secondary server |
 | Host name | | It is not a fully qualified domain name |

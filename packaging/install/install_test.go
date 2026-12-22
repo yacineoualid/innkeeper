@@ -202,6 +202,17 @@ func TestChecks(t *testing.T) {
 			},
 		},
 		{
+			name: "an upgrade on a disk that fills up",
+			sys:  healthy().with(joined("127.0.0.1:8444"), map[string]string{"df": dfOutput(104857600, 5242880)}),
+			want: []string{"warn  5.0 GiB free on /: 10 GB or more is recommended.", "0 failure(s)"},
+		},
+		{
+			name: "an upgrade on a full disk",
+			sys:  healthy().with(joined("127.0.0.1:8444"), map[string]string{"df": dfOutput(104857600, 524288)}),
+			code: 1,
+			want: []string{"FAIL  0.5 GiB free on /: an upgrade needs at least 1 GB.", "1 failure(s)"},
+		},
+		{
 			name: "warnings",
 			sys: healthy().with(
 				map[string]string{"proc/meminfo": "MemTotal:        3000000 kB\n"},

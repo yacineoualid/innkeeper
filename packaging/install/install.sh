@@ -342,8 +342,12 @@ check_memory() {
 	fi
 }
 
+# check_disk: an install needs room for the packages and for what the server
+# will hold. An upgrade needs it for the packages only: a server whose disk
+# fills up must still get its updates.
 check_disk() {
-	local path line avail mount seen=" "
+	local path line avail mount seen=" " installed=false
+	if [[ -f $root$AGENT_DIR/node.json ]]; then installed=true; fi
 	for path in / /var; do
 		line=$(df -Pk -- "$path" 2>/dev/null | awk 'NR == 2 { print $2, $4, $6 }') || true
 		read -r _ avail mount <<<"$line"
@@ -353,7 +357,11 @@ check_disk() {
 		fi
 		[[ $seen != *" $mount "* ]] || continue
 		seen+="$mount "
-		if ((avail < 10485760)); then
+		if $installed && ((avail < 1048576)); then
+			fail "$(gib "$avail") GiB free on $mount: an upgrade needs at least 1 GB."
+		elif $installed && ((avail < 10485760)); then
+			warn "$(gib "$avail") GiB free on $mount: 10 GB or more is recommended."
+		elif ((avail < 10485760)); then
 			fail "$(gib "$avail") GiB free on $mount: Innkeeper needs at least 10 GB."
 		else
 			pass "$(gib "$avail") GiB free on $mount"
