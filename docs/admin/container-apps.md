@@ -24,6 +24,7 @@ Where the file has `${NAME}`, Innkeeper puts the value of the app's variable `NA
 
 - A **secret** is sealed with the control plane's key, and never shown again. The file that is saved holds its name only.
 - A secret can be used in a service's `environment` only, also as a part of a value, such as `postgres://app:${DB_PASSWORD}@db/app`. Elsewhere it would end up where others can read it, so the file is refused. A command that a shell runs in the container can read it from there, with two dollars: `redis-cli -a "$$REDIS_PASSWORD" ping`.
+- **Do not write passwords or tokens in `command`** or in the file itself. Innkeeper keeps a command out of what other projects can read, but the file is shown to everyone who can see the project.
 - `environment` with a name alone (`- API_KEY`) takes the app's variable of that name.
 - Leave a secret's field empty to keep it. An emptied setting is removed, and the file's own default counts.
 
@@ -146,6 +147,28 @@ The file's ports on the server's side (the `8080` of `8080:80`) are not opened, 
 ## Registry logins
 
 Private images need a login for their registry, such as `ghcr.io`: its name, a user name, and a password or, better, an access token that may only read. It is sealed, never shown again, and used for all the project's apps. Docker Hub (`docker.io`) also allows more downloads with a login.
+
+## What keeps containers apart
+
+A container runs other people's code, so Innkeeper assumes the worst of it ([threat note](../security/threat-note-containers.md)):
+
+- **It has no rights over the server.** Its root is the project's user, inside a user namespace, without new privileges.
+- **It sees its image, its volumes and the folders that the file gives it**, not the project's home, other projects or the server's own files.
+- **The project's sites do not see it.** PHP, SSH and web apps reach a container's data only through its port, so a hole in a site is not a hole in the project's containers.
+
+What it does not do:
+
+- **It does not judge images.** Use those of makers you know, and [update them](#updating-images).
+- **It does not keep a project's apps apart from each other.** Put apps that must not trust each other in projects of their own.
+- **It does not limit what containers send out**, nor how much disk they use. An image or a volume can fill the server's disk; look at the sizes that **Remove** shows, and at the server's free space.
+
+## For administrators
+
+- **Memory**: containers count towards the project's limits, with Podman's own programs, health checks and downloads. An nginx and a small PostgreSQL with a health check took 50 to 90 MiB in our tests; most apps' own documentation says what they need. When a project reaches its limit, the kernel ends one of its programs, so set the limit before you add an app.
+- **Units**: each service is `innkeeper-ctr-<project>-<app>.<service>.service`, and `innkeeper-ctr-<project>.service` holds the network that a project's containers share. `systemctl status` and `journalctl -u` work with them. Do not start or change containers with `podman` yourself: the agent does not know of it, and undoes it.
+- **On the disk**: `/home/.innkeeper/containers/<project>` has the images and volumes, `/etc/innkeeper/container-apps` what the agent wrote, secrets included, for root only.
+- **Podman** comes from the distribution, and is updated with the server's packages. Running containers go on with the version that started them.
+- The ports' guard is the same as for [web apps](processes.md#for-administrators).
 
 ## Audit log
 

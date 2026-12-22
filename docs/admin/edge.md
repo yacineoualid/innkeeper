@@ -75,4 +75,4 @@ The settings it uses:
 sudo curl --unix-socket /run/innkeeper-edge/control.sock http://edge/settings
 ```
 
-Its threats are in the [edge threat note](../security/threat-note-edge.md), and those of web apps in the [processes threat note](../security/threat-note-processes.md).
+Its threats are in the [edge threat note](../security/threat-note-edge.md), those of web apps in the [processes threat note](../security/threat-note-processes.md), and those of container apps in the [containers threat note](../security/threat-note-containers.md).
