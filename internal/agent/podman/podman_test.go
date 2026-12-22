@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -456,23 +457,39 @@ func TestErrorText(t *testing.T) {
 }
 
 func TestSeccomp(t *testing.T) {
-	out, err := seccomp([]byte(`{"defaultAction":"SCMP_ACT_ERRNO","syscalls":[{"names":["read","mknod","write"],"action":"SCMP_ACT_ALLOW"},{"names":["mknodat"],"action":"SCMP_ACT_ALLOW"}]}`))
+	out, err := seccomp([]byte(`{"defaultAction":"SCMP_ACT_ERRNO","defaultErrnoRet":38,"syscalls":[
+		{"names":["setns","bpf"],"action":"SCMP_ACT_ERRNO","errnoRet":1,"excludes":{"caps":["CAP_SYS_ADMIN"]}},
+		{"names":["read","mknod","clone","clone3","unshare","setns","write"],"action":"SCMP_ACT_ALLOW"},{"names":["mknodat"],"action":"SCMP_ACT_ALLOW"}]}`))
 	if err != nil {
 		t.Fatal(err)
 	}
+	type arg struct {
+		Index, Value, ValueTwo uint64
+		Op                     string
+	}
+	type rule struct {
+		Names    []string
+		Action   string
+		ErrnoRet int
+		Args     []arg
+	}
 	var p struct {
-		DefaultAction string
-		Syscalls      []struct {
-			Names    []string
-			Action   string
-			ErrnoRet int
-		}
+		DefaultAction   string
+		DefaultErrnoRet int
+		Syscalls        []rule
 	}
 	if err := json.Unmarshal(out, &p); err != nil {
 		t.Fatal(err)
 	}
-	if p.DefaultAction != "SCMP_ACT_ERRNO" || len(p.Syscalls) != 2 || !slices.Equal(p.Syscalls[0].Names, []string{"read", "write"}) ||
-		p.Syscalls[1].Action != "SCMP_ACT_ERRNO" || p.Syscalls[1].ErrnoRet != 1 || !slices.Equal(p.Syscalls[1].Names, []string{"mknod", "mknodat"}) {
+	want := []rule{
+		{Names: []string{"bpf"}, Action: "SCMP_ACT_ERRNO", ErrnoRet: 1},
+		{Names: []string{"read", "write"}, Action: "SCMP_ACT_ALLOW"},
+		{Names: []string{"mknod", "mknodat", "unshare", "setns"}, Action: "SCMP_ACT_ERRNO", ErrnoRet: 1, Args: []arg{}},
+		// As in Docker's own filter.
+		{Names: []string{"clone"}, Action: "SCMP_ACT_ALLOW", Args: []arg{{Value: 2114060288, Op: "SCMP_CMP_MASKED_EQ"}}},
+		{Names: []string{"clone3"}, Action: "SCMP_ACT_ERRNO", ErrnoRet: 38, Args: []arg{}},
+	}
+	if p.DefaultAction != "SCMP_ACT_ERRNO" || p.DefaultErrnoRet != 38 || !reflect.DeepEqual(p.Syscalls, want) {
 		t.Errorf("%s", out)
 	}
 	for _, bad := range []string{"", "{}", `{"syscalls":[]}`, `{"syscalls":[{"names":["mknod"]}]}`} {

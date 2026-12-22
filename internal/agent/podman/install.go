@@ -17,6 +17,8 @@ import (
 	"sync"
 	"syscall"
 
+	"golang.org/x/sys/unix"
+
 	"github.com/yacineoualid/innkeeper/internal/agent/sysfile"
 	"github.com/yacineoualid/innkeeper/internal/agent/webstack"
 )
@@ -210,8 +212,17 @@ const storageConf = `# Written by innkeeper-agent (ADR-0026). Changes here are o
 driver = "overlay"
 `
 
-// seccomp is Podman's filter without the system calls that make a FIFO or a
-// device: a server's program that opens a FIFO waits for ever (ADR-0005).
+// newNamespaces are clone's flags for the namespaces that it can make.
+const newNamespaces = unix.CLONE_NEWNS | unix.CLONE_NEWCGROUP | unix.CLONE_NEWUTS | unix.CLONE_NEWIPC |
+	unix.CLONE_NEWUSER | unix.CLONE_NEWPID | unix.CLONE_NEWNET
+
+// seccomp is Podman's filter without two things that it allows:
+//
+//   - the system calls that make a FIFO or a device: a server's program that
+//     opens a FIFO waits for ever (ADR-0005);
+//   - namespaces inside the container. In a user namespace of its own a
+//     process has every capability, and with them reaches much more of the
+//     kernel. Docker's filter refuses them too, so images do without.
 func seccomp(source []byte) ([]byte, error) {
 	var profile map[string]json.RawMessage
 	if err := json.Unmarshal(source, &profile); err != nil {
@@ -221,7 +232,8 @@ func seccomp(source []byte) ([]byte, error) {
 	if err := json.Unmarshal(profile["syscalls"], &rules); err != nil {
 		return nil, fmt.Errorf("its system calls: %w", err)
 	}
-	drop := []string{"mknod", "mknodat"}
+	refuse := []string{"mknod", "mknodat", "unshare", "setns"}
+	drop := append([]string{"clone", "clone3"}, refuse...)
 	kept := rules[:0]
 	for _, r := range rules {
 		names, _ := r["names"].([]any)
@@ -235,10 +247,20 @@ func seccomp(source []byte) ([]byte, error) {
 	if len(kept) == 0 {
 		return nil, errors.New("it allows nothing")
 	}
-	kept = append(kept, map[string]any{
-		"names": drop, "action": "SCMP_ACT_ERRNO", "errnoRet": 1, // EPERM
-		"args": []any{}, "includes": map[string]any{}, "excludes": map[string]any{},
-	})
+	rule := func(action string, errno unix.Errno, args []any, names ...string) {
+		r := map[string]any{"names": names, "action": action, "args": args, "includes": map[string]any{}, "excludes": map[string]any{}}
+		if errno != 0 {
+			r["errnoRet"] = int(errno)
+		}
+		kept = append(kept, r)
+	}
+	rule("SCMP_ACT_ERRNO", unix.EPERM, []any{}, refuse...)
+	rule("SCMP_ACT_ALLOW", 0, []any{
+		map[string]any{"index": 0, "value": newNamespaces, "valueTwo": 0, "op": "SCMP_CMP_MASKED_EQ"},
+	}, "clone")
+	// The filter cannot see clone3's flags. C libraries use clone where the
+	// kernel does not know clone3.
+	rule("SCMP_ACT_ERRNO", unix.ENOSYS, []any{}, "clone3")
 	b, err := json.Marshal(kept)
 	if err != nil {
 		return nil, err
