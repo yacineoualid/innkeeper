@@ -17,6 +17,7 @@ import { formatTime } from "../../lib/format.ts";
 import { describeProcessState, processRefreshInterval } from "../../lib/processes.ts";
 import { ContainerAppForm } from "./ContainerAppForm.tsx";
 import { NoEffect, Services } from "./ContainerServices.tsx";
+import { LastOutput } from "./LastOutput.tsx";
 
 /**
  * A project's container apps: Compose files whose services its server runs
@@ -112,7 +113,7 @@ function ContainerAppItem({
   const [deleteVolumes, setDeleteVolumes] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const { label, tone, detail } = describeProcessState({ ...app, kind: ProcessKind.WEB });
+  const { label, tone, detail, output } = describeProcessState({ ...app, kind: ProcessKind.WEB });
   const volumes = appVolumes(app.services);
 
   async function remove() {
@@ -174,6 +175,7 @@ function ContainerAppItem({
         )}
       </div>
       {detail && <p className="text-sm text-fg-muted">{detail}</p>}
+      <LastOutput lines={output} />
       <Services app={app.name} services={app.services} />
       <NoEffect findings={app.findings} />
       {showFile && (

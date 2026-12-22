@@ -86,8 +86,8 @@ const shop = create(ContainerAppSchema, {
     },
   ],
   state: ProcessState.DEGRADED,
-  reason: "Unhealthy",
-  message: "the service web is not healthy",
+  reason: "Restarting",
+  message: "the service web stopped (exit-code) and starts again in 5 seconds\ncannot open config",
 });
 
 interface Calls {
@@ -179,7 +179,14 @@ describe("ContainerAppsCard", () => {
     expect(within(services).getByText("80 (20002 on the server)")).toBeInTheDocument();
     expect(within(services).getByText("~/containers/shop/config")).toBeInTheDocument();
     expect(screen.getByText("Degraded")).toBeInTheDocument();
-    expect(screen.getByText("The service web is not healthy. (Unhealthy)")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "The service web stopped (exit-code) and starts again in 5 seconds. (Restarting)",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("figure", { name: "Its last output" })).toHaveTextContent(
+      "cannot open config",
+    );
     expect(screen.getByText("One part of the file has no effect")).toBeInTheDocument();
     expect(screen.getByRole("list", { name: "No effect", hidden: true })).toHaveTextContent(
       "container_name in web, db: Innkeeper names the containers.",

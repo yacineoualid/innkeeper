@@ -25,7 +25,7 @@ import {
   SelectField,
 } from "@innkeeper/ui";
 import { Cog, Plus } from "lucide-react";
-import { type FormEvent, useDeferredValue, useId, useState } from "react";
+import { type FormEvent, useDeferredValue, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
 import { formatBytes } from "../../lib/nodes.ts";
@@ -43,6 +43,7 @@ import {
   runtimeKey,
   runtimeLabel,
 } from "../../lib/processes.ts";
+import { LastOutput } from "./LastOutput.tsx";
 import { ProcessBuild } from "./ProcessBuild.tsx";
 import { ProcessLogs } from "./ProcessLogs.tsx";
 import { ProcessRuns } from "./ProcessRuns.tsx";
@@ -146,7 +147,6 @@ function ProcessItem({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const { label, tone, detail, output } = describeProcessState(p);
-  const outputId = useId();
   const s = p.settings;
   const job = p.kind === ProcessKind.SCHEDULED;
   // Whether a build that succeeds restarts it.
@@ -270,16 +270,7 @@ function ProcessItem({
       </div>
       {detail && <p className="text-sm text-fg-muted">{detail}</p>}
       {showLogs && (job ? <ProcessRuns key={asked} process={p} /> : <ProcessLogs process={p} />)}
-      {output.length > 0 && (
-        <figure className="flex flex-col gap-1" aria-labelledby={outputId}>
-          <figcaption id={outputId} className="text-xs text-fg-muted">
-            Its last output
-          </figcaption>
-          <pre className="max-h-48 overflow-auto rounded-md border border-line bg-canvas p-2 font-mono text-xs whitespace-pre-wrap break-all">
-            {output.join("\n")}
-          </pre>
-        </figure>
-      )}
+      <LastOutput lines={output} />
       <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[max-content_1fr]">
         <dt className="text-fg-muted">Command</dt>
         <dd className="font-mono text-xs leading-5 break-all">{s?.command}</dd>
