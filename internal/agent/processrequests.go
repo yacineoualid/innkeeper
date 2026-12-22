@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -34,15 +35,20 @@ type logEntry struct {
 	text string
 }
 
-// answer reads a process's output and restarts a process, for the control
-// plane (ADR-0022, ADR-0025, decision 7). Both are for a process of the
-// node's desired state only.
+// answer reads a process's output, restarts a process, and runs a scheduled
+// job and lists its runs, for the control plane (ADR-0022, ADR-0025,
+// decisions 7 and 8). All are for a process of the node's desired state
+// only.
 func (p *processes) answer(ctx context.Context, req *agentv1.AgentRequest) (*agentv1.AgentResponse, bool) {
 	switch {
 	case req.GetReadProcessLog() != nil:
 		return p.readLog(ctx, req.GetReadProcessLog()), true
 	case req.GetRestartProcess() != nil:
 		return p.restart(ctx, req.GetRestartProcess()), true
+	case req.GetRunProcess() != nil:
+		return p.runJob(ctx, req.GetRunProcess()), true
+	case req.GetListProcessRuns() != nil:
+		return p.listRuns(ctx, req.GetListProcessRuns()), true
 	}
 	return nil, false
 }
@@ -70,14 +76,21 @@ func (p *processes) readLog(ctx context.Context, r *agentv1.ReadProcessLogReques
 	if n < 1 || n > maxLogLines {
 		return refusal(agentv1.AgentError_CODE_INVALID, "ask for 1 to 1000 lines")
 	}
+	if r.GetRun() != "" && !invocationID.MatchString(r.GetRun()) {
+		return refusal(agentv1.AgentError_CODE_INVALID, "the run's ID is not valid")
+	}
 	spec, _, bad := p.find(r.GetAccount(), r.GetName())
 	if bad != nil {
 		return bad
 	}
 	// One more than asked tells whether older lines exist.
-	entries, err := p.units.Log(ctx, processUnit(spec), n+1)
+	entries, err := p.units.Log(ctx, processUnit(spec), r.GetRun(), n+1)
 	if err != nil {
 		return refusal(agentv1.AgentError_CODE_FAILED, "cannot read the process's output: "+err.Error())
+	}
+	if r.GetSince() != nil {
+		since := r.GetSince().AsTime()
+		entries = slices.DeleteFunc(entries, func(e logEntry) bool { return e.time.Before(since) })
 	}
 	out := &agentv1.ReadProcessLogResponse{}
 	if len(entries) > n {
@@ -115,30 +128,47 @@ func (p *processes) restart(ctx context.Context, r *agentv1.RestartProcessReques
 }
 
 // Log reads a unit's last n lines of output from the journal, oldest first,
-// with systemd's own lines about the unit, as journalctl -u shows them. It
-// reads journalctl's JSON line by line, so that a long log is never held
-// whole.
-func (systemctlUnits) Log(ctx context.Context, unit string, n int) ([]logEntry, error) {
-	cmd := exec.CommandContext(ctx, "journalctl", "--unit="+unit, "--lines="+strconv.Itoa(n), //nolint:gosec // the agent's own unit name and a number
-		"--output=json", "--output-fields=MESSAGE", "--no-pager", "--quiet")
+// with systemd's own lines about the unit, as journalctl -u shows them; for
+// a run, those of that run of this unit.
+func (systemctlUnits) Log(ctx context.Context, unit, run string, n int) ([]logEntry, error) {
+	args := []string{"--lines=" + strconv.Itoa(n), "--output=json", "--output-fields=MESSAGE", "--no-pager", "--quiet"}
+	if run == "" {
+		args = append(args, "--unit="+unit)
+	} else {
+		// The unit too: a run's ID alone could be another account's.
+		args = append(args, "_SYSTEMD_UNIT="+unit, "_SYSTEMD_INVOCATION_ID="+run, "+", "_PID=1", "UNIT="+unit, "INVOCATION_ID="+run)
+	}
+	var entries []logEntry
+	err := readJournal(ctx, args, func(r io.Reader) error {
+		var err error
+		entries, err = parseJournal(r, n)
+		return err
+	})
+	return entries, err
+}
+
+// readJournal runs journalctl and gives its output to read as it comes, so
+// that a long log is never held whole.
+func readJournal(ctx context.Context, args []string, read func(io.Reader) error) error {
+	cmd := exec.CommandContext(ctx, "journalctl", args...) //nolint:gosec // the agent's own unit names, checked IDs and numbers
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
-		return nil, err
+		return err
 	}
 	var errs strings.Builder
 	cmd.Stderr = &errs
 	if err := cmd.Start(); err != nil {
-		return nil, err
+		return err
 	}
-	entries, perr := parseJournal(stdout, n)
+	perr := read(stdout)
 	_, _ = io.Copy(io.Discard, stdout)
 	if err := cmd.Wait(); err != nil {
 		if msg := strings.TrimSpace(errs.String()); msg != "" {
-			return nil, fmt.Errorf("journalctl: %s", msg)
+			return fmt.Errorf("journalctl: %s", msg)
 		}
-		return nil, fmt.Errorf("journalctl: %w", err)
+		return fmt.Errorf("journalctl: %w", err)
 	}
-	return entries, perr
+	return perr
 }
 
 // parseJournal reads journalctl's JSON output: an object per line, whose

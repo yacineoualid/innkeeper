@@ -21,6 +21,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"google.golang.org/protobuf/types/known/timestamppb"
+
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	"github.com/yacineoualid/innkeeper/internal/cage"
 	"github.com/yacineoualid/innkeeper/internal/hosting/process"
@@ -33,6 +35,9 @@ type fakeUnits struct {
 	states  map[string]unitState
 	journal []string
 	log     []logEntry
+	// runs are what each read of a job's runs answers, in turn; the last
+	// one stays.
+	runs [][]jobRun
 	// fail makes a systemctl verb fail.
 	fail map[string]error
 }
@@ -48,6 +53,9 @@ func (f *fakeUnits) Systemctl(_ context.Context, args ...string) error {
 		switch args[0] {
 		case "start", "restart", "reload-or-restart":
 			f.states[args[1]] = unitState{Active: "active", Sub: "running"}
+			if strings.HasSuffix(args[1], ".timer") {
+				f.states[args[1]] = unitState{Active: "active", Sub: "waiting"}
+			}
 		case "stop":
 			f.states[args[1]] = unitState{Active: "inactive", Sub: "dead"}
 		}
@@ -62,10 +70,27 @@ func (f *fakeUnits) State(_ context.Context, unit string) (unitState, error) {
 	return unitState{Active: "inactive", Sub: "dead"}, nil
 }
 
-func (f *fakeUnits) Journal(context.Context, string, int) []string { return f.journal }
+func (f *fakeUnits) Journal(_ context.Context, _, run string, _ int) []string {
+	if run != "last" {
+		return nil
+	}
+	return f.journal
+}
 
-func (f *fakeUnits) Log(_ context.Context, unit string, n int) ([]logEntry, error) {
-	f.calls = append(f.calls, "log "+unit+" "+strconv.Itoa(n))
+func (f *fakeUnits) Runs(_ context.Context, unit string, n int) ([]jobRun, error) {
+	f.calls = append(f.calls, "runs "+unit+" "+strconv.Itoa(n))
+	if len(f.runs) == 0 {
+		return nil, nil
+	}
+	out := slices.Clone(f.runs[0])
+	if len(f.runs) > 1 {
+		f.runs = f.runs[1:]
+	}
+	return out, nil
+}
+
+func (f *fakeUnits) Log(_ context.Context, unit, run string, n int) ([]logEntry, error) {
+	f.calls = append(f.calls, strings.TrimSpace("log "+unit+" "+strconv.Itoa(n)+" "+run))
 	out := f.log
 	if len(out) > n {
 		out = out[len(out)-n:]
@@ -123,6 +148,9 @@ func processObject(name, kind string, port uint32, deleted bool, env ...string) 
 		spec.Environment = append(spec.Environment, &agentv1.EnvironmentEntry{
 			Name: env[i], Value: &agentv1.SealedValue{Value: env[i+1]},
 		})
+	}
+	if kind == process.KindScheduled {
+		spec.Calendar, spec.TimeLimitSeconds = []string{"*-*-13 02:30:00 Europe/Paris", "Fri *-*-* 02:30:00 Europe/Paris"}, 3600
 	}
 	return &agentv1.DesiredObject{
 		Kind: process.Kind, Id: "p-" + name, Generation: 1, Deleted: deleted,
@@ -280,13 +308,13 @@ func TestProcessesApply(t *testing.T) {
 
 	// Restarting after it ended: Degraded, with its last lines.
 	pt.units.journal = []string{"Error: Cannot find module 'express'"}
-	pt.units.states[unit] = unitState{Active: "activating", Sub: "auto-restart", Result: "exit-code", Restarts: 2}
+	pt.units.states[unit] = unitState{Active: "activating", Sub: "auto-restart", Result: "exit-code", Restarts: 2, Run: "last"}
 	if r := pt.p.Apply(bg, api); r.Reason != "Restarting" || !strings.Contains(r.Message, "Cannot find module") || !strings.Contains(r.Message, "2 times") {
 		t.Errorf("restarting: %+v", r)
 	}
 	// systemd stopped trying: Failed, and the agent starts it again only
 	// after failedRetry.
-	pt.units.states[unit] = unitState{Active: "failed", Sub: "failed", Result: "exit-code", Restarts: startBurst}
+	pt.units.states[unit] = unitState{Active: "failed", Sub: "failed", Result: "exit-code", Restarts: startBurst, Run: "last"}
 	pt.units.take()
 	if r := pt.p.Apply(bg, api); r.State != agentv1.ObjectState_OBJECT_STATE_FAILED || r.Reason != "Stopped" || !strings.Contains(r.Message, "Cannot find module") ||
 		!strings.Contains(r.Message, "it stopped 5 times within 5 minutes") {
@@ -330,9 +358,18 @@ func TestProcessesApplyRefusals(t *testing.T) {
 	web := processObject("api", process.KindWeb, 21000, false)
 	pt.objects = []*agentv1.DesiredObject{web}
 
-	scheduled := processObject("nightly", process.KindScheduled, 0, false)
-	if r := pt.p.Apply(bg, scheduled); r.Reason != "ScheduledJobsNotRunYet" {
-		t.Errorf("scheduled: %+v", r)
+	for name, mutate := range map[string]func(*agentv1.ProcessSpec){
+		"no schedule":           func(s *agentv1.ProcessSpec) { s.Calendar = nil },
+		"another setting in it": func(s *agentv1.ProcessSpec) { s.Calendar = []string{"daily\nUnit=ssh.service"} },
+		"a specifier in it":     func(s *agentv1.ProcessSpec) { s.Calendar = []string{"%H"} },
+		"no time limit":         func(s *agentv1.ProcessSpec) { s.TimeLimitSeconds = 0 },
+		"a time limit of days":  func(s *agentv1.ProcessSpec) { s.TimeLimitSeconds = 86401 },
+	} {
+		job := processObject("nightly", process.KindScheduled, 0, false)
+		mutate(job.GetProcess())
+		if r := pt.p.Apply(bg, job); r.Reason != "BadSpec" {
+			t.Errorf("%s: %+v", name, r)
+		}
 	}
 	old := processObject("api", process.KindWeb, 21000, false)
 	old.GetProcess().Runtime = "node-18"
@@ -625,8 +662,8 @@ func TestProbeApp(t *testing.T) {
 }
 
 func TestParseUnitState(t *testing.T) {
-	st := parseUnitState("ActiveState=activating\nSubState=auto-restart\nResult=exit-code\nNRestarts=3\n")
-	if st != (unitState{Active: "activating", Sub: "auto-restart", Result: "exit-code", Restarts: 3}) {
+	st := parseUnitState("ActiveState=activating\nSubState=auto-restart\nResult=exit-code\nNRestarts=3\nInvocationID=0a0b\n")
+	if st != (unitState{Active: "activating", Sub: "auto-restart", Result: "exit-code", Restarts: 3, Run: "0a0b"}) {
 		t.Errorf("state %+v", st)
 	}
 	lines := outputTail("a\nb\n"+strings.Repeat("x", 300)+"\n", 2)
@@ -644,7 +681,9 @@ func TestProcessesRuntimes(t *testing.T) {
 	api.GetProcess().Runtime = "node-22"
 	queue := processObject("queue", process.KindWorker, 0, false)
 	queue.GetProcess().Runtime = "php-8.4"
-	pt.objects = []*agentv1.DesiredObject{api, queue}
+	job := processObject("nightly", process.KindScheduled, 0, false)
+	job.GetProcess().Runtime = "node-24"
+	pt.objects = []*agentv1.DesiredObject{api, queue, job}
 
 	// Not installable: Failed, with the reason, and nothing written.
 	pt.runtimes.err = errors.New("the SHASUMS256.txt of Node.js 22.24.0 is not signed by a pinned releaser's key")
@@ -662,7 +701,7 @@ func TestProcessesRuntimes(t *testing.T) {
 			t.Fatalf("Apply = %+v", r)
 		}
 	}
-	if !slices.Equal(pt.runtimes.ensured, []string{"node-22", "node-22", "php-8.4"}) {
+	if !slices.Equal(pt.runtimes.ensured, []string{"node-22", "node-22", "php-8.4", "node-24"}) {
 		t.Errorf("ensured %q", pt.runtimes.ensured)
 	}
 	f, err := os.Open(filepath.Join(pt.p.root, "etc/innkeeper/processes/shop/api.json"))
@@ -676,21 +715,22 @@ func TestProcessesRuntimes(t *testing.T) {
 	}
 
 	// A new Node.js release, checked once a day, restarts the line's
-	// processes only.
+	// processes only; a job's next run uses it.
 	pt.units.take()
-	pt.runtimes.moves["22"] = true
+	pt.runtimes.moves["22"], pt.runtimes.moves["24"] = true, true
 	pt.p.updateRuntimes(bg)
-	if calls := pt.units.take(); !slices.Equal(pt.runtimes.updated, []string{"22"}) || !slices.Equal(calls, []string{"restart innkeeper-proc-shop-api.service"}) {
+	slices.Sort(pt.runtimes.updated)
+	if calls := pt.units.take(); !slices.Equal(pt.runtimes.updated, []string{"22", "24"}) || !slices.Equal(calls, []string{"restart innkeeper-proc-shop-api.service"}) {
 		t.Errorf("updated %q, calls %q", pt.runtimes.updated, calls)
 	}
 	pt.p.updateRuntimes(bg)
-	if len(pt.runtimes.updated) != 1 {
+	if len(pt.runtimes.updated) != 2 {
 		t.Errorf("checked again within a day: %q", pt.runtimes.updated)
 	}
 	pt.now = pt.now.Add(runtimeInterval)
 	pt.runtimes.moves["22"] = false
 	pt.p.updateRuntimes(bg)
-	if len(pt.runtimes.updated) != 2 || len(pt.units.take()) != 0 {
+	if len(pt.runtimes.updated) != 4 || len(pt.units.take()) != 0 {
 		t.Errorf("a day later: updated %q", pt.runtimes.updated)
 	}
 }
@@ -784,6 +824,10 @@ func TestProcessRequests(t *testing.T) {
 	if got := ask(&agentv1.ReadProcessLogRequest{Account: "shop", Name: "api", Lines: 10}).GetReadProcessLog(); len(got.GetLines()) != 5 || got.GetTruncated() {
 		t.Errorf("whole log %v", got)
 	}
+	// Not an earlier process's of the same name.
+	if got := ask(&agentv1.ReadProcessLogRequest{Account: "shop", Name: "api", Lines: 10, Since: timestamppb.New(t0.Add(3 * time.Second))}).GetReadProcessLog(); len(got.GetLines()) != 2 || got.GetLines()[0].GetText() != "line 3" || got.GetTruncated() {
+		t.Errorf("since the process was made: %v", got)
+	}
 	for name, tc := range map[string]struct {
 		req  any
 		code agentv1.AgentError_Code
@@ -791,6 +835,7 @@ func TestProcessRequests(t *testing.T) {
 		"no lines":          {&agentv1.ReadProcessLogRequest{Account: "shop", Name: "api"}, agentv1.AgentError_CODE_INVALID},
 		"too many lines":    {&agentv1.ReadProcessLogRequest{Account: "shop", Name: "api", Lines: 1001}, agentv1.AgentError_CODE_INVALID},
 		"a bad name":        {&agentv1.ReadProcessLogRequest{Account: "shop", Name: "../x", Lines: 1}, agentv1.AgentError_CODE_INVALID},
+		"a bad run":         {&agentv1.ReadProcessLogRequest{Account: "shop", Name: "api", Lines: 1, Run: "+"}, agentv1.AgentError_CODE_INVALID},
 		"another account's": {&agentv1.ReadProcessLogRequest{Account: "other", Name: "api", Lines: 1}, agentv1.AgentError_CODE_NOT_FOUND},
 		"no such process":   {&agentv1.RestartProcessRequest{Account: "shop", Name: "web"}, agentv1.AgentError_CODE_NOT_FOUND},
 		"a scheduled job":   {&agentv1.RestartProcessRequest{Account: "shop", Name: "nightly"}, agentv1.AgentError_CODE_INVALID},

@@ -59,12 +59,13 @@ func (p *processes) background(ctx context.Context) {
 }
 
 // updateRuntimes moves each Node.js line that processes use to its newest
-// release, once a day, and restarts the processes on a line that moved.
-// The release they ran stays until the line moves again.
+// release, once a day, and restarts the web apps and workers on a line that
+// moved; a scheduled job's next run uses it. The release they ran stays
+// until the line moves again.
 func (p *processes) updateRuntimes(ctx context.Context) {
 	byLine := map[string][]*agentv1.ProcessSpec{}
 	for _, spec := range p.live() {
-		if line, ok := strings.CutPrefix(spec.GetRuntime(), "node-"); ok && spec.GetKind() != process.KindScheduled && !spec.GetStopped() {
+		if line, ok := strings.CutPrefix(spec.GetRuntime(), "node-"); ok && !spec.GetStopped() {
 			byLine[line] = append(byLine[line], spec)
 		}
 	}
@@ -91,6 +92,9 @@ func (p *processes) updateRuntimes(ctx context.Context) {
 		}
 		p.log.Info("Node.js moved to its newest release; restarting its processes", "line", line, "processes", len(specs))
 		for _, spec := range specs {
+			if spec.GetKind() == process.KindScheduled {
+				continue
+			}
 			if err := p.units.Systemctl(ctx, "restart", processUnit(spec)); err != nil {
 				p.log.Error("cannot restart a process on the new Node.js", "process", processUnit(spec), "error", err)
 			}
@@ -106,15 +110,23 @@ func (p *processes) updateRuntimes(ctx context.Context) {
 func (p *processes) checkAll(ctx context.Context) {
 	web := false
 	for id, spec := range p.live() {
-		if spec.GetKind() == process.KindScheduled || spec.GetStopped() {
+		if spec.GetStopped() {
 			continue
 		}
-		st, err := p.units.State(ctx, processUnit(spec))
+		unit := processUnit(spec)
+		if spec.GetKind() == process.KindScheduled {
+			unit = processTimer(spec)
+		}
+		st, err := p.units.State(ctx, unit)
 		if err != nil {
-			p.log.Warn("cannot read a process's state", "process", processUnit(spec), "error", err)
+			p.log.Warn("cannot read a process's state", "process", unit, "error", err)
 			continue
 		}
-		changed := p.see(id, st.Active+"/"+st.Sub)
+		state := st.Active + "/" + st.Sub
+		if spec.GetKind() == process.KindScheduled {
+			state = st.Active // Sub changes with every run
+		}
+		changed := p.see(id, state)
 		if spec.GetKind() == process.KindWeb {
 			web = true
 			if st.Active == "active" && p.checkWeb(ctx, id, spec) {

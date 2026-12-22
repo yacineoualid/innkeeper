@@ -55,10 +55,11 @@ const (
 	outputLines = 10
 )
 
-// processes runs a project's web apps and workers as systemd services of
-// the agent's, each as its account, in the account's slice and cage
-// (ADR-0025, decision 2). Web apps' ports are guarded (decision 3), and
-// their health is checked in the background (decision 7).
+// processes runs a project's web apps, workers and scheduled jobs as
+// systemd services of the agent's, each as its account, in the account's
+// slice and cage (ADR-0025, decision 2). Web apps' ports are guarded
+// (decision 3), and their health is checked in the background (decision 7);
+// scheduled jobs have a timer (decision 8, processjobs.go).
 type processes struct {
 	// root is where the file system starts: "/" on a server, a temporary
 	// directory in tests.
@@ -184,6 +185,8 @@ func processOf(obj *agentv1.DesiredObject) (*agentv1.ProcessSpec, *Result) {
 		return bad(fmt.Sprintf("health-check path %q is not valid", spec.GetHealthPath()))
 	case spec.GetMemoryMaxBytes() != 0 && spec.GetMemoryMaxBytes() < process.MinMemory:
 		return bad("the memory cap is below 64 MiB")
+	case kind == process.KindScheduled && checkJob(spec) != "":
+		return bad(checkJob(spec))
 	}
 	for _, e := range spec.GetEnvironment() {
 		if err := process.CheckVariable(e.GetName(), e.GetValue().GetValue()); err != nil {
@@ -221,8 +224,6 @@ func (p *processes) Apply(ctx context.Context, obj *agentv1.DesiredObject) Resul
 		return *bad
 	}
 	switch {
-	case spec.GetKind() == process.KindScheduled:
-		return degraded("ScheduledJobsNotRunYet", "this version of the agent does not run scheduled jobs yet; the next one does")
 	case !p.isRoot():
 		return failed("NotRoot", "the agent must run as root to run processes")
 	case !p.units.Running():
@@ -249,12 +250,15 @@ func (p *processes) Apply(ctx context.Context, obj *agentv1.DesiredObject) Resul
 	if err != nil {
 		return failed("SystemError", err.Error())
 	}
+	if spec.GetKind() == process.KindScheduled {
+		return p.applyJob(ctx, spec, unitChanged)
+	}
 	// A stopped process does not start with the server either.
 	var linkChanged bool
 	if spec.GetStopped() {
 		linkChanged, err = removeDropIn(p.path(filepath.Join(wantsDir, unit)))
 	} else {
-		linkChanged, err = p.link(unit)
+		linkChanged, err = p.link(wantsDir, unit)
 	}
 	if err != nil {
 		return failed("SystemError", err.Error())
@@ -339,11 +343,15 @@ func (p *processes) result(ctx context.Context, id string, spec *agentv1.Process
 	return degraded("NotRunning", fmt.Sprintf("it is %s; the agent starts it again at its next check", st.Active))
 }
 
-// output returns a unit's last lines of output, for a status message: the
-// message is a sentence, then these lines, one per line, which the panel
-// shows apart.
+// output returns the last lines of output of a unit's last run, for a
+// status message: the message is a sentence, then these lines, one per
+// line, which the panel shows apart.
 func (p *processes) output(ctx context.Context, unit string) string {
-	lines := p.units.Journal(ctx, unit, outputLines)
+	st, err := p.units.State(ctx, unit)
+	if err != nil || st.Run == "" {
+		return ""
+	}
+	lines := p.units.Journal(ctx, unit, st.Run, outputLines)
 	if len(lines) == 0 {
 		return ""
 	}
@@ -359,14 +367,22 @@ func (p *processes) Delete(ctx context.Context, obj *agentv1.DesiredObject) Resu
 		return failed("NotRoot", "the agent must run as root to run processes")
 	}
 	unit := processUnit(spec)
+	units, files := []string{unit}, []string{filepath.Join(wantsDir, unit), filepath.Join(unitDir, unit), serviceFile(spec)}
+	if spec.GetKind() == process.KindScheduled {
+		timer := processTimer(spec)
+		units = jobUnits(spec)
+		files = append([]string{filepath.Join(timersWantsDir, timer), filepath.Join(unitDir, timer)}, files...)
+	}
 	running := p.units.Running()
 	if running {
-		if err := p.units.Systemctl(ctx, "stop", unit); err != nil && !strings.Contains(err.Error(), "not loaded") {
-			return failed("SystemdStop", err.Error())
+		for _, u := range units {
+			if err := p.units.Systemctl(ctx, "stop", u); err != nil && !strings.Contains(err.Error(), "not loaded") {
+				return failed("SystemdStop", err.Error())
+			}
 		}
 	}
 	removed := false
-	for _, f := range []string{filepath.Join(wantsDir, unit), filepath.Join(unitDir, unit), serviceFile(spec)} {
+	for _, f := range files {
 		gone, err := removeDropIn(p.path(f))
 		if err != nil {
 			return failed("SystemError", err.Error())
@@ -380,7 +396,9 @@ func (p *processes) Delete(ctx context.Context, obj *agentv1.DesiredObject) Resu
 				return failed("SystemdReload", err.Error())
 			}
 		}
-		_ = p.units.Systemctl(ctx, "reset-failed", unit) // a failed unit stays listed until then
+		for _, u := range units {
+			_ = p.units.Systemctl(ctx, "reset-failed", u) // a failed unit stays listed until then
+		}
 		// The rule on the ports, without this app's port. The rule is only
 		// written where processes ran: a server never had it otherwise.
 		if _, err := os.Stat(p.path(appsFirewallFile)); err == nil {
@@ -437,14 +455,14 @@ func (p *processes) writeUnit(unit, body string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	linked, err := p.link(unit)
+	linked, err := p.link(wantsDir, unit)
 	return changed || linked, err
 }
 
-// link enables a unit as systemctl enable does for WantedBy=
-// multi-user.target, and reports whether it was not.
-func (p *processes) link(unit string) (bool, error) {
-	link, target := p.path(filepath.Join(wantsDir, unit)), filepath.Join(unitDir, unit)
+// link enables a unit as systemctl enable does, in dir, the folder of the
+// target that wants it, and reports whether it was not.
+func (p *processes) link(dir, unit string) (bool, error) {
+	link, target := p.path(filepath.Join(dir, unit)), filepath.Join(unitDir, unit)
 	if t, err := os.Readlink(link); err == nil && t == target {
 		return false, nil
 	}
@@ -585,9 +603,13 @@ func rhelSELinux(root string) bool {
 // The system call filter is the cage's.
 func processUnitFile(spec *agentv1.ProcessSpec, selinux bool) string {
 	var b strings.Builder
+	job := spec.GetKind() == process.KindScheduled
 	what := "worker"
-	if spec.GetKind() == process.KindWeb {
+	switch {
+	case spec.GetKind() == process.KindWeb:
 		what = "web app"
+	case job:
+		what = "scheduled job"
 	}
 	b.WriteString("# Written by innkeeper-agent (ADR-0025). Changes here are overwritten.\n[Unit]\n")
 	fmt.Fprintf(&b, "Description=Innkeeper: the %s %s of %s\n", what, spec.GetName(), spec.GetAccount())
@@ -597,14 +619,25 @@ func processUnitFile(spec *agentv1.ProcessSpec, selinux bool) string {
 	} else {
 		b.WriteString("After=network.target\n")
 	}
-	fmt.Fprintf(&b, "StartLimitIntervalSec=%d\nStartLimitBurst=%d\n\n", int(startWindow.Seconds()), startBurst)
+	if job {
+		// Its timer may start it every minute.
+		b.WriteString("StartLimitIntervalSec=0\n\n")
+	} else {
+		fmt.Fprintf(&b, "StartLimitIntervalSec=%d\nStartLimitBurst=%d\n\n", int(startWindow.Seconds()), startBurst)
+	}
 	b.WriteString("[Service]\nType=exec\n")
 	fmt.Fprintf(&b, "User=%s\nGroup=%s\nSlice=user-%d.slice\n", spec.GetAccount(), spec.GetAccount(), spec.GetUid())
 	fmt.Fprintf(&b, "StandardInput=file:%s\nStandardOutput=journal\nStandardError=journal\nSyslogIdentifier=%s\n", serviceFile(spec), spec.GetName())
 	fmt.Fprintf(&b, "ExecStart=%s -service\n", cage.Path)
 	// systemd signals only ik-cage, which passes the signal on to the
-	// command in the cage and waits for it; 143 is a command ended by it.
-	fmt.Fprintf(&b, "Restart=always\nRestartSec=%d\nKillMode=mixed\nTimeoutStopSec=30\nSuccessExitStatus=143\n", int(restartDelay.Seconds()))
+	// command in the cage and waits for it.
+	b.WriteString("KillMode=mixed\nTimeoutStopSec=30\n")
+	if job {
+		fmt.Fprintf(&b, "RuntimeMaxSec=%d\n", spec.GetTimeLimitSeconds())
+	} else {
+		// 143 is a command ended by systemd's signal.
+		fmt.Fprintf(&b, "Restart=always\nRestartSec=%d\nSuccessExitStatus=143\n", int(restartDelay.Seconds()))
+	}
 	if m := spec.GetMemoryMaxBytes(); m > 0 {
 		fmt.Fprintf(&b, "MemoryMax=%d\n", m)
 	}
@@ -627,7 +660,9 @@ SystemCallArchitectures=native
 	if selinux {
 		b.WriteString("SELinuxContext=system_u:system_r:unconfined_service_t:s0\n")
 	}
-	b.WriteString("\n[Install]\nWantedBy=multi-user.target\n")
+	if !job { // a job's timer starts it
+		b.WriteString("\n[Install]\nWantedBy=multi-user.target\n")
+	}
 	return b.String()
 }
 
@@ -697,6 +732,8 @@ type unitState struct {
 	Result string
 	// Restarts is NRestarts, the automatic restarts since it was started.
 	Restarts int
+	// Run is InvocationID, the ID of its last start; "" if it has none.
+	Run string
 }
 
 // unitManager runs systemctl and journalctl; tests replace it.
@@ -704,11 +741,13 @@ type unitManager interface {
 	Running() bool
 	Systemctl(ctx context.Context, args ...string) error
 	State(ctx context.Context, unit string) (unitState, error)
-	// Journal returns a unit's last lines of output, or none.
-	Journal(ctx context.Context, unit string, lines int) []string
+	// Journal returns the last lines of output of a run of a unit, or none.
+	Journal(ctx context.Context, unit, run string, lines int) []string
 	// Log returns a unit's last lines of output with their times, oldest
-	// first.
-	Log(ctx context.Context, unit string, lines int) ([]logEntry, error)
+	// first; with a run's invocation ID, that run's only.
+	Log(ctx context.Context, unit, run string, lines int) ([]logEntry, error)
+	// Runs returns the last runs of a job's service, newest first.
+	Runs(ctx context.Context, unit string, n int) ([]jobRun, error)
 }
 
 // systemctlUnits is the real unitManager.
@@ -721,17 +760,17 @@ func (systemctlUnits) Systemctl(ctx context.Context, args ...string) error {
 }
 
 func (systemctlUnits) State(ctx context.Context, unit string) (unitState, error) {
-	out, err := output(ctx, "systemctl", "show", "--property=ActiveState,SubState,Result,NRestarts", "--", unit)
+	out, err := output(ctx, "systemctl", "show", "--property=ActiveState,SubState,Result,NRestarts,InvocationID", "--", unit)
 	if err != nil {
 		return unitState{}, err
 	}
 	return parseUnitState(out), nil
 }
 
-func (systemctlUnits) Journal(ctx context.Context, unit string, n int) []string {
+func (systemctlUnits) Journal(ctx context.Context, unit, run string, n int) []string {
 	// The process's own lines: with --unit, systemd's lines about it would
 	// push them out.
-	out, err := output(ctx, "journalctl", "_SYSTEMD_UNIT="+unit, "--lines="+strconv.Itoa(n), "--output=cat", "--no-pager", "--quiet")
+	out, err := output(ctx, "journalctl", "_SYSTEMD_UNIT="+unit, "_SYSTEMD_INVOCATION_ID="+run, "--lines="+strconv.Itoa(n), "--output=cat", "--no-pager", "--quiet")
 	if err != nil {
 		return nil
 	}
@@ -752,6 +791,8 @@ func parseUnitState(out string) unitState {
 			st.Result = v
 		case "NRestarts":
 			st.Restarts, _ = strconv.Atoi(v)
+		case "InvocationID":
+			st.Run = v
 		}
 	}
 	return st
