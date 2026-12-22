@@ -43,6 +43,7 @@ import {
   runtimeKey,
   runtimeLabel,
 } from "../../lib/processes.ts";
+import { ProcessBuild } from "./ProcessBuild.tsx";
 import { ProcessLogs } from "./ProcessLogs.tsx";
 import { ProcessRuns } from "./ProcessRuns.tsx";
 
@@ -139,7 +140,8 @@ function ProcessItem({
   const [showEnv, setShowEnv] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [showLogs, setShowLogs] = useState(false);
-  // Counts the runs asked for by hand, each of which reads the runs again.
+  const [showBuild, setShowBuild] = useState(false);
+  // Counts the runs and builds asked for, each of which reads them again.
   const [asked, setAsked] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -147,6 +149,8 @@ function ProcessItem({
   const outputId = useId();
   const s = p.settings;
   const job = p.kind === ProcessKind.SCHEDULED;
+  // Whether a build that succeeds restarts it.
+  const restarts = !job && !p.stopped;
 
   async function remove() {
     setBusy(true);
@@ -161,10 +165,11 @@ function ProcessItem({
   }
 
   /**
-   * Starts, stops or restarts the process, or runs a scheduled job once and
-   * shows its runs, then refreshes the list.
+   * Starts, stops or restarts the process, or runs a scheduled job once, or
+   * builds the process, and shows the runs or the build, then refreshes the
+   * list.
    */
-  async function control(action: "start" | "stop" | "restart" | "run") {
+  async function control(action: "start" | "stop" | "restart" | "run" | "build") {
     setBusy(true);
     setError(undefined);
     const client = createClient(ProcessService, transport);
@@ -172,7 +177,11 @@ function ProcessItem({
       if (action === "start") await client.startProcess({ id: p.id });
       else if (action === "stop") await client.stopProcess({ id: p.id });
       else if (action === "restart") await client.restartProcess({ id: p.id });
-      else {
+      else if (action === "build") {
+        await client.buildProcess({ id: p.id });
+        setAsked((n) => n + 1);
+        setShowBuild(true);
+      } else {
         await client.runProcess({ id: p.id });
         setAsked((n) => n + 1);
         setShowLogs(true);
@@ -317,11 +326,32 @@ function ProcessItem({
         )}
         {s?.buildCommand && (
           <>
-            <dt className="text-fg-muted">Build</dt>
-            <dd className="font-mono text-xs leading-5 break-all">{s.buildCommand}</dd>
+            <dt className="text-fg-muted sm:self-center">Build</dt>
+            <dd className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-xs leading-5 break-all">{s.buildCommand}</span>
+              {canManage && (
+                <Button
+                  busy={busy}
+                  onClick={() => void control("build")}
+                  aria-label={restarts ? `Build and restart ${p.name}` : `Build ${p.name}`}
+                >
+                  {restarts ? "Build and restart" : "Build"}
+                </Button>
+              )}
+              <Button
+                onClick={() => setShowBuild((v) => !v)}
+                aria-expanded={showBuild}
+                aria-label={`Last build of ${p.name}`}
+              >
+                Last build
+              </Button>
+            </dd>
           </>
         )}
       </dl>
+      {showBuild && s?.buildCommand && (
+        <ProcessBuild key={asked} process={p} canManage={canManage} onEnd={() => void onChange()} />
+      )}
       {removing && (
         <p className="text-sm">
           The process stops, and its server removes it.

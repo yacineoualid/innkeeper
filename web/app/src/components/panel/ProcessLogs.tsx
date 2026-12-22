@@ -6,6 +6,7 @@ import { Button, Notice } from "@innkeeper/ui";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
 import { logTime } from "../../lib/processes.ts";
+import { LogOutput } from "./LogOutput.tsx";
 
 /**
  * The end of a process's output, or of one run's of a scheduled job, which
@@ -36,17 +37,7 @@ export function ProcessLogs({ process, run }: { process: Process; run?: ProcessR
       {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
       {data && data.lines.length === 0 && <p className="text-sm text-fg-muted">No output yet.</p>}
       {data && data.lines.length > 0 && (
-        <section
-          aria-label={`Output of ${what}`}
-          // The log scrolls, so it takes focus to scroll by keyboard.
-          // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region must be focusable.
-          tabIndex={0}
-          className="max-h-96 overflow-auto rounded-md bg-canvas p-3 focus-visible:outline-2 focus-visible:outline-focus"
-        >
-          <pre className="font-mono text-xs whitespace-pre-wrap break-all">
-            {data.lines.map((l) => `${logTime(l.time)}  ${l.text}`).join("\n")}
-          </pre>
-        </section>
+        <LogOutput label={`Output of ${what}`} lines={data.lines} />
       )}
       {data && (
         <p className="text-xs text-fg-muted">

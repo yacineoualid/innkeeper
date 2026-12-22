@@ -50,6 +50,7 @@ const processes = [
       runtime: { kind: RuntimeKind.NODE, version: "22" },
       healthPath: "/healthz",
       memoryMaxBytes: 256n * 1024n * 1024n,
+      buildCommand: "npm ci && npm run build",
     },
     environment: [
       create(EnvironmentVariableSchema, { name: "API_KEY", secret: true, updatedAt: when }),
@@ -73,6 +74,8 @@ const processes = [
 ];
 
 interface Calls {
+  /** How often the processes were listed. */
+  lists: number;
   control: string[];
   create: CreateProcessRequest[];
   update: UpdateProcessRequest[];
@@ -82,8 +85,10 @@ interface Calls {
   preview: PreviewScheduleRequest[];
 }
 
-function api() {
+/** A fake API; builds are the states of api's builds, newest first. */
+function api(builds: ProcessRunState[] = []) {
   const calls: Calls = {
+    lists: 0,
     control: [],
     create: [],
     update: [],
@@ -94,17 +99,20 @@ function api() {
   };
   const transport = createRouterTransport(({ service }) => {
     service(ProcessService, {
-      listProcesses: () => ({
-        processes,
-        runtimes,
-        environment: [
-          create(EnvironmentVariableSchema, {
-            name: "NODE_ENV",
-            value: "production",
-            updatedAt: when,
-          }),
-        ],
-      }),
+      listProcesses() {
+        calls.lists++;
+        return {
+          processes,
+          runtimes,
+          environment: [
+            create(EnvironmentVariableSchema, {
+              name: "NODE_ENV",
+              value: "production",
+              updatedAt: when,
+            }),
+          ],
+        };
+      },
       createProcess(req) {
         calls.create.push(req);
         return { process: create(ProcessSchema, { id: "p3", name: req.name }) };
@@ -164,6 +172,32 @@ function api() {
           readAt: when,
         };
       },
+      buildProcess(req) {
+        calls.control.push(`build ${req.id}`);
+        builds.unshift(ProcessRunState.RUNNING);
+        return {};
+      },
+      stopProcessBuild(req) {
+        calls.control.push(`stop build ${req.id}`);
+        builds[0] = ProcessRunState.STOPPED;
+        return {};
+      },
+      readProcessBuild(req) {
+        calls.control.push(`read build ${req.id} ${req.lines}`);
+        const state = builds[0];
+        if (state === undefined) return { readAt: when };
+        return {
+          build: {
+            id: `b${builds.length}`,
+            state,
+            startedAt: earlier,
+            endedAt: state === ProcessRunState.RUNNING ? undefined : when,
+            exitStatus: state === ProcessRunState.FAILED ? 1 : undefined,
+          },
+          lines: [{ time: earlier, text: "> vite build" }],
+          readAt: when,
+        };
+      },
       setEnvironmentVariable(req) {
         calls.set.push(req);
         if (req.name === "TAKEN")
@@ -192,7 +226,7 @@ function api() {
       },
     });
   });
-  return { calls, transport };
+  return { builds, calls, transport };
 }
 
 async function show(canManage = true) {
@@ -492,6 +526,65 @@ describe("ProcessesCard", () => {
     toggle(api, "Logs of api");
     toggle(api, "Logs of api");
     await waitFor(() => expect(reads("log p1 200")).toBe(2));
+  });
+
+  it("builds a process, shows its output and stops it", async () => {
+    const calls = await show();
+    const [api, job] = screen.getAllByRole("listitem") as [HTMLElement, HTMLElement];
+    // Without a build command there is nothing to build.
+    expect(within(job).queryByRole("button", { name: /build/i })).toBeNull();
+
+    fireEvent.click(within(api).getByRole("button", { name: "Last build of api" }));
+    const build = await within(api).findByRole("region", { name: "Last build of api" });
+    expect(await within(build).findByText("No build yet.")).toBeInTheDocument();
+    expect(within(build).queryByRole("button", { name: "Stop build" })).toBeNull();
+
+    // The section is open already: the build asked for shows.
+    fireEvent.click(within(api).getByRole("button", { name: "Build and restart api" }));
+    expect(await within(api).findByText("Building")).toBeInTheDocument();
+    expect(calls.control).toContain("build p1");
+    expect(
+      within(api).getByRole("region", { name: "Output of the build of api" }),
+    ).toHaveTextContent("> vite build");
+    await expectAccessible();
+
+    const lists = calls.lists;
+    fireEvent.click(within(api).getByRole("button", { name: "Stop build" }));
+    expect(await within(api).findByText("Stopped")).toBeInTheDocument();
+    expect(within(api).getByText("ended before it finished, took 1 h")).toBeInTheDocument();
+    expect(calls.control).toContain("stop build p1");
+    // Its process may have changed with its end.
+    await waitFor(() => expect(calls.lists).toBeGreaterThan(lists));
+    expect(within(api).queryByRole("button", { name: "Stop build" })).toBeNull();
+  });
+
+  it("follows a build that goes on, and shows how it failed", async () => {
+    const a = api([ProcessRunState.RUNNING]);
+    // As a reader, who may look only.
+    renderWithApi(<ProcessesCard projectId="a1" canManage={false} />, a.transport);
+    const item = (await screen.findAllByRole("listitem"))[0] as HTMLElement;
+    expect(within(item).queryByRole("button", { name: /^Build/ })).toBeNull();
+    fireEvent.click(within(item).getByRole("button", { name: "Last build of api" }));
+    expect(await within(item).findByText("Building")).toBeInTheDocument();
+    expect(within(item).queryByRole("button", { name: "Stop build" })).toBeNull();
+    a.builds[0] = ProcessRunState.FAILED;
+    expect(
+      await within(item).findByText("exit status 1, took 1 h", undefined, { timeout: 4_000 }),
+    ).toBeInTheDocument();
+  });
+
+  it("offers a build without a restart for a stopped process", async () => {
+    const first = processes[0] as (typeof processes)[number];
+    first.stopped = true;
+    try {
+      await show();
+      const item = screen.getAllByRole("listitem")[0] as HTMLElement;
+      expect(within(item).queryByRole("button", { name: "Build and restart api" })).toBeNull();
+      fireEvent.click(within(item).getByRole("button", { name: "Build api" }));
+      expect(await within(item).findByText(/stays so after a build/)).toBeInTheDocument();
+    } finally {
+      first.stopped = false;
+    }
   });
 
   it("offers Start for a stopped process", async () => {
