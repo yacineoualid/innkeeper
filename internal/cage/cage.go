@@ -149,6 +149,9 @@ func Build(a Account, cmd []string, o Options) (*Plan, error) {
 	// Private kernel views and temporary directories.
 	add("--proc", "/proc", "--dev", "/dev")
 	add("--tmpfs", "/tmp", "--tmpfs", "/var/tmp", "--tmpfs", "/run")
+	// Where many programs still look for sockets, such as Ubuntu's PHP for
+	// MariaDB's.
+	add("--symlink", "/run", "/var/run")
 	for _, s := range sockets {
 		if reachable(path.Join(root, s)) {
 			add("--ro-bind-try", s, s)

@@ -132,6 +132,15 @@ check_mariadb() {
 	fi
 	rm -f "$pub/dbcheck.php"
 	expect "rows written" "$(root_sql "SELECT COUNT(*) FROM \`$db\`.ik_check")" 2
+	# PHP's command line in the cage, as workers and scheduled jobs have it.
+	local php=''
+	for php in /usr/bin/php[0-9].[0-9] /opt/remi/php[0-9][0-9]/root/usr/bin/php; do [[ ! -x $php ]] || break; done
+	if [[ -x $php ]]; then
+		out=$(cd / && as_account /usr/libexec/innkeeper/ik-cage -- "$php" -r "echo (new PDO('mysql:host=localhost;dbname=$db', '$db_user', '$db_password'))->query('SELECT COUNT(*) FROM ik_check')->fetchColumn();" 2>&1) || true
+		expect "PHP's command line reaches it as localhost" "$out" 2
+	else
+		printf "skip  PHP's command line: it is not installed yet\n"
+	fi
 }
 
 # check_mariadb_attacks OTHER OTHER_DB: the account's user against another

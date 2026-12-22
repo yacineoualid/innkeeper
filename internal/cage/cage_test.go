@@ -90,6 +90,9 @@ func TestBuild(t *testing.T) {
 			t.Errorf("%s is not private", d)
 		}
 	}
+	if !slices.ContainsFunc(pairs(a, "--symlink", 2), func(p []string) bool { return p[0] == "/run" && p[1] == "/var/run" }) {
+		t.Errorf("/var/run is not a link to /run: %q", pairs(a, "--symlink", 2))
+	}
 	// The cage's runtime directory is its own, in its private /run: the
 	// account's real one, where a user manager would keep its sockets, is
 	// not shown (ADR-0024, decision 3).
