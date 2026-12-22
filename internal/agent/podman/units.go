@@ -5,6 +5,7 @@ package podman
 import (
 	"encoding/json"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -169,7 +170,7 @@ func (s Service) UnitFile() string {
 		fmt.Fprintf(&b, "ExecStartPre=-%s secret rm --ignore %s\n", Program, name)
 		fmt.Fprintf(&b, "ExecStartPre=%s secret create %s %s/env%d\n", Program, name, mountsOf(s.Account.Name, s.App, spec.GetName()), i)
 	}
-	fmt.Fprintf(&b, "ExecStart=%s\nExecStartPost=%s\n", command(s.arguments()), step("started"))
+	fmt.Fprintf(&b, "ExecStart=%s\nExecStartPost=%s\n", s.command(), step("started"))
 	fmt.Fprintf(&b, "ExecStop=%s stop --ignore --time %d %s\n", Program, grace, name)
 	fmt.Fprintf(&b, "ExecStopPost=-%s rm --force --ignore %s\n", Program, name)
 	for i := range s.Secrets {
@@ -179,6 +180,7 @@ func (s Service) UnitFile() string {
 	fmt.Fprintf(&b, "Restart=%s\nRestartSec=%d\n", spec.GetRestart(), int(restartDelay.Seconds()))
 	// 143 is a container ended by systemd's stop. Waiting for another
 	// service has no end of its own.
+	fmt.Fprintf(&b, "EnvironmentFile=%s\n", wordsPath(s.Account.Name, s.App, spec.GetName()))
 	// Podman prints IDs, which are no part of the service's log. What goes
 	// wrong is on the standard error, and the container's own lines go to the
 	// journal by themselves.
@@ -255,12 +257,54 @@ func (s Service) arguments() []string {
 			args = append(args, "--pids-limit", strconv.FormatUint(uint64(n), 10))
 		}
 	}
+	return args
+}
+
+// command is the unit's command line. Every account may read a unit, also
+// through systemd itself, and people write tokens in commands: what the
+// container runs is in a file that only root reads (wordsFile), as variables
+// that systemd puts in as it starts podman.
+func (s Service) command() string {
+	line := command(s.arguments())
 	entrypoint, words := s.program()
 	if entrypoint != nil {
-		args = append(args, "--entrypoint", *entrypoint)
+		line += " --entrypoint ${" + wordName(-1) + "}"
 	}
 	// By its ID: the image stays the same whatever its name means by now.
-	return append(append(args, s.Image.ID), words...)
+	line += " " + s.Image.ID
+	for i := range words {
+		line += " ${" + wordName(i) + "}"
+	}
+	return line
+}
+
+// wordName is the variable of a word of the command, or, for -1, of the
+// entry point.
+func wordName(i int) string {
+	if i < 0 {
+		return "INNKEEPER_ENTRYPOINT"
+	}
+	return "INNKEEPER_WORD_" + strconv.Itoa(i)
+}
+
+// wordsFile is what the container runs, as systemd reads variables.
+func (s Service) wordsFile() []byte {
+	var b strings.Builder
+	set := func(i int, value string) {
+		b.WriteString(wordName(i) + `="` + strings.NewReplacer(`\`, `\\`, `"`, `\"`, "`", "\\`", `$`, `\$`).Replace(value) + "\"\n")
+	}
+	entrypoint, words := s.program()
+	if entrypoint != nil {
+		set(-1, *entrypoint)
+	}
+	for i, w := range words {
+		set(i, w)
+	}
+	return []byte(b.String())
+}
+
+func wordsPath(acct, app, service string) string {
+	return filepath.Join(appDir(acct, app), service+".words")
 }
 
 func (s Service) hostname() string {

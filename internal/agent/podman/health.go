@@ -140,10 +140,17 @@ func killMarked(group, mark string) {
 			if err != nil || pid <= 1 {
 				continue
 			}
+			// Opened before its environment is read: the number may be
+			// another process's by the time it is ended.
+			fd, err := unix.PidfdOpen(pid, 0)
+			if err != nil {
+				continue
+			}
 			env, err := os.ReadFile(filepath.Join("/proc", p, "environ")) //nolint:gosec // a number from the kernel
 			if err == nil && bytes.Contains(append([]byte{0}, env...), []byte("\x00"+mark+"\x00")) {
-				_ = unix.Kill(pid, unix.SIGKILL)
+				_ = unix.PidfdSendSignal(fd, unix.SIGKILL, nil, 0)
 			}
+			_ = unix.Close(fd)
 		}
 		return nil
 	})

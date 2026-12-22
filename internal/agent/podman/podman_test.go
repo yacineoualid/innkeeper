@@ -78,7 +78,7 @@ func TestUnitFile(t *testing.T) {
 		" --publish 127.0.0.1:20001:80 --volume " + mounts + "/folder0:/etc/app:ro --volume shop_data:/data --tmpfs /cache:mode=1777,size=1048576" +
 		" --volume " + mounts + "/folder1:/app --volume " + mounts + "/file0:/etc/one.conf:ro --user 70:70 --workdir /srv --init --read-only --read-only-tmpfs=false" +
 		" --shm-size 67108864b --stop-signal SIGINT --cap-drop ALL --memory 268435456b --pids-limit 100" +
-		" " + webImage + ` sh -c "echo \"$$HOME\" 100%%\x0aexit"`
+		" " + webImage + " ${INNKEEPER_WORD_0} ${INNKEEPER_WORD_1} ${INNKEEPER_WORD_2}"
 	if l := line("ExecStart="); l != want {
 		t.Errorf("command:\n got %s\nwant %s", l, want)
 	}
@@ -91,6 +91,7 @@ func TestUnitFile(t *testing.T) {
 		"ExecStartPost=+/usr/bin/nsenter --mount=/proc/1/ns/mnt -- /usr/bin/innkeeperd container started alice shop web",
 		"ExecStop=/usr/bin/podman stop --ignore --time 60 shop.web",
 		"ExecStopPost=+/usr/bin/nsenter --mount=/proc/1/ns/mnt -- /usr/bin/innkeeperd container clean alice shop web",
+		"EnvironmentFile=/etc/innkeeper/container-apps/alice/shop/web.words", "StandardOutput=null", "StandardError=journal",
 		"Restart=always", "TimeoutStopSec=80", "User=alice", "Slice=user-100000.slice", "ProtectHome=tmpfs", "BindPaths=/home/.innkeeper/containers/alice",
 	} {
 		if !strings.Contains(got, "\n"+l+"\n") {
@@ -101,8 +102,12 @@ func TestUnitFile(t *testing.T) {
 	if strings.Contains(got, "NoNewPrivileges") {
 		t.Error("the unit sets NoNewPrivileges")
 	}
-	if strings.Contains(got, "s3cret") {
-		t.Error("a secret in the unit")
+	// Every account can read a unit: not what the container runs, either.
+	if strings.Contains(got, "s3cret") || strings.Contains(got, "$HOME") || strings.Contains(got, "echo") {
+		t.Errorf("a secret or the command in the unit:\n%s", got)
+	}
+	if w := string(s.wordsFile()); w != "INNKEEPER_WORD_0=\"sh\"\nINNKEEPER_WORD_1=\"-c\"\nINNKEEPER_WORD_2=\"echo \\\"\\$HOME\\\" 100%\nexit\"\n" {
+		t.Errorf("the words:\n%s", w)
 	}
 
 	if h := holderUnit(alice); !strings.Contains(h, "\nExecStartPre=+/usr/bin/nsenter --mount=/proc/1/ns/mnt -- /usr/bin/innkeeperd container hold alice 100000\nExecStart=/usr/bin/podman run ") ||
@@ -145,6 +150,20 @@ func TestProgram(t *testing.T) {
 		if (ep == nil) != (tc.ep == nil) || (ep != nil && *ep != *tc.ep) || !slices.Equal(words, tc.words) {
 			t.Errorf("%s: %v %q", name, ep, words)
 		}
+	}
+}
+
+// TestWords has a unit with an entry point, and words that would mean
+// something to systemd in it.
+func TestWords(t *testing.T) {
+	s := service(&agentv1.ContainerServiceSpec{
+		Name: "x", Entrypoint: &agentv1.StringList{Values: []string{"/a b", `"`}}, Command: &agentv1.StringList{Values: []string{"`x` \\", ""}},
+	})
+	if c := s.command(); !strings.HasSuffix(c, " --entrypoint ${INNKEEPER_ENTRYPOINT} "+webImage+" ${INNKEEPER_WORD_0} ${INNKEEPER_WORD_1}") {
+		t.Errorf("command %s", c)
+	}
+	if got, want := string(s.wordsFile()), "INNKEEPER_ENTRYPOINT=\"[\\\"/a b\\\",\\\"\\\\\\\"\\\"]\"\nINNKEEPER_WORD_0=\"\\`x\\` \\\\\"\nINNKEEPER_WORD_1=\"\"\n"; got != want {
+		t.Errorf("words:\n got %s\nwant %s", got, want)
 	}
 }
 
@@ -310,7 +329,7 @@ func TestWriteService(t *testing.T) {
 	}
 	// Only root reads what may be secret; the unit is world-readable.
 	for name, mode := range map[string]fs.FileMode{
-		AppsDir: 0o700, AppsDir + "/alice/shop": 0o700, AppsDir + "/alice/shop/web.env": 0o600, AppsDir + "/alice/shop/web.start.json": 0o600,
+		AppsDir: 0o700, AppsDir + "/alice/shop": 0o700, AppsDir + "/alice/shop/web.env": 0o600, AppsDir + "/alice/shop/web.start.json": 0o600, AppsDir + "/alice/shop/web.words": 0o600,
 		unitDir + "/" + s.Unit(): 0o644,
 	} {
 		if fi, err := os.Stat(h.path(name)); err != nil || fi.Mode().Perm() != mode {

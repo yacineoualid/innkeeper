@@ -146,7 +146,7 @@ func (h *Host) WriteService(s *Service, hosts string, health *Health) (changed b
 	env, secrets := splitEnvironment(spec)
 	s.Secrets = s.Secrets[:0]
 	base := filepath.Join(appDir(s.Account.Name, s.App), spec.GetName())
-	files := map[string][]byte{base + "." + envName(-1): env}
+	files := map[string][]byte{base + "." + envName(-1): env, wordsPath(s.Account.Name, s.App, spec.GetName()): s.wordsFile()}
 	for i, v := range secrets {
 		s.Secrets = append(s.Secrets, v[0])
 		files[base+"."+envName(i)] = []byte(v[1])
@@ -236,7 +236,7 @@ func (h *Host) RemoveService(acct, app, service string) error {
 		return err
 	}
 	base := filepath.Join(appDir(acct, app), service)
-	for _, n := range []string{base + "." + envName(-1), startFile(acct, app, service)} {
+	for _, n := range []string{base + "." + envName(-1), wordsPath(acct, app, service), startFile(acct, app, service)} {
 		if _, err := h.remove(n); err != nil {
 			return err
 		}

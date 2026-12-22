@@ -28,6 +28,10 @@ type Runner interface {
 	Podman(ctx context.Context, a Account, args ...string) (string, error)
 }
 
+// commandTime is how long a command without a limit of its own may take:
+// removing a large volume takes a while.
+const commandTime = 30 * time.Minute
+
 // Systemd runs podman in a unit of its own, with the view that services'
 // units have. systemd itself starts it, so that SELinux moves it into the
 // domain for containers, as it does for a service.
@@ -41,6 +45,12 @@ func (Systemd) Podman(ctx context.Context, a Account, args ...string) (string, e
 	mark, err := random()
 	if err != nil {
 		return "", err
+	}
+	if _, ok := ctx.Deadline(); !ok {
+		// One that never ends would hold up the account's other changes.
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, commandTime)
+		defer cancel()
 	}
 	unit := "innkeeper-podman-" + a.Name + "-" + mark + ".service"
 	argv := []string{"--unit=" + unit, "--pipe", "--wait", "--quiet", "--collect", "--service-type=exec", "--description=Innkeeper: podman " + args[0] + " for " + a.Name}

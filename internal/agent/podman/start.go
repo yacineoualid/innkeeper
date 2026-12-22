@@ -109,10 +109,16 @@ func Main(ctx context.Context, args []string, out io.Writer) error {
 	case "clean":
 		return Clean("/", s.Account, s.App, s.Service)
 	}
-	if err := Prepare("/", s); err != nil {
+	// First the wait, which may be long: what Prepare hands over, such as the
+	// environment, is there only as Podman is about to take it. The app may
+	// have changed meanwhile.
+	if err := wait(ctx, s, systemdUnits{}, out); err != nil {
 		return err
 	}
-	if err := wait(ctx, s, systemdUnits{}, out); err != nil {
+	if s, err = load("/", args[1], args[2], args[3]); err != nil {
+		return err
+	}
+	if err := Prepare("/", s); err != nil {
 		return err
 	}
 	return clearPause("/", Account{Name: s.Account, UID: s.UID})
