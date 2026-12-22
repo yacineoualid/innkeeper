@@ -1,6 +1,6 @@
 # Container apps
 
-A project can run an app from its **Compose file** (`docker-compose.yml` or `compose.yaml`), the format in which most container apps are published ([ADR-0026](../adr/0026-compose-apps.md)). They are managed in the panel, on the project's page, under **Container apps**.
+A project can run an app from its **Compose file** (`docker-compose.yml` or `compose.yaml`), the format in which most container apps are published ([ADR-0026](../adr/0026-compose-apps.md)). They are managed in the panel, on the project's page, under **Container apps**. Some apps need no file: the [app catalogue](app-catalogue.md) sets them up for you.
 
 ## Who can do what
 
@@ -113,7 +113,7 @@ The site's domains get their certificates as those of any site do, and the app n
 
 The list has every port that the file gives a service, under `ports` or `expose`. Pick one that speaks HTTP: a database's does not.
 
-While a site uses a port, the app cannot be removed, and a new version of its file must keep the port. Change the site first. While the app is stopped, the site answers with an error.
+While a site uses a port, a new version of the app's file must keep the port. Change the site first. Removing the app removes the sites that it serves; a path of another site must be removed first. While the app is stopped, the site answers with an error.
 
 ## Updating images
 
@@ -142,7 +142,7 @@ The file's ports on the server's side (the `8080` of `8080:80`) are not opened, 
 - **Named volumes** keep an app's data over restarts and updates. They are in `/home/.innkeeper/containers/<project>`, with the project's images, where the project's own programs cannot reach them.
 - **Files and folders** such as `./config` are in `~/containers/<app>/`, in the project's home, where the file manager and SFTP reach them.
 
-**Remove** asks whether the data in the volumes goes too, and shows how much they hold. Kept volumes are there again for an app of the same name in the project. The folder in the home stays either way. Removing the project removes everything.
+**Remove** also removes the sites that the app serves. It asks whether the data in the volumes goes too, and shows how much they hold. Kept volumes are there again for an app of the same name in the project. The folder in the home stays either way. Removing the project removes everything.
 
 ## Registry logins
 

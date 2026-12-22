@@ -15,7 +15,7 @@ The agent installs only from a fixed list in its code. The control plane never n
 | Its signing key | pinned in the agent: `14AA 40EC 0831 7567 56D7 F66C 4F4E A0AA E526 7A6C` | pinned in the agent: `B1AB F71E 14C9 D748 97E1 98A8 B195 27F1 478F 8947` |
 | PHP-FPM | `phpX.Y-fpm`, `/usr/sbin/php-fpmX.Y` | `phpXY-php-fpm`, under `/opt/remi/phpXY/` |
 
-Each version comes with the extensions that WordPress and Laravel need: MySQL and PostgreSQL drivers, `intl`, `mbstring`, `xml`, `curl`, `gd`, `zip`, `bcmath`, and `opcache` and `sodium` where a version packages them separately.
+Each version comes with the extensions that WordPress and Laravel need: MySQL, PostgreSQL and SQLite drivers, `intl`, `mbstring`, `xml`, `curl`, `gd`, `zip`, `bcmath`, and `opcache` and `sodium` where a version packages them separately.
 
 The repositories accept only packages signed with the pinned key:
 
