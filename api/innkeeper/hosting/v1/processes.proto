@@ -73,6 +73,26 @@ service ProcessService {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "hosting.read";
   }
+  // BuildProcess runs a process's build command once, through its server, as
+  // the project's user in its cage. A build that succeeds restarts the
+  // process; a stopped one stays stopped, and a scheduled job's next run
+  // uses it. A build that goes on already is refused; a process without a
+  // build command, or a server that is not connected, answers
+  // FailedPrecondition.
+  rpc BuildProcess(BuildProcessRequest) returns (BuildProcessResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // ReadProcessBuild returns a process's last build and the end of its
+  // output, read from its server's journal when asked.
+  rpc ReadProcessBuild(ReadProcessBuildRequest) returns (ReadProcessBuildResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
+  // StopProcessBuild ends a build that goes on; the process is not
+  // restarted. Without one, it is refused.
+  rpc StopProcessBuild(StopProcessBuildRequest) returns (StopProcessBuildResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
   // PreviewSchedule checks a schedule, in cron's five fields, and returns
   // its next runs and the timer lines it becomes.
   rpc PreviewSchedule(PreviewScheduleRequest) returns (PreviewScheduleResponse) {
@@ -294,7 +314,38 @@ message ListProcessRunsResponse {
   google.protobuf.Timestamp read_at = 2;
 }
 
-// ProcessRunState is how a run of a scheduled job goes, or how it ended.
+message BuildProcessRequest {
+  string id = 1;
+}
+
+message BuildProcessResponse {}
+
+message ReadProcessBuildRequest {
+  string id = 1;
+  // How many lines from the end: 1 to 1000; 0 means 100.
+  uint32 lines = 2;
+}
+
+// ReadProcessBuildResponse holds the last build, going on or not, and its
+// output's lines, oldest first.
+message ReadProcessBuildResponse {
+  // Not set if the process was never built, or the server's journal no
+  // longer has it.
+  ProcessRun build = 1;
+  repeated ProcessLogLine lines = 2;
+  // Older lines exist that are not in this answer.
+  bool truncated = 3;
+  google.protobuf.Timestamp read_at = 4;
+}
+
+message StopProcessBuildRequest {
+  string id = 1;
+}
+
+message StopProcessBuildResponse {}
+
+// ProcessRunState is how a run of a scheduled job, or a build, goes, or how
+// it ended.
 enum ProcessRunState {
   PROCESS_RUN_STATE_UNSPECIFIED = 0;
   PROCESS_RUN_STATE_RUNNING = 1;
@@ -306,13 +357,14 @@ enum ProcessRunState {
   PROCESS_RUN_STATE_TIMED_OUT = 4;
   // It was ended because it, or its project, reached its memory limit.
   PROCESS_RUN_STATE_OUT_OF_MEMORY = 5;
-  // It was ended before it finished: the job was stopped, or its server.
+  // It was ended before it finished: the job or the build was stopped, or
+  // its server.
   PROCESS_RUN_STATE_STOPPED = 6;
 }
 
-// ProcessRun is a run of a scheduled job.
+// ProcessRun is a run of a scheduled job, or a build of a process.
 message ProcessRun {
-  // For ReadProcessLog's run_id.
+  // For ReadProcessLog's run_id, for a job's run.
   string id = 1;
   ProcessRunState state = 2;
   google.protobuf.Timestamp started_at = 3;

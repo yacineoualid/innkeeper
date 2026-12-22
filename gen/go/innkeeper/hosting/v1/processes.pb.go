@@ -209,7 +209,8 @@ func (ProcessState) EnumDescriptor() ([]byte, []int) {
 	return file_innkeeper_hosting_v1_processes_proto_rawDescGZIP(), []int{2}
 }
 
-// ProcessRunState is how a run of a scheduled job goes, or how it ended.
+// ProcessRunState is how a run of a scheduled job, or a build, goes, or how
+// it ended.
 type ProcessRunState int32
 
 const (
@@ -223,7 +224,8 @@ const (
 	ProcessRunState_PROCESS_RUN_STATE_TIMED_OUT ProcessRunState = 4
 	// It was ended because it, or its project, reached its memory limit.
 	ProcessRunState_PROCESS_RUN_STATE_OUT_OF_MEMORY ProcessRunState = 5
-	// It was ended before it finished: the job was stopped, or its server.
+	// It was ended before it finished: the job or the build was stopped, or
+	// its server.
 	ProcessRunState_PROCESS_RUN_STATE_STOPPED ProcessRunState = 6
 )
 
@@ -1682,10 +1684,296 @@ func (x *ListProcessRunsResponse) GetReadAt() *timestamppb.Timestamp {
 	return nil
 }
 
-// ProcessRun is a run of a scheduled job.
+type BuildProcessRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BuildProcessRequest) Reset() {
+	*x = BuildProcessRequest{}
+	mi := &file_innkeeper_hosting_v1_processes_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BuildProcessRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BuildProcessRequest) ProtoMessage() {}
+
+func (x *BuildProcessRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_hosting_v1_processes_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BuildProcessRequest.ProtoReflect.Descriptor instead.
+func (*BuildProcessRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_hosting_v1_processes_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *BuildProcessRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type BuildProcessResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BuildProcessResponse) Reset() {
+	*x = BuildProcessResponse{}
+	mi := &file_innkeeper_hosting_v1_processes_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BuildProcessResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BuildProcessResponse) ProtoMessage() {}
+
+func (x *BuildProcessResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_hosting_v1_processes_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BuildProcessResponse.ProtoReflect.Descriptor instead.
+func (*BuildProcessResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_hosting_v1_processes_proto_rawDescGZIP(), []int{26}
+}
+
+type ReadProcessBuildRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// How many lines from the end: 1 to 1000; 0 means 100.
+	Lines         uint32 `protobuf:"varint,2,opt,name=lines,proto3" json:"lines,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReadProcessBuildRequest) Reset() {
+	*x = ReadProcessBuildRequest{}
+	mi := &file_innkeeper_hosting_v1_processes_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReadProcessBuildRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReadProcessBuildRequest) ProtoMessage() {}
+
+func (x *ReadProcessBuildRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_hosting_v1_processes_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReadProcessBuildRequest.ProtoReflect.Descriptor instead.
+func (*ReadProcessBuildRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_hosting_v1_processes_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *ReadProcessBuildRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ReadProcessBuildRequest) GetLines() uint32 {
+	if x != nil {
+		return x.Lines
+	}
+	return 0
+}
+
+// ReadProcessBuildResponse holds the last build, going on or not, and its
+// output's lines, oldest first.
+type ReadProcessBuildResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Not set if the process was never built, or the server's journal no
+	// longer has it.
+	Build *ProcessRun       `protobuf:"bytes,1,opt,name=build,proto3" json:"build,omitempty"`
+	Lines []*ProcessLogLine `protobuf:"bytes,2,rep,name=lines,proto3" json:"lines,omitempty"`
+	// Older lines exist that are not in this answer.
+	Truncated     bool                   `protobuf:"varint,3,opt,name=truncated,proto3" json:"truncated,omitempty"`
+	ReadAt        *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=read_at,json=readAt,proto3" json:"read_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReadProcessBuildResponse) Reset() {
+	*x = ReadProcessBuildResponse{}
+	mi := &file_innkeeper_hosting_v1_processes_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReadProcessBuildResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReadProcessBuildResponse) ProtoMessage() {}
+
+func (x *ReadProcessBuildResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_hosting_v1_processes_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReadProcessBuildResponse.ProtoReflect.Descriptor instead.
+func (*ReadProcessBuildResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_hosting_v1_processes_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *ReadProcessBuildResponse) GetBuild() *ProcessRun {
+	if x != nil {
+		return x.Build
+	}
+	return nil
+}
+
+func (x *ReadProcessBuildResponse) GetLines() []*ProcessLogLine {
+	if x != nil {
+		return x.Lines
+	}
+	return nil
+}
+
+func (x *ReadProcessBuildResponse) GetTruncated() bool {
+	if x != nil {
+		return x.Truncated
+	}
+	return false
+}
+
+func (x *ReadProcessBuildResponse) GetReadAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ReadAt
+	}
+	return nil
+}
+
+type StopProcessBuildRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StopProcessBuildRequest) Reset() {
+	*x = StopProcessBuildRequest{}
+	mi := &file_innkeeper_hosting_v1_processes_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StopProcessBuildRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StopProcessBuildRequest) ProtoMessage() {}
+
+func (x *StopProcessBuildRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_hosting_v1_processes_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StopProcessBuildRequest.ProtoReflect.Descriptor instead.
+func (*StopProcessBuildRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_hosting_v1_processes_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *StopProcessBuildRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type StopProcessBuildResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StopProcessBuildResponse) Reset() {
+	*x = StopProcessBuildResponse{}
+	mi := &file_innkeeper_hosting_v1_processes_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StopProcessBuildResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StopProcessBuildResponse) ProtoMessage() {}
+
+func (x *StopProcessBuildResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_hosting_v1_processes_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StopProcessBuildResponse.ProtoReflect.Descriptor instead.
+func (*StopProcessBuildResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_hosting_v1_processes_proto_rawDescGZIP(), []int{30}
+}
+
+// ProcessRun is a run of a scheduled job, or a build of a process.
 type ProcessRun struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// For ReadProcessLog's run_id.
+	// For ReadProcessLog's run_id, for a job's run.
 	Id        string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	State     ProcessRunState        `protobuf:"varint,2,opt,name=state,proto3,enum=innkeeper.hosting.v1.ProcessRunState" json:"state,omitempty"`
 	StartedAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
@@ -1700,7 +1988,7 @@ type ProcessRun struct {
 
 func (x *ProcessRun) Reset() {
 	*x = ProcessRun{}
-	mi := &file_innkeeper_hosting_v1_processes_proto_msgTypes[25]
+	mi := &file_innkeeper_hosting_v1_processes_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1712,7 +2000,7 @@ func (x *ProcessRun) String() string {
 func (*ProcessRun) ProtoMessage() {}
 
 func (x *ProcessRun) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_processes_proto_msgTypes[25]
+	mi := &file_innkeeper_hosting_v1_processes_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1725,7 +2013,7 @@ func (x *ProcessRun) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProcessRun.ProtoReflect.Descriptor instead.
 func (*ProcessRun) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_processes_proto_rawDescGZIP(), []int{25}
+	return file_innkeeper_hosting_v1_processes_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *ProcessRun) GetId() string {
@@ -1779,7 +2067,7 @@ type SetEnvironmentVariableRequest struct {
 
 func (x *SetEnvironmentVariableRequest) Reset() {
 	*x = SetEnvironmentVariableRequest{}
-	mi := &file_innkeeper_hosting_v1_processes_proto_msgTypes[26]
+	mi := &file_innkeeper_hosting_v1_processes_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1791,7 +2079,7 @@ func (x *SetEnvironmentVariableRequest) String() string {
 func (*SetEnvironmentVariableRequest) ProtoMessage() {}
 
 func (x *SetEnvironmentVariableRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_processes_proto_msgTypes[26]
+	mi := &file_innkeeper_hosting_v1_processes_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1804,7 +2092,7 @@ func (x *SetEnvironmentVariableRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetEnvironmentVariableRequest.ProtoReflect.Descriptor instead.
 func (*SetEnvironmentVariableRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_processes_proto_rawDescGZIP(), []int{26}
+	return file_innkeeper_hosting_v1_processes_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *SetEnvironmentVariableRequest) GetProjectId() string {
@@ -1850,7 +2138,7 @@ type SetEnvironmentVariableResponse struct {
 
 func (x *SetEnvironmentVariableResponse) Reset() {
 	*x = SetEnvironmentVariableResponse{}
-	mi := &file_innkeeper_hosting_v1_processes_proto_msgTypes[27]
+	mi := &file_innkeeper_hosting_v1_processes_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1862,7 +2150,7 @@ func (x *SetEnvironmentVariableResponse) String() string {
 func (*SetEnvironmentVariableResponse) ProtoMessage() {}
 
 func (x *SetEnvironmentVariableResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_processes_proto_msgTypes[27]
+	mi := &file_innkeeper_hosting_v1_processes_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1875,7 +2163,7 @@ func (x *SetEnvironmentVariableResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetEnvironmentVariableResponse.ProtoReflect.Descriptor instead.
 func (*SetEnvironmentVariableResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_processes_proto_rawDescGZIP(), []int{27}
+	return file_innkeeper_hosting_v1_processes_proto_rawDescGZIP(), []int{33}
 }
 
 type RemoveEnvironmentVariableRequest struct {
@@ -1889,7 +2177,7 @@ type RemoveEnvironmentVariableRequest struct {
 
 func (x *RemoveEnvironmentVariableRequest) Reset() {
 	*x = RemoveEnvironmentVariableRequest{}
-	mi := &file_innkeeper_hosting_v1_processes_proto_msgTypes[28]
+	mi := &file_innkeeper_hosting_v1_processes_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1901,7 +2189,7 @@ func (x *RemoveEnvironmentVariableRequest) String() string {
 func (*RemoveEnvironmentVariableRequest) ProtoMessage() {}
 
 func (x *RemoveEnvironmentVariableRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_processes_proto_msgTypes[28]
+	mi := &file_innkeeper_hosting_v1_processes_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1914,7 +2202,7 @@ func (x *RemoveEnvironmentVariableRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveEnvironmentVariableRequest.ProtoReflect.Descriptor instead.
 func (*RemoveEnvironmentVariableRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_processes_proto_rawDescGZIP(), []int{28}
+	return file_innkeeper_hosting_v1_processes_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *RemoveEnvironmentVariableRequest) GetProjectId() string {
@@ -1946,7 +2234,7 @@ type RemoveEnvironmentVariableResponse struct {
 
 func (x *RemoveEnvironmentVariableResponse) Reset() {
 	*x = RemoveEnvironmentVariableResponse{}
-	mi := &file_innkeeper_hosting_v1_processes_proto_msgTypes[29]
+	mi := &file_innkeeper_hosting_v1_processes_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1958,7 +2246,7 @@ func (x *RemoveEnvironmentVariableResponse) String() string {
 func (*RemoveEnvironmentVariableResponse) ProtoMessage() {}
 
 func (x *RemoveEnvironmentVariableResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_processes_proto_msgTypes[29]
+	mi := &file_innkeeper_hosting_v1_processes_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1971,7 +2259,7 @@ func (x *RemoveEnvironmentVariableResponse) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use RemoveEnvironmentVariableResponse.ProtoReflect.Descriptor instead.
 func (*RemoveEnvironmentVariableResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_processes_proto_rawDescGZIP(), []int{29}
+	return file_innkeeper_hosting_v1_processes_proto_rawDescGZIP(), []int{35}
 }
 
 type PreviewScheduleRequest struct {
@@ -1984,7 +2272,7 @@ type PreviewScheduleRequest struct {
 
 func (x *PreviewScheduleRequest) Reset() {
 	*x = PreviewScheduleRequest{}
-	mi := &file_innkeeper_hosting_v1_processes_proto_msgTypes[30]
+	mi := &file_innkeeper_hosting_v1_processes_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1996,7 +2284,7 @@ func (x *PreviewScheduleRequest) String() string {
 func (*PreviewScheduleRequest) ProtoMessage() {}
 
 func (x *PreviewScheduleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_processes_proto_msgTypes[30]
+	mi := &file_innkeeper_hosting_v1_processes_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2009,7 +2297,7 @@ func (x *PreviewScheduleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PreviewScheduleRequest.ProtoReflect.Descriptor instead.
 func (*PreviewScheduleRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_processes_proto_rawDescGZIP(), []int{30}
+	return file_innkeeper_hosting_v1_processes_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *PreviewScheduleRequest) GetSchedule() string {
@@ -2039,7 +2327,7 @@ type PreviewScheduleResponse struct {
 
 func (x *PreviewScheduleResponse) Reset() {
 	*x = PreviewScheduleResponse{}
-	mi := &file_innkeeper_hosting_v1_processes_proto_msgTypes[31]
+	mi := &file_innkeeper_hosting_v1_processes_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2051,7 +2339,7 @@ func (x *PreviewScheduleResponse) String() string {
 func (*PreviewScheduleResponse) ProtoMessage() {}
 
 func (x *PreviewScheduleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_processes_proto_msgTypes[31]
+	mi := &file_innkeeper_hosting_v1_processes_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2064,7 +2352,7 @@ func (x *PreviewScheduleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PreviewScheduleResponse.ProtoReflect.Descriptor instead.
 func (*PreviewScheduleResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_processes_proto_rawDescGZIP(), []int{31}
+	return file_innkeeper_hosting_v1_processes_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *PreviewScheduleResponse) GetNextRuns() []*timestamppb.Timestamp {
@@ -2175,7 +2463,21 @@ const file_innkeeper_hosting_v1_processes_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x84\x01\n" +
 	"\x17ListProcessRunsResponse\x124\n" +
 	"\x04runs\x18\x01 \x03(\v2 .innkeeper.hosting.v1.ProcessRunR\x04runs\x123\n" +
-	"\aread_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x06readAt\"\x81\x02\n" +
+	"\aread_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x06readAt\"%\n" +
+	"\x13BuildProcessRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"\x16\n" +
+	"\x14BuildProcessResponse\"?\n" +
+	"\x17ReadProcessBuildRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
+	"\x05lines\x18\x02 \x01(\rR\x05lines\"\xe1\x01\n" +
+	"\x18ReadProcessBuildResponse\x126\n" +
+	"\x05build\x18\x01 \x01(\v2 .innkeeper.hosting.v1.ProcessRunR\x05build\x12:\n" +
+	"\x05lines\x18\x02 \x03(\v2$.innkeeper.hosting.v1.ProcessLogLineR\x05lines\x12\x1c\n" +
+	"\ttruncated\x18\x03 \x01(\bR\ttruncated\x123\n" +
+	"\aread_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x06readAt\")\n" +
+	"\x17StopProcessBuildRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"\x1a\n" +
+	"\x18StopProcessBuildResponse\"\x81\x02\n" +
 	"\n" +
 	"ProcessRun\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12;\n" +
@@ -2235,7 +2537,7 @@ const file_innkeeper_hosting_v1_processes_proto_rawDesc = "" +
 	"\x18PROCESS_RUN_STATE_FAILED\x10\x03\x12\x1f\n" +
 	"\x1bPROCESS_RUN_STATE_TIMED_OUT\x10\x04\x12#\n" +
 	"\x1fPROCESS_RUN_STATE_OUT_OF_MEMORY\x10\x05\x12\x1d\n" +
-	"\x19PROCESS_RUN_STATE_STOPPED\x10\x062\xbe\r\n" +
+	"\x19PROCESS_RUN_STATE_STOPPED\x10\x062\xca\x10\n" +
 	"\x0eProcessService\x12}\n" +
 	"\rListProcesses\x12*.innkeeper.hosting.v1.ListProcessesRequest\x1a+.innkeeper.hosting.v1.ListProcessesResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12|\n" +
 	"\rCreateProcess\x12*.innkeeper.hosting.v1.CreateProcessRequest\x1a+.innkeeper.hosting.v1.CreateProcessResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12|\n" +
@@ -2249,7 +2551,10 @@ const file_innkeeper_hosting_v1_processes_proto_rawDesc = "" +
 	"\x0eReadProcessLog\x12+.innkeeper.hosting.v1.ReadProcessLogRequest\x1a,.innkeeper.hosting.v1.ReadProcessLogResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12s\n" +
 	"\n" +
 	"RunProcess\x12'.innkeeper.hosting.v1.RunProcessRequest\x1a(.innkeeper.hosting.v1.RunProcessResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x83\x01\n" +
-	"\x0fListProcessRuns\x12,.innkeeper.hosting.v1.ListProcessRunsRequest\x1a-.innkeeper.hosting.v1.ListProcessRunsResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12\x83\x01\n" +
+	"\x0fListProcessRuns\x12,.innkeeper.hosting.v1.ListProcessRunsRequest\x1a-.innkeeper.hosting.v1.ListProcessRunsResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12y\n" +
+	"\fBuildProcess\x12).innkeeper.hosting.v1.BuildProcessRequest\x1a*.innkeeper.hosting.v1.BuildProcessResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x86\x01\n" +
+	"\x10ReadProcessBuild\x12-.innkeeper.hosting.v1.ReadProcessBuildRequest\x1a..innkeeper.hosting.v1.ReadProcessBuildResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12\x85\x01\n" +
+	"\x10StopProcessBuild\x12-.innkeeper.hosting.v1.StopProcessBuildRequest\x1a..innkeeper.hosting.v1.StopProcessBuildResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x83\x01\n" +
 	"\x0fPreviewSchedule\x12,.innkeeper.hosting.v1.PreviewScheduleRequest\x1a-.innkeeper.hosting.v1.PreviewScheduleResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01B\xe5\x01\n" +
 	"\x18com.innkeeper.hosting.v1B\x0eProcessesProtoP\x01ZGgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1;hostingv1\xa2\x02\x03IHX\xaa\x02\x14Innkeeper.Hosting.V1\xca\x02\x14Innkeeper\\Hosting\\V1\xe2\x02 Innkeeper\\Hosting\\V1\\GPBMetadata\xea\x02\x16Innkeeper::Hosting::V1b\x06proto3"
 
@@ -2266,7 +2571,7 @@ func file_innkeeper_hosting_v1_processes_proto_rawDescGZIP() []byte {
 }
 
 var file_innkeeper_hosting_v1_processes_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_innkeeper_hosting_v1_processes_proto_msgTypes = make([]protoimpl.MessageInfo, 32)
+var file_innkeeper_hosting_v1_processes_proto_msgTypes = make([]protoimpl.MessageInfo, 38)
 var file_innkeeper_hosting_v1_processes_proto_goTypes = []any{
 	(ProcessKind)(0),                          // 0: innkeeper.hosting.v1.ProcessKind
 	(RuntimeKind)(0),                          // 1: innkeeper.hosting.v1.RuntimeKind
@@ -2297,14 +2602,20 @@ var file_innkeeper_hosting_v1_processes_proto_goTypes = []any{
 	(*RunProcessResponse)(nil),                // 26: innkeeper.hosting.v1.RunProcessResponse
 	(*ListProcessRunsRequest)(nil),            // 27: innkeeper.hosting.v1.ListProcessRunsRequest
 	(*ListProcessRunsResponse)(nil),           // 28: innkeeper.hosting.v1.ListProcessRunsResponse
-	(*ProcessRun)(nil),                        // 29: innkeeper.hosting.v1.ProcessRun
-	(*SetEnvironmentVariableRequest)(nil),     // 30: innkeeper.hosting.v1.SetEnvironmentVariableRequest
-	(*SetEnvironmentVariableResponse)(nil),    // 31: innkeeper.hosting.v1.SetEnvironmentVariableResponse
-	(*RemoveEnvironmentVariableRequest)(nil),  // 32: innkeeper.hosting.v1.RemoveEnvironmentVariableRequest
-	(*RemoveEnvironmentVariableResponse)(nil), // 33: innkeeper.hosting.v1.RemoveEnvironmentVariableResponse
-	(*PreviewScheduleRequest)(nil),            // 34: innkeeper.hosting.v1.PreviewScheduleRequest
-	(*PreviewScheduleResponse)(nil),           // 35: innkeeper.hosting.v1.PreviewScheduleResponse
-	(*timestamppb.Timestamp)(nil),             // 36: google.protobuf.Timestamp
+	(*BuildProcessRequest)(nil),               // 29: innkeeper.hosting.v1.BuildProcessRequest
+	(*BuildProcessResponse)(nil),              // 30: innkeeper.hosting.v1.BuildProcessResponse
+	(*ReadProcessBuildRequest)(nil),           // 31: innkeeper.hosting.v1.ReadProcessBuildRequest
+	(*ReadProcessBuildResponse)(nil),          // 32: innkeeper.hosting.v1.ReadProcessBuildResponse
+	(*StopProcessBuildRequest)(nil),           // 33: innkeeper.hosting.v1.StopProcessBuildRequest
+	(*StopProcessBuildResponse)(nil),          // 34: innkeeper.hosting.v1.StopProcessBuildResponse
+	(*ProcessRun)(nil),                        // 35: innkeeper.hosting.v1.ProcessRun
+	(*SetEnvironmentVariableRequest)(nil),     // 36: innkeeper.hosting.v1.SetEnvironmentVariableRequest
+	(*SetEnvironmentVariableResponse)(nil),    // 37: innkeeper.hosting.v1.SetEnvironmentVariableResponse
+	(*RemoveEnvironmentVariableRequest)(nil),  // 38: innkeeper.hosting.v1.RemoveEnvironmentVariableRequest
+	(*RemoveEnvironmentVariableResponse)(nil), // 39: innkeeper.hosting.v1.RemoveEnvironmentVariableResponse
+	(*PreviewScheduleRequest)(nil),            // 40: innkeeper.hosting.v1.PreviewScheduleRequest
+	(*PreviewScheduleResponse)(nil),           // 41: innkeeper.hosting.v1.PreviewScheduleResponse
+	(*timestamppb.Timestamp)(nil),             // 42: google.protobuf.Timestamp
 }
 var file_innkeeper_hosting_v1_processes_proto_depIdxs = []int32{
 	1,  // 0: innkeeper.hosting.v1.Runtime.kind:type_name -> innkeeper.hosting.v1.RuntimeKind
@@ -2313,9 +2624,9 @@ var file_innkeeper_hosting_v1_processes_proto_depIdxs = []int32{
 	5,  // 3: innkeeper.hosting.v1.Process.settings:type_name -> innkeeper.hosting.v1.ProcessSettings
 	7,  // 4: innkeeper.hosting.v1.Process.environment:type_name -> innkeeper.hosting.v1.EnvironmentVariable
 	2,  // 5: innkeeper.hosting.v1.Process.state:type_name -> innkeeper.hosting.v1.ProcessState
-	36, // 6: innkeeper.hosting.v1.Process.created_at:type_name -> google.protobuf.Timestamp
-	36, // 7: innkeeper.hosting.v1.Process.next_runs:type_name -> google.protobuf.Timestamp
-	36, // 8: innkeeper.hosting.v1.EnvironmentVariable.updated_at:type_name -> google.protobuf.Timestamp
+	42, // 6: innkeeper.hosting.v1.Process.created_at:type_name -> google.protobuf.Timestamp
+	42, // 7: innkeeper.hosting.v1.Process.next_runs:type_name -> google.protobuf.Timestamp
+	42, // 8: innkeeper.hosting.v1.EnvironmentVariable.updated_at:type_name -> google.protobuf.Timestamp
 	6,  // 9: innkeeper.hosting.v1.ListProcessesResponse.processes:type_name -> innkeeper.hosting.v1.Process
 	7,  // 10: innkeeper.hosting.v1.ListProcessesResponse.environment:type_name -> innkeeper.hosting.v1.EnvironmentVariable
 	4,  // 11: innkeeper.hosting.v1.ListProcessesResponse.runtimes:type_name -> innkeeper.hosting.v1.Runtime
@@ -2327,45 +2638,54 @@ var file_innkeeper_hosting_v1_processes_proto_depIdxs = []int32{
 	6,  // 17: innkeeper.hosting.v1.StartProcessResponse.process:type_name -> innkeeper.hosting.v1.Process
 	6,  // 18: innkeeper.hosting.v1.StopProcessResponse.process:type_name -> innkeeper.hosting.v1.Process
 	24, // 19: innkeeper.hosting.v1.ReadProcessLogResponse.lines:type_name -> innkeeper.hosting.v1.ProcessLogLine
-	36, // 20: innkeeper.hosting.v1.ReadProcessLogResponse.read_at:type_name -> google.protobuf.Timestamp
-	36, // 21: innkeeper.hosting.v1.ProcessLogLine.time:type_name -> google.protobuf.Timestamp
-	29, // 22: innkeeper.hosting.v1.ListProcessRunsResponse.runs:type_name -> innkeeper.hosting.v1.ProcessRun
-	36, // 23: innkeeper.hosting.v1.ListProcessRunsResponse.read_at:type_name -> google.protobuf.Timestamp
-	3,  // 24: innkeeper.hosting.v1.ProcessRun.state:type_name -> innkeeper.hosting.v1.ProcessRunState
-	36, // 25: innkeeper.hosting.v1.ProcessRun.started_at:type_name -> google.protobuf.Timestamp
-	36, // 26: innkeeper.hosting.v1.ProcessRun.ended_at:type_name -> google.protobuf.Timestamp
-	36, // 27: innkeeper.hosting.v1.PreviewScheduleResponse.next_runs:type_name -> google.protobuf.Timestamp
-	8,  // 28: innkeeper.hosting.v1.ProcessService.ListProcesses:input_type -> innkeeper.hosting.v1.ListProcessesRequest
-	10, // 29: innkeeper.hosting.v1.ProcessService.CreateProcess:input_type -> innkeeper.hosting.v1.CreateProcessRequest
-	12, // 30: innkeeper.hosting.v1.ProcessService.UpdateProcess:input_type -> innkeeper.hosting.v1.UpdateProcessRequest
-	14, // 31: innkeeper.hosting.v1.ProcessService.RemoveProcess:input_type -> innkeeper.hosting.v1.RemoveProcessRequest
-	30, // 32: innkeeper.hosting.v1.ProcessService.SetEnvironmentVariable:input_type -> innkeeper.hosting.v1.SetEnvironmentVariableRequest
-	32, // 33: innkeeper.hosting.v1.ProcessService.RemoveEnvironmentVariable:input_type -> innkeeper.hosting.v1.RemoveEnvironmentVariableRequest
-	16, // 34: innkeeper.hosting.v1.ProcessService.StartProcess:input_type -> innkeeper.hosting.v1.StartProcessRequest
-	18, // 35: innkeeper.hosting.v1.ProcessService.StopProcess:input_type -> innkeeper.hosting.v1.StopProcessRequest
-	20, // 36: innkeeper.hosting.v1.ProcessService.RestartProcess:input_type -> innkeeper.hosting.v1.RestartProcessRequest
-	22, // 37: innkeeper.hosting.v1.ProcessService.ReadProcessLog:input_type -> innkeeper.hosting.v1.ReadProcessLogRequest
-	25, // 38: innkeeper.hosting.v1.ProcessService.RunProcess:input_type -> innkeeper.hosting.v1.RunProcessRequest
-	27, // 39: innkeeper.hosting.v1.ProcessService.ListProcessRuns:input_type -> innkeeper.hosting.v1.ListProcessRunsRequest
-	34, // 40: innkeeper.hosting.v1.ProcessService.PreviewSchedule:input_type -> innkeeper.hosting.v1.PreviewScheduleRequest
-	9,  // 41: innkeeper.hosting.v1.ProcessService.ListProcesses:output_type -> innkeeper.hosting.v1.ListProcessesResponse
-	11, // 42: innkeeper.hosting.v1.ProcessService.CreateProcess:output_type -> innkeeper.hosting.v1.CreateProcessResponse
-	13, // 43: innkeeper.hosting.v1.ProcessService.UpdateProcess:output_type -> innkeeper.hosting.v1.UpdateProcessResponse
-	15, // 44: innkeeper.hosting.v1.ProcessService.RemoveProcess:output_type -> innkeeper.hosting.v1.RemoveProcessResponse
-	31, // 45: innkeeper.hosting.v1.ProcessService.SetEnvironmentVariable:output_type -> innkeeper.hosting.v1.SetEnvironmentVariableResponse
-	33, // 46: innkeeper.hosting.v1.ProcessService.RemoveEnvironmentVariable:output_type -> innkeeper.hosting.v1.RemoveEnvironmentVariableResponse
-	17, // 47: innkeeper.hosting.v1.ProcessService.StartProcess:output_type -> innkeeper.hosting.v1.StartProcessResponse
-	19, // 48: innkeeper.hosting.v1.ProcessService.StopProcess:output_type -> innkeeper.hosting.v1.StopProcessResponse
-	21, // 49: innkeeper.hosting.v1.ProcessService.RestartProcess:output_type -> innkeeper.hosting.v1.RestartProcessResponse
-	23, // 50: innkeeper.hosting.v1.ProcessService.ReadProcessLog:output_type -> innkeeper.hosting.v1.ReadProcessLogResponse
-	26, // 51: innkeeper.hosting.v1.ProcessService.RunProcess:output_type -> innkeeper.hosting.v1.RunProcessResponse
-	28, // 52: innkeeper.hosting.v1.ProcessService.ListProcessRuns:output_type -> innkeeper.hosting.v1.ListProcessRunsResponse
-	35, // 53: innkeeper.hosting.v1.ProcessService.PreviewSchedule:output_type -> innkeeper.hosting.v1.PreviewScheduleResponse
-	41, // [41:54] is the sub-list for method output_type
-	28, // [28:41] is the sub-list for method input_type
-	28, // [28:28] is the sub-list for extension type_name
-	28, // [28:28] is the sub-list for extension extendee
-	0,  // [0:28] is the sub-list for field type_name
+	42, // 20: innkeeper.hosting.v1.ReadProcessLogResponse.read_at:type_name -> google.protobuf.Timestamp
+	42, // 21: innkeeper.hosting.v1.ProcessLogLine.time:type_name -> google.protobuf.Timestamp
+	35, // 22: innkeeper.hosting.v1.ListProcessRunsResponse.runs:type_name -> innkeeper.hosting.v1.ProcessRun
+	42, // 23: innkeeper.hosting.v1.ListProcessRunsResponse.read_at:type_name -> google.protobuf.Timestamp
+	35, // 24: innkeeper.hosting.v1.ReadProcessBuildResponse.build:type_name -> innkeeper.hosting.v1.ProcessRun
+	24, // 25: innkeeper.hosting.v1.ReadProcessBuildResponse.lines:type_name -> innkeeper.hosting.v1.ProcessLogLine
+	42, // 26: innkeeper.hosting.v1.ReadProcessBuildResponse.read_at:type_name -> google.protobuf.Timestamp
+	3,  // 27: innkeeper.hosting.v1.ProcessRun.state:type_name -> innkeeper.hosting.v1.ProcessRunState
+	42, // 28: innkeeper.hosting.v1.ProcessRun.started_at:type_name -> google.protobuf.Timestamp
+	42, // 29: innkeeper.hosting.v1.ProcessRun.ended_at:type_name -> google.protobuf.Timestamp
+	42, // 30: innkeeper.hosting.v1.PreviewScheduleResponse.next_runs:type_name -> google.protobuf.Timestamp
+	8,  // 31: innkeeper.hosting.v1.ProcessService.ListProcesses:input_type -> innkeeper.hosting.v1.ListProcessesRequest
+	10, // 32: innkeeper.hosting.v1.ProcessService.CreateProcess:input_type -> innkeeper.hosting.v1.CreateProcessRequest
+	12, // 33: innkeeper.hosting.v1.ProcessService.UpdateProcess:input_type -> innkeeper.hosting.v1.UpdateProcessRequest
+	14, // 34: innkeeper.hosting.v1.ProcessService.RemoveProcess:input_type -> innkeeper.hosting.v1.RemoveProcessRequest
+	36, // 35: innkeeper.hosting.v1.ProcessService.SetEnvironmentVariable:input_type -> innkeeper.hosting.v1.SetEnvironmentVariableRequest
+	38, // 36: innkeeper.hosting.v1.ProcessService.RemoveEnvironmentVariable:input_type -> innkeeper.hosting.v1.RemoveEnvironmentVariableRequest
+	16, // 37: innkeeper.hosting.v1.ProcessService.StartProcess:input_type -> innkeeper.hosting.v1.StartProcessRequest
+	18, // 38: innkeeper.hosting.v1.ProcessService.StopProcess:input_type -> innkeeper.hosting.v1.StopProcessRequest
+	20, // 39: innkeeper.hosting.v1.ProcessService.RestartProcess:input_type -> innkeeper.hosting.v1.RestartProcessRequest
+	22, // 40: innkeeper.hosting.v1.ProcessService.ReadProcessLog:input_type -> innkeeper.hosting.v1.ReadProcessLogRequest
+	25, // 41: innkeeper.hosting.v1.ProcessService.RunProcess:input_type -> innkeeper.hosting.v1.RunProcessRequest
+	27, // 42: innkeeper.hosting.v1.ProcessService.ListProcessRuns:input_type -> innkeeper.hosting.v1.ListProcessRunsRequest
+	29, // 43: innkeeper.hosting.v1.ProcessService.BuildProcess:input_type -> innkeeper.hosting.v1.BuildProcessRequest
+	31, // 44: innkeeper.hosting.v1.ProcessService.ReadProcessBuild:input_type -> innkeeper.hosting.v1.ReadProcessBuildRequest
+	33, // 45: innkeeper.hosting.v1.ProcessService.StopProcessBuild:input_type -> innkeeper.hosting.v1.StopProcessBuildRequest
+	40, // 46: innkeeper.hosting.v1.ProcessService.PreviewSchedule:input_type -> innkeeper.hosting.v1.PreviewScheduleRequest
+	9,  // 47: innkeeper.hosting.v1.ProcessService.ListProcesses:output_type -> innkeeper.hosting.v1.ListProcessesResponse
+	11, // 48: innkeeper.hosting.v1.ProcessService.CreateProcess:output_type -> innkeeper.hosting.v1.CreateProcessResponse
+	13, // 49: innkeeper.hosting.v1.ProcessService.UpdateProcess:output_type -> innkeeper.hosting.v1.UpdateProcessResponse
+	15, // 50: innkeeper.hosting.v1.ProcessService.RemoveProcess:output_type -> innkeeper.hosting.v1.RemoveProcessResponse
+	37, // 51: innkeeper.hosting.v1.ProcessService.SetEnvironmentVariable:output_type -> innkeeper.hosting.v1.SetEnvironmentVariableResponse
+	39, // 52: innkeeper.hosting.v1.ProcessService.RemoveEnvironmentVariable:output_type -> innkeeper.hosting.v1.RemoveEnvironmentVariableResponse
+	17, // 53: innkeeper.hosting.v1.ProcessService.StartProcess:output_type -> innkeeper.hosting.v1.StartProcessResponse
+	19, // 54: innkeeper.hosting.v1.ProcessService.StopProcess:output_type -> innkeeper.hosting.v1.StopProcessResponse
+	21, // 55: innkeeper.hosting.v1.ProcessService.RestartProcess:output_type -> innkeeper.hosting.v1.RestartProcessResponse
+	23, // 56: innkeeper.hosting.v1.ProcessService.ReadProcessLog:output_type -> innkeeper.hosting.v1.ReadProcessLogResponse
+	26, // 57: innkeeper.hosting.v1.ProcessService.RunProcess:output_type -> innkeeper.hosting.v1.RunProcessResponse
+	28, // 58: innkeeper.hosting.v1.ProcessService.ListProcessRuns:output_type -> innkeeper.hosting.v1.ListProcessRunsResponse
+	30, // 59: innkeeper.hosting.v1.ProcessService.BuildProcess:output_type -> innkeeper.hosting.v1.BuildProcessResponse
+	32, // 60: innkeeper.hosting.v1.ProcessService.ReadProcessBuild:output_type -> innkeeper.hosting.v1.ReadProcessBuildResponse
+	34, // 61: innkeeper.hosting.v1.ProcessService.StopProcessBuild:output_type -> innkeeper.hosting.v1.StopProcessBuildResponse
+	41, // 62: innkeeper.hosting.v1.ProcessService.PreviewSchedule:output_type -> innkeeper.hosting.v1.PreviewScheduleResponse
+	47, // [47:63] is the sub-list for method output_type
+	31, // [31:47] is the sub-list for method input_type
+	31, // [31:31] is the sub-list for extension type_name
+	31, // [31:31] is the sub-list for extension extendee
+	0,  // [0:31] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_hosting_v1_processes_proto_init() }
@@ -2373,14 +2693,14 @@ func file_innkeeper_hosting_v1_processes_proto_init() {
 	if File_innkeeper_hosting_v1_processes_proto != nil {
 		return
 	}
-	file_innkeeper_hosting_v1_processes_proto_msgTypes[25].OneofWrappers = []any{}
+	file_innkeeper_hosting_v1_processes_proto_msgTypes[31].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_hosting_v1_processes_proto_rawDesc), len(file_innkeeper_hosting_v1_processes_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   32,
+			NumMessages:   38,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

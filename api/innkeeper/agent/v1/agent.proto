@@ -172,6 +172,9 @@ message AgentRequest {
     RestartProcessRequest restart_process = 16;
     RunProcessRequest run_process = 17;
     ListProcessRunsRequest list_process_runs = 18;
+    BuildProcessRequest build_process = 19;
+    ReadProcessBuildRequest read_process_build = 20;
+    StopProcessBuildRequest stop_process_build = 21;
   }
 }
 
@@ -189,6 +192,9 @@ message AgentResponse {
     RestartProcessResponse restart_process = 16;
     RunProcessResponse run_process = 17;
     ListProcessRunsResponse list_process_runs = 18;
+    BuildProcessResponse build_process = 19;
+    ReadProcessBuildResponse read_process_build = 20;
+    StopProcessBuildResponse stop_process_build = 21;
   }
 }
 
@@ -293,7 +299,51 @@ message ListProcessRunsResponse {
   repeated ProcessRun runs = 1;
 }
 
-// ProcessRun is a run of a scheduled job.
+// BuildProcessRequest runs the build command of a process of the node's
+// desired state, once, as the process's account in its cage (ADR-0025,
+// decision 9). A build that succeeds restarts the process, unless it is
+// stopped or a scheduled job. One that goes on already is refused.
+message BuildProcessRequest {
+  string account = 1;
+  string name = 2;
+}
+
+// BuildProcessResponse says the build started: ReadProcessBuildRequest
+// returns it from now on.
+message BuildProcessResponse {}
+
+// ReadProcessBuildRequest asks for a process's last build and the end of
+// its output, which the node's journal keeps.
+message ReadProcessBuildRequest {
+  string account = 1;
+  string name = 2;
+  // How many lines from the end: 1 to 1000.
+  uint32 lines = 3;
+  // Leaves out a build that started earlier, as for ReadProcessLogRequest.
+  google.protobuf.Timestamp since = 4;
+}
+
+// ReadProcessBuildResponse holds the last build, going on or not, and its
+// output's lines, oldest first.
+message ReadProcessBuildResponse {
+  // Not set if the journal knows no build.
+  ProcessRun build = 1;
+  repeated ProcessLogLine lines = 2;
+  // Older lines exist that are not in this answer.
+  bool truncated = 3;
+}
+
+// StopProcessBuildRequest ends a build that goes on; the process is not
+// restarted.
+message StopProcessBuildRequest {
+  string account = 1;
+  string name = 2;
+}
+
+// StopProcessBuildResponse says the build is being ended.
+message StopProcessBuildResponse {}
+
+// ProcessRun is a run of a scheduled job, or a build of a process.
 message ProcessRun {
   enum State {
     STATE_UNSPECIFIED = 0;
@@ -306,7 +356,8 @@ message ProcessRun {
     STATE_TIMED_OUT = 4;
     // It was ended because it, or its account, reached its memory limit.
     STATE_OUT_OF_MEMORY = 5;
-    // It was ended before it finished: the job was stopped, or the node.
+    // It was ended before it finished: the job or the build was stopped, or
+    // the node.
     STATE_STOPPED = 6;
   }
   // systemd's invocation ID: 32 hexadecimal digits.

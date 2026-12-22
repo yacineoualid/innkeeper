@@ -40,6 +40,8 @@ const actions: Record<string, string> = {
   "hosting.process_stopped": "Process stopped",
   "hosting.process_restarted": "Process restarted",
   "hosting.process_run": "Scheduled job run by hand",
+  "hosting.process_build": "Process build started",
+  "hosting.process_build_stopped": "Process build stopped",
   "setup.answers_saved": "Setup answers saved",
   "setup.secret_set": "Settings secret stored",
   "setup.secret_cleared": "Settings secret removed",

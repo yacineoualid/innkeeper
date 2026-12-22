@@ -205,12 +205,9 @@ var runID = regexp.MustCompile(`^[0-9a-f]{32}$`)
 // ReadProcessLog asks the process's server for the end of its output, or of
 // one run's. It is not audited per read, as for sites' logs (ADR-0022, Q2).
 func (h processHandler) ReadProcessLog(ctx context.Context, req *hostingv1.ReadProcessLogRequest) (*hostingv1.ReadProcessLogResponse, error) {
-	lines := req.GetLines()
-	if lines == 0 {
-		lines = defaultLogLines
-	}
-	if lines > maxLogLines {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "ask for at most 1000 lines")
+	lines, err := logLines(req.GetLines())
+	if err != nil {
+		return nil, err
 	}
 	if req.GetRunId() != "" && !runID.MatchString(req.GetRunId()) {
 		return nil, connect.NewError(connect.CodeInvalidArgument, "the run's ID is not valid")
@@ -231,11 +228,28 @@ func (h processHandler) ReadProcessLog(ctx context.Context, req *hostingv1.ReadP
 	if got == nil {
 		return nil, connect.NewError(connect.CodeInternal, "the server's answer holds no output")
 	}
-	out := &hostingv1.ReadProcessLogResponse{Truncated: got.GetTruncated(), ReadAt: timestamppb.New(h.s.cfg.Now())}
-	for _, l := range got.GetLines() {
-		out.Lines = append(out.Lines, &hostingv1.ProcessLogLine{Time: l.GetTime(), Text: l.GetText()})
+	return &hostingv1.ReadProcessLogResponse{
+		Lines: processLogLines(got.GetLines()), Truncated: got.GetTruncated(), ReadAt: timestamppb.New(h.s.cfg.Now()),
+	}, nil
+}
+
+// logLines is how many lines to ask a server for: 0 means the default.
+func logLines(n uint32) (uint32, error) {
+	if n == 0 {
+		return defaultLogLines, nil
 	}
-	return out, nil
+	if n > maxLogLines {
+		return 0, connect.NewError(connect.CodeInvalidArgument, "ask for at most 1000 lines")
+	}
+	return n, nil
+}
+
+func processLogLines(lines []*agentv1.ProcessLogLine) []*hostingv1.ProcessLogLine {
+	out := make([]*hostingv1.ProcessLogLine, len(lines))
+	for i, l := range lines {
+		out[i] = &hostingv1.ProcessLogLine{Time: l.GetTime(), Text: l.GetText()}
+	}
+	return out
 }
 
 // clockSlack is how far a server's clock may be behind the control plane's

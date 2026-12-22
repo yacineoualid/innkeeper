@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/hosting/v1/processes.proto.
  */
 export const file_innkeeper_hosting_v1_processes: GenFile = /*@__PURE__*/
-  fileDesc("CiRpbm5rZWVwZXIvaG9zdGluZy92MS9wcm9jZXNzZXMucHJvdG8SFGlubmtlZXBlci5ob3N0aW5nLnYxIksKB1J1bnRpbWUSLwoEa2luZBgBIAEoDjIhLmlubmtlZXBlci5ob3N0aW5nLnYxLlJ1bnRpbWVLaW5kEg8KB3ZlcnNpb24YAiABKAki6QEKD1Byb2Nlc3NTZXR0aW5ncxIPCgdjb21tYW5kGAEgASgJEg4KBmZvbGRlchgCIAEoCRIuCgdydW50aW1lGAMgASgLMh0uaW5ua2VlcGVyLmhvc3RpbmcudjEuUnVudGltZRIYChBtZW1vcnlfbWF4X2J5dGVzGAQgASgEEhMKC2hlYWx0aF9wYXRoGAUgASgJEhAKCHNjaGVkdWxlGAYgASgJEhEKCXRpbWVfem9uZRgHIAEoCRIaChJ0aW1lX2xpbWl0X3NlY29uZHMYCCABKA0SFQoNYnVpbGRfY29tbWFuZBgJIAEoCSKzAwoHUHJvY2VzcxIKCgJpZBgBIAEoCRISCgpwcm9qZWN0X2lkGAIgASgJEgwKBG5hbWUYAyABKAkSLwoEa2luZBgEIAEoDjIhLmlubmtlZXBlci5ob3N0aW5nLnYxLlByb2Nlc3NLaW5kEjcKCHNldHRpbmdzGAUgASgLMiUuaW5ua2VlcGVyLmhvc3RpbmcudjEuUHJvY2Vzc1NldHRpbmdzEgwKBHBvcnQYBiABKA0SPgoLZW52aXJvbm1lbnQYByADKAsyKS5pbm5rZWVwZXIuaG9zdGluZy52MS5FbnZpcm9ubWVudFZhcmlhYmxlEjEKBXN0YXRlGAggASgOMiIuaW5ua2VlcGVyLmhvc3RpbmcudjEuUHJvY2Vzc1N0YXRlEg4KBnJlYXNvbhgJIAEoCRIPCgdtZXNzYWdlGAogASgJEi4KCmNyZWF0ZWRfYXQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi0KCW5leHRfcnVucxgMIAMoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDwoHc3RvcHBlZBgNIAEoCCJyChNFbnZpcm9ubWVudFZhcmlhYmxlEgwKBG5hbWUYASABKAkSDQoFdmFsdWUYAiABKAkSDgoGc2VjcmV0GAMgASgIEi4KCnVwZGF0ZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIioKFExpc3RQcm9jZXNzZXNSZXF1ZXN0EhIKCnByb2plY3RfaWQYASABKAkiugEKFUxpc3RQcm9jZXNzZXNSZXNwb25zZRIwCglwcm9jZXNzZXMYASADKAsyHS5pbm5rZWVwZXIuaG9zdGluZy52MS5Qcm9jZXNzEj4KC2Vudmlyb25tZW50GAIgAygLMikuaW5ua2VlcGVyLmhvc3RpbmcudjEuRW52aXJvbm1lbnRWYXJpYWJsZRIvCghydW50aW1lcxgDIAMoCzIdLmlubmtlZXBlci5ob3N0aW5nLnYxLlJ1bnRpbWUiogEKFENyZWF0ZVByb2Nlc3NSZXF1ZXN0EhIKCnByb2plY3RfaWQYASABKAkSDAoEbmFtZRgCIAEoCRIvCgRraW5kGAMgASgOMiEuaW5ua2VlcGVyLmhvc3RpbmcudjEuUHJvY2Vzc0tpbmQSNwoIc2V0dGluZ3MYBCABKAsyJS5pbm5rZWVwZXIuaG9zdGluZy52MS5Qcm9jZXNzU2V0dGluZ3MiRwoVQ3JlYXRlUHJvY2Vzc1Jlc3BvbnNlEi4KB3Byb2Nlc3MYASABKAsyHS5pbm5rZWVwZXIuaG9zdGluZy52MS5Qcm9jZXNzIlsKFFVwZGF0ZVByb2Nlc3NSZXF1ZXN0EgoKAmlkGAEgASgJEjcKCHNldHRpbmdzGAIgASgLMiUuaW5ua2VlcGVyLmhvc3RpbmcudjEuUHJvY2Vzc1NldHRpbmdzIkcKFVVwZGF0ZVByb2Nlc3NSZXNwb25zZRIuCgdwcm9jZXNzGAEgASgLMh0uaW5ua2VlcGVyLmhvc3RpbmcudjEuUHJvY2VzcyIiChRSZW1vdmVQcm9jZXNzUmVxdWVzdBIKCgJpZBgBIAEoCSIXChVSZW1vdmVQcm9jZXNzUmVzcG9uc2UiIQoTU3RhcnRQcm9jZXNzUmVxdWVzdBIKCgJpZBgBIAEoCSJGChRTdGFydFByb2Nlc3NSZXNwb25zZRIuCgdwcm9jZXNzGAEgASgLMh0uaW5ua2VlcGVyLmhvc3RpbmcudjEuUHJvY2VzcyIgChJTdG9wUHJvY2Vzc1JlcXVlc3QSCgoCaWQYASABKAkiRQoTU3RvcFByb2Nlc3NSZXNwb25zZRIuCgdwcm9jZXNzGAEgASgLMh0uaW5ua2VlcGVyLmhvc3RpbmcudjEuUHJvY2VzcyIjChVSZXN0YXJ0UHJvY2Vzc1JlcXVlc3QSCgoCaWQYASABKAkiGAoWUmVzdGFydFByb2Nlc3NSZXNwb25zZSJCChVSZWFkUHJvY2Vzc0xvZ1JlcXVlc3QSCgoCaWQYASABKAkSDQoFbGluZXMYAiABKA0SDgoGcnVuX2lkGAMgASgJIo0BChZSZWFkUHJvY2Vzc0xvZ1Jlc3BvbnNlEjMKBWxpbmVzGAEgAygLMiQuaW5ua2VlcGVyLmhvc3RpbmcudjEuUHJvY2Vzc0xvZ0xpbmUSEQoJdHJ1bmNhdGVkGAIgASgIEisKB3JlYWRfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIkgKDlByb2Nlc3NMb2dMaW5lEigKBHRpbWUYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEgwKBHRleHQYAiABKAkiHwoRUnVuUHJvY2Vzc1JlcXVlc3QSCgoCaWQYASABKAkiFAoSUnVuUHJvY2Vzc1Jlc3BvbnNlIiQKFkxpc3RQcm9jZXNzUnVuc1JlcXVlc3QSCgoCaWQYASABKAkidgoXTGlzdFByb2Nlc3NSdW5zUmVzcG9uc2USLgoEcnVucxgBIAMoCzIgLmlubmtlZXBlci5ob3N0aW5nLnYxLlByb2Nlc3NSdW4SKwoHcmVhZF9hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAi1gEKClByb2Nlc3NSdW4SCgoCaWQYASABKAkSNAoFc3RhdGUYAiABKA4yJS5pbm5rZWVwZXIuaG9zdGluZy52MS5Qcm9jZXNzUnVuU3RhdGUSLgoKc3RhcnRlZF9hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLAoIZW5kZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhgKC2V4aXRfc3RhdHVzGAUgASgFSACIAQFCDgoMX2V4aXRfc3RhdHVzInQKHVNldEVudmlyb25tZW50VmFyaWFibGVSZXF1ZXN0EhIKCnByb2plY3RfaWQYASABKAkSEgoKcHJvY2Vzc19pZBgCIAEoCRIMCgRuYW1lGAMgASgJEg0KBXZhbHVlGAQgASgJEg4KBnNlY3JldBgFIAEoCCIgCh5TZXRFbnZpcm9ubWVudFZhcmlhYmxlUmVzcG9uc2UiWAogUmVtb3ZlRW52aXJvbm1lbnRWYXJpYWJsZVJlcXVlc3QSEgoKcHJvamVjdF9pZBgBIAEoCRISCgpwcm9jZXNzX2lkGAIgASgJEgwKBG5hbWUYAyABKAkiIwohUmVtb3ZlRW52aXJvbm1lbnRWYXJpYWJsZVJlc3BvbnNlIj0KFlByZXZpZXdTY2hlZHVsZVJlcXVlc3QSEAoIc2NoZWR1bGUYASABKAkSEQoJdGltZV96b25lGAIgASgJIl0KF1ByZXZpZXdTY2hlZHVsZVJlc3BvbnNlEi0KCW5leHRfcnVucxgBIAMoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEwoLdGltZXJfbGluZXMYAiADKAkqdgoLUHJvY2Vzc0tpbmQSHAoYUFJPQ0VTU19LSU5EX1VOU1BFQ0lGSUVEEAASFAoQUFJPQ0VTU19LSU5EX1dFQhABEhcKE1BST0NFU1NfS0lORF9XT1JLRVIQAhIaChZQUk9DRVNTX0tJTkRfU0NIRURVTEVEEAMqiAEKC1J1bnRpbWVLaW5kEhwKGFJVTlRJTUVfS0lORF9VTlNQRUNJRklFRBAAEhUKEVJVTlRJTUVfS0lORF9OT05FEAESFQoRUlVOVElNRV9LSU5EX05PREUQAhIXChNSVU5USU1FX0tJTkRfUFlUSE9OEAMSFAoQUlVOVElNRV9LSU5EX1BIUBAEKs4BCgxQcm9jZXNzU3RhdGUSHQoZUFJPQ0VTU19TVEFURV9VTlNQRUNJRklFRBAAEhkKFVBST0NFU1NfU1RBVEVfV0FJVElORxABEhoKFlBST0NFU1NfU1RBVEVfQVBQTFlJTkcQAhIXChNQUk9DRVNTX1NUQVRFX1JFQURZEAMSGgoWUFJPQ0VTU19TVEFURV9ERUdSQURFRBAEEhgKFFBST0NFU1NfU1RBVEVfRkFJTEVEEAUSGQoVUFJPQ0VTU19TVEFURV9TVE9QUEVEEAYq9wEKD1Byb2Nlc3NSdW5TdGF0ZRIhCh1QUk9DRVNTX1JVTl9TVEFURV9VTlNQRUNJRklFRBAAEh0KGVBST0NFU1NfUlVOX1NUQVRFX1JVTk5JTkcQARIfChtQUk9DRVNTX1JVTl9TVEFURV9TVUNDRUVERUQQAhIcChhQUk9DRVNTX1JVTl9TVEFURV9GQUlMRUQQAxIfChtQUk9DRVNTX1JVTl9TVEFURV9USU1FRF9PVVQQBBIjCh9QUk9DRVNTX1JVTl9TVEFURV9PVVRfT0ZfTUVNT1JZEAUSHQoZUFJPQ0VTU19SVU5fU1RBVEVfU1RPUFBFRBAGMr4NCg5Qcm9jZXNzU2VydmljZRJ9Cg1MaXN0UHJvY2Vzc2VzEiouaW5ua2VlcGVyLmhvc3RpbmcudjEuTGlzdFByb2Nlc3Nlc1JlcXVlc3QaKy5pbm5rZWVwZXIuaG9zdGluZy52MS5MaXN0UHJvY2Vzc2VzUmVzcG9uc2UiE5ACAdLzGAxob3N0aW5nLnJlYWQSfAoNQ3JlYXRlUHJvY2VzcxIqLmlubmtlZXBlci5ob3N0aW5nLnYxLkNyZWF0ZVByb2Nlc3NSZXF1ZXN0GisuaW5ua2VlcGVyLmhvc3RpbmcudjEuQ3JlYXRlUHJvY2Vzc1Jlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2USfAoNVXBkYXRlUHJvY2VzcxIqLmlubmtlZXBlci5ob3N0aW5nLnYxLlVwZGF0ZVByb2Nlc3NSZXF1ZXN0GisuaW5ua2VlcGVyLmhvc3RpbmcudjEuVXBkYXRlUHJvY2Vzc1Jlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2USfAoNUmVtb3ZlUHJvY2VzcxIqLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlbW92ZVByb2Nlc3NSZXF1ZXN0GisuaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVtb3ZlUHJvY2Vzc1Jlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2USlwEKFlNldEVudmlyb25tZW50VmFyaWFibGUSMy5pbm5rZWVwZXIuaG9zdGluZy52MS5TZXRFbnZpcm9ubWVudFZhcmlhYmxlUmVxdWVzdBo0LmlubmtlZXBlci5ob3N0aW5nLnYxLlNldEVudmlyb25tZW50VmFyaWFibGVSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEqABChlSZW1vdmVFbnZpcm9ubWVudFZhcmlhYmxlEjYuaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVtb3ZlRW52aXJvbm1lbnRWYXJpYWJsZVJlcXVlc3QaNy5pbm5rZWVwZXIuaG9zdGluZy52MS5SZW1vdmVFbnZpcm9ubWVudFZhcmlhYmxlUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRJ5CgxTdGFydFByb2Nlc3MSKS5pbm5rZWVwZXIuaG9zdGluZy52MS5TdGFydFByb2Nlc3NSZXF1ZXN0GiouaW5ua2VlcGVyLmhvc3RpbmcudjEuU3RhcnRQcm9jZXNzUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRJ2CgtTdG9wUHJvY2VzcxIoLmlubmtlZXBlci5ob3N0aW5nLnYxLlN0b3BQcm9jZXNzUmVxdWVzdBopLmlubmtlZXBlci5ob3N0aW5nLnYxLlN0b3BQcm9jZXNzUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRJ/Cg5SZXN0YXJ0UHJvY2VzcxIrLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlc3RhcnRQcm9jZXNzUmVxdWVzdBosLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlc3RhcnRQcm9jZXNzUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRKAAQoOUmVhZFByb2Nlc3NMb2cSKy5pbm5rZWVwZXIuaG9zdGluZy52MS5SZWFkUHJvY2Vzc0xvZ1JlcXVlc3QaLC5pbm5rZWVwZXIuaG9zdGluZy52MS5SZWFkUHJvY2Vzc0xvZ1Jlc3BvbnNlIhOQAgHS8xgMaG9zdGluZy5yZWFkEnMKClJ1blByb2Nlc3MSJy5pbm5rZWVwZXIuaG9zdGluZy52MS5SdW5Qcm9jZXNzUmVxdWVzdBooLmlubmtlZXBlci5ob3N0aW5nLnYxLlJ1blByb2Nlc3NSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEoMBCg9MaXN0UHJvY2Vzc1J1bnMSLC5pbm5rZWVwZXIuaG9zdGluZy52MS5MaXN0UHJvY2Vzc1J1bnNSZXF1ZXN0Gi0uaW5ua2VlcGVyLmhvc3RpbmcudjEuTGlzdFByb2Nlc3NSdW5zUmVzcG9uc2UiE5ACAdLzGAxob3N0aW5nLnJlYWQSgwEKD1ByZXZpZXdTY2hlZHVsZRIsLmlubmtlZXBlci5ob3N0aW5nLnYxLlByZXZpZXdTY2hlZHVsZVJlcXVlc3QaLS5pbm5rZWVwZXIuaG9zdGluZy52MS5QcmV2aWV3U2NoZWR1bGVSZXNwb25zZSITkAIB0vMYDGhvc3RpbmcucmVhZELlAQoYY29tLmlubmtlZXBlci5ob3N0aW5nLnYxQg5Qcm9jZXNzZXNQcm90b1ABWkdnaXRodWIuY29tL3lhY2luZW91YWxpZC9pbm5rZWVwZXIvZ2VuL2dvL2lubmtlZXBlci9ob3N0aW5nL3YxO2hvc3Rpbmd2MaICA0lIWKoCFElubmtlZXBlci5Ib3N0aW5nLlYxygIUSW5ua2VlcGVyXEhvc3RpbmdcVjHiAiBJbm5rZWVwZXJcSG9zdGluZ1xWMVxHUEJNZXRhZGF0YeoCFklubmtlZXBlcjo6SG9zdGluZzo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options]);
+  fileDesc("CiRpbm5rZWVwZXIvaG9zdGluZy92MS9wcm9jZXNzZXMucHJvdG8SFGlubmtlZXBlci5ob3N0aW5nLnYxIksKB1J1bnRpbWUSLwoEa2luZBgBIAEoDjIhLmlubmtlZXBlci5ob3N0aW5nLnYxLlJ1bnRpbWVLaW5kEg8KB3ZlcnNpb24YAiABKAki6QEKD1Byb2Nlc3NTZXR0aW5ncxIPCgdjb21tYW5kGAEgASgJEg4KBmZvbGRlchgCIAEoCRIuCgdydW50aW1lGAMgASgLMh0uaW5ua2VlcGVyLmhvc3RpbmcudjEuUnVudGltZRIYChBtZW1vcnlfbWF4X2J5dGVzGAQgASgEEhMKC2hlYWx0aF9wYXRoGAUgASgJEhAKCHNjaGVkdWxlGAYgASgJEhEKCXRpbWVfem9uZRgHIAEoCRIaChJ0aW1lX2xpbWl0X3NlY29uZHMYCCABKA0SFQoNYnVpbGRfY29tbWFuZBgJIAEoCSKzAwoHUHJvY2VzcxIKCgJpZBgBIAEoCRISCgpwcm9qZWN0X2lkGAIgASgJEgwKBG5hbWUYAyABKAkSLwoEa2luZBgEIAEoDjIhLmlubmtlZXBlci5ob3N0aW5nLnYxLlByb2Nlc3NLaW5kEjcKCHNldHRpbmdzGAUgASgLMiUuaW5ua2VlcGVyLmhvc3RpbmcudjEuUHJvY2Vzc1NldHRpbmdzEgwKBHBvcnQYBiABKA0SPgoLZW52aXJvbm1lbnQYByADKAsyKS5pbm5rZWVwZXIuaG9zdGluZy52MS5FbnZpcm9ubWVudFZhcmlhYmxlEjEKBXN0YXRlGAggASgOMiIuaW5ua2VlcGVyLmhvc3RpbmcudjEuUHJvY2Vzc1N0YXRlEg4KBnJlYXNvbhgJIAEoCRIPCgdtZXNzYWdlGAogASgJEi4KCmNyZWF0ZWRfYXQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi0KCW5leHRfcnVucxgMIAMoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDwoHc3RvcHBlZBgNIAEoCCJyChNFbnZpcm9ubWVudFZhcmlhYmxlEgwKBG5hbWUYASABKAkSDQoFdmFsdWUYAiABKAkSDgoGc2VjcmV0GAMgASgIEi4KCnVwZGF0ZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIioKFExpc3RQcm9jZXNzZXNSZXF1ZXN0EhIKCnByb2plY3RfaWQYASABKAkiugEKFUxpc3RQcm9jZXNzZXNSZXNwb25zZRIwCglwcm9jZXNzZXMYASADKAsyHS5pbm5rZWVwZXIuaG9zdGluZy52MS5Qcm9jZXNzEj4KC2Vudmlyb25tZW50GAIgAygLMikuaW5ua2VlcGVyLmhvc3RpbmcudjEuRW52aXJvbm1lbnRWYXJpYWJsZRIvCghydW50aW1lcxgDIAMoCzIdLmlubmtlZXBlci5ob3N0aW5nLnYxLlJ1bnRpbWUiogEKFENyZWF0ZVByb2Nlc3NSZXF1ZXN0EhIKCnByb2plY3RfaWQYASABKAkSDAoEbmFtZRgCIAEoCRIvCgRraW5kGAMgASgOMiEuaW5ua2VlcGVyLmhvc3RpbmcudjEuUHJvY2Vzc0tpbmQSNwoIc2V0dGluZ3MYBCABKAsyJS5pbm5rZWVwZXIuaG9zdGluZy52MS5Qcm9jZXNzU2V0dGluZ3MiRwoVQ3JlYXRlUHJvY2Vzc1Jlc3BvbnNlEi4KB3Byb2Nlc3MYASABKAsyHS5pbm5rZWVwZXIuaG9zdGluZy52MS5Qcm9jZXNzIlsKFFVwZGF0ZVByb2Nlc3NSZXF1ZXN0EgoKAmlkGAEgASgJEjcKCHNldHRpbmdzGAIgASgLMiUuaW5ua2VlcGVyLmhvc3RpbmcudjEuUHJvY2Vzc1NldHRpbmdzIkcKFVVwZGF0ZVByb2Nlc3NSZXNwb25zZRIuCgdwcm9jZXNzGAEgASgLMh0uaW5ua2VlcGVyLmhvc3RpbmcudjEuUHJvY2VzcyIiChRSZW1vdmVQcm9jZXNzUmVxdWVzdBIKCgJpZBgBIAEoCSIXChVSZW1vdmVQcm9jZXNzUmVzcG9uc2UiIQoTU3RhcnRQcm9jZXNzUmVxdWVzdBIKCgJpZBgBIAEoCSJGChRTdGFydFByb2Nlc3NSZXNwb25zZRIuCgdwcm9jZXNzGAEgASgLMh0uaW5ua2VlcGVyLmhvc3RpbmcudjEuUHJvY2VzcyIgChJTdG9wUHJvY2Vzc1JlcXVlc3QSCgoCaWQYASABKAkiRQoTU3RvcFByb2Nlc3NSZXNwb25zZRIuCgdwcm9jZXNzGAEgASgLMh0uaW5ua2VlcGVyLmhvc3RpbmcudjEuUHJvY2VzcyIjChVSZXN0YXJ0UHJvY2Vzc1JlcXVlc3QSCgoCaWQYASABKAkiGAoWUmVzdGFydFByb2Nlc3NSZXNwb25zZSJCChVSZWFkUHJvY2Vzc0xvZ1JlcXVlc3QSCgoCaWQYASABKAkSDQoFbGluZXMYAiABKA0SDgoGcnVuX2lkGAMgASgJIo0BChZSZWFkUHJvY2Vzc0xvZ1Jlc3BvbnNlEjMKBWxpbmVzGAEgAygLMiQuaW5ua2VlcGVyLmhvc3RpbmcudjEuUHJvY2Vzc0xvZ0xpbmUSEQoJdHJ1bmNhdGVkGAIgASgIEisKB3JlYWRfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIkgKDlByb2Nlc3NMb2dMaW5lEigKBHRpbWUYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEgwKBHRleHQYAiABKAkiHwoRUnVuUHJvY2Vzc1JlcXVlc3QSCgoCaWQYASABKAkiFAoSUnVuUHJvY2Vzc1Jlc3BvbnNlIiQKFkxpc3RQcm9jZXNzUnVuc1JlcXVlc3QSCgoCaWQYASABKAkidgoXTGlzdFByb2Nlc3NSdW5zUmVzcG9uc2USLgoEcnVucxgBIAMoCzIgLmlubmtlZXBlci5ob3N0aW5nLnYxLlByb2Nlc3NSdW4SKwoHcmVhZF9hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiIQoTQnVpbGRQcm9jZXNzUmVxdWVzdBIKCgJpZBgBIAEoCSIWChRCdWlsZFByb2Nlc3NSZXNwb25zZSI0ChdSZWFkUHJvY2Vzc0J1aWxkUmVxdWVzdBIKCgJpZBgBIAEoCRINCgVsaW5lcxgCIAEoDSLAAQoYUmVhZFByb2Nlc3NCdWlsZFJlc3BvbnNlEi8KBWJ1aWxkGAEgASgLMiAuaW5ua2VlcGVyLmhvc3RpbmcudjEuUHJvY2Vzc1J1bhIzCgVsaW5lcxgCIAMoCzIkLmlubmtlZXBlci5ob3N0aW5nLnYxLlByb2Nlc3NMb2dMaW5lEhEKCXRydW5jYXRlZBgDIAEoCBIrCgdyZWFkX2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCIlChdTdG9wUHJvY2Vzc0J1aWxkUmVxdWVzdBIKCgJpZBgBIAEoCSIaChhTdG9wUHJvY2Vzc0J1aWxkUmVzcG9uc2Ui1gEKClByb2Nlc3NSdW4SCgoCaWQYASABKAkSNAoFc3RhdGUYAiABKA4yJS5pbm5rZWVwZXIuaG9zdGluZy52MS5Qcm9jZXNzUnVuU3RhdGUSLgoKc3RhcnRlZF9hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLAoIZW5kZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhgKC2V4aXRfc3RhdHVzGAUgASgFSACIAQFCDgoMX2V4aXRfc3RhdHVzInQKHVNldEVudmlyb25tZW50VmFyaWFibGVSZXF1ZXN0EhIKCnByb2plY3RfaWQYASABKAkSEgoKcHJvY2Vzc19pZBgCIAEoCRIMCgRuYW1lGAMgASgJEg0KBXZhbHVlGAQgASgJEg4KBnNlY3JldBgFIAEoCCIgCh5TZXRFbnZpcm9ubWVudFZhcmlhYmxlUmVzcG9uc2UiWAogUmVtb3ZlRW52aXJvbm1lbnRWYXJpYWJsZVJlcXVlc3QSEgoKcHJvamVjdF9pZBgBIAEoCRISCgpwcm9jZXNzX2lkGAIgASgJEgwKBG5hbWUYAyABKAkiIwohUmVtb3ZlRW52aXJvbm1lbnRWYXJpYWJsZVJlc3BvbnNlIj0KFlByZXZpZXdTY2hlZHVsZVJlcXVlc3QSEAoIc2NoZWR1bGUYASABKAkSEQoJdGltZV96b25lGAIgASgJIl0KF1ByZXZpZXdTY2hlZHVsZVJlc3BvbnNlEi0KCW5leHRfcnVucxgBIAMoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEwoLdGltZXJfbGluZXMYAiADKAkqdgoLUHJvY2Vzc0tpbmQSHAoYUFJPQ0VTU19LSU5EX1VOU1BFQ0lGSUVEEAASFAoQUFJPQ0VTU19LSU5EX1dFQhABEhcKE1BST0NFU1NfS0lORF9XT1JLRVIQAhIaChZQUk9DRVNTX0tJTkRfU0NIRURVTEVEEAMqiAEKC1J1bnRpbWVLaW5kEhwKGFJVTlRJTUVfS0lORF9VTlNQRUNJRklFRBAAEhUKEVJVTlRJTUVfS0lORF9OT05FEAESFQoRUlVOVElNRV9LSU5EX05PREUQAhIXChNSVU5USU1FX0tJTkRfUFlUSE9OEAMSFAoQUlVOVElNRV9LSU5EX1BIUBAEKs4BCgxQcm9jZXNzU3RhdGUSHQoZUFJPQ0VTU19TVEFURV9VTlNQRUNJRklFRBAAEhkKFVBST0NFU1NfU1RBVEVfV0FJVElORxABEhoKFlBST0NFU1NfU1RBVEVfQVBQTFlJTkcQAhIXChNQUk9DRVNTX1NUQVRFX1JFQURZEAMSGgoWUFJPQ0VTU19TVEFURV9ERUdSQURFRBAEEhgKFFBST0NFU1NfU1RBVEVfRkFJTEVEEAUSGQoVUFJPQ0VTU19TVEFURV9TVE9QUEVEEAYq9wEKD1Byb2Nlc3NSdW5TdGF0ZRIhCh1QUk9DRVNTX1JVTl9TVEFURV9VTlNQRUNJRklFRBAAEh0KGVBST0NFU1NfUlVOX1NUQVRFX1JVTk5JTkcQARIfChtQUk9DRVNTX1JVTl9TVEFURV9TVUNDRUVERUQQAhIcChhQUk9DRVNTX1JVTl9TVEFURV9GQUlMRUQQAxIfChtQUk9DRVNTX1JVTl9TVEFURV9USU1FRF9PVVQQBBIjCh9QUk9DRVNTX1JVTl9TVEFURV9PVVRfT0ZfTUVNT1JZEAUSHQoZUFJPQ0VTU19SVU5fU1RBVEVfU1RPUFBFRBAGMsoQCg5Qcm9jZXNzU2VydmljZRJ9Cg1MaXN0UHJvY2Vzc2VzEiouaW5ua2VlcGVyLmhvc3RpbmcudjEuTGlzdFByb2Nlc3Nlc1JlcXVlc3QaKy5pbm5rZWVwZXIuaG9zdGluZy52MS5MaXN0UHJvY2Vzc2VzUmVzcG9uc2UiE5ACAdLzGAxob3N0aW5nLnJlYWQSfAoNQ3JlYXRlUHJvY2VzcxIqLmlubmtlZXBlci5ob3N0aW5nLnYxLkNyZWF0ZVByb2Nlc3NSZXF1ZXN0GisuaW5ua2VlcGVyLmhvc3RpbmcudjEuQ3JlYXRlUHJvY2Vzc1Jlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2USfAoNVXBkYXRlUHJvY2VzcxIqLmlubmtlZXBlci5ob3N0aW5nLnYxLlVwZGF0ZVByb2Nlc3NSZXF1ZXN0GisuaW5ua2VlcGVyLmhvc3RpbmcudjEuVXBkYXRlUHJvY2Vzc1Jlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2USfAoNUmVtb3ZlUHJvY2VzcxIqLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlbW92ZVByb2Nlc3NSZXF1ZXN0GisuaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVtb3ZlUHJvY2Vzc1Jlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2USlwEKFlNldEVudmlyb25tZW50VmFyaWFibGUSMy5pbm5rZWVwZXIuaG9zdGluZy52MS5TZXRFbnZpcm9ubWVudFZhcmlhYmxlUmVxdWVzdBo0LmlubmtlZXBlci5ob3N0aW5nLnYxLlNldEVudmlyb25tZW50VmFyaWFibGVSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEqABChlSZW1vdmVFbnZpcm9ubWVudFZhcmlhYmxlEjYuaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVtb3ZlRW52aXJvbm1lbnRWYXJpYWJsZVJlcXVlc3QaNy5pbm5rZWVwZXIuaG9zdGluZy52MS5SZW1vdmVFbnZpcm9ubWVudFZhcmlhYmxlUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRJ5CgxTdGFydFByb2Nlc3MSKS5pbm5rZWVwZXIuaG9zdGluZy52MS5TdGFydFByb2Nlc3NSZXF1ZXN0GiouaW5ua2VlcGVyLmhvc3RpbmcudjEuU3RhcnRQcm9jZXNzUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRJ2CgtTdG9wUHJvY2VzcxIoLmlubmtlZXBlci5ob3N0aW5nLnYxLlN0b3BQcm9jZXNzUmVxdWVzdBopLmlubmtlZXBlci5ob3N0aW5nLnYxLlN0b3BQcm9jZXNzUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRJ/Cg5SZXN0YXJ0UHJvY2VzcxIrLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlc3RhcnRQcm9jZXNzUmVxdWVzdBosLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlc3RhcnRQcm9jZXNzUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRKAAQoOUmVhZFByb2Nlc3NMb2cSKy5pbm5rZWVwZXIuaG9zdGluZy52MS5SZWFkUHJvY2Vzc0xvZ1JlcXVlc3QaLC5pbm5rZWVwZXIuaG9zdGluZy52MS5SZWFkUHJvY2Vzc0xvZ1Jlc3BvbnNlIhOQAgHS8xgMaG9zdGluZy5yZWFkEnMKClJ1blByb2Nlc3MSJy5pbm5rZWVwZXIuaG9zdGluZy52MS5SdW5Qcm9jZXNzUmVxdWVzdBooLmlubmtlZXBlci5ob3N0aW5nLnYxLlJ1blByb2Nlc3NSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEoMBCg9MaXN0UHJvY2Vzc1J1bnMSLC5pbm5rZWVwZXIuaG9zdGluZy52MS5MaXN0UHJvY2Vzc1J1bnNSZXF1ZXN0Gi0uaW5ua2VlcGVyLmhvc3RpbmcudjEuTGlzdFByb2Nlc3NSdW5zUmVzcG9uc2UiE5ACAdLzGAxob3N0aW5nLnJlYWQSeQoMQnVpbGRQcm9jZXNzEikuaW5ua2VlcGVyLmhvc3RpbmcudjEuQnVpbGRQcm9jZXNzUmVxdWVzdBoqLmlubmtlZXBlci5ob3N0aW5nLnYxLkJ1aWxkUHJvY2Vzc1Jlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2UShgEKEFJlYWRQcm9jZXNzQnVpbGQSLS5pbm5rZWVwZXIuaG9zdGluZy52MS5SZWFkUHJvY2Vzc0J1aWxkUmVxdWVzdBouLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlYWRQcm9jZXNzQnVpbGRSZXNwb25zZSITkAIB0vMYDGhvc3RpbmcucmVhZBKFAQoQU3RvcFByb2Nlc3NCdWlsZBItLmlubmtlZXBlci5ob3N0aW5nLnYxLlN0b3BQcm9jZXNzQnVpbGRSZXF1ZXN0Gi4uaW5ua2VlcGVyLmhvc3RpbmcudjEuU3RvcFByb2Nlc3NCdWlsZFJlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2USgwEKD1ByZXZpZXdTY2hlZHVsZRIsLmlubmtlZXBlci5ob3N0aW5nLnYxLlByZXZpZXdTY2hlZHVsZVJlcXVlc3QaLS5pbm5rZWVwZXIuaG9zdGluZy52MS5QcmV2aWV3U2NoZWR1bGVSZXNwb25zZSITkAIB0vMYDGhvc3RpbmcucmVhZELlAQoYY29tLmlubmtlZXBlci5ob3N0aW5nLnYxQg5Qcm9jZXNzZXNQcm90b1ABWkdnaXRodWIuY29tL3lhY2luZW91YWxpZC9pbm5rZWVwZXIvZ2VuL2dvL2lubmtlZXBlci9ob3N0aW5nL3YxO2hvc3Rpbmd2MaICA0lIWKoCFElubmtlZXBlci5Ib3N0aW5nLlYxygIUSW5ua2VlcGVyXEhvc3RpbmdcVjHiAiBJbm5rZWVwZXJcSG9zdGluZ1xWMVxHUEJNZXRhZGF0YeoCFklubmtlZXBlcjo6SG9zdGluZzo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options]);
 
 /**
  * Runtime is a runtime and its version, such as Node.js 22.
@@ -684,13 +684,137 @@ export const ListProcessRunsResponseSchema: GenMessage<ListProcessRunsResponse> 
   messageDesc(file_innkeeper_hosting_v1_processes, 24);
 
 /**
- * ProcessRun is a run of a scheduled job.
+ * @generated from message innkeeper.hosting.v1.BuildProcessRequest
+ */
+export type BuildProcessRequest = Message<"innkeeper.hosting.v1.BuildProcessRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.BuildProcessRequest.
+ * Use `create(BuildProcessRequestSchema)` to create a new message.
+ */
+export const BuildProcessRequestSchema: GenMessage<BuildProcessRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_processes, 25);
+
+/**
+ * @generated from message innkeeper.hosting.v1.BuildProcessResponse
+ */
+export type BuildProcessResponse = Message<"innkeeper.hosting.v1.BuildProcessResponse"> & {
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.BuildProcessResponse.
+ * Use `create(BuildProcessResponseSchema)` to create a new message.
+ */
+export const BuildProcessResponseSchema: GenMessage<BuildProcessResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_processes, 26);
+
+/**
+ * @generated from message innkeeper.hosting.v1.ReadProcessBuildRequest
+ */
+export type ReadProcessBuildRequest = Message<"innkeeper.hosting.v1.ReadProcessBuildRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * How many lines from the end: 1 to 1000; 0 means 100.
+   *
+   * @generated from field: uint32 lines = 2;
+   */
+  lines: number;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.ReadProcessBuildRequest.
+ * Use `create(ReadProcessBuildRequestSchema)` to create a new message.
+ */
+export const ReadProcessBuildRequestSchema: GenMessage<ReadProcessBuildRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_processes, 27);
+
+/**
+ * ReadProcessBuildResponse holds the last build, going on or not, and its
+ * output's lines, oldest first.
+ *
+ * @generated from message innkeeper.hosting.v1.ReadProcessBuildResponse
+ */
+export type ReadProcessBuildResponse = Message<"innkeeper.hosting.v1.ReadProcessBuildResponse"> & {
+  /**
+   * Not set if the process was never built, or the server's journal no
+   * longer has it.
+   *
+   * @generated from field: innkeeper.hosting.v1.ProcessRun build = 1;
+   */
+  build?: ProcessRun | undefined;
+
+  /**
+   * @generated from field: repeated innkeeper.hosting.v1.ProcessLogLine lines = 2;
+   */
+  lines: ProcessLogLine[];
+
+  /**
+   * Older lines exist that are not in this answer.
+   *
+   * @generated from field: bool truncated = 3;
+   */
+  truncated: boolean;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp read_at = 4;
+   */
+  readAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.ReadProcessBuildResponse.
+ * Use `create(ReadProcessBuildResponseSchema)` to create a new message.
+ */
+export const ReadProcessBuildResponseSchema: GenMessage<ReadProcessBuildResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_processes, 28);
+
+/**
+ * @generated from message innkeeper.hosting.v1.StopProcessBuildRequest
+ */
+export type StopProcessBuildRequest = Message<"innkeeper.hosting.v1.StopProcessBuildRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.StopProcessBuildRequest.
+ * Use `create(StopProcessBuildRequestSchema)` to create a new message.
+ */
+export const StopProcessBuildRequestSchema: GenMessage<StopProcessBuildRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_processes, 29);
+
+/**
+ * @generated from message innkeeper.hosting.v1.StopProcessBuildResponse
+ */
+export type StopProcessBuildResponse = Message<"innkeeper.hosting.v1.StopProcessBuildResponse"> & {
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.StopProcessBuildResponse.
+ * Use `create(StopProcessBuildResponseSchema)` to create a new message.
+ */
+export const StopProcessBuildResponseSchema: GenMessage<StopProcessBuildResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_processes, 30);
+
+/**
+ * ProcessRun is a run of a scheduled job, or a build of a process.
  *
  * @generated from message innkeeper.hosting.v1.ProcessRun
  */
 export type ProcessRun = Message<"innkeeper.hosting.v1.ProcessRun"> & {
   /**
-   * For ReadProcessLog's run_id.
+   * For ReadProcessLog's run_id, for a job's run.
    *
    * @generated from field: string id = 1;
    */
@@ -727,7 +851,7 @@ export type ProcessRun = Message<"innkeeper.hosting.v1.ProcessRun"> & {
  * Use `create(ProcessRunSchema)` to create a new message.
  */
 export const ProcessRunSchema: GenMessage<ProcessRun> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_processes, 25);
+  messageDesc(file_innkeeper_hosting_v1_processes, 31);
 
 /**
  * @generated from message innkeeper.hosting.v1.SetEnvironmentVariableRequest
@@ -769,7 +893,7 @@ export type SetEnvironmentVariableRequest = Message<"innkeeper.hosting.v1.SetEnv
  * Use `create(SetEnvironmentVariableRequestSchema)` to create a new message.
  */
 export const SetEnvironmentVariableRequestSchema: GenMessage<SetEnvironmentVariableRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_processes, 26);
+  messageDesc(file_innkeeper_hosting_v1_processes, 32);
 
 /**
  * @generated from message innkeeper.hosting.v1.SetEnvironmentVariableResponse
@@ -782,7 +906,7 @@ export type SetEnvironmentVariableResponse = Message<"innkeeper.hosting.v1.SetEn
  * Use `create(SetEnvironmentVariableResponseSchema)` to create a new message.
  */
 export const SetEnvironmentVariableResponseSchema: GenMessage<SetEnvironmentVariableResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_processes, 27);
+  messageDesc(file_innkeeper_hosting_v1_processes, 33);
 
 /**
  * @generated from message innkeeper.hosting.v1.RemoveEnvironmentVariableRequest
@@ -809,7 +933,7 @@ export type RemoveEnvironmentVariableRequest = Message<"innkeeper.hosting.v1.Rem
  * Use `create(RemoveEnvironmentVariableRequestSchema)` to create a new message.
  */
 export const RemoveEnvironmentVariableRequestSchema: GenMessage<RemoveEnvironmentVariableRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_processes, 28);
+  messageDesc(file_innkeeper_hosting_v1_processes, 34);
 
 /**
  * @generated from message innkeeper.hosting.v1.RemoveEnvironmentVariableResponse
@@ -822,7 +946,7 @@ export type RemoveEnvironmentVariableResponse = Message<"innkeeper.hosting.v1.Re
  * Use `create(RemoveEnvironmentVariableResponseSchema)` to create a new message.
  */
 export const RemoveEnvironmentVariableResponseSchema: GenMessage<RemoveEnvironmentVariableResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_processes, 29);
+  messageDesc(file_innkeeper_hosting_v1_processes, 35);
 
 /**
  * @generated from message innkeeper.hosting.v1.PreviewScheduleRequest
@@ -844,7 +968,7 @@ export type PreviewScheduleRequest = Message<"innkeeper.hosting.v1.PreviewSchedu
  * Use `create(PreviewScheduleRequestSchema)` to create a new message.
  */
 export const PreviewScheduleRequestSchema: GenMessage<PreviewScheduleRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_processes, 30);
+  messageDesc(file_innkeeper_hosting_v1_processes, 36);
 
 /**
  * @generated from message innkeeper.hosting.v1.PreviewScheduleResponse
@@ -871,7 +995,7 @@ export type PreviewScheduleResponse = Message<"innkeeper.hosting.v1.PreviewSched
  * Use `create(PreviewScheduleResponseSchema)` to create a new message.
  */
 export const PreviewScheduleResponseSchema: GenMessage<PreviewScheduleResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_processes, 31);
+  messageDesc(file_innkeeper_hosting_v1_processes, 37);
 
 /**
  * ProcessKind is what a process is.
@@ -1019,7 +1143,8 @@ export const ProcessStateSchema: GenEnum<ProcessState> = /*@__PURE__*/
   enumDesc(file_innkeeper_hosting_v1_processes, 2);
 
 /**
- * ProcessRunState is how a run of a scheduled job goes, or how it ended.
+ * ProcessRunState is how a run of a scheduled job, or a build, goes, or how
+ * it ended.
  *
  * @generated from enum innkeeper.hosting.v1.ProcessRunState
  */
@@ -1063,7 +1188,8 @@ export enum ProcessRunState {
   OUT_OF_MEMORY = 5,
 
   /**
-   * It was ended before it finished: the job was stopped, or its server.
+   * It was ended before it finished: the job or the build was stopped, or
+   * its server.
    *
    * @generated from enum value: PROCESS_RUN_STATE_STOPPED = 6;
    */
@@ -1214,6 +1340,43 @@ export const ProcessService: GenService<{
     methodKind: "unary";
     input: typeof ListProcessRunsRequestSchema;
     output: typeof ListProcessRunsResponseSchema;
+  },
+  /**
+   * BuildProcess runs a process's build command once, through its server, as
+   * the project's user in its cage. A build that succeeds restarts the
+   * process; a stopped one stays stopped, and a scheduled job's next run
+   * uses it. A build that goes on already is refused; a process without a
+   * build command, or a server that is not connected, answers
+   * FailedPrecondition.
+   *
+   * @generated from rpc innkeeper.hosting.v1.ProcessService.BuildProcess
+   */
+  buildProcess: {
+    methodKind: "unary";
+    input: typeof BuildProcessRequestSchema;
+    output: typeof BuildProcessResponseSchema;
+  },
+  /**
+   * ReadProcessBuild returns a process's last build and the end of its
+   * output, read from its server's journal when asked.
+   *
+   * @generated from rpc innkeeper.hosting.v1.ProcessService.ReadProcessBuild
+   */
+  readProcessBuild: {
+    methodKind: "unary";
+    input: typeof ReadProcessBuildRequestSchema;
+    output: typeof ReadProcessBuildResponseSchema;
+  },
+  /**
+   * StopProcessBuild ends a build that goes on; the process is not
+   * restarted. Without one, it is refused.
+   *
+   * @generated from rpc innkeeper.hosting.v1.ProcessService.StopProcessBuild
+   */
+  stopProcessBuild: {
+    methodKind: "unary";
+    input: typeof StopProcessBuildRequestSchema;
+    output: typeof StopProcessBuildResponseSchema;
   },
   /**
    * PreviewSchedule checks a schedule, in cron's five fields, and returns

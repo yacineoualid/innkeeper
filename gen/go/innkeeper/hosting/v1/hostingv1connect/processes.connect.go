@@ -60,6 +60,15 @@ const (
 	// ProcessServiceListProcessRunsProcedure is the procedure name of the ProcessService's
 	// ListProcessRuns RPC.
 	ProcessServiceListProcessRunsProcedure = "/innkeeper.hosting.v1.ProcessService/ListProcessRuns"
+	// ProcessServiceBuildProcessProcedure is the procedure name of the ProcessService's BuildProcess
+	// RPC.
+	ProcessServiceBuildProcessProcedure = "/innkeeper.hosting.v1.ProcessService/BuildProcess"
+	// ProcessServiceReadProcessBuildProcedure is the procedure name of the ProcessService's
+	// ReadProcessBuild RPC.
+	ProcessServiceReadProcessBuildProcedure = "/innkeeper.hosting.v1.ProcessService/ReadProcessBuild"
+	// ProcessServiceStopProcessBuildProcedure is the procedure name of the ProcessService's
+	// StopProcessBuild RPC.
+	ProcessServiceStopProcessBuildProcedure = "/innkeeper.hosting.v1.ProcessService/StopProcessBuild"
 	// ProcessServicePreviewScheduleProcedure is the procedure name of the ProcessService's
 	// PreviewSchedule RPC.
 	ProcessServicePreviewScheduleProcedure = "/innkeeper.hosting.v1.ProcessService/PreviewSchedule"
@@ -153,6 +162,28 @@ var (
 			IdempotencyLevel: connect.IdempotencyNoSideEffects,
 		}
 	})
+	processServiceBuildProcessSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_processes_proto.Services().ByName("ProcessService").Methods().ByName("BuildProcess"),
+			Procedure:  ProcessServiceBuildProcessProcedure,
+		}
+	})
+	processServiceReadProcessBuildSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_hosting_v1_processes_proto.Services().ByName("ProcessService").Methods().ByName("ReadProcessBuild"),
+			Procedure:        ProcessServiceReadProcessBuildProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	processServiceStopProcessBuildSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_processes_proto.Services().ByName("ProcessService").Methods().ByName("StopProcessBuild"),
+			Procedure:  ProcessServiceStopProcessBuildProcedure,
+		}
+	})
 	processServicePreviewScheduleSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType:       connect.StreamTypeUnary,
@@ -200,6 +231,19 @@ type ProcessServiceClient interface {
 	// ListProcessRuns returns a scheduled job's last runs, read from its
 	// server's journal when asked.
 	ListProcessRuns(context.Context, *v1.ListProcessRunsRequest) (*v1.ListProcessRunsResponse, error)
+	// BuildProcess runs a process's build command once, through its server, as
+	// the project's user in its cage. A build that succeeds restarts the
+	// process; a stopped one stays stopped, and a scheduled job's next run
+	// uses it. A build that goes on already is refused; a process without a
+	// build command, or a server that is not connected, answers
+	// FailedPrecondition.
+	BuildProcess(context.Context, *v1.BuildProcessRequest) (*v1.BuildProcessResponse, error)
+	// ReadProcessBuild returns a process's last build and the end of its
+	// output, read from its server's journal when asked.
+	ReadProcessBuild(context.Context, *v1.ReadProcessBuildRequest) (*v1.ReadProcessBuildResponse, error)
+	// StopProcessBuild ends a build that goes on; the process is not
+	// restarted. Without one, it is refused.
+	StopProcessBuild(context.Context, *v1.StopProcessBuildRequest) (*v1.StopProcessBuildResponse, error)
 	// PreviewSchedule checks a schedule, in cron's five fields, and returns
 	// its next runs and the timer lines it becomes.
 	PreviewSchedule(context.Context, *v1.PreviewScheduleRequest) (*v1.PreviewScheduleResponse, error)
@@ -248,6 +292,19 @@ type ProcessServiceHandler interface {
 	// ListProcessRuns returns a scheduled job's last runs, read from its
 	// server's journal when asked.
 	ListProcessRuns(context.Context, *v1.ListProcessRunsRequest) (*v1.ListProcessRunsResponse, error)
+	// BuildProcess runs a process's build command once, through its server, as
+	// the project's user in its cage. A build that succeeds restarts the
+	// process; a stopped one stays stopped, and a scheduled job's next run
+	// uses it. A build that goes on already is refused; a process without a
+	// build command, or a server that is not connected, answers
+	// FailedPrecondition.
+	BuildProcess(context.Context, *v1.BuildProcessRequest) (*v1.BuildProcessResponse, error)
+	// ReadProcessBuild returns a process's last build and the end of its
+	// output, read from its server's journal when asked.
+	ReadProcessBuild(context.Context, *v1.ReadProcessBuildRequest) (*v1.ReadProcessBuildResponse, error)
+	// StopProcessBuild ends a build that goes on; the process is not
+	// restarted. Without one, it is refused.
+	StopProcessBuild(context.Context, *v1.StopProcessBuildRequest) (*v1.StopProcessBuildResponse, error)
 	// PreviewSchedule checks a schedule, in cron's five fields, and returns
 	// its next runs and the timer lines it becomes.
 	PreviewSchedule(context.Context, *v1.PreviewScheduleRequest) (*v1.PreviewScheduleResponse, error)
@@ -270,6 +327,9 @@ func RegisterProcessServiceHandler(server *connect.Server, svc ProcessServiceHan
 		connect.Method{Spec: processServiceReadProcessLogSpec(), Handler: adapter.readProcessLog},
 		connect.Method{Spec: processServiceRunProcessSpec(), Handler: adapter.runProcess},
 		connect.Method{Spec: processServiceListProcessRunsSpec(), Handler: adapter.listProcessRuns},
+		connect.Method{Spec: processServiceBuildProcessSpec(), Handler: adapter.buildProcess},
+		connect.Method{Spec: processServiceReadProcessBuildSpec(), Handler: adapter.readProcessBuild},
+		connect.Method{Spec: processServiceStopProcessBuildSpec(), Handler: adapter.stopProcessBuild},
 		connect.Method{Spec: processServicePreviewScheduleSpec(), Handler: adapter.previewSchedule},
 	)
 }
@@ -323,6 +383,18 @@ func (UnimplementedProcessServiceHandler) RunProcess(context.Context, *v1.RunPro
 
 func (UnimplementedProcessServiceHandler) ListProcessRuns(context.Context, *v1.ListProcessRunsRequest) (*v1.ListProcessRunsResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.ProcessService.ListProcessRuns is not implemented")
+}
+
+func (UnimplementedProcessServiceHandler) BuildProcess(context.Context, *v1.BuildProcessRequest) (*v1.BuildProcessResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.ProcessService.BuildProcess is not implemented")
+}
+
+func (UnimplementedProcessServiceHandler) ReadProcessBuild(context.Context, *v1.ReadProcessBuildRequest) (*v1.ReadProcessBuildResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.ProcessService.ReadProcessBuild is not implemented")
+}
+
+func (UnimplementedProcessServiceHandler) StopProcessBuild(context.Context, *v1.StopProcessBuildRequest) (*v1.StopProcessBuildResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.ProcessService.StopProcessBuild is not implemented")
 }
 
 func (UnimplementedProcessServiceHandler) PreviewSchedule(context.Context, *v1.PreviewScheduleRequest) (*v1.PreviewScheduleResponse, error) {
@@ -424,6 +496,30 @@ func (c *processServiceClient) RunProcess(ctx context.Context, req *v1.RunProces
 func (c *processServiceClient) ListProcessRuns(ctx context.Context, req *v1.ListProcessRunsRequest) (*v1.ListProcessRunsResponse, error) {
 	var res v1.ListProcessRunsResponse
 	if err := c.client.CallUnary(ctx, processServiceListProcessRunsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *processServiceClient) BuildProcess(ctx context.Context, req *v1.BuildProcessRequest) (*v1.BuildProcessResponse, error) {
+	var res v1.BuildProcessResponse
+	if err := c.client.CallUnary(ctx, processServiceBuildProcessSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *processServiceClient) ReadProcessBuild(ctx context.Context, req *v1.ReadProcessBuildRequest) (*v1.ReadProcessBuildResponse, error) {
+	var res v1.ReadProcessBuildResponse
+	if err := c.client.CallUnary(ctx, processServiceReadProcessBuildSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *processServiceClient) StopProcessBuild(ctx context.Context, req *v1.StopProcessBuildRequest) (*v1.StopProcessBuildResponse, error) {
+	var res v1.StopProcessBuildResponse
+	if err := c.client.CallUnary(ctx, processServiceStopProcessBuildSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -577,6 +673,42 @@ func (h processServiceHandler) listProcessRuns(ctx context.Context, _ connect.Sp
 		return err
 	}
 	res, err := h.svc.ListProcessRuns(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h processServiceHandler) buildProcess(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.BuildProcessRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.BuildProcess(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h processServiceHandler) readProcessBuild(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ReadProcessBuildRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ReadProcessBuild(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h processServiceHandler) stopProcessBuild(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.StopProcessBuildRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.StopProcessBuild(ctx, &req)
 	if err != nil {
 		return err
 	}

@@ -36,6 +36,9 @@ func TestProcessServiceRules(t *testing.T) {
 		"StartProcess":              {Permission: auth.PermHostingManage},
 		"StopProcess":               {Permission: auth.PermHostingManage},
 		"RestartProcess":            {Permission: auth.PermHostingManage},
+		"BuildProcess":              {Permission: auth.PermHostingManage},
+		"StopProcessBuild":          {Permission: auth.PermHostingManage},
+		"ReadProcessBuild":          {Permission: auth.PermHostingRead},
 		"ReadProcessLog":            {Permission: auth.PermHostingRead},
 		"RunProcess":                {Permission: auth.PermHostingManage},
 		"ListProcessRuns":           {Permission: auth.PermHostingRead},
@@ -499,6 +502,30 @@ func TestProcessControls(t *testing.T) {
 			_, err := procs.ReadProcessLog(h.owner, &hostingv1.ReadProcessLogRequest{Id: api.GetId(), RunId: "../x"})
 			return err
 		}, connect.CodeInvalidArgument},
+		"build, no command": {func() error {
+			_, err := procs.BuildProcess(h.owner, &hostingv1.BuildProcessRequest{Id: api.GetId()})
+			return err
+		}, connect.CodeFailedPrecondition},
+		"build, no such process": {func() error {
+			_, err := procs.BuildProcess(h.owner, &hostingv1.BuildProcessRequest{Id: uuid.NewString()})
+			return err
+		}, connect.CodeNotFound},
+		"last build, offline": {func() error {
+			_, err := procs.ReadProcessBuild(h.owner, &hostingv1.ReadProcessBuildRequest{Id: api.GetId()})
+			return err
+		}, connect.CodeFailedPrecondition},
+		"last build, too many lines": {func() error {
+			_, err := procs.ReadProcessBuild(h.owner, &hostingv1.ReadProcessBuildRequest{Id: api.GetId(), Lines: 1001})
+			return err
+		}, connect.CodeInvalidArgument},
+		"stop a build, offline": {func() error {
+			_, err := procs.StopProcessBuild(h.owner, &hostingv1.StopProcessBuildRequest{Id: api.GetId()})
+			return err
+		}, connect.CodeFailedPrecondition},
+		"stop a build, a bad ID": {func() error {
+			_, err := procs.StopProcessBuild(h.owner, &hostingv1.StopProcessBuildRequest{Id: "api"})
+			return err
+		}, connect.CodeInvalidArgument},
 		"runs of a web app": {func() error {
 			_, err := procs.ListProcessRuns(h.owner, &hostingv1.ListProcessRunsRequest{Id: api.GetId()})
 			return err
@@ -579,5 +606,52 @@ func TestProcessRuns(t *testing.T) {
 	if len(got) != 2 || got[0].GetEndedAt() != nil || got[0].ExitStatus != nil || got[1].GetId() != "b" || got[1].GetExitStatus() != 7 ||
 		got[1].GetEndedAt().GetSeconds() != 2 || got[1].GetState() != hostingv1.ProcessRunState_PROCESS_RUN_STATE_FAILED {
 		t.Errorf("runs %v", got)
+	}
+}
+
+// TestProcessBuilds: a build command reaches the server, and a build goes to
+// it, stopped or not; the test's has no stream.
+func TestProcessBuilds(t *testing.T) {
+	h := newHarness(t)
+	procs := processHandler{h.svc}
+	node := h.addNode("main", time.Second, "web")
+	alice := h.mustCreate("alice", "")
+	h.sync()
+	res, err := procs.CreateProcess(h.owner, &hostingv1.CreateProcessRequest{
+		ProjectId: alice.GetId(), Name: "api", Kind: hostingv1.ProcessKind_PROCESS_KIND_WEB,
+		Settings: &hostingv1.ProcessSettings{Command: "node server.js", Runtime: node22(), BuildCommand: "npm ci && npm run build"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := res.GetProcess().GetId()
+	h.sync()
+	if _, spec := h.processObject(node, id); spec.GetBuildCommand() != "npm ci && npm run build" {
+		t.Errorf("spec %v", spec)
+	}
+	for _, stop := range []bool{false, true} {
+		if stop {
+			if _, err := procs.StopProcess(h.owner, &hostingv1.StopProcessRequest{Id: id}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, err := procs.BuildProcess(h.owner, &hostingv1.BuildProcessRequest{Id: id}); code(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "not connected") {
+			t.Errorf("build, stopped %v, offline: %v", stop, err)
+		}
+	}
+
+	at := timestamppb.New(time.Unix(9, 0))
+	start := timestamppb.New(time.Unix(1, 0))
+	four := int32(4)
+	got := processBuild(&agentv1.ReadProcessBuildResponse{
+		Build: &agentv1.ProcessRun{Id: "b", State: agentv1.ProcessRun_STATE_FAILED, StartedAt: start, ExitStatus: &four},
+		Lines: []*agentv1.ProcessLogLine{{Time: start, Text: "oops"}}, Truncated: true,
+	}, at)
+	if b := got.GetBuild(); b.GetState() != hostingv1.ProcessRunState_PROCESS_RUN_STATE_FAILED || b.GetExitStatus() != 4 ||
+		len(got.GetLines()) != 1 || got.GetLines()[0].GetText() != "oops" || !got.GetTruncated() || got.GetReadAt() != at {
+		t.Errorf("build %v", got)
+	}
+	if none := processBuild(&agentv1.ReadProcessBuildResponse{}, at); none.GetBuild() != nil {
+		t.Errorf("no build: %v", none)
 	}
 }
