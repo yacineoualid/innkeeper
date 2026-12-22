@@ -150,7 +150,7 @@ cmd_ssh() {
 		[[ -n $pid ]] && break
 		sleep 0.5
 	done
-	if [[ -n $pid ]]; then cg=$(cut -d: -f3 "/proc/$pid/cgroup"); fi
+	if [[ -n $pid ]]; then cg=$(sed -n 's/^0:://p' "/proc/$pid/cgroup"); fi
 	if [[ $cg == /user.slice/user-$uid.slice/session-*.scope* ]]; then ok "the session is in user-$uid.slice: $cg"; else fail "the session's cgroup: '${cg:-no process}'"; fi
 	expect "user@$uid.service" "$(systemctl is-enabled "user@$uid.service" 2>&1)" masked
 	expect "user@$uid.service running" "$(systemctl is-active "user@$uid.service" 2>&1)" inactive

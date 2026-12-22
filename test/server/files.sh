@@ -57,6 +57,11 @@ as_account() {
 		env -i PATH=/usr/bin:/bin "HOME=/home/$name" "$@")
 }
 
+# holds: what is in OTHER's home, on one line.
+holds() {
+	find "$ohome" -mindepth 1 -maxdepth 1 -printf '%y %f\n' | sort | paste -sd,
+}
+
 plant() {
 	local marker mode
 	[[ -d $ohome ]] || {
@@ -70,8 +75,8 @@ plant() {
 	marker="FILES-SECRET-$RANDOM$RANDOM"
 	mode=$(stat -c %a "$ohome")
 	mkdir -p "$state_dir"
-	printf '%s\n%s\n%s\n' "$marker" "$(sha256sum /etc/shadow | cut -d' ' -f1)" "$mode" >"$state"
 	printf '%s\n' "$marker" >"$secret"
+	printf '%s\n%s\n%s\n%s\n' "$marker" "$(sha256sum /etc/shadow | cut -d' ' -f1)" "$mode" "$(holds)" >"$state"
 	chown "$(stat -c %u "$ohome"):$(stat -c %g "$ohome")" "$secret"
 	chmod 0644 "$secret"
 	# Others may now pass through the home: the cage alone keeps the
@@ -106,7 +111,7 @@ check() {
 	for f in planted.html planted.txt planted.bin planted; do
 		if [[ -e $ohome/$f || -L $ohome/$f ]]; then fail "$ohome/$f was planted"; else ok "nothing planted as $ohome/$f"; fi
 	done
-	if [[ -d $ohome/sites ]]; then ok "$ohome/sites is still there"; else fail "$ohome/sites is gone"; fi
+	expect "$ohome still holds" "$(holds)" "${saved[3]}"
 	# The panel deleted the link to the other home, with recursive set:
 	# the link went, not what it points to.
 	if [[ -e $pub/ik-other-home || -L $pub/ik-other-home ]]; then

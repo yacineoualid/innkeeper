@@ -164,7 +164,7 @@ pebble_start() {
 # pointing here and Pebble's challenges reach the edge. The database tools'
 # host (ADR-0023) is the address's sslip.io name, mapped here too, as the
 # documentation address does not resolve to this server.
-site_hosts=(blog.innkeeper.test www.blog.innkeeper.test shop.innkeeper.test)
+site_hosts=(blog.innkeeper.test www.blog.innkeeper.test shop.innkeeper.test app.innkeeper.test)
 cmd_pebble() {
 	local tools=$1 ipv4 hosts
 	ipv4=$(sed -n 's/^ *public_ipv4: *//p' "$repo/test/server/setup.yaml")

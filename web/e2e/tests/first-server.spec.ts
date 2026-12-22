@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { randomBytes } from "node:crypto";
 import { type CDPSession, expect, type Locator, type Page, request, test } from "@playwright/test";
 import { addVirtualAuthenticator } from "../lib/passkey.ts";
 import { settings } from "../lib/settings.ts";
@@ -57,6 +58,18 @@ let dbPassword = "";
 const pgDb = { part: "shop", name: `${account}_shop`, user: `${account}_shop_app` };
 let pgPassword = "";
 
+// The project's processes (ADR-0025): a Node.js app, built in the panel and
+// served on a domain of its own and at a path of the static site; a Python
+// app that listens on every address; a PHP worker; and two scheduled jobs.
+// process.sh writes their programs. server.sh pebble points the domain at
+// the server.
+const app = { name: "api", site: "app", domain: "app.innkeeper.test", prefix: "/api" };
+const pythonApp = "open";
+const processFolder = "apps/check";
+const processSecret = randomBytes(16).toString("hex");
+let appPort = "";
+let pythonPort = "";
+
 let page: Page;
 let authenticator: CDPSession;
 let uid = "";
@@ -93,6 +106,88 @@ function databaseItem(name: string): Locator {
     .getByRole("list", { name: "Databases" })
     .getByRole("listitem")
     .filter({ has: page.getByRole("heading", { name, exact: true }) });
+}
+
+/** The project page's card with the file manager or its editor. */
+function filesCard(): Locator {
+  return page
+    .locator("section")
+    .filter({ has: page.getByRole("heading", { name: "Files", exact: true, level: 2 }) });
+}
+
+/** Chooses an option of a segmented control by its label: the radio itself is hidden under it. */
+async function choose(scope: Locator, name: string) {
+  const radio = page.getByRole("radio", { name, exact: true });
+  await scope.locator("label").filter({ has: radio }).click();
+  await expect(scope.getByRole("radio", { name, exact: true })).toBeChecked();
+}
+
+/** A process's entry in the project's list of processes. */
+function processItem(name: string): Locator {
+  return page
+    .getByRole("list", { name: "Processes" })
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("heading", { name, exact: true }) });
+}
+
+/** Opens a project's page in the panel. */
+async function openProject(name = account) {
+  await page.goto("/panel");
+  await page
+    .getByRole("list", { name: "Projects" })
+    .getByRole("link", { name, exact: true })
+    .click();
+}
+
+/** Creates a process on the open project's page; fields are the dialog's, by label. */
+async function createProcess(
+  kind: "Web app" | "Worker" | "Scheduled job",
+  runtime: string,
+  fields: Record<string, string>,
+) {
+  await page.getByRole("button", { name: "New process" }).click();
+  const dialog = page.getByRole("dialog", { name: "New process" });
+  await choose(dialog, kind);
+  await dialog.getByLabel("Runtime").selectOption({ label: runtime });
+  await dialog.getByLabel("Folder").fill(processFolder);
+  for (const [label, value] of Object.entries(fields)) {
+    await dialog.getByLabel(label, { exact: true }).fill(value);
+  }
+  await dialog.getByRole("button", { name: "Create process" }).click();
+  await expect(dialog).toHaveCount(0);
+}
+
+/**
+ * Makes a hosting account in the console if it is not there yet, and returns
+ * its UID: the second project, where the PHP sites' tests, which make it,
+ * did not run.
+ */
+async function ensureAccount(name: string): Promise<string> {
+  await page.goto("/console/accounts");
+  await expect(accountItem()).toBeVisible();
+  const item = accountItem(name);
+  if ((await item.count()) === 0) {
+    const form = page.locator("form").filter({
+      has: page.getByRole("button", { name: "Create account" }),
+    });
+    await form.getByLabel("Name", { exact: true }).fill(name);
+    await fillLimits(form, before);
+    await form.getByRole("button", { name: "Create account" }).click();
+  }
+  await expect(item.getByText(settings.accountState, { exact: true })).toBeVisible({
+    timeout: 90_000,
+  });
+  const text = (await item.getByText(/^UID \d+/).textContent()) ?? "";
+  const found = /^UID (\d+)/.exec(text)?.[1] ?? "";
+  expect(found, `the list shows the UID of ${name}`).not.toBe("");
+  return found;
+}
+
+/** A web app's port, from its entry. */
+async function portOf(name: string): Promise<string> {
+  const port = /Port(2\d{4})/.exec((await processItem(name).textContent()) ?? "")?.[1] ?? "";
+  expect(port, `the panel shows ${name}'s port`).not.toBe("");
+  return port;
 }
 
 async function fillLimits(scope: Locator, limits: typeof before) {
@@ -239,7 +334,7 @@ test("serves a PHP site through Apache and the account's PHP-FPM", async () => {
   await form.getByLabel("Site name").fill(phpSite.name);
   await form.getByLabel("Domain", { exact: true }).fill(phpSite.domain);
   await form.getByLabel("Also www., redirecting to the domain").uncheck();
-  await form.getByRole("radio", { name: "PHP", exact: true }).check();
+  await choose(form, "PHP");
   await expect(form.getByLabel("PHP version")).toHaveValue(/^\d+\.\d+$/);
   await form.getByRole("button", { name: "Create site" }).click();
 
@@ -267,7 +362,7 @@ test("shows the PHP site's requests in the panel", async () => {
   const item = siteItem(phpSite.name);
   await item.getByRole("button", { name: `Logs of ${phpSite.name}` }).click();
   const logs = item.getByRole("region", { name: `Logs of ${phpSite.name}` });
-  await logs.getByRole("radio", { name: "Requests", exact: true }).check();
+  await choose(logs, "Requests");
   await expect(logs.getByRole("region", { name: `Access log of ${phpSite.name}` })).toContainText(
     '"GET /check.php HTTP/',
   );
@@ -300,7 +395,7 @@ test("keeps one project's .htaccess files away from another project's PHP", asyn
     .click();
   const site = page.getByRole("form", { name: "New site" });
   await site.getByLabel("Site name").fill(victim.site);
-  await site.getByRole("radio", { name: "PHP", exact: true }).check();
+  await choose(site, "PHP");
   await site.getByLabel("PHP version").selectOption(phpVersion);
   await site.getByRole("button", { name: "Create site" }).click();
   await expect(siteItem(victim.site).getByText("Ready", { exact: true })).toBeVisible({
@@ -417,13 +512,13 @@ test("creates a PostgreSQL database in the panel, which the PHP site uses", asyn
     .getByRole("link", { name: account, exact: true })
     .click();
   const form = page.getByRole("form", { name: "New database" });
-  await form.getByRole("radio", { name: "PostgreSQL", exact: true }).check();
+  await choose(form, "PostgreSQL");
   await form.getByLabel("Database name").fill(pgDb.part);
   await expect(form.getByLabel("User name")).toHaveValue(`${pgDb.part}_app`);
   await form.getByRole("button", { name: "Create database" }).click();
   pgPassword = await page.getByLabel("Password", { exact: true }).inputValue();
   expect(pgPassword).toMatch(/^[A-Za-z0-9]{24}$/);
-  await expect(page.getByLabel("Connection URL")).toHaveValue(
+  await expect(page.getByRole("textbox", { name: "Connection URL" })).toHaveValue(
     `postgresql://${pgDb.user}:${pgPassword}@127.0.0.1:5433/${pgDb.name}`,
   );
   await page.getByRole("button", { name: "Done" }).click();
@@ -465,7 +560,7 @@ test("keeps one project's PostgreSQL databases away from another's", async () =>
     .getByRole("link", { name: trap.account, exact: true })
     .click();
   const db = page.getByRole("form", { name: "New database" });
-  await db.getByRole("radio", { name: "PostgreSQL", exact: true }).check();
+  await choose(db, "PostgreSQL");
   await db.getByLabel("Database name").fill("db");
   await db.getByRole("button", { name: "Create database" }).click();
   await page.getByRole("button", { name: "Done" }).click();
@@ -524,9 +619,9 @@ test("opens phpMyAdmin and Adminer from the panel, signed in once", async () => 
 
 test("signs in over SSH and SFTP with a key added in the panel, in the cage", async () => {
   test.skip(!canCheckSystem, "IK_SYSTEM_CHECK is not set");
-  // The checks compare with the second project, made with the PHP sites.
-  test.skip(phpSite.state !== "Ready", "no edge runs");
   test.setTimeout(5 * 60_000);
+  // The checks compare with the second project.
+  await ensureAccount(victim.account);
   // The server makes the key pair: its private half never leaves it.
   const publicKey = systemCheck("ssh-key", account, uid).trim();
   expect(publicKey).toMatch(/^ssh-ed25519 \S+/);
@@ -548,7 +643,7 @@ test("signs in over SSH and SFTP with a key added in the panel, in the cage", as
       timeout: 2_000,
     });
   }).toPass({ timeout: 60_000 });
-  await expect(page.getByLabel("SSH command")).toHaveValue(
+  await expect(page.getByRole("textbox", { name: "SSH command" })).toHaveValue(
     new RegExp(`^ssh (-p \\d+ )?${account}@\\S+$`),
   );
   await expect(page.getByRole("list", { name: "Server's host keys" })).toContainText("SHA256:");
@@ -584,7 +679,7 @@ test("edits a site's file in the panel, as the project's user", async () => {
   test.setTimeout(3 * 60_000);
   // Still on the project's page. The file manager starts sftp-server as the
   // account, in its cage (ADR-0024, decision 6).
-  const files = page.getByRole("region", { name: "Files" });
+  const files = filesCard();
   await files.getByRole("button", { name: "Browse files" }).click();
   await expect(files.getByRole("table", { name: "Files in the home" })).toBeVisible({
     timeout: 60_000,
@@ -622,7 +717,7 @@ test("edits a site's file in the panel, as the project's user", async () => {
 test("uploads and downloads a site's file in the panel", async () => {
   test.setTimeout(3 * 60_000);
   // Still in the site's folder in the file manager.
-  const files = page.getByRole("region", { name: "Files" });
+  const files = filesCard();
   await expect(
     files.getByRole("table", { name: `Files in sites/${site.name}/public` }),
   ).toBeVisible();
@@ -707,6 +802,7 @@ test("keeps the file API inside the project", async () => {
   expect((await page.request.get(url)).status(), "a second use").toBe(404);
 
   if (!canCheckSystem) return;
+  await ensureAccount(victim.account);
   // The account's links out of its home, with the cage the only barrier:
   // files.sh shows that outside the cage the account reads the secret.
   const planted = systemCheck("files-plant", account, uid, site.name, victim.account);
@@ -772,6 +868,195 @@ test("keeps the file API inside the project", async () => {
   systemCheck("files-check", account, uid, site.name, victim.account);
 });
 
+test("builds a Node.js app in the panel and serves it on a domain and a path", async () => {
+  test.skip(
+    !canCheckSystem || siteState !== "Ready",
+    "IK_SYSTEM_CHECK is not set, or no edge runs",
+  );
+  // The server downloads Node.js on first use.
+  test.setTimeout(10 * 60_000);
+  systemCheck("process-files", account, uid);
+  await openProject();
+  const environment = page.getByRole("form", {
+    name: "New variable: Environment of all processes",
+  });
+  await environment.getByLabel("Name").fill("CHECK_SECRET");
+  await environment.getByLabel("Value").fill(processSecret);
+  await environment.getByRole("checkbox", { name: "Secret" }).check();
+  await environment.getByRole("button", { name: "Set variable" }).click();
+  await expect(
+    page
+      .getByRole("list", { name: "Variables: Environment of all processes" })
+      .getByText(/^secret, set/),
+  ).toBeVisible();
+  await expect(page.getByText(processSecret)).toHaveCount(0);
+
+  await createProcess("Web app", "Node.js 22", {
+    Name: app.name,
+    Command: "node server.js",
+    "Health-check path": "/healthz",
+    "Build command": "node build.js",
+  });
+  const item = processItem(app.name);
+  await expect(item.getByText("Running", { exact: true })).toBeVisible({ timeout: 5 * 60_000 });
+  appPort = await portOf(app.name);
+
+  await item.getByRole("button", { name: `Build and restart ${app.name}` }).click();
+  const build = item.getByRole("region", { name: `Last build of ${app.name}`, exact: true });
+  await expect(build.getByText("Succeeded", { exact: true })).toBeVisible({ timeout: 90_000 });
+  await expect(
+    build.getByRole("region", { name: `Output of the build of ${app.name}` }),
+  ).toContainText(`building as ${uid}, PORT undefined`);
+
+  // An App site for its own domain, and a path of the static site.
+  const form = page.getByRole("form", { name: "New site" });
+  await form.getByLabel("Site name").fill(app.site);
+  await form.getByLabel("Domain", { exact: true }).fill(app.domain);
+  await form.getByLabel("Also www., redirecting to the domain").uncheck();
+  await choose(form, "An app");
+  await form
+    .getByLabel("Web app", { exact: true })
+    .selectOption({ label: `${app.name} (port ${appPort})` });
+  await form.getByRole("button", { name: "Create site" }).click();
+  await expect(siteItem(app.site).getByText("Ready", { exact: true })).toBeVisible({
+    timeout: 90_000,
+  });
+  const blog = siteItem();
+  await blog.getByLabel(`Send a path of ${site.name} to an app`).fill(app.prefix);
+  await blog
+    .getByLabel(`App for the path of ${site.name}`)
+    .selectOption({ label: `${app.name} (port ${appPort})` });
+  await blog.getByRole("button", { name: "Add path route" }).click();
+  await expect(blog.getByRole("list", { name: `Path routes of ${site.name}` })).toContainText(
+    app.prefix,
+  );
+  await expect(blog.getByText("Ready", { exact: true })).toBeVisible({ timeout: 90_000 });
+
+  // The app passes its health check only for a domain that it serves.
+  await expect(item.getByText("Running", { exact: true })).toBeVisible({ timeout: 3 * 60_000 });
+  systemCheck(
+    "process",
+    account,
+    uid,
+    app.name,
+    appPort,
+    app.domain,
+    `https://${site.domain}${app.prefix}`,
+    processSecret,
+  );
+  await item.getByRole("button", { name: `Logs of ${app.name}` }).click();
+  await expect(item.getByRole("region", { name: `Output of ${app.name}` })).toContainText(
+    `listening on 127.0.0.1:${appPort}`,
+  );
+});
+
+test("shows an app that fails its health check, and restarts it", async () => {
+  test.skip(appPort === "", "no app was made");
+  test.setTimeout(8 * 60_000);
+  const item = processItem(app.name);
+  systemCheck("process-health", account, uid, "bad");
+  // Three checks in a row, 30 seconds apart. Until then, it may show that it
+  // restarted, after the crash above.
+  await expect(item.getByText(/answered 500/).first()).toBeVisible({ timeout: 4 * 60_000 });
+  await expect(item.getByText("Degraded", { exact: true })).toBeVisible();
+  systemCheck("process-health", account, uid, "ok");
+  await expect(item.getByText("Running", { exact: true })).toBeVisible({ timeout: 2 * 60_000 });
+});
+
+test("runs a Python app and a PHP worker", async () => {
+  test.skip(appPort === "", "no app was made");
+  test.setTimeout(8 * 60_000);
+  await createProcess("Web app", "Python 3.12", { Name: pythonApp, Command: "python app.py" });
+  const python = processItem(pythonApp);
+  await expect(python.getByText("Running", { exact: true })).toBeVisible({ timeout: 5 * 60_000 });
+  pythonPort = await portOf(pythonApp);
+  expect(pythonPort).not.toBe(appPort);
+
+  if (phpVersion === "") return;
+  await createProcess("Worker", `PHP ${phpVersion}`, { Name: "queue", Command: "php worker.php" });
+  const worker = processItem("queue");
+  await expect(worker.getByText("Running", { exact: true })).toBeVisible({ timeout: 5 * 60_000 });
+  await worker.getByRole("button", { name: "Logs of queue" }).click();
+  await expect(async () => {
+    await worker.getByRole("button", { name: "Fetch again" }).click();
+    await expect(worker.getByRole("region", { name: "Output of queue" })).toContainText(
+      `php ${phpVersion} works as ${account}`,
+      { timeout: 2_000 },
+    );
+  }).toPass({ timeout: 60_000 });
+});
+
+test("runs scheduled jobs, by hand and on their schedule, within their time limit", async () => {
+  test.skip(appPort === "", "no app was made");
+  test.setTimeout(8 * 60_000);
+  // Never on its schedule meanwhile, and longer than its limit.
+  await createProcess("Scheduled job", "No runtime", {
+    Name: "slow",
+    Command: "echo started; sleep 600",
+    Schedule: "0 0 29 2 *",
+    "Time limit, in minutes": "1",
+  });
+  const slow = processItem("slow");
+  await expect(slow.getByText("Scheduled", { exact: true })).toBeVisible({ timeout: 90_000 });
+  await slow.getByRole("button", { name: "Run slow now" }).click();
+  const slowRuns = slow.getByRole("list", { name: "Last runs of slow" });
+  await expect(slowRuns.getByText("Running", { exact: true })).toBeVisible();
+
+  await createProcess("Scheduled job", "No runtime", {
+    Name: "minutely",
+    Command: 'echo "job of $(id -un), secret ' + "$" + '{#CHECK_SECRET}"; sleep 1',
+    Schedule: "* * * * *",
+  });
+  const job = processItem("minutely");
+  await expect(job.getByText("Scheduled", { exact: true })).toBeVisible({ timeout: 90_000 });
+  await job.getByRole("button", { name: "Run minutely now" }).click();
+  const runs = job.getByRole("list", { name: "Last runs of minutely" });
+  await expect(runs.getByText("Succeeded", { exact: true }).first()).toBeVisible({
+    timeout: 30_000,
+  });
+  await runs
+    .getByRole("button", { name: /^Output of the run/ })
+    .first()
+    .click();
+  await expect(runs.getByRole("region", { name: /^Output of the run/ }).first()).toContainText(
+    `job of ${account}, secret 32`,
+  );
+  // Then the schedule's own.
+  await expect(async () => {
+    await job.getByRole("button", { name: "Fetch again" }).first().click();
+    await expect(runs.getByText("Succeeded", { exact: true })).not.toHaveCount(1, {
+      timeout: 2_000,
+    });
+  }).toPass({ timeout: 90_000 });
+
+  await expect(slowRuns.getByText("Timed out", { exact: true })).toBeVisible({
+    timeout: 2 * 60_000,
+  });
+});
+
+test("keeps an app's port and secrets from other projects", async () => {
+  test.skip(pythonPort === "", "no apps were made");
+  test.setTimeout(6 * 60_000);
+  // The second project, made with the PHP sites, attacks the first's apps.
+  const otherUid = await ensureAccount(victim.account);
+  systemCheck(
+    "process-attacks",
+    account,
+    uid,
+    app.name,
+    appPort,
+    app.domain,
+    pythonPort,
+    processSecret,
+    victim.account,
+    otherUid,
+  );
+  await openProject();
+  await expect(processItem(app.name).getByText("Running", { exact: true })).toBeVisible({
+    timeout: 2 * 60_000,
+  });
+});
+
 test("runs the account's commands in its cage", async () => {
   test.skip(!canCheckSystem, "IK_SYSTEM_CHECK is not set");
   systemCheck("cage", account, uid);
@@ -801,6 +1086,7 @@ test("applies new limits to an account with a running process", async () => {
 });
 
 test("removes the account while its process runs", async () => {
+  await page.goto("/console/accounts");
   const item = accountItem();
   await item.getByRole("button", { name: `Remove ${account}` }).click();
   await item.getByRole("button", { name: `Remove ${account}` }).click();
@@ -819,6 +1105,10 @@ test("removes the account while its process runs", async () => {
     await expect(() => systemCheck("unserved", account, uid, site.domain)).toPass({
       timeout: 90_000,
     });
+    // So did its processes, though they ran.
+    if (appPort !== "") {
+      await expect(() => systemCheck("process-gone", account, uid)).toPass({ timeout: 90_000 });
+    }
     // So did its databases and users, in both engines.
     if (dbPassword !== "" || pgPassword !== "") {
       await expect(() => systemCheck("databases-gone", account, uid)).toPass({ timeout: 90_000 });

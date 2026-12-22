@@ -25,6 +25,8 @@ export default defineConfig({
     baseURL: settings.baseURL,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
+    // A click on what never comes fails by itself, not with its whole test.
+    actionTimeout: 30_000,
     launchOptions: { executablePath: settings.chromium },
   },
 });

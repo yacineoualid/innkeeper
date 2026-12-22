@@ -13,6 +13,7 @@
 #   account.sh files-plant|files-check NAME UID ...  attacks on the file manager: see files.sh
 #   account.sh mariadb|mariadb-attacks|postgres|postgres-attacks|tools|databases-gone NAME ...  the account's databases: see database.sh
 #   account.sh ssh-key|ssh NAME UID ...                 the account's SSH and SFTP: see ssh.sh
+#   account.sh process|process-files|process-health|process-attacks|process-gone NAME UID ...  its web apps, workers and jobs: see process.sh
 #
 # CPU is in percent. Each check prints "ok" or "FAIL" with what it found;
 # the script exits 1 when any fails.
@@ -31,7 +32,7 @@ expect() {
 	if [[ $2 == "$3" ]]; then ok "$1: $2"; else fail "$1: got '$2', want '$3'"; fi
 }
 usage() {
-	sed -n '7,14p' "$0" >&2
+	sed -n '7,17p' "$0" >&2
 	exit 2
 }
 
@@ -139,7 +140,7 @@ check_process() {
 		return
 	fi
 	ok "process $pid still runs"
-	expect "process $pid cgroup" "$(cut -d: -f3 "/proc/$pid/cgroup")" "/user.slice/$slice/$unit"
+	expect "process $pid cgroup" "$(sed -n 's/^0:://p' "/proc/$pid/cgroup")" "/user.slice/$slice/$unit"
 	expect "process $pid user" "$(stat -c %u "/proc/$pid")" "$uid"
 }
 
@@ -186,6 +187,9 @@ files-plant | files-check)
 	;;
 ssh-key | ssh)
 	exec bash "$(dirname "$0")/ssh.sh" "$@"
+	;;
+process | process-files | process-health | process-attacks | process-gone)
+	exec bash "$(dirname "$0")/process.sh" "$@"
 	;;
 cage)
 	(($# == 3)) || usage
