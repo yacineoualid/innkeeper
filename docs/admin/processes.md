@@ -2,8 +2,6 @@
 
 A project can run its own programs on its server, besides its sites: a Node.js or Python app, a queue worker, or a job on a schedule ([ADR-0025](../adr/0025-process-apps-workers-and-cron-jobs.md)). They are managed in the panel, on the project's page, under **Apps, workers and scheduled jobs**.
 
-> **In this version, scheduled jobs do not run yet**: they show **Degraded** with `ScheduledJobsNotRunYet` until the next version. Web apps and workers run, with their runtimes, and sites send their visitors to web apps.
-
 ## Who can do what
 
 | Role | See processes and their environment | Create, change and remove them, and set variables |
@@ -33,24 +31,26 @@ A project can have **20** processes. A process's name is 2 to 32 lowercase lette
 
 ## Running
 
-Each web app and worker runs as a service of the server's, started again when the server starts. Its state in the panel:
+Each web app and worker runs as a service of the server's, started again when the server starts. A scheduled job runs on its schedule (see [Schedules](#schedules)). The state in the panel:
 
 | State | What it means |
 |---|---|
 | **Running** | It runs; a web app also passes its health check. |
+| **Scheduled** | A scheduled job's schedule is set. Whether its last runs succeeded is under **Runs**. |
 | **Degraded**, `Restarting` | It ended, and starts again after 5 seconds. The panel shows its last lines of output. |
 | **Failed**, `Stopped` | It ended 5 times within 5 minutes, so it is not started again at once. The server tries again 5 minutes later, in case the cause has passed, such as a database that was down; saving a change starts it at once. |
 | **Degraded**, `HealthCheckFailing` | Its health check failed 3 times in a row, so the server restarted it. |
 | **Degraded**, `PortTaken` | Another project's program was listening on the web app's port; the server ended it (see below). |
 | **Failed**, `AccountNotReady` | The project's user is not on the server yet; it starts once it is. |
 | **Failed**, `RuntimeNotInstalled` | Its runtime could not be installed; the reason is shown, and the server tries again after 10 minutes. |
-| **Stopped** | You stopped it: it does not run, nor start with the server, until you start it again. |
+| **Failed**, `TimerFailed` | A scheduled job's schedule could not be set; the reason is shown. |
+| **Stopped** | You stopped it: it does not run, on its schedule or with the server, until you start it again. |
 
 - A web app's **health check** runs every 30 seconds from the server itself: its health-check path must answer with a status below 400 (redirects count), or, without one, its port must take connections. An app that listens on another port than `$PORT`, or on another address than `127.0.0.1`, fails it.
-- A change to a process's settings, or to an environment it gets, **restarts** it with the change.
+- A change to a process's settings, or to an environment it gets, **restarts** it with the change. A scheduled job's next run has the change; a run that goes on is left to finish.
 - To **stop**, a process gets `SIGTERM`, which reaches its own program, and 30 seconds to finish, then it is killed. A program that ends on `SIGTERM` without handling it stops cleanly too.
-- Its **output**, standard output and errors, goes to the server's journal. **Logs** shows its latest 200 lines, with the times and the server's notes on its starts and stops, read from the server when you open it; **Fetch again** reads them anew. The panel also shows its last lines when it stops. The journal keeps them as long as its size on the server allows.
-- **Stop** stops a process until you **Start** it again; it keeps its settings, its environment and its port, and a site that uses it answers 502 meanwhile. **Restart** restarts it at once, such as after you changed its code; a process that systemd stopped trying to start starts again too. A scheduled job runs on its schedule, so it has no Restart.
+- Its **output**, standard output and errors, goes to the server's journal. **Logs** shows its latest 200 lines, with the times and the server's notes on its starts and stops, read from the server when you open it; **Fetch again** reads them anew. The panel also shows its last lines when it stops. The journal keeps them as long as its size on the server allows; on a server that keeps its journal in memory only, as AlmaLinux does unless told otherwise, a restart of the server clears them. What an earlier process of the same name wrote is not shown.
+- **Stop** stops a process until you **Start** it again; it keeps its settings, its environment and its port, and a site that uses it answers 502 meanwhile. **Restart** restarts it at once, such as after you changed its code; a process that systemd stopped trying to start starts again too. A scheduled job has **Run now** in place of Restart; stopping it ends a run that goes on.
 
 ## Serving a web app
 
@@ -87,8 +87,20 @@ A scheduled job's schedule is cron's five fields: minute, hour, day of the month
 - The panel shows the next runs as you type, in your own time.
 - The schedule is in a **time zone**: UTC unless you choose one, such as `Europe/Paris`.
 - As in cron, when both the day of the month and the day of the week are set, the job runs on **either**: `0 0 13 * 5` runs on the 13th and on Fridays.
-- A run due while the last one still runs is skipped. Runs missed while the server was off are not made up.
-- A run is ended at its **time limit**: an hour unless you choose another, from 1 minute to a day.
+- A run due while the last one still runs is skipped: the job runs next at the next time of its schedule. Runs missed while the server was off are not made up.
+- A run is ended at its **time limit**: an hour unless you choose another, from 1 minute to a day. It gets `SIGTERM`, and 30 seconds to finish.
+- **Run now** starts a run at once, besides the schedule, unless one goes on.
+
+**Runs** shows a job's last 20 runs, on its schedule and by hand, newest first: when each started, how it ended, how long it took, and its **Output**.
+
+| Run | What it means |
+|---|---|
+| **Running** | It goes on. |
+| **Succeeded** | Its command ended with exit status 0. |
+| **Failed** | Its command ended with another exit status, which is shown. The job runs again at the next time of its schedule, not before. |
+| **Timed out** | It was ended at its time limit. |
+| **Out of memory** | It was ended at its memory cap, or the project's limit. |
+| **Stopped** | It was ended before it finished: the job was stopped, or the server. |
 
 ## Environment
 
@@ -104,10 +116,11 @@ Apps that read a `.env` file of their own, such as Laravel, can keep doing so: e
 ## For administrators
 
 - Each process is a systemd service, `innkeeper-proc-<project>-<name>.service`, in the project's slice: `systemctl status` and `journalctl -u` work on it as root.
+- A scheduled job also has a timer, `innkeeper-proc-<project>-<name>.timer`: `systemctl list-timers 'innkeeper-*'` shows when each runs next. The timer starts `innkeeper-job@<project>-<name>.service`, which starts the job's service if it does not run. The timer does not start it directly, as systemd would then hold a run that is due during another and start it right after, and a job slower than its schedule would never pause.
 - Runtimes are in `/opt/innkeeper/runtimes`: `node-<line>` is a link to the release in use, `python-3.12` and `php-<version>` are folders of links to the distribution's programs. The keys that sign Node.js's releases are in the agent; when Node.js's releasers change, a new version of Innkeeper brings theirs.
 - What a process runs, its command, folder and environment with its secrets, is in `/etc/innkeeper/processes/<project>/<name>.json`, which only root reads. systemd opens it as root and gives it to the process's sandbox on its standard input, so none of it is in the unit file or on a command line.
 - The rule on the ports is the nftables table `inet innkeeper-apps`, which `innkeeper-apps-firewall.service` loads; the agent loads it again if it goes, such as when nftables's own service is restarted.
 
 ## Audit
 
-Creating, changing, removing, starting, stopping and restarting processes is recorded in the audit log (`hosting.process_created`, `hosting.process_updated`, `hosting.process_removed`, `hosting.process_started`, `hosting.process_stopped`, `hosting.process_restarted`), as is setting and removing variables (`hosting.environment_variable_set`, `hosting.environment_variable_removed`), with the variable's name and whether it is a secret, never its value.
+Creating, changing, removing, starting, stopping and restarting processes, and running a scheduled job by hand, is recorded in the audit log (`hosting.process_created`, `hosting.process_updated`, `hosting.process_removed`, `hosting.process_started`, `hosting.process_stopped`, `hosting.process_restarted`, `hosting.process_run`), as is setting and removing variables (`hosting.environment_variable_set`, `hosting.environment_variable_removed`), with the variable's name and whether it is a secret, never its value.
