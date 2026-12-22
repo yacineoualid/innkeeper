@@ -313,9 +313,10 @@ func (t *terminals) serve(ctx context.Context, sh shell, pty *os.File, tun tunne
 		close(exited)
 	}()
 
-	reason := "the shell exited"
+	reason, byItself := "the terminal was closed", false
 	select {
 	case <-exited:
+		reason, byItself = "the shell exited", true
 		// Let the last output through, unless something it started keeps
 		// the terminal open.
 		select {
@@ -323,7 +324,6 @@ func (t *terminals) serve(ctx context.Context, sh shell, pty *os.File, tun tunne
 		case <-time.After(time.Second):
 		}
 	case <-closed:
-		reason = "the terminal was closed"
 	case <-ctx.Done():
 		reason = "the agent's connection ended"
 	}
@@ -338,8 +338,10 @@ func (t *terminals) serve(ctx context.Context, sh shell, pty *os.File, tun tunne
 		<-exited
 	}
 	sh.stop()
+	// A shell that is hung up can still leave with a status of its own, as its
+	// input ends just before the signal comes. That status says nothing.
 	code := int32(-1)
-	if ps := sh.cmd.ProcessState; ps != nil && ps.Exited() {
+	if ps := sh.cmd.ProcessState; byItself && ps != nil && ps.Exited() {
 		code = int32(ps.ExitCode()) //nolint:gosec // an exit status
 	}
 	sendMu.Lock() // what the terminal showed goes first
@@ -349,9 +351,11 @@ func (t *terminals) serve(ctx context.Context, sh shell, pty *os.File, tun tunne
 }
 
 // openPTY opens a pseudo-terminal: the side the agent holds, and the one
-// the shell gets.
+// the shell gets. The agent's side does not block, so that closing it ends
+// a read that waits. Otherwise that read keeps the terminal open, and a shell
+// that waits at its prompt never hears that it is gone.
 func openPTY() (pty, tty *os.File, err error) {
-	fd, err := unix.Open("/dev/ptmx", unix.O_RDWR|unix.O_NOCTTY|unix.O_CLOEXEC, 0)
+	fd, err := unix.Open("/dev/ptmx", unix.O_RDWR|unix.O_NOCTTY|unix.O_CLOEXEC|unix.O_NONBLOCK, 0)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -379,7 +383,14 @@ func setTerminalSize(pty *os.File, s *agentv1.TerminalSize) {
 		return
 	}
 	cols, rows := min(max(s.GetCols(), 10), 500), min(max(s.GetRows(), 2), 200)
-	_ = unix.IoctlSetWinsize(int(pty.Fd()), unix.TIOCSWINSZ, &unix.Winsize{Row: uint16(rows), Col: uint16(cols)}) //nolint:gosec // bounded above
+	// Not through Fd, which would make the terminal block again (openPTY).
+	conn, err := pty.SyscallConn()
+	if err != nil {
+		return
+	}
+	_ = conn.Control(func(fd uintptr) {
+		_ = unix.IoctlSetWinsize(int(fd), unix.TIOCSWINSZ, &unix.Winsize{Row: uint16(rows), Col: uint16(cols)}) //nolint:gosec // bounded above
+	})
 }
 
 // shortID is the start of a request's ID, for unit names.

@@ -175,21 +175,30 @@ func TestTerminal(t *testing.T) {
 	}
 	waitFor(t, "the terminal's place freed", func() bool { return len(terms.slots) == 0 })
 
-	// The control plane closing the tunnel hangs the shell up.
-	tun2 := newFakeTunnel()
-	ctx2 := withTunnels(bg, tunnelOpener{base: bg, open: func(context.Context, string) (tunnel, error) { return tun2, nil }})
-	req2, ot2 := openRequest("shop", 100000)
-	if resp := terms.open(ctx2, req2, ot2); resp.GetOpenTerminal() == nil {
-		t.Fatalf("open = %v", resp)
+	// The control plane closing the tunnel hangs the shell up. One that
+	// leaves before the signal ends it, as its input is over, has a status of
+	// its own: it did not exit by itself either.
+	for _, line := range []string{"echo ready-$((6*7))", "trap '' HUP; echo ready-$((6*7)); cat; exit 0"} {
+		tun2 := newFakeTunnel()
+		ctx2 := withTunnels(bg, tunnelOpener{base: bg, open: func(context.Context, string) (tunnel, error) { return tun2, nil }})
+		req2, ot2 := openRequest("shop", 100000)
+		if resp := terms.open(ctx2, req2, ot2); resp.GetOpenTerminal() == nil {
+			t.Fatalf("open = %v", resp)
+		}
+		tun2.typeIn(line + "\n")
+		tun2.until(t, "ready-42")
+		time.Sleep(100 * time.Millisecond) // it waits, and shows nothing more
+		closed := time.Now()
+		tun2.end()
+		end = tun2.until(t, "")
+		if took := time.Since(closed); took >= hangUpWait {
+			t.Errorf("%s: the shell was killed after %s, and not hung up", line, took)
+		}
+		if end.GetExitCode() != -1 || end.GetReason() != "the terminal was closed" {
+			t.Errorf("%s: end after a close %v", line, end)
+		}
+		waitFor(t, "the terminal's place freed", func() bool { return len(terms.slots) == 0 })
 	}
-	tun2.typeIn("echo ready\n")
-	tun2.until(t, "ready")
-	tun2.end()
-	end = tun2.until(t, "")
-	if end.GetExitCode() != -1 || end.GetReason() != "the terminal was closed" {
-		t.Errorf("end after a close %v", end)
-	}
-	waitFor(t, "the terminal's place freed", func() bool { return len(terms.slots) == 0 })
 }
 
 func TestTerminalRefuses(t *testing.T) {
