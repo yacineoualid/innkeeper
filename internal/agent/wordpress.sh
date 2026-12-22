@@ -1,11 +1,14 @@
 # shellcheck shell=bash
 # SPDX-License-Identifier: AGPL-3.0-only
 #
-# Prepares WordPress in the folder that it starts in (ADR-0027, decision 5).
+# Prepares WordPress in the folder WP_ROOT (ADR-0027, decision 5).
 # The agent runs it with bash, as the project and in its cage, then moves the
 # folder into the site's place. Each run starts again from nothing. What it
 # prints is what the panel shows: a line for each step, and errors.
 set -euo pipefail
+# The project's own profile ran before this, and may have gone elsewhere: what
+# follows empties the folder.
+cd -- "$WP_ROOT"
 # The web server reads the files through the folder's group.
 umask 027
 

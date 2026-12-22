@@ -132,7 +132,7 @@ func TestInstallation(t *testing.T) {
 	}
 	defer func() { _ = f.Close() }()
 	s, err := cage.ReadService(f)
-	if err != nil || s.Command != wordpressInstaller || s.Folder != "/home/alice/sites/blog/.innkeeper-new" ||
+	if err != nil || s.Command != wordpressInstaller || s.Folder != "/home/alice/sites/blog/.innkeeper-new" || s.Env["WP_ROOT"] != s.Folder ||
 		s.Env["DB_PASSWORD"] != "hunter2hunter2" || s.Env["WP_URL"] != "https://blog.example" || !strings.HasPrefix(s.Env["PATH"], "/opt/innkeeper/runtimes/php-8.4/bin:") {
 		t.Errorf("%+v, %v", s, err)
 	}

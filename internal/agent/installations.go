@@ -263,14 +263,15 @@ func installRuntime(spec *agentv1.AppInstallationSpec) string { return "php-" + 
 // installService is what an installation runs. Its generation is in it, so
 // that a new one runs it again.
 func installService(generation int64, spec *agentv1.AppInstallationSpec) cage.Service {
-	w := spec.GetWordpress()
+	w, folder := spec.GetWordpress(), path.Join(siteFolder(spec), installFolder)
 	return cage.Service{
 		Command: wordpressInstaller,
-		Folder:  path.Join(siteFolder(spec), installFolder),
+		Folder:  folder,
 		Env: map[string]string{
 			"PATH":                   runtimes.Bin(installRuntime(spec)) + ":" + cage.DefaultPath,
 			"INNKEEPER_INSTALLATION": strconv.FormatInt(generation, 10),
 			"WP_CLI":                 runtimes.WPCLI,
+			"WP_ROOT":                folder,
 			"WP_URL":                 spec.GetUrl(),
 			"WP_TITLE":               w.GetTitle(),
 			"WP_LANGUAGE":            w.GetLanguage(),
