@@ -16,6 +16,8 @@ RestartSec=2s
 # Routes and certificates; the control socket for the agent.
 StateDirectory=innkeeper/edge
 StateDirectoryMode=0700
+# Caddy keeps an ID of its own in $XDG_DATA_HOME/caddy; the user has no home.
+Environment=XDG_DATA_HOME=/var/lib/innkeeper/edge
 RuntimeDirectory=innkeeper-edge
 RuntimeDirectoryMode=0700
 UMask=0077
