@@ -5,6 +5,7 @@ Innkeeper can set up some apps for you ([ADR-0027](../adr/0027-app-catalogue-and
 | App | What it is | Memory | Disk space |
 |---|---|---|---|
 | [Ghost](https://ghost.org) | A blog and newsletter, with an editor and members | 600 MiB | 1.9 GiB |
+| [Laravel](https://laravel.com) | A new app on the PHP framework, for you to build on | 150 MiB | 100 MiB |
 | [Umami](https://umami.is) | Visitor statistics for your sites, without cookies | 250 MiB | 1.4 GiB |
 | [Uptime Kuma](https://uptimekuma.org) | Watches your sites and servers, and tells you when one is down | 200 MiB | 650 MiB |
 | [WordPress](https://wordpress.org) | Websites, blogs and shops, with thousands of themes and plugins | 150 MiB | 150 MiB |
@@ -13,7 +14,7 @@ The figures are for a new app that few people use. The catalogue comes with Innk
 
 Seeing the catalogue needs the right to see projects; installing needs the right to manage them.
 
-WordPress is installed into a PHP site: see [WordPress](#wordpress). The others are container apps.
+WordPress and Laravel are installed into a PHP site: see [WordPress](#wordpress) and [Laravel](#laravel). The others are container apps.
 
 ## Installing a container app
 
@@ -59,6 +60,34 @@ It installs into a new site only. If the project had a site of that name before,
 **Afterwards** the site shows its WordPress: its version and updates, a button that signs you in, and a way back from an update. See [WordPress in the panel](wordpress.md). The site, the database and its user are ordinary ones: see [PHP sites](apache-and-php.md) and [databases](databases.md). Removing the site then leaves its files and its database, as for any site.
 
 On the server, an installation is the service `innkeeper-install-<project>-<site>`, which runs as the project's user in its cage, and is gone once it is done. It uses [WP-CLI](https://wp-cli.org), a fixed release that the agent checks by its SHA-256, in `/opt/innkeeper/runtimes`.
+
+## Laravel
+
+**Install**, on Laravel, makes a new, empty Laravel app for you to build on. It asks for a name and a domain, and whether to run a **queue worker** and the **scheduler**.
+
+Innkeeper then makes a PHP site and a MariaDB database with its user, and has the server install Laravel with [Composer](https://getcomposer.org). It takes about half a minute; longer if the server has no PHP or MariaDB yet. As with WordPress, the site is closed to visitors until the app is there. It shows why if it fails, with **Try again**, and only installs into a site that has nothing in it.
+
+**Where it is.** Everything is in `~/sites/<name>`:
+
+- `public` is what the site serves;
+- the rest, with your code and `.env`, is beside it, where visitors cannot reach it. The web server cannot read it either.
+
+Change it in the [file manager](ssh-and-files.md), over SFTP or in the terminal. `php` in the terminal needs the site's version first on the path: `export PATH=/opt/innkeeper/runtimes/php-8.4/bin:$PATH`.
+
+**How it is set up.** `.env` is yours to change. Innkeeper writes it once, with a key and a database password of its own, and keeps no copy. The app is set for production: errors are in `storage/logs`, a file for each day, and not on the page. For the details while you build, set `APP_DEBUG="true"` for a moment.
+
+**The domain.** Laravel answers on every domain of the site. When the site gets another one, set `APP_URL` in `.env` to it: Laravel uses it for links in mail and in jobs.
+
+**The queue worker and the scheduler** are ordinary [processes](processes.md) of the project, `<name>-queue` and `<name>-scheduler`:
+
+- the worker runs `php artisan queue:work`. It ends after an hour and starts again, so that it uses new code; **Restart** does so at once;
+- the scheduler runs `php artisan schedule:run` every minute.
+
+You can also make them later, with the commands that the form shows and the folder `sites/<name>`. Removing the site does not remove them: remove them under **Processes** first.
+
+**Uploads.** What the app stores on Laravel's `public` disk, in `storage/app/public`, is served at `/storage`. You do not need `php artisan storage:link`; Apache follows no links. Hidden files are not served there, nor is anything with a PHP ending in its name. This works for every PHP site that has a Laravel app beside its `public` folder, also one that you uploaded yourself.
+
+**Newer versions.** The catalogue installs the newest Laravel 13. After that, updating is up to you, with `composer update`. Composer is `/opt/innkeeper/runtimes/composer-*.phar` on the server.
 
 ## About each container app
 

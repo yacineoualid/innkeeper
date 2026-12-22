@@ -62,7 +62,13 @@ The database tools have a master of their own, `innkeeper-php-innkeeper-dbtools`
 Each PHP site has a virtual host, `innkeeper/sites/<account>-<site>.conf` under Apache's directory. It names the site's domains and preview (`www.` aliases redirect at the edge), its document root, and its account's socket for its PHP version. It gives PHP:
 
 - **the panel's settings**: memory limit, upload size (also the largest POST), execution time and whether errors show. A setting in the site's own `.user.ini` file wins over the panel's; PHP reads `.user.ini` again within 5 minutes of a change;
-- `HTTPS=on`, port 443 and the scheme `https`, as every request reached the edge over HTTPS.
+- `HTTPS=on`, port 443 and the scheme `https`, as every request reached the edge over HTTPS. Apache's own redirects, such as for a folder without its last slash, keep to HTTPS too.
+
+Three addresses are not the site's own files:
+
+- `/.innkeeper/login` signs people in to the site's WordPress from the panel ([guide](wordpress.md#signing-in)). It does nothing without a ticket;
+- `/storage/…` leads to `storage/app/public` beside the document root, if the file is there. Laravel publishes uploads in that folder ([guide](app-catalogue.md#laravel)). A file of the site's own at that address comes first;
+- every address answers 503 while the agent puts a copy of WordPress back, or if it could not. The site then has a file in `/etc/innkeeper/closed-sites`.
 
 #### Logs
 

@@ -1,6 +1,6 @@
 # Threat note: PHP sites
 
-This note covers PHP sites: Apache with `.htaccess` files, and each account's own PHP-FPM ([ADR-0021](../adr/0021-php-sites.md)), as P1's slice 3 ships them. It builds on the isolation of accounts ([ADR-0005](../adr/0005-account-isolation.md), [threat note](threat-note-isolation.md)) and on how web servers read account files ([ADR-0017](../adr/0017-web-server-file-access.md), [threat note](threat-note-web-files.md)). It is listed for the external security audit.
+This note covers PHP sites: Apache with `.htaccess` files, and each account's own PHP-FPM ([ADR-0021](../adr/0021-php-sites.md)), as P1's slice 3 ships them. It builds on the isolation of accounts ([ADR-0005](../adr/0005-account-isolation.md), [threat note](threat-note-isolation.md)) and on how web servers read account files ([ADR-0017](../adr/0017-web-server-file-access.md), [threat note](threat-note-web-files.md)). It is listed for the external security audit. What the panel does with WordPress and Laravel in these sites is in the note on [the app catalogue](threat-note-app-catalogue.md).
 
 ## Assets
 
@@ -32,29 +32,8 @@ This note covers PHP sites: Apache with `.htaccess` files, and each account's ow
 | A PHP site that turns static shows its PHP source, such as `wp-config.php` | The edge never serves PHP source as a file (`.php`, `.phtml`, `.phar` and the like) | `TestServeStatic` |
 | Sessions are lost, or read by another account | Sessions live in `~/.php/sessions`, mode 0700, made by the agent without following links; `PHP_ADMIN_VALUE` cannot move them | `TestPHPSiteServedByApache` |
 
-### WordPress in the panel
-
-The panel reads and changes the WordPress of a site, and signs people in to it ([ADR-0027](../adr/0027-app-catalogue-and-wordpress.md), decisions 6 to 8; [guide](../admin/wordpress.md)). All of it runs the site's own code, which may be hostile, or broken into.
-
-| Threat | Mitigation | Test |
-|---|---|---|
-| The site's code reaches the server or another project while the agent reads or changes WordPress | It runs as the project's user, in its cage, its slice and its limits, never as root. The agent looks for WordPress itself without following links, and without running anything | `TestWordPressRead`, `TestWordPressReadProblems`, `TestWordPressUpdate` (the service) |
-| The project's own shell profile, which runs first, sends the scripts to another folder, which they would empty, or prints into the answer | Each script goes to the site's folder itself, by its full path, and the agent reads only what comes after a random mark | `wordpress-changes.sh` (a profile that does both) |
-| It hangs, floods the agent, or leaves programs behind | A site has 45 seconds, and 25 of them with its own code. At most 512 KiB are read. The whole scope is stopped at the end. One site per project and four per server are read at once, so that the agent's other requests go on | The lab (sites that hang, flood, and start programs that stay); `TestWordPressReadProblems` |
-| What it says of itself does harm in the panel or on a command line | It is cut to length, and loses control and direction characters; the panel shows it as text. A plugin or theme whose name could be an option or a path gets no update, and the agent refuses such names | `TestWordPressRead`, `TestWordPressUpdateRefusals`, `TestClean`, `WordPressCard.test.tsx` |
-| Someone signs in to a WordPress without the right to | A ticket is 32 random bytes and works once, for a minute, for one site and one administrator. The server keeps its SHA-256 only, in the project's home, so no other project can make or use one. Making one needs `hosting.manage` and is audited | `TestLoginPage` (used, late, made up, another site's, eight requests with one ticket); `wordpress-changes.sh wordpress-ticket` |
-| The ticket is read on the way: in a log, a referrer or the browser's history | It is after the address's `#`, which browsers do not send. The page removes it from the address, and posts it to itself. It sends no referrer, and its policy allows its own script only, by hash, and no frame | `TestLoginPage`; `wordpress-changes.sh wordpress-ticket` (no log has it) |
-| WordPress says that its dashboard is elsewhere, so that the ticket goes there | The control plane sends the browser to the site's own hosts only | `TestWordPressAddresses` |
-| Signing in this way goes around a second factor | WordPress's own `wp_login` action runs, where plugins ask for one | `TestLoginPage` |
-| The sign-in page is changed, by a project or a `.htaccess` file | It is root's, outside every site, and served by the virtual host itself | `TestSyncUbuntu`; `wordpress-changes.sh wordpress-ticket` |
-| A visitor takes over a site while its copy is put back: without its database, WordPress offers its installer | Apache closes the site first, for every path, and only root can open it. If the copy cannot be put back, the site stays closed until WordPress has its settings and its tables again | `TestWordPressPutBack`, `TestWordPressUndo`; `wordpress-changes.sh wordpress-updated`; the lab (the installer asked for without a pause during three undos) |
-| An undo takes back what belongs to another site | Only tables with the site's own prefix are copied, dropped and put back | The lab (another table in the same database) |
-| The project leads the agent, as root, to delete files that are not its own when an old copy goes | The agent removes copies through a handle on the home that nothing leaves (`os.Root`) | `TestWordPressSweep` |
-
 ## Known gaps (accepted for now)
 
-- **Whoever may manage a project may sign in to its WordPress as any of its administrators.** They can change its files and database already, so this gives them nothing new. The audit log says who did it; WordPress's own log says the administrator.
-- **The copy from before an update is on the same server**, readable by the project, with the settings and the database in it. It is a way back, and no backup.
 - **One Apache serves every PHP site.** A flaw in Apache, or a module it loads, reaches every site's files. Apache's user reads only the sites (the `innkeeper-web` group and, on AlmaLinux, SELinux labels), not the rest of the homes.
 - **The panel's PHP settings can be changed by the account**: a `.user.ini` file wins over them. They are the account's own settings, inside its own limits.
 - **PHP 7.4 and 8.1 get no security fixes** from the PHP project. The panel offers them for old sites only, marked.
