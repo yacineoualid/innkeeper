@@ -2,11 +2,11 @@
 
 A project can run an app from its **Compose file** (`docker-compose.yml` or `compose.yaml`), the format in which most container apps are published ([ADR-0026](../adr/0026-compose-apps.md)). They are managed in the panel, on the project's page, under **Container apps**.
 
-> **Not all there yet.** Container apps run on the server, but sites cannot lead to them yet, and the panel has no log view and no start, stop and restart for them. Those come with the next parts of slice 7.
+> **Not all there yet.** Container apps run on the server, but sites cannot lead to them yet, and images cannot be updated in place. Those come with the next part of slice 7.
 
 ## Who can do what
 
-| Role | See apps, their files and variables | Create, change and remove them, and set registry logins |
+| Role | See apps, their files, variables and logs | Create, change, start, stop and remove them, and set registry logins |
 |---|---|---|
 | Owner | yes | yes |
 | System administrator | yes | yes |
@@ -64,15 +64,25 @@ The server runs the containers with Podman, as the project's user and within the
 
 A service that ends 5 times within 5 minutes is left alone for 5 minutes. The panel shows why, with its last lines of output.
 
-| State | What it means |
+The panel shows how each **service** does:
+
+| Service | What it means |
 |---|---|
-| **Running** | Every service runs and passes its health check, or has done its work. |
+| **Running** | It runs, and passes its health check if it has one. |
+| **Waiting** | It waits for another service, as its `depends_on` says. |
+| **Starting** | Its container starts, or has not passed its health check yet. |
+| **Unhealthy** | It does not pass its health check. As in Compose, it is not restarted for it. |
+| **Restarting** | It ended, and starts again in a few seconds. |
+| **Finished** | It ended well, and has done its work. |
+| **Failed** | It ended too often, or with an error and without a restart. |
+| **Stopped** | It does not run: you stopped the app, or it was not started yet. |
+
+The **app** is **Running** when every service runs or has finished. Otherwise it is **Degraded**, or **Failed** if a service failed. It also has reasons of its own:
+
+| App | What it means |
+|---|---|
 | **Degraded**, `Downloading` | The server downloads an image. What ran before goes on meanwhile. |
-| **Degraded**, `Waiting` | A service waits for another, as its `depends_on` says. |
-| **Degraded**, `Starting` | A service has not passed its health check yet. |
-| **Degraded**, `Unhealthy` | A service does not pass its health check. As in Compose, it is not restarted for it. |
-| **Degraded**, `Restarting` | A service ended, and starts again in a few seconds. |
-| **Failed**, `ServiceStopped` | A service ended too often, or with an error and without a restart. |
+| **Degraded**, `Stopping` | You stopped it, and its services are ending. |
 | **Failed**, `ImageNotDownloaded` | A registry refused an image, or could not be reached. The server tries again after 5 minutes, or an hour if there were too many downloads; saving a change tries at once. |
 | **Failed**, `PodmanNotInstalled` | The distribution's packages could not be installed; the reason is shown. |
 
@@ -86,16 +96,29 @@ A service that ends 5 times within 5 minutes is left alone for 5 minutes. The pa
 - **A folder that is a link** is refused: the container would see where the link leads. A folder that is missing is made, as Docker does.
 - `sudo` and other programs that gain rights do not work in a container.
 
+## Start, stop and restart
+
+- **Stop** ends an app's services until you start it again, over a restart of the server too. It keeps its file, its data and its ports. You can change a stopped app; the change takes effect when it starts.
+- **Restart**, on the app, restarts all its services, in the order that `depends_on` gives, also those that had finished. On a service, it restarts that one only.
+
+How long a service gets to end is its `stop_grace_period`, 10 seconds without one. Then the server ends it.
+
+## Logs
+
+**Logs**, on a service, shows the last 200 lines of what its container wrote on its standard output and error, with the server's notes on its starts and stops. What went wrong before the container ran, such as a folder that is a link, is there too. **Fetch again** reads the newest lines.
+
+The server's journal keeps the lines, as long as its size allows, also from before a restart or a change. Whoever can see the app can read them, so an app should not write its secrets there.
+
 ## Ports
 
-The file's ports on the server's side (the `8080` of `8080:80`) are not opened, so two apps cannot want the same one. Innkeeper gives each port of a service one on the server's loopback, from 20000 to 29999, which stays the same while the file has that port. Only the project itself, the edge and the administrator can connect to it, and nobody from outside the server. Sites will lead to it.
+The file's ports on the server's side (the `8080` of `8080:80`) are not opened, so two apps cannot want the same one. Innkeeper gives each port of a service one on the server's loopback, from 20000 to 29999, which stays the same while the file has that port. Only the project itself, the edge and the administrator can connect to it, and nobody from outside the server. If another project's program takes the port while the app does not run, the server ends that program and gives the port back within half a minute, as it does for [web apps](processes.md). Sites will lead to it.
 
 ## Data
 
 - **Named volumes** keep an app's data over restarts and updates. They are in `/home/.innkeeper/containers/<project>`, with the project's images, where the project's own programs cannot reach them.
 - **Files and folders** such as `./config` are in `~/containers/<app>/`, in the project's home, where the file manager and SFTP reach them.
 
-**Remove** asks whether the data in the volumes goes too. Kept volumes are there again for an app of the same name in the project. The folder in the home stays either way. Removing the project removes everything.
+**Remove** asks whether the data in the volumes goes too, and shows how much they hold. Kept volumes are there again for an app of the same name in the project. The folder in the home stays either way. Removing the project removes everything.
 
 ## Registry logins
 
@@ -103,4 +126,4 @@ Private images need a login for their registry, such as `ghcr.io`: its name, a u
 
 ## Audit log
 
-Creating, changing and removing an app is recorded, with its services and images, and the names of the variables that changed, never their values. So is setting and removing a registry login, without its password.
+Creating, changing, starting, stopping, restarting and removing an app is recorded. A new or changed app is recorded with its services and images, and the names of the variables that changed, never their values. So is setting and removing a registry login, without its password.
