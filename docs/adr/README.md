@@ -31,6 +31,7 @@ Each significant technical choice is recorded here as a short ADR, so the reason
 | [0025](0025-process-apps-workers-and-cron-jobs.md) | Process apps, workers and cron jobs | Proposed |
 | [0026](0026-compose-apps.md) | Compose apps with rootless Podman | Proposed |
 | [0027](0027-app-catalogue-and-wordpress.md) | The app catalogue and WordPress | Proposed |
+| [0028](0028-backups.md) | Backups | Proposed |
 
 ## Process
 

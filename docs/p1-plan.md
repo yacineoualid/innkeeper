@@ -121,6 +121,7 @@ Sizes are rough: **S** is about one pull request, **M** two or three, **L** four
 - Nightly policy by default; restore a site, a database or a file, to the same place or a new one.
 - Email when a backup fails (D5).
 - Server checks: a backup and a restore of a site and its database.
+- Design: [ADR-0028](adr/0028-backups.md), proposed, with five questions for the owner. It adds the control plane's own backup and the rebuilding of a lost server to this slice: without them, backups of a lost server could not be opened.
 
 ### 10. Monitoring, firewall and Guard basics (M)
 
