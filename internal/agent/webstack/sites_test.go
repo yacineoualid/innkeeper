@@ -74,7 +74,7 @@ func TestSyncUbuntu(t *testing.T) {
 		`SetHandler "proxy:unix:/run/innkeeper/php/alice-84.sock|fcgi://php-alice-84/"`,
 		`ProxyFCGISetEnvIf "true" SCRIPT_FILENAME "%{DOCUMENT_ROOT}%{reqenv:SCRIPT_NAME}"`,
 		`ProxyFCGISetEnvIf "true" PHP_VALUE "memory_limit=256M\nupload_max_filesize=64M\npost_max_size=64M\nmax_execution_time=60\ndisplay_errors=Off"`,
-		"AllowOverride AuthConfig Indexes Limit Options Nonfatal=All\n",
+		"AllowOverride AuthConfig Indexes Limit Options=ExecCGI,FollowSymLinks,Includes,IncludesNOEXEC,Indexes,MultiViews,SymLinksIfOwnerMatch Nonfatal=All\n",
 		"ErrorLog /var/log/apache2/innkeeper/alice-blog/error.log\n",
 		"CustomLog /var/log/apache2/innkeeper/alice-blog/access.log innkeeper\n",
 	} {

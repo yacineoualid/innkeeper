@@ -299,6 +299,7 @@ check_php() {
 		echo "fifo=", (function_exists("posix_mkfifo") ? (@posix_mkfifo(sys_get_temp_dir() . "/ik-fifo", 0600) ? "made" : "refused") : "no-posix"), "\n";
 		echo "sessions=", ini_get("session.save_path"), "\n";
 		echo "https=", $_SERVER["HTTPS"] ?? "", "\n";
+		echo "sqlite=", extension_loaded("pdo_sqlite") ? "yes" : "no", "\n";
 		PHP
 		fail "the account could not write check.php"
 		return
@@ -317,6 +318,14 @@ check_php() {
 	if [[ ${seen[fifo]:-} == no-posix ]]; then ok "PHP has no posix_mkfifo"; else expect "PHP makes a FIFO" "${seen[fifo]:-}" refused; fi
 	expect "PHP's sessions" "${seen[sessions]:-}" "/home/$name/.php/sessions"
 	expect "PHP sees HTTPS" "${seen[https]:-}" on
+	expect "PHP has SQLite" "${seen[sqlite]:-}" yes
+	# What Laravel's .htaccess and those of sites from cPanel set.
+	local options
+	for options in "-MultiViews -Indexes" "+SymLinksIfOwnerMatch" "All -Indexes" "+FollowSymLinks"; do
+		as_account sh -c "echo 'Options $options' >'$pub/.htaccess'"
+		expect "a .htaccess with Options $options" "$(https "https://$domain/check.php" --max-time 30 -o /dev/null -w '%{http_code}' 2>&1)" 200
+	done
+	as_account rm -f "$pub/.htaccess"
 	if ((failures > before)); then printf 'check.php answered:\n%s\n' "$out"; fi
 	# The master runs in the account's slice; its socket only Apache's group
 	# may use.

@@ -184,6 +184,14 @@ var htaccessDirectives = []string{
 	"SetHandler", "SetInputFilter", "SetOutputFilter", "UnsetEnv",
 }
 
+// htaccessOptions are the values that Options may have in a .htaccess file:
+// all of them. Without a list, Apache refuses MultiViews and
+// SymLinksIfOwnerMatch with an error 500 for the whole site, and Laravel's
+// own .htaccess has the first. What they could do is closed elsewhere:
+// links by the nosymfollow view, programs and includes by leaving their
+// modules out.
+const htaccessOptions = "ExecCGI,FollowSymLinks,Includes,IncludesNOEXEC,Indexes,MultiViews,SymLinksIfOwnerMatch"
+
 // vhostConf is a PHP site's virtual host. Whatever its .htaccess files
 // do, PHP gets a script inside the site's own document root, and the
 // panel's settings: the <Location> section comes after them. A request
@@ -213,7 +221,7 @@ func vhostConf(st Site, logDir string) string {
     CustomLog ` + logDir + "/" + st.Account + "-" + st.Name + `/access.log innkeeper
     <Directory ` + st.Root + `>
         Options SymLinksIfOwnerMatch
-        AllowOverride AuthConfig Indexes Limit Options Nonfatal=All
+        AllowOverride AuthConfig Indexes Limit Options=` + htaccessOptions + ` Nonfatal=All
         AllowOverrideList ` + strings.Join(htaccessDirectives, " ") + `
         Require all granted
         DirectoryIndex index.php index.html
