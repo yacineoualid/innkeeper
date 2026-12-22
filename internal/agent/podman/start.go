@@ -93,6 +93,9 @@ func Main(ctx context.Context, args []string, out io.Writer) error {
 		}
 		return clearPause("/", Account{Name: args[1], UID: uint32(uid)})
 	}
+	if len(args) == 5 && args[0] == "free" {
+		return free(ctx, os.Getenv("XDG_RUNTIME_DIR"), args[1:], time.Now(), removeContainer, out)
+	}
 	if len(args) != 4 || !slices.Contains([]string{"prepare", "started", "clean"}, args[0]) {
 		return errors.New("usage: innkeeperd container prepare|started|clean ACCOUNT APP SERVICE (systemd runs this)")
 	}
@@ -109,19 +112,24 @@ func Main(ctx context.Context, args []string, out io.Writer) error {
 	case "clean":
 		return Clean("/", s.Account, s.App, s.Service)
 	}
-	// First the wait, which may be long: what Prepare hands over, such as the
-	// environment, is there only as Podman is about to take it. The app may
-	// have changed meanwhile.
-	if err := wait(ctx, s, systemdUnits{}, out); err != nil {
-		return err
-	}
-	if s, err = load("/", args[1], args[2], args[3]); err != nil {
-		return err
-	}
-	if err := Prepare("/", s); err != nil {
+	if err := waitAndPrepare(ctx, "/", s, systemdUnits{}, out); err != nil {
 		return err
 	}
 	return clearPause("/", Account{Name: s.Account, UID: s.UID})
+}
+
+// waitAndPrepare waits first, which may take long: what Prepare hands over,
+// such as the environment, is there only as Podman is about to take it. The
+// service may have changed meanwhile.
+func waitAndPrepare(ctx context.Context, root string, s Start, units unitStates, out io.Writer) error {
+	if err := wait(ctx, s, units, out); err != nil {
+		return err
+	}
+	s, err := load(root, s.Account, s.App, s.Service)
+	if err != nil {
+		return err
+	}
+	return Prepare(root, s)
 }
 
 // Prepare writes a service's files and mounts its folders, in place of what

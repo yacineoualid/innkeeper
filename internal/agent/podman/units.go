@@ -164,6 +164,7 @@ func (s Service) UnitFile() string {
 	// which goes again once the container runs.
 	step := func(verb string) string { return helper(verb, s.Account.Name, s.App, spec.GetName()) }
 	fmt.Fprintf(&b, "ExecStartPre=%s\n", step("prepare"))
+	fmt.Fprintf(&b, "ExecStartPre=-%s\n", s.freeCommand())
 	for i := range s.Secrets {
 		// Podman 4.9's --replace fails when there is none.
 		name := secretName(s.App, spec.GetName(), i)

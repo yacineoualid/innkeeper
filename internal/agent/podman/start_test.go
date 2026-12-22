@@ -5,7 +5,9 @@ package podman
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -198,6 +200,59 @@ func TestWait(t *testing.T) {
 	s := Start{Account: "alice", App: "shop", Service: "web", WaitFor: []Wait{{"db", "started"}}}
 	if err := wait(ctx, s, states{unit: {{Active: "failed"}}}, &bytes.Buffer{}); !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("stopped: %v", err)
+	}
+}
+
+// lookingUnits runs a function as the unit that a service waits for is
+// looked at.
+type lookingUnits func() State
+
+func (f lookingUnits) State(context.Context, string) (State, error) { return f(), nil }
+
+// TestWaitThenPrepare: a service that waits has nothing handed over yet, and
+// starts as it is once the wait is over.
+func TestWaitThenPrepare(t *testing.T) {
+	canMount(t)
+	root, _, s := project(t)
+	t.Cleanup(func() { _ = Clean(root, "alice", "shop", "web") })
+	s.WaitFor = []Wait{{"db", "started"}}
+	save := func(s Start) {
+		t.Helper()
+		b, err := json.Marshal(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(root, startFile("alice", "shop", "web")), b, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	save(s)
+	env := filepath.Join(root, mountsOf("alice", "shop", "web"), "env")
+	looks := 0
+	units := lookingUnits(func() State {
+		looks++
+		if _, err := os.Stat(env); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("the environment lies ready while it waits: %v", err)
+		}
+		if looks == 1 {
+			return State{Active: "activating"}
+		}
+		changed := s
+		changed.Hosts = "127.0.0.1\tchanged\n"
+		save(changed)
+		return State{Active: "active"}
+	})
+	if err := waitAndPrepare(context.Background(), root, s, units, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := os.ReadFile(env); err != nil || string(b) != "A=1\n" { //nolint:gosec // a test's
+		t.Errorf("the environment: %q, %v", b, err)
+	}
+	if b, err := os.ReadFile(filepath.Join(filepath.Dir(env), "hosts")); err != nil || !strings.Contains(string(b), "changed") { //nolint:gosec // a test's
+		t.Errorf("hosts: %q, %v", b, err)
+	}
+	if looks != 2 {
+		t.Errorf("looked %d times", looks)
 	}
 }
 
