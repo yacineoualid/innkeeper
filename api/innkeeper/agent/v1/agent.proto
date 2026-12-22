@@ -239,6 +239,7 @@ message AgentRequest {
     RestartContainerAppRequest restart_container_app = 23;
     ReadVolumeSizesRequest read_volume_sizes = 24;
     UpdateContainerImagesRequest update_container_images = 25;
+    ReadDiskSpaceRequest read_disk_space = 26;
   }
 }
 
@@ -263,6 +264,7 @@ message AgentResponse {
     RestartContainerAppResponse restart_container_app = 23;
     ReadVolumeSizesResponse read_volume_sizes = 24;
     UpdateContainerImagesResponse update_container_images = 25;
+    ReadDiskSpaceResponse read_disk_space = 26;
   }
 }
 
@@ -457,6 +459,16 @@ message UpdateContainerImagesRequest {
 // UpdateContainerImagesResponse says that the download began: the app's
 // status says how it goes (ImageUpdate).
 message UpdateContainerImagesResponse {}
+
+// ReadDiskSpaceRequest asks how much room there is where the projects'
+// homes, images and volumes are.
+message ReadDiskSpaceRequest {}
+
+message ReadDiskSpaceResponse {
+  // What programs that are not root's can still write.
+  uint64 free_bytes = 1;
+  uint64 size_bytes = 2;
+}
 
 // ReadVolumeSizesRequest asks how much the named volumes of a container app
 // take on the disk.

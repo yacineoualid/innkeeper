@@ -14,6 +14,8 @@ import (
 	"strconv"
 	"syscall"
 
+	"golang.org/x/sys/unix"
+
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	"github.com/yacineoualid/innkeeper/internal/agent/sysfile"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
@@ -114,8 +116,16 @@ func (a *accounts) useDesired(objects func(kind string) []*agentv1.DesiredObject
 	}
 }
 
-// answer opens terminals and works on files.
+// answer opens terminals, works on files, and says how much room there is
+// for the accounts.
 func (a *accounts) answer(ctx context.Context, req *agentv1.AgentRequest) (*agentv1.AgentResponse, bool) {
+	if req.GetReadDiskSpace() != nil {
+		space, err := diskSpace(filepath.Join(a.root, "home"))
+		if err != nil {
+			return requestError(req, agentv1.AgentError_CODE_FAILED, "read the free disk space: "+err.Error()), true
+		}
+		return &agentv1.AgentResponse{Result: &agentv1.AgentResponse_ReadDiskSpace{ReadDiskSpace: space}}, true
+	}
 	if ot := req.GetOpenTerminal(); ot != nil && a.terminals != nil {
 		return a.terminals.open(ctx, req, ot), true
 	}
@@ -123,6 +133,17 @@ func (a *accounts) answer(ctx context.Context, req *agentv1.AgentRequest) (*agen
 		return a.files.answer(ctx, req, fr), true
 	}
 	return nil, false
+}
+
+// diskSpace is that of the file system that has the homes. The containers'
+// images and volumes are on it too (ADR-0026, decision 4).
+func diskSpace(dir string) (*agentv1.ReadDiskSpaceResponse, error) {
+	var st unix.Statfs_t
+	if err := unix.Statfs(dir, &st); err != nil {
+		return nil, err
+	}
+	block := uint64(st.Bsize) //nolint:gosec // positive
+	return &agentv1.ReadDiskSpaceResponse{FreeBytes: st.Bavail * block, SizeBytes: st.Blocks * block}, nil
 }
 
 // newAccounts returns the reconciler for a real server.

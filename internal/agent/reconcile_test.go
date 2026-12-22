@@ -691,6 +691,24 @@ func TestAccountsRefuse(t *testing.T) {
 	}
 }
 
+func TestAccountsDiskSpace(t *testing.T) {
+	a := &accounts{root: t.TempDir()}
+	ask := &agentv1.AgentRequest{Body: &agentv1.AgentRequest_ReadDiskSpace{ReadDiskSpace: &agentv1.ReadDiskSpaceRequest{}}}
+	if resp, ok := a.answer(bg, ask); !ok || resp.GetError().GetCode() != agentv1.AgentError_CODE_FAILED {
+		t.Errorf("without homes: %v", resp)
+	}
+	if err := os.Mkdir(filepath.Join(a.root, "home"), 0o755); err != nil { //nolint:gosec // a test's
+		t.Fatal(err)
+	}
+	resp, ok := a.answer(bg, ask)
+	if got := resp.GetReadDiskSpace(); !ok || got.GetSizeBytes() == 0 || got.GetFreeBytes() > got.GetSizeBytes() {
+		t.Errorf("%v", resp)
+	}
+	if _, ok := a.answer(bg, &agentv1.AgentRequest{}); ok {
+		t.Error("answered another request")
+	}
+}
+
 func TestAccountsDelete(t *testing.T) {
 	a, users, sd, _ := testAccounts(t)
 	obj := accountObj("a", "shop", 100000, 1, false)
