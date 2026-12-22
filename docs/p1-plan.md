@@ -34,7 +34,7 @@ Taken by the owner on 2026-12-18, as recommended.
 | D1 | **Where a personal server's sites are managed.** The plan organises a personal server by *projects*, with team members as the only logins. | The **Customer panel** (`/panel`), in every profile. On a personal server, a project is a hosting account, so isolation and limits come for free: the limits default to the whole server. The Admin console keeps infrastructure, staff and settings. | Slice 1 |
 | D2 | **The project domain** (plan §13.2). Sites need a domain for temporary preview URLs (`<site>.<preview-domain>`), and the installer and package repositories need one before the v0.1 alpha. | The owner registers it before slice 2. Until then, previews use sslip.io names, which the edge spike already tried. | Slice 2 |
 | D3 | **Where PHP comes from.** P1 offers PHP 8.1 to 8.5, and 7.4 for legacy sites; the distributions ship one version each. | The usual third-party repositories, with their signing keys pinned: Ondřej Surý's packages on Ubuntu and Remi's on AlmaLinux. Building our own packages can come later, if needed. | Slice 3 |
-| D4 | **Which web servers ship first.** The plan has two PHP profiles: Apache with `.htaccess`, and NGINX. | **Apache first** (Classic PHP, with the `nosymfollow` view of ADR-0017), as WordPress and migrated sites expect `.htaccess`. NGINX + PHP follows within P1, after the catalogue. | Slice 3 |
+| D4 | **Which web servers ship first.** The plan has two PHP profiles: Apache with `.htaccess`, and NGINX. | **Apache first** (Classic PHP, with the `nosymfollow` view of ADR-0017), as WordPress and migrated sites expect `.htaccess`. NGINX + PHP follows within P1, after the catalogue (since 2026-12-22 as slice 13, after the exit check). | Slice 3 |
 | D5 | **How a personal server sends email** (alerts, invitations) while it hosts no email. | An outgoing SMTP relay in Settings: host, port, user and a sealed password, with a test button. Direct delivery waits for the mail stack in P2. | Slice 9 |
 | D6 | **The edge as its own package.** | `innkeeper-edge`, its own binary and systemd service in its own package, installed on servers with the edge role (ADR-0006). Its Caddy modules join the main `go.mod`. | Slice 1 |
 
@@ -105,13 +105,15 @@ Sizes are rough: **S** is about one pull request, **M** two or three, **L** four
 - Server checks: a Compose app with two services.
 - Design: [ADR-0026](adr/0026-compose-apps.md), its six questions decided by the owner on 2026-12-22 as recommended: the part of a Compose file that Innkeeper understands runs, and the rest is refused or marked as without effect; ready-made images only, as building comes with deploys from Git; Podman from the distributions; any image, with a project's own registry logins; images updated by hand; and the disk quotas in a slice of their own (slice 12). Its pull requests: container apps, the Compose reader, variables and registry logins in the contract, the store and the panel; the agent's Podman, ID ranges, units, networks, folders, health and logs; the edge's sites and routes to services, and image updates; the threat note and the attacks in the server checks.
 
-### 8. App Catalog and WordPress (M)
+### 8. App Catalog and WordPress (L)
 
-- Versioned manifests in a public Git repository, read by the control plane.
-- WordPress: install (site, database, WP-CLI), update with a backup first, magic login. A few container apps through slice 7.
-- NGINX + PHP as a second PHP profile, with WordPress and Laravel rewrite presets (D4).
+- Versioned manifests that come with Innkeeper and are updated with its releases. A public Git repository can follow, once it has signatures and reviews (ADR-0027, Q1).
+- WordPress: install (site, database, WP-CLI), update with a copy first that can be put back, magic login. A few container apps through slice 7: Uptime Kuma, Umami and Ghost.
+- Laravel: a new app with its database, queue worker and scheduler, on Apache.
+- A new app stays closed to visitors until its owner opens it.
+- NGINX + PHP was part of this slice until 2026-12-22. It is now slice 13.
 - Server checks: WordPress installed from the catalogue, and a Laravel app.
-- Design: [ADR-0027](adr/0027-app-catalogue-and-wordpress.md), proposed, with five questions for the owner. Two of its recommendations change this plan: the catalogue comes with Innkeeper at first, not from a public repository, and NGINX with PHP moves to a slice of its own after the exit check.
+- Design: [ADR-0027](adr/0027-app-catalogue-and-wordpress.md), its five questions decided by the owner on 2026-12-22 as recommended: the catalogue in Innkeeper itself; WordPress, Laravel, Uptime Kuma, Umami and Ghost first; WordPress updates with a copy and an undo of their own until backups exist; new apps closed until opened; and NGINX with PHP in a slice of its own (slice 13). Its pull requests: three faults that its lab found, the catalogue and the container apps; the lock on new apps; installing WordPress; WordPress's card, sign-in, updates and undo; Laravel, the threat note and the attacks in the server checks.
 
 ### 9. Backups (M)
 
@@ -140,6 +142,14 @@ Moved out of slice 7 by the owner on 2026-12-22 (ADR-0026, Q6). The exit check d
 - Turning them on needs the file system offline, which is a restart on most servers: the console says whether a server has them, and guides through it.
 - Usage in the panel, and what a project sees when it is full.
 - Server checks: a project stopped at its limit on both systems, containers included. It waits for the checks to run again, as Claude's container has no quotas.
+
+### 13. NGINX with PHP (M)
+
+Moved out of slice 8 by the owner on 2026-12-22 (ADR-0027, Q5). The exit check does not need it: WordPress and Laravel run on Apache.
+
+- NGINX + PHP as a second PHP profile, with WordPress and Laravel rewrite presets (D4), chosen per site.
+- It follows a site's links to its own files, race-free, with `disable_symlinks if_not_owner` (ADR-0017).
+- The same project isolation, logs and one-time sign-in as on Apache, and the static-file and cross-account attacks against it in the server checks.
 
 ## How the work runs
 

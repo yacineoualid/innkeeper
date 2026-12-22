@@ -126,7 +126,7 @@ The last column is what the agent writes. The lab also ran the virtual hosts exa
 - **What PHP sites rely on** is the distribution's Apache with Innkeeper's files, plus third-party PHP packages. Both repositories' keys are pinned, and the server checks install from them on every run, so a broken repository shows quickly (P1 plan, risks).
 - **Memory:** a PHP site costs nothing while idle. The first request after an idle stop waits for a cold start, about 50 to 90 ms.
 - **Apache serves every PHP site.** A broken virtual host is kept out by the check before the reload, so it cannot stop the others.
-- **Links:** Apache follows none, as ADR-0017 says. Sites that need one, such as Laravel's `public/storage`, use the NGINX profile (slice 8) or an `Alias` written by the agent.
+- **Links:** Apache follows none, as ADR-0017 says. Sites that need one, such as Laravel's `public/storage`, use the NGINX profile (slice 13 since 2026-12-22, ADR-0027) or an `Alias` written by the agent.
 - **One more firewall rule** (Apache's port, for the edge only) arrives before slice 10's firewall. It is written with nftables, as slice 10 will be.
 - **Slice 3's pull requests:**
   1. **the contract and the panel**: the PHP kind, versions and settings, and changing a site's kind;

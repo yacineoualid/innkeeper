@@ -85,7 +85,9 @@ Facts that shape the design, checked on 2026-12-22 (the lab is below):
 
 ## Questions for the owner
 
-| | Question | Recommended |
+The owner took all five recommendations on 2026-12-22.
+
+| | Question | Recommended and decided |
 |---|---|---|
 | Q1 | **Where the catalogue lives.** (a) In Innkeeper, updated with its releases. (b) In a public Git repository that every server reads, as the plan says. | **(a)** for now. Whoever can change a public catalogue can change what thousands of servers install, so (b) needs signatures and a review process first, and this repository is still private. The format is made so that (b) can follow, with the community's apps. |
 | Q2 | **Which apps come first.** (a) WordPress, Laravel, Uptime Kuma (monitoring), Umami (web statistics) and Ghost (a blog). (b) More, or others. | **(a)**. They cover the exit check and each kind of app: one container, a container with PostgreSQL, and one with MySQL. Each app added must be tested with every release. n8n is left out: its licence does not allow [charging others for access to it](https://docs.n8n.io/n8n-community-license/sustainable-use-license), which matters once hosting companies use Innkeeper. |
