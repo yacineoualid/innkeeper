@@ -166,6 +166,11 @@ function siteItem(name = site.name): Locator {
     .filter({ has: page.getByRole("heading", { name, exact: true }) });
 }
 
+/** The panel's card of a site's WordPress. */
+function wordPress(): Locator {
+  return siteItem(press.name).getByRole("region", { name: `WordPress of ${press.name}` });
+}
+
 /** A database's entry in the project's list of databases. */
 function databaseItem(name: string): Locator {
   return page
@@ -1343,16 +1348,23 @@ test("keeps a container app from the project's own code and from other projects"
  * What a button that opens a closed site gives its new tab. This browser
  * does not trust the test CA, so the tab is answered here.
  */
-async function closedSiteAddress(button: Locator, domain: string): Promise<string> {
+function closedSiteAddress(button: Locator, domain: string): Promise<string> {
+  return addressOfTab(
+    button,
+    domain,
+    /^https:\/\/[a-z.]+\/\.innkeeper\/open#key=[A-Za-z0-9_-]{43}&to=/,
+  );
+}
+
+/** Where a button that opens a new tab at a site leads it. */
+async function addressOfTab(button: Locator, domain: string, form: RegExp): Promise<string> {
   const host = `https://${domain}/**`;
   await page
     .context()
     .route(host, (route) => route.fulfill({ body: "", contentType: "text/html" }));
   try {
     const [tab] = await Promise.all([page.waitForEvent("popup"), button.click()]);
-    await expect
-      .poll(() => tab.url())
-      .toMatch(/^https:\/\/[a-z.]+\/\.innkeeper\/open#key=[A-Za-z0-9_-]{43}&to=/);
+    await expect.poll(() => tab.url(), { timeout: 60_000 }).toMatch(form);
     const address = tab.url();
     expect(await tab.evaluate(() => window.opener)).toBeNull();
     await tab.close();
@@ -1468,6 +1480,84 @@ test("installs WordPress from the catalogue, and gives another up", async () => 
   if (canCheckSystem) {
     systemCheck("wordpress", account, uid, press.name, press.domain, press.shown, "fr-FR");
   }
+});
+
+test("signs in to WordPress from the panel, once", async () => {
+  test.skip(phpSite.state !== "Ready", "PHP sites do not run here");
+  test.setTimeout(5 * 60_000);
+  await openProject();
+  const card = wordPress();
+  await expect(card.getByRole("heading", { name: /^WordPress \d/ })).toBeVisible({
+    timeout: 90_000,
+  });
+  const address = await addressOfTab(
+    card.getByRole("button", { name: `Sign in to the WordPress of ${press.name}` }),
+    press.domain,
+    /^https:\/\/[a-z.]+\/\.innkeeper\/login#[A-Za-z0-9_-]{43}$/,
+  );
+  await visit(address, async (tab) => {
+    await expect(tab).toHaveURL(`https://${press.domain}/wp-admin/`, { timeout: 30_000 });
+    await expect(tab.locator("#wp-admin-bar-my-account")).toContainText("Bonjour, ada");
+  });
+  // The same address again: the ticket is gone.
+  await visit(address, async (tab) => {
+    await expect(tab.getByRole("heading")).toHaveText("This link was used or is too old");
+  });
+  if (canCheckSystem) {
+    const other = await ensureAccount(victim.account);
+    const ticket = new URL(address).hash.slice(1);
+    systemCheck(
+      "wordpress-ticket",
+      ...[account, uid, press.name, press.domain, ticket, victim.account, other],
+    );
+  }
+});
+
+test("moves WordPress, updates it, and puts it back", async () => {
+  test.skip(phpSite.state !== "Ready" || !canCheckSystem, "the test cannot make WordPress old");
+  test.setTimeout(15 * 60_000);
+  const check = (action: string) => systemCheck(action, account, uid, press.name, press.domain);
+  check("wordpress-age");
+  await openProject();
+  const card = wordPress();
+  await expect(card.getByText("WordPress lives at https://old.innkeeper.test")).toBeVisible({
+    timeout: 90_000,
+  });
+  await card.getByRole("button", { name: `Move it to ${press.domain}` }).click();
+  await expect(card.getByText("WordPress lives at the site's address now.")).toBeVisible({
+    timeout: 3 * 60_000,
+  });
+  check("wordpress-moved");
+
+  // From the version of before to the newest, and back.
+  const update = card.getByRole("button", { name: `Update the WordPress of ${press.name}` });
+  await expect(card.getByRole("heading", { name: "WordPress 7.1", exact: true })).toBeVisible({
+    timeout: 60_000,
+  });
+  await expect(card.getByRole("checkbox", { name: "Classic Editor (plugin)" })).toBeChecked();
+  await update.click();
+  await expect(card.getByText("The update is done, and the site works.")).toBeVisible({
+    timeout: 5 * 60_000,
+  });
+  check("wordpress-updated");
+  await card.getByRole("button", { name: /^Undo the last change/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Put it back" }).click();
+  await expect(card.getByText("The site is back as it was when the copy was made.")).toBeVisible({
+    timeout: 3 * 60_000,
+  });
+  check("wordpress-old");
+
+  // An update that breaks the site goes back by itself.
+  check("wordpress-trap");
+  await expect(card.getByRole("checkbox", { name: "WordPress", exact: true })).toBeChecked({
+    timeout: 60_000,
+  });
+  await update.click();
+  await expect(card.getByText("The update broke the site, so it is back as it was")).toBeVisible({
+    timeout: 5 * 60_000,
+  });
+  await expect(card.getByText("The site answered 500 Internal Server Error.")).toBeVisible();
+  check("wordpress-old");
 });
 
 test("removes the account while its process runs", async () => {
