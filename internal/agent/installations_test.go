@@ -45,7 +45,7 @@ func newInstallTest(t *testing.T) *installTest {
 		isRoot: func() bool { return true }, selinux: func() bool { return false }, now: time.Now,
 	}
 	h.installations = &installations{
-		procs: procs, sites: &sites{users: users, root: root, fchown: func(int, int, int) error { return nil }},
+		procs: procs, wordpress: newWordPress(procs), sites: &sites{users: users, root: root, fchown: func(int, int, int) error { return nil }},
 		wpCLI: func(context.Context) error { return h.tool },
 	}
 	return h

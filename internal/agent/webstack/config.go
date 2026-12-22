@@ -3,7 +3,9 @@
 package webstack
 
 import (
+	_ "embed" // for the sign-in page
 	"fmt"
+	"path"
 	"strconv"
 	"strings"
 )
@@ -237,9 +239,44 @@ func vhostConf(st Site, logDir string) string {
         ProxyFCGISetEnvIf "true" REQUEST_SCHEME "https"
         ProxyFCGISetEnvIf "true" SERVER_PORT "443"
     </Location>
+    # Signing in to WordPress from the panel (ADR-0027, decision 7). The page
+    # is root's and outside the site, so no .htaccess file applies to it.
+    AliasMatch "^/\.innkeeper/login$" "` + LoginPage + `"
+    <Directory "` + path.Dir(LoginPage) + `">
+        Options None
+        AllowOverride None
+        Require all granted
+    </Directory>
+    <LocationMatch "^/\.innkeeper/login$">
+        ProxyFCGISetEnvIf "true" SCRIPT_FILENAME "` + LoginPage + `"
+    </LocationMatch>
+    # While the agent puts a copy of WordPress back (decision 8). Its database
+    # is empty for a moment then, and its own installer would answer.
+    RewriteEngine On
+    RewriteCond "` + ClosedFile(st.Account, st.Name) + `" -f
+    RewriteRule "^" "-" [R=503,L]
+    ErrorDocument 503 "` + closedPage + `"
 </VirtualHost>
 `
 }
+
+// LoginPage signs people in to their site's WordPress from the panel.
+const LoginPage = "/usr/share/innkeeper/wordpress/login.php"
+
+//go:embed login.php
+var loginPage []byte
+
+// ClosedFile closes a site at the web server while it exists: every request
+// is answered with a page that says so. Only root can make it.
+func ClosedFile(account, siteName string) string {
+	return closedDir + "/" + account + "-" + siteName
+}
+
+const (
+	closedDir = "/etc/innkeeper/closed-sites"
+	// closedPage is also for a PHP-FPM that does not answer.
+	closedPage = "<!doctype html><title>Back in a moment</title><h1>Back in a moment</h1><p>This site cannot be shown now. Try again soon.</p>"
+)
 
 // toolsVhostConf is the database tools' virtual host (ADR-0023, decision
 // 7): phpMyAdmin and Adminer under their own host name, never the panel's.

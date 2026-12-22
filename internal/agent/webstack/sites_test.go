@@ -80,10 +80,22 @@ func TestSyncUbuntu(t *testing.T) {
 		"AllowOverride AuthConfig Indexes Limit Options=ExecCGI,FollowSymLinks,Includes,IncludesNOEXEC,Indexes,MultiViews,SymLinksIfOwnerMatch Nonfatal=All\n",
 		"ErrorLog /var/log/apache2/innkeeper/alice-blog/error.log\n",
 		"CustomLog /var/log/apache2/innkeeper/alice-blog/access.log innkeeper\n",
+		// Signing in to WordPress, and closing the site (ADR-0027).
+		`AliasMatch "^/\.innkeeper/login$" "/usr/share/innkeeper/wordpress/login.php"`,
+		`ProxyFCGISetEnvIf "true" SCRIPT_FILENAME "/usr/share/innkeeper/wordpress/login.php"`,
+		`RewriteCond "/etc/innkeeper/closed-sites/alice-blog" -f` + "\n" + `    RewriteRule "^" "-" [R=503,L]` + "\n",
 	} {
 		if !strings.Contains(vhost, want) {
 			t.Errorf("the virtual host lacks %q", want)
 		}
+	}
+	// Apache and the sites' users read the page; only root changes it, or
+	// closes a site.
+	if fi, err := os.Stat(filepath.Join(root, LoginPage)); err != nil || fi.Mode().Perm() != 0o644 {
+		t.Errorf("the sign-in page: %v, %v", fi, err)
+	}
+	if fi, err := os.Stat(filepath.Join(root, "etc/innkeeper/closed-sites")); err != nil || fi.Mode().Perm() != 0o755 {
+		t.Errorf("the closed sites: %v, %v", fi, err)
 	}
 	// Logs out of homes, readable by root only.
 	if fi, err := os.Stat(filepath.Join(root, "var/log/apache2/innkeeper/alice-blog")); err != nil || fi.Mode().Perm() != 0o750 {

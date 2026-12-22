@@ -145,6 +145,15 @@ func (s *Stack) Sync(ctx context.Context, sites []Site, tools *Tools) error {
 		}
 	}
 
+	if len(sites) > 0 {
+		if _, err := s.write(LoginPage, loginPage, 0o644); err != nil {
+			return err
+		}
+		if err := s.mkdirMode(closedDir, 0o755); err != nil {
+			return err
+		}
+	}
+
 	var unitsChanged, apacheChanged bool
 	var restart, start []string
 	write := func(path, body string, changed *bool) (bool, error) {

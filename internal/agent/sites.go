@@ -69,6 +69,8 @@ type sites struct {
 	// tools installs the database tools' files (ADR-0023, decision 7),
 	// which Apache serves with the sites.
 	tools ToolsInstaller
+	// removed is told of each site that is removed; nil in some tests.
+	removed func(ctx context.Context, spec *agentv1.SiteSpec) error
 }
 
 // ToolsInstaller puts the database tools in place; *dbtools.Installer is
@@ -350,7 +352,7 @@ func (s *sites) Apply(ctx context.Context, obj *agentv1.DesiredObject) Result {
 
 // Delete takes the site's routes off the edge. Its files stay in the
 // account's home, which goes when the account goes.
-func (s *sites) Delete(ctx context.Context, _ *agentv1.DesiredObject) Result {
+func (s *sites) Delete(ctx context.Context, obj *agentv1.DesiredObject) Result {
 	// The routes go first, then the virtual host and, if no other site uses
 	// it, the pool.
 	if r := s.publish(ctx); r != nil {
@@ -358,6 +360,11 @@ func (s *sites) Delete(ctx context.Context, _ *agentv1.DesiredObject) Result {
 	}
 	if err := s.syncWeb(ctx); err != nil {
 		return failed("WebStack", "removing the site from Apache failed: "+err.Error())
+	}
+	if spec, bad := siteOf(obj); bad == nil && s.removed != nil {
+		if err := s.removed(ctx, spec); err != nil {
+			return failed("SystemError", err.Error())
+		}
 	}
 	return deleted()
 }

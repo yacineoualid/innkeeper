@@ -45,7 +45,7 @@ const (
 	installLook = 2 * time.Second
 )
 
-//go:embed wordpress.sh
+//go:embed wordpress-install.sh
 var wordpressInstaller string
 
 // installations puts apps of the catalogue into new sites (ADR-0027,
@@ -65,6 +65,8 @@ type installations struct {
 	wpCLI   func(ctx context.Context) error
 	objects func(kind string) []*agentv1.DesiredObject
 	requeue func(kind, id string)
+	// wordpress looks after WordPress once it is there, whoever installed it.
+	wordpress *wordPress
 
 	mu sync.Mutex
 	// seen is each installation's state at the last look.
@@ -72,7 +74,8 @@ type installations struct {
 }
 
 func newInstallations(procs *processes, web *sites) *installations {
-	i := &installations{procs: procs, sites: web}
+	i := &installations{procs: procs, sites: web, wordpress: newWordPress(procs)}
+	web.removed = i.wordpress.forget
 	if m, ok := procs.runtimes.(*runtimes.Manager); ok {
 		i.wpCLI = m.EnsureWPCLI
 	}
@@ -80,7 +83,11 @@ func newInstallations(procs *processes, web *sites) *installations {
 }
 
 func (i *installations) useDesired(objects func(kind string) []*agentv1.DesiredObject) {
-	i.objects = objects
+	i.objects, i.wordpress.objects = objects, objects
+}
+
+func (i *installations) answer(ctx context.Context, req *agentv1.AgentRequest) (*agentv1.AgentResponse, bool) {
+	return i.wordpress.answer(ctx, req)
 }
 
 func (i *installations) useRequeue(requeue func(kind, id string)) { i.requeue = requeue }
@@ -534,6 +541,9 @@ func (i *installations) background(ctx context.Context) {
 	if !i.procs.isRoot() || !i.procs.units.Running() {
 		return
 	}
+	var wg sync.WaitGroup
+	wg.Go(func() { i.wordpress.background(ctx) })
+	defer wg.Wait()
 	t := time.NewTicker(installLook)
 	defer t.Stop()
 	for {

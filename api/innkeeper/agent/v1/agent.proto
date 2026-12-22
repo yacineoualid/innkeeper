@@ -240,6 +240,10 @@ message AgentRequest {
     ReadVolumeSizesRequest read_volume_sizes = 24;
     UpdateContainerImagesRequest update_container_images = 25;
     ReadDiskSpaceRequest read_disk_space = 26;
+    ReadWordPressRequest read_wordpress = 27;
+    SignInWordPressRequest sign_in_wordpress = 28;
+    StartWordPressJobRequest start_wordpress_job = 29;
+    ReadWordPressJobRequest read_wordpress_job = 30;
   }
 }
 
@@ -265,6 +269,10 @@ message AgentResponse {
     ReadVolumeSizesResponse read_volume_sizes = 24;
     UpdateContainerImagesResponse update_container_images = 25;
     ReadDiskSpaceResponse read_disk_space = 26;
+    ReadWordPressResponse read_wordpress = 27;
+    SignInWordPressResponse sign_in_wordpress = 28;
+    StartWordPressJobResponse start_wordpress_job = 29;
+    ReadWordPressJobResponse read_wordpress_job = 30;
   }
 }
 
@@ -545,6 +553,145 @@ message OpenDatabaseToolResponse {
   google.protobuf.Timestamp session_expires_at = 3;
   // The temporary user's name, for the audit log.
   string user = 4;
+}
+
+// ReadWordPressRequest asks what WordPress a PHP site has (ADR-0027,
+// decision 6). The site's own code runs for the answer, as the account and in
+// its cage, and with a time limit. So whatever it says of itself may be
+// anything that text can be.
+message ReadWordPressRequest {
+  string account = 1;
+  // The site's name.
+  string site = 2;
+  // Ask WordPress.org for updates again, and not what the site knows.
+  bool refresh = 3;
+}
+
+message ReadWordPressResponse {
+  // The site has no WordPress; nothing else is set.
+  bool absent = 1;
+  // The server installs what it reads WordPress with; ask again in a few
+  // seconds. Nothing else is set.
+  bool preparing = 2;
+  // Such as 7.2.
+  string version = 3;
+  // The newest version, if it is another one.
+  string new_version = 4;
+  // Where WordPress says that it is, such as https://example.com.
+  string home = 5;
+  string site_url = 6;
+  repeated WordPressExtension plugins = 7;
+  repeated WordPressExtension themes = 8;
+  // Newer translations wait.
+  bool translations = 9;
+  repeated WordPressAdministrator administrators = 10;
+  // Why the site's own code does not run, in its words; what is set besides
+  // was read without it.
+  string error = 11;
+}
+
+// WordPressExtension is a plugin or a theme.
+message WordPressExtension {
+  // As updates name it, such as classic-editor.
+  string name = 1;
+  string title = 2;
+  string version = 3;
+  // The newest version, if it is another one that it can be updated to.
+  string new_version = 4;
+  bool active = 5;
+}
+
+message WordPressAdministrator {
+  string login = 1;
+  string display_name = 2;
+}
+
+// SignInWordPressRequest asks for a ticket that signs one administrator of a
+// site's WordPress in, once (ADR-0027, decision 7).
+message SignInWordPressRequest {
+  string account = 1;
+  string site = 2;
+  string login = 3;
+}
+
+message SignInWordPressResponse {
+  // For /.innkeeper/login on the site, after the address's #.
+  string ticket = 1;
+  google.protobuf.Timestamp expires_at = 2;
+  // Where WordPress says that its dashboard is: the browser must be signed in
+  // at that host.
+  string site_url = 3;
+}
+
+// StartWordPressJobRequest changes a site's WordPress: one thing at a time
+// (ADR-0027, decision 8). An update and a move first copy the site's files,
+// without its uploads, and its database. If the site worked before and does
+// not afterwards, the agent puts the copy back at once.
+message StartWordPressJobRequest {
+  string account = 1;
+  string site = 2;
+  oneof job {
+    WordPressUpdate update = 3;
+    WordPressUndo undo = 4;
+    WordPressMove move = 5;
+  }
+}
+
+// WordPressUpdate updates what it names to the newest versions.
+message WordPressUpdate {
+  bool core = 1;
+  // By their names (WordPressExtension.name).
+  repeated string plugins = 2;
+  repeated string themes = 3;
+  bool translations = 4;
+}
+
+// WordPressUndo puts the last copy back.
+message WordPressUndo {}
+
+// WordPressMove has WordPress live at another address of the site.
+message WordPressMove {
+  // Such as https://example.com.
+  string url = 1;
+}
+
+message StartWordPressJobResponse {}
+
+// ReadWordPressJobRequest asks for a site's last job.
+message ReadWordPressJobRequest {
+  string account = 1;
+  string site = 2;
+}
+
+message ReadWordPressJobResponse {
+  // Not set if there was none.
+  WordPressJob job = 1;
+  // When the copy that WordPressUndo puts back was made; not set if there is
+  // none.
+  google.protobuf.Timestamp copy_made_at = 2;
+}
+
+// WordPressJob is a job and how it does.
+message WordPressJob {
+  enum State {
+    STATE_UNSPECIFIED = 0;
+    STATE_RUNNING = 1;
+    STATE_SUCCEEDED = 2;
+    // It failed, and the site works, with what was done until then.
+    STATE_FAILED = 3;
+    // The site no longer worked, so the copy was put back.
+    STATE_PUT_BACK = 4;
+  }
+  // "update", "undo" or "move".
+  string kind = 1;
+  State state = 2;
+  google.protobuf.Timestamp started_at = 3;
+  // Not set while it runs.
+  google.protobuf.Timestamp ended_at = 4;
+  // What it says of itself, oldest first: the last lines.
+  repeated string lines = 5;
+  // Why it failed, or what was wrong with the site.
+  string message = 6;
 }
 
 // OpenTerminalRequest asks for a shell as an account, in its cage and its

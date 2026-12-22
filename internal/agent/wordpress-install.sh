@@ -98,6 +98,8 @@ $table_prefix = 'wp_';
 
 define( 'WP_DEBUG', false );
 
+/* That's all, stop editing! Happy publishing. */
+
 if ( ! defined( 'ABSPATH' ) ) {
 	define( 'ABSPATH', __DIR__ . '/' );
 }
