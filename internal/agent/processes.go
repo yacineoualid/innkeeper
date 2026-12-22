@@ -327,8 +327,10 @@ func (p *processes) result(ctx context.Context, id string, spec *agentv1.Process
 		}
 		return degraded("Starting", "it is starting")
 	case "failed":
+		// After a crash loop systemd keeps the last crash's result, not
+		// start-limit-hit: the count of restarts tells.
 		why := fmt.Sprintf("it stopped (%s), and systemd did not start it again", st.Result)
-		if st.Result == "start-limit-hit" {
+		if st.Result == "start-limit-hit" || st.Restarts >= startBurst {
 			why = fmt.Sprintf("it stopped %d times within %d minutes, so systemd stopped trying", startBurst, int(startWindow.Minutes()))
 		}
 		return failed("Stopped", fmt.Sprintf("%s; the agent starts it again %d minutes after it last did.%s",
@@ -576,10 +578,11 @@ func rhelSELinux(root string) bool {
 // come from the Service file on standard input, which systemd opens as
 // root, before it drops privileges. Names are checked by processOf.
 //
-// The hardening is PHP-FPM's (ADR-0021), but for three options that
-// bubblewrap cannot work under: ProtectKernelTunables= and
-// ProtectKernelLogs= cover parts of /proc, after which the kernel refuses
-// the cage a /proc of its own; the system call filter is the cage's.
+// The hardening is PHP-FPM's (ADR-0021), but for four options.
+// ProtectKernelTunables=, ProtectKernelLogs= and ProtectHostname= each
+// cover files under /proc, after which the kernel refuses the cage a /proc
+// of its own and bubblewrap stops; the cage has a host name of its own.
+// The system call filter is the cage's.
 func processUnitFile(spec *agentv1.ProcessSpec, selinux bool) string {
 	var b strings.Builder
 	what := "worker"
@@ -619,7 +622,6 @@ LockPersonality=yes
 ProtectKernelModules=yes
 ProtectControlGroups=yes
 ProtectClock=yes
-ProtectHostname=yes
 SystemCallArchitectures=native
 `, account.Home(spec.GetAccount()))
 	if selinux {
@@ -727,7 +729,9 @@ func (systemctlUnits) State(ctx context.Context, unit string) (unitState, error)
 }
 
 func (systemctlUnits) Journal(ctx context.Context, unit string, n int) []string {
-	out, err := output(ctx, "journalctl", "--unit="+unit, "--lines="+strconv.Itoa(n), "--output=cat", "--no-pager", "--quiet")
+	// The process's own lines: with --unit, systemd's lines about it would
+	// push them out.
+	out, err := output(ctx, "journalctl", "_SYSTEMD_UNIT="+unit, "--lines="+strconv.Itoa(n), "--output=cat", "--no-pager", "--quiet")
 	if err != nil {
 		return nil
 	}
