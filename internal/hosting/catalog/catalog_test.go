@@ -36,7 +36,7 @@ func TestBuiltIn(t *testing.T) {
 			t.Errorf("%s: its summary or its setup is not a short sentence", a.ID)
 		}
 	}
-	if got := strings.Join(names, " "); got != "ghost umami uptime-kuma wordpress" {
+	if got := strings.Join(names, " "); got != "ghost laravel umami uptime-kuma wordpress" {
 		t.Errorf("apps %s", got)
 	}
 	if _, ok := c.Find("ghost"); !ok {
@@ -141,6 +141,7 @@ languages:
 		"a language twice":  {good + "  - {code: fr_FR, name: Français}\n", "there twice"},
 		"a bad language":    {good + "  - {code: --path=x, name: X}\n", "not valid"},
 		"no languages":      {good[:strings.Index(good, "languages:")], "no languages"},
+		"Laravel in French": {strings.Replace(good, "installer: wordpress", "installer: laravel", 1), "only WordPress has languages"},
 	} {
 		if _, err := load(tc.manifest, nil); err == nil || !strings.Contains(err.Error(), tc.problem) {
 			t.Errorf("%s: %v, want %q", name, err, tc.problem)

@@ -3,9 +3,9 @@
 
 -- name: InsertAppInstallation :exec
 INSERT INTO app_installations (id, account_id, site_id, database_id, database_user_id, catalog_app,
-    title, language, admin_user, admin_email, password_sealed, created_by, created_at, updated_at)
+    title, language, admin_user, admin_email, queue_worker, scheduler, password_sealed, created_by, created_at, updated_at)
 VALUES (@id, @account_id, @site_id, @database_id, @database_user_id, @catalog_app,
-    @title, @language, @admin_user, @admin_email, @password_sealed, @created_by, @now, @now);
+    @title, @language, @admin_user, @admin_email, @queue_worker, @scheduler, @password_sealed, @created_by, @now, @now);
 
 -- name: GetAppInstallation :one
 -- An installation, whatever became of it, with what its server needs.
@@ -52,6 +52,10 @@ WHERE id = @id AND finished_at IS NULL AND removed_at IS NULL;
 UPDATE app_installations SET finished_at = @now::timestamptz, updated_at = @now, generation = generation + 1, password_sealed = NULL
 WHERE id = @id AND finished_at IS NULL AND removed_at IS NULL
 RETURNING *;
+
+-- name: ForgetLaravelProcesses :exec
+-- A new Laravel app's processes were made.
+UPDATE app_installations SET queue_worker = false, scheduler = false WHERE id = @id;
 
 -- name: RemoveAppInstallation :exec
 UPDATE app_installations SET removed_at = @now::timestamptz, updated_at = @now, generation = generation + 1, password_sealed = NULL

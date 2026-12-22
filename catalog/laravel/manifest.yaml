@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: Apache-2.0
+revision: 1
+name: Laravel
+summary: A new app on the PHP framework, for you to build on.
+website: https://laravel.com
+licence: MIT
+memory_mib: 150
+disk_mib: 100
+installer: laravel

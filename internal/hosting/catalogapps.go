@@ -44,7 +44,7 @@ func (h catalogHandler) ListCatalogApps(ctx context.Context, req *hostingv1.List
 		res.Apps = append(res.Apps, &hostingv1.CatalogApp{
 			Id: a.ID, Name: a.Name, Summary: a.Summary, Website: a.Website, Licence: a.Licence, Revision: a.Revision,
 			MemoryBytes: uint64(a.MemoryMiB) << 20, DiskBytes: uint64(a.DiskMiB) << 20,
-			Setup: &hostingv1.CatalogSetup{Path: a.Setup.Path, Text: a.Setup.Text}, Wordpress: wordPressChoices(a),
+			Setup: &hostingv1.CatalogSetup{Path: a.Setup.Path, Text: a.Setup.Text}, Wordpress: wordPressChoices(a), Laravel: laravelChoices(a),
 		})
 	}
 	account, err := q.GetHostingAccount(ctx, id)
@@ -72,6 +72,14 @@ func wordPressChoices(a catalog.App) *hostingv1.WordPressChoices {
 	return c
 }
 
+// laravelChoices is what to ask for Laravel; nil for any other app.
+func laravelChoices(a catalog.App) *hostingv1.LaravelChoices {
+	if a.Installer != installation.Laravel {
+		return nil
+	}
+	return &hostingv1.LaravelChoices{QueueWorkerCommand: installation.LaravelQueueWorker, SchedulerCommand: installation.LaravelScheduler}
+}
+
 func (h catalogHandler) InstallCatalogApp(ctx context.Context, req *hostingv1.InstallCatalogAppRequest) (*hostingv1.InstallCatalogAppResponse, error) {
 	s := h.s
 	p, ok := auth.PrincipalFrom(ctx)
@@ -86,11 +94,13 @@ func (h catalogHandler) InstallCatalogApp(ctx context.Context, req *hostingv1.In
 	if !ok {
 		return nil, connect.NewError(connect.CodeNotFound, "the catalogue has no such app")
 	}
-	if app.Installer == installation.WordPress {
-		return h.installWordPress(ctx, req, app, p, accountID)
+	for other, set := range map[string]bool{installation.WordPress: req.GetWordpress() != nil, installation.Laravel: req.GetLaravel() != nil} {
+		if set && app.Installer != other {
+			return nil, connect.NewError(connect.CodeInvalidArgument, "these settings are for another app than "+app.Name)
+		}
 	}
-	if req.GetWordpress() != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "these settings are for WordPress, not for "+app.Name)
+	if app.Installer != "" {
+		return h.installIntoSite(ctx, req, app, p, accountID)
 	}
 	// The site has the stricter rule for its name, but for the last letter.
 	name := req.GetName()

@@ -25,8 +25,8 @@ An app that is installed into a site, and not run in containers, has these inste
 
 | Key | What |
 |---|---|
-| `installer` | What installs it: code in the agent, which the manifest only names. `wordpress` is the one there is |
-| `languages` | Those that it can be installed in, each with its `code` for the app and its `name` in the language itself. The first is the default |
+| `installer` | What installs it: code in the agent, which the manifest only names. `wordpress` or `laravel` |
+| `languages` | For WordPress: those that it can be installed in, each with its `code` for the app and its `name` in the language itself. The first is the default |
 
 A variable's value is from:
 

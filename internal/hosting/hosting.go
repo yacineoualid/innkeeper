@@ -136,6 +136,7 @@ func (s *Service) Subscribers() []jobs.Subscriber {
 		{Name: "database-users-sync", Types: []string{EventDatabaseUserChanged}, Handle: s.syncDatabaseUser},
 		{Name: "processes-sync", Types: []string{EventProcessChanged}, Handle: s.syncProcess},
 		{Name: "app-installations-sync", Types: []string{EventInstallationChanged}, Handle: s.syncInstallation},
+		{Name: "laravel-processes", Types: []string{EventInstallationChanged}, Handle: s.makeLaravelProcesses},
 		{Name: "container-apps-sync", Types: []string{EventContainerAppChanged}, Handle: s.syncContainerApp},
 		// The server's public address names the database tools' host.
 		{Name: "database-tools-sync", Types: []string{setup.EventChanged}, Handle: s.syncAllDatabaseTools},

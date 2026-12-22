@@ -17,8 +17,18 @@ import (
 // Kind is the kind of an installation's object in a server's desired state.
 const Kind = "app_installation"
 
-// WordPress is the installer that a catalogue's manifest names for it.
-const WordPress = "wordpress"
+// The installers that a catalogue's manifest may name.
+const (
+	WordPress = "wordpress"
+	Laravel   = "laravel"
+)
+
+// What Laravel's own processes run, in the app's folder (ADR-0027, decision
+// 9). A worker ends after an hour and starts again, so that it uses new code.
+const (
+	LaravelQueueWorker = "php artisan queue:work --tries=3 --max-time=3600"
+	LaravelScheduler   = "php artisan schedule:run"
+)
 
 const (
 	maxTitle = 200

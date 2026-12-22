@@ -4,6 +4,7 @@ package hosting
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -87,18 +88,22 @@ func TestListCatalogApps(t *testing.T) {
 		return res
 	}
 	res := list()
-	if len(res.GetApps()) != 4 || res.GetFreeDiskBytes() != 5<<30 {
+	if len(res.GetApps()) != 5 || res.GetFreeDiskBytes() != 5<<30 {
 		t.Errorf("%v", res)
 	}
 	if g := res.GetApps()[0]; g.GetId() != "ghost" || g.GetName() != "Ghost" || g.GetMemoryBytes() == 0 || g.GetDiskBytes() == 0 ||
 		g.GetSetup().GetPath() != "/ghost" || g.GetLicence() != "MIT" {
 		t.Errorf("%v", g)
 	}
+	if l := res.GetApps()[1]; l.GetId() != "laravel" || l.GetLaravel().GetQueueWorkerCommand() != "php artisan queue:work --tries=3 --max-time=3600" ||
+		l.GetLaravel().GetSchedulerCommand() != "php artisan schedule:run" || l.GetWordpress() != nil {
+		t.Errorf("%v", l)
+	}
 	// The list is there when the server is not.
 	h.svc.ask = func(context.Context, uuid.UUID, *agentv1.AgentRequest, time.Duration) (*agentv1.AgentResponse, error) {
 		return nil, nodes.ErrOffline
 	}
-	if res := list(); len(res.GetApps()) != 4 || res.GetFreeDiskBytes() != 0 {
+	if res := list(); len(res.GetApps()) != 5 || res.GetFreeDiskBytes() != 0 {
 		t.Errorf("without the server: %v", res)
 	}
 	if _, err := c.ListCatalogApps(h.owner, &hostingv1.ListCatalogAppsRequest{ProjectId: uuid.NewString()}); codeOf(err) != connect.CodeNotFound {
@@ -276,10 +281,7 @@ func TestUpgradeCatalogApp(t *testing.T) {
 
 	// The next release of Innkeeper has a newer file, with a variable more.
 	next := h.svc.cfg.Catalog
-	i := 1
-	if next[i].ID != "umami" {
-		t.Fatalf("apps %v", next)
-	}
+	i := slices.IndexFunc(next, func(a catalog.App) bool { return a.ID == "umami" })
 	next[i].Revision, next[i].Notes = 3, "Umami keeps its sessions."
 	next[i].Variables = append(next[i].Variables, catalog.Variable{Name: "SESSION_KEY", From: catalog.HexKey}, catalog.Variable{Name: "SITE", From: catalog.URL})
 	next[i].File = strings.Replace(next[i].File, "      APP_SECRET:", "      SESSION_KEY: ${SESSION_KEY}\n      SITE: ${SITE}\n      APP_SECRET:", 1)

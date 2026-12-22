@@ -314,7 +314,7 @@ func TestGiveUpWordPress(t *testing.T) {
 }
 
 func TestDatabaseParts(t *testing.T) {
-	for in, want := range map[string]string{"my-blog": "my_blog my_blog_2", "24h": "wp_24h wp_24h_2", strings.Repeat("a", 32): strings.Repeat("a", 32) + " " + strings.Repeat("a", 30) + "_2"} {
+	for in, want := range map[string]string{"my-blog": "my_blog my_blog_2", "24h": "db_24h db_24h_2", strings.Repeat("a", 32): strings.Repeat("a", 32) + " " + strings.Repeat("a", 30) + "_2"} {
 		got := databaseParts(in)
 		if strings.Join(got[:2], " ") != want || len(got) != 10 {
 			t.Errorf("%s: %v", in, got)

@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"net/netip"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -24,6 +25,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/hosting/catalog"
 	"github.com/yacineoualid/innkeeper/internal/hosting/database"
 	"github.com/yacineoualid/innkeeper/internal/hosting/installation"
+	"github.com/yacineoualid/innkeeper/internal/hosting/process"
 	"github.com/yacineoualid/innkeeper/internal/hosting/site"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/store"
@@ -72,9 +74,9 @@ func checkWordPress(app catalog.App, w *hostingv1.WordPressSettings) (*agentv1.W
 	return out, nil
 }
 
-// installWordPress makes a site and a database for WordPress, and asks the
-// project's server to install it: all of it, or nothing.
-func (h catalogHandler) installWordPress(ctx context.Context, req *hostingv1.InstallCatalogAppRequest, app catalog.App, p *auth.Principal, accountID uuid.UUID) (*hostingv1.InstallCatalogAppResponse, error) {
+// installIntoSite makes a site and a database for an app with an installer,
+// and asks the project's server to install it: all of it, or nothing.
+func (h catalogHandler) installIntoSite(ctx context.Context, req *hostingv1.InstallCatalogAppRequest, app catalog.App, p *auth.Principal, accountID uuid.UUID) (*hostingv1.InstallCatalogAppResponse, error) {
 	s := h.s
 	name := req.GetName()
 	if err := site.CheckName(name); err != nil {
@@ -84,9 +86,11 @@ func (h catalogHandler) installWordPress(ctx context.Context, req *hostingv1.Ins
 	if err != nil {
 		return nil, err
 	}
-	w, err := checkWordPress(app, req.GetWordpress())
-	if err != nil {
-		return nil, err
+	var w *agentv1.WordPressInstallation // nil, and so empty, for Laravel
+	if app.Installer == installation.WordPress {
+		if w, err = checkWordPress(app, req.GetWordpress()); err != nil {
+			return nil, err
+		}
 	}
 	sites := siteHandler{s}
 	ip, now := auth.PeerAddr(ctx), s.cfg.Now()
@@ -103,6 +107,9 @@ func (h catalogHandler) installWordPress(ctx context.Context, req *hostingv1.Ins
 		}
 		if address == "" {
 			return connect.NewError(connect.CodeInvalidArgument, app.Name+" must know its address: enter a domain")
+		}
+		if err := roomForLaravel(ctx, q, a.ID, req.GetLaravel()); err != nil {
+			return err
 		}
 		// The folder of an installation that was given up must be gone first.
 		if busy, err := q.AppInstallationOnServer(ctx, db.AppInstallationOnServerParams{AccountID: a.ID, SiteName: name}); err != nil {
@@ -130,6 +137,7 @@ func (h catalogHandler) installWordPress(ctx context.Context, req *hostingv1.Ins
 		if err := q.InsertAppInstallation(ctx, db.InsertAppInstallationParams{
 			ID: id, AccountID: a.ID, SiteID: created.ID, DatabaseID: database, DatabaseUserID: user, CatalogApp: app.ID,
 			Title: w.GetTitle(), Language: w.GetLanguage(), AdminUser: w.GetAdminUser(), AdminEmail: w.GetAdminEmail(),
+			QueueWorker: req.GetLaravel().GetQueueWorker(), Scheduler: req.GetLaravel().GetScheduler(),
 			PasswordSealed: sealed, CreatedBy: &p.UserID, Now: now,
 		}); err != nil {
 			return err
@@ -152,7 +160,7 @@ func databaseParts(siteName string) []string {
 	const longest = 32
 	base := strings.ReplaceAll(siteName, "-", "_")
 	if database.CheckName(base) != nil { // it begins with a digit
-		base = "wp_" + base
+		base = "db_" + base
 	}
 	parts := make([]string, 0, 10)
 	for n := range 10 {
@@ -293,22 +301,31 @@ func (s *Service) syncInstallation(ctx context.Context, e jobs.Event) error {
 		if err != nil {
 			return placement{}, err
 		}
-		o.spec = &agentv1.DesiredObject{Spec: &agentv1.DesiredObject_AppInstallation{AppInstallation: &agentv1.AppInstallationSpec{
+		spec := &agentv1.AppInstallationSpec{
 			Account: i.AccountName, Uid: uint32(i.Uid), Site: i.SiteName, PhpVersion: i.PhpVersion, //nolint:gosec // UIDs are in the account range
 			Database: i.DatabaseName, DatabaseUser: i.DatabaseUserName,
 			DatabasePassword: &agentv1.SealedValue{Sealed: i.PasswordSealed, Aad: installationAAD(id)},
 			Url:              address,
-			App: &agentv1.AppInstallationSpec_Wordpress{Wordpress: &agentv1.WordPressInstallation{
+		}
+		switch app, _ := s.cfg.Catalog.Find(i.CatalogApp); app.Installer {
+		case installation.WordPress:
+			spec.App = &agentv1.AppInstallationSpec_Wordpress{Wordpress: &agentv1.WordPressInstallation{
 				Title: i.Title, Language: i.Language, AdminUser: i.AdminUser, AdminEmail: i.AdminEmail,
-			}},
-		}}}
+			}}
+		case installation.Laravel:
+			spec.App = &agentv1.AppInstallationSpec_Laravel{Laravel: &agentv1.LaravelInstallation{}}
+		default:
+			return placement{}, errors.New("the catalogue has no app " + i.CatalogApp + " to install into a site")
+		}
+		o.spec = &agentv1.DesiredObject{Spec: &agentv1.DesiredObject_AppInstallation{AppInstallation: spec}}
 		return o, nil
 	})
 }
 
 // installationFinished runs when a server says that an app is in its site:
 // the password is forgotten, the site opens to visitors, and the
-// installation leaves the server.
+// installation leaves the server. The server's lock is held, which comes after
+// a project's: so Laravel's processes are for makeLaravelProcesses.
 func (s *Service) installationFinished(ctx context.Context, tx pgx.Tx, q *db.Queries, id uuid.UUID, now time.Time) error {
 	i, err := q.GetAppInstallation(ctx, id)
 	if store.IsNotFound(err) {
@@ -344,6 +361,124 @@ func (s *Service) installationFinished(ctx context.Context, tx pgx.Tx, q *db.Que
 		return err
 	}
 	return publishAll(ctx, s.events, tx, events)
+}
+
+// roomForLaravel says that a project may not have as many processes more as
+// were asked for.
+func roomForLaravel(ctx context.Context, q *db.Queries, account uuid.UUID, l *hostingv1.LaravelSettings) error {
+	more := int64(0)
+	for _, asked := range []bool{l.GetQueueWorker(), l.GetScheduler()} {
+		if asked {
+			more++
+		}
+	}
+	if more == 0 {
+		return nil
+	}
+	n, err := q.CountProcesses(ctx, account)
+	if err != nil {
+		return err
+	}
+	if n+more > process.MaxPerProject {
+		return connect.NewError(connect.CodeResourceExhausted, "a project may have "+strconv.Itoa(process.MaxPerProject)+
+			" processes: remove one first, or install Laravel without its queue worker and scheduler")
+	}
+	return nil
+}
+
+// makeLaravelProcesses makes the queue worker and the scheduler of a Laravel
+// app once it is installed, if they were asked for, and forgets that they
+// were.
+func (s *Service) makeLaravelProcesses(ctx context.Context, e jobs.Event) error {
+	id, ok := parseID(e.Subject)
+	if !ok {
+		return nil // syncInstallation says so
+	}
+	return s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+		i, err := q.GetAppInstallation(ctx, id)
+		if store.IsNotFound(err) || (err == nil && (i.FinishedAt == nil || !i.QueueWorker && !i.Scheduler)) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		a, err := lockProject(ctx, q, i.AccountID)
+		if errors.Is(err, errNoProject) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		// Again, under the lock: this may run twice.
+		if i, err = q.GetAppInstallation(ctx, id); err != nil {
+			return err
+		}
+		// Removed since, the site needs none.
+		if _, err := q.LockSite(ctx, i.SiteID); err == nil {
+			err = s.laravelProcesses(ctx, tx, q, a, i, s.cfg.Now())
+			if err != nil {
+				return err
+			}
+		} else if !store.IsNotFound(err) {
+			return err
+		}
+		return q.ForgetLaravelProcesses(ctx, id)
+	})
+}
+
+// laravelProcesses makes those that were asked for: ordinary processes, as
+// people would make them in the panel. The caller holds the project's lock.
+func (s *Service) laravelProcesses(ctx context.Context, tx pgx.Tx, q *db.Queries, a db.HostingAccount, i db.GetAppInstallationRow, now time.Time) error {
+	for _, p := range []struct {
+		asked        bool
+		suffix, kind string
+		set          settings
+	}{
+		{i.QueueWorker, "-queue", process.KindWorker, settings{command: installation.LaravelQueueWorker}},
+		{i.Scheduler, "-scheduler", process.KindScheduled, settings{command: installation.LaravelScheduler, schedule: "* * * * *", timeZone: "UTC"}},
+	} {
+		if !p.asked {
+			continue
+		}
+		if n, err := q.CountProcesses(ctx, a.ID); err != nil {
+			return err
+		} else if n >= process.MaxPerProject {
+			s.log.WarnContext(ctx, "a new Laravel app gets no process, as its project has too many", "project", a.Name, "site", i.SiteName)
+			return nil
+		}
+		name, err := freeProcessName(ctx, q, a.ID, i.SiteName, p.suffix)
+		if err != nil {
+			return err
+		}
+		p.set.folder = path.Join("sites", i.SiteName)
+		p.set.runtimeKind, p.set.runtimeVersion = "php", i.PhpVersion
+		p.set.timeLimit = process.DefaultTimeLimit
+		if _, err := s.insertProcess(ctx, tx, q, a, newProcess{name: name, kind: p.kind, settings: p.set, by: i.CreatedBy, now: now}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// freeProcessName is a name for a site's process, such as shop-queue, that
+// the project does not have yet.
+func freeProcessName(ctx context.Context, q *db.Queries, account uuid.UUID, siteName, suffix string) (string, error) {
+	const longest = 32
+	for n := 1; ; n++ {
+		end := suffix
+		if n > 1 {
+			end += "-" + strconv.Itoa(n)
+		}
+		base := siteName
+		if base[0] < 'a' { // a site's name may begin with a digit
+			base = "site-" + base
+		}
+		name := strings.TrimRight(base[:min(len(base), longest-len(end))], "-") + end
+		taken, err := q.ProcessNameTaken(ctx, db.ProcessNameTakenParams{AccountID: account, Name: name})
+		if err != nil || !taken {
+			return name, err
+		}
+	}
 }
 
 // installationDeleted runs when the server confirms that nothing of an

@@ -395,6 +395,24 @@ func (q *Queries) MarkProcessDeleted(ctx context.Context, arg MarkProcessDeleted
 	return result.RowsAffected(), nil
 }
 
+const processNameTaken = `-- name: ProcessNameTaken :one
+SELECT EXISTS (SELECT 1 FROM processes WHERE account_id = $1 AND name = $2 AND deleted_at IS NULL)
+`
+
+type ProcessNameTakenParams struct {
+	AccountID uuid.UUID
+	Name      string
+}
+
+// Whether a project has a process of that name, or its server still removes
+// one.
+func (q *Queries) ProcessNameTaken(ctx context.Context, arg ProcessNameTakenParams) (bool, error) {
+	row := q.db.QueryRow(ctx, processNameTaken, arg.AccountID, arg.Name)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const removeAccountProcesses = `-- name: RemoveAccountProcesses :many
 UPDATE processes SET removed_at = $1::timestamptz, updated_at = $1, generation = generation + 1
 WHERE account_id = $2 AND removed_at IS NULL

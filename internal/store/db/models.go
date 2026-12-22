@@ -31,6 +31,8 @@ type AppInstallation struct {
 	FinishedAt     *time.Time
 	RemovedAt      *time.Time
 	DeletedAt      *time.Time
+	QueueWorker    bool
+	Scheduler      bool
 }
 
 type AuditEvent struct {

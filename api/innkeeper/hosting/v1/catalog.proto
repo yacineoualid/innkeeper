@@ -56,11 +56,21 @@ message CatalogApp {
   CatalogSetup setup = 9;
   // Set for WordPress: what to ask before it is installed.
   WordPressChoices wordpress = 10;
+  // Set for Laravel: what to ask before it is installed.
+  LaravelChoices laravel = 11;
 }
 
 // WordPressChoices is what WordPress can be installed with.
 message WordPressChoices {
   repeated CatalogLanguage languages = 1;
+}
+
+// LaravelChoices is what Laravel can be installed with.
+message LaravelChoices {
+  // What LaravelSettings.queue_worker and LaravelSettings.scheduler would
+  // run, to show to people.
+  string queue_worker_command = 1;
+  string scheduler_command = 2;
 }
 
 // CatalogLanguage is a language of an app.
@@ -104,6 +114,8 @@ message InstallCatalogAppRequest {
   bool add_www = 5;
   // For WordPress, and only for it.
   WordPressSettings wordpress = 6;
+  // For Laravel, and only for it.
+  LaravelSettings laravel = 7;
 }
 
 // WordPressSettings is what a new WordPress is set up with.
@@ -116,6 +128,15 @@ message WordPressSettings {
   // digits, dots, hyphens and underscores.
   string admin_user = 3;
   string admin_email = 4;
+}
+
+// LaravelSettings is what a new Laravel app is made with. Both are ordinary
+// processes of the project, made once the app is there.
+message LaravelSettings {
+  // A worker for its queue.
+  bool queue_worker = 1;
+  // A job that runs its scheduler every minute.
+  bool scheduler = 2;
 }
 
 message InstallCatalogAppResponse {

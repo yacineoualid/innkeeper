@@ -17,7 +17,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/hosting/v1/catalog.proto.
  */
 export const file_innkeeper_hosting_v1_catalog: GenFile = /*@__PURE__*/
-  fileDesc("CiJpbm5rZWVwZXIvaG9zdGluZy92MS9jYXRhbG9nLnByb3RvEhRpbm5rZWVwZXIuaG9zdGluZy52MSKDAgoKQ2F0YWxvZ0FwcBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEg8KB3N1bW1hcnkYAyABKAkSDwoHd2Vic2l0ZRgEIAEoCRIPCgdsaWNlbmNlGAUgASgJEhAKCHJldmlzaW9uGAYgASgNEhQKDG1lbW9yeV9ieXRlcxgHIAEoBBISCgpkaXNrX2J5dGVzGAggASgEEjEKBXNldHVwGAkgASgLMiIuaW5ua2VlcGVyLmhvc3RpbmcudjEuQ2F0YWxvZ1NldHVwEjkKCXdvcmRwcmVzcxgKIAEoCzImLmlubmtlZXBlci5ob3N0aW5nLnYxLldvcmRQcmVzc0Nob2ljZXMiTAoQV29yZFByZXNzQ2hvaWNlcxI4CglsYW5ndWFnZXMYASADKAsyJS5pbm5rZWVwZXIuaG9zdGluZy52MS5DYXRhbG9nTGFuZ3VhZ2UiLQoPQ2F0YWxvZ0xhbmd1YWdlEgwKBGNvZGUYASABKAkSDAoEbmFtZRgCIAEoCSIqCgxDYXRhbG9nU2V0dXASDAoEcGF0aBgBIAEoCRIMCgR0ZXh0GAIgASgJIiwKFkxpc3RDYXRhbG9nQXBwc1JlcXVlc3QSEgoKcHJvamVjdF9pZBgBIAEoCSJiChdMaXN0Q2F0YWxvZ0FwcHNSZXNwb25zZRIuCgRhcHBzGAEgAygLMiAuaW5ua2VlcGVyLmhvc3RpbmcudjEuQ2F0YWxvZ0FwcBIXCg9mcmVlX2Rpc2tfYnl0ZXMYAiABKAQisQEKGEluc3RhbGxDYXRhbG9nQXBwUmVxdWVzdBISCgpwcm9qZWN0X2lkGAEgASgJEhYKDmNhdGFsb2dfYXBwX2lkGAIgASgJEgwKBG5hbWUYAyABKAkSDgoGZG9tYWluGAQgASgJEg8KB2FkZF93d3cYBSABKAgSOgoJd29yZHByZXNzGAYgASgLMicuaW5ua2VlcGVyLmhvc3RpbmcudjEuV29yZFByZXNzU2V0dGluZ3MiXQoRV29yZFByZXNzU2V0dGluZ3MSDQoFdGl0bGUYASABKAkSEAoIbGFuZ3VhZ2UYAiABKAkSEgoKYWRtaW5fdXNlchgDIAEoCRITCgthZG1pbl9lbWFpbBgEIAEoCSJ2ChlJbnN0YWxsQ2F0YWxvZ0FwcFJlc3BvbnNlEi8KA2FwcBgBIAEoCzIiLmlubmtlZXBlci5ob3N0aW5nLnYxLkNvbnRhaW5lckFwcBIoCgRzaXRlGAIgASgLMhouaW5ua2VlcGVyLmhvc3RpbmcudjEuU2l0ZSIrChhSZXRyeUluc3RhbGxhdGlvblJlcXVlc3QSDwoHc2l0ZV9pZBgBIAEoCSJFChlSZXRyeUluc3RhbGxhdGlvblJlc3BvbnNlEigKBHNpdGUYASABKAsyGi5pbm5rZWVwZXIuaG9zdGluZy52MS5TaXRlIjgKGFVwZ3JhZGVDYXRhbG9nQXBwUmVxdWVzdBIKCgJpZBgBIAEoCRIQCghyZXZpc2lvbhgCIAEoDSJMChlVcGdyYWRlQ2F0YWxvZ0FwcFJlc3BvbnNlEi8KA2FwcBgBIAEoCzIiLmlubmtlZXBlci5ob3N0aW5nLnYxLkNvbnRhaW5lckFwcDK3BAoOQ2F0YWxvZ1NlcnZpY2USgwEKD0xpc3RDYXRhbG9nQXBwcxIsLmlubmtlZXBlci5ob3N0aW5nLnYxLkxpc3RDYXRhbG9nQXBwc1JlcXVlc3QaLS5pbm5rZWVwZXIuaG9zdGluZy52MS5MaXN0Q2F0YWxvZ0FwcHNSZXNwb25zZSITkAIB0vMYDGhvc3RpbmcucmVhZBKIAQoRSW5zdGFsbENhdGFsb2dBcHASLi5pbm5rZWVwZXIuaG9zdGluZy52MS5JbnN0YWxsQ2F0YWxvZ0FwcFJlcXVlc3QaLy5pbm5rZWVwZXIuaG9zdGluZy52MS5JbnN0YWxsQ2F0YWxvZ0FwcFJlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2USiAEKEVJldHJ5SW5zdGFsbGF0aW9uEi4uaW5ua2VlcGVyLmhvc3RpbmcudjEuUmV0cnlJbnN0YWxsYXRpb25SZXF1ZXN0Gi8uaW5ua2VlcGVyLmhvc3RpbmcudjEuUmV0cnlJbnN0YWxsYXRpb25SZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEogBChFVcGdyYWRlQ2F0YWxvZ0FwcBIuLmlubmtlZXBlci5ob3N0aW5nLnYxLlVwZ3JhZGVDYXRhbG9nQXBwUmVxdWVzdBovLmlubmtlZXBlci5ob3N0aW5nLnYxLlVwZ3JhZGVDYXRhbG9nQXBwUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZULjAQoYY29tLmlubmtlZXBlci5ob3N0aW5nLnYxQgxDYXRhbG9nUHJvdG9QAVpHZ2l0aHViLmNvbS95YWNpbmVvdWFsaWQvaW5ua2VlcGVyL2dlbi9nby9pbm5rZWVwZXIvaG9zdGluZy92MTtob3N0aW5ndjGiAgNJSFiqAhRJbm5rZWVwZXIuSG9zdGluZy5WMcoCFElubmtlZXBlclxIb3N0aW5nXFYx4gIgSW5ua2VlcGVyXEhvc3RpbmdcVjFcR1BCTWV0YWRhdGHqAhZJbm5rZWVwZXI6Okhvc3Rpbmc6OlYxYgZwcm90bzM", [file_innkeeper_hosting_v1_containers, file_innkeeper_hosting_v1_sites, file_innkeeper_options_v1_options]);
+  fileDesc("CiJpbm5rZWVwZXIvaG9zdGluZy92MS9jYXRhbG9nLnByb3RvEhRpbm5rZWVwZXIuaG9zdGluZy52MSK6AgoKQ2F0YWxvZ0FwcBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEg8KB3N1bW1hcnkYAyABKAkSDwoHd2Vic2l0ZRgEIAEoCRIPCgdsaWNlbmNlGAUgASgJEhAKCHJldmlzaW9uGAYgASgNEhQKDG1lbW9yeV9ieXRlcxgHIAEoBBISCgpkaXNrX2J5dGVzGAggASgEEjEKBXNldHVwGAkgASgLMiIuaW5ua2VlcGVyLmhvc3RpbmcudjEuQ2F0YWxvZ1NldHVwEjkKCXdvcmRwcmVzcxgKIAEoCzImLmlubmtlZXBlci5ob3N0aW5nLnYxLldvcmRQcmVzc0Nob2ljZXMSNQoHbGFyYXZlbBgLIAEoCzIkLmlubmtlZXBlci5ob3N0aW5nLnYxLkxhcmF2ZWxDaG9pY2VzIkwKEFdvcmRQcmVzc0Nob2ljZXMSOAoJbGFuZ3VhZ2VzGAEgAygLMiUuaW5ua2VlcGVyLmhvc3RpbmcudjEuQ2F0YWxvZ0xhbmd1YWdlIkkKDkxhcmF2ZWxDaG9pY2VzEhwKFHF1ZXVlX3dvcmtlcl9jb21tYW5kGAEgASgJEhkKEXNjaGVkdWxlcl9jb21tYW5kGAIgASgJIi0KD0NhdGFsb2dMYW5ndWFnZRIMCgRjb2RlGAEgASgJEgwKBG5hbWUYAiABKAkiKgoMQ2F0YWxvZ1NldHVwEgwKBHBhdGgYASABKAkSDAoEdGV4dBgCIAEoCSIsChZMaXN0Q2F0YWxvZ0FwcHNSZXF1ZXN0EhIKCnByb2plY3RfaWQYASABKAkiYgoXTGlzdENhdGFsb2dBcHBzUmVzcG9uc2USLgoEYXBwcxgBIAMoCzIgLmlubmtlZXBlci5ob3N0aW5nLnYxLkNhdGFsb2dBcHASFwoPZnJlZV9kaXNrX2J5dGVzGAIgASgEIukBChhJbnN0YWxsQ2F0YWxvZ0FwcFJlcXVlc3QSEgoKcHJvamVjdF9pZBgBIAEoCRIWCg5jYXRhbG9nX2FwcF9pZBgCIAEoCRIMCgRuYW1lGAMgASgJEg4KBmRvbWFpbhgEIAEoCRIPCgdhZGRfd3d3GAUgASgIEjoKCXdvcmRwcmVzcxgGIAEoCzInLmlubmtlZXBlci5ob3N0aW5nLnYxLldvcmRQcmVzc1NldHRpbmdzEjYKB2xhcmF2ZWwYByABKAsyJS5pbm5rZWVwZXIuaG9zdGluZy52MS5MYXJhdmVsU2V0dGluZ3MiXQoRV29yZFByZXNzU2V0dGluZ3MSDQoFdGl0bGUYASABKAkSEAoIbGFuZ3VhZ2UYAiABKAkSEgoKYWRtaW5fdXNlchgDIAEoCRITCgthZG1pbl9lbWFpbBgEIAEoCSI6Cg9MYXJhdmVsU2V0dGluZ3MSFAoMcXVldWVfd29ya2VyGAEgASgIEhEKCXNjaGVkdWxlchgCIAEoCCJ2ChlJbnN0YWxsQ2F0YWxvZ0FwcFJlc3BvbnNlEi8KA2FwcBgBIAEoCzIiLmlubmtlZXBlci5ob3N0aW5nLnYxLkNvbnRhaW5lckFwcBIoCgRzaXRlGAIgASgLMhouaW5ua2VlcGVyLmhvc3RpbmcudjEuU2l0ZSIrChhSZXRyeUluc3RhbGxhdGlvblJlcXVlc3QSDwoHc2l0ZV9pZBgBIAEoCSJFChlSZXRyeUluc3RhbGxhdGlvblJlc3BvbnNlEigKBHNpdGUYASABKAsyGi5pbm5rZWVwZXIuaG9zdGluZy52MS5TaXRlIjgKGFVwZ3JhZGVDYXRhbG9nQXBwUmVxdWVzdBIKCgJpZBgBIAEoCRIQCghyZXZpc2lvbhgCIAEoDSJMChlVcGdyYWRlQ2F0YWxvZ0FwcFJlc3BvbnNlEi8KA2FwcBgBIAEoCzIiLmlubmtlZXBlci5ob3N0aW5nLnYxLkNvbnRhaW5lckFwcDK3BAoOQ2F0YWxvZ1NlcnZpY2USgwEKD0xpc3RDYXRhbG9nQXBwcxIsLmlubmtlZXBlci5ob3N0aW5nLnYxLkxpc3RDYXRhbG9nQXBwc1JlcXVlc3QaLS5pbm5rZWVwZXIuaG9zdGluZy52MS5MaXN0Q2F0YWxvZ0FwcHNSZXNwb25zZSITkAIB0vMYDGhvc3RpbmcucmVhZBKIAQoRSW5zdGFsbENhdGFsb2dBcHASLi5pbm5rZWVwZXIuaG9zdGluZy52MS5JbnN0YWxsQ2F0YWxvZ0FwcFJlcXVlc3QaLy5pbm5rZWVwZXIuaG9zdGluZy52MS5JbnN0YWxsQ2F0YWxvZ0FwcFJlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2USiAEKEVJldHJ5SW5zdGFsbGF0aW9uEi4uaW5ua2VlcGVyLmhvc3RpbmcudjEuUmV0cnlJbnN0YWxsYXRpb25SZXF1ZXN0Gi8uaW5ua2VlcGVyLmhvc3RpbmcudjEuUmV0cnlJbnN0YWxsYXRpb25SZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEogBChFVcGdyYWRlQ2F0YWxvZ0FwcBIuLmlubmtlZXBlci5ob3N0aW5nLnYxLlVwZ3JhZGVDYXRhbG9nQXBwUmVxdWVzdBovLmlubmtlZXBlci5ob3N0aW5nLnYxLlVwZ3JhZGVDYXRhbG9nQXBwUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZULjAQoYY29tLmlubmtlZXBlci5ob3N0aW5nLnYxQgxDYXRhbG9nUHJvdG9QAVpHZ2l0aHViLmNvbS95YWNpbmVvdWFsaWQvaW5ua2VlcGVyL2dlbi9nby9pbm5rZWVwZXIvaG9zdGluZy92MTtob3N0aW5ndjGiAgNJSFiqAhRJbm5rZWVwZXIuSG9zdGluZy5WMcoCFElubmtlZXBlclxIb3N0aW5nXFYx4gIgSW5ua2VlcGVyXEhvc3RpbmdcVjFcR1BCTWV0YWRhdGHqAhZJbm5rZWVwZXI6Okhvc3Rpbmc6OlYxYgZwcm90bzM", [file_innkeeper_hosting_v1_containers, file_innkeeper_hosting_v1_sites, file_innkeeper_options_v1_options]);
 
 /**
  * CatalogApp is an app of the catalogue.
@@ -87,6 +87,13 @@ export type CatalogApp = Message<"innkeeper.hosting.v1.CatalogApp"> & {
    * @generated from field: innkeeper.hosting.v1.WordPressChoices wordpress = 10;
    */
   wordpress?: WordPressChoices | undefined;
+
+  /**
+   * Set for Laravel: what to ask before it is installed.
+   *
+   * @generated from field: innkeeper.hosting.v1.LaravelChoices laravel = 11;
+   */
+  laravel?: LaravelChoices | undefined;
 };
 
 /**
@@ -116,6 +123,33 @@ export const WordPressChoicesSchema: GenMessage<WordPressChoices> = /*@__PURE__*
   messageDesc(file_innkeeper_hosting_v1_catalog, 1);
 
 /**
+ * LaravelChoices is what Laravel can be installed with.
+ *
+ * @generated from message innkeeper.hosting.v1.LaravelChoices
+ */
+export type LaravelChoices = Message<"innkeeper.hosting.v1.LaravelChoices"> & {
+  /**
+   * What LaravelSettings.queue_worker and LaravelSettings.scheduler would
+   * run, to show to people.
+   *
+   * @generated from field: string queue_worker_command = 1;
+   */
+  queueWorkerCommand: string;
+
+  /**
+   * @generated from field: string scheduler_command = 2;
+   */
+  schedulerCommand: string;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.LaravelChoices.
+ * Use `create(LaravelChoicesSchema)` to create a new message.
+ */
+export const LaravelChoicesSchema: GenMessage<LaravelChoices> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_catalog, 2);
+
+/**
  * CatalogLanguage is a language of an app.
  *
  * @generated from message innkeeper.hosting.v1.CatalogLanguage
@@ -141,7 +175,7 @@ export type CatalogLanguage = Message<"innkeeper.hosting.v1.CatalogLanguage"> & 
  * Use `create(CatalogLanguageSchema)` to create a new message.
  */
 export const CatalogLanguageSchema: GenMessage<CatalogLanguage> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_catalog, 2);
+  messageDesc(file_innkeeper_hosting_v1_catalog, 3);
 
 /**
  * CatalogSetup is what is left to do in an app once it runs.
@@ -169,7 +203,7 @@ export type CatalogSetup = Message<"innkeeper.hosting.v1.CatalogSetup"> & {
  * Use `create(CatalogSetupSchema)` to create a new message.
  */
 export const CatalogSetupSchema: GenMessage<CatalogSetup> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_catalog, 3);
+  messageDesc(file_innkeeper_hosting_v1_catalog, 4);
 
 /**
  * @generated from message innkeeper.hosting.v1.ListCatalogAppsRequest
@@ -186,7 +220,7 @@ export type ListCatalogAppsRequest = Message<"innkeeper.hosting.v1.ListCatalogAp
  * Use `create(ListCatalogAppsRequestSchema)` to create a new message.
  */
 export const ListCatalogAppsRequestSchema: GenMessage<ListCatalogAppsRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_catalog, 4);
+  messageDesc(file_innkeeper_hosting_v1_catalog, 5);
 
 /**
  * @generated from message innkeeper.hosting.v1.ListCatalogAppsResponse
@@ -211,7 +245,7 @@ export type ListCatalogAppsResponse = Message<"innkeeper.hosting.v1.ListCatalogA
  * Use `create(ListCatalogAppsResponseSchema)` to create a new message.
  */
 export const ListCatalogAppsResponseSchema: GenMessage<ListCatalogAppsResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_catalog, 5);
+  messageDesc(file_innkeeper_hosting_v1_catalog, 6);
 
 /**
  * @generated from message innkeeper.hosting.v1.InstallCatalogAppRequest
@@ -258,6 +292,13 @@ export type InstallCatalogAppRequest = Message<"innkeeper.hosting.v1.InstallCata
    * @generated from field: innkeeper.hosting.v1.WordPressSettings wordpress = 6;
    */
   wordpress?: WordPressSettings | undefined;
+
+  /**
+   * For Laravel, and only for it.
+   *
+   * @generated from field: innkeeper.hosting.v1.LaravelSettings laravel = 7;
+   */
+  laravel?: LaravelSettings | undefined;
 };
 
 /**
@@ -265,7 +306,7 @@ export type InstallCatalogAppRequest = Message<"innkeeper.hosting.v1.InstallCata
  * Use `create(InstallCatalogAppRequestSchema)` to create a new message.
  */
 export const InstallCatalogAppRequestSchema: GenMessage<InstallCatalogAppRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_catalog, 6);
+  messageDesc(file_innkeeper_hosting_v1_catalog, 7);
 
 /**
  * WordPressSettings is what a new WordPress is set up with.
@@ -306,7 +347,36 @@ export type WordPressSettings = Message<"innkeeper.hosting.v1.WordPressSettings"
  * Use `create(WordPressSettingsSchema)` to create a new message.
  */
 export const WordPressSettingsSchema: GenMessage<WordPressSettings> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_catalog, 7);
+  messageDesc(file_innkeeper_hosting_v1_catalog, 8);
+
+/**
+ * LaravelSettings is what a new Laravel app is made with. Both are ordinary
+ * processes of the project, made once the app is there.
+ *
+ * @generated from message innkeeper.hosting.v1.LaravelSettings
+ */
+export type LaravelSettings = Message<"innkeeper.hosting.v1.LaravelSettings"> & {
+  /**
+   * A worker for its queue.
+   *
+   * @generated from field: bool queue_worker = 1;
+   */
+  queueWorker: boolean;
+
+  /**
+   * A job that runs its scheduler every minute.
+   *
+   * @generated from field: bool scheduler = 2;
+   */
+  scheduler: boolean;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.LaravelSettings.
+ * Use `create(LaravelSettingsSchema)` to create a new message.
+ */
+export const LaravelSettingsSchema: GenMessage<LaravelSettings> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_catalog, 9);
 
 /**
  * @generated from message innkeeper.hosting.v1.InstallCatalogAppResponse
@@ -330,7 +400,7 @@ export type InstallCatalogAppResponse = Message<"innkeeper.hosting.v1.InstallCat
  * Use `create(InstallCatalogAppResponseSchema)` to create a new message.
  */
 export const InstallCatalogAppResponseSchema: GenMessage<InstallCatalogAppResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_catalog, 8);
+  messageDesc(file_innkeeper_hosting_v1_catalog, 10);
 
 /**
  * @generated from message innkeeper.hosting.v1.RetryInstallationRequest
@@ -347,7 +417,7 @@ export type RetryInstallationRequest = Message<"innkeeper.hosting.v1.RetryInstal
  * Use `create(RetryInstallationRequestSchema)` to create a new message.
  */
 export const RetryInstallationRequestSchema: GenMessage<RetryInstallationRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_catalog, 9);
+  messageDesc(file_innkeeper_hosting_v1_catalog, 11);
 
 /**
  * @generated from message innkeeper.hosting.v1.RetryInstallationResponse
@@ -364,7 +434,7 @@ export type RetryInstallationResponse = Message<"innkeeper.hosting.v1.RetryInsta
  * Use `create(RetryInstallationResponseSchema)` to create a new message.
  */
 export const RetryInstallationResponseSchema: GenMessage<RetryInstallationResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_catalog, 10);
+  messageDesc(file_innkeeper_hosting_v1_catalog, 12);
 
 /**
  * @generated from message innkeeper.hosting.v1.UpgradeCatalogAppRequest
@@ -390,7 +460,7 @@ export type UpgradeCatalogAppRequest = Message<"innkeeper.hosting.v1.UpgradeCata
  * Use `create(UpgradeCatalogAppRequestSchema)` to create a new message.
  */
 export const UpgradeCatalogAppRequestSchema: GenMessage<UpgradeCatalogAppRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_catalog, 11);
+  messageDesc(file_innkeeper_hosting_v1_catalog, 13);
 
 /**
  * @generated from message innkeeper.hosting.v1.UpgradeCatalogAppResponse
@@ -407,7 +477,7 @@ export type UpgradeCatalogAppResponse = Message<"innkeeper.hosting.v1.UpgradeCat
  * Use `create(UpgradeCatalogAppResponseSchema)` to create a new message.
  */
 export const UpgradeCatalogAppResponseSchema: GenMessage<UpgradeCatalogAppResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_catalog, 12);
+  messageDesc(file_innkeeper_hosting_v1_catalog, 14);
 
 /**
  * CatalogService installs apps from the catalogue that comes with Innkeeper

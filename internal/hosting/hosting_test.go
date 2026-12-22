@@ -163,6 +163,9 @@ func (h *harness) sync() {
 			sync = h.svc.syncContainerApp
 		case EventInstallationChanged:
 			sync = h.svc.syncInstallation
+			if err := h.svc.makeLaravelProcesses(bg, e); err != nil {
+				h.t.Fatalf("make the processes of %v: %v", e, err)
+			}
 		}
 		if err := sync(bg, e); err != nil {
 			h.t.Fatalf("sync(%v): %v", e, err)

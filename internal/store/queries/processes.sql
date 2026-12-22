@@ -35,6 +35,11 @@ WHERE p.id = @id;
 -- The processes of a project that are not removed.
 SELECT count(*) FROM processes WHERE account_id = @account_id AND removed_at IS NULL;
 
+-- name: ProcessNameTaken :one
+-- Whether a project has a process of that name, or its server still removes
+-- one.
+SELECT EXISTS (SELECT 1 FROM processes WHERE account_id = @account_id AND name = @name AND deleted_at IS NULL);
+
 -- name: UsedPorts :many
 -- The ports taken on a server, by web apps and by container apps, in order:
 -- a removed one's ports are taken until its server confirms the removal.

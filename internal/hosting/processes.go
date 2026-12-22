@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/netip"
 	"path"
 	"strconv"
 	"strings"
@@ -368,34 +369,10 @@ func (h processHandler) CreateProcess(ctx context.Context, req *hostingv1.Create
 			}
 			port = pgtype.Int4{Int32: free[0], Valid: true}
 		}
-		created, err = q.InsertProcess(ctx, db.InsertProcessParams{
-			AccountID: accountID, NodeID: a.NodeID, Name: req.GetName(), Kind: kind,
-			Command: st.command, Folder: st.folder, RuntimeKind: st.runtimeKind, RuntimeVersion: st.runtimeVersion,
-			MemoryMaxBytes: st.memory, Port: port, HealthPath: st.healthPath, Schedule: st.schedule,
-			TimeZone: st.timeZone, TimeLimitSeconds: st.timeLimit, BuildCommand: st.buildCommand,
-			CreatedBy: &p.UserID, Now: now,
+		created, err = s.insertProcess(ctx, tx, q, a, newProcess{
+			name: req.GetName(), kind: kind, settings: st, port: port, by: &p.UserID, ip: &ip, now: now,
 		})
-		if store.IsUniqueViolation(err) {
-			return connect.NewError(connect.CodeAlreadyExists,
-				"this project has a process named "+req.GetName()+" already, or it is still being removed")
-		}
-		if err != nil {
-			return err
-		}
-		details := map[string]string{"project": a.Name, "name": created.Name, "kind": kind, "command": st.command}
-		if port.Valid {
-			details["port"] = strconv.Itoa(int(port.Int32))
-		}
-		if st.schedule != "" {
-			details["schedule"] = st.schedule
-		}
-		if _, err := audit.Append(ctx, q, now, audit.Event{
-			Action: audit.ActionProcessCreated, ActorUserID: &p.UserID, ActorIP: &ip,
-			TargetType: "process", TargetID: created.ID.String(), Details: details,
-		}); err != nil {
-			return err
-		}
-		return s.events.Publish(ctx, tx, jobs.Event{Type: EventProcessChanged, Subject: created.ID.String()})
+		return err
 	})
 	if err != nil {
 		return nil, s.fail(ctx, "create process", err)
@@ -405,6 +382,52 @@ func (h processHandler) CreateProcess(ctx context.Context, req *hostingv1.Create
 		return nil, err
 	}
 	return &hostingv1.CreateProcessResponse{Process: m}, nil
+}
+
+// newProcess is a process to make, already checked.
+type newProcess struct {
+	name, kind string
+	settings   settings
+	// port is a web app's.
+	port pgtype.Int4
+	// by is who asked for it, and ip from where, if that is known.
+	by  *uuid.UUID
+	ip  *netip.Addr
+	now time.Time
+}
+
+// insertProcess makes a process and audits it. The caller holds the project's
+// lock.
+func (s *Service) insertProcess(ctx context.Context, tx pgx.Tx, q *db.Queries, a db.HostingAccount, p newProcess) (db.Process, error) {
+	st := p.settings
+	created, err := q.InsertProcess(ctx, db.InsertProcessParams{
+		AccountID: a.ID, NodeID: a.NodeID, Name: p.name, Kind: p.kind,
+		Command: st.command, Folder: st.folder, RuntimeKind: st.runtimeKind, RuntimeVersion: st.runtimeVersion,
+		MemoryMaxBytes: st.memory, Port: p.port, HealthPath: st.healthPath, Schedule: st.schedule,
+		TimeZone: st.timeZone, TimeLimitSeconds: st.timeLimit, BuildCommand: st.buildCommand,
+		CreatedBy: p.by, Now: p.now,
+	})
+	if store.IsUniqueViolation(err) {
+		return created, connect.NewError(connect.CodeAlreadyExists,
+			"this project has a process named "+p.name+" already, or it is still being removed")
+	}
+	if err != nil {
+		return created, err
+	}
+	details := map[string]string{"project": a.Name, "name": created.Name, "kind": p.kind, "command": st.command}
+	if p.port.Valid {
+		details["port"] = strconv.Itoa(int(p.port.Int32))
+	}
+	if st.schedule != "" {
+		details["schedule"] = st.schedule
+	}
+	if _, err := audit.Append(ctx, q, p.now, audit.Event{
+		Action: audit.ActionProcessCreated, ActorUserID: p.by, ActorIP: p.ip,
+		TargetType: "process", TargetID: created.ID.String(), Details: details,
+	}); err != nil {
+		return created, err
+	}
+	return created, s.events.Publish(ctx, tx, jobs.Event{Type: EventProcessChanged, Subject: created.ID.String()})
 }
 
 // lockProcess locks a process's project and returns both; a removed one is

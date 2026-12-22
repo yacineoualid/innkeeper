@@ -40,7 +40,7 @@ type App struct {
 	// Installer names what installs the app into a site, in the agent, such
 	// as installation.WordPress; "" for a container app.
 	Installer string `yaml:"installer"`
-	// Languages are those that such an app can be installed in, its default
+	// Languages are those that WordPress can be installed in, its default
 	// first.
 	Languages []Language `yaml:"languages"`
 
@@ -228,11 +228,17 @@ func (a App) check(ctx context.Context) error {
 
 // checkInstaller checks an app that the agent installs into a site.
 func (a App) checkInstaller() error {
-	if a.Installer != installation.WordPress {
+	if a.Installer != installation.WordPress && a.Installer != installation.Laravel {
 		return fmt.Errorf("no agent has the installer %q", a.Installer)
 	}
 	if a.Serves != (Serves{}) || a.Setup != (Setup{}) || len(a.Variables) > 0 {
 		return errors.New("an app with an installer has no serves, setup or variables")
+	}
+	if a.Installer == installation.Laravel {
+		if len(a.Languages) > 0 {
+			return errors.New("only WordPress has languages")
+		}
+		return nil
 	}
 	seen := map[string]bool{}
 	for _, l := range a.Languages {
