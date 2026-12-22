@@ -137,7 +137,7 @@ Still not tried, for the server checks: SELinux and AppArmor, limits on memory a
 
 ## Second amendment (2026-12-22): what the security review changed
 
-*Proposed by Claude; waits for the owner.*
+The owner accepted these changes on 2026-12-22.
 
 The review of the fourth pull request attacked container apps on both systems. The design holds, but these points of the decision were not enough or not true:
 
