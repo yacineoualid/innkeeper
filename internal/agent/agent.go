@@ -33,6 +33,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/agent/webstack"
 	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
+	"github.com/yacineoualid/innkeeper/internal/hosting/container"
 	"github.com/yacineoualid/innkeeper/internal/hosting/database"
 	"github.com/yacineoualid/innkeeper/internal/hosting/process"
 	"github.com/yacineoualid/innkeeper/internal/hosting/site"
@@ -108,7 +109,8 @@ func New(cfg Config, log *slog.Logger) *Agent {
 		cfg.Reconcilers = map[string]Reconciler{
 			account.Kind: newAccounts(), edgeapi.Kind: newEdge(), site.Kind: web,
 			database.Kind: dbs, database.UserKind: dbs, database.ToolsKind: toolsReconciler{web},
-			process.Kind: newProcesses(php),
+			process.Kind:   newProcesses(php),
+			container.Kind: containerApps{},
 		}
 	}
 	if cfg.ResyncInterval == 0 {
