@@ -39,6 +39,7 @@ import {
   useBackends,
   usePhpVersions,
 } from "./SiteStack.tsx";
+import { WordPressCard } from "./WordPressCard.tsx";
 
 /** A project's sites: their domains, the DNS records to add, and forms to change them. */
 export function Sites({ projectId, canManage }: { projectId: string; canManage: boolean }) {
@@ -198,6 +199,9 @@ function SiteItem({
             <ClosedSiteActions site={site} label="Open in this browser" onChange={onChange} />
           )}
         </div>
+      )}
+      {site.kind === SiteKind.PHP && !installation && (
+        <WordPressCard site={site} canManage={canManage} />
       )}
       {showLogs && <SiteLogs site={site} />}
       {changing && (
