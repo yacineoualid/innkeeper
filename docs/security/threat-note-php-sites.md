@@ -36,5 +36,5 @@ This note covers PHP sites: Apache with `.htaccess` files, and each account's ow
 - **The panel's PHP settings can be changed by the account**: a `.user.ini` file wins over them. They are the account's own settings, inside its own limits.
 - **PHP 7.4 and 8.1 get no security fixes** from the PHP project. The panel offers them for old sites only, marked.
 - **The panel shows a log's latest lines, not a live view**, and not the rotated files. Following a log, or reading an older day, is done on the server for now. Reads are not audited, as the owner decided (ADR-0022): they change nothing, and logging every refresh would bury the audit log.
-- **AlmaLinux's SELinux rules** for the pools' sockets were written from the policy, not tried: the server checks will show any denial.
-- **The defences against `.htaccess` were shown on Apache 2.4.58** (Ubuntu 24.04). AlmaLinux 9's Apache 2.4.62 is checked by the same server checks.
+- **AlmaLinux's SELinux rules** for the pools' sockets were written from the policy, not tried: the server checks will show any denial. All else about PHP sites was tried on AlmaLinux 9.9 on 2026-12-22, in a container without SELinux.
+- **The defences against `.htaccess` were shown on both systems' Apache**, Ubuntu 24.04's 2.4.58 and AlmaLinux 9's 2.4.62, by the server checks' attacks. A newer Apache may behave differently: the same checks run with each release.
