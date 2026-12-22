@@ -115,6 +115,8 @@ Not tried: limits on memory and processes, SELinux and AppArmor, quotas, and rea
 
 ## Amendment (2026-12-22): what running it changed
 
+The owner accepted these changes on 2026-12-22.
+
 The agent's part was built and tried on the same two systems, with real images. The design holds. These points of the decision change:
 
 | Decision | As written | Now | Why |
