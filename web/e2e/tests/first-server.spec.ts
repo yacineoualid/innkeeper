@@ -127,6 +127,14 @@ let boxPort = "";
 // An app from the catalogue (ADR-0027), with a database and secrets of its
 // own. server.sh pebble points its domain at the server.
 const stats = { name: "stats", domain: "stats.innkeeper.test" };
+// WordPress from the catalogue, on a domain that server.sh pebble points at
+// the server. WordPress prints a curly apostrophe: the check looks before it.
+const press = {
+  name: "press",
+  domain: "press.innkeeper.test",
+  title: "Le café d'Ada",
+  shown: "Le café d",
+};
 
 let page: Page;
 let authenticator: CDPSession;
@@ -1418,6 +1426,48 @@ test("installs an app from the catalogue, opens it, and removes it with its site
   await expect(() => systemCheck("catalogue-gone", account, uid, stats.name, stats.domain)).toPass({
     timeout: 90_000,
   });
+});
+
+test("installs WordPress from the catalogue, and gives another up", async () => {
+  test.skip(phpSite.state !== "Ready", "PHP sites do not run here");
+  // The server downloads WordPress twice.
+  test.setTimeout(20 * 60_000);
+  await openProject();
+  const catalogue = card("App catalogue");
+  const begin = async (name: string, domain: string) => {
+    await catalogue.getByRole("button", { name: "Install WordPress" }).click();
+    const form = catalogue.getByRole("form", { name: "Install WordPress" });
+    await form.getByLabel("Name", { exact: true }).fill(name);
+    await form.getByLabel("Domain", { exact: true }).fill(domain);
+    await form.getByLabel("Title", { exact: true }).fill(press.title);
+    await form.getByLabel("Language").selectOption({ label: "Français" });
+    // The one who installs it.
+    await expect(form.getByLabel("Administrator's e-mail")).toHaveValue(admin.email);
+    await expect(form.getByLabel("Administrator's user name")).toHaveValue("ada");
+    await form.getByRole("button", { name: "Install WordPress" }).click();
+    await expect(siteItem(name).getByText("Installing WordPress", { exact: true })).toBeVisible();
+  };
+
+  // Given up half-way: its database goes with its site.
+  await begin("draft", "");
+  await siteItem("draft").getByRole("button", { name: "Remove draft" }).click();
+  await expect(siteItem("draft")).toHaveCount(0);
+  if (canCheckSystem) {
+    await expect(() =>
+      systemCheck("wordpress-gone", account, uid, "draft", `${account}_draft`),
+    ).toPass({ timeout: 3 * 60_000 });
+  }
+
+  await catalogue.getByRole("button", { name: "Hide" }).click();
+  await begin(press.name, press.domain);
+  if (canCheckSystem) systemCheck("wordpress-watch", account, uid, press.name, press.domain);
+  await expect(catalogue.getByText(/^WordPress is installed, at/)).toBeVisible({
+    timeout: 15 * 60_000,
+  });
+  await expect(siteItem(press.name).getByText("Closed to visitors")).toHaveCount(0);
+  if (canCheckSystem) {
+    systemCheck("wordpress", account, uid, press.name, press.domain, press.shown, "fr-FR");
+  }
 });
 
 test("removes the account while its process runs", async () => {

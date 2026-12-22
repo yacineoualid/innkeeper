@@ -15,6 +15,7 @@
 #   account.sh ssh-key|ssh NAME UID ...                 the account's SSH and SFTP: see ssh.sh
 #   account.sh process|process-files|process-health|process-attacks|process-gone NAME UID ...  its web apps, workers and jobs: see process.sh
 #   account.sh container|container-files|container-attacks|container-gone|catalogue|catalogue-open|catalogue-gone NAME UID ...  its container app: see container.sh
+#   account.sh wordpress-watch|wordpress|wordpress-gone NAME UID SITE ...  WordPress from the catalogue: see wordpress.sh
 #
 # CPU is in percent. Each check prints "ok" or "FAIL" with what it found;
 # the script exits 1 when any fails.
@@ -194,6 +195,9 @@ process | process-files | process-health | process-attacks | process-gone)
 	;;
 container | container-files | container-attacks | container-gone | catalogue | catalogue-open | catalogue-gone)
 	exec bash "$(dirname "$0")/container.sh" "$@"
+	;;
+wordpress-watch | wordpress | wordpress-gone)
+	exec bash "$(dirname "$0")/wordpress.sh" "$@"
 	;;
 cage)
 	(($# == 3)) || usage
