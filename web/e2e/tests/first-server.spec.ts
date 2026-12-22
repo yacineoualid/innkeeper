@@ -136,6 +136,10 @@ const press = {
   shown: "Le café d",
 };
 
+// Laravel from the catalogue, on a domain that server.sh pebble points at the
+// server.
+const lara = { name: "lara", domain: "lara.innkeeper.test" };
+
 let page: Page;
 let authenticator: CDPSession;
 let uid = "";
@@ -1558,6 +1562,35 @@ test("moves WordPress, updates it, and puts it back", async () => {
   });
   await expect(card.getByText("The site answered 500 Internal Server Error.")).toBeVisible();
   check("wordpress-old");
+});
+
+test("installs Laravel from the catalogue, with its queue worker and scheduler", async () => {
+  test.skip(phpSite.state !== "Ready", "PHP sites do not run here");
+  test.setTimeout(20 * 60_000);
+  await openProject();
+  const catalogue = card("App catalogue");
+  await catalogue.getByRole("button", { name: "Install Laravel" }).click();
+  const form = catalogue.getByRole("form", { name: "Install Laravel" });
+  await form.getByLabel("Name", { exact: true }).fill(lara.name);
+  await form.getByLabel("Domain", { exact: true }).fill(lara.domain);
+  await expect(form.getByRole("checkbox", { name: "A queue worker" })).toBeChecked();
+  await expect(form.getByRole("checkbox", { name: "The scheduler, every minute" })).toBeChecked();
+  await form.getByRole("button", { name: "Install Laravel" }).click();
+  await expect(catalogue.getByText(/^Laravel is installed, at/)).toBeVisible({
+    timeout: 15 * 60_000,
+  });
+  await expect(processItem(`${lara.name}-queue`).getByText("Running", { exact: true })).toBeVisible(
+    { timeout: 90_000 },
+  );
+  await expect(processItem(`${lara.name}-scheduler`)).toBeVisible();
+  if (canCheckSystem) {
+    systemCheck("laravel", account, uid, lara.name, lara.domain);
+    const other = await ensureAccount(victim.account);
+    systemCheck(
+      "catalogue-attacks",
+      ...[account, uid, lara.name, press.name, victim.account, other],
+    );
+  }
 });
 
 test("removes the account while its process runs", async () => {

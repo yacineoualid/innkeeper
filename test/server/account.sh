@@ -17,6 +17,7 @@
 #   account.sh container|container-files|container-attacks|container-gone|catalogue|catalogue-open|catalogue-gone NAME UID ...  its container app: see container.sh
 #   account.sh wordpress-watch|wordpress|wordpress-gone NAME UID SITE ...  WordPress from the catalogue: see wordpress.sh
 #   account.sh wordpress-age|wordpress-moved|wordpress-updated|wordpress-trap|wordpress-old|wordpress-ticket NAME UID SITE ...  changes to it: see wordpress-changes.sh
+#   account.sh laravel|catalogue-attacks NAME UID SITE ...  Laravel from the catalogue, and attacks on what installs apps: see laravel.sh
 #
 # CPU is in percent. Each check prints "ok" or "FAIL" with what it found;
 # the script exits 1 when any fails.
@@ -35,7 +36,7 @@ expect() {
 	if [[ $2 == "$3" ]]; then ok "$1: $2"; else fail "$1: got '$2', want '$3'"; fi
 }
 usage() {
-	sed -n '7,19p' "$0" >&2
+	sed -n '7,20p' "$0" >&2
 	exit 2
 }
 
@@ -202,6 +203,9 @@ wordpress-watch | wordpress | wordpress-gone)
 	;;
 wordpress-age | wordpress-moved | wordpress-updated | wordpress-trap | wordpress-old | wordpress-ticket)
 	exec bash "$(dirname "$0")/wordpress-changes.sh" "$@"
+	;;
+laravel | catalogue-attacks)
+	exec bash "$(dirname "$0")/laravel.sh" "$@"
 	;;
 cage)
 	(($# == 3)) || usage
