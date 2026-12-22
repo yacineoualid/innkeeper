@@ -7,12 +7,15 @@ Innkeeper can set up some apps for you ([ADR-0027](../adr/0027-app-catalogue-and
 | [Ghost](https://ghost.org) | A blog and newsletter, with an editor and members | 600 MiB | 1.9 GiB |
 | [Umami](https://umami.is) | Visitor statistics for your sites, without cookies | 250 MiB | 1.4 GiB |
 | [Uptime Kuma](https://uptimekuma.org) | Watches your sites and servers, and tells you when one is down | 200 MiB | 650 MiB |
+| [WordPress](https://wordpress.org) | Websites, blogs and shops, with thousands of themes and plugins | 150 MiB | 150 MiB |
 
 The figures are for a new app that few people use. The catalogue comes with Innkeeper and changes with its releases.
 
 Seeing the catalogue needs the right to see projects; installing needs the right to manage them.
 
-## Installing an app
+WordPress is installed into a PHP site: see [WordPress](#wordpress). The others are container apps.
+
+## Installing a container app
 
 1. **Install**, on the app. The panel warns if the project may use less memory than the app needs, or if the server has too little free disk space.
 2. **Name**: the app and its site get it. 3 to 32 lowercase letters, digits and hyphens. It cannot be changed later.
@@ -24,7 +27,7 @@ Seeing the catalogue needs the right to see projects; installing needs the right
 
 If something is wrong, such as a domain that another site has, nothing is made.
 
-## Afterwards
+## A container app afterwards
 
 What was made are an ordinary [container app](container-apps.md) and an ordinary site, and everything in those guides applies to them.
 
@@ -34,7 +37,30 @@ What was made are an ordinary [container app](container-apps.md) and an ordinary
 - **A newer file.** When a release of Innkeeper changes how an app is installed, the app says so. **See what changes** compares the two files, and **Use the new file** applies it. If you changed the app's file yourself, Innkeeper leaves it to you to make the same change.
 - **Remove**, under **Container apps**, removes the app and its site. Tick **Delete its data too** unless you want to keep the data on the server: a new installation gets other passwords and cannot open it, and needs another name.
 
-## About each app
+## WordPress
+
+**Install**, on WordPress, asks for a name and a domain like the other apps, and for:
+
+- the **title** of the website and its **language**;
+- the **administrator's user name** and **e-mail**. Do not use *admin*, which attackers try first.
+
+Innkeeper then makes a PHP site, a MariaDB database with its user, and has the server install WordPress. It takes from a few seconds to a minute; longer if the server has no PHP or MariaDB yet. The site shows each step, and is closed to visitors until WordPress is there. It opens by itself then: a new WordPress has an administrator from its first moment, so nobody can take it over.
+
+What you get is what WordPress.org publishes, checked against its checksums, with nothing added to it. In a language other than English, WordPress's own translation comes with it.
+
+- **No password for the administrator.** WordPress makes a random one, which nobody sees.
+- **`wp-config.php`** is written by Innkeeper, with a database password and keys of its own. Only the project can read it. It is yours to change. Innkeeper keeps no copy of the password.
+- **The domain.** WordPress keeps the address that it is installed at. Point the domain at the server first, or add it to the site before you install. The preview address is only for trying WordPress.
+
+**If it fails**, the site shows why, with the last lines of the installation's output. **Try again** starts it from the beginning. **Remove**, on the site, removes what was made for it too: the database and its user.
+
+It installs into a new site only. If the project had a site of that name before, its files are still in `~/sites/<name>/public`: the installation says so and changes nothing. Move them away and try again, or choose another name.
+
+**Afterwards** the site, the database and its user are ordinary ones: see [PHP sites](apache-and-php.md) and [databases](databases.md). Removing the site then leaves its files and its database, as for any site.
+
+On the server, an installation is the service `innkeeper-install-<project>-<site>`, which runs as the project's user in its cage, and is gone once it is done. It uses [WP-CLI](https://wp-cli.org), a fixed release that the agent checks by its SHA-256, in `/opt/innkeeper/runtimes`.
+
+## About each container app
 
 - **Ghost** sends its owner a code by e-mail at each new sign-in, unless told not to. The catalogue turns this off, as a server without a mail service could not send it, and nobody could sign in. To send mail, such as newsletters, invitations and forgotten passwords, add Ghost's `mail__` settings to the app's file ([Ghost's documentation](https://docs.ghost.org/config#mail)). You can then set `security__staffDeviceVerification` to `"true"`.
 - **Uptime Kuma** is the slim edition. It has no browser of its own, so it cannot watch a page as a browser shows it.
