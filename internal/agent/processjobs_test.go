@@ -318,6 +318,11 @@ func TestParseRuns(t *testing.T) {
 	line("7", msgStarting, "")
 	exited("7", "killed", "9")
 	failure("7", "signal")
+	// A build, stopped: said after its end only.
+	line("9", msgStarting, "")
+	exited("9", "exited", "143")
+	failure("9", "exit-code")
+	line("9", msgStopped, "")
 	b.WriteString("not JSON\n{\"INVOCATION_ID\":\"../x\",\"MESSAGE_ID\":\"" + msgStarting + "\",\"__REALTIME_TIMESTAMP\":\"1\"}\n")
 	line("8", msgStarting, "")
 
@@ -340,7 +345,7 @@ func TestParseRuns(t *testing.T) {
 		return out
 	}
 	want := []string{
-		"8 RUNNING", "7 FAILED 2s", "6 STOPPED 3s", "5 STOPPED 2s", "4 OUT_OF_MEMORY 2s", "3 TIMED_OUT 1s", "2 FAILED 7 2s", "1 SUCCEEDED 0 1s",
+		"8 RUNNING", "9 STOPPED 2s", "7 FAILED 2s", "6 STOPPED 3s", "5 STOPPED 2s", "4 OUT_OF_MEMORY 2s", "3 TIMED_OUT 1s", "2 FAILED 7 2s", "1 SUCCEEDED 0 1s",
 	}
 	if got := describe(20); !slices.Equal(got, want) {
 		t.Errorf("runs %q, want %q", got, want)

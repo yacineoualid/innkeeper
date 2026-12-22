@@ -49,7 +49,7 @@ func (f *fakeUnits) Systemctl(_ context.Context, args ...string) error {
 	if err := f.fail[args[0]]; err != nil {
 		return err
 	}
-	if len(args) == 2 {
+	if args = slices.DeleteFunc(slices.Clone(args), func(a string) bool { return a == "--no-block" }); len(args) == 2 {
 		switch args[0] {
 		case "start", "restart", "reload-or-restart":
 			f.states[args[1]] = unitState{Active: "active", Sub: "running"}

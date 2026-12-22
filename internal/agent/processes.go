@@ -59,7 +59,8 @@ const (
 // systemd services of the agent's, each as its account, in the account's
 // slice and cage (ADR-0025, decision 2). Web apps' ports are guarded
 // (decision 3), and their health is checked in the background (decision 7);
-// scheduled jobs have a timer (decision 8, processjobs.go).
+// scheduled jobs have a timer (decision 8, processjobs.go), and a process
+// with a build command a service that runs it (decision 9, processbuilds.go).
 type processes struct {
 	// root is where the file system starts: "/" on a server, a temporary
 	// directory in tests.
@@ -82,6 +83,10 @@ type processes struct {
 
 	objects func(kind string) []*agentv1.DesiredObject
 	requeue func(kind, id string)
+
+	// buildMu is held while a build's files are written and while a build is
+	// started (processbuilds.go).
+	buildMu sync.Mutex
 
 	mu sync.Mutex
 	// health is what the background checks found, by object ID.
@@ -173,6 +178,8 @@ func processOf(obj *agentv1.DesiredObject) (*agentv1.ProcessSpec, *Result) {
 		return bad(fmt.Sprintf("this agent does not run processes of kind %q; update it", kind))
 	case process.CheckCommand("the command", spec.GetCommand()) != nil:
 		return bad("the command is not one line of text")
+	case spec.GetBuildCommand() != "" && process.CheckCommand("the build command", spec.GetBuildCommand()) != nil:
+		return bad("the build command is not one line of text")
 	case !cage.InHome(a, spec.GetFolder()):
 		return bad(fmt.Sprintf("the folder %q is not in the account's home", spec.GetFolder()))
 	case kind == process.KindWeb && (port < process.FirstPort || port > process.LastPort):
@@ -250,8 +257,13 @@ func (p *processes) Apply(ctx context.Context, obj *agentv1.DesiredObject) Resul
 	if err != nil {
 		return failed("SystemError", err.Error())
 	}
+	// Its build is a unit apart: a change to it does not restart the process.
+	buildChanged, err := p.applyBuild(ctx, spec)
+	if err != nil {
+		return failed("SystemError", err.Error())
+	}
 	if spec.GetKind() == process.KindScheduled {
-		return p.applyJob(ctx, spec, unitChanged)
+		return p.applyJob(ctx, spec, unitChanged || buildChanged)
 	}
 	// A stopped process does not start with the server either.
 	var linkChanged bool
@@ -267,7 +279,7 @@ func (p *processes) Apply(ctx context.Context, obj *agentv1.DesiredObject) Resul
 	if err != nil {
 		return failed("PortGuard", err.Error())
 	}
-	if unitChanged || linkChanged || guard.unitChanged {
+	if unitChanged || buildChanged || linkChanged || guard.unitChanged {
 		if err := p.units.Systemctl(ctx, "daemon-reload"); err != nil {
 			return failed("SystemdReload", err.Error())
 		}
@@ -373,10 +385,13 @@ func (p *processes) Delete(ctx context.Context, obj *agentv1.DesiredObject) Resu
 		units = jobUnits(spec)
 		files = append([]string{filepath.Join(timersWantsDir, timer), filepath.Join(unitDir, timer)}, files...)
 	}
+	// Its build first: one that succeeds would restart the process.
+	buildUnits, buildFiles := p.buildLeft(spec)
+	units, files = append(buildUnits, units...), append(buildFiles, files...)
 	running := p.units.Running()
 	if running {
 		for _, u := range units {
-			if err := p.units.Systemctl(ctx, "stop", u); err != nil && !strings.Contains(err.Error(), "not loaded") {
+			if err := p.stopUnit(ctx, u); err != nil {
 				return failed("SystemdStop", err.Error())
 			}
 		}
@@ -387,7 +402,7 @@ func (p *processes) Delete(ctx context.Context, obj *agentv1.DesiredObject) Resu
 		if err != nil {
 			return failed("SystemError", err.Error())
 		}
-		removed = removed || (gone && f != serviceFile(spec))
+		removed = removed || (gone && !strings.HasPrefix(f, processDir))
 	}
 	_ = os.Remove(p.path(filepath.Dir(serviceFile(spec)))) // only if nothing else is in it
 	if running {
@@ -418,26 +433,37 @@ func (p *processes) Delete(ctx context.Context, obj *agentv1.DesiredObject) Resu
 // writeService writes the process's Service, which only root reads, and
 // reports whether it changed.
 func (p *processes) writeService(spec *agentv1.ProcessSpec) (bool, error) {
-	s := cage.Service{Command: spec.GetCommand(), Folder: spec.GetFolder(), Env: map[string]string{}}
+	s := cage.Service{Command: spec.GetCommand(), Folder: spec.GetFolder(), Env: serviceEnv(spec)}
 	if spec.GetKind() == process.KindWeb {
 		s.Env["PORT"] = strconv.FormatUint(uint64(spec.GetPort()), 10)
 		s.Env["HOST"] = "127.0.0.1"
 	}
-	// The runtime's programs come first.
+	return p.writeServiceFile(serviceFile(spec), s)
+}
+
+// serviceEnv is the environment of a process and of its build: its
+// runtime's programs come first in PATH, and the project's environment comes
+// before the process's own, as a later entry wins.
+func serviceEnv(spec *agentv1.ProcessSpec) map[string]string {
+	env := map[string]string{}
 	if rt := spec.GetRuntime(); rt != "" {
-		s.Env["PATH"] = runtimes.Bin(rt) + ":" + cage.DefaultPath
+		env["PATH"] = runtimes.Bin(rt) + ":" + cage.DefaultPath
 	}
-	// The project's environment comes first, then the process's own: a
-	// later entry wins.
 	for _, e := range spec.GetEnvironment() {
-		s.Env[e.GetName()] = e.GetValue().GetValue()
+		env[e.GetName()] = e.GetValue().GetValue()
 	}
-	path := p.path(serviceFile(spec))
+	return env
+}
+
+// writeServiceFile writes a Service to a file of processDir and reports
+// whether it changed.
+func (p *processes) writeServiceFile(name string, s cage.Service) (bool, error) {
+	path := p.path(name)
 	body := s.Marshal()
 	if old, err := os.ReadFile(path); err == nil && string(old) == string(body) { //nolint:gosec // a path the agent builds
 		return false, nil
 	}
-	for _, dir := range []string{processDir, filepath.Dir(serviceFile(spec))} {
+	for _, dir := range []string{processDir, filepath.Dir(name)} {
 		if err := os.MkdirAll(p.path(dir), 0o700); err != nil {
 			return false, fmt.Errorf("create %s: %w", dir, err)
 		}
@@ -626,12 +652,7 @@ func processUnitFile(spec *agentv1.ProcessSpec, selinux bool) string {
 		fmt.Fprintf(&b, "StartLimitIntervalSec=%d\nStartLimitBurst=%d\n\n", int(startWindow.Seconds()), startBurst)
 	}
 	b.WriteString("[Service]\nType=exec\n")
-	fmt.Fprintf(&b, "User=%s\nGroup=%s\nSlice=user-%d.slice\n", spec.GetAccount(), spec.GetAccount(), spec.GetUid())
-	fmt.Fprintf(&b, "StandardInput=file:%s\nStandardOutput=journal\nStandardError=journal\nSyslogIdentifier=%s\n", serviceFile(spec), spec.GetName())
-	fmt.Fprintf(&b, "ExecStart=%s -service\n", cage.Path)
-	// systemd signals only ik-cage, which passes the signal on to the
-	// command in the cage and waits for it.
-	b.WriteString("KillMode=mixed\nTimeoutStopSec=30\n")
+	b.WriteString(serviceOptions(spec, serviceFile(spec)))
 	if job {
 		fmt.Fprintf(&b, "RuntimeMaxSec=%d\n", spec.GetTimeLimitSeconds())
 	} else {
@@ -641,7 +662,34 @@ func processUnitFile(spec *agentv1.ProcessSpec, selinux bool) string {
 	if m := spec.GetMemoryMaxBytes(); m > 0 {
 		fmt.Fprintf(&b, "MemoryMax=%d\n", m)
 	}
-	fmt.Fprintf(&b, `UMask=0022
+	b.WriteString(sandboxOptions(spec, selinux))
+	if !job { // a job's timer starts it
+		b.WriteString("\n[Install]\nWantedBy=multi-user.target\n")
+	}
+	return b.String()
+}
+
+// serviceOptions run a Service file, as its account in the account's slice
+// and cage, its output in the journal.
+func serviceOptions(spec *agentv1.ProcessSpec, file string) string {
+	// systemd signals only ik-cage, which passes the signal on to the
+	// command in the cage and waits for it.
+	return fmt.Sprintf(`User=%[1]s
+Group=%[1]s
+Slice=user-%[2]d.slice
+StandardInput=file:%[3]s
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=%[4]s
+ExecStart=%[5]s -service
+KillMode=mixed
+TimeoutStopSec=30
+`, spec.GetAccount(), spec.GetUid(), file, spec.GetName(), cage.Path)
+}
+
+// sandboxOptions are the hardening around the cage; see processUnitFile.
+func sandboxOptions(spec *agentv1.ProcessSpec, selinux bool) string {
+	s := fmt.Sprintf(`UMask=0022
 ProtectSystem=strict
 ProtectHome=tmpfs
 BindPaths=%s
@@ -658,12 +706,9 @@ ProtectClock=yes
 SystemCallArchitectures=native
 `, account.Home(spec.GetAccount()))
 	if selinux {
-		b.WriteString("SELinuxContext=system_u:system_r:unconfined_service_t:s0\n")
+		s += "SELinuxContext=system_u:system_r:unconfined_service_t:s0\n"
 	}
-	if !job { // a job's timer starts it
-		b.WriteString("\n[Install]\nWantedBy=multi-user.target\n")
-	}
-	return b.String()
+	return s
 }
 
 // appsFirewallRules guards the apps' ports (ADR-0025, decision 3): on any

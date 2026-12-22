@@ -35,8 +35,9 @@ const (
 	// maxRuns is how many of a job's last runs the panel shows.
 	maxRuns = 20
 	// runMessages is the most lines of runMessageIDs that systemd writes
-	// about one run: it starts, is stopped, exits, and ended.
-	runMessages = 4
+	// about one run: it starts, is being stopped, exits, ended, and was
+	// stopped.
+	runMessages = 5
 )
 
 // What systemd says of a run, as the IDs of its messages, which stay the
@@ -44,12 +45,13 @@ const (
 const (
 	msgStarting  = "7d4958e842da4a758f6c1cdc7b36dcc5"
 	msgStopping  = "de5b426a63be47a7b6ac3eaac82e2f6f"
+	msgStopped   = "9d1aaa27d60140bd96365438aad20286"
 	msgExited    = "98e322203f7a4ed290d09fe03c09fe15"
 	msgSucceeded = "7ad2d189f7e94e70a38c781354912448"
 	msgFailed    = "d9b373ed55a64feb8242e02dbe79a49c"
 )
 
-var runMessageIDs = []string{msgStarting, msgStopping, msgExited, msgSucceeded, msgFailed}
+var runMessageIDs = []string{msgStarting, msgStopping, msgStopped, msgExited, msgSucceeded, msgFailed}
 
 var (
 	// calendarLine is what the control plane's timer lines are made of:
@@ -173,16 +175,11 @@ func (p *processes) applyJob(ctx context.Context, spec *agentv1.ProcessSpec, uni
 
 // findJob returns a scheduled job of the node's desired state, or a refusal.
 func (p *processes) findJob(acct, name string) (*agentv1.ProcessSpec, *agentv1.AgentResponse) {
-	spec, _, bad := p.find(acct, name)
-	switch {
-	case bad != nil:
-		return nil, bad
-	case spec.GetKind() != process.KindScheduled:
+	spec, _, bad := p.findManaged(acct, name)
+	if bad == nil && spec.GetKind() != process.KindScheduled {
 		return nil, refusal(agentv1.AgentError_CODE_INVALID, spec.GetName()+" is not a scheduled job")
-	case !p.isRoot() || !p.units.Running():
-		return nil, refusal(agentv1.AgentError_CODE_FAILED, "processes run as systemd services, and the agent cannot manage them here")
 	}
-	return spec, nil
+	return spec, bad
 }
 
 // runJob starts a run of a scheduled job at once.
@@ -217,7 +214,7 @@ func (p *processes) listRuns(ctx context.Context, r *agentv1.ListProcessRunsRequ
 	if bad != nil {
 		return bad
 	}
-	runs, err := p.jobRuns(ctx, processUnit(spec))
+	runs, err := p.jobRuns(ctx, processUnit(spec), maxRuns)
 	if err != nil {
 		return refusal(agentv1.AgentError_CODE_FAILED, "cannot read the job's runs: "+err.Error())
 	}
@@ -226,20 +223,16 @@ func (p *processes) listRuns(ctx context.Context, r *agentv1.ListProcessRunsRequ
 		if r.GetSince() != nil && run.started.Before(r.GetSince().AsTime()) {
 			continue
 		}
-		m := &agentv1.ProcessRun{Id: run.id, State: run.state, StartedAt: timestamppb.New(run.started), ExitStatus: run.exit}
-		if !run.ended.IsZero() {
-			m.EndedAt = timestamppb.New(run.ended)
-		}
-		out.Runs = append(out.Runs, m)
+		out.Runs = append(out.Runs, run.message())
 	}
 	return &agentv1.AgentResponse{Result: &agentv1.AgentResponse_ListProcessRuns{ListProcessRuns: out}}
 }
 
-// jobRuns reads a job's runs and settles those with no end in the journal:
-// the newest one goes on if its service does, and any other went down with
-// the server.
-func (p *processes) jobRuns(ctx context.Context, unit string) ([]jobRun, error) {
-	runs, err := p.units.Runs(ctx, unit, maxRuns)
+// jobRuns reads the last n runs of a job, or of a build, and settles those
+// with no end in the journal: the newest one goes on if its service does,
+// and any other went down with the server.
+func (p *processes) jobRuns(ctx context.Context, unit string, n int) ([]jobRun, error) {
+	runs, err := p.units.Runs(ctx, unit, n)
 	if err != nil {
 		return nil, err
 	}
@@ -253,7 +246,7 @@ func (p *processes) jobRuns(ctx context.Context, unit string) ([]jobRun, error) 
 			// It may have ended since the journal was read: the journal has
 			// its end now, unless the server went down with it.
 			over = runs[0].id
-			if runs, err = p.units.Runs(ctx, unit, maxRuns); err != nil {
+			if runs, err = p.units.Runs(ctx, unit, n); err != nil {
 				return nil, err
 			}
 		}
@@ -266,12 +259,20 @@ func (p *processes) jobRuns(ctx context.Context, unit string) ([]jobRun, error) 
 	return runs, nil
 }
 
-// jobRun is a run of a scheduled job, from the journal.
+// jobRun is a run of a scheduled job, or a build, from the journal.
 type jobRun struct {
 	id             string
 	state          agentv1.ProcessRun_State
 	started, ended time.Time
 	exit           *int32
+}
+
+func (r jobRun) message() *agentv1.ProcessRun {
+	m := &agentv1.ProcessRun{Id: r.id, State: r.state, StartedAt: timestamppb.New(r.started), ExitStatus: r.exit}
+	if !r.ended.IsZero() {
+		m.EndedAt = timestamppb.New(r.ended)
+	}
+	return m
 }
 
 // Runs reads a job's last n runs from systemd's own messages about its
@@ -343,6 +344,10 @@ func parseRuns(r io.Reader, n int) ([]jobRun, error) {
 		case msgSucceeded, msgFailed:
 			run.ended = at
 			run.end(rec.Message == msgSucceeded, rec.Result, stopping[rec.ID])
+		case msgStopped:
+			// A build is a oneshot, which systemd counts as starting until
+			// its end: it says that one was stopped only once it has.
+			run.end(false, "", true)
 		}
 	}
 	slices.Reverse(order)

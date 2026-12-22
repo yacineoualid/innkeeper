@@ -35,10 +35,10 @@ type logEntry struct {
 	text string
 }
 
-// answer reads a process's output, restarts a process, and runs a scheduled
-// job and lists its runs, for the control plane (ADR-0022, ADR-0025,
-// decisions 7 and 8). All are for a process of the node's desired state
-// only.
+// answer reads a process's output, restarts and builds a process, and runs a
+// scheduled job and lists its runs, for the control plane (ADR-0022,
+// ADR-0025, decisions 7 to 9). All are for a process of the node's desired
+// state only.
 func (p *processes) answer(ctx context.Context, req *agentv1.AgentRequest) (*agentv1.AgentResponse, bool) {
 	switch {
 	case req.GetReadProcessLog() != nil:
@@ -49,6 +49,12 @@ func (p *processes) answer(ctx context.Context, req *agentv1.AgentRequest) (*age
 		return p.runJob(ctx, req.GetRunProcess()), true
 	case req.GetListProcessRuns() != nil:
 		return p.listRuns(ctx, req.GetListProcessRuns()), true
+	case req.GetBuildProcess() != nil:
+		return p.build(ctx, req.GetBuildProcess()), true
+	case req.GetReadProcessBuild() != nil:
+		return p.readBuild(ctx, req.GetReadProcessBuild()), true
+	case req.GetStopProcessBuild() != nil:
+		return p.stopBuild(ctx, req.GetStopProcessBuild()), true
 	}
 	return nil, false
 }
@@ -69,6 +75,15 @@ func (p *processes) find(acct, name string) (*agentv1.ProcessSpec, string, *agen
 		}
 	}
 	return nil, "", refusal(agentv1.AgentError_CODE_NOT_FOUND, fmt.Sprintf("this server has no process %s of %s", name, acct))
+}
+
+// findManaged is find for a request that needs systemd.
+func (p *processes) findManaged(acct, name string) (*agentv1.ProcessSpec, string, *agentv1.AgentResponse) {
+	spec, id, bad := p.find(acct, name)
+	if bad == nil && (!p.isRoot() || !p.units.Running()) {
+		return nil, "", refusal(agentv1.AgentError_CODE_FAILED, "processes run as systemd services, and the agent cannot manage them here")
+	}
+	return spec, id, bad
 }
 
 func (p *processes) readLog(ctx context.Context, r *agentv1.ReadProcessLogRequest) *agentv1.AgentResponse {
@@ -93,13 +108,22 @@ func (p *processes) readLog(ctx context.Context, r *agentv1.ReadProcessLogReques
 		entries = slices.DeleteFunc(entries, func(e logEntry) bool { return e.time.Before(since) })
 	}
 	out := &agentv1.ReadProcessLogResponse{}
-	if len(entries) > n {
-		out.Truncated, entries = true, entries[len(entries)-n:]
-	}
-	for _, e := range entries {
-		out.Lines = append(out.Lines, &agentv1.ProcessLogLine{Time: timestamppb.New(e.time), Text: e.text})
-	}
+	out.Lines, out.Truncated = logLines(entries, n)
 	return &agentv1.AgentResponse{Result: &agentv1.AgentResponse_ReadProcessLog{ReadProcessLog: out}}
+}
+
+// logLines returns the last n of the entries as an answer's lines, and
+// whether there were more.
+func logLines(entries []logEntry, n int) ([]*agentv1.ProcessLogLine, bool) {
+	truncated := len(entries) > n
+	if truncated {
+		entries = entries[len(entries)-n:]
+	}
+	lines := make([]*agentv1.ProcessLogLine, len(entries))
+	for i, e := range entries {
+		lines[i] = &agentv1.ProcessLogLine{Time: timestamppb.New(e.time), Text: e.text}
+	}
+	return lines, truncated
 }
 
 func (p *processes) restart(ctx context.Context, r *agentv1.RestartProcessRequest) *agentv1.AgentResponse {
