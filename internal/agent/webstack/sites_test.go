@@ -72,7 +72,7 @@ func TestSyncUbuntu(t *testing.T) {
 	}
 	vhost := read(t, root, "etc/apache2/innkeeper/sites/alice-blog.conf")
 	for _, want := range []string{
-		"ServerName example.com\n", "ServerAlias blog-alice.203-0-113-10.sslip.io\n",
+		"ServerName https://example.com:443\n", "ServerAlias blog-alice.203-0-113-10.sslip.io\n",
 		"DocumentRoot /home/alice/sites/blog/public\n",
 		`SetHandler "proxy:unix:/run/innkeeper/php/alice-84.sock|fcgi://php-alice-84/"`,
 		`ProxyFCGISetEnvIf "true" SCRIPT_FILENAME "%{DOCUMENT_ROOT}%{reqenv:SCRIPT_NAME}"`,
@@ -262,7 +262,7 @@ func TestSyncTools(t *testing.T) {
 	}
 	vhost := read(t, root, "etc/apache2/innkeeper/sites/innkeeper-dbtools.conf")
 	for _, want := range []string{
-		"ServerName db.192-0-2-10.sslip.io\n", "DocumentRoot /usr/share/innkeeper/dbtools/root\n",
+		"ServerName https://db.192-0-2-10.sslip.io:443\n", "DocumentRoot /usr/share/innkeeper/dbtools/root\n",
 		"Alias /phpmyadmin /usr/share/innkeeper/dbtools/phpmyadmin\n", "Alias /adminer /usr/share/innkeeper/dbtools/adminer\n",
 		"AllowOverride None\n", "proxy:unix:/run/innkeeper/php/innkeeper-dbtools.sock|fcgi://innkeeper-dbtools/",
 		`^(adminer|innkeeper|config\.inc|ticket)\.php$`, "(libraries|templates|vendor|sql|examples|doc|locale)",

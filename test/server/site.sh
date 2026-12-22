@@ -322,6 +322,10 @@ check_php() {
 	if [[ ${seen[fifo]:-} == no-posix ]]; then ok "PHP has no posix_mkfifo"; else expect "PHP makes a FIFO" "${seen[fifo]:-}" refused; fi
 	expect "PHP's sessions" "${seen[sessions]:-}" "/home/$name/.php/sessions"
 	expect "PHP sees HTTPS" "${seen[https]:-}" on
+	# Apache's own redirects too: it knows nothing of the edge's HTTPS.
+	as_account mkdir -p "$pub/ik-folder"
+	expect "a folder without its slash" "$(https "https://$domain/ik-folder" -o /dev/null -w '%{http_code} %{redirect_url}' 2>&1)" "301 https://$domain/ik-folder/"
+	as_account rmdir "$pub/ik-folder"
 	expect "PHP has SQLite" "${seen[sqlite]:-}" yes
 	expect "PHP makes a folder like the site's" "${seen[uploads]:-}" 2750
 	# Files in a site have the web servers' group. None may run with it.
@@ -377,7 +381,8 @@ check_attacks() {
 	# The name Apache knows the victim's site by: its domain, or its preview.
 	vhost=/etc/apache2/innkeeper/sites/$victim-$vsite.conf
 	[[ -f $vhost ]] || vhost=/etc/httpd/innkeeper/sites/$victim-$vsite.conf
-	vhost=$(awk '$1 == "ServerName" { print $2; exit }' "$vhost" || true)
+	vhost=$(awk '$1 == "ServerName" { print $2; exit }' "$vhost" || true) # https://<host>:443
+	vhost=${vhost#https://} vhost=${vhost%:443}
 	marker="VICTIM-$RANDOM$RANDOM"
 	if [[ -d /etc/apache2 ]]; then logdir=/var/log/apache2/innkeeper/$name-$site; else logdir=/var/log/httpd/innkeeper/$name-$site; fi
 	need_pebble

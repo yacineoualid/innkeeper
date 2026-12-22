@@ -217,7 +217,8 @@ func vhostConf(st Site, logDir string) string {
 		st.Settings.MemoryLimitMiB, st.Settings.UploadMaxMiB, st.Settings.UploadMaxMiB, st.Settings.MaxExecutionSeconds, display)
 	return header + "# " + st.Account + "'s site " + st.Name + ", PHP " + st.PHP + `
 <VirtualHost ` + ApacheAddr + `>
-    ServerName ` + name + `
+    # With the scheme that visitors use: Apache's own redirects keep to it.
+    ServerName https://` + name + `:443
 ` + aliases + `    DocumentRoot ` + st.Root + `
     ErrorLog ` + logDir + "/" + st.Account + "-" + st.Name + `/error.log
     CustomLog ` + logDir + "/" + st.Account + "-" + st.Name + `/access.log innkeeper
@@ -285,7 +286,7 @@ const (
 func toolsVhostConf(t Tools, logDir string) string {
 	return header + "# The database tools (ADR-0023)" + `
 <VirtualHost ` + ApacheAddr + `>
-    ServerName ` + t.Host + `
+    ServerName https://` + t.Host + `:443
     DocumentRoot ` + toolsDir + `/root
     ErrorLog ` + logDir + "/" + ToolsName + `/error.log
     CustomLog ` + logDir + "/" + ToolsName + `/access.log innkeeper
