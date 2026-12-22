@@ -18,6 +18,11 @@
 #       the app's port, its secret, its storage and its services
 #   container.sh container-gone NAME UID
 #       nothing of the account's containers is left
+#   container.sh catalogue NAME UID APP DOMAIN
+#       Umami, installed from the catalogue as APP: it answers on DOMAIN, with
+#       a password and keys of its own
+#   container.sh catalogue-gone NAME UID APP DOMAIN
+#       nothing of APP is left, and DOMAIN is not served
 #
 # Each check prints "ok" or "FAIL" with what it found; the script exits 1
 # when any fails.
@@ -40,7 +45,7 @@ expect() {
 	if [[ $2 == "$3" ]]; then ok "$1: $2"; else fail "$1: got '$2', want '$3'"; fi
 }
 usage() {
-	sed -n '9,20p' "$0" >&2
+	sed -n '9,25p' "$0" >&2
 	exit 2
 }
 
@@ -398,6 +403,40 @@ check_gone() {
 	fi
 }
 
+# check_catalogue DOMAIN
+check_catalogue() {
+	local domain=$1 env out key value
+	expect "https://$domain/api/heartbeat" "$(wait_page "https://$domain/api/heartbeat" '{"ok":true}')" '{"ok":true}'
+	env=$config/$name/$app/umami.env
+	local -A set=()
+	while IFS='=' read -r key value; do set[$key]=$value; done <"$env"
+	for key in APP_SECRET TWO_FACTOR_ENCRYPTION_KEY; do
+		if [[ ${set[$key]:-} =~ ^[0-9a-f]{64}$ ]]; then ok "$key is 64 hexadecimal digits"; else fail "$key is not 64 hexadecimal digits"; fi
+	done
+	if [[ ${set[APP_SECRET]:-} != "${set[TWO_FACTOR_ENCRYPTION_KEY]:-}" ]]; then ok "the keys differ"; else fail "the keys are the same"; fi
+	if [[ ${set[DATABASE_URL]:-} =~ ^postgresql://umami:[A-Za-z0-9]{24}@db:5432/umami$ ]]; then
+		ok "the database has a password of its own"
+	else
+		fail "the database's address is not as it should be"
+	fi
+	# shellcheck disable=SC2016 # expanded in the container, not here
+	out=$(in_container db sh -c 'psql -w -At -h "$(hostname -i)" -U umami -d umami -c "select 1"' | tail -n 1) || true
+	if [[ $out != 1 ]]; then ok "the database refuses a connection without it"; else fail "the database lets anyone in"; fi
+}
+
+check_catalogue_gone() {
+	local out
+	out=$(systemctl list-units --all --plain --no-legend "innkeeper-ctr-$name-$app.*" | awk '{ print $1 }' | paste -sd' ')
+	expect "units of $app" "${out:-none}" none
+	for out in "$config/$name/$app" "/run/innkeeper/mounts/$name/$app"; do
+		expect "$out" "$(test -e "$out" && echo exists || echo none)" none
+	done
+	out=$(find "$storage/volumes" -maxdepth 1 -name "${app}_*" 2>/dev/null | paste -sd' ')
+	expect "volumes of $app" "${out:-none}" none
+	out=$(curl -s --noproxy '*' --cacert "$pebble_root" --max-time 5 -o /dev/null -w '%{http_code}' "https://$1/" || true)
+	if [[ $out != 200 ]]; then ok "https://$1/ is not served"; else fail "https://$1/ is still served"; fi
+}
+
 case $action in
 container-files)
 	(($# == 5)) || usage
@@ -418,6 +457,14 @@ container-attacks)
 container-gone)
 	(($# == 3)) || usage
 	check_gone
+	;;
+catalogue)
+	(($# == 5)) || usage
+	check_catalogue "$5"
+	;;
+catalogue-gone)
+	(($# == 5)) || usage
+	check_catalogue_gone "$5"
 	;;
 *) usage ;;
 esac

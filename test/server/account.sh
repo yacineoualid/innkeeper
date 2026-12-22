@@ -14,7 +14,7 @@
 #   account.sh mariadb|mariadb-attacks|postgres|postgres-attacks|tools|databases-gone NAME ...  the account's databases: see database.sh
 #   account.sh ssh-key|ssh NAME UID ...                 the account's SSH and SFTP: see ssh.sh
 #   account.sh process|process-files|process-health|process-attacks|process-gone NAME UID ...  its web apps, workers and jobs: see process.sh
-#   account.sh container|container-files|container-attacks|container-gone NAME UID ...  its container app: see container.sh
+#   account.sh container|container-files|container-attacks|container-gone|catalogue|catalogue-gone NAME UID ...  its container app: see container.sh
 #
 # CPU is in percent. Each check prints "ok" or "FAIL" with what it found;
 # the script exits 1 when any fails.
@@ -192,7 +192,7 @@ ssh-key | ssh)
 process | process-files | process-health | process-attacks | process-gone)
 	exec bash "$(dirname "$0")/process.sh" "$@"
 	;;
-container | container-files | container-attacks | container-gone)
+container | container-files | container-attacks | container-gone | catalogue | catalogue-gone)
 	exec bash "$(dirname "$0")/container.sh" "$@"
 	;;
 cage)

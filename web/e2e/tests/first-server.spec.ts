@@ -116,6 +116,9 @@ volumes:
 // What the project may use with it: images need room, also while they run.
 const room = { cpu: "200", memory: "1536", tasks: "600" };
 let boxPort = "";
+// An app from the catalogue (ADR-0027), with a database and secrets of its
+// own. server.sh pebble points its domain at the server.
+const stats = { name: "stats", domain: "stats.innkeeper.test" };
 
 let page: Page;
 let authenticator: CDPSession;
@@ -1318,6 +1321,40 @@ test("keeps a container app from the project's own code and from other projects"
       timeout: 2 * 60_000,
     });
   }
+});
+
+test("installs an app from the catalogue, and removes it with its site", async () => {
+  test.skip(boxPort === "", "no container app was made");
+  // The server downloads two images.
+  test.setTimeout(15 * 60_000);
+  await openProject();
+  const catalogue = card("App catalogue");
+  await catalogue.getByRole("button", { name: "Install Umami" }).click();
+  const form = catalogue.getByRole("form", { name: "Install Umami" });
+  await form.getByLabel("Name", { exact: true }).fill(stats.name);
+  await form.getByLabel("Domain", { exact: true }).fill(stats.domain);
+  await form.getByRole("button", { name: "Install Umami" }).click();
+  await expect(
+    catalogue.getByRole("link", { name: `https://${stats.domain}/login` }),
+  ).toBeVisible();
+  for (const service of ["db", "umami"]) {
+    await expect(
+      serviceItem(service, stats.name).getByText("Running", { exact: true }),
+    ).toBeVisible({ timeout: 12 * 60_000 });
+  }
+  await expect(siteItem(stats.name).getByText("Ready", { exact: true })).toBeVisible({
+    timeout: 90_000,
+  });
+  systemCheck("catalogue", account, uid, stats.name, stats.domain);
+
+  const apps = card("Container apps");
+  await apps.getByRole("button", { name: `Remove ${stats.name}` }).click();
+  await apps.getByRole("checkbox", { name: /^Delete its data too/ }).check();
+  await apps.getByRole("button", { name: `Remove ${stats.name} and its data` }).click();
+  await expect(siteItem(stats.name)).toHaveCount(0);
+  await expect(() => systemCheck("catalogue-gone", account, uid, stats.name, stats.domain)).toPass({
+    timeout: 90_000,
+  });
 });
 
 test("removes the account while its process runs", async () => {
