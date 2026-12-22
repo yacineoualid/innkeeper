@@ -87,7 +87,7 @@ export function describeInstallation(i: Pick<SiteInstallation, "appName" | "stat
   return {
     label: `Installing ${i.appName}`,
     tone: "info",
-    text: `${i.appName} is being installed. ${step || "The server begins in a moment."}`,
+    text: `${i.appName} is being installed. ${step || "The server gets ready for it."}`,
     output: [],
   };
 }

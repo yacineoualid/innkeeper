@@ -76,7 +76,7 @@ describe("an app on its way into a site", () => {
   it("says how far it is", () => {
     expect(describeInstallation({ ...app, state: InstallationState.WAITING })).toMatchObject({
       label: "Installing WordPress",
-      text: "WordPress is being installed. The server begins in a moment.",
+      text: "WordPress is being installed. The server gets ready for it.",
     });
     const message = "Waiting for the database.";
     expect(describeInstallation({ ...app, message, state: InstallationState.RUNNING }).text).toBe(
