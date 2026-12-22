@@ -60,6 +60,9 @@ func TestSyncUbuntu(t *testing.T) {
 	if strings.Contains(svc, "SELinuxContext") {
 		t.Error("a SELinux context on Ubuntu")
 	}
+	if strings.Contains(svc, "RestrictSUIDSGID") {
+		t.Error("WordPress could not make its uploads folder")
+	}
 	if sock := read(t, root, "etc/systemd/system/innkeeper-php-alice-84.socket"); !strings.Contains(sock, "SocketGroup=www-data\nSocketMode=0660\n") {
 		t.Errorf("socket: %s", sock)
 	}

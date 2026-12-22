@@ -369,6 +369,13 @@ WantedBy=sockets.target
 // write their files and Podman's storage, which no code of the project's may
 // (ADR-0026, decision 4). /run/innkeeper, where Podman keeps what runs, is
 // covered as a whole: what is made there later is out of sight too.
+//
+// Not RestrictSUIDSGID=. A site's folders have the setgid bit, which gives
+// new files the web servers' group (ADR-0017), and WordPress makes a folder
+// with the mode of the one above it: with the option it cannot make its
+// uploads folder. The option would protect nothing. The kernel takes the bit
+// off a program whose group is not the account's, and a setuid program of the
+// account's runs as the account.
 func serviceUnit(p pool, fam family, selinux bool) string {
 	if p.tools {
 		return toolsServiceUnit(p, fam, selinux)
@@ -405,7 +412,6 @@ PrivateUsers=yes
 ProtectProc=invisible
 NoNewPrivileges=yes
 CapabilityBoundingSet=
-RestrictSUIDSGID=yes
 RestrictRealtime=yes
 LockPersonality=yes
 ProtectKernelTunables=yes

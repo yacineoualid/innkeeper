@@ -300,6 +300,10 @@ check_php() {
 		echo "sessions=", ini_get("session.save_path"), "\n";
 		echo "https=", $_SERVER["HTTPS"] ?? "", "\n";
 		echo "sqlite=", extension_loaded("pdo_sqlite") ? "yes" : "no", "\n";
+		// As WordPress makes its uploads folder: with the mode of the one above.
+		$made = @mkdir(__DIR__ . "/ik-uploads", fileperms(__DIR__) & 07777);
+		echo "uploads=", $made ? sprintf("%o", fileperms(__DIR__ . "/ik-uploads") & 07777) : "refused", "\n";
+		@rmdir(__DIR__ . "/ik-uploads");
 		PHP
 		fail "the account could not write check.php"
 		return
@@ -319,6 +323,11 @@ check_php() {
 	expect "PHP's sessions" "${seen[sessions]:-}" "/home/$name/.php/sessions"
 	expect "PHP sees HTTPS" "${seen[https]:-}" on
 	expect "PHP has SQLite" "${seen[sqlite]:-}" yes
+	expect "PHP makes a folder like the site's" "${seen[uploads]:-}" 2750
+	# Files in a site have the web servers' group. None may run with it.
+	as_account sh -c "umask 0; cp /usr/bin/id '$pub/ik-id' && chmod 6755 '$pub/ik-id'" || true
+	expect "a program of the account's cannot get the web servers' group" "$(stat -c '%G %a' "$pub/ik-id" 2>&1)" "innkeeper-web 4755"
+	rm -f "$pub/ik-id"
 	# What Laravel's .htaccess and those of sites from cPanel set.
 	local options
 	for options in "-MultiViews -Indexes" "+SymLinksIfOwnerMatch" "All -Indexes" "+FollowSymLinks"; do

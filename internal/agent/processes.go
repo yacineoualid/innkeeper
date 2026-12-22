@@ -651,7 +651,8 @@ func rhelSELinux(root string) bool {
 // come from the Service file on standard input, which systemd opens as
 // root, before it drops privileges. Names are checked by processOf.
 //
-// The hardening is PHP-FPM's (ADR-0021), but for four options.
+// The hardening is PHP-FPM's (ADR-0021), without RestrictSUIDSGID= as there,
+// but for four options.
 // ProtectKernelTunables=, ProtectKernelLogs= and ProtectHostname= each
 // cover files under /proc, after which the kernel refuses the cage a /proc
 // of its own and bubblewrap stops; the cage has a host name of its own.
@@ -726,7 +727,6 @@ PrivateTmp=yes
 ProtectProc=invisible
 NoNewPrivileges=yes
 CapabilityBoundingSet=
-RestrictSUIDSGID=yes
 RestrictRealtime=yes
 LockPersonality=yes
 ProtectKernelModules=yes

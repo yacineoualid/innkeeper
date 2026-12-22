@@ -336,7 +336,7 @@ func TestProcessesApply(t *testing.T) {
 			t.Errorf("the unit has no %q:\n%s", want, u)
 		}
 	}
-	for _, never := range []string{"node", "s3cret", "apps/api", "ProtectKernelTunables", "ProtectKernelLogs", "ProtectHostname", "SELinuxContext", "MemoryMax"} {
+	for _, never := range []string{"node", "s3cret", "apps/api", "ProtectKernelTunables", "ProtectKernelLogs", "ProtectHostname", "SELinuxContext", "MemoryMax", "RestrictSUIDSGID"} {
 		if strings.Contains(u, never) {
 			t.Errorf("the unit has %q:\n%s", never, u)
 		}
