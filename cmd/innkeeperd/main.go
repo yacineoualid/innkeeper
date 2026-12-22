@@ -10,6 +10,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"log/slog"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -18,6 +19,7 @@ import (
 	"time"
 
 	"github.com/yacineoualid/innkeeper/internal/agent"
+	"github.com/yacineoualid/innkeeper/internal/agent/podman"
 	"github.com/yacineoualid/innkeeper/internal/logging"
 	"github.com/yacineoualid/innkeeper/internal/version"
 )
@@ -57,6 +59,15 @@ func run(args []string) int {
 			return 1
 		}
 		return 0
+	case "container":
+		// The units of container apps' services run this as root (ADR-0026).
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		if err := podman.Main(ctx, args[1:], os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, "innkeeperd:", err)
+			return 1
+		}
+		return 0
 	case "version":
 		fmt.Println("innkeeperd", version.Get())
 		return 0
@@ -85,6 +96,8 @@ func runAgent(args []string) int {
 		fmt.Fprintln(os.Stderr, "innkeeperd:", err)
 		return 2
 	}
+
+	slog.SetDefault(log) // what the reconcilers say in the background goes there too
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
