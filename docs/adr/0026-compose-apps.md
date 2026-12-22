@@ -135,6 +135,26 @@ And one more, found on a fresh installation: Podman 4.9 can stay stuck on its re
 
 Still not tried, for the server checks: SELinux and AppArmor, limits on memory and processes, IPv6.
 
+## Second amendment (2026-12-22): what the security review changed
+
+*Proposed by Claude; waits for the owner.*
+
+The review of the fourth pull request attacked container apps on both systems. The design holds, but these points of the decision were not enough or not true:
+
+| Decision | As written | Now | Why |
+|---|---|---|---|
+| 4, what the project's code sees | "No code of the project sees" Podman's storage: PHP has only its home | PHP-FPM also gets a user namespace of its own (`PrivateUsers=yes`) and an empty `/run/innkeeper` | It runs as the same user as the containers and saw their processes. Through `/proc/<pid>/root` it could read their files and secrets, and write in Podman's storage |
+| 5, the filter of system calls | Podman's, without `mknod` | Also without namespaces inside the container, as in Docker's own filter | Podman lets every container make a user namespace, in which a process has every capability and reaches much more of the kernel |
+| 3 and 8, the command | In the unit, as arguments of `podman run` | In a file that only root reads; the unit names variables | Every account can read a unit, and people write tokens in commands |
+
+And three faults of the implementation, which the decision did not foresee:
+
+- **A start that is cut short** while Podman makes the container's network left the service's address taken for good, and a network that answered for it. Each start now removes both first.
+- **The agent did one thing at a time**, so one project's slow containers held up every other project. It now works on each project's containers beside everything else, eight projects at once.
+- **Four health checks at a time for the whole server** became two per project.
+
+What this costs: images that need namespaces of their own do not run, as with Docker's defaults. Chromium's sandbox is the usual example; it has a switch for containers.
+
 ## Consequences
 
 - **The agent manages more**: a unit per service and one per project, networks, mounts, ID ranges, images and health checks. A project's removal ends its slice and removes files that belong to its ID range, as root.
