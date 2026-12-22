@@ -64,6 +64,11 @@ type databases struct {
 	// toolsOwner is the database tools' system user, who reads and
 	// deletes tickets; nil looks up dbtools.User.
 	toolsOwner func() (uid, gid int, ok bool)
+	// waiting are the users that could not be applied, by object ID: one
+	// may have come before its database, which the control plane sends on
+	// its own. Only the worker, which applies one object at a time, uses it.
+	waiting map[string]bool
+	requeue func(kind, id string) // set by useRequeue
 }
 
 // newDatabases returns the reconciler for a real server.
@@ -86,6 +91,10 @@ func (d *databases) useDesired(objects func(kind string) []*agentv1.DesiredObjec
 	d.objects = objects
 }
 
+// useRequeue lets a database that is ready have the users that wait for it
+// applied again at once, rather than at the worker's next try.
+func (d *databases) useRequeue(requeue func(kind, id string)) { d.requeue = requeue }
+
 // engineName is an engine's name in reasons and messages.
 func engineName(engine string) string {
 	if engine == database.PostgreSQL {
@@ -107,13 +116,25 @@ func (d *databases) Apply(ctx context.Context, obj *agentv1.DesiredObject) Resul
 		return failed(engineName(engine), err.Error())
 	}
 	if spec := obj.GetDatabase(); spec != nil {
-		err = e.ApplyDatabase(ctx, spec.GetName())
-	} else {
-		err = e.ApplyUser(ctx, userOf(obj.GetDatabaseUser()))
+		if err := e.ApplyDatabase(ctx, spec.GetName()); err != nil {
+			return failed(engineName(engine), err.Error())
+		}
+		if d.requeue != nil {
+			for id := range d.waiting {
+				d.requeue(database.UserKind, id)
+			}
+		}
+		clear(d.waiting)
+		return ready()
 	}
-	if err != nil {
+	if err := e.ApplyUser(ctx, userOf(obj.GetDatabaseUser())); err != nil {
+		if d.waiting == nil {
+			d.waiting = map[string]bool{}
+		}
+		d.waiting[obj.GetId()] = true
 		return failed(engineName(engine), err.Error())
 	}
+	delete(d.waiting, obj.GetId())
 	return ready()
 }
 

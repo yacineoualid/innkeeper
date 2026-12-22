@@ -102,6 +102,38 @@ func userObject(t *testing.T, mod func(*agentv1.DatabaseUserSpec)) *agentv1.Desi
 	return &agentv1.DesiredObject{Kind: database.UserKind, Spec: &agentv1.DesiredObject_DatabaseUser{DatabaseUser: u}}
 }
 
+// TestUserBeforeItsDatabase: a user that comes before its database is
+// applied again once the database is there.
+func TestUserBeforeItsDatabase(t *testing.T) {
+	m := &fakeEngine{fail: errors.New("the database does not exist")}
+	r := &databases{engines: map[string]Engine{database.MariaDB: m}}
+	var asked []string
+	r.useRequeue(func(kind, id string) { asked = append(asked, kind+"/"+id) })
+	user := userObject(t, func(*agentv1.DatabaseUserSpec) {})
+	user.Id = "u1"
+	db := dbObject("alice", database.MariaDB, "alice_shop")
+	if got := r.Apply(bg, user); got.State != agentv1.ObjectState_OBJECT_STATE_FAILED {
+		t.Fatalf("user: %+v", got)
+	}
+	// A database that fails wakes nobody.
+	if got := r.Apply(bg, db); got.State != agentv1.ObjectState_OBJECT_STATE_FAILED || len(asked) != 0 {
+		t.Fatalf("database: %+v, asked %q", got, asked)
+	}
+	m.fail = nil
+	if got := r.Apply(bg, db); got.State != agentv1.ObjectState_OBJECT_STATE_READY || !slices.Equal(asked, []string{"database_user/u1"}) {
+		t.Fatalf("database: %+v, asked %q", got, asked)
+	}
+	// Applied, it waits no more.
+	asked = nil
+	if got := r.Apply(bg, user); got.State != agentv1.ObjectState_OBJECT_STATE_READY {
+		t.Fatalf("user: %+v", got)
+	}
+	r.Apply(bg, db)
+	if len(asked) != 0 {
+		t.Errorf("asked %q", asked)
+	}
+}
+
 func TestDatabasesReconciler(t *testing.T) {
 	pgVerifier, err := database.Verifier(database.PostgreSQL, "x")
 	if err != nil {
