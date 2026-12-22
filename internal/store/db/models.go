@@ -315,6 +315,8 @@ type Site struct {
 	ContainerAppID         *uuid.UUID
 	ContainerService       *string
 	ContainerPort          pgtype.Int4
+	LockKeySealed          []byte
+	LockSha256             []byte
 }
 
 type SiteDomain struct {

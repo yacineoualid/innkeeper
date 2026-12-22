@@ -51,6 +51,17 @@ service SiteService {
   rpc RemovePathRoute(RemovePathRouteRequest) returns (RemovePathRouteResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
   }
+  // SetSiteLock closes a site to visitors, who then see only that it is being
+  // set up, or opens it to everyone (ADR-0027, decision 4). Closing a site
+  // again makes a new key, so whoever had the old one is a visitor too.
+  rpc SetSiteLock(SetSiteLockRequest) returns (SetSiteLockResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // OpenLockedSite returns what lets the caller's browser in to a site that
+  // is closed to visitors. It is audited.
+  rpc OpenLockedSite(OpenLockedSiteRequest) returns (OpenLockedSiteResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
   // ListPhpVersions returns the PHP versions a site can use, newest first
   // (ADR-0021).
   rpc ListPhpVersions(ListPhpVersionsRequest) returns (ListPhpVersionsResponse) {
@@ -199,6 +210,9 @@ message Site {
   repeated PathRoute path_routes = 18;
   // For an App site that a container app serves, the service and its port.
   ContainerBackend app_container = 19;
+  // The site is closed to visitors: only browsers that were let in from the
+  // panel see it. A new app of the catalogue is, until its owner opens it.
+  bool locked = 20;
 }
 
 // PathRoute sends a path prefix of a site to a web app or a container app.
@@ -369,6 +383,37 @@ message ReadSiteLogResponse {
   bool truncated = 3;
   // When the server read them.
   google.protobuf.Timestamp read_at = 4;
+}
+
+// SetSiteLockRequest closes a site to visitors, or opens it to everyone.
+message SetSiteLockRequest {
+  string site_id = 1;
+  bool locked = 2;
+}
+
+// SetSiteLockResponse holds the site as it is now.
+message SetSiteLockResponse {
+  Site site = 1;
+}
+
+// OpenLockedSiteRequest asks to be let in to a closed site.
+message OpenLockedSiteRequest {
+  string site_id = 1;
+  // One of the site's domains that serve it, or its preview domain. Empty
+  // for its primary domain, or without one its preview domain.
+  string domain = 2;
+}
+
+// OpenLockedSiteResponse holds the page to open in a new tab, with the key
+// and the path after its #, which browsers do not send:
+// <url>#key=<key>&to=<path>. The page gives the browser a cookie for the
+// domain, then goes to the path.
+message OpenLockedSiteResponse {
+  string url = 1;
+  string key = 2;
+  // Where to go then: the page where a new app of the catalogue is set up,
+  // or "/".
+  string path = 3;
 }
 
 // RemoveSiteRequest removes a site.

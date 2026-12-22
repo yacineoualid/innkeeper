@@ -133,6 +133,7 @@ func siteMessage(r db.ListSitesRow, domains []db.SiteDomain, ipv4, ipv6 string) 
 		Kind:         kindMessage(r.Kind),
 		DocumentRoot: site.DocumentRoot(r.AccountName, r.Name),
 		State:        hostingv1.SiteState_SITE_STATE_WAITING,
+		Locked:       r.LockSha256 != nil,
 		CreatedAt:    timestamppb.New(r.CreatedAt),
 		PhpVersion:   r.PhpVersion,
 		PhpSettings: &hostingv1.PhpSettings{
@@ -244,9 +245,11 @@ type newSite struct {
 	// app is what serves an App site.
 	app     backend
 	domains []newDomain
-	by      uuid.UUID
-	ip      netip.Addr
-	now     time.Time
+	// locked closes the site to visitors from the start.
+	locked bool
+	by     uuid.UUID
+	ip     netip.Addr
+	now    time.Time
 }
 
 // insert makes a site. The caller holds the project's lock.
@@ -265,12 +268,18 @@ func (h siteHandler) insert(ctx context.Context, tx pgx.Tx, q *db.Queries, a db.
 	if err := insertDomains(ctx, q, created.ID, n.domains, n.now); err != nil {
 		return created, err
 	}
+	details := map[string]string{
+		"name": n.name, "project": a.Name, "domains": domainNames(n.domains), "kind": n.kind, "php": n.phpVersion, "app": n.app.name,
+	}
+	if n.locked {
+		if err := h.lock(ctx, q, created.ID, n.now); err != nil {
+			return created, err
+		}
+		details["locked"] = "yes"
+	}
 	if _, err := audit.Append(ctx, q, n.now, audit.Event{
 		Action: audit.ActionSiteCreated, ActorUserID: &n.by, ActorIP: &n.ip,
-		TargetType: "site", TargetID: created.ID.String(),
-		Details: map[string]string{
-			"name": n.name, "project": a.Name, "domains": domainNames(n.domains), "kind": n.kind, "php": n.phpVersion, "app": n.app.name,
-		},
+		TargetType: "site", TargetID: created.ID.String(), Details: details,
 	}); err != nil {
 		return created, err
 	}
@@ -733,7 +742,7 @@ func (s *Service) syncSite(ctx context.Context, e jobs.Event) error {
 			}
 			spec := &agentv1.SiteSpec{
 				Account: st.AccountName, Uid: uint32(st.Uid), Name: st.Name, Kind: st.Kind, //nolint:gosec // UIDs are in the account range
-				DocumentRoot: site.DocumentRoot(st.AccountName, st.Name),
+				DocumentRoot: site.DocumentRoot(st.AccountName, st.Name), LockSha256: st.LockSha256,
 			}
 			if st.Kind == site.KindApp {
 				spec.AppPort = serverPort(st.AppPort, st.ContainerAppPort)

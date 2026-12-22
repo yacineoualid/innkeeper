@@ -11,4 +11,4 @@ serves:
   port: 3001
 setup:
   path: /
-  text: Choose a user name and a password there now. The first visitor to that page becomes the administrator.
+  text: Choose a user name and a password there. The first visitor to that page becomes the administrator.

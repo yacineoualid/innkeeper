@@ -11,7 +11,7 @@ serves:
   port: 2368
 setup:
   path: /ghost
-  text: Make your account there now. The first visitor to that page becomes the site's owner.
+  text: Make your account there. The first visitor to that page becomes the site's owner.
 variables:
   - name: URL
     from: url

@@ -18,7 +18,7 @@ A manifest is data. It cannot name a command for the server to run.
 | `name`, `summary`, `website`, `licence` | Shown in the panel. The summary is one short sentence |
 | `memory_mib`, `disk_mib` | What it takes once it runs, measured: its processes' memory, and its images with their first data |
 | `serves` | The `service` and the container's `port` that the site leads to |
-| `setup` | The `path` of the page to open after installing, and a `text` that says what to do there |
+| `setup` | The `path` of the page to open after installing, and a `text` that says what to do there. The site is closed to visitors until its owner opens it to everyone |
 | `variables` | The file's variables, each with a `name` and where its value is `from` |
 
 A variable's value is from:

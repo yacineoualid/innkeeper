@@ -5508,7 +5508,10 @@ type SiteSpec struct {
 	// only when the account's user listens on it (ADR-0025, decision 3).
 	AppPort uint32 `protobuf:"varint,8,opt,name=app_port,json=appPort,proto3" json:"app_port,omitempty"`
 	// Path prefixes that go to the account's web apps, with the same check.
-	PathRoutes    []*SitePathRoute `protobuf:"bytes,9,rep,name=path_routes,json=pathRoutes,proto3" json:"path_routes,omitempty"`
+	PathRoutes []*SitePathRoute `protobuf:"bytes,9,rep,name=path_routes,json=pathRoutes,proto3" json:"path_routes,omitempty"`
+	// The SHA-256 of the key that lets a browser in, 32 bytes, for a site that
+	// is closed to visitors (ADR-0027, decision 4). Empty for one that is open.
+	LockSha256    []byte `protobuf:"bytes,10,opt,name=lock_sha256,json=lockSha256,proto3" json:"lock_sha256,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5602,6 +5605,13 @@ func (x *SiteSpec) GetAppPort() uint32 {
 func (x *SiteSpec) GetPathRoutes() []*SitePathRoute {
 	if x != nil {
 		return x.PathRoutes
+	}
+	return nil
+}
+
+func (x *SiteSpec) GetLockSha256() []byte {
+	if x != nil {
+		return x.LockSha256
 	}
 	return nil
 }
@@ -7812,7 +7822,7 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\x04name\x18\x03 \x01(\tR\x04name\")\n" +
 	"\bEdgeSpec\x12\x1d\n" +
 	"\n" +
-	"acme_email\x18\x01 \x01(\tR\tacmeEmail\"\xcb\x02\n" +
+	"acme_email\x18\x01 \x01(\tR\tacmeEmail\"\xec\x02\n" +
 	"\bSiteSpec\x12\x18\n" +
 	"\aaccount\x18\x01 \x01(\tR\aaccount\x12\x10\n" +
 	"\x03uid\x18\x02 \x01(\rR\x03uid\x12\x12\n" +
@@ -7823,7 +7833,10 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\x03php\x18\a \x01(\v2\x1b.innkeeper.agent.v1.PhpSpecR\x03php\x12\x19\n" +
 	"\bapp_port\x18\b \x01(\rR\aappPort\x12B\n" +
 	"\vpath_routes\x18\t \x03(\v2!.innkeeper.agent.v1.SitePathRouteR\n" +
-	"pathRoutes\";\n" +
+	"pathRoutes\x12\x1f\n" +
+	"\vlock_sha256\x18\n" +
+	" \x01(\fR\n" +
+	"lockSha256\";\n" +
 	"\rSitePathRoute\x12\x16\n" +
 	"\x06prefix\x18\x01 \x01(\tR\x06prefix\x12\x12\n" +
 	"\x04port\x18\x02 \x01(\rR\x04port\"\xce\x01\n" +

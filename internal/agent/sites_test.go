@@ -3,6 +3,7 @@
 package agent
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"os"
@@ -463,6 +464,8 @@ func TestAppSitesAndPathRoutes(t *testing.T) {
 	app := siteObject("alice", "shop", 100000, false,
 		&agentv1.SiteDomain{Name: "shop.example"}, &agentv1.SiteDomain{Name: "www.shop.example", RedirectTo: "shop.example"})
 	app.GetSite().Kind, app.GetSite().AppPort = site.KindApp, 21000
+	// Closed to visitors: the domain that serves the site, not the alias.
+	app.GetSite().LockSha256 = bytes.Repeat([]byte{0xab}, 32)
 	blog := siteObject("alice", "blog", 100000, false, &agentv1.SiteDomain{Name: "blog.example"})
 	blog.GetSite().PathRoutes = []*agentv1.SitePathRoute{{Prefix: "/api", Port: 21000}, {Prefix: "/api/admin", Port: 21001}, {Prefix: "/ws", Port: 21002}}
 	objects := []*agentv1.DesiredObject{app, blog}
@@ -480,7 +483,7 @@ func TestAppSitesAndPathRoutes(t *testing.T) {
 	}
 	want := []edgeapi.Route{
 		{Host: "blog.example", Home: "/home/alice", Root: "sites/blog/public", Paths: paths},
-		{Host: "shop.example", Backend: "127.0.0.1:21000", Owner: &uid},
+		{Host: "shop.example", Backend: "127.0.0.1:21000", Owner: &uid, Lock: strings.Repeat("ab", 32)},
 		{Host: "www.shop.example", Redirect: "shop.example"},
 	}
 	if !slices.EqualFunc(edge.routes, want, edgeapi.Route.Equal) {
@@ -502,6 +505,7 @@ func TestAppSitesAndPathRoutes(t *testing.T) {
 		"an App site without a port":   func(s *agentv1.SiteSpec) { s.Kind, s.AppPort = site.KindApp, 0 },
 		"an App port out of the range": func(s *agentv1.SiteSpec) { s.Kind, s.AppPort = site.KindApp, 8008 },
 		"a static site with an app":    func(s *agentv1.SiteSpec) { s.AppPort = 21000 },
+		"a lock that is no hash":       func(s *agentv1.SiteSpec) { s.LockSha256 = []byte("short") },
 		"a bad prefix":                 func(s *agentv1.SiteSpec) { s.PathRoutes = []*agentv1.SitePathRoute{{Prefix: "/api/", Port: 21000}} },
 		"a prefix twice": func(s *agentv1.SiteSpec) {
 			s.PathRoutes = []*agentv1.SitePathRoute{{Prefix: "/a", Port: 21000}, {Prefix: "/a", Port: 21001}}

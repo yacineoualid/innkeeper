@@ -5,6 +5,8 @@ package agent
 import (
 	"cmp"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -280,6 +282,8 @@ func siteOf(obj *agentv1.DesiredObject) (*agentv1.SiteSpec, *Result) {
 		return bad(fmt.Sprintf("a site has at most %d path routes", site.MaxPathRoutes))
 	case spec.GetKind() == site.KindPHP && !knownPHP(spec.GetPhp().GetVersion()):
 		return bad(fmt.Sprintf("PHP version %q is not one this agent knows", spec.GetPhp().GetVersion()))
+	case len(spec.GetLockSha256()) != 0 && len(spec.GetLockSha256()) != sha256.Size:
+		return bad("the lock of a closed site is not a SHA-256")
 	case spec.GetDocumentRoot() != site.DocumentRoot(spec.GetAccount(), spec.GetName()):
 		return bad(fmt.Sprintf("document root %q is not the site's", spec.GetDocumentRoot()))
 	}
@@ -400,7 +404,7 @@ func (s *sites) routes() []edgeapi.Route {
 				r.Home, r.Root = home, root
 			}
 			if r.Redirect == "" {
-				r.Paths = paths
+				r.Paths, r.Lock = paths, hex.EncodeToString(spec.GetLockSha256())
 			}
 			out = append(out, r)
 		}

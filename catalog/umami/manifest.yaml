@@ -11,7 +11,7 @@ serves:
   port: 3000
 setup:
   path: /login
-  text: Sign in as admin with the password umami, and change the password at once. Everyone knows this first one.
+  text: Sign in as admin with the password umami, and change the password. Everyone knows this first one.
 variables:
   - name: DB_PASSWORD
     from: password

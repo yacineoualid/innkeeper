@@ -788,6 +788,9 @@ message SiteSpec {
   uint32 app_port = 8;
   // Path prefixes that go to the account's web apps, with the same check.
   repeated SitePathRoute path_routes = 9;
+  // The SHA-256 of the key that lets a browser in, 32 bytes, for a site that
+  // is closed to visitors (ADR-0027, decision 4). Empty for one that is open.
+  bytes lock_sha256 = 10;
 }
 
 // SitePathRoute sends a path prefix of a site to a web app.

@@ -43,6 +43,10 @@ const (
 	// SiteServiceRemovePathRouteProcedure is the procedure name of the SiteService's RemovePathRoute
 	// RPC.
 	SiteServiceRemovePathRouteProcedure = "/innkeeper.hosting.v1.SiteService/RemovePathRoute"
+	// SiteServiceSetSiteLockProcedure is the procedure name of the SiteService's SetSiteLock RPC.
+	SiteServiceSetSiteLockProcedure = "/innkeeper.hosting.v1.SiteService/SetSiteLock"
+	// SiteServiceOpenLockedSiteProcedure is the procedure name of the SiteService's OpenLockedSite RPC.
+	SiteServiceOpenLockedSiteProcedure = "/innkeeper.hosting.v1.SiteService/OpenLockedSite"
 	// SiteServiceListPhpVersionsProcedure is the procedure name of the SiteService's ListPhpVersions
 	// RPC.
 	SiteServiceListPhpVersionsProcedure = "/innkeeper.hosting.v1.SiteService/ListPhpVersions"
@@ -111,6 +115,20 @@ var (
 			Procedure:  SiteServiceRemovePathRouteProcedure,
 		}
 	})
+	siteServiceSetSiteLockSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_sites_proto.Services().ByName("SiteService").Methods().ByName("SetSiteLock"),
+			Procedure:  SiteServiceSetSiteLockProcedure,
+		}
+	})
+	siteServiceOpenLockedSiteSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_sites_proto.Services().ByName("SiteService").Methods().ByName("OpenLockedSite"),
+			Procedure:  SiteServiceOpenLockedSiteProcedure,
+		}
+	})
 	siteServiceListPhpVersionsSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType:       connect.StreamTypeUnary,
@@ -161,6 +179,13 @@ type SiteServiceClient interface {
 	AddPathRoute(context.Context, *v1.AddPathRouteRequest) (*v1.AddPathRouteResponse, error)
 	// RemovePathRoute takes a path prefix off a site.
 	RemovePathRoute(context.Context, *v1.RemovePathRouteRequest) (*v1.RemovePathRouteResponse, error)
+	// SetSiteLock closes a site to visitors, who then see only that it is being
+	// set up, or opens it to everyone (ADR-0027, decision 4). Closing a site
+	// again makes a new key, so whoever had the old one is a visitor too.
+	SetSiteLock(context.Context, *v1.SetSiteLockRequest) (*v1.SetSiteLockResponse, error)
+	// OpenLockedSite returns what lets the caller's browser in to a site that
+	// is closed to visitors. It is audited.
+	OpenLockedSite(context.Context, *v1.OpenLockedSiteRequest) (*v1.OpenLockedSiteResponse, error)
 	// ListPhpVersions returns the PHP versions a site can use, newest first
 	// (ADR-0021).
 	ListPhpVersions(context.Context, *v1.ListPhpVersionsRequest) (*v1.ListPhpVersionsResponse, error)
@@ -204,6 +229,13 @@ type SiteServiceHandler interface {
 	AddPathRoute(context.Context, *v1.AddPathRouteRequest) (*v1.AddPathRouteResponse, error)
 	// RemovePathRoute takes a path prefix off a site.
 	RemovePathRoute(context.Context, *v1.RemovePathRouteRequest) (*v1.RemovePathRouteResponse, error)
+	// SetSiteLock closes a site to visitors, who then see only that it is being
+	// set up, or opens it to everyone (ADR-0027, decision 4). Closing a site
+	// again makes a new key, so whoever had the old one is a visitor too.
+	SetSiteLock(context.Context, *v1.SetSiteLockRequest) (*v1.SetSiteLockResponse, error)
+	// OpenLockedSite returns what lets the caller's browser in to a site that
+	// is closed to visitors. It is audited.
+	OpenLockedSite(context.Context, *v1.OpenLockedSiteRequest) (*v1.OpenLockedSiteResponse, error)
 	// ListPhpVersions returns the PHP versions a site can use, newest first
 	// (ADR-0021).
 	ListPhpVersions(context.Context, *v1.ListPhpVersionsRequest) (*v1.ListPhpVersionsResponse, error)
@@ -229,6 +261,8 @@ func RegisterSiteServiceHandler(server *connect.Server, svc SiteServiceHandler) 
 		connect.Method{Spec: siteServiceUpdateSiteSpec(), Handler: adapter.updateSite},
 		connect.Method{Spec: siteServiceAddPathRouteSpec(), Handler: adapter.addPathRoute},
 		connect.Method{Spec: siteServiceRemovePathRouteSpec(), Handler: adapter.removePathRoute},
+		connect.Method{Spec: siteServiceSetSiteLockSpec(), Handler: adapter.setSiteLock},
+		connect.Method{Spec: siteServiceOpenLockedSiteSpec(), Handler: adapter.openLockedSite},
 		connect.Method{Spec: siteServiceListPhpVersionsSpec(), Handler: adapter.listPhpVersions},
 		connect.Method{Spec: siteServiceReadSiteLogSpec(), Handler: adapter.readSiteLog},
 		connect.Method{Spec: siteServiceRemoveSiteSpec(), Handler: adapter.removeSite},
@@ -268,6 +302,14 @@ func (UnimplementedSiteServiceHandler) AddPathRoute(context.Context, *v1.AddPath
 
 func (UnimplementedSiteServiceHandler) RemovePathRoute(context.Context, *v1.RemovePathRouteRequest) (*v1.RemovePathRouteResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.SiteService.RemovePathRoute is not implemented")
+}
+
+func (UnimplementedSiteServiceHandler) SetSiteLock(context.Context, *v1.SetSiteLockRequest) (*v1.SetSiteLockResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.SiteService.SetSiteLock is not implemented")
+}
+
+func (UnimplementedSiteServiceHandler) OpenLockedSite(context.Context, *v1.OpenLockedSiteRequest) (*v1.OpenLockedSiteResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.SiteService.OpenLockedSite is not implemented")
 }
 
 func (UnimplementedSiteServiceHandler) ListPhpVersions(context.Context, *v1.ListPhpVersionsRequest) (*v1.ListPhpVersionsResponse, error) {
@@ -345,6 +387,22 @@ func (c *siteServiceClient) AddPathRoute(ctx context.Context, req *v1.AddPathRou
 func (c *siteServiceClient) RemovePathRoute(ctx context.Context, req *v1.RemovePathRouteRequest) (*v1.RemovePathRouteResponse, error) {
 	var res v1.RemovePathRouteResponse
 	if err := c.client.CallUnary(ctx, siteServiceRemovePathRouteSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *siteServiceClient) SetSiteLock(ctx context.Context, req *v1.SetSiteLockRequest) (*v1.SetSiteLockResponse, error) {
+	var res v1.SetSiteLockResponse
+	if err := c.client.CallUnary(ctx, siteServiceSetSiteLockSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *siteServiceClient) OpenLockedSite(ctx context.Context, req *v1.OpenLockedSiteRequest) (*v1.OpenLockedSiteResponse, error) {
+	var res v1.OpenLockedSiteResponse
+	if err := c.client.CallUnary(ctx, siteServiceOpenLockedSiteSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -466,6 +524,30 @@ func (h siteServiceHandler) removePathRoute(ctx context.Context, _ connect.Spec,
 		return err
 	}
 	res, err := h.svc.RemovePathRoute(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h siteServiceHandler) setSiteLock(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetSiteLockRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetSiteLock(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h siteServiceHandler) openLockedSite(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.OpenLockedSiteRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.OpenLockedSite(ctx, &req)
 	if err != nil {
 		return err
 	}

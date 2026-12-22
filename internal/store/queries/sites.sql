@@ -19,6 +19,12 @@ UPDATE sites SET kind = @kind, php_version = @php_version, app_process_id = sqlc
 WHERE id = @id AND removed_at IS NULL
 RETURNING *;
 
+-- name: SetSiteLock :exec
+-- Closes a site to visitors, or without a key opens it to everyone.
+UPDATE sites SET lock_key_sealed = sqlc.narg(lock_key_sealed), lock_sha256 = sqlc.narg(lock_sha256),
+    generation = generation + 1, updated_at = @now
+WHERE id = @id AND removed_at IS NULL;
+
 -- name: ListSites :many
 -- Sites not removed, with their project, by project and name; one project's
 -- if account_id is set.
@@ -54,7 +60,8 @@ DELETE FROM site_domains WHERE site_id = @site_id;
 UPDATE sites SET generation = generation + 1, updated_at = @now WHERE id = @id;
 
 -- name: RemoveSite :one
-UPDATE sites SET removed_at = @now::timestamptz, updated_at = @now, generation = generation + 1
+UPDATE sites SET removed_at = @now::timestamptz, updated_at = @now, generation = generation + 1,
+    lock_key_sealed = NULL, lock_sha256 = NULL
 WHERE id = @id AND removed_at IS NULL
 RETURNING *;
 
@@ -71,7 +78,8 @@ WHERE s.id = @id;
 
 -- name: RemoveAccountSites :many
 -- Removes the sites of an account that is being removed.
-UPDATE sites SET removed_at = @now::timestamptz, updated_at = @now, generation = generation + 1
+UPDATE sites SET removed_at = @now::timestamptz, updated_at = @now, generation = generation + 1,
+    lock_key_sealed = NULL, lock_sha256 = NULL
 WHERE account_id = @account_id AND removed_at IS NULL
 RETURNING id;
 
