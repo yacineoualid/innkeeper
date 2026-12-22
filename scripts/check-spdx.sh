@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 #
 # Checks that every source file starts with the right SPDX licence header
-# (LICENSING.md): Apache-2.0 for api/, gen/ and web/packages/, AGPL-3.0-only
-# for everything else.
+# (LICENSING.md): Apache-2.0 for api/, gen/, catalog/ and web/packages/,
+# AGPL-3.0-only for everything else.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
@@ -13,7 +13,7 @@ while IFS= read -r -d '' file; do
     *.gen.ts | internal/store/db/*) continue ;; # written by tools that cannot add headers
   esac
   case "$file" in
-    api/* | gen/* | web/packages/*) want="Apache-2.0" ;;
+    api/* | gen/* | catalog/* | web/packages/*) want="Apache-2.0" ;;
     *) want="AGPL-3.0-only" ;;
   esac
   if ! head -n 5 "$file" | grep -q "SPDX-License-Identifier: $want\b"; then

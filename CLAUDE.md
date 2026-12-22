@@ -11,6 +11,7 @@ Innkeeper is an open-source hosting platform that replaces WHM, cPanel and WHMCS
 | `docs/STATUS.md` | What is done, in progress and next |
 | `api/` | Protobuf contracts (`innkeeper.<area>.v1`), Apache-2.0 |
 | `gen/` | Generated Go code, committed, Apache-2.0. Never edit by hand |
+| `catalog/` | The app catalogue: a manifest and a Compose file per app (ADR-0027), built into the control plane, Apache-2.0. Raise `revision` with every change to a `compose.yaml` |
 | `cmd/` | `innkeeper-core` (control plane), `innkeeperd` (node agent), `innkeeper-edge` (the edge, ADR-0006), `ik` (CLI), `ik-cage` (the account cage's launcher); keep `main` thin |
 | `internal/` | All Go packages, by domain (`core`, `corecmd`, `identity`, `auth`, `audit`, `store`, `agent`, `cli`, …) |
 | `internal/store/` | PostgreSQL: `migrations/` (goose), `queries/` (SQL for sqlc), `db/` (generated, never edit), `storetest/` |
@@ -45,7 +46,7 @@ make e2e              # the browser test against an installed Innkeeper (docs/te
 
 ## Conventions
 
-- **Licence headers**: every source file starts with `SPDX-License-Identifier: AGPL-3.0-only`, except `api/`, `gen/` and `web/packages/`, which use `Apache-2.0`. `scripts/check-spdx.sh` enforces this.
+- **Licence headers**: every source file starts with `SPDX-License-Identifier: AGPL-3.0-only`, except `api/`, `gen/`, `catalog/` and `web/packages/`, which use `Apache-2.0`. `scripts/check-spdx.sh` enforces this.
 - **API**: Connect services live under `/rpc/` (ADR-0002). Change the `.proto` first, run `make generate`, then implement. Breaking changes are checked against `main` in CI.
 - **Access**: every method needs a signed-in user unless its proto sets `option (innkeeper.options.v1.access) = ACCESS_PUBLIC;` (ADR-0009). Make a method public only when it must work before sign-in. Handlers get the caller with `auth.PrincipalFrom(ctx)`.
 - **Database**: schema changes are new files in `internal/store/migrations/` (never edit an applied one); queries go in `internal/store/queries/`, then `make generate`. Write security-relevant changes and their `audit.Append` event in one transaction.

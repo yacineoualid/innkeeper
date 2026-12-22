@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: Apache-2.0
+revision: 1
+name: Ghost
+summary: A blog and newsletter, with an editor and members.
+website: https://ghost.org
+licence: MIT
+memory_mib: 600
+disk_mib: 1900
+serves:
+  service: ghost
+  port: 2368
+setup:
+  path: /ghost
+  text: Make your account there now. The first visitor to that page becomes the site's owner.
+variables:
+  - name: URL
+    from: url
+  - name: DB_PASSWORD
+    from: password
+  - name: DB_ROOT_PASSWORD
+    from: password

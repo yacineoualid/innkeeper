@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: Apache-2.0
+services:
+  uptime-kuma:
+    # The slim image is a third of the full one, which also has a browser and
+    # a MariaDB.
+    image: ghcr.io/louislam/uptime-kuma:2-slim
+    restart: always
+    environment:
+      UPTIME_KUMA_DB_TYPE: sqlite
+    volumes:
+      - data:/app/data
+    expose:
+      - "3001"
+volumes:
+  data:

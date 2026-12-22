@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: Apache-2.0
+revision: 1
+name: Umami
+summary: Visitor statistics for your sites, without cookies.
+website: https://umami.is
+licence: MIT
+memory_mib: 250
+disk_mib: 1400
+serves:
+  service: umami
+  port: 3000
+setup:
+  path: /login
+  text: Sign in as admin with the password umami, and change the password at once. Everyone knows this first one.
+variables:
+  - name: DB_PASSWORD
+    from: password
+  - name: APP_SECRET
+    from: hex-key
+  - name: TWO_FACTOR_ENCRYPTION_KEY
+    from: hex-key
