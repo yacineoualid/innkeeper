@@ -416,7 +416,7 @@ func apachePackage(fam family) string {
 // Laravel need (ADR-0021), and those that only some versions package.
 func phpPackages(fam family, version string) (required, optional []string) {
 	if fam == ubuntu {
-		for _, e := range []string{"fpm", "mysql", "pgsql", "intl", "mbstring", "xml", "curl", "gd", "zip", "bcmath"} {
+		for _, e := range []string{"fpm", "mysql", "pgsql", "sqlite3", "intl", "mbstring", "xml", "curl", "gd", "zip", "bcmath"} {
 			required = append(required, "php"+version+"-"+e)
 		}
 		for _, e := range []string{"opcache", "json"} {
@@ -425,8 +425,9 @@ func phpPackages(fam family, version string) (required, optional []string) {
 		return required, optional
 	}
 	scl := "php" + strings.ReplaceAll(version, ".", "") + "-php-"
-	// process is posix and pcntl, which Debian builds into PHP itself.
-	for _, e := range []string{"fpm", "mysqlnd", "pgsql", "intl", "mbstring", "xml", "gd", "pecl-zip", "bcmath", "process"} {
+	// process is posix and pcntl, which Debian builds into PHP itself; pdo
+	// has SQLite's extensions.
+	for _, e := range []string{"fpm", "mysqlnd", "pgsql", "pdo", "intl", "mbstring", "xml", "gd", "pecl-zip", "bcmath", "process"} {
 		required = append(required, scl+e)
 	}
 	for _, e := range []string{"opcache", "sodium", "json"} {
