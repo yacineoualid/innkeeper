@@ -1,15 +1,25 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { create } from "@bufbuild/protobuf";
-import { ComposeFindingKind, ComposeFindingSchema } from "@innkeeper/api";
+import {
+  ComposeFindingKind,
+  ComposeFindingSchema,
+  ContainerServiceState,
+  ProcessState,
+} from "@innkeeper/api";
 import { describe, expect, it } from "vitest";
 import {
   appFolder,
   appVolumes,
+  containerRefreshInterval,
+  describeServiceState,
+  describeVolumes,
   looksSecret,
   noEffectFindings,
+  outputOwner,
   refusedFindings,
   shortImage,
+  toldByServices,
   variableChanges,
 } from "./containers.ts";
 
@@ -102,5 +112,53 @@ describe("variableChanges", () => {
     expect(
       variableChanges(saved, { OLD: { value: "y", secret: false } }, ["OLD", "NEVER"]),
     ).toEqual({ setVariables: [], removeVariables: ["OLD"] });
+  });
+});
+
+describe("services' states", () => {
+  const { UNSPECIFIED, RUNNING, RESTARTING, FAILED, WAITING, STOPPED } = ContainerServiceState;
+  it("has a label for each but the one not known yet", () => {
+    for (const state of Object.values(ContainerServiceState)) {
+      if (typeof state === "number")
+        expect(describeServiceState(state) === undefined).toBe(state === UNSPECIFIED);
+    }
+  });
+
+  it("finds whose output came with the app's message", () => {
+    const db = { name: "db", state: RESTARTING };
+    expect(outputOwner([db, { name: "web", state: FAILED }])).toBe("web");
+    expect(outputOwner([{ name: "a", state: RUNNING }, db])).toBe("db");
+    expect(outputOwner([{ name: "a", state: RUNNING }])).toBeUndefined();
+  });
+
+  it("says a problem once, where it is", () => {
+    const services = [{ message: "it waits for db to start" }];
+    expect(toldByServices({ reason: "Waiting", services })).toBe(true);
+    expect(toldByServices({ reason: "Downloading", services })).toBe(false);
+    // An agent that says nothing of the services.
+    expect(toldByServices({ reason: "Waiting", services: [{ message: "" }] })).toBe(false);
+  });
+
+  it("refreshes often while something starts or stops", () => {
+    const app = (state: ProcessState, reason: string, service: ContainerServiceState) => [
+      { state, reason, services: [{ state: service }] },
+    ];
+    expect(containerRefreshInterval([])).toBe(15_000);
+    expect(containerRefreshInterval(app(ProcessState.READY, "", RUNNING))).toBe(15_000);
+    expect(containerRefreshInterval(app(ProcessState.FAILED, "ServiceStopped", FAILED))).toBe(
+      15_000,
+    );
+    expect(containerRefreshInterval(app(ProcessState.APPLYING, "", RUNNING))).toBe(3_000);
+    expect(containerRefreshInterval(app(ProcessState.DEGRADED, "Downloading", STOPPED))).toBe(
+      3_000,
+    );
+    expect(containerRefreshInterval(app(ProcessState.DEGRADED, "Waiting", WAITING))).toBe(3_000);
+  });
+
+  it("names volumes with the sizes that are known", () => {
+    expect(describeVolumes(["data", "new"], [{ name: "data", sizeBytes: 1536n }])).toBe(
+      "data (1.5 KiB), new",
+    );
+    expect(describeVolumes(["data"])).toBe("data");
   });
 });

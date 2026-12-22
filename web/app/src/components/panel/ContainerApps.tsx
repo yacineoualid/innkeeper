@@ -10,14 +10,25 @@ import {
 } from "@innkeeper/api";
 import { Badge, Button, Card, Checkbox, EmptyState, Field, Notice } from "@innkeeper/ui";
 import { Container, Plus } from "lucide-react";
-import { type FormEvent, useId, useState } from "react";
-import { appFolder, appVolumes } from "../../lib/containers.ts";
+import { type FormEvent, useId, useRef, useState } from "react";
+import {
+  appFolder,
+  appVolumes,
+  containerRefreshInterval,
+  describeVolumes,
+  outputOwner,
+  toldByServices,
+} from "../../lib/containers.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
-import { describeProcessState, processRefreshInterval } from "../../lib/processes.ts";
+import { describeProcessState } from "../../lib/processes.ts";
 import { ContainerAppForm } from "./ContainerAppForm.tsx";
-import { NoEffect, Services } from "./ContainerServices.tsx";
+import { NoEffect } from "./ContainerServices.tsx";
 import { LastOutput } from "./LastOutput.tsx";
+import { RunningServices } from "./RunningServices.tsx";
+
+/** How long after a restart the services' states are refreshed often. */
+const watchTime = 15_000;
 
 /**
  * A project's container apps: Compose files whose services its server runs
@@ -30,10 +41,17 @@ export function ContainerAppsCard({
   projectId: string;
   canManage: boolean;
 }) {
+  // A restart shows a moment after its server took it on.
+  const watchUntil = useRef(0);
   const { data, error, isPending, refetch } = useQuery(
     ContainerAppService.method.listContainerApps,
     { projectId },
-    { refetchInterval: (query) => processRefreshInterval(query.state.data?.apps ?? []) },
+    {
+      refetchInterval: (query) =>
+        Date.now() < watchUntil.current
+          ? 2_000
+          : containerRefreshInterval(query.state.data?.apps ?? []),
+    },
   );
   const [creating, setCreating] = useState(false);
   const apps = data?.apps ?? [];
@@ -78,6 +96,9 @@ export function ContainerAppsCard({
                 projectId={projectId}
                 canManage={canManage}
                 onChange={refetch}
+                onRestart={() => {
+                  watchUntil.current = Date.now() + watchTime;
+                }}
               />
             ))}
           </ul>
@@ -100,11 +121,13 @@ function ContainerAppItem({
   projectId,
   canManage,
   onChange,
+  onRestart,
 }: {
   app: ContainerApp;
   projectId: string;
   canManage: boolean;
   onChange: () => Promise<unknown>;
+  onRestart: () => void;
 }) {
   const transport = useTransport();
   const [editing, setEditing] = useState(false);
@@ -114,7 +137,39 @@ function ContainerAppItem({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const { label, tone, detail, output } = describeProcessState({ ...app, kind: ProcessKind.WEB });
+  const outputOf = outputOwner(app.services);
   const volumes = appVolumes(app.services);
+  // From the app's server, when it answers (ADR-0022).
+  const sizes = useQuery(
+    ContainerAppService.method.readVolumeSizes,
+    { id: app.id },
+    {
+      enabled: removing && volumes.length > 0,
+      staleTime: 0,
+      retry: false,
+      refetchOnWindowFocus: false,
+    },
+  );
+
+  /** Starts, stops or restarts the app, or restarts one of its services. */
+  async function control(action: "start" | "stop" | "restart", service = "") {
+    setBusy(true);
+    setError(undefined);
+    const client = createClient(ContainerAppService, transport);
+    try {
+      if (action === "start") await client.startContainerApp({ id: app.id });
+      else if (action === "stop") await client.stopContainerApp({ id: app.id });
+      else {
+        await client.restartContainerApp({ id: app.id, service });
+        onRestart();
+      }
+      await onChange();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function remove() {
     setBusy(true);
@@ -155,6 +210,32 @@ function ContainerAppItem({
         </div>
         {canManage ? (
           <div className="flex flex-wrap gap-2">
+            {app.stopped ? (
+              <Button
+                busy={busy}
+                onClick={() => void control("start")}
+                aria-label={`Start ${app.name}`}
+              >
+                Start
+              </Button>
+            ) : (
+              <>
+                <Button
+                  busy={busy}
+                  onClick={() => void control("stop")}
+                  aria-label={`Stop ${app.name}`}
+                >
+                  Stop
+                </Button>
+                <Button
+                  busy={busy}
+                  onClick={() => void control("restart")}
+                  aria-label={`Restart ${app.name}`}
+                >
+                  Restart
+                </Button>
+              </>
+            )}
             <Button onClick={() => setEditing(true)} aria-label={`Change ${app.name}`}>
               Change
             </Button>
@@ -174,9 +255,17 @@ function ContainerAppItem({
           </Button>
         )}
       </div>
-      {detail && <p className="text-sm text-fg-muted">{detail}</p>}
-      <LastOutput lines={output} />
-      <Services app={app.name} services={app.services} />
+      {detail && !toldByServices(app) && <p className="text-sm text-fg-muted">{detail}</p>}
+      {!outputOf && <LastOutput lines={output} />}
+      <RunningServices
+        app={app}
+        output={output}
+        outputOf={outputOf}
+        busy={busy}
+        onRestart={
+          canManage && !app.stopped ? (service) => void control("restart", service) : undefined
+        }
+      />
       <NoEffect findings={app.findings} />
       {showFile && (
         <pre className="max-h-96 overflow-auto rounded-md border border-line bg-canvas p-2 font-mono text-xs">
@@ -191,7 +280,7 @@ function ContainerAppItem({
           </p>
           {volumes.length > 0 && (
             <Checkbox
-              label={`Delete its data too: ${volumes.join(", ")}`}
+              label={`Delete its data too: ${describeVolumes(volumes, sizes.data?.volumes)}`}
               hint="Deleted volumes cannot be brought back. Kept ones are there again for an app of the same name."
               checked={deleteVolumes}
               onChange={(e) => setDeleteVolumes(e.target.checked)}

@@ -4,8 +4,14 @@ import {
   type ComposeFinding,
   ComposeFindingKind,
   type ComposeService,
+  type ContainerApp,
+  ContainerServiceState,
   type EnvironmentVariable,
+  ProcessState,
+  type VolumeSize,
 } from "@innkeeper/api";
+import type { Tone } from "@innkeeper/ui";
+import { formatBytes } from "./nodes.ts";
 
 // A project's container apps: Compose files whose services its server runs
 // (ADR-0026).
@@ -56,6 +62,94 @@ export function appFolder(app: string, folder: string): string {
 /** The named volumes of an app's services, once each. */
 export function appVolumes(services: Pick<ComposeService, "volumes">[]): string[] {
   return [...new Set(services.flatMap((s) => s.volumes))].sort();
+}
+
+const serviceStates: Record<ContainerServiceState, { label: string; tone: Tone } | undefined> = {
+  // Its server has not said anything of it yet.
+  [ContainerServiceState.UNSPECIFIED]: undefined,
+  [ContainerServiceState.STOPPED]: { label: "Stopped", tone: "neutral" },
+  [ContainerServiceState.WAITING]: { label: "Waiting", tone: "info" },
+  [ContainerServiceState.STARTING]: { label: "Starting", tone: "info" },
+  [ContainerServiceState.RUNNING]: { label: "Running", tone: "success" },
+  [ContainerServiceState.UNHEALTHY]: { label: "Unhealthy", tone: "warning" },
+  [ContainerServiceState.RESTARTING]: { label: "Restarting", tone: "warning" },
+  [ContainerServiceState.FINISHED]: { label: "Finished", tone: "neutral" },
+  [ContainerServiceState.FAILED]: { label: "Failed", tone: "danger" },
+};
+
+/** A label and a tone for how a service does, if its server said so. */
+export function describeServiceState(
+  state: ContainerServiceState,
+): { label: string; tone: Tone } | undefined {
+  return serviceStates[state];
+}
+
+// The app's reasons that its services' own messages tell in full.
+const serviceReasons = new Set([
+  "PortTaken",
+  "ServiceStopped",
+  "Restarting",
+  "Unhealthy",
+  "Waiting",
+  "Starting",
+]);
+
+/** Whether the services' own messages say what is wrong with their app. */
+export function toldByServices(
+  app: Pick<ContainerApp, "reason"> & { services: Pick<ComposeService, "message">[] },
+): boolean {
+  return serviceReasons.has(app.reason) && app.services.some((s) => s.message !== "");
+}
+
+/**
+ * The service whose last output its server sent with the app's message: the
+ * first that failed, or else the first that restarts.
+ */
+export function outputOwner(
+  services: Pick<ComposeService, "name" | "state">[],
+): string | undefined {
+  for (const state of [ContainerServiceState.FAILED, ContainerServiceState.RESTARTING]) {
+    const s = services.find((s) => s.state === state);
+    if (s) return s.name;
+  }
+  return undefined;
+}
+
+const movingServices = new Set([
+  ContainerServiceState.WAITING,
+  ContainerServiceState.STARTING,
+  ContainerServiceState.RESTARTING,
+]);
+
+/** How often to refresh a project's container apps: often while one starts or stops. */
+export function containerRefreshInterval(
+  apps: (Pick<ContainerApp, "state" | "reason"> & {
+    services: Pick<ComposeService, "state">[];
+  })[],
+): number {
+  const moving = apps.some(
+    (a) =>
+      a.state === ProcessState.WAITING ||
+      a.state === ProcessState.APPLYING ||
+      a.reason === "Downloading" ||
+      a.reason === "Stopping" ||
+      a.services.some((s) => movingServices.has(s.state)),
+  );
+  return moving ? 3_000 : 15_000;
+}
+
+/** Volumes as people read them, with their sizes where they are known. */
+export function describeVolumes(
+  names: string[],
+  sizes: Pick<VolumeSize, "name" | "sizeBytes">[] = [],
+): string {
+  const size = new Map(sizes.map((s) => [s.name, s.sizeBytes]));
+  return names
+    .map((n) => {
+      const bytes = size.get(n);
+      return bytes === undefined ? n : `${n} (${formatBytes(bytes)})`;
+    })
+    .join(", ");
 }
 
 /** Whether a new variable of that name is probably a secret. */

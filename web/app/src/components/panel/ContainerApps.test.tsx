@@ -9,10 +9,13 @@ import {
   type ContainerApp,
   ContainerAppSchema,
   ContainerAppService,
+  ContainerServiceState,
   type CreateContainerAppRequest,
   ProcessState,
+  type ReadContainerLogRequest,
   type RemoveContainerAppRequest,
   type RemoveRegistryLoginRequest,
+  type RestartContainerAppRequest,
   type SetRegistryLoginRequest,
   type UpdateContainerAppRequest,
 } from "@innkeeper/api";
@@ -63,12 +66,15 @@ const shop = create(ContainerAppSchema, {
       image: "docker.io/library/postgres:16",
       ports: [{ containerPort: 5432, port: 20001 }],
       volumes: ["data"],
+      state: ContainerServiceState.RUNNING,
     },
     {
       name: "web",
       image: "ghcr.io/example/shop:2",
       ports: [{ containerPort: 80, port: 20002 }],
       folders: ["config"],
+      state: ContainerServiceState.RESTARTING,
+      message: "it stopped (exit-code) and starts again in 5 seconds",
     },
   ],
   findings: [
@@ -97,11 +103,32 @@ interface Calls {
   remove: RemoveContainerAppRequest[];
   login: SetRegistryLoginRequest[];
   logout: RemoveRegistryLoginRequest[];
+  restart: RestartContainerAppRequest[];
+  log: ReadContainerLogRequest[];
+  control: string[];
 }
 
 /** A fake API: a file with "privileged" in it is refused. */
-function api(apps: ContainerApp[] = [shop]) {
-  const calls: Calls = { check: [], create: [], update: [], remove: [], login: [], logout: [] };
+function api(apps: ContainerApp[] = [shop], offline = false) {
+  const calls: Calls = {
+    check: [],
+    create: [],
+    update: [],
+    remove: [],
+    login: [],
+    logout: [],
+    restart: [],
+    log: [],
+    control: [],
+  };
+  const answer = <T,>(value: T): T => {
+    if (offline)
+      throw new ConnectError(
+        "the project's server is not connected; try again once it is online",
+        Code.FailedPrecondition,
+      );
+    return value;
+  };
   const transport = createRouterTransport(({ service }) => {
     service(ContainerAppService, {
       listContainerApps: () => ({
@@ -148,6 +175,28 @@ function api(apps: ContainerApp[] = [shop]) {
         calls.update.push(req);
         return { app: shop };
       },
+      startContainerApp(req) {
+        calls.control.push(`start ${req.id}`);
+        return { app: shop };
+      },
+      stopContainerApp(req) {
+        calls.control.push(`stop ${req.id}`);
+        return { app: shop };
+      },
+      restartContainerApp(req) {
+        calls.restart.push(req);
+        return answer({});
+      },
+      readContainerLog(req) {
+        calls.log.push(req);
+        return answer({
+          lines: [{ time: when, text: "listening on :80" }],
+          truncated: true,
+          readAt: when,
+        });
+      },
+      readVolumeSizes: () =>
+        answer({ volumes: [{ name: "data", sizeBytes: 5n * 1024n * 1024n }], readAt: when }),
       removeContainerApp(req) {
         calls.remove.push(req);
         return {};
@@ -179,14 +228,14 @@ describe("ContainerAppsCard", () => {
     expect(within(services).getByText("80 (20002 on the server)")).toBeInTheDocument();
     expect(within(services).getByText("~/containers/shop/config")).toBeInTheDocument();
     expect(screen.getByText("Degraded")).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        "The service web stopped (exit-code) and starts again in 5 seconds. (Restarting)",
-      ),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("figure", { name: "Its last output" })).toHaveTextContent(
-      "cannot open config",
-    );
+    // What is wrong is said once, at the service, with its output.
+    const [db, web] = within(services).getAllByRole("listitem");
+    expect(db).toHaveTextContent("Running");
+    expect(web).toHaveTextContent("Restarting");
+    expect(web).toHaveTextContent("It stopped (exit-code) and starts again in 5 seconds.");
+    expect(within(web as HTMLElement).getByRole("figure")).toHaveTextContent("cannot open config");
+    expect(screen.getAllByRole("figure")).toHaveLength(1);
+    expect(screen.queryByText(/The service web/)).not.toBeInTheDocument();
     expect(screen.getByText("One part of the file has no effect")).toBeInTheDocument();
     expect(screen.getByRole("list", { name: "No effect", hidden: true })).toHaveTextContent(
       "container_name in web, db: Innkeeper names the containers.",
@@ -297,20 +346,72 @@ describe("ContainerAppsCard", () => {
     const { calls, transport } = api();
     renderWithApi(<ContainerAppsCard projectId="a1" canManage />, transport);
     fireEvent.click(await screen.findByRole("button", { name: "Remove shop" }));
-    expect(screen.getByLabelText("Delete its data too: data")).not.toBeChecked();
+    // With its size, from the server.
+    expect(await screen.findByLabelText("Delete its data too: data (5.0 MiB)")).not.toBeChecked();
     click("Remove shop");
     await waitFor(() => expect(calls.remove).toHaveLength(1));
     expect(calls.remove[0]).toMatchObject({ id: "c1", deleteVolumes: false });
   });
 
   it("deletes the data with it when asked", async () => {
-    const { calls, transport } = api();
+    // The server does not answer: the volumes are named without a size.
+    const { calls, transport } = api([shop], true);
     renderWithApi(<ContainerAppsCard projectId="a1" canManage />, transport);
     fireEvent.click(await screen.findByRole("button", { name: "Remove shop" }));
     fireEvent.click(screen.getByLabelText("Delete its data too: data"));
     click("Remove shop and its data");
     await waitFor(() => expect(calls.remove).toHaveLength(1));
     expect(calls.remove[0]?.deleteVolumes).toBe(true);
+  });
+
+  it("shows a service's log, and restarts it or the whole app", async () => {
+    const { calls, transport } = api();
+    const { container } = renderWithApi(<ContainerAppsCard projectId="a1" canManage />, transport);
+    fireEvent.click(await screen.findByRole("button", { name: "Logs of web in shop" }));
+    const log = await screen.findByRole("region", { name: "Output of web in shop" });
+    expect(log).toHaveTextContent("listening on :80");
+    expect(screen.getByText(/The latest line, read/)).toBeInTheDocument();
+    expect(calls.log[0]).toMatchObject({ id: "c1", service: "web", lines: 200 });
+    await expectAccessible(container);
+
+    click("Restart web in shop");
+    await waitFor(() => expect(calls.restart).toHaveLength(1));
+    expect(calls.restart[0]).toMatchObject({ id: "c1", service: "web" });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Restart shop" })).toBeEnabled());
+    click("Restart shop");
+    await waitFor(() => expect(calls.restart).toHaveLength(2));
+    expect(calls.restart[1]?.service).toBe("");
+  });
+
+  it("says why a restart did not happen", async () => {
+    const { transport } = api([shop], true);
+    renderWithApi(<ContainerAppsCard projectId="a1" canManage />, transport);
+    fireEvent.click(await screen.findByRole("button", { name: "Restart shop" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("server is not connected");
+  });
+
+  it("stops an app, and starts a stopped one", async () => {
+    const { calls, transport } = api();
+    const { unmount } = renderWithApi(<ContainerAppsCard projectId="a1" canManage />, transport);
+    expect(screen.queryByRole("button", { name: "Start shop" })).not.toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Stop shop" }));
+    await waitFor(() => expect(calls.control).toEqual(["stop c1"]));
+    unmount();
+
+    const stopped = create(ContainerAppSchema, {
+      id: "c1",
+      name: "shop",
+      stopped: true,
+      state: ProcessState.STOPPED,
+      services: [{ name: "web", state: ContainerServiceState.STOPPED }],
+    });
+    const second = api([stopped]);
+    renderWithApi(<ContainerAppsCard projectId="a1" canManage />, second.transport);
+    expect(await screen.findByText("It is stopped until you start it.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Restart/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Logs of web in shop" })).toBeInTheDocument();
+    click("Start shop");
+    await waitFor(() => expect(second.calls.control).toEqual(["start c1"]));
   });
 
   it("sets and removes a registry login", async () => {
@@ -341,7 +442,8 @@ describe("ContainerAppsCard", () => {
     );
     fireEvent.click(await screen.findByRole("button", { name: "Compose file of shop" }));
     expect(screen.getByText(/# saved/)).toBeInTheDocument();
-    for (const name of [/^New/, /^Change/, /^Remove/, /^Set login/])
+    expect(screen.getByRole("button", { name: "Logs of web in shop" })).toBeInTheDocument();
+    for (const name of [/^New/, /^Change/, /^Remove/, /^Set login/, /^Stop/, /^Restart/])
       expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
     await expectAccessible(container);
   });
