@@ -100,6 +100,11 @@ func TestSiteReconciler(t *testing.T) {
 		t.Errorf("routes = %+v", edge.routes)
 	}
 
+	// The edge reads the page as "others" do: the page is not in its group.
+	if fi, err := os.Stat(filepath.Join(pub, "index.html")); err != nil || fi.Mode().Perm() != 0o644 {
+		t.Errorf("the placeholder page: %v, %v", fi, err)
+	}
+
 	// Again: nothing changes, the account's own page is kept.
 	if err := os.WriteFile(filepath.Join(pub, "index.html"), []byte("mine"), 0o644); err != nil {
 		t.Fatal(err)

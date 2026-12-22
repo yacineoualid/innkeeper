@@ -31,6 +31,8 @@ import (
 	"time"
 
 	"golang.org/x/sys/unix"
+
+	"github.com/yacineoualid/innkeeper/internal/agent/sysfile"
 )
 
 // The pinned releases. phpMyAdmin's sum is the one its project publishes,
@@ -172,7 +174,7 @@ func (i *Installer) phpMyAdmin(ctx context.Context, gid int) error {
 			if err := untar(body, i.path(tmp)); err != nil {
 				return err
 			}
-			return os.WriteFile(i.path(tmp+"/"+marker), []byte(release), 0o644) //nolint:gosec // world-readable, as the rest of the tool
+			return sysfile.Write(i.path(tmp+"/"+marker), []byte(release), 0o644)
 		}); err != nil {
 			return err
 		}
@@ -319,11 +321,11 @@ func untar(body []byte, dir string) error {
 		case tar.TypeXGlobalHeader:
 			continue
 		case tar.TypeDir:
-			if err := os.MkdirAll(target, 0o755); err != nil { //nolint:gosec // the tool's files are world-readable
+			if err := sysfile.MkdirAll(target); err != nil {
 				return err
 			}
 		case tar.TypeReg:
-			if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil { //nolint:gosec // as above
+			if err := sysfile.MkdirAll(filepath.Dir(target)); err != nil {
 				return err
 			}
 			f, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644) //nolint:gosec // a path checked above
@@ -334,7 +336,12 @@ func untar(body []byte, dir string) error {
 				_ = f.Close()
 				return err
 			}
-			if err := f.Close(); err != nil {
+			// The tool's own user reads it, whatever the agent's umask.
+			err = f.Chmod(0o644)
+			if cerr := f.Close(); err == nil {
+				err = cerr
+			}
+			if err != nil {
 				return err
 			}
 		default:
@@ -351,7 +358,7 @@ func (i *Installer) replaceDir(dir string, fill func(tmp string) error) error {
 			return err
 		}
 	}
-	if err := os.MkdirAll(i.path(tmp), 0o755); err != nil { //nolint:gosec // the tool's files are world-readable
+	if err := sysfile.MkdirAll(i.path(tmp)); err != nil {
 		return err
 	}
 	if err := fill(tmp); err != nil {
@@ -406,7 +413,7 @@ func (i *Installer) writeOwned(p string, body []byte, mode fs.FileMode, uid, gid
 			return i.chown(full, uid, gid)
 		}
 	}
-	if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil { //nolint:gosec // the tools' directories are world-readable
+	if err := sysfile.MkdirAll(filepath.Dir(full)); err != nil {
 		return err
 	}
 	tmp := full + ".innkeeper-new"
@@ -440,7 +447,7 @@ func MakeDirs(root string, uid, gid int) error {
 		{TicketDir, 0o700, true},
 	} {
 		full := filepath.Join(root, d.path)
-		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil { //nolint:gosec // root's folders, such as /var/lib/innkeeper
+		if err := sysfile.MkdirAll(filepath.Dir(full)); err != nil { // root's, such as /var/lib/innkeeper
 			return err
 		}
 		u, g := 0, 0

@@ -102,6 +102,9 @@ func TestEnsureUbuntu(t *testing.T) {
 	if run.index("chown postgres:postgres /etc/postgresql/16/sites/pg_hba.conf") < 0 {
 		t.Error("pg_hba.conf left to root")
 	}
+	if fi, err := os.Stat(filepath.Join(root, "etc/postgresql/16/sites/pg_hba.conf")); err != nil || fi.Mode().Perm() != 0o640 {
+		t.Errorf("pg_hba.conf: %v %v", fi, err)
+	}
 	if !slices.Contains(sess.execs, "postgres: REVOKE ALL ON DATABASE postgres FROM PUBLIC; REVOKE ALL ON DATABASE template1 FROM PUBLIC;") {
 		t.Errorf("statements: %q", sess.execs)
 	}

@@ -552,6 +552,10 @@ func (s *sites) ensurePlaceholder(dir int, spec *agentv1.SiteSpec, uid int) erro
 	if _, err := page.WriteString(placeholder(spec)); err != nil {
 		return fmt.Errorf("write index.html: %w", err)
 	}
+	// The agent's umask took the web servers' right to read it.
+	if err := page.Chmod(0o644); err != nil {
+		return fmt.Errorf("set the mode of index.html: %w", err)
+	}
 	if err := s.fchown(fd, uid, uid); err != nil {
 		return fmt.Errorf("set the owner of index.html: %w", err)
 	}

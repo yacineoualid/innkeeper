@@ -115,6 +115,9 @@ func TestFilesList(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(home, "a-dir"), 0o750); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.Chmod(filepath.Join(home, "a-dir"), 0o750); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.Symlink("/etc/shadow", filepath.Join(home, "link")); err != nil {
 		t.Fatal(err)
 	}

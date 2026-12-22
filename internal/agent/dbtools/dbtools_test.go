@@ -116,8 +116,19 @@ func TestEnsure(t *testing.T) {
 		"usr/share/innkeeper/dbtools/adminer/innkeeper.php", "usr/share/innkeeper/dbtools/adminer/signon.php",
 		"usr/share/innkeeper/dbtools/ticket.php", "usr/share/innkeeper/dbtools/root/index.html",
 	} {
-		if _, err := os.Stat(filepath.Join(root, p)); err != nil {
+		fi, err := os.Stat(filepath.Join(root, p))
+		if err != nil {
 			t.Errorf("missing %s", p)
+			continue
+		}
+		// The tools run as a user of their own, which must read them.
+		if fi.Mode().Perm() != 0o644 {
+			t.Errorf("%s: mode %v", p, fi.Mode())
+		}
+		for d := filepath.Dir(p); d != "."; d = filepath.Dir(d) {
+			if fi, err := os.Stat(filepath.Join(root, d)); err != nil || fi.Mode().Perm() != 0o755 {
+				t.Errorf("%s: %v %v", d, fi, err)
+			}
 		}
 	}
 	// No setup pages: they could rewrite the configuration.
@@ -137,6 +148,7 @@ func TestEnsure(t *testing.T) {
 		"var/lib/innkeeper/dbtools": 0o711, "var/lib/innkeeper/dbtools/sessions": 0o700,
 		"var/lib/innkeeper/dbtools/tmp": 0o700, "run/innkeeper/dbtools": 0o711,
 		"run/innkeeper/dbtools/tickets": 0o700,
+		"var/lib/innkeeper":             0o755, "run/innkeeper": 0o755,
 	} {
 		if fi, err := os.Stat(filepath.Join(root, d)); err != nil || fi.Mode().Perm() != mode {
 			t.Errorf("%s: %v %v", d, fi, err)

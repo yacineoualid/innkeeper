@@ -20,6 +20,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/yacineoualid/innkeeper/internal/agent/sysfile"
 )
 
 // Where the sites' cluster listens (ADR-0023, Q2).
@@ -336,14 +338,7 @@ func (s *Server) write(path string, body []byte, mode fs.FileMode) (bool, error)
 	if old, err := os.ReadFile(full); err == nil && bytes.Equal(old, body) { //nolint:gosec // a fixed path of this package
 		return false, nil
 	}
-	if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil { //nolint:gosec // system configuration directories are world-readable
-		return false, err
-	}
-	tmp := full + ".innkeeper-new"
-	if err := os.WriteFile(tmp, body, mode); err != nil {
-		return false, err
-	}
-	if err := os.Rename(tmp, full); err != nil {
+	if err := sysfile.Write(full, body, mode); err != nil {
 		return false, err
 	}
 	return true, nil

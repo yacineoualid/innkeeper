@@ -81,6 +81,16 @@ func TestEnsureUbuntu(t *testing.T) {
 		read(t, root, "etc/apt/keyrings/innkeeper-mariadb.asc") != string(signingKey) {
 		t.Errorf("sources: %s", src)
 	}
+	// apt's own user reads the key, and MariaDB's the settings, which it
+	// leaves out without a word when it cannot.
+	for _, p := range []string{"etc/apt/keyrings/innkeeper-mariadb.asc", "etc/apt/sources.list.d/innkeeper-mariadb.sources", "etc/mysql/mariadb.conf.d/90-innkeeper.cnf"} {
+		if fi, err := os.Stat(filepath.Join(root, p)); err != nil || fi.Mode().Perm() != 0o644 {
+			t.Errorf("%s: %v %v", p, fi, err)
+		}
+		if fi, err := os.Stat(filepath.Join(root, filepath.Dir(p))); err != nil || fi.Mode().Perm() != 0o755 {
+			t.Errorf("%s: %v %v", filepath.Dir(p), fi, err)
+		}
+	}
 	if !strings.Contains(string(signingKey), "177F4010FE56CA3336300305F1656F24C74CD1D8") {
 		t.Error("the key file does not name its fingerprint")
 	}
