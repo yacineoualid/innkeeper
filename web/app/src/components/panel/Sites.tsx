@@ -13,6 +13,7 @@ import { Badge, Button, Card, Checkbox, EmptyState, Field, Notice } from "@innke
 import { Globe, Plus } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { type Backend, routeBackendText, siteBackendText } from "../../lib/backends.ts";
+import { describeInstallation } from "../../lib/catalogue.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
 import {
@@ -23,6 +24,7 @@ import {
   siteRefreshInterval,
 } from "../../lib/sites.ts";
 import { ClosedSiteActions, OpenClosedSite } from "./ClosedSite.tsx";
+import { InstallationProgress } from "./InstallationProgress.tsx";
 import { SiteLogs } from "./SiteLogs.tsx";
 import {
   AppSelect,
@@ -100,6 +102,9 @@ function SiteItem({
   const [error, setError] = useState<string>();
   const [checks, setChecks] = useState<Record<string, DomainCheck>>();
   const { label, tone, detail } = describeSiteState(site);
+  const installation = site.installation && describeInstallation(site.installation);
+  // Closed to visitors, and there is something to see.
+  const opens = site.locked && !installation && canManage;
 
   async function checkDns() {
     setBusy(true);
@@ -138,7 +143,8 @@ function SiteItem({
           <h3 className="font-medium">{site.name}</h3>
           <Badge tone={tone}>{label}</Badge>
           <Badge tone="neutral">{kindLabel(site)}</Badge>
-          {site.locked && <Badge tone="warning">Closed to visitors</Badge>}
+          {installation && <Badge tone={installation.tone}>{installation.label}</Badge>}
+          {site.locked && !installation && <Badge tone="warning">Closed to visitors</Badge>}
         </div>
         <div className="flex flex-wrap gap-2">
           {site.kind === SiteKind.PHP && (
@@ -150,7 +156,7 @@ function SiteItem({
               Logs
             </Button>
           )}
-          {canManage && !changing && (
+          {canManage && !changing && !installation && (
             <Button
               aria-label={`Change what ${site.name} runs`}
               disabled={busy}
@@ -159,7 +165,7 @@ function SiteItem({
               Change
             </Button>
           )}
-          {canManage && !site.locked && (
+          {canManage && !site.locked && !installation && (
             <Button
               aria-label={`Close ${site.name} to visitors`}
               disabled={busy}
@@ -180,7 +186,8 @@ function SiteItem({
           )}
         </div>
       </div>
-      {site.locked && (
+      <InstallationProgress site={site} canManage={canManage} onChange={onChange} />
+      {site.locked && !installation && (
         <div className="flex flex-col gap-3 rounded-lg border border-line p-3 text-sm">
           <p>
             Visitors see that the site is being set up.
@@ -217,7 +224,7 @@ function SiteItem({
         )}
       </p>
       <PathRoutes site={site} apps={apps} canManage={canManage} busy={busy} run={run} />
-      {site.previewDomain && site.locked && canManage && site.domains.length > 0 && (
+      {site.previewDomain && opens && site.domains.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <span className="break-all">Preview: {site.previewDomain}</span>
           <OpenClosedSite site={site} domain={site.previewDomain} label="Open the preview" />

@@ -14,6 +14,7 @@ import {
   DnsRecordSchema,
   DomainCheckSchema,
   DomainSchema,
+  InstallationState,
   ListPhpVersionsResponseSchema,
   ListProcessesResponseSchema,
   ListSitesResponseSchema,
@@ -27,6 +28,7 @@ import {
   ReadSiteLogResponseSchema,
   RemovePathRouteResponseSchema,
   RemoveSiteResponseSchema,
+  SiteInstallationSchema,
   SiteKind,
   SiteLog,
   SiteSchema,
@@ -565,6 +567,27 @@ describe("Sites", () => {
         }),
       ),
     );
+  });
+
+  it("shows an app on its way into a site, and offers nothing that would disturb it", async () => {
+    const message = "Downloading WordPress.";
+    const site = create(SiteSchema, {
+      ...php,
+      locked: true,
+      previewDomain: "shop-alice.203-0-113-10.sslip.io",
+      installation: create(SiteInstallationSchema, {
+        appName: "WordPress",
+        state: InstallationState.RUNNING,
+        message,
+      }),
+    });
+    const { container } = renderWithApi(<Sites projectId="a1" canManage />, api({}, [site]));
+    expect(await screen.findByText("Installing WordPress")).toBeInTheDocument();
+    expect(screen.getByText(/WordPress is being installed\. Downloading/)).toBeInTheDocument();
+    expect(screen.queryByText("Closed to visitors")).toBeNull();
+    expect(screen.queryByRole("button", { name: /^(Open|Close|Change|Try)/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Remove shop" })).toBeEnabled();
+    await expectAccessible(container);
   });
 
   it("turns a static site into an App site", async () => {

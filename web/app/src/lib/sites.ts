@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { type PhpSettings, type PhpVersion, type Site, SiteKind, SiteState } from "@innkeeper/api";
+import {
+  InstallationState,
+  type PhpSettings,
+  type PhpVersion,
+  type Site,
+  SiteKind,
+  SiteState,
+} from "@innkeeper/api";
 import type { Tone } from "@innkeeper/ui";
 import { formatDate, sentence } from "./format.ts";
 
@@ -43,8 +50,12 @@ const moving = new Set([SiteState.WAITING, SiteState.APPLYING]);
  * How often to refresh a project's sites, in milliseconds: often while one
  * is being applied, so its new state shows as soon as the server reports it.
  */
-export function siteRefreshInterval(sites: Pick<Site, "state">[]): number {
-  return sites.some((s) => moving.has(s.state)) ? 3_000 : 15_000;
+export function siteRefreshInterval(sites: Pick<Site, "state" | "installation">[]): number {
+  const busy = sites.some(
+    (s) =>
+      moving.has(s.state) || (s.installation && s.installation.state !== InstallationState.FAILED),
+  );
+  return busy ? 3_000 : 15_000;
 }
 
 /** Whether the site's server has its last change. */

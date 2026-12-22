@@ -1,9 +1,23 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { create } from "@bufbuild/protobuf";
-import { CatalogOriginSchema, SiteSchema } from "@innkeeper/api";
+import {
+  CatalogLanguageSchema,
+  CatalogOriginSchema,
+  InstallationState,
+  SiteSchema,
+} from "@innkeeper/api";
 import { describe, expect, it } from "vitest";
-import { describeNeeds, describeUpgrade, shortages, siteAddress, sitesOf } from "./catalogue.ts";
+import {
+  describeInstallation,
+  describeNeeds,
+  describeUpgrade,
+  shortages,
+  siteAddress,
+  sitesOf,
+  suggestLanguage,
+  suggestUserName,
+} from "./catalogue.ts";
 
 const mib = 1n << 20n;
 const ghost = { name: "Ghost", memoryBytes: 700n * mib, diskBytes: 1800n * mib };
@@ -54,5 +68,57 @@ describe("a newer file", () => {
     expect(
       describeUpgrade(create(CatalogOriginSchema, { revision: 1, changed: true, upgrade })),
     ).toMatchObject({ canApply: false });
+  });
+});
+
+describe("an app on its way into a site", () => {
+  const app = { appName: "WordPress", message: "" };
+  it("says how far it is", () => {
+    expect(describeInstallation({ ...app, state: InstallationState.WAITING })).toMatchObject({
+      label: "Installing WordPress",
+      text: "WordPress is being installed. The server begins in a moment.",
+    });
+    const message = "Waiting for the database.";
+    expect(describeInstallation({ ...app, message, state: InstallationState.RUNNING }).text).toBe(
+      "WordPress is being installed. Waiting for the database.",
+    );
+  });
+  it("says why it failed, with its output apart", () => {
+    const message = "it stopped (exit-code)\nDownloading WordPress.\nError: no network";
+    expect(describeInstallation({ ...app, message, state: InstallationState.FAILED })).toEqual({
+      label: "WordPress not installed",
+      tone: "danger",
+      text: "WordPress could not be installed. It stopped (exit-code).",
+      output: ["Downloading WordPress.", "Error: no network"],
+    });
+  });
+
+  it("suggests the browser's language", () => {
+    const of = (...codes: string[]) =>
+      codes.map((code) => create(CatalogLanguageSchema, { code, name: code }));
+    const all = of("en_US", "ar", "de_DE", "de_DE_formal", "de_AT", "fr_CA", "fr_FR", "pt_BR");
+    for (const [browser, want] of [
+      ["fr-FR", "fr_FR"],
+      ["fr-CA", "fr_CA"],
+      ["fr-CH", "fr_FR"],
+      ["fr", "fr_FR"],
+      ["de", "de_DE"],
+      ["de-AT", "de_AT"],
+      ["ar-EG", "ar"],
+      ["pt-PT", "pt_BR"],
+      ["en-GB", "en_US"],
+      ["tlh", "en_US"],
+      ["", "en_US"],
+    ]) {
+      expect(suggestLanguage(all, browser ?? ""), browser).toBe(want);
+    }
+    expect(suggestLanguage([], "fr")).toBe("");
+  });
+
+  it("suggests a user name that the server takes", () => {
+    expect(suggestUserName("ada@example.com")).toBe("ada");
+    expect(suggestUserName("Ada.Lovelace+blog@example.com")).toBe("ada.lovelace.blog");
+    expect(suggestUserName("_x_@example.com")).toBe("");
+    expect(suggestUserName("")).toBe("");
   });
 });

@@ -35,6 +35,8 @@ const actions: Record<string, string> = {
   "hosting.site_locked": "Site closed to visitors",
   "hosting.site_unlocked": "Site opened to everyone",
   "hosting.locked_site_opened": "Closed site opened in a browser",
+  "hosting.app_installed": "App installed into a site",
+  "hosting.app_install_retried": "App's installation tried again",
   "hosting.domain_added": "Domain added",
   "hosting.domain_removed": "Domain removed",
   "hosting.path_route_added": "Path route added",

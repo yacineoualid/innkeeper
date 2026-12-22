@@ -3,11 +3,14 @@
 import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
 import {
+  AuthService,
   CatalogAppSchema,
   CatalogService,
   DomainSchema,
+  InstallationState,
   type InstallCatalogAppRequest,
   InstallCatalogAppResponseSchema,
+  SiteInstallationSchema,
   SiteSchema,
   SiteService,
   SiteState,
@@ -30,11 +33,37 @@ const ghost = create(CatalogAppSchema, {
   setup: { path: "/ghost", text: "Make your account there." },
 });
 
-function api({ freeDiskBytes = 9000n * mib, previewDomain = "", refuse = false } = {}) {
+const wordpress = create(CatalogAppSchema, {
+  id: "wordpress",
+  name: "WordPress",
+  summary: "Websites, blogs and shops.",
+  website: "https://wordpress.org",
+  licence: "GPL-2.0-or-later",
+  memoryBytes: 150n * mib,
+  diskBytes: 150n * mib,
+  wordpress: {
+    languages: [
+      { code: "de_DE", name: "Deutsch" },
+      { code: "en_US", name: "English" },
+      { code: "fr_FR", name: "Français" },
+    ],
+  },
+});
+
+function api({
+  freeDiskBytes = 9000n * mib,
+  previewDomain = "",
+  refuse = false,
+  installation = {},
+} = {}) {
   const calls: InstallCatalogAppRequest[] = [];
   // The site that an installation makes, closed to visitors at first.
   const site = create(SiteSchema, { id: "s1", state: SiteState.APPLYING, locked: true });
+  const retried: string[] = [];
   const transport = createRouterTransport(({ service }) => {
+    service(AuthService, {
+      getCurrentUser: () => ({ user: { id: "u1", name: "Ada", email: "ada.l@example.com" } }),
+    });
     service(SiteService, {
       listSites: () => ({ sites: site.name ? [{ ...site, state: SiteState.READY }] : [] }),
       setSiteLock: (req) => {
@@ -44,25 +73,33 @@ function api({ freeDiskBytes = 9000n * mib, previewDomain = "", refuse = false }
     });
     service(CatalogService, {
       listCatalogApps: () => ({
-        apps: [ghost, { ...ghost, id: "umami", name: "Umami" }],
+        apps: [ghost, { ...ghost, id: "umami", name: "Umami" }, wordpress],
         freeDiskBytes,
       }),
       installCatalogApp: (req) => {
         calls.push(req);
         if (refuse) throw new ConnectError("the domain is taken", Code.AlreadyExists);
         site.name = req.name;
+        site.id = "s1";
+        site.installation = req.wordpress && create(SiteInstallationSchema, installation);
         site.previewDomain = previewDomain;
         site.domains = req.domain
           ? [create(DomainSchema, { name: req.domain, primary: true })]
           : [];
         return create(InstallCatalogAppResponseSchema, {
-          app: { id: "c1", name: req.name },
+          app: req.wordpress ? undefined : { id: "c1", name: req.name },
           site,
         });
       },
+      retryInstallation: (req) => {
+        retried.push(req.siteId);
+        site.installation = undefined; // it works this time
+        site.locked = false;
+        return { site };
+      },
     });
   });
-  return { calls, transport };
+  return { calls, retried, transport };
 }
 
 const card = (props: { canManage?: boolean; memoryLimit?: bigint } = {}) => (
@@ -74,7 +111,7 @@ describe("CatalogueCard", () => {
     const { transport } = api();
     const { container } = renderWithApi(card(), transport);
     const list = await screen.findByRole("list", { name: "App catalogue" });
-    expect(within(list).getAllByRole("listitem")).toHaveLength(2);
+    expect(within(list).getAllByRole("listitem")).toHaveLength(3);
     expect(list).toHaveTextContent("About 700 MiB of memory and 1.8 GiB of disk space");
     expect(within(list).getByRole("link", { name: "Ghost's website" })).toHaveAttribute(
       "href",
@@ -134,6 +171,56 @@ describe("CatalogueCard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Install Ghost" }));
     await screen.findByRole("button", { name: "Open and set up: ghost" });
     expect(calls[0]).toMatchObject({ name: "ghost", domain: "", addWww: false });
+  });
+
+  it("asks what WordPress needs, and shows how far its installation is", async () => {
+    const { calls, retried, transport } = api({
+      installation: {
+        appName: "WordPress",
+        state: InstallationState.FAILED,
+        message: "it stopped (exit-code)\nError: no network",
+      },
+    });
+    const { container } = renderWithApi(card(), transport);
+    fireEvent.click(await screen.findByRole("button", { name: "Install WordPress" }));
+    const form = screen.getByRole("form", { name: "Install WordPress" });
+    // The one who installs it, in the browser's language.
+    await waitFor(() =>
+      expect(within(form).getByLabelText("Administrator's e-mail")).toHaveValue(
+        "ada.l@example.com",
+      ),
+    );
+    expect(within(form).getByLabelText("Administrator's user name")).toHaveValue("ada.l");
+    expect(within(form).getByLabelText("Language")).toHaveValue("en_US");
+    const enter = (label: string, value: string) =>
+      fireEvent.change(within(form).getByLabelText(label), { target: { value } });
+    enter("Name", "blog");
+    enter("Domain", "blog.example");
+    enter("Title", " Ada's blog ");
+    enter("Language", "fr_FR");
+    enter("Administrator's user name", "ada");
+    await expectAccessible(container);
+    fireEvent.click(within(form).getByRole("button", { name: "Install WordPress" }));
+    expect(await screen.findByText(/^WordPress could not be installed\. It stopped/)).toBeVisible();
+    expect(calls[0]).toMatchObject({
+      catalogAppId: "wordpress",
+      name: "blog",
+      domain: "blog.example",
+      wordpress: {
+        title: "Ada's blog",
+        language: "fr_FR",
+        adminUser: "ada",
+        adminEmail: "ada.l@example.com",
+      },
+    });
+    expect(screen.getByText("Error: no network")).toBeInTheDocument();
+    // Nothing to open or to set up by hand.
+    expect(screen.queryByRole("button", { name: /^Open/ })).toBeNull();
+    await expectAccessible(container);
+    fireEvent.click(screen.getByRole("button", { name: "Try again: blog" }));
+    expect(await screen.findByRole("link", { name: "https://blog.example" })).toBeInTheDocument();
+    expect(retried).toEqual(["s1"]);
+    await expectAccessible(container);
   });
 
   it("asks for a domain when the site has no address", async () => {

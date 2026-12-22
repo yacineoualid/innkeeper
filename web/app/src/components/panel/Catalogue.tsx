@@ -8,13 +8,21 @@ import {
   type InstallCatalogAppResponse,
   SiteService,
 } from "@innkeeper/api";
-import { Button, Card, Checkbox, Field, Notice } from "@innkeeper/ui";
+import { Button, Card, Checkbox, Field, Notice, SelectField } from "@innkeeper/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useId, useState } from "react";
-import { describeNeeds, shortages, siteAddress } from "../../lib/catalogue.ts";
+import {
+  describeNeeds,
+  shortages,
+  siteAddress,
+  suggestLanguage,
+  suggestUserName,
+} from "../../lib/catalogue.ts";
 import { errorMessage } from "../../lib/errors.ts";
+import { useCurrentUser } from "../../lib/session.ts";
 import { siteRefreshInterval } from "../../lib/sites.ts";
 import { ClosedSiteActions } from "./ClosedSite.tsx";
+import { InstallationProgress } from "./InstallationProgress.tsx";
 
 /**
  * The app catalogue (ADR-0027): apps that Innkeeper sets up in a project,
@@ -42,7 +50,7 @@ export function CatalogueCard({
       <div className="flex flex-col gap-4">
         <p className="text-sm text-fg-muted">
           Innkeeper sets these apps up for you, with HTTPS and passwords of their own. You find them
-          afterwards under Sites and apps and under Container apps.
+          afterwards under Sites and apps, and most of them under Container apps too.
         </p>
         {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
         {isPending && <p className="text-fg-muted">Loading…</p>}
@@ -131,6 +139,15 @@ function InstallForm({
   const [name, setName] = useState(app.id);
   const [domain, setDomain] = useState("");
   const [www, setWww] = useState(false);
+  const languages = app.wordpress?.languages ?? [];
+  const [title, setTitle] = useState("");
+  const [language, setLanguage] = useState(() => suggestLanguage(languages, navigator.language));
+  // The one who installs it, unless they enter someone else.
+  const me = useCurrentUser().data?.user;
+  const [enteredUser, setAdminUser] = useState<string>();
+  const [enteredEmail, setAdminEmail] = useState<string>();
+  const adminEmail = enteredEmail ?? me?.email ?? "";
+  const adminUser = enteredUser ?? suggestUserName(me?.email ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -145,6 +162,12 @@ function InstallForm({
         name: name.trim(),
         domain: domain.trim(),
         addWww: www && domain.trim() !== "",
+        wordpress: app.wordpress && {
+          title: title.trim(),
+          language,
+          adminUser: adminUser.trim(),
+          adminEmail: adminEmail.trim(),
+        },
       });
       // The cards of sites and container apps have one more.
       void queryClient.invalidateQueries();
@@ -185,7 +208,11 @@ function InstallForm({
           value={domain}
           onChange={(e) => setDomain(e.target.value)}
           placeholder="blog.example.com"
-          hint="Leave it empty to try the app at a preview address first."
+          hint={
+            app.wordpress
+              ? "WordPress keeps the address that it is installed at. Leave it empty only to try it, at a preview address."
+              : "Leave it empty to try the app at a preview address first."
+          }
           autoComplete="off"
           autoCapitalize="none"
           spellCheck={false}
@@ -196,6 +223,45 @@ function InstallForm({
         checked={www}
         onChange={(e) => setWww(e.target.checked)}
       />
+      {app.wordpress && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field
+            label="Title"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            hint="Of the website. It can be changed later."
+            autoComplete="off"
+          />
+          <SelectField
+            label="Language"
+            value={language}
+            onChange={(e) => setLanguage(e.target.value)}
+          >
+            {languages.map((l) => (
+              <option key={l.code} value={l.code}>
+                {l.name}
+              </option>
+            ))}
+          </SelectField>
+          <Field
+            label="Administrator's user name"
+            value={adminUser}
+            onChange={(e) => setAdminUser(e.target.value)}
+            hint="In WordPress. Not admin, which attackers try first."
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+          />
+          <Field
+            label="Administrator's e-mail"
+            type="email"
+            value={adminEmail}
+            onChange={(e) => setAdminEmail(e.target.value)}
+            hint="WordPress writes to it about updates and problems."
+            autoComplete="off"
+          />
+        </div>
+      )}
       {error && <Notice tone="danger">{error}</Notice>}
       <div className="flex flex-wrap justify-end gap-2">
         <Button onClick={onClose} disabled={busy}>
@@ -229,6 +295,30 @@ function Installed({
   );
   const site = data?.sites.find((s) => s.id === made.site?.id) ?? made.site;
   const address = siteAddress(site);
+  if (app.wordpress && site) {
+    return (
+      <div className="flex flex-col gap-3">
+        <InstallationProgress site={site} canManage onChange={refetch} />
+        {!site.installation && (
+          <Notice tone="success">
+            {app.name} is installed, at{" "}
+            <a
+              href={address}
+              target="_blank"
+              rel="noreferrer"
+              className="break-all underline underline-offset-4"
+            >
+              {address}
+            </a>
+            .
+          </Notice>
+        )}
+        <div>
+          <Button onClick={onClose}>Hide</Button>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="flex flex-col gap-3">
       <Notice tone="success">

@@ -1,6 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import type { CatalogApp, CatalogOrigin, Site } from "@innkeeper/api";
+import {
+  type CatalogApp,
+  type CatalogLanguage,
+  type CatalogOrigin,
+  InstallationState,
+  type Site,
+  type SiteInstallation,
+} from "@innkeeper/api";
+import type { Tone } from "@innkeeper/ui";
+import { sentence } from "./format.ts";
 import { formatBytes } from "./nodes.ts";
 
 /** What an app of the catalogue takes, such as "About 700 MiB of memory and 1.8 GiB of disk space". */
@@ -56,4 +65,53 @@ export function describeUpgrade(
         canApply: false,
       }
     : { text: `The catalogue has a newer file for this app.${notes}`, canApply: true };
+}
+
+/** How far an app is on its way into a site: a short label, a sentence, and what it printed when it failed. */
+export function describeInstallation(i: Pick<SiteInstallation, "appName" | "state" | "message">): {
+  label: string;
+  tone: Tone;
+  text: string;
+  output: string[];
+} {
+  if (i.state === InstallationState.FAILED) {
+    const [first = "", ...output] = i.message.split("\n");
+    return {
+      label: `${i.appName} not installed`,
+      tone: "danger",
+      text: `${i.appName} could not be installed. ${first.trim() ? sentence(first) : "The server gave no details."}`,
+      output,
+    };
+  }
+  const step = i.state === InstallationState.RUNNING ? i.message.trim() : "";
+  return {
+    label: `Installing ${i.appName}`,
+    tone: "info",
+    text: `${i.appName} is being installed. ${step || "The server begins in a moment."}`,
+    output: [],
+  };
+}
+
+/** The app's language that fits the browser's best: the same country, or else the same language, or its first. */
+export function suggestLanguage(languages: CatalogLanguage[], browser: string): string {
+  const [language = "", country = ""] = browser.toLowerCase().split("-");
+  const codes = languages.map((l) => l.code);
+  const same = codes.filter((c) => c.toLowerCase().split("_")[0] === language);
+  return (
+    same.find((c) => c.toLowerCase() === `${language}_${country}`) ??
+    // The language's own country first, such as fr_FR for fr-CH.
+    same.find((c) => c === language || c.toLowerCase() === `${language}_${language}`) ??
+    same[0] ??
+    codes[0] ??
+    ""
+  );
+}
+
+/** A user name made of an e-mail address, by the rules of the server; "" if nothing is left of it. */
+export function suggestUserName(email: string): string {
+  const name = (email.split("@")[0] ?? "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ".")
+    .replace(/^\.|\.$/g, "");
+  return name.length >= 3 && name.length <= 60 ? name : "";
 }

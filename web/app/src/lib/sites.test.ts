@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { create } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
-import { SiteKind, SiteState } from "@innkeeper/api";
+import { InstallationState, SiteKind, SiteSchema, SiteState } from "@innkeeper/api";
 import { describe, expect, it } from "vitest";
 import {
   checkPathPrefix,
@@ -83,6 +84,11 @@ describe("sites", () => {
       3_000,
     );
     expect(siteRefreshInterval([{ state: SiteState.WAITING }])).toBe(3_000);
+    // An app is on its way into it.
+    const installation = (state: InstallationState) =>
+      create(SiteSchema, { state: SiteState.READY, installation: { state } });
+    expect(siteRefreshInterval([installation(InstallationState.RUNNING)])).toBe(3_000);
+    expect(siteRefreshInterval([installation(InstallationState.FAILED)])).toBe(15_000);
   });
 
   it("puts a closed site's key after the #, where the page reads it", () => {
