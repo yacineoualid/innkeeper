@@ -2,9 +2,8 @@
 
 import { useQuery } from "@connectrpc/connect-query";
 import {
+  ContainerAppService,
   type PhpVersion,
-  type Process,
-  ProcessKind,
   ProcessService,
   type Site,
   SiteKind,
@@ -12,6 +11,7 @@ import {
 } from "@innkeeper/api";
 import { Button, Checkbox, Field, Notice, SegmentedControl, SelectField } from "@innkeeper/ui";
 import { type FormEvent, useState } from "react";
+import { type Backend, type BackendRef, backendsOf, siteBackendKey } from "../../lib/backends.ts";
 import {
   checkPhpSettings,
   phpLimits,
@@ -32,30 +32,45 @@ export function siteKind(choice: KindChoice): SiteKind {
   return choice === "app" ? SiteKind.APP : SiteKind.STATIC;
 }
 
-/** The project's web apps, which sites can send requests to (ADR-0025). */
-export function useWebApps(projectId: string): Process[] {
-  const { data } = useQuery(ProcessService.method.listProcesses, { projectId });
-  return (data?.processes ?? []).filter((p) => p.kind === ProcessKind.WEB);
+/** The project's apps that sites can send requests to; none until all are known. */
+export function useBackends(projectId: string): Backend[] {
+  const processes = useQuery(ProcessService.method.listProcesses, { projectId });
+  const containers = useQuery(ContainerAppService.method.listContainerApps, { projectId });
+  if (processes.isPending || containers.isPending) return [];
+  return backendsOf(processes.data?.processes ?? [], containers.data?.apps ?? []);
 }
 
-/** A web app of the project, to serve a site or a path of it. */
+/** The app chosen in a form: the first until one is, as the apps may load after it. */
+export function chosenBackend(apps: Backend[], key: string): Backend | undefined {
+  return key ? apps.find((a) => a.key === key) : apps[0];
+}
+
+/** An app of the project, to serve a site or a path of it. */
 export function AppSelect({
-  label = "Web app",
+  label = "App",
   apps,
   value,
   onChange,
 }: {
   label?: string;
-  apps: Process[];
+  apps: Backend[];
   value: string;
   onChange: (value: string) => void;
 }) {
+  const groups = [
+    { label: "Web apps", apps: apps.filter((a) => a.kind === "web") },
+    { label: "Container apps", apps: apps.filter((a) => a.kind === "container") },
+  ].filter((g) => g.apps.length > 0);
   return (
     <SelectField label={label} value={value} onChange={(e) => onChange(e.target.value)}>
-      {apps.map((a) => (
-        <option key={a.id} value={a.id}>
-          {a.name} (port {a.port})
-        </option>
+      {groups.map((g) => (
+        <optgroup key={g.label} label={g.label}>
+          {g.apps.map((a) => (
+            <option key={a.key} value={a.key}>
+              {a.label}
+            </option>
+          ))}
+        </optgroup>
       ))}
     </SelectField>
   );
@@ -72,7 +87,7 @@ export function defaultPhpVersion(versions: PhpVersion[]): string {
   return versions.find((v) => v.isDefault)?.version ?? "";
 }
 
-/** Static files, PHP, or one of the project's web apps when it has one. */
+/** Static files, PHP, or one of the project's apps when it has one. */
 export function KindControl({
   name,
   value,
@@ -129,8 +144,9 @@ export function PhpVersionSelect({
 export interface SiteStack {
   kind: SiteKind;
   phpVersion: string;
-  /** For an App site, its web app. */
+  /** For an App site, its web app or its container app. */
   appProcessId?: string;
+  appContainer?: BackendRef["container"];
   phpSettings?: {
     memoryLimitMib: number;
     uploadMaxMib: number;
@@ -153,16 +169,15 @@ export function SiteStackForm({
 }: {
   site: Site;
   versions: PhpVersion[];
-  apps: Process[];
+  apps: Backend[];
   busy: boolean;
   onSave: (stack: SiteStack) => Promise<void>;
   onCancel: () => void;
 }) {
   const settings = site.phpSettings;
   const [kind, setKind] = useState<KindChoice>(kindChoice(site.kind));
-  const [chosenApp, setApp] = useState(site.appProcessId);
-  // The apps load after the form may: the first stands until one is chosen.
-  const app = chosenApp || apps[0]?.id || "";
+  const [chosenApp, setApp] = useState(siteBackendKey(site));
+  const app = chosenBackend(apps, chosenApp);
   const [version, setVersion] = useState(site.phpVersion || defaultPhpVersion(versions));
   const [memory, setMemory] = useState(String(settings?.memoryLimitMib ?? 256));
   const [upload, setUpload] = useState(String(settings?.uploadMaxMib ?? 64));
@@ -177,12 +192,18 @@ export function SiteStackForm({
       return;
     }
     if (kind === "app") {
-      if (!app) {
-        setError("Add a web app to the project first.");
+      // Without a choice, a site that has an app keeps it.
+      if (!app && site.kind !== SiteKind.APP) {
+        setError("Add a web app or a container app to the project first.");
         return;
       }
       setError(undefined);
-      await onSave({ kind: SiteKind.APP, phpVersion: "", appProcessId: app });
+      await onSave({
+        kind: SiteKind.APP,
+        phpVersion: "",
+        appProcessId: app?.ref.processId,
+        appContainer: app?.ref.container,
+      });
       return;
     }
     const phpSettings = {
@@ -216,10 +237,10 @@ export function SiteStackForm({
       />
       {kind === "app" &&
         (apps.length > 0 ? (
-          <AppSelect apps={apps} value={app} onChange={setApp} />
+          <AppSelect apps={apps} value={app?.key ?? ""} onChange={setApp} />
         ) : (
           <Notice tone="warning">
-            The project has no web app left: add one, or choose another kind.
+            The project has no app left that listens on a port: add one, or choose another kind.
           </Notice>
         ))}
       {kind === "php" && (

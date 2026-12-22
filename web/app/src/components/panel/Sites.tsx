@@ -5,7 +5,6 @@ import { useQuery, useTransport } from "@connectrpc/connect-query";
 import {
   type DomainCheck,
   type PhpVersion,
-  type Process,
   type Site,
   SiteKind,
   SiteService,
@@ -13,6 +12,7 @@ import {
 import { Badge, Button, Card, Checkbox, EmptyState, Field, Notice } from "@innkeeper/ui";
 import { Globe, Plus } from "lucide-react";
 import { type FormEvent, useState } from "react";
+import { type Backend, routeBackendText, siteBackendText } from "../../lib/backends.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
 import {
@@ -25,6 +25,7 @@ import {
 import { SiteLogs } from "./SiteLogs.tsx";
 import {
   AppSelect,
+  chosenBackend,
   defaultPhpVersion,
   type KindChoice,
   KindControl,
@@ -32,8 +33,8 @@ import {
   type SiteStack,
   SiteStackForm,
   siteKind,
+  useBackends,
   usePhpVersions,
-  useWebApps,
 } from "./SiteStack.tsx";
 
 /** A project's sites: their domains, the DNS records to add, and forms to change them. */
@@ -45,7 +46,7 @@ export function Sites({ projectId, canManage }: { projectId: string; canManage: 
   );
   const sites = data?.sites ?? [];
   const versions = usePhpVersions();
-  const apps = useWebApps(projectId);
+  const apps = useBackends(projectId);
   return (
     <Card title="Sites and apps">
       <div className="flex flex-col gap-4">
@@ -53,8 +54,7 @@ export function Sites({ projectId, canManage }: { projectId: string; canManage: 
         {isPending && <p className="text-fg-muted">Loading…</p>}
         {data && sites.length === 0 && (
           <EmptyState icon={<Globe size={28} />} title="No sites yet">
-            A static site comes first: files in the project's home, served over HTTPS on its
-            domains. PHP sites, apps, databases and containers follow.
+            A site serves files, PHP or one of the project's apps over HTTPS, on its domains.
           </EmptyState>
         )}
         {sites.length > 0 && (
@@ -89,7 +89,7 @@ function SiteItem({
   site: Site;
   canManage: boolean;
   versions: PhpVersion[];
-  apps: Process[];
+  apps: Backend[];
   onChange: () => Promise<unknown>;
 }) {
   const [changing, setChanging] = useState(false);
@@ -185,7 +185,7 @@ function SiteItem({
       <p className="text-xs text-fg-muted">
         {site.kind === SiteKind.APP ? (
           <>
-            {detail} The web app {site.appName} answers its requests.
+            {detail} Its requests go to {siteBackendText(site)}.
           </>
         ) : (
           <>
@@ -292,8 +292,8 @@ function SiteItem({
 }
 
 /**
- * A site's path routes: path prefixes that go to the project's web apps,
- * before the site's own files or app (ADR-0025, decision 4).
+ * A site's path routes: path prefixes that go to the project's apps, before
+ * the site's own files or app (ADR-0025, decision 4).
  */
 function PathRoutes({
   site,
@@ -303,7 +303,7 @@ function PathRoutes({
   run,
 }: {
   site: Site;
-  apps: Process[];
+  apps: Backend[];
   canManage: boolean;
   busy: boolean;
   run: (action: () => Promise<unknown>) => Promise<boolean>;
@@ -311,7 +311,7 @@ function PathRoutes({
   const sites = createClient(SiteService, useTransport());
   const [prefix, setPrefix] = useState("");
   const [chosenApp, setApp] = useState("");
-  const app = chosenApp || apps[0]?.id || "";
+  const app = chosenBackend(apps, chosenApp);
   const [problem, setProblem] = useState<string>();
   const canAdd = canManage && apps.length > 0;
   if (site.pathRoutes.length === 0 && !canAdd) return null;
@@ -322,7 +322,7 @@ function PathRoutes({
     const bad = checkPathPrefix(wanted);
     setProblem(bad);
     if (bad) return;
-    if (await run(() => sites.addPathRoute({ siteId: site.id, prefix: wanted, processId: app }))) {
+    if (await run(() => sites.addPathRoute({ siteId: site.id, prefix: wanted, ...app?.ref }))) {
       setPrefix("");
     }
   }
@@ -334,7 +334,7 @@ function PathRoutes({
           {site.pathRoutes.map((r) => (
             <li key={r.prefix} className="flex flex-wrap items-center gap-2">
               <span className="font-mono text-xs break-all">{r.prefix}</span>
-              <span className="text-xs text-fg-muted">goes to the web app {r.processName}</span>
+              <span className="text-xs text-fg-muted">goes to {routeBackendText(r)}</span>
               {canManage && (
                 <Button
                   aria-label={`Remove the path route ${r.prefix}`}
@@ -366,7 +366,7 @@ function PathRoutes({
           <AppSelect
             label={`App for the path of ${site.name}`}
             apps={apps}
-            value={app}
+            value={app?.key ?? ""}
             onChange={setApp}
           />
           <Button type="submit" busy={busy}>
@@ -435,7 +435,7 @@ function NewSite({
 }: {
   projectId: string;
   versions: PhpVersion[];
-  apps: Process[];
+  apps: Backend[];
   onCreated: () => Promise<unknown>;
 }) {
   const transport = useTransport();
@@ -446,7 +446,7 @@ function NewSite({
   const [chosenVersion, setVersion] = useState("");
   const version = chosenVersion || defaultPhpVersion(versions);
   const [chosenApp, setApp] = useState("");
-  const app = chosenApp || apps[0]?.id || "";
+  const app = chosenBackend(apps, chosenApp);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -468,7 +468,8 @@ function NewSite({
         addWww: domain.trim() !== "" && www,
         kind: siteKind(kind),
         phpVersion: kind === "php" ? version : "",
-        appProcessId: kind === "app" ? app : "",
+        appProcessId: kind === "app" ? app?.ref.processId : undefined,
+        appContainer: kind === "app" ? app?.ref.container : undefined,
       });
       setName("");
       setDomain("");
@@ -524,7 +525,7 @@ function NewSite({
       {kind === "php" && (
         <PhpVersionSelect versions={versions} value={version} onChange={setVersion} />
       )}
-      {kind === "app" && <AppSelect apps={apps} value={app} onChange={setApp} />}
+      {kind === "app" && <AppSelect apps={apps} value={app?.key ?? ""} onChange={setApp} />}
       {error && <Notice tone="danger">{error}</Notice>}
       <div>
         <Button type="submit" variant="primary" busy={busy}>

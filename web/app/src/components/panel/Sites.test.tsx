@@ -7,6 +7,8 @@ import {
   AddDomainResponseSchema,
   AddPathRouteResponseSchema,
   CheckDomainsResponseSchema,
+  ContainerAppSchema,
+  ContainerAppService,
   type CreateSiteRequest,
   CreateSiteResponseSchema,
   DnsRecordSchema,
@@ -114,8 +116,25 @@ const shop = create(SiteSchema, {
   pathRoutes: [create(PathRouteSchema, { prefix: "/api", processId: "p1", processName: "api" })],
 });
 
-function api(calls: Record<string, (req: unknown) => void>, sites = [blog], processes = apps) {
+const containers = [
+  create(ContainerAppSchema, {
+    id: "c1",
+    name: "press",
+    services: [
+      { name: "db", ports: [{ containerPort: 3306, port: 20010 }] },
+      { name: "web", ports: [{ containerPort: 80, port: 20011 }] },
+    ],
+  }),
+];
+
+function api(
+  calls: Record<string, (req: unknown) => void>,
+  sites = [blog],
+  processes = apps,
+  containerApps: typeof containers = [],
+) {
   return createRouterTransport(({ service }) => {
+    service(ContainerAppService, { listContainerApps: () => ({ apps: containerApps }) });
     service(ProcessService, {
       listProcesses: () => create(ListProcessesResponseSchema, { processes }),
     });
@@ -398,7 +417,7 @@ describe("Sites", () => {
     renderWithApi(<Sites projectId="a1" canManage={false} />, api({}, [shop]));
     const sites = await screen.findByRole("list", { name: "Sites" });
     expect(within(sites).getByText("App: next")).toBeInTheDocument();
-    expect(within(sites).getByText(/The web app next answers its requests/)).toBeInTheDocument();
+    expect(within(sites).getByText(/Its requests go to the web app next/)).toBeInTheDocument();
     expect(within(sites).queryByText("/home/alice/sites/store/public")).not.toBeInTheDocument();
     const routes = within(sites).getByRole("list", { name: "Path routes of store" });
     expect(within(routes).getByText("/api")).toBeInTheDocument();
@@ -427,7 +446,7 @@ describe("Sites", () => {
     expect(addRoute).not.toHaveBeenCalled();
 
     fireEvent.change(path, { target: { value: "/admin" } });
-    fireEvent.change(app, { target: { value: "p2" } });
+    fireEvent.change(app, { target: { value: "web p2" } });
     fireEvent.click(screen.getByRole("button", { name: "Add path route" }));
     await waitFor(() =>
       expect(addRoute).toHaveBeenCalledWith(
@@ -453,7 +472,7 @@ describe("Sites", () => {
     renderWithApi(<Sites projectId="a1" canManage />, api({ create }, []));
     const form = await screen.findByRole("form", { name: "New site" });
     fireEvent.click(await within(form).findByRole("radio", { name: "An app" }));
-    fireEvent.change(within(form).getByLabelText("Web app"), { target: { value: "p2" } });
+    fireEvent.change(within(form).getByLabelText("App"), { target: { value: "web p2" } });
     fireEvent.change(within(form).getByLabelText("Site name"), { target: { value: "store" } });
     fireEvent.click(within(form).getByRole("button", { name: "Create site" }));
     await waitFor(() =>
@@ -464,6 +483,78 @@ describe("Sites", () => {
     await expectAccessible();
   });
 
+  it("sends a site and its paths to a container app's service", async () => {
+    const create = vi.fn();
+    const addRoute = vi.fn();
+    renderWithApi(
+      <Sites projectId="a1" canManage />,
+      api({ create, addRoute }, [blog], [], containers),
+    );
+    const form = await screen.findByRole("form", { name: "New site" });
+    fireEvent.click(await within(form).findByRole("radio", { name: "An app" }));
+    // The web server first, though the database comes before it by name.
+    const select = within(form).getByLabelText("App");
+    expect(within(select).getAllByRole("option")[0]).toHaveTextContent("press: web (port 80)");
+    expect(within(select).getByRole("group", { name: "Container apps" })).toBeInTheDocument();
+    expect(within(select).queryByRole("group", { name: "Web apps" })).not.toBeInTheDocument();
+    fireEvent.change(within(form).getByLabelText("Site name"), { target: { value: "store" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Create site" }));
+    const web = expect.objectContaining({ appId: "c1", service: "web", containerPort: 80 });
+    await waitFor(() =>
+      expect(create).toHaveBeenCalledWith(
+        expect.objectContaining({ kind: SiteKind.APP, appProcessId: "", appContainer: web }),
+      ),
+    );
+
+    fireEvent.change(screen.getByLabelText("Send a path of blog to an app"), {
+      target: { value: "/shop" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Add path route" }));
+    await waitFor(() =>
+      expect(addRoute).toHaveBeenCalledWith(
+        expect.objectContaining({ prefix: "/shop", processId: "", container: web }),
+      ),
+    );
+    await expectAccessible();
+  });
+
+  it("shows a site that a container app serves, and keeps the app when saved", async () => {
+    const update = vi.fn();
+    const web = { appId: "c1", appName: "press", service: "web", containerPort: 80 };
+    const store = create(SiteSchema, {
+      id: "s5",
+      name: "store",
+      kind: SiteKind.APP,
+      appName: "press",
+      appContainer: web,
+      pathRoutes: [{ prefix: "/data", container: { ...web, service: "db", containerPort: 3306 } }],
+    });
+    renderWithApi(<Sites projectId="a1" canManage />, api({ update }, [store], apps, containers));
+    expect(await screen.findByText("App: press")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /Its requests go to the service web of the container app press, on port 80\./,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("goes to the service db of the container app press, on port 3306"),
+    ).toBeInTheDocument();
+    // The form starts with the site's own app, not with the first.
+    await screen.findByLabelText("App for the path of store");
+    fireEvent.click(screen.getByRole("button", { name: "Change what store runs" }));
+    const form = screen.getByRole("form", { name: "What store runs" });
+    expect(within(form).getByLabelText("App")).toHaveValue("container c1 web 80");
+    fireEvent.click(within(form).getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          appProcessId: "",
+          appContainer: expect.objectContaining({ appId: "c1", service: "web" }),
+        }),
+      ),
+    );
+  });
+
   it("turns a static site into an App site", async () => {
     const update = vi.fn();
     renderWithApi(<Sites projectId="a1" canManage />, api({ update }));
@@ -471,7 +562,7 @@ describe("Sites", () => {
     const form = screen.getByRole("form", { name: "What blog runs" });
     fireEvent.click(await within(form).findByRole("radio", { name: "An app" }));
     expect(within(form).getByText(/its files are no longer served/)).toBeInTheDocument();
-    expect(within(form).getByLabelText("Web app")).toHaveValue("p1");
+    expect(within(form).getByLabelText("App")).toHaveValue("web p1");
     fireEvent.click(within(form).getByRole("button", { name: "Save" }));
     await waitFor(() =>
       expect(update).toHaveBeenCalledWith(
