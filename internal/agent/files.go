@@ -526,9 +526,7 @@ func (f *files) read(ctx context.Context, req *agentv1.AgentRequest, c *sftp.Cli
 		return nil, err
 	}
 	go func() {
-		defer release()
-		defer func() { _ = tun.Close() }()
-		defer func() { _ = file.Close() }()
+		over := drainTunnel(tun)
 		end := &agentv1.TunnelEnd{}
 		buf := make([]byte, terminalChunk)
 		var sent uint64
@@ -540,7 +538,7 @@ func (f *files) read(ctx context.Context, req *agentv1.AgentRequest, c *sftp.Cli
 					break
 				}
 				if tun.Send(&agentv1.TunnelRequest{Data: append([]byte(nil), buf[:n]...)}) != nil {
-					return
+					break // endTunnel finds the same
 				}
 			}
 			if errors.Is(err, io.EOF) {
@@ -551,7 +549,9 @@ func (f *files) read(ctx context.Context, req *agentv1.AgentRequest, c *sftp.Cli
 				break
 			}
 		}
-		_ = tun.Send(&agentv1.TunnelRequest{End: end})
+		_ = file.Close()
+		release() // another transfer may start while this one's end travels
+		endTunnel(tun, end, over, tunnelLinger)
 	}()
 	return &agentv1.AgentResponse{Result: &agentv1.AgentResponse_File{File: &agentv1.FileResponse{Entry: entryOf(fi)}}}, nil
 }
@@ -595,10 +595,9 @@ func (f *files) write(ctx context.Context, req *agentv1.AgentRequest, c *sftp.Cl
 		return nil, err
 	}
 	go func() {
-		defer release()
-		defer func() { _ = tun.Close() }()
 		end := f.receive(c, file, tmp, p, size, mode, tun)
-		_ = tun.Send(&agentv1.TunnelRequest{End: end})
+		release()
+		endTunnel(tun, end, drainTunnel(tun), tunnelLinger)
 	}()
 	return nil, nil
 }

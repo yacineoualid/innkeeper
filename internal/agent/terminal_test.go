@@ -24,10 +24,20 @@ type fakeTunnel struct {
 	out    chan *agentv1.TunnelRequest
 	mu     sync.Mutex
 	closed bool
+	// waits keeps the control plane from ending the tunnel as the agent
+	// does, which it otherwise does at once.
+	waits  bool
+	over   chan struct{}
+	hangUp sync.Once
 }
 
+// end is the control plane ending the tunnel.
+func (f *fakeTunnel) end() { f.hangUp.Do(func() { close(f.over) }) }
+
 func newFakeTunnel() *fakeTunnel {
-	return &fakeTunnel{in: make(chan *agentv1.TunnelResponse, 16), out: make(chan *agentv1.TunnelRequest, 1024)}
+	return &fakeTunnel{
+		in: make(chan *agentv1.TunnelResponse, 16), out: make(chan *agentv1.TunnelRequest, 1024), over: make(chan struct{}),
+	}
 }
 
 func (f *fakeTunnel) Send(r *agentv1.TunnelRequest) error {
@@ -37,15 +47,25 @@ func (f *fakeTunnel) Send(r *agentv1.TunnelRequest) error {
 		return io.ErrClosedPipe
 	}
 	f.out <- r
+	if r.GetEnd() != nil && !f.waits {
+		f.end()
+	}
 	return nil
 }
 
 func (f *fakeTunnel) Receive() (*agentv1.TunnelResponse, error) {
-	r, ok := <-f.in
-	if !ok {
+	// What was sent before the end comes first.
+	select {
+	case r := <-f.in:
+		return r, nil
+	default:
+	}
+	select {
+	case r := <-f.in:
+		return r, nil
+	case <-f.over:
 		return nil, io.EOF
 	}
-	return r, nil
 }
 
 func (f *fakeTunnel) Close() error {
@@ -164,7 +184,7 @@ func TestTerminal(t *testing.T) {
 	}
 	tun2.typeIn("echo ready\n")
 	tun2.until(t, "ready")
-	close(tun2.in)
+	tun2.end()
 	end = tun2.until(t, "")
 	if end.GetExitCode() != -1 || end.GetReason() != "the terminal was closed" {
 		t.Errorf("end after a close %v", end)
@@ -213,5 +233,42 @@ func TestShortID(t *testing.T) {
 		if got := shortID(id); got != want {
 			t.Errorf("shortID(%q) = %q, want %q", id, got, want)
 		}
+	}
+}
+
+// TestEndTunnel: the agent closes a tunnel only once the control plane has
+// ended it, as closing it cancels what is still on its way.
+func TestEndTunnel(t *testing.T) {
+	isClosed := func(tun *fakeTunnel) bool {
+		tun.mu.Lock()
+		defer tun.mu.Unlock()
+		return tun.closed
+	}
+	tun := newFakeTunnel()
+	tun.waits = true
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		endTunnel(tun, &agentv1.TunnelEnd{Reason: "done"}, drainTunnel(tun), time.Minute)
+	}()
+	if r := <-tun.out; r.GetEnd().GetReason() != "done" {
+		t.Errorf("sent %v", r)
+	}
+	time.Sleep(20 * time.Millisecond)
+	if isClosed(tun) {
+		t.Fatal("closed before the control plane ended it")
+	}
+	tun.end()
+	<-done
+	if !isClosed(tun) {
+		t.Error("left open")
+	}
+
+	// A control plane that never ends it does not keep it for ever.
+	stuck := newFakeTunnel()
+	stuck.waits = true
+	endTunnel(stuck, &agentv1.TunnelEnd{}, make(chan struct{}), time.Millisecond)
+	if !isClosed(stuck) {
+		t.Error("left open after the wait")
 	}
 }

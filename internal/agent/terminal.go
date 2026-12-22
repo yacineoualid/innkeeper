@@ -43,6 +43,41 @@ type tunnel interface {
 	Close() error
 }
 
+// tunnelLinger is how long the agent waits for the control plane to end a
+// tunnel that it has nothing more for: long enough for a slow browser to
+// take the end of a download that is on its way.
+const tunnelLinger = 10 * time.Minute
+
+// endTunnel says how a tunnel ended and closes it, but only once the control
+// plane has ended it too, which the caller tells with over: closing it
+// cancels whatever of it the control plane has not read yet, which for a
+// small file is all of it. It waits for linger at most.
+func endTunnel(tun tunnel, end *agentv1.TunnelEnd, over <-chan struct{}, linger time.Duration) {
+	defer func() { _ = tun.Close() }()
+	if tun.Send(&agentv1.TunnelRequest{End: end}) != nil {
+		return
+	}
+	select {
+	case <-over:
+	case <-time.After(linger):
+	}
+}
+
+// drainTunnel leaves out whatever still comes through a tunnel, and closes
+// the channel it returns once the control plane has ended it.
+func drainTunnel(tun tunnel) <-chan struct{} {
+	over := make(chan struct{})
+	go func() {
+		defer close(over)
+		for {
+			if _, err := tun.Receive(); err != nil {
+				return
+			}
+		}
+	}()
+	return over
+}
+
 // tunnelOpener opens tunnels on the stream's connection. base lasts as
 // long as the stream: a terminal ends with it.
 type tunnelOpener struct {
@@ -230,7 +265,8 @@ func (t *terminals) open(ctx context.Context, req *agentv1.AgentRequest, ot *age
 // plane closes the tunnel, or the stream goes. It returns the shell's exit
 // status (-1 if it was stopped) and why it ended, which it also sends.
 func (t *terminals) serve(ctx context.Context, sh shell, pty *os.File, tun tunnel) (int32, string) {
-	// From the tunnel: what was typed, and sizes.
+	// From the tunnel: what was typed, and sizes, until the control plane
+	// ends it. Once the shell is gone, what still comes is lost.
 	closed := make(chan struct{})
 	go func() {
 		defer close(closed)
@@ -240,9 +276,7 @@ func (t *terminals) serve(ctx context.Context, sh shell, pty *os.File, tun tunne
 				return
 			}
 			if d := r.GetData(); len(d) > 0 {
-				if _, err := pty.Write(d); err != nil {
-					return
-				}
+				_, _ = pty.Write(d)
 			}
 			if s := r.GetSize(); s != nil {
 				setTerminalSize(pty, s)
@@ -308,8 +342,9 @@ func (t *terminals) serve(ctx context.Context, sh shell, pty *os.File, tun tunne
 	if ps := sh.cmd.ProcessState; ps != nil && ps.Exited() {
 		code = int32(ps.ExitCode()) //nolint:gosec // an exit status
 	}
-	_ = send(&agentv1.TunnelRequest{End: &agentv1.TunnelEnd{ExitCode: code, Reason: reason}})
-	_ = tun.Close()
+	sendMu.Lock() // what the terminal showed goes first
+	defer sendMu.Unlock()
+	endTunnel(tun, &agentv1.TunnelEnd{ExitCode: code, Reason: reason}, closed, tunnelLinger)
 	return code, reason
 }
 

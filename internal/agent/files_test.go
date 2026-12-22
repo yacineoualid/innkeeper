@@ -355,7 +355,7 @@ func TestFilesReadWrite(t *testing.T) {
 			tun.in <- &agentv1.TunnelResponse{Data: c}
 		}
 		if len(chunks) == 0 && w.GetSize() > 0 {
-			close(tun.in) // the transfer stops
+			tun.end() // the transfer stops
 		}
 		_, end := drain(t, tun)
 		return r, end
