@@ -145,7 +145,7 @@ func (p *processes) checkAll(ctx context.Context) {
 	if len(noPort) > 0 {
 		p.takePorts(ctx, noPort)
 	}
-	if web && !p.guardLoaded(ctx) {
+	if (web || len(p.webApps()) > 0) && !p.guardLoaded(ctx) {
 		p.log.Warn("the rule on the apps' ports was gone; loading it again")
 		if err := p.units.Systemctl(ctx, "reload-or-restart", AppsFirewallUnit); err != nil {
 			p.log.Error("cannot load the rule on the apps' ports", "error", err)

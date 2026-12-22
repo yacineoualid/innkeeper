@@ -603,9 +603,22 @@ func TestAccountsDelete(t *testing.T) {
 	}
 	users.take()
 	obj.Deleted = true
+	// Its containers' storage goes once nothing of the account runs.
+	storage := errors.New("busy")
+	a.removeContainers = func(_ context.Context, name string, uid uint32) error {
+		if name != "shop" || uid != 100000 || len(sd.stopped) == 0 {
+			t.Errorf("containers of %s (%d) removed after stopping %v", name, uid, sd.stopped)
+		}
+		return storage
+	}
+	if r := a.Delete(bg, obj); r.State != agentv1.ObjectState_OBJECT_STATE_FAILED || len(users.take()) != 0 {
+		t.Errorf("with storage that stays: %+v", r)
+	}
+	storage, sd.stopped, a.processes = nil, nil, &fakeProcesses{}
 	if r := a.Delete(bg, obj); r.State != agentv1.ObjectState_OBJECT_STATE_DELETED {
 		t.Fatalf("Delete = %+v", r)
 	}
+	a.removeContainers = nil
 	if calls := users.take(); !slices.Equal(calls, []string{"userdel shop true", "groupdel shop"}) {
 		t.Errorf("calls %v", calls)
 	}

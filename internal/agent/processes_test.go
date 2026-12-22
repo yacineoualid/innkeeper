@@ -76,11 +76,23 @@ func (f *fakeUnits) State(_ context.Context, unit string) (unitState, error) {
 	return unitState{Active: "inactive", Sub: "dead"}, nil
 }
 
+func (f *fakeUnits) States(ctx context.Context, units []string) (map[string]unitState, error) {
+	out := map[string]unitState{}
+	for _, u := range units {
+		out[u], _ = f.State(ctx, u)
+	}
+	return out, nil
+}
+
 func (f *fakeUnits) Journal(_ context.Context, _, run string, _ int) []string {
 	if run != "last" {
 		return nil
 	}
 	return f.journal
+}
+
+func (f *fakeUnits) ContainerJournal(ctx context.Context, unit, run, _ string, n int) []string {
+	return f.Journal(ctx, unit, run, n)
 }
 
 func (f *fakeUnits) Runs(_ context.Context, unit string, n int) ([]jobRun, error) {
@@ -937,5 +949,21 @@ not JSON
 	}
 	if !strings.HasSuffix(got[3].text, "…") || len(got[3].text) > maxLogLine+len("…") || !utf8.ValidString(got[3].text) {
 		t.Errorf("long line of %d bytes", len(got[3].text))
+	}
+}
+
+// The rule on the ports covers container apps' too, whose web apps' it is.
+func TestPortOwnersOfContainerApps(t *testing.T) {
+	p := &processes{}
+	removed := shopApp(1)
+	removed.Id, removed.Deleted = "old", true
+	p.useDesired(func(kind string) []*agentv1.DesiredObject {
+		if kind == process.Kind {
+			return []*agentv1.DesiredObject{processObject("api", process.KindWeb, 21000, false)}
+		}
+		return []*agentv1.DesiredObject{shopApp(1), removed}
+	})
+	if got := p.webApps(); !slices.Equal(got, []portOwner{{20001, 100000}, {21000, 100000}}) {
+		t.Errorf("ports %v", got)
 	}
 }

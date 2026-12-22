@@ -98,6 +98,9 @@ type accounts struct {
 	// files its file manager's work (decision 6).
 	terminals *terminals
 	files     *files
+	// removeContainers removes what is left of an account's containers,
+	// once nothing of it runs (ADR-0026); nil for nothing.
+	removeContainers func(ctx context.Context, name string, uid uint32) error
 }
 
 // useDesired gives the terminals the node's accounts, which a terminal
@@ -135,6 +138,9 @@ func newAccounts() *accounts {
 		ssh:       &sshAccess{root: "/", sshd: openSSH{root: "/"}},
 		terminals: newTerminals(systemdManager{root: "/"}, slog.Default()),
 		files:     newFiles(systemdManager{root: "/"}, slog.Default()),
+		removeContainers: func(ctx context.Context, name string, uid uint32) error {
+			return removeStorage(ctx, newPodmanHost(), name, uid)
+		},
 	}
 }
 
@@ -323,6 +329,13 @@ func (a *accounts) Delete(ctx context.Context, obj *agentv1.DesiredObject) Resul
 		}
 		if err := a.processes.KillUser(ctx, id); err != nil {
 			return failed("ProcessesLeft", err.Error())
+		}
+	}
+
+	// Its containers' storage is outside its home.
+	if a.removeContainers != nil {
+		if err := a.removeContainers(ctx, name, id); err != nil {
+			return failed("SystemError", err.Error())
 		}
 	}
 

@@ -106,11 +106,12 @@ func New(cfg Config, log *slog.Logger) *Agent {
 		if st, ok := web.web.(*webstack.Stack); ok {
 			php = st.EnsureCLI
 		}
+		procs := newProcesses(php)
 		cfg.Reconcilers = map[string]Reconciler{
 			account.Kind: newAccounts(), edgeapi.Kind: newEdge(), site.Kind: web,
 			database.Kind: dbs, database.UserKind: dbs, database.ToolsKind: toolsReconciler{web},
-			process.Kind:   newProcesses(php),
-			container.Kind: containerApps{},
+			process.Kind:   procs,
+			container.Kind: newContainerApps(procs.guardPorts),
 		}
 	}
 	if cfg.ResyncInterval == 0 {

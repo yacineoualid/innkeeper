@@ -548,12 +548,35 @@ func (p *processes) loadGuard(ctx context.Context, g guardFiles) error {
 // portOwner is a web app's port and the account that may connect to it.
 type portOwner struct{ port, uid uint32 }
 
-// webApps returns the node's web apps' ports and accounts.
+// guardPorts makes the rule on the ports as the node's web apps and
+// container apps need it, and has it loaded.
+func (p *processes) guardPorts(ctx context.Context) error {
+	guard, err := p.writeGuard()
+	if err != nil {
+		return err
+	}
+	if guard.unitChanged {
+		if err := p.units.Systemctl(ctx, "daemon-reload"); err != nil {
+			return err
+		}
+	}
+	return p.loadGuard(ctx, guard)
+}
+
+// webApps returns the ports of the node's web apps and container apps, and
+// their accounts.
 func (p *processes) webApps() []portOwner {
 	var out []portOwner
 	for _, spec := range p.live() {
 		if spec.GetKind() == process.KindWeb {
 			out = append(out, portOwner{port: spec.GetPort(), uid: spec.GetUid()})
+		}
+	}
+	for _, spec := range liveContainerApps(p.objects) {
+		for _, s := range spec.GetServices() {
+			for _, port := range s.GetPorts() {
+				out = append(out, portOwner{port: port.GetPort(), uid: spec.GetUid()})
+			}
 		}
 	}
 	slices.SortFunc(out, func(a, b portOwner) int { return int(a.port) - int(b.port) })
@@ -785,6 +808,11 @@ type unitState struct {
 	Restarts int
 	// Run is InvocationID, the ID of its last start; "" if it has none.
 	Run string
+	// Ended is whether its main process ended since the server started.
+	Ended bool
+	// Cgroup is its control group, from the root of the tree; "" if it has
+	// none.
+	Cgroup string
 }
 
 // unitManager runs systemctl and journalctl; tests replace it.
@@ -792,8 +820,13 @@ type unitManager interface {
 	Running() bool
 	Systemctl(ctx context.Context, args ...string) error
 	State(ctx context.Context, unit string) (unitState, error)
+	// States returns those of several units at once.
+	States(ctx context.Context, units []string) (map[string]unitState, error)
 	// Journal returns the last lines of output of a run of a unit, or none.
 	Journal(ctx context.Context, unit, run string, lines int) []string
+	// ContainerJournal returns those of the container that a unit runs, or
+	// without any, those of the programs that start it.
+	ContainerJournal(ctx context.Context, unit, run, name string, lines int) []string
 	// Log returns a unit's last lines of output with their times, oldest
 	// first; with a run's invocation ID, that run's only.
 	Log(ctx context.Context, unit, run string, lines int) ([]logEntry, error)
@@ -810,12 +843,36 @@ func (systemctlUnits) Systemctl(ctx context.Context, args ...string) error {
 	return run(ctx, "systemctl", args...)
 }
 
+// unitProperties are what parseUnitState reads.
+const unitProperties = "--property=Id,ActiveState,SubState,Result,NRestarts,InvocationID,ExecMainExitTimestampMonotonic,ControlGroup"
+
 func (systemctlUnits) State(ctx context.Context, unit string) (unitState, error) {
-	out, err := output(ctx, "systemctl", "show", "--property=ActiveState,SubState,Result,NRestarts,InvocationID", "--", unit)
+	out, err := output(ctx, "systemctl", "show", unitProperties, "--", unit)
 	if err != nil {
 		return unitState{}, err
 	}
 	return parseUnitState(out), nil
+}
+
+func (systemctlUnits) States(ctx context.Context, units []string) (map[string]unitState, error) {
+	states := make(map[string]unitState, len(units))
+	if len(units) == 0 {
+		return states, nil
+	}
+	out, err := output(ctx, "systemctl", append([]string{"show", unitProperties, "--"}, units...)...)
+	if err != nil {
+		return nil, err
+	}
+	// One block of lines per unit, in the order asked for.
+	for i, block := range strings.Split(strings.TrimSpace(out), "\n\n") {
+		if i < len(units) && strings.Contains("\n"+block+"\n", "\nId="+units[i]+"\n") {
+			states[units[i]] = parseUnitState(block)
+		}
+	}
+	if len(states) != len(units) {
+		return nil, fmt.Errorf("systemd answered for %d of %d units", len(states), len(units))
+	}
+	return states, nil
 }
 
 func (systemctlUnits) Journal(ctx context.Context, unit, run string, n int) []string {
@@ -826,6 +883,22 @@ func (systemctlUnits) Journal(ctx context.Context, unit, run string, n int) []st
 		return nil
 	}
 	return outputTail(out, n)
+}
+
+func (u systemctlUnits) ContainerJournal(ctx context.Context, unit, run, name string, n int) []string {
+	// conmon writes the container's lines with its name, and an empty one
+	// after most of them.
+	out, err := output(ctx, "journalctl", "CONTAINER_NAME="+name, "_SYSTEMD_INVOCATION_ID="+run, "--lines="+strconv.Itoa(3*n), "--output=cat", "--no-pager", "--quiet")
+	if lines := outputTail(withoutEmpty(out), n); err == nil && len(lines) > 0 {
+		return lines
+	}
+	return u.Journal(ctx, unit, run, n)
+}
+
+// withoutEmpty leaves out empty lines.
+func withoutEmpty(s string) string {
+	lines := slices.DeleteFunc(strings.Split(s, "\n"), func(l string) bool { return strings.TrimSpace(l) == "" })
+	return strings.Join(lines, "\n")
 }
 
 // parseUnitState reads systemctl show's KEY=VALUE lines.
@@ -844,6 +917,10 @@ func parseUnitState(out string) unitState {
 			st.Restarts, _ = strconv.Atoi(v)
 		case "InvocationID":
 			st.Run = v
+		case "ExecMainExitTimestampMonotonic":
+			st.Ended = v != "" && v != "0"
+		case "ControlGroup":
+			st.Cgroup = v
 		}
 	}
 	return st
