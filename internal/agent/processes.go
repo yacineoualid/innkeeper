@@ -72,9 +72,9 @@ type processes struct {
 	runtimes runtimeManager
 	isRoot   func() bool
 	selinux  func() bool
-	// probe checks a web app: its health path, or that its port takes
-	// connections.
-	probe func(ctx context.Context, port uint32, path string) error
+	// probe checks a web app: its health path, asked for a host, or that its
+	// port takes connections.
+	probe func(ctx context.Context, port uint32, path, host string) error
 	// guardCheck reports whether the rule on the ports is loaded; nil asks
 	// nft.
 	guardCheck func(ctx context.Context) bool

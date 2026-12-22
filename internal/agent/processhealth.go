@@ -9,12 +9,14 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	"github.com/yacineoualid/innkeeper/internal/hosting/process"
+	"github.com/yacineoualid/innkeeper/internal/hosting/site"
 )
 
 const (
@@ -168,12 +170,41 @@ func (p *processes) see(id, state string) bool {
 // status should show changed.
 func (p *processes) checkWeb(ctx context.Context, id string, spec *agentv1.ProcessSpec) bool {
 	cctx, cancel := context.WithTimeout(ctx, healthTimeout)
-	err := p.probe(cctx, spec.GetPort(), spec.GetHealthPath())
+	err := p.probe(cctx, spec.GetPort(), spec.GetHealthPath(), p.healthHost(spec))
 	cancel()
 	if err == nil {
 		return p.setHealth(id, health{})
 	}
 	return p.failCheck(ctx, id, spec, err)
+}
+
+// healthHost is the host that a web app is asked for: a domain it answers
+// for, as many frameworks refuse other hosts. It is the first domain of its
+// App site, or of a site with a path route to it; without a site, "", its
+// address.
+func (p *processes) healthHost(spec *agentv1.ProcessSpec) string {
+	var sites, routed []*agentv1.SiteSpec
+	for _, o := range p.objects(site.Kind) {
+		s := o.GetSite()
+		switch {
+		case s == nil || o.GetDeleted() || s.GetAccount() != spec.GetAccount():
+		case s.GetAppPort() == spec.GetPort():
+			sites = append(sites, s)
+		case slices.ContainsFunc(s.GetPathRoutes(), func(r *agentv1.SitePathRoute) bool { return r.GetPort() == spec.GetPort() }):
+			routed = append(routed, s)
+		}
+	}
+	byName := func(a, b *agentv1.SiteSpec) int { return strings.Compare(a.GetName(), b.GetName()) }
+	slices.SortFunc(sites, byName)
+	slices.SortFunc(routed, byName)
+	for _, s := range append(sites, routed...) {
+		for _, d := range s.GetDomains() {
+			if d.GetRedirectTo() == "" {
+				return d.GetName()
+			}
+		}
+	}
+	return ""
 }
 
 // setHealth records a check's result; a passing check clears the count of
@@ -243,8 +274,9 @@ var healthClient = &http.Client{
 }
 
 // probeApp checks a web app over loopback: its health path must answer
-// with a status below 400; without one, its port must take connections.
-func probeApp(ctx context.Context, port uint32, path string) error {
+// with a status below 400, asked for host if it is not ""; without a path,
+// its port must take connections.
+func probeApp(ctx context.Context, port uint32, path, host string) error {
 	addr := net.JoinHostPort("127.0.0.1", strconv.FormatUint(uint64(port), 10))
 	if path == "" {
 		var d net.Dialer
@@ -258,6 +290,7 @@ func probeApp(ctx context.Context, port uint32, path string) error {
 	if err != nil {
 		return err
 	}
+	req.Host = host // "" leaves the address
 	req.Header.Set("User-Agent", "innkeeper-agent health check")
 	resp, err := healthClient.Do(req)
 	if err != nil {

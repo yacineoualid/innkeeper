@@ -245,7 +245,7 @@ func newProcessTest(t *testing.T) *processTest {
 		root: root, units: pt.units, users: pt.users, ports: pt.ports, runtimes: pt.runtimes,
 		isRoot:     func() bool { return true },
 		selinux:    func() bool { return false },
-		probe:      func(_ context.Context, port uint32, _ string) error { return pt.probes[port] },
+		probe:      func(_ context.Context, port uint32, _, _ string) error { return pt.probes[port] },
 		guardCheck: func(context.Context) bool { return true },
 		now:        func() time.Time { return pt.now },
 		log:        slog.New(slog.DiscardHandler),
@@ -628,6 +628,42 @@ func TestParseListeners(t *testing.T) {
 	}
 }
 
+// TestHealthHost: a web app's health is asked for a domain that it serves.
+func TestHealthHost(t *testing.T) {
+	pt := newProcessTest(t)
+	api := processObject("api", process.KindWeb, 21000, false)
+	mk := func(name string, s *agentv1.SiteSpec, domains ...string) *agentv1.DesiredObject {
+		s.Name = name
+		if s.Account == "" {
+			s.Account = "shop"
+		}
+		for _, d := range domains {
+			d, to, _ := strings.Cut(d, ">")
+			s.Domains = append(s.Domains, &agentv1.SiteDomain{Name: d, RedirectTo: to})
+		}
+		return &agentv1.DesiredObject{Kind: "site", Id: "s-" + name, Spec: &agentv1.DesiredObject_Site{Site: s}}
+	}
+	routed := mk("blog", &agentv1.SiteSpec{Kind: "php", PathRoutes: []*agentv1.SitePathRoute{{Prefix: "/api", Port: 21000}}}, "blog.example.com")
+	app := mk("shop", &agentv1.SiteSpec{Kind: "app", AppPort: 21000}, "www.shop.example.com>shop.example.com", "shop.example.com", "preview.example.net")
+	others := []*agentv1.DesiredObject{
+		mk("a", &agentv1.SiteSpec{Kind: "app", AppPort: 21001}, "a.example.com"),
+		mk("b", &agentv1.SiteSpec{Kind: "app", AppPort: 21000, Account: "other"}, "b.example.com"),
+		mk("c", &agentv1.SiteSpec{Kind: "static"}, "c.example.com"),
+	}
+	gone := mk("aa", &agentv1.SiteSpec{Kind: "app", AppPort: 21000}, "gone.example.com")
+	gone.Deleted = true
+	for want, sites := range map[string][]*agentv1.DesiredObject{
+		"":                 {gone},
+		"blog.example.com": {gone, routed},
+		"shop.example.com": {routed, gone, app},
+	} {
+		pt.objects = append(append([]*agentv1.DesiredObject{api}, others...), sites...)
+		if got := pt.p.healthHost(api.GetProcess()); got != want {
+			t.Errorf("host %q, want %q", got, want)
+		}
+	}
+}
+
 func TestProbeApp(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
@@ -635,6 +671,10 @@ func TestProbeApp(t *testing.T) {
 			_, _ = io.WriteString(w, "ok")
 		case "/moved":
 			http.Redirect(w, r, "/elsewhere", http.StatusFound)
+		case "/host": // as Django with ALLOWED_HOSTS
+			if r.Host != "shop.example.com" {
+				http.Error(w, "Invalid HTTP_HOST header", http.StatusBadRequest)
+			}
 		default:
 			http.Error(w, "no", http.StatusServiceUnavailable)
 		}
@@ -646,12 +686,18 @@ func TestProbeApp(t *testing.T) {
 	// A proxy in the agent's environment is not used.
 	t.Setenv("HTTP_PROXY", "http://127.0.0.1:1")
 	for path, ok := range map[string]bool{"": true, "/healthz": true, "/moved": true, "/broken": false} {
-		if err := probeApp(bg, port, path); (err == nil) != ok {
+		if err := probeApp(bg, port, path, ""); (err == nil) != ok {
 			t.Errorf("probe %q = %v", path, err)
 		}
 	}
+	if err := probeApp(bg, port, "/host", ""); err == nil {
+		t.Error("the address passed for the site's domain")
+	}
+	if err := probeApp(bg, port, "/host", "shop.example.com"); err != nil {
+		t.Errorf("the site's domain: %v", err)
+	}
 	srv.Close()
-	if err := probeApp(bg, port, ""); err == nil || !strings.Contains(err.Error(), "$PORT") {
+	if err := probeApp(bg, port, "", ""); err == nil || !strings.Contains(err.Error(), "$PORT") {
 		t.Errorf("closed port: %v", err)
 	}
 }
