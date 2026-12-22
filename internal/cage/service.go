@@ -22,11 +22,23 @@ type Service struct {
 	// Command is the line that the account's shell runs, as a login shell,
 	// so that the command sees what the terminal sees.
 	Command string `json:"command"`
-	// Folder is where the command starts: the home or a folder in it.
+	// Folder is where the command runs: the home or a folder in it.
 	Folder string `json:"folder"`
 	// Env is the process's environment, besides HOME, USER, LOGNAME and
 	// SHELL; PATH, when set, replaces the cage's.
 	Env map[string]string `json:"environment,omitempty"`
+}
+
+// line is what the login shell runs: the command, in its folder. The shell
+// starts there, but reads the account's profile first, which may go
+// elsewhere. The command is on a line of its own, so that the shell gives its
+// place to it, as it does to one alone: the signals that stop a service then
+// reach it, and not a shell that would end before it.
+func (s Service) line() string {
+	if s.Folder == "" {
+		return s.Command
+	}
+	return "cd -- '" + strings.ReplaceAll(s.Folder, "'", `'\''`) + "' || exit\n" + s.Command
 }
 
 // maxService is the most ReadService reads: two environments of 100

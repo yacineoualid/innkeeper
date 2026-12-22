@@ -95,7 +95,7 @@ func Launch(cmd []string, o LaunchOptions) (int, error) {
 	opts := Options{Interactive: o.Interactive, Env: env}
 	switch s := o.Service; {
 	case s != nil:
-		cmd = []string{a.Shell, "-l", "-c", s.Command}
+		cmd = []string{a.Shell, "-l", "-c", s.line()}
 		maps.Copy(env, s.Env)
 		opts.Dir = s.Folder
 	case o.ShellCommand != "":

@@ -394,6 +394,9 @@ func TestService(t *testing.T) {
 	if err != nil || got.Command != s.Command || got.Folder != s.Folder || got.Env["A"] != s.Env["A"] || len(got.Env) != 2 {
 		t.Errorf("ReadService = %+v, %v", got, err)
 	}
+	if (Service{Command: "ls"}).line() != "ls" {
+		t.Error("a command without a folder")
+	}
 	for name, in := range map[string]string{
 		"no command":    `{"command":" ","folder":"/home/jdoe"}`,
 		"unknown field": `{"command":"x","folder":"/home/jdoe","user":"root"}`,
@@ -403,5 +406,40 @@ func TestService(t *testing.T) {
 		if _, err := ReadService(strings.NewReader(in)); err == nil {
 			t.Errorf("%s: read", name)
 		}
+	}
+}
+
+// TestServiceFolder runs commands in a login shell whose profile goes
+// elsewhere, as people's profiles do.
+func TestServiceFolder(t *testing.T) {
+	if _, err := os.Stat(Shell); err != nil {
+		t.Skip("no bash")
+	}
+	home := t.TempDir()
+	folder := filepath.Join(home, "it's an app")
+	if err := os.Mkdir(folder, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, ".bash_profile"), []byte("cd /\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	run := func(s Service) (string, error) {
+		cmd := exec.CommandContext(t.Context(), Shell, "-l", "-c", s.line()) //nolint:gosec // this test's own commands
+		cmd.Env, cmd.Dir = []string{"HOME=" + home, "PATH=/usr/bin:/bin"}, home
+		out, err := cmd.Output()
+		return strings.TrimSpace(string(out)), err
+	}
+	for _, command := range []string{"pwd", "true && pwd", "echo x >/dev/null; pwd"} {
+		if got, err := run(Service{Command: command, Folder: folder}); err != nil || got != folder {
+			t.Errorf("%s: in %q, %v", command, got, err)
+		}
+	}
+	// The shell gives its place to the command.
+	if got, err := run(Service{Command: "ps -o comm= -p $$", Folder: folder}); err != nil || got != "ps" {
+		t.Errorf("the command's process is %q, %v", got, err)
+	}
+	// Nothing runs elsewhere when its folder went.
+	if got, err := run(Service{Command: "pwd", Folder: folder + "/gone"}); err == nil || got != "" {
+		t.Errorf("without its folder it ran in %q", got)
 	}
 }

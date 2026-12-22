@@ -23,7 +23,7 @@ A project can have **20** processes. A process's name is 2 to 32 lowercase lette
 ## Settings
 
 - **Command**: one line, such as `node server.js`, which the project's shell runs as a login shell, reading `~/.profile` as the terminal does: a command that works in the terminal works here the same way.
-- **Folder**: where it runs, from the project's home, such as `apps/api`; empty for the home.
+- **Folder**: where it runs, from the project's home, such as `apps/api`; empty for the home. It runs there also if your `~/.profile` goes to another folder.
 - **Runtime**: Node.js (22, 24 or 26, from Node.js's own builds), Python 3.12, PHP (the versions PHP sites have), or none. The runtime puts its programs first in `PATH` (see [Runtimes](#runtimes)). With none, the command runs as it is: a program of your own in the home works too, or a Node.js from `nvm`.
 - **Health-check path** (web apps): such as `/healthz`, asked every 30 seconds; empty to check only that the port takes connections.
 - **Memory cap**: optional, at least 64 MiB, within the project's own limit.
