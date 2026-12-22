@@ -1,0 +1,186 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.hosting.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+
+// WordPressService looks after WordPress in PHP sites, whoever installed it
+// (ADR-0027, decisions 6 to 8). The control plane keeps nothing of it: each
+// call asks the site's server, which must be connected.
+service WordPressService {
+  // ReadWordPress returns the WordPress of a PHP site, with its updates.
+  rpc ReadWordPress(ReadWordPressRequest) returns (ReadWordPressResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
+  // SignInToWordPress returns what signs the caller in to a site's
+  // dashboard as one of its administrators, once and within a minute. It is
+  // audited.
+  rpc SignInToWordPress(SignInToWordPressRequest) returns (SignInToWordPressResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // UpdateWordPress updates WordPress, its plugins, its themes and its
+  // translations. A copy is made first, and put back at once if the site
+  // worked before and does not afterwards.
+  rpc UpdateWordPress(UpdateWordPressRequest) returns (UpdateWordPressResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // UndoWordPressUpdate puts the copy from before the last change back. What
+  // was written to the site since then is lost.
+  rpc UndoWordPressUpdate(UndoWordPressUpdateRequest) returns (UndoWordPressUpdateResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // MoveWordPress has WordPress live at the site's address as it is now, its
+  // primary domain or else its preview, and changes the links in its
+  // content. A copy is made as for an update.
+  rpc MoveWordPress(MoveWordPressRequest) returns (MoveWordPressResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // ReadWordPressJob returns the last of these changes, and whether there is
+  // a copy to put back.
+  rpc ReadWordPressJob(ReadWordPressJobRequest) returns (ReadWordPressJobResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
+}
+
+message ReadWordPressRequest {
+  string site_id = 1;
+  // Ask WordPress.org for updates again.
+  bool refresh = 2;
+}
+
+message ReadWordPressResponse {
+  // Not set if the site has no WordPress.
+  WordPress wordpress = 1;
+  // The server gets ready to read it; ask again in a few seconds.
+  bool preparing = 2;
+}
+
+// WordPress is a site's WordPress as it describes itself. Its texts come from
+// the site's own code: show them as text, and trust none.
+message WordPress {
+  // Such as "7.2".
+  string version = 1;
+  // The newest version, if it is another one.
+  string new_version = 2;
+  // Where it says that it is, such as https://example.com.
+  string home = 3;
+  repeated WordPressExtension plugins = 4;
+  repeated WordPressExtension themes = 5;
+  // Newer translations wait.
+  bool translations = 6;
+  repeated WordPressAdministrator administrators = 7;
+  // Why the site's own code does not run; what else is set was read
+  // without it.
+  string error = 8;
+  // Where MoveWordPress would have it live; empty if it lives at a domain of
+  // the site already, or at its preview while it has none.
+  string move_to = 9;
+}
+
+// WordPressExtension is a plugin or a theme.
+message WordPressExtension {
+  // As updates name it, such as "classic-editor".
+  string name = 1;
+  string title = 2;
+  string version = 3;
+  // The newest version, if it can be updated.
+  string new_version = 4;
+  bool active = 5;
+}
+
+message WordPressAdministrator {
+  string login = 1;
+  string display_name = 2;
+}
+
+message SignInToWordPressRequest {
+  string site_id = 1;
+  // An administrator's login, as ReadWordPress has it.
+  string login = 2;
+}
+
+// SignInToWordPressResponse holds the page to open in a new tab, with the
+// ticket after its #, which browsers do not send. A site that is closed to
+// visitors also needs its key: the page to open is then open_url, as
+// OpenLockedSiteResponse says, with this one as the path to go to.
+message SignInToWordPressResponse {
+  // https://<the site>/.innkeeper/login
+  string url = 1;
+  string ticket = 2;
+  google.protobuf.Timestamp expires_at = 3;
+  string open_url = 4;
+  string open_key = 5;
+}
+
+message UpdateWordPressRequest {
+  string site_id = 1;
+  bool core = 2;
+  // By their names (WordPressExtension.name).
+  repeated string plugins = 3;
+  repeated string themes = 4;
+  bool translations = 5;
+}
+
+message UpdateWordPressResponse {}
+
+message UndoWordPressUpdateRequest {
+  string site_id = 1;
+}
+
+message UndoWordPressUpdateResponse {}
+
+message MoveWordPressRequest {
+  string site_id = 1;
+  // The address that was shown (WordPress.move_to), so that nobody gets
+  // another one.
+  string to = 2;
+}
+
+message MoveWordPressResponse {}
+
+message ReadWordPressJobRequest {
+  string site_id = 1;
+}
+
+message ReadWordPressJobResponse {
+  // Not set if there was none.
+  WordPressJob job = 1;
+  // When the copy that UndoWordPressUpdate puts back was made; not set if
+  // there is none.
+  google.protobuf.Timestamp copy_made_at = 2;
+}
+
+// WordPressJob is a change to a site's WordPress and how it does.
+message WordPressJob {
+  WordPressJobKind kind = 1;
+  WordPressJobState state = 2;
+  google.protobuf.Timestamp started_at = 3;
+  // Not set while it runs.
+  google.protobuf.Timestamp ended_at = 4;
+  // What it says of itself, oldest first.
+  repeated string lines = 5;
+  // Why it failed, or what was wrong with the site.
+  string message = 6;
+}
+
+enum WordPressJobKind {
+  WORD_PRESS_JOB_KIND_UNSPECIFIED = 0;
+  WORD_PRESS_JOB_KIND_UPDATE = 1;
+  WORD_PRESS_JOB_KIND_UNDO = 2;
+  WORD_PRESS_JOB_KIND_MOVE = 3;
+}
+
+enum WordPressJobState {
+  WORD_PRESS_JOB_STATE_UNSPECIFIED = 0;
+  WORD_PRESS_JOB_STATE_RUNNING = 1;
+  WORD_PRESS_JOB_STATE_SUCCEEDED = 2;
+  // It failed; the site works, with what was done until then.
+  WORD_PRESS_JOB_STATE_FAILED = 3;
+  // The site no longer worked, so the copy was put back.
+  WORD_PRESS_JOB_STATE_PUT_BACK = 4;
+}

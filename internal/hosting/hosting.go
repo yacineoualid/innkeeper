@@ -123,6 +123,7 @@ func (s *Service) Register(server *connect.Server) {
 	hostingv1connect.RegisterProcessServiceHandler(server, processHandler{s})
 	hostingv1connect.RegisterContainerAppServiceHandler(server, containerHandler{s})
 	hostingv1connect.RegisterCatalogServiceHandler(server, catalogHandler{s})
+	hostingv1connect.RegisterWordPressServiceHandler(server, wordPressHandler{s})
 }
 
 // Subscribers returns the job that places changed accounts on their
