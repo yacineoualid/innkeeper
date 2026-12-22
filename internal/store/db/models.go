@@ -32,6 +32,41 @@ type CertificateAuthority struct {
 	CreatedAt   time.Time
 }
 
+type ContainerApp struct {
+	ID            uuid.UUID
+	AccountID     uuid.UUID
+	NodeID        uuid.UUID
+	Name          string
+	File          string
+	Services      []byte
+	Findings      []byte
+	Network       int32
+	Generation    int64
+	CreatedBy     *uuid.UUID
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+	RemovedAt     *time.Time
+	DeleteVolumes bool
+	DeletedAt     *time.Time
+}
+
+type ContainerAppPort struct {
+	AppID         uuid.UUID
+	NodeID        uuid.UUID
+	Service       string
+	ContainerPort int32
+	Port          int32
+}
+
+type ContainerAppVariable struct {
+	AppID     uuid.UUID
+	Name      string
+	Value     *string
+	Sealed    []byte
+	UpdatedBy *uuid.UUID
+	UpdatedAt time.Time
+}
+
 type Database struct {
 	ID         uuid.UUID
 	AccountID  uuid.UUID
@@ -79,19 +114,20 @@ type EnvironmentVariable struct {
 }
 
 type HostingAccount struct {
-	ID          uuid.UUID
-	Name        string
-	Uid         int32
-	NodeID      uuid.UUID
-	Generation  int64
-	CpuPercent  int32
-	MemoryBytes int64
-	Processes   int32
-	CreatedBy   *uuid.UUID
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
-	RemovedAt   *time.Time
-	DeletedAt   *time.Time
+	ID           uuid.UUID
+	Name         string
+	Uid          int32
+	NodeID       uuid.UUID
+	Generation   int64
+	CpuPercent   int32
+	MemoryBytes  int64
+	Processes    int32
+	CreatedBy    *uuid.UUID
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	RemovedAt    *time.Time
+	DeletedAt    *time.Time
+	ContainerIds pgtype.Int4
 }
 
 type Installation struct {
@@ -218,6 +254,15 @@ type RecoveryToken struct {
 	CreatedAt time.Time
 	ExpiresAt time.Time
 	UsedAt    *time.Time
+}
+
+type RegistryLogin struct {
+	AccountID      uuid.UUID
+	Server         string
+	Username       string
+	SealedPassword []byte
+	UpdatedBy      *uuid.UUID
+	UpdatedAt      time.Time
 }
 
 type Session struct {

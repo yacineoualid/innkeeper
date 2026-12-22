@@ -29,7 +29,7 @@ func (q *Queries) BumpHostingAccount(ctx context.Context, arg BumpHostingAccount
 }
 
 const getHostingAccount = `-- name: GetHostingAccount :one
-SELECT id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at FROM hosting_accounts WHERE id = $1
+SELECT id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids FROM hosting_accounts WHERE id = $1
 `
 
 func (q *Queries) GetHostingAccount(ctx context.Context, id uuid.UUID) (HostingAccount, error) {
@@ -49,6 +49,7 @@ func (q *Queries) GetHostingAccount(ctx context.Context, id uuid.UUID) (HostingA
 		&i.UpdatedAt,
 		&i.RemovedAt,
 		&i.DeletedAt,
+		&i.ContainerIds,
 	)
 	return i, err
 }
@@ -57,7 +58,7 @@ const insertHostingAccount = `-- name: InsertHostingAccount :one
 
 INSERT INTO hosting_accounts (name, node_id, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
-RETURNING id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at
+RETURNING id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids
 `
 
 type InsertHostingAccountParams struct {
@@ -97,6 +98,7 @@ func (q *Queries) InsertHostingAccount(ctx context.Context, arg InsertHostingAcc
 		&i.UpdatedAt,
 		&i.RemovedAt,
 		&i.DeletedAt,
+		&i.ContainerIds,
 	)
 	return i, err
 }
@@ -202,7 +204,7 @@ const removeHostingAccount = `-- name: RemoveHostingAccount :one
 UPDATE hosting_accounts
 SET removed_at = $1::timestamptz, generation = generation + 1, updated_at = $1
 WHERE id = $2 AND removed_at IS NULL
-RETURNING id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at
+RETURNING id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids
 `
 
 type RemoveHostingAccountParams struct {
@@ -227,6 +229,7 @@ func (q *Queries) RemoveHostingAccount(ctx context.Context, arg RemoveHostingAcc
 		&i.UpdatedAt,
 		&i.RemovedAt,
 		&i.DeletedAt,
+		&i.ContainerIds,
 	)
 	return i, err
 }
@@ -236,7 +239,7 @@ UPDATE hosting_accounts
 SET cpu_percent = $1, memory_bytes = $2, processes = $3,
     generation = generation + 1, updated_at = $4
 WHERE id = $5 AND removed_at IS NULL
-RETURNING id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at
+RETURNING id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids
 `
 
 type UpdateHostingAccountLimitsParams struct {
@@ -270,6 +273,7 @@ func (q *Queries) UpdateHostingAccountLimits(ctx context.Context, arg UpdateHost
 		&i.UpdatedAt,
 		&i.RemovedAt,
 		&i.DeletedAt,
+		&i.ContainerIds,
 	)
 	return i, err
 }

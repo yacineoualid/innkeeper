@@ -624,11 +624,14 @@ func (q *Queries) UpdateProcess(ctx context.Context, arg UpdateProcessParams) (P
 }
 
 const usedPorts = `-- name: UsedPorts :many
-SELECT port::integer FROM processes WHERE node_id = $1 AND deleted_at IS NULL AND port IS NOT NULL
+SELECT p.port::integer AS port FROM processes p WHERE p.node_id = $1 AND p.deleted_at IS NULL AND p.port IS NOT NULL
+UNION
+SELECT c.port FROM container_app_ports c WHERE c.node_id = $1
+ORDER BY port
 `
 
-// The ports taken on a server: a removed process's port is taken until its
-// server confirms the removal.
+// The ports taken on a server, by web apps and by container apps, in order:
+// a removed one's ports are taken until its server confirms the removal.
 func (q *Queries) UsedPorts(ctx context.Context, nodeID uuid.UUID) ([]int32, error) {
 	rows, err := q.db.Query(ctx, usedPorts, nodeID)
 	if err != nil {
