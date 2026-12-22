@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"testing"
 
@@ -115,5 +116,19 @@ func TestServeStatic(t *testing.T) {
 	var he caddyhttp.HandlerError
 	if err := serveStatic(w, httptest.NewRequest(http.MethodGet, "/", nil), home, "sites/none/public"); !errors.As(err, &he) || he.StatusCode != http.StatusNotFound {
 		t.Errorf("missing root: %v", err)
+	}
+}
+
+// TestServiceAllowsOpenat2: the edge opens static files with openat2, which
+// systemd refuses to a service with RestrictSUIDSGID=.
+func TestServiceAllowsOpenat2(t *testing.T) {
+	b, err := os.ReadFile("../../packaging/systemd/innkeeper-edge.service")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range strings.Split(string(b), "\n") {
+		if v, ok := strings.CutPrefix(l, "RestrictSUIDSGID="); ok && v != "no" {
+			t.Errorf("the edge's service has %s: no static site is served", l)
+		}
 	}
 }

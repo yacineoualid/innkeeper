@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/caddyserver/caddy/v2/modules/caddyhttp"
+	"golang.org/x/sys/unix"
 
 	"github.com/yacineoualid/innkeeper/internal/webfs"
 )
@@ -36,6 +37,10 @@ func serveStatic(w http.ResponseWriter, r *http.Request, home, root string) erro
 		return caddyhttp.Error(http.StatusNotFound, errors.New("PHP source"))
 	}
 	d, err := webfs.OpenDocroot(home, root)
+	if errors.Is(err, unix.ENOSYS) {
+		// The server's fault, not the visitor's: say so, in the log too.
+		return caddyhttp.Error(http.StatusInternalServerError, err)
+	}
 	if err != nil {
 		return caddyhttp.Error(http.StatusNotFound, err)
 	}

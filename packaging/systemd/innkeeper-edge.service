@@ -43,7 +43,9 @@ ProtectClock=yes
 ProtectHostname=yes
 RestrictNamespaces=yes
 RestrictRealtime=yes
-RestrictSUIDSGID=yes
+# Not RestrictSUIDSGID=: with it systemd refuses openat2 (ENOSYS), as its
+# filter cannot look into that call's arguments, and the edge opens every
+# file of a static site with it (ADR-0017).
 # AF_NETLINK for the kernel's socket diagnostics: the edge asks which user
 # accepted each connection it opens to an app (ADR-0025, decision 3).
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
