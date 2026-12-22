@@ -13,12 +13,15 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"log/slog"
 	"net/url"
 	"os"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/yacineoualid/innkeeper/internal/store"
 )
@@ -68,7 +71,7 @@ func NewDatabase(t testing.TB) string {
 		t.Fatalf("create test database: %v", err)
 	}
 	t.Cleanup(func() {
-		if _, err := admin.Exec(context.Background(), "DROP DATABASE "+name+" WITH (FORCE)"); err != nil {
+		if err := drop(admin, name); err != nil {
 			t.Errorf("drop test database: %v", err)
 		}
 	})
@@ -79,4 +82,18 @@ func NewDatabase(t testing.TB) string {
 	}
 	u.Path = "/" + name
 	return u.String()
+}
+
+// drop drops a test database, whoever is connected to it. PostgreSQL's own
+// autovacuum may be, once a minute, and only a superuser may end that: it is
+// done in a moment.
+func drop(admin *pgx.Conn, name string) error {
+	const insufficientPrivilege = "42501"
+	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(100 * time.Millisecond) {
+		_, err := admin.Exec(context.Background(), "DROP DATABASE "+name+" WITH (FORCE)")
+		var pg *pgconn.PgError
+		if !errors.As(err, &pg) || pg.Code != insufficientPrivilege || time.Now().After(deadline) {
+			return err
+		}
+	}
 }
