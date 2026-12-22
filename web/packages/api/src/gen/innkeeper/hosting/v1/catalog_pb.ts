@@ -17,7 +17,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/hosting/v1/catalog.proto.
  */
 export const file_innkeeper_hosting_v1_catalog: GenFile = /*@__PURE__*/
-  fileDesc("CiJpbm5rZWVwZXIvaG9zdGluZy92MS9jYXRhbG9nLnByb3RvEhRpbm5rZWVwZXIuaG9zdGluZy52MSLIAQoKQ2F0YWxvZ0FwcBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEg8KB3N1bW1hcnkYAyABKAkSDwoHd2Vic2l0ZRgEIAEoCRIPCgdsaWNlbmNlGAUgASgJEhAKCHJldmlzaW9uGAYgASgNEhQKDG1lbW9yeV9ieXRlcxgHIAEoBBISCgpkaXNrX2J5dGVzGAggASgEEjEKBXNldHVwGAkgASgLMiIuaW5ua2VlcGVyLmhvc3RpbmcudjEuQ2F0YWxvZ1NldHVwIioKDENhdGFsb2dTZXR1cBIMCgRwYXRoGAEgASgJEgwKBHRleHQYAiABKAkiLAoWTGlzdENhdGFsb2dBcHBzUmVxdWVzdBISCgpwcm9qZWN0X2lkGAEgASgJImIKF0xpc3RDYXRhbG9nQXBwc1Jlc3BvbnNlEi4KBGFwcHMYASADKAsyIC5pbm5rZWVwZXIuaG9zdGluZy52MS5DYXRhbG9nQXBwEhcKD2ZyZWVfZGlza19ieXRlcxgCIAEoBCJ1ChhJbnN0YWxsQ2F0YWxvZ0FwcFJlcXVlc3QSEgoKcHJvamVjdF9pZBgBIAEoCRIWCg5jYXRhbG9nX2FwcF9pZBgCIAEoCRIMCgRuYW1lGAMgASgJEg4KBmRvbWFpbhgEIAEoCRIPCgdhZGRfd3d3GAUgASgIInYKGUluc3RhbGxDYXRhbG9nQXBwUmVzcG9uc2USLwoDYXBwGAEgASgLMiIuaW5ua2VlcGVyLmhvc3RpbmcudjEuQ29udGFpbmVyQXBwEigKBHNpdGUYAiABKAsyGi5pbm5rZWVwZXIuaG9zdGluZy52MS5TaXRlIjgKGFVwZ3JhZGVDYXRhbG9nQXBwUmVxdWVzdBIKCgJpZBgBIAEoCRIQCghyZXZpc2lvbhgCIAEoDSJMChlVcGdyYWRlQ2F0YWxvZ0FwcFJlc3BvbnNlEi8KA2FwcBgBIAEoCzIiLmlubmtlZXBlci5ob3N0aW5nLnYxLkNvbnRhaW5lckFwcDKsAwoOQ2F0YWxvZ1NlcnZpY2USgwEKD0xpc3RDYXRhbG9nQXBwcxIsLmlubmtlZXBlci5ob3N0aW5nLnYxLkxpc3RDYXRhbG9nQXBwc1JlcXVlc3QaLS5pbm5rZWVwZXIuaG9zdGluZy52MS5MaXN0Q2F0YWxvZ0FwcHNSZXNwb25zZSITkAIB0vMYDGhvc3RpbmcucmVhZBKIAQoRSW5zdGFsbENhdGFsb2dBcHASLi5pbm5rZWVwZXIuaG9zdGluZy52MS5JbnN0YWxsQ2F0YWxvZ0FwcFJlcXVlc3QaLy5pbm5rZWVwZXIuaG9zdGluZy52MS5JbnN0YWxsQ2F0YWxvZ0FwcFJlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2USiAEKEVVwZ3JhZGVDYXRhbG9nQXBwEi4uaW5ua2VlcGVyLmhvc3RpbmcudjEuVXBncmFkZUNhdGFsb2dBcHBSZXF1ZXN0Gi8uaW5ua2VlcGVyLmhvc3RpbmcudjEuVXBncmFkZUNhdGFsb2dBcHBSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlQuMBChhjb20uaW5ua2VlcGVyLmhvc3RpbmcudjFCDENhdGFsb2dQcm90b1ABWkdnaXRodWIuY29tL3lhY2luZW91YWxpZC9pbm5rZWVwZXIvZ2VuL2dvL2lubmtlZXBlci9ob3N0aW5nL3YxO2hvc3Rpbmd2MaICA0lIWKoCFElubmtlZXBlci5Ib3N0aW5nLlYxygIUSW5ua2VlcGVyXEhvc3RpbmdcVjHiAiBJbm5rZWVwZXJcSG9zdGluZ1xWMVxHUEJNZXRhZGF0YeoCFklubmtlZXBlcjo6SG9zdGluZzo6VjFiBnByb3RvMw", [file_innkeeper_hosting_v1_containers, file_innkeeper_hosting_v1_sites, file_innkeeper_options_v1_options]);
+  fileDesc("CiJpbm5rZWVwZXIvaG9zdGluZy92MS9jYXRhbG9nLnByb3RvEhRpbm5rZWVwZXIuaG9zdGluZy52MSKDAgoKQ2F0YWxvZ0FwcBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEg8KB3N1bW1hcnkYAyABKAkSDwoHd2Vic2l0ZRgEIAEoCRIPCgdsaWNlbmNlGAUgASgJEhAKCHJldmlzaW9uGAYgASgNEhQKDG1lbW9yeV9ieXRlcxgHIAEoBBISCgpkaXNrX2J5dGVzGAggASgEEjEKBXNldHVwGAkgASgLMiIuaW5ua2VlcGVyLmhvc3RpbmcudjEuQ2F0YWxvZ1NldHVwEjkKCXdvcmRwcmVzcxgKIAEoCzImLmlubmtlZXBlci5ob3N0aW5nLnYxLldvcmRQcmVzc0Nob2ljZXMiTAoQV29yZFByZXNzQ2hvaWNlcxI4CglsYW5ndWFnZXMYASADKAsyJS5pbm5rZWVwZXIuaG9zdGluZy52MS5DYXRhbG9nTGFuZ3VhZ2UiLQoPQ2F0YWxvZ0xhbmd1YWdlEgwKBGNvZGUYASABKAkSDAoEbmFtZRgCIAEoCSIqCgxDYXRhbG9nU2V0dXASDAoEcGF0aBgBIAEoCRIMCgR0ZXh0GAIgASgJIiwKFkxpc3RDYXRhbG9nQXBwc1JlcXVlc3QSEgoKcHJvamVjdF9pZBgBIAEoCSJiChdMaXN0Q2F0YWxvZ0FwcHNSZXNwb25zZRIuCgRhcHBzGAEgAygLMiAuaW5ua2VlcGVyLmhvc3RpbmcudjEuQ2F0YWxvZ0FwcBIXCg9mcmVlX2Rpc2tfYnl0ZXMYAiABKAQisQEKGEluc3RhbGxDYXRhbG9nQXBwUmVxdWVzdBISCgpwcm9qZWN0X2lkGAEgASgJEhYKDmNhdGFsb2dfYXBwX2lkGAIgASgJEgwKBG5hbWUYAyABKAkSDgoGZG9tYWluGAQgASgJEg8KB2FkZF93d3cYBSABKAgSOgoJd29yZHByZXNzGAYgASgLMicuaW5ua2VlcGVyLmhvc3RpbmcudjEuV29yZFByZXNzU2V0dGluZ3MiXQoRV29yZFByZXNzU2V0dGluZ3MSDQoFdGl0bGUYASABKAkSEAoIbGFuZ3VhZ2UYAiABKAkSEgoKYWRtaW5fdXNlchgDIAEoCRITCgthZG1pbl9lbWFpbBgEIAEoCSJ2ChlJbnN0YWxsQ2F0YWxvZ0FwcFJlc3BvbnNlEi8KA2FwcBgBIAEoCzIiLmlubmtlZXBlci5ob3N0aW5nLnYxLkNvbnRhaW5lckFwcBIoCgRzaXRlGAIgASgLMhouaW5ua2VlcGVyLmhvc3RpbmcudjEuU2l0ZSIrChhSZXRyeUluc3RhbGxhdGlvblJlcXVlc3QSDwoHc2l0ZV9pZBgBIAEoCSJFChlSZXRyeUluc3RhbGxhdGlvblJlc3BvbnNlEigKBHNpdGUYASABKAsyGi5pbm5rZWVwZXIuaG9zdGluZy52MS5TaXRlIjgKGFVwZ3JhZGVDYXRhbG9nQXBwUmVxdWVzdBIKCgJpZBgBIAEoCRIQCghyZXZpc2lvbhgCIAEoDSJMChlVcGdyYWRlQ2F0YWxvZ0FwcFJlc3BvbnNlEi8KA2FwcBgBIAEoCzIiLmlubmtlZXBlci5ob3N0aW5nLnYxLkNvbnRhaW5lckFwcDK3BAoOQ2F0YWxvZ1NlcnZpY2USgwEKD0xpc3RDYXRhbG9nQXBwcxIsLmlubmtlZXBlci5ob3N0aW5nLnYxLkxpc3RDYXRhbG9nQXBwc1JlcXVlc3QaLS5pbm5rZWVwZXIuaG9zdGluZy52MS5MaXN0Q2F0YWxvZ0FwcHNSZXNwb25zZSITkAIB0vMYDGhvc3RpbmcucmVhZBKIAQoRSW5zdGFsbENhdGFsb2dBcHASLi5pbm5rZWVwZXIuaG9zdGluZy52MS5JbnN0YWxsQ2F0YWxvZ0FwcFJlcXVlc3QaLy5pbm5rZWVwZXIuaG9zdGluZy52MS5JbnN0YWxsQ2F0YWxvZ0FwcFJlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2USiAEKEVJldHJ5SW5zdGFsbGF0aW9uEi4uaW5ua2VlcGVyLmhvc3RpbmcudjEuUmV0cnlJbnN0YWxsYXRpb25SZXF1ZXN0Gi8uaW5ua2VlcGVyLmhvc3RpbmcudjEuUmV0cnlJbnN0YWxsYXRpb25SZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEogBChFVcGdyYWRlQ2F0YWxvZ0FwcBIuLmlubmtlZXBlci5ob3N0aW5nLnYxLlVwZ3JhZGVDYXRhbG9nQXBwUmVxdWVzdBovLmlubmtlZXBlci5ob3N0aW5nLnYxLlVwZ3JhZGVDYXRhbG9nQXBwUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZULjAQoYY29tLmlubmtlZXBlci5ob3N0aW5nLnYxQgxDYXRhbG9nUHJvdG9QAVpHZ2l0aHViLmNvbS95YWNpbmVvdWFsaWQvaW5ua2VlcGVyL2dlbi9nby9pbm5rZWVwZXIvaG9zdGluZy92MTtob3N0aW5ndjGiAgNJSFiqAhRJbm5rZWVwZXIuSG9zdGluZy5WMcoCFElubmtlZXBlclxIb3N0aW5nXFYx4gIgSW5ua2VlcGVyXEhvc3RpbmdcVjFcR1BCTWV0YWRhdGHqAhZJbm5rZWVwZXI6Okhvc3Rpbmc6OlYxYgZwcm90bzM", [file_innkeeper_hosting_v1_containers, file_innkeeper_hosting_v1_sites, file_innkeeper_options_v1_options]);
 
 /**
  * CatalogApp is an app of the catalogue.
@@ -80,6 +80,13 @@ export type CatalogApp = Message<"innkeeper.hosting.v1.CatalogApp"> & {
    * @generated from field: innkeeper.hosting.v1.CatalogSetup setup = 9;
    */
   setup?: CatalogSetup | undefined;
+
+  /**
+   * Set for WordPress: what to ask before it is installed.
+   *
+   * @generated from field: innkeeper.hosting.v1.WordPressChoices wordpress = 10;
+   */
+  wordpress?: WordPressChoices | undefined;
 };
 
 /**
@@ -88,6 +95,53 @@ export type CatalogApp = Message<"innkeeper.hosting.v1.CatalogApp"> & {
  */
 export const CatalogAppSchema: GenMessage<CatalogApp> = /*@__PURE__*/
   messageDesc(file_innkeeper_hosting_v1_catalog, 0);
+
+/**
+ * WordPressChoices is what WordPress can be installed with.
+ *
+ * @generated from message innkeeper.hosting.v1.WordPressChoices
+ */
+export type WordPressChoices = Message<"innkeeper.hosting.v1.WordPressChoices"> & {
+  /**
+   * @generated from field: repeated innkeeper.hosting.v1.CatalogLanguage languages = 1;
+   */
+  languages: CatalogLanguage[];
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.WordPressChoices.
+ * Use `create(WordPressChoicesSchema)` to create a new message.
+ */
+export const WordPressChoicesSchema: GenMessage<WordPressChoices> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_catalog, 1);
+
+/**
+ * CatalogLanguage is a language of an app.
+ *
+ * @generated from message innkeeper.hosting.v1.CatalogLanguage
+ */
+export type CatalogLanguage = Message<"innkeeper.hosting.v1.CatalogLanguage"> & {
+  /**
+   * As the app names it, such as "fr_FR".
+   *
+   * @generated from field: string code = 1;
+   */
+  code: string;
+
+  /**
+   * In the language itself, such as "Français".
+   *
+   * @generated from field: string name = 2;
+   */
+  name: string;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.CatalogLanguage.
+ * Use `create(CatalogLanguageSchema)` to create a new message.
+ */
+export const CatalogLanguageSchema: GenMessage<CatalogLanguage> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_catalog, 2);
 
 /**
  * CatalogSetup is what is left to do in an app once it runs.
@@ -115,7 +169,7 @@ export type CatalogSetup = Message<"innkeeper.hosting.v1.CatalogSetup"> & {
  * Use `create(CatalogSetupSchema)` to create a new message.
  */
 export const CatalogSetupSchema: GenMessage<CatalogSetup> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_catalog, 1);
+  messageDesc(file_innkeeper_hosting_v1_catalog, 3);
 
 /**
  * @generated from message innkeeper.hosting.v1.ListCatalogAppsRequest
@@ -132,7 +186,7 @@ export type ListCatalogAppsRequest = Message<"innkeeper.hosting.v1.ListCatalogAp
  * Use `create(ListCatalogAppsRequestSchema)` to create a new message.
  */
 export const ListCatalogAppsRequestSchema: GenMessage<ListCatalogAppsRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_catalog, 2);
+  messageDesc(file_innkeeper_hosting_v1_catalog, 4);
 
 /**
  * @generated from message innkeeper.hosting.v1.ListCatalogAppsResponse
@@ -157,7 +211,7 @@ export type ListCatalogAppsResponse = Message<"innkeeper.hosting.v1.ListCatalogA
  * Use `create(ListCatalogAppsResponseSchema)` to create a new message.
  */
 export const ListCatalogAppsResponseSchema: GenMessage<ListCatalogAppsResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_catalog, 3);
+  messageDesc(file_innkeeper_hosting_v1_catalog, 5);
 
 /**
  * @generated from message innkeeper.hosting.v1.InstallCatalogAppRequest
@@ -197,6 +251,13 @@ export type InstallCatalogAppRequest = Message<"innkeeper.hosting.v1.InstallCata
    * @generated from field: bool add_www = 5;
    */
   addWww: boolean;
+
+  /**
+   * For WordPress, and only for it.
+   *
+   * @generated from field: innkeeper.hosting.v1.WordPressSettings wordpress = 6;
+   */
+  wordpress?: WordPressSettings | undefined;
 };
 
 /**
@@ -204,13 +265,56 @@ export type InstallCatalogAppRequest = Message<"innkeeper.hosting.v1.InstallCata
  * Use `create(InstallCatalogAppRequestSchema)` to create a new message.
  */
 export const InstallCatalogAppRequestSchema: GenMessage<InstallCatalogAppRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_catalog, 4);
+  messageDesc(file_innkeeper_hosting_v1_catalog, 6);
+
+/**
+ * WordPressSettings is what a new WordPress is set up with.
+ *
+ * @generated from message innkeeper.hosting.v1.WordPressSettings
+ */
+export type WordPressSettings = Message<"innkeeper.hosting.v1.WordPressSettings"> & {
+  /**
+   * The site's title.
+   *
+   * @generated from field: string title = 1;
+   */
+  title: string;
+
+  /**
+   * One of WordPressChoices.languages; empty for English.
+   *
+   * @generated from field: string language = 2;
+   */
+  language: string;
+
+  /**
+   * The user name of its first administrator: 3 to 60 lowercase letters,
+   * digits, dots, hyphens and underscores.
+   *
+   * @generated from field: string admin_user = 3;
+   */
+  adminUser: string;
+
+  /**
+   * @generated from field: string admin_email = 4;
+   */
+  adminEmail: string;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.WordPressSettings.
+ * Use `create(WordPressSettingsSchema)` to create a new message.
+ */
+export const WordPressSettingsSchema: GenMessage<WordPressSettings> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_catalog, 7);
 
 /**
  * @generated from message innkeeper.hosting.v1.InstallCatalogAppResponse
  */
 export type InstallCatalogAppResponse = Message<"innkeeper.hosting.v1.InstallCatalogAppResponse"> & {
   /**
+   * Not set for an app that is installed into the site.
+   *
    * @generated from field: innkeeper.hosting.v1.ContainerApp app = 1;
    */
   app?: ContainerApp | undefined;
@@ -226,7 +330,41 @@ export type InstallCatalogAppResponse = Message<"innkeeper.hosting.v1.InstallCat
  * Use `create(InstallCatalogAppResponseSchema)` to create a new message.
  */
 export const InstallCatalogAppResponseSchema: GenMessage<InstallCatalogAppResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_catalog, 5);
+  messageDesc(file_innkeeper_hosting_v1_catalog, 8);
+
+/**
+ * @generated from message innkeeper.hosting.v1.RetryInstallationRequest
+ */
+export type RetryInstallationRequest = Message<"innkeeper.hosting.v1.RetryInstallationRequest"> & {
+  /**
+   * @generated from field: string site_id = 1;
+   */
+  siteId: string;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.RetryInstallationRequest.
+ * Use `create(RetryInstallationRequestSchema)` to create a new message.
+ */
+export const RetryInstallationRequestSchema: GenMessage<RetryInstallationRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_catalog, 9);
+
+/**
+ * @generated from message innkeeper.hosting.v1.RetryInstallationResponse
+ */
+export type RetryInstallationResponse = Message<"innkeeper.hosting.v1.RetryInstallationResponse"> & {
+  /**
+   * @generated from field: innkeeper.hosting.v1.Site site = 1;
+   */
+  site?: Site | undefined;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.RetryInstallationResponse.
+ * Use `create(RetryInstallationResponseSchema)` to create a new message.
+ */
+export const RetryInstallationResponseSchema: GenMessage<RetryInstallationResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_catalog, 10);
 
 /**
  * @generated from message innkeeper.hosting.v1.UpgradeCatalogAppRequest
@@ -252,7 +390,7 @@ export type UpgradeCatalogAppRequest = Message<"innkeeper.hosting.v1.UpgradeCata
  * Use `create(UpgradeCatalogAppRequestSchema)` to create a new message.
  */
 export const UpgradeCatalogAppRequestSchema: GenMessage<UpgradeCatalogAppRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_catalog, 6);
+  messageDesc(file_innkeeper_hosting_v1_catalog, 11);
 
 /**
  * @generated from message innkeeper.hosting.v1.UpgradeCatalogAppResponse
@@ -269,7 +407,7 @@ export type UpgradeCatalogAppResponse = Message<"innkeeper.hosting.v1.UpgradeCat
  * Use `create(UpgradeCatalogAppResponseSchema)` to create a new message.
  */
 export const UpgradeCatalogAppResponseSchema: GenMessage<UpgradeCatalogAppResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_catalog, 7);
+  messageDesc(file_innkeeper_hosting_v1_catalog, 12);
 
 /**
  * CatalogService installs apps from the catalogue that comes with Innkeeper
@@ -292,7 +430,9 @@ export const CatalogService: GenService<{
   },
   /**
    * InstallCatalogApp makes an app with passwords of its own, and a site
-   * that leads to it. Either both are made, or nothing.
+   * that leads to it. Either both are made, or nothing. An app that is
+   * installed into a site, such as WordPress, gets a site and a database, and
+   * its server then installs it: Site.installation says how far it is.
    *
    * @generated from rpc innkeeper.hosting.v1.CatalogService.InstallCatalogApp
    */
@@ -300,6 +440,17 @@ export const CatalogService: GenService<{
     methodKind: "unary";
     input: typeof InstallCatalogAppRequestSchema;
     output: typeof InstallCatalogAppResponseSchema;
+  },
+  /**
+   * RetryInstallation has the server try an installation that failed again.
+   * Removing the site removes the installation, with its database.
+   *
+   * @generated from rpc innkeeper.hosting.v1.CatalogService.RetryInstallation
+   */
+  retryInstallation: {
+    methodKind: "unary";
+    input: typeof RetryInstallationRequestSchema;
+    output: typeof RetryInstallationResponseSchema;
   },
   /**
    * UpgradeCatalogApp gives an app the catalogue's newer Compose file. An

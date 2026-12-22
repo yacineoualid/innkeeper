@@ -179,6 +179,9 @@ func TestCatalogAppStartsClosed(t *testing.T) {
 	h.addNode("main", time.Second, "web")
 	alice := h.mustCreate("alice", "")
 	for _, a := range h.svc.cfg.Catalog {
+		if a.Installer != "" {
+			continue // opened once it is installed: TestInstallWordPress
+		}
 		res, err := c.InstallCatalogApp(h.owner, &hostingv1.InstallCatalogAppRequest{
 			ProjectId: alice.GetId(), CatalogAppId: a.ID, Name: a.ID, Domain: a.ID + ".example",
 		})

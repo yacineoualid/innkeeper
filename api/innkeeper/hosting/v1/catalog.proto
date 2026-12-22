@@ -19,8 +19,15 @@ service CatalogService {
     option (innkeeper.options.v1.permission) = "hosting.read";
   }
   // InstallCatalogApp makes an app with passwords of its own, and a site
-  // that leads to it. Either both are made, or nothing.
+  // that leads to it. Either both are made, or nothing. An app that is
+  // installed into a site, such as WordPress, gets a site and a database, and
+  // its server then installs it: Site.installation says how far it is.
   rpc InstallCatalogApp(InstallCatalogAppRequest) returns (InstallCatalogAppResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // RetryInstallation has the server try an installation that failed again.
+  // Removing the site removes the installation, with its database.
+  rpc RetryInstallation(RetryInstallationRequest) returns (RetryInstallationResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
   }
   // UpgradeCatalogApp gives an app the catalogue's newer Compose file. An
@@ -47,6 +54,21 @@ message CatalogApp {
   uint64 memory_bytes = 7;
   uint64 disk_bytes = 8;
   CatalogSetup setup = 9;
+  // Set for WordPress: what to ask before it is installed.
+  WordPressChoices wordpress = 10;
+}
+
+// WordPressChoices is what WordPress can be installed with.
+message WordPressChoices {
+  repeated CatalogLanguage languages = 1;
+}
+
+// CatalogLanguage is a language of an app.
+message CatalogLanguage {
+  // As the app names it, such as "fr_FR".
+  string code = 1;
+  // In the language itself, such as "Français".
+  string name = 2;
 }
 
 // CatalogSetup is what is left to do in an app once it runs.
@@ -80,11 +102,34 @@ message InstallCatalogAppRequest {
   string domain = 4;
   // Also add www.<domain>, redirecting to it.
   bool add_www = 5;
+  // For WordPress, and only for it.
+  WordPressSettings wordpress = 6;
+}
+
+// WordPressSettings is what a new WordPress is set up with.
+message WordPressSettings {
+  // The site's title.
+  string title = 1;
+  // One of WordPressChoices.languages; empty for English.
+  string language = 2;
+  // The user name of its first administrator: 3 to 60 lowercase letters,
+  // digits, dots, hyphens and underscores.
+  string admin_user = 3;
+  string admin_email = 4;
 }
 
 message InstallCatalogAppResponse {
+  // Not set for an app that is installed into the site.
   ContainerApp app = 1;
   Site site = 2;
+}
+
+message RetryInstallationRequest {
+  string site_id = 1;
+}
+
+message RetryInstallationResponse {
+  Site site = 1;
 }
 
 message UpgradeCatalogAppRequest {

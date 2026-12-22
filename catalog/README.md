@@ -5,7 +5,7 @@ Each folder is an app that people can install from the panel ([ADR-0027](../docs
 | File | What |
 |---|---|
 | `manifest.yaml` | what the app is, what it needs, and what is generated for it |
-| `compose.yaml` | the Compose file that is installed, with `${NAME}` for the values |
+| `compose.yaml` | the Compose file that is installed, with `${NAME}` for the values. Not for an app with an `installer` |
 
 A manifest is data. It cannot name a command for the server to run.
 
@@ -20,6 +20,13 @@ A manifest is data. It cannot name a command for the server to run.
 | `serves` | The `service` and the container's `port` that the site leads to |
 | `setup` | The `path` of the page to open after installing, and a `text` that says what to do there. The site is closed to visitors until its owner opens it to everyone |
 | `variables` | The file's variables, each with a `name` and where its value is `from` |
+
+An app that is installed into a site, and not run in containers, has these instead of `serves`, `setup` and `variables`:
+
+| Key | What |
+|---|---|
+| `installer` | What installs it: code in the agent, which the manifest only names. `wordpress` is the one there is |
+| `languages` | Those that it can be installed in, each with its `code` for the app and its `name` in the language itself. The first is the default |
 
 A variable's value is from:
 

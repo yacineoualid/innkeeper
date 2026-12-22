@@ -5,6 +5,7 @@ package hosting
 import (
 	"context"
 	"fmt"
+	"net/netip"
 	"slices"
 	"strings"
 	"time"
@@ -388,43 +389,47 @@ func (h databaseHandler) RemoveDatabase(ctx context.Context, req *hostingv1.Remo
 		if err != nil {
 			return err
 		}
-		// The project's lock keeps grants from being given to the
-		// database while it goes.
 		if _, err := q.LockHostingAccount(ctx, d.AccountID); err != nil {
 			return err
 		}
-		removed, err := q.RemoveDatabase(ctx, db.RemoveDatabaseParams{ID: id, Now: now})
-		if store.IsNotFound(err) {
-			return errNoDatabase
-		}
-		if err != nil {
-			return err
-		}
-		users, err := q.DeleteDatabaseGrants(ctx, id)
-		if err != nil {
-			return err
-		}
-		if err := q.TouchDatabaseUsers(ctx, db.TouchDatabaseUsersParams{Ids: users, Now: now}); err != nil {
-			return err
-		}
-		_, err = audit.Append(ctx, q, now, audit.Event{
-			Action: audit.ActionDatabaseRemoved, ActorUserID: &p.UserID, ActorIP: &ip,
-			TargetType: "database", TargetID: id.String(),
-			Details: map[string]string{"name": removed.Name, "engine": removed.Engine},
-		})
-		if err != nil {
-			return err
-		}
-		events := []jobs.Event{{Type: EventDatabaseChanged, Subject: id.String()}}
-		for _, u := range users {
-			events = append(events, jobs.Event{Type: EventDatabaseUserChanged, Subject: u.String()})
-		}
-		return publishAll(ctx, s.events, tx, events)
+		return s.removeDatabase(ctx, tx, q, id, p.UserID, ip, now)
 	})
 	if err != nil {
 		return nil, s.fail(ctx, "remove database", err)
 	}
 	return &hostingv1.RemoveDatabaseResponse{}, nil
+}
+
+// removeDatabase removes a database. The caller holds the project's lock,
+// which keeps grants from being given to the database while it goes.
+func (s *Service) removeDatabase(ctx context.Context, tx pgx.Tx, q *db.Queries, id, by uuid.UUID, ip netip.Addr, now time.Time) error {
+	removed, err := q.RemoveDatabase(ctx, db.RemoveDatabaseParams{ID: id, Now: now})
+	if store.IsNotFound(err) {
+		return errNoDatabase
+	}
+	if err != nil {
+		return err
+	}
+	users, err := q.DeleteDatabaseGrants(ctx, id)
+	if err != nil {
+		return err
+	}
+	if err := q.TouchDatabaseUsers(ctx, db.TouchDatabaseUsersParams{Ids: users, Now: now}); err != nil {
+		return err
+	}
+	_, err = audit.Append(ctx, q, now, audit.Event{
+		Action: audit.ActionDatabaseRemoved, ActorUserID: &by, ActorIP: &ip,
+		TargetType: "database", TargetID: id.String(),
+		Details: map[string]string{"name": removed.Name, "engine": removed.Engine},
+	})
+	if err != nil {
+		return err
+	}
+	events := []jobs.Event{{Type: EventDatabaseChanged, Subject: id.String()}}
+	for _, u := range users {
+		events = append(events, jobs.Event{Type: EventDatabaseUserChanged, Subject: u.String()})
+	}
+	return publishAll(ctx, s.events, tx, events)
 }
 
 // grantRow is a checked grant.

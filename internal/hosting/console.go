@@ -289,6 +289,9 @@ func (h handler) RemoveAccount(ctx context.Context, req *hostingv1.RemoveAccount
 			return err
 		}
 		// Its container apps go with their volumes (ADR-0026).
+		if err := s.removeAccountInstallations(ctx, tx, q, id, now); err != nil {
+			return err
+		}
 		if err := s.removeAccountContainerApps(ctx, tx, q, id, now); err != nil {
 			return err
 		}

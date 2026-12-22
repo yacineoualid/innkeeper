@@ -32,11 +32,11 @@ func TestBuiltIn(t *testing.T) {
 				t.Errorf("%s: the image %s is from Docker Hub", a.ID, image)
 			}
 		}
-		if len(a.Summary) > 80 || !strings.HasSuffix(a.Summary, ".") || !strings.HasSuffix(a.Setup.Text, ".") {
+		if len(a.Summary) > 80 || !strings.HasSuffix(a.Summary, ".") || a.Installer == "" && !strings.HasSuffix(a.Setup.Text, ".") {
 			t.Errorf("%s: its summary or its setup is not a short sentence", a.ID)
 		}
 	}
-	if got := strings.Join(names, " "); got != "ghost umami uptime-kuma" {
+	if got := strings.Join(names, " "); got != "ghost umami uptime-kuma wordpress" {
 		t.Errorf("apps %s", got)
 	}
 	if _, ok := c.Find("ghost"); !ok {
@@ -110,6 +110,47 @@ func TestLoad(t *testing.T) {
 		if _, err := Load(context.Background(), tc.in); err == nil || !strings.Contains(err.Error(), tc.problem) {
 			t.Errorf("%s: %v, want %q", name, err, tc.problem)
 		}
+	}
+}
+
+func TestLoadInstaller(t *testing.T) {
+	const good = `revision: 1
+name: Press
+summary: A site.
+website: https://example.com
+licence: MIT
+memory_mib: 100
+disk_mib: 100
+installer: wordpress
+languages:
+  - {code: en_US, name: English}
+  - {code: fr_FR, name: Français}
+`
+	load := func(manifest string, more fstest.MapFS) (Catalog, error) {
+		files := fstest.MapFS{"press/manifest.yaml": {Data: []byte(manifest)}}
+		maps.Copy(files, more)
+		return Load(context.Background(), files)
+	}
+	c, err := load(good, nil)
+	if err != nil || c[0].Installer != "wordpress" || len(c[0].Languages) != 2 || c[0].File != "" {
+		t.Fatalf("%+v, %v", c, err)
+	}
+	for name, tc := range map[string]struct{ manifest, problem string }{
+		"another installer": {strings.Replace(good, "installer: wordpress", "installer: shell", 1), "no agent has"},
+		"a setup page":      {good + "setup: {path: /, text: Go.}\n", "has no serves, setup or variables"},
+		"a language twice":  {good + "  - {code: fr_FR, name: Français}\n", "there twice"},
+		"a bad language":    {good + "  - {code: --path=x, name: X}\n", "not valid"},
+		"no languages":      {good[:strings.Index(good, "languages:")], "no languages"},
+	} {
+		if _, err := load(tc.manifest, nil); err == nil || !strings.Contains(err.Error(), tc.problem) {
+			t.Errorf("%s: %v, want %q", name, err, tc.problem)
+		}
+	}
+	if _, err := load(good, fstest.MapFS{"press/compose.yaml": {Data: []byte("services: {}")}}); err == nil {
+		t.Error("an installer and a Compose file")
+	}
+	if _, err := Load(context.Background(), app(goodManifest+"languages: [{code: fr_FR, name: Français}]\n", goodCompose)); err == nil {
+		t.Error("a container app with languages")
 	}
 }
 

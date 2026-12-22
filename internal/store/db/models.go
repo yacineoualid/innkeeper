@@ -12,6 +12,27 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type AppInstallation struct {
+	ID             uuid.UUID
+	AccountID      uuid.UUID
+	SiteID         uuid.UUID
+	DatabaseID     uuid.UUID
+	DatabaseUserID uuid.UUID
+	CatalogApp     string
+	Title          string
+	Language       string
+	AdminUser      string
+	AdminEmail     string
+	PasswordSealed []byte
+	Generation     int64
+	CreatedBy      *uuid.UUID
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+	FinishedAt     *time.Time
+	RemovedAt      *time.Time
+	DeletedAt      *time.Time
+}
+
 type AuditEvent struct {
 	ID          int64
 	OccurredAt  time.Time

@@ -32,6 +32,9 @@ const (
 	// CatalogServiceInstallCatalogAppProcedure is the procedure name of the CatalogService's
 	// InstallCatalogApp RPC.
 	CatalogServiceInstallCatalogAppProcedure = "/innkeeper.hosting.v1.CatalogService/InstallCatalogApp"
+	// CatalogServiceRetryInstallationProcedure is the procedure name of the CatalogService's
+	// RetryInstallation RPC.
+	CatalogServiceRetryInstallationProcedure = "/innkeeper.hosting.v1.CatalogService/RetryInstallation"
 	// CatalogServiceUpgradeCatalogAppProcedure is the procedure name of the CatalogService's
 	// UpgradeCatalogApp RPC.
 	CatalogServiceUpgradeCatalogAppProcedure = "/innkeeper.hosting.v1.CatalogService/UpgradeCatalogApp"
@@ -53,6 +56,13 @@ var (
 			Procedure:  CatalogServiceInstallCatalogAppProcedure,
 		}
 	})
+	catalogServiceRetryInstallationSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_catalog_proto.Services().ByName("CatalogService").Methods().ByName("RetryInstallation"),
+			Procedure:  CatalogServiceRetryInstallationProcedure,
+		}
+	})
 	catalogServiceUpgradeCatalogAppSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -68,8 +78,13 @@ type CatalogServiceClient interface {
 	// much room its server has for them.
 	ListCatalogApps(context.Context, *v1.ListCatalogAppsRequest) (*v1.ListCatalogAppsResponse, error)
 	// InstallCatalogApp makes an app with passwords of its own, and a site
-	// that leads to it. Either both are made, or nothing.
+	// that leads to it. Either both are made, or nothing. An app that is
+	// installed into a site, such as WordPress, gets a site and a database, and
+	// its server then installs it: Site.installation says how far it is.
 	InstallCatalogApp(context.Context, *v1.InstallCatalogAppRequest) (*v1.InstallCatalogAppResponse, error)
+	// RetryInstallation has the server try an installation that failed again.
+	// Removing the site removes the installation, with its database.
+	RetryInstallation(context.Context, *v1.RetryInstallationRequest) (*v1.RetryInstallationResponse, error)
 	// UpgradeCatalogApp gives an app the catalogue's newer Compose file. An
 	// app whose file was changed by hand answers FailedPrecondition.
 	UpgradeCatalogApp(context.Context, *v1.UpgradeCatalogAppRequest) (*v1.UpgradeCatalogAppResponse, error)
@@ -87,8 +102,13 @@ type CatalogServiceHandler interface {
 	// much room its server has for them.
 	ListCatalogApps(context.Context, *v1.ListCatalogAppsRequest) (*v1.ListCatalogAppsResponse, error)
 	// InstallCatalogApp makes an app with passwords of its own, and a site
-	// that leads to it. Either both are made, or nothing.
+	// that leads to it. Either both are made, or nothing. An app that is
+	// installed into a site, such as WordPress, gets a site and a database, and
+	// its server then installs it: Site.installation says how far it is.
 	InstallCatalogApp(context.Context, *v1.InstallCatalogAppRequest) (*v1.InstallCatalogAppResponse, error)
+	// RetryInstallation has the server try an installation that failed again.
+	// Removing the site removes the installation, with its database.
+	RetryInstallation(context.Context, *v1.RetryInstallationRequest) (*v1.RetryInstallationResponse, error)
 	// UpgradeCatalogApp gives an app the catalogue's newer Compose file. An
 	// app whose file was changed by hand answers FailedPrecondition.
 	UpgradeCatalogApp(context.Context, *v1.UpgradeCatalogAppRequest) (*v1.UpgradeCatalogAppResponse, error)
@@ -101,6 +121,7 @@ func RegisterCatalogServiceHandler(server *connect.Server, svc CatalogServiceHan
 	server.Register(
 		connect.Method{Spec: catalogServiceListCatalogAppsSpec(), Handler: adapter.listCatalogApps},
 		connect.Method{Spec: catalogServiceInstallCatalogAppSpec(), Handler: adapter.installCatalogApp},
+		connect.Method{Spec: catalogServiceRetryInstallationSpec(), Handler: adapter.retryInstallation},
 		connect.Method{Spec: catalogServiceUpgradeCatalogAppSpec(), Handler: adapter.upgradeCatalogApp},
 	)
 }
@@ -114,6 +135,10 @@ func (UnimplementedCatalogServiceHandler) ListCatalogApps(context.Context, *v1.L
 
 func (UnimplementedCatalogServiceHandler) InstallCatalogApp(context.Context, *v1.InstallCatalogAppRequest) (*v1.InstallCatalogAppResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.CatalogService.InstallCatalogApp is not implemented")
+}
+
+func (UnimplementedCatalogServiceHandler) RetryInstallation(context.Context, *v1.RetryInstallationRequest) (*v1.RetryInstallationResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.CatalogService.RetryInstallation is not implemented")
 }
 
 func (UnimplementedCatalogServiceHandler) UpgradeCatalogApp(context.Context, *v1.UpgradeCatalogAppRequest) (*v1.UpgradeCatalogAppResponse, error) {
@@ -135,6 +160,14 @@ func (c *catalogServiceClient) ListCatalogApps(ctx context.Context, req *v1.List
 func (c *catalogServiceClient) InstallCatalogApp(ctx context.Context, req *v1.InstallCatalogAppRequest) (*v1.InstallCatalogAppResponse, error) {
 	var res v1.InstallCatalogAppResponse
 	if err := c.client.CallUnary(ctx, catalogServiceInstallCatalogAppSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *catalogServiceClient) RetryInstallation(ctx context.Context, req *v1.RetryInstallationRequest) (*v1.RetryInstallationResponse, error) {
+	var res v1.RetryInstallationResponse
+	if err := c.client.CallUnary(ctx, catalogServiceRetryInstallationSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -168,6 +201,18 @@ func (h catalogServiceHandler) installCatalogApp(ctx context.Context, _ connect.
 		return err
 	}
 	res, err := h.svc.InstallCatalogApp(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h catalogServiceHandler) retryInstallation(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.RetryInstallationRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RetryInstallation(ctx, &req)
 	if err != nil {
 		return err
 	}

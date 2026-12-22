@@ -27,6 +27,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/hosting/compose"
 	"github.com/yacineoualid/innkeeper/internal/hosting/container"
 	"github.com/yacineoualid/innkeeper/internal/hosting/database"
+	"github.com/yacineoualid/innkeeper/internal/hosting/installation"
 	"github.com/yacineoualid/innkeeper/internal/hosting/process"
 )
 
@@ -34,8 +35,14 @@ import (
 type App struct {
 	// ID is the name of the app's folder.
 	ID string `yaml:"-"`
-	// File is the Compose file.
+	// File is the Compose file; "" for an app with an Installer.
 	File string `yaml:"-"`
+	// Installer names what installs the app into a site, in the agent, such
+	// as installation.WordPress; "" for a container app.
+	Installer string `yaml:"installer"`
+	// Languages are those that such an app can be installed in, its default
+	// first.
+	Languages []Language `yaml:"languages"`
 
 	// Revision goes up with every change to the file, and Notes say what
 	// changed.
@@ -50,6 +57,13 @@ type App struct {
 	Serves    Serves     `yaml:"serves"`
 	Setup     Setup      `yaml:"setup"`
 	Variables []Variable `yaml:"variables"`
+}
+
+// Language is a language of an app: its code, as the app names it, and its
+// name in the language itself.
+type Language struct {
+	Code string `yaml:"code"`
+	Name string `yaml:"name"`
 }
 
 // Serves is the service, and its port, that the app's site leads to.
@@ -128,6 +142,12 @@ func load(ctx context.Context, files fs.FS, dir string) (App, error) {
 		return a, err
 	}
 	file, err := fs.ReadFile(files, dir+"/compose.yaml")
+	if a.Installer != "" {
+		if !errors.Is(err, fs.ErrNotExist) {
+			return a, errors.New("it has an installer, so it has no Compose file")
+		}
+		return a, a.check(ctx)
+	}
 	if err != nil {
 		return a, err
 	}
@@ -151,7 +171,7 @@ func (a App) check(ctx context.Context) error {
 	}
 	for what, missing := range map[string]bool{
 		"revision": a.Revision == 0, "name": a.Name == "", "summary": a.Summary == "", "licence": a.Licence == "",
-		"memory_mib": a.MemoryMiB == 0, "disk_mib": a.DiskMiB == 0, "setup": a.Setup.Text == "",
+		"memory_mib": a.MemoryMiB == 0, "disk_mib": a.DiskMiB == 0, "setup": a.Setup.Text == "" && a.Installer == "",
 		"notes": a.Revision > 1 && a.Notes == "",
 	} {
 		if missing {
@@ -160,6 +180,12 @@ func (a App) check(ctx context.Context) error {
 	}
 	if u, err := url.Parse(a.Website); err != nil || u.Scheme != "https" || u.Host == "" {
 		return fmt.Errorf("the website %q is not an https address", a.Website)
+	}
+	if a.Installer != "" {
+		return a.checkInstaller()
+	}
+	if len(a.Languages) > 0 {
+		return errors.New("only an app with an installer has languages")
 	}
 	if u, err := url.Parse(a.Setup.Path); err != nil || !strings.HasPrefix(a.Setup.Path, "/") || strings.HasPrefix(a.Setup.Path, "//") || u.Host != "" {
 		return fmt.Errorf("the setup path %q is not a path", a.Setup.Path)
@@ -198,6 +224,27 @@ func (a App) check(ctx context.Context) error {
 		}
 	}
 	return a.checkServices(r.Services)
+}
+
+// checkInstaller checks an app that the agent installs into a site.
+func (a App) checkInstaller() error {
+	if a.Installer != installation.WordPress {
+		return fmt.Errorf("no agent has the installer %q", a.Installer)
+	}
+	if a.Serves != (Serves{}) || a.Setup != (Setup{}) || len(a.Variables) > 0 {
+		return errors.New("an app with an installer has no serves, setup or variables")
+	}
+	seen := map[string]bool{}
+	for _, l := range a.Languages {
+		if installation.CheckLanguage(l.Code) != nil || l.Name == "" || seen[l.Code] {
+			return fmt.Errorf("the language %q is not valid, has no name or is there twice", l.Code)
+		}
+		seen[l.Code] = true
+	}
+	if len(seen) == 0 {
+		return errors.New("the manifest has no languages")
+	}
+	return nil
 }
 
 func (a App) checkServices(services []*agentv1.ContainerServiceSpec) error {

@@ -27,6 +27,7 @@ func TestCatalogServiceAccessRules(t *testing.T) {
 		"ListCatalogApps":   {Permission: auth.PermHostingRead},
 		"InstallCatalogApp": {Permission: auth.PermHostingManage},
 		"UpgradeCatalogApp": {Permission: auth.PermHostingManage},
+		"RetryInstallation": {Permission: auth.PermHostingManage},
 	}
 	if methods.Len() != len(tests) {
 		t.Errorf("%d methods, %d rules", methods.Len(), len(tests))
@@ -86,7 +87,7 @@ func TestListCatalogApps(t *testing.T) {
 		return res
 	}
 	res := list()
-	if len(res.GetApps()) != 3 || res.GetFreeDiskBytes() != 5<<30 {
+	if len(res.GetApps()) != 4 || res.GetFreeDiskBytes() != 5<<30 {
 		t.Errorf("%v", res)
 	}
 	if g := res.GetApps()[0]; g.GetId() != "ghost" || g.GetName() != "Ghost" || g.GetMemoryBytes() == 0 || g.GetDiskBytes() == 0 ||
@@ -97,7 +98,7 @@ func TestListCatalogApps(t *testing.T) {
 	h.svc.ask = func(context.Context, uuid.UUID, *agentv1.AgentRequest, time.Duration) (*agentv1.AgentResponse, error) {
 		return nil, nodes.ErrOffline
 	}
-	if res := list(); len(res.GetApps()) != 3 || res.GetFreeDiskBytes() != 0 {
+	if res := list(); len(res.GetApps()) != 4 || res.GetFreeDiskBytes() != 0 {
 		t.Errorf("without the server: %v", res)
 	}
 	if _, err := c.ListCatalogApps(h.owner, &hostingv1.ListCatalogAppsRequest{ProjectId: uuid.NewString()}); codeOf(err) != connect.CodeNotFound {

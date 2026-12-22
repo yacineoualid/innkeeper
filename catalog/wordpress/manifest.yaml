@@ -1,0 +1,70 @@
+# SPDX-License-Identifier: Apache-2.0
+revision: 1
+name: WordPress
+summary: Websites, blogs and shops, with thousands of themes and plugins.
+website: https://wordpress.org
+licence: GPL-2.0-or-later
+memory_mib: 150
+disk_mib: 150
+installer: wordpress
+# WordPress's own codes. Each of these has a translation of the whole of
+# WordPress: https://api.wordpress.org/translations/core/1.0/
+languages:
+  - {code: en_US, name: English}
+  - {code: ar, name: العربية}
+  - {code: bg_BG, name: Български}
+  - {code: ca, name: Català}
+  - {code: cs_CZ, name: Čeština}
+  - {code: da_DK, name: Dansk}
+  - {code: de_DE, name: Deutsch}
+  - {code: de_DE_formal, name: Deutsch (Sie)}
+  - {code: de_AT, name: Deutsch (Österreich)}
+  - {code: de_CH, name: Deutsch (Schweiz)}
+  - {code: el, name: Ελληνικά}
+  - {code: en_AU, name: English (Australia)}
+  - {code: en_CA, name: English (Canada)}
+  - {code: en_NZ, name: English (New Zealand)}
+  - {code: en_ZA, name: English (South Africa)}
+  - {code: en_GB, name: English (UK)}
+  - {code: es_ES, name: Español}
+  - {code: es_AR, name: Español de Argentina}
+  - {code: es_CL, name: Español de Chile}
+  - {code: es_CO, name: Español de Colombia}
+  - {code: es_MX, name: Español de México}
+  - {code: et, name: Eesti}
+  - {code: eu, name: Euskara}
+  - {code: fa_IR, name: فارسی}
+  - {code: fi, name: Suomi}
+  - {code: fr_FR, name: Français}
+  - {code: fr_BE, name: Français de Belgique}
+  - {code: fr_CA, name: Français du Canada}
+  - {code: gl_ES, name: Galego}
+  - {code: he_IL, name: עִבְרִית}
+  - {code: hi_IN, name: हिन्दी}
+  - {code: hr, name: Hrvatski}
+  - {code: hu_HU, name: Magyar}
+  - {code: id_ID, name: Bahasa Indonesia}
+  - {code: it_IT, name: Italiano}
+  - {code: ja, name: 日本語}
+  - {code: ko_KR, name: 한국어}
+  - {code: lt_LT, name: Lietuvių kalba}
+  - {code: lv, name: Latviešu valoda}
+  - {code: nb_NO, name: Norsk bokmål}
+  - {code: nl_NL, name: Nederlands}
+  - {code: nl_BE, name: Nederlands (België)}
+  - {code: pl_PL, name: Polski}
+  - {code: pt_PT, name: Português}
+  - {code: pt_BR, name: Português do Brasil}
+  - {code: ro_RO, name: Română}
+  - {code: ru_RU, name: Русский}
+  - {code: sk_SK, name: Slovenčina}
+  - {code: sl_SI, name: Slovenščina}
+  - {code: sr_RS, name: Српски језик}
+  - {code: sv_SE, name: Svenska}
+  - {code: th, name: ไทย}
+  - {code: tr_TR, name: Türkçe}
+  - {code: uk, name: Українська}
+  - {code: vi, name: Tiếng Việt}
+  - {code: zh_CN, name: 简体中文}
+  - {code: zh_HK, name: 香港中文}
+  - {code: zh_TW, name: 繁體中文}

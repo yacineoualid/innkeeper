@@ -194,7 +194,8 @@ type SiteServiceClient interface {
 	// answers Unavailable.
 	ReadSiteLog(context.Context, *v1.ReadSiteLogRequest) (*v1.ReadSiteLogResponse, error)
 	// RemoveSite removes a site and frees its domains. Its files stay in the
-	// project's home.
+	// project's home. While an app is being installed into it, the app's
+	// database and its user go too.
 	RemoveSite(context.Context, *v1.RemoveSiteRequest) (*v1.RemoveSiteResponse, error)
 }
 
@@ -244,7 +245,8 @@ type SiteServiceHandler interface {
 	// answers Unavailable.
 	ReadSiteLog(context.Context, *v1.ReadSiteLogRequest) (*v1.ReadSiteLogResponse, error)
 	// RemoveSite removes a site and frees its domains. Its files stay in the
-	// project's home.
+	// project's home. While an app is being installed into it, the app's
+	// database and its user go too.
 	RemoveSite(context.Context, *v1.RemoveSiteRequest) (*v1.RemoveSiteResponse, error)
 }
 

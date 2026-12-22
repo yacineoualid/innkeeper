@@ -19,6 +19,7 @@ import (
 	hostingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1"
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/hosting/catalog"
+	"github.com/yacineoualid/innkeeper/internal/hosting/installation"
 	"github.com/yacineoualid/innkeeper/internal/hosting/process"
 	"github.com/yacineoualid/innkeeper/internal/hosting/site"
 	"github.com/yacineoualid/innkeeper/internal/setup"
@@ -43,7 +44,7 @@ func (h catalogHandler) ListCatalogApps(ctx context.Context, req *hostingv1.List
 		res.Apps = append(res.Apps, &hostingv1.CatalogApp{
 			Id: a.ID, Name: a.Name, Summary: a.Summary, Website: a.Website, Licence: a.Licence, Revision: a.Revision,
 			MemoryBytes: uint64(a.MemoryMiB) << 20, DiskBytes: uint64(a.DiskMiB) << 20,
-			Setup: &hostingv1.CatalogSetup{Path: a.Setup.Path, Text: a.Setup.Text},
+			Setup: &hostingv1.CatalogSetup{Path: a.Setup.Path, Text: a.Setup.Text}, Wordpress: wordPressChoices(a),
 		})
 	}
 	account, err := q.GetHostingAccount(ctx, id)
@@ -59,6 +60,18 @@ func (h catalogHandler) ListCatalogApps(ctx context.Context, req *hostingv1.List
 	return res, nil
 }
 
+// wordPressChoices is what to ask for WordPress; nil for any other app.
+func wordPressChoices(a catalog.App) *hostingv1.WordPressChoices {
+	if a.Installer != installation.WordPress {
+		return nil
+	}
+	c := &hostingv1.WordPressChoices{}
+	for _, l := range a.Languages {
+		c.Languages = append(c.Languages, &hostingv1.CatalogLanguage{Code: l.Code, Name: l.Name})
+	}
+	return c
+}
+
 func (h catalogHandler) InstallCatalogApp(ctx context.Context, req *hostingv1.InstallCatalogAppRequest) (*hostingv1.InstallCatalogAppResponse, error) {
 	s := h.s
 	p, ok := auth.PrincipalFrom(ctx)
@@ -72,6 +85,12 @@ func (h catalogHandler) InstallCatalogApp(ctx context.Context, req *hostingv1.In
 	app, ok := s.cfg.Catalog.Find(req.GetCatalogAppId())
 	if !ok {
 		return nil, connect.NewError(connect.CodeNotFound, "the catalogue has no such app")
+	}
+	if app.Installer == installation.WordPress {
+		return h.installWordPress(ctx, req, app, p, accountID)
+	}
+	if req.GetWordpress() != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "these settings are for WordPress, not for "+app.Name)
 	}
 	// The site has the stricter rule for its name, but for the last letter.
 	name := req.GetName()

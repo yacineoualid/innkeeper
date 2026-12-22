@@ -39,9 +39,11 @@ type CatalogApp struct {
 	Revision uint32 `protobuf:"varint,6,opt,name=revision,proto3" json:"revision,omitempty"`
 	// What it takes: memory once it runs, and disk space for its images and
 	// its first data.
-	MemoryBytes   uint64        `protobuf:"varint,7,opt,name=memory_bytes,json=memoryBytes,proto3" json:"memory_bytes,omitempty"`
-	DiskBytes     uint64        `protobuf:"varint,8,opt,name=disk_bytes,json=diskBytes,proto3" json:"disk_bytes,omitempty"`
-	Setup         *CatalogSetup `protobuf:"bytes,9,opt,name=setup,proto3" json:"setup,omitempty"`
+	MemoryBytes uint64        `protobuf:"varint,7,opt,name=memory_bytes,json=memoryBytes,proto3" json:"memory_bytes,omitempty"`
+	DiskBytes   uint64        `protobuf:"varint,8,opt,name=disk_bytes,json=diskBytes,proto3" json:"disk_bytes,omitempty"`
+	Setup       *CatalogSetup `protobuf:"bytes,9,opt,name=setup,proto3" json:"setup,omitempty"`
+	// Set for WordPress: what to ask before it is installed.
+	Wordpress     *WordPressChoices `protobuf:"bytes,10,opt,name=wordpress,proto3" json:"wordpress,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -139,6 +141,113 @@ func (x *CatalogApp) GetSetup() *CatalogSetup {
 	return nil
 }
 
+func (x *CatalogApp) GetWordpress() *WordPressChoices {
+	if x != nil {
+		return x.Wordpress
+	}
+	return nil
+}
+
+// WordPressChoices is what WordPress can be installed with.
+type WordPressChoices struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Languages     []*CatalogLanguage     `protobuf:"bytes,1,rep,name=languages,proto3" json:"languages,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WordPressChoices) Reset() {
+	*x = WordPressChoices{}
+	mi := &file_innkeeper_hosting_v1_catalog_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WordPressChoices) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WordPressChoices) ProtoMessage() {}
+
+func (x *WordPressChoices) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_hosting_v1_catalog_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WordPressChoices.ProtoReflect.Descriptor instead.
+func (*WordPressChoices) Descriptor() ([]byte, []int) {
+	return file_innkeeper_hosting_v1_catalog_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *WordPressChoices) GetLanguages() []*CatalogLanguage {
+	if x != nil {
+		return x.Languages
+	}
+	return nil
+}
+
+// CatalogLanguage is a language of an app.
+type CatalogLanguage struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// As the app names it, such as "fr_FR".
+	Code string `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
+	// In the language itself, such as "Français".
+	Name          string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CatalogLanguage) Reset() {
+	*x = CatalogLanguage{}
+	mi := &file_innkeeper_hosting_v1_catalog_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CatalogLanguage) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CatalogLanguage) ProtoMessage() {}
+
+func (x *CatalogLanguage) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_hosting_v1_catalog_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CatalogLanguage.ProtoReflect.Descriptor instead.
+func (*CatalogLanguage) Descriptor() ([]byte, []int) {
+	return file_innkeeper_hosting_v1_catalog_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *CatalogLanguage) GetCode() string {
+	if x != nil {
+		return x.Code
+	}
+	return ""
+}
+
+func (x *CatalogLanguage) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
 // CatalogSetup is what is left to do in an app once it runs.
 type CatalogSetup struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -152,7 +261,7 @@ type CatalogSetup struct {
 
 func (x *CatalogSetup) Reset() {
 	*x = CatalogSetup{}
-	mi := &file_innkeeper_hosting_v1_catalog_proto_msgTypes[1]
+	mi := &file_innkeeper_hosting_v1_catalog_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -164,7 +273,7 @@ func (x *CatalogSetup) String() string {
 func (*CatalogSetup) ProtoMessage() {}
 
 func (x *CatalogSetup) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_catalog_proto_msgTypes[1]
+	mi := &file_innkeeper_hosting_v1_catalog_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -177,7 +286,7 @@ func (x *CatalogSetup) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CatalogSetup.ProtoReflect.Descriptor instead.
 func (*CatalogSetup) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_catalog_proto_rawDescGZIP(), []int{1}
+	return file_innkeeper_hosting_v1_catalog_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *CatalogSetup) GetPath() string {
@@ -203,7 +312,7 @@ type ListCatalogAppsRequest struct {
 
 func (x *ListCatalogAppsRequest) Reset() {
 	*x = ListCatalogAppsRequest{}
-	mi := &file_innkeeper_hosting_v1_catalog_proto_msgTypes[2]
+	mi := &file_innkeeper_hosting_v1_catalog_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -215,7 +324,7 @@ func (x *ListCatalogAppsRequest) String() string {
 func (*ListCatalogAppsRequest) ProtoMessage() {}
 
 func (x *ListCatalogAppsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_catalog_proto_msgTypes[2]
+	mi := &file_innkeeper_hosting_v1_catalog_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -228,7 +337,7 @@ func (x *ListCatalogAppsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCatalogAppsRequest.ProtoReflect.Descriptor instead.
 func (*ListCatalogAppsRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_catalog_proto_rawDescGZIP(), []int{2}
+	return file_innkeeper_hosting_v1_catalog_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ListCatalogAppsRequest) GetProjectId() string {
@@ -250,7 +359,7 @@ type ListCatalogAppsResponse struct {
 
 func (x *ListCatalogAppsResponse) Reset() {
 	*x = ListCatalogAppsResponse{}
-	mi := &file_innkeeper_hosting_v1_catalog_proto_msgTypes[3]
+	mi := &file_innkeeper_hosting_v1_catalog_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -262,7 +371,7 @@ func (x *ListCatalogAppsResponse) String() string {
 func (*ListCatalogAppsResponse) ProtoMessage() {}
 
 func (x *ListCatalogAppsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_catalog_proto_msgTypes[3]
+	mi := &file_innkeeper_hosting_v1_catalog_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -275,7 +384,7 @@ func (x *ListCatalogAppsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCatalogAppsResponse.ProtoReflect.Descriptor instead.
 func (*ListCatalogAppsResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_catalog_proto_rawDescGZIP(), []int{3}
+	return file_innkeeper_hosting_v1_catalog_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ListCatalogAppsResponse) GetApps() []*CatalogApp {
@@ -304,14 +413,16 @@ type InstallCatalogAppRequest struct {
 	// preview address, which needs the server's public address.
 	Domain string `protobuf:"bytes,4,opt,name=domain,proto3" json:"domain,omitempty"`
 	// Also add www.<domain>, redirecting to it.
-	AddWww        bool `protobuf:"varint,5,opt,name=add_www,json=addWww,proto3" json:"add_www,omitempty"`
+	AddWww bool `protobuf:"varint,5,opt,name=add_www,json=addWww,proto3" json:"add_www,omitempty"`
+	// For WordPress, and only for it.
+	Wordpress     *WordPressSettings `protobuf:"bytes,6,opt,name=wordpress,proto3" json:"wordpress,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *InstallCatalogAppRequest) Reset() {
 	*x = InstallCatalogAppRequest{}
-	mi := &file_innkeeper_hosting_v1_catalog_proto_msgTypes[4]
+	mi := &file_innkeeper_hosting_v1_catalog_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -323,7 +434,7 @@ func (x *InstallCatalogAppRequest) String() string {
 func (*InstallCatalogAppRequest) ProtoMessage() {}
 
 func (x *InstallCatalogAppRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_catalog_proto_msgTypes[4]
+	mi := &file_innkeeper_hosting_v1_catalog_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -336,7 +447,7 @@ func (x *InstallCatalogAppRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InstallCatalogAppRequest.ProtoReflect.Descriptor instead.
 func (*InstallCatalogAppRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_catalog_proto_rawDescGZIP(), []int{4}
+	return file_innkeeper_hosting_v1_catalog_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *InstallCatalogAppRequest) GetProjectId() string {
@@ -374,17 +485,98 @@ func (x *InstallCatalogAppRequest) GetAddWww() bool {
 	return false
 }
 
+func (x *InstallCatalogAppRequest) GetWordpress() *WordPressSettings {
+	if x != nil {
+		return x.Wordpress
+	}
+	return nil
+}
+
+// WordPressSettings is what a new WordPress is set up with.
+type WordPressSettings struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The site's title.
+	Title string `protobuf:"bytes,1,opt,name=title,proto3" json:"title,omitempty"`
+	// One of WordPressChoices.languages; empty for English.
+	Language string `protobuf:"bytes,2,opt,name=language,proto3" json:"language,omitempty"`
+	// The user name of its first administrator: 3 to 60 lowercase letters,
+	// digits, dots, hyphens and underscores.
+	AdminUser     string `protobuf:"bytes,3,opt,name=admin_user,json=adminUser,proto3" json:"admin_user,omitempty"`
+	AdminEmail    string `protobuf:"bytes,4,opt,name=admin_email,json=adminEmail,proto3" json:"admin_email,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WordPressSettings) Reset() {
+	*x = WordPressSettings{}
+	mi := &file_innkeeper_hosting_v1_catalog_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WordPressSettings) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WordPressSettings) ProtoMessage() {}
+
+func (x *WordPressSettings) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_hosting_v1_catalog_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WordPressSettings.ProtoReflect.Descriptor instead.
+func (*WordPressSettings) Descriptor() ([]byte, []int) {
+	return file_innkeeper_hosting_v1_catalog_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *WordPressSettings) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *WordPressSettings) GetLanguage() string {
+	if x != nil {
+		return x.Language
+	}
+	return ""
+}
+
+func (x *WordPressSettings) GetAdminUser() string {
+	if x != nil {
+		return x.AdminUser
+	}
+	return ""
+}
+
+func (x *WordPressSettings) GetAdminEmail() string {
+	if x != nil {
+		return x.AdminEmail
+	}
+	return ""
+}
+
 type InstallCatalogAppResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	App           *ContainerApp          `protobuf:"bytes,1,opt,name=app,proto3" json:"app,omitempty"`
-	Site          *Site                  `protobuf:"bytes,2,opt,name=site,proto3" json:"site,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Not set for an app that is installed into the site.
+	App           *ContainerApp `protobuf:"bytes,1,opt,name=app,proto3" json:"app,omitempty"`
+	Site          *Site         `protobuf:"bytes,2,opt,name=site,proto3" json:"site,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *InstallCatalogAppResponse) Reset() {
 	*x = InstallCatalogAppResponse{}
-	mi := &file_innkeeper_hosting_v1_catalog_proto_msgTypes[5]
+	mi := &file_innkeeper_hosting_v1_catalog_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -396,7 +588,7 @@ func (x *InstallCatalogAppResponse) String() string {
 func (*InstallCatalogAppResponse) ProtoMessage() {}
 
 func (x *InstallCatalogAppResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_catalog_proto_msgTypes[5]
+	mi := &file_innkeeper_hosting_v1_catalog_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -409,7 +601,7 @@ func (x *InstallCatalogAppResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InstallCatalogAppResponse.ProtoReflect.Descriptor instead.
 func (*InstallCatalogAppResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_catalog_proto_rawDescGZIP(), []int{5}
+	return file_innkeeper_hosting_v1_catalog_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *InstallCatalogAppResponse) GetApp() *ContainerApp {
@@ -420,6 +612,94 @@ func (x *InstallCatalogAppResponse) GetApp() *ContainerApp {
 }
 
 func (x *InstallCatalogAppResponse) GetSite() *Site {
+	if x != nil {
+		return x.Site
+	}
+	return nil
+}
+
+type RetryInstallationRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SiteId        string                 `protobuf:"bytes,1,opt,name=site_id,json=siteId,proto3" json:"site_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RetryInstallationRequest) Reset() {
+	*x = RetryInstallationRequest{}
+	mi := &file_innkeeper_hosting_v1_catalog_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RetryInstallationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RetryInstallationRequest) ProtoMessage() {}
+
+func (x *RetryInstallationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_hosting_v1_catalog_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RetryInstallationRequest.ProtoReflect.Descriptor instead.
+func (*RetryInstallationRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_hosting_v1_catalog_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *RetryInstallationRequest) GetSiteId() string {
+	if x != nil {
+		return x.SiteId
+	}
+	return ""
+}
+
+type RetryInstallationResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Site          *Site                  `protobuf:"bytes,1,opt,name=site,proto3" json:"site,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RetryInstallationResponse) Reset() {
+	*x = RetryInstallationResponse{}
+	mi := &file_innkeeper_hosting_v1_catalog_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RetryInstallationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RetryInstallationResponse) ProtoMessage() {}
+
+func (x *RetryInstallationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_hosting_v1_catalog_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RetryInstallationResponse.ProtoReflect.Descriptor instead.
+func (*RetryInstallationResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_hosting_v1_catalog_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *RetryInstallationResponse) GetSite() *Site {
 	if x != nil {
 		return x.Site
 	}
@@ -438,7 +718,7 @@ type UpgradeCatalogAppRequest struct {
 
 func (x *UpgradeCatalogAppRequest) Reset() {
 	*x = UpgradeCatalogAppRequest{}
-	mi := &file_innkeeper_hosting_v1_catalog_proto_msgTypes[6]
+	mi := &file_innkeeper_hosting_v1_catalog_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -450,7 +730,7 @@ func (x *UpgradeCatalogAppRequest) String() string {
 func (*UpgradeCatalogAppRequest) ProtoMessage() {}
 
 func (x *UpgradeCatalogAppRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_catalog_proto_msgTypes[6]
+	mi := &file_innkeeper_hosting_v1_catalog_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -463,7 +743,7 @@ func (x *UpgradeCatalogAppRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpgradeCatalogAppRequest.ProtoReflect.Descriptor instead.
 func (*UpgradeCatalogAppRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_catalog_proto_rawDescGZIP(), []int{6}
+	return file_innkeeper_hosting_v1_catalog_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *UpgradeCatalogAppRequest) GetId() string {
@@ -489,7 +769,7 @@ type UpgradeCatalogAppResponse struct {
 
 func (x *UpgradeCatalogAppResponse) Reset() {
 	*x = UpgradeCatalogAppResponse{}
-	mi := &file_innkeeper_hosting_v1_catalog_proto_msgTypes[7]
+	mi := &file_innkeeper_hosting_v1_catalog_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -501,7 +781,7 @@ func (x *UpgradeCatalogAppResponse) String() string {
 func (*UpgradeCatalogAppResponse) ProtoMessage() {}
 
 func (x *UpgradeCatalogAppResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_catalog_proto_msgTypes[7]
+	mi := &file_innkeeper_hosting_v1_catalog_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -514,7 +794,7 @@ func (x *UpgradeCatalogAppResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpgradeCatalogAppResponse.ProtoReflect.Descriptor instead.
 func (*UpgradeCatalogAppResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_catalog_proto_rawDescGZIP(), []int{7}
+	return file_innkeeper_hosting_v1_catalog_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *UpgradeCatalogAppResponse) GetApp() *ContainerApp {
@@ -528,7 +808,7 @@ var File_innkeeper_hosting_v1_catalog_proto protoreflect.FileDescriptor
 
 const file_innkeeper_hosting_v1_catalog_proto_rawDesc = "" +
 	"\n" +
-	"\"innkeeper/hosting/v1/catalog.proto\x12\x14innkeeper.hosting.v1\x1a%innkeeper/hosting/v1/containers.proto\x1a innkeeper/hosting/v1/sites.proto\x1a\"innkeeper/options/v1/options.proto\"\x96\x02\n" +
+	"\"innkeeper/hosting/v1/catalog.proto\x12\x14innkeeper.hosting.v1\x1a%innkeeper/hosting/v1/containers.proto\x1a innkeeper/hosting/v1/sites.proto\x1a\"innkeeper/options/v1/options.proto\"\xdc\x02\n" +
 	"\n" +
 	"CatalogApp\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
@@ -540,7 +820,14 @@ const file_innkeeper_hosting_v1_catalog_proto_rawDesc = "" +
 	"\fmemory_bytes\x18\a \x01(\x04R\vmemoryBytes\x12\x1d\n" +
 	"\n" +
 	"disk_bytes\x18\b \x01(\x04R\tdiskBytes\x128\n" +
-	"\x05setup\x18\t \x01(\v2\".innkeeper.hosting.v1.CatalogSetupR\x05setup\"6\n" +
+	"\x05setup\x18\t \x01(\v2\".innkeeper.hosting.v1.CatalogSetupR\x05setup\x12D\n" +
+	"\twordpress\x18\n" +
+	" \x01(\v2&.innkeeper.hosting.v1.WordPressChoicesR\twordpress\"W\n" +
+	"\x10WordPressChoices\x12C\n" +
+	"\tlanguages\x18\x01 \x03(\v2%.innkeeper.hosting.v1.CatalogLanguageR\tlanguages\"9\n" +
+	"\x0fCatalogLanguage\x12\x12\n" +
+	"\x04code\x18\x01 \x01(\tR\x04code\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\"6\n" +
 	"\fCatalogSetup\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x12\n" +
 	"\x04text\x18\x02 \x01(\tR\x04text\"7\n" +
@@ -549,25 +836,38 @@ const file_innkeeper_hosting_v1_catalog_proto_rawDesc = "" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\"w\n" +
 	"\x17ListCatalogAppsResponse\x124\n" +
 	"\x04apps\x18\x01 \x03(\v2 .innkeeper.hosting.v1.CatalogAppR\x04apps\x12&\n" +
-	"\x0ffree_disk_bytes\x18\x02 \x01(\x04R\rfreeDiskBytes\"\xa4\x01\n" +
+	"\x0ffree_disk_bytes\x18\x02 \x01(\x04R\rfreeDiskBytes\"\xeb\x01\n" +
 	"\x18InstallCatalogAppRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12$\n" +
 	"\x0ecatalog_app_id\x18\x02 \x01(\tR\fcatalogAppId\x12\x12\n" +
 	"\x04name\x18\x03 \x01(\tR\x04name\x12\x16\n" +
 	"\x06domain\x18\x04 \x01(\tR\x06domain\x12\x17\n" +
-	"\aadd_www\x18\x05 \x01(\bR\x06addWww\"\x81\x01\n" +
+	"\aadd_www\x18\x05 \x01(\bR\x06addWww\x12E\n" +
+	"\twordpress\x18\x06 \x01(\v2'.innkeeper.hosting.v1.WordPressSettingsR\twordpress\"\x85\x01\n" +
+	"\x11WordPressSettings\x12\x14\n" +
+	"\x05title\x18\x01 \x01(\tR\x05title\x12\x1a\n" +
+	"\blanguage\x18\x02 \x01(\tR\blanguage\x12\x1d\n" +
+	"\n" +
+	"admin_user\x18\x03 \x01(\tR\tadminUser\x12\x1f\n" +
+	"\vadmin_email\x18\x04 \x01(\tR\n" +
+	"adminEmail\"\x81\x01\n" +
 	"\x19InstallCatalogAppResponse\x124\n" +
 	"\x03app\x18\x01 \x01(\v2\".innkeeper.hosting.v1.ContainerAppR\x03app\x12.\n" +
-	"\x04site\x18\x02 \x01(\v2\x1a.innkeeper.hosting.v1.SiteR\x04site\"F\n" +
+	"\x04site\x18\x02 \x01(\v2\x1a.innkeeper.hosting.v1.SiteR\x04site\"3\n" +
+	"\x18RetryInstallationRequest\x12\x17\n" +
+	"\asite_id\x18\x01 \x01(\tR\x06siteId\"K\n" +
+	"\x19RetryInstallationResponse\x12.\n" +
+	"\x04site\x18\x01 \x01(\v2\x1a.innkeeper.hosting.v1.SiteR\x04site\"F\n" +
 	"\x18UpgradeCatalogAppRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
 	"\brevision\x18\x02 \x01(\rR\brevision\"Q\n" +
 	"\x19UpgradeCatalogAppResponse\x124\n" +
-	"\x03app\x18\x01 \x01(\v2\".innkeeper.hosting.v1.ContainerAppR\x03app2\xac\x03\n" +
+	"\x03app\x18\x01 \x01(\v2\".innkeeper.hosting.v1.ContainerAppR\x03app2\xb7\x04\n" +
 	"\x0eCatalogService\x12\x83\x01\n" +
 	"\x0fListCatalogApps\x12,.innkeeper.hosting.v1.ListCatalogAppsRequest\x1a-.innkeeper.hosting.v1.ListCatalogAppsResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12\x88\x01\n" +
 	"\x11InstallCatalogApp\x12..innkeeper.hosting.v1.InstallCatalogAppRequest\x1a/.innkeeper.hosting.v1.InstallCatalogAppResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x88\x01\n" +
+	"\x11RetryInstallation\x12..innkeeper.hosting.v1.RetryInstallationRequest\x1a/.innkeeper.hosting.v1.RetryInstallationResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x88\x01\n" +
 	"\x11UpgradeCatalogApp\x12..innkeeper.hosting.v1.UpgradeCatalogAppRequest\x1a/.innkeeper.hosting.v1.UpgradeCatalogAppResponse\"\x12\xd2\xf3\x18\x0ehosting.manageB\xe3\x01\n" +
 	"\x18com.innkeeper.hosting.v1B\fCatalogProtoP\x01ZGgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1;hostingv1\xa2\x02\x03IHX\xaa\x02\x14Innkeeper.Hosting.V1\xca\x02\x14Innkeeper\\Hosting\\V1\xe2\x02 Innkeeper\\Hosting\\V1\\GPBMetadata\xea\x02\x16Innkeeper::Hosting::V1b\x06proto3"
 
@@ -583,36 +883,47 @@ func file_innkeeper_hosting_v1_catalog_proto_rawDescGZIP() []byte {
 	return file_innkeeper_hosting_v1_catalog_proto_rawDescData
 }
 
-var file_innkeeper_hosting_v1_catalog_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_innkeeper_hosting_v1_catalog_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_innkeeper_hosting_v1_catalog_proto_goTypes = []any{
 	(*CatalogApp)(nil),                // 0: innkeeper.hosting.v1.CatalogApp
-	(*CatalogSetup)(nil),              // 1: innkeeper.hosting.v1.CatalogSetup
-	(*ListCatalogAppsRequest)(nil),    // 2: innkeeper.hosting.v1.ListCatalogAppsRequest
-	(*ListCatalogAppsResponse)(nil),   // 3: innkeeper.hosting.v1.ListCatalogAppsResponse
-	(*InstallCatalogAppRequest)(nil),  // 4: innkeeper.hosting.v1.InstallCatalogAppRequest
-	(*InstallCatalogAppResponse)(nil), // 5: innkeeper.hosting.v1.InstallCatalogAppResponse
-	(*UpgradeCatalogAppRequest)(nil),  // 6: innkeeper.hosting.v1.UpgradeCatalogAppRequest
-	(*UpgradeCatalogAppResponse)(nil), // 7: innkeeper.hosting.v1.UpgradeCatalogAppResponse
-	(*ContainerApp)(nil),              // 8: innkeeper.hosting.v1.ContainerApp
-	(*Site)(nil),                      // 9: innkeeper.hosting.v1.Site
+	(*WordPressChoices)(nil),          // 1: innkeeper.hosting.v1.WordPressChoices
+	(*CatalogLanguage)(nil),           // 2: innkeeper.hosting.v1.CatalogLanguage
+	(*CatalogSetup)(nil),              // 3: innkeeper.hosting.v1.CatalogSetup
+	(*ListCatalogAppsRequest)(nil),    // 4: innkeeper.hosting.v1.ListCatalogAppsRequest
+	(*ListCatalogAppsResponse)(nil),   // 5: innkeeper.hosting.v1.ListCatalogAppsResponse
+	(*InstallCatalogAppRequest)(nil),  // 6: innkeeper.hosting.v1.InstallCatalogAppRequest
+	(*WordPressSettings)(nil),         // 7: innkeeper.hosting.v1.WordPressSettings
+	(*InstallCatalogAppResponse)(nil), // 8: innkeeper.hosting.v1.InstallCatalogAppResponse
+	(*RetryInstallationRequest)(nil),  // 9: innkeeper.hosting.v1.RetryInstallationRequest
+	(*RetryInstallationResponse)(nil), // 10: innkeeper.hosting.v1.RetryInstallationResponse
+	(*UpgradeCatalogAppRequest)(nil),  // 11: innkeeper.hosting.v1.UpgradeCatalogAppRequest
+	(*UpgradeCatalogAppResponse)(nil), // 12: innkeeper.hosting.v1.UpgradeCatalogAppResponse
+	(*ContainerApp)(nil),              // 13: innkeeper.hosting.v1.ContainerApp
+	(*Site)(nil),                      // 14: innkeeper.hosting.v1.Site
 }
 var file_innkeeper_hosting_v1_catalog_proto_depIdxs = []int32{
-	1, // 0: innkeeper.hosting.v1.CatalogApp.setup:type_name -> innkeeper.hosting.v1.CatalogSetup
-	0, // 1: innkeeper.hosting.v1.ListCatalogAppsResponse.apps:type_name -> innkeeper.hosting.v1.CatalogApp
-	8, // 2: innkeeper.hosting.v1.InstallCatalogAppResponse.app:type_name -> innkeeper.hosting.v1.ContainerApp
-	9, // 3: innkeeper.hosting.v1.InstallCatalogAppResponse.site:type_name -> innkeeper.hosting.v1.Site
-	8, // 4: innkeeper.hosting.v1.UpgradeCatalogAppResponse.app:type_name -> innkeeper.hosting.v1.ContainerApp
-	2, // 5: innkeeper.hosting.v1.CatalogService.ListCatalogApps:input_type -> innkeeper.hosting.v1.ListCatalogAppsRequest
-	4, // 6: innkeeper.hosting.v1.CatalogService.InstallCatalogApp:input_type -> innkeeper.hosting.v1.InstallCatalogAppRequest
-	6, // 7: innkeeper.hosting.v1.CatalogService.UpgradeCatalogApp:input_type -> innkeeper.hosting.v1.UpgradeCatalogAppRequest
-	3, // 8: innkeeper.hosting.v1.CatalogService.ListCatalogApps:output_type -> innkeeper.hosting.v1.ListCatalogAppsResponse
-	5, // 9: innkeeper.hosting.v1.CatalogService.InstallCatalogApp:output_type -> innkeeper.hosting.v1.InstallCatalogAppResponse
-	7, // 10: innkeeper.hosting.v1.CatalogService.UpgradeCatalogApp:output_type -> innkeeper.hosting.v1.UpgradeCatalogAppResponse
-	8, // [8:11] is the sub-list for method output_type
-	5, // [5:8] is the sub-list for method input_type
-	5, // [5:5] is the sub-list for extension type_name
-	5, // [5:5] is the sub-list for extension extendee
-	0, // [0:5] is the sub-list for field type_name
+	3,  // 0: innkeeper.hosting.v1.CatalogApp.setup:type_name -> innkeeper.hosting.v1.CatalogSetup
+	1,  // 1: innkeeper.hosting.v1.CatalogApp.wordpress:type_name -> innkeeper.hosting.v1.WordPressChoices
+	2,  // 2: innkeeper.hosting.v1.WordPressChoices.languages:type_name -> innkeeper.hosting.v1.CatalogLanguage
+	0,  // 3: innkeeper.hosting.v1.ListCatalogAppsResponse.apps:type_name -> innkeeper.hosting.v1.CatalogApp
+	7,  // 4: innkeeper.hosting.v1.InstallCatalogAppRequest.wordpress:type_name -> innkeeper.hosting.v1.WordPressSettings
+	13, // 5: innkeeper.hosting.v1.InstallCatalogAppResponse.app:type_name -> innkeeper.hosting.v1.ContainerApp
+	14, // 6: innkeeper.hosting.v1.InstallCatalogAppResponse.site:type_name -> innkeeper.hosting.v1.Site
+	14, // 7: innkeeper.hosting.v1.RetryInstallationResponse.site:type_name -> innkeeper.hosting.v1.Site
+	13, // 8: innkeeper.hosting.v1.UpgradeCatalogAppResponse.app:type_name -> innkeeper.hosting.v1.ContainerApp
+	4,  // 9: innkeeper.hosting.v1.CatalogService.ListCatalogApps:input_type -> innkeeper.hosting.v1.ListCatalogAppsRequest
+	6,  // 10: innkeeper.hosting.v1.CatalogService.InstallCatalogApp:input_type -> innkeeper.hosting.v1.InstallCatalogAppRequest
+	9,  // 11: innkeeper.hosting.v1.CatalogService.RetryInstallation:input_type -> innkeeper.hosting.v1.RetryInstallationRequest
+	11, // 12: innkeeper.hosting.v1.CatalogService.UpgradeCatalogApp:input_type -> innkeeper.hosting.v1.UpgradeCatalogAppRequest
+	5,  // 13: innkeeper.hosting.v1.CatalogService.ListCatalogApps:output_type -> innkeeper.hosting.v1.ListCatalogAppsResponse
+	8,  // 14: innkeeper.hosting.v1.CatalogService.InstallCatalogApp:output_type -> innkeeper.hosting.v1.InstallCatalogAppResponse
+	10, // 15: innkeeper.hosting.v1.CatalogService.RetryInstallation:output_type -> innkeeper.hosting.v1.RetryInstallationResponse
+	12, // 16: innkeeper.hosting.v1.CatalogService.UpgradeCatalogApp:output_type -> innkeeper.hosting.v1.UpgradeCatalogAppResponse
+	13, // [13:17] is the sub-list for method output_type
+	9,  // [9:13] is the sub-list for method input_type
+	9,  // [9:9] is the sub-list for extension type_name
+	9,  // [9:9] is the sub-list for extension extendee
+	0,  // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_hosting_v1_catalog_proto_init() }
@@ -628,7 +939,7 @@ func file_innkeeper_hosting_v1_catalog_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_hosting_v1_catalog_proto_rawDesc), len(file_innkeeper_hosting_v1_catalog_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   8,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

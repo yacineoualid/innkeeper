@@ -107,9 +107,14 @@ func (h siteHandler) list(ctx context.Context, q *db.Queries, account *uuid.UUID
 	if err != nil {
 		return nil, err
 	}
+	installations, err := h.s.installationsOf(ctx, q, ids)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]*hostingv1.Site, len(rows))
 	for i, r := range rows {
 		out[i] = siteMessage(r, bySite[r.ID], ipv4, ipv6)
+		out[i].Installation = installations[r.ID]
 		out[i].PathRoutes = routesBySite[r.ID]
 		out[i].PreviewDomain = site.PreviewDomain(r.Name, r.AccountName, ipv4)
 		if o, ok := objects[r.ID]; ok {
@@ -247,9 +252,11 @@ type newSite struct {
 	domains []newDomain
 	// locked closes the site to visitors from the start.
 	locked bool
-	by     uuid.UUID
-	ip     netip.Addr
-	now    time.Time
+	// catalog is the app of the catalogue that it is for, for the audit log.
+	catalog string
+	by      uuid.UUID
+	ip      netip.Addr
+	now     time.Time
 }
 
 // insert makes a site. The caller holds the project's lock.
@@ -276,6 +283,9 @@ func (h siteHandler) insert(ctx context.Context, tx pgx.Tx, q *db.Queries, a db.
 			return created, err
 		}
 		details["locked"] = "yes"
+	}
+	if n.catalog != "" {
+		details["catalog"] = n.catalog
 	}
 	if _, err := audit.Append(ctx, q, n.now, audit.Event{
 		Action: audit.ActionSiteCreated, ActorUserID: &n.by, ActorIP: &n.ip,
@@ -433,6 +443,9 @@ func (h siteHandler) RemoveSite(ctx context.Context, req *hostingv1.RemoveSiteRe
 	ip := auth.PeerAddr(ctx)
 	now := s.cfg.Now()
 	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+		if _, err := lockSite(ctx, q, id); err != nil {
+			return err
+		}
 		return h.remove(ctx, tx, q, id, p.UserID, ip, now)
 	})
 	if err != nil {
@@ -441,7 +454,8 @@ func (h siteHandler) RemoveSite(ctx context.Context, req *hostingv1.RemoveSiteRe
 	return &hostingv1.RemoveSiteResponse{}, nil
 }
 
-// remove removes a site.
+// remove removes a site, and an installation in it that is not done. The
+// caller holds the project's lock.
 func (h siteHandler) remove(ctx context.Context, tx pgx.Tx, q *db.Queries, id, by uuid.UUID, ip netip.Addr, now time.Time) error {
 	st, err := q.RemoveSite(ctx, db.RemoveSiteParams{ID: id, Now: now})
 	if store.IsNotFound(err) {
@@ -454,6 +468,9 @@ func (h siteHandler) remove(ctx context.Context, tx pgx.Tx, q *db.Queries, id, b
 		return err
 	}
 	if err := q.DeleteSitePathRoutes(ctx, id); err != nil {
+		return err
+	}
+	if err := h.s.endInstallation(ctx, tx, q, id, by, ip, now); err != nil {
 		return err
 	}
 	if _, err := audit.Append(ctx, q, now, audit.Event{

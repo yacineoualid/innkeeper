@@ -29,6 +29,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/hosting/catalog"
 	"github.com/yacineoualid/innkeeper/internal/hosting/container"
 	"github.com/yacineoualid/innkeeper/internal/hosting/database"
+	"github.com/yacineoualid/innkeeper/internal/hosting/installation"
 	"github.com/yacineoualid/innkeeper/internal/hosting/process"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
@@ -104,6 +105,8 @@ func New(st *store.Store, nodeSvc *nodes.Service, events Publisher, cfg Config, 
 	nodeSvc.OnDeleted(database.UserKind, s.databaseUserDeleted)
 	nodeSvc.OnDeleted(process.Kind, s.processDeleted)
 	nodeSvc.OnDeleted(container.Kind, s.containerAppDeleted)
+	nodeSvc.OnReady(installation.Kind, s.installationFinished)
+	nodeSvc.OnDeleted(installation.Kind, s.installationDeleted)
 	return s
 }
 
@@ -131,6 +134,7 @@ func (s *Service) Subscribers() []jobs.Subscriber {
 		{Name: "databases-sync", Types: []string{EventDatabaseChanged}, Handle: s.syncDatabase},
 		{Name: "database-users-sync", Types: []string{EventDatabaseUserChanged}, Handle: s.syncDatabaseUser},
 		{Name: "processes-sync", Types: []string{EventProcessChanged}, Handle: s.syncProcess},
+		{Name: "app-installations-sync", Types: []string{EventInstallationChanged}, Handle: s.syncInstallation},
 		{Name: "container-apps-sync", Types: []string{EventContainerAppChanged}, Handle: s.syncContainerApp},
 		// The server's public address names the database tools' host.
 		{Name: "database-tools-sync", Types: []string{setup.EventChanged}, Handle: s.syncAllDatabaseTools},
