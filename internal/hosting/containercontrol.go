@@ -21,8 +21,8 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
 
-// Starting, stopping and restarting container apps, their services' output
-// and the size of their volumes (ADR-0026). As for processes, a stop is part
+// Starting, stopping and restarting container apps, updating their images,
+// their services' output and the size of their volumes (ADR-0026). As for processes, a stop is part
 // of the desired state, and the others are agent requests (ADR-0022).
 
 func (h containerHandler) StartContainerApp(ctx context.Context, req *hostingv1.StartContainerAppRequest) (*hostingv1.StartContainerAppResponse, error) {
@@ -134,21 +134,52 @@ func (h containerHandler) RestartContainerApp(ctx context.Context, req *hostingv
 	if err := s.askError(ctx, "ask the server to restart the container app", resp, err); err != nil {
 		return nil, err
 	}
-	details := map[string]string{"project": app.AccountName, "name": app.Name}
-	if req.GetService() != "" {
-		details["service"] = req.GetService()
-	}
-	ip := auth.PeerAddr(ctx)
-	if err := s.store.Tx(ctx, func(q *db.Queries) error {
-		_, err := audit.Append(ctx, q, s.cfg.Now(), audit.Event{
-			Action: audit.ActionContainerAppRestarted, ActorUserID: &p.UserID, ActorIP: &ip,
-			TargetType: "container_app", TargetID: app.ID.String(), Details: details,
-		})
-		return err
-	}); err != nil {
+	if err := h.record(ctx, p, app, audit.ActionContainerAppRestarted, req.GetService()); err != nil {
 		return nil, s.fail(ctx, "record the restart", err)
 	}
 	return &hostingv1.RestartContainerAppResponse{}, nil
+}
+
+// record writes what a person had an app's server do to the audit log.
+func (h containerHandler) record(ctx context.Context, p *auth.Principal, app db.GetContainerAppRow, action, service string) error {
+	details := map[string]string{"project": app.AccountName, "name": app.Name}
+	if service != "" {
+		details["service"] = service
+	}
+	ip := auth.PeerAddr(ctx)
+	return h.s.store.Tx(ctx, func(q *db.Queries) error {
+		_, err := audit.Append(ctx, q, h.s.cfg.Now(), audit.Event{
+			Action: action, ActorUserID: &p.UserID, ActorIP: &ip,
+			TargetType: "container_app", TargetID: app.ID.String(), Details: details,
+		})
+		return err
+	})
+}
+
+// UpdateContainerImages asks the app's server to download the newest image
+// of each tag in its file.
+func (h containerHandler) UpdateContainerImages(ctx context.Context, req *hostingv1.UpdateContainerImagesRequest) (*hostingv1.UpdateContainerImagesResponse, error) {
+	p, ok := auth.PrincipalFrom(ctx)
+	if !ok {
+		return nil, connect.NewError(connect.CodeUnauthenticated, "sign in to continue")
+	}
+	app, err := h.live(ctx, req.GetId(), "")
+	if err != nil {
+		return nil, err
+	}
+	if app.Stopped {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, app.Name+" is stopped: start it first")
+	}
+	resp, err := h.s.nodes.Ask(ctx, app.NodeID, &agentv1.AgentRequest{Body: &agentv1.AgentRequest_UpdateContainerImages{
+		UpdateContainerImages: &agentv1.UpdateContainerImagesRequest{Account: app.AccountName, App: app.Name},
+	}}, 0)
+	if err := h.s.askError(ctx, "ask the server to update an app's images", resp, err); err != nil {
+		return nil, err
+	}
+	if err := h.record(ctx, p, app, audit.ActionContainerImages, ""); err != nil {
+		return nil, h.s.fail(ctx, "record the update", err)
+	}
+	return &hostingv1.UpdateContainerImagesResponse{}, nil
 }
 
 // ReadContainerLog asks the app's server for the end of a service's output.
@@ -218,9 +249,16 @@ var serviceStates = map[agentv1.ContainerServiceStatus_State]hostingv1.Container
 	agentv1.ContainerServiceStatus_STATE_FAILED:     hostingv1.ContainerServiceState_CONTAINER_SERVICE_STATE_FAILED,
 }
 
-// showStates adds what an app's server last said of its services. One that
-// it did not name, such as a new one, has no state yet.
-func showStates(services []*hostingv1.ComposeService, report []byte) {
+// updateStates are the agent's states of an update of images as the API's.
+var updateStates = map[agentv1.ImageUpdate_State]hostingv1.ImageUpdateState{
+	agentv1.ImageUpdate_STATE_RUNNING: hostingv1.ImageUpdateState_IMAGE_UPDATE_STATE_RUNNING,
+	agentv1.ImageUpdate_STATE_DONE:    hostingv1.ImageUpdateState_IMAGE_UPDATE_STATE_DONE,
+	agentv1.ImageUpdate_STATE_FAILED:  hostingv1.ImageUpdateState_IMAGE_UPDATE_STATE_FAILED,
+}
+
+// showReport adds what an app's server last said of its services and images.
+// A service that it did not name, such as a new one, has no state yet.
+func showReport(app *hostingv1.ContainerApp, report []byte) {
 	var r agentv1.ContainerAppReport
 	if len(report) == 0 || proto.Unmarshal(report, &r) != nil {
 		return
@@ -229,9 +267,13 @@ func showStates(services []*hostingv1.ComposeService, report []byte) {
 	for _, s := range r.GetServices() {
 		byName[s.GetName()] = s
 	}
-	for _, s := range services {
+	for _, s := range app.GetServices() {
 		if st := byName[s.GetName()]; st != nil {
 			s.State, s.Message = serviceStates[st.GetState()], st.GetMessage()
+			s.ImageDigest, s.ImageCreatedAt = st.GetImageDigest(), st.GetImageCreatedAt()
 		}
+	}
+	if u := r.GetImageUpdate(); u != nil {
+		app.ImageUpdate = &hostingv1.ImageUpdate{State: updateStates[u.GetState()], At: u.GetAt(), Message: u.GetMessage(), Services: u.GetServices()}
 	}
 }

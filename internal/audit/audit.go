@@ -97,6 +97,7 @@ const (
 	ActionContainerAppStarted   = "hosting.container_app_started"
 	ActionContainerAppStopped   = "hosting.container_app_stopped"
 	ActionContainerAppRestarted = "hosting.container_app_restarted"
+	ActionContainerImages       = "hosting.container_app_images_updated"
 	ActionRegistryLoginSet      = "hosting.registry_login_set"
 	ActionRegistryLoginRemoved  = "hosting.registry_login_removed"
 	ActionSetupAnswersSaved     = "setup.answers_saved"

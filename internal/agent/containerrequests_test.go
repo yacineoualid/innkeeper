@@ -263,7 +263,7 @@ func TestContainerRequests(t *testing.T) {
 	stopped := proto.CloneOf(o)
 	stopped.GetContainerApp().Stopped = true
 	h.apps["shop"] = stopped
-	if e := ask(restart("")).GetError(); e.GetCode() != invalid || e.GetMessage() != "shop is stopped: start it instead" {
+	if e := ask(restart("")).GetError(); e.GetCode() != invalid || e.GetMessage() != "shop is stopped: start it first" {
 		t.Errorf("a stopped app: %v", e)
 	}
 	stopped.Deleted = true

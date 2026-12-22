@@ -48,8 +48,14 @@ func web() *agentv1.ContainerServiceSpec {
 	}
 }
 
+// webImage is the ID of the image that service has.
+const webImage = "5d41402abc4b2a76b9719d911017c5925d41402abc4b2a76b9719d911017c592"
+
 func service(spec *agentv1.ContainerServiceSpec) Service {
-	return Service{Account: alice, App: "shop", Network: 7, Spec: spec, Host: 12, Limits: true, PortsUnit: "ports.service"}
+	return Service{
+		Account: alice, App: "shop", Network: 7, Spec: spec, Host: 12, Limits: true, PortsUnit: "ports.service",
+		Image: ImageConfig{ID: webImage},
+	}
 }
 
 func TestUnitFile(t *testing.T) {
@@ -72,7 +78,7 @@ func TestUnitFile(t *testing.T) {
 		" --publish 127.0.0.1:20001:80 --volume " + mounts + "/folder0:/etc/app:ro --volume shop_data:/data --tmpfs /cache:mode=1777,size=1048576" +
 		" --volume " + mounts + "/folder1:/app --volume " + mounts + "/file0:/etc/one.conf:ro --user 70:70 --workdir /srv --init --read-only --read-only-tmpfs=false" +
 		" --shm-size 67108864b --stop-signal SIGINT --cap-drop ALL --memory 268435456b --pids-limit 100" +
-		` ghcr.io/me/app:2 sh -c "echo \"$$HOME\" 100%%\x0aexit"`
+		" " + webImage + ` sh -c "echo \"$$HOME\" 100%%\x0aexit"`
 	if l := line("ExecStart="); l != want {
 		t.Errorf("command:\n got %s\nwant %s", l, want)
 	}
@@ -248,6 +254,31 @@ func TestAppUpdate(t *testing.T) {
 	}
 }
 
+func TestAppImages(t *testing.T) {
+	var a App
+	use := func(ids map[string]string) string {
+		a.UseImages(ids)
+		return strings.Join(a.Unused, " ")
+	}
+	if got := use(map[string]string{"pg:16": "p1", "web:1": "w1"}); got != "" {
+		t.Errorf("at first: %q", got)
+	}
+	if got := use(map[string]string{"pg:16": "p1", "web:1": "w2"}); got != "w1" {
+		t.Errorf("a newer image: %q", got)
+	}
+	// Another name for it: the name goes before the ID.
+	if got := use(map[string]string{"pg:16": "p1", "web:2": "w3"}); got != "web:1 w1 w2" {
+		t.Errorf("another name: %q", got)
+	}
+	// Back to an earlier one, which is used again.
+	if got := use(map[string]string{"pg:16": "p1", "web:1": "w2"}); got != "web:2 w1 w3" {
+		t.Errorf("back: %q", got)
+	}
+	if got := use(nil); got != "pg:16 web:1 web:2 w1 w3 p1 w2" || len(a.Images) != 0 {
+		t.Errorf("removed: %q", got)
+	}
+}
+
 func TestWriteService(t *testing.T) {
 	h := &Host{Root: t.TempDir()}
 	spec := web()
@@ -376,13 +407,13 @@ func TestHealthOf(t *testing.T) {
 }
 
 func TestParseImage(t *testing.T) {
-	c, err := parseImage(`[{"Id":"ab","Digest":"sha256:cd","Config":{"Entrypoint":["/init"],"Cmd":["x"]},
+	c, err := parseImage(`[{"Id":"` + webImage + `","Digest":"sha256:cd","Created":"2026-12-01T10:00:00.5Z","Config":{"Entrypoint":["/init"],"Cmd":["x"]},
 		"Healthcheck":{"Test":["CMD","curl","-f","http://localhost"],"Interval":30000000000,"Timeout":1500000000,"Retries":3}}]`)
-	if err != nil || c.ID != "ab" || c.Digest != "sha256:cd" || !slices.Equal(c.Entrypoint, []string{"/init"}) ||
+	if err != nil || c.ID != webImage || c.Digest != "sha256:cd" || c.Created.Unix() != 1796119200 || !slices.Equal(c.Entrypoint, []string{"/init"}) ||
 		c.Health.Interval != 30 || c.Health.Timeout != 2 || c.Health.Retries != 3 || len(c.Health.Test) != 4 {
 		t.Errorf("%+v, %v", c, err)
 	}
-	for _, bad := range []string{"", "{}", "[]", "[{},{}]"} {
+	for _, bad := range []string{"", "{}", "[]", "[{},{}]", `[{"Id":"--privileged"}]`} {
 		if _, err := parseImage(bad); err == nil {
 			t.Errorf("%q: accepted", bad)
 		}

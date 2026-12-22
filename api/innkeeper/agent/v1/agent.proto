@@ -148,6 +148,29 @@ message EdgeReport {
 // node found it when it last looked.
 message ContainerAppReport {
   repeated ContainerServiceStatus services = 1;
+  // The last update of its images since the agent started; not set without
+  // one.
+  ImageUpdate image_update = 2;
+}
+
+// ImageUpdate is how an update of a container app's images goes or went
+// (UpdateContainerImagesRequest).
+message ImageUpdate {
+  enum State {
+    STATE_UNSPECIFIED = 0;
+    // The images are being downloaded; the app runs on meanwhile.
+    STATE_RUNNING = 1;
+    STATE_DONE = 2;
+    // An image could not be downloaded, and nothing changed.
+    STATE_FAILED = 3;
+  }
+  State state = 1;
+  // When it began, or ended.
+  google.protobuf.Timestamp at = 2;
+  // Why it failed, for people.
+  string message = 3;
+  // The services that got a newer image, by name.
+  repeated string services = 4;
 }
 
 // ContainerServiceStatus is how one service of a container app does.
@@ -174,6 +197,10 @@ message ContainerServiceStatus {
   State state = 2;
   // What is wrong or awaited, for people; empty when all is well.
   string message = 3;
+  // The image that it runs, as its registry calls it, such as sha256:0123…,
+  // and when that was made; not set before the image is on the node.
+  string image_digest = 4;
+  google.protobuf.Timestamp image_created_at = 5;
 }
 
 // ConnectResponse is a message from the control plane.
@@ -211,6 +238,7 @@ message AgentRequest {
     ReadContainerLogRequest read_container_log = 22;
     RestartContainerAppRequest restart_container_app = 23;
     ReadVolumeSizesRequest read_volume_sizes = 24;
+    UpdateContainerImagesRequest update_container_images = 25;
   }
 }
 
@@ -234,6 +262,7 @@ message AgentResponse {
     ReadContainerLogResponse read_container_log = 22;
     RestartContainerAppResponse restart_container_app = 23;
     ReadVolumeSizesResponse read_volume_sizes = 24;
+    UpdateContainerImagesResponse update_container_images = 25;
   }
 }
 
@@ -416,6 +445,18 @@ message RestartContainerAppRequest {
 // RestartContainerAppResponse says that the services are starting again: one
 // may wait for another for long, and the app's status says how they do.
 message RestartContainerAppResponse {}
+
+// UpdateContainerImagesRequest downloads the newest image of each tag that a
+// container app names, and restarts the services that got another one
+// (ADR-0026, decision 10). An app that is stopped is refused.
+message UpdateContainerImagesRequest {
+  string account = 1;
+  string app = 2;
+}
+
+// UpdateContainerImagesResponse says that the download began: the app's
+// status says how it goes (ImageUpdate).
+message UpdateContainerImagesResponse {}
 
 // ReadVolumeSizesRequest asks how much the named volumes of a container app
 // take on the disk.

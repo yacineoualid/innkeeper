@@ -56,6 +56,13 @@ service ContainerAppService {
   rpc RestartContainerApp(RestartContainerAppRequest) returns (RestartContainerAppResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
   }
+  // UpdateContainerImages has an app's server download the newest image of
+  // each tag in its file, and restart the services that got another one. It
+  // answers once the download began; the app says how it goes. A server that
+  // is not connected answers FailedPrecondition.
+  rpc UpdateContainerImages(UpdateContainerImagesRequest) returns (UpdateContainerImagesResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
   // ReadContainerLog returns the end of a service's output, which its
   // server's journal keeps, read when asked (ADR-0022, ADR-0026).
   rpc ReadContainerLog(ReadContainerLogRequest) returns (ReadContainerLogResponse) {
@@ -100,6 +107,30 @@ message ContainerApp {
   google.protobuf.Timestamp created_at = 11;
   // Stopped until it is started again.
   bool stopped = 12;
+  // The last update of its images; not set without one, or once the
+  // server's agent started again.
+  ImageUpdate image_update = 13;
+}
+
+// ImageUpdateState is how an update of an app's images goes.
+enum ImageUpdateState {
+  IMAGE_UPDATE_STATE_UNSPECIFIED = 0;
+  // The images are being downloaded; the app runs on meanwhile.
+  IMAGE_UPDATE_STATE_RUNNING = 1;
+  IMAGE_UPDATE_STATE_DONE = 2;
+  // An image could not be downloaded, and nothing changed.
+  IMAGE_UPDATE_STATE_FAILED = 3;
+}
+
+// ImageUpdate is how an update of an app's images goes or went.
+message ImageUpdate {
+  ImageUpdateState state = 1;
+  // When it began, or ended.
+  google.protobuf.Timestamp at = 2;
+  // Why it failed.
+  string message = 3;
+  // The services that got a newer image; none if all were the newest.
+  repeated string services = 4;
 }
 
 // ComposeService is a service of a Compose file, as Innkeeper runs it.
@@ -118,6 +149,10 @@ message ComposeService {
   ContainerServiceState state = 6;
   // What is wrong or awaited, from the server; empty when all is well.
   string message = 7;
+  // The image that it runs, as its registry calls it, such as sha256:0123…,
+  // and when that was made. It stays the same until the images are updated.
+  string image_digest = 8;
+  google.protobuf.Timestamp image_created_at = 9;
 }
 
 // ContainerServiceState is how a service of a container app does.
@@ -286,6 +321,12 @@ message RestartContainerAppRequest {
 }
 
 message RestartContainerAppResponse {}
+
+message UpdateContainerImagesRequest {
+  string id = 1;
+}
+
+message UpdateContainerImagesResponse {}
 
 message ReadContainerLogRequest {
   string id = 1;

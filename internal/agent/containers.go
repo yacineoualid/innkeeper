@@ -77,6 +77,12 @@ type containerApps struct {
 	seen    map[string]string
 	// portNotes say what is wrong with the services' ports, by unit.
 	portNotes map[string]string
+	// running are the images that each app's services run, by object ID and
+	// service, and updates the last update of each app's.
+	running map[string]map[string]podman.ImageConfig
+	updates map[string]*imageUpdate
+	// unused is which apps have images left to remove, by object ID.
+	unused map[string]bool
 }
 
 type applied struct {
@@ -161,6 +167,16 @@ func serviceUnit(spec *agentv1.ContainerAppSpec, service string) string {
 }
 
 func (c *containerApps) Apply(ctx context.Context, obj *agentv1.DesiredObject) Result {
+	r := c.apply(ctx, obj)
+	c.addImages(obj.GetId(), r.Containers)
+	if r.State == agentv1.ObjectState_OBJECT_STATE_READY {
+		// The containers that ran the app's old images are gone.
+		c.cleanImages(ctx, obj.GetId(), obj.GetContainerApp())
+	}
+	return r
+}
+
+func (c *containerApps) apply(ctx context.Context, obj *agentv1.DesiredObject) Result {
 	spec := obj.GetContainerApp()
 	if err := podman.CheckApp(spec, false); err != nil {
 		return failed("BadSpec", err.Error())
@@ -231,16 +247,15 @@ func (c *containerApps) install(ctx context.Context, obj *agentv1.DesiredObject,
 	if err != nil {
 		return fail("SystemError", err)
 	}
-	images, bad := c.images(ctx, obj, a, spec)
-	if bad != nil {
-		return nil, bad
-	}
-
 	app, err := c.host.LoadApp(a.Name, spec.GetName())
 	if err != nil {
 		return fail("SystemError", err)
 	}
-	unused := app.Images
+	images, bad := c.images(ctx, obj, a, spec, app.Images)
+	if bad != nil {
+		return nil, bad
+	}
+	c.useImages(obj.GetId(), spec, &app, images)
 	gone, err := app.Update(spec.GetNetwork(), spec.GetServices())
 	if err == nil {
 		// First, so that a service taken out of the file is known until its
@@ -304,7 +319,7 @@ func (c *containerApps) install(ctx context.Context, obj *agentv1.DesiredObject,
 		}
 		return nil, &r
 	}
-	c.removeImages(ctx, a, obj.GetId(), spec, unused)
+	c.updated(obj.GetId())
 	return changed, nil
 }
 
@@ -589,7 +604,7 @@ func (c *containerApps) problemOf(s *agentv1.ContainerServiceSpec, unit string, 
 
 func (c *containerApps) unitProblem(s *agentv1.ContainerServiceSpec, unit string, st unitState) *problem {
 	switch {
-	case st.Active == "active":
+	case st.Active == "active" && !st.Queued: // else it is about to start again
 		switch passed, why := c.health(unit, st.Run); {
 		case why != "":
 			return &problem{reason: "Unhealthy", state: agentv1.ContainerServiceStatus_STATE_UNHEALTHY, what: "does not pass its health check: " + why}
@@ -632,184 +647,6 @@ func (c *containerApps) output(ctx context.Context, spec *agentv1.ContainerAppSp
 		return ""
 	}
 	return "\n" + strings.Join(lines, "\n")
-}
-
-// images returns the services' images. One that is not in the account's
-// storage is downloaded in the background, and the app is looked at again
-// afterwards; until then a Result says so.
-func (c *containerApps) images(ctx context.Context, obj *agentv1.DesiredObject, a podman.Account, spec *agentv1.ContainerAppSpec) (map[string]podman.ImageConfig, *Result) {
-	fail := func(reason, msg string) (map[string]podman.ImageConfig, *Result) {
-		r := failed(reason, msg)
-		return nil, &r
-	}
-	auth, err := c.host.WriteLogins(a.Name, spec.GetName(), spec.GetRegistryLogins())
-	if err != nil {
-		return fail("SystemError", err.Error())
-	}
-	names := map[string]bool{}
-	for _, s := range spec.GetServices() {
-		names[s.GetImage()] = true
-	}
-	images, err := podman.Images(ctx, c.podman, a, slices.Sorted(maps.Keys(names)))
-	if err != nil {
-		return fail("ImageError", err.Error())
-	}
-	var missing []string
-	for _, n := range slices.Sorted(maps.Keys(names)) {
-		if _, ok := images[n]; !ok {
-			missing = append(missing, n)
-		}
-	}
-	if len(missing) == 0 {
-		return images, nil
-	}
-
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.pulls == nil {
-		c.pulls = map[string]*pull{}
-	}
-	var todo, going []string
-	var broken *pull
-	var brokenName string
-	for _, n := range missing {
-		p := c.pulls[a.Name+" "+n]
-		switch {
-		case p != nil && p.running:
-			going = append(going, shortImage(n))
-		case p != nil && p.err != nil && p.generation == obj.GetGeneration() && c.now().Sub(p.at) < pullAgain(p.err):
-			broken, brokenName = p, n
-		default:
-			todo, going = append(todo, n), append(going, shortImage(n))
-			c.pulls[a.Name+" "+n] = &pull{running: true, generation: obj.GetGeneration()}
-		}
-	}
-	if len(todo) > 0 {
-		c.startDownload(a, obj.GetId(), todo, auth) //nolint:contextcheck // it outlives this call
-	}
-	if broken != nil {
-		return fail("ImageNotDownloaded", pullProblem(brokenName, broken.err))
-	}
-	r := degraded("Downloading", "it downloads "+strings.Join(going, " and ")+"; its services start once it is done")
-	return nil, &r
-}
-
-// startDownload downloads images one after the other in the background, once
-// an earlier download of the app's is done. The caller holds the lock.
-func (c *containerApps) startDownload(a podman.Account, id string, names []string, auth string) {
-	bg := c.bg
-	if bg == nil {
-		bg = context.Background()
-	}
-	ctx, cancel := context.WithCancel(bg)
-	before := c.downloads[id]
-	d := &download{cancel: cancel, done: make(chan struct{})}
-	if c.downloads == nil {
-		c.downloads = map[string]*download{}
-	}
-	c.downloads[id] = d
-	go func() {
-		defer close(d.done)
-		defer cancel()
-		if before != nil {
-			<-before.done
-		}
-		for _, n := range names {
-			c.pull(ctx, a, n, auth)
-		}
-		c.mu.Lock()
-		if c.downloads[id] == d {
-			delete(c.downloads, id)
-		}
-		c.mu.Unlock()
-		if c.requeue != nil && ctx.Err() == nil {
-			c.requeue(container.Kind, id)
-		}
-	}()
-}
-
-// pull downloads one image and records how it went.
-func (c *containerApps) pull(ctx context.Context, a podman.Account, name, auth string) {
-	ctx, cancel := context.WithTimeout(ctx, pullTime)
-	defer cancel()
-	c.log.Info("downloading an image", "account", a.Name, "image", name)
-	err := c.host.Pull(ctx, c.podman, a, name, auth)
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if err == nil || errors.Is(ctx.Err(), context.Canceled) {
-		delete(c.pulls, a.Name+" "+name)
-		return
-	}
-	c.log.Warn("cannot download an image", "account", a.Name, "image", name, "error", err)
-	p := c.pulls[a.Name+" "+name]
-	p.running, p.err, p.at = false, err, c.now()
-}
-
-// stopDownload ends an app's downloads, before the app is removed.
-func (c *containerApps) stopDownload(id string) {
-	for {
-		c.mu.Lock()
-		d := c.downloads[id]
-		c.mu.Unlock()
-		if d == nil {
-			return
-		}
-		d.cancel()
-		<-d.done
-	}
-}
-
-func pullAgain(err error) time.Duration {
-	if podman.Limited(err) {
-		return pullLimited
-	}
-	return pullRetry
-}
-
-// pullProblem says why an image could not be downloaded, and what to do.
-func pullProblem(name string, err error) string {
-	short := shortImage(name)
-	switch {
-	case podman.Limited(err):
-		return fmt.Sprintf("the registry refused %s: too many downloads from this server; a registry login raises Docker Hub's limit, and the agent tries again in an hour", short)
-	case podman.Refused(err):
-		return fmt.Sprintf("the registry refused %s: check its name, and set a registry login if it is private (%v)", short, err)
-	}
-	return fmt.Sprintf("%s could not be downloaded: %v; the agent tries again in %d minutes", short, err, int(pullRetry.Minutes()))
-}
-
-// shortImage is an image's name as people write it.
-func shortImage(name string) string {
-	if n, ok := strings.CutPrefix(name, "docker.io/library/"); ok {
-		return n
-	}
-	return strings.TrimPrefix(name, "docker.io/")
-}
-
-// removeImages removes images that an app no longer uses, unless another of
-// the account's does. One that stays only takes room.
-func (c *containerApps) removeImages(ctx context.Context, a podman.Account, id string, spec *agentv1.ContainerAppSpec, was map[string]string) {
-	used := map[string]bool{}
-	for _, s := range spec.GetServices() {
-		used[s.GetImage()] = true
-	}
-	for other, o := range liveContainerApps(c.objects) {
-		if other != id && o.GetAccount() == a.Name {
-			for _, s := range o.GetServices() {
-				used[s.GetImage()] = true
-			}
-		}
-	}
-	seen := map[string]bool{}
-	for _, image := range was {
-		if used[image] || seen[image] {
-			continue
-		}
-		seen[image] = true
-		if err := podman.RemoveImage(ctx, c.podman, a, image); err != nil {
-			c.log.Debug("an image stays", "account", a.Name, "image", image, "error", err)
-		}
-	}
 }
 
 // removeServices stops services and removes their units and files.
@@ -891,7 +728,8 @@ func (c *containerApps) Delete(ctx context.Context, obj *agentv1.DesiredObject) 
 		if left, err = podman.RemoveApp(ctx, c.podman, a, spec.GetName(), spec.GetDeleteVolumes()); err != nil {
 			return failed("PodmanError", err.Error())
 		}
-		c.removeImages(ctx, a, obj.GetId(), &agentv1.ContainerAppSpec{}, app.Images)
+		app.UseImages(nil)
+		c.removeImages(ctx, a, obj.GetId(), app.Unused)
 	}
 	if err := c.host.RemoveApp(a.Name, spec.GetName()); err != nil {
 		return failed("SystemError", err.Error())
@@ -899,6 +737,9 @@ func (c *containerApps) Delete(ctx context.Context, obj *agentv1.DesiredObject) 
 	c.mu.Lock()
 	delete(c.applied, obj.GetId())
 	delete(c.seen, obj.GetId())
+	delete(c.running, obj.GetId())
+	delete(c.updates, obj.GetId())
+	delete(c.unused, obj.GetId())
 	c.mu.Unlock()
 	if !c.lastOf(a, obj.GetId()) {
 		return deleted()

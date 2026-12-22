@@ -134,7 +134,7 @@ func containerAppMessage(r db.ListContainerAppsRow) (*hostingv1.ContainerApp, er
 	if r.Stopped && m.State == hostingv1.ProcessState_PROCESS_STATE_READY {
 		m.State = hostingv1.ProcessState_PROCESS_STATE_STOPPED
 	}
-	showStates(m.Services, r.Report)
+	showReport(m, r.Report)
 	return m, nil
 }
 

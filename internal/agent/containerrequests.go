@@ -16,8 +16,8 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/hosting/process"
 )
 
-// answer reads a service's output, restarts an app's services and says how
-// much its volumes take, for the control plane (ADR-0022, ADR-0026). All are
+// answer reads a service's output, restarts an app's services, updates its
+// images and says how much its volumes take, for the control plane (ADR-0022, ADR-0026). All are
 // for an app of the node's desired state only.
 func (c *containerApps) answer(ctx context.Context, req *agentv1.AgentRequest) (*agentv1.AgentResponse, bool) {
 	switch {
@@ -25,6 +25,8 @@ func (c *containerApps) answer(ctx context.Context, req *agentv1.AgentRequest) (
 		return c.readLog(ctx, req.GetReadContainerLog()), true
 	case req.GetRestartContainerApp() != nil:
 		return c.restart(ctx, req.GetRestartContainerApp()), true
+	case req.GetUpdateContainerImages() != nil:
+		return c.updateImages(ctx, req.GetUpdateContainerImages()), true
 	case req.GetReadVolumeSizes() != nil:
 		return c.readSizes(ctx, req.GetReadVolumeSizes()), true
 	}
@@ -81,13 +83,11 @@ func (c *containerApps) readLog(ctx context.Context, r *agentv1.ReadContainerLog
 // one may wait for another for long.
 func (c *containerApps) restart(ctx context.Context, r *agentv1.RestartContainerAppRequest) *agentv1.AgentResponse {
 	spec, id, bad := c.find(r.GetAccount(), r.GetApp(), r.GetService())
-	switch {
-	case bad != nil:
+	if bad == nil {
+		bad = c.manageable(spec)
+	}
+	if bad != nil {
 		return bad
-	case spec.GetStopped():
-		return refusal(agentv1.AgentError_CODE_INVALID, spec.GetName()+" is stopped: start it instead")
-	case !c.isRoot() || !c.units.Running():
-		return refusal(agentv1.AgentError_CODE_FAILED, "containers run as systemd services, and the agent cannot manage them here")
 	}
 	// Those that are in place: a new one may still wait for its image.
 	app, err := c.host.LoadApp(spec.GetAccount(), spec.GetName())
@@ -112,6 +112,18 @@ func (c *containerApps) restart(ctx context.Context, r *agentv1.RestartContainer
 		c.requeue(container.Kind, id)
 	}
 	return &agentv1.AgentResponse{Result: &agentv1.AgentResponse_RestartContainerApp{RestartContainerApp: &agentv1.RestartContainerAppResponse{}}}
+}
+
+// manageable refuses what only an app that is not stopped can have done, on
+// a server where the agent can do it.
+func (c *containerApps) manageable(spec *agentv1.ContainerAppSpec) *agentv1.AgentResponse {
+	switch {
+	case spec.GetStopped():
+		return refusal(agentv1.AgentError_CODE_INVALID, spec.GetName()+" is stopped: start it first")
+	case !c.isRoot() || !c.units.Running():
+		return refusal(agentv1.AgentError_CODE_FAILED, "containers run as systemd services, and the agent cannot manage them here")
+	}
+	return nil
 }
 
 func (c *containerApps) readSizes(ctx context.Context, r *agentv1.ReadVolumeSizesRequest) *agentv1.AgentResponse {

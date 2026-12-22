@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	hostingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1"
@@ -28,18 +29,19 @@ import (
 func TestContainerAppServiceAccessRules(t *testing.T) {
 	methods := hostingv1.File_innkeeper_hosting_v1_containers_proto.Services().ByName("ContainerAppService").Methods()
 	tests := map[string]auth.Rule{
-		"ListContainerApps":   {Permission: auth.PermHostingRead},
-		"CheckComposeFile":    {Permission: auth.PermHostingManage},
-		"CreateContainerApp":  {Permission: auth.PermHostingManage},
-		"UpdateContainerApp":  {Permission: auth.PermHostingManage},
-		"RemoveContainerApp":  {Permission: auth.PermHostingManage},
-		"StartContainerApp":   {Permission: auth.PermHostingManage},
-		"StopContainerApp":    {Permission: auth.PermHostingManage},
-		"RestartContainerApp": {Permission: auth.PermHostingManage},
-		"ReadContainerLog":    {Permission: auth.PermHostingRead},
-		"ReadVolumeSizes":     {Permission: auth.PermHostingRead},
-		"SetRegistryLogin":    {Permission: auth.PermHostingManage},
-		"RemoveRegistryLogin": {Permission: auth.PermHostingManage},
+		"ListContainerApps":     {Permission: auth.PermHostingRead},
+		"CheckComposeFile":      {Permission: auth.PermHostingManage},
+		"CreateContainerApp":    {Permission: auth.PermHostingManage},
+		"UpdateContainerApp":    {Permission: auth.PermHostingManage},
+		"RemoveContainerApp":    {Permission: auth.PermHostingManage},
+		"StartContainerApp":     {Permission: auth.PermHostingManage},
+		"StopContainerApp":      {Permission: auth.PermHostingManage},
+		"RestartContainerApp":   {Permission: auth.PermHostingManage},
+		"UpdateContainerImages": {Permission: auth.PermHostingManage},
+		"ReadContainerLog":      {Permission: auth.PermHostingRead},
+		"ReadVolumeSizes":       {Permission: auth.PermHostingRead},
+		"SetRegistryLogin":      {Permission: auth.PermHostingManage},
+		"RemoveRegistryLogin":   {Permission: auth.PermHostingManage},
 	}
 	if methods.Len() != len(tests) {
 		t.Errorf("ContainerAppService has %d methods, the test knows %d", methods.Len(), len(tests))
@@ -605,6 +607,27 @@ func TestContainerAppControls(t *testing.T) {
 		}
 	}
 
+	// So is every state of an update; the images show with their services.
+	for n, name := range agentv1.ImageUpdate_State_name {
+		if want := "IMAGE_UPDATE_" + name; updateStates[agentv1.ImageUpdate_State(n)].String() != want {
+			t.Errorf("%s is shown as %s", name, updateStates[agentv1.ImageUpdate_State(n)])
+		}
+	}
+	made := timestamppb.New(h.now)
+	b, err := proto.Marshal(&agentv1.ContainerAppReport{
+		Services:    []*status{{Name: "db", ImageDigest: "sha256:ab", ImageCreatedAt: made}},
+		ImageUpdate: &agentv1.ImageUpdate{State: agentv1.ImageUpdate_STATE_DONE, At: made, Services: []string{"db"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	shown := &hostingv1.ContainerApp{Services: []*hostingv1.ComposeService{{Name: "db"}, {Name: "web"}}}
+	showReport(shown, b)
+	if s, u := shown.GetServices()[0], shown.GetImageUpdate(); s.GetImageDigest() != "sha256:ab" || !proto.Equal(s.GetImageCreatedAt(), made) ||
+		u.GetState() != hostingv1.ImageUpdateState_IMAGE_UPDATE_STATE_DONE || !slices.Equal(u.GetServices(), []string{"db"}) || !proto.Equal(u.GetAt(), made) {
+		t.Errorf("shown %v", shown)
+	}
+
 	stopped, err := apps.StopContainerApp(h.owner, &hostingv1.StopContainerAppRequest{Id: id})
 	if err != nil || !stopped.GetApp().GetStopped() || stopped.GetApp().GetState() != hostingv1.ProcessState_PROCESS_STATE_APPLYING {
 		t.Fatalf("stop: %v, %v", stopped, err)
@@ -637,6 +660,9 @@ func TestContainerAppControls(t *testing.T) {
 	if _, err := apps.RestartContainerApp(h.owner, &hostingv1.RestartContainerAppRequest{Id: id}); code(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "start it instead") {
 		t.Errorf("restarting a stopped app: %v", err)
 	}
+	if _, err := apps.UpdateContainerImages(h.owner, &hostingv1.UpdateContainerImagesRequest{Id: id}); code(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "start it first") {
+		t.Errorf("updating a stopped app's images: %v", err)
+	}
 	if started, err := apps.StartContainerApp(h.owner, &hostingv1.StartContainerAppRequest{Id: id}); err != nil || started.GetApp().GetStopped() {
 		t.Fatalf("start: %v, %v", started, err)
 	}
@@ -661,6 +687,10 @@ func TestContainerAppControls(t *testing.T) {
 		_, err := apps.ReadVolumeSizes(h.owner, &hostingv1.ReadVolumeSizesRequest{Id: id})
 		return err
 	}
+	update := func(id string) error {
+		_, err := apps.UpdateContainerImages(h.owner, &hostingv1.UpdateContainerImagesRequest{Id: id})
+		return err
+	}
 	stop := func(id string) error {
 		_, err := apps.StopContainerApp(h.owner, &hostingv1.StopContainerAppRequest{Id: id})
 		return err
@@ -680,6 +710,8 @@ func TestContainerAppControls(t *testing.T) {
 		"log, no such service":       {read(id, "../web", 0), missing},
 		"log, too many lines":        {read(id, "web", 1001), invalid},
 		"sizes, offline":             {sizes(id), offline},
+		"update, offline":            {update(id), offline},
+		"update, no such app":        {update(uuid.NewString()), missing},
 		"sizes, no such app":         {sizes(uuid.NewString()), missing},
 		"stop, no such app":          {stop(uuid.NewString()), missing},
 		"stop, a bad ID":             {stop("shop"), invalid},
@@ -688,8 +720,8 @@ func TestContainerAppControls(t *testing.T) {
 			t.Errorf("%s: %v, want %v", name, tc.err, tc.code)
 		}
 	}
-	if n := h.auditCount(audit.ActionContainerAppRestarted); n != 0 {
-		t.Errorf("%d restarts recorded that did not happen", n)
+	if n := h.auditCount(audit.ActionContainerAppRestarted) + h.auditCount(audit.ActionContainerImages); n != 0 {
+		t.Errorf("%d restarts and updates recorded that did not happen", n)
 	}
 	if _, err := apps.RemoveContainerApp(h.owner, &hostingv1.RemoveContainerAppRequest{Id: id}); err != nil {
 		t.Fatal(err)

@@ -25,6 +25,61 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// ImageUpdateState is how an update of an app's images goes.
+type ImageUpdateState int32
+
+const (
+	ImageUpdateState_IMAGE_UPDATE_STATE_UNSPECIFIED ImageUpdateState = 0
+	// The images are being downloaded; the app runs on meanwhile.
+	ImageUpdateState_IMAGE_UPDATE_STATE_RUNNING ImageUpdateState = 1
+	ImageUpdateState_IMAGE_UPDATE_STATE_DONE    ImageUpdateState = 2
+	// An image could not be downloaded, and nothing changed.
+	ImageUpdateState_IMAGE_UPDATE_STATE_FAILED ImageUpdateState = 3
+)
+
+// Enum value maps for ImageUpdateState.
+var (
+	ImageUpdateState_name = map[int32]string{
+		0: "IMAGE_UPDATE_STATE_UNSPECIFIED",
+		1: "IMAGE_UPDATE_STATE_RUNNING",
+		2: "IMAGE_UPDATE_STATE_DONE",
+		3: "IMAGE_UPDATE_STATE_FAILED",
+	}
+	ImageUpdateState_value = map[string]int32{
+		"IMAGE_UPDATE_STATE_UNSPECIFIED": 0,
+		"IMAGE_UPDATE_STATE_RUNNING":     1,
+		"IMAGE_UPDATE_STATE_DONE":        2,
+		"IMAGE_UPDATE_STATE_FAILED":      3,
+	}
+)
+
+func (x ImageUpdateState) Enum() *ImageUpdateState {
+	p := new(ImageUpdateState)
+	*p = x
+	return p
+}
+
+func (x ImageUpdateState) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ImageUpdateState) Descriptor() protoreflect.EnumDescriptor {
+	return file_innkeeper_hosting_v1_containers_proto_enumTypes[0].Descriptor()
+}
+
+func (ImageUpdateState) Type() protoreflect.EnumType {
+	return &file_innkeeper_hosting_v1_containers_proto_enumTypes[0]
+}
+
+func (x ImageUpdateState) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ImageUpdateState.Descriptor instead.
+func (ImageUpdateState) EnumDescriptor() ([]byte, []int) {
+	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{0}
+}
+
 // ContainerServiceState is how a service of a container app does.
 type ContainerServiceState int32
 
@@ -84,11 +139,11 @@ func (x ContainerServiceState) String() string {
 }
 
 func (ContainerServiceState) Descriptor() protoreflect.EnumDescriptor {
-	return file_innkeeper_hosting_v1_containers_proto_enumTypes[0].Descriptor()
+	return file_innkeeper_hosting_v1_containers_proto_enumTypes[1].Descriptor()
 }
 
 func (ContainerServiceState) Type() protoreflect.EnumType {
-	return &file_innkeeper_hosting_v1_containers_proto_enumTypes[0]
+	return &file_innkeeper_hosting_v1_containers_proto_enumTypes[1]
 }
 
 func (x ContainerServiceState) Number() protoreflect.EnumNumber {
@@ -97,7 +152,7 @@ func (x ContainerServiceState) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ContainerServiceState.Descriptor instead.
 func (ContainerServiceState) EnumDescriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{0}
+	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{1}
 }
 
 // ComposeFindingKind is what a finding means for the file.
@@ -136,11 +191,11 @@ func (x ComposeFindingKind) String() string {
 }
 
 func (ComposeFindingKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_innkeeper_hosting_v1_containers_proto_enumTypes[1].Descriptor()
+	return file_innkeeper_hosting_v1_containers_proto_enumTypes[2].Descriptor()
 }
 
 func (ComposeFindingKind) Type() protoreflect.EnumType {
-	return &file_innkeeper_hosting_v1_containers_proto_enumTypes[1]
+	return &file_innkeeper_hosting_v1_containers_proto_enumTypes[2]
 }
 
 func (x ComposeFindingKind) Number() protoreflect.EnumNumber {
@@ -149,7 +204,7 @@ func (x ComposeFindingKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ComposeFindingKind.Descriptor instead.
 func (ComposeFindingKind) EnumDescriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{1}
+	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{2}
 }
 
 // ContainerApp is a Compose file of a project, with its variables.
@@ -173,7 +228,10 @@ type ContainerApp struct {
 	Message   string                 `protobuf:"bytes,10,opt,name=message,proto3" json:"message,omitempty"`
 	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	// Stopped until it is started again.
-	Stopped       bool `protobuf:"varint,12,opt,name=stopped,proto3" json:"stopped,omitempty"`
+	Stopped bool `protobuf:"varint,12,opt,name=stopped,proto3" json:"stopped,omitempty"`
+	// The last update of its images; not set without one, or once the
+	// server's agent started again.
+	ImageUpdate   *ImageUpdate `protobuf:"bytes,13,opt,name=image_update,json=imageUpdate,proto3" json:"image_update,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -292,6 +350,85 @@ func (x *ContainerApp) GetStopped() bool {
 	return false
 }
 
+func (x *ContainerApp) GetImageUpdate() *ImageUpdate {
+	if x != nil {
+		return x.ImageUpdate
+	}
+	return nil
+}
+
+// ImageUpdate is how an update of an app's images goes or went.
+type ImageUpdate struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	State ImageUpdateState       `protobuf:"varint,1,opt,name=state,proto3,enum=innkeeper.hosting.v1.ImageUpdateState" json:"state,omitempty"`
+	// When it began, or ended.
+	At *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=at,proto3" json:"at,omitempty"`
+	// Why it failed.
+	Message string `protobuf:"bytes,3,opt,name=message,proto3" json:"message,omitempty"`
+	// The services that got a newer image; none if all were the newest.
+	Services      []string `protobuf:"bytes,4,rep,name=services,proto3" json:"services,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ImageUpdate) Reset() {
+	*x = ImageUpdate{}
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ImageUpdate) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ImageUpdate) ProtoMessage() {}
+
+func (x *ImageUpdate) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ImageUpdate.ProtoReflect.Descriptor instead.
+func (*ImageUpdate) Descriptor() ([]byte, []int) {
+	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *ImageUpdate) GetState() ImageUpdateState {
+	if x != nil {
+		return x.State
+	}
+	return ImageUpdateState_IMAGE_UPDATE_STATE_UNSPECIFIED
+}
+
+func (x *ImageUpdate) GetAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.At
+	}
+	return nil
+}
+
+func (x *ImageUpdate) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
+func (x *ImageUpdate) GetServices() []string {
+	if x != nil {
+		return x.Services
+	}
+	return nil
+}
+
 // ComposeService is a service of a Compose file, as Innkeeper runs it.
 type ComposeService struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -308,14 +445,18 @@ type ComposeService struct {
 	// checked, or before the server said anything.
 	State ContainerServiceState `protobuf:"varint,6,opt,name=state,proto3,enum=innkeeper.hosting.v1.ContainerServiceState" json:"state,omitempty"`
 	// What is wrong or awaited, from the server; empty when all is well.
-	Message       string `protobuf:"bytes,7,opt,name=message,proto3" json:"message,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Message string `protobuf:"bytes,7,opt,name=message,proto3" json:"message,omitempty"`
+	// The image that it runs, as its registry calls it, such as sha256:0123…,
+	// and when that was made. It stays the same until the images are updated.
+	ImageDigest    string                 `protobuf:"bytes,8,opt,name=image_digest,json=imageDigest,proto3" json:"image_digest,omitempty"`
+	ImageCreatedAt *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=image_created_at,json=imageCreatedAt,proto3" json:"image_created_at,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *ComposeService) Reset() {
 	*x = ComposeService{}
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[1]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -327,7 +468,7 @@ func (x *ComposeService) String() string {
 func (*ComposeService) ProtoMessage() {}
 
 func (x *ComposeService) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[1]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -340,7 +481,7 @@ func (x *ComposeService) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ComposeService.ProtoReflect.Descriptor instead.
 func (*ComposeService) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{1}
+	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *ComposeService) GetName() string {
@@ -392,6 +533,20 @@ func (x *ComposeService) GetMessage() string {
 	return ""
 }
 
+func (x *ComposeService) GetImageDigest() string {
+	if x != nil {
+		return x.ImageDigest
+	}
+	return ""
+}
+
+func (x *ComposeService) GetImageCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ImageCreatedAt
+	}
+	return nil
+}
+
 // ComposePort is a port that a service listens on in its container.
 type ComposePort struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -405,7 +560,7 @@ type ComposePort struct {
 
 func (x *ComposePort) Reset() {
 	*x = ComposePort{}
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[2]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -417,7 +572,7 @@ func (x *ComposePort) String() string {
 func (*ComposePort) ProtoMessage() {}
 
 func (x *ComposePort) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[2]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -430,7 +585,7 @@ func (x *ComposePort) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ComposePort.ProtoReflect.Descriptor instead.
 func (*ComposePort) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{2}
+	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *ComposePort) GetContainerPort() uint32 {
@@ -465,7 +620,7 @@ type ComposeFinding struct {
 
 func (x *ComposeFinding) Reset() {
 	*x = ComposeFinding{}
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[3]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -477,7 +632,7 @@ func (x *ComposeFinding) String() string {
 func (*ComposeFinding) ProtoMessage() {}
 
 func (x *ComposeFinding) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[3]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -490,7 +645,7 @@ func (x *ComposeFinding) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ComposeFinding.ProtoReflect.Descriptor instead.
 func (*ComposeFinding) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{3}
+	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ComposeFinding) GetKind() ComposeFindingKind {
@@ -538,7 +693,7 @@ type ComposeVariable struct {
 
 func (x *ComposeVariable) Reset() {
 	*x = ComposeVariable{}
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[4]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -550,7 +705,7 @@ func (x *ComposeVariable) String() string {
 func (*ComposeVariable) ProtoMessage() {}
 
 func (x *ComposeVariable) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[4]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -563,7 +718,7 @@ func (x *ComposeVariable) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ComposeVariable.ProtoReflect.Descriptor instead.
 func (*ComposeVariable) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{4}
+	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ComposeVariable) GetName() string {
@@ -614,7 +769,7 @@ type VariableInput struct {
 
 func (x *VariableInput) Reset() {
 	*x = VariableInput{}
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[5]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -626,7 +781,7 @@ func (x *VariableInput) String() string {
 func (*VariableInput) ProtoMessage() {}
 
 func (x *VariableInput) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[5]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -639,7 +794,7 @@ func (x *VariableInput) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VariableInput.ProtoReflect.Descriptor instead.
 func (*VariableInput) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{5}
+	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *VariableInput) GetName() string {
@@ -677,7 +832,7 @@ type RegistryLogin struct {
 
 func (x *RegistryLogin) Reset() {
 	*x = RegistryLogin{}
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[6]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -689,7 +844,7 @@ func (x *RegistryLogin) String() string {
 func (*RegistryLogin) ProtoMessage() {}
 
 func (x *RegistryLogin) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[6]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -702,7 +857,7 @@ func (x *RegistryLogin) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RegistryLogin.ProtoReflect.Descriptor instead.
 func (*RegistryLogin) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{6}
+	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *RegistryLogin) GetServer() string {
@@ -735,7 +890,7 @@ type ListContainerAppsRequest struct {
 
 func (x *ListContainerAppsRequest) Reset() {
 	*x = ListContainerAppsRequest{}
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[7]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -747,7 +902,7 @@ func (x *ListContainerAppsRequest) String() string {
 func (*ListContainerAppsRequest) ProtoMessage() {}
 
 func (x *ListContainerAppsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[7]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -760,7 +915,7 @@ func (x *ListContainerAppsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListContainerAppsRequest.ProtoReflect.Descriptor instead.
 func (*ListContainerAppsRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{7}
+	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ListContainerAppsRequest) GetProjectId() string {
@@ -780,7 +935,7 @@ type ListContainerAppsResponse struct {
 
 func (x *ListContainerAppsResponse) Reset() {
 	*x = ListContainerAppsResponse{}
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[8]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -792,7 +947,7 @@ func (x *ListContainerAppsResponse) String() string {
 func (*ListContainerAppsResponse) ProtoMessage() {}
 
 func (x *ListContainerAppsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[8]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -805,7 +960,7 @@ func (x *ListContainerAppsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListContainerAppsResponse.ProtoReflect.Descriptor instead.
 func (*ListContainerAppsResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{8}
+	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ListContainerAppsResponse) GetApps() []*ContainerApp {
@@ -839,7 +994,7 @@ type CheckComposeFileRequest struct {
 
 func (x *CheckComposeFileRequest) Reset() {
 	*x = CheckComposeFileRequest{}
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[9]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -851,7 +1006,7 @@ func (x *CheckComposeFileRequest) String() string {
 func (*CheckComposeFileRequest) ProtoMessage() {}
 
 func (x *CheckComposeFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[9]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -864,7 +1019,7 @@ func (x *CheckComposeFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckComposeFileRequest.ProtoReflect.Descriptor instead.
 func (*CheckComposeFileRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{9}
+	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *CheckComposeFileRequest) GetProjectId() string {
@@ -916,7 +1071,7 @@ type CheckComposeFileResponse struct {
 
 func (x *CheckComposeFileResponse) Reset() {
 	*x = CheckComposeFileResponse{}
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[10]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -928,7 +1083,7 @@ func (x *CheckComposeFileResponse) String() string {
 func (*CheckComposeFileResponse) ProtoMessage() {}
 
 func (x *CheckComposeFileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[10]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -941,7 +1096,7 @@ func (x *CheckComposeFileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckComposeFileResponse.ProtoReflect.Descriptor instead.
 func (*CheckComposeFileResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{10}
+	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *CheckComposeFileResponse) GetServices() []*ComposeService {
@@ -977,7 +1132,7 @@ type CreateContainerAppRequest struct {
 
 func (x *CreateContainerAppRequest) Reset() {
 	*x = CreateContainerAppRequest{}
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[11]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -989,7 +1144,7 @@ func (x *CreateContainerAppRequest) String() string {
 func (*CreateContainerAppRequest) ProtoMessage() {}
 
 func (x *CreateContainerAppRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[11]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1002,7 +1157,7 @@ func (x *CreateContainerAppRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateContainerAppRequest.ProtoReflect.Descriptor instead.
 func (*CreateContainerAppRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{11}
+	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *CreateContainerAppRequest) GetProjectId() string {
@@ -1042,7 +1197,7 @@ type CreateContainerAppResponse struct {
 
 func (x *CreateContainerAppResponse) Reset() {
 	*x = CreateContainerAppResponse{}
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[12]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1054,7 +1209,7 @@ func (x *CreateContainerAppResponse) String() string {
 func (*CreateContainerAppResponse) ProtoMessage() {}
 
 func (x *CreateContainerAppResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[12]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1067,7 +1222,7 @@ func (x *CreateContainerAppResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateContainerAppResponse.ProtoReflect.Descriptor instead.
 func (*CreateContainerAppResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{12}
+	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *CreateContainerAppResponse) GetApp() *ContainerApp {
@@ -1090,7 +1245,7 @@ type UpdateContainerAppRequest struct {
 
 func (x *UpdateContainerAppRequest) Reset() {
 	*x = UpdateContainerAppRequest{}
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[13]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1102,7 +1257,7 @@ func (x *UpdateContainerAppRequest) String() string {
 func (*UpdateContainerAppRequest) ProtoMessage() {}
 
 func (x *UpdateContainerAppRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[13]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1115,7 +1270,7 @@ func (x *UpdateContainerAppRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateContainerAppRequest.ProtoReflect.Descriptor instead.
 func (*UpdateContainerAppRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{13}
+	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *UpdateContainerAppRequest) GetId() string {
@@ -1155,7 +1310,7 @@ type UpdateContainerAppResponse struct {
 
 func (x *UpdateContainerAppResponse) Reset() {
 	*x = UpdateContainerAppResponse{}
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[14]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1167,7 +1322,7 @@ func (x *UpdateContainerAppResponse) String() string {
 func (*UpdateContainerAppResponse) ProtoMessage() {}
 
 func (x *UpdateContainerAppResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[14]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1180,7 +1335,7 @@ func (x *UpdateContainerAppResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateContainerAppResponse.ProtoReflect.Descriptor instead.
 func (*UpdateContainerAppResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{14}
+	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *UpdateContainerAppResponse) GetApp() *ContainerApp {
@@ -1202,7 +1357,7 @@ type RemoveContainerAppRequest struct {
 
 func (x *RemoveContainerAppRequest) Reset() {
 	*x = RemoveContainerAppRequest{}
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[15]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1214,7 +1369,7 @@ func (x *RemoveContainerAppRequest) String() string {
 func (*RemoveContainerAppRequest) ProtoMessage() {}
 
 func (x *RemoveContainerAppRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[15]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1227,7 +1382,7 @@ func (x *RemoveContainerAppRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveContainerAppRequest.ProtoReflect.Descriptor instead.
 func (*RemoveContainerAppRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{15}
+	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *RemoveContainerAppRequest) GetId() string {
@@ -1252,7 +1407,7 @@ type RemoveContainerAppResponse struct {
 
 func (x *RemoveContainerAppResponse) Reset() {
 	*x = RemoveContainerAppResponse{}
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[16]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1264,7 +1419,7 @@ func (x *RemoveContainerAppResponse) String() string {
 func (*RemoveContainerAppResponse) ProtoMessage() {}
 
 func (x *RemoveContainerAppResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[16]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1277,7 +1432,7 @@ func (x *RemoveContainerAppResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveContainerAppResponse.ProtoReflect.Descriptor instead.
 func (*RemoveContainerAppResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{16}
+	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{17}
 }
 
 type StartContainerAppRequest struct {
@@ -1289,7 +1444,7 @@ type StartContainerAppRequest struct {
 
 func (x *StartContainerAppRequest) Reset() {
 	*x = StartContainerAppRequest{}
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[17]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1301,7 +1456,7 @@ func (x *StartContainerAppRequest) String() string {
 func (*StartContainerAppRequest) ProtoMessage() {}
 
 func (x *StartContainerAppRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[17]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1314,7 +1469,7 @@ func (x *StartContainerAppRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartContainerAppRequest.ProtoReflect.Descriptor instead.
 func (*StartContainerAppRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{17}
+	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *StartContainerAppRequest) GetId() string {
@@ -1334,7 +1489,7 @@ type StartContainerAppResponse struct {
 
 func (x *StartContainerAppResponse) Reset() {
 	*x = StartContainerAppResponse{}
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[18]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1346,7 +1501,7 @@ func (x *StartContainerAppResponse) String() string {
 func (*StartContainerAppResponse) ProtoMessage() {}
 
 func (x *StartContainerAppResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[18]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1359,7 +1514,7 @@ func (x *StartContainerAppResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartContainerAppResponse.ProtoReflect.Descriptor instead.
 func (*StartContainerAppResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{18}
+	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *StartContainerAppResponse) GetApp() *ContainerApp {
@@ -1378,7 +1533,7 @@ type StopContainerAppRequest struct {
 
 func (x *StopContainerAppRequest) Reset() {
 	*x = StopContainerAppRequest{}
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[19]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1390,7 +1545,7 @@ func (x *StopContainerAppRequest) String() string {
 func (*StopContainerAppRequest) ProtoMessage() {}
 
 func (x *StopContainerAppRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[19]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1403,7 +1558,7 @@ func (x *StopContainerAppRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StopContainerAppRequest.ProtoReflect.Descriptor instead.
 func (*StopContainerAppRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{19}
+	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *StopContainerAppRequest) GetId() string {
@@ -1423,7 +1578,7 @@ type StopContainerAppResponse struct {
 
 func (x *StopContainerAppResponse) Reset() {
 	*x = StopContainerAppResponse{}
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[20]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1435,7 +1590,7 @@ func (x *StopContainerAppResponse) String() string {
 func (*StopContainerAppResponse) ProtoMessage() {}
 
 func (x *StopContainerAppResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[20]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1448,7 +1603,7 @@ func (x *StopContainerAppResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StopContainerAppResponse.ProtoReflect.Descriptor instead.
 func (*StopContainerAppResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{20}
+	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *StopContainerAppResponse) GetApp() *ContainerApp {
@@ -1469,7 +1624,7 @@ type RestartContainerAppRequest struct {
 
 func (x *RestartContainerAppRequest) Reset() {
 	*x = RestartContainerAppRequest{}
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[21]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1481,7 +1636,7 @@ func (x *RestartContainerAppRequest) String() string {
 func (*RestartContainerAppRequest) ProtoMessage() {}
 
 func (x *RestartContainerAppRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[21]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1494,7 +1649,7 @@ func (x *RestartContainerAppRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestartContainerAppRequest.ProtoReflect.Descriptor instead.
 func (*RestartContainerAppRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{21}
+	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *RestartContainerAppRequest) GetId() string {
@@ -1519,7 +1674,7 @@ type RestartContainerAppResponse struct {
 
 func (x *RestartContainerAppResponse) Reset() {
 	*x = RestartContainerAppResponse{}
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[22]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1531,7 +1686,7 @@ func (x *RestartContainerAppResponse) String() string {
 func (*RestartContainerAppResponse) ProtoMessage() {}
 
 func (x *RestartContainerAppResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[22]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1544,7 +1699,87 @@ func (x *RestartContainerAppResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestartContainerAppResponse.ProtoReflect.Descriptor instead.
 func (*RestartContainerAppResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{22}
+	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{23}
+}
+
+type UpdateContainerImagesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateContainerImagesRequest) Reset() {
+	*x = UpdateContainerImagesRequest{}
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateContainerImagesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateContainerImagesRequest) ProtoMessage() {}
+
+func (x *UpdateContainerImagesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateContainerImagesRequest.ProtoReflect.Descriptor instead.
+func (*UpdateContainerImagesRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *UpdateContainerImagesRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type UpdateContainerImagesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateContainerImagesResponse) Reset() {
+	*x = UpdateContainerImagesResponse{}
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateContainerImagesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateContainerImagesResponse) ProtoMessage() {}
+
+func (x *UpdateContainerImagesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateContainerImagesResponse.ProtoReflect.Descriptor instead.
+func (*UpdateContainerImagesResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{25}
 }
 
 type ReadContainerLogRequest struct {
@@ -1559,7 +1794,7 @@ type ReadContainerLogRequest struct {
 
 func (x *ReadContainerLogRequest) Reset() {
 	*x = ReadContainerLogRequest{}
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[23]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1571,7 +1806,7 @@ func (x *ReadContainerLogRequest) String() string {
 func (*ReadContainerLogRequest) ProtoMessage() {}
 
 func (x *ReadContainerLogRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[23]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1584,7 +1819,7 @@ func (x *ReadContainerLogRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadContainerLogRequest.ProtoReflect.Descriptor instead.
 func (*ReadContainerLogRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{23}
+	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *ReadContainerLogRequest) GetId() string {
@@ -1621,7 +1856,7 @@ type ReadContainerLogResponse struct {
 
 func (x *ReadContainerLogResponse) Reset() {
 	*x = ReadContainerLogResponse{}
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[24]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1633,7 +1868,7 @@ func (x *ReadContainerLogResponse) String() string {
 func (*ReadContainerLogResponse) ProtoMessage() {}
 
 func (x *ReadContainerLogResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[24]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1646,7 +1881,7 @@ func (x *ReadContainerLogResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadContainerLogResponse.ProtoReflect.Descriptor instead.
 func (*ReadContainerLogResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{24}
+	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ReadContainerLogResponse) GetLines() []*ProcessLogLine {
@@ -1679,7 +1914,7 @@ type ReadVolumeSizesRequest struct {
 
 func (x *ReadVolumeSizesRequest) Reset() {
 	*x = ReadVolumeSizesRequest{}
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[25]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1691,7 +1926,7 @@ func (x *ReadVolumeSizesRequest) String() string {
 func (*ReadVolumeSizesRequest) ProtoMessage() {}
 
 func (x *ReadVolumeSizesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[25]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1704,7 +1939,7 @@ func (x *ReadVolumeSizesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadVolumeSizesRequest.ProtoReflect.Descriptor instead.
 func (*ReadVolumeSizesRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{25}
+	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ReadVolumeSizesRequest) GetId() string {
@@ -1725,7 +1960,7 @@ type ReadVolumeSizesResponse struct {
 
 func (x *ReadVolumeSizesResponse) Reset() {
 	*x = ReadVolumeSizesResponse{}
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[26]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1737,7 +1972,7 @@ func (x *ReadVolumeSizesResponse) String() string {
 func (*ReadVolumeSizesResponse) ProtoMessage() {}
 
 func (x *ReadVolumeSizesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[26]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1750,7 +1985,7 @@ func (x *ReadVolumeSizesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadVolumeSizesResponse.ProtoReflect.Descriptor instead.
 func (*ReadVolumeSizesResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{26}
+	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *ReadVolumeSizesResponse) GetVolumes() []*VolumeSize {
@@ -1778,7 +2013,7 @@ type VolumeSize struct {
 
 func (x *VolumeSize) Reset() {
 	*x = VolumeSize{}
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[27]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1790,7 +2025,7 @@ func (x *VolumeSize) String() string {
 func (*VolumeSize) ProtoMessage() {}
 
 func (x *VolumeSize) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[27]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1803,7 +2038,7 @@ func (x *VolumeSize) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VolumeSize.ProtoReflect.Descriptor instead.
 func (*VolumeSize) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{27}
+	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *VolumeSize) GetName() string {
@@ -1833,7 +2068,7 @@ type SetRegistryLoginRequest struct {
 
 func (x *SetRegistryLoginRequest) Reset() {
 	*x = SetRegistryLoginRequest{}
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[28]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1845,7 +2080,7 @@ func (x *SetRegistryLoginRequest) String() string {
 func (*SetRegistryLoginRequest) ProtoMessage() {}
 
 func (x *SetRegistryLoginRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[28]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1858,7 +2093,7 @@ func (x *SetRegistryLoginRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetRegistryLoginRequest.ProtoReflect.Descriptor instead.
 func (*SetRegistryLoginRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{28}
+	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *SetRegistryLoginRequest) GetProjectId() string {
@@ -1897,7 +2132,7 @@ type SetRegistryLoginResponse struct {
 
 func (x *SetRegistryLoginResponse) Reset() {
 	*x = SetRegistryLoginResponse{}
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[29]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1909,7 +2144,7 @@ func (x *SetRegistryLoginResponse) String() string {
 func (*SetRegistryLoginResponse) ProtoMessage() {}
 
 func (x *SetRegistryLoginResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[29]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1922,7 +2157,7 @@ func (x *SetRegistryLoginResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetRegistryLoginResponse.ProtoReflect.Descriptor instead.
 func (*SetRegistryLoginResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{29}
+	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{32}
 }
 
 type RemoveRegistryLoginRequest struct {
@@ -1935,7 +2170,7 @@ type RemoveRegistryLoginRequest struct {
 
 func (x *RemoveRegistryLoginRequest) Reset() {
 	*x = RemoveRegistryLoginRequest{}
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[30]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1947,7 +2182,7 @@ func (x *RemoveRegistryLoginRequest) String() string {
 func (*RemoveRegistryLoginRequest) ProtoMessage() {}
 
 func (x *RemoveRegistryLoginRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[30]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1960,7 +2195,7 @@ func (x *RemoveRegistryLoginRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveRegistryLoginRequest.ProtoReflect.Descriptor instead.
 func (*RemoveRegistryLoginRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{30}
+	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *RemoveRegistryLoginRequest) GetProjectId() string {
@@ -1985,7 +2220,7 @@ type RemoveRegistryLoginResponse struct {
 
 func (x *RemoveRegistryLoginResponse) Reset() {
 	*x = RemoveRegistryLoginResponse{}
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[31]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1997,7 +2232,7 @@ func (x *RemoveRegistryLoginResponse) String() string {
 func (*RemoveRegistryLoginResponse) ProtoMessage() {}
 
 func (x *RemoveRegistryLoginResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[31]
+	mi := &file_innkeeper_hosting_v1_containers_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2010,14 +2245,14 @@ func (x *RemoveRegistryLoginResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveRegistryLoginResponse.ProtoReflect.Descriptor instead.
 func (*RemoveRegistryLoginResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{31}
+	return file_innkeeper_hosting_v1_containers_proto_rawDescGZIP(), []int{34}
 }
 
 var File_innkeeper_hosting_v1_containers_proto protoreflect.FileDescriptor
 
 const file_innkeeper_hosting_v1_containers_proto_rawDesc = "" +
 	"\n" +
-	"%innkeeper/hosting/v1/containers.proto\x12\x14innkeeper.hosting.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a$innkeeper/hosting/v1/processes.proto\x1a\"innkeeper/options/v1/options.proto\"\xf3\x03\n" +
+	"%innkeeper/hosting/v1/containers.proto\x12\x14innkeeper.hosting.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a$innkeeper/hosting/v1/processes.proto\x1a\"innkeeper/options/v1/options.proto\"\xb9\x04\n" +
 	"\fContainerApp\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -2033,7 +2268,13 @@ const file_innkeeper_hosting_v1_containers_proto_rawDesc = "" +
 	" \x01(\tR\amessage\x129\n" +
 	"\n" +
 	"created_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x18\n" +
-	"\astopped\x18\f \x01(\bR\astopped\"\x84\x02\n" +
+	"\astopped\x18\f \x01(\bR\astopped\x12D\n" +
+	"\fimage_update\x18\r \x01(\v2!.innkeeper.hosting.v1.ImageUpdateR\vimageUpdate\"\xad\x01\n" +
+	"\vImageUpdate\x12<\n" +
+	"\x05state\x18\x01 \x01(\x0e2&.innkeeper.hosting.v1.ImageUpdateStateR\x05state\x12*\n" +
+	"\x02at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\x12\x18\n" +
+	"\amessage\x18\x03 \x01(\tR\amessage\x12\x1a\n" +
+	"\bservices\x18\x04 \x03(\tR\bservices\"\xed\x02\n" +
 	"\x0eComposeService\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05image\x18\x02 \x01(\tR\x05image\x127\n" +
@@ -2041,7 +2282,9 @@ const file_innkeeper_hosting_v1_containers_proto_rawDesc = "" +
 	"\avolumes\x18\x04 \x03(\tR\avolumes\x12\x18\n" +
 	"\afolders\x18\x05 \x03(\tR\afolders\x12A\n" +
 	"\x05state\x18\x06 \x01(\x0e2+.innkeeper.hosting.v1.ContainerServiceStateR\x05state\x12\x18\n" +
-	"\amessage\x18\a \x01(\tR\amessage\"H\n" +
+	"\amessage\x18\a \x01(\tR\amessage\x12!\n" +
+	"\fimage_digest\x18\b \x01(\tR\vimageDigest\x12D\n" +
+	"\x10image_created_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\x0eimageCreatedAt\"H\n" +
 	"\vComposePort\x12%\n" +
 	"\x0econtainer_port\x18\x01 \x01(\rR\rcontainerPort\x12\x12\n" +
 	"\x04port\x18\x02 \x01(\rR\x04port\"\x94\x01\n" +
@@ -2112,7 +2355,10 @@ const file_innkeeper_hosting_v1_containers_proto_rawDesc = "" +
 	"\x1aRestartContainerAppRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
 	"\aservice\x18\x02 \x01(\tR\aservice\"\x1d\n" +
-	"\x1bRestartContainerAppResponse\"Y\n" +
+	"\x1bRestartContainerAppResponse\".\n" +
+	"\x1cUpdateContainerImagesRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"\x1f\n" +
+	"\x1dUpdateContainerImagesResponse\"Y\n" +
 	"\x17ReadContainerLogRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
 	"\aservice\x18\x02 \x01(\tR\aservice\x12\x14\n" +
@@ -2142,7 +2388,12 @@ const file_innkeeper_hosting_v1_containers_proto_rawDesc = "" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x16\n" +
 	"\x06server\x18\x02 \x01(\tR\x06server\"\x1d\n" +
-	"\x1bRemoveRegistryLoginResponse*\xee\x02\n" +
+	"\x1bRemoveRegistryLoginResponse*\x92\x01\n" +
+	"\x10ImageUpdateState\x12\"\n" +
+	"\x1eIMAGE_UPDATE_STATE_UNSPECIFIED\x10\x00\x12\x1e\n" +
+	"\x1aIMAGE_UPDATE_STATE_RUNNING\x10\x01\x12\x1b\n" +
+	"\x17IMAGE_UPDATE_STATE_DONE\x10\x02\x12\x1d\n" +
+	"\x19IMAGE_UPDATE_STATE_FAILED\x10\x03*\xee\x02\n" +
 	"\x15ContainerServiceState\x12'\n" +
 	"#CONTAINER_SERVICE_STATE_UNSPECIFIED\x10\x00\x12#\n" +
 	"\x1fCONTAINER_SERVICE_STATE_STOPPED\x10\x01\x12#\n" +
@@ -2156,7 +2407,7 @@ const file_innkeeper_hosting_v1_containers_proto_rawDesc = "" +
 	"\x12ComposeFindingKind\x12$\n" +
 	" COMPOSE_FINDING_KIND_UNSPECIFIED\x10\x00\x12\"\n" +
 	"\x1eCOMPOSE_FINDING_KIND_NO_EFFECT\x10\x01\x12 \n" +
-	"\x1cCOMPOSE_FINDING_KIND_REFUSED\x10\x022\x9f\r\n" +
+	"\x1cCOMPOSE_FINDING_KIND_REFUSED\x10\x022\xb6\x0e\n" +
 	"\x13ContainerAppService\x12\x89\x01\n" +
 	"\x11ListContainerApps\x12..innkeeper.hosting.v1.ListContainerAppsRequest\x1a/.innkeeper.hosting.v1.ListContainerAppsResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12\x85\x01\n" +
 	"\x10CheckComposeFile\x12-.innkeeper.hosting.v1.CheckComposeFileRequest\x1a..innkeeper.hosting.v1.CheckComposeFileResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x8b\x01\n" +
@@ -2165,7 +2416,8 @@ const file_innkeeper_hosting_v1_containers_proto_rawDesc = "" +
 	"\x12RemoveContainerApp\x12/.innkeeper.hosting.v1.RemoveContainerAppRequest\x1a0.innkeeper.hosting.v1.RemoveContainerAppResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x88\x01\n" +
 	"\x11StartContainerApp\x12..innkeeper.hosting.v1.StartContainerAppRequest\x1a/.innkeeper.hosting.v1.StartContainerAppResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x85\x01\n" +
 	"\x10StopContainerApp\x12-.innkeeper.hosting.v1.StopContainerAppRequest\x1a..innkeeper.hosting.v1.StopContainerAppResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x8e\x01\n" +
-	"\x13RestartContainerApp\x120.innkeeper.hosting.v1.RestartContainerAppRequest\x1a1.innkeeper.hosting.v1.RestartContainerAppResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x86\x01\n" +
+	"\x13RestartContainerApp\x120.innkeeper.hosting.v1.RestartContainerAppRequest\x1a1.innkeeper.hosting.v1.RestartContainerAppResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x94\x01\n" +
+	"\x15UpdateContainerImages\x122.innkeeper.hosting.v1.UpdateContainerImagesRequest\x1a3.innkeeper.hosting.v1.UpdateContainerImagesResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x86\x01\n" +
 	"\x10ReadContainerLog\x12-.innkeeper.hosting.v1.ReadContainerLogRequest\x1a..innkeeper.hosting.v1.ReadContainerLogResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12\x83\x01\n" +
 	"\x0fReadVolumeSizes\x12,.innkeeper.hosting.v1.ReadVolumeSizesRequest\x1a-.innkeeper.hosting.v1.ReadVolumeSizesResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12\x85\x01\n" +
 	"\x10SetRegistryLogin\x12-.innkeeper.hosting.v1.SetRegistryLoginRequest\x1a..innkeeper.hosting.v1.SetRegistryLoginResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x8e\x01\n" +
@@ -2184,103 +2436,113 @@ func file_innkeeper_hosting_v1_containers_proto_rawDescGZIP() []byte {
 	return file_innkeeper_hosting_v1_containers_proto_rawDescData
 }
 
-var file_innkeeper_hosting_v1_containers_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_innkeeper_hosting_v1_containers_proto_msgTypes = make([]protoimpl.MessageInfo, 32)
+var file_innkeeper_hosting_v1_containers_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
+var file_innkeeper_hosting_v1_containers_proto_msgTypes = make([]protoimpl.MessageInfo, 35)
 var file_innkeeper_hosting_v1_containers_proto_goTypes = []any{
-	(ContainerServiceState)(0),          // 0: innkeeper.hosting.v1.ContainerServiceState
-	(ComposeFindingKind)(0),             // 1: innkeeper.hosting.v1.ComposeFindingKind
-	(*ContainerApp)(nil),                // 2: innkeeper.hosting.v1.ContainerApp
-	(*ComposeService)(nil),              // 3: innkeeper.hosting.v1.ComposeService
-	(*ComposePort)(nil),                 // 4: innkeeper.hosting.v1.ComposePort
-	(*ComposeFinding)(nil),              // 5: innkeeper.hosting.v1.ComposeFinding
-	(*ComposeVariable)(nil),             // 6: innkeeper.hosting.v1.ComposeVariable
-	(*VariableInput)(nil),               // 7: innkeeper.hosting.v1.VariableInput
-	(*RegistryLogin)(nil),               // 8: innkeeper.hosting.v1.RegistryLogin
-	(*ListContainerAppsRequest)(nil),    // 9: innkeeper.hosting.v1.ListContainerAppsRequest
-	(*ListContainerAppsResponse)(nil),   // 10: innkeeper.hosting.v1.ListContainerAppsResponse
-	(*CheckComposeFileRequest)(nil),     // 11: innkeeper.hosting.v1.CheckComposeFileRequest
-	(*CheckComposeFileResponse)(nil),    // 12: innkeeper.hosting.v1.CheckComposeFileResponse
-	(*CreateContainerAppRequest)(nil),   // 13: innkeeper.hosting.v1.CreateContainerAppRequest
-	(*CreateContainerAppResponse)(nil),  // 14: innkeeper.hosting.v1.CreateContainerAppResponse
-	(*UpdateContainerAppRequest)(nil),   // 15: innkeeper.hosting.v1.UpdateContainerAppRequest
-	(*UpdateContainerAppResponse)(nil),  // 16: innkeeper.hosting.v1.UpdateContainerAppResponse
-	(*RemoveContainerAppRequest)(nil),   // 17: innkeeper.hosting.v1.RemoveContainerAppRequest
-	(*RemoveContainerAppResponse)(nil),  // 18: innkeeper.hosting.v1.RemoveContainerAppResponse
-	(*StartContainerAppRequest)(nil),    // 19: innkeeper.hosting.v1.StartContainerAppRequest
-	(*StartContainerAppResponse)(nil),   // 20: innkeeper.hosting.v1.StartContainerAppResponse
-	(*StopContainerAppRequest)(nil),     // 21: innkeeper.hosting.v1.StopContainerAppRequest
-	(*StopContainerAppResponse)(nil),    // 22: innkeeper.hosting.v1.StopContainerAppResponse
-	(*RestartContainerAppRequest)(nil),  // 23: innkeeper.hosting.v1.RestartContainerAppRequest
-	(*RestartContainerAppResponse)(nil), // 24: innkeeper.hosting.v1.RestartContainerAppResponse
-	(*ReadContainerLogRequest)(nil),     // 25: innkeeper.hosting.v1.ReadContainerLogRequest
-	(*ReadContainerLogResponse)(nil),    // 26: innkeeper.hosting.v1.ReadContainerLogResponse
-	(*ReadVolumeSizesRequest)(nil),      // 27: innkeeper.hosting.v1.ReadVolumeSizesRequest
-	(*ReadVolumeSizesResponse)(nil),     // 28: innkeeper.hosting.v1.ReadVolumeSizesResponse
-	(*VolumeSize)(nil),                  // 29: innkeeper.hosting.v1.VolumeSize
-	(*SetRegistryLoginRequest)(nil),     // 30: innkeeper.hosting.v1.SetRegistryLoginRequest
-	(*SetRegistryLoginResponse)(nil),    // 31: innkeeper.hosting.v1.SetRegistryLoginResponse
-	(*RemoveRegistryLoginRequest)(nil),  // 32: innkeeper.hosting.v1.RemoveRegistryLoginRequest
-	(*RemoveRegistryLoginResponse)(nil), // 33: innkeeper.hosting.v1.RemoveRegistryLoginResponse
-	(*EnvironmentVariable)(nil),         // 34: innkeeper.hosting.v1.EnvironmentVariable
-	(ProcessState)(0),                   // 35: innkeeper.hosting.v1.ProcessState
-	(*timestamppb.Timestamp)(nil),       // 36: google.protobuf.Timestamp
-	(*ProcessLogLine)(nil),              // 37: innkeeper.hosting.v1.ProcessLogLine
+	(ImageUpdateState)(0),                 // 0: innkeeper.hosting.v1.ImageUpdateState
+	(ContainerServiceState)(0),            // 1: innkeeper.hosting.v1.ContainerServiceState
+	(ComposeFindingKind)(0),               // 2: innkeeper.hosting.v1.ComposeFindingKind
+	(*ContainerApp)(nil),                  // 3: innkeeper.hosting.v1.ContainerApp
+	(*ImageUpdate)(nil),                   // 4: innkeeper.hosting.v1.ImageUpdate
+	(*ComposeService)(nil),                // 5: innkeeper.hosting.v1.ComposeService
+	(*ComposePort)(nil),                   // 6: innkeeper.hosting.v1.ComposePort
+	(*ComposeFinding)(nil),                // 7: innkeeper.hosting.v1.ComposeFinding
+	(*ComposeVariable)(nil),               // 8: innkeeper.hosting.v1.ComposeVariable
+	(*VariableInput)(nil),                 // 9: innkeeper.hosting.v1.VariableInput
+	(*RegistryLogin)(nil),                 // 10: innkeeper.hosting.v1.RegistryLogin
+	(*ListContainerAppsRequest)(nil),      // 11: innkeeper.hosting.v1.ListContainerAppsRequest
+	(*ListContainerAppsResponse)(nil),     // 12: innkeeper.hosting.v1.ListContainerAppsResponse
+	(*CheckComposeFileRequest)(nil),       // 13: innkeeper.hosting.v1.CheckComposeFileRequest
+	(*CheckComposeFileResponse)(nil),      // 14: innkeeper.hosting.v1.CheckComposeFileResponse
+	(*CreateContainerAppRequest)(nil),     // 15: innkeeper.hosting.v1.CreateContainerAppRequest
+	(*CreateContainerAppResponse)(nil),    // 16: innkeeper.hosting.v1.CreateContainerAppResponse
+	(*UpdateContainerAppRequest)(nil),     // 17: innkeeper.hosting.v1.UpdateContainerAppRequest
+	(*UpdateContainerAppResponse)(nil),    // 18: innkeeper.hosting.v1.UpdateContainerAppResponse
+	(*RemoveContainerAppRequest)(nil),     // 19: innkeeper.hosting.v1.RemoveContainerAppRequest
+	(*RemoveContainerAppResponse)(nil),    // 20: innkeeper.hosting.v1.RemoveContainerAppResponse
+	(*StartContainerAppRequest)(nil),      // 21: innkeeper.hosting.v1.StartContainerAppRequest
+	(*StartContainerAppResponse)(nil),     // 22: innkeeper.hosting.v1.StartContainerAppResponse
+	(*StopContainerAppRequest)(nil),       // 23: innkeeper.hosting.v1.StopContainerAppRequest
+	(*StopContainerAppResponse)(nil),      // 24: innkeeper.hosting.v1.StopContainerAppResponse
+	(*RestartContainerAppRequest)(nil),    // 25: innkeeper.hosting.v1.RestartContainerAppRequest
+	(*RestartContainerAppResponse)(nil),   // 26: innkeeper.hosting.v1.RestartContainerAppResponse
+	(*UpdateContainerImagesRequest)(nil),  // 27: innkeeper.hosting.v1.UpdateContainerImagesRequest
+	(*UpdateContainerImagesResponse)(nil), // 28: innkeeper.hosting.v1.UpdateContainerImagesResponse
+	(*ReadContainerLogRequest)(nil),       // 29: innkeeper.hosting.v1.ReadContainerLogRequest
+	(*ReadContainerLogResponse)(nil),      // 30: innkeeper.hosting.v1.ReadContainerLogResponse
+	(*ReadVolumeSizesRequest)(nil),        // 31: innkeeper.hosting.v1.ReadVolumeSizesRequest
+	(*ReadVolumeSizesResponse)(nil),       // 32: innkeeper.hosting.v1.ReadVolumeSizesResponse
+	(*VolumeSize)(nil),                    // 33: innkeeper.hosting.v1.VolumeSize
+	(*SetRegistryLoginRequest)(nil),       // 34: innkeeper.hosting.v1.SetRegistryLoginRequest
+	(*SetRegistryLoginResponse)(nil),      // 35: innkeeper.hosting.v1.SetRegistryLoginResponse
+	(*RemoveRegistryLoginRequest)(nil),    // 36: innkeeper.hosting.v1.RemoveRegistryLoginRequest
+	(*RemoveRegistryLoginResponse)(nil),   // 37: innkeeper.hosting.v1.RemoveRegistryLoginResponse
+	(*EnvironmentVariable)(nil),           // 38: innkeeper.hosting.v1.EnvironmentVariable
+	(ProcessState)(0),                     // 39: innkeeper.hosting.v1.ProcessState
+	(*timestamppb.Timestamp)(nil),         // 40: google.protobuf.Timestamp
+	(*ProcessLogLine)(nil),                // 41: innkeeper.hosting.v1.ProcessLogLine
 }
 var file_innkeeper_hosting_v1_containers_proto_depIdxs = []int32{
-	34, // 0: innkeeper.hosting.v1.ContainerApp.variables:type_name -> innkeeper.hosting.v1.EnvironmentVariable
-	3,  // 1: innkeeper.hosting.v1.ContainerApp.services:type_name -> innkeeper.hosting.v1.ComposeService
-	5,  // 2: innkeeper.hosting.v1.ContainerApp.findings:type_name -> innkeeper.hosting.v1.ComposeFinding
-	35, // 3: innkeeper.hosting.v1.ContainerApp.state:type_name -> innkeeper.hosting.v1.ProcessState
-	36, // 4: innkeeper.hosting.v1.ContainerApp.created_at:type_name -> google.protobuf.Timestamp
-	4,  // 5: innkeeper.hosting.v1.ComposeService.ports:type_name -> innkeeper.hosting.v1.ComposePort
-	0,  // 6: innkeeper.hosting.v1.ComposeService.state:type_name -> innkeeper.hosting.v1.ContainerServiceState
-	1,  // 7: innkeeper.hosting.v1.ComposeFinding.kind:type_name -> innkeeper.hosting.v1.ComposeFindingKind
-	36, // 8: innkeeper.hosting.v1.RegistryLogin.updated_at:type_name -> google.protobuf.Timestamp
-	2,  // 9: innkeeper.hosting.v1.ListContainerAppsResponse.apps:type_name -> innkeeper.hosting.v1.ContainerApp
-	8,  // 10: innkeeper.hosting.v1.ListContainerAppsResponse.registry_logins:type_name -> innkeeper.hosting.v1.RegistryLogin
-	7,  // 11: innkeeper.hosting.v1.CheckComposeFileRequest.set_variables:type_name -> innkeeper.hosting.v1.VariableInput
-	3,  // 12: innkeeper.hosting.v1.CheckComposeFileResponse.services:type_name -> innkeeper.hosting.v1.ComposeService
-	5,  // 13: innkeeper.hosting.v1.CheckComposeFileResponse.findings:type_name -> innkeeper.hosting.v1.ComposeFinding
-	6,  // 14: innkeeper.hosting.v1.CheckComposeFileResponse.variables:type_name -> innkeeper.hosting.v1.ComposeVariable
-	7,  // 15: innkeeper.hosting.v1.CreateContainerAppRequest.set_variables:type_name -> innkeeper.hosting.v1.VariableInput
-	2,  // 16: innkeeper.hosting.v1.CreateContainerAppResponse.app:type_name -> innkeeper.hosting.v1.ContainerApp
-	7,  // 17: innkeeper.hosting.v1.UpdateContainerAppRequest.set_variables:type_name -> innkeeper.hosting.v1.VariableInput
-	2,  // 18: innkeeper.hosting.v1.UpdateContainerAppResponse.app:type_name -> innkeeper.hosting.v1.ContainerApp
-	2,  // 19: innkeeper.hosting.v1.StartContainerAppResponse.app:type_name -> innkeeper.hosting.v1.ContainerApp
-	2,  // 20: innkeeper.hosting.v1.StopContainerAppResponse.app:type_name -> innkeeper.hosting.v1.ContainerApp
-	37, // 21: innkeeper.hosting.v1.ReadContainerLogResponse.lines:type_name -> innkeeper.hosting.v1.ProcessLogLine
-	36, // 22: innkeeper.hosting.v1.ReadContainerLogResponse.read_at:type_name -> google.protobuf.Timestamp
-	29, // 23: innkeeper.hosting.v1.ReadVolumeSizesResponse.volumes:type_name -> innkeeper.hosting.v1.VolumeSize
-	36, // 24: innkeeper.hosting.v1.ReadVolumeSizesResponse.read_at:type_name -> google.protobuf.Timestamp
-	9,  // 25: innkeeper.hosting.v1.ContainerAppService.ListContainerApps:input_type -> innkeeper.hosting.v1.ListContainerAppsRequest
-	11, // 26: innkeeper.hosting.v1.ContainerAppService.CheckComposeFile:input_type -> innkeeper.hosting.v1.CheckComposeFileRequest
-	13, // 27: innkeeper.hosting.v1.ContainerAppService.CreateContainerApp:input_type -> innkeeper.hosting.v1.CreateContainerAppRequest
-	15, // 28: innkeeper.hosting.v1.ContainerAppService.UpdateContainerApp:input_type -> innkeeper.hosting.v1.UpdateContainerAppRequest
-	17, // 29: innkeeper.hosting.v1.ContainerAppService.RemoveContainerApp:input_type -> innkeeper.hosting.v1.RemoveContainerAppRequest
-	19, // 30: innkeeper.hosting.v1.ContainerAppService.StartContainerApp:input_type -> innkeeper.hosting.v1.StartContainerAppRequest
-	21, // 31: innkeeper.hosting.v1.ContainerAppService.StopContainerApp:input_type -> innkeeper.hosting.v1.StopContainerAppRequest
-	23, // 32: innkeeper.hosting.v1.ContainerAppService.RestartContainerApp:input_type -> innkeeper.hosting.v1.RestartContainerAppRequest
-	25, // 33: innkeeper.hosting.v1.ContainerAppService.ReadContainerLog:input_type -> innkeeper.hosting.v1.ReadContainerLogRequest
-	27, // 34: innkeeper.hosting.v1.ContainerAppService.ReadVolumeSizes:input_type -> innkeeper.hosting.v1.ReadVolumeSizesRequest
-	30, // 35: innkeeper.hosting.v1.ContainerAppService.SetRegistryLogin:input_type -> innkeeper.hosting.v1.SetRegistryLoginRequest
-	32, // 36: innkeeper.hosting.v1.ContainerAppService.RemoveRegistryLogin:input_type -> innkeeper.hosting.v1.RemoveRegistryLoginRequest
-	10, // 37: innkeeper.hosting.v1.ContainerAppService.ListContainerApps:output_type -> innkeeper.hosting.v1.ListContainerAppsResponse
-	12, // 38: innkeeper.hosting.v1.ContainerAppService.CheckComposeFile:output_type -> innkeeper.hosting.v1.CheckComposeFileResponse
-	14, // 39: innkeeper.hosting.v1.ContainerAppService.CreateContainerApp:output_type -> innkeeper.hosting.v1.CreateContainerAppResponse
-	16, // 40: innkeeper.hosting.v1.ContainerAppService.UpdateContainerApp:output_type -> innkeeper.hosting.v1.UpdateContainerAppResponse
-	18, // 41: innkeeper.hosting.v1.ContainerAppService.RemoveContainerApp:output_type -> innkeeper.hosting.v1.RemoveContainerAppResponse
-	20, // 42: innkeeper.hosting.v1.ContainerAppService.StartContainerApp:output_type -> innkeeper.hosting.v1.StartContainerAppResponse
-	22, // 43: innkeeper.hosting.v1.ContainerAppService.StopContainerApp:output_type -> innkeeper.hosting.v1.StopContainerAppResponse
-	24, // 44: innkeeper.hosting.v1.ContainerAppService.RestartContainerApp:output_type -> innkeeper.hosting.v1.RestartContainerAppResponse
-	26, // 45: innkeeper.hosting.v1.ContainerAppService.ReadContainerLog:output_type -> innkeeper.hosting.v1.ReadContainerLogResponse
-	28, // 46: innkeeper.hosting.v1.ContainerAppService.ReadVolumeSizes:output_type -> innkeeper.hosting.v1.ReadVolumeSizesResponse
-	31, // 47: innkeeper.hosting.v1.ContainerAppService.SetRegistryLogin:output_type -> innkeeper.hosting.v1.SetRegistryLoginResponse
-	33, // 48: innkeeper.hosting.v1.ContainerAppService.RemoveRegistryLogin:output_type -> innkeeper.hosting.v1.RemoveRegistryLoginResponse
-	37, // [37:49] is the sub-list for method output_type
-	25, // [25:37] is the sub-list for method input_type
-	25, // [25:25] is the sub-list for extension type_name
-	25, // [25:25] is the sub-list for extension extendee
-	0,  // [0:25] is the sub-list for field type_name
+	38, // 0: innkeeper.hosting.v1.ContainerApp.variables:type_name -> innkeeper.hosting.v1.EnvironmentVariable
+	5,  // 1: innkeeper.hosting.v1.ContainerApp.services:type_name -> innkeeper.hosting.v1.ComposeService
+	7,  // 2: innkeeper.hosting.v1.ContainerApp.findings:type_name -> innkeeper.hosting.v1.ComposeFinding
+	39, // 3: innkeeper.hosting.v1.ContainerApp.state:type_name -> innkeeper.hosting.v1.ProcessState
+	40, // 4: innkeeper.hosting.v1.ContainerApp.created_at:type_name -> google.protobuf.Timestamp
+	4,  // 5: innkeeper.hosting.v1.ContainerApp.image_update:type_name -> innkeeper.hosting.v1.ImageUpdate
+	0,  // 6: innkeeper.hosting.v1.ImageUpdate.state:type_name -> innkeeper.hosting.v1.ImageUpdateState
+	40, // 7: innkeeper.hosting.v1.ImageUpdate.at:type_name -> google.protobuf.Timestamp
+	6,  // 8: innkeeper.hosting.v1.ComposeService.ports:type_name -> innkeeper.hosting.v1.ComposePort
+	1,  // 9: innkeeper.hosting.v1.ComposeService.state:type_name -> innkeeper.hosting.v1.ContainerServiceState
+	40, // 10: innkeeper.hosting.v1.ComposeService.image_created_at:type_name -> google.protobuf.Timestamp
+	2,  // 11: innkeeper.hosting.v1.ComposeFinding.kind:type_name -> innkeeper.hosting.v1.ComposeFindingKind
+	40, // 12: innkeeper.hosting.v1.RegistryLogin.updated_at:type_name -> google.protobuf.Timestamp
+	3,  // 13: innkeeper.hosting.v1.ListContainerAppsResponse.apps:type_name -> innkeeper.hosting.v1.ContainerApp
+	10, // 14: innkeeper.hosting.v1.ListContainerAppsResponse.registry_logins:type_name -> innkeeper.hosting.v1.RegistryLogin
+	9,  // 15: innkeeper.hosting.v1.CheckComposeFileRequest.set_variables:type_name -> innkeeper.hosting.v1.VariableInput
+	5,  // 16: innkeeper.hosting.v1.CheckComposeFileResponse.services:type_name -> innkeeper.hosting.v1.ComposeService
+	7,  // 17: innkeeper.hosting.v1.CheckComposeFileResponse.findings:type_name -> innkeeper.hosting.v1.ComposeFinding
+	8,  // 18: innkeeper.hosting.v1.CheckComposeFileResponse.variables:type_name -> innkeeper.hosting.v1.ComposeVariable
+	9,  // 19: innkeeper.hosting.v1.CreateContainerAppRequest.set_variables:type_name -> innkeeper.hosting.v1.VariableInput
+	3,  // 20: innkeeper.hosting.v1.CreateContainerAppResponse.app:type_name -> innkeeper.hosting.v1.ContainerApp
+	9,  // 21: innkeeper.hosting.v1.UpdateContainerAppRequest.set_variables:type_name -> innkeeper.hosting.v1.VariableInput
+	3,  // 22: innkeeper.hosting.v1.UpdateContainerAppResponse.app:type_name -> innkeeper.hosting.v1.ContainerApp
+	3,  // 23: innkeeper.hosting.v1.StartContainerAppResponse.app:type_name -> innkeeper.hosting.v1.ContainerApp
+	3,  // 24: innkeeper.hosting.v1.StopContainerAppResponse.app:type_name -> innkeeper.hosting.v1.ContainerApp
+	41, // 25: innkeeper.hosting.v1.ReadContainerLogResponse.lines:type_name -> innkeeper.hosting.v1.ProcessLogLine
+	40, // 26: innkeeper.hosting.v1.ReadContainerLogResponse.read_at:type_name -> google.protobuf.Timestamp
+	33, // 27: innkeeper.hosting.v1.ReadVolumeSizesResponse.volumes:type_name -> innkeeper.hosting.v1.VolumeSize
+	40, // 28: innkeeper.hosting.v1.ReadVolumeSizesResponse.read_at:type_name -> google.protobuf.Timestamp
+	11, // 29: innkeeper.hosting.v1.ContainerAppService.ListContainerApps:input_type -> innkeeper.hosting.v1.ListContainerAppsRequest
+	13, // 30: innkeeper.hosting.v1.ContainerAppService.CheckComposeFile:input_type -> innkeeper.hosting.v1.CheckComposeFileRequest
+	15, // 31: innkeeper.hosting.v1.ContainerAppService.CreateContainerApp:input_type -> innkeeper.hosting.v1.CreateContainerAppRequest
+	17, // 32: innkeeper.hosting.v1.ContainerAppService.UpdateContainerApp:input_type -> innkeeper.hosting.v1.UpdateContainerAppRequest
+	19, // 33: innkeeper.hosting.v1.ContainerAppService.RemoveContainerApp:input_type -> innkeeper.hosting.v1.RemoveContainerAppRequest
+	21, // 34: innkeeper.hosting.v1.ContainerAppService.StartContainerApp:input_type -> innkeeper.hosting.v1.StartContainerAppRequest
+	23, // 35: innkeeper.hosting.v1.ContainerAppService.StopContainerApp:input_type -> innkeeper.hosting.v1.StopContainerAppRequest
+	25, // 36: innkeeper.hosting.v1.ContainerAppService.RestartContainerApp:input_type -> innkeeper.hosting.v1.RestartContainerAppRequest
+	27, // 37: innkeeper.hosting.v1.ContainerAppService.UpdateContainerImages:input_type -> innkeeper.hosting.v1.UpdateContainerImagesRequest
+	29, // 38: innkeeper.hosting.v1.ContainerAppService.ReadContainerLog:input_type -> innkeeper.hosting.v1.ReadContainerLogRequest
+	31, // 39: innkeeper.hosting.v1.ContainerAppService.ReadVolumeSizes:input_type -> innkeeper.hosting.v1.ReadVolumeSizesRequest
+	34, // 40: innkeeper.hosting.v1.ContainerAppService.SetRegistryLogin:input_type -> innkeeper.hosting.v1.SetRegistryLoginRequest
+	36, // 41: innkeeper.hosting.v1.ContainerAppService.RemoveRegistryLogin:input_type -> innkeeper.hosting.v1.RemoveRegistryLoginRequest
+	12, // 42: innkeeper.hosting.v1.ContainerAppService.ListContainerApps:output_type -> innkeeper.hosting.v1.ListContainerAppsResponse
+	14, // 43: innkeeper.hosting.v1.ContainerAppService.CheckComposeFile:output_type -> innkeeper.hosting.v1.CheckComposeFileResponse
+	16, // 44: innkeeper.hosting.v1.ContainerAppService.CreateContainerApp:output_type -> innkeeper.hosting.v1.CreateContainerAppResponse
+	18, // 45: innkeeper.hosting.v1.ContainerAppService.UpdateContainerApp:output_type -> innkeeper.hosting.v1.UpdateContainerAppResponse
+	20, // 46: innkeeper.hosting.v1.ContainerAppService.RemoveContainerApp:output_type -> innkeeper.hosting.v1.RemoveContainerAppResponse
+	22, // 47: innkeeper.hosting.v1.ContainerAppService.StartContainerApp:output_type -> innkeeper.hosting.v1.StartContainerAppResponse
+	24, // 48: innkeeper.hosting.v1.ContainerAppService.StopContainerApp:output_type -> innkeeper.hosting.v1.StopContainerAppResponse
+	26, // 49: innkeeper.hosting.v1.ContainerAppService.RestartContainerApp:output_type -> innkeeper.hosting.v1.RestartContainerAppResponse
+	28, // 50: innkeeper.hosting.v1.ContainerAppService.UpdateContainerImages:output_type -> innkeeper.hosting.v1.UpdateContainerImagesResponse
+	30, // 51: innkeeper.hosting.v1.ContainerAppService.ReadContainerLog:output_type -> innkeeper.hosting.v1.ReadContainerLogResponse
+	32, // 52: innkeeper.hosting.v1.ContainerAppService.ReadVolumeSizes:output_type -> innkeeper.hosting.v1.ReadVolumeSizesResponse
+	35, // 53: innkeeper.hosting.v1.ContainerAppService.SetRegistryLogin:output_type -> innkeeper.hosting.v1.SetRegistryLoginResponse
+	37, // 54: innkeeper.hosting.v1.ContainerAppService.RemoveRegistryLogin:output_type -> innkeeper.hosting.v1.RemoveRegistryLoginResponse
+	42, // [42:55] is the sub-list for method output_type
+	29, // [29:42] is the sub-list for method input_type
+	29, // [29:29] is the sub-list for extension type_name
+	29, // [29:29] is the sub-list for extension extendee
+	0,  // [0:29] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_hosting_v1_containers_proto_init() }
@@ -2294,8 +2556,8 @@ func file_innkeeper_hosting_v1_containers_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_hosting_v1_containers_proto_rawDesc), len(file_innkeeper_hosting_v1_containers_proto_rawDesc)),
-			NumEnums:      2,
-			NumMessages:   32,
+			NumEnums:      3,
+			NumMessages:   35,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

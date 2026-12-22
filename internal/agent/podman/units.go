@@ -152,6 +152,8 @@ func (s Service) UnitFile() string {
 	}
 	var b strings.Builder
 	b.WriteString(unitHeader)
+	// Podman gets the image's ID, which says little to people.
+	fmt.Fprintf(&b, "# Image: %s\n", spec.GetImage())
 	fmt.Fprintf(&b, "[Unit]\nDescription=Innkeeper: the service %s of the container app %s of %s\n", spec.GetName(), s.App, s.Account.Name)
 	fmt.Fprintf(&b, "Requires=%s\nAfter=%s\n", strings.Join(needs, " "), strings.Join(after, " "))
 	fmt.Fprintf(&b, "StartLimitIntervalSec=%d\nStartLimitBurst=%d\n\n", int(startWindow.Seconds()), startBurst)
@@ -257,7 +259,8 @@ func (s Service) arguments() []string {
 	if entrypoint != nil {
 		args = append(args, "--entrypoint", *entrypoint)
 	}
-	return append(append(args, imageRef(spec.GetImage())), words...)
+	// By its ID: the image stays the same whatever its name means by now.
+	return append(append(args, s.Image.ID), words...)
 }
 
 func (s Service) hostname() string {

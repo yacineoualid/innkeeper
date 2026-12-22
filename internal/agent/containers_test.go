@@ -4,9 +4,12 @@ package agent
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
+	"fmt"
 	"io/fs"
 	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -24,13 +27,42 @@ import (
 
 // fakePodman has images and networks, and records what else it is asked.
 type fakePodman struct {
-	mu       sync.Mutex
-	images   map[string]bool
-	networks map[string]string
-	volumes  []string
-	calls    []string
+	mu     sync.Mutex
+	images map[string]bool
+	// ids are the images' IDs, idOf for others; newer what a download gives
+	// a name; and nameless the IDs whose names went to newer images. Those
+	// in use cannot be removed.
+	ids, newer map[string]string
+	nameless   map[string]bool
+	inUse      map[string]bool
+	networks   map[string]string
+	volumes    []string
+	calls      []string
 	// pulled is called before a download ends; its error is the download's.
 	pulled func(ctx context.Context, image string) error
+}
+
+func (f *fakePodman) id(name string) string {
+	if id := f.ids[name]; id != "" {
+		return id
+	}
+	return idOf(name)
+}
+
+// idOf makes up an image's ID.
+func idOf(name string) string { return fmt.Sprintf("%x", sha256.Sum256([]byte(name))) }
+
+// inspect finds an image by its name or its ID.
+func (f *fakePodman) inspect(ref string) (id string, ok bool) {
+	if f.images[ref] {
+		return f.id(ref), true
+	}
+	for name := range f.images {
+		if f.id(name) == ref {
+			return ref, true
+		}
+	}
+	return ref, f.nameless[ref]
 }
 
 func (f *fakePodman) Podman(ctx context.Context, _ podman.Account, args ...string) (string, error) {
@@ -46,6 +78,13 @@ func (f *fakePodman) Podman(ctx context.Context, _ podman.Account, args ...strin
 		f.mu.Lock()
 		defer f.mu.Unlock()
 		f.calls = append(f.calls, line)
+		if id := f.newer[last]; id != "" && id != f.id(last) {
+			if f.nameless == nil {
+				f.nameless, f.ids = map[string]bool{}, map[string]string{}
+			}
+			f.nameless[f.id(last)] = true
+			f.ids[last] = id
+		}
 		f.images[last] = true
 		return "", nil
 	}
@@ -53,10 +92,11 @@ func (f *fakePodman) Podman(ctx context.Context, _ podman.Account, args ...strin
 	defer f.mu.Unlock()
 	switch strings.Join(args[:2], " ") {
 	case "image inspect":
-		if !f.images[last] {
+		id, ok := f.inspect(last)
+		if !ok {
 			return refuse(last + ": image not known")
 		}
-		return `[{"Id":"1","Digest":"sha256:1","Config":{"Entrypoint":["/init"]}}]`, nil
+		return `[{"Id":"` + id + `","Digest":"sha256:` + id + `","Created":"2026-12-01T10:00:00Z","Config":{"Entrypoint":["/init"]}}]`, nil
 	case "network inspect":
 		if s, ok := f.networks[last]; ok {
 			return s + "\n", nil
@@ -67,7 +107,15 @@ func (f *fakePodman) Podman(ctx context.Context, _ podman.Account, args ...strin
 	case "network rm":
 		delete(f.networks, last)
 	case "image rm":
-		delete(f.images, last)
+		id, ok := f.inspect(last)
+		if !ok {
+			return refuse(last + ": image not known")
+		}
+		if f.inUse[id] {
+			return refuse("image used by 1: image is in use by a container")
+		}
+		maps.DeleteFunc(f.images, func(name string, _ bool) bool { return name == last || f.id(name) == last })
+		delete(f.nameless, last)
 	case "volume ls":
 		return strings.Join(f.volumes, "\n"), nil
 	case "volume rm":

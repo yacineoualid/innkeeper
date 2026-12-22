@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -25,8 +26,38 @@ type App struct {
 	// Hosts are the last numbers of the services' addresses: a service keeps
 	// its own while others come and go, so that they need not restart.
 	Hosts map[string]uint32 `json:"hosts"`
-	// Images are those that the services use, by service.
-	Images map[string]string `json:"images"`
+	// Images are the IDs of the images that the services run, by the names
+	// in the app's file. They stay the same, whatever a name means by now,
+	// until the app's images are updated.
+	Images map[string]string `json:"image_ids"`
+	// Unused are images that the app ran before, by name and by ID, which
+	// are not removed yet: a container may still have used them.
+	Unused []string `json:"unused_images,omitempty"`
+}
+
+// UseImages gives the app the images that it runs now, by name and ID, and
+// remembers those that it no longer runs.
+func (a *App) UseImages(ids map[string]string) {
+	var names, old []string
+	for name, id := range a.Images {
+		if _, ok := ids[name]; !ok {
+			names = append(names, name)
+		}
+		if ids[name] != id {
+			old = append(old, id)
+		}
+	}
+	slices.Sort(names)
+	slices.Sort(old)
+	// Names first: an image with several cannot be removed by its ID.
+	var unused []string
+	for _, i := range append(append(names, a.Unused...), old...) {
+		_, name := ids[i]
+		if !name && !slices.Contains(slices.Collect(maps.Values(ids)), i) && !slices.Contains(unused, i) {
+			unused = append(unused, i)
+		}
+	}
+	a.Images, a.Unused = ids, unused
 }
 
 func appFile(acct, app string) string { return filepath.Join(appDir(acct, app), "app.json") }
@@ -61,10 +92,9 @@ func (h *Host) SaveApp(acct, app string, a App) error {
 // address, and those that are gone lose theirs. It returns the latter.
 func (a *App) Update(network uint32, services []*agentv1.ContainerServiceSpec) (gone []string, err error) {
 	a.Network = network
-	now, images := map[string]uint32{}, map[string]string{}
+	now := map[string]uint32{}
 	taken := map[uint32]bool{}
 	for _, s := range services {
-		images[s.GetName()] = s.GetImage()
 		if n, ok := a.Hosts[s.GetName()]; ok {
 			now[s.GetName()], taken[n] = n, true
 		}
@@ -88,7 +118,7 @@ func (a *App) Update(network uint32, services []*agentv1.ContainerServiceSpec) (
 		}
 	}
 	slices.Sort(gone)
-	a.Hosts, a.Images = now, images
+	a.Hosts = now
 	return gone, nil
 }
 

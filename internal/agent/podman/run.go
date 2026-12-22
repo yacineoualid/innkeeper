@@ -113,34 +113,40 @@ type ImageConfig struct {
 	ID string
 	// Digest is what its registry calls it; "" for one that never came from
 	// one.
-	Digest     string
+	Digest string
+	// Created is when it was made; zero if it does not say.
+	Created    time.Time
 	Entrypoint []string
 	// Health is its own health check; nil for none.
 	Health *Health
 }
 
-// Images returns the images of the names that are in the account's storage.
-// Those that are not there are left out.
-func Images(ctx context.Context, r Runner, a Account, names []string) (map[string]ImageConfig, error) {
-	out := map[string]ImageConfig{}
-	for _, name := range names {
-		ref := imageRef(name)
-		text, err := r.Podman(ctx, a, "image", "inspect", ref)
-		if err != nil {
-			var e *Error
-			if errors.As(err, &e) && (strings.Contains(e.Text, "image not known") || strings.Contains(e.Text, "no such image") || strings.Contains(e.Text, "failed to find image")) {
-				continue
-			}
-			return nil, err
-		}
-		c, err := parseImage(text)
-		if err != nil {
-			return nil, fmt.Errorf("podman image inspect %s: %w", ref, err)
-		}
-		out[name] = c
+// Image returns an image of the account's storage, by its name or its ID,
+// and whether it is there.
+func Image(ctx context.Context, r Runner, a Account, name string) (ImageConfig, bool, error) {
+	ref := imageRef(name)
+	text, err := r.Podman(ctx, a, "image", "inspect", ref)
+	if notKnown(err) {
+		return ImageConfig{}, false, nil
 	}
-	return out, nil
+	if err != nil {
+		return ImageConfig{}, false, err
+	}
+	c, err := parseImage(text)
+	if err != nil {
+		return c, false, fmt.Errorf("podman image inspect %s: %w", ref, err)
+	}
+	return c, true, nil
 }
+
+// notKnown reports whether Podman does not have an image.
+func notKnown(err error) bool {
+	var e *Error
+	return errors.As(err, &e) && (strings.Contains(e.Text, "image not known") || strings.Contains(e.Text, "no such image") || strings.Contains(e.Text, "failed to find image"))
+}
+
+// imageID is an image's ID as Podman writes it. It goes into units.
+var imageID = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
 // parseImage reads podman image inspect.
 func parseImage(text string) (ImageConfig, error) {
@@ -152,9 +158,10 @@ func parseImage(text string) (ImageConfig, error) {
 		Retries     int
 	}
 	var images []struct {
-		ID     string `json:"Id"`
-		Digest string
-		Config struct {
+		ID      string `json:"Id"`
+		Digest  string
+		Created time.Time
+		Config  struct {
 			Entrypoint []string
 		}
 		Healthcheck *healthcheck
@@ -166,7 +173,10 @@ func parseImage(text string) (ImageConfig, error) {
 		return ImageConfig{}, fmt.Errorf("%d images", len(images))
 	}
 	i := images[0]
-	c := ImageConfig{ID: i.ID, Digest: i.Digest, Entrypoint: i.Config.Entrypoint}
+	if !imageID.MatchString(i.ID) {
+		return ImageConfig{}, fmt.Errorf("the image's ID %q is not one", i.ID)
+	}
+	c := ImageConfig{ID: i.ID, Digest: i.Digest, Created: i.Created, Entrypoint: i.Config.Entrypoint}
 	if h := i.Healthcheck; h != nil {
 		c.Health = &Health{Test: h.Test, Interval: secondsOf(h.Interval), Timeout: secondsOf(h.Timeout), StartPeriod: secondsOf(h.StartPeriod), Retries: uint32(max(h.Retries, 0))} //nolint:gosec // small
 	}
@@ -335,9 +345,13 @@ func RemoveApp(ctx context.Context, r Runner, a Account, app string, volumes boo
 	return left, nil
 }
 
-// RemoveImage removes an image from the account's storage. Podman refuses
-// one that a container uses.
+// RemoveImage removes an image from the account's storage, by its name or
+// its ID; one that is not there is fine. Podman refuses one that a container
+// uses.
 func RemoveImage(ctx context.Context, r Runner, a Account, name string) error {
 	_, err := r.Podman(ctx, a, "image", "rm", imageRef(name))
+	if notKnown(err) {
+		return nil
+	}
 	return err
 }

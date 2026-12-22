@@ -50,6 +50,9 @@ const (
 	// ContainerAppServiceRestartContainerAppProcedure is the procedure name of the
 	// ContainerAppService's RestartContainerApp RPC.
 	ContainerAppServiceRestartContainerAppProcedure = "/innkeeper.hosting.v1.ContainerAppService/RestartContainerApp"
+	// ContainerAppServiceUpdateContainerImagesProcedure is the procedure name of the
+	// ContainerAppService's UpdateContainerImages RPC.
+	ContainerAppServiceUpdateContainerImagesProcedure = "/innkeeper.hosting.v1.ContainerAppService/UpdateContainerImages"
 	// ContainerAppServiceReadContainerLogProcedure is the procedure name of the ContainerAppService's
 	// ReadContainerLog RPC.
 	ContainerAppServiceReadContainerLogProcedure = "/innkeeper.hosting.v1.ContainerAppService/ReadContainerLog"
@@ -122,6 +125,13 @@ var (
 			Procedure:  ContainerAppServiceRestartContainerAppProcedure,
 		}
 	})
+	containerAppServiceUpdateContainerImagesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_containers_proto.Services().ByName("ContainerAppService").Methods().ByName("UpdateContainerImages"),
+			Procedure:  ContainerAppServiceUpdateContainerImagesProcedure,
+		}
+	})
 	containerAppServiceReadContainerLogSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType:       connect.StreamTypeUnary,
@@ -183,6 +193,11 @@ type ContainerAppServiceClient interface {
 	// all of them, at once. A server that is not connected answers
 	// FailedPrecondition.
 	RestartContainerApp(context.Context, *v1.RestartContainerAppRequest) (*v1.RestartContainerAppResponse, error)
+	// UpdateContainerImages has an app's server download the newest image of
+	// each tag in its file, and restart the services that got another one. It
+	// answers once the download began; the app says how it goes. A server that
+	// is not connected answers FailedPrecondition.
+	UpdateContainerImages(context.Context, *v1.UpdateContainerImagesRequest) (*v1.UpdateContainerImagesResponse, error)
 	// ReadContainerLog returns the end of a service's output, which its
 	// server's journal keeps, read when asked (ADR-0022, ADR-0026).
 	ReadContainerLog(context.Context, *v1.ReadContainerLogRequest) (*v1.ReadContainerLogResponse, error)
@@ -232,6 +247,11 @@ type ContainerAppServiceHandler interface {
 	// all of them, at once. A server that is not connected answers
 	// FailedPrecondition.
 	RestartContainerApp(context.Context, *v1.RestartContainerAppRequest) (*v1.RestartContainerAppResponse, error)
+	// UpdateContainerImages has an app's server download the newest image of
+	// each tag in its file, and restart the services that got another one. It
+	// answers once the download began; the app says how it goes. A server that
+	// is not connected answers FailedPrecondition.
+	UpdateContainerImages(context.Context, *v1.UpdateContainerImagesRequest) (*v1.UpdateContainerImagesResponse, error)
 	// ReadContainerLog returns the end of a service's output, which its
 	// server's journal keeps, read when asked (ADR-0022, ADR-0026).
 	ReadContainerLog(context.Context, *v1.ReadContainerLogRequest) (*v1.ReadContainerLogResponse, error)
@@ -258,6 +278,7 @@ func RegisterContainerAppServiceHandler(server *connect.Server, svc ContainerApp
 		connect.Method{Spec: containerAppServiceStartContainerAppSpec(), Handler: adapter.startContainerApp},
 		connect.Method{Spec: containerAppServiceStopContainerAppSpec(), Handler: adapter.stopContainerApp},
 		connect.Method{Spec: containerAppServiceRestartContainerAppSpec(), Handler: adapter.restartContainerApp},
+		connect.Method{Spec: containerAppServiceUpdateContainerImagesSpec(), Handler: adapter.updateContainerImages},
 		connect.Method{Spec: containerAppServiceReadContainerLogSpec(), Handler: adapter.readContainerLog},
 		connect.Method{Spec: containerAppServiceReadVolumeSizesSpec(), Handler: adapter.readVolumeSizes},
 		connect.Method{Spec: containerAppServiceSetRegistryLoginSpec(), Handler: adapter.setRegistryLogin},
@@ -298,6 +319,10 @@ func (UnimplementedContainerAppServiceHandler) StopContainerApp(context.Context,
 
 func (UnimplementedContainerAppServiceHandler) RestartContainerApp(context.Context, *v1.RestartContainerAppRequest) (*v1.RestartContainerAppResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.ContainerAppService.RestartContainerApp is not implemented")
+}
+
+func (UnimplementedContainerAppServiceHandler) UpdateContainerImages(context.Context, *v1.UpdateContainerImagesRequest) (*v1.UpdateContainerImagesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.ContainerAppService.UpdateContainerImages is not implemented")
 }
 
 func (UnimplementedContainerAppServiceHandler) ReadContainerLog(context.Context, *v1.ReadContainerLogRequest) (*v1.ReadContainerLogResponse, error) {
@@ -379,6 +404,14 @@ func (c *containerAppServiceClient) StopContainerApp(ctx context.Context, req *v
 func (c *containerAppServiceClient) RestartContainerApp(ctx context.Context, req *v1.RestartContainerAppRequest) (*v1.RestartContainerAppResponse, error) {
 	var res v1.RestartContainerAppResponse
 	if err := c.client.CallUnary(ctx, containerAppServiceRestartContainerAppSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *containerAppServiceClient) UpdateContainerImages(ctx context.Context, req *v1.UpdateContainerImagesRequest) (*v1.UpdateContainerImagesResponse, error) {
+	var res v1.UpdateContainerImagesResponse
+	if err := c.client.CallUnary(ctx, containerAppServiceUpdateContainerImagesSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -508,6 +541,18 @@ func (h containerAppServiceHandler) restartContainerApp(ctx context.Context, _ c
 		return err
 	}
 	res, err := h.svc.RestartContainerApp(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h containerAppServiceHandler) updateContainerImages(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.UpdateContainerImagesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.UpdateContainerImages(ctx, &req)
 	if err != nil {
 		return err
 	}
