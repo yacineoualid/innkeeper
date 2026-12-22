@@ -87,10 +87,12 @@ func (q *Queries) DeleteSitePathRoutes(ctx context.Context, siteID uuid.UUID) er
 }
 
 const getSiteForSync = `-- name: GetSiteForSync :one
-SELECT s.id, s.account_id, s.name, s.kind, s.generation, s.created_by, s.created_at, s.updated_at, s.removed_at, s.php_version, s.php_memory_limit_mib, s.php_upload_max_mib, s.php_max_execution_seconds, s.php_display_errors, s.app_process_id, a.name AS account_name, a.uid, a.node_id, ap.port AS app_port
+SELECT s.id, s.account_id, s.name, s.kind, s.generation, s.created_by, s.created_at, s.updated_at, s.removed_at, s.php_version, s.php_memory_limit_mib, s.php_upload_max_mib, s.php_max_execution_seconds, s.php_display_errors, s.app_process_id, s.container_app_id, s.container_service, s.container_port, a.name AS account_name, a.uid, a.node_id, ap.port AS app_port, cp.port AS container_app_port
 FROM sites s
 JOIN hosting_accounts a ON a.id = s.account_id
 LEFT JOIN processes ap ON ap.id = s.app_process_id
+LEFT JOIN container_app_ports cp ON cp.app_id = s.container_app_id AND cp.service = s.container_service
+    AND cp.container_port = s.container_port
 WHERE s.id = $1
 `
 
@@ -110,14 +112,18 @@ type GetSiteForSyncRow struct {
 	PhpMaxExecutionSeconds int32
 	PhpDisplayErrors       bool
 	AppProcessID           *uuid.UUID
+	ContainerAppID         *uuid.UUID
+	ContainerService       *string
+	ContainerPort          pgtype.Int4
 	AccountName            string
 	Uid                    int32
 	NodeID                 uuid.UUID
 	AppPort                pgtype.Int4
+	ContainerAppPort       pgtype.Int4
 }
 
-// A site, removed or not, with its project's user and server, and its web
-// app's port.
+// A site, removed or not, with its project's user and server, and the
+// server's port of its web app or of its container app's service.
 func (q *Queries) GetSiteForSync(ctx context.Context, id uuid.UUID) (GetSiteForSyncRow, error) {
 	row := q.db.QueryRow(ctx, getSiteForSync, id)
 	var i GetSiteForSyncRow
@@ -137,29 +143,38 @@ func (q *Queries) GetSiteForSync(ctx context.Context, id uuid.UUID) (GetSiteForS
 		&i.PhpMaxExecutionSeconds,
 		&i.PhpDisplayErrors,
 		&i.AppProcessID,
+		&i.ContainerAppID,
+		&i.ContainerService,
+		&i.ContainerPort,
 		&i.AccountName,
 		&i.Uid,
 		&i.NodeID,
 		&i.AppPort,
+		&i.ContainerAppPort,
 	)
 	return i, err
 }
 
 const insertSite = `-- name: InsertSite :one
 
-INSERT INTO sites (account_id, name, kind, php_version, app_process_id, created_by, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
-RETURNING id, account_id, name, kind, generation, created_by, created_at, updated_at, removed_at, php_version, php_memory_limit_mib, php_upload_max_mib, php_max_execution_seconds, php_display_errors, app_process_id
+INSERT INTO sites (account_id, name, kind, php_version, app_process_id, container_app_id, container_service, container_port,
+    created_by, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7,
+    $8, $9, $10, $10)
+RETURNING id, account_id, name, kind, generation, created_by, created_at, updated_at, removed_at, php_version, php_memory_limit_mib, php_upload_max_mib, php_max_execution_seconds, php_display_errors, app_process_id, container_app_id, container_service, container_port
 `
 
 type InsertSiteParams struct {
-	AccountID    uuid.UUID
-	Name         string
-	Kind         string
-	PhpVersion   string
-	AppProcessID *uuid.UUID
-	CreatedBy    *uuid.UUID
-	Now          time.Time
+	AccountID        uuid.UUID
+	Name             string
+	Kind             string
+	PhpVersion       string
+	AppProcessID     *uuid.UUID
+	ContainerAppID   *uuid.UUID
+	ContainerService *string
+	ContainerPort    pgtype.Int4
+	CreatedBy        *uuid.UUID
+	Now              time.Time
 }
 
 // SPDX-License-Identifier: AGPL-3.0-only
@@ -171,6 +186,9 @@ func (q *Queries) InsertSite(ctx context.Context, arg InsertSiteParams) (Site, e
 		arg.Kind,
 		arg.PhpVersion,
 		arg.AppProcessID,
+		arg.ContainerAppID,
+		arg.ContainerService,
+		arg.ContainerPort,
 		arg.CreatedBy,
 		arg.Now,
 	)
@@ -191,6 +209,9 @@ func (q *Queries) InsertSite(ctx context.Context, arg InsertSiteParams) (Site, e
 		&i.PhpMaxExecutionSeconds,
 		&i.PhpDisplayErrors,
 		&i.AppProcessID,
+		&i.ContainerAppID,
+		&i.ContainerService,
+		&i.ContainerPort,
 	)
 	return i, err
 }
@@ -220,15 +241,19 @@ func (q *Queries) InsertSiteDomain(ctx context.Context, arg InsertSiteDomainPara
 }
 
 const insertSitePathRoute = `-- name: InsertSitePathRoute :exec
-INSERT INTO site_path_routes (site_id, prefix, process_id, created_at)
-VALUES ($1, $2, $3, $4::timestamptz)
+INSERT INTO site_path_routes (site_id, prefix, process_id, container_app_id, container_service, container_port, created_at)
+VALUES ($1, $2, $3, $4, $5,
+    $6, $7::timestamptz)
 `
 
 type InsertSitePathRouteParams struct {
-	SiteID    uuid.UUID
-	Prefix    string
-	ProcessID uuid.UUID
-	Now       time.Time
+	SiteID           uuid.UUID
+	Prefix           string
+	ProcessID        *uuid.UUID
+	ContainerAppID   *uuid.UUID
+	ContainerService *string
+	ContainerPort    pgtype.Int4
+	Now              time.Time
 }
 
 func (q *Queries) InsertSitePathRoute(ctx context.Context, arg InsertSitePathRouteParams) error {
@@ -236,6 +261,9 @@ func (q *Queries) InsertSitePathRoute(ctx context.Context, arg InsertSitePathRou
 		arg.SiteID,
 		arg.Prefix,
 		arg.ProcessID,
+		arg.ContainerAppID,
+		arg.ContainerService,
+		arg.ContainerPort,
 		arg.Now,
 	)
 	return err
@@ -273,22 +301,32 @@ func (q *Queries) ListSiteDomains(ctx context.Context, siteIds []uuid.UUID) ([]S
 }
 
 const listSitePathRoutes = `-- name: ListSitePathRoutes :many
-SELECT r.site_id, r.prefix, r.process_id, p.name AS process_name, p.port
+SELECT r.site_id, r.prefix, r.process_id, p.name AS process_name, p.port,
+    r.container_app_id, r.container_service, r.container_port, ca.name AS container_app_name, cp.port AS container_app_port
 FROM site_path_routes r
-JOIN processes p ON p.id = r.process_id
+LEFT JOIN processes p ON p.id = r.process_id
+LEFT JOIN container_apps ca ON ca.id = r.container_app_id
+LEFT JOIN container_app_ports cp ON cp.app_id = r.container_app_id AND cp.service = r.container_service
+    AND cp.container_port = r.container_port
 WHERE r.site_id = ANY ($1::uuid[])
 ORDER BY r.site_id, r.prefix
 `
 
 type ListSitePathRoutesRow struct {
-	SiteID      uuid.UUID
-	Prefix      string
-	ProcessID   uuid.UUID
-	ProcessName string
-	Port        pgtype.Int4
+	SiteID           uuid.UUID
+	Prefix           string
+	ProcessID        *uuid.UUID
+	ProcessName      *string
+	Port             pgtype.Int4
+	ContainerAppID   *uuid.UUID
+	ContainerService *string
+	ContainerPort    pgtype.Int4
+	ContainerAppName *string
+	ContainerAppPort pgtype.Int4
 }
 
-// The path routes of some sites, with their web apps' names and ports.
+// The path routes of some sites, with their apps' names and the server's
+// ports that lead to them.
 func (q *Queries) ListSitePathRoutes(ctx context.Context, siteIds []uuid.UUID) ([]ListSitePathRoutesRow, error) {
 	rows, err := q.db.Query(ctx, listSitePathRoutes, siteIds)
 	if err != nil {
@@ -304,6 +342,11 @@ func (q *Queries) ListSitePathRoutes(ctx context.Context, siteIds []uuid.UUID) (
 			&i.ProcessID,
 			&i.ProcessName,
 			&i.Port,
+			&i.ContainerAppID,
+			&i.ContainerService,
+			&i.ContainerPort,
+			&i.ContainerAppName,
+			&i.ContainerAppPort,
 		); err != nil {
 			return nil, err
 		}
@@ -316,10 +359,11 @@ func (q *Queries) ListSitePathRoutes(ctx context.Context, siteIds []uuid.UUID) (
 }
 
 const listSites = `-- name: ListSites :many
-SELECT s.id, s.account_id, s.name, s.kind, s.generation, s.created_by, s.created_at, s.updated_at, s.removed_at, s.php_version, s.php_memory_limit_mib, s.php_upload_max_mib, s.php_max_execution_seconds, s.php_display_errors, s.app_process_id, a.name AS account_name, a.node_id, ap.name AS app_name
+SELECT s.id, s.account_id, s.name, s.kind, s.generation, s.created_by, s.created_at, s.updated_at, s.removed_at, s.php_version, s.php_memory_limit_mib, s.php_upload_max_mib, s.php_max_execution_seconds, s.php_display_errors, s.app_process_id, s.container_app_id, s.container_service, s.container_port, a.name AS account_name, a.node_id, ap.name AS app_name, ca.name AS container_app_name
 FROM sites s
 JOIN hosting_accounts a ON a.id = s.account_id
 LEFT JOIN processes ap ON ap.id = s.app_process_id
+LEFT JOIN container_apps ca ON ca.id = s.container_app_id
 WHERE s.removed_at IS NULL
   AND ($1::uuid IS NULL OR s.account_id = $1)
 ORDER BY a.name, s.name
@@ -341,9 +385,13 @@ type ListSitesRow struct {
 	PhpMaxExecutionSeconds int32
 	PhpDisplayErrors       bool
 	AppProcessID           *uuid.UUID
+	ContainerAppID         *uuid.UUID
+	ContainerService       *string
+	ContainerPort          pgtype.Int4
 	AccountName            string
 	NodeID                 uuid.UUID
 	AppName                *string
+	ContainerAppName       *string
 }
 
 // Sites not removed, with their project, by project and name; one project's
@@ -373,9 +421,13 @@ func (q *Queries) ListSites(ctx context.Context, accountID *uuid.UUID) ([]ListSi
 			&i.PhpMaxExecutionSeconds,
 			&i.PhpDisplayErrors,
 			&i.AppProcessID,
+			&i.ContainerAppID,
+			&i.ContainerService,
+			&i.ContainerPort,
 			&i.AccountName,
 			&i.NodeID,
 			&i.AppName,
+			&i.ContainerAppName,
 		); err != nil {
 			return nil, err
 		}
@@ -388,7 +440,7 @@ func (q *Queries) ListSites(ctx context.Context, accountID *uuid.UUID) ([]ListSi
 }
 
 const lockSite = `-- name: LockSite :one
-SELECT id, account_id, name, kind, generation, created_by, created_at, updated_at, removed_at, php_version, php_memory_limit_mib, php_upload_max_mib, php_max_execution_seconds, php_display_errors, app_process_id FROM sites WHERE id = $1 AND removed_at IS NULL FOR UPDATE
+SELECT id, account_id, name, kind, generation, created_by, created_at, updated_at, removed_at, php_version, php_memory_limit_mib, php_upload_max_mib, php_max_execution_seconds, php_display_errors, app_process_id, container_app_id, container_service, container_port FROM sites WHERE id = $1 AND removed_at IS NULL FOR UPDATE
 `
 
 // A site not removed, locked until the transaction ends.
@@ -411,6 +463,9 @@ func (q *Queries) LockSite(ctx context.Context, id uuid.UUID) (Site, error) {
 		&i.PhpMaxExecutionSeconds,
 		&i.PhpDisplayErrors,
 		&i.AppProcessID,
+		&i.ContainerAppID,
+		&i.ContainerService,
+		&i.ContainerPort,
 	)
 	return i, err
 }
@@ -450,7 +505,7 @@ func (q *Queries) RemoveAccountSites(ctx context.Context, arg RemoveAccountSites
 const removeSite = `-- name: RemoveSite :one
 UPDATE sites SET removed_at = $1::timestamptz, updated_at = $1, generation = generation + 1
 WHERE id = $2 AND removed_at IS NULL
-RETURNING id, account_id, name, kind, generation, created_by, created_at, updated_at, removed_at, php_version, php_memory_limit_mib, php_upload_max_mib, php_max_execution_seconds, php_display_errors, app_process_id
+RETURNING id, account_id, name, kind, generation, created_by, created_at, updated_at, removed_at, php_version, php_memory_limit_mib, php_upload_max_mib, php_max_execution_seconds, php_display_errors, app_process_id, container_app_id, container_service, container_port
 `
 
 type RemoveSiteParams struct {
@@ -477,8 +532,51 @@ func (q *Queries) RemoveSite(ctx context.Context, arg RemoveSiteParams) (Site, e
 		&i.PhpMaxExecutionSeconds,
 		&i.PhpDisplayErrors,
 		&i.AppProcessID,
+		&i.ContainerAppID,
+		&i.ContainerService,
+		&i.ContainerPort,
 	)
 	return i, err
+}
+
+const sitesUsingContainerApp = `-- name: SitesUsingContainerApp :many
+SELECT s.name AS site, s.container_service::text AS service, s.container_port::integer AS container_port
+FROM sites s
+WHERE s.removed_at IS NULL AND s.container_app_id = $1::uuid
+UNION
+SELECT s.name, r.container_service::text, r.container_port::integer
+FROM site_path_routes r
+JOIN sites s ON s.id = r.site_id
+WHERE s.removed_at IS NULL AND r.container_app_id = $1::uuid
+ORDER BY site, service, container_port
+`
+
+type SitesUsingContainerAppRow struct {
+	Site          string
+	Service       string
+	ContainerPort int32
+}
+
+// The sites, not removed, that send requests to a container app, as their
+// App or through a path route, with the services and ports they use.
+func (q *Queries) SitesUsingContainerApp(ctx context.Context, appID uuid.UUID) ([]SitesUsingContainerAppRow, error) {
+	rows, err := q.db.Query(ctx, sitesUsingContainerApp, appID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SitesUsingContainerAppRow{}
+	for rows.Next() {
+		var i SitesUsingContainerAppRow
+		if err := rows.Scan(&i.Site, &i.Service, &i.ContainerPort); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const sitesUsingProcess = `-- name: SitesUsingProcess :many
@@ -527,17 +625,22 @@ func (q *Queries) TouchSite(ctx context.Context, arg TouchSiteParams) error {
 
 const updateSiteStack = `-- name: UpdateSiteStack :one
 UPDATE sites SET kind = $1, php_version = $2, app_process_id = $3,
-    php_memory_limit_mib = $4, php_upload_max_mib = $5,
-    php_max_execution_seconds = $6, php_display_errors = $7,
-    generation = generation + 1, updated_at = $8
-WHERE id = $9 AND removed_at IS NULL
-RETURNING id, account_id, name, kind, generation, created_by, created_at, updated_at, removed_at, php_version, php_memory_limit_mib, php_upload_max_mib, php_max_execution_seconds, php_display_errors, app_process_id
+    container_app_id = $4, container_service = $5,
+    container_port = $6,
+    php_memory_limit_mib = $7, php_upload_max_mib = $8,
+    php_max_execution_seconds = $9, php_display_errors = $10,
+    generation = generation + 1, updated_at = $11
+WHERE id = $12 AND removed_at IS NULL
+RETURNING id, account_id, name, kind, generation, created_by, created_at, updated_at, removed_at, php_version, php_memory_limit_mib, php_upload_max_mib, php_max_execution_seconds, php_display_errors, app_process_id, container_app_id, container_service, container_port
 `
 
 type UpdateSiteStackParams struct {
 	Kind                   string
 	PhpVersion             string
 	AppProcessID           *uuid.UUID
+	ContainerAppID         *uuid.UUID
+	ContainerService       *string
+	ContainerPort          pgtype.Int4
 	PhpMemoryLimitMib      int32
 	PhpUploadMaxMib        int32
 	PhpMaxExecutionSeconds int32
@@ -546,12 +649,15 @@ type UpdateSiteStackParams struct {
 	ID                     uuid.UUID
 }
 
-// What a site runs: its kind, PHP version and settings, and web app.
+// What a site runs: its kind, PHP version and settings, and app.
 func (q *Queries) UpdateSiteStack(ctx context.Context, arg UpdateSiteStackParams) (Site, error) {
 	row := q.db.QueryRow(ctx, updateSiteStack,
 		arg.Kind,
 		arg.PhpVersion,
 		arg.AppProcessID,
+		arg.ContainerAppID,
+		arg.ContainerService,
+		arg.ContainerPort,
 		arg.PhpMemoryLimitMib,
 		arg.PhpUploadMaxMib,
 		arg.PhpMaxExecutionSeconds,
@@ -576,6 +682,9 @@ func (q *Queries) UpdateSiteStack(ctx context.Context, arg UpdateSiteStackParams
 		&i.PhpMaxExecutionSeconds,
 		&i.PhpDisplayErrors,
 		&i.AppProcessID,
+		&i.ContainerAppID,
+		&i.ContainerService,
+		&i.ContainerPort,
 	)
 	return i, err
 }

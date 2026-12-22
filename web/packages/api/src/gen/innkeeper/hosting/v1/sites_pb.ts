@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/hosting/v1/sites.proto.
  */
 export const file_innkeeper_hosting_v1_sites: GenFile = /*@__PURE__*/
-  fileDesc("CiBpbm5rZWVwZXIvaG9zdGluZy92MS9zaXRlcy5wcm90bxIUaW5ua2VlcGVyLmhvc3RpbmcudjEidgoLUGhwU2V0dGluZ3MSGAoQbWVtb3J5X2xpbWl0X21pYhgBIAEoDRIWCg51cGxvYWRfbWF4X21pYhgCIAEoDRIdChVtYXhfZXhlY3V0aW9uX3NlY29uZHMYAyABKA0SFgoOZGlzcGxheV9lcnJvcnMYBCABKAgiiQEKClBocFZlcnNpb24SDwoHdmVyc2lvbhgBIAEoCRI6ChZzZWN1cml0eV9zdXBwb3J0X3VudGlsGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIaChJzZWN1cml0eV9zdXBwb3J0ZWQYAyABKAgSEgoKaXNfZGVmYXVsdBgEIAEoCCKTAQoGRG9tYWluEgwKBG5hbWUYASABKAkSDwoHcHJpbWFyeRgCIAEoCBITCgtyZWRpcmVjdF90bxgDIAEoCRI5ChVjZXJ0aWZpY2F0ZV9ub3RfYWZ0ZXIYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhoKEmNlcnRpZmljYXRlX2lzc3VlchgFIAEoCSJUCgtEb21haW5DaGVjaxIMCgRuYW1lGAEgASgJEhMKC3BvaW50c19oZXJlGAIgASgIEhEKCWFkZHJlc3NlcxgDIAMoCRIPCgdwcm9ibGVtGAQgASgJIjYKCURuc1JlY29yZBIMCgRuYW1lGAEgASgJEgwKBHR5cGUYAiABKAkSDQoFdmFsdWUYAyABKAkiuwQKBFNpdGUSCgoCaWQYASABKAkSEgoKcHJvamVjdF9pZBgCIAEoCRIUCgxwcm9qZWN0X25hbWUYAyABKAkSDAoEbmFtZRgEIAEoCRIsCgRraW5kGAUgASgOMh4uaW5ua2VlcGVyLmhvc3RpbmcudjEuU2l0ZUtpbmQSLQoHZG9tYWlucxgGIAMoCzIcLmlubmtlZXBlci5ob3N0aW5nLnYxLkRvbWFpbhIVCg1kb2N1bWVudF9yb290GAcgASgJEi4KBXN0YXRlGAggASgOMh8uaW5ua2VlcGVyLmhvc3RpbmcudjEuU2l0ZVN0YXRlEjQKC2Ruc19yZWNvcmRzGAkgAygLMh8uaW5ua2VlcGVyLmhvc3RpbmcudjEuRG5zUmVjb3JkEi4KCmNyZWF0ZWRfYXQYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg4KBnJlYXNvbhgLIAEoCRIPCgdtZXNzYWdlGAwgASgJEhYKDnByZXZpZXdfZG9tYWluGA0gASgJEhMKC3BocF92ZXJzaW9uGA4gASgJEjcKDHBocF9zZXR0aW5ncxgPIAEoCzIhLmlubmtlZXBlci5ob3N0aW5nLnYxLlBocFNldHRpbmdzEhYKDmFwcF9wcm9jZXNzX2lkGBAgASgJEhAKCGFwcF9uYW1lGBEgASgJEjQKC3BhdGhfcm91dGVzGBIgAygLMh8uaW5ua2VlcGVyLmhvc3RpbmcudjEuUGF0aFJvdXRlIkUKCVBhdGhSb3V0ZRIOCgZwcmVmaXgYASABKAkSEgoKcHJvY2Vzc19pZBgCIAEoCRIUCgxwcm9jZXNzX25hbWUYAyABKAkiJgoQTGlzdFNpdGVzUmVxdWVzdBISCgpwcm9qZWN0X2lkGAEgASgJIj4KEUxpc3RTaXRlc1Jlc3BvbnNlEikKBXNpdGVzGAEgAygLMhouaW5ua2VlcGVyLmhvc3RpbmcudjEuU2l0ZSKxAQoRQ3JlYXRlU2l0ZVJlcXVlc3QSEgoKcHJvamVjdF9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEg4KBmRvbWFpbhgDIAEoCRIPCgdhZGRfd3d3GAQgASgIEiwKBGtpbmQYBSABKA4yHi5pbm5rZWVwZXIuaG9zdGluZy52MS5TaXRlS2luZBITCgtwaHBfdmVyc2lvbhgGIAEoCRIWCg5hcHBfcHJvY2Vzc19pZBgHIAEoCSI+ChJDcmVhdGVTaXRlUmVzcG9uc2USKAoEc2l0ZRgBIAEoCzIaLmlubmtlZXBlci5ob3N0aW5nLnYxLlNpdGUiRAoQQWRkRG9tYWluUmVxdWVzdBIPCgdzaXRlX2lkGAEgASgJEg4KBmRvbWFpbhgCIAEoCRIPCgdhZGRfd3d3GAMgASgIIj0KEUFkZERvbWFpblJlc3BvbnNlEigKBHNpdGUYASABKAsyGi5pbm5rZWVwZXIuaG9zdGluZy52MS5TaXRlIjYKE1JlbW92ZURvbWFpblJlcXVlc3QSDwoHc2l0ZV9pZBgBIAEoCRIOCgZkb21haW4YAiABKAkiQAoUUmVtb3ZlRG9tYWluUmVzcG9uc2USKAoEc2l0ZRgBIAEoCzIaLmlubmtlZXBlci5ob3N0aW5nLnYxLlNpdGUiJgoTQ2hlY2tEb21haW5zUmVxdWVzdBIPCgdzaXRlX2lkGAEgASgJIkkKFENoZWNrRG9tYWluc1Jlc3BvbnNlEjEKBmNoZWNrcxgBIAMoCzIhLmlubmtlZXBlci5ob3N0aW5nLnYxLkRvbWFpbkNoZWNrIrMBChFVcGRhdGVTaXRlUmVxdWVzdBIKCgJpZBgBIAEoCRIsCgRraW5kGAIgASgOMh4uaW5ua2VlcGVyLmhvc3RpbmcudjEuU2l0ZUtpbmQSEwoLcGhwX3ZlcnNpb24YAyABKAkSNwoMcGhwX3NldHRpbmdzGAQgASgLMiEuaW5ua2VlcGVyLmhvc3RpbmcudjEuUGhwU2V0dGluZ3MSFgoOYXBwX3Byb2Nlc3NfaWQYBSABKAkiPgoSVXBkYXRlU2l0ZVJlc3BvbnNlEigKBHNpdGUYASABKAsyGi5pbm5rZWVwZXIuaG9zdGluZy52MS5TaXRlIkoKE0FkZFBhdGhSb3V0ZVJlcXVlc3QSDwoHc2l0ZV9pZBgBIAEoCRIOCgZwcmVmaXgYAiABKAkSEgoKcHJvY2Vzc19pZBgDIAEoCSJAChRBZGRQYXRoUm91dGVSZXNwb25zZRIoCgRzaXRlGAEgASgLMhouaW5ua2VlcGVyLmhvc3RpbmcudjEuU2l0ZSI5ChZSZW1vdmVQYXRoUm91dGVSZXF1ZXN0Eg8KB3NpdGVfaWQYASABKAkSDgoGcHJlZml4GAIgASgJIkMKF1JlbW92ZVBhdGhSb3V0ZVJlc3BvbnNlEigKBHNpdGUYASABKAsyGi5pbm5rZWVwZXIuaG9zdGluZy52MS5TaXRlIhgKFkxpc3RQaHBWZXJzaW9uc1JlcXVlc3QiTQoXTGlzdFBocFZlcnNpb25zUmVzcG9uc2USMgoIdmVyc2lvbnMYASADKAsyIC5pbm5rZWVwZXIuaG9zdGluZy52MS5QaHBWZXJzaW9uImAKElJlYWRTaXRlTG9nUmVxdWVzdBIPCgdzaXRlX2lkGAEgASgJEioKA2xvZxgCIAEoDjIdLmlubmtlZXBlci5ob3N0aW5nLnYxLlNpdGVMb2cSDQoFbGluZXMYAyABKA0ieAoTUmVhZFNpdGVMb2dSZXNwb25zZRINCgVsaW5lcxgBIAMoCRISCgpzaXplX2J5dGVzGAIgASgEEhEKCXRydW5jYXRlZBgDIAEoCBIrCgdyZWFkX2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCIfChFSZW1vdmVTaXRlUmVxdWVzdBIKCgJpZBgBIAEoCSIUChJSZW1vdmVTaXRlUmVzcG9uc2UqYQoIU2l0ZUtpbmQSGQoVU0lURV9LSU5EX1VOU1BFQ0lGSUVEEAASFAoQU0lURV9LSU5EX1NUQVRJQxABEhEKDVNJVEVfS0lORF9QSFAQAhIRCg1TSVRFX0tJTkRfQVBQEAMqngEKCVNpdGVTdGF0ZRIaChZTSVRFX1NUQVRFX1VOU1BFQ0lGSUVEEAASFgoSU0lURV9TVEFURV9XQUlUSU5HEAESFwoTU0lURV9TVEFURV9BUFBMWUlORxACEhQKEFNJVEVfU1RBVEVfUkVBRFkQAxIXChNTSVRFX1NUQVRFX0RFR1JBREVEEAQSFQoRU0lURV9TVEFURV9GQUlMRUQQBSpMCgdTaXRlTG9nEhgKFFNJVEVfTE9HX1VOU1BFQ0lGSUVEEAASEwoPU0lURV9MT0dfQUNDRVNTEAESEgoOU0lURV9MT0dfRVJST1IQAjLHCgoLU2l0ZVNlcnZpY2UScQoJTGlzdFNpdGVzEiYuaW5ua2VlcGVyLmhvc3RpbmcudjEuTGlzdFNpdGVzUmVxdWVzdBonLmlubmtlZXBlci5ob3N0aW5nLnYxLkxpc3RTaXRlc1Jlc3BvbnNlIhOQAgHS8xgMaG9zdGluZy5yZWFkEnMKCkNyZWF0ZVNpdGUSJy5pbm5rZWVwZXIuaG9zdGluZy52MS5DcmVhdGVTaXRlUmVxdWVzdBooLmlubmtlZXBlci5ob3N0aW5nLnYxLkNyZWF0ZVNpdGVSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEnAKCUFkZERvbWFpbhImLmlubmtlZXBlci5ob3N0aW5nLnYxLkFkZERvbWFpblJlcXVlc3QaJy5pbm5rZWVwZXIuaG9zdGluZy52MS5BZGREb21haW5SZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEnkKDFJlbW92ZURvbWFpbhIpLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlbW92ZURvbWFpblJlcXVlc3QaKi5pbm5rZWVwZXIuaG9zdGluZy52MS5SZW1vdmVEb21haW5SZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEnoKDENoZWNrRG9tYWlucxIpLmlubmtlZXBlci5ob3N0aW5nLnYxLkNoZWNrRG9tYWluc1JlcXVlc3QaKi5pbm5rZWVwZXIuaG9zdGluZy52MS5DaGVja0RvbWFpbnNSZXNwb25zZSITkAIB0vMYDGhvc3RpbmcucmVhZBJzCgpVcGRhdGVTaXRlEicuaW5ua2VlcGVyLmhvc3RpbmcudjEuVXBkYXRlU2l0ZVJlcXVlc3QaKC5pbm5rZWVwZXIuaG9zdGluZy52MS5VcGRhdGVTaXRlUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRJ5CgxBZGRQYXRoUm91dGUSKS5pbm5rZWVwZXIuaG9zdGluZy52MS5BZGRQYXRoUm91dGVSZXF1ZXN0GiouaW5ua2VlcGVyLmhvc3RpbmcudjEuQWRkUGF0aFJvdXRlUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRKCAQoPUmVtb3ZlUGF0aFJvdXRlEiwuaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVtb3ZlUGF0aFJvdXRlUmVxdWVzdBotLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlbW92ZVBhdGhSb3V0ZVJlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2USgwEKD0xpc3RQaHBWZXJzaW9ucxIsLmlubmtlZXBlci5ob3N0aW5nLnYxLkxpc3RQaHBWZXJzaW9uc1JlcXVlc3QaLS5pbm5rZWVwZXIuaG9zdGluZy52MS5MaXN0UGhwVmVyc2lvbnNSZXNwb25zZSITkAIB0vMYDGhvc3RpbmcucmVhZBJ3CgtSZWFkU2l0ZUxvZxIoLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlYWRTaXRlTG9nUmVxdWVzdBopLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlYWRTaXRlTG9nUmVzcG9uc2UiE5ACAdLzGAxob3N0aW5nLnJlYWQScwoKUmVtb3ZlU2l0ZRInLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlbW92ZVNpdGVSZXF1ZXN0GiguaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVtb3ZlU2l0ZVJlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2VC4QEKGGNvbS5pbm5rZWVwZXIuaG9zdGluZy52MUIKU2l0ZXNQcm90b1ABWkdnaXRodWIuY29tL3lhY2luZW91YWxpZC9pbm5rZWVwZXIvZ2VuL2dvL2lubmtlZXBlci9ob3N0aW5nL3YxO2hvc3Rpbmd2MaICA0lIWKoCFElubmtlZXBlci5Ib3N0aW5nLlYxygIUSW5ua2VlcGVyXEhvc3RpbmdcVjHiAiBJbm5rZWVwZXJcSG9zdGluZ1xWMVxHUEJNZXRhZGF0YeoCFklubmtlZXBlcjo6SG9zdGluZzo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options]);
+  fileDesc("CiBpbm5rZWVwZXIvaG9zdGluZy92MS9zaXRlcy5wcm90bxIUaW5ua2VlcGVyLmhvc3RpbmcudjEidgoLUGhwU2V0dGluZ3MSGAoQbWVtb3J5X2xpbWl0X21pYhgBIAEoDRIWCg51cGxvYWRfbWF4X21pYhgCIAEoDRIdChVtYXhfZXhlY3V0aW9uX3NlY29uZHMYAyABKA0SFgoOZGlzcGxheV9lcnJvcnMYBCABKAgiiQEKClBocFZlcnNpb24SDwoHdmVyc2lvbhgBIAEoCRI6ChZzZWN1cml0eV9zdXBwb3J0X3VudGlsGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIaChJzZWN1cml0eV9zdXBwb3J0ZWQYAyABKAgSEgoKaXNfZGVmYXVsdBgEIAEoCCKTAQoGRG9tYWluEgwKBG5hbWUYASABKAkSDwoHcHJpbWFyeRgCIAEoCBITCgtyZWRpcmVjdF90bxgDIAEoCRI5ChVjZXJ0aWZpY2F0ZV9ub3RfYWZ0ZXIYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhoKEmNlcnRpZmljYXRlX2lzc3VlchgFIAEoCSJUCgtEb21haW5DaGVjaxIMCgRuYW1lGAEgASgJEhMKC3BvaW50c19oZXJlGAIgASgIEhEKCWFkZHJlc3NlcxgDIAMoCRIPCgdwcm9ibGVtGAQgASgJIjYKCURuc1JlY29yZBIMCgRuYW1lGAEgASgJEgwKBHR5cGUYAiABKAkSDQoFdmFsdWUYAyABKAki+gQKBFNpdGUSCgoCaWQYASABKAkSEgoKcHJvamVjdF9pZBgCIAEoCRIUCgxwcm9qZWN0X25hbWUYAyABKAkSDAoEbmFtZRgEIAEoCRIsCgRraW5kGAUgASgOMh4uaW5ua2VlcGVyLmhvc3RpbmcudjEuU2l0ZUtpbmQSLQoHZG9tYWlucxgGIAMoCzIcLmlubmtlZXBlci5ob3N0aW5nLnYxLkRvbWFpbhIVCg1kb2N1bWVudF9yb290GAcgASgJEi4KBXN0YXRlGAggASgOMh8uaW5ua2VlcGVyLmhvc3RpbmcudjEuU2l0ZVN0YXRlEjQKC2Ruc19yZWNvcmRzGAkgAygLMh8uaW5ua2VlcGVyLmhvc3RpbmcudjEuRG5zUmVjb3JkEi4KCmNyZWF0ZWRfYXQYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg4KBnJlYXNvbhgLIAEoCRIPCgdtZXNzYWdlGAwgASgJEhYKDnByZXZpZXdfZG9tYWluGA0gASgJEhMKC3BocF92ZXJzaW9uGA4gASgJEjcKDHBocF9zZXR0aW5ncxgPIAEoCzIhLmlubmtlZXBlci5ob3N0aW5nLnYxLlBocFNldHRpbmdzEhYKDmFwcF9wcm9jZXNzX2lkGBAgASgJEhAKCGFwcF9uYW1lGBEgASgJEjQKC3BhdGhfcm91dGVzGBIgAygLMh8uaW5ua2VlcGVyLmhvc3RpbmcudjEuUGF0aFJvdXRlEj0KDWFwcF9jb250YWluZXIYEyABKAsyJi5pbm5rZWVwZXIuaG9zdGluZy52MS5Db250YWluZXJCYWNrZW5kIoABCglQYXRoUm91dGUSDgoGcHJlZml4GAEgASgJEhIKCnByb2Nlc3NfaWQYAiABKAkSFAoMcHJvY2Vzc19uYW1lGAMgASgJEjkKCWNvbnRhaW5lchgEIAEoCzImLmlubmtlZXBlci5ob3N0aW5nLnYxLkNvbnRhaW5lckJhY2tlbmQiXQoQQ29udGFpbmVyQmFja2VuZBIOCgZhcHBfaWQYASABKAkSDwoHc2VydmljZRgCIAEoCRIWCg5jb250YWluZXJfcG9ydBgDIAEoDRIQCghhcHBfbmFtZRgEIAEoCSImChBMaXN0U2l0ZXNSZXF1ZXN0EhIKCnByb2plY3RfaWQYASABKAkiPgoRTGlzdFNpdGVzUmVzcG9uc2USKQoFc2l0ZXMYASADKAsyGi5pbm5rZWVwZXIuaG9zdGluZy52MS5TaXRlIvABChFDcmVhdGVTaXRlUmVxdWVzdBISCgpwcm9qZWN0X2lkGAEgASgJEgwKBG5hbWUYAiABKAkSDgoGZG9tYWluGAMgASgJEg8KB2FkZF93d3cYBCABKAgSLAoEa2luZBgFIAEoDjIeLmlubmtlZXBlci5ob3N0aW5nLnYxLlNpdGVLaW5kEhMKC3BocF92ZXJzaW9uGAYgASgJEhYKDmFwcF9wcm9jZXNzX2lkGAcgASgJEj0KDWFwcF9jb250YWluZXIYCCABKAsyJi5pbm5rZWVwZXIuaG9zdGluZy52MS5Db250YWluZXJCYWNrZW5kIj4KEkNyZWF0ZVNpdGVSZXNwb25zZRIoCgRzaXRlGAEgASgLMhouaW5ua2VlcGVyLmhvc3RpbmcudjEuU2l0ZSJEChBBZGREb21haW5SZXF1ZXN0Eg8KB3NpdGVfaWQYASABKAkSDgoGZG9tYWluGAIgASgJEg8KB2FkZF93d3cYAyABKAgiPQoRQWRkRG9tYWluUmVzcG9uc2USKAoEc2l0ZRgBIAEoCzIaLmlubmtlZXBlci5ob3N0aW5nLnYxLlNpdGUiNgoTUmVtb3ZlRG9tYWluUmVxdWVzdBIPCgdzaXRlX2lkGAEgASgJEg4KBmRvbWFpbhgCIAEoCSJAChRSZW1vdmVEb21haW5SZXNwb25zZRIoCgRzaXRlGAEgASgLMhouaW5ua2VlcGVyLmhvc3RpbmcudjEuU2l0ZSImChNDaGVja0RvbWFpbnNSZXF1ZXN0Eg8KB3NpdGVfaWQYASABKAkiSQoUQ2hlY2tEb21haW5zUmVzcG9uc2USMQoGY2hlY2tzGAEgAygLMiEuaW5ua2VlcGVyLmhvc3RpbmcudjEuRG9tYWluQ2hlY2si8gEKEVVwZGF0ZVNpdGVSZXF1ZXN0EgoKAmlkGAEgASgJEiwKBGtpbmQYAiABKA4yHi5pbm5rZWVwZXIuaG9zdGluZy52MS5TaXRlS2luZBITCgtwaHBfdmVyc2lvbhgDIAEoCRI3CgxwaHBfc2V0dGluZ3MYBCABKAsyIS5pbm5rZWVwZXIuaG9zdGluZy52MS5QaHBTZXR0aW5ncxIWCg5hcHBfcHJvY2Vzc19pZBgFIAEoCRI9Cg1hcHBfY29udGFpbmVyGAYgASgLMiYuaW5ua2VlcGVyLmhvc3RpbmcudjEuQ29udGFpbmVyQmFja2VuZCI+ChJVcGRhdGVTaXRlUmVzcG9uc2USKAoEc2l0ZRgBIAEoCzIaLmlubmtlZXBlci5ob3N0aW5nLnYxLlNpdGUihQEKE0FkZFBhdGhSb3V0ZVJlcXVlc3QSDwoHc2l0ZV9pZBgBIAEoCRIOCgZwcmVmaXgYAiABKAkSEgoKcHJvY2Vzc19pZBgDIAEoCRI5Cgljb250YWluZXIYBCABKAsyJi5pbm5rZWVwZXIuaG9zdGluZy52MS5Db250YWluZXJCYWNrZW5kIkAKFEFkZFBhdGhSb3V0ZVJlc3BvbnNlEigKBHNpdGUYASABKAsyGi5pbm5rZWVwZXIuaG9zdGluZy52MS5TaXRlIjkKFlJlbW92ZVBhdGhSb3V0ZVJlcXVlc3QSDwoHc2l0ZV9pZBgBIAEoCRIOCgZwcmVmaXgYAiABKAkiQwoXUmVtb3ZlUGF0aFJvdXRlUmVzcG9uc2USKAoEc2l0ZRgBIAEoCzIaLmlubmtlZXBlci5ob3N0aW5nLnYxLlNpdGUiGAoWTGlzdFBocFZlcnNpb25zUmVxdWVzdCJNChdMaXN0UGhwVmVyc2lvbnNSZXNwb25zZRIyCgh2ZXJzaW9ucxgBIAMoCzIgLmlubmtlZXBlci5ob3N0aW5nLnYxLlBocFZlcnNpb24iYAoSUmVhZFNpdGVMb2dSZXF1ZXN0Eg8KB3NpdGVfaWQYASABKAkSKgoDbG9nGAIgASgOMh0uaW5ua2VlcGVyLmhvc3RpbmcudjEuU2l0ZUxvZxINCgVsaW5lcxgDIAEoDSJ4ChNSZWFkU2l0ZUxvZ1Jlc3BvbnNlEg0KBWxpbmVzGAEgAygJEhIKCnNpemVfYnl0ZXMYAiABKAQSEQoJdHJ1bmNhdGVkGAMgASgIEisKB3JlYWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIh8KEVJlbW92ZVNpdGVSZXF1ZXN0EgoKAmlkGAEgASgJIhQKElJlbW92ZVNpdGVSZXNwb25zZSphCghTaXRlS2luZBIZChVTSVRFX0tJTkRfVU5TUEVDSUZJRUQQABIUChBTSVRFX0tJTkRfU1RBVElDEAESEQoNU0lURV9LSU5EX1BIUBACEhEKDVNJVEVfS0lORF9BUFAQAyqeAQoJU2l0ZVN0YXRlEhoKFlNJVEVfU1RBVEVfVU5TUEVDSUZJRUQQABIWChJTSVRFX1NUQVRFX1dBSVRJTkcQARIXChNTSVRFX1NUQVRFX0FQUExZSU5HEAISFAoQU0lURV9TVEFURV9SRUFEWRADEhcKE1NJVEVfU1RBVEVfREVHUkFERUQQBBIVChFTSVRFX1NUQVRFX0ZBSUxFRBAFKkwKB1NpdGVMb2cSGAoUU0lURV9MT0dfVU5TUEVDSUZJRUQQABITCg9TSVRFX0xPR19BQ0NFU1MQARISCg5TSVRFX0xPR19FUlJPUhACMscKCgtTaXRlU2VydmljZRJxCglMaXN0U2l0ZXMSJi5pbm5rZWVwZXIuaG9zdGluZy52MS5MaXN0U2l0ZXNSZXF1ZXN0GicuaW5ua2VlcGVyLmhvc3RpbmcudjEuTGlzdFNpdGVzUmVzcG9uc2UiE5ACAdLzGAxob3N0aW5nLnJlYWQScwoKQ3JlYXRlU2l0ZRInLmlubmtlZXBlci5ob3N0aW5nLnYxLkNyZWF0ZVNpdGVSZXF1ZXN0GiguaW5ua2VlcGVyLmhvc3RpbmcudjEuQ3JlYXRlU2l0ZVJlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2UScAoJQWRkRG9tYWluEiYuaW5ua2VlcGVyLmhvc3RpbmcudjEuQWRkRG9tYWluUmVxdWVzdBonLmlubmtlZXBlci5ob3N0aW5nLnYxLkFkZERvbWFpblJlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2USeQoMUmVtb3ZlRG9tYWluEikuaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVtb3ZlRG9tYWluUmVxdWVzdBoqLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlbW92ZURvbWFpblJlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2USegoMQ2hlY2tEb21haW5zEikuaW5ua2VlcGVyLmhvc3RpbmcudjEuQ2hlY2tEb21haW5zUmVxdWVzdBoqLmlubmtlZXBlci5ob3N0aW5nLnYxLkNoZWNrRG9tYWluc1Jlc3BvbnNlIhOQAgHS8xgMaG9zdGluZy5yZWFkEnMKClVwZGF0ZVNpdGUSJy5pbm5rZWVwZXIuaG9zdGluZy52MS5VcGRhdGVTaXRlUmVxdWVzdBooLmlubmtlZXBlci5ob3N0aW5nLnYxLlVwZGF0ZVNpdGVSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEnkKDEFkZFBhdGhSb3V0ZRIpLmlubmtlZXBlci5ob3N0aW5nLnYxLkFkZFBhdGhSb3V0ZVJlcXVlc3QaKi5pbm5rZWVwZXIuaG9zdGluZy52MS5BZGRQYXRoUm91dGVSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEoIBCg9SZW1vdmVQYXRoUm91dGUSLC5pbm5rZWVwZXIuaG9zdGluZy52MS5SZW1vdmVQYXRoUm91dGVSZXF1ZXN0Gi0uaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVtb3ZlUGF0aFJvdXRlUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRKDAQoPTGlzdFBocFZlcnNpb25zEiwuaW5ua2VlcGVyLmhvc3RpbmcudjEuTGlzdFBocFZlcnNpb25zUmVxdWVzdBotLmlubmtlZXBlci5ob3N0aW5nLnYxLkxpc3RQaHBWZXJzaW9uc1Jlc3BvbnNlIhOQAgHS8xgMaG9zdGluZy5yZWFkEncKC1JlYWRTaXRlTG9nEiguaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVhZFNpdGVMb2dSZXF1ZXN0GikuaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVhZFNpdGVMb2dSZXNwb25zZSITkAIB0vMYDGhvc3RpbmcucmVhZBJzCgpSZW1vdmVTaXRlEicuaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVtb3ZlU2l0ZVJlcXVlc3QaKC5pbm5rZWVwZXIuaG9zdGluZy52MS5SZW1vdmVTaXRlUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZULhAQoYY29tLmlubmtlZXBlci5ob3N0aW5nLnYxQgpTaXRlc1Byb3RvUAFaR2dpdGh1Yi5jb20veWFjaW5lb3VhbGlkL2lubmtlZXBlci9nZW4vZ28vaW5ua2VlcGVyL2hvc3RpbmcvdjE7aG9zdGluZ3YxogIDSUhYqgIUSW5ua2VlcGVyLkhvc3RpbmcuVjHKAhRJbm5rZWVwZXJcSG9zdGluZ1xWMeICIElubmtlZXBlclxIb3N0aW5nXFYxXEdQQk1ldGFkYXRh6gIWSW5ua2VlcGVyOjpIb3N0aW5nOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options]);
 
 /**
  * PhpSettings are a PHP site's php.ini settings that the panel offers
@@ -326,13 +326,16 @@ export type Site = Message<"innkeeper.hosting.v1.Site"> & {
   phpSettings?: PhpSettings | undefined;
 
   /**
-   * For an App site, its web app, one of the same project's.
+   * For an App site, its web app, one of the same project's, unless a
+   * container app serves it.
    *
    * @generated from field: string app_process_id = 16;
    */
   appProcessId: string;
 
   /**
+   * The name of its web app or its container app.
+   *
    * @generated from field: string app_name = 17;
    */
   appName: string;
@@ -344,6 +347,13 @@ export type Site = Message<"innkeeper.hosting.v1.Site"> & {
    * @generated from field: repeated innkeeper.hosting.v1.PathRoute path_routes = 18;
    */
   pathRoutes: PathRoute[];
+
+  /**
+   * For an App site that a container app serves, the service and its port.
+   *
+   * @generated from field: innkeeper.hosting.v1.ContainerBackend app_container = 19;
+   */
+  appContainer?: ContainerBackend | undefined;
 };
 
 /**
@@ -354,8 +364,8 @@ export const SiteSchema: GenMessage<Site> = /*@__PURE__*/
   messageDesc(file_innkeeper_hosting_v1_sites, 5);
 
 /**
- * PathRoute sends a path prefix of a site to a web app. The path reaches
- * the app as it is.
+ * PathRoute sends a path prefix of a site to a web app or a container app.
+ * The path reaches the app as it is.
  *
  * @generated from message innkeeper.hosting.v1.PathRoute
  */
@@ -368,6 +378,8 @@ export type PathRoute = Message<"innkeeper.hosting.v1.PathRoute"> & {
   prefix: string;
 
   /**
+   * The web app, unless container is set.
+   *
    * @generated from field: string process_id = 2;
    */
   processId: string;
@@ -376,6 +388,11 @@ export type PathRoute = Message<"innkeeper.hosting.v1.PathRoute"> & {
    * @generated from field: string process_name = 3;
    */
   processName: string;
+
+  /**
+   * @generated from field: innkeeper.hosting.v1.ContainerBackend container = 4;
+   */
+  container?: ContainerBackend | undefined;
 };
 
 /**
@@ -384,6 +401,47 @@ export type PathRoute = Message<"innkeeper.hosting.v1.PathRoute"> & {
  */
 export const PathRouteSchema: GenMessage<PathRoute> = /*@__PURE__*/
   messageDesc(file_innkeeper_hosting_v1_sites, 6);
+
+/**
+ * ContainerBackend is a port of a container app's service that answers
+ * requests over HTTP.
+ *
+ * @generated from message innkeeper.hosting.v1.ContainerBackend
+ */
+export type ContainerBackend = Message<"innkeeper.hosting.v1.ContainerBackend"> & {
+  /**
+   * @generated from field: string app_id = 1;
+   */
+  appId: string;
+
+  /**
+   * The service, by its name in the Compose file.
+   *
+   * @generated from field: string service = 2;
+   */
+  service: string;
+
+  /**
+   * One of the ports that the file gives the service.
+   *
+   * @generated from field: uint32 container_port = 3;
+   */
+  containerPort: number;
+
+  /**
+   * The app's name, in answers only.
+   *
+   * @generated from field: string app_name = 4;
+   */
+  appName: string;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.ContainerBackend.
+ * Use `create(ContainerBackendSchema)` to create a new message.
+ */
+export const ContainerBackendSchema: GenMessage<ContainerBackend> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_sites, 7);
 
 /**
  * ListSitesRequest says which sites to list.
@@ -404,7 +462,7 @@ export type ListSitesRequest = Message<"innkeeper.hosting.v1.ListSitesRequest"> 
  * Use `create(ListSitesRequestSchema)` to create a new message.
  */
 export const ListSitesRequestSchema: GenMessage<ListSitesRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_sites, 7);
+  messageDesc(file_innkeeper_hosting_v1_sites, 8);
 
 /**
  * ListSitesResponse holds the sites.
@@ -423,7 +481,7 @@ export type ListSitesResponse = Message<"innkeeper.hosting.v1.ListSitesResponse"
  * Use `create(ListSitesResponseSchema)` to create a new message.
  */
 export const ListSitesResponseSchema: GenMessage<ListSitesResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_sites, 8);
+  messageDesc(file_innkeeper_hosting_v1_sites, 9);
 
 /**
  * CreateSiteRequest creates a site.
@@ -470,11 +528,16 @@ export type CreateSiteRequest = Message<"innkeeper.hosting.v1.CreateSiteRequest"
   phpVersion: string;
 
   /**
-   * For an App site, its web app.
+   * For an App site, one of the two: its web app, or its container app.
    *
    * @generated from field: string app_process_id = 7;
    */
   appProcessId: string;
+
+  /**
+   * @generated from field: innkeeper.hosting.v1.ContainerBackend app_container = 8;
+   */
+  appContainer?: ContainerBackend | undefined;
 };
 
 /**
@@ -482,7 +545,7 @@ export type CreateSiteRequest = Message<"innkeeper.hosting.v1.CreateSiteRequest"
  * Use `create(CreateSiteRequestSchema)` to create a new message.
  */
 export const CreateSiteRequestSchema: GenMessage<CreateSiteRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_sites, 9);
+  messageDesc(file_innkeeper_hosting_v1_sites, 10);
 
 /**
  * CreateSiteResponse holds the new site.
@@ -501,7 +564,7 @@ export type CreateSiteResponse = Message<"innkeeper.hosting.v1.CreateSiteRespons
  * Use `create(CreateSiteResponseSchema)` to create a new message.
  */
 export const CreateSiteResponseSchema: GenMessage<CreateSiteResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_sites, 10);
+  messageDesc(file_innkeeper_hosting_v1_sites, 11);
 
 /**
  * AddDomainRequest adds a domain to a site.
@@ -532,7 +595,7 @@ export type AddDomainRequest = Message<"innkeeper.hosting.v1.AddDomainRequest"> 
  * Use `create(AddDomainRequestSchema)` to create a new message.
  */
 export const AddDomainRequestSchema: GenMessage<AddDomainRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_sites, 11);
+  messageDesc(file_innkeeper_hosting_v1_sites, 12);
 
 /**
  * AddDomainResponse holds the changed site.
@@ -551,7 +614,7 @@ export type AddDomainResponse = Message<"innkeeper.hosting.v1.AddDomainResponse"
  * Use `create(AddDomainResponseSchema)` to create a new message.
  */
 export const AddDomainResponseSchema: GenMessage<AddDomainResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_sites, 12);
+  messageDesc(file_innkeeper_hosting_v1_sites, 13);
 
 /**
  * RemoveDomainRequest takes a domain off a site.
@@ -575,7 +638,7 @@ export type RemoveDomainRequest = Message<"innkeeper.hosting.v1.RemoveDomainRequ
  * Use `create(RemoveDomainRequestSchema)` to create a new message.
  */
 export const RemoveDomainRequestSchema: GenMessage<RemoveDomainRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_sites, 13);
+  messageDesc(file_innkeeper_hosting_v1_sites, 14);
 
 /**
  * RemoveDomainResponse holds the changed site.
@@ -594,7 +657,7 @@ export type RemoveDomainResponse = Message<"innkeeper.hosting.v1.RemoveDomainRes
  * Use `create(RemoveDomainResponseSchema)` to create a new message.
  */
 export const RemoveDomainResponseSchema: GenMessage<RemoveDomainResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_sites, 14);
+  messageDesc(file_innkeeper_hosting_v1_sites, 15);
 
 /**
  * CheckDomainsRequest names the site.
@@ -613,7 +676,7 @@ export type CheckDomainsRequest = Message<"innkeeper.hosting.v1.CheckDomainsRequ
  * Use `create(CheckDomainsRequestSchema)` to create a new message.
  */
 export const CheckDomainsRequestSchema: GenMessage<CheckDomainsRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_sites, 15);
+  messageDesc(file_innkeeper_hosting_v1_sites, 16);
 
 /**
  * CheckDomainsResponse holds a check per domain.
@@ -632,7 +695,7 @@ export type CheckDomainsResponse = Message<"innkeeper.hosting.v1.CheckDomainsRes
  * Use `create(CheckDomainsResponseSchema)` to create a new message.
  */
 export const CheckDomainsResponseSchema: GenMessage<CheckDomainsResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_sites, 16);
+  messageDesc(file_innkeeper_hosting_v1_sites, 17);
 
 /**
  * UpdateSiteRequest says what the site runs from now on.
@@ -664,11 +727,17 @@ export type UpdateSiteRequest = Message<"innkeeper.hosting.v1.UpdateSiteRequest"
   phpSettings?: PhpSettings | undefined;
 
   /**
-   * For an App site: its web app; empty keeps the current one.
+   * For an App site, one of the two: its web app, or its container app;
+   * neither keeps the current one.
    *
    * @generated from field: string app_process_id = 5;
    */
   appProcessId: string;
+
+  /**
+   * @generated from field: innkeeper.hosting.v1.ContainerBackend app_container = 6;
+   */
+  appContainer?: ContainerBackend | undefined;
 };
 
 /**
@@ -676,7 +745,7 @@ export type UpdateSiteRequest = Message<"innkeeper.hosting.v1.UpdateSiteRequest"
  * Use `create(UpdateSiteRequestSchema)` to create a new message.
  */
 export const UpdateSiteRequestSchema: GenMessage<UpdateSiteRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_sites, 17);
+  messageDesc(file_innkeeper_hosting_v1_sites, 18);
 
 /**
  * UpdateSiteResponse holds the changed site.
@@ -695,10 +764,10 @@ export type UpdateSiteResponse = Message<"innkeeper.hosting.v1.UpdateSiteRespons
  * Use `create(UpdateSiteResponseSchema)` to create a new message.
  */
 export const UpdateSiteResponseSchema: GenMessage<UpdateSiteResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_sites, 18);
+  messageDesc(file_innkeeper_hosting_v1_sites, 19);
 
 /**
- * AddPathRouteRequest sends a path prefix of a site to a web app.
+ * AddPathRouteRequest sends a path prefix of a site to an app.
  *
  * @generated from message innkeeper.hosting.v1.AddPathRouteRequest
  */
@@ -714,11 +783,16 @@ export type AddPathRouteRequest = Message<"innkeeper.hosting.v1.AddPathRouteRequ
   prefix: string;
 
   /**
-   * A web app of the site's project.
+   * One of the two: a web app, or a container app, of the site's project.
    *
    * @generated from field: string process_id = 3;
    */
   processId: string;
+
+  /**
+   * @generated from field: innkeeper.hosting.v1.ContainerBackend container = 4;
+   */
+  container?: ContainerBackend | undefined;
 };
 
 /**
@@ -726,7 +800,7 @@ export type AddPathRouteRequest = Message<"innkeeper.hosting.v1.AddPathRouteRequ
  * Use `create(AddPathRouteRequestSchema)` to create a new message.
  */
 export const AddPathRouteRequestSchema: GenMessage<AddPathRouteRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_sites, 19);
+  messageDesc(file_innkeeper_hosting_v1_sites, 20);
 
 /**
  * AddPathRouteResponse holds the changed site.
@@ -745,7 +819,7 @@ export type AddPathRouteResponse = Message<"innkeeper.hosting.v1.AddPathRouteRes
  * Use `create(AddPathRouteResponseSchema)` to create a new message.
  */
 export const AddPathRouteResponseSchema: GenMessage<AddPathRouteResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_sites, 20);
+  messageDesc(file_innkeeper_hosting_v1_sites, 21);
 
 /**
  * RemovePathRouteRequest takes a path prefix off a site.
@@ -769,7 +843,7 @@ export type RemovePathRouteRequest = Message<"innkeeper.hosting.v1.RemovePathRou
  * Use `create(RemovePathRouteRequestSchema)` to create a new message.
  */
 export const RemovePathRouteRequestSchema: GenMessage<RemovePathRouteRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_sites, 21);
+  messageDesc(file_innkeeper_hosting_v1_sites, 22);
 
 /**
  * RemovePathRouteResponse holds the changed site.
@@ -788,7 +862,7 @@ export type RemovePathRouteResponse = Message<"innkeeper.hosting.v1.RemovePathRo
  * Use `create(RemovePathRouteResponseSchema)` to create a new message.
  */
 export const RemovePathRouteResponseSchema: GenMessage<RemovePathRouteResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_sites, 22);
+  messageDesc(file_innkeeper_hosting_v1_sites, 23);
 
 /**
  * ListPhpVersionsRequest has no fields.
@@ -803,7 +877,7 @@ export type ListPhpVersionsRequest = Message<"innkeeper.hosting.v1.ListPhpVersio
  * Use `create(ListPhpVersionsRequestSchema)` to create a new message.
  */
 export const ListPhpVersionsRequestSchema: GenMessage<ListPhpVersionsRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_sites, 23);
+  messageDesc(file_innkeeper_hosting_v1_sites, 24);
 
 /**
  * ListPhpVersionsResponse holds the versions, newest first.
@@ -822,7 +896,7 @@ export type ListPhpVersionsResponse = Message<"innkeeper.hosting.v1.ListPhpVersi
  * Use `create(ListPhpVersionsResponseSchema)` to create a new message.
  */
 export const ListPhpVersionsResponseSchema: GenMessage<ListPhpVersionsResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_sites, 24);
+  messageDesc(file_innkeeper_hosting_v1_sites, 25);
 
 /**
  * ReadSiteLogRequest asks for the end of a site's log.
@@ -853,7 +927,7 @@ export type ReadSiteLogRequest = Message<"innkeeper.hosting.v1.ReadSiteLogReques
  * Use `create(ReadSiteLogRequestSchema)` to create a new message.
  */
 export const ReadSiteLogRequestSchema: GenMessage<ReadSiteLogRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_sites, 25);
+  messageDesc(file_innkeeper_hosting_v1_sites, 26);
 
 /**
  * ReadSiteLogResponse holds the lines, oldest first.
@@ -893,7 +967,7 @@ export type ReadSiteLogResponse = Message<"innkeeper.hosting.v1.ReadSiteLogRespo
  * Use `create(ReadSiteLogResponseSchema)` to create a new message.
  */
 export const ReadSiteLogResponseSchema: GenMessage<ReadSiteLogResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_sites, 26);
+  messageDesc(file_innkeeper_hosting_v1_sites, 27);
 
 /**
  * RemoveSiteRequest removes a site.
@@ -912,7 +986,7 @@ export type RemoveSiteRequest = Message<"innkeeper.hosting.v1.RemoveSiteRequest"
  * Use `create(RemoveSiteRequestSchema)` to create a new message.
  */
 export const RemoveSiteRequestSchema: GenMessage<RemoveSiteRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_sites, 27);
+  messageDesc(file_innkeeper_hosting_v1_sites, 28);
 
 /**
  * RemoveSiteResponse has no fields.
@@ -927,7 +1001,7 @@ export type RemoveSiteResponse = Message<"innkeeper.hosting.v1.RemoveSiteRespons
  * Use `create(RemoveSiteResponseSchema)` to create a new message.
  */
 export const RemoveSiteResponseSchema: GenMessage<RemoveSiteResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_sites, 28);
+  messageDesc(file_innkeeper_hosting_v1_sites, 29);
 
 /**
  * SiteKind is what a site runs.
@@ -956,7 +1030,8 @@ export enum SiteKind {
   PHP = 2,
 
   /**
-   * Sends its requests to one of the project's web apps (ADR-0025).
+   * Sends its requests to one of the project's web apps (ADR-0025), or to a
+   * service of one of its container apps (ADR-0026).
    *
    * @generated from enum value: SITE_KIND_APP = 3;
    */
@@ -1128,7 +1203,8 @@ export const SiteService: GenService<{
   },
   /**
    * AddPathRoute sends a path prefix of a site, such as /api, to one of the
-   * project's web apps (ADR-0025, decision 4).
+   * project's web apps (ADR-0025, decision 4) or container apps (ADR-0026,
+   * decision 6).
    *
    * @generated from rpc innkeeper.hosting.v1.SiteService.AddPathRoute
    */

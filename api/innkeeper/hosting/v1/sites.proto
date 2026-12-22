@@ -42,7 +42,8 @@ service SiteService {
     option (innkeeper.options.v1.permission) = "hosting.manage";
   }
   // AddPathRoute sends a path prefix of a site, such as /api, to one of the
-  // project's web apps (ADR-0025, decision 4).
+  // project's web apps (ADR-0025, decision 4) or container apps (ADR-0026,
+  // decision 6).
   rpc AddPathRoute(AddPathRouteRequest) returns (AddPathRouteResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
   }
@@ -78,7 +79,8 @@ enum SiteKind {
   // Classic PHP: Apache with .htaccess files, in front of the project's
   // PHP-FPM for the site's PHP version (ADR-0021).
   SITE_KIND_PHP = 2;
-  // Sends its requests to one of the project's web apps (ADR-0025).
+  // Sends its requests to one of the project's web apps (ADR-0025), or to a
+  // service of one of its container apps (ADR-0026).
   SITE_KIND_APP = 3;
 }
 
@@ -187,21 +189,39 @@ message Site {
   // the site turns static, for when it turns back.
   string php_version = 14;
   PhpSettings php_settings = 15;
-  // For an App site, its web app, one of the same project's.
+  // For an App site, its web app, one of the same project's, unless a
+  // container app serves it.
   string app_process_id = 16;
+  // The name of its web app or its container app.
   string app_name = 17;
   // Path prefixes that go to the project's web apps, such as /api: the
   // longest that matches wins, before the site's own files or app.
   repeated PathRoute path_routes = 18;
+  // For an App site that a container app serves, the service and its port.
+  ContainerBackend app_container = 19;
 }
 
-// PathRoute sends a path prefix of a site to a web app. The path reaches
-// the app as it is.
+// PathRoute sends a path prefix of a site to a web app or a container app.
+// The path reaches the app as it is.
 message PathRoute {
   // Such as /api: it matches /api and the paths under /api/.
   string prefix = 1;
+  // The web app, unless container is set.
   string process_id = 2;
   string process_name = 3;
+  ContainerBackend container = 4;
+}
+
+// ContainerBackend is a port of a container app's service that answers
+// requests over HTTP.
+message ContainerBackend {
+  string app_id = 1;
+  // The service, by its name in the Compose file.
+  string service = 2;
+  // One of the ports that the file gives the service.
+  uint32 container_port = 3;
+  // The app's name, in answers only.
+  string app_name = 4;
 }
 
 // ListSitesRequest says which sites to list.
@@ -227,8 +247,9 @@ message CreateSiteRequest {
   SiteKind kind = 5;
   // For a PHP site, its PHP version; empty for the default.
   string php_version = 6;
-  // For an App site, its web app.
+  // For an App site, one of the two: its web app, or its container app.
   string app_process_id = 7;
+  ContainerBackend app_container = 8;
 }
 
 // CreateSiteResponse holds the new site.
@@ -278,8 +299,10 @@ message UpdateSiteRequest {
   // the default, and the settings, unset to keep the current ones.
   string php_version = 3;
   PhpSettings php_settings = 4;
-  // For an App site: its web app; empty keeps the current one.
+  // For an App site, one of the two: its web app, or its container app;
+  // neither keeps the current one.
   string app_process_id = 5;
+  ContainerBackend app_container = 6;
 }
 
 // UpdateSiteResponse holds the changed site.
@@ -287,12 +310,13 @@ message UpdateSiteResponse {
   Site site = 1;
 }
 
-// AddPathRouteRequest sends a path prefix of a site to a web app.
+// AddPathRouteRequest sends a path prefix of a site to an app.
 message AddPathRouteRequest {
   string site_id = 1;
   string prefix = 2;
-  // A web app of the site's project.
+  // One of the two: a web app, or a container app, of the site's project.
   string process_id = 3;
+  ContainerBackend container = 4;
 }
 
 // AddPathRouteResponse holds the changed site.

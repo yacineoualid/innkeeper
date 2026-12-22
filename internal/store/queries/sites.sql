@@ -2,13 +2,17 @@
 -- Sites and their domains (ADR-0020).
 
 -- name: InsertSite :one
-INSERT INTO sites (account_id, name, kind, php_version, app_process_id, created_by, created_at, updated_at)
-VALUES (@account_id, @name, @kind, @php_version, sqlc.narg(app_process_id), @created_by, @now, @now)
+INSERT INTO sites (account_id, name, kind, php_version, app_process_id, container_app_id, container_service, container_port,
+    created_by, created_at, updated_at)
+VALUES (@account_id, @name, @kind, @php_version, sqlc.narg(app_process_id), sqlc.narg(container_app_id), sqlc.narg(container_service),
+    sqlc.narg(container_port), @created_by, @now, @now)
 RETURNING *;
 
 -- name: UpdateSiteStack :one
--- What a site runs: its kind, PHP version and settings, and web app.
+-- What a site runs: its kind, PHP version and settings, and app.
 UPDATE sites SET kind = @kind, php_version = @php_version, app_process_id = sqlc.narg(app_process_id),
+    container_app_id = sqlc.narg(container_app_id), container_service = sqlc.narg(container_service),
+    container_port = sqlc.narg(container_port),
     php_memory_limit_mib = @php_memory_limit_mib, php_upload_max_mib = @php_upload_max_mib,
     php_max_execution_seconds = @php_max_execution_seconds, php_display_errors = @php_display_errors,
     generation = generation + 1, updated_at = @now
@@ -18,10 +22,11 @@ RETURNING *;
 -- name: ListSites :many
 -- Sites not removed, with their project, by project and name; one project's
 -- if account_id is set.
-SELECT s.*, a.name AS account_name, a.node_id, ap.name AS app_name
+SELECT s.*, a.name AS account_name, a.node_id, ap.name AS app_name, ca.name AS container_app_name
 FROM sites s
 JOIN hosting_accounts a ON a.id = s.account_id
 LEFT JOIN processes ap ON ap.id = s.app_process_id
+LEFT JOIN container_apps ca ON ca.id = s.container_app_id
 WHERE s.removed_at IS NULL
   AND (sqlc.narg(account_id)::uuid IS NULL OR s.account_id = sqlc.narg(account_id))
 ORDER BY a.name, s.name;
@@ -54,12 +59,14 @@ WHERE id = @id AND removed_at IS NULL
 RETURNING *;
 
 -- name: GetSiteForSync :one
--- A site, removed or not, with its project's user and server, and its web
--- app's port.
-SELECT s.*, a.name AS account_name, a.uid, a.node_id, ap.port AS app_port
+-- A site, removed or not, with its project's user and server, and the
+-- server's port of its web app or of its container app's service.
+SELECT s.*, a.name AS account_name, a.uid, a.node_id, ap.port AS app_port, cp.port AS container_app_port
 FROM sites s
 JOIN hosting_accounts a ON a.id = s.account_id
 LEFT JOIN processes ap ON ap.id = s.app_process_id
+LEFT JOIN container_app_ports cp ON cp.app_id = s.container_app_id AND cp.service = s.container_service
+    AND cp.container_port = s.container_port
 WHERE s.id = @id;
 
 -- name: RemoveAccountSites :many
@@ -72,16 +79,22 @@ RETURNING id;
 DELETE FROM site_domains WHERE site_id IN (SELECT id FROM sites WHERE account_id = @account_id);
 
 -- name: ListSitePathRoutes :many
--- The path routes of some sites, with their web apps' names and ports.
-SELECT r.site_id, r.prefix, r.process_id, p.name AS process_name, p.port
+-- The path routes of some sites, with their apps' names and the server's
+-- ports that lead to them.
+SELECT r.site_id, r.prefix, r.process_id, p.name AS process_name, p.port,
+    r.container_app_id, r.container_service, r.container_port, ca.name AS container_app_name, cp.port AS container_app_port
 FROM site_path_routes r
-JOIN processes p ON p.id = r.process_id
+LEFT JOIN processes p ON p.id = r.process_id
+LEFT JOIN container_apps ca ON ca.id = r.container_app_id
+LEFT JOIN container_app_ports cp ON cp.app_id = r.container_app_id AND cp.service = r.container_service
+    AND cp.container_port = r.container_port
 WHERE r.site_id = ANY (@site_ids::uuid[])
 ORDER BY r.site_id, r.prefix;
 
 -- name: InsertSitePathRoute :exec
-INSERT INTO site_path_routes (site_id, prefix, process_id, created_at)
-VALUES (@site_id, @prefix, @process_id, @now::timestamptz);
+INSERT INTO site_path_routes (site_id, prefix, process_id, container_app_id, container_service, container_port, created_at)
+VALUES (@site_id, @prefix, sqlc.narg(process_id), sqlc.narg(container_app_id), sqlc.narg(container_service),
+    sqlc.narg(container_port), @now::timestamptz);
 
 -- name: DeleteSitePathRoute :execrows
 DELETE FROM site_path_routes WHERE site_id = @site_id AND prefix = @prefix;
@@ -100,3 +113,16 @@ FROM sites s
 LEFT JOIN site_path_routes r ON r.site_id = s.id
 WHERE s.removed_at IS NULL AND (s.app_process_id = @process_id OR r.process_id = @process_id)
 ORDER BY s.name;
+
+-- name: SitesUsingContainerApp :many
+-- The sites, not removed, that send requests to a container app, as their
+-- App or through a path route, with the services and ports they use.
+SELECT s.name AS site, s.container_service::text AS service, s.container_port::integer AS container_port
+FROM sites s
+WHERE s.removed_at IS NULL AND s.container_app_id = sqlc.arg(app_id)::uuid
+UNION
+SELECT s.name, r.container_service::text, r.container_port::integer
+FROM site_path_routes r
+JOIN sites s ON s.id = r.site_id
+WHERE s.removed_at IS NULL AND r.container_app_id = sqlc.arg(app_id)::uuid
+ORDER BY site, service, container_port;

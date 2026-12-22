@@ -308,6 +308,9 @@ type Site struct {
 	PhpMaxExecutionSeconds int32
 	PhpDisplayErrors       bool
 	AppProcessID           *uuid.UUID
+	ContainerAppID         *uuid.UUID
+	ContainerService       *string
+	ContainerPort          pgtype.Int4
 }
 
 type SiteDomain struct {
@@ -319,10 +322,13 @@ type SiteDomain struct {
 }
 
 type SitePathRoute struct {
-	SiteID    uuid.UUID
-	Prefix    string
-	ProcessID uuid.UUID
-	CreatedAt time.Time
+	SiteID           uuid.UUID
+	Prefix           string
+	ProcessID        *uuid.UUID
+	CreatedAt        time.Time
+	ContainerAppID   *uuid.UUID
+	ContainerService *string
+	ContainerPort    pgtype.Int4
 }
 
 type SshKey struct {

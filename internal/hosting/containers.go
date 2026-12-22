@@ -255,6 +255,9 @@ func (h containerHandler) save(ctx context.Context, q *db.Queries, a db.HostingA
 	if err != nil {
 		return nil, nil, nil, err
 	}
+	if err := keepsPorts(ctx, q, appID, r.Services); err != nil {
+		return nil, nil, nil, err
+	}
 	// The server's lock keeps two apps from taking one port, and two
 	// projects from taking one range of IDs.
 	if _, err := nodes.LockNode(ctx, q, a.NodeID); err != nil {
@@ -608,6 +611,9 @@ func (h containerHandler) RemoveContainerApp(ctx context.Context, req *hostingv1
 	err := s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		app, a, err := lockContainerApp(ctx, q, req.GetId())
 		if err != nil {
+			return err
+		}
+		if err := appServes(ctx, q, app); err != nil {
 			return err
 		}
 		if _, err := q.RemoveContainerApp(ctx, db.RemoveContainerAppParams{ID: app.ID, DeleteVolumes: req.GetDeleteVolumes(), Now: now}); err != nil {

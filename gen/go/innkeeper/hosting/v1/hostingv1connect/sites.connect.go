@@ -156,7 +156,8 @@ type SiteServiceClient interface {
 	// domains stay as they are.
 	UpdateSite(context.Context, *v1.UpdateSiteRequest) (*v1.UpdateSiteResponse, error)
 	// AddPathRoute sends a path prefix of a site, such as /api, to one of the
-	// project's web apps (ADR-0025, decision 4).
+	// project's web apps (ADR-0025, decision 4) or container apps (ADR-0026,
+	// decision 6).
 	AddPathRoute(context.Context, *v1.AddPathRouteRequest) (*v1.AddPathRouteResponse, error)
 	// RemovePathRoute takes a path prefix off a site.
 	RemovePathRoute(context.Context, *v1.RemovePathRouteRequest) (*v1.RemovePathRouteResponse, error)
@@ -198,7 +199,8 @@ type SiteServiceHandler interface {
 	// domains stay as they are.
 	UpdateSite(context.Context, *v1.UpdateSiteRequest) (*v1.UpdateSiteResponse, error)
 	// AddPathRoute sends a path prefix of a site, such as /api, to one of the
-	// project's web apps (ADR-0025, decision 4).
+	// project's web apps (ADR-0025, decision 4) or container apps (ADR-0026,
+	// decision 6).
 	AddPathRoute(context.Context, *v1.AddPathRouteRequest) (*v1.AddPathRouteResponse, error)
 	// RemovePathRoute takes a path prefix off a site.
 	RemovePathRoute(context.Context, *v1.RemovePathRouteRequest) (*v1.RemovePathRouteResponse, error)
