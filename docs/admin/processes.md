@@ -27,7 +27,7 @@ A project can have **20** processes. A process's name is 2 to 32 lowercase lette
 - **Runtime**: Node.js (22, 24 or 26, from Node.js's own builds), Python 3.12, PHP (the versions PHP sites have), or none. The runtime puts its programs first in `PATH` (see [Runtimes](#runtimes)). With none, the command runs as it is: a program of your own in the home works too, or a Node.js from `nvm`.
 - **Health-check path** (web apps): such as `/healthz`, asked every 30 seconds; empty to check only that the port takes connections.
 - **Memory cap**: optional, at least 64 MiB, within the project's own limit.
-- **Build command**: optional, such as `npm ci && npm run build`, run when you build from the panel.
+- **Build command**: optional, such as `npm ci && npm run build`, run when you build from the panel (see [Builds](#builds)).
 
 ## Running
 
@@ -50,7 +50,21 @@ Each web app and worker runs as a service of the server's, started again when th
 - A change to a process's settings, or to an environment it gets, **restarts** it with the change. A scheduled job's next run has the change; a run that goes on is left to finish.
 - To **stop**, a process gets `SIGTERM`, which reaches its own program, and 30 seconds to finish, then it is killed. A program that ends on `SIGTERM` without handling it stops cleanly too.
 - Its **output**, standard output and errors, goes to the server's journal. **Logs** shows its latest 200 lines, with the times and the server's notes on its starts and stops, read from the server when you open it; **Fetch again** reads them anew. The panel also shows its last lines when it stops. The journal keeps them as long as its size on the server allows; on a server that keeps its journal in memory only, as AlmaLinux does unless told otherwise, a restart of the server clears them. What an earlier process of the same name wrote is not shown.
-- **Stop** stops a process until you **Start** it again; it keeps its settings, its environment and its port, and a site that uses it answers 502 meanwhile. **Restart** restarts it at once, such as after you changed its code; a process that systemd stopped trying to start starts again too. A scheduled job has **Run now** in place of Restart; stopping it ends a run that goes on.
+- **Stop** stops a process until you **Start** it again; it keeps its settings, its environment and its port, and a site that uses it answers 502 meanwhile. **Restart** restarts it at once, such as after you changed its code (or build it, see [Builds](#builds)); a process that systemd stopped trying to start starts again too. A scheduled job has **Run now** in place of Restart; stopping it ends a run that goes on.
+
+## Builds
+
+A process with a **build command** can be built from the panel. Put the code in the project first, by SFTP, in the file manager, or with `git` in the terminal, then use **Build and restart**, beside the command.
+
+- The build runs once, as the project's user in its sandbox, in the process's folder, with its runtime and its environment, secrets included. It does not get `PORT` and `HOST`, as the app may still run on them.
+- If it **succeeds**, ending with exit status 0, the process restarts, also one that had failed too often to be started again. If it fails, the process is not restarted.
+- The process keeps running during the build, while the build changes the files under it.
+- A **stopped** process can be built too, and stays stopped: **Start** it afterwards. This suits a project whose memory does not hold the app and its build at once. A scheduled job's next run uses the build.
+- **Last build** shows how the last build went and the latest 500 lines of its output, with new lines as they come, also to those who may only look. The states are those of a job's [runs](#schedules). The output is kept as a process's logs are.
+- A process has one build at a time, which ends after 30 minutes at the latest. **Stop build** ends it sooner, and the process is not restarted. Removing the process, or its build command, ends it too.
+- The project's memory limit covers the build; the process's own memory cap does not.
+
+With `NODE_ENV=production` in the environment, `npm ci` leaves out the development dependencies, which often hold the build's tools: use `npm ci --include=dev && npm run build`.
 
 ## Serving a web app
 
@@ -117,10 +131,11 @@ Apps that read a `.env` file of their own, such as Laravel, can keep doing so: e
 
 - Each process is a systemd service, `innkeeper-proc-<project>-<name>.service`, in the project's slice: `systemctl status` and `journalctl -u` work on it as root.
 - A scheduled job also has a timer, `innkeeper-proc-<project>-<name>.timer`: `systemctl list-timers 'innkeeper-*'` shows when each runs next. The timer starts `innkeeper-job@<project>-<name>.service`, which starts the job's service if it does not run. The timer does not start it directly, as systemd would then hold a run that is due during another and start it right after, and a job slower than its schedule would never pause.
+- A process with a build command also has `innkeeper-build-<project>-<name>.service`, which runs the build once; `journalctl -u` shows its output. When the build succeeds, that service restarts the process, whether or not the agent runs.
 - Runtimes are in `/opt/innkeeper/runtimes`: `node-<line>` is a link to the release in use, `python-3.12` and `php-<version>` are folders of links to the distribution's programs. The keys that sign Node.js's releases are in the agent; when Node.js's releasers change, a new version of Innkeeper brings theirs.
-- What a process runs, its command, folder and environment with its secrets, is in `/etc/innkeeper/processes/<project>/<name>.json`, which only root reads. systemd opens it as root and gives it to the process's sandbox on its standard input, so none of it is in the unit file or on a command line.
+- What a process runs, its command, folder and environment with its secrets, is in `/etc/innkeeper/processes/<project>/<name>.json`, which only root reads, and what its build runs in `<name>.build.json` beside it. systemd opens it as root and gives it to the process's sandbox on its standard input, so none of it is in the unit file or on a command line.
 - The rule on the ports is the nftables table `inet innkeeper-apps`, which `innkeeper-apps-firewall.service` loads; the agent loads it again if it goes, such as when nftables's own service is restarted.
 
 ## Audit
 
-Creating, changing, removing, starting, stopping and restarting processes, and running a scheduled job by hand, is recorded in the audit log (`hosting.process_created`, `hosting.process_updated`, `hosting.process_removed`, `hosting.process_started`, `hosting.process_stopped`, `hosting.process_restarted`, `hosting.process_run`), as is setting and removing variables (`hosting.environment_variable_set`, `hosting.environment_variable_removed`), with the variable's name and whether it is a secret, never its value.
+Creating, changing, removing, starting, stopping and restarting processes, running a scheduled job by hand, and starting and stopping a build, is recorded in the audit log (`hosting.process_created`, `hosting.process_updated`, `hosting.process_removed`, `hosting.process_started`, `hosting.process_stopped`, `hosting.process_restarted`, `hosting.process_run`, `hosting.process_build`, `hosting.process_build_stopped`), as is setting and removing variables (`hosting.environment_variable_set`, `hosting.environment_variable_removed`), with the variable's name and whether it is a secret, never its value.
