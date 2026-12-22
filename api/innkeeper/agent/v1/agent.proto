@@ -127,6 +127,7 @@ message ObjectStatus {
   // What the node found besides the state, for some kinds.
   oneof report {
     EdgeReport edge = 7;
+    ContainerAppReport container_app = 8;
   }
 }
 
@@ -141,6 +142,38 @@ message EdgeReport {
   repeated innkeeper.node.v1.EdgeCertificate certificates = 3;
   // How many certificates it has in all.
   int32 certificates_total = 4;
+}
+
+// ContainerAppReport is how each service of a container app does, as the
+// node found it when it last looked.
+message ContainerAppReport {
+  repeated ContainerServiceStatus services = 1;
+}
+
+// ContainerServiceStatus is how one service of a container app does.
+message ContainerServiceStatus {
+  enum State {
+    STATE_UNSPECIFIED = 0;
+    // It does not run: the app is stopped, or was not started yet.
+    STATE_STOPPED = 1;
+    // It waits for the services that it depends on.
+    STATE_WAITING = 2;
+    // Its container starts, or has not passed its health check yet.
+    STATE_STARTING = 3;
+    STATE_RUNNING = 4;
+    // It runs, and does not pass its health check.
+    STATE_UNHEALTHY = 5;
+    // It ended, and starts again in a few seconds.
+    STATE_RESTARTING = 6;
+    // It ended well, and was not to run for ever.
+    STATE_FINISHED = 7;
+    // It ended, and does not start again by itself soon.
+    STATE_FAILED = 8;
+  }
+  string name = 1;
+  State state = 2;
+  // What is wrong or awaited, for people; empty when all is well.
+  string message = 3;
 }
 
 // ConnectResponse is a message from the control plane.
@@ -175,6 +208,9 @@ message AgentRequest {
     BuildProcessRequest build_process = 19;
     ReadProcessBuildRequest read_process_build = 20;
     StopProcessBuildRequest stop_process_build = 21;
+    ReadContainerLogRequest read_container_log = 22;
+    RestartContainerAppRequest restart_container_app = 23;
+    ReadVolumeSizesRequest read_volume_sizes = 24;
   }
 }
 
@@ -195,6 +231,9 @@ message AgentResponse {
     BuildProcessResponse build_process = 19;
     ReadProcessBuildResponse read_process_build = 20;
     StopProcessBuildResponse stop_process_build = 21;
+    ReadContainerLogResponse read_container_log = 22;
+    RestartContainerAppResponse restart_container_app = 23;
+    ReadVolumeSizesResponse read_volume_sizes = 24;
   }
 }
 
@@ -342,6 +381,59 @@ message StopProcessBuildRequest {
 
 // StopProcessBuildResponse says the build is being ended.
 message StopProcessBuildResponse {}
+
+// ReadContainerLogRequest asks for the end of the output of a container
+// app's service, which journald keeps (ADR-0026). The app must be in the
+// node's desired state.
+message ReadContainerLogRequest {
+  // The account's Linux user name, and the app's and the service's names.
+  string account = 1;
+  string app = 2;
+  string service = 3;
+  // How many lines from the end: 1 to 1000.
+  uint32 lines = 4;
+  // Leaves out older lines: an earlier app may have had the name, even of
+  // another project's.
+  google.protobuf.Timestamp since = 5;
+}
+
+// ReadContainerLogResponse holds the lines, oldest first.
+message ReadContainerLogResponse {
+  repeated ProcessLogLine lines = 1;
+  // Older lines exist that are not in this answer.
+  bool truncated = 2;
+}
+
+// RestartContainerAppRequest restarts a service of a container app that is
+// not stopped, or all of them.
+message RestartContainerAppRequest {
+  string account = 1;
+  string app = 2;
+  // "" for all of the app's.
+  string service = 3;
+}
+
+// RestartContainerAppResponse says that the services are starting again: one
+// may wait for another for long, and the app's status says how they do.
+message RestartContainerAppResponse {}
+
+// ReadVolumeSizesRequest asks how much the named volumes of a container app
+// take on the disk.
+message ReadVolumeSizesRequest {
+  string account = 1;
+  string app = 2;
+}
+
+// ReadVolumeSizesResponse holds the volumes that are there, by name.
+message ReadVolumeSizesResponse {
+  repeated VolumeSize volumes = 1;
+}
+
+message VolumeSize {
+  // As in the app's Compose file.
+  string name = 1;
+  uint64 size_bytes = 2;
+}
 
 // ProcessRun is a run of a scheduled job, or a build of a process.
 message ProcessRun {
@@ -789,6 +881,9 @@ message ContainerAppSpec {
   repeated RegistryLoginSpec registry_logins = 9;
   // For an app that is taken off the server: its volumes go too.
   bool delete_volumes = 10;
+  // Stopped as asked: its services do not run until started again, at the
+  // server's start either.
+  bool stopped = 11;
 }
 
 // ContainerServiceSpec is one service of a container app: one container.

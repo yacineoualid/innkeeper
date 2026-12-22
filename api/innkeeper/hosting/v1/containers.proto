@@ -40,6 +40,34 @@ service ContainerAppService {
   rpc RemoveContainerApp(RemoveContainerAppRequest) returns (RemoveContainerAppResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
   }
+  // StartContainerApp starts an app that was stopped: its services run
+  // again, at the server's start too.
+  rpc StartContainerApp(StartContainerAppRequest) returns (StartContainerAppResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // StopContainerApp stops an app's services until it is started again; it
+  // keeps its file, its data and its ports.
+  rpc StopContainerApp(StopContainerAppRequest) returns (StopContainerAppResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // RestartContainerApp has an app's server restart one of its services, or
+  // all of them, at once. A server that is not connected answers
+  // FailedPrecondition.
+  rpc RestartContainerApp(RestartContainerAppRequest) returns (RestartContainerAppResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // ReadContainerLog returns the end of a service's output, which its
+  // server's journal keeps, read when asked (ADR-0022, ADR-0026).
+  rpc ReadContainerLog(ReadContainerLogRequest) returns (ReadContainerLogResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
+  // ReadVolumeSizes asks an app's server how much its named volumes take on
+  // the disk, such as before they are deleted.
+  rpc ReadVolumeSizes(ReadVolumeSizesRequest) returns (ReadVolumeSizesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
   // SetRegistryLogin sets the project's login for an image registry, in
   // place of an earlier one. The password is sealed and never shown again.
   rpc SetRegistryLogin(SetRegistryLoginRequest) returns (SetRegistryLoginResponse) {
@@ -70,6 +98,8 @@ message ContainerApp {
   string reason = 9;
   string message = 10;
   google.protobuf.Timestamp created_at = 11;
+  // Stopped until it is started again.
+  bool stopped = 12;
 }
 
 // ComposeService is a service of a Compose file, as Innkeeper runs it.
@@ -83,6 +113,31 @@ message ComposeService {
   // The files and folders it uses, from the app's folder,
   // ~/containers/<app>; "" is that folder.
   repeated string folders = 5;
+  // How it does, as its server last said; not set while the file is only
+  // checked, or before the server said anything.
+  ContainerServiceState state = 6;
+  // What is wrong or awaited, from the server; empty when all is well.
+  string message = 7;
+}
+
+// ContainerServiceState is how a service of a container app does.
+enum ContainerServiceState {
+  CONTAINER_SERVICE_STATE_UNSPECIFIED = 0;
+  // It does not run: the app is stopped, or was not started yet.
+  CONTAINER_SERVICE_STATE_STOPPED = 1;
+  // It waits for the services that it depends on.
+  CONTAINER_SERVICE_STATE_WAITING = 2;
+  // Its container starts, or has not passed its health check yet.
+  CONTAINER_SERVICE_STATE_STARTING = 3;
+  CONTAINER_SERVICE_STATE_RUNNING = 4;
+  // It runs, and does not pass its health check.
+  CONTAINER_SERVICE_STATE_UNHEALTHY = 5;
+  // It ended, and starts again in a few seconds.
+  CONTAINER_SERVICE_STATE_RESTARTING = 6;
+  // It ended well, and was not to run for ever.
+  CONTAINER_SERVICE_STATE_FINISHED = 7;
+  // It ended, and does not start again by itself soon.
+  CONTAINER_SERVICE_STATE_FAILED = 8;
 }
 
 // ComposePort is a port that a service listens on in its container.
@@ -205,6 +260,63 @@ message RemoveContainerAppRequest {
 }
 
 message RemoveContainerAppResponse {}
+
+message StartContainerAppRequest {
+  string id = 1;
+}
+
+// StartContainerAppResponse holds the changed app.
+message StartContainerAppResponse {
+  ContainerApp app = 1;
+}
+
+message StopContainerAppRequest {
+  string id = 1;
+}
+
+// StopContainerAppResponse holds the changed app.
+message StopContainerAppResponse {
+  ContainerApp app = 1;
+}
+
+message RestartContainerAppRequest {
+  string id = 1;
+  // The service, by its name; "" for all of the app's.
+  string service = 2;
+}
+
+message RestartContainerAppResponse {}
+
+message ReadContainerLogRequest {
+  string id = 1;
+  string service = 2;
+  // How many lines from the end: 1 to 1000; 0 means 100.
+  uint32 lines = 3;
+}
+
+// ReadContainerLogResponse holds the lines, oldest first.
+message ReadContainerLogResponse {
+  repeated ProcessLogLine lines = 1;
+  // Older lines exist that are not in this answer.
+  bool truncated = 2;
+  google.protobuf.Timestamp read_at = 3;
+}
+
+message ReadVolumeSizesRequest {
+  string id = 1;
+}
+
+// ReadVolumeSizesResponse holds the app's volumes that are on the server.
+message ReadVolumeSizesResponse {
+  repeated VolumeSize volumes = 1;
+  google.protobuf.Timestamp read_at = 2;
+}
+
+// VolumeSize is how much a named volume takes on the disk.
+message VolumeSize {
+  string name = 1;
+  uint64 size_bytes = 2;
+}
 
 message SetRegistryLoginRequest {
   string project_id = 1;

@@ -33,6 +33,11 @@ func TestContainerAppServiceAccessRules(t *testing.T) {
 		"CreateContainerApp":  {Permission: auth.PermHostingManage},
 		"UpdateContainerApp":  {Permission: auth.PermHostingManage},
 		"RemoveContainerApp":  {Permission: auth.PermHostingManage},
+		"StartContainerApp":   {Permission: auth.PermHostingManage},
+		"StopContainerApp":    {Permission: auth.PermHostingManage},
+		"RestartContainerApp": {Permission: auth.PermHostingManage},
+		"ReadContainerLog":    {Permission: auth.PermHostingRead},
+		"ReadVolumeSizes":     {Permission: auth.PermHostingRead},
 		"SetRegistryLogin":    {Permission: auth.PermHostingManage},
 		"RemoveRegistryLogin": {Permission: auth.PermHostingManage},
 	}
@@ -540,5 +545,156 @@ func TestContainerAppNeverPlaced(t *testing.T) {
 		return err
 	}); !store.IsNotFound(err) {
 		t.Errorf("an object of an app that was never placed: %v", err)
+	}
+}
+
+// TestContainerAppControls: a stop is part of the desired state, the
+// services' states are what the server last said, and restarts, output and
+// sizes are asked of the server.
+func TestContainerAppControls(t *testing.T) {
+	h := newHarness(t)
+	apps := containerHandler{h.svc}
+	node := h.addNode("main", time.Second, "web")
+	alice := h.mustCreate("alice", "")
+	h.sync()
+	res, err := apps.CreateContainerApp(h.owner, &hostingv1.CreateContainerAppRequest{
+		ProjectId: alice.GetId(), Name: "shop", File: shopFile,
+		SetVariables: []*hostingv1.VariableInput{secret("DB_PASSWORD", "hunter2"), setting("SITE", "x")},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := res.GetApp().GetId()
+	h.sync()
+	type status = agentv1.ContainerServiceStatus
+	report := func(generation int64, state string, services ...*status) *hostingv1.ContainerApp {
+		t.Helper()
+		b, err := proto.Marshal(&agentv1.ContainerAppReport{Services: services})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := h.st.Queries().SetNodeObjectStatus(bg, db.SetNodeObjectStatusParams{
+			ObservedGeneration: generation, State: state, Now: h.now, NodeID: node, Kind: container.Kind, ObjectID: uuid.MustParse(id), Report: b,
+		}); err != nil {
+			t.Fatal(err)
+		}
+		list, err := apps.ListContainerApps(h.owner, &hostingv1.ListContainerAppsRequest{ProjectId: alice.GetId()})
+		if err != nil || len(list.GetApps()) != 1 {
+			t.Fatalf("list %v, %v", list, err)
+		}
+		return list.GetApps()[0]
+	}
+	states := func(a *hostingv1.ContainerApp) string {
+		var out []string
+		for _, s := range a.GetServices() {
+			out = append(out, s.GetName()+" "+strings.TrimPrefix(s.GetState().String(), "CONTAINER_SERVICE_STATE_")+" "+s.GetMessage())
+		}
+		return strings.Join(out, "; ")
+	}
+
+	// A service that the server did not name has no state yet.
+	first, _ := h.appObject(node, id)
+	a := report(first.Generation, "degraded", &status{Name: "web", State: agentv1.ContainerServiceStatus_STATE_WAITING, Message: "it waits for db"}, &status{Name: "old"})
+	if got := states(a); got != "db UNSPECIFIED ; web WAITING it waits for db" {
+		t.Errorf("states %q", got)
+	}
+	// Every state of the agent's is one of the API's.
+	for n, name := range agentv1.ContainerServiceStatus_State_name {
+		if want := "CONTAINER_SERVICE_" + name; serviceStates[agentv1.ContainerServiceStatus_State(n)].String() != want {
+			t.Errorf("%s is shown as %s", name, serviceStates[agentv1.ContainerServiceStatus_State(n)])
+		}
+	}
+
+	stopped, err := apps.StopContainerApp(h.owner, &hostingv1.StopContainerAppRequest{Id: id})
+	if err != nil || !stopped.GetApp().GetStopped() || stopped.GetApp().GetState() != hostingv1.ProcessState_PROCESS_STATE_APPLYING {
+		t.Fatalf("stop: %v, %v", stopped, err)
+	}
+	h.sync()
+	if o, spec := h.appObject(node, id); !spec.GetStopped() || o.Generation != first.Generation+1 || len(spec.GetServices()) != 2 {
+		t.Errorf("spec %v, generation %d", spec, o.Generation)
+	}
+	if a := report(first.Generation+1, "degraded", &status{Name: "db", State: agentv1.ContainerServiceStatus_STATE_RUNNING}); a.GetState() != hostingv1.ProcessState_PROCESS_STATE_DEGRADED {
+		t.Errorf("while it stops: %v", a.GetState())
+	}
+	a = report(first.Generation+1, "ready", &status{Name: "db", State: agentv1.ContainerServiceStatus_STATE_STOPPED}, &status{Name: "web", State: agentv1.ContainerServiceStatus_STATE_STOPPED})
+	if a.GetState() != hostingv1.ProcessState_PROCESS_STATE_STOPPED || states(a) != "db STOPPED ; web STOPPED " {
+		t.Errorf("stopped: %v, %q", a.GetState(), states(a))
+	}
+	if d := h.auditDetails(audit.ActionContainerAppStopped, "container_app"); d["name"] != "shop" || d["project"] != "alice" {
+		t.Errorf("audit %v", d)
+	}
+	// Again changes nothing; a new file leaves it stopped.
+	if _, err := apps.StopContainerApp(h.owner, &hostingv1.StopContainerAppRequest{Id: id}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := apps.UpdateContainerApp(h.owner, &hostingv1.UpdateContainerAppRequest{Id: id, File: shopFile}); err != nil {
+		t.Fatal(err)
+	}
+	h.sync()
+	if o, spec := h.appObject(node, id); !spec.GetStopped() || o.Generation != first.Generation+2 {
+		t.Errorf("changed while stopped: %v, generation %d", spec.GetStopped(), o.Generation)
+	}
+	if _, err := apps.RestartContainerApp(h.owner, &hostingv1.RestartContainerAppRequest{Id: id}); code(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "start it instead") {
+		t.Errorf("restarting a stopped app: %v", err)
+	}
+	if started, err := apps.StartContainerApp(h.owner, &hostingv1.StartContainerAppRequest{Id: id}); err != nil || started.GetApp().GetStopped() {
+		t.Fatalf("start: %v, %v", started, err)
+	}
+	h.sync()
+	if _, spec := h.appObject(node, id); spec.GetStopped() {
+		t.Error("still stopped in the desired state")
+	}
+	if d := h.auditDetails(audit.ActionContainerAppStarted, "container_app"); d["name"] != "shop" {
+		t.Errorf("audit %v", d)
+	}
+
+	// Checked first, then asked of the server; the test's has no stream.
+	restart := func(id, service string) error {
+		_, err := apps.RestartContainerApp(h.owner, &hostingv1.RestartContainerAppRequest{Id: id, Service: service})
+		return err
+	}
+	read := func(id, service string, lines uint32) error {
+		_, err := apps.ReadContainerLog(h.owner, &hostingv1.ReadContainerLogRequest{Id: id, Service: service, Lines: lines})
+		return err
+	}
+	sizes := func(id string) error {
+		_, err := apps.ReadVolumeSizes(h.owner, &hostingv1.ReadVolumeSizesRequest{Id: id})
+		return err
+	}
+	stop := func(id string) error {
+		_, err := apps.StopContainerApp(h.owner, &hostingv1.StopContainerAppRequest{Id: id})
+		return err
+	}
+	const offline, invalid, missing = connect.CodeFailedPrecondition, connect.CodeInvalidArgument, connect.CodeNotFound
+	for name, tc := range map[string]struct {
+		err  error
+		code connect.Code
+	}{
+		"restart, offline":           {restart(id, ""), offline},
+		"restart a service, offline": {restart(id, "web"), offline},
+		"restart, no such service":   {restart(id, "mail"), missing},
+		"restart, a bad ID":          {restart("shop", ""), invalid},
+		"restart, no such app":       {restart(uuid.NewString(), ""), missing},
+		"log, offline":               {read(id, "web", 0), offline},
+		"log, no service":            {read(id, "", 0), invalid},
+		"log, no such service":       {read(id, "../web", 0), missing},
+		"log, too many lines":        {read(id, "web", 1001), invalid},
+		"sizes, offline":             {sizes(id), offline},
+		"sizes, no such app":         {sizes(uuid.NewString()), missing},
+		"stop, no such app":          {stop(uuid.NewString()), missing},
+		"stop, a bad ID":             {stop("shop"), invalid},
+	} {
+		if code(tc.err) != tc.code {
+			t.Errorf("%s: %v, want %v", name, tc.err, tc.code)
+		}
+	}
+	if n := h.auditCount(audit.ActionContainerAppRestarted); n != 0 {
+		t.Errorf("%d restarts recorded that did not happen", n)
+	}
+	if _, err := apps.RemoveContainerApp(h.owner, &hostingv1.RemoveContainerAppRequest{Id: id}); err != nil {
+		t.Fatal(err)
+	}
+	if err := read(id, "web", 0); code(err) != missing {
+		t.Errorf("the log of a removed app: %v", err)
 	}
 }

@@ -41,6 +41,21 @@ const (
 	// ContainerAppServiceRemoveContainerAppProcedure is the procedure name of the ContainerAppService's
 	// RemoveContainerApp RPC.
 	ContainerAppServiceRemoveContainerAppProcedure = "/innkeeper.hosting.v1.ContainerAppService/RemoveContainerApp"
+	// ContainerAppServiceStartContainerAppProcedure is the procedure name of the ContainerAppService's
+	// StartContainerApp RPC.
+	ContainerAppServiceStartContainerAppProcedure = "/innkeeper.hosting.v1.ContainerAppService/StartContainerApp"
+	// ContainerAppServiceStopContainerAppProcedure is the procedure name of the ContainerAppService's
+	// StopContainerApp RPC.
+	ContainerAppServiceStopContainerAppProcedure = "/innkeeper.hosting.v1.ContainerAppService/StopContainerApp"
+	// ContainerAppServiceRestartContainerAppProcedure is the procedure name of the
+	// ContainerAppService's RestartContainerApp RPC.
+	ContainerAppServiceRestartContainerAppProcedure = "/innkeeper.hosting.v1.ContainerAppService/RestartContainerApp"
+	// ContainerAppServiceReadContainerLogProcedure is the procedure name of the ContainerAppService's
+	// ReadContainerLog RPC.
+	ContainerAppServiceReadContainerLogProcedure = "/innkeeper.hosting.v1.ContainerAppService/ReadContainerLog"
+	// ContainerAppServiceReadVolumeSizesProcedure is the procedure name of the ContainerAppService's
+	// ReadVolumeSizes RPC.
+	ContainerAppServiceReadVolumeSizesProcedure = "/innkeeper.hosting.v1.ContainerAppService/ReadVolumeSizes"
 	// ContainerAppServiceSetRegistryLoginProcedure is the procedure name of the ContainerAppService's
 	// SetRegistryLogin RPC.
 	ContainerAppServiceSetRegistryLoginProcedure = "/innkeeper.hosting.v1.ContainerAppService/SetRegistryLogin"
@@ -86,6 +101,43 @@ var (
 			Procedure:  ContainerAppServiceRemoveContainerAppProcedure,
 		}
 	})
+	containerAppServiceStartContainerAppSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_containers_proto.Services().ByName("ContainerAppService").Methods().ByName("StartContainerApp"),
+			Procedure:  ContainerAppServiceStartContainerAppProcedure,
+		}
+	})
+	containerAppServiceStopContainerAppSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_containers_proto.Services().ByName("ContainerAppService").Methods().ByName("StopContainerApp"),
+			Procedure:  ContainerAppServiceStopContainerAppProcedure,
+		}
+	})
+	containerAppServiceRestartContainerAppSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_containers_proto.Services().ByName("ContainerAppService").Methods().ByName("RestartContainerApp"),
+			Procedure:  ContainerAppServiceRestartContainerAppProcedure,
+		}
+	})
+	containerAppServiceReadContainerLogSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_hosting_v1_containers_proto.Services().ByName("ContainerAppService").Methods().ByName("ReadContainerLog"),
+			Procedure:        ContainerAppServiceReadContainerLogProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	containerAppServiceReadVolumeSizesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_hosting_v1_containers_proto.Services().ByName("ContainerAppService").Methods().ByName("ReadVolumeSizes"),
+			Procedure:        ContainerAppServiceReadVolumeSizesProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
 	containerAppServiceSetRegistryLoginSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -121,6 +173,22 @@ type ContainerAppServiceClient interface {
 	// RemoveContainerApp stops an app and removes it from its server, with its
 	// volumes if asked.
 	RemoveContainerApp(context.Context, *v1.RemoveContainerAppRequest) (*v1.RemoveContainerAppResponse, error)
+	// StartContainerApp starts an app that was stopped: its services run
+	// again, at the server's start too.
+	StartContainerApp(context.Context, *v1.StartContainerAppRequest) (*v1.StartContainerAppResponse, error)
+	// StopContainerApp stops an app's services until it is started again; it
+	// keeps its file, its data and its ports.
+	StopContainerApp(context.Context, *v1.StopContainerAppRequest) (*v1.StopContainerAppResponse, error)
+	// RestartContainerApp has an app's server restart one of its services, or
+	// all of them, at once. A server that is not connected answers
+	// FailedPrecondition.
+	RestartContainerApp(context.Context, *v1.RestartContainerAppRequest) (*v1.RestartContainerAppResponse, error)
+	// ReadContainerLog returns the end of a service's output, which its
+	// server's journal keeps, read when asked (ADR-0022, ADR-0026).
+	ReadContainerLog(context.Context, *v1.ReadContainerLogRequest) (*v1.ReadContainerLogResponse, error)
+	// ReadVolumeSizes asks an app's server how much its named volumes take on
+	// the disk, such as before they are deleted.
+	ReadVolumeSizes(context.Context, *v1.ReadVolumeSizesRequest) (*v1.ReadVolumeSizesResponse, error)
 	// SetRegistryLogin sets the project's login for an image registry, in
 	// place of an earlier one. The password is sealed and never shown again.
 	SetRegistryLogin(context.Context, *v1.SetRegistryLoginRequest) (*v1.SetRegistryLoginResponse, error)
@@ -154,6 +222,22 @@ type ContainerAppServiceHandler interface {
 	// RemoveContainerApp stops an app and removes it from its server, with its
 	// volumes if asked.
 	RemoveContainerApp(context.Context, *v1.RemoveContainerAppRequest) (*v1.RemoveContainerAppResponse, error)
+	// StartContainerApp starts an app that was stopped: its services run
+	// again, at the server's start too.
+	StartContainerApp(context.Context, *v1.StartContainerAppRequest) (*v1.StartContainerAppResponse, error)
+	// StopContainerApp stops an app's services until it is started again; it
+	// keeps its file, its data and its ports.
+	StopContainerApp(context.Context, *v1.StopContainerAppRequest) (*v1.StopContainerAppResponse, error)
+	// RestartContainerApp has an app's server restart one of its services, or
+	// all of them, at once. A server that is not connected answers
+	// FailedPrecondition.
+	RestartContainerApp(context.Context, *v1.RestartContainerAppRequest) (*v1.RestartContainerAppResponse, error)
+	// ReadContainerLog returns the end of a service's output, which its
+	// server's journal keeps, read when asked (ADR-0022, ADR-0026).
+	ReadContainerLog(context.Context, *v1.ReadContainerLogRequest) (*v1.ReadContainerLogResponse, error)
+	// ReadVolumeSizes asks an app's server how much its named volumes take on
+	// the disk, such as before they are deleted.
+	ReadVolumeSizes(context.Context, *v1.ReadVolumeSizesRequest) (*v1.ReadVolumeSizesResponse, error)
 	// SetRegistryLogin sets the project's login for an image registry, in
 	// place of an earlier one. The password is sealed and never shown again.
 	SetRegistryLogin(context.Context, *v1.SetRegistryLoginRequest) (*v1.SetRegistryLoginResponse, error)
@@ -171,6 +255,11 @@ func RegisterContainerAppServiceHandler(server *connect.Server, svc ContainerApp
 		connect.Method{Spec: containerAppServiceCreateContainerAppSpec(), Handler: adapter.createContainerApp},
 		connect.Method{Spec: containerAppServiceUpdateContainerAppSpec(), Handler: adapter.updateContainerApp},
 		connect.Method{Spec: containerAppServiceRemoveContainerAppSpec(), Handler: adapter.removeContainerApp},
+		connect.Method{Spec: containerAppServiceStartContainerAppSpec(), Handler: adapter.startContainerApp},
+		connect.Method{Spec: containerAppServiceStopContainerAppSpec(), Handler: adapter.stopContainerApp},
+		connect.Method{Spec: containerAppServiceRestartContainerAppSpec(), Handler: adapter.restartContainerApp},
+		connect.Method{Spec: containerAppServiceReadContainerLogSpec(), Handler: adapter.readContainerLog},
+		connect.Method{Spec: containerAppServiceReadVolumeSizesSpec(), Handler: adapter.readVolumeSizes},
 		connect.Method{Spec: containerAppServiceSetRegistryLoginSpec(), Handler: adapter.setRegistryLogin},
 		connect.Method{Spec: containerAppServiceRemoveRegistryLoginSpec(), Handler: adapter.removeRegistryLogin},
 	)
@@ -197,6 +286,26 @@ func (UnimplementedContainerAppServiceHandler) UpdateContainerApp(context.Contex
 
 func (UnimplementedContainerAppServiceHandler) RemoveContainerApp(context.Context, *v1.RemoveContainerAppRequest) (*v1.RemoveContainerAppResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.ContainerAppService.RemoveContainerApp is not implemented")
+}
+
+func (UnimplementedContainerAppServiceHandler) StartContainerApp(context.Context, *v1.StartContainerAppRequest) (*v1.StartContainerAppResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.ContainerAppService.StartContainerApp is not implemented")
+}
+
+func (UnimplementedContainerAppServiceHandler) StopContainerApp(context.Context, *v1.StopContainerAppRequest) (*v1.StopContainerAppResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.ContainerAppService.StopContainerApp is not implemented")
+}
+
+func (UnimplementedContainerAppServiceHandler) RestartContainerApp(context.Context, *v1.RestartContainerAppRequest) (*v1.RestartContainerAppResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.ContainerAppService.RestartContainerApp is not implemented")
+}
+
+func (UnimplementedContainerAppServiceHandler) ReadContainerLog(context.Context, *v1.ReadContainerLogRequest) (*v1.ReadContainerLogResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.ContainerAppService.ReadContainerLog is not implemented")
+}
+
+func (UnimplementedContainerAppServiceHandler) ReadVolumeSizes(context.Context, *v1.ReadVolumeSizesRequest) (*v1.ReadVolumeSizesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.ContainerAppService.ReadVolumeSizes is not implemented")
 }
 
 func (UnimplementedContainerAppServiceHandler) SetRegistryLogin(context.Context, *v1.SetRegistryLoginRequest) (*v1.SetRegistryLoginResponse, error) {
@@ -246,6 +355,46 @@ func (c *containerAppServiceClient) UpdateContainerApp(ctx context.Context, req 
 func (c *containerAppServiceClient) RemoveContainerApp(ctx context.Context, req *v1.RemoveContainerAppRequest) (*v1.RemoveContainerAppResponse, error) {
 	var res v1.RemoveContainerAppResponse
 	if err := c.client.CallUnary(ctx, containerAppServiceRemoveContainerAppSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *containerAppServiceClient) StartContainerApp(ctx context.Context, req *v1.StartContainerAppRequest) (*v1.StartContainerAppResponse, error) {
+	var res v1.StartContainerAppResponse
+	if err := c.client.CallUnary(ctx, containerAppServiceStartContainerAppSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *containerAppServiceClient) StopContainerApp(ctx context.Context, req *v1.StopContainerAppRequest) (*v1.StopContainerAppResponse, error) {
+	var res v1.StopContainerAppResponse
+	if err := c.client.CallUnary(ctx, containerAppServiceStopContainerAppSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *containerAppServiceClient) RestartContainerApp(ctx context.Context, req *v1.RestartContainerAppRequest) (*v1.RestartContainerAppResponse, error) {
+	var res v1.RestartContainerAppResponse
+	if err := c.client.CallUnary(ctx, containerAppServiceRestartContainerAppSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *containerAppServiceClient) ReadContainerLog(ctx context.Context, req *v1.ReadContainerLogRequest) (*v1.ReadContainerLogResponse, error) {
+	var res v1.ReadContainerLogResponse
+	if err := c.client.CallUnary(ctx, containerAppServiceReadContainerLogSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *containerAppServiceClient) ReadVolumeSizes(ctx context.Context, req *v1.ReadVolumeSizesRequest) (*v1.ReadVolumeSizesResponse, error) {
+	var res v1.ReadVolumeSizesResponse
+	if err := c.client.CallUnary(ctx, containerAppServiceReadVolumeSizesSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -323,6 +472,66 @@ func (h containerAppServiceHandler) removeContainerApp(ctx context.Context, _ co
 		return err
 	}
 	res, err := h.svc.RemoveContainerApp(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h containerAppServiceHandler) startContainerApp(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.StartContainerAppRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.StartContainerApp(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h containerAppServiceHandler) stopContainerApp(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.StopContainerAppRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.StopContainerApp(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h containerAppServiceHandler) restartContainerApp(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.RestartContainerAppRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RestartContainerApp(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h containerAppServiceHandler) readContainerLog(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ReadContainerLogRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ReadContainerLog(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h containerAppServiceHandler) readVolumeSizes(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ReadVolumeSizesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ReadVolumeSizes(ctx, &req)
 	if err != nil {
 		return err
 	}

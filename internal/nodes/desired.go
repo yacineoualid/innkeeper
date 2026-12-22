@@ -339,6 +339,8 @@ func reportBytes(st *agentv1.ObjectStatus) []byte {
 	switch r := st.GetReport().(type) {
 	case *agentv1.ObjectStatus_Edge:
 		m = r.Edge
+	case *agentv1.ObjectStatus_ContainerApp:
+		m = r.ContainerApp
 	default:
 		return nil
 	}

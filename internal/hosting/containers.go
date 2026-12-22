@@ -128,9 +128,13 @@ func containerAppMessage(r db.ListContainerAppsRow) (*hostingv1.ContainerApp, er
 	m := &hostingv1.ContainerApp{
 		Id: r.ID.String(), ProjectId: r.AccountID.String(), Name: r.Name, File: r.File,
 		Services: composeServices(spec.GetServices()), Findings: findings.GetFindings(),
-		CreatedAt: timestamppb.New(r.CreatedAt),
+		CreatedAt: timestamppb.New(r.CreatedAt), Stopped: r.Stopped,
 	}
 	m.State, m.Reason, m.Message = processState(r.Placed, r.Generation, r.ObservedGeneration, r.State, r.Reason, r.Message)
+	if r.Stopped && m.State == hostingv1.ProcessState_PROCESS_STATE_READY {
+		m.State = hostingv1.ProcessState_PROCESS_STATE_STOPPED
+	}
+	showStates(m.Services, r.Report)
 	return m, nil
 }
 
@@ -788,6 +792,7 @@ func containerAppSpec(ctx context.Context, q *db.Queries, app db.GetContainerApp
 	spec.Account, spec.Uid, spec.Name = app.AccountName, uint32(app.AccountUid), app.Name //nolint:gosec // from the reserved range
 	spec.IdBase, spec.IdCount = container.IDBase(app.ContainerIds.Int32), container.IDCount
 	spec.Network = uint32(app.Network) //nolint:gosec // 1 to 250
+	spec.Stopped = app.Stopped
 	logins, err := q.ListRegistryLogins(ctx, app.AccountID)
 	if err != nil {
 		return nil, err
