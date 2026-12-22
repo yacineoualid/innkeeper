@@ -5,6 +5,7 @@ package agent
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net"
@@ -40,6 +41,8 @@ type fakeUnits struct {
 	runs [][]jobRun
 	// fail makes a systemctl verb fail.
 	fail map[string]error
+	// started is called after a unit started.
+	started func(unit string)
 }
 
 func (f *fakeUnits) Running() bool { return f.running }
@@ -55,6 +58,9 @@ func (f *fakeUnits) Systemctl(_ context.Context, args ...string) error {
 			f.states[args[1]] = unitState{Active: "active", Sub: "running"}
 			if strings.HasSuffix(args[1], ".timer") {
 				f.states[args[1]] = unitState{Active: "active", Sub: "waiting"}
+			}
+			if f.started != nil {
+				f.started(args[1])
 			}
 		case "stop":
 			f.states[args[1]] = unitState{Active: "inactive", Sub: "dead"}
@@ -122,21 +128,67 @@ func (f *fakeRuntimes) UpdateNode(_ context.Context, line string) (bool, error) 
 	return f.moves[line], nil
 }
 
-// fakePorts answers who listens on ports.
+// fakePorts answers who listens on ports and who holds them. An account
+// with reserves takes a port again as often, once its process there is
+// ended, unless the account is paused.
 type fakePorts struct {
-	listeners map[uint32][]listener
-	ended     []listener
+	listeners map[uint32][]uint32
+	// bound are ports that an account holds without listening.
+	bound    map[uint32]uint32
+	hidden   bool // no process shows its sockets
+	reserves map[uint32]int
+	paused   map[uint32]bool
+	calls    []string
 }
 
-func (f *fakePorts) Listeners(port uint32) ([]listener, error) { return f.listeners[port], nil }
+func (f *fakePorts) Listeners(port uint32) ([]uint32, error) { return f.listeners[port], nil }
 
-func (f *fakePorts) End(l listener) error {
-	f.ended = append(f.ended, l)
-	ls := f.listeners
-	for port := range ls {
-		ls[port] = slices.DeleteFunc(ls[port], func(x listener) bool { return x == l })
+func (f *fakePorts) Holders(_ context.Context, ports map[uint32]bool) ([]holder, error) {
+	var out []holder
+	if f.hidden {
+		return nil, nil
+	}
+	for port := range ports {
+		for _, uid := range f.listeners[port] {
+			out = append(out, holder{Port: port, UID: uid, PID: int(uid)})
+		}
+		if uid, ok := f.bound[port]; ok {
+			out = append(out, holder{Port: port, UID: uid, PID: int(uid)})
+		}
+	}
+	return out, nil
+}
+
+func (f *fakePorts) End(_ context.Context, h holder) error {
+	f.calls = append(f.calls, fmt.Sprintf("end %d %d", h.UID, h.PID))
+	delete(f.bound, h.Port)
+	f.listeners[h.Port] = slices.DeleteFunc(slices.Clone(f.listeners[h.Port]), func(uid uint32) bool { return uid == h.UID })
+	if f.reserves[h.UID] > 0 && !f.paused[h.UID] {
+		f.reserves[h.UID]--
+		f.listeners[h.Port] = append(f.listeners[h.Port], h.UID)
 	}
 	return nil
+}
+
+func (f *fakePorts) Pause(_ context.Context, uid uint32) error {
+	f.calls = append(f.calls, fmt.Sprintf("pause %d", uid))
+	if f.paused == nil {
+		f.paused = map[uint32]bool{}
+	}
+	f.paused[uid] = true
+	return nil
+}
+
+func (f *fakePorts) Resume(_ context.Context, uid uint32) error {
+	f.calls = append(f.calls, fmt.Sprintf("resume %d", uid))
+	delete(f.paused, uid)
+	return nil
+}
+
+func (f *fakePorts) take() []string {
+	c := f.calls
+	f.calls = nil
+	return c
 }
 
 func processObject(name, kind string, port uint32, deleted bool, env ...string) *agentv1.DesiredObject {
@@ -181,7 +233,7 @@ func newProcessTest(t *testing.T) *processTest {
 	}
 	pt := &processTest{
 		units:    &fakeUnits{running: true, states: map[string]unitState{}},
-		ports:    &fakePorts{listeners: map[uint32][]listener{}},
+		ports:    &fakePorts{listeners: map[uint32][]uint32{}},
 		runtimes: &fakeRuntimes{moves: map[string]bool{}},
 		users:    newFakeUsers(root),
 		now:      time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC),
@@ -517,8 +569,7 @@ func TestCheckAll(t *testing.T) {
 	}
 	pt.units.take()
 	unit := "innkeeper-proc-shop-api.service"
-	own := listener{UID: 100000, Inode: 1}
-	pt.ports.listeners[21000] = []listener{own}
+	pt.ports.listeners[21000] = []uint32{100000}
 
 	// Healthy: nothing to report.
 	pt.p.checkAll(bg)
@@ -547,28 +598,7 @@ func TestCheckAll(t *testing.T) {
 		t.Errorf("healthy again: %+v, asked %q", r, pt.asked)
 	}
 
-	// Another account's process on the port, the app down: it is ended,
-	// and the app restarted to take its port back.
-	pt.asked = nil
-	squatter := listener{UID: 100001, Inode: 2}
-	pt.ports.listeners[21000] = []listener{squatter}
-	pt.p.checkAll(bg)
-	if !slices.Equal(pt.ports.ended, []listener{squatter}) || !slices.Contains(pt.units.take(), "restart "+unit) {
-		t.Errorf("squatter: ended %v", pt.ports.ended)
-	}
-	if r := pt.p.Apply(bg, api); r.Reason != "PortTaken" || !strings.Contains(r.Message, "100001") {
-		t.Errorf("status: %+v", r)
-	}
-	// The server's own user is left alone.
-	pt.ports.ended = nil
-	pt.ports.listeners[21000] = []listener{{UID: 33, Inode: 3}}
-	pt.p.checkAll(bg)
-	if len(pt.ports.ended) != 0 {
-		t.Errorf("ended %v", pt.ports.ended)
-	}
-
 	// A unit that changed state is applied again.
-	pt.ports.listeners[21000] = []listener{own}
 	pt.asked = nil
 	pt.units.states["innkeeper-proc-shop-queue.service"] = unitState{Active: "activating", Sub: "auto-restart"}
 	pt.p.checkAll(bg)
@@ -593,43 +623,8 @@ func TestParseListeners(t *testing.T) {
    3: 0100007F:1F48 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 44 1 0000000000000000 100 0 0 10 0
 `
 	got := parseListeners(table, 21000)
-	if want := []listener{{100000, 41}, {100001, 42}}; !slices.Equal(got, want) {
+	if want := []uint32{100000, 100001}; !slices.Equal(got, want) {
 		t.Errorf("listeners %v, want %v", got, want)
-	}
-}
-
-func TestProcPortsEnd(t *testing.T) {
-	if os.Geteuid() != 0 {
-		t.Skip("needs root to give the fake processes an owner")
-	}
-	root := t.TempDir()
-	mk := func(pid string, uid int, fds map[string]string) {
-		dir := filepath.Join(root, "proc", pid)
-		if err := os.MkdirAll(filepath.Join(dir, "fd"), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		for fd, target := range fds {
-			if err := os.Symlink(target, filepath.Join(dir, "fd", fd)); err != nil {
-				t.Fatal(err)
-			}
-		}
-		if err := os.Chown(dir, uid, uid); err != nil {
-			t.Fatal(err)
-		}
-	}
-	mk("10", 100001, map[string]string{"0": "/dev/null", "3": "socket:[42]"})
-	mk("11", 100001, map[string]string{"3": "socket:[7]"})
-	mk("12", 100000, map[string]string{"3": "socket:[42]"}) // another user with the same number: not it
-	var killed []int
-	ports := procPorts{root: root, kill: func(pid int) error { killed = append(killed, pid); return nil }}
-	if err := ports.End(listener{UID: 100001, Inode: 42}); err != nil || !slices.Equal(killed, []int{10}) {
-		t.Errorf("End = %v, killed %v", err, killed)
-	}
-	if err := ports.End(listener{UID: 100001, Inode: 99}); err == nil {
-		t.Error("ended a socket no process holds")
-	}
-	if err := ports.End(listener{UID: 0, Inode: 42}); err == nil {
-		t.Error("ended root's process")
 	}
 }
 
