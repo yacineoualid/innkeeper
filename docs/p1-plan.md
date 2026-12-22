@@ -101,9 +101,9 @@ Sizes are rough: **S** is about one pull request, **M** two or three, **L** four
 - Containers only through Innkeeper (ADR-0005, decision 1): the agent writes the container units, which always give containers Innkeeper's seccomp profile. Accounts get no podman socket.
 - Subordinate ID ranges given out by Innkeeper, from far above the account range, only to accounts that use containers.
 - Import a `compose.yaml`, expose its services on domains through the edge, see their logs.
-- Project quotas on the homes' file system, so container storage counts (the spike showed it does).
+- Container storage on the homes' file system, laid out so that the quotas of slice 12 count it (the spike showed they can). The quotas themselves were part of this slice until 2026-12-22.
 - Server checks: a Compose app with two services.
-- Design: [ADR-0026](adr/0026-compose-apps.md), proposed, with six questions for the owner: what of a Compose file runs, `build:`, where Podman comes from, which images may run, how they are updated, and whether the quotas move to a slice of their own.
+- Design: [ADR-0026](adr/0026-compose-apps.md), its six questions decided by the owner on 2026-12-22 as recommended: the part of a Compose file that Innkeeper understands runs, and the rest is refused or marked as without effect; ready-made images only, as building comes with deploys from Git; Podman from the distributions; any image, with a project's own registry logins; images updated by hand; and the disk quotas in a slice of their own (slice 12). Its pull requests: container apps, the Compose reader, variables and registry logins in the contract, the store and the panel; the agent's Podman, ID ranges, units, networks, folders, health and logs; the edge's sites and routes to services, and image updates; the threat note and the attacks in the server checks.
 
 ### 8. App Catalog and WordPress (M)
 
@@ -130,6 +130,15 @@ Sizes are rough: **S** is about one pull request, **M** two or three, **L** four
 
 - The server checks' browser test grows into the exit check, timed from install. On a fresh server it installs WordPress, a Laravel app, a Node.js app and a Compose app, each with HTTPS and a nightly backup policy, and the whole run must take under 15 minutes.
 - User docs for the personal server, release notes, `v0.1.0`.
+
+### 12. Disk quotas (S)
+
+Moved out of slice 7 by the owner on 2026-12-22 (ADR-0026, Q6). The exit check does not need it; it must be there before P2 brings customers.
+
+- Project quotas on the homes' file system, ext4 or XFS, with a disk limit for each project that counts its container storage too (ADR-0005).
+- Turning them on needs the file system offline, which is a restart on most servers: the console says whether a server has them, and guides through it.
+- Usage in the panel, and what a project sees when it is full.
+- Server checks: a project stopped at its limit on both systems, containers included. It waits for the checks to run again, as Claude's container has no quotas.
 
 ## How the work runs
 

@@ -79,7 +79,9 @@ Ubuntu 24.04 has Podman 4.9 (in *universe*) with crun 1.14 and slirp4netns; Alma
 
 ## Questions for the owner
 
-| | Question | Recommended |
+The owner took all six recommendations on 2026-12-22.
+
+| | Question | Recommended and decided |
 |---|---|---|
 | Q1 | **What of a Compose file runs.** (a) What Innkeeper understands, with everything else refused or marked as without effect, before the app is saved (decision 2). (b) The whole file, through Docker Compose and a Podman socket per project. (c) No Compose file: services filled in a form. | **(a)**. Most published files use little of the format. (b) hands the file `privileged`, host folders and the seccomp profile, which ADR-0005 keeps from accounts. (c) would make people rewrite what every project publishes. |
 | Q2 | **`build:` in a file.** (a) Images only for now. (b) The server builds them, from the app's folder. | **(a)**. Your own code can run as a web app with a build command (slice 6), or as an image built elsewhere. Building belongs with deploys from Git, which the plan has in P6. (b) adds about one pull request, and builds can take a small server's memory. |
