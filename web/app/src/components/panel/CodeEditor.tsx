@@ -4,6 +4,7 @@ import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { Compartment, EditorState, type Extension, Prec } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import type { Role } from "@innkeeper/tokens";
+import { cx } from "@innkeeper/ui";
 import { tags as t } from "@lezer/highlight";
 import { basicSetup } from "codemirror";
 import { type RefObject, useEffect, useRef } from "react";
@@ -139,6 +140,7 @@ export function CodeEditor({
   onChange,
   onSave,
   handle,
+  className = "h-[60vh] min-h-64",
 }: {
   initial: string;
   lineSeparator: "\n" | "\r\n";
@@ -150,6 +152,8 @@ export function CodeEditor({
   /** Called on Ctrl-S or Cmd-S. */
   onSave: () => void;
   handle: RefObject<CodeEditorHandle | null>;
+  /** Its height. */
+  className?: string;
 }) {
   const parent = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView>(null);
@@ -226,7 +230,7 @@ export function CodeEditor({
   return (
     <div
       ref={parent}
-      className="h-[60vh] min-h-64 overflow-hidden rounded-md border border-line-strong"
+      className={cx("overflow-hidden rounded-md border border-line-strong", className)}
     />
   );
 }
