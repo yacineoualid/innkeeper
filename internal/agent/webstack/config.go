@@ -257,9 +257,29 @@ func vhostConf(st Site, logDir string) string {
     RewriteCond "` + ClosedFile(st.Account, st.Name) + `" -f
     RewriteRule "^" "-" [R=503,L]
     ErrorDocument 503 "` + closedPage + `"
+    # What Laravel publishes (decision 9). It serves these files through a link
+    # in public, which Apache does not follow (ADR-0017). As with the link,
+    # only files that are there: the app answers for the rest.
+    RewriteCond "` + st.Root + `/storage/$1" !-f
+    RewriteCond "` + publishedStorage(st) + `/$1" -f
+    RewriteRule "^/storage/(.+)$" "` + publishedStorage(st) + `/$1" [L]
+    <Directory "` + publishedStorage(st) + `">
+        Options None
+        AllowOverride None
+        Require all granted
+        Header set X-Content-Type-Options "nosniff"
+        # People upload these files: none of them is a program, or a setting.
+        <FilesMatch "(?i)^\.|\.(php[0-9]*|phtml|pht|phar|phps)(\.|$)">
+            Require all denied
+        </FilesMatch>
+    </Directory>
 </VirtualHost>
 `
 }
+
+// publishedStorage is where a Laravel app beside a site's document root keeps
+// the files that it publishes at /storage.
+func publishedStorage(st Site) string { return path.Dir(st.Root) + "/storage/app/public" }
 
 // LoginPage signs people in to their site's WordPress from the panel.
 const LoginPage = "/usr/share/innkeeper/wordpress/login.php"

@@ -117,7 +117,7 @@ func newWordPress(procs *processes) *wordPress {
 		wpCLI: func(context.Context) error { return errors.New("no WP-CLI") },
 	}
 	if m, ok := procs.runtimes.(*runtimes.Manager); ok {
-		w.wpCLI = m.EnsureWPCLI
+		w.wpCLI = func(ctx context.Context) error { return m.EnsureTool(ctx, runtimes.WPCLI) }
 	}
 	w.run = w.runInCage
 	return w

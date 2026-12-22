@@ -84,6 +84,8 @@ func TestSyncUbuntu(t *testing.T) {
 		`AliasMatch "^/\.innkeeper/login$" "/usr/share/innkeeper/wordpress/login.php"`,
 		`ProxyFCGISetEnvIf "true" SCRIPT_FILENAME "/usr/share/innkeeper/wordpress/login.php"`,
 		`RewriteCond "/etc/innkeeper/closed-sites/alice-blog" -f` + "\n" + `    RewriteRule "^" "-" [R=503,L]` + "\n",
+		`RewriteCond "/home/alice/sites/blog/public/storage/$1" !-f` + "\n" + `    RewriteCond "/home/alice/sites/blog/storage/app/public/$1" -f` + "\n" +
+			`    RewriteRule "^/storage/(.+)$" "/home/alice/sites/blog/storage/app/public/$1" [L]` + "\n",
 	} {
 		if !strings.Contains(vhost, want) {
 			t.Errorf("the virtual host lacks %q", want)
@@ -193,11 +195,27 @@ func TestSyncRHELSELinux(t *testing.T) {
 		"setsebool -P httpd_enable_homedirs on",
 		"semanage fcontext -a -t httpd_user_content_t /home/alice/sites/blog/public(/.*)?",
 		"restorecon -R /home/alice/sites/blog/public",
+		"semanage fcontext -a -t httpd_user_content_t /home/alice/sites/blog/storage/app/public(/.*)?",
 		"apachectl -t", "systemctl reload httpd.service",
 	} {
 		if run.index(want) < 0 {
 			t.Errorf("no %q in %q", want, run.cmds)
 		}
+	}
+	// A Laravel app may come later: what it publishes gets its label then,
+	// once.
+	const storage = "restorecon -R /home/alice/sites/blog/storage/app/public"
+	if run.index(storage) >= 0 {
+		t.Error("a folder that is not there got a label")
+	}
+	touch(t, root, "home/alice/sites/blog/storage/app/public/x.txt")
+	for range 2 {
+		if err := s.Sync(context.Background(), []Site{phpSite("alice", 100000, "blog", "8.4", "example.com")}, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := strings.Count(strings.Join(run.cmds, "\n")+"\n", storage+"\n"); n != 1 {
+		t.Errorf("Laravel's published files were labelled %d times", n)
 	}
 	if !strings.Contains(read(t, root, "etc/innkeeper/selinux/innkeeper-php.cil"), "(allow unconfined_service_t httpd_exec_t (file (entrypoint)))") {
 		t.Error("the policy module")

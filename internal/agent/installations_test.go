@@ -26,8 +26,9 @@ type installTest struct {
 	root     string
 	units    *fakeUnits
 	runtimes *fakeRuntimes
-	// tool is what downloading WP-CLI answers.
-	tool error
+	// toolErr is what downloading a tool answers, and asked which were.
+	toolErr error
+	asked   []string
 }
 
 func newInstallTest(t *testing.T) *installTest {
@@ -46,7 +47,7 @@ func newInstallTest(t *testing.T) *installTest {
 	}
 	h.installations = &installations{
 		procs: procs, wordpress: newWordPress(procs), sites: &sites{users: users, root: root, fchown: func(int, int, int) error { return nil }},
-		wpCLI: func(context.Context) error { return h.tool },
+		tool: func(_ context.Context, tool string) error { h.asked = append(h.asked, tool); return h.toolErr },
 	}
 	return h
 }
@@ -182,11 +183,11 @@ func TestInstallation(t *testing.T) {
 
 func TestInstallationFails(t *testing.T) {
 	h := newInstallTest(t)
-	h.tool = errors.New("no\nnetwork")
+	h.toolErr = errors.New("no\nnetwork")
 	if r := h.Apply(bg, installObject(1)); r.Reason != "ToolNotInstalled" || !strings.Contains(r.Message, "no network") {
 		t.Errorf("%+v", r)
 	}
-	h.tool = nil
+	h.toolErr = nil
 	if r := h.Apply(bg, installObject(1)); r.State != agentv1.ObjectState_OBJECT_STATE_PROGRESSING {
 		t.Errorf("%+v", r)
 	}
@@ -204,7 +205,7 @@ func TestInstallationFails(t *testing.T) {
 	}
 	// Asked again, while the tool cannot be downloaded: the old failure does
 	// not come back, and it starts once it can.
-	h.tool = errors.New("no network")
+	h.toolErr = errors.New("no network")
 	h.units.fail = nil
 	if r := h.Apply(bg, installObject(2)); r.Reason != "ToolNotInstalled" {
 		t.Errorf("%+v", r)
@@ -213,7 +214,7 @@ func TestInstallationFails(t *testing.T) {
 		t.Errorf("calls %q", calls)
 	}
 	h.units.states[installTestUnit] = unitState{Active: "inactive"} // what reset-failed does
-	h.tool = nil
+	h.toolErr = nil
 	if r := h.Apply(bg, installObject(2)); r.State != agentv1.ObjectState_OBJECT_STATE_PROGRESSING {
 		t.Errorf("%+v", r)
 	}

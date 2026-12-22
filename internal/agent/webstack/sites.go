@@ -349,10 +349,24 @@ func (s *Stack) labelSites(ctx context.Context, sites []Site, tools bool) error 
 		if err := s.fcontext(ctx, "httpd_user_content_t", st.Root+"(/.*)?"); err != nil {
 			return err
 		}
+		if err := s.fcontext(ctx, "httpd_user_content_t", publishedStorage(st)+"(/.*)?"); err != nil {
+			return err
+		}
 		if err := s.Run.Run(ctx, nil, "restorecon", "-R", st.Root); err != nil {
 			return err
 		}
 		s.ready["label "+st.Root] = true
+	}
+	// A Laravel app's folder comes later than its site.
+	for _, st := range sites {
+		dir := publishedStorage(st)
+		if s.ready["label "+dir] || !s.exists(dir) {
+			continue
+		}
+		if err := s.Run.Run(ctx, nil, "restorecon", "-R", dir); err != nil {
+			return err
+		}
+		s.ready["label "+dir] = true
 	}
 	// The database tools' files, which Apache serves the static parts of.
 	if tools && !s.ready["label tools"] {

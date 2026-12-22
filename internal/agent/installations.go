@@ -53,6 +53,7 @@ var wordpressInstaller string
 // document root, as the account in its cage. Once it is whole, the agent
 // swaps the two folders in one step, so that visitors meet either the page
 // of a new site or the app, set up, and never the app's own installer.
+// Laravel has more than a document root: see laravel.go.
 //
 // systemd keeps what an installation reached: one that goes on outlives a
 // restart of the agent, and one that a restart of the server cut short
@@ -62,7 +63,7 @@ type installations struct {
 	// site's folders.
 	procs   *processes
 	sites   *sites
-	wpCLI   func(ctx context.Context) error
+	tool    func(ctx context.Context, tool string) error // runtimes.Manager's EnsureTool
 	objects func(kind string) []*agentv1.DesiredObject
 	requeue func(kind, id string)
 	// wordpress looks after WordPress once it is there, whoever installed it.
@@ -77,7 +78,7 @@ func newInstallations(procs *processes, web *sites) *installations {
 	i := &installations{procs: procs, sites: web, wordpress: newWordPress(procs)}
 	web.removed = i.wordpress.forget
 	if m, ok := procs.runtimes.(*runtimes.Manager); ok {
-		i.wpCLI = m.EnsureWPCLI
+		i.tool = m.EnsureTool
 	}
 	return i
 }
@@ -122,6 +123,9 @@ func installationOf(obj *agentv1.DesiredObject) (*agentv1.AppInstallationSpec, *
 		return bad(fmt.Sprintf("the address %q is not one of a site", spec.GetUrl()))
 	} else if h, err := site.CleanHost(u.Host); err != nil || h != u.Host {
 		return bad(fmt.Sprintf("the address %q is not one of a site", spec.GetUrl()))
+	}
+	if spec.GetLaravel() != nil {
+		return spec, nil
 	}
 	w := spec.GetWordpress()
 	if w == nil {
@@ -178,7 +182,7 @@ func (i *installations) Apply(ctx context.Context, obj *agentv1.DesiredObject) R
 		return failed("SystemError", err.Error())
 	}
 	if state == stateMoving || st.Active == "active" {
-		return i.finish(ctx, id, spec)
+		return i.finish(ctx, id, spec, state == stateMoving)
 	}
 	if goesOn(st) {
 		return i.progress(ctx, unit, st)
@@ -227,15 +231,19 @@ func (i *installations) start(ctx context.Context, spec *agentv1.AppInstallation
 		return failed("RuntimeNotInstalled", fmt.Sprintf("PHP %s could not be installed: %s; the agent tries again in a few minutes",
 			spec.GetPhpVersion(), oneLine(err)))
 	}
-	if err := i.wpCLI(ctx); err != nil {
-		return failed("ToolNotInstalled", "WP-CLI could not be downloaded: "+oneLine(err)+"; the agent tries again in a minute")
+	name, tool := "WP-CLI", runtimes.WPCLI
+	if spec.GetLaravel() != nil {
+		name, tool = "Composer", runtimes.Composer
+	}
+	if err := i.tool(ctx, tool); err != nil {
+		return failed("ToolNotInstalled", name+" could not be downloaded: "+oneLine(err)+"; the agent tries again in a minute")
 	}
 	dir, err := i.openSite(spec)
 	if err != nil {
 		return failed("DocumentRoot", err.Error())
 	}
 	defer func() { _ = unix.Close(dir) }()
-	if ok, err := untouched(dir, spec); err != nil {
+	if ok, err := free(dir, spec); err != nil {
 		return failed("DocumentRoot", err.Error())
 	} else if !ok {
 		return failed("SiteNotEmpty", siteNotEmpty)
@@ -270,6 +278,9 @@ func installRuntime(spec *agentv1.AppInstallationSpec) string { return "php-" + 
 // installService is what an installation runs. Its generation is in it, so
 // that a new one runs it again.
 func installService(generation int64, spec *agentv1.AppInstallationSpec) cage.Service {
+	if spec.GetLaravel() != nil {
+		return laravelService(generation, spec)
+	}
 	w, folder := spec.GetWordpress(), path.Join(siteFolder(spec), installFolder)
 	return cage.Service{
 		Command: wordpressInstaller,
@@ -329,8 +340,8 @@ func (i *installations) writeState(id, state string) error {
 }
 
 // finish puts a prepared app in the place of the site's document root. It
-// can be cut short anywhere: the next try goes on from there.
-func (i *installations) finish(ctx context.Context, id string, spec *agentv1.AppInstallationSpec) Result {
+// can be cut short anywhere: the next try, with again set, goes on from there.
+func (i *installations) finish(ctx context.Context, id string, spec *agentv1.AppInstallationSpec, again bool) Result {
 	if err := i.writeState(id, stateMoving); err != nil {
 		return failed("SystemError", err.Error())
 	}
@@ -339,22 +350,16 @@ func (i *installations) finish(ctx context.Context, id string, spec *agentv1.App
 		return failed("DocumentRoot", err.Error())
 	}
 	defer func() { _ = unix.Close(dir) }()
-	// Swapped already, the folder has the new site's page and no app.
-	prepared, err := hasFile(dir, installFolder, "wp-config.php")
-	if err != nil {
-		return failed("DocumentRoot", err.Error())
+	place := i.placeWordPress
+	if spec.GetLaravel() != nil {
+		place = i.placeLaravel
 	}
-	if prepared {
-		if ok, err := untouched(dir, spec); err != nil {
-			return failed("DocumentRoot", err.Error())
-		} else if !ok {
-			return failed("SiteNotEmpty", siteNotEmpty)
-		}
-		if err := unix.Renameat2(dir, installFolder, dir, "public", unix.RENAME_EXCHANGE); err != nil {
-			return failed("DocumentRoot", "put the app in place: "+err.Error())
-		}
+	switch err := place(dir, spec, again); {
+	case errors.Is(err, errSiteNotEmpty):
+		return failed("SiteNotEmpty", siteNotEmpty)
+	case err != nil:
+		return failed("DocumentRoot", "put the app in place: "+err.Error())
 	}
-	removeOldPage(dir)
 	if err := i.forgetService(ctx, id, spec); err != nil {
 		return failed("SystemError", err.Error())
 	}
@@ -362,6 +367,29 @@ func (i *installations) finish(ctx context.Context, id string, spec *agentv1.App
 		return failed("SystemError", err.Error())
 	}
 	return ready()
+}
+
+var errSiteNotEmpty = errors.New(siteNotEmpty)
+
+// placeWordPress swaps the prepared WordPress and the site's document root.
+func (i *installations) placeWordPress(dir int, spec *agentv1.AppInstallationSpec, _ bool) error {
+	// Swapped already, the folder has the new site's page and no app.
+	prepared, err := hasFile(dir, installFolder, "wp-config.php")
+	if err != nil {
+		return err
+	}
+	if prepared {
+		if ok, err := untouched(dir, spec); err != nil {
+			return err
+		} else if !ok {
+			return errSiteNotEmpty
+		}
+		if err := unix.Renameat2(dir, installFolder, dir, "public", unix.RENAME_EXCHANGE); err != nil {
+			return err
+		}
+	}
+	removeOldPage(dir, installFolder)
+	return nil
 }
 
 // forgetService stops an installation's service and removes its files, with
@@ -453,22 +481,30 @@ func (i *installations) openSite(spec *agentv1.AppInstallationSpec) (int, error)
 // ensureFolder makes the folder where the app is prepared, as a document
 // root is: what is made in it gets the web servers' group.
 func (i *installations) ensureFolder(dir int, spec *agentv1.AppInstallationSpec) error {
-	web, err := i.sites.users.GroupByName(account.WebGroup)
-	if err != nil || web == nil {
-		return fmt.Errorf("look up the %s group: %w", account.WebGroup, cmpErr(err))
+	web, err := i.webGroup()
+	if err != nil {
+		return err
 	}
-	fd, err := i.sites.ensureDir(dir, installFolder, publicMode, int(spec.GetUid()), int(web.GID))
+	if spec.GetLaravel() != nil {
+		return i.ensureLaravelFolder(dir, int(spec.GetUid()), web)
+	}
+	fd, err := i.sites.ensureDir(dir, installFolder, publicMode, int(spec.GetUid()), web)
 	if err != nil {
 		return err
 	}
 	return unix.Close(fd)
 }
 
-func cmpErr(err error) error {
-	if err == nil {
-		return errors.New("it does not exist")
+// webGroup is the ID of the web servers' group.
+func (i *installations) webGroup() (int, error) {
+	g, err := i.sites.users.GroupByName(account.WebGroup)
+	if err == nil && g == nil {
+		err = errors.New("it does not exist")
 	}
-	return err
+	if err != nil {
+		return 0, fmt.Errorf("look up the %s group: %w", account.WebGroup, err)
+	}
+	return int(g.GID), nil
 }
 
 // hasFile reports whether a folder in dir has a file.
@@ -487,6 +523,17 @@ func hasFile(dir int, folder, name string) (bool, error) {
 		return false, nil
 	}
 	return err == nil, err
+}
+
+// free reports whether an app would take the place of nothing: neither of
+// the page of a new site, nor, for Laravel, of what is beside it.
+func free(dir int, spec *agentv1.AppInstallationSpec) (bool, error) {
+	if spec.GetLaravel() != nil {
+		if ok, err := alone(dir); err != nil || !ok {
+			return ok, err
+		}
+	}
+	return untouched(dir, spec)
 }
 
 // untouched reports whether the site's document root, in dir, has nothing but
@@ -523,16 +570,17 @@ func untouched(dir int, spec *agentv1.AppInstallationSpec) (bool, error) {
 	return err == nil && string(got) == want, nil
 }
 
-// removeOldPage removes the document root that an app took the place of. If
-// the account put something into it at the last moment, it stays.
-func removeOldPage(dir int) {
-	fd, err := unix.Openat(dir, installFolder, unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC|unix.O_RDONLY, 0)
+// removeOldPage removes the document root that an app took the place of, now
+// folder in dir. If the account put something into it at the last moment, it
+// stays.
+func removeOldPage(dir int, folder string) {
+	fd, err := unix.Openat(dir, folder, unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC|unix.O_RDONLY, 0)
 	if err != nil {
 		return
 	}
 	_ = unix.Unlinkat(fd, "index.html", 0)
 	_ = unix.Close(fd)
-	_ = unix.Unlinkat(dir, installFolder, unix.AT_REMOVEDIR)
+	_ = unix.Unlinkat(dir, folder, unix.AT_REMOVEDIR)
 }
 
 // background has each installation applied again when it says something new

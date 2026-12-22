@@ -1084,6 +1084,7 @@ message AppInstallationSpec {
   string url = 8;
   oneof app {
     WordPressInstallation wordpress = 10;
+    LaravelInstallation laravel = 11;
   }
 }
 
@@ -1096,6 +1097,11 @@ message WordPressInstallation {
   string admin_user = 3;
   string admin_email = 4;
 }
+
+// LaravelInstallation is what Laravel is set up with. Its folder public is
+// the site's document root, and the rest of it is beside that, in the site's
+// folder.
+message LaravelInstallation {}
 
 // ContainerAppSpec is a container app of a project: the services of a
 // Compose file, which the control plane read, run with rootless Podman as the
