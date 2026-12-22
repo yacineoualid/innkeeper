@@ -228,7 +228,7 @@ func TestProcessesApply(t *testing.T) {
 			t.Errorf("the unit has no %q:\n%s", want, u)
 		}
 	}
-	for _, never := range []string{"node", "s3cret", "apps/api", "ProtectKernelTunables", "ProtectKernelLogs", "SELinuxContext", "MemoryMax"} {
+	for _, never := range []string{"node", "s3cret", "apps/api", "ProtectKernelTunables", "ProtectKernelLogs", "ProtectHostname", "SELinuxContext", "MemoryMax"} {
 		if strings.Contains(u, never) {
 			t.Errorf("the unit has %q:\n%s", never, u)
 		}
@@ -275,9 +275,10 @@ func TestProcessesApply(t *testing.T) {
 	}
 	// systemd stopped trying: Failed, and the agent starts it again only
 	// after failedRetry.
-	pt.units.states[unit] = unitState{Active: "failed", Sub: "failed", Result: "start-limit-hit"}
+	pt.units.states[unit] = unitState{Active: "failed", Sub: "failed", Result: "exit-code", Restarts: startBurst}
 	pt.units.take()
-	if r := pt.p.Apply(bg, api); r.State != agentv1.ObjectState_OBJECT_STATE_FAILED || r.Reason != "Stopped" || !strings.Contains(r.Message, "Cannot find module") {
+	if r := pt.p.Apply(bg, api); r.State != agentv1.ObjectState_OBJECT_STATE_FAILED || r.Reason != "Stopped" || !strings.Contains(r.Message, "Cannot find module") ||
+		!strings.Contains(r.Message, "it stopped 5 times within 5 minutes") {
 		t.Errorf("failed: %+v", r)
 	}
 	if calls := pt.units.take(); len(calls) != 0 {
