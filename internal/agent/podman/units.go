@@ -164,19 +164,23 @@ func (s Service) UnitFile() string {
 	for i := range s.Secrets {
 		// Podman 4.9's --replace fails when there is none.
 		name := secretName(s.App, spec.GetName(), i)
-		fmt.Fprintf(&b, "ExecStartPre=-%s secret rm %s\n", Program, name)
+		fmt.Fprintf(&b, "ExecStartPre=-%s secret rm --ignore %s\n", Program, name)
 		fmt.Fprintf(&b, "ExecStartPre=%s secret create %s %s/env%d\n", Program, name, mountsOf(s.Account.Name, s.App, spec.GetName()), i)
 	}
 	fmt.Fprintf(&b, "ExecStart=%s\nExecStartPost=%s\n", command(s.arguments()), step("started"))
 	fmt.Fprintf(&b, "ExecStop=%s stop --ignore --time %d %s\n", Program, grace, name)
 	fmt.Fprintf(&b, "ExecStopPost=-%s rm --force --ignore %s\n", Program, name)
 	for i := range s.Secrets {
-		fmt.Fprintf(&b, "ExecStopPost=-%s secret rm %s\n", Program, secretName(s.App, spec.GetName(), i))
+		fmt.Fprintf(&b, "ExecStopPost=-%s secret rm --ignore %s\n", Program, secretName(s.App, spec.GetName(), i))
 	}
 	fmt.Fprintf(&b, "ExecStopPost=%s\n", step("clean"))
 	fmt.Fprintf(&b, "Restart=%s\nRestartSec=%d\n", spec.GetRestart(), int(restartDelay.Seconds()))
 	// 143 is a container ended by systemd's stop. Waiting for another
 	// service has no end of its own.
+	// Podman prints IDs, which are no part of the service's log. What goes
+	// wrong is on the standard error, and the container's own lines go to the
+	// journal by themselves.
+	b.WriteString("StandardOutput=null\nStandardError=journal\n")
 	fmt.Fprintf(&b, "SuccessExitStatus=143\nTimeoutStartSec=infinity\nTimeoutStopSec=%d\nKillMode=mixed\n", grace+20)
 	b.WriteString(strings.Join(view(s.Account), "\n"))
 	b.WriteString("\n\n[Install]\nWantedBy=multi-user.target\n")

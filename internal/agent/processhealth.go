@@ -128,15 +128,16 @@ func (p *processes) checkAll(ctx context.Context) {
 		changed := p.see(id, state)
 		if spec.GetKind() == process.KindWeb {
 			web = true
-			own, others, told := p.checkPort(id, spec)
+			own, others, problem := p.ports.look(webPort(spec))
 			if !own || others {
 				noPort[id] = spec
 			}
-			// Another's process would answer for the app.
-			if !told && st.Active == "active" && (own || !others) {
-				told = p.checkWeb(ctx, id, spec)
+			switch {
+			case problem != "":
+				changed = p.setHealth(id, health{reason: "PortTaken", message: problem}) || changed
+			case st.Active == "active" && (own || !others): // another's process would answer for the app
+				changed = p.checkWeb(ctx, id, spec) || changed
 			}
-			changed = changed || told
 		}
 		if changed && p.requeue != nil {
 			p.requeue(process.Kind, id)

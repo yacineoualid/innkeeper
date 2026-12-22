@@ -366,6 +366,10 @@ func (h *Host) enable(unit string) (bool, error) {
 	return true, os.Symlink(target, link)
 }
 
+// Disable has a unit no longer start with the server, and reports whether it
+// did.
+func (h *Host) Disable(unit string) (bool, error) { return h.remove(wantsDir + "/" + unit) }
+
 // remove removes a file and reports whether it was there.
 func (h *Host) remove(name string) (bool, error) {
 	err := os.Remove(h.path(name))

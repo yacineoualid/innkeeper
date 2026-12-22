@@ -96,6 +96,8 @@ type containerHarness struct {
 	guards  int
 	again   chan string
 	healthy error
+	table   *fakePorts
+	listens map[uint32][]uint32
 }
 
 // alphaUser has the account that the tests' apps belong to.
@@ -133,6 +135,9 @@ func newContainerHarness(t *testing.T) *containerHarness {
 		now:   func() time.Time { return h.clock },
 		log:   slog.New(slog.DiscardHandler),
 	}
+	h.listens = map[uint32][]uint32{}
+	h.table = &fakePorts{listeners: h.listens}
+	h.ports = &portKeeper{table: h.table, units: h.units, log: h.log}
 	h.useDesired(func(string) []*agentv1.DesiredObject {
 		var out []*agentv1.DesiredObject
 		for _, o := range h.apps {
@@ -307,6 +312,11 @@ func TestContainerAppStates(t *testing.T) {
 			unitState{Active: "activating", Sub: "auto-restart", Result: "exit-code", Restarts: 2, Run: "last"},
 			degraded, "Restarting",
 			"the service web stopped (exit-code) and starts again in 5 seconds; systemd has started it again 2 times\ncannot open x",
+		},
+		"being restarted": {
+			unitState{Active: "failed", Result: "exit-code", Run: "last", Queued: true},
+			unitState{Active: "inactive", Ended: true, Result: "success", Queued: true},
+			degraded, "Waiting", "the service web waits for db to be healthy; the service db is starting",
 		},
 		"stopped": {
 			unitState{Active: "failed", Result: "exit-code", Restarts: 5, Run: "last"},
@@ -574,9 +584,12 @@ func TestContainerAppRefusals(t *testing.T) {
 }
 
 func TestParseUnitStates(t *testing.T) {
-	st := parseUnitState("Id=x.service\nActiveState=inactive\nSubState=dead\nResult=success\nNRestarts=3\nInvocationID=ab\nExecMainExitTimestampMonotonic=5\nControlGroup=/a/b\n")
+	st := parseUnitState("Id=x.service\nActiveState=inactive\nSubState=dead\nResult=success\nNRestarts=3\nInvocationID=ab\nExecMainExitTimestampMonotonic=5\nControlGroup=/a/b\nJob=\n")
 	if st != (unitState{Active: "inactive", Sub: "dead", Result: "success", Restarts: 3, Run: "ab", Ended: true, Cgroup: "/a/b"}) {
 		t.Errorf("%+v", st)
+	}
+	if st := parseUnitState("ActiveState=failed\nJob=3361\n"); !st.Queued {
+		t.Errorf("being restarted: %+v", st)
 	}
 }
 

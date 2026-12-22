@@ -60,6 +60,8 @@ type Result struct {
 	Message string
 	// Edge is what the edge has, for an edge object; nil otherwise.
 	Edge *agentv1.EdgeReport
+	// Containers is how the services do, for a container app; nil otherwise.
+	Containers *agentv1.ContainerAppReport
 }
 
 func ready() Result { return Result{State: agentv1.ObjectState_OBJECT_STATE_READY} }
@@ -215,8 +217,11 @@ func (w *worker) reconcile(ctx context.Context, k key) {
 		Reason:     res.Reason,
 		Message:    res.Message,
 	}
-	if res.Edge != nil {
+	switch {
+	case res.Edge != nil:
 		st.Report = &agentv1.ObjectStatus_Edge{Edge: res.Edge}
+	case res.Containers != nil:
+		st.Report = &agentv1.ObjectStatus_ContainerApp{ContainerApp: res.Containers}
 	}
 	w.setStatus(st, log)
 }

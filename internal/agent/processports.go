@@ -7,12 +7,14 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"maps"
 	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -23,7 +25,8 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/hosting/process"
 )
 
-// Who holds the web apps' ports (ADR-0025, decision 3). Any user may bind a
+// Who holds the apps' ports (ADR-0025, decision 3): web apps', and those of
+// container apps (ADR-0026, decision 6). Any user may bind a
 // port that is free, such as an app's while it restarts, and the app then
 // ends as its port is in use. The edge forwards nothing to another account's
 // process, so what is left to do is to give the app its port back.
@@ -33,7 +36,7 @@ import (
 // built with.
 
 const (
-	// portRounds is how often takePorts looks for who holds the ports: once
+	// portRounds is how often take looks for who holds the ports: once
 	// to know whom to pause, once to end what they hold, and more where
 	// others come meanwhile.
 	portRounds = 8
@@ -42,7 +45,7 @@ const (
 	portWait = 30 * time.Second
 	portLook = 200 * time.Millisecond
 	// thawAfter is when systemd lets a paused account go on should the agent
-	// not: longer than takePorts takes.
+	// not: longer than take takes.
 	thawAfter = 2 * time.Minute
 	// holderScan is how long looking through the accounts' processes may
 	// take.
@@ -70,37 +73,64 @@ type holder struct {
 	PID       int
 }
 
-// checkPort looks at who listens on a web app's port: the app itself, and
-// others. A user of the server's own that does is reported, and left.
-func (p *processes) checkPort(id string, spec *agentv1.ProcessSpec) (own, others, changed bool) {
-	port := spec.GetPort()
-	uids, err := p.ports.Listeners(port)
+// portApp is an app with a port of its own on the server: a web app, or one
+// port of a container app's service.
+type portApp struct {
+	port, uid uint32
+	unit      string
+	// noBlock starts it without waiting: a service may first wait for
+	// others.
+	noBlock bool
+}
+
+// portKeeper gives apps their ports back from other accounts' processes. Web
+// apps and container apps share it.
+type portKeeper struct {
+	table portTable
+	units unitManager
+	log   *slog.Logger
+	// mu lets only one take run at a time: it lets the accounts that it
+	// paused go on, which another one may still need paused.
+	mu sync.Mutex
+}
+
+func newPortKeeper() *portKeeper {
+	return &portKeeper{table: procPorts{root: "/"}, units: systemctlUnits{root: "/"}, log: slog.Default()}
+}
+
+// look says who listens on an app's port: the app itself, and others. A
+// user of the server's own that does is a problem to report, and is left.
+func (k *portKeeper) look(app portApp) (own, others bool, problem string) {
+	uids, err := k.table.Listeners(app.port)
 	if err != nil {
-		p.log.Warn("cannot read who listens on a port", "port", port, "error", err)
-		return true, false, false
+		k.log.Warn("cannot read who listens on a port", "port", app.port, "error", err)
+		return true, false, ""
 	}
 	for _, uid := range uids {
 		switch {
-		case uid == spec.GetUid():
+		case uid == app.uid:
 			own = true
 		case account.CheckUID(uid) != nil:
-			msg := fmt.Sprintf("the user with UID %d listens on port %d, which is this app's: free the port, or remove the app and add it again for another", uid, port)
-			return true, false, p.setHealth(id, health{reason: "PortTaken", message: msg})
+			return true, false, fmt.Sprintf("the user with UID %d listens on port %d, which is this app's: free the port, or remove the app and add it again for another", uid, app.port)
 		default:
 			others = true
 		}
 	}
-	return own, others, false
+	return own, others, ""
 }
 
-// takePorts gives web apps their ports back from other accounts' processes
-// that hold them. A holder may have others ready to take a port as soon as
-// it is free, so everything its account runs is paused until the app
-// listens. apps are those that do not listen on their port, or share it.
-func (p *processes) takePorts(ctx context.Context, apps map[string]*agentv1.ProcessSpec) {
+// take gives apps their ports back from other accounts' processes that hold
+// them, and says for which apps it did, with what happened. A holder may
+// have others ready to take a port as soon as it is free, so everything its
+// account runs is paused until the app listens. apps, by any key, are those
+// that do not listen on their port, or share it; wanted reports whether one
+// is still to run, and started is told of each that is started again.
+func (k *portKeeper) take(ctx context.Context, apps map[string]portApp, wanted func(key string) bool, started func(key string)) map[string]string {
+	k.mu.Lock()
+	defer k.mu.Unlock()
 	ports, byPort := map[uint32]bool{}, map[uint32]string{}
-	for id, spec := range apps {
-		ports[spec.GetPort()], byPort[spec.GetPort()] = true, id
+	for key, app := range apps {
+		ports[app.port], byPort[app.port] = true, key
 	}
 	paused := map[uint32]bool{}
 	defer func() {
@@ -108,14 +138,14 @@ func (p *processes) takePorts(ctx context.Context, apps map[string]*agentv1.Proc
 		rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 		defer cancel()
 		for uid := range paused {
-			if err := p.ports.Resume(rctx, uid); err != nil {
-				p.log.Error("cannot let an account go on; systemd does soon", "uid", uid, "error", err)
+			if err := k.table.Resume(rctx, uid); err != nil {
+				k.log.Error("cannot let an account go on; systemd does soon", "uid", uid, "error", err)
 			}
 		}
 	}()
 	held := map[string]holder{} // by app
 	for range portRounds {
-		hs := p.portHolders(ctx, apps, ports, byPort)
+		hs := k.holders(ctx, apps, ports, byPort)
 		if len(hs) == 0 {
 			break
 		}
@@ -124,8 +154,8 @@ func (p *processes) takePorts(ctx context.Context, apps map[string]*agentv1.Proc
 			held[byPort[h.Port]] = h
 			if !paused[h.UID] {
 				paused[h.UID], fresh = true, true
-				if err := p.ports.Pause(ctx, h.UID); err != nil {
-					p.log.Warn("cannot pause an account that holds an app's port", "uid", h.UID, "error", err)
+				if err := k.table.Pause(ctx, h.UID); err != nil {
+					k.log.Warn("cannot pause an account that holds an app's port", "uid", h.UID, "error", err)
 				}
 			}
 		}
@@ -133,72 +163,80 @@ func (p *processes) takePorts(ctx context.Context, apps map[string]*agentv1.Proc
 			continue // paused, nobody takes the port any more: look again
 		}
 		for _, h := range hs {
-			if err := p.ports.End(ctx, h); err != nil {
-				p.log.Warn("cannot end a process that holds an app's port", "port", h.Port, "uid", h.UID, "pid", h.PID, "error", err)
+			if err := k.table.End(ctx, h); err != nil {
+				k.log.Warn("cannot end a process that holds an app's port", "port", h.Port, "uid", h.UID, "pid", h.PID, "error", err)
 			}
 		}
 	}
 
-	waiting := map[string]bool{}
-	live := p.live()
-	for id, h := range held {
-		spec := live[id]
-		if spec == nil || spec.GetStopped() {
+	freed, waiting, again := map[string]string{}, map[string]bool{}, map[string]bool{}
+	for _, key := range slices.Sorted(maps.Keys(held)) {
+		app, h := apps[key], held[key]
+		if !wanted(key) {
 			continue // removed or stopped meanwhile
 		}
-		p.log.Warn("ended another account's process that held an app's port", "port", h.Port, "uid", h.UID, "app", processUnit(spec))
-		msg := fmt.Sprintf("the account with UID %d held this app's port %d; the agent ended its process", h.UID, h.Port)
-		if uids, err := p.ports.Listeners(h.Port); err != nil || !slices.Contains(uids, spec.GetUid()) {
-			_ = p.units.Systemctl(ctx, "reset-failed", processUnit(spec)) // it may have ended too often
-			if err := p.units.Systemctl(ctx, "restart", processUnit(spec)); err != nil {
-				p.log.Error("cannot restart a web app", "app", processUnit(spec), "error", err)
-			} else {
-				p.markStarted(id)
-				waiting[id] = true
+		k.log.Warn("ended another account's process that held an app's port", "port", h.Port, "uid", h.UID, "app", app.unit)
+		freed[key] = fmt.Sprintf("the account with UID %d held this app's port %d; the agent ended its process", h.UID, h.Port)
+		if uids, err := k.table.Listeners(h.Port); err == nil && slices.Contains(uids, app.uid) {
+			continue
+		}
+		if !again[app.unit] { // one that has several ports starts once
+			again[app.unit] = true
+			_ = k.units.Systemctl(ctx, "reset-failed", app.unit) // it may have ended too often
+			args := []string{"restart", app.unit}
+			if app.noBlock {
+				args = []string{"restart", "--no-block", app.unit}
 			}
+			if err := k.units.Systemctl(ctx, args...); err != nil {
+				k.log.Error("cannot restart an app", "app", app.unit, "error", err)
+				continue
+			}
+			started(key)
 		}
-		if p.setHealth(id, health{reason: "PortTaken", message: msg}) && p.requeue != nil {
-			defer p.requeue(process.Kind, id)
-		}
+		waiting[key] = true
 	}
-	p.awaitPorts(ctx, apps, waiting)
+	k.await(ctx, apps, waiting)
+	return freed
 }
 
-// portHolders returns the other accounts' processes that hold the apps'
-// ports.
-func (p *processes) portHolders(ctx context.Context, apps map[string]*agentv1.ProcessSpec, ports map[uint32]bool, byPort map[uint32]string) []holder {
-	hs, err := p.ports.Holders(ctx, ports)
+// holders returns the other accounts' processes that hold the apps' ports.
+func (k *portKeeper) holders(ctx context.Context, apps map[string]portApp, ports map[uint32]bool, byPort map[uint32]string) []holder {
+	hs, err := k.table.Holders(ctx, ports)
 	if err != nil {
-		p.log.Warn("cannot look through all of the accounts' processes for the apps' ports", "error", err)
+		k.log.Warn("cannot look through all of the accounts' processes for the apps' ports", "error", err)
 	}
-	hs = slices.DeleteFunc(hs, func(h holder) bool { return apps[byPort[h.Port]].GetUid() == h.UID })
+	hs = slices.DeleteFunc(hs, func(h holder) bool { return apps[byPort[h.Port]].uid == h.UID })
 	// The kernel names the user of a socket that listens, even one that its
 	// processes hide, such as in a message between two of them.
-	for id, spec := range apps {
-		uids, _ := p.ports.Listeners(spec.GetPort()) // checkPort reports errors
+	for key, app := range apps {
+		uids, _ := k.table.Listeners(app.port) // look reports errors
 		for _, uid := range uids {
-			if uid != spec.GetUid() && account.CheckUID(uid) == nil &&
-				!slices.ContainsFunc(hs, func(h holder) bool { return byPort[h.Port] == id && h.UID == uid }) {
-				hs = append(hs, holder{Port: spec.GetPort(), UID: uid})
+			if uid != app.uid && account.CheckUID(uid) == nil &&
+				!slices.ContainsFunc(hs, func(h holder) bool { return byPort[h.Port] == key && h.UID == uid }) {
+				hs = append(hs, holder{Port: app.port, UID: uid})
 			}
 		}
 	}
 	return hs
 }
 
-// awaitPorts waits until the apps listen on their ports, for portWait at
-// most. One that ends instead has a problem of its own.
-func (p *processes) awaitPorts(ctx context.Context, apps map[string]*agentv1.ProcessSpec, waiting map[string]bool) {
+// await waits until the apps listen on their ports, for portWait at most.
+// One that ends instead has a problem of its own.
+func (k *portKeeper) await(ctx context.Context, apps map[string]portApp, waiting map[string]bool) {
 	deadline := time.Now().Add(portWait)
-	for len(waiting) > 0 && time.Now().Before(deadline) {
-		for id := range maps.Clone(waiting) {
-			uids, err := p.ports.Listeners(apps[id].GetPort())
-			if err == nil && slices.Contains(uids, apps[id].GetUid()) {
-				delete(waiting, id)
+	for first := true; len(waiting) > 0 && time.Now().Before(deadline); first = false {
+		for key := range maps.Clone(waiting) {
+			app := apps[key]
+			uids, err := k.table.Listeners(app.port)
+			if err == nil && slices.Contains(uids, app.uid) {
+				delete(waiting, key)
 				continue
 			}
-			if st, err := p.units.State(ctx, processUnit(apps[id])); err != nil || st.Active == "failed" || st.Sub == "auto-restart" {
-				delete(waiting, id)
+			if first && app.noBlock {
+				continue // systemd may not have begun yet
+			}
+			if st, err := k.units.State(ctx, app.unit); err != nil || st.Active == "failed" || st.Sub == "auto-restart" {
+				delete(waiting, key)
 			}
 		}
 		if len(waiting) == 0 {
@@ -208,6 +246,28 @@ func (p *processes) awaitPorts(ctx context.Context, apps map[string]*agentv1.Pro
 		case <-ctx.Done():
 			return
 		case <-time.After(portLook):
+		}
+	}
+}
+
+// webPort is a web app as the portKeeper takes it.
+func webPort(spec *agentv1.ProcessSpec) portApp {
+	return portApp{port: spec.GetPort(), uid: spec.GetUid(), unit: processUnit(spec)}
+}
+
+// takePorts gives web apps their ports back, and has their statuses say so.
+func (p *processes) takePorts(ctx context.Context, apps map[string]*agentv1.ProcessSpec) {
+	byID := map[string]portApp{}
+	for id, spec := range apps {
+		byID[id] = webPort(spec)
+	}
+	freed := p.ports.take(ctx, byID, func(id string) bool {
+		spec := p.live()[id]
+		return spec != nil && !spec.GetStopped()
+	}, p.markStarted)
+	for id, msg := range freed {
+		if p.setHealth(id, health{reason: "PortTaken", message: msg}) && p.requeue != nil {
+			p.requeue(process.Kind, id)
 		}
 	}
 }

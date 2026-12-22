@@ -63,7 +63,7 @@ func run(args []string) int {
 		// The units of container apps' services run this as root (ADR-0026).
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
-		if err := podman.Main(ctx, args[1:], os.Stdout); err != nil {
+		if err := podman.Main(ctx, args[1:], os.Stderr); err != nil {
 			fmt.Fprintln(os.Stderr, "innkeeperd:", err)
 			return 1
 		}

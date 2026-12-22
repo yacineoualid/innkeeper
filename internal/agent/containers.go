@@ -50,6 +50,8 @@ type containerApps struct {
 	// guard makes and loads the rule on the apps' ports, which web apps
 	// share.
 	guard func(ctx context.Context) error
+	// ports gives the services their ports back, as it does web apps.
+	ports *portKeeper
 	// check runs a health check.
 	check func(ctx context.Context, account string, uid uint32, cgroup, name string, h podman.Health) error
 	now   func() time.Time
@@ -73,6 +75,8 @@ type containerApps struct {
 	// trying, and seen the states of each app's units that its status shows.
 	started map[string]time.Time
 	seen    map[string]string
+	// portNotes say what is wrong with the services' ports, by unit.
+	portNotes map[string]string
 }
 
 type applied struct {
@@ -97,7 +101,7 @@ type download struct {
 }
 
 // newContainerApps returns the reconciler for a real server.
-func newContainerApps(guard func(context.Context) error) *containerApps {
+func newContainerApps(guard func(context.Context) error, ports *portKeeper) *containerApps {
 	return &containerApps{
 		root:   "/",
 		host:   newPodmanHost(),
@@ -106,6 +110,7 @@ func newContainerApps(guard func(context.Context) error) *containerApps {
 		users:  shadowUsers{root: "/"},
 		isRoot: func() bool { return os.Geteuid() == 0 },
 		guard:  guard,
+		ports:  ports,
 		check:  podman.Check,
 		now:    time.Now,
 		log:    slog.Default(),
@@ -172,10 +177,16 @@ func (c *containerApps) Apply(ctx context.Context, obj *agentv1.DesiredObject) R
 		return failed("AccountNotReady", "the account's Linux user is not on this server yet")
 	}
 
+	if spec.GetStopped() {
+		return c.stop(ctx, obj.GetId(), spec)
+	}
+
 	var changed []string
 	if c.due(obj) {
 		var bad *Result
 		if changed, bad = c.install(ctx, obj, spec); bad != nil {
+			// What ran before may go on meanwhile.
+			bad.Containers = c.report(ctx, spec)
 			return *bad
 		}
 		c.done(obj)
@@ -284,7 +295,14 @@ func (c *containerApps) install(ctx context.Context, obj *agentv1.DesiredObject,
 		}
 	}
 	if err := c.hold(ctx, a, holderChanged); err != nil {
-		return fail("NetworkFailed", err)
+		c.log.Warn("the network of a project's containers does not start", "account", a.Name, "error", err)
+		r := failed("NetworkFailed", "the network that the project's containers share does not start; the agent tries again in a minute")
+		if st, err := c.units.State(ctx, a.HolderUnit()); err == nil && st.Run != "" {
+			if lines := c.units.Journal(ctx, a.HolderUnit(), st.Run, outputLines); len(lines) > 0 {
+				r.Message += "\n" + strings.Join(lines, "\n")
+			}
+		}
+		return nil, &r
 	}
 	c.removeImages(ctx, a, obj.GetId(), spec, unused)
 	return changed, nil
@@ -334,6 +352,7 @@ func (c *containerApps) start(ctx context.Context, spec *agentv1.ContainerAppSpe
 		switch {
 		case slices.Contains(changed, u):
 			restart = append(restart, u)
+		case st.Queued: // it is on its way
 		case st.Active == "inactive" && !finished(st, policy[u]):
 			start = append(start, u)
 		case st.Active == "failed" && policy[u] != "no" && c.retryDue(u):
@@ -355,7 +374,7 @@ func (c *containerApps) start(ctx context.Context, spec *agentv1.ContainerAppSpe
 
 // finished reports whether a service ended well, and is not to run for ever.
 func finished(st unitState, restart string) bool {
-	return st.Active == "inactive" && st.Ended && st.Result == "success" && restart != "always"
+	return st.Active == "inactive" && !st.Queued && st.Ended && st.Result == "success" && restart != "always"
 }
 
 func (c *containerApps) retryDue(unit string) bool {
@@ -375,91 +394,230 @@ func (c *containerApps) markStarted(units []string) {
 	}
 }
 
-// problem is what is wrong with a service, for the app's status.
+// stop has an app's services stopped until it is started again, also after a
+// restart of the server. It does not wait for them, as one may take its time
+// to stop; the background sees when they have.
+func (c *containerApps) stop(ctx context.Context, id string, spec *agentv1.ContainerAppSpec) Result {
+	c.stopDownload(id)
+	app, err := c.host.LoadApp(spec.GetAccount(), spec.GetName())
+	if err != nil {
+		return failed("SystemError", err.Error())
+	}
+	// Those that a changed file no longer has run until now, too.
+	services := map[string]bool{}
+	for s := range app.Hosts {
+		services[s] = true
+	}
+	var units, busy []string
+	disabled := false
+	for _, s := range slices.Sorted(maps.Keys(services)) {
+		u := serviceUnit(spec, s)
+		gone, err := c.host.Disable(u)
+		if err != nil {
+			return failed("SystemError", err.Error())
+		}
+		units, disabled = append(units, u), disabled || gone
+	}
+	if disabled {
+		if err := c.units.Systemctl(ctx, "daemon-reload"); err != nil {
+			return failed("SystemdReload", err.Error())
+		}
+	}
+	// Starting it again looks at all of it.
+	c.mu.Lock()
+	delete(c.applied, id)
+	c.mu.Unlock()
+	states, err := c.units.States(ctx, units)
+	if err != nil {
+		return failed("SystemError", err.Error())
+	}
+	var stop, failures []string
+	for _, u := range units {
+		c.forget(u)
+		switch states[u].Active {
+		case "inactive":
+		case "failed":
+			failures = append(failures, u)
+		default:
+			busy = append(busy, u)
+			if states[u].Active != "deactivating" {
+				stop = append(stop, u)
+			}
+		}
+	}
+	if len(failures) > 0 {
+		_ = c.units.Systemctl(ctx, append([]string{"reset-failed"}, failures...)...) // stopped as asked now
+	}
+	if len(stop) > 0 {
+		if err := c.units.Systemctl(ctx, append([]string{"stop", "--no-block"}, stop...)...); err != nil {
+			return failed("SystemdStop", strings.ReplaceAll(err.Error(), "\n", " "))
+		}
+	}
+	// As look sees them, which asks for this again once they changed.
+	names := serviceUnits(spec)
+	if states, err = c.units.States(ctx, names); err != nil {
+		return failed("SystemError", err.Error())
+	}
+	c.saw(id, statesOf(names, states))
+	r := ready()
+	if len(busy) > 0 {
+		r = degraded("Stopping", "its services are stopping")
+	}
+	r.Containers = &agentv1.ContainerAppReport{}
+	for i, s := range spec.GetServices() {
+		st := &agentv1.ContainerServiceStatus{Name: s.GetName(), State: agentv1.ContainerServiceStatus_STATE_STOPPED}
+		if slices.Contains(busy, names[i]) {
+			st.State, st.Message = agentv1.ContainerServiceStatus_STATE_RUNNING, "it is stopping"
+		}
+		r.Containers.Services = append(r.Containers.Services, st)
+	}
+	return r
+}
+
+// problem is what is wrong with a service, for the app's status and its own.
 type problem struct {
-	state        agentv1.ObjectState
-	reason, text string
-	service      string // whose output says more
+	reason string
+	state  agentv1.ContainerServiceStatus_State
+	// what the service does, such as "waits for db to start".
+	what string
+	// output is whether what it wrote says more.
+	output bool
+}
+
+// problemRank has the worst first: the panel shows its reason and output.
+var problemRank = []string{"PortTaken", "ServiceStopped", "Restarting", "Unhealthy", "Waiting", "Starting"}
+
+func serviceUnits(spec *agentv1.ContainerAppSpec) []string {
+	units := make([]string, 0, len(spec.GetServices()))
+	for _, s := range spec.GetServices() {
+		units = append(units, serviceUnit(spec, s.GetName()))
+	}
+	return units
 }
 
 // result is what the services' states and health checks say of the app.
 func (c *containerApps) result(ctx context.Context, id string, spec *agentv1.ContainerAppSpec) Result {
-	names := make([]string, 0, len(spec.GetServices()))
-	for _, s := range spec.GetServices() {
-		names = append(names, serviceUnit(spec, s.GetName()))
-	}
-	states, err := c.units.States(ctx, names)
+	units := serviceUnits(spec)
+	states, err := c.units.States(ctx, units)
 	if err != nil {
 		return failed("SystemError", err.Error())
 	}
-	c.saw(id, statesOf(names, states))
-	var problems []problem
+	c.saw(id, statesOf(units, states))
+	report := &agentv1.ContainerAppReport{}
+	type of struct {
+		*problem
+		service string
+	}
+	var problems []of
 	for i, s := range spec.GetServices() {
-		if p := c.problemOf(s, names[i], states[names[i]]); p != nil {
-			problems = append(problems, *p)
+		st, p := c.statusOf(s, units[i], states[units[i]])
+		report.Services = append(report.Services, st)
+		if p != nil {
+			problems = append(problems, of{p, s.GetName()})
 		}
 	}
 	if len(problems) == 0 {
-		return ready()
+		r := ready()
+		r.Containers = report
+		return r
 	}
-	// The worst first: the panel shows its reason and its output.
-	rank := []string{"ServiceStopped", "Restarting", "Unhealthy", "Waiting", "Starting"}
-	slices.SortStableFunc(problems, func(a, b problem) int {
-		return slices.Index(rank, a.reason) - slices.Index(rank, b.reason)
+	slices.SortStableFunc(problems, func(a, b of) int {
+		return slices.Index(problemRank, a.reason) - slices.Index(problemRank, b.reason)
 	})
 	texts := make([]string, len(problems))
 	for i, p := range problems {
-		texts[i] = p.text
+		texts[i] = "the service " + p.service + " " + p.what
 	}
 	worst := problems[0]
-	msg := strings.Join(texts, "; ")
-	if worst.service != "" {
-		msg += c.output(ctx, spec, worst.service)
+	r := degraded(worst.reason, strings.Join(texts, "; "))
+	if worst.state == agentv1.ContainerServiceStatus_STATE_FAILED {
+		r.State = agentv1.ObjectState_OBJECT_STATE_FAILED
 	}
-	return Result{State: worst.state, Reason: worst.reason, Message: msg}
+	if worst.output {
+		r.Message += c.output(ctx, spec, worst.service)
+	}
+	r.Containers = report
+	return r
+}
+
+// report is how the services do while something keeps the app from being
+// put in place as it should be: those that do not run are not on their way.
+// nil if systemd does not say.
+func (c *containerApps) report(ctx context.Context, spec *agentv1.ContainerAppSpec) *agentv1.ContainerAppReport {
+	units := serviceUnits(spec)
+	states, err := c.units.States(ctx, units)
+	if err != nil {
+		return nil
+	}
+	r := &agentv1.ContainerAppReport{}
+	for i, s := range spec.GetServices() {
+		st, _ := c.statusOf(s, units[i], states[units[i]])
+		if states[units[i]].Active == "inactive" && st.State != agentv1.ContainerServiceStatus_STATE_FINISHED {
+			st = &agentv1.ContainerServiceStatus{Name: s.GetName(), State: agentv1.ContainerServiceStatus_STATE_STOPPED}
+		}
+		r.Services = append(r.Services, st)
+	}
+	return r
+}
+
+// statusOf is how a service does, and its problem if it has one.
+func (c *containerApps) statusOf(s *agentv1.ContainerServiceSpec, unit string, st unitState) (*agentv1.ContainerServiceStatus, *problem) {
+	if p := c.problemOf(s, unit, st); p != nil {
+		return &agentv1.ContainerServiceStatus{Name: s.GetName(), State: p.state, Message: "it " + p.what}, p
+	}
+	state := agentv1.ContainerServiceStatus_STATE_RUNNING
+	if st.Active != "active" {
+		state = agentv1.ContainerServiceStatus_STATE_FINISHED
+	}
+	return &agentv1.ContainerServiceStatus{Name: s.GetName(), State: state}, nil
 }
 
 func (c *containerApps) problemOf(s *agentv1.ContainerServiceSpec, unit string, st unitState) *problem {
-	name := s.GetName()
-	service := "the service " + name
-	const (
-		degradedState = agentv1.ObjectState_OBJECT_STATE_DEGRADED
-		failedState   = agentv1.ObjectState_OBJECT_STATE_FAILED
-	)
-	waits := func() *problem {
-		var on []string
-		for _, d := range s.GetDependsOn() {
-			on = append(on, d.GetService()+map[string]string{"healthy": " to be healthy", "completed": " to complete", "started": " to start"}[d.GetCondition()])
-		}
-		if len(on) == 0 {
-			return &problem{degradedState, "Starting", service + " is starting", ""}
-		}
-		return &problem{degradedState, "Waiting", service + " waits for " + strings.Join(on, " and for "), ""}
+	p := c.unitProblem(s, unit, st)
+	c.mu.Lock()
+	note := c.portNotes[unit]
+	c.mu.Unlock()
+	if note == "" {
+		return p
 	}
+	state := agentv1.ContainerServiceStatus_STATE_UNHEALTHY
+	if p != nil {
+		state = p.state
+	}
+	return &problem{reason: "PortTaken", state: state, what: "lost its port: " + note}
+}
+
+func (c *containerApps) unitProblem(s *agentv1.ContainerServiceSpec, unit string, st unitState) *problem {
 	switch {
 	case st.Active == "active":
 		switch passed, why := c.health(unit, st.Run); {
 		case why != "":
-			return &problem{degradedState, "Unhealthy", service + " does not pass its health check: " + why, ""}
+			return &problem{reason: "Unhealthy", state: agentv1.ContainerServiceStatus_STATE_UNHEALTHY, what: "does not pass its health check: " + why}
 		case !passed:
-			return &problem{degradedState, "Starting", service + " is starting: its health check has not passed yet", ""}
+			return &problem{reason: "Starting", state: agentv1.ContainerServiceStatus_STATE_STARTING, what: "is starting: its health check has not passed yet"}
 		}
 		return nil
 	case finished(st, s.GetRestart()):
 		return nil
-	case st.Active == "failed":
-		text := fmt.Sprintf("%s stopped (%s)", service, st.Result)
+	case st.Active == "failed" && !st.Queued: // else it is being restarted
+		what := fmt.Sprintf("stopped (%s)", st.Result)
 		if st.Result == "start-limit-hit" || st.Restarts >= startBurst {
-			text = fmt.Sprintf("%s stopped %d times within %d minutes, so systemd stopped trying; the agent starts it again %d minutes after it last did",
-				service, startBurst, int(startWindow.Minutes()), int(failedRetry.Minutes()))
+			what = fmt.Sprintf("stopped %d times within %d minutes, so systemd stopped trying; the agent starts it again %d minutes after it last did",
+				startBurst, int(startWindow.Minutes()), int(failedRetry.Minutes()))
 		}
-		return &problem{failedState, "ServiceStopped", text, name}
+		return &problem{reason: "ServiceStopped", state: agentv1.ContainerServiceStatus_STATE_FAILED, what: what, output: true}
 	case st.Sub == "auto-restart":
-		return &problem{degradedState, "Restarting", fmt.Sprintf("%s stopped (%s) and starts again in %d seconds; systemd has started it again %d times",
-			service, st.Result, int(restartDelay.Seconds()), st.Restarts), name}
+		return &problem{reason: "Restarting", state: agentv1.ContainerServiceStatus_STATE_RESTARTING, what: fmt.Sprintf(
+			"stopped (%s) and starts again in %d seconds; systemd has started it again %d times", st.Result, int(restartDelay.Seconds()), st.Restarts), output: true}
+	case len(s.GetDependsOn()) == 0:
+		return &problem{reason: "Starting", state: agentv1.ContainerServiceStatus_STATE_STARTING, what: "is starting"}
 	}
 	// Its unit waits in its first step for the services it depends on.
-	return waits()
+	var on []string
+	for _, d := range s.GetDependsOn() {
+		on = append(on, d.GetService()+map[string]string{"healthy": " to be healthy", "completed": " to complete", "started": " to start"}[d.GetCondition()])
+	}
+	return &problem{reason: "Waiting", state: agentv1.ContainerServiceStatus_STATE_WAITING, what: "waits for " + strings.Join(on, " and for ")}
 }
 
 // output is the last lines of a service's last run, as processes.output.

@@ -80,7 +80,7 @@ func TestUnitFile(t *testing.T) {
 		"Requires=innkeeper-ctr-alice.service ports.service",
 		"After=network.target innkeeper-ctr-alice.service ports.service innkeeper-ctr-alice-shop.db.service",
 		"ExecStartPre=+/usr/bin/nsenter --mount=/proc/1/ns/mnt -- /usr/bin/innkeeperd container prepare alice shop web",
-		"ExecStartPre=-/usr/bin/podman secret rm shop.web.env0",
+		"ExecStartPre=-/usr/bin/podman secret rm --ignore shop.web.env0",
 		"ExecStartPre=/usr/bin/podman secret create shop.web.env0 " + mounts + "/env0",
 		"ExecStartPost=+/usr/bin/nsenter --mount=/proc/1/ns/mnt -- /usr/bin/innkeeperd container started alice shop web",
 		"ExecStop=/usr/bin/podman stop --ignore --time 60 shop.web",

@@ -4,6 +4,8 @@ package agent
 
 import (
 	"context"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -61,6 +63,7 @@ func (c *containerApps) forget(unit string) {
 	defer c.mu.Unlock()
 	delete(c.checks, unit)
 	delete(c.started, unit)
+	delete(c.portNotes, unit)
 }
 
 // health says how the checks of a service's present run go: whether one
@@ -86,6 +89,19 @@ func (c *containerApps) background(ctx context.Context) {
 	if !c.isRoot() || !c.units.Running() {
 		return
 	}
+	// Apart, as giving a port back takes a while.
+	go func() {
+		t := time.NewTicker(healthInterval)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				c.checkPorts(ctx)
+			}
+		}
+	}()
 	slots := make(chan struct{}, checksAtOnce)
 	t := time.NewTicker(containerLook)
 	defer t.Stop()
@@ -105,9 +121,7 @@ func (c *containerApps) look(ctx context.Context, slots chan struct{}) {
 	live := liveContainerApps(c.objects)
 	var units []string
 	for _, spec := range live {
-		for _, s := range spec.GetServices() {
-			units = append(units, serviceUnit(spec, s.GetName()))
-		}
+		units = append(units, serviceUnits(spec)...)
 	}
 	if len(units) == 0 {
 		return
@@ -122,7 +136,7 @@ func (c *containerApps) look(ctx context.Context, slots chan struct{}) {
 		for _, s := range spec.GetServices() {
 			unit := serviceUnit(spec, s.GetName())
 			names = append(names, unit)
-			if st := states[unit]; st.Active == "active" {
+			if st := states[unit]; st.Active == "active" && !spec.GetStopped() {
 				c.checkDue(ctx, slots, id, spec, s.GetName(), st)
 			}
 		}
@@ -225,4 +239,69 @@ func (c *containerApps) checked(unit, run string, err error) bool {
 	}
 	k.next = now.Add(interval)
 	return passed != k.passed || why != k.why
+}
+
+// checkPorts looks at who listens on the services' ports. One that does not
+// listen on its own may have lost it to another account's process, and gets
+// it back, as a web app does.
+func (c *containerApps) checkPorts(ctx context.Context) {
+	type owner struct{ id, unit string }
+	live := liveContainerApps(c.objects)
+	owners, all := map[string]owner{}, map[string]portApp{}
+	var units []string
+	for id, spec := range live {
+		if spec.GetStopped() {
+			continue
+		}
+		for _, s := range spec.GetServices() {
+			unit := serviceUnit(spec, s.GetName())
+			for _, p := range s.GetPorts() {
+				key := id + " " + strconv.FormatUint(uint64(p.GetPort()), 10)
+				owners[key] = owner{id, unit}
+				all[key] = portApp{port: p.GetPort(), uid: spec.GetUid(), unit: unit, noBlock: true}
+				units = append(units, unit)
+			}
+		}
+	}
+	states, err := c.units.States(ctx, slices.Compact(slices.Sorted(slices.Values(units))))
+	if err != nil {
+		c.log.Warn("cannot read the states of containers' services", "error", err)
+		return
+	}
+	notes, lost := map[string]string{}, map[string]portApp{}
+	for key, app := range all {
+		own, others, problem := c.ports.look(app)
+		st := states[app.unit]
+		switch {
+		case problem != "":
+			notes[app.unit] = problem
+		// Without it while it runs, or as it cannot start; one that still
+		// waits for another service has not asked for it yet.
+		case others, !own && (st.Active == "active" || st.Active == "failed" || st.Sub == "auto-restart"):
+			lost[key] = app
+		}
+	}
+	if len(lost) > 0 {
+		freed := c.ports.take(ctx, lost, func(key string) bool {
+			spec := liveContainerApps(c.objects)[owners[key].id]
+			return spec != nil && !spec.GetStopped()
+		}, func(key string) { c.markStarted([]string{owners[key].unit}) })
+		for key, msg := range freed {
+			notes[owners[key].unit] = msg
+		}
+	}
+	c.mu.Lock()
+	changed := map[string]bool{}
+	for _, o := range owners {
+		if c.portNotes[o.unit] != notes[o.unit] {
+			changed[o.id] = true
+		}
+	}
+	c.portNotes = notes
+	c.mu.Unlock()
+	for id := range changed {
+		if c.requeue != nil {
+			c.requeue(container.Kind, id)
+		}
+	}
 }

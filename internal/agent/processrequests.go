@@ -162,6 +162,24 @@ func (systemctlUnits) Log(ctx context.Context, unit, run string, n int) ([]logEn
 		// The unit too: a run's ID alone could be another account's.
 		args = append(args, "_SYSTEMD_UNIT="+unit, "_SYSTEMD_INVOCATION_ID="+run, "+", "_PID=1", "UNIT="+unit, "INVOCATION_ID="+run)
 	}
+	return readEntries(ctx, args, n)
+}
+
+// ContainerLog reads the last n lines about a unit that runs a container:
+// the container's own, what the programs that start it say, and systemd's.
+// The container's monitor, conmon, writes warnings that are not for people
+// to the system log, which is left out.
+func (systemctlUnits) ContainerLog(ctx context.Context, unit, name string, n int) ([]logEntry, error) {
+	return readEntries(ctx, []string{
+		"--lines=" + strconv.Itoa(n), "--output=json", "--output-fields=MESSAGE", "--no-pager", "--quiet",
+		// The unit each time: another account's container may have the name.
+		"_SYSTEMD_UNIT=" + unit, "CONTAINER_NAME=" + name, "+",
+		"_SYSTEMD_UNIT=" + unit, "_TRANSPORT=stdout", "+", // the standard error too
+		"_PID=1", "UNIT=" + unit,
+	}, n)
+}
+
+func readEntries(ctx context.Context, args []string, n int) ([]logEntry, error) {
 	var entries []logEntry
 	err := readJournal(ctx, args, func(r io.Reader) error {
 		var err error

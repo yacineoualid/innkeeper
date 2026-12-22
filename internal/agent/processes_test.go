@@ -116,6 +116,10 @@ func (f *fakeUnits) Log(_ context.Context, unit, run string, n int) ([]logEntry,
 	return out, nil
 }
 
+func (f *fakeUnits) ContainerLog(ctx context.Context, unit, _ string, n int) ([]logEntry, error) {
+	return f.Log(ctx, unit, "", n)
+}
+
 func (f *fakeUnits) take() []string {
 	c := f.calls
 	f.calls = nil
@@ -254,7 +258,7 @@ func newProcessTest(t *testing.T) *processTest {
 	pt.users.users["shop"] = User{Name: "shop", UID: 100000}
 	pt.users.users["innkeeper-edge"] = User{Name: "innkeeper-edge", UID: 996}
 	pt.p = &processes{
-		root: root, units: pt.units, users: pt.users, ports: pt.ports, runtimes: pt.runtimes,
+		root: root, units: pt.units, users: pt.users, runtimes: pt.runtimes,
 		isRoot:     func() bool { return true },
 		selinux:    func() bool { return false },
 		probe:      func(_ context.Context, port uint32, _, _ string) error { return pt.probes[port] },
@@ -262,6 +266,7 @@ func newProcessTest(t *testing.T) *processTest {
 		now:        func() time.Time { return pt.now },
 		log:        slog.New(slog.DiscardHandler),
 	}
+	pt.p.ports = &portKeeper{table: pt.ports, units: pt.units, log: pt.p.log}
 	pt.p.useDesired(func(string) []*agentv1.DesiredObject { return pt.objects })
 	pt.p.useRequeue(func(kind, id string) { pt.asked = append(pt.asked, kind+"/"+id) })
 	return pt
