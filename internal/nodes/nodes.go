@@ -73,6 +73,8 @@ type Service struct {
 	// deleted holds what to do when a node confirms it removed an object,
 	// by kind.
 	deleted map[string]DeletedFunc
+	// ready is what to do when a node reports an object ready, by kind.
+	ready map[string]ReadyFunc
 	// onConnect runs when a node's stream opens, before its desired state
 	// is sent.
 	onConnect []ConnectFunc

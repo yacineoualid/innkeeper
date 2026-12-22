@@ -13,6 +13,7 @@ import (
 
 	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1/agentv1connect"
@@ -212,6 +213,28 @@ func TestDesiredState(t *testing.T) {
 	}
 	if o, _ := h.nodeObject(other.id, c); o.State != "" {
 		t.Errorf("another node's object got status %q", o.State)
+	}
+
+	// What waits for an object to be ready runs with the report, and only
+	// for the object as it is asked for now.
+	var readied []uuid.UUID
+	h.svc.OnReady(KindAccount, func(_ context.Context, tx pgx.Tx, q *db.Queries, id uuid.UUID, _ time.Time) error {
+		if tx == nil || q == nil {
+			t.Error("no transaction")
+		}
+		readied = append(readied, id)
+		return nil
+	})
+	conn.status(KindAccount, a, 1, agentv1.ObjectState_OBJECT_STATE_READY, "", "")
+	conn.status(KindAccount, uuid.New(), 1, agentv1.ObjectState_OBJECT_STATE_READY, "", "")
+	conn.status(KindAccount, a, 2, agentv1.ObjectState_OBJECT_STATE_DEGRADED, "", "")
+	conn.status(KindAccount, a, 2, agentv1.ObjectState_OBJECT_STATE_READY, "", "")
+	waitFor(t, "the object to be ready", func() bool {
+		o, _ := h.nodeObject(n.id, a)
+		return o.State == "ready" && o.ObservedGeneration == 2
+	})
+	if !slices.Equal(readied, []uuid.UUID{a}) {
+		t.Errorf("ready %v, want %s once", readied, a)
 	}
 
 	// A tombstone goes out; the node's confirmation clears it.

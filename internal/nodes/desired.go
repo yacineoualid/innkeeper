@@ -10,6 +10,7 @@ import (
 
 	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 
@@ -129,6 +130,20 @@ func (s *Service) OnDeleted(kind string, fn DeletedFunc) {
 		s.deleted = map[string]DeletedFunc{}
 	}
 	s.deleted[kind] = fn
+}
+
+// ReadyFunc runs when a node reports that an object is ready as it is asked
+// for now, in the same transaction that records the report. It may run again
+// for the same object, so it must be idempotent. The node's lock is held.
+type ReadyFunc func(ctx context.Context, tx pgx.Tx, q *db.Queries, id uuid.UUID, now time.Time) error
+
+// OnReady registers what to do when a node reports an object of a kind
+// ready. Call it before the agent listener starts.
+func (s *Service) OnReady(kind string, fn ReadyFunc) {
+	if s.ready == nil {
+		s.ready = map[string]ReadyFunc{}
+	}
+	s.ready[kind] = fn
 }
 
 // ConnectFunc brings objects that derive from a node's settings up to date
@@ -376,6 +391,21 @@ func (y *syncer) status(ctx context.Context, st *agentv1.ObjectStatus) error {
 		NodeID:             y.node,
 		Kind:               kind,
 		ObjectID:           id,
+	}
+	if fn := s.ready[kind]; fn != nil && st.GetState() == agentv1.ObjectState_OBJECT_STATE_READY {
+		return s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+			if _, err := LockNode(ctx, q, y.node); err != nil {
+				return err
+			}
+			row, err := q.SetNodeObjectStatus(ctx, params)
+			if store.IsNotFound(err) {
+				return nil
+			}
+			if err != nil || row.Deleted || st.GetGeneration() < row.Generation {
+				return err
+			}
+			return fn(ctx, tx, q, id, now)
+		})
 	}
 	if st.GetState() != agentv1.ObjectState_OBJECT_STATE_DELETED {
 		_, err := s.store.Queries().SetNodeObjectStatus(ctx, params)
