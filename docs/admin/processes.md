@@ -1,6 +1,6 @@
 # Apps, workers and scheduled jobs
 
-A project can run its own programs on its server, besides its sites: a Node.js or Python app, a queue worker, or a job on a schedule ([ADR-0025](../adr/0025-process-apps-workers-and-cron-jobs.md)). They are managed in the panel, on the project's page, under **Apps, workers and scheduled jobs**.
+A project can run its own programs on its server, besides its sites: a Node.js or Python app, a queue worker, or a job on a schedule ([ADR-0025](../adr/0025-process-apps-workers-and-cron-jobs.md)). They are managed in the panel, on the project's page, under **Apps, workers and scheduled jobs**. What protects them is in the [threat note](../security/threat-note-processes.md).
 
 ## Who can do what
 
@@ -40,7 +40,7 @@ Each web app and worker runs as a service of the server's, started again when th
 | **Degraded**, `Restarting` | It ended, and starts again after 5 seconds. The panel shows its last lines of output. |
 | **Failed**, `Stopped` | It ended 5 times within 5 minutes, so it is not started again at once. The server tries again 5 minutes later, in case the cause has passed, such as a database that was down; saving a change starts it at once. |
 | **Degraded**, `HealthCheckFailing` | Its health check failed 3 times in a row, so the server restarted it. |
-| **Degraded**, `PortTaken` | Another project's program was listening on the web app's port; the server ended it (see below). |
+| **Degraded**, `PortTaken` | Another project's program held the web app's port; the server ended it and started the app (see [Ports](#ports)). |
 | **Failed**, `AccountNotReady` | The project's user is not on the server yet; it starts once it is. |
 | **Failed**, `RuntimeNotInstalled` | Its runtime could not be installed; the reason is shown, and the server tries again after 10 minutes. |
 | **Failed**, `TimerFailed` | A scheduled job's schedule could not be set; the reason is shown. |
@@ -92,7 +92,13 @@ The runtimes are also in the terminal, under `/opt/innkeeper/runtimes`, though n
 A web app's port is its project's alone:
 
 - On any of the server's own addresses, only the project's own programs, the edge and the server's administrators can connect to it. Ports 20000 to 29999 are closed to the outside, even for an app that listens on every address.
-- Another project that listens on the app's port, such as while the app restarts, would get its visitors: the server checks who listens on each app's port every 30 seconds, ends another project's program it finds there, and restarts the app, which shows `PortTaken` until its next check passes.
+- Another project's program that takes the app's port, such as while the app restarts, gets none of its visitors (see [Serving a web app](#serving-a-web-app)), but the app cannot start again. The server looks every 30 seconds: it pauses the other project for a moment, ends its program that holds the port, and starts the app, which shows `PortTaken` until its next check passes.
+
+**Every other port is open to every project on the server.** Only the ports that Innkeeper gives web apps are guarded. A program of yours that listens on another port, even on `127.0.0.1` only, answers any other project's programs:
+
+- Never run a web app with a debugger's port open, such as `node --inspect` (9229): whoever connects runs code in your project.
+- Give a helper of your own, such as a Redis or a search engine, a Unix socket in the project's home, or a password.
+- Leave ports 20000 to 29999 to Innkeeper: a program of yours on a port that another project's app gets is ended.
 
 ## Schedules
 
@@ -123,6 +129,7 @@ The project has an environment that all its processes get, and each process can 
 - A name has letters, digits and underscores, and does not start with a digit. `PORT`, `HOST`, `PATH`, `HOME`, `USER`, `LOGNAME`, `SHELL`, `PWD`, `TERM`, `LANG` and names starting with `INNKEEPER_` are Innkeeper's.
 - A value is text of up to 32 KiB. An environment has at most 100 variables.
 - Setting a name that is there replaces its value. A change restarts the processes that get it.
+- Put passwords and keys in the environment, not in a **command**, which the panel shows to everyone who may see the project.
 - **Secrets**: tick *Secret* for passwords and keys. A secret is sealed with the control plane's key-encryption key at once, never shown again, and opened only on its way to the server. The server keeps it in a file only root reads, and the process gets it in its environment.
 
 Apps that read a `.env` file of their own, such as Laravel, can keep doing so: edit it in the file manager.
@@ -134,6 +141,7 @@ Apps that read a `.env` file of their own, such as Laravel, can keep doing so: e
 - A process with a build command also has `innkeeper-build-<project>-<name>.service`, which runs the build once; `journalctl -u` shows its output. When the build succeeds, that service restarts the process, whether or not the agent runs.
 - Runtimes are in `/opt/innkeeper/runtimes`: `node-<line>` is a link to the release in use, `python-3.12` and `php-<version>` are folders of links to the distribution's programs. The keys that sign Node.js's releases are in the agent; when Node.js's releasers change, a new version of Innkeeper brings theirs.
 - What a process runs, its command, folder and environment with its secrets, is in `/etc/innkeeper/processes/<project>/<name>.json`, which only root reads, and what its build runs in `<name>.build.json` beside it. systemd opens it as root and gives it to the process's sandbox on its standard input, so none of it is in the unit file or on a command line.
+- When another project's program holds an app's port, the agent's log says which (`journalctl -u innkeeperd`), and its slice, `user-<uid>.slice`, is paused through its `cgroup.freeze` for 30 seconds at most. `innkeeper-thaw-<uid>.timer` lets it go on after 2 minutes should the agent stop meanwhile. An app that stays **Failed** with *address already in use*, although `ss -ltn` shows nothing on its port, has its port held by a program that hides it: remove the app and add it again, and it gets another port.
 - The rule on the ports is the nftables table `inet innkeeper-apps`, which `innkeeper-apps-firewall.service` loads; the agent loads it again if it goes, such as when nftables's own service is restarted.
 
 ## Audit

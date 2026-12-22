@@ -1,6 +1,6 @@
 # Threat note: the edge
 
-This note covers `innkeeper-edge`, which ends TLS for every site on a server and routes its requests ([ADR-0006](../adr/0006-edge.md)). It is listed for the external security audit. Sites do not use it yet: this note covers the service as P1's first pull request ships it.
+This note covers `innkeeper-edge`, which ends TLS for every site on a server and routes its requests ([ADR-0006](../adr/0006-edge.md)). It is listed for the external security audit. This note covers the service itself, as P1's first pull request ships it; the sites it serves are in the threat notes on [web files](threat-note-web-files.md), [PHP sites](threat-note-php-sites.md) and [web apps](threat-note-processes.md).
 
 ## Assets
 
