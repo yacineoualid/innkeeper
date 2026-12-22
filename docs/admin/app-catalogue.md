@@ -48,15 +48,15 @@ Innkeeper then makes a PHP site, a MariaDB database with its user, and has the s
 
 What you get is what WordPress.org publishes, checked against its checksums, with nothing added to it. In a language other than English, WordPress's own translation comes with it.
 
-- **No password for the administrator.** WordPress makes a random one, which nobody sees.
+- **No password for the administrator.** WordPress makes a random one, which nobody sees. You [sign in from the panel](wordpress.md#signing-in) instead.
 - **`wp-config.php`** is written by Innkeeper, with a database password and keys of its own. Only the project can read it. It is yours to change. Innkeeper keeps no copy of the password.
-- **The domain.** WordPress keeps the address that it is installed at. Point the domain at the server first, or add it to the site before you install. The preview address is only for trying WordPress.
+- **The domain.** WordPress keeps the address that it is installed at. If the site gets a domain later, the panel offers to [move WordPress there](wordpress.md#another-address).
 
 **If it fails**, the site shows why, with the last lines of the installation's output. **Try again** starts it from the beginning. **Remove**, on the site, removes what was made for it too: the database and its user.
 
 It installs into a new site only. If the project had a site of that name before, its files are still in `~/sites/<name>/public`: the installation says so and changes nothing. Move them away and try again, or choose another name.
 
-**Afterwards** the site, the database and its user are ordinary ones: see [PHP sites](apache-and-php.md) and [databases](databases.md). Removing the site then leaves its files and its database, as for any site.
+**Afterwards** the site shows its WordPress: its version and updates, a button that signs you in, and a way back from an update. See [WordPress in the panel](wordpress.md). The site, the database and its user are ordinary ones: see [PHP sites](apache-and-php.md) and [databases](databases.md). Removing the site then leaves its files and its database, as for any site.
 
 On the server, an installation is the service `innkeeper-install-<project>-<site>`, which runs as the project's user in its cage, and is gone once it is done. It uses [WP-CLI](https://wp-cli.org), a fixed release that the agent checks by its SHA-256, in `/opt/innkeeper/runtimes`.
 
