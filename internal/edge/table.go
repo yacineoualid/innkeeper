@@ -23,6 +23,7 @@
 package edge
 
 import (
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"net"
@@ -50,6 +51,9 @@ type site struct {
 	redirect   string
 	// paths are the path routes, longest prefix first.
 	paths []PathRoute
+	// lock is the SHA-256 of the key that opens a closed site; nil when the
+	// site is open.
+	lock []byte
 	// hold is closed when the hold ends; nil when the site is not held.
 	hold chan struct{}
 }
@@ -121,7 +125,7 @@ func normalise(host string) string {
 // CheckRoutes refuses a table with an empty or repeated host, or a route
 // that is not exactly one of a backend (host:port), a document root (an
 // absolute, clean home and a relative root that stays in it) or a redirect
-// (a host name).
+// (a host name), or that has a lock which no key could open.
 func CheckRoutes(routes []Route) error {
 	seen := make(map[string]bool, len(routes))
 	for _, r := range routes {
@@ -163,6 +167,12 @@ func CheckRoutes(routes []Route) error {
 		if len(r.Paths) > 0 && r.Redirect != "" {
 			return fmt.Errorf("edge: %s redirects, so it has no path routes", h)
 		}
+		if _, err := parseLock(r.Lock); err != nil {
+			return fmt.Errorf("edge: %s: %w", h, err)
+		}
+		if r.Lock != "" && r.Redirect != "" {
+			return fmt.Errorf("edge: %s redirects, so it has no lock", h)
+		}
 		prefixes := map[string]bool{}
 		for _, p := range r.Paths {
 			if err := checkPrefix(p.Prefix); err != nil {
@@ -196,7 +206,7 @@ func (t *Table) Routes() []Route {
 	m := *t.sites.Load()
 	out := make([]Route, 0, len(m))
 	for h, s := range m {
-		out = append(out, Route{Host: h, Backend: s.backend, Owner: s.owner, Home: s.home, Root: s.root, Redirect: s.redirect, Paths: s.paths})
+		out = append(out, Route{Host: h, Backend: s.backend, Owner: s.owner, Home: s.home, Root: s.root, Redirect: s.redirect, Paths: s.paths, Lock: hex.EncodeToString(s.lock)})
 	}
 	slices.SortFunc(out, func(a, b Route) int { return strings.Compare(a.Host, b.Host) })
 	return out
@@ -211,6 +221,13 @@ func (t *Table) Replace(routes []Route) {
 	for _, r := range routes {
 		h := normalise(r.Host)
 		s := &site{backend: r.Backend, owner: r.Owner, home: r.Home, root: r.Root, redirect: r.Redirect}
+		// CheckRoutes read it already. One that cannot be read must not leave
+		// the site open: no key has an empty hash.
+		if r.Lock != "" {
+			if s.lock, _ = parseLock(r.Lock); s.lock == nil {
+				s.lock = []byte{}
+			}
+		}
 		if len(r.Paths) > 0 {
 			s.paths = slices.Clone(r.Paths)
 			slices.SortStableFunc(s.paths, func(a, b PathRoute) int { return len(b.Prefix) - len(a.Prefix) })

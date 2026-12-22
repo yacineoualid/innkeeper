@@ -341,7 +341,11 @@ func (sh *shared) controlAPI() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("PUT /routes", func(w http.ResponseWriter, r *http.Request) {
 		var routes []Route
-		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxTable)).Decode(&routes); err != nil {
+		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxTable))
+		// An agent that is newer than this edge may ask for what it cannot do,
+		// such as closing a site: refuse, rather than serve it without.
+		dec.DisallowUnknownFields()
+		if err := dec.Decode(&routes); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}

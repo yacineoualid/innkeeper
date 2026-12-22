@@ -73,6 +73,9 @@ func TestCheckRoutes(t *testing.T) {
 		{"an owner without a backend", []Route{{Host: "a.test", Home: "/home/a", Root: "x", Owner: &uid}}, false},
 		{"paths on a redirect", []Route{{Host: "a.test", Redirect: "b.test", Paths: []PathRoute{{Prefix: "/api", Backend: "127.0.0.1:1"}}}}, false},
 		{"a prefix twice", []Route{{Host: "a.test", Backend: "127.0.0.1:1", Paths: []PathRoute{{Prefix: "/api", Backend: "127.0.0.1:2"}, {Prefix: "/api", Backend: "127.0.0.1:3"}}}}, false},
+		{"a lock", []Route{{Host: "a.test", Backend: "127.0.0.1:1", Lock: strings.Repeat("0a", 32)}}, true},
+		{"a lock that is not a hash", []Route{{Host: "a.test", Backend: "127.0.0.1:1", Lock: "secret"}}, false},
+		{"a lock on a redirect", []Route{{Host: "a.test", Redirect: "b.test", Lock: strings.Repeat("0a", 32)}}, false},
 		{"a path backend without port", []Route{{Host: "a.test", Backend: "127.0.0.1:1", Paths: []PathRoute{{Prefix: "/api", Backend: "127.0.0.1"}}}}, false},
 	} {
 		if err := CheckRoutes(c.routes); (err == nil) != c.ok {

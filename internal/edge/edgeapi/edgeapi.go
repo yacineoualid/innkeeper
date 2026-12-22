@@ -28,6 +28,11 @@ const Kind = "edge"
 // DefaultSocket is the control API's socket on a server.
 const DefaultSocket = "/run/innkeeper-edge/control.sock"
 
+// OpenPath is where every site takes the key that lets a browser in while
+// the site is closed to visitors (Route.Lock). The panel puts the key after
+// the address's #, which browsers do not send, and the page there posts it.
+const OpenPath = "/.innkeeper/open"
+
 // Settings are the edge's settings that come from the control plane.
 type Settings struct {
 	// ACMEEmail is the contact email for the ACME certificate authority.
@@ -84,6 +89,10 @@ type Route struct {
 	Root     string      `json:"root,omitempty"`
 	Redirect string      `json:"redirect,omitempty"`
 	Paths    []PathRoute `json:"paths,omitempty"`
+	// Lock closes the host, its paths included, to every browser without
+	// its key: the SHA-256 of the key, in lower-case hexadecimal (ADR-0027,
+	// decision 4). Empty for a host that is open. A redirect has none.
+	Lock string `json:"lock,omitempty"`
 }
 
 // PathRoute sends the requests whose path is Prefix, or starts with Prefix
@@ -98,7 +107,7 @@ type PathRoute struct {
 // Equal reports whether two routes say the same, owners by their value.
 func (r Route) Equal(o Route) bool {
 	return r.Host == o.Host && r.Backend == o.Backend && sameOwner(r.Owner, o.Owner) && r.Home == o.Home &&
-		r.Root == o.Root && r.Redirect == o.Redirect && slices.EqualFunc(r.Paths, o.Paths, func(a, b PathRoute) bool {
+		r.Root == o.Root && r.Redirect == o.Redirect && r.Lock == o.Lock && slices.EqualFunc(r.Paths, o.Paths, func(a, b PathRoute) bool {
 		return a.Prefix == b.Prefix && a.Backend == b.Backend && sameOwner(a.Owner, b.Owner)
 	})
 }

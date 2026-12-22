@@ -15,6 +15,8 @@ import (
 	"github.com/caddyserver/caddy/v2/modules/caddyhttp"
 	"github.com/caddyserver/caddy/v2/modules/caddyhttp/reverseproxy"
 	"github.com/caddyserver/caddy/v2/modules/caddytls"
+
+	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
 )
 
 func init() {
@@ -31,8 +33,9 @@ const (
 	VarOwner   = "innkeeper.owner"
 )
 
-// Handler finds the request's site, waits while it is held, and records its
-// backend for the reverse proxy.
+// Handler finds the request's site, answers for it while it is closed to
+// the browser that asks, waits while it is held, and records its backend for
+// the reverse proxy.
 type Handler struct {
 	// MaxHold is how long a request may wait for a held site (default 5s).
 	MaxHold caddy.Duration `json:"max_hold,omitempty"`
@@ -63,6 +66,15 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 		if s == nil {
 			return caddyhttp.Error(http.StatusMisdirectedRequest, fmt.Errorf("unknown site %q", r.Host))
 		}
+		if s.redirect == "" {
+			if r.URL.Path == edgeapi.OpenPath {
+				return serveOpen(w, r, s.lock)
+			}
+			if !s.admits(r) {
+				serveClosed(w, r)
+				return nil
+			}
+		}
 		if s.hold == nil {
 			c := t.counter(r.Host)
 			c.Add(1)
@@ -82,6 +94,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 			if owner != nil {
 				caddyhttp.SetVar(r.Context(), VarOwner, *owner)
 			}
+			dropKey(r.Header)
 			return next.ServeHTTP(w, r)
 		}
 		if timer == nil {
