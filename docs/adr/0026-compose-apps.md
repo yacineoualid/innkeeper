@@ -113,6 +113,26 @@ In Claude's container: Ubuntu 24.04 under its systemd 255 with Podman 4.9.3, and
 
 Not tried: limits on memory and processes, SELinux and AppArmor, quotas, and real published apps, for the server checks.
 
+## Amendment (2026-12-22): what running it changed
+
+The agent's part was built and tried on the same two systems, with real images. The design holds. These points of the decision change:
+
+| Decision | As written | Now | Why |
+|---|---|---|---|
+| 3, the project's unit | `podman unshare --rootless-netns` holds the shared network | A tiny container that never ends (`catatonit`, from the distributions) holds it, on a network of its own | Podman 4.9 takes the shared network down with the last container, whatever else holds the namespaces. It also takes less memory: 2 to 14 MiB instead of 42 to 70 |
+| 3, the output | `--log-driver=passthrough` | `--log-driver=journald`; a container's lines are found by its name | Many images link their log files to `/dev/stderr`, which cannot be opened when it is the journal's socket. WordPress's Apache did not start |
+| 3, the names | `innkeeper-ctr-<account>-<app>-<service>.service` | `innkeeper-ctr-<account>-<app>.<service>.service`, and a dot or underscore in every container's, network's and volume's name | Podman also takes the start of an ID for a name, so `podman rm db` could match another container |
+| 3, memory and processes | The unit's `MemoryMax=` and `TasksMax=` | The container's own, `--memory` and `--pids-limit`, inside the account's | Under a small limit of the unit's, Podman itself would be ended. Programs such as databases also read the limit of their own control group |
+| 6, names | `/etc/hosts` from `--add-host` | One file for the app's network, mounted in its containers | A new service is known to the others without restarting them |
+| 6, the internet's names | Not said | Containers ask Podman's network helper, which asks the server's own resolver | Podman lists Google's name servers when the server's is on loopback, as on Ubuntu |
+| 8, values | On standard input and in Podman's environment | In a file that root hands over as the service starts and removes once it runs; a value with line breaks, or a very long one, as a Podman secret | A variable named like one of Podman's own, such as `CONTAINERS_CONF`, would change what Podman does. Rootless Podman does not see systemd's credentials: it works in the mounts of the project's first Podman process |
+| 9, order | A unit counts as started once its health check passes | The unit that waits does the waiting, as its first step | A slow or failing check would else hold the start of the service that it checks, and its restart |
+| 9, checks | `podman healthcheck run` | `podman exec` with the check's command, which the agent ends when it takes too long | Podman 5.8 has no health check to run once its own are off |
+
+And one more, found on a fresh installation: Podman 4.9 can stay stuck on its record of a process that has ended. Each start removes such a record first.
+
+Still not tried, for the server checks: SELinux and AppArmor, limits on memory and processes, IPv6.
+
 ## Consequences
 
 - **The agent manages more**: a unit per service and one per project, networks, mounts, ID ranges, images and health checks. A project's removal ends its slice and removes files that belong to its ID range, as root.
