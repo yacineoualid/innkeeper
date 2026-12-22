@@ -6,7 +6,7 @@ On a single server, the installer sets it up on the main server, listening on po
 
 ## What it does today
 
-The edge is the first part of milestone P1. It serves static sites ([ADR-0020](../adr/0020-sites-and-the-edge-routing-table.md)), passes PHP sites to Apache ([ADR-0021](../adr/0021-php-sites.md)), and passes App sites, and sites' path routes, to their project's web apps ([ADR-0025](../adr/0025-process-apps-workers-and-cron-jobs.md); see [Apps, workers and scheduled jobs](processes.md#serving-a-web-app)).
+The edge is the first part of milestone P1. It serves static sites ([ADR-0020](../adr/0020-sites-and-the-edge-routing-table.md)), passes PHP sites to Apache ([ADR-0021](../adr/0021-php-sites.md)), and passes App sites, and sites' path routes, to their project's web apps ([ADR-0025](../adr/0025-process-apps-workers-and-cron-jobs.md); see [Apps, workers and scheduled jobs](processes.md#serving-a-web-app)) or container apps ([ADR-0026](../adr/0026-compose-apps.md); see [Container apps](container-apps.md#domains-and-https)).
 
 - It serves only the hosts in its **routing table**. Another host gets no certificate, so its HTTPS connection fails; a request whose host is not a site gets **421 Misdirected Request**.
 - It gets a **certificate** for a host the first time someone asks for it, and only for hosts in the table. Certificates come from Let's Encrypt.
@@ -15,7 +15,7 @@ The edge is the first part of milestone P1. It serves static sites ([ADR-0020](.
 - A static site's files are opened beneath its document root without following any link out of it (ADR-0017). A directory serves its `index.html`, nothing is listed, and names that start with a dot (`.env`, `.git`) are not served, nor is PHP source (`.php`, `.phtml`, `.phar` and the like). FIFOs and device files are refused.
 - The edge reads homes read-only, as a member of the `innkeeper-web` group: homes are `0710` and sites' directories `0710`/`2750` with that group, so it can reach the sites and nothing else.
 - A host's **path routes** send path prefixes, such as `/api`, to a web app; the longest prefix that matches a whole part of the path wins, after `..` and doubled slashes are resolved, and the path reaches the app as it is. Other paths get the host's own route.
-- For a web app, the edge connects to its port on `127.0.0.1` and **checks who accepted the connection**: the kernel's socket diagnostics tell which user owns the far end, and unless it is the project's, the edge answers **502** and sends nothing. So a program of another project that took an app's port while the app was down gets no visitor. As the check runs on the open connection, no other program can come between the check and its use. Connections are reused for the same project only.
+- For a web app or a container app, the edge connects to its port on `127.0.0.1` and **checks who accepted the connection**: the kernel's socket diagnostics tell which user owns the far end, and unless it is the project's, the edge answers **502** and sends nothing. So a program of another project that took an app's port while the app was down gets no visitor. As the check runs on the open connection, no other program can come between the check and its use. Connections are reused for the same project only.
 - **WebSockets** pass through to web apps.
 
 ## Settings

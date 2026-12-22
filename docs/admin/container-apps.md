@@ -2,11 +2,9 @@
 
 A project can run an app from its **Compose file** (`docker-compose.yml` or `compose.yaml`), the format in which most container apps are published ([ADR-0026](../adr/0026-compose-apps.md)). They are managed in the panel, on the project's page, under **Container apps**.
 
-> **Not all there yet.** Container apps run on the server, but sites cannot lead to them yet, and images cannot be updated in place. Those come with the next part of slice 7.
-
 ## Who can do what
 
-| Role | See apps, their files, variables and logs | Create, change, start, stop and remove them, and set registry logins |
+| Role | See apps, their files, variables and logs | Create, change, start, stop, update and remove them, and set registry logins |
 |---|---|---|
 | Owner | yes | yes |
 | System administrator | yes | yes |
@@ -88,7 +86,7 @@ The **app** is **Running** when every service runs or has finished. Otherwise it
 
 - **A change** restarts the services it touches, and no others. A new service can be reached by its name at once.
 - **Health checks** come from the file, or from the image if the file has none. Until the first one passes, the panel says that the service is starting.
-- **Images stay the same**: a restart uses the image that is there, also when a newer one has the same tag.
+- **Images stay the same** until you [update them](#updating-images): a restart uses the image that is there, also when a newer one has the same tag.
 - **Nothing is kept in a container** when it starts again. What must stay goes in a volume or a folder.
 - **From a container**, the internet can be reached, and the app's other services by their names. What listens on the server's loopback only cannot.
 - **A container that runs as another user** than root, as most databases do, writes files that belong to none of the server's users. In a folder of the home, the project cannot change them in the file manager; use a named volume for such data.
@@ -103,6 +101,31 @@ The **app** is **Running** when every service runs or has finished. Otherwise it
 
 How long a service gets to end is its `stop_grace_period`, 10 seconds without one. Then the server ends it.
 
+## Domains and HTTPS
+
+An app is reached through a site of the same project, under **Sites and apps**:
+
+- **A whole domain**: choose *An app* as what the site runs, when you create it or with **Change**, and pick the service and its port, such as `blog: web (port 80)`.
+- **One path** of any site, such as `/shop`: **Add path route**, with the service and its port. The path reaches the app as it is.
+
+The site's domains get their certificates as those of any site do, and the app needs none of its own. It gets plain HTTP from the server, with the visitor's address and the scheme in the `X-Forwarded-For` and `X-Forwarded-Proto` headers. Many apps have a setting for their public address or for trusted proxies; without it, they may write links that start with `http://`. The proxy's address, as the app sees it, is in `10.223.0.0/16`.
+
+The list has every port that the file gives a service, under `ports` or `expose`. Pick one that speaks HTTP: a database's does not.
+
+While a site uses a port, the app cannot be removed, and a new version of its file must keep the port. Change the site first. While the app is stopped, the site answers with an error.
+
+## Updating images
+
+**Update images**, on the app, downloads the newest image of each tag in the file, such as of `nginx:alpine`. The app runs on meanwhile. Then the services that got a newer image start again, and no others. If one image cannot be downloaded, nothing changes.
+
+The panel shows which image each service runs, by its digest, and when it was made.
+
+> **Before you update**, save the data that you need. A new version can change an app's data for good, such as a database's files, and Innkeeper keeps no copy of it yet. A tag that names a major version, such as `postgres:16`, never moves to the next one; `latest` does.
+
+- An image named by its digest (`nginx@sha256:…`) always stays the same. Change the file for a newer one.
+- Two apps of a project that name the same image are updated apart.
+- Images that no app of the project runs any more are removed from the server.
+
 ## Logs
 
 **Logs**, on a service, shows the last 200 lines of what its container wrote on its standard output and error, with the server's notes on its starts and stops. What went wrong before the container ran, such as a folder that is a link, is there too. **Fetch again** reads the newest lines.
@@ -111,7 +134,7 @@ The server's journal keeps the lines, as long as its size allows, also from befo
 
 ## Ports
 
-The file's ports on the server's side (the `8080` of `8080:80`) are not opened, so two apps cannot want the same one. Innkeeper gives each port of a service one on the server's loopback, from 20000 to 29999, which stays the same while the file has that port. Only the project itself, the edge and the administrator can connect to it, and nobody from outside the server. If another project's program takes the port while the app does not run, the server ends that program and gives the port back within half a minute, as it does for [web apps](processes.md). Sites will lead to it.
+The file's ports on the server's side (the `8080` of `8080:80`) are not opened, so two apps cannot want the same one. Innkeeper gives each port of a service one on the server's loopback, from 20000 to 29999, which stays the same while the file has that port. Only the project itself, the edge and the administrator can connect to it, and nobody from outside the server. If another project's program takes the port while the app does not run, the server ends that program and gives the port back within half a minute, as it does for [web apps](processes.md). [Sites lead to it](#domains-and-https).
 
 ## Data
 
@@ -126,4 +149,4 @@ Private images need a login for their registry, such as `ghcr.io`: its name, a u
 
 ## Audit log
 
-Creating, changing, starting, stopping, restarting and removing an app is recorded. A new or changed app is recorded with its services and images, and the names of the variables that changed, never their values. So is setting and removing a registry login, without its password.
+Creating, changing, starting, stopping, restarting and removing an app is recorded, and updating its images. A new or changed app is recorded with its services and images, and the names of the variables that changed, never their values. So is setting and removing a registry login, without its password.
