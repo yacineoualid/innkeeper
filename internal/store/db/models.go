@@ -48,6 +48,7 @@ type ContainerApp struct {
 	RemovedAt     *time.Time
 	DeleteVolumes bool
 	DeletedAt     *time.Time
+	Stopped       bool
 }
 
 type ContainerAppPort struct {

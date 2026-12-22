@@ -15,7 +15,8 @@ SELECT c.*,
     COALESCE(o.observed_generation, 0)::bigint AS observed_generation,
     COALESCE(o.state, '')::text AS state,
     COALESCE(o.reason, '')::text AS reason,
-    COALESCE(o.message, '')::text AS message
+    COALESCE(o.message, '')::text AS message,
+    o.report
 FROM container_apps c
 LEFT JOIN node_objects o ON o.node_id = c.node_id AND o.kind = 'container_app' AND o.object_id = c.id
 WHERE c.account_id = @account_id AND c.removed_at IS NULL
@@ -41,6 +42,11 @@ SELECT network FROM container_apps WHERE account_id = @account_id AND deleted_at
 -- name: UpdateContainerApp :execrows
 UPDATE container_apps SET file = @file, services = @services, findings = @findings,
     generation = generation + 1, updated_at = @now
+WHERE id = @id AND removed_at IS NULL;
+
+-- name: SetContainerAppStopped :execrows
+-- Stops an app until it is started again, or starts it.
+UPDATE container_apps SET stopped = @stopped, generation = generation + 1, updated_at = @now
 WHERE id = @id AND removed_at IS NULL;
 
 -- name: BumpContainerApp :exec

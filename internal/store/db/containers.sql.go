@@ -117,7 +117,7 @@ func (q *Queries) DeleteRegistryLogin(ctx context.Context, arg DeleteRegistryLog
 }
 
 const getContainerApp = `-- name: GetContainerApp :one
-SELECT c.id, c.account_id, c.node_id, c.name, c.file, c.services, c.findings, c.network, c.generation, c.created_by, c.created_at, c.updated_at, c.removed_at, c.delete_volumes, c.deleted_at, a.name AS account_name, a.uid AS account_uid, a.container_ids
+SELECT c.id, c.account_id, c.node_id, c.name, c.file, c.services, c.findings, c.network, c.generation, c.created_by, c.created_at, c.updated_at, c.removed_at, c.delete_volumes, c.deleted_at, c.stopped, a.name AS account_name, a.uid AS account_uid, a.container_ids
 FROM container_apps c
 JOIN hosting_accounts a ON a.id = c.account_id
 WHERE c.id = $1
@@ -139,6 +139,7 @@ type GetContainerAppRow struct {
 	RemovedAt     *time.Time
 	DeleteVolumes bool
 	DeletedAt     *time.Time
+	Stopped       bool
 	AccountName   string
 	AccountUid    int32
 	ContainerIds  pgtype.Int4
@@ -165,6 +166,7 @@ func (q *Queries) GetContainerApp(ctx context.Context, id uuid.UUID) (GetContain
 		&i.RemovedAt,
 		&i.DeleteVolumes,
 		&i.DeletedAt,
+		&i.Stopped,
 		&i.AccountName,
 		&i.AccountUid,
 		&i.ContainerIds,
@@ -297,12 +299,13 @@ func (q *Queries) ListContainerAppVariables(ctx context.Context, appID uuid.UUID
 }
 
 const listContainerApps = `-- name: ListContainerApps :many
-SELECT c.id, c.account_id, c.node_id, c.name, c.file, c.services, c.findings, c.network, c.generation, c.created_by, c.created_at, c.updated_at, c.removed_at, c.delete_volumes, c.deleted_at,
+SELECT c.id, c.account_id, c.node_id, c.name, c.file, c.services, c.findings, c.network, c.generation, c.created_by, c.created_at, c.updated_at, c.removed_at, c.delete_volumes, c.deleted_at, c.stopped,
     (o.object_id IS NOT NULL)::boolean AS placed,
     COALESCE(o.observed_generation, 0)::bigint AS observed_generation,
     COALESCE(o.state, '')::text AS state,
     COALESCE(o.reason, '')::text AS reason,
-    COALESCE(o.message, '')::text AS message
+    COALESCE(o.message, '')::text AS message,
+    o.report
 FROM container_apps c
 LEFT JOIN node_objects o ON o.node_id = c.node_id AND o.kind = 'container_app' AND o.object_id = c.id
 WHERE c.account_id = $1 AND c.removed_at IS NULL
@@ -325,11 +328,13 @@ type ListContainerAppsRow struct {
 	RemovedAt          *time.Time
 	DeleteVolumes      bool
 	DeletedAt          *time.Time
+	Stopped            bool
 	Placed             bool
 	ObservedGeneration int64
 	State              string
 	Reason             string
 	Message            string
+	Report             []byte
 }
 
 // A project's container apps that are not removed, with what their server
@@ -359,11 +364,13 @@ func (q *Queries) ListContainerApps(ctx context.Context, accountID uuid.UUID) ([
 			&i.RemovedAt,
 			&i.DeleteVolumes,
 			&i.DeletedAt,
+			&i.Stopped,
 			&i.Placed,
 			&i.ObservedGeneration,
 			&i.State,
 			&i.Reason,
 			&i.Message,
+			&i.Report,
 		); err != nil {
 			return nil, err
 		}
@@ -508,6 +515,26 @@ type RemoveContainerAppParams struct {
 
 func (q *Queries) RemoveContainerApp(ctx context.Context, arg RemoveContainerAppParams) (int64, error) {
 	result, err := q.db.Exec(ctx, removeContainerApp, arg.Now, arg.DeleteVolumes, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const setContainerAppStopped = `-- name: SetContainerAppStopped :execrows
+UPDATE container_apps SET stopped = $1, generation = generation + 1, updated_at = $2
+WHERE id = $3 AND removed_at IS NULL
+`
+
+type SetContainerAppStoppedParams struct {
+	Stopped bool
+	Now     time.Time
+	ID      uuid.UUID
+}
+
+// Stops an app until it is started again, or starts it.
+func (q *Queries) SetContainerAppStopped(ctx context.Context, arg SetContainerAppStoppedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setContainerAppStopped, arg.Stopped, arg.Now, arg.ID)
 	if err != nil {
 		return 0, err
 	}
