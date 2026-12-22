@@ -69,6 +69,9 @@ What exists:
    - **Run now** starts one at once.
    - The panel shows the last 20 runs: when, how long, the exit status, and each run's output, from the journal by systemd's invocation ID.
 9. **Builds.** A process may have a build command, such as `npm ci && npm run build`. **Build and restart** in the panel runs it as a one-off service in the same cage, shows its output, and restarts the process if it succeeds. Code reaches the home by SFTP, the file manager or `git` in the terminal; deploys from Git come later.
+   - *Details settled on 2026-12-22, while building it.* The build is `innkeeper-build-<account>-<name>.service`, a oneshot with the process's folder, runtime and environment, but not `PORT` and `HOST`, on which the app may still run. It ends after 30 minutes at the latest, or with **Stop build**. The project's limits cover it; the process's own memory cap does not, as builds often need more than what they build.
+   - systemd restarts the process (`ExecStartPost=+`), not the agent, so an agent that restarts during a build changes nothing. A stopped process may be built and stays stopped, which suits a project whose memory does not hold the app and its build at once; a scheduled job's next run uses the build.
+   - The panel shows the last build only, from the journal as for runs.
 10. **Audit**: creating, changing and removing processes, environment names, builds, runs started by hand, and starts, stops and restarts.
 11. **Server checks**, on both systems:
     - a Node.js web app with a WebSocket echo, served through the edge over HTTPS on its own domain and on a path of the static site; restarted after it crashes; **Degraded** when its health path fails;
