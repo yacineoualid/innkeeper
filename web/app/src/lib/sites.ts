@@ -47,6 +47,19 @@ export function siteRefreshInterval(sites: Pick<Site, "state">[]): number {
   return sites.some((s) => moving.has(s.state)) ? 3_000 : 15_000;
 }
 
+/** Whether the site's server has its last change. */
+export function serverHasSite(site: Pick<Site, "state">): boolean {
+  return !moving.has(site.state);
+}
+
+/**
+ * Where a site that is closed to visitors lets a browser in. The key and
+ * the page to show then go after the #, which browsers keep to themselves.
+ */
+export function closedSiteAddress(res: { url: string; key: string; path: string }): string {
+  return `${res.url}#${new URLSearchParams({ key: res.key, to: res.path })}`;
+}
+
 /** A label, a tone and a sentence for a site's state, with the server's message if any. */
 export function describeSiteState(site: Pick<Site, "state" | "reason" | "message">): {
   label: string;

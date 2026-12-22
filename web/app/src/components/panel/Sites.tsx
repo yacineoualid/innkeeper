@@ -22,6 +22,7 @@ import {
   kindLabel,
   siteRefreshInterval,
 } from "../../lib/sites.ts";
+import { ClosedSiteActions, OpenClosedSite } from "./ClosedSite.tsx";
 import { SiteLogs } from "./SiteLogs.tsx";
 import {
   AppSelect,
@@ -137,8 +138,9 @@ function SiteItem({
           <h3 className="font-medium">{site.name}</h3>
           <Badge tone={tone}>{label}</Badge>
           <Badge tone="neutral">{kindLabel(site)}</Badge>
+          {site.locked && <Badge tone="warning">Closed to visitors</Badge>}
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {site.kind === SiteKind.PHP && (
             <Button
               aria-label={`Logs of ${site.name}`}
@@ -157,6 +159,15 @@ function SiteItem({
               Change
             </Button>
           )}
+          {canManage && !site.locked && (
+            <Button
+              aria-label={`Close ${site.name} to visitors`}
+              disabled={busy}
+              onClick={() => void run(() => sites.setSiteLock({ siteId: site.id, locked: true }))}
+            >
+              Close to visitors
+            </Button>
+          )}
           {canManage && (
             <Button
               variant="danger"
@@ -169,6 +180,18 @@ function SiteItem({
           )}
         </div>
       </div>
+      {site.locked && (
+        <div className="flex flex-col gap-3 rounded-lg border border-line p-3 text-sm">
+          <p>
+            Visitors see that the site is being set up.
+            {canManage &&
+              " You see the site itself once you open it here. If its app is new, make your account in it before you open it to everyone."}
+          </p>
+          {canManage && (
+            <ClosedSiteActions site={site} label="Open in this browser" onChange={onChange} />
+          )}
+        </div>
+      )}
       {showLogs && <SiteLogs site={site} />}
       {changing && (
         <SiteStackForm
@@ -194,7 +217,13 @@ function SiteItem({
         )}
       </p>
       <PathRoutes site={site} apps={apps} canManage={canManage} busy={busy} run={run} />
-      {site.previewDomain && (
+      {site.previewDomain && site.locked && canManage && site.domains.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="break-all">Preview: {site.previewDomain}</span>
+          <OpenClosedSite site={site} domain={site.previewDomain} label="Open the preview" />
+        </div>
+      )}
+      {site.previewDomain && !site.locked && (
         <p className="text-sm">
           Preview:{" "}
           <a

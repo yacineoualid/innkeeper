@@ -5,8 +5,12 @@ import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
 import {
   CatalogAppSchema,
   CatalogService,
+  DomainSchema,
   type InstallCatalogAppRequest,
   InstallCatalogAppResponseSchema,
+  SiteSchema,
+  SiteService,
+  SiteState,
 } from "@innkeeper/api";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
@@ -23,12 +27,21 @@ const ghost = create(CatalogAppSchema, {
   revision: 1,
   memoryBytes: 700n * mib,
   diskBytes: 1800n * mib,
-  setup: { path: "/ghost", text: "Make your account there now." },
+  setup: { path: "/ghost", text: "Make your account there." },
 });
 
 function api({ freeDiskBytes = 9000n * mib, previewDomain = "", refuse = false } = {}) {
   const calls: InstallCatalogAppRequest[] = [];
+  // The site that an installation makes, closed to visitors at first.
+  const site = create(SiteSchema, { id: "s1", state: SiteState.APPLYING, locked: true });
   const transport = createRouterTransport(({ service }) => {
+    service(SiteService, {
+      listSites: () => ({ sites: site.name ? [{ ...site, state: SiteState.READY }] : [] }),
+      setSiteLock: (req) => {
+        site.locked = req.locked;
+        return { site };
+      },
+    });
     service(CatalogService, {
       listCatalogApps: () => ({
         apps: [ghost, { ...ghost, id: "umami", name: "Umami" }],
@@ -37,13 +50,14 @@ function api({ freeDiskBytes = 9000n * mib, previewDomain = "", refuse = false }
       installCatalogApp: (req) => {
         calls.push(req);
         if (refuse) throw new ConnectError("the domain is taken", Code.AlreadyExists);
+        site.name = req.name;
+        site.previewDomain = previewDomain;
+        site.domains = req.domain
+          ? [create(DomainSchema, { name: req.domain, primary: true })]
+          : [];
         return create(InstallCatalogAppResponseSchema, {
           app: { id: "c1", name: req.name },
-          site: {
-            name: req.name,
-            previewDomain,
-            domains: req.domain ? [{ name: req.domain, primary: true }] : [],
-          },
+          site,
         });
       },
     });
@@ -89,12 +103,26 @@ describe("CatalogueCard", () => {
       addWww: true,
     });
     expect(done).toHaveTextContent("Ghost is being set up as blog");
-    expect(done).toHaveTextContent("Make your account there now.");
-    expect(within(done).getByRole("link", { name: "https://blog.example/ghost" })).toHaveAttribute(
-      "href",
-      "https://blog.example/ghost",
+    const steps = within(screen.getByRole("list", { name: "" })).getAllByRole("listitem");
+    expect(steps.map((s) => s.textContent)).toEqual([
+      "Open it below: the page waits until the app has started.",
+      "Make your account there.",
+      "Then open it to everyone. Until you do, visitors see that it is being set up.",
+    ]);
+    // Once the server has the site, its owner can open it.
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Open and set up: blog" })).toBeEnabled(),
     );
     await expectAccessible(container);
+    fireEvent.click(screen.getByRole("button", { name: "Open to everyone: blog" }));
+    expect(await screen.findByRole("link", { name: "https://blog.example" })).toHaveAttribute(
+      "href",
+      "https://blog.example",
+    );
+    expect(screen.queryByRole("button", { name: "Open and set up: blog" })).toBeNull();
+    await expectAccessible(container);
+    fireEvent.click(screen.getByRole("button", { name: "Hide" }));
+    expect(screen.queryByText(/is being set up as/)).toBeNull();
   });
 
   it("installs without a domain, at the preview address", async () => {
@@ -104,8 +132,17 @@ describe("CatalogueCard", () => {
     // www. of no domain is nothing.
     fireEvent.click(screen.getByLabelText("Also www., redirecting to the domain"));
     fireEvent.click(screen.getByRole("button", { name: "Install Ghost" }));
-    await screen.findByRole("link", { name: "https://ghost-alice.203-0-113-10.sslip.io/ghost" });
+    await screen.findByRole("button", { name: "Open and set up: ghost" });
     expect(calls[0]).toMatchObject({ name: "ghost", domain: "", addWww: false });
+  });
+
+  it("asks for a domain when the site has no address", async () => {
+    const { transport } = api();
+    renderWithApi(card(), transport);
+    fireEvent.click(await screen.findByRole("button", { name: "Install Umami" }));
+    fireEvent.click(screen.getByRole("button", { name: "Install Umami" }));
+    expect(await screen.findByText(/Add a domain to its site/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Open/ })).toBeNull();
   });
 
   it("warns when there is too little memory or disk space", async () => {

@@ -2,28 +2,32 @@
 
 import { createClient } from "@connectrpc/connect";
 import { useTransport } from "@connectrpc/connect-query";
-import { CatalogService, type ContainerApp } from "@innkeeper/api";
+import { CatalogService, type ContainerApp, type Site } from "@innkeeper/api";
 import { Button, Notice } from "@innkeeper/ui";
 import { useState } from "react";
-import { describeUpgrade } from "../../lib/catalogue.ts";
+import { describeUpgrade, siteAddress } from "../../lib/catalogue.ts";
 import { type DiffLine, diffLines } from "../../lib/diff.ts";
 import { errorMessage } from "../../lib/errors.ts";
+import { ClosedSiteActions } from "./ClosedSite.tsx";
 
 /**
- * Where in the catalogue a container app comes from: the page where it is
- * set up, and the catalogue's newer file if there is one.
+ * Where in the catalogue a container app comes from: how to set it up while
+ * its site is closed to visitors, where its owner signs in afterwards, and
+ * the catalogue's newer file if there is one.
  */
 export function CatalogueOrigin({
   app,
-  address,
+  site,
   canManage,
   onChange,
+  onSiteChange,
 }: {
   app: ContainerApp;
-  /** Where the app's site is; undefined without a site or an address. */
-  address: string | undefined;
+  /** The app's site; undefined without one. */
+  site: Site | undefined;
   canManage: boolean;
   onChange: () => Promise<unknown>;
+  onSiteChange: () => Promise<unknown>;
 }) {
   const transport = useTransport();
   const [comparing, setComparing] = useState(false);
@@ -32,6 +36,7 @@ export function CatalogueOrigin({
   const origin = app.catalog;
   if (!origin) return null;
   const upgrade = describeUpgrade(origin);
+  const address = siteAddress(site);
   const setup = address && origin.setupPath ? address + origin.setupPath : undefined;
 
   async function apply() {
@@ -55,10 +60,11 @@ export function CatalogueOrigin({
     <>
       <p className="text-sm text-fg-muted">
         {origin.name}, from the catalogue.
-        {setup && (
+        {site?.locked && <> Closed to visitors until you open it to everyone. {origin.setupText}</>}
+        {setup && !site?.locked && (
           <>
             {" "}
-            Set it up at{" "}
+            Its owner signs in at{" "}
             <a
               href={setup}
               target="_blank"
@@ -67,10 +73,13 @@ export function CatalogueOrigin({
             >
               {setup}
             </a>
-            . {origin.setupText}
+            .
           </>
         )}
       </p>
+      {site?.locked && canManage && address && (
+        <ClosedSiteActions site={site} label="Open and set up" onChange={onSiteChange} />
+      )}
       {upgrade && (
         <Notice
           tone="info"

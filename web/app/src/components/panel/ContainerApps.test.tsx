@@ -21,6 +21,7 @@ import {
   type RestartContainerAppRequest,
   type SetRegistryLoginRequest,
   SiteService,
+  SiteState,
   type UpdateContainerAppRequest,
   type UpgradeCatalogAppRequest,
 } from "@innkeeper/api";
@@ -371,8 +372,26 @@ describe("ContainerAppsCard", () => {
     const from = (catalog: MessageInitShape<typeof CatalogOriginSchema>) =>
       create(ContainerAppSchema, { ...shop, catalog: create(CatalogOriginSchema, catalog) });
 
-    it("leads to the page where it is set up", async () => {
-      const app = from({ ...origin, setupText: "Make your account there now." });
+    it("says how to set it up while its site is closed to visitors", async () => {
+      const app = from({ ...origin, setupText: "Make your account there." });
+      const { transport } = api([app], false, [{ ...site, locked: true, state: SiteState.READY }]);
+      const { container } = renderWithApi(
+        <ContainerAppsCard projectId="a1" canManage />,
+        transport,
+      );
+      expect(
+        await screen.findByText(
+          /Closed to visitors until you open it to everyone. Make your account there\./,
+        ),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Open and set up: blog" })).toBeEnabled();
+      expect(screen.getByRole("button", { name: "Open to everyone: blog" })).toBeEnabled();
+      expect(screen.queryByRole("link", { name: /blog\.example/ })).toBeNull();
+      await expectAccessible(container);
+    });
+
+    it("leads to where its owner signs in, once it is open to everyone", async () => {
+      const app = from({ ...origin, setupText: "Make your account there." });
       const { transport } = api([app], false, [site]);
       const { container } = renderWithApi(
         <ContainerAppsCard projectId="a1" canManage />,
@@ -380,8 +399,9 @@ describe("ContainerAppsCard", () => {
       );
       const link = await screen.findByRole("link", { name: "https://blog.example/ghost" });
       expect(link.closest("p")).toHaveTextContent(
-        "Ghost, from the catalogue. Set it up at https://blog.example/ghost. Make your account there now.",
+        "Ghost, from the catalogue. Its owner signs in at https://blog.example/ghost.",
       );
+      expect(screen.queryByText(/Make your account/)).toBeNull();
       expect(screen.queryByText(/newer file/)).toBeNull();
       await expectAccessible(container);
     });

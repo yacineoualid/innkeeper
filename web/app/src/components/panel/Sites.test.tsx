@@ -179,6 +179,18 @@ function api(
         calls.update?.(req);
         return create(UpdateSiteResponseSchema, { site: php });
       },
+      setSiteLock: (req) => {
+        calls.lock?.(req);
+        return { site: blog };
+      },
+      openLockedSite: (req) => {
+        calls.open?.(req);
+        return {
+          url: `https://${req.domain || "example.com"}/.innkeeper/open`,
+          key: "K".repeat(43),
+          path: "/",
+        };
+      },
       listPhpVersions: () => create(ListPhpVersionsResponseSchema, { versions }),
       readSiteLog: (req: ReadSiteLogRequest) => {
         calls.log?.(req);
@@ -569,5 +581,80 @@ describe("Sites", () => {
         expect.objectContaining({ id: "s1", kind: SiteKind.APP, appProcessId: "p1" }),
       ),
     );
+  });
+
+  describe("closed to visitors", () => {
+    const closed = create(SiteSchema, { ...blog, locked: true });
+    const address = (host: string) =>
+      `https://${host}/.innkeeper/open#key=${"K".repeat(43)}&to=%2F`;
+
+    it("closes a site", async () => {
+      const lock = vi.fn();
+      renderWithApi(<Sites projectId="a1" canManage />, api({ lock }));
+      expect(screen.queryByText("Closed to visitors")).toBeNull();
+      fireEvent.click(await screen.findByRole("button", { name: "Close blog to visitors" }));
+      await waitFor(() =>
+        expect(lock).toHaveBeenCalledWith(expect.objectContaining({ siteId: "s1", locked: true })),
+      );
+    });
+
+    it("lets this browser in, on the site's domain or its preview", async () => {
+      const open = vi.fn();
+      const lock = vi.fn();
+      const tab = { opener: {} as unknown, location: { href: "" }, close: vi.fn() };
+      const newTab = vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);
+      try {
+        const { container } = renderWithApi(
+          <Sites projectId="a1" canManage />,
+          api({ open, lock }, [closed]),
+        );
+        fireEvent.click(await screen.findByRole("button", { name: "Open in this browser: blog" }));
+        expect(screen.getByText("Closed to visitors")).toBeInTheDocument();
+        await waitFor(() => expect(tab.location.href).toBe(address("example.com")));
+        expect(tab.opener).toBeNull();
+        expect(open).toHaveBeenCalledWith(expect.objectContaining({ siteId: "s1", domain: "" }));
+        // A link to the preview would show this browser a closed site too.
+        const preview = "blog-alice.203-0-113-10.sslip.io";
+        expect(screen.queryByRole("link", { name: preview })).toBeNull();
+        fireEvent.click(screen.getByRole("button", { name: `Open the preview: ${preview}` }));
+        await waitFor(() => expect(tab.location.href).toBe(address(preview)));
+        await expectAccessible(container);
+        fireEvent.click(screen.getByRole("button", { name: "Open to everyone: blog" }));
+        await waitFor(() =>
+          expect(lock).toHaveBeenCalledWith(
+            expect.objectContaining({ siteId: "s1", locked: false }),
+          ),
+        );
+      } finally {
+        newTab.mockRestore();
+      }
+    });
+
+    it("offers a link when the browser blocks the tab", async () => {
+      const newTab = vi.spyOn(window, "open").mockReturnValue(null);
+      try {
+        renderWithApi(<Sites projectId="a1" canManage />, api({}, [closed]));
+        fireEvent.click(await screen.findByRole("button", { name: "Open in this browser: blog" }));
+        const link = await screen.findByRole("link", { name: "Open blog" });
+        expect(link).toHaveAttribute("href", address("example.com"));
+        expect(link).toHaveAttribute("rel", "noopener noreferrer");
+      } finally {
+        newTab.mockRestore();
+      }
+    });
+
+    it("waits until the server has the site as it is now", async () => {
+      const applying = create(SiteSchema, { ...closed, state: SiteState.APPLYING });
+      renderWithApi(<Sites projectId="a1" canManage />, api({}, [applying]));
+      expect(
+        await screen.findByRole("button", { name: "Open in this browser: blog" }),
+      ).toBeDisabled();
+    });
+
+    it("tells those who may only look, without a way in", async () => {
+      renderWithApi(<Sites projectId="a1" canManage={false} />, api({}, [closed]));
+      expect(await screen.findByText("Closed to visitors")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /open|close/i })).toBeNull();
+    });
   });
 });

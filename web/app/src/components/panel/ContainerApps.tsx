@@ -13,7 +13,7 @@ import {
 import { Badge, Button, Card, Checkbox, EmptyState, Field, Notice } from "@innkeeper/ui";
 import { Container, Plus } from "lucide-react";
 import { type FormEvent, useId, useRef, useState } from "react";
-import { siteAddress, sitesOf } from "../../lib/catalogue.ts";
+import { sitesOf } from "../../lib/catalogue.ts";
 import {
   appFolder,
   appVolumes,
@@ -282,9 +282,10 @@ function ContainerAppItem({
       {detail && !toldByServices(app) && <p className="text-sm text-fg-muted">{detail}</p>}
       <CatalogueOrigin
         app={app}
-        address={siteAddress(sites[0])}
+        site={sites[0]}
         canManage={canManage}
         onChange={onChange}
+        onSiteChange={listed.refetch}
       />
       {!outputOf && <LastOutput lines={output} />}
       {updating && !app.stopped && (

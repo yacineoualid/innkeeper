@@ -7,10 +7,12 @@ import {
   checkPathPrefix,
   checkPhpSettings,
   checkSiteName,
+  closedSiteAddress,
   describeSiteState,
   kindLabel,
   phpVersionLabel,
   phpVersionWarning,
+  serverHasSite,
   siteRefreshInterval,
 } from "./sites.ts";
 
@@ -81,6 +83,23 @@ describe("sites", () => {
       3_000,
     );
     expect(siteRefreshInterval([{ state: SiteState.WAITING }])).toBe(3_000);
+  });
+
+  it("puts a closed site's key after the #, where the page reads it", () => {
+    const url = "https://blog.example/.innkeeper/open";
+    const address = new URL(closedSiteAddress({ url, key: "k_-9", path: "/ghost?a=1&b=2#x" }));
+    expect(address.href.startsWith(`${url}#`)).toBe(true);
+    expect(address.search).toBe("");
+    const params = new URLSearchParams(address.hash.slice(1));
+    expect(params.get("key")).toBe("k_-9");
+    expect(params.get("to")).toBe("/ghost?a=1&b=2#x");
+  });
+
+  it("knows whether the server has a site's last change", () => {
+    expect(serverHasSite({ state: SiteState.APPLYING })).toBe(false);
+    expect(serverHasSite({ state: SiteState.WAITING })).toBe(false);
+    expect(serverHasSite({ state: SiteState.READY })).toBe(true);
+    expect(serverHasSite({ state: SiteState.FAILED })).toBe(true);
   });
 
   it("checks site names", () => {

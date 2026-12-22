@@ -2,12 +2,19 @@
 
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
-import { type CatalogApp, CatalogService, type InstallCatalogAppResponse } from "@innkeeper/api";
+import {
+  type CatalogApp,
+  CatalogService,
+  type InstallCatalogAppResponse,
+  SiteService,
+} from "@innkeeper/api";
 import { Button, Card, Checkbox, Field, Notice } from "@innkeeper/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useId, useState } from "react";
 import { describeNeeds, shortages, siteAddress } from "../../lib/catalogue.ts";
 import { errorMessage } from "../../lib/errors.ts";
+import { siteRefreshInterval } from "../../lib/sites.ts";
+import { ClosedSiteActions } from "./ClosedSite.tsx";
 
 /**
  * The app catalogue (ADR-0027): apps that Innkeeper sets up in a project,
@@ -39,7 +46,7 @@ export function CatalogueCard({
         </p>
         {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
         {isPending && <p className="text-fg-muted">Loading…</p>}
-        {done && <Installed {...done} onClose={() => setDone(undefined)} />}
+        {done && <Installed {...done} projectId={projectId} onClose={() => setDone(undefined)} />}
         {choice ? (
           <InstallForm
             key={choice.id}
@@ -206,41 +213,61 @@ function InstallForm({
 function Installed({
   app,
   made,
+  projectId,
   onClose,
 }: {
   app: CatalogApp;
   made: InstallCatalogAppResponse;
+  projectId: string;
   onClose: () => void;
 }) {
-  const address = siteAddress(made.site);
+  // As the card of sites asks for them: the site as it is by now.
+  const { data, refetch } = useQuery(
+    SiteService.method.listSites,
+    { projectId },
+    { refetchInterval: (query) => siteRefreshInterval(query.state.data?.sites ?? []) },
+  );
+  const site = data?.sites.find((s) => s.id === made.site?.id) ?? made.site;
+  const address = siteAddress(site);
   return (
-    <Notice tone="success">
-      <div className="flex flex-col items-start gap-2">
-        <p>
-          {app.name} is being set up as <strong>{made.app?.name}</strong>. The server downloads it
-          first, which can take a few minutes: Container apps shows when it runs.
-        </p>
-        <p>
-          {address ? (
-            <>
-              Then open{" "}
-              <a
-                href={address + (app.setup?.path ?? "/")}
-                target="_blank"
-                rel="noreferrer"
-                className="break-all underline underline-offset-4"
-              >
-                {address + (app.setup?.path ?? "/")}
-              </a>
-              .{" "}
-            </>
-          ) : (
-            "Add a domain to its site to open it. "
-          )}
-          {app.setup?.text}
-        </p>
-        <Button onClick={onClose}>Close</Button>
+    <div className="flex flex-col gap-3">
+      <Notice tone="success">
+        {app.name} is being set up as <strong>{made.app?.name}</strong>. The server downloads it
+        first, which can take a few minutes.
+      </Notice>
+      {site?.locked ? (
+        <ol className="flex list-decimal flex-col gap-1 ps-5 text-sm">
+          <li>
+            {address
+              ? "Open it below: the page waits until the app has started."
+              : "Add a domain to its site, under Sites and apps, to have an address to open."}
+          </li>
+          <li>{app.setup?.text}</li>
+          <li>Then open it to everyone. Until you do, visitors see that it is being set up.</li>
+        </ol>
+      ) : (
+        address && (
+          <p className="text-sm">
+            It is open to everyone, at{" "}
+            <a
+              href={address}
+              target="_blank"
+              rel="noreferrer"
+              className="break-all underline underline-offset-4"
+            >
+              {address}
+            </a>
+            .
+          </p>
+        )
+      )}
+      {site?.locked && address && (
+        <ClosedSiteActions site={site} label="Open and set up" onChange={refetch} />
+      )}
+      <div>
+        {/* Not "Close", which here could mean the site. */}
+        <Button onClick={onClose}>Hide</Button>
       </div>
-    </Notice>
+    </div>
   );
 }

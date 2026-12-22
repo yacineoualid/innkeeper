@@ -37,6 +37,7 @@ import {
 import { errorMessage } from "../../lib/errors.ts";
 import { formatBytes } from "../../lib/nodes.ts";
 import { StepUpCancelled } from "../../lib/stepup.ts";
+import { openInNewTab } from "../../lib/tabs.ts";
 import { useStepUp } from "../StepUp.tsx";
 import { CopyField } from "./CopyField.tsx";
 
@@ -210,8 +211,7 @@ function CredentialsNotice({
 
 /**
  * Buttons that open phpMyAdmin or Adminer, signed in to the project's
- * databases of an engine (ADR-0023). The tab opens on the click, before the
- * request, so browsers do not block it; the ticket goes after the URL's #,
+ * databases of an engine (ADR-0023). The ticket goes after the URL's #,
  * which browsers do not send to the server.
  */
 function DatabaseTools({ projectId, engines }: { projectId: string; engines: DatabaseEngine[] }) {
@@ -224,20 +224,17 @@ function DatabaseTools({ projectId, engines }: { projectId: string; engines: Dat
   async function open(engine: DatabaseEngine) {
     setError(undefined);
     setBlocked(undefined);
-    const tab = window.open("", "_blank");
-    // The tool's pages get no handle on the panel.
-    if (tab) tab.opener = null;
     setBusy(engine);
     try {
-      const res = await createClient(DatabaseService, transport).openDatabaseTool({
-        projectId,
-        engine,
+      const href = await openInNewTab(async () => {
+        const res = await createClient(DatabaseService, transport).openDatabaseTool({
+          projectId,
+          engine,
+        });
+        return `${res.url}#${res.ticket}`;
       });
-      const href = `${res.url}#${res.ticket}`;
-      if (tab) tab.location.href = href;
-      else setBlocked({ engine, href });
+      if (href) setBlocked({ engine, href });
     } catch (e) {
-      tab?.close();
       setError(errorMessage(e));
     } finally {
       setBusy(undefined);
