@@ -86,6 +86,7 @@ const (
 	ActionProcessStarted        = "hosting.process_started"
 	ActionProcessStopped        = "hosting.process_stopped"
 	ActionProcessRestarted      = "hosting.process_restarted"
+	ActionProcessRun            = "hosting.process_run"
 	ActionEnvironmentSet        = "hosting.environment_variable_set"
 	ActionEnvironmentRemoved    = "hosting.environment_variable_removed"
 	ActionSetupAnswersSaved     = "setup.answers_saved"

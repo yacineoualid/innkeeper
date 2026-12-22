@@ -55,6 +55,11 @@ const (
 	// ProcessServiceReadProcessLogProcedure is the procedure name of the ProcessService's
 	// ReadProcessLog RPC.
 	ProcessServiceReadProcessLogProcedure = "/innkeeper.hosting.v1.ProcessService/ReadProcessLog"
+	// ProcessServiceRunProcessProcedure is the procedure name of the ProcessService's RunProcess RPC.
+	ProcessServiceRunProcessProcedure = "/innkeeper.hosting.v1.ProcessService/RunProcess"
+	// ProcessServiceListProcessRunsProcedure is the procedure name of the ProcessService's
+	// ListProcessRuns RPC.
+	ProcessServiceListProcessRunsProcedure = "/innkeeper.hosting.v1.ProcessService/ListProcessRuns"
 	// ProcessServicePreviewScheduleProcedure is the procedure name of the ProcessService's
 	// PreviewSchedule RPC.
 	ProcessServicePreviewScheduleProcedure = "/innkeeper.hosting.v1.ProcessService/PreviewSchedule"
@@ -133,6 +138,21 @@ var (
 			IdempotencyLevel: connect.IdempotencyNoSideEffects,
 		}
 	})
+	processServiceRunProcessSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_processes_proto.Services().ByName("ProcessService").Methods().ByName("RunProcess"),
+			Procedure:  ProcessServiceRunProcessProcedure,
+		}
+	})
+	processServiceListProcessRunsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_hosting_v1_processes_proto.Services().ByName("ProcessService").Methods().ByName("ListProcessRuns"),
+			Procedure:        ProcessServiceListProcessRunsProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
 	processServicePreviewScheduleSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType:       connect.StreamTypeUnary,
@@ -173,6 +193,13 @@ type ProcessServiceClient interface {
 	// ReadProcessLog returns the end of a process's output, which its server's
 	// journal keeps, read when asked (ADR-0022, ADR-0025).
 	ReadProcessLog(context.Context, *v1.ReadProcessLogRequest) (*v1.ReadProcessLogResponse, error)
+	// RunProcess runs a scheduled job at once, besides its schedule, through
+	// its server. A job that runs already is refused; a stopped one, or a
+	// server that is not connected, answers FailedPrecondition.
+	RunProcess(context.Context, *v1.RunProcessRequest) (*v1.RunProcessResponse, error)
+	// ListProcessRuns returns a scheduled job's last runs, read from its
+	// server's journal when asked.
+	ListProcessRuns(context.Context, *v1.ListProcessRunsRequest) (*v1.ListProcessRunsResponse, error)
 	// PreviewSchedule checks a schedule, in cron's five fields, and returns
 	// its next runs and the timer lines it becomes.
 	PreviewSchedule(context.Context, *v1.PreviewScheduleRequest) (*v1.PreviewScheduleResponse, error)
@@ -214,6 +241,13 @@ type ProcessServiceHandler interface {
 	// ReadProcessLog returns the end of a process's output, which its server's
 	// journal keeps, read when asked (ADR-0022, ADR-0025).
 	ReadProcessLog(context.Context, *v1.ReadProcessLogRequest) (*v1.ReadProcessLogResponse, error)
+	// RunProcess runs a scheduled job at once, besides its schedule, through
+	// its server. A job that runs already is refused; a stopped one, or a
+	// server that is not connected, answers FailedPrecondition.
+	RunProcess(context.Context, *v1.RunProcessRequest) (*v1.RunProcessResponse, error)
+	// ListProcessRuns returns a scheduled job's last runs, read from its
+	// server's journal when asked.
+	ListProcessRuns(context.Context, *v1.ListProcessRunsRequest) (*v1.ListProcessRunsResponse, error)
 	// PreviewSchedule checks a schedule, in cron's five fields, and returns
 	// its next runs and the timer lines it becomes.
 	PreviewSchedule(context.Context, *v1.PreviewScheduleRequest) (*v1.PreviewScheduleResponse, error)
@@ -234,6 +268,8 @@ func RegisterProcessServiceHandler(server *connect.Server, svc ProcessServiceHan
 		connect.Method{Spec: processServiceStopProcessSpec(), Handler: adapter.stopProcess},
 		connect.Method{Spec: processServiceRestartProcessSpec(), Handler: adapter.restartProcess},
 		connect.Method{Spec: processServiceReadProcessLogSpec(), Handler: adapter.readProcessLog},
+		connect.Method{Spec: processServiceRunProcessSpec(), Handler: adapter.runProcess},
+		connect.Method{Spec: processServiceListProcessRunsSpec(), Handler: adapter.listProcessRuns},
 		connect.Method{Spec: processServicePreviewScheduleSpec(), Handler: adapter.previewSchedule},
 	)
 }
@@ -279,6 +315,14 @@ func (UnimplementedProcessServiceHandler) RestartProcess(context.Context, *v1.Re
 
 func (UnimplementedProcessServiceHandler) ReadProcessLog(context.Context, *v1.ReadProcessLogRequest) (*v1.ReadProcessLogResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.ProcessService.ReadProcessLog is not implemented")
+}
+
+func (UnimplementedProcessServiceHandler) RunProcess(context.Context, *v1.RunProcessRequest) (*v1.RunProcessResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.ProcessService.RunProcess is not implemented")
+}
+
+func (UnimplementedProcessServiceHandler) ListProcessRuns(context.Context, *v1.ListProcessRunsRequest) (*v1.ListProcessRunsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.ProcessService.ListProcessRuns is not implemented")
 }
 
 func (UnimplementedProcessServiceHandler) PreviewSchedule(context.Context, *v1.PreviewScheduleRequest) (*v1.PreviewScheduleResponse, error) {
@@ -364,6 +408,22 @@ func (c *processServiceClient) RestartProcess(ctx context.Context, req *v1.Resta
 func (c *processServiceClient) ReadProcessLog(ctx context.Context, req *v1.ReadProcessLogRequest) (*v1.ReadProcessLogResponse, error) {
 	var res v1.ReadProcessLogResponse
 	if err := c.client.CallUnary(ctx, processServiceReadProcessLogSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *processServiceClient) RunProcess(ctx context.Context, req *v1.RunProcessRequest) (*v1.RunProcessResponse, error) {
+	var res v1.RunProcessResponse
+	if err := c.client.CallUnary(ctx, processServiceRunProcessSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *processServiceClient) ListProcessRuns(ctx context.Context, req *v1.ListProcessRunsRequest) (*v1.ListProcessRunsResponse, error) {
+	var res v1.ListProcessRunsResponse
+	if err := c.client.CallUnary(ctx, processServiceListProcessRunsSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -493,6 +553,30 @@ func (h processServiceHandler) readProcessLog(ctx context.Context, _ connect.Spe
 		return err
 	}
 	res, err := h.svc.ReadProcessLog(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h processServiceHandler) runProcess(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.RunProcessRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RunProcess(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h processServiceHandler) listProcessRuns(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListProcessRunsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListProcessRuns(ctx, &req)
 	if err != nil {
 		return err
 	}

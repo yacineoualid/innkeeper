@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	hostingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1"
@@ -36,6 +37,8 @@ func TestProcessServiceRules(t *testing.T) {
 		"StopProcess":               {Permission: auth.PermHostingManage},
 		"RestartProcess":            {Permission: auth.PermHostingManage},
 		"ReadProcessLog":            {Permission: auth.PermHostingRead},
+		"RunProcess":                {Permission: auth.PermHostingManage},
+		"ListProcessRuns":           {Permission: auth.PermHostingRead},
 	}
 	if methods.Len() != len(tests) {
 		t.Errorf("ProcessService has %d methods, the test knows %d", methods.Len(), len(tests))
@@ -492,6 +495,18 @@ func TestProcessControls(t *testing.T) {
 			_, err := procs.ReadProcessLog(h.owner, &hostingv1.ReadProcessLogRequest{Id: uuid.NewString()})
 			return err
 		}, connect.CodeNotFound},
+		"log of a run, a bad ID": {func() error {
+			_, err := procs.ReadProcessLog(h.owner, &hostingv1.ReadProcessLogRequest{Id: api.GetId(), RunId: "../x"})
+			return err
+		}, connect.CodeInvalidArgument},
+		"runs of a web app": {func() error {
+			_, err := procs.ListProcessRuns(h.owner, &hostingv1.ListProcessRunsRequest{Id: api.GetId()})
+			return err
+		}, connect.CodeInvalidArgument},
+		"run a web app": {func() error {
+			_, err := procs.RunProcess(h.owner, &hostingv1.RunProcessRequest{Id: api.GetId()})
+			return err
+		}, connect.CodeInvalidArgument},
 		"restart, a bad ID": {func() error {
 			_, err := procs.RestartProcess(h.owner, &hostingv1.RestartProcessRequest{Id: "api"})
 			return err
@@ -504,5 +519,65 @@ func TestProcessControls(t *testing.T) {
 		if err := tc.call(); code(err) != tc.code {
 			t.Errorf("%s: %v, want %v", name, err, tc.code)
 		}
+	}
+}
+
+// TestScheduledJobRuns: a job's runs, and a run by hand, go to its server;
+// the test's has no stream.
+func TestScheduledJobRuns(t *testing.T) {
+	h := newHarness(t)
+	procs := processHandler{h.svc}
+	node := h.addNode("main", time.Second, "web")
+	alice := h.mustCreate("alice", "")
+	h.sync()
+	res, err := procs.CreateProcess(h.owner, &hostingv1.CreateProcessRequest{
+		ProjectId: alice.GetId(), Name: "nightly", Kind: hostingv1.ProcessKind_PROCESS_KIND_SCHEDULED,
+		Settings: &hostingv1.ProcessSettings{Command: "./nightly.sh", Schedule: "30 2 13 * 5", TimeZone: "Europe/Paris"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := res.GetProcess().GetId()
+	h.sync()
+	// Its server gets the timer's lines and the default time limit.
+	if _, spec := h.processObject(node, id); len(spec.GetCalendar()) != 2 || spec.GetTimeLimitSeconds() != process.DefaultTimeLimit {
+		t.Errorf("spec %v", spec)
+	}
+	if _, err := procs.RunProcess(h.owner, &hostingv1.RunProcessRequest{Id: id}); code(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "not connected") {
+		t.Errorf("run, offline: %v", err)
+	}
+	if _, err := procs.ListProcessRuns(h.owner, &hostingv1.ListProcessRunsRequest{Id: id}); code(err) != connect.CodeFailedPrecondition {
+		t.Errorf("runs, offline: %v", err)
+	}
+	if _, err := procs.StopProcess(h.owner, &hostingv1.StopProcessRequest{Id: id}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := procs.RunProcess(h.owner, &hostingv1.RunProcessRequest{Id: id}); code(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "start it first") {
+		t.Errorf("run, stopped: %v", err)
+	}
+}
+
+func TestProcessRuns(t *testing.T) {
+	// Output older than the process is an earlier one's, but for a server's
+	// clock that is a little behind.
+	made := time.Date(2026, 12, 22, 8, 0, 10, 0, time.UTC)
+	if got := outputSince(db.GetProcessRow{CreatedAt: made}).AsTime(); !got.Equal(made.Add(-10 * time.Second)) {
+		t.Errorf("output since %v", got)
+	}
+	// Each of the agent's states has one of the API's.
+	for n := range agentv1.ProcessRun_State_name {
+		if got := runStates[agentv1.ProcessRun_State(n)]; int32(got) != n {
+			t.Errorf("state %d is %v", n, got)
+		}
+	}
+	seven := int32(7)
+	start := timestamppb.New(time.Unix(1, 0))
+	got := processRuns([]*agentv1.ProcessRun{
+		{Id: "a", State: agentv1.ProcessRun_STATE_RUNNING, StartedAt: start},
+		{Id: "b", State: agentv1.ProcessRun_STATE_FAILED, StartedAt: start, EndedAt: timestamppb.New(time.Unix(2, 0)), ExitStatus: &seven},
+	})
+	if len(got) != 2 || got[0].GetEndedAt() != nil || got[0].ExitStatus != nil || got[1].GetId() != "b" || got[1].GetExitStatus() != 7 ||
+		got[1].GetEndedAt().GetSeconds() != 2 || got[1].GetState() != hostingv1.ProcessRunState_PROCESS_RUN_STATE_FAILED {
+		t.Errorf("runs %v", got)
 	}
 }

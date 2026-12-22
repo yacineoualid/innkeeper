@@ -170,6 +170,8 @@ message AgentRequest {
     FileRequest file = 14;
     ReadProcessLogRequest read_process_log = 15;
     RestartProcessRequest restart_process = 16;
+    RunProcessRequest run_process = 17;
+    ListProcessRunsRequest list_process_runs = 18;
   }
 }
 
@@ -185,6 +187,8 @@ message AgentResponse {
     FileResponse file = 14;
     ReadProcessLogResponse read_process_log = 15;
     RestartProcessResponse restart_process = 16;
+    RunProcessResponse run_process = 17;
+    ListProcessRunsResponse list_process_runs = 18;
   }
 }
 
@@ -233,6 +237,12 @@ message ReadProcessLogRequest {
   string name = 2;
   // How many lines from the end: 1 to 1000.
   uint32 lines = 3;
+  // One run of a scheduled job, by its ID (ProcessRun): its output only;
+  // "" for all of the process's.
+  string run = 4;
+  // Leaves out older lines: an earlier process may have had the name, even
+  // of another project's.
+  google.protobuf.Timestamp since = 5;
 }
 
 // ReadProcessLogResponse holds the lines, oldest first.
@@ -257,6 +267,58 @@ message RestartProcessRequest {
 
 // RestartProcessResponse says the process started again.
 message RestartProcessResponse {}
+
+// RunProcessRequest runs a scheduled job of the node's desired state at
+// once, besides its schedule (ADR-0025, decision 8). A job that is stopped,
+// or that runs already, is refused.
+message RunProcessRequest {
+  string account = 1;
+  string name = 2;
+}
+
+// RunProcessResponse says the run started.
+message RunProcessResponse {}
+
+// ListProcessRunsRequest asks for a scheduled job's last runs, which the
+// node's journal keeps.
+message ListProcessRunsRequest {
+  string account = 1;
+  string name = 2;
+  // Leaves out runs that started earlier, as for ReadProcessLogRequest.
+  google.protobuf.Timestamp since = 3;
+}
+
+// ListProcessRunsResponse holds at most 20 runs, newest first.
+message ListProcessRunsResponse {
+  repeated ProcessRun runs = 1;
+}
+
+// ProcessRun is a run of a scheduled job.
+message ProcessRun {
+  enum State {
+    STATE_UNSPECIFIED = 0;
+    STATE_RUNNING = 1;
+    // It ended with exit status 0.
+    STATE_SUCCEEDED = 2;
+    // It ended with another exit status, or could not start.
+    STATE_FAILED = 3;
+    // It was ended at its time limit.
+    STATE_TIMED_OUT = 4;
+    // It was ended because it, or its account, reached its memory limit.
+    STATE_OUT_OF_MEMORY = 5;
+    // It was ended before it finished: the job was stopped, or the node.
+    STATE_STOPPED = 6;
+  }
+  // systemd's invocation ID: 32 hexadecimal digits.
+  string id = 1;
+  State state = 2;
+  google.protobuf.Timestamp started_at = 3;
+  // Not set while it runs, or when the node stopped without a word.
+  google.protobuf.Timestamp ended_at = 4;
+  // For a run that succeeded or failed: its command's exit status, if it
+  // has one.
+  optional int32 exit_status = 5;
+}
 
 // ReadSiteLogResponse holds the lines, oldest first.
 // ReadDatabaseSizesRequest asks for the sizes of an account's databases
