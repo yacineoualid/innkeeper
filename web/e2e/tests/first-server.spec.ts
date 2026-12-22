@@ -426,7 +426,7 @@ test("creates a MariaDB database in the panel, which the PHP site uses", async (
     .getByRole("list", { name: "Projects" })
     .getByRole("link", { name: account, exact: true })
     .click();
-  const form = page.getByRole("form", { name: "New database" });
+  const form = page.getByRole("form", { name: "New database", exact: true });
   await form.getByLabel("Database name").fill(shopDb.part);
   // MariaDB offers the database's own name for its user, as on cPanel.
   await expect(form.getByLabel("User name")).toHaveValue(shopDb.part);
@@ -482,7 +482,7 @@ test("keeps one project's MariaDB databases away from another's", async () => {
     .getByRole("list", { name: "Projects" })
     .getByRole("link", { name: trap.account, exact: true })
     .click();
-  const db = page.getByRole("form", { name: "New database" });
+  const db = page.getByRole("form", { name: "New database", exact: true });
   await db.getByLabel("Database name").fill("db");
   await db.getByRole("button", { name: "Create database" }).click();
   await page.getByRole("button", { name: "Done" }).click();
@@ -511,7 +511,7 @@ test("creates a PostgreSQL database in the panel, which the PHP site uses", asyn
     .getByRole("list", { name: "Projects" })
     .getByRole("link", { name: account, exact: true })
     .click();
-  const form = page.getByRole("form", { name: "New database" });
+  const form = page.getByRole("form", { name: "New database", exact: true });
   await choose(form, "PostgreSQL");
   await form.getByLabel("Database name").fill(pgDb.part);
   await expect(form.getByLabel("User name")).toHaveValue(`${pgDb.part}_app`);
@@ -559,7 +559,7 @@ test("keeps one project's PostgreSQL databases away from another's", async () =>
     .getByRole("list", { name: "Projects" })
     .getByRole("link", { name: trap.account, exact: true })
     .click();
-  const db = page.getByRole("form", { name: "New database" });
+  const db = page.getByRole("form", { name: "New database", exact: true });
   await choose(db, "PostgreSQL");
   await db.getByLabel("Database name").fill("db");
   await db.getByRole("button", { name: "Create database" }).click();

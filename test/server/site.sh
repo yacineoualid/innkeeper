@@ -354,8 +354,12 @@ as_uid() {
 check_attacks() {
 	local site=$1 domain=$2 victim=$3 vuid=$4 vsite=$5 version=$6
 	local pub=/home/$name/sites/$site/public vpub=/home/$victim/sites/$vsite/public
-	local vsock=/run/innkeeper/php/$victim-${version/./}.sock vhost=$victim-$vsite.site.innkeeper.invalid
+	local vsock=/run/innkeeper/php/$victim-${version/./}.sock vhost
 	local marker logdir code body
+	# The name Apache knows the victim's site by: its domain, or its preview.
+	vhost=/etc/apache2/innkeeper/sites/$victim-$vsite.conf
+	[[ -f $vhost ]] || vhost=/etc/httpd/innkeeper/sites/$victim-$vsite.conf
+	vhost=$(awk '$1 == "ServerName" { print $2; exit }' "$vhost" || true)
 	marker="VICTIM-$RANDOM$RANDOM"
 	if [[ -d /etc/apache2 ]]; then logdir=/var/log/apache2/innkeeper/$name-$site; else logdir=/var/log/httpd/innkeeper/$name-$site; fi
 	need_pebble

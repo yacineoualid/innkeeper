@@ -187,8 +187,8 @@ check_postgres() {
 	expect "password_encryption" "$(root_psql 'SHOW password_encryption')" scram-sha-256
 	expect "PUBLIC's grants on postgres and template1" \
 		"$(root_psql "SELECT COUNT(*) FROM pg_database d CROSS JOIN LATERAL aclexplode(d.datacl) a WHERE a.grantee = 0 AND d.datname IN ('postgres', 'template1')")" 0
-	expect "$db's owner" "$(root_psql "SELECT pg_get_userbyid(datdba) || ' ' || (SELECT rolcanlogin FROM pg_roles WHERE rolname = '$db') FROM pg_database WHERE datname = '$db'")" "$db f"
-	expect "$db_user" "$(root_psql "SELECT rolcanlogin || ' ' || rolconnlimit || ' ' || (rolsuper OR rolcreatedb OR rolcreaterole) FROM pg_roles WHERE rolname = '$db_user'")" "t 20 f"
+	expect "$db's owner" "$(root_psql "SELECT pg_get_userbyid(datdba) || ' ' || (SELECT rolcanlogin FROM pg_roles WHERE rolname = '$db') FROM pg_database WHERE datname = '$db'")" "$db false"
+	expect "$db_user" "$(root_psql "SELECT rolcanlogin || ' ' || rolconnlimit || ' ' || (rolsuper OR rolcreatedb OR rolcreaterole) FROM pg_roles WHERE rolname = '$db_user'")" "true 20 false"
 	out=$(as_account "PGPASSWORD=$db_password" psql -X -At -h /run/postgresql -p 5432 -U "$db_user" -d postgres -c 'SELECT 1' 2>&1 || true)
 	if [[ $out == *FATAL* ]]; then ok "the control plane's cluster refuses $db_user"; else fail "the control plane's cluster: $out"; fi
 
