@@ -111,6 +111,7 @@ Sizes are rough: **S** is about one pull request, **M** two or three, **L** four
 - WordPress: install (site, database, WP-CLI), update with a backup first, magic login. A few container apps through slice 7.
 - NGINX + PHP as a second PHP profile, with WordPress and Laravel rewrite presets (D4).
 - Server checks: WordPress installed from the catalogue, and a Laravel app.
+- Design: [ADR-0027](adr/0027-app-catalogue-and-wordpress.md), proposed, with five questions for the owner. Two of its recommendations change this plan: the catalogue comes with Innkeeper at first, not from a public repository, and NGINX with PHP moves to a slice of its own after the exit check.
 
 ### 9. Backups (M)
 
