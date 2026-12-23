@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/yacineoualid/innkeeper/internal/hosting/container"
@@ -74,7 +75,8 @@ func ParseOwners(s string) (*Owners, error) {
 // in, as those of a site's document root must. The project may not be in that
 // group, and changing such a folder's mode would take the bit away. So the
 // mode is given when a folder is made, and one that is there is left as it is.
-// The caller's umask must be 0.
+// What had the project's own group among them gets it again: its files may be
+// closed to the web servers for that reason. The caller's umask must be 0.
 func Unpack(r io.Reader, dir string, how Unpacking) error {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
@@ -114,6 +116,9 @@ func Unpack(r io.Reader, dir string, how Unpacking) error {
 		case tar.TypeDir:
 			if name != "." {
 				err = root.Mkdir(name, mode.Perm()|0o700)
+				if err == nil {
+					err = how.keepGroup(root, name, h, mode|0o700)
+				}
 				if errors.Is(err, fs.ErrExist) {
 					if fi, statErr := root.Lstat(name); statErr == nil && fi.IsDir() {
 						mode, err = mode|0o700, nil // the agent made it
@@ -124,14 +129,14 @@ func Unpack(r io.Reader, dir string, how Unpacking) error {
 			folders = append(folders, later{name, mode, h.ModTime, h.Uid, h.Gid})
 		case tar.TypeReg:
 			if err = unpackFile(root, name, mode.Perm(), a); err == nil {
-				err = how.own(root, name, h.Uid, h.Gid, &mode)
+				err = errors.Join(how.own(root, name, h.Uid, h.Gid, &mode), how.keepGroup(root, name, h, mode))
 			}
 			if err == nil {
 				err = root.Chtimes(name, h.ModTime, h.ModTime)
 			}
 		case tar.TypeSymlink:
 			if err = root.Symlink(h.Linkname, name); err == nil {
-				err = how.own(root, name, h.Uid, h.Gid, nil)
+				err = errors.Join(how.own(root, name, h.Uid, h.Gid, nil), how.keepGroup(root, name, h, mode))
 			}
 		}
 		if err != nil {
@@ -166,6 +171,25 @@ func (how Unpacking) own(root *os.Root, name string, uid, gid int, mode *fs.File
 		return err
 	}
 	return root.Chmod(name, *mode)
+}
+
+// keepGroup gives a file the project's own group if it had that, and the folder
+// that it is in handed down another.
+func (how Unpacking) keepGroup(root *os.Root, name string, h *tar.Header, mode fs.FileMode) error {
+	if how.Owners != nil || h.Gid != h.Uid { // the project's group has its user's number
+		return nil
+	}
+	fi, err := root.Lstat(name)
+	if err != nil {
+		return err
+	}
+	if st, ok := fi.Sys().(*syscall.Stat_t); !ok || int(st.Gid) == os.Getegid() {
+		return nil
+	}
+	if err := root.Lchown(name, -1, os.Getegid()); err != nil || h.Typeflag == tar.TypeSymlink {
+		return err
+	}
+	return root.Chmod(name, mode.Perm()) // a folder no longer hands a group down
 }
 
 func unpackFile(root *os.Root, name string, mode fs.FileMode, from io.Reader) error {

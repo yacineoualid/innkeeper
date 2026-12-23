@@ -16,6 +16,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -359,6 +360,42 @@ func TestOwners(t *testing.T) {
 }
 
 // TestUnpackVolume: a volume's files keep their users and their modes.
+// TestUnpackKeepsTheProjectsGroup: a folder of the web servers' hands their
+// group down, but not to what had the project's own.
+func TestUnpackKeepsTheProjectsGroup(t *testing.T) {
+	if os.Getuid() != 0 {
+		t.Skip("only root may give files to other groups")
+	}
+	old := unix.Umask(0)
+	defer unix.Umask(old)
+	dir := t.TempDir()
+	if err := errors.Join(os.Mkdir(dir+"/public", 0o750), os.Chown(dir+"/public", -1, 4711), os.Chmod(dir+"/public", 0o750|fs.ModeSetgid)); err != nil {
+		t.Fatal(err)
+	}
+	if err := Unpack(archive(t,
+		tar.Header{Name: "public/", Typeflag: tar.TypeDir, Mode: 0o2750, Uid: 1000, Gid: 33},
+		tar.Header{Name: "public/index.php", Typeflag: tar.TypeReg, Mode: 0o640, Uid: 1000, Gid: 33, Linkname: "x"},
+		tar.Header{Name: "public/closed", Typeflag: tar.TypeReg, Mode: 0o440, Uid: 1000, Gid: 1000, Linkname: "x"},
+		tar.Header{Name: "public/link", Typeflag: tar.TypeSymlink, Mode: 0o777, Uid: 1000, Gid: 1000, Linkname: "closed"},
+		tar.Header{Name: "public/own/", Typeflag: tar.TypeDir, Mode: 0o550, Uid: 1000, Gid: 1000},
+		tar.Header{Name: "public/own/a", Typeflag: tar.TypeReg, Mode: 0o600, Uid: 1000, Gid: 1000, Linkname: "x"},
+		tar.Header{Name: "public/img/", Typeflag: tar.TypeDir, Mode: 0o2750, Uid: 1000, Gid: 33},
+	), dir, Unpacking{}); err != nil {
+		t.Fatal(err)
+	}
+	own := strconv.Itoa(os.Getegid())
+	for name, want := range map[string]string{
+		"": "42750 4711", "/index.php": "100640 4711", "/closed": "100440 " + own, "/link": "120777 " + own, "/own": "40550 " + own, "/own/a": "100600 " + own, "/img": "42750 4711",
+	} {
+		var st unix.Stat_t
+		if err := unix.Lstat(dir+"/public"+name, &st); err != nil {
+			t.Error(err)
+		} else if got := fmt.Sprintf("%o %d", st.Mode, st.Gid); got != want {
+			t.Errorf("public%s is %s, want %s", name, got, want)
+		}
+	}
+}
+
 func TestUnpackVolume(t *testing.T) {
 	if os.Getuid() != 0 {
 		t.Skip("only root may give files to others")
