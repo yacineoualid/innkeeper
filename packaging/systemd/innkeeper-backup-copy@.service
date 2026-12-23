@@ -1,0 +1,80 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Does one step of backing a project up, with restic (ADR-0028, decision 5):
+# innkeeper-backup@%i.service starts it for each.
+[Unit]
+Description=Innkeeper: copying %i for its backup
+Documentation=https://github.com/yacineoualid/innkeeper
+Requires=run-innkeeper-backuphome.mount
+# Only on servers that have containers.
+Wants=run-innkeeper-backupvolumes.mount
+After=run-innkeeper-backuphome.mount run-innkeeper-backupvolumes.mount network.target
+CollectMode=inactive-or-failed
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/innkeeperd backup step
+TimeoutStartSec=infinity
+TimeoutStopSec=60
+KillMode=mixed
+SyslogIdentifier=innkeeper-backup
+
+# A user of its own, whose one privilege is to read files whoever owns them.
+User=innkeeper-backup
+Group=innkeeper-backup
+AmbientCapabilities=CAP_DAC_READ_SEARCH
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH
+NoNewPrivileges=yes
+
+# It sees the project's files, and nothing else of the server: a link that a
+# project puts in the way of a backup leads nowhere. The view of the homes
+# follows no links at all, or one could lead to the credentials below.
+TemporaryFileSystem=/:ro
+BindReadOnlyPaths=/run/innkeeper/backuphome/%i:/files:norbind
+BindReadOnlyPaths=/var/lib/innkeeper/backup/%i/config:/config:norbind
+# Its databases' dumps, and its containers' storage, if there are any. What is
+# in the storage is the project's: no path that systemd resolves goes into it.
+BindReadOnlyPaths=-/var/lib/innkeeper/backup/%i/databases:/databases:norbind
+BindReadOnlyPaths=-/run/innkeeper/backupvolumes/%i:/containers:norbind
+BindPaths=/var/lib/innkeeper/backup/%i/out:/out:norbind
+# The project's folder where backups go, if that is a directory of the server.
+BindPaths=-/var/lib/innkeeper/backup/%i/repository:/repository:norbind
+BindReadOnlyPaths=/usr/bin/innkeeperd /opt/innkeeper/tools
+# To reach a bucket: names, and whom to trust.
+BindReadOnlyPaths=-/etc/resolv.conf -/etc/hosts -/etc/nsswitch.conf -/etc/ssl -/etc/pki -/usr/share/ca-certificates
+CacheDirectory=innkeeper-backup/%i
+CacheDirectoryMode=0700
+PrivateTmp=yes
+
+# What is to be done, the repository's password and the bucket's key.
+LoadCredential=task:/var/lib/innkeeper/backup/%i/task
+LoadCredential=password:/var/lib/innkeeper/backup/%i/password
+LoadCredential=s3:/var/lib/innkeeper/backup/%i/s3
+
+# The server's other work goes first.
+Nice=19
+CPUSchedulingPolicy=batch
+IOSchedulingClass=idle
+
+UMask=0077
+PrivateDevices=yes
+ProtectProc=invisible
+ProcSubset=pid
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+# As the projects' own services on AlmaLinux (ADR-0005, decision 4); ignored
+# where there is no SELinux.
+SELinuxContext=-system_u:system_r:unconfined_service_t:s0

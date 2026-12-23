@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# A read-only view of the projects' container storage that follows no links,
+# for backups (ADR-0028, decision 5). It may be on a disk of its own, which the
+# view of the homes does not show.
+[Unit]
+Description=Innkeeper: containers' volumes, as backups see them
+Documentation=https://github.com/yacineoualid/innkeeper
+ConditionPathExists=/home/.innkeeper/containers
+
+[Mount]
+What=/home/.innkeeper/containers
+Where=/run/innkeeper/backupvolumes
+Type=none
+Options=bind,ro,nosymfollow,nosuid,nodev
+DirectoryMode=0700

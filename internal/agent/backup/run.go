@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -21,30 +22,68 @@ import (
 
 // service is the half of a backup that runs in its sandbox.
 type service struct {
-	// restic is the program; files, config, out and repository are where the
-	// sandbox has them, and credentials where systemd put those.
-	restic                                      string
-	files, config, out, credentials, cache, tmp string
-	log                                         io.Writer
+	// restic is the program; the others are where the sandbox has them, and
+	// credentials where systemd put those.
+	restic                               string
+	files, databases, containers, config string
+	out, credentials, cache, tmp         string
+	log                                  io.Writer
+	// dir is where restic runs, if that matters.
+	dir string
+	// lacks says which part was not there to be backed up.
+	lacks string
 }
 
-// Main is `innkeeperd backup`, which innkeeper-backup@.service runs.
+// Podman keeps an account's volumes in volumesDir of storageDir, in the
+// account's containers' folder. All of that belongs to the project, so any part
+// may be a link: the kernel must be the one to walk through it, as the view of
+// it follows none. systemd would look links up by itself.
+const (
+	storageDir = ".local/share/containers/storage"
+	volumesDir = "volumes"
+)
+
+// Main is `innkeeperd backup`. innkeeper-backup@.service pauses the project and
+// lets it go on, and innkeeper-backup-copy@.service does each step in between,
+// in its sandbox.
 func Main(ctx context.Context, args []string, log io.Writer) error {
-	if len(args) != 1 || args[0] != "run" {
-		return errors.New("usage: innkeeperd backup run (systemd starts this)")
+	if len(args) == 2 {
+		p, step, acct := newPauser(log), args[0], args[1] //nolint:gosec // there are two
+		switch step {
+		case "pause":
+			return p.pause(ctx, acct)
+		case "resume":
+			return p.resume(ctx, acct, false)
+		case "release":
+			return p.resume(ctx, acct, true)
+		}
+	}
+	if len(args) != 1 || args[0] != "step" {
+		return errors.New("usage: innkeeperd backup step, or pause|resume|release ACCOUNT (systemd starts these)")
 	}
 	s := &service{
-		restic: runtimes.Restic, files: insideFiles, config: insideConfig, out: insideOut,
+		restic: runtimes.Restic, files: insideFiles, databases: insideDatabases, containers: insideContainers, config: insideConfig, out: insideOut,
 		credentials: os.Getenv("CREDENTIALS_DIRECTORY"), cache: os.Getenv("CACHE_DIRECTORY"), tmp: os.TempDir(), log: log,
 	}
 	if s.credentials == "" {
 		return errors.New("systemd starts this, with the backup's credentials")
 	}
-	return s.run(ctx)
+	return s.step(ctx)
 }
 
-// run does the task and leaves its result, also when that is a failure.
-func (s *service) run(ctx context.Context) error {
+// next is the step to do: each leaves a file behind.
+func (s *service) next() string {
+	for _, step := range []struct{ leaves, name string }{{firstFile, "first"}, {ResultFile, "second"}} {
+		if _, err := os.Stat(filepath.Join(s.out, step.leaves)); err != nil { //nolint:gosec // the sandbox's own folder
+			return step.name
+		}
+	}
+	return "tidy"
+}
+
+// step does the next step, and leaves the result as it is then, also when that
+// is a failure. After one, systemd starts no further step.
+func (s *service) step(ctx context.Context) error {
 	b, err := os.ReadFile(filepath.Join(s.credentials, TaskFile)) //nolint:gosec // systemd names the folder
 	if err != nil {
 		return err
@@ -53,21 +92,87 @@ func (s *service) run(ctx context.Context) error {
 	if err := json.Unmarshal(b, &t); err != nil {
 		return fmt.Errorf("read the task: %w", err)
 	}
-	r := s.do(ctx, t)
-	if b, err = json.Marshal(r); err != nil {
-		return err
+	r := Result{ID: t.ID}
+	switch s.next() {
+	case "first":
+		// It does most of the work, while the project runs. Only what is
+		// wrong with the repository is of interest here.
+		var out output
+		if out, r.Problem = s.backup(ctx, t, "--tag", firstPass); r.Problem == "" {
+			if sum, err := summaryOf(out.stdout); err == nil {
+				r.Added = sum.Added
+			}
+			return s.leave(firstFile, r)
+		}
+	case "second":
+		var out output
+		if out, r.Problem = s.backup(ctx, t, tagsOf(t)...); r.Problem != "" {
+			break
+		}
+		sum, err := summaryOf(out.stdout)
+		if err != nil {
+			r.Problem = "restic did not say what it backed up: " + err.Error()
+			break
+		}
+		var first Result
+		if b, err := os.ReadFile(filepath.Join(s.out, firstFile)); err == nil { //nolint:gosec // the sandbox's own folder
+			_ = json.Unmarshal(b, &first)
+		}
+		r.Snapshot, r.Files, r.Bytes, r.Added = sum.SnapshotID, sum.Files, sum.Bytes, first.Added+sum.Added
+		r.Missing = s.missing(out)
+		if s.lacks != "" {
+			r.Missing = strings.TrimPrefix(r.Missing+". "+s.lacks, ". ")
+		}
+	case "tidy":
+		// The new backup is there already: what fails here does not undo it.
+		if b, err = os.ReadFile(filepath.Join(s.out, ResultFile)); err != nil { //nolint:gosec // the sandbox's own folder
+			return err
+		}
+		if err := json.Unmarshal(b, &r); err != nil {
+			return err
+		}
+		s.tidy(ctx, t, &r)
 	}
-	name := filepath.Join(s.out, ResultFile)
-	if err := os.WriteFile(name+".new", b, 0o600); err != nil { //nolint:gosec // the sandbox's own folder
-		return err
-	}
-	if err := os.Rename(name+".new", name); err != nil { //nolint:gosec // as above
+	if err := s.leave(ResultFile, r); err != nil {
 		return err
 	}
 	if r.Problem != "" {
 		return errors.New(r.Problem)
 	}
 	return nil
+}
+
+// firstFile is what the first pass came to. It is no result: there is no
+// backup until the second.
+const firstFile = "first.json"
+
+// leave writes a result down: ResultFile is for the agent.
+func (s *service) leave(file string, r Result) error {
+	b, err := json.Marshal(r)
+	if err != nil {
+		return err
+	}
+	name := filepath.Join(s.out, file)
+	if err := os.WriteFile(name+".new", b, 0o600); err != nil { //nolint:gosec // the sandbox's own folder
+		return err
+	}
+	return os.Rename(name+".new", name) //nolint:gosec // as above
+}
+
+// The tags of snapshots: ours, those of a first pass, which are no backups and
+// go once the second is done, and what a backup is.
+const (
+	ourTag     = "innkeeper"
+	firstPass  = "innkeeper-first-pass"
+	nightlyTag = "nightly"
+)
+
+func tagsOf(t Task) []string {
+	tags := []string{"--tag", ourTag, "--tag", "backup-" + t.ID}
+	if t.Nightly {
+		tags = append(tags, "--tag", nightlyTag)
+	}
+	return tags
 }
 
 // excluded are what a backup leaves out, besides folders that say themselves
@@ -84,40 +189,38 @@ var excluded = []string{
 	"sites/*/public/wp-content/cache",
 }
 
-func (s *service) do(ctx context.Context, t Task) Result {
-	r := Result{ID: t.ID}
-	args := []string{
-		"backup", "--json", "--quiet", "--host", t.Account, "--group-by", "host", "--exclude-caches",
-		"--tag", "innkeeper", "--tag", "backup-" + t.ID,
-	}
-	if t.Nightly {
-		args = append(args, "--tag", "nightly")
-	}
+// backup runs one pass, and makes the repository if there is none. The second
+// value says why there is no snapshot, or is empty.
+func (s *service) backup(ctx context.Context, t Task, tags ...string) (output, string) {
+	args := []string{"backup", "--json", "--quiet", "--host", t.Account, "--group-by", "host", "--exclude-caches"}
+	args = append(args, tags...)
 	for _, e := range excluded {
 		args = append(args, "--exclude", filepath.Join(s.files, e))
 	}
 	args = append(args, s.files, s.config)
+	if _, err := os.Stat(s.databases); err == nil { // a project may have none
+		args = append(args, s.databases)
+	}
+	storage := filepath.Join(s.containers, storageDir)
+	if fi, err := os.Lstat(filepath.Join(storage, volumesDir)); err == nil && fi.IsDir() {
+		// restic runs in storage, so that they are /volumes in the backup.
+		s.dir = storage
+		defer func() { s.dir = "" }()
+		args = append(args, volumesDir)
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		s.lacks = "The data of the project's container apps could not be read: it is not where it should be"
+	}
 	out := s.unlocked(ctx, t, args...)
 	if out.code == exitNoRepository {
 		if made := s.exec(ctx, t, "init"); made.code != 0 {
-			r.Problem = made.problem("make the project's repository")
-			return r
+			return made, made.problem("make the project's repository")
 		}
 		out = s.exec(ctx, t, args...)
 	}
 	if out.code != 0 && out.code != exitSomeUnread {
-		r.Problem = out.problem("back the project up")
-		return r
+		return out, out.problem("back the project up")
 	}
-	sum, err := summaryOf(out.stdout)
-	if err != nil {
-		r.Problem = "restic did not say what it backed up: " + err.Error()
-		return r
-	}
-	r.Snapshot, r.Files, r.Bytes, r.Added = sum.SnapshotID, sum.Files, sum.Bytes, sum.Added
-	r.Missing = s.missing(out)
-	s.tidy(ctx, t, &r)
-	return r
+	return out, ""
 }
 
 // Exit statuses of restic.
@@ -140,10 +243,11 @@ func (s *service) unlocked(ctx context.Context, t Task, args ...string) output {
 }
 
 // tidy removes old backups, and checks the repository if that is asked for.
-// The new backup is there already: what fails here does not undo it.
 func (s *service) tidy(ctx context.Context, t Task, r *Result) {
+	// The first pass, and those of backups that were cut short.
+	s.unlocked(ctx, t, "forget", "--quiet", "--group-by", "", "--tag", firstPass, "--unsafe-allow-remove-all")
 	args := []string{
-		"forget", "--json", "--quiet", "--group-by", "", "--tag", "innkeeper",
+		"forget", "--json", "--quiet", "--group-by", "", "--tag", ourTag,
 		// Counted from the newest, so the last ones stay when backups stop.
 		"--keep-within", strconv.FormatUint(uint64(t.Keep.Days), 10) + "d",
 	}
@@ -221,6 +325,7 @@ func (s *service) exec(ctx context.Context, t Task, args ...string) output {
 		args = append([]string{"--no-cache"}, args...) // it is as near as a cache
 	}
 	cmd := exec.CommandContext(ctx, s.restic, args...) //nolint:gosec // the agent's own program and arguments
+	cmd.Dir = s.dir
 	cmd.Env = []string{
 		"PATH=/usr/bin:/bin", "HOME=" + s.tmp, "TMPDIR=" + s.tmp, "LANG=C.UTF-8",
 		"RESTIC_REPOSITORY=" + t.Repository,
@@ -351,8 +456,8 @@ func (s *service) missing(o output) string {
 		if why == "" {
 			why = m.Error.Message
 		}
-		if rel, err := filepath.Rel(s.files, m.Item); err == nil && len(names) < maxNamed {
-			names = append(names, strconv.Quote(rel))
+		if len(names) < maxNamed {
+			names = append(names, strconv.Quote(s.shown(m.Item)))
 		}
 	}
 	if n == 0 {
@@ -362,9 +467,22 @@ func (s *service) missing(o output) string {
 	if n > len(names) {
 		what = strings.TrimPrefix(fmt.Sprintf("%s and %d more", what, n-len(names)), " and ")
 	}
-	why = strings.ReplaceAll(why, s.files+"/", "")
+	for _, dir := range []string{s.files, filepath.Join(s.containers, storageDir)} {
+		why = strings.ReplaceAll(why, dir+"/", "")
+	}
 	if len(why) > 300 {
 		why = strings.ToValidUTF8(why[:300], "") + "…"
 	}
 	return "Could not read " + what + ": " + why
+}
+
+// shown is a file's name for people: as it is in the project's home, or for
+// the others such as volumes/shop_data/_data/x.
+func (s *service) shown(name string) string {
+	for _, dir := range []string{s.files, filepath.Join(s.containers, storageDir), filepath.Dir(s.files)} {
+		if rel, ok := strings.CutPrefix(name, strings.TrimSuffix(dir, "/")+"/"); ok {
+			return rel
+		}
+	}
+	return name
 }

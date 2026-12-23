@@ -17,7 +17,9 @@ import (
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	"github.com/yacineoualid/innkeeper/internal/agent/backup"
+	"github.com/yacineoualid/innkeeper/internal/agent/dump"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
+	"github.com/yacineoualid/innkeeper/internal/hosting/database"
 )
 
 const (
@@ -158,7 +160,7 @@ func TestBackups(t *testing.T) {
 	b.step(t.Context())
 	got, _ := read(backupID, "alice")
 	if got.GetSnapshot() != "abc" || got.GetFiles() != 3 || got.GetBytes() != 100 || got.GetAddedBytes() != 50 || got.GetStoredBytes() != 70 || !got.GetPruned() ||
-		!got.GetChecked() || got.GetDamage() != "d" || got.GetMissing() != "m" || !slices.Equal(got.GetSnapshots().GetIds(), []string{"abc", "def"}) || got.GetProblem() != "" {
+		!got.GetChecked() || got.GetDamage() != "d" || got.GetMissing() != "m." || !slices.Equal(got.GetSnapshots().GetIds(), []string{"abc", "def"}) || got.GetProblem() != "" {
 		t.Errorf("result %v", got)
 	}
 	for _, name := range []string{"password", "s3", "task", "config"} {
@@ -249,4 +251,138 @@ func TestBackupsInTheBackground(t *testing.T) {
 	cancel()
 	<-done
 	t.Fatal("the backup did not end")
+}
+
+// withDatabases gives alice databases of both engines.
+func withDatabases(b *backups, m, pg *fakeEngine) {
+	b.databases = &databases{engines: map[string]Engine{database.MariaDB: m, database.PostgreSQL: pg}, objects: func(string) []*agentv1.DesiredObject {
+		return []*agentv1.DesiredObject{
+			dbObject("alice", database.MariaDB, "alice_shop"), dbObject("alice", database.MariaDB, "alice_blog"),
+			dbObject("alice", database.PostgreSQL, "alice_api"), dbObject("bob", database.MariaDB, "bob_shop"),
+		}
+	}}
+}
+
+func TestBackupsOfDatabases(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(root+"/home/alice", 0o755); err != nil { //nolint:gosec // as on a server
+		t.Fatal(err)
+	}
+	b, units := testBackups(t, root)
+	m, pg := &fakeEngine{installed: true}, &fakeEngine{installed: true}
+	withDatabases(b, m, pg)
+	if _, err := b.host.Try(t.Context(), backup.Place{Directory: "/srv/backups"}); err != nil {
+		t.Fatal(err)
+	}
+	const unit = "innkeeper-backup@alice.service"
+	dir := filepath.Join(root, backup.Dir, "alice")
+	// The dumps are there when the service starts.
+	var dumps []string
+	units.started = func(string) {
+		dumps, _ = filepath.Glob(dir + "/databases/*/*")
+		units.states[unit] = unitState{Active: "inactive", Result: "success"}
+		_ = os.WriteFile(dir+"/out/result.json", []byte(fmt.Sprintf(`{"id":%q,"snapshot":"abc"}`, b.states["alice"].ID)), 0o600)
+		_ = os.WriteFile(dir+"/pause", []byte(`{"frozen":true}`), 0o600)
+	}
+	run := func(id string) *agentv1.BackupResult {
+		t.Helper()
+		dumps, m.calls, pg.calls = nil, nil, nil
+		if resp := b.start(startBackup(id, "alice")); resp.GetError() != nil {
+			t.Fatal(resp)
+		}
+		b.step(t.Context())
+		b.step(t.Context())
+		if left, _ := filepath.Glob(dir + "/databases"); left != nil {
+			t.Errorf("the dumps stayed: %v", left)
+		}
+		return b.read(&agentv1.ReadBackupRequest{Id: id, Account: "alice"}).GetReadBackup().GetResult()
+	}
+	if got := run(backupID); got.GetProblem() != "" || got.GetMissing() != "" || got.GetWhileRunning() {
+		t.Errorf("result %v", got)
+	}
+	if want := []string{dir + "/databases/mariadb/alice_blog.sql", dir + "/databases/mariadb/alice_shop.sql", dir + "/databases/postgresql/alice_api.sql"}; !slices.Equal(dumps, want) {
+		t.Errorf("dumps %q", dumps)
+	}
+	const user = "ik_tmp_1800000000_0123456789abcdef"
+	if len(m.calls) != 4 || !strings.HasPrefix(m.calls[0], "temporary alice_blog,alice_shop until ") ||
+		!slices.Equal(m.calls[1:], []string{"dump alice_blog as " + user, "dump alice_shop as " + user, "drop temporary " + user}) {
+		t.Errorf("calls %q", m.calls)
+	}
+
+	// One that fails is left out, and the others are not.
+	m.dump = func(_ context.Context, r dump.Request) error {
+		if r.Database == "alice_shop" {
+			return errors.New("the table orders is broken")
+		}
+		return &dump.PartialError{Missing: "view totals: ERROR 1356"}
+	}
+	pg.installed = false
+	got := run(backupIDTwo)
+	if want := "Of the MariaDB database alice_blog, this could not be backed up: view totals: ERROR 1356. " +
+		"The MariaDB database alice_shop could not be backed up: the table orders is broken. " +
+		"The PostgreSQL database alice_api could not be backed up: PostgreSQL is not on the server yet."; got.GetMissing() != want || got.GetSnapshot() != "abc" {
+		t.Errorf("result %v", got)
+	}
+	if want := []string{dir + "/databases/mariadb/alice_blog.sql"}; !slices.Equal(dumps, want) {
+		t.Errorf("dumps %q", dumps)
+	}
+
+	// An agent that stops meanwhile does not start the service, and the next
+	// one begins again.
+	ctx, stop := context.WithCancel(t.Context())
+	pg.installed = true
+	m.dump = func(context.Context, dump.Request) error { stop(); return ctx.Err() }
+	units.take()
+	if resp := b.start(startBackup(backupID, "alice")); resp.GetError() != nil {
+		t.Fatal(resp)
+	}
+	b.step(ctx)
+	if slices.Contains(units.take(), "start --no-block "+unit) || b.states["alice"].Phase != backupPreparing {
+		t.Errorf("the service started though the agent stopped: %+v", b.states["alice"])
+	}
+	m.dump = nil
+	b.step(t.Context())
+	b.step(t.Context())
+	if got := b.read(&agentv1.ReadBackupRequest{Id: backupID, Account: "alice"}).GetReadBackup().GetResult(); got.GetSnapshot() != "abc" || got.GetMissing() != "" {
+		t.Errorf("after a restart: %v", got)
+	}
+}
+
+// TestRemoveAccountWhileDumping: nothing is written once the account is gone.
+func TestRemoveAccountWhileDumping(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(root+"/home/alice", 0o755); err != nil { //nolint:gosec // as on a server
+		t.Fatal(err)
+	}
+	b, units := testBackups(t, root)
+	m := &fakeEngine{installed: true}
+	withDatabases(b, m, &fakeEngine{installed: true})
+	if _, err := b.host.Try(t.Context(), backup.Place{Directory: "/srv/backups"}); err != nil {
+		t.Fatal(err)
+	}
+	at := make(chan struct{})
+	m.dump = func(ctx context.Context, _ dump.Request) error {
+		select {
+		case at <- struct{}{}:
+		default:
+		}
+		<-ctx.Done()
+		return ctx.Err()
+	}
+	if resp := b.start(startBackup(backupID, "alice")); resp.GetError() != nil {
+		t.Fatal(resp)
+	}
+	done := make(chan struct{})
+	go func() { b.step(t.Context()); close(done) }()
+	<-at
+	if err := b.removeAccount(t.Context(), "alice"); err != nil {
+		t.Fatal(err)
+	}
+	<-done
+	if _, err := os.Stat(filepath.Join(root, backup.Dir, "alice")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("something is left: %v", err)
+	}
+	if slices.Contains(units.take(), "start --no-block innkeeper-backup@alice.service") {
+		t.Error("the service started without its account")
+	}
 }

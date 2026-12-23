@@ -41,9 +41,13 @@ const (
 	// S3File is in the form of the AWS tools' credentials file. It is empty
 	// for a directory.
 	S3File = "s3"
-	// ConfigDir has ConfigFile, the project's configuration.
+	// ConfigDir has ConfigFile, the project's configuration, and ServerFile,
+	// what a restore must know of this server.
 	ConfigDir  = "config"
 	ConfigFile = "project.json"
+	ServerFile = "server.json"
+	// DatabasesDir has the dumps, by engine.
+	DatabasesDir = "databases"
 	// OutDir is the service's to write: ResultFile.
 	OutDir     = "out"
 	ResultFile = "result.json"
@@ -54,6 +58,8 @@ const (
 // What the service sees (packaging/systemd/innkeeper-backup@.service).
 const (
 	insideFiles      = "/files"
+	insideDatabases  = "/databases"
+	insideContainers = "/containers"
 	insideConfig     = "/config"
 	insideOut        = "/out"
 	insideRepository = "/repository"
@@ -100,6 +106,9 @@ type Result struct {
 	Added uint64 `json:"added,omitempty"`
 	// Missing says what could not be read.
 	Missing string `json:"missing,omitempty"`
+	// WhileRunning says that the project's programs did not stand still, or
+	// not until the backup was done.
+	WhileRunning bool `json:"while_running,omitempty"`
 	// Snapshots are all that the repository has now; nil if they could not be
 	// listed.
 	Snapshots []string `json:"snapshots,omitempty"`

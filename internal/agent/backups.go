@@ -6,16 +6,23 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
 	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	"github.com/yacineoualid/innkeeper/internal/agent/backup"
+	"github.com/yacineoualid/innkeeper/internal/agent/dump"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
+	"github.com/yacineoualid/innkeeper/internal/hosting/container"
 )
 
 // backups backs projects up when the control plane asks for it (ADR-0028). One
@@ -24,6 +31,8 @@ import (
 type backups struct {
 	host  *backup.Host
 	units unitManager
+	// databases knows the accounts' databases and their engines.
+	databases *databases
 	// objects are the node's desired objects of a kind.
 	objects func(kind string) []*agentv1.DesiredObject
 	isRoot  func() bool
@@ -36,11 +45,20 @@ type backups struct {
 	// states are the last backups, by account.
 	states map[string]*backupState
 	loaded bool
+	// dumping is the account whose databases are being dumped, if any.
+	dumping *dumping
 }
 
-func newBackups(tool func(ctx context.Context, tool string) error) *backups {
+// dumping is what it takes to end an account's dumps.
+type dumping struct {
+	acct   string
+	cancel context.CancelFunc
+	done   chan struct{}
+}
+
+func newBackups(tool func(ctx context.Context, tool string) error, dbs *databases) *backups {
 	return &backups{
-		host: backup.NewHost(tool), units: systemctlUnits{root: "/"}, isRoot: func() bool { return os.Geteuid() == 0 },
+		databases: dbs, host: backup.NewHost(tool), units: systemctlUnits{root: "/"}, isRoot: func() bool { return os.Geteuid() == 0 },
 		log: slog.Default(), poll: 2 * time.Second, wake: make(chan struct{}, 1),
 	}
 }
@@ -58,6 +76,8 @@ type backupState struct {
 	Phase string `json:"phase"`
 	// Asked is when the service was started.
 	Asked time.Time `json:"asked,omitzero"`
+	// Missing says which databases could not be dumped before that.
+	Missing []string `json:"missing,omitempty"`
 	// Result is there once it ended.
 	Result *backup.Result `json:"result,omitempty"`
 }
@@ -141,17 +161,25 @@ func (b *backups) try(ctx context.Context, r *agentv1.TryBackupPlaceRequest) *ag
 	}}}
 }
 
-// known reports whether an account is this node's and not being removed.
-func (b *backups) known(acct string) bool {
+// factsOf returns what a restore must know of an account on this server, or
+// false if the account is not this node's, or is being removed.
+func (b *backups) factsOf(acct string) (backup.ServerFacts, bool) {
+	var facts backup.ServerFacts
 	if b.objects == nil {
-		return false
+		return facts, false
 	}
+	known := false
 	for _, o := range b.objects(account.Kind) {
 		if o.GetAccount().GetName() == acct && !o.GetDeleted() {
-			return true
+			facts.UID, known = o.GetAccount().GetUid(), true
 		}
 	}
-	return false
+	for _, o := range b.objects(container.Kind) {
+		if c := o.GetContainerApp(); c.GetAccount() == acct {
+			facts.IDBase = c.GetIdBase()
+		}
+	}
+	return facts, known
 }
 
 // start takes a backup on. Getting restic may take a while, so the background
@@ -172,7 +200,8 @@ func (b *backups) start(r *agentv1.StartBackupRequest) *agentv1.AgentResponse {
 		return refusal(agentv1.AgentError_CODE_FAILED, "backups are made by systemd services, and need an agent that runs as root")
 	}
 	acct := r.GetAccount()
-	if !b.known(acct) {
+	facts, ok := b.factsOf(acct)
+	if !ok {
 		return refusal(agentv1.AgentError_CODE_NOT_FOUND, "the account is not on this server")
 	}
 	if fi, err := os.Lstat(filepath.Join(b.host.Root, account.Home(acct))); err != nil || !fi.IsDir() {
@@ -193,7 +222,7 @@ func (b *backups) start(r *agentv1.StartBackupRequest) *agentv1.AgentResponse {
 	task := backup.Task{
 		ID: r.GetId(), Account: acct, Nightly: r.GetNightly(), Keep: keep, Prune: r.GetPrune(), CheckPart: r.GetCheckPart(),
 	}
-	if err := b.host.Prepare(task, place, r.GetRepository(), r.GetPassword(), r.GetConfiguration()); err != nil {
+	if err := b.host.Prepare(task, place, r.GetRepository(), r.GetPassword(), r.GetConfiguration(), facts); err != nil {
 		_ = b.host.Forget(acct)
 		return refusal(agentv1.AgentError_CODE_FAILED, oneLine(err))
 	}
@@ -222,7 +251,7 @@ func (b *backups) read(r *agentv1.ReadBackupRequest) *agentv1.AgentResponse {
 	if got := st.Result; got != nil {
 		out.Result = &agentv1.BackupResult{
 			Problem: got.Problem, Snapshot: got.Snapshot, Files: got.Files, Bytes: got.Bytes, AddedBytes: got.Added, Missing: got.Missing,
-			StoredBytes: got.Stored, Pruned: got.Pruned, Checked: got.Checked, Damage: got.Damage,
+			StoredBytes: got.Stored, Pruned: got.Pruned, Checked: got.Checked, Damage: got.Damage, WhileRunning: got.WhileRunning,
 		}
 		if got.Snapshots != nil {
 			out.Result.Snapshots = &agentv1.SnapshotList{Ids: got.Snapshots}
@@ -296,11 +325,15 @@ func (b *backups) begin(ctx context.Context, acct string, st *backupState) *back
 	if err := b.host.EnsureTool(ctx); err != nil {
 		return &backup.Result{ID: st.ID, Problem: "restic, which makes the backups, could not be downloaded: " + oneLine(err)}
 	}
+	missing, whole := b.dumpAll(ctx, acct, st)
+	if !whole {
+		return nil // the agent stops, and the next one begins again; or the account goes
+	}
 	unit := backup.Unit(acct)
 	_ = b.units.Systemctl(ctx, "reset-failed", unit) // from the last one
 	// Set first: a service that is started and forgotten would run beside the
 	// next one.
-	if !b.change(acct, st, func() { st.Phase, st.Asked = backupStarted, b.host.Now() }) {
+	if !b.change(acct, st, func() { st.Phase, st.Asked, st.Missing = backupStarted, b.host.Now(), missing }) {
 		return nil
 	}
 	// Without --no-block, systemctl waits for the end.
@@ -308,6 +341,96 @@ func (b *backups) begin(ctx context.Context, acct string, st *backupState) *back
 		return &backup.Result{ID: st.ID, Problem: "the backup's service did not start: " + oneLine(err)}
 	}
 	return nil
+}
+
+// dumpAll is dump, unless the account is removed meanwhile, or the agent stops:
+// it then returns false.
+func (b *backups) dumpAll(ctx context.Context, acct string, st *backupState) (missing []string, whole bool) {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	d := &dumping{acct: acct, cancel: cancel, done: make(chan struct{})}
+	b.mu.Lock()
+	if b.states[acct] != st {
+		b.mu.Unlock()
+		return nil, false
+	}
+	b.dumping = d
+	b.mu.Unlock()
+	defer func() {
+		b.mu.Lock()
+		b.dumping = nil
+		b.mu.Unlock()
+		close(d.done)
+	}()
+	missing = b.dump(ctx, acct)
+	return missing, ctx.Err() == nil
+}
+
+// dumpLimit is how long an account's databases may take, all together.
+const dumpLimit = 6 * time.Hour
+
+// dump writes an account's databases to files, before its other files are
+// read: what the database names, such as an upload, is then there. It returns
+// what could not be dumped, for people. The rest is backed up all the same.
+func (b *backups) dump(ctx context.Context, acct string) (missing []string) {
+	if b.databases == nil {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, dumpLimit)
+	defer cancel()
+	if err := b.host.RemoveDumps(acct); err != nil {
+		return []string{"The databases could not be backed up: " + oneLine(err)}
+	}
+	uid, gid, err := b.host.Owner()
+	if err != nil {
+		return []string{"The databases could not be backed up: " + oneLine(err)}
+	}
+	var as *syscall.Credential
+	if os.Geteuid() == 0 {
+		as = &syscall.Credential{Uid: uint32(uid), Gid: uint32(gid)} //nolint:gosec // a system user's
+	}
+	byEngine := b.databases.accountDatabases(acct)
+	for _, engine := range slices.Sorted(maps.Keys(byEngine)) {
+		names := byEngine[engine]
+		slices.Sort(names)
+		lacks := func(name string, err error) {
+			if errors.Is(err, context.DeadlineExceeded) {
+				err = errors.New("it took too long")
+			}
+			missing = append(missing, fmt.Sprintf("The %s database %s could not be backed up: %s", engineName(engine), name, oneLine(err)))
+		}
+		e := b.databases.engines[engine]
+		if e == nil || !e.Installed() {
+			for _, n := range names {
+				lacks(n, errors.New(engineName(engine)+" is not on the server yet"))
+			}
+			continue
+		}
+		user, password, err := e.CreateTemporaryUser(ctx, names, b.host.Now().Add(2*dumpLimit))
+		if err != nil {
+			for _, n := range names {
+				lacks(n, err)
+			}
+			continue
+		}
+		for _, n := range names {
+			err := e.Dump(ctx, dump.Request{
+				Database: n, User: user, Password: password, As: as,
+				Create: func(suffix string) (io.WriteCloser, error) { return b.host.CreateDump(acct, engine, n+suffix) },
+			})
+			var partial *dump.PartialError
+			if errors.As(err, &partial) {
+				missing = append(missing, fmt.Sprintf("Of the %s database %s, this could not be backed up: %s", engineName(engine), n, oneLine(partial)))
+			} else if err != nil {
+				b.host.RemoveDump(acct, engine, n)
+				lacks(n, err)
+			}
+		}
+		if err := e.DropTemporaryUser(context.WithoutCancel(ctx), user); err != nil {
+			b.log.Warn("drop the user of a backup; it goes when it expires", "engine", engine, "error", err)
+		}
+	}
+	return missing
 }
 
 // look returns a backup's result once its service ended.
@@ -321,11 +444,20 @@ func (b *backups) look(ctx context.Context, acct string, st *backupState) *backu
 	if goesOn(now) || now.Queued {
 		return nil
 	}
+	// The service does this itself, however it ends; but a project that stands
+	// still for good is worse than anything else that can happen here.
+	if err := b.host.Resume(ctx, acct); err != nil {
+		b.log.Error("let a project go on after its backup", "account", acct, "error", err)
+	}
 	got, err := b.host.Result(acct, st.ID)
 	if err != nil {
 		return &backup.Result{ID: st.ID, Problem: "what the backup says cannot be read: " + oneLine(err)}
 	}
 	if got != nil {
+		if got.Problem == "" {
+			got.WhileRunning = !b.host.AtRest(acct)
+			got.Missing = sentences(append(slices.Clone(st.Missing), got.Missing)...)
+		}
 		return got
 	}
 	why := "it was cut short"
@@ -337,6 +469,17 @@ func (b *backups) look(ctx context.Context, acct string, st *backupState) *backu
 		why += " (" + now.Result + ")"
 	}
 	return &backup.Result{ID: st.ID, Problem: "The backup did not end as it should: " + why}
+}
+
+// sentences makes one text of several, each with its full stop.
+func sentences(list ...string) string {
+	var out []string
+	for _, s := range list {
+		if s = strings.TrimRight(s, ". "); s != "" {
+			out = append(out, s+".")
+		}
+	}
+	return strings.Join(out, " ")
 }
 
 func (b *backups) end(ctx context.Context, acct string, st *backupState, r *backup.Result) {
@@ -356,7 +499,16 @@ func (b *backups) removeAccount(ctx context.Context, acct string) error {
 	b.mu.Lock()
 	b.load()
 	delete(b.states, acct)
+	d := b.dumping
 	b.mu.Unlock()
+	if d != nil && d.acct == acct { // it would write to what is removed below
+		d.cancel()
+		select {
+		case <-d.done:
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
 	if b.units.Running() {
 		if err := b.units.Systemctl(ctx, "stop", backup.Unit(acct)); err != nil && !strings.Contains(err.Error(), "not loaded") {
 			return err

@@ -33,6 +33,8 @@ type Host struct {
 	// HTTP reaches buckets when a place is tried.
 	HTTP *http.Client
 	Now  func() time.Time
+	// Free is the room that a folder's disk has left; nil asks the disk.
+	Free func(dir string) (uint64, error)
 }
 
 // NewHost returns the Host of a real server.
@@ -85,8 +87,9 @@ func (h *Host) dir(acct string, name ...string) string {
 }
 
 // Prepare writes what the service gets for a task, in the folder of the
-// account. repository is the project's ID.
-func (h *Host) Prepare(t Task, p Place, repository, password string, configuration []byte) error {
+// account. repository is its ID, and server what a restore must know of this
+// server.
+func (h *Host) Prepare(t Task, p Place, repository, password string, configuration []byte, server ServerFacts) error {
 	uid, gid, err := h.Owner()
 	if err != nil {
 		return err
@@ -114,6 +117,16 @@ func (h *Host) Prepare(t Task, p Place, repository, password string, configurati
 	if err != nil {
 		return err
 	}
+	server.Format = serverFormat
+	facts, err := json.Marshal(server)
+	if err != nil {
+		return err
+	}
+	for _, name := range []string{DatabasesDir, PauseFile, lateFile} {
+		if err := os.RemoveAll(h.dir(t.Account, name)); err != nil {
+			return err
+		}
+	}
 	for _, d := range []string{ConfigDir, OutDir} {
 		if err := os.RemoveAll(h.dir(t.Account, d)); err != nil {
 			return err
@@ -134,8 +147,8 @@ func (h *Host) Prepare(t Task, p Place, repository, password string, configurati
 		}
 	}
 	for name, body := range map[string][]byte{
-		filepath.Join(ConfigDir, ConfigFile): configuration,
-		TaskFile:                             task, PasswordFile: []byte(password), S3File: []byte(s3),
+		filepath.Join(ConfigDir, ConfigFile): configuration, filepath.Join(ConfigDir, ServerFile): facts,
+		TaskFile: task, PasswordFile: []byte(password), S3File: []byte(s3),
 	} {
 		if err := os.WriteFile(h.dir(t.Account, name), body, 0o600); err != nil {
 			return err
@@ -144,10 +157,104 @@ func (h *Host) Prepare(t Task, p Place, repository, password string, configurati
 	return nil
 }
 
+// ServerFacts are the numbers that the owners of files have on this server.
+// Another one may give the project others.
+type ServerFacts struct {
+	Format int `json:"format"`
+	// UID is the project's user and group.
+	UID uint32 `json:"uid"`
+	// IDBase is the first of the IDs that its containers' other users have; 0
+	// if it has no container apps.
+	IDBase uint32 `json:"id_base,omitempty"`
+}
+
+const serverFormat = 1
+
+// CreateDump makes a file for a database's dump.
+func (h *Host) CreateDump(acct, engine, name string) (io.WriteCloser, error) {
+	dir := h.dir(acct, DatabasesDir, engine)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return nil, err
+	}
+	f, err := os.OpenFile(filepath.Join(dir, name), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600) //nolint:gosec // the agent's own folder
+	if err != nil {
+		return nil, err
+	}
+	free := h.Free
+	if free == nil {
+		free = freeSpace
+	}
+	return &roomy{f: f, dir: dir, free: free}, nil
+}
+
+// RemoveDumps removes all of an account's dumps, such as those that an earlier
+// agent did not end.
+func (h *Host) RemoveDumps(acct string) error { return os.RemoveAll(h.dir(acct, DatabasesDir)) }
+
+// RemoveDump removes a database's files, when they are not whole.
+func (h *Host) RemoveDump(acct, engine, name string) {
+	files, _ := filepath.Glob(h.dir(acct, DatabasesDir, engine, name) + ".*") // a database's name has no pattern in it
+	for _, f := range files {
+		_ = os.Remove(f)
+	}
+}
+
+// roomy is a file that stops growing before the disk is full: other programs
+// need it too.
+type roomy struct {
+	f    *os.File
+	dir  string
+	free func(dir string) (uint64, error)
+	// left is what may be written until the disk is looked at again.
+	left int
+}
+
+const lookAfter = 16 << 20
+
+func (r *roomy) Write(p []byte) (int, error) {
+	if r.left < len(p) {
+		free, err := r.free(r.dir)
+		if err != nil {
+			return 0, err
+		}
+		if free < minFree {
+			return 0, errors.New("there is not enough room on the server's disk for a copy of it")
+		}
+		r.left = max(lookAfter, len(p))
+	}
+	r.left -= len(p)
+	return r.f.Write(p)
+}
+
+func (r *roomy) Close() error { return r.f.Close() }
+
+func freeSpace(dir string) (uint64, error) {
+	var st unix.Statfs_t
+	if err := unix.Statfs(dir, &st); err != nil {
+		return 0, err
+	}
+	return st.Bavail * uint64(st.Bsize), nil //nolint:gosec // positive
+}
+
+// Resume lets an account's programs go on if a backup left them standing.
+func (h *Host) Resume(ctx context.Context, acct string) error {
+	return h.pauser().resume(ctx, acct, false)
+}
+
+// AtRest reports whether an account's programs stood still while its files were
+// read, or it had none.
+func (h *Host) AtRest(acct string) bool { return h.pauser().atRest(acct) }
+
+func (h *Host) pauser() *pauser {
+	p := newPauser(io.Discard)
+	p.root = h.Root
+	return p
+}
+
 // Forget removes a task's secrets, and what it was made from.
 func (h *Host) Forget(acct string) error {
 	var errs []error
-	for _, name := range []string{TaskFile, PasswordFile, S3File, ConfigDir, RepositoryLink} {
+	for _, name := range []string{TaskFile, PasswordFile, S3File, ConfigDir, RepositoryLink, DatabasesDir, PauseFile, lateFile} {
 		errs = append(errs, os.RemoveAll(h.dir(acct, name)))
 	}
 	return errors.Join(errs...)

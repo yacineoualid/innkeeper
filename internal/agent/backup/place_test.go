@@ -89,7 +89,9 @@ func TestPrepareInADirectory(t *testing.T) {
 	h := host(t)
 	task := Task{ID: testID, Account: "alice", Keep: Keep{Days: 7}}
 	place := Place{Directory: "/mnt/disk"}
-	prepare := func() error { return h.Prepare(task, place, testRepository, testPassword, []byte(`{"format":1}`)) }
+	prepare := func() error {
+		return h.Prepare(task, place, testRepository, testPassword, []byte(`{"format":1}`), ServerFacts{UID: 100001, IDBase: 1000000000})
+	}
 	// A disk that is not mounted has no marker, and nothing is written to the
 	// folder that it would be mounted on.
 	if err := os.MkdirAll(h.Root+"/mnt/disk", 0o755); err != nil { //nolint:gosec // as a mount's folder is
@@ -112,7 +114,7 @@ func TestPrepareInADirectory(t *testing.T) {
 		t.Errorf("the repository is at %s, %v", to, err)
 	}
 	for name, want := range map[string]string{
-		"password": testPassword, "s3": "", "config/project.json": `{"format":1}`,
+		"password": testPassword, "s3": "", "config/project.json": `{"format":1}`, "config/server.json": `{"format":1,"uid":100001,"id_base":1000000000}`,
 		"task": `{"id":"` + testID + `","account":"alice","repository":"/repository","keep":{"days":7,"weeks":0,"months":0}}`,
 	} {
 		b, err := os.ReadFile(dir + "/" + name)
@@ -176,7 +178,7 @@ func TestPrepareInABucket(t *testing.T) {
 	t.Setenv("HTTPS_PROXY", "http://proxy.example:3128")
 	h := host(t)
 	s3 := &S3{Endpoint: "https://s3.example.com/", Region: "eu-1", Bucket: "backups", KeyID: "AK1", Key: "s3cr/et+="}
-	if err := h.Prepare(Task{ID: testID, Account: "alice"}, Place{S3: s3}, testRepository, testPassword, []byte("{}")); err != nil {
+	if err := h.Prepare(Task{ID: testID, Account: "alice"}, Place{S3: s3}, testRepository, testPassword, []byte("{}"), ServerFacts{}); err != nil {
 		t.Fatal(err)
 	}
 	dir := h.Root + Dir + "/alice"
@@ -199,7 +201,7 @@ func TestPrepareInABucket(t *testing.T) {
 		"no key":            {Endpoint: "https://s3.example.com", Bucket: "backups"},
 		"a region":          {Endpoint: "https://s3.example.com", Region: "x y", Bucket: "backups", KeyID: "a", Key: "b"},
 	} {
-		if err := h.Prepare(Task{ID: testID, Account: "alice"}, Place{S3: &bad}, testRepository, testPassword, nil); err == nil {
+		if err := h.Prepare(Task{ID: testID, Account: "alice"}, Place{S3: &bad}, testRepository, testPassword, nil, ServerFacts{}); err == nil {
 			t.Errorf("%s was taken", name)
 		}
 	}

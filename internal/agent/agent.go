@@ -110,7 +110,7 @@ func New(cfg Config, log *slog.Logger) *Agent {
 		}
 		procs, accts := newProcesses(php), newAccounts()
 		if m, ok := procs.runtimes.(*runtimes.Manager); ok {
-			accts.backups = newBackups(m.EnsureTool)
+			accts.backups = newBackups(m.EnsureTool, dbs)
 		}
 		cfg.Reconcilers = map[string]Reconciler{
 			account.Kind: accts, edgeapi.Kind: newEdge(), site.Kind: web,

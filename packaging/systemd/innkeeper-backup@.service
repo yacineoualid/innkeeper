@@ -1,72 +1,28 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-# Backs one project up with restic (ADR-0028, decision 5). The agent starts it,
-# after it wrote what is to be done to /var/lib/innkeeper/backup/%i.
+# Backs one project up (ADR-0028). The agent starts it, after it wrote what is
+# to be done to /var/lib/innkeeper/backup/%i. This service only says when; it
+# reads nothing of the project's. innkeeper-backup-copy@%i does the copying in
+# a sandbox, which no command of the same service could leave: the empty root
+# (TemporaryFileSystem=/) is there for commands with a "+" as well.
 [Unit]
 Description=Innkeeper: backing up %i
 Documentation=https://github.com/yacineoualid/innkeeper
-Requires=run-innkeeper-backuphome.mount
-After=run-innkeeper-backuphome.mount network.target
+StartLimitIntervalSec=0
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/innkeeperd backup run
+# Most of the work is done while the project runs. Then its programs stand
+# still, for ten seconds at most, and what changed since is copied again
+# (decision 4). "-" goes on with the backup if the project cannot be paused.
+# The last step removes old backups.
+ExecStart=/usr/bin/systemctl start innkeeper-backup-copy@%i.service
+ExecStart=-/usr/bin/innkeeperd backup pause %i
+ExecStart=/usr/bin/systemctl start innkeeper-backup-copy@%i.service
+ExecStart=-/usr/bin/innkeeperd backup resume %i
+ExecStart=/usr/bin/systemctl start innkeeper-backup-copy@%i.service
+# Whatever ends the service, the project goes on, and the copying ends.
+ExecStopPost=/usr/bin/innkeeperd backup resume %i
+ExecStopPost=/usr/bin/systemctl stop innkeeper-backup-copy@%i.service
 TimeoutStartSec=12h
-TimeoutStopSec=60
-KillMode=mixed
+TimeoutStopSec=90
 SyslogIdentifier=innkeeper-backup
-
-# A user of its own, whose one privilege is to read files whoever owns them.
-User=innkeeper-backup
-Group=innkeeper-backup
-AmbientCapabilities=CAP_DAC_READ_SEARCH
-CapabilityBoundingSet=CAP_DAC_READ_SEARCH
-NoNewPrivileges=yes
-
-# It sees the project's files, and nothing else of the server: a link that a
-# project puts in the way of a backup leads nowhere. The view of the homes
-# follows no links at all, or one could lead to the credentials below.
-TemporaryFileSystem=/:ro
-BindReadOnlyPaths=/run/innkeeper/backuphome/%i:/files:norbind
-BindReadOnlyPaths=/var/lib/innkeeper/backup/%i/config:/config:norbind
-BindPaths=/var/lib/innkeeper/backup/%i/out:/out:norbind
-# The project's folder where backups go, if that is a directory of the server.
-BindPaths=-/var/lib/innkeeper/backup/%i/repository:/repository:norbind
-BindReadOnlyPaths=/usr/bin/innkeeperd /opt/innkeeper/tools
-# To reach a bucket: names, and whom to trust.
-BindReadOnlyPaths=-/etc/resolv.conf -/etc/hosts -/etc/nsswitch.conf -/etc/ssl -/etc/pki -/usr/share/ca-certificates
-CacheDirectory=innkeeper-backup/%i
-CacheDirectoryMode=0700
-PrivateTmp=yes
-
-# What is to be done, the repository's password and the bucket's key.
-LoadCredential=task:/var/lib/innkeeper/backup/%i/task
-LoadCredential=password:/var/lib/innkeeper/backup/%i/password
-LoadCredential=s3:/var/lib/innkeeper/backup/%i/s3
-
-# The server's other work goes first.
-Nice=19
-CPUSchedulingPolicy=batch
-IOSchedulingClass=idle
-
-UMask=0077
-PrivateDevices=yes
-ProtectProc=invisible
-ProcSubset=pid
-ProtectClock=yes
-ProtectControlGroups=yes
-ProtectHostname=yes
-ProtectKernelLogs=yes
-ProtectKernelModules=yes
-ProtectKernelTunables=yes
-RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
-RestrictNamespaces=yes
-RestrictRealtime=yes
-RestrictSUIDSGID=yes
-LockPersonality=yes
-MemoryDenyWriteExecute=yes
-SystemCallArchitectures=native
-SystemCallFilter=@system-service
-SystemCallErrorNumber=EPERM
-# As the projects' own services on AlmaLinux (ADR-0005, decision 4); ignored
-# where there is no SELinux.
-SELinuxContext=-system_u:system_r:unconfined_service_t:s0

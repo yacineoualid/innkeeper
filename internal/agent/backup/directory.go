@@ -143,11 +143,9 @@ func prepareDirectory(root, dir, repository string, uid, gid int, chown func(nam
 	if err != nil {
 		return "", err
 	}
-	var st unix.Statfs_t
-	if err := unix.Statfs(at, &st); err != nil {
+	if free, err := freeSpace(at); err != nil {
 		return "", err
-	}
-	if free := st.Bavail * uint64(st.Bsize); free < minFree { //nolint:gosec // positive
+	} else if free < minFree {
 		return "", fmt.Errorf("the disk of %s is nearly full: less than 1 GB is left", dir)
 	}
 	at = filepath.Join(at, repository)
