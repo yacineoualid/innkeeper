@@ -97,6 +97,9 @@ message Backup {
   string problem = 10;
   // Where it is, as BackupPlace.name.
   string place = 11;
+  // The project's programs could not be paused while its files were read, or
+  // not to the end. A file that was written to just then may be damaged in it.
+  bool while_running = 12;
 }
 
 enum BackupKind {

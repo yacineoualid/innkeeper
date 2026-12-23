@@ -1326,9 +1326,10 @@ message TryBackupPlaceResponse {
   optional bool keeps_old_versions = 2;
 }
 
-// StartBackupRequest asks to back a project up. The backup goes on by itself;
-// ReadBackup tells how it does. Asked again with the same ID, nothing new
-// starts. While another backup runs on the server, the answer is BUSY.
+// StartBackupRequest asks to back a project up: its home, its databases, the
+// volumes of its container apps, and its configuration. The backup goes on by
+// itself; ReadBackup tells how it does. Asked again with the same ID, nothing
+// new starts. While another backup runs on the server, the answer is BUSY.
 message StartBackupRequest {
   // The backup's, a UUID.
   string id = 1;
@@ -1396,6 +1397,10 @@ message BackupResult {
   // The check was done, and what it found, for people; empty if nothing.
   bool checked = 10;
   string damage = 11;
+  // The project's programs did not stand still while its files were read, or
+  // not to the end: a file that was written to just then may be damaged in
+  // the backup.
+  bool while_running = 12;
 }
 
 message SnapshotList {

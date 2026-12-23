@@ -9248,9 +9248,10 @@ func (x *TryBackupPlaceResponse) GetKeepsOldVersions() bool {
 	return false
 }
 
-// StartBackupRequest asks to back a project up. The backup goes on by itself;
-// ReadBackup tells how it does. Asked again with the same ID, nothing new
-// starts. While another backup runs on the server, the answer is BUSY.
+// StartBackupRequest asks to back a project up: its home, its databases, the
+// volumes of its container apps, and its configuration. The backup goes on by
+// itself; ReadBackup tells how it does. Asked again with the same ID, nothing
+// new starts. While another backup runs on the server, the answer is BUSY.
 type StartBackupRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The backup's, a UUID.
@@ -9595,8 +9596,12 @@ type BackupResult struct {
 	// Data that no backup needs was removed.
 	Pruned bool `protobuf:"varint,9,opt,name=pruned,proto3" json:"pruned,omitempty"`
 	// The check was done, and what it found, for people; empty if nothing.
-	Checked       bool   `protobuf:"varint,10,opt,name=checked,proto3" json:"checked,omitempty"`
-	Damage        string `protobuf:"bytes,11,opt,name=damage,proto3" json:"damage,omitempty"`
+	Checked bool   `protobuf:"varint,10,opt,name=checked,proto3" json:"checked,omitempty"`
+	Damage  string `protobuf:"bytes,11,opt,name=damage,proto3" json:"damage,omitempty"`
+	// The project's programs did not stand still while its files were read, or
+	// not to the end: a file that was written to just then may be damaged in
+	// the backup.
+	WhileRunning  bool `protobuf:"varint,12,opt,name=while_running,json=whileRunning,proto3" json:"while_running,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -9706,6 +9711,13 @@ func (x *BackupResult) GetDamage() string {
 		return x.Damage
 	}
 	return ""
+}
+
+func (x *BackupResult) GetWhileRunning() bool {
+	if x != nil {
+		return x.WhileRunning
+	}
+	return false
 }
 
 type SnapshotList struct {
@@ -10427,7 +10439,7 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
 	"\aaccount\x18\x02 \x01(\tR\aaccount\"N\n" +
 	"\x12ReadBackupResponse\x128\n" +
-	"\x06result\x18\x01 \x01(\v2 .innkeeper.agent.v1.BackupResultR\x06result\"\xd8\x02\n" +
+	"\x06result\x18\x01 \x01(\v2 .innkeeper.agent.v1.BackupResultR\x06result\"\xfd\x02\n" +
 	"\fBackupResult\x12\x18\n" +
 	"\aproblem\x18\x01 \x01(\tR\aproblem\x12\x1a\n" +
 	"\bsnapshot\x18\x02 \x01(\tR\bsnapshot\x12\x14\n" +
@@ -10441,7 +10453,8 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\x06pruned\x18\t \x01(\bR\x06pruned\x12\x18\n" +
 	"\achecked\x18\n" +
 	" \x01(\bR\achecked\x12\x16\n" +
-	"\x06damage\x18\v \x01(\tR\x06damage\" \n" +
+	"\x06damage\x18\v \x01(\tR\x06damage\x12#\n" +
+	"\rwhile_running\x18\f \x01(\bR\fwhileRunning\" \n" +
 	"\fSnapshotList\x12\x10\n" +
 	"\x03ids\x18\x01 \x03(\tR\x03ids*\xaf\x01\n" +
 	"\vObjectState\x12\x1c\n" +

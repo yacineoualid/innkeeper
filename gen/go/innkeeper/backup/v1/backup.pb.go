@@ -598,7 +598,10 @@ type Backup struct {
 	// Why it failed, or what is missing from it, as sentences.
 	Problem string `protobuf:"bytes,10,opt,name=problem,proto3" json:"problem,omitempty"`
 	// Where it is, as BackupPlace.name.
-	Place         string `protobuf:"bytes,11,opt,name=place,proto3" json:"place,omitempty"`
+	Place string `protobuf:"bytes,11,opt,name=place,proto3" json:"place,omitempty"`
+	// The project's programs could not be paused while its files were read, or
+	// not to the end. A file that was written to just then may be damaged in it.
+	WhileRunning  bool `protobuf:"varint,12,opt,name=while_running,json=whileRunning,proto3" json:"while_running,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -710,6 +713,13 @@ func (x *Backup) GetPlace() string {
 	return ""
 }
 
+func (x *Backup) GetWhileRunning() bool {
+	if x != nil {
+		return x.WhileRunning
+	}
+	return false
+}
+
 // BackupPlace is where backups go.
 type BackupPlace struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -803,7 +813,7 @@ const file_innkeeper_backup_v1_backup_proto_rawDesc = "" +
 	"\x19SetNightlyBackupsResponse\"\x17\n" +
 	"\x15GetBackupPlaceRequest\"P\n" +
 	"\x16GetBackupPlaceResponse\x126\n" +
-	"\x05place\x18\x01 \x01(\v2 .innkeeper.backup.v1.BackupPlaceR\x05place\"\xaf\x03\n" +
+	"\x05place\x18\x01 \x01(\v2 .innkeeper.backup.v1.BackupPlaceR\x05place\"\xd4\x03\n" +
 	"\x06Backup\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x123\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x1f.innkeeper.backup.v1.BackupKindR\x04kind\x126\n" +
@@ -819,7 +829,8 @@ const file_innkeeper_backup_v1_backup_proto_rawDesc = "" +
 	"addedBytes\x12\x18\n" +
 	"\aproblem\x18\n" +
 	" \x01(\tR\aproblem\x12\x14\n" +
-	"\x05place\x18\v \x01(\tR\x05place\"\x83\x01\n" +
+	"\x05place\x18\v \x01(\tR\x05place\x12#\n" +
+	"\rwhile_running\x18\f \x01(\bR\fwhileRunning\"\x83\x01\n" +
 	"\vBackupPlace\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1b\n" +
 	"\tsame_disk\x18\x02 \x01(\bR\bsameDisk\x12C\n" +
