@@ -4,6 +4,7 @@ import { clone, create } from "@bufbuild/protobuf";
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
 import {
+  BackupService,
   Purpose,
   type Setup,
   type SetupAnswers,
@@ -15,6 +16,7 @@ import { Button, Card, Notice, PrimaryButton } from "@innkeeper/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
+import { placeAdvice } from "../../lib/backups.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
 import {
@@ -95,6 +97,17 @@ export function SettingsView({ canManage, email }: { canManage: boolean; email: 
       )}
     </div>
   );
+}
+
+/** What the server found when it tried the place for backups, if that matters. */
+function BackupPlaceAdvice() {
+  const place = useQuery(BackupService.method.getBackupPlace).data?.place;
+  if (!place) return null;
+  return placeAdvice(place).map((advice) => (
+    <Notice key={advice} tone="warning">
+      {advice}
+    </Notice>
+  ));
 }
 
 function ProfileFeatures() {
@@ -194,6 +207,7 @@ function Section({
               </div>
             ))}
           </dl>
+          {step === SetupStep.BACKUPS && <BackupPlaceAdvice />}
           {saved && <Notice tone="info">Saved.</Notice>}
           {canManage && (
             <div>

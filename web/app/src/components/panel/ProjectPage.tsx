@@ -9,6 +9,7 @@ import { formatTime } from "../../lib/format.ts";
 import { describeState, formatCpu, refreshInterval, stateDetail } from "../../lib/hosting.ts";
 import { formatBytes } from "../../lib/nodes.ts";
 import { can, Permission, useCurrentUser } from "../../lib/session.ts";
+import { Backups } from "./Backups.tsx";
 import { CatalogueCard } from "./Catalogue.tsx";
 import { ContainerAppsCard } from "./ContainerApps.tsx";
 import { Databases } from "./Databases.tsx";
@@ -75,6 +76,8 @@ export function ProjectPage({ id }: { id: string }) {
       <FilesCard projectId={project.id} canManage={canManage} />
 
       <TerminalCard projectId={project.id} canManage={canManage} />
+
+      <Backups projectId={project.id} canManage={canManage} />
 
       <Card title="Resources">
         <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[max-content_1fr]">

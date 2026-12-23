@@ -164,6 +164,10 @@ describe("summarise", () => {
       ["Backups", "An S3-compatible bucket"],
       ["Bucket", "https://s3.example.com / b"],
       ["Secret key", "Stored"],
+      [
+        "Kept",
+        "Every backup for 7 days, then one a week for 4 weeks, then one a month for 6 months",
+      ],
     ]);
     expect(summarise(SetupStep.AI, a, secrets)).toEqual([
       ["AI provider", "Anthropic"],

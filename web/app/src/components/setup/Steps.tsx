@@ -414,8 +414,8 @@ function BackupsStep({ answers, update, setup, secrets, setSecrets }: StepProps)
   return (
     <div className="flex flex-col gap-4">
       <Intro>
-        Where nightly backups of sites, databases and mail go. Backups start with milestone P1; this
-        stores where they will go.
+        Every project is backed up each night, encrypted, to the place you choose here. When you
+        save it, the server tries it with a small file.
       </Intro>
       <ChoiceGroup
         legend="Backups go to"
@@ -442,7 +442,7 @@ function BackupsStep({ answers, update, setup, secrets, setSecrets }: StepProps)
               if (a.backups) a.backups.localPath = e.target.value;
             })
           }
-          hint="An absolute path, ideally on another disk, such as /var/backups/innkeeper."
+          hint="An absolute path, ideally on another disk, such as /var/backups/innkeeper. On the same disk as the projects, backups do not survive the loss of the server."
           autoComplete="off"
         />
       )}
@@ -550,12 +550,84 @@ function BackupsStep({ answers, update, setup, secrets, setSecrets }: StepProps)
               autoComplete="off"
             />
           </div>
-          <p className="text-xs text-fg-muted">
-            The control plane will show an SSH public key to add to that user when backups start.
-          </p>
         </>
       )}
+      {b.target === BackupTarget.REMOTE && (
+        <Notice tone="warning">
+          Backups over SSH come in a later version. Until then, nothing is backed up. Choose a
+          directory or a bucket to have backups now.
+        </Notice>
+      )}
+      {(b.target === BackupTarget.LOCAL || b.target === BackupTarget.S3) && b.keep && (
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-2 text-sm font-medium">How long backups are kept</legend>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <KeepField
+              label="Every backup, days"
+              min={1}
+              max={366}
+              value={b.keep.days}
+              onChange={(n) =>
+                update((a) => {
+                  if (a.backups?.keep) a.backups.keep.days = n;
+                })
+              }
+            />
+            <KeepField
+              label="Then one a week, weeks"
+              min={0}
+              max={260}
+              value={b.keep.weeks}
+              onChange={(n) =>
+                update((a) => {
+                  if (a.backups?.keep) a.backups.keep.weeks = n;
+                })
+              }
+            />
+            <KeepField
+              label="Then one a month, months"
+              min={0}
+              max={120}
+              value={b.keep.months}
+              onChange={(n) =>
+                update((a) => {
+                  if (a.backups?.keep) a.backups.keep.months = n;
+                })
+              }
+            />
+          </div>
+          <p className="text-xs text-fg-muted">
+            What does not change is stored once, so older backups cost little.
+          </p>
+        </fieldset>
+      )}
     </div>
+  );
+}
+
+function KeepField({
+  label,
+  min,
+  max,
+  value,
+  onChange,
+}: {
+  label: string;
+  min: number;
+  max: number;
+  value: number;
+  onChange: (n: number) => void;
+}) {
+  return (
+    <Field
+      label={label}
+      type="number"
+      required
+      min={min}
+      max={max}
+      value={value}
+      onChange={(e) => onChange(Math.max(0, Math.trunc(Number(e.target.value))))}
+    />
   );
 }
 

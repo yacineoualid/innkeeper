@@ -5,6 +5,7 @@ import { useQuery } from "@connectrpc/connect-query";
 import {
   AISettingsSchema,
   AiProvider,
+  BackupRetentionSchema,
   BackupsSchema,
   BackupTarget,
   BusinessSchema,
@@ -26,6 +27,7 @@ import {
   TaxRegime,
 } from "@innkeeper/api";
 import type { Tone } from "@innkeeper/ui";
+import { defaultRetention, describeRetention } from "./backups.ts";
 import { nodeRoles, roleName } from "./nodes.ts";
 
 /** Features that a setup profile turns on (ADR-0014). */
@@ -176,7 +178,11 @@ export const nameserverChoices: Choice<Nameservers>[] = [
 export const backupTargets: Choice<BackupTarget>[] = [
   { value: BackupTarget.LOCAL, label: "A directory on this server" },
   { value: BackupTarget.S3, label: "An S3-compatible bucket" },
-  { value: BackupTarget.REMOTE, label: "Another server, over SSH" },
+  {
+    value: BackupTarget.REMOTE,
+    label: "Another server, over SSH",
+    hint: "Comes in a later version: nothing is backed up until then.",
+  },
   {
     value: BackupTarget.NONE,
     label: "No backups for now",
@@ -220,6 +226,7 @@ export function withDefaults(answers: SetupAnswers, setup: Setup, email: string)
   a.backups ??= create(BackupsSchema);
   a.backups.s3 ??= create(S3TargetSchema);
   a.backups.remote ??= create(RemoteTargetSchema);
+  a.backups.keep ??= create(BackupRetentionSchema, defaultRetention);
   a.business ??= create(BusinessSchema);
   a.ai ??= create(AISettingsSchema);
 
@@ -311,6 +318,9 @@ export function summarise(
       if (target === BackupTarget.REMOTE) {
         const r = b?.remote;
         rows.push(["Server", r?.host ? `${r.user}@${r.host}:${r.port || 22} ${r.path}` : ""]);
+      }
+      if (target === BackupTarget.LOCAL || target === BackupTarget.S3) {
+        rows.push(["Kept", describeRetention(b?.keep)]);
       }
       return rows;
     }
