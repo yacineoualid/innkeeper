@@ -247,6 +247,9 @@ message AgentRequest {
     TryBackupPlaceRequest try_backup_place = 31;
     StartBackupRequest start_backup = 32;
     ReadBackupRequest read_backup = 33;
+    ListBackupFilesRequest list_backup_files = 34;
+    StartRestoreRequest start_restore = 35;
+    ReadRestoreRequest read_restore = 36;
   }
 }
 
@@ -279,6 +282,9 @@ message AgentResponse {
     TryBackupPlaceResponse try_backup_place = 31;
     StartBackupResponse start_backup = 32;
     ReadBackupResponse read_backup = 33;
+    ListBackupFilesResponse list_backup_files = 34;
+    StartRestoreResponse start_restore = 35;
+    ReadRestoreResponse read_restore = 36;
   }
 }
 
@@ -1350,6 +1356,12 @@ message StartBackupRequest {
   // Also check the repository, and read a tenth of its data back: which one,
   // from 1 to 10. 0 for no check.
   uint32 check_part = 10;
+  // It is of the state before a restore. Older backups are not removed then,
+  // whatever keep says, as one of them is about to be put back. It is kept
+  // itself until forget names it.
+  bool before_restore = 11;
+  // Snapshots to remove, whatever keep says.
+  repeated string forget = 12;
 }
 
 // BackupRetention says how long backups are kept: all of them for some days,
@@ -1405,4 +1417,116 @@ message BackupResult {
 
 message SnapshotList {
   repeated string ids = 1;
+}
+
+// BackupSource is a backup to read from.
+message BackupSource {
+  // The hosting account.
+  string account = 1;
+  // As in StartBackupRequest.
+  string repository = 2;
+  BackupPlace place = 3;
+  string password = 4;
+  // The snapshot's ID, as BackupResult has it.
+  string snapshot = 5;
+}
+
+// ListBackupFilesRequest asks what is in a folder of a backup. The answer is
+// NOT_FOUND if the backup does not have it.
+message ListBackupFilesRequest {
+  BackupSource source = 1;
+  // "/files", which is the project's home, or "/databases", which has its
+  // databases' copies by engine; or a folder in one of them.
+  string path = 2;
+  // Also what is in the folders in it.
+  bool below = 3;
+}
+
+message ListBackupFilesResponse {
+  repeated BackupFile files = 1;
+  // There are more than fit in an answer.
+  bool truncated = 2;
+}
+
+// BackupFile is a file in a backup.
+message BackupFile {
+  // Its path from the folder that was asked for.
+  string path = 1;
+  BackupFileType type = 2;
+  // A file's, in bytes.
+  uint64 size = 3;
+  google.protobuf.Timestamp modified_at = 4;
+}
+
+enum BackupFileType {
+  BACKUP_FILE_TYPE_UNSPECIFIED = 0;
+  BACKUP_FILE_TYPE_FILE = 1;
+  BACKUP_FILE_TYPE_FOLDER = 2;
+  BACKUP_FILE_TYPE_LINK = 3;
+  // A FIFO, a socket or a device, which is not put back.
+  BACKUP_FILE_TYPE_OTHER = 4;
+}
+
+// StartRestoreRequest asks to put parts of a backup back. The restore goes on
+// by itself, also when the agent restarts; ReadRestore tells how it does.
+// Asked again with the same ID, nothing new starts. While the project is being
+// backed up, or another restore runs on the server, the answer is BUSY.
+//
+// Everything is fetched and checked first. If something fails then, nothing
+// was changed. If a database cannot be loaded in place, each gets back the
+// state from before.
+message StartRestoreRequest {
+  // The restore's, a UUID.
+  string id = 1;
+  BackupSource source = 2;
+  repeated RestoreItem items = 3;
+  // The name of a new folder in the home, for files that go beside what is
+  // there. Empty to put everything in the place of what is there.
+  string folder = 4;
+}
+
+// RestoreItem is a part of a backup to put back.
+message RestoreItem {
+  oneof item {
+    // A file or a folder, as its path from the home; "" for all of the home,
+    // which cannot go in the place of what is there.
+    string file = 1;
+    RestoreDatabase database = 2;
+  }
+}
+
+message RestoreDatabase {
+  // "mariadb" or "postgresql".
+  string engine = 1;
+  // Its name in the backup.
+  string name = 2;
+  // The database that is emptied and filled: the same, or a new one in the
+  // desired state, which the agent waits for.
+  string to = 3;
+}
+
+message StartRestoreResponse {}
+
+// ReadRestoreRequest asks how a restore does. The answer is NOT_FOUND if the
+// server does not know it: it knows the last one of each account.
+message ReadRestoreRequest {
+  string id = 1;
+  string account = 2;
+}
+
+message ReadRestoreResponse {
+  // Not set while it goes on.
+  RestoreResult result = 1;
+}
+
+// RestoreResult is what came of a restore.
+message RestoreResult {
+  // Why it failed, as sentences; empty if it did not. It says whether anything
+  // was changed.
+  string problem = 1;
+  // The folder in the home that the files are in, if they went beside.
+  string folder = 2;
+  // What could not be made again, such as a view that names a table that is
+  // gone, as sentences.
+  string missing = 3;
 }

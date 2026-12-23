@@ -109,14 +109,17 @@ func New(cfg Config, log *slog.Logger) *Agent {
 			php = st.EnsureCLI
 		}
 		procs, accts := newProcesses(php), newAccounts()
+		apps := newContainerApps(procs.guardPorts, procs.ports)
 		if m, ok := procs.runtimes.(*runtimes.Manager); ok {
 			accts.backups = newBackups(m.EnsureTool, dbs)
+			accts.backups.webGroup = web.webGroupID
+			accts.restores = newRestores(accts.backups, web, procs, apps)
 		}
 		cfg.Reconcilers = map[string]Reconciler{
 			account.Kind: accts, edgeapi.Kind: newEdge(), site.Kind: web,
 			database.Kind: dbs, database.UserKind: dbs, database.ToolsKind: toolsReconciler{web},
 			process.Kind:   procs,
-			container.Kind: newContainerApps(procs.guardPorts, procs.ports),
+			container.Kind: apps,
 
 			installation.Kind: newInstallations(procs, web),
 		}

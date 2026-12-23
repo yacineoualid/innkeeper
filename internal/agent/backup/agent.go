@@ -13,6 +13,7 @@ import (
 	"os/user"
 	"path/filepath"
 	"strconv"
+	"sync"
 	"time"
 
 	"golang.org/x/sys/unix"
@@ -35,6 +36,11 @@ type Host struct {
 	Now  func() time.Time
 	// Free is the room that a folder's disk has left; nil asks the disk.
 	Free func(dir string) (uint64, error)
+	// Run does a reading, whose Task and secrets are in dir; nil has a sandbox
+	// do it.
+	Run      func(ctx context.Context, dir, unit string, src Source, w io.Writer) error
+	readings chan struct{}
+	once     sync.Once
 }
 
 // NewHost returns the Host of a real server.
@@ -94,24 +100,11 @@ func (h *Host) Prepare(t Task, p Place, repository, password string, configurati
 	if err != nil {
 		return err
 	}
-	link := ""
-	s3 := ""
-	if p.S3 != nil {
-		if err := p.S3.check(); err != nil {
-			return err
-		}
-		t.Repository, t.Region, s3 = p.S3.repository(repository), p.S3.Region, p.S3.credentials()
-		// The place was tried through it.
-		for _, name := range []string{"HTTPS_PROXY", "https_proxy", "NO_PROXY", "no_proxy"} {
-			if v := os.Getenv(name); v != "" {
-				t.Proxy = append(t.Proxy, name+"="+v)
-			}
-		}
-	} else {
-		if link, err = prepareDirectory(h.Root, p.Directory, repository, uid, gid, h.Chown); err != nil {
-			return err
-		}
-		t.Repository = insideRepository
+	s3, err := h.locate(&t, p, repository, func() (string, error) {
+		return prepareDirectory(h.Root, p.Directory, repository, uid, gid, h.Chown)
+	}, h.dir(t.Account, RepositoryLink))
+	if err != nil {
+		return err
 	}
 	task, err := json.Marshal(t)
 	if err != nil {
@@ -138,14 +131,6 @@ func (h *Host) Prepare(t Task, p Place, repository, password string, configurati
 	if err := h.Chown(h.dir(t.Account, OutDir), uid, gid); err != nil {
 		return err
 	}
-	if err := os.Remove(h.dir(t.Account, RepositoryLink)); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
-	}
-	if link != "" {
-		if err := os.Symlink(link, h.dir(t.Account, RepositoryLink)); err != nil {
-			return err
-		}
-	}
 	for name, body := range map[string][]byte{
 		filepath.Join(ConfigDir, ConfigFile): configuration, filepath.Join(ConfigDir, ServerFile): facts,
 		TaskFile: task, PasswordFile: []byte(password), S3File: []byte(s3),
@@ -157,6 +142,36 @@ func (h *Host) Prepare(t Task, p Place, repository, password string, configurati
 	return nil
 }
 
+// locate tells a task where the repository is, and returns the key file for a
+// bucket. For a directory, link leads to the folder that find returns.
+func (h *Host) locate(t *Task, p Place, repository string, find func() (string, error), link string) (s3 string, err error) {
+	if err := os.Remove(link); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return "", err
+	}
+	if p.S3 == nil {
+		folder, err := find()
+		if err != nil {
+			return "", err
+		}
+		t.Repository = insideRepository
+		if err := os.MkdirAll(filepath.Dir(link), 0o700); err != nil {
+			return "", err
+		}
+		return "", os.Symlink(folder, link)
+	}
+	if err := p.S3.check(); err != nil {
+		return "", err
+	}
+	t.Repository, t.Region = p.S3.repository(repository), p.S3.Region
+	// The place was tried through it.
+	for _, name := range []string{"HTTPS_PROXY", "https_proxy", "NO_PROXY", "no_proxy"} {
+		if v := os.Getenv(name); v != "" {
+			t.Proxy = append(t.Proxy, name+"="+v)
+		}
+	}
+	return p.S3.credentials(), nil
+}
+
 // ServerFacts are the numbers that the owners of files have on this server.
 // Another one may give the project others.
 type ServerFacts struct {
@@ -166,26 +181,41 @@ type ServerFacts struct {
 	// IDBase is the first of the IDs that its containers' other users have; 0
 	// if it has no container apps.
 	IDBase uint32 `json:"id_base,omitempty"`
+	// WebGID is the web servers' group, which a site's files have.
+	WebGID uint32 `json:"web_gid,omitempty"`
 }
 
 const serverFormat = 1
 
 // CreateDump makes a file for a database's dump.
 func (h *Host) CreateDump(acct, engine, name string) (io.WriteCloser, error) {
-	dir := h.dir(acct, DatabasesDir, engine)
+	return h.NewFile(h.dir(acct, DatabasesDir, engine, name))
+}
+
+// NewFile makes a file of the agent's that stops growing before the disk is
+// full.
+func (h *Host) NewFile(name string) (io.WriteCloser, error) {
+	dir := filepath.Dir(name)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
-	f, err := os.OpenFile(filepath.Join(dir, name), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600) //nolint:gosec // the agent's own folder
+	f, err := os.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600) //nolint:gosec // the agent's own folder
 	if err != nil {
 		return nil, err
 	}
-	free := h.Free
-	if free == nil {
-		free = freeSpace
-	}
-	return &roomy{f: f, dir: dir, free: free}, nil
+	return &roomy{f: f, dir: dir, free: h.FreeSpace}, nil
 }
+
+// FreeSpace is the room that a folder's disk has left.
+func (h *Host) FreeSpace(dir string) (uint64, error) {
+	if h.Free != nil {
+		return h.Free(dir)
+	}
+	return freeSpace(dir)
+}
+
+// MinFree is the room that is left for others, whatever is copied.
+const MinFree = minFree
 
 // RemoveDumps removes all of an account's dumps, such as those that an earlier
 // agent did not end.

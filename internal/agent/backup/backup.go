@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"regexp"
+	"slices"
 
 	"github.com/google/uuid"
 
@@ -81,6 +82,14 @@ type Task struct {
 	// Proxy has the agent's variables for the proxy that it reaches the network
 	// through, for a bucket; empty for none.
 	Proxy []string `json:"proxy,omitempty"`
+	// BeforeRestore says that the backup is of the state before a restore. Old
+	// ones stay then, as one of them is about to be put back; and this one goes
+	// only when Forget names it.
+	BeforeRestore bool `json:"before_restore,omitempty"`
+	// Forget are snapshots to remove, whatever Keep says.
+	Forget []string `json:"forget,omitempty"`
+	// Read is what to read from a backup; nil to make one.
+	Read *Reading `json:"read,omitempty"`
 }
 
 // Keep is how long backups are kept: all of them for Days, then one a week
@@ -140,7 +149,7 @@ func checkID(id string) error {
 var passwordForm = regexp.MustCompile(`^[A-Za-z0-9_-]{32,128}$`)
 
 // Check checks what the agent was asked before any of it is used.
-func Check(id, acct, repository, password string, keep Keep, checkPart uint32) error {
+func Check(id, acct, repository, password string, keep Keep, checkPart uint32, forget ...string) error {
 	switch {
 	case checkID(id) != nil:
 		return errors.New("the backup's ID is not valid")
@@ -154,6 +163,8 @@ func Check(id, acct, repository, password string, keep Keep, checkPart uint32) e
 		return errors.New("the time to keep backups is not valid")
 	case checkPart > CheckParts:
 		return errors.New("the part to check is not valid")
+	case slices.ContainsFunc(forget, func(s string) bool { return !snapshotForm.MatchString(s) }):
+		return errors.New("a snapshot to remove is not valid")
 	}
 	return nil
 }

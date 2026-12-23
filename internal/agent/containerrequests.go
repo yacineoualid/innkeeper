@@ -36,11 +36,16 @@ func (c *containerApps) answer(ctx context.Context, req *agentv1.AgentRequest) (
 // find returns an app of the node's desired state, by its account and name,
 // with its object's ID; or a refusal. A service, if one is named, must be
 // one of the app's.
+// live returns the node's container apps, by their objects' IDs.
+func (c *containerApps) live() map[string]*agentv1.ContainerAppSpec {
+	return liveContainerApps(c.objects)
+}
+
 func (c *containerApps) find(acct, name, service string) (*agentv1.ContainerAppSpec, string, *agentv1.AgentResponse) {
 	if account.CheckName(acct) != nil || process.CheckName(name) != nil {
 		return nil, "", refusal(agentv1.AgentError_CODE_INVALID, "the account's or the app's name is not valid")
 	}
-	for id, spec := range liveContainerApps(c.objects) {
+	for id, spec := range c.live() {
 		if spec.GetAccount() != acct || spec.GetName() != name {
 			continue
 		}

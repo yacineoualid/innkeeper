@@ -157,3 +157,15 @@ func prepareDirectory(root, dir, repository string, uid, gid int, chown func(nam
 	}
 	return at, chown(at, uid, gid)
 }
+
+// existingDirectory returns a project's folder in a directory that has one.
+func existingDirectory(root, dir, repository string) (string, error) {
+	if err := checkDirectory(dir); err != nil {
+		return "", err
+	}
+	at := filepath.Join(root, dir, folder(repository))
+	if fi, err := os.Lstat(at); err != nil || !fi.IsDir() {
+		return "", fmt.Errorf("the backups are not in %s any longer: if it is on a disk of its own, that is not mounted", dir)
+	}
+	return at, nil
+}

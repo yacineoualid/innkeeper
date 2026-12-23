@@ -110,14 +110,35 @@ func TestRun(t *testing.T) {
 	for _, want := range []string{
 		"backup --json --quiet --host alice --group-by host --exclude-caches --tag innkeeper-first-pass --exclude ",
 		"\nbackup --json --quiet --host alice --group-by host --exclude-caches --tag innkeeper --tag backup-" + testID + " --tag nightly --exclude " + root + "/files/.cache ",
-		" " + root + "/files " + root + "/config\n",
-		"\nforget --quiet --group-by  --tag innkeeper-first-pass --unsafe-allow-remove-all\nforget --json --quiet --group-by  --tag innkeeper --keep-within 7d --keep-within-weekly 28d --keep-within-monthly 6m --prune\nstats --mode raw-data --json\n",
+		" --exclude .innkeeper-restore-* " + root + "/files " + root + "/config\n",
+		"\nforget --quiet --group-by  --tag innkeeper-first-pass --unsafe-allow-remove-all\nforget --json --quiet --group-by  --tag innkeeper --keep-tag before-restore --keep-within 7d --keep-within-weekly 28d --keep-within-monthly 6m --prune\nstats --mode raw-data --json\n",
 		"\ncheck --quiet --read-data-subset=3/10\n",
 	} {
 		if !strings.Contains(string(calls), want) {
 			t.Errorf("no %q in\n%s", want, calls)
 		}
 	}
+	// Before a restore, no backup goes: the one to put back may be the oldest.
+	// That backup goes when the control plane says so.
+	_ = os.Remove(root + "/calls")
+	before := task
+	before.BeforeRestore, before.Nightly = true, false
+	if got := s.test(t.Context(), t, before); got.Snapshot == "" || got.Snapshots != nil {
+		t.Errorf("before a restore: %+v", got)
+	}
+	calls, _ = os.ReadFile(root + "/calls")
+	if c := string(calls); !strings.Contains(c, " --tag before-restore ") || strings.Contains(c, "--keep") || strings.Contains(c, "check") {
+		t.Errorf("before a restore:\n%s", c)
+	}
+	_ = os.Remove(root + "/calls")
+	after := task
+	after.Forget = []string{"aaaa", "bbbb"}
+	s.test(t.Context(), t, after)
+	calls, _ = os.ReadFile(root + "/calls")
+	if !strings.Contains(string(calls), "\nforget --quiet aaaa bbbb\nforget --json ") {
+		t.Errorf("to forget:\n%s", calls)
+	}
+
 	// No secret is in the environment, only where it is.
 	env, _ := os.ReadFile(root + "/env")
 	if want := "AWS_DEFAULT_REGION=eu-1\nAWS_SHARED_CREDENTIALS_FILE=" + root + "/cred/s3\nRESTIC_CACHE_DIR=" + root + "/cache\nRESTIC_PASSWORD_FILE=" + root + "/cred/password\nRESTIC_REPOSITORY=" + task.Repository + "\n"; string(env) != want {

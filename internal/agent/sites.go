@@ -491,6 +491,15 @@ func (s *sites) ensureDocumentRoot(spec *agentv1.SiteSpec) error {
 	return s.ensurePlaceholder(dir, spec, uid)
 }
 
+// webGroupID is the ID of the web servers' group, or 0 if there is none.
+func (s *sites) webGroupID() uint32 {
+	g, err := s.users.GroupByName(account.WebGroup)
+	if err != nil || g == nil {
+		return 0
+	}
+	return g.GID
+}
+
 // ensureDir makes name in the open directory parent, owned by uid and gid
 // with mode, and returns it open. A name that is not a directory, a link
 // included, is refused.

@@ -17,6 +17,8 @@ import (
 	"strings"
 	"time"
 
+	"golang.org/x/sys/unix"
+
 	"github.com/yacineoualid/innkeeper/internal/agent/runtimes"
 )
 
@@ -46,7 +48,14 @@ const (
 // Main is `innkeeperd backup`. innkeeper-backup@.service pauses the project and
 // lets it go on, and innkeeper-backup-copy@.service does each step in between,
 // in its sandbox.
+//
+// `innkeeperd backup read` reads from a backup, in a sandbox as well, and
+// `innkeeperd backup unpack` writes what was read, as the project.
 func Main(ctx context.Context, args []string, log io.Writer) error {
+	if len(args) >= 2 && args[0] == "unpack" {
+		unix.Umask(0) // the archive says what each file's mode is
+		return Unpack(os.Stdin, args[1], args[2:]...)
+	}
 	if len(args) == 2 {
 		p, step, acct := newPauser(log), args[0], args[1] //nolint:gosec // there are two
 		switch step {
@@ -58,8 +67,8 @@ func Main(ctx context.Context, args []string, log io.Writer) error {
 			return p.resume(ctx, acct, true)
 		}
 	}
-	if len(args) != 1 || args[0] != "step" {
-		return errors.New("usage: innkeeperd backup step, or pause|resume|release ACCOUNT (systemd starts these)")
+	if len(args) != 1 || args[0] != "step" && args[0] != "read" {
+		return errors.New("usage: innkeeperd backup step|read, pause|resume|release ACCOUNT, or unpack FOLDER [SKIP...] (systemd and the agent start these)")
 	}
 	s := &service{
 		restic: runtimes.Restic, files: insideFiles, databases: insideDatabases, containers: insideContainers, config: insideConfig, out: insideOut,
@@ -68,7 +77,23 @@ func Main(ctx context.Context, args []string, log io.Writer) error {
 	if s.credentials == "" {
 		return errors.New("systemd starts this, with the backup's credentials")
 	}
+	if args[0] == "read" {
+		s.log = io.Discard // what goes wrong is for the agent, on stderr
+		return s.read(ctx, os.Stdout)
+	}
 	return s.step(ctx)
+}
+
+func (s *service) task() (Task, error) {
+	var t Task
+	b, err := os.ReadFile(filepath.Join(s.credentials, TaskFile)) //nolint:gosec // systemd names the folder
+	if err != nil {
+		return t, err
+	}
+	if err := json.Unmarshal(b, &t); err != nil {
+		return t, fmt.Errorf("read the task: %w", err)
+	}
+	return t, nil
 }
 
 // next is the step to do: each leaves a file behind.
@@ -84,13 +109,9 @@ func (s *service) next() string {
 // step does the next step, and leaves the result as it is then, also when that
 // is a failure. After one, systemd starts no further step.
 func (s *service) step(ctx context.Context) error {
-	b, err := os.ReadFile(filepath.Join(s.credentials, TaskFile)) //nolint:gosec // systemd names the folder
+	t, err := s.task()
 	if err != nil {
 		return err
-	}
-	var t Task
-	if err := json.Unmarshal(b, &t); err != nil {
-		return fmt.Errorf("read the task: %w", err)
 	}
 	r := Result{ID: t.ID}
 	switch s.next() {
@@ -125,7 +146,8 @@ func (s *service) step(ctx context.Context) error {
 		}
 	case "tidy":
 		// The new backup is there already: what fails here does not undo it.
-		if b, err = os.ReadFile(filepath.Join(s.out, ResultFile)); err != nil { //nolint:gosec // the sandbox's own folder
+		b, err := os.ReadFile(filepath.Join(s.out, ResultFile)) //nolint:gosec // the sandbox's own folder
+		if err != nil {
 			return err
 		}
 		if err := json.Unmarshal(b, &r); err != nil {
@@ -165,12 +187,16 @@ const (
 	ourTag     = "innkeeper"
 	firstPass  = "innkeeper-first-pass"
 	nightlyTag = "nightly"
+	beforeTag  = "before-restore"
 )
 
 func tagsOf(t Task) []string {
 	tags := []string{"--tag", ourTag, "--tag", "backup-" + t.ID}
 	if t.Nightly {
 		tags = append(tags, "--tag", nightlyTag)
+	}
+	if t.BeforeRestore {
+		tags = append(tags, "--tag", beforeTag)
 	}
 	return tags
 }
@@ -189,6 +215,10 @@ var excluded = []string{
 	"sites/*/public/wp-content/cache",
 }
 
+// RestoreFolder starts the names of the folders in which a restore gathers
+// what it puts in place. They may be anywhere in the home.
+const RestoreFolder = ".innkeeper-restore-"
+
 // backup runs one pass, and makes the repository if there is none. The second
 // value says why there is no snapshot, or is empty.
 func (s *service) backup(ctx context.Context, t Task, tags ...string) (output, string) {
@@ -197,7 +227,7 @@ func (s *service) backup(ctx context.Context, t Task, tags ...string) (output, s
 	for _, e := range excluded {
 		args = append(args, "--exclude", filepath.Join(s.files, e))
 	}
-	args = append(args, s.files, s.config)
+	args = append(args, "--exclude", RestoreFolder+"*", s.files, s.config)
 	if _, err := os.Stat(s.databases); err == nil { // a project may have none
 		args = append(args, s.databases)
 	}
@@ -246,8 +276,14 @@ func (s *service) unlocked(ctx context.Context, t Task, args ...string) output {
 func (s *service) tidy(ctx context.Context, t Task, r *Result) {
 	// The first pass, and those of backups that were cut short.
 	s.unlocked(ctx, t, "forget", "--quiet", "--group-by", "", "--tag", firstPass, "--unsafe-allow-remove-all")
+	if t.BeforeRestore {
+		return // the backup that is put back may be the oldest
+	}
+	if len(t.Forget) > 0 {
+		s.unlocked(ctx, t, append([]string{"forget", "--quiet"}, t.Forget...)...)
+	}
 	args := []string{
-		"forget", "--json", "--quiet", "--group-by", "", "--tag", ourTag,
+		"forget", "--json", "--quiet", "--group-by", "", "--tag", ourTag, "--keep-tag", beforeTag,
 		// Counted from the newest, so the last ones stay when backups stop.
 		"--keep-within", strconv.FormatUint(uint64(t.Keep.Days), 10) + "d",
 	}
@@ -320,6 +356,14 @@ const maxOutput = 32 << 20
 // exec runs restic. Its password and keys are in files, never in its
 // arguments or environment.
 func (s *service) exec(ctx context.Context, t Task, args ...string) output {
+	stdout := &limited{n: maxOutput}
+	out := s.execTo(ctx, t, stdout, args...)
+	out.stdout = stdout.b.Bytes()
+	return out
+}
+
+// execTo is exec that writes what restic prints to w.
+func (s *service) execTo(ctx context.Context, t Task, w io.Writer, args ...string) output {
 	fmt.Fprintln(s.log, "restic", args[0])
 	if t.Repository == insideRepository {
 		args = append([]string{"--no-cache"}, args...) // it is as near as a cache
@@ -340,10 +384,10 @@ func (s *service) exec(ctx context.Context, t Task, args ...string) output {
 	// Interrupted, restic removes its lock.
 	cmd.Cancel = func() error { return cmd.Process.Signal(os.Interrupt) }
 	cmd.WaitDelay = 30 * time.Second
-	stdout, stderr := &limited{n: maxOutput}, &limited{n: maxOutput}
-	cmd.Stdout, cmd.Stderr = stdout, stderr
+	stderr := &limited{n: maxOutput}
+	cmd.Stdout, cmd.Stderr = w, stderr
 	err := cmd.Run()
-	out := output{stdout: stdout.b.Bytes(), ended: ctx.Err()}
+	out := output{ended: ctx.Err()}
 	var exit *exec.ExitError
 	switch {
 	case errors.As(err, &exit):

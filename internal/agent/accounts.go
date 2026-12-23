@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"sync"
 	"syscall"
 
 	"golang.org/x/sys/unix"
@@ -105,6 +106,8 @@ type accounts struct {
 	removeContainers func(ctx context.Context, name string, uid uint32) error
 	// backups backs the accounts up (ADR-0028); nil for none.
 	backups *backups
+	// restores puts parts of backups back; nil for none.
+	restores *restores
 }
 
 // useDesired gives the terminals the node's accounts, which a terminal
@@ -119,9 +122,17 @@ func (a *accounts) useDesired(objects func(kind string) []*agentv1.DesiredObject
 	if a.backups != nil {
 		a.backups.objects = objects
 	}
+	if a.restores != nil {
+		a.restores.objects = objects
+	}
 }
 
 func (a *accounts) background(ctx context.Context) {
+	var wg sync.WaitGroup
+	defer wg.Wait()
+	if a.restores != nil {
+		wg.Go(func() { a.restores.background(ctx) })
+	}
 	if a.backups != nil {
 		a.backups.background(ctx)
 	}
@@ -142,6 +153,11 @@ func (a *accounts) answer(ctx context.Context, req *agentv1.AgentRequest) (*agen
 	}
 	if fr := req.GetFile(); fr != nil && a.files != nil {
 		return a.files.answer(ctx, req, fr), true
+	}
+	if a.restores != nil {
+		if resp, ok := a.restores.answer(ctx, req); ok {
+			return resp, true
+		}
 	}
 	if a.backups != nil {
 		return a.backups.answer(ctx, req)
@@ -372,7 +388,12 @@ func (a *accounts) Delete(ctx context.Context, obj *agentv1.DesiredObject) Resul
 		}
 	}
 
-	// Nothing reads the home any longer.
+	// Nothing reads the home any longer, nor writes to it.
+	if a.restores != nil {
+		if err := a.restores.removeAccount(ctx, name); err != nil {
+			return failed("SystemError", err.Error())
+		}
+	}
 	if a.backups != nil {
 		if err := a.backups.removeAccount(ctx, name); err != nil {
 			return failed("SystemError", err.Error())

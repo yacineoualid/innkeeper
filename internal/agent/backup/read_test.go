@@ -1,0 +1,315 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package backup
+
+import (
+	"archive/tar"
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"io/fs"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"golang.org/x/sys/unix"
+)
+
+// TestReadProperties: a reading is as confined as a backup.
+func TestReadProperties(t *testing.T) {
+	unit, err := os.ReadFile("../../../packaging/systemd/innkeeper-backup-copy@.service")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := readProperties("/run/x", Source{Account: "alice"})
+	_, service, _ := strings.Cut(string(unit), "[Service]\n")
+	n := 0
+	for l := range strings.Lines(service) {
+		l = strings.TrimSpace(l)
+		key, _, _ := strings.Cut(l, "=")
+		switch {
+		case l == "" || strings.HasPrefix(l, "#"):
+			continue
+		case slices.Contains([]string{"Type", "ExecStart", "TimeoutStartSec", "TimeoutStopSec", "KillMode", "SyslogIdentifier", "LoadCredential", "BindPaths", "CacheDirectory", "CacheDirectoryMode", "Nice", "CPUSchedulingPolicy", "IOSchedulingClass"}, key):
+			continue // what it does, not what it may do
+		case key == "BindReadOnlyPaths" && strings.Contains(l, "%i"), strings.Contains(l, "CAP_DAC_READ_SEARCH"):
+			continue // the project's files, which it does not see
+		}
+		n++
+		if !slices.Contains(got, l) {
+			t.Errorf("a reading lacks %s", l)
+		}
+	}
+	if n < 20 {
+		t.Errorf("only %d settings in the unit", n)
+	}
+	for _, p := range got {
+		if strings.Contains(p, "BindPaths") || strings.Contains(p, "/home") || strings.Contains(p, "CAP_") || strings.HasPrefix(p, "CacheDirectory") {
+			t.Errorf("a reading of a directory has %s", p)
+		}
+	}
+}
+
+const testSnapshot = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+
+func TestReader(t *testing.T) {
+	h := host(t)
+	src := Source{Account: "alice", Repository: testRepository, Password: testPassword, Snapshot: testSnapshot, Place: Place{Directory: "/mnt/disk"}}
+	for _, change := range []func(*Source){
+		func(s *Source) { s.Snapshot = "latest" }, func(s *Source) { s.Account = "../alice" }, func(s *Source) { s.Repository = "x" }, func(s *Source) { s.Password = "" },
+	} {
+		bad := src
+		change(&bad)
+		if _, err := h.Reader(bad); err == nil {
+			t.Errorf("%+v can be read", bad)
+		}
+	}
+	r, err := h.Reader(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Copy(t.Context(), InFiles, true, io.Discard); err == nil || !strings.Contains(err.Error(), "not in /mnt/disk any longer") {
+		t.Errorf("a disk that is not mounted: %v", err)
+	}
+	if err := os.MkdirAll(h.Root+"/mnt/disk/projects/"+testRepository, 0o755); err != nil { //nolint:gosec // a test's
+		t.Fatal(err)
+	}
+	var seen string
+	answer, fail := "", error(nil)
+	h.Run = func(_ context.Context, dir, unit string, _ Source, w io.Writer) error {
+		task, _ := os.ReadFile(dir + "/task")         //nolint:gosec // a test's
+		password, _ := os.ReadFile(dir + "/password") //nolint:gosec // a test's
+		if to, _ := os.Readlink(dir + "/repository"); to != h.Root+"/mnt/disk/projects/"+testRepository || string(password) != testPassword || !strings.HasPrefix(unit, "innkeeper-backup-read-") {
+			t.Errorf("read %s from %s", unit, to)
+		}
+		seen = string(task)
+		_, _ = io.WriteString(w, answer)
+		return fail
+	}
+	for _, p := range []string{"/", "/etc", "/files/../config", "files", "/files/", "/filesx", "/files/a\x00"} {
+		if err := r.Copy(t.Context(), p, true, io.Discard); err == nil || seen != "" {
+			t.Errorf("%q was read", p)
+		}
+	}
+	answer = `{"message_type":"snapshot","struct_type":"snapshot","paths":["/files"]}
+{"name":"files","type":"dir","path":"/files","uid":1,"gid":33,"mode":2147484104,"mtime":"2026-12-23T11:04:59.29Z","message_type":"node","struct_type":"node"}
+{"name":"a","type":"file","path":"/files/a","uid":1,"gid":2,"size":3,"mode":416,"mtime":"2026-12-23T11:04:59.29Z","message_type":"node","struct_type":"node"}
+`
+	var nodes []Node
+	list := func() error {
+		nodes = nil
+		return r.List(t.Context(), "/files", true, func(n Node) error { nodes = append(nodes, n); return nil })
+	}
+	if err := list(); err != nil || len(nodes) != 2 || nodes[0].Type != TypeFolder || nodes[0].GID != 33 || !nodes[0].Mode.IsDir() || nodes[1].Size != 3 || nodes[1].Mode != 0o640 {
+		t.Errorf("listed %+v, %v", nodes, err)
+	}
+	if !strings.Contains(seen, `"read":{"snapshot":"`+testSnapshot+`","path":"/files","list":true,"below":true}`) || strings.Contains(seen, testPassword) {
+		t.Errorf("the task: %s", seen)
+	}
+	// What was listed before it failed is no answer.
+	fail = errors.New("the network went away")
+	if err := list(); !errors.Is(err, fail) {
+		t.Errorf("half a list: %v", err)
+	}
+	fail = nil
+	stop := errors.New("enough")
+	if err := r.List(t.Context(), "/files", false, func(Node) error { return stop }); !errors.Is(err, stop) {
+		t.Errorf("a caller that has enough: %v", err)
+	}
+	if left, _ := os.ReadDir(h.Root + readDir); len(left) != 0 {
+		t.Errorf("left %v", left)
+	}
+}
+
+// archive makes a tar archive.
+func archive(t *testing.T, entries ...tar.Header) *bytes.Buffer {
+	t.Helper()
+	var b bytes.Buffer
+	w := tar.NewWriter(&b)
+	for _, h := range entries {
+		body := ""
+		if h.Typeflag == tar.TypeReg {
+			body, h.Linkname = h.Linkname, ""
+			h.Size = int64(len(body))
+		}
+		h.ModTime = time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+		if err := w.WriteHeader(&h); err != nil {
+			t.Fatal(err)
+		}
+		_, _ = io.WriteString(w, body)
+	}
+	_ = w.Close()
+	return &b
+}
+
+func TestUnpack(t *testing.T) {
+	old := unix.Umask(0)
+	defer unix.Umask(old)
+	dir := t.TempDir()
+	// As the agent makes a site's document root: with a group that files get.
+	if err := errors.Join(os.Mkdir(dir+"/public", 0o750), os.Chmod(dir+"/public", 0o750|fs.ModeSetgid)); err != nil {
+		t.Fatal(err)
+	}
+	err := Unpack(archive(t,
+		tar.Header{Name: "public/", Typeflag: tar.TypeDir, Mode: 0o2755},
+		tar.Header{Name: "public/index.php", Typeflag: tar.TypeReg, Mode: 0o640, Linkname: "<?php"},
+		tar.Header{Name: "public/tool", Typeflag: tar.TypeReg, Mode: 0o4755, Linkname: "x"},
+		tar.Header{Name: "public/img/", Typeflag: tar.TypeDir, Mode: 0o2775},
+		tar.Header{Name: "public/passwd", Typeflag: tar.TypeSymlink, Mode: 0o777, Linkname: "/etc/passwd"},
+		tar.Header{Name: "public/fifo", Typeflag: tar.TypeFifo, Mode: 0o644},
+		tar.Header{Name: "public/null", Typeflag: tar.TypeChar, Mode: 0o666, Devmajor: 1, Devminor: 3},
+		tar.Header{Name: "locked/", Typeflag: tar.TypeDir, Mode: 0o500},
+		tar.Header{Name: "locked/file", Typeflag: tar.TypeReg, Mode: 0o400, Linkname: "y"},
+		tar.Header{Name: "pipe", Typeflag: tar.TypeReg, Mode: 0o644},
+	), dir, "pipe")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]fs.FileMode{
+		"public": fs.ModeDir | fs.ModeSetgid | 0o750, "public/index.php": 0o640, "public/tool": 0o755, "public/img": fs.ModeDir | fs.ModeSetgid | 0o775,
+		"public/passwd": fs.ModeSymlink | 0o777, "locked": fs.ModeDir | 0o500, "locked/file": 0o400,
+	} {
+		fi, err := os.Lstat(filepath.Join(dir, name))
+		if err != nil || fi.Mode() != want {
+			t.Errorf("%s: %v, %v", name, fi, err)
+		} else if fi.Mode()&fs.ModeSymlink == 0 && fi.ModTime().Year() != 2026 {
+			t.Errorf("%s is from %v", name, fi.ModTime())
+		}
+	}
+	if entries, _ := os.ReadDir(dir + "/public"); len(entries) != 4 {
+		t.Errorf("a FIFO or a device came along: %v", entries)
+	}
+	if _, err := os.Lstat(dir + "/pipe"); err == nil {
+		t.Error("what was to be skipped is there")
+	}
+	_ = os.Chmod(dir+"/locked", 0o700) //nolint:gosec // to be removed
+
+	// What a hostile archive tries.
+	for name, entries := range map[string][]tar.Header{
+		"out of the folder":     {{Name: "../evil", Typeflag: tar.TypeReg, Linkname: "x"}},
+		"an absolute name":      {{Name: "/evil", Typeflag: tar.TypeReg, Linkname: "x"}},
+		"through a link":        {{Name: "l", Typeflag: tar.TypeSymlink, Linkname: "."}, {Name: "l/evil", Typeflag: tar.TypeReg, Linkname: "x"}},
+		"through a link, twice": {{Name: "d/", Typeflag: tar.TypeDir}, {Name: "d/l", Typeflag: tar.TypeSymlink, Linkname: "../.."}, {Name: "d/l/evil", Typeflag: tar.TypeReg, Linkname: "x"}},
+		"over a link":           {{Name: "l", Typeflag: tar.TypeSymlink, Linkname: "../evil"}, {Name: "l", Typeflag: tar.TypeReg, Linkname: "x"}},
+		"a folder over a link":  {{Name: "l", Typeflag: tar.TypeSymlink, Linkname: ".."}, {Name: "l/", Typeflag: tar.TypeDir}, {Name: "l/evil", Typeflag: tar.TypeReg, Linkname: "x"}},
+		"a folder that is not":  {{Name: "a/evil", Typeflag: tar.TypeReg, Linkname: "x"}},
+	} {
+		parent := t.TempDir()
+		_ = os.Mkdir(parent+"/in", 0o700)
+		if err := Unpack(archive(t, entries...), parent+"/in"); err == nil {
+			t.Errorf("%s: it was unpacked", name)
+		}
+		if _, err := os.Lstat(parent + "/evil"); err == nil {
+			t.Errorf("%s: a file was written", name)
+		}
+	}
+	// A cut archive is an error, not an end.
+	b := archive(t, tar.Header{Name: "a", Typeflag: tar.TypeReg, Linkname: strings.Repeat("x", 2000)}).Bytes()
+	if err := Unpack(bytes.NewReader(b[:1000]), t.TempDir()); err == nil {
+		t.Error("half an archive was unpacked")
+	}
+}
+
+// TestLiveRead reads with the restic that INNKEEPER_TEST_RESTIC names.
+func TestLiveRead(t *testing.T) {
+	restic := os.Getenv("INNKEEPER_TEST_RESTIC")
+	if restic == "" {
+		t.Skip("INNKEEPER_TEST_RESTIC is not set")
+	}
+	old := unix.Umask(0)
+	defer unix.Umask(old)
+	s, root := inSandbox(t, restic)
+	write(t, s.config+"/"+ConfigFile, `{}`, 0o600)
+	write(t, s.config+"/"+ServerFile, `{"format":1,"uid":100001,"web_gid":33}`, 0o600)
+	odd := "sites/shop/a \"b\"\n:c/é"
+	write(t, s.files+"/"+odd, "odd", 0o604)
+	write(t, s.files+"/sites/shop/big", strings.Repeat("0123456789", 300_000), 0o644)
+	if err := errors.Join(os.Symlink("big", s.files+"/sites/shop/link"), unix.Mkfifo(s.files+"/sites/shop/fifo", 0o644)); err != nil {
+		t.Fatal(err)
+	}
+	h := host(t)
+	repository := h.Root + "/mnt/disk/projects/" + testRepository
+	if err := os.MkdirAll(filepath.Dir(repository), 0o755); err != nil { //nolint:gosec // a test's
+		t.Fatal(err)
+	}
+	made := s.test(t.Context(), t, Task{ID: testID, Account: "alice", Repository: repository, Keep: Keep{Days: 7}})
+	if made.Problem != "" {
+		t.Fatal(made.Problem)
+	}
+	h.Run = func(ctx context.Context, dir, _ string, _ Source, w io.Writer) error {
+		// What a backup has at /files is in the test's folder here.
+		var task Task
+		b, _ := os.ReadFile(dir + "/task") //nolint:gosec // a test's
+		if err := json.Unmarshal(b, &task); err != nil {
+			return err
+		}
+		task.Read.Path = root + task.Read.Path
+		b, _ = json.Marshal(task)
+		write(t, dir+"/task", string(b), 0o600)
+		write(t, root+"/restic-here", "#!/bin/sh\nRESTIC_REPOSITORY="+dir+"/repository exec "+restic+" \"$@\"\n", 0o700)
+		in := &service{restic: root + "/restic-here", credentials: dir, cache: s.cache, tmp: s.tmp, log: io.Discard}
+		return in.read(ctx, w)
+	}
+	r, err := h.Reader(Source{Account: "alice", Repository: testRepository, Password: testPassword, Snapshot: made.Snapshot, Place: Place{Directory: "/mnt/disk"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if facts, err := r.Server(t.Context()); err != nil || facts.UID != 100001 || facts.WebGID != 33 {
+		t.Errorf("the server: %+v, %v", facts, err)
+	}
+	list := func(name string, below bool) string {
+		t.Helper()
+		var out []string
+		if err := r.List(t.Context(), name, below, func(n Node) error {
+			out = append(out, strings.TrimPrefix(n.Path, root)+" "+n.Type)
+			return nil
+		}); err != nil {
+			t.Error(err)
+		}
+		slices.Sort(out)
+		return strings.Join(out, ", ")
+	}
+	for _, tc := range []struct {
+		name  string
+		below bool
+		want  string
+	}{
+		{"/files/sites", false, "/files/sites dir, /files/sites/shop dir"},
+		{"/files/sites/shop", false, "/files/sites/shop dir, /files/sites/shop/a \"b\"\n:c dir, /files/sites/shop/big file, /files/sites/shop/fifo fifo, /files/sites/shop/link symlink"},
+		{"/files/" + filepath.Dir(odd), true, "/files/sites/shop/a \"b\"\n:c dir, /files/sites/shop/a \"b\"\n:c/é file"},
+		{"/files/" + odd, false, "/files/sites/shop/a \"b\"\n:c/é file"},
+		{"/files/none", true, ""},
+	} {
+		if got := list(tc.name, tc.below); got != tc.want {
+			t.Errorf("%s has %s", tc.name, got)
+		}
+	}
+	var b bytes.Buffer
+	if err := r.Copy(t.Context(), "/files/"+odd, false, &b); err != nil || b.String() != "odd" {
+		t.Errorf("a file: %q, %v", b.String(), err)
+	}
+	if err := r.Copy(t.Context(), "/files/none", false, io.Discard); err == nil || !strings.HasPrefix(err.Error(), "Could not read from the backup: ") {
+		t.Errorf("a file that is not there: %v", err)
+	}
+	// Unpacked, a folder is as it was, but for the FIFO.
+	pr, pw := io.Pipe()
+	go func() { _ = pw.CloseWithError(r.Copy(t.Context(), "/files/sites/shop", true, pw)) }()
+	back := t.TempDir()
+	if err := Unpack(pr, back, "fifo"); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.CommandContext(t.Context(), "diff", "-r", "--no-dereference", s.files+"/sites/shop", back).CombinedOutput(); err == nil || strings.TrimSpace(string(out)) != "Only in "+s.files+"/sites/shop: fifo" {
+		t.Errorf("unpacked: %s, %v", out, err)
+	}
+	if a, _ := os.Stat(s.files + "/" + odd); a == nil {
+		t.Error("the file is gone")
+	} else if b, err := os.Stat(back + strings.TrimPrefix("/"+odd, "/sites/shop")); err != nil || b.Mode() != a.Mode() || !b.ModTime().Truncate(time.Second).Equal(a.ModTime().Truncate(time.Second)) {
+		t.Errorf("mode and time: %v, %v", b, err)
+	}
+}

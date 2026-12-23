@@ -33,6 +33,11 @@ type backups struct {
 	units unitManager
 	// databases knows the accounts' databases and their engines.
 	databases *databases
+	// restoring reports whether a backup of an account is being put back; nil
+	// for never. It is asked with mu held.
+	restoring func(acct string) bool
+	// webGroup is the ID of the web servers' group, 0 if there is none.
+	webGroup func() uint32
 	// objects are the node's desired objects of a kind.
 	objects func(kind string) []*agentv1.DesiredObject
 	isRoot  func() bool
@@ -179,7 +184,18 @@ func (b *backups) factsOf(acct string) (backup.ServerFacts, bool) {
 			facts.IDBase = c.GetIdBase()
 		}
 	}
+	if known && b.webGroup != nil {
+		facts.WebGID = b.webGroup()
+	}
 	return facts, known
+}
+
+// goesOnLocked reports whether an account is being backed up. The caller holds
+// mu.
+func (b *backups) goesOnLocked(acct string) bool {
+	b.load()
+	st := b.states[acct]
+	return st != nil && st.Phase != backupEnded
 }
 
 // start takes a backup on. Getting restic may take a while, so the background
@@ -190,7 +206,7 @@ func (b *backups) start(r *agentv1.StartBackupRequest) *agentv1.AgentResponse {
 	if !ok {
 		return refusal(agentv1.AgentError_CODE_INVALID, "this agent does not know the kind of place; update it")
 	}
-	if err := backup.Check(r.GetId(), r.GetAccount(), r.GetRepository(), r.GetPassword(), keep, r.GetCheckPart()); err != nil {
+	if err := backup.Check(r.GetId(), r.GetAccount(), r.GetRepository(), r.GetPassword(), keep, r.GetCheckPart(), r.GetForget()...); err != nil {
 		return refusal(agentv1.AgentError_CODE_INVALID, err.Error())
 	}
 	if !json.Valid(r.GetConfiguration()) {
@@ -219,8 +235,12 @@ func (b *backups) start(r *agentv1.StartBackupRequest) *agentv1.AgentResponse {
 			return refusal(agentv1.AgentError_CODE_BUSY, "another backup runs on this server")
 		}
 	}
+	if b.restoring != nil && b.restoring(acct) {
+		return refusal(agentv1.AgentError_CODE_BUSY, "a backup of the project is being put back")
+	}
 	task := backup.Task{
 		ID: r.GetId(), Account: acct, Nightly: r.GetNightly(), Keep: keep, Prune: r.GetPrune(), CheckPart: r.GetCheckPart(),
+		BeforeRestore: r.GetBeforeRestore(), Forget: r.GetForget(),
 	}
 	if err := b.host.Prepare(task, place, r.GetRepository(), r.GetPassword(), r.GetConfiguration(), facts); err != nil {
 		_ = b.host.Forget(acct)
@@ -393,42 +413,20 @@ func (b *backups) dump(ctx context.Context, acct string) (missing []string) {
 	for _, engine := range slices.Sorted(maps.Keys(byEngine)) {
 		names := byEngine[engine]
 		slices.Sort(names)
-		lacks := func(name string, err error) {
+		b.databases.dump(ctx, engine, names, as, b.host.Now(), func(db, suffix string) (io.WriteCloser, error) {
+			return b.host.CreateDump(acct, engine, db+suffix)
+		}, func(db string, err error) {
+			var partial *dump.PartialError
+			if errors.As(err, &partial) {
+				missing = append(missing, fmt.Sprintf("Of the %s database %s, this could not be backed up: %s", engineName(engine), db, oneLine(partial)))
+				return
+			}
+			b.host.RemoveDump(acct, engine, db)
 			if errors.Is(err, context.DeadlineExceeded) {
 				err = errors.New("it took too long")
 			}
-			missing = append(missing, fmt.Sprintf("The %s database %s could not be backed up: %s", engineName(engine), name, oneLine(err)))
-		}
-		e := b.databases.engines[engine]
-		if e == nil || !e.Installed() {
-			for _, n := range names {
-				lacks(n, errors.New(engineName(engine)+" is not on the server yet"))
-			}
-			continue
-		}
-		user, password, err := e.CreateTemporaryUser(ctx, names, b.host.Now().Add(2*dumpLimit))
-		if err != nil {
-			for _, n := range names {
-				lacks(n, err)
-			}
-			continue
-		}
-		for _, n := range names {
-			err := e.Dump(ctx, dump.Request{
-				Database: n, User: user, Password: password, As: as,
-				Create: func(suffix string) (io.WriteCloser, error) { return b.host.CreateDump(acct, engine, n+suffix) },
-			})
-			var partial *dump.PartialError
-			if errors.As(err, &partial) {
-				missing = append(missing, fmt.Sprintf("Of the %s database %s, this could not be backed up: %s", engineName(engine), n, oneLine(partial)))
-			} else if err != nil {
-				b.host.RemoveDump(acct, engine, n)
-				lacks(n, err)
-			}
-		}
-		if err := e.DropTemporaryUser(context.WithoutCancel(ctx), user); err != nil {
-			b.log.Warn("drop the user of a backup; it goes when it expires", "engine", engine, "error", err)
-		}
+			missing = append(missing, fmt.Sprintf("The %s database %s could not be backed up: %s", engineName(engine), db, oneLine(err)))
+		})
 	}
 	return missing
 }
