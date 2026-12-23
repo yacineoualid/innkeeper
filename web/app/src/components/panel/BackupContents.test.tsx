@@ -34,7 +34,11 @@ const folders: Record<string, { name: string; type: BackupFileType; size?: bigin
   ],
 };
 
-function open(restore: (req: unknown) => void = () => {}, restores: Restore[] = []) {
+function open(
+  restore: (req: unknown) => void = () => {},
+  restores: Restore[] = [],
+  download: (req: unknown) => void = () => {},
+) {
   const now = restores;
   return renderWithApi(
     <Backups projectId="a1" canManage />,
@@ -69,6 +73,23 @@ function open(restore: (req: unknown) => void = () => {}, restores: Restore[] = 
             { engine: "postgresql", name: "alice_gone", bytes: 10n, exists: false },
           ],
         }),
+        listBackupContainerApps: () => ({
+          apps: [
+            { name: "old", volumes: [{ name: "data", bytes: 10n }], exists: false },
+            {
+              name: "shop",
+              volumes: [
+                { name: "data", bytes: 4096n },
+                { name: "uploads", bytes: 10n },
+              ],
+              exists: true,
+            },
+          ],
+        }),
+        createBackupDownload: (req) => {
+          download(req.part);
+          return { url: "/backups/download/t1" };
+        },
         restoreBackup: (req) => {
           restore(req);
           const r = create(RestoreSchema, {
@@ -166,6 +187,69 @@ describe("BackupContents", () => {
     expect(restore.mock.calls[0]?.[0]).toMatchObject({ inPlace: false });
   });
 
+  it("puts the data of a container app back", async () => {
+    const restore = vi.fn();
+    open(restore);
+    await lookInside();
+    const shop = await screen.findByRole("checkbox", { name: "shop" });
+    expect(screen.getByRole("list", { name: "Volumes of shop" })).toHaveTextContent("data4.0 KiB");
+    expect(screen.getByText(/The project no longer has it/)).toBeInTheDocument();
+    fireEvent.click(shop);
+    expect(screen.getByRole("list", { name: "Chosen" })).toHaveTextContent("the data of shop");
+    fireEvent.click(screen.getByRole("radio", { name: "In place of what is there" }));
+    fireEvent.click(screen.getByRole("button", { name: "Put back" }));
+    const dialog = await screen.findByRole("dialog", { name: /in place of what is there/ });
+    expect(dialog).toHaveTextContent("Container apps whose data comes back are stopped");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Back up and put back" }));
+    const put = await screen.findByRole("region", { name: "Put back" });
+    expect(put).toHaveTextContent("the data of shop");
+    expect(restore.mock.calls[0]?.[0]).toMatchObject({
+      inPlace: true,
+      items: [{ item: { case: "containerApp", value: "shop" } }],
+    });
+  });
+
+  it("downloads files, folders, databases and volumes", async () => {
+    const links: string[] = [];
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      links.push(`${this.getAttribute("href")} ${this.download}`);
+    });
+    const download = vi.fn();
+    open(undefined, [], download);
+    await lookInside();
+    await screen.findByRole("checkbox", { name: "shop" });
+    // A link has none.
+    expect(screen.queryByRole("button", { name: "Download current" })).toBeNull();
+    for (const name of [
+      "Download notes.txt",
+      "Download sites",
+      "Download all of the home",
+      "Download the database alice_shop",
+      "Download the volume uploads of shop",
+    ]) {
+      fireEvent.click(screen.getByRole("button", { name }));
+    }
+    await waitFor(() => expect(links).toHaveLength(5));
+    // The server names the files.
+    expect(new Set(links)).toEqual(new Set(["/backups/download/t1 "]));
+    expect(download.mock.calls.map((c) => c[0])).toMatchObject([
+      { case: "file", value: "notes.txt" },
+      { case: "file", value: "sites" },
+      { case: "file", value: "" },
+      { case: "database", value: { engine: "mariadb", name: "alice_shop" } },
+      { case: "volume", value: { containerApp: "shop", name: "uploads" } },
+    ]);
+    click.mockRestore();
+
+    download.mockImplementation(() => {
+      throw new ConnectError("too many download links are waiting", Code.ResourceExhausted);
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Download notes.txt" }));
+    expect(await screen.findByText(/Too many download links/)).toBeInTheDocument();
+  });
+
   it("says why it could not start, and keeps the choice", async () => {
     open(() => {
       throw new ConnectError("the project is being backed up", Code.FailedPrecondition);
@@ -194,6 +278,7 @@ describe("BackupContents", () => {
         folder: "restored-2026-12-22-0200",
         items: [
           item({ case: "file", value: "" }),
+          item({ case: "containerApp", value: "shop" }),
           item({
             case: "database",
             value: { engine: "mariadb", name: "alice_shop", to: "alice_shop_1222" },
@@ -207,6 +292,7 @@ describe("BackupContents", () => {
     expect(put).toHaveTextContent("all of the home");
     expect(put).toHaveTextContent("the database alice_shop, as alice_shop_1222");
     expect(put).toHaveTextContent("The files are in restored-2026-12-22-0200");
+    expect(put).toHaveTextContent("The data of container apps is in container-data there.");
     expect(put).toHaveTextContent("Nobody has rights on a new database yet.");
     expect(put).toHaveTextContent("Everything is as it was.");
     expect(within(put).queryByText("Done, but not all")).toBeNull();

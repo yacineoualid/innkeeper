@@ -137,6 +137,7 @@ export function containerRefreshInterval(
       a.state === ProcessState.APPLYING ||
       a.reason === "Downloading" ||
       a.reason === "Stopping" ||
+      a.reason === "Restoring" ||
       a.imageUpdate?.state === ImageUpdateState.RUNNING ||
       a.services.some((s) => movingServices.has(s.state)),
   );

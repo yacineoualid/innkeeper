@@ -61,6 +61,7 @@ import {
   parentPath,
   parseMode,
   relativeTo,
+  saveLink,
 } from "../../lib/files.ts";
 import { formatTime } from "../../lib/format.ts";
 import { formatBytes } from "../../lib/nodes.ts";
@@ -163,12 +164,7 @@ function FileBrowser({ projectId }: { projectId: string }) {
         projectId,
         path: joinPath(here, e.name),
       });
-      const a = document.createElement("a");
-      a.href = d.url;
-      a.download = e.name;
-      document.body.append(a);
-      a.click();
-      a.remove();
+      saveLink(d.url, e.name);
     } catch (err) {
       setDownloadError(errorMessage(err));
     }

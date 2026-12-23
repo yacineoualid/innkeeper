@@ -15,6 +15,7 @@ export default defineConfig({
       "/rpc": core,
       "/healthz": core,
       "/files": core,
+      "/backups/download": core,
     },
   },
   build: {

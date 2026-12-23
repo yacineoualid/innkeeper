@@ -75,9 +75,14 @@ export const engineNames: Record<string, string> = { mariadb: "MariaDB", postgre
 
 /** What tells a part of a backup from the others. */
 export function itemKey(i: RestoreItem): string {
-  return i.item.case === "database"
-    ? `database:${i.item.value.engine}:${i.item.value.name}`
-    : `file:${i.item.value ?? ""}`;
+  switch (i.item.case) {
+    case "database":
+      return `database:${i.item.value.engine}:${i.item.value.name}`;
+    case "containerApp":
+      return `app:${i.item.value}`;
+    default:
+      return `file:${i.item.value ?? ""}`;
+  }
 }
 
 /** A part of a backup, for people, such as "the database alice_shop". */
@@ -86,6 +91,7 @@ export function describeItem(i: RestoreItem): string {
     const { name, to } = i.item.value;
     return to && to !== name ? `the database ${name}, as ${to}` : `the database ${name}`;
   }
+  if (i.item.case === "containerApp") return `the data of ${i.item.value}`;
   return i.item.value || "all of the home";
 }
 

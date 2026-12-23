@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { create } from "@bufbuild/protobuf";
+import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
 import {
@@ -9,6 +9,7 @@ import {
   type BackupFile,
   BackupFileType,
   BackupService,
+  type CreateBackupDownloadRequestSchema,
   type RestoreItem,
   RestoreItemSchema,
 } from "@innkeeper/api";
@@ -21,11 +22,20 @@ import {
   Notice,
   PrimaryButton,
 } from "@innkeeper/ui";
-import { ArrowLeft, ChevronRight, File, FileText, Folder, Link2, X } from "lucide-react";
+import {
+  ArrowLeft,
+  ChevronRight,
+  Download as DownloadIcon,
+  File,
+  FileText,
+  Folder,
+  Link2,
+  X,
+} from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { describeItem, engineNames, itemKey, overlaps } from "../../lib/backups.ts";
 import { errorMessage } from "../../lib/errors.ts";
-import { breadcrumbs, joinPath, parentPath } from "../../lib/files.ts";
+import { breadcrumbs, joinPath, parentPath, saveLink } from "../../lib/files.ts";
 import { formatTime } from "../../lib/format.ts";
 import { formatBytes } from "../../lib/nodes.ts";
 
@@ -37,6 +47,11 @@ const databaseItem = (d: BackupDatabase) =>
   create(RestoreItemSchema, {
     item: { case: "database", value: { engine: d.engine, name: d.name } },
   });
+const appItem = (name: string) =>
+  create(RestoreItemSchema, { item: { case: "containerApp", value: name } });
+
+type Part = NonNullable<MessageInitShape<typeof CreateBackupDownloadRequestSchema>["part"]>;
+type Download = (part: Part) => void;
 
 /**
  * What is in a backup, and a choice of it to put back (ADR-0028, decision 7).
@@ -65,6 +80,21 @@ export function BackupContents({
     setChosen(keys.has(key) ? chosen.filter((i) => itemKey(i) !== key) : [...chosen, item]);
   };
   const whole = keys.has(itemKey(fileItem("")));
+  const apps = chosen.some((i) => i.item.case === "containerApp");
+
+  const [downloadError, setDownloadError] = useState<string>();
+  const download: Download = async (part) => {
+    setDownloadError(undefined);
+    try {
+      const link = await createClient(BackupService, transport).createBackupDownload({
+        backupId: backup.id,
+        part,
+      });
+      saveLink(link.url);
+    } catch (e) {
+      setDownloadError(errorMessage(e));
+    }
+  };
 
   async function start() {
     setBusy(true);
@@ -94,12 +124,15 @@ export function BackupContents({
           Backup from {formatTime(backup.startedAt ?? backup.createdAt)}
         </h3>
         <p className="text-sm text-fg-muted">
-          Choose what to put back. Nothing changes until you start it below.
+          Choose what to put back. Nothing changes until you start it below. You can also download
+          files, a folder as a ZIP archive, and a database as SQL.
         </p>
       </div>
 
-      <Databases backup={backup} chosen={keys} onToggle={toggle} />
-      <Files backup={backup} chosen={chosen} onToggle={toggle} />
+      {downloadError && <Notice tone="danger">{downloadError}</Notice>}
+      <Databases backup={backup} chosen={keys} onToggle={toggle} onDownload={download} />
+      <Apps backup={backup} chosen={keys} onToggle={toggle} onDownload={download} />
+      <Files backup={backup} chosen={chosen} onToggle={toggle} onDownload={download} />
 
       <div className="flex flex-col gap-4 border-t border-line pt-4">
         {chosen.length === 0 ? (
@@ -133,7 +166,7 @@ export function BackupContents({
             {
               value: "beside",
               label: "Beside what is there",
-              hint: "Files go into a new folder in the project's home, and each database into a new one. Nothing that is there changes.",
+              hint: "Files and the data of container apps go into a new folder in the project's home, and each database into a new one. Nothing that is there changes.",
             },
             {
               value: "in-place",
@@ -162,7 +195,7 @@ export function BackupContents({
 
       <Dialog
         title="Put it in place of what is there?"
-        description="What was added or changed there since this backup goes. The programs that use it stop answering for a moment, and those that run in these folders are restarted."
+        description={`What was added or changed there since this backup goes. The programs that use it stop answering for a moment, and those that run in these folders are restarted.${apps ? " Container apps whose data comes back are stopped until all of it is there." : ""}`}
         open={confirming}
         onOpenChange={(open) => !busy && setConfirming(open)}
         footer={
@@ -188,14 +221,40 @@ export function BackupContents({
   );
 }
 
+/** Downloads a part of the backup; what names it. */
+function DownloadButton({
+  what,
+  onClick,
+  children,
+}: {
+  what: string;
+  onClick: () => void;
+  children?: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={`Download ${what}`}
+      title="Download"
+      onClick={onClick}
+      className="inline-flex shrink-0 items-center gap-1.5 rounded p-1 text-fg-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-focus"
+    >
+      <DownloadIcon aria-hidden size={16} />
+      {children}
+    </button>
+  );
+}
+
 function Databases({
   backup,
   chosen,
   onToggle,
+  onDownload,
 }: {
   backup: Backup;
   chosen: Set<string>;
   onToggle: (item: RestoreItem) => void;
+  onDownload: Download;
 }) {
   const { data, error, isPending } = useQuery(
     BackupService.method.listBackupDatabases,
@@ -213,13 +272,77 @@ function Databases({
       {data?.databases.map((d) => {
         const item = databaseItem(d);
         return (
-          <Checkbox
-            key={itemKey(item)}
-            label={d.name}
-            hint={`${engineNames[d.engine] ?? d.engine}, ${formatBytes(d.bytes)}${d.exists ? "" : "; the project no longer has it, so it can only go beside"}`}
-            checked={chosen.has(itemKey(item))}
-            onChange={() => onToggle(item)}
-          />
+          <div key={itemKey(item)} className="flex items-start justify-between gap-3">
+            <Checkbox
+              label={d.name}
+              hint={`${engineNames[d.engine] ?? d.engine}, ${formatBytes(d.bytes)}${d.exists ? "" : "; the project no longer has it, so it can only go beside"}`}
+              checked={chosen.has(itemKey(item))}
+              onChange={() => onToggle(item)}
+            />
+            <DownloadButton
+              what={`the database ${d.name}`}
+              onClick={() =>
+                onDownload({ case: "database", value: { engine: d.engine, name: d.name } })
+              }
+            />
+          </div>
+        );
+      })}
+    </fieldset>
+  );
+}
+
+/** The container apps whose volumes are in the backup; nothing without any. */
+function Apps({
+  backup,
+  chosen,
+  onToggle,
+  onDownload,
+}: {
+  backup: Backup;
+  chosen: Set<string>;
+  onToggle: (item: RestoreItem) => void;
+  onDownload: Download;
+}) {
+  const { data, error } = useQuery(
+    BackupService.method.listBackupContainerApps,
+    { backupId: backup.id },
+    { staleTime: 60_000 },
+  );
+  if (!error && !data?.apps.length) return null;
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="mb-2 text-sm font-medium">Data of container apps</legend>
+      {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
+      {data?.apps.map((a) => {
+        const item = appItem(a.name);
+        return (
+          <div key={a.name} className="flex flex-wrap items-start justify-between gap-3">
+            <Checkbox
+              label={a.name}
+              hint={
+                a.exists
+                  ? "All of its volumes, which fit together"
+                  : "The project no longer has it, so its data can only go beside"
+              }
+              checked={chosen.has(itemKey(item))}
+              onChange={() => onToggle(item)}
+            />
+            <ul aria-label={`Volumes of ${a.name}`} className="flex flex-col gap-1 text-sm">
+              {a.volumes.map((v) => (
+                <li key={v.name} className="flex items-center justify-end gap-2">
+                  <span className="break-all">{v.name}</span>
+                  <span className="whitespace-nowrap text-fg-muted">{formatBytes(v.bytes)}</span>
+                  <DownloadButton
+                    what={`the volume ${v.name} of ${a.name}`}
+                    onClick={() =>
+                      onDownload({ case: "volume", value: { containerApp: a.name, name: v.name } })
+                    }
+                  />
+                </li>
+              ))}
+            </ul>
+          </div>
         );
       })}
     </fieldset>
@@ -246,10 +369,12 @@ function Files({
   backup,
   chosen,
   onToggle,
+  onDownload,
 }: {
   backup: Backup;
   chosen: RestoreItem[];
   onToggle: (item: RestoreItem) => void;
+  onDownload: Download;
 }) {
   const [path, setPath] = useState("");
   const { data, error, isPending } = useQuery(
@@ -320,7 +445,11 @@ function Files({
         >
           <li className="flex items-center gap-3 px-3 py-2 text-sm">
             {box(path, path === "" ? "Choose all of the home" : `Choose all of ${path}`)}
-            <span>{path === "" ? "All of the home" : "All of this folder"}</span>
+            <span className="flex-1">{path === "" ? "All of the home" : "All of this folder"}</span>
+            <DownloadButton
+              what={path === "" ? "all of the home" : `all of ${path}`}
+              onClick={() => onDownload({ case: "file", value: path })}
+            />
           </li>
           {data.files.map((f) => (
             <Row
@@ -328,6 +457,7 @@ function Files({
               file={f}
               choose={box(joinPath(path, f.name), `Choose ${f.name}`)}
               onOpen={() => setPath(joinPath(path, f.name))}
+              onDownload={() => onDownload({ case: "file", value: joinPath(path, f.name) })}
             />
           ))}
         </ul>
@@ -349,10 +479,12 @@ function Row({
   file: f,
   choose,
   onOpen,
+  onDownload,
 }: {
   file: BackupFile;
   choose: ReactNode;
   onOpen: () => void;
+  onDownload: () => void;
 }) {
   const goes = f.type === BackupFileType.FILE || f.type === BackupFileType.FOLDER;
   return (
@@ -382,6 +514,11 @@ function Row({
       <span className="hidden shrink-0 whitespace-nowrap text-fg-muted sm:inline">
         {formatTime(f.modifiedAt, "")}
       </span>
+      {goes ? (
+        <DownloadButton what={f.name} onClick={onDownload} />
+      ) : (
+        <span className="w-6 shrink-0" />
+      )}
     </li>
   );
 }

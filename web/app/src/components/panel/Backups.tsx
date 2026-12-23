@@ -167,8 +167,7 @@ function PlaceNotes({ place, stored }: { place: Place; stored: bigint }) {
         </p>
         <p className="text-fg-muted">
           While its files are copied, the project stands still, usually for a second or two:
-          visitors wait and lose nothing. Putting back the data of container apps from this page
-          comes with the next version.
+          visitors wait and lose nothing.
         </p>
       </div>
       {placeAdvice(place).map((advice) => (
@@ -227,6 +226,8 @@ function RestoreEntry({ restore: r }: { restore: Restore }) {
         <p>
           The files are in <span className="font-mono text-xs break-all">{r.folder}</span> in the
           project's home.
+          {r.items.some((i) => i.item.case === "containerApp") &&
+            " The data of container apps is in container-data there."}
         </p>
       )}
       {!r.inPlace && !restoring(r) && r.items.some((i) => i.item.case === "database") && (

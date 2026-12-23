@@ -163,6 +163,16 @@ export function languageFor(name: string): Language | undefined {
   return languages[name.slice(dot + 1).toLowerCase()];
 }
 
+/** Has the browser save what a link gives, under a name or the server's own. */
+export function saveLink(url: string, name = "") {
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+}
+
 /** The largest file uploaded or downloaded through the panel. */
 export const maxTransferBytes = 4 * 1024 ** 3;
 /** How much of a file one upload call carries. */
