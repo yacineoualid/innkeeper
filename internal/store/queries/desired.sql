@@ -28,7 +28,7 @@ ORDER BY revision
 LIMIT @max_rows;
 
 -- name: GetNodeRevisions :one
-SELECT desired_revision, acked_revision, compacted_revision FROM nodes WHERE id = @id;
+SELECT desired_revision, acked_revision, compacted_revision, restored_revision FROM nodes WHERE id = @id;
 
 -- name: AckNodeRevision :execrows
 UPDATE nodes SET acked_revision = @revision WHERE id = @id AND removed_at IS NULL;

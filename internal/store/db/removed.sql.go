@@ -344,16 +344,19 @@ SELECT (NOT EXISTS (
             AND o.observed_generation >= a.generation AND o.state IN ('ready', 'degraded')
     ) OR EXISTS (
         SELECT 1 FROM databases d WHERE d.account_id = a.id AND d.removed_at IS NULL AND NOT EXISTS (
-            SELECT 1 FROM node_objects o WHERE o.node_id = a.node_id AND o.kind = 'database' AND o.object_id = d.id AND NOT o.deleted)
+            SELECT 1 FROM node_objects o WHERE o.node_id = a.node_id AND o.kind = 'database' AND o.object_id = d.id AND NOT o.deleted
+                AND o.observed_generation >= d.generation AND o.state IN ('ready', 'degraded', 'failed'))
     ) OR EXISTS (
         SELECT 1 FROM container_apps c WHERE c.account_id = a.id AND c.removed_at IS NULL AND NOT EXISTS (
-            SELECT 1 FROM node_objects o WHERE o.node_id = a.node_id AND o.kind = 'container_app' AND o.object_id = c.id AND NOT o.deleted)
+            SELECT 1 FROM node_objects o WHERE o.node_id = a.node_id AND o.kind = 'container_app' AND o.object_id = c.id AND NOT o.deleted
+                AND o.observed_generation >= c.generation AND o.state IN ('ready', 'degraded', 'failed'))
     ))::boolean
 FROM hosting_accounts a WHERE a.id = $1
 `
 
 // Whether a project's server lacks something of what a restore of all of it
-// fills: the account itself, a database or a container app.
+// fills: the account itself, a database or a container app. A new server says
+// of the last two whether it has them once it has what they need.
 func (q *Queries) ProjectWaitsForServer(ctx context.Context, id uuid.UUID) (bool, error) {
 	row := q.db.QueryRow(ctx, projectWaitsForServer, id)
 	var column_1 bool

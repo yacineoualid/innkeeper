@@ -91,19 +91,25 @@ func (q *Queries) GetNodeObject(ctx context.Context, arg GetNodeObjectParams) (N
 }
 
 const getNodeRevisions = `-- name: GetNodeRevisions :one
-SELECT desired_revision, acked_revision, compacted_revision FROM nodes WHERE id = $1
+SELECT desired_revision, acked_revision, compacted_revision, restored_revision FROM nodes WHERE id = $1
 `
 
 type GetNodeRevisionsRow struct {
 	DesiredRevision   int64
 	AckedRevision     int64
 	CompactedRevision int64
+	RestoredRevision  int64
 }
 
 func (q *Queries) GetNodeRevisions(ctx context.Context, id uuid.UUID) (GetNodeRevisionsRow, error) {
 	row := q.db.QueryRow(ctx, getNodeRevisions, id)
 	var i GetNodeRevisionsRow
-	err := row.Scan(&i.DesiredRevision, &i.AckedRevision, &i.CompactedRevision)
+	err := row.Scan(
+		&i.DesiredRevision,
+		&i.AckedRevision,
+		&i.CompactedRevision,
+		&i.RestoredRevision,
+	)
 	return i, err
 }
 

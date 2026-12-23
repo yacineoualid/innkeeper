@@ -279,6 +279,8 @@ type Node struct {
 	DesiredRevision   int64
 	AckedRevision     int64
 	CompactedRevision int64
+	RestoredAt        *time.Time
+	RestoredRevision  int64
 }
 
 type NodeObject struct {

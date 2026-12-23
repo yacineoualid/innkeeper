@@ -20,8 +20,11 @@ import (
 // copiesKept is how many copies from before updates stay.
 const copiesKept = 3
 
-// copyPrefix starts the names of those copies.
-const copyPrefix = "before-update-"
+// What starts the names of those copies, and of those from before restores.
+const (
+	copyPrefix    = "before-update-"
+	restorePrefix = "before-restore-"
+)
 
 // CopyBeforeMigrate copies the database at url, which s is connected to, into
 // dir if Migrate is about to change it (ADR-0007, ADR-0028). An empty database
@@ -31,26 +34,35 @@ func (s *Store) CopyBeforeMigrate(ctx context.Context, url, dir string, now time
 	if err != nil || !pending || version == 0 {
 		return err
 	}
+	name, err := s.copyTo(ctx, url, dir, copyPrefix, version, now)
+	if err == nil {
+		log.InfoContext(ctx, "copied the database before its update", "file", name)
+	}
+	return err
+}
+
+// copyTo makes one of the copies whose names begin with a prefix, and removes
+// the oldest of them.
+func (s *Store) copyTo(ctx context.Context, url, dir, prefix string, version int64, now time.Time) (string, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return err
+		return "", err
 	}
 	// The time comes first, so that the names are in order.
-	name := filepath.Join(dir, fmt.Sprintf("%s%s-v%d.dump", copyPrefix, now.UTC().Format("20060102T150405"), version))
+	name := filepath.Join(dir, fmt.Sprintf("%s%s-v%d.dump", prefix, now.UTC().Format("20060102T150405"), version))
 	if err := Dump(ctx, url, name); err != nil {
-		return err
+		return "", err
 	}
-	log.InfoContext(ctx, "copied the database before its update", "file", name)
-	old, err := filepath.Glob(filepath.Join(dir, copyPrefix+"*.dump"))
+	old, err := filepath.Glob(filepath.Join(dir, prefix+"*.dump"))
 	if err != nil {
-		return err
+		return "", err
 	}
 	slices.Sort(old)
 	for _, f := range old[:max(len(old)-copiesKept, 0)] {
 		if err := os.Remove(f); err != nil {
-			return err
+			return "", err
 		}
 	}
-	return nil
+	return name, nil
 }
 
 // pending reports whether Migrate has something to do, and the version of the
@@ -97,27 +109,38 @@ func Dump(ctx context.Context, dbURL, name string) error {
 	var stderr bytes.Buffer
 	cmd := exec.CommandContext(ctx, program, "--format=custom", "--no-password", "--dbname="+target) //nolint:gosec // no shell
 	cmd.Stdout, cmd.Stderr = f, &stderr
-	// Other users see a program's arguments, but not its environment.
-	cmd.Env = append(os.Environ(), "LC_ALL=C", "PGAPPNAME=innkeeper-core")
-	if password != "" {
-		cmd.Env = append(cmd.Env, "PGPASSWORD="+password)
-	}
+	cmd.Env = libpqEnv(password)
 	err = cmd.Run()
 	if err == nil {
 		err = f.Sync()
 	}
 	if err = errors.Join(err, f.Close()); err != nil {
 		_ = os.Remove(name)
-		said := strings.TrimPrefix(strings.TrimSpace(stderr.String()), "pg_dump: error: ")
-		if said == "" {
-			said = err.Error()
-		}
-		if len(said) > 500 {
-			said = strings.ToValidUTF8(said[:500], "") + "…"
-		}
-		return fmt.Errorf("pg_dump failed: %s", said)
+		return programError("pg_dump", stderr.String(), err)
 	}
 	return nil
+}
+
+// libpqEnv is the environment of PostgreSQL's own programs. Other users see a
+// program's arguments, but not that.
+func libpqEnv(password string) []string {
+	env := append(os.Environ(), "LC_ALL=C", "PGAPPNAME=innkeeper-core")
+	if password != "" {
+		env = append(env, "PGPASSWORD="+password)
+	}
+	return env
+}
+
+// programError is what one of these programs said when it failed.
+func programError(program, stderr string, err error) error {
+	said := strings.TrimPrefix(strings.TrimSpace(stderr), program+": error: ")
+	if said == "" {
+		said = err.Error()
+	}
+	if len(said) > 500 {
+		said = strings.ToValidUTF8(said[:500], "") + "…"
+	}
+	return fmt.Errorf("%s failed: %s", program, said)
 }
 
 // forLibpq makes a database's URL one for PostgreSQL's own programs: without the
