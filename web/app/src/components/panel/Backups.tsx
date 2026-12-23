@@ -214,7 +214,7 @@ function Restores({ restores }: { restores: Restore[] }) {
 }
 
 function where(r: Restore): string {
-  if (r.whole) return "all of the removed project";
+  if (r.whole) return "the whole project";
   return r.inPlace ? "in place" : "beside what is there";
 }
 

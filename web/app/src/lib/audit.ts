@@ -95,6 +95,7 @@ const actions: Record<string, string> = {
   "backup.project_deleted": "Backups of a removed project deleted",
   "backup.own_started": "Backup of Innkeeper itself started",
   "backup.recovery_kit_taken": "Recovery kit taken",
+  "backup.innkeeper_restored": "Innkeeper put back from its backup",
   "setup.answers_saved": "Setup answers saved",
   "setup.secret_set": "Settings secret stored",
   "setup.secret_cleared": "Settings secret removed",
