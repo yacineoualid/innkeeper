@@ -433,7 +433,7 @@ func (q *Queries) ListDatabases(ctx context.Context, accountID uuid.UUID) ([]Lis
 
 const lockHostingAccount = `-- name: LockHostingAccount :one
 
-SELECT id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups FROM hosting_accounts WHERE id = $1 FOR UPDATE
+SELECT id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held FROM hosting_accounts WHERE id = $1 FOR UPDATE
 `
 
 // SPDX-License-Identifier: AGPL-3.0-only
@@ -458,6 +458,13 @@ func (q *Queries) LockHostingAccount(ctx context.Context, id uuid.UUID) (Hosting
 		&i.DeletedAt,
 		&i.ContainerIds,
 		&i.NightlyBackups,
+		&i.LeavingSince,
+		&i.LeavingBy,
+		&i.RemovalProblem,
+		&i.KeptUntil,
+		&i.DeleteTriedAt,
+		&i.DeleteProblem,
+		&i.Held,
 	)
 	return i, err
 }

@@ -11,7 +11,7 @@ SELECT * FROM hosting_accounts WHERE id = @id;
 
 -- name: ListHostingAccounts :many
 SELECT a.id, a.name, a.uid, a.node_id, a.generation, a.cpu_percent, a.memory_bytes, a.processes,
-    a.created_at, a.updated_at, a.removed_at,
+    a.created_at, a.updated_at, a.removed_at, a.leaving_since, a.removal_problem, a.held,
     n.name AS node_name, n.removed_at AS node_removed_at,
     (o.object_id IS NOT NULL)::boolean AS placed,
     COALESCE(o.generation, 0)::bigint AS placed_generation,
@@ -33,8 +33,10 @@ WHERE id = @id AND removed_at IS NULL
 RETURNING *;
 
 -- name: RemoveHostingAccount :one
+-- With kept_until, its backups and rows are kept until then.
 UPDATE hosting_accounts
-SET removed_at = @now::timestamptz, generation = generation + 1, updated_at = @now
+SET removed_at = @now::timestamptz, generation = generation + 1, updated_at = @now, kept_until = sqlc.narg('kept_until'),
+    leaving_since = NULL, leaving_by = NULL, removal_problem = '', held = false
 WHERE id = @id AND removed_at IS NULL
 RETURNING *;
 

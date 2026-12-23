@@ -99,11 +99,11 @@ DELETE FROM backups WHERE account_id IS NOT DISTINCT FROM sqlc.narg('account_id'
 
 -- name: NightlyBackupAccounts :many
 -- Projects that are backed up every night, but for those that are being
--- backed up.
+-- backed up, that leave, or whose data is not back yet.
 SELECT a.id, a.created_at
 FROM hosting_accounts a
 JOIN nodes n ON n.id = a.node_id
-WHERE a.removed_at IS NULL AND a.nightly_backups AND n.removed_at IS NULL
+WHERE a.removed_at IS NULL AND a.leaving_since IS NULL AND NOT a.held AND a.nightly_backups AND n.removed_at IS NULL
     AND NOT EXISTS (SELECT 1 FROM backups b WHERE b.account_id = a.id AND b.state IN ('waiting', 'running'))
 ORDER BY a.created_at, a.id;
 
@@ -158,8 +158,8 @@ WHERE repository_id = @repository_id AND kind = 'before_restore' AND snapshot <>
 ORDER BY created_at LIMIT 100;
 
 -- name: InsertRestore :one
-INSERT INTO restores (account_id, backup_id, backup_at, in_place, items, folder, before_id, state, created_by, created_at)
-VALUES (@account_id, @backup_id::uuid, @backup_at, @in_place, @items, @folder, sqlc.narg('before_id'), 'waiting', sqlc.narg('created_by'), @now)
+INSERT INTO restores (account_id, backup_id, backup_at, in_place, whole, items, folder, before_id, left_out, state, created_by, created_at)
+VALUES (@account_id, @backup_id::uuid, @backup_at, @in_place, @whole, @items, @folder, sqlc.narg('before_id'), @left_out, 'waiting', sqlc.narg('created_by'), @now)
 RETURNING *;
 
 -- name: ListRestores :many
@@ -219,6 +219,6 @@ LEFT JOIN LATERAL (
     WHERE b.account_id = a.id AND b.kind <> 'before_restore' AND b.state = 'succeeded'
 ) g ON true
 LEFT JOIN backup_repositories r ON r.account_id = a.id AND r.place_id = @place_id
-WHERE a.removed_at IS NULL AND n.removed_at IS NULL
+WHERE a.removed_at IS NULL AND NOT a.held AND n.removed_at IS NULL
     AND (@id::uuid = '00000000-0000-0000-0000-000000000000' OR a.id = @id)
 ORDER BY a.name;

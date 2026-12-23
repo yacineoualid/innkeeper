@@ -77,9 +77,10 @@ LEFT JOIN container_app_ports cp ON cp.app_id = s.container_app_id AND cp.servic
 WHERE s.id = @id;
 
 -- name: RemoveAccountSites :many
--- Removes the sites of an account that is being removed.
+-- Removes the sites of an account that is being removed. If it can come back,
+-- those that are closed to visitors are closed then, too.
 UPDATE sites SET removed_at = @now::timestamptz, updated_at = @now, generation = generation + 1,
-    lock_key_sealed = NULL, lock_sha256 = NULL
+    lock_key_sealed = CASE WHEN @keep::boolean THEN lock_key_sealed END, lock_sha256 = CASE WHEN @keep THEN lock_sha256 END
 WHERE account_id = @account_id AND removed_at IS NULL
 RETURNING id;
 

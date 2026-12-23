@@ -252,6 +252,7 @@ message AgentRequest {
     ReadRestoreRequest read_restore = 36;
     DownloadBackupRequest download_backup = 37;
     StartOwnBackupRequest start_own_backup = 38;
+    DeleteRepositoryRequest delete_repository = 39;
   }
 }
 
@@ -288,6 +289,7 @@ message AgentResponse {
     StartRestoreResponse start_restore = 35;
     ReadRestoreResponse read_restore = 36;
     DownloadBackupResponse download_backup = 37;
+    DeleteRepositoryResponse delete_repository = 39;
   }
 }
 
@@ -913,6 +915,10 @@ message AccountSpec {
   // oldest first. The agent writes them, and only them, into the
   // account's root-owned keys file.
   repeated SshKey ssh_keys = 4;
+  // Its data is still to come back from a backup (ADR-0028, decision 11).
+  // Until this is unset, its sites are closed to visitors, nothing of it runs,
+  // and nobody can sign in as it. Its databases are there, to be filled.
+  bool held = 5;
 }
 
 // SshKey is a public key of an account. Nothing in it is secret.
@@ -1515,6 +1521,12 @@ message StartRestoreRequest {
   // The name of a new folder in the home, for files that go beside what is
   // there. Empty to put everything in the place of what is there.
   string folder = 4;
+  // All of the project comes back: its whole home, and the databases and
+  // container apps that the items name. It is refused unless the account is
+  // held (AccountSpec). Nothing is there yet that is worth keeping, so a
+  // database that cannot be loaded stays empty, and the rest goes on. What the
+  // backup does not have is left as it is, and named in the result.
+  bool whole = 5;
 }
 
 // RestoreItem is a part of a backup to put back.
@@ -1565,6 +1577,19 @@ message RestoreResult {
   // What could not be made again, such as a view that names a table that is
   // gone, as sentences.
   string missing = 3;
+}
+
+// DeleteRepositoryRequest asks to delete all backups of a project that is not
+// on this server, or no longer. It is done as far as time allows.
+message DeleteRepositoryRequest {
+  BackupPlace place = 1;
+  // As in BackupSource.
+  string repository = 2;
+}
+
+message DeleteRepositoryResponse {
+  // Something is left: ask again.
+  bool more = 1;
 }
 
 // DownloadBackupRequest asks for a part of a backup. Once the answer says what

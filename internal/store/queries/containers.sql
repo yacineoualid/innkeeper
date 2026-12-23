@@ -79,10 +79,16 @@ UPDATE container_apps SET removed_at = COALESCE(removed_at, @now::timestamptz), 
 WHERE account_id = @account_id AND deleted_at IS NULL
 RETURNING id;
 
--- name: MarkContainerAppDeleted :execrows
--- Nothing of a deleted app is kept but its name.
-UPDATE container_apps SET deleted_at = @now::timestamptz, file = '', services = '', findings = ''
-WHERE id = @id AND removed_at IS NOT NULL AND deleted_at IS NULL;
+-- name: MarkContainerAppDeleted :one
+-- Nothing of a deleted app is kept but its name, unless its project can come
+-- back.
+UPDATE container_apps c SET deleted_at = @now::timestamptz,
+    file = CASE WHEN a.kept_until IS NULL THEN '' ELSE c.file END,
+    services = CASE WHEN a.kept_until IS NULL THEN '' ELSE c.services END,
+    findings = CASE WHEN a.kept_until IS NULL THEN '' ELSE c.findings END
+FROM hosting_accounts a
+WHERE a.id = c.account_id AND c.id = @id AND c.removed_at IS NOT NULL AND c.deleted_at IS NULL
+RETURNING (a.kept_until IS NOT NULL)::boolean AS kept;
 
 -- name: ListContainerAppPorts :many
 SELECT * FROM container_app_ports WHERE app_id = @app_id ORDER BY service, container_port;

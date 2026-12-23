@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/backup/v1/backup.proto.
  */
 export const file_innkeeper_backup_v1_backup: GenFile = /*@__PURE__*/
-  fileDesc("CiBpbm5rZWVwZXIvYmFja3VwL3YxL2JhY2t1cC5wcm90bxITaW5ua2VlcGVyLmJhY2t1cC52MSIoChJMaXN0QmFja3Vwc1JlcXVlc3QSEgoKYWNjb3VudF9pZBgBIAEoCSK+AgoTTGlzdEJhY2t1cHNSZXNwb25zZRIsCgdiYWNrdXBzGAEgAygLMhsuaW5ua2VlcGVyLmJhY2t1cC52MS5CYWNrdXASDwoHbmlnaHRseRgCIAEoCBIrCgduZXh0X2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgVwbGFjZRgEIAEoCzIgLmlubmtlZXBlci5iYWNrdXAudjEuQmFja3VwUGxhY2USFAoMc3RvcmVkX2J5dGVzGAUgASgEEg4KBmRhbWFnZRgGIAEoCRIuCghyZXN0b3JlcxgHIAMoCzIcLmlubmtlZXBlci5iYWNrdXAudjEuUmVzdG9yZRI0Cghwcm9ibGVtcxgIIAMoCzIiLmlubmtlZXBlci5iYWNrdXAudjEuQmFja3VwUHJvYmxlbSIVChNHZXRPd25CYWNrdXBSZXF1ZXN0IqYCChRHZXRPd25CYWNrdXBSZXNwb25zZRIvCgVwbGFjZRgBIAEoCzIgLmlubmtlZXBlci5iYWNrdXAudjEuQmFja3VwUGxhY2USLAoHYmFja3VwcxgCIAMoCzIbLmlubmtlZXBlci5iYWNrdXAudjEuQmFja3VwEisKB25leHRfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhQKDHN0b3JlZF9ieXRlcxgEIAEoBBIOCgZkYW1hZ2UYBSABKAkSMAoMa2l0X3Rha2VuX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIUCgxraXRfdGFrZW5fYnkYByABKAkSFAoMa2l0X291dGRhdGVkGAggASgIIhcKFVN0YXJ0T3duQmFja3VwUmVxdWVzdCJFChZTdGFydE93bkJhY2t1cFJlc3BvbnNlEisKBmJhY2t1cBgBIAEoCzIbLmlubmtlZXBlci5iYWNrdXAudjEuQmFja3VwIhcKFUdldFJlY292ZXJ5S2l0UmVxdWVzdCI8ChZHZXRSZWNvdmVyeUtpdFJlc3BvbnNlEhEKCWZpbGVfbmFtZRgBIAEoCRIPCgdjb250ZW50GAIgASgJIhsKGUxpc3RCYWNrdXBQcm9ibGVtc1JlcXVlc3QidwoaTGlzdEJhY2t1cFByb2JsZW1zUmVzcG9uc2USNAoIcHJvYmxlbXMYASADKAsyIi5pbm5rZWVwZXIuYmFja3VwLnYxLkJhY2t1cFByb2JsZW0SEQoJaGFzX3BsYWNlGAIgASgIEhAKCHByb2plY3RzGAMgASgNIs8BCg1CYWNrdXBQcm9ibGVtEhIKCmFjY291bnRfaWQYASABKAkSDwoHcHJvamVjdBgCIAEoCRI0CgRraW5kGAMgASgOMiYuaW5ua2VlcGVyLmJhY2t1cC52MS5CYWNrdXBQcm9ibGVtS2luZBIOCgZkZXRhaWwYBCABKAkSJgoCYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEisKB2dvb2RfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIigKElN0YXJ0QmFja3VwUmVxdWVzdBISCgphY2NvdW50X2lkGAEgASgJIkIKE1N0YXJ0QmFja3VwUmVzcG9uc2USKwoGYmFja3VwGAEgASgLMhsuaW5ua2VlcGVyLmJhY2t1cC52MS5CYWNrdXAiPwoYU2V0TmlnaHRseUJhY2t1cHNSZXF1ZXN0EhIKCmFjY291bnRfaWQYASABKAkSDwoHbmlnaHRseRgCIAEoCCIbChlTZXROaWdodGx5QmFja3Vwc1Jlc3BvbnNlIhcKFUdldEJhY2t1cFBsYWNlUmVxdWVzdCJJChZHZXRCYWNrdXBQbGFjZVJlc3BvbnNlEi8KBXBsYWNlGAEgASgLMiAuaW5ua2VlcGVyLmJhY2t1cC52MS5CYWNrdXBQbGFjZSLsAgoGQmFja3VwEgoKAmlkGAEgASgJEi0KBGtpbmQYAiABKA4yHy5pbm5rZWVwZXIuYmFja3VwLnYxLkJhY2t1cEtpbmQSLwoFc3RhdGUYAyABKA4yIC5pbm5rZWVwZXIuYmFja3VwLnYxLkJhY2t1cFN0YXRlEi4KCmNyZWF0ZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnN0YXJ0ZWRfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiwKCGVuZGVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBINCgVmaWxlcxgHIAEoBBINCgVieXRlcxgIIAEoBBITCgthZGRlZF9ieXRlcxgJIAEoBBIPCgdwcm9ibGVtGAogASgJEg0KBXBsYWNlGAsgASgJEhUKDXdoaWxlX3J1bm5pbmcYDCABKAgiZgoLQmFja3VwUGxhY2USDAoEbmFtZRgBIAEoCRIRCglzYW1lX2Rpc2sYAiABKAgSNgoMb2xkX3ZlcnNpb25zGAMgASgOMiAuaW5ua2VlcGVyLmJhY2t1cC52MS5PbGRWZXJzaW9ucyI5ChZMaXN0QmFja3VwRmlsZXNSZXF1ZXN0EhEKCWJhY2t1cF9pZBgBIAEoCRIMCgRwYXRoGAIgASgJIlwKF0xpc3RCYWNrdXBGaWxlc1Jlc3BvbnNlEi4KBWZpbGVzGAEgAygLMh8uaW5ua2VlcGVyLmJhY2t1cC52MS5CYWNrdXBGaWxlEhEKCXRydW5jYXRlZBgCIAEoCCKMAQoKQmFja3VwRmlsZRIMCgRuYW1lGAEgASgJEjEKBHR5cGUYAiABKA4yIy5pbm5rZWVwZXIuYmFja3VwLnYxLkJhY2t1cEZpbGVUeXBlEgwKBHNpemUYAyABKAQSLwoLbW9kaWZpZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIi8KGkxpc3RCYWNrdXBEYXRhYmFzZXNSZXF1ZXN0EhEKCWJhY2t1cF9pZBgBIAEoCSJVChtMaXN0QmFja3VwRGF0YWJhc2VzUmVzcG9uc2USNgoJZGF0YWJhc2VzGAEgAygLMiMuaW5ua2VlcGVyLmJhY2t1cC52MS5CYWNrdXBEYXRhYmFzZSJNCg5CYWNrdXBEYXRhYmFzZRIOCgZlbmdpbmUYASABKAkSDAoEbmFtZRgCIAEoCRINCgVieXRlcxgDIAEoBBIOCgZleGlzdHMYBCABKAgiMwoeTGlzdEJhY2t1cENvbnRhaW5lckFwcHNSZXF1ZXN0EhEKCWJhY2t1cF9pZBgBIAEoCSJYCh9MaXN0QmFja3VwQ29udGFpbmVyQXBwc1Jlc3BvbnNlEjUKBGFwcHMYASADKAsyJy5pbm5rZWVwZXIuYmFja3VwLnYxLkJhY2t1cENvbnRhaW5lckFwcCJmChJCYWNrdXBDb250YWluZXJBcHASDAoEbmFtZRgBIAEoCRIyCgd2b2x1bWVzGAIgAygLMiEuaW5ua2VlcGVyLmJhY2t1cC52MS5CYWNrdXBWb2x1bWUSDgoGZXhpc3RzGAMgASgIIisKDEJhY2t1cFZvbHVtZRIMCgRuYW1lGAEgASgJEg0KBWJ5dGVzGAIgASgEIr4BChtDcmVhdGVCYWNrdXBEb3dubG9hZFJlcXVlc3QSEQoJYmFja3VwX2lkGAEgASgJEg4KBGZpbGUYAiABKAlIABI7CghkYXRhYmFzZRgDIAEoCzInLmlubmtlZXBlci5iYWNrdXAudjEuQmFja3VwRGF0YWJhc2VOYW1lSAASNwoGdm9sdW1lGAQgASgLMiUuaW5ua2VlcGVyLmJhY2t1cC52MS5CYWNrdXBWb2x1bWVOYW1lSABCBgoEcGFydCIyChJCYWNrdXBEYXRhYmFzZU5hbWUSDgoGZW5naW5lGAEgASgJEgwKBG5hbWUYAiABKAkiNwoQQmFja3VwVm9sdW1lTmFtZRIVCg1jb250YWluZXJfYXBwGAEgASgJEgwKBG5hbWUYAiABKAkiWwocQ3JlYXRlQmFja3VwRG93bmxvYWRSZXNwb25zZRILCgN1cmwYASABKAkSLgoKZXhwaXJlc19hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAibAoUUmVzdG9yZUJhY2t1cFJlcXVlc3QSEQoJYmFja3VwX2lkGAEgASgJEi8KBWl0ZW1zGAIgAygLMiAuaW5ua2VlcGVyLmJhY2t1cC52MS5SZXN0b3JlSXRlbRIQCghpbl9wbGFjZRgDIAEoCCJGChVSZXN0b3JlQmFja3VwUmVzcG9uc2USLQoHcmVzdG9yZRgBIAEoCzIcLmlubmtlZXBlci5iYWNrdXAudjEuUmVzdG9yZSJ4CgtSZXN0b3JlSXRlbRIOCgRmaWxlGAEgASgJSAASOAoIZGF0YWJhc2UYAiABKAsyJC5pbm5rZWVwZXIuYmFja3VwLnYxLlJlc3RvcmVEYXRhYmFzZUgAEhcKDWNvbnRhaW5lcl9hcHAYAyABKAlIAEIGCgRpdGVtIjsKD1Jlc3RvcmVEYXRhYmFzZRIOCgZlbmdpbmUYASABKAkSDAoEbmFtZRgCIAEoCRIKCgJ0bxgDIAEoCSK4AgoHUmVzdG9yZRIKCgJpZBgBIAEoCRItCgliYWNrdXBfYXQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhAKCGluX3BsYWNlGAMgASgIEi8KBWl0ZW1zGAQgAygLMiAuaW5ua2VlcGVyLmJhY2t1cC52MS5SZXN0b3JlSXRlbRIwCgVzdGF0ZRgFIAEoDjIhLmlubmtlZXBlci5iYWNrdXAudjEuUmVzdG9yZVN0YXRlEi4KCmNyZWF0ZWRfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiwKCGVuZGVkX2F0GAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIOCgZmb2xkZXIYCCABKAkSDwoHcHJvYmxlbRgJIAEoCSq+AQoRQmFja3VwUHJvYmxlbUtpbmQSIwofQkFDS1VQX1BST0JMRU1fS0lORF9VTlNQRUNJRklFRBAAEh4KGkJBQ0tVUF9QUk9CTEVNX0tJTkRfRkFJTEVEEAESIgoeQkFDS1VQX1BST0JMRU1fS0lORF9JTkNPTVBMRVRFEAISHwobQkFDS1VQX1BST0JMRU1fS0lORF9EQU1BR0VEEAMSHwobQkFDS1VQX1BST0JMRU1fS0lORF9NSVNTSU5HEAQqegoKQmFja3VwS2luZBIbChdCQUNLVVBfS0lORF9VTlNQRUNJRklFRBAAEhcKE0JBQ0tVUF9LSU5EX05JR0hUTFkQARIWChJCQUNLVVBfS0lORF9NQU5VQUwQAhIeChpCQUNLVVBfS0lORF9CRUZPUkVfUkVTVE9SRRADKrEBCgtCYWNrdXBTdGF0ZRIcChhCQUNLVVBfU1RBVEVfVU5TUEVDSUZJRUQQABIYChRCQUNLVVBfU1RBVEVfV0FJVElORxABEhgKFEJBQ0tVUF9TVEFURV9SVU5OSU5HEAISGgoWQkFDS1VQX1NUQVRFX1NVQ0NFRURFRBADEhsKF0JBQ0tVUF9TVEFURV9JTkNPTVBMRVRFEAQSFwoTQkFDS1VQX1NUQVRFX0ZBSUxFRBAFKl0KC09sZFZlcnNpb25zEhwKGE9MRF9WRVJTSU9OU19VTlNQRUNJRklFRBAAEhUKEU9MRF9WRVJTSU9OU19LRVBUEAESGQoVT0xEX1ZFUlNJT05TX05PVF9LRVBUEAIqoQEKDkJhY2t1cEZpbGVUeXBlEiAKHEJBQ0tVUF9GSUxFX1RZUEVfVU5TUEVDSUZJRUQQABIZChVCQUNLVVBfRklMRV9UWVBFX0ZJTEUQARIbChdCQUNLVVBfRklMRV9UWVBFX0ZPTERFUhACEhkKFUJBQ0tVUF9GSUxFX1RZUEVfTElOSxADEhoKFkJBQ0tVUF9GSUxFX1RZUEVfT1RIRVIQBCrWAQoMUmVzdG9yZVN0YXRlEh0KGVJFU1RPUkVfU1RBVEVfVU5TUEVDSUZJRUQQABIZChVSRVNUT1JFX1NUQVRFX1dBSVRJTkcQARIcChhSRVNUT1JFX1NUQVRFX0JBQ0tJTkdfVVAQAhIZChVSRVNUT1JFX1NUQVRFX1JVTk5JTkcQAxIbChdSRVNUT1JFX1NUQVRFX1NVQ0NFRURFRBAEEhwKGFJFU1RPUkVfU1RBVEVfSU5DT01QTEVURRAFEhgKFFJFU1RPUkVfU1RBVEVfRkFJTEVEEAYy0w0KDUJhY2t1cFNlcnZpY2USdQoLTGlzdEJhY2t1cHMSJy5pbm5rZWVwZXIuYmFja3VwLnYxLkxpc3RCYWNrdXBzUmVxdWVzdBooLmlubmtlZXBlci5iYWNrdXAudjEuTGlzdEJhY2t1cHNSZXNwb25zZSITkAIB0vMYDGhvc3RpbmcucmVhZBJ0CgtTdGFydEJhY2t1cBInLmlubmtlZXBlci5iYWNrdXAudjEuU3RhcnRCYWNrdXBSZXF1ZXN0GiguaW5ua2VlcGVyLmJhY2t1cC52MS5TdGFydEJhY2t1cFJlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2UShgEKEVNldE5pZ2h0bHlCYWNrdXBzEi0uaW5ua2VlcGVyLmJhY2t1cC52MS5TZXROaWdodGx5QmFja3Vwc1JlcXVlc3QaLi5pbm5rZWVwZXIuYmFja3VwLnYxLlNldE5pZ2h0bHlCYWNrdXBzUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRKDAQoPTGlzdEJhY2t1cEZpbGVzEisuaW5ua2VlcGVyLmJhY2t1cC52MS5MaXN0QmFja3VwRmlsZXNSZXF1ZXN0GiwuaW5ua2VlcGVyLmJhY2t1cC52MS5MaXN0QmFja3VwRmlsZXNSZXNwb25zZSIVkAIB0vMYDmhvc3RpbmcubWFuYWdlEo8BChNMaXN0QmFja3VwRGF0YWJhc2VzEi8uaW5ua2VlcGVyLmJhY2t1cC52MS5MaXN0QmFja3VwRGF0YWJhc2VzUmVxdWVzdBowLmlubmtlZXBlci5iYWNrdXAudjEuTGlzdEJhY2t1cERhdGFiYXNlc1Jlc3BvbnNlIhWQAgHS8xgOaG9zdGluZy5tYW5hZ2USmwEKF0xpc3RCYWNrdXBDb250YWluZXJBcHBzEjMuaW5ua2VlcGVyLmJhY2t1cC52MS5MaXN0QmFja3VwQ29udGFpbmVyQXBwc1JlcXVlc3QaNC5pbm5rZWVwZXIuYmFja3VwLnYxLkxpc3RCYWNrdXBDb250YWluZXJBcHBzUmVzcG9uc2UiFZACAdLzGA5ob3N0aW5nLm1hbmFnZRKPAQoUQ3JlYXRlQmFja3VwRG93bmxvYWQSMC5pbm5rZWVwZXIuYmFja3VwLnYxLkNyZWF0ZUJhY2t1cERvd25sb2FkUmVxdWVzdBoxLmlubmtlZXBlci5iYWNrdXAudjEuQ3JlYXRlQmFja3VwRG93bmxvYWRSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEnoKDVJlc3RvcmVCYWNrdXASKS5pbm5rZWVwZXIuYmFja3VwLnYxLlJlc3RvcmVCYWNrdXBSZXF1ZXN0GiouaW5ua2VlcGVyLmJhY2t1cC52MS5SZXN0b3JlQmFja3VwUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRKKAQoSTGlzdEJhY2t1cFByb2JsZW1zEi4uaW5ua2VlcGVyLmJhY2t1cC52MS5MaXN0QmFja3VwUHJvYmxlbXNSZXF1ZXN0Gi8uaW5ua2VlcGVyLmJhY2t1cC52MS5MaXN0QmFja3VwUHJvYmxlbXNSZXNwb25zZSITkAIB0vMYDGhvc3RpbmcucmVhZBJ5CgxHZXRPd25CYWNrdXASKC5pbm5rZWVwZXIuYmFja3VwLnYxLkdldE93bkJhY2t1cFJlcXVlc3QaKS5pbm5rZWVwZXIuYmFja3VwLnYxLkdldE93bkJhY2t1cFJlc3BvbnNlIhSQAgHS8xgNc2V0dGluZ3MucmVhZBJ+Cg5TdGFydE93bkJhY2t1cBIqLmlubmtlZXBlci5iYWNrdXAudjEuU3RhcnRPd25CYWNrdXBSZXF1ZXN0GisuaW5ua2VlcGVyLmJhY2t1cC52MS5TdGFydE93bkJhY2t1cFJlc3BvbnNlIhPS8xgPc2V0dGluZ3MubWFuYWdlEn8KDkdldFJlY292ZXJ5S2l0EiouaW5ua2VlcGVyLmJhY2t1cC52MS5HZXRSZWNvdmVyeUtpdFJlcXVlc3QaKy5pbm5rZWVwZXIuYmFja3VwLnYxLkdldFJlY292ZXJ5S2l0UmVzcG9uc2UiFNLzGAxyZWNvdmVyeS5raXTY8xgBEn8KDkdldEJhY2t1cFBsYWNlEiouaW5ua2VlcGVyLmJhY2t1cC52MS5HZXRCYWNrdXBQbGFjZVJlcXVlc3QaKy5pbm5rZWVwZXIuYmFja3VwLnYxLkdldEJhY2t1cFBsYWNlUmVzcG9uc2UiFJACAdLzGA1zZXR0aW5ncy5yZWFkQtsBChdjb20uaW5ua2VlcGVyLmJhY2t1cC52MUILQmFja3VwUHJvdG9QAVpFZ2l0aHViLmNvbS95YWNpbmVvdWFsaWQvaW5ua2VlcGVyL2dlbi9nby9pbm5rZWVwZXIvYmFja3VwL3YxO2JhY2t1cHYxogIDSUJYqgITSW5ua2VlcGVyLkJhY2t1cC5WMcoCE0lubmtlZXBlclxCYWNrdXBcVjHiAh9Jbm5rZWVwZXJcQmFja3VwXFYxXEdQQk1ldGFkYXRh6gIVSW5ua2VlcGVyOjpCYWNrdXA6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options]);
+  fileDesc("CiBpbm5rZWVwZXIvYmFja3VwL3YxL2JhY2t1cC5wcm90bxITaW5ua2VlcGVyLmJhY2t1cC52MSIoChJMaXN0QmFja3Vwc1JlcXVlc3QSEgoKYWNjb3VudF9pZBgBIAEoCSK+AgoTTGlzdEJhY2t1cHNSZXNwb25zZRIsCgdiYWNrdXBzGAEgAygLMhsuaW5ua2VlcGVyLmJhY2t1cC52MS5CYWNrdXASDwoHbmlnaHRseRgCIAEoCBIrCgduZXh0X2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgVwbGFjZRgEIAEoCzIgLmlubmtlZXBlci5iYWNrdXAudjEuQmFja3VwUGxhY2USFAoMc3RvcmVkX2J5dGVzGAUgASgEEg4KBmRhbWFnZRgGIAEoCRIuCghyZXN0b3JlcxgHIAMoCzIcLmlubmtlZXBlci5iYWNrdXAudjEuUmVzdG9yZRI0Cghwcm9ibGVtcxgIIAMoCzIiLmlubmtlZXBlci5iYWNrdXAudjEuQmFja3VwUHJvYmxlbSIcChpMaXN0UmVtb3ZlZFByb2plY3RzUmVxdWVzdCJUChtMaXN0UmVtb3ZlZFByb2plY3RzUmVzcG9uc2USNQoIcHJvamVjdHMYASADKAsyIy5pbm5rZWVwZXIuYmFja3VwLnYxLlJlbW92ZWRQcm9qZWN0IpsCCg5SZW1vdmVkUHJvamVjdBISCgphY2NvdW50X2lkGAEgASgJEgwKBG5hbWUYAiABKAkSDgoGc2VydmVyGAMgASgJEi4KCnJlbW92ZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCmtlcHRfdW50aWwYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi0KCWJhY2t1cF9hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFgoOYmFja3VwX3Byb2JsZW0YByABKAkSDQoFcGxhY2UYCCABKAkSEAoIb2JzdGFjbGUYCSABKAkSDwoHcHJvYmxlbRgKIAEoCSIrChVSZXN0b3JlUHJvamVjdFJlcXVlc3QSEgoKYWNjb3VudF9pZBgBIAEoCSIqChZSZXN0b3JlUHJvamVjdFJlc3BvbnNlEhAKCGxlZnRfb3V0GAEgASgJIisKFVJlbGVhc2VQcm9qZWN0UmVxdWVzdBISCgphY2NvdW50X2lkGAEgASgJIhgKFlJlbGVhc2VQcm9qZWN0UmVzcG9uc2UiMQobRGVsZXRlUmVtb3ZlZFByb2plY3RSZXF1ZXN0EhIKCmFjY291bnRfaWQYASABKAkiHgocRGVsZXRlUmVtb3ZlZFByb2plY3RSZXNwb25zZSIVChNHZXRPd25CYWNrdXBSZXF1ZXN0IqYCChRHZXRPd25CYWNrdXBSZXNwb25zZRIvCgVwbGFjZRgBIAEoCzIgLmlubmtlZXBlci5iYWNrdXAudjEuQmFja3VwUGxhY2USLAoHYmFja3VwcxgCIAMoCzIbLmlubmtlZXBlci5iYWNrdXAudjEuQmFja3VwEisKB25leHRfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhQKDHN0b3JlZF9ieXRlcxgEIAEoBBIOCgZkYW1hZ2UYBSABKAkSMAoMa2l0X3Rha2VuX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIUCgxraXRfdGFrZW5fYnkYByABKAkSFAoMa2l0X291dGRhdGVkGAggASgIIhcKFVN0YXJ0T3duQmFja3VwUmVxdWVzdCJFChZTdGFydE93bkJhY2t1cFJlc3BvbnNlEisKBmJhY2t1cBgBIAEoCzIbLmlubmtlZXBlci5iYWNrdXAudjEuQmFja3VwIhcKFUdldFJlY292ZXJ5S2l0UmVxdWVzdCI8ChZHZXRSZWNvdmVyeUtpdFJlc3BvbnNlEhEKCWZpbGVfbmFtZRgBIAEoCRIPCgdjb250ZW50GAIgASgJIhsKGUxpc3RCYWNrdXBQcm9ibGVtc1JlcXVlc3QidwoaTGlzdEJhY2t1cFByb2JsZW1zUmVzcG9uc2USNAoIcHJvYmxlbXMYASADKAsyIi5pbm5rZWVwZXIuYmFja3VwLnYxLkJhY2t1cFByb2JsZW0SEQoJaGFzX3BsYWNlGAIgASgIEhAKCHByb2plY3RzGAMgASgNIs8BCg1CYWNrdXBQcm9ibGVtEhIKCmFjY291bnRfaWQYASABKAkSDwoHcHJvamVjdBgCIAEoCRI0CgRraW5kGAMgASgOMiYuaW5ua2VlcGVyLmJhY2t1cC52MS5CYWNrdXBQcm9ibGVtS2luZBIOCgZkZXRhaWwYBCABKAkSJgoCYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEisKB2dvb2RfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIigKElN0YXJ0QmFja3VwUmVxdWVzdBISCgphY2NvdW50X2lkGAEgASgJIkIKE1N0YXJ0QmFja3VwUmVzcG9uc2USKwoGYmFja3VwGAEgASgLMhsuaW5ua2VlcGVyLmJhY2t1cC52MS5CYWNrdXAiPwoYU2V0TmlnaHRseUJhY2t1cHNSZXF1ZXN0EhIKCmFjY291bnRfaWQYASABKAkSDwoHbmlnaHRseRgCIAEoCCIbChlTZXROaWdodGx5QmFja3Vwc1Jlc3BvbnNlIhcKFUdldEJhY2t1cFBsYWNlUmVxdWVzdCJJChZHZXRCYWNrdXBQbGFjZVJlc3BvbnNlEi8KBXBsYWNlGAEgASgLMiAuaW5ua2VlcGVyLmJhY2t1cC52MS5CYWNrdXBQbGFjZSLsAgoGQmFja3VwEgoKAmlkGAEgASgJEi0KBGtpbmQYAiABKA4yHy5pbm5rZWVwZXIuYmFja3VwLnYxLkJhY2t1cEtpbmQSLwoFc3RhdGUYAyABKA4yIC5pbm5rZWVwZXIuYmFja3VwLnYxLkJhY2t1cFN0YXRlEi4KCmNyZWF0ZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnN0YXJ0ZWRfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiwKCGVuZGVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBINCgVmaWxlcxgHIAEoBBINCgVieXRlcxgIIAEoBBITCgthZGRlZF9ieXRlcxgJIAEoBBIPCgdwcm9ibGVtGAogASgJEg0KBXBsYWNlGAsgASgJEhUKDXdoaWxlX3J1bm5pbmcYDCABKAgiZgoLQmFja3VwUGxhY2USDAoEbmFtZRgBIAEoCRIRCglzYW1lX2Rpc2sYAiABKAgSNgoMb2xkX3ZlcnNpb25zGAMgASgOMiAuaW5ua2VlcGVyLmJhY2t1cC52MS5PbGRWZXJzaW9ucyI5ChZMaXN0QmFja3VwRmlsZXNSZXF1ZXN0EhEKCWJhY2t1cF9pZBgBIAEoCRIMCgRwYXRoGAIgASgJIlwKF0xpc3RCYWNrdXBGaWxlc1Jlc3BvbnNlEi4KBWZpbGVzGAEgAygLMh8uaW5ua2VlcGVyLmJhY2t1cC52MS5CYWNrdXBGaWxlEhEKCXRydW5jYXRlZBgCIAEoCCKMAQoKQmFja3VwRmlsZRIMCgRuYW1lGAEgASgJEjEKBHR5cGUYAiABKA4yIy5pbm5rZWVwZXIuYmFja3VwLnYxLkJhY2t1cEZpbGVUeXBlEgwKBHNpemUYAyABKAQSLwoLbW9kaWZpZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIi8KGkxpc3RCYWNrdXBEYXRhYmFzZXNSZXF1ZXN0EhEKCWJhY2t1cF9pZBgBIAEoCSJVChtMaXN0QmFja3VwRGF0YWJhc2VzUmVzcG9uc2USNgoJZGF0YWJhc2VzGAEgAygLMiMuaW5ua2VlcGVyLmJhY2t1cC52MS5CYWNrdXBEYXRhYmFzZSJNCg5CYWNrdXBEYXRhYmFzZRIOCgZlbmdpbmUYASABKAkSDAoEbmFtZRgCIAEoCRINCgVieXRlcxgDIAEoBBIOCgZleGlzdHMYBCABKAgiMwoeTGlzdEJhY2t1cENvbnRhaW5lckFwcHNSZXF1ZXN0EhEKCWJhY2t1cF9pZBgBIAEoCSJYCh9MaXN0QmFja3VwQ29udGFpbmVyQXBwc1Jlc3BvbnNlEjUKBGFwcHMYASADKAsyJy5pbm5rZWVwZXIuYmFja3VwLnYxLkJhY2t1cENvbnRhaW5lckFwcCJmChJCYWNrdXBDb250YWluZXJBcHASDAoEbmFtZRgBIAEoCRIyCgd2b2x1bWVzGAIgAygLMiEuaW5ua2VlcGVyLmJhY2t1cC52MS5CYWNrdXBWb2x1bWUSDgoGZXhpc3RzGAMgASgIIisKDEJhY2t1cFZvbHVtZRIMCgRuYW1lGAEgASgJEg0KBWJ5dGVzGAIgASgEIr4BChtDcmVhdGVCYWNrdXBEb3dubG9hZFJlcXVlc3QSEQoJYmFja3VwX2lkGAEgASgJEg4KBGZpbGUYAiABKAlIABI7CghkYXRhYmFzZRgDIAEoCzInLmlubmtlZXBlci5iYWNrdXAudjEuQmFja3VwRGF0YWJhc2VOYW1lSAASNwoGdm9sdW1lGAQgASgLMiUuaW5ua2VlcGVyLmJhY2t1cC52MS5CYWNrdXBWb2x1bWVOYW1lSABCBgoEcGFydCIyChJCYWNrdXBEYXRhYmFzZU5hbWUSDgoGZW5naW5lGAEgASgJEgwKBG5hbWUYAiABKAkiNwoQQmFja3VwVm9sdW1lTmFtZRIVCg1jb250YWluZXJfYXBwGAEgASgJEgwKBG5hbWUYAiABKAkiWwocQ3JlYXRlQmFja3VwRG93bmxvYWRSZXNwb25zZRILCgN1cmwYASABKAkSLgoKZXhwaXJlc19hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAibAoUUmVzdG9yZUJhY2t1cFJlcXVlc3QSEQoJYmFja3VwX2lkGAEgASgJEi8KBWl0ZW1zGAIgAygLMiAuaW5ua2VlcGVyLmJhY2t1cC52MS5SZXN0b3JlSXRlbRIQCghpbl9wbGFjZRgDIAEoCCJGChVSZXN0b3JlQmFja3VwUmVzcG9uc2USLQoHcmVzdG9yZRgBIAEoCzIcLmlubmtlZXBlci5iYWNrdXAudjEuUmVzdG9yZSJ4CgtSZXN0b3JlSXRlbRIOCgRmaWxlGAEgASgJSAASOAoIZGF0YWJhc2UYAiABKAsyJC5pbm5rZWVwZXIuYmFja3VwLnYxLlJlc3RvcmVEYXRhYmFzZUgAEhcKDWNvbnRhaW5lcl9hcHAYAyABKAlIAEIGCgRpdGVtIjsKD1Jlc3RvcmVEYXRhYmFzZRIOCgZlbmdpbmUYASABKAkSDAoEbmFtZRgCIAEoCRIKCgJ0bxgDIAEoCSLHAgoHUmVzdG9yZRIKCgJpZBgBIAEoCRItCgliYWNrdXBfYXQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhAKCGluX3BsYWNlGAMgASgIEi8KBWl0ZW1zGAQgAygLMiAuaW5ua2VlcGVyLmJhY2t1cC52MS5SZXN0b3JlSXRlbRIwCgVzdGF0ZRgFIAEoDjIhLmlubmtlZXBlci5iYWNrdXAudjEuUmVzdG9yZVN0YXRlEi4KCmNyZWF0ZWRfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiwKCGVuZGVkX2F0GAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIOCgZmb2xkZXIYCCABKAkSDwoHcHJvYmxlbRgJIAEoCRINCgV3aG9sZRgKIAEoCCq+AQoRQmFja3VwUHJvYmxlbUtpbmQSIwofQkFDS1VQX1BST0JMRU1fS0lORF9VTlNQRUNJRklFRBAAEh4KGkJBQ0tVUF9QUk9CTEVNX0tJTkRfRkFJTEVEEAESIgoeQkFDS1VQX1BST0JMRU1fS0lORF9JTkNPTVBMRVRFEAISHwobQkFDS1VQX1BST0JMRU1fS0lORF9EQU1BR0VEEAMSHwobQkFDS1VQX1BST0JMRU1fS0lORF9NSVNTSU5HEAQqkAEKCkJhY2t1cEtpbmQSGwoXQkFDS1VQX0tJTkRfVU5TUEVDSUZJRUQQABIXChNCQUNLVVBfS0lORF9OSUdIVExZEAESFgoSQkFDS1VQX0tJTkRfTUFOVUFMEAISHgoaQkFDS1VQX0tJTkRfQkVGT1JFX1JFU1RPUkUQAxIUChBCQUNLVVBfS0lORF9MQVNUEAQqsQEKC0JhY2t1cFN0YXRlEhwKGEJBQ0tVUF9TVEFURV9VTlNQRUNJRklFRBAAEhgKFEJBQ0tVUF9TVEFURV9XQUlUSU5HEAESGAoUQkFDS1VQX1NUQVRFX1JVTk5JTkcQAhIaChZCQUNLVVBfU1RBVEVfU1VDQ0VFREVEEAMSGwoXQkFDS1VQX1NUQVRFX0lOQ09NUExFVEUQBBIXChNCQUNLVVBfU1RBVEVfRkFJTEVEEAUqXQoLT2xkVmVyc2lvbnMSHAoYT0xEX1ZFUlNJT05TX1VOU1BFQ0lGSUVEEAASFQoRT0xEX1ZFUlNJT05TX0tFUFQQARIZChVPTERfVkVSU0lPTlNfTk9UX0tFUFQQAiqhAQoOQmFja3VwRmlsZVR5cGUSIAocQkFDS1VQX0ZJTEVfVFlQRV9VTlNQRUNJRklFRBAAEhkKFUJBQ0tVUF9GSUxFX1RZUEVfRklMRRABEhsKF0JBQ0tVUF9GSUxFX1RZUEVfRk9MREVSEAISGQoVQkFDS1VQX0ZJTEVfVFlQRV9MSU5LEAMSGgoWQkFDS1VQX0ZJTEVfVFlQRV9PVEhFUhAEKtYBCgxSZXN0b3JlU3RhdGUSHQoZUkVTVE9SRV9TVEFURV9VTlNQRUNJRklFRBAAEhkKFVJFU1RPUkVfU1RBVEVfV0FJVElORxABEhwKGFJFU1RPUkVfU1RBVEVfQkFDS0lOR19VUBACEhkKFVJFU1RPUkVfU1RBVEVfUlVOTklORxADEhsKF1JFU1RPUkVfU1RBVEVfU1VDQ0VFREVEEAQSHAoYUkVTVE9SRV9TVEFURV9JTkNPTVBMRVRFEAUSGAoUUkVTVE9SRV9TVEFURV9GQUlMRUQQBjL3EQoNQmFja3VwU2VydmljZRJ1CgtMaXN0QmFja3VwcxInLmlubmtlZXBlci5iYWNrdXAudjEuTGlzdEJhY2t1cHNSZXF1ZXN0GiguaW5ua2VlcGVyLmJhY2t1cC52MS5MaXN0QmFja3Vwc1Jlc3BvbnNlIhOQAgHS8xgMaG9zdGluZy5yZWFkEnQKC1N0YXJ0QmFja3VwEicuaW5ua2VlcGVyLmJhY2t1cC52MS5TdGFydEJhY2t1cFJlcXVlc3QaKC5pbm5rZWVwZXIuYmFja3VwLnYxLlN0YXJ0QmFja3VwUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRKGAQoRU2V0TmlnaHRseUJhY2t1cHMSLS5pbm5rZWVwZXIuYmFja3VwLnYxLlNldE5pZ2h0bHlCYWNrdXBzUmVxdWVzdBouLmlubmtlZXBlci5iYWNrdXAudjEuU2V0TmlnaHRseUJhY2t1cHNSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEoMBCg9MaXN0QmFja3VwRmlsZXMSKy5pbm5rZWVwZXIuYmFja3VwLnYxLkxpc3RCYWNrdXBGaWxlc1JlcXVlc3QaLC5pbm5rZWVwZXIuYmFja3VwLnYxLkxpc3RCYWNrdXBGaWxlc1Jlc3BvbnNlIhWQAgHS8xgOaG9zdGluZy5tYW5hZ2USjwEKE0xpc3RCYWNrdXBEYXRhYmFzZXMSLy5pbm5rZWVwZXIuYmFja3VwLnYxLkxpc3RCYWNrdXBEYXRhYmFzZXNSZXF1ZXN0GjAuaW5ua2VlcGVyLmJhY2t1cC52MS5MaXN0QmFja3VwRGF0YWJhc2VzUmVzcG9uc2UiFZACAdLzGA5ob3N0aW5nLm1hbmFnZRKbAQoXTGlzdEJhY2t1cENvbnRhaW5lckFwcHMSMy5pbm5rZWVwZXIuYmFja3VwLnYxLkxpc3RCYWNrdXBDb250YWluZXJBcHBzUmVxdWVzdBo0LmlubmtlZXBlci5iYWNrdXAudjEuTGlzdEJhY2t1cENvbnRhaW5lckFwcHNSZXNwb25zZSIVkAIB0vMYDmhvc3RpbmcubWFuYWdlEo8BChRDcmVhdGVCYWNrdXBEb3dubG9hZBIwLmlubmtlZXBlci5iYWNrdXAudjEuQ3JlYXRlQmFja3VwRG93bmxvYWRSZXF1ZXN0GjEuaW5ua2VlcGVyLmJhY2t1cC52MS5DcmVhdGVCYWNrdXBEb3dubG9hZFJlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2USegoNUmVzdG9yZUJhY2t1cBIpLmlubmtlZXBlci5iYWNrdXAudjEuUmVzdG9yZUJhY2t1cFJlcXVlc3QaKi5pbm5rZWVwZXIuYmFja3VwLnYxLlJlc3RvcmVCYWNrdXBSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEo0BChNMaXN0UmVtb3ZlZFByb2plY3RzEi8uaW5ua2VlcGVyLmJhY2t1cC52MS5MaXN0UmVtb3ZlZFByb2plY3RzUmVxdWVzdBowLmlubmtlZXBlci5iYWNrdXAudjEuTGlzdFJlbW92ZWRQcm9qZWN0c1Jlc3BvbnNlIhOQAgHS8xgMaG9zdGluZy5yZWFkEn0KDlJlc3RvcmVQcm9qZWN0EiouaW5ua2VlcGVyLmJhY2t1cC52MS5SZXN0b3JlUHJvamVjdFJlcXVlc3QaKy5pbm5rZWVwZXIuYmFja3VwLnYxLlJlc3RvcmVQcm9qZWN0UmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRJ9Cg5SZWxlYXNlUHJvamVjdBIqLmlubmtlZXBlci5iYWNrdXAudjEuUmVsZWFzZVByb2plY3RSZXF1ZXN0GisuaW5ua2VlcGVyLmJhY2t1cC52MS5SZWxlYXNlUHJvamVjdFJlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2USkwEKFERlbGV0ZVJlbW92ZWRQcm9qZWN0EjAuaW5ua2VlcGVyLmJhY2t1cC52MS5EZWxldGVSZW1vdmVkUHJvamVjdFJlcXVlc3QaMS5pbm5rZWVwZXIuYmFja3VwLnYxLkRlbGV0ZVJlbW92ZWRQcm9qZWN0UmVzcG9uc2UiFtLzGA5ob3N0aW5nLm1hbmFnZdjzGAESigEKEkxpc3RCYWNrdXBQcm9ibGVtcxIuLmlubmtlZXBlci5iYWNrdXAudjEuTGlzdEJhY2t1cFByb2JsZW1zUmVxdWVzdBovLmlubmtlZXBlci5iYWNrdXAudjEuTGlzdEJhY2t1cFByb2JsZW1zUmVzcG9uc2UiE5ACAdLzGAxob3N0aW5nLnJlYWQSeQoMR2V0T3duQmFja3VwEiguaW5ua2VlcGVyLmJhY2t1cC52MS5HZXRPd25CYWNrdXBSZXF1ZXN0GikuaW5ua2VlcGVyLmJhY2t1cC52MS5HZXRPd25CYWNrdXBSZXNwb25zZSIUkAIB0vMYDXNldHRpbmdzLnJlYWQSfgoOU3RhcnRPd25CYWNrdXASKi5pbm5rZWVwZXIuYmFja3VwLnYxLlN0YXJ0T3duQmFja3VwUmVxdWVzdBorLmlubmtlZXBlci5iYWNrdXAudjEuU3RhcnRPd25CYWNrdXBSZXNwb25zZSIT0vMYD3NldHRpbmdzLm1hbmFnZRJ/Cg5HZXRSZWNvdmVyeUtpdBIqLmlubmtlZXBlci5iYWNrdXAudjEuR2V0UmVjb3ZlcnlLaXRSZXF1ZXN0GisuaW5ua2VlcGVyLmJhY2t1cC52MS5HZXRSZWNvdmVyeUtpdFJlc3BvbnNlIhTS8xgMcmVjb3Zlcnkua2l02PMYARJ/Cg5HZXRCYWNrdXBQbGFjZRIqLmlubmtlZXBlci5iYWNrdXAudjEuR2V0QmFja3VwUGxhY2VSZXF1ZXN0GisuaW5ua2VlcGVyLmJhY2t1cC52MS5HZXRCYWNrdXBQbGFjZVJlc3BvbnNlIhSQAgHS8xgNc2V0dGluZ3MucmVhZELbAQoXY29tLmlubmtlZXBlci5iYWNrdXAudjFCC0JhY2t1cFByb3RvUAFaRWdpdGh1Yi5jb20veWFjaW5lb3VhbGlkL2lubmtlZXBlci9nZW4vZ28vaW5ua2VlcGVyL2JhY2t1cC92MTtiYWNrdXB2MaICA0lCWKoCE0lubmtlZXBlci5CYWNrdXAuVjHKAhNJbm5rZWVwZXJcQmFja3VwXFYx4gIfSW5ua2VlcGVyXEJhY2t1cFxWMVxHUEJNZXRhZGF0YeoCFUlubmtlZXBlcjo6QmFja3VwOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options]);
 
 /**
  * @generated from message innkeeper.backup.v1.ListBackupsRequest
@@ -105,6 +105,214 @@ export const ListBackupsResponseSchema: GenMessage<ListBackupsResponse> = /*@__P
   messageDesc(file_innkeeper_backup_v1_backup, 1);
 
 /**
+ * @generated from message innkeeper.backup.v1.ListRemovedProjectsRequest
+ */
+export type ListRemovedProjectsRequest = Message<"innkeeper.backup.v1.ListRemovedProjectsRequest"> & {
+};
+
+/**
+ * Describes the message innkeeper.backup.v1.ListRemovedProjectsRequest.
+ * Use `create(ListRemovedProjectsRequestSchema)` to create a new message.
+ */
+export const ListRemovedProjectsRequestSchema: GenMessage<ListRemovedProjectsRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_backup_v1_backup, 2);
+
+/**
+ * @generated from message innkeeper.backup.v1.ListRemovedProjectsResponse
+ */
+export type ListRemovedProjectsResponse = Message<"innkeeper.backup.v1.ListRemovedProjectsResponse"> & {
+  /**
+   * @generated from field: repeated innkeeper.backup.v1.RemovedProject projects = 1;
+   */
+  projects: RemovedProject[];
+};
+
+/**
+ * Describes the message innkeeper.backup.v1.ListRemovedProjectsResponse.
+ * Use `create(ListRemovedProjectsResponseSchema)` to create a new message.
+ */
+export const ListRemovedProjectsResponseSchema: GenMessage<ListRemovedProjectsResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_backup_v1_backup, 3);
+
+/**
+ * RemovedProject is a project that is gone but for its backups.
+ *
+ * @generated from message innkeeper.backup.v1.RemovedProject
+ */
+export type RemovedProject = Message<"innkeeper.backup.v1.RemovedProject"> & {
+  /**
+   * Its hosting account's.
+   *
+   * @generated from field: string account_id = 1;
+   */
+  accountId: string;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * The server that it was on, and comes back on.
+   *
+   * @generated from field: string server = 3;
+   */
+  server: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp removed_at = 4;
+   */
+  removedAt?: Timestamp | undefined;
+
+  /**
+   * When its backups are deleted.
+   *
+   * @generated from field: google.protobuf.Timestamp kept_until = 5;
+   */
+  keptUntil?: Timestamp | undefined;
+
+  /**
+   * When its newest backup was made, which brings it back; not set if none can
+   * be used.
+   *
+   * @generated from field: google.protobuf.Timestamp backup_at = 6;
+   */
+  backupAt?: Timestamp | undefined;
+
+  /**
+   * What that backup lacks, as sentences.
+   *
+   * @generated from field: string backup_problem = 7;
+   */
+  backupProblem: string;
+
+  /**
+   * Where it is, as BackupPlace.name.
+   *
+   * @generated from field: string place = 8;
+   */
+  place: string;
+
+  /**
+   * Why it cannot come back now, as sentences; empty if it can.
+   *
+   * @generated from field: string obstacle = 9;
+   */
+  obstacle: string;
+
+  /**
+   * Why its backups could not be deleted yet; it is tried again.
+   *
+   * @generated from field: string problem = 10;
+   */
+  problem: string;
+};
+
+/**
+ * Describes the message innkeeper.backup.v1.RemovedProject.
+ * Use `create(RemovedProjectSchema)` to create a new message.
+ */
+export const RemovedProjectSchema: GenMessage<RemovedProject> = /*@__PURE__*/
+  messageDesc(file_innkeeper_backup_v1_backup, 4);
+
+/**
+ * @generated from message innkeeper.backup.v1.RestoreProjectRequest
+ */
+export type RestoreProjectRequest = Message<"innkeeper.backup.v1.RestoreProjectRequest"> & {
+  /**
+   * @generated from field: string account_id = 1;
+   */
+  accountId: string;
+};
+
+/**
+ * Describes the message innkeeper.backup.v1.RestoreProjectRequest.
+ * Use `create(RestoreProjectRequestSchema)` to create a new message.
+ */
+export const RestoreProjectRequestSchema: GenMessage<RestoreProjectRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_backup_v1_backup, 5);
+
+/**
+ * @generated from message innkeeper.backup.v1.RestoreProjectResponse
+ */
+export type RestoreProjectResponse = Message<"innkeeper.backup.v1.RestoreProjectResponse"> & {
+  /**
+   * What did not come back with it, such as a domain that another site has now,
+   * as sentences.
+   *
+   * @generated from field: string left_out = 1;
+   */
+  leftOut: string;
+};
+
+/**
+ * Describes the message innkeeper.backup.v1.RestoreProjectResponse.
+ * Use `create(RestoreProjectResponseSchema)` to create a new message.
+ */
+export const RestoreProjectResponseSchema: GenMessage<RestoreProjectResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_backup_v1_backup, 6);
+
+/**
+ * @generated from message innkeeper.backup.v1.ReleaseProjectRequest
+ */
+export type ReleaseProjectRequest = Message<"innkeeper.backup.v1.ReleaseProjectRequest"> & {
+  /**
+   * @generated from field: string account_id = 1;
+   */
+  accountId: string;
+};
+
+/**
+ * Describes the message innkeeper.backup.v1.ReleaseProjectRequest.
+ * Use `create(ReleaseProjectRequestSchema)` to create a new message.
+ */
+export const ReleaseProjectRequestSchema: GenMessage<ReleaseProjectRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_backup_v1_backup, 7);
+
+/**
+ * @generated from message innkeeper.backup.v1.ReleaseProjectResponse
+ */
+export type ReleaseProjectResponse = Message<"innkeeper.backup.v1.ReleaseProjectResponse"> & {
+};
+
+/**
+ * Describes the message innkeeper.backup.v1.ReleaseProjectResponse.
+ * Use `create(ReleaseProjectResponseSchema)` to create a new message.
+ */
+export const ReleaseProjectResponseSchema: GenMessage<ReleaseProjectResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_backup_v1_backup, 8);
+
+/**
+ * @generated from message innkeeper.backup.v1.DeleteRemovedProjectRequest
+ */
+export type DeleteRemovedProjectRequest = Message<"innkeeper.backup.v1.DeleteRemovedProjectRequest"> & {
+  /**
+   * @generated from field: string account_id = 1;
+   */
+  accountId: string;
+};
+
+/**
+ * Describes the message innkeeper.backup.v1.DeleteRemovedProjectRequest.
+ * Use `create(DeleteRemovedProjectRequestSchema)` to create a new message.
+ */
+export const DeleteRemovedProjectRequestSchema: GenMessage<DeleteRemovedProjectRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_backup_v1_backup, 9);
+
+/**
+ * @generated from message innkeeper.backup.v1.DeleteRemovedProjectResponse
+ */
+export type DeleteRemovedProjectResponse = Message<"innkeeper.backup.v1.DeleteRemovedProjectResponse"> & {
+};
+
+/**
+ * Describes the message innkeeper.backup.v1.DeleteRemovedProjectResponse.
+ * Use `create(DeleteRemovedProjectResponseSchema)` to create a new message.
+ */
+export const DeleteRemovedProjectResponseSchema: GenMessage<DeleteRemovedProjectResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_backup_v1_backup, 10);
+
+/**
  * @generated from message innkeeper.backup.v1.GetOwnBackupRequest
  */
 export type GetOwnBackupRequest = Message<"innkeeper.backup.v1.GetOwnBackupRequest"> & {
@@ -115,7 +323,7 @@ export type GetOwnBackupRequest = Message<"innkeeper.backup.v1.GetOwnBackupReque
  * Use `create(GetOwnBackupRequestSchema)` to create a new message.
  */
 export const GetOwnBackupRequestSchema: GenMessage<GetOwnBackupRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_backup_v1_backup, 2);
+  messageDesc(file_innkeeper_backup_v1_backup, 11);
 
 /**
  * @generated from message innkeeper.backup.v1.GetOwnBackupResponse
@@ -182,7 +390,7 @@ export type GetOwnBackupResponse = Message<"innkeeper.backup.v1.GetOwnBackupResp
  * Use `create(GetOwnBackupResponseSchema)` to create a new message.
  */
 export const GetOwnBackupResponseSchema: GenMessage<GetOwnBackupResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_backup_v1_backup, 3);
+  messageDesc(file_innkeeper_backup_v1_backup, 12);
 
 /**
  * @generated from message innkeeper.backup.v1.StartOwnBackupRequest
@@ -195,7 +403,7 @@ export type StartOwnBackupRequest = Message<"innkeeper.backup.v1.StartOwnBackupR
  * Use `create(StartOwnBackupRequestSchema)` to create a new message.
  */
 export const StartOwnBackupRequestSchema: GenMessage<StartOwnBackupRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_backup_v1_backup, 4);
+  messageDesc(file_innkeeper_backup_v1_backup, 13);
 
 /**
  * @generated from message innkeeper.backup.v1.StartOwnBackupResponse
@@ -212,7 +420,7 @@ export type StartOwnBackupResponse = Message<"innkeeper.backup.v1.StartOwnBackup
  * Use `create(StartOwnBackupResponseSchema)` to create a new message.
  */
 export const StartOwnBackupResponseSchema: GenMessage<StartOwnBackupResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_backup_v1_backup, 5);
+  messageDesc(file_innkeeper_backup_v1_backup, 14);
 
 /**
  * @generated from message innkeeper.backup.v1.GetRecoveryKitRequest
@@ -225,7 +433,7 @@ export type GetRecoveryKitRequest = Message<"innkeeper.backup.v1.GetRecoveryKitR
  * Use `create(GetRecoveryKitRequestSchema)` to create a new message.
  */
 export const GetRecoveryKitRequestSchema: GenMessage<GetRecoveryKitRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_backup_v1_backup, 6);
+  messageDesc(file_innkeeper_backup_v1_backup, 15);
 
 /**
  * GetRecoveryKitResponse is a text file.
@@ -249,7 +457,7 @@ export type GetRecoveryKitResponse = Message<"innkeeper.backup.v1.GetRecoveryKit
  * Use `create(GetRecoveryKitResponseSchema)` to create a new message.
  */
 export const GetRecoveryKitResponseSchema: GenMessage<GetRecoveryKitResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_backup_v1_backup, 7);
+  messageDesc(file_innkeeper_backup_v1_backup, 16);
 
 /**
  * @generated from message innkeeper.backup.v1.ListBackupProblemsRequest
@@ -262,7 +470,7 @@ export type ListBackupProblemsRequest = Message<"innkeeper.backup.v1.ListBackupP
  * Use `create(ListBackupProblemsRequestSchema)` to create a new message.
  */
 export const ListBackupProblemsRequestSchema: GenMessage<ListBackupProblemsRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_backup_v1_backup, 8);
+  messageDesc(file_innkeeper_backup_v1_backup, 17);
 
 /**
  * @generated from message innkeeper.backup.v1.ListBackupProblemsResponse
@@ -296,7 +504,7 @@ export type ListBackupProblemsResponse = Message<"innkeeper.backup.v1.ListBackup
  * Use `create(ListBackupProblemsResponseSchema)` to create a new message.
  */
 export const ListBackupProblemsResponseSchema: GenMessage<ListBackupProblemsResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_backup_v1_backup, 9);
+  messageDesc(file_innkeeper_backup_v1_backup, 18);
 
 /**
  * BackupProblem is something that is wrong with a project's backups.
@@ -350,7 +558,7 @@ export type BackupProblem = Message<"innkeeper.backup.v1.BackupProblem"> & {
  * Use `create(BackupProblemSchema)` to create a new message.
  */
 export const BackupProblemSchema: GenMessage<BackupProblem> = /*@__PURE__*/
-  messageDesc(file_innkeeper_backup_v1_backup, 10);
+  messageDesc(file_innkeeper_backup_v1_backup, 19);
 
 /**
  * @generated from message innkeeper.backup.v1.StartBackupRequest
@@ -367,7 +575,7 @@ export type StartBackupRequest = Message<"innkeeper.backup.v1.StartBackupRequest
  * Use `create(StartBackupRequestSchema)` to create a new message.
  */
 export const StartBackupRequestSchema: GenMessage<StartBackupRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_backup_v1_backup, 11);
+  messageDesc(file_innkeeper_backup_v1_backup, 20);
 
 /**
  * @generated from message innkeeper.backup.v1.StartBackupResponse
@@ -384,7 +592,7 @@ export type StartBackupResponse = Message<"innkeeper.backup.v1.StartBackupRespon
  * Use `create(StartBackupResponseSchema)` to create a new message.
  */
 export const StartBackupResponseSchema: GenMessage<StartBackupResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_backup_v1_backup, 12);
+  messageDesc(file_innkeeper_backup_v1_backup, 21);
 
 /**
  * @generated from message innkeeper.backup.v1.SetNightlyBackupsRequest
@@ -406,7 +614,7 @@ export type SetNightlyBackupsRequest = Message<"innkeeper.backup.v1.SetNightlyBa
  * Use `create(SetNightlyBackupsRequestSchema)` to create a new message.
  */
 export const SetNightlyBackupsRequestSchema: GenMessage<SetNightlyBackupsRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_backup_v1_backup, 13);
+  messageDesc(file_innkeeper_backup_v1_backup, 22);
 
 /**
  * @generated from message innkeeper.backup.v1.SetNightlyBackupsResponse
@@ -419,7 +627,7 @@ export type SetNightlyBackupsResponse = Message<"innkeeper.backup.v1.SetNightlyB
  * Use `create(SetNightlyBackupsResponseSchema)` to create a new message.
  */
 export const SetNightlyBackupsResponseSchema: GenMessage<SetNightlyBackupsResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_backup_v1_backup, 14);
+  messageDesc(file_innkeeper_backup_v1_backup, 23);
 
 /**
  * @generated from message innkeeper.backup.v1.GetBackupPlaceRequest
@@ -432,7 +640,7 @@ export type GetBackupPlaceRequest = Message<"innkeeper.backup.v1.GetBackupPlaceR
  * Use `create(GetBackupPlaceRequestSchema)` to create a new message.
  */
 export const GetBackupPlaceRequestSchema: GenMessage<GetBackupPlaceRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_backup_v1_backup, 15);
+  messageDesc(file_innkeeper_backup_v1_backup, 24);
 
 /**
  * @generated from message innkeeper.backup.v1.GetBackupPlaceResponse
@@ -451,7 +659,7 @@ export type GetBackupPlaceResponse = Message<"innkeeper.backup.v1.GetBackupPlace
  * Use `create(GetBackupPlaceResponseSchema)` to create a new message.
  */
 export const GetBackupPlaceResponseSchema: GenMessage<GetBackupPlaceResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_backup_v1_backup, 16);
+  messageDesc(file_innkeeper_backup_v1_backup, 25);
 
 /**
  * Backup is one backup of a project.
@@ -540,7 +748,7 @@ export type Backup = Message<"innkeeper.backup.v1.Backup"> & {
  * Use `create(BackupSchema)` to create a new message.
  */
 export const BackupSchema: GenMessage<Backup> = /*@__PURE__*/
-  messageDesc(file_innkeeper_backup_v1_backup, 17);
+  messageDesc(file_innkeeper_backup_v1_backup, 26);
 
 /**
  * BackupPlace is where backups go.
@@ -577,7 +785,7 @@ export type BackupPlace = Message<"innkeeper.backup.v1.BackupPlace"> & {
  * Use `create(BackupPlaceSchema)` to create a new message.
  */
 export const BackupPlaceSchema: GenMessage<BackupPlace> = /*@__PURE__*/
-  messageDesc(file_innkeeper_backup_v1_backup, 18);
+  messageDesc(file_innkeeper_backup_v1_backup, 27);
 
 /**
  * @generated from message innkeeper.backup.v1.ListBackupFilesRequest
@@ -601,7 +809,7 @@ export type ListBackupFilesRequest = Message<"innkeeper.backup.v1.ListBackupFile
  * Use `create(ListBackupFilesRequestSchema)` to create a new message.
  */
 export const ListBackupFilesRequestSchema: GenMessage<ListBackupFilesRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_backup_v1_backup, 19);
+  messageDesc(file_innkeeper_backup_v1_backup, 28);
 
 /**
  * @generated from message innkeeper.backup.v1.ListBackupFilesResponse
@@ -627,7 +835,7 @@ export type ListBackupFilesResponse = Message<"innkeeper.backup.v1.ListBackupFil
  * Use `create(ListBackupFilesResponseSchema)` to create a new message.
  */
 export const ListBackupFilesResponseSchema: GenMessage<ListBackupFilesResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_backup_v1_backup, 20);
+  messageDesc(file_innkeeper_backup_v1_backup, 29);
 
 /**
  * BackupFile is a file in a backup.
@@ -663,7 +871,7 @@ export type BackupFile = Message<"innkeeper.backup.v1.BackupFile"> & {
  * Use `create(BackupFileSchema)` to create a new message.
  */
 export const BackupFileSchema: GenMessage<BackupFile> = /*@__PURE__*/
-  messageDesc(file_innkeeper_backup_v1_backup, 21);
+  messageDesc(file_innkeeper_backup_v1_backup, 30);
 
 /**
  * @generated from message innkeeper.backup.v1.ListBackupDatabasesRequest
@@ -680,7 +888,7 @@ export type ListBackupDatabasesRequest = Message<"innkeeper.backup.v1.ListBackup
  * Use `create(ListBackupDatabasesRequestSchema)` to create a new message.
  */
 export const ListBackupDatabasesRequestSchema: GenMessage<ListBackupDatabasesRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_backup_v1_backup, 22);
+  messageDesc(file_innkeeper_backup_v1_backup, 31);
 
 /**
  * @generated from message innkeeper.backup.v1.ListBackupDatabasesResponse
@@ -697,7 +905,7 @@ export type ListBackupDatabasesResponse = Message<"innkeeper.backup.v1.ListBacku
  * Use `create(ListBackupDatabasesResponseSchema)` to create a new message.
  */
 export const ListBackupDatabasesResponseSchema: GenMessage<ListBackupDatabasesResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_backup_v1_backup, 23);
+  messageDesc(file_innkeeper_backup_v1_backup, 32);
 
 /**
  * BackupDatabase is a database in a backup.
@@ -738,7 +946,7 @@ export type BackupDatabase = Message<"innkeeper.backup.v1.BackupDatabase"> & {
  * Use `create(BackupDatabaseSchema)` to create a new message.
  */
 export const BackupDatabaseSchema: GenMessage<BackupDatabase> = /*@__PURE__*/
-  messageDesc(file_innkeeper_backup_v1_backup, 24);
+  messageDesc(file_innkeeper_backup_v1_backup, 33);
 
 /**
  * @generated from message innkeeper.backup.v1.ListBackupContainerAppsRequest
@@ -755,7 +963,7 @@ export type ListBackupContainerAppsRequest = Message<"innkeeper.backup.v1.ListBa
  * Use `create(ListBackupContainerAppsRequestSchema)` to create a new message.
  */
 export const ListBackupContainerAppsRequestSchema: GenMessage<ListBackupContainerAppsRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_backup_v1_backup, 25);
+  messageDesc(file_innkeeper_backup_v1_backup, 34);
 
 /**
  * @generated from message innkeeper.backup.v1.ListBackupContainerAppsResponse
@@ -772,7 +980,7 @@ export type ListBackupContainerAppsResponse = Message<"innkeeper.backup.v1.ListB
  * Use `create(ListBackupContainerAppsResponseSchema)` to create a new message.
  */
 export const ListBackupContainerAppsResponseSchema: GenMessage<ListBackupContainerAppsResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_backup_v1_backup, 26);
+  messageDesc(file_innkeeper_backup_v1_backup, 35);
 
 /**
  * BackupContainerApp is a container app's data in a backup.
@@ -804,7 +1012,7 @@ export type BackupContainerApp = Message<"innkeeper.backup.v1.BackupContainerApp
  * Use `create(BackupContainerAppSchema)` to create a new message.
  */
 export const BackupContainerAppSchema: GenMessage<BackupContainerApp> = /*@__PURE__*/
-  messageDesc(file_innkeeper_backup_v1_backup, 27);
+  messageDesc(file_innkeeper_backup_v1_backup, 36);
 
 /**
  * @generated from message innkeeper.backup.v1.BackupVolume
@@ -826,7 +1034,7 @@ export type BackupVolume = Message<"innkeeper.backup.v1.BackupVolume"> & {
  * Use `create(BackupVolumeSchema)` to create a new message.
  */
 export const BackupVolumeSchema: GenMessage<BackupVolume> = /*@__PURE__*/
-  messageDesc(file_innkeeper_backup_v1_backup, 28);
+  messageDesc(file_innkeeper_backup_v1_backup, 37);
 
 /**
  * @generated from message innkeeper.backup.v1.CreateBackupDownloadRequest
@@ -868,7 +1076,7 @@ export type CreateBackupDownloadRequest = Message<"innkeeper.backup.v1.CreateBac
  * Use `create(CreateBackupDownloadRequestSchema)` to create a new message.
  */
 export const CreateBackupDownloadRequestSchema: GenMessage<CreateBackupDownloadRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_backup_v1_backup, 29);
+  messageDesc(file_innkeeper_backup_v1_backup, 38);
 
 /**
  * @generated from message innkeeper.backup.v1.BackupDatabaseName
@@ -892,7 +1100,7 @@ export type BackupDatabaseName = Message<"innkeeper.backup.v1.BackupDatabaseName
  * Use `create(BackupDatabaseNameSchema)` to create a new message.
  */
 export const BackupDatabaseNameSchema: GenMessage<BackupDatabaseName> = /*@__PURE__*/
-  messageDesc(file_innkeeper_backup_v1_backup, 30);
+  messageDesc(file_innkeeper_backup_v1_backup, 39);
 
 /**
  * @generated from message innkeeper.backup.v1.BackupVolumeName
@@ -914,7 +1122,7 @@ export type BackupVolumeName = Message<"innkeeper.backup.v1.BackupVolumeName"> &
  * Use `create(BackupVolumeNameSchema)` to create a new message.
  */
 export const BackupVolumeNameSchema: GenMessage<BackupVolumeName> = /*@__PURE__*/
-  messageDesc(file_innkeeper_backup_v1_backup, 31);
+  messageDesc(file_innkeeper_backup_v1_backup, 40);
 
 /**
  * @generated from message innkeeper.backup.v1.CreateBackupDownloadResponse
@@ -938,7 +1146,7 @@ export type CreateBackupDownloadResponse = Message<"innkeeper.backup.v1.CreateBa
  * Use `create(CreateBackupDownloadResponseSchema)` to create a new message.
  */
 export const CreateBackupDownloadResponseSchema: GenMessage<CreateBackupDownloadResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_backup_v1_backup, 32);
+  messageDesc(file_innkeeper_backup_v1_backup, 41);
 
 /**
  * @generated from message innkeeper.backup.v1.RestoreBackupRequest
@@ -968,7 +1176,7 @@ export type RestoreBackupRequest = Message<"innkeeper.backup.v1.RestoreBackupReq
  * Use `create(RestoreBackupRequestSchema)` to create a new message.
  */
 export const RestoreBackupRequestSchema: GenMessage<RestoreBackupRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_backup_v1_backup, 33);
+  messageDesc(file_innkeeper_backup_v1_backup, 42);
 
 /**
  * @generated from message innkeeper.backup.v1.RestoreBackupResponse
@@ -985,7 +1193,7 @@ export type RestoreBackupResponse = Message<"innkeeper.backup.v1.RestoreBackupRe
  * Use `create(RestoreBackupResponseSchema)` to create a new message.
  */
 export const RestoreBackupResponseSchema: GenMessage<RestoreBackupResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_backup_v1_backup, 34);
+  messageDesc(file_innkeeper_backup_v1_backup, 43);
 
 /**
  * RestoreItem is a part of a backup to put back.
@@ -1028,7 +1236,7 @@ export type RestoreItem = Message<"innkeeper.backup.v1.RestoreItem"> & {
  * Use `create(RestoreItemSchema)` to create a new message.
  */
 export const RestoreItemSchema: GenMessage<RestoreItem> = /*@__PURE__*/
-  messageDesc(file_innkeeper_backup_v1_backup, 35);
+  messageDesc(file_innkeeper_backup_v1_backup, 44);
 
 /**
  * @generated from message innkeeper.backup.v1.RestoreDatabase
@@ -1059,7 +1267,7 @@ export type RestoreDatabase = Message<"innkeeper.backup.v1.RestoreDatabase"> & {
  * Use `create(RestoreDatabaseSchema)` to create a new message.
  */
 export const RestoreDatabaseSchema: GenMessage<RestoreDatabase> = /*@__PURE__*/
-  messageDesc(file_innkeeper_backup_v1_backup, 36);
+  messageDesc(file_innkeeper_backup_v1_backup, 45);
 
 /**
  * Restore is what was asked of a backup, and what came of it.
@@ -1120,6 +1328,13 @@ export type Restore = Message<"innkeeper.backup.v1.Restore"> & {
    * @generated from field: string problem = 9;
    */
   problem: string;
+
+  /**
+   * The project was removed, and all of it was put back.
+   *
+   * @generated from field: bool whole = 10;
+   */
+  whole: boolean;
 };
 
 /**
@@ -1127,7 +1342,7 @@ export type Restore = Message<"innkeeper.backup.v1.Restore"> & {
  * Use `create(RestoreSchema)` to create a new message.
  */
 export const RestoreSchema: GenMessage<Restore> = /*@__PURE__*/
-  messageDesc(file_innkeeper_backup_v1_backup, 37);
+  messageDesc(file_innkeeper_backup_v1_backup, 46);
 
 /**
  * @generated from enum innkeeper.backup.v1.BackupProblemKind
@@ -1202,6 +1417,13 @@ export enum BackupKind {
    * @generated from enum value: BACKUP_KIND_BEFORE_RESTORE = 3;
    */
   BEFORE_RESTORE = 3,
+
+  /**
+   * It was made before the project was to be removed.
+   *
+   * @generated from enum value: BACKUP_KIND_LAST = 4;
+   */
+  LAST = 4,
 }
 
 /**
@@ -1472,6 +1694,53 @@ export const BackupService: GenService<{
     methodKind: "unary";
     input: typeof RestoreBackupRequestSchema;
     output: typeof RestoreBackupResponseSchema;
+  },
+  /**
+   * ListRemovedProjects returns the removed projects whose backups are still
+   * kept, those that were removed last first.
+   *
+   * @generated from rpc innkeeper.backup.v1.BackupService.ListRemovedProjects
+   */
+  listRemovedProjects: {
+    methodKind: "unary";
+    input: typeof ListRemovedProjectsRequestSchema;
+    output: typeof ListRemovedProjectsResponseSchema;
+  },
+  /**
+   * RestoreProject brings a removed project back on its server, as it was, with
+   * the data of its newest backup; or tries that again for one whose data could
+   * not be put back. Until the data is there, its sites are closed to visitors
+   * and nothing of it runs. It fails with FailedPrecondition, and says why, if
+   * the project cannot come back, such as when another one has its name.
+   *
+   * @generated from rpc innkeeper.backup.v1.BackupService.RestoreProject
+   */
+  restoreProject: {
+    methodKind: "unary";
+    input: typeof RestoreProjectRequestSchema;
+    output: typeof RestoreProjectResponseSchema;
+  },
+  /**
+   * ReleaseProject opens a project's sites and has it run although its data
+   * could not all be put back.
+   *
+   * @generated from rpc innkeeper.backup.v1.BackupService.ReleaseProject
+   */
+  releaseProject: {
+    methodKind: "unary";
+    input: typeof ReleaseProjectRequestSchema;
+    output: typeof ReleaseProjectResponseSchema;
+  },
+  /**
+   * DeleteRemovedProject deletes the backups of a removed project now, rather
+   * than 30 days after it was removed. Nothing of it can be brought back then.
+   *
+   * @generated from rpc innkeeper.backup.v1.BackupService.DeleteRemovedProject
+   */
+  deleteRemovedProject: {
+    methodKind: "unary";
+    input: typeof DeleteRemovedProjectRequestSchema;
+    output: typeof DeleteRemovedProjectResponseSchema;
   },
   /**
    * ListBackupProblems returns what is wrong with the projects' backups, as the

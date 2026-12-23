@@ -509,19 +509,21 @@ func (q *Queries) LockSite(ctx context.Context, id uuid.UUID) (Site, error) {
 
 const removeAccountSites = `-- name: RemoveAccountSites :many
 UPDATE sites SET removed_at = $1::timestamptz, updated_at = $1, generation = generation + 1,
-    lock_key_sealed = NULL, lock_sha256 = NULL
-WHERE account_id = $2 AND removed_at IS NULL
+    lock_key_sealed = CASE WHEN $2::boolean THEN lock_key_sealed END, lock_sha256 = CASE WHEN $2 THEN lock_sha256 END
+WHERE account_id = $3 AND removed_at IS NULL
 RETURNING id
 `
 
 type RemoveAccountSitesParams struct {
 	Now       time.Time
+	Keep      bool
 	AccountID uuid.UUID
 }
 
-// Removes the sites of an account that is being removed.
+// Removes the sites of an account that is being removed. If it can come back,
+// those that are closed to visitors are closed then, too.
 func (q *Queries) RemoveAccountSites(ctx context.Context, arg RemoveAccountSitesParams) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, removeAccountSites, arg.Now, arg.AccountID)
+	rows, err := q.db.Query(ctx, removeAccountSites, arg.Now, arg.Keep, arg.AccountID)
 	if err != nil {
 		return nil, err
 	}

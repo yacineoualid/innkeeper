@@ -212,6 +212,13 @@ type HostingAccount struct {
 	DeletedAt      *time.Time
 	ContainerIds   pgtype.Int4
 	NightlyBackups bool
+	LeavingSince   *time.Time
+	LeavingBy      *uuid.UUID
+	RemovalProblem string
+	KeptUntil      *time.Time
+	DeleteTriedAt  *time.Time
+	DeleteProblem  string
+	Held           bool
 }
 
 type Installation struct {
@@ -364,6 +371,14 @@ type RegistryLogin struct {
 	UpdatedAt      time.Time
 }
 
+type RemovedSiteDomain struct {
+	SiteID     uuid.UUID
+	Name       string
+	IsPrimary  bool
+	RedirectTo *string
+	CreatedAt  time.Time
+}
+
 type Restore struct {
 	ID        uuid.UUID
 	AccountID uuid.UUID
@@ -379,6 +394,8 @@ type Restore struct {
 	CreatedAt time.Time
 	StartedAt *time.Time
 	EndedAt   *time.Time
+	Whole     bool
+	LeftOut   string
 }
 
 type Session struct {

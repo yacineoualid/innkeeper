@@ -57,6 +57,31 @@ service BackupService {
   rpc RestoreBackup(RestoreBackupRequest) returns (RestoreBackupResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
   }
+  // ListRemovedProjects returns the removed projects whose backups are still
+  // kept, those that were removed last first.
+  rpc ListRemovedProjects(ListRemovedProjectsRequest) returns (ListRemovedProjectsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
+  // RestoreProject brings a removed project back on its server, as it was, with
+  // the data of its newest backup; or tries that again for one whose data could
+  // not be put back. Until the data is there, its sites are closed to visitors
+  // and nothing of it runs. It fails with FailedPrecondition, and says why, if
+  // the project cannot come back, such as when another one has its name.
+  rpc RestoreProject(RestoreProjectRequest) returns (RestoreProjectResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // ReleaseProject opens a project's sites and has it run although its data
+  // could not all be put back.
+  rpc ReleaseProject(ReleaseProjectRequest) returns (ReleaseProjectResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // DeleteRemovedProject deletes the backups of a removed project now, rather
+  // than 30 days after it was removed. Nothing of it can be brought back then.
+  rpc DeleteRemovedProject(DeleteRemovedProjectRequest) returns (DeleteRemovedProjectResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
   // ListBackupProblems returns what is wrong with the projects' backups, as the
   // emails to owners and system administrators say it.
   rpc ListBackupProblems(ListBackupProblemsRequest) returns (ListBackupProblemsResponse) {
@@ -113,6 +138,57 @@ message ListBackupsResponse {
   // As ListBackupProblems has them, for this project.
   repeated BackupProblem problems = 8;
 }
+
+message ListRemovedProjectsRequest {}
+
+message ListRemovedProjectsResponse {
+  repeated RemovedProject projects = 1;
+}
+
+// RemovedProject is a project that is gone but for its backups.
+message RemovedProject {
+  // Its hosting account's.
+  string account_id = 1;
+  string name = 2;
+  // The server that it was on, and comes back on.
+  string server = 3;
+  google.protobuf.Timestamp removed_at = 4;
+  // When its backups are deleted.
+  google.protobuf.Timestamp kept_until = 5;
+  // When its newest backup was made, which brings it back; not set if none can
+  // be used.
+  google.protobuf.Timestamp backup_at = 6;
+  // What that backup lacks, as sentences.
+  string backup_problem = 7;
+  // Where it is, as BackupPlace.name.
+  string place = 8;
+  // Why it cannot come back now, as sentences; empty if it can.
+  string obstacle = 9;
+  // Why its backups could not be deleted yet; it is tried again.
+  string problem = 10;
+}
+
+message RestoreProjectRequest {
+  string account_id = 1;
+}
+
+message RestoreProjectResponse {
+  // What did not come back with it, such as a domain that another site has now,
+  // as sentences.
+  string left_out = 1;
+}
+
+message ReleaseProjectRequest {
+  string account_id = 1;
+}
+
+message ReleaseProjectResponse {}
+
+message DeleteRemovedProjectRequest {
+  string account_id = 1;
+}
+
+message DeleteRemovedProjectResponse {}
 
 message GetOwnBackupRequest {}
 
@@ -242,6 +318,8 @@ enum BackupKind {
   BACKUP_KIND_MANUAL = 2;
   // It is of the state before a restore, and kept for seven days.
   BACKUP_KIND_BEFORE_RESTORE = 3;
+  // It was made before the project was to be removed.
+  BACKUP_KIND_LAST = 4;
 }
 
 enum BackupState {
@@ -424,6 +502,8 @@ message Restore {
   // Why it failed and what is changed, or what could not be made again, as
   // sentences.
   string problem = 9;
+  // The project was removed, and all of it was put back.
+  bool whole = 10;
 }
 
 enum RestoreState {

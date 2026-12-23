@@ -37,7 +37,7 @@ LEFT JOIN LATERAL (
     WHERE b.account_id = a.id AND b.kind <> 'before_restore' AND b.state = 'succeeded'
 ) g ON true
 LEFT JOIN backup_repositories r ON r.account_id = a.id AND r.place_id = $1
-WHERE a.removed_at IS NULL AND n.removed_at IS NULL
+WHERE a.removed_at IS NULL AND NOT a.held AND n.removed_at IS NULL
     AND ($2::uuid = '00000000-0000-0000-0000-000000000000' OR a.id = $2)
 ORDER BY a.name
 `
@@ -487,9 +487,9 @@ func (q *Queries) InsertBackupRepository(ctx context.Context, arg InsertBackupRe
 }
 
 const insertRestore = `-- name: InsertRestore :one
-INSERT INTO restores (account_id, backup_id, backup_at, in_place, items, folder, before_id, state, created_by, created_at)
-VALUES ($1, $2::uuid, $3, $4, $5, $6, $7, 'waiting', $8, $9)
-RETURNING id, account_id, backup_id, backup_at, in_place, items, folder, before_id, state, problem, created_by, created_at, started_at, ended_at
+INSERT INTO restores (account_id, backup_id, backup_at, in_place, whole, items, folder, before_id, left_out, state, created_by, created_at)
+VALUES ($1, $2::uuid, $3, $4, $5, $6, $7, $8, $9, 'waiting', $10, $11)
+RETURNING id, account_id, backup_id, backup_at, in_place, items, folder, before_id, state, problem, created_by, created_at, started_at, ended_at, whole, left_out
 `
 
 type InsertRestoreParams struct {
@@ -497,9 +497,11 @@ type InsertRestoreParams struct {
 	BackupID  uuid.UUID
 	BackupAt  time.Time
 	InPlace   bool
+	Whole     bool
 	Items     []byte
 	Folder    string
 	BeforeID  *uuid.UUID
+	LeftOut   string
 	CreatedBy *uuid.UUID
 	Now       time.Time
 }
@@ -510,9 +512,11 @@ func (q *Queries) InsertRestore(ctx context.Context, arg InsertRestoreParams) (R
 		arg.BackupID,
 		arg.BackupAt,
 		arg.InPlace,
+		arg.Whole,
 		arg.Items,
 		arg.Folder,
 		arg.BeforeID,
+		arg.LeftOut,
 		arg.CreatedBy,
 		arg.Now,
 	)
@@ -532,6 +536,8 @@ func (q *Queries) InsertRestore(ctx context.Context, arg InsertRestoreParams) (R
 		&i.CreatedAt,
 		&i.StartedAt,
 		&i.EndedAt,
+		&i.Whole,
+		&i.LeftOut,
 	)
 	return i, err
 }
@@ -615,7 +621,7 @@ func (q *Queries) ListBackups(ctx context.Context, arg ListBackupsParams) ([]Lis
 }
 
 const listRestores = `-- name: ListRestores :many
-SELECT r.id, r.account_id, r.backup_id, r.backup_at, r.in_place, r.items, r.folder, r.before_id, r.state, r.problem, r.created_by, r.created_at, r.started_at, r.ended_at, COALESCE(b.state, '')::text AS before_state
+SELECT r.id, r.account_id, r.backup_id, r.backup_at, r.in_place, r.items, r.folder, r.before_id, r.state, r.problem, r.created_by, r.created_at, r.started_at, r.ended_at, r.whole, r.left_out, COALESCE(b.state, '')::text AS before_state
 FROM restores r
 LEFT JOIN backups b ON b.id = r.before_id
 WHERE r.account_id = $1
@@ -638,6 +644,8 @@ type ListRestoresRow struct {
 	CreatedAt   time.Time
 	StartedAt   *time.Time
 	EndedAt     *time.Time
+	Whole       bool
+	LeftOut     string
 	BeforeState string
 }
 
@@ -665,6 +673,8 @@ func (q *Queries) ListRestores(ctx context.Context, accountID uuid.UUID) ([]List
 			&i.CreatedAt,
 			&i.StartedAt,
 			&i.EndedAt,
+			&i.Whole,
+			&i.LeftOut,
 			&i.BeforeState,
 		); err != nil {
 			return nil, err
@@ -681,7 +691,7 @@ const nightlyBackupAccounts = `-- name: NightlyBackupAccounts :many
 SELECT a.id, a.created_at
 FROM hosting_accounts a
 JOIN nodes n ON n.id = a.node_id
-WHERE a.removed_at IS NULL AND a.nightly_backups AND n.removed_at IS NULL
+WHERE a.removed_at IS NULL AND a.leaving_since IS NULL AND NOT a.held AND a.nightly_backups AND n.removed_at IS NULL
     AND NOT EXISTS (SELECT 1 FROM backups b WHERE b.account_id = a.id AND b.state IN ('waiting', 'running'))
 ORDER BY a.created_at, a.id
 `
@@ -692,7 +702,7 @@ type NightlyBackupAccountsRow struct {
 }
 
 // Projects that are backed up every night, but for those that are being
-// backed up.
+// backed up, that leave, or whose data is not back yet.
 func (q *Queries) NightlyBackupAccounts(ctx context.Context) ([]NightlyBackupAccountsRow, error) {
 	rows, err := q.db.Query(ctx, nightlyBackupAccounts)
 	if err != nil {
@@ -841,7 +851,7 @@ func (q *Queries) OpenBackups(ctx context.Context) ([]OpenBackupsRow, error) {
 }
 
 const openRestores = `-- name: OpenRestores :many
-SELECT r.id, r.account_id, r.backup_id, r.backup_at, r.in_place, r.items, r.folder, r.before_id, r.state, r.problem, r.created_by, r.created_at, r.started_at, r.ended_at, COALESCE(b.state, '')::text AS before_state, COALESCE(b.problem, '')::text AS before_problem,
+SELECT r.id, r.account_id, r.backup_id, r.backup_at, r.in_place, r.items, r.folder, r.before_id, r.state, r.problem, r.created_by, r.created_at, r.started_at, r.ended_at, r.whole, r.left_out, COALESCE(b.state, '')::text AS before_state, COALESCE(b.problem, '')::text AS before_problem,
     a.name AS account_name, a.node_id, a.removed_at, n.removed_at AS node_removed_at
 FROM restores r
 JOIN hosting_accounts a ON a.id = r.account_id
@@ -866,6 +876,8 @@ type OpenRestoresRow struct {
 	CreatedAt     time.Time
 	StartedAt     *time.Time
 	EndedAt       *time.Time
+	Whole         bool
+	LeftOut       string
 	BeforeState   string
 	BeforeProblem string
 	AccountName   string
@@ -899,6 +911,8 @@ func (q *Queries) OpenRestores(ctx context.Context) ([]OpenRestoresRow, error) {
 			&i.CreatedAt,
 			&i.StartedAt,
 			&i.EndedAt,
+			&i.Whole,
+			&i.LeftOut,
 			&i.BeforeState,
 			&i.BeforeProblem,
 			&i.AccountName,

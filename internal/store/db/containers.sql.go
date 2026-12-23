@@ -483,9 +483,14 @@ func (q *Queries) ListRegistryLogins(ctx context.Context, accountID uuid.UUID) (
 	return items, nil
 }
 
-const markContainerAppDeleted = `-- name: MarkContainerAppDeleted :execrows
-UPDATE container_apps SET deleted_at = $1::timestamptz, file = '', services = '', findings = ''
-WHERE id = $2 AND removed_at IS NOT NULL AND deleted_at IS NULL
+const markContainerAppDeleted = `-- name: MarkContainerAppDeleted :one
+UPDATE container_apps c SET deleted_at = $1::timestamptz,
+    file = CASE WHEN a.kept_until IS NULL THEN '' ELSE c.file END,
+    services = CASE WHEN a.kept_until IS NULL THEN '' ELSE c.services END,
+    findings = CASE WHEN a.kept_until IS NULL THEN '' ELSE c.findings END
+FROM hosting_accounts a
+WHERE a.id = c.account_id AND c.id = $2 AND c.removed_at IS NOT NULL AND c.deleted_at IS NULL
+RETURNING (a.kept_until IS NOT NULL)::boolean AS kept
 `
 
 type MarkContainerAppDeletedParams struct {
@@ -493,13 +498,13 @@ type MarkContainerAppDeletedParams struct {
 	ID  uuid.UUID
 }
 
-// Nothing of a deleted app is kept but its name.
-func (q *Queries) MarkContainerAppDeleted(ctx context.Context, arg MarkContainerAppDeletedParams) (int64, error) {
-	result, err := q.db.Exec(ctx, markContainerAppDeleted, arg.Now, arg.ID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+// Nothing of a deleted app is kept but its name, unless its project can come
+// back.
+func (q *Queries) MarkContainerAppDeleted(ctx context.Context, arg MarkContainerAppDeletedParams) (bool, error) {
+	row := q.db.QueryRow(ctx, markContainerAppDeleted, arg.Now, arg.ID)
+	var kept bool
+	err := row.Scan(&kept)
+	return kept, err
 }
 
 const removeAccountContainerApps = `-- name: RemoveAccountContainerApps :many

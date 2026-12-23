@@ -27,10 +27,17 @@ service HostingService {
     option (innkeeper.options.v1.permission) = "hosting.manage";
   }
   // RemoveAccount removes an account: its server deletes the Linux user,
-  // its home directory and its limits.
+  // its home directory and its limits. If there is a place for backups, a last
+  // one is made first (ADR-0028, decision 12): the account goes once that is
+  // done, and stays if it fails. The account's backups are kept for 30 days
+  // (innkeeper.backup.v1, ListRemovedProjects).
   rpc RemoveAccount(RemoveAccountRequest) returns (RemoveAccountResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
     option (innkeeper.options.v1.step_up) = true;
+  }
+  // KeepAccount keeps an account that waits for its last backup to be removed.
+  rpc KeepAccount(KeepAccountRequest) returns (KeepAccountResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
   }
 }
 
@@ -51,6 +58,11 @@ enum AccountState {
   ACCOUNT_STATE_REMOVING = 6;
   // Its server was removed from the installation.
   ACCOUNT_STATE_SERVER_REMOVED = 7;
+  // Its last backup is made. Once that is done, it is removed.
+  ACCOUNT_STATE_LAST_BACKUP = 8;
+  // It is put back from a backup. Until its data is there, its sites are
+  // closed to visitors and nothing of it runs.
+  ACCOUNT_STATE_RESTORING = 9;
 }
 
 // Limits are an account's resource limits.
@@ -82,6 +94,9 @@ message Account {
   string message = 10;
   google.protobuf.Timestamp created_at = 11;
   google.protobuf.Timestamp updated_at = 12;
+  // Why it was not removed when that was last asked for: what was wrong with
+  // its last backup, as sentences. Empty otherwise.
+  string removal_problem = 13;
 }
 
 // Server is a web server that can take new accounts.
@@ -104,6 +119,9 @@ message ListAccountsResponse {
   repeated Server servers = 2;
   // The limits a new account gets when none are given.
   Limits default_limits = 3;
+  // There is a place for backups, so an account that is removed is backed up
+  // first.
+  bool backed_up = 4;
 }
 
 // CreateAccountRequest describes a new account.
@@ -134,7 +152,21 @@ message UpdateAccountResponse {
 // RemoveAccountRequest names the account to remove.
 message RemoveAccountRequest {
   string id = 1;
+  // Its backups are deleted too, at once, and no last one is made: nothing of
+  // it can be brought back.
+  bool delete_backups = 2;
+  // It is removed at once, without a last backup. Those that it has are kept
+  // for 30 days.
+  bool skip_last_backup = 3;
 }
 
-// RemoveAccountResponse has no fields.
-message RemoveAccountResponse {}
+message RemoveAccountResponse {
+  // Its last backup is made first.
+  bool waits = 1;
+}
+
+message KeepAccountRequest {
+  string id = 1;
+}
+
+message KeepAccountResponse {}
