@@ -75,6 +75,7 @@ How the sign-on works:
 - The server writes a **one-time ticket** for it, valid for **one minute**, in `/run/innkeeper/dbtools/tickets`, under the SHA-256 of the ticket, readable by the tools' user only. Neither the panel, nor the control plane, nor the browser ever holds the temporary user's password.
 - The panel opens the tool's sign-on page with the ticket after the URL's `#`, which browsers do not send to servers or write to logs. The page takes it out of the address bar and posts it to its own server, which takes the ticket's file and signs in. A second use, or a late one, gets *used or expired*: open the tool again from the panel.
 - If the browser blocks the new tab, the panel offers a link instead, which works for a minute.
+- **What you make in phpMyAdmin stays.** A view, routine, trigger or event runs with the rights of the user who made it, and phpMyAdmin's user is gone after an hour. Then a user of the database's own, `ik_own_<database>`, takes them over. It has all privileges on that database alone, and is locked: nobody can sign in as it.
 - Every minute, the agent drops the temporary users that expired and ends their sessions, and deletes the tickets past their minute. It also does this when it starts. Signing out of the panel does not end a tool's session before its hour.
 
 On the server:

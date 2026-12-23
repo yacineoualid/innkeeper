@@ -64,21 +64,28 @@ func checkName(name string) error {
 	return database.CheckFullName(account, name)
 }
 
-// ApplyDatabase makes a database if it is missing.
+// ApplyDatabase makes a database if it is missing, and its owner.
 func (s *Server) ApplyDatabase(ctx context.Context, name string) error {
 	if err := checkName(name); err != nil {
 		return err
 	}
-	_, err := s.sql(ctx, "CREATE DATABASE IF NOT EXISTS "+ident(name)+" CHARACTER SET utf8mb4;\n")
-	return err
+	if _, err := s.sql(ctx, "CREATE DATABASE IF NOT EXISTS "+ident(name)+" CHARACTER SET utf8mb4;\n"); err != nil {
+		return err
+	}
+	s.owners.Lock()
+	defer s.owners.Unlock()
+	return s.ensureOwner(ctx, name)
 }
 
 // DropDatabase takes every user's grants on a database, then drops it with
-// its data. A grant left behind would cover a new database of the name.
+// its data and its owner. A grant left behind would cover a new database of
+// the name.
 func (s *Server) DropDatabase(ctx context.Context, name string) error {
 	if err := checkName(name); err != nil {
 		return err
 	}
+	s.owners.Lock()
+	defer s.owners.Unlock()
 	rows, err := s.query(ctx, "SELECT User, Host, Grant_priv FROM mysql.db WHERE Db = "+literal(pattern(name))+";\n")
 	if err != nil {
 		return err
@@ -91,7 +98,7 @@ func (s *Server) DropDatabase(ctx context.Context, name string) error {
 			script.WriteString("REVOKE GRANT OPTION" + on)
 		}
 	}
-	script.WriteString("DROP DATABASE IF EXISTS " + ident(name) + ";\n")
+	script.WriteString("DROP DATABASE IF EXISTS " + ident(name) + ";\nDROP USER IF EXISTS " + ownerOf(name) + ";\n")
 	_, err = s.sql(ctx, script.String())
 	return err
 }
@@ -288,8 +295,9 @@ func (s *Server) Sizes(ctx context.Context, names []string) (map[string]uint64, 
 	return out, nil
 }
 
-// query runs one SELECT and returns its rows by column name. The client
-// prints nothing for a query that returns no rows.
+// query runs one statement and returns its rows by column name. The client
+// prints nothing for one that returns no rows, and writes a tab or a line's
+// end in a value as \t or \n.
 func (s *Server) query(ctx context.Context, q string) ([]map[string]string, error) {
 	out, err := s.sql(ctx, q)
 	if err != nil {
@@ -308,12 +316,15 @@ func (s *Server) query(ctx context.Context, q string) ([]map[string]string, erro
 		}
 		r := make(map[string]string, len(cols))
 		for i, c := range cols {
-			r[c] = vals[i]
+			r[c] = printed.Replace(vals[i])
 		}
 		rows = append(rows, r)
 	}
 	return rows, nil
 }
+
+// printed turns what the client prints for a value back into the value.
+var printed = strings.NewReplacer(`\\`, `\`, `\n`, "\n", `\t`, "\t", `\0`, "\x00")
 
 // CreateTemporaryUser makes a user that a database tool signs in as (ADR-0023,
 // decision 7): all privileges on the given databases, over the socket only,
@@ -343,23 +354,49 @@ func (s *Server) CreateTemporaryUser(ctx context.Context, databases []string, ex
 }
 
 // DropExpiredTemporaryUsers drops the temporary users that expired by now.
-// Their open sessions lose their privileges at once (ADR-0023's lab).
+// Their open sessions lose their privileges at once (ADR-0023's lab). What they
+// made in the databases becomes those databases' owners'. The first call does
+// that in every database, for what earlier agents left behind. The error may
+// be about that alone.
 func (s *Server) DropExpiredTemporaryUsers(ctx context.Context, now time.Time) (int, error) {
 	rows, err := s.query(ctx, "SELECT User, Host FROM mysql.global_priv WHERE User LIKE 'ik\\\\_tmp\\\\_%';\n")
 	if err != nil {
 		return 0, err
 	}
 	var script strings.Builder
-	n := 0
+	var users []string
 	for _, r := range rows {
 		if exp, ok := database.TemporaryExpiry(r["User"]); ok && !now.Before(exp) {
 			script.WriteString("DROP USER IF EXISTS " + account(r["User"], r["Host"]) + ";\n")
-			n++
+			users = append(users, literal(r["User"]))
 		}
 	}
-	if n == 0 {
+	var dbs []string
+	if len(users) > 0 {
+		grants, err := s.query(ctx, "SELECT DISTINCT Db FROM mysql.db WHERE User IN ("+strings.Join(users, ", ")+");\n")
+		if err != nil {
+			return 0, err
+		}
+		for _, g := range grants {
+			dbs = append(dbs, unpattern(g["Db"]))
+		}
+		// Once before they go, so that a site's view does not stop for a
+		// moment, and once after, for what they made meanwhile.
+		_ = s.adopt(ctx, dbs)
+		if _, err := s.sql(ctx, script.String()); err != nil {
+			return 0, err
+		}
+	}
+	if !s.adopted {
+		dbs = nil // all
+	} else if len(dbs) == 0 {
 		return 0, nil
 	}
-	_, err = s.sql(ctx, script.String())
-	return n, err
+	// Looking through every database takes time: what cannot be taken over
+	// now is tried again only when the agent starts.
+	s.adopted = true
+	if err := s.adopt(ctx, dbs); err != nil {
+		return len(users), fmt.Errorf("keep what temporary users made: %w", err)
+	}
+	return len(users), nil
 }

@@ -83,6 +83,13 @@ const (
 	TemporaryConnectionLimit = 10
 )
 
+// OwnerPrefix starts the names of the users that own what is in MariaDB's
+// databases (ADR-0028, decision 8). Nobody signs in as one.
+const OwnerPrefix = "ik_own_"
+
+// OwnerName names the user that owns what is in a MariaDB database.
+func OwnerName(db string) string { return OwnerPrefix + db }
+
 var temporaryRE = regexp.MustCompile(`^ik_tmp_([0-9]{10})_[0-9a-f]{16}$`)
 
 // TemporaryName names a temporary user that expires at a time.

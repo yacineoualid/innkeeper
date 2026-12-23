@@ -275,6 +275,26 @@ tool_status() {
 	tool_curl "$jar" -o /dev/null -w '%{http_code}' "$@" "$url"
 }
 
+# check_owner: a view made in phpMyAdmin keeps working once its temporary
+# user is gone, as the database's owner takes it over (ADR-0028, decision 8).
+check_owner() {
+	local old="'ik_tmp_1700000000_00000000000000aa'@'localhost'" owner="ik_own_$db" i out
+	expect "$owner is locked" "$(root_sql "SELECT JSON_VALUE(Priv, '$.account_locked') FROM mysql.global_priv WHERE User = '$owner'")" 1
+	expect "$owner's grants" "$(root_sql "SELECT GROUP_CONCAT(Db) FROM mysql.db WHERE User = '$owner'")" "${db//_/\\_}"
+	out=$(mariadb --user="$owner" -e 'SELECT 1' 2>&1 || true)
+	if [[ $out == *"ERROR 1698"* || $out == *"ERROR 1045"* || $out == *"ERROR 4151"* ]]; then ok "nobody signs in as $owner"; else fail "signing in as $owner: $out"; fi
+	# One whose hour ended long ago: the agent looks every minute.
+	out=$(root_sql "CREATE USER $old; GRANT ALL PRIVILEGES ON \`${db//_/\\_}\`.* TO $old; CREATE OR REPLACE DEFINER=$old VIEW \`$db\`.ik_view AS SELECT 'still here' AS v")
+	[[ -z $out ]] || fail "make a view as a tool's user: $out"
+	for ((i = 0; i < 80; i++)); do
+		[[ $(root_sql "SELECT COUNT(*) FROM mysql.global_priv WHERE User = 'ik_tmp_1700000000_00000000000000aa'") == 0 ]] && break
+		sleep 1
+	done
+	expect "the view's owner once its maker is gone" "$(root_sql "SELECT DEFINER FROM information_schema.VIEWS WHERE TABLE_SCHEMA = '$db' AND TABLE_NAME = 'ik_view'")" "$owner@localhost"
+	expect "the view" "$(root_sql "SELECT v FROM \`$db\`.ik_view")" "still here"
+	root_sql "DROP VIEW \`$db\`.ik_view"
+}
+
 # check_tools URL ENGINE: the tool's sign-on through the edge, as the
 # panel's new tab walks it (ADR-0023, decision 7), and how the tools run.
 check_tools() {
@@ -326,6 +346,8 @@ check_tools() {
 		fi
 	fi
 
+	[[ $engine == mariadb ]] && check_owner
+
 	# What only the tool includes is never served, and nothing works
 	# without a sign-on.
 	if [[ $tool == phpmyadmin ]]; then
@@ -374,7 +396,7 @@ check_tools() {
 check_gone() {
 	if command -v mariadb >/dev/null && systemctl is-active -q mariadb.service; then
 		expect "$name's MariaDB databases" "$(root_sql "SELECT COUNT(*) FROM information_schema.schemata WHERE schema_name LIKE '${name}\\_%'")" 0
-		expect "$name's MariaDB users" "$(root_sql "SELECT COUNT(*) FROM mysql.global_priv WHERE User LIKE '${name}\\_%'")" 0
+		expect "$name's MariaDB users" "$(root_sql "SELECT COUNT(*) FROM mysql.global_priv WHERE User LIKE '${name}\\_%' OR User LIKE 'ik\\_own\\_${name}\\_%'")" 0
 	fi
 	if [[ -f /var/lib/postgresql/16/sites/PG_VERSION || -f /var/lib/pgsql/sites/PG_VERSION ]]; then
 		expect "$name's PostgreSQL databases" "$(root_psql "SELECT COUNT(*) FROM pg_database WHERE datname LIKE '${name}\\_%'")" 0

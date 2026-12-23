@@ -161,12 +161,20 @@ type Server struct {
 	// print: rows of tab-separated values, each result after a line of
 	// column names. nil means the mariadb client.
 	SQL func(ctx context.Context, script string) (string, error)
+	// UserSQL runs a script in a database as one of its users. nil means the
+	// mariadb client.
+	UserSQL func(ctx context.Context, user, password, db, script string) error
 	// Wait is how long Ensure waits for MariaDB to answer after starting
 	// it; zero means a minute.
 	Wait time.Duration
 
 	mu    sync.Mutex
 	ready bool
+	// owners is held while a database's owner is changed or used.
+	owners sync.Mutex
+	// adopted says that every database was looked through for what temporary
+	// users left. Only the sweep of temporary users uses it.
+	adopted bool
 }
 
 // New returns the Server for a real server.
@@ -295,7 +303,7 @@ func (s *Server) sql(ctx context.Context, script string) (string, error) {
 // socket. The script comes from this package: names checked against the
 // database package's rules, verifiers of a fixed form.
 func clientSQL(ctx context.Context, script string) (string, error) {
-	cmd := exec.CommandContext(ctx, "mariadb", "--batch", "--raw", "--protocol=socket", "--user=root",
+	cmd := exec.CommandContext(ctx, "mariadb", "--batch", "--protocol=socket", "--user=root",
 		"--default-character-set=utf8mb4")
 	cmd.Stdin = strings.NewReader(script)
 	var out, errOut bytes.Buffer
