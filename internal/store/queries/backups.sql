@@ -189,3 +189,36 @@ WHERE id = @id AND state IN ('waiting', 'running');
 -- name: FinishRestore :execrows
 UPDATE restores SET state = @state, problem = @problem, folder = @folder, ended_at = @now::timestamptz
 WHERE id = @id AND state IN ('waiting', 'running');
+
+-- name: BackupStandings :many
+-- How each project's backups stand, for those that are or were backed up: the
+-- last one that ended, the last good one, the first one tried since, and
+-- whether those in the present place are damaged; and its server. Times that are not there are
+-- 1970's. The states before restores do not count: they are kept for days only.
+SELECT a.id, a.name, a.created_at, a.nightly_backups,
+    COALESCE(l.state, '')::text AS last_state,
+    COALESCE(l.problem, '')::text AS last_problem,
+    COALESCE(l.ended_at, 'epoch')::timestamptz AS last_at,
+    COALESCE(g.ended_at, 'epoch')::timestamptz AS good_at,
+    COALESCE((
+        SELECT min(t.created_at) FROM backups t
+        WHERE t.account_id = a.id AND t.kind <> 'before_restore' AND t.created_at > COALESCE(g.ended_at, 'epoch')
+    ), 'epoch')::timestamptz AS tried_at,
+    COALESCE(r.damage, '')::text AS damage,
+    COALESCE(r.checked_at, 'epoch')::timestamptz AS checked_at,
+    n.name AS server, COALESCE(n.last_seen_at, 'epoch')::timestamptz AS seen_at
+FROM hosting_accounts a
+JOIN nodes n ON n.id = a.node_id
+LEFT JOIN LATERAL (
+    SELECT b.state, b.problem, b.ended_at FROM backups b
+    WHERE b.account_id = a.id AND b.kind <> 'before_restore' AND b.ended_at IS NOT NULL
+    ORDER BY b.ended_at DESC LIMIT 1
+) l ON true
+LEFT JOIN LATERAL (
+    SELECT max(b.ended_at) AS ended_at FROM backups b
+    WHERE b.account_id = a.id AND b.kind <> 'before_restore' AND b.state = 'succeeded'
+) g ON true
+LEFT JOIN backup_repositories r ON r.account_id = a.id AND r.place_id = @place_id
+WHERE a.removed_at IS NULL AND n.removed_at IS NULL
+    AND (@id::uuid = '00000000-0000-0000-0000-000000000000' OR a.id = @id)
+ORDER BY a.name;

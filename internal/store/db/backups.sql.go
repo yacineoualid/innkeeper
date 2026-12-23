@@ -12,6 +12,95 @@ import (
 	"github.com/google/uuid"
 )
 
+const backupStandings = `-- name: BackupStandings :many
+SELECT a.id, a.name, a.created_at, a.nightly_backups,
+    COALESCE(l.state, '')::text AS last_state,
+    COALESCE(l.problem, '')::text AS last_problem,
+    COALESCE(l.ended_at, 'epoch')::timestamptz AS last_at,
+    COALESCE(g.ended_at, 'epoch')::timestamptz AS good_at,
+    COALESCE((
+        SELECT min(t.created_at) FROM backups t
+        WHERE t.account_id = a.id AND t.kind <> 'before_restore' AND t.created_at > COALESCE(g.ended_at, 'epoch')
+    ), 'epoch')::timestamptz AS tried_at,
+    COALESCE(r.damage, '')::text AS damage,
+    COALESCE(r.checked_at, 'epoch')::timestamptz AS checked_at,
+    n.name AS server, COALESCE(n.last_seen_at, 'epoch')::timestamptz AS seen_at
+FROM hosting_accounts a
+JOIN nodes n ON n.id = a.node_id
+LEFT JOIN LATERAL (
+    SELECT b.state, b.problem, b.ended_at FROM backups b
+    WHERE b.account_id = a.id AND b.kind <> 'before_restore' AND b.ended_at IS NOT NULL
+    ORDER BY b.ended_at DESC LIMIT 1
+) l ON true
+LEFT JOIN LATERAL (
+    SELECT max(b.ended_at) AS ended_at FROM backups b
+    WHERE b.account_id = a.id AND b.kind <> 'before_restore' AND b.state = 'succeeded'
+) g ON true
+LEFT JOIN backup_repositories r ON r.account_id = a.id AND r.place_id = $1
+WHERE a.removed_at IS NULL AND n.removed_at IS NULL
+    AND ($2::uuid = '00000000-0000-0000-0000-000000000000' OR a.id = $2)
+ORDER BY a.name
+`
+
+type BackupStandingsParams struct {
+	PlaceID uuid.UUID
+	ID      uuid.UUID
+}
+
+type BackupStandingsRow struct {
+	ID             uuid.UUID
+	Name           string
+	CreatedAt      time.Time
+	NightlyBackups bool
+	LastState      string
+	LastProblem    string
+	LastAt         time.Time
+	GoodAt         time.Time
+	TriedAt        time.Time
+	Damage         string
+	CheckedAt      time.Time
+	Server         string
+	SeenAt         time.Time
+}
+
+// How each project's backups stand, for those that are or were backed up: the
+// last one that ended, the last good one, the first one tried since, and
+// whether those in the present place are damaged; and its server. Times that are not there are
+// 1970's. The states before restores do not count: they are kept for days only.
+func (q *Queries) BackupStandings(ctx context.Context, arg BackupStandingsParams) ([]BackupStandingsRow, error) {
+	rows, err := q.db.Query(ctx, backupStandings, arg.PlaceID, arg.ID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []BackupStandingsRow{}
+	for rows.Next() {
+		var i BackupStandingsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.CreatedAt,
+			&i.NightlyBackups,
+			&i.LastState,
+			&i.LastProblem,
+			&i.LastAt,
+			&i.GoodAt,
+			&i.TriedAt,
+			&i.Damage,
+			&i.CheckedAt,
+			&i.Server,
+			&i.SeenAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const backupToRead = `-- name: BackupToRead :one
 SELECT b.id, b.account_id, b.repository_id, b.kind, b.state, b.snapshot, b.files, b.bytes, b.added_bytes, b.problem, b.created_by, b.created_at, b.started_at, b.ended_at, b.while_running, r.id, r.account_id, r.place_id, r.password_sealed, r.stored_bytes, r.pruned_at, r.checked_at, r.checked_part, r.damage, r.created_at, p.id, p.kind, p.directory, p.endpoint, p.bucket, p.region, p.access_key_id, p.secret_sealed, p.same_disk, p.old_versions, p.tried_at, p.created_at, p.updated_at, a.name AS account_name, a.node_id, a.removed_at
 FROM backups b

@@ -117,7 +117,8 @@ func (s *Service) step(ctx context.Context) (running bool, err error) {
 		running = running || b
 	}
 	restoring, err := s.stepRestores(ctx)
-	return running || restoring, errors.Join(append(errs, err)...)
+	errs = append(errs, err, s.tell(ctx))
+	return running || restoring, errors.Join(errs...)
 }
 
 // gone says why a backup can no longer be made, or "".

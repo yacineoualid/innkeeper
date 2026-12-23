@@ -23,6 +23,7 @@ import (
 
 	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	catalogfiles "github.com/yacineoualid/innkeeper/catalog"
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
@@ -42,6 +43,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/secrets"
 	"github.com/yacineoualid/innkeeper/internal/setup"
 	"github.com/yacineoualid/innkeeper/internal/store"
+	"github.com/yacineoualid/innkeeper/internal/store/db"
 	"github.com/yacineoualid/innkeeper/internal/version"
 	"github.com/yacineoualid/innkeeper/web"
 )
@@ -319,6 +321,10 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 	edgeSvc.Register(nodeSvc)
 	noticeSvc := notices.New(st, notices.Config{Keyring: keyring, Events: runner, PublicURL: o.publicURL}, log)
 	backupSvc := backups.New(st, backups.Config{
+		PublicURL: o.publicURL,
+		Notify: func(ctx context.Context, tx pgx.Tx, q *db.Queries, subject, text string) (bool, error) {
+			return noticeSvc.Send(ctx, tx, q, notices.Notice{Subject: subject, Text: text})
+		},
 		Keyring: keyring, Ask: nodeSvc.Ask, AddDatabase: hostingSvc.AddDatabaseCopy,
 		OpenTunnel: func(ctx context.Context, node uuid.UUID, req *agentv1.AgentRequest, timeout time.Duration) (download.Tunnel, *agentv1.AgentResponse, error) {
 			t, resp, err := nodeSvc.OpenTunnel(ctx, node, req, timeout)

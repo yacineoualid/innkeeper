@@ -50,6 +50,11 @@ type Config struct {
 	// AddDatabase adds an empty database for a copy of one of a project's, as
 	// hosting.Service.AddDatabaseCopy does, and returns its name.
 	AddDatabase func(ctx context.Context, tx pgx.Tx, q *db.Queries, a db.HostingAccount, engine, name string, day time.Time, by *uuid.UUID, ip *netip.Addr) (string, error)
+	// Notify writes to those who run the installation once tx commits, and
+	// reports false if it has no way to; nil never does.
+	Notify func(ctx context.Context, tx pgx.Tx, q *db.Queries, subject, text string) (bool, error)
+	// PublicURL is the panel's address, for links in what it writes.
+	PublicURL string
 }
 
 // Service makes backups, and serves innkeeper.backup.v1.BackupService.
@@ -59,6 +64,8 @@ type Service struct {
 	log   *slog.Logger
 	wake  chan struct{}
 	links *download.Links[part]
+	// judged is when Run last looked for problems to write about.
+	judged time.Time
 }
 
 var _ backupv1connect.BackupServiceHandler = (*Service)(nil)
@@ -149,6 +156,9 @@ func (s *Service) ListBackups(ctx context.Context, req *backupv1.ListBackupsRequ
 	}
 	if p == nil {
 		return out, nil
+	}
+	if out.Problems, _, err = s.problems(ctx, q, p, a.ID); err != nil {
+		return nil, s.fail(ctx, "look for problems with backups", err)
 	}
 	out.Place = p.message()
 	if a.NightlyBackups {

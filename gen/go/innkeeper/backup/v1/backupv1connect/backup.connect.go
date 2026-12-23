@@ -48,6 +48,9 @@ const (
 	// BackupServiceRestoreBackupProcedure is the procedure name of the BackupService's RestoreBackup
 	// RPC.
 	BackupServiceRestoreBackupProcedure = "/innkeeper.backup.v1.BackupService/RestoreBackup"
+	// BackupServiceListBackupProblemsProcedure is the procedure name of the BackupService's
+	// ListBackupProblems RPC.
+	BackupServiceListBackupProblemsProcedure = "/innkeeper.backup.v1.BackupService/ListBackupProblems"
 	// BackupServiceGetBackupPlaceProcedure is the procedure name of the BackupService's GetBackupPlace
 	// RPC.
 	BackupServiceGetBackupPlaceProcedure = "/innkeeper.backup.v1.BackupService/GetBackupPlace"
@@ -114,6 +117,14 @@ var (
 			Procedure:  BackupServiceRestoreBackupProcedure,
 		}
 	})
+	backupServiceListBackupProblemsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_backup_v1_backup_proto.Services().ByName("BackupService").Methods().ByName("ListBackupProblems"),
+			Procedure:        BackupServiceListBackupProblemsProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
 	backupServiceGetBackupPlaceSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType:       connect.StreamTypeUnary,
@@ -153,6 +164,9 @@ type BackupServiceClient interface {
 	// days, so that a restore can be undone with another. It fails with
 	// FailedPrecondition if the project is being backed up or restored.
 	RestoreBackup(context.Context, *v1.RestoreBackupRequest) (*v1.RestoreBackupResponse, error)
+	// ListBackupProblems returns what is wrong with the projects' backups, as the
+	// emails to owners and system administrators say it.
+	ListBackupProblems(context.Context, *v1.ListBackupProblemsRequest) (*v1.ListBackupProblemsResponse, error)
 	// GetBackupPlace returns where backups go, and what the server found when
 	// it tried the place.
 	GetBackupPlace(context.Context, *v1.GetBackupPlaceRequest) (*v1.GetBackupPlaceResponse, error)
@@ -193,6 +207,9 @@ type BackupServiceHandler interface {
 	// days, so that a restore can be undone with another. It fails with
 	// FailedPrecondition if the project is being backed up or restored.
 	RestoreBackup(context.Context, *v1.RestoreBackupRequest) (*v1.RestoreBackupResponse, error)
+	// ListBackupProblems returns what is wrong with the projects' backups, as the
+	// emails to owners and system administrators say it.
+	ListBackupProblems(context.Context, *v1.ListBackupProblemsRequest) (*v1.ListBackupProblemsResponse, error)
 	// GetBackupPlace returns where backups go, and what the server found when
 	// it tried the place.
 	GetBackupPlace(context.Context, *v1.GetBackupPlaceRequest) (*v1.GetBackupPlaceResponse, error)
@@ -211,6 +228,7 @@ func RegisterBackupServiceHandler(server *connect.Server, svc BackupServiceHandl
 		connect.Method{Spec: backupServiceListBackupContainerAppsSpec(), Handler: adapter.listBackupContainerApps},
 		connect.Method{Spec: backupServiceCreateBackupDownloadSpec(), Handler: adapter.createBackupDownload},
 		connect.Method{Spec: backupServiceRestoreBackupSpec(), Handler: adapter.restoreBackup},
+		connect.Method{Spec: backupServiceListBackupProblemsSpec(), Handler: adapter.listBackupProblems},
 		connect.Method{Spec: backupServiceGetBackupPlaceSpec(), Handler: adapter.getBackupPlace},
 	)
 }
@@ -248,6 +266,10 @@ func (UnimplementedBackupServiceHandler) CreateBackupDownload(context.Context, *
 
 func (UnimplementedBackupServiceHandler) RestoreBackup(context.Context, *v1.RestoreBackupRequest) (*v1.RestoreBackupResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.backup.v1.BackupService.RestoreBackup is not implemented")
+}
+
+func (UnimplementedBackupServiceHandler) ListBackupProblems(context.Context, *v1.ListBackupProblemsRequest) (*v1.ListBackupProblemsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.backup.v1.BackupService.ListBackupProblems is not implemented")
 }
 
 func (UnimplementedBackupServiceHandler) GetBackupPlace(context.Context, *v1.GetBackupPlaceRequest) (*v1.GetBackupPlaceResponse, error) {
@@ -317,6 +339,14 @@ func (c *backupServiceClient) CreateBackupDownload(ctx context.Context, req *v1.
 func (c *backupServiceClient) RestoreBackup(ctx context.Context, req *v1.RestoreBackupRequest) (*v1.RestoreBackupResponse, error) {
 	var res v1.RestoreBackupResponse
 	if err := c.client.CallUnary(ctx, backupServiceRestoreBackupSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *backupServiceClient) ListBackupProblems(ctx context.Context, req *v1.ListBackupProblemsRequest) (*v1.ListBackupProblemsResponse, error) {
+	var res v1.ListBackupProblemsResponse
+	if err := c.client.CallUnary(ctx, backupServiceListBackupProblemsSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -422,6 +452,18 @@ func (h backupServiceHandler) restoreBackup(ctx context.Context, _ connect.Spec,
 		return err
 	}
 	res, err := h.svc.RestoreBackup(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h backupServiceHandler) listBackupProblems(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListBackupProblemsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListBackupProblems(ctx, &req)
 	if err != nil {
 		return err
 	}

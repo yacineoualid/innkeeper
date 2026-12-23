@@ -57,6 +57,12 @@ service BackupService {
   rpc RestoreBackup(RestoreBackupRequest) returns (RestoreBackupResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
   }
+  // ListBackupProblems returns what is wrong with the projects' backups, as the
+  // emails to owners and system administrators say it.
+  rpc ListBackupProblems(ListBackupProblemsRequest) returns (ListBackupProblemsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
   // GetBackupPlace returns where backups go, and what the server found when
   // it tried the place.
   rpc GetBackupPlace(GetBackupPlaceRequest) returns (GetBackupPlaceResponse) {
@@ -86,6 +92,46 @@ message ListBackupsResponse {
   string damage = 6;
   // What was put back from backups, newest first.
   repeated Restore restores = 7;
+  // As ListBackupProblems has them, for this project.
+  repeated BackupProblem problems = 8;
+}
+
+message ListBackupProblemsRequest {}
+
+message ListBackupProblemsResponse {
+  // By project.
+  repeated BackupProblem problems = 1;
+  // There is a place for backups. Without one there are no problems: nothing is
+  // backed up.
+  bool has_place = 2;
+  // How many projects are backed up every night.
+  uint32 projects = 3;
+}
+
+// BackupProblem is something that is wrong with a project's backups.
+message BackupProblem {
+  string account_id = 1;
+  // The project's name.
+  string project = 2;
+  BackupProblemKind kind = 3;
+  // Why, as sentences; may be empty. Mostly the server's words.
+  string detail = 4;
+  // When that backup ended, or the damage was found.
+  google.protobuf.Timestamp at = 5;
+  // When the last good backup ended; not set if there is none.
+  google.protobuf.Timestamp good_at = 6;
+}
+
+enum BackupProblemKind {
+  BACKUP_PROBLEM_KIND_UNSPECIFIED = 0;
+  // The last backup failed.
+  BACKUP_PROBLEM_KIND_FAILED = 1;
+  // The last one lacks something.
+  BACKUP_PROBLEM_KIND_INCOMPLETE = 2;
+  // Backups may be damaged, as the last look at them found.
+  BACKUP_PROBLEM_KIND_DAMAGED = 3;
+  // There has been no good backup for 26 hours.
+  BACKUP_PROBLEM_KIND_MISSING = 4;
 }
 
 message StartBackupRequest {
