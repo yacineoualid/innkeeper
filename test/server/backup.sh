@@ -21,6 +21,11 @@
 #       its containers' volumes are, to NAME's and to those secrets
 #   backup.sh backup-gone NAME UID DIRECTORY
 #       the project was removed: only its backups are left
+#   backup.sh own-backup NAME UID DIRECTORY KEY REPOSITORY
+#       Innkeeper itself was backed up to DIRECTORY. With what the recovery kit
+#       has, KEY and REPOSITORY, it comes back: its database, with its key, and
+#       this server's settings and identity. The project's backups open with
+#       the password in it, and nothing secret stayed behind
 #   backup.sh backup-place-away|backup-place-back NAME UID DIRECTORY
 #       DIRECTORY is as if the disk that it is on were not mounted, and as it
 #       was again
@@ -43,7 +48,7 @@ expect() {
 	if [[ $2 == "$3" ]]; then ok "$1: $2"; else fail "$1: got '$2', want '$3'"; fi
 }
 usage() {
-	sed -n '8,29p' "$0" >&2
+	sed -n '8,34p' "$0" >&2
 	exit 2
 }
 
@@ -459,6 +464,63 @@ check_gone() {
 	fi
 }
 
+# check_own DIRECTORY KEY REPOSITORY
+check_own() {
+	local directory=$1 key=$2 repo=$3 work tmp f out db=ik_own_check line
+	local core=/var/lib/innkeeper/core agent=/var/lib/innkeeper/agent
+	expect "its repository" "$(stat -c '%a %U' "$repo" 2>&1)" "700 innkeeper-backup"
+	if [[ $repo == "$directory"/control-plane/* ]]; then ok "it is in $directory/control-plane"; else fail "the kit says $repo"; fi
+
+	# As the kit says, but for the folder.
+	work=$(mktemp -d)
+	tmp=$work/kit/innkeeper
+	RESTIC_PASSWORD=$key "$restic" --no-cache -r "$repo" restore latest --target "$work/kit" >/dev/null 2>"$work/said" || fail "restic: $(tail -n 2 "$work/said")"
+	expect "what is in it" "$(ls -w 0 -m "$tmp" 2>&1)" "README.txt, agent, database.dump, etc, installation.json, kek, repositories.json"
+	for f in "$core/kek:kek" "/etc/innkeeper/core.env:etc/core.env" "/etc/innkeeper/edge.env:etc/edge.env" "$agent/node.pem:agent/node.pem" "$agent/node.json:agent/node.json" "$agent/ca.crt:agent/ca.crt"; do
+		if cmp -s "${f%%:*}" "$tmp/${f#*:}"; then ok "${f%%:*} came back"; else fail "${f%%:*} is not as in the backup"; fi
+	done
+	expect "the server's identity has" "$(ls -w 0 -m "$tmp/agent" 2>&1)" "ca.crt, node.json, node.pem"
+
+	# The database, in another one, with the key that came with it.
+	pg() { (cd / && runuser -u postgres -- "$@"); }
+	pg dropdb --if-exists "$db" 2>/dev/null
+	pg createdb --owner=innkeeper "$db"
+	if pg pg_restore --no-owner --role=innkeeper --exit-on-error -d "$db" <"$tmp/database.dump" 2>"$work/said"; then ok "the database came back"; else fail "pg_restore: $(tail -n 2 "$work/said")"; fi
+	line="SELECT string_agg(name || ' ' || id, ', ' ORDER BY id) FROM hosting_accounts"
+	expect "its projects" "$(pg psql -X -q -At -d "$db" -c "$line")" "$(pg psql -X -q -At -d innkeeper -c "$line")"
+	install -m 0600 -o innkeeper -g innkeeper "$tmp/kek" "$core/kek.check"
+	out=$(cd / && runuser -u innkeeper -- innkeeper-core backup-access --project "$name" --key-file "$core/kek.check" --database-url "postgres:///$db?host=/run/postgresql" 2>/dev/null) || true
+	rm -f "$core/kek.check"
+	if [[ $out == *"RESTIC_PASSWORD='"* ]] && (
+		eval "$out"
+		"$restic" --no-cache snapshots
+	) >/dev/null 2>&1; then ok "it opens the project's backups"; else fail "the database and the key that came back do not open the project's backups"; fi
+	pg dropdb "$db"
+
+	# Without Innkeeper, the list of repositories is enough.
+	line=$(python3 -I - "$name" "$tmp/repositories.json" <<-'EOF'
+		import json, sys
+		for r in json.load(open(sys.argv[2]))["repositories"]:
+		    if r["project"] == sys.argv[1]:
+		        print(r["repository"], r["password"])
+	EOF
+	)
+	if [[ -n $line ]] && RESTIC_REPOSITORY=${line% *} RESTIC_PASSWORD=${line##* } "$restic" --no-cache snapshots >/dev/null 2>&1; then
+		ok "so does the list of repositories"
+	else
+		fail "the list of repositories does not open the project's backups: ${line% *}"
+	fi
+
+	for f in "$core/backup" "$state/.innkeeper/own" "$state/.innkeeper/task" "$state/.innkeeper/password" "$state/.innkeeper/s3"; do
+		if [[ -e $f || -L $f ]]; then fail "$f stayed after the backup"; else ok "$f is gone"; fi
+	done
+	if journalctl -q -b --no-pager 2>/dev/null | grep -qF -- "$key"; then fail "the recovery key is in the journal"; else ok "the recovery key is not in the journal"; fi
+	if pg pg_dump innkeeper | grep -qF -- "$key"; then fail "the recovery key is in the database"; else ok "nor in the database"; fi
+	expect "the service's user" "$(systemctl show -p User --value innkeeper-backup-own.service)" innkeeper-backup
+	expect "its capabilities" "$(systemctl show -p CapabilityBoundingSet --value innkeeper-backup-own.service)" ""
+	rm -rf -- "${work:?}"
+}
+
 case $action in
 backup)
 	(($# == 4)) || usage
@@ -476,6 +538,10 @@ backup-attacks)
 backup-gone)
 	(($# == 4)) || usage
 	check_gone "$4"
+	;;
+own-backup)
+	(($# == 6)) || usage
+	check_own "$4" "$5" "$6"
 	;;
 backup-place-away)
 	(($# == 4)) || usage

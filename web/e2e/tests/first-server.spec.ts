@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { randomBytes } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { gunzipSync } from "node:zlib";
 import {
   type CDPSession,
@@ -1642,6 +1643,41 @@ test("backs the project up to a directory chosen in Settings", async () => {
     systemCheck("backup-attacks", account, uid, victim.account, other);
     backedUp = true;
   }
+});
+
+test("backs Innkeeper itself up, and gives the owner the recovery kit", async () => {
+  test.skip(!backedUp, "there is no backup");
+  test.setTimeout(6 * 60_000);
+  await page.goto("/console");
+  await expect(page.getByText(/^Nobody has the recovery kit yet/)).toBeVisible();
+  await page.getByRole("link", { name: "Settings" }).last().click();
+  const own = card("Innkeeper itself");
+  const start = own.getByRole("button", { name: "Back Innkeeper up now" });
+  // It began by itself when there was a place; now it has the project's too.
+  await expect(start).toBeEnabled({ timeout: 2 * 60_000 });
+  await start.click();
+  await expect(start).toBeDisabled();
+  await expect(start).toBeEnabled({ timeout: 2 * 60_000 });
+  await expect(own.getByText("Done", { exact: true })).toBeVisible();
+
+  // Taking the kit needs a passkey used in the last 10 minutes.
+  const stepUp = page.getByRole("dialog", { name: "Confirm it is you" });
+  const downloading = page.waitForEvent("download", { timeout: 60_000 });
+  await own.getByRole("button", { name: "Download the recovery kit" }).click();
+  await expect(async () => {
+    if (await stepUp.isVisible()) await stepUp.getByRole("button", { name: "Use passkey" }).click();
+    await expect(own.getByText(/^Keep it away from this server/)).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 50_000 });
+  const download = await downloading;
+  expect(download.suggestedFilename()).toMatch(/^innkeeper-recovery-kit-.+-20\d\d-\d\d-\d\d\.txt$/);
+  const kit = await readFile(await download.path(), "utf8");
+  const key = /^ {4}((?:[0-9A-Z]{4}-){7}[0-9A-Z]{4})$/m.exec(kit)?.[1] ?? "";
+  const repository = /restic -r (\S+) restore latest/.exec(kit)?.[1] ?? "";
+  expect(kit).toContain(`by ${admin.name}`);
+  systemCheck("own-backup", account, uid, backupDirectory, key, repository);
+  await page.goto("/console");
+  await expect(page.getByRole("heading", { name: "Backups" })).toBeVisible();
+  await expect(page.getByText(/^Nobody has the recovery kit yet/)).toHaveCount(0);
 });
 
 test("puts files and databases of the backup back", async () => {

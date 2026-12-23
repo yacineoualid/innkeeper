@@ -19,6 +19,7 @@
 #   account.sh wordpress-age|wordpress-moved|wordpress-updated|wordpress-trap|wordpress-old|wordpress-ticket NAME UID SITE ...  changes to it: see wordpress-changes.sh
 #   account.sh laravel|catalogue-attacks NAME UID SITE ...  Laravel from the catalogue, and attacks on what installs apps: see laravel.sh
 #   account.sh backup|backup-busy|backup-attacks|backup-gone NAME UID ...  the account's backups: see backup.sh
+#   account.sh own-backup NAME UID DIRECTORY KEY REPOSITORY  the backup of Innkeeper itself, opened with the recovery kit: see backup.sh
 #   account.sh backup-place-away|backup-place-back NAME UID DIRECTORY  the place for backups is away, and back: see backup.sh
 #   account.sh mail NAME UID ADDRESS SUBJECT TEXT...    an email of the control plane's: see mail.sh
 #   account.sh restore-change|restore-watch|restore-back|restore-beside|restore-swap|restore-app-change|restore-app-back NAME UID ...  backups put back: see restore.sh
@@ -40,7 +41,7 @@ expect() {
 	if [[ $2 == "$3" ]]; then ok "$1: $2"; else fail "$1: got '$2', want '$3'"; fi
 }
 usage() {
-	sed -n '7,24p' "$0" >&2
+	sed -n '7,25p' "$0" >&2
 	exit 2
 }
 
@@ -211,7 +212,7 @@ wordpress-age | wordpress-moved | wordpress-updated | wordpress-trap | wordpress
 laravel | catalogue-attacks)
 	exec bash "$(dirname "$0")/laravel.sh" "$@"
 	;;
-backup | backup-busy | backup-attacks | backup-gone | backup-place-away | backup-place-back)
+backup | backup-busy | backup-attacks | backup-gone | own-backup | backup-place-away | backup-place-back)
 	exec bash "$(dirname "$0")/backup.sh" "$@"
 	;;
 mail)
