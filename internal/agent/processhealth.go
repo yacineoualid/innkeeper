@@ -9,6 +9,8 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -146,7 +148,7 @@ func (p *processes) checkAll(ctx context.Context) {
 	if len(noPort) > 0 {
 		p.takePorts(ctx, noPort)
 	}
-	if (web || len(p.webApps()) > 0) && !p.guardLoaded(ctx) {
+	if (web || len(p.webApps()) > 0) && p.guardMade() && !p.guardLoaded(ctx) {
 		p.log.Warn("the rule on the apps' ports was gone; loading it again")
 		if err := p.units.Systemctl(ctx, "reload-or-restart", AppsFirewallUnit); err != nil {
 			p.log.Error("cannot load the rule on the apps' ports", "error", err)
@@ -254,6 +256,13 @@ func (p *processes) failCheck(ctx context.Context, id string, spec *agentv1.Proc
 		}
 	}
 	return changed
+}
+
+// guardMade reports whether there is a rule on the apps' ports: on a new server
+// with many projects, the first web app may still wait for its turn.
+func (p *processes) guardMade() bool {
+	_, err := os.Stat(p.path(filepath.Join(unitDir, AppsFirewallUnit)))
+	return err == nil
 }
 
 // guardLoaded reports whether the rule on the apps' ports is loaded.

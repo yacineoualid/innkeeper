@@ -641,6 +641,14 @@ func TestCheckAll(t *testing.T) {
 	if !slices.Contains(pt.units.take(), "reload-or-restart "+AppsFirewallUnit) {
 		t.Error("the rule was not loaded again")
 	}
+	// On a new server, it may not be made yet: that is no reason to complain.
+	if err := os.Remove(pt.p.path(filepath.Join(unitDir, AppsFirewallUnit))); err != nil {
+		t.Fatal(err)
+	}
+	pt.p.checkAll(bg)
+	if slices.Contains(pt.units.take(), "reload-or-restart "+AppsFirewallUnit) {
+		t.Error("a rule was loaded that is not made yet")
+	}
 }
 
 func TestParseListeners(t *testing.T) {
