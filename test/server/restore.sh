@@ -21,6 +21,12 @@
 #   restore.sh restore-swap NAME UID SITE OTHER start|end
 #       while SITE is put back in place, the project swaps its folder for a link
 #       to OTHER's site. Nothing of OTHER's may change
+#   restore.sh restore-app-change NAME UID APP
+#       writes down what is in the volume "data" of a container app, PostgreSQL's
+#       of its service "db", then drops the table that container.sh made
+#   restore.sh restore-app-back NAME UID APP
+#       the app runs again, and its database has that table and nothing newer.
+#       Its files belong to the same users inside the containers
 #
 # Each check prints "ok" or "FAIL" with what it found; the script exits 1
 # when any fails.
@@ -40,7 +46,7 @@ expect() {
 	if [[ $2 == "$3" ]]; then ok "$1: $2"; else fail "$1: got '$2', want '$3'"; fi
 }
 usage() {
-	sed -n '8,25p' "$0" >&2
+	sed -n '8,32p' "$0" >&2
 	exit 2
 }
 
@@ -48,7 +54,7 @@ usage() {
 	echo "restore.sh: run me as root" >&2
 	exit 2
 }
-(($# >= 5)) || usage
+(($# >= 4)) || usage
 action=$1 name=$2 uid=$3
 [[ $name =~ ^[a-z][a-z0-9]*$ && $uid =~ ^[0-9]+$ ]] || usage
 
@@ -212,7 +218,69 @@ FLIP
 	esac
 }
 
+store=/home/.innkeeper/containers/$name
+
+# in_db APP CMD...: a command in the container of an app's service "db", as the
+# agent runs its health checks.
+in_db() {
+	local container=$1.db procs
+	procs=/sys/fs/cgroup$(systemctl show -P ControlGroup "innkeeper-ctr-$name-$1.db.service")/runtime/cgroup.procs
+	shift
+	(
+		echo "$BASHPID" >"$procs"
+		cd /
+		exec setpriv --reuid="$uid" --regid="$uid" --clear-groups env -i PATH=/usr/bin:/bin "HOME=$store" "XDG_RUNTIME_DIR=/run/innkeeper/containers/$name" \
+			CONTAINERS_CONF=/etc/innkeeper/containers/containers.conf CONTAINERS_STORAGE_CONF=/etc/innkeeper/containers/storage.conf \
+			podman exec "$container" "$@"
+	) 2>&1 </dev/null
+}
+
+# app_files APP: the owners and modes of files that PostgreSQL never makes anew.
+app_files() {
+	(cd "$store/.local/share/containers/storage/volumes/$1_data" && find _data \( -name PG_VERSION -o -name '*.conf' -o ! -path '_data/*/*' \) -printf '%y %m %U:%G %p\n' | grep -v postmaster | sort)
+}
+
+check_app_change() {
+	local app=$1 out
+	install -d -m 700 "$keep"
+	app_files "$app" >"$keep/app"
+	if (($(grep -c . "$keep/app") > 8)) && ! grep -q " $uid:" "$keep/app"; then ok "PostgreSQL's files belong to its own user in the container: $(head -n 1 "$keep/app")"; else fail "the files of $app: $(head -n 5 "$keep/app")"; fi
+	out=$(in_db "$app" psql -q -At -v ON_ERROR_STOP=1 -U postgres -c "drop table kept; create table newer (x int); select 'done'") || true
+	expect "the table kept is dropped" "$out" 'done'
+}
+
+check_app_back() {
+	local app=$1 out='' i s
+	for i in $(seq 120); do
+		out=$(in_db "$app" psql -At -U postgres -c 'select distinct word from kept' | tail -n 1) || true
+		[[ $out != "$name" ]] || break
+		sleep 1
+	done
+	expect "the table kept, after $i s" "$out" "$name"
+	expect "tables of $app" "$(in_db "$app" psql -At -U postgres -c "select string_agg(tablename, ',') from pg_tables where schemaname = 'public'")" kept
+	if out=$(diff <(app_files "$app") "$keep/app"); then ok "its files have the same owners and modes"; else fail "its files differ: $(head -n 10 <<<"$out")"; fi
+	for s in db web; do
+		for i in $(seq 60); do
+			out=$(systemctl show -P ActiveState "innkeeper-ctr-$name-$app.$s.service")
+			[[ $out != active ]] || break
+			sleep 1
+		done
+		expect "the service $s" "$out, $(systemctl is-enabled "innkeeper-ctr-$name-$app.$s.service")" "active, enabled"
+	done
+	expect "what is in the volume's folder" "$(find "$store/.local/share/containers/storage/volumes/${app}_data" -mindepth 1 -maxdepth 1 -printf '%f ')" '_data '
+	nothing_left
+	rm -rf "$keep"
+}
+
 case $action in
+restore-app-change)
+	(($# == 4)) || usage
+	check_app_change "$4"
+	;;
+restore-app-back)
+	(($# == 4)) || usage
+	check_app_back "$4"
+	;;
 restore-change)
 	(($# == 5)) || usage
 	check_change "$4" "$5"

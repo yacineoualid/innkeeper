@@ -19,7 +19,7 @@
 #   account.sh wordpress-age|wordpress-moved|wordpress-updated|wordpress-trap|wordpress-old|wordpress-ticket NAME UID SITE ...  changes to it: see wordpress-changes.sh
 #   account.sh laravel|catalogue-attacks NAME UID SITE ...  Laravel from the catalogue, and attacks on what installs apps: see laravel.sh
 #   account.sh backup|backup-busy|backup-attacks|backup-gone NAME UID ...  the account's backups: see backup.sh
-#   account.sh restore-change|restore-watch|restore-back|restore-beside|restore-swap NAME UID ...  backups put back: see restore.sh
+#   account.sh restore-change|restore-watch|restore-back|restore-beside|restore-swap|restore-app-change|restore-app-back NAME UID ...  backups put back: see restore.sh
 #
 # CPU is in percent. Each check prints "ok" or "FAIL" with what it found;
 # the script exits 1 when any fails.
@@ -212,7 +212,7 @@ laravel | catalogue-attacks)
 backup | backup-busy | backup-attacks | backup-gone)
 	exec bash "$(dirname "$0")/backup.sh" "$@"
 	;;
-restore-change | restore-watch | restore-back | restore-beside | restore-swap)
+restore-change | restore-watch | restore-back | restore-beside | restore-swap | restore-app-change | restore-app-back)
 	exec bash "$(dirname "$0")/restore.sh" "$@"
 	;;
 cage)

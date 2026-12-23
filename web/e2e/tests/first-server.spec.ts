@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { randomBytes } from "node:crypto";
+import { gunzipSync } from "node:zlib";
 import {
   type CDPSession,
   chromium,
@@ -1717,6 +1718,19 @@ test("puts files and databases of the backup back", async () => {
     card("Databases").getByRole("listitem").filter({ hasText: copy }).getByText("Ready").first(),
   ).toBeVisible({ timeout: 60_000 });
 
+  // The container app's database, in place, after somebody emptied it.
+  if (boxPort !== "") {
+    systemCheck("restore-app-change", account, uid, box.name);
+    await look();
+    const data = backups.getByRole("group", { name: "Data of container apps" });
+    await data.getByRole("checkbox", { name: box.name }).check({ timeout: 60_000 });
+    await start(true);
+    const app = await ended();
+    await expect(app.getByText("Done", { exact: true })).toBeVisible();
+    await expect(app).toContainText(`the data of ${box.name}`);
+    systemCheck("restore-app-back", account, uid, box.name);
+  }
+
   // The project swaps the site's folder for a link to another's meanwhile. That
   // may fail the restore, but not touch the other's.
   systemCheck("restore-swap", account, uid, site.name, victim.account, "start");
@@ -1731,6 +1745,81 @@ test("puts files and databases of the backup back", async () => {
     }
   } finally {
     systemCheck("restore-swap", account, uid, site.name, victim.account, "end");
+  }
+});
+
+test("downloads parts of the backup", async () => {
+  test.skip(!backedUp, "there is no backup");
+  test.setTimeout(5 * 60_000);
+  await openProject();
+  const backups = card("Backups");
+  await backups
+    .getByRole("listitem")
+    .filter({ hasText: "By hand" })
+    .getByRole("button", { name: /^Look inside/ })
+    .first()
+    .click();
+  /** Downloads what a button is for, and returns the file's name and content. */
+  const download = async (what: string) => {
+    const [d] = await Promise.all([
+      page.waitForEvent("download"),
+      backups.getByRole("button", { name: `Download ${what}`, exact: true }).click(),
+    ]);
+    const chunks: Buffer[] = [];
+    for await (const c of await d.createReadStream()) chunks.push(Buffer.from(c));
+    expect(await d.failure()).toBeNull();
+    return { name: d.suggestedFilename(), body: Buffer.concat(chunks) };
+  };
+
+  const sql = await download(`the database ${pgDb.name}`);
+  expect(sql.name).toBe(`${pgDb.name}.sql.gz`);
+  expect(gunzipSync(sql.body).toString()).toContain("CREATE TABLE public.");
+  if (phpSite.state === "Ready") {
+    const posts = await download(`the database ${account}_${press.name}`);
+    expect(gunzipSync(posts.body).toString()).toMatch(/CREATE TABLE `[a-z0-9_]+posts`/);
+  }
+
+  await backups.getByRole("button", { name: "sites, folder" }).click();
+  const folder = await download(site.name);
+  expect(folder.name).toBe(`${site.name}.zip`);
+  // A ZIP archive has the names as they are, and its list at the end.
+  expect(folder.body.subarray(0, 4).toString("latin1")).toBe("PK\x03\x04");
+  expect(folder.body.includes("public/index.html")).toBe(true);
+  await backups.getByRole("button", { name: `${site.name}, folder` }).click();
+  await backups.getByRole("button", { name: "public, folder" }).click();
+  const file = await download("index.html");
+  expect(file.name).toBe("index.html");
+  expect(file.body.length).toBeGreaterThan(0);
+  if (boxPort !== "") {
+    const volume = await download(`the volume data of ${box.name}`);
+    expect(volume.name).toBe(`${box.name}_data.zip`);
+    expect(volume.body.includes("base/1/PG_VERSION")).toBe(true);
+  }
+
+  // Without the session, a link gives nothing.
+  const projectId = /\/projects\/([0-9a-f-]{36})/.exec(page.url())?.[1] ?? "";
+  const call = async (method: string, data: Record<string, unknown>) => {
+    const res = await page.request.post(`/rpc/innkeeper.backup.v1.BackupService/${method}`, {
+      data,
+      headers: { "Connect-Protocol-Version": "1" },
+    });
+    return (await res.json()) as {
+      url?: string;
+      code?: string;
+      backups?: { id: string; kind: string }[];
+    };
+  };
+  const list = await call("ListBackups", { accountId: projectId });
+  const backupId = list.backups?.find((b) => b.kind === "BACKUP_KIND_MANUAL")?.id ?? "";
+  const { url = "" } = await call("CreateBackupDownload", { backupId, file: "" });
+  expect(url).toMatch(/^\/backups\/download\//);
+  const anon = await request.newContext({ baseURL: settings.baseURL, ignoreHTTPSErrors: true });
+  expect((await anon.get(url)).status(), "without the session").toBe(404);
+  await anon.dispose();
+  for (const path of [`../${victim.account}`, "/../config", "../config/server.json"]) {
+    expect((await call("CreateBackupDownload", { backupId, file: path })).code, path).toBe(
+      "invalid_argument",
+    );
   }
 });
 
