@@ -203,6 +203,17 @@ until_freezer() {
 	echo $((now - from))
 }
 
+# any_stopped UNIT: whether one of a unit's processes is stopped by a signal.
+any_stopped() {
+	local group pid
+	group=$(systemctl show -P ControlGroup "$1")
+	[[ -n $group ]] || return 1
+	while read -r pid; do
+		! grep -qs '^State:.T' "/proc/$pid/status" || return 0
+	done < <(cat "/sys/fs/cgroup$group/cgroup.procs" 2>/dev/null)
+	return 1
+}
+
 check_busy() {
 	local work=/home/$name/ik-busy tmp i id s mode list copies=0 broken=0 damaged=0 still took
 	if systemctl is-active -q "$unit"; then
@@ -317,8 +328,11 @@ CHECK
 	systemctl start --no-block "$unit"
 	(while [[ ! -e $state/$name/pause ]]; do echo x >>"$work/large"; done) & # so that the second pass has work
 	if [[ $(until_freezer 1 60) == never ]]; then fail "the project never stood still"; fi
-	for i in $(seq 200); do # the second pass begins a moment later
-		! systemctl kill -s STOP "$copy" 2>/dev/null || break
+	# The second pass begins a moment later. A signal also counts as sent when
+	# there is no process yet.
+	for i in $(seq 200); do
+		systemctl kill -s STOP "$copy" 2>/dev/null || true
+		! any_stopped "$copy" || break
 		sleep 0.01
 	done
 	took=$(until_freezer 0 20)
