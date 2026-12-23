@@ -18,6 +18,7 @@
 #   account.sh wordpress-watch|wordpress|wordpress-gone NAME UID SITE ...  WordPress from the catalogue: see wordpress.sh
 #   account.sh wordpress-age|wordpress-moved|wordpress-updated|wordpress-trap|wordpress-old|wordpress-ticket NAME UID SITE ...  changes to it: see wordpress-changes.sh
 #   account.sh laravel|catalogue-attacks NAME UID SITE ...  Laravel from the catalogue, and attacks on what installs apps: see laravel.sh
+#   account.sh backup|backup-attacks|backup-gone NAME UID ...  the account's backups: see backup.sh
 #
 # CPU is in percent. Each check prints "ok" or "FAIL" with what it found;
 # the script exits 1 when any fails.
@@ -36,7 +37,7 @@ expect() {
 	if [[ $2 == "$3" ]]; then ok "$1: $2"; else fail "$1: got '$2', want '$3'"; fi
 }
 usage() {
-	sed -n '7,20p' "$0" >&2
+	sed -n '7,21p' "$0" >&2
 	exit 2
 }
 
@@ -206,6 +207,9 @@ wordpress-age | wordpress-moved | wordpress-updated | wordpress-trap | wordpress
 	;;
 laravel | catalogue-attacks)
 	exec bash "$(dirname "$0")/laravel.sh" "$@"
+	;;
+backup | backup-attacks | backup-gone)
+	exec bash "$(dirname "$0")/backup.sh" "$@"
 	;;
 cage)
 	(($# == 3)) || usage

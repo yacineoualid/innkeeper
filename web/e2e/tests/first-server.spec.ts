@@ -30,6 +30,8 @@ import { canCheckSystem, systemCheck } from "../lib/system.ts";
 test.describe.configure({ mode: "serial" });
 
 const admin = { name: "Ada Admin", email: "ada@example.com" };
+const backupDirectory = "/var/backups/innkeeper";
+let backedUp = false;
 const account = "e2esite";
 // Limits when the account is created, then after the change: CPU in
 // percent, memory in MiB, processes.
@@ -1593,6 +1595,42 @@ test("installs Laravel from the catalogue, with its queue worker and scheduler",
   }
 });
 
+test("backs the project up to a directory chosen in Settings", async () => {
+  // The first backup downloads restic.
+  test.setTimeout(8 * 60_000);
+  await openProject();
+  const backups = card("Backups");
+  await expect(backups.getByText(/This project is not backed up/)).toBeVisible();
+  await backups.getByRole("link", { name: "Settings" }).click();
+  await expect(page).toHaveURL(/\/console\/settings/);
+  await page.getByRole("button", { name: "Change Backups" }).click();
+  await page.getByRole("radio", { name: "A directory on this server" }).check();
+  const directory = page.getByLabel("Directory", { exact: true });
+  // The server tries the place: it refuses one in the projects' homes.
+  await directory.fill(`/home/${account}/backups`);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(
+    page.getByText(/this place cannot be used: backups cannot go in \/home/),
+  ).toBeVisible({ timeout: 30_000 });
+  await directory.fill(backupDirectory);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Saved.")).toBeVisible({ timeout: 30_000 });
+
+  await openProject();
+  await expect(backups.getByText(backupDirectory)).toBeVisible();
+  await expect(backups.getByRole("switch", { name: "Back up every night" })).toBeChecked();
+  await backups.getByRole("button", { name: "Back up now" }).click();
+  const first = backups.getByRole("list", { name: "Backups" }).getByRole("listitem").first();
+  await expect(first.getByText("Done", { exact: true })).toBeVisible({ timeout: 5 * 60_000 });
+  await expect(first.getByText("By hand")).toBeVisible();
+  if (canCheckSystem) {
+    systemCheck("backup", account, uid, backupDirectory);
+    const other = await ensureAccount(victim.account);
+    systemCheck("backup-attacks", account, uid, victim.account, other);
+    backedUp = true;
+  }
+});
+
 test("removes the account while its process runs", async () => {
   await page.goto("/console/accounts");
   const item = accountItem();
@@ -1621,6 +1659,8 @@ test("removes the account while its process runs", async () => {
     if (boxPort !== "") {
       await expect(() => systemCheck("container-gone", account, uid)).toPass({ timeout: 90_000 });
     }
+    // Its backups are what is left.
+    if (backedUp) systemCheck("backup-gone", account, uid, backupDirectory);
     // So did its databases and users, in both engines.
     if (dbPassword !== "" || pgPassword !== "") {
       await expect(() => systemCheck("databases-gone", account, uid)).toPass({ timeout: 90_000 });
