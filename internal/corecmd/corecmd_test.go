@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -352,9 +353,17 @@ func TestRecoveryKit(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer st.Close()
-	// As an earlier version leaves the database, and what the last migration
-	// made is out of its way.
-	if _, err := st.Pool().Exec(t.Context(), "ALTER TABLE recovery_key RENAME TO kept; DROP INDEX backup_repositories_own, backups_own_going_on, backups_own; DELETE FROM goose_db_version WHERE version_id = 25"); err != nil {
+	// As an earlier version leaves the database: the last migration undone.
+	migrations, err := filepath.Glob("../store/migrations/*.sql")
+	if err != nil || len(migrations) == 0 {
+		t.Fatal(migrations, err)
+	}
+	last, err := os.ReadFile(slices.Max(migrations))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, down, _ := strings.Cut(string(last), "-- +goose Down")
+	if _, err := st.Pool().Exec(t.Context(), down+fmt.Sprintf("; DELETE FROM goose_db_version WHERE version_id = %d", len(migrations))); err != nil {
 		t.Fatal(err)
 	}
 	// Without a copy, nothing is changed.
@@ -363,7 +372,7 @@ func TestRecoveryKit(t *testing.T) {
 		t.Errorf("without pg_dump = %d %s", code, stderr)
 	}
 	var version int
-	if err := st.Pool().QueryRow(t.Context(), "SELECT max(version_id) FROM goose_db_version").Scan(&version); err != nil || version != 24 {
+	if err := st.Pool().QueryRow(t.Context(), "SELECT max(version_id) FROM goose_db_version").Scan(&version); err != nil || version != len(migrations)-1 {
 		t.Errorf("the database's version is %d, %v", version, err)
 	}
 	if code, _, stderr := run(t, append([]string{"setup-url", "--migrate-without-copy"}, args...)...); code != 0 || !strings.Contains(stderr, "without a copy of it") {
