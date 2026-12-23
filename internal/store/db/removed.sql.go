@@ -113,6 +113,24 @@ func (q *Queries) ForgetSshKeys(ctx context.Context, accountID uuid.UUID) error 
 	return err
 }
 
+const forgettingSoon = `-- name: ForgettingSoon :one
+SELECT EXISTS (SELECT 1 FROM hosting_accounts WHERE kept_until <= $1::timestamptz AND deleted_at IS NULL AND removed_at > $2::timestamptz)
+`
+
+type ForgettingSoonParams struct {
+	Now   time.Time
+	Since time.Time
+}
+
+// Whether a project was removed just now with its backups, and its server has
+// not said yet that it is gone.
+func (q *Queries) ForgettingSoon(ctx context.Context, arg ForgettingSoonParams) (bool, error) {
+	row := q.db.QueryRow(ctx, forgettingSoon, arg.Now, arg.Since)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const hasBackupRepositories = `-- name: HasBackupRepositories :one
 SELECT EXISTS (SELECT 1 FROM backup_repositories WHERE account_id = $1::uuid)
 `

@@ -34,6 +34,10 @@ import (
 // they could not be deleted.
 const deleteAgain = time.Hour
 
+// forgetSoon is for how long the server of a project that was removed with its
+// backups is expected to say any moment that it is gone.
+const forgetSoon = 5 * time.Minute
+
 var (
 	errNotThere = connect.NewError(connect.CodeFailedPrecondition, "the project's data is not back yet: wait until it is, or let the project run without it")
 	errLeaving  = connect.NewError(connect.CodeFailedPrecondition, "the project is about to be removed, once its last backup is made: keep the project first")
@@ -380,7 +384,7 @@ func (s *Service) stepForget(ctx context.Context, q *db.Queries) (bool, error) {
 			return false, err
 		}
 	}
-	return false, nil
+	return q.ForgettingSoon(ctx, db.ForgettingSoonParams{Now: now, Since: now.Add(-forgetSoon)})
 }
 
 // notConnected is why backups are not deleted while the server is off.

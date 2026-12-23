@@ -439,8 +439,11 @@ func TestDeleteRemovedProject(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Its server is gone, and with it the directory. It never said that the
-	// project is.
+	// project is, though that was waited for.
 	h.exec("UPDATE hosting_accounts SET deleted_at = NULL")
+	if !h.step() || len(sv.deleting.asked) != 0 {
+		t.Error("it does not wait for the server")
+	}
 	h.exec("UPDATE nodes SET removed_at = now()")
 	h.step()
 	h.step()

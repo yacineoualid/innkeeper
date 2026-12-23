@@ -180,6 +180,11 @@ WHERE a.kept_until <= @now::timestamptz AND (a.deleted_at IS NOT NULL OR n.remov
 ORDER BY a.kept_until, a.id
 LIMIT 20;
 
+-- name: ForgettingSoon :one
+-- Whether a project was removed just now with its backups, and its server has
+-- not said yet that it is gone.
+SELECT EXISTS (SELECT 1 FROM hosting_accounts WHERE kept_until <= @now::timestamptz AND deleted_at IS NULL AND removed_at > @since::timestamptz);
+
 -- name: RepositoriesToDelete :many
 SELECT sqlc.embed(r), sqlc.embed(p)
 FROM backup_repositories r
