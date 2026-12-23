@@ -65,6 +65,14 @@ contents:
     dst: /usr/lib/systemd/system/innkeeperd.service
     file_info:
       mode: 0644
+  - src: packaging/systemd/innkeeper-backup@.service
+    dst: /usr/lib/systemd/system/innkeeper-backup@.service
+    file_info:
+      mode: 0644
+  - src: packaging/systemd/run-innkeeper-backuphome.mount
+    dst: /usr/lib/systemd/system/run-innkeeper-backuphome.mount
+    file_info:
+      mode: 0644
   - src: packaging/sysusers/innkeeper-agent.conf
     dst: /usr/lib/sysusers.d/innkeeper-agent.conf
     file_info:

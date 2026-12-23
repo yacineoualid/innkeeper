@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# A read-only view of the homes that follows no links, for backups (ADR-0028,
+# decision 5): a project can swap a folder for a link while it is backed up.
+[Unit]
+Description=Innkeeper: the homes, as backups see them
+Documentation=https://github.com/yacineoualid/innkeeper
+
+[Mount]
+What=/home
+Where=/run/innkeeper/backuphome
+Type=none
+Options=bind,ro,nosymfollow,nosuid,nodev
+DirectoryMode=0700

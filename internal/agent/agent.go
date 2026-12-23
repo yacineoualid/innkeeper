@@ -30,6 +30,7 @@ import (
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1/agentv1connect"
+	"github.com/yacineoualid/innkeeper/internal/agent/runtimes"
 	"github.com/yacineoualid/innkeeper/internal/agent/webstack"
 	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
@@ -107,9 +108,12 @@ func New(cfg Config, log *slog.Logger) *Agent {
 		if st, ok := web.web.(*webstack.Stack); ok {
 			php = st.EnsureCLI
 		}
-		procs := newProcesses(php)
+		procs, accts := newProcesses(php), newAccounts()
+		if m, ok := procs.runtimes.(*runtimes.Manager); ok {
+			accts.backups = newBackups(m.EnsureTool)
+		}
 		cfg.Reconcilers = map[string]Reconciler{
-			account.Kind: newAccounts(), edgeapi.Kind: newEdge(), site.Kind: web,
+			account.Kind: accts, edgeapi.Kind: newEdge(), site.Kind: web,
 			database.Kind: dbs, database.UserKind: dbs, database.ToolsKind: toolsReconciler{web},
 			process.Kind:   procs,
 			container.Kind: newContainerApps(procs.guardPorts, procs.ports),

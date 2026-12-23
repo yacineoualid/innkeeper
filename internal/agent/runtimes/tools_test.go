@@ -3,6 +3,7 @@
 package runtimes
 
 import (
+	"encoding/base64"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -69,8 +70,46 @@ func TestEnsureTool(t *testing.T) {
 // TestPinnedTools: each is fetched over HTTPS and has a whole checksum.
 func TestPinnedTools(t *testing.T) {
 	for path, p := range tools {
-		if !strings.HasPrefix(p.url, "https://") || len(p.sum) != 64 || !strings.HasPrefix(path, Dir+"/") {
+		if !strings.HasPrefix(p.url, "https://") || len(p.sum) != 64 || !strings.HasPrefix(path, "/opt/innkeeper/") {
 			t.Errorf("%s: %+v", path, p)
+		}
+	}
+}
+
+// TestEnsurePackedTool checks a program that comes compressed: both what is
+// downloaded and what is in it must be the pinned ones.
+func TestEnsurePackedTool(t *testing.T) {
+	// "#!/bin/sh\n" from bzip2.
+	packed, err := base64.StdEncoding.DecodeString("QlpoOTFBWSZTWa3Pb7UAAAFRgAAQKACQYQgAIAAxBkxBAxMiGhqODxdyRThQkK3Pb7U=")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const program = "#!/bin/sh\n"
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(packed) }))
+	defer srv.Close()
+	good := pinned{url: srv.URL, packed: sumOf(packed), sum: sumOf([]byte(program)), mode: 0o755}
+	for name, tc := range map[string]struct {
+		change func(*pinned)
+		ok     bool
+	}{
+		"pinned":            {func(*pinned) {}, true},
+		"another download":  {func(p *pinned) { p.packed = sumOf(nil) }, false},
+		"another program":   {func(p *pinned) { p.sum = sumOf(nil) }, false},
+		"another processor": {func(p *pinned) { p.url = "" }, false},
+		"not compressed":    {func(p *pinned) { p.packed = "" }, false},
+	} {
+		from := good
+		tc.change(&from)
+		m := &Manager{Root: t.TempDir(), tools: map[string]pinned{Restic: from}}
+		err := m.EnsureTool(t.Context(), Restic)
+		fi, statErr := os.Stat(filepath.Join(m.Root, Restic))
+		if (err == nil) != tc.ok || (statErr == nil) != tc.ok || tc.ok && fi.Mode().Perm() != 0o755 {
+			t.Errorf("%s: %v, %v", name, err, statErr)
+		}
+	}
+	for arch, p := range resticBuilds {
+		if !strings.HasSuffix(p.url, "_linux_"+arch+".bz2") || len(p.sum) != 64 || len(p.packed) != 64 {
+			t.Errorf("%s: %+v", arch, p)
 		}
 	}
 }

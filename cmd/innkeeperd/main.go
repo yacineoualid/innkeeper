@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/yacineoualid/innkeeper/internal/agent"
+	"github.com/yacineoualid/innkeeper/internal/agent/backup"
 	"github.com/yacineoualid/innkeeper/internal/agent/podman"
 	"github.com/yacineoualid/innkeeper/internal/logging"
 	"github.com/yacineoualid/innkeeper/internal/version"
@@ -64,6 +65,15 @@ func run(args []string) int {
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
 		if err := podman.Main(ctx, args[1:], os.Stderr); err != nil {
+			fmt.Fprintln(os.Stderr, "innkeeperd:", err)
+			return 1
+		}
+		return 0
+	case "backup":
+		// innkeeper-backup@.service runs this as a user of its own (ADR-0028).
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		if err := backup.Main(ctx, args[1:], os.Stderr); err != nil {
 			fmt.Fprintln(os.Stderr, "innkeeperd:", err)
 			return 1
 		}

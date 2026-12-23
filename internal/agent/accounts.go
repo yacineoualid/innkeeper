@@ -103,6 +103,8 @@ type accounts struct {
 	// removeContainers removes what is left of an account's containers,
 	// once nothing of it runs (ADR-0026); nil for nothing.
 	removeContainers func(ctx context.Context, name string, uid uint32) error
+	// backups backs the accounts up (ADR-0028); nil for none.
+	backups *backups
 }
 
 // useDesired gives the terminals the node's accounts, which a terminal
@@ -114,10 +116,19 @@ func (a *accounts) useDesired(objects func(kind string) []*agentv1.DesiredObject
 	if a.files != nil {
 		a.files.objects = objects
 	}
+	if a.backups != nil {
+		a.backups.objects = objects
+	}
 }
 
-// answer opens terminals, works on files, and says how much room there is
-// for the accounts.
+func (a *accounts) background(ctx context.Context) {
+	if a.backups != nil {
+		a.backups.background(ctx)
+	}
+}
+
+// answer opens terminals, works on files, backs accounts up, and says how much
+// room there is for them.
 func (a *accounts) answer(ctx context.Context, req *agentv1.AgentRequest) (*agentv1.AgentResponse, bool) {
 	if req.GetReadDiskSpace() != nil {
 		space, err := diskSpace(filepath.Join(a.root, "home"))
@@ -131,6 +142,9 @@ func (a *accounts) answer(ctx context.Context, req *agentv1.AgentRequest) (*agen
 	}
 	if fr := req.GetFile(); fr != nil && a.files != nil {
 		return a.files.answer(ctx, req, fr), true
+	}
+	if a.backups != nil {
+		return a.backups.answer(ctx, req)
 	}
 	return nil, false
 }
@@ -355,6 +369,13 @@ func (a *accounts) Delete(ctx context.Context, obj *agentv1.DesiredObject) Resul
 		}
 		if err := a.processes.KillUser(ctx, id); err != nil {
 			return failed("ProcessesLeft", err.Error())
+		}
+	}
+
+	// Nothing reads the home any longer.
+	if a.backups != nil {
+		if err := a.backups.removeAccount(ctx, name); err != nil {
+			return failed("SystemError", err.Error())
 		}
 	}
 

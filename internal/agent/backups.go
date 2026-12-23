@@ -1,0 +1,368 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package agent
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+
+	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
+	"github.com/yacineoualid/innkeeper/internal/agent/backup"
+	"github.com/yacineoualid/innkeeper/internal/hosting/account"
+)
+
+// backups backs projects up when the control plane asks for it (ADR-0028). One
+// goes on at a time, as a service that outlives a restart of the agent. The
+// agent keeps on disk how far the last one of each account is.
+type backups struct {
+	host  *backup.Host
+	units unitManager
+	// objects are the node's desired objects of a kind.
+	objects func(kind string) []*agentv1.DesiredObject
+	isRoot  func() bool
+	log     *slog.Logger
+	// poll is how often a backup that goes on is looked at.
+	poll time.Duration
+	wake chan struct{}
+
+	mu sync.Mutex
+	// states are the last backups, by account.
+	states map[string]*backupState
+	loaded bool
+}
+
+func newBackups(tool func(ctx context.Context, tool string) error) *backups {
+	return &backups{
+		host: backup.NewHost(tool), units: systemctlUnits{root: "/"}, isRoot: func() bool { return os.Geteuid() == 0 },
+		log: slog.Default(), poll: 2 * time.Second, wake: make(chan struct{}, 1),
+	}
+}
+
+// Where a backup is.
+const (
+	backupPreparing = "preparing" // its service is about to be started
+	backupStarted   = "started"
+	backupEnded     = "ended"
+)
+
+// backupState is an account's last backup, as it is kept on disk.
+type backupState struct {
+	ID    string `json:"id"`
+	Phase string `json:"phase"`
+	// Asked is when the service was started.
+	Asked time.Time `json:"asked,omitzero"`
+	// Result is there once it ended.
+	Result *backup.Result `json:"result,omitempty"`
+}
+
+const backupStateFile = "state"
+
+func (b *backups) stateFile(acct string) string {
+	return filepath.Join(b.host.Root, backup.Dir, acct, backupStateFile)
+}
+
+// load reads the states from disk, the first time. The caller holds mu.
+func (b *backups) load() {
+	if b.loaded {
+		return
+	}
+	b.loaded, b.states = true, map[string]*backupState{}
+	files, _ := filepath.Glob(b.stateFile("*"))
+	for _, f := range files {
+		acct := filepath.Base(filepath.Dir(f))
+		var st backupState
+		body, err := readTo(f, 2<<20)
+		if err == nil {
+			err = json.Unmarshal(body, &st)
+		}
+		if err != nil {
+			b.log.Warn("a backup's state cannot be read", "account", acct, "error", err)
+			continue
+		}
+		b.states[acct] = &st
+	}
+}
+
+// save writes an account's state. The caller holds mu.
+func (b *backups) save(acct string, st *backupState) error {
+	body, err := json.Marshal(st)
+	if err != nil {
+		return err
+	}
+	name := b.stateFile(acct)
+	if err := os.MkdirAll(filepath.Dir(name), 0o700); err != nil {
+		return err
+	}
+	return writeFileAtomic(name, body)
+}
+
+func (b *backups) answer(ctx context.Context, req *agentv1.AgentRequest) (*agentv1.AgentResponse, bool) {
+	switch {
+	case req.GetTryBackupPlace() != nil:
+		return b.try(ctx, req.GetTryBackupPlace()), true
+	case req.GetStartBackup() != nil:
+		return b.start(req.GetStartBackup()), true
+	case req.GetReadBackup() != nil:
+		return b.read(req.GetReadBackup()), true
+	}
+	return nil, false
+}
+
+func backupPlaceOf(p *agentv1.BackupPlace) (backup.Place, bool) {
+	if s := p.GetS3(); s != nil {
+		return backup.Place{S3: &backup.S3{
+			Endpoint: s.GetEndpoint(), Region: s.GetRegion(), Bucket: s.GetBucket(), KeyID: s.GetAccessKeyId(), Key: s.GetSecretAccessKey(),
+		}}, true
+	}
+	return backup.Place{Directory: p.GetDirectory()}, p.GetDirectory() != ""
+}
+
+func (b *backups) try(ctx context.Context, r *agentv1.TryBackupPlaceRequest) *agentv1.AgentResponse {
+	p, ok := backupPlaceOf(r.GetPlace())
+	if !ok {
+		return refusal(agentv1.AgentError_CODE_INVALID, "this agent does not know the kind of place; update it")
+	}
+	if !b.isRoot() {
+		return refusal(agentv1.AgentError_CODE_FAILED, "the agent must run as root to make backups")
+	}
+	found, err := b.host.Try(ctx, p)
+	if err != nil {
+		return refusal(agentv1.AgentError_CODE_FAILED, oneLine(err))
+	}
+	return &agentv1.AgentResponse{Result: &agentv1.AgentResponse_TryBackupPlace{TryBackupPlace: &agentv1.TryBackupPlaceResponse{
+		SameDisk: found.SameDisk, KeepsOldVersions: found.KeepsOldVersions,
+	}}}
+}
+
+// known reports whether an account is this node's and not being removed.
+func (b *backups) known(acct string) bool {
+	if b.objects == nil {
+		return false
+	}
+	for _, o := range b.objects(account.Kind) {
+		if o.GetAccount().GetName() == acct && !o.GetDeleted() {
+			return true
+		}
+	}
+	return false
+}
+
+// start takes a backup on. Getting restic may take a while, so the background
+// goes on with it.
+func (b *backups) start(r *agentv1.StartBackupRequest) *agentv1.AgentResponse {
+	keep := backup.Keep{Days: r.GetKeep().GetDays(), Weeks: r.GetKeep().GetWeeks(), Months: r.GetKeep().GetMonths()}
+	place, ok := backupPlaceOf(r.GetPlace())
+	if !ok {
+		return refusal(agentv1.AgentError_CODE_INVALID, "this agent does not know the kind of place; update it")
+	}
+	if err := backup.Check(r.GetId(), r.GetAccount(), r.GetRepository(), r.GetPassword(), keep, r.GetCheckPart()); err != nil {
+		return refusal(agentv1.AgentError_CODE_INVALID, err.Error())
+	}
+	if !json.Valid(r.GetConfiguration()) {
+		return refusal(agentv1.AgentError_CODE_INVALID, "the project's configuration is not valid")
+	}
+	if !b.isRoot() || !b.units.Running() {
+		return refusal(agentv1.AgentError_CODE_FAILED, "backups are made by systemd services, and need an agent that runs as root")
+	}
+	acct := r.GetAccount()
+	if !b.known(acct) {
+		return refusal(agentv1.AgentError_CODE_NOT_FOUND, "the account is not on this server")
+	}
+	if fi, err := os.Lstat(filepath.Join(b.host.Root, account.Home(acct))); err != nil || !fi.IsDir() {
+		return refusal(agentv1.AgentError_CODE_FAILED, "the project's home is not on the server yet; it is made in a moment")
+	}
+	started := &agentv1.AgentResponse{Result: &agentv1.AgentResponse_StartBackup{StartBackup: &agentv1.StartBackupResponse{}}}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.load()
+	if st := b.states[acct]; st != nil && st.ID == r.GetId() {
+		return started
+	}
+	for _, st := range b.states {
+		if st.Phase != backupEnded {
+			return refusal(agentv1.AgentError_CODE_BUSY, "another backup runs on this server")
+		}
+	}
+	task := backup.Task{
+		ID: r.GetId(), Account: acct, Nightly: r.GetNightly(), Keep: keep, Prune: r.GetPrune(), CheckPart: r.GetCheckPart(),
+	}
+	if err := b.host.Prepare(task, place, r.GetRepository(), r.GetPassword(), r.GetConfiguration()); err != nil {
+		_ = b.host.Forget(acct)
+		return refusal(agentv1.AgentError_CODE_FAILED, oneLine(err))
+	}
+	st := &backupState{ID: r.GetId(), Phase: backupPreparing}
+	if err := b.save(acct, st); err != nil {
+		_ = b.host.Forget(acct)
+		return refusal(agentv1.AgentError_CODE_FAILED, oneLine(err))
+	}
+	b.states[acct] = st
+	select {
+	case b.wake <- struct{}{}:
+	default:
+	}
+	return started
+}
+
+func (b *backups) read(r *agentv1.ReadBackupRequest) *agentv1.AgentResponse {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.load()
+	st := b.states[r.GetAccount()]
+	if st == nil || st.ID != r.GetId() {
+		return refusal(agentv1.AgentError_CODE_NOT_FOUND, "the server does not know this backup")
+	}
+	out := &agentv1.ReadBackupResponse{}
+	if got := st.Result; got != nil {
+		out.Result = &agentv1.BackupResult{
+			Problem: got.Problem, Snapshot: got.Snapshot, Files: got.Files, Bytes: got.Bytes, AddedBytes: got.Added, Missing: got.Missing,
+			StoredBytes: got.Stored, Pruned: got.Pruned, Checked: got.Checked, Damage: got.Damage,
+		}
+		if got.Snapshots != nil {
+			out.Result.Snapshots = &agentv1.SnapshotList{Ids: got.Snapshots}
+		}
+	}
+	return &agentv1.AgentResponse{Result: &agentv1.AgentResponse_ReadBackup{ReadBackup: out}}
+}
+
+// background goes on with backups, those from before a restart of the agent
+// too.
+func (b *backups) background(ctx context.Context) {
+	if !b.isRoot() || !b.units.Running() {
+		return
+	}
+	for {
+		wait := b.poll
+		if !b.step(ctx) {
+			wait = time.Hour // until start wakes it
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-b.wake:
+		case <-time.After(wait):
+		}
+	}
+}
+
+// step goes on with each backup that has not ended, and reports whether there
+// was one.
+func (b *backups) step(ctx context.Context) bool {
+	b.mu.Lock()
+	b.load()
+	going := map[string]*backupState{}
+	for acct, st := range b.states {
+		if st.Phase != backupEnded {
+			going[acct] = st
+		}
+	}
+	b.mu.Unlock()
+	for acct, st := range going {
+		var end *backup.Result
+		if st.Phase == backupPreparing {
+			end = b.begin(ctx, acct, st)
+		} else {
+			end = b.look(ctx, acct, st)
+		}
+		if end != nil && ctx.Err() == nil {
+			b.end(ctx, acct, st, end)
+		}
+	}
+	return len(going) > 0
+}
+
+// change sets a backup's state, unless the account was removed meanwhile.
+func (b *backups) change(acct string, st *backupState, change func()) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.states[acct] != st {
+		return false
+	}
+	change()
+	if err := b.save(acct, st); err != nil {
+		b.log.Error("cannot keep a backup's state", "account", acct, "error", err)
+	}
+	return true
+}
+
+// begin starts a backup's service, and returns a result if that fails.
+func (b *backups) begin(ctx context.Context, acct string, st *backupState) *backup.Result {
+	if err := b.host.EnsureTool(ctx); err != nil {
+		return &backup.Result{ID: st.ID, Problem: "restic, which makes the backups, could not be downloaded: " + oneLine(err)}
+	}
+	unit := backup.Unit(acct)
+	_ = b.units.Systemctl(ctx, "reset-failed", unit) // from the last one
+	// Set first: a service that is started and forgotten would run beside the
+	// next one.
+	if !b.change(acct, st, func() { st.Phase, st.Asked = backupStarted, b.host.Now() }) {
+		return nil
+	}
+	// Without --no-block, systemctl waits for the end.
+	if err := b.units.Systemctl(ctx, "start", "--no-block", unit); err != nil {
+		return &backup.Result{ID: st.ID, Problem: "the backup's service did not start: " + oneLine(err)}
+	}
+	return nil
+}
+
+// look returns a backup's result once its service ended.
+func (b *backups) look(ctx context.Context, acct string, st *backupState) *backup.Result {
+	unit := backup.Unit(acct)
+	now, err := b.units.State(ctx, unit)
+	if err != nil {
+		b.log.Warn("look at a backup", "account", acct, "error", err)
+		return nil
+	}
+	if goesOn(now) || now.Queued {
+		return nil
+	}
+	got, err := b.host.Result(acct, st.ID)
+	if err != nil {
+		return &backup.Result{ID: st.ID, Problem: "what the backup says cannot be read: " + oneLine(err)}
+	}
+	if got != nil {
+		return got
+	}
+	why := "it was cut short"
+	switch now.Result {
+	case "timeout":
+		why = "it took too long"
+	case "", "success":
+	default:
+		why += " (" + now.Result + ")"
+	}
+	return &backup.Result{ID: st.ID, Problem: "The backup did not end as it should: " + why}
+}
+
+func (b *backups) end(ctx context.Context, acct string, st *backupState, r *backup.Result) {
+	if !b.change(acct, st, func() { st.Phase, st.Result = backupEnded, r }) {
+		return
+	}
+	if err := b.host.Forget(acct); err != nil {
+		b.log.Error("remove a backup's task", "account", acct, "error", err)
+	}
+	_ = b.units.Systemctl(ctx, "reset-failed", backup.Unit(acct)) // a failed unit stays listed until then
+	b.log.Info("a backup ended", "account", acct, "problem", r.Problem, "missing", r.Missing, "damage", r.Damage)
+}
+
+// removeAccount ends an account's backup and forgets it. What was backed up
+// stays where it is.
+func (b *backups) removeAccount(ctx context.Context, acct string) error {
+	b.mu.Lock()
+	b.load()
+	delete(b.states, acct)
+	b.mu.Unlock()
+	if b.units.Running() {
+		if err := b.units.Systemctl(ctx, "stop", backup.Unit(acct)); err != nil && !strings.Contains(err.Error(), "not loaded") {
+			return err
+		}
+	}
+	return errors.Join(
+		os.RemoveAll(filepath.Join(b.host.Root, backup.Dir, acct)),
+		os.RemoveAll(filepath.Join(b.host.Root, backup.CacheDir, acct)))
+}

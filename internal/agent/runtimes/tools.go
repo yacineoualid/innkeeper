@@ -4,6 +4,8 @@ package runtimes
 
 import (
 	"bytes"
+	"cmp"
+	"compress/bzip2"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -12,12 +14,14 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"time"
 )
 
-// Tools in PHP that installing apps needs (ADR-0027). The agent pins a release
-// of each by its SHA-256, which was checked against the project's signature
-// when it was chosen. A new one comes with a release of Innkeeper.
+// Tools that the agent downloads: two in PHP that installing apps needs
+// (ADR-0027), and restic, which makes backups (ADR-0028). The agent pins a
+// release of each by its SHA-256, which was checked against the project's
+// signature when it was chosen. A new one comes with a release of Innkeeper.
 const (
 	// WP-CLI is WordPress's command-line tool.
 	wpCLIVersion = "3.0.1"
@@ -27,8 +31,11 @@ const (
 	composerVersion = "2.11.4"
 	composerSum     = "564e8ef1c09f08d3e3244b652e61379ee5153a8ea014debce0490ac9f81ec8de"
 	composerURL     = "https://getcomposer.org/download/" + composerVersion + "/composer.phar"
+	// restic is a program for each kind of processor, compressed.
+	resticVersion = "0.20.0"
+	resticURL     = "https://github.com/restic/restic/releases/download/v" + resticVersion + "/restic_" + resticVersion + "_linux_"
 	// maxTool is more than any of them is large.
-	maxTool = 32 << 20
+	maxTool = 64 << 20
 	// toolTimeout is how long a download may take: the agent does nothing
 	// else meanwhile.
 	toolTimeout = 2 * time.Minute
@@ -40,22 +47,45 @@ const (
 	Composer = Dir + "/composer-" + composerVersion + ".phar"
 )
 
-// pinned is a file that is downloaded, and known by its checksum.
-type pinned struct{ url, sum string }
+// Restic is where backups find it. The accounts have no use for it.
+const Restic = "/opt/innkeeper/tools/restic-" + resticVersion
 
-var tools = map[string]pinned{
-	WPCLI:    {wpCLIURL, wpCLISum},
-	Composer: {composerURL, composerSum},
+// pinned is a file that is downloaded, and known by its checksum.
+type pinned struct {
+	url, sum string
+	// packed is the checksum of what is downloaded, if that is the file
+	// compressed with bzip2.
+	packed string
+	mode   os.FileMode
 }
 
-// EnsureTool puts WPCLI or Composer in place, where only root can change it.
+var tools = map[string]pinned{
+	WPCLI:    {url: wpCLIURL, sum: wpCLISum, mode: 0o644},
+	Composer: {url: composerURL, sum: composerSum, mode: 0o644},
+	Restic:   resticBuilds[runtime.GOARCH],
+}
+
+var resticBuilds = map[string]pinned{
+	"amd64": {
+		url: resticURL + "amd64.bz2", mode: 0o755,
+		packed: "0ccd9fa7885074a24603b051e01bf9bd8b5e45d6a1791e9d9887e9e9372107f7",
+		sum:    "c109579d3a1a4d26094bef5400ac5645fceb1043414c05f51b8fb48272001c72",
+	},
+	"arm64": {
+		url: resticURL + "arm64.bz2", mode: 0o755,
+		packed: "1188daded239bccb5952a01d2ad33e77a0d3dc34f9d9fc1e7fdda618d44938ef",
+		sum:    "763416877dfa22cd26ac032b9cf45ea3f3363c6dad1070fa97044e4b7cf90e7b",
+	},
+}
+
+// EnsureTool puts a tool in place, where only root can change it.
 func (m *Manager) EnsureTool(ctx context.Context, tool string) error {
 	from, ok := tools[tool]
 	if t, replaced := m.tools[tool]; replaced {
 		from, ok = t, true
 	}
-	if !ok {
-		return fmt.Errorf("%s is no tool of this agent", tool)
+	if !ok || from.url == "" {
+		return fmt.Errorf("%s is no tool of this agent on this kind of processor", tool)
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -69,15 +99,31 @@ func (m *Manager) EnsureTool(ctx context.Context, tool string) error {
 	if err != nil {
 		return err
 	}
+	if from.packed != "" {
+		if got := sumOf(b); got != from.packed {
+			return fmt.Errorf("%s has the SHA-256 %s, not the one that this agent knows", from.url, got)
+		}
+		if b, err = io.ReadAll(io.LimitReader(bzip2.NewReader(bytes.NewReader(b)), maxTool)); err != nil {
+			return fmt.Errorf("unpack %s: %w", from.url, err)
+		}
+	}
 	if got := sumOf(b); got != from.sum {
 		return fmt.Errorf("%s has the SHA-256 %s, not the one that this agent knows", from.url, got)
 	}
 	if err := m.mkdirs(); err != nil {
 		return err
 	}
+	if dir := filepath.Dir(dst); dir != m.path(Dir) {
+		if err := os.MkdirAll(dir, 0o755); err != nil { //nolint:gosec // programs that others run
+			return err
+		}
+		if err := os.Chmod(dir, 0o755); err != nil { //nolint:gosec // whatever the umask
+			return err
+		}
+	}
 	tmp := filepath.Join(filepath.Dir(dst), ".tool.new")
 	_ = os.Remove(tmp)
-	if err := writeFile(tmp, bytes.NewReader(b), int64(len(b)), 0o644); err != nil {
+	if err := writeFile(tmp, bytes.NewReader(b), int64(len(b)), cmp.Or(from.mode, 0o644)); err != nil {
 		return err
 	}
 	return os.Rename(tmp, dst)
