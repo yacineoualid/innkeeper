@@ -24,12 +24,12 @@ The console's **Finish setup** page asks the rest, one step at a time. Each step
 | Hosting model | Manage only this server, or shared hosting across servers |
 | Roles of this server | The jobs this server does, such as web, database or mail. The control plane role is always on |
 | Server identity | Host name, public addresses, panel domain, nameservers (an external DNS provider, or this installation), and the contact email for certificates. It starts with what the server detected |
-| Email health | Optional checks of outbound port 25 and reverse DNS (see below). Nothing here blocks setup |
+| Email | Optional: the [relay](#email-relay) through which Innkeeper writes to administrators when a backup fails, and checks of outbound port 25 and reverse DNS (see below). Nothing here blocks setup |
 | Backups | Where [backups](backups.md) go: a directory on this server, an S3-compatible bucket, or none for now; and how long they are kept. The server tries the place when you save it. Another server over SSH can be chosen, but nothing is backed up there yet |
 | Business | Only for a commercial service: legal name, address, country, currency, tax number and regime, invoice numbering, storefront domain and brand colour |
 | AI | Optional: an AI provider and its key, or an OpenAI-compatible endpoint, such as Ollama, which may need no key |
 
-Keys and secrets (the S3 secret key and the AI key) are stored encrypted and never shown again. The page only says whether one is stored. To replace one, type a new value; to delete it, choose **Remove the stored key**.
+Keys and secrets (the S3 secret key, the AI key and the relay's password) are stored encrypted and never shown again. The page only says whether one is stored. To replace one, type a new value; to delete a key, choose **Remove the stored key**. The relay's password goes with its user name.
 
 ### Review and finish
 
@@ -60,9 +60,42 @@ The console hides the sections a profile does not use: **Customers and billing**
 
 **Settings** in the console shows the profile, its features, this server's roles and the answers. Owners, system administrators and auditors can read it; owners and system administrators can change it.
 
-Each section that stays editable (server identity, backups, business for a commercial service, and AI) has a **Change** button. **Save** stores the section; **Cancel** leaves it as it was.
+Each section that stays editable (server identity, email, backups, business for a commercial service, and AI) has a **Change** button. **Save** stores the section; **Cancel** leaves it as it was.
 
 While setup is not finished, Settings links to the setup page instead. Until then, the console's Overview takes owners and system administrators to setup, and other pages show a banner. After setup, the Overview shows a **Get started** checklist: add a web server, create a hosting account and invite your team.
+
+## Email relay
+
+Innkeeper writes to **owners and system administrators** when something needs them. For now that is [backups](backups.md#when-you-hear-about-it): one that failed, or a project without a good one. It sends these emails through the SMTP relay of your email provider or of a sending service. Without a relay nobody is written to, and only the console shows what is wrong.
+
+Under **Settings → Email**, or in the setup wizard:
+
+| Field | What |
+|---|---|
+| Relay | Its host name, such as `smtp.example.com`. Empty for none |
+| Port | 587 when left empty |
+| Emails are from | An address that the relay lets you write from |
+| User name | Often the address itself. Empty for a relay that asks for no password, such as one in your own network that knows this server's address |
+| Password | Only with a user name. Many providers want one made for this, an **app password** |
+
+**Send a test email** sends one to your own address, through what is saved. If the relay refuses it, the page shows the relay's own words, which often say what to do.
+
+**The connection is always encrypted.** On port 465, TLS begins at once. So it does on other ports that end in 465, such as 2465. On every other port the relay must offer STARTTLS. The certificate must be valid for the relay's name and from an authority that this server trusts. For a relay of your own with an authority of your own, add that authority to the server's trust store and restart `innkeeper-core`.
+
+The password goes only to the relay that it was entered for: with another host, port or user name, Settings asks for it again.
+
+### What works with which provider
+
+| Provider | |
+|---|---|
+| A sending service, or a mailbox at a hosting provider | Usually a host name, port 587 or 465, a user name and a password. Services want you to confirm the domain that you send from first |
+| Gmail, Google Workspace | `smtp.gmail.com`, port 587 or 465, your address, and a 16-character app password. That needs 2-Step Verification |
+| Amazon SES | `email-smtp.<region>.amazonaws.com`, port 587, or 465 for TLS from the start. The user name and password are SMTP credentials made for this in SES, not an access key |
+| Microsoft 365 | **Not with a mailbox and its password** (`smtp.office365.com`): [Microsoft is ending passwords for SMTP](https://techcommunity.microsoft.com/blog/exchange/updated-exchange-online-smtp-auth-basic-authentication-deprecation-timeline/4489835). From the end of December 2026 they are off until an administrator turns them on again, and new organisations do not get them. What works instead is an [SMTP relay with a connector](https://learn.microsoft.com/en-us/exchange/mail-flow-best-practices/how-to-set-up-a-multifunction-device-or-application-to-send-email-using-microsoft-365-or-office-365) that knows this server by its fixed public address: the host is your domain's MX record, such as `example-com.mail.protection.outlook.com`, the port 25, and the user name stays empty. The server must be able to open port 25 ([the checks below](#email-health-checks) tell) |
+
+### If an email cannot be sent
+
+It is tried again for a few hours, unless the relay says that this is no use. Settings, and the console's Overview, show why the last one failed. Once the relay is corrected in Settings, what is wrong is told again. Each email is also a job on the **Jobs** page, with its text.
 
 ## Email health checks
 
@@ -81,7 +114,7 @@ The installer's `--config` option, or `innkeeper-core setup-answers` on the main
 
 ## Audit log
 
-Saving answers, storing or removing a secret, finishing setup and changing a server's roles are recorded in the audit log, without the secrets' values. Answers stored with `setup-answers` are recorded without a user.
+Saving answers, storing or removing a secret, finishing setup and changing a server's roles are recorded in the audit log, without the secrets' values. When the relay changes, its host is recorded too. Answers stored with `setup-answers` are recorded without a user.
 
 ## If something goes wrong
 
@@ -91,4 +124,8 @@ Saving answers, storing or removing a secret, finishing setup and changing a ser
 | "the purpose, the hosting model and this server's roles are fixed once setup is finished" | These answers cannot change now; a later milestone adds a guided migration. |
 | "… has N hosting account(s), so it keeps the web role" | Choose the web role in **Roles of this server**, or remove the accounts first. |
 | "the email checks are already running" | Wait for the running checks to end, then try again. |
+| "enter the password again, as the relay or the user name is another one" | The stored password belongs to the old relay. Type the one for the new relay. |
+| "… refused the user name or the password" | Make an app password at the provider, or turn SMTP on for the mailbox. |
+| "… did not answer. A firewall may be in the way" | Many server providers block port 25, some also 465 and 587. Ask them to open it, or use another port that the relay offers, often 2525 or 2587. |
+| "… does not offer encryption on port …" | Use the relay's port 587 or 465. Innkeeper sends nothing unencrypted. |
 | A field is refused, such as "Host name: …" | The message says what is expected; fix the field and save again. |

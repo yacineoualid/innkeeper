@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-12-22.
+Last updated: 2026-12-23.
 
 **Current milestone: P0 · Foundations** (plan §11.3). Nothing is installable for real use yet.
 
@@ -287,7 +287,13 @@ For the owner, besides the reviews:
   - **A fault of slice 5: one paused download cut a server off.** All that an agent sends shares one connection, whose buffer was as large as that of a single stream. A paused download filled it, and the heartbeats stood behind it. The connection now has room for all tunnels that a server may have (`internal/nodes/listener.go`, `TestStalledTunnels`).
   - *Another, of the first part*: when the agent restarted during a reading, the repository's password stayed in a folder of root's in `/run` until the server restarted. The next agent removes it.
   - **How it was tried** (2026-12-23): the whole browser test but its step on applied limits, 42 steps in one run each, on a fresh Ubuntu 24.04 and a fresh AlmaLinux 9.9. In it, a container app whose PostgreSQL lost a table gets its volume back in place, and parts of the backup are downloaded. By hand, on both: a volume with odd owners, modes, names and links; the agent killed as the volumes were about to be swapped; an app that is stopped and stays so; and a backup whose users have other numbers. On Ubuntu also: an app removed with its data and made anew; downloads of 300 MB, cancelled, paused and one too many; and a database's SQL imported with phpMyAdmin. The app did not run for 1.2 s. A unit test cuts a restore short at each of its steps. **Not tried**: SELinux, large volumes, a browser far from the server, and a restart of the server during a restore.
-  - *Next in the slice*: the e-mail relay and its notices.
+- P1 slice 9, fourth pull request: **emails when backups fail** ([relay](admin/setup-and-settings.md#email-relay), [what is told](admin/backups.md#when-you-hear-about-it)).
+  - *The relay* (`internal/mailer`, `internal/setup/relay.go`, migration 00024) is asked for in the setup wizard's email step and in Settings, where a button sends a test email. With the standard library, always encrypted, and with a password that goes only to the relay that it was entered for. `setup-answers` and the installer take it from a file (`--smtp-password-file`).
+  - *What is wrong* (`internal/backups/problems.go`): a project's last backup failed or is incomplete, it has had no good one for 26 hours, or a look at its backups found damage. The console's Overview lists it, with or without a relay, and so does the project's page.
+  - *The emails* (`internal/notices`): each is a job for one owner or system administrator, tried again for some hours. At most one a day while something is wrong, and one when all is well again. None between 1:00 and 8:00, while the night's backups are made and tried again; the ADR did not say so. When the last email could not be sent and the relay is then corrected, what is wrong is told again.
+  - *The server checks* have a small relay of their own (`test/server/relay.py`, `mail.sh`). Arguments with spaces now reach the AlmaLinux machine whole: the check of WordPress has one, and would have failed there (`vm.sh`).
+  - **How it was tried** (2026-12-23): the whole browser test but its step on applied limits, 43 steps in one run each, on a fresh Ubuntu 24.04 and a fresh AlmaLinux 9.9. In it, the relay refuses a wrong password and takes a test email, the directory with the backups is taken away, and the emails say what is wrong and that all is well again. The words about a server that is not connected came after the Ubuntu run. By hand, on both: a server that is off for longer than a day, and a relay that is down when the email is due. On Ubuntu also: a real Postfix, with STARTTLS and TLS from the start, PLAIN and LOGIN, and its refusals. **Not tried**: a real provider, as no mail port is open from the container; SELinux; and a night going by on a real server.
+  - *Next in the slice*: Innkeeper's own backup, the recovery kit, and removed projects.
 
 ## Next (P0)
 
@@ -316,7 +322,7 @@ P0 exit: on fresh Ubuntu 24.04 and AlmaLinux 9 servers, install, finish the wiza
   - The profile cannot change after setup; a guided migration comes later.
   - The setup pages are in English only.
 - Rate limits on the public methods are in memory and per process, and use the direct peer's address (threat note, known gaps).
-- Invitation links are copied and sent by hand: the control plane cannot send email yet. Account recovery is only through the `recovery-url` command on the server.
+- Invitation links are copied and sent by hand: the control plane sends emails about backups only, so far. Account recovery is only through the `recovery-url` command on the server.
 - Roles are fixed in code; custom roles come later. The host organisation is always called "Host" until a settings page can rename it.
 - Passkey autofill (conditional mediation) is not used yet: sign-in is a button.
 - Jobs need PostgreSQL `LISTEN`/`NOTIFY`, so a pooler in front of the database must not use transaction pooling (ADR-0011). Without notifications River falls back to polling.

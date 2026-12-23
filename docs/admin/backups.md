@@ -44,6 +44,27 @@ Backups are kept for a time that you choose with the place: every one for 7 days
 
 Once a week, a nightly backup also removes data that no backup needs any longer, and reads a tenth of the rest back. So all of it is read within ten weeks. If something is wrong, the project's page says so.
 
+## When you hear about it
+
+The console's **Overview** shows whether backups are well, and what is wrong with which project:
+
+| | When |
+|---|---|
+| **Failed** | The last backup failed, for the reason shown |
+| **Incomplete** | The last one lacks something |
+| **Missing** | There has been no good backup for 26 hours, whatever the reason. The control plane counts that itself, so it notices a server that is off, too, and says so |
+| **Damaged** | The weekly look at the backups found that something is wrong with them |
+
+Those with an [email relay](setup-and-settings.md#email-relay) also get an email, sent to every owner and system administrator:
+
+- **At most one a day while something is wrong**, with everything that is wrong at the time. It gives the reason, and links to each project's page.
+- **One when all is well again.** Something that goes wrong within the same day after that is in the next day's email.
+- **None between 1:00 and 8:00.** By then the night's backups are over, those that are tried again too.
+
+Projects with **Back up every night** turned off are left out, except for damage. Without a place for backups there is nothing to tell: the Overview says that nothing is backed up.
+
+If the control plane itself is off, nobody is written to. Watch it from elsewhere, for example with a service that asks for `https://<panel>/healthz`.
+
 ## What a backup holds
 
 - **The project's files**: all of its home, `/home/<project>`.
