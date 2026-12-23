@@ -68,7 +68,7 @@ Choose **Change limits** next to the account, enter the new limits, then **Save 
 
 Choose **Remove** next to the account, read the warning, then choose **Remove** with the account's name, and use your passkey if asked.
 
-**Removing an account deletes its files.** The server first stops everything the account runs: the services in its slice, then any process left that runs as its user. Then it deletes the limits file, the user with its home directory and every file in it, and the group. Innkeeper does not back up accounts yet, so this cannot be undone.
+**Removing an account deletes its files.** The server first stops everything the account runs: the services in its slice, then any process left that runs as its user. Then it deletes the limits file, the user with its home directory and every file in it, and the group. This cannot be undone from the console. If the account was [backed up](backups.md), its backups stay where they are, and its files can be put back from them by hand.
 
 The account shows **Removing** until its server confirms, then leaves the list. Its name can then be used again; its ID is not.
 

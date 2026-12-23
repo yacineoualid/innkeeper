@@ -6,7 +6,7 @@ It is listed for the external security audit.
 
 ## Assets
 
-- **Customers' files** in account home directories. Removing an account deletes them, and there are no backups yet.
+- **Customers' files** in account home directories. Removing an account deletes them. Its backups, if there are any, stay ([Backups](../admin/backups.md)).
 - **The servers' users and groups.** The agent runs `useradd`, `usermod`, `userdel` and `groupdel` as root on the control plane's word, and writes systemd files.
 - **Each server's desired state**, held in `node_objects` and in the agent's `desired.json`. Later it will carry customers' configuration and secrets.
 - **Resource limits**, which keep one account from starving the others on a server.
@@ -30,7 +30,7 @@ It is listed for the external security audit.
 
 ## Known gaps (accepted for now)
 
-- Removing an account deletes its files with no backup. Backups come in a later milestone.
+- Removing an account deletes its files. What was backed up the night before stays, and is put back by hand until slice 9 is complete (ADR-0028).
 - The agent does what the control plane asks. A control plane taken over can delete every account on every server. Signed desired state is not planned yet.
 - Limits are systemd slice settings only. The rest of the isolation model (the bubblewrap cage, disk quotas, SELinux) waits for the isolation spike (ADR-0005). The server checks ([testing](../testing.md)) show that a reload applies new limits to a slice whose processes already run, on systemd 255 (Ubuntu 24.04) and 252 (AlmaLinux 9).
 - Removing a server leaves its accounts' users and files on it.

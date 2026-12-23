@@ -25,7 +25,7 @@ The console's **Finish setup** page asks the rest, one step at a time. Each step
 | Roles of this server | The jobs this server does, such as web, database or mail. The control plane role is always on |
 | Server identity | Host name, public addresses, panel domain, nameservers (an external DNS provider, or this installation), and the contact email for certificates. It starts with what the server detected |
 | Email health | Optional checks of outbound port 25 and reverse DNS (see below). Nothing here blocks setup |
-| Backups | Where backups will go: a directory on this server, an S3-compatible bucket, another server over SSH, or none for now |
+| Backups | Where [backups](backups.md) go: a directory on this server, an S3-compatible bucket, or none for now; and how long they are kept. The server tries the place when you save it. Another server over SSH can be chosen, but nothing is backed up there yet |
 | Business | Only for a commercial service: legal name, address, country, currency, tax number and regime, invoice numbering, storefront domain and brand colour |
 | AI | Optional: an AI provider and its key, or an OpenAI-compatible endpoint, such as Ollama, which may need no key |
 
@@ -39,7 +39,7 @@ Finishing:
 
 - stores the profile;
 - sets this server's roles to the ones you chose. If you chose none, it keeps the roles the server has. A server keeps the web role while it has hosting accounts;
-- shows what was applied now, and what later milestones will do with your answers, such as HTTPS for the panel domain or backups.
+- shows what was applied now, and what later milestones will do with your answers, such as HTTPS for the panel domain.
 
 The **purpose**, the **hosting model** and **this server's roles** are fixed once setup is finished. Changing the profile will be a guided migration in a later milestone.
 

@@ -255,7 +255,17 @@ For the owner, besides the reviews:
   - *Its queue worker and its scheduler* are ordinary processes, made by a job of their own once the app is there (`makeLaravelProcesses`, migration 00020). They stay when the site is removed, as its files and its database do.
   - *Uploads*: every PHP site leads `/storage` to `storage/app/public` beside its document root, if the file is there, so a Laravel that was uploaded works too. Links are not followed, and nothing with a PHP ending is served.
   - **How it was tried** (2026-12-22): the whole browser test but its step on applied limits, 39 steps in one run each, with the final build, on a fresh Ubuntu 24.04 and a fresh AlmaLinux 9.9. In it, Laravel is installed, serves an upload, refuses programs, settings and links among the uploads, and its worker and scheduler do their work, with a shell profile that goes elsewhere. On Ubuntu also, by hand: a project that swaps the folder of its installation for a link without a pause, and the agent restarted twice in one. **Not tried**: SELinux, AppArmor, memory limits, IPv6 and a real restart; the server checks must.
-  - *Next*: slice 9, backups. NGINX as a second PHP profile is a slice of its own after P1's exit check (ADR-0027, Q5).
+  - NGINX as a second PHP profile is a slice of its own after P1's exit check (ADR-0027, Q5).
+- P1 slice 9 (backups), [ADR-0028](adr/0028-backups.md), its five questions decided by the owner on 2026-12-23 as recommended (PR #73). First pull request: **nightly and manual backups of files and settings** ([guide](admin/backups.md)), and a fault of slice 4.
+  - **The fault: a view, routine, trigger or event made in phpMyAdmin stopped working after an hour**, with the temporary user who had made it. Each MariaDB database now has a locked owner, `ik_own_<database>`, which takes over what temporary users made (`internal/agent/mariadb/owner.go`). The agent makes it again as the owner, never as root. The first sweep after an update mends what is broken already.
+  - *The place* is the setup wizard's answer, changed in Settings: a directory, which must be root's all the way, or an S3-compatible bucket. The server tries it before it is saved (`internal/agent/backup/directory.go`, `s3.go`, with the standard library). It warns when a directory is on the projects' disk, and when a bucket keeps no old versions. SSH comes later, and the wizard says so.
+  - *The service*, `innkeeper-backup@<project>`, runs restic 0.20.0, which the agent pins by its SHA-256, as a user of its own (`internal/agent/backup`). It sees one project's files, read-only and through a view that follows no links, and the project's folder in the place.
+  - *The control plane* (`internal/backups`, migration 00021) keeps the queue in its database: nightly backups between 1:00 and 5:00, one at a time per server, a missed night made up for, and a failed one tried three times. Each project has a repository and a sealed password of its own in each place. Once a week, unused data is removed and a tenth of the rest read back.
+  - *A backup holds* the project's home and its rows of Innkeeper's database, as JSON. `innkeeper-core backup-access` shows an administrator on the server how to open the backups with plain restic.
+  - **Not in backups yet**: databases and container apps' volumes, with the pause that makes busy files whole (second pull request). The panel and the guide say so. Restoring comes with the third, e-mail with the fourth, Innkeeper's own backup and removed projects with the fifth.
+  - **How it was tried** (2026-12-23): the whole browser test but its step on applied limits, 40 steps in one run each, on a fresh Ubuntu 24.04 and a fresh AlmaLinux 9.9. In it, a project with WordPress and Laravel is backed up to a directory, its files are read back by hand, and it attacks the service for half a minute by swapping a folder for links and FIFOs. On Ubuntu also, by hand: a bucket of Versity's S3 gateway over HTTPS, with wrong names and keys and with old versions kept and not; the agent restarted and the service killed in the middle of a backup; and a directory whose disk is not mounted. **Not tried**: a real provider's bucket, SELinux, a night going by on a real server, large projects, and a restart of the server.
+  - *Known gap*: a project can hold up the others' nightly backups with a huge, mostly empty file, for up to 12 hours per try, as one runs at a time. For the slice's threat note.
+  - *Next*: the slice's second pull request, databases, volumes and the pause.
 
 ## Next (P0)
 
@@ -291,7 +301,7 @@ P0 exit: on fresh Ubuntu 24.04 and AlmaLinux 9 servers, install, finish the wiza
 - The Jobs page refreshes on request, not live.
 - Only the web role is used (to place hosting accounts); the other server roles are recorded but nothing acts on them yet.
 - Hosting accounts:
-  - Removing an account deletes its home directory with no backup: backups come later.
+  - Removing an account deletes its home directory. Its backups stay where they are (slice 9), but cannot be put back from the panel yet.
   - Their limits are applied only where systemd runs; elsewhere they show as Degraded (`NoSystemd`). A reload applies new limits to processes already running (server checks, systemd 255 and 252).
   - Accounts cannot log in yet (shell `nologin`). The cage exists (`internal/cage`) but is not used yet; quotas and the SELinux contexts come with P1 (ADR-0005).
   - Removing a server leaves its accounts' users and files on it.
