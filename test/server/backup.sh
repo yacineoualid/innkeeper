@@ -292,6 +292,10 @@ CHECK
 	prepare "$(cat /proc/sys/kernel/random/uuid)"
 	systemctl start --no-block "$unit"
 	if [[ $(until_freezer 1 60) == never ]]; then fail "the project never stood still"; fi
+	for i in $(seq 200); do # what pauses it ends first: a backup goes on without that
+		[[ $(systemctl is-active "$copy") != activating ]] || break
+		sleep 0.01
+	done
 	systemctl kill -s KILL "$unit"
 	took=$(until_freezer 0 5)
 	if [[ $took == never ]]; then fail "the project stands still after its backup was killed"; else ok "the project goes on $took ms after its backup was killed"; fi
