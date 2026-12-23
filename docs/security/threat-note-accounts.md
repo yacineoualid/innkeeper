@@ -6,7 +6,7 @@ It is listed for the external security audit.
 
 ## Assets
 
-- **Customers' files** in account home directories. Removing an account deletes them. Its backups, if there are any, stay ([Backups](../admin/backups.md)).
+- **Customers' files** in account home directories. Removing an account deletes them. Its backups, if there are any, are kept for 30 days unless somebody chooses otherwise ([Backups](../admin/backups.md#removing-a-project)).
 - **The servers' users and groups.** The agent runs `useradd`, `usermod`, `userdel` and `groupdel` as root on the control plane's word, and writes systemd files.
 - **Each server's desired state**, held in `node_objects` and in the agent's `desired.json`. Later it will carry customers' configuration and secrets.
 - **Resource limits**, which keep one account from starving the others on a server.
@@ -15,7 +15,11 @@ It is listed for the external security audit.
 
 | Threat | Mitigation | Test |
 |---|---|---|
-| A staff member deletes a customer's files by mistake or on purpose | Creating, changing and removing accounts needs `hosting.manage` (owner and system administrator only). Removal also needs step-up, and the page warns that files are deleted with no backup. Every change is audited in the same transaction, limits changes with old and new values | `TestConsoleRules`, `TestCreateAccount`, `TestAccountLifecycle`, `AccountList.test.tsx` |
+| A staff member deletes a customer's files by mistake or on purpose | Creating, changing and removing accounts needs `hosting.manage` (owner and system administrator only). Removal also needs step-up, and so does deleting a removed project's backups. A project is backed up a last time before it goes, unless somebody chooses otherwise, and can be put back for 30 days. Every change is audited in the same transaction, limits changes with old and new values | `TestConsoleRules`, `TestCreateAccount`, `TestAccountLifecycle`, `TestLastBackup`, `TestRemovedProjectComesBack`, `AccountList.test.tsx` |
+| A project that is put back runs before its data is there: strangers meet an app's installer over an empty database, or a program writes over what comes back (ADR-0028, decision 11) | The project is held in the desired state until the control plane knows that all is there. While it is, the edge closes its sites with a key that nobody has, its PHP is not set up, no process, job or container of it runs, its SSH keys are not in place, and the agent refuses requests that work in it. If a part did not come back it stays so until somebody chooses; only the file manager, the terminal and the database tools work then | `TestHeldSites`, `TestHeldProcesses`, `TestHeldAccount`, `TestHeldRequests`, `TestRestoreProject`; `restore.sh whole-watch` |
+| A project that is put back gets what is another's by now | It has its own user ID still, which no other project ever gets. Domains that another site has stay there. Ports and the containers' range of IDs are given anew, under the server's lock, if something else has them. Another project's name stops it | `TestRemovedProjectWhosePlaceIsTaken` |
+| Deleting a project's backups deletes more than those | The agent takes a repository's ID only, in the form of a UUID, and only in the folder of projects of the place. It refuses a project that is on the server. It follows no link, and stops if a bucket lists a name that is not a repository's. Deletions are asked for with step-up and audited, as is each repository that went | `TestDeleteRepository`, `TestDeleteRepositoryInADirectory`, `TestDeleteRepositoryInABucket`, `TestDeleteRemovedProject` |
+| Secrets of a removed project stay for good | Its variables, registry logins, SSH keys, Compose files and domains are kept for 30 days with its backups, sealed as before, and deleted with them. The repository's keys go first | `TestRemovedProjectsAreForgotten` |
 | A crafted name or ID makes the agent run commands with hostile arguments or touch paths outside `/home` | The control plane accepts only names matching `^[a-z][a-z0-9]{2,15}$` that are not reserved, and allocates IDs itself. The agent checks the name and the ID range again before any command. Commands run without a shell, with a fixed argument list, and a name cannot start with a dash | `TestCheckName`, `TestCheckUID`, `TestCreateAccount`, `TestAccountsRefuse` |
 | The agent takes over or deletes a system user, such as `root` or `www-data` | Reserved names are refused. Account IDs come from 100000 to 199999 only. The agent never changes a user or group whose name or ID belongs to someone else, and deletes a user only if it has the account's ID | `TestAccountsRefuse`, `TestAccountsDelete`, `TestRealAccount` |
 | A home directory replaced by a link makes the agent give away or delete another directory | The home is checked with `lstat` and must be a real directory; ownership is set with `lchown`. A leftover home is removed only if it is a directory still owned by the account's ID | `TestAccountsDoNotFollowLinks`, `TestAccountsDelete` |
@@ -34,7 +38,8 @@ It is listed for the external security audit.
 
 ## Known gaps (accepted for now)
 
-- Removing an account deletes its files. What was backed up the night before stays, and is put back by hand until removed projects can be restored (ADR-0028).
+- What a project changes between its last backup and its removal, usually less than a minute, is lost.
+- A bucket that keeps old versions keeps the deleted backups of a removed project for as long as its rule says. An older backup of Innkeeper itself, or an older recovery kit, has the password that opens them.
 - The agent does what the control plane asks. A control plane taken over can delete every account on every server. Signed desired state is not planned yet.
 - Limits are systemd slice settings only. The rest of the isolation model (the bubblewrap cage, disk quotas, SELinux) waits for the isolation spike (ADR-0005). The server checks ([testing](../testing.md)) show that a reload applies new limits to a slice whose processes already run, on systemd 255 (Ubuntu 24.04) and 252 (AlmaLinux 9).
 - Removing a server leaves its accounts' users and files on it.

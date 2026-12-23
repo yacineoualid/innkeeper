@@ -130,7 +130,7 @@ A restore goes on when the agent or the server restarts in the middle. One runs 
 
 ### What comes back
 
-- **Files** as they were: their content, modes, links, and times to the second. FIFOs, sockets and devices are left out, and so are set-user-ID bits and extended attributes. A link on its own cannot be chosen: it comes back with the folder that it is in.
+- **Files** as they were: their content, modes, links, and times to the second. FIFOs, sockets and devices are left out, and so are the set-user-ID, set-group-ID and sticky bits and extended attributes. Hard links come back as files of their own. A link on its own cannot be chosen: it comes back with the folder that it is in.
 - **MariaDB databases** with their views, routines, triggers and events. These belong to the database's own locked user afterwards ([why](databases.md)). One that names something that is gone cannot be made again; the page then says **Done, but not all** and names it.
 - **PostgreSQL databases** as a whole or not at all.
 - **The data of container apps**: all of an app's volumes at once, as they fit together. Their files belong to the same users inside the containers as before, also on a server that gives the project other numbers. Only volumes that the app has now come back in place. The page names those that were left out, and those that the backup does not have, which stay as they are. If the app is gone, add one with the same name and Compose file first, then put its data back.
@@ -158,7 +158,45 @@ Under **Look inside**, the button next to a file, a folder, a database or a volu
 
 ## Removing a project
 
-A project's backups stay where they are when the project is removed, but the panel no longer lists them. Keeping them for a while, and deleting them, comes later.
+A project is removed in the Admin console, under **Hosting accounts** (Owner, System administrator). If there is a place for backups, it asks how:
+
+| | What happens |
+|---|---|
+| **Back it up a last time first** | The project goes on until that backup is made, and is then removed. If the backup fails or lacks something, **the project stays**, and the page says why. Until it is made, **Keep** calls the removal off. Nothing can be added to the project meanwhile, as it might be missing in the backup |
+| **Remove it now** | It is removed at once. What changed since its newest backup is lost |
+| **Remove it now, with its backups** | Its backups are deleted too, in every place that has some. Nothing of it can be brought back |
+
+After the first two, the backups are kept for **30 days**. The page lists the project under **Removed projects** for as long.
+
+What a visitor changes between the moment that the last backup copies the files and the moment that the project is gone, usually less than a minute, is not in the backup. Close the project's sites to visitors first if that matters.
+
+### Putting a removed project back
+
+**Put it back** brings the project back on its server as it was: its sites with their domains and settings, its databases with their users and passwords, its web apps, workers, jobs and container apps with their variables and secrets, its SSH keys, and its limits. Then its files, its databases and the data of its container apps come from its newest backup.
+
+**Until its data is there, its sites are closed to visitors, nothing of it runs, and nobody can sign in to it**, whether over SSH or from the panel. A website that met an empty database might offer its installer to whoever comes first. The project's page in the Customer panel says how far it is. Once all is there, the project runs, and if its nightly backups are on, it is backed up at once.
+
+If a part cannot be put back, such as a database that does not load or that the backup does not have, the page names it, and the project stays closed. You can **try again**, or look at what is there with the file manager, the terminal and the database tools, and then **let it run as it is**. Trying again puts everything back anew, in the place of what you changed meanwhile.
+
+Some things may be different:
+
+- **A domain** that another site got meanwhile stays with that site. The page says which.
+- **Ports** of web apps and container apps may be others. Programs get theirs in `PORT`, as always.
+- What [comes back of files](#what-comes-back) is the same as with any restore.
+- **WordPress's copies** for undoing an update are in no backup, so the last update cannot be undone from the panel.
+
+A project cannot come back while another one has its name, once its server was removed from Innkeeper, or while the server still removes it. The page says so.
+
+### Deleting the backups
+
+**Delete its backups**, next to a removed project, deletes them now. After 30 days, Innkeeper does it by itself. In both cases it also forgets what it kept of the project's settings, secrets and domains.
+
+- The project's server deletes them. If it is off, they are deleted once it is back. If the place refuses, such as a bucket whose key may not delete, the page says so, and Innkeeper tries again every hour.
+- The repository's keys go first, so that the rest cannot be read any more even if something interrupts it.
+- **A bucket that keeps old versions** keeps these files as long as its lifecycle rule says, 30 days if you followed [the guide](#a-bucket-that-a-thief-cannot-empty). Whoever has the repository's password, from Innkeeper's database or an older [recovery kit](recovery.md), can read them until then.
+- If the server was removed from Innkeeper, a directory on it is left as it is.
+
+Removing a project, putting it back and deleting its backups are in the audit log.
 
 ## Putting files back by hand
 

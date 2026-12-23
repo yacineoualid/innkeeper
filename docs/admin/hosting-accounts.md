@@ -57,7 +57,10 @@ Each account shows its user ID, its server, its home directory, its limits and i
 | **Ready** | The server applied the latest change. |
 | **Degraded** | The server applied the change in part. The message says what is missing. |
 | **Failed** | The server could not apply the change. The message and its code say why. The server tries again every minute. |
+| **Last backup** | The account is backed up a last time, and is removed once that is done. **Keep** calls it off. |
 | **Removing** | The server is deleting the account. |
+| **Being put back** | The account was removed and comes back from a backup. Until its data is there, its sites are closed and nothing of it runs. |
+| **Data missing** | Its data could not all be put back. Open the project in the Customer panel to try again, or to let it run as it is. |
 | **Server removed** | The account's server was removed from the installation. The account can no longer change. |
 
 ## Change the limits
@@ -66,11 +69,15 @@ Choose **Change limits** next to the account, enter the new limits, then **Save 
 
 ## Remove an account
 
-Choose **Remove** next to the account, read the warning, then choose **Remove** with the account's name, and use your passkey if asked.
+Choose **Remove** next to the account, choose what is to become of its [backups](backups.md#removing-a-project), then choose **Remove** with the account's name, and use your passkey if asked.
 
-**Removing an account deletes its files.** The server first stops everything the account runs: the services in its slice, then any process left that runs as its user. Then it deletes the limits file, the user with its home directory and every file in it, and the group. This cannot be undone from the console. If the account was [backed up](backups.md), its backups stay where they are, and its files can be put back from them by hand.
+**Removing an account deletes its files, its databases and its container apps.** Unless you choose otherwise, it is backed up a last time first, and the account goes once that is done. If that backup fails, the account stays.
+
+The server first stops everything the account runs: the services in its slice, then any process left that runs as its user. Then it deletes the limits file, the user with its home directory and every file in it, and the group.
 
 The account shows **Removing** until its server confirms, then leaves the list. Its name can then be used again; its ID is not.
+
+**Removed projects**, below the list, has the accounts whose backups are still kept: for 30 days, **Put it back** brings one back as it was ([how](backups.md#putting-a-removed-project-back)). Without a place for backups, or once they are deleted, nothing of it can be brought back.
 
 ## Servers that are offline or removed
 

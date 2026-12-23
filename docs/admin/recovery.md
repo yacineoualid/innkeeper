@@ -106,7 +106,7 @@ If the file `/var/lib/innkeeper/core/kek` is lost as well, put `kek` back there 
 
 **Projects that were made after the backup** are unknown to Innkeeper then. Their users, files and databases stay on the server, but their sites are no longer served, and nothing manages them. The agent's log names them. Make them again with other names, and copy their files.
 
-**Projects that were removed after the backup** come back, but empty. Put their data back from their [backups](backups.md#putting-something-back), or remove them again.
+**Projects that were removed after the backup** come back, but empty: Innkeeper does not know that they were removed. Put their data back from their [backups](backups.md#putting-something-back), or remove them again. Backups that were deleted since are gone for good.
 
 Once all is well, delete the old database: `sudo -u postgres dropdb innkeeper_old`.
 
