@@ -58,7 +58,7 @@ export function ReturningProject({
         <p className="break-words">{last.problem}</p>
         <p>
           {waits} An app that meets an empty database may offer its installer to whoever comes
-          first: look at what is there before you let it run.
+          first: look at what is there, under Files and Databases, before you let it run.
         </p>
         {canManage && (
           <div className="flex flex-wrap gap-2">

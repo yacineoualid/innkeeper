@@ -18,8 +18,8 @@ function AccountsPage() {
         <h1 className="text-2xl font-semibold">Hosting accounts</h1>
         <p className="text-fg-muted">
           Each hosting account is a Linux user on a web server, with its own home directory and
-          limits on CPU, memory and processes. Sites, databases and mail are added to accounts in
-          later milestones.
+          limits on CPU, memory and processes. In the Customer panel, each one is a project, with
+          its sites, databases and apps.
         </p>
       </div>
       {can(me, Permission.HostingRead) ? (

@@ -46,8 +46,13 @@ export function RemoveAccount({
   const stepUp = useStepUp();
   // One that waits for its last backup is asked about again to hurry it up.
   const waits = account.state === AccountState.LAST_BACKUP;
-  const choices = waits ? ways.filter((w) => w.value !== "last") : ways;
-  const [how, setHow] = useState<How>(waits ? "now" : "last");
+  // One whose data is not there has nothing to back up.
+  const noLast =
+    waits ||
+    account.state === AccountState.RESTORING ||
+    account.state === AccountState.DATA_MISSING;
+  const choices = noLast ? ways.filter((w) => w.value !== "last") : ways;
+  const [how, setHow] = useState<How>(noLast ? "now" : "last");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const serverGone = account.state === AccountState.SERVER_REMOVED;
