@@ -24,6 +24,8 @@ import (
 	backupv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/backup/v1"
 	setupv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/setup/v1"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/hosting"
+	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
 	"github.com/yacineoualid/innkeeper/internal/secrets"
 	"github.com/yacineoualid/innkeeper/internal/setup"
@@ -52,6 +54,7 @@ type server struct {
 	// lost has the server forget its backups.
 	lost      bool
 	restoring restoring
+	deleting  deleting
 }
 
 func (s *server) answer(req *agentv1.AgentRequest) (*agentv1.AgentResponse, error) {
@@ -91,6 +94,9 @@ func (s *server) answer(req *agentv1.AgentRequest) (*agentv1.AgentResponse, erro
 		}
 		return &agentv1.AgentResponse{Result: &agentv1.AgentResponse_ReadBackup{ReadBackup: &agentv1.ReadBackupResponse{Result: s.results[id]}}}, nil
 	}
+	if req.GetDeleteRepository() != nil {
+		return s.deleting.answer(req.GetDeleteRepository())
+	}
 	return s.answerRestore(req)
 }
 
@@ -115,6 +121,15 @@ type harness struct {
 	servers map[uuid.UUID]*server
 	node    uuid.UUID
 	setup   *setup.Service
+	hosting *hosting.Service
+	// events are what the hosting service has jobs do.
+	events []jobs.Event
+}
+
+// Publish makes the harness take the hosting service's events.
+func (h *harness) Publish(_ context.Context, _ pgx.Tx, e jobs.Event) error {
+	h.events = append(h.events, e)
+	return nil
 }
 
 // newHarness has one server, and a clock at noon on a day in Paris.
@@ -132,8 +147,14 @@ func newHarness(t *testing.T) (*harness, *server) {
 	}
 	h := &harness{t: t, st: storetest.New(t), keyring: keyring, now: time.Date(2026, 6, 10, 12, 0, 0, 0, paris), servers: map[uuid.UUID]*server{}}
 	log := slog.New(slog.DiscardHandler)
+	nodeSvc, err := nodes.New(bg, h.st, keyring, nodes.Config{AgentAddress: "localhost:8444"}, log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.hosting = hosting.New(h.st, nodeSvc, h, hosting.Config{Keyring: keyring, Now: func() time.Time { return h.now }}, log)
 	h.svc = New(h.st, Config{
-		Keyring: keyring, Location: paris, Now: func() time.Time { return h.now },
+		Projects: h.hosting,
+		Keyring:  keyring, Location: paris, Now: func() time.Time { return h.now },
 		Ask: func(_ context.Context, node uuid.UUID, req *agentv1.AgentRequest, _ time.Duration) (*agentv1.AgentResponse, error) {
 			return h.servers[node].answer(req)
 		},
@@ -780,8 +801,8 @@ SELECT oid::regclass::text FROM t ORDER BY 1`)
 		if err := rows.Scan(&table); err != nil {
 			t.Fatal(err)
 		}
-		if strings.HasPrefix(table, "backup") || table == "restores" || table == "recovery_key" {
-			continue // of the backups themselves
+		if strings.HasPrefix(table, "backup") || table == "restores" || table == "recovery_key" || table == "removed_site_domains" {
+			continue // of the backups themselves, or of removed projects
 		}
 		n++
 		if !regexp.MustCompile(`SELECT '` + table + `'(::text AS table_name)?, to_jsonb\(t\)( AS content)? FROM ` + table + ` t\b`).MatchString(query) {

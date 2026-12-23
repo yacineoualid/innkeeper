@@ -51,6 +51,9 @@ type Config struct {
 	// AddDatabase adds an empty database for a copy of one of a project's, as
 	// hosting.Service.AddDatabaseCopy does, and returns its name.
 	AddDatabase func(ctx context.Context, tx pgx.Tx, q *db.Queries, a db.HostingAccount, engine, name string, day time.Time, by *uuid.UUID, ip *netip.Addr) (string, error)
+	// Projects removes the projects that wait for their last backup, and brings
+	// removed ones back; it is the hosting service.
+	Projects Projects
 	// Notify writes to those who run the installation once tx commits, and
 	// reports false if it has no way to; nil never does.
 	Notify func(ctx context.Context, tx pgx.Tx, q *db.Queries, subject, text string) (bool, error)
@@ -64,6 +67,14 @@ type Config struct {
 	// HandoverDir is where the agent takes them from; empty for
 	// ownbackup.HandoverDir.
 	HandoverDir string
+}
+
+// Projects removes projects and brings them back, as hosting.Service does. Each
+// is locked by the caller.
+type Projects interface {
+	RemoveProject(ctx context.Context, tx pgx.Tx, q *db.Queries, id uuid.UUID, keep bool, by *uuid.UUID, ip *netip.Addr) error
+	ReviveProject(ctx context.Context, tx pgx.Tx, q *db.Queries, gone db.HostingAccount) (a db.HostingAccount, leftOut []string, err error)
+	ReleaseProject(ctx context.Context, tx pgx.Tx, q *db.Queries, id uuid.UUID) (bool, error)
 }
 
 // Service makes backups, and serves innkeeper.backup.v1.BackupService.
@@ -105,6 +116,7 @@ const (
 	kindNightly = "nightly"
 	kindManual  = "manual"
 	kindBefore  = "before_restore"
+	kindLast    = "last"
 
 	stateWaiting    = "waiting"
 	stateRunning    = "running"
@@ -116,7 +128,7 @@ const (
 var (
 	kinds = map[string]backupv1.BackupKind{
 		kindNightly: backupv1.BackupKind_BACKUP_KIND_NIGHTLY, kindManual: backupv1.BackupKind_BACKUP_KIND_MANUAL,
-		kindBefore: backupv1.BackupKind_BACKUP_KIND_BEFORE_RESTORE,
+		kindBefore: backupv1.BackupKind_BACKUP_KIND_BEFORE_RESTORE, kindLast: backupv1.BackupKind_BACKUP_KIND_LAST,
 	}
 	states = map[string]backupv1.BackupState{
 		stateWaiting: backupv1.BackupState_BACKUP_STATE_WAITING, stateRunning: backupv1.BackupState_BACKUP_STATE_RUNNING,
@@ -142,6 +154,21 @@ func (s *Service) project(ctx context.Context, q *db.Queries, id string) (db.Hos
 		return db.HostingAccount{}, errNoProject
 	}
 	return a, err
+}
+
+// settled returns a project as project does, if its data is there and it is not
+// about to be removed.
+func (s *Service) settled(ctx context.Context, q *db.Queries, id string) (db.HostingAccount, error) {
+	a, err := s.project(ctx, q, id)
+	switch {
+	case err != nil:
+		return a, err
+	case a.Held:
+		return a, errNotThere
+	case a.LeavingSince != nil:
+		return a, errLeaving
+	}
+	return a, nil
 }
 
 // ListBackups returns a project's backups, and how it is backed up.
@@ -228,7 +255,7 @@ func (s *Service) StartBackup(ctx context.Context, req *backupv1.StartBackupRequ
 	ip, now := auth.PeerAddr(ctx), s.cfg.Now()
 	var made db.Backup
 	err := s.store.Tx(ctx, func(q *db.Queries) error {
-		a, err := s.project(ctx, q, req.GetAccountId())
+		a, err := s.settled(ctx, q, req.GetAccountId())
 		if err != nil {
 			return err
 		}

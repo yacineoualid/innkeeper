@@ -86,10 +86,12 @@ func appItem(name string) *backupv1.RestoreItem {
 }
 
 // addApp gives a project a container app.
-func (h *harness) addApp(project, name string) {
+func (h *harness) addApp(project, name string) { h.t.Helper(); h.addAppNumbered(project, name, 1) }
+
+func (h *harness) addAppNumbered(project, name string, network int32) {
 	h.t.Helper()
 	if err := h.st.Queries().InsertContainerApp(bg, db.InsertContainerAppParams{
-		ID: uuid.New(), AccountID: uuid.MustParse(project), NodeID: h.node, Name: name, File: "services: {}", Services: []byte("[]"), Findings: []byte("[]"), Network: 1, Now: h.now,
+		ID: uuid.New(), AccountID: uuid.MustParse(project), NodeID: h.node, Name: name, File: "services: {}", Services: []byte{}, Findings: []byte("[]"), Network: network, Now: h.now,
 	}); err != nil {
 		h.t.Fatal(err)
 	}

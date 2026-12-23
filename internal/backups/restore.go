@@ -333,7 +333,7 @@ func (s *Service) RestoreBackup(ctx context.Context, req *backupv1.RestoreBackup
 		if err != nil {
 			return err
 		}
-		a, err := s.project(ctx, q, b.AccountID.String())
+		a, err := s.settled(ctx, q, b.AccountID.String())
 		if err != nil {
 			return err
 		}
@@ -481,7 +481,7 @@ func (s *Service) restores(ctx context.Context, q *db.Queries, account uuid.UUID
 		}
 		m := &backupv1.Restore{
 			Id: r.ID.String(), BackupAt: timestamppb.New(r.BackupAt), InPlace: r.InPlace, Items: items, State: restoreStates[r.State],
-			CreatedAt: timestamppb.New(r.CreatedAt), Problem: r.Problem,
+			CreatedAt: timestamppb.New(r.CreatedAt), Problem: strings.TrimSpace(r.LeftOut + " " + r.Problem), Whole: r.Whole,
 		}
 		if r.State == stateWaiting && (r.BeforeState == stateWaiting || r.BeforeState == stateRunning) {
 			m.State = backupv1.RestoreState_RESTORE_STATE_BACKING_UP
@@ -510,6 +510,8 @@ func (s *Service) stepRestores(ctx context.Context) (bool, error) {
 			errs = append(errs, s.failRestore(ctx, r, "The project's server was removed."))
 		case r.State == stateRunning:
 			errs = append(errs, s.followRestore(ctx, r))
+		case r.Whole:
+			errs = append(errs, s.beginWhole(ctx, r))
 		case r.InPlace && (r.BeforeState == stateWaiting || r.BeforeState == stateRunning):
 		case r.InPlace && r.BeforeState != stateSucceeded && r.BeforeState != stateIncomplete:
 			errs = append(errs, s.failRestore(ctx, r, "The present state could not be backed up first, so nothing was changed. "+cmp.Or(r.BeforeProblem, "That backup is gone.")))
@@ -523,6 +525,15 @@ func (s *Service) stepRestores(ctx context.Context) (bool, error) {
 	// Some may have ended by now.
 	open, err = s.store.Queries().OpenRestores(ctx)
 	return len(open) > 0, err
+}
+
+// beginWhole has the server put a whole project back, once it has the account
+// and all that is to be filled.
+func (s *Service) beginWhole(ctx context.Context, r db.OpenRestoresRow) error {
+	if waits, err := s.store.Queries().ProjectWaitsForServer(ctx, r.AccountID); err != nil || waits {
+		return err
+	}
+	return s.beginRestore(ctx, r)
 }
 
 // beginRestore has the server start a restore. One that is not connected, or
@@ -543,8 +554,11 @@ func (s *Service) beginRestore(ctx context.Context, r db.OpenRestoresRow) error 
 	if err != nil {
 		return errors.Join(err, s.failRestore(ctx, r, "The control plane could not prepare the restore; its log says why. Nothing was changed."))
 	}
-	req := &agentv1.StartRestoreRequest{Id: r.ID.String(), Source: src, Folder: r.Folder}
+	req := &agentv1.StartRestoreRequest{Id: r.ID.String(), Source: src, Folder: r.Folder, Whole: r.Whole}
 	for _, i := range items {
+		if _, home := i.GetItem().(*backupv1.RestoreItem_File); home && r.Whole {
+			continue // it goes without saying
+		}
 		out := &agentv1.RestoreItem{}
 		switch i := i.GetItem().(type) {
 		case *backupv1.RestoreItem_File:
@@ -614,9 +628,21 @@ func (s *Service) failRestore(ctx context.Context, r db.OpenRestoresRow, why str
 	return s.finishRestore(ctx, r, stateFailed, why, "")
 }
 
+// finishRestore writes down what came of a restore. A whole project runs from
+// then on, unless it failed: without its data, it could do harm, such as offer
+// an app's installer to whoever comes first.
 func (s *Service) finishRestore(ctx context.Context, r db.OpenRestoresRow, state, problem, folder string) error {
-	n, err := s.store.Queries().FinishRestore(ctx, db.FinishRestoreParams{ID: r.ID, State: state, Problem: sentence(problem), Folder: folder, Now: s.cfg.Now()})
-	if err != nil || n == 0 {
+	if r.Whole && state == stateSucceeded && r.LeftOut != "" {
+		state = stateIncomplete
+	}
+	err := s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+		n, err := q.FinishRestore(ctx, db.FinishRestoreParams{ID: r.ID, State: state, Problem: sentence(problem), Folder: folder, Now: s.cfg.Now()})
+		if err != nil || n == 0 || !r.Whole || state == stateFailed {
+			return err
+		}
+		return s.release(ctx, tx, q, r.AccountID)
+	})
+	if err != nil {
 		return err
 	}
 	s.log.InfoContext(ctx, "a restore ended", "restore", r.ID, "account", r.AccountName, "state", state, "problem", problem)

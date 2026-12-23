@@ -71,7 +71,8 @@ func (s *Service) Run(ctx context.Context) {
 }
 
 // step adds the nightly backups that are due, follows those that run, and
-// starts one on each server that has none. It reports whether one runs.
+// starts one on each server that has none. Then it looks at the restores, and at
+// the projects that leave or are gone. It reports whether something goes on.
 func (s *Service) step(ctx context.Context) (running bool, err error) {
 	q := s.store.Queries()
 	p, err := currentPlace(ctx, q)
@@ -119,8 +120,10 @@ func (s *Service) step(ctx context.Context) (running bool, err error) {
 	errs = append(errs, err)
 	running = running || own
 	restoring, err := s.stepRestores(ctx)
+	errs = append(errs, err, s.stepLeaving(ctx, q, p))
+	deleting, err := s.stepForget(ctx, q)
 	errs = append(errs, err, s.tell(ctx))
-	return running || restoring, errors.Join(errs...)
+	return running || restoring || deleting, errors.Join(errs...)
 }
 
 // gone says why a backup can no longer be made, or "".

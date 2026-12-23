@@ -342,12 +342,15 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 		log.Error("cannot start", "error", err)
 		return 1
 	}
-	hostingSvc := hosting.New(st, nodeSvc, runner, hosting.Config{Keyring: keyring, Catalog: apps}, log)
+	var backupSvc *backups.Service
+	hostingSvc := hosting.New(st, nodeSvc, runner, hosting.Config{
+		Keyring: keyring, Catalog: apps, BackedUp: backups.HasPlace, WakeBackups: func() { backupSvc.Wake() },
+	}, log)
 	edgeSvc := edges.New(st, nodeSvc, log)
 	edgeSvc.Register(nodeSvc)
 	noticeSvc := notices.New(st, notices.Config{Keyring: keyring, Events: runner, PublicURL: o.publicURL}, log)
-	backupSvc := backups.New(st, backups.Config{
-		PublicURL: o.publicURL,
+	backupSvc = backups.New(st, backups.Config{
+		PublicURL: o.publicURL, Projects: hostingSvc,
 		Notify: func(ctx context.Context, tx pgx.Tx, q *db.Queries, subject, text string) (bool, error) {
 			return noticeSvc.Send(ctx, tx, q, notices.Notice{Subject: subject, Text: text})
 		},

@@ -402,7 +402,7 @@ func (s *Service) makeLaravelProcesses(ctx context.Context, e jobs.Event) error 
 		if err != nil {
 			return err
 		}
-		a, err := lockProject(ctx, q, i.AccountID)
+		a, err := lockPresent(ctx, q, i.AccountID)
 		if errors.Is(err, errNoProject) {
 			return nil
 		}

@@ -343,6 +343,8 @@ func (h containerHandler) seal(value string, aad []byte) ([]byte, error) {
 	return h.s.cfg.Keyring.Seal([]byte(value), aad)
 }
 
+var errNoIDsLeft = connect.NewError(connect.CodeResourceExhausted, "this server has no range of user IDs left for another project with container apps")
+
 // giveIDs gives a project its range of IDs with its first container app.
 // The caller holds the server's lock.
 func giveIDs(ctx context.Context, q *db.Queries, a db.HostingAccount) error {
@@ -355,7 +357,7 @@ func giveIDs(ctx context.Context, q *db.Queries, a db.HostingAccount) error {
 	}
 	free := lowestFree(used, 0)
 	if free >= container.IDRanges {
-		return connect.NewError(connect.CodeResourceExhausted, "this server has no range of user IDs left for another project with container apps")
+		return errNoIDsLeft
 	}
 	return q.SetContainerIDs(ctx, db.SetContainerIDsParams{ID: a.ID, ContainerIds: free})
 }
@@ -886,23 +888,30 @@ func containerAppSpec(ctx context.Context, q *db.Queries, app db.GetContainerApp
 }
 
 // containerAppDeleted runs when the server confirms that it removed an app:
-// its name, network and ports are free again, and its variables go.
+// its name, network and ports are free again. Its variables go, unless its
+// project can come back.
 func (s *Service) containerAppDeleted(ctx context.Context, q *db.Queries, id uuid.UUID, now time.Time) error {
-	n, err := q.MarkContainerAppDeleted(ctx, db.MarkContainerAppDeletedParams{ID: id, Now: now})
-	if err != nil || n == 0 {
+	kept, err := q.MarkContainerAppDeleted(ctx, db.MarkContainerAppDeletedParams{ID: id, Now: now})
+	if store.IsNotFound(err) {
+		return nil // it was known already
+	}
+	if err != nil {
 		return err
 	}
-	if err := q.DeleteContainerAppPorts(ctx, id); err != nil {
+	if err := q.DeleteContainerAppPorts(ctx, id); err != nil || kept {
 		return err
 	}
 	return q.DeleteContainerAppVariables(ctx, id)
 }
 
-// removeAccountContainerApps removes the container apps and the registry
-// logins of an account that is being removed, in its transaction.
-func (s *Service) removeAccountContainerApps(ctx context.Context, tx pgx.Tx, q *db.Queries, accountID uuid.UUID, now time.Time) error {
-	if err := q.DeleteAccountRegistryLogins(ctx, accountID); err != nil {
-		return err
+// removeAccountContainerApps removes the container apps of an account that is
+// being removed, in its transaction, and its registry logins unless they are to
+// be kept.
+func (s *Service) removeAccountContainerApps(ctx context.Context, tx pgx.Tx, q *db.Queries, accountID uuid.UUID, keep bool, now time.Time) error {
+	if !keep {
+		if err := q.DeleteAccountRegistryLogins(ctx, accountID); err != nil {
+			return err
+		}
 	}
 	ids, err := q.RemoveAccountContainerApps(ctx, db.RemoveAccountContainerAppsParams{AccountID: accountID, Now: now})
 	if err != nil {

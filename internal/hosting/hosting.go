@@ -60,6 +60,11 @@ type Config struct {
 	Keyring *secrets.Keyring
 	// Catalog is the apps that projects can install (ADR-0027).
 	Catalog catalog.Catalog
+	// BackedUp reports whether there is a place for backups, so that a project
+	// is backed up before it is removed; nil for never. WakeBackups has that
+	// begin at once.
+	BackedUp    func(ctx context.Context, q *db.Queries) (bool, error)
+	WakeBackups func()
 }
 
 // Resolver looks up a host's addresses; *net.Resolver is one.
@@ -226,6 +231,7 @@ func (s *Service) accountDeleted(ctx context.Context, q *db.Queries, id uuid.UUI
 func accountSpec(a db.HostingAccount, keys []db.ListAccountSshKeysRow) *agentv1.DesiredObject {
 	return &agentv1.DesiredObject{Spec: &agentv1.DesiredObject_Account{Account: &agentv1.AccountSpec{
 		SshKeys: accountSSHKeys(keys),
+		Held:    a.Held,
 		Name:    a.Name,
 		Uid:     uint32(a.Uid), //nolint:gosec // from the reserved range, checked by the database sequence
 		Limits: &agentv1.AccountLimits{
@@ -297,6 +303,10 @@ func accountState(r db.ListHostingAccountsRow) (state hostingv1.AccountState, re
 		return hostingv1.AccountState_ACCOUNT_STATE_REMOVING, "", ""
 	case r.NodeRemovedAt != nil:
 		return hostingv1.AccountState_ACCOUNT_STATE_SERVER_REMOVED, "", ""
+	case r.LeavingSince != nil:
+		return hostingv1.AccountState_ACCOUNT_STATE_LAST_BACKUP, "", ""
+	case r.Held && (r.State != "failed" || r.ObservedGeneration < r.Generation):
+		return hostingv1.AccountState_ACCOUNT_STATE_RESTORING, "", ""
 	case !r.Placed:
 		return hostingv1.AccountState_ACCOUNT_STATE_WAITING, "", ""
 	case r.ObservedGeneration < r.Generation:
@@ -333,6 +343,8 @@ func accountMessage(r db.ListHostingAccountsRow) *hostingv1.Account {
 		Message:   msg,
 		CreatedAt: timestamppb.New(r.CreatedAt),
 		UpdatedAt: timestamppb.New(r.UpdatedAt),
+
+		RemovalProblem: r.RemovalProblem,
 	}
 }
 

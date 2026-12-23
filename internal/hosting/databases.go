@@ -192,8 +192,18 @@ func databaseState(placed bool, generation, observed int64, state, reason, msg s
 	return hostingv1.DatabaseState_DATABASE_STATE_APPLYING, "", ""
 }
 
-// lockProject locks a project that is not being removed.
+// lockProject locks a project that can be changed: one that is not being
+// removed, nor about to be.
 func lockProject(ctx context.Context, q *db.Queries, id uuid.UUID) (db.HostingAccount, error) {
+	a, err := lockPresent(ctx, q, id)
+	if err == nil && a.LeavingSince != nil {
+		return a, errLeaving
+	}
+	return a, err
+}
+
+// lockPresent locks a project that is not removed.
+func lockPresent(ctx context.Context, q *db.Queries, id uuid.UUID) (db.HostingAccount, error) {
 	a, err := q.LockHostingAccount(ctx, id)
 	if store.IsNotFound(err) || (err == nil && a.RemovedAt != nil) {
 		return a, errNoProject

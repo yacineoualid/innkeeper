@@ -47,6 +47,11 @@ func (h handler) ListAccounts(ctx context.Context, _ *hostingv1.ListAccountsRequ
 		Servers:       make([]*hostingv1.Server, 0, len(servers)),
 		DefaultLimits: defaultLimits.message(),
 	}
+	if s.cfg.BackedUp != nil {
+		if res.BackedUp, err = s.cfg.BackedUp(ctx, q); err != nil {
+			return nil, s.fail(ctx, "read the place for backups", err)
+		}
+	}
 	for _, r := range rows {
 		res.Accounts = append(res.Accounts, accountMessage(r))
 	}
@@ -235,73 +240,6 @@ func (h handler) UpdateAccount(ctx context.Context, req *hostingv1.UpdateAccount
 		return nil, err
 	}
 	return &hostingv1.UpdateAccountResponse{Account: a}, nil
-}
-
-func (h handler) RemoveAccount(ctx context.Context, req *hostingv1.RemoveAccountRequest) (*hostingv1.RemoveAccountResponse, error) {
-	s := h.s
-	p, ok := auth.PrincipalFrom(ctx)
-	if !ok {
-		return nil, connect.NewError(connect.CodeUnauthenticated, "sign in to continue")
-	}
-	id, err := uuid.Parse(req.GetId())
-	if err != nil {
-		return nil, errNoID
-	}
-	ip := auth.PeerAddr(ctx)
-	now := s.cfg.Now()
-	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
-		a, err := q.RemoveHostingAccount(ctx, db.RemoveHostingAccountParams{ID: id, Now: now})
-		if store.IsNotFound(err) {
-			return errNotFound
-		}
-		if err != nil {
-			return err
-		}
-		if _, err := audit.Append(ctx, q, now, audit.Event{
-			Action:      audit.ActionAccountRemoved,
-			ActorUserID: &p.UserID,
-			ActorIP:     &ip,
-			TargetType:  "hosting_account",
-			TargetID:    id.String(),
-			Details:     map[string]string{"name": a.Name, "uid": strconv.Itoa(int(a.Uid)), "node": a.NodeID.String()},
-		}); err != nil {
-			return err
-		}
-		// Its sites go with it: their routes leave the edge.
-		siteIDs, err := q.RemoveAccountSites(ctx, db.RemoveAccountSitesParams{AccountID: id, Now: now})
-		if err != nil {
-			return err
-		}
-		if err := q.DeleteAccountSiteDomains(ctx, id); err != nil {
-			return err
-		}
-		for _, sid := range siteIDs {
-			if err := s.events.Publish(ctx, tx, jobs.Event{Type: EventSiteChanged, Subject: sid.String()}); err != nil {
-				return err
-			}
-		}
-		// Its databases and their users are dropped too (ADR-0023).
-		if err := s.removeAccountDatabases(ctx, tx, q, id, now); err != nil {
-			return err
-		}
-		// And its processes stop (ADR-0025).
-		if err := s.removeAccountProcesses(ctx, tx, q, id, now); err != nil {
-			return err
-		}
-		// Its container apps go with their volumes (ADR-0026).
-		if err := s.removeAccountInstallations(ctx, tx, q, id, now); err != nil {
-			return err
-		}
-		if err := s.removeAccountContainerApps(ctx, tx, q, id, now); err != nil {
-			return err
-		}
-		return s.events.Publish(ctx, tx, jobs.Event{Type: EventAccountChanged, Subject: id.String()})
-	})
-	if err != nil {
-		return nil, s.fail(ctx, "remove account", err)
-	}
-	s.log.InfoContext(ctx, "account removal requested", "account", id)
-	return &hostingv1.RemoveAccountResponse{}, nil
 }
 
 // get returns one account as the console shows it.
