@@ -42,8 +42,10 @@ type backups struct {
 	idBase func(acct string) uint32
 	// objects are the node's desired objects of a kind.
 	objects func(kind string) []*agentv1.DesiredObject
-	isRoot  func() bool
-	log     *slog.Logger
+	// identity are the files with which this server proves that it is itself.
+	identity []string
+	isRoot   func() bool
+	log      *slog.Logger
 	// poll is how often a backup that goes on is looked at.
 	poll time.Duration
 	wake chan struct{}
@@ -136,6 +138,8 @@ func (b *backups) answer(ctx context.Context, req *agentv1.AgentRequest) (*agent
 		return b.try(ctx, req.GetTryBackupPlace()), true
 	case req.GetStartBackup() != nil:
 		return b.start(req.GetStartBackup()), true
+	case req.GetStartOwnBackup() != nil:
+		return b.startOwn(req.GetStartOwnBackup()), true
 	case req.GetReadBackup() != nil:
 		return b.read(req.GetReadBackup()), true
 	}
@@ -228,11 +232,40 @@ func (b *backups) start(r *agentv1.StartBackupRequest) *agentv1.AgentResponse {
 	if fi, err := os.Lstat(filepath.Join(b.host.Root, account.Home(acct))); err != nil || !fi.IsDir() {
 		return refusal(agentv1.AgentError_CODE_FAILED, "the project's home is not on the server yet; it is made in a moment")
 	}
+	task := backup.Task{
+		ID: r.GetId(), Account: acct, Nightly: r.GetNightly(), Keep: keep, Prune: r.GetPrune(), CheckPart: r.GetCheckPart(),
+		BeforeRestore: r.GetBeforeRestore(), Forget: r.GetForget(),
+	}
+	return b.take(acct, r.GetId(), func() error {
+		return b.host.Prepare(task, place, r.GetRepository(), r.GetPassword(), r.GetConfiguration(), facts)
+	})
+}
+
+// startOwn takes a backup of Innkeeper itself on.
+func (b *backups) startOwn(r *agentv1.StartOwnBackupRequest) *agentv1.AgentResponse {
+	keep := backup.Keep{Days: r.GetKeep().GetDays(), Weeks: r.GetKeep().GetWeeks(), Months: r.GetKeep().GetMonths()}
+	place, ok := backupPlaceOf(r.GetPlace())
+	if !ok {
+		return refusal(agentv1.AgentError_CODE_INVALID, "this agent does not know the kind of place; update it")
+	}
+	if err := backup.CheckOwn(r.GetId(), r.GetRepository(), r.GetPassword(), keep, r.GetCheckPart()); err != nil {
+		return refusal(agentv1.AgentError_CODE_INVALID, err.Error())
+	}
+	if !b.isRoot() || !b.units.Running() {
+		return refusal(agentv1.AgentError_CODE_FAILED, "backups are made by systemd services, and need an agent that runs as root")
+	}
+	task := backup.Task{ID: r.GetId(), Nightly: r.GetNightly(), Keep: keep, Prune: r.GetPrune(), CheckPart: r.GetCheckPart()}
+	return b.take(backup.Own, r.GetId(), func() error { return b.host.PrepareOwn(task, place, r.GetRepository(), r.GetPassword()) })
+}
+
+// take has the background go on with a backup, once prepare has written what
+// its service gets, unless another runs on the server.
+func (b *backups) take(acct, id string, prepare func() error) *agentv1.AgentResponse {
 	started := &agentv1.AgentResponse{Result: &agentv1.AgentResponse_StartBackup{StartBackup: &agentv1.StartBackupResponse{}}}
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.load()
-	if st := b.states[acct]; st != nil && st.ID == r.GetId() {
+	if st := b.states[acct]; st != nil && st.ID == id {
 		return started
 	}
 	for _, st := range b.states {
@@ -243,15 +276,11 @@ func (b *backups) start(r *agentv1.StartBackupRequest) *agentv1.AgentResponse {
 	if b.restoring != nil && b.restoring(acct) {
 		return refusal(agentv1.AgentError_CODE_BUSY, "a backup of the project is being put back")
 	}
-	task := backup.Task{
-		ID: r.GetId(), Account: acct, Nightly: r.GetNightly(), Keep: keep, Prune: r.GetPrune(), CheckPart: r.GetCheckPart(),
-		BeforeRestore: r.GetBeforeRestore(), Forget: r.GetForget(),
-	}
-	if err := b.host.Prepare(task, place, r.GetRepository(), r.GetPassword(), r.GetConfiguration(), facts); err != nil {
+	if err := prepare(); err != nil {
 		_ = b.host.Forget(acct)
 		return refusal(agentv1.AgentError_CODE_FAILED, oneLine(err))
 	}
-	st := &backupState{ID: r.GetId(), Phase: backupPreparing}
+	st := &backupState{ID: id, Phase: backupPreparing}
 	if err := b.save(acct, st); err != nil {
 		_ = b.host.Forget(acct)
 		return refusal(agentv1.AgentError_CODE_FAILED, oneLine(err))
@@ -268,7 +297,11 @@ func (b *backups) read(r *agentv1.ReadBackupRequest) *agentv1.AgentResponse {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.load()
-	st := b.states[r.GetAccount()]
+	acct := r.GetAccount()
+	if acct == "" {
+		acct = backup.Own
+	}
+	st := b.states[acct]
 	if st == nil || st.ID != r.GetId() {
 		return refusal(agentv1.AgentError_CODE_NOT_FOUND, "the server does not know this backup")
 	}
@@ -350,9 +383,16 @@ func (b *backups) begin(ctx context.Context, acct string, st *backupState) *back
 	if err := b.host.EnsureTool(ctx); err != nil {
 		return &backup.Result{ID: st.ID, Problem: "restic, which makes the backups, could not be downloaded: " + oneLine(err)}
 	}
-	missing, whole := b.dumpAll(ctx, acct, st)
-	if !whole {
-		return nil // the agent stops, and the next one begins again; or the account goes
+	var missing []string
+	if acct == backup.Own {
+		if err := b.host.GatherOwn(st.ID, b.identity); err != nil {
+			return &backup.Result{ID: st.ID, Problem: "what belongs to Innkeeper could not be gathered: " + oneLine(err)}
+		}
+	} else {
+		var whole bool
+		if missing, whole = b.dumpAll(ctx, acct, st); !whole {
+			return nil // the agent stops, and the next one begins again; or the account goes
+		}
 	}
 	unit := backup.Unit(acct)
 	_ = b.units.Systemctl(ctx, "reset-failed", unit) // from the last one
@@ -449,15 +489,17 @@ func (b *backups) look(ctx context.Context, acct string, st *backupState) *backu
 	}
 	// The service does this itself, however it ends; but a project that stands
 	// still for good is worse than anything else that can happen here.
-	if err := b.host.Resume(ctx, acct); err != nil {
-		b.log.Error("let a project go on after its backup", "account", acct, "error", err)
+	if acct != backup.Own {
+		if err := b.host.Resume(ctx, acct); err != nil {
+			b.log.Error("let a project go on after its backup", "account", acct, "error", err)
+		}
 	}
 	got, err := b.host.Result(acct, st.ID)
 	if err != nil {
 		return &backup.Result{ID: st.ID, Problem: "what the backup says cannot be read: " + oneLine(err)}
 	}
 	if got != nil {
-		if got.Problem == "" {
+		if got.Problem == "" && acct != backup.Own {
 			got.WhileRunning = !b.host.AtRest(acct)
 			got.Missing = sentences(append(slices.Clone(st.Missing), got.Missing)...)
 		}

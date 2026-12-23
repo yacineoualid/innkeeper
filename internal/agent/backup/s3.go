@@ -56,8 +56,8 @@ func (s *S3) check() error {
 }
 
 // repository is restic's name for a project's repository in the bucket.
-func (s *S3) repository(id string) string {
-	return "s3:" + strings.TrimSuffix(s.Endpoint, "/") + "/" + s.Bucket + "/" + s3Folder + folder(id)
+func (s *S3) repository(folder string) string {
+	return "s3:" + strings.TrimSuffix(s.Endpoint, "/") + "/" + s.Bucket + "/" + s3Folder + folder
 }
 
 // credentials is the file that restic reads the key from.

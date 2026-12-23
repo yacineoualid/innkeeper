@@ -219,8 +219,8 @@ func (r *Reader) read(ctx context.Context, what Reading, w io.Writer) error {
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
 	t := Task{ID: r.src.Repository, Account: r.src.Account, Read: &what}
-	s3, err := h.locate(&t, r.src.Place, r.src.Repository, func() (string, error) {
-		return existingDirectory(h.Root, r.src.Place.Directory, r.src.Repository)
+	s3, err := h.locate(&t, r.src.Place, folder(r.src.Repository), func() (string, error) {
+		return existingDirectory(h.Root, r.src.Place.Directory, folder(r.src.Repository))
 	}, filepath.Join(dir, RepositoryLink))
 	if err != nil {
 		return err

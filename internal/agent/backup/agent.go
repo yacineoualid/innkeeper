@@ -98,12 +98,31 @@ func (h *Host) dir(acct string, name ...string) string {
 // account. repository is its ID, and server what a restore must know of this
 // server.
 func (h *Host) Prepare(t Task, p Place, repository, password string, configuration []byte, server ServerFacts) error {
+	if err := h.prepare(t, p, folder(repository), password); err != nil {
+		return err
+	}
+	server.Format = serverFormat
+	facts, err := json.Marshal(server)
+	if err != nil {
+		return err
+	}
+	for _, name := range []string{DatabasesDir, PauseFile, lateFile, ConfigDir} {
+		if err := os.RemoveAll(h.dir(t.Account, name)); err != nil {
+			return err
+		}
+	}
+	return h.write(t.Account, map[string][]byte{filepath.Join(ConfigDir, ConfigFile): configuration, filepath.Join(ConfigDir, ServerFile): facts})
+}
+
+// prepare writes what the service of any backup gets: the task, what opens the
+// repository in a folder of the place, and a folder for its result.
+func (h *Host) prepare(t Task, p Place, folder, password string) error {
 	uid, gid, err := h.Owner()
 	if err != nil {
 		return err
 	}
-	s3, err := h.locate(&t, p, repository, func() (string, error) {
-		return prepareDirectory(h.Root, p.Directory, repository, uid, gid, h.Chown)
+	s3, err := h.locate(&t, p, folder, func() (string, error) {
+		return prepareDirectory(h.Root, p.Directory, folder, uid, gid, h.Chown)
 	}, h.dir(t.Account, RepositoryLink))
 	if err != nil {
 		return err
@@ -112,32 +131,26 @@ func (h *Host) Prepare(t Task, p Place, repository, password string, configurati
 	if err != nil {
 		return err
 	}
-	server.Format = serverFormat
-	facts, err := json.Marshal(server)
-	if err != nil {
+	out := h.dir(t.Account, OutDir)
+	if err := os.RemoveAll(out); err != nil {
 		return err
 	}
-	for _, name := range []string{DatabasesDir, PauseFile, lateFile} {
-		if err := os.RemoveAll(h.dir(t.Account, name)); err != nil {
-			return err
-		}
-	}
-	for _, d := range []string{ConfigDir, OutDir} {
-		if err := os.RemoveAll(h.dir(t.Account, d)); err != nil {
-			return err
-		}
-		if err := os.MkdirAll(h.dir(t.Account, d), 0o700); err != nil {
-			return err
-		}
-	}
-	if err := h.Chown(h.dir(t.Account, OutDir), uid, gid); err != nil {
+	if err := os.MkdirAll(out, 0o700); err != nil {
 		return err
 	}
-	for name, body := range map[string][]byte{
-		filepath.Join(ConfigDir, ConfigFile): configuration, filepath.Join(ConfigDir, ServerFile): facts,
-		TaskFile: task, PasswordFile: []byte(password), S3File: []byte(s3),
-	} {
-		if err := os.WriteFile(h.dir(t.Account, name), body, 0o600); err != nil {
+	if err := h.Chown(out, uid, gid); err != nil {
+		return err
+	}
+	return h.write(t.Account, map[string][]byte{TaskFile: task, PasswordFile: []byte(password), S3File: []byte(s3)})
+}
+
+func (h *Host) write(acct string, files map[string][]byte) error {
+	for name, body := range files {
+		at := h.dir(acct, name)
+		if err := os.MkdirAll(filepath.Dir(at), 0o700); err != nil {
+			return err
+		}
+		if err := os.WriteFile(at, body, 0o600); err != nil {
 			return err
 		}
 	}
@@ -145,13 +158,14 @@ func (h *Host) Prepare(t Task, p Place, repository, password string, configurati
 }
 
 // locate tells a task where the repository is, and returns the key file for a
-// bucket. For a directory, link leads to the folder that find returns.
-func (h *Host) locate(t *Task, p Place, repository string, find func() (string, error), link string) (s3 string, err error) {
+// bucket. folder is the repository's in the place. For a directory, link leads
+// to the one that find returns.
+func (h *Host) locate(t *Task, p Place, folder string, find func() (string, error), link string) (s3 string, err error) {
 	if err := os.Remove(link); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return "", err
 	}
 	if p.S3 == nil {
-		folder, err := find()
+		at, err := find()
 		if err != nil {
 			return "", err
 		}
@@ -159,12 +173,12 @@ func (h *Host) locate(t *Task, p Place, repository string, find func() (string, 
 		if err := os.MkdirAll(filepath.Dir(link), 0o700); err != nil {
 			return "", err
 		}
-		return "", os.Symlink(folder, link)
+		return "", os.Symlink(at, link)
 	}
 	if err := p.S3.check(); err != nil {
 		return "", err
 	}
-	t.Repository, t.Region = p.S3.repository(repository), p.S3.Region
+	t.Repository, t.Region = p.S3.repository(folder), p.S3.Region
 	// The place was tried through it.
 	for _, name := range []string{"HTTPS_PROXY", "https_proxy", "NO_PROXY", "no_proxy"} {
 		if v := os.Getenv(name); v != "" {
@@ -286,7 +300,7 @@ func (h *Host) pauser() *pauser {
 // Forget removes a task's secrets, and what it was made from.
 func (h *Host) Forget(acct string) error {
 	var errs []error
-	for _, name := range []string{TaskFile, PasswordFile, S3File, ConfigDir, RepositoryLink, DatabasesDir, PauseFile, lateFile} {
+	for _, name := range []string{TaskFile, PasswordFile, S3File, ConfigDir, RepositoryLink, DatabasesDir, PauseFile, lateFile, OwnDir} {
 		errs = append(errs, os.RemoveAll(h.dir(acct, name)))
 	}
 	return errors.Join(errs...)

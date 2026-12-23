@@ -28,6 +28,7 @@ type service struct {
 	// credentials where systemd put those.
 	restic                               string
 	files, databases, containers, config string
+	own                                  string
 	out, credentials, cache, tmp         string
 	log                                  io.Writer
 	// dir is where restic runs, if that matters.
@@ -95,7 +96,7 @@ func Main(ctx context.Context, args []string, log io.Writer) error {
 		return errors.New("usage: innkeeperd backup step|read, pause|resume|release ACCOUNT, or unpack FOLDER [SKIP...] (systemd and the agent start these)")
 	}
 	s := &service{
-		restic: runtimes.Restic, files: insideFiles, databases: insideDatabases, containers: insideContainers, config: insideConfig, out: insideOut,
+		restic: runtimes.Restic, files: insideFiles, databases: insideDatabases, containers: insideContainers, config: insideConfig, own: insideOwn, out: insideOut,
 		credentials: os.Getenv("CREDENTIALS_DIRECTORY"), cache: os.Getenv("CACHE_DIRECTORY"), tmp: os.TempDir(), log: log,
 	}
 	if s.credentials == "" {
@@ -120,9 +121,14 @@ func (s *service) task() (Task, error) {
 	return t, nil
 }
 
-// next is the step to do: each leaves a file behind.
-func (s *service) next() string {
-	for _, step := range []struct{ leaves, name string }{{firstFile, "first"}, {ResultFile, "second"}} {
+// next is the step to do: each leaves a file behind. Nothing changes what is
+// backed up of Innkeeper itself, so one pass is enough.
+func (s *service) next(t Task) string {
+	steps := []struct{ leaves, name string }{{firstFile, "first"}, {ResultFile, "second"}}
+	if t.Account == Own {
+		steps = steps[1:]
+	}
+	for _, step := range steps {
 		if _, err := os.Stat(filepath.Join(s.out, step.leaves)); err != nil { //nolint:gosec // the sandbox's own folder
 			return step.name
 		}
@@ -138,7 +144,7 @@ func (s *service) step(ctx context.Context) error {
 		return err
 	}
 	r := Result{ID: t.ID}
-	switch s.next() {
+	switch s.next(t) {
 	case "first":
 		// It does most of the work, while the project runs. Only what is
 		// wrong with the repository is of interest here.
@@ -246,6 +252,10 @@ const RestoreFolder = ".innkeeper-restore-"
 // backup runs one pass, and makes the repository if there is none. The second
 // value says why there is no snapshot, or is empty.
 func (s *service) backup(ctx context.Context, t Task, tags ...string) (output, string) {
+	if t.Account == Own {
+		args := append([]string{"backup", "--json", "--quiet", "--host", "innkeeper", "--group-by", "host"}, tags...)
+		return s.store(ctx, t, append(args, s.own)...)
+	}
 	args := []string{"backup", "--json", "--quiet", "--host", t.Account, "--group-by", "host", "--exclude-caches"}
 	args = append(args, tags...)
 	for _, e := range excluded {
@@ -264,15 +274,24 @@ func (s *service) backup(ctx context.Context, t Task, tags ...string) (output, s
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		s.lacks = "The data of the project's container apps could not be read: it is not where it should be"
 	}
+	return s.store(ctx, t, args...)
+}
+
+// store runs restic's backup, and makes the repository if there is none.
+func (s *service) store(ctx context.Context, t Task, args ...string) (output, string) {
 	out := s.unlocked(ctx, t, args...)
 	if out.code == exitNoRepository {
 		if made := s.exec(ctx, t, "init"); made.code != 0 {
-			return made, made.problem("make the project's repository")
+			return made, made.problem("make the repository")
 		}
 		out = s.exec(ctx, t, args...)
 	}
 	if out.code != 0 && out.code != exitSomeUnread {
-		return out, out.problem("back the project up")
+		what := "back the project up"
+		if t.Account == Own {
+			what = "back Innkeeper up"
+		}
+		return out, out.problem(what)
 	}
 	return out, ""
 }
@@ -298,8 +317,10 @@ func (s *service) unlocked(ctx context.Context, t Task, args ...string) output {
 
 // tidy removes old backups, and checks the repository if that is asked for.
 func (s *service) tidy(ctx context.Context, t Task, r *Result) {
-	// The first pass, and those of backups that were cut short.
-	s.unlocked(ctx, t, "forget", "--quiet", "--group-by", "", "--tag", firstPass, "--unsafe-allow-remove-all")
+	if t.Account != Own {
+		// The first pass, and those of backups that were cut short.
+		s.unlocked(ctx, t, "forget", "--quiet", "--group-by", "", "--tag", firstPass, "--unsafe-allow-remove-all")
+	}
 	if t.BeforeRestore {
 		return // the backup that is put back may be the oldest
 	}

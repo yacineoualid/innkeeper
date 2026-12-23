@@ -58,8 +58,12 @@ func (s *service) test(ctx context.Context, t *testing.T, task Task) Result {
 	for _, name := range []string{firstFile, ResultFile} { // the agent makes the folder anew
 		_ = os.Remove(filepath.Join(s.out, name))
 	}
-	for _, step := range []string{"first", "second", "tidy"} {
-		if got := s.next(); got != step {
+	steps := []string{"first", "second", "tidy"}
+	if task.Account == Own {
+		steps = steps[1:]
+	}
+	for _, step := range steps {
+		if got := s.next(task); got != step {
 			t.Errorf("the step after %q would be %q", step, got)
 		}
 		if err := s.step(ctx); err != nil {

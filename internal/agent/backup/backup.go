@@ -16,6 +16,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
+	"github.com/yacineoualid/innkeeper/internal/ownbackup"
 )
 
 const (
@@ -29,9 +30,14 @@ const (
 )
 
 // Unit is the service that backs an account up, from the agent's package.
-func Unit(acct string) string { return "innkeeper-backup@" + acct + ".service" }
+func Unit(acct string) string {
+	if acct == Own {
+		return ownUnit
+	}
+	return "innkeeper-backup@" + acct + ".service"
+}
 
-// Units matches all of them.
+// Units matches those of all accounts.
 const Units = "innkeeper-backup@*.service"
 
 // What is in an account's folder in Dir. The first three reach the service as
@@ -62,6 +68,7 @@ const (
 	insideDatabases  = "/databases"
 	insideContainers = "/containers"
 	insideConfig     = "/config"
+	insideOwn        = ownbackup.Inside
 	insideOut        = "/out"
 	insideRepository = "/repository"
 )
@@ -150,11 +157,16 @@ var passwordForm = regexp.MustCompile(`^[A-Za-z0-9_-]{32,128}$`)
 
 // Check checks what the agent was asked before any of it is used.
 func Check(id, acct, repository, password string, keep Keep, checkPart uint32, forget ...string) error {
+	if account.CheckName(acct) != nil {
+		return errors.New("the account name is not valid")
+	}
+	return check(id, repository, password, keep, checkPart, forget...)
+}
+
+func check(id, repository, password string, keep Keep, checkPart uint32, forget ...string) error {
 	switch {
 	case checkID(id) != nil:
 		return errors.New("the backup's ID is not valid")
-	case account.CheckName(acct) != nil:
-		return errors.New("the account name is not valid")
 	case checkID(repository) != nil:
 		return errors.New("the repository's ID is not valid")
 	case !passwordForm.MatchString(password):

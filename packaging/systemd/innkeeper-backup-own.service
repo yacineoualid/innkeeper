@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Backs Innkeeper itself up (ADR-0028, decision 11). The agent starts it, after
+# it gathered in /var/lib/innkeeper/backup/.innkeeper what goes into the backup:
+# the control plane's database and key, and the server's settings and identity.
+[Unit]
+Description=Innkeeper: backing up Innkeeper itself
+Documentation=https://github.com/yacineoualid/innkeeper
+After=network.target
+CollectMode=inactive-or-failed
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+# The backup, then old ones are removed.
+ExecStart=/usr/bin/innkeeperd backup step
+ExecStart=/usr/bin/innkeeperd backup step
+TimeoutStartSec=3h
+TimeoutStopSec=60
+KillMode=mixed
+SyslogIdentifier=innkeeper-backup
+
+# As innkeeper-backup-copy@.service, but without any privilege: what it reads
+# is its own.
+User=innkeeper-backup
+Group=innkeeper-backup
+AmbientCapabilities=
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+
+# It sees what was gathered, and nothing else of the server.
+TemporaryFileSystem=/:ro
+BindReadOnlyPaths=/var/lib/innkeeper/backup/.innkeeper/own:/innkeeper:norbind
+BindPaths=/var/lib/innkeeper/backup/.innkeeper/out:/out:norbind
+# The folder where backups go, if that is a directory of the server.
+BindPaths=-/var/lib/innkeeper/backup/.innkeeper/repository:/repository:norbind
+BindReadOnlyPaths=/usr/bin/innkeeperd /opt/innkeeper/tools
+# To reach a bucket: names, and whom to trust.
+BindReadOnlyPaths=-/etc/resolv.conf -/etc/hosts -/etc/nsswitch.conf -/etc/ssl -/etc/pki -/usr/share/ca-certificates
+CacheDirectory=innkeeper-backup/.innkeeper
+CacheDirectoryMode=0700
+PrivateTmp=yes
+
+# What is to be done, the recovery key and the bucket's key.
+LoadCredential=task:/var/lib/innkeeper/backup/.innkeeper/task
+LoadCredential=password:/var/lib/innkeeper/backup/.innkeeper/password
+LoadCredential=s3:/var/lib/innkeeper/backup/.innkeeper/s3
+
+# The server's other work goes first.
+Nice=19
+CPUSchedulingPolicy=batch
+IOSchedulingClass=idle
+
+UMask=0077
+PrivateDevices=yes
+ProtectProc=invisible
+ProcSubset=pid
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+# As the projects' own services on AlmaLinux (ADR-0005, decision 4); ignored
+# where there is no SELinux.
+SELinuxContext=-system_u:system_r:unconfined_service_t:s0

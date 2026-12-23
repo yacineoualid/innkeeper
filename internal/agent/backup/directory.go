@@ -130,16 +130,16 @@ func tryDirectory(root, dir string) (sameDisk bool, err error) {
 	return here.Dev == homes.Dev, nil
 }
 
-// prepareDirectory makes a project's folder in a directory for backups, the
+// prepareDirectory makes a repository's folder in a directory for backups, the
 // service's own, and returns it.
-func prepareDirectory(root, dir, repository string, uid, gid int, chown func(name string, uid, gid int) error) (string, error) {
+func prepareDirectory(root, dir, folder string, uid, gid int, chown func(name string, uid, gid int) error) (string, error) {
 	if err := checkDirectory(dir); err != nil {
 		return "", err
 	}
 	if _, err := os.Lstat(filepath.Join(root, dir, marker)); err != nil {
 		return "", fmt.Errorf("%s is not as it was when it was tried: if it is on a disk of its own, that is not mounted. Otherwise save the place again in Settings", dir)
 	}
-	at, err := openDirectory(root, filepath.Join(dir, filepath.Dir(folder(repository))))
+	at, err := openDirectory(root, filepath.Join(dir, filepath.Dir(folder)))
 	if err != nil {
 		return "", err
 	}
@@ -148,7 +148,7 @@ func prepareDirectory(root, dir, repository string, uid, gid int, chown func(nam
 	} else if free < minFree {
 		return "", fmt.Errorf("the disk of %s is nearly full: less than 1 GB is left", dir)
 	}
-	at = filepath.Join(at, repository)
+	at = filepath.Join(at, filepath.Base(folder))
 	if err := os.Mkdir(at, 0o700); err != nil && !errors.Is(err, fs.ErrExist) {
 		return "", err
 	}
@@ -159,11 +159,11 @@ func prepareDirectory(root, dir, repository string, uid, gid int, chown func(nam
 }
 
 // existingDirectory returns a project's folder in a directory that has one.
-func existingDirectory(root, dir, repository string) (string, error) {
+func existingDirectory(root, dir, folder string) (string, error) {
 	if err := checkDirectory(dir); err != nil {
 		return "", err
 	}
-	at := filepath.Join(root, dir, folder(repository))
+	at := filepath.Join(root, dir, folder)
 	if fi, err := os.Lstat(at); err != nil || !fi.IsDir() {
 		return "", fmt.Errorf("the backups are not in %s any longer: if it is on a disk of its own, that is not mounted", dir)
 	}

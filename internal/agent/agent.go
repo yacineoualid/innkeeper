@@ -21,6 +21,7 @@ import (
 	"math/rand/v2"
 	"net"
 	"os"
+	"path/filepath"
 	"reflect"
 	"sync"
 	"time"
@@ -113,6 +114,9 @@ func New(cfg Config, log *slog.Logger) *Agent {
 		if m, ok := procs.runtimes.(*runtimes.Manager); ok {
 			accts.backups = newBackups(m.EnsureTool, dbs)
 			accts.backups.webGroup = web.webGroupID
+			for _, f := range []string{nodeFile, keyPairFile, caFile} {
+				accts.backups.identity = append(accts.backups.identity, filepath.Join(cfg.StateDir, f))
+			}
 			accts.restores = newRestores(accts.backups, web, procs, apps)
 		}
 		cfg.Reconcilers = map[string]Reconciler{
