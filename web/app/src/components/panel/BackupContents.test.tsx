@@ -1,0 +1,216 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { create } from "@bufbuild/protobuf";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
+import {
+  BackupFileType,
+  BackupPlaceSchema,
+  BackupSchema,
+  BackupService,
+  BackupState,
+  ListBackupsResponseSchema,
+  type Restore,
+  RestoreItemSchema,
+  RestoreSchema,
+  RestoreState,
+} from "@innkeeper/api";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { expectAccessible, renderWithApi } from "../test-utils.tsx";
+import { Backups } from "./Backups.tsx";
+
+const at = (iso: string) => timestampFromDate(new Date(iso));
+
+const folders: Record<string, { name: string; type: BackupFileType; size?: bigint }[]> = {
+  "": [
+    { name: "sites", type: BackupFileType.FOLDER },
+    { name: "current", type: BackupFileType.LINK },
+    { name: "notes.txt", type: BackupFileType.FILE, size: 2048n },
+  ],
+  sites: [
+    { name: "blog", type: BackupFileType.FOLDER },
+    { name: "press", type: BackupFileType.FOLDER },
+  ],
+};
+
+function open(restore: (req: unknown) => void = () => {}, restores: Restore[] = []) {
+  const now = restores;
+  return renderWithApi(
+    <Backups projectId="a1" canManage />,
+    createRouterTransport(({ service }) => {
+      service(BackupService, {
+        listBackups: () =>
+          create(ListBackupsResponseSchema, {
+            place: create(BackupPlaceSchema, { name: "/srv/backups" }),
+            nightly: true,
+            restores: now,
+            backups: [
+              create(BackupSchema, {
+                id: "b2",
+                state: BackupState.FAILED,
+                createdAt: at("2026-12-23T02:00:00Z"),
+              }),
+              create(BackupSchema, {
+                id: "b1",
+                state: BackupState.SUCCEEDED,
+                createdAt: at("2026-12-22T02:00:00Z"),
+              }),
+            ],
+          }),
+        listBackupFiles: (req) => {
+          const files = folders[req.path];
+          if (!files) throw new ConnectError("the backup has no such folder", Code.NotFound);
+          return { files };
+        },
+        listBackupDatabases: () => ({
+          databases: [
+            { engine: "mariadb", name: "alice_shop", bytes: 1024n, exists: true },
+            { engine: "postgresql", name: "alice_gone", bytes: 10n, exists: false },
+          ],
+        }),
+        restoreBackup: (req) => {
+          restore(req);
+          const r = create(RestoreSchema, {
+            id: "r1",
+            state: RestoreState.BACKING_UP,
+            inPlace: req.inPlace,
+            items: req.items,
+            createdAt: at("2026-12-23T10:00:00Z"),
+            backupAt: at("2026-12-22T02:00:00Z"),
+          });
+          now.unshift(r);
+          return { restore: r };
+        },
+      });
+    }),
+  );
+}
+
+const lookInside = async () => {
+  const buttons = await screen.findAllByRole("button", { name: /^Look inside the backup/ });
+  expect(buttons).toHaveLength(1); // not into one that failed
+  fireEvent.click(buttons[0] as HTMLElement);
+  await screen.findByRole("list", { name: "Files in the home" });
+  await screen.findByRole("checkbox", { name: "alice_shop" });
+};
+
+describe("BackupContents", () => {
+  it("puts a site and its database back in place, once that is confirmed", async () => {
+    const restore = vi.fn();
+    const { container } = open(restore);
+    await lookInside();
+    await expectAccessible(container);
+    expect(screen.getByRole("button", { name: "Put back" })).toBeDisabled();
+    // A link comes with its folder only.
+    expect(screen.queryByRole("checkbox", { name: "Choose current" })).toBeNull();
+    expect(screen.getByText(/it comes back with its folder/)).toBeInTheDocument();
+    expect(screen.getByText(/the project no longer has it/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "alice_shop" }));
+    fireEvent.click(screen.getByRole("button", { name: "sites, folder" }));
+    const list = await screen.findByRole("list", { name: "Files in sites" });
+    fireEvent.click(within(list).getByRole("checkbox", { name: "Choose press" }));
+    const chosen = screen.getByRole("list", { name: "Chosen" });
+    expect(
+      within(chosen)
+        .getAllByRole("listitem")
+        .map((i) => i.textContent),
+    ).toEqual(["the database alice_shop", "sites/press"]);
+
+    fireEvent.click(screen.getByRole("radio", { name: "In place of what is there" }));
+    fireEvent.click(screen.getByRole("button", { name: "Put back" }));
+    const dialog = await screen.findByRole("dialog", { name: /in place of what is there/ });
+    expect(within(dialog).getByText("sites/press")).toBeInTheDocument();
+    expect(restore).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Back up and put back" }));
+
+    // Back in the list, it shows how that does.
+    const put = await screen.findByRole("region", { name: "Put back" });
+    expect(await within(put).findByText("Backing up first")).toBeInTheDocument();
+    expect(put).toHaveTextContent("in place");
+    expect(restore.mock.calls[0]?.[0]).toMatchObject({
+      backupId: "b1",
+      inPlace: true,
+      items: [
+        { item: { case: "database", value: { engine: "mariadb", name: "alice_shop" } } },
+        { item: { case: "file", value: "sites/press" } },
+      ],
+    });
+  });
+
+  it("does not take a folder and what is in it", async () => {
+    const restore = vi.fn();
+    open(restore);
+    await lookInside();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Choose sites" }));
+    expect(screen.getByRole("checkbox", { name: "Choose all of the home" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "sites, folder" }));
+    const list = await screen.findByRole("list", { name: "Files in sites" });
+    const press = within(list).getByRole("checkbox", { name: "Choose press" });
+    expect(press).toBeChecked();
+    expect(press).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Leave out sites" }));
+    expect(press).not.toBeChecked();
+    expect(press).toBeEnabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Home" }));
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Choose all of the home" }));
+    fireEvent.click(screen.getByRole("radio", { name: "In place of what is there" }));
+    expect(screen.getByText(/All of the home cannot go in place/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Put back" })).toBeDisabled();
+    // Beside, it goes at once.
+    fireEvent.click(screen.getByRole("radio", { name: "Beside what is there" }));
+    fireEvent.click(screen.getByRole("button", { name: "Put back" }));
+    await waitFor(() => expect(restore).toHaveBeenCalled());
+    expect(restore.mock.calls[0]?.[0]).toMatchObject({ inPlace: false });
+  });
+
+  it("says why it could not start, and keeps the choice", async () => {
+    open(() => {
+      throw new ConnectError("the project is being backed up", Code.FailedPrecondition);
+    });
+    await lookInside();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Choose notes.txt" }));
+    fireEvent.click(screen.getByRole("button", { name: "Put back" }));
+    expect(await screen.findByText(/is being backed up/)).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Choose notes.txt" })).toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "All backups" }));
+    expect(await screen.findByRole("list", { name: "Backups" })).toBeInTheDocument();
+  });
+
+  it("shows what was put back, and where it is", async () => {
+    const entry = (id: string, state: RestoreState, more: object) =>
+      create(RestoreSchema, {
+        id,
+        state,
+        createdAt: at("2026-12-23T10:00:00Z"),
+        backupAt: at("2026-12-22T02:00:00Z"),
+        ...more,
+      });
+    const item = (value: object) => create(RestoreItemSchema, { item: value as never });
+    open(undefined, [
+      entry("r3", RestoreState.SUCCEEDED, {
+        folder: "restored-2026-12-22-0200",
+        items: [
+          item({ case: "file", value: "" }),
+          item({
+            case: "database",
+            value: { engine: "mariadb", name: "alice_shop", to: "alice_shop_1222" },
+          }),
+        ],
+      }),
+      entry("r2", RestoreState.FAILED, { inPlace: true, problem: "Everything is as it was." }),
+      entry("r1", RestoreState.INCOMPLETE, { inPlace: true }),
+    ]);
+    const put = await screen.findByRole("region", { name: "Put back" });
+    expect(put).toHaveTextContent("all of the home");
+    expect(put).toHaveTextContent("the database alice_shop, as alice_shop_1222");
+    expect(put).toHaveTextContent("The files are in restored-2026-12-22-0200");
+    expect(put).toHaveTextContent("Nobody has rights on a new database yet.");
+    expect(put).toHaveTextContent("Everything is as it was.");
+    expect(within(put).queryByText("Done, but not all")).toBeNull();
+    fireEvent.click(within(put).getByRole("button", { name: "Show all 3" }));
+    expect(within(put).getByText("Done, but not all")).toBeInTheDocument();
+  });
+});

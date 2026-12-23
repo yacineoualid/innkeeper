@@ -1,0 +1,387 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { create } from "@bufbuild/protobuf";
+import { createClient } from "@connectrpc/connect";
+import { useQuery, useTransport } from "@connectrpc/connect-query";
+import {
+  type Backup,
+  type BackupDatabase,
+  type BackupFile,
+  BackupFileType,
+  BackupService,
+  type RestoreItem,
+  RestoreItemSchema,
+} from "@innkeeper/api";
+import {
+  Button,
+  Checkbox,
+  ChoiceGroup,
+  Dialog,
+  DialogClose,
+  Notice,
+  PrimaryButton,
+} from "@innkeeper/ui";
+import { ArrowLeft, ChevronRight, File, FileText, Folder, Link2, X } from "lucide-react";
+import { type ReactNode, useState } from "react";
+import { describeItem, engineNames, itemKey, overlaps } from "../../lib/backups.ts";
+import { errorMessage } from "../../lib/errors.ts";
+import { breadcrumbs, joinPath, parentPath } from "../../lib/files.ts";
+import { formatTime } from "../../lib/format.ts";
+import { formatBytes } from "../../lib/nodes.ts";
+
+type Mode = "beside" | "in-place";
+
+const fileItem = (file: string) =>
+  create(RestoreItemSchema, { item: { case: "file", value: file } });
+const databaseItem = (d: BackupDatabase) =>
+  create(RestoreItemSchema, {
+    item: { case: "database", value: { engine: d.engine, name: d.name } },
+  });
+
+/**
+ * What is in a backup, and a choice of it to put back (ADR-0028, decision 7).
+ * The project's server reads the backup for it, which takes a second or more.
+ */
+export function BackupContents({
+  backup,
+  onClose,
+  onStarted,
+}: {
+  backup: Backup;
+  onClose: () => void;
+  onStarted: () => void;
+}) {
+  const transport = useTransport();
+  const [chosen, setChosen] = useState<RestoreItem[]>([]);
+  const [mode, setMode] = useState<Mode>("beside");
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<string>();
+
+  const keys = new Set(chosen.map(itemKey));
+  const toggle = (item: RestoreItem) => {
+    const key = itemKey(item);
+    setFailure(undefined);
+    setChosen(keys.has(key) ? chosen.filter((i) => itemKey(i) !== key) : [...chosen, item]);
+  };
+  const whole = keys.has(itemKey(fileItem("")));
+
+  async function start() {
+    setBusy(true);
+    setFailure(undefined);
+    try {
+      await createClient(BackupService, transport).restoreBackup({
+        backupId: backup.id,
+        items: chosen,
+        inPlace: mode === "in-place",
+      });
+      onStarted();
+    } catch (e) {
+      setFailure(errorMessage(e));
+      setConfirming(false);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section aria-label="Backup" className="flex flex-col gap-5">
+      <div className="flex flex-col items-start gap-2">
+        <Button variant="ghost" size="sm" onClick={onClose}>
+          <ArrowLeft aria-hidden size={14} />
+          All backups
+        </Button>
+        <h3 className="font-semibold">
+          Backup from {formatTime(backup.startedAt ?? backup.createdAt)}
+        </h3>
+        <p className="text-sm text-fg-muted">
+          Choose what to put back. Nothing changes until you start it below.
+        </p>
+      </div>
+
+      <Databases backup={backup} chosen={keys} onToggle={toggle} />
+      <Files backup={backup} chosen={chosen} onToggle={toggle} />
+
+      <div className="flex flex-col gap-4 border-t border-line pt-4">
+        {chosen.length === 0 ? (
+          <p className="text-sm text-fg-muted">Nothing is chosen yet.</p>
+        ) : (
+          <ul aria-label="Chosen" className="flex flex-wrap gap-2 text-sm">
+            {chosen.map((i) => (
+              <li
+                key={itemKey(i)}
+                className="flex items-center gap-1 rounded-md border border-line px-2 py-1"
+              >
+                <span className="break-all">{describeItem(i)}</span>
+                <button
+                  type="button"
+                  aria-label={`Leave out ${describeItem(i)}`}
+                  onClick={() => toggle(i)}
+                  className="rounded p-0.5 text-fg-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-focus"
+                >
+                  <X aria-hidden size={14} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <ChoiceGroup<Mode>
+          legend="Where to"
+          name="restore-mode"
+          value={mode}
+          onChange={setMode}
+          choices={[
+            {
+              value: "beside",
+              label: "Beside what is there",
+              hint: "Files go into a new folder in the project's home, and each database into a new one. Nothing that is there changes.",
+            },
+            {
+              value: "in-place",
+              label: "In place of what is there",
+              hint: "Files and folders take the place of those that are there, with nothing newer left in them. Databases are emptied and filled again. The present state is backed up first and kept for 7 days, so you can undo it.",
+            },
+          ]}
+        />
+        {mode === "in-place" && whole && (
+          <Notice tone="warning">
+            All of the home cannot go in place. Choose single sites or folders.
+          </Notice>
+        )}
+        {failure && <Notice tone="danger">{failure}</Notice>}
+        <div>
+          <PrimaryButton
+            type="button"
+            busy={busy}
+            disabled={busy || chosen.length === 0 || (mode === "in-place" && whole)}
+            onClick={() => (mode === "in-place" ? setConfirming(true) : void start())}
+          >
+            Put back
+          </PrimaryButton>
+        </div>
+      </div>
+
+      <Dialog
+        title="Put it in place of what is there?"
+        description="What was added or changed there since this backup goes. The programs that use it stop answering for a moment, and those that run in these folders are restarted."
+        open={confirming}
+        onOpenChange={(open) => !busy && setConfirming(open)}
+        footer={
+          <>
+            <DialogClose asChild>
+              <Button disabled={busy}>Cancel</Button>
+            </DialogClose>
+            <Button variant="danger" busy={busy} onClick={() => void start()}>
+              Back up and put back
+            </Button>
+          </>
+        }
+      >
+        <ul className="list-disc pl-5 text-sm">
+          {chosen.map((i) => (
+            <li key={itemKey(i)} className="break-all">
+              {describeItem(i)}
+            </li>
+          ))}
+        </ul>
+      </Dialog>
+    </section>
+  );
+}
+
+function Databases({
+  backup,
+  chosen,
+  onToggle,
+}: {
+  backup: Backup;
+  chosen: Set<string>;
+  onToggle: (item: RestoreItem) => void;
+}) {
+  const { data, error, isPending } = useQuery(
+    BackupService.method.listBackupDatabases,
+    { backupId: backup.id },
+    { staleTime: 60_000 },
+  );
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="mb-2 text-sm font-medium">Databases</legend>
+      {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
+      {isPending && <p className="text-sm text-fg-muted">Reading the backup…</p>}
+      {data?.databases.length === 0 && (
+        <p className="text-sm text-fg-muted">There are none in this backup.</p>
+      )}
+      {data?.databases.map((d) => {
+        const item = databaseItem(d);
+        return (
+          <Checkbox
+            key={itemKey(item)}
+            label={d.name}
+            hint={`${engineNames[d.engine] ?? d.engine}, ${formatBytes(d.bytes)}${d.exists ? "" : "; the project no longer has it, so it can only go beside"}`}
+            checked={chosen.has(itemKey(item))}
+            onChange={() => onToggle(item)}
+          />
+        );
+      })}
+    </fieldset>
+  );
+}
+
+const icons: Record<BackupFileType, ReactNode> = {
+  [BackupFileType.UNSPECIFIED]: <File aria-hidden size={16} />,
+  [BackupFileType.FILE]: <FileText aria-hidden size={16} />,
+  [BackupFileType.FOLDER]: <Folder aria-hidden size={16} />,
+  [BackupFileType.LINK]: <Link2 aria-hidden size={16} />,
+  [BackupFileType.OTHER]: <File aria-hidden size={16} />,
+};
+
+const typeNotes: Record<BackupFileType, string> = {
+  [BackupFileType.UNSPECIFIED]: "",
+  [BackupFileType.FILE]: "",
+  [BackupFileType.FOLDER]: "",
+  [BackupFileType.LINK]: "a link: it comes back with its folder",
+  [BackupFileType.OTHER]: "a special file: it is not put back",
+};
+
+function Files({
+  backup,
+  chosen,
+  onToggle,
+}: {
+  backup: Backup;
+  chosen: RestoreItem[];
+  onToggle: (item: RestoreItem) => void;
+}) {
+  const [path, setPath] = useState("");
+  const { data, error, isPending } = useQuery(
+    BackupService.method.listBackupFiles,
+    { backupId: backup.id, path },
+    { staleTime: 60_000 },
+  );
+  const box = (file: string, label: string) => {
+    const item = fileItem(file);
+    const checked = chosen.some((i) => itemKey(i) === itemKey(item));
+    return (
+      <input
+        type="checkbox"
+        aria-label={label}
+        className="size-4 shrink-0 accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-60"
+        checked={checked || chosen.some((i) => covers(i, file))}
+        // A folder that is chosen brings what is in it.
+        disabled={!checked && chosen.some((i) => overlaps(i, file))}
+        onChange={() => onToggle(item)}
+      />
+    );
+  };
+  return (
+    <section aria-label="Files in the backup" className="flex flex-col gap-3">
+      <h4 className="text-sm font-medium">Files</h4>
+      <nav aria-label="Folder in the backup">
+        <ol className="flex flex-wrap items-center gap-1 text-sm">
+          {breadcrumbs(path).map((c, i, all) => (
+            <li key={c.path} className="flex items-center gap-1">
+              {i > 0 && <ChevronRight aria-hidden size={14} className="text-fg-muted" />}
+              {i === all.length - 1 ? (
+                <span aria-current="location" className="font-medium break-all">
+                  {c.label}
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setPath(c.path)}
+                  className="rounded break-all text-primary-fg underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-focus"
+                >
+                  {c.label}
+                </button>
+              )}
+            </li>
+          ))}
+        </ol>
+      </nav>
+      {error && (
+        <div className="flex flex-col items-start gap-2">
+          <Notice tone="danger">{errorMessage(error)}</Notice>
+          {path !== "" && <Button onClick={() => setPath(parentPath(path))}>Back</Button>}
+        </div>
+      )}
+      {isPending && <p className="text-sm text-fg-muted">Reading the backup…</p>}
+      {data?.truncated && (
+        <Notice tone="info">
+          This folder has more entries than the panel lists. Choose the folder itself to put all of
+          it back.
+        </Notice>
+      )}
+      {data && data.files.length === 0 && (
+        <p className="text-sm text-fg-muted">This folder is empty.</p>
+      )}
+      {data && data.files.length > 0 && (
+        <ul
+          aria-label={path === "" ? "Files in the home" : `Files in ${path}`}
+          className="max-h-96 divide-y divide-line overflow-y-auto rounded-md border border-line"
+        >
+          <li className="flex items-center gap-3 px-3 py-2 text-sm">
+            {box(path, path === "" ? "Choose all of the home" : `Choose all of ${path}`)}
+            <span>{path === "" ? "All of the home" : "All of this folder"}</span>
+          </li>
+          {data.files.map((f) => (
+            <Row
+              key={f.name}
+              file={f}
+              choose={box(joinPath(path, f.name), `Choose ${f.name}`)}
+              onOpen={() => setPath(joinPath(path, f.name))}
+            />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** Whether a choice brings a file because it is in a folder of it. */
+function covers(i: RestoreItem, file: string): boolean {
+  return (
+    i.item.case === "file" &&
+    i.item.value !== file &&
+    (i.item.value === "" || file.startsWith(`${i.item.value}/`))
+  );
+}
+
+function Row({
+  file: f,
+  choose,
+  onOpen,
+}: {
+  file: BackupFile;
+  choose: ReactNode;
+  onOpen: () => void;
+}) {
+  const goes = f.type === BackupFileType.FILE || f.type === BackupFileType.FOLDER;
+  return (
+    <li className="flex items-center gap-3 px-3 py-2 text-sm">
+      {goes ? choose : <span className="size-4 shrink-0" />}
+      <span className="shrink-0 text-fg-muted">{icons[f.type]}</span>
+      <span className="min-w-0 flex-1">
+        {f.type === BackupFileType.FOLDER ? (
+          <button
+            type="button"
+            onClick={onOpen}
+            aria-label={`${f.name}, folder`}
+            className="rounded text-left break-all text-primary-fg underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-focus"
+          >
+            {f.name}
+          </button>
+        ) : (
+          <span className="break-all">{f.name}</span>
+        )}
+        {typeNotes[f.type] && (
+          <span className="block text-xs text-fg-muted">{typeNotes[f.type]}</span>
+        )}
+      </span>
+      <span className="shrink-0 whitespace-nowrap text-fg-muted">
+        {f.type === BackupFileType.FILE ? formatBytes(f.size) : ""}
+      </span>
+      <span className="hidden shrink-0 whitespace-nowrap text-fg-muted sm:inline">
+        {formatTime(f.modifiedAt, "")}
+      </span>
+    </li>
+  );
+}

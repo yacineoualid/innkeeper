@@ -85,6 +85,7 @@ const actions: Record<string, string> = {
   "backup.started": "Backup started",
   "backup.nightly_changed": "Nightly backups turned on or off",
   "backup.access_shown": "Backups' password shown on the server",
+  "backup.restore_started": "Backup put back",
   "setup.answers_saved": "Setup answers saved",
   "setup.secret_set": "Settings secret stored",
   "setup.secret_cleared": "Settings secret removed",

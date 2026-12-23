@@ -7,6 +7,9 @@ import {
   type BackupRetention,
   BackupState,
   OldVersions,
+  type Restore,
+  type RestoreItem,
+  RestoreState,
 } from "@innkeeper/api";
 import type { Tone } from "@innkeeper/ui";
 import { formatBytes } from "./nodes.ts";
@@ -17,6 +20,7 @@ export const backupKinds: Record<BackupKind, string> = {
   [BackupKind.UNSPECIFIED]: "Backup",
   [BackupKind.NIGHTLY]: "Nightly",
   [BackupKind.MANUAL]: "By hand",
+  [BackupKind.BEFORE_RESTORE]: "Before something was put back; kept for 7 days",
 };
 
 const states: Record<BackupState, { label: string; tone: Tone }> = {
@@ -36,6 +40,61 @@ export function describeBackupState(state: BackupState): { label: string; tone: 
 /** Whether a backup waits or runs. */
 export function goesOn(b: Backup): boolean {
   return b.state === BackupState.WAITING || b.state === BackupState.RUNNING;
+}
+
+/** Whether something can be put back from a backup. */
+export function usable(b: Backup): boolean {
+  return b.state === BackupState.SUCCEEDED || b.state === BackupState.INCOMPLETE;
+}
+
+const restoreStates: Record<RestoreState, { label: string; tone: Tone }> = {
+  [RestoreState.UNSPECIFIED]: { label: "Unknown", tone: "neutral" },
+  [RestoreState.WAITING]: { label: "Waiting", tone: "neutral" },
+  [RestoreState.BACKING_UP]: { label: "Backing up first", tone: "info" },
+  [RestoreState.RUNNING]: { label: "Running", tone: "info" },
+  [RestoreState.SUCCEEDED]: { label: "Done", tone: "success" },
+  [RestoreState.INCOMPLETE]: { label: "Done, but not all", tone: "warning" },
+  [RestoreState.FAILED]: { label: "Failed", tone: "danger" },
+};
+
+/** A restore's state, as a badge shows it. */
+export function describeRestoreState(state: RestoreState): { label: string; tone: Tone } {
+  return restoreStates[state] ?? restoreStates[RestoreState.UNSPECIFIED];
+}
+
+/** Whether a restore waits or runs. */
+export function restoring(r: Restore): boolean {
+  return (
+    r.state === RestoreState.WAITING ||
+    r.state === RestoreState.BACKING_UP ||
+    r.state === RestoreState.RUNNING
+  );
+}
+
+export const engineNames: Record<string, string> = { mariadb: "MariaDB", postgresql: "PostgreSQL" };
+
+/** What tells a part of a backup from the others. */
+export function itemKey(i: RestoreItem): string {
+  return i.item.case === "database"
+    ? `database:${i.item.value.engine}:${i.item.value.name}`
+    : `file:${i.item.value ?? ""}`;
+}
+
+/** A part of a backup, for people, such as "the database alice_shop". */
+export function describeItem(i: RestoreItem): string {
+  if (i.item.case === "database") {
+    const { name, to } = i.item.value;
+    return to && to !== name ? `the database ${name}, as ${to}` : `the database ${name}`;
+  }
+  return i.item.value || "all of the home";
+}
+
+/** Whether a choice and a file are one in the other. */
+export function overlaps(i: RestoreItem, file: string): boolean {
+  if (i.item.case !== "file") return false;
+  const other = i.item.value;
+  const has = (dir: string, p: string) => dir === "" || p === dir || p.startsWith(`${dir}/`);
+  return has(other, file) || has(file, other);
 }
 
 /** What a backup holds, such as "1,204 files, 61.0 MiB; 1.2 MiB added". */

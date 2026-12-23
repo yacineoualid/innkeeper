@@ -2,7 +2,12 @@
 
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
-import { type Backup, BackupService, type BackupPlace as Place } from "@innkeeper/api";
+import {
+  type Backup,
+  BackupService,
+  type BackupPlace as Place,
+  type Restore,
+} from "@innkeeper/api";
 import { Badge, Button, Card, Notice, Switch } from "@innkeeper/ui";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
@@ -10,15 +15,22 @@ import {
   backupKinds,
   backupSize,
   describeBackupState,
+  describeItem,
+  describeRestoreState,
   goesOn,
+  itemKey,
   placeAdvice,
+  restoring,
+  usable,
 } from "../../lib/backups.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
 import { formatBytes } from "../../lib/nodes.ts";
+import { BackupContents } from "./BackupContents.tsx";
 
-/** How many backups are shown until more are asked for. */
+/** How many backups, and what was put back, are shown until more are asked for. */
 const few = 10;
+const fewRestores = 2;
 
 /** A project's backups, and how it is backed up (ADR-0028). */
 export function Backups({ projectId, canManage }: { projectId: string; canManage: boolean }) {
@@ -26,11 +38,17 @@ export function Backups({ projectId, canManage }: { projectId: string; canManage
   const { data, error, isPending, refetch } = useQuery(
     BackupService.method.listBackups,
     { accountId: projectId },
-    { refetchInterval: (query) => (query.state.data?.backups.some(goesOn) ? 2_000 : 60_000) },
+    {
+      refetchInterval: (query) =>
+        query.state.data?.backups.some(goesOn) || query.state.data?.restores.some(restoring)
+          ? 2_000
+          : 60_000,
+    },
   );
   const [busy, setBusy] = useState<"start" | "nightly">();
   const [failure, setFailure] = useState<string>();
   const [all, setAll] = useState(false);
+  const [opened, setOpened] = useState<Backup>();
 
   async function act(what: "start" | "nightly", call: () => Promise<unknown>) {
     setBusy(what);
@@ -48,6 +66,21 @@ export function Backups({ projectId, canManage }: { projectId: string; canManage
   const client = createClient(BackupService, transport);
   const place = data?.place;
   const backups = data?.backups ?? [];
+  const restores = data?.restores ?? [];
+  if (opened) {
+    return (
+      <Card title="Backups">
+        <BackupContents
+          backup={opened}
+          onClose={() => setOpened(undefined)}
+          onStarted={() => {
+            setOpened(undefined);
+            void refetch();
+          }}
+        />
+      </Card>
+    );
+  }
   return (
     <Card title="Backups">
       <div className="flex flex-col gap-4">
@@ -96,13 +129,19 @@ export function Backups({ projectId, canManage }: { projectId: string; canManage
           <Notice tone="warning">Nightly backups are off for this project.</Notice>
         )}
         {failure && <Notice tone="danger">{failure}</Notice>}
+        {restores.length > 0 && <Restores restores={restores} />}
         {place && backups.length === 0 && (
           <p className="text-sm text-fg-muted">There are no backups yet.</p>
         )}
         {backups.length > 0 && (
           <ul aria-label="Backups" className="divide-y divide-line">
             {(all ? backups : backups.slice(0, few)).map((b) => (
-              <BackupItem key={b.id} backup={b} here={place?.name} />
+              <BackupItem
+                key={b.id}
+                backup={b}
+                here={place?.name}
+                onOpen={canManage && usable(b) ? () => setOpened(b) : undefined}
+              />
             ))}
           </ul>
         )}
@@ -128,8 +167,8 @@ function PlaceNotes({ place, stored }: { place: Place; stored: bigint }) {
         </p>
         <p className="text-fg-muted">
           While its files are copied, the project stands still, usually for a second or two:
-          visitors wait and lose nothing. Putting backups back from this page comes with the next
-          version.
+          visitors wait and lose nothing. Putting back the data of container apps from this page
+          comes with the next version.
         </p>
       </div>
       {placeAdvice(place).map((advice) => (
@@ -141,7 +180,75 @@ function PlaceNotes({ place, stored }: { place: Place; stored: bigint }) {
   );
 }
 
-function BackupItem({ backup: b, here }: { backup: Backup; here?: string }) {
+/** What was put back from backups. */
+function Restores({ restores }: { restores: Restore[] }) {
+  const [all, setAll] = useState(false);
+  return (
+    <section
+      aria-label="Put back"
+      className="flex flex-col gap-2 rounded-md border border-line p-3"
+    >
+      <h3 className="text-sm font-medium">Put back</h3>
+      <ul className="divide-y divide-line">
+        {(all ? restores : restores.slice(0, fewRestores)).map((r) => (
+          <RestoreEntry key={r.id} restore={r} />
+        ))}
+      </ul>
+      {!all && restores.length > fewRestores && (
+        <div>
+          <Button size="sm" onClick={() => setAll(true)}>
+            Show all {restores.length}
+          </Button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function RestoreEntry({ restore: r }: { restore: Restore }) {
+  const { label, tone } = describeRestoreState(r.state);
+  return (
+    <li className="flex flex-col gap-1 py-2 text-sm">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="tabular-nums">{formatTime(r.createdAt)}</span>
+        <Badge tone={tone}>{label}</Badge>
+        <span className="text-fg-muted">
+          From {formatTime(r.backupAt)}, {r.inPlace ? "in place" : "beside what is there"}
+        </span>
+      </div>
+      <ul className="list-disc pl-5">
+        {r.items.map((i) => (
+          <li key={itemKey(i)} className="break-all">
+            {describeItem(i)}
+          </li>
+        ))}
+      </ul>
+      {r.folder && (
+        <p>
+          The files are in <span className="font-mono text-xs break-all">{r.folder}</span> in the
+          project's home.
+        </p>
+      )}
+      {!r.inPlace && !restoring(r) && r.items.some((i) => i.item.case === "database") && (
+        <p className="text-fg-muted">
+          Nobody has rights on a new database yet. Give them to a user under Databases, or look at
+          it with the tools there.
+        </p>
+      )}
+      {r.problem && <p className="break-words">{r.problem}</p>}
+    </li>
+  );
+}
+
+function BackupItem({
+  backup: b,
+  here,
+  onOpen,
+}: {
+  backup: Backup;
+  here?: string;
+  onOpen?: () => void;
+}) {
   const { label, tone } = describeBackupState(b.state);
   const size = backupSize(b);
   return (
@@ -150,6 +257,16 @@ function BackupItem({ backup: b, here }: { backup: Backup; here?: string }) {
         <span className="tabular-nums">{formatTime(b.startedAt ?? b.createdAt)}</span>
         <Badge tone={tone}>{label}</Badge>
         <span className="text-fg-muted">{backupKinds[b.kind]}</span>
+        {onOpen && (
+          <Button
+            size="sm"
+            className="ml-auto"
+            aria-label={`Look inside the backup from ${formatTime(b.startedAt ?? b.createdAt)}`}
+            onClick={onOpen}
+          >
+            Look inside
+          </Button>
+        )}
       </div>
       {size && <p className="text-fg-muted">{size}</p>}
       {b.place && b.place !== here && (
