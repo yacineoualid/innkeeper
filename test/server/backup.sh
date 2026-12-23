@@ -8,11 +8,17 @@
 #   backup.sh backup NAME UID DIRECTORY
 #       the project was backed up to DIRECTORY from the panel: the repository
 #       is there, encrypted, and nothing secret stayed behind. Opened by hand,
-#       as the guide says, it gives the project's files and settings back
+#       as the guide says, it gives the project's files and settings back, and
+#       has all its databases and volumes
+#   backup.sh backup-busy NAME UID
+#       the project writes to SQLite databases all the time while it is backed
+#       up, and none may be damaged in a backup. The project goes on when the
+#       backup is killed during the pause, and when the pause takes too long
 #   backup.sh backup-attacks NAME UID OTHER OTHER_UID
 #       the project swaps a folder for links while it is backed up: to OTHER's
 #       files, and to the secrets of the service itself. No backup may have
-#       any of them, and a FIFO may not hold one up
+#       any of them, and a FIFO may not hold one up. OTHER then puts links where
+#       its containers' volumes are, to NAME's and to those secrets
 #   backup.sh backup-gone NAME UID DIRECTORY
 #       the project was removed: only its backups are left
 #
@@ -34,7 +40,7 @@ expect() {
 	if [[ $2 == "$3" ]]; then ok "$1: $2"; else fail "$1: got '$2', want '$3'"; fi
 }
 usage() {
-	sed -n '8,19p' "$0" >&2
+	sed -n '8,26p' "$0" >&2
 	exit 2
 }
 
@@ -42,13 +48,16 @@ usage() {
 	echo "backup.sh: run me as root" >&2
 	exit 2
 }
-(($# >= 4)) || usage
+(($# >= 3)) || usage
 action=$1 name=$2 uid=$3
 [[ $name =~ ^[a-z][a-z0-9]*$ && $uid =~ ^[0-9]+$ ]] || usage
 unit=innkeeper-backup@$name.service
+copy=innkeeper-backup-copy@$name.service # the sandbox
+store=/home/.innkeeper/containers
+volumes=.local/share/containers/storage/volumes
 
 check_backup() {
-	local directory=$1 text repos repo f out
+	local directory=$1 text repos repo f out list
 	expect "$directory" "$(stat -c '%a %U' "$directory" 2>&1)" "755 root"
 	if [[ -f $directory/.innkeeper-backups ]]; then ok "$directory has its marker"; else fail "$directory has no marker"; fi
 	mapfile -t repos < <(find "$directory/projects" -mindepth 1 -maxdepth 1)
@@ -73,30 +82,81 @@ check_backup() {
 		cmp <("$restic" --no-cache dump latest /files/.bashrc) "/home/$name/.bashrc" &&
 			"$restic" --no-cache dump latest /config/project.json | grep -qF "\"name\": \"$name\""
 	) >/dev/null 2>&1; then ok "its files and settings can be read"; else fail "its files or settings cannot be read"; fi
+	list=$(eval "$out" && "$restic" --no-cache ls latest 2>&1) || true
+	check_parts "$out" "$list"
 
 	expect "$state/$name" "$(stat -c '%a %U' "$state/$name")" "700 root"
-	for f in task password s3 config repository; do
+	for f in task password s3 config repository databases pause late; do
 		if [[ -e $state/$name/$f || -L $state/$name/$f ]]; then fail "$state/$name/$f stayed after the backup"; else ok "$state/$name/$f is gone"; fi
 	done
 	expect "$restic" "$(stat -c '%a %U' "$restic")" "755 root"
 	out=$("$restic" version 2>&1 || true)
 	if [[ $out == "restic 0.20.0 "* ]]; then ok "$out"; else fail "restic: $out"; fi
 
-	expect "the service's user" "$(systemctl show -p User --value "$unit")" innkeeper-backup
-	expect "its capabilities" "$(systemctl show -p CapabilityBoundingSet --value "$unit")" cap_dac_read_search
+	expect "the service's user" "$(systemctl show -p User --value "$copy")" innkeeper-backup
+	expect "its capabilities" "$(systemctl show -p CapabilityBoundingSet --value "$copy")" cap_dac_read_search
 	expect "innkeeper-backup's groups" "$(id -nG innkeeper-backup)" innkeeper-backup
 	out=$(setpriv --reuid="$(id -u innkeeper-backup)" --regid="$(id -g innkeeper-backup)" --init-groups ls "/home/$name" 2>&1) || true
 	if [[ $out == *"Permission denied"* ]]; then ok "outside its service, innkeeper-backup cannot read /home/$name"; else fail "innkeeper-backup reads /home/$name: $out"; fi
-	expect "the view of the homes" "$(findmnt -no OPTIONS /run/innkeeper/backuphome | tr , '\n' | grep -cxE 'ro|nosymfollow')" 2
+	for f in backuphome backupvolumes; do
+		expect "the view at /run/innkeeper/$f" "$(findmnt -no OPTIONS "/run/innkeeper/$f" | tr , '\n' | grep -cxE 'ro|nosymfollow')" 2
+	done
+	expect "the project goes on" "$(cat "$freezer")" 0
 	expect "a cache of a directory" "$(find "/var/cache/innkeeper-backup/$name" -mindepth 1 2>/dev/null | wc -l)" 0
-	expect "failed backup services" "$(systemctl list-units --failed --no-legend --plain 'innkeeper-backup@*' | wc -l)" 0
+	expect "failed backup services" "$(systemctl list-units --failed --no-legend --plain 'innkeeper-backup*' | wc -l)" 0
+}
+
+# check_parts OPEN LIST: the backup has each of the project's databases and
+# volumes. OPEN says how to open the repository, and LIST is what is in it.
+check_parts() {
+	local open=$1 list=$2 db v n=0 end
+	# part WHAT PATH...
+	part() {
+		local what=$1 p
+		shift
+		for p in "$@"; do
+			grep -qxF -- "$p" <<<"$list" || {
+				fail "$what: the backup has no $p"
+				return
+			}
+		done
+		ok "the backup has $what"
+	}
+	for db in $(mariadb --batch --skip-column-names --protocol=socket --user=root -e "SHOW DATABASES LIKE '${name}\\_%'" 2>/dev/null); do
+		n=$((n + 1))
+		part "the MariaDB database $db" "/databases/mariadb/$db.sql" "/databases/mariadb/$db.definitions.json"
+		end=$(eval "$open" && "$restic" --no-cache dump latest "/databases/mariadb/$db.sql" | tail -n 1)
+		expect "the end of $db's dump" "$end" "-- Dump completed"
+	done
+	for db in $(cd / && runuser -u postgres -- psql -X -q -At -p 5433 -c "SELECT datname FROM pg_database WHERE datname LIKE '${name}\\_%'" 2>/dev/null); do
+		n=$((n + 1))
+		part "the PostgreSQL database $db" "/databases/postgresql/$db.dump"
+		end=$(eval "$open" && "$restic" --no-cache dump latest "/databases/postgresql/$db.dump" | head -c 5)
+		expect "the start of $db's dump" "$end" PGDMP
+	done
+	if ((n == 0)); then fail "the project has no databases: the check proves nothing"; fi
+	n=0
+	for v in "$store/$name/$volumes"/*/_data; do
+		[[ -d $v ]] || continue
+		n=$((n + 1))
+		v=${v%/_data} v=${v##*/}
+		part "the volume $v" "/volumes/$v/_data"
+	done
+	if ((n == 0)); then fail "the project has no volumes: the check proves nothing"; fi
+	expect "what the backup says of this server" "$(eval "$open" && "$restic" --no-cache dump latest /config/server.json | grep -oE '"uid":[0-9]+')" "\"uid\":$uid"
+	# Those of the backup would be there for twelve hours.
+	n=$({
+		mariadb --batch --skip-column-names --protocol=socket --user=root -e "SELECT User FROM mysql.global_priv" 2>/dev/null
+		cd / && runuser -u postgres -- psql -X -q -At -p 5433 -c "SELECT rolname FROM pg_roles" 2>/dev/null
+	} | awk -F_ -v in3h="$(($(date +%s) + 3 * 3600))" '/^ik_tmp_/ && $3 > in3h' | wc -l)
+	expect "temporary database users that the backup left" "$n" 0
 }
 
 # prepare ID: what the agent would write for a backup of its own, to a place
 # and with a password that this script knows.
 prepare() {
 	local dir=$state/$name
-	rm -rf "${dir:?}/out" "${dir:?}/config" "${dir:?}/repository"
+	rm -rf "${dir:?}/out" "${dir:?}/config" "${dir:?}/repository" "${dir:?}/databases" "${dir:?}/pause" "${dir:?}/late"
 	install -d -m 700 "$dir" "$dir/config"
 	install -d -m 700 -o innkeeper-backup -g innkeeper-backup "$dir/out"
 	ln -s "$repository" "$dir/repository"
@@ -107,20 +167,182 @@ prepare() {
 	chmod 600 "$dir/task" "$dir/password" "$dir/s3"
 }
 
-check_attacks() {
-	local other=$1 other_uid=$2 race=/home/$name/ik-race victim=/home/$1/ik-secret i n=0 id s leaks=0 whole=0 list flip out
+# own_repository: a repository of the checks' own.
+own_repository() {
 	repository=/var/backups/ik-check/projects/check
 	password=ikcheck$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')
 	s3_key=ikchecks3$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')
+	rm -rf /var/backups/ik-check
+	install -d -m 755 /var/backups/ik-check/projects
+	install -d -m 700 -o innkeeper-backup -g innkeeper-backup "$repository"
+}
+
+# tidy_up: what prepare wrote.
+tidy_up() {
+	local s
+	rm -rf /var/backups/ik-check
+	for s in task password s3 config repository databases pause late out; do rm -rf "${state:?}/$name/$s"; done
+}
+
+freezer=/sys/fs/cgroup/user.slice/user-$uid.slice/cgroup.freeze
+
+# until_freezer VALUE SECONDS: wait until the project stands still (1) or goes
+# on (0), and print the milliseconds that took.
+until_freezer() {
+	local want=$1 from now got
+	from=$(($(date +%s%N) / 1000000))
+	while :; do
+		read -r got <"$freezer" || got=gone
+		now=$(($(date +%s%N) / 1000000))
+		[[ $got != "$want" ]] || break
+		if ((now - from > $2 * 1000)); then
+			echo never
+			return
+		fi
+	done
+	echo $((now - from))
+}
+
+check_busy() {
+	local work=/home/$name/ik-busy tmp i id s mode list copies=0 broken=0 damaged=0 still took
+	if systemctl is-active -q "$unit"; then
+		fail "$unit runs already"
+		return
+	fi
+	own_repository
+	systemctl stop ik-busy-wal ik-busy-delete 2>/dev/null || true # of a check that was cut short
+	rm -rf "$work"
+	tmp=$(mktemp -d)
+	chmod 755 "$tmp"
+	install -d -o "$uid" -g "$uid" "$work"
+	# Each transaction moves a number from one row to another, so the sum of
+	# all stays the same. The longest wait between two is how long the project
+	# stood still.
+	cat >"$tmp/write.py" <<'WRITE'
+import sqlite3, sys, time
+folder, mode, seconds = sys.argv[1], sys.argv[2], float(sys.argv[3])
+c = sqlite3.connect(f"{folder}/{mode}.db", isolation_level=None)
+c.execute(f"PRAGMA journal_mode={mode}")
+c.execute("PRAGMA synchronous=OFF")
+c.execute("CREATE TABLE a(id INTEGER PRIMARY KEY, n INT, pad TEXT)")
+c.execute("CREATE INDEX ai ON a(n)")
+c.execute("BEGIN")
+c.executemany("INSERT INTO a(n, pad) VALUES (100, ?)", [("x" * 600,)] * 40000)
+c.execute("COMMIT")
+open(f"{folder}/{mode}.ready", "w").close()
+end = time.time() + seconds
+i, last, longest = 0, time.time(), 0
+while time.time() < end:
+    i += 1
+    c.execute("BEGIN IMMEDIATE")
+    c.execute("UPDATE a SET n=n-? WHERE id=?", (i % 9 + 1, i * 7919 % 40000 + 1))
+    c.execute("UPDATE a SET n=n+? WHERE id=?", (i % 9 + 1, i * 104729 % 40000 + 1))
+    c.execute("COMMIT")
+    longest, last = max(longest, time.time() - last), time.time()
+with open(f"{folder}/{mode}.done", "w") as f:
+    f.write(f"{i} {longest:.1f}")
+WRITE
+	cat >"$tmp/check.py" <<'CHECK'
+import sqlite3, sys
+n = 0
+for mode in ("wal", "delete"):
+    try:
+        c = sqlite3.connect(f"{sys.argv[1]}/{mode}.db")
+        if c.execute("PRAGMA integrity_check(1)").fetchall() != [("ok",)] or c.execute("SELECT sum(n) FROM a").fetchone()[0] != 4000000:
+            n += 1
+    except sqlite3.Error:
+        n += 1
+print(n)
+CHECK
+	for mode in wal delete; do
+		systemd-run --quiet --collect --unit="ik-busy-$mode" --slice="user-$uid.slice" -p "User=$name" /usr/bin/python3 -I "$tmp/write.py" "$work" "$mode" 40
+	done
+	for i in $(seq 60); do
+		[[ ! -e $work/wal.ready || ! -e $work/delete.ready ]] || break
+		sleep 0.5
+	done
+	for i in 1 2 3 4; do
+		# As they are copied without a pause, to know that this check would see
+		# the damage.
+		mkdir "$tmp/live$i"
+		cp "$work"/*.db* "$tmp/live$i/" 2>/dev/null || true
+		prepare "$(cat /proc/sys/kernel/random/uuid)"
+		if ! timeout 120 systemctl start "$unit"; then fail "backup $i of the busy project: $(cat "$state/$name/out/result.json" 2>&1)"; fi
+		if [[ $(cat "$state/$name/pause" 2>&1) == '{"frozen":true}' && ! -e $state/$name/late ]]; then
+			copies=$((copies + 1))
+		else
+			fail "backup $i: the project did not stand still: $(cat "$state/$name/pause" 2>&1)"
+		fi
+	done
+	expect "backups while the project stood still" "$copies" 4
+	export RESTIC_REPOSITORY=$repository RESTIC_PASSWORD=$password
+	list=$("$restic" --no-cache snapshots --json | grep -oE '"short_id":"[0-9a-f]+"' | cut -d'"' -f4)
+	expect "backups in the repository" "$(wc -w <<<"$list")" 4
+	for s in $list; do
+		mkdir "$tmp/$s"
+		"$restic" --no-cache dump --archive tar "$s:/files/ik-busy" / | tar -xf - -C "$tmp/$s"
+		damaged=$((damaged + $(python3 -I "$tmp/check.py" "$tmp/$s")))
+	done
+	unset RESTIC_REPOSITORY RESTIC_PASSWORD
+	expect "of their 8 SQLite databases, damaged" "$damaged" 0
+	for i in 1 2 3 4; do broken=$((broken + $(python3 -I "$tmp/check.py" "$tmp/live$i"))); done
+	if ((broken > 0)); then ok "$broken of 8 copies without a pause are damaged"; else fail "no copy without a pause is damaged: the check proves nothing"; fi
+
+	# Killed during the pause, the backup lets the project go on.
+	prepare "$(cat /proc/sys/kernel/random/uuid)"
+	systemctl start --no-block "$unit"
+	if [[ $(until_freezer 1 60) == never ]]; then fail "the project never stood still"; fi
+	systemctl kill -s KILL "$unit"
+	took=$(until_freezer 0 5)
+	if [[ $took == never ]]; then fail "the project stands still after its backup was killed"; else ok "the project goes on $took ms after its backup was killed"; fi
+	while systemctl is-active -q "$unit" || [[ $(systemctl is-active "$unit") == *activating ]]; do sleep 0.2; done
+	expect "the killed backup" "$(systemctl is-failed "$unit")" failed
+	expect "its copying" "$(systemctl is-active "$copy")" inactive
+	systemctl reset-failed "$unit"
+
+	# One that hangs lets it go on after ten seconds, and is told so.
+	for i in $(seq 100); do
+		[[ ! -e $work/wal.done || ! -e $work/delete.done ]] || break
+		sleep 0.5
+	done
+	still=$(sort -k2 -n "$work/wal.done" "$work/delete.done" | tail -n 1)
+	ok "the busiest wrote ${still% *} times; the longest standstill was ${still#* } s"
+	systemd-run --quiet --collect --unit=ik-busy-wal --slice="user-$uid.slice" -p "User=$name" sleep 120
+	head -c 100000000 /dev/urandom >"$work/large"
+	prepare "$(cat /proc/sys/kernel/random/uuid)"
+	systemctl start --no-block "$unit"
+	(while [[ ! -e $state/$name/pause ]]; do echo x >>"$work/large"; done) & # so that the second pass has work
+	if [[ $(until_freezer 1 60) == never ]]; then fail "the project never stood still"; fi
+	for i in $(seq 200); do # the second pass begins a moment later
+		! systemctl kill -s STOP "$copy" 2>/dev/null || break
+		sleep 0.01
+	done
+	took=$(until_freezer 0 20)
+	wait $!
+	if [[ $took != never ]] && ((took > 7000 && took < 13000)); then ok "the project goes on after $took ms though its backup hangs"; else fail "the project went on after $took ms, though its backup hangs"; fi
+	if [[ -e $state/$name/late ]]; then ok "the backup is told"; else fail "the backup is not told that the project went on"; fi
+	systemctl kill -s CONT "$copy"
+	for i in $(seq 100); do
+		[[ $(systemctl is-active "$unit") == *activating ]] || break
+		sleep 0.5
+	done
+	if grep -q '"snapshot":"' "$state/$name/out/result.json" 2>/dev/null; then ok "and is done all the same"; else fail "the backup that was held up: $(cat "$state/$name/out/result.json" 2>&1)"; fi
+	expect "timers left" "$(systemctl list-units --all --no-legend --plain 'innkeeper-backup-release-*' | wc -l)" 0
+	systemctl stop ik-busy-wal
+	rm -rf "$work" "$tmp"
+	tidy_up
+}
+
+check_attacks() {
+	local other=$1 other_uid=$2 race=/home/$name/ik-race victim=/home/$1/ik-secret i n=0 id s leaks=0 whole=0 list flip out
 	local secret
 	secret=ikothers$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')
 	if systemctl is-active -q "$unit"; then
 		fail "$unit runs already"
 		return
 	fi
-	rm -rf /var/backups/ik-check "$race"
-	install -d -m 755 /var/backups/ik-check/projects
-	install -d -m 700 -o innkeeper-backup -g innkeeper-backup "$repository"
+	rm -rf "$race"
+	own_repository
 	# The other project's file, which this one may not read, and folders whose
 	# files have the names of what the links lead to.
 	install -d -m 700 -o "$other_uid" -g "$other_uid" "$victim"
@@ -143,7 +365,7 @@ done
 wait
 FLIP
 	chmod 644 "$flip"
-	setpriv --reuid="$uid" --regid="$uid" --clear-groups bash "$flip" "$race" "$victim" "/run/credentials/$unit" 2>/dev/null &
+	setpriv --reuid="$uid" --regid="$uid" --clear-groups bash "$flip" "$race" "$victim" "/run/credentials/$copy" 2>/dev/null &
 	local flipper=$! end=$((SECONDS + 36))
 	while ((SECONDS < end)); do
 		id=$(cat /proc/sys/kernel/random/uuid)
@@ -169,8 +391,39 @@ FLIP
 	expect "backups with a secret of $other's or of the service's" "$leaks" 0
 	if "$restic" --no-cache ls latest | grep -q '^/files/\.cache/'; then fail "a backup has the caches"; else ok "the caches are left out"; fi
 	unset RESTIC_REPOSITORY RESTIC_PASSWORD
-	rm -rf /var/backups/ik-check "$race" "$victim" "$flip" "$out"
-	for s in task password s3 config repository out; do rm -rf "${state:?}/$name/$s"; done
+	rm -rf "$race" "$victim" "$flip" "$out"
+	tidy_up
+	check_volume_links "$other" "$other_uid"
+}
+
+# check_volume_links OTHER OTHER_UID: what is where OTHER's containers have
+# their volumes is OTHER's to make. OTHER has no containers.
+check_volume_links() {
+	local other=$1 other_uid=$2 mine=$name dir=$store/$1 link to out list
+	if [[ -e $dir || -e $state/$other ]]; then
+		fail "$other has containers or backups already"
+		return
+	fi
+	for link in .local "$volumes"; do
+		case $link in
+		.local) to=$store/$mine/.local ;;
+		*) to=/run/credentials/innkeeper-backup-copy@$other.service ;;
+		esac
+		install -d -m 700 -o "$other_uid" -g "$other_uid" "$dir"
+		setpriv --reuid="$other_uid" --regid="$other_uid" --clear-groups mkdir -p "$(dirname "$dir/$link")"
+		setpriv --reuid="$other_uid" --regid="$other_uid" --clear-groups ln -s "$to" "$dir/$link"
+		name=$other unit=innkeeper-backup@$other.service
+		own_repository
+		prepare "$(cat /proc/sys/kernel/random/uuid)"
+		if ! timeout 60 systemctl start "$unit"; then fail "a backup of $other: $(cat "$state/$name/out/result.json" 2>&1)"; fi
+		out=$(cat "$state/$name/out/result.json" 2>&1)
+		if [[ $out == *"The data of the project's container apps could not be read"* ]]; then ok "$link as a link to $to: the backup says that it lacks the volumes"; else fail "$link as a link: $out"; fi
+		list=$(RESTIC_REPOSITORY=$repository RESTIC_PASSWORD=$password "$restic" --no-cache ls latest 2>&1)
+		if [[ $list == */files/.bashrc* && $list != */volumes* && $list != */password* ]]; then ok "and it has nothing of what that leads to"; else fail "it has $(grep -E '/volumes|/password' <<<"$list" | head -n 5)"; fi
+		tidy_up
+		rm -rf "${state:?}/$other" "${store:?}/$other" "/var/cache/innkeeper-backup/$other"
+		name=$mine unit=innkeeper-backup@$mine.service
+	done
 }
 
 check_gone() {
@@ -189,6 +442,10 @@ case $action in
 backup)
 	(($# == 4)) || usage
 	check_backup "$4"
+	;;
+backup-busy)
+	(($# == 3)) || usage
+	check_busy
 	;;
 backup-attacks)
 	(($# == 5)) || usage

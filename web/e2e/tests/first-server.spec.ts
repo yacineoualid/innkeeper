@@ -1596,8 +1596,9 @@ test("installs Laravel from the catalogue, with its queue worker and scheduler",
 });
 
 test("backs the project up to a directory chosen in Settings", async () => {
-  // The first backup downloads restic.
-  test.setTimeout(8 * 60_000);
+  // The first backup downloads restic, and a check of a busy project takes two
+  // minutes.
+  test.setTimeout(12 * 60_000);
   await openProject();
   const backups = card("Backups");
   await expect(backups.getByText(/This project is not backed up/)).toBeVisible();
@@ -1623,8 +1624,11 @@ test("backs the project up to a directory chosen in Settings", async () => {
   const first = backups.getByRole("list", { name: "Backups" }).getByRole("listitem").first();
   await expect(first.getByText("Done", { exact: true })).toBeVisible({ timeout: 5 * 60_000 });
   await expect(first.getByText("By hand")).toBeVisible();
+  // It stood still for that.
+  await expect(first.getByText(/while the project was running/)).toHaveCount(0);
   if (canCheckSystem) {
     systemCheck("backup", account, uid, backupDirectory);
+    systemCheck("backup-busy", account, uid);
     const other = await ensureAccount(victim.account);
     systemCheck("backup-attacks", account, uid, victim.account, other);
     backedUp = true;
