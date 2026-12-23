@@ -646,8 +646,12 @@ func TestRestoreSweep(t *testing.T) {
 	b.file("home/alice/sites/"+backup.RestoreFolder+id+"-0/press/public/index.php", "now", 0o644)
 	b.file(restoreDir[1:]+"/alice/1.before/alice_press.sql", "now", 0o600)
 	b.file(restoreDir[1:]+"/alice/request", request, 0o600)
+	b.file("run/innkeeper/backup-read/0123/password", backupSecret, 0o600)
 	b.restart()
 	b.r.sweep()
+	if got := b.read("run/innkeeper/backup-read/0123/password"); got != "none" {
+		t.Error("a reading's password is left")
+	}
 	b.tidy()
 	b.wantBefore()
 	if got := b.read(restoreDir[1:] + "/alice/state"); got != want || b.r.step(t.Context()) {

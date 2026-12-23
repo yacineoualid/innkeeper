@@ -515,8 +515,9 @@ func (r *restores) background(ctx context.Context) {
 }
 
 // sweep removes what a restore gathered whose agent was cut short between its
-// end and that.
+// end and that, and what readings left.
 func (r *restores) sweep() {
+	r.host.SweepReadings()
 	r.mu.Lock()
 	r.load()
 	ended := map[string]*restoreState{}

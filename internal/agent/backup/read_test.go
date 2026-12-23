@@ -62,6 +62,8 @@ const testSnapshot = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789
 
 func TestReader(t *testing.T) {
 	h := host(t)
+	// What an earlier agent left goes with the first reading.
+	write(t, h.Root+readDir+"/0123/password", "secret", 0o600)
 	src := Source{Account: "alice", Repository: testRepository, Password: testPassword, Snapshot: testSnapshot, Place: Place{Directory: "/mnt/disk"}}
 	for _, change := range []func(*Source){
 		func(s *Source) { s.Snapshot = "latest" }, func(s *Source) { s.Account = "../alice" }, func(s *Source) { s.Repository = "x" }, func(s *Source) { s.Password = "" },

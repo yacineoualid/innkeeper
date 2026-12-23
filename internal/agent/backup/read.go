@@ -200,6 +200,7 @@ func (r *Reader) read(ctx context.Context, what Reading, w io.Writer) error {
 	if err := checkPath(what.Path); err != nil {
 		return err
 	}
+	h.SweepReadings()
 	if !r.slow {
 		select {
 		case h.slots() <- struct{}{}:
@@ -242,6 +243,13 @@ func (r *Reader) read(ctx context.Context, what Reading, w io.Writer) error {
 		return ctx.Err()
 	}
 	return err
+}
+
+// SweepReadings removes what readings of an earlier agent left, with their
+// passwords, when it was cut short. Those readings are over: they ended with
+// it. It does so once, before the first reading of this agent.
+func (h *Host) SweepReadings() {
+	h.sweep.Do(func() { _ = os.RemoveAll(filepath.Join(h.Root, readDir)) })
 }
 
 // slots has room for as many readings as may run at once.

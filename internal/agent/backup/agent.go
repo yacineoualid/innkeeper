@@ -41,6 +41,8 @@ type Host struct {
 	Run      func(ctx context.Context, dir, unit string, src Source, w io.Writer) error
 	readings chan struct{}
 	once     sync.Once
+	// sweep is SweepReadings.
+	sweep sync.Once
 }
 
 // NewHost returns the Host of a real server.
