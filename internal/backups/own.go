@@ -259,7 +259,7 @@ func (s *Service) requestOwn(ctx context.Context, b db.OpenBackupsRow, p *place)
 	}
 	// The repository is in the database by now, and so in its copy: a control
 	// plane that is put back goes on with it.
-	if err := s.handOver(ctx, b.ID); err != nil {
+	if err := s.handOver(ctx, b.ID, repositoryAt(row.Kind, row.Directory, row.Endpoint, row.Bucket, ownbackup.Folder(repo.ID.String()))); err != nil {
 		return nil, uuid.Nil, err
 	}
 	req := &agentv1.StartOwnBackupRequest{
@@ -272,8 +272,9 @@ func (s *Service) requestOwn(ctx context.Context, b db.OpenBackupsRow, p *place)
 }
 
 // handOver leaves the control plane's part of a backup for the agent, which
-// adds the server's. It goes as soon as the backup ended.
-func (s *Service) handOver(ctx context.Context, id uuid.UUID) error {
+// adds the server's. It goes as soon as the backup ended. repository is where
+// the backup goes.
+func (s *Service) handOver(ctx context.Context, id uuid.UUID, repository string) error {
 	s.clearHandover()
 	dir := filepath.Join(s.cfg.HandoverDir, id.String())
 	if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -305,9 +306,12 @@ func (s *Service) handOver(ctx context.Context, id uuid.UUID) error {
 	if err != nil {
 		return err
 	}
-	installation, err := json.MarshalIndent(ownbackup.Installation{
-		Format: ownbackup.Format, Innkeeper: version.Version, PublicURL: s.cfg.PublicURL, Server: s.serverName(ctx, q), MadeAt: s.cfg.Now().UTC().Format(time.RFC3339),
-	}, "", " ")
+	about, err := s.installation(ctx, q)
+	if err != nil {
+		return err
+	}
+	about.Repository = repository
+	installation, err := json.MarshalIndent(about, "", " ")
 	if err != nil {
 		return err
 	}
@@ -319,6 +323,29 @@ func (s *Service) handOver(ctx context.Context, id uuid.UUID) error {
 		}
 	}
 	return nil
+}
+
+// installation says what a restore must know before it changes anything.
+func (s *Service) installation(ctx context.Context, q *db.Queries) (ownbackup.Installation, error) {
+	out := ownbackup.Installation{
+		Format: ownbackup.Format, Innkeeper: version.Version, PublicURL: s.cfg.PublicURL, MadeAt: s.cfg.Now().UTC().Truncate(time.Second), Projects: []ownbackup.Project{},
+	}
+	var err error
+	if out.Database, err = store.Newest(); err != nil {
+		return out, err
+	}
+	servers, err := q.ControlNodes(ctx)
+	if err != nil {
+		return out, err
+	}
+	if len(servers) > 0 {
+		out.Server, out.ServerID = servers[0].Name, servers[0].ID.String()
+	}
+	projects, err := q.LiveProjects(ctx)
+	for _, p := range projects {
+		out.Projects = append(out.Projects, ownbackup.Project{ID: p.ID.String(), Name: p.Name, UID: uint32(p.Uid), ServerID: p.NodeID.String()}) //nolint:gosec // from the reserved range
+	}
+	return out, err
 }
 
 // clearHandover removes what was left for the agent: the key and all passwords.

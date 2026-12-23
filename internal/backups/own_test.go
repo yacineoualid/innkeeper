@@ -248,6 +248,9 @@ func TestRecoveryKit(t *testing.T) {
 		t.Errorf("the file is %q", kit.GetFileName())
 	}
 	repository := "s3:https://s3.example.com/b-1/innkeeper/control-plane/" + sv.own[0].GetRepository()
+	if got, want := ownbackup.ParseKit(kit.GetContent()), (ownbackup.Kit{Key: key, Repository: repository, Region: "eu-1", AccessKeyID: "AKIA1"}); got != want {
+		t.Errorf("a restore reads %+v, want %+v", got, want)
+	}
 	for _, want := range []string{
 		"\n    " + key + "\n", "Made      10 June 2026, by Olive Owner\n", "    Endpoint     https://s3.example.com\n    Region       eu-1\n    Bucket       b-1\n    Access key   AKIA1\n",
 		"\n    export AWS_DEFAULT_REGION=eu-1\n    restic -r " + repository + " restore latest --target innkeeper-backup\n", "For       https://panel.example.com\nServer    web1\n",
@@ -260,7 +263,7 @@ func TestRecoveryKit(t *testing.T) {
 		t.Error("the bucket's secret is in the kit")
 	}
 	for l := range strings.Lines(kit.GetContent()) {
-		if len(l) > 80 && !strings.Contains(l, "s3") && !strings.Contains(l, "guide") {
+		if len(l) > 80 && !strings.Contains(l, "s3") && !strings.Contains(l, "https://") {
 			t.Errorf("too long for paper: %q", l)
 		}
 	}

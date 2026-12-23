@@ -406,6 +406,26 @@ func domainsAgain(ctx context.Context, q *db.Queries, account uuid.UUID, sites m
 	return out, q.DeleteRemovedSiteDomains(ctx, account)
 }
 
+// HoldProject says that the data of a project is not on its server and is still
+// to come back, as after its server was lost: nothing of it runs until
+// ReleaseProject. Its server hears of it at once, not from a job a moment later,
+// so that it never sees the project without that.
+func (s *Service) HoldProject(ctx context.Context, q *db.Queries, id uuid.UUID) error {
+	a, err := q.HoldHostingAccount(ctx, db.HoldHostingAccountParams{ID: id, Now: s.cfg.Now()})
+	if err != nil {
+		return fmt.Errorf("hold the project %s: %w", id, err)
+	}
+	keys, err := q.ListAccountSshKeys(ctx, id)
+	if err != nil {
+		return err
+	}
+	if _, err := nodes.LockNode(ctx, q, a.NodeID); err != nil {
+		return err
+	}
+	_, err = nodes.Put(ctx, q, a.NodeID, nodes.Object{Kind: nodes.KindAccount, ID: id, Generation: a.Generation, Spec: accountSpec(a, keys)})
+	return err
+}
+
 // ReleaseProject has a held project run, and reports whether it was held.
 func (s *Service) ReleaseProject(ctx context.Context, tx pgx.Tx, q *db.Queries, id uuid.UUID) (bool, error) {
 	n, err := q.ReleaseHostingAccount(ctx, db.ReleaseHostingAccountParams{ID: id, Now: s.cfg.Now()})

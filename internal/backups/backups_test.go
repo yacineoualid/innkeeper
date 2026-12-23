@@ -122,6 +122,7 @@ type harness struct {
 	node    uuid.UUID
 	setup   *setup.Service
 	hosting *hosting.Service
+	nodes   *nodes.Service
 	// events are what the hosting service has jobs do.
 	events []jobs.Event
 }
@@ -151,6 +152,7 @@ func newHarness(t *testing.T) (*harness, *server) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	h.nodes = nodeSvc
 	h.hosting = hosting.New(h.st, nodeSvc, h, hosting.Config{Keyring: keyring, Now: func() time.Time { return h.now }}, log)
 	h.svc = New(h.st, Config{
 		Projects: h.hosting,

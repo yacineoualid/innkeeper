@@ -13,6 +13,9 @@ import (
 // guideURL is where the guide says what to do with a recovery kit.
 const guideURL = "https://github.com/yacineoualid/innkeeper/blob/main/docs/admin/recovery.md"
 
+// installerURL is the installer of the latest release (ADR-0015).
+const installerURL = "https://github.com/yacineoualid/innkeeper/releases/latest/download/install.sh"
+
 // kitFacts are what a recovery kit says.
 type kitFacts struct {
 	url, server string
@@ -89,7 +92,18 @@ func recoveryKit(f kitFacts) string {
 	line("    %s", f.repository)
 	line("")
 	line("")
-	line("HOW TO OPEN THEM")
+	line("TO REBUILD THE SERVER")
+	line("")
+	line("On a new server with Ubuntu 24.04 or AlmaLinux 9, with this file in kit.txt:")
+	line("")
+	line("    curl -fsSLO %s", installerURL)
+	line("    sudo bash install.sh --restore kit.txt")
+	line("")
+	line("That installs Innkeeper, and puts it back with all its projects. It shows what")
+	line("comes back, and asks before it changes anything.")
+	line("")
+	line("")
+	line("HOW TO OPEN THE BACKUPS WITHOUT INNKEEPER")
 	line("")
 	line("With restic (https://restic.net), version 0.14 or later, on any computer:")
 	line("")

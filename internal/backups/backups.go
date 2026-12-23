@@ -70,8 +70,9 @@ type Config struct {
 }
 
 // Projects removes projects and brings them back, as hosting.Service does. Each
-// is locked by the caller.
+// is locked by the caller, but for HoldProject.
 type Projects interface {
+	HoldProject(ctx context.Context, q *db.Queries, id uuid.UUID) error
 	RemoveProject(ctx context.Context, tx pgx.Tx, q *db.Queries, id uuid.UUID, keep bool, by *uuid.UUID, ip *netip.Addr) error
 	ReviveProject(ctx context.Context, tx pgx.Tx, q *db.Queries, gone db.HostingAccount) (a db.HostingAccount, leftOut []string, err error)
 	ReleaseProject(ctx context.Context, tx pgx.Tx, q *db.Queries, id uuid.UUID) (bool, error)

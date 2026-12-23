@@ -81,6 +81,7 @@ const (
 	ActionBackupsDeleted        = "backup.project_deleted"
 	ActionOwnBackupStarted      = "backup.own_started"
 	ActionRecoveryKitTaken      = "backup.recovery_kit_taken"
+	ActionInnkeeperRestored     = "backup.innkeeper_restored"
 	ActionDomainAdded           = "hosting.domain_added"
 	ActionDomainRemoved         = "hosting.domain_removed"
 	ActionPathRouteAdded        = "hosting.path_route_added"

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"net/netip"
 	"slices"
 	"strings"
 	"testing"
@@ -775,6 +776,66 @@ func TestEvents(t *testing.T) {
 
 // TestTryBackups checks when the server tries a place for backups: when it, or
 // its key, is new, and never for what comes from the command line.
+// TestMove: the installation was put back on another server.
+func TestMove(t *testing.T) {
+	h := newHarness(t)
+	in := &setupv1.SetupAnswers{
+		Identity: &setupv1.ServerIdentity{Hostname: "web1.example.com", PublicIpv4: "198.51.100.7"},
+		Backups:  &setupv1.Backups{Target: setupv1.BackupTarget_BACKUP_TARGET_LOCAL, LocalPath: "/srv/b"},
+	}
+	if err := h.svc.Save(bg, Actor{Source: "cli"}, Input{Answers: in}); err != nil {
+		t.Fatal(err)
+	}
+	move := func(m Move) [][2]string {
+		t.Helper()
+		var changed [][2]string
+		if err := h.st.TxPgx(bg, func(tx pgx.Tx, q *db.Queries) (err error) {
+			changed, err = h.svc.Move(bg, tx, q, m)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return changed
+	}
+	address := func() string {
+		t.Helper()
+		v4, v6, err := PublicAddresses(bg, h.st.Queries())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v4 + "|" + v6
+	}
+	ips := func(list ...string) (out []netip.Addr) {
+		for _, s := range list {
+			out = append(out, netip.MustParseAddr(s))
+		}
+		return out
+	}
+	for _, tc := range []struct {
+		name string
+		own  []netip.Addr
+		want string
+	}{
+		{"the same address", ips("127.0.0.1", "198.51.100.7"), "198.51.100.7|"},
+		{"no address is known", nil, "198.51.100.7|"},
+		{"behind a router", ips("127.0.0.1", "10.0.0.5"), "198.51.100.7|"},
+		{"another address, and one of a kind that it had none of", ips("127.0.0.1", "10.0.0.5", "8.8.4.4", "2606:4700::1"), "8.8.4.4|"},
+	} {
+		if changed := move(Move{Addresses: tc.own}); address() != tc.want || (len(changed) > 0) != (tc.want != "198.51.100.7|") {
+			t.Errorf("%s: %s, changed %v", tc.name, address(), changed)
+		}
+	}
+	secret := "s3-secret"
+	move(Move{S3Secret: secret, Backups: &setupv1.Backups{Target: setupv1.BackupTarget_BACKUP_TARGET_S3, S3: &setupv1.S3Target{Endpoint: "https://s3.example.com", Bucket: "b", AccessKeyId: "k"}}})
+	b, err := BackupAnswers(bg, h.st.Queries())
+	if err != nil || b.GetS3().GetBucket() != "b" || b.GetLocalPath() != "" || address() != "8.8.4.4|" {
+		t.Errorf("the settings %v, %v", b, err)
+	}
+	if got, err := S3Secret(bg, h.st.Queries(), h.keyring); err != nil || got != secret {
+		t.Errorf("the secret %q, %v", got, err)
+	}
+}
+
 func TestTryBackups(t *testing.T) {
 	h := newHarness(t)
 	type try struct {
