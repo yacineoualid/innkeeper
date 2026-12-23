@@ -3,7 +3,11 @@
 package backups
 
 import (
+	"context"
+	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -15,6 +19,7 @@ import (
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	backupv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/backup/v1"
+	"github.com/yacineoualid/innkeeper/internal/download"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -74,6 +79,20 @@ func withBackup(t *testing.T) (h *harness, sv *server, project, backup string) {
 
 func file(p string) *backupv1.RestoreItem {
 	return &backupv1.RestoreItem{Item: &backupv1.RestoreItem_File{File: p}}
+}
+
+func appItem(name string) *backupv1.RestoreItem {
+	return &backupv1.RestoreItem{Item: &backupv1.RestoreItem_ContainerApp{ContainerApp: name}}
+}
+
+// addApp gives a project a container app.
+func (h *harness) addApp(project, name string) {
+	h.t.Helper()
+	if err := h.st.Queries().InsertContainerApp(bg, db.InsertContainerAppParams{
+		ID: uuid.New(), AccountID: uuid.MustParse(project), NodeID: h.node, Name: name, File: "services: {}", Services: []byte("[]"), Findings: []byte("[]"), Network: 1, Now: h.now,
+	}); err != nil {
+		h.t.Fatal(err)
+	}
 }
 
 func dbItem(name string) *backupv1.RestoreItem {
@@ -222,6 +241,9 @@ func TestRestoreThatCannotBe(t *testing.T) {
 		"a database twice":   {false, []*backupv1.RestoreItem{dbItem("alice_shop"), dbItem("alice_shop")}, "cannot be put back"},
 		"another's database": {false, []*backupv1.RestoreItem{dbItem("bob_shop")}, "cannot be put back"},
 		"one that is gone":   {true, []*backupv1.RestoreItem{dbItem("alice_gone")}, "no longer has a database"},
+		"an app twice":       {false, []*backupv1.RestoreItem{appItem("shop"), appItem("shop")}, "cannot be put back"},
+		"an app's path":      {false, []*backupv1.RestoreItem{appItem("../shop")}, "cannot be put back"},
+		"an app that went":   {true, []*backupv1.RestoreItem{appItem("shop")}, "no longer has a container app shop"},
 	} {
 		if _, err := h.restore(b, tc.inPlace, tc.items...); connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("%s: %v", name, err)
@@ -273,6 +295,174 @@ func TestRestoreThatCannotBe(t *testing.T) {
 	}
 }
 
+func TestRestoreContainerApp(t *testing.T) {
+	h, sv, p, b := withBackup(t)
+	h.addApp(p, "shop")
+	if _, err := h.restore(b, true, appItem("shop")); err != nil {
+		t.Fatal(err)
+	}
+	h.step()
+	sv.end(&agentv1.BackupResult{Snapshot: snapshotID})
+	h.step()
+	if i := sv.restoring.started[0].GetItems(); len(i) != 1 || i[0].GetContainerApp() != "shop" {
+		t.Errorf("the server was asked for %v", i)
+	}
+	sv.restoring.result = &agentv1.RestoreResult{Missing: "The container app shop no longer has the volume old, which was left out."}
+	h.step()
+	h.wantRestored(p, "incomplete: The container app shop no longer has the volume old, which was left out.")
+	if r := h.list(p).GetRestores()[0]; r.GetItems()[0].GetContainerApp() != "shop" {
+		t.Errorf("listed %v", r)
+	}
+	var what string
+	if err := h.st.Pool().QueryRow(bg, "SELECT details->>'what' FROM audit_events WHERE action = 'backup.restore_started'").Scan(&what); err != nil || what != "data of the container app shop" {
+		t.Errorf("audited %q, %v", what, err)
+	}
+	// Beside, one that is gone comes back too.
+	if _, err := h.restore(b, false, appItem("gone"), file("")); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestListBackupContainerApps(t *testing.T) {
+	h, sv, p, b := withBackup(t)
+	h.addApp(p, "shop")
+	folder := agentv1.BackupFileType_BACKUP_FILE_TYPE_FOLDER
+	sv.restoring.files = []*agentv1.BackupFile{
+		{Path: "shop_up_loads", Type: folder, Size: 5},
+		{Path: "shop_data", Type: folder, Size: 7},
+		{Path: "old_data", Type: folder, Size: 1},
+		{Path: "0.net", Type: folder},
+		{Path: "shop_", Type: folder},
+		{Path: "_x", Type: folder},
+		{Path: "shop_file", Type: agentv1.BackupFileType_BACKUP_FILE_TYPE_FILE},
+	}
+	l, err := h.svc.ListBackupContainerApps(h.owner, &backupv1.ListBackupContainerAppsRequest{BackupId: b})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, a := range l.GetApps() {
+		for _, v := range a.GetVolumes() {
+			got = append(got, fmt.Sprintf("%s %v %s %d", a.GetName(), a.GetExists(), v.GetName(), v.GetBytes()))
+		}
+	}
+	if s := strings.Join(got, "; "); s != "old false data 1; shop true data 7; shop true up_loads 5" {
+		t.Errorf("listed %s", s)
+	}
+	if q := sv.restoring.listed[0]; q.GetPath() != "/volumes" || q.GetBelow() || !q.GetFolderSizes() {
+		t.Errorf("asked %v", q)
+	}
+	sv.restoring.refuse = &agentv1.AgentError{Code: agentv1.AgentError_CODE_NOT_FOUND}
+	if l, err := h.svc.ListBackupContainerApps(h.owner, &backupv1.ListBackupContainerAppsRequest{BackupId: b}); err != nil || len(l.GetApps()) != 0 {
+		t.Errorf("a project without container apps: %v, %v", l, err)
+	}
+}
+
+// sending is a tunnel through which a server sends something.
+type sending struct{ left []*agentv1.TunnelRequest }
+
+func (s *sending) Receive() (*agentv1.TunnelRequest, error) {
+	if len(s.left) == 0 {
+		return nil, errors.New("closed")
+	}
+	m := s.left[0]
+	s.left = s.left[1:]
+	return m, nil
+}
+func (s *sending) Close() {}
+
+func TestBackupDownload(t *testing.T) {
+	h, _, p, b := withBackup(t)
+	size := uint64(5)
+	answer := &agentv1.DownloadBackupResponse{Type: agentv1.BackupFileType_BACKUP_FILE_TYPE_FILE, Size: &size}
+	var refuse *agentv1.AgentError
+	var asked *agentv1.DownloadBackupRequest
+	h.svc.cfg.OpenTunnel = func(_ context.Context, node uuid.UUID, req *agentv1.AgentRequest, _ time.Duration) (download.Tunnel, *agentv1.AgentResponse, error) {
+		if node != h.node {
+			t.Errorf("asked %s", node)
+		}
+		asked = req.GetDownloadBackup()
+		if refuse != nil {
+			return nil, &agentv1.AgentResponse{Result: &agentv1.AgentResponse_Error{Error: refuse}}, nil
+		}
+		return &sending{left: []*agentv1.TunnelRequest{{Data: []byte("hello")}, {End: &agentv1.TunnelEnd{}}}},
+			&agentv1.AgentResponse{Result: &agentv1.AgentResponse_DownloadBackup{DownloadBackup: answer}}, nil
+	}
+	get := func(url string) *httptest.ResponseRecorder {
+		mux := http.NewServeMux()
+		for pattern, handler := range h.svc.Routes() {
+			mux.Handle(pattern, handler)
+		}
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, httptest.NewRequestWithContext(h.owner, http.MethodGet, url, nil))
+		return w
+	}
+	fileOf := func(p string) *backupv1.CreateBackupDownloadRequest {
+		return &backupv1.CreateBackupDownloadRequest{BackupId: b, Part: &backupv1.CreateBackupDownloadRequest_File{File: p}}
+	}
+	folder := &agentv1.DownloadBackupResponse{Type: agentv1.BackupFileType_BACKUP_FILE_TYPE_FOLDER}
+	for _, tc := range []struct {
+		req                *backupv1.CreateBackupDownloadRequest
+		answer             *agentv1.DownloadBackupResponse
+		asked, name, audit string
+	}{
+		{fileOf("notes/a.txt"), answer, `path:"/files/notes/a.txt"`, "a.txt", "~/notes/a.txt"},
+		{fileOf("sites/blog/"), folder, `path:"/files/sites/blog"`, "blog.zip", "~/sites/blog"},
+		{fileOf(""), folder, `path:"/files"`, "alice.zip", "~/"},
+		{
+			&backupv1.CreateBackupDownloadRequest{BackupId: b, Part: &backupv1.CreateBackupDownloadRequest_Database{Database: &backupv1.BackupDatabaseName{Engine: "mariadb", Name: "alice_shop"}}},
+			&agentv1.DownloadBackupResponse{Type: agentv1.BackupFileType_BACKUP_FILE_TYPE_FILE}, `database:{engine:"mariadb" name:"alice_shop"}`, "alice_shop.sql.gz", "mariadb database alice_shop",
+		},
+		{
+			&backupv1.CreateBackupDownloadRequest{BackupId: b, Part: &backupv1.CreateBackupDownloadRequest_Volume{Volume: &backupv1.BackupVolumeName{ContainerApp: "shop", Name: "data"}}},
+			folder, `path:"/volumes/shop_data/_data"`, "shop_data.zip", "volume data of the container app shop",
+		},
+	} {
+		answer = tc.answer
+		d, err := h.svc.CreateBackupDownload(h.owner, tc.req)
+		if err != nil || !strings.HasPrefix(d.GetUrl(), DownloadPath) || !d.GetExpiresAt().AsTime().Equal(h.now.Add(download.TTL)) {
+			t.Fatalf("%s: %v, %v", tc.name, d, err)
+		}
+		w := get(d.GetUrl())
+		if w.Code != http.StatusOK || w.Body.String() != "hello" || w.Header().Get("Content-Disposition") != "attachment; filename="+tc.name || (w.Header().Get("Content-Length") != "") != (tc.answer.Size != nil) {
+			t.Errorf("%s: %d %q %v", tc.name, w.Code, w.Body, w.Header())
+		}
+		if got := strings.ReplaceAll(asked.String(), "  ", " "); !strings.Contains(got, tc.asked) || asked.GetSource().GetSnapshot() != snapshotID || asked.GetSource().GetAccount() != "alice" {
+			t.Errorf("%s: asked %s", tc.name, got)
+		}
+		var what string
+		if err := h.st.Pool().QueryRow(bg, "SELECT details->>'what' FROM audit_events WHERE action = 'backup.download_started' ORDER BY id DESC LIMIT 1").Scan(&what); err != nil || what != tc.audit {
+			t.Errorf("%s: audited %q, %v", tc.name, what, err)
+		}
+	}
+	for name, tc := range map[string]struct {
+		req  *backupv1.CreateBackupDownloadRequest
+		code connect.Code
+	}{
+		"nothing":            {&backupv1.CreateBackupDownloadRequest{BackupId: b}, connect.CodeInvalidArgument},
+		"out of the home":    {fileOf("../bob"), connect.CodeInvalidArgument},
+		"no backup":          {&backupv1.CreateBackupDownloadRequest{BackupId: p, Part: fileOf("a").GetPart()}, connect.CodeNotFound},
+		"another's database": {&backupv1.CreateBackupDownloadRequest{BackupId: b, Part: &backupv1.CreateBackupDownloadRequest_Database{Database: &backupv1.BackupDatabaseName{Engine: "mariadb", Name: "bob_shop"}}}, connect.CodeInvalidArgument},
+		"a volume's path":    {&backupv1.CreateBackupDownloadRequest{BackupId: b, Part: &backupv1.CreateBackupDownloadRequest_Volume{Volume: &backupv1.BackupVolumeName{ContainerApp: "shop", Name: "../x"}}}, connect.CodeInvalidArgument},
+		"an app's path":      {&backupv1.CreateBackupDownloadRequest{BackupId: b, Part: &backupv1.CreateBackupDownloadRequest_Volume{Volume: &backupv1.BackupVolumeName{ContainerApp: "..", Name: "x"}}}, connect.CodeInvalidArgument},
+	} {
+		if _, err := h.svc.CreateBackupDownload(h.owner, tc.req); connect.CodeOf(err) != tc.code {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if _, err := h.svc.CreateBackupDownload(bg, fileOf("a")); connect.CodeOf(err) != connect.CodeUnauthenticated {
+		t.Errorf("without a user: %v", err)
+	}
+	refuse = &agentv1.AgentError{Code: agentv1.AgentError_CODE_BUSY, Message: "as many downloads go on as the server allows"}
+	d, err := h.svc.CreateBackupDownload(h.owner, fileOf("a"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w := get(d.GetUrl()); w.Code != http.StatusServiceUnavailable || !strings.Contains(w.Body.String(), "as many downloads") {
+		t.Errorf("a busy server: %d %s", w.Code, w.Body)
+	}
+}
+
 func TestListBackupContents(t *testing.T) {
 	h, sv, _, b := withBackup(t)
 	at := timestamppb.New(h.now)
@@ -316,7 +506,7 @@ func TestListBackupContents(t *testing.T) {
 		code   connect.Code
 		text   string
 	}{
-		"no such folder": {&agentv1.AgentError{Code: agentv1.AgentError_CODE_NOT_FOUND}, connect.CodeNotFound, "no such folder"},
+		"no such folder": {&agentv1.AgentError{Code: agentv1.AgentError_CODE_NOT_FOUND}, connect.CodeNotFound, "not in the backup"},
 		"an old agent":   {&agentv1.AgentError{Code: agentv1.AgentError_CODE_UNSUPPORTED}, connect.CodeFailedPrecondition, "too old"},
 		"a disk is away": {&agentv1.AgentError{Code: agentv1.AgentError_CODE_FAILED, Message: "not mounted"}, connect.CodeFailedPrecondition, "not mounted"},
 	} {

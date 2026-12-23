@@ -26,6 +26,7 @@ import (
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/backup/v1/backupv1connect"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/download"
 	"github.com/yacineoualid/innkeeper/internal/secrets"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
@@ -39,6 +40,9 @@ type Config struct {
 	// Keyring seals the repositories' passwords and the buckets' keys.
 	Keyring *secrets.Keyring
 	Ask     AskFunc
+	// OpenTunnel asks a server's agent for something that comes through a
+	// tunnel, as nodes.Service.OpenTunnel does.
+	OpenTunnel func(ctx context.Context, node uuid.UUID, req *agentv1.AgentRequest, timeout time.Duration) (download.Tunnel, *agentv1.AgentResponse, error)
 	// Now is the clock, and Location where its nights are; nil means the
 	// server's.
 	Now      func() time.Time
@@ -54,6 +58,7 @@ type Service struct {
 	cfg   Config
 	log   *slog.Logger
 	wake  chan struct{}
+	links *download.Links[part]
 }
 
 var _ backupv1connect.BackupServiceHandler = (*Service)(nil)
@@ -66,7 +71,9 @@ func New(st *store.Store, cfg Config, log *slog.Logger) *Service {
 	if cfg.Location == nil {
 		cfg.Location = time.Local
 	}
-	return &Service{store: st, cfg: cfg, log: log, wake: make(chan struct{}, 1)}
+	s := &Service{store: st, cfg: cfg, log: log, wake: make(chan struct{}, 1)}
+	s.links = download.New(DownloadPath, cfg.Now, s.openDownload)
+	return s
 }
 
 // Register adds the service to the web API server.

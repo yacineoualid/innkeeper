@@ -26,6 +26,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/hosting/database"
+	"github.com/yacineoualid/innkeeper/internal/hosting/process"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
@@ -64,7 +65,7 @@ func (s *Service) source(ctx context.Context, q *db.Queries, id uuid.UUID) (db.B
 }
 
 // listIn has the server list a folder of a backup.
-func (s *Service) listIn(ctx context.Context, backupID, folder string, below bool) (db.BackupToReadRow, *agentv1.ListBackupFilesResponse, error) {
+func (s *Service) listIn(ctx context.Context, backupID, folder string, below, sizes bool) (db.BackupToReadRow, *agentv1.ListBackupFilesResponse, error) {
 	id, err := uuid.Parse(backupID)
 	if err != nil {
 		return db.BackupToReadRow{}, nil, connect.NewError(connect.CodeInvalidArgument, "the backup ID is not valid")
@@ -74,28 +75,38 @@ func (s *Service) listIn(ctx context.Context, backupID, folder string, below boo
 		return b, nil, err
 	}
 	resp, err := s.cfg.Ask(ctx, b.NodeID, &agentv1.AgentRequest{Body: &agentv1.AgentRequest_ListBackupFiles{
-		ListBackupFiles: &agentv1.ListBackupFilesRequest{Source: src, Path: folder, Below: below},
+		ListBackupFiles: &agentv1.ListBackupFilesRequest{Source: src, Path: folder, Below: below, FolderSizes: sizes},
 	}}, nodes.MaxRequestTimeout)
+	if err := readError(resp, err); err != nil {
+		return b, nil, err
+	}
+	if resp.GetListBackupFiles() == nil {
+		return b, nil, errors.New("the server's answer has no files")
+	}
+	return b, resp.GetListBackupFiles(), nil
+}
+
+// readError is why a server did not read a backup, or nil if it does.
+func readError(resp *agentv1.AgentResponse, err error) error {
 	switch {
 	case errors.Is(err, nodes.ErrOffline):
-		return b, nil, connect.NewError(connect.CodeUnavailable, "the project's server is not connected, so its backups cannot be read")
-	case errors.Is(err, nodes.ErrBusy), errors.Is(err, context.DeadlineExceeded):
-		return b, nil, errNotAnswered
+		return connect.NewError(connect.CodeUnavailable, "the project's server is not connected, so its backups cannot be read")
+	case errors.Is(err, nodes.ErrBusy), errors.Is(err, nodes.ErrNoTunnel), errors.Is(err, context.DeadlineExceeded):
+		return errNotAnswered
 	case err != nil:
-		return b, nil, err
+		return err
 	}
 	switch e := resp.GetError(); e.GetCode() {
 	case agentv1.AgentError_CODE_UNSPECIFIED:
-		if resp.GetListBackupFiles() == nil {
-			return b, nil, errors.New("the server's answer has no files")
-		}
-		return b, resp.GetListBackupFiles(), nil
+		return nil
 	case agentv1.AgentError_CODE_NOT_FOUND:
-		return b, nil, connect.NewError(connect.CodeNotFound, "the backup has no such folder")
+		return connect.NewError(connect.CodeNotFound, "this is not in the backup")
 	case agentv1.AgentError_CODE_UNSUPPORTED:
-		return b, nil, connect.NewError(connect.CodeFailedPrecondition, agentTooOld)
+		return connect.NewError(connect.CodeFailedPrecondition, agentTooOld)
+	case agentv1.AgentError_CODE_BUSY:
+		return connect.NewError(connect.CodeResourceExhausted, e.GetMessage())
 	default:
-		return b, nil, connect.NewError(connect.CodeFailedPrecondition, e.GetMessage())
+		return connect.NewError(connect.CodeFailedPrecondition, e.GetMessage())
 	}
 }
 
@@ -121,7 +132,7 @@ func (s *Service) ListBackupFiles(ctx context.Context, req *backupv1.ListBackupF
 	if err != nil {
 		return nil, err
 	}
-	_, found, err := s.listIn(ctx, req.GetBackupId(), path.Join("/files", folder), false)
+	_, found, err := s.listIn(ctx, req.GetBackupId(), path.Join(filesIn, folder), false, false)
 	if err != nil {
 		return nil, s.fail(ctx, "list a backup's files", err)
 	}
@@ -144,7 +155,7 @@ func (s *Service) ListBackupFiles(ctx context.Context, req *backupv1.ListBackupF
 // ListBackupDatabases returns the databases that are in a backup.
 func (s *Service) ListBackupDatabases(ctx context.Context, req *backupv1.ListBackupDatabasesRequest) (*backupv1.ListBackupDatabasesResponse, error) {
 	out := &backupv1.ListBackupDatabasesResponse{}
-	b, found, err := s.listIn(ctx, req.GetBackupId(), "/databases", true)
+	b, found, err := s.listIn(ctx, req.GetBackupId(), "/databases", true, false)
 	if connect.CodeOf(err) == connect.CodeNotFound && err != errNoBackup { //nolint:errorlint // this very one
 		return out, nil // the project had none
 	}
@@ -174,6 +185,57 @@ func (s *Service) ListBackupDatabases(ctx context.Context, req *backupv1.ListBac
 	return out, nil
 }
 
+// Where a backup has files and volumes, as in the agent.
+const (
+	filesIn   = "/files"
+	volumesIn = "/volumes"
+)
+
+// ListBackupContainerApps returns the container apps whose volumes are in a
+// backup.
+func (s *Service) ListBackupContainerApps(ctx context.Context, req *backupv1.ListBackupContainerAppsRequest) (*backupv1.ListBackupContainerAppsResponse, error) {
+	out := &backupv1.ListBackupContainerAppsResponse{}
+	b, found, err := s.listIn(ctx, req.GetBackupId(), volumesIn, false, true)
+	if connect.CodeOf(err) == connect.CodeNotFound && err != errNoBackup { //nolint:errorlint // this very one
+		return out, nil // the project had none
+	}
+	if err != nil {
+		return nil, s.fail(ctx, "list a backup's volumes", err)
+	}
+	there, err := appsOf(ctx, s.store.Queries(), b.Backup.AccountID)
+	if err != nil {
+		return nil, s.fail(ctx, "list the project's container apps", err)
+	}
+	for _, f := range found.GetFiles() {
+		// An app's name has no underscore.
+		app, volume, ok := strings.Cut(f.GetPath(), "_")
+		if !ok || volume == "" || f.GetType() != agentv1.BackupFileType_BACKUP_FILE_TYPE_FOLDER || process.CheckName(app) != nil {
+			continue
+		}
+		i := slices.IndexFunc(out.Apps, func(a *backupv1.BackupContainerApp) bool { return a.GetName() == app })
+		if i < 0 {
+			i = len(out.Apps)
+			out.Apps = append(out.Apps, &backupv1.BackupContainerApp{Name: app, Exists: there[app]})
+		}
+		out.Apps[i].Volumes = append(out.Apps[i].Volumes, &backupv1.BackupVolume{Name: volume, Bytes: f.GetSize()})
+	}
+	slices.SortFunc(out.Apps, func(a, b *backupv1.BackupContainerApp) int { return cmp.Compare(a.GetName(), b.GetName()) })
+	for _, a := range out.Apps {
+		slices.SortFunc(a.Volumes, func(a, b *backupv1.BackupVolume) int { return cmp.Compare(a.GetName(), b.GetName()) })
+	}
+	return out, nil
+}
+
+// appsOf returns the names of a project's container apps.
+func appsOf(ctx context.Context, q *db.Queries, account uuid.UUID) (map[string]bool, error) {
+	rows, err := q.ListContainerApps(ctx, account)
+	out := map[string]bool{}
+	for _, r := range rows {
+		out[r.Name] = true
+	}
+	return out, err
+}
+
 // databasesOf returns a project's databases, as "engine name".
 func databasesOf(ctx context.Context, q *db.Queries, account uuid.UUID) (map[string]bool, error) {
 	rows, err := q.ListDatabases(ctx, account)
@@ -190,8 +252,9 @@ func databasesOf(ctx context.Context, q *db.Queries, account uuid.UUID) (map[str
 const maxItems = 50
 
 // checkItems checks what is to be put back, and returns it in its shortest
-// form. exists tells which databases the project has.
-func checkItems(account string, items []*backupv1.RestoreItem, inPlace bool, exists map[string]bool) ([]*backupv1.RestoreItem, error) {
+// form. exists tells which databases the project has, and apps which container
+// apps.
+func checkItems(account string, items []*backupv1.RestoreItem, inPlace bool, exists, apps map[string]bool) ([]*backupv1.RestoreItem, error) {
 	bad := func(format string, args ...any) ([]*backupv1.RestoreItem, error) {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf(format, args...))
 	}
@@ -232,6 +295,16 @@ func checkItems(account string, items []*backupv1.RestoreItem, inPlace bool, exi
 			}
 			seen[key] = true
 			out = append(out, &backupv1.RestoreItem{Item: &backupv1.RestoreItem_Database{Database: &backupv1.RestoreDatabase{Engine: d.GetEngine(), Name: d.GetName(), To: d.GetName()}}})
+		case *backupv1.RestoreItem_ContainerApp:
+			name := i.ContainerApp
+			switch {
+			case process.CheckName(name) != nil || seen["app "+name]:
+				return bad("the data of the container app %q cannot be put back", name)
+			case inPlace && !apps[name]:
+				return bad("the project no longer has a container app %s: put its data beside what is there, or add the app first", name)
+			}
+			seen["app "+name] = true
+			out = append(out, &backupv1.RestoreItem{Item: &backupv1.RestoreItem_ContainerApp{ContainerApp: name}})
 		default:
 			return bad("a part of the backup is not named")
 		}
@@ -268,7 +341,11 @@ func (s *Service) RestoreBackup(ctx context.Context, req *backupv1.RestoreBackup
 		if err != nil {
 			return err
 		}
-		items, err := checkItems(a.Name, req.GetItems(), req.GetInPlace(), exists)
+		apps, err := appsOf(ctx, q, a.ID)
+		if err != nil {
+			return err
+		}
+		items, err := checkItems(a.Name, req.GetItems(), req.GetInPlace(), exists, apps)
 		if err != nil {
 			return err
 		}
@@ -341,6 +418,10 @@ func describe(items []*backupv1.RestoreItem) string {
 				name += " to " + d.GetTo()
 			}
 			out = append(out, name)
+			continue
+		}
+		if app := i.GetContainerApp(); app != "" {
+			out = append(out, "data of the container app "+app)
 			continue
 		}
 		out = append(out, "~/"+i.GetFile())
@@ -464,11 +545,16 @@ func (s *Service) beginRestore(ctx context.Context, r db.OpenRestoresRow) error 
 	}
 	req := &agentv1.StartRestoreRequest{Id: r.ID.String(), Source: src, Folder: r.Folder}
 	for _, i := range items {
-		if d := i.GetDatabase(); d != nil {
-			req.Items = append(req.Items, &agentv1.RestoreItem{Item: &agentv1.RestoreItem_Database{Database: &agentv1.RestoreDatabase{Engine: d.GetEngine(), Name: d.GetName(), To: d.GetTo()}}})
-		} else {
-			req.Items = append(req.Items, &agentv1.RestoreItem{Item: &agentv1.RestoreItem_File{File: i.GetFile()}})
+		out := &agentv1.RestoreItem{}
+		switch i := i.GetItem().(type) {
+		case *backupv1.RestoreItem_File:
+			out.Item = &agentv1.RestoreItem_File{File: i.File}
+		case *backupv1.RestoreItem_Database:
+			out.Item = &agentv1.RestoreItem_Database{Database: &agentv1.RestoreDatabase{Engine: i.Database.GetEngine(), Name: i.Database.GetName(), To: i.Database.GetTo()}}
+		case *backupv1.RestoreItem_ContainerApp:
+			out.Item = &agentv1.RestoreItem_ContainerApp{ContainerApp: i.ContainerApp}
 		}
+		req.Items = append(req.Items, out)
 	}
 	now := s.cfg.Now()
 	if n, err := q.SetRestoreState(ctx, db.SetRestoreStateParams{ID: r.ID, State: stateRunning, StartedAt: &now}); err != nil || n == 0 {

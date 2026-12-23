@@ -39,6 +39,12 @@ const (
 	// BackupServiceListBackupDatabasesProcedure is the procedure name of the BackupService's
 	// ListBackupDatabases RPC.
 	BackupServiceListBackupDatabasesProcedure = "/innkeeper.backup.v1.BackupService/ListBackupDatabases"
+	// BackupServiceListBackupContainerAppsProcedure is the procedure name of the BackupService's
+	// ListBackupContainerApps RPC.
+	BackupServiceListBackupContainerAppsProcedure = "/innkeeper.backup.v1.BackupService/ListBackupContainerApps"
+	// BackupServiceCreateBackupDownloadProcedure is the procedure name of the BackupService's
+	// CreateBackupDownload RPC.
+	BackupServiceCreateBackupDownloadProcedure = "/innkeeper.backup.v1.BackupService/CreateBackupDownload"
 	// BackupServiceRestoreBackupProcedure is the procedure name of the BackupService's RestoreBackup
 	// RPC.
 	BackupServiceRestoreBackupProcedure = "/innkeeper.backup.v1.BackupService/RestoreBackup"
@@ -86,6 +92,21 @@ var (
 			IdempotencyLevel: connect.IdempotencyNoSideEffects,
 		}
 	})
+	backupServiceListBackupContainerAppsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_backup_v1_backup_proto.Services().ByName("BackupService").Methods().ByName("ListBackupContainerApps"),
+			Procedure:        BackupServiceListBackupContainerAppsProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	backupServiceCreateBackupDownloadSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_backup_v1_backup_proto.Services().ByName("BackupService").Methods().ByName("CreateBackupDownload"),
+			Procedure:  BackupServiceCreateBackupDownloadProcedure,
+		}
+	})
 	backupServiceRestoreBackupSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -120,6 +141,13 @@ type BackupServiceClient interface {
 	ListBackupFiles(context.Context, *v1.ListBackupFilesRequest) (*v1.ListBackupFilesResponse, error)
 	// ListBackupDatabases returns the databases that are in a backup.
 	ListBackupDatabases(context.Context, *v1.ListBackupDatabasesRequest) (*v1.ListBackupDatabasesResponse, error)
+	// ListBackupContainerApps returns the container apps whose data is in a
+	// backup.
+	ListBackupContainerApps(context.Context, *v1.ListBackupContainerAppsRequest) (*v1.ListBackupContainerAppsResponse, error)
+	// CreateBackupDownload returns a link to download a part of a backup: a file
+	// as it is, a folder or a volume as a ZIP archive, and a database as SQL,
+	// compressed with gzip. It works once, for a minute, in the caller's session.
+	CreateBackupDownload(context.Context, *v1.CreateBackupDownloadRequest) (*v1.CreateBackupDownloadResponse, error)
 	// RestoreBackup puts parts of a backup back: beside what is there, or in its
 	// place. In place, the present state is backed up first, and kept for seven
 	// days, so that a restore can be undone with another. It fails with
@@ -153,6 +181,13 @@ type BackupServiceHandler interface {
 	ListBackupFiles(context.Context, *v1.ListBackupFilesRequest) (*v1.ListBackupFilesResponse, error)
 	// ListBackupDatabases returns the databases that are in a backup.
 	ListBackupDatabases(context.Context, *v1.ListBackupDatabasesRequest) (*v1.ListBackupDatabasesResponse, error)
+	// ListBackupContainerApps returns the container apps whose data is in a
+	// backup.
+	ListBackupContainerApps(context.Context, *v1.ListBackupContainerAppsRequest) (*v1.ListBackupContainerAppsResponse, error)
+	// CreateBackupDownload returns a link to download a part of a backup: a file
+	// as it is, a folder or a volume as a ZIP archive, and a database as SQL,
+	// compressed with gzip. It works once, for a minute, in the caller's session.
+	CreateBackupDownload(context.Context, *v1.CreateBackupDownloadRequest) (*v1.CreateBackupDownloadResponse, error)
 	// RestoreBackup puts parts of a backup back: beside what is there, or in its
 	// place. In place, the present state is backed up first, and kept for seven
 	// days, so that a restore can be undone with another. It fails with
@@ -173,6 +208,8 @@ func RegisterBackupServiceHandler(server *connect.Server, svc BackupServiceHandl
 		connect.Method{Spec: backupServiceSetNightlyBackupsSpec(), Handler: adapter.setNightlyBackups},
 		connect.Method{Spec: backupServiceListBackupFilesSpec(), Handler: adapter.listBackupFiles},
 		connect.Method{Spec: backupServiceListBackupDatabasesSpec(), Handler: adapter.listBackupDatabases},
+		connect.Method{Spec: backupServiceListBackupContainerAppsSpec(), Handler: adapter.listBackupContainerApps},
+		connect.Method{Spec: backupServiceCreateBackupDownloadSpec(), Handler: adapter.createBackupDownload},
 		connect.Method{Spec: backupServiceRestoreBackupSpec(), Handler: adapter.restoreBackup},
 		connect.Method{Spec: backupServiceGetBackupPlaceSpec(), Handler: adapter.getBackupPlace},
 	)
@@ -199,6 +236,14 @@ func (UnimplementedBackupServiceHandler) ListBackupFiles(context.Context, *v1.Li
 
 func (UnimplementedBackupServiceHandler) ListBackupDatabases(context.Context, *v1.ListBackupDatabasesRequest) (*v1.ListBackupDatabasesResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.backup.v1.BackupService.ListBackupDatabases is not implemented")
+}
+
+func (UnimplementedBackupServiceHandler) ListBackupContainerApps(context.Context, *v1.ListBackupContainerAppsRequest) (*v1.ListBackupContainerAppsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.backup.v1.BackupService.ListBackupContainerApps is not implemented")
+}
+
+func (UnimplementedBackupServiceHandler) CreateBackupDownload(context.Context, *v1.CreateBackupDownloadRequest) (*v1.CreateBackupDownloadResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.backup.v1.BackupService.CreateBackupDownload is not implemented")
 }
 
 func (UnimplementedBackupServiceHandler) RestoreBackup(context.Context, *v1.RestoreBackupRequest) (*v1.RestoreBackupResponse, error) {
@@ -248,6 +293,22 @@ func (c *backupServiceClient) ListBackupFiles(ctx context.Context, req *v1.ListB
 func (c *backupServiceClient) ListBackupDatabases(ctx context.Context, req *v1.ListBackupDatabasesRequest) (*v1.ListBackupDatabasesResponse, error) {
 	var res v1.ListBackupDatabasesResponse
 	if err := c.client.CallUnary(ctx, backupServiceListBackupDatabasesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *backupServiceClient) ListBackupContainerApps(ctx context.Context, req *v1.ListBackupContainerAppsRequest) (*v1.ListBackupContainerAppsResponse, error) {
+	var res v1.ListBackupContainerAppsResponse
+	if err := c.client.CallUnary(ctx, backupServiceListBackupContainerAppsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *backupServiceClient) CreateBackupDownload(ctx context.Context, req *v1.CreateBackupDownloadRequest) (*v1.CreateBackupDownloadResponse, error) {
+	var res v1.CreateBackupDownloadResponse
+	if err := c.client.CallUnary(ctx, backupServiceCreateBackupDownloadSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -325,6 +386,30 @@ func (h backupServiceHandler) listBackupDatabases(ctx context.Context, _ connect
 		return err
 	}
 	res, err := h.svc.ListBackupDatabases(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h backupServiceHandler) listBackupContainerApps(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListBackupContainerAppsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListBackupContainerApps(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h backupServiceHandler) createBackupDownload(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.CreateBackupDownloadRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CreateBackupDownload(ctx, &req)
 	if err != nil {
 		return err
 	}

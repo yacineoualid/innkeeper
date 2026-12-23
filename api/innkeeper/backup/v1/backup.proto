@@ -38,6 +38,18 @@ service BackupService {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "hosting.manage";
   }
+  // ListBackupContainerApps returns the container apps whose data is in a
+  // backup.
+  rpc ListBackupContainerApps(ListBackupContainerAppsRequest) returns (ListBackupContainerAppsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // CreateBackupDownload returns a link to download a part of a backup: a file
+  // as it is, a folder or a volume as a ZIP archive, and a database as SQL,
+  // compressed with gzip. It works once, for a minute, in the caller's session.
+  rpc CreateBackupDownload(CreateBackupDownloadRequest) returns (CreateBackupDownloadResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
   // RestoreBackup puts parts of a backup back: beside what is there, or in its
   // place. In place, the present state is backed up first, and kept for seven
   // days, so that a restore can be undone with another. It fails with
@@ -214,11 +226,60 @@ message BackupDatabase {
   bool exists = 4;
 }
 
+message ListBackupContainerAppsRequest {
+  string backup_id = 1;
+}
+
+message ListBackupContainerAppsResponse {
+  repeated BackupContainerApp apps = 1;
+}
+
+// BackupContainerApp is a container app's data in a backup.
+message BackupContainerApp {
+  string name = 1;
+  repeated BackupVolume volumes = 2;
+  // The project still has a container app of this name, so its data can be put
+  // back in place.
+  bool exists = 3;
+}
+
+message BackupVolume {
+  string name = 1;
+  uint64 bytes = 2;
+}
+
+message CreateBackupDownloadRequest {
+  string backup_id = 1;
+  oneof part {
+    // A file or a folder, as its path from the home; "" for all of the home.
+    string file = 2;
+    BackupDatabaseName database = 3;
+    BackupVolumeName volume = 4;
+  }
+}
+
+message BackupDatabaseName {
+  // "mariadb" or "postgresql".
+  string engine = 1;
+  string name = 2;
+}
+
+message BackupVolumeName {
+  string container_app = 1;
+  string name = 2;
+}
+
+message CreateBackupDownloadResponse {
+  // A path on this server, to open from this session.
+  string url = 1;
+  google.protobuf.Timestamp expires_at = 2;
+}
+
 message RestoreBackupRequest {
   string backup_id = 1;
   repeated RestoreItem items = 2;
-  // In the place of what is there. Otherwise, files go into a new folder in
-  // the home, and each database into a new one.
+  // In the place of what is there. Otherwise, files and container apps' data go
+  // into a new folder in the home, and each database into a new one.
   bool in_place = 3;
 }
 
@@ -233,6 +294,9 @@ message RestoreItem {
     // which cannot go in the place of what is there.
     string file = 1;
     RestoreDatabase database = 2;
+    // All volumes of a container app, by the app's name. In place, the app is
+    // stopped meanwhile.
+    string container_app = 3;
   }
 }
 

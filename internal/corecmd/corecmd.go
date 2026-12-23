@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"net"
 	"net/url"
 	"os"
@@ -21,12 +22,15 @@ import (
 	"time"
 
 	"connectrpc.com/connect/v2"
+	"github.com/google/uuid"
 
 	catalogfiles "github.com/yacineoualid/innkeeper/catalog"
+	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	setupv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/setup/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/backups"
 	"github.com/yacineoualid/innkeeper/internal/core"
+	"github.com/yacineoualid/innkeeper/internal/download"
 	"github.com/yacineoualid/innkeeper/internal/edges"
 	"github.com/yacineoualid/innkeeper/internal/hosting"
 	"github.com/yacineoualid/innkeeper/internal/hosting/catalog"
@@ -309,13 +313,24 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 	hostingSvc := hosting.New(st, nodeSvc, runner, hosting.Config{Keyring: keyring, Catalog: apps}, log)
 	edgeSvc := edges.New(st, nodeSvc, log)
 	edgeSvc.Register(nodeSvc)
-	backupSvc := backups.New(st, backups.Config{Keyring: keyring, Ask: nodeSvc.Ask, AddDatabase: hostingSvc.AddDatabaseCopy}, log)
+	backupSvc := backups.New(st, backups.Config{
+		Keyring: keyring, Ask: nodeSvc.Ask, AddDatabase: hostingSvc.AddDatabaseCopy,
+		OpenTunnel: func(ctx context.Context, node uuid.UUID, req *agentv1.AgentRequest, timeout time.Duration) (download.Tunnel, *agentv1.AgentResponse, error) {
+			t, resp, err := nodeSvc.OpenTunnel(ctx, node, req, timeout)
+			if t == nil {
+				return nil, resp, err
+			}
+			return t, resp, err
+		},
+	}, log)
 	setupSvc := setup.New(st, keyring, setup.Config{PublicURL: o.publicURL, Events: runner, TryBackups: backupSvc.TryPlace}, log)
 	if err := runner.Subscribe(append(hostingSvc.Subscribers(), edgeSvc.Subscribers()...)...); err != nil {
 		log.Error("cannot start", "error", err)
 		return 1
 	}
 
+	routes := hostingSvc.Routes()
+	maps.Copy(routes, backupSvc.Routes())
 	assets, _ := web.Assets()
 	srv, err := core.New(core.Config{
 		Listen:        o.listen,
@@ -323,7 +338,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 		TLSKeyFile:    o.tlsKey,
 		WebAssets:     assets,
 		Authenticator: svc,
-		Routes:        hostingSvc.Routes(),
+		Routes:        routes,
 		Register: func(server *connect.Server) {
 			svc.Register(server, setupSvc)
 			audit.NewService(st, log).Register(server)
