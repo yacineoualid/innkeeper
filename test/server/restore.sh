@@ -329,7 +329,11 @@ ln -s /etc/passwd out; ln -s nowhere dangling; ln -s 'a b/c' folder; echo x >lin
 head -c 3000000 /dev/urandom >large; : >nothing
 echo x >secret; chmod 600 secret; echo x >tool; chmod 755 tool; chmod 777 'a b'; chmod 750 'a b/c'; chmod 500 closed
 touch -d '2001-02-03 04:05' tool empty
+for d in ../sites/*/public; do # what the web servers may not read
+	echo x >"$d/ik-own" && chgrp "$(id -g)" "$d/ik-own" && chmod 640 "$d/ik-own"
+done
 ODD
+	expect "files of the project's own group in its sites" "$(find "/home/$name/sites" -path '*/public/ik-own' -gid "$uid" | wc -l)" "$(find "/home/$name/sites" -mindepth 2 -maxdepth 2 -name public | wc -l)"
 	whole_files >"$keep/files"
 	own_databases >"$keep/databases"
 	app_files "$app" >"$keep/app"
@@ -416,6 +420,7 @@ check_whole_after() {
 		expect "after $i s, a site" "$out" "$(grep -F "$domain " "$keep/answers")"
 	done
 	nothing_left
+	rm -f "/home/$name"/sites/*/public/ik-own
 	rm -rf "/home/$name/ik-whole" "$keep"
 }
 
