@@ -85,15 +85,27 @@ func LoadCA(certDER, keyDER []byte) (*CA, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read the CA certificate: %w", err)
 	}
-	k, err := x509.ParsePKCS8PrivateKey(keyDER)
+	key, err := ParseKey(keyDER)
 	if err != nil {
 		return nil, fmt.Errorf("read the CA key: %w", err)
 	}
-	key, ok := k.(*ecdsa.PrivateKey)
-	if !ok || !key.PublicKey.Equal(cert.PublicKey) {
+	if !key.PublicKey.Equal(cert.PublicKey) {
 		return nil, errors.New("the CA key does not match the CA certificate")
 	}
 	return &CA{Cert: cert, key: key}, nil
+}
+
+// ParseKey reads an ECDSA key from PKCS #8 DER.
+func ParseKey(der []byte) (*ecdsa.PrivateKey, error) {
+	k, err := x509.ParsePKCS8PrivateKey(der)
+	if err != nil {
+		return nil, err
+	}
+	key, ok := k.(*ecdsa.PrivateKey)
+	if !ok {
+		return nil, errors.New("the key is not an ECDSA key")
+	}
+	return key, nil
 }
 
 // KeyDER returns the CA's private key as PKCS #8 DER, for sealing.

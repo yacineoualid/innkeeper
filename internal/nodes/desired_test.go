@@ -530,3 +530,82 @@ func TestDesiredStateRefusesABrokenSecret(t *testing.T) {
 		}
 	}
 }
+
+// TestDesiredStateAfterARestore: the database was put back from a backup, and
+// went on since. A server cannot tell by the revisions which changes it lacks.
+func TestDesiredStateAfterARestore(t *testing.T) {
+	now := time.Date(2026, 12, 24, 10, 0, 0, 0, time.UTC)
+	h := newHarness(t, Config{HeartbeatInterval: time.Hour})
+	n := h.enroll(h.token(nodev1.NodeRole_NODE_ROLE_WEB), "web-1")
+	a, b := uuid.New(), uuid.New()
+	h.put(n.id, accountObject(a, "alpha", 1, false)) // revision 1
+	h.put(n.id, accountObject(b, "bravo", 1, true))  // 2, still to be removed
+	var deleted []uuid.UUID
+	h.svc.OnDeleted(KindAccount, func(_ context.Context, _ *db.Queries, id uuid.UUID, _ time.Time) error {
+		deleted = append(deleted, id)
+		return nil
+	})
+	restore := func() {
+		t.Helper()
+		if err := h.st.Tx(bg, func(q *db.Queries) error { return h.svc.Restored(bg, q, now) }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	at := func(revision int64) *agentv1.DesiredState {
+		t.Helper()
+		conn := h.connectAt(n, revision)
+		defer func() { _ = conn.stream.CloseSend() }()
+		return conn.desired()
+	}
+	restore()
+	if _, ok := h.nodeObject(n.id, b); ok || !slices.Equal(deleted, []uuid.UUID{b}) {
+		t.Errorf("something is still to be removed; gone are %v", deleted)
+	}
+	first := h.getNode(n.id).DesiredRevision
+	if first != now.UnixMilli() || !h.getNode(n.id).RestoredAt.Equal(now) {
+		t.Errorf("the node is %+v", h.getNode(n.id))
+	}
+	h.put(n.id, accountObject(a, "alpha", 2, false))
+	for _, revision := range []int64{1, 2, 50} { // the last had changes that the database lost
+		if ds := at(revision); !ds.GetReplace() || !ds.GetKeepOthers() || ds.GetRevision() != first+1 || !slices.Equal(ids(ds.GetObjects()), []string{"alpha@2"}) {
+			t.Errorf("a server at %d gets %v", revision, ds)
+		}
+	}
+	if ds := at(0); !ds.GetReplace() || ds.GetKeepOthers() {
+		t.Errorf("a server that has nothing gets %v", ds)
+	}
+	if ds := at(first); ds.GetReplace() || !slices.Equal(ids(ds.GetObjects()), []string{"alpha@2"}) {
+		t.Errorf("one that has started over gets %v", ds)
+	}
+	// The same backup once more, a minute later.
+	now = now.Add(time.Minute)
+	if _, err := h.st.Pool().Exec(bg, "UPDATE nodes SET desired_revision = 2, compacted_revision = 0, restored_revision = 0, restored_at = NULL"); err != nil {
+		t.Fatal(err)
+	}
+	restore()
+	if ds := at(first + 1); !ds.GetReplace() || !ds.GetKeepOthers() {
+		t.Errorf("after another restore it gets %v", ds)
+	}
+}
+
+// TestReplaced: a node is another server, which has said nothing yet.
+func TestReplaced(t *testing.T) {
+	h := newHarness(t, Config{HeartbeatInterval: time.Hour})
+	n := h.enroll(h.token(nodev1.NodeRole_NODE_ROLE_WEB), "web-1")
+	other := h.enroll(h.token(nodev1.NodeRole_NODE_ROLE_WEB), "web-2")
+	a, c := uuid.New(), uuid.New()
+	h.put(n.id, accountObject(a, "alpha", 1, false))
+	h.put(other.id, accountObject(c, "charlie", 1, false))
+	if _, err := h.st.Pool().Exec(bg, "UPDATE node_objects SET observed_generation = 1, state = 'ready', message = 'x', status_at = now()"); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.st.Tx(bg, func(q *db.Queries) error { return Replaced(bg, q, n.id) }); err != nil {
+		t.Fatal(err)
+	}
+	if o, ok := h.nodeObject(n.id, a); !ok || o.State != "" || o.ObservedGeneration != 0 || o.Message != "" || o.StatusAt != nil {
+		t.Errorf("what it has is %+v", o)
+	}
+	if o, ok := h.nodeObject(other.id, c); !ok || o.State != "ready" {
+		t.Errorf("another server's is %+v", o)
+	}
+}

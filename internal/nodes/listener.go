@@ -203,8 +203,15 @@ func (s *Service) identify(ctx context.Context) (caller, error) {
 	}
 	serial := pki.Serial(cert)
 	if serial != n.CertSerial && (n.PrevCertSerial == nil || serial != *n.PrevCertSerial) {
-		return caller{}, connect.NewError(connect.CodePermissionDenied,
-			"this certificate was replaced by a newer one; join the server again with innkeeperd join")
+		adopted, err := s.adopt(ctx, n, cert)
+		if err != nil {
+			s.log.ErrorContext(ctx, "adopt a node's certificate", "node", id, "error", err)
+			return caller{}, connect.NewError(connect.CodeUnavailable, "the node could not be checked; try again")
+		}
+		if !adopted {
+			return caller{}, connect.NewError(connect.CodePermissionDenied,
+				"this certificate was replaced by a newer one; join the server again with innkeeperd join")
+		}
 	}
 	return caller{node: n, cert: cert}, nil
 }

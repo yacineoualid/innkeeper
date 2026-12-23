@@ -172,9 +172,14 @@ func (y *syncer) catchUp(ctx context.Context, stream sender, agentRevision int64
 		return fmt.Errorf("read node revisions: %w", err)
 	}
 	// Our database was put back from a backup. What the agent has beyond it may
-	// be newer, such as a project: that must not go.
-	older := agentRevision > revs.DesiredRevision
+	// be newer, such as a project: that must not go. If that was done with
+	// `innkeeper-core restore`, all revisions from before are lower than ours.
+	older := agentRevision > 0 && agentRevision < revs.RestoredRevision
 	if older {
+		y.s.log.InfoContext(ctx, "a server starts over, as the database was put back from a backup; "+
+			"what the database does not know stays on the server, but is no longer managed", "node", y.node, "server_revision", agentRevision)
+	} else if agentRevision > revs.DesiredRevision {
+		older = true
 		y.s.log.WarnContext(ctx, "a server has a newer state than the database, which was probably put back from a backup; "+
 			"what the database does not know stays on the server, but is no longer managed", "node", y.node, "server_revision", agentRevision, "revision", revs.DesiredRevision)
 		// New projects must not get the numbers of those that stay. There are
