@@ -4,9 +4,7 @@ package hosting
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"mime"
 	"net/http"
 	"path"
 	"strconv"
@@ -22,6 +20,7 @@ import (
 	hostingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	downloads "github.com/yacineoualid/innkeeper/internal/download"
 )
 
 // Uploads and downloads (ADR-0024, decision 6). An upload's bytes come in
@@ -38,20 +37,16 @@ const (
 	maxUploadChunk = 1 << 20
 	// maxUploadsPerUser is how many uploads a person may have under way.
 	maxUploadsPerUser = 4
-	// maxDownloadTickets is how many unused tickets a person may hold.
-	maxDownloadTickets = 16
 	// DownloadPath is where downloads are served, followed by the ticket.
 	DownloadPath = "/files/download/"
 )
 
 var (
-	// uploadIdle gives up an upload without a chunk for that long,
+	// uploadIdle gives up an upload without a chunk for that long, and
 	// uploadFinish is how long the last chunk waits for the file to be put
-	// in place, and downloadTTL is how long a download ticket works. Tests
-	// shorten them.
+	// in place. Tests shorten them.
 	uploadIdle   = 2 * time.Minute
 	uploadFinish = time.Minute
-	downloadTTL  = time.Minute
 )
 
 var errNoUpload = connect.NewError(connect.CodeNotFound, "no upload of yours has this ID; it may have ended")
@@ -280,60 +275,11 @@ func (h fileHandler) CancelUpload(ctx context.Context, req *hostingv1.CancelUplo
 	return &hostingv1.CancelUploadResponse{}, nil
 }
 
-// download is a ticket's file, and who may fetch it.
+// download is a ticket's file.
 type download struct {
-	target  fileTarget
-	session uuid.UUID
-	path    string
-	name    string
-	expires time.Time
-}
-
-// downloads are the tickets that have not been used yet.
-type downloads struct {
-	mu       sync.Mutex
-	byTicket map[string]download
-}
-
-func newDownloads() *downloads { return &downloads{byTicket: map[string]download{}} }
-
-// add keeps d under a new ticket, after it forgets expired ones; it
-// refuses when the person holds too many.
-func (ds *downloads) add(d download, now time.Time) (string, bool) {
-	ds.mu.Lock()
-	defer ds.mu.Unlock()
-	held := 0
-	for t, other := range ds.byTicket {
-		switch {
-		case !now.Before(other.expires):
-			delete(ds.byTicket, t)
-		case other.target.user == d.target.user:
-			held++
-		}
-	}
-	if held >= maxDownloadTickets {
-		return "", false
-	}
-	ticket := newSessionID()
-	ds.byTicket[ticket] = d
-	return ticket, true
-}
-
-// take returns the ticket's download and forgets it, if it is for that
-// session and has not expired. A ticket from another session stays, so
-// that someone who saw the link cannot spend it.
-func (ds *downloads) take(ticket string, session uuid.UUID, now time.Time) (download, bool) {
-	ds.mu.Lock()
-	defer ds.mu.Unlock()
-	d, ok := ds.byTicket[ticket]
-	if !ok || d.session != session {
-		return download{}, false
-	}
-	delete(ds.byTicket, ticket)
-	if !now.Before(d.expires) {
-		return download{}, false
-	}
-	return d, true
+	target fileTarget
+	path   string
+	name   string
 }
 
 func (h fileHandler) CreateDownload(ctx context.Context, req *hostingv1.CreateDownloadRequest) (*hostingv1.CreateDownloadResponse, error) {
@@ -346,112 +292,27 @@ func (h fileHandler) CreateDownload(ctx context.Context, req *hostingv1.CreateDo
 		return nil, err
 	}
 	p, _ := auth.PrincipalFrom(ctx) // target checked it
-	now := h.s.cfg.Now()
-	d := download{target: t, session: p.SessionID, path: file, name: path.Base(rel), expires: now.Add(downloadTTL)}
-	ticket, ok := h.s.downloads.add(d, now)
-	if !ok {
-		return nil, connect.NewError(connect.CodeResourceExhausted, "too many download links are waiting; try again in a minute")
+	url, expires, err := h.s.downloads.Add(p, download{target: t, path: file, name: path.Base(rel)})
+	if err != nil {
+		return nil, err
 	}
-	return &hostingv1.CreateDownloadResponse{Url: DownloadPath + ticket, ExpiresAt: timestamppb.New(d.expires)}, nil
+	return &hostingv1.CreateDownloadResponse{Url: url, ExpiresAt: timestamppb.New(expires)}, nil
 }
 
 // Routes returns the service's plain HTTP handlers, outside /rpc/, by
 // pattern. Their requests carry the caller's principal, if signed in.
 func (s *Service) Routes() map[string]http.Handler {
-	return map[string]http.Handler{"GET " + DownloadPath + "{ticket}": http.HandlerFunc(s.serveDownload)}
+	return map[string]http.Handler{s.downloads.Pattern(): s.downloads}
 }
 
-// serveDownload sends a ticket's file as an attachment that the browser
-// saves. Whatever it is, it never runs as a page on the panel's origin.
-func (s *Service) serveDownload(w http.ResponseWriter, r *http.Request) {
-	hdr := w.Header()
-	hdr.Set("Content-Security-Policy", "default-src 'none'; sandbox")
-	hdr.Set("X-Content-Type-Options", "nosniff")
-	hdr.Set("Cache-Control", "no-store")
-	refuse := func(code int, msg string) {
-		hdr.Set("Content-Type", "text/plain; charset=utf-8")
-		w.WriteHeader(code)
-		_, _ = w.Write([]byte(msg + "\n"))
-	}
-	p, ok := auth.PrincipalFrom(r.Context())
-	if !ok || !p.Can(auth.PermHostingManage) {
-		refuse(http.StatusNotFound, "This download link is not valid here: sign in to the panel and download the file again.")
-		return
-	}
-	d, ok := s.downloads.take(r.PathValue("ticket"), p.SessionID, s.cfg.Now())
-	if !ok || d.target.user != p.UserID {
-		refuse(http.StatusNotFound, "This download link is not valid: it works once, for a minute, in the session that asked for it.")
-		return
-	}
-	ctx := r.Context()
+// openDownload has the project's server send a file.
+func (s *Service) openDownload(ctx context.Context, d download) (downloads.Content, error) {
 	tun, resp, err := s.tunnels(ctx, d.target.a.NodeID, d.target.request(&agentv1.FileRequest{
 		Op: &agentv1.FileRequest_Read{Read: &agentv1.ReadFile{Path: d.path, MaxSize: maxTransferSize}},
 	}), fileTimeout)
 	if err := s.tunnelError(ctx, "start the download", resp, err); err != nil {
-		var ce *connect.Error
-		code := http.StatusBadGateway
-		if errors.As(err, &ce) {
-			code = downloadStatus(ce.Code())
-		}
-		refuse(code, "The download did not start: "+errorMessage(err)+".")
-		return
+		return downloads.Content{}, err
 	}
-	defer tun.Close()
-	stop := context.AfterFunc(ctx, tun.Close)
-	defer stop()
 	size := resp.GetFile().GetEntry().GetSize()
-	hdr.Set("Content-Type", "application/octet-stream")
-	hdr.Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": d.name}))
-	hdr.Set("Content-Length", strconv.FormatUint(size, 10))
-	w.WriteHeader(http.StatusOK)
-	// The headers go now: the browser shows the download at once, and a
-	// transfer that breaks then fails in it, rather than being asked again
-	// with a ticket that is spent.
-	_ = http.NewResponseController(w).Flush()
-	var sent uint64
-	for {
-		m, err := tun.Receive()
-		if err != nil {
-			// The browser sees the download fail rather than a short file.
-			panic(http.ErrAbortHandler)
-		}
-		if end := m.GetEnd(); end != nil {
-			if end.GetExitCode() != 0 || sent != size {
-				panic(http.ErrAbortHandler)
-			}
-			return
-		}
-		data := m.GetData()
-		if sent+uint64(len(data)) > size {
-			panic(http.ErrAbortHandler)
-		}
-		if _, err := w.Write(data); err != nil {
-			return
-		}
-		sent += uint64(len(data))
-	}
-}
-
-// downloadStatus is the HTTP status for an API error code.
-func downloadStatus(c connect.Code) int {
-	switch c {
-	case connect.CodeNotFound:
-		return http.StatusNotFound
-	case connect.CodeInvalidArgument:
-		return http.StatusUnprocessableEntity
-	case connect.CodeFailedPrecondition, connect.CodeResourceExhausted, connect.CodeUnavailable:
-		return http.StatusServiceUnavailable
-	case connect.CodeDeadlineExceeded:
-		return http.StatusGatewayTimeout
-	}
-	return http.StatusBadGateway
-}
-
-// errorMessage is an API error's message for people.
-func errorMessage(err error) string {
-	var ce *connect.Error
-	if errors.As(err, &ce) {
-		return ce.Message()
-	}
-	return err.Error()
+	return downloads.Content{Name: d.name, Size: &size, Tunnel: tun}, nil
 }

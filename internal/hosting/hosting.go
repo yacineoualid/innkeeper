@@ -25,6 +25,7 @@ import (
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	hostingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1"
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1/hostingv1connect"
+	downloads "github.com/yacineoualid/innkeeper/internal/download"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
 	"github.com/yacineoualid/innkeeper/internal/hosting/catalog"
 	"github.com/yacineoualid/innkeeper/internal/hosting/container"
@@ -83,7 +84,7 @@ type Service struct {
 	// uploads and downloads are the file transfers under way through this
 	// process.
 	uploads   *uploads
-	downloads *downloads
+	downloads *downloads.Links[download]
 }
 
 // New returns the service. It tells nodeSvc to delete an account once its
@@ -98,8 +99,9 @@ func New(st *store.Store, nodeSvc *nodes.Service, events Publisher, cfg Config, 
 	}
 	s := &Service{
 		store: st, nodes: nodeSvc, events: events, cfg: cfg, log: log, terms: newTerminalSessions(), tunnels: nodeTunnels(nodeSvc),
-		ask: nodeSvc.Ask, uploads: newUploads(), downloads: newDownloads(),
+		ask: nodeSvc.Ask, uploads: newUploads(),
 	}
+	s.downloads = downloads.New(DownloadPath, func() time.Time { return s.cfg.Now() }, s.openDownload)
 	nodeSvc.OnDeleted(nodes.KindAccount, s.accountDeleted)
 	nodeSvc.OnDeleted(database.Kind, s.databaseDeleted)
 	nodeSvc.OnDeleted(database.UserKind, s.databaseUserDeleted)

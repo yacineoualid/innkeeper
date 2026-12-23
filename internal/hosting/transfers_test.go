@@ -20,6 +20,7 @@ import (
 	hostingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	downloads "github.com/yacineoualid/innkeeper/internal/download"
 )
 
 // fakeUploadAgent plays the agent's side of uploads: it takes the bytes it
@@ -293,7 +294,7 @@ func TestDownloads(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !strings.HasPrefix(d.GetUrl(), DownloadPath) || !d.GetExpiresAt().AsTime().Equal(h.now.Add(downloadTTL)) {
+		if !strings.HasPrefix(d.GetUrl(), DownloadPath) || !d.GetExpiresAt().AsTime().Equal(h.now.Add(downloads.TTL)) {
 			t.Errorf("link %v", d)
 		}
 		return d.GetUrl()
@@ -350,7 +351,7 @@ func TestDownloads(t *testing.T) {
 
 	// After a minute it has expired.
 	url = link()
-	h.now = h.now.Add(downloadTTL)
+	h.now = h.now.Add(downloads.TTL)
 	if res, _, _ := fetch(url); res.StatusCode != http.StatusNotFound {
 		t.Errorf("an expired link: %d", res.StatusCode)
 	}
@@ -381,7 +382,7 @@ func TestDownloads(t *testing.T) {
 	if _, err := files.CreateDownload(me, &hostingv1.CreateDownloadRequest{ProjectId: alice.GetId(), Path: "../bob/x"}); codeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("outside the home: %v", err)
 	}
-	for range maxDownloadTickets {
+	for range downloads.MaxTickets {
 		link()
 	}
 	if _, err := files.CreateDownload(me, &hostingv1.CreateDownloadRequest{ProjectId: alice.GetId(), Path: "a"}); codeOf(err) != connect.CodeResourceExhausted {
