@@ -234,6 +234,7 @@ func TestRemoveCatalogApp(t *testing.T) {
 	if _, err := (siteHandler{h.svc}).RemovePathRoute(h.owner, &hostingv1.RemovePathRouteRequest{SiteId: other.GetSite().GetId(), Prefix: "/stats"}); err != nil {
 		t.Fatal(err)
 	}
+	h.now = h.now.Add(time.Second) // after the first one's removal
 	if err := remove(second.GetApp(), true, false); err != nil {
 		t.Fatal(err)
 	}
