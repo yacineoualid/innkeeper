@@ -16,6 +16,7 @@ export const Permission = {
   HostingManage: "hosting.manage",
   SettingsRead: "settings.read",
   SettingsManage: "settings.manage",
+  RecoveryKit: "recovery.kit",
 } as const;
 
 export type PermissionName = (typeof Permission)[keyof typeof Permission];

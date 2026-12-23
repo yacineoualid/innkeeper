@@ -21,6 +21,7 @@ function SettingsPage() {
       {can(me, Permission.SettingsRead) ? (
         <SettingsView
           canManage={can(me, Permission.SettingsManage)}
+          canTakeKit={can(me, Permission.RecoveryKit)}
           email={me?.user?.email ?? ""}
         />
       ) : (

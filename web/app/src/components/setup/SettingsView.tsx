@@ -15,7 +15,7 @@ import {
 import { Button, Card, Notice, PrimaryButton } from "@innkeeper/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, Fragment, useState } from "react";
 import { placeAdvice } from "../../lib/backups.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
@@ -28,6 +28,7 @@ import {
   useInstallation,
   withDefaults,
 } from "../../lib/setup.ts";
+import { OwnBackup } from "../backups/OwnBackup.tsx";
 import { EmailChecks, EmailRelayStatus, type SecretsDraft, StepFields } from "./Steps.tsx";
 
 /** Sections that stay editable after setup, in Settings. */
@@ -40,7 +41,15 @@ const editable = [
 ];
 
 /** The installation's profile and setup answers, for Settings. */
-export function SettingsView({ canManage, email }: { canManage: boolean; email: string }) {
+export function SettingsView({
+  canManage,
+  canTakeKit = false,
+  email,
+}: {
+  canManage: boolean;
+  canTakeKit?: boolean;
+  email: string;
+}) {
   const { data, error, isPending } = useQuery(SetupService.method.getSetup);
   if (error) return <Notice tone="danger">{errorMessage(error)}</Notice>;
   if (isPending || !data.setup) return <p className="text-fg-muted">Loading…</p>;
@@ -87,14 +96,18 @@ export function SettingsView({ canManage, email }: { canManage: boolean; email: 
       {editable
         .filter((s) => s !== SetupStep.BUSINESS || answers.purpose === Purpose.COMMERCIAL)
         .map((step) => (
-          <Section
-            key={step}
-            step={step}
-            setup={setup}
-            answers={answers}
-            canManage={canManage}
-            email={email}
-          />
+          <Fragment key={step}>
+            <Section
+              step={step}
+              setup={setup}
+              answers={answers}
+              canManage={canManage}
+              email={email}
+            />
+            {step === SetupStep.BACKUPS && (
+              <OwnBackup canManage={canManage} canTakeKit={canTakeKit} />
+            )}
+          </Fragment>
         ))}
       {canManage && (
         <Card title="Email health">

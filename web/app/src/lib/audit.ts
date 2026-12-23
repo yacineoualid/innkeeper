@@ -87,6 +87,8 @@ const actions: Record<string, string> = {
   "backup.access_shown": "Backups' password shown on the server",
   "backup.restore_started": "Backup put back",
   "backup.download_started": "Part of a backup downloaded",
+  "backup.own_started": "Backup of Innkeeper itself started",
+  "backup.recovery_kit_taken": "Recovery kit taken",
   "setup.answers_saved": "Setup answers saved",
   "setup.secret_set": "Settings secret stored",
   "setup.secret_cleared": "Settings secret removed",

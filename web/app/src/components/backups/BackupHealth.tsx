@@ -13,6 +13,7 @@ import { useState } from "react";
 import { describeProblem } from "../../lib/backups.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { can, Permission } from "../../lib/session.ts";
+import { kitAdvice } from "./OwnBackup.tsx";
 
 /** How many problems are shown until more are asked for. */
 const few = 5;
@@ -36,7 +37,12 @@ export function BackupHealth({ me }: { me: GetCurrentUserResponse | undefined })
         )}
         {data?.hasPlace && data.problems.length === 0 && <p>{allWell(data.projects)}</p>}
         {data && data.problems.length > 0 && <Problems problems={data.problems} />}
-        {data?.hasPlace && can(me, Permission.SettingsRead) && <EmailAdvice />}
+        {data?.hasPlace && can(me, Permission.SettingsRead) && (
+          <>
+            <KitAdvice />
+            <EmailAdvice />
+          </>
+        )}
       </div>
     </Card>
   );
@@ -67,13 +73,22 @@ function Problems({ problems }: { problems: BackupProblem[] }) {
           return (
             <li key={`${p.accountId} ${p.kind}`} className="flex flex-col gap-1">
               <div className="flex flex-wrap items-center gap-2">
-                <Link
-                  to="/panel/projects/$projectId"
-                  params={{ projectId: p.accountId }}
-                  className="font-medium underline-offset-4 hover:underline"
-                >
-                  {p.project}
-                </Link>
+                {p.accountId ? (
+                  <Link
+                    to="/panel/projects/$projectId"
+                    params={{ projectId: p.accountId }}
+                    className="font-medium underline-offset-4 hover:underline"
+                  >
+                    {p.project}
+                  </Link>
+                ) : (
+                  <Link
+                    to="/console/settings"
+                    className="font-medium underline-offset-4 hover:underline"
+                  >
+                    {p.project}
+                  </Link>
+                )}
                 <Badge tone={d.tone}>{d.label}</Badge>
               </div>
               <p className="break-words text-fg-muted">{d.text}</p>
@@ -89,6 +104,18 @@ function Problems({ problems }: { problems: BackupProblem[] }) {
         </div>
       )}
     </>
+  );
+}
+
+/** Whether anybody could open the backups without this server. */
+function KitAdvice() {
+  const own = useQuery(BackupService.method.getOwnBackup).data;
+  const advice = own && kitAdvice(own);
+  if (!advice) return null;
+  return (
+    <Notice tone="warning">
+      {advice} An owner finds it in <ToSettings />.
+    </Notice>
   );
 }
 

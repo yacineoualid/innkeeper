@@ -7,6 +7,7 @@ import {
   BackupProblemKind,
   BackupService,
   GetCurrentUserResponseSchema,
+  GetOwnBackupResponseSchema,
   type ListBackupProblemsResponse,
   ListBackupProblemsResponseSchema,
   type Setup,
@@ -18,9 +19,14 @@ import { describe, expect, it, vi } from "vitest";
 import { expectAccessible, renderWithApi } from "../test-utils.tsx";
 import { BackupHealth } from "./BackupHealth.tsx";
 
-function api(list: ListBackupProblemsResponse, setup?: Setup, asked = vi.fn()) {
+const kit = create(GetOwnBackupResponseSchema, {
+  place: { name: "/srv/backups" },
+  kitTakenAt: timestampFromDate(new Date("2026-12-01T10:00:00Z")),
+});
+
+function api(list: ListBackupProblemsResponse, setup?: Setup, asked = vi.fn(), own = kit) {
   return createRouterTransport(({ service }) => {
-    service(BackupService, { listBackupProblems: () => list });
+    service(BackupService, { listBackupProblems: () => list, getOwnBackup: () => own });
     service(SetupService, {
       getSetup: () => {
         asked();
@@ -109,6 +115,26 @@ describe("BackupHealth", () => {
     expect(await screen.findByText(/could not be sent\. Nothing listens/)).toBeInTheDocument();
     expect(screen.queryByText(/nothing is wrong/)).toBeNull();
     await expectAccessible(container);
+  });
+
+  it("reminds of the recovery kit, and names Innkeeper itself", async () => {
+    renderWithApi(
+      <BackupHealth me={owner} />,
+      api(
+        create(ListBackupProblemsResponseSchema, {
+          hasPlace: true,
+          problems: [{ project: "Innkeeper itself", kind: BackupProblemKind.MISSING }],
+        }),
+        withRelay,
+        vi.fn(),
+        create(GetOwnBackupResponseSchema, { place: { name: "/srv/backups" } }),
+      ),
+    );
+    expect(await screen.findByRole("link", { name: "Innkeeper itself" })).toHaveAttribute(
+      "href",
+      "/console/settings",
+    );
+    expect(await screen.findByText(/^Nobody has the recovery kit yet/)).toBeInTheDocument();
   });
 
   it("says that nobody is written to, to those who may see the settings", async () => {
