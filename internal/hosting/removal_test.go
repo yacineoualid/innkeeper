@@ -212,6 +212,10 @@ func TestRemovedProjectComesBack(t *testing.T) {
 	if _, spec := h.appObject(node, shop); spec.GetDeleteVolumes() || len(spec.GetServices()) != 2 || len(spec.GetRegistryLogins()) != 1 {
 		t.Errorf("the container app: %v", spec)
 	}
+	if a := h.account(project); a.GetState() != hostingv1.AccountState_ACCOUNT_STATE_DATA_MISSING {
+		t.Errorf("shown as %v", a.GetState())
+	}
+	h.exec("INSERT INTO restores (account_id, backup_at, in_place, items, folder, state, created_at) VALUES ($1, now(), true, '[]', '', 'waiting', now())", project)
 	if a := h.account(project); a.GetState() != hostingv1.AccountState_ACCOUNT_STATE_RESTORING {
 		t.Errorf("shown as %v", a.GetState())
 	}

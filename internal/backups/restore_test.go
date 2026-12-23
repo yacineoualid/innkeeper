@@ -525,7 +525,7 @@ func TestListBackupContents(t *testing.T) {
 	}
 	sv.restoring.refuse, sv.restoring.offline = nil, true
 	_, err = h.svc.ListBackupFiles(h.owner, &backupv1.ListBackupFilesRequest{BackupId: b})
-	wantCode(t, err, connect.CodeUnavailable, "not connected")
+	wantCode(t, err, connect.CodeFailedPrecondition, "not connected")
 	_, err = h.svc.ListBackupFiles(h.owner, &backupv1.ListBackupFilesRequest{BackupId: b, Path: "../x"})
 	wantCode(t, err, connect.CodeInvalidArgument, "not valid")
 	_, err = h.svc.ListBackupFiles(h.owner, &backupv1.ListBackupFilesRequest{BackupId: uuid.NewString()})

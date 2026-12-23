@@ -122,6 +122,7 @@ func (q *Queries) InsertHostingAccount(ctx context.Context, arg InsertHostingAcc
 const listHostingAccounts = `-- name: ListHostingAccounts :many
 SELECT a.id, a.name, a.uid, a.node_id, a.generation, a.cpu_percent, a.memory_bytes, a.processes,
     a.created_at, a.updated_at, a.removed_at, a.leaving_since, a.removal_problem, a.held,
+    EXISTS (SELECT 1 FROM restores r WHERE r.account_id = a.id AND r.state IN ('waiting', 'running')) AS restoring,
     n.name AS node_name, n.removed_at AS node_removed_at,
     (o.object_id IS NOT NULL)::boolean AS placed,
     COALESCE(o.generation, 0)::bigint AS placed_generation,
@@ -151,6 +152,7 @@ type ListHostingAccountsRow struct {
 	LeavingSince       *time.Time
 	RemovalProblem     string
 	Held               bool
+	Restoring          bool
 	NodeName           string
 	NodeRemovedAt      *time.Time
 	Placed             bool
@@ -185,6 +187,7 @@ func (q *Queries) ListHostingAccounts(ctx context.Context, id uuid.UUID) ([]List
 			&i.LeavingSince,
 			&i.RemovalProblem,
 			&i.Held,
+			&i.Restoring,
 			&i.NodeName,
 			&i.NodeRemovedAt,
 			&i.Placed,

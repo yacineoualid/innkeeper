@@ -63,6 +63,10 @@ enum AccountState {
   // It is put back from a backup. Until its data is there, its sites are
   // closed to visitors and nothing of it runs.
   ACCOUNT_STATE_RESTORING = 9;
+  // As before, but its data could not all be put back, and nothing goes on:
+  // somebody is to try again, or to let it run as it is (innkeeper.backup.v1,
+  // RestoreProject and ReleaseProject).
+  ACCOUNT_STATE_DATA_MISSING = 10;
 }
 
 // Limits are an account's resource limits.

@@ -39,7 +39,7 @@ var (
 	errNoBackup    = connect.NewError(connect.CodeNotFound, "there is no such backup, or it is no longer kept")
 	errRestoring   = connect.NewError(connect.CodeFailedPrecondition, "something is being put back into the project already: wait until that is done")
 	errNotNow      = connect.NewError(connect.CodeFailedPrecondition, "the project is being backed up: try again once that is done")
-	errNotAnswered = connect.NewError(connect.CodeUnavailable, "the project's server did not answer in time; try again")
+	errNotAnswered = connect.NewError(connect.CodeFailedPrecondition, "the project's server did not answer in time; try again")
 )
 
 // source is what a server needs to read a backup.
@@ -90,7 +90,7 @@ func (s *Service) listIn(ctx context.Context, backupID, folder string, below, si
 func readError(resp *agentv1.AgentResponse, err error) error {
 	switch {
 	case errors.Is(err, nodes.ErrOffline):
-		return connect.NewError(connect.CodeUnavailable, "the project's server is not connected, so its backups cannot be read")
+		return connect.NewError(connect.CodeFailedPrecondition, "the project's server is not connected, so its backups cannot be read")
 	case errors.Is(err, nodes.ErrBusy), errors.Is(err, nodes.ErrNoTunnel), errors.Is(err, context.DeadlineExceeded):
 		return errNotAnswered
 	case err != nil:

@@ -306,7 +306,10 @@ func accountState(r db.ListHostingAccountsRow) (state hostingv1.AccountState, re
 	case r.LeavingSince != nil:
 		return hostingv1.AccountState_ACCOUNT_STATE_LAST_BACKUP, "", ""
 	case r.Held && (r.State != "failed" || r.ObservedGeneration < r.Generation):
-		return hostingv1.AccountState_ACCOUNT_STATE_RESTORING, "", ""
+		if r.Restoring {
+			return hostingv1.AccountState_ACCOUNT_STATE_RESTORING, "", ""
+		}
+		return hostingv1.AccountState_ACCOUNT_STATE_DATA_MISSING, "", ""
 	case !r.Placed:
 		return hostingv1.AccountState_ACCOUNT_STATE_WAITING, "", ""
 	case r.ObservedGeneration < r.Generation:

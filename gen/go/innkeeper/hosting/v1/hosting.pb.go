@@ -49,21 +49,26 @@ const (
 	// It is put back from a backup. Until its data is there, its sites are
 	// closed to visitors and nothing of it runs.
 	AccountState_ACCOUNT_STATE_RESTORING AccountState = 9
+	// As before, but its data could not all be put back, and nothing goes on:
+	// somebody is to try again, or to let it run as it is (innkeeper.backup.v1,
+	// RestoreProject and ReleaseProject).
+	AccountState_ACCOUNT_STATE_DATA_MISSING AccountState = 10
 )
 
 // Enum value maps for AccountState.
 var (
 	AccountState_name = map[int32]string{
-		0: "ACCOUNT_STATE_UNSPECIFIED",
-		1: "ACCOUNT_STATE_WAITING",
-		2: "ACCOUNT_STATE_APPLYING",
-		3: "ACCOUNT_STATE_READY",
-		4: "ACCOUNT_STATE_DEGRADED",
-		5: "ACCOUNT_STATE_FAILED",
-		6: "ACCOUNT_STATE_REMOVING",
-		7: "ACCOUNT_STATE_SERVER_REMOVED",
-		8: "ACCOUNT_STATE_LAST_BACKUP",
-		9: "ACCOUNT_STATE_RESTORING",
+		0:  "ACCOUNT_STATE_UNSPECIFIED",
+		1:  "ACCOUNT_STATE_WAITING",
+		2:  "ACCOUNT_STATE_APPLYING",
+		3:  "ACCOUNT_STATE_READY",
+		4:  "ACCOUNT_STATE_DEGRADED",
+		5:  "ACCOUNT_STATE_FAILED",
+		6:  "ACCOUNT_STATE_REMOVING",
+		7:  "ACCOUNT_STATE_SERVER_REMOVED",
+		8:  "ACCOUNT_STATE_LAST_BACKUP",
+		9:  "ACCOUNT_STATE_RESTORING",
+		10: "ACCOUNT_STATE_DATA_MISSING",
 	}
 	AccountState_value = map[string]int32{
 		"ACCOUNT_STATE_UNSPECIFIED":    0,
@@ -76,6 +81,7 @@ var (
 		"ACCOUNT_STATE_SERVER_REMOVED": 7,
 		"ACCOUNT_STATE_LAST_BACKUP":    8,
 		"ACCOUNT_STATE_RESTORING":      9,
+		"ACCOUNT_STATE_DATA_MISSING":   10,
 	}
 )
 
@@ -952,7 +958,7 @@ const file_innkeeper_hosting_v1_hosting_proto_rawDesc = "" +
 	"\x05waits\x18\x01 \x01(\bR\x05waits\"$\n" +
 	"\x12KeepAccountRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x15\n" +
-	"\x13KeepAccountResponse*\xad\x02\n" +
+	"\x13KeepAccountResponse*\xcd\x02\n" +
 	"\fAccountState\x12\x1d\n" +
 	"\x19ACCOUNT_STATE_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15ACCOUNT_STATE_WAITING\x10\x01\x12\x1a\n" +
@@ -963,7 +969,9 @@ const file_innkeeper_hosting_v1_hosting_proto_rawDesc = "" +
 	"\x16ACCOUNT_STATE_REMOVING\x10\x06\x12 \n" +
 	"\x1cACCOUNT_STATE_SERVER_REMOVED\x10\a\x12\x1d\n" +
 	"\x19ACCOUNT_STATE_LAST_BACKUP\x10\b\x12\x1b\n" +
-	"\x17ACCOUNT_STATE_RESTORING\x10\t2\x83\x05\n" +
+	"\x17ACCOUNT_STATE_RESTORING\x10\t\x12\x1e\n" +
+	"\x1aACCOUNT_STATE_DATA_MISSING\x10\n" +
+	"2\x83\x05\n" +
 	"\x0eHostingService\x12z\n" +
 	"\fListAccounts\x12).innkeeper.hosting.v1.ListAccountsRequest\x1a*.innkeeper.hosting.v1.ListAccountsResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12|\n" +
 	"\rCreateAccount\x12*.innkeeper.hosting.v1.CreateAccountRequest\x1a+.innkeeper.hosting.v1.CreateAccountResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12|\n" +
