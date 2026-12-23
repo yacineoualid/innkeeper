@@ -43,6 +43,8 @@ const (
 	SetupServiceSaveSetupProcedure = "/innkeeper.setup.v1.SetupService/SaveSetup"
 	// SetupServiceCheckEmailProcedure is the procedure name of the SetupService's CheckEmail RPC.
 	SetupServiceCheckEmailProcedure = "/innkeeper.setup.v1.SetupService/CheckEmail"
+	// SetupServiceSendTestEmailProcedure is the procedure name of the SetupService's SendTestEmail RPC.
+	SetupServiceSendTestEmailProcedure = "/innkeeper.setup.v1.SetupService/SendTestEmail"
 	// SetupServiceFinishSetupProcedure is the procedure name of the SetupService's FinishSetup RPC.
 	SetupServiceFinishSetupProcedure = "/innkeeper.setup.v1.SetupService/FinishSetup"
 )
@@ -100,6 +102,13 @@ var (
 			Procedure:  SetupServiceCheckEmailProcedure,
 		}
 	})
+	setupServiceSendTestEmailSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_setup_v1_setup_proto.Services().ByName("SetupService").Methods().ByName("SendTestEmail"),
+			Procedure:  SetupServiceSendTestEmailProcedure,
+		}
+	})
 	setupServiceFinishSetupSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -134,6 +143,9 @@ type SetupServiceClient interface {
 	// CheckEmail checks whether this server can send mail: outbound port 25
 	// and reverse DNS of its public addresses.
 	CheckEmail(context.Context, *v1.CheckEmailRequest) (*v1.CheckEmailResponse, error)
+	// SendTestEmail sends an email to the caller's own address through the
+	// relay in the settings. FailedPrecondition says why it could not be sent.
+	SendTestEmail(context.Context, *v1.SendTestEmailRequest) (*v1.SendTestEmailResponse, error)
 	// FinishSetup checks that the answers are complete for the profile
 	// (FailedPrecondition otherwise, and once setup is finished), applies what
 	// can be applied now and marks setup finished.
@@ -171,6 +183,9 @@ type SetupServiceHandler interface {
 	// CheckEmail checks whether this server can send mail: outbound port 25
 	// and reverse DNS of its public addresses.
 	CheckEmail(context.Context, *v1.CheckEmailRequest) (*v1.CheckEmailResponse, error)
+	// SendTestEmail sends an email to the caller's own address through the
+	// relay in the settings. FailedPrecondition says why it could not be sent.
+	SendTestEmail(context.Context, *v1.SendTestEmailRequest) (*v1.SendTestEmailResponse, error)
 	// FinishSetup checks that the answers are complete for the profile
 	// (FailedPrecondition otherwise, and once setup is finished), applies what
 	// can be applied now and marks setup finished.
@@ -189,6 +204,7 @@ func RegisterSetupServiceHandler(server *connect.Server, svc SetupServiceHandler
 		connect.Method{Spec: setupServiceGetSetupSpec(), Handler: adapter.getSetup},
 		connect.Method{Spec: setupServiceSaveSetupSpec(), Handler: adapter.saveSetup},
 		connect.Method{Spec: setupServiceCheckEmailSpec(), Handler: adapter.checkEmail},
+		connect.Method{Spec: setupServiceSendTestEmailSpec(), Handler: adapter.sendTestEmail},
 		connect.Method{Spec: setupServiceFinishSetupSpec(), Handler: adapter.finishSetup},
 	)
 }
@@ -222,6 +238,10 @@ func (UnimplementedSetupServiceHandler) SaveSetup(context.Context, *v1.SaveSetup
 
 func (UnimplementedSetupServiceHandler) CheckEmail(context.Context, *v1.CheckEmailRequest) (*v1.CheckEmailResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.setup.v1.SetupService.CheckEmail is not implemented")
+}
+
+func (UnimplementedSetupServiceHandler) SendTestEmail(context.Context, *v1.SendTestEmailRequest) (*v1.SendTestEmailResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.setup.v1.SetupService.SendTestEmail is not implemented")
 }
 
 func (UnimplementedSetupServiceHandler) FinishSetup(context.Context, *v1.FinishSetupRequest) (*v1.FinishSetupResponse, error) {
@@ -283,6 +303,14 @@ func (c *setupServiceClient) SaveSetup(ctx context.Context, req *v1.SaveSetupReq
 func (c *setupServiceClient) CheckEmail(ctx context.Context, req *v1.CheckEmailRequest) (*v1.CheckEmailResponse, error) {
 	var res v1.CheckEmailResponse
 	if err := c.client.CallUnary(ctx, setupServiceCheckEmailSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *setupServiceClient) SendTestEmail(ctx context.Context, req *v1.SendTestEmailRequest) (*v1.SendTestEmailResponse, error) {
+	var res v1.SendTestEmailResponse
+	if err := c.client.CallUnary(ctx, setupServiceSendTestEmailSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -376,6 +404,18 @@ func (h setupServiceHandler) checkEmail(ctx context.Context, _ connect.Spec, str
 		return err
 	}
 	res, err := h.svc.CheckEmail(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h setupServiceHandler) sendTestEmail(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SendTestEmailRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SendTestEmail(ctx, &req)
 	if err != nil {
 		return err
 	}

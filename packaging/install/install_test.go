@@ -403,6 +403,7 @@ func TestArguments(t *testing.T) {
 		{[]string{"--public-url", "panel.example.com"}, "is not a URL"},
 		{[]string{"--agent-address", "panel.example.com"}, "is not host:port"},
 		{[]string{"--s3-secret-file", file}, "--s3-secret-file goes with --config"},
+		{[]string{"--smtp-password-file", file}, "--smtp-password-file goes with --config"},
 		{[]string{"--config", "/nonexistent"}, "--config: cannot read /nonexistent"},
 		{[]string{"--version", "latest"}, "is not a version"},
 		{[]string{"--from", "/nonexistent"}, "is not a directory"},

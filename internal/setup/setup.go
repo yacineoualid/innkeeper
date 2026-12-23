@@ -38,8 +38,9 @@ import (
 
 // Names of the stored secrets.
 const (
-	SecretS3 = "s3_secret_key" //nolint:gosec // a name, not a credential
-	SecretAI = "ai_key"
+	SecretS3   = "s3_secret_key" //nolint:gosec // a name, not a credential
+	SecretAI   = "ai_key"
+	SecretSMTP = "smtp_password" //nolint:gosec // a name, not a credential
 )
 
 // Config configures the service. Nil functions mean the real system.
@@ -64,6 +65,9 @@ type Config struct {
 	// the console; its error is for people. Unless required is set, a server
 	// that is not connected is no error. nil tries nothing.
 	TryBackups func(ctx context.Context, b *setupv1.Backups, s3Secret string, required bool) error
+	// SendTestEmail sends a test email to an address, through the relay in the
+	// settings; its error is for people.
+	SendTestEmail func(ctx context.Context, address string) error
 }
 
 // Service implements the signed-in part of innkeeper.setup.v1.SetupService
@@ -156,6 +160,7 @@ type Service struct {
 	log        *slog.Logger
 	publicHost string
 	checking   atomic.Bool
+	sending    atomic.Bool
 }
 
 // New returns the service. keyring seals the secrets; it may be nil for
@@ -288,12 +293,24 @@ func (s *Service) state(ctx context.Context, q *db.Queries) (*setupv1.Setup, err
 	if err != nil {
 		return nil, err
 	}
+	emails, err := q.GetEmailStatus(ctx)
+	if err != nil {
+		return nil, err
+	}
 	st := &setupv1.Setup{
 		Answers:  a,
 		Profile:  ProfileOf(a.GetPurpose(), a.GetHostingModel()),
 		Detected: s.detect(),
 		Secrets:  set,
 		Issues:   issues(a, set),
+
+		EmailStatus: &setupv1.EmailStatus{Problem: emails.Problem},
+	}
+	if emails.SentAt != nil {
+		st.EmailStatus.SentAt = timestamppb.New(*emails.SentAt)
+	}
+	if emails.FailedAt != nil && emails.Problem != "" {
+		st.EmailStatus.FailedAt = timestamppb.New(*emails.FailedAt)
 	}
 	if row.SetupFinishedAt != nil {
 		st.Profile = parseProfile(row.Profile)
@@ -323,6 +340,8 @@ func secretsSet(ctx context.Context, q *db.Queries) (*setupv1.SecretsSet, error)
 	return &setupv1.SecretsSet{
 		S3SecretKey: slices.Contains(names, SecretS3),
 		AiKey:       slices.Contains(names, SecretAI),
+
+		SmtpPassword: slices.Contains(names, SecretSMTP),
 	}, nil
 }
 
@@ -373,6 +392,13 @@ func (s *Service) Save(ctx context.Context, who Actor, in Input) error {
 		}
 		toStore = append(toStore, secret{SecretAI, v})
 	}
+	if sec != nil && sec.SmtpPassword != nil {
+		v, err := cleanSecret("smtp_password", sec.GetSmtpPassword())
+		if err != nil {
+			return err
+		}
+		toStore = append(toStore, secret{SecretSMTP, v})
+	}
 	if len(toStore) > 0 && s.keyring == nil {
 		return errors.New("no key-encryption key to seal secrets with")
 	}
@@ -395,6 +421,23 @@ func (s *Service) Save(ctx context.Context, who Actor, in Input) error {
 		if row.SetupFinishedAt != nil && (a.GetPurpose() != old.GetPurpose() ||
 			a.GetHostingModel() != old.GetHostingModel() || !slices.Equal(a.GetRoles(), old.GetRoles())) {
 			return errFixed
+		}
+		relayChanged := !proto.Equal(old.GetEmail(), a.GetEmail()) || sec != nil && sec.SmtpPassword != nil
+		if relayChanged {
+			set, err := secretsSet(ctx, q)
+			if err != nil {
+				return err
+			}
+			forget, err := checkPassword(old.GetEmail(), a.GetEmail(), sec, set)
+			if err != nil {
+				return err
+			}
+			if forget {
+				toStore = append(slices.DeleteFunc(toStore, func(s secret) bool { return s.name == SecretSMTP }), secret{SecretSMTP, ""})
+			}
+			if err := q.ForgetEmailProblem(ctx); err != nil {
+				return err
+			}
 		}
 		event := func(action string, details map[string]string) error {
 			details["source"] = who.Source
@@ -453,6 +496,9 @@ func (s *Service) Save(ctx context.Context, who Actor, in Input) error {
 		details := map[string]string{"changed": strings.Join(changed, ","), "profile": profile}
 		if step != setupv1.SetupStep_SETUP_STEP_UNSPECIFIED {
 			details["step"] = stepID(step)
+		}
+		if slices.Contains(changed, "email") {
+			details["email_relay"] = a.GetEmail().GetHost() // empty for none
 		}
 		if err := event(audit.ActionSetupAnswersSaved, details); err != nil {
 			return err
@@ -574,7 +620,7 @@ func stepTitle(s setupv1.SetupStep) string {
 	case setupv1.SetupStep_SETUP_STEP_IDENTITY:
 		return "Server identity"
 	case setupv1.SetupStep_SETUP_STEP_EMAIL:
-		return "Email health"
+		return "Email"
 	case setupv1.SetupStep_SETUP_STEP_BACKUPS:
 		return "Backups"
 	case setupv1.SetupStep_SETUP_STEP_BUSINESS:

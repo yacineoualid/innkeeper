@@ -30,6 +30,8 @@ var secretFields = map[string]string{ //nolint:gosec // field names and flags, n
 	"ai_key":            "--ai-key-file",
 	"api_key":           "--ai-key-file",
 	"key":               "--ai-key-file",
+	"smtp_password":     "--smtp-password-file",
+	"password":          "--smtp-password-file",
 }
 
 // ParseFile reads the unattended answers file (ADR-0014): YAML with the

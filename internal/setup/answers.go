@@ -82,6 +82,11 @@ var labels = map[string]string{
 	"ai.base_url":                  "Base URL",
 	"s3_secret_key":                "Secret key",
 	"ai_key":                       "API key",
+	"email.host":                   "Relay",
+	"email.port":                   "Port",
+	"email.sender":                 "Sender",
+	"email.user":                   "User name",
+	"smtp_password":                "Password",
 }
 
 func fieldError(path, format string, args ...any) *FieldError {
@@ -167,6 +172,9 @@ func clean(in *setupv1.SetupAnswers) (*setupv1.SetupAnswers, error) {
 		return nil, err
 	}
 	if a.Ai, err = cleanAI(a.GetAi()); err != nil {
+		return nil, err
+	}
+	if a.Email, err = cleanEmail(a.GetEmail()); err != nil {
 		return nil, err
 	}
 	return a, nil

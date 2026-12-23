@@ -100,6 +100,10 @@ func (r *Runner) Publish(ctx context.Context, tx pgx.Tx, e Event) error {
 	return nil
 }
 
+// GiveUp wraps an error of Subscriber.Handle that trying again cannot mend: the
+// delivery ends, and the Jobs page shows why.
+func GiveUp(err error) error { return river.JobCancel(err) }
+
 type eventWorker struct {
 	river.WorkerDefaults[eventArgs]
 	runner *Runner

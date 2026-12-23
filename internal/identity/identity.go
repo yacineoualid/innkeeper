@@ -145,6 +145,7 @@ type Wizard interface {
 	GetSetup(context.Context, *setupv1.GetSetupRequest) (*setupv1.GetSetupResponse, error)
 	SaveSetup(context.Context, *setupv1.SaveSetupRequest) (*setupv1.SaveSetupResponse, error)
 	CheckEmail(context.Context, *setupv1.CheckEmailRequest) (*setupv1.CheckEmailResponse, error)
+	SendTestEmail(context.Context, *setupv1.SendTestEmailRequest) (*setupv1.SendTestEmailResponse, error)
 	FinishSetup(context.Context, *setupv1.FinishSetupRequest) (*setupv1.FinishSetupResponse, error)
 }
 

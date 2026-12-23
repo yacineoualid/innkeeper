@@ -177,6 +177,14 @@ type DatabaseUser struct {
 	DeletedAt       *time.Time
 }
 
+type EmailStatus struct {
+	ID             bool
+	SentAt         *time.Time
+	FailedAt       *time.Time
+	Problem        string
+	RefusedAddress string
+}
+
 type EnvironmentVariable struct {
 	ID        uuid.UUID
 	AccountID uuid.UUID
@@ -280,6 +288,12 @@ type NodeObject struct {
 	Message            string
 	StatusAt           *time.Time
 	Report             []byte
+}
+
+type Notice struct {
+	Topic  string
+	Open   bool
+	ToldAt *time.Time
 }
 
 type Organization struct {

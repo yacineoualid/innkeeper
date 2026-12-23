@@ -38,6 +38,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/logging"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
+	"github.com/yacineoualid/innkeeper/internal/notices"
 	"github.com/yacineoualid/innkeeper/internal/secrets"
 	"github.com/yacineoualid/innkeeper/internal/setup"
 	"github.com/yacineoualid/innkeeper/internal/store"
@@ -65,7 +66,8 @@ Usage:
   innkeeper-core join-token --roles ROLE,...|all [flags]
                                      Print a token that adds a server to the installation,
                                      valid for one hour: run "innkeeperd join TOKEN" on it
-  innkeeper-core setup-answers --file FILE [--s3-secret-file FILE] [--ai-key-file FILE] [flags]
+  innkeeper-core setup-answers --file FILE [--s3-secret-file FILE] [--ai-key-file FILE]
+                               [--smtp-password-file FILE] [flags]
                                      Store the setup wizard's answers from a YAML file
                                      ("-" for standard input)
   innkeeper-core backup-access --project NAME [flags]
@@ -97,6 +99,7 @@ type options struct {
 	answersFile  string // setup-answers only
 	s3SecretFile string // setup-answers only
 	aiKeyFile    string // setup-answers only
+	smtpFile     string // setup-answers only
 	project      string // backup-access only
 }
 
@@ -159,6 +162,7 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		fs.StringVar(&o.answersFile, "file", "", "setup-answers: YAML file of answers, or - for standard input")
 		fs.StringVar(&o.s3SecretFile, "s3-secret-file", "", "setup-answers: file holding the S3 secret key")
 		fs.StringVar(&o.aiKeyFile, "ai-key-file", "", "setup-answers: file holding the AI provider's key")
+		fs.StringVar(&o.smtpFile, "smtp-password-file", "", "setup-answers: file holding the email relay's password")
 	}
 	if sub == "backup-access" {
 		fs.StringVar(&o.project, "project", "", "backup-access: name of the project")
@@ -313,6 +317,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 	hostingSvc := hosting.New(st, nodeSvc, runner, hosting.Config{Keyring: keyring, Catalog: apps}, log)
 	edgeSvc := edges.New(st, nodeSvc, log)
 	edgeSvc.Register(nodeSvc)
+	noticeSvc := notices.New(st, notices.Config{Keyring: keyring, Events: runner, PublicURL: o.publicURL}, log)
 	backupSvc := backups.New(st, backups.Config{
 		Keyring: keyring, Ask: nodeSvc.Ask, AddDatabase: hostingSvc.AddDatabaseCopy,
 		OpenTunnel: func(ctx context.Context, node uuid.UUID, req *agentv1.AgentRequest, timeout time.Duration) (download.Tunnel, *agentv1.AgentResponse, error) {
@@ -323,8 +328,8 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 			return t, resp, err
 		},
 	}, log)
-	setupSvc := setup.New(st, keyring, setup.Config{PublicURL: o.publicURL, Events: runner, TryBackups: backupSvc.TryPlace}, log)
-	if err := runner.Subscribe(append(hostingSvc.Subscribers(), edgeSvc.Subscribers()...)...); err != nil {
+	setupSvc := setup.New(st, keyring, setup.Config{PublicURL: o.publicURL, Events: runner, TryBackups: backupSvc.TryPlace, SendTestEmail: noticeSvc.SendTest}, log)
+	if err := runner.Subscribe(slices.Concat(hostingSvc.Subscribers(), edgeSvc.Subscribers(), noticeSvc.Subscribers())...); err != nil {
 		log.Error("cannot start", "error", err)
 		return 1
 	}
@@ -517,7 +522,7 @@ func setupAnswers(ctx context.Context, o options, log *slog.Logger, stdin io.Rea
 	for _, f := range []struct {
 		path string
 		dst  **string
-	}{{o.s3SecretFile, &sec.S3SecretKey}, {o.aiKeyFile, &sec.AiKey}} {
+	}{{o.s3SecretFile, &sec.S3SecretKey}, {o.aiKeyFile, &sec.AiKey}, {o.smtpFile, &sec.SmtpPassword}} {
 		if f.path == "" {
 			continue
 		}
@@ -529,7 +534,7 @@ func setupAnswers(ctx context.Context, o options, log *slog.Logger, stdin io.Rea
 		*f.dst = &v
 	}
 	var keyring *secrets.Keyring
-	if sec.S3SecretKey != nil || sec.AiKey != nil {
+	if sec.S3SecretKey != nil || sec.AiKey != nil || sec.SmtpPassword != nil {
 		if keyring, err = secrets.Load(o.keyFile); err != nil {
 			log.Error("cannot store secrets: start innkeeper-core once first, so that it makes its key", "error", err)
 			return 1
@@ -554,6 +559,10 @@ func setupAnswers(ctx context.Context, o options, log *slog.Logger, stdin io.Rea
 	svc := setup.New(st, keyring, setup.Config{PublicURL: o.publicURL, Events: events}, log)
 	in := setup.Input{Answers: answers, Secrets: sec, MarkComplete: true}
 	if err := svc.Save(ctx, setup.Actor{Source: "cli"}, in); err != nil {
+		var bad *setup.FieldError
+		if errors.As(err, &bad) && bad.Path == "smtp_password" {
+			err = fmt.Errorf("%w: give it with --smtp-password-file", err)
+		}
 		log.Error("cannot store the answers", "file", o.answersFile, "error", err)
 		return 1
 	}

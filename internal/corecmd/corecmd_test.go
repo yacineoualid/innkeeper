@@ -250,7 +250,16 @@ func TestSetupAnswers(t *testing.T) {
 		t.Errorf("the AI key was not stored: %v", err)
 	}
 
+	smtp := write("smtp.key", "s3cret\n")
+	mail := write("mail.yaml", "email: {host: relay.example.com, port: 465, sender: panel@example.com, user: panel}\n")
+	code, _, stderr = run(t, append(args[:len(args)-1:len(args)-1], mail, "--smtp-password-file", smtp)...)
+	if _, err := st.Queries().GetSettingsSecret(ctx, "smtp_password"); code != 0 || err != nil {
+		t.Errorf("setup-answers with a relay = %d %s, %v", code, stderr, err)
+	}
+
 	for _, tt := range []struct{ name, content, want string }{
+		{"relay.yaml", "email: {host: relay.example.com, password: x}\n", "--smtp-password-file"},
+		{"other.yaml", "email: {host: other.example.com, sender: panel@example.com, user: panel}\n", "is another one: give it with --smtp-password-file"},
 		{"unknown.yaml", "purpose: own\nai_key: sk-1\n", "--ai-key-file"},
 		{"bad.yaml", "identity: {hostname: localhost}\n", "identity.hostname"},
 	} {

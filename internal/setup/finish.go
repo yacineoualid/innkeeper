@@ -162,6 +162,15 @@ func appliedItems(a *setupv1.SetupAnswers, server *db.Node, roles string) []*set
 			Detail: "An external DNS provider serves your zones; the panel will show the records to add.",
 		})
 	}
+	if relay := a.GetEmail().GetHost(); relay != "" {
+		items = append(items, &setupv1.AppliedItem{
+			Title: "Email", Applied: true, Detail: "Emails to owners and system administrators go through " + relay + ". Settings has a button to try it.",
+		})
+	} else {
+		items = append(items, &setupv1.AppliedItem{
+			Title: "Email", Detail: "There is no relay, so nobody is written to when a backup fails. You can add one in Settings.",
+		})
+	}
 	switch a.GetBackups().GetTarget() {
 	case setupv1.BackupTarget_BACKUP_TARGET_NONE:
 		items = append(items, &setupv1.AppliedItem{

@@ -53,6 +53,8 @@ Main server:
                          (see setup.example.yaml)
   --s3-secret-file FILE  With --config: the S3 secret key for backups
   --ai-key-file FILE     With --config: the AI provider's API key
+  --smtp-password-file FILE
+                         With --config: the email relay's password
 
 Secondary server:
   --join TOKEN           Join token from Servers in the main installation's
@@ -87,6 +89,7 @@ agent_address=""
 config_file=""
 s3_secret_file=""
 ai_key_file=""
+smtp_password_file=""
 unsupported_os=false
 force=false
 panel_port=$DEFAULT_PANEL_PORT
@@ -125,7 +128,7 @@ parse_args() {
 		--unsupported-os) unsupported_os=true ;;
 		--force) force=true ;;
 		--join | --from | --version | --public-url | --tls-cert | --tls-key | --agent-address | \
-			--config | --s3-secret-file | --ai-key-file)
+			--config | --s3-secret-file | --ai-key-file | --smtp-password-file)
 			if (($# == 0)) || [[ -z $1 ]]; then usage_error "$arg needs a value"; fi
 			case $arg in
 			--join) join_token=$1 mode=join ;;
@@ -138,6 +141,7 @@ parse_args() {
 			--config) config_file=$1 ;;
 			--s3-secret-file) s3_secret_file=$1 ;;
 			--ai-key-file) ai_key_file=$1 ;;
+			--smtp-password-file) smtp_password_file=$1 ;;
 			esac
 			shift
 			;;
@@ -148,7 +152,8 @@ parse_args() {
 	if [[ $mode == join ]]; then
 		local opt var
 		for opt in public-url:public_url tls-cert:tls_cert tls-key:tls_key agent-address:agent_address \
-			config:config_file s3-secret-file:s3_secret_file ai-key-file:ai_key_file; do
+			config:config_file s3-secret-file:s3_secret_file ai-key-file:ai_key_file \
+			smtp-password-file:smtp_password_file; do
 			var=${opt#*:}
 			[[ -z ${!var} ]] || usage_error "--${opt%%:*} is for the main server, not with --join"
 		done
@@ -209,7 +214,7 @@ parse_args() {
 		readable "$config_file" --config
 	fi
 	local secret
-	for secret in s3_secret_file ai_key_file; do
+	for secret in s3_secret_file ai_key_file smtp_password_file; do
 		if [[ -n ${!secret} ]]; then
 			[[ -n $config_file ]] || usage_error "--${secret//_/-} goes with --config"
 			readable "${!secret}" "--${secret//_/-}"
@@ -914,6 +919,10 @@ apply_config() {
 	if [[ -n $ai_key_file ]]; then
 		install -m 0640 -o root -g innkeeper -- "$ai_key_file" "$dir/ai-key"
 		args+=(--ai-key-file "$dir/ai-key")
+	fi
+	if [[ -n $smtp_password_file ]]; then
+		install -m 0640 -o root -g innkeeper -- "$smtp_password_file" "$dir/smtp-password"
+		args+=(--smtp-password-file "$dir/smtp-password")
 	fi
 	as innkeeper innkeeper-core setup-answers "${args[@]}" ||
 		die "the setup answers were not stored; fix $config_file and run the installer again"

@@ -23,6 +23,7 @@ import (
 	setupv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/setup/v1"
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
+	"github.com/yacineoualid/innkeeper/internal/mailer"
 	"github.com/yacineoualid/innkeeper/internal/secrets"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
@@ -373,6 +374,105 @@ func TestSecrets(t *testing.T) {
 	}
 }
 
+func TestEmailRelay(t *testing.T) {
+	h := newHarness(t)
+	relay := func(host, sender, user string, port uint32) *setupv1.SetupAnswers {
+		return &setupv1.SetupAnswers{Email: &setupv1.EmailRelay{Host: host, Sender: sender, User: user, Port: port}}
+	}
+	password := func(p string) *setupv1.SetupSecrets { return &setupv1.SetupSecrets{SmtpPassword: &p} }
+	for name, tc := range map[string]struct {
+		a    *setupv1.SetupAnswers
+		sec  *setupv1.SetupSecrets
+		want string
+	}{
+		"no sender":          {relay("relay.example.com", "", "", 0), nil, "Sender: enter the address"},
+		"no host":            {relay("", "a@example.com", "", 0), nil, "Relay: enter the relay's host name"},
+		"a host with a port": {relay("relay.example.com:25", "a@example.com", "", 0), nil, "Relay: enter a host name"},
+		"a port":             {relay("relay.example.com", "a@example.com", "", 70000), nil, "Port: enter a port"},
+		"a name as sender":   {relay("relay.example.com", "A <a@example.com>", "", 0), nil, "Sender: enter an email address"},
+		"a user's line":      {relay("relay.example.com", "a@example.com", "a\nb", 0), password("x"), "User name: enter the user name"},
+		"no password":        {relay("relay.example.com", "a@example.com", "a", 0), nil, "Password: enter the password that goes with"},
+		"an empty password":  {relay("relay.example.com", "a@example.com", "a", 0), password(""), "Password: enter the password that goes with"},
+	} {
+		if _, err := h.save(tc.a, 0, tc.sec); connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	stored := func() mailer.Relay {
+		t.Helper()
+		r, _, err := Relay(bg, h.st.Queries(), h.keyring)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	if r, ok, err := Relay(bg, h.st.Queries(), h.keyring); ok || err != nil {
+		t.Errorf("without one: %v, %v", r, err)
+	}
+	st := h.mustSave(relay(" Relay.Example.com ", " panel@example.com ", " panel ", 0), 0, password(" s3cret "))
+	if e := st.GetAnswers().GetEmail(); e.GetHost() != "relay.example.com" || e.GetSender() != "panel@example.com" || e.GetUser() != "panel" || !st.GetSecrets().GetSmtpPassword() {
+		t.Errorf("stored %v", st)
+	}
+	if r := stored(); r.Port != 587 || r.Password != "s3cret" || r.Name == "" {
+		t.Errorf("the relay %+v", r)
+	}
+	// Other settings leave it alone, and so does another sender.
+	h.mustSave(relay("relay.example.com", "other@example.com", "panel", 587), 0, nil)
+	if r := stored(); r.Password != "s3cret" || r.Sender != "other@example.com" {
+		t.Errorf("the relay %+v", r)
+	}
+	// The password goes to no other relay, port or user name.
+	for name, a := range map[string]*setupv1.SetupAnswers{
+		"another host": relay("evil.example.com", "other@example.com", "panel", 587),
+		"another port": relay("relay.example.com", "other@example.com", "panel", 2525),
+		"another user": relay("relay.example.com", "other@example.com", "root", 587),
+	} {
+		if _, err := h.save(a, 0, nil); connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "enter the password again") {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	h.mustSave(relay("evil.example.com", "other@example.com", "panel", 587), 0, password("another"))
+	if r := stored(); r.Password != "another" {
+		t.Errorf("the relay %+v", r)
+	}
+	// Without a user name, or a relay, the password is forgotten.
+	if st := h.mustSave(relay("relay.example.com", "other@example.com", "", 25), 0, nil); st.GetSecrets().GetSmtpPassword() {
+		t.Error("the password is kept though nobody uses it")
+	}
+	h.mustSave(relay("relay.example.com", "other@example.com", "panel", 25), 0, password("x"))
+	if st := h.mustSave(nil, 0, nil); st.GetSecrets().GetSmtpPassword() || st.GetAnswers().GetEmail() != nil {
+		t.Errorf("without a relay: %v", st)
+	}
+	var got []string
+	for _, e := range h.events("setup.secret") {
+		got = append(got, strings.TrimPrefix(e.action, "setup.secret_")+" "+e.details["name"])
+	}
+	if want := []string{"set smtp_password", "set smtp_password", "cleared smtp_password", "set smtp_password", "cleared smtp_password"}; !slices.Equal(got, want) {
+		t.Errorf("events %q", got)
+	}
+}
+
+func TestSendTestEmail(t *testing.T) {
+	h := newHarness(t)
+	if _, err := h.svc.SendTestEmail(h.owner, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("nothing sends: %v", err)
+	}
+	to := ""
+	answer := error(nil)
+	h.svc.cfg.SendTestEmail = func(_ context.Context, address string) error { to = address; return answer }
+	me := auth.WithPrincipal(bg, &auth.Principal{UserID: h.ownerID, Email: "olive@example.org", Role: auth.RoleOwner})
+	if r, err := h.svc.SendTestEmail(me, nil); err != nil || r.GetAddress() != "olive@example.org" || to != "olive@example.org" {
+		t.Errorf("sent to %q: %v, %v", to, r, err)
+	}
+	answer = connect.NewError(connect.CodeFailedPrecondition, "the relay says no")
+	if _, err := h.svc.SendTestEmail(me, nil); connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "says no") {
+		t.Errorf("a refusal: %v", err)
+	}
+	if _, err := h.svc.SendTestEmail(bg, nil); connect.CodeOf(err) != connect.CodeUnauthenticated {
+		t.Errorf("nobody: %v", err)
+	}
+}
+
 func TestFinish(t *testing.T) {
 	h := newHarness(t)
 	_, err := h.svc.FinishSetup(h.owner, &setupv1.FinishSetupRequest{})
@@ -408,7 +508,7 @@ func TestFinish(t *testing.T) {
 			t.Errorf("item without detail: %v", it)
 		}
 	}
-	wantTitles := []string{"Setup profile:true", "Roles of this server:true", "Panel domain:false", "Nameservers:true", "Backups:true", "AI:true"}
+	wantTitles := []string{"Setup profile:true", "Roles of this server:true", "Panel domain:false", "Nameservers:true", "Email:false", "Backups:true", "AI:true"}
 	if !slices.Equal(titles, wantTitles) {
 		t.Errorf("items = %v, want %v", titles, wantTitles)
 	}
@@ -491,7 +591,7 @@ func TestFinishWithoutRoles(t *testing.T) {
 		got = append(got, fmt.Sprintf("%s:%v", it.GetTitle(), it.GetApplied()))
 	}
 	want := []string{
-		"Setup profile:true", "Roles of this server:false", "Panel domain:false", "Nameservers:false",
+		"Setup profile:true", "Roles of this server:false", "Panel domain:false", "Nameservers:false", "Email:false",
 		"Backups:true", "Business details:false", "AI:false",
 	}
 	if !slices.Equal(got, want) {
