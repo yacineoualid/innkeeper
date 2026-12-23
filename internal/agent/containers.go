@@ -16,6 +16,8 @@ import (
 	"sync"
 	"time"
 
+	"google.golang.org/protobuf/proto"
+
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	"github.com/yacineoualid/innkeeper/internal/agent/podman"
 	"github.com/yacineoualid/innkeeper/internal/agent/webstack"
@@ -160,14 +162,20 @@ func (c *containerApps) lane(obj *agentv1.DesiredObject) (string, bool) {
 func (c *containerApps) useRequeue(requeue func(kind, id string)) { c.requeue = requeue }
 
 // liveContainerApps returns the node's container apps that are not being
-// removed, with valid specs, by object ID.
+// removed, with valid specs, by object ID. Those of a held project count as
+// stopped.
 func liveContainerApps(objects func(kind string) []*agentv1.DesiredObject) map[string]*agentv1.ContainerAppSpec {
 	out := map[string]*agentv1.ContainerAppSpec{}
 	if objects == nil {
 		return out
 	}
+	held := heldAccounts(objects)
 	for _, o := range objects(container.Kind) {
 		if spec := o.GetContainerApp(); !o.GetDeleted() && podman.CheckApp(spec, false) == nil {
+			if held[spec.GetAccount()] {
+				spec = proto.CloneOf(spec)
+				spec.Stopped = true
+			}
 			out[o.GetId()] = spec
 		}
 	}

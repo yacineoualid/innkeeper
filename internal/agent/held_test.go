@@ -245,6 +245,9 @@ func TestRestoreWhole(t *testing.T) {
 	if len(q.GetItems()) != 3 {
 		t.Error("the request was changed")
 	}
+	if !b.apps.live()["shop"].GetStopped() || b.objects[container.Kind][0].GetContainerApp().GetStopped() {
+		t.Error("its checks take the container app for one that runs")
+	}
 	// Nothing of it runs: it is held still.
 	if b.units.states[appUnit("db")].Active == "active" || slices.ContainsFunc(b.units.calls, func(c string) bool { return strings.HasPrefix(c, "restart") }) {
 		t.Errorf("it runs: %v", b.units.calls)
