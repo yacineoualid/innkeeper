@@ -121,13 +121,15 @@ function PlaceNotes({ place, stored }: { place: Place; stored: bigint }) {
     <>
       <div className="flex flex-col gap-1 text-sm">
         <p>
-          The project's files and its settings in Innkeeper are backed up, encrypted, to{" "}
+          The project's files, its databases, the data of its container apps and its settings in
+          Innkeeper are backed up, encrypted, to{" "}
           <span className="font-mono text-xs break-all">{place.name}</span>.
           {stored > 0n && ` Its backups take ${formatBytes(stored)} there.`}
         </p>
         <p className="text-fg-muted">
-          Not in them yet: databases, and the data of container apps. Those come with the next
-          version, and so does putting backups back from this page.
+          While its files are copied, the project stands still, usually for a second or two:
+          visitors wait and lose nothing. Putting backups back from this page comes with the next
+          version.
         </p>
       </div>
       {placeAdvice(place).map((advice) => (
@@ -156,6 +158,12 @@ function BackupItem({ backup: b, here }: { backup: Backup; here?: string }) {
         </p>
       )}
       {b.problem && <p className="break-words">{b.problem}</p>}
+      {b.whileRunning && (
+        <p className="text-fg-muted">
+          Taken while the project was running. A file that was written to just then may be damaged
+          in it.
+        </p>
+      )}
     </li>
   );
 }

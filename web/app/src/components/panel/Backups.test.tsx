@@ -77,6 +77,7 @@ describe("Backups", () => {
               files: 1204n,
               bytes: 64n << 20n,
               place: "backups at s3.example.com",
+              whileRunning: true,
             }),
           ],
         }),
@@ -93,7 +94,9 @@ describe("Backups", () => {
     expect(items[2]).toHaveTextContent("In an earlier place, backups at s3.example.com");
     expect(items[1]).not.toHaveTextContent("earlier place");
     expect(screen.getByText(/Its backups take 5.0 MiB there/)).toBeInTheDocument();
-    expect(screen.getByText(/Not in them yet: databases/)).toBeInTheDocument();
+    expect(screen.getByText(/the project stands still/)).toBeInTheDocument();
+    expect(items[2]).toHaveTextContent("Taken while the project was running.");
+    expect(items[1]).not.toHaveTextContent("while the project was running");
     expect(screen.getByText(/on the same disk as the projects/)).toBeInTheDocument();
     expect(screen.getByText(/The next one is due/)).toBeInTheDocument();
     await expectAccessible(container);
