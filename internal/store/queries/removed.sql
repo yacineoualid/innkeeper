@@ -167,11 +167,11 @@ WHERE id = @id AND kept_until IS NOT NULL;
 
 -- name: ProjectsToForget :many
 -- The removed projects whose backups are to be deleted now, once nothing on
--- their servers can write to them.
+-- their servers can write to them, or the servers are gone.
 SELECT a.id, a.name, a.node_id, a.delete_problem, n.removed_at AS node_removed_at
 FROM hosting_accounts a
 JOIN nodes n ON n.id = a.node_id
-WHERE a.kept_until <= @now::timestamptz AND a.deleted_at IS NOT NULL
+WHERE a.kept_until <= @now::timestamptz AND (a.deleted_at IS NOT NULL OR n.removed_at IS NOT NULL)
     AND (a.delete_tried_at IS NULL OR a.delete_tried_at < @tried_before::timestamptz)
     AND NOT EXISTS (SELECT 1 FROM backups b WHERE b.account_id = a.id AND b.state IN ('waiting', 'running'))
 ORDER BY a.kept_until, a.id
@@ -215,7 +215,7 @@ DELETE FROM ssh_keys WHERE account_id = @account_id;
 DELETE FROM container_app_variables WHERE app_id IN (SELECT id FROM container_apps WHERE account_id = @account_id);
 
 -- name: ForgetContainerFiles :exec
-UPDATE container_apps SET file = '', services = '', findings = '' WHERE account_id = @account_id AND deleted_at IS NOT NULL;
+UPDATE container_apps SET file = '', services = '', findings = '' WHERE account_id = @account_id AND removed_at IS NOT NULL;
 
 -- name: ForgetSiteLocks :exec
 UPDATE sites SET lock_key_sealed = NULL, lock_sha256 = NULL WHERE account_id = @account_id AND removed_at IS NOT NULL;

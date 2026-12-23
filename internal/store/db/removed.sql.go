@@ -59,7 +59,7 @@ func (q *Queries) DeleteRepositoryBackups(ctx context.Context, repositoryID uuid
 }
 
 const forgetContainerFiles = `-- name: ForgetContainerFiles :exec
-UPDATE container_apps SET file = '', services = '', findings = '' WHERE account_id = $1 AND deleted_at IS NOT NULL
+UPDATE container_apps SET file = '', services = '', findings = '' WHERE account_id = $1 AND removed_at IS NOT NULL
 `
 
 func (q *Queries) ForgetContainerFiles(ctx context.Context, accountID uuid.UUID) error {
@@ -336,7 +336,7 @@ const projectsToForget = `-- name: ProjectsToForget :many
 SELECT a.id, a.name, a.node_id, a.delete_problem, n.removed_at AS node_removed_at
 FROM hosting_accounts a
 JOIN nodes n ON n.id = a.node_id
-WHERE a.kept_until <= $1::timestamptz AND a.deleted_at IS NOT NULL
+WHERE a.kept_until <= $1::timestamptz AND (a.deleted_at IS NOT NULL OR n.removed_at IS NOT NULL)
     AND (a.delete_tried_at IS NULL OR a.delete_tried_at < $2::timestamptz)
     AND NOT EXISTS (SELECT 1 FROM backups b WHERE b.account_id = a.id AND b.state IN ('waiting', 'running'))
 ORDER BY a.kept_until, a.id
@@ -357,7 +357,7 @@ type ProjectsToForgetRow struct {
 }
 
 // The removed projects whose backups are to be deleted now, once nothing on
-// their servers can write to them.
+// their servers can write to them, or the servers are gone.
 func (q *Queries) ProjectsToForget(ctx context.Context, arg ProjectsToForgetParams) ([]ProjectsToForgetRow, error) {
 	rows, err := q.db.Query(ctx, projectsToForget, arg.Now, arg.TriedBefore)
 	if err != nil {

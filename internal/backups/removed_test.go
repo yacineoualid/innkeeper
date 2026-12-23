@@ -418,7 +418,9 @@ func TestDeleteRemovedProject(t *testing.T) {
 	if err := remove(h, p); err != nil {
 		t.Fatal(err)
 	}
-	// Its server is gone, and with it the directory.
+	// Its server is gone, and with it the directory. It never said that the
+	// project is.
+	h.exec("UPDATE hosting_accounts SET deleted_at = NULL")
 	h.exec("UPDATE nodes SET removed_at = now()")
 	h.step()
 	h.step()
