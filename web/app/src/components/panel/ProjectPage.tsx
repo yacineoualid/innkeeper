@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { useQuery } from "@connectrpc/connect-query";
-import { HostingService } from "@innkeeper/api";
+import { AccountState, HostingService } from "@innkeeper/api";
 import { Badge, Card, Notice } from "@innkeeper/ui";
 import { Link } from "@tanstack/react-router";
 import { errorMessage } from "../../lib/errors.ts";
@@ -15,6 +15,7 @@ import { ContainerAppsCard } from "./ContainerApps.tsx";
 import { Databases } from "./Databases.tsx";
 import { FilesCard } from "./Files.tsx";
 import { ProcessesCard } from "./Processes.tsx";
+import { ReturningProject } from "./ReturningProject.tsx";
 import { Sites } from "./Sites.tsx";
 import { SshKeys } from "./SshKeys.tsx";
 import { TerminalCard } from "./Terminal.tsx";
@@ -45,6 +46,8 @@ export function ProjectPage({ id }: { id: string }) {
   }
   const { label, tone } = describeState(project.state);
   const detail = stateDetail(project);
+  const returning =
+    project.state === AccountState.RESTORING || project.state === AccountState.DATA_MISSING;
   const limits = project.limits;
   return (
     <div className="flex flex-col gap-6">
@@ -54,7 +57,8 @@ export function ProjectPage({ id }: { id: string }) {
           <h1 className="text-2xl font-semibold break-all">{project.name}</h1>
           <Badge tone={tone}>{label}</Badge>
         </div>
-        {detail && <p className="text-sm text-fg-muted">{detail}</p>}
+        {detail && !returning && <p className="text-sm text-fg-muted">{detail}</p>}
+        {returning && <ReturningProject projectId={project.id} canManage={canManage} />}
       </div>
 
       <Sites projectId={project.id} canManage={canManage} />

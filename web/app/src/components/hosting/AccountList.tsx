@@ -19,9 +19,8 @@ import {
   sameLimits,
   stateDetail,
 } from "../../lib/hosting.ts";
-import { StepUpCancelled } from "../../lib/stepup.ts";
-import { useStepUp } from "../StepUp.tsx";
 import { LimitsFields } from "./LimitsFields.tsx";
+import { KeepAccount, RemoveAccount } from "./RemoveAccount.tsx";
 
 /** The hosting accounts, with changes and removal for managers. */
 export function AccountList({ canManage }: { canManage: boolean }) {
@@ -55,7 +54,13 @@ export function AccountList({ canManage }: { canManage: boolean }) {
         {accounts.length > 0 && (
           <ul aria-label="Hosting accounts" className="divide-y divide-line">
             {accounts.map((a) => (
-              <AccountItem key={a.id} account={a} canManage={canManage} onChange={refetch} />
+              <AccountItem
+                key={a.id}
+                account={a}
+                backedUp={data?.backedUp ?? false}
+                canManage={canManage}
+                onChange={refetch}
+              />
             ))}
           </ul>
         )}
@@ -66,42 +71,20 @@ export function AccountList({ canManage }: { canManage: boolean }) {
 
 function AccountItem({
   account,
+  backedUp,
   canManage,
   onChange,
 }: {
   account: Account;
+  backedUp: boolean;
   canManage: boolean;
   onChange: () => Promise<unknown>;
 }) {
-  const transport = useTransport();
-  const stepUp = useStepUp();
   const [mode, setMode] = useState<"view" | "edit" | "remove">("view");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
   const { label, tone } = describeState(account.state);
   const detail = stateDetail(account);
   const serverGone = account.state === AccountState.SERVER_REMOVED;
-  const where = account.nodeName || "its server";
-
-  async function remove() {
-    setBusy(true);
-    setError(undefined);
-    try {
-      const hosting = createClient(HostingService, transport);
-      await stepUp(() => hosting.removeAccount({ id: account.id }));
-      setMode("view");
-      await onChange();
-    } catch (e) {
-      if (!(e instanceof StepUpCancelled)) setError(errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  function show(next: typeof mode) {
-    setError(undefined);
-    setMode(next);
-  }
+  const leaving = account.state === AccountState.LAST_BACKUP;
 
   return (
     <li className="flex flex-col gap-2 py-3">
@@ -116,16 +99,20 @@ function AccountItem({
           <Badge tone={tone}>{label}</Badge>
           {canManage && canChange(account) && mode === "view" && (
             <>
-              {!serverGone && (
+              {leaving && <KeepAccount account={account} />}
+              {!serverGone && !leaving && (
                 <Button
-                  onClick={() => show("edit")}
+                  onClick={() => setMode("edit")}
                   aria-label={`Change the limits of ${account.name}`}
                 >
                   Change limits
                 </Button>
               )}
-              <Button onClick={() => show("remove")} aria-label={`Remove ${account.name}`}>
-                Remove
+              <Button
+                onClick={() => setMode("remove")}
+                aria-label={leaving ? `Remove ${account.name} now` : `Remove ${account.name}`}
+              >
+                {leaving ? "Remove now" : "Remove"}
               </Button>
             </>
           )}
@@ -142,28 +129,17 @@ function AccountItem({
           <p className="text-xs text-fg-muted">{detail}</p>
         ))}
       {mode === "edit" && (
-        <LimitsEditor account={account} onDone={() => show("view")} onChange={onChange} />
+        <LimitsEditor account={account} onDone={() => setMode("view")} onChange={onChange} />
       )}
-      {mode === "remove" && (
+      {account.removalProblem && account.state !== AccountState.LAST_BACKUP && (
         <Notice tone="warning">
-          <div className="flex flex-col gap-3">
-            <p>
-              {serverGone
-                ? `The server of ${account.name} was removed, so nothing on it changes. The account is removed from Innkeeper and its name can be used again.`
-                : `Removing ${account.name} deletes its Linux user and its home directory on ${where}, with every file in it. Innkeeper does not back them up yet, so this cannot be undone.`}
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <Button variant="danger" busy={busy} onClick={() => void remove()}>
-                Remove {account.name}
-              </Button>
-              <Button onClick={() => show("view")} disabled={busy}>
-                Keep
-              </Button>
-            </div>
-          </div>
+          {account.name} was not removed. {account.removalProblem} Try again, or remove it without a
+          last backup.
         </Notice>
       )}
-      {error && <Notice tone="danger">{error}</Notice>}
+      {mode === "remove" && (
+        <RemoveAccount account={account} backedUp={backedUp} onDone={() => setMode("view")} />
+      )}
     </li>
   );
 }

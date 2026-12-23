@@ -9,6 +9,7 @@ import {
   type BackupRetention,
   BackupState,
   OldVersions,
+  type RemovedProject,
   type Restore,
   type RestoreItem,
   RestoreState,
@@ -24,6 +25,7 @@ export const backupKinds: Record<BackupKind, string> = {
   [BackupKind.NIGHTLY]: "Nightly",
   [BackupKind.MANUAL]: "By hand",
   [BackupKind.BEFORE_RESTORE]: "Before something was put back; kept for 7 days",
+  [BackupKind.LAST]: "Before the project was to be removed",
 };
 
 const states: Record<BackupState, { label: string; tone: Tone }> = {
@@ -141,6 +143,14 @@ export function describeProblem(p: BackupProblem): { label: string; tone: Tone; 
     default:
       return { label: "Problem", tone: "warning", text: p.detail };
   }
+}
+
+/**
+ * How often the list of removed projects refreshes: every 5 seconds while
+ * something keeps one from being put back, which may pass, otherwise every 30.
+ */
+export function removedInterval(projects: RemovedProject[]): number {
+  return projects.some((p) => p.obstacle !== "") ? 5_000 : 30_000;
 }
 
 /** What a place for backups does not protect from, as sentences; none if there is nothing to say. */

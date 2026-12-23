@@ -213,6 +213,11 @@ function Restores({ restores }: { restores: Restore[] }) {
   );
 }
 
+function where(r: Restore): string {
+  if (r.whole) return "all of the removed project";
+  return r.inPlace ? "in place" : "beside what is there";
+}
+
 function RestoreEntry({ restore: r }: { restore: Restore }) {
   const { label, tone } = describeRestoreState(r.state);
   return (
@@ -221,7 +226,7 @@ function RestoreEntry({ restore: r }: { restore: Restore }) {
         <span className="tabular-nums">{formatTime(r.createdAt)}</span>
         <Badge tone={tone}>{label}</Badge>
         <span className="text-fg-muted">
-          From {formatTime(r.backupAt)}, {r.inPlace ? "in place" : "beside what is there"}
+          From {formatTime(r.backupAt)}, {where(r)}
         </span>
       </div>
       <ul className="list-disc pl-5">

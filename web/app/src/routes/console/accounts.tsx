@@ -4,6 +4,7 @@ import { Notice } from "@innkeeper/ui";
 import { createFileRoute } from "@tanstack/react-router";
 import { AccountList } from "../../components/hosting/AccountList.tsx";
 import { CreateAccount } from "../../components/hosting/CreateAccount.tsx";
+import { RemovedProjects } from "../../components/hosting/RemovedProjects.tsx";
 import { can, Permission, useCurrentUser } from "../../lib/session.ts";
 
 export const Route = createFileRoute("/console/accounts")({ component: AccountsPage });
@@ -24,6 +25,7 @@ function AccountsPage() {
       {can(me, Permission.HostingRead) ? (
         <>
           <AccountList canManage={canManage} />
+          <RemovedProjects canManage={canManage} />
           {canManage && <CreateAccount />}
         </>
       ) : (

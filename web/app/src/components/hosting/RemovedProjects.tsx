@@ -1,0 +1,146 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { createClient } from "@connectrpc/connect";
+import { useQuery, useTransport } from "@connectrpc/connect-query";
+import { BackupService, type RemovedProject } from "@innkeeper/api";
+import { Button, Card, Notice } from "@innkeeper/ui";
+import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { removedInterval } from "../../lib/backups.ts";
+import { errorMessage } from "../../lib/errors.ts";
+import { formatTime } from "../../lib/format.ts";
+import { StepUpCancelled } from "../../lib/stepup.ts";
+import { useStepUp } from "../StepUp.tsx";
+
+/** The removed projects that can still be put back; nothing if there are none. */
+export function RemovedProjects({ canManage }: { canManage: boolean }) {
+  const { data, error } = useQuery(
+    BackupService.method.listRemovedProjects,
+    {},
+    { refetchInterval: (query) => removedInterval(query.state.data?.projects ?? []) },
+  );
+  const projects = data?.projects ?? [];
+  if (!error && projects.length === 0) return null;
+  return (
+    <Card title="Removed projects">
+      <div className="flex flex-col gap-4">
+        {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
+        <p className="text-sm text-fg-muted">
+          The backups of a removed project are kept for 30 days. Until then, it can be put back as
+          it was, with the data of its newest backup.
+        </p>
+        <ul aria-label="Removed projects" className="divide-y divide-line">
+          {projects.map((p) => (
+            <Removed key={p.accountId} project={p} canManage={canManage} />
+          ))}
+        </ul>
+      </div>
+    </Card>
+  );
+}
+
+function Removed({ project: p, canManage }: { project: RemovedProject; canManage: boolean }) {
+  const transport = useTransport();
+  const queries = useQueryClient();
+  const stepUp = useStepUp();
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState<"restore" | "delete">();
+  const [error, setError] = useState<string>();
+  const backups = createClient(BackupService, transport);
+
+  async function act(what: "restore" | "delete", call: () => Promise<unknown>) {
+    setBusy(what);
+    setError(undefined);
+    try {
+      await call();
+      setAsking(false);
+      await queries.invalidateQueries();
+    } catch (e) {
+      if (!(e instanceof StepUpCancelled)) setError(errorMessage(e));
+    } finally {
+      setBusy(undefined);
+    }
+  }
+
+  return (
+    <li className="flex flex-col gap-2 py-3 text-sm">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="font-medium break-words">{p.name}</p>
+          <p className="text-xs text-fg-muted">
+            Removed from {p.server} {formatTime(p.removedAt)} · Its backups are deleted{" "}
+            {formatTime(p.keptUntil)}
+          </p>
+        </div>
+        {canManage && !asking && (
+          <div className="flex flex-wrap gap-2">
+            <Button
+              busy={busy === "restore"}
+              disabled={busy !== undefined || p.obstacle !== ""}
+              aria-label={`Put ${p.name} back`}
+              onClick={() =>
+                void act("restore", () => backups.restoreProject({ accountId: p.accountId }))
+              }
+            >
+              Put it back
+            </Button>
+            <Button
+              disabled={busy !== undefined}
+              aria-label={`Delete the backups of ${p.name}`}
+              onClick={() => setAsking(true)}
+            >
+              Delete its backups
+            </Button>
+          </div>
+        )}
+      </div>
+      {p.backupAt && (
+        <p className="text-fg-muted">
+          Its newest backup is of {formatTime(p.backupAt)}
+          {p.place && (
+            <>
+              , in <span className="font-mono text-xs break-all">{p.place}</span>
+            </>
+          )}
+          .
+        </p>
+      )}
+      {p.backupProblem && (
+        <p className="break-words">That backup lacks something. {p.backupProblem}</p>
+      )}
+      {p.obstacle && <p>It cannot be put back now. {p.obstacle}</p>}
+      {p.problem && (
+        <Notice tone="warning">
+          Its backups could not be deleted yet; Innkeeper tries again. {p.problem}
+        </Notice>
+      )}
+      {asking && (
+        <Notice tone="warning">
+          <div className="flex flex-col gap-3">
+            <p>
+              All backups of {p.name} are deleted now, in every place that has some. Nothing of it
+              can be brought back.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="danger"
+                busy={busy === "delete"}
+                onClick={() =>
+                  void act("delete", () =>
+                    stepUp(() => backups.deleteRemovedProject({ accountId: p.accountId })),
+                  )
+                }
+              >
+                Delete the backups of {p.name}
+              </Button>
+              <Button onClick={() => setAsking(false)} disabled={busy !== undefined}>
+                Keep them
+              </Button>
+            </div>
+          </div>
+        </Notice>
+      )}
+      {error && <Notice tone="danger">{error}</Notice>}
+    </li>
+  );
+}

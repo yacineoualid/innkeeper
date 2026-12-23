@@ -36,6 +36,9 @@ const states: Record<AccountState, { label: string; tone: Tone }> = {
   [AccountState.FAILED]: { label: "Failed", tone: "danger" },
   [AccountState.REMOVING]: { label: "Removing", tone: "neutral" },
   [AccountState.SERVER_REMOVED]: { label: "Server removed", tone: "warning" },
+  [AccountState.LAST_BACKUP]: { label: "Last backup", tone: "info" },
+  [AccountState.RESTORING]: { label: "Being put back", tone: "info" },
+  [AccountState.DATA_MISSING]: { label: "Data missing", tone: "danger" },
 };
 
 /** A label and a colour tone for an account's state. */
@@ -44,7 +47,13 @@ export function describeState(state: AccountState): { label: string; tone: Tone 
 }
 
 /** States that should change on their own within seconds. */
-const moving = new Set([AccountState.WAITING, AccountState.APPLYING, AccountState.REMOVING]);
+const moving = new Set([
+  AccountState.WAITING,
+  AccountState.APPLYING,
+  AccountState.REMOVING,
+  AccountState.LAST_BACKUP,
+  AccountState.RESTORING,
+]);
 
 /**
  * How often the Accounts page refreshes: every 3 seconds while a change is
@@ -71,6 +80,12 @@ export function stateDetail(account: Account): string | undefined {
         .join(" ");
     case AccountState.REMOVING:
       return `${account.nodeName || "Its server"} is deleting the account.`;
+    case AccountState.LAST_BACKUP:
+      return "It is backed up a last time. Once that is done, it is removed.";
+    case AccountState.RESTORING:
+      return "It is put back from its backup. Until its data is there, its sites are closed to visitors and nothing of it runs.";
+    case AccountState.DATA_MISSING:
+      return "Its data could not all be put back, so its sites are closed to visitors and nothing of it runs. Open the project in the panel to try again.";
     case AccountState.SERVER_REMOVED:
       return `${account.nodeName || "Its server"} was removed from the installation, so the account cannot change any more. Remove the account to free its name.`;
     default:
