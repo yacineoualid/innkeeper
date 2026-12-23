@@ -18,11 +18,11 @@
 #   account.sh wordpress-watch|wordpress|wordpress-gone NAME UID SITE ...  WordPress from the catalogue: see wordpress.sh
 #   account.sh wordpress-age|wordpress-moved|wordpress-updated|wordpress-trap|wordpress-old|wordpress-ticket NAME UID SITE ...  changes to it: see wordpress-changes.sh
 #   account.sh laravel|catalogue-attacks NAME UID SITE ...  Laravel from the catalogue, and attacks on what installs apps: see laravel.sh
-#   account.sh backup|backup-busy|backup-attacks|backup-gone NAME UID ...  the account's backups: see backup.sh
+#   account.sh backup|backup-busy|backup-attacks|backup-gone|backup-deleted NAME UID ...  the account's backups: see backup.sh
 #   account.sh own-backup NAME UID DIRECTORY KEY REPOSITORY  the backup of Innkeeper itself, opened with the recovery kit: see backup.sh
 #   account.sh backup-place-away|backup-place-back NAME UID DIRECTORY  the place for backups is away, and back: see backup.sh
 #   account.sh mail NAME UID ADDRESS SUBJECT TEXT...    an email of the control plane's: see mail.sh
-#   account.sh restore-change|restore-watch|restore-back|restore-beside|restore-swap|restore-app-change|restore-app-back NAME UID ...  backups put back: see restore.sh
+#   account.sh restore-change|restore-watch|restore-back|restore-beside|restore-swap|restore-app-change|restore-app-back|whole-before|whole-watch|whole-after NAME UID ...  backups put back: see restore.sh
 #
 # CPU is in percent. Each check prints "ok" or "FAIL" with what it found;
 # the script exits 1 when any fails.
@@ -212,13 +212,13 @@ wordpress-age | wordpress-moved | wordpress-updated | wordpress-trap | wordpress
 laravel | catalogue-attacks)
 	exec bash "$(dirname "$0")/laravel.sh" "$@"
 	;;
-backup | backup-busy | backup-attacks | backup-gone | own-backup | backup-place-away | backup-place-back)
+backup | backup-busy | backup-attacks | backup-gone | backup-deleted | own-backup | backup-place-away | backup-place-back)
 	exec bash "$(dirname "$0")/backup.sh" "$@"
 	;;
 mail)
 	exec bash "$(dirname "$0")/mail.sh" "$@"
 	;;
-restore-change | restore-watch | restore-back | restore-beside | restore-swap | restore-app-change | restore-app-back)
+restore-change | restore-watch | restore-back | restore-beside | restore-swap | restore-app-change | restore-app-back | whole-before | whole-watch | whole-after)
 	exec bash "$(dirname "$0")/restore.sh" "$@"
 	;;
 cage)

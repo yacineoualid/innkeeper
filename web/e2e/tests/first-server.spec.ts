@@ -1932,39 +1932,141 @@ test("writes to administrators when a backup fails, and when all is well again",
   await expect(page.getByText(/backed up every night, and nothing is wrong/)).toBeVisible();
 });
 
-test("removes the account while its process runs", async () => {
+/** Uses the passkey if the console asks for it again: after 10 minutes, removals need it (ADR-0010). */
+async function confirmIfAsked(done: () => Promise<void>, timeout: number) {
+  const stepUp = page.getByRole("dialog", { name: "Confirm it is you" });
+  await expect(async () => {
+    if (await stepUp.isVisible()) await stepUp.getByRole("button", { name: "Use passkey" }).click();
+    await done();
+  }).toPass({ timeout });
+}
+
+/** Nothing of the account is left on the server. */
+async function checkGone() {
+  await expect(() => systemCheck("absent", account, uid)).toPass({ timeout: 90_000 });
+  // Its site went with it.
+  await expect(() => systemCheck("unserved", account, uid, site.domain)).toPass({
+    timeout: 90_000,
+  });
+  // So did its processes, though they ran.
+  if (appPort !== "") {
+    await expect(() => systemCheck("process-gone", account, uid)).toPass({ timeout: 90_000 });
+  }
+  // So did its containers, with their storage.
+  if (boxPort !== "") {
+    await expect(() => systemCheck("container-gone", account, uid)).toPass({ timeout: 90_000 });
+  }
+  // So did its databases and users, in both engines.
+  if (dbPassword !== "" || pgPassword !== "") {
+    await expect(() => systemCheck("databases-gone", account, uid)).toPass({ timeout: 90_000 });
+  }
+}
+
+test("keeps the project if its last backup fails, or somebody thinks again", async () => {
+  test.skip(!backedUp, "there is no backup");
+  test.setTimeout(4 * 60_000);
+  await page.goto("/console/accounts");
+  const item = accountItem();
+  const remove = async () => {
+    await item.getByRole("button", { name: `Remove ${account}` }).click();
+    await expect(item.getByRole("radio", { name: /^Back it up a last time first/ })).toBeChecked();
+    await item.getByRole("button", { name: `Remove ${account}` }).click();
+  };
+  systemCheck("backup-place-away", account, uid, backupDirectory);
+  try {
+    await remove();
+    await confirmIfAsked(
+      () =>
+        expect(
+          item.getByText(new RegExp(`${account} was not removed\\. .*${backupDirectory}`)),
+        ).toBeVisible({ timeout: 2_000 }),
+      120_000,
+    );
+  } finally {
+    systemCheck("backup-place-back", account, uid, backupDirectory);
+  }
+  await remove();
+  await item.getByRole("button", { name: `Keep ${account}` }).click();
+  await expect(item.getByText("Ready", { exact: true })).toBeVisible();
+  // That backup goes on, and is one like others.
+  await openProject();
+  const first = card("Backups")
+    .getByRole("list", { name: "Backups" })
+    .getByRole("listitem")
+    .first();
+  await expect(first).toContainText("Before the project was to be removed");
+  await expect(first.getByText("Done", { exact: true })).toBeVisible({ timeout: 3 * 60_000 });
+});
+
+test("removes the project after a last backup, and puts it back as it was", async () => {
+  test.skip(!backedUp || boxPort === "", "there is no backup of all that a project can have");
+  test.setTimeout(15 * 60_000);
+  const domains = [site.domain, phpSite.domain, app.domain, box.domain, press.domain, lara.domain];
+  systemCheck("whole-before", account, uid, box.name, ...domains);
   await page.goto("/console/accounts");
   const item = accountItem();
   await item.getByRole("button", { name: `Remove ${account}` }).click();
   await item.getByRole("button", { name: `Remove ${account}` }).click();
+  await confirmIfAsked(
+    () => expect(item.getByText("Last backup", { exact: true })).toBeVisible({ timeout: 2_000 }),
+    60_000,
+  );
+  await expect(item).toHaveCount(0, { timeout: 5 * 60_000 });
+  await checkGone();
+  // Its backups are what is left.
+  systemCheck("backup-gone", account, uid, backupDirectory);
 
-  // Removal needs a passkey used in the last 10 minutes (ADR-0010); the
-  // console asks for it again when the sign-in is older.
-  const stepUp = page.getByRole("dialog", { name: "Confirm it is you" });
-  await expect(async () => {
-    if (await stepUp.isVisible()) await stepUp.getByRole("button", { name: "Use passkey" }).click();
-    await expect(item).toHaveCount(0, { timeout: 2_000 });
-  }).toPass({ timeout: 120_000 });
+  const removed = page
+    .getByRole("list", { name: "Removed projects" })
+    .getByRole("listitem")
+    .filter({ has: page.getByText(account, { exact: true }) });
+  await expect(removed).toContainText(/Its newest backup is of/);
+  const back = removed.getByRole("button", { name: `Put ${account} back` });
+  await expect(back).toBeEnabled({ timeout: 60_000 });
+  systemCheck("whole-watch", account, uid, "start", box.name, ...domains);
+  try {
+    await back.click();
+    await expect(item.getByText("Being put back", { exact: true })).toBeVisible();
+    await openProject();
+    await expect(page.getByText(/The project is being put back from its backup of/)).toBeVisible();
+    await page.goto("/console/accounts");
+    await expect(item.getByText("Ready", { exact: true })).toBeVisible({ timeout: 10 * 60_000 });
+  } finally {
+    systemCheck("whole-watch", account, uid, "end", box.name, ...domains);
+  }
+  systemCheck("whole-after", account, uid, box.name, ...domains);
+  await openProject();
+  const put = card("Backups").getByRole("region", { name: "Put back" }).getByRole("listitem");
+  await expect(put.first()).toContainText("all of the removed project");
+  await expect(put.first().getByText("Done", { exact: true })).toBeVisible();
+  await expect(siteItem(press.name).getByText("Ready", { exact: true }).first()).toBeVisible({
+    timeout: 60_000,
+  });
+  await expect(processItem(app.name).getByText("Ready", { exact: true })).toBeVisible();
+  // What it has now is backed up at once: its newest backup may have been old.
+  const newest = card("Backups").getByRole("list", { name: "Backups" }).getByRole("listitem");
+  await expect(newest.first()).toContainText("Nightly");
+  await expect(newest.first().getByText("Done", { exact: true })).toBeVisible({
+    timeout: 5 * 60_000,
+  });
+});
 
+test("removes the account while its process runs, with its backups", async () => {
+  await page.goto("/console/accounts");
+  const item = accountItem();
+  await item.getByRole("button", { name: `Remove ${account}` }).click();
+  if (backedUp) await item.getByRole("radio", { name: /with its backups/ }).check();
+  await item.getByRole("button", { name: `Remove ${account}` }).click();
+  await confirmIfAsked(() => expect(item).toHaveCount(0, { timeout: 2_000 }), 120_000);
   if (canCheckSystem) {
-    await expect(() => systemCheck("absent", account, uid)).toPass({ timeout: 90_000 });
-    // Its site went with it.
-    await expect(() => systemCheck("unserved", account, uid, site.domain)).toPass({
-      timeout: 90_000,
-    });
-    // So did its processes, though they ran.
-    if (appPort !== "") {
-      await expect(() => systemCheck("process-gone", account, uid)).toPass({ timeout: 90_000 });
-    }
-    // So did its containers, with their storage.
-    if (boxPort !== "") {
-      await expect(() => systemCheck("container-gone", account, uid)).toPass({ timeout: 90_000 });
-    }
-    // Its backups are what is left.
-    if (backedUp) systemCheck("backup-gone", account, uid, backupDirectory);
-    // So did its databases and users, in both engines.
-    if (dbPassword !== "" || pgPassword !== "") {
-      await expect(() => systemCheck("databases-gone", account, uid)).toPass({ timeout: 90_000 });
+    await checkGone();
+    if (backedUp) {
+      await expect(() => systemCheck("backup-deleted", account, uid, backupDirectory)).toPass({
+        timeout: 120_000,
+      });
     }
   }
+  await expect(page.getByRole("list", { name: "Removed projects" })).toHaveCount(0, {
+    timeout: 60_000,
+  });
 });

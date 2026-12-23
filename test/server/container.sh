@@ -399,7 +399,6 @@ check_gone() {
 		expect "processes of its range of IDs" "$out" 0
 		out=$(find /home /run /tmp /var/tmp /dev/shm -uid "+$((base - 1))" -uid "-$((base + count))" 2>/dev/null | head -n 5 | paste -sd' ') || true
 		expect "files of its range of IDs" "${out:-none}" none
-		rm -f "${state:?}/${name:?}.ids"
 	else
 		fail "$state/$name.ids: missing, so the range of IDs is not checked"
 	fi

@@ -21,6 +21,8 @@
 #       its containers' volumes are, to NAME's and to those secrets
 #   backup.sh backup-gone NAME UID DIRECTORY
 #       the project was removed: only its backups are left
+#   backup.sh backup-deleted NAME UID DIRECTORY
+#       its backups were deleted, and those of others were not
 #   backup.sh own-backup NAME UID DIRECTORY KEY REPOSITORY
 #       Innkeeper itself was backed up to DIRECTORY. With what the recovery kit
 #       has, KEY and REPOSITORY, it comes back: its database, with its key, and
@@ -48,7 +50,7 @@ expect() {
 	if [[ $2 == "$3" ]]; then ok "$1: $2"; else fail "$1: got '$2', want '$3'"; fi
 }
 usage() {
-	sed -n '8,34p' "$0" >&2
+	sed -n '8,36p' "$0" >&2
 	exit 2
 }
 
@@ -538,6 +540,12 @@ backup-attacks)
 backup-gone)
 	(($# == 4)) || usage
 	check_gone "$4"
+	;;
+backup-deleted)
+	(($# == 4)) || usage
+	expect "projects' backups in $4" "$(find "$4/projects" -mindepth 1 -maxdepth 1 | wc -l)" 0
+	expect "backups of Innkeeper itself" "$(find "$4/control-plane" -mindepth 2 -maxdepth 2 -name config | wc -l)" 1
+	if [[ -f $4/.innkeeper-backups ]]; then ok "$4 has its marker"; else fail "$4 has no marker"; fi
 	;;
 own-backup)
 	(($# == 6)) || usage

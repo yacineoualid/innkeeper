@@ -27,6 +27,16 @@
 #   restore.sh restore-app-back NAME UID APP
 #       the app runs again, and its database has that table and nothing newer.
 #       Its files belong to the same users inside the containers
+#   restore.sh whole-before NAME UID APP DOMAIN...
+#       writes down all that a project has before it is removed: its files, some
+#       of them odd, its databases, users and keys, what runs, and what its
+#       sites answer at DOMAIN...
+#   restore.sh whole-watch NAME UID start|end APP DOMAIN...
+#       while a removed project is put back, restarts the agent twice, and looks
+#       at the project all the time. Until its data is there, nothing of it may
+#       run, and no site may answer but as it did before
+#   restore.sh whole-after NAME UID APP DOMAIN...
+#       the project is as it was written down, and nothing is left of the restore
 #
 # Each check prints "ok" or "FAIL" with what it found; the script exits 1
 # when any fails.
@@ -46,7 +56,7 @@ expect() {
 	if [[ $2 == "$3" ]]; then ok "$1: $2"; else fail "$1: got '$2', want '$3'"; fi
 }
 usage() {
-	sed -n '8,32p' "$0" >&2
+	sed -n '8,45p' "$0" >&2
 	exit 2
 }
 
@@ -272,7 +282,159 @@ check_app_back() {
 	rm -rf "$keep"
 }
 
+# whole_files: the files of the whole home, but for what its programs write
+# while they run, and the copies for undoing WordPress updates, which no backup
+# has.
+whole_files() {
+	files "/home/$name" | grep -avE " \./(\.innkeeper/wordpress/[a-z]+/copy|\.cache|\.npm|\.php/sessions|sites/[a-z]+/storage/(logs|framework)|sites/[a-z]+/public/wp-content/(cache|upgrade))(/|$)"
+}
+
+# own_databases: its databases with what their users may do, and what is in
+# them, as far as visits do not change it.
+own_databases() {
+	local db
+	for db in $(sql "SHOW DATABASES LIKE '${name}\\_%'"); do
+		echo "mariadb $db: $(sql "SELECT GROUP_CONCAT(TABLE_NAME ORDER BY 1) FROM information_schema.TABLES WHERE TABLE_SCHEMA = '$db'")"
+		posts "$db"
+	done
+	for db in $(sql "SELECT User FROM mysql.global_priv WHERE User LIKE '${name}\\_%' ORDER BY 1"); do sql "SHOW GRANTS FOR '$db'@localhost" | sed "s/IDENTIFIED .*//"; done
+	for db in $(psql_in postgres "SELECT datname FROM pg_database WHERE datname LIKE '${name}\\_%' ORDER BY 1"); do
+		echo "postgresql $db: $(psql_in "$db" "SELECT string_agg(tablename || ' ' || tableowner || ' ' || (xpath('/row/n/text()', query_to_xml('SELECT count(*) AS n FROM ' || quote_ident(tablename), false, true, '')))[1]::text, ',' ORDER BY tablename) FROM pg_tables WHERE schemaname = 'public'")"
+	done
+	psql_in postgres "SELECT rolname, rolcanlogin, rolconnlimit FROM pg_roles WHERE rolname LIKE '${name}\\_%' ORDER BY 1"
+}
+
+# running: its services and timers that run.
+running() {
+	systemctl list-units --no-legend --plain --state=active,activating,reloading "innkeeper-proc-$name-*" "innkeeper-ctr-$name-*" | awk '{ print $1 }' | sort
+}
+
+# answer DOMAIN: how a site answers through the edge, in short: the status, and
+# the page's title or first line.
+answer() {
+	curl -s --noproxy '*' --cacert /var/tmp/ik-server-checks/acme/root.pem --connect-to "$1:443:127.0.0.1:443" --max-time 10 -w '\n%{http_code}' "https://$1/" 2>/dev/null |
+		tr -d '\0' | awk 'NR > 1 && line == "" { line = last } match($0, /<title>[^<]*/) && title == "" { title = substr($0, RSTART + 7, RLENGTH - 7) } { last = $0 } END { print last, title == "" ? substr(line, 1, 60) : title }'
+}
+
+keys_file=/etc/innkeeper/ssh/authorized_keys/$name
+
+check_whole_before() {
+	local app=$1 domain out
+	shift
+	install -d -m 700 "$keep"
+	(cd / && setpriv --reuid="$uid" --regid="$uid" --clear-groups bash -s "/home/$name/ik-whole") <<'ODD'
+mkdir -p "$1/empty" "$1/a b/c" "$1/closed" && cd "$1" || exit 1
+echo x >"$(printf 'two\nlines')"; echo x >"$(printf 'no-utf8-\377')"; echo x >'-rf *'; echo x >'a b/c/.hidden'
+ln -s /etc/passwd out; ln -s nowhere dangling; ln -s 'a b/c' folder; echo x >linked; ln linked again
+head -c 3000000 /dev/urandom >large; : >nothing
+echo x >secret; chmod 600 secret; echo x >tool; chmod 755 tool; chmod 777 'a b'; chmod 750 'a b/c'; chmod 500 closed
+touch -d '2001-02-03 04:05' tool empty
+ODD
+	whole_files >"$keep/files"
+	own_databases >"$keep/databases"
+	app_files "$app" >"$keep/app"
+	in_db "$app" psql -At -U postgres -c 'select distinct word from kept' >"$keep/kept"
+	cp "$keys_file" "$keep/keys"
+	running >"$keep/running"
+	: >"$keep/answers"
+	for domain in "$@"; do echo "$domain $(answer "$domain")" >>"$keep/answers"; done
+	for out in files databases app kept keys running answers; do
+		if [[ -s $keep/$out ]]; then ok "the project's $out: $(wc -l <"$keep/$out") lines"; else fail "nothing to compare of the project's $out"; fi
+	done
+	if grep -vE ' 200 .' "$keep/answers"; then fail "a site did not answer to begin with"; fi
+}
+
+# whole_look DOMAIN...: looks at a project that comes back, until it is told to
+# stop.
+whole_look() {
+	local domain got phase stopped='' times=0
+	while [[ ! -e $keep/stop ]]; do
+		phase=$(of phase)
+		got=$(running | head -n 3 | tr '\n' ' ')
+		# Asked again, as it may have ended in between.
+		if [[ -n $phase && $phase != ended && -n $got && $(of phase) != ended ]]; then echo "ran while its data came ($phase): $got" >>"$keep/seen"; fi
+		if [[ $phase == fetching && $stopped == '' || $phase == changing && $stopped != *changing ]]; then
+			systemctl restart innkeeperd
+			stopped+=" $phase"
+			echo "$stopped" >"$keep/restarted"
+		fi
+		for domain in "$@"; do
+			got=$(answer "$domain")
+			times=$((times + 1))
+			# None yet, closed, or not up yet.
+			if [[ $got =~ ^(000|404|421|502|503|504)\  ]] || grep -qxF -- "$domain $got" "$keep/answers"; then continue; fi
+			echo "$domain answered $got" >>"$keep/seen"
+		done
+		echo "$times" >"$keep/times"
+	done
+}
+
+check_whole_watch() {
+	local when=$1 app=$2
+	shift 2
+	case $when in
+	start)
+		rm -f "$keep/stop" "$keep/seen" "$keep/restarted" "$keep/times"
+		expect "the project's files" "$(find "/home/$name" 2>/dev/null | wc -l)" 0
+		systemd-run --quiet --collect --unit=ik-whole-look bash "$(realpath "$0")" whole-look "$name" "$uid" "$app" "$@"
+		ok "watched from now on"
+		;;
+	end)
+		touch "$keep/stop"
+		while systemctl is-active -q ik-whole-look; do sleep 0.5; done
+		if [[ -s $keep/seen ]]; then fail "seen: $(sort "$keep/seen" | uniq -c | head -n 10)"; else ok "asked $(cat "$keep/times") times: no site answered but as before, and nothing ran before its data was there"; fi
+		ok "the agent was restarted while it was$(cat "$keep/restarted" 2>/dev/null || echo ' not')"
+		;;
+	*) usage ;;
+	esac
+}
+
+check_whole_after() {
+	local app=$1 domain out i
+	shift
+	for i in $(seq 120); do
+		out=$(diff <(running) "$keep/running") && break
+		sleep 1
+	done
+	if [[ -z $out ]]; then ok "the same services run, after $i s"; else fail "other services run: $out"; fi
+	if out=$(diff <(whole_files) "$keep/files"); then ok "its $(grep -c . "$keep/files") files are the same"; else fail "its files differ: $(head -n 20 <<<"$out")"; fi
+	if out=$(diff <(own_databases) "$keep/databases"); then ok "its databases and their users are the same"; else fail "its databases differ: $(head -n 20 <<<"$out")"; fi
+	if cmp -s "$keys_file" "$keep/keys"; then ok "its keys sign in"; else fail "its keys differ: $(cat "$keys_file" 2>&1)"; fi
+	if out=$(diff <(app_files "$app") "$keep/app"); then ok "the files of $app have the same owners and modes"; else fail "the files of $app differ: $(head -n 10 <<<"$out")"; fi
+	for i in $(seq 60); do
+		out=$(in_db "$app" psql -At -U postgres -c 'select distinct word from kept') || true
+		[[ $out != "$(<"$keep/kept")" ]] || break
+		sleep 1
+	done
+	expect "the table in $app" "$out" "$(<"$keep/kept")"
+	for domain in "$@"; do
+		for i in $(seq 90); do
+			out="$domain $(answer "$domain")"
+			! grep -qxF -- "$out" "$keep/answers" || break
+			sleep 1
+		done
+		expect "after $i s, a site" "$out" "$(grep -F "$domain " "$keep/answers")"
+	done
+	nothing_left
+	rm -rf "/home/$name/ik-whole" "$keep"
+}
+
 case $action in
+whole-before)
+	(($# >= 5)) || usage
+	check_whole_before "${@:4}"
+	;;
+whole-look) # for whole-watch
+	whole_look "${@:5}"
+	;;
+whole-watch)
+	(($# >= 6)) || usage
+	check_whole_watch "${@:4}"
+	;;
+whole-after)
+	(($# >= 5)) || usage
+	check_whole_after "${@:4}"
+	;;
 restore-app-change)
 	(($# == 4)) || usage
 	check_app_change "$4"
