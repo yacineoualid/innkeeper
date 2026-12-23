@@ -307,10 +307,34 @@ func TestDesiredStateCatchUp(t *testing.T) {
 			}
 			ds = conn.desired()
 		}
+		// Only what a newer database does not name is to go.
+		if ds.GetKeepOthers() != (tt.revision == 9) {
+			t.Errorf("%s: keep others %v", tt.name, ds.GetKeepOthers())
+		}
 		if ds.GetReplace() != tt.replace || !ds.GetSynced() || ds.GetRevision() != 4 || !slices.Equal(ids(ds.GetObjects()), tt.want) {
 			t.Errorf("%s: %v", tt.name, ds)
 		}
 		_ = conn.stream.CloseSend()
+	}
+
+	// The numbers of projects that only the server knows are not given out
+	// again: it was 5 revisions ahead. Connecting so again skips no more.
+	next := func() (uid int) {
+		if err := h.st.Pool().QueryRow(bg, "SELECT nextval('hosting_account_uid')").Scan(&uid); err != nil {
+			t.Fatal(err)
+		}
+		return uid
+	}
+	if got := next(); got != 100005 {
+		t.Errorf("the next user ID is %d", got)
+	}
+	for range 3 {
+		conn := h.connectAt(n, 1<<40)
+		_ = conn.desired()
+		_ = conn.stream.CloseSend()
+	}
+	if got := next(); got != 101000 {
+		t.Errorf("then the next user ID is %d", got)
 	}
 
 	// Once a tombstone is cleared, an agent from before it must start over.
@@ -323,7 +347,7 @@ func TestDesiredStateCatchUp(t *testing.T) {
 		t.Fatal(err)
 	}
 	conn := h.connectAt(n, 2)
-	if ds := conn.desired(); !ds.GetReplace() || !slices.Equal(ids(ds.GetObjects()), []string{"alpha@1", "charlie@1"}) {
+	if ds := conn.desired(); !ds.GetReplace() || ds.GetKeepOthers() || !slices.Equal(ids(ds.GetObjects()), []string{"alpha@1", "charlie@1"}) {
 		t.Errorf("behind the compacted revision: %v", ds)
 	}
 }

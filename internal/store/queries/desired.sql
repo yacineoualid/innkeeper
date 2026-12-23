@@ -64,3 +64,11 @@ LIMIT @max_rows;
 -- name: ListLiveNodeObjects :many
 -- The objects of a kind on every node, without tombstones.
 SELECT * FROM node_objects WHERE kind = @kind AND NOT deleted;
+
+-- name: SkipAccountUIDs :exec
+-- The next account's user ID is more than skip after the highest that we know.
+-- Asked again, it skips no further: a server cannot use the numbers up.
+SELECT setval('hosting_account_uid', LEAST(GREATEST(
+    COALESCE(pg_sequence_last_value('hosting_account_uid'::regclass), 100000),
+    (SELECT COALESCE(max(uid), 99999) FROM hosting_accounts) + @skip::bigint
+), 199998));

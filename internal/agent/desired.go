@@ -49,13 +49,19 @@ type desired struct {
 	node      uuid.UUID
 	revision  int64
 	replacing bool
-	objects   map[key]entry
+	// keeping has what a replacement under way does not name stay on the
+	// server.
+	keeping bool
+	objects map[key]entry
+	// left are the objects that stayed so, until takeLeft.
+	left []key
 }
 
 type desiredJSON struct {
 	NodeID    string            `json:"node_id"`
 	Revision  int64             `json:"revision"`
 	Replacing bool              `json:"replacing,omitempty"`
+	Keeping   bool              `json:"keeping,omitempty"`
 	Objects   []json.RawMessage `json:"objects"`
 	Stale     []string          `json:"stale,omitempty"`
 }
@@ -87,7 +93,7 @@ func loadDesired(dir string, node uuid.UUID) (*desired, error) {
 		d.objects[keyOf(o)] = entry{obj: o, stale: slices.Contains(f.Stale, keyOf(o).String())}
 	}
 	d.revision = f.Revision
-	d.replacing = f.Replacing
+	d.replacing, d.keeping = f.Replacing, f.Keeping
 	return d, nil
 }
 
@@ -97,7 +103,7 @@ var errOtherNode = errors.New("the saved desired state belongs to the node this 
 
 // save writes the desired state. The caller holds d.mu.
 func (d *desired) save() error {
-	f := desiredJSON{NodeID: d.node.String(), Revision: d.revision, Replacing: d.replacing, Objects: []json.RawMessage{}}
+	f := desiredJSON{NodeID: d.node.String(), Revision: d.revision, Replacing: d.replacing, Keeping: d.keeping, Objects: []json.RawMessage{}}
 	keys := make([]key, 0, len(d.objects))
 	for k := range d.objects {
 		keys = append(keys, k)
@@ -151,7 +157,7 @@ func (d *desired) apply(m *agentv1.DesiredState) ([]key, error) {
 	defer d.mu.Unlock()
 	var changed []key
 	if m.GetReplace() {
-		d.replacing = true
+		d.replacing, d.keeping = true, m.GetKeepOthers()
 		for k, e := range d.objects {
 			e.stale = true
 			d.objects[k] = e
@@ -166,19 +172,32 @@ func (d *desired) apply(m *agentv1.DesiredState) ([]key, error) {
 		changed = append(changed, k)
 	}
 	if m.GetSynced() && d.replacing {
-		// What the replacement did not name is no longer wanted here.
+		// What the replacement did not name is no longer wanted here, or not
+		// known to a control plane that is older than it.
 		for k, e := range d.objects {
-			if e.stale {
+			if e.stale && d.keeping {
+				delete(d.objects, k)
+				d.left = append(d.left, k)
+			} else if e.stale {
 				gone := proto.CloneOf(e.obj)
 				gone.Deleted = true
 				d.objects[k] = entry{obj: gone}
 				changed = append(changed, k)
 			}
 		}
-		d.replacing = false
+		d.replacing, d.keeping = false, false
 	}
 	d.revision = m.GetRevision()
 	return changed, d.save()
+}
+
+// takeLeft returns what stayed on the server without being managed any longer.
+func (d *desired) takeLeft() []key {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	left := d.left
+	d.left = nil
+	return left
 }
 
 // get returns an object, or nil.

@@ -171,7 +171,19 @@ func (y *syncer) catchUp(ctx context.Context, stream sender, agentRevision int64
 	if err != nil {
 		return fmt.Errorf("read node revisions: %w", err)
 	}
-	reset := agentRevision == 0 || agentRevision > revs.DesiredRevision || agentRevision < revs.CompactedRevision
+	// Our database was put back from a backup. What the agent has beyond it may
+	// be newer, such as a project: that must not go.
+	older := agentRevision > revs.DesiredRevision
+	if older {
+		y.s.log.WarnContext(ctx, "a server has a newer state than the database, which was probably put back from a backup; "+
+			"what the database does not know stays on the server, but is no longer managed", "node", y.node, "server_revision", agentRevision, "revision", revs.DesiredRevision)
+		// New projects must not get the numbers of those that stay. There are
+		// no more of them than revisions that we do not know.
+		if err := y.s.store.Queries().SkipAccountUIDs(ctx, min(agentRevision-revs.DesiredRevision, maxSkipped)); err != nil {
+			return fmt.Errorf("skip user IDs: %w", err)
+		}
+	}
+	reset := agentRevision == 0 || older || agentRevision < revs.CompactedRevision
 	if reset {
 		y.sent = 0
 	} else {
@@ -180,7 +192,7 @@ func (y *syncer) catchUp(ctx context.Context, stream sender, agentRevision int64
 			return err
 		}
 	}
-	return y.send(ctx, stream, revs.DesiredRevision, reset, true)
+	return y.send(ctx, stream, revs.DesiredRevision, sending{reset: reset, keepOthers: older, always: true})
 }
 
 // resendTombstones sends again the tombstones up to the agent's revision
@@ -221,32 +233,43 @@ func (y *syncer) update(ctx context.Context, stream sender) error {
 	if err != nil {
 		return fmt.Errorf("read node revisions: %w", err)
 	}
-	return y.send(ctx, stream, revs.DesiredRevision, false, false)
+	return y.send(ctx, stream, revs.DesiredRevision, sending{})
 }
 
 type sender interface {
 	Send(*agentv1.ConnectResponse) error
 }
 
+// maxSkipped is how many user IDs are skipped at most, of a hundred thousand.
+const maxSkipped = 1000
+
+// sending says how to send rows.
+type sending struct {
+	// reset has the agent replace what it has. With keepOthers, what we do not
+	// name stays on the server.
+	reset, keepOthers bool
+	// always sends an empty last batch too, to say synced.
+	always bool
+}
+
 // send sends the rows after y.sent in batches. Every row up to current is
 // committed (the revision is raised in the same transaction as the row is
 // written), so after the last batch the agent is at current or later.
-// With always, an empty last batch is sent too, to say synced.
-func (y *syncer) send(ctx context.Context, stream sender, current int64, reset, always bool) error {
+func (y *syncer) send(ctx context.Context, stream sender, current int64, how sending) error {
 	q := y.s.store.Queries()
 	first := true
 	for {
 		rows, err := q.NodeObjectsAfter(ctx, db.NodeObjectsAfterParams{
 			NodeID:   y.node,
 			After:    y.sent,
-			LiveOnly: reset,
+			LiveOnly: how.reset,
 			MaxRows:  batchSize,
 		})
 		if err != nil {
 			return fmt.Errorf("read desired state: %w", err)
 		}
 		last := len(rows) < batchSize
-		msg := &agentv1.DesiredState{Replace: reset && first, Revision: y.sent, Synced: last}
+		msg := &agentv1.DesiredState{Replace: how.reset && first, KeepOthers: how.keepOthers && first, Revision: y.sent, Synced: last}
 		for _, r := range rows {
 			o, err := y.s.desiredObject(r)
 			if err != nil {
@@ -258,7 +281,7 @@ func (y *syncer) send(ctx context.Context, stream sender, current int64, reset, 
 		if last {
 			msg.Revision = max(msg.Revision, current)
 		}
-		if len(msg.Objects) == 0 && msg.Revision == y.sent && !always && (!reset || !first) {
+		if len(msg.Objects) == 0 && msg.Revision == y.sent && !how.always && (!how.reset || !first) {
 			return nil
 		}
 		if err := stream.Send(&agentv1.ConnectResponse{Message: &agentv1.ConnectResponse_DesiredState{DesiredState: msg}}); err != nil {

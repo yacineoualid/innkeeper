@@ -251,6 +251,7 @@ message AgentRequest {
     StartRestoreRequest start_restore = 35;
     ReadRestoreRequest read_restore = 36;
     DownloadBackupRequest download_backup = 37;
+    StartOwnBackupRequest start_own_backup = 38;
   }
 }
 
@@ -866,6 +867,11 @@ message DesiredState {
   int64 revision = 3;
   // The agent has everything the control plane had when it sent this.
   bool synced = 4;
+  // With replace: what these messages do not name stays on the server as it is,
+  // and the agent forgets it, instead of removing it. The control plane is
+  // older than the agent's state then, because its database was put back from a
+  // backup: what it does not know may be newer than that.
+  bool keep_others = 5;
 }
 
 // DesiredObject is one object placed on the node, or a tombstone for one
@@ -1377,10 +1383,31 @@ message BackupRetention {
 
 message StartBackupResponse {}
 
+// StartOwnBackupRequest has the control plane's server back Innkeeper itself
+// up, so that a lost server can be rebuilt (ADR-0028, decision 11): what the
+// control plane left in /var/lib/innkeeper/core/backup/<id>, the settings in
+// /etc/innkeeper, and this server's identity. ReadBackup without an account
+// tells how it does. The answer is as StartBackup's.
+message StartOwnBackupRequest {
+  // The backup's, a UUID.
+  string id = 1;
+  // Names its folder in the place, a UUID.
+  string repository = 2;
+  BackupPlace place = 3;
+  // The repository's: the recovery key.
+  string password = 4;
+  bool nightly = 5;
+  BackupRetention keep = 6;
+  // As StartBackupRequest has them.
+  bool prune = 7;
+  uint32 check_part = 8;
+}
+
 // ReadBackupRequest asks how a backup does. The answer is NOT_FOUND if the
 // server does not know it: it knows the last one of each account.
 message ReadBackupRequest {
   string id = 1;
+  // Empty for one of Innkeeper itself.
   string account = 2;
 }
 

@@ -362,3 +362,17 @@ func (q *Queries) SetNodeObjectStatus(ctx context.Context, arg SetNodeObjectStat
 	err := row.Scan(&i.Generation, &i.Revision, &i.Deleted)
 	return i, err
 }
+
+const skipAccountUIDs = `-- name: SkipAccountUIDs :exec
+SELECT setval('hosting_account_uid', LEAST(GREATEST(
+    COALESCE(pg_sequence_last_value('hosting_account_uid'::regclass), 100000),
+    (SELECT COALESCE(max(uid), 99999) FROM hosting_accounts) + $1::bigint
+), 199998))
+`
+
+// The next account's user ID is more than skip after the highest that we know.
+// Asked again, it skips no further: a server cannot use the numbers up.
+func (q *Queries) SkipAccountUIDs(ctx context.Context, skip int64) error {
+	_, err := q.db.Exec(ctx, skipAccountUIDs, skip)
+	return err
+}

@@ -393,6 +393,9 @@ func (a *Agent) session(ctx context.Context, id *Identity, w *worker) (connected
 				a.log.Info("received desired state", "revision", ds.GetRevision(), "objects", len(keys),
 					"replace", ds.GetReplace(), "synced", ds.GetSynced())
 			}
+			if left := w.desired.takeLeft(); len(left) > 0 {
+				a.log.Warn("the control plane does not know these, as its database is older than they are: they stay on the server, but are no longer managed", "objects", left)
+			}
 			w.enqueue(keys...)
 		case resp := <-w.requests.answers:
 			if err := stream.Send(&agentv1.ConnectRequest{Message: &agentv1.ConnectRequest_Response{Response: resp}}); err != nil {

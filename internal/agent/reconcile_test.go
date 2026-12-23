@@ -116,6 +116,30 @@ func TestDesiredApply(t *testing.T) {
 		t.Errorf("reload: %v %v", err, names(d))
 	}
 
+	// A control plane whose database was put back from a backup knows less than
+	// the server has, such as a newer project. That stays, also if the agent is
+	// restarted before it has heard all.
+	if keys, err := d.apply(&agentv1.DesiredState{Replace: true, KeepOthers: true, Revision: 2, Objects: []*agentv1.DesiredObject{
+		accountObj("b", "bravo", 100001, 1, false),
+	}}); err != nil || len(keys) != 1 {
+		t.Fatalf("an older database: %v, %v", keys, err)
+	}
+	if d, err = loadDesired(dir, node); err != nil || !d.keeping {
+		t.Fatalf("reload: %v, keeping %v", err, d.keeping)
+	}
+	keys, _ = d.apply(&agentv1.DesiredState{Synced: true, Revision: 3})
+	if got := names(d); !slices.Equal(got, []string{"bravo@1"}) || len(keys) != 0 || d.keeping || d.replacing {
+		t.Errorf("after an older database: %v, keys %v", got, keys)
+	}
+	if left := d.takeLeft(); !slices.Equal(left, []key{{account.Kind, "c"}}) || len(d.takeLeft()) != 0 {
+		t.Errorf("left on the server: %v", left)
+	}
+	// The next replacement is an ordinary one again.
+	keys, _ = d.apply(&agentv1.DesiredState{Replace: true, Synced: true, Revision: 4})
+	if got := names(d); !slices.Equal(got, []string{"bravo@1-deleted"}) || len(keys) != 1 {
+		t.Errorf("replaced by nothing: %v, keys %v", got, keys)
+	}
+
 	// The state of another node is not used.
 	other, err := loadDesired(dir, uuid.New())
 	if !errors.Is(err, errOtherNode) || len(other.objects) != 0 || other.Revision() != 0 {
