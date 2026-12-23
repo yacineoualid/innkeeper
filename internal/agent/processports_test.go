@@ -3,14 +3,18 @@
 package agent
 
 import (
+	"context"
+	"errors"
 	"net"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 
 	"golang.org/x/sys/unix"
 
@@ -215,5 +219,33 @@ func TestProcPorts(t *testing.T) {
 	}
 	if err := ports.End(bg, want); err != nil {
 		t.Errorf("a process that ended already: %v", err)
+	}
+}
+
+// TestStandsStill: an account counts as paused once the kernel says that all of
+// it stands still.
+func TestStandsStill(t *testing.T) {
+	root := t.TempDir()
+	events := filepath.Join(root, filepath.Dir(freezeFile(100000)), "cgroup.events")
+	ports := procPorts{root: root}
+	if err := ports.standsStill(t.Context(), 100000); err == nil {
+		t.Error("an account without a slice stands still")
+	}
+	write := func(frozen string) {
+		if err := errors.Join(os.MkdirAll(filepath.Dir(events), 0o750), os.WriteFile(events, []byte("populated 1\nfrozen "+frozen+"\n"), 0o600)); err != nil {
+			t.Error(err)
+		}
+	}
+	write("0")
+	start := time.Now()
+	time.AfterFunc(50*time.Millisecond, func() { write("1") })
+	if err := ports.standsStill(t.Context(), 100000); err != nil || time.Since(start) < 50*time.Millisecond {
+		t.Errorf("after %v: %v", time.Since(start), err)
+	}
+	write("0")
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
+	defer cancel()
+	if err := ports.standsStill(ctx, 100000); !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("one that never does: %v", err)
 	}
 }

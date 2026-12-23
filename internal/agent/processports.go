@@ -460,7 +460,9 @@ func freezeFile(uid uint32) string {
 func thawUnit(uid uint32) string { return fmt.Sprintf("innkeeper-thaw-%d", uid) }
 
 // Pause has systemd resume the account later before it pauses it: an agent
-// that ends meanwhile must not leave it paused.
+// that ends meanwhile must not leave it paused. It returns once the account
+// stands still: until then, one process may hand a socket to another, and a
+// look at who holds it would find nobody.
 func (t procPorts) Pause(ctx context.Context, uid uint32) error {
 	unit := thawUnit(uid)
 	_ = run(ctx, "systemctl", "stop", unit+".timer") // an earlier agent's
@@ -469,7 +471,34 @@ func (t procPorts) Pause(ctx context.Context, uid uint32) error {
 		"/bin/sh", "-c", "echo 0 >"+freezeFile(uid)); err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(t.root, freezeFile(uid)), []byte("1"), 0) //nolint:gosec // the kernel's file
+	if err := os.WriteFile(filepath.Join(t.root, freezeFile(uid)), []byte("1"), 0); err != nil { //nolint:gosec // the kernel's file
+		return err
+	}
+	return t.standsStill(ctx, uid)
+}
+
+// pauseWait is how long an account may take to stand still.
+const pauseWait = 2 * time.Second
+
+func (t procPorts) standsStill(ctx context.Context, uid uint32) error {
+	events := filepath.Join(t.root, filepath.Dir(freezeFile(uid)), "cgroup.events")
+	for end := time.Now().Add(pauseWait); ; {
+		b, err := os.ReadFile(events) //nolint:gosec // the kernel's file
+		if err != nil {
+			return err
+		}
+		if strings.Contains(string(b), "frozen 1") {
+			return nil
+		}
+		if time.Now().After(end) {
+			return errors.New("it does not stand still")
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(5 * time.Millisecond):
+		}
+	}
 }
 
 func (t procPorts) Resume(ctx context.Context, uid uint32) error {
