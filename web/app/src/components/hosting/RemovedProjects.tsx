@@ -2,10 +2,10 @@
 
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
-import { BackupService, type RemovedProject } from "@innkeeper/api";
+import { BackupService, HostingService, type RemovedProject } from "@innkeeper/api";
 import { Button, Card, Notice } from "@innkeeper/ui";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { removedInterval } from "../../lib/backups.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
@@ -14,11 +14,18 @@ import { useStepUp } from "../StepUp.tsx";
 
 /** The removed projects that can still be put back; nothing if there are none. */
 export function RemovedProjects({ canManage }: { canManage: boolean }) {
-  const { data, error } = useQuery(
+  const { data, error, refetch } = useQuery(
     BackupService.method.listRemovedProjects,
     {},
     { refetchInterval: (query) => removedInterval(query.state.data?.projects ?? []) },
   );
+  // What leaves the list of accounts, which refreshes often, is in this one.
+  const accounts = useQuery(HostingService.method.listAccounts, {}).data?.accounts ?? [];
+  const there = accounts.map((a) => `${a.id} ${a.state}`).join();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: it is what the refresh is for
+  useEffect(() => {
+    void refetch();
+  }, [there, refetch]);
   const projects = data?.projects ?? [];
   if (!error && projects.length === 0) return null;
   return (

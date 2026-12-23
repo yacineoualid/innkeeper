@@ -4,8 +4,11 @@ import { create } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
 import {
+  AccountSchema,
   BackupService,
   DeleteRemovedProjectResponseSchema,
+  HostingService,
+  ListAccountsResponseSchema,
   ListRemovedProjectsResponseSchema,
   type RemovedProject,
   RemovedProjectSchema,
@@ -15,6 +18,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { StepUpProvider } from "../StepUp.tsx";
 import { renderWithApi } from "../test-utils.tsx";
+import { AccountList } from "./AccountList.tsx";
 import { RemovedProjects } from "./RemovedProjects.tsx";
 
 const day = (d: number) => timestampFromDate(new Date(Date.UTC(2026, 11, d, 12)));
@@ -102,9 +106,36 @@ describe("RemovedProjects", () => {
   });
 
   it("shows nothing if there are none", async () => {
-    const { container } = { container: document.body };
     renderList([]);
     await new Promise((done) => setTimeout(done, 50));
-    expect(container).not.toHaveTextContent("Removed projects");
+    expect(document.body).not.toHaveTextContent("Removed projects");
+  });
+
+  it("shows a project as soon as it leaves the list of accounts", async () => {
+    let there = true;
+    renderWithApi(
+      <StepUpProvider>
+        <AccountList canManage={false} />
+        <RemovedProjects canManage />
+      </StepUpProvider>,
+      createRouterTransport(({ service }) => {
+        service(HostingService, {
+          listAccounts: () =>
+            create(ListAccountsResponseSchema, {
+              accounts: there ? [create(AccountSchema, { id: "a1", name: "shop" })] : [],
+            }),
+        });
+        service(BackupService, {
+          listRemovedProjects: () =>
+            create(ListRemovedProjectsResponseSchema, { projects: there ? [] : [shop] }),
+        });
+      }),
+    );
+    await screen.findByRole("list", { name: "Hosting accounts" });
+    expect(screen.queryByRole("list", { name: "Removed projects" })).not.toBeInTheDocument();
+    there = false;
+    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    expect(await screen.findByRole("list", { name: "Removed projects" })).toHaveTextContent("shop");
+    expect(screen.queryByRole("list", { name: "Hosting accounts" })).not.toBeInTheDocument();
   });
 });
