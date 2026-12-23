@@ -68,7 +68,7 @@ What it can reach, and how it changes files:
 
 Who sees what: people who manage projects can read every project's files, its secrets such as `wp-config.php` included. Changes are recorded; reads, downloads and what passes through a terminal are not. Give the Owner and System administrator roles only to people you trust with that.
 
-How it works: for each person and project, the agent starts `sftp-server` as the account in its cage, as it starts the terminal's shell, and speaks SFTP to it. That session stays for 5 minutes after its last use, and a server keeps at most 32. The bytes of a file that is opened, saved, uploaded or downloaded go through a tunnel, not in the request: an upload comes to the control plane in calls of 1 MiB, and a download is a plain `GET` of `/files/download/<ticket>`, as browsers save files only from a link.
+How it works: for each person and project, the agent starts `sftp-server` as the account in its cage, as it starts the terminal's shell, and speaks SFTP to it. That session stays for 5 minutes after its last use, and a server keeps at most 32. The bytes of a file that is opened, saved, uploaded or downloaded go through a tunnel, not in the request: an upload comes to the control plane in calls of 1 MiB, and a download is a plain `GET` of `/files/download/<ticket>`, as browsers save files only from a link. A download that is paused for ten minutes ends.
 
 ## On the server
 

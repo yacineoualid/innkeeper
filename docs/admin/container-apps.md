@@ -139,7 +139,7 @@ The file's ports on the server's side (the `8080` of `8080:80`) are not opened, 
 
 ## Data
 
-- **Named volumes** keep an app's data over restarts and updates. They are in `/home/.innkeeper/containers/<project>`, with the project's images, where the project's own programs cannot reach them.
+- **Named volumes** keep an app's data over restarts and updates. They are backed up each night, and can be [put back or downloaded](backups.md#putting-something-back). They are in `/home/.innkeeper/containers/<project>`, with the project's images, where the project's own programs cannot reach them.
 - **Files and folders** such as `./config` are in `~/containers/<app>/`, in the project's home, where the file manager and SFTP reach them.
 
 **Remove** also removes the sites that the app serves. It asks whether the data in the volumes goes too, and shows how much they hold. Kept volumes are there again for an app of the same name in the project. The folder in the home stays either way. Removing the project removes everything.
