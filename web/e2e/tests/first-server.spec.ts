@@ -1635,6 +1635,105 @@ test("backs the project up to a directory chosen in Settings", async () => {
   }
 });
 
+test("puts files and databases of the backup back", async () => {
+  test.skip(!backedUp, "there is no backup");
+  test.setTimeout(12 * 60_000);
+  await openProject();
+  const backups = card("Backups");
+  const back = backups.getByRole("region", { name: "Put back" });
+  const look = async () => {
+    await backups
+      .getByRole("listitem")
+      .filter({ hasText: "By hand" })
+      .getByRole("button", { name: /^Look inside/ })
+      .first()
+      .click();
+    await expect(backups.getByRole("list", { name: "Files in the home" })).toBeVisible({
+      timeout: 60_000,
+    });
+  };
+  const start = async (inPlace: boolean) => {
+    if (inPlace) {
+      await backups.getByRole("radio", { name: "In place of what is there" }).check();
+    }
+    await backups.getByRole("button", { name: "Put back" }).click();
+    if (inPlace) {
+      await page
+        .getByRole("dialog", { name: "Put it in place of what is there?" })
+        .getByRole("button", { name: "Back up and put back" })
+        .click();
+    }
+    // The list may show the one before for a moment.
+    await expect(
+      back
+        .getByRole("listitem")
+        .first()
+        .getByText(/^(Waiting|Backing up first|Running)$/),
+    ).toBeVisible();
+  };
+  const ended = async () => {
+    const first = back.getByRole("listitem").first();
+    await expect(first.getByText(/^(Done|Done, but not all|Failed)$/)).toBeVisible({
+      timeout: 5 * 60_000,
+    });
+    return first;
+  };
+
+  // WordPress and its database, in place, after somebody spoiled them.
+  if (phpSite.state === "Ready") {
+    const database = `${account}_${press.name}`;
+    systemCheck("restore-change", account, uid, press.name, database);
+    await look();
+    await backups.getByRole("checkbox", { name: database }).check({ timeout: 60_000 });
+    await backups.getByRole("button", { name: "sites, folder" }).click();
+    await backups.getByRole("checkbox", { name: `Choose ${press.name}` }).check({
+      timeout: 60_000,
+    });
+    await start(true);
+    await expect(back.getByText("Backing up first")).toBeVisible();
+    systemCheck("restore-watch", account, uid, press.name, press.domain);
+    const first = await ended();
+    await expect(first.getByText("Done", { exact: true })).toBeVisible();
+    await expect(first).toContainText(`sites/${press.name}`);
+    systemCheck("restore-back", account, uid, press.name, press.domain, database);
+    // It can be undone.
+    await expect(backups.getByText("Before something was put back")).toBeVisible();
+  }
+
+  // A site and a PostgreSQL database, beside what is there.
+  await look();
+  await backups.getByRole("checkbox", { name: pgDb.name, exact: true }).check({ timeout: 60_000 });
+  await backups.getByRole("button", { name: "sites, folder" }).click();
+  await backups.getByRole("checkbox", { name: `Choose ${site.name}` }).check({ timeout: 60_000 });
+  await start(false);
+  const beside = await ended();
+  await expect(beside.getByText("Done", { exact: true })).toBeVisible();
+  const folder = /restored-[0-9-]+/.exec((await beside.textContent()) ?? "")?.[0] ?? "";
+  const entry = beside.getByRole("listitem").filter({ hasText: `the database ${pgDb.name}, as` });
+  const copy = /, as ([a-z0-9_]+)$/.exec((await entry.textContent()) ?? "")?.[1] ?? "";
+  const path = `sites/${site.name}`;
+  systemCheck("restore-beside", account, uid, folder, path, "postgresql", pgDb.name, copy);
+  await expect(
+    card("Databases").getByRole("listitem").filter({ hasText: copy }).getByText("Ready").first(),
+  ).toBeVisible({ timeout: 60_000 });
+
+  // The project swaps the site's folder for a link to another's meanwhile. That
+  // may fail the restore, but not touch the other's.
+  systemCheck("restore-swap", account, uid, site.name, victim.account, "start");
+  try {
+    for (let i = 0; i < 3; i++) {
+      await look();
+      await backups.getByRole("button", { name: "sites, folder" }).click();
+      await backups.getByRole("button", { name: `${site.name}, folder` }).click();
+      await backups.getByRole("checkbox", { name: "Choose public" }).check({ timeout: 60_000 });
+      await start(true);
+      await ended();
+    }
+  } finally {
+    systemCheck("restore-swap", account, uid, site.name, victim.account, "end");
+  }
+});
+
 test("removes the account while its process runs", async () => {
   await page.goto("/console/accounts");
   const item = accountItem();
