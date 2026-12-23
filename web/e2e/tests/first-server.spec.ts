@@ -33,6 +33,14 @@ test.describe.configure({ mode: "serial" });
 const admin = { name: "Ada Admin", email: "ada@example.com" };
 const backupDirectory = "/var/backups/innkeeper";
 let backedUp = false;
+// The relay for the control plane's emails, which mail.sh starts.
+const relay = {
+  host: "mail.innkeeper.test",
+  port: "2587",
+  sender: "panel@innkeeper.test",
+  user: "panel",
+  password: "pw-of-the-relay-4711",
+};
 const account = "e2esite";
 // Limits when the account is created, then after the change: CPU in
 // percent, memory in MiB, processes.
@@ -1821,6 +1829,71 @@ test("downloads parts of the backup", async () => {
       "invalid_argument",
     );
   }
+});
+
+test("writes to administrators when a backup fails, and when all is well again", async () => {
+  test.skip(!backedUp, "there is no backup");
+  test.setTimeout(8 * 60_000);
+  await page.goto("/console/settings");
+  await expect(page.getByText(/^Nobody is written to when a backup fails/)).toBeVisible();
+  const save = async (password: string) => {
+    await page.getByRole("button", { name: "Change Email" }).click();
+    await page.getByLabel("Relay", { exact: true }).fill(relay.host);
+    await page.getByLabel("Port", { exact: true }).fill(relay.port);
+    await page.getByLabel("Emails are from").fill(relay.sender);
+    await page.getByLabel("User name").fill(relay.user);
+    await page.getByLabel("Password").fill(password);
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByText("Saved.")).toBeVisible();
+  };
+  // A wrong password first, to see what the relay says to it.
+  const send = page.getByRole("button", { name: "Send a test email" });
+  await save("wrong");
+  await send.click();
+  await expect(page.getByText(/refused the user name or the password: 535/)).toBeVisible({
+    timeout: 30_000,
+  });
+  await save(relay.password);
+  await send.click();
+  await expect(page.getByText(`The relay took an email to ${admin.email}.`)).toBeVisible({
+    timeout: 30_000,
+  });
+  systemCheck("mail", account, uid, admin.email, "Innkeeper: a test email", "can write to you");
+
+  // The disk with the backups is gone.
+  const backUp = async (state: string) => {
+    await openProject();
+    const backups = card("Backups");
+    await backups.getByRole("button", { name: "Back up now" }).click();
+    const first = backups.getByRole("list", { name: "Backups" }).getByRole("listitem").first();
+    await expect(first.getByText(state, { exact: true })).toBeVisible({ timeout: 3 * 60_000 });
+  };
+  systemCheck("backup-place-away", account, uid, backupDirectory);
+  const problem = `${backupDirectory} is not as it was when it was tried`;
+  try {
+    await backUp("Failed");
+    systemCheck(
+      "mail",
+      account,
+      uid,
+      admin.email,
+      `Backups: ${account} needs attention`,
+      "- The backup of ",
+      problem,
+      "/panel/projects/",
+    );
+    await page.goto("/console");
+    const list = page.getByRole("list", { name: "Problems with backups" });
+    await expect(list.getByRole("listitem")).toHaveCount(1);
+    await expect(list.getByText(problem)).toBeVisible();
+    await expect(list.getByRole("link", { name: account })).toBeVisible();
+  } finally {
+    systemCheck("backup-place-back", account, uid, backupDirectory);
+  }
+  await backUp("Done");
+  systemCheck("mail", account, uid, admin.email, "Backups: all is well again", "any longer");
+  await page.goto("/console");
+  await expect(page.getByText(/backed up every night, and nothing is wrong/)).toBeVisible();
 });
 
 test("removes the account while its process runs", async () => {

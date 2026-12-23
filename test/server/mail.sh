@@ -1,0 +1,120 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-only
+#
+# Emails about failed backups (ADR-0028, decision 10), for the browser test of
+# the server checks (docs/testing.md). Run it as root:
+#
+#   mail.sh relay
+#       server.sh runs it before it installs Innkeeper: starts relay.py, a
+#       small SMTP relay at mail.innkeeper.test, whose certificate authority
+#       the server trusts, and gives the control plane a time zone in which it
+#       is noon, as nobody is written to at night
+#   mail.sh mail NAME UID ADDRESS SUBJECT TEXT...
+#       the relay got one email with SUBJECT to ADDRESS, and it has each TEXT;
+#       the relay's password is nowhere in the open. account.sh runs it, and
+#       NAME and UID are for account.sh only
+#
+# The browser test has the relay's host, port, user and password, too.
+set -euo pipefail
+
+state=/var/lib/ik-server-checks/mail
+host=mail.innkeeper.test
+port=2587
+user=panel
+password=pw-of-the-relay-4711
+failures=0
+
+say() { printf 'mail.sh: %s\n' "$*" >&2; }
+ok() { printf 'ok    %s\n' "$*"; }
+fail() {
+	printf 'FAIL  %s\n' "$*"
+	failures=$((failures + 1))
+}
+usage() {
+	sed -n '7,17p' "$0" >&2
+	exit 2
+}
+
+[[ $EUID -eq 0 ]] || {
+	echo "mail.sh: run me as root" >&2
+	exit 2
+}
+
+start_relay() {
+	local hour zone=Etc/UTC drop_in=/etc/systemd/system/innkeeper-core.service.d
+	if [[ -f $state/pid ]] && kill -0 "$(cat "$state/pid")" 2>/dev/null; then
+		say "the relay already runs"
+		return
+	fi
+	mkdir -p "$state/emails"
+	chmod 700 "$state"
+	openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 30 -subj "/CN=Innkeeper server checks" \
+		-keyout "$state/ca.key" -out "$state/ca.pem" 2>/dev/null
+	openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj "/CN=$host" \
+		-keyout "$state/relay.key" -out "$state/relay.csr" 2>/dev/null
+	openssl x509 -req -in "$state/relay.csr" -CA "$state/ca.pem" -CAkey "$state/ca.key" -CAcreateserial -days 30 \
+		-extfile <(printf 'subjectAltName=DNS:%s\n' "$host") -out "$state/relay.pem" 2>/dev/null
+	if command -v update-ca-certificates >/dev/null; then
+		install -m 0644 "$state/ca.pem" /usr/local/share/ca-certificates/innkeeper-server-checks.crt
+		update-ca-certificates >/dev/null 2>&1
+	else
+		install -m 0644 "$state/ca.pem" /etc/pki/ca-trust/source/anchors/innkeeper-server-checks.crt
+		update-ca-trust
+	fi
+	grep -q " $host" /etc/hosts || echo "127.0.0.1 $host" >>/etc/hosts
+	setsid python3 "$(dirname "$0")/relay.py" "$port" "$state/relay.pem" "$state/relay.key" "$user" "$password" "$state/emails" \
+		>"$state/relay.log" 2>&1 </dev/null &
+	echo $! >"$state/pid"
+
+	# Etc/GMT-3 is three hours ahead of UTC.
+	hour=$((12 - 10#$(date -u +%H)))
+	if ((hour > 0)); then zone=Etc/GMT-$hour; elif ((hour < 0)); then zone=Etc/GMT+$((-hour)); fi
+	mkdir -p "$drop_in"
+	printf '[Service]\nEnvironment=TZ=%s\n' "$zone" >"$drop_in/server-checks.conf"
+	say "a relay runs at $host:$port; for the control plane it will be noon ($zone)"
+}
+
+# check_mail ADDRESS SUBJECT TEXT...
+check_mail() {
+	local address=$1 subject=$2 found=() text f
+	shift 2
+	# Problems are looked for every 30 seconds, and an email is a job.
+	for _ in $(seq 60); do
+		found=()
+		for f in "$state"/emails/*.txt; do
+			[[ -f $f ]] || continue
+			if grep -qxF "Subject: $subject" "$f" && grep -qxF "To: $address" "$f"; then found+=("$f"); fi
+		done
+		((${#found[@]} == 0)) || break
+		sleep 1
+	done
+	if ((${#found[@]} != 1)); then
+		fail "${#found[@]} emails to $address with the subject '$subject'; there are: $(grep -hE '^(To|Subject): ' "$state"/emails/*.txt | paste -sd' ')"
+		return
+	fi
+	ok "$address got '$subject'"
+	f=${found[0]}
+	for text in "From: Innkeeper <panel@innkeeper.test>" "Auto-Submitted: auto-generated" "$@"; do
+		if grep -qF -- "$text" "$f"; then ok "it has '$text'"; else fail "it has no '$text': $(<"$f")"; fi
+	done
+	if journalctl -q -b --no-pager 2>/dev/null | grep -qF -- "$password"; then fail "the relay's password is in the journal"; else ok "the relay's password is not in the journal"; fi
+	f=$(cd / && runuser -u postgres -- pg_dump innkeeper | grep -cF -e "$password" -e "$(printf '%s' "$password" | base64)") || true
+	if [[ $f == 0 ]]; then ok "nor in the database"; else fail "the relay's password is in the database, in $f lines"; fi
+}
+
+case ${1:-} in
+relay)
+	(($# == 1)) || usage
+	start_relay
+	;;
+mail)
+	(($# >= 5)) || usage
+	check_mail "${@:4}"
+	;;
+*) usage ;;
+esac
+
+if ((failures > 0)); then
+	printf '%d check(s) failed.\n' "$failures"
+	exit 1
+fi

@@ -7,7 +7,8 @@
 # DIST:
 #
 #   server.sh install DIST   preflight checks, install with test/server/setup.yaml,
-#                            check the services and the firewall; prints the setup link
+#                            check the services and the firewall; prints the setup link.
+#                            A small relay takes the control plane's emails (mail.sh)
 #   server.sh upgrade DIST   run the installer again; check that everything still runs
 #   server.sh pebble TOOLS   before the browser test: the edge gets its certificates from
 #                            Pebble, Let's Encrypt's test CA (TOOLS has its binary and
@@ -31,7 +32,7 @@ die() {
 	exit 1
 }
 usage() {
-	sed -n '9,17p' "$0" >&2
+	sed -n '9,18p' "$0" >&2
 	exit 2
 }
 
@@ -95,6 +96,8 @@ cmd_install() {
 	local dist=$1 link
 	[[ -f $dist/SHA256SUMS ]] || die "$dist has no SHA256SUMS"
 	mkdir -p "$state"
+	# First: a restart before there is an administrator makes a new setup link.
+	bash "$repo/test/server/mail.sh" relay
 	say "Preflight checks"
 	bash "$installer" --check >&2
 	say "Installing from $dist"

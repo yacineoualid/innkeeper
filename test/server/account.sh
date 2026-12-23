@@ -19,6 +19,8 @@
 #   account.sh wordpress-age|wordpress-moved|wordpress-updated|wordpress-trap|wordpress-old|wordpress-ticket NAME UID SITE ...  changes to it: see wordpress-changes.sh
 #   account.sh laravel|catalogue-attacks NAME UID SITE ...  Laravel from the catalogue, and attacks on what installs apps: see laravel.sh
 #   account.sh backup|backup-busy|backup-attacks|backup-gone NAME UID ...  the account's backups: see backup.sh
+#   account.sh backup-place-away|backup-place-back NAME UID DIRECTORY  the place for backups is away, and back: see backup.sh
+#   account.sh mail NAME UID ADDRESS SUBJECT TEXT...    an email of the control plane's: see mail.sh
 #   account.sh restore-change|restore-watch|restore-back|restore-beside|restore-swap|restore-app-change|restore-app-back NAME UID ...  backups put back: see restore.sh
 #
 # CPU is in percent. Each check prints "ok" or "FAIL" with what it found;
@@ -38,7 +40,7 @@ expect() {
 	if [[ $2 == "$3" ]]; then ok "$1: $2"; else fail "$1: got '$2', want '$3'"; fi
 }
 usage() {
-	sed -n '7,22p' "$0" >&2
+	sed -n '7,24p' "$0" >&2
 	exit 2
 }
 
@@ -209,8 +211,11 @@ wordpress-age | wordpress-moved | wordpress-updated | wordpress-trap | wordpress
 laravel | catalogue-attacks)
 	exec bash "$(dirname "$0")/laravel.sh" "$@"
 	;;
-backup | backup-busy | backup-attacks | backup-gone)
+backup | backup-busy | backup-attacks | backup-gone | backup-place-away | backup-place-back)
 	exec bash "$(dirname "$0")/backup.sh" "$@"
+	;;
+mail)
+	exec bash "$(dirname "$0")/mail.sh" "$@"
 	;;
 restore-change | restore-watch | restore-back | restore-beside | restore-swap | restore-app-change | restore-app-back)
 	exec bash "$(dirname "$0")/restore.sh" "$@"

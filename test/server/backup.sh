@@ -21,6 +21,9 @@
 #       its containers' volumes are, to NAME's and to those secrets
 #   backup.sh backup-gone NAME UID DIRECTORY
 #       the project was removed: only its backups are left
+#   backup.sh backup-place-away|backup-place-back NAME UID DIRECTORY
+#       DIRECTORY is as if the disk that it is on were not mounted, and as it
+#       was again
 #
 # Each check prints "ok" or "FAIL" with what it found; the script exits 1
 # when any fails.
@@ -40,7 +43,7 @@ expect() {
 	if [[ $2 == "$3" ]]; then ok "$1: $2"; else fail "$1: got '$2', want '$3'"; fi
 }
 usage() {
-	sed -n '8,26p' "$0" >&2
+	sed -n '8,29p' "$0" >&2
 	exit 2
 }
 
@@ -473,6 +476,16 @@ backup-attacks)
 backup-gone)
 	(($# == 4)) || usage
 	check_gone "$4"
+	;;
+backup-place-away)
+	(($# == 4)) || usage
+	mv -T -- "$4" "$4.away" && mkdir -m 755 -- "$4"
+	expect "$4" "$(ls -A "$4")" ""
+	;;
+backup-place-back)
+	(($# == 4)) || usage
+	# Nothing may have been written to the disk that the mount point is on.
+	if rmdir -- "$4" && mv -T -- "$4.away" "$4"; then ok "$4 is back"; else fail "$4 is not empty: $(ls -lA "$4")"; fi
 	;;
 *) usage ;;
 esac
