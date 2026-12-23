@@ -313,7 +313,7 @@ func TestLiveRead(t *testing.T) {
 	}
 	if a, _ := os.Stat(s.files + "/" + odd); a == nil {
 		t.Error("the file is gone")
-	} else if b, err := os.Stat(back + strings.TrimPrefix("/"+odd, "/sites/shop")); err != nil || b.Mode() != a.Mode() || !b.ModTime().Truncate(time.Second).Equal(a.ModTime().Truncate(time.Second)) {
+	} else if b, err := os.Stat(back + strings.TrimPrefix("/"+odd, "/sites/shop")); err != nil || b.Mode() != a.Mode() || !b.ModTime().Equal(a.ModTime().Round(time.Second)) {
 		t.Errorf("mode and time: %v, %v", b, err)
 	}
 	// As a ZIP archive, it has the same content.

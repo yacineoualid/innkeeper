@@ -360,7 +360,7 @@ func TestRemoveAccountWhileDumping(t *testing.T) {
 	if _, err := b.host.Try(t.Context(), backup.Place{Directory: "/srv/backups"}); err != nil {
 		t.Fatal(err)
 	}
-	at := make(chan struct{})
+	at := make(chan struct{}, 1) // it may begin before anybody waits for it
 	m.dump = func(ctx context.Context, _ dump.Request) error {
 		select {
 		case at <- struct{}{}:
