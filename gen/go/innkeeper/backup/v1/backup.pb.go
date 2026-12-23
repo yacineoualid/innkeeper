@@ -33,6 +33,8 @@ const (
 	BackupKind_BACKUP_KIND_NIGHTLY BackupKind = 1
 	// Somebody asked for it.
 	BackupKind_BACKUP_KIND_MANUAL BackupKind = 2
+	// It is of the state before a restore, and kept for seven days.
+	BackupKind_BACKUP_KIND_BEFORE_RESTORE BackupKind = 3
 )
 
 // Enum value maps for BackupKind.
@@ -41,11 +43,13 @@ var (
 		0: "BACKUP_KIND_UNSPECIFIED",
 		1: "BACKUP_KIND_NIGHTLY",
 		2: "BACKUP_KIND_MANUAL",
+		3: "BACKUP_KIND_BEFORE_RESTORE",
 	}
 	BackupKind_value = map[string]int32{
-		"BACKUP_KIND_UNSPECIFIED": 0,
-		"BACKUP_KIND_NIGHTLY":     1,
-		"BACKUP_KIND_MANUAL":      2,
+		"BACKUP_KIND_UNSPECIFIED":    0,
+		"BACKUP_KIND_NIGHTLY":        1,
+		"BACKUP_KIND_MANUAL":         2,
+		"BACKUP_KIND_BEFORE_RESTORE": 3,
 	}
 )
 
@@ -186,6 +190,127 @@ func (OldVersions) EnumDescriptor() ([]byte, []int) {
 	return file_innkeeper_backup_v1_backup_proto_rawDescGZIP(), []int{2}
 }
 
+type BackupFileType int32
+
+const (
+	BackupFileType_BACKUP_FILE_TYPE_UNSPECIFIED BackupFileType = 0
+	BackupFileType_BACKUP_FILE_TYPE_FILE        BackupFileType = 1
+	BackupFileType_BACKUP_FILE_TYPE_FOLDER      BackupFileType = 2
+	// It is put back only with the folder that it is in.
+	BackupFileType_BACKUP_FILE_TYPE_LINK BackupFileType = 3
+	// A FIFO, a socket or a device, which is not put back.
+	BackupFileType_BACKUP_FILE_TYPE_OTHER BackupFileType = 4
+)
+
+// Enum value maps for BackupFileType.
+var (
+	BackupFileType_name = map[int32]string{
+		0: "BACKUP_FILE_TYPE_UNSPECIFIED",
+		1: "BACKUP_FILE_TYPE_FILE",
+		2: "BACKUP_FILE_TYPE_FOLDER",
+		3: "BACKUP_FILE_TYPE_LINK",
+		4: "BACKUP_FILE_TYPE_OTHER",
+	}
+	BackupFileType_value = map[string]int32{
+		"BACKUP_FILE_TYPE_UNSPECIFIED": 0,
+		"BACKUP_FILE_TYPE_FILE":        1,
+		"BACKUP_FILE_TYPE_FOLDER":      2,
+		"BACKUP_FILE_TYPE_LINK":        3,
+		"BACKUP_FILE_TYPE_OTHER":       4,
+	}
+)
+
+func (x BackupFileType) Enum() *BackupFileType {
+	p := new(BackupFileType)
+	*p = x
+	return p
+}
+
+func (x BackupFileType) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (BackupFileType) Descriptor() protoreflect.EnumDescriptor {
+	return file_innkeeper_backup_v1_backup_proto_enumTypes[3].Descriptor()
+}
+
+func (BackupFileType) Type() protoreflect.EnumType {
+	return &file_innkeeper_backup_v1_backup_proto_enumTypes[3]
+}
+
+func (x BackupFileType) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use BackupFileType.Descriptor instead.
+func (BackupFileType) EnumDescriptor() ([]byte, []int) {
+	return file_innkeeper_backup_v1_backup_proto_rawDescGZIP(), []int{3}
+}
+
+type RestoreState int32
+
+const (
+	RestoreState_RESTORE_STATE_UNSPECIFIED RestoreState = 0
+	// It waits for its server.
+	RestoreState_RESTORE_STATE_WAITING RestoreState = 1
+	// The present state is being backed up.
+	RestoreState_RESTORE_STATE_BACKING_UP RestoreState = 2
+	RestoreState_RESTORE_STATE_RUNNING    RestoreState = 3
+	RestoreState_RESTORE_STATE_SUCCEEDED  RestoreState = 4
+	// All is back, but something could not be made again.
+	RestoreState_RESTORE_STATE_INCOMPLETE RestoreState = 5
+	RestoreState_RESTORE_STATE_FAILED     RestoreState = 6
+)
+
+// Enum value maps for RestoreState.
+var (
+	RestoreState_name = map[int32]string{
+		0: "RESTORE_STATE_UNSPECIFIED",
+		1: "RESTORE_STATE_WAITING",
+		2: "RESTORE_STATE_BACKING_UP",
+		3: "RESTORE_STATE_RUNNING",
+		4: "RESTORE_STATE_SUCCEEDED",
+		5: "RESTORE_STATE_INCOMPLETE",
+		6: "RESTORE_STATE_FAILED",
+	}
+	RestoreState_value = map[string]int32{
+		"RESTORE_STATE_UNSPECIFIED": 0,
+		"RESTORE_STATE_WAITING":     1,
+		"RESTORE_STATE_BACKING_UP":  2,
+		"RESTORE_STATE_RUNNING":     3,
+		"RESTORE_STATE_SUCCEEDED":   4,
+		"RESTORE_STATE_INCOMPLETE":  5,
+		"RESTORE_STATE_FAILED":      6,
+	}
+)
+
+func (x RestoreState) Enum() *RestoreState {
+	p := new(RestoreState)
+	*p = x
+	return p
+}
+
+func (x RestoreState) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (RestoreState) Descriptor() protoreflect.EnumDescriptor {
+	return file_innkeeper_backup_v1_backup_proto_enumTypes[4].Descriptor()
+}
+
+func (RestoreState) Type() protoreflect.EnumType {
+	return &file_innkeeper_backup_v1_backup_proto_enumTypes[4]
+}
+
+func (x RestoreState) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use RestoreState.Descriptor instead.
+func (RestoreState) EnumDescriptor() ([]byte, []int) {
+	return file_innkeeper_backup_v1_backup_proto_rawDescGZIP(), []int{4}
+}
+
 type ListBackupsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The project's hosting account.
@@ -245,7 +370,9 @@ type ListBackupsResponse struct {
 	StoredBytes uint64 `protobuf:"varint,5,opt,name=stored_bytes,json=storedBytes,proto3" json:"stored_bytes,omitempty"`
 	// What was wrong when the server last read the backups back; empty if
 	// nothing was.
-	Damage        string `protobuf:"bytes,6,opt,name=damage,proto3" json:"damage,omitempty"`
+	Damage string `protobuf:"bytes,6,opt,name=damage,proto3" json:"damage,omitempty"`
+	// What was put back from backups, newest first.
+	Restores      []*Restore `protobuf:"bytes,7,rep,name=restores,proto3" json:"restores,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -320,6 +447,13 @@ func (x *ListBackupsResponse) GetDamage() string {
 		return x.Damage
 	}
 	return ""
+}
+
+func (x *ListBackupsResponse) GetRestores() []*Restore {
+	if x != nil {
+		return x.Restores
+	}
+	return nil
 }
 
 type StartBackupRequest struct {
@@ -786,6 +920,711 @@ func (x *BackupPlace) GetOldVersions() OldVersions {
 	return OldVersions_OLD_VERSIONS_UNSPECIFIED
 }
 
+type ListBackupFilesRequest struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	BackupId string                 `protobuf:"bytes,1,opt,name=backup_id,json=backupId,proto3" json:"backup_id,omitempty"`
+	// A folder, as its path from the project's home; "" for the home.
+	Path          string `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListBackupFilesRequest) Reset() {
+	*x = ListBackupFilesRequest{}
+	mi := &file_innkeeper_backup_v1_backup_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListBackupFilesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListBackupFilesRequest) ProtoMessage() {}
+
+func (x *ListBackupFilesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_backup_v1_backup_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListBackupFilesRequest.ProtoReflect.Descriptor instead.
+func (*ListBackupFilesRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_backup_v1_backup_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *ListBackupFilesRequest) GetBackupId() string {
+	if x != nil {
+		return x.BackupId
+	}
+	return ""
+}
+
+func (x *ListBackupFilesRequest) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+type ListBackupFilesResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Folders first, then by name.
+	Files []*BackupFile `protobuf:"bytes,1,rep,name=files,proto3" json:"files,omitempty"`
+	// There are more than fit in an answer.
+	Truncated     bool `protobuf:"varint,2,opt,name=truncated,proto3" json:"truncated,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListBackupFilesResponse) Reset() {
+	*x = ListBackupFilesResponse{}
+	mi := &file_innkeeper_backup_v1_backup_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListBackupFilesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListBackupFilesResponse) ProtoMessage() {}
+
+func (x *ListBackupFilesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_backup_v1_backup_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListBackupFilesResponse.ProtoReflect.Descriptor instead.
+func (*ListBackupFilesResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_backup_v1_backup_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *ListBackupFilesResponse) GetFiles() []*BackupFile {
+	if x != nil {
+		return x.Files
+	}
+	return nil
+}
+
+func (x *ListBackupFilesResponse) GetTruncated() bool {
+	if x != nil {
+		return x.Truncated
+	}
+	return false
+}
+
+// BackupFile is a file in a backup.
+type BackupFile struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Type  BackupFileType         `protobuf:"varint,2,opt,name=type,proto3,enum=innkeeper.backup.v1.BackupFileType" json:"type,omitempty"`
+	// A file's, in bytes.
+	Size          uint64                 `protobuf:"varint,3,opt,name=size,proto3" json:"size,omitempty"`
+	ModifiedAt    *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=modified_at,json=modifiedAt,proto3" json:"modified_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BackupFile) Reset() {
+	*x = BackupFile{}
+	mi := &file_innkeeper_backup_v1_backup_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BackupFile) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BackupFile) ProtoMessage() {}
+
+func (x *BackupFile) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_backup_v1_backup_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BackupFile.ProtoReflect.Descriptor instead.
+func (*BackupFile) Descriptor() ([]byte, []int) {
+	return file_innkeeper_backup_v1_backup_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *BackupFile) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *BackupFile) GetType() BackupFileType {
+	if x != nil {
+		return x.Type
+	}
+	return BackupFileType_BACKUP_FILE_TYPE_UNSPECIFIED
+}
+
+func (x *BackupFile) GetSize() uint64 {
+	if x != nil {
+		return x.Size
+	}
+	return 0
+}
+
+func (x *BackupFile) GetModifiedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ModifiedAt
+	}
+	return nil
+}
+
+type ListBackupDatabasesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	BackupId      string                 `protobuf:"bytes,1,opt,name=backup_id,json=backupId,proto3" json:"backup_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListBackupDatabasesRequest) Reset() {
+	*x = ListBackupDatabasesRequest{}
+	mi := &file_innkeeper_backup_v1_backup_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListBackupDatabasesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListBackupDatabasesRequest) ProtoMessage() {}
+
+func (x *ListBackupDatabasesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_backup_v1_backup_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListBackupDatabasesRequest.ProtoReflect.Descriptor instead.
+func (*ListBackupDatabasesRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_backup_v1_backup_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *ListBackupDatabasesRequest) GetBackupId() string {
+	if x != nil {
+		return x.BackupId
+	}
+	return ""
+}
+
+type ListBackupDatabasesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Databases     []*BackupDatabase      `protobuf:"bytes,1,rep,name=databases,proto3" json:"databases,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListBackupDatabasesResponse) Reset() {
+	*x = ListBackupDatabasesResponse{}
+	mi := &file_innkeeper_backup_v1_backup_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListBackupDatabasesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListBackupDatabasesResponse) ProtoMessage() {}
+
+func (x *ListBackupDatabasesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_backup_v1_backup_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListBackupDatabasesResponse.ProtoReflect.Descriptor instead.
+func (*ListBackupDatabasesResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_backup_v1_backup_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *ListBackupDatabasesResponse) GetDatabases() []*BackupDatabase {
+	if x != nil {
+		return x.Databases
+	}
+	return nil
+}
+
+// BackupDatabase is a database in a backup.
+type BackupDatabase struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// "mariadb" or "postgresql".
+	Engine string `protobuf:"bytes,1,opt,name=engine,proto3" json:"engine,omitempty"`
+	Name   string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// The size of its copy.
+	Bytes uint64 `protobuf:"varint,3,opt,name=bytes,proto3" json:"bytes,omitempty"`
+	// The project still has a database of this name, so it can be put back in
+	// place.
+	Exists        bool `protobuf:"varint,4,opt,name=exists,proto3" json:"exists,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BackupDatabase) Reset() {
+	*x = BackupDatabase{}
+	mi := &file_innkeeper_backup_v1_backup_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BackupDatabase) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BackupDatabase) ProtoMessage() {}
+
+func (x *BackupDatabase) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_backup_v1_backup_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BackupDatabase.ProtoReflect.Descriptor instead.
+func (*BackupDatabase) Descriptor() ([]byte, []int) {
+	return file_innkeeper_backup_v1_backup_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *BackupDatabase) GetEngine() string {
+	if x != nil {
+		return x.Engine
+	}
+	return ""
+}
+
+func (x *BackupDatabase) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *BackupDatabase) GetBytes() uint64 {
+	if x != nil {
+		return x.Bytes
+	}
+	return 0
+}
+
+func (x *BackupDatabase) GetExists() bool {
+	if x != nil {
+		return x.Exists
+	}
+	return false
+}
+
+type RestoreBackupRequest struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	BackupId string                 `protobuf:"bytes,1,opt,name=backup_id,json=backupId,proto3" json:"backup_id,omitempty"`
+	Items    []*RestoreItem         `protobuf:"bytes,2,rep,name=items,proto3" json:"items,omitempty"`
+	// In the place of what is there. Otherwise, files go into a new folder in
+	// the home, and each database into a new one.
+	InPlace       bool `protobuf:"varint,3,opt,name=in_place,json=inPlace,proto3" json:"in_place,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RestoreBackupRequest) Reset() {
+	*x = RestoreBackupRequest{}
+	mi := &file_innkeeper_backup_v1_backup_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RestoreBackupRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RestoreBackupRequest) ProtoMessage() {}
+
+func (x *RestoreBackupRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_backup_v1_backup_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RestoreBackupRequest.ProtoReflect.Descriptor instead.
+func (*RestoreBackupRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_backup_v1_backup_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *RestoreBackupRequest) GetBackupId() string {
+	if x != nil {
+		return x.BackupId
+	}
+	return ""
+}
+
+func (x *RestoreBackupRequest) GetItems() []*RestoreItem {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+func (x *RestoreBackupRequest) GetInPlace() bool {
+	if x != nil {
+		return x.InPlace
+	}
+	return false
+}
+
+type RestoreBackupResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Restore       *Restore               `protobuf:"bytes,1,opt,name=restore,proto3" json:"restore,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RestoreBackupResponse) Reset() {
+	*x = RestoreBackupResponse{}
+	mi := &file_innkeeper_backup_v1_backup_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RestoreBackupResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RestoreBackupResponse) ProtoMessage() {}
+
+func (x *RestoreBackupResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_backup_v1_backup_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RestoreBackupResponse.ProtoReflect.Descriptor instead.
+func (*RestoreBackupResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_backup_v1_backup_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *RestoreBackupResponse) GetRestore() *Restore {
+	if x != nil {
+		return x.Restore
+	}
+	return nil
+}
+
+// RestoreItem is a part of a backup to put back.
+type RestoreItem struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Types that are valid to be assigned to Item:
+	//
+	//	*RestoreItem_File
+	//	*RestoreItem_Database
+	Item          isRestoreItem_Item `protobuf_oneof:"item"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RestoreItem) Reset() {
+	*x = RestoreItem{}
+	mi := &file_innkeeper_backup_v1_backup_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RestoreItem) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RestoreItem) ProtoMessage() {}
+
+func (x *RestoreItem) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_backup_v1_backup_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RestoreItem.ProtoReflect.Descriptor instead.
+func (*RestoreItem) Descriptor() ([]byte, []int) {
+	return file_innkeeper_backup_v1_backup_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *RestoreItem) GetItem() isRestoreItem_Item {
+	if x != nil {
+		return x.Item
+	}
+	return nil
+}
+
+func (x *RestoreItem) GetFile() string {
+	if x != nil {
+		if x, ok := x.Item.(*RestoreItem_File); ok {
+			return x.File
+		}
+	}
+	return ""
+}
+
+func (x *RestoreItem) GetDatabase() *RestoreDatabase {
+	if x != nil {
+		if x, ok := x.Item.(*RestoreItem_Database); ok {
+			return x.Database
+		}
+	}
+	return nil
+}
+
+type isRestoreItem_Item interface {
+	isRestoreItem_Item()
+}
+
+type RestoreItem_File struct {
+	// A file or a folder, as its path from the home; "" for all of the home,
+	// which cannot go in the place of what is there.
+	File string `protobuf:"bytes,1,opt,name=file,proto3,oneof"`
+}
+
+type RestoreItem_Database struct {
+	Database *RestoreDatabase `protobuf:"bytes,2,opt,name=database,proto3,oneof"`
+}
+
+func (*RestoreItem_File) isRestoreItem_Item() {}
+
+func (*RestoreItem_Database) isRestoreItem_Item() {}
+
+type RestoreDatabase struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// "mariadb" or "postgresql".
+	Engine string `protobuf:"bytes,1,opt,name=engine,proto3" json:"engine,omitempty"`
+	Name   string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// In answers: the database that it went to.
+	To            string `protobuf:"bytes,3,opt,name=to,proto3" json:"to,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RestoreDatabase) Reset() {
+	*x = RestoreDatabase{}
+	mi := &file_innkeeper_backup_v1_backup_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RestoreDatabase) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RestoreDatabase) ProtoMessage() {}
+
+func (x *RestoreDatabase) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_backup_v1_backup_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RestoreDatabase.ProtoReflect.Descriptor instead.
+func (*RestoreDatabase) Descriptor() ([]byte, []int) {
+	return file_innkeeper_backup_v1_backup_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *RestoreDatabase) GetEngine() string {
+	if x != nil {
+		return x.Engine
+	}
+	return ""
+}
+
+func (x *RestoreDatabase) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *RestoreDatabase) GetTo() string {
+	if x != nil {
+		return x.To
+	}
+	return ""
+}
+
+// Restore is what was asked of a backup, and what came of it.
+type Restore struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// When the backup was made that it is from.
+	BackupAt  *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=backup_at,json=backupAt,proto3" json:"backup_at,omitempty"`
+	InPlace   bool                   `protobuf:"varint,3,opt,name=in_place,json=inPlace,proto3" json:"in_place,omitempty"`
+	Items     []*RestoreItem         `protobuf:"bytes,4,rep,name=items,proto3" json:"items,omitempty"`
+	State     RestoreState           `protobuf:"varint,5,opt,name=state,proto3,enum=innkeeper.backup.v1.RestoreState" json:"state,omitempty"`
+	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// Not set until it ends.
+	EndedAt *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=ended_at,json=endedAt,proto3" json:"ended_at,omitempty"`
+	// The folder in the home that the files are in, if they went beside.
+	Folder string `protobuf:"bytes,8,opt,name=folder,proto3" json:"folder,omitempty"`
+	// Why it failed and what is changed, or what could not be made again, as
+	// sentences.
+	Problem       string `protobuf:"bytes,9,opt,name=problem,proto3" json:"problem,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Restore) Reset() {
+	*x = Restore{}
+	mi := &file_innkeeper_backup_v1_backup_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Restore) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Restore) ProtoMessage() {}
+
+func (x *Restore) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_backup_v1_backup_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Restore.ProtoReflect.Descriptor instead.
+func (*Restore) Descriptor() ([]byte, []int) {
+	return file_innkeeper_backup_v1_backup_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *Restore) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *Restore) GetBackupAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.BackupAt
+	}
+	return nil
+}
+
+func (x *Restore) GetInPlace() bool {
+	if x != nil {
+		return x.InPlace
+	}
+	return false
+}
+
+func (x *Restore) GetItems() []*RestoreItem {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+func (x *Restore) GetState() RestoreState {
+	if x != nil {
+		return x.State
+	}
+	return RestoreState_RESTORE_STATE_UNSPECIFIED
+}
+
+func (x *Restore) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *Restore) GetEndedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.EndedAt
+	}
+	return nil
+}
+
+func (x *Restore) GetFolder() string {
+	if x != nil {
+		return x.Folder
+	}
+	return ""
+}
+
+func (x *Restore) GetProblem() string {
+	if x != nil {
+		return x.Problem
+	}
+	return ""
+}
+
 var File_innkeeper_backup_v1_backup_proto protoreflect.FileDescriptor
 
 const file_innkeeper_backup_v1_backup_proto_rawDesc = "" +
@@ -793,14 +1632,15 @@ const file_innkeeper_backup_v1_backup_proto_rawDesc = "" +
 	" innkeeper/backup/v1/backup.proto\x12\x13innkeeper.backup.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\"3\n" +
 	"\x12ListBackupsRequest\x12\x1d\n" +
 	"\n" +
-	"account_id\x18\x01 \x01(\tR\taccountId\"\x8e\x02\n" +
+	"account_id\x18\x01 \x01(\tR\taccountId\"\xc8\x02\n" +
 	"\x13ListBackupsResponse\x125\n" +
 	"\abackups\x18\x01 \x03(\v2\x1b.innkeeper.backup.v1.BackupR\abackups\x12\x18\n" +
 	"\anightly\x18\x02 \x01(\bR\anightly\x123\n" +
 	"\anext_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x06nextAt\x126\n" +
 	"\x05place\x18\x04 \x01(\v2 .innkeeper.backup.v1.BackupPlaceR\x05place\x12!\n" +
 	"\fstored_bytes\x18\x05 \x01(\x04R\vstoredBytes\x12\x16\n" +
-	"\x06damage\x18\x06 \x01(\tR\x06damage\"3\n" +
+	"\x06damage\x18\x06 \x01(\tR\x06damage\x128\n" +
+	"\brestores\x18\a \x03(\v2\x1c.innkeeper.backup.v1.RestoreR\brestores\"3\n" +
 	"\x12StartBackupRequest\x12\x1d\n" +
 	"\n" +
 	"account_id\x18\x01 \x01(\tR\taccountId\"J\n" +
@@ -834,12 +1674,60 @@ const file_innkeeper_backup_v1_backup_proto_rawDesc = "" +
 	"\vBackupPlace\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1b\n" +
 	"\tsame_disk\x18\x02 \x01(\bR\bsameDisk\x12C\n" +
-	"\fold_versions\x18\x03 \x01(\x0e2 .innkeeper.backup.v1.OldVersionsR\voldVersions*Z\n" +
+	"\fold_versions\x18\x03 \x01(\x0e2 .innkeeper.backup.v1.OldVersionsR\voldVersions\"I\n" +
+	"\x16ListBackupFilesRequest\x12\x1b\n" +
+	"\tbackup_id\x18\x01 \x01(\tR\bbackupId\x12\x12\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\"n\n" +
+	"\x17ListBackupFilesResponse\x125\n" +
+	"\x05files\x18\x01 \x03(\v2\x1f.innkeeper.backup.v1.BackupFileR\x05files\x12\x1c\n" +
+	"\ttruncated\x18\x02 \x01(\bR\ttruncated\"\xaa\x01\n" +
+	"\n" +
+	"BackupFile\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x127\n" +
+	"\x04type\x18\x02 \x01(\x0e2#.innkeeper.backup.v1.BackupFileTypeR\x04type\x12\x12\n" +
+	"\x04size\x18\x03 \x01(\x04R\x04size\x12;\n" +
+	"\vmodified_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"modifiedAt\"9\n" +
+	"\x1aListBackupDatabasesRequest\x12\x1b\n" +
+	"\tbackup_id\x18\x01 \x01(\tR\bbackupId\"`\n" +
+	"\x1bListBackupDatabasesResponse\x12A\n" +
+	"\tdatabases\x18\x01 \x03(\v2#.innkeeper.backup.v1.BackupDatabaseR\tdatabases\"j\n" +
+	"\x0eBackupDatabase\x12\x16\n" +
+	"\x06engine\x18\x01 \x01(\tR\x06engine\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
+	"\x05bytes\x18\x03 \x01(\x04R\x05bytes\x12\x16\n" +
+	"\x06exists\x18\x04 \x01(\bR\x06exists\"\x86\x01\n" +
+	"\x14RestoreBackupRequest\x12\x1b\n" +
+	"\tbackup_id\x18\x01 \x01(\tR\bbackupId\x126\n" +
+	"\x05items\x18\x02 \x03(\v2 .innkeeper.backup.v1.RestoreItemR\x05items\x12\x19\n" +
+	"\bin_place\x18\x03 \x01(\bR\ainPlace\"O\n" +
+	"\x15RestoreBackupResponse\x126\n" +
+	"\arestore\x18\x01 \x01(\v2\x1c.innkeeper.backup.v1.RestoreR\arestore\"o\n" +
+	"\vRestoreItem\x12\x14\n" +
+	"\x04file\x18\x01 \x01(\tH\x00R\x04file\x12B\n" +
+	"\bdatabase\x18\x02 \x01(\v2$.innkeeper.backup.v1.RestoreDatabaseH\x00R\bdatabaseB\x06\n" +
+	"\x04item\"M\n" +
+	"\x0fRestoreDatabase\x12\x16\n" +
+	"\x06engine\x18\x01 \x01(\tR\x06engine\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x0e\n" +
+	"\x02to\x18\x03 \x01(\tR\x02to\"\x82\x03\n" +
+	"\aRestore\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x127\n" +
+	"\tbackup_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\bbackupAt\x12\x19\n" +
+	"\bin_place\x18\x03 \x01(\bR\ainPlace\x126\n" +
+	"\x05items\x18\x04 \x03(\v2 .innkeeper.backup.v1.RestoreItemR\x05items\x127\n" +
+	"\x05state\x18\x05 \x01(\x0e2!.innkeeper.backup.v1.RestoreStateR\x05state\x129\n" +
+	"\n" +
+	"created_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x125\n" +
+	"\bended_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\aendedAt\x12\x16\n" +
+	"\x06folder\x18\b \x01(\tR\x06folder\x12\x18\n" +
+	"\aproblem\x18\t \x01(\tR\aproblem*z\n" +
 	"\n" +
 	"BackupKind\x12\x1b\n" +
 	"\x17BACKUP_KIND_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13BACKUP_KIND_NIGHTLY\x10\x01\x12\x16\n" +
-	"\x12BACKUP_KIND_MANUAL\x10\x02*\xb1\x01\n" +
+	"\x12BACKUP_KIND_MANUAL\x10\x02\x12\x1e\n" +
+	"\x1aBACKUP_KIND_BEFORE_RESTORE\x10\x03*\xb1\x01\n" +
 	"\vBackupState\x12\x1c\n" +
 	"\x18BACKUP_STATE_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14BACKUP_STATE_WAITING\x10\x01\x12\x18\n" +
@@ -850,11 +1738,28 @@ const file_innkeeper_backup_v1_backup_proto_rawDesc = "" +
 	"\vOldVersions\x12\x1c\n" +
 	"\x18OLD_VERSIONS_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11OLD_VERSIONS_KEPT\x10\x01\x12\x19\n" +
-	"\x15OLD_VERSIONS_NOT_KEPT\x10\x022\x86\x04\n" +
+	"\x15OLD_VERSIONS_NOT_KEPT\x10\x02*\xa1\x01\n" +
+	"\x0eBackupFileType\x12 \n" +
+	"\x1cBACKUP_FILE_TYPE_UNSPECIFIED\x10\x00\x12\x19\n" +
+	"\x15BACKUP_FILE_TYPE_FILE\x10\x01\x12\x1b\n" +
+	"\x17BACKUP_FILE_TYPE_FOLDER\x10\x02\x12\x19\n" +
+	"\x15BACKUP_FILE_TYPE_LINK\x10\x03\x12\x1a\n" +
+	"\x16BACKUP_FILE_TYPE_OTHER\x10\x04*\xd6\x01\n" +
+	"\fRestoreState\x12\x1d\n" +
+	"\x19RESTORE_STATE_UNSPECIFIED\x10\x00\x12\x19\n" +
+	"\x15RESTORE_STATE_WAITING\x10\x01\x12\x1c\n" +
+	"\x18RESTORE_STATE_BACKING_UP\x10\x02\x12\x19\n" +
+	"\x15RESTORE_STATE_RUNNING\x10\x03\x12\x1b\n" +
+	"\x17RESTORE_STATE_SUCCEEDED\x10\x04\x12\x1c\n" +
+	"\x18RESTORE_STATE_INCOMPLETE\x10\x05\x12\x18\n" +
+	"\x14RESTORE_STATE_FAILED\x10\x062\x9a\a\n" +
 	"\rBackupService\x12u\n" +
 	"\vListBackups\x12'.innkeeper.backup.v1.ListBackupsRequest\x1a(.innkeeper.backup.v1.ListBackupsResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12t\n" +
 	"\vStartBackup\x12'.innkeeper.backup.v1.StartBackupRequest\x1a(.innkeeper.backup.v1.StartBackupResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x86\x01\n" +
-	"\x11SetNightlyBackups\x12-.innkeeper.backup.v1.SetNightlyBackupsRequest\x1a..innkeeper.backup.v1.SetNightlyBackupsResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x7f\n" +
+	"\x11SetNightlyBackups\x12-.innkeeper.backup.v1.SetNightlyBackupsRequest\x1a..innkeeper.backup.v1.SetNightlyBackupsResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x83\x01\n" +
+	"\x0fListBackupFiles\x12+.innkeeper.backup.v1.ListBackupFilesRequest\x1a,.innkeeper.backup.v1.ListBackupFilesResponse\"\x15\xd2\xf3\x18\x0ehosting.manage\x90\x02\x01\x12\x8f\x01\n" +
+	"\x13ListBackupDatabases\x12/.innkeeper.backup.v1.ListBackupDatabasesRequest\x1a0.innkeeper.backup.v1.ListBackupDatabasesResponse\"\x15\xd2\xf3\x18\x0ehosting.manage\x90\x02\x01\x12z\n" +
+	"\rRestoreBackup\x12).innkeeper.backup.v1.RestoreBackupRequest\x1a*.innkeeper.backup.v1.RestoreBackupResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x7f\n" +
 	"\x0eGetBackupPlace\x12*.innkeeper.backup.v1.GetBackupPlaceRequest\x1a+.innkeeper.backup.v1.GetBackupPlaceResponse\"\x14\xd2\xf3\x18\rsettings.read\x90\x02\x01B\xdb\x01\n" +
 	"\x17com.innkeeper.backup.v1B\vBackupProtoP\x01ZEgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/backup/v1;backupv1\xa2\x02\x03IBX\xaa\x02\x13Innkeeper.Backup.V1\xca\x02\x13Innkeeper\\Backup\\V1\xe2\x02\x1fInnkeeper\\Backup\\V1\\GPBMetadata\xea\x02\x15Innkeeper::Backup::V1b\x06proto3"
 
@@ -870,49 +1775,81 @@ func file_innkeeper_backup_v1_backup_proto_rawDescGZIP() []byte {
 	return file_innkeeper_backup_v1_backup_proto_rawDescData
 }
 
-var file_innkeeper_backup_v1_backup_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_innkeeper_backup_v1_backup_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
+var file_innkeeper_backup_v1_backup_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
+var file_innkeeper_backup_v1_backup_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
 var file_innkeeper_backup_v1_backup_proto_goTypes = []any{
-	(BackupKind)(0),                   // 0: innkeeper.backup.v1.BackupKind
-	(BackupState)(0),                  // 1: innkeeper.backup.v1.BackupState
-	(OldVersions)(0),                  // 2: innkeeper.backup.v1.OldVersions
-	(*ListBackupsRequest)(nil),        // 3: innkeeper.backup.v1.ListBackupsRequest
-	(*ListBackupsResponse)(nil),       // 4: innkeeper.backup.v1.ListBackupsResponse
-	(*StartBackupRequest)(nil),        // 5: innkeeper.backup.v1.StartBackupRequest
-	(*StartBackupResponse)(nil),       // 6: innkeeper.backup.v1.StartBackupResponse
-	(*SetNightlyBackupsRequest)(nil),  // 7: innkeeper.backup.v1.SetNightlyBackupsRequest
-	(*SetNightlyBackupsResponse)(nil), // 8: innkeeper.backup.v1.SetNightlyBackupsResponse
-	(*GetBackupPlaceRequest)(nil),     // 9: innkeeper.backup.v1.GetBackupPlaceRequest
-	(*GetBackupPlaceResponse)(nil),    // 10: innkeeper.backup.v1.GetBackupPlaceResponse
-	(*Backup)(nil),                    // 11: innkeeper.backup.v1.Backup
-	(*BackupPlace)(nil),               // 12: innkeeper.backup.v1.BackupPlace
-	(*timestamppb.Timestamp)(nil),     // 13: google.protobuf.Timestamp
+	(BackupKind)(0),                     // 0: innkeeper.backup.v1.BackupKind
+	(BackupState)(0),                    // 1: innkeeper.backup.v1.BackupState
+	(OldVersions)(0),                    // 2: innkeeper.backup.v1.OldVersions
+	(BackupFileType)(0),                 // 3: innkeeper.backup.v1.BackupFileType
+	(RestoreState)(0),                   // 4: innkeeper.backup.v1.RestoreState
+	(*ListBackupsRequest)(nil),          // 5: innkeeper.backup.v1.ListBackupsRequest
+	(*ListBackupsResponse)(nil),         // 6: innkeeper.backup.v1.ListBackupsResponse
+	(*StartBackupRequest)(nil),          // 7: innkeeper.backup.v1.StartBackupRequest
+	(*StartBackupResponse)(nil),         // 8: innkeeper.backup.v1.StartBackupResponse
+	(*SetNightlyBackupsRequest)(nil),    // 9: innkeeper.backup.v1.SetNightlyBackupsRequest
+	(*SetNightlyBackupsResponse)(nil),   // 10: innkeeper.backup.v1.SetNightlyBackupsResponse
+	(*GetBackupPlaceRequest)(nil),       // 11: innkeeper.backup.v1.GetBackupPlaceRequest
+	(*GetBackupPlaceResponse)(nil),      // 12: innkeeper.backup.v1.GetBackupPlaceResponse
+	(*Backup)(nil),                      // 13: innkeeper.backup.v1.Backup
+	(*BackupPlace)(nil),                 // 14: innkeeper.backup.v1.BackupPlace
+	(*ListBackupFilesRequest)(nil),      // 15: innkeeper.backup.v1.ListBackupFilesRequest
+	(*ListBackupFilesResponse)(nil),     // 16: innkeeper.backup.v1.ListBackupFilesResponse
+	(*BackupFile)(nil),                  // 17: innkeeper.backup.v1.BackupFile
+	(*ListBackupDatabasesRequest)(nil),  // 18: innkeeper.backup.v1.ListBackupDatabasesRequest
+	(*ListBackupDatabasesResponse)(nil), // 19: innkeeper.backup.v1.ListBackupDatabasesResponse
+	(*BackupDatabase)(nil),              // 20: innkeeper.backup.v1.BackupDatabase
+	(*RestoreBackupRequest)(nil),        // 21: innkeeper.backup.v1.RestoreBackupRequest
+	(*RestoreBackupResponse)(nil),       // 22: innkeeper.backup.v1.RestoreBackupResponse
+	(*RestoreItem)(nil),                 // 23: innkeeper.backup.v1.RestoreItem
+	(*RestoreDatabase)(nil),             // 24: innkeeper.backup.v1.RestoreDatabase
+	(*Restore)(nil),                     // 25: innkeeper.backup.v1.Restore
+	(*timestamppb.Timestamp)(nil),       // 26: google.protobuf.Timestamp
 }
 var file_innkeeper_backup_v1_backup_proto_depIdxs = []int32{
-	11, // 0: innkeeper.backup.v1.ListBackupsResponse.backups:type_name -> innkeeper.backup.v1.Backup
-	13, // 1: innkeeper.backup.v1.ListBackupsResponse.next_at:type_name -> google.protobuf.Timestamp
-	12, // 2: innkeeper.backup.v1.ListBackupsResponse.place:type_name -> innkeeper.backup.v1.BackupPlace
-	11, // 3: innkeeper.backup.v1.StartBackupResponse.backup:type_name -> innkeeper.backup.v1.Backup
-	12, // 4: innkeeper.backup.v1.GetBackupPlaceResponse.place:type_name -> innkeeper.backup.v1.BackupPlace
-	0,  // 5: innkeeper.backup.v1.Backup.kind:type_name -> innkeeper.backup.v1.BackupKind
-	1,  // 6: innkeeper.backup.v1.Backup.state:type_name -> innkeeper.backup.v1.BackupState
-	13, // 7: innkeeper.backup.v1.Backup.created_at:type_name -> google.protobuf.Timestamp
-	13, // 8: innkeeper.backup.v1.Backup.started_at:type_name -> google.protobuf.Timestamp
-	13, // 9: innkeeper.backup.v1.Backup.ended_at:type_name -> google.protobuf.Timestamp
-	2,  // 10: innkeeper.backup.v1.BackupPlace.old_versions:type_name -> innkeeper.backup.v1.OldVersions
-	3,  // 11: innkeeper.backup.v1.BackupService.ListBackups:input_type -> innkeeper.backup.v1.ListBackupsRequest
-	5,  // 12: innkeeper.backup.v1.BackupService.StartBackup:input_type -> innkeeper.backup.v1.StartBackupRequest
-	7,  // 13: innkeeper.backup.v1.BackupService.SetNightlyBackups:input_type -> innkeeper.backup.v1.SetNightlyBackupsRequest
-	9,  // 14: innkeeper.backup.v1.BackupService.GetBackupPlace:input_type -> innkeeper.backup.v1.GetBackupPlaceRequest
-	4,  // 15: innkeeper.backup.v1.BackupService.ListBackups:output_type -> innkeeper.backup.v1.ListBackupsResponse
-	6,  // 16: innkeeper.backup.v1.BackupService.StartBackup:output_type -> innkeeper.backup.v1.StartBackupResponse
-	8,  // 17: innkeeper.backup.v1.BackupService.SetNightlyBackups:output_type -> innkeeper.backup.v1.SetNightlyBackupsResponse
-	10, // 18: innkeeper.backup.v1.BackupService.GetBackupPlace:output_type -> innkeeper.backup.v1.GetBackupPlaceResponse
-	15, // [15:19] is the sub-list for method output_type
-	11, // [11:15] is the sub-list for method input_type
-	11, // [11:11] is the sub-list for extension type_name
-	11, // [11:11] is the sub-list for extension extendee
-	0,  // [0:11] is the sub-list for field type_name
+	13, // 0: innkeeper.backup.v1.ListBackupsResponse.backups:type_name -> innkeeper.backup.v1.Backup
+	26, // 1: innkeeper.backup.v1.ListBackupsResponse.next_at:type_name -> google.protobuf.Timestamp
+	14, // 2: innkeeper.backup.v1.ListBackupsResponse.place:type_name -> innkeeper.backup.v1.BackupPlace
+	25, // 3: innkeeper.backup.v1.ListBackupsResponse.restores:type_name -> innkeeper.backup.v1.Restore
+	13, // 4: innkeeper.backup.v1.StartBackupResponse.backup:type_name -> innkeeper.backup.v1.Backup
+	14, // 5: innkeeper.backup.v1.GetBackupPlaceResponse.place:type_name -> innkeeper.backup.v1.BackupPlace
+	0,  // 6: innkeeper.backup.v1.Backup.kind:type_name -> innkeeper.backup.v1.BackupKind
+	1,  // 7: innkeeper.backup.v1.Backup.state:type_name -> innkeeper.backup.v1.BackupState
+	26, // 8: innkeeper.backup.v1.Backup.created_at:type_name -> google.protobuf.Timestamp
+	26, // 9: innkeeper.backup.v1.Backup.started_at:type_name -> google.protobuf.Timestamp
+	26, // 10: innkeeper.backup.v1.Backup.ended_at:type_name -> google.protobuf.Timestamp
+	2,  // 11: innkeeper.backup.v1.BackupPlace.old_versions:type_name -> innkeeper.backup.v1.OldVersions
+	17, // 12: innkeeper.backup.v1.ListBackupFilesResponse.files:type_name -> innkeeper.backup.v1.BackupFile
+	3,  // 13: innkeeper.backup.v1.BackupFile.type:type_name -> innkeeper.backup.v1.BackupFileType
+	26, // 14: innkeeper.backup.v1.BackupFile.modified_at:type_name -> google.protobuf.Timestamp
+	20, // 15: innkeeper.backup.v1.ListBackupDatabasesResponse.databases:type_name -> innkeeper.backup.v1.BackupDatabase
+	23, // 16: innkeeper.backup.v1.RestoreBackupRequest.items:type_name -> innkeeper.backup.v1.RestoreItem
+	25, // 17: innkeeper.backup.v1.RestoreBackupResponse.restore:type_name -> innkeeper.backup.v1.Restore
+	24, // 18: innkeeper.backup.v1.RestoreItem.database:type_name -> innkeeper.backup.v1.RestoreDatabase
+	26, // 19: innkeeper.backup.v1.Restore.backup_at:type_name -> google.protobuf.Timestamp
+	23, // 20: innkeeper.backup.v1.Restore.items:type_name -> innkeeper.backup.v1.RestoreItem
+	4,  // 21: innkeeper.backup.v1.Restore.state:type_name -> innkeeper.backup.v1.RestoreState
+	26, // 22: innkeeper.backup.v1.Restore.created_at:type_name -> google.protobuf.Timestamp
+	26, // 23: innkeeper.backup.v1.Restore.ended_at:type_name -> google.protobuf.Timestamp
+	5,  // 24: innkeeper.backup.v1.BackupService.ListBackups:input_type -> innkeeper.backup.v1.ListBackupsRequest
+	7,  // 25: innkeeper.backup.v1.BackupService.StartBackup:input_type -> innkeeper.backup.v1.StartBackupRequest
+	9,  // 26: innkeeper.backup.v1.BackupService.SetNightlyBackups:input_type -> innkeeper.backup.v1.SetNightlyBackupsRequest
+	15, // 27: innkeeper.backup.v1.BackupService.ListBackupFiles:input_type -> innkeeper.backup.v1.ListBackupFilesRequest
+	18, // 28: innkeeper.backup.v1.BackupService.ListBackupDatabases:input_type -> innkeeper.backup.v1.ListBackupDatabasesRequest
+	21, // 29: innkeeper.backup.v1.BackupService.RestoreBackup:input_type -> innkeeper.backup.v1.RestoreBackupRequest
+	11, // 30: innkeeper.backup.v1.BackupService.GetBackupPlace:input_type -> innkeeper.backup.v1.GetBackupPlaceRequest
+	6,  // 31: innkeeper.backup.v1.BackupService.ListBackups:output_type -> innkeeper.backup.v1.ListBackupsResponse
+	8,  // 32: innkeeper.backup.v1.BackupService.StartBackup:output_type -> innkeeper.backup.v1.StartBackupResponse
+	10, // 33: innkeeper.backup.v1.BackupService.SetNightlyBackups:output_type -> innkeeper.backup.v1.SetNightlyBackupsResponse
+	16, // 34: innkeeper.backup.v1.BackupService.ListBackupFiles:output_type -> innkeeper.backup.v1.ListBackupFilesResponse
+	19, // 35: innkeeper.backup.v1.BackupService.ListBackupDatabases:output_type -> innkeeper.backup.v1.ListBackupDatabasesResponse
+	22, // 36: innkeeper.backup.v1.BackupService.RestoreBackup:output_type -> innkeeper.backup.v1.RestoreBackupResponse
+	12, // 37: innkeeper.backup.v1.BackupService.GetBackupPlace:output_type -> innkeeper.backup.v1.GetBackupPlaceResponse
+	31, // [31:38] is the sub-list for method output_type
+	24, // [24:31] is the sub-list for method input_type
+	24, // [24:24] is the sub-list for extension type_name
+	24, // [24:24] is the sub-list for extension extendee
+	0,  // [0:24] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_backup_v1_backup_proto_init() }
@@ -920,13 +1857,17 @@ func file_innkeeper_backup_v1_backup_proto_init() {
 	if File_innkeeper_backup_v1_backup_proto != nil {
 		return
 	}
+	file_innkeeper_backup_v1_backup_proto_msgTypes[18].OneofWrappers = []any{
+		(*RestoreItem_File)(nil),
+		(*RestoreItem_Database)(nil),
+	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_backup_v1_backup_proto_rawDesc), len(file_innkeeper_backup_v1_backup_proto_rawDesc)),
-			NumEnums:      3,
-			NumMessages:   10,
+			NumEnums:      5,
+			NumMessages:   21,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -4,6 +4,7 @@ package hosting
 
 import (
 	"encoding/json"
+	"net/netip"
 	"slices"
 	"strings"
 	"testing"
@@ -11,6 +12,7 @@ import (
 
 	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/proto"
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
@@ -563,5 +565,49 @@ func TestDatabaseToolsPlacement(t *testing.T) {
 	h.sync()
 	if row, _, _ := tools(); row.Deleted || row.Generation != 4 {
 		t.Errorf("with a database again: %v", row)
+	}
+}
+
+// TestAddDatabaseCopy: a restore's new database has a free name of its own.
+func TestAddDatabaseCopy(t *testing.T) {
+	h := newHarness(t)
+	h.addNode("main", time.Second, "web")
+	account := uuid.MustParse(h.mustCreate("alice", "").GetId())
+	day := time.Date(2026, 12, 22, 1, 18, 0, 0, time.UTC)
+	add := func(engine, name string) (string, error) {
+		var to string
+		err := h.st.TxPgx(bg, func(tx pgx.Tx, q *db.Queries) error {
+			a, err := q.GetHostingAccount(bg, account)
+			if err != nil {
+				return err
+			}
+			ip := netip.MustParseAddr("192.0.2.1")
+			to, err = h.svc.AddDatabaseCopy(bg, tx, q, a, engine, name, day, &h.ownerID, &ip)
+			return err
+		})
+		return to, err
+	}
+	for _, tc := range []struct{ engine, name, want string }{
+		{database.MariaDB, "alice_shop", "alice_shop_1222"},
+		{database.MariaDB, "alice_shop", "alice_shop_1222b"},
+		{database.PostgreSQL, "alice_shop", "alice_shop_1222"},
+		// The longest name has 32 characters after the project's.
+		{database.MariaDB, "alice_" + strings.Repeat("a", 32), "alice_" + strings.Repeat("a", 27) + "_1222"},
+		{database.MariaDB, "alice_" + strings.Repeat("b", 26) + "_ccccc", "alice_" + strings.Repeat("b", 26) + "_1222"},
+	} {
+		if got, err := add(tc.engine, tc.name); err != nil || got != tc.want || database.CheckFullName("alice", got) != nil {
+			t.Errorf("a copy of %s is %s, %v; want %s", tc.name, got, err, tc.want)
+		}
+	}
+	if d := h.auditDetails(audit.ActionDatabaseCreated, "database"); d["copy_of"] == "" || d["project"] != "alice" {
+		t.Errorf("audited %v", d)
+	}
+	for range maxCopies - 2 {
+		if _, err := add(database.MariaDB, "alice_shop"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := add(database.MariaDB, "alice_shop"); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Errorf("one more than there are names: %v", err)
 	}
 }

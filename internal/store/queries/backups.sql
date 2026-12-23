@@ -141,3 +141,51 @@ UNION ALL SELECT 'site_domains', to_jsonb(t) FROM site_domains t
 UNION ALL SELECT 'site_path_routes', to_jsonb(t) FROM site_path_routes t
     JOIN sites s ON s.id = t.site_id WHERE s.account_id = @account_id AND s.removed_at IS NULL
 UNION ALL SELECT 'app_installations', to_jsonb(t) FROM app_installations t WHERE t.account_id = @account_id AND t.removed_at IS NULL;
+
+-- name: BackupToRead :one
+-- A backup with what it takes to read it.
+SELECT sqlc.embed(b), sqlc.embed(r), sqlc.embed(p), a.name AS account_name, a.node_id, a.removed_at
+FROM backups b
+JOIN backup_repositories r ON r.id = b.repository_id
+JOIN backup_places p ON p.id = r.place_id
+JOIN hosting_accounts a ON a.id = b.account_id
+WHERE b.id = @id AND b.snapshot <> '';
+
+-- name: OldBackupsBeforeRestores :many
+-- The snapshots of states before restores that were kept long enough.
+SELECT snapshot FROM backups
+WHERE repository_id = @repository_id AND kind = 'before_restore' AND snapshot <> '' AND created_at < @before
+ORDER BY created_at LIMIT 100;
+
+-- name: InsertRestore :one
+INSERT INTO restores (account_id, backup_id, backup_at, in_place, items, folder, before_id, state, created_by, created_at)
+VALUES (@account_id, @backup_id::uuid, @backup_at, @in_place, @items, @folder, sqlc.narg('before_id'), 'waiting', sqlc.narg('created_by'), @now)
+RETURNING *;
+
+-- name: ListRestores :many
+SELECT r.*, COALESCE(b.state, '')::text AS before_state
+FROM restores r
+LEFT JOIN backups b ON b.id = r.before_id
+WHERE r.account_id = @account_id
+ORDER BY r.created_at DESC, r.id
+LIMIT 50;
+
+-- name: OpenRestores :many
+-- Restores that wait or run, those that wait longest first.
+SELECT r.*, COALESCE(b.state, '')::text AS before_state, COALESCE(b.problem, '')::text AS before_problem,
+    a.name AS account_name, a.node_id, a.removed_at, n.removed_at AS node_removed_at
+FROM restores r
+JOIN hosting_accounts a ON a.id = r.account_id
+JOIN nodes n ON n.id = a.node_id
+LEFT JOIN backups b ON b.id = r.before_id
+WHERE r.state IN ('waiting', 'running')
+ORDER BY r.created_at, r.id;
+
+-- name: SetRestoreState :execrows
+-- The server took it on, or did not and it waits again.
+UPDATE restores SET state = @state, started_at = sqlc.narg('started_at')
+WHERE id = @id AND state IN ('waiting', 'running');
+
+-- name: FinishRestore :execrows
+UPDATE restores SET state = @state, problem = @problem, folder = @folder, ended_at = @now::timestamptz
+WHERE id = @id AND state IN ('waiting', 'running');

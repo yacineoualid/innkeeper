@@ -40,6 +40,8 @@ const (
 	// for, and lostAfter how long it may say nothing of one.
 	unknownFor = 2 * time.Minute
 	lostAfter  = 24 * time.Hour
+	// beforeKept is how long the state before a restore is kept.
+	beforeKept = 7 * 24 * time.Hour
 	// failedKept is how long failed backups are listed.
 	failedKept = 30 * 24 * time.Hour
 )
@@ -114,7 +116,8 @@ func (s *Service) step(ctx context.Context) (running bool, err error) {
 	for _, b := range busy {
 		running = running || b
 	}
-	return running, errors.Join(errs...)
+	restoring, err := s.stepRestores(ctx)
+	return running || restoring, errors.Join(append(errs, err)...)
 }
 
 // gone says why a backup can no longer be made, or "".
@@ -235,6 +238,7 @@ func (s *Service) request(ctx context.Context, b db.OpenBackupsRow, p *place) (*
 	var row db.BackupPlace
 	var repo db.BackupRepository
 	var configuration []byte
+	var forget []string
 	err := s.store.Tx(ctx, func(q *db.Queries) error {
 		if s.cfg.Keyring == nil {
 			return errors.New("no key-encryption key to seal secrets with")
@@ -264,6 +268,11 @@ func (s *Service) request(ctx context.Context, b db.OpenBackupsRow, p *place) (*
 		if err != nil {
 			return err
 		}
+		if b.Kind != kindBefore {
+			if forget, err = q.OldBackupsBeforeRestores(ctx, db.OldBackupsBeforeRestoresParams{RepositoryID: &repo.ID, Before: s.cfg.Now().Add(-beforeKept)}); err != nil {
+				return err
+			}
+		}
 		configuration, err = projectConfiguration(ctx, q, b.AccountID, s.cfg.Now())
 		return err
 	})
@@ -290,9 +299,10 @@ func (s *Service) request(ctx context.Context, b db.OpenBackupsRow, p *place) (*
 	req := &agentv1.StartBackupRequest{
 		Id: b.ID.String(), Account: b.AccountName, Repository: b.AccountID.String(), Place: spec, Password: string(password),
 		Configuration: configuration, Nightly: b.Kind == kindNightly, Keep: retention(p.answers.GetKeep()),
+		BeforeRestore: b.Kind == kindBefore, Forget: forget,
 	}
 	// At night, when there is time for it; by day only if there is no night.
-	if b.Kind == kindNightly || !b.NightlyBackups {
+	if b.Kind == kindNightly || b.Kind == kindManual && !b.NightlyBackups {
 		since := func(at *time.Time) time.Duration {
 			if at == nil {
 				at = &repo.CreatedAt

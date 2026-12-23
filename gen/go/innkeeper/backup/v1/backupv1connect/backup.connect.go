@@ -33,6 +33,15 @@ const (
 	// BackupServiceSetNightlyBackupsProcedure is the procedure name of the BackupService's
 	// SetNightlyBackups RPC.
 	BackupServiceSetNightlyBackupsProcedure = "/innkeeper.backup.v1.BackupService/SetNightlyBackups"
+	// BackupServiceListBackupFilesProcedure is the procedure name of the BackupService's
+	// ListBackupFiles RPC.
+	BackupServiceListBackupFilesProcedure = "/innkeeper.backup.v1.BackupService/ListBackupFiles"
+	// BackupServiceListBackupDatabasesProcedure is the procedure name of the BackupService's
+	// ListBackupDatabases RPC.
+	BackupServiceListBackupDatabasesProcedure = "/innkeeper.backup.v1.BackupService/ListBackupDatabases"
+	// BackupServiceRestoreBackupProcedure is the procedure name of the BackupService's RestoreBackup
+	// RPC.
+	BackupServiceRestoreBackupProcedure = "/innkeeper.backup.v1.BackupService/RestoreBackup"
 	// BackupServiceGetBackupPlaceProcedure is the procedure name of the BackupService's GetBackupPlace
 	// RPC.
 	BackupServiceGetBackupPlaceProcedure = "/innkeeper.backup.v1.BackupService/GetBackupPlace"
@@ -61,6 +70,29 @@ var (
 			Procedure:  BackupServiceSetNightlyBackupsProcedure,
 		}
 	})
+	backupServiceListBackupFilesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_backup_v1_backup_proto.Services().ByName("BackupService").Methods().ByName("ListBackupFiles"),
+			Procedure:        BackupServiceListBackupFilesProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	backupServiceListBackupDatabasesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_backup_v1_backup_proto.Services().ByName("BackupService").Methods().ByName("ListBackupDatabases"),
+			Procedure:        BackupServiceListBackupDatabasesProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	backupServiceRestoreBackupSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_backup_v1_backup_proto.Services().ByName("BackupService").Methods().ByName("RestoreBackup"),
+			Procedure:  BackupServiceRestoreBackupProcedure,
+		}
+	})
 	backupServiceGetBackupPlaceSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType:       connect.StreamTypeUnary,
@@ -83,6 +115,16 @@ type BackupServiceClient interface {
 	// SetNightlyBackups turns a project's nightly backups on or off. The
 	// backups that it has are kept.
 	SetNightlyBackups(context.Context, *v1.SetNightlyBackupsRequest) (*v1.SetNightlyBackupsResponse, error)
+	// ListBackupFiles returns what is in a folder of a backup. The project's
+	// server reads it, which takes a second or more.
+	ListBackupFiles(context.Context, *v1.ListBackupFilesRequest) (*v1.ListBackupFilesResponse, error)
+	// ListBackupDatabases returns the databases that are in a backup.
+	ListBackupDatabases(context.Context, *v1.ListBackupDatabasesRequest) (*v1.ListBackupDatabasesResponse, error)
+	// RestoreBackup puts parts of a backup back: beside what is there, or in its
+	// place. In place, the present state is backed up first, and kept for seven
+	// days, so that a restore can be undone with another. It fails with
+	// FailedPrecondition if the project is being backed up or restored.
+	RestoreBackup(context.Context, *v1.RestoreBackupRequest) (*v1.RestoreBackupResponse, error)
 	// GetBackupPlace returns where backups go, and what the server found when
 	// it tried the place.
 	GetBackupPlace(context.Context, *v1.GetBackupPlaceRequest) (*v1.GetBackupPlaceResponse, error)
@@ -106,6 +148,16 @@ type BackupServiceHandler interface {
 	// SetNightlyBackups turns a project's nightly backups on or off. The
 	// backups that it has are kept.
 	SetNightlyBackups(context.Context, *v1.SetNightlyBackupsRequest) (*v1.SetNightlyBackupsResponse, error)
+	// ListBackupFiles returns what is in a folder of a backup. The project's
+	// server reads it, which takes a second or more.
+	ListBackupFiles(context.Context, *v1.ListBackupFilesRequest) (*v1.ListBackupFilesResponse, error)
+	// ListBackupDatabases returns the databases that are in a backup.
+	ListBackupDatabases(context.Context, *v1.ListBackupDatabasesRequest) (*v1.ListBackupDatabasesResponse, error)
+	// RestoreBackup puts parts of a backup back: beside what is there, or in its
+	// place. In place, the present state is backed up first, and kept for seven
+	// days, so that a restore can be undone with another. It fails with
+	// FailedPrecondition if the project is being backed up or restored.
+	RestoreBackup(context.Context, *v1.RestoreBackupRequest) (*v1.RestoreBackupResponse, error)
 	// GetBackupPlace returns where backups go, and what the server found when
 	// it tried the place.
 	GetBackupPlace(context.Context, *v1.GetBackupPlaceRequest) (*v1.GetBackupPlaceResponse, error)
@@ -119,6 +171,9 @@ func RegisterBackupServiceHandler(server *connect.Server, svc BackupServiceHandl
 		connect.Method{Spec: backupServiceListBackupsSpec(), Handler: adapter.listBackups},
 		connect.Method{Spec: backupServiceStartBackupSpec(), Handler: adapter.startBackup},
 		connect.Method{Spec: backupServiceSetNightlyBackupsSpec(), Handler: adapter.setNightlyBackups},
+		connect.Method{Spec: backupServiceListBackupFilesSpec(), Handler: adapter.listBackupFiles},
+		connect.Method{Spec: backupServiceListBackupDatabasesSpec(), Handler: adapter.listBackupDatabases},
+		connect.Method{Spec: backupServiceRestoreBackupSpec(), Handler: adapter.restoreBackup},
 		connect.Method{Spec: backupServiceGetBackupPlaceSpec(), Handler: adapter.getBackupPlace},
 	)
 }
@@ -136,6 +191,18 @@ func (UnimplementedBackupServiceHandler) StartBackup(context.Context, *v1.StartB
 
 func (UnimplementedBackupServiceHandler) SetNightlyBackups(context.Context, *v1.SetNightlyBackupsRequest) (*v1.SetNightlyBackupsResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.backup.v1.BackupService.SetNightlyBackups is not implemented")
+}
+
+func (UnimplementedBackupServiceHandler) ListBackupFiles(context.Context, *v1.ListBackupFilesRequest) (*v1.ListBackupFilesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.backup.v1.BackupService.ListBackupFiles is not implemented")
+}
+
+func (UnimplementedBackupServiceHandler) ListBackupDatabases(context.Context, *v1.ListBackupDatabasesRequest) (*v1.ListBackupDatabasesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.backup.v1.BackupService.ListBackupDatabases is not implemented")
+}
+
+func (UnimplementedBackupServiceHandler) RestoreBackup(context.Context, *v1.RestoreBackupRequest) (*v1.RestoreBackupResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.backup.v1.BackupService.RestoreBackup is not implemented")
 }
 
 func (UnimplementedBackupServiceHandler) GetBackupPlace(context.Context, *v1.GetBackupPlaceRequest) (*v1.GetBackupPlaceResponse, error) {
@@ -165,6 +232,30 @@ func (c *backupServiceClient) StartBackup(ctx context.Context, req *v1.StartBack
 func (c *backupServiceClient) SetNightlyBackups(ctx context.Context, req *v1.SetNightlyBackupsRequest) (*v1.SetNightlyBackupsResponse, error) {
 	var res v1.SetNightlyBackupsResponse
 	if err := c.client.CallUnary(ctx, backupServiceSetNightlyBackupsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *backupServiceClient) ListBackupFiles(ctx context.Context, req *v1.ListBackupFilesRequest) (*v1.ListBackupFilesResponse, error) {
+	var res v1.ListBackupFilesResponse
+	if err := c.client.CallUnary(ctx, backupServiceListBackupFilesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *backupServiceClient) ListBackupDatabases(ctx context.Context, req *v1.ListBackupDatabasesRequest) (*v1.ListBackupDatabasesResponse, error) {
+	var res v1.ListBackupDatabasesResponse
+	if err := c.client.CallUnary(ctx, backupServiceListBackupDatabasesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *backupServiceClient) RestoreBackup(ctx context.Context, req *v1.RestoreBackupRequest) (*v1.RestoreBackupResponse, error) {
+	var res v1.RestoreBackupResponse
+	if err := c.client.CallUnary(ctx, backupServiceRestoreBackupSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -210,6 +301,42 @@ func (h backupServiceHandler) setNightlyBackups(ctx context.Context, _ connect.S
 		return err
 	}
 	res, err := h.svc.SetNightlyBackups(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h backupServiceHandler) listBackupFiles(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListBackupFilesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListBackupFiles(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h backupServiceHandler) listBackupDatabases(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListBackupDatabasesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListBackupDatabases(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h backupServiceHandler) restoreBackup(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.RestoreBackupRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RestoreBackup(ctx, &req)
 	if err != nil {
 		return err
 	}

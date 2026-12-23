@@ -27,6 +27,24 @@ service BackupService {
   rpc SetNightlyBackups(SetNightlyBackupsRequest) returns (SetNightlyBackupsResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
   }
+  // ListBackupFiles returns what is in a folder of a backup. The project's
+  // server reads it, which takes a second or more.
+  rpc ListBackupFiles(ListBackupFilesRequest) returns (ListBackupFilesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // ListBackupDatabases returns the databases that are in a backup.
+  rpc ListBackupDatabases(ListBackupDatabasesRequest) returns (ListBackupDatabasesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // RestoreBackup puts parts of a backup back: beside what is there, or in its
+  // place. In place, the present state is backed up first, and kept for seven
+  // days, so that a restore can be undone with another. It fails with
+  // FailedPrecondition if the project is being backed up or restored.
+  rpc RestoreBackup(RestoreBackupRequest) returns (RestoreBackupResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
   // GetBackupPlace returns where backups go, and what the server found when
   // it tried the place.
   rpc GetBackupPlace(GetBackupPlaceRequest) returns (GetBackupPlaceResponse) {
@@ -54,6 +72,8 @@ message ListBackupsResponse {
   // What was wrong when the server last read the backups back; empty if
   // nothing was.
   string damage = 6;
+  // What was put back from backups, newest first.
+  repeated Restore restores = 7;
 }
 
 message StartBackupRequest {
@@ -108,6 +128,8 @@ enum BackupKind {
   BACKUP_KIND_NIGHTLY = 1;
   // Somebody asked for it.
   BACKUP_KIND_MANUAL = 2;
+  // It is of the state before a restore, and kept for seven days.
+  BACKUP_KIND_BEFORE_RESTORE = 3;
 }
 
 enum BackupState {
@@ -138,4 +160,117 @@ enum OldVersions {
   OLD_VERSIONS_UNSPECIFIED = 0;
   OLD_VERSIONS_KEPT = 1;
   OLD_VERSIONS_NOT_KEPT = 2;
+}
+
+message ListBackupFilesRequest {
+  string backup_id = 1;
+  // A folder, as its path from the project's home; "" for the home.
+  string path = 2;
+}
+
+message ListBackupFilesResponse {
+  // Folders first, then by name.
+  repeated BackupFile files = 1;
+  // There are more than fit in an answer.
+  bool truncated = 2;
+}
+
+// BackupFile is a file in a backup.
+message BackupFile {
+  string name = 1;
+  BackupFileType type = 2;
+  // A file's, in bytes.
+  uint64 size = 3;
+  google.protobuf.Timestamp modified_at = 4;
+}
+
+enum BackupFileType {
+  BACKUP_FILE_TYPE_UNSPECIFIED = 0;
+  BACKUP_FILE_TYPE_FILE = 1;
+  BACKUP_FILE_TYPE_FOLDER = 2;
+  // It is put back only with the folder that it is in.
+  BACKUP_FILE_TYPE_LINK = 3;
+  // A FIFO, a socket or a device, which is not put back.
+  BACKUP_FILE_TYPE_OTHER = 4;
+}
+
+message ListBackupDatabasesRequest {
+  string backup_id = 1;
+}
+
+message ListBackupDatabasesResponse {
+  repeated BackupDatabase databases = 1;
+}
+
+// BackupDatabase is a database in a backup.
+message BackupDatabase {
+  // "mariadb" or "postgresql".
+  string engine = 1;
+  string name = 2;
+  // The size of its copy.
+  uint64 bytes = 3;
+  // The project still has a database of this name, so it can be put back in
+  // place.
+  bool exists = 4;
+}
+
+message RestoreBackupRequest {
+  string backup_id = 1;
+  repeated RestoreItem items = 2;
+  // In the place of what is there. Otherwise, files go into a new folder in
+  // the home, and each database into a new one.
+  bool in_place = 3;
+}
+
+message RestoreBackupResponse {
+  Restore restore = 1;
+}
+
+// RestoreItem is a part of a backup to put back.
+message RestoreItem {
+  oneof item {
+    // A file or a folder, as its path from the home; "" for all of the home,
+    // which cannot go in the place of what is there.
+    string file = 1;
+    RestoreDatabase database = 2;
+  }
+}
+
+message RestoreDatabase {
+  // "mariadb" or "postgresql".
+  string engine = 1;
+  string name = 2;
+  // In answers: the database that it went to.
+  string to = 3;
+}
+
+// Restore is what was asked of a backup, and what came of it.
+message Restore {
+  string id = 1;
+  // When the backup was made that it is from.
+  google.protobuf.Timestamp backup_at = 2;
+  bool in_place = 3;
+  repeated RestoreItem items = 4;
+  RestoreState state = 5;
+  google.protobuf.Timestamp created_at = 6;
+  // Not set until it ends.
+  google.protobuf.Timestamp ended_at = 7;
+  // The folder in the home that the files are in, if they went beside.
+  string folder = 8;
+  // Why it failed and what is changed, or what could not be made again, as
+  // sentences.
+  string problem = 9;
+}
+
+enum RestoreState {
+  RESTORE_STATE_UNSPECIFIED = 0;
+  // It waits for its server.
+  RESTORE_STATE_WAITING = 1;
+  // The present state is being backed up.
+  RESTORE_STATE_BACKING_UP = 2;
+  RESTORE_STATE_RUNNING = 3;
+  RESTORE_STATE_SUCCEEDED = 4;
+  // All is back, but something could not be made again.
+  RESTORE_STATE_INCOMPLETE = 5;
+  RESTORE_STATE_FAILED = 6;
 }

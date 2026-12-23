@@ -12,6 +12,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"log/slog"
+	"net/netip"
 	"net/url"
 	"time"
 
@@ -42,6 +43,9 @@ type Config struct {
 	// server's.
 	Now      func() time.Time
 	Location *time.Location
+	// AddDatabase adds an empty database for a copy of one of a project's, as
+	// hosting.Service.AddDatabaseCopy does, and returns its name.
+	AddDatabase func(ctx context.Context, tx pgx.Tx, q *db.Queries, a db.HostingAccount, engine, name string, day time.Time, by *uuid.UUID, ip *netip.Addr) (string, error)
 }
 
 // Service makes backups, and serves innkeeper.backup.v1.BackupService.
@@ -74,6 +78,7 @@ func (s *Service) Register(server *connect.Server) {
 const (
 	kindNightly = "nightly"
 	kindManual  = "manual"
+	kindBefore  = "before_restore"
 
 	stateWaiting    = "waiting"
 	stateRunning    = "running"
@@ -85,6 +90,7 @@ const (
 var (
 	kinds = map[string]backupv1.BackupKind{
 		kindNightly: backupv1.BackupKind_BACKUP_KIND_NIGHTLY, kindManual: backupv1.BackupKind_BACKUP_KIND_MANUAL,
+		kindBefore: backupv1.BackupKind_BACKUP_KIND_BEFORE_RESTORE,
 	}
 	states = map[string]backupv1.BackupState{
 		stateWaiting: backupv1.BackupState_BACKUP_STATE_WAITING, stateRunning: backupv1.BackupState_BACKUP_STATE_RUNNING,
@@ -130,6 +136,9 @@ func (s *Service) ListBackups(ctx context.Context, req *backupv1.ListBackupsRequ
 	out := &backupv1.ListBackupsResponse{Nightly: a.NightlyBackups}
 	for _, r := range rows {
 		out.Backups = append(out.Backups, backupMessage(r))
+	}
+	if out.Restores, err = s.restores(ctx, q, a.ID); err != nil {
+		return nil, s.fail(ctx, "list restores", err)
 	}
 	if p == nil {
 		return out, nil

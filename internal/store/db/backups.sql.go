@@ -12,6 +12,74 @@ import (
 	"github.com/google/uuid"
 )
 
+const backupToRead = `-- name: BackupToRead :one
+SELECT b.id, b.account_id, b.repository_id, b.kind, b.state, b.snapshot, b.files, b.bytes, b.added_bytes, b.problem, b.created_by, b.created_at, b.started_at, b.ended_at, b.while_running, r.id, r.account_id, r.place_id, r.password_sealed, r.stored_bytes, r.pruned_at, r.checked_at, r.checked_part, r.damage, r.created_at, p.id, p.kind, p.directory, p.endpoint, p.bucket, p.region, p.access_key_id, p.secret_sealed, p.same_disk, p.old_versions, p.tried_at, p.created_at, p.updated_at, a.name AS account_name, a.node_id, a.removed_at
+FROM backups b
+JOIN backup_repositories r ON r.id = b.repository_id
+JOIN backup_places p ON p.id = r.place_id
+JOIN hosting_accounts a ON a.id = b.account_id
+WHERE b.id = $1 AND b.snapshot <> ''
+`
+
+type BackupToReadRow struct {
+	Backup           Backup
+	BackupRepository BackupRepository
+	BackupPlace      BackupPlace
+	AccountName      string
+	NodeID           uuid.UUID
+	RemovedAt        *time.Time
+}
+
+// A backup with what it takes to read it.
+func (q *Queries) BackupToRead(ctx context.Context, id uuid.UUID) (BackupToReadRow, error) {
+	row := q.db.QueryRow(ctx, backupToRead, id)
+	var i BackupToReadRow
+	err := row.Scan(
+		&i.Backup.ID,
+		&i.Backup.AccountID,
+		&i.Backup.RepositoryID,
+		&i.Backup.Kind,
+		&i.Backup.State,
+		&i.Backup.Snapshot,
+		&i.Backup.Files,
+		&i.Backup.Bytes,
+		&i.Backup.AddedBytes,
+		&i.Backup.Problem,
+		&i.Backup.CreatedBy,
+		&i.Backup.CreatedAt,
+		&i.Backup.StartedAt,
+		&i.Backup.EndedAt,
+		&i.Backup.WhileRunning,
+		&i.BackupRepository.ID,
+		&i.BackupRepository.AccountID,
+		&i.BackupRepository.PlaceID,
+		&i.BackupRepository.PasswordSealed,
+		&i.BackupRepository.StoredBytes,
+		&i.BackupRepository.PrunedAt,
+		&i.BackupRepository.CheckedAt,
+		&i.BackupRepository.CheckedPart,
+		&i.BackupRepository.Damage,
+		&i.BackupRepository.CreatedAt,
+		&i.BackupPlace.ID,
+		&i.BackupPlace.Kind,
+		&i.BackupPlace.Directory,
+		&i.BackupPlace.Endpoint,
+		&i.BackupPlace.Bucket,
+		&i.BackupPlace.Region,
+		&i.BackupPlace.AccessKeyID,
+		&i.BackupPlace.SecretSealed,
+		&i.BackupPlace.SameDisk,
+		&i.BackupPlace.OldVersions,
+		&i.BackupPlace.TriedAt,
+		&i.BackupPlace.CreatedAt,
+		&i.BackupPlace.UpdatedAt,
+		&i.AccountName,
+		&i.NodeID,
+		&i.RemovedAt,
+	)
+	return i, err
+}
+
 const claimBackup = `-- name: ClaimBackup :execrows
 UPDATE backups SET state = 'running', repository_id = $1, started_at = $2::timestamptz
 WHERE id = $3 AND state = 'waiting'
@@ -172,6 +240,33 @@ func (q *Queries) FinishBackup(ctx context.Context, arg FinishBackupParams) (int
 	return result.RowsAffected(), nil
 }
 
+const finishRestore = `-- name: FinishRestore :execrows
+UPDATE restores SET state = $1, problem = $2, folder = $3, ended_at = $4::timestamptz
+WHERE id = $5 AND state IN ('waiting', 'running')
+`
+
+type FinishRestoreParams struct {
+	State   string
+	Problem string
+	Folder  string
+	Now     time.Time
+	ID      uuid.UUID
+}
+
+func (q *Queries) FinishRestore(ctx context.Context, arg FinishRestoreParams) (int64, error) {
+	result, err := q.db.Exec(ctx, finishRestore,
+		arg.State,
+		arg.Problem,
+		arg.Folder,
+		arg.Now,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const insertBackup = `-- name: InsertBackup :one
 INSERT INTO backups (account_id, kind, state, created_by, created_at)
 VALUES ($1, $2, 'waiting', $3, $4)
@@ -300,6 +395,56 @@ func (q *Queries) InsertBackupRepository(ctx context.Context, arg InsertBackupRe
 	return i, err
 }
 
+const insertRestore = `-- name: InsertRestore :one
+INSERT INTO restores (account_id, backup_id, backup_at, in_place, items, folder, before_id, state, created_by, created_at)
+VALUES ($1, $2::uuid, $3, $4, $5, $6, $7, 'waiting', $8, $9)
+RETURNING id, account_id, backup_id, backup_at, in_place, items, folder, before_id, state, problem, created_by, created_at, started_at, ended_at
+`
+
+type InsertRestoreParams struct {
+	AccountID uuid.UUID
+	BackupID  uuid.UUID
+	BackupAt  time.Time
+	InPlace   bool
+	Items     []byte
+	Folder    string
+	BeforeID  *uuid.UUID
+	CreatedBy *uuid.UUID
+	Now       time.Time
+}
+
+func (q *Queries) InsertRestore(ctx context.Context, arg InsertRestoreParams) (Restore, error) {
+	row := q.db.QueryRow(ctx, insertRestore,
+		arg.AccountID,
+		arg.BackupID,
+		arg.BackupAt,
+		arg.InPlace,
+		arg.Items,
+		arg.Folder,
+		arg.BeforeID,
+		arg.CreatedBy,
+		arg.Now,
+	)
+	var i Restore
+	err := row.Scan(
+		&i.ID,
+		&i.AccountID,
+		&i.BackupID,
+		&i.BackupAt,
+		&i.InPlace,
+		&i.Items,
+		&i.Folder,
+		&i.BeforeID,
+		&i.State,
+		&i.Problem,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.StartedAt,
+		&i.EndedAt,
+	)
+	return i, err
+}
+
 const listBackups = `-- name: ListBackups :many
 SELECT b.id, b.account_id, b.repository_id, b.kind, b.state, b.snapshot, b.files, b.bytes, b.added_bytes, b.problem, b.created_by, b.created_at, b.started_at, b.ended_at, b.while_running, COALESCE(p.kind, '')::text AS place_kind, COALESCE(p.directory, '')::text AS directory,
     COALESCE(p.endpoint, '')::text AS endpoint, COALESCE(p.bucket, '')::text AS bucket
@@ -367,6 +512,69 @@ func (q *Queries) ListBackups(ctx context.Context, arg ListBackupsParams) ([]Lis
 			&i.Directory,
 			&i.Endpoint,
 			&i.Bucket,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRestores = `-- name: ListRestores :many
+SELECT r.id, r.account_id, r.backup_id, r.backup_at, r.in_place, r.items, r.folder, r.before_id, r.state, r.problem, r.created_by, r.created_at, r.started_at, r.ended_at, COALESCE(b.state, '')::text AS before_state
+FROM restores r
+LEFT JOIN backups b ON b.id = r.before_id
+WHERE r.account_id = $1
+ORDER BY r.created_at DESC, r.id
+LIMIT 50
+`
+
+type ListRestoresRow struct {
+	ID          uuid.UUID
+	AccountID   uuid.UUID
+	BackupID    *uuid.UUID
+	BackupAt    time.Time
+	InPlace     bool
+	Items       []byte
+	Folder      string
+	BeforeID    *uuid.UUID
+	State       string
+	Problem     string
+	CreatedBy   *uuid.UUID
+	CreatedAt   time.Time
+	StartedAt   *time.Time
+	EndedAt     *time.Time
+	BeforeState string
+}
+
+func (q *Queries) ListRestores(ctx context.Context, accountID uuid.UUID) ([]ListRestoresRow, error) {
+	rows, err := q.db.Query(ctx, listRestores, accountID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListRestoresRow{}
+	for rows.Next() {
+		var i ListRestoresRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.AccountID,
+			&i.BackupID,
+			&i.BackupAt,
+			&i.InPlace,
+			&i.Items,
+			&i.Folder,
+			&i.BeforeID,
+			&i.State,
+			&i.Problem,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.StartedAt,
+			&i.EndedAt,
+			&i.BeforeState,
 		); err != nil {
 			return nil, err
 		}
@@ -450,6 +658,38 @@ func (q *Queries) NightlyBackupsSince(ctx context.Context, since time.Time) ([]N
 	return items, nil
 }
 
+const oldBackupsBeforeRestores = `-- name: OldBackupsBeforeRestores :many
+SELECT snapshot FROM backups
+WHERE repository_id = $1 AND kind = 'before_restore' AND snapshot <> '' AND created_at < $2
+ORDER BY created_at LIMIT 100
+`
+
+type OldBackupsBeforeRestoresParams struct {
+	RepositoryID *uuid.UUID
+	Before       time.Time
+}
+
+// The snapshots of states before restores that were kept long enough.
+func (q *Queries) OldBackupsBeforeRestores(ctx context.Context, arg OldBackupsBeforeRestoresParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, oldBackupsBeforeRestores, arg.RepositoryID, arg.Before)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var snapshot string
+		if err := rows.Scan(&snapshot); err != nil {
+			return nil, err
+		}
+		items = append(items, snapshot)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const openBackups = `-- name: OpenBackups :many
 SELECT b.id, b.account_id, b.repository_id, b.kind, b.state, b.created_at, b.started_at,
     a.name AS account_name, a.node_id, a.nightly_backups, a.removed_at, n.removed_at AS node_removed_at
@@ -496,6 +736,82 @@ func (q *Queries) OpenBackups(ctx context.Context) ([]OpenBackupsRow, error) {
 			&i.AccountName,
 			&i.NodeID,
 			&i.NightlyBackups,
+			&i.RemovedAt,
+			&i.NodeRemovedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const openRestores = `-- name: OpenRestores :many
+SELECT r.id, r.account_id, r.backup_id, r.backup_at, r.in_place, r.items, r.folder, r.before_id, r.state, r.problem, r.created_by, r.created_at, r.started_at, r.ended_at, COALESCE(b.state, '')::text AS before_state, COALESCE(b.problem, '')::text AS before_problem,
+    a.name AS account_name, a.node_id, a.removed_at, n.removed_at AS node_removed_at
+FROM restores r
+JOIN hosting_accounts a ON a.id = r.account_id
+JOIN nodes n ON n.id = a.node_id
+LEFT JOIN backups b ON b.id = r.before_id
+WHERE r.state IN ('waiting', 'running')
+ORDER BY r.created_at, r.id
+`
+
+type OpenRestoresRow struct {
+	ID            uuid.UUID
+	AccountID     uuid.UUID
+	BackupID      *uuid.UUID
+	BackupAt      time.Time
+	InPlace       bool
+	Items         []byte
+	Folder        string
+	BeforeID      *uuid.UUID
+	State         string
+	Problem       string
+	CreatedBy     *uuid.UUID
+	CreatedAt     time.Time
+	StartedAt     *time.Time
+	EndedAt       *time.Time
+	BeforeState   string
+	BeforeProblem string
+	AccountName   string
+	NodeID        uuid.UUID
+	RemovedAt     *time.Time
+	NodeRemovedAt *time.Time
+}
+
+// Restores that wait or run, those that wait longest first.
+func (q *Queries) OpenRestores(ctx context.Context) ([]OpenRestoresRow, error) {
+	rows, err := q.db.Query(ctx, openRestores)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []OpenRestoresRow{}
+	for rows.Next() {
+		var i OpenRestoresRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.AccountID,
+			&i.BackupID,
+			&i.BackupAt,
+			&i.InPlace,
+			&i.Items,
+			&i.Folder,
+			&i.BeforeID,
+			&i.State,
+			&i.Problem,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.StartedAt,
+			&i.EndedAt,
+			&i.BeforeState,
+			&i.BeforeProblem,
+			&i.AccountName,
+			&i.NodeID,
 			&i.RemovedAt,
 			&i.NodeRemovedAt,
 		); err != nil {
@@ -713,6 +1029,26 @@ type SetNightlyBackupsParams struct {
 
 func (q *Queries) SetNightlyBackups(ctx context.Context, arg SetNightlyBackupsParams) (int64, error) {
 	result, err := q.db.Exec(ctx, setNightlyBackups, arg.Nightly, arg.Now, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const setRestoreState = `-- name: SetRestoreState :execrows
+UPDATE restores SET state = $1, started_at = $2
+WHERE id = $3 AND state IN ('waiting', 'running')
+`
+
+type SetRestoreStateParams struct {
+	State     string
+	StartedAt *time.Time
+	ID        uuid.UUID
+}
+
+// The server took it on, or did not and it waits again.
+func (q *Queries) SetRestoreState(ctx context.Context, arg SetRestoreStateParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setRestoreState, arg.State, arg.StartedAt, arg.ID)
 	if err != nil {
 		return 0, err
 	}

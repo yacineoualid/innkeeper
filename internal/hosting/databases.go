@@ -334,6 +334,46 @@ func (h databaseHandler) CreateDatabase(ctx context.Context, req *hostingv1.Crea
 	return resp, nil
 }
 
+// maxCopies is how many copies of one database a day has names for.
+const maxCopies = 26
+
+// AddDatabaseCopy adds an empty database for a restore that puts one of a
+// project's databases beside itself (ADR-0028, decision 7). Its name is that
+// one's with the backup's day. Nobody has rights on it yet.
+func (s *Service) AddDatabaseCopy(ctx context.Context, tx pgx.Tx, q *db.Queries, a db.HostingAccount, engine, name string, day time.Time, by *uuid.UUID, ip *netip.Addr) (string, error) {
+	part := strings.TrimPrefix(name, a.Name+"_")
+	for n := range maxCopies {
+		suffix := day.Format("_0102")
+		if n > 0 {
+			suffix += string(rune('a' + n))
+		}
+		to := database.FullName(a.Name, strings.TrimRight(part[:min(len(part), 32-len(suffix))], "_")+suffix)
+		if err := database.CheckFullName(a.Name, to); err != nil {
+			return "", connect.NewError(connect.CodeInvalidArgument, err.Error())
+		}
+		taken, err := q.DatabaseNameTaken(ctx, db.DatabaseNameTakenParams{Engine: engine, Name: to})
+		if err != nil {
+			return "", err
+		}
+		if taken {
+			continue
+		}
+		now := s.cfg.Now()
+		created, err := q.InsertDatabase(ctx, db.InsertDatabaseParams{AccountID: a.ID, Engine: engine, Name: to, CreatedBy: by, Now: now})
+		if err != nil {
+			return "", err
+		}
+		if _, err := audit.Append(ctx, q, now, audit.Event{
+			Action: audit.ActionDatabaseCreated, ActorUserID: by, ActorIP: ip, TargetType: "database", TargetID: created.ID.String(),
+			Details: map[string]string{"name": to, "engine": engine, "project": a.Name, "copy_of": name},
+		}); err != nil {
+			return "", err
+		}
+		return to, publishAll(ctx, s.events, tx, []jobs.Event{{Type: EventDatabaseChanged, Subject: created.ID.String()}})
+	}
+	return "", connect.NewError(connect.CodeFailedPrecondition, "there are too many copies of "+name+" from that day: remove some first")
+}
+
 func publishAll(ctx context.Context, p Publisher, tx pgx.Tx, events []jobs.Event) error {
 	for _, e := range events {
 		if err := p.Publish(ctx, tx, e); err != nil {

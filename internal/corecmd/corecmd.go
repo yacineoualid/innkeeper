@@ -309,7 +309,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 	hostingSvc := hosting.New(st, nodeSvc, runner, hosting.Config{Keyring: keyring, Catalog: apps}, log)
 	edgeSvc := edges.New(st, nodeSvc, log)
 	edgeSvc.Register(nodeSvc)
-	backupSvc := backups.New(st, backups.Config{Keyring: keyring, Ask: nodeSvc.Ask}, log)
+	backupSvc := backups.New(st, backups.Config{Keyring: keyring, Ask: nodeSvc.Ask, AddDatabase: hostingSvc.AddDatabaseCopy}, log)
 	setupSvc := setup.New(st, keyring, setup.Config{PublicURL: o.publicURL, Events: runner, TryBackups: backupSvc.TryPlace}, log)
 	if err := runner.Subscribe(append(hostingSvc.Subscribers(), edgeSvc.Subscribers()...)...); err != nil {
 		log.Error("cannot start", "error", err)

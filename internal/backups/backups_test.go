@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"net/netip"
 	"os"
 	"regexp"
 	"slices"
@@ -17,6 +18,7 @@ import (
 
 	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	backupv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/backup/v1"
@@ -46,7 +48,8 @@ type server struct {
 	// silent has a start not answer, though it goes through.
 	silent bool
 	// lost has the server forget its backups.
-	lost bool
+	lost      bool
+	restoring restoring
 }
 
 func (s *server) answer(req *agentv1.AgentRequest) (*agentv1.AgentResponse, error) {
@@ -78,7 +81,7 @@ func (s *server) answer(req *agentv1.AgentRequest) (*agentv1.AgentResponse, erro
 		}
 		return &agentv1.AgentResponse{Result: &agentv1.AgentResponse_ReadBackup{ReadBackup: &agentv1.ReadBackupResponse{Result: s.results[id]}}}, nil
 	}
-	return nil, fmt.Errorf("unknown request %v", req)
+	return s.answerRestore(req)
 }
 
 // last is the last backup that the server was asked for.
@@ -123,6 +126,11 @@ func newHarness(t *testing.T) (*harness, *server) {
 		Keyring: keyring, Location: paris, Now: func() time.Time { return h.now },
 		Ask: func(_ context.Context, node uuid.UUID, req *agentv1.AgentRequest, _ time.Duration) (*agentv1.AgentResponse, error) {
 			return h.servers[node].answer(req)
+		},
+		AddDatabase: func(ctx context.Context, _ pgx.Tx, q *db.Queries, a db.HostingAccount, engine, name string, day time.Time, _ *uuid.UUID, _ *netip.Addr) (string, error) {
+			to := name + day.Format("_0102")
+			_, err := q.InsertDatabase(ctx, db.InsertDatabaseParams{AccountID: a.ID, Engine: engine, Name: to, Now: h.now})
+			return to, err
 		},
 	}, log)
 	h.setup = setup.New(h.st, keyring, setup.Config{Now: func() time.Time { return h.now }, TryBackups: h.svc.TryPlace}, log)
@@ -762,7 +770,7 @@ SELECT oid::regclass::text FROM t ORDER BY 1`)
 		if err := rows.Scan(&table); err != nil {
 			t.Fatal(err)
 		}
-		if strings.HasPrefix(table, "backup") {
+		if strings.HasPrefix(table, "backup") || table == "restores" {
 			continue // of the backups themselves
 		}
 		n++

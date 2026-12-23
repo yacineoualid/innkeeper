@@ -341,6 +341,23 @@ type RegistryLogin struct {
 	UpdatedAt      time.Time
 }
 
+type Restore struct {
+	ID        uuid.UUID
+	AccountID uuid.UUID
+	BackupID  *uuid.UUID
+	BackupAt  time.Time
+	InPlace   bool
+	Items     []byte
+	Folder    string
+	BeforeID  *uuid.UUID
+	State     string
+	Problem   string
+	CreatedBy *uuid.UUID
+	CreatedAt time.Time
+	StartedAt *time.Time
+	EndedAt   *time.Time
+}
+
 type Session struct {
 	TokenHash  []byte
 	ID         uuid.UUID
