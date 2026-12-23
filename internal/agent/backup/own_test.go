@@ -322,6 +322,19 @@ func TestSnapshots(t *testing.T) {
 	if _, err := os.Stat(h.Root + readDir + "/0123/password"); err != nil {
 		t.Errorf("a reading of the agent's went: %v", err)
 	}
+	// The first reading after a restart of the server makes /run/innkeeper, which
+	// others must be able to pass through.
+	if err := os.RemoveAll(h.Root + "/run"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.Snapshots(t.Context(), src); err != nil {
+		t.Fatal(err)
+	}
+	for dir, want := range map[string]os.FileMode{"/run/innkeeper": 0o755, readDir: 0o700} {
+		if fi, err := os.Stat(h.Root + dir); err != nil || fi.Mode().Perm() != want {
+			t.Errorf("%s is %v, %v", dir, fi.Mode(), err)
+		}
+	}
 	answer = "null"
 	if got, err := h.Snapshots(t.Context(), src); err != nil || len(got) != 0 {
 		t.Errorf("without backups: %v, %v", got, err)

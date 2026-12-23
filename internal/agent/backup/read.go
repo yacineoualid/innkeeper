@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/yacineoualid/innkeeper/internal/agent/dump"
+	"github.com/yacineoualid/innkeeper/internal/agent/sysfile"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
 	"github.com/yacineoualid/innkeeper/internal/ownbackup"
 )
@@ -302,7 +303,9 @@ func (r *Reader) run(ctx context.Context, what Reading, w io.Writer) error {
 	_, _ = rand.Read(id) // never fails (crypto/rand)
 	name := hex.EncodeToString(id)
 	dir := filepath.Join(h.Root, readDir, name)
-	if err := os.MkdirAll(dir, 0o700); err != nil {
+	// This may be the first that makes something in /run/innkeeper, which others
+	// must be able to pass through: projects' Podman, and the web servers.
+	if err := errors.Join(sysfile.MkdirAll(filepath.Dir(filepath.Join(h.Root, readDir))), os.MkdirAll(dir, 0o700)); err != nil {
 		return err
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
