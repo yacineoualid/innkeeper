@@ -6,7 +6,8 @@
 # qemu-img, cloud-localds (cloud-image-utils), curl and OpenSSH.
 #
 #   vm.sh boot              download the cloud image, start the machine, wait for SSH
-#   vm.sh ssh COMMAND...    run a command in the machine as root
+#   vm.sh ssh COMMAND...    run a command in the machine as root: a line for its
+#                           shell, or a program and its arguments as they are
 #   vm.sh push DIR          copy DIR (a checkout with its dist folder) to /root/ik
 #   vm.sh pull PATH DIR     copy a path out of the machine into DIR
 #   vm.sh tunnel PORT       forward 127.0.0.1:PORT to the machine's localhost:PORT
@@ -28,7 +29,7 @@ die() {
 	exit 1
 }
 usage() {
-	sed -n '8,13p' "$0" >&2
+	sed -n '8,14p' "$0" >&2
 	exit 2
 }
 vm_ssh() { ssh -F "$dir/ssh_config" vm "$@"; }
@@ -112,6 +113,8 @@ boot)
 	;;
 ssh)
 	(($# > 0)) || usage
+	# ssh joins its arguments with spaces, and the machine's shell splits them.
+	if (($# > 1)); then set -- "$(printf '%q ' "$@")"; fi
 	vm_ssh "$@"
 	;;
 push)

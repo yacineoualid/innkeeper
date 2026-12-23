@@ -300,7 +300,7 @@ jobs:
         run: test/server/vm.sh ssh /root/ik/test/server/server.sh pebble /root/ik/dist/tools
       - name: Test the account reconciler on this system
         if: steps.kvm.outputs.available == 'true'
-        run: test/server/vm.sh ssh INNKEEPER_TEST_SYSTEM=1 /root/ik/dist/tools/agent.test -test.run "'^TestRealAccount\$'" -test.v
+        run: test/server/vm.sh ssh INNKEEPER_TEST_SYSTEM=1 /root/ik/dist/tools/agent.test -test.run '^TestRealAccount$' -test.v
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         if: steps.kvm.outputs.available == 'true'
         with:
