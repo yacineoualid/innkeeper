@@ -38,6 +38,9 @@ SELECT * FROM backups WHERE account_id = @account_id::uuid AND snapshot <> '' OR
 -- name: HasOpenRestore :one
 SELECT EXISTS (SELECT 1 FROM restores WHERE account_id = @account_id AND state IN ('waiting', 'running'));
 
+-- name: HasOpenBackup :one
+SELECT EXISTS (SELECT 1 FROM backups WHERE account_id = @account_id::uuid AND state IN ('waiting', 'running'));
+
 -- name: HasBackupRepositories :one
 SELECT EXISTS (SELECT 1 FROM backup_repositories WHERE account_id = @account_id::uuid);
 

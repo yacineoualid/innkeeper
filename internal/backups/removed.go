@@ -273,6 +273,10 @@ func (s *Service) release(ctx context.Context, tx pgx.Tx, q *db.Queries, id uuid
 	if there, err := HasPlace(ctx, q); err != nil || !there {
 		return err
 	}
+	// One that ran when the project was removed may not have ended yet.
+	if open, err := q.HasOpenBackup(ctx, id); err != nil || open {
+		return err
+	}
 	_, err = q.InsertBackup(ctx, db.InsertBackupParams{AccountID: &id, Kind: kindNightly, Now: s.cfg.Now()})
 	return err
 }

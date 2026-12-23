@@ -356,6 +356,26 @@ func TestReleaseProject(t *testing.T) {
 	}
 }
 
+// TestRestoreProjectDuringABackup: a backup that ran when the project was
+// removed is still written down as running when it is back.
+func TestRestoreProjectDuringABackup(t *testing.T) {
+	h, sv, p, _ := withBackup(t)
+	h.place(p)
+	h.gone(p, sv)
+	if _, err := h.bringBack(p); err != nil {
+		t.Fatal(err)
+	}
+	h.deliver()
+	h.exec("INSERT INTO backups (account_id, repository_id, kind, state, created_at, started_at) SELECT $1::uuid, id, 'manual', 'running', $2, $2 FROM backup_repositories WHERE account_id = $1::uuid", p, h.now)
+	h.step()
+	sv.restoring.result = &agentv1.RestoreResult{}
+	h.step()
+	h.wantRestored(p, "succeeded")
+	if h.account(p).Held || h.count("backups WHERE state = 'waiting'") != 0 {
+		t.Errorf("held %v, the backups are %s", h.account(p).Held, h.shown(p))
+	}
+}
+
 // TestRemovedProjectsAreForgotten has the backups of a removed project deleted
 // after 30 days, and all that could have brought it back.
 func TestRemovedProjectsAreForgotten(t *testing.T) {

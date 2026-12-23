@@ -136,6 +136,17 @@ func (q *Queries) HasBackups(ctx context.Context, accountID uuid.UUID) (bool, er
 	return exists, err
 }
 
+const hasOpenBackup = `-- name: HasOpenBackup :one
+SELECT EXISTS (SELECT 1 FROM backups WHERE account_id = $1::uuid AND state IN ('waiting', 'running'))
+`
+
+func (q *Queries) HasOpenBackup(ctx context.Context, accountID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, hasOpenBackup, accountID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const hasOpenRestore = `-- name: HasOpenRestore :one
 SELECT EXISTS (SELECT 1 FROM restores WHERE account_id = $1 AND state IN ('waiting', 'running'))
 `
