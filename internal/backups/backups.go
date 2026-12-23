@@ -1,0 +1,293 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+// Package backups has the projects backed up (ADR-0028): every night, and
+// when somebody asks. The backups that wait and run are rows of the database.
+// Run looks at them again and again, has each project's server make them, one
+// at a time per server, and writes down what came of them.
+package backups
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
+	"log/slog"
+	"net/url"
+	"time"
+
+	"connectrpc.com/connect/v2"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
+	backupv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/backup/v1"
+	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/backup/v1/backupv1connect"
+	"github.com/yacineoualid/innkeeper/internal/audit"
+	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/secrets"
+	"github.com/yacineoualid/innkeeper/internal/store"
+	"github.com/yacineoualid/innkeeper/internal/store/db"
+)
+
+// AskFunc asks a server's agent, as nodes.Service.Ask does.
+type AskFunc func(ctx context.Context, node uuid.UUID, req *agentv1.AgentRequest, timeout time.Duration) (*agentv1.AgentResponse, error)
+
+// Config configures the service.
+type Config struct {
+	// Keyring seals the repositories' passwords and the buckets' keys.
+	Keyring *secrets.Keyring
+	Ask     AskFunc
+	// Now is the clock, and Location where its nights are; nil means the
+	// server's.
+	Now      func() time.Time
+	Location *time.Location
+}
+
+// Service makes backups, and serves innkeeper.backup.v1.BackupService.
+type Service struct {
+	store *store.Store
+	cfg   Config
+	log   *slog.Logger
+	wake  chan struct{}
+}
+
+var _ backupv1connect.BackupServiceHandler = (*Service)(nil)
+
+// New returns the service. Nothing is backed up until Run.
+func New(st *store.Store, cfg Config, log *slog.Logger) *Service {
+	if cfg.Now == nil {
+		cfg.Now = time.Now
+	}
+	if cfg.Location == nil {
+		cfg.Location = time.Local
+	}
+	return &Service{store: st, cfg: cfg, log: log, wake: make(chan struct{}, 1)}
+}
+
+// Register adds the service to the web API server.
+func (s *Service) Register(server *connect.Server) {
+	backupv1connect.RegisterBackupServiceHandler(server, s)
+}
+
+// The kinds and states of backups, as the database has them.
+const (
+	kindNightly = "nightly"
+	kindManual  = "manual"
+
+	stateWaiting    = "waiting"
+	stateRunning    = "running"
+	stateSucceeded  = "succeeded"
+	stateIncomplete = "incomplete"
+	stateFailed     = "failed"
+)
+
+var (
+	kinds = map[string]backupv1.BackupKind{
+		kindNightly: backupv1.BackupKind_BACKUP_KIND_NIGHTLY, kindManual: backupv1.BackupKind_BACKUP_KIND_MANUAL,
+	}
+	states = map[string]backupv1.BackupState{
+		stateWaiting: backupv1.BackupState_BACKUP_STATE_WAITING, stateRunning: backupv1.BackupState_BACKUP_STATE_RUNNING,
+		stateSucceeded: backupv1.BackupState_BACKUP_STATE_SUCCEEDED, stateIncomplete: backupv1.BackupState_BACKUP_STATE_INCOMPLETE,
+		stateFailed: backupv1.BackupState_BACKUP_STATE_FAILED,
+	}
+)
+
+var (
+	errNoProject = connect.NewError(connect.CodeNotFound, "no project has this ID, or it is being removed")
+	errNoPlace   = connect.NewError(connect.CodeFailedPrecondition, "there is no place for backups yet: choose one in Settings")
+	errGoingOn   = connect.NewError(connect.CodeFailedPrecondition, "the project is being backed up already")
+)
+
+// project returns a project that is not being removed.
+func (s *Service) project(ctx context.Context, q *db.Queries, id string) (db.HostingAccount, error) {
+	accountID, err := uuid.Parse(id)
+	if err != nil {
+		return db.HostingAccount{}, connect.NewError(connect.CodeInvalidArgument, "the project ID is not valid")
+	}
+	a, err := q.GetHostingAccount(ctx, accountID)
+	if store.IsNotFound(err) || err == nil && a.RemovedAt != nil {
+		return db.HostingAccount{}, errNoProject
+	}
+	return a, err
+}
+
+// ListBackups returns a project's backups, and how it is backed up.
+func (s *Service) ListBackups(ctx context.Context, req *backupv1.ListBackupsRequest) (*backupv1.ListBackupsResponse, error) {
+	q := s.store.Queries()
+	a, err := s.project(ctx, q, req.GetAccountId())
+	if err != nil {
+		return nil, s.fail(ctx, "read the project", err)
+	}
+	rows, err := q.ListBackups(ctx, db.ListBackupsParams{AccountID: a.ID})
+	if err != nil {
+		return nil, s.fail(ctx, "list backups", err)
+	}
+	p, err := currentPlace(ctx, q)
+	if err != nil {
+		return nil, s.fail(ctx, "read the place for backups", err)
+	}
+	out := &backupv1.ListBackupsResponse{Nightly: a.NightlyBackups}
+	for _, r := range rows {
+		out.Backups = append(out.Backups, backupMessage(r))
+	}
+	if p == nil {
+		return out, nil
+	}
+	out.Place = p.message()
+	if a.NightlyBackups {
+		out.NextAt = timestamppb.New(s.nextNight(a.ID))
+	}
+	if p.row == nil {
+		return out, nil
+	}
+	repo, err := q.FindBackupRepository(ctx, db.FindBackupRepositoryParams{AccountID: a.ID, PlaceID: p.row.ID})
+	switch {
+	case store.IsNotFound(err):
+	case err != nil:
+		return nil, s.fail(ctx, "read the project's repository", err)
+	default:
+		out.StoredBytes, out.Damage = uint64(repo.StoredBytes), repo.Damage //nolint:gosec // a size
+	}
+	return out, nil
+}
+
+func backupMessage(r db.ListBackupsRow) *backupv1.Backup {
+	b := &backupv1.Backup{
+		Id: r.ID.String(), Kind: kinds[r.Kind], State: states[r.State], CreatedAt: timestamppb.New(r.CreatedAt),
+		Files: uint64(r.Files), Bytes: uint64(r.Bytes), AddedBytes: uint64(r.AddedBytes), //nolint:gosec // sizes
+		Problem: r.Problem, Place: placeName(r.PlaceKind, r.Directory, r.Endpoint, r.Bucket),
+	}
+	if r.StartedAt != nil {
+		b.StartedAt = timestamppb.New(*r.StartedAt)
+	}
+	if r.EndedAt != nil {
+		b.EndedAt = timestamppb.New(*r.EndedAt)
+	}
+	return b
+}
+
+// placeName names a place for people.
+func placeName(kind, directory, endpoint, bucket string) string {
+	switch kind {
+	case placeDirectory:
+		return directory
+	case placeS3:
+		if u, err := url.Parse(endpoint); err == nil {
+			endpoint = u.Host
+		}
+		return bucket + " at " + endpoint
+	}
+	return ""
+}
+
+// StartBackup adds a backup that somebody asked for.
+func (s *Service) StartBackup(ctx context.Context, req *backupv1.StartBackupRequest) (*backupv1.StartBackupResponse, error) {
+	p, ok := auth.PrincipalFrom(ctx)
+	if !ok {
+		return nil, connect.NewError(connect.CodeUnauthenticated, "sign in to continue")
+	}
+	ip, now := auth.PeerAddr(ctx), s.cfg.Now()
+	var made db.Backup
+	err := s.store.Tx(ctx, func(q *db.Queries) error {
+		a, err := s.project(ctx, q, req.GetAccountId())
+		if err != nil {
+			return err
+		}
+		if place, err := currentPlace(ctx, q); err != nil {
+			return err
+		} else if place == nil {
+			return errNoPlace
+		}
+		made, err = q.InsertBackup(ctx, db.InsertBackupParams{AccountID: a.ID, Kind: kindManual, CreatedBy: &p.UserID, Now: now})
+		if store.IsUniqueViolation(err) {
+			return errGoingOn
+		}
+		if err != nil {
+			return err
+		}
+		_, err = audit.Append(ctx, q, now, audit.Event{
+			Action: audit.ActionBackupStarted, ActorUserID: &p.UserID, ActorIP: &ip,
+			TargetType: "hosting_account", TargetID: a.ID.String(), Details: map[string]string{"name": a.Name, "backup": made.ID.String()},
+		})
+		return err
+	})
+	if err != nil {
+		return nil, s.fail(ctx, "start a backup", err)
+	}
+	s.Wake()
+	rows, err := s.store.Queries().ListBackups(ctx, db.ListBackupsParams{AccountID: made.AccountID, ID: made.ID})
+	if err != nil || len(rows) != 1 {
+		return nil, s.fail(ctx, "read the backup", errors.Join(err, errors.New("it is not there")))
+	}
+	return &backupv1.StartBackupResponse{Backup: backupMessage(rows[0])}, nil
+}
+
+// SetNightlyBackups turns a project's nightly backups on or off.
+func (s *Service) SetNightlyBackups(ctx context.Context, req *backupv1.SetNightlyBackupsRequest) (*backupv1.SetNightlyBackupsResponse, error) {
+	p, ok := auth.PrincipalFrom(ctx)
+	if !ok {
+		return nil, connect.NewError(connect.CodeUnauthenticated, "sign in to continue")
+	}
+	ip, now := auth.PeerAddr(ctx), s.cfg.Now()
+	err := s.store.TxPgx(ctx, func(_ pgx.Tx, q *db.Queries) error {
+		a, err := s.project(ctx, q, req.GetAccountId())
+		if err != nil {
+			return err
+		}
+		n, err := q.SetNightlyBackups(ctx, db.SetNightlyBackupsParams{ID: a.ID, Nightly: req.GetNightly(), Now: now})
+		if err != nil || n == 0 {
+			return err // it was so already
+		}
+		nightly := "off"
+		if req.GetNightly() {
+			nightly = "on"
+		}
+		_, err = audit.Append(ctx, q, now, audit.Event{
+			Action: audit.ActionBackupNightlyChanged, ActorUserID: &p.UserID, ActorIP: &ip,
+			TargetType: "hosting_account", TargetID: a.ID.String(), Details: map[string]string{"name": a.Name, "nightly": nightly},
+		})
+		return err
+	})
+	if err != nil {
+		return nil, s.fail(ctx, "change a project's nightly backups", err)
+	}
+	s.Wake()
+	return &backupv1.SetNightlyBackupsResponse{}, nil
+}
+
+// GetBackupPlace returns where backups go.
+func (s *Service) GetBackupPlace(ctx context.Context, _ *backupv1.GetBackupPlaceRequest) (*backupv1.GetBackupPlaceResponse, error) {
+	p, err := currentPlace(ctx, s.store.Queries())
+	if err != nil {
+		return nil, s.fail(ctx, "read the place for backups", err)
+	}
+	if p == nil {
+		return &backupv1.GetBackupPlaceResponse{}, nil
+	}
+	return &backupv1.GetBackupPlaceResponse{Place: p.message()}, nil
+}
+
+// Wake has Run look at the backups at once.
+func (s *Service) Wake() {
+	select {
+	case s.wake <- struct{}{}:
+	default:
+	}
+}
+
+// newPassword makes a repository's password: 256 random bits.
+func newPassword() string {
+	b := make([]byte, 32)
+	_, _ = rand.Read(b) // never fails (crypto/rand)
+	return hex.EncodeToString(b)
+}
+
+func (s *Service) fail(ctx context.Context, what string, err error) error {
+	var ce *connect.Error
+	if errors.As(err, &ce) {
+		return ce
+	}
+	s.log.ErrorContext(ctx, what, "error", err)
+	return connect.NewError(connect.CodeInternal, "internal error")
+}

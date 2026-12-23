@@ -45,6 +45,7 @@ func TestBadArguments(t *testing.T) {
 		{"--env-file", "", "--email", "a@example.com"}, // a recovery-url flag
 		{"recovery-url", "--env-file", ""},             // no address
 		{"join-token", "--env-file", ""},               // no roles
+		{"backup-access", "--env-file", ""},            // no project
 		{"setup-answers", "--env-file", ""},            // no file
 		{"--env-file", "", "--file", "setup.yaml"},     // a setup-answers flag
 		{"--env-file", "", "--agent-address", "nonsense"},
@@ -268,5 +269,44 @@ func TestReadInput(t *testing.T) {
 	b, err := readInput("-", strings.NewReader("purpose: own\n"))
 	if err != nil || string(b) != "purpose: own\n" {
 		t.Errorf("readInput(-) = %q, %v", b, err)
+	}
+}
+
+func TestBackupAccess(t *testing.T) {
+	dbURL := storetest.NewDatabase(t)
+	kek := filepath.Join(t.TempDir(), "kek")
+	args := []string{"backup-access", "--env-file", "", "--database-url", dbURL, "--key-file", kek, "--project"}
+	if code, _, stderr := run(t, append(args, "alice")...); code != 1 || !strings.Contains(stderr, "key-encryption key") {
+		t.Errorf("without the key = %d %s", code, stderr)
+	}
+	keyring, _, err := secrets.LoadOrCreate(kek)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if code, out, stderr := run(t, append(args, "alice")...); code != 1 || out != "" || !strings.Contains(stderr, `no project named \"alice\" was ever backed up`) {
+		t.Errorf("an unknown project = %d %q %s", code, out, stderr)
+	}
+	st, err := store.Open(t.Context(), dbURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	const repository = "0f7a1a50-5b32-4b8e-9d5e-0a4c9f6d1b11"
+	sealed, err := keyring.Seal([]byte("the-password"), []byte("innkeeper/backups/repository/"+repository))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var account string
+	if err := st.Pool().QueryRow(t.Context(), `WITH n AS (INSERT INTO nodes (id, name, roles, enrolled_at, cert_serial, cert_expires_at, facts)
+  VALUES (gen_random_uuid(), 'main', '{web}', now(), 's', now(), '{}') RETURNING id),
+a AS (INSERT INTO hosting_accounts (name, node_id, cpu_percent, memory_bytes, processes, created_at, updated_at) SELECT 'alice', id, 1, 1, 1, now(), now() FROM n RETURNING id),
+p AS (INSERT INTO backup_places (kind, directory, created_at, updated_at) VALUES ('directory', '/srv/it''s here', now(), now()) RETURNING id),
+r AS (INSERT INTO backup_repositories (id, account_id, place_id, password_sealed, created_at) SELECT $1, a.id, p.id, $2, now() FROM a, p)
+SELECT id::text FROM a`, repository, sealed).Scan(&account); err != nil {
+		t.Fatal(err)
+	}
+	want := "# alice, in /srv/it's here\nexport RESTIC_REPOSITORY='/srv/it'\\''s here/projects/" + account + "'\nexport RESTIC_PASSWORD='the-password'\n"
+	if code, out, stderr := run(t, append(args, "alice")...); code != 0 || out != want {
+		t.Errorf("backup-access = %d %s\n%s", code, out, stderr)
 	}
 }

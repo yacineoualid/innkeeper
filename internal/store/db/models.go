@@ -48,6 +48,52 @@ type AuditEvent struct {
 	Hash        []byte
 }
 
+type Backup struct {
+	ID           uuid.UUID
+	AccountID    uuid.UUID
+	RepositoryID *uuid.UUID
+	Kind         string
+	State        string
+	Snapshot     string
+	Files        int64
+	Bytes        int64
+	AddedBytes   int64
+	Problem      string
+	CreatedBy    *uuid.UUID
+	CreatedAt    time.Time
+	StartedAt    *time.Time
+	EndedAt      *time.Time
+}
+
+type BackupPlace struct {
+	ID           uuid.UUID
+	Kind         string
+	Directory    string
+	Endpoint     string
+	Bucket       string
+	Region       string
+	AccessKeyID  string
+	SecretSealed []byte
+	SameDisk     bool
+	OldVersions  string
+	TriedAt      *time.Time
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+}
+
+type BackupRepository struct {
+	ID             uuid.UUID
+	AccountID      uuid.UUID
+	PlaceID        uuid.UUID
+	PasswordSealed []byte
+	StoredBytes    int64
+	PrunedAt       *time.Time
+	CheckedAt      *time.Time
+	CheckedPart    int32
+	Damage         string
+	CreatedAt      time.Time
+}
+
 type CertificateAuthority struct {
 	ID          int16
 	Certificate []byte
@@ -142,20 +188,21 @@ type EnvironmentVariable struct {
 }
 
 type HostingAccount struct {
-	ID           uuid.UUID
-	Name         string
-	Uid          int32
-	NodeID       uuid.UUID
-	Generation   int64
-	CpuPercent   int32
-	MemoryBytes  int64
-	Processes    int32
-	CreatedBy    *uuid.UUID
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
-	RemovedAt    *time.Time
-	DeletedAt    *time.Time
-	ContainerIds pgtype.Int4
+	ID             uuid.UUID
+	Name           string
+	Uid            int32
+	NodeID         uuid.UUID
+	Generation     int64
+	CpuPercent     int32
+	MemoryBytes    int64
+	Processes      int32
+	CreatedBy      *uuid.UUID
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+	RemovedAt      *time.Time
+	DeletedAt      *time.Time
+	ContainerIds   pgtype.Int4
+	NightlyBackups bool
 }
 
 type Installation struct {

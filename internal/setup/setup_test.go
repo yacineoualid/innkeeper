@@ -492,7 +492,7 @@ func TestFinishWithoutRoles(t *testing.T) {
 	}
 	want := []string{
 		"Setup profile:true", "Roles of this server:false", "Panel domain:false", "Nameservers:false",
-		"Backups:false", "Business details:false", "AI:false",
+		"Backups:true", "Business details:false", "AI:false",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("items = %v, want %v", got, want)
@@ -670,5 +670,75 @@ func TestEvents(t *testing.T) {
 	}
 	if len(pub.got) != 2 || pub.got[1].Data["changed"] != "finished" {
 		t.Errorf("events after finishing = %+v", pub.got)
+	}
+}
+
+// TestTryBackups checks when the server tries a place for backups: when it, or
+// its key, is new, and never for what comes from the command line.
+func TestTryBackups(t *testing.T) {
+	h := newHarness(t)
+	type try struct {
+		target, secret string
+		required       bool
+	}
+	var tried []try
+	var refuse error
+	h.svc.cfg.TryBackups = func(_ context.Context, b *setupv1.Backups, secret string, required bool) error {
+		tried = append(tried, try{b.GetLocalPath() + b.GetS3().GetBucket(), secret, required})
+		return refuse
+	}
+	want := func(what string, w ...try) {
+		t.Helper()
+		if !slices.Equal(tried, w) {
+			t.Errorf("%s: tried %v, want %v", what, tried, w)
+		}
+		tried = nil
+	}
+	s3 := func(bucket string) *setupv1.SetupAnswers {
+		a := complete()
+		a.Backups = &setupv1.Backups{Target: setupv1.BackupTarget_BACKUP_TARGET_S3, S3: &setupv1.S3Target{Endpoint: "https://s3.example.com", Bucket: bucket, AccessKeyId: "AK1"}}
+		return a
+	}
+	a := complete()
+	a.Backups = &setupv1.Backups{Target: setupv1.BackupTarget_BACKUP_TARGET_LOCAL, LocalPath: "/srv/b"}
+	h.mustSave(a, 0, nil)
+	want("a directory", try{target: "/srv/b"})
+	h.mustSave(a, 0, nil)
+	a.Backups.Keep = &setupv1.BackupRetention{Days: 14, Weeks: 8}
+	h.mustSave(a, 0, nil)
+	want("the same one, kept longer")
+	if k := h.get().GetAnswers().GetBackups().GetKeep(); k.GetDays() != 14 || k.GetWeeks() != 8 || k.GetMonths() != 0 {
+		t.Errorf("keep %v", k)
+	}
+	h.mustSave(s3("one"), 0, nil)
+	want("a bucket whose key is missing")
+	h.mustSave(s3("one"), 0, &setupv1.SetupSecrets{S3SecretKey: proto.String(" k1 ")})
+	want("its key", try{target: "one", secret: "k1"})
+	h.mustSave(s3("two"), 0, nil)
+	want("another bucket, with the stored key", try{target: "two", secret: "k1"})
+	if _, err := h.svc.FinishSetup(h.owner, &setupv1.FinishSetupRequest{}); err != nil {
+		t.Fatal(err)
+	}
+	refuse = errors.New("there is no such bucket")
+	if _, err := h.save(s3("three"), 0, nil); connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "Backups: this place cannot be used: there is no such bucket") {
+		t.Errorf("a refusal: %v", err)
+	}
+	want("once setup is finished", try{target: "three", secret: "k1", required: true})
+	if b := h.get().GetAnswers().GetBackups().GetS3().GetBucket(); b != "two" {
+		t.Errorf("the bucket is %s", b)
+	}
+	if err := h.svc.Save(bg, Actor{Source: "cli"}, Input{Answers: s3("three")}); err != nil {
+		t.Fatal(err)
+	}
+	want("from the command line")
+
+	for field, k := range map[string]*setupv1.BackupRetention{
+		"Keep every backup": {Weeks: 4}, "Keep every backup:": {Days: 400}, "Then one a week": {Days: 1, Weeks: 1000}, "Then one a month": {Days: 1, Months: 1000},
+	} {
+		a := s3("three")
+		a.Backups.Keep = k
+		if _, err := h.save(a, 0, nil); err == nil || !strings.Contains(err.Error(), field) {
+			t.Errorf("keep %v: %v", k, err)
+		}
 	}
 }

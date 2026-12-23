@@ -25,6 +25,7 @@ import (
 	catalogfiles "github.com/yacineoualid/innkeeper/catalog"
 	setupv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/setup/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
+	"github.com/yacineoualid/innkeeper/internal/backups"
 	"github.com/yacineoualid/innkeeper/internal/core"
 	"github.com/yacineoualid/innkeeper/internal/edges"
 	"github.com/yacineoualid/innkeeper/internal/hosting"
@@ -63,6 +64,9 @@ Usage:
   innkeeper-core setup-answers --file FILE [--s3-secret-file FILE] [--ai-key-file FILE] [flags]
                                      Store the setup wizard's answers from a YAML file
                                      ("-" for standard input)
+  innkeeper-core backup-access --project NAME [flags]
+                                     Print what restic needs to open a project's backups,
+                                     with their password
 
 Settings come from flags, then environment variables, then the file %s.
 
@@ -89,12 +93,13 @@ type options struct {
 	answersFile  string // setup-answers only
 	s3SecretFile string // setup-answers only
 	aiKeyFile    string // setup-answers only
+	project      string // backup-access only
 }
 
 // Run runs innkeeper-core with args and returns the exit code.
 func Run(args []string, stdout, stderr io.Writer) int {
 	sub := "serve"
-	if len(args) > 0 && slices.Contains([]string{"setup-url", "recovery-url", "join-token", "setup-answers"}, args[0]) {
+	if len(args) > 0 && slices.Contains([]string{"setup-url", "recovery-url", "join-token", "setup-answers", "backup-access"}, args[0]) {
 		sub, args = args[0], args[1:]
 	}
 
@@ -151,6 +156,9 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		fs.StringVar(&o.s3SecretFile, "s3-secret-file", "", "setup-answers: file holding the S3 secret key")
 		fs.StringVar(&o.aiKeyFile, "ai-key-file", "", "setup-answers: file holding the AI provider's key")
 	}
+	if sub == "backup-access" {
+		fs.StringVar(&o.project, "project", "", "backup-access: name of the project")
+	}
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
@@ -175,6 +183,10 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	}
 	if sub == "setup-answers" && o.answersFile == "" {
 		fmt.Fprintln(stderr, "innkeeper-core: setup-answers needs --file, such as --file setup.yaml")
+		return 2
+	}
+	if sub == "backup-access" && strings.TrimSpace(o.project) == "" {
+		fmt.Fprintln(stderr, "innkeeper-core: backup-access needs --project, such as --project alice")
 		return 2
 	}
 	if o.publicURL == "" {
@@ -219,6 +231,8 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		return joinToken(ctx, o, log, stdout)
 	case "setup-answers":
 		return setupAnswers(ctx, o, log, os.Stdin, stdout)
+	case "backup-access":
+		return backupAccess(ctx, o, log, stdout)
 	}
 	return serve(ctx, o, log)
 }
@@ -295,7 +309,8 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 	hostingSvc := hosting.New(st, nodeSvc, runner, hosting.Config{Keyring: keyring, Catalog: apps}, log)
 	edgeSvc := edges.New(st, nodeSvc, log)
 	edgeSvc.Register(nodeSvc)
-	setupSvc := setup.New(st, keyring, setup.Config{PublicURL: o.publicURL, Events: runner}, log)
+	backupSvc := backups.New(st, backups.Config{Keyring: keyring, Ask: nodeSvc.Ask}, log)
+	setupSvc := setup.New(st, keyring, setup.Config{PublicURL: o.publicURL, Events: runner, TryBackups: backupSvc.TryPlace}, log)
 	if err := runner.Subscribe(append(hostingSvc.Subscribers(), edgeSvc.Subscribers()...)...); err != nil {
 		log.Error("cannot start", "error", err)
 		return 1
@@ -315,6 +330,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 			jobs.NewService(runner, log).Register(server)
 			nodeSvc.RegisterConsole(server)
 			hostingSvc.Register(server)
+			backupSvc.Register(server)
 		},
 	}, log)
 	if err != nil {
@@ -339,6 +355,11 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 	// The two listeners stop together: if one fails, the other shuts down.
 	serveCtx, stopServing := context.WithCancel(ctx)
 	defer stopServing()
+	backupsDone := make(chan struct{})
+	go func() {
+		backupSvc.Run(serveCtx)
+		close(backupsDone)
+	}()
 	agentErr := make(chan error, 1)
 	go func() {
 		err := nodeSvc.RunAgentListener(serveCtx, o.agentListen)
@@ -351,6 +372,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 		code = 1
 	}
 	stopServing()
+	<-backupsDone
 	if err := <-agentErr; err != nil {
 		log.Error("agent listener stopped", "error", err)
 		code = 1
@@ -393,6 +415,44 @@ func recoveryURL(ctx context.Context, o options, log *slog.Logger, stdout io.Wri
 	fmt.Fprintln(stdout, u)
 	return 0
 }
+
+// backupAccess prints what restic needs to open a project's repositories. It
+// runs as root on the control plane's server, so the audit log records no
+// user.
+func backupAccess(ctx context.Context, o options, log *slog.Logger, stdout io.Writer) int {
+	keyring, err := secrets.Load(o.keyFile)
+	if err != nil {
+		log.Error("cannot open the backups' passwords", "error", err)
+		return 1
+	}
+	st, err := openStore(ctx, o, log)
+	if err != nil {
+		log.Error("cannot open the backups' passwords", "error", err)
+		return 1
+	}
+	defer st.Close()
+	list, err := backups.New(st, backups.Config{Keyring: keyring}, log).Access(ctx, strings.TrimSpace(o.project))
+	if err != nil {
+		log.Error("cannot open the backups' passwords", "project", o.project, "error", err)
+		return 1
+	}
+	for _, a := range list {
+		note := ""
+		if a.Removed {
+			note = " (a project that was removed)"
+		}
+		fmt.Fprintf(stdout, "# %s%s, in %s\n", a.Project, note, a.Place)
+		if a.AccessKeyID != "" {
+			fmt.Fprintf(stdout, "export AWS_ACCESS_KEY_ID=%s  # and its secret in AWS_SECRET_ACCESS_KEY\n", shellQuote(a.AccessKeyID))
+		}
+		fmt.Fprintf(stdout, "export RESTIC_REPOSITORY=%s\nexport RESTIC_PASSWORD=%s\n", shellQuote(a.Repository), shellQuote(a.Password))
+	}
+	return 0
+}
+
+// shellQuote quotes a word for a shell, so that what is printed can be used
+// there.
+func shellQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
 
 // joinToken prints a join token. It runs as root on the control plane's
 // server, so the audit log records no user.

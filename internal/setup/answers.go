@@ -65,6 +65,9 @@ var labels = map[string]string{
 	"backups.remote.port":          "Port",
 	"backups.remote.user":          "Remote user",
 	"backups.remote.path":          "Remote path",
+	"backups.keep.days":            "Keep every backup",
+	"backups.keep.weeks":           "Then one a week",
+	"backups.keep.months":          "Then one a month",
 	"business.legal_name":          "Legal name",
 	"business.address":             "Address",
 	"business.country":             "Country",
@@ -267,7 +270,24 @@ func cleanBackups(in *setupv1.Backups) (*setupv1.Backups, error) {
 			return nil, err
 		}
 	}
-	return b, nil
+	return b, cleanKeep(b)
+}
+
+// cleanKeep checks how long backups are kept. Without days nothing is said, and
+// the defaults apply.
+func cleanKeep(b *setupv1.Backups) error {
+	k := b.GetKeep()
+	switch {
+	case k.GetDays() == 0 && k.GetWeeks() == 0 && k.GetMonths() == 0:
+		b.Keep = nil
+	case k.GetDays() < 1 || k.GetDays() > 366:
+		return fieldError("backups.keep.days", "enter a number of days from 1 to 366")
+	case k.GetWeeks() > 260:
+		return fieldError("backups.keep.weeks", "enter a number of weeks up to 260")
+	case k.GetMonths() > 120:
+		return fieldError("backups.keep.months", "enter a number of months up to 120")
+	}
+	return nil
 }
 
 func cleanBusiness(in *setupv1.Business) (*setupv1.Business, error) {

@@ -23,6 +23,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	setupv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/setup/v1"
@@ -59,6 +60,10 @@ type Config struct {
 	Resolver Resolver
 	// Dial opens connections for the email checks.
 	Dial func(ctx context.Context, network, address string) (net.Conn, error)
+	// TryBackups has the server try a place for backups before it is saved in
+	// the console; its error is for people. Unless required is set, a server
+	// that is not connected is no error. nil tries nothing.
+	TryBackups func(ctx context.Context, b *setupv1.Backups, s3Secret string, required bool) error
 }
 
 // Service implements the signed-in part of innkeeper.setup.v1.SetupService
@@ -109,6 +114,39 @@ func PublicAddresses(ctx context.Context, q *db.Queries) (ipv4, ipv6 string, err
 		return "", "", fmt.Errorf("read the setup answers: %w", err)
 	}
 	return a.GetIdentity().GetPublicIpv4(), a.GetIdentity().GetPublicIpv6(), nil
+}
+
+// BackupAnswers returns the stored answers on backups; never nil.
+func BackupAnswers(ctx context.Context, q *db.Queries) (*setupv1.Backups, error) {
+	row, err := q.GetInstallation(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("read the setup answers: %w", err)
+	}
+	a, err := readAnswers(row.Answers)
+	if err != nil {
+		return nil, fmt.Errorf("read the setup answers: %w", err)
+	}
+	if a.GetBackups() == nil {
+		return &setupv1.Backups{}, nil
+	}
+	return a.GetBackups(), nil
+}
+
+// S3Secret opens the stored secret key of the bucket for backups; empty if
+// there is none.
+func S3Secret(ctx context.Context, q *db.Queries, keyring *secrets.Keyring) (string, error) {
+	sealed, err := q.GetSettingsSecret(ctx, SecretS3)
+	if store.IsNotFound(err) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("read the bucket's secret key: %w", err)
+	}
+	b, err := keyring.Open(sealed, secretAAD(SecretS3))
+	if err != nil {
+		return "", fmt.Errorf("open the bucket's secret key: %w", err)
+	}
+	return string(b), nil
 }
 
 type Service struct {
@@ -338,6 +376,11 @@ func (s *Service) Save(ctx context.Context, who Actor, in Input) error {
 	if len(toStore) > 0 && s.keyring == nil {
 		return errors.New("no key-encryption key to seal secrets with")
 	}
+	if who.Source == "console" {
+		if err := s.tryBackups(ctx, a, sec); err != nil {
+			return err
+		}
+	}
 
 	now := s.cfg.Now()
 	return s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
@@ -416,6 +459,50 @@ func (s *Service) Save(ctx context.Context, who Actor, in Input) error {
 		}
 		return s.publish(ctx, tx, changed)
 	})
+}
+
+// tryBackups has the server try the place for backups in new answers, if it is
+// another one, or has another key.
+func (s *Service) tryBackups(ctx context.Context, a *setupv1.SetupAnswers, sec *setupv1.SetupSecrets) error {
+	if s.cfg.TryBackups == nil {
+		return nil
+	}
+	q := s.store.Queries()
+	row, err := q.GetInstallation(ctx)
+	if err != nil {
+		return err
+	}
+	old, err := readAnswers(row.Answers)
+	if err != nil {
+		return err
+	}
+	was, is := proto.CloneOf(old.GetBackups()), proto.CloneOf(a.GetBackups())
+	if was != nil {
+		was.Keep = nil
+	}
+	if is != nil {
+		is.Keep = nil
+	}
+	if proto.Equal(was, is) && (sec == nil || sec.S3SecretKey == nil) {
+		return nil
+	}
+	secret := ""
+	if is.GetTarget() == setupv1.BackupTarget_BACKUP_TARGET_S3 {
+		if sec != nil && sec.S3SecretKey != nil {
+			secret = strings.TrimSpace(sec.GetS3SecretKey())
+		} else if s.keyring != nil {
+			if secret, err = S3Secret(ctx, q, s.keyring); err != nil {
+				return err
+			}
+		}
+		if secret == "" {
+			return nil // the answer is not whole yet
+		}
+	}
+	if err := s.cfg.TryBackups(ctx, is, secret, row.SetupFinishedAt != nil); err != nil {
+		return fieldError("backups.target", "this place cannot be used: %v", err)
+	}
+	return nil
 }
 
 // secretAAD binds a sealed secret to its name.

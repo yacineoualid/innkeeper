@@ -167,9 +167,13 @@ func appliedItems(a *setupv1.SetupAnswers, server *db.Node, roles string) []*set
 		items = append(items, &setupv1.AppliedItem{
 			Title: "Backups", Applied: true, Detail: "No backups for now. You can choose a target in Settings.",
 		})
+	case setupv1.BackupTarget_BACKUP_TARGET_REMOTE:
+		items = append(items, &setupv1.AppliedItem{
+			Title: "Backups", Detail: "Backups over SSH come in a later version. Until then, nothing is backed up: you can choose a directory or a bucket in Settings.",
+		})
 	default:
 		items = append(items, &setupv1.AppliedItem{
-			Title: "Backups", Detail: "Backups to the target you chose start with Personal server (P1).",
+			Title: "Backups", Applied: true, Detail: "Every project is backed up each night to the place you chose.",
 		})
 	}
 	if commercial(a) {
