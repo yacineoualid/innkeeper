@@ -37,6 +37,8 @@ Innkeeper installer.
 Usage:
   sudo bash install.sh [options]              Install or upgrade the main server
   sudo bash install.sh --join TOKEN [options] Add this server to an installation
+  sudo bash install.sh --restore KIT [options]
+                                              Rebuild a lost main server
   bash install.sh --check [options]           Run only the preflight checks
 
 Main server:
@@ -55,6 +57,17 @@ Main server:
   --ai-key-file FILE     With --config: the AI provider's API key
   --smtp-password-file FILE
                          With --config: the email relay's password
+
+A lost main server, on a new one:
+  --restore KIT          Install, then put Innkeeper and all its projects back
+                         from the backups. KIT is the file with the recovery
+                         kit. It shows what comes back, and asks.
+  --backups PLACE        Where the backups are now, if that is not what the kit
+                         says, such as the directory where their disk is mounted
+  --s3-access-key ID     Access key of the bucket, if the kit's is gone
+  --s3-secret-file FILE  Its secret key; without it, the installer asks
+  --tls-cert, --tls-key  A new certificate for the panel, if the old one is gone
+  --yes                  Do not ask
 
 Secondary server:
   --join TOKEN           Join token from Servers in the main installation's
@@ -90,6 +103,10 @@ config_file=""
 s3_secret_file=""
 ai_key_file=""
 smtp_password_file=""
+restore_kit=""
+backups_at=""
+s3_access_key=""
+yes=false
 unsupported_os=false
 force=false
 panel_port=$DEFAULT_PANEL_PORT
@@ -127,11 +144,15 @@ parse_args() {
 		--check) check_only=true ;;
 		--unsupported-os) unsupported_os=true ;;
 		--force) force=true ;;
-		--join | --from | --version | --public-url | --tls-cert | --tls-key | --agent-address | \
+		--yes) yes=true ;;
+		--join | --restore | --backups | --s3-access-key | --from | --version | --public-url | --tls-cert | --tls-key | --agent-address | \
 			--config | --s3-secret-file | --ai-key-file | --smtp-password-file)
 			if (($# == 0)) || [[ -z $1 ]]; then usage_error "$arg needs a value"; fi
 			case $arg in
 			--join) join_token=$1 mode=join ;;
+			--restore) restore_kit=$1 ;;
+			--backups) backups_at=$1 ;;
+			--s3-access-key) s3_access_key=$1 ;;
 			--from) from_dir=$1 ;;
 			--version) release=$1 ;;
 			--public-url) public_url=$1 ;;
@@ -151,7 +172,7 @@ parse_args() {
 
 	if [[ $mode == join ]]; then
 		local opt var
-		for opt in public-url:public_url tls-cert:tls_cert tls-key:tls_key agent-address:agent_address \
+		for opt in restore:restore_kit public-url:public_url tls-cert:tls_cert tls-key:tls_key agent-address:agent_address \
 			config:config_file s3-secret-file:s3_secret_file ai-key-file:ai_key_file \
 			smtp-password-file:smtp_password_file; do
 			var=${opt#*:}
@@ -166,6 +187,21 @@ parse_args() {
 			usage_error "this is not a join token: copy it again from Servers in the main installation's console"
 	elif $force; then
 		usage_error "--force goes with --join"
+	fi
+	if [[ -n $restore_kit ]]; then
+		readable "$restore_kit" --restore
+		# The settings are the backup's, and passkeys work under its address only.
+		local opt var
+		for opt in public-url:public_url agent-address:agent_address config:config_file; do
+			var=${opt#*:}
+			[[ -z ${!var} ]] || usage_error "--${opt%%:*} is not for --restore: the settings come from the backup"
+		done
+	elif [[ -n $backups_at ]]; then
+		usage_error "--backups goes with --restore"
+	elif [[ -n $s3_access_key ]]; then
+		usage_error "--s3-access-key goes with --restore"
+	elif $yes; then
+		usage_error "--yes goes with --restore"
 	fi
 
 	if [[ -n $from_dir ]]; then
@@ -188,9 +224,11 @@ parse_args() {
 	fi
 	if [[ -n $tls_cert || -n $tls_key ]]; then
 		[[ -n $tls_cert && -n $tls_key ]] || usage_error "--tls-cert and --tls-key go together"
-		[[ $public_url == https://* ]] || usage_error "--tls-cert needs --public-url https://…, the name on the certificate"
 		readable "$tls_cert" --tls-cert
 		readable "$tls_key" --tls-key
+	fi
+	if [[ -n $tls_cert && -z $restore_kit ]]; then
+		[[ $public_url == https://* ]] || usage_error "--tls-cert needs --public-url https://…, the name on the certificate"
 		# Without the edge (ADR-0006), the panel itself listens on the URL's
 		# port, and it runs without the right to use ports below 1024.
 		local hostport=${public_url#https://}
@@ -216,7 +254,7 @@ parse_args() {
 	local secret
 	for secret in s3_secret_file ai_key_file smtp_password_file; do
 		if [[ -n ${!secret} ]]; then
-			[[ -n $config_file ]] || usage_error "--${secret//_/-} goes with --config"
+			[[ -n $config_file || $secret == s3_secret_file && -n $restore_kit ]] || usage_error "--${secret//_/-} goes with --config"
 			readable "${!secret}" "--${secret//_/-}"
 		fi
 	done
@@ -518,7 +556,10 @@ check_agent() {
 	if [[ -e $root/etc/systemd/system/multi-user.target.wants/innkeeper-core.service ]]; then own=true; fi
 	case $mode in
 	main)
-		if ! $own; then
+		if ! $own && [[ -n $restore_kit ]]; then
+			fail "This server is part of the installation at $joined_address." \
+				"Rebuild a lost server on a new one, or remove this one there first and delete $AGENT_DIR."
+		elif ! $own; then
 			mode=agent
 			pass "This server joined the installation at $joined_address: only its agent is upgraded"
 		fi
@@ -965,9 +1006,34 @@ EOF
 	fi
 }
 
+# restore_core puts Innkeeper back from its backup, instead of setting it up.
+restore_core() {
+	step "Putting Innkeeper back from its backup"
+	local args=(--kit "$restore_kit" --detach)
+	if [[ -n $backups_at ]]; then args+=(--repository "$backups_at"); fi
+	if [[ -n $s3_access_key ]]; then args+=(--s3-access-key "$s3_access_key"); fi
+	if [[ -n $s3_secret_file ]]; then args+=(--s3-secret-file "$s3_secret_file"); fi
+	if [[ -n $tls_cert ]]; then args+=(--panel-cert "$tls_cert" --panel-key "$tls_key"); fi
+	if $yes; then args+=(--yes); fi
+	innkeeper-core restore "${args[@]}" ||
+		die "Innkeeper was not put back. It is installed: once that is mended, run this again, or \"innkeeper-core restore --kit $restore_kit\""
+	local ports=("$AGENT_PORT") listen
+	listen=$(env_get INNKEEPER_LISTEN)
+	if [[ -n $(env_get INNKEEPER_TLS_CERT) ]]; then ports+=("${listen##*:}"); fi
+	step "Firewall"
+	open_ports "${ports[@]}"
+	start_edge
+	step "The projects"
+	innkeeper-core restore --follow
+}
+
 install_main() {
 	install_postgres
 	install_packages innkeeper-agent innkeeper-edge innkeeper
+	if [[ -n $restore_kit ]]; then
+		restore_core
+		return
+	fi
 	configure_core
 	start_core
 	start_edge

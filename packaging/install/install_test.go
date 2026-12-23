@@ -406,6 +406,15 @@ func TestArguments(t *testing.T) {
 		{[]string{"--smtp-password-file", file}, "--smtp-password-file goes with --config"},
 		{[]string{"--config", "/nonexistent"}, "--config: cannot read /nonexistent"},
 		{[]string{"--version", "latest"}, "is not a version"},
+		{[]string{"--restore", "/nonexistent"}, "--restore: cannot read /nonexistent"},
+		{[]string{"--restore", file, "--join", token}, "--restore is for the main server"},
+		{[]string{"--restore", file, "--public-url", "https://panel.example.com:8443"}, "--public-url is not for --restore"},
+		{[]string{"--restore", file, "--config", file}, "--config is not for --restore"},
+		{[]string{"--restore", file, "--smtp-password-file", file}, "--smtp-password-file goes with --config"},
+		{[]string{"--restore", file, "--tls-key", file}, "--tls-cert and --tls-key go together"},
+		{[]string{"--backups", "/mnt"}, "--backups goes with --restore"},
+		{[]string{"--s3-access-key", "x"}, "--s3-access-key goes with --restore"},
+		{[]string{"--yes"}, "--yes goes with --restore"},
 		{[]string{"--from", "/nonexistent"}, "is not a directory"},
 		{[]string{"--from", t.TempDir(), "--version", "v0.1.0"}, "leave it out with --from"},
 	} {
@@ -418,6 +427,9 @@ func TestArguments(t *testing.T) {
 	code, out := run(t, healthy(), "", "--help")
 	if code != 0 || !strings.Contains(out, "sudo bash install.sh --join TOKEN") {
 		t.Errorf("--help = %d %q", code, out)
+	}
+	if code, out := run(t, healthy(), "", "--check", "--restore", file, "--s3-secret-file", file, "--s3-access-key", "x", "--backups", "/mnt", "--tls-cert", file, "--tls-key", file, "--yes"); code != 0 {
+		t.Errorf("--restore with all that goes with it = %d %q", code, out)
 	}
 	// Plain http is fine on localhost, for an SSH tunnel.
 	if code, out := run(t, healthy(), "", "--check", "--public-url", "http://localhost:8443/"); code != 0 {
