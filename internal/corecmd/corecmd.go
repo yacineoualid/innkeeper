@@ -16,6 +16,7 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"slices"
 	"strings"
 	"syscall"
@@ -95,6 +96,7 @@ type options struct {
 	keyFile      string
 	agentListen  string
 	agentAddress string
+	withoutCopy  bool
 	showVersion  bool
 	email        string // recovery-url only
 	roles        string // join-token only
@@ -151,6 +153,8 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	fs.StringVar(&o.agentAddress, "agent-address", env.get("INNKEEPER_AGENT_ADDRESS", ""),
 		"host:port that servers dial to reach the agent listener; defaults to the public URL's host on port "+
 			nodes.DefaultAgentPort+" (INNKEEPER_AGENT_ADDRESS)")
+	fs.BoolVar(&o.withoutCopy, "migrate-without-copy", env.get("INNKEEPER_MIGRATE_WITHOUT_COPY", "") == "yes",
+		"update the database's tables even if it cannot be copied first (INNKEEPER_MIGRATE_WITHOUT_COPY=yes)")
 	fs.StringVar(&o.logLevel, "log-level", env.get("INNKEEPER_LOG_LEVEL", "info"), "log level: debug, info, warn or error")
 	fs.StringVar(&o.logFormat, "log-format", env.get("INNKEEPER_LOG_FORMAT", "text"), "log format: text or json")
 	fs.BoolVar(&o.showVersion, "version", false, "print the version and exit")
@@ -247,13 +251,30 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	return serve(ctx, o, log)
 }
 
-// openStore connects to the database and applies migrations.
+// stateDir is the control plane's own folder: systemd's, or where its key is.
+func stateDir(o options) string {
+	if d := os.Getenv("STATE_DIRECTORY"); d != "" {
+		return d
+	}
+	return filepath.Dir(o.keyFile)
+}
+
+// openStore connects to the database and applies migrations, after it copied
+// what they are about to change.
 func openStore(ctx context.Context, o options, log *slog.Logger) (*store.Store, error) {
 	connectCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	st, err := store.Open(connectCtx, o.databaseURL)
 	if err != nil {
 		return nil, err
+	}
+	if err := st.CopyBeforeMigrate(ctx, o.databaseURL, filepath.Join(stateDir(o), "copies"), time.Now(), log); err != nil {
+		if !o.withoutCopy {
+			st.Close()
+			return nil, fmt.Errorf("this version changes the database, which could not be copied before that: %w. "+
+				"To go on without a copy, start it once with INNKEEPER_MIGRATE_WITHOUT_COPY=yes", err)
+		}
+		log.Warn("the database is changed without a copy of it", "error", err)
 	}
 	if err := st.Migrate(ctx, log); err != nil {
 		st.Close()
