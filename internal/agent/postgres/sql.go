@@ -77,7 +77,7 @@ func (s *Server) open(ctx context.Context, db string) (Session, error) {
 	}
 	sess, err := connect(ctx, db)
 	if err != nil {
-		s.ready = false
+		s.ready.Store(false)
 	}
 	return sess, err
 }

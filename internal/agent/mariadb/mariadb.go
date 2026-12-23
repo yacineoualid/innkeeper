@@ -21,6 +21,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/yacineoualid/innkeeper/internal/agent/sysfile"
@@ -169,7 +170,7 @@ type Server struct {
 	Wait time.Duration
 
 	mu    sync.Mutex
-	ready bool
+	ready atomic.Bool
 	// owners is held while a database's owner is changed or used.
 	owners sync.Mutex
 	// adopted says that every database was looked through for what temporary
@@ -188,7 +189,7 @@ func (s *Server) Installed() bool { return s.exists(binary) }
 func (s *Server) Ensure(ctx context.Context) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.ready {
+	if s.ready.Load() {
 		return nil
 	}
 	fam, err := familyOf(s.OS)
@@ -237,7 +238,7 @@ FLUSH PRIVILEGES;
 `); err != nil {
 		return err
 	}
-	s.ready = true
+	s.ready.Store(true)
 	return nil
 }
 
@@ -294,7 +295,7 @@ func (s *Server) sql(ctx context.Context, script string) (string, error) {
 	}
 	out, err := run(ctx, script)
 	if err != nil {
-		s.ready = false
+		s.ready.Store(false)
 	}
 	return out, err
 }

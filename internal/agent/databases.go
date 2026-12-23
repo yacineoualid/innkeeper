@@ -25,6 +25,7 @@ import (
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	"github.com/yacineoualid/innkeeper/internal/agent/dbtools"
+	"github.com/yacineoualid/innkeeper/internal/agent/dump"
 	"github.com/yacineoualid/innkeeper/internal/agent/mariadb"
 	"github.com/yacineoualid/innkeeper/internal/agent/postgres"
 	"github.com/yacineoualid/innkeeper/internal/agent/webstack"
@@ -47,6 +48,11 @@ type Engine interface {
 	CreateTemporaryUser(ctx context.Context, databases []string, expires time.Time) (name, password string, err error)
 	// DropExpiredTemporaryUsers drops those that expired by now.
 	DropExpiredTemporaryUsers(ctx context.Context, now time.Time) (int, error)
+	// DropTemporaryUser drops one at once.
+	DropTemporaryUser(ctx context.Context, name string) error
+	// Dump writes a database to files, as a temporary user of it
+	// (ADR-0028). A *dump.PartialError says what they lack.
+	Dump(ctx context.Context, r dump.Request) error
 }
 
 // databases reconciles databases and their users (ADR-0023). It installs

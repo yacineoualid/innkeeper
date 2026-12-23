@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"io"
 	"log/slog"
 	"maps"
 	"os"
@@ -21,6 +22,7 @@ import (
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	"github.com/yacineoualid/innkeeper/internal/agent/dbtools"
+	"github.com/yacineoualid/innkeeper/internal/agent/dump"
 	"github.com/yacineoualid/innkeeper/internal/hosting/database"
 )
 
@@ -31,6 +33,7 @@ type fakeEngine struct {
 	user      database.User
 	fail      error
 	ensureErr error
+	dump      func(context.Context, dump.Request) error
 }
 
 func (f *fakeEngine) Installed() bool { return f.installed }
@@ -70,6 +73,22 @@ func (f *fakeEngine) Sizes(_ context.Context, names []string) (map[string]uint64
 		out[n] = uint64(1000 * (i + 1))
 	}
 	return out, f.fail
+}
+
+func (f *fakeEngine) DropTemporaryUser(_ context.Context, name string) error {
+	f.calls = append(f.calls, "drop temporary "+name)
+	return f.fail
+}
+
+func (f *fakeEngine) Dump(ctx context.Context, r dump.Request) error {
+	f.calls = append(f.calls, "dump "+r.Database+" as "+r.User)
+	if err := r.Write(".sql", func(w io.Writer) error { _, err := io.WriteString(w, "-- "+r.Database); return err }); err != nil {
+		return err
+	}
+	if f.dump != nil {
+		return f.dump(ctx, r)
+	}
+	return nil
 }
 
 func (f *fakeEngine) CreateTemporaryUser(_ context.Context, dbs []string, expires time.Time) (string, string, error) {

@@ -100,7 +100,9 @@ func clientUserSQL(ctx context.Context, user, password, db, script string) error
 	return nil
 }
 
-// definition is a view, routine, trigger or event in a database.
+// definition is a view, routine, trigger or event in a database. In lists, the
+// triggers of one table that run at the same moment are in the order in which
+// they run, which is that in which they were made.
 type definition struct{ db, kind, name string }
 
 func (d definition) String() string { return strings.ToLower(d.kind) + " " + d.db + "." + d.name }
@@ -109,10 +111,17 @@ func (d definition) String() string { return strings.ToLower(d.kind) + " " + d.d
 const madeByTemporary = `DEFINER LIKE 'ik\\_tmp\\_%'`
 
 // temporaryDefinitions lists what temporary users made: in some databases, or
-// with none given, in all. Triggers of one table that run at the same moment
-// run in the order in which they were made, so if one of them is listed, all
-// are, in that order.
+// with none given, in all. If one of the triggers that run at the same moment
+// is listed, all are, so that they can be made again in their order.
 func (s *Server) temporaryDefinitions(ctx context.Context, dbs []string) ([]definition, error) {
+	return s.definitions(ctx, dbs, true)
+}
+
+func (s *Server) definitions(ctx context.Context, dbs []string, temporary bool) ([]definition, error) {
+	made := madeByTemporary
+	if !temporary {
+		made = "DEFINER IS NOT NULL" // all
+	}
 	in := func(column string) string {
 		if len(dbs) == 0 {
 			return ""
@@ -124,14 +133,14 @@ func (s *Server) temporaryDefinitions(ctx context.Context, dbs []string) ([]defi
 		return " AND " + column + " IN (" + strings.Join(quoted, ", ") + ")"
 	}
 	rows, err := s.query(ctx, `SELECT 'VIEW' AS kind, HEX(TABLE_SCHEMA) AS db, HEX(TABLE_NAME) AS name, 0 AS ord
-FROM information_schema.VIEWS WHERE `+madeByTemporary+in("TABLE_SCHEMA")+`
+FROM information_schema.VIEWS WHERE `+made+in("TABLE_SCHEMA")+`
 UNION ALL SELECT ROUTINE_TYPE, HEX(ROUTINE_SCHEMA), HEX(ROUTINE_NAME), 0
-FROM information_schema.ROUTINES WHERE ROUTINE_TYPE IN ('FUNCTION', 'PROCEDURE') AND `+madeByTemporary+in("ROUTINE_SCHEMA")+`
+FROM information_schema.ROUTINES WHERE ROUTINE_TYPE IN ('FUNCTION', 'PROCEDURE') AND `+made+in("ROUTINE_SCHEMA")+`
 UNION ALL SELECT 'EVENT', HEX(EVENT_SCHEMA), HEX(EVENT_NAME), 0
-FROM information_schema.EVENTS WHERE `+madeByTemporary+in("EVENT_SCHEMA")+`
+FROM information_schema.EVENTS WHERE `+made+in("EVENT_SCHEMA")+`
 UNION ALL SELECT 'TRIGGER', HEX(t.TRIGGER_SCHEMA), HEX(t.TRIGGER_NAME), t.ACTION_ORDER
 FROM information_schema.TRIGGERS t WHERE EXISTS (SELECT 1 FROM information_schema.TRIGGERS o
-WHERE o.`+madeByTemporary+` AND o.TRIGGER_SCHEMA = t.TRIGGER_SCHEMA AND o.EVENT_OBJECT_TABLE = t.EVENT_OBJECT_TABLE
+WHERE o.`+made+` AND o.TRIGGER_SCHEMA = t.TRIGGER_SCHEMA AND o.EVENT_OBJECT_TABLE = t.EVENT_OBJECT_TABLE
 AND o.EVENT_MANIPULATION = t.EVENT_MANIPULATION AND o.ACTION_TIMING = t.ACTION_TIMING)`+in("t.TRIGGER_SCHEMA")+";\n")
 	if err != nil {
 		return nil, err
@@ -146,13 +155,15 @@ AND o.EVENT_MANIPULATION = t.EVENT_MANIPULATION AND o.ACTION_TIMING = t.ACTION_T
 		name, err2 := hex.DecodeString(r["name"])
 		at, err3 := strconv.Atoi(r["ord"])
 		if err := errors.Join(err1, err2, err3); err != nil {
-			return nil, fmt.Errorf("read what temporary users made: %w", err)
+			return nil, fmt.Errorf("read the name of a view, routine, trigger or event: %w", err)
 		}
 		if checkName(string(db)) == nil {
 			list = append(list, ordered{definition{string(db), r["kind"], string(name)}, at})
 		}
 	}
-	slices.SortStableFunc(list, func(a, b ordered) int { return cmp.Compare(a.at, b.at) })
+	slices.SortFunc(list, func(a, b ordered) int {
+		return cmp.Or(cmp.Compare(a.at, b.at), cmp.Compare(a.db, b.db), cmp.Compare(a.kind, b.kind), cmp.Compare(a.name, b.name))
+	})
 	out := make([]definition, len(list))
 	for i, d := range list {
 		out[i] = d.definition
@@ -184,15 +195,41 @@ var statementColumn = map[string]string{
 	"TRIGGER": "SQL Original Statement", "EVENT": "Create Event",
 }
 
-func (s *Server) adoptOne(ctx context.Context, d definition) error {
+// Definition is a view, routine, trigger or event, as a dump has it.
+type Definition struct {
+	Kind string `json:"kind"`
+	Name string `json:"name"`
+	// Statement makes it, or takes the place of one with its name. Whoever
+	// runs it becomes its definer.
+	Statement string `json:"statement"`
+	// Settings are the session's variables with which it was made.
+	Settings map[string]string `json:"settings,omitempty"`
+}
+
+// definitionSettings are the variables that decide what a statement means.
+var definitionSettings = []string{"sql_mode", "collation_connection", "time_zone"}
+
+// read has MariaDB show a definition.
+func (s *Server) read(ctx context.Context, d definition) (Definition, error) {
+	out := Definition{Kind: d.kind, Name: d.name, Settings: map[string]string{}}
 	rows, err := s.query(ctx, "SHOW CREATE "+d.kind+" "+ident(d.db)+"."+ident(d.name)+";\n")
 	if err != nil {
-		return err
+		return out, err
 	}
 	if len(rows) != 1 {
-		return errors.New("MariaDB does not show it")
+		return out, errors.New("MariaDB does not show it")
 	}
-	create, err := withoutDefiner(rows[0][statementColumn[d.kind]])
+	for _, v := range definitionSettings {
+		if value, ok := rows[0][v]; ok {
+			out.Settings[v] = value
+		}
+	}
+	out.Statement, err = withoutDefiner(rows[0][statementColumn[d.kind]])
+	return out, err
+}
+
+func (s *Server) adoptOne(ctx context.Context, d definition) error {
+	def, err := s.read(ctx, d)
 	if err != nil {
 		return err
 	}
@@ -203,12 +240,12 @@ func (s *Server) adoptOne(ctx context.Context, d definition) error {
 	// no more than the project. The client takes 15 characters at most.
 	end := "ik" + database.GeneratePassword()[:13]
 	var script strings.Builder
-	for _, v := range []string{"sql_mode", "collation_connection", "time_zone"} {
-		if value, ok := rows[0][v]; ok {
+	for _, v := range definitionSettings {
+		if value, ok := def.Settings[v]; ok {
 			script.WriteString("SET SESSION " + v + " = " + literal(value) + ";\n")
 		}
 	}
-	script.WriteString("DELIMITER " + end + "\n" + create + "\n" + end + "\n")
+	script.WriteString("DELIMITER " + end + "\n" + def.Statement + "\n" + end + "\n")
 	return s.asOwner(ctx, d.db, script.String())
 }
 

@@ -19,6 +19,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/yacineoualid/innkeeper/internal/agent/sysfile"
@@ -152,7 +153,7 @@ type Server struct {
 	Wait time.Duration
 
 	mu    sync.Mutex
-	ready bool
+	ready atomic.Bool
 }
 
 // New returns the Server for a real server.
@@ -170,7 +171,7 @@ func (s *Server) Installed() bool {
 func (s *Server) Ensure(ctx context.Context) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.ready {
+	if s.ready.Load() {
 		return nil
 	}
 	fam, err := familyOf(s.OS)
@@ -222,7 +223,7 @@ func (s *Server) Ensure(ctx context.Context) error {
 	if err := s.harden(ctx); err != nil {
 		return err
 	}
-	s.ready = true
+	s.ready.Store(true)
 	return nil
 }
 
