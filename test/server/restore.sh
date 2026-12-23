@@ -78,7 +78,8 @@ files() {
 		cd "$1"
 		find . -type d -printf '%y %m %U:%G %p\n' | sort -k4
 		find . -type l -printf '%y %U:%G %p -> %l\n' | sort -k3
-		find . -type f -printf '%m %U:%G %TY%Tm%Td%TH%TM %p\n' | sort -k4
+		# To the second, as a backup has the times: a half one counts as a whole.
+		find . -type f -printf '%m %U:%G %T@ %p\n' | awk '$3 ~ /^[0-9]+\.[0-9]+$/ { $3 = sprintf("%d", $3 + 0.5) } { print }' | sort -k4
 		find . -type f -print0 | sort -z | xargs -0 sha256sum
 	)
 }
