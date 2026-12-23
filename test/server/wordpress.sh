@@ -65,10 +65,11 @@ kind() {
 }
 
 check_watch() {
-	local domain=$1 end=$((SECONDS + 900)) now seen='' last='' page asked=0
+	local domain=$1 end=$((SECONDS + 900)) answer now seen='' last='' page asked=0
 	while ((SECONDS < end)); do
 		for page in / /wp-admin/install.php /wp-admin/setup-config.php; do
-			now=$(kind "$(apache "$domain" "$page")")
+			answer=$(apache "$domain" "$page")
+			now=$(kind "$answer")
 			asked=$((asked + 1))
 			# Of the installer's own pages, "nothing" is right until WordPress
 			# is there; it then says that it is installed, without a form.
@@ -76,7 +77,14 @@ check_watch() {
 				[[ $now == "$last" ]] || seen+="${seen:+, }$now"
 				last=$now
 			elif [[ $now == installer && $last != wordpress ]]; then
-				fail "$page answered before the site was WordPress"
+				# WordPress may have taken the page's place since the home page was
+				# asked for. Then it is there, set up, and offers no step.
+				if [[ $answer != *'<form'* && $answer != *'step='* && $(kind "$(apache "$domain" /)") == wordpress ]]; then
+					seen+=", wordpress"
+					last=wordpress
+					break
+				fi
+				fail "$page answered before the site was WordPress: ${answer:0:300}"
 				seen+=", $page"
 				last=installer
 			fi
