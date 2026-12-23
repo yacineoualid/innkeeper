@@ -31,6 +31,9 @@ type Host struct {
 	// Owner is the service's user, and Chown gives it a folder.
 	Owner func() (uid, gid int, err error)
 	Chown func(name string, uid, gid int) error
+	// Adopt gives it a folder with all that is in it, if that is another's; nil
+	// leaves it alone.
+	Adopt func(name string, uid, gid int) error
 	// HTTP reaches buckets when a place is tried.
 	HTTP *http.Client
 	Now  func() time.Time
@@ -38,7 +41,10 @@ type Host struct {
 	Free func(dir string) (uint64, error)
 	// Run does a reading, whose Task and secrets are in dir; nil has a sandbox
 	// do it.
-	Run      func(ctx context.Context, dir, unit string, src Source, w io.Writer) error
+	Run func(ctx context.Context, dir, unit string, src Source, w io.Writer) error
+	// Beside says that this is not the agent, which may have readings of its
+	// own.
+	Beside   bool
 	readings chan struct{}
 	once     sync.Once
 	// sweep is SweepReadings.
@@ -48,7 +54,7 @@ type Host struct {
 // NewHost returns the Host of a real server.
 func NewHost(tool func(ctx context.Context, tool string) error) *Host {
 	return &Host{
-		Root: "/", Tool: tool, Owner: lookupUser, Chown: os.Chown, Now: time.Now,
+		Root: "/", Tool: tool, Owner: lookupUser, Chown: os.Chown, Adopt: adoptFolder, Now: time.Now,
 		// No redirects: a signed request is for one address.
 		HTTP: &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
 	}
@@ -122,7 +128,11 @@ func (h *Host) prepare(t Task, p Place, folder, password string) error {
 		return err
 	}
 	s3, err := h.locate(&t, p, folder, func() (string, error) {
-		return prepareDirectory(h.Root, p.Directory, folder, uid, gid, h.Chown)
+		at, err := prepareDirectory(h.Root, p.Directory, folder)
+		if err != nil {
+			return "", err
+		}
+		return at, errors.Join(h.adopt(at, uid, gid), h.Chown(at, uid, gid))
 	}, h.dir(t.Account, RepositoryLink))
 	if err != nil {
 		return err
@@ -142,6 +152,13 @@ func (h *Host) prepare(t Task, p Place, folder, password string) error {
 		return err
 	}
 	return h.write(t.Account, map[string][]byte{TaskFile: task, PasswordFile: []byte(password), S3File: []byte(s3)})
+}
+
+func (h *Host) adopt(at string, uid, gid int) error {
+	if h.Adopt == nil {
+		return nil
+	}
+	return h.Adopt(at, uid, gid)
 }
 
 func (h *Host) write(acct string, files map[string][]byte) error {

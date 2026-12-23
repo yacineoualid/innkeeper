@@ -3,6 +3,10 @@
 package backup
 
 import (
+	"archive/tar"
+	"context"
+	"encoding/json"
+	"errors"
 	"io"
 	"os"
 	"os/exec"
@@ -10,6 +14,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"golang.org/x/sys/unix"
 
@@ -223,5 +228,176 @@ func TestLiveOwn(t *testing.T) {
 	cmd.Stderr = io.Discard
 	if b, err := cmd.Output(); err != nil || string(b) != "INNKEEPER_PUBLIC_URL=https://x\n" {
 		t.Errorf("read back %q, %v", b, err)
+	}
+
+	// As a restore reads it, from a disk that is found again.
+	repository := h.Root + "/mnt/disk/control-plane/" + testRepository
+	if err := errors.Join(os.MkdirAll(filepath.Dir(repository), 0o755), os.Rename(root+"/repo", repository)); err != nil { //nolint:gosec // a test's
+		t.Fatal(err)
+	}
+	h.Run = func(ctx context.Context, dir, _ string, _ Source, w io.Writer) error {
+		var task Task
+		b, _ := os.ReadFile(dir + "/task") //nolint:gosec // a test's
+		if err := json.Unmarshal(b, &task); err != nil {
+			return err
+		}
+		if task.Read.Path != "" { // what a backup has at /innkeeper is in the test's folder here
+			task.Read.Path = s.own
+			b, _ = json.Marshal(task)
+			write(t, dir+"/task", string(b), 0o600)
+		}
+		write(t, root+"/restic-here", "#!/bin/sh\nRESTIC_REPOSITORY="+dir+"/repository exec "+restic+" \"$@\"\n", 0o700)
+		return (&service{restic: root + "/restic-here", credentials: dir, cache: s.cache, tmp: s.tmp, log: io.Discard}).read(ctx, w)
+	}
+	src := Source{Account: Own, Repository: testRepository, Password: key, Place: Place{Directory: "/mnt/disk"}}
+	list, err := h.Snapshots(t.Context(), src)
+	if err != nil || len(list) != 2 || list[1].ID != first.Snapshot || list[0].Backup != testID || list[0].At.Before(list[1].At) || list[0].Files != 8 || list[0].EndedAt.Before(list[0].At) {
+		t.Fatalf("the backups %+v, %v", list, err)
+	}
+	src.Snapshot = list[0].ID
+	r, err := h.Reader(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	pr, pw := io.Pipe()
+	go func() { _ = pw.CloseWithError(r.CopyFolder(t.Context(), ownbackup.Inside, Tar, pw)) }()
+	for a := tar.NewReader(pr); ; {
+		e, err := a.Next()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		names = append(names, e.Name)
+	}
+	if !slices.Contains(names, "kek") || !slices.Contains(names, "etc/tls/panel.crt") || !slices.Contains(names, "agent/node.pem") {
+		t.Errorf("the archive has %q", names)
+	}
+	src.Password = ownbackup.NewKey()
+	if _, err := h.Snapshots(t.Context(), src); err == nil || !strings.Contains(err.Error(), "another password") {
+		t.Errorf("with another key: %v", err)
+	}
+}
+
+// TestSnapshots: what a repository says of its backups, and what else may be in
+// it.
+func TestSnapshots(t *testing.T) {
+	h := host(t)
+	h.Beside = true
+	write(t, h.Root+readDir+"/0123/password", "the agent's", 0o600)
+	if err := os.MkdirAll(h.Root+"/mnt/disk/projects/"+testRepository, 0o755); err != nil { //nolint:gosec // a test's
+		t.Fatal(err)
+	}
+	other := strings.Repeat("b", 64)
+	var task string
+	answer := `[
+{"time":"2026-12-22T02:00:00Z","tags":["innkeeper","backup-` + testID + `","nightly"],"id":"` + testSnapshot + `","summary":{"backup_end":"2026-12-22T02:01:00Z","total_files_processed":5,"total_bytes_processed":70,"data_added":9,"data_added_packed":8}},
+{"time":"2026-12-23T02:00:00Z","tags":["innkeeper","backup-` + testRepository + `","before-restore"],"id":"` + other + `"},
+{"time":"2026-12-24T02:00:00Z","tags":["innkeeper-first-pass"],"id":"` + strings.Repeat("c", 64) + `"},
+{"time":"2026-12-24T02:00:00Z","tags":["innkeeper","backup-../x"],"id":"` + strings.Repeat("d", 64) + `"},
+{"time":"2026-12-24T02:00:00Z","id":"` + strings.Repeat("e", 64) + `"},
+{"time":"2026-12-24T02:00:00Z","tags":["innkeeper","backup-` + testID + `"],"id":"latest"}
+]`
+	h.Run = func(_ context.Context, dir, _ string, _ Source, w io.Writer) error {
+		b, _ := os.ReadFile(dir + "/task") //nolint:gosec // a test's
+		task = string(b)
+		_, err := io.WriteString(w, answer)
+		return err
+	}
+	src := Source{Account: "alice", Repository: testRepository, Password: testPassword, Place: Place{Directory: "/mnt/disk"}}
+	got, err := h.Snapshots(t.Context(), src)
+	at := time.Date(2026, 12, 22, 2, 0, 0, 0, time.UTC)
+	want := []Snapshot{
+		{ID: other, Backup: testRepository, BeforeRestore: true, At: at.Add(24 * time.Hour), EndedAt: at.Add(24 * time.Hour)},
+		{ID: testSnapshot, Backup: testID, Nightly: true, At: at, EndedAt: at.Add(time.Minute), Files: 5, Bytes: 70, Added: 8},
+	}
+	if err != nil || !slices.Equal(got, want) {
+		t.Errorf("the backups are %+v, %v", got, err)
+	}
+	if !strings.Contains(task, `"read":{"snapshots":true,`) {
+		t.Errorf("the task is %s", task)
+	}
+	if _, err := os.Stat(h.Root + readDir + "/0123/password"); err != nil {
+		t.Errorf("a reading of the agent's went: %v", err)
+	}
+	answer = "null"
+	if got, err := h.Snapshots(t.Context(), src); err != nil || len(got) != 0 {
+		t.Errorf("without backups: %v, %v", got, err)
+	}
+	answer = "no list"
+	if _, err := h.Snapshots(t.Context(), src); err == nil {
+		t.Error("something else was taken for a list")
+	}
+	src.Password = "short"
+	if _, err := h.Snapshots(t.Context(), src); err == nil {
+		t.Error("a password that is none was taken")
+	}
+}
+
+// TestReadOwn: a reading of Innkeeper's own backup sees nothing of projects',
+// and the other way round.
+func TestReadOwn(t *testing.T) {
+	h := host(t)
+	src := Source{Account: Own, Repository: testRepository, Password: ownbackup.NewKey(), Snapshot: testSnapshot, Place: Place{Directory: "/mnt/disk"}}
+	for _, tc := range []struct{ account, path string }{{Own, InFiles}, {Own, insideConfig}, {"alice", insideOwn}, {Own, "/innkeeperx"}} {
+		src.Account = tc.account
+		r, err := h.Reader(src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := r.Copy(t.Context(), tc.path, io.Discard); err == nil || !strings.Contains(err.Error(), "not in the backup") {
+			t.Errorf("%s reads %s: %v", tc.account, tc.path, err)
+		}
+	}
+}
+
+// TestAdoptFolder: a disk of another server, where the service's user had
+// another number.
+func TestAdoptFolder(t *testing.T) {
+	if os.Geteuid() != 0 {
+		t.Skip("only root gives files away")
+	}
+	dir := t.TempDir()
+	outside := filepath.Join(dir, "outside")
+	write(t, outside, "x", 0o600)
+	at := filepath.Join(dir, "repository")
+	write(t, at+"/data/00/a", "x", 0o400)
+	if err := os.Symlink(outside, at+"/data/link"); err != nil {
+		t.Fatal(err)
+	}
+	owner := func(name string) uint32 {
+		t.Helper()
+		fi, err := os.Lstat(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		uid, _ := ownerOf(fi)
+		return uid
+	}
+	all := []string{at, at + "/data", at + "/data/00", at + "/data/00/a", at + "/data/link"}
+	for _, name := range all {
+		if err := os.Lchown(name, 4001, 4001); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := adoptFolder(at, 4002, 4003); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range all {
+		if got := owner(name); got != 4002 {
+			t.Errorf("%s is %d's", name, got)
+		}
+	}
+	if got := owner(outside); got != 0 {
+		t.Errorf("a link's target is %d's", got)
+	}
+	// One that is the service's already is not walked through.
+	if err := os.Lchown(at+"/data/00/a", 4001, 4001); err != nil {
+		t.Fatal(err)
+	}
+	if err := adoptFolder(at, 4002, 4003); err != nil || owner(at+"/data/00/a") != 4001 {
+		t.Errorf("walked again: %v", err)
 	}
 }

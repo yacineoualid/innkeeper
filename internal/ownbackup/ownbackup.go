@@ -12,6 +12,7 @@ import (
 	"errors"
 	"path"
 	"strings"
+	"time"
 )
 
 // HandoverDir has a folder for each backup that is being made, named by its ID.
@@ -55,11 +56,56 @@ const Format = 1
 // Installation is what a restore must know before it begins.
 type Installation struct {
 	Format int `json:"format"`
-	// Innkeeper is the version that made the backup.
+	// Innkeeper is the version that made the backup, and Database that of its
+	// database.
 	Innkeeper string `json:"innkeeper"`
+	Database  int64  `json:"database"`
 	PublicURL string `json:"public_url"`
-	Server    string `json:"server"`
-	MadeAt    string `json:"made_at"`
+	// Server is the control plane's, and ServerID its node ID.
+	Server   string    `json:"server"`
+	ServerID string    `json:"server_id"`
+	MadeAt   time.Time `json:"made_at"`
+	// Repository is where the backup went, as restic has it.
+	Repository string `json:"repository"`
+	// Projects are those there are, on all servers.
+	Projects []Project `json:"projects"`
+}
+
+// Project is a hosting account.
+type Project struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	UID      uint32 `json:"uid"`
+	ServerID string `json:"server_id"`
+}
+
+// Present is what is on a server before it is rebuilt: innkeeperd says it.
+type Present struct {
+	// NodeID is the server's in its installation; empty if it has joined none.
+	NodeID string `json:"node_id"`
+	// Accounts are the Linux users with numbers of hosting accounts.
+	Accounts []PresentAccount `json:"accounts"`
+}
+
+// PresentAccount is a hosting account on a server.
+type PresentAccount struct {
+	Name string `json:"name"`
+	UID  uint32 `json:"uid"`
+	// Held says that its data is still to come back: what is in its home and
+	// its databases is not the project.
+	Held bool `json:"held,omitempty"`
+}
+
+// Identity is what a server's agent gets when the server takes the place of a
+// node, or goes on as one with a new certificate.
+type Identity struct {
+	NodeID string `json:"node_id"`
+	// Address is where the agent finds the control plane.
+	Address string `json:"address"`
+	// The certificates and the key are in DER, the key in PKCS #8.
+	CA          []byte `json:"ca"`
+	Certificate []byte `json:"certificate"`
+	Key         []byte `json:"key"`
 }
 
 // Repositories lists the projects' repositories.

@@ -4,6 +4,7 @@ package backup
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -17,11 +18,13 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/yacineoualid/innkeeper/internal/agent/dump"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
+	"github.com/yacineoualid/innkeeper/internal/ownbackup"
 )
 
 // Reading from a backup (ADR-0028, decision 7) is the same service's work: in
@@ -31,8 +34,9 @@ import (
 
 // Source is a backup to read from.
 type Source struct {
+	// Account is a project's, or Own.
 	Account string
-	// Repository is the ID of the project's folder in Place.
+	// Repository is the ID of its folder in Place.
 	Repository string
 	Password   string
 	Snapshot   string
@@ -41,11 +45,20 @@ type Source struct {
 
 var snapshotForm = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
+// check checks all but the snapshot.
 func (s Source) check() error {
-	if !snapshotForm.MatchString(s.Snapshot) {
-		return errors.New("the backup's snapshot is not valid")
+	if s.Account == Own {
+		return CheckOwn(s.Repository, s.Repository, s.Password, Keep{Days: 1}, 0)
 	}
 	return Check(s.Repository, s.Account, s.Repository, s.Password, Keep{Days: 1}, 0)
+}
+
+// folder is the repository's in its place.
+func (s Source) folder() string {
+	if s.Account == Own {
+		return ownbackup.Folder(s.Repository)
+	}
+	return folder(s.Repository)
 }
 
 // The folders of a backup, and its files that a restore reads.
@@ -77,8 +90,11 @@ const (
 
 // Reading is what a reading is to do, in a Task.
 type Reading struct {
-	Snapshot string `json:"snapshot"`
-	Path     string `json:"path"`
+	// Snapshots lists the snapshots of all backups, as restic's JSON. The rest
+	// is not set then.
+	Snapshots bool   `json:"snapshots,omitempty"`
+	Snapshot  string `json:"snapshot"`
+	Path      string `json:"path"`
 	// List lists a file, or a folder and what is in it, as restic's JSON;
 	// Below also what is in the folders in it. Without List, the content comes:
 	// of a folder as an Archive.
@@ -116,10 +132,74 @@ type Reader struct {
 
 // Reader returns what reads from a backup.
 func (h *Host) Reader(src Source) (*Reader, error) {
+	if !snapshotForm.MatchString(src.Snapshot) {
+		return nil, errors.New("the backup's snapshot is not valid")
+	}
 	if err := src.check(); err != nil {
 		return nil, err
 	}
 	return &Reader{host: h, src: src}, nil
+}
+
+// Snapshot is a backup as its repository has it.
+type Snapshot struct {
+	ID string `json:"id"`
+	// Backup is the backup's ID, and Nightly and BeforeRestore what it is.
+	Backup        string    `json:"backup"`
+	Nightly       bool      `json:"nightly,omitempty"`
+	BeforeRestore bool      `json:"before_restore,omitempty"`
+	At            time.Time `json:"at"`
+	EndedAt       time.Time `json:"ended_at"`
+	Files         uint64    `json:"files"`
+	Bytes         uint64    `json:"bytes"`
+	Added         uint64    `json:"added"`
+}
+
+// Snapshots returns the backups that a repository has, the newest first. The
+// source needs no snapshot.
+func (h *Host) Snapshots(ctx context.Context, src Source) ([]Snapshot, error) {
+	if err := src.check(); err != nil {
+		return nil, err
+	}
+	b := &limited{n: maxOutput}
+	if err := (&Reader{host: h, src: src}).run(ctx, Reading{Snapshots: true}, b); err != nil {
+		return nil, err
+	}
+	var found []struct {
+		ID      string    `json:"id"`
+		Time    time.Time `json:"time"`
+		Tags    []string  `json:"tags"`
+		Summary struct {
+			End   time.Time `json:"backup_end"`
+			Files uint64    `json:"total_files_processed"`
+			Bytes uint64    `json:"total_bytes_processed"`
+			Added uint64    `json:"data_added_packed"`
+		} `json:"summary"`
+	}
+	if err := json.Unmarshal(b.b.Bytes(), &found); err != nil {
+		return nil, fmt.Errorf("the list of backups cannot be read: %w", err)
+	}
+	var out []Snapshot
+	for _, f := range found {
+		s := Snapshot{
+			ID: f.ID, Nightly: slices.Contains(f.Tags, nightlyTag), BeforeRestore: slices.Contains(f.Tags, beforeTag),
+			At: f.Time, EndedAt: f.Summary.End, Files: f.Summary.Files, Bytes: f.Summary.Bytes, Added: f.Summary.Added,
+		}
+		for _, t := range f.Tags {
+			if id, ok := strings.CutPrefix(t, backupTag); ok && checkID(id) == nil {
+				s.Backup = id
+			}
+		}
+		if s.EndedAt.Before(s.At) {
+			s.EndedAt = s.At
+		}
+		// Others are first passes, or somebody's own.
+		if s.Backup != "" && slices.Contains(f.Tags, ourTag) && snapshotForm.MatchString(s.ID) {
+			out = append(out, s)
+		}
+	}
+	slices.SortFunc(out, func(a, b Snapshot) int { return cmp.Or(b.At.Compare(a.At), strings.Compare(a.ID, b.ID)) })
+	return out, nil
 }
 
 // Slow returns a reader for what somebody takes at their own pace. It is the
@@ -183,11 +263,15 @@ func (r *Reader) Server(ctx context.Context) (ServerFacts, error) {
 }
 
 // checkPath keeps to what a backup has, in the form that restic has it.
-func checkPath(p string) error {
+func (s Source) checkPath(p string) error {
 	if path.Clean(p) != p || strings.ContainsRune(p, 0) {
 		return errors.New("the path is not clean")
 	}
-	for _, top := range []string{InFiles, InDatabases, InVolumes, insideConfig} {
+	tops := []string{InFiles, InDatabases, InVolumes, insideConfig}
+	if s.Account == Own {
+		tops = []string{insideOwn}
+	}
+	for _, top := range tops {
 		if p == top || strings.HasPrefix(p, top+"/") {
 			return nil
 		}
@@ -196,10 +280,15 @@ func checkPath(p string) error {
 }
 
 func (r *Reader) read(ctx context.Context, what Reading, w io.Writer) error {
-	h := r.host
-	if err := checkPath(what.Path); err != nil {
+	if err := r.src.checkPath(what.Path); err != nil {
 		return err
 	}
+	what.Snapshot = r.src.Snapshot
+	return r.run(ctx, what, w)
+}
+
+func (r *Reader) run(ctx context.Context, what Reading, w io.Writer) error {
+	h := r.host
 	h.SweepReadings()
 	if !r.slow {
 		select {
@@ -209,7 +298,6 @@ func (r *Reader) read(ctx context.Context, what Reading, w io.Writer) error {
 			return ctx.Err()
 		}
 	}
-	what.Snapshot = r.src.Snapshot
 	id := make([]byte, 8)
 	_, _ = rand.Read(id) // never fails (crypto/rand)
 	name := hex.EncodeToString(id)
@@ -219,8 +307,16 @@ func (r *Reader) read(ctx context.Context, what Reading, w io.Writer) error {
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
 	t := Task{ID: r.src.Repository, Account: r.src.Account, Read: &what}
-	s3, err := h.locate(&t, r.src.Place, folder(r.src.Repository), func() (string, error) {
-		return existingDirectory(h.Root, r.src.Place.Directory, folder(r.src.Repository))
+	s3, err := h.locate(&t, r.src.Place, r.src.folder(), func() (string, error) {
+		at, err := existingDirectory(h.Root, r.src.Place.Directory, r.src.folder())
+		if err != nil {
+			return "", err
+		}
+		uid, gid, err := h.Owner()
+		if err != nil {
+			return "", err
+		}
+		return at, h.adopt(at, uid, gid)
 	}, filepath.Join(dir, RepositoryLink))
 	if err != nil {
 		return err
@@ -249,7 +345,11 @@ func (r *Reader) read(ctx context.Context, what Reading, w io.Writer) error {
 // passwords, when it was cut short. Those readings are over: they ended with
 // it. It does so once, before the first reading of this agent.
 func (h *Host) SweepReadings() {
-	h.sweep.Do(func() { _ = os.RemoveAll(filepath.Join(h.Root, readDir)) })
+	h.sweep.Do(func() {
+		if !h.Beside {
+			_ = os.RemoveAll(filepath.Join(h.Root, readDir))
+		}
+	})
 }
 
 // slots has room for as many readings as may run at once.
@@ -322,11 +422,13 @@ func (s *service) read(ctx context.Context, w io.Writer) error {
 		return err
 	}
 	r := t.Read
-	if r == nil || account.CheckName(t.Account) != nil {
+	if r == nil || t.Account != Own && account.CheckName(t.Account) != nil {
 		return errors.New("there is nothing to read")
 	}
 	var args []string
 	switch {
+	case r.Snapshots:
+		args = []string{"snapshots", "--no-lock", "--json", "--tag", ourTag}
 	case r.List && r.Below:
 		args = []string{"ls", "--no-lock", "--json", "--recursive", r.Snapshot, r.Path}
 	case r.List:

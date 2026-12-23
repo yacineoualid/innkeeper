@@ -215,13 +215,14 @@ func (s *service) leave(file string, r Result) error {
 // go once the second is done, and what a backup is.
 const (
 	ourTag     = "innkeeper"
+	backupTag  = "backup-" // and the backup's ID
 	firstPass  = "innkeeper-first-pass"
 	nightlyTag = "nightly"
 	beforeTag  = "before-restore"
 )
 
 func tagsOf(t Task) []string {
-	tags := []string{"--tag", ourTag, "--tag", "backup-" + t.ID}
+	tags := []string{"--tag", ourTag, "--tag", backupTag + t.ID}
 	if t.Nightly {
 		tags = append(tags, "--tag", nightlyTag)
 	}

@@ -130,9 +130,9 @@ func tryDirectory(root, dir string) (sameDisk bool, err error) {
 	return here.Dev == homes.Dev, nil
 }
 
-// prepareDirectory makes a repository's folder in a directory for backups, the
-// service's own, and returns it.
-func prepareDirectory(root, dir, folder string, uid, gid int, chown func(name string, uid, gid int) error) (string, error) {
+// prepareDirectory makes a repository's folder in a directory for backups, and
+// returns it.
+func prepareDirectory(root, dir, folder string) (string, error) {
 	if err := checkDirectory(dir); err != nil {
 		return "", err
 	}
@@ -155,7 +155,44 @@ func prepareDirectory(root, dir, folder string, uid, gid int, chown func(name st
 	if fi, err := os.Lstat(at); err != nil || !fi.IsDir() {
 		return "", fmt.Errorf("%s is not a directory", at)
 	}
-	return at, chown(at, uid, gid)
+	return at, nil
+}
+
+// adoptFolder gives a repository to the service's user, with all that is in it,
+// if it is another's: its disk was in another server, where that user had
+// another number. The folder itself is last, so that what was cut short is done
+// again.
+func adoptFolder(at string, uid, gid int) error {
+	fi, err := os.Lstat(at)
+	if err != nil {
+		return err
+	}
+	if has, known := ownerOf(fi); !known || has == uint32(uid) { //nolint:gosec // an ID
+		return nil
+	}
+	// Whoever has the old number here could change the folder meanwhile. No link
+	// leads out of a root.
+	root, err := os.OpenRoot(at)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = root.Close() }()
+	if err := fs.WalkDir(root.FS(), ".", func(name string, _ fs.DirEntry, err error) error {
+		if err != nil || name == "." {
+			return err
+		}
+		return root.Lchown(name, uid, gid)
+	}); err != nil {
+		return fmt.Errorf("take over the backups in %s, which are of another server: %w", at, err)
+	}
+	return root.Lchown(".", uid, gid)
+}
+
+// HasBackups reports whether a directory of the server has backups of
+// Innkeeper's.
+func (h *Host) HasBackups(dir string) bool {
+	fi, err := os.Lstat(filepath.Join(h.Root, dir, marker))
+	return err == nil && fi.Mode().IsRegular()
 }
 
 // existingDirectory returns a project's folder in a directory that has one.

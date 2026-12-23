@@ -78,6 +78,12 @@ func run(args []string) int {
 			return 1
 		}
 		return 0
+	case "rebuild":
+		if err := rebuild(args[1:]); err != nil {
+			fmt.Fprintln(os.Stderr, "innkeeperd:", err)
+			return 1
+		}
+		return 0
 	case "version":
 		fmt.Println("innkeeperd", version.Get())
 		return 0
@@ -88,6 +94,22 @@ func run(args []string) int {
 		fmt.Fprintf(os.Stderr, "innkeeperd: unknown command %q\n\n%s", args[0], usage)
 		return 2
 	}
+}
+
+// rebuild is for `innkeeper-core restore`, which runs it as root: it says what
+// is on this server, or takes an identity from its input (ADR-0028).
+func rebuild(args []string) error {
+	if len(args) != 1 || args[0] != "look" && args[0] != "identity" {
+		return errors.New("usage: innkeeperd rebuild look|identity (innkeeper-core restore runs these)")
+	}
+	if args[0] == "identity" {
+		return agent.TakeIdentity(os.Stdin, agent.DefaultStateDir)
+	}
+	p, err := agent.Look("/", agent.DefaultStateDir)
+	if err != nil {
+		return err
+	}
+	return json.NewEncoder(os.Stdout).Encode(p)
 }
 
 func runAgent(args []string) int {
