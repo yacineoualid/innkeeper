@@ -19,7 +19,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/setup/v1/setup.proto.
  */
 export const file_innkeeper_setup_v1_setup: GenFile = /*@__PURE__*/
-  fileDesc("Ch5pbm5rZWVwZXIvc2V0dXAvdjEvc2V0dXAucHJvdG8SEmlubmtlZXBlci5zZXR1cC52MSIWChRHZXRTZXR1cFN0YXRlUmVxdWVzdCIyChVHZXRTZXR1cFN0YXRlUmVzcG9uc2USGQoRbmVlZHNfZmlyc3RfYWRtaW4YASABKAgiUAocQmVnaW5DcmVhdGVGaXJzdEFkbWluUmVxdWVzdBITCgtzZXR1cF90b2tlbhgBIAEoCRIMCgRuYW1lGAIgASgJEg0KBWVtYWlsGAMgASgJIlMKHUJlZ2luQ3JlYXRlRmlyc3RBZG1pblJlc3BvbnNlEhMKC2NlcmVtb255X2lkGAEgASgJEh0KFWNyZWF0aW9uX29wdGlvbnNfanNvbhgCIAEoCSJNCh1GaW5pc2hDcmVhdGVGaXJzdEFkbWluUmVxdWVzdBITCgtjZXJlbW9ueV9pZBgBIAEoCRIXCg9jcmVkZW50aWFsX2pzb24YAiABKAkiSwoeRmluaXNoQ3JlYXRlRmlyc3RBZG1pblJlc3BvbnNlEikKBHVzZXIYASABKAsyGy5pbm5rZWVwZXIuaWRlbnRpdHkudjEuVXNlciKgAwoMU2V0dXBBbnN3ZXJzEhAKCGxhbmd1YWdlGAEgASgJEiwKB3B1cnBvc2UYAiABKA4yGy5pbm5rZWVwZXIuc2V0dXAudjEuUHVycG9zZRI3Cg1ob3N0aW5nX21vZGVsGAMgASgOMiAuaW5ua2VlcGVyLnNldHVwLnYxLkhvc3RpbmdNb2RlbBIqCgVyb2xlcxgEIAMoDjIbLmlubmtlZXBlci5ub2RlLnYxLk5vZGVSb2xlEjQKCGlkZW50aXR5GAUgASgLMiIuaW5ua2VlcGVyLnNldHVwLnYxLlNlcnZlcklkZW50aXR5EiwKB2JhY2t1cHMYBiABKAsyGy5pbm5rZWVwZXIuc2V0dXAudjEuQmFja3VwcxIuCghidXNpbmVzcxgHIAEoCzIcLmlubmtlZXBlci5zZXR1cC52MS5CdXNpbmVzcxIqCgJhaRgIIAEoCzIeLmlubmtlZXBlci5zZXR1cC52MS5BSVNldHRpbmdzEisKBGRvbmUYCSADKA4yHS5pbm5rZWVwZXIuc2V0dXAudjEuU2V0dXBTdGVwIsYBCg5TZXJ2ZXJJZGVudGl0eRIQCghob3N0bmFtZRgBIAEoCRITCgtwdWJsaWNfaXB2NBgCIAEoCRITCgtwdWJsaWNfaXB2NhgDIAEoCRIUCgxwYW5lbF9kb21haW4YBCABKAkSNAoLbmFtZXNlcnZlcnMYBSABKA4yHy5pbm5rZWVwZXIuc2V0dXAudjEuTmFtZXNlcnZlcnMSGAoQbmFtZXNlcnZlcl9uYW1lcxgGIAMoCRISCgphY21lX2VtYWlsGAcgASgJIqsBCgdCYWNrdXBzEjAKBnRhcmdldBgBIAEoDjIgLmlubmtlZXBlci5zZXR1cC52MS5CYWNrdXBUYXJnZXQSEgoKbG9jYWxfcGF0aBgCIAEoCRIoCgJzMxgDIAEoCzIcLmlubmtlZXBlci5zZXR1cC52MS5TM1RhcmdldBIwCgZyZW1vdGUYBCABKAsyIC5pbm5rZWVwZXIuc2V0dXAudjEuUmVtb3RlVGFyZ2V0IlMKCFMzVGFyZ2V0EhAKCGVuZHBvaW50GAEgASgJEg4KBnJlZ2lvbhgCIAEoCRIOCgZidWNrZXQYAyABKAkSFQoNYWNjZXNzX2tleV9pZBgEIAEoCSJGCgxSZW1vdGVUYXJnZXQSDAoEaG9zdBgBIAEoCRIMCgRwb3J0GAIgASgNEgwKBHVzZXIYAyABKAkSDAoEcGF0aBgEIAEoCSL6AQoIQnVzaW5lc3MSEgoKbGVnYWxfbmFtZRgBIAEoCRIPCgdhZGRyZXNzGAIgASgJEg8KB2NvdW50cnkYAyABKAkSDgoGdGF4X2lkGAQgASgJEhAKCGN1cnJlbmN5GAUgASgJEjEKCnRheF9yZWdpbWUYBiABKA4yHS5pbm5rZWVwZXIuc2V0dXAudjEuVGF4UmVnaW1lEhYKDmludm9pY2VfcHJlZml4GAcgASgJEhsKE2ludm9pY2VfbmV4dF9udW1iZXIYCCABKAQSGQoRc3RvcmVmcm9udF9kb21haW4YCSABKAkSEwoLYnJhbmRfY29sb3IYCiABKAkiUAoKQUlTZXR0aW5ncxIwCghwcm92aWRlchgBIAEoDjIeLmlubmtlZXBlci5zZXR1cC52MS5BaVByb3ZpZGVyEhAKCGJhc2VfdXJsGAIgASgJIlwKDFNldHVwU2VjcmV0cxIaCg1zM19zZWNyZXRfa2V5GAEgASgJSACIAQESEwoGYWlfa2V5GAIgASgJSAGIAQFCEAoOX3MzX3NlY3JldF9rZXlCCQoHX2FpX2tleSIzCgpTZWNyZXRzU2V0EhUKDXMzX3NlY3JldF9rZXkYASABKAgSDgoGYWlfa2V5GAIgASgIIocBCg5EZXRlY3RlZFNlcnZlchIQCghob3N0bmFtZRgBIAEoCRI2CglhZGRyZXNzZXMYAiADKAsyIy5pbm5rZWVwZXIuc2V0dXAudjEuRGV0ZWN0ZWRBZGRyZXNzEhcKD3B1YmxpY191cmxfaG9zdBgDIAEoCRISCgpiZWhpbmRfbmF0GAQgASgIIi0KD0RldGVjdGVkQWRkcmVzcxIKCgJpcBgBIAEoCRIOCgZwdWJsaWMYAiABKAgiYwoLTG9jYWxTZXJ2ZXISCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIqCgVyb2xlcxgDIAMoDjIbLmlubmtlZXBlci5ub2RlLnYxLk5vZGVSb2xlEg4KBm9ubGluZRgEIAEoCCLnAgoFU2V0dXASMQoHYW5zd2VycxgBIAEoCzIgLmlubmtlZXBlci5zZXR1cC52MS5TZXR1cEFuc3dlcnMSLAoHcHJvZmlsZRgCIAEoDjIbLmlubmtlZXBlci5zZXR1cC52MS5Qcm9maWxlEi8KC2ZpbmlzaGVkX2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBI0CghkZXRlY3RlZBgEIAEoCzIiLmlubmtlZXBlci5zZXR1cC52MS5EZXRlY3RlZFNlcnZlchIvCgdzZWNyZXRzGAUgASgLMh4uaW5ua2VlcGVyLnNldHVwLnYxLlNlY3JldHNTZXQSNQoMbG9jYWxfc2VydmVyGAYgASgLMh8uaW5ua2VlcGVyLnNldHVwLnYxLkxvY2FsU2VydmVyEi4KBmlzc3VlcxgHIAMoCzIeLmlubmtlZXBlci5zZXR1cC52MS5TZXR1cElzc3VlIkoKClNldHVwSXNzdWUSKwoEc3RlcBgBIAEoDjIdLmlubmtlZXBlci5zZXR1cC52MS5TZXR1cFN0ZXASDwoHbWVzc2FnZRgCIAEoCSIYChZHZXRJbnN0YWxsYXRpb25SZXF1ZXN0InEKF0dldEluc3RhbGxhdGlvblJlc3BvbnNlEiwKB3Byb2ZpbGUYASABKA4yGy5pbm5rZWVwZXIuc2V0dXAudjEuUHJvZmlsZRIWCg5zZXR1cF9maW5pc2hlZBgCIAEoCBIQCghmZWF0dXJlcxgDIAMoCSIRCg9HZXRTZXR1cFJlcXVlc3QiPAoQR2V0U2V0dXBSZXNwb25zZRIoCgVzZXR1cBgBIAEoCzIZLmlubmtlZXBlci5zZXR1cC52MS5TZXR1cCKlAQoQU2F2ZVNldHVwUmVxdWVzdBIxCgdhbnN3ZXJzGAEgASgLMiAuaW5ua2VlcGVyLnNldHVwLnYxLlNldHVwQW5zd2VycxIxCgdzZWNyZXRzGAIgASgLMiAuaW5ua2VlcGVyLnNldHVwLnYxLlNldHVwU2VjcmV0cxIrCgRzdGVwGAMgASgOMh0uaW5ua2VlcGVyLnNldHVwLnYxLlNldHVwU3RlcCI9ChFTYXZlU2V0dXBSZXNwb25zZRIoCgVzZXR1cBgBIAEoCzIZLmlubmtlZXBlci5zZXR1cC52MS5TZXR1cCJiCgVDaGVjaxIKCgJpZBgBIAEoCRIvCgZyZXN1bHQYAiABKA4yHy5pbm5rZWVwZXIuc2V0dXAudjEuQ2hlY2tSZXN1bHQSDwoHbWVzc2FnZRgDIAEoCRILCgNmaXgYBCABKAkiEwoRQ2hlY2tFbWFpbFJlcXVlc3QiPwoSQ2hlY2tFbWFpbFJlc3BvbnNlEikKBmNoZWNrcxgBIAMoCzIZLmlubmtlZXBlci5zZXR1cC52MS5DaGVjayIUChJGaW5pc2hTZXR1cFJlcXVlc3QiPQoLQXBwbGllZEl0ZW0SDQoFdGl0bGUYASABKAkSDwoHYXBwbGllZBgCIAEoCBIOCgZkZXRhaWwYAyABKAkibwoTRmluaXNoU2V0dXBSZXNwb25zZRIoCgVzZXR1cBgBIAEoCzIZLmlubmtlZXBlci5zZXR1cC52MS5TZXR1cBIuCgVpdGVtcxgCIAMoCzIfLmlubmtlZXBlci5zZXR1cC52MS5BcHBsaWVkSXRlbSpLCgdQdXJwb3NlEhcKE1BVUlBPU0VfVU5TUEVDSUZJRUQQABIPCgtQVVJQT1NFX09XThABEhYKElBVUlBPU0VfQ09NTUVSQ0lBTBACKmEKDEhvc3RpbmdNb2RlbBIdChlIT1NUSU5HX01PREVMX1VOU1BFQ0lGSUVEEAASGAoUSE9TVElOR19NT0RFTF9TSU5HTEUQARIYChRIT1NUSU5HX01PREVMX1NIQVJFRBACKpoBCgdQcm9maWxlEhcKE1BST0ZJTEVfVU5TUEVDSUZJRUQQABIbChdQUk9GSUxFX1BFUlNPTkFMX1NFUlZFUhABEhsKF1BST0ZJTEVfUEVSU09OQUxfU0hBUkVEEAISHQoZUFJPRklMRV9DT01NRVJDSUFMX1NJTkdMRRADEh0KGVBST0ZJTEVfQ09NTUVSQ0lBTF9TSEFSRUQQBCrmAQoJU2V0dXBTdGVwEhoKFlNFVFVQX1NURVBfVU5TUEVDSUZJRUQQABIWChJTRVRVUF9TVEVQX1BVUlBPU0UQARIcChhTRVRVUF9TVEVQX0hPU1RJTkdfTU9ERUwQAhIUChBTRVRVUF9TVEVQX1JPTEVTEAMSFwoTU0VUVVBfU1RFUF9JREVOVElUWRAEEhQKEFNFVFVQX1NURVBfRU1BSUwQBRIWChJTRVRVUF9TVEVQX0JBQ0tVUFMQBhIXChNTRVRVUF9TVEVQX0JVU0lORVNTEAcSEQoNU0VUVVBfU1RFUF9BSRAIKlkKC05hbWVzZXJ2ZXJzEhsKF05BTUVTRVJWRVJTX1VOU1BFQ0lGSUVEEAASEwoPTkFNRVNFUlZFUlNfT1dOEAESGAoUTkFNRVNFUlZFUlNfRVhURVJOQUwQAiqOAQoMQmFja3VwVGFyZ2V0Eh0KGUJBQ0tVUF9UQVJHRVRfVU5TUEVDSUZJRUQQABIWChJCQUNLVVBfVEFSR0VUX05PTkUQARIXChNCQUNLVVBfVEFSR0VUX0xPQ0FMEAISFAoQQkFDS1VQX1RBUkdFVF9TMxADEhgKFEJBQ0tVUF9UQVJHRVRfUkVNT1RFEAQqaQoJVGF4UmVnaW1lEhoKFlRBWF9SRUdJTUVfVU5TUEVDSUZJRUQQABITCg9UQVhfUkVHSU1FX05PTkUQARIVChFUQVhfUkVHSU1FX0VVX1ZBVBACEhQKEFRBWF9SRUdJTUVfT1RIRVIQAyrGAQoKQWlQcm92aWRlchIbChdBSV9QUk9WSURFUl9VTlNQRUNJRklFRBAAEhQKEEFJX1BST1ZJREVSX05PTkUQARIZChVBSV9QUk9WSURFUl9BTlRIUk9QSUMQAhIWChJBSV9QUk9WSURFUl9PUEVOQUkQAxIWChJBSV9QUk9WSURFUl9HT09HTEUQBBIXChNBSV9QUk9WSURFUl9NSVNUUkFMEAUSIQodQUlfUFJPVklERVJfT1BFTkFJX0NPTVBBVElCTEUQBip2CgtDaGVja1Jlc3VsdBIcChhDSEVDS19SRVNVTFRfVU5TUEVDSUZJRUQQABIVChFDSEVDS19SRVNVTFRfUEFTUxABEhgKFENIRUNLX1JFU1VMVF9XQVJOSU5HEAISGAoUQ0hFQ0tfUkVTVUxUX0ZBSUxVUkUQAzLCBwoMU2V0dXBTZXJ2aWNlEm0KDUdldFNldHVwU3RhdGUSKC5pbm5rZWVwZXIuc2V0dXAudjEuR2V0U2V0dXBTdGF0ZVJlcXVlc3QaKS5pbm5rZWVwZXIuc2V0dXAudjEuR2V0U2V0dXBTdGF0ZVJlc3BvbnNlIgeQAgHI8xgCEoIBChVCZWdpbkNyZWF0ZUZpcnN0QWRtaW4SMC5pbm5rZWVwZXIuc2V0dXAudjEuQmVnaW5DcmVhdGVGaXJzdEFkbWluUmVxdWVzdBoxLmlubmtlZXBlci5zZXR1cC52MS5CZWdpbkNyZWF0ZUZpcnN0QWRtaW5SZXNwb25zZSIEyPMYAhKFAQoWRmluaXNoQ3JlYXRlRmlyc3RBZG1pbhIxLmlubmtlZXBlci5zZXR1cC52MS5GaW5pc2hDcmVhdGVGaXJzdEFkbWluUmVxdWVzdBoyLmlubmtlZXBlci5zZXR1cC52MS5GaW5pc2hDcmVhdGVGaXJzdEFkbWluUmVzcG9uc2UiBMjzGAIScwoPR2V0SW5zdGFsbGF0aW9uEiouaW5ua2VlcGVyLnNldHVwLnYxLkdldEluc3RhbGxhdGlvblJlcXVlc3QaKy5pbm5rZWVwZXIuc2V0dXAudjEuR2V0SW5zdGFsbGF0aW9uUmVzcG9uc2UiB5ACAcjzGAESawoIR2V0U2V0dXASIy5pbm5rZWVwZXIuc2V0dXAudjEuR2V0U2V0dXBSZXF1ZXN0GiQuaW5ua2VlcGVyLnNldHVwLnYxLkdldFNldHVwUmVzcG9uc2UiFJACAdLzGA1zZXR0aW5ncy5yZWFkEm0KCVNhdmVTZXR1cBIkLmlubmtlZXBlci5zZXR1cC52MS5TYXZlU2V0dXBSZXF1ZXN0GiUuaW5ua2VlcGVyLnNldHVwLnYxLlNhdmVTZXR1cFJlc3BvbnNlIhPS8xgPc2V0dGluZ3MubWFuYWdlEnAKCkNoZWNrRW1haWwSJS5pbm5rZWVwZXIuc2V0dXAudjEuQ2hlY2tFbWFpbFJlcXVlc3QaJi5pbm5rZWVwZXIuc2V0dXAudjEuQ2hlY2tFbWFpbFJlc3BvbnNlIhPS8xgPc2V0dGluZ3MubWFuYWdlEnMKC0ZpbmlzaFNldHVwEiYuaW5ua2VlcGVyLnNldHVwLnYxLkZpbmlzaFNldHVwUmVxdWVzdBonLmlubmtlZXBlci5zZXR1cC52MS5GaW5pc2hTZXR1cFJlc3BvbnNlIhPS8xgPc2V0dGluZ3MubWFuYWdlQtMBChZjb20uaW5ua2VlcGVyLnNldHVwLnYxQgpTZXR1cFByb3RvUAFaQ2dpdGh1Yi5jb20veWFjaW5lb3VhbGlkL2lubmtlZXBlci9nZW4vZ28vaW5ua2VlcGVyL3NldHVwL3YxO3NldHVwdjGiAgNJU1iqAhJJbm5rZWVwZXIuU2V0dXAuVjHKAhJJbm5rZWVwZXJcU2V0dXBcVjHiAh5Jbm5rZWVwZXJcU2V0dXBcVjFcR1BCTWV0YWRhdGHqAhRJbm5rZWVwZXI6OlNldHVwOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_innkeeper_identity_v1_identity, file_innkeeper_node_v1_node, file_innkeeper_options_v1_options]);
+  fileDesc("Ch5pbm5rZWVwZXIvc2V0dXAvdjEvc2V0dXAucHJvdG8SEmlubmtlZXBlci5zZXR1cC52MSIWChRHZXRTZXR1cFN0YXRlUmVxdWVzdCIyChVHZXRTZXR1cFN0YXRlUmVzcG9uc2USGQoRbmVlZHNfZmlyc3RfYWRtaW4YASABKAgiUAocQmVnaW5DcmVhdGVGaXJzdEFkbWluUmVxdWVzdBITCgtzZXR1cF90b2tlbhgBIAEoCRIMCgRuYW1lGAIgASgJEg0KBWVtYWlsGAMgASgJIlMKHUJlZ2luQ3JlYXRlRmlyc3RBZG1pblJlc3BvbnNlEhMKC2NlcmVtb255X2lkGAEgASgJEh0KFWNyZWF0aW9uX29wdGlvbnNfanNvbhgCIAEoCSJNCh1GaW5pc2hDcmVhdGVGaXJzdEFkbWluUmVxdWVzdBITCgtjZXJlbW9ueV9pZBgBIAEoCRIXCg9jcmVkZW50aWFsX2pzb24YAiABKAkiSwoeRmluaXNoQ3JlYXRlRmlyc3RBZG1pblJlc3BvbnNlEikKBHVzZXIYASABKAsyGy5pbm5rZWVwZXIuaWRlbnRpdHkudjEuVXNlciKgAwoMU2V0dXBBbnN3ZXJzEhAKCGxhbmd1YWdlGAEgASgJEiwKB3B1cnBvc2UYAiABKA4yGy5pbm5rZWVwZXIuc2V0dXAudjEuUHVycG9zZRI3Cg1ob3N0aW5nX21vZGVsGAMgASgOMiAuaW5ua2VlcGVyLnNldHVwLnYxLkhvc3RpbmdNb2RlbBIqCgVyb2xlcxgEIAMoDjIbLmlubmtlZXBlci5ub2RlLnYxLk5vZGVSb2xlEjQKCGlkZW50aXR5GAUgASgLMiIuaW5ua2VlcGVyLnNldHVwLnYxLlNlcnZlcklkZW50aXR5EiwKB2JhY2t1cHMYBiABKAsyGy5pbm5rZWVwZXIuc2V0dXAudjEuQmFja3VwcxIuCghidXNpbmVzcxgHIAEoCzIcLmlubmtlZXBlci5zZXR1cC52MS5CdXNpbmVzcxIqCgJhaRgIIAEoCzIeLmlubmtlZXBlci5zZXR1cC52MS5BSVNldHRpbmdzEisKBGRvbmUYCSADKA4yHS5pbm5rZWVwZXIuc2V0dXAudjEuU2V0dXBTdGVwIsYBCg5TZXJ2ZXJJZGVudGl0eRIQCghob3N0bmFtZRgBIAEoCRITCgtwdWJsaWNfaXB2NBgCIAEoCRITCgtwdWJsaWNfaXB2NhgDIAEoCRIUCgxwYW5lbF9kb21haW4YBCABKAkSNAoLbmFtZXNlcnZlcnMYBSABKA4yHy5pbm5rZWVwZXIuc2V0dXAudjEuTmFtZXNlcnZlcnMSGAoQbmFtZXNlcnZlcl9uYW1lcxgGIAMoCRISCgphY21lX2VtYWlsGAcgASgJIt4BCgdCYWNrdXBzEjAKBnRhcmdldBgBIAEoDjIgLmlubmtlZXBlci5zZXR1cC52MS5CYWNrdXBUYXJnZXQSEgoKbG9jYWxfcGF0aBgCIAEoCRIoCgJzMxgDIAEoCzIcLmlubmtlZXBlci5zZXR1cC52MS5TM1RhcmdldBIwCgZyZW1vdGUYBCABKAsyIC5pbm5rZWVwZXIuc2V0dXAudjEuUmVtb3RlVGFyZ2V0EjEKBGtlZXAYBSABKAsyIy5pbm5rZWVwZXIuc2V0dXAudjEuQmFja3VwUmV0ZW50aW9uIj4KD0JhY2t1cFJldGVudGlvbhIMCgRkYXlzGAEgASgNEg0KBXdlZWtzGAIgASgNEg4KBm1vbnRocxgDIAEoDSJTCghTM1RhcmdldBIQCghlbmRwb2ludBgBIAEoCRIOCgZyZWdpb24YAiABKAkSDgoGYnVja2V0GAMgASgJEhUKDWFjY2Vzc19rZXlfaWQYBCABKAkiRgoMUmVtb3RlVGFyZ2V0EgwKBGhvc3QYASABKAkSDAoEcG9ydBgCIAEoDRIMCgR1c2VyGAMgASgJEgwKBHBhdGgYBCABKAki+gEKCEJ1c2luZXNzEhIKCmxlZ2FsX25hbWUYASABKAkSDwoHYWRkcmVzcxgCIAEoCRIPCgdjb3VudHJ5GAMgASgJEg4KBnRheF9pZBgEIAEoCRIQCghjdXJyZW5jeRgFIAEoCRIxCgp0YXhfcmVnaW1lGAYgASgOMh0uaW5ua2VlcGVyLnNldHVwLnYxLlRheFJlZ2ltZRIWCg5pbnZvaWNlX3ByZWZpeBgHIAEoCRIbChNpbnZvaWNlX25leHRfbnVtYmVyGAggASgEEhkKEXN0b3JlZnJvbnRfZG9tYWluGAkgASgJEhMKC2JyYW5kX2NvbG9yGAogASgJIlAKCkFJU2V0dGluZ3MSMAoIcHJvdmlkZXIYASABKA4yHi5pbm5rZWVwZXIuc2V0dXAudjEuQWlQcm92aWRlchIQCghiYXNlX3VybBgCIAEoCSJcCgxTZXR1cFNlY3JldHMSGgoNczNfc2VjcmV0X2tleRgBIAEoCUgAiAEBEhMKBmFpX2tleRgCIAEoCUgBiAEBQhAKDl9zM19zZWNyZXRfa2V5QgkKB19haV9rZXkiMwoKU2VjcmV0c1NldBIVCg1zM19zZWNyZXRfa2V5GAEgASgIEg4KBmFpX2tleRgCIAEoCCKHAQoORGV0ZWN0ZWRTZXJ2ZXISEAoIaG9zdG5hbWUYASABKAkSNgoJYWRkcmVzc2VzGAIgAygLMiMuaW5ua2VlcGVyLnNldHVwLnYxLkRldGVjdGVkQWRkcmVzcxIXCg9wdWJsaWNfdXJsX2hvc3QYAyABKAkSEgoKYmVoaW5kX25hdBgEIAEoCCItCg9EZXRlY3RlZEFkZHJlc3MSCgoCaXAYASABKAkSDgoGcHVibGljGAIgASgIImMKC0xvY2FsU2VydmVyEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSKgoFcm9sZXMYAyADKA4yGy5pbm5rZWVwZXIubm9kZS52MS5Ob2RlUm9sZRIOCgZvbmxpbmUYBCABKAgi5wIKBVNldHVwEjEKB2Fuc3dlcnMYASABKAsyIC5pbm5rZWVwZXIuc2V0dXAudjEuU2V0dXBBbnN3ZXJzEiwKB3Byb2ZpbGUYAiABKA4yGy5pbm5rZWVwZXIuc2V0dXAudjEuUHJvZmlsZRIvCgtmaW5pc2hlZF9hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASNAoIZGV0ZWN0ZWQYBCABKAsyIi5pbm5rZWVwZXIuc2V0dXAudjEuRGV0ZWN0ZWRTZXJ2ZXISLwoHc2VjcmV0cxgFIAEoCzIeLmlubmtlZXBlci5zZXR1cC52MS5TZWNyZXRzU2V0EjUKDGxvY2FsX3NlcnZlchgGIAEoCzIfLmlubmtlZXBlci5zZXR1cC52MS5Mb2NhbFNlcnZlchIuCgZpc3N1ZXMYByADKAsyHi5pbm5rZWVwZXIuc2V0dXAudjEuU2V0dXBJc3N1ZSJKCgpTZXR1cElzc3VlEisKBHN0ZXAYASABKA4yHS5pbm5rZWVwZXIuc2V0dXAudjEuU2V0dXBTdGVwEg8KB21lc3NhZ2UYAiABKAkiGAoWR2V0SW5zdGFsbGF0aW9uUmVxdWVzdCJxChdHZXRJbnN0YWxsYXRpb25SZXNwb25zZRIsCgdwcm9maWxlGAEgASgOMhsuaW5ua2VlcGVyLnNldHVwLnYxLlByb2ZpbGUSFgoOc2V0dXBfZmluaXNoZWQYAiABKAgSEAoIZmVhdHVyZXMYAyADKAkiEQoPR2V0U2V0dXBSZXF1ZXN0IjwKEEdldFNldHVwUmVzcG9uc2USKAoFc2V0dXAYASABKAsyGS5pbm5rZWVwZXIuc2V0dXAudjEuU2V0dXAipQEKEFNhdmVTZXR1cFJlcXVlc3QSMQoHYW5zd2VycxgBIAEoCzIgLmlubmtlZXBlci5zZXR1cC52MS5TZXR1cEFuc3dlcnMSMQoHc2VjcmV0cxgCIAEoCzIgLmlubmtlZXBlci5zZXR1cC52MS5TZXR1cFNlY3JldHMSKwoEc3RlcBgDIAEoDjIdLmlubmtlZXBlci5zZXR1cC52MS5TZXR1cFN0ZXAiPQoRU2F2ZVNldHVwUmVzcG9uc2USKAoFc2V0dXAYASABKAsyGS5pbm5rZWVwZXIuc2V0dXAudjEuU2V0dXAiYgoFQ2hlY2sSCgoCaWQYASABKAkSLwoGcmVzdWx0GAIgASgOMh8uaW5ua2VlcGVyLnNldHVwLnYxLkNoZWNrUmVzdWx0Eg8KB21lc3NhZ2UYAyABKAkSCwoDZml4GAQgASgJIhMKEUNoZWNrRW1haWxSZXF1ZXN0Ij8KEkNoZWNrRW1haWxSZXNwb25zZRIpCgZjaGVja3MYASADKAsyGS5pbm5rZWVwZXIuc2V0dXAudjEuQ2hlY2siFAoSRmluaXNoU2V0dXBSZXF1ZXN0Ij0KC0FwcGxpZWRJdGVtEg0KBXRpdGxlGAEgASgJEg8KB2FwcGxpZWQYAiABKAgSDgoGZGV0YWlsGAMgASgJIm8KE0ZpbmlzaFNldHVwUmVzcG9uc2USKAoFc2V0dXAYASABKAsyGS5pbm5rZWVwZXIuc2V0dXAudjEuU2V0dXASLgoFaXRlbXMYAiADKAsyHy5pbm5rZWVwZXIuc2V0dXAudjEuQXBwbGllZEl0ZW0qSwoHUHVycG9zZRIXChNQVVJQT1NFX1VOU1BFQ0lGSUVEEAASDwoLUFVSUE9TRV9PV04QARIWChJQVVJQT1NFX0NPTU1FUkNJQUwQAiphCgxIb3N0aW5nTW9kZWwSHQoZSE9TVElOR19NT0RFTF9VTlNQRUNJRklFRBAAEhgKFEhPU1RJTkdfTU9ERUxfU0lOR0xFEAESGAoUSE9TVElOR19NT0RFTF9TSEFSRUQQAiqaAQoHUHJvZmlsZRIXChNQUk9GSUxFX1VOU1BFQ0lGSUVEEAASGwoXUFJPRklMRV9QRVJTT05BTF9TRVJWRVIQARIbChdQUk9GSUxFX1BFUlNPTkFMX1NIQVJFRBACEh0KGVBST0ZJTEVfQ09NTUVSQ0lBTF9TSU5HTEUQAxIdChlQUk9GSUxFX0NPTU1FUkNJQUxfU0hBUkVEEAQq5gEKCVNldHVwU3RlcBIaChZTRVRVUF9TVEVQX1VOU1BFQ0lGSUVEEAASFgoSU0VUVVBfU1RFUF9QVVJQT1NFEAESHAoYU0VUVVBfU1RFUF9IT1NUSU5HX01PREVMEAISFAoQU0VUVVBfU1RFUF9ST0xFUxADEhcKE1NFVFVQX1NURVBfSURFTlRJVFkQBBIUChBTRVRVUF9TVEVQX0VNQUlMEAUSFgoSU0VUVVBfU1RFUF9CQUNLVVBTEAYSFwoTU0VUVVBfU1RFUF9CVVNJTkVTUxAHEhEKDVNFVFVQX1NURVBfQUkQCCpZCgtOYW1lc2VydmVycxIbChdOQU1FU0VSVkVSU19VTlNQRUNJRklFRBAAEhMKD05BTUVTRVJWRVJTX09XThABEhgKFE5BTUVTRVJWRVJTX0VYVEVSTkFMEAIqjgEKDEJhY2t1cFRhcmdldBIdChlCQUNLVVBfVEFSR0VUX1VOU1BFQ0lGSUVEEAASFgoSQkFDS1VQX1RBUkdFVF9OT05FEAESFwoTQkFDS1VQX1RBUkdFVF9MT0NBTBACEhQKEEJBQ0tVUF9UQVJHRVRfUzMQAxIYChRCQUNLVVBfVEFSR0VUX1JFTU9URRAEKmkKCVRheFJlZ2ltZRIaChZUQVhfUkVHSU1FX1VOU1BFQ0lGSUVEEAASEwoPVEFYX1JFR0lNRV9OT05FEAESFQoRVEFYX1JFR0lNRV9FVV9WQVQQAhIUChBUQVhfUkVHSU1FX09USEVSEAMqxgEKCkFpUHJvdmlkZXISGwoXQUlfUFJPVklERVJfVU5TUEVDSUZJRUQQABIUChBBSV9QUk9WSURFUl9OT05FEAESGQoVQUlfUFJPVklERVJfQU5USFJPUElDEAISFgoSQUlfUFJPVklERVJfT1BFTkFJEAMSFgoSQUlfUFJPVklERVJfR09PR0xFEAQSFwoTQUlfUFJPVklERVJfTUlTVFJBTBAFEiEKHUFJX1BST1ZJREVSX09QRU5BSV9DT01QQVRJQkxFEAYqdgoLQ2hlY2tSZXN1bHQSHAoYQ0hFQ0tfUkVTVUxUX1VOU1BFQ0lGSUVEEAASFQoRQ0hFQ0tfUkVTVUxUX1BBU1MQARIYChRDSEVDS19SRVNVTFRfV0FSTklORxACEhgKFENIRUNLX1JFU1VMVF9GQUlMVVJFEAMywgcKDFNldHVwU2VydmljZRJtCg1HZXRTZXR1cFN0YXRlEiguaW5ua2VlcGVyLnNldHVwLnYxLkdldFNldHVwU3RhdGVSZXF1ZXN0GikuaW5ua2VlcGVyLnNldHVwLnYxLkdldFNldHVwU3RhdGVSZXNwb25zZSIHkAIByPMYAhKCAQoVQmVnaW5DcmVhdGVGaXJzdEFkbWluEjAuaW5ua2VlcGVyLnNldHVwLnYxLkJlZ2luQ3JlYXRlRmlyc3RBZG1pblJlcXVlc3QaMS5pbm5rZWVwZXIuc2V0dXAudjEuQmVnaW5DcmVhdGVGaXJzdEFkbWluUmVzcG9uc2UiBMjzGAIShQEKFkZpbmlzaENyZWF0ZUZpcnN0QWRtaW4SMS5pbm5rZWVwZXIuc2V0dXAudjEuRmluaXNoQ3JlYXRlRmlyc3RBZG1pblJlcXVlc3QaMi5pbm5rZWVwZXIuc2V0dXAudjEuRmluaXNoQ3JlYXRlRmlyc3RBZG1pblJlc3BvbnNlIgTI8xgCEnMKD0dldEluc3RhbGxhdGlvbhIqLmlubmtlZXBlci5zZXR1cC52MS5HZXRJbnN0YWxsYXRpb25SZXF1ZXN0GisuaW5ua2VlcGVyLnNldHVwLnYxLkdldEluc3RhbGxhdGlvblJlc3BvbnNlIgeQAgHI8xgBEmsKCEdldFNldHVwEiMuaW5ua2VlcGVyLnNldHVwLnYxLkdldFNldHVwUmVxdWVzdBokLmlubmtlZXBlci5zZXR1cC52MS5HZXRTZXR1cFJlc3BvbnNlIhSQAgHS8xgNc2V0dGluZ3MucmVhZBJtCglTYXZlU2V0dXASJC5pbm5rZWVwZXIuc2V0dXAudjEuU2F2ZVNldHVwUmVxdWVzdBolLmlubmtlZXBlci5zZXR1cC52MS5TYXZlU2V0dXBSZXNwb25zZSIT0vMYD3NldHRpbmdzLm1hbmFnZRJwCgpDaGVja0VtYWlsEiUuaW5ua2VlcGVyLnNldHVwLnYxLkNoZWNrRW1haWxSZXF1ZXN0GiYuaW5ua2VlcGVyLnNldHVwLnYxLkNoZWNrRW1haWxSZXNwb25zZSIT0vMYD3NldHRpbmdzLm1hbmFnZRJzCgtGaW5pc2hTZXR1cBImLmlubmtlZXBlci5zZXR1cC52MS5GaW5pc2hTZXR1cFJlcXVlc3QaJy5pbm5rZWVwZXIuc2V0dXAudjEuRmluaXNoU2V0dXBSZXNwb25zZSIT0vMYD3NldHRpbmdzLm1hbmFnZULTAQoWY29tLmlubmtlZXBlci5zZXR1cC52MUIKU2V0dXBQcm90b1ABWkNnaXRodWIuY29tL3lhY2luZW91YWxpZC9pbm5rZWVwZXIvZ2VuL2dvL2lubmtlZXBlci9zZXR1cC92MTtzZXR1cHYxogIDSVNYqgISSW5ua2VlcGVyLlNldHVwLlYxygISSW5ua2VlcGVyXFNldHVwXFYx4gIeSW5ua2VlcGVyXFNldHVwXFYxXEdQQk1ldGFkYXRh6gIUSW5ua2VlcGVyOjpTZXR1cDo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_innkeeper_identity_v1_identity, file_innkeeper_node_v1_node, file_innkeeper_options_v1_options]);
 
 /**
  * GetSetupStateRequest has no fields.
@@ -328,11 +328,16 @@ export type Backups = Message<"innkeeper.setup.v1.Backups"> & {
   s3?: S3Target | undefined;
 
   /**
-   * With BACKUP_TARGET_REMOTE.
+   * With BACKUP_TARGET_REMOTE. Nothing is backed up there yet.
    *
    * @generated from field: innkeeper.setup.v1.RemoteTarget remote = 4;
    */
   remote?: RemoteTarget | undefined;
+
+  /**
+   * @generated from field: innkeeper.setup.v1.BackupRetention keep = 5;
+   */
+  keep?: BackupRetention | undefined;
 };
 
 /**
@@ -341,6 +346,37 @@ export type Backups = Message<"innkeeper.setup.v1.Backups"> & {
  */
 export const BackupsSchema: GenMessage<Backups> = /*@__PURE__*/
   messageDesc(file_innkeeper_setup_v1_setup, 8);
+
+/**
+ * BackupRetention says how long backups are kept: all of them for some days,
+ * then one a week for some weeks, then one a month for some months, counted
+ * from the newest. Zero means the default: 7 days, 4 weeks and 6 months.
+ *
+ * @generated from message innkeeper.setup.v1.BackupRetention
+ */
+export type BackupRetention = Message<"innkeeper.setup.v1.BackupRetention"> & {
+  /**
+   * @generated from field: uint32 days = 1;
+   */
+  days: number;
+
+  /**
+   * @generated from field: uint32 weeks = 2;
+   */
+  weeks: number;
+
+  /**
+   * @generated from field: uint32 months = 3;
+   */
+  months: number;
+};
+
+/**
+ * Describes the message innkeeper.setup.v1.BackupRetention.
+ * Use `create(BackupRetentionSchema)` to create a new message.
+ */
+export const BackupRetentionSchema: GenMessage<BackupRetention> = /*@__PURE__*/
+  messageDesc(file_innkeeper_setup_v1_setup, 9);
 
 /**
  * S3Target is an S3-compatible bucket.
@@ -376,7 +412,7 @@ export type S3Target = Message<"innkeeper.setup.v1.S3Target"> & {
  * Use `create(S3TargetSchema)` to create a new message.
  */
 export const S3TargetSchema: GenMessage<S3Target> = /*@__PURE__*/
-  messageDesc(file_innkeeper_setup_v1_setup, 9);
+  messageDesc(file_innkeeper_setup_v1_setup, 10);
 
 /**
  * RemoteTarget is a server reached over SSH.
@@ -414,7 +450,7 @@ export type RemoteTarget = Message<"innkeeper.setup.v1.RemoteTarget"> & {
  * Use `create(RemoteTargetSchema)` to create a new message.
  */
 export const RemoteTargetSchema: GenMessage<RemoteTarget> = /*@__PURE__*/
-  messageDesc(file_innkeeper_setup_v1_setup, 10);
+  messageDesc(file_innkeeper_setup_v1_setup, 11);
 
 /**
  * Business describes the hosting business, for invoices and the
@@ -495,7 +531,7 @@ export type Business = Message<"innkeeper.setup.v1.Business"> & {
  * Use `create(BusinessSchema)` to create a new message.
  */
 export const BusinessSchema: GenMessage<Business> = /*@__PURE__*/
-  messageDesc(file_innkeeper_setup_v1_setup, 11);
+  messageDesc(file_innkeeper_setup_v1_setup, 12);
 
 /**
  * AISettings says which AI provider to use. The key is set apart, in
@@ -522,7 +558,7 @@ export type AISettings = Message<"innkeeper.setup.v1.AISettings"> & {
  * Use `create(AISettingsSchema)` to create a new message.
  */
 export const AISettingsSchema: GenMessage<AISettings> = /*@__PURE__*/
-  messageDesc(file_innkeeper_setup_v1_setup, 12);
+  messageDesc(file_innkeeper_setup_v1_setup, 13);
 
 /**
  * SetupSecrets are secrets to store. A field that is not set leaves the
@@ -547,7 +583,7 @@ export type SetupSecrets = Message<"innkeeper.setup.v1.SetupSecrets"> & {
  * Use `create(SetupSecretsSchema)` to create a new message.
  */
 export const SetupSecretsSchema: GenMessage<SetupSecrets> = /*@__PURE__*/
-  messageDesc(file_innkeeper_setup_v1_setup, 13);
+  messageDesc(file_innkeeper_setup_v1_setup, 14);
 
 /**
  * SecretsSet says which secrets are stored. Their values are never
@@ -572,7 +608,7 @@ export type SecretsSet = Message<"innkeeper.setup.v1.SecretsSet"> & {
  * Use `create(SecretsSetSchema)` to create a new message.
  */
 export const SecretsSetSchema: GenMessage<SecretsSet> = /*@__PURE__*/
-  messageDesc(file_innkeeper_setup_v1_setup, 14);
+  messageDesc(file_innkeeper_setup_v1_setup, 15);
 
 /**
  * DetectedServer is what the control plane sees of its own server.
@@ -611,7 +647,7 @@ export type DetectedServer = Message<"innkeeper.setup.v1.DetectedServer"> & {
  * Use `create(DetectedServerSchema)` to create a new message.
  */
 export const DetectedServerSchema: GenMessage<DetectedServer> = /*@__PURE__*/
-  messageDesc(file_innkeeper_setup_v1_setup, 15);
+  messageDesc(file_innkeeper_setup_v1_setup, 16);
 
 /**
  * DetectedAddress is an address of one of the server's interfaces.
@@ -637,7 +673,7 @@ export type DetectedAddress = Message<"innkeeper.setup.v1.DetectedAddress"> & {
  * Use `create(DetectedAddressSchema)` to create a new message.
  */
 export const DetectedAddressSchema: GenMessage<DetectedAddress> = /*@__PURE__*/
-  messageDesc(file_innkeeper_setup_v1_setup, 16);
+  messageDesc(file_innkeeper_setup_v1_setup, 17);
 
 /**
  * LocalServer is this server's agent: the one server with the control
@@ -672,7 +708,7 @@ export type LocalServer = Message<"innkeeper.setup.v1.LocalServer"> & {
  * Use `create(LocalServerSchema)` to create a new message.
  */
 export const LocalServerSchema: GenMessage<LocalServer> = /*@__PURE__*/
-  messageDesc(file_innkeeper_setup_v1_setup, 17);
+  messageDesc(file_innkeeper_setup_v1_setup, 18);
 
 /**
  * Setup is the state of the setup wizard.
@@ -729,7 +765,7 @@ export type Setup = Message<"innkeeper.setup.v1.Setup"> & {
  * Use `create(SetupSchema)` to create a new message.
  */
 export const SetupSchema: GenMessage<Setup> = /*@__PURE__*/
-  messageDesc(file_innkeeper_setup_v1_setup, 18);
+  messageDesc(file_innkeeper_setup_v1_setup, 19);
 
 /**
  * SetupIssue is an answer that setup needs before it can finish.
@@ -757,7 +793,7 @@ export type SetupIssue = Message<"innkeeper.setup.v1.SetupIssue"> & {
  * Use `create(SetupIssueSchema)` to create a new message.
  */
 export const SetupIssueSchema: GenMessage<SetupIssue> = /*@__PURE__*/
-  messageDesc(file_innkeeper_setup_v1_setup, 19);
+  messageDesc(file_innkeeper_setup_v1_setup, 20);
 
 /**
  * GetInstallationRequest has no fields.
@@ -772,7 +808,7 @@ export type GetInstallationRequest = Message<"innkeeper.setup.v1.GetInstallation
  * Use `create(GetInstallationRequestSchema)` to create a new message.
  */
 export const GetInstallationRequestSchema: GenMessage<GetInstallationRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_setup_v1_setup, 20);
+  messageDesc(file_innkeeper_setup_v1_setup, 21);
 
 /**
  * GetInstallationResponse describes the installation.
@@ -803,7 +839,7 @@ export type GetInstallationResponse = Message<"innkeeper.setup.v1.GetInstallatio
  * Use `create(GetInstallationResponseSchema)` to create a new message.
  */
 export const GetInstallationResponseSchema: GenMessage<GetInstallationResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_setup_v1_setup, 21);
+  messageDesc(file_innkeeper_setup_v1_setup, 22);
 
 /**
  * GetSetupRequest has no fields.
@@ -818,7 +854,7 @@ export type GetSetupRequest = Message<"innkeeper.setup.v1.GetSetupRequest"> & {
  * Use `create(GetSetupRequestSchema)` to create a new message.
  */
 export const GetSetupRequestSchema: GenMessage<GetSetupRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_setup_v1_setup, 22);
+  messageDesc(file_innkeeper_setup_v1_setup, 23);
 
 /**
  * GetSetupResponse holds the state of the setup wizard.
@@ -837,7 +873,7 @@ export type GetSetupResponse = Message<"innkeeper.setup.v1.GetSetupResponse"> & 
  * Use `create(GetSetupResponseSchema)` to create a new message.
  */
 export const GetSetupResponseSchema: GenMessage<GetSetupResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_setup_v1_setup, 23);
+  messageDesc(file_innkeeper_setup_v1_setup, 24);
 
 /**
  * SaveSetupRequest holds the answers to store.
@@ -870,7 +906,7 @@ export type SaveSetupRequest = Message<"innkeeper.setup.v1.SaveSetupRequest"> & 
  * Use `create(SaveSetupRequestSchema)` to create a new message.
  */
 export const SaveSetupRequestSchema: GenMessage<SaveSetupRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_setup_v1_setup, 24);
+  messageDesc(file_innkeeper_setup_v1_setup, 25);
 
 /**
  * SaveSetupResponse holds the new state.
@@ -889,7 +925,7 @@ export type SaveSetupResponse = Message<"innkeeper.setup.v1.SaveSetupResponse"> 
  * Use `create(SaveSetupResponseSchema)` to create a new message.
  */
 export const SaveSetupResponseSchema: GenMessage<SaveSetupResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_setup_v1_setup, 25);
+  messageDesc(file_innkeeper_setup_v1_setup, 26);
 
 /**
  * Check is one check and its outcome.
@@ -929,7 +965,7 @@ export type Check = Message<"innkeeper.setup.v1.Check"> & {
  * Use `create(CheckSchema)` to create a new message.
  */
 export const CheckSchema: GenMessage<Check> = /*@__PURE__*/
-  messageDesc(file_innkeeper_setup_v1_setup, 26);
+  messageDesc(file_innkeeper_setup_v1_setup, 27);
 
 /**
  * CheckEmailRequest has no fields.
@@ -944,7 +980,7 @@ export type CheckEmailRequest = Message<"innkeeper.setup.v1.CheckEmailRequest"> 
  * Use `create(CheckEmailRequestSchema)` to create a new message.
  */
 export const CheckEmailRequestSchema: GenMessage<CheckEmailRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_setup_v1_setup, 27);
+  messageDesc(file_innkeeper_setup_v1_setup, 28);
 
 /**
  * CheckEmailResponse holds the checks.
@@ -963,7 +999,7 @@ export type CheckEmailResponse = Message<"innkeeper.setup.v1.CheckEmailResponse"
  * Use `create(CheckEmailResponseSchema)` to create a new message.
  */
 export const CheckEmailResponseSchema: GenMessage<CheckEmailResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_setup_v1_setup, 28);
+  messageDesc(file_innkeeper_setup_v1_setup, 29);
 
 /**
  * FinishSetupRequest has no fields.
@@ -978,7 +1014,7 @@ export type FinishSetupRequest = Message<"innkeeper.setup.v1.FinishSetupRequest"
  * Use `create(FinishSetupRequestSchema)` to create a new message.
  */
 export const FinishSetupRequestSchema: GenMessage<FinishSetupRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_setup_v1_setup, 29);
+  messageDesc(file_innkeeper_setup_v1_setup, 30);
 
 /**
  * AppliedItem is one part of the setup and what became of it.
@@ -1009,7 +1045,7 @@ export type AppliedItem = Message<"innkeeper.setup.v1.AppliedItem"> & {
  * Use `create(AppliedItemSchema)` to create a new message.
  */
 export const AppliedItemSchema: GenMessage<AppliedItem> = /*@__PURE__*/
-  messageDesc(file_innkeeper_setup_v1_setup, 30);
+  messageDesc(file_innkeeper_setup_v1_setup, 31);
 
 /**
  * FinishSetupResponse says what was applied.
@@ -1033,7 +1069,7 @@ export type FinishSetupResponse = Message<"innkeeper.setup.v1.FinishSetupRespons
  * Use `create(FinishSetupResponseSchema)` to create a new message.
  */
 export const FinishSetupResponseSchema: GenMessage<FinishSetupResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_setup_v1_setup, 31);
+  messageDesc(file_innkeeper_setup_v1_setup, 32);
 
 /**
  * Purpose is what the installation is for.

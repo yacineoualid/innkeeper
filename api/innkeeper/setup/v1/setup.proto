@@ -238,8 +238,18 @@ message Backups {
   string local_path = 2;
   // With BACKUP_TARGET_S3.
   S3Target s3 = 3;
-  // With BACKUP_TARGET_REMOTE.
+  // With BACKUP_TARGET_REMOTE. Nothing is backed up there yet.
   RemoteTarget remote = 4;
+  BackupRetention keep = 5;
+}
+
+// BackupRetention says how long backups are kept: all of them for some days,
+// then one a week for some weeks, then one a month for some months, counted
+// from the newest. Zero means the default: 7 days, 4 weeks and 6 months.
+message BackupRetention {
+  uint32 days = 1;
+  uint32 weeks = 2;
+  uint32 months = 3;
 }
 
 // S3Target is an S3-compatible bucket.

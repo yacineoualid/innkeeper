@@ -244,6 +244,9 @@ message AgentRequest {
     SignInWordPressRequest sign_in_wordpress = 28;
     StartWordPressJobRequest start_wordpress_job = 29;
     ReadWordPressJobRequest read_wordpress_job = 30;
+    TryBackupPlaceRequest try_backup_place = 31;
+    StartBackupRequest start_backup = 32;
+    ReadBackupRequest read_backup = 33;
   }
 }
 
@@ -273,6 +276,9 @@ message AgentResponse {
     SignInWordPressResponse sign_in_wordpress = 28;
     StartWordPressJobResponse start_wordpress_job = 29;
     ReadWordPressJobResponse read_wordpress_job = 30;
+    TryBackupPlaceResponse try_backup_place = 31;
+    StartBackupResponse start_backup = 32;
+    ReadBackupResponse read_backup = 33;
   }
 }
 
@@ -1283,4 +1289,115 @@ message RenewCertificateRequest {
 message RenewCertificateResponse {
   // DER.
   bytes certificate = 1;
+}
+
+// BackupPlace is where backups go (ADR-0028, decision 2).
+message BackupPlace {
+  oneof place {
+    // An absolute path on this server.
+    string directory = 1;
+    S3BackupPlace s3 = 2;
+  }
+}
+
+// S3BackupPlace is a bucket of S3-compatible storage.
+message S3BackupPlace {
+  // An https URL.
+  string endpoint = 1;
+  // Empty to have the storage name it.
+  string region = 2;
+  string bucket = 3;
+  string access_key_id = 4;
+  string secret_access_key = 5;
+}
+
+// TryBackupPlaceRequest asks to write, read and delete a small file where
+// backups go. If that fails, the answer is an AgentError that says why, for
+// people.
+message TryBackupPlaceRequest {
+  BackupPlace place = 1;
+}
+
+message TryBackupPlaceResponse {
+  // The directory is on the file system that has the projects.
+  bool same_disk = 1;
+  // Not set for a directory, or if the storage does not say: whether the
+  // bucket keeps what is deleted or overwritten.
+  optional bool keeps_old_versions = 2;
+}
+
+// StartBackupRequest asks to back a project up. The backup goes on by itself;
+// ReadBackup tells how it does. Asked again with the same ID, nothing new
+// starts. While another backup runs on the server, the answer is BUSY.
+message StartBackupRequest {
+  // The backup's, a UUID.
+  string id = 1;
+  // The hosting account.
+  string account = 2;
+  // Names the project's folder in the place, a UUID.
+  string repository = 3;
+  BackupPlace place = 4;
+  // The repository's.
+  string password = 5;
+  // The project's configuration, a JSON document, which the backup holds as
+  // it is.
+  bytes configuration = 6;
+  bool nightly = 7;
+  BackupRetention keep = 8;
+  // Also remove the data that no backup needs any longer.
+  bool prune = 9;
+  // Also check the repository, and read a tenth of its data back: which one,
+  // from 1 to 10. 0 for no check.
+  uint32 check_part = 10;
+}
+
+// BackupRetention says how long backups are kept: all of them for some days,
+// then one a week for some weeks, then one a month for some months, counted
+// from the newest.
+message BackupRetention {
+  uint32 days = 1;
+  uint32 weeks = 2;
+  uint32 months = 3;
+}
+
+message StartBackupResponse {}
+
+// ReadBackupRequest asks how a backup does. The answer is NOT_FOUND if the
+// server does not know it: it knows the last one of each account.
+message ReadBackupRequest {
+  string id = 1;
+  string account = 2;
+}
+
+message ReadBackupResponse {
+  // Not set while it runs.
+  BackupResult result = 1;
+}
+
+// BackupResult is what a backup came to.
+message BackupResult {
+  // Why there is none, for people; empty if there is one.
+  string problem = 1;
+  // The snapshot's ID in the repository.
+  string snapshot = 2;
+  uint64 files = 3;
+  uint64 bytes = 4;
+  uint64 added_bytes = 5;
+  // What could not be read, some of it by name, for people; empty if the
+  // backup is whole.
+  string missing = 6;
+  // The IDs of all snapshots in the repository, now that old ones are
+  // removed. Not set if the server could not list them.
+  SnapshotList snapshots = 7;
+  // What the repository takes; 0 if not known.
+  uint64 stored_bytes = 8;
+  // Data that no backup needs was removed.
+  bool pruned = 9;
+  // The check was done, and what it found, for people; empty if nothing.
+  bool checked = 10;
+  string damage = 11;
+}
+
+message SnapshotList {
+  repeated string ids = 1;
 }
