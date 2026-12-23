@@ -101,7 +101,9 @@ Facts that shape the design (the lab is below):
 
 ## Questions for the owner
 
-| | Question | Recommended |
+The owner took all five recommendations on 2026-12-23.
+
+| | Question | Recommended and decided |
 |---|---|---|
 | Q1 | **Pausing a project for a second or two each night** (decision 4). (a) All its own programs. (b) Only container apps. (c) Nothing: copy while it runs. | **(a)**. With (c), databases kept in files, as many small apps do, come back damaged, and it shows only when a restore is needed. (b) misses the same files outside containers. |
 | Q2 | **Rebuilding a lost server** (decision 11). (a) In this slice, with the recovery kit. (b) Later, with the guide for doing it by hand. | **(a)**. It is one more pull request. Without it, a lost server means lost passwords, and backups in a bucket that nobody can open. |

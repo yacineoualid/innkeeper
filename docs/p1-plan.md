@@ -115,13 +115,16 @@ Sizes are rough: **S** is about one pull request, **M** two or three, **L** four
 - Server checks: WordPress installed from the catalogue, and a Laravel app.
 - Design: [ADR-0027](adr/0027-app-catalogue-and-wordpress.md), its five questions decided by the owner on 2026-12-22 as recommended: the catalogue in Innkeeper itself; WordPress, Laravel, Uptime Kuma, Umami and Ghost first; WordPress updates with a copy and an undo of their own until backups exist; new apps closed until opened; and NGINX with PHP in a slice of its own (slice 13). Its pull requests: three faults that its lab found, the catalogue and the container apps; the lock on new apps; installing WordPress; WordPress's card, sign-in, updates and undo; Laravel, the threat note and the attacks in the server checks.
 
-### 9. Backups (M)
+### 9. Backups (L)
 
-- Per-account restic repositories, on local disk or S3-compatible storage (from setup): files, database dumps and the account's configuration in one snapshot.
-- Nightly policy by default; restore a site, a database or a file, to the same place or a new one.
+- Per-account restic repositories, on local disk or S3-compatible storage (from setup): files, database dumps, the volumes of container apps and the account's configuration in one snapshot. A project's own programs are paused for a second or two, so that the copy is of one instant.
+- Nightly by default, keeping 7 daily, 4 weekly and 6 monthly backups; restore a site, a database or a file, to the same place or a new one.
+- A removed project's last backup is kept for 30 days, unless its backups are deleted with it.
 - Email when a backup fails (D5).
-- Server checks: a backup and a restore of a site and its database.
-- Design: [ADR-0028](adr/0028-backups.md), proposed, with five questions for the owner. It adds the control plane's own backup and the rebuilding of a lost server to this slice: without them, backups of a lost server could not be opened.
+- The control plane's own backup, a recovery kit, and the rebuilding of a lost server.
+- Backups to another server over SSH, which the setup wizard offers, come later.
+- Server checks: a backup and a restore of a site and its database, and a lost server brought back.
+- Design: [ADR-0028](adr/0028-backups.md), its five questions decided by the owner on 2026-12-23 as recommended. The control plane's own backup and the rebuilding of a lost server joined this slice: without them, backups of a lost server could not be opened. Its pull requests: the MariaDB fault that the lab found, the place for backups, and backups of files; databases, volumes and the pause; restoring; e-mail; the control plane and a lost server; the threat note, the guide and the attacks.
 
 ### 10. Monitoring, firewall and Guard basics (M)
 

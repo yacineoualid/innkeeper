@@ -60,7 +60,7 @@ Facts that shape the design, checked on 2026-12-22 (the lab is below):
    - It then updates WordPress, its plugins, its themes and its translations, all or those chosen.
    - It asks for the home page before and after. **If the page worked before and fails after, the copy is put back at once**, and the panel shows the error.
    - **Undo update** puts it back later. The panel says that what was written to the site since then is lost, such as comments and orders. The copy goes with the next update, or after 7 days.
-   - Slice 9's snapshots take the copy's place.
+   - Slice 9's snapshots were meant to take the copy's place. The copy stays: an update should not depend on where backups go (ADR-0028, decision 13).
    - WordPress's own automatic updates stay as WordPress sets them.
 9. **Laravel** is made with Composer, which the agent pins as it does WP-CLI.
    - A new app from Laravel's skeleton, set up for production, with a database and its key. Its `public` folder is the site's, and the rest is beside it, out of the web's reach. That is the layout that sites have already.
