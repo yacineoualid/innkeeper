@@ -164,15 +164,16 @@ type Server struct {
 	SQL func(ctx context.Context, script string) (string, error)
 	// UserSQL runs a script in a database as one of its users. nil means the
 	// mariadb client.
-	UserSQL func(ctx context.Context, user, password, db, script string) error
+	UserSQL func(ctx context.Context, u UserScript) error
 	// Wait is how long Ensure waits for MariaDB to answer after starting
 	// it; zero means a minute.
 	Wait time.Duration
 
 	mu    sync.Mutex
 	ready atomic.Bool
-	// owners is held while a database's owner is changed or used.
-	owners sync.Mutex
+	// owners are held, by database, while its owner is changed or used. Loading
+	// a large database takes long, and must not hold up the others.
+	owners locks
 	// adopted says that every database was looked through for what temporary
 	// users left. Only the sweep of temporary users uses it.
 	adopted bool

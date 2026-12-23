@@ -4,6 +4,7 @@ package mariadb
 
 import (
 	"context"
+	"io"
 	"os"
 	"os/exec"
 	"slices"
@@ -55,9 +56,9 @@ func TestOwnerIsLockedAgain(t *testing.T) {
 			scripts = append(scripts, script)
 			return "", nil
 		},
-		UserSQL: func(_ context.Context, user, password, db, script string) error {
-			if user != "ik_own_alice_shop" || len(password) < 20 || db != "alice_shop" || script != "SELECT 1;" {
-				t.Errorf("as %q in %q: %q", user, db, script)
+		UserSQL: func(_ context.Context, u UserScript) error {
+			if script, _ := io.ReadAll(u.Script); u.User != "ik_own_alice_shop" || len(u.Password) < 20 || u.Database != "alice_shop" || string(script) != "SELECT 1;" {
+				t.Errorf("as %q in %q: %q", u.User, u.Database, script)
 			}
 			cancel()
 			return context.Canceled
@@ -116,7 +117,7 @@ BEGIN
   WHILE i < n DO INSERT INTO "it" (v) VALUES ('l;' || i || '	é'); SET i = i + 1; END WHILE;
 END//
 `
-	if err := clientUserSQL(bg, name, password, "iktalice_shop", made); err != nil {
+	if err := clientUserSQL(bg, UserScript{User: name, Password: password, Database: "iktalice_shop", Script: strings.NewReader(made)}); err != nil {
 		t.Fatal(err)
 	}
 	const all = `SELECT CONCAT_WS(' ', 'view', HEX(TABLE_NAME), DEFINER, SECURITY_TYPE, MD5(VIEW_DEFINITION)) AS d FROM information_schema.VIEWS WHERE TABLE_SCHEMA = 'iktalice_shop'
@@ -207,13 +208,11 @@ UNION ALL SELECT CONCAT_WS(' ', 'event', EVENT_NAME, DEFINER, STARTS, STATUS, EV
 		return slices.Compact(out)
 	}
 	was := users()
-	s.owners.Lock()
 	err = s.asOwner(bg, "iktalice_shop", "SELECT 1;\nCREATE USER 'iktevil'@'localhost';\n")
-	s.owners.Unlock()
 	if err == nil || !slices.Equal(users(), was) {
 		t.Errorf("the owner made a user: %v, %v", users(), err)
 	}
-	if err := clientUserSQL(bg, "ik_own_iktalice_shop", "x", "iktalice_shop", "\\! touch /tmp/ikt-ran"); err == nil {
+	if err := clientUserSQL(bg, UserScript{User: "ik_own_iktalice_shop", Password: "x", Database: "iktalice_shop", Script: strings.NewReader("\\! touch /tmp/ikt-ran")}); err == nil {
 		t.Error("the owner is open")
 	}
 

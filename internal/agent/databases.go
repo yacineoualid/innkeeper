@@ -18,6 +18,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sync/atomic"
+	"syscall"
 	"time"
 
 	"golang.org/x/sys/unix"
@@ -53,6 +54,13 @@ type Engine interface {
 	// Dump writes a database to files, as a temporary user of it
 	// (ADR-0028). A *dump.PartialError says what they lack.
 	Dump(ctx context.Context, r dump.Request) error
+	// EndSessions ends the sessions that use a database.
+	EndSessions(ctx context.Context, name string) error
+	// Reset empties a database, and shuts its users out until ApplyUser.
+	Reset(ctx context.Context, name string) error
+	// Load fills an empty database from a dump, with the project's rights
+	// only. A *dump.PartialError says what could not be made.
+	Load(ctx context.Context, r dump.LoadRequest) error
 }
 
 // databases reconciles databases and their users (ADR-0023). It installs
@@ -75,7 +83,12 @@ type databases struct {
 	// its own. Only the worker, which applies one object at a time, uses it.
 	waiting map[string]bool
 	requeue func(kind, id string) // set by useRequeue
+	// closed reports whether a database is being restored, so that its users
+	// are kept out of it; nil for never.
+	closed func(db string) bool
 }
+
+func (d *databases) isClosed(db string) bool { return d.closed != nil && d.closed(db) }
 
 // newDatabases returns the reconciler for a real server.
 func newDatabases() *databases {
@@ -122,6 +135,9 @@ func (d *databases) Apply(ctx context.Context, obj *agentv1.DesiredObject) Resul
 		return failed(engineName(engine), err.Error())
 	}
 	if spec := obj.GetDatabase(); spec != nil {
+		if d.isClosed(spec.GetName()) {
+			return ready() // it is being loaded, which may take long
+		}
 		if err := e.ApplyDatabase(ctx, spec.GetName()); err != nil {
 			return failed(engineName(engine), err.Error())
 		}
@@ -133,7 +149,7 @@ func (d *databases) Apply(ctx context.Context, obj *agentv1.DesiredObject) Resul
 		clear(d.waiting)
 		return ready()
 	}
-	if err := e.ApplyUser(ctx, userOf(obj.GetDatabaseUser())); err != nil {
+	if err := e.ApplyUser(ctx, d.userOf(obj.GetDatabaseUser())); err != nil {
 		if d.waiting == nil {
 			d.waiting = map[string]bool{}
 		}
@@ -142,6 +158,73 @@ func (d *databases) Apply(ctx context.Context, obj *agentv1.DesiredObject) Resul
 	}
 	delete(d.waiting, obj.GetId())
 	return ready()
+}
+
+// userOf is a user as it is to be now: without rights on a database that is
+// being restored.
+func (d *databases) userOf(spec *agentv1.DatabaseUserSpec) database.User {
+	u := userOf(spec)
+	maps.DeleteFunc(u.Grants, func(db, _ string) bool { return d.isClosed(db) })
+	return u
+}
+
+// applyUsers applies the users of an account that have rights on a database.
+func (d *databases) applyUsers(ctx context.Context, acct, engine, db string) error {
+	if d.objects == nil {
+		return nil
+	}
+	var errs []error
+	for _, o := range d.objects(database.UserKind) {
+		spec := o.GetDatabaseUser()
+		if o.GetDeleted() || spec.GetAccount() != acct || spec.GetEngine() != engine || database.CheckFullName(acct, spec.GetName()) != nil {
+			continue
+		}
+		if !slices.ContainsFunc(spec.GetGrants(), func(g *agentv1.DatabaseGrantSpec) bool { return g.GetDatabase() == db }) {
+			continue
+		}
+		if err := d.engines[engine].ApplyUser(ctx, d.userOf(spec)); err != nil {
+			errs = append(errs, fmt.Errorf("%s: %w", spec.GetName(), err))
+			if d.requeue != nil {
+				d.requeue(database.UserKind, o.GetId())
+			}
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// dump writes databases of one account to files, as a temporary user with
+// rights on them alone. as is the Linux user that the engine's programs run
+// as. failed is told of each that could not be, or with a *dump.PartialError,
+// of what its files lack.
+func (d *databases) dump(ctx context.Context, engine string, names []string, as *syscall.Credential, now time.Time,
+	create func(db, suffix string) (io.WriteCloser, error), failed func(db string, err error),
+) {
+	all := func(err error) {
+		for _, n := range names {
+			failed(n, err)
+		}
+	}
+	e := d.engines[engine]
+	if e == nil || !e.Installed() {
+		all(errors.New(engineName(engine) + " is not on the server yet"))
+		return
+	}
+	user, password, err := e.CreateTemporaryUser(ctx, names, now.Add(2*dumpLimit))
+	if err != nil {
+		all(err)
+		return
+	}
+	for _, n := range names {
+		if err := e.Dump(ctx, dump.Request{
+			Database: n, User: user, Password: password, As: as,
+			Create: func(suffix string) (io.WriteCloser, error) { return create(n, suffix) },
+		}); err != nil {
+			failed(n, err)
+		}
+	}
+	if err := e.DropTemporaryUser(context.WithoutCancel(ctx), user); err != nil {
+		d.log.Warn("drop the user that copied databases; it goes when it expires", "engine", engine, "error", err)
+	}
 }
 
 func userOf(spec *agentv1.DatabaseUserSpec) database.User {
@@ -170,6 +253,9 @@ func (d *databases) Delete(ctx context.Context, obj *agentv1.DesiredObject) Resu
 		return failed(engineName(engine), err.Error())
 	}
 	if spec := obj.GetDatabase(); spec != nil {
+		if d.isClosed(spec.GetName()) {
+			return failed("Restoring", "the database is being put back from a backup; it goes once that is done")
+		}
 		err = e.DropDatabase(ctx, spec.GetName())
 	} else {
 		err = e.DropUser(ctx, obj.GetDatabaseUser().GetName())

@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
 	"strings"
 	"syscall"
@@ -50,7 +51,7 @@ func (r Request) Run(ctx context.Context, suffix string, env []string, name stri
 		}
 		cmd.WaitDelay = 10 * time.Second
 		out := &writer{w: w}
-		stderr := &tail{}
+		stderr := &Tail{}
 		cmd.Stdout, cmd.Stderr = out, stderr
 		err := cmd.Run()
 		switch {
@@ -81,10 +82,11 @@ func (w *writer) Write(p []byte) (int, error) {
 	return n, err
 }
 
-// tail keeps the last kilobyte that is written to it.
-type tail struct{ b bytes.Buffer }
+// Tail keeps the last kilobyte that is written to it, to say why a program
+// failed.
+type Tail struct{ b bytes.Buffer }
 
-func (t *tail) Write(p []byte) (int, error) {
+func (t *Tail) Write(p []byte) (int, error) {
 	t.b.Write(p)
 	if extra := t.b.Len() - 1024; extra > 0 {
 		t.b.Next(extra)
@@ -92,8 +94,20 @@ func (t *tail) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-func (t *tail) String() string {
+// String is what it kept, as one line.
+func (t *Tail) String() string {
 	return strings.Join(strings.Fields(strings.ToValidUTF8(t.b.String(), "?")), " ")
+}
+
+// LoadRequest is a database to fill from the files of a dump.
+type LoadRequest struct {
+	// Database is its name, which the caller has checked.
+	Database string
+	// Open opens the file with a suffix, such as ".sql".
+	Open func(suffix string) (*os.File, error)
+	// As is the Linux user that the engine's program runs as; nil for the
+	// agent's own.
+	As *syscall.Credential
 }
 
 // ProgramError is what a program said when it failed: the end of it, as one

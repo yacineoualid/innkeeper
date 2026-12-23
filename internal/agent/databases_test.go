@@ -3,6 +3,7 @@
 package agent
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -34,6 +35,43 @@ type fakeEngine struct {
 	fail      error
 	ensureErr error
 	dump      func(context.Context, dump.Request) error
+	// data is what is in each database, as far as restores go.
+	data map[string]string
+	load func(db string) error
+}
+
+func (f *fakeEngine) EndSessions(_ context.Context, name string) error {
+	f.calls = append(f.calls, "end sessions "+name)
+	return f.fail
+}
+
+func (f *fakeEngine) Reset(_ context.Context, name string) error {
+	f.calls = append(f.calls, "reset "+name)
+	delete(f.data, name)
+	return f.fail
+}
+
+func (f *fakeEngine) Load(_ context.Context, r dump.LoadRequest) error {
+	f.calls = append(f.calls, "load "+r.Database)
+	in, err := r.Open(".sql")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = in.Close() }()
+	b, _ := io.ReadAll(in)
+	if f.load != nil {
+		if err := f.load(r.Database); err != nil {
+			var partial *dump.PartialError
+			if !errors.As(err, &partial) {
+				f.data[r.Database] = "half"
+				return err
+			}
+			f.data[r.Database] = string(b)
+			return err
+		}
+	}
+	f.data[r.Database] = string(b)
+	return nil
 }
 
 func (f *fakeEngine) Installed() bool { return f.installed }
@@ -82,7 +120,8 @@ func (f *fakeEngine) DropTemporaryUser(_ context.Context, name string) error {
 
 func (f *fakeEngine) Dump(ctx context.Context, r dump.Request) error {
 	f.calls = append(f.calls, "dump "+r.Database+" as "+r.User)
-	if err := r.Write(".sql", func(w io.Writer) error { _, err := io.WriteString(w, "-- "+r.Database); return err }); err != nil {
+	body := cmp.Or(f.data[r.Database], "-- "+r.Database)
+	if err := r.Write(".sql", func(w io.Writer) error { _, err := io.WriteString(w, body); return err }); err != nil {
 		return err
 	}
 	if f.dump != nil {

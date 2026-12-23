@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/yacineoualid/innkeeper/internal/agent/dump"
+	"github.com/yacineoualid/innkeeper/internal/hosting/database"
 )
 
 func TestDumpRefuses(t *testing.T) {
@@ -72,6 +73,57 @@ two'), (2, NULL); CREATE VIEW vv AS SELECT v FROM t; CREATE FUNCTION f() RETURNS
 	}
 	if strings.Contains(string(out), "OWNER TO") || strings.Contains(string(out), "ik_tmp_") {
 		t.Errorf("the dump names its user:\n%s", out)
+	}
+	// Emptied and loaded, it is the same, and its owner role's.
+	open := func(string) (*os.File, error) { return os.Open(name) } //nolint:gosec // a test's
+	verifier, _ := database.Verifier(database.PostgreSQL, "secret")
+	reader := database.User{Name: "iktalice_reader", Verifier: verifier, ConnectionLimit: 5, Grants: map[string]string{db: "read_only"}}
+	if err := s.ApplyUser(bg, reader); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = s.DropUser(bg, "iktalice_reader") })
+	asReader := func(sql string) (string, error) {
+		cmd := exec.CommandContext(bg, "psql", "-X", "-q", "-At", "-v", "ON_ERROR_STOP=1", "-h", "127.0.0.1", "-p", "5433", "-U", "iktalice_reader", "-d", db, "-c", sql)
+		cmd.Env = append(os.Environ(), "PGPASSWORD=secret")
+		out, err := cmd.CombinedOutput()
+		return strings.TrimSpace(string(out)), err
+	}
+	if err := s.Reset(bg, db); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := asReader("SELECT 1"); err == nil || !strings.Contains(out, "permission denied for database") {
+		t.Errorf("a user of an emptied database: %s, %v", out, err)
+	}
+	if err := s.Load(bg, dump.LoadRequest{Database: db, Open: open}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.ApplyUser(bg, reader); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := asReader("SELECT string_agg(tableowner, ',') FROM pg_tables WHERE tablename = 't'; SELECT count(*), max(v) FROM t; SELECT count(*) FROM vv"); err != nil || out != db+"\n2|é \\ ' line\ntwo\n2" {
+		t.Errorf("after loading: %q, %v", out, err)
+	}
+	// A file that fails leaves nothing: neither a part of it, nor its user.
+	if err := s.Load(bg, dump.LoadRequest{Database: db, Open: open}); err == nil || !strings.Contains(err.Error(), "already exists") {
+		t.Errorf("into a database that is not empty: %v", err)
+	}
+	broken := name + ".broken"
+	b, _ := os.ReadFile(name) //nolint:gosec // a test's
+	_ = os.WriteFile(broken, b[:len(b)-600], 0o600)
+	if err := s.Reset(bg, db); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Load(bg, dump.LoadRequest{Database: db, Open: func(string) (*os.File, error) { return os.Open(broken) }}); err == nil { //nolint:gosec // a test's
+		t.Error("half a file was loaded")
+	}
+	sess, err := connectPgx(bg, db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows, err := sess.Query(bg, "SELECT (SELECT count(*) FROM pg_tables WHERE schemaname = 'public')::text, (SELECT count(*) FROM pg_roles WHERE rolname LIKE 'ik\\_tmp\\_%' AND rolname <> $1)::text", user)
+	_ = sess.Close(bg)
+	if err != nil || rows[0][0] != "0" || rows[0][1] != "0" {
+		t.Errorf("tables and temporary users left: %v, %v", rows, err)
 	}
 	// The user goes at once.
 	if err := s.DropTemporaryUser(bg, user); err != nil {

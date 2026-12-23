@@ -56,6 +56,7 @@ func (s *Server) Dump(ctx context.Context, r dump.Request) error {
 	// stopping anybody.
 	args := []string{
 		"--no-defaults", "--protocol=socket", "--user=" + r.User, "--default-character-set=utf8mb4",
+		"--max-allowed-packet=1G",
 		"--force", // goes on past a table that is damaged
 		"--single-transaction", "--quick", "--skip-triggers", "--hex-blob", "--no-tablespaces", "--skip-dump-date",
 	}

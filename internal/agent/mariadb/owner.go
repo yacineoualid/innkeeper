@@ -9,12 +9,15 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
+	"syscall"
 
 	"github.com/yacineoualid/innkeeper/internal/hosting/database"
 )
@@ -37,7 +40,7 @@ const ownerHost = "localhost"
 const lockedOwner = " IDENTIFIED VIA unix_socket ACCOUNT LOCK;\n"
 
 // ensureOwner makes a database's owner, locks it if it is not, and gives it
-// the database. The caller holds owners.
+// the database. The caller holds its lock in owners.
 func (s *Server) ensureOwner(ctx context.Context, db string) error {
 	name := database.OwnerName(db)
 	rows, err := s.query(ctx, "SELECT Host, JSON_VALUE(Priv, '$.plugin') AS plugin, "+
@@ -65,10 +68,17 @@ func (s *Server) ensureOwner(ctx context.Context, db string) error {
 	return err
 }
 
-// asOwner runs a script as a database's owner, with a password that works for
-// that time only. What the script holds may come from the project: it can do
-// no more than the project itself.
+// asOwner runs a script as a database's owner. The caller holds the database's
+// lock in owners.
 func (s *Server) asOwner(ctx context.Context, db, script string) error {
+	return s.asOwnerFrom(ctx, db, strings.NewReader(script), nil)
+}
+
+// asOwnerFrom runs a script as a database's owner, with a password that works
+// for that time only. What the script holds may come from the project: it can
+// do no more than the project itself. The client runs as a Linux user, if one
+// is given.
+func (s *Server) asOwnerFrom(ctx context.Context, db string, script io.Reader, as *syscall.Credential) error {
 	password := database.GeneratePassword()
 	if _, err := s.sql(ctx, "ALTER USER "+ownerOf(db)+" IDENTIFIED BY "+literal(password)+" ACCOUNT UNLOCK;\n"); err != nil {
 		return err
@@ -77,21 +87,34 @@ func (s *Server) asOwner(ctx context.Context, db, script string) error {
 	if run == nil {
 		run = clientUserSQL
 	}
-	err := run(ctx, database.OwnerName(db), password, db, script)
+	err := run(ctx, UserScript{User: database.OwnerName(db), Password: password, Database: db, Script: script, As: as})
 	// Also when ctx has ended.
 	_, lockErr := s.sql(context.WithoutCancel(ctx), "ALTER USER "+ownerOf(db)+lockedOwner)
 	return errors.Join(err, lockErr)
 }
 
+// UserScript is a script that runs in a database as one of its users.
+type UserScript struct {
+	User, Password, Database string
+	Script                   io.Reader
+	// As is the Linux user that the client runs as; nil for the agent's own.
+	As *syscall.Credential
+}
+
 // clientUserSQL runs a script with the mariadb client as a user. The script's
 // text may come from a project: the client takes no command in it but
 // DELIMITER, and runs no program.
-func clientUserSQL(ctx context.Context, user, password, db, script string) error {
+func clientUserSQL(ctx context.Context, u UserScript) error {
 	//nolint:gosec // no shell, and the names were checked
 	cmd := exec.CommandContext(ctx, "mariadb", "--no-defaults", "--batch", "--protocol=socket", "--default-character-set=utf8mb4",
-		"--sandbox", "--binary-mode", "--comments", "--user="+user, "--database="+db)
-	cmd.Env = append(os.Environ(), "MYSQL_PWD="+password)
-	cmd.Stdin = strings.NewReader(script)
+		"--sandbox", "--binary-mode", "--comments", "--max-allowed-packet=1G", "--user="+u.User, "--database="+u.Database)
+	cmd.Dir = "/"
+	cmd.Env = append(os.Environ(), "MYSQL_PWD="+u.Password)
+	if u.As != nil {
+		cmd.Env = []string{"PATH=/usr/bin:/bin", "LANG=C.UTF-8", "MYSQL_PWD=" + u.Password}
+		cmd.SysProcAttr = &syscall.SysProcAttr{Credential: u.As}
+	}
+	cmd.Stdin = u.Script
 	var errOut bytes.Buffer
 	cmd.Stderr = &errOut
 	if err := cmd.Run(); err != nil {
@@ -174,8 +197,6 @@ AND o.EVENT_MANIPULATION = t.EVENT_MANIPULATION AND o.ACTION_TIMING = t.ACTION_T
 // adopt has the owners take over what temporary users made in some databases,
 // or in all. One that cannot be is left as it is, and in the error.
 func (s *Server) adopt(ctx context.Context, dbs []string) error {
-	s.owners.Lock()
-	defer s.owners.Unlock()
 	list, err := s.temporaryDefinitions(ctx, dbs)
 	if err != nil {
 		return err
@@ -209,10 +230,12 @@ type Definition struct {
 // definitionSettings are the variables that decide what a statement means.
 var definitionSettings = []string{"sql_mode", "collation_connection", "time_zone"}
 
-// read has MariaDB show a definition.
+// read has MariaDB show a definition. The database must be the current one:
+// MariaDB writes its name into views otherwise, and they could not be put into
+// another.
 func (s *Server) read(ctx context.Context, d definition) (Definition, error) {
 	out := Definition{Kind: d.kind, Name: d.name, Settings: map[string]string{}}
-	rows, err := s.query(ctx, "SHOW CREATE "+d.kind+" "+ident(d.db)+"."+ident(d.name)+";\n")
+	rows, err := s.query(ctx, "USE "+ident(d.db)+"; SHOW CREATE "+d.kind+" "+ident(d.db)+"."+ident(d.name)+";\n")
 	if err != nil {
 		return out, err
 	}
@@ -229,6 +252,11 @@ func (s *Server) read(ctx context.Context, d definition) (Definition, error) {
 }
 
 func (s *Server) adoptOne(ctx context.Context, d definition) error {
+	unlock, err := s.owners.lock(ctx, d.db)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	def, err := s.read(ctx, d)
 	if err != nil {
 		return err
@@ -236,9 +264,14 @@ func (s *Server) adoptOne(ctx context.Context, d definition) error {
 	if err := s.ensureOwner(ctx, d.db); err != nil {
 		return err
 	}
-	// Text that ended the statement early would run as the owner, who can do
-	// no more than the project. The client takes 15 characters at most.
-	end := "ik" + database.GeneratePassword()[:13]
+	return s.asOwner(ctx, d.db, def.script())
+}
+
+// script makes the definition. Text that ended the statement early would run
+// as whoever runs it, who is a database's owner and can do no more than the
+// project.
+func (def Definition) script() string {
+	end := "ik" + database.GeneratePassword()[:13] // the client takes 15 characters at most
 	var script strings.Builder
 	for _, v := range definitionSettings {
 		if value, ok := def.Settings[v]; ok {
@@ -246,7 +279,7 @@ func (s *Server) adoptOne(ctx context.Context, d definition) error {
 		}
 	}
 	script.WriteString("DELIMITER " + end + "\n" + def.Statement + "\n" + end + "\n")
-	return s.asOwner(ctx, d.db, script.String())
+	return script.String()
 }
 
 // createHead is how a statement of SHOW CREATE starts, up to and with its
@@ -268,4 +301,38 @@ func withoutDefiner(create string) (string, error) {
 		algorithm = create[m[2]:m[3]]
 	}
 	return "CREATE OR REPLACE " + algorithm + create[m[1]:], nil
+}
+
+// locks are locks by name.
+type locks struct {
+	mu   sync.Mutex
+	held map[string]chan struct{}
+}
+
+// lock waits for a name's lock, and returns what lets go of it.
+func (l *locks) lock(ctx context.Context, name string) (unlock func(), err error) {
+	for {
+		l.mu.Lock()
+		held, busy := l.held[name]
+		if !busy {
+			if l.held == nil {
+				l.held = map[string]chan struct{}{}
+			}
+			mine := make(chan struct{})
+			l.held[name] = mine
+			l.mu.Unlock()
+			return func() {
+				l.mu.Lock()
+				delete(l.held, name)
+				l.mu.Unlock()
+				close(mine)
+			}, nil
+		}
+		l.mu.Unlock()
+		select {
+		case <-held:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
 }

@@ -72,8 +72,11 @@ func (s *Server) ApplyDatabase(ctx context.Context, name string) error {
 	if _, err := s.sql(ctx, "CREATE DATABASE IF NOT EXISTS "+ident(name)+" CHARACTER SET utf8mb4;\n"); err != nil {
 		return err
 	}
-	s.owners.Lock()
-	defer s.owners.Unlock()
+	unlock, err := s.owners.lock(ctx, name)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	return s.ensureOwner(ctx, name)
 }
 
@@ -84,8 +87,11 @@ func (s *Server) DropDatabase(ctx context.Context, name string) error {
 	if err := checkName(name); err != nil {
 		return err
 	}
-	s.owners.Lock()
-	defer s.owners.Unlock()
+	unlock, err := s.owners.lock(ctx, name)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	rows, err := s.query(ctx, "SELECT User, Host, Grant_priv FROM mysql.db WHERE Db = "+literal(pattern(name))+";\n")
 	if err != nil {
 		return err

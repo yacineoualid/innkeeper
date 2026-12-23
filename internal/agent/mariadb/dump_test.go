@@ -7,12 +7,14 @@ import (
 	"errors"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/yacineoualid/innkeeper/internal/agent/dump"
+	"github.com/yacineoualid/innkeeper/internal/hosting/database"
 )
 
 func dumpTo(dir string, r dump.Request) dump.Request {
@@ -74,6 +76,9 @@ CREATE TABLE ` + "`odd-na``me`" + ` (x INT) ENGINE=Aria;
 CREATE SEQUENCE counter START WITH 5;
 SELECT NEXTVAL(counter);
 CREATE VIEW a_view AS SELECT v FROM parent;
+CREATE VIEW a_first AS SELECT v FROM parent;
+CREATE VIEW a_view2 AS SELECT v FROM a_view;
+CREATE OR REPLACE VIEW a_first AS SELECT v FROM a_view2;
 CREATE VIEW broken AS SELECT x FROM ` + "`odd-na``me`" + `;
 CREATE FUNCTION many() RETURNS INT READS SQL DATA RETURN (SELECT COUNT(*) FROM parent);
 CREATE TRIGGER t1 BEFORE INSERT ON child FOR EACH ROW SET NEW.p = NEW.p + 1;
@@ -134,18 +139,74 @@ ALTER TABLE ` + "`odd-na``me`" + ` RENAME COLUMN x TO y;
 	}
 	t.Logf("%s; %v", list, partial)
 
-	// Loaded by the owner of another database, it is the same.
-	s.owners.Lock()
-	err = s.asOwner(bg, to, string(data))
-	s.owners.Unlock()
-	if err != nil {
-		t.Fatal(err)
+	// Put into another database, it is the same. Its views show that one's
+	// tables, and one that needs another comes after it.
+	load := dump.LoadRequest{Database: to, Open: func(suffix string) (*os.File, error) { return os.Open(filepath.Join(dir, from+suffix)) }} //nolint:gosec // a test's
+	if err := s.Load(bg, load); !errors.As(err, &partial) || !strings.Contains(partial.Missing, "view broken") || strings.Contains(partial.Missing, ";") {
+		t.Fatalf("what could not be loaded: %v", err)
+	}
+	if out, err := clientSQL(bg, "INSERT INTO "+to+".parent (id, v) VALUES (9, 'only here'); SELECT COUNT(*) AS n FROM "+to+".a_view2 WHERE v = 'only here'; SELECT "+to+".many() AS m;"); err != nil || out != "n\n1\nm\n4\n" {
+		t.Errorf("the views and functions of the copy: %q, %v", out, err)
+	}
+	if out, err := clientSQL(bg, "DELETE FROM "+to+".parent WHERE id = 9; SELECT DISTINCT DEFINER FROM information_schema.VIEWS WHERE TABLE_SCHEMA = '"+to+"';"); err != nil || out != "DEFINER\nik_own_iktalice_copy@localhost\n" {
+		t.Errorf("definers: %q, %v", out, err)
 	}
 	const all = "SELECT id, v, HEX(b) AS b, f, at, twice FROM parent; SELECT * FROM child; SELECT NEXTVAL(counter) > 5 AS n; SELECT AUTO_INCREMENT FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'child';"
 	a, errA := clientSQL(bg, "USE "+from+"; "+all)
 	c, errC := clientSQL(bg, "USE "+to+"; "+all)
 	if errA != nil || errC != nil || a != c || !strings.Contains(a, "00FF271A5C0A") {
 		t.Errorf("before\n%s%v\nafter\n%s%v", a, errA, c, errC)
+	}
+
+	// Emptied, a database has nobody but its owner, and sessions in it end.
+	verifier, _ := database.Verifier(database.MariaDB, "secret")
+	app := database.User{Name: "iktalice_app", Verifier: verifier, ConnectionLimit: 20, Grants: map[string]string{to: "all"}}
+	if err := s.ApplyUser(bg, app); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = s.DropUser(bg, "iktalice_app") })
+	session := exec.CommandContext(bg, "mariadb", "--unbuffered", "--skip-column-names", "-u", "iktalice_app", "-psecret", to, "-e", "SELECT 'in'; DO SLEEP(20); SELECT 'still in'")
+	printed, _ := session.StdoutPipe()
+	if err := session.Start(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := printed.Read(make([]byte, 3)); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Reset(bg, to); err != nil {
+		t.Fatal(err)
+	}
+	if rest, _ := io.ReadAll(printed); session.Wait() == nil || len(rest) != 0 {
+		t.Errorf("a session went on: %q", rest)
+	}
+	if out, err := exec.CommandContext(bg, "mariadb", "-u", "iktalice_app", "-psecret", to, "-e", "SELECT 1").CombinedOutput(); err == nil || !strings.Contains(string(out), "Access denied") {
+		t.Errorf("a user of an emptied database: %s, %v", out, err)
+	}
+	// What a hostile file asks for besides is refused: other databases, users,
+	// files, and programs.
+	for _, evil := range []string{
+		"USE " + from + ";\nDROP TABLE parent;", "CREATE USER iktevil;", "GRANT ALL ON *.* TO iktalice_app@localhost;", "SELECT 1 INTO OUTFILE '/tmp/ikt-evil';",
+		"SET GLOBAL general_log = 1;", "\\! touch /tmp/ikt-evil", "SET ROLE 'root';", "DROP DATABASE mysql;",
+	} {
+		files := t.TempDir()
+		_ = os.WriteFile(filepath.Join(files, "x"+DataSuffix), []byte("CREATE TABLE IF NOT EXISTS a (x INT);\n"+evil+"\n"), 0o600)
+		_ = os.WriteFile(filepath.Join(files, "x"+DefinitionsSuffix), []byte(`{"format":1,"charset":"x; DROP","definitions":[]}`), 0o600)
+		if err := s.Load(bg, dump.LoadRequest{Database: to, Open: func(suffix string) (*os.File, error) { return os.Open(filepath.Join(files, "x"+suffix)) }}); err == nil { //nolint:gosec // a test's
+			t.Errorf("%s: it was done", evil)
+		}
+	}
+	if _, err := os.Stat("/tmp/ikt-evil"); err == nil {
+		t.Error("a hostile file wrote a file")
+	}
+	if rows, err := s.query(bg, "SELECT JSON_VALUE(Priv, '$.account_locked') AS locked, JSON_VALUE(Priv, '$.plugin') AS plugin FROM mysql.global_priv WHERE User = 'ik_own_iktalice_copy';"); err != nil || len(rows) != 1 || rows[0]["locked"] == "0" || rows[0]["plugin"] != "unix_socket" {
+		t.Errorf("the owner afterwards: %v, %v", rows, err)
+	}
+	// ApplyUser lets the users in again.
+	if err := s.ApplyUser(bg, app); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.CommandContext(bg, "mariadb", "-u", "iktalice_app", "-psecret", to, "-e", "SELECT 1").CombinedOutput(); err != nil {
+		t.Errorf("the user afterwards: %s, %v", out, err)
 	}
 
 	// The user goes at once, and with a wrong password nothing is dumped.
