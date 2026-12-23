@@ -2042,7 +2042,7 @@ test("removes the project after a last backup, and puts it back as it was", asyn
   await expect(siteItem(press.name).getByText("Ready", { exact: true }).first()).toBeVisible({
     timeout: 60_000,
   });
-  await expect(processItem(app.name).getByText("Ready", { exact: true })).toBeVisible();
+  await expect(processItem(app.name).getByText("Running", { exact: true })).toBeVisible();
   // What it has now is backed up at once: its newest backup may have been old.
   const newest = card("Backups").getByRole("list", { name: "Backups" }).getByRole("listitem");
   await expect(newest.first()).toContainText("Nightly");
