@@ -290,7 +290,7 @@ func TestManualBackup(t *testing.T) {
 	if again := sv.last(); again.GetPassword() != r.GetPassword() || again.GetId() == r.GetId() {
 		t.Errorf("asked %v", again)
 	}
-	sv.end(&agentv1.BackupResult{Snapshot: "s2", Missing: `Could not read "x"`, Snapshots: &agentv1.SnapshotList{Ids: []string{"s2"}}})
+	sv.end(&agentv1.BackupResult{Snapshot: "s2", Missing: `Could not read "x"`, WhileRunning: true, Snapshots: &agentv1.SnapshotList{Ids: []string{"s2"}}})
 	h.step()
 	h.wantShown(p, `manual incomplete: Could not read "x".`)
 	h.now = h.now.Add(time.Minute)
@@ -302,6 +302,9 @@ func TestManualBackup(t *testing.T) {
 	sv.end(&agentv1.BackupResult{Problem: "no space"})
 	h.step()
 	h.wantShown(p, `manual failed: No space.; manual incomplete: Could not read "x".`)
+	if l := h.list(p).GetBackups(); l[0].GetWhileRunning() || !l[1].GetWhileRunning() {
+		t.Errorf("taken while the project ran: %v", l)
+	}
 
 	var n int
 	var details string

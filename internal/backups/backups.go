@@ -155,7 +155,7 @@ func (s *Service) ListBackups(ctx context.Context, req *backupv1.ListBackupsRequ
 func backupMessage(r db.ListBackupsRow) *backupv1.Backup {
 	b := &backupv1.Backup{
 		Id: r.ID.String(), Kind: kinds[r.Kind], State: states[r.State], CreatedAt: timestamppb.New(r.CreatedAt),
-		Files: uint64(r.Files), Bytes: uint64(r.Bytes), AddedBytes: uint64(r.AddedBytes), //nolint:gosec // sizes
+		Files: uint64(r.Files), Bytes: uint64(r.Bytes), AddedBytes: uint64(r.AddedBytes), WhileRunning: r.WhileRunning, //nolint:gosec // sizes
 		Problem: r.Problem, Place: placeName(r.PlaceKind, r.Directory, r.Endpoint, r.Bucket),
 	}
 	if r.StartedAt != nil {

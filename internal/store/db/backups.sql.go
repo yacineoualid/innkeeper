@@ -137,19 +137,21 @@ func (q *Queries) FindBackupRepository(ctx context.Context, arg FindBackupReposi
 
 const finishBackup = `-- name: FinishBackup :execrows
 UPDATE backups
-SET state = $1, snapshot = $2, files = $3, bytes = $4, added_bytes = $5, problem = $6, ended_at = $7::timestamptz
-WHERE id = $8 AND state IN ('waiting', 'running')
+SET state = $1, snapshot = $2, files = $3, bytes = $4, added_bytes = $5, problem = $6,
+    while_running = $7, ended_at = $8::timestamptz
+WHERE id = $9 AND state IN ('waiting', 'running')
 `
 
 type FinishBackupParams struct {
-	State      string
-	Snapshot   string
-	Files      int64
-	Bytes      int64
-	AddedBytes int64
-	Problem    string
-	Now        time.Time
-	ID         uuid.UUID
+	State        string
+	Snapshot     string
+	Files        int64
+	Bytes        int64
+	AddedBytes   int64
+	Problem      string
+	WhileRunning bool
+	Now          time.Time
+	ID           uuid.UUID
 }
 
 func (q *Queries) FinishBackup(ctx context.Context, arg FinishBackupParams) (int64, error) {
@@ -160,6 +162,7 @@ func (q *Queries) FinishBackup(ctx context.Context, arg FinishBackupParams) (int
 		arg.Bytes,
 		arg.AddedBytes,
 		arg.Problem,
+		arg.WhileRunning,
 		arg.Now,
 		arg.ID,
 	)
@@ -172,7 +175,7 @@ func (q *Queries) FinishBackup(ctx context.Context, arg FinishBackupParams) (int
 const insertBackup = `-- name: InsertBackup :one
 INSERT INTO backups (account_id, kind, state, created_by, created_at)
 VALUES ($1, $2, 'waiting', $3, $4)
-RETURNING id, account_id, repository_id, kind, state, snapshot, files, bytes, added_bytes, problem, created_by, created_at, started_at, ended_at
+RETURNING id, account_id, repository_id, kind, state, snapshot, files, bytes, added_bytes, problem, created_by, created_at, started_at, ended_at, while_running
 `
 
 type InsertBackupParams struct {
@@ -205,6 +208,7 @@ func (q *Queries) InsertBackup(ctx context.Context, arg InsertBackupParams) (Bac
 		&i.CreatedAt,
 		&i.StartedAt,
 		&i.EndedAt,
+		&i.WhileRunning,
 	)
 	return i, err
 }
@@ -297,7 +301,7 @@ func (q *Queries) InsertBackupRepository(ctx context.Context, arg InsertBackupRe
 }
 
 const listBackups = `-- name: ListBackups :many
-SELECT b.id, b.account_id, b.repository_id, b.kind, b.state, b.snapshot, b.files, b.bytes, b.added_bytes, b.problem, b.created_by, b.created_at, b.started_at, b.ended_at, COALESCE(p.kind, '')::text AS place_kind, COALESCE(p.directory, '')::text AS directory,
+SELECT b.id, b.account_id, b.repository_id, b.kind, b.state, b.snapshot, b.files, b.bytes, b.added_bytes, b.problem, b.created_by, b.created_at, b.started_at, b.ended_at, b.while_running, COALESCE(p.kind, '')::text AS place_kind, COALESCE(p.directory, '')::text AS directory,
     COALESCE(p.endpoint, '')::text AS endpoint, COALESCE(p.bucket, '')::text AS bucket
 FROM backups b
 LEFT JOIN backup_repositories r ON r.id = b.repository_id
@@ -327,6 +331,7 @@ type ListBackupsRow struct {
 	CreatedAt    time.Time
 	StartedAt    *time.Time
 	EndedAt      *time.Time
+	WhileRunning bool
 	PlaceKind    string
 	Directory    string
 	Endpoint     string
@@ -357,6 +362,7 @@ func (q *Queries) ListBackups(ctx context.Context, arg ListBackupsParams) ([]Lis
 			&i.CreatedAt,
 			&i.StartedAt,
 			&i.EndedAt,
+			&i.WhileRunning,
 			&i.PlaceKind,
 			&i.Directory,
 			&i.Endpoint,

@@ -358,7 +358,7 @@ func (s *Service) finish(ctx context.Context, b db.OpenBackupsRow, r *agentv1.Ba
 	err := s.store.Tx(ctx, func(q *db.Queries) error {
 		done := db.FinishBackupParams{ID: b.ID, State: state, Problem: problem, Now: now}
 		if state != stateFailed {
-			done.Snapshot = r.GetSnapshot()
+			done.Snapshot, done.WhileRunning = r.GetSnapshot(), r.GetWhileRunning()
 			done.Files, done.Bytes, done.AddedBytes = int64(r.GetFiles()), int64(r.GetBytes()), int64(r.GetAddedBytes()) //nolint:gosec // sizes
 		}
 		if n, err := q.FinishBackup(ctx, done); err != nil || n == 0 {

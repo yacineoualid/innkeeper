@@ -85,7 +85,8 @@ WHERE id = @id AND state = 'running';
 
 -- name: FinishBackup :execrows
 UPDATE backups
-SET state = @state, snapshot = @snapshot, files = @files, bytes = @bytes, added_bytes = @added_bytes, problem = @problem, ended_at = @now::timestamptz
+SET state = @state, snapshot = @snapshot, files = @files, bytes = @bytes, added_bytes = @added_bytes, problem = @problem,
+    while_running = @while_running, ended_at = @now::timestamptz
 WHERE id = @id AND state IN ('waiting', 'running');
 
 -- name: DeleteGoneBackups :execrows
