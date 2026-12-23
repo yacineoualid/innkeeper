@@ -232,6 +232,15 @@ func (r *restores) goesOn(acct string) bool {
 	return st != nil && st.Phase != restoreEnded
 }
 
+// ended reports whether an account's last restore ended.
+func (r *restores) ended(acct string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.load()
+	st := r.states[acct]
+	return st != nil && st.Phase == restoreEnded
+}
+
 // closed reports whether a database's users are to be kept out of it: it is
 // emptied and loaded, and a site that saw it empty may offer strangers its
 // installer. Nothing else is to work on it either, as loading may take long.
@@ -713,18 +722,19 @@ func (j *restoreJob) fetch(ctx context.Context) error {
 	j.webBefore = cmp.Or(server.WebGID, j.web)
 	j.owners = backup.Owners{UID: cmp.Or(server.UID, j.uid), IDBase: cmp.Or(server.IDBase, j.containers.host.IDBase(j.acct))}
 	// lacks notes that the backup does not have a part of a whole project, which
-	// stays as it is.
+	// stays empty. That is a problem, not something that is missing: the project
+	// must not run by itself then.
 	lacks := func(n int, err error, what string) error {
 		if !j.st.Whole || !errors.Is(err, errNotInBackup) {
 			return err
 		}
-		return j.change(j.acct, j.st, func() { j.st.Items[n].Stage, j.st.Items[n].Missing = itemDone, what })
+		return j.change(j.acct, j.st, func() { j.st.Items[n].Stage, j.st.Items[n].Problem = itemDone, what })
 	}
 	for n, i := range j.req.GetItems() {
 		switch i := i.GetItem().(type) {
 		case *agentv1.RestoreItem_Database:
 			name := i.Database.GetName()
-			if err := lacks(n, j.fetchDatabase(ctx, n, i.Database), "The backup does not have the database "+name+", which is empty"); err != nil {
+			if err := lacks(n, j.fetchDatabase(ctx, n, i.Database), "The backup does not have the "+engineName(i.Database.GetEngine())+" database "+name+", which is empty"); err != nil {
 				return fmt.Errorf("the database %s: %w", name, err)
 			}
 		case *agentv1.RestoreItem_ContainerApp:

@@ -10448,8 +10448,8 @@ type StartRestoreRequest struct {
 	// All of the project comes back: its whole home, and the databases and
 	// container apps that the items name. It is refused unless the account is
 	// held (AccountSpec). Nothing is there yet that is worth keeping, so a
-	// database that cannot be loaded stays empty, and the rest goes on. What the
-	// backup does not have is left as it is, and named in the result.
+	// database that cannot be loaded, or that the backup does not have, stays
+	// empty, and the rest goes on. The result's problem names it.
 	Whole         bool `protobuf:"varint,5,opt,name=whole,proto3" json:"whole,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

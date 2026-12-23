@@ -37,8 +37,10 @@ type requests struct {
 	answerers []answerer
 	slots     chan struct{}
 	answers   chan *agentv1.AgentResponse
-	// objects are the node's, to know the projects that are held.
-	objects func(kind string) []*agentv1.DesiredObject
+	// objects are the node's, to know the projects that are held, and restored
+	// reports whether an account's last restore ended.
+	objects  func(kind string) []*agentv1.DesiredObject
+	restored func(acct string) bool
 }
 
 func newRequests(reconcilers map[string]Reconciler) *requests {

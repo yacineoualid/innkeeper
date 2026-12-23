@@ -13,6 +13,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
+	"github.com/yacineoualid/innkeeper/internal/hosting/account"
 )
 
 const (
@@ -128,6 +129,9 @@ func newWorker(d *desired, reconcilers map[string]Reconciler, resync, retry time
 	}
 	if d != nil {
 		w.requests.objects = d.ofKind
+	}
+	if a, ok := reconcilers[account.Kind].(*accounts); ok && a.restores != nil {
+		w.requests.restored = a.restores.ended
 	}
 	return w
 }

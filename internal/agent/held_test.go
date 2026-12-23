@@ -147,7 +147,7 @@ func TestHeldRequests(t *testing.T) {
 		return map[string][]*agentv1.DesiredObject{account.Kind: {alice}}[kind]
 	}
 	refused := func(req *agentv1.AgentRequest) bool {
-		return r.run(context.Background(), req).GetError().GetCode() == agentv1.AgentError_CODE_FAILED
+		return r.run(context.Background(), req).GetError().GetCode() == agentv1.AgentError_CODE_INVALID
 	}
 	terminal := func(acct string) *agentv1.AgentRequest {
 		return &agentv1.AgentRequest{Body: &agentv1.AgentRequest_OpenTerminal{OpenTerminal: &agentv1.OpenTerminalRequest{Account: acct}}}
@@ -156,7 +156,6 @@ func TestHeldRequests(t *testing.T) {
 		t.Error("a terminal in a held project, or none in another")
 	}
 	for _, req := range []*agentv1.AgentRequest{
-		{Body: &agentv1.AgentRequest_File{File: &agentv1.FileRequest{Account: "alice"}}},
 		{Body: &agentv1.AgentRequest_RunProcess{RunProcess: &agentv1.RunProcessRequest{Account: "alice"}}},
 		{Body: &agentv1.AgentRequest_RestartProcess{RestartProcess: &agentv1.RestartProcessRequest{Account: "alice"}}},
 		{Body: &agentv1.AgentRequest_BuildProcess{BuildProcess: &agentv1.BuildProcessRequest{Account: "alice"}}},
@@ -165,12 +164,27 @@ func TestHeldRequests(t *testing.T) {
 		{Body: &agentv1.AgentRequest_ReadWordpress{ReadWordpress: &agentv1.ReadWordPressRequest{Account: "alice"}}},
 		{Body: &agentv1.AgentRequest_SignInWordpress{SignInWordpress: &agentv1.SignInWordPressRequest{Account: "alice"}}},
 		{Body: &agentv1.AgentRequest_StartWordpressJob{StartWordpressJob: &agentv1.StartWordPressJobRequest{Account: "alice"}}},
-		{Body: &agentv1.AgentRequest_OpenDatabaseTool{OpenDatabaseTool: &agentv1.OpenDatabaseToolRequest{Account: "alice"}}},
 		{Body: &agentv1.AgentRequest_StartBackup{StartBackup: &agentv1.StartBackupRequest{Account: "alice"}}},
 	} {
 		if !refused(req) {
 			t.Errorf("taken: %v", req)
 		}
+	}
+	// What did not come back can be looked at.
+	for _, ended := range []bool{false, true} {
+		r.restored = func(acct string) bool { return ended && acct == "alice" }
+		for _, req := range []*agentv1.AgentRequest{
+			terminal("alice"),
+			{Body: &agentv1.AgentRequest_File{File: &agentv1.FileRequest{Account: "alice"}}},
+			{Body: &agentv1.AgentRequest_OpenDatabaseTool{OpenDatabaseTool: &agentv1.OpenDatabaseToolRequest{Account: "alice"}}},
+		} {
+			if refused(req) == ended {
+				t.Errorf("ended %v: %v", ended, req)
+			}
+		}
+	}
+	if !refused(&agentv1.AgentRequest{Body: &agentv1.AgentRequest_RunProcess{RunProcess: &agentv1.RunProcessRequest{Account: "alice"}}}) {
+		t.Error("its programs run by hand")
 	}
 	if refused(&agentv1.AgentRequest{Body: &agentv1.AgentRequest_StartRestore{StartRestore: &agentv1.StartRestoreRequest{Source: &agentv1.BackupSource{Account: "alice"}}}}) {
 		t.Error("its data cannot come back")
@@ -229,11 +243,11 @@ func TestRestoreWhole(t *testing.T) {
 	b := wholeBed(t)
 	q := whole(databaseItem("alice_press", "alice_press"), databaseItem("alice_late", "alice_late"), appItem("shop"))
 	got := b.restore(q)
-	if got == nil || got.GetProblem() != "" || got.GetFolder() != "" {
+	if got == nil || got.GetProblem() != "The backup does not have the MariaDB database alice_late, which is empty." || got.GetFolder() != "" {
 		t.Fatalf("result %v", got)
 	}
 	want := []string{
-		"The backup does not have the database alice_late, which is empty.", "The container app shop no longer has the volume old, which was left out.",
+		"The container app shop no longer has the volume old, which was left out.",
 		"The backup does not have the volume cache of shop, which stays as it is.",
 	}
 	for _, w := range want {
@@ -247,6 +261,9 @@ func TestRestoreWhole(t *testing.T) {
 	}
 	if !b.apps.live()["shop"].GetStopped() || b.objects[container.Kind][0].GetContainerApp().GetStopped() {
 		t.Error("its checks take the container app for one that runs")
+	}
+	if !b.r.ended("alice") || b.r.ended("bob") {
+		t.Error("nobody can tell that it ended")
 	}
 	// Nothing of it runs: it is held still.
 	if b.units.states[appUnit("db")].Active == "active" || slices.ContainsFunc(b.units.calls, func(c string) bool { return strings.HasPrefix(c, "restart") }) {
@@ -338,7 +355,7 @@ func TestRestoreWholeGoesOn(t *testing.T) {
 		b.restart()
 		b.ready()
 		b.r.step(t.Context())
-		if got := b.result(); got == nil || got.GetProblem() != "" || !strings.Contains(got.GetMissing(), "alice_late") {
+		if got := b.result(); got == nil || !strings.HasPrefix(got.GetProblem(), "The backup does not have the MariaDB database alice_late") || !strings.Contains(got.GetMissing(), "volume cache") {
 			t.Errorf("cut short at step %d: %v", at, got)
 		}
 		b.wantWhole()

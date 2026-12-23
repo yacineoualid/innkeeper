@@ -87,14 +87,24 @@ func (a *accounts) setHeld(acct string, held bool) (released bool) {
 	return was && !held
 }
 
-// usesProject is the account whose files or programs a request works with, or
-// "" for one that only reads what the agent knows, or puts backups back.
-func usesProject(req *agentv1.AgentRequest) string {
+// looksInto is the account that somebody looks into with a request; "" for
+// other requests.
+func looksInto(req *agentv1.AgentRequest) string {
 	switch b := req.GetBody().(type) {
 	case *agentv1.AgentRequest_OpenTerminal:
 		return b.OpenTerminal.GetAccount()
 	case *agentv1.AgentRequest_File:
 		return b.File.GetAccount()
+	case *agentv1.AgentRequest_OpenDatabaseTool:
+		return b.OpenDatabaseTool.GetAccount()
+	}
+	return ""
+}
+
+// runsIn is the account that a request runs something of; "" for one that only
+// reads what the agent knows, or puts backups back.
+func runsIn(req *agentv1.AgentRequest) string {
+	switch b := req.GetBody().(type) {
 	case *agentv1.AgentRequest_RestartProcess:
 		return b.RestartProcess.GetAccount()
 	case *agentv1.AgentRequest_RunProcess:
@@ -111,8 +121,6 @@ func usesProject(req *agentv1.AgentRequest) string {
 		return b.SignInWordpress.GetAccount()
 	case *agentv1.AgentRequest_StartWordpressJob:
 		return b.StartWordpressJob.GetAccount()
-	case *agentv1.AgentRequest_OpenDatabaseTool:
-		return b.OpenDatabaseTool.GetAccount()
 	case *agentv1.AgentRequest_StartBackup:
 		return b.StartBackup.GetAccount()
 	}
@@ -120,9 +128,15 @@ func usesProject(req *agentv1.AgentRequest) string {
 }
 
 // refuseHeld answers a request that a held project cannot serve; nil if it can.
+// Once its restore ended, and it is held still, something is missing: then
+// people may look at what is there.
 func (r *requests) refuseHeld(req *agentv1.AgentRequest) *agentv1.AgentResponse {
-	if acct := usesProject(req); acct != "" && heldAccounts(r.objects)[acct] {
-		return requestError(req, agentv1.AgentError_CODE_FAILED, "the project waits for its data from a backup: nothing can be done in it until that is there")
+	acct := runsIn(req)
+	if look := looksInto(req); look != "" && (r.restored == nil || !r.restored(look)) {
+		acct = look
+	}
+	if acct != "" && heldAccounts(r.objects)[acct] {
+		return requestError(req, agentv1.AgentError_CODE_INVALID, "the project waits for its data from a backup: nothing can be done in it until that is there")
 	}
 	return nil
 }

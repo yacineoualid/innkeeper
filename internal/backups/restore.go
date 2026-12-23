@@ -645,6 +645,9 @@ func (s *Service) finishRestore(ctx context.Context, r db.OpenRestoresRow, state
 	if err != nil {
 		return err
 	}
+	if r.Whole {
+		s.Wake() // it is backed up now
+	}
 	s.log.InfoContext(ctx, "a restore ended", "restore", r.ID, "account", r.AccountName, "state", state, "problem", problem)
 	return nil
 }
