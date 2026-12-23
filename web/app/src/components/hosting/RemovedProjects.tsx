@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
 import { BackupService, HostingService, type RemovedProject } from "@innkeeper/api";
@@ -54,6 +55,7 @@ function Removed({ project: p, canManage }: { project: RemovedProject; canManage
   const [busy, setBusy] = useState<"restore" | "delete">();
   const [error, setError] = useState<string>();
   const backups = createClient(BackupService, transport);
+  const deleting = p.keptUntil !== undefined && timestampDate(p.keptUntil) <= new Date();
 
   async function act(what: "restore" | "delete", call: () => Promise<unknown>) {
     setBusy(what);
@@ -75,11 +77,11 @@ function Removed({ project: p, canManage }: { project: RemovedProject; canManage
         <div className="min-w-0">
           <p className="font-medium break-words">{p.name}</p>
           <p className="text-xs text-fg-muted">
-            Removed from {p.server} {formatTime(p.removedAt)} · Its backups are deleted{" "}
-            {formatTime(p.keptUntil)}
+            Removed from {p.server} {formatTime(p.removedAt)}
+            {!deleting && ` · Its backups are deleted ${formatTime(p.keptUntil)}`}
           </p>
         </div>
-        {canManage && !asking && (
+        {canManage && !asking && !deleting && (
           <div className="flex flex-wrap gap-2">
             <Button
               busy={busy === "restore"}
@@ -101,7 +103,7 @@ function Removed({ project: p, canManage }: { project: RemovedProject; canManage
           </div>
         )}
       </div>
-      {p.backupAt && (
+      {p.backupAt && !deleting && (
         <p className="text-fg-muted">
           Its newest backup is of {formatTime(p.backupAt)}
           {p.place && (
@@ -115,7 +117,7 @@ function Removed({ project: p, canManage }: { project: RemovedProject; canManage
       {p.backupProblem && (
         <p className="break-words">That backup lacks something. {p.backupProblem}</p>
       )}
-      {p.obstacle && <p>It cannot be put back now. {p.obstacle}</p>}
+      {p.obstacle && <p>{deleting ? p.obstacle : `It cannot be put back now. ${p.obstacle}`}</p>}
       {p.problem && (
         <Notice tone="warning">
           Its backups could not be deleted yet; Innkeeper tries again. {p.problem}

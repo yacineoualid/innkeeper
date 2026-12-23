@@ -21,15 +21,15 @@ import { renderWithApi } from "../test-utils.tsx";
 import { AccountList } from "./AccountList.tsx";
 import { RemovedProjects } from "./RemovedProjects.tsx";
 
-const day = (d: number) => timestampFromDate(new Date(Date.UTC(2026, 11, d, 12)));
+const day = (d: number) => timestampFromDate(new Date(Date.now() + d * 24 * 3600_000));
 
 const shop = create(RemovedProjectSchema, {
   accountId: "a1",
   name: "shop",
   server: "web-1",
-  removedAt: day(1),
-  keptUntil: day(31),
-  backupAt: day(1),
+  removedAt: day(-1),
+  keptUntil: day(29),
+  backupAt: day(-1),
   place: "/var/backups/innkeeper",
 });
 
@@ -97,6 +97,19 @@ describe("RemovedProjects", () => {
     expect(screen.getByText(/could not be deleted yet.*access key/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Put blog back" }));
     expect(await screen.findByText("Its server is off.")).toBeInTheDocument();
+  });
+
+  it("offers nothing for one whose backups are being deleted", async () => {
+    renderList([
+      create(RemovedProjectSchema, {
+        ...shop,
+        keptUntil: day(-0.1),
+        obstacle: "Its backups are being deleted.",
+      }),
+    ]);
+    expect(await screen.findByText("Its backups are being deleted.")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Its newest backup is of/)).not.toBeInTheDocument();
   });
 
   it("only shows them to those who may not change anything", async () => {
