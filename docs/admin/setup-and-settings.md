@@ -64,6 +64,10 @@ Each section that stays editable (server identity, email, backups, business for 
 
 While setup is not finished, Settings links to the setup page instead. Until then, the console's Overview takes owners and system administrators to setup, and other pages show a banner. After setup, the Overview shows a **Get started** checklist: add a web server, create a hosting account and invite your team.
 
+## Innkeeper itself
+
+Below the place for backups, Settings shows how Innkeeper itself is backed up. An owner can download the **recovery kit** there, which opens the backups when the server is lost. See [Innkeeper's own backup, and the recovery kit](recovery.md).
+
 ## Email relay
 
 Innkeeper writes to **owners and system administrators** when something needs them. For now that is [backups](backups.md#when-you-hear-about-it): one that failed, or a project without a good one. It sends these emails through the SMTP relay of your email provider or of a sending service. Without a relay nobody is written to, and only the console shows what is wrong.

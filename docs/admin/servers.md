@@ -85,7 +85,7 @@ Making a token, cancelling one, a server joining and removing a server are all r
 
 At its first start, `innkeeper-core` makes the installation's certificate authority. The authority's private key is stored in the database, encrypted with a *key-encryption key* kept in a file: `/var/lib/innkeeper/core/kek` (setting `INNKEEPER_KEY_FILE`).
 
-**Back up this file with the database, but keep the copies apart.** A database backup alone cannot sign certificates for servers. If you restore the database without the key file, `innkeeper-core` refuses to start and asks for the file.
+**Once there is a place for backups, both are in [Innkeeper's own backup](recovery.md), which is encrypted.** Without one, back up this file with the database, but keep the copies apart. A database backup alone cannot sign certificates for servers. If you restore the database without the key file, `innkeeper-core` refuses to start and asks for the file.
 
 ## If something goes wrong
 

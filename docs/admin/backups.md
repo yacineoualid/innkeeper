@@ -1,6 +1,6 @@
 # Backups
 
-Innkeeper backs every project up at night, encrypted, to a directory of the server or to S3-compatible storage. The decisions behind it are in [ADR-0028](../adr/0028-backups.md).
+Innkeeper backs every project up at night, encrypted, to a directory of the server or to S3-compatible storage. It backs [itself](recovery.md) up as well: download the recovery kit once you have chosen a place. The decisions behind it are in [ADR-0028](../adr/0028-backups.md).
 
 ## Where backups go
 
@@ -54,6 +54,8 @@ The console's **Overview** shows whether backups are well, and what is wrong wit
 | **Incomplete** | The last one lacks something |
 | **Missing** | There has been no good backup for 26 hours, whatever the reason. The control plane counts that itself, so it notices a server that is off, too, and says so |
 | **Damaged** | The weekly look at the backups found that something is wrong with them |
+
+*Innkeeper itself* in the list stands for [its own backup](recovery.md).
 
 Those with an [email relay](setup-and-settings.md#email-relay) also get an email, sent to every owner and system administrator:
 
@@ -210,7 +212,7 @@ For PostgreSQL, use `pg_restore` and never `psql`, for the same reason:
 pg_restore --no-owner --no-privileges -h 127.0.0.1 -p 5433 -U alice_app -d alice_copy /root/from-backup/databases/postgresql/alice_shop.dump
 ```
 
-**Innkeeper itself is not backed up yet.** Without its database and the file `/var/lib/innkeeper/core/kek`, nobody can open the projects' backups. Keep copies of both on another machine, apart from each other ([why](servers.md#back-up-the-key-file)).
+Innkeeper itself is backed up to the same place. If the server is lost, its [recovery kit](recovery.md) opens that backup, and it has the passwords of all projects' backups. **Download the kit before you need it.**
 
 ## On the server
 
