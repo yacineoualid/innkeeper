@@ -167,10 +167,10 @@ func TestFollow(t *testing.T) {
 			t.Errorf("no %q in\n%s", want, strings.Join(got, "\n"))
 		}
 	}
-	if slices.Contains(got, "bob is back") || !strings.Contains(strings.Join(got, "\n"), "2 projects come back now") || !strings.Contains(got[len(got)-1], "wait for you") {
+	if slices.Contains(got, "bob is back") || !strings.Contains(strings.Join(got, "\n"), "2 projects come back now, one after the other. First") || !strings.Contains(got[len(got)-1], "wait for you") {
 		t.Errorf("it says\n%s", strings.Join(got, "\n"))
 	}
-	if got := see([][]backups.Returning{nil}); got != "\nAll projects are there.\n" {
+	if got := see([][]backups.Returning{nil}); got != "All projects are there.\n" {
 		t.Errorf("with nothing to do it says %q", got)
 	}
 	// Whoever leaves does not stop it.

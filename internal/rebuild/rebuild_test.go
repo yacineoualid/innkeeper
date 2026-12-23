@@ -199,7 +199,8 @@ func newMachine(t *testing.T) *machine {
 	m.files = map[string]string{
 		"database.dump": "the dump", "kek": "the old key", "README.txt": "x", "agent/node.pem": "x",
 		"etc/core.env":                 "# Settings\nINNKEEPER_PUBLIC_URL=https://panel.example.com:8443\nINNKEEPER_DATABASE_URL=postgres://elsewhere\nINNKEEPER_AGENT_ADDRESS='1.2.3.4:8444'\n",
-		"etc/edge.env":                 "EDGE=1\n",
+		"etc/edge.env":                 "ROOT=/etc/innkeeper/test-ca.pem\n",
+		"etc/test-ca.pem":              "a certificate",
 		"etc/processes/alice/web.json": "the agent's",
 		"repositories.json": fmt.Sprintf(`{"format":1,"repositories":[
 			{"project":"alice","project_id":%q,"repository":"/srv/old/projects/%s","password":"pa"},
@@ -232,7 +233,7 @@ func (m *machine) command(change func(*Command)) (*Command, *bytes.Buffer) {
 	return c, out
 }
 
-const allCalls = "stop innkeeper-core innkeeperd; database; identity; enable --now innkeeper-core; enable innkeeper-edge; restart innkeeper-edge; enable innkeeperd; restart innkeeperd"
+const allCalls = "stop innkeeper-core innkeeperd; database; identity; enable --now innkeeper-core; enable innkeeper-edge; restart innkeeper-edge; enable --now innkeeperd"
 
 func TestNewServer(t *testing.T) {
 	m := newMachine(t)
@@ -261,8 +262,12 @@ func TestNewServer(t *testing.T) {
 	if got, want := m.read("/etc/innkeeper/core.env"), "# Settings\nINNKEEPER_PUBLIC_URL=https://panel.example.com:8443\nINNKEEPER_AGENT_ADDRESS=8.8.4.4:8444\n"; got != want {
 		t.Errorf("the settings are\n%s\nwant\n%s", got, want)
 	}
-	if m.read("/etc/innkeeper/edge.env") != "EDGE=1\n" || m.owners["/etc/innkeeper/core.env"] != 989 {
+	if m.read("/etc/innkeeper/edge.env") != "ROOT=/etc/innkeeper/test-ca.pem\n" || m.owners["/etc/innkeeper/core.env"] != 989 {
 		t.Errorf("the edge's settings, or whose they are: %v", m.owners)
+	}
+	// The edge reads that file as its own user.
+	if fi, err := os.Stat(m.root + "/etc/innkeeper/test-ca.pem"); err != nil || fi.Mode().Perm() != 0o644 {
+		t.Errorf("the test CA's certificate: %v, %v", fi, err)
 	}
 	if _, err := os.Stat(m.root + "/etc/innkeeper/processes"); err == nil {
 		t.Error("the agent's files came back")
@@ -306,8 +311,11 @@ func TestSameServer(t *testing.T) {
 	if _, err := os.Stat(m.root + "/var/lib/innkeeper/core/kek.before-restore"); err == nil {
 		t.Error("the same key was replaced")
 	}
-	if s := out.String(); !strings.Contains(s, "stay as they are: alice\n") || !strings.Contains(s, "What was changed in Innkeeper after that is lost.") || strings.Contains(s, "later") {
+	if s := out.String(); !strings.Contains(s, "stay as they are: alice\n") || !strings.Contains(s, "What was changed in Innkeeper after that is lost.") || strings.Contains(s, "later") || strings.Contains(s, "old server") {
 		t.Errorf("it says\n%s", s)
+	}
+	if got := strings.Join(m.calls, "; "); strings.Contains(got, "edge") {
+		t.Errorf("the sites were cut off: %s", got)
 	}
 	// If the database cannot be put back, Innkeeper stays stopped.
 	m.calls, m.fails, m.done.Copy = nil, errors.New("the disk is full"), "/x/before.dump"

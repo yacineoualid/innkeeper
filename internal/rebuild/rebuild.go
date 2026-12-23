@@ -526,12 +526,11 @@ func (c *Command) confirm(p *plan) error {
 		c.say("These are on this server, and stay as they are: %s", strings.Join(p.staying, ", "))
 		c.say("")
 	}
+	c.say("What was changed in Innkeeper after that is lost.")
 	if p.fresh {
-		c.say("What Innkeeper on this server has now, such as its administrator, is replaced.")
-	} else {
-		c.say("What was changed in Innkeeper after that is lost.")
+		c.say("What this server has of Innkeeper now, such as its administrator, is replaced.")
+		c.say("Make sure that the old server is off, and stays off: two must not use the same backups.")
 	}
-	c.say("Make sure that the old server is off, and stays off: two of them must not use the same backups.")
 	c.say("")
 	if c.Yes {
 		return nil
@@ -596,10 +595,13 @@ func (c *Command) apply(ctx context.Context, work string, p *plan) error {
 	if err := c.wait(ctx, port); err != nil {
 		return err
 	}
-	for _, unit := range []string{edge, agent} {
-		if err := errors.Join(c.System.Systemctl(ctx, "enable", unit), c.System.Systemctl(ctx, "restart", unit)); err != nil {
+	if p.fresh { // it has other settings; otherwise it serves the sites all the while
+		if err := errors.Join(c.System.Systemctl(ctx, "enable", edge), c.System.Systemctl(ctx, "restart", edge)); err != nil {
 			return err
 		}
+	}
+	if err := c.System.Systemctl(ctx, "enable", "--now", agent); err != nil {
+		return err
 	}
 	c.report(p, done)
 	return nil

@@ -99,6 +99,12 @@ func recoveryKit(f kitFacts) string {
 	line("    curl -fsSLO %s", installerURL)
 	line("    sudo bash install.sh --restore kit.txt")
 	line("")
+	if f.place.Kind != placeS3 {
+		line("If the backups are in another directory there, such as /mnt/disk, add:")
+		line("")
+		line("    --backups /mnt/disk")
+		line("")
+	}
 	line("That installs Innkeeper, and puts it back with all its projects. It shows what")
 	line("comes back, and asks before it changes anything.")
 	line("")

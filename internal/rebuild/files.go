@@ -211,7 +211,13 @@ func (c *Command) settings(work string) error {
 		return err
 	}
 	from := filepath.Join(work, ownbackup.SettingsDir)
+	// What the edge's settings name is its test CA's certificate, which is no
+	// secret.
+	open := map[string]bool{}
 	write := func(name string, body []byte) error {
+		if open[name] {
+			return sysfile.Write(c.path(name), body, 0o644)
+		}
 		// The control plane reads them, but nobody else.
 		if err := sysfile.Write(c.path(name), body, 0o640); err != nil {
 			return err
@@ -239,6 +245,10 @@ func (c *Command) settings(work string) error {
 	if err != nil {
 		return err
 	}
+	edge, err := readEnv(filepath.Join(from, edgeEnv))
+	if err != nil {
+		return err
+	}
 	if err := copyFile(filepath.Join(from, edgeEnv), filepath.Join(settingsDir, edgeEnv)); err != nil {
 		return err
 	}
@@ -258,6 +268,11 @@ func (c *Command) settings(work string) error {
 		return err
 	}); err != nil {
 		return err
+	}
+	for _, value := range edge {
+		if at := inBackup(work, value); at != "" && !slices.Contains(files, at) {
+			files, open[value] = append(files, at), true
+		}
 	}
 	for _, value := range env {
 		if at := inBackup(work, value); at != "" && !slices.Contains(files, at) {

@@ -381,7 +381,7 @@ func follow(ctx context.Context, returning func(context.Context) ([]backups.Retu
 			}
 		}
 		if first && len(now) > 0 {
-			fmt.Fprintf(stdout, "%s now, one after the other. First, this server gets what they need, which takes a few minutes.\n"+
+			fmt.Fprintf(stdout, "%s First, this server gets what is needed, which takes a few minutes.\n"+
 				"You can leave this with Ctrl+C: it goes on by itself, and the console shows how far it is.\n\n", comeBack(len(now)))
 		}
 		for name := range waits {
@@ -408,13 +408,13 @@ func follow(ctx context.Context, returning func(context.Context) ([]backups.Retu
 		fmt.Fprintln(stdout, "\nThe projects that stay closed wait for you in the Customer panel: try again there, or let them run as they are.")
 		return nil
 	}
-	fmt.Fprintln(stdout, "\nAll projects are there.")
+	fmt.Fprintln(stdout, "All projects are there.")
 	return nil
 }
 
 func comeBack(n int) string {
 	if n == 1 {
-		return "One project comes back"
+		return "One project comes back now."
 	}
-	return fmt.Sprintf("%d projects come back", n)
+	return fmt.Sprintf("%d projects come back now, one after the other.", n)
 }
