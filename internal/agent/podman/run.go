@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -39,6 +40,18 @@ type Systemd struct{}
 
 // Podman implements Runner.
 func (Systemd) Podman(ctx context.Context, a Account, args ...string) (string, error) {
+	return run(ctx, a, nil, args)
+}
+
+// Unshare runs a command as root of an account's containers: in the namespaces
+// that they share, where the numbers of users are theirs. It sees no more of
+// the server than Podman does.
+func (Systemd) Unshare(ctx context.Context, a Account, input io.Reader, args ...string) error {
+	_, err := run(ctx, a, input, append([]string{"unshare", "--"}, args...))
+	return err
+}
+
+func run(ctx context.Context, a Account, input io.Reader, args []string) (string, error) {
 	if err := clearPause("/", a); err != nil {
 		return "", err
 	}
@@ -66,7 +79,7 @@ func (Systemd) Podman(ctx context.Context, a Account, args ...string) (string, e
 	argv = append(append(argv, "--", Program), args...)
 	cmd := exec.CommandContext(ctx, "systemd-run", argv...) //nolint:gosec // arguments checked by the reconciler
 	var stdout, stderr bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = input, &stdout, &stderr
 	cmd.Cancel = func() error {
 		// Ending systemd-run leaves podman running.
 		stop, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)

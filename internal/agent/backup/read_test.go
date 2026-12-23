@@ -4,10 +4,12 @@ package backup
 
 import (
 	"archive/tar"
+	"archive/zip"
 	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"os"
@@ -74,7 +76,7 @@ func TestReader(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := r.Copy(t.Context(), InFiles, true, io.Discard); err == nil || !strings.Contains(err.Error(), "not in /mnt/disk any longer") {
+	if err := r.CopyFolder(t.Context(), InFiles, Tar, io.Discard); err == nil || !strings.Contains(err.Error(), "not in /mnt/disk any longer") {
 		t.Errorf("a disk that is not mounted: %v", err)
 	}
 	if err := os.MkdirAll(h.Root+"/mnt/disk/projects/"+testRepository, 0o755); err != nil { //nolint:gosec // a test's
@@ -93,7 +95,7 @@ func TestReader(t *testing.T) {
 		return fail
 	}
 	for _, p := range []string{"/", "/etc", "/files/../config", "files", "/files/", "/filesx", "/files/a\x00"} {
-		if err := r.Copy(t.Context(), p, true, io.Discard); err == nil || seen != "" {
+		if err := r.CopyFolder(t.Context(), p, Tar, io.Discard); err == nil || seen != "" {
 			t.Errorf("%q was read", p)
 		}
 	}
@@ -167,7 +169,7 @@ func TestUnpack(t *testing.T) {
 		tar.Header{Name: "locked/", Typeflag: tar.TypeDir, Mode: 0o500},
 		tar.Header{Name: "locked/file", Typeflag: tar.TypeReg, Mode: 0o400, Linkname: "y"},
 		tar.Header{Name: "pipe", Typeflag: tar.TypeReg, Mode: 0o644},
-	), dir, "pipe")
+	), dir, Unpacking{Skip: []string{"pipe"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -202,7 +204,7 @@ func TestUnpack(t *testing.T) {
 	} {
 		parent := t.TempDir()
 		_ = os.Mkdir(parent+"/in", 0o700)
-		if err := Unpack(archive(t, entries...), parent+"/in"); err == nil {
+		if err := Unpack(archive(t, entries...), parent+"/in", Unpacking{}); err == nil {
 			t.Errorf("%s: it was unpacked", name)
 		}
 		if _, err := os.Lstat(parent + "/evil"); err == nil {
@@ -211,7 +213,7 @@ func TestUnpack(t *testing.T) {
 	}
 	// A cut archive is an error, not an end.
 	b := archive(t, tar.Header{Name: "a", Typeflag: tar.TypeReg, Linkname: strings.Repeat("x", 2000)}).Bytes()
-	if err := Unpack(bytes.NewReader(b[:1000]), t.TempDir()); err == nil {
+	if err := Unpack(bytes.NewReader(b[:1000]), t.TempDir(), Unpacking{}); err == nil {
 		t.Error("half an archive was unpacked")
 	}
 }
@@ -291,17 +293,17 @@ func TestLiveRead(t *testing.T) {
 		}
 	}
 	var b bytes.Buffer
-	if err := r.Copy(t.Context(), "/files/"+odd, false, &b); err != nil || b.String() != "odd" {
+	if err := r.Copy(t.Context(), "/files/"+odd, &b); err != nil || b.String() != "odd" {
 		t.Errorf("a file: %q, %v", b.String(), err)
 	}
-	if err := r.Copy(t.Context(), "/files/none", false, io.Discard); err == nil || !strings.HasPrefix(err.Error(), "Could not read from the backup: ") {
+	if err := r.Copy(t.Context(), "/files/none", io.Discard); err == nil || !strings.HasPrefix(err.Error(), "Could not read from the backup: ") {
 		t.Errorf("a file that is not there: %v", err)
 	}
 	// Unpacked, a folder is as it was, but for the FIFO.
 	pr, pw := io.Pipe()
-	go func() { _ = pw.CloseWithError(r.Copy(t.Context(), "/files/sites/shop", true, pw)) }()
+	go func() { _ = pw.CloseWithError(r.CopyFolder(t.Context(), "/files/sites/shop", Tar, pw)) }()
 	back := t.TempDir()
-	if err := Unpack(pr, back, "fifo"); err != nil {
+	if err := Unpack(pr, back, Unpacking{Skip: []string{"fifo"}}); err != nil {
 		t.Fatal(err)
 	}
 	if out, err := exec.CommandContext(t.Context(), "diff", "-r", "--no-dereference", s.files+"/sites/shop", back).CombinedOutput(); err == nil || strings.TrimSpace(string(out)) != "Only in "+s.files+"/sites/shop: fifo" {
@@ -311,5 +313,75 @@ func TestLiveRead(t *testing.T) {
 		t.Error("the file is gone")
 	} else if b, err := os.Stat(back + strings.TrimPrefix("/"+odd, "/sites/shop")); err != nil || b.Mode() != a.Mode() || !b.ModTime().Truncate(time.Second).Equal(a.ModTime().Truncate(time.Second)) {
 		t.Errorf("mode and time: %v, %v", b, err)
+	}
+	// As a ZIP archive, it has the same content.
+	b.Reset()
+	if err := r.CopyFolder(t.Context(), "/files/sites/shop", Zip, &b); err != nil {
+		t.Fatal(err)
+	}
+	z, err := zip.NewReader(bytes.NewReader(b.Bytes()), int64(b.Len()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sizes := map[string]uint64{}
+	for _, f := range z.File {
+		sizes[f.Name] = f.UncompressedSize64
+	}
+	if sizes["big"] != 3_000_000 || sizes[strings.TrimPrefix(odd, "sites/shop/")] != 3 || sizes["link"] != 3 || b.Len() > 100_000 {
+		t.Errorf("a ZIP archive of %d bytes with %v", b.Len(), sizes)
+	}
+}
+
+func TestOwners(t *testing.T) {
+	o := Owners{UID: 100000, IDBase: 1_000_000_000}
+	for id, want := range map[int]int{100000: 0, 1_000_000_000: 1, 1_000_000_998: 999, 1_000_065_535: 65536, 1_000_065_536: 0, 999_999_999: 0, 0: 0, 33: 0} {
+		if got := o.inside(id); got != want {
+			t.Errorf("%d is %d in the containers, want %d", id, got, want)
+		}
+	}
+	if got := (Owners{UID: 100000}).inside(5); got != 0 {
+		t.Errorf("without containers: %d", got)
+	}
+	cmd := UnpackCommand("/x", Unpacking{Owners: &o, Skip: []string{"a", "b"}})
+	if !slices.Equal(cmd[1:], []string{"backup", "unpack", "--owners=100000:1000000000", "/x", "a", "b"}) {
+		t.Errorf("the command is %q", cmd)
+	}
+	if back, err := ParseOwners(o.String()); err != nil || *back != o {
+		t.Errorf("read back: %v, %v", back, err)
+	}
+	for _, bad := range []string{"", "1", "a:b", "1:", ":1", "1:-1", "1:4294967296", "1:2:3"} {
+		if _, err := ParseOwners(bad); err == nil {
+			t.Errorf("%q was read", bad)
+		}
+	}
+}
+
+// TestUnpackVolume: a volume's files keep their users and their modes.
+func TestUnpackVolume(t *testing.T) {
+	if os.Getuid() != 0 {
+		t.Skip("only root may give files to others")
+	}
+	old := unix.Umask(0)
+	defer unix.Umask(old)
+	dir := t.TempDir()
+	if err := Unpack(archive(t,
+		tar.Header{Name: "./", Typeflag: tar.TypeDir, Mode: 0o700, Uid: 5998, Gid: 5998},
+		tar.Header{Name: "PG_VERSION", Typeflag: tar.TypeReg, Mode: 0o600, Uid: 5998, Gid: 5998, Linkname: "16"},
+		tar.Header{Name: "su", Typeflag: tar.TypeReg, Mode: 0o6755, Uid: 1000, Gid: 5041, Linkname: "x"},
+		tar.Header{Name: "locked/", Typeflag: tar.TypeDir, Mode: 0o3510, Uid: 5000, Gid: 1000},
+		tar.Header{Name: "locked/a", Typeflag: tar.TypeReg, Mode: 0, Uid: 0, Gid: 0, Linkname: "a"},
+		tar.Header{Name: "link", Typeflag: tar.TypeSymlink, Mode: 0o777, Uid: 5998, Gid: 1000, Linkname: "/etc/shadow"},
+	), dir, Unpacking{Owners: &Owners{UID: 1000, IDBase: 5000}}); err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]string{
+		"": "40700 999 999", "PG_VERSION": "100600 999 999", "su": "106755 0 42", "locked": "43510 1 0", "locked/a": "100000 0 0", "link": "120777 999 0",
+	} {
+		var st unix.Stat_t
+		if err := unix.Lstat(filepath.Join(dir, name), &st); err != nil {
+			t.Error(err)
+		} else if got := fmt.Sprintf("%o %d %d", st.Mode, st.Uid, st.Gid); got != want {
+			t.Errorf("%q is %s, want %s", name, got, want)
+		}
 	}
 }

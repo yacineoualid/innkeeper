@@ -4,6 +4,7 @@ package agent
 
 import (
 	"archive/tar"
+	"compress/gzip"
 	"context"
 	"encoding/json"
 	"errors"
@@ -26,7 +27,9 @@ import (
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	"github.com/yacineoualid/innkeeper/internal/agent/backup"
 	"github.com/yacineoualid/innkeeper/internal/agent/dump"
+	"github.com/yacineoualid/innkeeper/internal/agent/podman"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
+	"github.com/yacineoualid/innkeeper/internal/hosting/container"
 	"github.com/yacineoualid/innkeeper/internal/hosting/database"
 	"github.com/yacineoualid/innkeeper/internal/hosting/process"
 )
@@ -46,11 +49,15 @@ type restoreBed struct {
 	web     int
 	m       *fakeEngine
 	units   *fakeUnits
+	podman  *fakePodman
 	objects map[string][]*agentv1.DesiredObject
 	r       *restores
+	apps    *containerApps
 	// tick is called before each thing that takes time; an error from it is
 	// what that comes to.
 	tick func() error
+	// requeued are the container apps that were asked for again.
+	requeued []string
 	// seen are the rights that the project's user was given, one after another.
 	seen []string
 }
@@ -59,7 +66,7 @@ func newRestoreBed(t *testing.T) *restoreBed {
 	t.Helper()
 	b := &restoreBed{
 		t: t, root: t.TempDir(), uid: os.Getuid(), web: os.Getgid(), m: &fakeEngine{installed: true, data: map[string]string{"alice_press": "the database now"}},
-		units: &fakeUnits{running: true, states: map[string]unitState{}}, tick: func() error { return nil },
+		units: &fakeUnits{running: true, states: map[string]unitState{}}, podman: &fakePodman{}, tick: func() error { return nil },
 	}
 	if b.uid == 0 {
 		b.web = 33
@@ -101,6 +108,42 @@ func newRestoreBed(t *testing.T) *restoreBed {
 	return b
 }
 
+// volumes is where the project's Podman keeps volumes.
+const volumes = "home/.innkeeper/containers/alice/.local/share/containers/storage/volumes/"
+
+// withApp gives the project a container app with two volumes, one of which has
+// data now and before.
+func (b *restoreBed) withApp() {
+	b.t.Helper()
+	b.objects[container.Kind] = []*agentv1.DesiredObject{{Id: "shop", Kind: container.Kind, Generation: 1, Spec: &agentv1.DesiredObject_ContainerApp{ContainerApp: &agentv1.ContainerAppSpec{
+		Account: "alice", Uid: 100000, Name: "shop", IdBase: 1_000_000_000, IdCount: 65536, Network: 3, Volumes: []string{"data", "cache"},
+		Services: []*agentv1.ContainerServiceSpec{
+			{Name: "db", Image: "docker.io/library/postgres:16", Restart: "always", Mounts: []*agentv1.ContainerMount{{Kind: "volume", Source: "data", Target: "/data"}}},
+			{Name: "web", Image: "docker.io/library/nginx:1", Restart: "always", Mounts: []*agentv1.ContainerMount{{Kind: "folder", Source: "site", Target: "/site"}}},
+		},
+	}}}}
+	b.apps.users.(*fakeUsers).users["alice"] = User{Name: "alice", UID: 100000} //nolint:forcetypeassert // it is
+	b.file("usr/bin/podman", "", 0o600)
+	b.file(volumes+"shop_data/_data/rows", "now", 0o600)
+	b.file(volumes+"shop_data/_data/newer", "now", 0o600)
+	if err := b.apps.host.SaveApp("alice", "shop", podman.App{Network: 3, Hosts: map[string]uint32{"db": 10, "web": 11}}); err != nil {
+		b.t.Fatal(err)
+	}
+	b.units.states[appUnit("db")] = unitState{Active: "active", Sub: "running"}
+	b.units.states[appUnit("web")] = unitState{Active: "active", Sub: "running"}
+	b.file("snap/volumes/shop_data/_data/rows", "before", 0o640)
+	b.folder("snap/volumes/shop_data/_data/sub", 0o2750, false)
+	b.file("snap/volumes/shop_data/_data/sub/tool", "x", 0o4755)
+	b.file("snap/volumes/shop_old/_data/a", "a", 0o600)
+	b.file("snap/volumes/shopping_data/_data/a", "another app's", 0o600)
+}
+
+func appUnit(service string) string { return "innkeeper-ctr-alice-shop." + service + ".service" }
+
+func appItem(name string) *agentv1.RestoreItem {
+	return &agentv1.RestoreItem{Item: &agentv1.RestoreItem_ContainerApp{ContainerApp: name}}
+}
+
 func (b *restoreBed) folder(name string, mode uint32, web bool) {
 	b.t.Helper()
 	gid := os.Getgid()
@@ -116,7 +159,7 @@ func (b *restoreBed) folder(name string, mode uint32, web bool) {
 func (b *restoreBed) file(name, body string, mode os.FileMode) {
 	b.t.Helper()
 	full := filepath.Join(b.root, name)
-	if err := errors.Join(os.MkdirAll(filepath.Dir(full), 0o700), os.WriteFile(full, []byte(body), 0o600), os.Chmod(full, mode)); err != nil { //nolint:gosec // a test's
+	if err := errors.Join(os.MkdirAll(filepath.Dir(full), 0o700), os.WriteFile(full, []byte(body), 0o600), unix.Chmod(full, uint32(mode))); err != nil {
 		b.t.Fatal(err)
 	}
 }
@@ -145,9 +188,23 @@ func (b *restoreBed) restart() {
 		},
 	}
 	procs := &processes{units: b.units, isRoot: func() bool { return true }, objects: objects, now: time.Now, started: map[string]time.Time{}, health: map[string]*health{}}
-	b.r = newRestores(bk, web, procs, nil)
+	b.apps = &containerApps{
+		root: b.root, host: &podman.Host{Root: b.root, Ubuntu: true}, podman: b.podman, units: b.units, users: users, isRoot: func() bool { return true },
+		now: time.Now, log: dbs.log, objects: objects, requeue: func(_, id string) { b.requeued = append(b.requeued, id) },
+	}
+	b.r = newRestores(bk, web, procs, b.apps)
 	b.r.objects, b.r.waitDatabase = objects, 50*time.Millisecond
-	b.r.unpack = func(ctx context.Context, _ uint32, dir string, skip []string, archive io.Reader) error {
+	b.r.unpackVolume = func(ctx context.Context, _ podman.Account, dir string, how backup.Unpacking, archive io.Reader) error {
+		if err := errors.Join(b.tick(), ctx.Err()); err != nil {
+			return err
+		}
+		if b.uid != 0 { // only root may give files away
+			how.Owners = nil
+		}
+		defer syscall.Umask(syscall.Umask(0))
+		return backup.Unpack(archive, dir, how)
+	}
+	b.r.unpack = func(ctx context.Context, _ uint32, dir string, how backup.Unpacking, archive io.Reader) error {
 		if err := b.tick(); err != nil {
 			return err
 		}
@@ -155,7 +212,7 @@ func (b *restoreBed) restart() {
 			return ctx.Err()
 		}
 		defer syscall.Umask(syscall.Umask(0))
-		return backup.Unpack(archive, b.root+dir, skip...)
+		return backup.Unpack(archive, b.root+dir, how)
 	}
 }
 
@@ -174,7 +231,7 @@ func (b *restoreBed) restic(ctx context.Context, dir, _ string, _ backup.Source,
 	}
 	q := t.Read
 	top := b.snap + q.Path
-	if !q.List && !q.Folder {
+	if !q.List && q.Archive == "" {
 		body, err := os.ReadFile(top) //nolint:gosec // a test's
 		if err != nil {
 			return errors.New("Could not read from the backup: cannot dump file") //nolint:staticcheck // as the service says it
@@ -197,7 +254,7 @@ func (b *restoreBed) restic(ctx context.Context, dir, _ string, _ backup.Source,
 		rel, _ := filepath.Rel(top, name)
 		kind := map[fs.FileMode]string{0: "file", fs.ModeDir: "dir", fs.ModeSymlink: "symlink", fs.ModeNamedPipe: "fifo"}[fi.Mode().Type()]
 		if q.List {
-			n := map[string]any{"struct_type": "node", "path": strings.TrimPrefix(name, b.snap), "type": kind, "mode": fi.Mode(), "gid": fi.Sys().(*syscall.Stat_t).Gid, "mtime": fi.ModTime()}
+			n := map[string]any{"struct_type": "node", "path": strings.TrimPrefix(name, b.snap), "type": kind, "mode": fi.Mode(), "uid": fi.Sys().(*syscall.Stat_t).Uid, "gid": fi.Sys().(*syscall.Stat_t).Gid, "mtime": fi.ModTime()}
 			if kind == "file" {
 				n["size"] = fi.Size()
 			}
@@ -231,7 +288,7 @@ func (b *restoreBed) restic(ctx context.Context, dir, _ string, _ backup.Source,
 		}
 		return err
 	})
-	if err == nil && q.Folder {
+	if err == nil && q.Archive != "" {
 		err = archive.Close()
 	}
 	return err
@@ -518,32 +575,7 @@ func TestRestoreFails(t *testing.T) {
 	}
 }
 
-// TestUnpackFrom: of two halves that fail, the first one knows why.
-func TestUnpackFrom(t *testing.T) {
-	b := newRestoreBed(t)
-	j := &restoreJob{restores: b.r}
-	stop, full := errors.New("the network went away"), errors.New("disk quota exceeded")
-	for name, tc := range map[string]struct {
-		read   func(io.Writer) error
-		unpack func(io.Reader) error
-		want   error
-	}{
-		"both work":          {func(w io.Writer) error { _, err := io.WriteString(w, "x"); return err }, func(r io.Reader) error { _, err := io.ReadAll(r); return err }, nil},
-		"reading fails":      {func(io.Writer) error { return stop }, func(r io.Reader) error { _, err := io.ReadAll(r); return fmt.Errorf("cut short: %w", err) }, stop},
-		"unpacking fails":    {func(w io.Writer) error { _, _ = io.WriteString(w, "xx"); return errors.New("exit status -1") }, func(io.Reader) error { return full }, full},
-		"unpacking stops":    {func(w io.Writer) error { _, err := w.Write(make([]byte, 1<<20)); return err }, func(io.Reader) error { return full }, full},
-		"reading fails last": {func(w io.Writer) error { _, _ = io.WriteString(w, "x"); return stop }, func(r io.Reader) error { _, err := io.ReadAll(r); return err }, stop},
-	} {
-		b.r.unpack = func(_ context.Context, _ uint32, _ string, _ []string, archive io.Reader) error {
-			return tc.unpack(archive)
-		}
-		if err := j.unpackFrom(t.Context(), "/x", nil, tc.read); !errors.Is(err, tc.want) {
-			t.Errorf("%s: %v", name, err)
-		}
-	}
-}
-
-func failedUnpack(_ context.Context, _ uint32, _ string, _ []string, archive io.Reader) error {
+func failedUnpack(_ context.Context, _ uint32, _ string, _ backup.Unpacking, archive io.Reader) error {
 	_, _ = archive.Read(make([]byte, 512))
 	return errors.New("write public/index.php: disk quota exceeded")
 }
@@ -642,7 +674,7 @@ func TestRestoreSwap(t *testing.T) {
 	}
 	for range 3 {
 		for n, name := range []string{"sites/press", "notes"} {
-			if err := j.swap(n, name); err != nil {
+			if err := j.swap(n, j.inHome(name), st.Items[n].Inode); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -655,7 +687,7 @@ func TestRestoreSwap(t *testing.T) {
 	if err := errors.Join(os.Rename(b.root+"/home/alice/notes", b.root+"/home/alice/kept"), os.WriteFile(b.root+"/home/alice/notes", []byte("mine"), 0o600)); err != nil {
 		t.Fatal(err)
 	}
-	if err := j.swap(1, "notes"); err == nil {
+	if err := j.swap(1, j.inHome("notes"), st.Items[1].Inode); err == nil {
 		t.Error("a file that the project made meanwhile was taken for the backup's")
 	}
 }
@@ -692,6 +724,13 @@ func TestRestoreRefuses(t *testing.T) {
 		},
 		"the same beside": func(q *agentv1.StartRestoreRequest) {
 			q.Folder, q.Items = "x", []*agentv1.RestoreItem{databaseItem("alice_a", "alice_a")}
+		},
+		"an app that is not there": func(q *agentv1.StartRestoreRequest) { q.Items = []*agentv1.RestoreItem{appItem("shop")} },
+		"an app that is a path": func(q *agentv1.StartRestoreRequest) {
+			q.Folder, q.Items = "x", []*agentv1.RestoreItem{appItem("../shop")}
+		},
+		"an app twice": func(q *agentv1.StartRestoreRequest) {
+			q.Folder, q.Items = "x", []*agentv1.RestoreItem{appItem("shop"), appItem("shop")}
 		},
 		"a folder that is a path": func(q *agentv1.StartRestoreRequest) { q.Folder = "a/b" },
 		"a hidden folder":         func(q *agentv1.StartRestoreRequest) { q.Folder = ".ssh" },
@@ -742,7 +781,7 @@ func TestRestoreWithoutItsAccount(t *testing.T) {
 		t.Fatal(resp)
 	}
 	at := make(chan struct{}, 100)
-	b.r.unpack = func(ctx context.Context, _ uint32, _ string, _ []string, _ io.Reader) error {
+	b.r.unpack = func(ctx context.Context, _ uint32, _ string, _ backup.Unpacking, _ io.Reader) error {
 		at <- struct{}{}
 		<-ctx.Done()
 		return ctx.Err()
@@ -787,6 +826,303 @@ func TestRestoreRestarts(t *testing.T) {
 	}
 }
 
+// wantVolume checks that the app's data is as it was in the backup.
+func (b *restoreBed) wantVolume() {
+	b.t.Helper()
+	for name, want := range map[string]string{"rows": "before", "newer": "none", "sub/tool": "x"} {
+		if got := b.read(volumes + "shop_data/_data/" + name); got != want {
+			b.t.Errorf("%s is %q", name, got)
+		}
+	}
+	if left, _ := os.ReadDir(b.root + "/" + volumes + "shop_data"); len(left) != 1 {
+		b.t.Errorf("the volume's folder has %v", left)
+	}
+	if b.uid != 0 {
+		return
+	}
+	for name, want := range map[string]uint32{"rows": 0o100640, "sub": 0o42750, "sub/tool": 0o104755} {
+		var st unix.Stat_t
+		if err := unix.Lstat(b.root+"/"+volumes+"shop_data/_data/"+name, &st); err != nil || st.Mode != want {
+			b.t.Errorf("%s has the mode %o, %v", name, st.Mode, err)
+		}
+	}
+}
+
+func TestRestoreApp(t *testing.T) {
+	b := newRestoreBed(t)
+	b.withApp()
+	// The app is stopped when its data changes, and does not start before it
+	// is there.
+	held := false
+	b.tick = func() error {
+		if b.r.holds("alice", "shop") {
+			held = true
+			for _, s := range []string{"db", "web"} {
+				if st := b.units.states[appUnit(s)]; st.Active != "inactive" {
+					t.Errorf("%s is %s while its data changes", s, st.Active)
+				}
+			}
+			if r := b.apps.Apply(t.Context(), b.objects[container.Kind][0]); r.Reason != "Restoring" {
+				t.Errorf("the app is %+v", r)
+			}
+			if resp := b.apps.restart(t.Context(), &agentv1.RestartContainerAppRequest{Account: "alice", App: "shop"}); resp.GetError() == nil {
+				t.Error("it was restarted")
+			}
+		} else if !held && b.read(volumes+"shop_data/_data/rows") != "now" {
+			t.Error("the data changed while the app runs")
+		}
+		return nil
+	}
+	got := b.restore(restoreRequest("", appItem("shop"), databaseItem("alice_press", "alice_press"), fileItem("containers/shop/site")))
+	if got.GetProblem() != "~/containers/shop/site: it is not in the backup. Nothing was changed." {
+		t.Fatalf("result %v", got)
+	}
+	if b.units.states[appUnit("db")].Active != "active" || b.read(volumes+"shop_data/_data/rows") != "now" {
+		t.Error("something was changed")
+	}
+	b.tidy()
+	b.file("snap/files/containers/shop/site/index.html", "before", 0o644)
+	q := restoreRequest("", appItem("shop"), databaseItem("alice_press", "alice_press"), fileItem("containers/shop/site"))
+	q.Id = backupIDTwo
+	if resp := b.r.start(q); resp.GetError() != nil {
+		t.Fatal(resp)
+	}
+	b.r.step(t.Context())
+	got = b.r.read(&agentv1.ReadRestoreRequest{Id: q.GetId(), Account: "alice"}).GetReadRestore().GetResult()
+	if got.GetProblem() != "" || got.GetMissing() != "The container app shop no longer has the volume old, which was left out. The backup does not have the volume cache of shop, which stays as it is." {
+		t.Fatalf("result %v", got)
+	}
+	b.wantVolume()
+	b.tidy()
+	if b.r.holds("alice", "shop") || !slices.Equal(b.requeued, []string{"shop"}) {
+		t.Errorf("the app was asked for again: %q", b.requeued)
+	}
+	if calls := strings.Join(b.units.take(), "\n"); strings.Contains(calls, "restart") {
+		t.Errorf("it was started in two ways: %s", calls)
+	}
+	if b.read("home/alice/containers/shop/site/index.html") != "before" || b.m.data["alice_press"] != "the database before" {
+		t.Error("the rest is not as it was")
+	}
+}
+
+// TestRestoreAppFails: the app runs again with what it had.
+func TestRestoreAppFails(t *testing.T) {
+	b := newRestoreBed(t)
+	b.withApp()
+	b.m.load = func(string) error {
+		if b.m.data["alice_press"] == "" && b.units.states[appUnit("db")].Active == "active" {
+			t.Error("the app runs")
+		}
+		return errors.New("a table is broken")
+	}
+	got := b.restore(restoreRequest("", appItem("shop"), databaseItem("alice_press", "alice_press")))
+	if !strings.HasPrefix(got.GetProblem(), "The database alice_press could not be loaded: a table is broken.") {
+		t.Fatalf("result %v", got)
+	}
+	if b.read(volumes+"shop_data/_data/rows") != "now" || b.r.holds("alice", "shop") || !slices.Equal(b.requeued, []string{"shop"}) {
+		t.Errorf("the data is %q, asked again %q", b.read(volumes+"shop_data/_data/rows"), b.requeued)
+	}
+	b.tidy()
+
+	b = newRestoreBed(t)
+	b.withApp()
+	b.units.fail = map[string]error{"stop": errors.New("systemd is\nin a state")}
+	got = b.restore(restoreRequest("", appItem("shop"), fileItem("notes")))
+	if got.GetProblem() != "the container app shop could not be stopped: systemd is in a state. Nothing was changed." || b.read("home/alice/notes") != "now" {
+		t.Errorf("an app that does not stop: %v", got)
+	}
+	b.tidy()
+
+	b = newRestoreBed(t)
+	b.withApp()
+	b.objects[container.Kind][0].GetContainerApp().Volumes = []string{"new"}
+	if got := b.restore(restoreRequest("", appItem("shop"))); got.GetProblem() != "the data of shop: the backup has none of the volumes that the app has now. Nothing was changed." {
+		t.Errorf("other volumes: %v", got)
+	}
+}
+
+// TestRestoreAppGoesOn cuts a restore of an app's data short at each of its
+// steps.
+func TestRestoreAppGoesOn(t *testing.T) {
+	steps := 0
+	for at := 0; ; at++ {
+		b := newRestoreBed(t)
+		b.withApp()
+		if resp := b.r.start(restoreRequest("", appItem("shop"), databaseItem("alice_press", "alice_press"))); resp.GetError() != nil {
+			t.Fatal(resp)
+		}
+		ctx, stop := context.WithCancel(t.Context())
+		var n atomic.Int64
+		b.tick = func() error {
+			if n.Add(1) > int64(at) {
+				stop()
+				return context.Canceled
+			}
+			return nil
+		}
+		b.r.step(ctx)
+		stop()
+		if b.result() != nil {
+			steps = at
+			break
+		}
+		if b.r.holds("alice", "shop") && b.units.states[appUnit("db")].Active == "active" {
+			t.Errorf("cut short at step %d: the app runs", at)
+		}
+		b.tick = func() error { return nil }
+		b.restart()
+		b.r.step(t.Context())
+		if got := b.result(); got == nil || got.GetProblem() != "" {
+			t.Errorf("cut short at step %d: %v", at, got)
+		}
+		b.wantVolume()
+		b.tidy()
+	}
+	if steps < 10 {
+		t.Errorf("only %d steps", steps)
+	}
+}
+
+func TestRestoreAppBeside(t *testing.T) {
+	b := newRestoreBed(t)
+	b.withApp()
+	b.objects[container.Kind] = nil // the app is gone
+	got := b.restore(restoreRequest("again", appItem("shop"), fileItem("")))
+	if got.GetProblem() != "" || got.GetMissing() != "" || got.GetFolder() != "again" {
+		t.Fatalf("result %v", got)
+	}
+	for name, want := range map[string]string{
+		"container-data/shop/data/rows": "before", "container-data/shop/data/sub/tool": "x", "container-data/shop/old/a": "a", "notes": "before", "container-data/shopping": "none",
+	} {
+		if got := b.read("home/alice/again/" + name); got != want {
+			t.Errorf("%s is %q", name, got)
+		}
+	}
+	var st unix.Stat_t
+	if err := unix.Lstat(b.root+"/home/alice/again/container-data/shop/data/sub/tool", &st); err != nil || st.Mode != 0o100755 {
+		t.Errorf("the project's copy has the mode %o, %v", st.Mode, err)
+	}
+	if b.read(volumes+"shop_data/_data/rows") != "now" {
+		t.Error("the present data changed")
+	}
+	b.tidy()
+}
+
+// TestHaltWaits: whoever began to start the app before it was held is waited
+// for, and stopped again.
+func TestHaltWaits(t *testing.T) {
+	b := newRestoreBed(t)
+	b.withApp()
+	defer func(d time.Duration) { haltPoll = d }(haltPoll)
+	haltPoll = time.Millisecond
+	over := b.apps.mayStart("shop")
+	done := make(chan error, 1)
+	go func() { done <- b.apps.halt(t.Context(), "alice", "shop") }()
+	select {
+	case err := <-done:
+		t.Fatalf("it did not wait: %v", err)
+	case <-time.After(30 * time.Millisecond):
+	}
+	over()
+	if err := <-done; err != nil || b.units.states[appUnit("db")].Active != "inactive" {
+		t.Errorf("halted: %v", err)
+	}
+	if err := b.apps.halt(t.Context(), "alice", "none"); err == nil {
+		t.Error("an app that is not there was stopped")
+	}
+}
+
+func TestDownloadBackup(t *testing.T) {
+	b := newRestoreBed(t)
+	b.withApp()
+	get := func(change func(*agentv1.DownloadBackupRequest)) (string, *agentv1.AgentResponse, *agentv1.TunnelEnd) {
+		q := &agentv1.DownloadBackupRequest{Source: restoreRequest("").GetSource()}
+		change(q)
+		tun := newFakeTunnel()
+		ctx := withTunnels(t.Context(), tunnelOpener{base: t.Context(), open: func(context.Context, string) (tunnel, error) { return tun, nil }})
+		resp, ok := b.r.answer(ctx, &agentv1.AgentRequest{Id: "1", Body: &agentv1.AgentRequest_DownloadBackup{DownloadBackup: q}})
+		if !ok || resp.GetError() != nil {
+			return "", resp, nil
+		}
+		var got strings.Builder
+		for m := range tun.out {
+			if m.GetEnd() != nil {
+				return got.String(), resp, m.GetEnd()
+			}
+			got.Write(m.GetData())
+		}
+		return got.String(), resp, nil
+	}
+	file := func(p string) func(*agentv1.DownloadBackupRequest) {
+		return func(q *agentv1.DownloadBackupRequest) { q.Part = &agentv1.DownloadBackupRequest_Path{Path: p} }
+	}
+	db := func(name string) func(*agentv1.DownloadBackupRequest) {
+		return func(q *agentv1.DownloadBackupRequest) {
+			q.Part = &agentv1.DownloadBackupRequest_Database{Database: &agentv1.BackupDatabase{Engine: database.MariaDB, Name: name}}
+		}
+	}
+	big := strings.Repeat("0123456789", 20_000)
+	b.file("snap/files/big", big, 0o600)
+	body, resp, end := get(file("/files/big"))
+	if body != big || end.GetExitCode() != 0 || resp.GetDownloadBackup().GetSize() != 200_000 || resp.GetDownloadBackup().GetType() != agentv1.BackupFileType_BACKUP_FILE_TYPE_FILE {
+		t.Errorf("a file: %d bytes, %v, %v", len(body), resp, end)
+	}
+	for _, p := range []string{"/files/sites/press", "/volumes/shop_data/_data", "/files"} {
+		body, resp, end = get(file(p))
+		if body == "" || end.GetExitCode() != 0 || resp.GetDownloadBackup().Size != nil || resp.GetDownloadBackup().GetType() != agentv1.BackupFileType_BACKUP_FILE_TYPE_FOLDER {
+			t.Errorf("%s: %d bytes, %v, %v", p, len(body), resp, end)
+		}
+	}
+	body, _, end = get(db("alice_press"))
+	z, err := gzip.NewReader(strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err, end)
+	}
+	if script, err := io.ReadAll(z); err != nil || string(script) != "-- as SQL: the database before" || z.Name != "alice_press.sql" {
+		t.Errorf("a database: %s %q, %v", z.Name, script, err)
+	}
+	for name, tc := range map[string]struct {
+		change func(*agentv1.DownloadBackupRequest)
+		want   agentv1.AgentError_Code
+	}{
+		"nothing":             {func(*agentv1.DownloadBackupRequest) {}, agentv1.AgentError_CODE_UNSUPPORTED},
+		"a file that is gone": {file("/files/none"), agentv1.AgentError_CODE_NOT_FOUND},
+		"a link":              {file("/files/sites/press/public/link"), agentv1.AgentError_CODE_INVALID},
+		"a FIFO":              {file("/files/sites/press/fifo"), agentv1.AgentError_CODE_INVALID},
+		"the settings":        {file("/config/server.json"), agentv1.AgentError_CODE_INVALID},
+		"a dump":              {file("/databases/mariadb"), agentv1.AgentError_CODE_INVALID},
+		"out of the files":    {file("/files/../config"), agentv1.AgentError_CODE_FAILED},
+		"another's database":  {db("bob_shop"), agentv1.AgentError_CODE_INVALID},
+		"no such database":    {db("alice_none"), agentv1.AgentError_CODE_NOT_FOUND},
+		"another's backup":    {func(q *agentv1.DownloadBackupRequest) { q.Source.Account = "bob"; file("/files")(q) }, agentv1.AgentError_CODE_NOT_FOUND},
+	} {
+		if _, resp, _ := get(tc.change); resp.GetError().GetCode() != tc.want {
+			t.Errorf("%s: %v", name, resp)
+		}
+	}
+	if n := len(b.r.downloads); n != 0 {
+		t.Fatalf("%d downloads go on", n)
+	}
+	// One that breaks off says so, and a server allows a few at a time.
+	b.tick = func() error {
+		if len(b.r.downloads) == 1 && b.read("half") == "none" {
+			b.file("half", "x", 0o600)
+			return nil
+		}
+		return errors.New("the network went away")
+	}
+	if _, _, end = get(file("/files/big")); end.GetExitCode() != 1 || end.GetReason() != "the network went away" {
+		t.Errorf("one that breaks off: %v", end)
+	}
+	b.tick = func() error { return nil }
+	for range maxBackupDownloads {
+		b.r.downloads <- struct{}{}
+	}
+	if _, resp, _ := get(file("/files/big")); resp.GetError().GetCode() != agentv1.AgentError_CODE_BUSY {
+		t.Errorf("too many: %v", resp)
+	}
+}
+
 func TestListBackupFiles(t *testing.T) {
 	b := newRestoreBed(t)
 	list := func(p string, below bool) (*agentv1.ListBackupFilesResponse, string) {
@@ -807,6 +1143,11 @@ func TestListBackupFiles(t *testing.T) {
 	}
 	if l, code := list("/databases", true); names(l) != "mariadb 2 0, mariadb/alice_press.sql 1 19, mariadb/alice_press2.sql 1 7" {
 		t.Errorf("listed %s, %s", names(l), code)
+	}
+	b.withApp()
+	sizes := b.r.list(t.Context(), &agentv1.ListBackupFilesRequest{Source: restoreRequest("").GetSource(), Path: "/volumes", FolderSizes: true})
+	if got := names(sizes.GetListBackupFiles()); got != "shop_data 2 7, shop_old 2 1, shopping_data 2 13" {
+		t.Errorf("the volumes are %s", got)
 	}
 	for _, p := range []string{"/files/none", "/files/notes"} {
 		if _, code := list(p, false); code != "CODE_NOT_FOUND" {

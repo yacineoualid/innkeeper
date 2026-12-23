@@ -52,6 +52,7 @@ func (s Source) check() error {
 const (
 	InFiles     = insideFiles
 	InDatabases = insideDatabases
+	InVolumes   = "/" + volumesDir
 	inServer    = insideConfig + "/" + ServerFile
 )
 
@@ -62,6 +63,7 @@ type Node struct {
 	Type string      `json:"type"`
 	Size uint64      `json:"size"`
 	Mode fs.FileMode `json:"mode"`
+	UID  uint32      `json:"uid"`
 	GID  uint32      `json:"gid"`
 	Time time.Time   `json:"mtime"`
 }
@@ -79,11 +81,20 @@ type Reading struct {
 	Path     string `json:"path"`
 	// List lists a file, or a folder and what is in it, as restic's JSON;
 	// Below also what is in the folders in it. Without List, the content comes:
-	// of a Folder as a tar archive.
-	List   bool `json:"list,omitempty"`
-	Below  bool `json:"below,omitempty"`
-	Folder bool `json:"folder,omitempty"`
+	// of a folder as an Archive.
+	List    bool    `json:"list,omitempty"`
+	Below   bool    `json:"below,omitempty"`
+	Archive Archive `json:"archive,omitempty"`
 }
+
+// Archive is a kind of archive that a folder's content comes as.
+type Archive string
+
+// The kinds of archives.
+const (
+	Tar Archive = "tar"
+	Zip Archive = "zip"
+)
 
 // readDir has a folder for each reading, on tmpfs.
 const readDir = "/run/innkeeper/backup-read"
@@ -98,6 +109,9 @@ const readLimit = 12 * time.Hour
 type Reader struct {
 	host *Host
 	src  Source
+	// slow readings wait for somebody else, and do not count among those that
+	// run at once.
+	slow bool
 }
 
 // Reader returns what reads from a backup.
@@ -107,6 +121,10 @@ func (h *Host) Reader(src Source) (*Reader, error) {
 	}
 	return &Reader{host: h, src: src}, nil
 }
+
+// Slow returns a reader for what somebody takes at their own pace. It is the
+// caller who keeps those from being too many.
+func (r *Reader) Slow() *Reader { return &Reader{host: r.host, src: r.src, slow: true} }
 
 // List calls each for a file, or for a folder and what is in it: with below,
 // all of it. There are no calls for what is not in the backup.
@@ -143,16 +161,21 @@ func (r *Reader) List(ctx context.Context, name string, below bool, each func(No
 	return err
 }
 
-// Copy writes a file's content, or a folder's as a tar archive.
-func (r *Reader) Copy(ctx context.Context, name string, folder bool, w io.Writer) error {
-	return r.read(ctx, Reading{Path: name, Folder: folder}, w)
+// Copy writes a file's content.
+func (r *Reader) Copy(ctx context.Context, name string, w io.Writer) error {
+	return r.read(ctx, Reading{Path: name}, w)
+}
+
+// CopyFolder writes a folder's content as an archive.
+func (r *Reader) CopyFolder(ctx context.Context, name string, as Archive, w io.Writer) error {
+	return r.read(ctx, Reading{Path: name, Archive: as}, w)
 }
 
 // Server returns what the backup says of the server that it was made on.
 func (r *Reader) Server(ctx context.Context) (ServerFacts, error) {
 	var facts ServerFacts
 	var b bytes.Buffer
-	err := r.Copy(ctx, inServer, false, &b)
+	err := r.Copy(ctx, inServer, &b)
 	if err == nil {
 		err = json.Unmarshal(b.Bytes(), &facts)
 	}
@@ -164,7 +187,7 @@ func checkPath(p string) error {
 	if path.Clean(p) != p || strings.ContainsRune(p, 0) {
 		return errors.New("the path is not clean")
 	}
-	for _, top := range []string{InFiles, InDatabases, insideConfig} {
+	for _, top := range []string{InFiles, InDatabases, InVolumes, insideConfig} {
 		if p == top || strings.HasPrefix(p, top+"/") {
 			return nil
 		}
@@ -177,11 +200,13 @@ func (r *Reader) read(ctx context.Context, what Reading, w io.Writer) error {
 	if err := checkPath(what.Path); err != nil {
 		return err
 	}
-	select {
-	case h.slots() <- struct{}{}:
-		defer func() { <-h.slots() }()
-	case <-ctx.Done():
-		return ctx.Err()
+	if !r.slow {
+		select {
+		case h.slots() <- struct{}{}:
+			defer func() { <-h.slots() }()
+		case <-ctx.Done():
+			return ctx.Err()
+		}
 	}
 	what.Snapshot = r.src.Snapshot
 	id := make([]byte, 8)
@@ -281,8 +306,8 @@ func readProperties(dir string, src Source) []string {
 }
 
 // read does a reading, in the sandbox. Without a lock: the agent makes no
-// backup of a project while one of its backups is put back, and what is read
-// otherwise is short.
+// backup of a project while one of its backups is put back. A download may meet
+// one that removes old data. It breaks off then, and can be tried again.
 func (s *service) read(ctx context.Context, w io.Writer) error {
 	t, err := s.task()
 	if err != nil {
@@ -298,8 +323,8 @@ func (s *service) read(ctx context.Context, w io.Writer) error {
 		args = []string{"ls", "--no-lock", "--json", "--recursive", r.Snapshot, r.Path}
 	case r.List:
 		args = []string{"ls", "--no-lock", "--json", r.Snapshot, r.Path}
-	case r.Folder:
-		args = []string{"dump", "--no-lock", "--quiet", "--archive", "tar", r.Snapshot + ":" + r.Path, "/"}
+	case r.Archive == Tar || r.Archive == Zip:
+		args = []string{"dump", "--no-lock", "--quiet", "--archive", string(r.Archive), r.Snapshot + ":" + r.Path, "/"}
 	default:
 		args = []string{"dump", "--no-lock", "--quiet", r.Snapshot, r.Path}
 	}

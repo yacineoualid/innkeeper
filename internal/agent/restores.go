@@ -28,14 +28,17 @@ import (
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	"github.com/yacineoualid/innkeeper/internal/agent/backup"
 	"github.com/yacineoualid/innkeeper/internal/agent/dump"
+	"github.com/yacineoualid/innkeeper/internal/agent/podman"
 	"github.com/yacineoualid/innkeeper/internal/hosting/database"
+	"github.com/yacineoualid/innkeeper/internal/hosting/process"
 )
 
 // restores puts parts of backups back (ADR-0028, decision 7), one restore at a
 // time per server. Everything is fetched first, beside where it goes: files
 // into a hidden folder of the project's, databases into files of the agent's.
-// Until all of it is there, nothing is changed. Then the databases are loaded,
-// and last, each folder takes its place in one step.
+// Until all of it is there, nothing is changed. Then container apps whose data
+// comes back are stopped, the databases are loaded, and last, each folder takes
+// its place in one step.
 //
 // How far it is, is kept on disk. An agent that starts again goes on from
 // there; fetching begins anew.
@@ -48,10 +51,14 @@ type restores struct {
 	containers *containerApps
 	objects    func(kind string) []*agentv1.DesiredObject
 	isRoot     func() bool
-	// unpack writes an archive into a folder, as the project in its cage.
-	unpack func(ctx context.Context, uid uint32, dir string, skip []string, archive io.Reader) error
-	log    *slog.Logger
-	wake   chan struct{}
+	// unpack writes an archive into a folder, as the project in its cage; and
+	// unpackVolume as root of its containers.
+	unpack       func(ctx context.Context, uid uint32, dir string, how backup.Unpacking, archive io.Reader) error
+	unpackVolume func(ctx context.Context, a podman.Account, dir string, how backup.Unpacking, archive io.Reader) error
+	// downloads has room for as many as may go on at once.
+	downloads chan struct{}
+	log       *slog.Logger
+	wake      chan struct{}
 	// waitDatabase is how long a new database may take to be there.
 	waitDatabase time.Duration
 
@@ -102,9 +109,13 @@ type restoreState struct {
 
 // restoreItem is how far a part of a restore is.
 type restoreItem struct {
-	Engine   string `json:"engine,omitempty"`
-	Database string `json:"database,omitempty"` // the one that is filled
-	Stage    string `json:"stage,omitempty"`
+	// App is the container app whose Volumes come back, in the place of what is
+	// there.
+	App      string          `json:"app,omitempty"`
+	Volumes  []restoreVolume `json:"volumes,omitempty"`
+	Engine   string          `json:"engine,omitempty"`
+	Database string          `json:"database,omitempty"` // the one that is filled
+	Stage    string          `json:"stage,omitempty"`
 	// Before says that there is a copy of the database as it was.
 	Before bool `json:"before,omitempty"`
 	// Inode is the fetched file's or folder's, to tell it from the one that it
@@ -113,6 +124,13 @@ type restoreItem struct {
 	// Missing says what could not be made again, and Problem why it failed.
 	Missing string `json:"missing,omitempty"`
 	Problem string `json:"problem,omitempty"`
+}
+
+// restoreVolume is how far a volume of an app is.
+type restoreVolume struct {
+	Name  string `json:"name"`
+	Inode uint64 `json:"inode,omitempty"` // as in restoreItem
+	Done  bool   `json:"done,omitempty"`
 }
 
 // The stages of an item.
@@ -131,9 +149,10 @@ type restoreResult struct {
 func newRestores(b *backups, web *sites, procs *processes, containers *containerApps) *restores {
 	r := &restores{
 		host: b.host, backups: b, databases: b.databases, sites: web, procs: procs, containers: containers,
-		isRoot: b.isRoot, unpack: unpackInCage(systemdManager{root: "/"}), log: b.log, wake: make(chan struct{}, 1), waitDatabase: 10 * time.Minute,
+		isRoot: b.isRoot, unpack: unpackInCage(systemdManager{root: "/"}), unpackVolume: unpackInNamespace,
+		log: b.log, wake: make(chan struct{}, 1), waitDatabase: 10 * time.Minute, downloads: make(chan struct{}, maxBackupDownloads),
 	}
-	b.restoring, b.databases.closed = r.goesOn, r.closed
+	b.restoring, b.idBase, b.databases.closed, containers.held = r.goesOn, containers.host.IDBase, r.closed, r.holds
 	return r
 }
 
@@ -217,6 +236,16 @@ func (r *restores) closed(db string) bool {
 	return false
 }
 
+// holds reports whether an app is to stay stopped, as its data comes back.
+func (r *restores) holds(acct, app string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.load()
+	st := r.states[acct]
+	return st != nil && st.Phase == restoreChanging && !st.Open &&
+		slices.ContainsFunc(st.Items, func(i restoreItem) bool { return i.App == app })
+}
+
 func (r *restores) answer(ctx context.Context, req *agentv1.AgentRequest) (*agentv1.AgentResponse, bool) {
 	switch {
 	case req.GetListBackupFiles() != nil:
@@ -225,6 +254,8 @@ func (r *restores) answer(ctx context.Context, req *agentv1.AgentRequest) (*agen
 		return r.start(req.GetStartRestore()), true
 	case req.GetReadRestore() != nil:
 		return r.read(req.GetReadRestore()), true
+	case req.GetDownloadBackup() != nil:
+		return r.download(ctx, req), true
 	}
 	return nil, false
 }
@@ -279,9 +310,17 @@ func (r *restores) list(ctx context.Context, q *agentv1.ListBackupFilesRequest) 
 	}
 	out := &agentv1.ListBackupFilesResponse{}
 	size, found, folder := 0, false, false
-	err := reader.List(ctx, q.GetPath(), q.GetBelow(), func(n backup.Node) error {
+	sizes := map[string]*agentv1.BackupFile{}
+	sum := q.GetFolderSizes() && !q.GetBelow()
+	err := reader.List(ctx, q.GetPath(), q.GetBelow() || sum, func(n backup.Node) error {
 		if n.Path == q.GetPath() {
 			found, folder = true, n.Type == backup.TypeFolder
+			return nil
+		}
+		if first, _, in := strings.Cut(strings.TrimPrefix(n.Path, q.GetPath()+"/"), "/"); sum && in {
+			if f := sizes[first]; f != nil {
+				f.Size += n.Size
+			}
 			return nil
 		}
 		f := &agentv1.BackupFile{
@@ -293,6 +332,9 @@ func (r *restores) list(ctx context.Context, q *agentv1.ListBackupFilesRequest) 
 			return errEnough
 		}
 		out.Files = append(out.Files, f)
+		if sum && n.Type == backup.TypeFolder {
+			sizes[path.Base(n.Path)] = f
+		}
 		return nil
 	})
 	switch {
@@ -319,7 +361,7 @@ func (r *restores) checkRestoreItems(q *agentv1.StartRestoreRequest) (*restoreSt
 	if n := len(q.GetItems()); n == 0 || n > maxRestoreItems {
 		return nil, fmt.Errorf("a restore puts back 1 to %d parts of a backup", maxRestoreItems)
 	}
-	var files, dbs []string
+	var files, dbs, apps []string
 	for _, i := range q.GetItems() {
 		switch i := i.GetItem().(type) {
 		case *agentv1.RestoreItem_File:
@@ -343,6 +385,19 @@ func (r *restores) checkRestoreItems(q *agentv1.StartRestoreRequest) (*restoreSt
 			}
 			dbs = append(dbs, d.GetEngine()+d.GetTo())
 			st.Items = append(st.Items, restoreItem{Engine: d.GetEngine(), Database: d.GetTo()})
+		case *agentv1.RestoreItem_ContainerApp:
+			if process.CheckName(i.ContainerApp) != nil || slices.Contains(apps, i.ContainerApp) {
+				return nil, fmt.Errorf("the container app %q cannot be put back", i.ContainerApp)
+			}
+			apps = append(apps, i.ContainerApp)
+			item := restoreItem{}
+			if st.InPlace {
+				if _, _, bad := r.containers.find(acct, i.ContainerApp, ""); bad != nil {
+					return nil, errors.New(bad.GetError().GetMessage())
+				}
+				item.App = i.ContainerApp
+			}
+			st.Items = append(st.Items, item)
 		default:
 			return nil, errors.New("this agent does not know a part that is to be put back; update it")
 		}
@@ -549,6 +604,8 @@ type restoreJob struct {
 	reader *backup.Reader
 	// web is the web servers' group here, and webBefore in the backup.
 	web, webBefore uint32
+	// owners are the numbers that the project's users have in the backup.
+	owners backup.Owners
 }
 
 // job returns a restore with what was asked, for as long as that is kept.
@@ -621,20 +678,27 @@ func (j *restoreJob) fetch(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	j.webBefore = cmp.Or(server.WebGID, j.web) // one from an earlier agent is of this server
+	// One that lacks a number is from an earlier agent, so of this server.
+	j.webBefore = cmp.Or(server.WebGID, j.web)
+	j.owners = backup.Owners{UID: cmp.Or(server.UID, j.uid), IDBase: cmp.Or(server.IDBase, j.containers.host.IDBase(j.acct))}
 	for n, i := range j.req.GetItems() {
-		if d := i.GetDatabase(); d != nil {
-			if err := j.fetchDatabase(ctx, n, d); err != nil {
-				return fmt.Errorf("the database %s: %w", d.GetName(), err)
+		switch i := i.GetItem().(type) {
+		case *agentv1.RestoreItem_Database:
+			if err := j.fetchDatabase(ctx, n, i.Database); err != nil {
+				return fmt.Errorf("the database %s: %w", i.Database.GetName(), err)
 			}
-			continue
-		}
-		inode, err := j.fetchFile(ctx, n, i.GetFile())
-		if err != nil {
-			return fmt.Errorf("~/%s: %w", i.GetFile(), err)
-		}
-		if err := j.change(j.acct, j.st, func() { j.st.Items[n].Inode = inode }); err != nil {
-			return err
+		case *agentv1.RestoreItem_ContainerApp:
+			if err := j.fetchApp(ctx, n, i.ContainerApp); err != nil {
+				return fmt.Errorf("the data of %s: %w", i.ContainerApp, err)
+			}
+		case *agentv1.RestoreItem_File:
+			inode, err := j.fetchFile(ctx, n, path.Join(backup.InFiles, i.File), i.File)
+			if err != nil {
+				return fmt.Errorf("~/%s: %w", i.File, err)
+			}
+			if err := j.change(j.acct, j.st, func() { j.st.Items[n].Inode = inode }); err != nil {
+				return err
+			}
 		}
 	}
 	return nil
@@ -642,14 +706,8 @@ func (j *restoreJob) fetch(ctx context.Context) error {
 
 // fetchDatabase gets the files of a database's copy.
 func (j *restoreJob) fetchDatabase(ctx context.Context, n int, d *agentv1.RestoreDatabase) error {
-	dir := path.Join(backup.InDatabases, d.GetEngine())
-	var names []string
-	if err := j.reader.List(ctx, dir, false, func(f backup.Node) error {
-		if name := path.Base(f.Path); f.Type == backup.TypeFile && strings.HasPrefix(name, d.GetName()+".") {
-			names = append(names, name)
-		}
-		return nil
-	}); err != nil {
+	names, err := databaseFiles(ctx, j.reader, d.GetEngine(), d.GetName())
+	if err != nil {
 		return err
 	}
 	if len(names) == 0 {
@@ -660,7 +718,7 @@ func (j *restoreJob) fetchDatabase(ctx context.Context, n int, d *agentv1.Restor
 		if err != nil {
 			return err
 		}
-		if err := errors.Join(j.reader.Copy(ctx, path.Join(dir, name), false, f), f.Close()); err != nil {
+		if err := errors.Join(j.reader.Copy(ctx, path.Join(backup.InDatabases, d.GetEngine(), name), f), f.Close()); err != nil {
 			return err
 		}
 	}
@@ -668,10 +726,14 @@ func (j *restoreJob) fetchDatabase(ctx context.Context, n int, d *agentv1.Restor
 }
 
 // put changes what is there: the databases first, as they may fail, then the
-// files, which only take their places.
+// files, which only take their places. Apps whose data comes back stand still
+// for all of it.
 func (j *restoreJob) put(ctx context.Context) *restoreResult {
 	st, res := j.st, &restoreResult{}
-	err := j.putDatabases(ctx)
+	err := j.haltApps(ctx)
+	if err == nil {
+		err = j.putDatabases(ctx)
+	}
 	if err == nil {
 		err = j.putFiles(ctx)
 	}
@@ -700,9 +762,27 @@ func (j *restoreJob) put(ctx context.Context) *restoreResult {
 	return res
 }
 
+// haltApps stops the container apps whose data comes back. They are held since
+// the restore began to change things, and until open.
+func (j *restoreJob) haltApps(ctx context.Context) error {
+	for _, i := range j.st.Items {
+		if i.App == "" {
+			continue
+		}
+		if err := j.containers.halt(ctx, j.acct, i.App); err != nil {
+			changed := ". Nothing was changed"
+			if slices.ContainsFunc(j.st.Items, func(i restoreItem) bool { return i.Stage != "" }) {
+				changed = "" // it was cut short before
+			}
+			return fmt.Errorf("the container app %s could not be stopped: %w%s", i.App, err, changed)
+		}
+	}
+	return nil
+}
+
 // as is the Linux user that the engines' programs run as.
-func (j *restoreJob) as() (*syscall.Credential, error) {
-	uid, gid, err := j.host.Owner()
+func (r *restores) as() (*syscall.Credential, error) {
+	uid, gid, err := r.host.Owner()
 	if err != nil || os.Geteuid() != 0 {
 		return nil, err
 	}
@@ -853,7 +933,8 @@ func (j *restoreJob) waitFor(ctx context.Context, d *agentv1.RestoreDatabase) er
 	}
 }
 
-// open gives the databases' users their rights again.
+// open gives the databases' users their rights again, and has the container
+// apps that were stopped run.
 func (j *restoreJob) open(ctx context.Context) error {
 	if err := j.change(j.acct, j.st, func() { j.st.Open = true }); err != nil {
 		return err
@@ -862,6 +943,11 @@ func (j *restoreJob) open(ctx context.Context) error {
 	for _, i := range j.st.Items {
 		if i.Database != "" {
 			errs = append(errs, j.databases.applyUsers(ctx, j.acct, i.Engine, i.Database))
+		}
+	}
+	for _, i := range j.st.Items {
+		if i.App != "" {
+			j.containers.release(j.acct, i.App)
 		}
 	}
 	return errors.Join(errs...)

@@ -3,11 +3,14 @@
 package postgres
 
 import (
+	"bytes"
+	"context"
 	"errors"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -55,7 +58,7 @@ func TestLiveDump(t *testing.T) {
 	}
 	cmd := exec.CommandContext(bg, "psql", "-X", "-q", "-v", "ON_ERROR_STOP=1", "-h", SocketDir, "-p", "5433", "-U", user, "-d", db, "-c",
 		`CREATE TABLE t (x int PRIMARY KEY, v text); INSERT INTO t VALUES (1, 'é \ '' line
-two'), (2, NULL); CREATE VIEW vv AS SELECT v FROM t; CREATE FUNCTION f() RETURNS int LANGUAGE sql SECURITY DEFINER AS 'SELECT 1'; SELECT lo_from_bytea(0, 'large')`)
+two'), (2, NULL); CREATE TABLE a_child (y int REFERENCES t (x), pad text); INSERT INTO a_child SELECT 1, repeat('x', 1000) FROM generate_series(1, 5000); CREATE VIEW vv AS SELECT v FROM t; CREATE FUNCTION f() RETURNS int LANGUAGE sql SECURITY DEFINER AS 'SELECT 1'; SELECT lo_from_bytea(0, 'large')`)
 	cmd.Env = append(os.Environ(), "PGPASSWORD="+password)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("%s: %v", out, err)
@@ -73,6 +76,26 @@ two'), (2, NULL); CREATE VIEW vv AS SELECT v FROM t; CREATE FUNCTION f() RETURNS
 	}
 	if strings.Contains(string(out), "OWNER TO") || strings.Contains(string(out), "ik_tmp_") {
 		t.Errorf("the dump names its user:\n%s", out)
+	}
+	// As SQL, psql loads it into any database.
+	var script bytes.Buffer
+	if err := s.Script(bg, dump.ScriptRequest{Database: db, Copy: func(_ context.Context, suffix string, w io.Writer) error {
+		b, err := os.ReadFile(filepath.Join(filepath.Dir(name), db+suffix)) //nolint:gosec // a test's
+		_, _ = w.Write(b)
+		return err
+	}}, &script); err != nil {
+		t.Fatal(err)
+	}
+	// Newer versions put a random word of their own around it.
+	random := regexp.MustCompile(`(?m)^\\(un)?restrict \w+$`)
+	if random.ReplaceAllString(script.String(), "") != random.ReplaceAllString(string(out), "") {
+		t.Errorf("read from a pipe, the SQL is another: %d bytes, not %d", script.Len(), len(out))
+	}
+	if err := s.Script(bg, dump.ScriptRequest{Database: db, Copy: func(_ context.Context, _ string, w io.Writer) error {
+		_, err := io.WriteString(w, "PGDMP and so on")
+		return err
+	}}, io.Discard); err == nil {
+		t.Error("a file that is no dump became SQL")
 	}
 	// Emptied and loaded, it is the same, and its owner role's.
 	open := func(string) (*os.File, error) { return os.Open(name) } //nolint:gosec // a test's

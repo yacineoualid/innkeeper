@@ -12,23 +12,70 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
+	"strconv"
+	"strings"
 	"time"
+
+	"github.com/yacineoualid/innkeeper/internal/hosting/container"
 )
+
+// Unpacking is how an archive is unpacked.
+type Unpacking struct {
+	// Skip are names to leave out: restic makes files of those FIFOs and
+	// devices that are not in a folder of the archive.
+	Skip []string
+	// Owners has the files of a container app's volume belong to the same users
+	// inside its containers as before, with the bits that change who a program
+	// runs as. Without, all of them are the project's.
+	Owners *Owners
+}
+
+// Owners are the numbers of a project's users on the server that a backup was
+// made on. Another one may give it others.
+type Owners struct {
+	// UID is the project's user and group, who is root in its containers.
+	UID uint32
+	// IDBase is the first of the numbers that its containers' other users have.
+	IDBase uint32
+}
+
+// inside returns the number that a user or group of that server has in the
+// project's containers. What is nobody's there becomes root's.
+func (o Owners) inside(id int) int {
+	n := int64(id) - int64(o.IDBase)
+	if o.IDBase == 0 || int64(id) == int64(o.UID) || n < 0 || n >= container.IDCount {
+		return 0
+	}
+	return int(n) + 1
+}
+
+// String is as ParseOwners reads it.
+func (o Owners) String() string { return fmt.Sprintf("%d:%d", o.UID, o.IDBase) }
+
+// ParseOwners reads what String writes.
+func ParseOwners(s string) (*Owners, error) {
+	uid, base, ok := strings.Cut(s, ":")
+	u, err1 := strconv.ParseUint(uid, 10, 32)
+	b, err2 := strconv.ParseUint(base, 10, 32)
+	if !ok || err1 != nil || err2 != nil {
+		return nil, fmt.Errorf("%q is not two numbers", s)
+	}
+	return &Owners{UID: uint32(u), IDBase: uint32(b)}, nil
+}
 
 // Unpack writes the files of a tar archive into a folder. It runs as the
 // project, in its cage (ADR-0028, decision 7), so the kernel keeps it to what
-// the project may do itself. Links are made as they were, wherever they lead,
-// and never written through: a file goes only into a folder that is the
-// archive's own. FIFOs, sockets and devices are left out, and so are
-// set-user-ID bits. skip are names to leave out: restic makes files of those
-// FIFOs and devices that are not in a folder of the archive.
+// the project may do itself; or, for a volume, as root of the project's
+// containers. Links are made as they were, wherever they lead, and never
+// written through: a file goes only into a folder that is the archive's own.
+// FIFOs, sockets and devices are left out.
 //
 // Folders inherit the group and the set-group-ID bit of the one that they are
 // in, as those of a site's document root must. The project may not be in that
 // group, and changing such a folder's mode would take the bit away. So the
 // mode is given when a folder is made, and one that is there is left as it is.
 // The caller's umask must be 0.
-func Unpack(r io.Reader, dir string, skip ...string) error {
+func Unpack(r io.Reader, dir string, how Unpacking) error {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return err
@@ -39,6 +86,8 @@ func Unpack(r io.Reader, dir string, skip ...string) error {
 		name string
 		mode fs.FileMode
 		time time.Time
+		uid  int
+		gid  int
 	}
 	var folders []later
 	for a := tar.NewReader(r); ; {
@@ -49,17 +98,22 @@ func Unpack(r io.Reader, dir string, skip ...string) error {
 		if err != nil {
 			return fmt.Errorf("read the backup's archive: %w", err)
 		}
-		name, mode := path.Clean(h.Name), h.FileInfo().Mode().Perm()
+		name, mode := path.Clean(h.Name), h.FileInfo().Mode()
+		if how.Owners == nil {
+			mode = mode.Perm()
+		} else {
+			mode &= fs.ModePerm | fs.ModeSetuid | fs.ModeSetgid | fs.ModeSticky
+		}
 		if !filepath.IsLocal(name) || !made[path.Dir(name)] && name != "." {
 			return fmt.Errorf("the archive has %q, which is in none of its folders", h.Name)
 		}
-		if slices.Contains(skip, name) {
+		if slices.Contains(how.Skip, name) {
 			continue
 		}
 		switch h.Typeflag {
 		case tar.TypeDir:
 			if name != "." {
-				err = root.Mkdir(name, mode|0o700)
+				err = root.Mkdir(name, mode.Perm()|0o700)
 				if errors.Is(err, fs.ErrExist) {
 					if fi, statErr := root.Lstat(name); statErr == nil && fi.IsDir() {
 						mode, err = mode|0o700, nil // the agent made it
@@ -67,11 +121,18 @@ func Unpack(r io.Reader, dir string, skip ...string) error {
 				}
 				made[name] = true
 			}
-			folders = append(folders, later{name, mode, h.ModTime})
+			folders = append(folders, later{name, mode, h.ModTime, h.Uid, h.Gid})
 		case tar.TypeReg:
-			err = unpackFile(root, name, mode, h.ModTime, a)
+			if err = unpackFile(root, name, mode.Perm(), a); err == nil {
+				err = how.own(root, name, h.Uid, h.Gid, &mode)
+			}
+			if err == nil {
+				err = root.Chtimes(name, h.ModTime, h.ModTime)
+			}
 		case tar.TypeSymlink:
-			err = root.Symlink(h.Linkname, name)
+			if err = root.Symlink(h.Linkname, name); err == nil {
+				err = how.own(root, name, h.Uid, h.Gid, nil)
+			}
 		}
 		if err != nil {
 			return plain(err)
@@ -81,7 +142,11 @@ func Unpack(r io.Reader, dir string, skip ...string) error {
 	// be writable. The deepest first.
 	for i := len(folders) - 1; i >= 0; i-- {
 		f := folders[i]
-		if f.mode&0o700 != 0o700 {
+		if how.Owners != nil {
+			if err := how.own(root, f.name, f.uid, f.gid, &f.mode); err != nil {
+				return plain(err)
+			}
+		} else if f.mode&0o700 != 0o700 {
 			if err := root.Chmod(f.name, f.mode); err != nil {
 				return plain(err)
 			}
@@ -91,7 +156,19 @@ func Unpack(r io.Reader, dir string, skip ...string) error {
 	return nil
 }
 
-func unpackFile(root *os.Root, name string, mode fs.FileMode, at time.Time, from io.Reader) error {
+// own gives a file of a volume the owner that it had, and its mode, which a
+// change of the owner may take bits from.
+func (how Unpacking) own(root *os.Root, name string, uid, gid int, mode *fs.FileMode) error {
+	if how.Owners == nil {
+		return nil
+	}
+	if err := root.Lchown(name, how.Owners.inside(uid), how.Owners.inside(gid)); err != nil || mode == nil {
+		return err
+	}
+	return root.Chmod(name, *mode)
+}
+
+func unpackFile(root *os.Root, name string, mode fs.FileMode, from io.Reader) error {
 	f, err := root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
 	if err != nil {
 		return err
@@ -100,7 +177,7 @@ func unpackFile(root *os.Root, name string, mode fs.FileMode, at time.Time, from
 	if err = errors.Join(err, f.Close()); err != nil {
 		return fmt.Errorf("write %s: %w", name, err)
 	}
-	return root.Chtimes(name, at, at)
+	return nil
 }
 
 // plain leaves the system call's name out of an error.

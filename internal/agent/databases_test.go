@@ -74,6 +74,13 @@ func (f *fakeEngine) Load(_ context.Context, r dump.LoadRequest) error {
 	return nil
 }
 
+func (f *fakeEngine) Script(ctx context.Context, r dump.ScriptRequest, w io.Writer) error {
+	if _, err := io.WriteString(w, "-- as SQL: "); err != nil {
+		return err
+	}
+	return r.Copy(ctx, ".sql", w)
+}
+
 func (f *fakeEngine) Installed() bool { return f.installed }
 func (f *fakeEngine) Ensure(context.Context) error {
 	f.calls = append(f.calls, "ensure")

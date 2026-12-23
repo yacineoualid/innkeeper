@@ -38,6 +38,8 @@ type backups struct {
 	restoring func(acct string) bool
 	// webGroup is the ID of the web servers' group, 0 if there is none.
 	webGroup func() uint32
+	// idBase is podman.Host.IDBase.
+	idBase func(acct string) uint32
 	// objects are the node's desired objects of a kind.
 	objects func(kind string) []*agentv1.DesiredObject
 	isRoot  func() bool
@@ -183,6 +185,9 @@ func (b *backups) factsOf(acct string) (backup.ServerFacts, bool) {
 		if c := o.GetContainerApp(); c.GetAccount() == acct {
 			facts.IDBase = c.GetIdBase()
 		}
+	}
+	if known && facts.IDBase == 0 && b.idBase != nil {
+		facts.IDBase = b.idBase(acct) // its apps are gone, but not their volumes
 	}
 	if known && b.webGroup != nil {
 		facts.WebGID = b.webGroup()

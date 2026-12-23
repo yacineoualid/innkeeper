@@ -22,6 +22,7 @@ import (
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	"github.com/yacineoualid/innkeeper/internal/agent/backup"
 	"github.com/yacineoualid/innkeeper/internal/agent/dump"
+	"github.com/yacineoualid/innkeeper/internal/agent/podman"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
 	"github.com/yacineoualid/innkeeper/internal/hosting/process"
 )
@@ -30,7 +31,45 @@ import (
 // and has things take their places, as root, in a home that belongs to the
 // project. So it works on open folders and follows no link, and what it makes
 // is the project's. It writes no file: a program that runs as the project, in
-// its cage, unpacks them.
+// its cage, unpacks them. A container app's volumes are in the storage of the
+// project's Podman, which belongs to the project too; there, the program that
+// unpacks runs as root of the project's containers.
+
+// spot is where a part of a restore goes.
+type spot struct {
+	// top is the home, or the storage of the project's Podman; dir the folder
+	// in it that the part is in, and base the part's name there.
+	top, dir, base string
+	// make has folders that are missing in dir made.
+	make bool
+}
+
+func (j *restoreJob) inHome(name string) spot {
+	dir, base := path.Split(name)
+	return spot{top: j.home(), dir: path.Clean(dir), base: base, make: true}
+}
+
+func (j *restoreJob) inVolume(app, volume string) spot {
+	top, dir := j.containers.host.VolumeFolder(j.acct, app, volume)
+	return spot{top: top, dir: dir, base: podman.VolumeData}
+}
+
+// openSpot opens the folder that a part goes into.
+func (j *restoreJob) openSpot(s spot) (int, error) {
+	fd, err := openTop(s.top)
+	if err != nil || s.make {
+		if err != nil {
+			return -1, err
+		}
+		return j.enter(fd, s.dir)
+	}
+	for part := range strings.SplitSeq(s.dir, "/") {
+		if fd, err = openFolder(fd, part); err != nil {
+			return -1, err
+		}
+	}
+	return fd, nil
+}
 
 // gather is the hidden folder in which a part of a restore is gathered: next to
 // what it takes the place of, so on the same file system; or in the home, for
@@ -55,10 +94,11 @@ func openFolder(dir int, name string) (int, error) {
 	return fd, nil
 }
 
-func (j *restoreJob) openHome() (int, error) {
-	fd, err := unix.Open(j.home(), unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC|unix.O_RDONLY, 0)
+// openTop opens a home, or a storage of Podman's.
+func openTop(name string) (int, error) {
+	fd, err := unix.Open(name, unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC|unix.O_RDONLY, 0)
 	if err != nil {
-		return -1, fmt.Errorf("open the home: %w", err)
+		return -1, fmt.Errorf("open %s: %w", name, err)
 	}
 	return fd, nil
 }
@@ -123,9 +163,10 @@ type found struct {
 	skip []string
 }
 
-func (j *restoreJob) look(ctx context.Context, name string) (found, error) {
+// look finds what the backup has at a path, and whether there is room for it on
+// the disk of a folder.
+func (j *restoreJob) look(ctx context.Context, top, disk string) (found, error) {
 	var out found
-	top := path.Join(backup.InFiles, name)
 	handsDown := map[string]bool{}
 	err := j.reader.List(ctx, top, true, func(n backup.Node) error {
 		if n.Path == top {
@@ -163,7 +204,7 @@ func (j *restoreJob) look(ctx context.Context, name string) (found, error) {
 	case out.Type != backup.TypeFile && out.Type != backup.TypeFolder:
 		return out, errors.New("a link is put back only with the folder that it is in")
 	}
-	free, err := j.host.FreeSpace(j.home())
+	free, err := j.host.FreeSpace(disk)
 	if err != nil {
 		return out, err
 	}
@@ -173,15 +214,166 @@ func (j *restoreJob) look(ctx context.Context, name string) (found, error) {
 	return out, nil
 }
 
-// fetchFile gathers a file or a folder from the backup, and returns its inode.
-func (j *restoreJob) fetchFile(ctx context.Context, n int, name string) (uint64, error) {
-	f, err := j.look(ctx, name)
+// fetchApp gathers the volumes of a container app.
+func (j *restoreJob) fetchApp(ctx context.Context, n int, app string) error {
+	var names []string
+	if err := j.reader.List(ctx, backup.InVolumes, false, func(f backup.Node) error {
+		if v, ok := strings.CutPrefix(path.Base(f.Path), podman.VolumeName(app, "")); ok && f.Type == backup.TypeFolder && v != "" {
+			names = append(names, v)
+		}
+		return nil
+	}); err != nil {
+		return err
+	}
+	from := func(volume string) string {
+		return path.Join(backup.InVolumes, podman.VolumeName(app, volume), podman.VolumeData)
+	}
+	if !j.st.InPlace {
+		for _, v := range names {
+			if _, err := j.fetchFile(ctx, n, from(v), path.Join(containerData, app, v)); err != nil {
+				return fmt.Errorf("the volume %s: %w", v, err)
+			}
+		}
+		if len(names) == 0 {
+			return errors.New("the backup has none")
+		}
+		return nil
+	}
+	spec, _, bad := j.containers.find(j.acct, app, "")
+	if bad != nil {
+		return errors.New(bad.GetError().GetMessage())
+	}
+	var volumes []restoreVolume
+	var missing []string
+	for _, v := range names {
+		if slices.Contains(spec.GetVolumes(), v) {
+			volumes = append(volumes, restoreVolume{Name: v})
+		} else {
+			missing = append(missing, fmt.Sprintf("The container app %s no longer has the volume %s, which was left out", app, v))
+		}
+	}
+	for _, v := range spec.GetVolumes() {
+		if !slices.Contains(names, v) {
+			missing = append(missing, fmt.Sprintf("The backup does not have the volume %s of %s, which stays as it is", v, app))
+		}
+	}
+	if len(volumes) == 0 {
+		return errors.New("the backup has none of the volumes that the app has now")
+	}
+	// First, so that what is gathered is found again if this is cut short.
+	item := &j.st.Items[n]
+	if err := j.change(j.acct, j.st, func() { item.Volumes, item.Missing = volumes, sentences(missing...) }); err != nil {
+		return err
+	}
+	for i, v := range volumes {
+		inode, err := j.fetchVolume(ctx, n, spec, v.Name, from(v.Name))
+		if err != nil {
+			return fmt.Errorf("the volume %s: %w", v.Name, err)
+		}
+		if err := j.change(j.acct, j.st, func() { item.Volumes[i].Inode = inode }); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// containerData is the folder that container apps' data goes into, in the new
+// folder of a restore.
+const containerData = "container-data"
+
+// fetchVolume gathers a volume next to the present one, and returns the inode
+// of its folder. The app runs on: its containers see the present one only.
+func (j *restoreJob) fetchVolume(ctx context.Context, n int, spec *agentv1.ContainerAppSpec, volume, from string) (uint64, error) {
+	a, host := podmanAccount(spec), j.containers.host
+	if err := host.EnsureVolume(ctx, j.containers.podman, a, spec.GetName(), volume); err != nil {
+		return 0, err
+	}
+	s := j.inVolume(spec.GetName(), volume)
+	f, err := j.look(ctx, from, s.top)
+	if err != nil {
+		return 0, err
+	}
+	if f.Type != backup.TypeFolder {
+		return 0, errors.New("it is not a folder")
+	}
+	at, err := j.openSpot(s)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = unix.Close(at) }()
+	gathered, err := j.makeFolder(at, j.gather(n), 0o700)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = unix.Close(gathered) }()
+	into := filepath.Join(s.top, s.dir, j.gather(n))
+	if err := host.Label(ctx, into); err != nil {
+		return 0, err
+	}
+	data, err := j.makeFolder(gathered, s.base, 0o700)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = unix.Close(data) }()
+	how := backup.Unpacking{Skip: f.skip, Owners: &j.owners}
+	if err := dump.Pipe(func(w io.Writer) error {
+		// restic's archive does not have the folder itself.
+		t := tar.NewWriter(w)
+		h, err := tar.FileInfoHeader(nodeInfo{f.Node}, "")
+		if err != nil {
+			return err
+		}
+		h.Name, h.Uid, h.Gid = "./", int(f.UID), int(f.GID)
+		if err := errors.Join(t.WriteHeader(h), t.Flush()); err != nil {
+			return err
+		}
+		return j.reader.CopyFolder(ctx, f.Path, backup.Tar, w)
+	}, func(r io.Reader) error {
+		return j.unpackVolume(ctx, a, filepath.Join(into, s.base), how, r)
+	}); err != nil {
+		return 0, err
+	}
+	var st unix.Stat_t
+	if err := unix.Fstat(data, &st); err != nil {
+		return 0, err
+	}
+	return st.Ino, nil
+}
+
+// nodeInfo is a file of a backup as the tar package wants it.
+type nodeInfo struct{ backup.Node }
+
+func (n nodeInfo) Name() string       { return path.Base(n.Path) }
+func (n nodeInfo) Size() int64        { return int64(n.Node.Size) } //nolint:gosec // a file's size
+func (n nodeInfo) Mode() fs.FileMode  { return n.Node.Mode }
+func (n nodeInfo) ModTime() time.Time { return n.Time }
+func (n nodeInfo) IsDir() bool        { return n.Type == backup.TypeFolder }
+func (n nodeInfo) Sys() any           { return nil }
+
+// unpackInNamespace runs `innkeeperd backup unpack` as root of an account's
+// containers.
+func unpackInNamespace(ctx context.Context, a podman.Account, dir string, how backup.Unpacking, archive io.Reader) error {
+	// The reading has a limit of its own, and ends this.
+	ctx, cancel := context.WithTimeout(ctx, 24*time.Hour)
+	defer cancel()
+	err := podman.Systemd{}.Unshare(ctx, a, archive, backup.UnpackCommand(dir, how)...)
+	var said *podman.Error
+	if errors.As(err, &said) {
+		return errors.New(strings.TrimPrefix(said.Text, "innkeeperd: "))
+	}
+	return err
+}
+
+// fetchFile gathers a file or a folder of the backup for a path in the home,
+// and returns its inode.
+func (j *restoreJob) fetchFile(ctx context.Context, n int, from, name string) (uint64, error) {
+	f, err := j.look(ctx, from, j.home())
 	if err != nil {
 		return 0, err
 	}
 	dir, base := path.Split(name)
 	dir = path.Clean(dir)
-	at, err := j.openHome()
+	at, err := openTop(j.home())
 	if err != nil {
 		return 0, err
 	}
@@ -270,8 +462,10 @@ func (j *restoreJob) unpackFolder(ctx context.Context, f found, at int, base, in
 			_ = unix.Close(fd)
 		}
 	}
-	if err := j.unpackFrom(ctx, path.Join(into, base), f.skip, func(w io.Writer) error {
-		return j.reader.Copy(ctx, f.Path, true, w)
+	if err := dump.Pipe(func(w io.Writer) error {
+		return j.reader.CopyFolder(ctx, f.Path, backup.Tar, w)
+	}, func(r io.Reader) error {
+		return j.unpack(ctx, j.uid, path.Join(into, base), backup.Unpacking{Skip: f.skip}, r)
 	}); err != nil {
 		return err
 	}
@@ -284,58 +478,27 @@ func (j *restoreJob) unpackFolder(ctx context.Context, f found, at int, base, in
 
 // unpackFile unpacks one file into a folder.
 func (j *restoreJob) unpackFile(ctx context.Context, f found, base, into string) error {
-	return j.unpackFrom(ctx, into, nil, func(w io.Writer) error {
+	return dump.Pipe(func(w io.Writer) error {
 		t := tar.NewWriter(w)
 		err := t.WriteHeader(&tar.Header{Typeflag: tar.TypeReg, Name: base, Size: int64(f.Size), Mode: int64(f.Mode.Perm()), ModTime: f.Time}) //nolint:gosec // a file's size
 		if err == nil {
-			err = j.reader.Copy(ctx, f.Path, false, t)
+			err = j.reader.Copy(ctx, f.Path, t)
 		}
 		if err == nil {
 			err = t.Close()
 		}
 		return err
+	}, func(r io.Reader) error {
+		return j.unpack(ctx, j.uid, into, backup.Unpacking{}, r)
 	})
-}
-
-// unpackFrom has the project unpack what read writes.
-func (j *restoreJob) unpackFrom(ctx context.Context, into string, skip []string, read func(io.Writer) error) error {
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	out, in := io.Pipe()
-	w := &watched{w: in}
-	done := make(chan error, 1)
-	go func() {
-		err := read(w)
-		_ = in.CloseWithError(err)
-		done <- err
-	}()
-	unpackErr := j.unpack(ctx, j.uid, into, skip, out)
-	_ = out.Close()
-	if err := <-done; err != nil && !w.refused {
-		return err // the archive ended too early for that reason
-	}
-	return unpackErr
-}
-
-// watched remembers that nobody took what was written: then the unpacking ended
-// first, and knows why.
-type watched struct {
-	w       io.Writer
-	refused bool
-}
-
-func (w *watched) Write(p []byte) (int, error) {
-	n, err := w.w.Write(p)
-	w.refused = w.refused || err != nil
-	return n, err
 }
 
 // unpackInCage runs `innkeeperd backup unpack` as an account, in its cage and
 // its slice.
-func unpackInCage(sd Systemd) func(ctx context.Context, uid uint32, dir string, skip []string, archive io.Reader) error {
-	return func(ctx context.Context, uid uint32, dir string, skip []string, archive io.Reader) error {
+func unpackInCage(sd Systemd) func(ctx context.Context, uid uint32, dir string, how backup.Unpacking, archive io.Reader) error {
+	return func(ctx context.Context, uid uint32, dir string, how backup.Unpacking, archive io.Reader) error {
 		//nolint:contextcheck // it is stopped below when ctx ends
-		sh := inCage(sd, uid, "innkeeper-restore-"+randomHex(6), "TERM=dumb", append([]string{"--", "/usr/bin/innkeeperd", "backup", "unpack", dir}, skip...)...)
+		sh := inCage(sd, uid, "innkeeper-restore-"+randomHex(6), "TERM=dumb", append([]string{"--"}, backup.UnpackCommand(dir, how)...)...)
 		stderr := &dump.Tail{}
 		sh.cmd.Stdin, sh.cmd.Stderr, sh.cmd.WaitDelay = archive, stderr, 10*time.Second
 		if err := sh.cmd.Start(); err != nil {
@@ -362,35 +525,48 @@ func (j *restoreJob) putFiles(ctx context.Context) error {
 	if !j.st.InPlace {
 		return j.nameFolder()
 	}
+	const others = "The databases and what comes before it in your choice are back already"
 	for n, i := range j.req.GetItems() {
-		if _, ok := i.GetItem().(*agentv1.RestoreItem_File); !ok || j.st.Items[n].Stage == itemDone {
+		item := &j.st.Items[n]
+		if i.GetDatabase() != nil || item.Stage == itemDone {
 			continue
 		}
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if err := j.swap(n, i.GetFile()); err != nil {
-			return fmt.Errorf("%s could not be put in place: %w. The databases and what comes before it in your choice are back already", i.GetFile(), err)
+		for v := range item.Volumes {
+			volume := &item.Volumes[v]
+			if volume.Done {
+				continue
+			}
+			if err := j.swap(n, j.inVolume(item.App, volume.Name), volume.Inode); err != nil {
+				return fmt.Errorf("the volume %s of %s could not be put in place: %w. %s", volume.Name, item.App, err, others)
+			}
+			if err := j.change(j.acct, j.st, func() { item.Stage, volume.Done = itemChanging, true }); err != nil {
+				return err
+			}
 		}
-		if err := j.change(j.acct, j.st, func() { j.st.Items[n].Stage = itemDone }); err != nil {
+		if item.App == "" {
+			if err := j.swap(n, j.inHome(i.GetFile()), item.Inode); err != nil {
+				return fmt.Errorf("%s could not be put in place: %w. %s", i.GetFile(), err, others)
+			}
+		}
+		if err := j.change(j.acct, j.st, func() { item.Stage = itemDone }); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// swap has a file or folder take the place of the one that is there, in one
-// step. Done again after it was cut short, it does not swap them back.
-func (j *restoreJob) swap(n int, name string) error {
-	home, err := j.openHome()
+// swap has the file or folder with an inode take the place of the one that is
+// there, in one step. Done again after it was cut short, it does not swap them
+// back.
+func (j *restoreJob) swap(n int, s spot, inode uint64) error {
+	parent, err := j.openSpot(s)
 	if err != nil {
 		return err
 	}
-	dir, base := path.Split(name)
-	parent, err := j.enter(home, path.Clean(dir))
-	if err != nil {
-		return err
-	}
+	base := s.base
 	defer func() { _ = unix.Close(parent) }()
 	gathered, err := openFolder(dupFD(parent), j.gather(n))
 	if err != nil {
@@ -399,9 +575,9 @@ func (j *restoreJob) swap(n int, name string) error {
 	defer func() { _ = unix.Close(gathered) }()
 	var st unix.Stat_t
 	err = unix.Fstatat(gathered, base, &st, unix.AT_SYMLINK_NOFOLLOW)
-	if errors.Is(err, unix.ENOENT) || err == nil && st.Ino != j.st.Items[n].Inode {
+	if errors.Is(err, unix.ENOENT) || err == nil && st.Ino != inode {
 		// It is in place already, and what is here was there before.
-		if err := unix.Fstatat(parent, base, &st, unix.AT_SYMLINK_NOFOLLOW); err != nil || st.Ino != j.st.Items[n].Inode {
+		if err := unix.Fstatat(parent, base, &st, unix.AT_SYMLINK_NOFOLLOW); err != nil || st.Ino != inode {
 			return errors.New("the project changed it meanwhile")
 		}
 		return nil
@@ -418,10 +594,10 @@ func (j *restoreJob) swap(n int, name string) error {
 
 // nameFolder gives the gathered files' folder its name in the home.
 func (j *restoreJob) nameFolder() error {
-	if !slices.ContainsFunc(j.req.GetItems(), func(i *agentv1.RestoreItem) bool { _, ok := i.GetItem().(*agentv1.RestoreItem_File); return ok }) {
+	if !slices.ContainsFunc(j.req.GetItems(), func(i *agentv1.RestoreItem) bool { return i.GetDatabase() == nil }) {
 		return nil
 	}
-	home, err := j.openHome()
+	home, err := openTop(j.home())
 	if err != nil {
 		return err
 	}
@@ -453,23 +629,29 @@ func (j *restoreJob) nameFolder() error {
 func (j *restoreJob) removeFetched() error {
 	var errs []error
 	for n, i := range j.req.GetItems() {
-		if f, ok := i.GetItem().(*agentv1.RestoreItem_File); ok {
-			errs = append(errs, j.removeGathered(n, f.File))
+		if i.GetDatabase() != nil {
+			continue
+		}
+		if j.st.Items[n].App == "" {
+			errs = append(errs, j.removeGathered(n, j.inHome(i.GetFile())))
+		}
+		for _, v := range j.st.Items[n].Volumes {
+			errs = append(errs, j.removeGathered(n, j.inVolume(j.st.Items[n].App, v.Name)))
 		}
 	}
 	return errors.Join(errs...)
 }
 
-func (j *restoreJob) removeGathered(n int, name string) error {
-	at, err := j.openHome()
+func (j *restoreJob) removeGathered(n int, s spot) error {
+	at, err := openTop(s.top)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil // the account went
 	}
 	if err != nil {
 		return err
 	}
-	if dir := path.Dir(name); j.st.InPlace && dir != "." {
-		for part := range strings.SplitSeq(dir, "/") {
+	if j.st.InPlace && s.dir != "." {
+		for part := range strings.SplitSeq(s.dir, "/") {
 			// Without the folder, or with a link in its place, nothing was
 			// gathered there.
 			if at, err = openFolder(at, part); err != nil {
@@ -517,7 +699,9 @@ func (j *restoreJob) restart(ctx context.Context) (failed []string) {
 	}
 	if j.containers != nil {
 		for _, c := range j.containers.live() {
-			if c.GetAccount() == j.acct && !c.GetStopped() && touchedMounts(j.acct, c, touched) {
+			// Those whose data came back start again by themselves.
+			own := slices.ContainsFunc(j.st.Items, func(i restoreItem) bool { return i.App == c.GetName() })
+			if c.GetAccount() == j.acct && !c.GetStopped() && !own && touchedMounts(j.acct, c, touched) {
 				note("the container app "+c.GetName(), j.containers.restart(ctx, &agentv1.RestartContainerAppRequest{Account: j.acct, App: c.GetName()}))
 			}
 		}

@@ -33,14 +33,14 @@ func (c *containerApps) answer(ctx context.Context, req *agentv1.AgentRequest) (
 	return nil, false
 }
 
-// find returns an app of the node's desired state, by its account and name,
-// with its object's ID; or a refusal. A service, if one is named, must be
-// one of the app's.
 // live returns the node's container apps, by their objects' IDs.
 func (c *containerApps) live() map[string]*agentv1.ContainerAppSpec {
 	return liveContainerApps(c.objects)
 }
 
+// find returns an app of the node's desired state, by its account and name,
+// with its object's ID; or a refusal. A service, if one is named, must be
+// one of the app's.
 func (c *containerApps) find(acct, name, service string) (*agentv1.ContainerAppSpec, string, *agentv1.AgentResponse) {
 	if account.CheckName(acct) != nil || process.CheckName(name) != nil {
 		return nil, "", refusal(agentv1.AgentError_CODE_INVALID, "the account's or the app's name is not valid")
@@ -89,6 +89,7 @@ func (c *containerApps) readLog(ctx context.Context, r *agentv1.ReadContainerLog
 func (c *containerApps) restart(ctx context.Context, r *agentv1.RestartContainerAppRequest) *agentv1.AgentResponse {
 	spec, id, bad := c.find(r.GetAccount(), r.GetApp(), r.GetService())
 	if bad == nil {
+		defer c.mayStart(id)()
 		bad = c.manageable(spec)
 	}
 	if bad != nil {
@@ -125,6 +126,8 @@ func (c *containerApps) manageable(spec *agentv1.ContainerAppSpec) *agentv1.Agen
 	switch {
 	case spec.GetStopped():
 		return refusal(agentv1.AgentError_CODE_INVALID, spec.GetName()+" is stopped: start it first")
+	case c.isHeld(spec):
+		return refusal(agentv1.AgentError_CODE_INVALID, "the data of "+spec.GetName()+" is being put back from a backup: it starts again once that is done")
 	case !c.isRoot() || !c.units.Running():
 		return refusal(agentv1.AgentError_CODE_FAILED, "containers run as systemd services, and the agent cannot manage them here")
 	}

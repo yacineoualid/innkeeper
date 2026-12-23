@@ -250,6 +250,7 @@ message AgentRequest {
     ListBackupFilesRequest list_backup_files = 34;
     StartRestoreRequest start_restore = 35;
     ReadRestoreRequest read_restore = 36;
+    DownloadBackupRequest download_backup = 37;
   }
 }
 
@@ -285,6 +286,7 @@ message AgentResponse {
     ListBackupFilesResponse list_backup_files = 34;
     StartRestoreResponse start_restore = 35;
     ReadRestoreResponse read_restore = 36;
+    DownloadBackupResponse download_backup = 37;
   }
 }
 
@@ -1435,11 +1437,14 @@ message BackupSource {
 // NOT_FOUND if the backup does not have it.
 message ListBackupFilesRequest {
   BackupSource source = 1;
-  // "/files", which is the project's home, or "/databases", which has its
-  // databases' copies by engine; or a folder in one of them.
+  // "/files", which is the project's home; "/databases", which has its
+  // databases' copies by engine; "/volumes", which has the volumes of its
+  // container apps as "<app>_<volume>"; or a folder in one of them.
   string path = 2;
   // Also what is in the folders in it.
   bool below = 3;
+  // Give each folder the size of all that is in it. Not with below.
+  bool folder_sizes = 4;
 }
 
 message ListBackupFilesResponse {
@@ -1453,7 +1458,7 @@ message BackupFile {
   // Its path from the folder that was asked for.
   string path = 1;
   BackupFileType type = 2;
-  // A file's, in bytes.
+  // A file's, in bytes; a folder's only if it was asked for.
   uint64 size = 3;
   google.protobuf.Timestamp modified_at = 4;
 }
@@ -1492,6 +1497,10 @@ message RestoreItem {
     // which cannot go in the place of what is there.
     string file = 1;
     RestoreDatabase database = 2;
+    // The volumes of a container app, by the app's name. In place, those that
+    // the app has now are put back, and the app is stopped meanwhile; beside,
+    // all of them go into the folder container-data/<app> of the new folder.
+    string container_app = 3;
   }
 }
 
@@ -1529,4 +1538,33 @@ message RestoreResult {
   // What could not be made again, such as a view that names a table that is
   // gone, as sentences.
   string missing = 3;
+}
+
+// DownloadBackupRequest asks for a part of a backup. Once the answer says what
+// it is, its bytes come through the request's tunnel, which ends with an exit
+// code of 0 if they all came. With too many downloads at once, the answer is
+// BUSY.
+message DownloadBackupRequest {
+  BackupSource source = 1;
+  oneof part {
+    // A path as in ListBackupFilesRequest, in "/files" or "/volumes". A file
+    // comes as it is, and a folder as a ZIP archive.
+    string path = 2;
+    // A database comes as SQL, compressed with gzip.
+    BackupDatabase database = 3;
+  }
+}
+
+// BackupDatabase is a database in a backup.
+message BackupDatabase {
+  // "mariadb" or "postgresql".
+  string engine = 1;
+  string name = 2;
+}
+
+message DownloadBackupResponse {
+  // FILE or FOLDER.
+  BackupFileType type = 1;
+  // How many bytes come; not set for what is packed on the way.
+  optional uint64 size = 2;
 }

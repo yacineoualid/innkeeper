@@ -59,6 +59,9 @@ type containerApps struct {
 
 	objects func(kind string) []*agentv1.DesiredObject
 	requeue func(kind, id string)
+	// held reports whether an app's data is being put back from a backup: it
+	// is kept stopped until then. nil if that never happens.
+	held func(acct, app string) bool
 
 	checksGoing sync.WaitGroup
 
@@ -87,6 +90,8 @@ type containerApps struct {
 	updates map[string]*imageUpdate
 	// unused is which apps have images left to remove, by object ID.
 	unused map[string]bool
+	// starting counts, by object ID, what may be starting an app's services.
+	starting map[string]int
 }
 
 type applied struct {
@@ -177,7 +182,76 @@ func serviceUnit(spec *agentv1.ContainerAppSpec, service string) string {
 	return podman.ServiceUnit(spec.GetAccount(), spec.GetName(), service)
 }
 
+// mayStart notes that an app's services may be started from here on, until the
+// function that it returns is called. held is asked after it, so that halt
+// knows of every start that did not know of halt.
+func (c *containerApps) mayStart(id string) (over func()) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.starting == nil {
+		c.starting = map[string]int{}
+	}
+	c.starting[id]++
+	return func() {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		if c.starting[id]--; c.starting[id] == 0 {
+			delete(c.starting, id)
+		}
+	}
+}
+
+func (c *containerApps) isHeld(spec *agentv1.ContainerAppSpec) bool {
+	return c.held != nil && c.held(spec.GetAccount(), spec.GetName())
+}
+
+// haltExtra is how long halt waits longer than an app's services may take to
+// stop.
+const haltExtra = 10 * time.Minute
+
+// halt stops an app that is held, and returns once nothing of it runs.
+func (c *containerApps) halt(ctx context.Context, acct, name string) error {
+	spec, id, bad := c.find(acct, name, "")
+	if bad != nil {
+		return errors.New(bad.GetError().GetMessage())
+	}
+	limit := haltExtra
+	for _, s := range spec.GetServices() {
+		limit += time.Duration(s.GetStopGraceSeconds()) * time.Second
+	}
+	ctx, cancel := context.WithTimeoutCause(ctx, limit, errors.New("its services do not stop"))
+	defer cancel()
+	for {
+		c.mu.Lock()
+		starting := c.starting[id] > 0
+		c.mu.Unlock()
+		r := c.stop(ctx, id, spec)
+		if r.State == agentv1.ObjectState_OBJECT_STATE_READY && !starting {
+			return nil
+		}
+		if r.State == agentv1.ObjectState_OBJECT_STATE_FAILED && ctx.Err() == nil {
+			return errors.New(r.Message)
+		}
+		select {
+		case <-ctx.Done():
+			return context.Cause(ctx)
+		case <-time.After(haltPoll):
+		}
+	}
+}
+
+// haltPoll is how often halt looks. Tests shorten it.
+var haltPoll = 300 * time.Millisecond
+
+// release has an app that was held run again, as it should.
+func (c *containerApps) release(acct, name string) {
+	if _, id, bad := c.find(acct, name, ""); bad == nil && c.requeue != nil {
+		c.requeue(container.Kind, id)
+	}
+}
+
 func (c *containerApps) Apply(ctx context.Context, obj *agentv1.DesiredObject) Result {
+	defer c.mayStart(obj.GetId())()
 	r := c.apply(ctx, obj)
 	c.addImages(obj.GetId(), r.Containers)
 	if r.State == agentv1.ObjectState_OBJECT_STATE_READY {
@@ -204,8 +278,12 @@ func (c *containerApps) apply(ctx context.Context, obj *agentv1.DesiredObject) R
 		return failed("AccountNotReady", "the account's Linux user is not on this server yet")
 	}
 
-	if spec.GetStopped() {
-		return c.stop(ctx, obj.GetId(), spec)
+	if held := c.isHeld(spec); held || spec.GetStopped() {
+		r := c.stop(ctx, obj.GetId(), spec)
+		if held && r.State != agentv1.ObjectState_OBJECT_STATE_FAILED {
+			r.State, r.Reason, r.Message = agentv1.ObjectState_OBJECT_STATE_DEGRADED, "Restoring", "its data is being put back from a backup: it is stopped until that is done"
+		}
+		return r
 	}
 
 	var changed []string

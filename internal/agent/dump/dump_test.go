@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"strings"
 	"testing"
@@ -63,5 +64,25 @@ table" >&2; exit 2`); err == nil || err.Error() != "ERROR 1: no such table" {
 	full = errors.New("not enough room")
 	if err := run(t.Context(), `while echo x; do :; done 2>/dev/null; echo "write error" >&2; exit 1`); !errors.Is(err, full) {
 		t.Errorf("a full disk: %v", err)
+	}
+}
+
+// TestPipe: of two halves that fail, the first one knows why.
+func TestPipe(t *testing.T) {
+	stop, full := errors.New("the network went away"), errors.New("disk quota exceeded")
+	for name, tc := range map[string]struct {
+		give func(io.Writer) error
+		take func(io.Reader) error
+		want error
+	}{
+		"both work":         {func(w io.Writer) error { _, err := io.WriteString(w, "x"); return err }, func(r io.Reader) error { _, err := io.ReadAll(r); return err }, nil},
+		"giving fails":      {func(io.Writer) error { return stop }, func(r io.Reader) error { _, err := io.ReadAll(r); return fmt.Errorf("cut short: %w", err) }, stop},
+		"taking fails":      {func(w io.Writer) error { _, _ = io.WriteString(w, "xx"); return errors.New("exit status -1") }, func(io.Reader) error { return full }, full},
+		"taking stops":      {func(w io.Writer) error { _, err := w.Write(make([]byte, 1<<20)); return err }, func(io.Reader) error { return full }, full},
+		"giving fails last": {func(w io.Writer) error { _, _ = io.WriteString(w, "x"); return stop }, func(r io.Reader) error { _, err := io.ReadAll(r); return err }, stop},
+	} {
+		if err := Pipe(tc.give, tc.take); !errors.Is(err, tc.want) {
+			t.Errorf("%s: %v", name, err)
+		}
 	}
 }

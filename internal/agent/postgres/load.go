@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os/exec"
 	"path/filepath"
 	"strconv"
@@ -87,4 +88,35 @@ func (s *Server) Load(ctx context.Context, r dump.LoadRequest) error {
 		return fmt.Errorf("pg_restore: %w", err)
 	}
 	return nil
+}
+
+// Script writes a dump as SQL, for psql. pg_restore only reads the archive for
+// that, and connects to nothing.
+func (s *Server) Script(ctx context.Context, r dump.ScriptRequest, w io.Writer) error {
+	if _, err := checkName(r.Database); err != nil {
+		return err
+	}
+	fam, err := familyOf(s.OS)
+	if err != nil {
+		return err
+	}
+	program := filepath.Join(filepath.Dir(layouts[fam].binary), "pg_restore")
+	if !s.exists(program) {
+		return errors.New("PostgreSQL is not on this server any longer, and only its programs read the copy")
+	}
+	return dump.Pipe(func(w io.Writer) error { return r.Copy(ctx, DumpSuffix, w) }, func(archive io.Reader) error {
+		cmd := exec.CommandContext(ctx, program, "--file=-", "--no-owner", "--no-privileges") //nolint:gosec // no shell
+		cmd.Dir, cmd.Env = "/", []string{"PATH=/usr/bin:/bin", "LANG=C.UTF-8"}
+		if r.As != nil {
+			cmd.SysProcAttr = &syscall.SysProcAttr{Credential: r.As}
+		}
+		cmd.WaitDelay = 10 * time.Second
+		stderr := &dump.Tail{}
+		cmd.Stdin, cmd.Stdout, cmd.Stderr = archive, w, stderr
+		err := cmd.Run()
+		if err != nil && ctx.Err() == nil && stderr.String() != "" {
+			return errors.New(strings.TrimPrefix(stderr.String(), "pg_restore: error: "))
+		}
+		return err
+	})
 }

@@ -110,6 +110,34 @@ type LoadRequest struct {
 	As *syscall.Credential
 }
 
+// ScriptRequest is a dump to write as SQL.
+type ScriptRequest struct {
+	// Database is its name, which the caller has checked.
+	Database string
+	// Copy writes the dump's file with a suffix, such as ".sql".
+	Copy func(ctx context.Context, suffix string, w io.Writer) error
+	// As is as in LoadRequest.
+	As *syscall.Credential
+}
+
+// Pipe has take read what give writes. If take ends first, it knows why.
+func Pipe(give func(io.Writer) error, take func(io.Reader) error) error {
+	out, in := io.Pipe()
+	w := &writer{w: in}
+	done := make(chan error, 1)
+	go func() {
+		err := give(w)
+		_ = in.CloseWithError(err)
+		done <- err
+	}()
+	taken := take(out)
+	_ = out.Close()
+	if err := <-done; err != nil && w.err == nil {
+		return err // what was written ended too early for that reason
+	}
+	return taken
+}
+
 // ProgramError is what a program said when it failed: the end of it, as one
 // line.
 type ProgramError struct{ Said string }

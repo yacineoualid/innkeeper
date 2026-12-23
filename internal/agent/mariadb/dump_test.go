@@ -3,6 +3,8 @@
 package mariadb
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -156,6 +158,30 @@ ALTER TABLE ` + "`odd-na``me`" + ` RENAME COLUMN x TO y;
 	c, errC := clientSQL(bg, "USE "+to+"; "+all)
 	if errA != nil || errC != nil || a != c || !strings.Contains(a, "00FF271A5C0A") {
 		t.Errorf("before\n%s%v\nafter\n%s%v", a, errA, c, errC)
+	}
+
+	// As SQL, the client loads it too: all but the view that does not work.
+	var script bytes.Buffer
+	if err := s.Script(bg, dump.ScriptRequest{Database: from, Copy: func(_ context.Context, suffix string, w io.Writer) error {
+		b, err := os.ReadFile(filepath.Join(dir, from+suffix)) //nolint:gosec // a test's
+		_, _ = w.Write(b)
+		return err
+	}}, &script); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Reset(bg, to); err != nil {
+		t.Fatal(err)
+	}
+	client := exec.CommandContext(bg, "mariadb", to)
+	client.Stdin = &script
+	if out, err := client.CombinedOutput(); err == nil || strings.Count(string(out), "ERROR") != 1 || !strings.Contains(string(out), "`x`") && !strings.Contains(string(out), "'x'") {
+		t.Errorf("loaded: %s, %v", out, err)
+	}
+	if c, err := clientSQL(bg, "USE "+to+"; "+all); err != nil || a != c {
+		t.Errorf("before\n%s\nfrom SQL\n%s%v", a, c, err)
+	}
+	if out, err := clientSQL(bg, "INSERT INTO "+to+".parent (id, v) VALUES (9, 'only here'); SELECT COUNT(*) AS n FROM "+to+".a_first WHERE v = 'only here'; SELECT "+to+".many() AS m; SELECT COUNT(*) AS t FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = '"+to+"'; SELECT COUNT(*) AS e FROM information_schema.EVENTS WHERE EVENT_SCHEMA = '"+to+"';"); err != nil || out != "n\n1\nm\n4\nt\n2\ne\n1\n" {
+		t.Errorf("what the SQL made: %q, %v", out, err)
 	}
 
 	// Emptied, a database has nobody but its owner, and sessions in it end.

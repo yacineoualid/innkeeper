@@ -45,6 +45,20 @@ const (
 	volumesDir = "volumes"
 )
 
+// ownersFlag comes before the folder that `innkeeperd backup unpack` unpacks
+// into, with Owners.
+const ownersFlag = "--owners="
+
+// UnpackCommand is the agent's command that unpacks an archive from its input
+// into a folder.
+func UnpackCommand(dir string, how Unpacking) []string {
+	args := []string{"/usr/bin/innkeeperd", "backup", "unpack"}
+	if how.Owners != nil {
+		args = append(args, ownersFlag+how.Owners.String())
+	}
+	return append(append(args, dir), how.Skip...)
+}
+
 // Main is `innkeeperd backup`. innkeeper-backup@.service pauses the project and
 // lets it go on, and innkeeper-backup-copy@.service does each step in between,
 // in its sandbox.
@@ -53,8 +67,18 @@ const (
 // `innkeeperd backup unpack` writes what was read, as the project.
 func Main(ctx context.Context, args []string, log io.Writer) error {
 	if len(args) >= 2 && args[0] == "unpack" {
+		var how Unpacking
+		args = args[1:]
+		if o, ok := strings.CutPrefix(args[0], ownersFlag); ok && len(args) > 1 {
+			var err error
+			if how.Owners, err = ParseOwners(o); err != nil {
+				return err
+			}
+			args = args[1:]
+		}
+		how.Skip = args[1:]
 		unix.Umask(0) // the archive says what each file's mode is
-		return Unpack(os.Stdin, args[1], args[2:]...)
+		return Unpack(os.Stdin, args[0], how)
 	}
 	if len(args) == 2 {
 		p, step, acct := newPauser(log), args[0], args[1] //nolint:gosec // there are two
