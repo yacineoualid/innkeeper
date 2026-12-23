@@ -79,6 +79,10 @@ Usage:
   innkeeper-core backup-access --project NAME [flags]
                                      Print what restic needs to open a project's backups,
                                      with their password
+  innkeeper-core restore --kit FILE [--repository PLACE] [--s3-secret-file FILE] [flags]
+                                     Put Innkeeper back from its own backup, as root: on a new
+                                     server, with all its projects, or on the same one if its
+                                     database is lost
 
 Settings come from flags, then environment variables, then the file %s.
 
@@ -108,12 +112,13 @@ type options struct {
 	aiKeyFile    string // setup-answers only
 	smtpFile     string // setup-answers only
 	project      string // backup-access only
+	restore      restoreOptions
 }
 
 // Run runs innkeeper-core with args and returns the exit code.
 func Run(args []string, stdout, stderr io.Writer) int {
 	sub := "serve"
-	if len(args) > 0 && slices.Contains([]string{"setup-url", "recovery-url", "join-token", "setup-answers", "backup-access", "recovery-kit"}, args[0]) {
+	if len(args) > 0 && slices.Contains([]string{"setup-url", "recovery-url", "join-token", "setup-answers", "backup-access", "recovery-kit", "restore", restoreStep}, args[0]) {
 		sub, args = args[0], args[1:]
 	}
 
@@ -175,6 +180,12 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	}
 	if sub == "backup-access" {
 		fs.StringVar(&o.project, "project", "", "backup-access: name of the project")
+	}
+	if sub == "restore" {
+		o.restore.flags(fs)
+	}
+	if sub == restoreStep {
+		fs.BoolVar(&o.restore.follow, "follow", false, "say how the projects come back")
 	}
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -252,6 +263,10 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		return backupAccess(ctx, o, log, stdout)
 	case "recovery-kit":
 		return recoveryKit(ctx, o, log, stdout)
+	case "restore":
+		return restore(ctx, o, stdout, stderr)
+	case restoreStep:
+		return restoreDatabase(ctx, o, log, os.Stdin, stdout)
 	}
 	return serve(ctx, o, log)
 }
@@ -309,38 +324,28 @@ func openIdentity(ctx context.Context, o options, log *slog.Logger) (*store.Stor
 	return st, svc, nil
 }
 
-func serve(ctx context.Context, o options, log *slog.Logger) int {
-	log.Info("starting innkeeper-core", "version", version.Get().String())
-	st, svc, err := openIdentity(ctx, o, log)
-	if err != nil {
-		log.Error("cannot start", "error", err)
-		return 1
-	}
-	defer st.Close()
+// services are the control plane's: serve runs them, and restoreDatabase uses
+// what they know of a database that was put back.
+type services struct {
+	jobs    *jobs.Runner
+	nodes   *nodes.Service
+	hosting *hosting.Service
+	backups *backups.Service
+	setup   *setup.Service
+}
 
+func newServices(ctx context.Context, o options, st *store.Store, keyring *secrets.Keyring, log *slog.Logger) (*services, error) {
 	runner, err := jobs.New(st, jobs.Config{}, log)
 	if err != nil {
-		log.Error("cannot start", "error", err)
-		return 1
-	}
-	keyring, created, err := secrets.LoadOrCreate(o.keyFile)
-	if err != nil {
-		log.Error("cannot start", "error", err)
-		return 1
-	}
-	if created {
-		log.Warn("created the key-encryption key: back it up with the database; without it, a restored database "+
-			"cannot sign certificates for servers", "key_file", o.keyFile)
+		return nil, err
 	}
 	nodeSvc, err := nodes.New(ctx, st, keyring, nodes.Config{AgentAddress: o.agentAddress}, log)
 	if err != nil {
-		log.Error("cannot start", "error", err)
-		return 1
+		return nil, err
 	}
 	apps, err := catalog.Load(ctx, catalogfiles.Files)
 	if err != nil {
-		log.Error("cannot start", "error", err)
-		return 1
+		return nil, err
 	}
 	var backupSvc *backups.Service
 	hostingSvc := hosting.New(st, nodeSvc, runner, hosting.Config{
@@ -367,9 +372,34 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 	}, log)
 	setupSvc := setup.New(st, keyring, setup.Config{PublicURL: o.publicURL, Events: runner, TryBackups: backupSvc.TryPlace, SendTestEmail: noticeSvc.SendTest}, log)
 	if err := runner.Subscribe(slices.Concat(hostingSvc.Subscribers(), edgeSvc.Subscribers(), noticeSvc.Subscribers())...); err != nil {
+		return nil, err
+	}
+	return &services{jobs: runner, nodes: nodeSvc, hosting: hostingSvc, backups: backupSvc, setup: setupSvc}, nil
+}
+
+func serve(ctx context.Context, o options, log *slog.Logger) int {
+	log.Info("starting innkeeper-core", "version", version.Get().String())
+	st, svc, err := openIdentity(ctx, o, log)
+	if err != nil {
 		log.Error("cannot start", "error", err)
 		return 1
 	}
+	defer st.Close()
+	keyring, created, err := secrets.LoadOrCreate(o.keyFile)
+	if err != nil {
+		log.Error("cannot start", "error", err)
+		return 1
+	}
+	if created {
+		log.Warn("created the key-encryption key: back it up with the database; without it, a restored database "+
+			"cannot sign certificates for servers", "key_file", o.keyFile)
+	}
+	all, err := newServices(ctx, o, st, keyring, log)
+	if err != nil {
+		log.Error("cannot start", "error", err)
+		return 1
+	}
+	runner, nodeSvc, hostingSvc, backupSvc, setupSvc := all.jobs, all.nodes, all.hosting, all.backups, all.setup
 
 	routes := hostingSvc.Routes()
 	maps.Copy(routes, backupSvc.Routes())
