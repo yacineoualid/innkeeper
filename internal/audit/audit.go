@@ -73,6 +73,8 @@ const (
 	ActionBackupAccessShown     = "backup.access_shown"
 	ActionBackupRestored        = "backup.restore_started"
 	ActionBackupDownloaded      = "backup.download_started"
+	ActionOwnBackupStarted      = "backup.own_started"
+	ActionRecoveryKitTaken      = "backup.recovery_kit_taken"
 	ActionDomainAdded           = "hosting.domain_added"
 	ActionDomainRemoved         = "hosting.domain_removed"
 	ActionPathRouteAdded        = "hosting.path_route_added"

@@ -99,7 +99,7 @@ func (s *Service) CreateBackupDownload(ctx context.Context, req *backupv1.Create
 			return err
 		}
 		if _, err := audit.Append(ctx, q, s.cfg.Now(), audit.Event{
-			Action: audit.ActionBackupDownloaded, ActorUserID: &p.UserID, ActorIP: &ip, TargetType: "hosting_account", TargetID: b.Backup.AccountID.String(),
+			Action: audit.ActionBackupDownloaded, ActorUserID: &p.UserID, ActorIP: &ip, TargetType: "hosting_account", TargetID: b.AccountID.String(),
 			Details: map[string]string{"name": b.AccountName, "backup": id.String(), "what": what},
 		}); err != nil {
 			return err

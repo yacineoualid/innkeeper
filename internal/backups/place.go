@@ -132,6 +132,38 @@ func (s *Service) keep(ctx context.Context, q *db.Queries, b *setupv1.Backups, s
 	})
 }
 
+// present writes the place that is used now down, with its key.
+func (s *Service) present(ctx context.Context, q *db.Queries, p *place) (db.BackupPlace, error) {
+	if s.cfg.Keyring == nil {
+		return db.BackupPlace{}, errors.New("no key-encryption key to seal secrets with")
+	}
+	secret := ""
+	if p.answers.GetTarget() == setupv1.BackupTarget_BACKUP_TARGET_S3 {
+		var err error
+		if secret, err = setup.S3Secret(ctx, q, s.cfg.Keyring); err != nil {
+			return db.BackupPlace{}, err
+		}
+		if secret == "" {
+			return db.BackupPlace{}, &placeError{"the bucket's secret key is missing: enter it in Settings"}
+		}
+	}
+	return s.keep(ctx, q, p.answers, secret)
+}
+
+// triedSpec is placeSpec, for a server that tries the place first if none did
+// yet.
+func (s *Service) triedSpec(ctx context.Context, node uuid.UUID, row db.BackupPlace) (*agentv1.BackupPlace, error) {
+	spec, err := s.placeSpec(row)
+	if err != nil || row.TriedAt != nil {
+		return spec, err
+	}
+	found, err := s.try(ctx, node, spec)
+	if err != nil {
+		return nil, err
+	}
+	return spec, s.tried(ctx, s.store.Queries(), row.ID, found)
+}
+
 // secretOf opens a bucket's secret key; empty for a directory.
 func (s *Service) secretOf(row db.BackupPlace) (string, error) {
 	if row.SecretSealed == nil {

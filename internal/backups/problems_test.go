@@ -253,7 +253,7 @@ func TestManyProblems(t *testing.T) {
 		list = append(list, &backupv1.BackupProblem{Project: fmt.Sprintf("p%02d", i), AccountId: "x", Kind: backupv1.BackupProblemKind_BACKUP_PROBLEM_KIND_MISSING})
 	}
 	subject, text := s.describe(list)
-	if subject != "Backups: 60 projects need attention" || strings.Count(text, "no good backup yet") != maxTold || !strings.Contains(text, "and 10 more, on the console's first page: https://p/console\n") {
+	if subject != "Backups: p00 and 59 more need attention" || strings.Count(text, "no good backup yet") != maxTold || !strings.Contains(text, "and 10 more, on the console's first page: https://p/console\n") {
 		t.Errorf("%s\n%s", subject, text)
 	}
 }

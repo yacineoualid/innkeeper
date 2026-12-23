@@ -42,7 +42,7 @@ const (
 const topicBackups = "backups"
 
 // problems returns what is wrong with a project's backups, or with those of
-// all, and how many projects are backed up every night.
+// all and of Innkeeper itself, and how many projects are backed up every night.
 func (s *Service) problems(ctx context.Context, q *db.Queries, p *place, account uuid.UUID) ([]*backupv1.BackupProblem, uint32, error) {
 	if p == nil {
 		return nil, 0, nil
@@ -55,14 +55,29 @@ func (s *Service) problems(ctx context.Context, q *db.Queries, p *place, account
 	if err != nil {
 		return nil, 0, err
 	}
-	var out []*backupv1.BackupProblem
-	var nightly uint32
+	projects := uint32(0)
 	for _, r := range rows {
+		if r.NightlyBackups {
+			projects++
+		}
+	}
+	if account == uuid.Nil && s.cfg.DumpDatabase != nil {
+		own, err := s.ownStanding(ctx, q, p)
+		if err != nil {
+			return nil, 0, err
+		}
+		rows = append([]db.BackupStandingsRow{own}, rows...)
+	}
+	var out []*backupv1.BackupProblem
+	for _, r := range rows {
+		id := r.ID.String()
+		if r.ID == uuid.Nil {
+			id = ""
+		}
 		add := func(kind backupv1.BackupProblemKind, detail string, at time.Time) {
-			out = append(out, &backupv1.BackupProblem{AccountId: r.ID.String(), Project: r.Name, Kind: kind, Detail: detail, At: stamp(at), GoodAt: stamp(r.GoodAt)})
+			out = append(out, &backupv1.BackupProblem{AccountId: id, Project: r.Name, Kind: kind, Detail: detail, At: stamp(at), GoodAt: stamp(r.GoodAt)})
 		}
 		if r.NightlyBackups {
-			nightly++
 			switch r.LastState {
 			case stateFailed:
 				add(backupv1.BackupProblemKind_BACKUP_PROBLEM_KIND_FAILED, r.LastProblem, r.LastAt)
@@ -81,7 +96,7 @@ func (s *Service) problems(ctx context.Context, q *db.Queries, p *place, account
 			add(backupv1.BackupProblemKind_BACKUP_PROBLEM_KIND_DAMAGED, r.Damage, r.CheckedAt)
 		}
 	}
-	return out, nightly, nil
+	return out, projects, nil
 }
 
 // dueSince is from when on a project should have had a good backup within a
@@ -154,7 +169,7 @@ func (s *Service) tell(ctx context.Context) error {
 		case p == nil && n.Open: // nothing is backed up: neither well nor ill
 			return q.SetNotice(ctx, db.SetNoticeParams{Topic: topicBackups, ToldAt: n.ToldAt})
 		case len(list) == 0 && n.Open:
-			subject, text = "Backups: all is well again", "There is nothing wrong with the projects' backups any longer.\n"
+			subject, text = "Backups: all is well again", "There is nothing wrong with the backups any longer.\n"
 		case len(list) > 0 && (n.ToldAt == nil || now.Sub(*n.ToldAt) >= tellEvery):
 			subject, text = s.describe(list)
 			n.ToldAt = &now
@@ -181,10 +196,10 @@ func (s *Service) describe(list []*backupv1.BackupProblem) (subject, text string
 		projects[p.GetProject()] = true
 	}
 	subject = "Backups: " + list[0].GetProject() + " needs attention"
-	if n := len(projects); n > 1 {
-		subject = fmt.Sprintf("Backups: %d projects need attention", n)
+	if n := len(projects) - 1; n > 0 {
+		subject = fmt.Sprintf("Backups: %s and %d more need attention", list[0].GetProject(), n)
 	}
-	b.WriteString("Something is wrong with these projects' backups:\n")
+	b.WriteString("Something is wrong with these backups:\n")
 	last := ""
 	for i, p := range list {
 		if i == maxTold {
@@ -193,7 +208,11 @@ func (s *Service) describe(list []*backupv1.BackupProblem) (subject, text string
 		}
 		if p.GetProject() != last {
 			last = p.GetProject()
-			fmt.Fprintf(&b, "\n%s: %s/panel/projects/%s\n", last, s.cfg.PublicURL, p.GetAccountId())
+			at := "/panel/projects/" + p.GetAccountId()
+			if p.GetAccountId() == "" {
+				at = "/console/settings"
+			}
+			fmt.Fprintf(&b, "\n%s: %s\n", last, s.cfg.PublicURL+at)
 		}
 		b.WriteString("- " + s.sentenceOf(p) + "\n")
 	}

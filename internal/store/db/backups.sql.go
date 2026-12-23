@@ -102,7 +102,7 @@ func (q *Queries) BackupStandings(ctx context.Context, arg BackupStandingsParams
 }
 
 const backupToRead = `-- name: BackupToRead :one
-SELECT b.id, b.account_id, b.repository_id, b.kind, b.state, b.snapshot, b.files, b.bytes, b.added_bytes, b.problem, b.created_by, b.created_at, b.started_at, b.ended_at, b.while_running, r.id, r.account_id, r.place_id, r.password_sealed, r.stored_bytes, r.pruned_at, r.checked_at, r.checked_part, r.damage, r.created_at, p.id, p.kind, p.directory, p.endpoint, p.bucket, p.region, p.access_key_id, p.secret_sealed, p.same_disk, p.old_versions, p.tried_at, p.created_at, p.updated_at, a.name AS account_name, a.node_id, a.removed_at
+SELECT b.id, b.account_id, b.repository_id, b.kind, b.state, b.snapshot, b.files, b.bytes, b.added_bytes, b.problem, b.created_by, b.created_at, b.started_at, b.ended_at, b.while_running, r.id, r.account_id, r.place_id, r.password_sealed, r.stored_bytes, r.pruned_at, r.checked_at, r.checked_part, r.damage, r.created_at, p.id, p.kind, p.directory, p.endpoint, p.bucket, p.region, p.access_key_id, p.secret_sealed, p.same_disk, p.old_versions, p.tried_at, p.created_at, p.updated_at, a.id AS account_id, a.name AS account_name, a.node_id, a.removed_at
 FROM backups b
 JOIN backup_repositories r ON r.id = b.repository_id
 JOIN backup_places p ON p.id = r.place_id
@@ -114,6 +114,7 @@ type BackupToReadRow struct {
 	Backup           Backup
 	BackupRepository BackupRepository
 	BackupPlace      BackupPlace
+	AccountID        uuid.UUID
 	AccountName      string
 	NodeID           uuid.UUID
 	RemovedAt        *time.Time
@@ -162,6 +163,7 @@ func (q *Queries) BackupToRead(ctx context.Context, id uuid.UUID) (BackupToReadR
 		&i.BackupPlace.TriedAt,
 		&i.BackupPlace.CreatedAt,
 		&i.BackupPlace.UpdatedAt,
+		&i.AccountID,
 		&i.AccountName,
 		&i.NodeID,
 		&i.RemovedAt,
@@ -208,11 +210,11 @@ func (q *Queries) DeleteGoneBackups(ctx context.Context, arg DeleteGoneBackupsPa
 }
 
 const deleteOldFailedBackups = `-- name: DeleteOldFailedBackups :execrows
-DELETE FROM backups WHERE account_id = $1 AND state = 'failed' AND created_at < $2
+DELETE FROM backups WHERE account_id IS NOT DISTINCT FROM $1 AND state = 'failed' AND created_at < $2
 `
 
 type DeleteOldFailedBackupsParams struct {
-	AccountID uuid.UUID
+	AccountID *uuid.UUID
 	Before    time.Time
 }
 
@@ -266,7 +268,7 @@ func (q *Queries) FindBackupPlace(ctx context.Context, arg FindBackupPlaceParams
 }
 
 const findBackupRepository = `-- name: FindBackupRepository :one
-SELECT id, account_id, place_id, password_sealed, stored_bytes, pruned_at, checked_at, checked_part, damage, created_at FROM backup_repositories WHERE account_id = $1 AND place_id = $2
+SELECT id, account_id, place_id, password_sealed, stored_bytes, pruned_at, checked_at, checked_part, damage, created_at FROM backup_repositories WHERE account_id = $1::uuid AND place_id = $2
 `
 
 type FindBackupRepositoryParams struct {
@@ -363,7 +365,7 @@ RETURNING id, account_id, repository_id, kind, state, snapshot, files, bytes, ad
 `
 
 type InsertBackupParams struct {
-	AccountID uuid.UUID
+	AccountID *uuid.UUID
 	Kind      string
 	CreatedBy *uuid.UUID
 	Now       time.Time
@@ -454,7 +456,7 @@ RETURNING id, account_id, place_id, password_sealed, stored_bytes, pruned_at, ch
 
 type InsertBackupRepositoryParams struct {
 	ID             uuid.UUID
-	AccountID      uuid.UUID
+	AccountID      *uuid.UUID
 	PlaceID        uuid.UUID
 	PasswordSealed []byte
 	Now            time.Time
@@ -540,7 +542,7 @@ SELECT b.id, b.account_id, b.repository_id, b.kind, b.state, b.snapshot, b.files
 FROM backups b
 LEFT JOIN backup_repositories r ON r.id = b.repository_id
 LEFT JOIN backup_places p ON p.id = r.place_id
-WHERE b.account_id = $1 AND ($2::uuid = '00000000-0000-0000-0000-000000000000' OR b.id = $2)
+WHERE b.account_id = $1::uuid AND ($2::uuid = '00000000-0000-0000-0000-000000000000' OR b.id = $2)
 ORDER BY b.created_at DESC, b.id
 LIMIT 200
 `
@@ -552,7 +554,7 @@ type ListBackupsParams struct {
 
 type ListBackupsRow struct {
 	ID           uuid.UUID
-	AccountID    uuid.UUID
+	AccountID    *uuid.UUID
 	RepositoryID *uuid.UUID
 	Kind         string
 	State        string
@@ -712,7 +714,7 @@ func (q *Queries) NightlyBackupAccounts(ctx context.Context) ([]NightlyBackupAcc
 }
 
 const nightlyBackupsSince = `-- name: NightlyBackupsSince :many
-SELECT account_id, state, created_at, ended_at FROM backups WHERE kind = 'nightly' AND created_at >= $1
+SELECT account_id::uuid AS account_id, state, created_at, ended_at FROM backups WHERE kind = 'nightly' AND account_id IS NOT NULL AND created_at >= $1
 `
 
 type NightlyBackupsSinceRow struct {
@@ -780,7 +782,7 @@ func (q *Queries) OldBackupsBeforeRestores(ctx context.Context, arg OldBackupsBe
 }
 
 const openBackups = `-- name: OpenBackups :many
-SELECT b.id, b.account_id, b.repository_id, b.kind, b.state, b.created_at, b.started_at,
+SELECT b.id, a.id AS account_id, b.repository_id, b.kind, b.state, b.created_at, b.started_at,
     a.name AS account_name, a.node_id, a.nightly_backups, a.removed_at, n.removed_at AS node_removed_at
 FROM backups b
 JOIN hosting_accounts a ON a.id = b.account_id
@@ -915,7 +917,7 @@ func (q *Queries) OpenRestores(ctx context.Context) ([]OpenRestoresRow, error) {
 }
 
 const projectBackupRepositories = `-- name: ProjectBackupRepositories :many
-SELECT r.id, r.account_id, r.password_sealed, r.created_at, a.name AS project, a.removed_at,
+SELECT r.id, a.id AS account_id, r.password_sealed, r.created_at, a.name AS project, a.removed_at,
     p.kind, p.directory, p.endpoint, p.bucket, p.access_key_id
 FROM backup_repositories r
 JOIN hosting_accounts a ON a.id = r.account_id

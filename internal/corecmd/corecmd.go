@@ -73,6 +73,9 @@ Usage:
                                [--smtp-password-file FILE] [flags]
                                      Store the setup wizard's answers from a YAML file
                                      ("-" for standard input)
+  innkeeper-core recovery-kit [flags]
+                                     Print the recovery kit, which opens the backups when the
+                                     server is lost: keep it elsewhere
   innkeeper-core backup-access --project NAME [flags]
                                      Print what restic needs to open a project's backups,
                                      with their password
@@ -110,7 +113,7 @@ type options struct {
 // Run runs innkeeper-core with args and returns the exit code.
 func Run(args []string, stdout, stderr io.Writer) int {
 	sub := "serve"
-	if len(args) > 0 && slices.Contains([]string{"setup-url", "recovery-url", "join-token", "setup-answers", "backup-access"}, args[0]) {
+	if len(args) > 0 && slices.Contains([]string{"setup-url", "recovery-url", "join-token", "setup-answers", "backup-access", "recovery-kit"}, args[0]) {
 		sub, args = args[0], args[1:]
 	}
 
@@ -247,6 +250,8 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		return setupAnswers(ctx, o, log, os.Stdin, stdout)
 	case "backup-access":
 		return backupAccess(ctx, o, log, stdout)
+	case "recovery-kit":
+		return recoveryKit(ctx, o, log, stdout)
 	}
 	return serve(ctx, o, log)
 }
@@ -346,6 +351,8 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 		Notify: func(ctx context.Context, tx pgx.Tx, q *db.Queries, subject, text string) (bool, error) {
 			return noticeSvc.Send(ctx, tx, q, notices.Notice{Subject: subject, Text: text})
 		},
+		DumpDatabase: func(ctx context.Context, file string) error { return store.Dump(ctx, o.databaseURL, file) },
+		KeyFile:      o.keyFile, HandoverDir: filepath.Join(stateDir(o), "backup"),
 		Keyring: keyring, Ask: nodeSvc.Ask, AddDatabase: hostingSvc.AddDatabaseCopy,
 		OpenTunnel: func(ctx context.Context, node uuid.UUID, req *agentv1.AgentRequest, timeout time.Duration) (download.Tunnel, *agentv1.AgentResponse, error) {
 			t, resp, err := nodeSvc.OpenTunnel(ctx, node, req, timeout)
@@ -494,6 +501,29 @@ func backupAccess(ctx context.Context, o options, log *slog.Logger, stdout io.Wr
 		}
 		fmt.Fprintf(stdout, "export RESTIC_REPOSITORY=%s\nexport RESTIC_PASSWORD=%s\n", shellQuote(a.Repository), shellQuote(a.Password))
 	}
+	return 0
+}
+
+// recoveryKit prints the recovery kit. As with backupAccess, who runs it is
+// root on the control plane's server, so the audit log records no user.
+func recoveryKit(ctx context.Context, o options, log *slog.Logger, stdout io.Writer) int {
+	keyring, err := secrets.Load(o.keyFile)
+	if err != nil {
+		log.Error("cannot make the recovery kit", "error", err)
+		return 1
+	}
+	st, err := openStore(ctx, o, log)
+	if err != nil {
+		log.Error("cannot make the recovery kit", "error", err)
+		return 1
+	}
+	defer st.Close()
+	_, kit, err := backups.New(st, backups.Config{Keyring: keyring, PublicURL: o.publicURL}, log).RecoveryKit(ctx, backups.KitFor{})
+	if err != nil {
+		log.Error("cannot make the recovery kit", "error", err)
+		return 1
+	}
+	fmt.Fprint(stdout, kit)
 	return 0
 }
 

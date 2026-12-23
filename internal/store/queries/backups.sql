@@ -23,16 +23,16 @@ SET same_disk = @same_disk, old_versions = @old_versions, tried_at = @now::times
 WHERE id = @id;
 
 -- name: FindBackupRepository :one
-SELECT * FROM backup_repositories WHERE account_id = @account_id AND place_id = @place_id;
+SELECT * FROM backup_repositories WHERE account_id = @account_id::uuid AND place_id = @place_id;
 
 -- name: InsertBackupRepository :one
 INSERT INTO backup_repositories (id, account_id, place_id, password_sealed, created_at)
-VALUES (@id, @account_id, @place_id, @password_sealed, @now)
+VALUES (@id, sqlc.narg('account_id'), @place_id, @password_sealed, @now)
 RETURNING *;
 
 -- name: ProjectBackupRepositories :many
 -- The repositories of the projects that have or had a name, the newest first.
-SELECT r.id, r.account_id, r.password_sealed, r.created_at, a.name AS project, a.removed_at,
+SELECT r.id, a.id AS account_id, r.password_sealed, r.created_at, a.name AS project, a.removed_at,
     p.kind, p.directory, p.endpoint, p.bucket, p.access_key_id
 FROM backup_repositories r
 JOIN hosting_accounts a ON a.id = r.account_id
@@ -51,7 +51,7 @@ UPDATE backup_repositories SET checked_at = @now::timestamptz, checked_part = ch
 
 -- name: InsertBackup :one
 INSERT INTO backups (account_id, kind, state, created_by, created_at)
-VALUES (@account_id, @kind, 'waiting', sqlc.narg('created_by'), @now)
+VALUES (sqlc.narg('account_id'), @kind, 'waiting', sqlc.narg('created_by'), @now)
 RETURNING *;
 
 -- name: ListBackups :many
@@ -60,13 +60,13 @@ SELECT b.*, COALESCE(p.kind, '')::text AS place_kind, COALESCE(p.directory, ''):
 FROM backups b
 LEFT JOIN backup_repositories r ON r.id = b.repository_id
 LEFT JOIN backup_places p ON p.id = r.place_id
-WHERE b.account_id = @account_id AND (@id::uuid = '00000000-0000-0000-0000-000000000000' OR b.id = @id)
+WHERE b.account_id = @account_id::uuid AND (@id::uuid = '00000000-0000-0000-0000-000000000000' OR b.id = @id)
 ORDER BY b.created_at DESC, b.id
 LIMIT 200;
 
 -- name: OpenBackups :many
 -- Backups that wait or run, those that wait longest first.
-SELECT b.id, b.account_id, b.repository_id, b.kind, b.state, b.created_at, b.started_at,
+SELECT b.id, a.id AS account_id, b.repository_id, b.kind, b.state, b.created_at, b.started_at,
     a.name AS account_name, a.node_id, a.nightly_backups, a.removed_at, n.removed_at AS node_removed_at
 FROM backups b
 JOIN hosting_accounts a ON a.id = b.account_id
@@ -95,7 +95,7 @@ DELETE FROM backups
 WHERE repository_id = @repository_id AND snapshot <> '' AND snapshot <> ALL (@snapshots::text[]);
 
 -- name: DeleteOldFailedBackups :execrows
-DELETE FROM backups WHERE account_id = @account_id AND state = 'failed' AND created_at < @before;
+DELETE FROM backups WHERE account_id IS NOT DISTINCT FROM sqlc.narg('account_id') AND state = 'failed' AND created_at < @before;
 
 -- name: NightlyBackupAccounts :many
 -- Projects that are backed up every night, but for those that are being
@@ -108,7 +108,7 @@ WHERE a.removed_at IS NULL AND a.nightly_backups AND n.removed_at IS NULL
 ORDER BY a.created_at, a.id;
 
 -- name: NightlyBackupsSince :many
-SELECT account_id, state, created_at, ended_at FROM backups WHERE kind = 'nightly' AND created_at >= @since;
+SELECT account_id::uuid AS account_id, state, created_at, ended_at FROM backups WHERE kind = 'nightly' AND account_id IS NOT NULL AND created_at >= @since;
 
 -- name: SetNightlyBackups :execrows
 UPDATE hosting_accounts SET nightly_backups = @nightly, updated_at = @now
@@ -144,7 +144,7 @@ UNION ALL SELECT 'app_installations', to_jsonb(t) FROM app_installations t WHERE
 
 -- name: BackupToRead :one
 -- A backup with what it takes to read it.
-SELECT sqlc.embed(b), sqlc.embed(r), sqlc.embed(p), a.name AS account_name, a.node_id, a.removed_at
+SELECT sqlc.embed(b), sqlc.embed(r), sqlc.embed(p), a.id AS account_id, a.name AS account_name, a.node_id, a.removed_at
 FROM backups b
 JOIN backup_repositories r ON r.id = b.repository_id
 JOIN backup_places p ON p.id = r.place_id

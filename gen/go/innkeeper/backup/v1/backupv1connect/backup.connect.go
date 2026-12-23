@@ -51,6 +51,14 @@ const (
 	// BackupServiceListBackupProblemsProcedure is the procedure name of the BackupService's
 	// ListBackupProblems RPC.
 	BackupServiceListBackupProblemsProcedure = "/innkeeper.backup.v1.BackupService/ListBackupProblems"
+	// BackupServiceGetOwnBackupProcedure is the procedure name of the BackupService's GetOwnBackup RPC.
+	BackupServiceGetOwnBackupProcedure = "/innkeeper.backup.v1.BackupService/GetOwnBackup"
+	// BackupServiceStartOwnBackupProcedure is the procedure name of the BackupService's StartOwnBackup
+	// RPC.
+	BackupServiceStartOwnBackupProcedure = "/innkeeper.backup.v1.BackupService/StartOwnBackup"
+	// BackupServiceGetRecoveryKitProcedure is the procedure name of the BackupService's GetRecoveryKit
+	// RPC.
+	BackupServiceGetRecoveryKitProcedure = "/innkeeper.backup.v1.BackupService/GetRecoveryKit"
 	// BackupServiceGetBackupPlaceProcedure is the procedure name of the BackupService's GetBackupPlace
 	// RPC.
 	BackupServiceGetBackupPlaceProcedure = "/innkeeper.backup.v1.BackupService/GetBackupPlace"
@@ -125,6 +133,28 @@ var (
 			IdempotencyLevel: connect.IdempotencyNoSideEffects,
 		}
 	})
+	backupServiceGetOwnBackupSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_backup_v1_backup_proto.Services().ByName("BackupService").Methods().ByName("GetOwnBackup"),
+			Procedure:        BackupServiceGetOwnBackupProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	backupServiceStartOwnBackupSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_backup_v1_backup_proto.Services().ByName("BackupService").Methods().ByName("StartOwnBackup"),
+			Procedure:  BackupServiceStartOwnBackupProcedure,
+		}
+	})
+	backupServiceGetRecoveryKitSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_backup_v1_backup_proto.Services().ByName("BackupService").Methods().ByName("GetRecoveryKit"),
+			Procedure:  BackupServiceGetRecoveryKitProcedure,
+		}
+	})
 	backupServiceGetBackupPlaceSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType:       connect.StreamTypeUnary,
@@ -167,6 +197,16 @@ type BackupServiceClient interface {
 	// ListBackupProblems returns what is wrong with the projects' backups, as the
 	// emails to owners and system administrators say it.
 	ListBackupProblems(context.Context, *v1.ListBackupProblemsRequest) (*v1.ListBackupProblemsResponse, error)
+	// GetOwnBackup returns how Innkeeper itself is backed up, and whether
+	// anybody has the recovery kit.
+	GetOwnBackup(context.Context, *v1.GetOwnBackupRequest) (*v1.GetOwnBackupResponse, error)
+	// StartOwnBackup backs Innkeeper itself up now. FailedPrecondition if there
+	// is no place for backups, or one goes on already.
+	StartOwnBackup(context.Context, *v1.StartOwnBackupRequest) (*v1.StartOwnBackupResponse, error)
+	// GetRecoveryKit returns what it takes to open the backups without this
+	// server: whoever has it and can reach them can read all that Innkeeper
+	// knows. FailedPrecondition if there is no place for backups.
+	GetRecoveryKit(context.Context, *v1.GetRecoveryKitRequest) (*v1.GetRecoveryKitResponse, error)
 	// GetBackupPlace returns where backups go, and what the server found when
 	// it tried the place.
 	GetBackupPlace(context.Context, *v1.GetBackupPlaceRequest) (*v1.GetBackupPlaceResponse, error)
@@ -210,6 +250,16 @@ type BackupServiceHandler interface {
 	// ListBackupProblems returns what is wrong with the projects' backups, as the
 	// emails to owners and system administrators say it.
 	ListBackupProblems(context.Context, *v1.ListBackupProblemsRequest) (*v1.ListBackupProblemsResponse, error)
+	// GetOwnBackup returns how Innkeeper itself is backed up, and whether
+	// anybody has the recovery kit.
+	GetOwnBackup(context.Context, *v1.GetOwnBackupRequest) (*v1.GetOwnBackupResponse, error)
+	// StartOwnBackup backs Innkeeper itself up now. FailedPrecondition if there
+	// is no place for backups, or one goes on already.
+	StartOwnBackup(context.Context, *v1.StartOwnBackupRequest) (*v1.StartOwnBackupResponse, error)
+	// GetRecoveryKit returns what it takes to open the backups without this
+	// server: whoever has it and can reach them can read all that Innkeeper
+	// knows. FailedPrecondition if there is no place for backups.
+	GetRecoveryKit(context.Context, *v1.GetRecoveryKitRequest) (*v1.GetRecoveryKitResponse, error)
 	// GetBackupPlace returns where backups go, and what the server found when
 	// it tried the place.
 	GetBackupPlace(context.Context, *v1.GetBackupPlaceRequest) (*v1.GetBackupPlaceResponse, error)
@@ -229,6 +279,9 @@ func RegisterBackupServiceHandler(server *connect.Server, svc BackupServiceHandl
 		connect.Method{Spec: backupServiceCreateBackupDownloadSpec(), Handler: adapter.createBackupDownload},
 		connect.Method{Spec: backupServiceRestoreBackupSpec(), Handler: adapter.restoreBackup},
 		connect.Method{Spec: backupServiceListBackupProblemsSpec(), Handler: adapter.listBackupProblems},
+		connect.Method{Spec: backupServiceGetOwnBackupSpec(), Handler: adapter.getOwnBackup},
+		connect.Method{Spec: backupServiceStartOwnBackupSpec(), Handler: adapter.startOwnBackup},
+		connect.Method{Spec: backupServiceGetRecoveryKitSpec(), Handler: adapter.getRecoveryKit},
 		connect.Method{Spec: backupServiceGetBackupPlaceSpec(), Handler: adapter.getBackupPlace},
 	)
 }
@@ -270,6 +323,18 @@ func (UnimplementedBackupServiceHandler) RestoreBackup(context.Context, *v1.Rest
 
 func (UnimplementedBackupServiceHandler) ListBackupProblems(context.Context, *v1.ListBackupProblemsRequest) (*v1.ListBackupProblemsResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.backup.v1.BackupService.ListBackupProblems is not implemented")
+}
+
+func (UnimplementedBackupServiceHandler) GetOwnBackup(context.Context, *v1.GetOwnBackupRequest) (*v1.GetOwnBackupResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.backup.v1.BackupService.GetOwnBackup is not implemented")
+}
+
+func (UnimplementedBackupServiceHandler) StartOwnBackup(context.Context, *v1.StartOwnBackupRequest) (*v1.StartOwnBackupResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.backup.v1.BackupService.StartOwnBackup is not implemented")
+}
+
+func (UnimplementedBackupServiceHandler) GetRecoveryKit(context.Context, *v1.GetRecoveryKitRequest) (*v1.GetRecoveryKitResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.backup.v1.BackupService.GetRecoveryKit is not implemented")
 }
 
 func (UnimplementedBackupServiceHandler) GetBackupPlace(context.Context, *v1.GetBackupPlaceRequest) (*v1.GetBackupPlaceResponse, error) {
@@ -347,6 +412,30 @@ func (c *backupServiceClient) RestoreBackup(ctx context.Context, req *v1.Restore
 func (c *backupServiceClient) ListBackupProblems(ctx context.Context, req *v1.ListBackupProblemsRequest) (*v1.ListBackupProblemsResponse, error) {
 	var res v1.ListBackupProblemsResponse
 	if err := c.client.CallUnary(ctx, backupServiceListBackupProblemsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *backupServiceClient) GetOwnBackup(ctx context.Context, req *v1.GetOwnBackupRequest) (*v1.GetOwnBackupResponse, error) {
+	var res v1.GetOwnBackupResponse
+	if err := c.client.CallUnary(ctx, backupServiceGetOwnBackupSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *backupServiceClient) StartOwnBackup(ctx context.Context, req *v1.StartOwnBackupRequest) (*v1.StartOwnBackupResponse, error) {
+	var res v1.StartOwnBackupResponse
+	if err := c.client.CallUnary(ctx, backupServiceStartOwnBackupSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *backupServiceClient) GetRecoveryKit(ctx context.Context, req *v1.GetRecoveryKitRequest) (*v1.GetRecoveryKitResponse, error) {
+	var res v1.GetRecoveryKitResponse
+	if err := c.client.CallUnary(ctx, backupServiceGetRecoveryKitSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -464,6 +553,42 @@ func (h backupServiceHandler) listBackupProblems(ctx context.Context, _ connect.
 		return err
 	}
 	res, err := h.svc.ListBackupProblems(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h backupServiceHandler) getOwnBackup(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetOwnBackupRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetOwnBackup(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h backupServiceHandler) startOwnBackup(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.StartOwnBackupRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.StartOwnBackup(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h backupServiceHandler) getRecoveryKit(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetRecoveryKitRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetRecoveryKit(ctx, &req)
 	if err != nil {
 		return err
 	}

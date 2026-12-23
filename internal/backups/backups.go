@@ -27,6 +27,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/download"
+	"github.com/yacineoualid/innkeeper/internal/ownbackup"
 	"github.com/yacineoualid/innkeeper/internal/secrets"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
@@ -55,6 +56,14 @@ type Config struct {
 	Notify func(ctx context.Context, tx pgx.Tx, q *db.Queries, subject, text string) (bool, error)
 	// PublicURL is the panel's address, for links in what it writes.
 	PublicURL string
+	// DumpDatabase writes Innkeeper's own database to a new file, for the
+	// backups of Innkeeper itself. Without it there are none.
+	DumpDatabase func(ctx context.Context, file string) error
+	// KeyFile has the key-encryption key, which goes into them.
+	KeyFile string
+	// HandoverDir is where the agent takes them from; empty for
+	// ownbackup.HandoverDir.
+	HandoverDir string
 }
 
 // Service makes backups, and serves innkeeper.backup.v1.BackupService.
@@ -77,6 +86,9 @@ func New(st *store.Store, cfg Config, log *slog.Logger) *Service {
 	}
 	if cfg.Location == nil {
 		cfg.Location = time.Local
+	}
+	if cfg.HandoverDir == "" {
+		cfg.HandoverDir = ownbackup.HandoverDir
 	}
 	s := &Service{store: st, cfg: cfg, log: log, wake: make(chan struct{}, 1)}
 	s.links = download.New(DownloadPath, cfg.Now, s.openDownload)
@@ -225,7 +237,7 @@ func (s *Service) StartBackup(ctx context.Context, req *backupv1.StartBackupRequ
 		} else if place == nil {
 			return errNoPlace
 		}
-		made, err = q.InsertBackup(ctx, db.InsertBackupParams{AccountID: a.ID, Kind: kindManual, CreatedBy: &p.UserID, Now: now})
+		made, err = q.InsertBackup(ctx, db.InsertBackupParams{AccountID: &a.ID, Kind: kindManual, CreatedBy: &p.UserID, Now: now})
 		if store.IsUniqueViolation(err) {
 			return errGoingOn
 		}
@@ -242,7 +254,7 @@ func (s *Service) StartBackup(ctx context.Context, req *backupv1.StartBackupRequ
 		return nil, s.fail(ctx, "start a backup", err)
 	}
 	s.Wake()
-	rows, err := s.store.Queries().ListBackups(ctx, db.ListBackupsParams{AccountID: made.AccountID, ID: made.ID})
+	rows, err := s.store.Queries().ListBackups(ctx, db.ListBackupsParams{AccountID: *made.AccountID, ID: made.ID})
 	if err != nil || len(rows) != 1 {
 		return nil, s.fail(ctx, "read the backup", errors.Join(err, errors.New("it is not there")))
 	}

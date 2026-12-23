@@ -15,7 +15,6 @@ import (
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	setupv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/setup/v1"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
-	"github.com/yacineoualid/innkeeper/internal/setup"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 	"github.com/yacineoualid/innkeeper/internal/version"
@@ -116,6 +115,9 @@ func (s *Service) step(ctx context.Context) (running bool, err error) {
 	for _, b := range busy {
 		running = running || b
 	}
+	own, err := s.stepOwn(ctx, q, p, len(open) > 0, busy)
+	errs = append(errs, err)
+	running = running || own
 	restoring, err := s.stepRestores(ctx)
 	errs = append(errs, err, s.tell(ctx))
 	return running || restoring, errors.Join(errs...)
@@ -192,7 +194,7 @@ func (s *Service) addDue(ctx context.Context, q *db.Queries) error {
 		if !due || failed >= nightTries {
 			continue
 		}
-		if _, err := q.InsertBackup(ctx, db.InsertBackupParams{AccountID: a.ID, Kind: kindNightly, Now: now}); err != nil && !store.IsUniqueViolation(err) {
+		if _, err := q.InsertBackup(ctx, db.InsertBackupParams{AccountID: &a.ID, Kind: kindNightly, Now: now}); err != nil && !store.IsUniqueViolation(err) {
 			return err
 		}
 	}
@@ -216,11 +218,17 @@ func (s *Service) begin(ctx context.Context, b db.OpenBackupsRow, p *place) (boo
 	if n, err := q.ClaimBackup(ctx, db.ClaimBackupParams{ID: b.ID, RepositoryID: &repository, Now: s.cfg.Now()}); err != nil || n == 0 {
 		return false, err
 	}
-	resp, err := s.cfg.Ask(ctx, b.NodeID, &agentv1.AgentRequest{Body: &agentv1.AgentRequest_StartBackup{StartBackup: req}}, nodes.MaxRequestTimeout/2)
+	return s.launch(ctx, b, &agentv1.AgentRequest{Body: &agentv1.AgentRequest_StartBackup{StartBackup: req}})
+}
+
+// launch asks a server to start a backup that was claimed, and reports whether
+// it did.
+func (s *Service) launch(ctx context.Context, b db.OpenBackupsRow, req *agentv1.AgentRequest) (bool, error) {
+	resp, err := s.cfg.Ask(ctx, b.NodeID, req, nodes.MaxRequestTimeout/2)
 	code := resp.GetError().GetCode()
 	switch {
 	case errors.Is(err, nodes.ErrOffline), errors.Is(err, nodes.ErrBusy), code == agentv1.AgentError_CODE_BUSY:
-		_, err := q.ReleaseBackup(ctx, b.ID)
+		_, err := s.store.Queries().ReleaseBackup(ctx, b.ID)
 		return false, err
 	case err != nil:
 		// It may have started all the same: follow finds out.
@@ -241,20 +249,8 @@ func (s *Service) request(ctx context.Context, b db.OpenBackupsRow, p *place) (*
 	var configuration []byte
 	var forget []string
 	err := s.store.Tx(ctx, func(q *db.Queries) error {
-		if s.cfg.Keyring == nil {
-			return errors.New("no key-encryption key to seal secrets with")
-		}
-		secret := ""
 		var err error
-		if p.answers.GetTarget() == setupv1.BackupTarget_BACKUP_TARGET_S3 {
-			if secret, err = setup.S3Secret(ctx, q, s.cfg.Keyring); err != nil {
-				return err
-			}
-			if secret == "" {
-				return &placeError{"the bucket's secret key is missing: enter it in Settings"}
-			}
-		}
-		if row, err = s.keep(ctx, q, p.answers, secret); err != nil {
+		if row, err = s.present(ctx, q, p); err != nil {
 			return err
 		}
 		repo, err = q.FindBackupRepository(ctx, db.FindBackupRepositoryParams{AccountID: b.AccountID, PlaceID: row.ID})
@@ -264,7 +260,7 @@ func (s *Service) request(ctx context.Context, b db.OpenBackupsRow, p *place) (*
 			if sealed, err = s.cfg.Keyring.Seal([]byte(newPassword()), repositoryAAD(id)); err != nil {
 				return err
 			}
-			repo, err = q.InsertBackupRepository(ctx, db.InsertBackupRepositoryParams{ID: id, AccountID: b.AccountID, PlaceID: row.ID, PasswordSealed: sealed, Now: s.cfg.Now()})
+			repo, err = q.InsertBackupRepository(ctx, db.InsertBackupRepositoryParams{ID: id, AccountID: &b.AccountID, PlaceID: row.ID, PasswordSealed: sealed, Now: s.cfg.Now()})
 		}
 		if err != nil {
 			return err
@@ -280,18 +276,9 @@ func (s *Service) request(ctx context.Context, b db.OpenBackupsRow, p *place) (*
 	if err != nil {
 		return nil, uuid.Nil, err
 	}
-	spec, err := s.placeSpec(row)
+	spec, err := s.triedSpec(ctx, b.NodeID, row)
 	if err != nil {
 		return nil, uuid.Nil, err
-	}
-	if row.TriedAt == nil {
-		found, err := s.try(ctx, b.NodeID, spec)
-		if err == nil {
-			err = s.tried(ctx, s.store.Queries(), row.ID, found)
-		}
-		if err != nil {
-			return nil, uuid.Nil, err
-		}
 	}
 	password, err := s.cfg.Keyring.Open(repo.PasswordSealed, repositoryAAD(repo.ID))
 	if err != nil {
@@ -304,18 +291,24 @@ func (s *Service) request(ctx context.Context, b db.OpenBackupsRow, p *place) (*
 	}
 	// At night, when there is time for it; by day only if there is no night.
 	if b.Kind == kindNightly || b.Kind == kindManual && !b.NightlyBackups {
-		since := func(at *time.Time) time.Duration {
-			if at == nil {
-				at = &repo.CreatedAt
-			}
-			return s.cfg.Now().Sub(*at)
-		}
-		req.Prune = since(repo.PrunedAt) >= tidyEvery
-		if since(repo.CheckedAt) >= tidyEvery {
-			req.CheckPart = uint32(repo.CheckedPart%10 + 1) //nolint:gosec // 1 to 10
-		}
+		req.Prune, req.CheckPart = s.tidying(repo)
 	}
 	return req, repo.ID, nil
+}
+
+// tidying says whether it is time to remove a repository's old data, and which
+// part of it to read back; 0 for none.
+func (s *Service) tidying(repo db.BackupRepository) (prune bool, checkPart uint32) {
+	since := func(at *time.Time) time.Duration {
+		if at == nil {
+			at = &repo.CreatedAt
+		}
+		return s.cfg.Now().Sub(*at)
+	}
+	if since(repo.CheckedAt) >= tidyEvery {
+		checkPart = uint32(repo.CheckedPart%10 + 1) //nolint:gosec // 1 to 10
+	}
+	return since(repo.PrunedAt) >= tidyEvery, checkPart
 }
 
 // retention is how long backups are kept, with the defaults for what is unset.
@@ -328,8 +321,12 @@ func retention(k *setupv1.BackupRetention) *agentv1.BackupRetention {
 
 // follow asks how a backup does, and reports whether it ended.
 func (s *Service) follow(ctx context.Context, b db.OpenBackupsRow) (bool, error) {
+	account := b.AccountName
+	if b.AccountID == uuid.Nil {
+		account = "" // Innkeeper itself
+	}
 	resp, err := s.cfg.Ask(ctx, b.NodeID, &agentv1.AgentRequest{Body: &agentv1.AgentRequest_ReadBackup{
-		ReadBackup: &agentv1.ReadBackupRequest{Id: b.ID.String(), Account: b.AccountName},
+		ReadBackup: &agentv1.ReadBackupRequest{Id: b.ID.String(), Account: account},
 	}}, 0)
 	ago := s.cfg.Now().Sub(*b.StartedAt)
 	if err != nil || resp.GetReadBackup() == nil {
@@ -375,7 +372,11 @@ func (s *Service) finish(ctx context.Context, b db.OpenBackupsRow, r *agentv1.Ba
 		if n, err := q.FinishBackup(ctx, done); err != nil || n == 0 {
 			return err
 		}
-		if _, err := q.DeleteOldFailedBackups(ctx, db.DeleteOldFailedBackupsParams{AccountID: b.AccountID, Before: now.Add(-failedKept)}); err != nil {
+		account := &b.AccountID
+		if b.AccountID == uuid.Nil {
+			account = nil // Innkeeper itself
+		}
+		if _, err := q.DeleteOldFailedBackups(ctx, db.DeleteOldFailedBackupsParams{AccountID: account, Before: now.Add(-failedKept)}); err != nil {
 			return err
 		}
 		if state == stateFailed || b.RepositoryID == nil {

@@ -26,9 +26,26 @@ type Access struct {
 	AccessKeyID string
 }
 
-// bucketFolder is where a bucket has the projects' repositories, and a
-// directory has them without its first part (internal/agent/backup).
-const bucketFolder = "innkeeper/projects"
+func (s *Service) access(r db.ProjectBackupRepositoriesRow) (Access, error) {
+	password, err := s.cfg.Keyring.Open(r.PasswordSealed, repositoryAAD(r.ID))
+	if err != nil {
+		return Access{}, fmt.Errorf("open the password: %w", err)
+	}
+	return Access{
+		Project: r.Project, Removed: r.RemovedAt != nil, Password: string(password), AccessKeyID: r.AccessKeyID,
+		Place:      placeName(r.Kind, r.Directory, r.Endpoint, r.Bucket),
+		Repository: repositoryAt(r.Kind, r.Directory, r.Endpoint, r.Bucket, path.Join("projects", r.AccountID.String())),
+	}, nil
+}
+
+// repositoryAt is restic's name for a repository in a folder of a place, as
+// the agent has it (internal/agent/backup).
+func repositoryAt(kind, directory, endpoint, bucket, folder string) string {
+	if kind == placeS3 {
+		return "s3:" + endpoint + "/" + path.Join(bucket, "innkeeper", folder)
+	}
+	return path.Join(directory, folder)
+}
 
 // Access returns how to open the repositories of the projects that have or had
 // a name, the newest first. It is for the command line of the control plane's
@@ -44,18 +61,9 @@ func (s *Service) Access(ctx context.Context, name string) ([]Access, error) {
 			return fmt.Errorf("no project named %q was ever backed up", name)
 		}
 		for _, r := range rows {
-			password, err := s.cfg.Keyring.Open(r.PasswordSealed, repositoryAAD(r.ID))
+			a, err := s.access(r)
 			if err != nil {
-				return fmt.Errorf("open the password: %w", err)
-			}
-			a := Access{
-				Project: r.Project, Removed: r.RemovedAt != nil, Password: string(password), AccessKeyID: r.AccessKeyID,
-				Place: placeName(r.Kind, r.Directory, r.Endpoint, r.Bucket),
-			}
-			if r.Kind == placeS3 {
-				a.Repository = "s3:" + r.Endpoint + "/" + path.Join(r.Bucket, bucketFolder, r.AccountID.String())
-			} else {
-				a.Repository = path.Join(r.Directory, path.Base(bucketFolder), r.AccountID.String())
+				return err
 			}
 			out = append(out, a)
 		}

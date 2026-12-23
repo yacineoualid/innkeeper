@@ -319,3 +319,54 @@ SELECT id::text FROM a`, repository, sealed).Scan(&account); err != nil {
 		t.Errorf("backup-access = %d %s\n%s", code, out, stderr)
 	}
 }
+
+// TestRecoveryKit: the command prints the kit, and an update of the database is
+// preceded by a copy of it.
+func TestRecoveryKit(t *testing.T) {
+	dbURL, dir := storetest.NewDatabase(t), t.TempDir()
+	kek := filepath.Join(dir, "kek")
+	args := []string{"--env-file", "", "--database-url", dbURL, "--key-file", kek, "--public-url", "https://panel.example.com"}
+	if _, _, err := secrets.LoadOrCreate(kek); err != nil {
+		t.Fatal(err)
+	}
+	if code, out, stderr := run(t, append([]string{"recovery-kit"}, args...)...); code != 1 || out != "" || !strings.Contains(stderr, "there is no place for backups") {
+		t.Errorf("without a place = %d %q %s", code, out, stderr)
+	}
+	answers := filepath.Join(dir, "setup.yaml")
+	if err := os.WriteFile(answers, []byte("backups: {target: local, local_path: /mnt/disk/backups}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, stderr := run(t, append([]string{"setup-answers", "--file", answers}, args...)...); code != 0 {
+		t.Fatalf("setup-answers = %d %s", code, stderr)
+	}
+	code, first, stderr := run(t, append([]string{"recovery-kit"}, args...)...)
+	if code != 0 || !strings.HasPrefix(first, "INNKEEPER RECOVERY KIT\n\nFor       https://panel.example.com\n") || !strings.Contains(first, "\n    /mnt/disk/backups/control-plane/") {
+		t.Errorf("recovery-kit = %d %s\n%s", code, first, stderr)
+	}
+	if copies, _ := filepath.Glob(filepath.Join(dir, "copies", "*")); len(copies) != 0 {
+		t.Errorf("copies without an update: %q", copies)
+	}
+
+	st, err := store.Open(t.Context(), dbURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	// As an earlier version leaves the database, and what the last migration
+	// made is out of its way.
+	if _, err := st.Pool().Exec(t.Context(), "ALTER TABLE recovery_key RENAME TO kept; DROP INDEX backup_repositories_own, backups_own_going_on, backups_own; DELETE FROM goose_db_version WHERE version_id = 25"); err != nil {
+		t.Fatal(err)
+	}
+	// Without a copy, nothing is changed.
+	t.Setenv("PATH", t.TempDir())
+	if code, _, stderr := run(t, append([]string{"setup-url"}, args...)...); code != 1 || !strings.Contains(stderr, "could not be copied before that: pg_dump is missing") || !strings.Contains(stderr, "INNKEEPER_MIGRATE_WITHOUT_COPY=yes") {
+		t.Errorf("without pg_dump = %d %s", code, stderr)
+	}
+	var version int
+	if err := st.Pool().QueryRow(t.Context(), "SELECT max(version_id) FROM goose_db_version").Scan(&version); err != nil || version != 24 {
+		t.Errorf("the database's version is %d, %v", version, err)
+	}
+	if code, _, stderr := run(t, append([]string{"setup-url", "--migrate-without-copy"}, args...)...); code != 0 || !strings.Contains(stderr, "without a copy of it") {
+		t.Errorf("without pg_dump, on purpose = %d %s", code, stderr)
+	}
+}

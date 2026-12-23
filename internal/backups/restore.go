@@ -60,7 +60,7 @@ func (s *Service) source(ctx context.Context, q *db.Queries, id uuid.UUID) (db.B
 	}
 	place, err := s.placeSpec(b.BackupPlace)
 	return b, &agentv1.BackupSource{
-		Account: b.AccountName, Repository: b.Backup.AccountID.String(), Place: place, Password: string(password), Snapshot: b.Backup.Snapshot,
+		Account: b.AccountName, Repository: b.AccountID.String(), Place: place, Password: string(password), Snapshot: b.Backup.Snapshot,
 	}, err
 }
 
@@ -162,7 +162,7 @@ func (s *Service) ListBackupDatabases(ctx context.Context, req *backupv1.ListBac
 	if err != nil {
 		return nil, s.fail(ctx, "list a backup's databases", err)
 	}
-	there, err := databasesOf(ctx, s.store.Queries(), b.Backup.AccountID)
+	there, err := databasesOf(ctx, s.store.Queries(), b.AccountID)
 	if err != nil {
 		return nil, s.fail(ctx, "list the project's databases", err)
 	}
@@ -202,7 +202,7 @@ func (s *Service) ListBackupContainerApps(ctx context.Context, req *backupv1.Lis
 	if err != nil {
 		return nil, s.fail(ctx, "list a backup's volumes", err)
 	}
-	there, err := appsOf(ctx, s.store.Queries(), b.Backup.AccountID)
+	there, err := appsOf(ctx, s.store.Queries(), b.AccountID)
 	if err != nil {
 		return nil, s.fail(ctx, "list the project's container apps", err)
 	}
@@ -333,7 +333,7 @@ func (s *Service) RestoreBackup(ctx context.Context, req *backupv1.RestoreBackup
 		if err != nil {
 			return err
 		}
-		a, err := s.project(ctx, q, b.Backup.AccountID.String())
+		a, err := s.project(ctx, q, b.AccountID.String())
 		if err != nil {
 			return err
 		}
@@ -361,7 +361,7 @@ func (s *Service) RestoreBackup(ctx context.Context, req *backupv1.RestoreBackup
 			} else if place == nil {
 				return errNoPlace
 			}
-			before, err := q.InsertBackup(ctx, db.InsertBackupParams{AccountID: a.ID, Kind: kindBefore, CreatedBy: &p.UserID, Now: now})
+			before, err := q.InsertBackup(ctx, db.InsertBackupParams{AccountID: &a.ID, Kind: kindBefore, CreatedBy: &p.UserID, Now: now})
 			if store.IsUniqueViolation(err) {
 				return errNotNow
 			}

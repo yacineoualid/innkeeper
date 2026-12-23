@@ -45,6 +45,8 @@ type server struct {
 	sameDisk          bool
 	started           []*agentv1.StartBackupRequest
 	results           map[string]*agentv1.BackupResult
+	// own are those of Innkeeper itself.
+	own []*agentv1.StartOwnBackupRequest
 	// silent has a start not answer, though it goes through.
 	silent bool
 	// lost has the server forget its backups.
@@ -74,6 +76,14 @@ func (s *server) answer(req *agentv1.AgentRequest) (*agentv1.AgentResponse, erro
 			return nil, context.DeadlineExceeded
 		}
 		return &agentv1.AgentResponse{Result: &agentv1.AgentResponse_StartBackup{StartBackup: &agentv1.StartBackupResponse{}}}, nil
+	case req.GetStartOwnBackup() != nil:
+		if s.refuse != nil {
+			return fail(s.refuse)
+		}
+		s.own = append(s.own, req.GetStartOwnBackup())
+		return &agentv1.AgentResponse{Result: &agentv1.AgentResponse_StartBackup{StartBackup: &agentv1.StartBackupResponse{}}}, nil
+	case req.GetReadBackup() != nil && req.GetReadBackup().GetAccount() == "":
+		return &agentv1.AgentResponse{Result: &agentv1.AgentResponse_ReadBackup{ReadBackup: &agentv1.ReadBackupResponse{Result: s.results[req.GetReadBackup().GetId()]}}}, nil
 	case req.GetReadBackup() != nil:
 		id := req.GetReadBackup().GetId()
 		if s.lost || !slices.ContainsFunc(s.started, func(r *agentv1.StartBackupRequest) bool { return r.GetId() == id }) {
@@ -770,7 +780,7 @@ SELECT oid::regclass::text FROM t ORDER BY 1`)
 		if err := rows.Scan(&table); err != nil {
 			t.Fatal(err)
 		}
-		if strings.HasPrefix(table, "backup") || table == "restores" {
+		if strings.HasPrefix(table, "backup") || table == "restores" || table == "recovery_key" {
 			continue // of the backups themselves
 		}
 		n++

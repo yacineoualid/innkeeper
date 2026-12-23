@@ -63,6 +63,24 @@ service BackupService {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "hosting.read";
   }
+  // GetOwnBackup returns how Innkeeper itself is backed up, and whether
+  // anybody has the recovery kit.
+  rpc GetOwnBackup(GetOwnBackupRequest) returns (GetOwnBackupResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "settings.read";
+  }
+  // StartOwnBackup backs Innkeeper itself up now. FailedPrecondition if there
+  // is no place for backups, or one goes on already.
+  rpc StartOwnBackup(StartOwnBackupRequest) returns (StartOwnBackupResponse) {
+    option (innkeeper.options.v1.permission) = "settings.manage";
+  }
+  // GetRecoveryKit returns what it takes to open the backups without this
+  // server: whoever has it and can reach them can read all that Innkeeper
+  // knows. FailedPrecondition if there is no place for backups.
+  rpc GetRecoveryKit(GetRecoveryKitRequest) returns (GetRecoveryKitResponse) {
+    option (innkeeper.options.v1.permission) = "recovery.kit";
+    option (innkeeper.options.v1.step_up) = true;
+  }
   // GetBackupPlace returns where backups go, and what the server found when
   // it tried the place.
   rpc GetBackupPlace(GetBackupPlaceRequest) returns (GetBackupPlaceResponse) {
@@ -96,6 +114,41 @@ message ListBackupsResponse {
   repeated BackupProblem problems = 8;
 }
 
+message GetOwnBackupRequest {}
+
+message GetOwnBackupResponse {
+  // Not set if there is no place for backups: Innkeeper is not backed up then.
+  BackupPlace place = 1;
+  // The last ones, newest first.
+  repeated Backup backups = 2;
+  // When the next one is due.
+  google.protobuf.Timestamp next_at = 3;
+  // What the backups in the present place take there.
+  uint64 stored_bytes = 4;
+  // What the last look at them found; empty if nothing is wrong.
+  string damage = 5;
+  // When somebody last took the recovery kit, and who; not set if nobody ever
+  // did. The name is empty if it was made on the server's command line.
+  google.protobuf.Timestamp kit_taken_at = 6;
+  string kit_taken_by = 7;
+  // That kit names another place than where backups go now.
+  bool kit_outdated = 8;
+}
+
+message StartOwnBackupRequest {}
+
+message StartOwnBackupResponse {
+  Backup backup = 1;
+}
+
+message GetRecoveryKitRequest {}
+
+// GetRecoveryKitResponse is a text file.
+message GetRecoveryKitResponse {
+  string file_name = 1;
+  string content = 2;
+}
+
 message ListBackupProblemsRequest {}
 
 message ListBackupProblemsResponse {
@@ -110,6 +163,7 @@ message ListBackupProblemsResponse {
 
 // BackupProblem is something that is wrong with a project's backups.
 message BackupProblem {
+  // Empty if it is about the backups of Innkeeper itself.
   string account_id = 1;
   // The project's name.
   string project = 2;

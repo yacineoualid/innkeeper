@@ -50,7 +50,7 @@ type AuditEvent struct {
 
 type Backup struct {
 	ID           uuid.UUID
-	AccountID    uuid.UUID
+	AccountID    *uuid.UUID
 	RepositoryID *uuid.UUID
 	Kind         string
 	State        string
@@ -84,7 +84,7 @@ type BackupPlace struct {
 
 type BackupRepository struct {
 	ID             uuid.UUID
-	AccountID      uuid.UUID
+	AccountID      *uuid.UUID
 	PlaceID        uuid.UUID
 	PasswordSealed []byte
 	StoredBytes    int64
@@ -336,6 +336,15 @@ type Process struct {
 	RemovedAt        *time.Time
 	DeletedAt        *time.Time
 	Stopped          bool
+}
+
+type RecoveryKey struct {
+	ID              bool
+	Sealed          []byte
+	CreatedAt       time.Time
+	KitAt           *time.Time
+	KitBy           *uuid.UUID
+	KitRepositoryID *uuid.UUID
 }
 
 type RecoveryToken struct {
