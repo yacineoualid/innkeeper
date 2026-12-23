@@ -142,6 +142,8 @@ func (b *backups) answer(ctx context.Context, req *agentv1.AgentRequest) (*agent
 		return b.startOwn(req.GetStartOwnBackup()), true
 	case req.GetReadBackup() != nil:
 		return b.read(req.GetReadBackup()), true
+	case req.GetDeleteRepository() != nil:
+		return b.deleteRepository(ctx, req.GetDeleteRepository()), true
 	}
 	return nil, false
 }
@@ -170,6 +172,32 @@ func (b *backups) try(ctx context.Context, r *agentv1.TryBackupPlaceRequest) *ag
 	return &agentv1.AgentResponse{Result: &agentv1.AgentResponse_TryBackupPlace{TryBackupPlace: &agentv1.TryBackupPlaceResponse{
 		SameDisk: found.SameDisk, KeepsOldVersions: found.KeepsOldVersions,
 	}}}
+}
+
+// deleteFor is how long one request deletes a repository's files.
+const deleteFor = 20 * time.Second
+
+// deleteRepository deletes all backups of a project that is gone.
+func (b *backups) deleteRepository(ctx context.Context, r *agentv1.DeleteRepositoryRequest) *agentv1.AgentResponse {
+	p, ok := backupPlaceOf(r.GetPlace())
+	if !ok {
+		return refusal(agentv1.AgentError_CODE_INVALID, "this agent does not know the kind of place; update it")
+	}
+	if !b.isRoot() {
+		return refusal(agentv1.AgentError_CODE_FAILED, "the agent must run as root to delete backups")
+	}
+	if b.objects != nil {
+		for _, o := range b.objects(account.Kind) {
+			if o.GetId() == r.GetRepository() {
+				return refusal(agentv1.AgentError_CODE_INVALID, "the project is on this server: its backups are not deleted")
+			}
+		}
+	}
+	more, err := b.host.DeleteRepository(ctx, p, r.GetRepository(), deleteFor)
+	if err != nil {
+		return refusal(agentv1.AgentError_CODE_FAILED, oneLine(err))
+	}
+	return &agentv1.AgentResponse{Result: &agentv1.AgentResponse_DeleteRepository{DeleteRepository: &agentv1.DeleteRepositoryResponse{More: more}}}
 }
 
 // factsOf returns what a restore must know of an account on this server, or

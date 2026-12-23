@@ -40,6 +40,9 @@ import (
 // comes back are stopped, the databases are loaded, and last, each folder takes
 // its place in one step.
 //
+// A whole project comes back in the same way, into one that is held (held.go):
+// nothing of it is there yet that would have to be kept.
+//
 // How far it is, is kept on disk. An agent that starts again goes on from
 // there; fetching begins anew.
 type restores struct {
@@ -55,6 +58,8 @@ type restores struct {
 	// unpackVolume as root of its containers.
 	unpack       func(ctx context.Context, uid uint32, dir string, how backup.Unpacking, archive io.Reader) error
 	unpackVolume func(ctx context.Context, a podman.Account, dir string, how backup.Unpacking, archive io.Reader) error
+	// preparePodman makes what an account's volumes need.
+	preparePodman func(ctx context.Context, a podman.Account) error
 	// downloads has room for as many as may go on at once.
 	downloads chan struct{}
 	log       *slog.Logger
@@ -94,10 +99,12 @@ const (
 
 // restoreState is an account's last restore.
 type restoreState struct {
-	ID      string        `json:"id"`
-	Phase   string        `json:"phase"`
-	InPlace bool          `json:"in_place,omitempty"`
-	Items   []restoreItem `json:"items,omitempty"`
+	ID      string `json:"id"`
+	Phase   string `json:"phase"`
+	InPlace bool   `json:"in_place,omitempty"`
+	// Whole says that all of the project comes back: the last item is its home.
+	Whole bool          `json:"whole,omitempty"`
+	Items []restoreItem `json:"items,omitempty"`
 	// Undo says why the databases get back what they had.
 	Undo string `json:"undo,omitempty"`
 	// Open says that the databases' users have their rights again.
@@ -106,6 +113,10 @@ type restoreState struct {
 	Folder string         `json:"folder,omitempty"`
 	Result *restoreResult `json:"result,omitempty"`
 }
+
+// undoable reports whether a database that cannot be loaded gets back what it
+// had, and the others with it.
+func (st *restoreState) undoable() bool { return st.InPlace && !st.Whole }
 
 // restoreItem is how far a part of a restore is.
 type restoreItem struct {
@@ -150,7 +161,8 @@ func newRestores(b *backups, web *sites, procs *processes, containers *container
 	r := &restores{
 		host: b.host, backups: b, databases: b.databases, sites: web, procs: procs, containers: containers,
 		isRoot: b.isRoot, unpack: unpackInCage(systemdManager{root: "/"}), unpackVolume: unpackInNamespace,
-		log: b.log, wake: make(chan struct{}, 1), waitDatabase: 10 * time.Minute, downloads: make(chan struct{}, maxBackupDownloads),
+		preparePodman: containers.preparePodman,
+		log:           b.log, wake: make(chan struct{}, 1), waitDatabase: 10 * time.Minute, downloads: make(chan struct{}, maxBackupDownloads),
 	}
 	b.restoring, b.idBase, b.databases.closed, containers.held = r.goesOn, containers.host.IDBase, r.closed, r.holds
 	return r
@@ -243,7 +255,7 @@ func (r *restores) holds(acct, app string) bool {
 	r.load()
 	st := r.states[acct]
 	return st != nil && st.Phase == restoreChanging && !st.Open &&
-		slices.ContainsFunc(st.Items, func(i restoreItem) bool { return i.App == app })
+		slices.ContainsFunc(st.Items, func(i restoreItem) bool { return i.App == app }) || heldAccounts(r.objects)[acct]
 }
 
 func (r *restores) answer(ctx context.Context, req *agentv1.AgentRequest) (*agentv1.AgentResponse, bool) {
@@ -346,26 +358,38 @@ func (r *restores) list(ctx context.Context, q *agentv1.ListBackupFilesRequest) 
 	return &agentv1.AgentResponse{Result: &agentv1.AgentResponse_ListBackupFiles{ListBackupFiles: out}}
 }
 
-// maxRestoreItems is how many parts one restore puts back.
-const maxRestoreItems = 50
+// maxRestoreItems is how many parts one restore puts back, and maxWholeItems
+// how many databases and container apps a whole project has.
+const (
+	maxRestoreItems = 50
+	maxWholeItems   = 1000
+)
 
 var restoreFolderForm = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
 
 // checkRestoreItems returns the state of a new restore, or why it cannot be.
 func (r *restores) checkRestoreItems(q *agentv1.StartRestoreRequest) (*restoreState, error) {
 	acct := q.GetSource().GetAccount()
-	st := &restoreState{ID: q.GetId(), Phase: restoreFetching, InPlace: q.GetFolder() == ""}
-	if !st.InPlace && !restoreFolderForm.MatchString(q.GetFolder()) {
-		return nil, errors.New("the new folder's name is not valid")
+	st := &restoreState{ID: q.GetId(), Phase: restoreFetching, InPlace: q.GetFolder() == "", Whole: q.GetWhole()}
+	most := maxRestoreItems
+	if st.Whole {
+		most = maxWholeItems
 	}
-	if n := len(q.GetItems()); n == 0 || n > maxRestoreItems {
-		return nil, fmt.Errorf("a restore puts back 1 to %d parts of a backup", maxRestoreItems)
+	switch n := len(q.GetItems()); {
+	case !st.InPlace && !restoreFolderForm.MatchString(q.GetFolder()):
+		return nil, errors.New("the new folder's name is not valid")
+	case n == 0 || n > most:
+		return nil, fmt.Errorf("a restore puts back 1 to %d parts of a backup", most)
+	case st.Whole && !st.InPlace:
+		return nil, errors.New("a whole project does not go into a folder")
+	case st.Whole && !heldAccounts(r.objects)[acct]:
+		return nil, errors.New("the project does not wait for its data: all of it cannot be put back while it runs")
 	}
 	var files, dbs, apps []string
 	for _, i := range q.GetItems() {
 		switch i := i.GetItem().(type) {
 		case *agentv1.RestoreItem_File:
-			if err := checkRestoreFile(i.File, st.InPlace); err != nil {
+			if err := checkRestoreFile(i.File, st.InPlace); err != nil && (!st.Whole || i.File != "") {
 				return nil, err
 			}
 			for _, f := range files {
@@ -391,7 +415,9 @@ func (r *restores) checkRestoreItems(q *agentv1.StartRestoreRequest) (*restoreSt
 			}
 			apps = append(apps, i.ContainerApp)
 			item := restoreItem{}
-			if st.InPlace {
+			if st.Whole {
+				item.App = i.ContainerApp // its server may only just get it
+			} else if st.InPlace {
 				if _, _, bad := r.containers.find(acct, i.ContainerApp, ""); bad != nil {
 					return nil, errors.New(bad.GetError().GetMessage())
 				}
@@ -434,6 +460,10 @@ func (r *restores) start(q *agentv1.StartRestoreRequest) *agentv1.AgentResponse 
 	}
 	if _, bad := r.source(q.GetSource()); bad != nil {
 		return bad
+	}
+	if q.GetWhole() {
+		q = proto.CloneOf(q)
+		q.Items = append(q.Items, &agentv1.RestoreItem{Item: &agentv1.RestoreItem_File{File: ""}})
 	}
 	st, err := r.checkRestoreItems(q)
 	if err != nil {
@@ -682,14 +712,28 @@ func (j *restoreJob) fetch(ctx context.Context) error {
 	// One that lacks a number is from an earlier agent, so of this server.
 	j.webBefore = cmp.Or(server.WebGID, j.web)
 	j.owners = backup.Owners{UID: cmp.Or(server.UID, j.uid), IDBase: cmp.Or(server.IDBase, j.containers.host.IDBase(j.acct))}
+	// lacks notes that the backup does not have a part of a whole project, which
+	// stays as it is.
+	lacks := func(n int, err error, what string) error {
+		if !j.st.Whole || !errors.Is(err, errNotInBackup) {
+			return err
+		}
+		return j.change(j.acct, j.st, func() { j.st.Items[n].Stage, j.st.Items[n].Missing = itemDone, what })
+	}
 	for n, i := range j.req.GetItems() {
 		switch i := i.GetItem().(type) {
 		case *agentv1.RestoreItem_Database:
-			if err := j.fetchDatabase(ctx, n, i.Database); err != nil {
-				return fmt.Errorf("the database %s: %w", i.Database.GetName(), err)
+			name := i.Database.GetName()
+			if err := lacks(n, j.fetchDatabase(ctx, n, i.Database), "The backup does not have the database "+name+", which is empty"); err != nil {
+				return fmt.Errorf("the database %s: %w", name, err)
 			}
 		case *agentv1.RestoreItem_ContainerApp:
-			if err := j.fetchApp(ctx, n, i.ContainerApp); err != nil {
+			if j.st.Whole {
+				if err := j.readyApp(ctx, i.ContainerApp); err != nil {
+					return fmt.Errorf("the container app %s: %w", i.ContainerApp, err)
+				}
+			}
+			if err := lacks(n, j.fetchApp(ctx, n, i.ContainerApp), "The backup has no data of the container app "+i.ContainerApp); err != nil {
 				return fmt.Errorf("the data of %s: %w", i.ContainerApp, err)
 			}
 		case *agentv1.RestoreItem_File:
@@ -705,6 +749,8 @@ func (j *restoreJob) fetch(ctx context.Context) error {
 	return nil
 }
 
+var errNotInBackup = errors.New("it is not in the backup")
+
 // fetchDatabase gets the files of a database's copy.
 func (j *restoreJob) fetchDatabase(ctx context.Context, n int, d *agentv1.RestoreDatabase) error {
 	names, err := databaseFiles(ctx, j.reader, d.GetEngine(), d.GetName())
@@ -712,7 +758,7 @@ func (j *restoreJob) fetchDatabase(ctx context.Context, n int, d *agentv1.Restor
 		return err
 	}
 	if len(names) == 0 {
-		return errors.New("it is not in the backup")
+		return errNotInBackup
 	}
 	for _, name := range names {
 		f, err := j.host.NewFile(j.dir(j.acct, fmt.Sprint(n), name))
@@ -757,6 +803,11 @@ func (j *restoreJob) put(ctx context.Context) *restoreResult {
 		problems, missing = append(problems, i.Problem), append(missing, i.Missing)
 	}
 	if st.InPlace {
+		if err := j.sites.relabel(ctx, j.acct); err != nil {
+			j.log.Error("label the files of an account's sites again", "account", j.acct, "error", err)
+		}
+	}
+	if st.InPlace && !st.Whole { // nothing of a whole one runs yet
 		missing = append(missing, j.restart(ctx)...)
 	}
 	res.Folder, res.Problem, res.Missing = st.Folder, sentences(problems...), sentences(missing...)
@@ -810,10 +861,11 @@ func (j *restoreJob) putDatabases(ctx context.Context) error {
 		}
 		why := fmt.Sprintf("The database %s could not be loaded: %s", d.GetName(), strings.TrimRight(oneLine(err), "."))
 		if err := j.change(j.acct, st, func() {
-			if st.InPlace {
+			if st.undoable() {
 				st.Undo = why
 			} else {
-				// Nothing else depends on a new database.
+				// Nothing else depends on a new database, and there is nothing
+				// that one of a whole project could go back to.
 				st.Items[n].Stage, st.Items[n].Problem = itemDone, why+". "+d.GetTo()+" is empty"
 			}
 		}); err != nil {
@@ -873,7 +925,7 @@ func (j *restoreJob) putDatabase(ctx context.Context, n int, d *agentv1.RestoreD
 	if err := e.Ensure(ctx); err != nil {
 		return err
 	}
-	if item.Stage == "" && j.st.InPlace {
+	if item.Stage == "" && j.st.undoable() {
 		// Nobody writes to it from here on, so that nothing is lost if it must
 		// get back what it had.
 		if err := errors.Join(j.databases.applyUsers(ctx, j.acct, d.GetEngine(), d.GetTo()), e.EndSessions(ctx, d.GetTo())); err != nil {
@@ -908,7 +960,7 @@ func (j *restoreJob) putDatabase(ctx context.Context, n int, d *agentv1.RestoreD
 		err, missing = nil, fmt.Sprintf("Of the %s database %s, this could not be made again: %s", engineName(d.GetEngine()), d.GetName(), oneLine(partial))
 	}
 	if err != nil {
-		if !j.st.InPlace && ctx.Err() == nil {
+		if !j.st.undoable() && ctx.Err() == nil {
 			_ = e.Reset(ctx, d.GetTo()) // no half of it stays
 		}
 		return err

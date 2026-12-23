@@ -108,11 +108,21 @@ type accounts struct {
 	backups *backups
 	// restores puts parts of backups back; nil for none.
 	restores *restores
+	// objects are the node's, and requeue has one looked at again (useDesired,
+	// useRequeue).
+	objects func(kind string) []*agentv1.DesiredObject
+	requeue func(kind, id string)
+
+	mu sync.Mutex
+	// held are the accounts that waited for their data when they were last
+	// applied.
+	held map[string]bool
 }
 
 // useDesired gives the terminals the node's accounts, which a terminal
 // must be for.
 func (a *accounts) useDesired(objects func(kind string) []*agentv1.DesiredObject) {
+	a.objects = objects
 	if a.terminals != nil {
 		a.terminals.objects = objects
 	}
@@ -228,6 +238,9 @@ func (a *accounts) Apply(ctx context.Context, obj *agentv1.DesiredObject) Result
 	if bad != nil {
 		return *bad
 	}
+	if a.setHeld(spec.GetName(), spec.GetHeld()) {
+		defer a.released(spec.GetName())
+	}
 	if !a.isRoot() {
 		return failed("NotRoot", "the agent must run as root to manage Linux users")
 	}
@@ -289,10 +302,14 @@ func (a *accounts) Apply(ctx context.Context, obj *agentv1.DesiredObject) Result
 	if err != nil {
 		return failed("SystemError", err.Error())
 	}
-	if err := a.ssh.writeKeys(name, spec.GetSshKeys()); err != nil {
+	keys := spec.GetSshKeys()
+	if spec.GetHeld() {
+		keys = nil
+	}
+	if err := a.ssh.writeKeys(name, keys); err != nil {
 		return failed("SshKeys", err.Error())
 	}
-	sshProblem := a.sshState(ctx, name, len(spec.GetSshKeys()) > 0)
+	sshProblem := a.sshState(ctx, name, len(keys) > 0)
 
 	// The limits. The drop-in is written even without systemd, which reads
 	// it when it starts.

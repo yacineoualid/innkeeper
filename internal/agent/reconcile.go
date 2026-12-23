@@ -112,7 +112,7 @@ type worker struct {
 }
 
 func newWorker(d *desired, reconcilers map[string]Reconciler, resync, retry time.Duration, log *slog.Logger) *worker {
-	return &worker{
+	w := &worker{
 		desired:     d,
 		reconcilers: reconcilers,
 		resync:      resync,
@@ -126,6 +126,10 @@ func newWorker(d *desired, reconcilers map[string]Reconciler, resync, retry time
 		report:      make(chan struct{}, 1),
 		requests:    newRequests(reconcilers),
 	}
+	if d != nil {
+		w.requests.objects = d.ofKind
+	}
+	return w
 }
 
 // connect gives the reconcilers what they ask of the worker: the node's

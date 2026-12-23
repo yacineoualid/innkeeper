@@ -10,11 +10,14 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -234,9 +237,18 @@ type bucket struct {
 	region     string
 	refuse     string // a method it refuses
 	signed     []string
+	// page is how many files a list has at most, and deleted what was deleted,
+	// in order.
+	page    int
+	deleted []string
 }
 
+// oneRequest has the small servers answer one request at a time.
+var oneRequest sync.Mutex
+
 func (b *bucket) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	oneRequest.Lock()
+	defer oneRequest.Unlock()
 	fail := func(status int, code, more string) {
 		w.WriteHeader(status)
 		_, _ = fmt.Fprintf(w, "<?xml version=\"1.0\"?><Error><Code>%s</Code><Message>no</Message>%s</Error>", code, more)
@@ -250,6 +262,16 @@ func (b *bucket) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		fail(400, "AuthorizationHeaderMalformed", "<Region>"+b.region+"</Region>")
 	case r.Method == b.refuse:
 		fail(403, "AccessDenied", "")
+	case r.URL.Query().Get("list-type") == "2":
+		_, _ = io.WriteString(w, `<?xml version="1.0"?><ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/">`)
+		n := 0
+		for _, name := range slices.Sorted(maps.Keys(b.objects)) {
+			if strings.HasPrefix(name, r.URL.Query().Get("prefix")) && n < b.page {
+				_, _ = fmt.Fprintf(w, "<Contents><Key>%s</Key><Size>1</Size></Contents>", name)
+				n++
+			}
+		}
+		_, _ = io.WriteString(w, "</ListBucketResult>")
 	case r.URL.RawQuery != "":
 		if b.versioning == "" {
 			fail(403, "AccessDenied", "")
@@ -261,6 +283,7 @@ func (b *bucket) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		b.objects[key] = string(body)
 	case r.Method == http.MethodDelete:
 		delete(b.objects, key)
+		b.deleted = append(b.deleted, key)
 		w.WriteHeader(http.StatusNoContent)
 	default:
 		_, _ = io.WriteString(w, b.objects[key])

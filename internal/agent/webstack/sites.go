@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"slices"
 	"strconv"
@@ -318,6 +319,12 @@ const selinuxModule = `; Written by innkeeper-agent (ADR-0005, ADR-0021).
 // else in homes. It also loads Innkeeper's policy module and labels the
 // pools' sockets.
 func (s *Stack) labelSites(ctx context.Context, sites []Site, tools bool) error {
+	// A site that goes, and comes back with other files, is labelled again.
+	there := map[string]bool{"label tools": true}
+	for _, st := range sites {
+		there["label "+st.Root], there["label "+publishedStorage(st)] = true, true
+	}
+	maps.DeleteFunc(s.ready, func(key string, _ bool) bool { return strings.HasPrefix(key, "label ") && !there[key] })
 	if !s.selinux() || (len(sites) == 0 && !tools) {
 		return nil
 	}
@@ -379,6 +386,14 @@ func (s *Stack) labelSites(ctx context.Context, sites []Site, tools bool) error 
 		s.ready["label tools"] = true
 	}
 	return nil
+}
+
+// Relabel has the next Sync give the files of the sites in a home their labels
+// again: others took their places.
+func (s *Stack) Relabel(home string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	maps.DeleteFunc(s.ready, func(key string, _ bool) bool { return strings.HasPrefix(key, "label "+home+"/") })
 }
 
 // fcontext adds a file context rule, or changes the one that exists.

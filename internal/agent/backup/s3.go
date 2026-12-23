@@ -106,7 +106,7 @@ func (s *S3) try(ctx context.Context, client *http.Client, now func() time.Time)
 	return &kept, nil
 }
 
-// s3Client sends the few requests that try needs, signed with AWS's Signature
+// s3Client sends the few requests that try and delete need, signed with AWS's Signature
 // Version 4. restic has a client of its own.
 type s3Client struct {
 	s    S3
@@ -163,6 +163,9 @@ func (c *s3Client) region() string {
 	return "us-east-1"
 }
 
+// maxAnswer is more than any answer has: a list of 1,000 files is the longest.
+const maxAnswer = 4 << 20
+
 func (c *s3Client) once(ctx context.Context, method, key, query string, body []byte) ([]byte, error) {
 	u, err := url.Parse(c.s.Endpoint)
 	if err != nil {
@@ -189,7 +192,7 @@ func (c *s3Client) once(ctx context.Context, method, key, query string, body []b
 		return nil, err
 	}
 	defer func() { _ = resp.Body.Close() }()
-	got, err := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+	got, err := io.ReadAll(io.LimitReader(resp.Body, maxAnswer))
 	if err != nil {
 		return nil, err
 	}
@@ -201,8 +204,8 @@ func (c *s3Client) once(ctx context.Context, method, key, query string, body []b
 	return got, nil
 }
 
-// sign adds the headers of Signature Version 4. The keys and queries used here
-// need no escaping.
+// sign adds the headers of Signature Version 4. The keys used here need no
+// escaping, and the queries are escaped and in order.
 func (c *s3Client) sign(req *http.Request, body []byte) {
 	at := c.now().UTC()
 	stamp, day := at.Format("20060102T150405Z"), at.Format("20060102")

@@ -200,7 +200,7 @@ func (j *restoreJob) look(ctx context.Context, top, disk string) (found, error) 
 	case err != nil:
 		return out, err
 	case out.Path == "":
-		return out, errors.New("it is not in the backup")
+		return out, errNotInBackup
 	case out.Type != backup.TypeFile && out.Type != backup.TypeFolder:
 		return out, errors.New("a link is put back only with the folder that it is in")
 	}
@@ -212,6 +212,34 @@ func (j *restoreJob) look(ctx context.Context, top, disk string) (found, error) 
 		return out, fmt.Errorf("there is not enough room for it on the server's disk: it takes %d MB", out.size>>20)
 	}
 	return out, nil
+}
+
+// readyApp waits until a container app of a whole project is in the desired
+// state, and makes what its volumes need: the app itself is not set up before
+// they are there.
+func (j *restoreJob) readyApp(ctx context.Context, app string) error {
+	for end := time.Now().Add(j.waitDatabase); ; {
+		if spec, _, bad := j.containers.find(j.acct, app, ""); bad == nil {
+			return j.preparePodman(ctx, podmanAccount(spec))
+		}
+		if time.Now().After(end) {
+			return errors.New("it is not on this server")
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(time.Second):
+		}
+	}
+}
+
+// preparePodman installs Podman if need be, and sets it up for an account.
+func (c *containerApps) preparePodman(ctx context.Context, a podman.Account) error {
+	if err := c.host.Ensure(ctx); err != nil {
+		return fmt.Errorf("podman could not be installed: %w", err)
+	}
+	_, err := c.host.EnsureAccount(ctx, a)
+	return err
 }
 
 // fetchApp gathers the volumes of a container app.
@@ -238,6 +266,9 @@ func (j *restoreJob) fetchApp(ctx context.Context, n int, app string) error {
 			return errors.New("the backup has none")
 		}
 		return nil
+	}
+	if len(names) == 0 {
+		return errNotInBackup
 	}
 	spec, _, bad := j.containers.find(j.acct, app, "")
 	if bad != nil {
@@ -444,6 +475,9 @@ func (j *restoreJob) unpackFolder(ctx context.Context, f found, at int, base, in
 		// Only root can give a folder the web servers' group. The program that
 		// unpacks finds these there, and what it puts into them inherits it.
 		for _, w := range f.web {
+			if w.path == "." && base == "" {
+				continue // the home, which has its owner already
+			}
 			if w.path == "." {
 				if err := errors.Join(j.sites.fchown(top, int(j.uid), int(j.web)), unix.Fchmod(top, w.mode)); err != nil {
 					return fmt.Errorf("give %s to the web servers' group: %w", base, err)
@@ -525,7 +559,10 @@ func (j *restoreJob) putFiles(ctx context.Context) error {
 	if !j.st.InPlace {
 		return j.nameFolder()
 	}
-	const others = "The databases and what comes before it in your choice are back already"
+	others := "The databases and what comes before it in your choice are back already"
+	if j.st.Whole {
+		others = "Its databases and the data of its container apps are back already"
+	}
 	for n, i := range j.req.GetItems() {
 		item := &j.st.Items[n]
 		if i.GetDatabase() != nil || item.Stage == itemDone {
@@ -546,7 +583,11 @@ func (j *restoreJob) putFiles(ctx context.Context) error {
 				return err
 			}
 		}
-		if item.App == "" {
+		if item.App == "" && j.st.Whole {
+			if err := j.moveHome(n); err != nil {
+				return fmt.Errorf("the project's files could not be put in place: %w. %s", err, others)
+			}
+		} else if item.App == "" {
 			if err := j.swap(n, j.inHome(i.GetFile()), item.Inode); err != nil {
 				return fmt.Errorf("%s could not be put in place: %w. %s", i.GetFile(), err, others)
 			}
@@ -592,6 +633,52 @@ func (j *restoreJob) swap(n int, s spot, inode uint64) error {
 	return err
 }
 
+// moveHome has all that was gathered for a home take its place there. What has
+// the name of such a file or folder already, such as the folder of a site that
+// was set up again, goes into a hidden folder first, and with that later. Done
+// again after it was cut short, it goes on with what is left.
+func (j *restoreJob) moveHome(n int) error {
+	home, err := openTop(j.home())
+	if err != nil {
+		return err
+	}
+	defer func() { _ = unix.Close(home) }()
+	gathered, err := openFolder(dupFD(home), j.gather(n))
+	if err != nil {
+		return err
+	}
+	defer func() { _ = unix.Close(gathered) }()
+	before, err := j.makeFolder(home, j.gather(n)+replaced, 0o700)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = unix.Close(before) }()
+	dir := os.NewFile(uintptr(dupFD(gathered)), "gathered") //nolint:gosec // a descriptor
+	names, err := dir.Readdirnames(-1)
+	if err := errors.Join(err, dir.Close()); err != nil {
+		return err
+	}
+	for _, name := range names {
+		if strings.HasPrefix(name, backup.RestoreFolder) {
+			continue
+		}
+		err := unix.Renameat2(gathered, name, home, name, unix.RENAME_NOREPLACE)
+		for try := 0; errors.Is(err, unix.EEXIST) && try < 100; try++ {
+			if err = unix.Renameat2(home, name, before, fmt.Sprintf("%s-%d", name[:min(len(name), 200)], try), unix.RENAME_NOREPLACE); err == nil || errors.Is(err, unix.ENOENT) {
+				err = unix.Renameat2(gathered, name, home, name, unix.RENAME_NOREPLACE)
+			}
+		}
+		if err != nil {
+			return fmt.Errorf("%s: %w", name, err)
+		}
+	}
+	return nil
+}
+
+// replaced ends the name of the folder with what was in the home before a whole
+// project came back.
+const replaced = "-before"
+
 // nameFolder gives the gathered files' folder its name in the home.
 func (j *restoreJob) nameFolder() error {
 	if !slices.ContainsFunc(j.req.GetItems(), func(i *agentv1.RestoreItem) bool { return i.GetDatabase() == nil }) {
@@ -633,16 +720,19 @@ func (j *restoreJob) removeFetched() error {
 			continue
 		}
 		if j.st.Items[n].App == "" {
-			errs = append(errs, j.removeGathered(n, j.inHome(i.GetFile())))
+			errs = append(errs, j.removeGathered(j.gather(n), j.inHome(i.GetFile())))
+			if j.st.Whole {
+				errs = append(errs, j.removeGathered(j.gather(n)+replaced, j.inHome(i.GetFile())))
+			}
 		}
 		for _, v := range j.st.Items[n].Volumes {
-			errs = append(errs, j.removeGathered(n, j.inVolume(j.st.Items[n].App, v.Name)))
+			errs = append(errs, j.removeGathered(j.gather(n), j.inVolume(j.st.Items[n].App, v.Name)))
 		}
 	}
 	return errors.Join(errs...)
 }
 
-func (j *restoreJob) removeGathered(n int, s spot) error {
+func (j *restoreJob) removeGathered(name string, s spot) error {
 	at, err := openTop(s.top)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil // the account went
@@ -667,7 +757,7 @@ func (j *restoreJob) removeGathered(n int, s spot) error {
 		return err
 	}
 	defer func() { _ = parent.Close() }()
-	if err := parent.RemoveAll(j.gather(n)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+	if err := parent.RemoveAll(name); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
 	return nil

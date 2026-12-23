@@ -267,7 +267,7 @@ func (b *restoreBed) restic(ctx context.Context, dir, _ string, _ backup.Source,
 			}
 			return nil
 		}
-		if rel == "." {
+		if rel == "." || kind == "fifo" && strings.Contains(rel, "/") { // restic leaves those out
 			return nil
 		}
 		link, _ := os.Readlink(name)

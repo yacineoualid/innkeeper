@@ -86,6 +86,9 @@ type WebStack interface {
 	// Sync makes Apache's virtual hosts and the PHP-FPM pools match the
 	// PHP sites and the database tools, if tools is set.
 	Sync(ctx context.Context, sites []webstack.Site, tools *webstack.Tools) error
+	// Relabel has the next Sync give the sites in a home their SELinux labels
+	// again.
+	Relabel(home string)
 	// StopIdle stops the PHP-FPM masters that have been idle long enough.
 	StopIdle(ctx context.Context, now time.Time, tasks func(unit string) (bool, int, error)) error
 	// LogFile is where a PHP site's access or error log is.
@@ -117,9 +120,10 @@ func (s *sites) phpSites() []webstack.Site {
 			memory[a.GetName()] = a.GetLimits().GetMemoryMaxBytes()
 		}
 	}
+	held := heldAccounts(s.objects)
 	for _, o := range s.objects(site.Kind) {
 		spec, bad := siteOf(o)
-		if bad != nil || o.GetDeleted() || spec.GetKind() != site.KindPHP {
+		if bad != nil || o.GetDeleted() || spec.GetKind() != site.KindPHP || held[spec.GetAccount()] {
 			continue
 		}
 		php := spec.GetPhp()
@@ -327,8 +331,11 @@ func (s *sites) Apply(ctx context.Context, obj *agentv1.DesiredObject) Result {
 	if bad != nil {
 		return *bad
 	}
+	// A held project's files are still to come: a new site's page among them
+	// would stay.
+	held := heldAccounts(s.objects)[spec.GetAccount()]
 	// An App site has no files: its app answers.
-	if spec.GetKind() != site.KindApp {
+	if spec.GetKind() != site.KindApp && !held {
 		if err := s.ensureDocumentRoot(spec); err != nil {
 			return failed("DocumentRoot", err.Error())
 		}
@@ -347,7 +354,20 @@ func (s *sites) Apply(ctx context.Context, obj *agentv1.DesiredObject) Result {
 	if r := s.publish(ctx); r != nil {
 		return *r
 	}
+	if held {
+		return whileHeld(ready())
+	}
 	return ready()
+}
+
+// relabel has SELinux know the files of an account's sites again, after others
+// took their places.
+func (s *sites) relabel(ctx context.Context, acct string) error {
+	if s.web == nil {
+		return nil
+	}
+	s.web.Relabel(account.Home(acct))
+	return s.syncWeb(ctx)
 }
 
 // Delete takes the site's routes off the edge. Its files stay in the
@@ -376,10 +396,15 @@ func (s *sites) routes() []edgeapi.Route {
 	if s.objects == nil {
 		return out
 	}
+	held := heldAccounts(s.objects)
 	for _, o := range s.objects(site.Kind) {
 		spec, bad := siteOf(o)
 		if bad != nil || o.GetDeleted() {
 			continue
+		}
+		lock := spec.GetLockSha256()
+		if held[spec.GetAccount()] {
+			lock = heldLock
 		}
 		home := account.Home(spec.GetAccount())
 		root := strings.TrimPrefix(spec.GetDocumentRoot(), home+"/")
@@ -411,7 +436,7 @@ func (s *sites) routes() []edgeapi.Route {
 				r.Home, r.Root = home, root
 			}
 			if r.Redirect == "" {
-				r.Paths, r.Lock = paths, hex.EncodeToString(spec.GetLockSha256())
+				r.Paths, r.Lock = paths, hex.EncodeToString(lock)
 			}
 			out = append(out, r)
 		}

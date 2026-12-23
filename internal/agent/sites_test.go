@@ -178,6 +178,8 @@ type fakeWeb struct {
 	tools    []*webstack.Tools
 	err      error
 	logDir   string
+	// relabelled are the homes whose files were labelled again.
+	relabelled []string
 }
 
 func (f *fakeWeb) Ensure(_ context.Context, versions []string) error {
@@ -190,6 +192,8 @@ func (f *fakeWeb) Sync(_ context.Context, sites []webstack.Site, tools *webstack
 	f.synced = append(f.synced, sites)
 	return f.err
 }
+
+func (f *fakeWeb) Relabel(home string) { f.relabelled = append(f.relabelled, home) }
 
 func (f *fakeWeb) StopIdle(context.Context, time.Time, func(string) (bool, int, error)) error {
 	return nil

@@ -163,6 +163,8 @@ func (i *installations) Apply(ctx context.Context, obj *agentv1.DesiredObject) R
 	}
 	p := i.procs
 	switch {
+	case heldAccounts(i.objects)[spec.GetAccount()]:
+		return whileHeld(ready())
 	case !p.isRoot():
 		return failed("NotRoot", "the agent must run as root to install apps")
 	case !p.units.Running():
