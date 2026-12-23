@@ -4,6 +4,7 @@ package nodes
 
 import (
 	"errors"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -139,5 +140,61 @@ func TestTunnel(t *testing.T) {
 	_ = late.Send(&agentv1.TunnelRequest{RequestId: req.GetId()})
 	if _, err := late.Receive(); code(err) != connect.CodePermissionDenied {
 		t.Errorf("a late tunnel: %v", err)
+	}
+}
+
+// TestStalledTunnels: a server's tunnels share one connection with its stream.
+// Those whose bytes nobody takes do not hold it up, however many it may have.
+func TestStalledTunnels(t *testing.T) {
+	h := newHarness(t, Config{HeartbeatInterval: 5 * time.Second})
+	n := h.enroll(h.token(nodev1.NodeRole_NODE_ROLE_WEB), "web-1")
+	agent := h.agent(n) // one connection, as an agent has
+	stream, err := agent.Connect(bg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = stream.Close() })
+	if err := stream.Send(hello("dev")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := stream.Receive(); err != nil {
+		t.Fatal(err)
+	}
+	chunk := &agentv1.TunnelRequest{Data: make([]byte, 32<<10)}
+	var sent atomic.Int64
+	const tunnels = 51 // 32 file transfers, 16 terminals and 3 downloads from backups
+	for range tunnels {
+		waiting := openTunnel(h.svc, n)
+		req := nextRequest(t, stream)
+		tun, err := agent.Tunnel(bg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := tun.Send(&agentv1.TunnelRequest{RequestId: req.GetId()}); err != nil {
+			t.Fatal(err)
+		}
+		answerTerminal(t, stream, req.GetId(), nil)
+		got := <-waiting
+		if got.err != nil || got.t == nil {
+			t.Fatalf("OpenTunnel = %v, %v", got.resp, got.err)
+		}
+		t.Cleanup(got.t.Close)
+		go func() { // until nobody takes more
+			for tun.Send(chunk) == nil {
+				sent.Add(1)
+			}
+		}()
+	}
+	// Until all of them are full.
+	for last := int64(-1); last != sent.Load(); time.Sleep(200 * time.Millisecond) {
+		last = sent.Load()
+	}
+	if sent.Load() < tunnels {
+		t.Fatalf("only %d pieces were sent: the test proves nothing", sent.Load())
+	}
+	asking := ask(h.svc, n.id, 5*time.Second)
+	answerTerminal(t, stream, nextRequest(t, stream).GetId(), nil)
+	if a := <-asking; a.err != nil || a.resp.GetOpenTerminal() == nil {
+		t.Errorf("with %d tunnels that nobody reads (%d MiB sent), the server's answer: %v, %v", tunnels, sent.Load()/32, a.resp, a.err)
 	}
 }

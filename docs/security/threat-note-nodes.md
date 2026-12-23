@@ -35,5 +35,6 @@ It is listed for the external security audit.
 - The key-encryption key is a file on the control plane. It protects database dumps and backups, not a control plane whose root account is taken. A TPM or an external KMS comes later (plan §4.6).
 - The CA is valid for 10 years. There is no procedure yet to replace it; every server would have to join again.
 - While `innkeeperd join <token>` runs, other local users can see the token in the process list, until it is used up seconds later. `innkeeperd join -` reads it from standard input instead.
+- A server that was taken over can have the control plane hold up to 64 MiB of what it sends, as its tunnels share one connection and nobody may take what comes through them. With less, one paused download cut the server off (`TestStalledTunnels`).
 - The enrollment rate limit is per process and in memory, and uses the direct peer's address, like the other public methods.
 - The address recorded for a server is the direct peer's: behind NAT it is the NAT's address.

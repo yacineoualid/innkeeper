@@ -27,6 +27,19 @@ import (
 // maxAgentMessage caps each message an agent sends.
 const maxAgentMessage = 1 << 20
 
+// All that an agent sends comes in one connection: its stream, with the
+// heartbeats, and a tunnel for each terminal, file and download. What nobody
+// takes stays in the connection's buffer, such as when somebody pauses a
+// download. Go gives the whole connection as much room as one stream by
+// default, so that a single one like that would hold up the server's
+// heartbeats too, until it counts as offline. This has room for more streams
+// than an agent has tunnels (32 files, 16 terminals and 3 downloads from
+// backups). A buffer takes memory only as it fills.
+const (
+	streamBuffer     = 1 << 20
+	connectionBuffer = 64 * streamBuffer
+)
+
 // RunAgentListener listens on addr and serves agents until ctx is
 // cancelled.
 func (s *Service) RunAgentListener(ctx context.Context, addr string) error {
@@ -53,6 +66,7 @@ func (s *Service) ServeAgents(ctx context.Context, ln net.Listener) error {
 		Protocols:         &protocols,
 		TLSConfig:         s.TLSConfig(),
 		ReadHeaderTimeout: 10 * time.Second,
+		HTTP2:             &http.HTTP2Config{MaxReceiveBufferPerStream: streamBuffer, MaxReceiveBufferPerConnection: connectionBuffer},
 		ErrorLog:          slog.NewLogLogger(s.log.Handler(), slog.LevelWarn),
 	}
 	s.log.Info("agent listener ready", "listen", ln.Addr().String(), "agent_address", s.cfg.AgentAddress)
