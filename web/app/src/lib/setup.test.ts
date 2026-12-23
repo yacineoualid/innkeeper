@@ -46,7 +46,7 @@ describe("wizard steps", () => {
       "Hosting model",
       "Roles of this server",
       "Server identity",
-      "Email health",
+      "Email",
       "Backups",
       "AI",
     ]);
@@ -168,6 +168,16 @@ describe("summarise", () => {
         "Kept",
         "Every backup for 7 days, then one a week for 4 weeks, then one a month for 6 months",
       ],
+    ]);
+    expect(summarise(SetupStep.EMAIL, a, secrets)).toEqual([
+      ["Relay", "None: nobody is written to when something is wrong"],
+    ]);
+    const email = { host: "smtp.example.com", sender: "a@example.com", user: "a" };
+    expect(summarise(SetupStep.EMAIL, create(SetupAnswersSchema, { email }), secrets)).toEqual([
+      ["Relay", "smtp.example.com, port 587"],
+      ["Emails are from", "a@example.com"],
+      ["User name", "a"],
+      ["Password", "Not set"],
     ]);
     expect(summarise(SetupStep.AI, a, secrets)).toEqual([
       ["AI provider", "Anthropic"],

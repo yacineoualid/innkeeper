@@ -22,8 +22,10 @@ import {
   SelectField,
   TextArea,
 } from "@innkeeper/ui";
+import { useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
+import { formatTime } from "../../lib/format.ts";
 import { nodeRoles } from "../../lib/nodes.ts";
 import {
   aiProviders,
@@ -36,6 +38,7 @@ import {
   profileName,
   profileOf,
   purposes,
+  relayPort,
   suggestNameservers,
   taxRegimes,
 } from "../../lib/setup.ts";
@@ -44,6 +47,7 @@ import {
 export interface SecretsDraft {
   s3SecretKey?: string;
   aiKey?: string;
+  smtpPassword?: string;
 }
 
 /** What every step gets: the answers being edited and the wizard's state. */
@@ -351,16 +355,160 @@ export function EmailChecks() {
   );
 }
 
-function EmailStep(_: StepProps) {
+function EmailStep({ answers, update, setup, secrets, setSecrets }: StepProps) {
+  const e = answers.email;
+  if (!e) return null;
   return (
     <div className="flex flex-col gap-4">
       <Intro>
-        Mail from this server reaches inboxes only if it can open port 25 to other mail servers and
-        its addresses have reverse DNS that points back. The checks take up to 20 seconds. They are
-        advice: nothing here blocks setup.
+        Innkeeper writes to owners and system administrators when a backup fails, through the SMTP
+        relay of your email provider or of a sending service. Without a relay, only the console
+        shows it. The connection is always encrypted.
       </Intro>
-      <EmailChecks />
+      <div className="grid gap-4 sm:grid-cols-[2fr_1fr]">
+        <Field
+          label="Relay"
+          value={e.host}
+          onChange={(ev) =>
+            update((a) => {
+              if (a.email) a.email.host = ev.target.value;
+            })
+          }
+          hint="Its host name, such as smtp.example.com. Leave it empty for none."
+          autoComplete="off"
+          spellCheck={false}
+        />
+        <Field
+          label="Port"
+          type="number"
+          min={1}
+          max={65535}
+          placeholder={String(relayPort)}
+          value={e.port || ""}
+          onChange={(ev) =>
+            update((a) => {
+              if (a.email) a.email.port = Number(ev.target.value) || 0;
+            })
+          }
+          hint="587, or 465 for TLS from the start."
+        />
+      </div>
+      <Field
+        label="Emails are from"
+        type="email"
+        value={e.sender}
+        onChange={(ev) =>
+          update((a) => {
+            if (a.email) a.email.sender = ev.target.value;
+          })
+        }
+        hint="An address that the relay lets you write from."
+        autoComplete="off"
+      />
+      <Field
+        label="User name"
+        value={e.user}
+        onChange={(ev) =>
+          update((a) => {
+            if (a.email) a.email.user = ev.target.value;
+          })
+        }
+        hint="Often the address itself. Leave it empty if the relay asks for no password."
+        autoComplete="off"
+        spellCheck={false}
+      />
+      {e.user.trim() !== "" && (
+        <Field
+          label="Password"
+          type="password"
+          autoComplete="off"
+          value={secrets.smtpPassword ?? ""}
+          onChange={(ev) => setSecrets({ ...secrets, smtpPassword: ev.target.value || undefined })}
+          hint={
+            setup.secrets?.smtpPassword
+              ? "One is stored, for this relay and user name. It is never shown; type a new one to replace it."
+              : "Many providers want one made for this, an app password. Stored encrypted; it is never shown again."
+          }
+        />
+      )}
+      {!setup.finishedAt && (
+        <section
+          aria-label="Email health"
+          className="flex flex-col gap-3 border-t border-line pt-4"
+        >
+          <h3 className="font-medium">Mail from this server itself</h3>
+          <Intro>
+            It reaches inboxes only if the server can open port 25 to other mail servers and its
+            addresses have reverse DNS that points back. The checks take up to 20 seconds. They are
+            advice: nothing here blocks setup.
+          </Intro>
+          <EmailChecks />
+        </section>
+      )}
     </div>
+  );
+}
+
+/** How the last emails went, and a button that sends one, for Settings. */
+export function EmailRelayStatus({ setup, canManage }: { setup: Setup; canManage: boolean }) {
+  const transport = useTransport();
+  const queryClient = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const [sentTo, setSentTo] = useState<string>();
+  const [error, setError] = useState<string>();
+  const status = setup.emailStatus;
+
+  if (!setup.answers?.email?.host) {
+    return (
+      <Notice tone="warning">
+        Nobody is written to when a backup fails. Add a relay to change that.
+      </Notice>
+    );
+  }
+
+  async function send() {
+    setBusy(true);
+    setError(undefined);
+    setSentTo(undefined);
+    try {
+      const res = await createClient(SetupService, transport).sendTestEmail({});
+      setSentTo(res.address);
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+      void queryClient.invalidateQueries();
+    }
+  }
+
+  return (
+    <>
+      {status?.problem && !error && (
+        <Notice tone="danger">
+          An email could not be sent{status.failedAt && ` (${formatTime(status.failedAt)})`}.{" "}
+          {status.problem}
+        </Notice>
+      )}
+      {status?.sentAt && (
+        <p className="text-sm text-fg-muted">
+          The relay last took an email {formatTime(status.sentAt)}.
+        </p>
+      )}
+      {error && <Notice tone="danger">{error}</Notice>}
+      {sentTo && (
+        <Notice tone="info">
+          The relay took an email to {sentTo}. If it does not arrive, look among the junk mail, and
+          check that the relay may send for the sender's domain.
+        </Notice>
+      )}
+      {canManage && (
+        <div>
+          <Button busy={busy} onClick={send}>
+            Send a test email
+          </Button>
+        </div>
+      )}
+    </>
   );
 }
 

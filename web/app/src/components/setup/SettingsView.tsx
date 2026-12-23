@@ -28,10 +28,16 @@ import {
   useInstallation,
   withDefaults,
 } from "../../lib/setup.ts";
-import { EmailChecks, type SecretsDraft, StepFields } from "./Steps.tsx";
+import { EmailChecks, EmailRelayStatus, type SecretsDraft, StepFields } from "./Steps.tsx";
 
 /** Sections that stay editable after setup, in Settings. */
-const editable = [SetupStep.IDENTITY, SetupStep.BACKUPS, SetupStep.BUSINESS, SetupStep.AI];
+const editable = [
+  SetupStep.IDENTITY,
+  SetupStep.EMAIL,
+  SetupStep.BACKUPS,
+  SetupStep.BUSINESS,
+  SetupStep.AI,
+];
 
 /** The installation's profile and setup answers, for Settings. */
 export function SettingsView({ canManage, email }: { canManage: boolean; email: string }) {
@@ -92,7 +98,13 @@ export function SettingsView({ canManage, email }: { canManage: boolean; email: 
         ))}
       {canManage && (
         <Card title="Email health">
-          <EmailChecks />
+          <div className="flex flex-col gap-3">
+            <p className="text-sm text-fg-muted">
+              Whether mail from this server itself, without a relay, would reach inboxes: it needs
+              port 25 to other mail servers, and reverse DNS that points back.
+            </p>
+            <EmailChecks />
+          </div>
         </Card>
       )}
     </div>
@@ -208,6 +220,7 @@ function Section({
             ))}
           </dl>
           {step === SetupStep.BACKUPS && <BackupPlaceAdvice />}
+          {step === SetupStep.EMAIL && <EmailRelayStatus setup={setup} canManage={canManage} />}
           {saved && <Notice tone="info">Saved.</Notice>}
           {canManage && (
             <div>

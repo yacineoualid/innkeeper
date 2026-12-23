@@ -4,6 +4,8 @@ import {
   type Backup,
   BackupKind,
   type BackupPlace,
+  type BackupProblem,
+  BackupProblemKind,
   type BackupRetention,
   BackupState,
   OldVersions,
@@ -12,6 +14,7 @@ import {
   RestoreState,
 } from "@innkeeper/api";
 import type { Tone } from "@innkeeper/ui";
+import { formatTime } from "./format.ts";
 import { formatBytes } from "./nodes.ts";
 
 // Backups of projects (ADR-0028).
@@ -108,6 +111,36 @@ export function backupSize(b: Backup): string {
   if (b.state !== BackupState.SUCCEEDED && b.state !== BackupState.INCOMPLETE) return "";
   const files = b.files === 1n ? "1 file" : `${b.files.toLocaleString("en")} files`;
   return `${files}, ${formatBytes(b.bytes)}; ${formatBytes(b.addedBytes)} added`;
+}
+
+/** What is wrong with a project's backups: a badge's label and tone, and a sentence. */
+export function describeProblem(p: BackupProblem): { label: string; tone: Tone; text: string } {
+  const which = p.at ? `The backup of ${formatTime(p.at)}` : "The last backup";
+  const more = p.detail ? ` ${p.detail}` : "";
+  switch (p.kind) {
+    case BackupProblemKind.FAILED:
+      return { label: "Failed", tone: "danger", text: `${which} failed.${more}` };
+    case BackupProblemKind.INCOMPLETE:
+      return {
+        label: "Incomplete",
+        tone: "warning",
+        text: `${which} is incomplete.${more}`,
+      };
+    case BackupProblemKind.DAMAGED:
+      return {
+        label: "Damaged",
+        tone: "danger",
+        text: `The backups may be damaged.${more} A new backup stores again what is missing.`,
+      };
+    case BackupProblemKind.MISSING:
+      return {
+        label: "Missing",
+        tone: "danger",
+        text: `There has been no good backup ${p.goodAt ? `since ${formatTime(p.goodAt)}` : "yet"}.${more}`,
+      };
+    default:
+      return { label: "Problem", tone: "warning", text: p.detail };
+  }
 }
 
 /** What a place for backups does not protect from, as sentences; none if there is nothing to say. */

@@ -19,7 +19,7 @@ import {
 } from "@innkeeper/api";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { renderWithApi } from "../test-utils.tsx";
+import { expectAccessible, renderWithApi } from "../test-utils.tsx";
 import { SettingsView } from "./SettingsView.tsx";
 
 const finished = create(SetupSchema, {
@@ -126,6 +126,80 @@ describe("SettingsView", () => {
     // Settings saves a section without marking a wizard step.
     expect(req.step).toBe(SetupStep.UNSPECIFIED);
     expect(await screen.findByText("Saved.")).toBeInTheDocument();
+  });
+
+  it("adds a relay for emails, and sends a test email", async () => {
+    const onSave = vi.fn();
+    const answers = [
+      () =>
+        new ConnectError("smtp.example.com refused the address: 550 no", Code.FailedPrecondition),
+      () => ({ address: "olive@example.org" }),
+    ];
+    let setup = finished;
+    const { container } = renderWithApi(
+      <SettingsView canManage email="olive@example.org" />,
+      createRouterTransport(({ service }) => {
+        service(SetupService, {
+          getSetup: () => create(GetSetupResponseSchema, { setup }),
+          getInstallation: () => ({ profile: finished.profile, setupFinished: true, features: [] }),
+          saveSetup: (req) => {
+            onSave(req);
+            setup = create(SetupSchema, {
+              profile: finished.profile,
+              finishedAt: finished.finishedAt,
+              answers: req.answers,
+              secrets: { smtpPassword: true },
+              emailStatus: {
+                problem: "Nothing listens at smtp.example.com:587.",
+                failedAt: timestampFromDate(new Date("2026-12-23T08:00:00Z")),
+              },
+            });
+            return { setup };
+          },
+          sendTestEmail: () => {
+            const a = answers.shift()?.();
+            if (a instanceof ConnectError) throw a;
+            return a ?? {};
+          },
+        });
+      }),
+    );
+    expect(await screen.findByText(/^Nobody is written to/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Send a test email" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Change Email" }));
+    fireEvent.change(screen.getByLabelText("Relay"), { target: { value: "smtp.example.com" } });
+    fireEvent.change(screen.getByLabelText("Port"), { target: { value: "2525" } });
+    fireEvent.change(screen.getByLabelText("Emails are from"), {
+      target: { value: "panel@example.com" },
+    });
+    expect(screen.queryByLabelText("Password")).toBeNull();
+    fireEvent.change(screen.getByLabelText("User name"), { target: { value: "panel" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "s3cret" } });
+    await expectAccessible(container);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    // The password is stored, not shown.
+    expect(await screen.findByText("smtp.example.com, port 2525")).toBeInTheDocument();
+    const req = onSave.mock.calls[0]?.[0] as SaveSetupRequest;
+    expect(req.answers?.email).toMatchObject({
+      host: "smtp.example.com",
+      port: 2525,
+      sender: "panel@example.com",
+      user: "panel",
+    });
+    expect(req.secrets?.smtpPassword).toBe("s3cret");
+    expect(screen.getByText("Stored")).toBeInTheDocument();
+    expect(container).not.toHaveTextContent("s3cret");
+    expect(screen.getByText(/Nothing listens at smtp.example.com:587/)).toBeInTheDocument();
+
+    const button = screen.getByRole("button", { name: "Send a test email" });
+    fireEvent.click(button);
+    expect(await screen.findByText(/refused the address: 550 no/)).toBeInTheDocument();
+    await waitFor(() => expect(button).toBeEnabled());
+    fireEvent.click(button);
+    expect(
+      await screen.findByText(/The relay took an email to olive@example.org/),
+    ).toBeInTheDocument();
   });
 
   it("points managers to the wizard while setup is not finished", async () => {

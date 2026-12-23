@@ -4,6 +4,7 @@ import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
 import {
   type Backup,
+  BackupProblemKind,
   BackupService,
   type BackupPlace as Place,
   type Restore,
@@ -16,6 +17,7 @@ import {
   backupSize,
   describeBackupState,
   describeItem,
+  describeProblem,
   describeRestoreState,
   goesOn,
   itemKey,
@@ -96,6 +98,13 @@ export function Backups({ projectId, canManage }: { projectId: string; canManage
           </Notice>
         )}
         {place && <PlaceNotes place={place} stored={data?.storedBytes ?? 0n} />}
+        {data?.problems
+          .filter((p) => p.kind === BackupProblemKind.MISSING)
+          .map((p) => (
+            <Notice key={p.kind} tone="danger">
+              {describeProblem(p).text}
+            </Notice>
+          ))}
         {data?.damage && (
           <Notice tone="danger">
             The backups may be damaged. {data.damage} A new backup stores again what is missing.

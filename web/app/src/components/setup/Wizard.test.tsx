@@ -116,7 +116,7 @@ describe("Wizard", () => {
     renderWithApi(<Wizard email="" />, server(setup, onSave));
     const steps = await screen.findByRole("navigation", { name: "Setup steps" });
 
-    fireEvent.click(within(steps).getByRole("button", { name: /Email health/ }));
+    fireEvent.click(within(steps).getByRole("button", { name: /Email/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Run the checks" }));
     expect(await screen.findByText("Outbound port 25 seems blocked.")).toBeInTheDocument();
     expect(screen.getByText("Problem")).toBeInTheDocument();

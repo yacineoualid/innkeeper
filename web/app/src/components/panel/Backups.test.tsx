@@ -7,6 +7,7 @@ import {
   type Backup,
   BackupKind,
   BackupPlaceSchema,
+  BackupProblemKind,
   BackupSchema,
   BackupService,
   BackupState,
@@ -56,6 +57,26 @@ function api(answer: ListBackupsResponse, calls: Record<string, (req: unknown) =
 const here = create(BackupPlaceSchema, { name: "/var/backups/innkeeper", sameDisk: true });
 
 describe("Backups", () => {
+  it("says that there has been no good backup for too long", async () => {
+    renderWithApi(
+      <Backups projectId="a1" canManage />,
+      api(
+        create(ListBackupsResponseSchema, {
+          place: here,
+          nightly: true,
+          backups: [backup("b3", BackupState.FAILED, { problem: "The disk is full." })],
+          problems: [
+            { kind: BackupProblemKind.FAILED, detail: "The disk is full." },
+            { kind: BackupProblemKind.MISSING, goodAt: at("2026-12-20T02:00:00Z") },
+          ],
+        }),
+      ),
+    );
+    expect(await screen.findByText(/^There has been no good backup since/)).toBeInTheDocument();
+    // The list below says that the last one failed, and why.
+    expect(screen.getAllByText(/The disk is full/)).toHaveLength(1);
+  });
+
   it("lists the backups, and says what they lack", async () => {
     const { container } = renderWithApi(
       <Backups projectId="a1" canManage />,

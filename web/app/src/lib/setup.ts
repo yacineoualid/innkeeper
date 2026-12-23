@@ -10,6 +10,7 @@ import {
   BackupTarget,
   BusinessSchema,
   CheckResult,
+  EmailRelaySchema,
   HostingModel,
   Nameservers,
   NodeRole,
@@ -49,7 +50,7 @@ const steps: { step: SetupStep; title: string }[] = [
   { step: SetupStep.HOSTING_MODEL, title: "Hosting model" },
   { step: SetupStep.ROLES, title: "Roles of this server" },
   { step: SetupStep.IDENTITY, title: "Server identity" },
-  { step: SetupStep.EMAIL, title: "Email health" },
+  { step: SetupStep.EMAIL, title: "Email" },
   { step: SetupStep.BACKUPS, title: "Backups" },
   { step: SetupStep.BUSINESS, title: "Business" },
   { step: SetupStep.AI, title: "AI" },
@@ -128,6 +129,9 @@ const featureNames: Record<string, string> = {
 export function featureName(f: string): string {
   return featureNames[f] ?? f;
 }
+
+/** The relay's port when none is given. */
+export const relayPort = 587;
 
 /** A choice of a radio group: its value, label and a line of help. */
 export interface Choice<T> {
@@ -223,6 +227,7 @@ function labelOf<T>(choices: Choice<T>[], value: T): string {
 export function withDefaults(answers: SetupAnswers, setup: Setup, email: string): SetupAnswers {
   const a = clone(SetupAnswersSchema, answers);
   a.identity ??= create(ServerIdentitySchema);
+  a.email ??= create(EmailRelaySchema);
   a.backups ??= create(BackupsSchema);
   a.backups.s3 ??= create(S3TargetSchema);
   a.backups.remote ??= create(RemoteTargetSchema);
@@ -305,8 +310,21 @@ export function summarise(
         ],
         ["Contact email for certificates", id?.acmeEmail || "Not answered"],
       ];
-    case SetupStep.EMAIL:
-      return [["Email health", "Checked on request; the results are advice"]];
+    case SetupStep.EMAIL: {
+      const e = a.email;
+      if (!e?.host) return [["Relay", "None: nobody is written to when something is wrong"]];
+      const rows: [string, string][] = [
+        ["Relay", `${e.host}, port ${e.port || relayPort}`],
+        ["Emails are from", e.sender || "Not answered"],
+      ];
+      if (e.user) {
+        rows.push(
+          ["User name", e.user],
+          ["Password", secrets?.smtpPassword ? "Stored" : "Not set"],
+        );
+      }
+      return rows;
+    }
     case SetupStep.BACKUPS: {
       const target = b?.target ?? BackupTarget.UNSPECIFIED;
       const rows: [string, string][] = [["Backups", labelOf(backupTargets, target)]];
