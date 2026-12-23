@@ -2,7 +2,7 @@
 
 Innkeeper backs every project up at night, encrypted, to a directory of the server or to S3-compatible storage. The decisions behind it are in [ADR-0028](../adr/0028-backups.md).
 
-> **Not finished yet.** Backups cannot be put back from the panel yet; that comes with the next change. Until then, files and databases can be put back [by hand](#putting-files-back-by-hand).
+> **Not finished yet.** The data of container apps is in the backups, but cannot be put back from the panel yet; that comes with the next change. Until then, do it [by hand](#putting-files-back-by-hand).
 
 ## Where backups go
 
@@ -72,11 +72,56 @@ The server's own MariaDB and PostgreSQL are never stopped, as they serve every p
 
 A database that cannot be copied does not stop the rest: the backup is then **Incomplete**, and names it. Of a MariaDB database with a damaged table, only that table is left out. The copies need as much free disk space in `/var/lib/innkeeper` as the databases take, for the length of the backup. When less than 1 GB would be left on the disk, the database is left out and the backup says so.
 
+## Putting something back
+
+On the project's page, **Look inside** next to a backup shows what is in it (Owner, System administrator). The project's server reads the backup for that, which takes a second or more. Choose files, folders and databases, and where they go:
+
+| | Beside what is there | In place of what is there |
+|---|---|---|
+| Files and folders | Into a new folder in the project's home, named after the backup's time, such as `restored-2026-12-22-0118` | Each takes the place of the one that is there. What is newer in it goes |
+| Databases | Each into a new one, named after the backup's day, such as `alice_shop_1222` | Each is emptied and filled again |
+| What is there now | Stays as it is | Is backed up first |
+| Can go | Everything in the backup but the data of container apps | The same, but for all of the home at once, all of `sites` at once, and databases that the project no longer has |
+
+To put a website back that is broken, choose its folder in `sites` and its database, **in place**.
+
+To look at an old state of a website first, put its folder beside what is there, make a new site, and copy what is in its `public` into that site's `public` (copy rather than move: copies get the web servers' group).
+
+**A new database has no users yet.** Give one rights on it under **Databases**, or look at it with phpMyAdmin or Adminer there.
+
+### In place
+
+1. The present state is backed up, as **Before something was put back**. That backup is kept for 7 days, whatever is chosen in Settings. If it fails, nothing is changed.
+2. Everything is fetched from the backup, next to where it goes. If something is missing or does not fit on the disk, nothing is changed.
+3. The databases' users are shut out and their sessions ended, so that no program sees a database that is half there. Then the databases are filled. If one cannot be, **all of them get back what they had**, and the files are not touched.
+4. Each folder takes the place of the old one in a single step. Visitors meet either the old or the new one, never half of one.
+5. The databases' users may enter again, and web apps, workers and container apps that work in one of the folders are restarted.
+
+A site whose database is being filled says for that time that it cannot reach it. WordPress does not offer its installer to anybody meanwhile, as it would with an empty database.
+
+**To undo it**, put the same parts back from the backup that was made before.
+
+It needs room on the server's disk for the files, and for two copies of each database, until it is done.
+
+A restore goes on when the agent or the server restarts in the middle. One runs at a time per server, and the project is not backed up meanwhile.
+
+### What comes back
+
+- **Files** as they were: their content, modes, times and links. FIFOs, sockets and devices are left out, and so are set-user-ID bits and extended attributes. A link on its own cannot be chosen: it comes back with the folder that it is in.
+- **MariaDB databases** with their views, routines, triggers and events. These belong to the database's own locked user afterwards ([why](databases.md)). One that names something that is gone cannot be made again; the page then says **Done, but not all** and names it.
+- **PostgreSQL databases** as a whole or not at all.
+
+**Files are written by the project's own user, in its sandbox**, and databases with the project's rights only. What somebody put into a backup can do no more when it comes back than the project could itself.
+
+Not yet: the data of container apps, and downloads. Both come with the next change.
+
 ## Removing a project
 
 A project's backups stay where they are when the project is removed, but the panel no longer lists them. Keeping them for a while, and deleting them, comes later.
 
 ## Putting files back by hand
+
+The panel does this for you ([above](#putting-something-back)). By hand, it also works on another computer, and without Innkeeper.
 
 Each project has a [restic](https://restic.net) repository of its own, `projects/<project's ID>` in the directory, or `innkeeper/projects/<project's ID>` in the bucket. Its password is random. Innkeeper keeps it sealed in its database, and gives it to the project's server for the length of a backup only.
 
@@ -137,6 +182,9 @@ pg_restore --no-owner --no-privileges -h 127.0.0.1 -p 5433 -U alice_app -d alice
 | restic | 0.20.0, downloaded for the first backup from its project's releases on GitHub and checked against the SHA-256 that the agent knows; `/opt/innkeeper/tools` |
 | What a backup is told | `/var/lib/innkeeper/backup/<project>`, root's. The password, the bucket's key and the databases' copies are there only while it runs |
 | Who copies the databases | A temporary user with rights on the project's databases only, as those of [phpMyAdmin and Adminer](databases.md), dropped once it is done |
+| What reads a backup | `innkeeper-backup-read-<random>.service`, as the same user in the same kind of sandbox, without the right to read others' files |
+| What unpacks files | `innkeeper-restore-<random>.scope`, as the project's own user, in its cage |
+| How far a restore is | `/var/lib/innkeeper/restore/<project>`, root's. The password and the databases' copies are there only while it runs. In the home, `.innkeeper-restore-…` has the files until they are in place |
 | What ends the pause | The service itself, and a timer of its own, `innkeeper-backup-release-<project>` |
 | What it read of a bucket | `/var/cache/innkeeper-backup/<project>`, encrypted |
 
@@ -152,4 +200,7 @@ A backup needs 80 to 130 MB of memory for a project of usual size. A server that
 | "The backup did not end as it should: it was cut short" | The server restarted, or the service was stopped. The next backup goes on from what is there |
 | "The … database … could not be backed up" | The rest is in the backup. The message gives the reason: too little room on the server's disk, a damaged table, or a database that is not there yet |
 | "Taken while the project was running" | If it is there every night, the project changes too much in too short a time, or has very many files. Its backups are of use still, but busy files may be damaged in them |
+| "The present state could not be backed up first, so nothing was changed" | The message gives the reason. If there is no room for one more backup, put the parts back beside what is there |
+| "… Everything is as it was before" | A database of the backup could not be loaded, for the reason that the message gives. Put it back beside what is there to look at it |
+| "… could not get back what it had, and is empty now" | Neither the backup's nor the present one could be loaded, usually because the disk is full. Make room, then put the database back from **Before something was put back** |
 | "The backups may be damaged" | The disk or the storage lost something. Check it. A new backup stores again what is missing; if the message comes back a week later, choose another place |
