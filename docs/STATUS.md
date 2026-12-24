@@ -420,7 +420,7 @@ For the owner besides, whenever it suits:
   - A new page is fetched before the old one's time is over. If the site fails, visitors get the last page that worked, for up to an hour.
   - Updates, restores, builds and restarts empty it, and a button does. WordPress will do so by itself with the next pull request.
 - P1 slice 13, fourth pull request, and the slice is whole: **WordPress empties the page cache by itself** when something changes that visitors see, with a small plugin that comes and goes with the cache. The project's page shows the share of kept answers, and there are a [threat note](security/threat-note-edge.md#the-page-cache) and checks for real servers.
-  - The checks of the page cache passed on real servers of both systems (2026-12-24), and so did the whole browser test on Ubuntu, with slices 12 and 13 in it.
+  - On GitHub's machines (2026-12-24), **every check passed on both systems** with slices 12 and 13 in it: the whole browser test with its 54 steps, the exit check, and disk limits on six kinds of disks.
 
 ## Next
 
