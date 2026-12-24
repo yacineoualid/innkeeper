@@ -11,11 +11,10 @@ Slices 1 to 11 of P1 are built and tried in the lab. P1's exit is met there: fro
 What `v0.1.0` waits for, in order ([ADR-0030](adr/0030-the-exit-check-and-the-first-release.md), decisions 12 to 16):
 
 1. **One pull request brings everything into `main`**, the owner merges it, and the others are closed.
-2. **The repository becomes public.** GitHub's checks have not run since 2026-12-18: a private repository's minutes are limited, and a public one's cost nothing. Before: the [settings to turn on](releases.md#settings-to-turn-on-before-the-first-public-release).
-3. **The checks run green on `main`**, the server checks among them. Every change since 2026-12-18 was tried in the lab only.
-4. **The owner tags `v0.1.0-rc.1`** ([how](releases.md#make-a-release)). It is the release workflow's first run with a tag.
-5. **The exit check passes on two rented servers**, Ubuntu 24.04 and AlmaLinux 9, installed from that pre-release, with Let's Encrypt and a real restart. The owner goes the way once by hand, with [the guide](admin/first-server.md).
-6. **The owner tags `v0.1.0`.**
+2. **The checks run green**, the server checks among them. The repository is public since 2026-12-24, and GitHub's checks run again, for the first time since 2026-12-18. What they found is under [Done](#done), at the end. Still to turn on: the [settings](releases.md#settings-to-turn-on-before-the-first-public-release).
+3. **The owner tags `v0.1.0-rc.1`** ([how](releases.md#make-a-release)). It is the release workflow's first run with a tag.
+4. **The exit check passes on two rented servers**, Ubuntu 24.04 and AlmaLinux 9, installed from that pre-release, with Let's Encrypt and a real restart. The owner goes the way once by hand, with [the guide](admin/first-server.md).
+5. **The owner tags `v0.1.0`.**
 
 For the owner besides, whenever it suits:
 
@@ -389,11 +388,18 @@ For the owner besides, whenever it suits:
     - the whole browser test but its step on applied limits, 52 steps in one run each, on a fresh Ubuntu 24.04 and a fresh AlmaLinux 9.9. On Ubuntu, runs before it found a race in the test itself, and the one in the guard of ports above;
     - the exit check, in 2 minutes 26 seconds on Ubuntu and 3 minutes 20 seconds on AlmaLinux, and a restart of the system after it. On Ubuntu also an update before the restart, from an earlier build packed as `v0.1.0-rc.1`;
     - the files of a release, without signing and publishing.
-  - Not tried: GitHub's runners, Let's Encrypt, a real network, SELinux, whose policy was only read for the way containers start now, IPv6, and the release workflow with a tag.
+  - **What GitHub's runners found then** (2026-12-24), the first to have SELinux, AppArmor and the kernel's limits:
+    - *No PHP site and no database tool started on AlmaLinux*: SELinux knows `/run` as `/var/run`, and refused the rule for the PHP sockets.
+    - *No backup started on AlmaLinux*: systemd may not make the empty files in the backups' sandbox over which it mounts those that they need. The agent loads a policy module with that one permission (ADR-0028). A service of a backup that fails now also says why.
+    - *A new WordPress or Laravel app answered "forbidden" on AlmaLinux*: its files kept the label of the place where they were made.
+    - On the way: *an installation in the first minutes of a new Ubuntu server could fail*, as the server updates itself then. The installer and the agent wait for that.
+    - *A restore refused* where Innkeeper's database user is the one that set PostgreSQL up.
+    - Five faults were in the tests. Ubuntu is checked in a virtual machine of its own now, like AlmaLinux ([testing](testing.md#server-checks)).
+  - Not tried: Let's Encrypt, a real network, IPv6, and the release workflow with a tag.
 
 ## Next
 
-1. **What is left of P1** after `v0.1.0`: disk quotas (slice 12) and NGINX for busy PHP sites (slice 13), see the [P1 plan](p1-plan.md).
+1. **What is left of P1** after `v0.1.0`: disk quotas (slice 12; [ADR-0031](https://github.com/yacineoualid/innkeeper/pull/98) proposes how, and has four questions for the owner) and NGINX for busy PHP sites (slice 13), see the [P1 plan](p1-plan.md).
 2. **On the two rented servers**, once they are there:
    - the noisy-neighbour timings with more CPUs (ADR-0005), and the static-file races with at least 4 (ADR-0017), after which both can be accepted;
    - the edge spike (`spikes/edge`) with the two origins on the two servers (ADR-0006).
