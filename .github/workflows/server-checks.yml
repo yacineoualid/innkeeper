@@ -332,6 +332,8 @@ jobs:
           IK_PUBLIC_IPV4: 192.0.2.10
           IK_EXIT_REPORT: ${{ runner.temp }}/exit.md
           IK_THEN: ${{ github.workspace }}/test/server/vm.sh restart
+          IK_BACK: ${{ github.workspace }}/test/server/vm.sh back
+          IK_QUOTA_CHECK: ${{ github.workspace }}/test/server/vm.sh ssh /root/ik/test/server/quotas.sh
         run: pnpm --filter @innkeeper/e2e exit
       - name: Report
         if: always() && steps.kvm.outputs.available == 'true'

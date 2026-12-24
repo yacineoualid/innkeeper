@@ -161,6 +161,8 @@ func short(list []db.AlertsToTellRow) string {
 		name = "the disk " + a.Subject + " of " + a.Server
 	case kindService, kindServer:
 		name = a.Server
+	case kindProject:
+		name = "the project " + a.Subject
 	}
 	if len(list) > 1 {
 		name = fmt.Sprintf("%s and %d more", name, len(list)-1)
@@ -169,8 +171,12 @@ func short(list []db.AlertsToTellRow) string {
 }
 
 func (s *Service) link(a db.AlertsToTellRow) string {
-	if a.AccountID != nil {
-		return s.cfg.PublicURL + "/panel/projects/" + a.AccountID.String() + "/sites"
+	if a.ProjectID != nil {
+		link := s.cfg.PublicURL + "/panel/projects/" + a.ProjectID.String()
+		if a.SiteID != nil {
+			link += "/sites"
+		}
+		return link
 	}
 	return s.cfg.PublicURL + "/console/servers/" + a.NodeID.String()
 }

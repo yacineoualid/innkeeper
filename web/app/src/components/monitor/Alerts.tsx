@@ -2,7 +2,7 @@
 
 import { timestampMs } from "@bufbuild/protobuf/wkt";
 import { useQuery } from "@connectrpc/connect-query";
-import { type Alert, MonitorService } from "@innkeeper/api";
+import { type Alert, AlertKind, MonitorService } from "@innkeeper/api";
 import { Badge, Card, Notice } from "@innkeeper/ui";
 import { Link } from "@tanstack/react-router";
 import { errorMessage } from "../../lib/errors.ts";
@@ -56,7 +56,7 @@ function AlertList({ label, alerts }: { label: string; alerts: Alert[] }) {
             {a.accountId ? (
               <Link
                 to="/panel/projects/$projectId/{-$section}"
-                params={sectionParams(a.accountId, "sites")}
+                params={sectionParams(a.accountId, a.siteId ? "sites" : "overview")}
                 className="font-medium break-all underline-offset-4 hover:underline"
               >
                 {a.project}
@@ -98,6 +98,21 @@ export function AlertNotices({ accountId, nodeId }: { accountId?: string; nodeId
   return open.map((a) => (
     <Notice key={a.id} tone={a.grave ? "danger" : "warning"}>
       {a.summary} {when(a)}
+      {a.kind === AlertKind.PROJECT && a.accountId === accountId && (
+        <p className="mt-2">
+          {a.grave &&
+            "Uploads, sign-ins and updates fail, and programs say “Disk quota exceeded” or “No space left on device”. "}
+          Delete what is not needed, such as old logs, archives and copies in{" "}
+          <Link
+            to="/panel/projects/$projectId/{-$section}"
+            params={sectionParams(accountId, "files")}
+            className="underline underline-offset-4"
+          >
+            Files
+          </Link>
+          , or have the project’s limit raised in the console, under Accounts.
+        </p>
+      )}
     </Notice>
   ));
 }

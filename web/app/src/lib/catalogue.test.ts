@@ -33,6 +33,13 @@ describe("what an app needs", () => {
     expect(short[0]).toContain("may use 512 MiB of memory, and Ghost needs about 700 MiB");
     expect(short[1]).toContain("1.0 GiB of free disk space");
   });
+  it("warns of a project's own limit on disk space", () => {
+    expect(shortages(ghost, 0n, 0n, 1800n * mib)).toEqual([]);
+    expect(shortages(ghost, 0n, 0n, 300n * mib)).toEqual([
+      "This project has 300 MiB of its disk space left, and Ghost needs about 1.8 GiB. Raise the project's limit first, or delete what is not needed.",
+    ]);
+    expect(shortages(ghost, 0n, 0n, 0n)).toHaveLength(1);
+  });
   it("does not warn of what is not known", () => {
     expect(shortages(ghost, 0n, 0n)).toEqual([]);
   });

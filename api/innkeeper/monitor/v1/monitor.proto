@@ -60,6 +60,9 @@ enum AlertKind {
   ALERT_KIND_CERTIFICATE = 4;
   // A site does not answer; the subject is its domain.
   ALERT_KIND_SITE = 5;
+  // A project has used nearly all of its disk space, or all of it; the subject
+  // is its name.
+  ALERT_KIND_PROJECT = 6;
 }
 
 // TimeRange is how far back to look, from now.

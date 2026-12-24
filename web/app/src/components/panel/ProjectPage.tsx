@@ -6,7 +6,7 @@ import { Badge, Notice } from "@innkeeper/ui";
 import { Link } from "@tanstack/react-router";
 import { useRef } from "react";
 import { errorMessage } from "../../lib/errors.ts";
-import { describeState, refreshInterval, stateDetail } from "../../lib/hosting.ts";
+import { describeState, diskLeft, refreshInterval, stateDetail } from "../../lib/hosting.ts";
 import { type ProjectSection, projectSection, projectSections } from "../../lib/projects.ts";
 import { can, Permission, useCurrentUser } from "../../lib/session.ts";
 import { AlertNotices } from "../monitor/Alerts.tsx";
@@ -130,7 +130,11 @@ function Section({
     case "apps":
       return (
         <>
-          <CatalogueCard {...props} memoryLimit={project.limits?.memoryBytes ?? 0n} />
+          <CatalogueCard
+            {...props}
+            memoryLimit={project.limits?.memoryBytes ?? 0n}
+            diskLeft={diskLeft(project)}
+          />
           <ProcessesCard {...props} />
           <ContainerAppsCard {...props} />
         </>

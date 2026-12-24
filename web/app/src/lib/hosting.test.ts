@@ -11,6 +11,7 @@ import {
   describeLimits,
   describeServer,
   describeState,
+  diskLeft,
   draftFrom,
   formatCpu,
   isDiskLimitIdle,
@@ -109,6 +110,13 @@ describe("disk space", () => {
     expect(describeDisk(account(0n, { used: 3n << 20n }))).toBe("3.0 MiB, no limit");
     expect(describeDisk(account(10n))).toBe("Up to 10.0 GiB");
     expect(describeDisk(account(0n))).toBe("No limit");
+  });
+
+  it("says what a limit leaves", () => {
+    expect(diskLeft(account(1n, { used: 1n << 29n }))).toBe(1n << 29n);
+    expect(diskLeft(account(1n, { used: 1n << 31n }))).toBe(0n);
+    expect(diskLeft(account(0n, { used: 1n }))).toBeUndefined();
+    expect(diskLeft(account(1n))).toBeUndefined();
   });
 
   it("speaks of files only when they run out first", () => {

@@ -13,7 +13,7 @@ import (
 )
 
 const alertsToTell = `-- name: AlertsToTell :many
-SELECT a.id, a.kind, a.subject, a.node_id, a.site_id, a.grave, a.summary, a.began_at, a.ended_at, a.told_at, a.told_grave, a.end_told, n.name AS server, s.name AS site, p.id AS account_id, p.name AS project, (
+SELECT a.id, a.kind, a.subject, a.node_id, a.site_id, a.grave, a.summary, a.began_at, a.ended_at, a.told_at, a.told_grave, a.end_told, a.account_id, n.name AS server, s.name AS site, p.id AS project_id, p.name AS project, (
         SELECT count(*) FROM alerts o
         WHERE o.kind = a.kind AND o.subject = a.subject AND o.node_id = a.node_id AND o.id <> a.id
             AND o.told_at > $1::timestamptz
@@ -21,7 +21,7 @@ SELECT a.id, a.kind, a.subject, a.node_id, a.site_id, a.grave, a.summary, a.bega
 FROM alerts a
 JOIN nodes n ON n.id = a.node_id
 LEFT JOIN sites s ON s.id = a.site_id
-LEFT JOIN hosting_accounts p ON p.id = s.account_id
+LEFT JOIN hosting_accounts p ON p.id = COALESCE(a.account_id, s.account_id)
 WHERE a.ended_at IS NULL OR NOT a.end_told
 ORDER BY a.grave DESC, a.began_at, a.id
 `
@@ -39,9 +39,10 @@ type AlertsToTellRow struct {
 	ToldAt    *time.Time
 	ToldGrave bool
 	EndTold   bool
+	AccountID *uuid.UUID
 	Server    string
 	Site      *string
-	AccountID *uuid.UUID
+	ProjectID *uuid.UUID
 	Project   *string
 	Lately    int64
 }
@@ -70,9 +71,10 @@ func (q *Queries) AlertsToTell(ctx context.Context, since time.Time) ([]AlertsTo
 			&i.ToldAt,
 			&i.ToldGrave,
 			&i.EndTold,
+			&i.AccountID,
 			&i.Server,
 			&i.Site,
-			&i.AccountID,
+			&i.ProjectID,
 			&i.Project,
 			&i.Lately,
 		); err != nil {
@@ -87,19 +89,20 @@ func (q *Queries) AlertsToTell(ctx context.Context, since time.Time) ([]AlertsTo
 }
 
 const beginAlert = `-- name: BeginAlert :exec
-INSERT INTO alerts (kind, subject, node_id, site_id, grave, summary, began_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO alerts (kind, subject, node_id, site_id, account_id, grave, summary, began_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 ON CONFLICT DO NOTHING
 `
 
 type BeginAlertParams struct {
-	Kind    string
-	Subject string
-	NodeID  uuid.UUID
-	SiteID  *uuid.UUID
-	Grave   bool
-	Summary string
-	Now     time.Time
+	Kind      string
+	Subject   string
+	NodeID    uuid.UUID
+	SiteID    *uuid.UUID
+	AccountID *uuid.UUID
+	Grave     bool
+	Summary   string
+	Now       time.Time
 }
 
 func (q *Queries) BeginAlert(ctx context.Context, arg BeginAlertParams) error {
@@ -108,6 +111,7 @@ func (q *Queries) BeginAlert(ctx context.Context, arg BeginAlertParams) error {
 		arg.Subject,
 		arg.NodeID,
 		arg.SiteID,
+		arg.AccountID,
 		arg.Grave,
 		arg.Summary,
 		arg.Now,
@@ -195,10 +199,10 @@ SELECT a.id, a.kind, a.subject, a.grave, a.summary, a.began_at, a.ended_at, a.no
 FROM alerts a
 JOIN nodes n ON n.id = a.node_id
 LEFT JOIN sites s ON s.id = a.site_id
-LEFT JOIN hosting_accounts p ON p.id = s.account_id
+LEFT JOIN hosting_accounts p ON p.id = COALESCE(a.account_id, s.account_id)
 WHERE (a.ended_at IS NULL OR a.ended_at >= $1::timestamptz)
     AND ($2::uuid IS NULL OR p.id = $2)
-    AND ($3::boolean OR a.site_id IS NOT NULL)
+    AND ($3::boolean OR p.id IS NOT NULL)
 ORDER BY a.ended_at DESC NULLS FIRST, a.grave DESC, a.began_at DESC, a.id
 LIMIT 500
 `
@@ -295,6 +299,54 @@ func (q *Queries) ListDomainsOfSites(ctx context.Context) ([]ListDomainsOfSitesR
 	return items, nil
 }
 
+const listProjectDisks = `-- name: ListProjectDisks :many
+SELECT a.id, a.name, a.node_id, a.disk_bytes, m.disk_used::bigint AS disk_used, m.files::bigint AS files
+FROM hosting_accounts a
+JOIN LATERAL (
+    SELECT s.disk_used, s.files FROM project_samples s
+    WHERE s.account_id = a.id AND s.minutes = 1 AND s.at >= $1 ORDER BY s.at DESC LIMIT 1
+) m ON m.disk_used IS NOT NULL
+WHERE a.removed_at IS NULL AND a.disk_bytes > 0
+`
+
+type ListProjectDisksRow struct {
+	ID        uuid.UUID
+	Name      string
+	NodeID    uuid.UUID
+	DiskBytes int64
+	DiskUsed  int64
+	Files     int64
+}
+
+// What the projects with a limit on disk space have on their servers' disks,
+// as of the last minute that was measured since some time.
+func (q *Queries) ListProjectDisks(ctx context.Context, since time.Time) ([]ListProjectDisksRow, error) {
+	rows, err := q.db.Query(ctx, listProjectDisks, since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListProjectDisksRow{}
+	for rows.Next() {
+		var i ListProjectDisksRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.NodeID,
+			&i.DiskBytes,
+			&i.DiskUsed,
+			&i.Files,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSiteChecks = `-- name: ListSiteChecks :many
 SELECT s.id, s.name, a.node_id, d.name AS domain, c.checked_at, c.good, c.bad, c.problem
 FROM sites s
@@ -346,7 +398,7 @@ func (q *Queries) ListSiteChecks(ctx context.Context) ([]ListSiteChecksRow, erro
 }
 
 const lockAlerts = `-- name: LockAlerts :many
-SELECT id, kind, subject, node_id, site_id, grave, summary, began_at, ended_at, told_at, told_grave, end_told FROM alerts WHERE ended_at IS NULL ORDER BY began_at, id FOR UPDATE
+SELECT id, kind, subject, node_id, site_id, grave, summary, began_at, ended_at, told_at, told_grave, end_told, account_id FROM alerts WHERE ended_at IS NULL ORDER BY began_at, id FOR UPDATE
 `
 
 // What is wrong as far as is known.
@@ -372,6 +424,7 @@ func (q *Queries) LockAlerts(ctx context.Context) ([]Alert, error) {
 			&i.ToldAt,
 			&i.ToldGrave,
 			&i.EndTold,
+			&i.AccountID,
 		); err != nil {
 			return nil, err
 		}

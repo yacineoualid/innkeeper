@@ -38,13 +38,24 @@ FROM server_samples
 WHERE minutes = 1 AND at >= @since
 ORDER BY node_id, at DESC;
 
+-- name: ListProjectDisks :many
+-- What the projects with a limit on disk space have on their servers' disks,
+-- as of the last minute that was measured since some time.
+SELECT a.id, a.name, a.node_id, a.disk_bytes, m.disk_used::bigint AS disk_used, m.files::bigint AS files
+FROM hosting_accounts a
+JOIN LATERAL (
+    SELECT s.disk_used, s.files FROM project_samples s
+    WHERE s.account_id = a.id AND s.minutes = 1 AND s.at >= @since ORDER BY s.at DESC LIMIT 1
+) m ON m.disk_used IS NOT NULL
+WHERE a.removed_at IS NULL AND a.disk_bytes > 0;
+
 -- name: LockAlerts :many
 -- What is wrong as far as is known.
 SELECT * FROM alerts WHERE ended_at IS NULL ORDER BY began_at, id FOR UPDATE;
 
 -- name: BeginAlert :exec
-INSERT INTO alerts (kind, subject, node_id, site_id, grave, summary, began_at)
-VALUES (@kind, @subject, @node_id, sqlc.narg('site_id'), @grave, @summary, @now)
+INSERT INTO alerts (kind, subject, node_id, site_id, account_id, grave, summary, began_at)
+VALUES (@kind, @subject, @node_id, sqlc.narg('site_id'), sqlc.narg('account_id'), @grave, @summary, @now)
 ON CONFLICT DO NOTHING;
 
 -- name: ChangeAlert :exec
@@ -60,7 +71,7 @@ DELETE FROM alerts WHERE ended_at < @before::timestamptz;
 -- name: AlertsToTell :many
 -- What is wrong, and what is over and was told, with how often people were told
 -- of the same thing lately.
-SELECT a.*, n.name AS server, s.name AS site, p.id AS account_id, p.name AS project, (
+SELECT a.*, n.name AS server, s.name AS site, p.id AS project_id, p.name AS project, (
         SELECT count(*) FROM alerts o
         WHERE o.kind = a.kind AND o.subject = a.subject AND o.node_id = a.node_id AND o.id <> a.id
             AND o.told_at > @since::timestamptz
@@ -68,7 +79,7 @@ SELECT a.*, n.name AS server, s.name AS site, p.id AS account_id, p.name AS proj
 FROM alerts a
 JOIN nodes n ON n.id = a.node_id
 LEFT JOIN sites s ON s.id = a.site_id
-LEFT JOIN hosting_accounts p ON p.id = s.account_id
+LEFT JOIN hosting_accounts p ON p.id = COALESCE(a.account_id, s.account_id)
 WHERE a.ended_at IS NULL OR NOT a.end_told
 ORDER BY a.grave DESC, a.began_at, a.id;
 
@@ -85,10 +96,10 @@ SELECT a.id, a.kind, a.subject, a.grave, a.summary, a.began_at, a.ended_at, a.no
 FROM alerts a
 JOIN nodes n ON n.id = a.node_id
 LEFT JOIN sites s ON s.id = a.site_id
-LEFT JOIN hosting_accounts p ON p.id = s.account_id
+LEFT JOIN hosting_accounts p ON p.id = COALESCE(a.account_id, s.account_id)
 WHERE (a.ended_at IS NULL OR a.ended_at >= @since::timestamptz)
     AND (sqlc.narg('account_id')::uuid IS NULL OR p.id = sqlc.narg('account_id'))
-    AND (@servers::boolean OR a.site_id IS NOT NULL)
+    AND (@servers::boolean OR p.id IS NOT NULL)
 ORDER BY a.ended_at DESC NULLS FIRST, a.grave DESC, a.began_at DESC, a.id
 LIMIT 500;
 

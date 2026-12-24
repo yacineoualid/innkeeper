@@ -19,17 +19,24 @@ export function describeNeeds(app: Pick<CatalogApp, "memoryBytes" | "diskBytes">
 
 /**
  * What an app needs and there is not enough of, in sentences. A free space
- * of 0 is not known: the server did not say.
+ * of 0 is not known: the server did not say. The project's own is what its
+ * limit leaves, and undefined without a limit that holds.
  */
 export function shortages(
   app: Pick<CatalogApp, "name" | "memoryBytes" | "diskBytes">,
   memoryLimit: bigint,
   freeDisk: bigint,
+  ownDisk?: bigint,
 ): string[] {
   const out: string[] = [];
   if (memoryLimit > 0n && memoryLimit < app.memoryBytes) {
     out.push(
       `This project may use ${formatBytes(memoryLimit)} of memory, and ${app.name} needs about ${formatBytes(app.memoryBytes)}. Raise the project's limit first, or it will be stopped again and again.`,
+    );
+  }
+  if (ownDisk !== undefined && ownDisk < app.diskBytes) {
+    out.push(
+      `This project has ${formatBytes(ownDisk)} of its disk space left, and ${app.name} needs about ${formatBytes(app.diskBytes)}. Raise the project's limit first, or delete what is not needed.`,
     );
   }
   if (freeDisk > 0n && freeDisk < app.diskBytes) {

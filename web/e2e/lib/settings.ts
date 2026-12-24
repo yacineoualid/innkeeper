@@ -29,6 +29,9 @@
  * - IK_EXIT_REPORT: a file for the times, as a Markdown table.
  * - IK_THEN: a command to run afterwards, which restarts the server or
  *   updates Innkeeper. All that ran must then run again.
+ * - IK_BACK: a command that waits until the server has started again. With it,
+ *   the test turns disk limits on, and restarts the server from the console.
+ * - IK_QUOTA_CHECK: how to run test/server/quotas.sh as root on the server.
  */
 const setupURL = process.env.IK_SETUP_URL ?? "";
 
@@ -53,4 +56,6 @@ export const settings = {
   exitReport: process.env.IK_EXIT_REPORT ?? "",
   // biome-ignore lint/suspicious/noThenProperty: nobody awaits the settings
   then: (process.env.IK_THEN ?? "").trim(),
+  back: (process.env.IK_BACK ?? "").trim(),
+  quotaCheck: (process.env.IK_QUOTA_CHECK ?? "").trim(),
 };

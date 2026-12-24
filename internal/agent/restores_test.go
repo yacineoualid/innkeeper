@@ -548,6 +548,13 @@ func TestRestoreFails(t *testing.T) {
 	}
 	b.wantBefore()
 
+	// The disk has room, and the project's folders show how little of it is its.
+	little := func(dir string) (uint64, error) {
+		if filepath.Base(dir) == "home" {
+			return 1 << 40, nil
+		}
+		return 3, nil
+	}
 	for name, tc := range map[string]struct {
 		change func(b *restoreBed)
 		items  []*agentv1.RestoreItem
@@ -556,6 +563,7 @@ func TestRestoreFails(t *testing.T) {
 		"not in the backup":  {nil, []*agentv1.RestoreItem{databaseItem("alice_press", "alice_press"), fileItem("sites/none")}, "~/sites/none: it is not in the backup. Nothing was changed."},
 		"no such database":   {func(b *restoreBed) { _ = os.Remove(b.snap + "/databases/mariadb/alice_press.sql") }, all(), "the database alice_press: it is not in the backup. Nothing was changed."},
 		"a link":             {nil, []*agentv1.RestoreItem{fileItem("sites/press/public/link")}, "~/sites/press/public/link: a link is put back only with the folder that it is in. Nothing was changed."},
+		"no room of its own": {func(b *restoreBed) { b.r.host.Free = little }, all(), "~/sites/press: the project has not enough disk space for it: it takes 0 MB, and 0 MB are left. Nothing was changed."},
 		"no room":            {func(b *restoreBed) { b.r.host.Free = func(string) (uint64, error) { return backup.MinFree, nil } }, all(), "~/sites/press: there is not enough room for it on the server's disk: it takes 0 MB. Nothing was changed."},
 		"a link in the way":  {func(b *restoreBed) { b.link("sites/press", b.root+"/snap/files/sites/press") }, []*agentv1.RestoreItem{fileItem("sites/press/public")}, "~/sites/press/public: open press (it must be a folder, not a link): not a directory. Nothing was changed."},
 		"unpacking fails":    {func(b *restoreBed) { b.r.unpack = failedUnpack }, all(), "~/sites/press: write public/index.php: disk quota exceeded. Nothing was changed."},

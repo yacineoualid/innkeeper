@@ -83,6 +83,7 @@ const kinds: Record<AlertKind, string> = {
   [AlertKind.SERVER]: "Server silent",
   [AlertKind.CERTIFICATE]: "Certificate",
   [AlertKind.SITE]: "Site down",
+  [AlertKind.PROJECT]: "Disk space",
 };
 
 /** What an alert is about, in a word or two. */
