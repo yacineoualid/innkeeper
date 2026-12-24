@@ -26,16 +26,11 @@ jobs:
       matrix:
         include:
           - name: Ubuntu 24.04
-            image: https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img
-            sums: SHA256SUMS
-            ext4: true
+            os: ubuntu
           - name: AlmaLinux 9
-            image: https://repo.almalinux.org/almalinux/9/cloud/x86_64/images/AlmaLinux-9-GenericCloud-latest.x86_64.qcow2
-            sums: CHECKSUM
-            ext4: false
+            os: almalinux
     env:
-      VM_IMAGE: ${{ matrix.image }}
-      VM_SUMS: ${{ matrix.sums }}
+      VM_OS: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Start the virtual machine
@@ -53,7 +48,7 @@ jobs:
           test/server/vm.sh restart
           run check
       - name: Take the module away
-        if: matrix.ext4
+        if: matrix.os == 'ubuntu'
         run: |
           run() { test/server/vm.sh ssh /root/ik/spikes/quotas/run.sh "$1" | tee -a "$GITHUB_STEP_SUMMARY"; }
           run break

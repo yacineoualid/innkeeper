@@ -80,6 +80,10 @@ func (ExecRunner) Run(ctx context.Context, env []string, name string, args ...st
 		}
 		defer unlock()
 	}
+	return execute(ctx, env, name, args...)
+}
+
+func execute(ctx context.Context, env []string, name string, args ...string) error {
 	// The commands and their arguments come from this package: package
 	// names from a fixed list and versions checked against site.PHPVersions.
 	// They run with the usual umask, 022: the agent's unit sets 077, under
@@ -87,12 +91,30 @@ func (ExecRunner) Run(ctx context.Context, env []string, name string, args ...st
 	// root only. The shell only sets it; the command and its arguments are
 	// passed as its positional parameters, never parsed.
 	shArgs := append([]string{"-c", `umask 022 && exec "$0" "$@"`, name}, args...)
-	cmd := exec.CommandContext(ctx, "/bin/sh", shArgs...) //nolint:gosec // see above
-	cmd.Env = append(os.Environ(), env...)
+	if name == "apt-get" {
+		shArgs = append(shArgs, "-o", "DPkg::Lock::Timeout="+strconv.Itoa(int(aptPatience.Seconds())))
+	}
 	var out bytes.Buffer
-	cmd.Stdout = &out
-	cmd.Stderr = &out
-	if err := cmd.Run(); err != nil {
+	run := func() error {
+		out.Reset()
+		cmd := exec.CommandContext(ctx, "/bin/sh", shArgs...) //nolint:gosec // see above
+		// Some of what the commands say is looked for: it must be in English.
+		cmd.Env = append(append(os.Environ(), "LC_MESSAGES=C"), env...)
+		cmd.Stdout = &out
+		cmd.Stderr = &out
+		return cmd.Run()
+	}
+	err := run()
+	// The option above does not go for the lock of apt's lists.
+	for end := time.Now().Add(aptPatience); err != nil && name == "apt-get" && strings.Contains(out.String(), "Could not get lock") && time.Now().Before(end); {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(aptPause):
+		}
+		err = run()
+	}
+	if err != nil {
 		msg := strings.TrimSpace(out.String())
 		if len(msg) > 2000 {
 			msg = "…" + msg[len(msg)-2000:]
@@ -104,6 +126,13 @@ func (ExecRunner) Run(ctx context.Context, env []string, name string, args ...st
 	}
 	return nil
 }
+
+// aptPatience is how long apt waits for another apt, such as the one with
+// which a new server updates itself. dnf waits by itself.
+const aptPatience = 10 * time.Minute
+
+// aptPause lies between two tries; tests shorten it.
+var aptPause = 5 * time.Second
 
 // packagesLock is the file whose lock the agent holds while it runs the
 // package manager. apt fails at once while another apt works, and the agent

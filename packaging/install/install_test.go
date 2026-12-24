@@ -541,6 +541,52 @@ eval "$(sed -n '/^verify_signature() {/,/^}/p; /^check_sums() {/,/^}/p' install.
 	return code, string(out), string(args)
 }
 
+// TestAptWaits: a new server updates itself in its first minutes. The
+// installer waits for that and says so; its log has what apt said.
+func TestAptWaits(t *testing.T) {
+	bash, err := exec.LookPath("bash")
+	if err != nil {
+		t.Skip("bash is not installed")
+	}
+	dir := t.TempDir()
+	install := func(says string) (string, string, string) {
+		t.Helper()
+		_ = os.Remove(filepath.Join(dir, "calls"))
+		for name, body := range map[string]string{"sleep": "", "apt-get": `echo "$LANG $LC_MESSAGES $*" >>"$DIR/calls"
+[ "$(wc -l <"$DIR/calls")" -gt 2 ] || { echo "` + says + `"; exit 100; }
+echo "All is there"`} {
+			if err := os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\n"+body+"\n"), 0o700); err != nil { //nolint:gosec // a fake command must be executable
+				t.Fatal(err)
+			}
+		}
+		cmd := exec.Command(bash, "-c", `set -euo pipefail
+LOG_FILE=$DIR/log
+: >"$LOG_FILE"
+say() { printf '%s\n' "$*"; }
+eval "$(sed -n '/^run() {/,/^}/p; /^apt_run() {/,/^}/p; /^apt_updated=/,/^}/p' install.sh)"
+run apt_get install curl`)
+		cmd.Env = []string{"PATH=" + dir + ":" + os.Getenv("PATH"), "DIR=" + dir, "LC_ALL=C.UTF-8"}
+		out, _ := cmd.CombinedOutput()
+		log, _ := os.ReadFile(filepath.Join(dir, "log"))
+		calls, _ := os.ReadFile(filepath.Join(dir, "calls"))
+		return string(out), string(log), string(calls)
+	}
+	out, log, calls := install("E: Could not get lock /var/lib/apt/lists/lock. It is held by process 7 (apt-get)")
+	if out != "Another program installs packages, such as this server's own updates. Waiting for it, for ten minutes at most.\n" {
+		t.Errorf("it says %q", out)
+	}
+	if !strings.Contains(log, "All is there") {
+		t.Errorf("its log: %q", log)
+	}
+	const update = "C.UTF-8 C -o DPkg::Lock::Timeout=600 -q update\n"
+	if !strings.HasPrefix(calls, strings.Repeat(update, 3)) || !strings.HasSuffix(calls, " install curl\n") || strings.Count(calls, "\n") != 4 {
+		t.Errorf("it called %q", calls)
+	}
+	if out, _, calls = install("E: Unable to locate package curl"); !strings.Contains(out, "Failed: apt_get install curl") || strings.Count(calls, "\n") != 2 {
+		t.Errorf("another error: %q, %q", out, calls)
+	}
+}
+
 func TestPackageChecks(t *testing.T) {
 	if _, err := exec.LookPath("sha256sum"); err != nil {
 		t.Skip("sha256sum is not installed")
