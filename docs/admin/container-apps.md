@@ -82,7 +82,7 @@ The **app** is **Running** when every service runs or has finished. Otherwise it
 |---|---|
 | **Degraded**, `Downloading` | The server downloads an image. What ran before goes on meanwhile. |
 | **Degraded**, `Stopping` | You stopped it, and its services are ending. |
-| **Failed**, `ImageNotDownloaded` | A registry refused an image, or could not be reached. The server tries again after 5 minutes, or an hour if there were too many downloads; saving a change tries at once. |
+| **Failed**, `ImageNotDownloaded` | A registry refused an image, or could not be reached. The server tries again after 5 minutes. After too many downloads it waits 10 minutes, or an hour for Docker Hub. Saving a change tries at once. |
 | **Failed**, `PodmanNotInstalled` | The distribution's packages could not be installed; the reason is shown. |
 
 - **A change** restarts the services it touches, and no others. A new service can be reached by its name at once.

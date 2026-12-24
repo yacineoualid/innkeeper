@@ -156,6 +156,30 @@ func TestContainerImageUpdate(t *testing.T) {
 	}
 }
 
+func TestPullProblem(t *testing.T) {
+	limited := errors.New("reading manifest: toomanyrequests: Data limit exceeded")
+	for _, tc := range []struct {
+		image string
+		err   error
+		want  string
+		again time.Duration
+	}{
+		{
+			"docker.io/library/nginx:1", limited,
+			"Docker Hub refused nginx:1: too many downloads from this server's address; a registry login raises the limit; the agent tries again in an hour", time.Hour,
+		},
+		{
+			"public.ecr.aws/docker/library/nginx:1", limited,
+			"the registry refused public.ecr.aws/docker/library/nginx:1: too many downloads from this server's address (reading manifest: toomanyrequests: Data limit exceeded); the agent tries again in 10 minutes", 10 * time.Minute,
+		},
+		{"ghcr.io/me/app:1", errors.New("connection reset"), "ghcr.io/me/app:1 could not be downloaded: connection reset; the agent tries again in 5 minutes", 5 * time.Minute},
+	} {
+		if got := pullProblem(tc.image, tc.err) + pullRetries(tc.image, tc.err); got != tc.want || pullAgain(tc.image, tc.err) != tc.again {
+			t.Errorf("%s: %s", tc.image, got)
+		}
+	}
+}
+
 // TestContainerImagesOfTwoApps: an image that another app of the account
 // runs stays when one no longer needs it.
 func TestContainerImagesOfTwoApps(t *testing.T) {

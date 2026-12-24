@@ -28,6 +28,7 @@
 # Each check prints "ok" or "FAIL" with what it found; the script exits 1
 # when any fails.
 set -euo pipefail
+export LC_ALL=C.UTF-8 # sort, and messages, alike on every system
 
 outside=ik-outside
 server=198.51.100.1

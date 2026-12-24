@@ -89,7 +89,7 @@ func (c *containerApps) images(ctx context.Context, obj *agentv1.DesiredObject, 
 		switch {
 		case p != nil && p.running:
 			going = append(going, shortImage(n))
-		case p != nil && p.err != nil && p.generation == obj.GetGeneration() && c.now().Sub(p.at) < pullAgain(p.err):
+		case p != nil && p.err != nil && p.generation == obj.GetGeneration() && c.now().Sub(p.at) < pullAgain(n, p.err):
 			broken, brokenName = p, n
 		default:
 			todo, going = append(todo, n), append(going, shortImage(n))
@@ -104,7 +104,7 @@ func (c *containerApps) images(ctx context.Context, obj *agentv1.DesiredObject, 
 		})
 	}
 	if broken != nil {
-		return fail("ImageNotDownloaded", pullProblem(brokenName, broken.err)+pullRetries(broken.err))
+		return fail("ImageNotDownloaded", pullProblem(brokenName, broken.err)+pullRetries(brokenName, broken.err))
 	}
 	r := degraded("Downloading", "it downloads "+strings.Join(going, " and ")+"; its services start once it is done")
 	return nil, &r
@@ -191,34 +191,42 @@ func (c *containerApps) stopDownload(id string) {
 	}
 }
 
-func pullAgain(err error) time.Duration {
-	if podman.Limited(err) {
-		return pullLimited
+func pullAgain(name string, err error) time.Duration {
+	switch {
+	case !podman.Limited(err):
+		return pullRetry
+	case onDockerHub(name):
+		return hubLimited
 	}
-	return pullRetry
+	return pullLimited
 }
+
+func onDockerHub(name string) bool { return strings.HasPrefix(name, container.Docker+"/") }
 
 // pullProblem says why an image could not be downloaded, and what to do, and
 // pullRetries when the agent tries again.
 func pullProblem(name string, err error) string {
 	short := shortImage(name)
 	switch {
+	case podman.Limited(err) && onDockerHub(name):
+		return fmt.Sprintf("Docker Hub refused %s: too many downloads from this server's address; a registry login raises the limit", short)
 	case podman.Limited(err):
-		return fmt.Sprintf("the registry refused %s: too many downloads from this server; a registry login raises Docker Hub's limit", short)
+		return fmt.Sprintf("the registry refused %s: too many downloads from this server's address (%v)", short, err)
 	case podman.Refused(err):
 		return fmt.Sprintf("the registry refused %s: check its name, and set a registry login if it is private (%v)", short, err)
 	}
 	return fmt.Sprintf("%s could not be downloaded: %v", short, err)
 }
 
-func pullRetries(err error) string {
+func pullRetries(name string, err error) string {
+	again := pullAgain(name, err)
 	switch {
-	case podman.Limited(err):
-		return ", and the agent tries again in an hour"
-	case podman.Refused(err):
+	case !podman.Limited(err) && podman.Refused(err):
 		return ""
+	case again == time.Hour:
+		return "; the agent tries again in an hour"
 	}
-	return fmt.Sprintf("; the agent tries again in %d minutes", int(pullRetry.Minutes()))
+	return fmt.Sprintf("; the agent tries again in %d minutes", int(again.Minutes()))
 }
 
 // shortImage is an image's name as people write it.

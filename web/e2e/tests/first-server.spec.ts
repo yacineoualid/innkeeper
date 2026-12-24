@@ -103,9 +103,8 @@ let appPort = "";
 let pythonPort = "";
 // The project's container app (ADR-0026): nginx with a folder of the
 // project's, and PostgreSQL with a volume, served on a domain of its own and
-// at a path of the static site. The images are Docker's official ones, from
-// Amazon's registry: Docker Hub lets an address download few without a
-// login, and CI's runners share theirs. container.sh writes the page.
+// at a path of the static site. The images are Docker's official ones.
+// container.sh writes the page.
 // server.sh pebble points the domain at the server.
 const box = {
   name: "shelf",
@@ -119,7 +118,7 @@ const box = {
 };
 const boxFile = `services:
   db:
-    image: public.ecr.aws/docker/library/postgres:17-alpine
+    image: ${settings.images}/postgres:17-alpine
     environment:
       POSTGRES_PASSWORD: \${API_TOKEN}
     volumes:
@@ -129,7 +128,7 @@ const boxFile = `services:
       interval: 5s
       retries: 12
   web:
-    image: public.ecr.aws/docker/library/nginx:1.29-alpine
+    image: ${settings.images}/nginx:1.29-alpine
     init: true
     command: ["sh", "-c", "echo started with ${box.word}; exec nginx -g 'daemon off;'"]
     environment:
@@ -2188,6 +2187,13 @@ test("closes the server to the outside, and goes back if nobody keeps it", async
   // Innkeeper came.
   await expect(firewall.getByRole("table")).toBeVisible();
   await expect(state("Applying")).toHaveCount(0, { timeout: 60_000 });
+  // The system may have a firewall that runs. Innkeeper leaves it alone, and
+  // comes on by itself once that is off.
+  if ((await firewall.getByText(/^This server has (ufw|firewalld)/).count()) > 0) {
+    systemCheck("firewall-other-off", account, uid);
+    const button = firewall.getByRole("button", { name: "Turn the firewall on" });
+    await expect(state("On").or(button)).toBeVisible({ timeout: 180_000 });
+  }
   if ((await state("On").count()) === 0) await turnOn();
   systemCheck("outside-reach", account, uid, "22,80,443", "4711,8444,3306,5432");
 

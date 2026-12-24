@@ -30,6 +30,7 @@
 # Never run it on a server that matters: it installs packages, PostgreSQL
 # and the Innkeeper services, and the browser test then creates users.
 set -euo pipefail
+export LC_ALL=C.UTF-8 # sort, and messages, alike on every system
 
 repo=$(cd "$(dirname "$0")/../.." && pwd)
 installer=$repo/packaging/install/install.sh

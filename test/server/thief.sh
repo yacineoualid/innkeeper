@@ -22,6 +22,7 @@
 #
 # The browser test has the bucket's address and key, too.
 set -euo pipefail
+export LC_ALL=C.UTF-8 # sort, and messages, alike on every system
 
 state=/var/lib/ik-server-checks/s3
 host=s3.innkeeper.test
