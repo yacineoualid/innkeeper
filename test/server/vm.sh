@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-only
 #
-# An AlmaLinux 9 virtual machine for the server checks (docs/testing.md),
+# A virtual machine for the server checks (docs/testing.md), AlmaLinux 9 unless
+# another is asked for,
 # on a Linux machine with KVM, such as a GitHub runner. Needs QEMU,
 # qemu-img, cloud-localds (cloud-image-utils), curl and OpenSSH.
 #
@@ -16,7 +17,8 @@
 #
 # VM_DIR is the working directory (default /var/tmp/ik-vm). VM_IMAGE is the
 # image's URL, by default the latest AlmaLinux 9 GenericCloud image; it is
-# checked against the CHECKSUM file next to it. VM_MEMORY (MiB, default 4096)
+# checked against the CHECKSUM file next to it, or VM_SUMS, such as SHA256SUMS
+# for Ubuntu's. VM_MEMORY (MiB, default 4096)
 # and VM_CPUS (default 2) size the machine.
 set -euo pipefail
 
@@ -42,10 +44,10 @@ boot() {
 	if [[ ! -f $base ]]; then
 		say "Downloading $image_url"
 		curl -fsSL --proto '=https' --retry 3 -o "$base.part" "$image_url"
-		curl -fsSL --proto '=https' --retry 3 -o "$dir/CHECKSUM" "${image_url%/*}/CHECKSUM"
+		curl -fsSL --proto '=https' --retry 3 -o "$dir/CHECKSUM" "${image_url%/*}/${VM_SUMS:-CHECKSUM}"
 		local sum
 		sum=$(sha256sum "$base.part" | cut -d' ' -f1)
-		grep -q "$sum" "$dir/CHECKSUM" || die "the image's SHA-256 $sum is not in ${image_url%/*}/CHECKSUM"
+		grep -q "$sum" "$dir/CHECKSUM" || die "the image's SHA-256 $sum is not in ${image_url%/*}/${VM_SUMS:-CHECKSUM}"
 		say "Checked the image: $(grep "$sum" "$dir/CHECKSUM" | head -n 1)"
 		mv "$base.part" "$base"
 	fi
@@ -97,7 +99,7 @@ EOF
 		if vm_ssh -o ConnectTimeout=5 true 2>/dev/null; then
 			# cloud-init may still be growing the disk or adding packages.
 			vm_ssh cloud-init status --wait >/dev/null 2>&1 || true
-			say "The machine is up: $(vm_ssh 'cat /etc/redhat-release; uname -r' | tr '\n' ' ')"
+			say "The machine is up: $(vm_ssh '. /etc/os-release; echo "$PRETTY_NAME"; uname -r' | tr '\n' ' ')"
 			return
 		fi
 		sleep 5
