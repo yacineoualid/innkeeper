@@ -64,6 +64,14 @@ boot() {
 
 	# A throwaway key, for this machine only.
 	[[ -f $dir/key ]] || ssh-keygen -q -t ed25519 -N '' -C ik-vm -f "$dir/key"
+	# QEMU has this machine answer the other's DNS questions, with what is in its
+	# /etc/hosts too. GitHub's runners have names there that lead to programs of
+	# their own: api.github.com is at 127.0.0.2. In the machine that is itself. So
+	# it asks the name servers that this machine asks.
+	local servers
+	servers=$(awk '$1 == "nameserver" && $2 ~ /^[0-9.]+$/ && $2 !~ /^127\./ { print $2 }' /run/systemd/resolve/resolv.conf /etc/resolv.conf 2>/dev/null | sort -u | head -n 2 || true)
+	servers=$(paste -sd, <<<"${servers:-1.1.1.1}")
+	say "It asks these name servers: $servers"
 	cat >"$dir/user-data" <<EOF
 #cloud-config
 hostname: $os
@@ -71,6 +79,19 @@ fqdn: $os.example.test
 disable_root: false
 ssh_authorized_keys:
   - $(cat "$dir/key.pub")
+write_files:
+  - path: /etc/systemd/resolved.conf.d/ik.conf
+    content: |
+      [Resolve]
+      DNS=${servers//,/ }
+      Domains=~.
+  - path: /etc/NetworkManager/conf.d/ik.conf
+    content: |
+      [global-dns-domain-*]
+      servers=$servers
+runcmd:
+  - systemctl try-restart systemd-resolved
+  - systemctl try-reload-or-restart NetworkManager
 EOF
 	printf 'instance-id: ik-%s\nlocal-hostname: %s\n' "$os" "$os" >"$dir/meta-data"
 	cloud-localds "$dir/seed.img" "$dir/user-data" "$dir/meta-data"
