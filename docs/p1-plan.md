@@ -134,10 +134,13 @@ Sizes are rough: **S** is about one pull request, **M** two or three, **L** four
 - Guard: bans by address after failed panel and SSH logins.
 - Design: [ADR-0029](adr/0029-monitoring-firewall-and-guard.md), its five questions decided by the owner on 2026-12-24 as recommended. VictoriaMetrics waits until there are many servers (ADR-0007, decision 6). Its pull requests: numbers of servers and projects; of sites; alerts, the check of sites and a watchdog; the firewall; Guard; the threat note, the guides and the attacks.
 
-### 11. The exit check and v0.1 alpha (S)
+### 11. The exit check and v0.1 alpha (M)
 
-- The server checks' browser test grows into the exit check, timed from install. On a fresh server it installs WordPress, a Laravel app, a Node.js app and a Compose app, each with HTTPS and a nightly backup policy, and the whole run must take under 15 minutes.
+- The exit check, timed from install. On a fresh server it installs WordPress, a Laravel app, a Node.js app and a Compose app, each with HTTPS and a nightly backup policy, and the whole run must take under 15 minutes. It is a test of its own beside the long browser test, and runs against a real server too.
+- The panel at an address of its own, through the edge, with a certificate from the installer. The development plan promised it (§3.1), and no slice had it.
+- What the way of a newcomer shows to be wrong.
 - User docs for the personal server, release notes, `v0.1.0`.
+- Design: [ADR-0030](adr/0030-the-exit-check-and-the-first-release.md), with five questions for the owner. Its pull requests: what the first journey found; the panel's address; the wizard and what is out of date; the project's page in sections; the exit check; the guides; everything into `main`.
 
 ### 12. Disk quotas (S)
 

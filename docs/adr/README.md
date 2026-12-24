@@ -33,6 +33,7 @@ Each significant technical choice is recorded here as a short ADR, so the reason
 | [0027](0027-app-catalogue-and-wordpress.md) | The app catalogue and WordPress | Proposed |
 | [0028](0028-backups.md) | Backups | Proposed |
 | [0029](0029-monitoring-firewall-and-guard.md) | Monitoring, alerts, the firewall and Guard | Proposed |
+| [0030](0030-the-exit-check-and-the-first-release.md) | The panel's own address, the exit check and the first release | Proposed |
 
 ## Process
 
