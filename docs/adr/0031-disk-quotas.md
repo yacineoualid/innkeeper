@@ -1,6 +1,6 @@
 # 0031. Disk quotas
 
-- **Status**: Proposed
+- **Status**: Proposed (its four questions were decided by the owner on 2026-12-24, all as recommended; merging it accepts it)
 - **Date**: 2026-12-24
 
 ## Context
@@ -60,6 +60,8 @@ What shapes the design:
 4. The alert, the size of databases, messages when a project is full, the threat note, the guide, and the server checks.
 
 ## Questions for the owner
+
+Decided on 2026-12-24, all as recommended.
 
 | # | Question | Recommendation |
 |---|---|---|
