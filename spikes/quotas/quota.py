@@ -7,6 +7,7 @@ quota.py show PATH          a file's project ID
 quota.py move ID PATH       try to give one file another ID (what a project might try)
 quota.py limit ID MIB INODES MOUNT
 quota.py use ID MOUNT       bytes, limit, inodes, limit
+quota.py enforce MOUNT      make ext4 hold to the limits, which it only counts for otherwise
 quota.py fill PATH MIB      write until done or refused, and say how much there is
 """
 import ctypes, errno, fcntl, os, stat, struct, sys
@@ -15,7 +16,7 @@ GET, SET = 0x801C581F, 0x401C5820  # FS_IOC_FSGETXATTR, FS_IOC_FSSETXATTR
 FSXATTR = "IIIII8s"  # xflags, extsize, nextents, projid, cowextsize, pad
 INHERIT = 0x200  # FS_XFLAG_PROJINHERIT
 PRJQUOTA = 2
-Q_GETQUOTA, Q_SETQUOTA = 0x800007, 0x800008
+Q_QUOTAON, Q_GETQUOTA, Q_SETQUOTA = 0x800002, 0x800007, 0x800008
 DQBLK = "QQQQQQQQI4x"
 libc = ctypes.CDLL(None, use_errno=True)
 
@@ -84,6 +85,9 @@ elif what == "use":
     quotactl(Q_GETQUOTA, int(args[0]), args[1], buf)
     hard, _, used, ihard, _, iused, *_ = struct.unpack(DQBLK, buf.raw)
     print(f"{used // 1048576} MiB of {hard // 1024}, {iused} files of {ihard}")
+elif what == "enforce":
+    quotactl(Q_QUOTAON, 4, args[0], b"")  # 4 is QFMT_VFS_V1; the path is not used
+    print("on")
 elif what == "fill":
     done = 0
     block = os.urandom(1 << 20)

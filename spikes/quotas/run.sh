@@ -120,6 +120,7 @@ open('/home/ik-a/old/sub/file', 'wb').write(b'x' * (5 << 20))
 os.symlink('/etc/passwd', '/home/ik-a/old/link')
 os.mkfifo('/home/ik-a/old/pipe')"
 	head2 "Do they hold"
+	[[ $root_type != ext4 ]] || row "Have ext4 enforce them, while it runs" "$(q enforce /)"
 	row "Mark a home that exists" "$(q mark 199971 /home/ik-a)"
 	row "Limit it to 64 MiB and 1,000 files" "$(q limit 199971 64 1000 / && echo yes)"
 	row "What it uses" "$(q use 199971 /)"
@@ -132,6 +133,8 @@ os.mkfifo('/home/ik-a/old/pipe')"
 	# shellcheck disable=SC2016 # it is for the other shell
 	row "Its owner makes 2,000 files" "$(as 199971 bash -c 'rm -f /home/ik-a/big; n=0; while [ $n -lt 2000 ] && : >/home/ik-a/f$n; do n=$((n+1)); done; echo "$n"; rm -f /home/ik-a/f*' 2>&1 | tail -n 2)"
 	head2 "Ways out for a project"
+	# Ubuntu allows user namespaces to programs with a profile only, as ik-cage has.
+	sysctl -qw kernel.apparmor_restrict_unprivileged_userns=0 2>/dev/null || true
 	row "Give a file another mark, as its owner" "$(as 199971 python3 /usr/local/bin/ik-quota.py move 0 /home/ik-a/new; q show /home/ik-a/new)"
 	q move 199971 /home/ik-a/new >/dev/null
 	row "The same in a user namespace, as in the cage" "$(as 199971 unshare -U -r python3 /usr/local/bin/ik-quota.py move 0 /home/ik-a/new 2>&1 | tail -n 1; q show /home/ik-a/new)"

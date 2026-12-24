@@ -99,7 +99,7 @@ EOF
 		if vm_ssh -o ConnectTimeout=5 true 2>/dev/null; then
 			# cloud-init may still be growing the disk or adding packages.
 			vm_ssh cloud-init status --wait >/dev/null 2>&1 || true
-			say "The machine is up: $(vm_ssh '. /etc/os-release; echo "$PRETTY_NAME"; uname -r' | tr '\n' ' ')"
+			say "The machine is up: $(vm_ssh "sed -n 's/^PRETTY_NAME=//p' /etc/os-release; uname -r" | tr '\n' ' ')"
 			return
 		fi
 		sleep 5
