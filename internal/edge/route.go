@@ -90,6 +90,21 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 			c := t.counter(r.Host)
 			c.Add(1)
 			defer c.Add(-1)
+			if s.redirect == "" && !s.freeSignIns {
+				done, wait := t.signIns.begin(r)
+				if wait > 0 {
+					serveLimited(w, r, wait)
+					return nil
+				}
+				if done != nil {
+					note := newTally(w)
+					w = note
+					defer func() {
+						status, _, _ := note.end(err)
+						done(status)
+					}()
+				}
+			}
 			backend, owner := s.backend, s.owner
 			switch p := s.pathRoute(r.URL.Path); {
 			case p != nil:

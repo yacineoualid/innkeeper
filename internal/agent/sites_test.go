@@ -470,6 +470,7 @@ func TestAppSitesAndPathRoutes(t *testing.T) {
 	app.GetSite().Kind, app.GetSite().AppPort = site.KindApp, 21000
 	// Closed to visitors: the domain that serves the site, not the alias.
 	app.GetSite().LockSha256 = bytes.Repeat([]byte{0xab}, 32)
+	app.GetSite().UnlimitedSignIns = true
 	blog := siteObject("alice", "blog", 100000, false, &agentv1.SiteDomain{Name: "blog.example"})
 	blog.GetSite().PathRoutes = []*agentv1.SitePathRoute{{Prefix: "/api", Port: 21000}, {Prefix: "/api/admin", Port: 21001}, {Prefix: "/ws", Port: 21002}}
 	objects := []*agentv1.DesiredObject{app, blog}
@@ -487,7 +488,7 @@ func TestAppSitesAndPathRoutes(t *testing.T) {
 	}
 	want := []edgeapi.Route{
 		{Host: "blog.example", Home: "/home/alice", Root: "sites/blog/public", Paths: paths},
-		{Host: "shop.example", Backend: "127.0.0.1:21000", Owner: &uid, Lock: strings.Repeat("ab", 32)},
+		{Host: "shop.example", Backend: "127.0.0.1:21000", Owner: &uid, Lock: strings.Repeat("ab", 32), FreeSignIns: true},
 		{Host: "www.shop.example", Redirect: "shop.example"},
 	}
 	if !slices.EqualFunc(edge.routes, want, edgeapi.Route.Equal) {

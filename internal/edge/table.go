@@ -55,6 +55,8 @@ type site struct {
 	// lock is the SHA-256 of the key that opens a closed site; nil when the
 	// site is open.
 	lock []byte
+	// freeSignIns leaves out the limit on failed sign-ins to WordPress.
+	freeSignIns bool
 	// hold is closed when the hold ends; nil when the site is not held.
 	hold chan struct{}
 }
@@ -106,11 +108,12 @@ type Table struct {
 	sites    atomic.Pointer[map[string]*site]
 	inflight sync.Map // host → *atomic.Int64, requests being proxied
 	traffic  traffic
+	signIns  *signIns
 }
 
 // NewTable returns an empty table.
 func NewTable() *Table {
-	t := &Table{traffic: traffic{started: time.Now()}}
+	t := &Table{traffic: traffic{started: time.Now()}, signIns: newSignIns()}
 	m := map[string]*site{}
 	t.sites.Store(&m)
 	return t
@@ -208,7 +211,7 @@ func (t *Table) Routes() []Route {
 	m := *t.sites.Load()
 	out := make([]Route, 0, len(m))
 	for h, s := range m {
-		out = append(out, Route{Host: h, Backend: s.backend, Owner: s.owner, Home: s.home, Root: s.root, Redirect: s.redirect, Paths: s.paths, Lock: hex.EncodeToString(s.lock)})
+		out = append(out, Route{Host: h, Backend: s.backend, Owner: s.owner, Home: s.home, Root: s.root, Redirect: s.redirect, Paths: s.paths, Lock: hex.EncodeToString(s.lock), FreeSignIns: s.freeSignIns})
 	}
 	slices.SortFunc(out, func(a, b Route) int { return strings.Compare(a.Host, b.Host) })
 	return out
@@ -222,7 +225,7 @@ func (t *Table) Replace(routes []Route) {
 	m := make(map[string]*site, len(routes))
 	for _, r := range routes {
 		h := normalise(r.Host)
-		s := &site{backend: r.Backend, owner: r.Owner, home: r.Home, root: r.Root, redirect: r.Redirect}
+		s := &site{backend: r.Backend, owner: r.Owner, home: r.Home, root: r.Root, redirect: r.Redirect, freeSignIns: r.FreeSignIns}
 		// CheckRoutes read it already. One that cannot be read must not leave
 		// the site open: no key has an empty hash.
 		if r.Lock != "" {

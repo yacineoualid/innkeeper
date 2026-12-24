@@ -436,7 +436,7 @@ func (s *sites) routes() []edgeapi.Route {
 				r.Home, r.Root = home, root
 			}
 			if r.Redirect == "" {
-				r.Paths, r.Lock = paths, hex.EncodeToString(lock)
+				r.Paths, r.Lock, r.FreeSignIns = paths, hex.EncodeToString(lock), spec.GetUnlimitedSignIns()
 			}
 			out = append(out, r)
 		}

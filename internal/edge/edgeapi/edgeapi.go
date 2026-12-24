@@ -93,6 +93,9 @@ type Route struct {
 	// its key: the SHA-256 of the key, in lower-case hexadecimal (ADR-0027,
 	// decision 4). Empty for a host that is open. A redirect has none.
 	Lock string `json:"lock,omitempty"`
+	// FreeSignIns leaves out the limit on failed sign-ins to a WordPress
+	// (ADR-0029, decision 17).
+	FreeSignIns bool `json:"free_sign_ins,omitempty"`
 }
 
 // PathRoute sends the requests whose path is Prefix, or starts with Prefix
@@ -107,7 +110,7 @@ type PathRoute struct {
 // Equal reports whether two routes say the same, owners by their value.
 func (r Route) Equal(o Route) bool {
 	return r.Host == o.Host && r.Backend == o.Backend && sameOwner(r.Owner, o.Owner) && r.Home == o.Home &&
-		r.Root == o.Root && r.Redirect == o.Redirect && r.Lock == o.Lock && slices.EqualFunc(r.Paths, o.Paths, func(a, b PathRoute) bool {
+		r.Root == o.Root && r.Redirect == o.Redirect && r.Lock == o.Lock && r.FreeSignIns == o.FreeSignIns && slices.EqualFunc(r.Paths, o.Paths, func(a, b PathRoute) bool {
 		return a.Prefix == b.Prefix && a.Backend == b.Backend && sameOwner(a.Owner, b.Owner)
 	})
 }

@@ -140,8 +140,9 @@ func serveClosed(w http.ResponseWriter, r *http.Request) {
 var pageFiles embed.FS
 
 var (
-	closedPage = newPage("closed.html")
-	openPage   = newPage("open.html")
+	closedPage  = newPage("closed.html")
+	openPage    = newPage("open.html")
+	limitedPage = newPage("limited.html")
 )
 
 // page is one of the edge's own pages, whole: its style and script are in
