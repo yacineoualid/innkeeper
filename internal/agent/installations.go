@@ -397,6 +397,9 @@ func (i *installations) placeWordPress(dir int, spec *agentv1.AppInstallationSpe
 		} else if !ok {
 			return errSiteNotEmpty
 		}
+		if err := i.sites.labelPrepared(dir, installFolder); err != nil {
+			return err
+		}
 		if err := unix.Renameat2(dir, installFolder, dir, "public", unix.RENAME_EXCHANGE); err != nil {
 			return err
 		}

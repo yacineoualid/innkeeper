@@ -5,16 +5,15 @@
 package policy
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"strings"
 	"sync"
+
+	"github.com/yacineoualid/innkeeper/internal/agent/webstack"
 )
 
 // Three permissions that AlmaLinux 9's policy lacks, for systemd and the bus
@@ -77,20 +76,12 @@ func (p Policy) Ensure(ctx context.Context) error {
 	}
 	load := p.Load
 	if load == nil {
-		load = semodule
+		load = func(ctx context.Context, name string) error {
+			return webstack.ExecRunner{}.Run(ctx, nil, "semodule", "-i", name)
+		}
 	}
 	if err := load(ctx, name); err != nil {
 		return fmt.Errorf("SELinux did not take Innkeeper's rules: %w", err)
 	}
 	return os.Rename(name, filepath.Join(dir, file))
-}
-
-func semodule(ctx context.Context, name string) error {
-	var out bytes.Buffer
-	cmd := exec.CommandContext(ctx, "semodule", "-i", name) //nolint:gosec // the agent's own file
-	cmd.Stdout, cmd.Stderr = &out, &out
-	if err := cmd.Run(); err != nil {
-		return errors.Join(err, errors.New(strings.TrimSpace(out.String())))
-	}
-	return nil
 }

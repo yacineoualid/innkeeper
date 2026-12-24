@@ -357,10 +357,10 @@ func (s *Stack) labelSites(ctx context.Context, sites []Site, tools bool) error 
 		if s.ready["label "+st.Root] {
 			continue
 		}
-		if err := s.fcontext(ctx, "httpd_user_content_t", st.Root+"(/.*)?"); err != nil {
+		if err := s.fcontext(ctx, siteType, st.Root+"(/.*)?"); err != nil {
 			return err
 		}
-		if err := s.fcontext(ctx, "httpd_user_content_t", publishedStorage(st)+"(/.*)?"); err != nil {
+		if err := s.fcontext(ctx, siteType, publishedStorage(st)+"(/.*)?"); err != nil {
 			return err
 		}
 		if err := s.Run.Run(ctx, nil, "restorecon", "-R", st.Root); err != nil {
