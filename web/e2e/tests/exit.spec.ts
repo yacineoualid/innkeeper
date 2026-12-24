@@ -166,7 +166,8 @@ test("disk limits come on with a restart from the console, and hold", async () =
   const form = page.getByRole("form", { name: `Limits of ${project}` });
   await form.getByLabel("Disk space (GiB)").fill(String(limit));
   await form.getByRole("button", { name: "Save limits" }).click();
-  await expect(space).toHaveText(new RegExp(` of ${limit.toFixed(1)}`));
+  const written = limit < 1 ? `${limit * 1024} MiB` : `${limit.toFixed(1)} GiB`;
+  await expect(space).toHaveText(new RegExp(` of ${written}$`));
   await expect(account.getByText("Ready", { exact: true })).toBeVisible({ timeout: 60_000 });
 
   const press = new URL(sites[0]?.address ?? "").hostname;
