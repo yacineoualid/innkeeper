@@ -217,32 +217,12 @@ jobs:
         if: always() && steps.kvm.outputs.available == 'true'
         run: |
           { printf '### ${{ matrix.name }}\n\n'; test/server/vm.sh ssh /root/ik/test/server/server.sh report; } | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Run the static-file spike
-        if: always() && matrix.os == 'almalinux' && steps.kvm.outputs.available == 'true'
-        run: |
-          test/server/vm.sh ssh dnf install -y -q httpd nginx policycoreutils-python-utils setools-console
-          test/server/vm.sh ssh 'GOSERVE=/root/ik/dist/tools/goserve bash /root/ik/spikes/static-files/run.sh </dev/null' \
-            > "$RUNNER_TEMP/static-files.md"
-      - name: Run the isolation spike
-        if: always() && matrix.os == 'almalinux' && steps.kvm.outputs.available == 'true'
-        run: |
-          test/server/vm.sh ssh bash /root/ik/spikes/isolation/run.sh deps
-          test/server/vm.sh ssh 'IKTEST=/root/ik/dist/tools/iktest bash /root/ik/spikes/isolation/run.sh </dev/null' \
-            > "$RUNNER_TEMP/isolation.md"
-      - name: Spike reports
-        if: always() && matrix.os == 'almalinux' && steps.kvm.outputs.available == 'true'
-        run: |
-          for spike in static-files isolation; do
-            if [[ -s $RUNNER_TEMP/$spike.md ]]; then
-              { printf '### %s spike, AlmaLinux 9\n\n' "$spike"; cat "$RUNNER_TEMP/$spike.md"; echo; } | tee -a "$GITHUB_STEP_SUMMARY"
-            fi
-          done
       - name: Show the machine's state
         if: failure() && steps.kvm.outputs.available == 'true'
         run: |
           test/server/vm.sh ssh 'systemctl is-system-running; systemctl --failed --no-pager;
             journalctl -b -p warning --no-pager | tail -n 200;
-            ausearch -m AVC,USER_AVC,SELINUX_ERR -ts boot -i 2>/dev/null | grep "^type=" | tail -n 60' || true
+            grep -h "avc: *denied" /var/log/audit/audit.log | tail -n 60' || true
           echo "--- serial console"
           tail -n 100 /var/tmp/ik-vm/serial.log || true
       - name: Collect the logs
@@ -251,7 +231,6 @@ jobs:
           test/server/vm.sh ssh /root/ik/test/server/server.sh logs /root/logs || true
           test/server/vm.sh pull /root/logs "$RUNNER_TEMP" || true
           cp /var/tmp/ik-vm/serial.log "$RUNNER_TEMP/logs/" 2>/dev/null || true
-          cp "$RUNNER_TEMP"/*.md "$RUNNER_TEMP/logs/" 2>/dev/null || true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && steps.kvm.outputs.available == 'true'
         with:
@@ -552,5 +531,57 @@ jobs:
         with:
           name: spike-isolation-ubuntu
           path: ${{ runner.temp }}/isolation.md
+          if-no-files-found: ignore
+          retention-days: 30
+
+  spikes-almalinux:
+    name: Spikes, AlmaLinux 9
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      actions: read # download this run's artefacts
+    env:
+      VM_OS: almalinux
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Get the test programs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --name server-checks-files --dir dist
+          chmod +x dist/tools/*
+      - name: Start the virtual machine
+        run: |
+          sudo chmod 666 /dev/kvm
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends qemu-system-x86 qemu-utils cloud-image-utils
+          test/server/vm.sh boot
+          test/server/vm.sh push .
+      - name: Run the static-file spike
+        run: |
+          test/server/vm.sh ssh dnf install -y -q httpd nginx policycoreutils-python-utils setools-console
+          test/server/vm.sh ssh 'GOSERVE=/root/ik/dist/tools/goserve bash /root/ik/spikes/static-files/run.sh </dev/null' \
+            > "$RUNNER_TEMP/static-files.md"
+      - name: Run the isolation spike
+        run: |
+          test/server/vm.sh ssh bash /root/ik/spikes/isolation/run.sh deps
+          test/server/vm.sh ssh 'IKTEST=/root/ik/dist/tools/iktest bash /root/ik/spikes/isolation/run.sh </dev/null' \
+            > "$RUNNER_TEMP/isolation.md"
+      - name: Spike reports
+        if: always()
+        run: |
+          for spike in static-files isolation; do
+            if [[ -s $RUNNER_TEMP/$spike.md ]]; then
+              { printf '### %s spike, AlmaLinux 9\n\n' "$spike"; cat "$RUNNER_TEMP/$spike.md"; echo; } | tee -a "$GITHUB_STEP_SUMMARY"
+            fi
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: spikes-almalinux
+          path: ${{ runner.temp }}/*.md
           if-no-files-found: ignore
           retention-days: 30

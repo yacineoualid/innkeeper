@@ -19,6 +19,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
+	"github.com/yacineoualid/innkeeper/internal/agent/policy"
 	"github.com/yacineoualid/innkeeper/internal/agent/runtimes"
 )
 
@@ -370,5 +371,13 @@ func (h *Host) Result(acct, id string) (*Result, error) {
 	return &r, nil
 }
 
-// EnsureTool puts restic in place.
-func (h *Host) EnsureTool(ctx context.Context) error { return h.Tool(ctx, runtimes.Restic) }
+// EnsureTool puts restic in place, and lets its service start.
+func (h *Host) EnsureTool(ctx context.Context) error {
+	if err := (policy.Policy{Root: h.Root}).Ensure(ctx); err != nil {
+		return err
+	}
+	if err := h.Tool(ctx, runtimes.Restic); err != nil {
+		return fmt.Errorf("restic, which makes and reads the backups, could not be downloaded: %w", err)
+	}
+	return nil
+}
