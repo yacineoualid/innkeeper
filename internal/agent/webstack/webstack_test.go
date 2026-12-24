@@ -318,6 +318,44 @@ func TestExecRunnerUmask(t *testing.T) {
 	}
 }
 
+// A new server updates itself in its first minutes: apt waits, also for the
+// lock that its own option does not go for, and gives up on anything else.
+func TestAptWaits(t *testing.T) {
+	dir := t.TempDir()
+	defer func(was time.Duration) { aptPause = was }(aptPause)
+	aptPause = 10 * time.Millisecond
+	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
+	t.Setenv("LANG", "de_DE.UTF-8")
+	fake := func(says string) {
+		if err := os.WriteFile(filepath.Join(dir, "apt-get"), []byte(`#!/bin/sh
+echo "$LC_MESSAGES $*" >>"$0.calls"
+[ "$(wc -l <"$0.calls")" -gt 2 ] || { echo "`+says+`"; exit 100; }
+`), 0o700); err != nil { //nolint:gosec // a fake command must be executable
+			t.Fatal(err)
+		}
+	}
+	fake("E: Could not get lock /var/lib/apt/lists/lock. It is held by process 7 (apt-get)")
+	if err := execute(context.Background(), nil, "apt-get", "update", "-q"); err != nil {
+		t.Error(err)
+	}
+	const call = "C update -q -o DPkg::Lock::Timeout=600\n"
+	if calls, _ := os.ReadFile(filepath.Join(dir, "apt-get.calls")); string(calls) != strings.Repeat(call, 3) {
+		t.Errorf("it called %q", calls)
+	}
+	if err := os.Remove(filepath.Join(dir, "apt-get.calls")); err != nil {
+		t.Fatal(err)
+	}
+	fake("E: Unable to locate package x")
+	if err := execute(context.Background(), nil, "apt-get", "install", "x"); err == nil || err.Error() != "apt-get install x: E: Unable to locate package x" {
+		t.Errorf("another error: %v", err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := execute(ctx, nil, "apt-get", "update"); err == nil {
+		t.Error("it went on after the end")
+	}
+}
+
 func TestLockPackages(t *testing.T) {
 	name := filepath.Join(t.TempDir(), "run", "packages.lock")
 	unlock, err := lockPackages(context.Background(), name)

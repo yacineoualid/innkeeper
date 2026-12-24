@@ -670,23 +670,41 @@ step() {
 
 # run COMMAND... runs a command with its output in the log, and shows the end
 # of the log if it fails. Never pass a secret as an argument: it is logged.
+# What the command writes to 3 is shown.
 run() {
 	printf '+ %s\n' "$*" >>"$LOG_FILE"
-	if ! "$@" >>"$LOG_FILE" 2>&1; then
+	if ! "$@" 3>&1 >>"$LOG_FILE" 2>&1; then
 		printf '\nFailed: %s\nThe last lines of %s:\n' "$*" "$LOG_FILE" >&2
 		tail -n 20 "$LOG_FILE" >&2
 		exit 1
 	fi
 }
 
+# apt_run ARGS... runs apt-get. It waits while another one works: a new server
+# updates itself in its first minutes. The option does so for one of apt's
+# locks only. What apt says is looked for, so it must be in English.
+apt_run() {
+	local out end=$((SECONDS + 600)) told=false
+	until out=$(env -u LC_ALL "LANG=${LC_ALL:-${LANG:-}}" LC_MESSAGES=C DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l \
+		apt-get -o DPkg::Lock::Timeout=600 "$@" 2>&1 3>&-); do
+		if [[ $out != *"Could not get lock"* ]] || ((SECONDS >= end)); then
+			printf '%s\n' "$out"
+			return 1
+		fi
+		$told || say "Another program installs packages, such as this server's own updates. Waiting for it, for ten minutes at most." >&3
+		told=true
+		sleep 5
+	done
+	printf '%s\n' "$out"
+}
+
 apt_updated=false
 apt_get() {
 	if ! $apt_updated; then
-		DEBIAN_FRONTEND=noninteractive apt-get -q update
+		apt_run -q update || true # an old list may still do
 		apt_updated=true
 	fi
-	DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l apt-get -y -q \
-		-o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold "$@"
+	apt_run -y -q -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold "$@"
 }
 
 # as USER COMMAND... runs a command as another user, from a directory they
