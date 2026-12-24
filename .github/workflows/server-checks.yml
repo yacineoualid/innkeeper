@@ -63,6 +63,7 @@ concurrency:
 env:
   GOTOOLCHAIN: go1.27.5
   PEBBLE_VERSION: v2.10.3
+  VERSITYGW_VERSION: v1.12.0
   COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
 
 jobs:
@@ -92,6 +93,8 @@ jobs:
           # Pebble, Let's Encrypt's test CA, for the edge's ACME check, with
           # the certificates it serves its API with.
           GOBIN=$PWD/dist/tools go install -trimpath "github.com/letsencrypt/pebble/v2/cmd/pebble@$PEBBLE_VERSION"
+          # An S3 server, for backups in a bucket.
+          GOBIN=$PWD/dist/tools go install -trimpath "github.com/versity/versitygw/cmd/versitygw@$VERSITYGW_VERSION"
           mkdir -p dist/tools/pebble-certs
           certs=$(go env GOMODCACHE)/github.com/letsencrypt/pebble/v2@$PEBBLE_VERSION/test/certs
           cp "$certs/pebble.minica.pem" "$certs/localhost/cert.pem" "$certs/localhost/key.pem" dist/tools/pebble-certs/

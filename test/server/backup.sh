@@ -19,6 +19,9 @@
 #       files, and to the secrets of the service itself. No backup may have
 #       any of them, and a FIFO may not hold one up. OTHER then puts links where
 #       its containers' volumes are, to NAME's and to those secrets
+#   backup.sh backup-neighbour NAME UID OTHER OTHER_UID
+#       while the project is backed up, OTHER tries to read what that takes and
+#       makes, to change or delete backups, and to end or start one
 #   backup.sh backup-gone NAME UID DIRECTORY
 #       the project was removed: only its backups are left
 #   backup.sh backup-deleted NAME UID DIRECTORY
@@ -50,7 +53,7 @@ expect() {
 	if [[ $2 == "$3" ]]; then ok "$1: $2"; else fail "$1: got '$2', want '$3'"; fi
 }
 usage() {
-	sed -n '8,36p' "$0" >&2
+	sed -n '8,39p' "$0" >&2
 	exit 2
 }
 
@@ -424,6 +427,49 @@ FLIP
 	check_volume_links "$other" "$other_uid"
 }
 
+# check_neighbour OTHER OTHER_UID: from outside its cage, so that the server's
+# own rights are what keeps it out.
+check_neighbour() {
+	local other=$1 other_uid=$2 pid='' i n=0 creds what as=(setpriv "--reuid=$2" "--regid=$2" --clear-groups env -i PATH=/usr/bin:/bin)
+	own_repository
+	prepare "$(cat /proc/sys/kernel/random/uuid)"
+	systemctl start --no-block "$unit"
+	for ((i = 0; i < 200; i++)); do
+		pid=$(pgrep -u innkeeper-backup -x "${restic##*/}" | head -n 1) || true
+		[[ -z $pid ]] || break
+		sleep 0.05
+	done
+	creds=/run/credentials/$copy
+	# refused WHAT PATH COMMAND...: root can see PATH, so there is something to
+	# refuse.
+	refused() {
+		what=$1
+		[[ -e $2 ]] || fail "$2 is not there: the check of \"$what\" proves nothing"
+		shift 2
+		if "${as[@]}" timeout 10 "$@" >/dev/null 2>&1; then fail "$other can $what"; else n=$((n + 1)); fi
+	}
+	refused "read restic's environment" "/proc/$pid" cat "/proc/$pid/environ"
+	refused "enter what restic sees" "/proc/$pid" ls "/proc/$pid/root/files"
+	refused "look at restic's open files" "/proc/$pid" ls "/proc/$pid/fd/"
+	refused "end restic" "/proc/$pid" kill "$pid"
+	refused "read the repository's password" "$creds/password" cat "$creds/password"
+	refused "read the bucket's key" "$state/$name/s3" cat "$state/$name/s3"
+	refused "see the project's databases" "$state/$name" ls "$state/$name"
+	refused "read the project through the backup's view" "/run/innkeeper/backuphome/$name" ls "/run/innkeeper/backuphome/$name"
+	refused "see the views of containers" /run/innkeeper/backupvolumes ls /run/innkeeper/backupvolumes
+	refused "list the repository" "$repository" ls "$repository"
+	refused "delete the repository" "$repository" rm -rf "$repository"
+	refused "make a repository" "$repository" mkdir "${repository%/*}/other"
+	refused "stop the backup" "$repository" systemctl --no-ask-password stop "$unit" "$copy"
+	refused "start a backup" "$repository" systemctl --no-ask-password start "$unit"
+	refused "take the recovery kit" /etc/innkeeper/core.env innkeeper-core recovery-kit
+	refused "open the backups" /etc/innkeeper/core.env innkeeper-core backup-access --project "$name"
+	if [[ -e /proc/$pid ]]; then ok "$n attempts of $other while the project was backed up"; else fail "the backup was over too early: the check proves nothing"; fi
+	systemctl start "$unit" || true # waits for the one that runs
+	if [[ -f $state/$name/out/result.json && $(cat "$state/$name/out/result.json") == *'"snapshot"'* ]]; then ok "the backup went well all the same"; else fail "the backup: $(cat "$state/$name/out/result.json" 2>&1)"; fi
+	tidy_up
+}
+
 # check_volume_links OTHER OTHER_UID: what is where OTHER's containers have
 # their volumes is OTHER's to make. OTHER has no containers.
 check_volume_links() {
@@ -536,6 +582,11 @@ backup-attacks)
 	(($# == 5)) || usage
 	[[ $4 =~ ^[a-z][a-z0-9]*$ && $5 =~ ^[0-9]+$ ]] || usage
 	check_attacks "$4" "$5"
+	;;
+backup-neighbour)
+	(($# == 5)) || usage
+	[[ $4 =~ ^[a-z][a-z0-9]*$ && $5 =~ ^[0-9]+$ ]] || usage
+	check_neighbour "$4" "$5"
 	;;
 backup-gone)
 	(($# == 4)) || usage

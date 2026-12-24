@@ -34,6 +34,8 @@ test.describe.configure({ mode: "serial" });
 const admin = { name: "Ada Admin", email: "ada@example.com" };
 const backupDirectory = "/var/backups/innkeeper";
 let backedUp = false;
+/** What hostile things the project planted before its backup: thief.sh's arguments. */
+let planted: string[] = [];
 // The recovery kit, as the owner downloaded it.
 let recoveryKit = "";
 // The relay for the control plane's emails, which mail.sh starts.
@@ -43,6 +45,13 @@ const relay = {
   sender: "panel@innkeeper.test",
   user: "panel",
   password: "pw-of-the-relay-4711",
+};
+// The bucket that thief.sh starts.
+const bucket = {
+  endpoint: "https://s3.innkeeper.test:7443",
+  name: "keeps",
+  keyId: "keeper",
+  key: "key-of-the-bucket-4711",
 };
 const account = "e2esite";
 // Limits when the account is created, then after the change: CPU in
@@ -1611,6 +1620,10 @@ test("backs the project up to a directory chosen in Settings", async () => {
   // The first backup downloads restic, and a check of a busy project takes two
   // minutes.
   test.setTimeout(12 * 60_000);
+  if (canCheckSystem && phpSite.state === "Ready" && pgPassword !== "") {
+    planted = [account, uid, site.name, `${account}_${press.name}`];
+    systemCheck("hostile-plant", ...planted, pgDb.name);
+  }
   await openProject();
   const backups = card("Backups");
   await expect(backups.getByText(/This project is not backed up/)).toBeVisible();
@@ -1643,6 +1656,7 @@ test("backs the project up to a directory chosen in Settings", async () => {
     systemCheck("backup-busy", account, uid);
     const other = await ensureAccount(victim.account);
     systemCheck("backup-attacks", account, uid, victim.account, other);
+    systemCheck("backup-neighbour", account, uid, victim.account, other);
     backedUp = true;
   }
 });
@@ -1761,6 +1775,8 @@ test("puts files and databases of the backup back", async () => {
   const copy = /, as ([a-z0-9_]+)$/.exec((await entry.textContent()) ?? "")?.[1] ?? "";
   const path = `sites/${site.name}`;
   systemCheck("restore-beside", account, uid, folder, path, "postgresql", pgDb.name, copy);
+  // One database came back in its place, and the other as a copy.
+  if (planted.length > 0) systemCheck("hostile-check", ...planted, copy);
   await expect(
     card("Databases").getByRole("listitem").filter({ hasText: copy }).getByText("Ready").first(),
   ).toBeVisible({ timeout: 60_000 });
@@ -1933,6 +1949,75 @@ test("writes to administrators when a backup fails, and when all is well again",
   systemCheck("mail", account, uid, admin.email, "Backups: all is well again", "any longer");
   await page.goto("/console");
   await expect(page.getByText(/backed up every night, and nothing is wrong/)).toBeVisible();
+});
+
+test("backs up to a bucket, and tells when a thief deleted the backups", async () => {
+  test.skip(!backedUp, "there is no backup");
+  test.setTimeout(12 * 60_000);
+  systemCheck("bucket-start", account, uid);
+  await page.goto("/console/settings");
+  await page.getByRole("button", { name: "Change Backups" }).click();
+  await page.getByRole("radio", { name: "An S3-compatible bucket" }).check();
+  await page.getByLabel("Endpoint").fill(bucket.endpoint);
+  await page.getByLabel("Bucket", { exact: true }).fill(bucket.name);
+  await page.getByLabel("Access key ID").fill(bucket.keyId);
+  const save = page.getByRole("button", { name: "Save", exact: true });
+  // The server tries it, and says what is wrong.
+  await page.getByLabel("Secret key").fill("another-key");
+  await save.click();
+  await expect(page.getByText(/this place cannot be used: .*the secret key is not/)).toBeVisible({
+    timeout: 30_000,
+  });
+  await page.getByLabel("Secret key").fill(bucket.key);
+  await save.click();
+  await expect(page.getByText("Saved.")).toBeVisible({ timeout: 30_000 });
+
+  const list = card("Backups").getByRole("list", { name: "Backups" }).getByRole("listitem");
+  const backUp = async () => {
+    await openProject();
+    const now = card("Backups").getByRole("button", { name: "Back up now" });
+    await now.click();
+    // The list may show the one before for a moment.
+    await expect(now).toBeDisabled();
+    await expect(now).toBeEnabled({ timeout: 5 * 60_000 });
+    await expect(list.first().getByText("Done", { exact: true })).toBeVisible();
+  };
+  await backUp();
+  await expect(card("Backups").getByText("keeps at s3.innkeeper.test:7443")).toBeVisible();
+  // The bucket keeps old versions, so there is nothing to warn of.
+  await expect(card("Backups").getByText(/old versions/)).toHaveCount(0);
+
+  // The thief has the server's key. The next backup goes well, and says what is
+  // missing.
+  systemCheck("bucket-thief", account, uid);
+  await backUp();
+  const alarm = card("Backups").getByText(/^Earlier backups are gone\. One backup that should be/);
+  await expect(alarm).toBeVisible();
+  await expect(list.nth(1).getByText("Gone", { exact: true })).toBeVisible();
+  await expect(list.nth(1).getByRole("button", { name: /^Look inside/ })).toHaveCount(0);
+  await page.goto("/console");
+  const problems = page.getByRole("list", { name: "Problems with backups" });
+  await expect(problems.getByRole("listitem").filter({ hasText: account })).toContainText("Gone");
+
+  // Its owner has the old versions back, and so does Innkeeper.
+  systemCheck("bucket-back", account, uid);
+  await backUp();
+  await expect(list.nth(1).getByText("Gone", { exact: true })).toBeVisible(); // the thief's day
+  await expect(list.nth(2).getByText("Done", { exact: true })).toBeVisible();
+  await list
+    .nth(2)
+    .getByRole("button", { name: /^Look inside/ })
+    .click();
+  await expect(card("Backups").getByRole("list", { name: "Files in the home" })).toBeVisible({
+    timeout: 60_000,
+  });
+
+  await page.goto("/console/settings");
+  await page.getByRole("button", { name: "Change Backups" }).click();
+  await page.getByRole("radio", { name: "A directory on this server" }).check();
+  await page.getByLabel("Directory", { exact: true }).fill(backupDirectory);
+  await save.click();
+  await expect(page.getByText("Saved.")).toBeVisible({ timeout: 30_000 });
 });
 
 /** Uses the passkey if the console asks for it again: after 10 minutes, removals need it (ADR-0010). */

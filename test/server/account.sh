@@ -18,7 +18,8 @@
 #   account.sh wordpress-watch|wordpress|wordpress-gone NAME UID SITE ...  WordPress from the catalogue: see wordpress.sh
 #   account.sh wordpress-age|wordpress-moved|wordpress-updated|wordpress-trap|wordpress-old|wordpress-ticket NAME UID SITE ...  changes to it: see wordpress-changes.sh
 #   account.sh laravel|catalogue-attacks NAME UID SITE ...  Laravel from the catalogue, and attacks on what installs apps: see laravel.sh
-#   account.sh backup|backup-busy|backup-attacks|backup-gone|backup-deleted NAME UID ...  the account's backups: see backup.sh
+#   account.sh hostile-plant|hostile-check|bucket-start|bucket-thief|bucket-back NAME UID ...  hostile projects, and a thief of backups: see thief.sh
+#   account.sh backup|backup-busy|backup-attacks|backup-neighbour|backup-gone|backup-deleted NAME UID ...  the account's backups: see backup.sh
 #   account.sh own-backup NAME UID DIRECTORY KEY REPOSITORY  the backup of Innkeeper itself, opened with the recovery kit: see backup.sh
 #   account.sh backup-place-away|backup-place-back NAME UID DIRECTORY  the place for backups is away, and back: see backup.sh
 #   account.sh mail NAME UID ADDRESS SUBJECT TEXT...    an email of the control plane's: see mail.sh
@@ -42,7 +43,7 @@ expect() {
 	if [[ $2 == "$3" ]]; then ok "$1: $2"; else fail "$1: got '$2', want '$3'"; fi
 }
 usage() {
-	sed -n '7,26p' "$0" >&2
+	sed -n '7,28p' "$0" >&2
 	exit 2
 }
 
@@ -213,7 +214,7 @@ wordpress-age | wordpress-moved | wordpress-updated | wordpress-trap | wordpress
 laravel | catalogue-attacks)
 	exec bash "$(dirname "$0")/laravel.sh" "$@"
 	;;
-backup | backup-busy | backup-attacks | backup-gone | backup-deleted | own-backup | backup-place-away | backup-place-back)
+backup | backup-busy | backup-attacks | backup-neighbour | backup-gone | backup-deleted | own-backup | backup-place-away | backup-place-back)
 	exec bash "$(dirname "$0")/backup.sh" "$@"
 	;;
 mail)
@@ -221,6 +222,9 @@ mail)
 	;;
 restore-change | restore-watch | restore-back | restore-beside | restore-swap | restore-app-change | restore-app-back | whole-before | whole-watch | whole-after)
 	exec bash "$(dirname "$0")/restore.sh" "$@"
+	;;
+hostile-plant | hostile-check | bucket-start | bucket-thief | bucket-back)
+	exec bash "$(dirname "$0")/thief.sh" "$@"
 	;;
 server-kit | server-lost | server-back | server-refuses)
 	exec bash "$(dirname "$0")/rebuild.sh" "$@"

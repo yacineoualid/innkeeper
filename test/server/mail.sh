@@ -49,6 +49,7 @@ start_relay() {
 	mkdir -p "$state/emails"
 	chmod 700 "$state"
 	openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 30 -subj "/CN=Innkeeper server checks" \
+		-addext keyUsage=critical,keyCertSign,cRLSign \
 		-keyout "$state/ca.key" -out "$state/ca.pem" 2>/dev/null
 	openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj "/CN=$host" \
 		-keyout "$state/relay.key" -out "$state/relay.csr" 2>/dev/null
