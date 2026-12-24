@@ -111,7 +111,23 @@ func Main(ctx context.Context, args []string, log io.Writer) error {
 		s.log = io.Discard // what goes wrong is for the agent, on stderr
 		return s.read(ctx, os.Stdout)
 	}
-	return s.step(ctx)
+	return s.steps(ctx)
+}
+
+// steps does the next step of a project's backup, as the project is paused and
+// goes on in between. Of Innkeeper itself it does them all, for nothing pauses:
+// systemd 252 has no credentials for a service's second command.
+func (s *service) steps(ctx context.Context) error {
+	t, err := s.task()
+	if err != nil {
+		return err
+	}
+	for {
+		last := t.Account != Own || s.next(t) == "tidy"
+		if err := s.step(ctx); err != nil || last {
+			return err
+		}
+	}
 }
 
 func (s *service) task() (Task, error) {

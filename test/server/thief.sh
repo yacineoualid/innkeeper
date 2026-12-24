@@ -145,7 +145,13 @@ bucket-start)
 	start_bucket
 	;;
 bucket-thief)
-	n=$(ask count)
+	# A new place gets a backup of Innkeeper itself at once, beside the project's.
+	n=0 still=0
+	for ((i = 0; i < 90 && still < 5; i++)); do
+		sleep 1
+		was=$n n=$(ask count)
+		if [[ $n == "$was" && $(systemctl show -p ActiveState --value innkeeper-backup-own.service) == inactive ]]; then still=$((still + 1)); else still=0; fi
+	done
 	if ((n >= 5)); then ok "the bucket has $n files"; else fail "the bucket has only $n files"; fi
 	# Its times are whole seconds.
 	sleep 2
