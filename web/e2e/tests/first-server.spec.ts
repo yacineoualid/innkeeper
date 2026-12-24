@@ -1960,7 +1960,7 @@ test("writes to administrators when a backup fails, and when all is well again",
   test.skip(!backedUp, "there is no backup");
   test.setTimeout(8 * 60_000);
   await page.goto("/console/settings");
-  await expect(page.getByText(/^Nobody is written to when a backup fails/)).toBeVisible();
+  await expect(page.getByText(/^Nobody is written to when something is wrong/)).toBeVisible();
   const save = async (password: string) => {
     await page.getByRole("button", { name: "Change Email" }).click();
     await page.getByLabel("Relay", { exact: true }).fill(relay.host);
@@ -2019,6 +2019,10 @@ test("writes to administrators when a backup fails, and when all is well again",
   systemCheck("mail", account, uid, admin.email, "Backups: all is well again", "any longer");
   await page.goto("/console");
   await expect(page.getByText(/backed up every night, and nothing is wrong/)).toBeVisible();
+  // For the step after the next, as it takes three minutes to be sure.
+  if (phpSite.state === "Ready") {
+    systemCheck("alert-break", account, uid, phpSite.name, phpSite.domain);
+  }
 });
 
 test("backs up to a bucket, and tells when a thief deleted the backups", async () => {
@@ -2120,6 +2124,41 @@ async function checkGone() {
   }
 }
 
+test("tells when a site is down and when a disk fills up, and calls a watchdog", async () => {
+  test.skip(!backedUp || phpSite.state !== "Ready", "there is no email relay, or no PHP site");
+  test.setTimeout(12 * 60_000);
+  systemCheck("watchdog-start", account, uid);
+  await page.goto("/console/settings");
+  const save = async (address: string) => {
+    await page.getByLabel("Watchdog", { exact: true }).fill(address);
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+  };
+  await page.getByRole("button", { name: "Change Email" }).click();
+  await save("http://127.0.0.1:7998/ping/wrong");
+  await expect(page.getByText(/the watchdog could not be called: it answered 404/)).toBeVisible();
+  await save("http://127.0.0.1:7998/ping/4711");
+  await expect(page.getByText("Saved.")).toBeVisible();
+
+  // The site broke at the end of the step before the last.
+  const down = `The site ${phpSite.domain} does not work: it answered 500 (Internal Server Error)`;
+  await openProject();
+  await expect(page.getByRole("alert").filter({ hasText: down })).toBeVisible({
+    timeout: 7 * 60_000,
+  });
+  systemCheck("mail", account, uid, admin.email, down, "Something is wrong:", "/panel/projects/");
+
+  systemCheck("alert-disk", account, uid);
+  await page.goto("/console");
+  const alerts = page.getByRole("list", { name: "Alerts", exact: true }).getByRole("listitem");
+  await expect(alerts.filter({ hasText: "The disk /mnt/ik-small of" })).toContainText(
+    /Disk filling up.* is full to 9\d%/,
+    { timeout: 4 * 60_000 },
+  );
+  await expect(alerts.filter({ hasText: down })).toBeVisible();
+  systemCheck("alert-mend", account, uid, phpSite.name, phpSite.domain);
+  systemCheck("watchdog-called", account, uid);
+});
+
 test("keeps the project if its last backup fails, or somebody thinks again", async () => {
   test.skip(!backedUp, "there is no backup");
   test.setTimeout(4 * 60_000);
@@ -2212,6 +2251,14 @@ test("removes the project after a last backup, and puts it back as it was", asyn
 test("rebuilds the lost server from its backups, with the recovery kit", async () => {
   test.skip(recoveryKit === "" || boxPort === "", "there is no recovery kit");
   test.setTimeout(45 * 60_000);
+  if (phpSite.state === "Ready") {
+    // The site that was down is well again. There are at least five minutes
+    // between two emails about alerts.
+    const over = `All is well again: ${phpSite.domain}`;
+    await expect(() =>
+      systemCheck("mail", account, uid, admin.email, over, "Over:", "This was so from "),
+    ).toPass({ timeout: 6 * 60_000 });
+  }
   const domains = [site.domain, phpSite.domain, app.domain, box.domain, press.domain, lara.domain];
   systemCheck("server-kit", account, uid, recoveryKit);
   systemCheck("server-refuses", account, uid);
