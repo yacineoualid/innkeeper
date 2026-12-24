@@ -385,6 +385,11 @@ For the owner besides, whenever it suits:
   - *A project could lose all its programs for one that held another's port*: the agent ends that one and looks again, and its socket outlives it for an instant. That looked like a program that hides its socket, for which everything of the project is ended. The agent waits now until the program is gone, and looks three times (`internal/agent/processports.go`). The long browser test met it once, on a busy machine.
   - A job in the server checks installs the last release and updates it to the commit. What is built after a release has a higher version than it (`scripts/version.sh`).
 - P1 slice 11, seventh pull request: **everything into `main`**. It brings together the feature branches, the decision records, and two approved pull requests that were in neither line: the server checks run on a pull request only with a label (#22), and a project on a personal server gets the whole server by default (#23). ADR-0019 to ADR-0030 are accepted with it.
+  - **How the slice was tried** (2026-12-24), on this state, in the lab:
+    - the whole browser test but its step on applied limits, 52 steps in one run each, on a fresh Ubuntu 24.04 and a fresh AlmaLinux 9.9. On Ubuntu, runs before it found a race in the test itself, and the one in the guard of ports above;
+    - the exit check, in 2 minutes 26 seconds on Ubuntu and 3 minutes 20 seconds on AlmaLinux, and a restart of the system after it. On Ubuntu also an update before the restart, from an earlier build packed as `v0.1.0-rc.1`;
+    - the files of a release, without signing and publishing.
+  - Not tried: GitHub's runners, Let's Encrypt, a real network, SELinux, whose policy was only read for the way containers start now, IPv6, and the release workflow with a tag.
 
 ## Next
 
