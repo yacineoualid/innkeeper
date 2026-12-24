@@ -77,7 +77,7 @@ What exists: a browser test of 52 steps that passes on Ubuntu 24.04 and AlmaLinu
     - a list of what is missing: email and DNS hosting, disk quotas, more than one server for projects.
 14. **User docs for the personal server**: a guide "Your first server", from renting one to four apps, that follows the exit check step by step; and the list of what is missing. Each guide of P1 is read once more against the product.
 15. **The way into `main`** (Q3). About 70 pull requests wait, most of them on top of another, with some 390 commits. They merge into `main` without conflicts, but for `docs/STATUS.md`. One more pull request brings everything together, and the checks run on what will be `main`. The owner merges it with a merge commit, which keeps every commit and its message. The others are then closed with a note that says where they went.
-16. **The repository becomes public** before the pre-release (Q4). Then GitHub's runners cost nothing, a release is signed, and the installer can download it. A search of the whole history and of all pull requests, for the usual forms of keys and for private addresses, found only invented ones in tests. The pull requests, their comments and the checks' logs become public too. About 50 comments there say that the account's payments failed; Claude wrote them and can delete them before.
+16. **The repository becomes public** before the pre-release (Q4). Then GitHub's runners cost nothing, a release is signed, and the installer can download it. A search of the whole history and of all pull requests, for the usual forms of keys and for private addresses, found only invented ones in tests. The pull requests, their comments and the checks' logs become public too. Comments that are of no use to others can be deleted before.
 
 ### Pull requests
 
@@ -105,7 +105,7 @@ Then, with the owner: the pre-release, the two servers, and `v0.1.0`.
 | Q1 | **The panel's address** (decisions 1 and 2) | (a) In this slice: one's own domain, and without one a name from sslip.io. (b) In this slice, but only with one's own domain; the tunnel otherwise. (c) After `v0.1.0`; the tunnel until then | **(a)**. It is the first thing that a newcomer meets, and a passkey made in the tunnel is lost once the panel gets its address |
 | Q2 | **The project's page in sections** (decision 7) | (a) Before `v0.1.0`. (b) Later | **(a)**. With four apps the page is ten screens long, and bookmarks and the guide will point to its parts |
 | Q3 | **The way into `main`** (decision 15) | (a) One pull request with everything, checked as a whole. (b) One after another, about 70 merges | **(a)**. The checks then run once, on what will be released |
-| Q4 | **The repository** (decision 16) | (a) Public before the pre-release. (b) Private for now: `v0.1.0` is unsigned, is downloaded by hand, and GitHub's checks need the account's billing repaired | **(a)**. An alpha is for others to try |
+| Q4 | **The repository** (decision 16) | (a) Public before the pre-release. (b) Private for now: `v0.1.0` is unsigned, is downloaded by hand, and GitHub's checks cost minutes | **(a)**. An alpha is for others to try |
 | Q5 | **What `v0.1.0` waits for** (decision 12) | (a) The exit check on two rented servers. (b) The project's domain too. (c) Neither: the checks on GitHub are enough | **(a)**. Real certificates, a real network and a real restart have never been tried |
 
 ## The lab

@@ -11,7 +11,7 @@ Slices 1 to 11 of P1 are built and tried in the lab. P1's exit is met there: fro
 What `v0.1.0` waits for, in order ([ADR-0030](adr/0030-the-exit-check-and-the-first-release.md), decisions 12 to 16):
 
 1. **One pull request brings everything into `main`**, the owner merges it, and the others are closed.
-2. **The repository becomes public.** GitHub's checks have not run since 2026-12-18, as the account's payments failed; for a public repository they cost nothing. Before: the [settings to turn on](releases.md#settings-to-turn-on-before-the-first-public-release).
+2. **The repository becomes public.** GitHub's checks have not run since 2026-12-18: a private repository's minutes are limited, and a public one's cost nothing. Before: the [settings to turn on](releases.md#settings-to-turn-on-before-the-first-public-release).
 3. **The checks run green on `main`**, the server checks among them. Every change since 2026-12-18 was tried in the lab only.
 4. **The owner tags `v0.1.0-rc.1`** ([how](releases.md#make-a-release)). It is the release workflow's first run with a tag.
 5. **The exit check passes on two rented servers**, Ubuntu 24.04 and AlmaLinux 9, installed from that pre-release, with Let's Encrypt and a real restart. The owner goes the way once by hand, with [the guide](admin/first-server.md).
