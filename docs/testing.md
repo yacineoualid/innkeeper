@@ -27,7 +27,7 @@ Two more jobs, one for each system, run the [exit check](#the-exit-check) on a n
 
 **Update from the last release** installs the newest release with its own installer, has it go the way of its own exit check, installs this commit's packages over it, and looks whether all four apps still run. Until there is a release, it does nothing and says so.
 
-The workflow runs on request, every Monday, and for pull requests and pushes to `main` that change the agent, the installer and packaging, setup, the spikes or the checks. To run it by hand, open **Actions**, then **Server checks**, then **Run workflow**.
+The workflow runs on request, every Monday, and after pushes to `main` that change the agent, the installer and packaging, setup, the edge, the spikes or the checks. A run takes long, so on a pull request it runs only when the pull request has the **`server-checks`** label: add it to a change that needs a real system, and every push then runs the checks again. To run it by hand on any branch, open **Actions**, then **Server checks**, then **Run workflow**.
 
 ### Reading the results
 

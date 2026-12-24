@@ -89,7 +89,7 @@ The account shows **Removing** until its server confirms, then leaves the list. 
 
 ## Projects in the Customer panel
 
-The **Customer panel** (`/panel`) shows the same accounts as **projects**: on a personal server, each project is a hosting account, so its sites and apps are isolated and limited like the account. Anyone whose role can see hosting accounts sees the projects; those who can manage them can create one there, with the default limits, by its name alone.
+The **Customer panel** (`/panel`) shows the same accounts as **projects**: on a personal server, each project is a hosting account, so its sites and apps are isolated and limited like the account. Anyone whose role can see hosting accounts sees the projects; those who can manage them can create one there, by its name alone. It gets the [default limits](#create-an-account), which are the whole server on a personal server.
 
 Each project's page has six sections. Each has an address of its own, so you can bookmark it or send it to a colleague, and the links in Innkeeper's emails lead to the right one:
 

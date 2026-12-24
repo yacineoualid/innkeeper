@@ -11,7 +11,10 @@ on:
   workflow_dispatch:
   schedule:
     - cron: "41 2 * * 1" # Mondays, 02:41 UTC
+  # On a pull request only with the server-checks label: a run costs about
+  # 40 runner minutes, so it is asked for where it matters.
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
     paths:
       - .github/workflows/server-checks.yml
       - cmd/**
@@ -57,7 +60,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: server-checks-${{ github.ref }}
+  # Adding another label to a pull request must not cancel a run.
+  group: server-checks-${{ github.ref }}${{ github.event.action == 'labeled' && github.event.label.name != 'server-checks' && format('-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 
 env:
@@ -69,6 +73,11 @@ env:
 jobs:
   build:
     name: Build
+    # Every other job needs this one, so they are skipped with it.
+    if: >-
+      github.event_name != 'pull_request' ||
+      (contains(github.event.pull_request.labels.*.name, 'server-checks') &&
+      (github.event.action != 'labeled' || github.event.label.name == 'server-checks'))
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
