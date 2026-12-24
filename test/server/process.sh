@@ -97,9 +97,13 @@ write_files() {
 		  const accept = crypto.createHash("sha1").update(req.headers["sec-websocket-key"] + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").digest("base64");
 		  socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
 		  socket.on("error", () => {});
-		  socket.on("data", (d) => {
+		  let d = Buffer.alloc(0);
+		  socket.on("data", (part) => {
+		    d = Buffer.concat([d, part]); // a frame may come in parts
+		    if (d.length < 2 || d.length < 6 + (d[1] & 127)) return;
 		    if ((d[0] & 15) !== 1) return socket.end();
 		    const mask = d.subarray(2, 6), text = "echo " + Buffer.from(d.subarray(6, 6 + (d[1] & 127)).map((b, i) => b ^ mask[i % 4]));
+		    d = d.subarray(6 + (d[1] & 127));
 		    socket.write(Buffer.concat([Buffer.from([0x81, text.length]), Buffer.from(text)]));
 		  });
 		});
