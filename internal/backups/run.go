@@ -88,7 +88,10 @@ func (s *Service) step(ctx context.Context) (running bool, err error) {
 	if err != nil {
 		return false, err
 	}
-	busy := map[uuid.UUID]bool{}
+	// busy are the servers on which one runs, and slow those where it takes so
+	// long that it is to give way to others: the server ends it once it is
+	// asked for another.
+	busy, slow := map[uuid.UUID]bool{}, map[uuid.UUID]bool{}
 	var errs []error
 	for _, b := range open {
 		if why := gone(b); why != "" {
@@ -99,12 +102,14 @@ func (s *Service) step(ctx context.Context) (running bool, err error) {
 			ended, err := s.follow(ctx, b)
 			errs = append(errs, err)
 			busy[b.NodeID] = busy[b.NodeID] || !ended
+			slow[b.NodeID] = !ended && s.tooSlow(b)
 		}
 	}
 	for _, b := range open {
-		if b.State != stateWaiting || busy[b.NodeID] || gone(b) != "" {
+		if b.State != stateWaiting || busy[b.NodeID] && !slow[b.NodeID] || gone(b) != "" {
 			continue
 		}
+		slow[b.NodeID] = false // one that asks is enough
 		if p == nil {
 			errs = append(errs, s.failBackup(ctx, b, "There is no place for backups any longer: choose one in Settings."))
 			continue
@@ -116,6 +121,9 @@ func (s *Service) step(ctx context.Context) (running bool, err error) {
 	for _, b := range busy {
 		running = running || b
 	}
+	for node, is := range slow {
+		busy[node] = busy[node] && !is
+	}
 	own, err := s.stepOwn(ctx, q, p, len(open) > 0, busy)
 	errs = append(errs, err)
 	running = running || own
@@ -124,6 +132,14 @@ func (s *Service) step(ctx context.Context) (running bool, err error) {
 	deleting, err := s.stepForget(ctx, q)
 	errs = append(errs, err, s.tell(ctx))
 	return running || restoring || deleting, errors.Join(errs...)
+}
+
+// turn is how long a backup may take while others wait on the same server. The
+// server has the same limit, and counts from a little later.
+const turn = 2*time.Hour + time.Minute
+
+func (s *Service) tooSlow(b db.OpenBackupsRow) bool {
+	return b.StartedAt != nil && s.cfg.Now().Sub(*b.StartedAt) > turn
 }
 
 // gone says why a backup can no longer be made, or "".

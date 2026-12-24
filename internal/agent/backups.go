@@ -82,6 +82,10 @@ const (
 type backupState struct {
 	ID    string `json:"id"`
 	Phase string `json:"phase"`
+	// Taken is when it was taken on, and GaveWay says that it was ended because
+	// another one waited.
+	Taken   time.Time `json:"taken,omitzero"`
+	GaveWay bool      `json:"gave_way,omitempty"`
 	// Asked is when the service was started.
 	Asked time.Time `json:"asked,omitzero"`
 	// Missing says which databases could not be dumped before that.
@@ -295,8 +299,9 @@ func (b *backups) take(acct, id string, prepare func() error) *agentv1.AgentResp
 	if st := b.states[acct]; st != nil && st.ID == id {
 		return started
 	}
-	for _, st := range b.states {
+	for other, st := range b.states {
 		if st.Phase != backupEnded {
+			b.giveWayLocked(other, st)
 			return refusal(agentv1.AgentError_CODE_BUSY, "another backup runs on this server")
 		}
 	}
@@ -307,7 +312,7 @@ func (b *backups) take(acct, id string, prepare func() error) *agentv1.AgentResp
 		_ = b.host.Forget(acct)
 		return refusal(agentv1.AgentError_CODE_FAILED, oneLine(err))
 	}
-	st := &backupState{ID: id, Phase: backupPreparing}
+	st := &backupState{ID: id, Phase: backupPreparing, Taken: b.host.Now()}
 	if err := b.save(acct, st); err != nil {
 		_ = b.host.Forget(acct)
 		return refusal(agentv1.AgentError_CODE_FAILED, oneLine(err))
@@ -318,6 +323,34 @@ func (b *backups) take(acct, id string, prepare func() error) *agentv1.AgentResp
 	default:
 	}
 	return started
+}
+
+// turn is how long a backup may take while others wait. One runs at a time, so
+// without a limit a project whose backup takes for ever, be it with files that
+// say they are huge or tables that it keeps locked, would leave the others
+// without any. What it copied stays, and its next one goes on from there.
+const turn = 2 * time.Hour
+
+const tookTurn = "It took more than 2 hours, and other backups waited. The next one goes on from there"
+
+// giveWayLocked ends a backup that had its turn, now that another one waits. The
+// background sees that, and says why. The caller holds mu.
+func (b *backups) giveWayLocked(acct string, st *backupState) {
+	if st.GaveWay || st.Taken.IsZero() || b.host.Now().Sub(st.Taken) < turn {
+		return
+	}
+	st.GaveWay = true
+	if err := b.save(acct, st); err != nil {
+		b.log.Error("cannot keep a backup's state", "account", acct, "error", err)
+	}
+	b.log.Warn("a backup is ended, as it took long and others wait", "account", acct)
+	if b.dumping != nil && b.dumping.acct == acct {
+		b.dumping.cancel()
+	}
+	select {
+	case b.wake <- struct{}{}:
+	default:
+	}
 }
 
 func (b *backups) read(r *agentv1.ReadBackupRequest) *agentv1.AgentResponse {
@@ -418,6 +451,9 @@ func (b *backups) begin(ctx context.Context, acct string, st *backupState) *back
 	} else {
 		var whole bool
 		if missing, whole = b.dumpAll(ctx, acct, st); !whole {
+			if b.gaveWay(st) && ctx.Err() == nil {
+				return &backup.Result{ID: st.ID, Problem: tookTurn}
+			}
 			return nil // the agent stops, and the next one begins again; or the account goes
 		}
 	}
@@ -508,6 +544,12 @@ func (b *backups) look(ctx context.Context, acct string, st *backupState) *backu
 		return nil
 	}
 	if goesOn(now) || now.Queued {
+		if b.gaveWay(st) {
+			// Without --no-block, this would wait until restic has ended.
+			if err := b.units.Systemctl(ctx, "stop", "--no-block", unit); err != nil {
+				b.log.Error("end a backup", "account", acct, "error", err)
+			}
+		}
 		return nil
 	}
 	// The service does this itself, however it ends; but a project that stands
@@ -520,6 +562,9 @@ func (b *backups) look(ctx context.Context, acct string, st *backupState) *backu
 	got, err := b.host.Result(acct, st.ID)
 	if err != nil {
 		return &backup.Result{ID: st.ID, Problem: "what the backup says cannot be read: " + oneLine(err)}
+	}
+	if b.gaveWay(st) && (got == nil || got.Problem != "") {
+		return &backup.Result{ID: st.ID, Problem: tookTurn}
 	}
 	if got != nil {
 		if got.Problem == "" && acct != backup.Own {
@@ -537,6 +582,13 @@ func (b *backups) look(ctx context.Context, acct string, st *backupState) *backu
 		why += " (" + now.Result + ")"
 	}
 	return &backup.Result{ID: st.ID, Problem: "The backup did not end as it should: " + why}
+}
+
+// gaveWay reports whether a backup had to end for another one.
+func (b *backups) gaveWay(st *backupState) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return st.GaveWay
 }
 
 // sentences makes one text of several, each with its full stop.

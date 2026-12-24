@@ -349,6 +349,91 @@ func TestBackupsOfDatabases(t *testing.T) {
 	}
 }
 
+// TestTurns: a backup that takes for ever does not leave the other projects
+// without any.
+func TestTurns(t *testing.T) {
+	root := t.TempDir()
+	for _, a := range []string{"alice", "bob"} {
+		if err := os.MkdirAll(root+"/home/"+a, 0o755); err != nil { //nolint:gosec // as on a server
+			t.Fatal(err)
+		}
+	}
+	b, units := testBackups(t, root)
+	now := time.Now()
+	b.host.Now = func() time.Time { return now }
+	m := &fakeEngine{installed: true}
+	withDatabases(b, m, &fakeEngine{installed: true})
+	if _, err := b.host.Try(t.Context(), backup.Place{Directory: "/srv/backups"}); err != nil {
+		t.Fatal(err)
+	}
+	const unit = "innkeeper-backup@alice.service"
+	busy := func(when string) {
+		t.Helper()
+		if code := b.start(startBackup(backupIDTwo, "bob")).GetError().GetCode(); code != agentv1.AgentError_CODE_BUSY {
+			t.Errorf("%s, another gets %v", when, code)
+		}
+	}
+	result := func(id string) *agentv1.BackupResult {
+		return b.read(&agentv1.ReadBackupRequest{Id: id, Account: "alice"}).GetReadBackup().GetResult()
+	}
+
+	// Its service runs and runs.
+	units.started = func(u string) { units.states[u] = unitState{Active: "activating"} }
+	if resp := b.start(startBackup(backupID, "alice")); resp.GetError() != nil {
+		t.Fatal(resp)
+	}
+	b.step(t.Context())
+	units.take()
+	busy("at first")
+	b.step(t.Context())
+	now = now.Add(turn)
+	b.step(t.Context()) // nobody waits
+	if calls := units.take(); slices.Contains(calls, "stop --no-block "+unit) || result(backupID) != nil {
+		t.Errorf("it was ended too early: %q", calls)
+	}
+	busy("after its turn")
+	b.step(t.Context())
+	if !slices.Contains(units.take(), "stop --no-block "+unit) {
+		t.Error("it goes on after its turn")
+	}
+	units.states[unit] = unitState{Active: "failed", Result: "signal"}
+	_ = os.WriteFile(filepath.Join(root, backup.Dir, "alice/out/result.json"), []byte(fmt.Sprintf(`{"id":%q,"problem":"it was stopped"}`, backupID)), 0o600)
+	b.step(t.Context())
+	if got := result(backupID); got.GetProblem() != tookTurn {
+		t.Errorf("result %v", got)
+	}
+
+	// Or its databases do not come to an end.
+	at := make(chan struct{}, 1)
+	m.dump = func(ctx context.Context, _ dump.Request) error {
+		select {
+		case at <- struct{}{}:
+		default:
+		}
+		<-ctx.Done()
+		return ctx.Err()
+	}
+	const third = "2f7a1a50-5b32-4b8e-9d5e-0a4c9f6d1b13"
+	if resp := b.start(startBackup(third, "alice")); resp.GetError() != nil {
+		t.Fatal(resp)
+	}
+	done := make(chan struct{})
+	go func() { b.step(t.Context()); close(done) }()
+	<-at
+	b.mu.Lock()
+	now = now.Add(turn)
+	b.mu.Unlock()
+	busy("while it dumps")
+	<-done
+	if got := result(third); got.GetProblem() != tookTurn {
+		t.Errorf("result %v", got)
+	}
+	m.dump = nil
+	if resp := b.start(startBackup(backupIDTwo, "bob")); resp.GetError() != nil {
+		t.Errorf("the next: %v", resp)
+	}
+}
+
 // TestRemoveAccountWhileDumping: nothing is written once the account is gone.
 func TestRemoveAccountWhileDumping(t *testing.T) {
 	root := t.TempDir()

@@ -494,6 +494,43 @@ func TestWeeklyTidying(t *testing.T) {
 	}
 }
 
+// TestSlowBackup: one that takes for hours gives way once another waits.
+func TestSlowBackup(t *testing.T) {
+	h, sv := newHarness(t)
+	h.mustSave(directory("/srv/b"), "")
+	slow, next, third := h.addProject("alice", h.node, 0), h.addProject("bob", h.node, 0), h.addProject("carol", h.node, 0)
+	for _, id := range []string{slow, next, third} {
+		if _, err := h.svc.SetNightlyBackups(h.owner, &backupv1.SetNightlyBackupsRequest{AccountId: id}); err != nil {
+			t.Fatal(err)
+		}
+		if err := h.manual(id); err != nil {
+			t.Fatal(err)
+		}
+		h.now = h.now.Add(time.Second)
+	}
+	h.step()
+	h.now = h.now.Add(turn - time.Minute)
+	h.step()
+	if len(sv.started) != 1 {
+		t.Fatalf("%d were started", len(sv.started))
+	}
+	// Now the server is asked for one of the others, and ends the slow one.
+	h.now = h.now.Add(2 * time.Minute)
+	sv.refuse = &agentv1.AgentError{Code: agentv1.AgentError_CODE_BUSY}
+	h.step()
+	h.wantShown(slow, "manual running")
+	h.wantShown(next, "manual waiting")
+	sv.refuse = nil
+	sv.end(&agentv1.BackupResult{Problem: "It took more than 2 hours"})
+	h.step()
+	h.wantShown(slow, "manual failed: It took more than 2 hours.")
+	h.wantShown(next, "manual running")
+	h.wantShown(third, "manual waiting")
+	if len(sv.started) != 2 {
+		t.Errorf("%d were started", len(sv.started))
+	}
+}
+
 func TestServersAreAskedAgain(t *testing.T) {
 	h, sv := newHarness(t)
 	h.mustSave(directory("/srv/b"), "")
