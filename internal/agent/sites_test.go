@@ -180,6 +180,9 @@ type fakeWeb struct {
 	logDir   string
 	// relabelled are the homes whose files were labelled again.
 	relabelled []string
+	// prepared is what was in the folders that were labelled before they took
+	// a site's place.
+	prepared []string
 }
 
 func (f *fakeWeb) Ensure(_ context.Context, versions []string) error {
@@ -194,6 +197,12 @@ func (f *fakeWeb) Sync(_ context.Context, sites []webstack.Site, tools *webstack
 }
 
 func (f *fakeWeb) Relabel(home string) { f.relabelled = append(f.relabelled, home) }
+
+func (f *fakeWeb) LabelPrepared(dir int, name string) error {
+	names, err := namesIn(dir, name, 100)
+	f.prepared = append(f.prepared, strings.Join(slices.Sorted(slices.Values(names)), " "))
+	return err
+}
 
 func (f *fakeWeb) StopIdle(context.Context, time.Time, func(string) (bool, int, error)) error {
 	return nil

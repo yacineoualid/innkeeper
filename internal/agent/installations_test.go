@@ -177,6 +177,15 @@ func TestInstallation(t *testing.T) {
 	if !slices.Equal(web.relabelled, []string{"/home/alice", "/home/alice"}) {
 		t.Errorf("labelled again: %q", web.relabelled)
 	}
+	// The app itself, before visitors get it.
+	for _, names := range web.prepared {
+		if !strings.Contains(names, "index.php") {
+			t.Errorf("labelled before: %q", web.prepared)
+		}
+	}
+	if len(web.prepared) == 0 {
+		t.Error("nothing was labelled before it took the site's place")
+	}
 	if !there(h.path("public", "wp-config.php")) || there(h.path("public", "index.html")) || there(h.path(installFolder)) {
 		t.Error("the app is not in the site's place")
 	}
