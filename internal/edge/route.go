@@ -42,6 +42,8 @@ type Handler struct {
 
 	app      *App
 	compress *compressor
+	// owner finds the user of a connection's far end; tests replace it.
+	owner func(local, remote *net.TCPAddr) (uint32, error)
 }
 
 // CaddyModule returns the Caddy module information.
@@ -58,6 +60,9 @@ func (h *Handler) Provision(ctx caddy.Context) error {
 	if h.compress, err = newCompressor(ctx); err != nil {
 		return err
 	}
+	if h.owner == nil {
+		h.owner = connOwner
+	}
 	h.app, err = app(ctx)
 	return err
 }
@@ -72,7 +77,11 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 	var answer *tally
 	defer func() {
 		if answer != nil {
-			t.traffic.of(normalise(r.Host)).count(answer.end(err))
+			h := t.traffic.of(normalise(r.Host))
+			h.count(answer.end(err))
+			if answer.kept() {
+				h.kept.Add(1)
+			}
 		}
 	}()
 	for {
@@ -124,6 +133,9 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 				return h.compress.serve(w, r, func(w http.ResponseWriter, r *http.Request) error { return serveStatic(w, r, s.home, s.root) })
 			}
 			dropKey(r.Header)
+			if r.URL.Path == edgeapi.CachePath {
+				return h.emptyCache(w, r, s.cache)
+			}
 			send := func(w http.ResponseWriter, r *http.Request) error {
 				caddyhttp.SetVar(r.Context(), VarBackend, backend)
 				if owner != nil {

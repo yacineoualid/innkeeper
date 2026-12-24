@@ -65,6 +65,8 @@ type Traffic struct {
 	Times   [TimeKinds]uint64   `json:"times"`
 	// Bytes is how much the answers had, without their headers.
 	Bytes uint64 `json:"bytes"`
+	// Kept is how many of the answers came from the page cache.
+	Kept uint64 `json:"kept,omitempty"`
 }
 
 // Since returns what was counted after an earlier count of the same host.
@@ -82,6 +84,7 @@ func (t Traffic) Since(before Traffic) Traffic {
 		t.Times[i] -= min(t.Times[i], before.Times[i])
 	}
 	t.Bytes -= min(t.Bytes, before.Bytes)
+	t.Kept -= min(t.Kept, before.Kept)
 	return t
 }
 
@@ -94,6 +97,7 @@ func (t Traffic) Add(o Traffic) Traffic {
 		t.Times[i] += o.Times[i]
 	}
 	t.Bytes += o.Bytes
+	t.Kept += o.Kept
 	return t
 }
 

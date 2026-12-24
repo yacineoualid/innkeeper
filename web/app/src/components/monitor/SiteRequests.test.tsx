@@ -63,6 +63,37 @@ function serve(names: string[], answer = points) {
 }
 
 describe("SiteRequests", () => {
+  it("shows the share of the page cache once a site has one", async () => {
+    const transport = createRouterTransport(({ service }) => {
+      service(MonitorService, {
+        listSiteTraffic: () =>
+          create(ListSiteTrafficResponseSchema, {
+            sites: [
+              { siteId: "a", name: "blog", requests: 2000n, fromCache: 1900n },
+              { siteId: "b", name: "shop", requests: 10n },
+            ],
+          }),
+        getSiteTraffic: (r) => {
+          const out = points(r);
+          for (const p of out.points) p.fromCache = 90;
+          return out;
+        },
+      });
+    });
+    renderWithApi(<SiteRequests projectId="p1" canManage />, transport);
+    const rows = within(
+      await screen.findByRole("table", { name: "Requests to each site" }),
+    ).getAllByRole("row");
+    expect(rows.map((r) => r.textContent)).toEqual([
+      "SiteRequestsFailedTypical timeFrom the cache",
+      "blog2,0000–95%",
+      "shop100––",
+    ]);
+    expect(
+      await screen.findByRole("heading", { name: "blog: from the page cache" }),
+    ).toBeInTheDocument();
+  });
+
   it("lists the sites, and shows the busiest one until another is chosen", async () => {
     const answer = vi.fn(points);
     const { container } = renderWithApi(

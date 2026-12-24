@@ -18,6 +18,7 @@
 #   account.sh container|container-files|container-attacks|container-gone|catalogue|catalogue-open|catalogue-gone NAME UID ...  its container app: see container.sh
 #   account.sh wordpress-watch|wordpress|wordpress-gone NAME UID SITE ...  WordPress from the catalogue: see wordpress.sh
 #   account.sh wordpress-age|wordpress-moved|wordpress-updated|wordpress-trap|wordpress-old|wordpress-ticket NAME UID SITE ...  changes to it: see wordpress-changes.sh
+#   account.sh page-cache|page-cache-off NAME UID SITE DOMAIN ...  its pages kept for visitors: see page-cache.sh
 #   account.sh laravel|catalogue-attacks NAME UID SITE ...  Laravel from the catalogue, and attacks on what installs apps: see laravel.sh
 #   account.sh hostile-plant|hostile-check|bucket-start|bucket-thief|bucket-back NAME UID ...  hostile projects, and a thief of backups: see thief.sh
 #   account.sh backup|backup-busy|backup-attacks|backup-neighbour|backup-gone|backup-deleted NAME UID ...  the account's backups: see backup.sh
@@ -218,6 +219,9 @@ wordpress-watch | wordpress | wordpress-gone)
 	;;
 wordpress-age | wordpress-moved | wordpress-updated | wordpress-trap | wordpress-old | wordpress-ticket)
 	exec bash "$(dirname "$0")/wordpress-changes.sh" "$@"
+	;;
+page-cache | page-cache-off)
+	exec bash "$(dirname "$0")/page-cache.sh" "$@"
 	;;
 laravel | catalogue-attacks)
 	exec bash "$(dirname "$0")/laravel.sh" "$@"

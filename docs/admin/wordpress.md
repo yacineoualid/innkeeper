@@ -2,7 +2,7 @@
 
 A PHP site that has WordPress shows it in the panel, in the project's **Sites** section: its version, the updates there are, and what you can do with it ([ADR-0027](../adr/0027-app-catalogue-and-wordpress.md)). It does not matter how WordPress came there: from the [app catalogue](app-catalogue.md#wordpress), uploaded, or moved from another server. WordPress must be in the site's own folder, `~/sites/<name>/public`.
 
-The site's server asks WordPress itself each time the page opens, which takes a few seconds. The first time on a server can take a minute or two, while it gets what it asks with. Nothing is added to WordPress for this, and no plugin.
+The site's server asks WordPress itself each time the page opens, which takes a few seconds. The first time on a server can take a minute or two, while it gets what it asks with. Nothing is added to WordPress for this, and no plugin. Only the [page cache](page-cache.md), if you turn it on, puts a small one there.
 
 Seeing it needs the right to see projects; everything else needs the right to manage them. Each sign-in, update, undoing and move is in the audit log.
 

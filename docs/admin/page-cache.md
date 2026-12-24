@@ -22,10 +22,19 @@ It is there for PHP sites, and for sites of web apps and container apps, with th
 
 ## When it is emptied
 
+- **When something changes in WordPress**: a post, page, menu, category, theme, plugin or setting that visitors see. A comment that appears empties its page and the home page only, and so does a product whose stock or price changed. For this, Innkeeper puts a small plugin into the site while the cache is on. WordPress lists it under **Plugins → Must-Use** as *Innkeeper page cache*. It goes when you turn the cache off.
 - By **Empty the cache**, next to the time.
 - When Innkeeper changed something: an update of WordPress or its undo, a restore, a build, a start or restart of an app, or a change to the site.
 
-A file that you change over SFTP or in the file browser shows once the page's time is over, or when you empty the cache.
+A file that you change over SFTP or in the file browser shows once the page's time is over, or when you empty the cache. So does a change that a program writes into WordPress's database past WordPress. Your own code in WordPress can empty the cache with `do_action('innkeeper_empty_page_cache')`.
+
+**Other programs** of the project can empty it too, on the server: a PHP site, a web app, a scheduled job, or you over SSH. No password is needed, as the edge asks the kernel whose program it is.
+
+```bash
+curl -X POST --resolve example.com:443:127.0.0.1 https://example.com/.innkeeper/cache
+```
+
+This empties the whole site. To empty some pages only, send their paths, one per line: with `--data-binary $'/news/\n/'`, all pages under `/news/` and the home page go. Programs in containers cannot do this yet.
 
 ## What is kept, and what is not
 
@@ -46,6 +55,8 @@ Phones have pages of their own, as some sites look different there.
 
 **Leave it off** for a site that answers by the visitor's language, country or browser and does not say so with `Vary`. Everybody would get the same.
 
+A plugin that turns visitors away by their address, as some security plugins do, does not see those who get a kept page. [Guard's](guard.md) bans hold all the same.
+
 ## See what it does
 
 Each answer of a site with the cache on says where it came from:
@@ -64,6 +75,12 @@ curl -sI https://example.com/ | grep -i innkeeper-cache
 The first answer for an address is always the site's own. The page is kept from the second one on, if somebody asks within ten minutes.
 
 In the site's own log, the cache's requests come from the address `192.0.2.1`. Visitors who got a kept page are not in it.
+
+How large the share of kept answers is, the project's page shows under **Requests**: in the table for all of its sites, and as a chart for each.
+
+**WordPress on another path**: the plugin comes to a WordPress in the site's own folder, with its `wp-content` beside it. If yours has its folders elsewhere, as with Bedrock, the pages go when their time is over, or by the command above.
+
+**Plugins that keep pages themselves**, such as WP Super Cache, go on working. They are not needed with this cache, and two caches make it harder to see why a page is old.
 
 ## Memory
 

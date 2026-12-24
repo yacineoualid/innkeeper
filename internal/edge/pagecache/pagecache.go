@@ -172,12 +172,23 @@ func under(path string, paths []string) bool {
 	if len(paths) == 0 {
 		return true
 	}
+	path = plain(path)
 	for _, p := range paths {
+		p = plain(p)
 		if path == p || p != "/" && strings.HasPrefix(path, strings.TrimSuffix(p, "/")+"/") {
 			return true
 		}
 	}
 	return false
+}
+
+// plain is a path without its escapes, of which there are several ways to write
+// the same.
+func plain(path string) string {
+	if p, err := url.PathUnescape(path); err == nil {
+		return p
+	}
+	return path
 }
 
 // Serve answers a request from the cache, or has pass send it to the site as it
@@ -322,6 +333,9 @@ func (c *Cache) await(w http.ResponseWriter, r *http.Request, k key, s Site, f *
 	select {
 	case <-f.done:
 	case <-enough:
+		if !c.has(old) { // emptied since
+			return c.pass(w, r, k, s, pass)
+		}
 		old.serve(w, r, time.Now(), Stale)
 		return nil
 	case <-r.Context().Done():
@@ -334,7 +348,7 @@ func (c *Cache) await(w http.ResponseWriter, r *http.Request, k key, s Site, f *
 	case f.failed == nil && f.err == nil:
 		// It cannot be kept after all: each has their own.
 		return c.pass(w, r, k, s, pass)
-	case old != nil:
+	case old != nil && c.has(old):
 		old.serve(w, r, time.Now(), Stale)
 		return nil
 	case f.err != nil:
@@ -342,6 +356,13 @@ func (c *Cache) await(w http.ResponseWriter, r *http.Request, k key, s Site, f *
 	}
 	f.failed.serve(w)
 	return nil
+}
+
+// has reports whether a page is still kept.
+func (c *Cache) has(e *entry) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.pages[e.key.host][e.key] == e
 }
 
 // start sends the site the cache's own request, unless one is on its way. It

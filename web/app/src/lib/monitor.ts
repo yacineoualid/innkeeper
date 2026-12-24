@@ -76,6 +76,13 @@ export function formatFailed(failed: bigint, requests: bigint): string {
   return `${failed.toLocaleString()} (${share < 0.001 ? "under 0.1%" : formatShare(share)})`;
 }
 
+/** The share of requests that were answered from the page cache. */
+export function formatCached(cached: bigint, requests: bigint): string {
+  if (cached === 0n || requests === 0n) return "–";
+  const share = Number(cached) / Number(requests);
+  return share < 0.001 ? "under 0.1%" : formatShare(share);
+}
+
 const kinds: Record<AlertKind, string> = {
   [AlertKind.UNSPECIFIED]: "Something else",
   [AlertKind.DISK]: "Disk filling up",

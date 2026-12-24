@@ -108,13 +108,14 @@ ORDER BY 1;
 -- name: InsertSiteSamples :exec
 -- Only for sites that are on the node that says so. Those without visitors have
 -- no row.
-INSERT INTO site_samples (site_id, minutes, at, seconds, answered, redirected, refused, failed, sent,
+INSERT INTO site_samples (site_id, minutes, at, seconds, answered, redirected, refused, failed, sent, kept,
     time1, time2, time3, time4, time5, time6, time7, time8)
-SELECT s.id, 1, @at, @seconds, x.answered, x.redirected, x.refused, x.failed, x.sent,
+SELECT s.id, 1, @at, @seconds, x.answered, x.redirected, x.refused, x.failed, x.sent, x.kept,
     x.time1, x.time2, x.time3, x.time4, x.time5, x.time6, x.time7, x.time8
 FROM (
     SELECT unnest(@site_ids::uuid[]) AS site_id, unnest(@answered::bigint[]) AS answered, unnest(@redirected::bigint[]) AS redirected,
         unnest(@refused::bigint[]) AS refused, unnest(@failed::bigint[]) AS failed, unnest(@sent::bigint[]) AS sent,
+        unnest(@kept::bigint[]) AS kept,
         unnest(@time1::bigint[]) AS time1, unnest(@time2::bigint[]) AS time2, unnest(@time3::bigint[]) AS time3, unnest(@time4::bigint[]) AS time4,
         unnest(@time5::bigint[]) AS time5, unnest(@time6::bigint[]) AS time6, unnest(@time7::bigint[]) AS time7, unnest(@time8::bigint[]) AS time8
 ) x
@@ -124,16 +125,16 @@ WHERE a.node_id = @node_id
 ON CONFLICT DO NOTHING;
 
 -- name: RollUpSiteSamples :exec
-INSERT INTO site_samples (site_id, minutes, at, seconds, answered, redirected, refused, failed, sent,
+INSERT INTO site_samples (site_id, minutes, at, seconds, answered, redirected, refused, failed, sent, kept,
     time1, time2, time3, time4, time5, time6, time7, time8)
-SELECT site_id, 60, date_bin('1 hour', m.at, 'epoch'), sum(seconds), sum(answered), sum(redirected), sum(refused), sum(failed), sum(sent),
+SELECT site_id, 60, date_bin('1 hour', m.at, 'epoch'), sum(seconds), sum(answered), sum(redirected), sum(refused), sum(failed), sum(sent), sum(kept),
     sum(time1), sum(time2), sum(time3), sum(time4), sum(time5), sum(time6), sum(time7), sum(time8)
 FROM site_samples m
 WHERE m.minutes = 1 AND m.at >= @since
 GROUP BY 1, 3
 ON CONFLICT (site_id, minutes, at) DO UPDATE SET
     seconds = EXCLUDED.seconds, answered = EXCLUDED.answered, redirected = EXCLUDED.redirected, refused = EXCLUDED.refused,
-    failed = EXCLUDED.failed, sent = EXCLUDED.sent, time1 = EXCLUDED.time1, time2 = EXCLUDED.time2, time3 = EXCLUDED.time3,
+    failed = EXCLUDED.failed, sent = EXCLUDED.sent, kept = EXCLUDED.kept, time1 = EXCLUDED.time1, time2 = EXCLUDED.time2, time3 = EXCLUDED.time3,
     time4 = EXCLUDED.time4, time5 = EXCLUDED.time5, time6 = EXCLUDED.time6, time7 = EXCLUDED.time7, time8 = EXCLUDED.time8;
 
 -- name: DeleteOldSiteSamples :execrows
@@ -145,6 +146,7 @@ SELECT date_bin(make_interval(secs => @step), n.at, 'epoch')::timestamptz AS ste
     sum(n.seconds)::bigint AS seconds,
     coalesce(sum(s.answered), 0)::bigint AS answered, coalesce(sum(s.redirected), 0)::bigint AS redirected,
     coalesce(sum(s.refused), 0)::bigint AS refused, coalesce(sum(s.failed), 0)::bigint AS failed, coalesce(sum(s.sent), 0)::bigint AS sent,
+    coalesce(sum(s.kept), 0)::bigint AS kept,
     coalesce(sum(s.time1), 0)::bigint AS time1, coalesce(sum(s.time2), 0)::bigint AS time2,
     coalesce(sum(s.time3), 0)::bigint AS time3, coalesce(sum(s.time4), 0)::bigint AS time4,
     coalesce(sum(s.time5), 0)::bigint AS time5, coalesce(sum(s.time6), 0)::bigint AS time6,
@@ -159,6 +161,7 @@ ORDER BY 1;
 -- What the visitors of each of a project's sites got in some time.
 SELECT i.id, i.name,
     coalesce(sum(s.answered + s.redirected + s.refused + s.failed), 0)::bigint AS requests, coalesce(sum(s.failed), 0)::bigint AS failed,
+    coalesce(sum(s.kept), 0)::bigint AS kept,
     coalesce(sum(s.time1), 0)::bigint AS time1, coalesce(sum(s.time2), 0)::bigint AS time2,
     coalesce(sum(s.time3), 0)::bigint AS time3, coalesce(sum(s.time4), 0)::bigint AS time4,
     coalesce(sum(s.time5), 0)::bigint AS time5, coalesce(sum(s.time6), 0)::bigint AS time6,

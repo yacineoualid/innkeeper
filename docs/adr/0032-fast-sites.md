@@ -49,16 +49,16 @@ What shapes the design:
 6. **PHP runs once for each page and minute.** Of a hundred visitors who ask for a page at the same moment, one request goes to the site and the others wait for its answer. A page that is asked for in the last fifth of its time is fetched anew behind the visitor's back. So nobody waits, and no page is shown after its time.
 7. **When the site fails, visitors get the last page that worked**, for up to an hour (Q3). The check of the site (ADR-0029) passes the cache by, so the alert comes all the same.
 8. **It empties by itself when something changes.**
-   - WordPress says so when something is published, edited or commented, or its look changes. For that, a small plugin of Innkeeper's is put in place with the cache. The edge takes the word only from a program of the site's own project, on the server itself.
+   - WordPress says so when something is published, edited or commented, or its look changes. For that, a small plugin of Innkeeper's is put in place with the cache, and goes with it. The edge takes the word only from a program of the site's own project, on the server itself, and asks the kernel whose program it is. So there is no secret that could get out.
    - Innkeeper says so after an update, an undo, a restore, a build or a restart that it did. It then empties the cache for all of the project's sites.
    - There is a button, and the time that a page is kept bounds what is missed.
 9. **It lives in memory**, with the pages compressed once. It has a twentieth of the server's memory, from 32 to 512 MiB, and one project at most a quarter of that. The pages that nobody asked for the longest go first. It starts empty after a restart of the edge.
-10. **People see what it does**: the share of answers from the cache with the site's numbers, and a header `Innkeeper-Cache: hit`, `miss`, `pass` or `stale` on each answer.
+10. **People see what it does**: the share of answers from the cache with the site's numbers, once there are any, and a header `Innkeeper-Cache: hit`, `miss`, `pass` or `stale` on each answer.
 11. **It is Innkeeper's own code**, some hundreds of lines in the edge. The one ready-made for Caddy, [Souin](https://github.com/darkweak/souin), is far more general, with stores of many kinds behind it. The rules above are the point of this design, and they are few.
 
 ### In the server checks
 
-12. With a WordPress of the exit check: a visitor's second page comes from the cache; somebody signed in, a form and a basket's cookie pass it by; a post that is published shows at once; PHP is stopped, and the page is still there and the alert comes. The attacks: a header that poisons, a page of somebody signed in under a file's address, another project that empties the cache, and one site that fills the memory.
+12. With a WordPress of the exit check: a visitor's second page comes from the cache; somebody signed in, a form and a basket's cookie pass it by; a post that is published shows at once; the site fails, and the page is still there, while Innkeeper's own check sees it. The attacks: headers that poison, and another project that empties the cache. What only takes time or memory is in the cache's own tests: many visitors at once, an hour of a site that fails, and one project that fills the memory.
 
 **Not in this slice**: a cache on disk; a store for WordPress's own objects, such as Valkey, which helps shops and people who are signed in; caching at addresses that the owner lists though they set cookies; pictures made smaller; and the other features of the edge in the plan, such as headers and rewrites of one's own.
 

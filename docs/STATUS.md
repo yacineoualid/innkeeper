@@ -417,10 +417,11 @@ For the owner besides, whenever it suits:
   - It keeps only what is the same for everybody, and asks for that itself, so nobody can fill it with a trick.
   - A new page is fetched before the old one's time is over. If the site fails, visitors get the last page that worked, for up to an hour.
   - Updates, restores, builds and restarts empty it, and a button does. WordPress will do so by itself with the next pull request.
+- P1 slice 13, fourth pull request, and the slice is whole: **WordPress empties the page cache by itself** when something changes that visitors see, with a small plugin that comes and goes with the cache. The project's page shows the share of kept answers, and there are a [threat note](security/threat-note-edge.md#the-page-cache) and checks for real servers.
 
 ## Next
 
-1. **What is left of P1** after `v0.1.0`: the pull requests of disk quotas (slice 12) to merge, and fast sites (slice 13, [ADR-0032](adr/0032-fast-sites.md)), see the [P1 plan](p1-plan.md).
+1. **What is left of P1** after `v0.1.0`: the pull requests of disk quotas (slice 12) and of fast sites (slice 13) to merge, see the [P1 plan](p1-plan.md).
 2. **On the two rented servers**, once they are there:
    - the noisy-neighbour timings with more CPUs (ADR-0005), and the static-file races with at least 4 (ADR-0017), after which both can be accepted;
    - the edge spike (`spikes/edge`) with the two origins on the two servers (ADR-0006).

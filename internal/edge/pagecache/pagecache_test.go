@@ -566,6 +566,11 @@ func TestEmpty(t *testing.T) {
 				t.Errorf("%s: %s, want %s", path, how, want)
 			}
 		}
+		l.warm("/gr%C3%BC%C3%9Fe/")
+		l.Empty("shop.test", "/gr%c3%bc%c3%9fe/") // as WordPress writes it
+		if how, _, _ := l.get(ask("/gr%C3%BC%C3%9Fe/")); how != Miss {
+			t.Errorf("an address in other letters: %s", how)
+		}
 		l.Empty("shop.test")
 		if s := l.Stats(); s.Pages != 0 || s.Bytes != 0 || len(l.accounts) != 0 {
 			t.Errorf("empty: %+v, %d accounts", s, len(l.accounts))
@@ -590,6 +595,31 @@ func TestEmpty(t *testing.T) {
 			t.Errorf("who asked before: %q", got)
 		}
 		l.expect(ask("/news/"), Hit, fmt.Sprintf("page %d", n+2))
+
+		// Nor does somebody who waits for a site that hangs, or fails, get an old
+		// page that was emptied meanwhile.
+		for name, took := range map[string]time.Duration{"hangs": time.Minute, "fails": time.Second} {
+			l.origin.set(nil)
+			l.warm("/gone")
+			time.Sleep(2 * time.Minute)
+			l.origin.set(func(w http.ResponseWriter, r *http.Request, _ int) error {
+				if r.RemoteAddr != Nobody+":0" {
+					return html(w, "their own")
+				}
+				time.Sleep(took)
+				return errors.New("no answer")
+			})
+			go func() {
+				how, body, _ := l.get(ask("/gone"))
+				old <- how + " " + body
+			}()
+			synctest.Wait()
+			l.Empty("shop.test")
+			if got := <-old; strings.HasPrefix(got, Stale) {
+				t.Errorf("the site %s: %q", name, got)
+			}
+			time.Sleep(time.Minute)
+		}
 	})
 }
 

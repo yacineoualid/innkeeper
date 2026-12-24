@@ -5,9 +5,13 @@ package agent
 import (
 	"context"
 	"errors"
+	"log/slog"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 
+	"golang.org/x/sys/unix"
 	"google.golang.org/protobuf/proto"
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
@@ -125,4 +129,87 @@ func TestContainerNews(t *testing.T) {
 		t.Errorf("after a restart: %q", changed)
 	}
 	h.checksGoing.Wait()
+}
+
+// TestPageCachePlugin: the plugin comes with the cache and goes with it, only
+// into a WordPress, and leads nowhere else.
+func TestPageCachePlugin(t *testing.T) {
+	root := t.TempDir()
+	uid := uint32(os.Getuid()) //nolint:gosec // not negative
+	public := filepath.Join(root, "home/alice/sites/blog/public")
+	content := filepath.Join(public, "wp-content")
+	plugin := filepath.Join(content, "mu-plugins", pluginName)
+	s := &sites{root: root, fchown: unix.Fchown, log: slog.New(slog.DiscardHandler)}
+	spec := &agentv1.SiteSpec{Account: "alice", Uid: uid, Name: "blog", Kind: site.KindPHP, PageCacheSeconds: 60}
+	there := func() bool {
+		b, err := os.ReadFile(plugin) //nolint:gosec // the test's own
+		return err == nil && string(b) == webstack.PageCachePlugin
+	}
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	s.ensurePlugin(spec)              // no home yet
+	must(os.MkdirAll(content, 0o755)) //nolint:gosec // as in a WordPress
+	s.ensurePlugin(spec)
+	if _, err := os.Stat(filepath.Dir(plugin)); err == nil {
+		t.Error("something else than a WordPress got the plugin")
+	}
+	must(os.WriteFile(filepath.Join(public, "wp-load.php"), nil, 0o600))
+	s.ensurePlugin(spec)
+	if !there() {
+		t.Fatal("WordPress did not get the plugin")
+	}
+	if fi, err := os.Stat(plugin); err != nil || fi.Mode().Perm() != 0o644 {
+		t.Errorf("its mode: %v, %v", fi.Mode(), err)
+	}
+	// Changed or gone, it comes back.
+	must(os.WriteFile(plugin, []byte("<?php evil();"), 0o600))
+	s.ensurePlugin(spec)
+	if !there() {
+		t.Error("a changed plugin stays")
+	}
+	left, _ := os.ReadDir(filepath.Dir(plugin))
+	if len(left) != 1 {
+		t.Errorf("left behind: %v", left)
+	}
+
+	// It goes with the cache, and what is not ours stays.
+	off := proto.CloneOf(spec)
+	off.PageCacheSeconds = 0
+	s.ensurePlugin(off)
+	if there() {
+		t.Error("the plugin stays without a cache")
+	}
+	must(os.WriteFile(plugin, []byte("<?php mine();"), 0o600))
+	s.ensurePlugin(off)
+	if b, _ := os.ReadFile(plugin); string(b) != "<?php mine();" { //nolint:gosec // the test's own
+		t.Error("another file of that name went")
+	}
+	must(os.RemoveAll(filepath.Dir(plugin)))
+
+	// Links of the account's lead nowhere.
+	elsewhere := t.TempDir()
+	must(os.Symlink(elsewhere, filepath.Dir(plugin)))
+	s.ensurePlugin(spec)
+	if left, _ := os.ReadDir(elsewhere); len(left) != 0 {
+		t.Errorf("written through a link: %v", left)
+	}
+	must(os.Remove(filepath.Dir(plugin)))
+	must(os.Mkdir(filepath.Dir(plugin), 0o755)) //nolint:gosec // as in a WordPress
+	victim := filepath.Join(elsewhere, "victim")
+	must(os.WriteFile(victim, []byte("mine"), 0o600))
+	must(os.Symlink(victim, plugin))
+	s.ensurePlugin(spec)
+	if b, _ := os.ReadFile(victim); string(b) != "mine" || !there() { //nolint:gosec // the test's own
+		t.Errorf("a link in the plugin's place: %q", b)
+	}
+	must(os.Remove(plugin))
+	must(unix.Mkfifo(plugin, 0o600)) // reading one waits for ever
+	s.ensurePlugin(spec)
+	if !there() {
+		t.Error("a pipe in the plugin's place stays")
+	}
 }

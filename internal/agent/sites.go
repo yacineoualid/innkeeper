@@ -264,6 +264,7 @@ func (s *sites) background(ctx context.Context) {
 			if err := s.web.StopIdle(ctx, now, webstack.SystemdTasks(ctx)); err != nil && s.log != nil {
 				s.log.Warn("stop idle PHP-FPM masters", "error", err)
 			}
+			s.ensurePlugins()
 		}
 	}
 }
@@ -351,6 +352,9 @@ func (s *sites) Apply(ctx context.Context, obj *agentv1.DesiredObject) Result {
 		if err := s.ensureDocumentRoot(spec); err != nil {
 			return failed("DocumentRoot", err.Error())
 		}
+	}
+	if !held {
+		s.ensurePlugin(spec)
 	}
 	// Apache and the pools first: the edge routes a PHP site to Apache only
 	// once Apache serves it.

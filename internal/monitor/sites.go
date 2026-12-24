@@ -39,7 +39,7 @@ func (s *Service) ListSiteTraffic(ctx context.Context, req *monitorv1.ListSiteTr
 	out := &monitorv1.ListSiteTrafficResponse{}
 	for _, r := range rows {
 		out.Sites = append(out.Sites, &monitorv1.SiteTraffic{
-			SiteId: r.ID.String(), Name: r.Name, Requests: size(r.Requests), Failed: size(r.Failed),
+			SiteId: r.ID.String(), Name: r.Name, Requests: size(r.Requests), Failed: size(r.Failed), FromCache: size(r.Kept),
 			TypicalTime: within(times{r.Time1, r.Time2, r.Time3, r.Time4, r.Time5, r.Time6, r.Time7, r.Time8}, 0.5),
 			Watched:     r.Watched, Health: health(r),
 		})
@@ -86,7 +86,7 @@ func (s *Service) GetSiteTraffic(ctx context.Context, req *monitorv1.GetSiteTraf
 		out.Points = append(out.Points, &monitorv1.SitePoint{
 			At: timestamppb.New(r.StepAt), Answered: aMinute(r.Answered, r.Seconds), Redirected: aMinute(r.Redirected, r.Seconds),
 			Refused: aMinute(r.Refused, r.Seconds), Failed: aMinute(r.Failed, r.Seconds), Sent: size(r.Sent / max(r.Seconds, 1)),
-			TypicalTime: within(t, 0.5), SlowTime: within(t, 0.95),
+			TypicalTime: within(t, 0.5), SlowTime: within(t, 0.95), FromCache: aMinute(r.Kept, r.Seconds),
 		})
 	}
 	return out, nil

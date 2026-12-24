@@ -152,8 +152,10 @@ func (s *Stack) Sync(ctx context.Context, sites []Site, tools *Tools) error {
 	}
 
 	if len(sites) > 0 {
-		if _, err := s.write(LoginPage, loginPage, 0o644); err != nil {
-			return err
+		for name, body := range map[string][]byte{LoginPage: loginPage, PageCacheHook: pageCacheHook} {
+			if _, err := s.write(name, body, 0o644); err != nil {
+				return err
+			}
 		}
 		if err := s.mkdirMode(closedDir, 0o755); err != nil {
 			return err
