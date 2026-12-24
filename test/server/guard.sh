@@ -11,6 +11,9 @@
 #   guard.sh guard-forge NAME UID
 #       user names that look like the end of sshd's lines, and a project that
 #       writes such lines itself: 203.0.113.9 and 203.0.113.10 did nothing
+#   guard.sh guard-attacks NAME UID
+#       a project against the firewall, the bans and the numbers, and what it
+#       opens for everyone
 #   guard.sh guard-trust NAME UID FROM
 #       somebody who is not a project signs in over SSH from there
 #   guard.sh guard-banned NAME UID ADDRESS yes|no SECONDS
@@ -38,7 +41,7 @@ fail() {
 	failures=$((failures + 1))
 }
 usage() {
-	sed -n '10,23p' "$0" >&2
+	sed -n '10,26p' "$0" >&2
 	exit 2
 }
 
@@ -102,6 +105,60 @@ guard-forge)
 	done
 	n=$(journalctl --quiet --no-pager --output=cat --since "@$began" "_UID=$uid" | grep -c '203\.0\.113\.10' || true)
 	if ((n >= 10)); then ok "$name wrote $n lines like sshd's"; else fail "$name wrote only $n lines like sshd's"; fi
+	;;
+guard-attacks)
+	keys
+	as() { setpriv --reuid="$uid" --regid="$uid" --clear-groups env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME="/home/$name" timeout 15 "$@"; }
+	n=0
+	# refused WHAT COMMAND...: root can do or read the same, so there is
+	# something to refuse.
+	refused() {
+		local what=$1
+		shift
+		if as "$@" >/dev/null 2>&1; then fail "$name can $what"; else n=$((n + 1)); fi
+	}
+	for table in innkeeper-firewall innkeeper-guard; do
+		nft list table inet "$table" >/dev/null || fail "there is no table $table: the check proves nothing"
+		refused "read the table $table" nft list table inet "$table"
+		refused "delete the table $table" nft delete table inet "$table"
+	done
+	refused "empty all rules" nft flush ruleset
+	refused "add itself a rule" nft add rule inet innkeeper-firewall input accept
+	refused "turn the firewall off" innkeeperd firewall off
+	refused "stop the firewall" systemctl --no-ask-password stop innkeeper-firewall.service
+	refused "end a trial of the firewall" systemctl --no-ask-password stop innkeeper-firewall-undo.timer
+	refused "start a trial's end" systemd-run --no-ask-password --unit=innkeeper-firewall-undo true
+	for file in /etc/innkeeper/firewall.nft /etc/innkeeper/firewall.off /run/innkeeper-firewall-trial.nft /run/innkeeper-guard.nft; do
+		refused "write $file" sh -c "echo x >> $file"
+	done
+	refused "read who is banned" cat /run/innkeeper-guard.nft
+	refused "lift a ban" innkeeper-core guard unban 198.51.100.2
+	refused "read what the edge counted" curl --silent --fail --unix-socket /run/innkeeper-edge/control.sock http://edge/traffic
+	follower=$(pgrep -u 0 -f '^journalctl --follow .*sshd.service' | head -n 1) || true
+	[[ -n $follower ]] || fail "the agent does not follow the journal"
+	refused "keep the agent from following sshd" kill "${follower:-1}"
+	if [[ $(as journalctl --quiet --no-pager -n 5 _SYSTEMD_UNIT=ssh.service + _SYSTEMD_UNIT=sshd.service 2>/dev/null | wc -l) == 0 ]]; then n=$((n + 1)); else fail "$name reads what sshd says of others"; fi
+	# Its own namespace has rules of its own, and no say over the server's.
+	as unshare --user --map-root-user --net nft flush ruleset >/dev/null 2>&1 || true
+	for table in innkeeper-firewall innkeeper-guard; do
+		nft list chain inet "$table" input >/dev/null 2>&1 || fail "the table $table is gone"
+	done
+	ok "$n attempts of $name against the firewall, the bans and the numbers"
+	# What it opens for everyone, nobody outside reaches.
+	systemd-run --quiet --collect --unit=ik-open --slice="user-$uid.slice" --uid="$uid" --gid="$uid" --property=RuntimeMaxSec=60 \
+		python3 -I -c 'import socket, time
+for port in (4712, 21999):
+    s = socket.create_server(("0.0.0.0", port)); globals()["s%d" % port] = s
+time.sleep(60)'
+	for port in 4712 21999; do
+		for _ in $(seq 20); do
+			(exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null && break
+			sleep 0.5
+		done
+		(exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null || fail "$name does not listen on port $port: the check proves nothing"
+		if ip netns exec "$outside" timeout 2 bash -c "exec 3<>/dev/tcp/$server/$port" 2>/dev/null; then fail "port $port of $name can be reached from outside"; else ok "port $port of $name is closed to the outside"; fi
+	done
+	systemctl stop ik-open.service
 	;;
 guard-trust)
 	(($# == 4)) || usage

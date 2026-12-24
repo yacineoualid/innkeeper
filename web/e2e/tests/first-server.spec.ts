@@ -2249,6 +2249,7 @@ test("bans who fails to sign in, and nobody who did nothing", async () => {
   const [stranger, guest] = ["198.51.100.2", "198.51.100.3"];
   const banned = (address: string, is: "yes" | "no", within: string) =>
     systemCheck("guard-banned", account, uid, address, is, within);
+  systemCheck("guard-attacks", account, uid);
   systemCheck("guard-forge", account, uid);
   systemCheck("guard-fail", account, uid, stranger, "5");
   banned(stranger, "yes", "30");
