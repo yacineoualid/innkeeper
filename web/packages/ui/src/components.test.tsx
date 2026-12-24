@@ -299,6 +299,16 @@ describe("LineChart", () => {
     expect(line.match(/h0\.01/g)).toHaveLength(2);
   });
 
+  it("fits its column at once when the first values come later", () => {
+    const width = vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(300);
+    const { container, rerender } = render(chart([]));
+    rerender(chart([10, 20]));
+    const ends = [...container.querySelectorAll("line")].map((l) => Number(l.getAttribute("x2")));
+    expect(ends.length).toBeGreaterThan(0);
+    expect(Math.max(...ends)).toBeLessThanOrEqual(300);
+    width.mockRestore();
+  });
+
   it("says so when there is nothing", () => {
     render(chart([]));
     expect(screen.getByText("Nothing was measured in this time.")).toBeVisible();

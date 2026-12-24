@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-import { type PointerEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type PointerEvent, type ReactNode, useEffect, useId, useState } from "react";
 import { cx } from "./cx.ts";
 import { momentLabel, niceMax, tickLabel, timeTicks } from "./scale.ts";
 
@@ -372,14 +372,14 @@ function area(points: readonly ChartPoint[], step: number, x: Place, y: Place): 
     .join("");
 }
 
-/** The width of an element, and before it is known, a guess. */
+/**
+ * The width of an element, and before it is known, a guess. The element comes
+ * and goes with the points, so it is state: a ref would change unnoticed.
+ */
 function useWidth(guess: number) {
-  const ref = useRef<HTMLDivElement>(null);
+  const [el, setEl] = useState<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(guess);
-  const there = ref.current !== null;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the element comes and goes with the points
   useEffect(() => {
-    const el = ref.current;
     if (!el) return;
     const measure = () => {
       if (el.clientWidth > 0) setWidth(el.clientWidth);
@@ -388,6 +388,6 @@ function useWidth(guess: number) {
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [there]);
-  return [ref, width] as const;
+  }, [el]);
+  return [setEl, width] as const;
 }
