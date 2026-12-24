@@ -77,3 +77,43 @@ func TestEdgeReconciler(t *testing.T) {
 		t.Errorf("Delete = %v", r.State)
 	}
 }
+
+// TestEdgeCertificates: a certificate that comes later is reported soon, and
+// not only at the next look at everything.
+func TestEdgeCertificates(t *testing.T) {
+	f := &fakeEdge{}
+	e := &edge{client: f}
+	asked := 0
+	e.useRequeue(func(kind, id string) {
+		if kind != edgeapi.Kind || id != "n1" {
+			t.Errorf("asked for %s %s", kind, id)
+		}
+		asked++
+	})
+	obj := &agentv1.DesiredObject{Kind: edgeapi.Kind, Id: "n1", Spec: &agentv1.DesiredObject_Edge{Edge: &agentv1.EdgeSpec{}}}
+	if e.look(t.Context()); asked != 0 {
+		t.Error("asked before there is an object")
+	}
+	e.Apply(t.Context(), obj)
+	if e.look(t.Context()); asked != 0 {
+		t.Error("asked for nothing")
+	}
+	f.certs = []edgeapi.Certificate{{Host: "shop.test", Issuer: "Test CA", NotAfter: time.Unix(100, 0)}}
+	if e.look(t.Context()); asked != 1 {
+		t.Error("the new certificate was not seen")
+	}
+	if r := e.Apply(t.Context(), obj); len(r.Edge.GetCertificates()) != 1 {
+		t.Errorf("reported %v", r.Edge)
+	}
+	if e.look(t.Context()); asked != 1 {
+		t.Error("asked for what is reported")
+	}
+	f.certs = []edgeapi.Certificate{{Host: "shop.test", Issuer: "Test CA", NotAfter: time.Unix(200, 0)}} // renewed
+	if e.look(t.Context()); asked != 2 {
+		t.Error("the renewed certificate was not seen")
+	}
+	e.Delete(t.Context(), obj)
+	if e.look(t.Context()); asked != 2 {
+		t.Error("asked after the object was gone")
+	}
+}

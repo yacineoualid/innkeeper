@@ -5,6 +5,9 @@ package agent
 import (
 	"context"
 	"errors"
+	"slices"
+	"sync"
+	"time"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -24,12 +27,52 @@ type EdgeClient interface {
 // maxReportCertificates is how many certificates an edge report lists.
 const maxReportCertificates = 100
 
+// certificateLook is how often the agent looks whether the edge has another
+// certificate: people wait for one after they add a domain.
+const certificateLook = 5 * time.Second
+
 // edge gives innkeeper-edge its settings (ADR-0006), through its control
 // socket, and reports what it has. The edge saves the settings and reloads
 // in place, so applying the same settings again changes nothing; each
-// resync refreshes the report.
+// resync refreshes the report, and so does a new certificate.
 type edge struct {
-	client EdgeClient
+	client  EdgeClient
+	requeue func(kind, id string)
+
+	mu sync.Mutex
+	// id is the object's, and reported the certificates of the last report.
+	id       string
+	reported []edgeapi.Certificate
+}
+
+func (e *edge) useRequeue(requeue func(kind, id string)) { e.requeue = requeue }
+
+func (e *edge) background(ctx context.Context) {
+	for {
+		if sleep(ctx, certificateLook); ctx.Err() != nil {
+			return
+		}
+		e.look(ctx)
+	}
+}
+
+// look has the edge reported again if its certificates are not those of the
+// last report.
+func (e *edge) look(ctx context.Context) {
+	e.mu.Lock()
+	id, reported := e.id, e.reported
+	e.mu.Unlock()
+	if id == "" || e.requeue == nil {
+		return
+	}
+	certs, err := e.client.Certificates(ctx)
+	if err == nil && !slices.EqualFunc(certs, reported, sameCertificate) {
+		e.requeue(edgeapi.Kind, id)
+	}
+}
+
+func sameCertificate(a, b edgeapi.Certificate) bool {
+	return a.Host == b.Host && a.Issuer == b.Issuer && a.NotAfter.Equal(b.NotAfter)
 }
 
 // newEdge returns the reconciler for a real server.
@@ -57,13 +100,13 @@ func (e *edge) Apply(ctx context.Context, obj *agentv1.DesiredObject) Result {
 		return failed("EdgeRefused", err.Error())
 	}
 	res := ready()
-	res.Edge = e.report(ctx)
+	res.Edge = e.report(ctx, obj.GetId())
 	return res
 }
 
 // report asks the edge what it has; nil if it cannot say, which leaves the
 // state as it is.
-func (e *edge) report(ctx context.Context) *agentv1.EdgeReport {
+func (e *edge) report(ctx context.Context, id string) *agentv1.EdgeReport {
 	st, err := e.client.Status(ctx)
 	if err != nil {
 		return nil
@@ -72,6 +115,9 @@ func (e *edge) report(ctx context.Context) *agentv1.EdgeReport {
 	if err != nil {
 		return nil
 	}
+	e.mu.Lock()
+	e.id, e.reported = id, certs
+	e.mu.Unlock()
 	r := &agentv1.EdgeReport{
 		Hosts:             int32(min(st.Hosts, 1<<31-1)), //nolint:gosec // capped above
 		Issuing:           st.Issuing,
@@ -87,4 +133,9 @@ func (e *edge) report(ctx context.Context) *agentv1.EdgeReport {
 
 // Delete leaves the edge as it is: the node no longer has the edge role,
 // and removing the package is the administrator's choice.
-func (*edge) Delete(context.Context, *agentv1.DesiredObject) Result { return deleted() }
+func (e *edge) Delete(context.Context, *agentv1.DesiredObject) Result {
+	e.mu.Lock()
+	e.id = ""
+	e.mu.Unlock()
+	return deleted()
+}
