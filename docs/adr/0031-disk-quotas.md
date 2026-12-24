@@ -12,7 +12,7 @@ ADR-0005 decided how: the kernel's **project quotas**, on the file system that h
 What shapes the design:
 
 - **They cannot be turned on while the server runs.** ext4 refuses for a file system that is mounted, and XFS ignores the wish. Most servers have one file system for everything, so it takes **a restart**.
-- **On Ubuntu, a server could start into nothing.** ext4 needs a part of the kernel for quotas, the module `quota_v2`. Ubuntu's kernel for virtual servers leaves it out: it is in the package `linux-modules-extra`. A kernel without it cannot open such a disk for writing ([the kernel's code](https://github.com/torvalds/linux/blob/v6.8/fs/ext4/super.c#L6671)), and nothing on the server would work. An update that brings a kernel without the module would be enough.
+- **On Ubuntu, quotas could keep a server from working.** ext4 needs a part of the kernel for quotas, the module `quota_v2`. Ubuntu's kernel for virtual servers leaves it out: it is in the package `linux-modules-extra`. A kernel without it cannot open such a disk for writing ([the kernel's code](https://github.com/torvalds/linux/blob/v6.8/fs/ext4/super.c#L6671)), and nothing on the server would work. An update that brings a kernel without the module would be enough.
 - **A file's owner may take it out of the quota.** [The kernel allows that](https://github.com/torvalds/linux/blob/v6.8/fs/ioctl.c#L603) to programs in the server's own user namespace, and to none in another. Everything of a project runs in the cage or in a container, and both have a namespace of their own.
 - **Databases are not in the homes.** MariaDB and PostgreSQL keep them in folders of their own, under their own users.
 
@@ -65,7 +65,7 @@ What shapes the design:
 |---|---|---|
 | Q1 | **When does a server get its quotas?** (a) When the owner turns them on in the console, which offers the restart. (b) At install: the installer prepares them and asks for a restart at the end. | **(a)**. The install stays as short as it is, and nobody has to restart a server before having seen anything. The console suggests it while the server is still empty. |
 | Q2 | **The limit of a new project.** (a) None, unless one is entered. (b) 10 GB. | **(a)** on a personal server: the disk is the owner's own, and the reserve (Q3) protects the server. Servers with customers get their limits from plans, in P2 and P3. |
-| Q3 | **A reserve that projects cannot use.** (a) Yes: 5% of the disk, from 2 to 20 GiB. (b) No, only limits that somebody set. | **(a)**. It solves the worst case for everybody: a log or an upload that runs wild no longer stops the databases and the panel. |
+| Q3 | **A reserve that projects cannot use.** (a) Yes: 5% of the disk, from 2 to 20 GiB. (b) No, only limits that somebody set. | **(a)**. It solves the worst case on every server that has its quotas on: a log or an upload that runs wild no longer stops the databases and the panel. |
 | Q4 | **Databases.** (a) Their size is shown, and not limited. (b) They count towards the limit, and a project over it can no longer write to them. | **(a)** for now. A database that suddenly refuses to write breaks a shop in the middle of an order, and its files are not in reach of the kernel's quotas. |
 
 ## The trial
