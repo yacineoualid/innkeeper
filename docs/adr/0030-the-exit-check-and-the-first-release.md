@@ -130,6 +130,18 @@ Systems with systemd in Claude's container, with Pebble as the authority for cer
 
 **Not tried**: Let's Encrypt, sslip.io's name for the panel, a real network, SELinux, and the release workflow, which has never run with a tag.
 
+## As it was built (2026-12-24)
+
+Building it brought these refinements.
+
+- **Decision 1**: the installer stops at the authority's first refusal and says why, after some seconds, instead of trying for two minutes. Let's Encrypt allows only five failures an hour for a name.
+- **Decision 6**: the server's host name is optional too. Nothing needs it before there is email hosting.
+- **Decision 7**: there is no section *Settings* yet. Limits and removal are in the console, so nothing would be in it.
+- **Decision 9**: after the check, something happens to the server, and all four apps must still answer: the installer runs once more on Ubuntu, and the machine restarts on AlmaLinux. In the lab, the first restart ever tried found a fault. The container app stayed away, because Podman tells systemd that a container runs and ends at once, and a systemd that is busy then takes the start for failed. It could happen at any other start too, only more rarely.
+- **Decision 13**: the update from the last release is a job of its own. The release goes the way of its own exit check, and then this commit's packages are installed over it. For that, what is built after a release needs a higher version than it has: `0.1.1-dev.5`, where git's own `0.1.0-5-g…` counts as older than `0.1.0`.
+- **For a panel on the internet**, two limits were too wide: a stranger could send requests of 4 MiB, which are held in memory, and a handful of addresses could keep everybody from signing in. Both are mended ([threat note](../security/threat-note-identity.md#the-panel-on-the-internet)).
+- **The prototypes are not in releases.** The panel's address showed strangers a page for developers and a shop with made-up prices.
+
 ## Consequences
 
 - A newcomer opens a link and has a panel with HTTPS, with nothing to set up on their own computer.
