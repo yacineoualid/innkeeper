@@ -89,6 +89,9 @@ type WebStack interface {
 	// Relabel has the next Sync give the sites in a home their SELinux labels
 	// again.
 	Relabel(home string)
+	// LabelPrepared gives a folder in an open one the labels that it needs as a
+	// site's document root, before it takes that place.
+	LabelPrepared(dir int, name string) error
 	// StopIdle stops the PHP-FPM masters that have been idle long enough.
 	StopIdle(ctx context.Context, now time.Time, tasks func(unit string) (bool, int, error)) error
 	// LogFile is where a PHP site's access or error log is.
@@ -358,6 +361,14 @@ func (s *sites) Apply(ctx context.Context, obj *agentv1.DesiredObject) Result {
 		return whileHeld(ready())
 	}
 	return ready()
+}
+
+// labelPrepared labels a folder that is about to be a site's document root.
+func (s *sites) labelPrepared(dir int, name string) error {
+	if s.web == nil {
+		return nil
+	}
+	return s.web.LabelPrepared(dir, name)
 }
 
 // relabel has SELinux know the files of an account's sites again, after others
