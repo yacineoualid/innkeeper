@@ -20,7 +20,8 @@ squat_port() {
 	systemd-run --quiet --unit="$squat" --slice="user-$ouid.slice" --uid="$ouid" --gid="$ouid" \
 		/usr/bin/python3 -I "$state/squat.py" "$port" 150
 	sleep 1
-	systemctl kill --signal=KILL "$unit"
+	# It may complain that the other processes went with the first one.
+	systemctl kill --signal=KILL "$unit" 2>/dev/null || true
 	start=$SECONDS
 	while ((SECONDS - start < 100)); do
 		if [[ -z $took ]] && [[ $(curl -s --noproxy '*' --max-time 2 "http://127.0.0.1:$port/" || true) == SQUATTER ]]; then
