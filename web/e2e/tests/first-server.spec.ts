@@ -1453,10 +1453,10 @@ async function addressOfTab(button: Locator, domain: string, form: RegExp): Prom
 
 /** Opens an address of a site in a browser of its own, which finds the site on the server and takes the test CA. */
 async function visit(address: string, check: (tab: Page) => Promise<void>) {
-  const server = new URL(settings.baseURL).hostname;
+  const server = settings.httpsAt || new URL(settings.baseURL).hostname;
   const browser = await chromium.launch({
     executablePath: settings.chromium,
-    args: [`--host-resolver-rules=MAP ${new URL(address).hostname} ${server}`, "--no-proxy-server"],
+    args: [`--host-resolver-rules=MAP ${new URL(address).hostname}:443 ${server}`, "--no-proxy-server"],
   });
   try {
     const tab = await (await browser.newContext({ ignoreHTTPSErrors: true })).newPage();
