@@ -23,6 +23,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/yacineoualid/innkeeper/internal/agent/backup"
+	"github.com/yacineoualid/innkeeper/internal/backups"
 	"github.com/yacineoualid/innkeeper/internal/ownbackup"
 	"github.com/yacineoualid/innkeeper/internal/pki"
 )
@@ -246,6 +247,32 @@ func (m *machine) command(change func(*Command)) (*Command, *bytes.Buffer) {
 		change(c)
 	}
 	return c, out
+}
+
+// TestNameOfTheOldAddress: a name of the free service leads to the address of
+// the server that is gone.
+func TestNameOfTheOldAddress(t *testing.T) {
+	for name, tc := range map[string]struct {
+		url     string
+		changed bool
+		want    string
+	}{
+		"another address": {"https://panel.1-2-3-4.sslip.io", true, "so the panel needs a new one, and you a new passkey"},
+		"the same":        {"https://panel.1-2-3-4.sslip.io", false, "Sign in there with your passkey, as before."},
+		"one's own":       {"https://panel.example.com", true, "Sign in there with your passkey, as before."},
+	} {
+		m := newMachine(t)
+		c, out := m.command(nil)
+		c.about.PublicURL = tc.url
+		done := Done{}
+		if tc.changed {
+			done.Addresses = [][2]string{{"1.2.3.4", "8.8.4.4"}}
+		}
+		c.report(&plan{order: Order{Rebuild: backups.Rebuild{Own: []backups.FoundBackup{{At: time.Now()}}}}}, done)
+		if !strings.Contains(out.String(), tc.want) {
+			t.Errorf("%s: %s", name, out)
+		}
+	}
 }
 
 const allCalls = "stop innkeeper-core innkeeperd; database; identity; enable --now innkeeper-core; enable --now innkeeper-edge; restart innkeeper-edge; enable --now innkeeperd"

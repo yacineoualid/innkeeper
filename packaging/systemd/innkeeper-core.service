@@ -19,6 +19,10 @@ KillMode=mixed
 StateDirectory=innkeeper/core
 StateDirectoryMode=0700
 ConfigurationDirectory=innkeeper
+# The socket where the edge hands over the panel's requests. The control plane
+# looks at who connects (ADR-0030).
+RuntimeDirectory=innkeeper-core
+RuntimeDirectoryMode=0755
 UMask=0077
 
 # Sandboxing: the control plane only needs the network and its own state.

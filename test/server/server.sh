@@ -9,6 +9,9 @@
 #   server.sh install DIST   preflight checks, install with test/server/setup.yaml,
 #                            check the services and the firewall; prints the setup link.
 #                            A small relay takes the control plane's emails (mail.sh)
+#   server.sh install-named DIST
+#                            install a server whose panel has an address of its own, with
+#                            a certificate from Pebble; prints the setup link
 #   server.sh upgrade DIST   run the installer again; check that everything still runs
 #   server.sh pebble TOOLS   before the browser test: the edge gets its certificates from
 #                            Pebble, Let's Encrypt's test CA (TOOLS has its binary and
@@ -32,7 +35,7 @@ die() {
 	exit 1
 }
 usage() {
-	sed -n '9,18p' "$0" >&2
+	sed -n '9,21p' "$0" >&2
 	exit 2
 }
 
@@ -111,6 +114,31 @@ cmd_install() {
 	printf '%s\n' "$link"
 }
 
+# cmd_install_named: a new server whose panel gets an address of its own, as
+# somebody installs it who has a domain (ADR-0030). Pebble is the authority for
+# certificates, from before the installation. It prints the setup link.
+panel_host=panel.innkeeper.test
+cmd_install_named() {
+	local dist=$1 link
+	mkdir -p "$state"
+	names_here "$panel_host" "${site_hosts[@]}"
+	pebble_run "$dist/tools"
+	printf 'INNKEEPER_EDGE_ACME_DIRECTORY=https://localhost:14000/dir\nINNKEEPER_EDGE_ACME_ROOT=%s\n' "$pebble_ca" >/etc/innkeeper/edge.env
+	named_install --from "$dist" --domain "$panel_host" 2>&1 | tee "$state/install.log" >&2
+	services
+	link=$(grep -oE 'https://[^ ]+/setup#token=[A-Za-z0-9_-]+' "$state/install.log" | tail -n 1)
+	[[ $link == "https://$panel_host/setup#token="* ]] || die "the installer printed no setup link at https://$panel_host"
+	printf '%s\n' "$link"
+}
+
+# named_install ARGS: the installer, on a server that trusts Pebble's root.
+named_install() {
+	local system=/etc/ssl/certs/ca-certificates.crt
+	[[ -f $system ]] || system=/etc/pki/tls/certs/ca-bundle.crt
+	cat "$system" "$acme/root.pem" >"$acme/bundle.pem"
+	CURL_CA_BUNDLE=$acme/bundle.pem bash "$installer" "$@"
+}
+
 cmd_upgrade() {
 	local dist=$1
 	say "Running the installer again"
@@ -128,10 +156,12 @@ cmd_upgrade() {
 acme=$state/acme
 sock=/run/innkeeper-edge/control.sock
 
-# pebble_start TOOLS: start Pebble unless it runs, and point the edge at it.
-pebble_start() {
-	local tools=$1 env=/etc/innkeeper/edge.env root=/etc/innkeeper/pebble.minica.pem
-	mkdir -p "$acme"
+# pebble_run TOOLS: start Pebble unless it runs. Its own certificate's CA goes
+# to $pebble_ca, for the edge.
+pebble_ca=/etc/innkeeper/pebble.minica.pem
+pebble_run() {
+	local tools=$1 root=$pebble_ca
+	mkdir -p "$acme" "${root%/*}"
 	if [[ -f $acme/pebble.pid ]] && kill -0 "$(cat "$acme/pebble.pid")" 2>/dev/null; then
 		say "Pebble already runs"
 	else
@@ -150,10 +180,16 @@ pebble_start() {
 			https://localhost:14000/dir || die "Pebble does not answer: $(tail -5 "$acme/pebble.log")"
 		curl -fsS --noproxy '*' --cacert "$root" https://localhost:15000/roots/0 >"$acme/root.pem"
 	fi
+}
+
+# pebble_start TOOLS: start Pebble unless it runs, and point the edge at it.
+pebble_start() {
+	local env=/etc/innkeeper/edge.env
+	pebble_run "$1"
 	if ! grep -qx 'INNKEEPER_EDGE_ACME_DIRECTORY=https://localhost:14000/dir' "$env"; then
 		say "Pointing the edge at Pebble"
 		sed -i '/^INNKEEPER_EDGE_ACME_\(DIRECTORY\|ROOT\)=/d' "$env"
-		printf 'INNKEEPER_EDGE_ACME_DIRECTORY=https://localhost:14000/dir\nINNKEEPER_EDGE_ACME_ROOT=%s\n' "$root" >>"$env"
+		printf 'INNKEEPER_EDGE_ACME_DIRECTORY=https://localhost:14000/dir\nINNKEEPER_EDGE_ACME_ROOT=%s\n' "$pebble_ca" >>"$env"
 		systemctl restart innkeeper-edge.service
 	fi
 	curl -fsS --retry 10 --retry-delay 1 --retry-all-errors -o /dev/null --unix-socket "$sock" http://edge/status ||
@@ -167,14 +203,28 @@ pebble_start() {
 # pointing here and Pebble's challenges reach the edge. The database tools'
 # host (ADR-0023) is the address's sslip.io name, mapped here too, as the
 # documentation address does not resolve to this server.
+public_ipv4() {
+	local ipv4
+	ipv4=$(sed -n 's/^ *public_ipv4: *//p' "$repo/test/server/setup.yaml")
+	[[ -n $ipv4 ]] || die "setup.yaml has no public_ipv4"
+	printf '%s' "$ipv4"
+}
+
+# names_here NAME...: the names point at this server, at the public IPv4
+# address from setup.yaml.
+names_here() {
+	local ipv4
+	ipv4=$(public_ipv4)
+	ip -4 addr show dev lo | grep -q " $ipv4/" || ip addr add "$ipv4/32" dev lo
+	grep -qF " ${*: -1}" /etc/hosts || echo "$ipv4 $*" >>/etc/hosts
+}
+
 site_hosts=(blog.innkeeper.test www.blog.innkeeper.test shop.innkeeper.test app.innkeeper.test box.innkeeper.test stats.innkeeper.test press.innkeeper.test lara.innkeeper.test)
 cmd_pebble() {
 	local tools=$1 ipv4 hosts
-	ipv4=$(sed -n 's/^ *public_ipv4: *//p' "$repo/test/server/setup.yaml")
-	[[ -n $ipv4 ]] || die "setup.yaml has no public_ipv4"
+	ipv4=$(public_ipv4)
 	hosts=("${site_hosts[@]}" "db.${ipv4//./-}.sslip.io")
-	ip -4 addr show dev lo | grep -q " $ipv4/" || ip addr add "$ipv4/32" dev lo
-	grep -q " ${hosts[-1]}" /etc/hosts || echo "$ipv4 ${hosts[*]}" >>/etc/hosts
+	names_here "${hosts[@]}"
 	pebble_start "$tools"
 	ssh_ready
 	say "the edge gets certificates from Pebble; ${hosts[*]} point at $ipv4, on this server"
@@ -298,9 +348,9 @@ cmd_logs() {
 
 [[ $EUID -eq 0 ]] || die "run me as root on a disposable server"
 case ${1:-} in
-install | upgrade | pebble | acme)
+install | install-named | upgrade | pebble | acme)
 	(($# == 2)) || usage
-	"cmd_$1" "$(cd "$2" && pwd)"
+	"cmd_${1//-/_}" "$(cd "$2" && pwd)"
 	;;
 report)
 	(($# == 1)) || usage

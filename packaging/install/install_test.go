@@ -400,6 +400,21 @@ func TestArguments(t *testing.T) {
 		{[]string{"--public-url", "https://panel.example.com:8444", "--tls-cert", file, "--tls-key", file}, "port 8444 is the agents' port"},
 		{[]string{"--public-url", "https://panel.example.com:8443", "--tls-cert", file, "--tls-key", "/nonexistent"}, "--tls-key: cannot read /nonexistent"},
 		{[]string{"--public-url", "http://panel.example.com"}, "plain http works only on localhost"},
+		{[]string{"--public-url", "https://panel.example.com", "--tls-cert", file, "--tls-key", file}, "or --domain panel.example.com for port 443"},
+		{[]string{"--domain"}, "--domain needs a value"},
+		{[]string{"--domain", "https://panel.example.com"}, "is not a name such as panel.example.com"},
+		{[]string{"--domain", "panel.example.com:8443"}, "is not a name such as panel.example.com"},
+		{[]string{"--domain", "panel"}, "is not a name such as panel.example.com"},
+		{[]string{"--domain", "203.0.113.5"}, "is not a name such as panel.example.com"},
+		{[]string{"--domain", "-x.example.com"}, "is not a name such as panel.example.com"},
+		{[]string{"--domain", "a..example.com"}, "is not a name such as panel.example.com"},
+		{[]string{"--domain", "x.example.com;id"}, "is not a name such as panel.example.com"},
+		{[]string{"--domain", "panel.example.com", "--public-url", "https://panel.example.com"}, "--domain gets its certificate by itself"},
+		{[]string{"--domain", "panel.example.com", "--tls-cert", file, "--tls-key", file}, "--domain gets its certificate by itself"},
+		{[]string{"--domain", "panel.example.com", "--local"}, "--local is for a panel without an address"},
+		{[]string{"--join", token, "--domain", "panel.example.com"}, "--domain is for the main server"},
+		{[]string{"--join", token, "--local"}, "--local is for the main server"},
+		{[]string{"--restore", file, "--local"}, "--local is not for --restore"},
 		{[]string{"--public-url", "panel.example.com"}, "is not a URL"},
 		{[]string{"--agent-address", "panel.example.com"}, "is not host:port"},
 		{[]string{"--s3-secret-file", file}, "--s3-secret-file goes with --config"},
@@ -431,9 +446,46 @@ func TestArguments(t *testing.T) {
 	if code, out := run(t, healthy(), "", "--check", "--restore", file, "--s3-secret-file", file, "--s3-access-key", "x", "--backups", "/mnt", "--tls-cert", file, "--tls-key", file, "--yes"); code != 0 {
 		t.Errorf("--restore with all that goes with it = %d %q", code, out)
 	}
+	for _, args := range [][]string{{"--local"}, {"--restore", file, "--domain", "localhost.localdomain"}} {
+		s := healthy().with(nil, map[string]string{"getent": "echo '93.184.216.34 STREAM'"})
+		if code, out := run(t, s, "", append([]string{"--check"}, args...)...); code != 0 {
+			t.Errorf("%v = %d %q", args, code, out)
+		}
+	}
 	// Plain http is fine on localhost, for an SSH tunnel.
 	if code, out := run(t, healthy(), "", "--check", "--public-url", "http://localhost:8443/"); code != 0 {
 		t.Errorf("--public-url http://localhost:8443/ = %d %q", code, out)
+	}
+}
+
+// TestDomain checks where the panel's name leads before anything is installed.
+func TestDomain(t *testing.T) {
+	for name, tt := range map[string]struct {
+		getent, ip string
+		code       int
+		want       string
+	}{
+		"nowhere": {"exit 2", "", 1, "FAIL  panel.example.com leads nowhere yet.\n        Add this record at your DNS provider, and run the installer again once it works:  panel.example.com  A  93.184.216.34\n"},
+		"nowhere, behind NAT": {
+			"exit 2", "echo '2: eth0    inet 10.0.0.5/24 brd 10.0.0.255 scope global eth0'", 1,
+			"panel.example.com  A  with this server's public IPv4 address",
+		},
+		"here": {"echo '93.184.216.34 STREAM panel.example.com'; echo '93.184.216.34 DGRAM'", "", 0, "pass  panel.example.com leads to this server"},
+		"here, and elsewhere over IPv6": {
+			"echo '93.184.216.34 STREAM'; echo '2001:db8::9 STREAM'", "", 0,
+			"warn  panel.example.com leads to 2001:db8::9, which this server does not have.",
+		},
+		"elsewhere": {"echo '93.184.216.99 STREAM'", "", 0, "warn  panel.example.com leads to 93.184.216.99, which this server does not have."},
+	} {
+		s := healthy().with(nil, map[string]string{"getent": `[ "$*" = "ahosts panel.example.com" ] || exit 9; ` + tt.getent})
+		if tt.ip != "" {
+			s = s.with(nil, map[string]string{"ip": tt.ip})
+		}
+		// Capitals and a final dot mean the same name.
+		code, out := run(t, s, "", "--check", "--domain", "Panel.Example.com.")
+		if code != tt.code || !strings.Contains(out, tt.want) {
+			t.Errorf("%s: %d %q, want %d and %q", name, code, out, tt.code, tt.want)
+		}
 	}
 }
 

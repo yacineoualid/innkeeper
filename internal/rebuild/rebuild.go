@@ -31,6 +31,7 @@ import (
 
 	"github.com/yacineoualid/innkeeper/internal/agent/backup"
 	"github.com/yacineoualid/innkeeper/internal/backups"
+	"github.com/yacineoualid/innkeeper/internal/hosting/site"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
 	"github.com/yacineoualid/innkeeper/internal/ownbackup"
 	"github.com/yacineoualid/innkeeper/internal/store"
@@ -690,13 +691,18 @@ func (c *Command) wait(ctx context.Context, port string) error {
 func (c *Command) report(p *plan, done Done) {
 	c.say("")
 	c.say("Innkeeper is back, as it was on %s: %s", p.order.Rebuild.Own[0].At.Local().Format(showTime), c.about.PublicURL)
-	c.say("Sign in there with your passkey, as before.")
+	if len(done.Addresses) > 0 && strings.HasSuffix(c.about.PublicURL, "."+site.PreviewZone) {
+		c.say("That name led to the old server's address, so the panel needs a new one, and you a new passkey there.")
+		c.say("The installer does both next. After \"innkeeper-core restore\", run the installer.")
+	} else {
+		c.say("Sign in there with your passkey, as before.")
+	}
 	if done.Copy != "" {
 		c.say("A copy of the database that was here is in %s.", done.Copy)
 	}
 	for _, a := range done.Addresses {
 		c.say("")
-		c.say("This server's address is %s; it was %s. Change the DNS records of the panel and of the sites", a[1], a[0])
+		c.say("This server's address is %s; it was %s. Change the DNS records of your domains", a[1], a[0])
 		c.say("to it. Their certificates follow by themselves.")
 	}
 	if p.fresh && len(done.Servers) > 0 {
