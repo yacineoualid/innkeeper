@@ -1,0 +1,114 @@
+-- SPDX-License-Identifier: AGPL-3.0-only
+-- What is wrong with servers and sites (ADR-0029).
+
+-- name: RecordSiteCheck :exec
+-- A check of a site that is on the node which says so. An older one than the
+-- last is left out.
+INSERT INTO site_checks (site_id, checked_at, good, bad, problem, took_ms)
+SELECT s.id, @at, CASE WHEN @problem::text = '' THEN 1 ELSE 0 END, CASE WHEN @problem = '' THEN 0 ELSE 1 END, @problem, @took_ms
+FROM sites s
+JOIN hosting_accounts a ON a.id = s.account_id
+WHERE s.id = @site_id AND a.node_id = @node_id AND s.removed_at IS NULL
+ON CONFLICT (site_id) DO UPDATE SET
+    checked_at = EXCLUDED.checked_at, problem = EXCLUDED.problem, took_ms = EXCLUDED.took_ms,
+    good = CASE WHEN EXCLUDED.bad = 0 THEN site_checks.good + 1 ELSE 0 END,
+    bad = CASE WHEN EXCLUDED.bad = 0 THEN 0 ELSE site_checks.bad + 1 END
+WHERE site_checks.checked_at < EXCLUDED.checked_at;
+
+-- name: ListSiteChecks :many
+-- The sites that are watched and open to visitors, and how their checks went.
+SELECT s.id, s.name, a.node_id, d.name AS domain, c.checked_at, c.good, c.bad, c.problem
+FROM sites s
+JOIN hosting_accounts a ON a.id = s.account_id
+JOIN site_domains d ON d.site_id = s.id AND d.is_primary
+JOIN site_checks c ON c.site_id = s.id
+WHERE s.removed_at IS NULL AND a.removed_at IS NULL AND s.watched AND s.lock_sha256 IS NULL;
+
+-- name: ListDomainsOfSites :many
+SELECT d.name, d.site_id, a.node_id
+FROM site_domains d
+JOIN sites s ON s.id = d.site_id
+JOIN hosting_accounts a ON a.id = s.account_id
+WHERE s.removed_at IS NULL AND a.removed_at IS NULL;
+
+-- name: RecentServerStates :many
+-- The disks and services of each server in the last minutes, the newest first.
+SELECT node_id, at, disks, services
+FROM server_samples
+WHERE minutes = 1 AND at >= @since
+ORDER BY node_id, at DESC;
+
+-- name: LockAlerts :many
+-- What is wrong as far as is known.
+SELECT * FROM alerts WHERE ended_at IS NULL ORDER BY began_at, id FOR UPDATE;
+
+-- name: BeginAlert :exec
+INSERT INTO alerts (kind, subject, node_id, site_id, grave, summary, began_at)
+VALUES (@kind, @subject, @node_id, sqlc.narg('site_id'), @grave, @summary, @now)
+ON CONFLICT DO NOTHING;
+
+-- name: ChangeAlert :exec
+UPDATE alerts SET grave = @grave, summary = @summary WHERE id = @id;
+
+-- name: EndAlert :exec
+-- One that nobody was told of needs no email that it is over.
+UPDATE alerts SET ended_at = @now::timestamptz, end_told = (told_at IS NULL) WHERE id = @id;
+
+-- name: DeleteOldAlerts :exec
+DELETE FROM alerts WHERE ended_at < @before::timestamptz;
+
+-- name: AlertsToTell :many
+-- What is wrong, and what is over and was told, with how often people were told
+-- of the same thing lately.
+SELECT a.*, n.name AS server, s.name AS site, p.id AS account_id, p.name AS project, (
+        SELECT count(*) FROM alerts o
+        WHERE o.kind = a.kind AND o.subject = a.subject AND o.node_id = a.node_id AND o.id <> a.id
+            AND o.told_at > @since::timestamptz
+    ) AS lately
+FROM alerts a
+JOIN nodes n ON n.id = a.node_id
+LEFT JOIN sites s ON s.id = a.site_id
+LEFT JOIN hosting_accounts p ON p.id = s.account_id
+WHERE a.ended_at IS NULL OR NOT a.end_told
+ORDER BY a.grave DESC, a.began_at, a.id;
+
+-- name: SetAlertsTold :exec
+UPDATE alerts
+SET told_at = @now::timestamptz, told_grave = grave, end_told = (ended_at IS NOT NULL)
+WHERE id = ANY (@ids::uuid[]);
+
+-- name: ListAlerts :many
+-- What is wrong, and what was since some time, about one project if account_id
+-- is set.
+SELECT a.id, a.kind, a.subject, a.grave, a.summary, a.began_at, a.ended_at, a.node_id, n.name AS server,
+    a.site_id, s.name AS site, p.id AS account_id, p.name AS project
+FROM alerts a
+JOIN nodes n ON n.id = a.node_id
+LEFT JOIN sites s ON s.id = a.site_id
+LEFT JOIN hosting_accounts p ON p.id = s.account_id
+WHERE (a.ended_at IS NULL OR a.ended_at >= @since::timestamptz)
+    AND (sqlc.narg('account_id')::uuid IS NULL OR p.id = sqlc.narg('account_id'))
+    AND (@servers::boolean OR a.site_id IS NOT NULL)
+ORDER BY a.ended_at DESC NULLS FIRST, a.grave DESC, a.began_at DESC, a.id
+LIMIT 500;
+
+-- name: SetSiteWatched :one
+UPDATE sites SET watched = @watched, generation = generation + 1, updated_at = @now
+WHERE id = @id AND removed_at IS NULL AND watched <> @watched
+RETURNING name;
+
+-- name: ForgetSiteCheck :exec
+DELETE FROM site_checks WHERE site_id = @site_id;
+
+-- name: GetWatchdogStatus :one
+SELECT called_at, problem FROM watchdog_status;
+
+-- name: SetWatchdogCalled :exec
+UPDATE watchdog_status SET called_at = @now::timestamptz, problem = '';
+
+-- name: SetWatchdogFailed :exec
+UPDATE watchdog_status SET problem = @problem;
+
+-- name: ForgetWatchdog :exec
+-- It is another one now.
+UPDATE watchdog_status SET called_at = NULL, problem = '';

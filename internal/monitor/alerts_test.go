@@ -1,0 +1,520 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package monitor
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"connectrpc.com/connect/v2"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/durationpb"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
+	monitorv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/monitor/v1"
+	nodev1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/node/v1"
+	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/store/db"
+)
+
+type email struct{ subject, text string }
+
+// watched is a harness with a server that works, and a project with a site on
+// it.
+type watched struct {
+	*harness
+	node, account, blog uuid.UUID
+	emails              []email
+	relay               bool
+	changed             []uuid.UUID
+	// The server as it says it is each minute.
+	disk     float64
+	services map[nodev1.ServerService]bool
+	quiet    bool
+}
+
+func newWatched(t *testing.T) *watched {
+	w := &watched{harness: newHarness(t), relay: true, disk: 0.5, services: map[nodev1.ServerService]bool{edge: true, mariadb: true}}
+	w.node = w.harness.node("web-1")
+	w.account = w.project("shop", w.node)
+	w.blog = w.site("blog", w.account)
+	w.domain("blog.test", w.blog)
+	w.svc.cfg.Location, w.svc.cfg.PublicURL = time.UTC, "https://panel.test"
+	w.svc.cfg.Notify = func(_ context.Context, _ pgx.Tx, _ *db.Queries, subject, text string) (bool, error) {
+		if w.relay {
+			w.emails = append(w.emails, email{subject, text})
+		}
+		return w.relay, nil
+	}
+	w.svc.cfg.SiteChanged = func(_ context.Context, _ pgx.Tx, id uuid.UUID) error {
+		w.changed = append(w.changed, id)
+		return nil
+	}
+	w.svc.started = w.now.Add(-time.Hour)
+	return w
+}
+
+const (
+	edge    = nodev1.ServerService_SERVER_SERVICE_EDGE
+	mariadb = nodev1.ServerService_SERVER_SERVICE_MARIADB
+)
+
+func (w *watched) domain(name string, site uuid.UUID) {
+	w.Helper()
+	if _, err := w.st.Pool().Exec(bg, "INSERT INTO site_domains (name, site_id, is_primary, created_at) VALUES ($1, $2, true, $3)", name, site, w.now); err != nil {
+		w.Fatal(err)
+	}
+}
+
+// minutes lets time pass, in which the server says how it is, and the rules are
+// looked at.
+func (w *watched) minutes(n int) {
+	w.Helper()
+	for range n {
+		w.now = w.now.Add(time.Minute)
+		if !w.quiet {
+			if _, err := w.st.Queries().NodeSeen(bg, db.NodeSeenParams{ID: w.node, Now: w.now}); err != nil {
+				w.Fatal(err)
+			}
+			s := sample(w.now.Add(-time.Minute), 0.1)
+			s.Server.Disks = []*agentv1.DiskSpace{{Path: "/", SizeBytes: 1000, UsedBytes: uint64(w.disk * 1000)}, {Path: "/srv", SizeBytes: 1000}}
+			s.Server.Services = nil
+			for _, v := range []nodev1.ServerService{edge, mariadb} {
+				if running, ok := w.services[v]; ok {
+					s.Server.Services = append(s.Server.Services, &agentv1.ServiceSample{Service: v, Running: running})
+				}
+			}
+			w.record(w.node, s)
+		}
+		w.look()
+	}
+}
+
+func (w *watched) look() {
+	w.Helper()
+	if err := w.svc.judge(bg); err != nil {
+		w.Fatal(err)
+	}
+	if err := w.svc.tell(bg); err != nil {
+		w.Fatal(err)
+	}
+}
+
+// check has the server ask the site.
+func (w *watched) check(problem string) {
+	w.Helper()
+	if err := w.svc.Record(bg, w.node, &agentv1.MetricsReport{SiteChecks: []*agentv1.SiteCheck{
+		{SiteId: w.blog.String(), At: timestamppb.New(w.now), Took: durationpb.New(35 * time.Millisecond), Problem: problem},
+	}}); err != nil {
+		w.Fatal(err)
+	}
+}
+
+func (w *watched) certificate(host string, left time.Duration) {
+	w.Helper()
+	b, err := proto.Marshal(&agentv1.EdgeReport{Certificates: []*nodev1.EdgeCertificate{{Host: host, NotAfter: timestamppb.New(w.now.Add(left))}, {Host: "gone.test", NotAfter: timestamppb.New(w.now)}}})
+	if err != nil {
+		w.Fatal(err)
+	}
+	if _, err := w.st.Pool().Exec(bg, `INSERT INTO node_objects (node_id, kind, object_id, generation, spec, revision, report) VALUES ($1, 'edge', $1, 1, '', 1, $2)
+		ON CONFLICT (node_id, kind, object_id) DO UPDATE SET report = $2`, w.node, b); err != nil {
+		w.Fatal(err)
+	}
+}
+
+// alerts returns what is wrong, and then what was, as summaries.
+func (w *watched) alerts() (open, ended []string) {
+	w.Helper()
+	res, err := w.svc.ListAlerts(owner(), &monitorv1.ListAlertsRequest{})
+	if err != nil {
+		w.Fatal(err)
+	}
+	for _, a := range res.GetAlerts() {
+		if a.GetEndedAt() == nil {
+			open = append(open, a.GetSummary())
+		} else {
+			ended = append(ended, a.GetSummary())
+		}
+	}
+	return open, ended
+}
+
+func (w *watched) want(what string, want ...string) {
+	w.Helper()
+	if open, _ := w.alerts(); !slices.Equal(open, want) {
+		w.Errorf("%s: %q, want %q", what, open, want)
+	}
+}
+
+// lastEmail returns the only email since the last call.
+func (w *watched) lastEmail(what, subject string, has ...string) {
+	w.Helper()
+	list := w.emails
+	w.emails = nil
+	if len(list) != 1 || list[0].subject != subject {
+		w.Errorf("%s: emails %+v, want one about %q", what, list, subject)
+		return
+	}
+	for _, h := range has {
+		if !strings.Contains(list[0].text, h) {
+			w.Errorf("%s: the email lacks %q:\n%s", what, h, list[0].text)
+		}
+	}
+}
+
+func (w *watched) noEmail(what string) {
+	w.Helper()
+	if len(w.emails) != 0 {
+		w.Errorf("%s: emails %+v", what, w.emails)
+	}
+}
+
+func as(role string) context.Context {
+	return auth.WithPrincipal(bg, &auth.Principal{UserID: uuid.New(), Role: role})
+}
+
+func owner() context.Context { return as(auth.RoleOwner) }
+
+func TestDiskAlert(t *testing.T) {
+	w := newWatched(t)
+	w.minutes(2)
+	w.want("a server that is well")
+	w.disk = 0.88
+	w.minutes(1)
+	w.want("not full enough")
+	w.disk = 0.91
+	w.minutes(1)
+	w.want("filling up", "The disk / of web-1 is full to 91%.")
+	w.minutes(1)
+	w.lastEmail("filling up", "The disk / of web-1 is full to 91%", "Something is wrong:", "Since 24 December 2026 at 10:34 UTC.", "https://panel.test/console/servers/"+w.node.String(), "#alerts")
+	w.disk = 0.86
+	w.minutes(8)
+	w.want("a little better is not well", "The disk / of web-1 is full to 91%.")
+	w.noEmail("nothing new")
+	w.disk = 0.98
+	w.minutes(1)
+	w.lastEmail("nearly full", "The disk / of web-1 is full to 98%")
+	w.disk = 0.5
+	w.minutes(3)
+	w.want("room again")
+	w.noEmail("not within five minutes of the last")
+	w.minutes(3)
+	w.lastEmail("room again", "All is well again: the disk / of web-1", "Over:", "This was so from 24 December 2026 at 10:34 UTC to 24 December 2026 at 10:45 UTC.")
+	if _, ended := w.alerts(); len(ended) != 1 {
+		t.Errorf("ended %q", ended)
+	}
+	w.now = w.now.Add(8 * 24 * time.Hour)
+	if _, ended := w.alerts(); len(ended) != 0 {
+		t.Errorf("a week later: %q", ended)
+	}
+}
+
+func TestDailyReminder(t *testing.T) {
+	w := newWatched(t)
+	w.disk = 0.95
+	w.minutes(3)
+	w.lastEmail("at first", "The disk / of web-1 is full to 95%")
+	for range 22 * 60 / 30 {
+		w.now = w.now.Add(29 * time.Minute)
+		w.minutes(1)
+	}
+	w.noEmail("within a day")
+	w.now = w.now.Add(2 * time.Hour)
+	w.minutes(1)
+	w.lastEmail("a day later", "Still: The disk / of web-1 is full to 95%", "Still wrong:")
+}
+
+func TestServiceAlert(t *testing.T) {
+	w := newWatched(t)
+	w.minutes(5)
+	w.services[mariadb] = false
+	w.minutes(4)
+	w.want("four minutes")
+	w.services[mariadb] = true
+	w.minutes(1)
+	w.services[mariadb] = false
+	w.minutes(4)
+	w.want("four minutes again")
+	w.minutes(1)
+	w.want("five minutes", "MariaDB does not run on web-1.")
+	delete(w.services, mariadb) // it was removed, or turned off by hand
+	w.minutes(1)
+	w.want("no longer there")
+}
+
+func TestServerAlert(t *testing.T) {
+	w := newWatched(t)
+	w.disk = 0.95
+	w.minutes(2)
+	w.lastEmail("the disk", "The disk / of web-1 is full to 95%")
+	w.quiet = true
+	w.minutes(4)
+	w.want("four minutes", "The disk / of web-1 is full to 95%.")
+	w.minutes(2)
+	// What was wrong on it is still what is known of it.
+	w.want("silent", "The server web-1 has not been heard from since 24 December 2026 at 10:32 UTC.", "The disk / of web-1 is full to 95%.")
+	w.lastEmail("silent", "The server web-1 has not been heard from since 24 December 2026 at 10:32 UTC", "Still wrong:")
+	w.quiet, w.disk = false, 0.2
+	w.minutes(6)
+	w.want("back")
+	w.lastEmail("back", "All is well again: web-1 and 1 more")
+
+	// After a start of the control plane, servers get time to come back.
+	w.quiet = true
+	w.now = w.now.Add(time.Hour)
+	w.svc.started = w.now
+	w.minutes(4)
+	w.want("just after a start")
+	w.minutes(1)
+	if open, _ := w.alerts(); len(open) != 1 {
+		t.Errorf("five minutes after a start: %q", open)
+	}
+	if _, err := w.st.Queries().RemoveNode(bg, db.RemoveNodeParams{ID: w.node, Now: w.now}); err != nil {
+		t.Fatal(err)
+	}
+	w.look()
+	w.want("a server that was removed")
+}
+
+func TestSiteAlert(t *testing.T) {
+	w := newWatched(t)
+	w.minutes(1)
+	for range 2 {
+		w.check("it answered 500 (Internal Server Error)")
+		w.minutes(1)
+	}
+	w.want("two checks")
+	w.check("it answered 500\n (Internal\u202e Server Error)")
+	w.minutes(1)
+	w.want("three checks", "The site blog.test does not work: it answered 500 (Internal Server Error).")
+	w.minutes(1)
+	w.lastEmail("down", "The site blog.test does not work: it answered 500 (Internal Server Error)", "https://panel.test/panel/projects/"+w.account.String())
+	res, err := w.svc.ListAlerts(owner(), &monitorv1.ListAlertsRequest{AccountId: w.account.String()})
+	if a := res.GetAlerts(); err != nil || len(a) != 1 || a[0].GetSite() != "blog" || a[0].GetProject() != "shop" || !a[0].GetGrave() ||
+		a[0].GetKind() != monitorv1.AlertKind_ALERT_KIND_SITE || a[0].GetSubject() != "blog.test" {
+		t.Errorf("the project's alerts: %v, %v", res, err)
+	}
+	w.check("")
+	w.minutes(1)
+	if open, _ := w.alerts(); len(open) != 1 {
+		t.Error("one check that went well ended it")
+	}
+	w.check("")
+	w.minutes(1)
+	w.want("up again")
+	list, err := w.svc.ListSiteTraffic(bg, &monitorv1.ListSiteTrafficRequest{AccountId: w.account.String()})
+	if h := list.GetSites()[0]; err != nil || !h.GetWatched() || h.GetHealth().GetProblem() != "" || h.GetHealth().GetTook().AsDuration() != 35*time.Millisecond {
+		t.Errorf("its health: %v, %v", list, err)
+	}
+
+	// Without the edge no site answers: that is one alert, not one for each.
+	w.services[edge] = false
+	w.minutes(1)
+	for range 5 {
+		w.check("the connection broke off")
+		w.minutes(1)
+	}
+	w.want("without the edge", "The edge does not run on web-1.")
+	w.services[edge] = true
+	w.minutes(1)
+	w.want("still down with the edge back", "The site blog.test does not work: the connection broke off.")
+
+	// Somebody who does not want to hear of it turns the check off.
+	if _, err := w.svc.SetSiteWatched(owner(), &monitorv1.SetSiteWatchedRequest{SiteId: w.blog.String()}); err != nil {
+		t.Fatal(err)
+	}
+	w.minutes(1)
+	w.want("not watched")
+	if !slices.Equal(w.changed, []uuid.UUID{w.blog}) {
+		t.Errorf("the server was told of %v", w.changed)
+	}
+	if _, err := w.svc.SetSiteWatched(owner(), &monitorv1.SetSiteWatchedRequest{SiteId: w.blog.String()}); err != nil || len(w.changed) != 1 {
+		t.Errorf("again: %v, %v", err, w.changed)
+	}
+	for site, want := range map[string]connect.Code{"x": connect.CodeInvalidArgument, uuid.NewString(): connect.CodeNotFound} {
+		if _, err := w.svc.SetSiteWatched(owner(), &monitorv1.SetSiteWatchedRequest{SiteId: site}); connect.CodeOf(err) != want {
+			t.Errorf("site %s: %v", site, err)
+		}
+	}
+}
+
+// TestCheckOfAnother shows that a server cannot say how another one's sites do.
+func TestCheckOfAnother(t *testing.T) {
+	w := newWatched(t)
+	other := w.harness.node("web-2")
+	bad := &agentv1.SiteCheck{SiteId: w.blog.String(), At: timestamppb.New(w.now), Problem: "it answered 500"}
+	early := &agentv1.SiteCheck{SiteId: w.blog.String(), At: timestamppb.New(w.now.Add(time.Hour)), Problem: "it answered 500"}
+	if err := w.svc.Record(bg, other, &agentv1.MetricsReport{SiteChecks: []*agentv1.SiteCheck{bad, bad, bad, {SiteId: "x"}}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.svc.Record(bg, w.node, &agentv1.MetricsReport{SiteChecks: []*agentv1.SiteCheck{early}}); err != nil {
+		t.Fatal(err)
+	}
+	list, err := w.svc.ListSiteTraffic(bg, &monitorv1.ListSiteTrafficRequest{AccountId: w.account.String()})
+	if err != nil || list.GetSites()[0].GetHealth() != nil {
+		t.Errorf("%v, %v", list, err)
+	}
+}
+
+func TestCertificateAlert(t *testing.T) {
+	w := newWatched(t)
+	w.certificate("blog.test", 11*24*time.Hour)
+	w.minutes(1)
+	w.want("eleven days left")
+	w.certificate("blog.test", 9*24*time.Hour)
+	w.minutes(1)
+	w.want("nine days left", "The certificate of blog.test runs out on 2 January 2027 at 10:31 UTC, and could not be renewed.")
+	w.certificate("blog.test", -time.Hour)
+	w.minutes(1)
+	w.want("ran out", "The certificate of blog.test ran out on 24 December 2026 at 09:32 UTC, so browsers warn of the site.")
+	w.certificate("blog.test", 90*24*time.Hour)
+	w.minutes(1)
+	w.want("renewed")
+}
+
+func TestTellTogether(t *testing.T) {
+	w := newWatched(t)
+	w.relay = false
+	w.disk, w.services[mariadb] = 0.95, false
+	w.minutes(6)
+	w.noEmail("without a relay")
+	w.relay = true
+	w.minutes(1)
+	w.lastEmail("the relay is there", "MariaDB does not run on web-1, and 1 more problems", "- MariaDB does not run on web-1.", "- The disk / of web-1 is full to 95%.")
+	// An email could not be sent, and then the relay was changed: what is still
+	// wrong is told again.
+	if err := w.st.Queries().SetEmailFailed(bg, db.SetEmailFailedParams{Problem: "no", Now: w.now}); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.st.Queries().ForgetEmailProblem(bg); err != nil {
+		t.Fatal(err)
+	}
+	w.minutes(1)
+	w.lastEmail("another relay", "MariaDB does not run on web-1, and 1 more problems")
+	// What came and went before anybody was told needs no email.
+	w.disk, w.services[mariadb] = 0.1, true
+	w.minutes(6)
+	w.lastEmail("over", "All is well again: web-1 and 1 more")
+	w.minutes(5)
+	w.disk = 0.95
+	w.minutes(1)
+	w.disk = 0.1
+	w.now = w.now.Add(-50 * time.Second)
+	w.minutes(1)
+	w.minutes(10)
+	w.noEmail("a moment")
+}
+
+// TestRestlessSite shows that a site that breaks again and again does not fill
+// anybody's mailbox.
+func TestRestlessSite(t *testing.T) {
+	w := newWatched(t)
+	breaks := func(minutes int) {
+		t.Helper()
+		for range minutes {
+			w.check("it answered 500")
+			w.minutes(1)
+		}
+	}
+	mends := func() {
+		t.Helper()
+		for range 7 {
+			w.check("")
+			w.minutes(1)
+		}
+	}
+	for range 3 {
+		breaks(7)
+		w.lastEmail("broken", "The site blog.test does not work: it answered 500")
+		mends()
+		w.lastEmail("mended", "All is well again: blog.test")
+	}
+	for range 5 {
+		breaks(7)
+		mends()
+		w.noEmail("broken once more")
+	}
+	// But if it stays broken, somebody should know.
+	breaks(59)
+	w.noEmail("broken for less than an hour")
+	breaks(5)
+	w.lastEmail("broken for an hour", "The site blog.test does not work: it answered 500")
+	mends()
+	w.lastEmail("mended", "All is well again: blog.test")
+	w.now = w.now.Add(24 * time.Hour)
+	breaks(7)
+	w.lastEmail("a day later", "The site blog.test does not work: it answered 500")
+}
+
+func TestWhoSeesAlerts(t *testing.T) {
+	w := newWatched(t)
+	w.disk = 0.95
+	for range 3 {
+		w.check("it answered 502")
+		w.minutes(1)
+	}
+	for role, want := range map[string]int{auth.RoleOwner: 2, auth.RoleSupport: 2, auth.RoleBilling: 1} {
+		res, err := w.svc.ListAlerts(as(role), &monitorv1.ListAlertsRequest{})
+		if err != nil || len(res.GetAlerts()) != want {
+			t.Errorf("%s sees %v, %v", role, res, err)
+		}
+	}
+	if _, err := w.svc.ListAlerts(owner(), &monitorv1.ListAlertsRequest{AccountId: "x"}); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("a bad project: %v", err)
+	}
+}
+
+func TestWatchdog(t *testing.T) {
+	w := newWatched(t)
+	calls, status := 0, http.StatusOK
+	srv := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/ping/secret" || r.Method != http.MethodGet || r.ContentLength > 0 {
+			t.Errorf("called %s %s", r.Method, r.URL)
+		}
+		calls++
+		rw.Header().Set("Location", "https://elsewhere.test/")
+		rw.WriteHeader(status)
+	}))
+	defer srv.Close()
+	set := func(address string) {
+		t.Helper()
+		if _, err := w.st.Pool().Exec(bg, "UPDATE installation SET answers = $1", fmt.Sprintf(`{"watchdog_url": %q}`, address)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	call := func(want string) {
+		t.Helper()
+		if err := w.svc.callWatchdog(bg); err != nil {
+			t.Fatal(err)
+		}
+		st, err := w.st.Queries().GetWatchdogStatus(bg)
+		if err != nil || !strings.HasPrefix(st.Problem, want) || (want == "") != (st.Problem == "") || strings.Contains(st.Problem, "secret") {
+			t.Errorf("status %+v, %v, want %q", st, err, want)
+		}
+	}
+	if err := w.svc.callWatchdog(bg); err != nil || calls != 0 {
+		t.Errorf("without one: %d calls, %v", calls, err)
+	}
+	set(srv.URL + "/ping/secret")
+	call("")
+	if st, _ := w.st.Queries().GetWatchdogStatus(bg); calls != 1 || st.CalledAt == nil || !st.CalledAt.Equal(w.now) {
+		t.Errorf("%d calls, %+v", calls, st)
+	}
+	status = http.StatusNotFound
+	call("it answered 404")
+	status = http.StatusFound
+	call("it sends its callers to another address (302)")
+	srv.Close()
+	call("it could not be reached")
+	set("http://no-such-name.invalid/ping/secret")
+	call("its name could not be looked up")
+}

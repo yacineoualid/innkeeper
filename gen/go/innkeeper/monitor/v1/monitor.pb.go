@@ -27,6 +27,71 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// AlertKind is what an alert is about. Problems with backups are apart, in
+// BackupService.
+type AlertKind int32
+
+const (
+	AlertKind_ALERT_KIND_UNSPECIFIED AlertKind = 0
+	// A disk is filling up; the subject is where it is mounted.
+	AlertKind_ALERT_KIND_DISK AlertKind = 1
+	// A service that the projects need does not run.
+	AlertKind_ALERT_KIND_SERVICE AlertKind = 2
+	// A server does not report.
+	AlertKind_ALERT_KIND_SERVER AlertKind = 3
+	// A certificate is not renewed; the subject is its domain.
+	AlertKind_ALERT_KIND_CERTIFICATE AlertKind = 4
+	// A site does not answer; the subject is its domain.
+	AlertKind_ALERT_KIND_SITE AlertKind = 5
+)
+
+// Enum value maps for AlertKind.
+var (
+	AlertKind_name = map[int32]string{
+		0: "ALERT_KIND_UNSPECIFIED",
+		1: "ALERT_KIND_DISK",
+		2: "ALERT_KIND_SERVICE",
+		3: "ALERT_KIND_SERVER",
+		4: "ALERT_KIND_CERTIFICATE",
+		5: "ALERT_KIND_SITE",
+	}
+	AlertKind_value = map[string]int32{
+		"ALERT_KIND_UNSPECIFIED": 0,
+		"ALERT_KIND_DISK":        1,
+		"ALERT_KIND_SERVICE":     2,
+		"ALERT_KIND_SERVER":      3,
+		"ALERT_KIND_CERTIFICATE": 4,
+		"ALERT_KIND_SITE":        5,
+	}
+)
+
+func (x AlertKind) Enum() *AlertKind {
+	p := new(AlertKind)
+	*p = x
+	return p
+}
+
+func (x AlertKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (AlertKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_innkeeper_monitor_v1_monitor_proto_enumTypes[0].Descriptor()
+}
+
+func (AlertKind) Type() protoreflect.EnumType {
+	return &file_innkeeper_monitor_v1_monitor_proto_enumTypes[0]
+}
+
+func (x AlertKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use AlertKind.Descriptor instead.
+func (AlertKind) EnumDescriptor() ([]byte, []int) {
+	return file_innkeeper_monitor_v1_monitor_proto_rawDescGZIP(), []int{0}
+}
+
 // TimeRange is how far back to look, from now.
 type TimeRange int32
 
@@ -68,11 +133,11 @@ func (x TimeRange) String() string {
 }
 
 func (TimeRange) Descriptor() protoreflect.EnumDescriptor {
-	return file_innkeeper_monitor_v1_monitor_proto_enumTypes[0].Descriptor()
+	return file_innkeeper_monitor_v1_monitor_proto_enumTypes[1].Descriptor()
 }
 
 func (TimeRange) Type() protoreflect.EnumType {
-	return &file_innkeeper_monitor_v1_monitor_proto_enumTypes[0]
+	return &file_innkeeper_monitor_v1_monitor_proto_enumTypes[1]
 }
 
 func (x TimeRange) Number() protoreflect.EnumNumber {
@@ -81,7 +146,7 @@ func (x TimeRange) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use TimeRange.Descriptor instead.
 func (TimeRange) EnumDescriptor() ([]byte, []int) {
-	return file_innkeeper_monitor_v1_monitor_proto_rawDescGZIP(), []int{0}
+	return file_innkeeper_monitor_v1_monitor_proto_rawDescGZIP(), []int{1}
 }
 
 // Window is the time that an answer covers, in steps of the same length. A step
@@ -1008,7 +1073,12 @@ type SiteTraffic struct {
 	Failed uint64 `protobuf:"varint,4,opt,name=failed,proto3" json:"failed,omitempty"`
 	// How long the first byte of half of the answers took at most, about; not
 	// set without requests.
-	TypicalTime   *durationpb.Duration `protobuf:"bytes,5,opt,name=typical_time,json=typicalTime,proto3" json:"typical_time,omitempty"`
+	TypicalTime *durationpb.Duration `protobuf:"bytes,5,opt,name=typical_time,json=typicalTime,proto3" json:"typical_time,omitempty"`
+	// Whether its server checks that it answers.
+	Watched bool `protobuf:"varint,6,opt,name=watched,proto3" json:"watched,omitempty"`
+	// The last check; not set before there was one, as for a site that is closed
+	// to visitors or has no certificate yet.
+	Health        *SiteHealth `protobuf:"bytes,7,opt,name=health,proto3" json:"health,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1078,6 +1148,82 @@ func (x *SiteTraffic) GetTypicalTime() *durationpb.Duration {
 	return nil
 }
 
+func (x *SiteTraffic) GetWatched() bool {
+	if x != nil {
+		return x.Watched
+	}
+	return false
+}
+
+func (x *SiteTraffic) GetHealth() *SiteHealth {
+	if x != nil {
+		return x.Health
+	}
+	return nil
+}
+
+// SiteHealth is how the last check of a site went.
+type SiteHealth struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	CheckedAt *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=checked_at,json=checkedAt,proto3" json:"checked_at,omitempty"`
+	// What was wrong, for people; empty if it answered.
+	Problem       string               `protobuf:"bytes,2,opt,name=problem,proto3" json:"problem,omitempty"`
+	Took          *durationpb.Duration `protobuf:"bytes,3,opt,name=took,proto3" json:"took,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SiteHealth) Reset() {
+	*x = SiteHealth{}
+	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SiteHealth) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SiteHealth) ProtoMessage() {}
+
+func (x *SiteHealth) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SiteHealth.ProtoReflect.Descriptor instead.
+func (*SiteHealth) Descriptor() ([]byte, []int) {
+	return file_innkeeper_monitor_v1_monitor_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *SiteHealth) GetCheckedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CheckedAt
+	}
+	return nil
+}
+
+func (x *SiteHealth) GetProblem() string {
+	if x != nil {
+		return x.Problem
+	}
+	return ""
+}
+
+func (x *SiteHealth) GetTook() *durationpb.Duration {
+	if x != nil {
+		return x.Took
+	}
+	return nil
+}
+
 type GetSiteTrafficRequest struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	SiteId string                 `protobuf:"bytes,1,opt,name=site_id,json=siteId,proto3" json:"site_id,omitempty"`
@@ -1089,7 +1235,7 @@ type GetSiteTrafficRequest struct {
 
 func (x *GetSiteTrafficRequest) Reset() {
 	*x = GetSiteTrafficRequest{}
-	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[14]
+	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1101,7 +1247,7 @@ func (x *GetSiteTrafficRequest) String() string {
 func (*GetSiteTrafficRequest) ProtoMessage() {}
 
 func (x *GetSiteTrafficRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[14]
+	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1114,7 +1260,7 @@ func (x *GetSiteTrafficRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSiteTrafficRequest.ProtoReflect.Descriptor instead.
 func (*GetSiteTrafficRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_monitor_v1_monitor_proto_rawDescGZIP(), []int{14}
+	return file_innkeeper_monitor_v1_monitor_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *GetSiteTrafficRequest) GetSiteId() string {
@@ -1143,7 +1289,7 @@ type GetSiteTrafficResponse struct {
 
 func (x *GetSiteTrafficResponse) Reset() {
 	*x = GetSiteTrafficResponse{}
-	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[15]
+	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1155,7 +1301,7 @@ func (x *GetSiteTrafficResponse) String() string {
 func (*GetSiteTrafficResponse) ProtoMessage() {}
 
 func (x *GetSiteTrafficResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[15]
+	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1168,7 +1314,7 @@ func (x *GetSiteTrafficResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSiteTrafficResponse.ProtoReflect.Descriptor instead.
 func (*GetSiteTrafficResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_monitor_v1_monitor_proto_rawDescGZIP(), []int{15}
+	return file_innkeeper_monitor_v1_monitor_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *GetSiteTrafficResponse) GetWindow() *Window {
@@ -1207,7 +1353,7 @@ type SitePoint struct {
 
 func (x *SitePoint) Reset() {
 	*x = SitePoint{}
-	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[16]
+	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1219,7 +1365,7 @@ func (x *SitePoint) String() string {
 func (*SitePoint) ProtoMessage() {}
 
 func (x *SitePoint) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[16]
+	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1232,7 +1378,7 @@ func (x *SitePoint) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SitePoint.ProtoReflect.Descriptor instead.
 func (*SitePoint) Descriptor() ([]byte, []int) {
-	return file_innkeeper_monitor_v1_monitor_proto_rawDescGZIP(), []int{16}
+	return file_innkeeper_monitor_v1_monitor_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *SitePoint) GetAt() *timestamppb.Timestamp {
@@ -1289,6 +1435,329 @@ func (x *SitePoint) GetSlowTime() *durationpb.Duration {
 		return x.SlowTime
 	}
 	return nil
+}
+
+type ListAlertsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Only those about this project's sites, if set.
+	AccountId     string `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListAlertsRequest) Reset() {
+	*x = ListAlertsRequest{}
+	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListAlertsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListAlertsRequest) ProtoMessage() {}
+
+func (x *ListAlertsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListAlertsRequest.ProtoReflect.Descriptor instead.
+func (*ListAlertsRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_monitor_v1_monitor_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *ListAlertsRequest) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+type ListAlertsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Alerts        []*Alert               `protobuf:"bytes,1,rep,name=alerts,proto3" json:"alerts,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListAlertsResponse) Reset() {
+	*x = ListAlertsResponse{}
+	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListAlertsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListAlertsResponse) ProtoMessage() {}
+
+func (x *ListAlertsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListAlertsResponse.ProtoReflect.Descriptor instead.
+func (*ListAlertsResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_monitor_v1_monitor_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *ListAlertsResponse) GetAlerts() []*Alert {
+	if x != nil {
+		return x.Alerts
+	}
+	return nil
+}
+
+// Alert is something that is wrong, or was.
+type Alert struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Kind  AlertKind              `protobuf:"varint,2,opt,name=kind,proto3,enum=innkeeper.monitor.v1.AlertKind" json:"kind,omitempty"`
+	// What it is about, as its kind says.
+	Subject string `protobuf:"bytes,3,opt,name=subject,proto3" json:"subject,omitempty"`
+	// What is wrong, as a sentence.
+	Summary string `protobuf:"bytes,4,opt,name=summary,proto3" json:"summary,omitempty"`
+	// Something breaks soon, or is broken.
+	Grave   bool                   `protobuf:"varint,5,opt,name=grave,proto3" json:"grave,omitempty"`
+	BeganAt *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=began_at,json=beganAt,proto3" json:"began_at,omitempty"`
+	// Not set while it lasts.
+	EndedAt *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=ended_at,json=endedAt,proto3" json:"ended_at,omitempty"`
+	// The server, and for a site or a certificate, its project and site.
+	NodeId        string `protobuf:"bytes,8,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	Server        string `protobuf:"bytes,9,opt,name=server,proto3" json:"server,omitempty"`
+	AccountId     string `protobuf:"bytes,10,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	Project       string `protobuf:"bytes,11,opt,name=project,proto3" json:"project,omitempty"`
+	SiteId        string `protobuf:"bytes,12,opt,name=site_id,json=siteId,proto3" json:"site_id,omitempty"`
+	Site          string `protobuf:"bytes,13,opt,name=site,proto3" json:"site,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Alert) Reset() {
+	*x = Alert{}
+	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Alert) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Alert) ProtoMessage() {}
+
+func (x *Alert) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Alert.ProtoReflect.Descriptor instead.
+func (*Alert) Descriptor() ([]byte, []int) {
+	return file_innkeeper_monitor_v1_monitor_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *Alert) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *Alert) GetKind() AlertKind {
+	if x != nil {
+		return x.Kind
+	}
+	return AlertKind_ALERT_KIND_UNSPECIFIED
+}
+
+func (x *Alert) GetSubject() string {
+	if x != nil {
+		return x.Subject
+	}
+	return ""
+}
+
+func (x *Alert) GetSummary() string {
+	if x != nil {
+		return x.Summary
+	}
+	return ""
+}
+
+func (x *Alert) GetGrave() bool {
+	if x != nil {
+		return x.Grave
+	}
+	return false
+}
+
+func (x *Alert) GetBeganAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.BeganAt
+	}
+	return nil
+}
+
+func (x *Alert) GetEndedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.EndedAt
+	}
+	return nil
+}
+
+func (x *Alert) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+func (x *Alert) GetServer() string {
+	if x != nil {
+		return x.Server
+	}
+	return ""
+}
+
+func (x *Alert) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *Alert) GetProject() string {
+	if x != nil {
+		return x.Project
+	}
+	return ""
+}
+
+func (x *Alert) GetSiteId() string {
+	if x != nil {
+		return x.SiteId
+	}
+	return ""
+}
+
+func (x *Alert) GetSite() string {
+	if x != nil {
+		return x.Site
+	}
+	return ""
+}
+
+type SetSiteWatchedRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SiteId        string                 `protobuf:"bytes,1,opt,name=site_id,json=siteId,proto3" json:"site_id,omitempty"`
+	Watched       bool                   `protobuf:"varint,2,opt,name=watched,proto3" json:"watched,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetSiteWatchedRequest) Reset() {
+	*x = SetSiteWatchedRequest{}
+	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetSiteWatchedRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetSiteWatchedRequest) ProtoMessage() {}
+
+func (x *SetSiteWatchedRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetSiteWatchedRequest.ProtoReflect.Descriptor instead.
+func (*SetSiteWatchedRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_monitor_v1_monitor_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *SetSiteWatchedRequest) GetSiteId() string {
+	if x != nil {
+		return x.SiteId
+	}
+	return ""
+}
+
+func (x *SetSiteWatchedRequest) GetWatched() bool {
+	if x != nil {
+		return x.Watched
+	}
+	return false
+}
+
+type SetSiteWatchedResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetSiteWatchedResponse) Reset() {
+	*x = SetSiteWatchedResponse{}
+	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetSiteWatchedResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetSiteWatchedResponse) ProtoMessage() {}
+
+func (x *SetSiteWatchedResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetSiteWatchedResponse.ProtoReflect.Descriptor instead.
+func (*SetSiteWatchedResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_monitor_v1_monitor_proto_rawDescGZIP(), []int{22}
 }
 
 var File_innkeeper_monitor_v1_monitor_proto protoreflect.FileDescriptor
@@ -1371,13 +1840,21 @@ const file_innkeeper_monitor_v1_monitor_proto_rawDesc = "" +
 	"account_id\x18\x01 \x01(\tR\taccountId\x125\n" +
 	"\x05range\x18\x02 \x01(\x0e2\x1f.innkeeper.monitor.v1.TimeRangeR\x05range\"R\n" +
 	"\x17ListSiteTrafficResponse\x127\n" +
-	"\x05sites\x18\x01 \x03(\v2!.innkeeper.monitor.v1.SiteTrafficR\x05sites\"\xac\x01\n" +
+	"\x05sites\x18\x01 \x03(\v2!.innkeeper.monitor.v1.SiteTrafficR\x05sites\"\x80\x02\n" +
 	"\vSiteTraffic\x12\x17\n" +
 	"\asite_id\x18\x01 \x01(\tR\x06siteId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
 	"\brequests\x18\x03 \x01(\x04R\brequests\x12\x16\n" +
 	"\x06failed\x18\x04 \x01(\x04R\x06failed\x12<\n" +
-	"\ftypical_time\x18\x05 \x01(\v2\x19.google.protobuf.DurationR\vtypicalTime\"g\n" +
+	"\ftypical_time\x18\x05 \x01(\v2\x19.google.protobuf.DurationR\vtypicalTime\x12\x18\n" +
+	"\awatched\x18\x06 \x01(\bR\awatched\x128\n" +
+	"\x06health\x18\a \x01(\v2 .innkeeper.monitor.v1.SiteHealthR\x06health\"\x90\x01\n" +
+	"\n" +
+	"SiteHealth\x129\n" +
+	"\n" +
+	"checked_at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\tcheckedAt\x12\x18\n" +
+	"\aproblem\x18\x02 \x01(\tR\aproblem\x12-\n" +
+	"\x04took\x18\x03 \x01(\v2\x19.google.protobuf.DurationR\x04took\"g\n" +
 	"\x15GetSiteTrafficRequest\x12\x17\n" +
 	"\asite_id\x18\x01 \x01(\tR\x06siteId\x125\n" +
 	"\x05range\x18\x02 \x01(\x0e2\x1f.innkeeper.monitor.v1.TimeRangeR\x05range\"\x87\x01\n" +
@@ -1394,18 +1871,53 @@ const file_innkeeper_monitor_v1_monitor_proto_rawDesc = "" +
 	"\x06failed\x18\x05 \x01(\x01R\x06failed\x12\x12\n" +
 	"\x04sent\x18\x06 \x01(\x04R\x04sent\x12<\n" +
 	"\ftypical_time\x18\a \x01(\v2\x19.google.protobuf.DurationR\vtypicalTime\x126\n" +
-	"\tslow_time\x18\b \x01(\v2\x19.google.protobuf.DurationR\bslowTime*}\n" +
+	"\tslow_time\x18\b \x01(\v2\x19.google.protobuf.DurationR\bslowTime\"2\n" +
+	"\x11ListAlertsRequest\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x01 \x01(\tR\taccountId\"I\n" +
+	"\x12ListAlertsResponse\x123\n" +
+	"\x06alerts\x18\x01 \x03(\v2\x1b.innkeeper.monitor.v1.AlertR\x06alerts\"\x9b\x03\n" +
+	"\x05Alert\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x123\n" +
+	"\x04kind\x18\x02 \x01(\x0e2\x1f.innkeeper.monitor.v1.AlertKindR\x04kind\x12\x18\n" +
+	"\asubject\x18\x03 \x01(\tR\asubject\x12\x18\n" +
+	"\asummary\x18\x04 \x01(\tR\asummary\x12\x14\n" +
+	"\x05grave\x18\x05 \x01(\bR\x05grave\x125\n" +
+	"\bbegan_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\abeganAt\x125\n" +
+	"\bended_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\aendedAt\x12\x17\n" +
+	"\anode_id\x18\b \x01(\tR\x06nodeId\x12\x16\n" +
+	"\x06server\x18\t \x01(\tR\x06server\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\n" +
+	" \x01(\tR\taccountId\x12\x18\n" +
+	"\aproject\x18\v \x01(\tR\aproject\x12\x17\n" +
+	"\asite_id\x18\f \x01(\tR\x06siteId\x12\x12\n" +
+	"\x04site\x18\r \x01(\tR\x04site\"J\n" +
+	"\x15SetSiteWatchedRequest\x12\x17\n" +
+	"\asite_id\x18\x01 \x01(\tR\x06siteId\x12\x18\n" +
+	"\awatched\x18\x02 \x01(\bR\awatched\"\x18\n" +
+	"\x16SetSiteWatchedResponse*\x9c\x01\n" +
+	"\tAlertKind\x12\x1a\n" +
+	"\x16ALERT_KIND_UNSPECIFIED\x10\x00\x12\x13\n" +
+	"\x0fALERT_KIND_DISK\x10\x01\x12\x16\n" +
+	"\x12ALERT_KIND_SERVICE\x10\x02\x12\x15\n" +
+	"\x11ALERT_KIND_SERVER\x10\x03\x12\x1a\n" +
+	"\x16ALERT_KIND_CERTIFICATE\x10\x04\x12\x13\n" +
+	"\x0fALERT_KIND_SITE\x10\x05*}\n" +
 	"\tTimeRange\x12\x1a\n" +
 	"\x16TIME_RANGE_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fTIME_RANGE_HOUR\x10\x01\x12\x12\n" +
 	"\x0eTIME_RANGE_DAY\x10\x02\x12\x13\n" +
 	"\x0fTIME_RANGE_WEEK\x10\x03\x12\x16\n" +
-	"\x12TIME_RANGE_QUARTER\x10\x042\xac\x04\n" +
+	"\x12TIME_RANGE_QUARTER\x10\x042\xa3\x06\n" +
 	"\x0eMonitorService\x12\x84\x01\n" +
 	"\x10GetServerMetrics\x12-.innkeeper.monitor.v1.GetServerMetricsRequest\x1a..innkeeper.monitor.v1.GetServerMetricsResponse\"\x11\xd2\xf3\x18\n" +
 	"nodes.read\x90\x02\x01\x12\x89\x01\n" +
 	"\x11GetProjectMetrics\x12..innkeeper.monitor.v1.GetProjectMetricsRequest\x1a/.innkeeper.monitor.v1.GetProjectMetricsResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12\x83\x01\n" +
-	"\x0fListSiteTraffic\x12,.innkeeper.monitor.v1.ListSiteTrafficRequest\x1a-.innkeeper.monitor.v1.ListSiteTrafficResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12\x80\x01\n" +
+	"\x0fListSiteTraffic\x12,.innkeeper.monitor.v1.ListSiteTrafficRequest\x1a-.innkeeper.monitor.v1.ListSiteTrafficResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12t\n" +
+	"\n" +
+	"ListAlerts\x12'.innkeeper.monitor.v1.ListAlertsRequest\x1a(.innkeeper.monitor.v1.ListAlertsResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12\x7f\n" +
+	"\x0eSetSiteWatched\x12+.innkeeper.monitor.v1.SetSiteWatchedRequest\x1a,.innkeeper.monitor.v1.SetSiteWatchedResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x80\x01\n" +
 	"\x0eGetSiteTraffic\x12+.innkeeper.monitor.v1.GetSiteTrafficRequest\x1a,.innkeeper.monitor.v1.GetSiteTrafficResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01B\xe3\x01\n" +
 	"\x18com.innkeeper.monitor.v1B\fMonitorProtoP\x01ZGgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/monitor/v1;monitorv1\xa2\x02\x03IMX\xaa\x02\x14Innkeeper.Monitor.V1\xca\x02\x14Innkeeper\\Monitor\\V1\xe2\x02 Innkeeper\\Monitor\\V1\\GPBMetadata\xea\x02\x16Innkeeper::Monitor::V1b\x06proto3"
 
@@ -1421,71 +1933,89 @@ func file_innkeeper_monitor_v1_monitor_proto_rawDescGZIP() []byte {
 	return file_innkeeper_monitor_v1_monitor_proto_rawDescData
 }
 
-var file_innkeeper_monitor_v1_monitor_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_innkeeper_monitor_v1_monitor_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
+var file_innkeeper_monitor_v1_monitor_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_innkeeper_monitor_v1_monitor_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
 var file_innkeeper_monitor_v1_monitor_proto_goTypes = []any{
-	(TimeRange)(0),                    // 0: innkeeper.monitor.v1.TimeRange
-	(*Window)(nil),                    // 1: innkeeper.monitor.v1.Window
-	(*GetServerMetricsRequest)(nil),   // 2: innkeeper.monitor.v1.GetServerMetricsRequest
-	(*GetServerMetricsResponse)(nil),  // 3: innkeeper.monitor.v1.GetServerMetricsResponse
-	(*ServerPoint)(nil),               // 4: innkeeper.monitor.v1.ServerPoint
-	(*DiskUse)(nil),                   // 5: innkeeper.monitor.v1.DiskUse
-	(*ServerState)(nil),               // 6: innkeeper.monitor.v1.ServerState
-	(*Disk)(nil),                      // 7: innkeeper.monitor.v1.Disk
-	(*ServiceState)(nil),              // 8: innkeeper.monitor.v1.ServiceState
-	(*GetProjectMetricsRequest)(nil),  // 9: innkeeper.monitor.v1.GetProjectMetricsRequest
-	(*GetProjectMetricsResponse)(nil), // 10: innkeeper.monitor.v1.GetProjectMetricsResponse
-	(*ProjectPoint)(nil),              // 11: innkeeper.monitor.v1.ProjectPoint
-	(*ListSiteTrafficRequest)(nil),    // 12: innkeeper.monitor.v1.ListSiteTrafficRequest
-	(*ListSiteTrafficResponse)(nil),   // 13: innkeeper.monitor.v1.ListSiteTrafficResponse
-	(*SiteTraffic)(nil),               // 14: innkeeper.monitor.v1.SiteTraffic
-	(*GetSiteTrafficRequest)(nil),     // 15: innkeeper.monitor.v1.GetSiteTrafficRequest
-	(*GetSiteTrafficResponse)(nil),    // 16: innkeeper.monitor.v1.GetSiteTrafficResponse
-	(*SitePoint)(nil),                 // 17: innkeeper.monitor.v1.SitePoint
-	(*timestamppb.Timestamp)(nil),     // 18: google.protobuf.Timestamp
-	(*durationpb.Duration)(nil),       // 19: google.protobuf.Duration
-	(v1.ServerService)(0),             // 20: innkeeper.node.v1.ServerService
+	(AlertKind)(0),                    // 0: innkeeper.monitor.v1.AlertKind
+	(TimeRange)(0),                    // 1: innkeeper.monitor.v1.TimeRange
+	(*Window)(nil),                    // 2: innkeeper.monitor.v1.Window
+	(*GetServerMetricsRequest)(nil),   // 3: innkeeper.monitor.v1.GetServerMetricsRequest
+	(*GetServerMetricsResponse)(nil),  // 4: innkeeper.monitor.v1.GetServerMetricsResponse
+	(*ServerPoint)(nil),               // 5: innkeeper.monitor.v1.ServerPoint
+	(*DiskUse)(nil),                   // 6: innkeeper.monitor.v1.DiskUse
+	(*ServerState)(nil),               // 7: innkeeper.monitor.v1.ServerState
+	(*Disk)(nil),                      // 8: innkeeper.monitor.v1.Disk
+	(*ServiceState)(nil),              // 9: innkeeper.monitor.v1.ServiceState
+	(*GetProjectMetricsRequest)(nil),  // 10: innkeeper.monitor.v1.GetProjectMetricsRequest
+	(*GetProjectMetricsResponse)(nil), // 11: innkeeper.monitor.v1.GetProjectMetricsResponse
+	(*ProjectPoint)(nil),              // 12: innkeeper.monitor.v1.ProjectPoint
+	(*ListSiteTrafficRequest)(nil),    // 13: innkeeper.monitor.v1.ListSiteTrafficRequest
+	(*ListSiteTrafficResponse)(nil),   // 14: innkeeper.monitor.v1.ListSiteTrafficResponse
+	(*SiteTraffic)(nil),               // 15: innkeeper.monitor.v1.SiteTraffic
+	(*SiteHealth)(nil),                // 16: innkeeper.monitor.v1.SiteHealth
+	(*GetSiteTrafficRequest)(nil),     // 17: innkeeper.monitor.v1.GetSiteTrafficRequest
+	(*GetSiteTrafficResponse)(nil),    // 18: innkeeper.monitor.v1.GetSiteTrafficResponse
+	(*SitePoint)(nil),                 // 19: innkeeper.monitor.v1.SitePoint
+	(*ListAlertsRequest)(nil),         // 20: innkeeper.monitor.v1.ListAlertsRequest
+	(*ListAlertsResponse)(nil),        // 21: innkeeper.monitor.v1.ListAlertsResponse
+	(*Alert)(nil),                     // 22: innkeeper.monitor.v1.Alert
+	(*SetSiteWatchedRequest)(nil),     // 23: innkeeper.monitor.v1.SetSiteWatchedRequest
+	(*SetSiteWatchedResponse)(nil),    // 24: innkeeper.monitor.v1.SetSiteWatchedResponse
+	(*timestamppb.Timestamp)(nil),     // 25: google.protobuf.Timestamp
+	(*durationpb.Duration)(nil),       // 26: google.protobuf.Duration
+	(v1.ServerService)(0),             // 27: innkeeper.node.v1.ServerService
 }
 var file_innkeeper_monitor_v1_monitor_proto_depIdxs = []int32{
-	18, // 0: innkeeper.monitor.v1.Window.from:type_name -> google.protobuf.Timestamp
-	18, // 1: innkeeper.monitor.v1.Window.until:type_name -> google.protobuf.Timestamp
-	19, // 2: innkeeper.monitor.v1.Window.step:type_name -> google.protobuf.Duration
-	0,  // 3: innkeeper.monitor.v1.GetServerMetricsRequest.range:type_name -> innkeeper.monitor.v1.TimeRange
-	1,  // 4: innkeeper.monitor.v1.GetServerMetricsResponse.window:type_name -> innkeeper.monitor.v1.Window
-	4,  // 5: innkeeper.monitor.v1.GetServerMetricsResponse.points:type_name -> innkeeper.monitor.v1.ServerPoint
-	6,  // 6: innkeeper.monitor.v1.GetServerMetricsResponse.latest:type_name -> innkeeper.monitor.v1.ServerState
-	18, // 7: innkeeper.monitor.v1.ServerPoint.at:type_name -> google.protobuf.Timestamp
-	5,  // 8: innkeeper.monitor.v1.ServerPoint.disks:type_name -> innkeeper.monitor.v1.DiskUse
-	18, // 9: innkeeper.monitor.v1.ServerState.at:type_name -> google.protobuf.Timestamp
-	7,  // 10: innkeeper.monitor.v1.ServerState.disks:type_name -> innkeeper.monitor.v1.Disk
-	8,  // 11: innkeeper.monitor.v1.ServerState.services:type_name -> innkeeper.monitor.v1.ServiceState
-	20, // 12: innkeeper.monitor.v1.ServiceState.service:type_name -> innkeeper.node.v1.ServerService
-	0,  // 13: innkeeper.monitor.v1.GetProjectMetricsRequest.range:type_name -> innkeeper.monitor.v1.TimeRange
-	1,  // 14: innkeeper.monitor.v1.GetProjectMetricsResponse.window:type_name -> innkeeper.monitor.v1.Window
-	11, // 15: innkeeper.monitor.v1.GetProjectMetricsResponse.points:type_name -> innkeeper.monitor.v1.ProjectPoint
-	18, // 16: innkeeper.monitor.v1.ProjectPoint.at:type_name -> google.protobuf.Timestamp
-	0,  // 17: innkeeper.monitor.v1.ListSiteTrafficRequest.range:type_name -> innkeeper.monitor.v1.TimeRange
-	14, // 18: innkeeper.monitor.v1.ListSiteTrafficResponse.sites:type_name -> innkeeper.monitor.v1.SiteTraffic
-	19, // 19: innkeeper.monitor.v1.SiteTraffic.typical_time:type_name -> google.protobuf.Duration
-	0,  // 20: innkeeper.monitor.v1.GetSiteTrafficRequest.range:type_name -> innkeeper.monitor.v1.TimeRange
-	1,  // 21: innkeeper.monitor.v1.GetSiteTrafficResponse.window:type_name -> innkeeper.monitor.v1.Window
-	17, // 22: innkeeper.monitor.v1.GetSiteTrafficResponse.points:type_name -> innkeeper.monitor.v1.SitePoint
-	18, // 23: innkeeper.monitor.v1.SitePoint.at:type_name -> google.protobuf.Timestamp
-	19, // 24: innkeeper.monitor.v1.SitePoint.typical_time:type_name -> google.protobuf.Duration
-	19, // 25: innkeeper.monitor.v1.SitePoint.slow_time:type_name -> google.protobuf.Duration
-	2,  // 26: innkeeper.monitor.v1.MonitorService.GetServerMetrics:input_type -> innkeeper.monitor.v1.GetServerMetricsRequest
-	9,  // 27: innkeeper.monitor.v1.MonitorService.GetProjectMetrics:input_type -> innkeeper.monitor.v1.GetProjectMetricsRequest
-	12, // 28: innkeeper.monitor.v1.MonitorService.ListSiteTraffic:input_type -> innkeeper.monitor.v1.ListSiteTrafficRequest
-	15, // 29: innkeeper.monitor.v1.MonitorService.GetSiteTraffic:input_type -> innkeeper.monitor.v1.GetSiteTrafficRequest
-	3,  // 30: innkeeper.monitor.v1.MonitorService.GetServerMetrics:output_type -> innkeeper.monitor.v1.GetServerMetricsResponse
-	10, // 31: innkeeper.monitor.v1.MonitorService.GetProjectMetrics:output_type -> innkeeper.monitor.v1.GetProjectMetricsResponse
-	13, // 32: innkeeper.monitor.v1.MonitorService.ListSiteTraffic:output_type -> innkeeper.monitor.v1.ListSiteTrafficResponse
-	16, // 33: innkeeper.monitor.v1.MonitorService.GetSiteTraffic:output_type -> innkeeper.monitor.v1.GetSiteTrafficResponse
-	30, // [30:34] is the sub-list for method output_type
-	26, // [26:30] is the sub-list for method input_type
-	26, // [26:26] is the sub-list for extension type_name
-	26, // [26:26] is the sub-list for extension extendee
-	0,  // [0:26] is the sub-list for field type_name
+	25, // 0: innkeeper.monitor.v1.Window.from:type_name -> google.protobuf.Timestamp
+	25, // 1: innkeeper.monitor.v1.Window.until:type_name -> google.protobuf.Timestamp
+	26, // 2: innkeeper.monitor.v1.Window.step:type_name -> google.protobuf.Duration
+	1,  // 3: innkeeper.monitor.v1.GetServerMetricsRequest.range:type_name -> innkeeper.monitor.v1.TimeRange
+	2,  // 4: innkeeper.monitor.v1.GetServerMetricsResponse.window:type_name -> innkeeper.monitor.v1.Window
+	5,  // 5: innkeeper.monitor.v1.GetServerMetricsResponse.points:type_name -> innkeeper.monitor.v1.ServerPoint
+	7,  // 6: innkeeper.monitor.v1.GetServerMetricsResponse.latest:type_name -> innkeeper.monitor.v1.ServerState
+	25, // 7: innkeeper.monitor.v1.ServerPoint.at:type_name -> google.protobuf.Timestamp
+	6,  // 8: innkeeper.monitor.v1.ServerPoint.disks:type_name -> innkeeper.monitor.v1.DiskUse
+	25, // 9: innkeeper.monitor.v1.ServerState.at:type_name -> google.protobuf.Timestamp
+	8,  // 10: innkeeper.monitor.v1.ServerState.disks:type_name -> innkeeper.monitor.v1.Disk
+	9,  // 11: innkeeper.monitor.v1.ServerState.services:type_name -> innkeeper.monitor.v1.ServiceState
+	27, // 12: innkeeper.monitor.v1.ServiceState.service:type_name -> innkeeper.node.v1.ServerService
+	1,  // 13: innkeeper.monitor.v1.GetProjectMetricsRequest.range:type_name -> innkeeper.monitor.v1.TimeRange
+	2,  // 14: innkeeper.monitor.v1.GetProjectMetricsResponse.window:type_name -> innkeeper.monitor.v1.Window
+	12, // 15: innkeeper.monitor.v1.GetProjectMetricsResponse.points:type_name -> innkeeper.monitor.v1.ProjectPoint
+	25, // 16: innkeeper.monitor.v1.ProjectPoint.at:type_name -> google.protobuf.Timestamp
+	1,  // 17: innkeeper.monitor.v1.ListSiteTrafficRequest.range:type_name -> innkeeper.monitor.v1.TimeRange
+	15, // 18: innkeeper.monitor.v1.ListSiteTrafficResponse.sites:type_name -> innkeeper.monitor.v1.SiteTraffic
+	26, // 19: innkeeper.monitor.v1.SiteTraffic.typical_time:type_name -> google.protobuf.Duration
+	16, // 20: innkeeper.monitor.v1.SiteTraffic.health:type_name -> innkeeper.monitor.v1.SiteHealth
+	25, // 21: innkeeper.monitor.v1.SiteHealth.checked_at:type_name -> google.protobuf.Timestamp
+	26, // 22: innkeeper.monitor.v1.SiteHealth.took:type_name -> google.protobuf.Duration
+	1,  // 23: innkeeper.monitor.v1.GetSiteTrafficRequest.range:type_name -> innkeeper.monitor.v1.TimeRange
+	2,  // 24: innkeeper.monitor.v1.GetSiteTrafficResponse.window:type_name -> innkeeper.monitor.v1.Window
+	19, // 25: innkeeper.monitor.v1.GetSiteTrafficResponse.points:type_name -> innkeeper.monitor.v1.SitePoint
+	25, // 26: innkeeper.monitor.v1.SitePoint.at:type_name -> google.protobuf.Timestamp
+	26, // 27: innkeeper.monitor.v1.SitePoint.typical_time:type_name -> google.protobuf.Duration
+	26, // 28: innkeeper.monitor.v1.SitePoint.slow_time:type_name -> google.protobuf.Duration
+	22, // 29: innkeeper.monitor.v1.ListAlertsResponse.alerts:type_name -> innkeeper.monitor.v1.Alert
+	0,  // 30: innkeeper.monitor.v1.Alert.kind:type_name -> innkeeper.monitor.v1.AlertKind
+	25, // 31: innkeeper.monitor.v1.Alert.began_at:type_name -> google.protobuf.Timestamp
+	25, // 32: innkeeper.monitor.v1.Alert.ended_at:type_name -> google.protobuf.Timestamp
+	3,  // 33: innkeeper.monitor.v1.MonitorService.GetServerMetrics:input_type -> innkeeper.monitor.v1.GetServerMetricsRequest
+	10, // 34: innkeeper.monitor.v1.MonitorService.GetProjectMetrics:input_type -> innkeeper.monitor.v1.GetProjectMetricsRequest
+	13, // 35: innkeeper.monitor.v1.MonitorService.ListSiteTraffic:input_type -> innkeeper.monitor.v1.ListSiteTrafficRequest
+	20, // 36: innkeeper.monitor.v1.MonitorService.ListAlerts:input_type -> innkeeper.monitor.v1.ListAlertsRequest
+	23, // 37: innkeeper.monitor.v1.MonitorService.SetSiteWatched:input_type -> innkeeper.monitor.v1.SetSiteWatchedRequest
+	17, // 38: innkeeper.monitor.v1.MonitorService.GetSiteTraffic:input_type -> innkeeper.monitor.v1.GetSiteTrafficRequest
+	4,  // 39: innkeeper.monitor.v1.MonitorService.GetServerMetrics:output_type -> innkeeper.monitor.v1.GetServerMetricsResponse
+	11, // 40: innkeeper.monitor.v1.MonitorService.GetProjectMetrics:output_type -> innkeeper.monitor.v1.GetProjectMetricsResponse
+	14, // 41: innkeeper.monitor.v1.MonitorService.ListSiteTraffic:output_type -> innkeeper.monitor.v1.ListSiteTrafficResponse
+	21, // 42: innkeeper.monitor.v1.MonitorService.ListAlerts:output_type -> innkeeper.monitor.v1.ListAlertsResponse
+	24, // 43: innkeeper.monitor.v1.MonitorService.SetSiteWatched:output_type -> innkeeper.monitor.v1.SetSiteWatchedResponse
+	18, // 44: innkeeper.monitor.v1.MonitorService.GetSiteTraffic:output_type -> innkeeper.monitor.v1.GetSiteTrafficResponse
+	39, // [39:45] is the sub-list for method output_type
+	33, // [33:39] is the sub-list for method input_type
+	33, // [33:33] is the sub-list for extension type_name
+	33, // [33:33] is the sub-list for extension extendee
+	0,  // [0:33] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_monitor_v1_monitor_proto_init() }
@@ -1498,8 +2028,8 @@ func file_innkeeper_monitor_v1_monitor_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_monitor_v1_monitor_proto_rawDesc), len(file_innkeeper_monitor_v1_monitor_proto_rawDesc)),
-			NumEnums:      1,
-			NumMessages:   17,
+			NumEnums:      2,
+			NumMessages:   23,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

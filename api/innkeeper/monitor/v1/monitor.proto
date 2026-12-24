@@ -28,11 +28,38 @@ service MonitorService {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "hosting.read";
   }
+  // ListAlerts returns what is wrong now, the newest first, and then what was in
+  // the last 7 days. Alerts about servers are left out for those who may not see
+  // servers.
+  rpc ListAlerts(ListAlertsRequest) returns (ListAlertsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
+  // SetSiteWatched turns the checks of a site off, or on again.
+  rpc SetSiteWatched(SetSiteWatchedRequest) returns (SetSiteWatchedResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
   // GetSiteTraffic returns a site's requests over some time.
   rpc GetSiteTraffic(GetSiteTrafficRequest) returns (GetSiteTrafficResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "hosting.read";
   }
+}
+
+// AlertKind is what an alert is about. Problems with backups are apart, in
+// BackupService.
+enum AlertKind {
+  ALERT_KIND_UNSPECIFIED = 0;
+  // A disk is filling up; the subject is where it is mounted.
+  ALERT_KIND_DISK = 1;
+  // A service that the projects need does not run.
+  ALERT_KIND_SERVICE = 2;
+  // A server does not report.
+  ALERT_KIND_SERVER = 3;
+  // A certificate is not renewed; the subject is its domain.
+  ALERT_KIND_CERTIFICATE = 4;
+  // A site does not answer; the subject is its domain.
+  ALERT_KIND_SITE = 5;
 }
 
 // TimeRange is how far back to look, from now.
@@ -176,6 +203,19 @@ message SiteTraffic {
   // How long the first byte of half of the answers took at most, about; not
   // set without requests.
   google.protobuf.Duration typical_time = 5;
+  // Whether its server checks that it answers.
+  bool watched = 6;
+  // The last check; not set before there was one, as for a site that is closed
+  // to visitors or has no certificate yet.
+  SiteHealth health = 7;
+}
+
+// SiteHealth is how the last check of a site went.
+message SiteHealth {
+  google.protobuf.Timestamp checked_at = 1;
+  // What was wrong, for people; empty if it answered.
+  string problem = 2;
+  google.protobuf.Duration took = 3;
 }
 
 message GetSiteTrafficRequest {
@@ -207,3 +247,41 @@ message SitePoint {
   google.protobuf.Duration typical_time = 7;
   google.protobuf.Duration slow_time = 8;
 }
+
+message ListAlertsRequest {
+  // Only those about this project's sites, if set.
+  string account_id = 1;
+}
+
+message ListAlertsResponse {
+  repeated Alert alerts = 1;
+}
+
+// Alert is something that is wrong, or was.
+message Alert {
+  string id = 1;
+  AlertKind kind = 2;
+  // What it is about, as its kind says.
+  string subject = 3;
+  // What is wrong, as a sentence.
+  string summary = 4;
+  // Something breaks soon, or is broken.
+  bool grave = 5;
+  google.protobuf.Timestamp began_at = 6;
+  // Not set while it lasts.
+  google.protobuf.Timestamp ended_at = 7;
+  // The server, and for a site or a certificate, its project and site.
+  string node_id = 8;
+  string server = 9;
+  string account_id = 10;
+  string project = 11;
+  string site_id = 12;
+  string site = 13;
+}
+
+message SetSiteWatchedRequest {
+  string site_id = 1;
+  bool watched = 2;
+}
+
+message SetSiteWatchedResponse {}

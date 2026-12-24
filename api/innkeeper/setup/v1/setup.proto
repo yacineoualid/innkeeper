@@ -216,6 +216,10 @@ message SetupAnswers {
   // The steps the administrator has completed.
   repeated SetupStep done = 9;
   EmailRelay email = 10;
+  // The address of a watchdog outside the installation, which is called every
+  // minute while all is well and tells somebody when the calls stop (ADR-0029,
+  // decision 8). Empty for none.
+  string watchdog_url = 11;
 }
 
 // EmailRelay is an SMTP server that passes on the installation's own emails,
@@ -381,6 +385,15 @@ message Setup {
   // What still needs an answer before setup can finish.
   repeated SetupIssue issues = 7;
   EmailStatus email_status = 8;
+  WatchdogStatus watchdog_status = 9;
+}
+
+// WatchdogStatus is what came of the last calls of the watchdog.
+message WatchdogStatus {
+  // When it last answered; not set if it never did.
+  google.protobuf.Timestamp called_at = 1;
+  // Why the last call failed, as a sentence; empty if it did not.
+  string problem = 2;
 }
 
 // EmailStatus is what came of the installation's last emails.

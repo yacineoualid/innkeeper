@@ -81,6 +81,20 @@ message ConnectRequest {
 // the samples of the last hour.
 message MetricsReport {
   repeated MetricsSample samples = 1;
+  // The checks of sites since the last report.
+  repeated SiteCheck site_checks = 2;
+}
+
+// SiteCheck is what the node got when it asked for a site's first page over
+// HTTPS, from its own edge (ADR-0029, decision 6).
+message SiteCheck {
+  string site_id = 1;
+  google.protobuf.Timestamp at = 2;
+  // How long the answer took.
+  google.protobuf.Duration took = 3;
+  // What was wrong, for people, such as "it answered 500"; empty if the site
+  // answered.
+  string problem = 4;
 }
 
 // MetricsSample is what happened on the node in a minute.
@@ -1058,6 +1072,8 @@ message SiteSpec {
   // The SHA-256 of the key that lets a browser in, 32 bytes, for a site that
   // is closed to visitors (ADR-0027, decision 4). Empty for one that is open.
   bytes lock_sha256 = 10;
+  // The node does not check whether the site answers (ADR-0029, decision 6).
+  bool unwatched = 11;
 }
 
 // SitePathRoute sends a path prefix of a site to a web app.

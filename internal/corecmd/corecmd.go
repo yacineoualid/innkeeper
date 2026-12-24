@@ -375,11 +375,19 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 			return t, resp, err
 		},
 	}, log)
-	setupSvc := setup.New(st, keyring, setup.Config{PublicURL: o.publicURL, Events: runner, TryBackups: backupSvc.TryPlace, SendTestEmail: noticeSvc.SendTest}, log)
+	setupSvc := setup.New(st, keyring, setup.Config{PublicURL: o.publicURL, Events: runner, TryBackups: backupSvc.TryPlace, SendTestEmail: noticeSvc.SendTest, TryWatchdog: monitor.CallWatchdog}, log)
 	if err := runner.Subscribe(slices.Concat(hostingSvc.Subscribers(), edgeSvc.Subscribers(), noticeSvc.Subscribers())...); err != nil {
 		return nil, err
 	}
-	monitorSvc := monitor.New(st, monitor.Config{}, log)
+	monitorSvc := monitor.New(st, monitor.Config{
+		PublicURL: o.publicURL,
+		Notify: func(ctx context.Context, tx pgx.Tx, q *db.Queries, subject, text string) (bool, error) {
+			return noticeSvc.Send(ctx, tx, q, notices.Notice{Subject: subject, Text: text})
+		},
+		SiteChanged: func(ctx context.Context, tx pgx.Tx, site uuid.UUID) error {
+			return runner.Publish(ctx, tx, jobs.Event{Type: hosting.EventSiteChanged, Subject: site.String()})
+		},
+	}, log)
 	nodeSvc.OnMetrics(monitorSvc.Record)
 	return &services{jobs: runner, nodes: nodeSvc, hosting: hostingSvc, backups: backupSvc, setup: setupSvc, monitor: monitorSvc}, nil
 }

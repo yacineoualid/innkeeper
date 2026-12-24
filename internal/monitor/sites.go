@@ -41,9 +41,19 @@ func (s *Service) ListSiteTraffic(ctx context.Context, req *monitorv1.ListSiteTr
 		out.Sites = append(out.Sites, &monitorv1.SiteTraffic{
 			SiteId: r.ID.String(), Name: r.Name, Requests: size(r.Requests), Failed: size(r.Failed),
 			TypicalTime: within(times{r.Time1, r.Time2, r.Time3, r.Time4, r.Time5, r.Time6, r.Time7, r.Time8}, 0.5),
+			Watched:     r.Watched, Health: health(r),
 		})
 	}
 	return out, nil
+}
+
+func health(r db.SiteTotalsRow) *monitorv1.SiteHealth {
+	if r.CheckedAt == nil {
+		return nil
+	}
+	return &monitorv1.SiteHealth{
+		CheckedAt: timestamppb.New(*r.CheckedAt), Problem: value(r.Problem), Took: durationpb.New(time.Duration(r.TookMs.Int32) * time.Millisecond),
+	}
 }
 
 // GetSiteTraffic returns a site's requests over some time.

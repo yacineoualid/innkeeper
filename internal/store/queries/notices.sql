@@ -43,5 +43,7 @@ WITH had AS (
     SELECT problem <> '' AS problem FROM email_status
 ), forgotten AS (
     UPDATE email_status SET problem = '', refused_address = ''
+), again AS (
+    UPDATE alerts SET told_at = NULL WHERE ended_at IS NULL AND (SELECT problem FROM had)
 )
 UPDATE notices SET told_at = NULL WHERE (SELECT problem FROM had);

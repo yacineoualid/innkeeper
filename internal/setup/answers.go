@@ -87,6 +87,7 @@ var labels = map[string]string{
 	"email.sender":                 "Sender",
 	"email.user":                   "User name",
 	"smtp_password":                "Password",
+	"watchdog_url":                 "Watchdog",
 }
 
 func fieldError(path, format string, args ...any) *FieldError {
@@ -175,6 +176,9 @@ func clean(in *setupv1.SetupAnswers) (*setupv1.SetupAnswers, error) {
 		return nil, err
 	}
 	if a.Email, err = cleanEmail(a.GetEmail()); err != nil {
+		return nil, err
+	}
+	if a.WatchdogUrl, err = cleanWatchdog(a.GetWatchdogUrl()); err != nil {
 		return nil, err
 	}
 	return a, nil

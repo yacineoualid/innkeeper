@@ -63,6 +63,7 @@ const (
 	ActionSiteUpdated           = "hosting.site_updated"
 	ActionSiteLocked            = "hosting.site_locked"
 	ActionSiteUnlocked          = "hosting.site_unlocked"
+	ActionSiteWatched           = "hosting.site_watched"
 	ActionLockedSiteOpened      = "hosting.locked_site_opened"
 	ActionAppInstalled          = "hosting.app_installed"
 	ActionAppInstallRetried     = "hosting.app_install_retried"

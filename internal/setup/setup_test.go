@@ -453,6 +453,43 @@ func TestEmailRelay(t *testing.T) {
 	}
 }
 
+func TestTryWatchdog(t *testing.T) {
+	h := newHarness(t)
+	var called []string
+	problem := ""
+	h.svc.cfg.TryWatchdog = func(_ context.Context, address string) string {
+		called = append(called, address)
+		return problem
+	}
+	watchdog := func(address string) *setupv1.SetupAnswers { return &setupv1.SetupAnswers{WatchdogUrl: address} }
+	for _, address := range []string{"hc-ping.com/abc", "ftp://hc-ping.com/abc", "https://", "https://hc-ping.com/abc#x", "https://hc-ping.com/" + strings.Repeat("a", 500)} {
+		if _, err := h.save(watchdog(address), 0, nil); connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "Watchdog: enter the whole address") {
+			t.Errorf("%s: %v", address, err)
+		}
+	}
+	problem = "it answered 404"
+	if _, err := h.save(watchdog("https://hc-ping.com/wrong"), 0, nil); connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "the watchdog could not be called: it answered 404") {
+		t.Errorf("one that does not answer: %v", err)
+	}
+	problem = ""
+	if st := h.mustSave(watchdog(" https://hc-ping.com/abc "), 0, nil); st.GetAnswers().GetWatchdogUrl() != "https://hc-ping.com/abc" {
+		t.Errorf("stored %v", st.GetAnswers())
+	}
+	if err := h.st.Queries().SetWatchdogFailed(bg, "it did not answer"); err != nil {
+		t.Fatal(err)
+	}
+	// The same one is not called again, whatever else is saved, nor is none.
+	if st := h.mustSave(watchdog("https://hc-ping.com/abc"), 0, nil); st.GetWatchdogStatus().GetProblem() != "it did not answer" {
+		t.Errorf("its state is %v", st.GetWatchdogStatus())
+	}
+	if st := h.mustSave(nil, 0, nil); st.GetAnswers().GetWatchdogUrl() != "" || st.GetWatchdogStatus().GetProblem() != "" {
+		t.Errorf("without one: %v", st)
+	}
+	if want := []string{"https://hc-ping.com/wrong", "https://hc-ping.com/abc"}; !slices.Equal(called, want) {
+		t.Errorf("called %q", called)
+	}
+}
+
 func TestSendTestEmail(t *testing.T) {
 	h := newHarness(t)
 	if _, err := h.svc.SendTestEmail(h.owner, nil); connect.CodeOf(err) != connect.CodeUnimplemented {

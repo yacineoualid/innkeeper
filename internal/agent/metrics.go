@@ -32,6 +32,8 @@ const (
 	maxSamples = 60
 	// maxReport is how many of them go into one message.
 	maxReport = 10
+	// maxChecked is how many checks of sites are kept.
+	maxChecked = 10_000
 	// leastMeasured is the shortest time that is worth a sample: less, as
 	// just after the agent started, says little about a minute.
 	leastMeasured = 10 * time.Second
@@ -49,9 +51,12 @@ type metrics struct {
 	traffic func(ctx context.Context) (edgeapi.TrafficReport, error)
 	counted *edgeapi.TrafficReport
 	objects func(kind string) []*agentv1.DesiredObject
+	// sites asks the sites whether they answer.
+	sites *siteChecks
 
-	mu     sync.Mutex
-	unsent []*agentv1.MetricsSample
+	mu      sync.Mutex
+	unsent  []*agentv1.MetricsSample
+	checked []*agentv1.SiteCheck
 	// ready tells the stream that samples wait.
 	ready chan struct{}
 }
@@ -60,7 +65,7 @@ func newMetrics(objects func(kind string) []*agentv1.DesiredObject) *metrics {
 	return &metrics{
 		now: time.Now, measure: measure.New().Measure, objects: objects, ready: make(chan struct{}, 1),
 		services: func(ctx context.Context) []*agentv1.ServiceSample { return runningServices(ctx, output) },
-		traffic:  edgeapi.NewClient(edgeapi.DefaultSocket).Traffic,
+		traffic:  edgeapi.NewClient(edgeapi.DefaultSocket).Traffic, sites: newSiteChecks(objects),
 	}
 }
 
@@ -68,13 +73,30 @@ func newMetrics(objects func(kind string) []*agentv1.DesiredObject) *metrics {
 func (m *metrics) run(ctx context.Context) {
 	m.measure(m.now(), m.uids(nil))
 	m.requests(ctx)
+	var wg sync.WaitGroup
+	defer wg.Wait()
 	for {
 		now := m.now()
 		if sleep(ctx, now.Truncate(time.Minute).Add(time.Minute).Sub(now)); ctx.Err() != nil {
 			return
 		}
-		m.take(ctx)
+		sites := m.take(ctx)
+		// Slow sites must not hold up the next minute.
+		wg.Go(func() { m.check(ctx, failing(sites)) })
 	}
+}
+
+// check asks the sites whose turn it is, and keeps what came of it.
+func (m *metrics) check(ctx context.Context, failing map[string]bool) {
+	checked := m.sites.check(ctx, m.now(), failing)
+	if len(checked) == 0 {
+		return
+	}
+	m.mu.Lock()
+	m.checked = append(m.checked, checked...)
+	m.checked = m.checked[max(0, len(m.checked)-maxChecked):]
+	m.mu.Unlock()
+	m.wake()
 }
 
 // uids returns the user IDs of the node's projects, and notes their IDs.
@@ -91,14 +113,14 @@ func (m *metrics) uids(ids map[uint32]string) []uint32 {
 	return out
 }
 
-// take measures the minute that just ended.
-func (m *metrics) take(ctx context.Context) {
+// take measures the minute that just ended, and returns its requests to sites.
+func (m *metrics) take(ctx context.Context) []*agentv1.SiteSample {
 	now := m.now()
 	ids := map[uint32]string{}
 	s, ok := m.measure(now, m.uids(ids))
 	sites := m.requests(ctx)
 	if !ok || s.Took < leastMeasured {
-		return
+		return sites
 	}
 	out := &agentv1.MetricsSample{
 		At: timestamppb.New(now.Add(-time.Second).Truncate(time.Minute)), Measured: durationpb.New(s.Took),
@@ -117,6 +139,7 @@ func (m *metrics) take(ctx context.Context) {
 	m.unsent = m.unsent[max(0, len(m.unsent)-maxSamples):]
 	m.mu.Unlock()
 	m.wake()
+	return sites
 }
 
 // requests returns what the edge answered to the visitors of each site since the
@@ -171,16 +194,24 @@ func (m *metrics) wake() {
 func (m *metrics) report() *agentv1.MetricsReport {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if len(m.unsent) == 0 {
+	if len(m.unsent) == 0 && len(m.checked) == 0 {
 		return nil
 	}
-	return &agentv1.MetricsReport{Samples: slices.Clone(m.unsent[:min(len(m.unsent), maxReport)])}
+	return &agentv1.MetricsReport{
+		Samples: slices.Clone(m.unsent[:min(len(m.unsent), maxReport)]), SiteChecks: slices.Clone(m.checked),
+	}
 }
 
 func (m *metrics) sent(r *agentv1.MetricsReport) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.unsent = slices.DeleteFunc(m.unsent, func(s *agentv1.MetricsSample) bool { return slices.Contains(r.GetSamples(), s) })
+	// They are in the order in which they came.
+	n := 0
+	for n < len(m.checked) && n < len(r.GetSiteChecks()) && m.checked[n] == r.GetSiteChecks()[n] {
+		n++
+	}
+	m.checked = slices.Delete(m.checked, 0, n)
 }
 
 func serverSample(s measure.Server) *agentv1.ServerSample {

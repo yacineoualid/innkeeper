@@ -12,6 +12,21 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type Alert struct {
+	ID        uuid.UUID
+	Kind      string
+	Subject   string
+	NodeID    uuid.UUID
+	SiteID    *uuid.UUID
+	Grave     bool
+	Summary   string
+	BeganAt   time.Time
+	EndedAt   *time.Time
+	ToldAt    *time.Time
+	ToldGrave bool
+	EndTold   bool
+}
+
 type AppInstallation struct {
 	ID             uuid.UUID
 	AccountID      uuid.UUID
@@ -482,6 +497,16 @@ type Site struct {
 	ContainerPort          pgtype.Int4
 	LockKeySealed          []byte
 	LockSha256             []byte
+	Watched                bool
+}
+
+type SiteCheck struct {
+	SiteID    uuid.UUID
+	CheckedAt time.Time
+	Good      int32
+	Bad       int32
+	Problem   string
+	TookMs    int32
 }
 
 type SiteDomain struct {
@@ -540,6 +565,12 @@ type User struct {
 	WebauthnHandle []byte
 	CreatedAt      time.Time
 	DisabledAt     *time.Time
+}
+
+type WatchdogStatus struct {
+	ID       bool
+	CalledAt *time.Time
+	Problem  string
 }
 
 type WebauthnCeremony struct {

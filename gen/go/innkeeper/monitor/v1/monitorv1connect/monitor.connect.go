@@ -35,6 +35,11 @@ const (
 	// MonitorServiceListSiteTrafficProcedure is the procedure name of the MonitorService's
 	// ListSiteTraffic RPC.
 	MonitorServiceListSiteTrafficProcedure = "/innkeeper.monitor.v1.MonitorService/ListSiteTraffic"
+	// MonitorServiceListAlertsProcedure is the procedure name of the MonitorService's ListAlerts RPC.
+	MonitorServiceListAlertsProcedure = "/innkeeper.monitor.v1.MonitorService/ListAlerts"
+	// MonitorServiceSetSiteWatchedProcedure is the procedure name of the MonitorService's
+	// SetSiteWatched RPC.
+	MonitorServiceSetSiteWatchedProcedure = "/innkeeper.monitor.v1.MonitorService/SetSiteWatched"
 	// MonitorServiceGetSiteTrafficProcedure is the procedure name of the MonitorService's
 	// GetSiteTraffic RPC.
 	MonitorServiceGetSiteTrafficProcedure = "/innkeeper.monitor.v1.MonitorService/GetSiteTraffic"
@@ -65,6 +70,21 @@ var (
 			IdempotencyLevel: connect.IdempotencyNoSideEffects,
 		}
 	})
+	monitorServiceListAlertsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_monitor_v1_monitor_proto.Services().ByName("MonitorService").Methods().ByName("ListAlerts"),
+			Procedure:        MonitorServiceListAlertsProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	monitorServiceSetSiteWatchedSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_monitor_v1_monitor_proto.Services().ByName("MonitorService").Methods().ByName("SetSiteWatched"),
+			Procedure:  MonitorServiceSetSiteWatchedProcedure,
+		}
+	})
 	monitorServiceGetSiteTrafficSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType:       connect.StreamTypeUnary,
@@ -84,6 +104,12 @@ type MonitorServiceClient interface {
 	// ListSiteTraffic returns how many requests each of a project's sites had
 	// over some time.
 	ListSiteTraffic(context.Context, *v1.ListSiteTrafficRequest) (*v1.ListSiteTrafficResponse, error)
+	// ListAlerts returns what is wrong now, the newest first, and then what was in
+	// the last 7 days. Alerts about servers are left out for those who may not see
+	// servers.
+	ListAlerts(context.Context, *v1.ListAlertsRequest) (*v1.ListAlertsResponse, error)
+	// SetSiteWatched turns the checks of a site off, or on again.
+	SetSiteWatched(context.Context, *v1.SetSiteWatchedRequest) (*v1.SetSiteWatchedResponse, error)
 	// GetSiteTraffic returns a site's requests over some time.
 	GetSiteTraffic(context.Context, *v1.GetSiteTrafficRequest) (*v1.GetSiteTrafficResponse, error)
 }
@@ -103,6 +129,12 @@ type MonitorServiceHandler interface {
 	// ListSiteTraffic returns how many requests each of a project's sites had
 	// over some time.
 	ListSiteTraffic(context.Context, *v1.ListSiteTrafficRequest) (*v1.ListSiteTrafficResponse, error)
+	// ListAlerts returns what is wrong now, the newest first, and then what was in
+	// the last 7 days. Alerts about servers are left out for those who may not see
+	// servers.
+	ListAlerts(context.Context, *v1.ListAlertsRequest) (*v1.ListAlertsResponse, error)
+	// SetSiteWatched turns the checks of a site off, or on again.
+	SetSiteWatched(context.Context, *v1.SetSiteWatchedRequest) (*v1.SetSiteWatchedResponse, error)
 	// GetSiteTraffic returns a site's requests over some time.
 	GetSiteTraffic(context.Context, *v1.GetSiteTrafficRequest) (*v1.GetSiteTrafficResponse, error)
 }
@@ -115,6 +147,8 @@ func RegisterMonitorServiceHandler(server *connect.Server, svc MonitorServiceHan
 		connect.Method{Spec: monitorServiceGetServerMetricsSpec(), Handler: adapter.getServerMetrics},
 		connect.Method{Spec: monitorServiceGetProjectMetricsSpec(), Handler: adapter.getProjectMetrics},
 		connect.Method{Spec: monitorServiceListSiteTrafficSpec(), Handler: adapter.listSiteTraffic},
+		connect.Method{Spec: monitorServiceListAlertsSpec(), Handler: adapter.listAlerts},
+		connect.Method{Spec: monitorServiceSetSiteWatchedSpec(), Handler: adapter.setSiteWatched},
 		connect.Method{Spec: monitorServiceGetSiteTrafficSpec(), Handler: adapter.getSiteTraffic},
 	)
 }
@@ -132,6 +166,14 @@ func (UnimplementedMonitorServiceHandler) GetProjectMetrics(context.Context, *v1
 
 func (UnimplementedMonitorServiceHandler) ListSiteTraffic(context.Context, *v1.ListSiteTrafficRequest) (*v1.ListSiteTrafficResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.monitor.v1.MonitorService.ListSiteTraffic is not implemented")
+}
+
+func (UnimplementedMonitorServiceHandler) ListAlerts(context.Context, *v1.ListAlertsRequest) (*v1.ListAlertsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.monitor.v1.MonitorService.ListAlerts is not implemented")
+}
+
+func (UnimplementedMonitorServiceHandler) SetSiteWatched(context.Context, *v1.SetSiteWatchedRequest) (*v1.SetSiteWatchedResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.monitor.v1.MonitorService.SetSiteWatched is not implemented")
 }
 
 func (UnimplementedMonitorServiceHandler) GetSiteTraffic(context.Context, *v1.GetSiteTrafficRequest) (*v1.GetSiteTrafficResponse, error) {
@@ -161,6 +203,22 @@ func (c *monitorServiceClient) GetProjectMetrics(ctx context.Context, req *v1.Ge
 func (c *monitorServiceClient) ListSiteTraffic(ctx context.Context, req *v1.ListSiteTrafficRequest) (*v1.ListSiteTrafficResponse, error) {
 	var res v1.ListSiteTrafficResponse
 	if err := c.client.CallUnary(ctx, monitorServiceListSiteTrafficSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *monitorServiceClient) ListAlerts(ctx context.Context, req *v1.ListAlertsRequest) (*v1.ListAlertsResponse, error) {
+	var res v1.ListAlertsResponse
+	if err := c.client.CallUnary(ctx, monitorServiceListAlertsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *monitorServiceClient) SetSiteWatched(ctx context.Context, req *v1.SetSiteWatchedRequest) (*v1.SetSiteWatchedResponse, error) {
+	var res v1.SetSiteWatchedResponse
+	if err := c.client.CallUnary(ctx, monitorServiceSetSiteWatchedSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -206,6 +264,30 @@ func (h monitorServiceHandler) listSiteTraffic(ctx context.Context, _ connect.Sp
 		return err
 	}
 	res, err := h.svc.ListSiteTraffic(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h monitorServiceHandler) listAlerts(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListAlertsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListAlerts(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h monitorServiceHandler) setSiteWatched(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetSiteWatchedRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetSiteWatched(ctx, &req)
 	if err != nil {
 		return err
 	}

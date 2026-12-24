@@ -12,10 +12,13 @@ import (
 	"log/slog"
 	"math"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/types/known/durationpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -51,8 +54,17 @@ const (
 
 // Config configures the service.
 type Config struct {
-	// Now is the clock; nil means time.Now.
-	Now func() time.Time
+	// Now is the clock, and Location where its days are, for emails; nil means
+	// the server's.
+	Now      func() time.Time
+	Location *time.Location
+	// Notify writes to those who run the installation once tx commits, and
+	// reports false if it has no way to; nil never does.
+	Notify func(ctx context.Context, tx pgx.Tx, q *db.Queries, subject, text string) (bool, error)
+	// PublicURL is the panel's address, for links in what it writes.
+	PublicURL string
+	// SiteChanged brings a site's settings to its server once tx commits.
+	SiteChanged func(ctx context.Context, tx pgx.Tx, site uuid.UUID) error
 }
 
 // Service keeps the numbers, and serves innkeeper.monitor.v1.MonitorService.
@@ -60,6 +72,10 @@ type Service struct {
 	store *store.Store
 	cfg   Config
 	log   *slog.Logger
+	// started is when the control plane began to listen to its servers.
+	started time.Time
+	// judged is when the rules were last looked at, in Unix time.
+	judged atomic.Int64
 }
 
 var _ monitorv1connect.MonitorServiceHandler = (*Service)(nil)
@@ -69,7 +85,10 @@ func New(st *store.Store, cfg Config, log *slog.Logger) *Service {
 	if cfg.Now == nil {
 		cfg.Now = time.Now
 	}
-	return &Service{store: st, cfg: cfg, log: log}
+	if cfg.Location == nil {
+		cfg.Location = time.Local
+	}
+	return &Service{store: st, cfg: cfg, log: log, started: cfg.Now()}
 }
 
 // Register adds the service to the web API server.
@@ -77,14 +96,40 @@ func (s *Service) Register(server *connect.Server) {
 	monitorv1connect.RegisterMonitorServiceHandler(server, s)
 }
 
-// Run makes the hours from the minutes, and forgets old numbers, until ctx
-// ends.
+// Run makes the hours from the minutes, forgets old numbers, looks for what is
+// wrong and tells people, and calls the watchdog, until ctx ends.
 func (s *Service) Run(ctx context.Context) {
-	tick := time.NewTicker(condenseEvery)
+	var wg sync.WaitGroup
+	defer wg.Wait()
+	wg.Go(func() { s.every(ctx, condenseEvery, "condense the numbers", s.condense) })
+	wg.Go(func() {
+		s.every(ctx, judgeEvery, "look for what is wrong", func(ctx context.Context) error {
+			err := s.judge(ctx)
+			if err == nil {
+				s.judged.Store(s.cfg.Now().Unix())
+			}
+			return errors.Join(err, s.tell(ctx))
+		})
+	})
+	wg.Go(func() {
+		s.every(ctx, callEvery, "call the watchdog", func(ctx context.Context) error {
+			// Calls from a control plane that cannot see what is wrong would
+			// say that all is well.
+			if s.cfg.Now().Unix()-s.judged.Load() > int64(5*judgeEvery/time.Second) {
+				return nil
+			}
+			return s.callWatchdog(ctx)
+		})
+	})
+}
+
+// every does something at once, and then again and again until ctx ends.
+func (s *Service) every(ctx context.Context, interval time.Duration, what string, do func(context.Context) error) {
+	tick := time.NewTicker(interval)
 	defer tick.Stop()
 	for {
-		if err := s.condense(ctx); err != nil && ctx.Err() == nil {
-			s.log.ErrorContext(ctx, "condense the numbers", "error", err)
+		if err := do(ctx); err != nil && ctx.Err() == nil {
+			s.log.ErrorContext(ctx, "could not "+what, "error", err)
 		}
 		select {
 		case <-tick.C:
@@ -100,7 +145,8 @@ func (s *Service) condense(ctx context.Context) error {
 	_, err := q.DeleteOldServerSamples(ctx, db.DeleteOldServerSamplesParams{MinutesBefore: now.Add(-keepMinutes), HoursBefore: now.Add(-keepHours)})
 	_, err2 := q.DeleteOldProjectSamples(ctx, db.DeleteOldProjectSamplesParams{MinutesBefore: now.Add(-keepMinutes), HoursBefore: now.Add(-keepHours)})
 	_, err3 := q.DeleteOldSiteSamples(ctx, db.DeleteOldSiteSamplesParams{MinutesBefore: now.Add(-keepMinutes), HoursBefore: now.Add(-keepHours)})
-	return errors.Join(q.RollUpServerSamples(ctx, since), q.RollUpProjectSamples(ctx, since), q.RollUpSiteSamples(ctx, since), err, err2, err3)
+	err4 := q.DeleteOldAlerts(ctx, now.Add(-keepEnded))
+	return errors.Join(q.RollUpServerSamples(ctx, since), q.RollUpProjectSamples(ctx, since), q.RollUpSiteSamples(ctx, since), err, err2, err3, err4)
 }
 
 // disk and service are how the database keeps them.
@@ -130,7 +176,7 @@ func (s *Service) Record(ctx context.Context, node uuid.UUID, r *agentv1.Metrics
 			return err
 		}
 	}
-	return nil
+	return s.recordChecks(ctx, node, r.GetSiteChecks())
 }
 
 func insert(ctx context.Context, q *db.Queries, node uuid.UUID, at time.Time, seconds int32, m *agentv1.MetricsSample) error {

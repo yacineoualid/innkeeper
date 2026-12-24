@@ -65,6 +65,9 @@ type Config struct {
 	// the console; its error is for people. Unless required is set, a server
 	// that is not connected is no error. nil tries nothing.
 	TryBackups func(ctx context.Context, b *setupv1.Backups, s3Secret string, required bool) error
+	// TryWatchdog calls a watchdog once before its address is saved, and returns
+	// what went wrong, for people.
+	TryWatchdog func(ctx context.Context, address string) string
 	// SendTestEmail sends a test email to an address, through the relay in the
 	// settings; its error is for people.
 	SendTestEmail func(ctx context.Context, address string) error
@@ -297,6 +300,10 @@ func (s *Service) state(ctx context.Context, q *db.Queries) (*setupv1.Setup, err
 	if err != nil {
 		return nil, err
 	}
+	watchdog, err := q.GetWatchdogStatus(ctx)
+	if err != nil {
+		return nil, err
+	}
 	st := &setupv1.Setup{
 		Answers:  a,
 		Profile:  ProfileOf(a.GetPurpose(), a.GetHostingModel()),
@@ -304,7 +311,11 @@ func (s *Service) state(ctx context.Context, q *db.Queries) (*setupv1.Setup, err
 		Secrets:  set,
 		Issues:   issues(a, set),
 
-		EmailStatus: &setupv1.EmailStatus{Problem: emails.Problem},
+		EmailStatus:    &setupv1.EmailStatus{Problem: emails.Problem},
+		WatchdogStatus: &setupv1.WatchdogStatus{Problem: watchdog.Problem},
+	}
+	if watchdog.CalledAt != nil {
+		st.WatchdogStatus.CalledAt = timestamppb.New(*watchdog.CalledAt)
 	}
 	if emails.SentAt != nil {
 		st.EmailStatus.SentAt = timestamppb.New(*emails.SentAt)
@@ -406,6 +417,9 @@ func (s *Service) Save(ctx context.Context, who Actor, in Input) error {
 		if err := s.tryBackups(ctx, a, sec); err != nil {
 			return err
 		}
+		if err := s.tryWatchdog(ctx, a); err != nil {
+			return err
+		}
 	}
 
 	now := s.cfg.Now()
@@ -481,6 +495,11 @@ func (s *Service) Save(ctx context.Context, who Actor, in Input) error {
 		changed := changedAreas(old, a)
 		if len(changed) == 0 {
 			return nil
+		}
+		if slices.Contains(changed, "watchdog_url") {
+			if err := q.ForgetWatchdog(ctx); err != nil {
+				return err
+			}
 		}
 		b, err := answersJSON.Marshal(a)
 		if err != nil {

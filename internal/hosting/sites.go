@@ -759,7 +759,7 @@ func (s *Service) syncSite(ctx context.Context, e jobs.Event) error {
 			}
 			spec := &agentv1.SiteSpec{
 				Account: st.AccountName, Uid: uint32(st.Uid), Name: st.Name, Kind: st.Kind, //nolint:gosec // UIDs are in the account range
-				DocumentRoot: site.DocumentRoot(st.AccountName, st.Name), LockSha256: st.LockSha256,
+				DocumentRoot: site.DocumentRoot(st.AccountName, st.Name), LockSha256: st.LockSha256, Unwatched: !st.Watched,
 			}
 			if st.Kind == site.KindApp {
 				spec.AppPort = serverPort(st.AppPort, st.ContainerAppPort)

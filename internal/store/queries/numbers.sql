@@ -153,11 +153,13 @@ SELECT i.id, i.name,
     coalesce(sum(s.time1), 0)::bigint AS time1, coalesce(sum(s.time2), 0)::bigint AS time2,
     coalesce(sum(s.time3), 0)::bigint AS time3, coalesce(sum(s.time4), 0)::bigint AS time4,
     coalesce(sum(s.time5), 0)::bigint AS time5, coalesce(sum(s.time6), 0)::bigint AS time6,
-    coalesce(sum(s.time7), 0)::bigint AS time7, coalesce(sum(s.time8), 0)::bigint AS time8
+    coalesce(sum(s.time7), 0)::bigint AS time7, coalesce(sum(s.time8), 0)::bigint AS time8,
+    i.watched, c.checked_at, c.problem, c.took_ms
 FROM sites i
+LEFT JOIN site_checks c ON c.site_id = i.id
 LEFT JOIN site_samples s ON s.site_id = i.id AND s.minutes = @minutes AND s.at >= @since AND s.at < @until
 WHERE i.account_id = @account_id AND i.removed_at IS NULL
-GROUP BY i.id, i.name
+GROUP BY i.id, i.name, i.watched, c.site_id
 ORDER BY i.name;
 
 -- name: ServerRequests :many

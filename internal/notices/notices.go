@@ -153,7 +153,7 @@ func (s *Service) SendTest(ctx context.Context, address string) error {
 	}
 	err = s.send(ctx, r, mailer.Email{
 		To: address, Subject: "Innkeeper: a test email", At: s.cfg.Now(),
-		Text: fmt.Sprintf("This email shows that Innkeeper at %s can write to you.\n\nIt writes to owners and system administrators when a backup fails.\n", s.cfg.PublicURL),
+		Text: fmt.Sprintf("This email shows that Innkeeper at %s can write to you.\n\nIt writes to owners and system administrators when something is wrong, such as a failed backup, a full disk or a site that is down.\n", s.cfg.PublicURL),
 	})
 	var why *mailer.Error
 	if errors.As(err, &why) {

@@ -168,7 +168,7 @@ func appliedItems(a *setupv1.SetupAnswers, server *db.Node, roles string) []*set
 		})
 	} else {
 		items = append(items, &setupv1.AppliedItem{
-			Title: "Email", Detail: "There is no relay, so nobody is written to when a backup fails. You can add one in Settings.",
+			Title: "Email", Detail: "There is no relay, so nobody is written to when something is wrong. You can add one in Settings.",
 		})
 	}
 	switch a.GetBackups().GetTarget() {
