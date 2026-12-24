@@ -579,10 +579,6 @@ func (c *Command) confirm(p *plan) error {
 // apply does it.
 func (c *Command) apply(ctx context.Context, work string, p *plan) error {
 	const core, agent, edge = "innkeeper-core.service", "innkeeperd.service", "innkeeper-edge.service"
-	c.say("Stopping Innkeeper on this server …")
-	if err := c.System.Systemctl(ctx, "stop", core, agent); err != nil {
-		return err
-	}
 	// Until the database is replaced, all can go on as before.
 	var oldKey func() error
 	back := func(err error) error {
@@ -593,6 +589,10 @@ func (c *Command) apply(ctx context.Context, work string, p *plan) error {
 			err = errors.Join(err, c.System.Systemctl(ctx, "start", core, agent))
 		}
 		return err
+	}
+	c.say("Stopping Innkeeper on this server …")
+	if err := c.System.Systemctl(ctx, "stop", core, agent); err != nil {
+		return back(err)
 	}
 	if p.fresh {
 		if err := c.settings(work); err != nil {
