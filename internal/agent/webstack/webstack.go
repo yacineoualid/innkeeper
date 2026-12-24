@@ -92,7 +92,7 @@ func execute(ctx context.Context, env []string, name string, args ...string) err
 	// passed as its positional parameters, never parsed.
 	shArgs := append([]string{"-c", `umask 022 && exec "$0" "$@"`, name}, args...)
 	if name == "apt-get" {
-		shArgs = append(shArgs, "-o", "DPkg::Lock::Timeout="+strconv.Itoa(int(aptPatience.Seconds())))
+		shArgs = append(shArgs, "-o", "DPkg::Lock::Timeout="+strconv.Itoa(int(patience.Seconds())))
 	}
 	var out bytes.Buffer
 	run := func() error {
@@ -106,11 +106,11 @@ func execute(ctx context.Context, env []string, name string, args ...string) err
 	}
 	err := run()
 	// The option above does not go for the lock of apt's lists.
-	for end := time.Now().Add(aptPatience); err != nil && name == "apt-get" && strings.Contains(out.String(), "Could not get lock") && time.Now().Before(end); {
+	for end := time.Now().Add(patience); err != nil && othersWork(name, out.String()) && time.Now().Before(end); {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
-		case <-time.After(aptPause):
+		case <-time.After(pause):
 		}
 		err = run()
 	}
@@ -127,12 +127,24 @@ func execute(ctx context.Context, env []string, name string, args ...string) err
 	return nil
 }
 
-// aptPatience is how long apt waits for another apt, such as the one with
-// which a new server updates itself. dnf waits by itself.
-const aptPatience = 10 * time.Minute
+// othersWork says that a command failed because another one like it was at work:
+// the apt with which a new server updates itself, or a package that changes
+// SELinux's policy while it is installed. dnf waits by itself.
+func othersWork(name, said string) bool {
+	switch name {
+	case "apt-get":
+		return strings.Contains(said, "Could not get lock")
+	case "semanage", "semodule", "setsebool":
+		return strings.Contains(said, "Could not get direct transaction lock")
+	}
+	return false
+}
 
-// aptPause lies between two tries; tests shorten it.
-var aptPause = 5 * time.Second
+// patience is how long a command waits for others.
+const patience = 10 * time.Minute
+
+// pause lies between two tries; tests shorten it.
+var pause = 5 * time.Second
 
 // packagesLock is the file whose lock the agent holds while it runs the
 // package manager. apt fails at once while another apt works, and the agent
