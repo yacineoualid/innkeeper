@@ -377,6 +377,11 @@ For the owner besides, whenever it suits:
   - A section that was opened stays, out of sight, while somebody looks at another one: uploads, terminals and half-filled forms go on.
 - P1 slice 11, fifth pull request: **the exit check** ([guide](testing.md#the-exit-check)), a test of its own beside the long browser test (`web/e2e/tests/exit.spec.ts`). It goes the way of a newcomer, from the installer to four apps and a backup, at the panel's own address, and fails after 8 minutes. Then the installer runs once more, or the server restarts, and all four apps must still answer. Two jobs in the server checks run it, on Ubuntu 24.04 and AlmaLinux 9. With the setup link alone it runs against a rented server.
   - *Container apps stayed away after a restart of the server*, the first ever tried, if systemd was busy as Podman told it that they run. Whoever starts a container stays now until systemd has read the message (`internal/agent/podman/launch.go`), and what a killed Podman left is cleared before the next start.
+- P1 slice 11, sixth pull request: **what a first release needs around the software**.
+  - The guide [Your first server](admin/first-server.md), [what "alpha" means](alpha.md), and a README that says what there is. Every guide was read against the product.
+  - *Strangers* may send the API 64 KiB instead of 4 MiB, and can no longer block sign-ins by beginning many. The [threat note](security/threat-note-identity.md#the-panel-on-the-internet) says what they can reach.
+  - The panel's address leads to the console. The prototypes are there in development only.
+  - A job in the server checks installs the last release and updates it to the commit. What is built after a release has a higher version than it (`scripts/version.sh`).
 
 ## Next
 
