@@ -61,12 +61,11 @@ action=$1 name=$2 uid=$3 app=${4:-}
 store=/home/.innkeeper/containers/$name
 storage=$store/.local/share/containers/storage
 run=/run/innkeeper/containers/$name
-# Nothing else listens there.
-loopback_port=18099
 config=/etc/innkeeper/container-apps
 folder=/home/$name/containers/$app/html
 web=innkeeper-ctr-$name-$app.web.service
 db=innkeeper-ctr-$name-$app.db.service
+loopback_port=18099 # nothing else listens there
 
 # as_uid UID CMD...: run a command as an account, outside its cage, as a
 # program that got out of it would.

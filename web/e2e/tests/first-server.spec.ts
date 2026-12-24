@@ -1456,7 +1456,10 @@ async function visit(address: string, check: (tab: Page) => Promise<void>) {
   const server = settings.httpsAt || new URL(settings.baseURL).hostname;
   const browser = await chromium.launch({
     executablePath: settings.chromium,
-    args: [`--host-resolver-rules=MAP ${new URL(address).hostname}:443 ${server}`, "--no-proxy-server"],
+    args: [
+      `--host-resolver-rules=MAP ${new URL(address).hostname}:443 ${server}`,
+      "--no-proxy-server",
+    ],
   });
   try {
     const tab = await (await browser.newContext({ ignoreHTTPSErrors: true })).newPage();
