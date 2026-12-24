@@ -79,10 +79,10 @@ put() {
 # wp ARGS: WP-CLI, as the project uses it over SSH
 wp() {
 	local php phar
-	php=$(printf '%s\n' /opt/innkeeper/runtimes/php-*/bin | tail -n 1)
+	php=$(printf '%s\n' /opt/innkeeper/runtimes/php-*/bin/php | tail -n 1) # the cage has a PATH of its own
 	phar=$(printf '%s\n' /opt/innkeeper/runtimes/wp-cli-*.phar | tail -n 1)
-	(cd / && setpriv --reuid="$uid" --regid="$uid" --clear-groups --no-new-privs env -i HOME="/home/$name" USER="$name" PATH="$php:/usr/bin:/bin" LANG=C.UTF-8 \
-		WP_CLI_CACHE_DIR=/tmp/wp /usr/libexec/innkeeper/ik-cage -- php -d memory_limit=512M "$phar" --no-color --path="$public" "$@")
+	(cd / && setpriv --reuid="$uid" --regid="$uid" --clear-groups --no-new-privs env -i HOME="/home/$name" USER="$name" PATH=/usr/bin:/bin LANG=C.UTF-8 \
+		WP_CLI_CACHE_DIR=/tmp/wp /usr/libexec/innkeeper/ik-cage -- "$php" -d memory_limit=512M "$phar" --no-color --path="$public" "$@")
 }
 
 check_cache() {
