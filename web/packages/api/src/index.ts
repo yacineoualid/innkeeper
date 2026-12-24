@@ -25,6 +25,7 @@ export * from "./gen/innkeeper/jobs/v1/jobs_pb.ts";
 export * from "./gen/innkeeper/monitor/v1/monitor_pb.ts";
 export * from "./gen/innkeeper/node/v1/node_pb.ts";
 export * from "./gen/innkeeper/options/v1/options_pb.ts";
+export * from "./gen/innkeeper/quota/v1/quota_pb.ts";
 export * from "./gen/innkeeper/setup/v1/setup_pb.ts";
 export * from "./gen/innkeeper/system/v1/system_pb.ts";
 export * from "./gen/innkeeper/team/v1/team_pb.ts";

@@ -38,6 +38,8 @@ const (
 	NodeServiceCancelJoinTokenProcedure = "/innkeeper.node.v1.NodeService/CancelJoinToken"
 	// NodeServiceRemoveNodeProcedure is the procedure name of the NodeService's RemoveNode RPC.
 	NodeServiceRemoveNodeProcedure = "/innkeeper.node.v1.NodeService/RemoveNode"
+	// NodeServiceRestartNodeProcedure is the procedure name of the NodeService's RestartNode RPC.
+	NodeServiceRestartNodeProcedure = "/innkeeper.node.v1.NodeService/RestartNode"
 )
 
 var (
@@ -78,6 +80,13 @@ var (
 			Procedure:  NodeServiceRemoveNodeProcedure,
 		}
 	})
+	nodeServiceRestartNodeSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_node_v1_node_proto.Services().ByName("NodeService").Methods().ByName("RestartNode"),
+			Procedure:  NodeServiceRestartNodeProcedure,
+		}
+	})
 )
 
 // NodeServiceClient is a client for the innkeeper.node.v1.NodeService service.
@@ -94,6 +103,9 @@ type NodeServiceClient interface {
 	// RemoveNode removes a server: its certificate is refused from then on and
 	// its connection is closed. Nothing on the server itself is changed.
 	RemoveNode(context.Context, *v1.RemoveNodeRequest) (*v1.RemoveNodeResponse, error)
+	// RestartNode restarts a server. Its sites and apps are away until it is
+	// back, and so is the panel if this is its server. The answer comes before.
+	RestartNode(context.Context, *v1.RestartNodeRequest) (*v1.RestartNodeResponse, error)
 }
 
 // NewNodeServiceClient constructs a client for the innkeeper.node.v1.NodeService service. Multiple
@@ -116,6 +128,9 @@ type NodeServiceHandler interface {
 	// RemoveNode removes a server: its certificate is refused from then on and
 	// its connection is closed. Nothing on the server itself is changed.
 	RemoveNode(context.Context, *v1.RemoveNodeRequest) (*v1.RemoveNodeResponse, error)
+	// RestartNode restarts a server. Its sites and apps are away until it is
+	// back, and so is the panel if this is its server. The answer comes before.
+	RestartNode(context.Context, *v1.RestartNodeRequest) (*v1.RestartNodeResponse, error)
 }
 
 // RegisterNodeServiceHandler registers svc as the innkeeper.node.v1.NodeService implementation on
@@ -128,6 +143,7 @@ func RegisterNodeServiceHandler(server *connect.Server, svc NodeServiceHandler) 
 		connect.Method{Spec: nodeServiceCreateJoinTokenSpec(), Handler: adapter.createJoinToken},
 		connect.Method{Spec: nodeServiceCancelJoinTokenSpec(), Handler: adapter.cancelJoinToken},
 		connect.Method{Spec: nodeServiceRemoveNodeSpec(), Handler: adapter.removeNode},
+		connect.Method{Spec: nodeServiceRestartNodeSpec(), Handler: adapter.restartNode},
 	)
 }
 
@@ -152,6 +168,10 @@ func (UnimplementedNodeServiceHandler) CancelJoinToken(context.Context, *v1.Canc
 
 func (UnimplementedNodeServiceHandler) RemoveNode(context.Context, *v1.RemoveNodeRequest) (*v1.RemoveNodeResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.node.v1.NodeService.RemoveNode is not implemented")
+}
+
+func (UnimplementedNodeServiceHandler) RestartNode(context.Context, *v1.RestartNodeRequest) (*v1.RestartNodeResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.node.v1.NodeService.RestartNode is not implemented")
 }
 
 type nodeServiceClient struct {
@@ -193,6 +213,14 @@ func (c *nodeServiceClient) CancelJoinToken(ctx context.Context, req *v1.CancelJ
 func (c *nodeServiceClient) RemoveNode(ctx context.Context, req *v1.RemoveNodeRequest) (*v1.RemoveNodeResponse, error) {
 	var res v1.RemoveNodeResponse
 	if err := c.client.CallUnary(ctx, nodeServiceRemoveNodeSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *nodeServiceClient) RestartNode(ctx context.Context, req *v1.RestartNodeRequest) (*v1.RestartNodeResponse, error) {
+	var res v1.RestartNodeResponse
+	if err := c.client.CallUnary(ctx, nodeServiceRestartNodeSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -254,6 +282,18 @@ func (h nodeServiceHandler) removeNode(ctx context.Context, _ connect.Spec, stre
 		return err
 	}
 	res, err := h.svc.RemoveNode(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h nodeServiceHandler) restartNode(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.RestartNodeRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RestartNode(ctx, &req)
 	if err != nil {
 		return err
 	}
