@@ -20,6 +20,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/agent/mariadb"
 	"github.com/yacineoualid/innkeeper/internal/agent/measure"
 	"github.com/yacineoualid/innkeeper/internal/agent/postgres"
+	"github.com/yacineoualid/innkeeper/internal/agent/quota"
 	"github.com/yacineoualid/innkeeper/internal/agent/webstack"
 	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
@@ -53,6 +54,9 @@ type metrics struct {
 	objects func(kind string) []*agentv1.DesiredObject
 	// sites asks the sites whether they answer.
 	sites *siteChecks
+	// disk returns what the projects have on the disk, by their user IDs; nil
+	// where that is not counted.
+	disk func() map[uint32]quota.Use
 
 	mu      sync.Mutex
 	unsent  []*agentv1.MetricsSample
@@ -127,12 +131,25 @@ func (m *metrics) take(ctx context.Context) []*agentv1.SiteSample {
 		Server: serverSample(s.Server), Sites: sites,
 	}
 	out.Server.Services = m.services(ctx)
-	for _, uid := range slices.Sorted(maps.Keys(s.Projects)) {
-		p := s.Projects[uid]
-		out.Projects = append(out.Projects, &agentv1.ProjectSample{
+	disk := map[uint32]quota.Use{}
+	if m.disk != nil {
+		disk = m.disk()
+	}
+	for _, uid := range slices.Sorted(maps.Keys(ids)) {
+		// Files take space also when nothing of the project runs.
+		p, runs := s.Projects[uid]
+		use, counted := disk[uid]
+		if !runs && !counted {
+			continue
+		}
+		ps := &agentv1.ProjectSample{
 			AccountId: ids[uid], Cpu: durationpb.New(p.CPU), MemoryBytes: p.Memory, Processes: upTo32(p.Processes),
 			DiskReadBytes: p.DiskRead, DiskWrittenBytes: p.DiskWritten,
-		})
+		}
+		if counted {
+			ps.Disk = &agentv1.DiskUse{UsedBytes: use.Bytes, LimitBytes: use.BytesLimit, Files: use.Files, FilesLimit: use.FilesLimit}
+		}
+		out.Projects = append(out.Projects, ps)
 	}
 	m.mu.Lock()
 	m.unsent = append(m.unsent, out)

@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/hosting/v1/hosting.proto.
  */
 export const file_innkeeper_hosting_v1_hosting: GenFile = /*@__PURE__*/
-  fileDesc("CiJpbm5rZWVwZXIvaG9zdGluZy92MS9ob3N0aW5nLnByb3RvEhRpbm5rZWVwZXIuaG9zdGluZy52MSJGCgZMaW1pdHMSEwoLY3B1X3BlcmNlbnQYASABKA0SFAoMbWVtb3J5X2J5dGVzGAIgASgEEhEKCXByb2Nlc3NlcxgDIAEoDSLdAgoHQWNjb3VudBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEgsKA3VpZBgDIAEoDRIMCgRob21lGAQgASgJEg8KB25vZGVfaWQYBSABKAkSEQoJbm9kZV9uYW1lGAYgASgJEiwKBmxpbWl0cxgHIAEoCzIcLmlubmtlZXBlci5ob3N0aW5nLnYxLkxpbWl0cxIxCgVzdGF0ZRgIIAEoDjIiLmlubmtlZXBlci5ob3N0aW5nLnYxLkFjY291bnRTdGF0ZRIOCgZyZWFzb24YCSABKAkSDwoHbWVzc2FnZRgKIAEoCRIuCgpjcmVhdGVkX2F0GAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgp1cGRhdGVkX2F0GAwgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIXCg9yZW1vdmFsX3Byb2JsZW0YDSABKAkiRAoGU2VydmVyEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDgoGb25saW5lGAMgASgIEhAKCGFjY291bnRzGAQgASgFIhUKE0xpc3RBY2NvdW50c1JlcXVlc3QivwEKFExpc3RBY2NvdW50c1Jlc3BvbnNlEi8KCGFjY291bnRzGAEgAygLMh0uaW5ua2VlcGVyLmhvc3RpbmcudjEuQWNjb3VudBItCgdzZXJ2ZXJzGAIgAygLMhwuaW5ua2VlcGVyLmhvc3RpbmcudjEuU2VydmVyEjQKDmRlZmF1bHRfbGltaXRzGAMgASgLMhwuaW5ua2VlcGVyLmhvc3RpbmcudjEuTGltaXRzEhEKCWJhY2tlZF91cBgEIAEoCCJjChRDcmVhdGVBY2NvdW50UmVxdWVzdBIMCgRuYW1lGAEgASgJEg8KB25vZGVfaWQYAiABKAkSLAoGbGltaXRzGAMgASgLMhwuaW5ua2VlcGVyLmhvc3RpbmcudjEuTGltaXRzIkcKFUNyZWF0ZUFjY291bnRSZXNwb25zZRIuCgdhY2NvdW50GAEgASgLMh0uaW5ua2VlcGVyLmhvc3RpbmcudjEuQWNjb3VudCJQChRVcGRhdGVBY2NvdW50UmVxdWVzdBIKCgJpZBgBIAEoCRIsCgZsaW1pdHMYAiABKAsyHC5pbm5rZWVwZXIuaG9zdGluZy52MS5MaW1pdHMiRwoVVXBkYXRlQWNjb3VudFJlc3BvbnNlEi4KB2FjY291bnQYASABKAsyHS5pbm5rZWVwZXIuaG9zdGluZy52MS5BY2NvdW50IlQKFFJlbW92ZUFjY291bnRSZXF1ZXN0EgoKAmlkGAEgASgJEhYKDmRlbGV0ZV9iYWNrdXBzGAIgASgIEhgKEHNraXBfbGFzdF9iYWNrdXAYAyABKAgiJgoVUmVtb3ZlQWNjb3VudFJlc3BvbnNlEg0KBXdhaXRzGAEgASgIIiAKEktlZXBBY2NvdW50UmVxdWVzdBIKCgJpZBgBIAEoCSIVChNLZWVwQWNjb3VudFJlc3BvbnNlKs0CCgxBY2NvdW50U3RhdGUSHQoZQUNDT1VOVF9TVEFURV9VTlNQRUNJRklFRBAAEhkKFUFDQ09VTlRfU1RBVEVfV0FJVElORxABEhoKFkFDQ09VTlRfU1RBVEVfQVBQTFlJTkcQAhIXChNBQ0NPVU5UX1NUQVRFX1JFQURZEAMSGgoWQUNDT1VOVF9TVEFURV9ERUdSQURFRBAEEhgKFEFDQ09VTlRfU1RBVEVfRkFJTEVEEAUSGgoWQUNDT1VOVF9TVEFURV9SRU1PVklORxAGEiAKHEFDQ09VTlRfU1RBVEVfU0VSVkVSX1JFTU9WRUQQBxIdChlBQ0NPVU5UX1NUQVRFX0xBU1RfQkFDS1VQEAgSGwoXQUNDT1VOVF9TVEFURV9SRVNUT1JJTkcQCRIeChpBQ0NPVU5UX1NUQVRFX0RBVEFfTUlTU0lORxAKMoMFCg5Ib3N0aW5nU2VydmljZRJ6CgxMaXN0QWNjb3VudHMSKS5pbm5rZWVwZXIuaG9zdGluZy52MS5MaXN0QWNjb3VudHNSZXF1ZXN0GiouaW5ua2VlcGVyLmhvc3RpbmcudjEuTGlzdEFjY291bnRzUmVzcG9uc2UiE5ACAdLzGAxob3N0aW5nLnJlYWQSfAoNQ3JlYXRlQWNjb3VudBIqLmlubmtlZXBlci5ob3N0aW5nLnYxLkNyZWF0ZUFjY291bnRSZXF1ZXN0GisuaW5ua2VlcGVyLmhvc3RpbmcudjEuQ3JlYXRlQWNjb3VudFJlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2USfAoNVXBkYXRlQWNjb3VudBIqLmlubmtlZXBlci5ob3N0aW5nLnYxLlVwZGF0ZUFjY291bnRSZXF1ZXN0GisuaW5ua2VlcGVyLmhvc3RpbmcudjEuVXBkYXRlQWNjb3VudFJlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2USgAEKDVJlbW92ZUFjY291bnQSKi5pbm5rZWVwZXIuaG9zdGluZy52MS5SZW1vdmVBY2NvdW50UmVxdWVzdBorLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlbW92ZUFjY291bnRSZXNwb25zZSIW0vMYDmhvc3RpbmcubWFuYWdl2PMYARJ2CgtLZWVwQWNjb3VudBIoLmlubmtlZXBlci5ob3N0aW5nLnYxLktlZXBBY2NvdW50UmVxdWVzdBopLmlubmtlZXBlci5ob3N0aW5nLnYxLktlZXBBY2NvdW50UmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZULjAQoYY29tLmlubmtlZXBlci5ob3N0aW5nLnYxQgxIb3N0aW5nUHJvdG9QAVpHZ2l0aHViLmNvbS95YWNpbmVvdWFsaWQvaW5ua2VlcGVyL2dlbi9nby9pbm5rZWVwZXIvaG9zdGluZy92MTtob3N0aW5ndjGiAgNJSFiqAhRJbm5rZWVwZXIuSG9zdGluZy5WMcoCFElubmtlZXBlclxIb3N0aW5nXFYx4gIgSW5ua2VlcGVyXEhvc3RpbmdcVjFcR1BCTWV0YWRhdGHqAhZJbm5rZWVwZXI6Okhvc3Rpbmc6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options]);
+  fileDesc("CiJpbm5rZWVwZXIvaG9zdGluZy92MS9ob3N0aW5nLnByb3RvEhRpbm5rZWVwZXIuaG9zdGluZy52MSJuCgZMaW1pdHMSEwoLY3B1X3BlcmNlbnQYASABKA0SFAoMbWVtb3J5X2J5dGVzGAIgASgEEhEKCXByb2Nlc3NlcxgDIAEoDRIXCgpkaXNrX2J5dGVzGAQgASgESACIAQFCDQoLX2Rpc2tfYnl0ZXMibQoLQWNjb3VudERpc2sSEgoKdXNlZF9ieXRlcxgBIAEoBBINCgVmaWxlcxgCIAEoBBITCgtmaWxlc19saW1pdBgDIAEoBBImCgJhdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAipAMKB0FjY291bnQSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRILCgN1aWQYAyABKA0SDAoEaG9tZRgEIAEoCRIPCgdub2RlX2lkGAUgASgJEhEKCW5vZGVfbmFtZRgGIAEoCRIsCgZsaW1pdHMYByABKAsyHC5pbm5rZWVwZXIuaG9zdGluZy52MS5MaW1pdHMSMQoFc3RhdGUYCCABKA4yIi5pbm5rZWVwZXIuaG9zdGluZy52MS5BY2NvdW50U3RhdGUSDgoGcmVhc29uGAkgASgJEg8KB21lc3NhZ2UYCiABKAkSLgoKY3JlYXRlZF9hdBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKdXBkYXRlZF9hdBgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFwoPcmVtb3ZhbF9wcm9ibGVtGA0gASgJEi8KBGRpc2sYDiABKAsyIS5pbm5rZWVwZXIuaG9zdGluZy52MS5BY2NvdW50RGlzaxIUCgxkaXNrX2xpbWl0ZWQYDyABKAgiWgoGU2VydmVyEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDgoGb25saW5lGAMgASgIEhAKCGFjY291bnRzGAQgASgFEhQKDGRpc2tfbGltaXRlZBgFIAEoCCIVChNMaXN0QWNjb3VudHNSZXF1ZXN0Ir8BChRMaXN0QWNjb3VudHNSZXNwb25zZRIvCghhY2NvdW50cxgBIAMoCzIdLmlubmtlZXBlci5ob3N0aW5nLnYxLkFjY291bnQSLQoHc2VydmVycxgCIAMoCzIcLmlubmtlZXBlci5ob3N0aW5nLnYxLlNlcnZlchI0Cg5kZWZhdWx0X2xpbWl0cxgDIAEoCzIcLmlubmtlZXBlci5ob3N0aW5nLnYxLkxpbWl0cxIRCgliYWNrZWRfdXAYBCABKAgiYwoUQ3JlYXRlQWNjb3VudFJlcXVlc3QSDAoEbmFtZRgBIAEoCRIPCgdub2RlX2lkGAIgASgJEiwKBmxpbWl0cxgDIAEoCzIcLmlubmtlZXBlci5ob3N0aW5nLnYxLkxpbWl0cyJHChVDcmVhdGVBY2NvdW50UmVzcG9uc2USLgoHYWNjb3VudBgBIAEoCzIdLmlubmtlZXBlci5ob3N0aW5nLnYxLkFjY291bnQiUAoUVXBkYXRlQWNjb3VudFJlcXVlc3QSCgoCaWQYASABKAkSLAoGbGltaXRzGAIgASgLMhwuaW5ua2VlcGVyLmhvc3RpbmcudjEuTGltaXRzIkcKFVVwZGF0ZUFjY291bnRSZXNwb25zZRIuCgdhY2NvdW50GAEgASgLMh0uaW5ua2VlcGVyLmhvc3RpbmcudjEuQWNjb3VudCJUChRSZW1vdmVBY2NvdW50UmVxdWVzdBIKCgJpZBgBIAEoCRIWCg5kZWxldGVfYmFja3VwcxgCIAEoCBIYChBza2lwX2xhc3RfYmFja3VwGAMgASgIIiYKFVJlbW92ZUFjY291bnRSZXNwb25zZRINCgV3YWl0cxgBIAEoCCIgChJLZWVwQWNjb3VudFJlcXVlc3QSCgoCaWQYASABKAkiFQoTS2VlcEFjY291bnRSZXNwb25zZSrNAgoMQWNjb3VudFN0YXRlEh0KGUFDQ09VTlRfU1RBVEVfVU5TUEVDSUZJRUQQABIZChVBQ0NPVU5UX1NUQVRFX1dBSVRJTkcQARIaChZBQ0NPVU5UX1NUQVRFX0FQUExZSU5HEAISFwoTQUNDT1VOVF9TVEFURV9SRUFEWRADEhoKFkFDQ09VTlRfU1RBVEVfREVHUkFERUQQBBIYChRBQ0NPVU5UX1NUQVRFX0ZBSUxFRBAFEhoKFkFDQ09VTlRfU1RBVEVfUkVNT1ZJTkcQBhIgChxBQ0NPVU5UX1NUQVRFX1NFUlZFUl9SRU1PVkVEEAcSHQoZQUNDT1VOVF9TVEFURV9MQVNUX0JBQ0tVUBAIEhsKF0FDQ09VTlRfU1RBVEVfUkVTVE9SSU5HEAkSHgoaQUNDT1VOVF9TVEFURV9EQVRBX01JU1NJTkcQCjKDBQoOSG9zdGluZ1NlcnZpY2USegoMTGlzdEFjY291bnRzEikuaW5ua2VlcGVyLmhvc3RpbmcudjEuTGlzdEFjY291bnRzUmVxdWVzdBoqLmlubmtlZXBlci5ob3N0aW5nLnYxLkxpc3RBY2NvdW50c1Jlc3BvbnNlIhOQAgHS8xgMaG9zdGluZy5yZWFkEnwKDUNyZWF0ZUFjY291bnQSKi5pbm5rZWVwZXIuaG9zdGluZy52MS5DcmVhdGVBY2NvdW50UmVxdWVzdBorLmlubmtlZXBlci5ob3N0aW5nLnYxLkNyZWF0ZUFjY291bnRSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEnwKDVVwZGF0ZUFjY291bnQSKi5pbm5rZWVwZXIuaG9zdGluZy52MS5VcGRhdGVBY2NvdW50UmVxdWVzdBorLmlubmtlZXBlci5ob3N0aW5nLnYxLlVwZGF0ZUFjY291bnRSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEoABCg1SZW1vdmVBY2NvdW50EiouaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVtb3ZlQWNjb3VudFJlcXVlc3QaKy5pbm5rZWVwZXIuaG9zdGluZy52MS5SZW1vdmVBY2NvdW50UmVzcG9uc2UiFtLzGA5ob3N0aW5nLm1hbmFnZdjzGAESdgoLS2VlcEFjY291bnQSKC5pbm5rZWVwZXIuaG9zdGluZy52MS5LZWVwQWNjb3VudFJlcXVlc3QaKS5pbm5rZWVwZXIuaG9zdGluZy52MS5LZWVwQWNjb3VudFJlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2VC4wEKGGNvbS5pbm5rZWVwZXIuaG9zdGluZy52MUIMSG9zdGluZ1Byb3RvUAFaR2dpdGh1Yi5jb20veWFjaW5lb3VhbGlkL2lubmtlZXBlci9nZW4vZ28vaW5ua2VlcGVyL2hvc3RpbmcvdjE7aG9zdGluZ3YxogIDSUhYqgIUSW5ua2VlcGVyLkhvc3RpbmcuVjHKAhRJbm5rZWVwZXJcSG9zdGluZ1xWMeICIElubmtlZXBlclxIb3N0aW5nXFYxXEdQQk1ldGFkYXRh6gIWSW5ua2VlcGVyOjpIb3N0aW5nOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options]);
 
 /**
  * Limits are an account's resource limits.
@@ -43,6 +43,14 @@ export type Limits = Message<"innkeeper.hosting.v1.Limits"> & {
    * @generated from field: uint32 processes = 3;
    */
   processes: number;
+
+  /**
+   * Space on the disk in bytes, for its home and its containers with their
+   * images and volumes (ADR-0031). 0 is no limit. Unset leaves it as it is.
+   *
+   * @generated from field: optional uint64 disk_bytes = 4;
+   */
+  diskBytes?: bigint | undefined;
 };
 
 /**
@@ -51,6 +59,45 @@ export type Limits = Message<"innkeeper.hosting.v1.Limits"> & {
  */
 export const LimitsSchema: GenMessage<Limits> = /*@__PURE__*/
   messageDesc(file_innkeeper_hosting_v1_hosting, 0);
+
+/**
+ * AccountDisk is what an account has on the disk of its server: its home, and its
+ * containers with their images and volumes. Its databases are not in it.
+ *
+ * @generated from message innkeeper.hosting.v1.AccountDisk
+ */
+export type AccountDisk = Message<"innkeeper.hosting.v1.AccountDisk"> & {
+  /**
+   * @generated from field: uint64 used_bytes = 1;
+   */
+  usedBytes: bigint;
+
+  /**
+   * Files and folders, and how many it may have; 0 where that is not limited.
+   *
+   * @generated from field: uint64 files = 2;
+   */
+  files: bigint;
+
+  /**
+   * @generated from field: uint64 files_limit = 3;
+   */
+  filesLimit: bigint;
+
+  /**
+   * When it was measured.
+   *
+   * @generated from field: google.protobuf.Timestamp at = 4;
+   */
+  at?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.AccountDisk.
+ * Use `create(AccountDiskSchema)` to create a new message.
+ */
+export const AccountDiskSchema: GenMessage<AccountDisk> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_hosting, 1);
 
 /**
  * Account is a hosting account.
@@ -134,6 +181,22 @@ export type Account = Message<"innkeeper.hosting.v1.Account"> & {
    * @generated from field: string removal_problem = 13;
    */
   removalProblem: string;
+
+  /**
+   * As its server measured it last. Unset where the server has no disk quotas,
+   * and until all files of the account are counted.
+   *
+   * @generated from field: innkeeper.hosting.v1.AccountDisk disk = 14;
+   */
+  disk?: AccountDisk | undefined;
+
+  /**
+   * Its server holds accounts to their limit on disk space. Where this is not
+   * so, the limit is kept, and holds once quotas are on.
+   *
+   * @generated from field: bool disk_limited = 15;
+   */
+  diskLimited: boolean;
 };
 
 /**
@@ -141,7 +204,7 @@ export type Account = Message<"innkeeper.hosting.v1.Account"> & {
  * Use `create(AccountSchema)` to create a new message.
  */
 export const AccountSchema: GenMessage<Account> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_hosting, 1);
+  messageDesc(file_innkeeper_hosting_v1_hosting, 2);
 
 /**
  * Server is a web server that can take new accounts.
@@ -170,6 +233,13 @@ export type Server = Message<"innkeeper.hosting.v1.Server"> & {
    * @generated from field: int32 accounts = 4;
    */
   accounts: number;
+
+  /**
+   * It holds accounts to their limit on disk space.
+   *
+   * @generated from field: bool disk_limited = 5;
+   */
+  diskLimited: boolean;
 };
 
 /**
@@ -177,7 +247,7 @@ export type Server = Message<"innkeeper.hosting.v1.Server"> & {
  * Use `create(ServerSchema)` to create a new message.
  */
 export const ServerSchema: GenMessage<Server> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_hosting, 2);
+  messageDesc(file_innkeeper_hosting_v1_hosting, 3);
 
 /**
  * ListAccountsRequest has no fields.
@@ -192,7 +262,7 @@ export type ListAccountsRequest = Message<"innkeeper.hosting.v1.ListAccountsRequ
  * Use `create(ListAccountsRequestSchema)` to create a new message.
  */
 export const ListAccountsRequestSchema: GenMessage<ListAccountsRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_hosting, 3);
+  messageDesc(file_innkeeper_hosting_v1_hosting, 4);
 
 /**
  * ListAccountsResponse holds the accounts.
@@ -234,7 +304,7 @@ export type ListAccountsResponse = Message<"innkeeper.hosting.v1.ListAccountsRes
  * Use `create(ListAccountsResponseSchema)` to create a new message.
  */
 export const ListAccountsResponseSchema: GenMessage<ListAccountsResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_hosting, 4);
+  messageDesc(file_innkeeper_hosting_v1_hosting, 5);
 
 /**
  * CreateAccountRequest describes a new account.
@@ -267,7 +337,7 @@ export type CreateAccountRequest = Message<"innkeeper.hosting.v1.CreateAccountRe
  * Use `create(CreateAccountRequestSchema)` to create a new message.
  */
 export const CreateAccountRequestSchema: GenMessage<CreateAccountRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_hosting, 5);
+  messageDesc(file_innkeeper_hosting_v1_hosting, 6);
 
 /**
  * CreateAccountResponse holds the new account.
@@ -286,7 +356,7 @@ export type CreateAccountResponse = Message<"innkeeper.hosting.v1.CreateAccountR
  * Use `create(CreateAccountResponseSchema)` to create a new message.
  */
 export const CreateAccountResponseSchema: GenMessage<CreateAccountResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_hosting, 6);
+  messageDesc(file_innkeeper_hosting_v1_hosting, 7);
 
 /**
  * UpdateAccountRequest changes an account's limits.
@@ -310,7 +380,7 @@ export type UpdateAccountRequest = Message<"innkeeper.hosting.v1.UpdateAccountRe
  * Use `create(UpdateAccountRequestSchema)` to create a new message.
  */
 export const UpdateAccountRequestSchema: GenMessage<UpdateAccountRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_hosting, 7);
+  messageDesc(file_innkeeper_hosting_v1_hosting, 8);
 
 /**
  * UpdateAccountResponse holds the changed account.
@@ -329,7 +399,7 @@ export type UpdateAccountResponse = Message<"innkeeper.hosting.v1.UpdateAccountR
  * Use `create(UpdateAccountResponseSchema)` to create a new message.
  */
 export const UpdateAccountResponseSchema: GenMessage<UpdateAccountResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_hosting, 8);
+  messageDesc(file_innkeeper_hosting_v1_hosting, 9);
 
 /**
  * RemoveAccountRequest names the account to remove.
@@ -364,7 +434,7 @@ export type RemoveAccountRequest = Message<"innkeeper.hosting.v1.RemoveAccountRe
  * Use `create(RemoveAccountRequestSchema)` to create a new message.
  */
 export const RemoveAccountRequestSchema: GenMessage<RemoveAccountRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_hosting, 9);
+  messageDesc(file_innkeeper_hosting_v1_hosting, 10);
 
 /**
  * @generated from message innkeeper.hosting.v1.RemoveAccountResponse
@@ -383,7 +453,7 @@ export type RemoveAccountResponse = Message<"innkeeper.hosting.v1.RemoveAccountR
  * Use `create(RemoveAccountResponseSchema)` to create a new message.
  */
 export const RemoveAccountResponseSchema: GenMessage<RemoveAccountResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_hosting, 10);
+  messageDesc(file_innkeeper_hosting_v1_hosting, 11);
 
 /**
  * @generated from message innkeeper.hosting.v1.KeepAccountRequest
@@ -400,7 +470,7 @@ export type KeepAccountRequest = Message<"innkeeper.hosting.v1.KeepAccountReques
  * Use `create(KeepAccountRequestSchema)` to create a new message.
  */
 export const KeepAccountRequestSchema: GenMessage<KeepAccountRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_hosting, 11);
+  messageDesc(file_innkeeper_hosting_v1_hosting, 12);
 
 /**
  * @generated from message innkeeper.hosting.v1.KeepAccountResponse
@@ -413,7 +483,7 @@ export type KeepAccountResponse = Message<"innkeeper.hosting.v1.KeepAccountRespo
  * Use `create(KeepAccountResponseSchema)` to create a new message.
  */
 export const KeepAccountResponseSchema: GenMessage<KeepAccountResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_hosting, 12);
+  messageDesc(file_innkeeper_hosting_v1_hosting, 13);
 
 /**
  * AccountState says how far an account's server got with it.

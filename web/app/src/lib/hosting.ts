@@ -13,6 +13,7 @@ export const limitRanges = {
   cpuPercent: { min: 10, max: 6400 },
   memoryMiB: { min: 128, max: 256 * 1024 },
   processes: { min: 10, max: 10_000 },
+  diskGiB: { min: 0.25, max: 1024 * 1024 },
 } as const;
 
 /** An account name: 3 to 16 lowercase letters and digits, starting with a letter. */
@@ -119,6 +120,38 @@ export function describeLimits(limits: Limits | undefined): string {
   ].join(" · ");
 }
 
+/** What an account has on the disk, and may have, such as "3.2 GiB of 10 GiB". */
+export function describeDisk(account: Pick<Account, "disk" | "limits">): string {
+  const limit = account.limits?.diskBytes ?? 0n;
+  const most = limit > 0n ? formatBytes(limit) : "no limit";
+  const disk = account.disk;
+  if (!disk) return limit > 0n ? `Up to ${most}` : "No limit";
+  const used = formatBytes(disk.usedBytes);
+  return limit > 0n ? `${used} of ${most}` : `${used}, ${most}`;
+}
+
+/** The number of files, once that runs out before the space does. */
+export function describeFiles(account: Pick<Account, "disk" | "limits">): string | undefined {
+  const { disk, limits } = account;
+  if (!disk || !limits?.diskBytes || disk.filesLimit === 0n) return undefined;
+  const files = Number(disk.files) / Number(disk.filesLimit);
+  if (files < 0.8 || files < Number(disk.usedBytes) / Number(limits.diskBytes)) return undefined;
+  const n = (v: bigint) => v.toLocaleString("en");
+  return `${n(disk.files)} of ${n(disk.filesLimit)} files and folders`;
+}
+
+/** Whether an account has a limit on disk space that its server does not hold it to yet. */
+export const isDiskLimitIdle = (account: Pick<Account, "diskLimited" | "limits" | "state">) =>
+  !account.diskLimited &&
+  account.state !== AccountState.SERVER_REMOVED &&
+  (account.limits?.diskBytes ?? 0n) > 0n;
+
+/** The accounts by what they have on the disk, the most first, and those that nobody measured last. */
+export function byDiskSpace(accounts: Account[]): Account[] {
+  const used = (a: Account) => a.disk?.usedBytes ?? -1n;
+  return accounts.toSorted((a, b) => (used(a) === used(b) ? 0 : used(a) < used(b) ? 1 : -1));
+}
+
 /** A server in the drop-down list, such as "web-1 (online, 3 accounts)". */
 export function describeServer(server: Server): string {
   const count = `${server.accounts} ${server.accounts === 1 ? "account" : "accounts"}`;
@@ -130,15 +163,18 @@ export interface LimitsDraft {
   cpuPercent: string;
   memoryMiB: string;
   processes: string;
+  /** Empty for no limit. */
+  diskGiB: string;
 }
 
 /** The draft that shows limits. */
 export function draftFrom(limits: Limits | undefined): LimitsDraft {
-  if (!limits) return { cpuPercent: "", memoryMiB: "", processes: "" };
+  if (!limits) return { cpuPercent: "", memoryMiB: "", processes: "", diskGiB: "" };
   return {
     cpuPercent: String(limits.cpuPercent),
     memoryMiB: String(limits.memoryBytes / MiB),
     processes: String(limits.processes),
+    diskGiB: limits.diskBytes ? String(Number(limits.diskBytes / MiB) / 1024) : "",
   };
 }
 
@@ -171,8 +207,23 @@ export function limitsFrom(draft: LimitsDraft): { limits: Limits } | { error: st
       error: `Processes must be a whole number from ${r.processes.min} to ${r.processes.max}.`,
     };
   }
+  let diskBytes = 0n;
+  if (draft.diskGiB.trim() !== "") {
+    const gib = Number(draft.diskGiB.trim());
+    if (!(gib >= r.diskGiB.min && gib <= r.diskGiB.max)) {
+      return {
+        error: `Disk space must be a number from ${r.diskGiB.min} to ${r.diskGiB.max} GiB, or empty for no limit.`,
+      };
+    }
+    diskBytes = BigInt(Math.round(gib * 1024)) * MiB;
+  }
   return {
-    limits: create(LimitsSchema, { cpuPercent, memoryBytes: BigInt(memoryMiB) * MiB, processes }),
+    limits: create(LimitsSchema, {
+      cpuPercent,
+      memoryBytes: BigInt(memoryMiB) * MiB,
+      processes,
+      diskBytes,
+    }),
   };
 }
 
@@ -181,6 +232,7 @@ export function sameLimits(a: Limits | undefined, b: Limits | undefined): boolea
   return (
     a?.cpuPercent === b?.cpuPercent &&
     a?.memoryBytes === b?.memoryBytes &&
-    a?.processes === b?.processes
+    a?.processes === b?.processes &&
+    (a?.diskBytes ?? 0n) === (b?.diskBytes ?? 0n)
   );
 }

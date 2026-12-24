@@ -180,6 +180,8 @@ message ProjectPoint {
   // Bytes a second.
   uint64 disk_read = 5;
   uint64 disk_written = 6;
+  // Space on the disk, in bytes. Unset where the server has no disk quotas.
+  optional uint64 disk_used = 7;
 }
 
 message ListSiteTrafficRequest {

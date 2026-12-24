@@ -65,15 +65,20 @@ func (q *Queries) DeleteOldSiteSamples(ctx context.Context, arg DeleteOldSiteSam
 }
 
 const insertProjectSamples = `-- name: InsertProjectSamples :exec
-INSERT INTO project_samples (account_id, minutes, at, seconds, cpu, memory, processes, disk_read, disk_written)
-SELECT a.id, 1, $1, $2, s.cpu, s.memory, s.processes, s.disk_read, s.disk_written
+INSERT INTO project_samples (account_id, minutes, at, seconds, cpu, memory, processes, disk_read, disk_written,
+    disk_used, disk_limit, files, files_limit)
+SELECT a.id, 1, $1, $2, s.cpu, s.memory, s.processes, s.disk_read, s.disk_written,
+    -- -1 is what was not measured.
+    NULLIF(s.disk_used, -1), CASE WHEN s.disk_used >= 0 THEN s.disk_limit END,
+    CASE WHEN s.disk_used >= 0 THEN s.files END, CASE WHEN s.disk_used >= 0 THEN s.files_limit END
 FROM (
     SELECT unnest($3::uuid[]) AS account_id, unnest($4::bigint[]) AS cpu, unnest($5::bigint[]) AS memory,
         unnest($6::integer[]) AS processes, unnest($7::bigint[]) AS disk_read,
-        unnest($8::bigint[]) AS disk_written
+        unnest($8::bigint[]) AS disk_written, unnest($9::bigint[]) AS disk_used,
+        unnest($10::bigint[]) AS disk_limit, unnest($11::bigint[]) AS files, unnest($12::bigint[]) AS files_limit
 ) s
 JOIN hosting_accounts a ON a.id = s.account_id
-WHERE a.node_id = $9 AND a.deleted_at IS NULL
+WHERE a.node_id = $13 AND a.deleted_at IS NULL
 ON CONFLICT DO NOTHING
 `
 
@@ -86,6 +91,10 @@ type InsertProjectSamplesParams struct {
 	Processes   []int32
 	DiskRead    []int64
 	DiskWritten []int64
+	DiskUsed    []int64
+	DiskLimit   []int64
+	Files       []int64
+	FilesLimit  []int64
 	NodeID      uuid.UUID
 }
 
@@ -100,6 +109,10 @@ func (q *Queries) InsertProjectSamples(ctx context.Context, arg InsertProjectSam
 		arg.Processes,
 		arg.DiskRead,
 		arg.DiskWritten,
+		arg.DiskUsed,
+		arg.DiskLimit,
+		arg.Files,
+		arg.FilesLimit,
 		arg.NodeID,
 	)
 	return err
@@ -268,7 +281,9 @@ SELECT date_bin(make_interval(secs => $1), at, 'epoch')::timestamptz AS step_at,
     avg(memory)::bigint AS memory,
     avg(processes)::integer AS processes,
     (sum(disk_read) / sum(seconds))::bigint AS disk_read,
-    (sum(disk_written) / sum(seconds))::bigint AS disk_written
+    (sum(disk_written) / sum(seconds))::bigint AS disk_written,
+    -- -1 where it was not measured.
+    COALESCE(avg(disk_used), -1)::bigint AS disk_used
 FROM project_samples
 WHERE account_id = $2 AND minutes = $3 AND at >= $4 AND at < $5
 GROUP BY 1
@@ -290,6 +305,7 @@ type ProjectPointsRow struct {
 	Processes   int32
 	DiskRead    int64
 	DiskWritten int64
+	DiskUsed    int64
 }
 
 func (q *Queries) ProjectPoints(ctx context.Context, arg ProjectPointsParams) ([]ProjectPointsRow, error) {
@@ -314,6 +330,7 @@ func (q *Queries) ProjectPoints(ctx context.Context, arg ProjectPointsParams) ([
 			&i.Processes,
 			&i.DiskRead,
 			&i.DiskWritten,
+			&i.DiskUsed,
 		); err != nil {
 			return nil, err
 		}
@@ -326,15 +343,17 @@ func (q *Queries) ProjectPoints(ctx context.Context, arg ProjectPointsParams) ([
 }
 
 const rollUpProjectSamples = `-- name: RollUpProjectSamples :exec
-INSERT INTO project_samples (account_id, minutes, at, seconds, cpu, memory, processes, disk_read, disk_written)
+INSERT INTO project_samples (account_id, minutes, at, seconds, cpu, memory, processes, disk_read, disk_written,
+    disk_used, disk_limit, files, files_limit)
 SELECT account_id, 60, date_bin('1 hour', m.at, 'epoch'), sum(seconds), sum(cpu), avg(memory), avg(processes),
-    sum(disk_read), sum(disk_written)
+    sum(disk_read), sum(disk_written), avg(disk_used), avg(disk_limit), avg(files), avg(files_limit)
 FROM project_samples m
 WHERE m.minutes = 1 AND m.at >= $1
 GROUP BY 1, 3
 ON CONFLICT (account_id, minutes, at) DO UPDATE SET
     seconds = EXCLUDED.seconds, cpu = EXCLUDED.cpu, memory = EXCLUDED.memory, processes = EXCLUDED.processes,
-    disk_read = EXCLUDED.disk_read, disk_written = EXCLUDED.disk_written
+    disk_read = EXCLUDED.disk_read, disk_written = EXCLUDED.disk_written, disk_used = EXCLUDED.disk_used,
+    disk_limit = EXCLUDED.disk_limit, files = EXCLUDED.files, files_limit = EXCLUDED.files_limit
 `
 
 func (q *Queries) RollUpProjectSamples(ctx context.Context, since time.Time) error {

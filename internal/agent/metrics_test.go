@@ -13,6 +13,7 @@ import (
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	nodev1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/node/v1"
 	"github.com/yacineoualid/innkeeper/internal/agent/measure"
+	"github.com/yacineoualid/innkeeper/internal/agent/quota"
 	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
 	"github.com/yacineoualid/innkeeper/internal/hosting/site"
@@ -27,12 +28,14 @@ func TestMetrics(t *testing.T) {
 		return []*agentv1.DesiredObject{
 			{Id: "a", Spec: &agentv1.DesiredObject_Account{Account: &agentv1.AccountSpec{Uid: 100000}}},
 			{Id: "b", Spec: &agentv1.DesiredObject_Account{Account: &agentv1.AccountSpec{Uid: 100001}}},
+			{Id: "idle", Spec: &agentv1.DesiredObject_Account{Account: &agentv1.AccountSpec{Uid: 100003}}},
+			{Id: "new", Spec: &agentv1.DesiredObject_Account{Account: &agentv1.AccountSpec{Uid: 100004}}},
 			{Id: "gone", Deleted: true, Spec: &agentv1.DesiredObject_Account{Account: &agentv1.AccountSpec{Uid: 100002}}},
 		}
 	})
 	m.now = func() time.Time { return now }
 	m.measure = func(at time.Time, uids []uint32) (measure.Sample, bool) {
-		if slices.Sort(uids); !at.Equal(now) || !slices.Equal(uids, []uint32{100000, 100001}) {
+		if slices.Sort(uids); !at.Equal(now) || !slices.Equal(uids, []uint32{100000, 100001, 100003, 100004}) {
 			t.Errorf("measured %v at %v", uids, at)
 		}
 		return measure.Sample{Took: took, Server: measure.Server{CPU: 0.5, Disks: []measure.Disk{{Path: "/\xff", Size: 10, Used: 5}}}, Projects: map[uint32]measure.Project{
@@ -42,6 +45,10 @@ func TestMetrics(t *testing.T) {
 	m.services = func(context.Context) []*agentv1.ServiceSample { return nil }
 	m.traffic = func(context.Context) (edgeapi.TrafficReport, error) {
 		return edgeapi.TrafficReport{}, edgeapi.ErrNotRunning
+	}
+
+	m.disk = func() map[uint32]quota.Use {
+		return map[uint32]quota.Use{100000: {Bytes: 70, BytesLimit: 90, Files: 7, FilesLimit: 9}, 100003: {}}
 	}
 
 	if m.report() != nil {
@@ -58,9 +65,16 @@ func TestMetrics(t *testing.T) {
 	if at := s.GetAt().AsTime(); at.Format("15:04:05.000") != "10:00:00.000" || s.GetMeasured().AsDuration() != time.Minute {
 		t.Errorf("the sample is of %v, %v", at, s.GetMeasured().AsDuration())
 	}
-	if len(s.GetProjects()) != 2 || s.GetProjects()[0].GetAccountId() != "a" || s.GetProjects()[0].GetCpu().AsDuration() != time.Second ||
+	// Files take space also where nothing runs.
+	if len(s.GetProjects()) != 3 || s.GetProjects()[0].GetAccountId() != "a" || s.GetProjects()[0].GetCpu().AsDuration() != time.Second ||
 		s.GetServer().GetCpu() != 0.5 || s.GetServer().GetDisks()[0].GetPath() != "/?" {
 		t.Errorf("sample %v", s)
+	}
+	if d := s.GetProjects()[0].GetDisk(); d.GetUsedBytes() != 70 || d.GetLimitBytes() != 90 || d.GetFiles() != 7 || d.GetFilesLimit() != 9 {
+		t.Errorf("on the disk: %v", d)
+	}
+	if s.GetProjects()[1].GetDisk() != nil || s.GetProjects()[2].GetAccountId() != "idle" || s.GetProjects()[2].GetDisk() == nil {
+		t.Errorf("projects %v", s.GetProjects())
 	}
 
 	// While the control plane is away, the last hour is kept, and sent in

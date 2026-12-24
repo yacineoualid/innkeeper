@@ -3,13 +3,16 @@
 import { Field } from "@innkeeper/ui";
 import { type LimitsDraft, limitRanges } from "../../lib/hosting.ts";
 
-/** The three limits of an account, as number inputs. */
+/** The limits of an account, as number inputs. */
 export function LimitsFields({
   legend,
   draft,
+  diskLimited,
   onChange,
 }: {
   legend: string;
+  /** Whether the server holds accounts to their limit on disk space. */
+  diskLimited: boolean;
   draft: LimitsDraft;
   onChange: (draft: LimitsDraft) => void;
 }) {
@@ -17,7 +20,7 @@ export function LimitsFields({
   return (
     <fieldset className="flex flex-col gap-2">
       <legend className="mb-2 text-sm font-medium">{legend}</legend>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Field
           label="CPU (percent)"
           hint={`100 is one core; ${r.cpuPercent.min} to ${r.cpuPercent.max}.`}
@@ -48,7 +51,24 @@ export function LimitsFields({
           value={draft.processes}
           onChange={(e) => onChange({ ...draft, processes: e.target.value })}
         />
+        <Field
+          label="Disk space (GiB)"
+          hint="With its containers, without its databases. Empty for no limit."
+          type="number"
+          inputMode="decimal"
+          step="any"
+          min={r.diskGiB.min}
+          max={r.diskGiB.max}
+          value={draft.diskGiB}
+          onChange={(e) => onChange({ ...draft, diskGiB: e.target.value })}
+        />
       </div>
+      {!diskLimited && draft.diskGiB.trim() !== "" && (
+        <p className="text-xs text-fg-muted">
+          Disk limits are off on the server. This one is kept, and holds once they are turned on, on
+          the server’s page.
+        </p>
+      )}
     </fieldset>
   );
 }

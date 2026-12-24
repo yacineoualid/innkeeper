@@ -10,12 +10,17 @@ ON CONFLICT DO NOTHING;
 
 -- name: InsertProjectSamples :exec
 -- Only for projects that are on the node that says so.
-INSERT INTO project_samples (account_id, minutes, at, seconds, cpu, memory, processes, disk_read, disk_written)
-SELECT a.id, 1, @at, @seconds, s.cpu, s.memory, s.processes, s.disk_read, s.disk_written
+INSERT INTO project_samples (account_id, minutes, at, seconds, cpu, memory, processes, disk_read, disk_written,
+    disk_used, disk_limit, files, files_limit)
+SELECT a.id, 1, @at, @seconds, s.cpu, s.memory, s.processes, s.disk_read, s.disk_written,
+    -- -1 is what was not measured.
+    NULLIF(s.disk_used, -1), CASE WHEN s.disk_used >= 0 THEN s.disk_limit END,
+    CASE WHEN s.disk_used >= 0 THEN s.files END, CASE WHEN s.disk_used >= 0 THEN s.files_limit END
 FROM (
     SELECT unnest(@account_ids::uuid[]) AS account_id, unnest(@cpu::bigint[]) AS cpu, unnest(@memory::bigint[]) AS memory,
         unnest(@processes::integer[]) AS processes, unnest(@disk_read::bigint[]) AS disk_read,
-        unnest(@disk_written::bigint[]) AS disk_written
+        unnest(@disk_written::bigint[]) AS disk_written, unnest(@disk_used::bigint[]) AS disk_used,
+        unnest(@disk_limit::bigint[]) AS disk_limit, unnest(@files::bigint[]) AS files, unnest(@files_limit::bigint[]) AS files_limit
 ) s
 JOIN hosting_accounts a ON a.id = s.account_id
 WHERE a.node_id = @node_id AND a.deleted_at IS NULL
@@ -41,15 +46,17 @@ ON CONFLICT (node_id, minutes, at) DO UPDATE SET
     memory_kills = EXCLUDED.memory_kills, disks = EXCLUDED.disks, services = EXCLUDED.services;
 
 -- name: RollUpProjectSamples :exec
-INSERT INTO project_samples (account_id, minutes, at, seconds, cpu, memory, processes, disk_read, disk_written)
+INSERT INTO project_samples (account_id, minutes, at, seconds, cpu, memory, processes, disk_read, disk_written,
+    disk_used, disk_limit, files, files_limit)
 SELECT account_id, 60, date_bin('1 hour', m.at, 'epoch'), sum(seconds), sum(cpu), avg(memory), avg(processes),
-    sum(disk_read), sum(disk_written)
+    sum(disk_read), sum(disk_written), avg(disk_used), avg(disk_limit), avg(files), avg(files_limit)
 FROM project_samples m
 WHERE m.minutes = 1 AND m.at >= @since
 GROUP BY 1, 3
 ON CONFLICT (account_id, minutes, at) DO UPDATE SET
     seconds = EXCLUDED.seconds, cpu = EXCLUDED.cpu, memory = EXCLUDED.memory, processes = EXCLUDED.processes,
-    disk_read = EXCLUDED.disk_read, disk_written = EXCLUDED.disk_written;
+    disk_read = EXCLUDED.disk_read, disk_written = EXCLUDED.disk_written, disk_used = EXCLUDED.disk_used,
+    disk_limit = EXCLUDED.disk_limit, files = EXCLUDED.files, files_limit = EXCLUDED.files_limit;
 
 -- name: DeleteOldServerSamples :execrows
 DELETE FROM server_samples WHERE (minutes = 1 AND at < @minutes_before) OR at < @hours_before;
@@ -90,7 +97,9 @@ SELECT date_bin(make_interval(secs => @step), at, 'epoch')::timestamptz AS step_
     avg(memory)::bigint AS memory,
     avg(processes)::integer AS processes,
     (sum(disk_read) / sum(seconds))::bigint AS disk_read,
-    (sum(disk_written) / sum(seconds))::bigint AS disk_written
+    (sum(disk_written) / sum(seconds))::bigint AS disk_written,
+    -- -1 where it was not measured.
+    COALESCE(avg(disk_used), -1)::bigint AS disk_used
 FROM project_samples
 WHERE account_id = @account_id AND minutes = @minutes AND at >= @since AND at < @until
 GROUP BY 1
