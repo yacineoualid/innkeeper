@@ -283,3 +283,59 @@ func TestAssembleRefuses(t *testing.T) {
 		}
 	})
 }
+
+// TestVersion: what is built after a release has a higher version than it, so
+// that its packages can be installed over the release's.
+func TestVersion(t *testing.T) {
+	dir, git := repository(t)
+	script, err := filepath.Abs("../../scripts/version.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	version := func() string {
+		t.Helper()
+		cmd := exec.Command("bash", script)
+		cmd.Dir = dir
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("version.sh: %v\n%s", err, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	commit := func() { git("commit", "-q", "--allow-empty", "-m", "chore: something") }
+
+	var got []string
+	git("init", "-q")
+	commit()
+	got = append(got, version())
+	for _, tag := range []string{"v0.1.0-rc.1", "v0.1.0", "v0.1.1"} {
+		commit()
+		git("tag", tag)
+		got = append(got, version())
+		commit()
+		commit()
+		got = append(got, version())
+	}
+	if err := os.WriteFile(filepath.Join(dir, "file"), []byte("one"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	git("add", "file")
+	got = append(got, version())
+
+	want := []string{
+		"0.0.0-dev", "0.1.0-rc.1", "0.1.0-rc.1.dev.2", "0.1.0", "0.1.1-dev.2", "0.1.1", "0.1.2-dev.2", "0.1.2-dev.2.dirty",
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("versions = %q, want %q", got, want)
+	}
+	if _, err := exec.LookPath("dpkg"); err != nil {
+		t.Skip("dpkg is not installed")
+	}
+	// A Debian package has "~" where a version has "-".
+	debian := func(v string) string { return strings.Replace(v, "-", "~", 1) }
+	for i := 1; i < len(want); i++ {
+		if err := exec.Command("dpkg", "--compare-versions", debian(want[i-1]), "lt", debian(want[i])).Run(); err != nil {
+			t.Errorf("for apt, %s is not lower than %s", want[i-1], want[i])
+		}
+	}
+}

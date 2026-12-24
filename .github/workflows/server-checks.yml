@@ -257,6 +257,100 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  # From v0.1.0 on, every release can be installed over the one before it, and
+  # keeps the data (docs/alpha.md). The last release goes the way of its own exit
+  # check, then this commit's packages are installed over it, and all of it must
+  # still run.
+  update:
+    name: Update from the last release, Ubuntu 24.04
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      actions: read # download this run's artefacts
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Get the packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --name server-checks-files --dir dist
+          chmod +x dist/tools/*
+      - name: Find the last release
+        id: last
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # The newest, pre-releases included.
+          tag=$(gh release list --exclude-drafts --limit 1 --json tagName --jq '.[0].tagName // ""')
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if [[ -z $tag ]]; then
+            printf '### Update from the last release\n\nNot run: there is no release yet.\n' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Get it, with its own checks
+        if: steps.last.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ steps.last.outputs.tag }}
+        run: |
+          git fetch --depth 1 origin "refs/tags/$TAG:refs/tags/$TAG"
+          git worktree add last "$TAG"
+          gh release download "$TAG" --dir last/dist --pattern '*_amd64.deb' --pattern SHA256SUMS
+          cp -r dist/tools last/dist/
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: steps.last.outputs.tag != ''
+        with:
+          package_json_file: last/web/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.last.outputs.tag != ''
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: last/web/pnpm-lock.yaml
+      - name: Install the browser test
+        if: steps.last.outputs.tag != ''
+        working-directory: last/web
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --filter @innkeeper/e2e exec playwright install --with-deps chromium
+      - name: Install it
+        if: steps.last.outputs.tag != ''
+        run: |
+          link=$(sudo last/test/server/server.sh install-named last/dist)
+          {
+            echo "IK_SETUP_URL=$link"
+            echo "IK_TRUST=$(sudo last/test/server/server.sh trust)"
+          } >> "$GITHUB_ENV"
+      - name: Its exit check, then the update to this commit
+        if: steps.last.outputs.tag != ''
+        working-directory: last/web
+        env:
+          IK_SITE_DOMAIN: innkeeper.test
+          IK_PUBLIC_IPV4: 192.0.2.10
+          IK_THEN: sudo ${{ github.workspace }}/test/server/server.sh upgrade-named ${{ github.workspace }}/dist
+        run: pnpm --filter @innkeeper/e2e exit
+      - name: Report
+        if: always() && steps.last.outputs.tag != ''
+        run: |
+          { printf '### Update from the last release\n\n'; sudo test/server/server.sh report; } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Collect the logs
+        if: always() && steps.last.outputs.tag != ''
+        run: sudo test/server/server.sh logs "$RUNNER_TEMP/logs"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && steps.last.outputs.tag != ''
+        with:
+          name: server-checks-update
+          path: |
+            ${{ runner.temp }}/logs
+            last/web/e2e/playwright-report
+            last/web/e2e/test-results
+          if-no-files-found: ignore
+          retention-days: 14
+
   static-files:
     name: Static-file spike, Ubuntu 24.04
     needs: build

@@ -9,7 +9,7 @@ export GOTOOLCHAIN := go1.27.5
 export CGO_ENABLED := 0
 
 MODULE  := github.com/yacineoualid/innkeeper
-VERSION ?= $(or $(shell git describe --tags --match 'v*' --dirty 2>/dev/null | sed 's/^v//'),0.0.0-dev)
+VERSION ?= $(shell scripts/version.sh)
 COMMIT  ?= $(shell git rev-parse HEAD 2>/dev/null)
 # Builds are reproducible (ADR-0015): times come from the last commit, not the
 # clock. nFPM reads SOURCE_DATE_EPOCH for the times inside the packages.
