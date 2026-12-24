@@ -47,8 +47,11 @@ func TestBadArguments(t *testing.T) {
 		{"recovery-url", "--env-file", ""},             // no address
 		{"join-token", "--env-file", ""},               // no roles
 		{"backup-access", "--env-file", ""},            // no project
-		{"setup-answers", "--env-file", ""},            // no file
-		{"--env-file", "", "--file", "setup.yaml"},     // a setup-answers flag
+		{"guard", "--env-file", ""},                    // nothing to do
+		{"guard", "unban", "--env-file", ""},           // no address
+		{"guard", "unban", "example.com", "--env-file", ""},
+		{"setup-answers", "--env-file", ""},        // no file
+		{"--env-file", "", "--file", "setup.yaml"}, // a setup-answers flag
 		{"--env-file", "", "--agent-address", "nonsense"},
 	} {
 		if code, _, _ := run(t, args...); code != 2 {
@@ -279,6 +282,32 @@ func TestReadInput(t *testing.T) {
 	b, err := readInput("-", strings.NewReader("purpose: own\n"))
 	if err != nil || string(b) != "purpose: own\n" {
 		t.Errorf("readInput(-) = %q, %v", b, err)
+	}
+}
+
+func TestGuardUnban(t *testing.T) {
+	dbURL := storetest.NewDatabase(t)
+	unban := func(address string) (int, string, string) {
+		t.Helper()
+		return run(t, "guard", "unban", address, "--env-file", "", "--database-url", dbURL)
+	}
+	if code, out, stderr := unban("192.0.2.7"); code != 0 || out != "192.0.2.7 is not banned.\n" {
+		t.Fatalf("without a ban: %d %q %s", code, out, stderr)
+	}
+	st, err := store.Open(t.Context(), dbURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	if _, err := st.Pool().Exec(t.Context(), "INSERT INTO bans (network, service, failures, began_at, ends_at) VALUES ('192.0.2.7', 'ssh', 5, now(), now() + interval '1 hour')"); err != nil {
+		t.Fatal(err)
+	}
+	if code, out, stderr := unban("192.0.2.7"); code != 0 || !strings.HasPrefix(out, "192.0.2.7 is not banned any longer.") {
+		t.Errorf("with a ban: %d %q %s", code, out, stderr)
+	}
+	var lifted bool
+	if err := st.Pool().QueryRow(t.Context(), "SELECT lifted_at IS NOT NULL FROM bans").Scan(&lifted); err != nil || !lifted {
+		t.Errorf("lifted: %t, %v", lifted, err)
 	}
 }
 

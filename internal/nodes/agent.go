@@ -37,6 +37,14 @@ var errBadJoinToken = connect.NewError(connect.CodeNotFound,
 
 // Enroll uses up a join token and returns the new node's certificate.
 func (h enrollHandler) Enroll(ctx context.Context, req *agentv1.EnrollRequest) (*agentv1.EnrollResponse, error) {
+	res, err := h.enroll(ctx, req)
+	if errors.Is(err, errBadJoinToken) && h.s.wrongToken != nil {
+		h.s.wrongToken(ctx, auth.PeerAddr(ctx))
+	}
+	return res, err
+}
+
+func (h enrollHandler) enroll(ctx context.Context, req *agentv1.EnrollRequest) (*agentv1.EnrollResponse, error) {
 	s := h.s
 	secret, err := base64.RawURLEncoding.DecodeString(req.GetSecret())
 	if err != nil || len(secret) != pki.SecretSize {
@@ -266,6 +274,13 @@ func (h agentHandler) Connect(ctx context.Context, stream agentv1connect.AgentSe
 				}
 				if err := s.metrics(ctx, id, msg.Metrics); err != nil && ctx.Err() == nil {
 					s.log.ErrorContext(ctx, "could not keep a node's numbers", "node", id, "error", err)
+				}
+			case *agentv1.ConnectRequest_SignIns:
+				if s.signIns == nil {
+					break
+				}
+				if err := s.signIns(ctx, id, msg.SignIns); err != nil && ctx.Err() == nil {
+					s.log.ErrorContext(ctx, "could not count a node's failed sign-ins", "node", id, "error", err)
 				}
 			case *agentv1.ConnectRequest_Response:
 				s.conns.answer(id, msg.Response)

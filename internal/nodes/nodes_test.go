@@ -10,11 +10,13 @@ import (
 	"crypto/x509"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"maps"
 	"net"
 	"net/http"
+	"net/netip"
 	"slices"
 	"strings"
 	"sync"
@@ -501,12 +503,23 @@ func TestEnroll(t *testing.T) {
 	if _, err := c.Enroll(bg, bad); code(err) != connect.CodeInvalidArgument {
 		t.Errorf("Enroll with a bad CSR = %v, want InvalidArgument", err)
 	}
+	wrong := 0
+	h.svc.OnWrongToken(func(_ context.Context, addr netip.Addr) {
+		if !addr.IsLoopback() {
+			t.Errorf("a wrong token from %v", addr)
+		}
+		wrong++
+	})
 	for _, secret := range []string{"", "!!!", strings.Repeat("A", 43)} {
 		req := enrollRequest(t, tok)
 		req.Secret = secret
 		if _, err := c.Enroll(bg, req); code(err) != connect.CodeNotFound {
 			t.Errorf("Enroll with secret %q = %v, want NotFound", secret, err)
 		}
+	}
+
+	if wrong != 3 {
+		t.Errorf("told of %d wrong tokens", wrong)
 	}
 
 	n := h.enroll(tok, "web-1")
@@ -579,6 +592,11 @@ func TestStream(t *testing.T) {
 		}
 		return errors.New("the disk is full")
 	})
+	tried := make(chan string, 1)
+	h.svc.OnSignIns(func(_ context.Context, node uuid.UUID, r *agentv1.SignInReport) error {
+		tried <- fmt.Sprint(node, " ", r.GetAttempts()[0].GetAddress())
+		return errors.New("the disk is full")
+	})
 	stream, welcome := h.open(n)
 	if welcome.GetNodeId() != n.id.String() || welcome.GetHeartbeatInterval().AsDuration() != 5*time.Second ||
 		welcome.GetControlPlaneVersion() != version.Version {
@@ -602,6 +620,11 @@ func TestStream(t *testing.T) {
 	}}}); err != nil {
 		t.Fatal(err)
 	}
+	if err := stream.Send(&agentv1.ConnectRequest{Message: &agentv1.ConnectRequest_SignIns{SignIns: &agentv1.SignInReport{
+		Attempts: []*agentv1.SignInAttempts{{Address: "192.0.2.7", Failed: 1}},
+	}}}); err != nil {
+		t.Fatal(err)
+	}
 	if err := stream.Send(&agentv1.ConnectRequest{Message: &agentv1.ConnectRequest_FactsChanged{FactsChanged: &agentv1.FactsChanged{
 		Facts: &nodev1.NodeFacts{Hostname: "web-1", Kernel: "6.13", Cpus: 8},
 	}}}); err != nil {
@@ -617,6 +640,14 @@ func TestStream(t *testing.T) {
 		}
 	default:
 		t.Error("the numbers were not passed on")
+	}
+	select {
+	case got := <-tried:
+		if got != n.id.String()+" 192.0.2.7" {
+			t.Errorf("sign-ins of %s", got)
+		}
+	default:
+		t.Error("the failed sign-ins were not passed on")
 	}
 	if seen := h.getNode(n.id).LastSeenAt; seen == nil || !seen.Equal(h.clock.Now()) {
 		t.Errorf("last seen %v, want %v", seen, h.clock.Now())

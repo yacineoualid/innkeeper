@@ -92,12 +92,12 @@ func (f *firewall) Apply(ctx context.Context, obj *agentv1.DesiredObject) Result
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	ssh, err := f.sshPorts(ctx)
+	ssh, passwords, err := f.sshd(ctx)
 	if err != nil {
 		return failed("SystemError", err.Error())
 	}
 	f.ssh, f.id = ssh, obj.GetId()
-	report := &agentv1.FirewallReport{SshPorts: ssh}
+	report := &agentv1.FirewallReport{SshPorts: ssh, SshPasswords: passwords}
 	with := func(r Result) Result {
 		r.Firewall = report
 		return r
@@ -396,9 +396,14 @@ func (f *firewall) check(ctx context.Context) {
 	}
 }
 
-// sshPorts returns the ports of sshd: those of its settings, of its socket, and
-// those that it listens on.
 func (f *firewall) sshPorts(ctx context.Context) ([]uint32, error) {
+	ports, _, err := f.sshd(ctx)
+	return ports, err
+}
+
+// sshd returns the ports of sshd, those of its settings, of its socket, and
+// those that it listens on, and whether it takes passwords.
+func (f *firewall) sshd(ctx context.Context) (ports []uint32, passwords bool, err error) {
 	var out []uint32
 	add := func(s string) {
 		if n, err := strconv.ParseUint(s, 10, 16); err == nil && n > 0 {
@@ -408,9 +413,11 @@ func (f *firewall) sshPorts(ctx context.Context) ([]uint32, error) {
 	if f.has("/usr/sbin/sshd") {
 		if s, err := f.out(ctx, "/usr/sbin/sshd", "-T"); err == nil {
 			for line := range strings.Lines(s) {
-				if p, ok := strings.CutPrefix(strings.TrimSpace(line), "port "); ok {
+				line = strings.TrimSpace(line)
+				if p, ok := strings.CutPrefix(line, "port "); ok {
 					add(p)
 				}
+				passwords = passwords || line == "passwordauthentication yes" || line == "kbdinteractiveauthentication yes"
 			}
 		} else {
 			add(strconv.FormatUint(uint64(sshPort(os.DirFS(f.path("/")))), 10))
@@ -428,7 +435,7 @@ func (f *firewall) sshPorts(ctx context.Context) ([]uint32, error) {
 	}
 	list, err := f.listeners()
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	for _, l := range list {
 		if l.program == "sshd" && l.uid == 0 {
@@ -436,7 +443,7 @@ func (f *firewall) sshPorts(ctx context.Context) ([]uint32, error) {
 		}
 	}
 	slices.Sort(out)
-	return slices.Compact(out), nil
+	return slices.Compact(out), passwords, nil
 }
 
 func sshRules(ports []uint32) []*agentv1.FirewallPort {

@@ -111,6 +111,17 @@ type BackupRepository struct {
 	CreatedAt      time.Time
 }
 
+type Ban struct {
+	ID       uuid.UUID
+	Network  netip.Prefix
+	Service  string
+	NodeID   *uuid.UUID
+	Failures int32
+	BeganAt  time.Time
+	EndsAt   time.Time
+	LiftedAt *time.Time
+}
+
 type CertificateAuthority struct {
 	ID          int16
 	Certificate []byte
@@ -219,6 +230,16 @@ type Firewall struct {
 	Trial    []byte
 	TrialAt  *time.Time
 	ChosenAt time.Time
+}
+
+type GuardNever struct {
+	Network netip.Prefix
+	Note    string
+}
+
+type GuardSetting struct {
+	Singleton bool
+	Enabled   bool
 }
 
 type HostingAccount struct {
@@ -485,6 +506,20 @@ type SetupToken struct {
 	UsedAt    *time.Time
 }
 
+type SignInFailure struct {
+	ID       int64
+	Network  netip.Prefix
+	Service  string
+	At       time.Time
+	Failures int32
+}
+
+type SignInFailureHour struct {
+	Hour     time.Time
+	Service  string
+	Failures int64
+}
+
 type Site struct {
 	ID                     uuid.UUID
 	AccountID              uuid.UUID
@@ -507,6 +542,7 @@ type Site struct {
 	LockKeySealed          []byte
 	LockSha256             []byte
 	Watched                bool
+	SignInsLimited         bool
 }
 
 type SiteCheck struct {
@@ -556,6 +592,15 @@ type SiteSample struct {
 	Time8      int64
 }
 
+type SparedAddress struct {
+	Network  netip.Prefix
+	Reason   string
+	Service  string
+	NodeID   *uuid.UUID
+	Failures int64
+	At       time.Time
+}
+
 type SshKey struct {
 	ID          uuid.UUID
 	AccountID   uuid.UUID
@@ -565,6 +610,11 @@ type SshKey struct {
 	Fingerprint string
 	CreatedBy   *uuid.UUID
 	CreatedAt   time.Time
+}
+
+type SshSignIn struct {
+	Network netip.Prefix
+	At      time.Time
 }
 
 type User struct {

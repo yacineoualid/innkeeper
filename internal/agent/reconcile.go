@@ -114,6 +114,8 @@ type worker struct {
 	requests *requests
 	// metrics measures the node.
 	metrics *metrics
+	// signIns follows attempts to sign in to it.
+	signIns *signIns
 }
 
 func newWorker(d *desired, reconcilers map[string]Reconciler, resync, retry time.Duration, log *slog.Logger) *worker {
@@ -130,6 +132,7 @@ func newWorker(d *desired, reconcilers map[string]Reconciler, resync, retry time
 		kick:        make(chan struct{}, 1),
 		report:      make(chan struct{}, 1),
 		requests:    newRequests(reconcilers),
+		signIns:     newSignIns(),
 	}
 	if d != nil {
 		w.requests.objects = d.ofKind

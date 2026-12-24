@@ -49,6 +49,9 @@ type Config struct {
 	// address. With nil, New uses auth.DefaultPublicBurst and
 	// auth.DefaultPublicRefill.
 	PublicLimiter *auth.Limiter
+	// Interceptors see each call after its access rule was checked, with the
+	// principal of whoever is signed in.
+	Interceptors []connect.ServerInterceptor
 	// Routes are plain HTTP handlers outside /rpc/, such as file downloads,
 	// by ServeMux pattern. Their requests carry the signed-in user's
 	// principal, if any (auth.PrincipalFrom); each handler decides who may
@@ -149,7 +152,7 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 }
 
 func newHandler(cfg Config, log *slog.Logger) http.Handler {
-	rpc := connect.NewServer(auth.NewInterceptor(cfg.Authenticator, cfg.PublicLimiter, log))
+	rpc := connect.NewServer(append([]connect.ServerInterceptor{auth.NewInterceptor(cfg.Authenticator, cfg.PublicLimiter, log)}, cfg.Interceptors...)...)
 	systemv1connect.RegisterSystemServiceHandler(rpc, systemService{})
 	if cfg.Register != nil {
 		cfg.Register(rpc)

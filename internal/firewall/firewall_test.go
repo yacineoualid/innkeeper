@@ -93,7 +93,7 @@ func (h *harness) ctx() context.Context {
 // spec returns what the server was told, and the object's generation.
 func (h *harness) spec() (*agentv1.FirewallSpec, int64) {
 	h.Helper()
-	row, err := h.st.Queries().GetNodeObject(bg, db.GetNodeObjectParams{NodeID: h.node, Kind: kind, ObjectID: h.node})
+	row, err := h.st.Queries().GetNodeObject(bg, db.GetNodeObjectParams{NodeID: h.node, Kind: Kind, ObjectID: h.node})
 	if err != nil {
 		h.Fatal(err)
 	}

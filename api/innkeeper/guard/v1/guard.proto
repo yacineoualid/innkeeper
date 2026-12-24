@@ -1,0 +1,162 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.guard.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+
+// GuardService shows who tries to sign in to the servers and fails, and bans
+// addresses that do so again and again (ADR-0029, decisions 12 to 17).
+service GuardService {
+  // GetGuard returns the bans, and what else is known of failed sign-ins.
+  rpc GetGuard(GetGuardRequest) returns (GetGuardResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "nodes.read";
+  }
+  // SetGuard turns bans on or off, and says which addresses are never banned.
+  // Bans of these are lifted. Turned off, all are.
+  rpc SetGuard(SetGuardRequest) returns (SetGuardResponse) {
+    option (innkeeper.options.v1.permission) = "nodes.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // LiftBan ends a ban before its time.
+  rpc LiftBan(LiftBanRequest) returns (LiftBanResponse) {
+    option (innkeeper.options.v1.permission) = "nodes.manage";
+  }
+  // GetSiteSignIns says whether the edge slows down failed sign-ins to a site's
+  // WordPress.
+  rpc GetSiteSignIns(GetSiteSignInsRequest) returns (GetSiteSignInsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
+  // SetSiteSignIns turns that off for a site, or on again.
+  rpc SetSiteSignIns(SetSiteSignInsRequest) returns (SetSiteSignInsResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+}
+
+// SignInService is what somebody tried to sign in to.
+enum SignInService {
+  SIGN_IN_SERVICE_UNSPECIFIED = 0;
+  SIGN_IN_SERVICE_SSH = 1;
+  // The panel: passkeys, and links for setup, invitations and recovery.
+  SIGN_IN_SERVICE_PANEL = 2;
+  // The port that servers join at, with a token.
+  SIGN_IN_SERVICE_SERVERS = 3;
+}
+
+message GuardSettings {
+  bool on = 1;
+  // Addresses that are never banned, besides those that Innkeeper knows.
+  repeated NeverBanned never = 2;
+}
+
+message NeverBanned {
+  // An address, or a network such as 192.0.2.0/24.
+  string address = 1;
+  // Whose it is, for people.
+  string note = 2;
+}
+
+// Ban is an address that cannot reach SSH, the panel and the port for servers.
+message Ban {
+  string id = 1;
+  // An IPv4 address, or an IPv6 network of 64 bits.
+  string address = 2;
+  // What it tried to sign in to.
+  SignInService service = 3;
+  // The server that it tried to sign in to, for SSH.
+  string server = 4;
+  // How often it failed just before.
+  uint32 failures = 5;
+  google.protobuf.Timestamp began_at = 6;
+  google.protobuf.Timestamp ends_at = 7;
+  // Set if somebody lifted it.
+  google.protobuf.Timestamp lifted_at = 8;
+}
+
+// Spared is an address that failed as often as others that are banned.
+message Spared {
+  string address = 1;
+  SignInService service = 2;
+  string server = 3;
+  // Since it was first spared.
+  uint32 failures = 4;
+  google.protobuf.Timestamp at = 5;
+  SparedReason reason = 6;
+}
+
+// SparedReason is why an address is not banned.
+enum SparedReason {
+  SPARED_REASON_UNSPECIFIED = 0;
+  // It is one of the servers.
+  SPARED_REASON_SERVER = 1;
+  // It is on the list in the settings.
+  SPARED_REASON_LISTED = 2;
+  // An owner or a system administrator signed in to the panel from it.
+  SPARED_REASON_PANEL = 3;
+  // Somebody who is not a project signed in over SSH from it.
+  SPARED_REASON_SSH = 4;
+}
+
+message FailedSignIns {
+  SignInService service = 1;
+  uint64 count = 2;
+}
+
+// GuardProblem is a server that does not have the bans.
+message GuardProblem {
+  string node_id = 1;
+  string server = 2;
+  string message = 3;
+}
+
+message GetGuardRequest {}
+
+message GetGuardResponse {
+  GuardSettings settings = 1;
+  // The bans that last, the newest first, at most 500.
+  repeated Ban bans = 2;
+  // How many there are.
+  uint32 banned = 3;
+  // The last 100 that ended within 90 days.
+  repeated Ban ended = 4;
+  repeated Spared spared = 5;
+  // Failed sign-ins of the last 24 hours, by service.
+  repeated FailedSignIns last_day = 6;
+  repeated GuardProblem problems = 7;
+  // The names of the servers that take passwords over SSH, and not keys alone.
+  repeated string password_servers = 8;
+}
+
+message SetGuardRequest {
+  GuardSettings settings = 1;
+}
+
+message SetGuardResponse {}
+
+message LiftBanRequest {
+  string id = 1;
+}
+
+message LiftBanResponse {}
+
+message GetSiteSignInsRequest {
+  string site_id = 1;
+}
+
+message GetSiteSignInsResponse {
+  // Whether the edge slows them down.
+  bool limited = 1;
+  // Whether a WordPress can be on the site: not on one that has only files.
+  bool applies = 2;
+}
+
+message SetSiteSignInsRequest {
+  string site_id = 1;
+  bool limited = 2;
+}
+
+message SetSiteSignInsResponse {}

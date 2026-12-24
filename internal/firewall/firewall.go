@@ -35,8 +35,8 @@ import (
 )
 
 const (
-	// kind is the kind of the firewall's object, whose ID is the server's.
-	kind = "firewall"
+	// Kind is the kind of the firewall's object, whose ID is the server's.
+	Kind = "firewall"
 	// trialTime is how long a server tries other settings before it goes back.
 	trialTime = 2 * time.Minute
 	// syncEvery is how often the servers' rules are compared with what they
@@ -168,8 +168,8 @@ func (s *Service) place(ctx context.Context, q *db.Queries, node uuid.UUID) (boo
 		return false, err
 	}
 	want := &agentv1.DesiredObject{Spec: &agentv1.DesiredObject_Firewall{Firewall: spec(settings, rules, f.Cautious, f.ChosenAt)}}
-	row, err := q.GetNodeObject(ctx, db.GetNodeObjectParams{NodeID: node, Kind: kind, ObjectID: node})
-	obj := nodes.Object{Kind: kind, ID: node, Generation: 1, Spec: want}
+	row, err := q.GetNodeObject(ctx, db.GetNodeObjectParams{NodeID: node, Kind: Kind, ObjectID: node})
+	obj := nodes.Object{Kind: Kind, ID: node, Generation: 1, Spec: want}
 	switch {
 	case store.IsNotFound(err):
 	case err != nil:
@@ -285,7 +285,7 @@ func (s *Service) firewall(ctx context.Context, q *db.Queries, n db.Node) (*fire
 	if err != nil {
 		return nil, err
 	}
-	row, err := q.GetNodeObject(ctx, db.GetNodeObjectParams{NodeID: n.ID, Kind: kind, ObjectID: n.ID})
+	row, err := q.GetNodeObject(ctx, db.GetNodeObjectParams{NodeID: n.ID, Kind: Kind, ObjectID: n.ID})
 	placed := !store.IsNotFound(err)
 	if err != nil && placed {
 		return nil, err

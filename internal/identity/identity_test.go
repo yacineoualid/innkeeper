@@ -14,6 +14,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -68,6 +69,8 @@ type harness struct {
 	ts    *httptest.Server
 	// adminKey is the first administrator's passkey, once created.
 	adminKey passkey
+	// wrong counts the calls with a wrong passkey, link or token.
+	wrong *atomic.Int32
 }
 
 // browser is an HTTP client with its own cookies.
@@ -96,7 +99,17 @@ func newHarness(t *testing.T) *harness {
 	if err != nil {
 		t.Fatal(err)
 	}
+	wrong := &atomic.Int32{}
 	srv, err := core.New(core.Config{
+		Interceptors: []connect.ServerInterceptor{func(next connect.ServerFunc) connect.ServerFunc {
+			return func(ctx context.Context, spec connect.Spec, stream connect.ServerStream) error {
+				err := next(ctx, spec, stream)
+				if identity.WrongCredential(err) {
+					wrong.Add(1)
+				}
+				return err
+			}
+		}},
 		Authenticator: svc,
 		// Tests make many anonymous calls from one address; core's tests
 		// cover the default limit.
@@ -111,7 +124,7 @@ func newHarness(t *testing.T) *harness {
 	}
 	ts := httptest.NewTLSServer(srv.Handler())
 	t.Cleanup(ts.Close)
-	return &harness{t: t, store: s, svc: svc, clock: clk, ts: ts}
+	return &harness{t: t, store: s, svc: svc, clock: clk, ts: ts, wrong: wrong}
 }
 
 func (h *harness) browser() *browser {

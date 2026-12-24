@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/netip"
 	"time"
 
 	"connectrpc.com/connect/v2"
@@ -162,6 +163,17 @@ type MetricsFunc func(ctx context.Context, node uuid.UUID, r *agentv1.MetricsRep
 // OnMetrics registers what to do with what nodes measure. Call it before the
 // agent listener starts.
 func (s *Service) OnMetrics(fn MetricsFunc) { s.metrics = fn }
+
+// SignInsFunc is told what came of attempts to sign in to a node over SSH
+// (ADR-0029).
+type SignInsFunc func(ctx context.Context, node uuid.UUID, r *agentv1.SignInReport) error
+
+// OnSignIns registers who is told. Call it before the service serves.
+func (s *Service) OnSignIns(fn SignInsFunc) { s.signIns = fn }
+
+// OnWrongToken registers who is told of the address of a caller whose join token
+// is wrong. Call it before the service serves.
+func (s *Service) OnWrongToken(fn func(ctx context.Context, addr netip.Addr)) { s.wrongToken = fn }
 
 // syncer sends a node's desired state on its stream.
 type syncer struct {

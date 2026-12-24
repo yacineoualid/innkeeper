@@ -119,6 +119,7 @@ func New(cfg Config, log *slog.Logger) *Agent {
 			}
 			accts.restores = newRestores(accts.backups, web, procs, apps)
 		}
+		fw := newFirewall()
 		cfg.Reconcilers = map[string]Reconciler{
 			account.Kind: accts, edgeapi.Kind: newEdge(), site.Kind: web,
 			database.Kind: dbs, database.UserKind: dbs, database.ToolsKind: toolsReconciler{web},
@@ -126,7 +127,8 @@ func New(cfg Config, log *slog.Logger) *Agent {
 			container.Kind: apps,
 
 			installation.Kind: newInstallations(procs, web),
-			FirewallKind:      newFirewall(),
+			FirewallKind:      fw,
+			GuardKind:         newGuard(fw.sshPorts),
 		}
 	}
 	if cfg.ResyncInterval == 0 {
@@ -224,6 +226,7 @@ func (a *Agent) startWorker(ctx context.Context, node uuid.UUID) *nodeWorker {
 	var wg sync.WaitGroup
 	wg.Go(func() { w.run(ctx) })
 	wg.Go(func() { w.metrics.run(ctx) })
+	wg.Go(func() { w.signIns.run(ctx) })
 	for _, r := range a.cfg.Reconcilers {
 		if b, ok := r.(backgrounder); ok {
 			wg.Go(func() { b.background(ctx) })
@@ -354,6 +357,7 @@ func (a *Agent) session(ctx context.Context, id *Identity, w *worker) (connected
 	// The control plane may have missed statuses while the stream was down.
 	w.resendAll()
 	w.metrics.wake()
+	w.signIns.wake()
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 	heartbeat := &agentv1.ConnectRequest{Message: &agentv1.ConnectRequest_Heartbeat{Heartbeat: &agentv1.Heartbeat{}}}
@@ -414,6 +418,13 @@ func (a *Agent) session(ctx context.Context, id *Identity, w *worker) (connected
 					return true, sendErr(err)
 				}
 				w.metrics.sent(r)
+			}
+		case <-w.signIns.ready:
+			for r := w.signIns.take(); r != nil; r = w.signIns.take() {
+				if err := stream.Send(&agentv1.ConnectRequest{Message: &agentv1.ConnectRequest_SignIns{SignIns: r}}); err != nil {
+					w.signIns.putBack(r)
+					return true, sendErr(err)
+				}
 			}
 		case <-w.report:
 			for _, st := range w.takeUnsent() {

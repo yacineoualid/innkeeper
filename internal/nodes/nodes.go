@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"net/netip"
 	"sync"
 	"time"
 
@@ -80,6 +81,9 @@ type Service struct {
 	onConnect []ConnectFunc
 	// metrics keeps what nodes measure; nil forgets it.
 	metrics MetricsFunc
+	// signIns and wrongToken are told of attempts to sign in; nil forgets them.
+	signIns    SignInsFunc
+	wrongToken func(ctx context.Context, addr netip.Addr)
 
 	certMu     sync.Mutex
 	serverCert *tls.Certificate

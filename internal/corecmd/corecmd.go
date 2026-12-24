@@ -38,6 +38,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/download"
 	"github.com/yacineoualid/innkeeper/internal/edges"
 	"github.com/yacineoualid/innkeeper/internal/firewall"
+	"github.com/yacineoualid/innkeeper/internal/guard"
 	"github.com/yacineoualid/innkeeper/internal/hosting"
 	"github.com/yacineoualid/innkeeper/internal/hosting/catalog"
 	"github.com/yacineoualid/innkeeper/internal/identity"
@@ -84,6 +85,9 @@ Usage:
   innkeeper-core backup-access --project NAME [flags]
                                      Print what restic needs to open a project's backups,
                                      with their password
+  innkeeper-core guard unban ADDRESS [flags]
+                                     Let an address in again that was banned after failed
+                                     sign-ins
   innkeeper-core restore --kit FILE [--repository PLACE] [--s3-secret-file FILE] [flags]
                                      Put Innkeeper back from its own backup, as root: on a new
                                      server, with all its projects, or on the same one if its
@@ -123,8 +127,16 @@ type options struct {
 // Run runs innkeeper-core with args and returns the exit code.
 func Run(args []string, stdout, stderr io.Writer) int {
 	sub := "serve"
-	if len(args) > 0 && slices.Contains([]string{"setup-url", "recovery-url", "join-token", "setup-answers", "backup-access", "recovery-kit", "restore", restoreStep}, args[0]) {
+	if len(args) > 0 && slices.Contains([]string{"setup-url", "recovery-url", "join-token", "setup-answers", "backup-access", "recovery-kit", "guard", "restore", restoreStep}, args[0]) {
 		sub, args = args[0], args[1:]
+	}
+	var unban string
+	if sub == "guard" {
+		if len(args) < 2 || args[0] != "unban" || strings.HasPrefix(args[1], "-") {
+			fmt.Fprintln(stderr, "innkeeper-core: guard needs unban and an address, such as guard unban 192.0.2.7")
+			return 2
+		}
+		unban, args = args[1], args[2:]
 	}
 
 	// The environment file may set the defaults of the other flags, so it
@@ -266,6 +278,8 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		return joinToken(ctx, o, log, stdout)
 	case "setup-answers":
 		return setupAnswers(ctx, o, log, os.Stdin, stdout)
+	case "guard":
+		return guardUnban(ctx, o, unban, log, stdout)
 	case "backup-access":
 		return backupAccess(ctx, o, log, stdout)
 	case "recovery-kit":
@@ -342,6 +356,7 @@ type services struct {
 	monitor *monitor.Service
 
 	firewall *firewall.Service
+	guard    *guard.Service
 }
 
 func newServices(ctx context.Context, o options, st *store.Store, keyring *secrets.Keyring, log *slog.Logger) (*services, error) {
@@ -396,7 +411,29 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 	nodeSvc.OnMetrics(monitorSvc.Record)
 	firewallSvc := firewall.New(st, nodeSvc, firewall.Config{PanelPort: publicPort(o.listen), AgentPort: publicPort(o.agentListen)}, log)
 	nodeSvc.OnConnect(firewallSvc.Sync)
-	return &services{jobs: runner, nodes: nodeSvc, hosting: hostingSvc, backups: backupSvc, setup: setupSvc, monitor: monitorSvc, firewall: firewallSvc}, nil
+	guardSvc := guard.New(st, guard.Config{
+		Notify: nodeSvc.Notify, Ports: publicPorts(o),
+		SiteChanged: func(ctx context.Context, tx pgx.Tx, site uuid.UUID) error {
+			return runner.Publish(ctx, tx, jobs.Event{Type: hosting.EventSiteChanged, Subject: site.String()})
+		},
+	}, log)
+	nodeSvc.OnConnect(guardSvc.Sync)
+	nodeSvc.OnSignIns(guardSvc.Record)
+	nodeSvc.OnWrongToken(func(ctx context.Context, addr netip.Addr) { guardSvc.Failed(ctx, guard.Servers, addr) })
+	return &services{
+		jobs: runner, nodes: nodeSvc, hosting: hostingSvc, backups: backupSvc, setup: setupSvc, monitor: monitorSvc, firewall: firewallSvc, guard: guardSvc,
+	}, nil
+}
+
+// publicPorts returns the ports of the control plane that others can reach.
+func publicPorts(o options) []uint32 {
+	var out []uint32
+	for _, listen := range []string{o.listen, o.agentListen} {
+		if p := publicPort(listen); p != 0 {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 // publicPort returns the port of an address to listen on, or 0 if only
@@ -459,7 +496,9 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 			backupSvc.Register(server)
 			all.monitor.Register(server)
 			all.firewall.Register(server)
+			all.guard.Register(server)
 		},
+		Interceptors: []connect.ServerInterceptor{all.guard.Interceptor(identity.WrongCredential)},
 	}, log)
 	if err != nil {
 		log.Error("invalid configuration", "error", err)
@@ -487,6 +526,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 	background.Go(func() { backupSvc.Run(serveCtx) })
 	background.Go(func() { all.monitor.Run(serveCtx) })
 	background.Go(func() { all.firewall.Run(serveCtx) })
+	background.Go(func() { all.guard.Run(serveCtx) })
 	agentErr := make(chan error, 1)
 	go func() {
 		err := nodeSvc.RunAgentListener(serveCtx, o.agentListen)
@@ -540,6 +580,33 @@ func recoveryURL(ctx context.Context, o options, log *slog.Logger, stdout io.Wri
 		return 1
 	}
 	fmt.Fprintln(stdout, u)
+	return 0
+}
+
+// guardUnban lets an address in again. The servers get it within half a minute,
+// from the control plane that runs.
+func guardUnban(ctx context.Context, o options, address string, log *slog.Logger, stdout io.Writer) int {
+	p, err := guard.ParseAddress(address)
+	if err != nil {
+		log.Error("cannot lift a ban", "error", err)
+		return 2
+	}
+	st, err := openStore(ctx, o, log)
+	if err != nil {
+		log.Error("cannot lift a ban", "error", err)
+		return 1
+	}
+	defer st.Close()
+	n, err := guard.New(st, guard.Config{Ports: publicPorts(o)}, log).Unban(ctx, p)
+	if err != nil {
+		log.Error("cannot lift a ban", "error", err)
+		return 1
+	}
+	if n == 0 {
+		fmt.Fprintf(stdout, "%s is not banned.\n", address)
+		return 0
+	}
+	fmt.Fprintf(stdout, "%s is not banned any longer. The servers let it in within a minute.\n", address)
 	return 0
 }
 

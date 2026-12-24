@@ -156,6 +156,13 @@ func TestFirewall(t *testing.T) {
 	if _, err := os.Lstat(n.f.path("/etc/systemd/system/multi-user.target.wants/" + FirewallUnit)); err != nil {
 		t.Errorf("it does not start with the node: %v", err)
 	}
+	if res.Firewall.GetSshPasswords() {
+		t.Error("sshd takes passwords")
+	}
+	n.sshd += "passwordauthentication yes\n"
+	if res := n.apply(on(web...)); !res.Firewall.GetSshPasswords() {
+		t.Error("nobody says that sshd takes passwords")
+	}
 	// The same again changes nothing.
 	if n.apply(on(web...)); len(n.calls)+len(n.units.calls) != 0 {
 		t.Errorf("the same again: %q %q", n.calls, n.units.calls)

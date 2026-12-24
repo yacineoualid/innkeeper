@@ -74,7 +74,26 @@ message ConnectRequest {
     // The answer to a request from the control plane (ADR-0022).
     AgentResponse response = 6;
     MetricsReport metrics = 7;
+    SignInReport sign_ins = 8;
   }
+}
+
+// SignInReport is what came of attempts to sign in to the node over SSH since
+// the last report (ADR-0029, decision 12). The user names that were tried are
+// not in it: people type passwords there by mistake.
+message SignInReport {
+  repeated SignInAttempts attempts = 1;
+}
+
+// SignInAttempts are those from one address.
+message SignInAttempts {
+  string address = 1;
+  // How many connections ended without signing in, within the last 10 minutes.
+  uint32 failed = 2;
+  // Somebody who is not a hosting account signed in from there.
+  bool trusted = 3;
+  // The address is the node's own.
+  bool own = 4;
 }
 
 // MetricsReport is what the node measured since its last report (ADR-0029,
@@ -266,6 +285,8 @@ message FirewallReport {
   // Programs that can be reached from outside on ports that are not in the
   // spec, which kept a cautious firewall off.
   repeated innkeeper.firewall.v1.Listener listeners = 5;
+  // Whether sshd takes passwords, and not keys alone.
+  bool ssh_passwords = 6;
 }
 
 // ContainerAppReport is how each service of a container app does, as the
@@ -1029,6 +1050,7 @@ message DesiredObject {
     ContainerAppSpec container_app = 17;
     AppInstallationSpec app_installation = 18;
     FirewallSpec firewall = 19;
+    GuardSpec guard = 20;
   }
 }
 
@@ -1074,6 +1096,22 @@ message FirewallSpec {
   // When somebody last chose something. A firewall that was turned off on the
   // node itself stays off until somebody chooses anew.
   google.protobuf.Timestamp chosen_at = 4;
+}
+
+// GuardSpec is who is banned (ADR-0029, decision 14): no new connection from
+// there reaches the ports, nor SSH, whose port the node finds. The object's ID
+// is the node's.
+message GuardSpec {
+  repeated GuardBan bans = 1;
+  // TCP ports besides SSH.
+  repeated uint32 ports = 2;
+}
+
+message GuardBan {
+  // An IPv4 address, or an IPv6 network, such as 2001:db8:1:2::/64.
+  string address = 1;
+  // The node ends the ban by itself then.
+  google.protobuf.Timestamp until = 2;
 }
 
 // FirewallPort is an open port, or a range of them.
@@ -1145,6 +1183,9 @@ message SiteSpec {
   bytes lock_sha256 = 10;
   // The node does not check whether the site answers (ADR-0029, decision 6).
   bool unwatched = 11;
+  // The edge does not slow down failed sign-ins to WordPress (ADR-0029,
+  // decision 17).
+  bool unlimited_sign_ins = 12;
 }
 
 // SitePathRoute sends a path prefix of a site to a web app.

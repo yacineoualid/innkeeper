@@ -416,3 +416,15 @@ var registrationOptions = []webauthn.RegistrationOption{
 	}),
 	webauthn.WithConveyancePreference(protocol.PreferNoAttestation),
 }
+
+// WrongCredential reports whether an error is what a caller gets for a passkey
+// that is not right, or for a link for setup, an invitation or recovery that
+// was never made, or no longer works (ADR-0029, decision 12).
+func WrongCredential(err error) bool {
+	for _, e := range []error{errPasskeyRejected, errBadSetupToken, errBadInvitation, errBadRecovery} {
+		if errors.Is(err, e) {
+			return true
+		}
+	}
+	return false
+}
