@@ -152,6 +152,8 @@ holds)
 	mkdir -p /home/ik-containers
 	install -d -o 199971 -g 199971 /home/ik-a/old/er /home/ik-containers/ik-a
 
+	# As on a server on which nothing was marked yet, should this run again.
+	rm -f /etc/innkeeper/quota/marked.json
 	# What was there before counts too: 100 MiB in its home and 50 in its containers.
 	as 199971 python3 /usr/local/bin/ik-quota.py fill /home/ik-a/old/er/file 100 >/dev/null
 	as 199971 python3 /usr/local/bin/ik-quota.py fill /home/ik-containers/ik-a/file 50 >/dev/null
