@@ -42,6 +42,9 @@ type Host struct {
 	Now  func() time.Time
 	// Free is the room that a folder's disk has left; nil asks the disk.
 	Free func(dir string) (uint64, error)
+	// LoadPolicy loads a policy module of SELinux from a file; nil has semodule
+	// do it.
+	LoadPolicy func(ctx context.Context, name string) error
 	// Run does a reading, whose Task and secrets are in dir; nil has a sandbox
 	// do it.
 	Run func(ctx context.Context, dir, unit string, src Source, w io.Writer) error
@@ -370,5 +373,13 @@ func (h *Host) Result(acct, id string) (*Result, error) {
 	return &r, nil
 }
 
-// EnsureTool puts restic in place.
-func (h *Host) EnsureTool(ctx context.Context) error { return h.Tool(ctx, runtimes.Restic) }
+// EnsureTool puts restic in place, and lets its service start.
+func (h *Host) EnsureTool(ctx context.Context) error {
+	if err := h.ensurePolicy(ctx); err != nil {
+		return err
+	}
+	if err := h.Tool(ctx, runtimes.Restic); err != nil {
+		return fmt.Errorf("restic, which makes and reads the backups, could not be downloaded: %w", err)
+	}
+	return nil
+}

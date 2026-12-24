@@ -189,7 +189,7 @@ func TestBackups(t *testing.T) {
 		t.Fatal(got)
 	}
 	b.step(t.Context())
-	if got, _ := read(backupID, "bob"); got.GetProblem() != "restic, which makes the backups, could not be downloaded: no network" {
+	if got, _ := read(backupID, "bob"); got.GetProblem() != "restic, which makes and reads the backups, could not be downloaded: no network" {
 		t.Errorf("no restic: %v", got)
 	}
 

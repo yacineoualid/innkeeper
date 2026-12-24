@@ -197,7 +197,7 @@ func (c *Command) prepare(ctx context.Context, work string) (*plan, error) {
 	}
 	c.say("Reading Innkeeper's own backup, in %s …", c.place)
 	if err := c.Reader.EnsureTool(ctx); err != nil {
-		return nil, fmt.Errorf("restic, which reads the backups, could not be downloaded: %w", err)
+		return nil, err
 	}
 	src := c.source(backup.Own, c.id, c.key)
 	list, err := c.Reader.Snapshots(ctx, src)
