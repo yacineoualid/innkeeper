@@ -13,6 +13,9 @@ EnvironmentFile=-/etc/innkeeper/core.env
 ExecStart=/usr/bin/innkeeper-core --log-format json
 Restart=on-failure
 RestartSec=5s
+# Only the control plane is told to stop, and then ends its own programs, such as
+# the one that copies the database.
+KillMode=mixed
 StateDirectory=innkeeper/core
 StateDirectoryMode=0700
 ConfigurationDirectory=innkeeper
