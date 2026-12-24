@@ -1,6 +1,6 @@
 # 0032. Fast sites: compression and a page cache in the edge
 
-- **Status**: Proposed
+- **Status**: Proposed (its three questions were decided by the owner on 2026-12-24, all as recommended; merging it accepts it)
 - **Date**: 2026-12-24
 
 ## Context
@@ -65,6 +65,8 @@ What shapes the design:
 4. WordPress empties it, the numbers, the threat note, the guide, and the server checks.
 
 ## Questions for the owner
+
+Decided on 2026-12-24, all as recommended.
 
 | # | Question | Recommendation |
 |---|---|---|

@@ -409,11 +409,11 @@ For the owner besides, whenever it suits:
 - P1 slice 12, fourth pull request, and the slice is whole: **people hear of a project that is full**, by an alert from 90% of its limit on, with what helps on its page. A restore looks whether the project has room, the catalogue warns before an install, and the overview has the size of the databases. There is a [threat note](security/threat-note-disk-space.md).
   - Its review found that PHP could fill the server's disk through `/tmp`. PHP's `/tmp` counts for the project now.
   - The exit check turns disk limits on in the console, restarts the server from there, and has PHP, the cage and containers stop at a project's limit.
-- P1 slice 13: **a design that changes the slice** ([ADR-0032](adr/0032-fast-sites.md)), with three questions for the owner. It was to bring NGINX as the faster web server for PHP. Measured with a real WordPress, NGINX is no faster than Apache, as PHP does the work. A page cache is, by a factor of 50 to 1,000. The design puts one into the edge, with compression, which the edge does not do yet.
+- P1 slice 13, first pull request: **a design that changes the slice** ([ADR-0032](adr/0032-fast-sites.md), its three questions decided by the owner on 2026-12-24 as recommended). It was to bring NGINX as the faster web server for PHP. Measured with a real WordPress, NGINX is no faster than Apache, as PHP does the work. A page cache is, by a factor of 50 to 1,000. The design puts one into the edge, with compression, which the edge does not do yet.
 
 ## Next
 
-1. **What is left of P1** after `v0.1.0`: the pull requests of disk quotas (slice 12) to merge, and fast sites (slice 13; [ADR-0032](adr/0032-fast-sites.md) has three questions for the owner), see the [P1 plan](p1-plan.md).
+1. **What is left of P1** after `v0.1.0`: the pull requests of disk quotas (slice 12) to merge, and fast sites (slice 13, [ADR-0032](adr/0032-fast-sites.md)), see the [P1 plan](p1-plan.md).
 2. **On the two rented servers**, once they are there:
    - the noisy-neighbour timings with more CPUs (ADR-0005), and the static-file races with at least 4 (ADR-0017), after which both can be accepted;
    - the edge spike (`spikes/edge`) with the two origins on the two servers (ADR-0006).
