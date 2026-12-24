@@ -2242,6 +2242,55 @@ test("closes the server to the outside, and goes back if nobody keeps it", async
   systemCheck("outside-reach", account, uid, "22,80,443", "4711");
 });
 
+test("bans who fails to sign in, and nobody who did nothing", async () => {
+  test.skip(!canCheckSystem, "IK_SYSTEM_CHECK is not set");
+  test.setTimeout(20 * 60_000);
+  // Two addresses of the network beside the server's.
+  const [stranger, guest] = ["198.51.100.2", "198.51.100.3"];
+  const banned = (address: string, is: "yes" | "no", within: string) =>
+    systemCheck("guard-banned", account, uid, address, is, within);
+  systemCheck("guard-forge", account, uid);
+  systemCheck("guard-fail", account, uid, stranger, "5");
+  banned(stranger, "yes", "30");
+  systemCheck("outside-reach", account, uid, "80,443", "22");
+  await page.goto("/console/guard");
+  const bans = page.getByRole("table", { name: "Banned addresses" });
+  const row = bans.getByRole("row", { name: /^198\.51\.100\.2 SSH on .* \d+ times/ });
+  await expect(row).toBeVisible();
+  // The user names and lines that looked like other addresses banned nobody.
+  await expect(bans.getByRole("row")).toHaveCount(2);
+  await expect(page.getByText("203.0.113.")).toHaveCount(0);
+
+  // The ban ends by itself. The next one is longer, and is lifted, once in the
+  // console and once on the server.
+  systemCheck("guard-ends", account, uid, stranger);
+  banned(stranger, "no", "120");
+  systemCheck("outside-reach", account, uid, "22,80,443", "");
+  systemCheck("guard-fail", account, uid, stranger, "5");
+  banned(stranger, "yes", "30");
+  await expect(row).toBeVisible({ timeout: 30_000 });
+  await row.getByRole("button", { name: `Lift the ban of ${stranger}` }).click();
+  await expect(page.getByText("Nobody is banned now.")).toBeVisible();
+  banned(stranger, "no", "30");
+  systemCheck("guard-fail", account, uid, stranger, "5");
+  banned(stranger, "yes", "30");
+  systemCheck("guard-unban", account, uid, stranger);
+  banned(stranger, "no", "60");
+
+  // Somebody signed in from there, so their failures are only shown.
+  systemCheck("guard-trust", account, uid, guest);
+  systemCheck("guard-fail", account, uid, guest, "6");
+  await expect(
+    page.getByRole("list", { name: "Failed often, but not banned" }).getByRole("listitem"),
+  ).toContainText([new RegExp(`${guest}.*Somebody signed in over SSH from there`)], {
+    timeout: 60_000,
+  });
+  banned(guest, "no", "1");
+
+  // The edge slows down whoever guesses WordPress's passwords.
+  systemCheck("wordpress-guess", account, uid, press.domain);
+});
+
 test("keeps the project if its last backup fails, or somebody thinks again", async () => {
   test.skip(!backedUp, "there is no backup");
   test.setTimeout(4 * 60_000);
