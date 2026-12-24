@@ -152,13 +152,15 @@ Moved out of slice 7 by the owner on 2026-12-22 (ADR-0026, Q6). The exit check d
 - Server checks: a project stopped at its limit on both systems, containers included.
 - Design: [ADR-0031](adr/0031-disk-quotas.md), its four questions decided by the owner on 2026-12-24 as recommended: quotas are turned on in the console, with a restart; a new project has no limit of its own; a reserve of the disk that no project can use; and databases shown, not limited. Its pull requests: turning quotas on and off; limits, the reserve and the space used; the alert, the size of databases, the threat note and the server checks. A [trial](../spikes/quotas/README.md) on new virtual machines showed that one restart is enough on both systems.
 
-### 13. NGINX with PHP (M)
+### 13. Fast sites (M)
 
-Moved out of slice 8 by the owner on 2026-12-22 (ADR-0027, Q5). The exit check does not need it: WordPress and Laravel run on Apache.
+Planned as "NGINX with PHP", moved out of slice 8 by the owner on 2026-12-22 (ADR-0027, Q5). A [measurement](../spikes/fast-sites/README.md) on 2026-12-24 showed that NGINX makes no page of PHP faster, and that a page cache makes them 50 to 1,000 times faster. So [ADR-0032](adr/0032-fast-sites.md) proposes another slice, with three questions for the owner:
 
-- NGINX + PHP as a second PHP profile, with WordPress and Laravel rewrite presets (D4), chosen per site.
-- It follows a site's links to its own files, race-free, with `disable_symlinks if_not_owner` (ADR-0017).
-- The same project isolation, logs and one-time sign-in as on Apache, and the static-file and cross-account attacks against it in the server checks.
+- Compression in the edge, for every kind of site.
+- A page cache in the edge, turned on for a site, which keeps only what is the same for everybody.
+- WordPress empties it when something changes.
+
+If the owner prefers NGINX, it is as before: a second PHP profile with rewrite presets for WordPress and Laravel, the same isolation, logs and one-time sign-in as on Apache, `disable_symlinks if_not_owner` (ADR-0017), and the attacks in the server checks.
 
 ## How the work runs
 
