@@ -30,13 +30,13 @@ http
 /** An app with a database, as such files are published. */
 const compose = `services:
   web:
-    image: public.ecr.aws/docker/library/nginx:1.29-alpine
+    image: ${settings.images}/nginx:1.29-alpine
     ports:
       - "8080:80"
     depends_on:
       - db
   db:
-    image: public.ecr.aws/docker/library/postgres:17-alpine
+    image: ${settings.images}/postgres:17-alpine
     environment:
       POSTGRES_PASSWORD: \${DB_PASSWORD}
     volumes:

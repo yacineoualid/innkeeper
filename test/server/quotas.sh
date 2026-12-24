@@ -254,16 +254,20 @@ project)
 	cage python3 -I /usr/local/bin/ik-quota.py move 0 "/home/$name/ik-big" >/dev/null 2>&1 || true
 	expect "a file cannot leave from the cage" "$(q show "/home/$name/ik-big" | tr -d ' ')" "$uid"
 	# The kernel lets a project's files go only from the server's own namespace.
+	# What runs there as the project is Innkeeper's or Podman's, around the
+	# project's programs: it is told nothing by them.
 	own=$(readlink /proc/1/ns/user)
+	inside='' outside=''
+	while read -r pid program; do
+		there=$(readlink "/proc/$pid/ns/user" 2>/dev/null) || continue
+		if [[ $there == "$own" ]]; then outside+="$program"$'\n'; else inside+="$program"$'\n'; fi
+	done < <(ps -eo pid=,uid=,comm= | awk -v uid="$uid" '$2 == uid || $2 >= 1000000000 { print $1, $3 }')
 	for what in php-fpm nginx postgres node; do
-		pids=$(ps -eo pid=,uid=,args= | awk -v what="$what" -v uid="$uid" '($2 == uid || $2 >= 1000000000) && index($0, what) { print $1 }')
-		if [[ -z $pids ]]; then
-			fail "no $what of the project runs"
-			continue
-		fi
-		there=$(for p in $pids; do readlink "/proc/$p/ns/user" 2>/dev/null || true; done | grep -cxF "$own" || true)
-		expect "processes of $what in the server's own user namespace" "$there" 0
+		if grep -q "^$what" <<<"$inside"; then ok "$what runs in a user namespace of its own"; else fail "$what does not run in a user namespace of its own"; fi
 	done
+	expect "programs of the project's in the server's own user namespace" \
+		"$(grep -vE '^(bwrap|ik-cage|podman|conmon|catatonit|slirp4netns|pasta.*|)$' <<<"$outside" | sort -u | paste -sd' ' || true)" ""
+	echo "      around them run there: $(sort -u <<<"$outside" | paste -sd' ')"
 
 	expect "MariaDB with a project that is full" "$(mariadb -NBe 'CREATE DATABASE ik_full; CREATE TABLE ik_full.t (a INT); INSERT INTO ik_full.t VALUES (7); SELECT a FROM ik_full.t; DROP DATABASE ik_full' 2>&1)" 7
 	;;
