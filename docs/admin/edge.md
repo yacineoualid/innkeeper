@@ -6,7 +6,7 @@ On a single server, the installer sets it up on the main server, listening on po
 
 ## What it does today
 
-The edge is the first part of milestone P1. It serves static sites ([ADR-0020](../adr/0020-sites-and-the-edge-routing-table.md)), passes PHP sites to Apache ([ADR-0021](../adr/0021-php-sites.md)), and passes App sites, and sites' path routes, to their project's web apps ([ADR-0025](../adr/0025-process-apps-workers-and-cron-jobs.md); see [Apps, workers and scheduled jobs](processes.md#serving-a-web-app)) or container apps ([ADR-0026](../adr/0026-compose-apps.md); see [Container apps](container-apps.md#domains-and-https)).
+It serves static sites ([ADR-0020](../adr/0020-sites-and-the-edge-routing-table.md)), passes PHP sites to Apache ([ADR-0021](../adr/0021-php-sites.md)), and passes App sites, and sites' path routes, to their project's web apps ([ADR-0025](../adr/0025-process-apps-workers-and-cron-jobs.md); see [Apps, workers and scheduled jobs](processes.md#serving-a-web-app)) or container apps ([ADR-0026](../adr/0026-compose-apps.md); see [Container apps](container-apps.md#domains-and-https)).
 
 - It serves only the hosts in its **routing table**. Another host gets no certificate, so its HTTPS connection fails; a request whose host is not a site gets **421 Misdirected Request**.
 - It gets a **certificate** for a host the first time someone asks for it, and only for hosts in the table. Certificates come from Let's Encrypt.
@@ -70,7 +70,7 @@ The edge runs as the `innkeeper-edge` system user. Its only privilege is to bind
 
 ## Look at it
 
-In the admin console, **Servers** shows the edge of each server with the edge role: its state (*Ready*, *Degraded* with the reason, or *Failed*), the number of sites, whether it gets certificates, and its certificates with their expiry dates, the soonest first. A certificate that expires within 14 days is marked. The agent refreshes this every 10 minutes, and whenever the edge's settings change.
+In the admin console, **Servers** shows the edge of each server with the edge role: its state (*Ready*, *Degraded* with the reason, or *Failed*), the number of sites, whether it gets certificates, and its certificates with their expiry dates, the soonest first. A certificate that expires within 14 days is marked. A new certificate shows within seconds; the rest is refreshed every 10 minutes, and whenever the edge's settings change.
 
 On the server:
 

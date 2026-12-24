@@ -4,7 +4,7 @@ An installation is one control plane and any number of servers. Each server runs
 
 The [installer](installation.md) adds the main server itself, with every role; setup then keeps the roles you choose. If you install by hand, add the control plane's own server the same way as the others.
 
-The **web** role is used: [hosting accounts](hosting-accounts.md) are placed on web servers, and the agent creates their Linux users. Other roles are recorded, but nothing acts on them yet.
+Two of the roles do something today. [Hosting accounts](hosting-accounts.md) are placed on servers with the **web** role, with everything they have: sites, databases and apps. A server with the **edge** role gets the settings of [the edge](edge.md), and shows its state. The other roles are recorded for later versions.
 
 ## Before you start
 

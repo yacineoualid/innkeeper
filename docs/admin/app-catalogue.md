@@ -34,7 +34,7 @@ What was made are an ordinary [container app](container-apps.md) and an ordinary
 
 - **Passwords and keys** between an app's parts are generated and sealed. You do not need them, and the panel does not show them.
 - **The app's address.** An app that must know its address, such as Ghost, gets the site's. When the site gets its first domain, or loses it, Innkeeper changes the app's address too and starts it again. If you set the variable `URL` yourself, it stays as you set it.
-- **Updates**: **Update images** brings the app's new versions within its major version, such as Ghost 6. Save your data first, as Innkeeper keeps no copy yet.
+- **Updates**: **Update images** brings the app's new versions within its major version, such as Ghost 6. [Back the project up](backups.md) first: a new version can change the app's data for good.
 - **A newer file.** When a release of Innkeeper changes how an app is installed, the app says so. **See what changes** compares the two files, and **Use the new file** applies it. If you changed the app's file yourself, Innkeeper leaves it to you to make the same change.
 - **Remove**, under **Container apps**, removes the app and its site. Tick **Delete its data too** unless you want to keep the data on the server: a new installation gets other passwords and cannot open it, and needs another name.
 
@@ -83,7 +83,7 @@ Change it in the [file manager](ssh-and-files.md), over SFTP or in the terminal.
 - the worker runs `php artisan queue:work`. It ends after an hour and starts again, so that it uses new code; **Restart** does so at once;
 - the scheduler runs `php artisan schedule:run` every minute.
 
-You can also make them later, with the commands that the form shows and the folder `sites/<name>`. Removing the site does not remove them: remove them under **Processes** first.
+You can also make them later, with the commands that the form shows and the folder `sites/<name>`. Removing the site does not remove them: remove them in the **Apps** section first.
 
 **Uploads.** What the app stores on Laravel's `public` disk, in `storage/app/public`, is served at `/storage`. You do not need `php artisan storage:link`; Apache follows no links. Hidden files are not served there, nor is anything with a PHP ending in its name. This works for every PHP site that has a Laravel app beside its `public` folder, also one that you uploaded yourself.
 

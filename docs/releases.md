@@ -5,7 +5,7 @@ How a release of Innkeeper is made and checked. The decisions behind it are in [
 ## Versions
 
 - Versions follow [Semantic Versioning](https://semver.org/). A release is a tag on a commit of `main`: `v0.1.0`, or `v0.2.0-rc.1` for a pre-release.
-- Before 1.0, a minor version (`v0.2.0`) may change anything. The release notes say what changed.
+- Before 1.0, a minor version (`v0.2.0`) may change the API, the commands and the settings. The release notes say what changed. The data survives: from `v0.1.0` on, every release can be installed over the one before it. What users may count on is in [What "alpha" means](alpha.md).
 - A pre-release (a tag with `-rc.N` or `-beta.N`) is marked as such on GitHub. The installer's default, the latest release, skips it; install it with `--version v0.2.0-rc.1`.
 - Only the owner pushes release tags. Claude prepares a release and suggests the tag, and never pushes one without the owner's go-ahead.
 
@@ -40,7 +40,7 @@ In the repository's settings on GitHub:
 
 ## Make a release
 
-1. Check that `main` is green and that `docs/STATUS.md` says what this release contains.
+1. Check that `main` is green and that `docs/STATUS.md` says what this release contains. The [server checks](testing.md#server-checks) must be green on that commit too: among them are [the exit check](testing.md#the-exit-check) and the upgrade from the last release. CI does not run them for a tag, so start them by hand if the last run is older.
 2. Optionally, do a dry run. On the Actions page, open **Release**, choose **Run workflow** on `main`, and wait for it. The `release-dry-run` artefact holds every file and the release notes, but nothing is signed or published.
 3. Tag the commit and push the tag:
 

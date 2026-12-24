@@ -22,7 +22,7 @@ The repositories accept only packages signed with the pinned key:
 - **Ubuntu:** `/etc/apt/sources.list.d/innkeeper-ondrej-php.sources`, signed by `/etc/apt/keyrings/innkeeper-ondrej-php.asc`.
 - **AlmaLinux:** `/etc/yum.repos.d/innkeeper-remi-safe.repo`, signed by `/etc/pki/rpm-gpg/RPM-GPG-KEY-innkeeper-remi-el9`.
 
-The distributions' own PHP-FPM services (`phpX.Y-fpm`, `phpXY-php-fpm`) are masked: only Innkeeper's own units will run PHP, one master per account and version, in the account's limits and sandbox (ADR-0005).
+The distributions' own PHP-FPM services (`phpX.Y-fpm`, `phpXY-php-fpm`) are masked: only Innkeeper's own units run PHP, one master per account and version, in the account's limits and sandbox (ADR-0005).
 
 ## How Apache is configured
 
@@ -35,7 +35,7 @@ Apache is the distribution's own service, `apache2` or `httpd`. Innkeeper change
 - **Modules:** Apache loads only those listed. A `.htaccess` file could use some others to run programs as Apache's user, who can read every site (CGI, SSI, Lua), or to show the server's state (`status`, `info`). Those stay off, as does `userdir`.
   - Ubuntu: the agent turns modules on and off with `a2enmod` and `a2dismod`.
   - AlmaLinux: `httpd.conf` includes `/etc/httpd/innkeeper/modules.conf` instead of `conf.modules.d`. A module that a package adds later is not loaded until Innkeeper lists it.
-- **`innkeeper.conf`**, in `/etc/apache2/conf-available/` or `/etc/httpd/conf.d/`, sets a few defaults: no version in headers, the edge as the only proxy trusted for the visitor's address, and a default virtual host that answers 403 to any host that is not a site's. The sites' own virtual hosts will go in `innkeeper/sites/`.
+- **`innkeeper.conf`**, in `/etc/apache2/conf-available/` or `/etc/httpd/conf.d/`, sets a few defaults: no version in headers, the edge as the only proxy trusted for the visitor's address, and a default virtual host that answers 403 to any host that is not a site's. The sites' own virtual hosts are in `innkeeper/sites/`.
 - **No symbolic links for Apache** (ADR-0017). The mount unit `run-innkeeper-webhome.mount` makes `/run/innkeeper/webhome`, a read-only view of `/home` that follows no symbolic link. A drop-in for Apache's service, `innkeeper.conf` in `apache2.service.d` or `httpd.service.d`, shows Apache that view as `/home`. So a link an account plants never leads Apache out of its site. Apache's user is in the `innkeeper-web` group, which may read sites and nothing else in homes.
 - **On Ubuntu**, the default site, the `security` configuration (whose settings `innkeeper.conf` replaces) and `serve-cgi-bin` are turned off.
 
@@ -70,7 +70,7 @@ Three addresses are not the site's own files:
 - `/storage/…` leads to `storage/app/public` beside the document root, if the file is there. Laravel publishes uploads in that folder ([guide](app-catalogue.md#laravel)). A file of the site's own at that address comes first;
 - every address answers 503 while the agent puts a copy of WordPress back, or if it could not. The site then has a file in `/etc/innkeeper/closed-sites`.
 
-#### Logs
+### Logs
 
 Each PHP site has an access log and an error log, which Apache writes as root in the distribution's own log directory, never in a home. A link an account planted there would otherwise let Apache write to any file.
 

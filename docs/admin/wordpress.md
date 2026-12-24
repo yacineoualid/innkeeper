@@ -50,7 +50,7 @@ A network of sites (multisite) cannot be moved this way.
 
 ## A site whose code does not run
 
-If a plugin or a theme breaks the site, the card shows the error, with what can be read without the plugins. You can undo the last update, or remove the plugin in the [file manager](files.md), in `wp-content/plugins`. An update then runs without the site's plugins and themes.
+If a plugin or a theme breaks the site, the card shows the error, with what can be read without the plugins. You can undo the last update, or remove the plugin in the [file manager](ssh-and-files.md#the-file-manager), in `wp-content/plugins`. An update then runs without the site's plugins and themes.
 
 ## On the server
 

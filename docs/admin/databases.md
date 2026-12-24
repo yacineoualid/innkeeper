@@ -92,7 +92,7 @@ Adminer reaches only the sites' PostgreSQL cluster, as the temporary user: it ha
 
 ## Sizes
 
-The panel shows each database's size: for MariaDB, its tables' data and indexes, as MariaDB estimates them; for PostgreSQL, the database's files. It asks the project's server each time the page opens, so the server must be connected; nothing is stored. Sizes do not count against the project's limits yet.
+The panel shows each database's size: for MariaDB, its tables' data and indexes, as MariaDB estimates them; for PostgreSQL, the database's files. It asks the project's server each time the page opens, so the server must be connected; nothing is stored. Sizes do not count against the project's limits.
 
 ## MariaDB on the server
 
@@ -153,7 +153,7 @@ sudo -u postgres psql -p 5433 -c '\du'
 
 ## Removing
 
-- **Removing a database drops it with all its data.** Innkeeper does not back up databases yet, so this cannot be undone. The panel asks you to type the database's name. Its users stay, without access to it.
+- **Removing a database drops it with all its data.** The panel asks you to type the database's name. If the project is [backed up](backups.md), the database can be put back from the last backup, without what was written since. Its users stay, without access to it.
 - **Removing a user** stops it from signing in. Its databases stay.
 - **Removing a project** removes its databases and users.
 

@@ -2,7 +2,7 @@
 
 The installer sets up a server in one command. On the **main server** it installs the control plane, its database and the agent, then prints the link that creates the first administrator. On each **secondary server** it installs only the agent and joins it to the main server. The decisions behind it are in [ADR-0014](../adr/0014-installer-setup-wizard-and-profiles.md).
 
-Innkeeper is in milestone P0: install it on test servers, not for real use yet.
+**Innkeeper is an alpha**: [what that means](../alpha.md). If this is your first server, [the guide for it](first-server.md) goes from here to your first apps.
 
 ## What you need
 

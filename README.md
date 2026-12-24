@@ -7,41 +7,69 @@
 
 <p align="center"><strong>Open-source hosting, from server to invoice.</strong></p>
 
-Innkeeper is an open-source web hosting platform that combines what WHM, cPanel and WHMCS do together, in one product:
+Innkeeper turns a server into a place for websites and apps, with one panel for all of it. It is meant to replace WHM, cPanel and WHMCS together: hosting first, then customers, invoices and support.
 
-- **Server and cluster management**: web, database, mail, DNS, backup and edge roles on one server or many, run from one control plane.
-- **Hosting panel**: sites, apps, email, domains, DNS, databases, files and backups, with per-account isolation built in (no extra licence).
-- **Billing and support**: storefront and modern checkout, invoices, taxes, dunning, automatic suspension, domain registration, a support desk.
-- **Modern workloads**: PHP and WordPress next to Node.js, Python, Go and Docker Compose apps, with Git push deployments and preview environments.
-- **One panel per customer** for everything they buy and run, signed in with a passkey.
-- **AI assistance** for support replies, troubleshooting and server health, turned on when an admin adds a provider key.
+> **Status: alpha.** Innkeeper runs your own sites and apps on one server. It is young, and not ready for paying customers. [What that means](docs/alpha.md), and what is missing.
 
-> **Status:** foundations (milestone P0). An installer sets up the main server and adds others, and a setup wizard chooses the installation's profile. Staff sign in with passkeys and have roles, servers join with an agent, and hosting accounts become resource-limited Linux users. Nothing is ready for real use yet. See [docs/STATUS.md](docs/STATUS.md).
+## What it does today
 
-## Documentation
+- **Installs in a minute or two** on a new server with Ubuntu 24.04 or AlmaLinux 9, and gives the panel an address with HTTPS.
+- **Runs your sites and apps side by side**: static files, PHP, WordPress, Laravel, Node.js, Python, and apps from a Compose file. An app catalogue sets some of them up for you.
+- **Keeps projects apart**: each has a user of its own, with limits on processor and memory, and sees nothing of the others.
+- **HTTPS everywhere**, with certificates that renew themselves.
+- **MariaDB and PostgreSQL**, with phpMyAdmin and Adminer, signed in from the panel.
+- **Files, a terminal, SSH and SFTP** for each project.
+- **Backups every night**, encrypted, to a bucket or a directory. Put back a file, a database, a project, or the whole server.
+- **Tells you when something is wrong**: a site that is down, a disk that fills up, a failed backup.
+- **A firewall, and a guard** that bans addresses which try to break in.
+- **No passwords**: people sign in with passkeys.
+
+## Start here
+
+**[Your first server](docs/admin/first-server.md)** goes from an empty server to four apps with HTTPS and backups in about 15 minutes.
+
+## What comes next
+
+Email and DNS hosting, more than one server for projects, moving accounts from cPanel, Git deployments, and then the business side: plans, a shop, invoices, taxes and a support desk. The [development plan](docs/02-development-plan.md) has the order, and the [status](docs/STATUS.md) says where it stands.
+
+## Guides
+
+| Guide | What it covers |
+|---|---|
+| [Your first server](docs/admin/first-server.md) | From an empty server to WordPress, Laravel, a Node.js app and a Compose app |
+| [What "alpha" means](docs/alpha.md) | What you can count on, what may change, what is missing, and how to update |
+| [Installation](docs/admin/installation.md) | The installer: getting and checking it, the panel's address, other servers, answers in a file and upgrades |
+| [Setup and Settings](docs/admin/setup-and-settings.md) | The setup questions, profiles, the Settings page and emails |
+| [First administrator](docs/admin/first-administrator.md) | Creating the first administrator and signing in with a passkey |
+| [Staff and roles](docs/admin/staff-and-roles.md) | Inviting staff, roles, passkeys and sessions, account recovery and the audit log |
+| [Projects and hosting accounts](docs/admin/hosting-accounts.md) | Projects, their limits and their sites, and what each state means |
+| [App catalogue](docs/admin/app-catalogue.md) and [WordPress](docs/admin/wordpress.md) | Apps that Innkeeper sets up for you; signing in to WordPress, updating and moving it |
+| [Apps, workers and scheduled jobs](docs/admin/processes.md) | Your own Node.js, Python and PHP programs |
+| [Container apps](docs/admin/container-apps.md) | Apps from a Compose file |
+| [Databases](docs/admin/databases.md) | MariaDB and PostgreSQL databases and users, and how sites connect |
+| [SSH, files and the terminal](docs/admin/ssh-and-files.md) | A project's SSH keys, SFTP, the file manager and the terminal |
+| [Backups](docs/admin/backups.md) | Where they go, what is in them, putting things back, removing a project |
+| [Recovery](docs/admin/recovery.md) | Innkeeper's own backup, the recovery kit, and a server that is lost |
+| [Monitoring](docs/admin/monitoring.md) | Charts, alerts, and how sites are checked |
+| [Firewall](docs/admin/firewall.md) and [Guard](docs/admin/guard.md) | What is open to the internet, and who gets banned |
+| [The edge](docs/admin/edge.md) and [Apache and PHP](docs/admin/apache-and-php.md) | The web servers behind the sites, and how to look at them |
+| [Servers](docs/admin/servers.md) | Adding servers with join tokens, their status, and removing them |
+| [Background jobs](docs/admin/background-jobs.md) | Seeing, retrying and cancelling the control plane's work |
+| [cPanel archives](docs/admin/cpanel-archives.md) | What `ik` can tell of an account that is to move |
+
+## For contributors
 
 | Document | What it covers |
 |---|---|
-| [Feature inventory](docs/01-feature-inventory-whm-cpanel-whmcs.md) | Every feature of WHM, cPanel and WHMCS that Innkeeper must match or replace |
-| [Development plan](docs/02-development-plan.md) | Vision, setup flow, architecture, technology choices, modules, UX, security, roadmap |
-| [Feature parity matrix](docs/03-feature-parity-matrix.md) | Each inventory group mapped to an Innkeeper module and roadmap phase |
-| [Architecture decisions](docs/adr/README.md) | The technical choices and why they were made |
-| [Status](docs/STATUS.md) | What is done and what comes next |
-| [Installation](docs/admin/installation.md) | The installer: getting and checking it, the main server, secondary servers, answers in a file and upgrades |
-| [Setup and Settings](docs/admin/setup-and-settings.md) | The setup questions, profiles, the Settings page and the email health checks |
-| [First administrator](docs/admin/first-administrator.md) | Creating the first administrator and signing in with a passkey |
-| [Staff and roles](docs/admin/staff-and-roles.md) | Inviting staff, roles, passkeys and sessions, account recovery and the audit log |
-| [Background jobs](docs/admin/background-jobs.md) | Housekeeping, and seeing, retrying and cancelling background jobs |
-| [Servers](docs/admin/servers.md) | Adding servers with join tokens, their status, removing them, and backing up the key file |
-| [Hosting accounts](docs/admin/hosting-accounts.md) | Creating Linux users with CPU, memory and process limits, changing and removing them, and what each state means; projects and their sites in the panel |
-| [The edge](docs/admin/edge.md) | The web server in front of every site: certificates, the routing table, static sites, and its settings |
-| [Apache and PHP](docs/admin/apache-and-php.md) | What Innkeeper installs and configures for PHP sites, and how to look at it |
-| [Databases](docs/admin/databases.md) | A project's MariaDB and PostgreSQL databases and users, their passwords and how sites connect |
-| [SSH, files and the terminal](docs/admin/ssh-and-files.md) | A project's SSH keys, how to connect over SSH and SFTP, and what Innkeeper changes in the server's OpenSSH |
-| [Design system](docs/design-system.md) | The component library, Storybook, the rules every screen follows and the panel and checkout prototypes |
-| [Releases](docs/releases.md) | Versions, how a release is made, what it contains, and how to check its signature or rebuild it |
-| [Threat notes](docs/security/) | Threats and mitigations for sensitive areas, such as identity |
 | [Contributing](CONTRIBUTING.md) | Building from source, reporting issues, conventions |
+| [Status](docs/STATUS.md) | What is done and what comes next |
+| [Development plan](docs/02-development-plan.md) | Vision, architecture, technology choices, modules, security, roadmap |
+| [Architecture decisions](docs/adr/README.md) | The technical choices and why they were made |
+| [Feature inventory](docs/01-feature-inventory-whm-cpanel-whmcs.md) and [parity matrix](docs/03-feature-parity-matrix.md) | What WHM, cPanel and WHMCS do, and where Innkeeper stands |
+| [Testing](docs/testing.md) | The layers of tests, the server checks and the exit check |
+| [Design system](docs/design-system.md) | The component library, Storybook and the rules every screen follows |
+| [Threat notes](docs/security/) | Threats and mitigations for each sensitive area |
+| [Releases](docs/releases.md) | How a release is made, what it contains, and how to check or rebuild it |
 | [Brand kit](brand/README.md) | Logo files, colours, typography and usage rules |
 
 ## Building from source

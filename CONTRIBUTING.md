@@ -46,7 +46,7 @@ Builds are reproducible: their times come from the last commit, so building a co
 
 The binaries are in `dist/linux_<arch>/`. To run the control plane and the web app with hot reload, use `make dev-core` in one terminal and `make dev-web` in another. On the first run, open the setup link that `make dev-core` logs (or get a new one with `make dev-setup-url`) to create your local administrator with a passkey. After that, open http://localhost:5173.
 
-Some checks need a real system with systemd: the installer, the hosting-account reconciler, the spikes and the browser test of the P0 exit check. The **Server checks** workflow runs them on GitHub's runners; [Testing](docs/testing.md) explains them and how to run them on a test server.
+Some checks need a real system with systemd: the installer, the hosting-account reconciler, the spikes, the browser test and the exit check. The **Server checks** workflow runs them on GitHub's runners; [Testing](docs/testing.md) explains them and how to run them on a test server.
 
 For screens, `make storybook` serves the component catalogue on http://127.0.0.1:6006. New shared components go in `web/packages/ui`, each with stories, which the tests check with axe. The [design system guide](docs/design-system.md) has the rules and the definition of done for screens.
 

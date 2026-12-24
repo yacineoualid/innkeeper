@@ -121,7 +121,7 @@ While a site uses a port, a new version of the app's file must keep the port. Ch
 
 The panel shows which image each service runs, by its digest, and when it was made.
 
-> **Before you update**, save the data that you need. A new version can change an app's data for good, such as a database's files, and Innkeeper keeps no copy of it yet. A tag that names a major version, such as `postgres:16`, never moves to the next one; `latest` does.
+> **Before you update**, choose **Back up now** in the project's **Backups** section. A new version can change an app's data for good, such as a database's files, and the way back is to [put the volumes back](backups.md#putting-something-back). A tag that names a major version, such as `postgres:16`, never moves to the next one; `latest` does.
 
 - An image named by its digest (`nginx@sha256:…`) always stays the same. Change the file for a newer one.
 - Two apps of a project that name the same image are updated apart.

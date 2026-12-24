@@ -70,7 +70,7 @@ Below the place for backups, Settings shows how Innkeeper itself is backed up. A
 
 ## Email relay
 
-Innkeeper writes to **owners and system administrators** when something needs them. For now that is [backups](backups.md#when-you-hear-about-it): one that failed, or a project without a good one. It sends these emails through the SMTP relay of your email provider or of a sending service. Without a relay nobody is written to, and only the console shows what is wrong.
+Innkeeper writes to **owners and system administrators** when something needs them: a site that is down, a disk that fills up, a service that stopped ([alerts](monitoring.md#alerts)), or a [backup](backups.md#when-you-hear-about-it) that failed. It sends these emails through the SMTP relay of your email provider or of a sending service. Without a relay nobody is written to, and only the console shows what is wrong.
 
 Under **Settings → Email**, or in the setup wizard:
 
@@ -125,7 +125,7 @@ Saving answers, storing or removing a secret, finishing setup and changing a ser
 | Message | What to do |
 |---|---|
 | "setup needs N more answer(s)" | Open the steps listed on the review page and complete them. |
-| "the purpose, the hosting model and this server's roles are fixed once setup is finished" | These answers cannot change now; a later milestone adds a guided migration. |
+| "the purpose, the hosting model and this server's roles are fixed once setup is finished" | These answers cannot change now; a later version will guide through it. |
 | "… has N hosting account(s), so it keeps the web role" | Choose the web role in **Roles of this server**, or remove the accounts first. |
 | "the email checks are already running" | Wait for the running checks to end, then try again. |
 | "enter the password again, as the relay or the user name is another one" | The stored password belongs to the old relay. Type the one for the new relay. |

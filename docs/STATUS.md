@@ -2,21 +2,25 @@
 
 Last updated: 2026-12-24.
 
-**Current milestone: P0 · Foundations** (plan §11.3). Nothing is installable for real use yet.
+**Current milestone: P1 · Personal server** ([plan](02-development-plan.md) §11.3, [P1 plan](p1-plan.md)), before its first release, `v0.1.0`, an [alpha](alpha.md).
 
-## In review (2026-12-18)
+## Now (2026-12-24)
 
-Pull requests waiting for the owner; #9 to #16, #19 and #20 are merged.
+Slices 1 to 11 of P1 are built and tried in the lab. P1's exit is met there: from a new server, WordPress, a Laravel app, a Node.js app and a Compose app with HTTPS and nightly backups, in about three minutes of machine time ([the exit check](testing.md#the-exit-check)).
 
-| Pull request | Base | What |
-|---|---|---|
-| #21 | `main` | P1 slice 1: the Customer panel's frame (D1), projects with an empty *Sites and apps* section |
-| #18 | `main` | Dependabot: 12 web dependency updates, not yet checked |
+What `v0.1.0` waits for, in order ([ADR-0030](adr/0030-the-exit-check-and-the-first-release.md), decisions 12 to 16):
 
-For the owner, besides the reviews:
+1. **One pull request brings everything into `main`**, the owner merges it, and the others are closed.
+2. **The repository becomes public.** GitHub's checks have not run since 2026-12-18, as the account's payments failed; for a public repository they cost nothing. Before: the [settings to turn on](releases.md#settings-to-turn-on-before-the-first-public-release).
+3. **The checks run green on `main`**, the server checks among them. Every change since 2026-12-18 was tried in the lab only.
+4. **The owner tags `v0.1.0-rc.1`** ([how](releases.md#make-a-release)). It is the release workflow's first run with a tag.
+5. **The exit check passes on two rented servers**, Ubuntu 24.04 and AlmaLinux 9, installed from that pre-release, with Let's Encrypt and a real restart. The owner goes the way once by hand, with [the guide](admin/first-server.md).
+6. **The owner tags `v0.1.0`.**
 
-- Register the project domain (decision D2 of the P1 plan). Until then, site previews use sslip.io names, which may hit Let's Encrypt's weekly limit shared with sslip.io's other users.
-- Tag `v0.1.0-rc.1` now that #9 is on `main` (item 2 below), order the two test servers, and do the design review (item 3).
+For the owner besides, whenever it suits:
+
+- Register the project's domain (decision D2 of the P1 plan). Until then, addresses for those without a domain are names of sslip.io.
+- The design review: Storybook (`make storybook`), and the prototypes (`make dev-web`, then `/prototypes/panel` and `/store`).
 - Delete the branches `claude/nice-fermat-elm6qs` and `claude/dreamy-brown-9w1wk2`: their work is merged, and Claude's sessions cannot delete branches.
 
 ## Done
@@ -374,21 +378,14 @@ For the owner, besides the reviews:
 - P1 slice 11, fifth pull request: **the exit check** ([guide](testing.md#the-exit-check)), a test of its own beside the long browser test (`web/e2e/tests/exit.spec.ts`). It goes the way of a newcomer, from the installer to four apps and a backup, at the panel's own address, and fails after 8 minutes. Then the installer runs once more, or the server restarts, and all four apps must still answer. Two jobs in the server checks run it, on Ubuntu 24.04 and AlmaLinux 9. With the setup link alone it runs against a rented server.
   - *Container apps stayed away after a restart of the server*, the first ever tried, if systemd was busy as Podman told it that they run. Whoever starts a container stays now until systemd has read the message (`internal/agent/podman/launch.go`), and what a killed Podman left is cleared before the next start.
 
-## Next (P0)
+## Next
 
-1. **Spikes** (each ends by accepting or changing an ADR). The server checks (ADR-0019) ran the isolation and static-file spikes on Ubuntu 24.04 and AlmaLinux 9 on 2026-12-18:
-   - **ADR-0017** has its answers but one: `BindReadOnlyPaths=` keeps `nosymfollow` on both systems, the results match the first run with SELinux enforcing, and Apache as a service in `httpd_t`, with the site labelled and `httpd_enable_homedirs` on, refused every attack by SELinux alone (PR #12). Left: the races on a machine with at least 4 CPUs.
-   - **ADR-0005**: the owner took all six of its decisions as recommended on 2026-12-18. From the spike's preparation: containers only through Innkeeper for the MVP (an opt-in for developer plans later), a PHP-FPM master per account started on demand, and nested user namespaces allowed in the cage until the external audit. From the server checks: account units get an explicit SELinux context (`unconfined_service_t` for the MVP, a policy module after the external audit); each site's files are labelled for the web server (PHP-FPM in `httpd_t` cannot read sites in homes); and the cage gets an AppArmor profile for bwrap, as **the cage fails for accounts on Ubuntu 24.04**: AppArmor stops bwrap's user namespace (`setting up uid map: Permission denied`), and with a profile that allows it, the cage fails on its mount of `/var/lib/mysql/mysql.sock`, which accounts cannot reach where MySQL is installed. On AlmaLinux, without MySQL, the cage held. Both are fixed in PR #10 (below). The SELinux context and the labels come with account units and sites in P1. **Both were tried on AlmaLinux in PR #12 and work, each with one more piece**: `ik-cage` moves to `/usr/libexec/innkeeper/` and the agent's rpm ships a two-rule policy module, as `unconfined_service_t` may start only programs of a few types (PHP-FPM's and podman's are not); and the labels need the `httpd_enable_homedirs` boolean. With them AlmaLinux matches Ubuntu, quotas included.
-
-   Real servers are still needed for the edge spike (a public address, ports 80 and 443), for cPanel archives, and for timings on more than 2 CPUs. The test VMs: one Ubuntu 24.04 and one AlmaLinux 9, with root access. Recommended to the owner on 2026-12-09: two small KVM VPSes (2 vCPU, 4 GB RAM, 40 GB disk, public IPv4), with Claude Code on the Ubuntu one attached to the session through Remote Control, and SSH from there to the AlmaLinux one. The edge spike can use sslip.io names and the Let's Encrypt staging service, so it does not wait for the project domain. Waiting for the servers:
-   - account isolation (ADR-0005): the noisy-neighbour timings with more CPUs;
-   - the edge (ADR-0006): run `spikes/edge` with the two origins on the two servers, then against Let's Encrypt's staging service with sslip.io names. It passed locally; what is left is listed in its README;
-   - `cpmove` archives (ADR-0018): the reader and `ik cpmove inspect` exist. What is left is reading real archives from a cPanel server, as listed in the ADR: at least two cPanel versions, gzip and plain tar, an account with every kind of item. This needs a cPanel server rather than the two test servers (see the open questions);
-   - race-free static file serving: the races with at least 4 CPUs. Then ADR-0017 can be accepted.
-2. **First pre-release**: the release workflow is on `main`, and its dry run passed on 2026-12-13. Next, the owner tags `v0.1.0-rc.1` ([releases guide](releases.md)). While the repository is private, the release is unsigned and is installed with `gh release download` and `--from`. It also gives the test servers their packages.
-3. **Design review** by the owner: Storybook (`make storybook`) and the two prototypes (`make dev-web`, then `/prototypes/panel` and `/store`). What changes goes into the components before P2 builds the real screens. Usability tests with 5–8 people per persona come at each phase's beta (plan §8.4).
-
-P0 exit: on fresh Ubuntu 24.04 and AlmaLinux 9 servers, install, finish the wizard, sign in with a passkey and create a resource-limited Linux user from the UI. **It passes in the server checks** on an Ubuntu runner and an AlmaLinux VM; what is left is a short confirmation on fresh VPSes.
+1. **What is left of P1** after `v0.1.0`: disk quotas (slice 12) and NGINX for busy PHP sites (slice 13), see the [P1 plan](p1-plan.md).
+2. **On the two rented servers**, once they are there:
+   - the noisy-neighbour timings with more CPUs (ADR-0005), and the static-file races with at least 4 (ADR-0017), after which both can be accepted;
+   - the edge spike (`spikes/edge`) with the two origins on the two servers (ADR-0006).
+3. **`cpmove` archives** (ADR-0018): reading real ones, from at least two cPanel versions, with an account that has every kind of item. That needs a cPanel server, not one of the two (see the open questions).
+4. **P2**, after P1's beta: its plan is still to be written.
 
 ## Known limitations
 
@@ -397,7 +394,7 @@ P0 exit: on fresh Ubuntu 24.04 and AlmaLinux 9 servers, install, finish the wiza
 - The installer runs in the server checks on Ubuntu 24.04 and AlmaLinux 9.9, the `postgresql:16` module stream and `postgresql-setup` included. The server checks turn on ufw (Ubuntu) and firewalld (AlmaLinux) before installing, so the installer's firewall step runs there too, and `server.sh` checks that the agent's port is open, and 80 and 443 for the edge. Not run yet: its download path (no release exists yet).
 - The release workflow has not run yet. Its first tag checks the call of `ci.yml` and `gh run download`; signing waits until the repository is public. There is no SLSA provenance yet, and reproducibility has been checked on one machine only (ADR-0015).
 - Setup answers:
-  - Own nameservers, business details and AI are stored and shown, but wait for later milestones.
+  - Own nameservers, business details and AI are stored and shown, but wait for later versions.
   - The profile cannot change after setup; a guided migration comes later.
   - The setup pages are in English only.
 - Rate limits on the public methods are in memory and per process. Behind a proxy of one's own in front of the edge, all callers share its address (threat note, known gaps).
@@ -406,32 +403,28 @@ P0 exit: on fresh Ubuntu 24.04 and AlmaLinux 9 servers, install, finish the wiza
 - Passkey autofill (conditional mediation) is not used yet: sign-in is a button.
 - Jobs need PostgreSQL `LISTEN`/`NOTIFY`, so a pooler in front of the database must not use transaction pooling (ADR-0011). Without notifications River falls back to polling.
 - The Jobs page refreshes on request, not live.
-- Only the web role is used (to place hosting accounts); the other server roles are recorded but nothing acts on them yet.
+- Of the server roles, only *web* (which places hosting accounts) and *edge* (which gives the edge its settings) do something; the others are recorded.
 - Hosting accounts:
   - A removed project comes back on its own server only, and not under another name.
   - A lost server is rebuilt only if it had the control plane. The projects of another one must be made again, and their backups put back by hand.
   - A restore brings back the newest state of everything. An older one can be chosen for each project afterwards, but not for Innkeeper itself.
   - Their limits are applied only where systemd runs; elsewhere they show as Degraded (`NoSystemd`). A reload applies new limits to processes already running (server checks, systemd 255 and 252).
-  - Accounts cannot log in yet (shell `nologin`). The cage exists (`internal/cage`) but is not used yet; quotas and the SELinux contexts come with P1 (ADR-0005).
+  - They have no disk quota yet (slice 12): a project can fill the disk, and an alert tells of it.
   - Removing a server leaves its accounts' users and files on it.
   - A refused creation can use up a user ID, so IDs have gaps.
   - The page refreshes on a timer (3 seconds while a change is on its way), not live.
 - There is no certificate revocation list: removing a server is the way to cut it off. A stolen server key also stops working at the second renewal after the theft. The CA has no rotation procedure yet (threat note, known gaps).
 - The key-encryption key is a plain file; a TPM or an external KMS comes later.
 - `cpmove` archives: the formats inside an archive are assumed until real archives are read (ADR-0018). Split archives (`.partNNNNN`) are not joined, and zone files are only checked lightly. The import comes in P4.
-- Account isolation (ADR-0005): FIFOs inside containers are refused only by Innkeeper's seccomp profile, so accounts get containers only through Innkeeper (decision 1). ik-cage ships with its AppArmor profile on Ubuntu, which waives Ubuntu's user namespace restriction for the cage; accounts cannot log in yet, so nothing uses it. On AlmaLinux, account units need an explicit SELinux context, a small policy module and `ik-cage` in `/usr/libexec`, and sites need labels and the `httpd_enable_homedirs` boolean (decisions 4 and 5, tried in PR #12); all come with P1. The server checks tested the limits, the systemd sandbox, quotas and SELinux on both systems; CPU timings on more than 2 CPUs are still to do.
-- Web file isolation (ADR-0017): the edge serves static sites through `internal/webfs`, and the server checks attack it with the static-file spike's links, FIFOs and swap races. The Apache and NGINX configurations, the `nosymfollow` view and the FIFO filter come with PHP sites in P1.
+- Account isolation (ADR-0005): FIFOs inside containers are refused only by Innkeeper's seccomp profile, so projects get containers only through Innkeeper (decision 1). On Ubuntu, `ik-cage` has an AppArmor profile that waives the restriction on user namespaces for the cage; on AlmaLinux, what runs for a project is in `unconfined_service_t` until there is a policy module of Innkeeper's own. CPU timings on more than 2 CPUs are still to do.
+- Web file isolation (ADR-0017): the edge serves static sites through `internal/webfs`, and the server checks attack it with the static-file spike's links, FIFOs and swap races. PHP sites have the `nosymfollow` view and the FIFO filter; NGINX comes with slice 13.
 - Design system:
-  - axe runs in jsdom in the tests, so it cannot check colour contrast or layout. The token tests check contrast, and Storybook's accessibility panel checks it in a browser; there are no browser tests yet (Playwright comes later, ADR-0008).
+  - axe runs in jsdom in the tests, so it cannot check colour contrast or layout. The token tests check contrast, and Storybook's accessibility panel checks it in a browser; the browser tests do not run axe.
   - Layouts use logical classes but have not been tried with a right-to-left language, and there are no translations yet. A few components write English words themselves ("Close", "of", "unlimited").
   - The prototypes use sample data, are open without sign-in and call no API. Their prices and VAT rules are not the tax engine.
   - On a phone, the checkout's total and Pay button are at the bottom of the page. A total bar that stays in view is worth trying in the design review.
 
 ## Open questions for the owner
 
-
-- How a fresh server without its own host name gets one for passkeys (ADR-0009, open question: own host name, sslip.io fallback, or TOTP for the first sign-in). The edge spike's run on the test servers will show how well the sslip.io fallback works.
 - Project domain and the contact address for security reports (see `SECURITY.md`): the owner will give them later.
-- Order the two test servers (see Next, item 1).
 - Real cPanel archives for ADR-0018: a cPanel server with a throwaway account. A cPanel trial licence on a separate small VPS would do (cPanel takes over the server it is installed on, so not one of the two test servers). Claude can then make the account, its domains, mail and databases, and run `pkgacct`. Archives of real customers are not needed and should not be shared.
-- When to make the repository public: until then, releases are unsigned and the installer cannot download them (ADR-0015). Before the first public release, turn on a tag ruleset for `v*`, immutable releases and read-only workflow permissions ([releases guide](releases.md#settings-to-turn-on-before-the-first-public-release)).
