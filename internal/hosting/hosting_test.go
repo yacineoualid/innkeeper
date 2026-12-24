@@ -556,3 +556,62 @@ func TestAccountState(t *testing.T) {
 		}
 	}
 }
+
+// TestPersonalServerDefaults: on a personal server, a new account may use
+// the whole server unless its limits are given (P1 plan, decision D1);
+// elsewhere it gets the standard limits.
+func TestPersonalServerDefaults(t *testing.T) {
+	h := newHarness(t)
+	q := h.st.Queries()
+	setFacts := func(node uuid.UUID, facts string) {
+		t.Helper()
+		if _, err := q.SetNodeFacts(bg, db.SetNodeFactsParams{ID: node, Facts: []byte(facts), Now: h.now}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	main := h.addNode("main", time.Second, "control", "web")
+	setFacts(main, `{"cpus": 4, "memoryBytes": "8589934592"}`)
+	want := func(a *hostingv1.Limits, cpu uint32, mem uint64, procs uint32) {
+		t.Helper()
+		if a.GetCpuPercent() != cpu || a.GetMemoryBytes() != mem || a.GetProcesses() != procs {
+			t.Errorf("limits = %v, want %d%%, %d bytes, %d processes", a, cpu, mem, procs)
+		}
+	}
+
+	// Before setup chose a profile: the standard limits.
+	want(h.mustCreate("alpha", "").GetLimits(), account.DefaultCPUPercent, account.DefaultMemoryBytes, account.DefaultProcesses)
+
+	if err := q.SaveSetupAnswers(bg, db.SaveSetupAnswersParams{Answers: []byte("{}"), Profile: "personal_server", Now: h.now}); err != nil {
+		t.Fatal(err)
+	}
+	want(h.list().GetDefaultLimits(), 400, 8<<30, account.MaxProcesses)
+	want(h.mustCreate("bravo", "").GetLimits(), 400, 8<<30, account.MaxProcesses)
+	// Limits that are given win; the others are the whole server's.
+	a, err := h.create("charlie", "", &hostingv1.Limits{CpuPercent: 150})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want(a.GetLimits(), 150, 8<<30, account.MaxProcesses)
+
+	// A server larger than the limits allow gets the largest limits; one that
+	// has not reported its size, the standard ones.
+	big := h.addNode("big", time.Second, "web")
+	setFacts(big, `{"cpus": 128, "memoryBytes": "549755813888"}`)
+	a, err = h.create("delta", big.String(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want(a.GetLimits(), account.MaxCPUPercent, account.MaxMemoryBytes, account.MaxProcesses)
+	unknown := h.addNode("unknown", time.Second, "web")
+	a, err = h.create("echo", unknown.String(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want(a.GetLimits(), account.DefaultCPUPercent, account.DefaultMemoryBytes, account.DefaultProcesses)
+
+	// Another profile: the standard limits again.
+	if err := q.SaveSetupAnswers(bg, db.SaveSetupAnswersParams{Answers: []byte("{}"), Profile: "commercial_single", Now: h.now}); err != nil {
+		t.Fatal(err)
+	}
+	want(h.mustCreate("foxtrot", main.String()).GetLimits(), account.DefaultCPUPercent, account.DefaultMemoryBytes, account.DefaultProcesses)
+}

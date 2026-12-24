@@ -323,7 +323,7 @@ func (q *Queries) UpdateHostingAccountLimits(ctx context.Context, arg UpdateHost
 }
 
 const webServers = `-- name: WebServers :many
-SELECT n.id, n.name, n.last_seen_at, n.enrolled_at, count(a.id)::integer AS accounts
+SELECT n.id, n.name, n.last_seen_at, n.enrolled_at, n.facts, count(a.id)::integer AS accounts
 FROM nodes n
 LEFT JOIN hosting_accounts a ON a.node_id = n.id AND a.deleted_at IS NULL
 WHERE n.removed_at IS NULL AND 'web' = ANY (n.roles)
@@ -336,10 +336,12 @@ type WebServersRow struct {
 	Name       string
 	LastSeenAt *time.Time
 	EnrolledAt time.Time
+	Facts      []byte
 	Accounts   int32
 }
 
-// Servers that can take new accounts, with how many they have.
+// Servers that can take new accounts, with how many they have and their
+// facts.
 func (q *Queries) WebServers(ctx context.Context) ([]WebServersRow, error) {
 	rows, err := q.db.Query(ctx, webServers)
 	if err != nil {
@@ -354,6 +356,7 @@ func (q *Queries) WebServers(ctx context.Context) ([]WebServersRow, error) {
 			&i.Name,
 			&i.LastSeenAt,
 			&i.EnrolledAt,
+			&i.Facts,
 			&i.Accounts,
 		); err != nil {
 			return nil, err

@@ -42,10 +42,17 @@ func (h handler) ListAccounts(ctx context.Context, _ *hostingv1.ListAccountsRequ
 	if err != nil {
 		return nil, s.fail(ctx, "list web servers", err)
 	}
+	// The defaults of an account on the server Innkeeper would choose.
+	defaults := defaultLimits
+	if node, err := chooseServer(servers, uuid.Nil); err == nil {
+		if defaults, err = defaultsFor(ctx, q, servers, node); err != nil {
+			return nil, s.fail(ctx, "read default limits", err)
+		}
+	}
 	res := &hostingv1.ListAccountsResponse{
 		Accounts:      make([]*hostingv1.Account, 0, len(rows)),
 		Servers:       make([]*hostingv1.Server, 0, len(servers)),
-		DefaultLimits: defaultLimits.message(),
+		DefaultLimits: defaults.message(),
 	}
 	if s.cfg.BackedUp != nil {
 		if res.BackedUp, err = s.cfg.BackedUp(ctx, q); err != nil {
@@ -76,12 +83,14 @@ func (h handler) CreateAccount(ctx context.Context, req *hostingv1.CreateAccount
 	if err := account.CheckName(name); err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, "account name: "+err.Error())
 	}
-	l, err := limitsFrom(req.GetLimits(), defaultLimits)
-	if err != nil {
+	// Checked now; the defaults for the fields left out depend on the
+	// server, chosen below.
+	if _, err := limitsFrom(req.GetLimits(), defaultLimits); err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error())
 	}
 	var want uuid.UUID
 	if req.GetNodeId() != "" {
+		var err error
 		if want, err = uuid.Parse(req.GetNodeId()); err != nil {
 			return nil, connect.NewError(connect.CodeInvalidArgument, "the server ID is not valid")
 		}
@@ -89,14 +98,24 @@ func (h handler) CreateAccount(ctx context.Context, req *hostingv1.CreateAccount
 
 	ip := auth.PeerAddr(ctx)
 	now := s.cfg.Now()
-	var created db.HostingAccount
-	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+	var (
+		created db.HostingAccount
+		l       limits
+	)
+	err := s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		servers, err := s.webServers(ctx, q)
 		if err != nil {
 			return err
 		}
 		node, err := chooseServer(servers, want)
 		if err != nil {
+			return err
+		}
+		base, err := defaultsFor(ctx, q, servers, node)
+		if err != nil {
+			return err
+		}
+		if l, err = limitsFrom(req.GetLimits(), base); err != nil {
 			return err
 		}
 		created, err = q.InsertHostingAccount(ctx, db.InsertHostingAccountParams{
