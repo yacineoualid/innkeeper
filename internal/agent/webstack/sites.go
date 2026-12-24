@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"maps"
 	"os"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -167,6 +168,11 @@ func (s *Stack) Sync(ctx context.Context, sites []Site, tools *Tools) error {
 		return c, err
 	}
 	for name, p := range pools {
+		if !p.tools {
+			if err := s.makeTemp(p); err != nil {
+				return err
+			}
+		}
 		conf, err := write(poolConfDir+"/"+name+".conf", poolConf(p), &unitsChanged)
 		if err != nil {
 			return err
@@ -300,6 +306,28 @@ func (s *Stack) removeExtra(ctx context.Context, lay layout, pools map[string]po
 		r.units = true
 	}
 	return r, nil
+}
+
+// temp is the folder that a pool has as its /tmp. Each pool empties its own.
+func (p pool) temp() string { return TempDir + "/" + p.account + "/" + p.version }
+
+// makeTemp makes that folder. systemd mounts it before it runs anything of the
+// pool's service, so the service cannot.
+func (s *Stack) makeTemp(p pool) error {
+	dir := p.temp()
+	for _, d := range []string{path.Dir(TempDir), TempDir, path.Dir(dir)} {
+		if err := s.mkdirMode(d, 0o711); err != nil {
+			return err
+		}
+	}
+	if err := s.mkdirMode(dir, 0o700); err != nil {
+		return err
+	}
+	chown := s.Chown
+	if chown == nil {
+		chown = os.Lchown
+	}
+	return chown(s.path(dir), int(p.uid), int(p.uid))
 }
 
 // selinux reports whether SELinux is on, so that pools need their context

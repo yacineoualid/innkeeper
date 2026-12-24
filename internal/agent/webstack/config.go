@@ -449,8 +449,7 @@ func serviceUnit(p pool, fam family, selinux bool) string {
 	if selinux {
 		ctx = "SELinuxContext=system_u:system_r:unconfined_service_t:s0\n"
 	}
-	own := TempDir + "/" + p.account
-	temp := own + "/" + p.version // each pool empties its own
+	temp := p.temp()
 	return `# Written by innkeeper-agent (ADR-0005, ADR-0021).
 [Unit]
 Description=Innkeeper: PHP ` + p.version + ` for ` + p.account + `
@@ -463,8 +462,6 @@ User=` + p.account + `
 Group=` + p.account + `
 Slice=user-` + uid + `.slice
 Environment=FPM_SOCKETS=` + SocketPath(p.account, p.version) + `=3
-ExecStartPre=+/usr/bin/install -d -m 0711 ` + path.Dir(TempDir) + ` ` + TempDir + ` ` + own + `
-ExecStartPre=+/usr/bin/install -d -m 0700 -o ` + p.account + ` -g ` + p.account + ` ` + temp + `
 ExecStart=` + fpmBinary(fam, p.version) + ` --nodaemonize --fpm-config ` + poolConfDir + `/` + name + `.conf
 ExecReload=/bin/kill -USR2 $MAINPID
 ExecStopPost=/usr/bin/find /tmp -xdev -mindepth 1 -delete
