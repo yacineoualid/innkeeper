@@ -162,10 +162,20 @@ func TestInstallation(t *testing.T) {
 		t.Error("the site changed before the app was whole")
 	}
 
-	// Whole, it takes the place of the new site's page.
+	// Whole, it takes the place of the new site's page. SELinux learns of its
+	// files, which were made elsewhere, before it counts as ready.
 	h.prepared(t)
+	web := &fakeWeb{err: errors.New("semanage failed")}
+	h.sites.web = web
+	if r := h.Apply(bg, obj); r.State != agentv1.ObjectState_OBJECT_STATE_FAILED || r.Reason != "WebStack" {
+		t.Fatalf("without labels: %+v", r)
+	}
+	web.err = nil
 	if r := h.Apply(bg, obj); r.State != agentv1.ObjectState_OBJECT_STATE_READY {
 		t.Fatalf("%+v", r)
+	}
+	if !slices.Equal(web.relabelled, []string{"/home/alice", "/home/alice"}) {
+		t.Errorf("labelled again: %q", web.relabelled)
 	}
 	if !there(h.path("public", "wp-config.php")) || there(h.path("public", "index.html")) || there(h.path(installFolder)) {
 		t.Error("the app is not in the site's place")

@@ -369,6 +369,10 @@ func (i *installations) finish(ctx context.Context, id string, spec *agentv1.App
 	case err != nil:
 		return failed("DocumentRoot", "put the app in place: "+err.Error())
 	}
+	// Its files were made elsewhere: with SELinux, Apache may not read them yet.
+	if err := i.sites.relabel(ctx, spec.GetAccount()); err != nil {
+		return failed("WebStack", "let Apache read the app: "+err.Error())
+	}
 	if err := i.forgetService(ctx, id, spec); err != nil {
 		return failed("SystemError", err.Error())
 	}

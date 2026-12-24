@@ -281,6 +281,12 @@ ssh_ready() {
 			dnf install -yq openssh-server >/dev/null
 		fi
 	fi
+	# Newer ones, such as AlmaLinux's, turn an address away for a while after a
+	# sign-in that failed. The checks fail on purpose, and go on from there.
+	if sshd -T 2>/dev/null | grep -qi '^persourcepenalties '; then
+		echo 'PerSourcePenaltyExemptList 127.0.0.1,198.51.100.0/29' >/etc/ssh/sshd_config.d/05-ik-checks.conf
+		systemctl try-reload-or-restart sshd.service ssh.service 2>/dev/null || true
+	fi
 	for u in ssh.socket ssh.service sshd.service; do
 		systemctl is-active -q "$u" 2>/dev/null && return 0
 	done
@@ -356,14 +362,11 @@ cmd_report() {
 		printf -- '- Firewall: none running\n'
 	fi
 	if command -v getenforce >/dev/null 2>&1; then
-		local denials
-		denials=$(ausearch -m AVC,USER_AVC,SELINUX_ERR -ts boot -i 2>/dev/null | grep -c '^type=' || true)
-		printf -- '- SELinux: %s, %s denial(s) since boot\n' "$(getenforce)" "$denials"
-		if ((denials > 0)); then
-			printf '\n```\n'
-			ausearch -m AVC,USER_AVC,SELINUX_ERR -ts boot -i 2>/dev/null | grep '^type=' | head -n 40
-			printf '```\n'
-		fi
+		local list
+		list=$(denials)
+		printf -- '- SELinux: %s, %s kind(s) of denials since the server exists\n' "$(getenforce)" "$(grep -c . <<<"$list" || true)"
+		# shellcheck disable=SC2016 # the backquotes are Markdown's
+		if [[ -n $list ]]; then printf '\n```\n%s\n```\n' "$(head -n 40 <<<"$list")"; fi
 	fi
 	if [[ -d /sys/kernel/security/apparmor ]]; then
 		printf -- '- AppArmor profile of the cage: %s\n' \
@@ -371,6 +374,15 @@ cmd_report() {
 		printf -- '- AppArmor denials since boot: %s\n' \
 			"$(journalctl -k -b --no-pager 2>/dev/null | grep -c 'apparmor="DENIED"' || true)"
 	fi
+}
+
+# denials: what SELinux refused, each kind once, with how often. ausearch found
+# nothing on GitHub's machines, whatever the log had.
+denials() {
+	[[ -f /var/log/audit/audit.log ]] || return 0
+	grep -hE 'avc: +denied|^type=SELINUX_ERR' /var/log/audit/audit.log |
+		sed -E 's/^type=([A-Z_]+) msg=audit\([^)]*\): */\1 /; s/ (pid|ino|dev|path)=("[^"]*"|[^ ]*)//g' |
+		sort | uniq -c | sort -rn || true
 }
 
 cmd_logs() {
@@ -381,9 +393,7 @@ cmd_logs() {
 	journalctl -b --no-pager | gzip >"$dir/journal-all.txt.gz" || true
 	cp /var/log/innkeeper-install.log "$dir/" 2>/dev/null || true
 	cp "$state"/*.log "$dir/" 2>/dev/null || true
-	if command -v ausearch >/dev/null 2>&1; then
-		ausearch -m AVC,USER_AVC,SELINUX_ERR -ts boot -i >"$dir/selinux-denials.txt" 2>&1 || true
-	fi
+	denials >"$dir/selinux-denials.txt"
 	chmod -R a+rX "$dir"
 }
 

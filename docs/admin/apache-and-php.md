@@ -105,4 +105,10 @@ sudo nft list table inet innkeeper_web
 systemctl list-units 'innkeeper-php-*'   # the accounts' PHP: sockets, and masters that run
 ```
 
+**"403 Forbidden" on AlmaLinux for files that are there:** SELinux lets Apache read a site's `public` folder and nothing else of a home, by the label that each file has. A new file takes the label of its folder. A file that is *moved* in from another folder, for example with `mv`, keeps its old one. Copy it instead, or have SELinux label the folder again:
+
+```bash
+sudo restorecon -R /home/<account>/sites/<site>/public
+```
+
 If installing fails, for instance when a repository cannot be reached, the PHP site shows **Failed** (`WebStack`) with the error. The agent tries again by itself.

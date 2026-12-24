@@ -320,7 +320,7 @@ CHECK
 		[[ $(systemctl is-active "$copy") != activating ]] || break
 		sleep 0.01
 	done
-	systemctl kill -s KILL "$unit"
+	systemctl kill -s KILL "$unit" 2>/dev/null || true
 	took=$(until_freezer 0 5)
 	if [[ $took == never ]]; then fail "the project stands still after its backup was killed"; else ok "the project goes on $took ms after its backup was killed"; fi
 	while systemctl is-active -q "$unit" || [[ $(systemctl is-active "$unit") == *activating ]]; do sleep 0.2; done

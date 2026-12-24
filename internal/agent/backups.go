@@ -441,7 +441,7 @@ func (b *backups) change(acct string, st *backupState, change func()) bool {
 // begin starts a backup's service, and returns a result if that fails.
 func (b *backups) begin(ctx context.Context, acct string, st *backupState) *backup.Result {
 	if err := b.host.EnsureTool(ctx); err != nil {
-		return &backup.Result{ID: st.ID, Problem: "restic, which makes the backups, could not be downloaded: " + oneLine(err)}
+		return &backup.Result{ID: st.ID, Problem: oneLine(err)}
 	}
 	var missing []string
 	if acct == backup.Own {
