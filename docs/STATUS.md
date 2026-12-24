@@ -371,6 +371,8 @@ For the owner, besides the reviews:
 - P1 slice 11, fourth pull request: **the project's page in sections** (ADR-0030, decision 7): Overview, Sites, Apps, Databases, Files and access, Backups. Each has an address of its own, to which the emails and the console's notices lead.
   - An empty project's overview offers the two ways to begin: an app from the catalogue, or a site.
   - A section that was opened stays, out of sight, while somebody looks at another one: uploads, terminals and half-filled forms go on.
+- P1 slice 11, fifth pull request: **the exit check** ([guide](testing.md#the-exit-check)), a test of its own beside the long browser test (`web/e2e/tests/exit.spec.ts`). It goes the way of a newcomer, from the installer to four apps and a backup, at the panel's own address, and fails after 8 minutes. Then the installer runs once more, or the server restarts, and all four apps must still answer. Two jobs in the server checks run it, on Ubuntu 24.04 and AlmaLinux 9. With the setup link alone it runs against a rented server.
+  - *Container apps stayed away after a restart of the server*, the first ever tried, if systemd was busy as Podman told it that they run. Whoever starts a container stays now until systemd has read the message (`internal/agent/podman/launch.go`), and what a killed Podman left is cleared before the next start.
 
 ## Next (P0)
 

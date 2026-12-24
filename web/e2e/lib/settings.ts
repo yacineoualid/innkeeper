@@ -15,6 +15,20 @@
  *   finished, "Ready" by default. Where innkeeper-edge does not run, it is
  *   "Failed".
  * - IK_CHROMIUM: a Chromium to use instead of the one Playwright installed.
+ * - IK_TRUST: the hash of a public key (SPKI, SHA-256, base64). The browser
+ *   trusts certificates that it signed: server.sh prints the test authority's.
+ * - IK_HTTPS_AT: where to find port 443 of every host, such as
+ *   127.0.0.1:9443, for a server that this machine reaches through a tunnel.
+ *
+ * And for the exit check alone:
+ *
+ * - IK_INSTALL_SECONDS: how long the installer took, which counts.
+ * - IK_SITE_DOMAIN: a domain whose names all lead to the server, for the sites.
+ *   Without it they get free names, as for somebody without a domain.
+ * - IK_PUBLIC_IPV4: the server's address, if it does not find it by itself.
+ * - IK_EXIT_REPORT: a file for the times, as a Markdown table.
+ * - IK_THEN: a command to run afterwards, which restarts the server or
+ *   updates Innkeeper. All that ran must then run again.
  */
 const setupURL = process.env.IK_SETUP_URL ?? "";
 
@@ -25,4 +39,18 @@ export const settings = {
   accountState: process.env.IK_ACCOUNT_STATE || "Ready",
   edgeState: process.env.IK_EDGE_STATE || "Ready",
   chromium: process.env.IK_CHROMIUM || undefined,
+  browserArgs: [
+    ...(process.env.IK_TRUST
+      ? [`--ignore-certificate-errors-spki-list=${process.env.IK_TRUST}`]
+      : []),
+    ...(process.env.IK_HTTPS_AT
+      ? [`--host-resolver-rules=MAP *:443 ${process.env.IK_HTTPS_AT}`]
+      : []),
+  ],
+  installSeconds: Number(process.env.IK_INSTALL_SECONDS || 0),
+  siteDomain: process.env.IK_SITE_DOMAIN ?? "",
+  publicIPv4: process.env.IK_PUBLIC_IPV4 ?? "",
+  exitReport: process.env.IK_EXIT_REPORT ?? "",
+  // biome-ignore lint/suspicious/noThenProperty: nobody awaits the settings
+  then: (process.env.IK_THEN ?? "").trim(),
 };

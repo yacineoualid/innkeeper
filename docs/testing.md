@@ -1,13 +1,14 @@
 # Testing
 
-Innkeeper's tests come in four layers. The first two run on every pull request. The other two need a real system, so they run in the **server checks** ([ADR-0019](adr/0019-server-checks-on-ci-runners.md)).
+Innkeeper's tests come in five layers. The first two run on every pull request. The others need a real system, so they run in the **server checks** ([ADR-0019](adr/0019-server-checks-on-ci-runners.md)).
 
 | Layer | Where | How to run it |
 |---|---|---|
 | Unit tests | Go packages, web packages | `make test` |
 | Database tests | Go packages that use `storetest` | `make test` with `INNKEEPER_TEST_DATABASE_URL` set ([CONTRIBUTING](../CONTRIBUTING.md)) |
 | Real-system tests | `TestRealAccount` in `internal/agent` | as root on a throwaway machine: `sudo INNKEEPER_TEST_SYSTEM=1 go test -run TestRealAccount ./internal/agent` |
-| Browser test | `web/e2e` | against an installed Innkeeper; see below |
+| Browser test | `web/e2e/tests/first-server.spec.ts` | against an installed Innkeeper; see [below](#the-browser-test) |
+| Exit check | `web/e2e/tests/exit.spec.ts` | against a new server, also a rented one; see [below](#the-exit-check) |
 
 ## Server checks
 
@@ -22,7 +23,9 @@ Before it installs anything, `server.sh install` starts a small SMTP relay for t
 
 The edge gets its certificates from [Pebble](https://github.com/letsencrypt/pebble), Let's Encrypt's test CA, run on the server. Before the browser test, `server.sh pebble` starts it, points the edge at it, puts setup's public IPv4 address (`192.0.2.10`) on the loopback interface and maps the browser test's site domains and the database tools' host (`db.192-0-2-10.sslip.io`) to it in `/etc/hosts`. It also makes sure OpenSSH's server is installed and running, for the SSH checks. So the panel's DNS check finds them pointing at the server, and Pebble's challenges reach the edge through a real challenge on port 80 or 443. After the browser test, the ACME check gives the edge a backend route of its own: it must serve it over HTTPS, while a host outside its routing table gets no certificate.
 
-It runs on request, every Monday, and for pull requests and pushes to `main` that change the agent, the installer and packaging, setup, the spikes or the checks. To run it by hand, open **Actions**, then **Server checks**, then **Run workflow**.
+Two more jobs, one for each system, run the [exit check](#the-exit-check) on a new server of its own.
+
+The workflow runs on request, every Monday, and for pull requests and pushes to `main` that change the agent, the installer and packaging, setup, the spikes or the checks. To run it by hand, open **Actions**, then **Server checks**, then **Run workflow**.
 
 ### Reading the results
 
@@ -37,7 +40,7 @@ It runs on request, every Monday, and for pull requests and pushes to `main` tha
 
 ## The browser test
 
-`web/e2e/tests/first-server.spec.ts` is the P0 exit check (plan §11.3) on a freshly installed server. It:
+`web/e2e/tests/first-server.spec.ts` checks each part of Innkeeper in depth, on a freshly installed server with prepared setup answers. It takes half an hour. It:
 
 1. creates the first administrator with a passkey (a virtual authenticator in Chromium);
 2. saves every step of the setup wizard and finishes it;
@@ -125,11 +128,38 @@ A container without systemd can still run most of the server checks, if its root
 
 Without systemd, accounts end up **Degraded** and `account.sh` cannot run. The browser part still works: build with `make build-webui`, then run `dist/linux_amd64/innkeeper-core` on a fresh database with `--env-file= --public-url http://localhost:8443` and a key file of its own. Store the answers with `innkeeper-core setup-answers --file test/server/setup.yaml`, join an agent run as root, and run the test with `IK_ACCOUNT_STATE=Degraded`, `IK_EDGE_STATE=Failed` and no `IK_SYSTEM_CHECK`.
 
+## The exit check
+
+`web/e2e/tests/exit.spec.ts` is the exit check of P1 ([the plan](p1-plan.md), [ADR-0030](adr/0030-the-exit-check-and-the-first-release.md)): *from a new server, a developer runs WordPress, a Laravel app, a Node.js app and a Compose app with HTTPS and nightly backups in under 15 minutes.* It goes the way of the guide [Your first server](admin/first-server.md): the setup link, the wizard with nothing prepared, a project, the four apps one after the other, and a backup by hand. It opens every app in a tab of its own, where the browser must trust its certificate by itself.
+
+- **The clock starts with the installer**, and the check fails after 8 minutes: the test types at once, and a person has to read. It writes down how long each part took. The summary of a run has the table, so a part that gets slower shows.
+- **Afterwards it runs what `IK_THEN` says**, and every app must then answer as before. In the server checks, Ubuntu runs the installer once more, and the AlmaLinux machine restarts.
+
+It needs a new server and the setup link, and nothing on the server itself. **To check a rented server**, install Innkeeper on it as anybody would, and run this in your checkout on your own computer, with the link that the installer printed:
+
+```bash
+IK_SETUP_URL='https://panel.example.com/setup#token=…' make exit-check
+```
+
+It creates the owner's account with a passkey that is lost when the test ends. So it is for servers that you delete afterwards, or [make a link for yourself](admin/first-administrator.md) and use that one.
+
+| Variable | Meaning |
+|---|---|
+| `IK_SETUP_URL` | The setup link that the installer printed |
+| `IK_INSTALL_SECONDS` | How long the installer took. Without it, only the test's own time counts |
+| `IK_SITE_DOMAIN` | A domain whose names all lead to the server, such as `example.com` with a record for `*.example.com`. The sites are then `press.example.com` and so on. Without it, they get free names, as for somebody without a domain |
+| `IK_PUBLIC_IPV4` | The server's address, for one that does not find it by itself |
+| `IK_THEN` | A command to run afterwards, such as `ssh root@SERVER reboot` |
+| `IK_EXIT_REPORT` | A file to which the times go, as a Markdown table |
+| `IK_TRUST` | The hash of the key of a test authority, whose certificates the browser then trusts. `server.sh trust` prints Pebble's |
+| `IK_HTTPS_AT` | Where port 443 of the server is, such as `127.0.0.1:9443`, if this computer reaches it only through a tunnel |
+| `IK_CHROMIUM` | A Chromium to use instead of the one Playwright installs |
+
 ## The scripts
 
 | Script | Runs on | What it does |
 |---|---|---|
-| `test/server/server.sh` | the server, as root | `install`, `upgrade`, `pebble`, `acme`, `report` and `logs` |
+| `test/server/server.sh` | the server, as root | `install`, `upgrade`, `pebble`, `acme`, `report` and `logs`; for the exit check, `install-named`, `trust` and `upgrade-named` |
 | `test/server/account.sh` | the server, as root | checks a hosting account: `present`, `cage`, `start`, `limits`, `absent`; its sites through `site.sh`, its databases through `database.sh`, its processes through `process.sh` and its containers through `container.sh` |
 | `test/server/site.sh` | the server, as root | checks an account's sites: `site` (served through the edge), `links` (the attacks), `unserved`, and `webstack` (Apache and PHP), `php` (a PHP site and its sandbox), and `attacks` (another project's `.htaccess` and links against a PHP site) |
 | `test/server/database.sh` | the server, as root | checks an account's databases: `mariadb` (MariaDB as Innkeeper sets it up, and the PHP site writing to its database), `mariadb-attacks` (the account's user against another account's database and the server), the same two for PostgreSQL (`postgres`, `postgres-attacks`), `tools` (phpMyAdmin's or Adminer's sign-on through the edge, with the panel's link, and how the tools run), and `databases-gone` |

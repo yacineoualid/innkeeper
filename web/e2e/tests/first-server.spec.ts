@@ -12,6 +12,7 @@ import {
   request,
   test,
 } from "@playwright/test";
+import { type Section, openSection as showSection } from "../lib/panel.ts";
 import { addVirtualAuthenticator } from "../lib/passkey.ts";
 import { settings } from "../lib/settings.ts";
 import { canCheckSystem, systemCheck, systemCheckFor } from "../lib/system.ts";
@@ -253,8 +254,6 @@ async function changeLimits(limits: typeof before) {
   await expect(form).toHaveCount(0);
 }
 
-type Section = "Overview" | "Sites" | "Apps" | "Databases" | "Files and access" | "Backups";
-
 /** Opens a section of a project's page in the panel. */
 async function openProject(section: Section, name = account) {
   await page.goto("/panel");
@@ -265,14 +264,8 @@ async function openProject(section: Section, name = account) {
   await openSection(section);
 }
 
-/** Opens another section of the project's page. What is in the others is out of sight, and not found. */
-async function openSection(section: Section) {
-  const link = page
-    .getByRole("navigation", { name: /^Sections of / })
-    .getByRole("link", { name: section, exact: true });
-  await link.click();
-  await expect(link).toHaveAttribute("aria-current", "page");
-}
+/** Opens another section of the project's page. */
+const openSection = (section: Section) => showSection(page, section);
 
 /** Creates a process on the open project's page; fields are the dialog's, by label. */
 async function createProcess(

@@ -11,7 +11,12 @@
 #                            A small relay takes the control plane's emails (mail.sh)
 #   server.sh install-named DIST
 #                            install a server whose panel has an address of its own, with
-#                            a certificate from Pebble; prints the setup link
+#                            a certificate from Pebble, for the exit check; prints the
+#                            setup link
+#   server.sh trust          print the hash of the key with which Pebble signs, for the
+#                            browser (IK_TRUST)
+#   server.sh upgrade-named DIST
+#                            run the installer again on that server
 #   server.sh upgrade DIST   run the installer again; check that everything still runs
 #   server.sh pebble TOOLS   before the browser test: the edge gets its certificates from
 #                            Pebble, Let's Encrypt's test CA (TOOLS has its binary and
@@ -35,7 +40,7 @@ die() {
 	exit 1
 }
 usage() {
-	sed -n '9,21p' "$0" >&2
+	sed -n '9,26p' "$0" >&2
 	exit 2
 }
 
@@ -116,12 +121,13 @@ cmd_install() {
 
 # cmd_install_named: a new server whose panel gets an address of its own, as
 # somebody installs it who has a domain (ADR-0030). Pebble is the authority for
-# certificates, from before the installation. It prints the setup link.
+# certificates, from before the installation. It prints the setup link. The
+# other names are those of the exit check's sites.
 panel_host=panel.innkeeper.test
 cmd_install_named() {
 	local dist=$1 link
 	mkdir -p "$state"
-	names_here "$panel_host" "${site_hosts[@]}"
+	names_here "$panel_host" {press,lara,hello,shelf}.innkeeper.test
 	pebble_run "$dist/tools"
 	printf 'INNKEEPER_EDGE_ACME_DIRECTORY=https://localhost:14000/dir\nINNKEEPER_EDGE_ACME_ROOT=%s\n' "$pebble_ca" >/etc/innkeeper/edge.env
 	named_install --from "$dist" --domain "$panel_host" 2>&1 | tee "$state/install.log" >&2
@@ -137,6 +143,23 @@ named_install() {
 	[[ -f $system ]] || system=/etc/pki/tls/certs/ca-bundle.crt
 	cat "$system" "$acme/root.pem" >"$acme/bundle.pem"
 	CURL_CA_BUNDLE=$acme/bundle.pem bash "$installer" "$@"
+}
+
+# cmd_trust: what the browser of the exit check needs to trust Pebble's
+# certificates: Chromium takes the hash of a key in the chain.
+cmd_trust() {
+	openssl x509 -in "$acme/intermediate.pem" -noout -pubkey | openssl pkey -pubin -outform der |
+		openssl dgst -sha256 -binary | base64
+}
+
+cmd_upgrade_named() {
+	local dist=$1
+	say "Running the installer again"
+	named_install --from "$dist" 2>&1 | tee "$state/upgrade.log" >&2
+	grep -qF "Setup is done. Sign in at https://$panel_host/" "$state/upgrade.log" ||
+		die "the installer did not keep the panel's address"
+	grep -q 'already joined' "$state/upgrade.log" || die "the installer did not keep the agent's enrollment"
+	services
 }
 
 cmd_upgrade() {
@@ -179,6 +202,7 @@ pebble_run() {
 		curl -fsS --noproxy '*' --retry 20 --retry-delay 1 --retry-all-errors --cacert "$root" -o /dev/null \
 			https://localhost:14000/dir || die "Pebble does not answer: $(tail -5 "$acme/pebble.log")"
 		curl -fsS --noproxy '*' --cacert "$root" https://localhost:15000/roots/0 >"$acme/root.pem"
+		curl -fsS --noproxy '*' --cacert "$root" https://localhost:15000/intermediates/0 >"$acme/intermediate.pem"
 	fi
 }
 
@@ -348,13 +372,13 @@ cmd_logs() {
 
 [[ $EUID -eq 0 ]] || die "run me as root on a disposable server"
 case ${1:-} in
-install | install-named | upgrade | pebble | acme)
+install | install-named | upgrade | upgrade-named | pebble | acme)
 	(($# == 2)) || usage
 	"cmd_${1//-/_}" "$(cd "$2" && pwd)"
 	;;
-report)
+trust | report)
 	(($# == 1)) || usage
-	cmd_report
+	"cmd_$1"
 	;;
 logs)
 	(($# == 2)) || usage

@@ -10,7 +10,8 @@
 #                           shell, or a program and its arguments as they are
 #   vm.sh push DIR          copy DIR (a checkout with its dist folder) to /root/ik
 #   vm.sh pull PATH DIR     copy a path out of the machine into DIR
-#   vm.sh tunnel PORT       forward 127.0.0.1:PORT to the machine's localhost:PORT
+#   vm.sh tunnel PORT [TO]  forward 127.0.0.1:PORT to the machine's localhost:TO, or PORT
+#   vm.sh restart           restart the machine, wait for it, and open the tunnels again
 #   vm.sh stop              stop the machine
 #
 # VM_DIR is the working directory (default /var/tmp/ik-vm). VM_IMAGE is the
@@ -29,7 +30,7 @@ die() {
 	exit 1
 }
 usage() {
-	sed -n '8,14p' "$0" >&2
+	sed -n '8,15p' "$0" >&2
 	exit 2
 }
 vm_ssh() { ssh -F "$dir/ssh_config" vm "$@"; }
@@ -75,6 +76,8 @@ Host vm
 	ServerAliveCountMax 8
 EOF
 
+	: >"$dir/tunnels"
+
 	# A copy-on-write disk of 40 GB: the installer wants 10 GB free, and
 	# cloud-init grows the root file system to fill it.
 	rm -f "$dir/disk.qcow2"
@@ -103,6 +106,29 @@ EOF
 	die "the machine did not answer on SSH within five minutes"
 }
 
+# tunnel PORT TO: 127.0.0.1:PORT here is localhost:TO in the machine.
+tunnel() {
+	ssh -F "$dir/ssh_config" -f -N -o ExitOnForwardFailure=yes -L "127.0.0.1:$1:localhost:$2" vm
+}
+
+# restart: as the owner of a server does it. The tunnels end with the machine.
+restart() {
+	local was is="" port to
+	was=$(vm_ssh cat /proc/sys/kernel/random/boot_id)
+	say "Restarting the machine"
+	vm_ssh systemctl reboot || true
+	for _ in $(seq 60); do
+		sleep 5
+		is=$(vm_ssh -o ConnectTimeout=5 cat /proc/sys/kernel/random/boot_id 2>/dev/null) || continue
+		[[ $is == "$was" ]] || break
+	done
+	[[ -n $is && $is != "$was" ]] || die "the machine did not come back within five minutes"
+	if [[ -f $dir/tunnels ]]; then
+		while read -r port to; do tunnel "$port" "$to" </dev/null; done <"$dir/tunnels"
+	fi
+	say "The machine is back"
+}
+
 [[ ${1:-} ]] || usage
 action=$1
 shift
@@ -110,6 +136,10 @@ case $action in
 boot)
 	(($# == 0)) || usage
 	boot
+	;;
+restart)
+	(($# == 0)) || usage
+	restart
 	;;
 ssh)
 	(($# > 0)) || usage
@@ -128,8 +158,9 @@ pull)
 	vm_ssh tar -C "$(dirname "$1")" -cf - "$(basename "$1")" | tar -C "$2" -xf -
 	;;
 tunnel)
-	if (($# != 1)) || [[ ! $1 =~ ^[0-9]+$ ]]; then usage; fi
-	ssh -F "$dir/ssh_config" -f -N -o ExitOnForwardFailure=yes -L "127.0.0.1:$1:localhost:$1" vm
+	if (($# < 1 || $# > 2)) || [[ ! "$*" =~ ^[0-9\ ]+$ ]]; then usage; fi
+	tunnel "$1" "${2:-$1}"
+	echo "$1 ${2:-$1}" >>"$dir/tunnels"
 	;;
 stop)
 	if [[ -f $dir/qemu.pid ]]; then

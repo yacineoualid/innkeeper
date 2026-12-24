@@ -2,8 +2,8 @@
 name: Server checks
 
 # Installs Innkeeper on real Linux systems and checks what containers cannot
-# show: systemd, cgroups, quotas, SELinux, and the P0 exit check in a
-# browser (ADR-0019, docs/testing.md). Ubuntu 24.04 runs on GitHub's
+# show: systemd, cgroups, quotas, SELinux, the browser test and the exit check
+# (ADR-0019, ADR-0030, docs/testing.md). Ubuntu 24.04 runs on GitHub's
 # runners; AlmaLinux 9 runs in a virtual machine on one, where the runner
 # has KVM. The checks take a while, so they run on request, every week, and
 # for changes to what they check.
@@ -157,7 +157,7 @@ jobs:
         run: |
           pnpm install --frozen-lockfile
           pnpm --filter @innkeeper/e2e exec playwright install --with-deps chromium
-      - name: "Browser test: the P0 exit check and a static site"
+      - name: The browser test
         working-directory: web
         env:
           IK_SYSTEM_CHECK: sudo ${{ github.workspace }}/test/server/account.sh
@@ -177,6 +177,79 @@ jobs:
         if: always()
         with:
           name: server-checks-ubuntu
+          path: |
+            ${{ runner.temp }}/logs
+            web/e2e/playwright-report
+            web/e2e/test-results
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # The exit check of P1 (ADR-0030): from a new server to four apps with HTTPS
+  # and a backup, in a browser, as in the guide "Your first server". It needs a
+  # new server, so it has jobs of its own.
+  exit-ubuntu:
+    name: Exit check, Ubuntu 24.04
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      actions: read # download this run's artefacts
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Get the packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --name server-checks-files --dir dist
+          chmod +x dist/tools/*
+      - name: Turn on the firewall
+        run: |
+          sudo ufw default deny incoming
+          sudo ufw default allow outgoing
+          sudo ufw --force enable
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: Install the browser test
+        working-directory: web
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --filter @innkeeper/e2e exec playwright install --with-deps chromium
+      - name: Install Innkeeper, with an address for the panel
+        run: |
+          started=$(date +%s)
+          link=$(sudo test/server/server.sh install-named dist)
+          {
+            echo "IK_SETUP_URL=$link"
+            echo "IK_INSTALL_SECONDS=$(($(date +%s) - started))"
+            echo "IK_TRUST=$(sudo test/server/server.sh trust)"
+          } >> "$GITHUB_ENV"
+      - name: The exit check, then the installer again
+        working-directory: web
+        env:
+          IK_SITE_DOMAIN: innkeeper.test
+          IK_PUBLIC_IPV4: 192.0.2.10
+          IK_EXIT_REPORT: ${{ runner.temp }}/exit.md
+          IK_THEN: sudo ${{ github.workspace }}/test/server/server.sh upgrade-named ${{ github.workspace }}/dist
+        run: pnpm --filter @innkeeper/e2e exit
+      - name: Report
+        if: always()
+        run: |
+          { printf '### Exit check, Ubuntu 24.04\n\n'; cat "$RUNNER_TEMP/exit.md" || true; echo; sudo test/server/server.sh report; } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Collect the logs
+        if: always()
+        run: sudo test/server/server.sh logs "$RUNNER_TEMP/logs"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: server-checks-exit-ubuntu
           path: |
             ${{ runner.temp }}/logs
             web/e2e/playwright-report
@@ -324,7 +397,7 @@ jobs:
         run: |
           pnpm install --frozen-lockfile
           pnpm --filter @innkeeper/e2e exec playwright install --with-deps chromium
-      - name: "Browser test: the P0 exit check and a static site"
+      - name: The browser test
         if: steps.kvm.outputs.available == 'true'
         working-directory: web
         env:
@@ -385,3 +458,100 @@ jobs:
             web/e2e/test-results
           if-no-files-found: ignore
           retention-days: 30
+
+  exit-almalinux:
+    name: Exit check, AlmaLinux 9 (virtual machine)
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    permissions:
+      contents: read
+      actions: read # download this run's artefacts
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Get the packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --name server-checks-files --dir dist
+          chmod +x dist/tools/*
+      - name: Check for KVM
+        id: kvm
+        run: |
+          if [[ -e /dev/kvm ]]; then
+            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
+              sudo tee /etc/udev/rules.d/99-kvm.rules >/dev/null
+            sudo udevadm control --reload-rules
+            sudo udevadm trigger --name-match=kvm
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            printf '### AlmaLinux 9\n\nNot run: this runner has no KVM.\n' >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning::This runner has no KVM, so the AlmaLinux 9 checks did not run."
+          fi
+      - name: Start the virtual machine
+        if: steps.kvm.outputs.available == 'true'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends qemu-system-x86 qemu-utils cloud-image-utils
+          test/server/vm.sh boot
+          test/server/vm.sh push .
+          test/server/vm.sh ssh 'dnf install -y -q firewalld && systemctl enable --now firewalld'
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: steps.kvm.outputs.available == 'true'
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.kvm.outputs.available == 'true'
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: Install the browser test
+        if: steps.kvm.outputs.available == 'true'
+        working-directory: web
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --filter @innkeeper/e2e exec playwright install --with-deps chromium
+      - name: Install Innkeeper, with an address for the panel
+        if: steps.kvm.outputs.available == 'true'
+        run: |
+          started=$(date +%s)
+          link=$(test/server/vm.sh ssh /root/ik/test/server/server.sh install-named /root/ik/dist)
+          {
+            echo "IK_SETUP_URL=$link"
+            echo "IK_INSTALL_SECONDS=$(($(date +%s) - started))"
+            echo "IK_TRUST=$(test/server/vm.sh ssh /root/ik/test/server/server.sh trust)"
+          } >> "$GITHUB_ENV"
+          test/server/vm.sh tunnel 9443 443
+      - name: The exit check, then a restart of the machine
+        if: steps.kvm.outputs.available == 'true'
+        working-directory: web
+        env:
+          IK_HTTPS_AT: 127.0.0.1:9443
+          IK_SITE_DOMAIN: innkeeper.test
+          IK_PUBLIC_IPV4: 192.0.2.10
+          IK_EXIT_REPORT: ${{ runner.temp }}/exit.md
+          IK_THEN: ${{ github.workspace }}/test/server/vm.sh restart
+        run: pnpm --filter @innkeeper/e2e exit
+      - name: Report
+        if: always() && steps.kvm.outputs.available == 'true'
+        run: |
+          { printf '### Exit check, AlmaLinux 9\n\n'; cat "$RUNNER_TEMP/exit.md" || true; echo; test/server/vm.sh ssh /root/ik/test/server/server.sh report; } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Collect the logs
+        if: always() && steps.kvm.outputs.available == 'true'
+        run: |
+          test/server/vm.sh ssh /root/ik/test/server/server.sh logs /root/logs || true
+          test/server/vm.sh pull /root/logs "$RUNNER_TEMP" || true
+          cp /var/tmp/ik-vm/serial.log "$RUNNER_TEMP/logs/" 2>/dev/null || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && steps.kvm.outputs.available == 'true'
+        with:
+          name: server-checks-exit-almalinux
+          path: |
+            ${{ runner.temp }}/logs
+            web/e2e/playwright-report
+            web/e2e/test-results
+          if-no-files-found: ignore
+          retention-days: 14
