@@ -64,8 +64,8 @@ export function AreaShell({
                   >
                     {item.label}
                     {item.milestone && (
-                      <span className="rounded bg-accent px-1.5 font-mono text-[0.6875rem] font-medium text-on-accent">
-                        {item.milestone}
+                      <span className="rounded bg-accent px-1.5 text-[0.6875rem] font-medium text-on-accent">
+                        Later
                       </span>
                     )}
                   </span>

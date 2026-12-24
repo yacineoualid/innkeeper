@@ -26,9 +26,11 @@ export function consoleNav(
           { label: "Guard", to: "/console/guard" },
         ]
       : []),
-    { label: "Sites and apps", milestone: "P1" },
     ...(can(me, Permission.HostingRead)
-      ? [{ label: "Hosting accounts", to: "/console/accounts" }]
+      ? [
+          { label: "Projects", to: "/panel" },
+          { label: "Hosting accounts", to: "/console/accounts" },
+        ]
       : []),
     ...(has(Feature.Commerce) ? [{ label: "Customers and billing", milestone: "P3" }] : []),
     ...(has(Feature.Support) ? [{ label: "Support", milestone: "P3" }] : []),

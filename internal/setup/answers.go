@@ -51,7 +51,6 @@ var labels = map[string]string{
 	"identity.hostname":            "Host name",
 	"identity.public_ipv4":         "Public IPv4 address",
 	"identity.public_ipv6":         "Public IPv6 address",
-	"identity.panel_domain":        "Panel domain",
 	"identity.nameservers":         "Nameservers",
 	"identity.nameserver_names":    "Nameservers",
 	"identity.acme_email":          "Contact email for certificates",
@@ -213,9 +212,8 @@ func cleanIdentity(in *setupv1.ServerIdentity) (*setupv1.ServerIdentity, error) 
 	if id.PublicIpv6, err = address("identity.public_ipv6", id.GetPublicIpv6(), false); err != nil {
 		return nil, err
 	}
-	if id.PanelDomain, err = hostName("identity.panel_domain", id.GetPanelDomain()); err != nil {
-		return nil, err
-	}
+	// The installer's to set, not an answer.
+	id.PanelDomain = ""
 	if err := checkEnum("identity.nameservers", id.GetNameservers()); err != nil {
 		return nil, err
 	}
@@ -488,14 +486,8 @@ func issues(a *setupv1.SetupAnswers, set *setupv1.SecretsSet) []*setupv1.SetupIs
 
 	id := a.GetIdentity()
 	const identity = setupv1.SetupStep_SETUP_STEP_IDENTITY
-	if id.GetHostname() == "" {
-		add(identity, "Enter the server's host name.")
-	}
 	if id.GetPublicIpv4() == "" && id.GetPublicIpv6() == "" {
 		add(identity, "Enter at least one public address.")
-	}
-	if id.GetPanelDomain() == "" {
-		add(identity, "Enter the panel's domain.")
 	}
 	switch id.GetNameservers() {
 	case setupv1.Nameservers_NAMESERVERS_UNSPECIFIED:
@@ -504,9 +496,6 @@ func issues(a *setupv1.SetupAnswers, set *setupv1.SecretsSet) []*setupv1.SetupIs
 		if len(id.GetNameserverNames()) < 2 {
 			add(identity, "Enter at least two nameservers.")
 		}
-	}
-	if id.GetAcmeEmail() == "" {
-		add(identity, "Enter a contact email for certificates.")
 	}
 
 	b := a.GetBackups()

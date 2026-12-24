@@ -1059,19 +1059,23 @@ func (x *EmailRelay) GetUser() string {
 // ServerIdentity is how the installation names itself.
 type ServerIdentity struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The server's fully qualified host name, such as host1.example.com.
+	// The server's fully qualified host name, such as host1.example.com. Empty
+	// for a server without one.
 	Hostname string `protobuf:"bytes,1,opt,name=hostname,proto3" json:"hostname,omitempty"`
 	// The public addresses. Behind NAT, the public address that maps to this
 	// server.
 	PublicIpv4 string `protobuf:"bytes,2,opt,name=public_ipv4,json=publicIpv4,proto3" json:"public_ipv4,omitempty"`
 	PublicIpv6 string `protobuf:"bytes,3,opt,name=public_ipv6,json=publicIpv6,proto3" json:"public_ipv6,omitempty"`
-	// The host name people use for the panel, such as panel.example.com.
+	// The host name people use for the panel, such as panel.example.com; empty
+	// for a panel without one, which is reached through an SSH tunnel. It is not
+	// an answer: the installer sets it (ADR-0030), and what is sent is ignored.
 	PanelDomain string      `protobuf:"bytes,4,opt,name=panel_domain,json=panelDomain,proto3" json:"panel_domain,omitempty"`
 	Nameservers Nameservers `protobuf:"varint,5,opt,name=nameservers,proto3,enum=innkeeper.setup.v1.Nameservers" json:"nameservers,omitempty"`
 	// With own nameservers: their names, such as ns1.example.com, at least
 	// two.
 	NameserverNames []string `protobuf:"bytes,6,rep,name=nameserver_names,json=nameserverNames,proto3" json:"nameserver_names,omitempty"`
-	// The contact address for certificate authorities such as Let's Encrypt.
+	// The contact address for certificate authorities such as Let's Encrypt, if
+	// there is one.
 	AcmeEmail     string `protobuf:"bytes,7,opt,name=acme_email,json=acmeEmail,proto3" json:"acme_email,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

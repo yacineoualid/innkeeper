@@ -308,9 +308,9 @@ func TestSave(t *testing.T) {
 		t.Errorf("profile after changing the purpose = %v", st.GetProfile())
 	}
 
-	_, err := h.save(&setupv1.SetupAnswers{Identity: &setupv1.ServerIdentity{PanelDomain: "panel"}}, 0, nil)
+	_, err := h.save(&setupv1.SetupAnswers{Identity: &setupv1.ServerIdentity{Hostname: "panel"}}, 0, nil)
 	wantCode(t, "a bad domain", err, connect.CodeInvalidArgument)
-	if err == nil || !strings.Contains(err.Error(), "Panel domain: enter a full host name") {
+	if err == nil || !strings.Contains(err.Error(), "Host name: enter a full host name") {
 		t.Errorf("message = %v", err)
 	}
 	_, err = h.save(a, 42, nil)
@@ -546,7 +546,7 @@ func TestFinish(t *testing.T) {
 			t.Errorf("item without detail: %v", it)
 		}
 	}
-	wantTitles := []string{"Setup profile:true", "Roles of this server:true", "Panel domain:false", "Nameservers:true", "Email:false", "Backups:true", "AI:true"}
+	wantTitles := []string{"Setup profile:true", "Roles of this server:true", "The panel's address:true", "Nameservers:true", "Email:false", "Backups:true", "AI:true"}
 	if !slices.Equal(titles, wantTitles) {
 		t.Errorf("items = %v, want %v", titles, wantTitles)
 	}
@@ -629,7 +629,7 @@ func TestFinishWithoutRoles(t *testing.T) {
 		got = append(got, fmt.Sprintf("%s:%v", it.GetTitle(), it.GetApplied()))
 	}
 	want := []string{
-		"Setup profile:true", "Roles of this server:false", "Panel domain:false", "Nameservers:false", "Email:false",
+		"Setup profile:true", "Roles of this server:false", "The panel's address:true", "Nameservers:false", "Email:false",
 		"Backups:true", "Business details:false", "AI:false",
 	}
 	if !slices.Equal(got, want) {
@@ -656,10 +656,40 @@ func TestFinishKeepsRolesWhenUnanswered(t *testing.T) {
 	}
 }
 
+// TestPanelAddress: the panel's address is what the installer gave it, whatever
+// an answer says.
+func TestPanelAddress(t *testing.T) {
+	for _, tc := range []struct {
+		url, name string
+		applied   bool
+		detail    string
+	}{
+		{"https://Panel.Example.com:8443", "panel.example.com", true, "https://Panel.Example.com:8443."},
+		{"https://panel.203-0-113-5.sslip.io", "panel.203-0-113-5.sslip.io", true, "the free service sslip.io"},
+		{"http://localhost:8443", "", false, "SSH tunnel"},
+		{"https://203.0.113.5:8443", "", false, "SSH tunnel"},
+	} {
+		h := newHarness(t)
+		h.svc = New(h.st, h.svc.keyring, Config{PublicURL: tc.url, Now: h.svc.cfg.Now, InterfaceAddrs: h.svc.cfg.InterfaceAddrs}, h.svc.log)
+		a := complete()
+		a.Identity.PanelDomain = "elsewhere.example.com"
+		if st := h.mustSave(a, 0, nil); st.GetAnswers().GetIdentity().GetPanelDomain() != tc.name || len(st.GetIssues()) != 0 {
+			t.Errorf("%s: %q, %v", tc.url, st.GetAnswers().GetIdentity().GetPanelDomain(), st.GetIssues())
+		}
+		res, err := h.svc.FinishSetup(h.owner, &setupv1.FinishSetupRequest{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if it := res.GetItems()[2]; it.GetApplied() != tc.applied || !strings.Contains(it.GetDetail(), tc.detail) {
+			t.Errorf("%s: %v", tc.url, it)
+		}
+	}
+}
+
 func TestUnattended(t *testing.T) {
 	h := newHarness(t)
 	a := complete()
-	a.Identity.AcmeEmail = ""
+	a.Identity.PublicIpv4 = ""
 	err := h.svc.Save(bg, Actor{Source: "cli"}, Input{
 		Answers: a, Secrets: &setupv1.SetupSecrets{S3SecretKey: proto.String("s3")}, MarkComplete: true,
 	})
@@ -676,7 +706,7 @@ func TestUnattended(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !strings.Contains(summary, "Profile: Personal server.") ||
-		!strings.Contains(summary, "  - Server identity: Enter a contact email for certificates.") {
+		!strings.Contains(summary, "  - Server identity: Enter at least one public address.") {
 		t.Errorf("summary = %q", summary)
 	}
 	for _, e := range h.events("setup.") {
@@ -685,7 +715,7 @@ func TestUnattended(t *testing.T) {
 		}
 	}
 
-	a.Identity.AcmeEmail = "admin@example.com"
+	a.Identity.PublicIpv4 = "192.0.2.10"
 	if err := h.svc.Save(bg, Actor{Source: "cli"}, Input{Answers: a, MarkComplete: true}); err != nil {
 		t.Fatal(err)
 	}

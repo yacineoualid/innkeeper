@@ -43,10 +43,7 @@ function Overview() {
       )}
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Get started">
-          <div className="flex flex-col gap-3">
-            <Checklist me={me} />
-            <p className="text-sm text-fg-muted">Sites and apps arrive in milestone P1.</p>
-          </div>
+          <Checklist me={me} host={window.location.hostname} />
         </Card>
         {can(me, Permission.HostingRead) && <AlertsCard />}
         {can(me, Permission.HostingRead) && <BackupHealth me={me} />}

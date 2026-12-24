@@ -35,6 +35,7 @@ import {
   models,
   nameserverChoices,
   needsKey,
+  panelAddress,
   profileName,
   profileOf,
   purposes,
@@ -154,7 +155,7 @@ function RolesStep({ answers, update, setup }: StepProps) {
     <div className="flex flex-col gap-4">
       <Intro>
         A role is a job this server does. One server can do them all; with shared hosting you can
-        move roles to other servers later. Roles that later milestones deliver do nothing yet.
+        move roles to other servers later. Mail and DNS do nothing yet: they come in later versions.
       </Intro>
       {local ? (
         <p className="text-sm">
@@ -201,6 +202,7 @@ function IdentityStep({ answers, update, setup }: StepProps) {
       <Intro>
         How the installation names itself. The fields start with what this server detected.
       </Intro>
+      <PanelAddress host={id.panelDomain} />
       <Field
         label="Host name"
         value={id.hostname}
@@ -209,7 +211,7 @@ function IdentityStep({ answers, update, setup }: StepProps) {
             if (a.identity) a.identity.hostname = e.target.value;
           })
         }
-        hint="The server's full name, such as host1.example.com."
+        hint="Optional: the server's full name, such as host1.example.com."
         autoComplete="off"
       />
       {detected?.behindNat && (
@@ -247,17 +249,6 @@ function IdentityStep({ answers, update, setup }: StepProps) {
           {detected.addresses.map((d) => `${d.ip}${d.public ? "" : " (private)"}`).join(", ")}
         </p>
       )}
-      <Field
-        label="Panel domain"
-        value={id.panelDomain}
-        onChange={(e) =>
-          update((a) => {
-            if (a.identity) a.identity.panelDomain = e.target.value;
-          })
-        }
-        hint="The address people use for the panel, such as panel.example.com. Passkeys are tied to it."
-        autoComplete="off"
-      />
       <ChoiceGroup
         legend="Who serves DNS for hosted domains?"
         name="nameservers"
@@ -301,9 +292,45 @@ function IdentityStep({ answers, update, setup }: StepProps) {
             if (a.identity) a.identity.acmeEmail = e.target.value;
           })
         }
-        hint="Let's Encrypt writes here about certificates that are about to expire."
+        hint="Optional. Let's Encrypt no longer writes about certificates that expire: Innkeeper tells you."
       />
     </div>
+  );
+}
+
+/** Where the panel is, which the installer decides, and how to change it. */
+export function PanelAddress({ host }: { host: string }) {
+  const kind = panelAddress(host);
+  const change = (
+    <code className="mt-2 block w-fit max-w-full overflow-x-auto rounded bg-page px-2 py-1 font-mono text-xs">
+      sudo bash install.sh --domain panel.example.com
+    </code>
+  );
+  if (kind === "own") {
+    return (
+      <p className="text-sm">
+        The panel is at <strong className="break-all">{host}</strong>. Passkeys belong to that
+        address; only the installer changes it.
+      </p>
+    );
+  }
+  return (
+    <Notice tone="info">
+      {kind === "free" ? (
+        <>
+          The panel is at <strong className="break-all">{host}</strong>, a name of the free service
+          sslip.io, which Innkeeper does not run. If you have a domain, give the panel a name of
+          your own, best now: everybody needs a new passkey at a new address. Add a DNS record that
+          leads to this server, then run the installer again there:
+        </>
+      ) : (
+        <>
+          The panel has no address: you reach it through an SSH tunnel. Passkeys made here do not
+          work at an address later. To give it one, best now, run the installer again on the server:
+        </>
+      )}
+      {change}
+    </Notice>
   );
 }
 
@@ -822,7 +849,7 @@ function BusinessStep({ answers, update }: StepProps) {
   return (
     <div className="flex flex-col gap-4">
       <Intro>
-        Invoices and the storefront use these details from milestone P3. Payment gateways and plans
+        Invoices and the storefront use these details in a later version. Payment gateways and plans
         are set up then.
       </Intro>
       <Field
@@ -955,8 +982,8 @@ function AiStep({ answers, update, setup, secrets, setSecrets }: StepProps) {
   return (
     <div className="flex flex-col gap-4">
       <Intro>
-        Optional. With a provider's key, the panel can explain problems and draft answers; AI
-        features arrive with milestone P2 and stay hidden without a key.
+        Optional. With a provider's key, the panel can explain problems and draft answers. AI
+        features come in a later version, and stay hidden without a key.
       </Intro>
       <SelectField
         label="AI provider"

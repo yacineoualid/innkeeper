@@ -7,6 +7,7 @@ package mailer
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/rand"
 	"crypto/tls"
@@ -102,7 +103,8 @@ func (r Relay) Send(ctx context.Context, m Email) error {
 	if err != nil {
 		return r.failed("did not greet this server", err, "If it expects TLS from the start, use port 465.")
 	}
-	if err := c.Hello(r.Name); err != nil {
+	// A server without a host name says what net/smtp says by itself.
+	if err := c.Hello(cmp.Or(r.Name, "localhost")); err != nil {
 		return r.failed("does not want to talk to this server", err, "")
 	}
 	if !startsWithTLS(r.Port) {

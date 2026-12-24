@@ -47,6 +47,7 @@ describe("consoleNav", () => {
       "Overview",
       "Servers",
       "Guard",
+      "Projects",
       "Hosting accounts",
       "Your account",
     ]);
@@ -65,16 +66,9 @@ describe("consoleNav", () => {
   });
 
   it("hides planned sections that the profile turns off", () => {
-    expect(planned([])).toEqual(["Sites and apps"]);
-    expect(planned(["support", "customers", "multi_server"])).toEqual([
-      "Sites and apps",
-      "Support",
-    ]);
-    expect(planned(["commerce", "support"])).toEqual([
-      "Sites and apps",
-      "Customers and billing",
-      "Support",
-    ]);
+    expect(planned([])).toEqual([]);
+    expect(planned(["support", "customers", "multi_server"])).toEqual(["Support"]);
+    expect(planned(["commerce", "support"])).toEqual(["Customers and billing", "Support"]);
   });
 });
 

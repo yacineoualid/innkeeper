@@ -11,6 +11,7 @@ import {
 import { Link } from "@tanstack/react-router";
 import { Check, Circle } from "lucide-react";
 import { can, Permission } from "../../lib/session.ts";
+import { Feature, panelAddress, useInstallation } from "../../lib/setup.ts";
 
 interface Item {
   label: string;
@@ -23,7 +24,8 @@ interface Item {
  * The first things to do after setup, each ticked once done. Only items
  * the user's role can see are listed.
  */
-export function Checklist({ me }: { me: GetCurrentUserResponse | undefined }) {
+export function Checklist({ me, host }: { me: GetCurrentUserResponse | undefined; host: string }) {
+  const installation = useInstallation().data;
   const canNodes = can(me, Permission.NodesRead);
   const canHosting = can(me, Permission.HostingRead);
   const canStaff = can(me, Permission.StaffRead);
@@ -33,6 +35,19 @@ export function Checklist({ me }: { me: GetCurrentUserResponse | undefined }) {
   const invitations = useQuery(TeamService.method.listInvitations, {}, { enabled: canStaff });
 
   const items: Item[] = [];
+  if (can(me, Permission.SettingsRead)) {
+    const address = panelAddress(host);
+    items.push({
+      label: "Give the panel a domain of its own",
+      hint: {
+        own: `It is at ${host}.`,
+        free: `${host} is a name of a free service that Innkeeper does not run. Settings says how.`,
+        none: "It has no address, and is reached through an SSH tunnel. Settings says how.",
+      }[address],
+      to: "/console/settings",
+      done: address === "own",
+    });
+  }
   if (canNodes) {
     items.push({
       label: "Add a web server",
@@ -42,10 +57,20 @@ export function Checklist({ me }: { me: GetCurrentUserResponse | undefined }) {
     });
   }
   if (canHosting) {
+    // Where customers have accounts, staff make them in the console.
+    const customers = installation?.features.includes(Feature.Customers) ?? false;
     items.push({
-      label: "Create a hosting account",
-      hint: "A Linux user with limits on CPU, memory and processes.",
-      to: "/console/accounts",
+      ...(customers
+        ? {
+            label: "Create a hosting account",
+            hint: "A Linux user with limits on CPU, memory and processes.",
+            to: "/console/accounts",
+          }
+        : {
+            label: "Make a project",
+            hint: "A place for sites and apps, apart from other projects.",
+            to: "/panel",
+          }),
       done: (accounts.data?.accounts.length ?? 0) > 0,
     });
   }

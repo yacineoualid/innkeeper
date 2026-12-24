@@ -306,7 +306,8 @@ export const EmailRelaySchema: GenMessage<EmailRelay> = /*@__PURE__*/
  */
 export type ServerIdentity = Message<"innkeeper.setup.v1.ServerIdentity"> & {
   /**
-   * The server's fully qualified host name, such as host1.example.com.
+   * The server's fully qualified host name, such as host1.example.com. Empty
+   * for a server without one.
    *
    * @generated from field: string hostname = 1;
    */
@@ -326,7 +327,9 @@ export type ServerIdentity = Message<"innkeeper.setup.v1.ServerIdentity"> & {
   publicIpv6: string;
 
   /**
-   * The host name people use for the panel, such as panel.example.com.
+   * The host name people use for the panel, such as panel.example.com; empty
+   * for a panel without one, which is reached through an SSH tunnel. It is not
+   * an answer: the installer sets it (ADR-0030), and what is sent is ignored.
    *
    * @generated from field: string panel_domain = 4;
    */
@@ -346,7 +349,8 @@ export type ServerIdentity = Message<"innkeeper.setup.v1.ServerIdentity"> & {
   nameserverNames: string[];
 
   /**
-   * The contact address for certificate authorities such as Let's Encrypt.
+   * The contact address for certificate authorities such as Let's Encrypt, if
+   * there is one.
    *
    * @generated from field: string acme_email = 7;
    */

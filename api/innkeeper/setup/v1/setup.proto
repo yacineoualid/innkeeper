@@ -239,19 +239,23 @@ message EmailRelay {
 
 // ServerIdentity is how the installation names itself.
 message ServerIdentity {
-  // The server's fully qualified host name, such as host1.example.com.
+  // The server's fully qualified host name, such as host1.example.com. Empty
+  // for a server without one.
   string hostname = 1;
   // The public addresses. Behind NAT, the public address that maps to this
   // server.
   string public_ipv4 = 2;
   string public_ipv6 = 3;
-  // The host name people use for the panel, such as panel.example.com.
+  // The host name people use for the panel, such as panel.example.com; empty
+  // for a panel without one, which is reached through an SSH tunnel. It is not
+  // an answer: the installer sets it (ADR-0030), and what is sent is ignored.
   string panel_domain = 4;
   Nameservers nameservers = 5;
   // With own nameservers: their names, such as ns1.example.com, at least
   // two.
   repeated string nameserver_names = 6;
-  // The contact address for certificate authorities such as Let's Encrypt.
+  // The contact address for certificate authorities such as Let's Encrypt, if
+  // there is one.
   string acme_email = 7;
 }
 

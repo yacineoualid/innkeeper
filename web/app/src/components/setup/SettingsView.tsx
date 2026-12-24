@@ -32,6 +32,7 @@ import { OwnBackup } from "../backups/OwnBackup.tsx";
 import {
   EmailChecks,
   EmailRelayStatus,
+  PanelAddress,
   type SecretsDraft,
   StepFields,
   WatchdogState,
@@ -50,11 +51,9 @@ const editable = [
 export function SettingsView({
   canManage,
   canTakeKit = false,
-  email,
 }: {
   canManage: boolean;
   canTakeKit?: boolean;
-  email: string;
 }) {
   const { data, error, isPending } = useQuery(SetupService.method.getSetup);
   if (error) return <Notice tone="danger">{errorMessage(error)}</Notice>;
@@ -85,8 +84,8 @@ export function SettingsView({
       <Card title="Profile">
         <div className="flex flex-col gap-3 text-sm">
           <p>
-            <strong>{profileName(setup.profile)}</strong>, since {formatTime(setup.finishedAt)}.
-            Changing the profile will be a guided migration in a later milestone.
+            <strong>{profileName(setup.profile)}</strong>, since {formatTime(setup.finishedAt)}. It
+            cannot change yet: a later version will guide through that.
           </p>
           <ProfileFeatures />
           <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-[max-content_1fr]">
@@ -103,13 +102,7 @@ export function SettingsView({
         .filter((s) => s !== SetupStep.BUSINESS || answers.purpose === Purpose.COMMERCIAL)
         .map((step) => (
           <Fragment key={step}>
-            <Section
-              step={step}
-              setup={setup}
-              answers={answers}
-              canManage={canManage}
-              email={email}
-            />
+            <Section step={step} setup={setup} answers={answers} canManage={canManage} />
             {step === SetupStep.BACKUPS && (
               <OwnBackup canManage={canManage} canTakeKit={canTakeKit} />
             )}
@@ -159,13 +152,11 @@ function Section({
   setup,
   answers,
   canManage,
-  email,
 }: {
   step: SetupStep;
   setup: Setup;
   answers: SetupAnswers;
   canManage: boolean;
-  email: string;
 }) {
   const transport = useTransport();
   const queryClient = useQueryClient();
@@ -176,7 +167,7 @@ function Section({
   const [saved, setSaved] = useState(false);
 
   function edit() {
-    setDraft(withDefaults(answers, setup, email));
+    setDraft(withDefaults(answers, setup));
     setSecrets({});
     setError(undefined);
     setSaved(false);
@@ -238,6 +229,9 @@ function Section({
               </div>
             ))}
           </dl>
+          {step === SetupStep.IDENTITY && (
+            <PanelAddress host={answers.identity?.panelDomain ?? ""} />
+          )}
           {step === SetupStep.BACKUPS && <BackupPlaceAdvice />}
           {step === SetupStep.EMAIL && <EmailRelayStatus setup={setup} canManage={canManage} />}
           {step === SetupStep.EMAIL && <WatchdogState setup={setup} />}

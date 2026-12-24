@@ -52,7 +52,7 @@ function api(setup: Setup, onSave = vi.fn()) {
 
 describe("SettingsView", () => {
   it("shows the profile and its features, without business details", async () => {
-    renderWithApi(<SettingsView canManage={false} email="" />, api(finished));
+    renderWithApi(<SettingsView canManage={false} />, api(finished));
     expect(await screen.findByText("Personal shared")).toBeInTheDocument();
     expect(await screen.findByText("Support desk: on")).toBeInTheDocument();
     expect(screen.getByText("Storefront, checkout and invoices: off")).toBeInTheDocument();
@@ -69,7 +69,7 @@ describe("SettingsView", () => {
       .fn()
       .mockReturnValueOnce("Backups: this place cannot be used: no such bucket");
     renderWithApi(
-      <SettingsView canManage email="" />,
+      <SettingsView canManage />,
       createRouterTransport(({ service }) => {
         service(SetupService, {
           getSetup: () => create(GetSetupResponseSchema, { setup: finished }),
@@ -112,7 +112,7 @@ describe("SettingsView", () => {
 
   it("saves a changed section", async () => {
     const onSave = vi.fn();
-    renderWithApi(<SettingsView canManage email="" />, api(finished, onSave));
+    renderWithApi(<SettingsView canManage />, api(finished, onSave));
     fireEvent.click(await screen.findByRole("button", { name: "Change AI" }));
     fireEvent.change(screen.getByLabelText("AI provider"), {
       target: { value: String(AiProvider.ANTHROPIC) },
@@ -137,7 +137,7 @@ describe("SettingsView", () => {
     ];
     let setup = finished;
     const { container } = renderWithApi(
-      <SettingsView canManage email="olive@example.org" />,
+      <SettingsView canManage />,
       createRouterTransport(({ service }) => {
         service(SetupService, {
           getSetup: () => create(GetSetupResponseSchema, { setup }),
@@ -203,7 +203,7 @@ describe("SettingsView", () => {
   });
 
   it("points managers to the wizard while setup is not finished", async () => {
-    renderWithApi(<SettingsView canManage email="" />, api(create(SetupSchema)));
+    renderWithApi(<SettingsView canManage />, api(create(SetupSchema)));
     expect(await screen.findByRole("link", { name: "Continue setup" })).toBeInTheDocument();
   });
 });

@@ -73,6 +73,20 @@ export function wizardSteps(a: SetupAnswers): SetupStep[] {
     .filter((s) => s !== SetupStep.BUSINESS || a.purpose === Purpose.COMMERCIAL);
 }
 
+/** Whether a step is done: it was saved, and nothing that setup needs is missing in it. */
+export function stepComplete(setup: Pick<Setup, "answers" | "issues">, step: WizardPage): boolean {
+  if (step === REVIEW) return false;
+  return (
+    (setup.answers?.done.includes(step) ?? false) && !setup.issues.some((i) => i.step === step)
+  );
+}
+
+/** What the panel's address is: none, a name of the free service, or a domain of one's own. */
+export function panelAddress(host: string): "none" | "free" | "own" {
+  if (!host || host === "localhost" || /^[\d.]+$|:/.test(host)) return "none";
+  return host.endsWith(".sslip.io") ? "free" : "own";
+}
+
 /** Where the wizard resumes: the first step not done, or the review. */
 export function firstOpenPage(a: SetupAnswers): WizardPage {
   return wizardSteps(a).find((s) => !a.done.includes(s)) ?? REVIEW;
@@ -175,7 +189,7 @@ export const nameserverChoices: Choice<Nameservers>[] = [
   {
     value: Nameservers.OWN,
     label: "This installation",
-    hint: "Its own nameservers, such as ns1 and ns2. Hosted DNS arrives in P2.",
+    hint: "Its own nameservers, such as ns1 and ns2. Hosted DNS comes in a later version.",
   },
 ];
 
@@ -224,7 +238,7 @@ function labelOf<T>(choices: Choice<T>[], value: T): string {
  * A copy of the answers with every section present and the empty answers
  * filled from what the control plane detected, for a step not done yet.
  */
-export function withDefaults(answers: SetupAnswers, setup: Setup, email: string): SetupAnswers {
+export function withDefaults(answers: SetupAnswers, setup: Setup): SetupAnswers {
   const a = clone(SetupAnswersSchema, answers);
   a.identity ??= create(ServerIdentitySchema);
   a.email ??= create(EmailRelaySchema);
@@ -243,16 +257,16 @@ export function withDefaults(answers: SetupAnswers, setup: Setup, email: string)
   const detected = setup.detected;
   if (!a.done.includes(SetupStep.IDENTITY)) {
     const id = a.identity;
-    id.acmeEmail ||= email;
+    // Hosted DNS comes later, so most have it elsewhere.
+    id.nameservers ||= Nameservers.EXTERNAL;
     if (detected) {
       id.hostname ||= detected.hostname.includes(".") ? detected.hostname : "";
       const publicIPs = detected.addresses.filter((d) => d.public).map((d) => d.ip);
       id.publicIpv4 ||= publicIPs.find((ip) => !ip.includes(":")) ?? "";
       id.publicIpv6 ||= publicIPs.find((ip) => ip.includes(":")) ?? "";
-      const host = detected.publicUrlHost;
-      id.panelDomain ||= host.includes(".") && !host.endsWith("localhost") ? host : "";
     }
   }
+  if (!a.done.includes(SetupStep.AI)) a.ai.provider ||= AiProvider.NONE;
   if (!a.done.includes(SetupStep.BUSINESS)) {
     a.business.invoicePrefix ||= "INV-";
     a.business.invoiceNextNumber ||= 1n;
@@ -296,19 +310,19 @@ export function summarise(
       ];
     case SetupStep.IDENTITY:
       return [
-        ["Host name", id?.hostname || "Not answered"],
+        ["Panel", id?.panelDomain || "No address: reached through an SSH tunnel"],
+        ["Host name", id?.hostname || "None"],
         [
           "Public addresses",
           [id?.publicIpv4, id?.publicIpv6].filter(Boolean).join(", ") || "Not answered",
         ],
-        ["Panel domain", id?.panelDomain || "Not answered"],
         [
           "DNS",
           id?.nameservers === Nameservers.OWN
             ? `This installation: ${id.nameserverNames.join(", ") || "no nameservers yet"}`
             : labelOf(nameserverChoices, id?.nameservers ?? Nameservers.UNSPECIFIED),
         ],
-        ["Contact email for certificates", id?.acmeEmail || "Not answered"],
+        ["Contact email for certificates", id?.acmeEmail || "None"],
       ];
     case SetupStep.EMAIL: {
       const e = a.email;

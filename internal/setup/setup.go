@@ -191,6 +191,15 @@ func New(st *store.Store, keyring *secrets.Keyring, cfg Config, log *slog.Logger
 	return &Service{store: st, keyring: keyring, cfg: cfg, log: log, publicHost: host}
 }
 
+// panelName is the host name of the panel's address; empty if it has none, such
+// as behind an SSH tunnel.
+func (s *Service) panelName() string {
+	if n, err := hostName("", s.publicHost); err == nil {
+		return n
+	}
+	return ""
+}
+
 // Actor is who changes the answers, for the audit log.
 type Actor struct {
 	UserID *uuid.UUID
@@ -292,6 +301,10 @@ func (s *Service) state(ctx context.Context, q *db.Queries) (*setupv1.Setup, err
 	if err != nil {
 		return nil, err
 	}
+	if a.Identity == nil {
+		a.Identity = &setupv1.ServerIdentity{}
+	}
+	a.Identity.PanelDomain = s.panelName()
 	set, err := secretsSet(ctx, q)
 	if err != nil {
 		return nil, err
