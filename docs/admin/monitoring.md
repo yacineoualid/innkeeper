@@ -4,6 +4,8 @@ Innkeeper measures your servers and projects once a minute, and shows what they 
 
 There is nothing to set up. The first numbers of a server come two minutes after its agent started.
 
+It also watches for what goes wrong, and [tells you](#alerts).
+
 ## A server
 
 **Console → Servers**, then the name of the server.
@@ -48,6 +50,50 @@ The page of a server has the requests to all its sites together.
 - **What MariaDB and PostgreSQL do for a project is not in it**, as they serve all projects together. A container app's own database is.
 - How much disk space a project takes is not measured yet. [Its last backup](backups.md) shows the size.
 
+## Alerts
+
+**Console → Overview → Alerts** shows what is wrong now, and what was in the last 7 days. The page of a server and the page of a project show their own.
+
+| Alert | It begins | It is over | What to do |
+|---|---|---|---|
+| **Disk filling up** | When 90% of the space, or of the files that a disk can hold, is used. From 97% on it is marked as grave | Under 85% | `sudo du -xh --max-depth=2 / \| sort -h \| tail` finds what takes the space. Often it is backups on the same disk, old logs, or the images of container apps. A full disk stops the databases, so do not wait |
+| **Site down** | After three checks in a row that failed: within about 7 minutes, and earlier if visitors get errors | After two that went well | Look into the [site's logs](apache-and-php.md), or those of its [web app](processes.md) or [container app](container-apps.md). The alert says what the site answered |
+| **Service stopped** | When the edge, Apache, MariaDB or the projects' PostgreSQL did not run for 5 minutes | When it runs | `systemctl status` and `journalctl -u` on the server say why. The page of the server has the names |
+| **Server silent** | When its agent said nothing for 5 minutes | When it is back | See whether the server runs, in your provider's console. If its sites work, only the agent has gone: `systemctl status innkeeperd` |
+| **Certificate not renewed** | 10 days before it runs out. The edge renews one much earlier, so by then it has failed for days | When there is a new one | See whether the domain still points at the server, under the site in the panel, and [what else can be wrong](edge.md) |
+
+[Backups](backups.md) have notices of their own.
+
+### Emails
+
+With an [email relay](setup-and-settings.md#email-relay), Innkeeper writes to all owners and system administrators
+
+- when something begins or gets worse, half a minute later, so that what happens together is in one email. There are at least five minutes between two;
+- once a day while it lasts;
+- when it is over.
+
+Something that comes and goes is told of three times in a day. After that, you hear of it only once it has lasted an hour.
+
+If a server is silent or its edge stopped, you get one email about that, and not one for each of its sites.
+
+### How a site is checked
+
+Every five minutes, a server asks its own edge for the first page of each of its sites, over HTTPS, as a visitor would. If that fails, or half of the visitors get errors, it asks every minute.
+
+- **Down** means no answer within 10 seconds, an answer of 500 or more, or a certificate that ran out or is for another name. "Not found" and "forbidden" are answers.
+- Only sites that have a certificate and are [open to visitors](app-catalogue.md) are checked. The check shows up in the site's logs as `Innkeeper-Check/1.0`, from the server itself.
+- To turn it off for a site: **Panel → the project → Requests**, choose the site, **Check that … answers**.
+- **It asks from inside.** It cannot see that the domain leads elsewhere, or that your provider's network is down.
+
+### If Innkeeper itself is gone
+
+If the main server is down, nobody is there to write to you. A **watchdog** outside takes care of that: a service that expects a call every minute, and writes to you when none comes. Such as [Healthchecks.io](https://healthchecks.io), which has a free plan, or an Uptime Kuma with a "Push" monitor on **another** server.
+
+1. Add a check there, with a period of one minute and some minutes of grace. You get an address.
+2. **Console → Settings → Email → Watchdog**: enter it. Innkeeper calls it when you save, and says if that did not work.
+
+Innkeeper calls it only while its database works and the rules above are looked at. It sends nothing but the call. **Whoever knows the address can call it too**, and hide that Innkeeper is gone, so keep it to yourself.
+
 ## Reading the charts
 
 - Choose an **hour**, a **day**, a **week** or **90 days**. A point is the average of a minute, 5 minutes, an hour and 6 hours. So a short peak looks lower in a longer chart.
@@ -59,12 +105,16 @@ The page of a server has the requests to all its sites together.
 In Innkeeper's own database: every minute for 2 days, and every hour for 90 days. With 100 sites and 50 projects that is about 160 MB.
 
 - They are **not in Innkeeper's own backup**. A [rebuilt server](recovery.md) begins with empty charts.
-- Whoever may see [servers or projects](staff-and-roles.md) sees their numbers.
+- Whoever may see [servers or projects](staff-and-roles.md) sees their numbers and alerts. Those who may change projects can turn the check of a site off, which is in the audit log.
+- Alerts that are over are kept for 90 days.
 
 ## When something is wrong
 
 | What you see | What to do |
 |---|---|
 | "This server has not measured anything yet" | Wait two minutes. If it stays, its agent may be older than the control plane: update `innkeeper-agent` there |
+| "It was not asked yet" at a site | It has no certificate yet, or is closed to visitors, or the check is less than five minutes old |
+| An alert, but no email | **Settings → Email** says why. Without a relay, or while it refuses the mail, nothing goes out; it is sent once the relay works |
+| "The watchdog could not be called" | Open its address in a browser. If it leads to another address, enter that one |
 | Gaps in every chart | `systemctl status innkeeperd` on the server |
 | The charts stop, and the log of `innkeeper-core` says "left out numbers of a server: is its clock right?" | The server's clock is wrong by more than some minutes. Turn on time synchronisation: `timedatectl set-ntp true` |

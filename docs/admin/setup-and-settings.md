@@ -24,7 +24,7 @@ The console's **Finish setup** page asks the rest, one step at a time. Each step
 | Hosting model | Manage only this server, or shared hosting across servers |
 | Roles of this server | The jobs this server does, such as web, database or mail. The control plane role is always on |
 | Server identity | Host name, public addresses, panel domain, nameservers (an external DNS provider, or this installation), and the contact email for certificates. It starts with what the server detected |
-| Email | Optional: the [relay](#email-relay) through which Innkeeper writes to administrators when a backup fails, and checks of outbound port 25 and reverse DNS (see below). Nothing here blocks setup |
+| Email | Optional: the [relay](#email-relay) through which Innkeeper writes to administrators when [something is wrong](monitoring.md#alerts), a [watchdog](monitoring.md#if-innkeeper-itself-is-gone) outside, and checks of outbound port 25 and reverse DNS (see below). Nothing here blocks setup |
 | Backups | Where [backups](backups.md) go: a directory on this server, an S3-compatible bucket, or none for now; and how long they are kept. The server tries the place when you save it. Another server over SSH can be chosen, but nothing is backed up there yet |
 | Business | Only for a commercial service: legal name, address, country, currency, tax number and regime, invoice numbering, storefront domain and brand colour |
 | AI | Optional: an AI provider and its key, or an OpenAI-compatible endpoint, such as Ollama, which may need no key |
