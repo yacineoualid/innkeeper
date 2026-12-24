@@ -32,11 +32,36 @@ Settings and each project's page warn when a bucket says that it keeps no old ve
 
 Tried so far with [Versity's S3 gateway](https://github.com/versity/versitygw) on a test server, not with a provider's bucket.
 
+### When backups are gone
+
+If backups are no longer where they should be, and Innkeeper did not delete them, the project's page and the Overview say **Earlier backups are gone**, for a week, and [an email](#when-you-hear-about-it) does too. The next backup notices it. In the list, they are marked **Gone** for 30 days, and cannot be used.
+
+If you or a colleague deleted them by hand, there is nothing to do. **Otherwise somebody else has the key to the bucket, or is root on the server:**
+
+1. **Delete the bucket's access key** at the provider, and make a new one.
+2. Find out how they got it. It was on the servers that are backed up, for root only. Treat them as [broken into](recovery.md#when-the-server-is-lost) until you know better.
+3. **Bring the old versions back**, if the bucket keeps them. Any computer with [rclone](https://rclone.org) can do that. Set the bucket up in it with `rclone config`, with a key that may read old versions, such as your account's own. Below, it is called `bucket`, and its name is `keeps`. First look for a time at which all was there still. It is in the time zone of that computer:
+
+   ```bash
+   rclone size --s3-version-at "2026-12-20 12:00:00" bucket:keeps/innkeeper
+   ```
+
+   Then have the bucket as it was at that time. What was added since goes, and stays as an old version:
+
+   ```bash
+   rclone sync "bucket,version_at='2026-12-20 12:00:00':keeps/innkeeper" bucket:keeps/innkeeper
+   ```
+
+4. Enter the new key in **Settings → Backups**, and **back the projects up**. After that, the list has the old backups again.
+
+A directory on the server keeps no old versions. What was deleted there is lost.
+
 ## When, and for how long
 
 - **Every night between 1:00 and 5:00**, in the server's time, each project at a minute of its own. One at a time per server, after the server's other work.
 - A night that was missed, for example because the server was off, is made up for as soon as it can be. So is the first one, once there is a place. A project made since then waits for its first night.
 - A backup that fails is tried again an hour later, three times in all.
+- **A backup may take two hours if others wait.** After that it is ended, and the next one goes on from what is there already. So a large project whose first backup goes to a distant bucket may need some nights, and never leaves the others without theirs.
 - **Back up now** on the project's page makes one at once.
 - **Back up every night** turns the nightly ones off for a project. The backups that it has stay.
 
@@ -54,6 +79,7 @@ The console's **Overview** shows whether backups are well, and what is wrong wit
 | **Incomplete** | The last one lacks something |
 | **Missing** | There has been no good backup for 26 hours, whatever the reason. The control plane counts that itself, so it notices a server that is off, too, and says so |
 | **Damaged** | The weekly look at the backups found that something is wrong with them |
+| **Gone** | Earlier backups are no longer in their place, though Innkeeper did not delete them. [What to do](#when-backups-are-gone) |
 
 *Innkeeper itself* in the list stands for [its own backup](recovery.md).
 
@@ -63,7 +89,7 @@ Those with an [email relay](setup-and-settings.md#email-relay) also get an email
 - **One when all is well again.** Something that goes wrong within the same day after that is in the next day's email.
 - **None between 1:00 and 8:00.** By then the night's backups are over, those that are tried again too.
 
-Projects with **Back up every night** turned off are left out, except for damage. Without a place for backups there is nothing to tell: the Overview says that nothing is backed up.
+Projects with **Back up every night** turned off are left out, except for damage and for backups that are gone. Without a place for backups there is nothing to tell: the Overview says that nothing is backed up.
 
 If the control plane itself is off, nobody is written to. Watch it from elsewhere, for example with a service that asks for `https://<panel>/healthz`.
 
@@ -74,7 +100,7 @@ If the control plane itself is off, nobody is written to. Watch it from elsewher
 - **The data of its container apps**: their volumes. Images are not in it, as they can be fetched again.
 - **Its settings in Innkeeper**: its sites, domains, databases, processes and apps, as a JSON document, from which the project can be made again. Passwords and secrets in it are sealed with the installation's key-encryption key.
 
-Left out: `.cache` and other folders of caches, the copies that undo an update of WordPress, `wp-content/cache`, and folders with a `CACHEDIR.TAG` file.
+Left out: `.cache`, the caches of npm and Composer, `wp-content/cache`, and the copies that undo an update of WordPress. Nothing else is, whatever a folder says of itself: a `CACHEDIR.TAG` file has no effect.
 
 The project's page shows each backup with its size and what it added. **Incomplete** means that the backup is there, but something could not be read; the page names it. Files that programs delete while the backup runs are not missed.
 
@@ -91,7 +117,7 @@ The second step usually takes one to three seconds. Visitors wait and lose nothi
 
 The server's own MariaDB and PostgreSQL are never stopped, as they serve every project. Each database is copied as it is at one moment, a little before the files. MariaDB tables that know no transactions (MyISAM, Aria) may change while they are copied.
 
-A database that cannot be copied does not stop the rest: the backup is then **Incomplete**, and names it. Of a MariaDB database with a damaged table, only that table is left out. The copies need as much free disk space in `/var/lib/innkeeper` as the databases take, for the length of the backup. When less than 1 GB would be left on the disk, the database is left out and the backup says so.
+A database that cannot be copied does not stop the rest: the backup is then **Incomplete**, and names it. Of a MariaDB database with a damaged table, or one that a program keeps locked for more than five minutes, only that table is left out. The copies need as much free disk space in `/var/lib/innkeeper` as the databases take, for the length of the backup. When less than 1 GB would be left on the disk, the database is left out and the backup says so.
 
 ## Putting something back
 
@@ -257,7 +283,7 @@ Innkeeper itself is backed up to the same place. If the server is lost, its [rec
 | What | Where |
 |---|---|
 | Services | `innkeeper-backup@<project>.service`, started by the agent, says when to pause and when to copy. `innkeeper-backup-copy@<project>.service` copies, in a sandbox. Their output: `journalctl -t innkeeper-backup` |
-| User | `innkeeper-backup`. In its sandbox it may read any file of the one project that it sees, and nothing else of the server |
+| User | `innkeeper-backup`. In its sandbox it may read any file of the one project that it sees, and nothing else of the server. The programs of MariaDB and PostgreSQL that copy and load databases run as `innkeeper-dump` |
 | restic | 0.20.0, downloaded for the first backup from its project's releases on GitHub and checked against the SHA-256 that the agent knows; `/opt/innkeeper/tools` |
 | What a backup is told | `/var/lib/innkeeper/backup/<project>`, root's. The password, the bucket's key and the databases' copies are there only while it runs |
 | Who copies the databases | A temporary user with rights on the project's databases only, as those of [phpMyAdmin and Adminer](databases.md), dropped once it is done |
@@ -268,7 +294,7 @@ Innkeeper itself is backed up to the same place. If the server is lost, its [rec
 | What ends the pause | The service itself, and a timer of its own, `innkeeper-backup-release-<project>` |
 | What it read of a bucket | `/var/cache/innkeeper-backup/<project>`, encrypted |
 
-A backup needs 80 to 130 MB of memory for a project of usual size. A server that reaches the internet through a proxy uses it for backups as well, if `HTTPS_PROXY` is set for `innkeeperd`.
+A backup needs 80 to 130 MB of memory for a project of usual size, and some 300 MB for one of 400,000 files. If the server has none left, the backup is ended before anything else. A server that reaches the internet through a proxy uses it for backups as well, if `HTTPS_PROXY` is set for `innkeeperd`.
 
 ## When something is wrong
 
@@ -276,6 +302,9 @@ A backup needs 80 to 130 MB of memory for a project of usual size. A server that
 |---|---|
 | "… is not as it was when it was tried" | The directory's disk is not mounted, or the directory was emptied. Mount it, or save the place again in Settings |
 | "The disk of … is nearly full" | Less than 1 GB is left. Make room, or keep backups for a shorter time |
+| "The disk where the backups go is nearly full: when less than 500 MB was left, the backup was stopped …" | What the project has now does not fit. Nothing of it stays on the disk. Make room, or choose a larger place |
+| "It took more than 2 hours, and other backups waited …" | A large first backup gets further each night. If it does not, look for files that are very large or say that they are, and for tables that a program keeps locked |
+| "… restic was killed, probably because the server had no memory left" | Look at what uses the memory at that time. The project may have millions of files |
 | "It was made with another password" | The place has a repository of the same project from another installation. Move it away, or choose another place |
 | "The backup did not end as it should: it was cut short" | The server restarted, or the service was stopped. The next backup goes on from what is there |
 | "The … database … could not be backed up" | The rest is in the backup. The message gives the reason: too little room on the server's disk, a damaged table, or a database that is not there yet |

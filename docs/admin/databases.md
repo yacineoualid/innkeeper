@@ -111,6 +111,7 @@ Innkeeper's settings:
 - `bind-address = 127.0.0.1`: MariaDB listens on loopback and its socket only.
 - `skip-name-resolve`: users exist for `localhost` (the socket) and `127.0.0.1`, never by host name.
 - `local-infile = 0` and `skip-symbolic-links`.
+- `lock-wait-timeout = 300`: who waits for a table that somebody keeps locked gets an error after five minutes, where MariaDB would let them wait for a day.
 - `secure-file-priv = /var/lib/mysql-files`, an empty directory. MariaDB does not start without it, so the agent makes it first.
 
 MariaDB's `root` user signs in only as the system's root, over the socket (`unix_socket`): the agent uses it, and no MariaDB password is stored on the server. The agent removes anonymous users and the `test` database. It gives each user exactly the grants listed in the panel, written so that `_` in a database's name matches only `_`.
