@@ -92,7 +92,7 @@ check_server_lost() {
 	fi
 	{
 		find /home/.innkeeper -mindepth 1 -maxdepth 1 -exec rm -rf --one-file-system {} + || true
-		gone 'innkeeper*' 'mariadb-server*' 'apache2*' 'libapache2*' 'httpd*' 'php*' 'postgresql*'
+		gone 'innkeeper*' 'mariadb-server*' 'MariaDB-server*' 'apache2*' 'libapache2*' 'httpd*' 'php*' 'postgresql*'
 		rm -rf --one-file-system /etc/innkeeper /var/lib/innkeeper /opt/innkeeper /run/innkeeper /var/cache/innkeeper-backup /var/lib/mysql /etc/mysql /etc/my.cnf.d/innkeeper.cnf \
 			/var/lib/postgresql /etc/postgresql /var/lib/pgsql /etc/apache2 /etc/httpd /etc/php /etc/opt/remi /var/log/innkeeper \
 			/etc/ssh/sshd_config.d/00-innkeeper.conf
