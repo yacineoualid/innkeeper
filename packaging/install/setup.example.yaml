@@ -24,14 +24,16 @@ hosting_model: single
 # keep the roles the installer gave it (all of them).
 roles: [edge, web, database, mail-mx, mail-store, mail-out, dns, backup, build]
 
+# The panel's address is not an answer: the installer's --domain sets it.
 identity:
+  # Optional: the server's full name.
   hostname: host1.example.com
   public_ipv4: 192.0.2.10
   public_ipv6: 2001:db8::10
-  panel_domain: panel.example.com
   # own (ns1 and ns2 on this installation) or external (a DNS provider).
   nameservers: own
   nameserver_names: [ns1.example.com, ns2.example.com]
+  # Optional: a contact address for Let's Encrypt.
   acme_email: admin@example.com
 
 # The SMTP relay that Innkeeper writes through when a backup fails. Port 465

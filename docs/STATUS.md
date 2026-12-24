@@ -355,7 +355,6 @@ For the owner, besides the reviews:
 - P1 slice 11 (the exit check and `v0.1.0`) is being designed in ADR-0030. For it, the way of a newcomer was tried with a clock: a new server, an empty wizard, WordPress, Laravel, a Node.js app, a Compose app and a backup. It took 2 minutes 42 seconds on Ubuntu 24.04 with 2 processors and a line of 100 Mbit/s, and 3 minutes 18 seconds on AlmaLinux 9.9. First pull request, what that way found:
   - **WordPress or Laravel as the first app of a new server** could wait 15 minutes for its database, then fail. Its installer runs in the project's cage, which shows MariaDB's socket only if that is there when the cage starts, and MariaDB was still being installed. The agent now has MariaDB ready first.
   - **A chart that got its first values after the page had opened** kept a guessed width until the next refresh, and covered the one beside it.
-  - Found and still open: on AlmaLinux, an app that runs loses MariaDB when MariaDB restarts, as its cage shows the old socket. Until that is corrected in this slice, restart the app.
 - P1 slice 11, second pull request: **the panel's own address** ([guide](admin/installation.md#the-panels-address)), which the development plan promised (§3.1) and no slice had taken on. It answers ADR-0009's open question.
   - **The edge serves the panel** at the host in its settings file (`INNKEEPER_EDGE_PANEL`), beside the routing table, so it can be reached whatever becomes of the database or the agent (`internal/edge/panel.go`). Requests wait up to 10 seconds while the control plane restarts; then a page says that it does not answer.
   - **A door for the edge** in the control plane (`internal/core/door.go`): a Unix socket for the edge's user and root alone, where the edge says who the visitor is. Before, everybody behind the edge came from `127.0.0.1`. Banned addresses are turned away there, as port 443 is the sites' too.
@@ -364,6 +363,11 @@ For the owner, besides the reviews:
   - No site can have the panel's domain or one below it.
   - **How it was tried** (2026-12-24), with Pebble in the lab: `--domain` on fresh Ubuntu 24.04 and AlmaLinux 9.9; a name of the free service on Ubuntu; another domain later; a name with closed ports; a server whose address changed; a lost server rebuilt at another address, whose owner got back in; a ban from another network, whatever address the visitor claimed; a project at the edge's door.
   - Not tried: Let's Encrypt and sslip.io themselves, and SELinux.
+- P1 slice 11, third pull request: **what else a newcomer met**.
+  - *Setup asks less*: the panel's address is shown and not asked; the host name and the contact address for certificates are optional; external DNS and no AI provider are chosen to begin with. A step has its tick only when nothing is missing in it.
+  - *New certificates show within seconds*: the agent looks every 5 seconds whether the edge has another one. Before, it said so with its look at everything, every 10 minutes, and working sites had "No certificate yet" beside them.
+  - *AlmaLinux*: MariaDB's socket is in a folder of its own, as on Ubuntu, with a link at the old place. An app that runs finds the database again after MariaDB has restarted. Projects have `git`.
+  - The console leads to the projects, and speaks of later versions instead of milestones. The checklist asks for a domain for the panel.
 
 ## Next (P0)
 
@@ -388,7 +392,7 @@ P0 exit: on fresh Ubuntu 24.04 and AlmaLinux 9 servers, install, finish the wiza
 - The installer runs in the server checks on Ubuntu 24.04 and AlmaLinux 9.9, the `postgresql:16` module stream and `postgresql-setup` included. The server checks turn on ufw (Ubuntu) and firewalld (AlmaLinux) before installing, so the installer's firewall step runs there too, and `server.sh` checks that the agent's port is open, and 80 and 443 for the edge. Not run yet: its download path (no release exists yet).
 - The release workflow has not run yet. Its first tag checks the call of `ci.yml` and `gh run download`; signing waits until the repository is public. There is no SLSA provenance yet, and reproducibility has been checked on one machine only (ADR-0015).
 - Setup answers:
-  - Most are stored and shown but not yet acted on: the panel domain, nameservers, backups, business details and AI wait for later milestones, as the finish page says.
+  - Own nameservers, business details and AI are stored and shown, but wait for later milestones.
   - The profile cannot change after setup; a guided migration comes later.
   - The setup pages are in English only.
 - Rate limits on the public methods are in memory and per process. Behind a proxy of one's own in front of the edge, all callers share its address (threat note, known gaps).

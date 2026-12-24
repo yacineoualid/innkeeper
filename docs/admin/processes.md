@@ -54,7 +54,7 @@ Each web app and worker runs as a service of the server's, started again when th
 
 ## Builds
 
-A process with a **build command** can be built from the panel. Put the code in the project first, by SFTP, in the file manager, or with `git` in the terminal, then use **Build and restart**, beside the command.
+A process with a **build command** can be built from the panel. Put the code in the project first, by SFTP, in the file manager, or with `git` in the terminal, which every server has, then use **Build and restart**, beside the command.
 
 - The build runs once, as the project's user in its sandbox, in the process's folder, with its runtime and its environment, secrets included. It does not get `PORT` and `HOST`, as the app may still run on them.
 - If it **succeeds**, ending with exit status 0, the process restarts, also one that had failed too often to be started again. If it fails, the process is not restarted.

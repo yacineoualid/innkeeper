@@ -16,14 +16,14 @@ You are then signed in, and the console opens the rest of setup.
 
 ## Part 2: the setup questions
 
-The console's **Finish setup** page asks the rest, one step at a time. Each step is saved when you choose **Save and continue**, so you can stop and come back: the page opens at the first step not done. The steps are listed on the left; a tick marks those done, and you can go back to any of them.
+The console's **Finish setup** page asks the rest, one step at a time. Each step is saved when you choose **Save and continue**, so you can stop and come back: the page opens at the first step not done. The steps are listed on the left, and you can go back to any of them. A tick marks those that are done, with nothing missing.
 
 | Step | What it asks |
 |---|---|
 | Purpose | Your own apps and sites, or a commercial hosting service |
 | Hosting model | Manage only this server, or shared hosting across servers |
 | Roles of this server | The jobs this server does, such as web, database or mail. The control plane role is always on |
-| Server identity | Host name, public addresses, panel domain, nameservers (an external DNS provider, or this installation), and the contact email for certificates. It starts with what the server detected |
+| Server identity | The public addresses, and who serves DNS: an external provider, until hosted DNS comes in a later version. A host name and a contact email for certificates are optional. It starts with what the server detected. It also shows [the panel's address](installation.md#the-panels-address), which the installer sets |
 | Email | Optional: the [relay](#email-relay) through which Innkeeper writes to administrators when [something is wrong](monitoring.md#alerts), a [watchdog](monitoring.md#if-innkeeper-itself-is-gone) outside, and checks of outbound port 25 and reverse DNS (see below). Nothing here blocks setup |
 | Backups | Where [backups](backups.md) go: a directory on this server, an S3-compatible bucket, or none for now; and how long they are kept. The server tries the place when you save it. Another server over SSH can be chosen, but nothing is backed up there yet |
 | Business | Only for a commercial service: legal name, address, country, currency, tax number and regime, invoice numbering, storefront domain and brand colour |
@@ -39,9 +39,9 @@ Finishing:
 
 - stores the profile;
 - sets this server's roles to the ones you chose. If you chose none, it keeps the roles the server has. A server keeps the web role while it has hosting accounts;
-- shows what was applied now, and what later milestones will do with your answers, such as HTTPS for the panel domain.
+- shows what became of your answers.
 
-The **purpose**, the **hosting model** and **this server's roles** are fixed once setup is finished. Changing the profile will be a guided migration in a later milestone.
+The **purpose**, the **hosting model** and **this server's roles** are fixed once setup is finished. A later version will guide through a change of the profile.
 
 Setup can finish before any other server has joined.
 
@@ -62,7 +62,7 @@ The console hides the sections a profile does not use: **Customers and billing**
 
 Each section that stays editable (server identity, email, backups, business for a commercial service, and AI) has a **Change** button. **Save** stores the section; **Cancel** leaves it as it was.
 
-While setup is not finished, Settings links to the setup page instead. Until then, the console's Overview takes owners and system administrators to setup, and other pages show a banner. After setup, the Overview shows a **Get started** checklist: add a web server, create a hosting account and invite your team.
+While setup is not finished, Settings links to the setup page instead. Until then, the console's Overview takes owners and system administrators to setup, and other pages show a banner. After setup, the Overview shows a **Get started** checklist: a domain of its own for the panel, a web server, the first project, and your team.
 
 ## Innkeeper itself
 
