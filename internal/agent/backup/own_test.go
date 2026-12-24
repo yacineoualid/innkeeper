@@ -187,6 +187,9 @@ func TestOwnUnit(t *testing.T) {
 			t.Errorf("it lacks %s", l)
 		}
 	}
+	if n := strings.Count(strings.Join(own, "\n"), "ExecStart="); n != 1 {
+		t.Errorf("it has %d commands: systemd 252 gives credentials to the first only", n)
+	}
 	for _, l := range own {
 		if strings.Contains(l, "CAP_") || strings.Contains(l, "/home") || strings.Contains(l, "%") {
 			t.Errorf("it has %s", l)

@@ -12,7 +12,6 @@ StartLimitIntervalSec=0
 Type=oneshot
 # The backup, then old ones are removed.
 ExecStart=/usr/bin/innkeeperd backup step
-ExecStart=/usr/bin/innkeeperd backup step
 TimeoutStartSec=3h
 TimeoutStopSec=60
 KillMode=mixed

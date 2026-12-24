@@ -582,6 +582,7 @@ check_own() {
 	if journalctl -q -b --no-pager 2>/dev/null | grep -qF -- "$key"; then fail "the recovery key is in the journal"; else ok "the recovery key is not in the journal"; fi
 	if pg pg_dump innkeeper | grep -qF -- "$key"; then fail "the recovery key is in the database"; else ok "nor in the database"; fi
 	expect "the service's user" "$(systemctl show -p User --value innkeeper-backup-own.service)" innkeeper-backup
+	expect "how it ended" "$(systemctl show -p Result --value innkeeper-backup-own.service)" success
 	expect "its capabilities" "$(systemctl show -p CapabilityBoundingSet --value innkeeper-backup-own.service)" ""
 	rm -rf -- "${work:?}"
 }

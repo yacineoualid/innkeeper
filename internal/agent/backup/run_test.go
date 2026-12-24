@@ -62,13 +62,13 @@ func (s *service) test(ctx context.Context, t *testing.T, task Task) Result {
 	}
 	steps := []string{"first", "second", "tidy"}
 	if task.Account == Own {
-		steps = steps[1:]
+		steps = steps[1:2] // one command does the rest
 	}
 	for _, step := range steps {
 		if got := s.next(task); got != step {
 			t.Errorf("the step after %q would be %q", step, got)
 		}
-		if err := s.step(ctx); err != nil {
+		if err := s.steps(ctx); err != nil {
 			break
 		}
 	}
