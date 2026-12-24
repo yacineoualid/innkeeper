@@ -164,7 +164,7 @@ type found struct {
 }
 
 // look finds what the backup has at a path, and whether there is room for it on
-// the disk of a folder.
+// the server's disk, and in the project's part of it that a folder is in.
 func (j *restoreJob) look(ctx context.Context, top, disk string) (found, error) {
 	var out found
 	handsDown := map[string]bool{}
@@ -204,12 +204,20 @@ func (j *restoreJob) look(ctx context.Context, top, disk string) (found, error) 
 	case out.Type != backup.TypeFile && out.Type != backup.TypeFolder:
 		return out, errors.New("a link is put back only with the folder that it is in")
 	}
-	free, err := j.host.FreeSpace(disk)
+	free, err := j.host.FreeSpace(filepath.Join(j.sites.root, account.HomeBase))
 	if err != nil {
 		return out, err
 	}
 	if out.size+backup.MinFree > free {
 		return out, fmt.Errorf("there is not enough room for it on the server's disk: it takes %d MB", out.size>>20)
+	}
+	// With a limit on the project's disk space, its folders show that as their
+	// disk (ADR-0031). What is there now stays until this can take its place.
+	if free, err = j.host.FreeSpace(disk); err != nil {
+		return out, err
+	}
+	if out.size > free {
+		return out, fmt.Errorf("the project has not enough disk space for it: it takes %d MB, and %d MB are left", out.size>>20, free>>20)
 	}
 	return out, nil
 }

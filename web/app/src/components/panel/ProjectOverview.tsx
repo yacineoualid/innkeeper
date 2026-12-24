@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { useQuery } from "@connectrpc/connect-query";
-import { type Account, type Site, SiteService } from "@innkeeper/api";
+import { type Account, DatabaseService, type Site, SiteService } from "@innkeeper/api";
 import { Badge, buttonClasses, Card, EmptyState, Notice } from "@innkeeper/ui";
 import { Globe } from "lucide-react";
 import { errorMessage } from "../../lib/errors.ts";
@@ -99,6 +99,25 @@ function SiteAtAGlance({ site, projectId }: { site: Site; projectId: string }) {
   );
 }
 
+/** What the project's databases take, which its limit does not count. Its server knows, if it answers. */
+function DatabasesSize({ projectId }: { projectId: string }) {
+  const { data } = useQuery(
+    DatabaseService.method.readDatabaseSizes,
+    { projectId },
+    { retry: false, refetchOnWindowFocus: false, staleTime: 5 * 60_000 },
+  );
+  if (!data || data.sizes.length === 0) return null;
+  return (
+    <>
+      <dt className="text-fg-muted">Databases</dt>
+      <dd>
+        {formatBytes(data.sizes.reduce((sum, s) => sum + s.bytes, 0n))}, not counted in the disk
+        space
+      </dd>
+    </>
+  );
+}
+
 function Resources({ project }: { project: Account }) {
   const limits = project.limits;
   const files = describeFiles(project);
@@ -130,6 +149,7 @@ function Resources({ project }: { project: Account }) {
             </dd>
           </>
         )}
+        <DatabasesSize projectId={project.id} />
         <dt className="text-fg-muted">Created</dt>
         <dd>{formatTime(project.createdAt)}</dd>
       </dl>
