@@ -19,6 +19,8 @@ Strangers try passwords on every server on the Internet, all day. Guard counts t
 
 **A banned address cannot reach SSH, the panel and the port for servers. Your sites stay open to it**, as behind one address there may be many people. Connections that are open already stay open.
 
+The panel shares port 443 with the sites, so there it is Innkeeper that turns a banned address away, with a page that says so. The firewall does it for SSH and the other ports.
+
 ## Who is never banned
 
 - Your own servers.

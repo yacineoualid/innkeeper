@@ -356,6 +356,14 @@ For the owner, besides the reviews:
   - **WordPress or Laravel as the first app of a new server** could wait 15 minutes for its database, then fail. Its installer runs in the project's cage, which shows MariaDB's socket only if that is there when the cage starts, and MariaDB was still being installed. The agent now has MariaDB ready first.
   - **A chart that got its first values after the page had opened** kept a guessed width until the next refresh, and covered the one beside it.
   - Found and still open: on AlmaLinux, an app that runs loses MariaDB when MariaDB restarts, as its cage shows the old socket. Until that is corrected in this slice, restart the app.
+- P1 slice 11, second pull request: **the panel's own address** ([guide](admin/installation.md#the-panels-address)), which the development plan promised (§3.1) and no slice had taken on. It answers ADR-0009's open question.
+  - **The edge serves the panel** at the host in its settings file (`INNKEEPER_EDGE_PANEL`), beside the routing table, so it can be reached whatever becomes of the database or the agent (`internal/edge/panel.go`). Requests wait up to 10 seconds while the control plane restarts; then a page says that it does not answer.
+  - **A door for the edge** in the control plane (`internal/core/door.go`): a Unix socket for the edge's user and root alone, where the edge says who the visitor is. Before, everybody behind the edge came from `127.0.0.1`. Banned addresses are turned away there, as port 443 is the sites' too.
+  - **The installer** takes `--domain`, or gives the panel a name of sslip.io, or neither with `--local`. The certificate comes first, then the address. It gives up at the first refusal and says why. A new address later, and a server rebuilt at another address, print a link for the owner's new passkey (`recovery-url --owner`).
+  - **Certificates no longer need a contact address.** Without one, the first is asked for alone, as CertMagic could make a broken account when two were asked for at once.
+  - No site can have the panel's domain or one below it.
+  - **How it was tried** (2026-12-24), with Pebble in the lab: `--domain` on fresh Ubuntu 24.04 and AlmaLinux 9.9; a name of the free service on Ubuntu; another domain later; a name with closed ports; a server whose address changed; a lost server rebuilt at another address, whose owner got back in; a ban from another network, whatever address the visitor claimed; a project at the edge's door.
+  - Not tried: Let's Encrypt and sslip.io themselves, and SELinux.
 
 ## Next (P0)
 
@@ -383,7 +391,7 @@ P0 exit: on fresh Ubuntu 24.04 and AlmaLinux 9 servers, install, finish the wiza
   - Most are stored and shown but not yet acted on: the panel domain, nameservers, backups, business details and AI wait for later milestones, as the finish page says.
   - The profile cannot change after setup; a guided migration comes later.
   - The setup pages are in English only.
-- Rate limits on the public methods are in memory and per process, and use the direct peer's address (threat note, known gaps).
+- Rate limits on the public methods are in memory and per process. Behind a proxy of one's own in front of the edge, all callers share its address (threat note, known gaps).
 - Invitation links are copied and sent by hand: the control plane sends emails about backups and alerts only, so far. Account recovery is only through the `recovery-url` command on the server.
 - Roles are fixed in code; custom roles come later. The host organisation is always called "Host" until a settings page can rename it.
 - Passkey autofill (conditional mediation) is not used yet: sign-in is a button.

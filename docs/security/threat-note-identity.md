@@ -2,6 +2,7 @@
 
 This note covers identity and access in the control plane:
 - the setup token, first-admin creation, passkey sign-in, sessions and the audit log ([ADR-0009](../adr/0009-identity-passkeys-and-sessions.md));
+- the panel's own address and the edge's door in the control plane ([ADR-0030](../adr/0030-the-exit-check-and-the-first-release.md));
 - roles and permissions, staff invitations, step-up confirmation, passkey and session management, account recovery and the audit log view ([ADR-0010](../adr/0010-roles-invitations-and-account-security.md)).
 
 It is listed for the external security audit.
@@ -42,6 +43,11 @@ It is listed for the external security audit.
 | Losing the last passkey, or piling up passkeys | The last passkey cannot be removed; at most 20 per person. The browser is told which passkeys the account has, so one device does not register twice, and the server refuses a repeat | `TestPasskeyManagement`, `TestPasskeyLimits` |
 | One user acting on another's passkeys or sessions | Passkeys and sessions are looked up with the caller's user ID; others' look not found | `TestPasskeyManagement`, `TestSessionManagement` |
 | Account recovery abused | Only someone with root on the server can make a recovery link (`innkeeper-core recovery-url`, which needs the database). It is valid 1 hour and once; a new one replaces the old. Recovery adds a passkey, ends every other session, and is audited with the number of sessions ended | `TestRecovery`, `TestRecoveryURL` |
+| Somebody hides who they are, or has a stranger banned, by saying they come from another address | `X-Forwarded-For` is believed only on a Unix socket that takes connections from the edge's user and root alone, whom the kernel names. The edge replaces what a visitor sent; of several addresses the last one counts, which is the edge's own. On the ordinary listener, the header means nothing | `TestEdgeDoor`, `TestEdgeDoorRefuses`, `TestPanel` (edge); `guard.sh guard-attacks` |
+| A banned address reaches the panel on port 443, which the firewall leaves open for the sites | The control plane turns it away at the edge's door, before anything else | `TestEdgeDoor`, `TestBanned` |
+| A project's site below the panel's name asks browsers for the panel's passkeys | No site can have the panel's domain or one below it. A passkey's answer names the page that asked, and only the panel's own is taken | `TestPanelsDomain`, `TestSignInRejections` |
+| A site under the same free name service uses a visitor's session | The cookie is `__Host-`, for the panel's host alone, and requests from another host are refused, also from one with the same ending | `TestSessionCookie`, `TestCrossSiteRPCRejected` |
+| Whoever runs the free name service leads the panel's name to a server of theirs | Not prevented: they could get a certificate, and have people sign in there. The installer and the guide say so, and recommend a domain of one's own | – (operational) |
 | Reading the audit log without the right | `ListEvents` and `VerifyLog` need `audit.read` (owner, system administrator, auditor) | `TestAuditService`, `TestInvitationNewAccount` |
 | Tampering with the audit log | Hash chain, plus triggers that block updates, deletes and truncation | `TestDatabaseRejectsChanges`, `TestVerifyFindsTampering` |
 
@@ -49,9 +55,9 @@ It is listed for the external security audit.
 
 - A database superuser can rewrite the audit log and recompute the chain. Shipping events to an external SIEM (plan §7.1) closes this.
 - `SystemService.GetVersion` is public, so anyone can read the exact version. Revisit when API tokens exist.
-- The IP address in sessions and the audit log is the direct peer. Behind a reverse proxy it will be the proxy's, until trusted proxy headers are handled with the edge (ADR-0006).
+- Behind Innkeeper's edge, the IP address in sessions and the audit log is the visitor's. Behind another proxy in front of the edge or of the panel, it is that proxy's: there is no setting yet to trust one.
 - On plain-HTTP `localhost` (development, or an SSH tunnel) the cookie cannot be `Secure`. The control plane refuses plain HTTP anywhere else.
 - Invitation links are passed on by hand until the control plane can send email. Whoever holds a link for a new account can create it under the invited address, because the address is not confirmed separately. Send links over a channel you trust, and cancel any link that may have leaked.
 - Recovery adds a passkey but does not remove the old ones, because the person may still hold some. After a recovery, they should remove the passkey they lost (the admin guide says so).
 - Roles are fixed in code. Custom roles come later (ADR-0010).
-- Rate limits are kept in memory, per control plane process, and use the direct peer's address. Behind a reverse proxy every caller shares the proxy's address until trusted proxy headers are handled (see above). A caller with a made-up session cookie still costs one indexed database lookup per call before the limit applies.
+- Rate limits are kept in memory, per control plane process, and use the visitor's address as the edge gives it. Behind another proxy, every caller shares the proxy's (see above). A caller with a made-up session cookie still costs one indexed database lookup per call before the limit applies.

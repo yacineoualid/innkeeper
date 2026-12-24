@@ -76,6 +76,8 @@ You need the recovery kit, the backups, and a new server with Ubuntu 24.04 or Al
 
 3. **Change the DNS records** of the panel and the sites to the new server's address, if that is another. The installer says so. Sign in at the panel's address as before, with your passkey.
 
+   If the panel had [a name of sslip.io](installation.md#the-panels-address), that name led to the old server's address. The installer gives the panel a new one, and prints a link with which the owner makes a passkey there.
+
 The projects come back one after the other. First, the new server gets what they need, such as PHP and the databases, which takes a few minutes. The installer says when each is back. You can leave it: all goes on by itself, and **Hosting accounts** shows how far it is. Until a project's data is there, its sites are closed to visitors and nothing of it runs.
 
 If the data of a project cannot be put back, or it has no backup, **the project stays closed**, and its page in the Customer panel says why. There you can try again, or look at what is there and let it run as it is ([more](backups.md#putting-a-removed-project-back)).
@@ -85,7 +87,8 @@ If the data of a project cannot be put back, or it has no backup, **the project 
 | the disk with the backups is mounted elsewhere now | `--backups /mnt/disk/backups` |
 | the bucket has a new access key | `--s3-access-key ID` |
 | nobody is there to type the secret key | `--s3-secret-file FILE`, and `--yes` |
-| the panel's certificate has expired, or was in a folder outside `/etc/innkeeper` | `--tls-cert FILE --tls-key FILE` |
+| the panel is to have another address | `--domain panel.example.com` |
+| the panel had a certificate that you gave it, which has expired or was in a folder outside `/etc/innkeeper` | `--tls-cert FILE --tls-key FILE` |
 
 If the installer was cut off, such as by a lost connection, run the same command again. What it has done stays, and it goes on from there.
 

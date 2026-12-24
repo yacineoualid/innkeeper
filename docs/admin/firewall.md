@@ -10,7 +10,7 @@ Innkeeper closes a server to the outside, but for the ports that it needs and th
 |---|---|---|
 | SSH: 22, or the one that you gave sshd | You | Always. The server looks the port up, and the rule cannot be removed |
 | 80 and 443, TCP, and 443, UDP | Your sites, over HTTP, HTTPS and HTTP/3 | On servers with the edge |
-| The panel's port, such as 8443 | This panel | On the main server, unless the panel is only [behind an SSH tunnel](installation.md) |
+| The panel's own port, such as 8443 | This panel | On the main server, if the panel has [a certificate that you gave it](installation.md#the-panels-address). Otherwise it is on port 443, with the sites |
 | 8444, TCP | The other servers' agents | On the main server, while there are other servers or an open [join token](servers.md) |
 | What you add | | |
 

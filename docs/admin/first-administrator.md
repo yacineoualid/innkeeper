@@ -25,7 +25,8 @@ sudo -u postgres createdb --owner innkeeper innkeeper
 
 Edit `/etc/innkeeper/core.env`:
 
-- With a host name and certificate, set `INNKEEPER_PUBLIC_URL=https://panel.example.com`, and set `INNKEEPER_LISTEN`, `INNKEEPER_TLS_CERT` and `INNKEEPER_TLS_KEY`.
+- Behind Innkeeper's edge, set `INNKEEPER_PUBLIC_URL=https://panel.example.com`, and `INNKEEPER_EDGE_PANEL=panel.example.com` in `/etc/innkeeper/edge.env`. Then restart both services. The edge gets the certificate.
+- With a certificate of your own, set `INNKEEPER_PUBLIC_URL=https://panel.example.com:8443`, and set `INNKEEPER_LISTEN`, `INNKEEPER_TLS_CERT` and `INNKEEPER_TLS_KEY`.
 - Without one, keep the defaults. The panel listens on `127.0.0.1:8443`, and you reach it from your computer through an SSH tunnel:
 
   ```bash
