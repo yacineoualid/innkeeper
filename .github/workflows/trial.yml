@@ -1,287 +1,33 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-# For trials on this branch only: SELinux reports what it would refuse.
+# For trials on this branch only.
 name: Trial
 on:
   push:
     branches: [claude/slice12-trial]
 permissions:
   contents: read
-
-env:
-  GOTOOLCHAIN: go1.27.5
-  PEBBLE_VERSION: v2.10.3
-  VERSITYGW_VERSION: v1.12.0
-  COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
-
 jobs:
-  build:
-    name: Build
+  try:
+    name: Try on AlmaLinux 9
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - name: Build the packages
-        run: make tools-pkg web-deps package ARCH=amd64
-      - name: Build the test programs
-        env:
-          CGO_ENABLED: "0"
-        run: |
-          mkdir -p dist/tools
-          go build -trimpath -o dist/tools/ ./spikes/static-files/goserve ./spikes/isolation/iktest
-          go test -c -trimpath -o dist/tools/agent.test ./internal/agent
-          # Pebble, Let's Encrypt's test CA, for the edge's ACME check, with
-          # the certificates it serves its API with.
-          GOBIN=$PWD/dist/tools go install -trimpath "github.com/letsencrypt/pebble/v2/cmd/pebble@$PEBBLE_VERSION"
-          # An S3 server, for backups in a bucket.
-          GOBIN=$PWD/dist/tools go install -trimpath "github.com/versity/versitygw/cmd/versitygw@$VERSITYGW_VERSION"
-          mkdir -p dist/tools/pebble-certs
-          certs=$(go env GOMODCACHE)/github.com/letsencrypt/pebble/v2@$PEBBLE_VERSION/test/certs
-          cp "$certs/pebble.minica.pem" "$certs/localhost/cert.pem" "$certs/localhost/key.pem" dist/tools/pebble-certs/
-      - name: Write SHA256SUMS
-        working-directory: dist
-        run: sha256sum -- *.deb *.rpm > SHA256SUMS
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: server-checks-files
-          path: |
-            dist/*.deb
-            dist/*.rpm
-            dist/SHA256SUMS
-            dist/tools/
-          if-no-files-found: error
-          retention-days: 3
-
-  server:
-    name: ${{ matrix.name }}
-    needs: build
-    runs-on: ubuntu-24.04
-    timeout-minutes: 75
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: almalinux
-            name: AlmaLinux 9
+    timeout-minutes: 15
     env:
-      VM_OS: ${{ matrix.os }}
-    permissions:
-      contents: read
-      actions: read # download this run's artefacts
+      VM_OS: almalinux
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Get the packages
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          gh run download "$GITHUB_RUN_ID" --name server-checks-files --dir dist
-          chmod +x dist/tools/*
-      - name: Check for KVM
-        id: kvm
-        run: |
-          if [[ -e /dev/kvm ]]; then
-            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
-              sudo tee /etc/udev/rules.d/99-kvm.rules >/dev/null
-            sudo udevadm control --reload-rules
-            sudo udevadm trigger --name-match=kvm
-            echo "available=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "available=false" >> "$GITHUB_OUTPUT"
-            printf '### ${{ matrix.name }}\n\nNot run: this runner has no KVM.\n' >> "$GITHUB_STEP_SUMMARY"
-            echo "::warning::This runner has no KVM, so the checks on ${{ matrix.name }} did not run."
-          fi
       - name: Start the virtual machine
-        if: steps.kvm.outputs.available == 'true'
         run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules >/dev/null
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
           sudo apt-get update -q
           sudo apt-get install -yq --no-install-recommends qemu-system-x86 qemu-utils cloud-image-utils
           test/server/vm.sh boot
           test/server/vm.sh push .
-          # The installer opens its ports in the system's own firewall.
-          test/server/vm.sh ssh /root/ik/test/server/server.sh firewall
-          test/server/vm.sh ssh 'semodule -DB; setenforce 0; sed -i s/^SELINUX=.*/SELINUX=permissive/ /etc/selinux/config; getenforce'
-      - name: Install Innkeeper
-        if: steps.kvm.outputs.available == 'true'
+      - name: Try
+        run: test/server/vm.sh ssh bash /root/ik/trial/try.sh
+      - name: The same from the runner itself
         run: |
-          link=$(test/server/vm.sh ssh /root/ik/test/server/server.sh install /root/ik/dist)
-          echo "IK_SETUP_URL=$link" >> "$GITHUB_ENV"
-          test/server/vm.sh tunnel 8443
-          test/server/vm.sh tunnel 9443 443
-      - name: Point the browser test's site here and the edge at Pebble
-        if: steps.kvm.outputs.available == 'true'
-        run: test/server/vm.sh ssh /root/ik/test/server/server.sh pebble /root/ik/dist/tools
-      - name: Test the account reconciler on this system
-        if: steps.kvm.outputs.available == 'true'
-        run: test/server/vm.sh ssh INNKEEPER_TEST_SYSTEM=1 /root/ik/dist/tools/agent.test -test.run '^TestRealAccount$' -test.v
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        if: steps.kvm.outputs.available == 'true'
-        with:
-          package_json_file: web/package.json
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: steps.kvm.outputs.available == 'true'
-        with:
-          node-version: 22
-          cache: pnpm
-          cache-dependency-path: web/pnpm-lock.yaml
-      - name: Install the browser test
-        if: steps.kvm.outputs.available == 'true'
-        working-directory: web
-        run: |
-          pnpm install --frozen-lockfile
-          pnpm --filter @innkeeper/e2e exec playwright install --with-deps chromium
-      - name: The browser test
-        if: steps.kvm.outputs.available == 'true'
-        working-directory: web
-        env:
-          IK_SYSTEM_CHECK: ${{ github.workspace }}/test/server/vm.sh ssh /root/ik/test/server/account.sh
-          IK_HTTPS_AT: 127.0.0.1:9443
-        run: pnpm --filter @innkeeper/e2e e2e
-      - name: Run the installer again
-        if: steps.kvm.outputs.available == 'true'
-        run: test/server/vm.sh ssh /root/ik/test/server/server.sh upgrade /root/ik/dist
-      - name: Get a certificate from Pebble
-        if: steps.kvm.outputs.available == 'true'
-        run: test/server/vm.sh ssh /root/ik/test/server/server.sh acme /root/ik/dist/tools
-      - name: Report
-        if: always() && steps.kvm.outputs.available == 'true'
-        run: |
-          { printf '### ${{ matrix.name }}\n\n'; test/server/vm.sh ssh /root/ik/test/server/server.sh report; } | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Show the machine's state
-        if: failure() && steps.kvm.outputs.available == 'true'
-        run: |
-          test/server/vm.sh ssh 'systemctl is-system-running; systemctl --failed --no-pager;
-            journalctl -b -p warning --no-pager | tail -n 200;
-            grep -h "avc: *denied" /var/log/audit/audit.log | tail -n 60' || true
-          echo "--- serial console"
-          tail -n 100 /var/tmp/ik-vm/serial.log || true
-      - name: Collect the logs
-        if: always() && steps.kvm.outputs.available == 'true'
-        run: |
-          test/server/vm.sh ssh /root/ik/test/server/server.sh logs /root/logs || true
-          test/server/vm.sh pull /root/logs "$RUNNER_TEMP" || true
-          cp /var/tmp/ik-vm/serial.log "$RUNNER_TEMP/logs/" 2>/dev/null || true
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always() && steps.kvm.outputs.available == 'true'
-        with:
-          name: server-checks-${{ matrix.os }}
-          path: |
-            ${{ runner.temp }}/logs
-            web/e2e/playwright-report
-            web/e2e/test-results
-          if-no-files-found: ignore
-          retention-days: 30
-
-  exit:
-    name: Exit check, ${{ matrix.name }}
-    needs: build
-    runs-on: ubuntu-24.04
-    timeout-minutes: 50
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: almalinux
-            name: AlmaLinux 9
-    env:
-      VM_OS: ${{ matrix.os }}
-    permissions:
-      contents: read
-      actions: read # download this run's artefacts
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Get the packages
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          gh run download "$GITHUB_RUN_ID" --name server-checks-files --dir dist
-          chmod +x dist/tools/*
-      - name: Check for KVM
-        id: kvm
-        run: |
-          if [[ -e /dev/kvm ]]; then
-            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
-              sudo tee /etc/udev/rules.d/99-kvm.rules >/dev/null
-            sudo udevadm control --reload-rules
-            sudo udevadm trigger --name-match=kvm
-            echo "available=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "available=false" >> "$GITHUB_OUTPUT"
-            printf '### ${{ matrix.name }}\n\nNot run: this runner has no KVM.\n' >> "$GITHUB_STEP_SUMMARY"
-            echo "::warning::This runner has no KVM, so the checks on ${{ matrix.name }} did not run."
-          fi
-      - name: Start the virtual machine
-        if: steps.kvm.outputs.available == 'true'
-        run: |
-          sudo apt-get update -q
-          sudo apt-get install -yq --no-install-recommends qemu-system-x86 qemu-utils cloud-image-utils
-          test/server/vm.sh boot
-          test/server/vm.sh push .
-          test/server/vm.sh ssh /root/ik/test/server/server.sh firewall
-          test/server/vm.sh ssh 'semodule -DB; setenforce 0; sed -i s/^SELINUX=.*/SELINUX=permissive/ /etc/selinux/config; getenforce'
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        if: steps.kvm.outputs.available == 'true'
-        with:
-          package_json_file: web/package.json
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: steps.kvm.outputs.available == 'true'
-        with:
-          node-version: 22
-          cache: pnpm
-          cache-dependency-path: web/pnpm-lock.yaml
-      - name: Install the browser test
-        if: steps.kvm.outputs.available == 'true'
-        working-directory: web
-        run: |
-          pnpm install --frozen-lockfile
-          pnpm --filter @innkeeper/e2e exec playwright install --with-deps chromium
-      - name: Install Innkeeper, with an address for the panel
-        if: steps.kvm.outputs.available == 'true'
-        run: |
-          started=$(date +%s)
-          link=$(test/server/vm.sh ssh /root/ik/test/server/server.sh install-named /root/ik/dist)
-          {
-            echo "IK_SETUP_URL=$link"
-            echo "IK_INSTALL_SECONDS=$(($(date +%s) - started))"
-            echo "IK_TRUST=$(test/server/vm.sh ssh /root/ik/test/server/server.sh trust)"
-          } >> "$GITHUB_ENV"
-          test/server/vm.sh tunnel 9443 443
-      - name: The exit check, then a restart of the machine
-        if: steps.kvm.outputs.available == 'true'
-        working-directory: web
-        env:
-          IK_HTTPS_AT: 127.0.0.1:9443
-          IK_SITE_DOMAIN: innkeeper.test
-          IK_PUBLIC_IPV4: 192.0.2.10
-          IK_EXIT_REPORT: ${{ runner.temp }}/exit.md
-          IK_THEN: ${{ github.workspace }}/test/server/vm.sh restart
-        run: pnpm --filter @innkeeper/e2e exit
-      - name: Report
-        if: always() && steps.kvm.outputs.available == 'true'
-        run: |
-          { printf '### Exit check, ${{ matrix.name }}\n\n'; cat "$RUNNER_TEMP/exit.md" || true; echo; test/server/vm.sh ssh /root/ik/test/server/server.sh report; } | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Collect the logs
-        if: always() && steps.kvm.outputs.available == 'true'
-        run: |
-          test/server/vm.sh ssh /root/ik/test/server/server.sh logs /root/logs || true
-          test/server/vm.sh pull /root/logs "$RUNNER_TEMP" || true
-          cp /var/tmp/ik-vm/serial.log "$RUNNER_TEMP/logs/" 2>/dev/null || true
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always() && steps.kvm.outputs.available == 'true'
-        with:
-          name: server-checks-exit-${{ matrix.os }}
-          path: |
-            ${{ runner.temp }}/logs
-            web/e2e/playwright-report
-            web/e2e/test-results
-          if-no-files-found: ignore
-          retention-days: 14
-
+          for i in $(seq 1 10); do curl -sS -o /dev/null -w '%{http_code}/%{remote_ip} ' --max-time 10 https://api.github.com/repos/laravel/laravel/zipball/06d016a364a37430eec9cbc52209adce3d7667ce || true; done; echo
+          sudo ss -ltnp | grep -E ":443 " || true
+          sudo iptables -t nat -S 2>/dev/null | head -20; sudo nft list ruleset 2>/dev/null | head -40
