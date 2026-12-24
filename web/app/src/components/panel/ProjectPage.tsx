@@ -10,6 +10,7 @@ import { describeState, formatCpu, refreshInterval, stateDetail } from "../../li
 import { formatBytes } from "../../lib/nodes.ts";
 import { can, Permission, useCurrentUser } from "../../lib/session.ts";
 import { ProjectNumbers } from "../monitor/ProjectNumbers.tsx";
+import { SiteRequests } from "../monitor/SiteRequests.tsx";
 import { Backups } from "./Backups.tsx";
 import { CatalogueCard } from "./Catalogue.tsx";
 import { ContainerAppsCard } from "./ContainerApps.tsx";
@@ -63,6 +64,8 @@ export function ProjectPage({ id }: { id: string }) {
       </div>
 
       <Sites projectId={project.id} canManage={canManage} />
+
+      <SiteRequests projectId={project.id} />
 
       <CatalogueCard
         projectId={project.id}

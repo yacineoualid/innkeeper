@@ -50,6 +50,32 @@ export function formatProcessors(n: number): string {
 
 export const formatLoad = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 2 });
 
+/** A number of requests a minute, such as "120" or "0.4". */
+export function formatRate(n: number): string {
+  return n.toLocaleString(undefined, { maximumFractionDigits: n < 10 ? 1 : 0 });
+}
+
+export const milliseconds = (d: Duration | undefined) => (d ? durationMs(d) : undefined);
+
+/** How long an answer took, such as "35 ms" or "1.2 s". */
+export function formatMilliseconds(ms: number | undefined): string {
+  if (ms === undefined) return "–";
+  if (Math.round(ms) < 1000) return `${Math.round(ms)} ms`;
+  return `${(ms / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 })} s`;
+}
+
+/** The same for a table: the edge does not tell times up to 50 ms apart. */
+export function formatTypical(ms: number | undefined): string {
+  return ms !== undefined && ms <= 50 ? "under 50 ms" : formatMilliseconds(ms);
+}
+
+/** How many requests failed, with their share, such as "12 (0.4%)". */
+export function formatFailed(failed: bigint, requests: bigint): string {
+  if (failed === 0n || requests === 0n) return "0";
+  const share = Number(failed) / Number(requests);
+  return `${failed.toLocaleString()} (${share < 0.001 ? "under 0.1%" : formatShare(share)})`;
+}
+
 const services: Record<ServerService, string> = {
   [ServerService.UNSPECIFIED]: "Another service",
   [ServerService.EDGE]: "The edge",

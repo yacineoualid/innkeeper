@@ -10,6 +10,7 @@ import { formatTime } from "../../lib/format.ts";
 import {
   chartWindow,
   formatLoad,
+  formatRate,
   formatShare,
   formatSize,
   formatSpeed,
@@ -171,6 +172,13 @@ function Charts({
           points={at((p) => disks.map((path) => p.disks.find((d) => d.path === path)?.used))}
           format={formatShare}
           max={1}
+          {...w}
+        />
+        <LineChart
+          title="Requests a minute, to all sites"
+          series={[{ name: "All" }, { name: "Failed" }]}
+          points={at((p) => [p.requests, p.failedRequests])}
+          format={formatRate}
           {...w}
         />
         <LineChart
