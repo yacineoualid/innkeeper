@@ -7,7 +7,7 @@ import { Button, PrimaryButton } from "./Button.tsx";
 import { LineChart } from "./Chart.tsx";
 import { Dialog, DialogClose } from "./Dialog.tsx";
 import { Notice } from "./Feedback.tsx";
-import { Checkbox, ChoiceGroup, Field, SegmentedControl, Switch } from "./Form.tsx";
+import { Checkbox, ChoiceGroup, Field, SegmentedControl, Switch, TextArea } from "./Form.tsx";
 import { Meter } from "./Layout.tsx";
 import { Menu, MenuItem, MenuRadioGroup, MenuRadioItem } from "./Menu.tsx";
 
@@ -44,6 +44,13 @@ describe("Field", () => {
     const input = screen.getByLabelText("Email");
     expect(input).toHaveAttribute("id", "email");
     expect(input).toHaveAccessibleDescription("Enter an email address.");
+  });
+});
+
+describe("TextArea", () => {
+  it("keeps its border when it gets a class", () => {
+    render(<TextArea label="Public key" className="font-mono" />);
+    expect(screen.getByLabelText("Public key")).toHaveClass("font-mono", "border");
   });
 });
 
