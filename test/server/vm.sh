@@ -94,11 +94,15 @@ EOF
 	# cloud-init grows the root file system to fill it.
 	rm -f "$dir/disk.qcow2"
 	qemu-img create -q -f qcow2 -F qcow2 -b "$base" "$dir/disk.qcow2" 40G
+	# An empty one, for the check of disk quotas.
+	rm -f "$dir/spare.qcow2"
+	qemu-img create -q -f qcow2 "$dir/spare.qcow2" 20G
 	say "Starting the machine"
 	qemu-system-x86_64 -machine q35,accel=kvm -cpu host \
 		-smp "${VM_CPUS:-2}" -m "${VM_MEMORY:-4096}" \
 		-drive "if=virtio,file=$dir/disk.qcow2" \
 		-drive "if=virtio,format=raw,file=$dir/seed.img" \
+		-drive "if=virtio,file=$dir/spare.qcow2" \
 		-netdev "user,id=net0,hostfwd=tcp:127.0.0.1:$ssh_port-:22" \
 		-device virtio-net-pci,netdev=net0 \
 		-display none -serial "file:$dir/serial.log" \
