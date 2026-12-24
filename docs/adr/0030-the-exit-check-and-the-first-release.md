@@ -98,7 +98,7 @@ Then, with the owner: the pre-release, the two servers, and `v0.1.0`.
 - **Package repositories and an address for the installer** under the project's domain, which waits for the domain (D2). The installer comes from GitHub until then.
 - **A sign-in without a name**, for servers that are cut off from the internet (ADR-0009, option C).
 
-## Questions for the owner
+## Questions for the owner (decided as recommended, 2026-12-24)
 
 | | Question | Options | Recommended |
 |---|---|---|---|

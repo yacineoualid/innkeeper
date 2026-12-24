@@ -140,7 +140,7 @@ Sizes are rough: **S** is about one pull request, **M** two or three, **L** four
 - The panel at an address of its own, through the edge, with a certificate from the installer. The development plan promised it (§3.1), and no slice had it.
 - What the way of a newcomer shows to be wrong.
 - User docs for the personal server, release notes, `v0.1.0`.
-- Design: [ADR-0030](adr/0030-the-exit-check-and-the-first-release.md), with five questions for the owner. Its pull requests: what the first journey found; the panel's address; the wizard and what is out of date; the project's page in sections; the exit check; the guides; everything into `main`.
+- Design: [ADR-0030](adr/0030-the-exit-check-and-the-first-release.md), its five questions decided by the owner on 2026-12-24 as recommended. Its pull requests: what the first journey found; the panel's address; the wizard and what is out of date; the project's page in sections; the exit check; the guides; everything into `main`.
 
 ### 12. Disk quotas (S)
 
