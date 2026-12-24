@@ -62,7 +62,7 @@ test.describe.configure({ mode: "serial" });
 /** One for all tests: it stays signed in. */
 let page: Page;
 test.beforeAll(async ({ browser }) => {
-  page = await browser.newPage();
+  page = await (await browser.newContext()).newPage();
 });
 
 test("a new server runs four apps, with HTTPS and nightly backups", async () => {
