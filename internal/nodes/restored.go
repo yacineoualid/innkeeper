@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/ecdsa"
 	"crypto/x509"
+	"errors"
 	"fmt"
 	"time"
 
@@ -83,6 +84,26 @@ func (s *Service) NewCertificate(ctx context.Context, q *db.Queries, node uuid.U
 		err = fmt.Errorf("the server %s is not part of the installation", node)
 	}
 	return key, cert, err
+}
+
+// KeepCertificate has a node go on with the certificate that its agent has,
+// whichever the database knew. It fails if that is not the node's own.
+func (s *Service) KeepCertificate(ctx context.Context, q *db.Queries, node uuid.UUID, der []byte) error {
+	cert, err := x509.ParseCertificate(der)
+	if err != nil {
+		return err
+	}
+	if _, err := cert.Verify(x509.VerifyOptions{Roots: s.ca.Pool(), CurrentTime: s.cfg.Now(), KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}}); err != nil {
+		return err
+	}
+	if id, ok := pki.NodeID(cert); !ok || id != node {
+		return errors.New("the certificate is another server's")
+	}
+	n, err := q.SetNodeCertificate(ctx, db.SetNodeCertificateParams{ID: node, CertSerial: pki.Serial(cert), CertExpiresAt: cert.NotAfter})
+	if err == nil && n == 0 {
+		err = fmt.Errorf("the server %s is not part of the installation", node)
+	}
+	return err
 }
 
 // adopt accepts a node's certificate that the database does not know, if it was

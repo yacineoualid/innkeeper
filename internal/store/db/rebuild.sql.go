@@ -121,6 +121,31 @@ func (q *Queries) ForgetNodeReports(ctx context.Context, nodeID uuid.UUID) error
 	return err
 }
 
+const forgetProjectReports = `-- name: ForgetProjectReports :exec
+UPDATE node_objects o SET observed_generation = 0, state = '', reason = '', message = '', report = NULL, status_at = NULL
+WHERE o.node_id = $1 AND o.object_id IN (
+    SELECT $2::uuid
+    UNION ALL SELECT x.id FROM sites x WHERE x.account_id = $2
+    UNION ALL SELECT x.id FROM databases x WHERE x.account_id = $2
+    UNION ALL SELECT x.id FROM database_users x WHERE x.account_id = $2
+    UNION ALL SELECT x.id FROM processes x WHERE x.account_id = $2
+    UNION ALL SELECT x.id FROM container_apps x WHERE x.account_id = $2
+    UNION ALL SELECT x.id FROM app_installations x WHERE x.account_id = $2
+)
+`
+
+type ForgetProjectReportsParams struct {
+	NodeID    uuid.UUID
+	AccountID uuid.UUID
+}
+
+// What a server said of a project that is no longer on it, such as that its
+// databases are ready.
+func (q *Queries) ForgetProjectReports(ctx context.Context, arg ForgetProjectReportsParams) error {
+	_, err := q.db.Exec(ctx, forgetProjectReports, arg.NodeID, arg.AccountID)
+	return err
+}
+
 const heldProjects = `-- name: HeldProjects :many
 SELECT a.id, a.name, COALESCE(r.state, '')::text AS state, COALESCE(r.problem, '')::text AS problem
 FROM hosting_accounts a

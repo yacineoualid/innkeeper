@@ -20,6 +20,7 @@ import (
 	backupv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/backup/v1"
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/ownbackup"
+	"github.com/yacineoualid/innkeeper/internal/store"
 )
 
 // ownHarness is one whose control plane backs itself up.
@@ -82,6 +83,23 @@ func TestOwnBackup(t *testing.T) {
 	if fi, err := os.Stat(filepath.Join(h.svc.cfg.HandoverDir, r.GetId(), "kek")); err != nil || fi.Mode().Perm() != 0o600 {
 		t.Errorf("the key: %v, %v", fi, err)
 	}
+	// What a restore must know before it changes anything.
+	about := func(id string) (i ownbackup.Installation) {
+		t.Helper()
+		b, err := os.ReadFile(filepath.Join(h.svc.cfg.HandoverDir, id, "installation.json")) //nolint:gosec // a test's
+		if err == nil {
+			err = json.Unmarshal(b, &i)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		return i
+	}
+	newest, err := store.Newest()
+	if i := about(r.GetId()); err != nil || i.Format != ownbackup.Format || i.Database != newest || i.ServerID != h.node.String() || i.Server != "web1" || !i.MadeAt.Equal(h.now) ||
+		i.PublicURL != "https://panel.example.com" || i.Repository != "/srv/b/control-plane/"+r.GetRepository() || len(i.Projects) != 0 {
+		t.Errorf("it says %+v, %v", i, err)
+	}
 	if b := h.own().GetBackups(); len(b) != 1 || b[0].GetState() != backupv1.BackupState_BACKUP_STATE_RUNNING || b[0].GetPlace() != "/srv/b" {
 		t.Errorf("listed %v", b)
 	}
@@ -122,6 +140,9 @@ func TestOwnBackup(t *testing.T) {
 	b, err := os.ReadFile(filepath.Join(h.svc.cfg.HandoverDir, sv.own[1].GetId(), ownbackup.RepositoriesFile))
 	if err != nil {
 		t.Fatal(err)
+	}
+	if i := about(sv.own[1].GetId()); len(i.Projects) != 1 || i.Projects[0] != (ownbackup.Project{ID: alice, Name: "alice", UID: 100000, ServerID: h.node.String()}) {
+		t.Errorf("the projects are %+v", i.Projects)
 	}
 	var list ownbackup.Repositories
 	if err := json.Unmarshal(b, &list); err != nil || len(list.Repositories) != 1 {

@@ -179,8 +179,10 @@ func newHarness(t *testing.T) (*harness, *server) {
 func (h *harness) addServer(name string) uuid.UUID {
 	h.t.Helper()
 	id := uuid.New()
+	// One after the other: Innkeeper's own backup is the first one's.
+	joined := h.now.Add(-100*time.Hour + time.Duration(len(h.servers))*time.Minute)
 	if _, err := h.st.Queries().InsertNode(bg, db.InsertNodeParams{
-		ID: id, Name: name, Roles: []string{"control", "web"}, Now: h.now.Add(-100 * time.Hour), CertSerial: id.String(), CertExpiresAt: h.now.Add(time.Hour), Facts: []byte("{}"),
+		ID: id, Name: name, Roles: []string{"control", "web"}, Now: joined, CertSerial: id.String(), CertExpiresAt: h.now.Add(time.Hour), Facts: []byte("{}"),
 	}); err != nil {
 		h.t.Fatal(err)
 	}

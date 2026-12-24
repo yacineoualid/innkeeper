@@ -204,8 +204,13 @@ func TestRebuildOnANewServer(t *testing.T) {
 func TestRebuildOnTheSameServer(t *testing.T) {
 	h, sv := ownHarness(t)
 	alice, bob := h.addProject("alice", h.node, 0), h.addProject("bob", h.node, 0)
-	h.place(alice)
-	h.place(bob)
+	for _, p := range []string{alice, bob} {
+		if _, err := h.st.Queries().InsertDatabase(bg, db.InsertDatabaseParams{AccountID: uuid.MustParse(p), Engine: "mariadb", Name: h.account(p).Name + "_shop", Now: h.now}); err != nil {
+			t.Fatal(err)
+		}
+		h.place(p)
+	}
+	h.exec("UPDATE node_objects SET observed_generation = generation, state = 'ready' WHERE node_id = $1", h.node)
 	h.mustSave(directory("/srv/b"), "")
 	h.backedUp(alice, sv, "a")
 	h.backedUp(bob, sv, "b")
@@ -240,6 +245,12 @@ func TestRebuildOnTheSameServer(t *testing.T) {
 	if _, o := h.spec(alice); o.State != "ready" {
 		t.Errorf("what the server said is forgotten: %+v", o)
 	}
+	// Bob's database is no longer there, whatever was said of it.
+	for project, want := range map[string]int{alice: 1, bob: 0} {
+		if n := h.count("node_objects o JOIN databases d ON d.id = o.object_id WHERE o.kind = 'database' AND o.state = 'ready' AND d.account_id = '" + project + "'"); n != want {
+			t.Errorf("%d databases of %s are ready, want %d", n, project, want)
+		}
+	}
 	// The backups are listed as they were, as their repositories were not read,
 	// and found under the directory's new name.
 	h.wantShown(alice, "manual succeeded")
@@ -254,6 +265,16 @@ func TestRebuildOnTheSameServer(t *testing.T) {
 	}
 	if h.wantRestored(bob, "waiting"); !h.account(bob).Held {
 		t.Error("bob runs without his data")
+	}
+
+	// It said nothing of a certificate, so it got a new one. That one it keeps.
+	if got.Certificate == nil || got.Key == nil {
+		t.Fatal("the server has no certificate")
+	}
+	r.Certificate = got.Certificate.Raw
+	again, err := h.rebuild(r)
+	if n, nerr := h.st.Queries().GetNode(bg, h.node); err != nil || nerr != nil || again.Key != nil || again.Certificate != nil || n.CertSerial != pki.Serial(got.Certificate) {
+		t.Errorf("its certificate was replaced: %+v, %v, %v", n, err, nerr)
 	}
 }
 

@@ -843,6 +843,22 @@ func TestCertificatesAfterARestore(t *testing.T) {
 		t.Errorf("the node is %+v", n)
 	}
 
+	// The server that the database was put back on keeps the one that it has.
+	other := h.enroll(h.token(nodev1.NodeRole_NODE_ROLE_WEB), "web-2")
+	if err := h.st.Tx(bg, func(q *db.Queries) error {
+		for name, bad := range map[string][]byte{"another server's": other.cert.Raw, "the authority's": h.svc.CA().Raw, "none": []byte("x")} {
+			if err := h.svc.KeepCertificate(bg, q, enrolled.id, bad); err == nil {
+				t.Errorf("a certificate was kept that is %s", name)
+			}
+		}
+		return h.svc.KeepCertificate(bg, q, enrolled.id, later.cert.Raw)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if refused(later) || !refused(renewed) {
+		t.Error("the one that it has is not the only one")
+	}
+
 	// A server that takes a node's place gets one of its own.
 	var fresh node
 	if err := h.st.Tx(bg, func(q *db.Queries) error {
@@ -852,7 +868,7 @@ func TestCertificatesAfterARestore(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if refused(fresh) || !refused(first) || !refused(renewed) {
+	if refused(fresh) || !refused(first) || !refused(later) {
 		t.Error("the new certificate is not the only one")
 	}
 	if err := h.st.Tx(bg, func(q *db.Queries) error {

@@ -52,6 +52,8 @@ type Rebuild struct {
 	Server uuid.UUID   `json:"server"`
 	New    bool        `json:"new"`
 	Here   []uuid.UUID `json:"here"`
+	// Certificate is what the server's agent has, in DER; empty for none.
+	Certificate []byte `json:"certificate,omitempty"`
 	// Repository is Innkeeper's own, found in Place. Secret is a bucket's key's.
 	Repository  uuid.UUID       `json:"repository"`
 	Place       ownbackup.Place `json:"place"`
@@ -73,7 +75,8 @@ type Rebuild struct {
 
 // Rebuilt is what came of it.
 type Rebuilt struct {
-	// Key and Certificate are the server's from now on.
+	// Key and Certificate are the server's from now on; not set if it keeps
+	// what it has.
 	Key         *ecdsa.PrivateKey
 	Certificate *x509.Certificate
 	// Projects are those that come back from their backups.
@@ -148,7 +151,7 @@ func (s *Service) Rebuild(ctx context.Context, nodeSvc *nodes.Service, setupSvc 
 		if out.Projects, err = s.comeBack(ctx, q, place, r); err != nil {
 			return err
 		}
-		if out.Key, out.Certificate, err = nodeSvc.NewCertificate(ctx, q, r.Server); err != nil {
+		if err := s.certificate(ctx, q, nodeSvc, r, &out); err != nil {
 			return err
 		}
 		if _, err := q.EndAllSessions(ctx); err != nil {
@@ -164,6 +167,19 @@ func (s *Service) Rebuild(ctx context.Context, nodeSvc *nodes.Service, setupSvc 
 		return err
 	})
 	return out, err
+}
+
+// certificate has the server's agent go on with the certificate that it has, so
+// that an earlier copy of the database still fits it. A new server gets one.
+func (s *Service) certificate(ctx context.Context, q *db.Queries, nodeSvc *nodes.Service, r Rebuild, out *Rebuilt) (err error) {
+	if !r.New && len(r.Certificate) > 0 {
+		if err = nodeSvc.KeepCertificate(ctx, q, r.Server, r.Certificate); err == nil {
+			return nil
+		}
+		s.log.WarnContext(ctx, "the server's certificate cannot be kept; it gets a new one", "error", err)
+	}
+	out.Key, out.Certificate, err = nodeSvc.NewCertificate(ctx, q, r.Server)
+	return err
 }
 
 func (r Rebuild) madeAt() time.Time {

@@ -28,6 +28,20 @@ SELECT node_id, kind, object_id FROM node_objects WHERE deleted ORDER BY node_id
 UPDATE node_objects SET observed_generation = 0, state = '', reason = '', message = '', report = NULL, status_at = NULL
 WHERE node_id = @node_id;
 
+-- name: ForgetProjectReports :exec
+-- What a server said of a project that is no longer on it, such as that its
+-- databases are ready.
+UPDATE node_objects o SET observed_generation = 0, state = '', reason = '', message = '', report = NULL, status_at = NULL
+WHERE o.node_id = @node_id AND o.object_id IN (
+    SELECT @account_id::uuid
+    UNION ALL SELECT x.id FROM sites x WHERE x.account_id = @account_id
+    UNION ALL SELECT x.id FROM databases x WHERE x.account_id = @account_id
+    UNION ALL SELECT x.id FROM database_users x WHERE x.account_id = @account_id
+    UNION ALL SELECT x.id FROM processes x WHERE x.account_id = @account_id
+    UNION ALL SELECT x.id FROM container_apps x WHERE x.account_id = @account_id
+    UNION ALL SELECT x.id FROM app_installations x WHERE x.account_id = @account_id
+);
+
 -- name: ProjectsOnNode :many
 SELECT id, name FROM hosting_accounts WHERE node_id = @node_id AND removed_at IS NULL ORDER BY name;
 

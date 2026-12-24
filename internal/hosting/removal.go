@@ -422,6 +422,10 @@ func (s *Service) HoldProject(ctx context.Context, q *db.Queries, id uuid.UUID) 
 	if _, err := nodes.LockNode(ctx, q, a.NodeID); err != nil {
 		return err
 	}
+	// Its data must wait until the server has its databases and apps again.
+	if err := q.ForgetProjectReports(ctx, db.ForgetProjectReportsParams{NodeID: a.NodeID, AccountID: id}); err != nil {
+		return fmt.Errorf("forget what the server said of the project %s: %w", id, err)
+	}
 	_, err = nodes.Put(ctx, q, a.NodeID, nodes.Object{Kind: nodes.KindAccount, ID: id, Generation: a.Generation, Spec: accountSpec(a, keys)})
 	return err
 }
