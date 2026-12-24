@@ -139,6 +139,17 @@ In Claude's container: Ubuntu 24.04 and AlmaLinux 9.9 with their own systemd and
 
 **Not tried**: IPv6, which the container's kernel does not have; `ufw` and `firewalld` themselves; a real attack; a server with a provider's network.
 
+## As it was built (2026-12-24)
+
+Building it brought these refinements. The second one is for the owner to confirm.
+
+- **Decision 7**: something that comes and goes is told of three times a day, and after that only once it has lasted an hour. A project with a restless site could otherwise fill the administrators' mailboxes.
+- **Decision 11**: on a new server, the firewall stays off if programs that it would close can be reached from outside at that moment, and the console asks what to do. Otherwise Innkeeper would cut off what the server did before it came. On a fresh rented server, it is on from the start.
+- **Decision 12**: over SSH, only connections that named a user count. Monitoring services and port scanners connect and leave, all day.
+- **Decision 12**: calls to the panel that a browser marks as coming from another site do not count, so that no web page can have its visitors banned.
+- **Decision 15**: the list of addresses that are never banned is on Guard's page, and not in Settings.
+- **Decision 17**: only the sign-in itself is refused; the form and the site stay open. Each host name of a site counts by itself.
+
 ## Consequences
 
 - **No new service** on the server, and no new library in the panel.
