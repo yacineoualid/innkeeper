@@ -40,7 +40,31 @@ const definitionsFormat = 1
 
 // lost matches what mariadb-dump says when it could not begin, or lost its
 // connection: errors from 2000 to 2999 are the client's.
-var lost = regexp.MustCompile(`Got error: |Error 2\d{3}: |\(2\d{3}\)`)
+var lost = regexp.MustCompile(`when trying to connect|when selecting the database|[Ee]rror:? 2\d{3}: |\(2\d{3}\)`)
+
+// unread matches a table that it could not read, and why.
+var unread = regexp.MustCompile("`((?:[^`]|``)+)`': (.+?) \\((\\d+)\\)")
+
+// lockWait is the error of a table that somebody else kept locked for longer
+// than the server's settings let anybody wait.
+const lockWait = "1205"
+
+// tablesIn names the tables that mariadb-dump could not read; what it says has
+// the whole statement.
+func tablesIn(said string) string {
+	var out []string
+	for _, m := range unread.FindAllStringSubmatch(said, -1) {
+		why := m[2]
+		if m[3] == lockWait {
+			why = "somebody kept it locked for more than 5 minutes"
+		}
+		out = append(out, "table "+strings.ReplaceAll(m[1], "``", "`")+": "+why)
+	}
+	if len(out) == 0 {
+		return said
+	}
+	return strings.Join(out, "; ")
+}
 
 // Dump writes a database to two files. Tables and definitions that cannot be
 // read are in a *dump.PartialError, and the rest is written all the same.
@@ -65,11 +89,11 @@ func (s *Server) Dump(ctx context.Context, r dump.Request) error {
 			args = append(args, "--ignore-table="+r.Database+"."+d.name)
 		}
 	}
-	var unread []error
+	var missing []error
 	err = r.Run(ctx, DataSuffix, []string{"MYSQL_PWD=" + r.Password}, "mariadb-dump", append(args, "--", r.Database)...)
 	var said *dump.ProgramError
 	if errors.As(err, &said) && !lost.MatchString(said.Said) {
-		unread = append(unread, said)
+		missing = append(missing, errors.New(tablesIn(said.Said)))
 	} else if err != nil {
 		return err
 	}
@@ -84,7 +108,7 @@ func (s *Server) Dump(ctx context.Context, r dump.Request) error {
 	for _, d := range list {
 		def, err := s.read(ctx, d)
 		if err != nil {
-			unread = append(unread, fmt.Errorf("%s: %s", d, firstLine(err)))
+			missing = append(missing, fmt.Errorf("%s: %s", d, firstLine(err)))
 			continue
 		}
 		out.Definitions = append(out.Definitions, def)
@@ -94,8 +118,8 @@ func (s *Server) Dump(ctx context.Context, r dump.Request) error {
 		e.SetIndent("", " ")
 		return e.Encode(out)
 	})
-	if err == nil && len(unread) > 0 {
-		return &dump.PartialError{Missing: errors.Join(unread...).Error()}
+	if err == nil && len(missing) > 0 {
+		return &dump.PartialError{Missing: errors.Join(missing...).Error()}
 	}
 	return err
 }

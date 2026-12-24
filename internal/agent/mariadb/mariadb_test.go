@@ -106,7 +106,7 @@ func TestEnsureUbuntu(t *testing.T) {
 		t.Errorf("install: %s", c)
 	}
 	conf := read(t, root, "etc/mysql/mariadb.conf.d/90-innkeeper.cnf")
-	for _, want := range []string{"bind-address = 127.0.0.1\n", "skip-name-resolve\n", "local-infile = 0\n", "skip-symbolic-links\n", "secure-file-priv = /var/lib/mysql-files\n"} {
+	for _, want := range []string{"bind-address = 127.0.0.1\n", "skip-name-resolve\n", "local-infile = 0\n", "skip-symbolic-links\n", "secure-file-priv = /var/lib/mysql-files\n", "lock-wait-timeout = 300\n"} {
 		if !strings.Contains(conf, want) {
 			t.Errorf("settings lack %q", want)
 		}

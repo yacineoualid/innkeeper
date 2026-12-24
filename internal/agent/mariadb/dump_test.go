@@ -55,6 +55,24 @@ func TestLost(t *testing.T) {
 // TestLiveDump runs against the MariaDB on this machine when
 // INNKEEPER_TEST_MARIADB is set: a dump has all of a database, and the
 // database's owner can load it.
+// TestTablesIn: what could not be read is named, without the whole statement.
+func TestTablesIn(t *testing.T) {
+	locked := "`ID`, `post_author` FROM `wp_posts`': Lock wait timeout exceeded; try restarting transaction (1205) " +
+		"mariadb-dump: Got error: 1205: \"Lock wait timeout exceeded; try restarting transaction\" when retrieving data from server"
+	if lost.MatchString(locked) {
+		t.Error("a locked table is taken for a lost connection")
+	}
+	for said, want := range map[string]string{
+		locked: "table wp_posts: somebody kept it locked for more than 5 minutes",
+		"mariadb-dump: Couldn't execute 'show create table `a`': Incorrect file format 'a' (130) mariadb-dump: Couldn't execute 'show create table `b``c`': Table is marked as crashed (1194)": "table a: Incorrect file format 'a'; table b`c: Table is marked as crashed",
+		"something else": "something else",
+	} {
+		if got := tablesIn(said); got != want {
+			t.Errorf("%q becomes %q", said, got)
+		}
+	}
+}
+
 func TestLiveDump(t *testing.T) {
 	if os.Getenv("INNKEEPER_TEST_MARIADB") == "" {
 		t.Skip("INNKEEPER_TEST_MARIADB is not set")

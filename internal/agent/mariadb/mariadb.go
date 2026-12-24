@@ -148,6 +148,9 @@ skip-symbolic-links
 # LOAD DATA and INTO OUTFILE, for those with FILE (no project's user), stay
 # in an empty directory.
 secure-file-priv = ` + FilesDir + `
+# Whoever waits for a table that somebody keeps locked gives up after five
+# minutes, not a day: a backup leaves the table out then.
+lock-wait-timeout = 300
 `
 
 // Server installs and configures MariaDB and makes databases, users and
