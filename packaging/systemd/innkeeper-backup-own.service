@@ -26,6 +26,9 @@ Group=innkeeper-backup
 AmbientCapabilities=
 CapabilityBoundingSet=
 NoNewPrivileges=yes
+# Programs of the same user, such as those that read projects' backups, cannot
+# look into another user namespace.
+PrivateUsers=yes
 
 # It sees what was gathered, and nothing else of the server.
 TemporaryFileSystem=/:ro
@@ -45,7 +48,10 @@ LoadCredential=task:/var/lib/innkeeper/backup/.innkeeper/task
 LoadCredential=password:/var/lib/innkeeper/backup/.innkeeper/password
 LoadCredential=s3:/var/lib/innkeeper/backup/.innkeeper/s3
 
-# The server's other work goes first.
+# The server's other work goes first. It needs more memory for very many files:
+# if the server has none left, restic is ended, not a database.
+OOMScoreAdjust=900
+OOMPolicy=continue
 Nice=19
 CPUSchedulingPolicy=batch
 IOSchedulingClass=idle

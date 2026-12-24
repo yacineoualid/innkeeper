@@ -842,18 +842,9 @@ func (j *restoreJob) haltApps(ctx context.Context) error {
 	return nil
 }
 
-// as is the Linux user that the engines' programs run as.
-func (r *restores) as() (*syscall.Credential, error) {
-	uid, gid, err := r.host.Owner()
-	if err != nil || os.Geteuid() != 0 {
-		return nil, err
-	}
-	return &syscall.Credential{Uid: uint32(uid), Gid: uint32(gid)}, nil //nolint:gosec // a system user's
-}
-
 func (j *restoreJob) putDatabases(ctx context.Context) error {
 	st := j.st
-	as, err := j.as()
+	as, err := j.host.DumpAs()
 	if err != nil {
 		return err
 	}

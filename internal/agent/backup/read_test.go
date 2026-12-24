@@ -52,6 +52,11 @@ func TestReadProperties(t *testing.T) {
 	if n < 20 {
 		t.Errorf("only %d settings in the unit", n)
 	}
+	// Those that run beside each other do not see into each other.
+	own, err := os.ReadFile("../../../packaging/systemd/innkeeper-backup-own.service")
+	if err != nil || !slices.Contains(got, "PrivateUsers=yes") || !strings.Contains(string(own), "\nPrivateUsers=yes\n") {
+		t.Errorf("not in user namespaces of their own: %q, %v", got, err)
+	}
 	for _, p := range got {
 		if strings.Contains(p, "BindPaths") || strings.Contains(p, "/home") || strings.Contains(p, "CAP_") || strings.HasPrefix(p, "CacheDirectory") {
 			t.Errorf("a reading of a directory has %s", p)

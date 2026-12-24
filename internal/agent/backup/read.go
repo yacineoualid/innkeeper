@@ -395,6 +395,10 @@ func readInSandbox(ctx context.Context, dir, unit string, src Source, w io.Write
 func readProperties(dir string, src Source) []string {
 	p := []string{
 		"User=" + User, "Group=" + User, "AmbientCapabilities=", "CapabilityBoundingSet=", "NoNewPrivileges=yes",
+		// Several run at once, each with another project's password. Programs of
+		// the same user can look into each other, but not into another user
+		// namespace.
+		"PrivateUsers=yes",
 		"TemporaryFileSystem=/:ro",
 		"BindReadOnlyPaths=-" + filepath.Join(dir, RepositoryLink) + ":" + insideRepository + ":norbind",
 		"BindReadOnlyPaths=/usr/bin/innkeeperd /opt/innkeeper/tools",
@@ -403,7 +407,7 @@ func readProperties(dir string, src Source) []string {
 		"LoadCredential=" + TaskFile + ":" + filepath.Join(dir, TaskFile),
 		"LoadCredential=" + PasswordFile + ":" + filepath.Join(dir, PasswordFile),
 		"LoadCredential=" + S3File + ":" + filepath.Join(dir, S3File),
-		"Nice=10", "UMask=0077", "PrivateDevices=yes", "ProtectProc=invisible", "ProcSubset=pid", "ProtectClock=yes", "ProtectControlGroups=yes",
+		"Nice=10", "OOMScoreAdjust=900", "OOMPolicy=continue", "UMask=0077", "PrivateDevices=yes", "ProtectProc=invisible", "ProcSubset=pid", "ProtectClock=yes", "ProtectControlGroups=yes",
 		"ProtectHostname=yes", "ProtectKernelLogs=yes", "ProtectKernelModules=yes", "ProtectKernelTunables=yes",
 		"RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX", "RestrictNamespaces=yes", "RestrictRealtime=yes", "RestrictSUIDSGID=yes",
 		"LockPersonality=yes", "MemoryDenyWriteExecute=yes", "SystemCallArchitectures=native", "SystemCallFilter=@system-service", "SystemCallErrorNumber=EPERM",

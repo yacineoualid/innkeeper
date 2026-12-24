@@ -141,7 +141,7 @@ func (r *restores) scriptOf(ctx context.Context, reader *backup.Reader, acct str
 	if e == nil {
 		return nil, refusal(agentv1.AgentError_CODE_UNSUPPORTED, "this agent does not run "+engineName(d.GetEngine()))
 	}
-	as, err := r.as()
+	as, err := r.host.DumpAs()
 	if err != nil {
 		return nil, refusal(agentv1.AgentError_CODE_FAILED, oneLine(err))
 	}

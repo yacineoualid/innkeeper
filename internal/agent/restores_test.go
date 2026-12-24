@@ -185,6 +185,7 @@ func (b *restoreBed) restart() {
 		host: &backup.Host{
 			Root: b.root, Now: time.Now, Tool: func(context.Context, string) error { return nil }, Chown: os.Chown,
 			Owner: func() (int, int, error) { return b.uid, os.Getgid(), nil }, Run: b.restic,
+			Dumper: func() (int, int, error) { return b.uid, os.Getgid(), nil },
 		},
 	}
 	procs := &processes{units: b.units, isRoot: func() bool { return true }, objects: objects, now: time.Now, started: map[string]time.Time{}, health: map[string]*health{}}

@@ -22,6 +22,10 @@ import (
 const (
 	// User runs restic. The agent's package makes it.
 	User = "innkeeper-backup"
+	// DumpUser runs the engines' programs that copy and load databases. It is
+	// another one, as programs of the same user can read each other's
+	// environment, and so the password in it.
+	DumpUser = "innkeeper-dump"
 	// Dir has a folder for each account that was backed up.
 	Dir = "/var/lib/innkeeper/backup"
 	// CacheDir is where restic keeps what it read of repositories in buckets,
@@ -128,9 +132,11 @@ type Result struct {
 	// Snapshots are all that the repository has now; nil if they could not be
 	// listed.
 	Snapshots []string `json:"snapshots,omitempty"`
-	Stored    uint64   `json:"stored,omitempty"`
-	Pruned    bool     `json:"pruned,omitempty"`
-	Checked   bool     `json:"checked,omitempty"`
+	// Removed are those that were removed, as they were old or named by Forget.
+	Removed []string `json:"removed,omitempty"`
+	Stored  uint64   `json:"stored,omitempty"`
+	Pruned  bool     `json:"pruned,omitempty"`
+	Checked bool     `json:"checked,omitempty"`
 	// Damage says what the check found.
 	Damage string `json:"damage,omitempty"`
 }

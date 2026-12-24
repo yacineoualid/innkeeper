@@ -15,7 +15,6 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
@@ -474,13 +473,9 @@ func (b *backups) dump(ctx context.Context, acct string) (missing []string) {
 	if err := b.host.RemoveDumps(acct); err != nil {
 		return []string{"The databases could not be backed up: " + oneLine(err)}
 	}
-	uid, gid, err := b.host.Owner()
+	as, err := b.host.DumpAs()
 	if err != nil {
 		return []string{"The databases could not be backed up: " + oneLine(err)}
-	}
-	var as *syscall.Credential
-	if os.Geteuid() == 0 {
-		as = &syscall.Credential{Uid: uint32(uid), Gid: uint32(gid)} //nolint:gosec // a system user's
 	}
 	byEngine := b.databases.accountDatabases(acct)
 	for _, engine := range slices.Sorted(maps.Keys(byEngine)) {

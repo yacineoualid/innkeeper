@@ -36,6 +36,7 @@ func testBackups(t *testing.T, root string) (*backups, *fakeUnits) {
 		host: &backup.Host{
 			Root: root, Now: time.Now, HTTP: http.DefaultClient, Tool: func(context.Context, string) error { return nil },
 			Owner: func() (int, int, error) { return os.Getuid(), os.Getgid(), nil }, Chown: os.Chown,
+			Dumper: func() (int, int, error) { return os.Getuid(), os.Getgid(), nil },
 		},
 		units: units, isRoot: func() bool { return true }, log: slog.New(slog.DiscardHandler), wake: make(chan struct{}, 1), poll: time.Millisecond,
 		objects: func(kind string) []*agentv1.DesiredObject {

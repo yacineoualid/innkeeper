@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"sync"
+	"syscall"
 	"time"
 
 	"golang.org/x/sys/unix"
@@ -30,7 +31,9 @@ type Host struct {
 	Tool func(ctx context.Context, tool string) error
 	// Owner is the service's user, and Chown gives it a folder.
 	Owner func() (uid, gid int, err error)
-	Chown func(name string, uid, gid int) error
+	// Dumper is DumpUser.
+	Dumper func() (uid, gid int, err error)
+	Chown  func(name string, uid, gid int) error
 	// Adopt gives it a folder with all that is in it, if that is another's; nil
 	// leaves it alone.
 	Adopt func(name string, uid, gid int) error
@@ -54,20 +57,32 @@ type Host struct {
 // NewHost returns the Host of a real server.
 func NewHost(tool func(ctx context.Context, tool string) error) *Host {
 	return &Host{
-		Root: "/", Tool: tool, Owner: lookupUser, Chown: os.Chown, Adopt: adoptFolder, Now: time.Now,
+		Root: "/", Tool: tool, Owner: lookupUser(User), Dumper: lookupUser(DumpUser), Chown: os.Chown, Adopt: adoptFolder, Now: time.Now,
 		// No redirects: a signed request is for one address.
 		HTTP: &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
 	}
 }
 
-func lookupUser() (uid, gid int, err error) {
-	u, err := user.Lookup(User)
-	if err != nil {
-		return 0, 0, fmt.Errorf("the %s user is missing: install the innkeeper-agent package again", User)
+func lookupUser(name string) func() (uid, gid int, err error) {
+	return func() (uid, gid int, err error) {
+		u, err := user.Lookup(name)
+		if err != nil {
+			return 0, 0, fmt.Errorf("the %s user is missing: install the innkeeper-agent package again", name)
+		}
+		uid, err1 := strconv.Atoi(u.Uid)
+		gid, err2 := strconv.Atoi(u.Gid)
+		return uid, gid, errors.Join(err1, err2)
 	}
-	uid, err1 := strconv.Atoi(u.Uid)
-	gid, err2 := strconv.Atoi(u.Gid)
-	return uid, gid, errors.Join(err1, err2)
+}
+
+// DumpAs is the Linux user that the engines' programs run as; nil for the
+// agent's own, if that is not root.
+func (h *Host) DumpAs() (*syscall.Credential, error) {
+	uid, gid, err := h.Dumper()
+	if err != nil || os.Geteuid() != 0 {
+		return nil, err
+	}
+	return &syscall.Credential{Uid: uint32(uid), Gid: uint32(gid)}, nil //nolint:gosec // a system user's
 }
 
 // tryLimit is how long trying a place may take. restic itself goes on trying

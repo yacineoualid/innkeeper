@@ -51,7 +51,10 @@ LoadCredential=task:/var/lib/innkeeper/backup/%i/task
 LoadCredential=password:/var/lib/innkeeper/backup/%i/password
 LoadCredential=s3:/var/lib/innkeeper/backup/%i/s3
 
-# The server's other work goes first.
+# The server's other work goes first. It needs more memory for very many files:
+# if the server has none left, restic is ended, not a database.
+OOMScoreAdjust=900
+OOMPolicy=continue
 Nice=19
 CPUSchedulingPolicy=batch
 IOSchedulingClass=idle
