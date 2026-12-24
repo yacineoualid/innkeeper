@@ -45,6 +45,7 @@ func TestReadProperties(t *testing.T) {
 			continue // the project's files, which it does not see
 		}
 		n++
+		l = strings.Replace(l, "SELinuxContext=-", "SELinuxContext=", 1) // see readProperties
 		if !slices.Contains(got, l) {
 			t.Errorf("a reading lacks %s", l)
 		}

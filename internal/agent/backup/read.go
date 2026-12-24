@@ -411,7 +411,10 @@ func readProperties(dir string, src Source) []string {
 		"ProtectHostname=yes", "ProtectKernelLogs=yes", "ProtectKernelModules=yes", "ProtectKernelTunables=yes",
 		"RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX", "RestrictNamespaces=yes", "RestrictRealtime=yes", "RestrictSUIDSGID=yes",
 		"LockPersonality=yes", "MemoryDenyWriteExecute=yes", "SystemCallArchitectures=native", "SystemCallFilter=@system-service", "SystemCallErrorNumber=EPERM",
-		"SELinuxContext=-system_u:system_r:unconfined_service_t:s0",
+		// Not with a "-" before it, as in the services' files: systemd 252 takes
+		// that for a part of the context when it comes over the bus. Without
+		// SELinux it does not look at it.
+		"SELinuxContext=system_u:system_r:unconfined_service_t:s0",
 		fmt.Sprintf("RuntimeMaxSec=%d", int(readLimit.Seconds())), "TimeoutStopSec=30",
 	}
 	if src.Place.S3 != nil {
