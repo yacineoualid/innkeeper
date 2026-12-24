@@ -157,7 +157,7 @@ describe("MemberList", () => {
     expect(keys).toHaveTextContent("alice: laptop");
     expect(screen.getByRole("link", { name: "alice" })).toHaveAttribute(
       "href",
-      "/panel/projects/a1",
+      "/panel/projects/a1/files",
     );
     expect(screen.getByText(/keep working after they go/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Remove Grace" }));

@@ -8,6 +8,7 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
+import { sectionParams } from "../../lib/projects.ts";
 import { StepUpCancelled } from "../../lib/stepup.ts";
 import { useStepUp } from "../StepUp.tsx";
 
@@ -202,8 +203,8 @@ function AddedSshKeys({ userId }: { userId: string }) {
           {keys.map((k) => (
             <li key={k.id}>
               <Link
-                to="/panel/projects/$projectId"
-                params={{ projectId: k.projectId }}
+                to="/panel/projects/$projectId/{-$section}"
+                params={sectionParams(k.projectId, "files")}
                 className="font-medium underline underline-offset-2"
               >
                 {k.projectName}
@@ -212,7 +213,7 @@ function AddedSshKeys({ userId }: { userId: string }) {
             </li>
           ))}
         </ul>
-        <p>Remove them on each project's page, unless the project still needs them.</p>
+        <p>Remove them there, unless the project still needs them.</p>
       </Notice>
     </div>
   );

@@ -218,7 +218,7 @@ func (s *Service) describe(list []*backupv1.BackupProblem) (subject, text string
 		}
 		if p.GetProject() != last {
 			last = p.GetProject()
-			at := "/panel/projects/" + p.GetAccountId()
+			at := "/panel/projects/" + p.GetAccountId() + "/backups"
 			if p.GetAccountId() == "" {
 				at = "/console/settings"
 			}

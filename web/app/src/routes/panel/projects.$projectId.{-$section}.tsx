@@ -5,13 +5,16 @@ import { createFileRoute } from "@tanstack/react-router";
 import { ProjectPage } from "../../components/panel/ProjectPage.tsx";
 import { can, Permission, useCurrentUser } from "../../lib/session.ts";
 
-export const Route = createFileRoute("/panel/projects/$projectId")({ component: Project });
+/** One route for all sections, so that going from one to another keeps the page. */
+export const Route = createFileRoute("/panel/projects/$projectId/{-$section}")({
+  component: Project,
+});
 
 function Project() {
-  const { projectId } = Route.useParams();
+  const { projectId, section } = Route.useParams();
   const me = useCurrentUser().data;
   return can(me, Permission.HostingRead) ? (
-    <ProjectPage id={projectId} />
+    <ProjectPage key={projectId} id={projectId} section={section} />
   ) : (
     <Notice tone="warning">Your role does not include projects.</Notice>
   );

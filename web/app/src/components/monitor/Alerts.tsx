@@ -8,6 +8,7 @@ import { Link } from "@tanstack/react-router";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
 import { alertName } from "../../lib/monitor.ts";
+import { sectionParams } from "../../lib/projects.ts";
 
 function useAlerts(accountId = "") {
   return useQuery(
@@ -54,8 +55,8 @@ function AlertList({ label, alerts }: { label: string; alerts: Alert[] }) {
           <div className="flex flex-wrap items-center gap-2">
             {a.accountId ? (
               <Link
-                to="/panel/projects/$projectId"
-                params={{ projectId: a.accountId }}
+                to="/panel/projects/$projectId/{-$section}"
+                params={sectionParams(a.accountId, "sites")}
                 className="font-medium break-all underline-offset-4 hover:underline"
               >
                 {a.project}

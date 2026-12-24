@@ -37,7 +37,10 @@ export function NewProject() {
       const res = await createClient(HostingService, transport).createAccount({ name: wanted });
       await refetch();
       if (res.account) {
-        await navigate({ to: "/panel/projects/$projectId", params: { projectId: res.account.id } });
+        await navigate({
+          to: "/panel/projects/$projectId/{-$section}",
+          params: { projectId: res.account.id },
+        });
       }
     } catch (e) {
       setError(errorMessage(e));

@@ -30,7 +30,7 @@ import { Route as PanelIndexRouteImport } from './routes/panel/index'
 import { Route as PrototypesPanelRouteImport } from './routes/prototypes/panel'
 import { Route as StoreIndexRouteImport } from './routes/store/index'
 import { Route as ConsoleServersServerIdRouteImport } from './routes/console/servers_.$serverId'
-import { Route as PanelProjectsProjectIdRouteImport } from './routes/panel/projects.$projectId'
+import { Route as PanelProjectsProjectIdChar123SectionChar125RouteImport } from './routes/panel/projects.$projectId.{-$section}'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -137,11 +137,12 @@ const ConsoleServersServerIdRoute = ConsoleServersServerIdRouteImport.update({
   path: '/servers/$serverId',
   getParentRoute: () => ConsoleRouteRoute,
 } as any)
-const PanelProjectsProjectIdRoute = PanelProjectsProjectIdRouteImport.update({
-  id: '/projects/$projectId',
-  path: '/projects/$projectId',
-  getParentRoute: () => PanelRouteRoute,
-} as any)
+const PanelProjectsProjectIdChar123SectionChar125Route =
+  PanelProjectsProjectIdChar123SectionChar125RouteImport.update({
+    id: '/projects/$projectId/{-$section}',
+    path: '/projects/$projectId/{-$section}',
+    getParentRoute: () => PanelRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -165,7 +166,7 @@ export interface FileRoutesByFullPath {
   '/panel/': typeof PanelIndexRoute
   '/store/': typeof StoreIndexRoute
   '/console/servers/$serverId': typeof ConsoleServersServerIdRoute
-  '/panel/projects/$projectId': typeof PanelProjectsProjectIdRoute
+  '/panel/projects/$projectId/{-$section}': typeof PanelProjectsProjectIdChar123SectionChar125Route
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -187,7 +188,7 @@ export interface FileRoutesByTo {
   '/panel': typeof PanelIndexRoute
   '/store': typeof StoreIndexRoute
   '/console/servers/$serverId': typeof ConsoleServersServerIdRoute
-  '/panel/projects/$projectId': typeof PanelProjectsProjectIdRoute
+  '/panel/projects/$projectId/{-$section}': typeof PanelProjectsProjectIdChar123SectionChar125Route
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -212,7 +213,7 @@ export interface FileRoutesById {
   '/panel/': typeof PanelIndexRoute
   '/store/': typeof StoreIndexRoute
   '/console/servers_/$serverId': typeof ConsoleServersServerIdRoute
-  '/panel/projects/$projectId': typeof PanelProjectsProjectIdRoute
+  '/panel/projects/$projectId/{-$section}': typeof PanelProjectsProjectIdChar123SectionChar125Route
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -238,7 +239,7 @@ export interface FileRouteTypes {
     | '/panel/'
     | '/store/'
     | '/console/servers/$serverId'
-    | '/panel/projects/$projectId'
+    | '/panel/projects/$projectId/{-$section}'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -260,7 +261,7 @@ export interface FileRouteTypes {
     | '/panel'
     | '/store'
     | '/console/servers/$serverId'
-    | '/panel/projects/$projectId'
+    | '/panel/projects/$projectId/{-$section}'
   id:
     | '__root__'
     | '/'
@@ -284,7 +285,7 @@ export interface FileRouteTypes {
     | '/panel/'
     | '/store/'
     | '/console/servers_/$serverId'
-    | '/panel/projects/$projectId'
+    | '/panel/projects/$projectId/{-$section}'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -448,11 +449,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConsoleServersServerIdRouteImport
       parentRoute: typeof ConsoleRouteRoute
     }
-    '/panel/projects/$projectId': {
-      id: '/panel/projects/$projectId'
-      path: '/projects/$projectId'
-      fullPath: '/panel/projects/$projectId'
-      preLoaderRoute: typeof PanelProjectsProjectIdRouteImport
+    '/panel/projects/$projectId/{-$section}': {
+      id: '/panel/projects/$projectId/{-$section}'
+      path: '/projects/$projectId/{-$section}'
+      fullPath: '/panel/projects/$projectId/{-$section}'
+      preLoaderRoute: typeof PanelProjectsProjectIdChar123SectionChar125RouteImport
       parentRoute: typeof PanelRouteRoute
     }
   }
@@ -492,12 +493,13 @@ const ConsoleRouteRouteWithChildren = ConsoleRouteRoute._addFileChildren(
 
 interface PanelRouteRouteChildren {
   PanelIndexRoute: typeof PanelIndexRoute
-  PanelProjectsProjectIdRoute: typeof PanelProjectsProjectIdRoute
+  PanelProjectsProjectIdChar123SectionChar125Route: typeof PanelProjectsProjectIdChar123SectionChar125Route
 }
 
 const PanelRouteRouteChildren: PanelRouteRouteChildren = {
   PanelIndexRoute: PanelIndexRoute,
-  PanelProjectsProjectIdRoute: PanelProjectsProjectIdRoute,
+  PanelProjectsProjectIdChar123SectionChar125Route:
+    PanelProjectsProjectIdChar123SectionChar125Route,
 }
 
 const PanelRouteRouteWithChildren = PanelRouteRoute._addFileChildren(

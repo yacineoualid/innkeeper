@@ -6,16 +6,23 @@ import { createRouterTransport } from "@connectrpc/connect";
 import {
   AccountSchema,
   AccountState,
+  AuthService,
   type CreateAccountRequest,
   CreateAccountResponseSchema,
+  GetCurrentUserResponseSchema,
   HostingService,
   LimitsSchema,
   ListAccountsResponseSchema,
   ListSitesResponseSchema,
   ServerSchema,
+  type Site,
+  SiteKind,
+  SiteSchema,
   SiteService,
+  SiteState,
 } from "@innkeeper/api";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { expectAccessible, renderWithApi } from "../test-utils.tsx";
 import { NewProject } from "./NewProject.tsx";
@@ -37,8 +44,13 @@ function api(
   accounts = [shop],
   servers = [create(ServerSchema, { id: "n1", name: "main", online: true })],
   onCreate = vi.fn(),
+  sites: Site[] = [],
+  permissions: string[] = [],
 ) {
   return createRouterTransport(({ service }) => {
+    service(AuthService, {
+      getCurrentUser: () => create(GetCurrentUserResponseSchema, { permissions }),
+    });
     service(HostingService, {
       listAccounts: () => create(ListAccountsResponseSchema, { accounts, servers }),
       createAccount: (req: CreateAccountRequest) => {
@@ -48,7 +60,7 @@ function api(
         });
       },
     });
-    service(SiteService, { listSites: () => create(ListSitesResponseSchema, { sites: [] }) });
+    service(SiteService, { listSites: () => create(ListSitesResponseSchema, { sites }) });
   });
 }
 
@@ -101,16 +113,94 @@ describe("NewProject", () => {
   });
 });
 
+/** A page that goes from one section to another, as the router has it. */
+function SwitchingPage() {
+  const [section, setSection] = useState("sites");
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setSection((s) => (s === "sites" ? "overview" : "sites"))}
+      >
+        Switch
+      </button>
+      <ProjectPage id="a1" section={section} />
+    </>
+  );
+}
+
 describe("ProjectPage", () => {
-  it("shows the project's empty sites and its resources", async () => {
+  it("shows the overview, with the ways to begin and the resources", async () => {
     renderWithApi(<ProjectPage id="a1" />, api());
     expect(await screen.findByRole("heading", { name: "shop" })).toBeInTheDocument();
-    expect(await screen.findByText("No sites yet")).toBeInTheDocument();
+    expect(await screen.findByText("Nothing here yet")).toBeInTheDocument();
+    const nav = screen.getByRole("navigation", { name: "Sections of shop" });
+    const links = within(nav).getAllByRole("link");
+    expect(links.map((l) => [l.textContent, l.getAttribute("href")])).toEqual([
+      ["Overview", "/panel/projects/a1"],
+      ["Sites", "/panel/projects/a1/sites"],
+      ["Apps", "/panel/projects/a1/apps"],
+      ["Databases", "/panel/projects/a1/databases"],
+      ["Files and access", "/panel/projects/a1/files"],
+      ["Backups", "/panel/projects/a1/backups"],
+    ]);
+    expect(links[0]).toHaveAttribute("aria-current", "page");
+    expect(screen.queryByRole("heading", { name: "Databases" })).toBeNull();
     expect(screen.getByText("shop (UID 100001)")).toBeInTheDocument();
     expect(screen.getByText("/home/shop")).toBeInTheDocument();
     expect(screen.getByText("1.0 GiB")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "All projects" })).toHaveAttribute("href", "/panel");
     await expectAccessible();
+  });
+
+  it("lists the sites with their addresses, but none for a closed one", async () => {
+    const sites = [
+      create(SiteSchema, {
+        id: "s1",
+        name: "blog",
+        state: SiteState.READY,
+        kind: SiteKind.STATIC,
+        domains: [{ name: "blog.example.com", primary: true }],
+      }),
+      create(SiteSchema, {
+        id: "s2",
+        name: "new",
+        state: SiteState.READY,
+        kind: SiteKind.STATIC,
+        previewDomain: "new-shop.192-0-2-1.sslip.io",
+        locked: true,
+      }),
+    ];
+    renderWithApi(<ProjectPage id="a1" />, api([shop], undefined, undefined, sites));
+    const list = await screen.findByRole("list", { name: "At a glance" });
+    expect(within(list).getByRole("link", { name: "blog" })).toHaveAttribute(
+      "href",
+      "/panel/projects/a1/sites",
+    );
+    expect(within(list).getByRole("link", { name: "blog.example.com" })).toHaveAttribute(
+      "href",
+      "https://blog.example.com/",
+    );
+    expect(within(list).getByText("Closed to visitors")).toBeInTheDocument();
+    expect(within(list).queryByText("new-shop.192-0-2-1.sslip.io")).toBeNull();
+    await expectAccessible();
+  });
+
+  it("keeps what was begun in a section while another is open", async () => {
+    renderWithApi(<SwitchingPage />, api(undefined, undefined, undefined, [], ["hosting.manage"]));
+    const site = await screen.findByLabelText("Site name");
+    fireEvent.change(site, { target: { value: "half-typed" } });
+    fireEvent.click(screen.getByRole("button", { name: "Switch" }));
+    expect(await screen.findByText("Nothing here yet")).toBeVisible();
+    expect(site).not.toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Switch" }));
+    expect(screen.getByLabelText("Site name")).toBeVisible();
+    expect(screen.getByLabelText("Site name")).toHaveValue("half-typed");
+  });
+
+  it("says when there is no such section", async () => {
+    renderWithApi(<ProjectPage id="a1" section="settings" />, api());
+    expect(await screen.findByText(/There is no such section/)).toBeInTheDocument();
   });
 
   it("says when the project is gone", async () => {

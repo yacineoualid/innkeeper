@@ -132,7 +132,7 @@ func TestTell(t *testing.T) {
 		t.Errorf("the first: %q", first)
 	}
 	for _, want := range []string{
-		"\nalice: https://panel.example.com/panel/projects/" + alice + "\n- The backup of 13 June 2026 at ", " CEST failed. The disk of /srv/b is nearly full.\n",
+		"\nalice: https://panel.example.com/panel/projects/" + alice + "/backups\n- The backup of 13 June 2026 at ", " CEST failed. The disk of /srv/b is nearly full.\n",
 		"\n- It has had no good backup since 11 June 2026 at ", "one email a day", "Innkeeper at https://panel.example.com.\n",
 	} {
 		if !strings.Contains(second[1], want) {

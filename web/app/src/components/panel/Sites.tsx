@@ -52,13 +52,14 @@ export function Sites({ projectId, canManage }: { projectId: string; canManage: 
   const versions = usePhpVersions();
   const apps = useBackends(projectId);
   return (
-    <Card title="Sites and apps">
+    <Card title="Sites">
       <div className="flex flex-col gap-4">
         {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
         {isPending && <p className="text-fg-muted">Loading…</p>}
         {data && sites.length === 0 && (
           <EmptyState icon={<Globe size={28} />} title="No sites yet">
-            A site serves files, PHP or one of the project's apps over HTTPS, on its domains.
+            A site serves files, PHP or one of the project's apps over HTTPS, on its domains. Apps
+            from the catalogue make their own.
           </EmptyState>
         )}
         {sites.length > 0 && (

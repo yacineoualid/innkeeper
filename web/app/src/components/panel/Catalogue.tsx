@@ -23,6 +23,7 @@ import { useCurrentUser } from "../../lib/session.ts";
 import { siteRefreshInterval } from "../../lib/sites.ts";
 import { ClosedSiteActions } from "./ClosedSite.tsx";
 import { InstallationProgress } from "./InstallationProgress.tsx";
+import { SectionLink } from "./ProjectNav.tsx";
 
 /**
  * The app catalogue (ADR-0027): apps that Innkeeper sets up in a project,
@@ -49,8 +50,12 @@ export function CatalogueCard({
     <Card title="App catalogue">
       <div className="flex flex-col gap-4">
         <p className="text-sm text-fg-muted">
-          Innkeeper sets these apps up for you, with HTTPS and passwords of their own. You find them
-          afterwards under Sites and apps, and most of them under Container apps too.
+          Innkeeper sets these apps up for you, with HTTPS and passwords of their own. Each gets a
+          site, under{" "}
+          <SectionLink projectId={projectId} section="sites">
+            Sites
+          </SectionLink>
+          . Those that run in containers are among the container apps too.
         </p>
         {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
         {isPending && <p className="text-fg-muted">Loading…</p>}
@@ -357,9 +362,17 @@ function Installed({
       {site?.locked ? (
         <ol className="flex list-decimal flex-col gap-1 ps-5 text-sm">
           <li>
-            {address
-              ? "Open it below: the page waits until the app has started."
-              : "Add a domain to its site, under Sites and apps, to have an address to open."}
+            {address ? (
+              "Open it below: the page waits until the app has started."
+            ) : (
+              <>
+                Add a domain to its site, under{" "}
+                <SectionLink projectId={projectId} section="sites">
+                  Sites
+                </SectionLink>
+                , to have an address to open.
+              </>
+            )}
           </li>
           <li>{app.setup?.text}</li>
           <li>Then open it to everyone. Until you do, visitors see that it is being set up.</li>

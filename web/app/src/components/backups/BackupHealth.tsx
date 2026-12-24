@@ -12,6 +12,7 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { describeProblem } from "../../lib/backups.ts";
 import { errorMessage } from "../../lib/errors.ts";
+import { sectionParams } from "../../lib/projects.ts";
 import { can, Permission } from "../../lib/session.ts";
 import { kitAdvice } from "./OwnBackup.tsx";
 
@@ -75,8 +76,8 @@ function Problems({ problems }: { problems: BackupProblem[] }) {
               <div className="flex flex-wrap items-center gap-2">
                 {p.accountId ? (
                   <Link
-                    to="/panel/projects/$projectId"
-                    params={{ projectId: p.accountId }}
+                    to="/panel/projects/$projectId/{-$section}"
+                    params={sectionParams(p.accountId, "backups")}
                     className="font-medium underline-offset-4 hover:underline"
                   >
                     {p.project}

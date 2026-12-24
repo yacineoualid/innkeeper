@@ -170,7 +170,7 @@ func short(list []db.AlertsToTellRow) string {
 
 func (s *Service) link(a db.AlertsToTellRow) string {
 	if a.AccountID != nil {
-		return s.cfg.PublicURL + "/panel/projects/" + a.AccountID.String()
+		return s.cfg.PublicURL + "/panel/projects/" + a.AccountID.String() + "/sites"
 	}
 	return s.cfg.PublicURL + "/console/servers/" + a.NodeID.String()
 }

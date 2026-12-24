@@ -110,7 +110,7 @@ describe("BackupHealth", () => {
     );
     expect(screen.getByRole("link", { name: "alice" })).toHaveAttribute(
       "href",
-      "/panel/projects/id-alice",
+      "/panel/projects/id-alice/backups",
     );
     expect(await screen.findByText(/could not be sent\. Nothing listens/)).toBeInTheDocument();
     expect(screen.queryByText(/nothing is wrong/)).toBeNull();
