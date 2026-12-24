@@ -181,6 +181,7 @@ print(n)')
 	find /home/ik-a -maxdepth 1 -name 'f*' -type f -delete
 
 	# One without a limit cannot have the last part of the disk.
+	# shellcheck disable=SC2016 # it is for the other shell
 	as 199972 bash -c 'for i in {1..200}; do fallocate -l 1G "/home/ik-b/huge$i" || exit 0; done' >/dev/null 2>&1
 	free=$(($(df --output=avail -B1M /home | tail -n 1)))
 	if ((free > 1900 && free < 3200)); then ok "a project without a limit left $free MiB of the disk"; else fail "a project without a limit left $free MiB of the disk, not 2 to 3 GiB"; fi

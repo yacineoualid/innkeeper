@@ -30,7 +30,6 @@ Until 1.0, there is no promise that these stay as they are. The [release notes](
 |---|---|
 | **Email hosting**: mailboxes, forwarders | Use an email provider. Your apps can send through its relay |
 | **DNS hosting** | Add records at your domain's provider. The panel shows which, and checks them |
-| **Disk quotas**: a project can fill the disk | An alert tells you when a disk fills up |
 | **Projects on more than one server** | Install Innkeeper on each |
 | **Deploying with Git**: a push that builds and publishes | `git pull` in the project's terminal, then **Build and restart** |
 | **Hearing about a new release** in the console, and updating with a click | See [Updates](#updates) |
