@@ -341,6 +341,13 @@ For the owner, besides the reviews:
   - **Nobody locks themselves out**: what closes anything is tried for two minutes, and without **Keep** the server goes back by itself. A timer of systemd's does that, so it works with the agent stopped. `innkeeperd firewall off` is the way out on the server.
   - *The server checks* look at the server from another network, a namespace beside it (`firewall.sh`).
   - Not tried: IPv6, as the lab's kernel has none, and `ufw` and `firewalld` themselves, whose words the unit tests have.
+- P1 slice 10, fifth pull request: **Guard** ([guide](admin/guard.md)). Addresses that fail to sign in again and again are banned on all servers from SSH, the panel and the agents' port, and not from the sites (`internal/guard`, `internal/agent/signins.go` and `guard.go`, migration 00033).
+  - Counted are connections over SSH that ended without signing in (5 in ten minutes), and refused passkeys, wrong links and wrong join tokens (10). A ban lasts 15 minutes, then an hour, 6 hours, a day and a week.
+  - The agent follows sshd's lines in the journal. It takes only those that the journal itself marks as root's and sshd's, and reads the address behind the user name, which can say anything. The names that were tried are not kept.
+  - Never banned are the servers, a list in the console, and addresses from which an administrator, or a user of the server that is no project, signed in within 30 days. They are shown when they fail.
+  - The page names the servers whose SSH takes passwords, as the ADR asks.
+  - The edge slows down wrong passwords for WordPress: ten in five minutes from an address, and 60 calls to `xmlrpc.php`. A site can be left out.
+  - *The server checks* (`guard.sh`): a ban seen from outside, its end, lifting it in the console and on the server, user names and a project's lines that look like sshd's, and 13 wrong passwords for WordPress.
 
 ## Next (P0)
 

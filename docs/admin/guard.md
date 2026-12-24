@@ -32,7 +32,7 @@ Projects' own sign-ins do not count for this, as otherwise a customer could try 
 
 ## Better still: no passwords over SSH
 
-Guard counts by address. Many addresses that try one password each stay below its limit. If your server takes keys alone, guessing is hopeless, and Guard only keeps the noise away. [Projects](ssh-and-files.md) never have passwords. For your own users on the server:
+Guard counts by address. Many addresses that try one password each stay below its limit. Its page says which of your servers take passwords. If your server takes keys alone, guessing is hopeless, and Guard only keeps the noise away. [Projects](ssh-and-files.md) never have passwords. For your own users on the server:
 
 1. Make sure that you can sign in with a key.
 2. As root, write this into `/etc/ssh/sshd_config.d/10-keys-only.conf`:
