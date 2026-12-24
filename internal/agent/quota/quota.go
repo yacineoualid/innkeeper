@@ -257,6 +257,10 @@ func enforce(dev string) (bool, error) {
 		project = 2        // PRJQUOTA
 		format  = 4        // QFMT_VFS_V1
 	)
+	// Below, the kernel says the same of a device that is not there.
+	if _, err := os.Stat(dev); err != nil {
+		return false, err
+	}
 	name, err := unix.BytePtrFromString(dev)
 	if err != nil {
 		return false, err
@@ -269,7 +273,9 @@ func enforce(dev string) (bool, error) {
 	switch no {
 	case 0, unix.EBUSY: // EBUSY: it does so already
 		return true, nil
-	case unix.EINVAL, unix.ESRCH, unix.ENOSYS, unix.ENOTSUP: // it does not even count
+	case unix.EINVAL, unix.ESRCH, unix.ENOSYS, unix.ENOTSUP, unix.ENOENT:
+		// It does not even count. ENOENT: it looked for a file with quotas, as
+		// ext4 had them once.
 		return false, nil
 	}
 	return false, fmt.Errorf("ask the kernel to enforce the quotas on %s: %w", dev, no)
