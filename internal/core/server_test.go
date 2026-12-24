@@ -121,15 +121,18 @@ func TestGetVersionJSON(t *testing.T) {
 
 func TestCrossSiteRPCRejected(t *testing.T) {
 	ts := newTestServer(t, nil)
-	req, err := http.NewRequest(http.MethodPost, ts.URL+"/rpc/innkeeper.system.v1.SystemService/GetVersion", strings.NewReader("{}"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Sec-Fetch-Site", "cross-site")
-	res, _ := do(t, req)
-	if res.StatusCode != http.StatusForbidden {
-		t.Fatalf("cross-site POST = %d, want 403", res.StatusCode)
+	// A page with the same ending is another site too, such as the previews
+	// under a name of the free service that the panel has.
+	for from, want := range map[string]int{"cross-site": http.StatusForbidden, "same-site": http.StatusForbidden, "same-origin": http.StatusOK} {
+		req, err := http.NewRequest(http.MethodPost, ts.URL+"/rpc/innkeeper.system.v1.SystemService/GetVersion", strings.NewReader("{}"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Sec-Fetch-Site", from)
+		if res, _ := do(t, req); res.StatusCode != want {
+			t.Errorf("%s POST = %d, want %d", from, res.StatusCode, want)
+		}
 	}
 }
 
