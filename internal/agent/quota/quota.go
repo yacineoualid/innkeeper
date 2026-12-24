@@ -271,7 +271,7 @@ func enforce(dev string) (bool, error) {
 	}
 	_, _, no := unix.Syscall6(unix.SYS_QUOTACTL, quotaOn<<8|project, uintptr(unsafe.Pointer(name)), format, uintptr(unsafe.Pointer(none)), 0, 0) //nolint:gosec // the kernel only reads the names
 	switch no {
-	case 0, unix.EBUSY: // EBUSY: it does so already
+	case 0, unix.EBUSY, unix.EEXIST: // these two: it does so already
 		return true, nil
 	case unix.EINVAL, unix.ESRCH, unix.ENOSYS, unix.ENOTSUP, unix.ENOENT:
 		// It does not even count. ENOENT: it looked for a file with quotas, as

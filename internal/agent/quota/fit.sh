@@ -24,9 +24,12 @@ ik_fit() {
 	rm -f /run/innkeeper-quota
 	if [ "$ik_want$can" = onoff ]; then ik_say module; fi
 	if [ "$is" = "$should" ]; then return 0; fi
-	e2fsck -p "$1" >/dev/kmsg 2>&1
-	if [ $? -ge 4 ]; then
-		ik_say "e2fsck found errors on $1"
+	said=$(e2fsck -p "$1" 2>&1)
+	code=$?
+	if [ $code -ge 4 ]; then
+		# In one line, for the console.
+		# shellcheck disable=SC2116,SC2086
+		ik_say "e2fsck ended with $code: $(echo $said)"
 		return 0
 	fi
 	if [ "$should" = on ]; then said=$(tune2fs -Q prjquota "$1" 2>&1); else said=$(tune2fs -O ^quota "$1" 2>&1); fi || {
