@@ -113,6 +113,9 @@
   --color-on-info: var(--ik-on-info);
   --color-info-fg: var(--ik-info-fg);
   --color-info-soft: var(--ik-info-soft);
+  --color-chart-1: var(--ik-chart-1);
+  --color-chart-2: var(--ik-chart-2);
+  --color-chart-3: var(--ik-chart-3);
   --font-sans: var(--ik-font-sans);
   --font-mono: var(--ik-font-mono);
 }

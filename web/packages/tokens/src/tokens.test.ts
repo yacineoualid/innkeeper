@@ -57,6 +57,9 @@ const pairs: [Role, Role[], number][] = [
   ["focus", ["canvas", "surface"], AA_UI],
   ["line-strong", ["canvas", "surface"], AA_UI],
   ["primary", ["canvas", "surface"], AA_UI],
+  ["chart-1", ["surface"], AA_UI],
+  ["chart-2", ["surface"], AA_UI],
+  ["chart-3", ["surface"], AA_UI],
 ];
 
 describe.each([

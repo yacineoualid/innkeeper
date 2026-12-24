@@ -4,6 +4,7 @@ import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
 import { type Node, NodeService, NodeStatus } from "@innkeeper/api";
 import { Badge, Button, Card, Checkbox, Notice } from "@innkeeper/ui";
+import { Link } from "@tanstack/react-router";
 import { RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
@@ -96,7 +97,13 @@ function ServerItem({
     <li className="flex flex-col gap-2 py-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="font-medium break-words">{node.name}</p>
+          <Link
+            to="/console/servers/$serverId"
+            params={{ serverId: node.id }}
+            className="font-medium break-words underline-offset-4 hover:underline"
+          >
+            {node.name}
+          </Link>
           <p className="text-xs text-fg-muted">
             {node.roles.length > 0 ? node.roles.map(roleName).join(", ") : "No roles"}
           </p>

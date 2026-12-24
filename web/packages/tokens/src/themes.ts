@@ -51,6 +51,14 @@ export interface Theme {
   "on-info": string;
   "info-fg": string;
   "info-soft": string;
+  /**
+   * Lines and areas of charts, for the first, second and third series: always
+   * in this order, and told apart by people who see fewer colours too. Not for
+   * text, and not for good or bad.
+   */
+  "chart-1": string;
+  "chart-2": string;
+  "chart-3": string;
 }
 
 export type Role = keyof Theme;
@@ -87,6 +95,9 @@ export const light: Theme = {
   "on-info": "#FFFFFF",
   "info-fg": blue[700],
   "info-soft": blue[50],
+  "chart-1": blue[600],
+  "chart-2": lamplight[500],
+  "chart-3": claret[700],
 };
 
 export const dark: Theme = {
@@ -123,6 +134,9 @@ export const dark: Theme = {
   "on-info": "#FFFFFF",
   "info-fg": blue[300],
   "info-soft": blue[950],
+  "chart-1": blue[500],
+  "chart-2": lamplight[500],
+  "chart-3": "#CB5566",
 };
 
 export const fonts = {

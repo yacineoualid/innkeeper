@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { Button, PrimaryButton } from "./Button.tsx";
+import { LineChart } from "./Chart.tsx";
 import { Dialog, DialogClose } from "./Dialog.tsx";
 import { Notice } from "./Feedback.tsx";
 import { Checkbox, ChoiceGroup, Field, SegmentedControl, Switch } from "./Form.tsx";
@@ -250,5 +251,57 @@ describe("Menu", () => {
       fireEvent.click(screen.getByRole("menuitemradio", { name: "Starter hosting" }));
     });
     expect(onChange).toHaveBeenCalledWith("starter");
+  });
+});
+
+describe("LineChart", () => {
+  const minute = 60_000;
+  const from = new Date(2026, 11, 24, 10, 0).getTime();
+  const chart = (values: (number | undefined)[]) => (
+    <LineChart
+      title="Memory"
+      series={[{ name: "In use" }, { name: "Swap" }]}
+      points={values.map((v, i) => ({ at: from + i * minute, values: [v, 1] }))}
+      from={from}
+      until={from + 60 * minute}
+      step={minute}
+      format={(v) => `${v} MiB`}
+      limit={{ name: "Allowance", value: 50 }}
+    />
+  );
+
+  it("tells a moment's values to people who use the keyboard", () => {
+    render(chart([10, 20, undefined]));
+    const slider = screen.getByRole("slider", { name: "Memory, moment by moment" });
+    expect(slider).toHaveAttribute("aria-valuetext", "No moment chosen");
+    act(() => slider.focus());
+    expect(slider.getAttribute("aria-valuetext")).toMatch(/02.*: In use –, Swap 1 MiB$/);
+    fireEvent.change(slider, { target: { value: "0" } });
+    expect(slider.getAttribute("aria-valuetext")).toMatch(/00.*: In use 10 MiB, Swap 1 MiB$/);
+  });
+
+  it("has all values in a table, newest first", () => {
+    render(chart([10, 20]));
+    expect(screen.queryByRole("table")).toBeNull();
+    const details = screen.getByText("As a table").closest("details") as HTMLDetailsElement;
+    details.open = true;
+    fireEvent(details, new Event("toggle"));
+    const rows = within(screen.getByRole("table")).getAllByRole("row");
+    expect(rows).toHaveLength(3);
+    expect(rows[1]).toHaveTextContent("20 MiB");
+    expect(screen.getByRole("table", { name: "Memory. Allowance: 50 MiB" })).toBeVisible();
+  });
+
+  it("leaves a gap where nothing was measured, and shows a point alone", () => {
+    const { container } = render(chart([10, undefined, undefined, 20, 30, undefined, 40]));
+    const line = container.querySelector("path.stroke-chart-1")?.getAttribute("d") ?? "";
+    expect(line.match(/M/g)).toHaveLength(3);
+    expect(line.match(/h0\.01/g)).toHaveLength(2);
+  });
+
+  it("says so when there is nothing", () => {
+    render(chart([]));
+    expect(screen.getByText("Nothing was measured in this time.")).toBeVisible();
+    expect(screen.queryByRole("slider")).toBeNull();
   });
 });
