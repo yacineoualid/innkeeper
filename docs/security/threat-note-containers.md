@@ -86,7 +86,7 @@ The review of 2026-12-22 found these, which are fixed:
 
 - **The kernel is shared.** A hole in Linux that a container can reach is a hole in the server, as for every program on it. The filter of system calls, the user namespace and the server's updates make it less likely. Podman itself needs a user namespace, which opens parts of the kernel that ordinary users do not reach; the containers in it cannot make another.
 - **Images are trusted as the project chose them.** Nothing checks who made one, or whether it has known holes. A container's data is lost with it: use images from makers you know, and update them.
-- **No limit on disk space yet.** An image or a volume can fill the disk that all homes are on. Quotas come later; the storage is where they can count it.
+- **Disk space is limited only where quotas are on**, which takes a restart of the server. Images and volumes count for the project then ([threat note](threat-note-disk-space.md)).
 - **Outgoing connections are not limited**, as for sites and web apps: a compromised container can attack others, send spam, or ask a cloud provider's metadata address (`169.254.169.254`) what it tells to any program on the server. Do not give a hosting server a cloud role with rights. The network rules of ADR-0005 (point 5) would close it.
 - **The apps of a project trust each other.** They have the same user, and one app's containers can reach another's by address. The project is the unit of isolation.
 - **A command line can be seen while it runs** by a program that got out of its cage: `ps` shows every process. Innkeeper keeps commands out of files that others read, and PHP, SSH and web apps see their own processes only. Still, a password belongs in a secret variable, not in `command`.

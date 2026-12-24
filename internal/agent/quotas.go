@@ -118,7 +118,7 @@ func (q *quotas) list() []quota.Project {
 		}
 		pr := quota.Project{
 			Name: a.GetName(), ID: a.GetUid(), Limit: a.GetLimits().GetDiskMaxBytes(),
-			Folders: []string{account.Home(a.GetName()), podman.StoreDir + "/" + a.GetName()},
+			Folders: []string{account.Home(a.GetName()), podman.StoreDir + "/" + a.GetName(), webstack.TempDir + "/" + a.GetName()},
 		}
 		if a.GetHeld() {
 			// Its data is being put back, however much it is. Its limit holds

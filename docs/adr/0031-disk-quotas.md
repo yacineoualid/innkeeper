@@ -36,8 +36,8 @@ What shapes the design:
 7. **A project's limit is one number: its disk space.** It counts the home and the project's containers with their images and volumes. The number of files is limited along with it, to one for each 16 KiB, as ext4 has them. People see that number only when it is the one that runs out.
 8. **A new project has no limit of its own** unless one is entered (Q2). It can be changed at any time and holds at once, also below what is used: then nothing more can be written.
 9. **The last part of the disk is not for projects** (Q3): 5% of it, at least 2 GiB and at most 20 GiB. For projects without a limit, the agent sets the kernel's limit once a minute to what they use and what is free above that reserve. So no project can fill the disk and stop the databases, though nobody set a limit. *(As built: every ten seconds, and for projects with a limit too, as that may be more than the disk has left.)*
-10. **Databases are shown and not limited** (Q4). Their size stands beside the project's disk space, and is measured once an hour.
-11. **The agent speaks to the kernel itself.** No package such as `quota` is needed. On ext4 it also tells the kernel at every start to enforce the limits and not only to count. The mark of a project's files is its user ID. New files inherit it from their folder, and files that exist get it once, without following links.
+10. **Databases are shown and not limited** (Q4). Their size stands beside the project's disk space, and is measured once an hour. *(As built: the server is asked when somebody opens the project's page.)*
+11. **The agent speaks to the kernel itself.** No package such as `quota` is needed. On ext4 it also tells the kernel at every start to enforce the limits and not only to count. The mark of a project's files is its user ID. New files inherit it from their folder, and files that exist get it once, without following links. *(As built, PHP's `/tmp` is a folder with that mark too: the server's own would be a way around the limit.)*
 
 ### What people see
 

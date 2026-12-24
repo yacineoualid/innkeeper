@@ -46,7 +46,7 @@ What the spikes measured:
    - **The socket** is `/run/innkeeper/php/<account>-<version>.sock`. Its owner is root, its group Apache's, its mode `0660`. Apache can reach it; accounts cannot.
    - **The service** runs that version's `php-fpm` as the account:
      - in the account's slice, `user-<uid>.slice`;
-     - in ADR-0005's sandbox: `ProtectSystem=strict`, `ProtectHome=tmpfs` with the account's home bound in, `PrivateTmp=yes`, `ProtectProc=invisible` and `NoNewPrivileges=yes`;
+     - in ADR-0005's sandbox: `ProtectSystem=strict`, `ProtectHome=tmpfs` with the account's home bound in, `PrivateTmp=yes` *(since ADR-0031 a `/tmp` in a folder of the project's, `/home/.innkeeper/tmp/<project>`, where it counts for its disk space)*, `ProtectProc=invisible` and `NoNewPrivileges=yes`;
      - with the `mknod` filter, set to fail with `EPERM`;
      - in `unconfined_service_t` on AlmaLinux.
    - **PHP-FPM adopts systemd's socket** through `FPM_SOCKETS`, so **the first request starts the master**. The connection waits in the socket's queue during the cold start, so the edge holds nothing.
