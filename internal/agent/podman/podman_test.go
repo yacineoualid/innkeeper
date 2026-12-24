@@ -73,7 +73,7 @@ func TestUnitFile(t *testing.T) {
 		return ""
 	}
 	mounts := "/run/innkeeper/mounts/alice/shop/web"
-	want := "ExecStart=/usr/bin/podman run --detach --rm --replace --pull=never --name shop.web --cgroups=split --sdnotify=conmon --log-driver=journald" +
+	want := "ExecStart=/usr/bin/innkeeperd container run shop.web run --detach --rm --replace --pull=never --name shop.web --cgroups=split --sdnotify=ignore --log-driver=journald" +
 		" --security-opt no-new-privileges --http-proxy=false --no-healthcheck --network shop.net --ip 10.223.7.12 --hostname www --dns 10.0.2.3" +
 		" --no-hosts --volume " + mounts + "/hosts:/etc/hosts:ro --env-file " + mounts + `/env --secret shop.web.env0,type=env,target=CONTAINERS_CONF` +
 		" --publish 127.0.0.1:20001:80 --volume " + mounts + "/folder0:/etc/app:ro --volume shop_data:/data --tmpfs /cache:mode=1777,size=1048576" +
@@ -112,7 +112,7 @@ func TestUnitFile(t *testing.T) {
 		t.Errorf("the words:\n%s", w)
 	}
 
-	if h := holderUnit(alice); !strings.Contains(h, "\nExecStartPre=+/usr/bin/nsenter --mount=/proc/1/ns/mnt -- /usr/bin/innkeeperd container hold alice 100000\nExecStart=/usr/bin/podman run ") ||
+	if h := holderUnit(alice); !strings.Contains(h, "\nExecStartPre=+/usr/bin/nsenter --mount=/proc/1/ns/mnt -- /usr/bin/innkeeperd container hold alice 100000\nExecStart=/usr/bin/innkeeperd container run 0.holder run ") ||
 		!strings.Contains(h, " --rootfs /opt/innkeeper/pause:O /pause -P\nExecStop=/usr/bin/podman stop --ignore --time 2 0.holder\nExecStopPost=-/usr/bin/podman rm --force --ignore 0.holder\nRestart=always\n") ||
 		!strings.Contains(h, "\nUser=alice\n") || strings.Contains(h, "%!") {
 		t.Errorf("the holder's unit:\n%s", h)

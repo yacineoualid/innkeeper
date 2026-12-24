@@ -83,15 +83,19 @@ func load(root, acct, app, service string) (Start, error) {
 
 // Main is `innkeeperd container prepare|started|clean ACCOUNT APP SERVICE`,
 // which the services' units run as root, and `innkeeperd container hold
-// ACCOUNT UID`, which the unit of an account's network runs. Its lines go to
-// the unit's log.
+// ACCOUNT UID`, which the unit of an account's network runs. Both run
+// `innkeeperd container run NAME ARGUMENTS`, as the account, to start their
+// container (see launch). Its lines go to the unit's log.
 func Main(ctx context.Context, args []string, out io.Writer) error {
 	if len(args) == 3 && args[0] == "hold" {
 		uid, err := strconv.ParseUint(args[2], 10, 32)
 		if err != nil || account.CheckName(args[1]) != nil {
 			return errors.New("not an account and its user ID")
 		}
-		return clearPause("/", Account{Name: args[1], UID: uint32(uid)})
+		return clearState("/", Account{Name: args[1], UID: uint32(uid)})
+	}
+	if len(args) > 2 && args[0] == "run" {
+		return launch(ctx, Program, args[1], args[2:])
 	}
 	if len(args) == 5 && args[0] == "free" {
 		return free(ctx, os.Getenv("XDG_RUNTIME_DIR"), args[1:], time.Now(), removeContainer, out)

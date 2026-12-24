@@ -70,7 +70,7 @@ const unitHeader = "# Written by innkeeper-agent (ADR-0026). Changes here are ov
 func holderUnit(a Account) string {
 	args := []string{
 		"run", "--detach", "--rm", "--replace", "--name", holderName, "--network", holderNetwork,
-		"--cgroups=split", "--sdnotify=conmon", "--log-driver=passthrough", "--read-only", "--cap-drop", "ALL",
+		"--cgroups=split", "--sdnotify=ignore", "--log-driver=passthrough", "--read-only", "--cap-drop", "ALL",
 		"--security-opt", "no-new-privileges", "--no-hosts", "--rootfs", pauseDir + ":O", "/pause", "-P",
 	}
 	return unitHeader + fmt.Sprintf(`[Unit]
@@ -92,7 +92,7 @@ TimeoutStopSec=20
 
 [Install]
 WantedBy=multi-user.target
-`, a.Name, command(args), Program, holderName, helper("hold", a.Name, strconv.FormatUint(uint64(a.UID), 10)), strings.Join(view(a), "\n"))
+`, a.Name, launchCommand(holderName, args), Program, holderName, helper("hold", a.Name, strconv.FormatUint(uint64(a.UID), 10)), strings.Join(view(a), "\n"))
 }
 
 // helper is a unit's step that this agent does as root, outside the unit's
@@ -198,7 +198,7 @@ func (s Service) arguments() []string {
 	args := []string{
 		"run", "--detach", "--rm", "--replace", "--pull=never",
 		"--name", ContainerName(s.App, spec.GetName()),
-		"--cgroups=split", "--sdnotify=conmon",
+		"--cgroups=split", "--sdnotify=ignore", // launch tells systemd
 		// The output is a pipe, and conmon passes it on to the journal. The
 		// journal's own socket (passthrough) would do without it, but no
 		// program can open that again by the name /dev/stderr, to which
@@ -266,7 +266,7 @@ func (s Service) arguments() []string {
 // container runs is in a file that only root reads (wordsFile), as variables
 // that systemd puts in as it starts podman.
 func (s Service) command() string {
-	line := command(s.arguments())
+	line := launchCommand(ContainerName(s.App, s.Spec.GetName()), s.arguments())
 	entrypoint, words := s.program()
 	if entrypoint != nil {
 		line += " --entrypoint ${" + wordName(-1) + "}"
@@ -390,10 +390,17 @@ func imageRef(image string) string {
 	return name + "@" + digest
 }
 
-// command writes a command line of podman for a unit.
-func command(args []string) string {
-	words := make([]string, 0, len(args)+1)
-	words = append(words, Program)
+// command is Podman's command line for a unit.
+func command(args []string) string { return commandLine(append([]string{Program}, args...)) }
+
+// launchCommand is the command line that starts a unit's container, with the
+// arguments of podman run: see launch.
+func launchCommand(container string, args []string) string {
+	return commandLine(append([]string{agentProgram, "container", "run", container}, args...))
+}
+
+func commandLine(args []string) string {
+	words := make([]string, 0, len(args))
 	for _, a := range args {
 		words = append(words, quote(a))
 	}
