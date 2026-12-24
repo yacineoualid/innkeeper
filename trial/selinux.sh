@@ -3,24 +3,32 @@
 # A trial: which sandbox without the rest of the server does SELinux allow?
 set -uo pipefail
 semodule -DB # show what is denied silently
+libs="/usr/lib /usr/lib64"
+n=0
 try() {
-	local name=$1 since
+	local name=$1 from
 	shift
-	since=$(date '+%H:%M:%S')
+	n=$((n + 1))
+	from=$(wc -l </var/log/audit/audit.log)
+	printf '\n== %s (SELinux %s)\n' "$name" "$(getenforce)"
+	systemd-run --quiet --wait --pipe --unit="ik-try-$n" "$@" 2>&1 | head -8
+	journalctl -u "ik-try-$n" --no-pager -o cat | head -6
 	sleep 1
-	printf '\n== %s\n' "$name"
-	if systemd-run --quiet --wait --pipe -p SELinuxContext=-system_u:system_r:unconfined_service_t:s0 -p NoNewPrivileges=yes "$@" /usr/bin/bash -c 'id -Z; ls -Z /etc /usr/bin | head -4; cat /etc/hosts | head -1' 2>&1 | head -8; then :; fi
-	journalctl --since "$since" --no-pager -o cat 2>/dev/null | grep -i "namespac\|denied\|mount point" | head -3
-	ausearch -m AVC,USER_AVC,SELINUX_ERR -ts "$since" -i 2>/dev/null | grep '^type=AVC' | sed 's/.*avc: *//' | sort | uniq -c | head -12
+	tail -n +$((from + 1)) /var/log/audit/audit.log | grep 'avc:' | grep -v 'comm="\(sshd\|ausearch\)' |
+		sed 's/.*avc: *//; s/pid=[0-9]* //; s/ino=[0-9]* //' | sort | uniq -c | head -15
+	tail -n +$((from + 1)) /var/log/audit/audit.log | grep -E 'type=(SELINUX_ERR|USER_AVC)' | head -3
 }
-libs="/usr/lib /usr/lib64 /lib64 /lib"
-try "files as mount points" -p TemporaryFileSystem=/:ro -p "BindReadOnlyPaths=/usr/bin $libs /etc/hosts"
+base=(-p SELinuxContext=-system_u:system_r:unconfined_service_t:s0 -p NoNewPrivileges=yes -p TemporaryFileSystem=/:ro)
+show=(/usr/bin/bash -c 'id -Z; ls -dZ /etc /usr/bin/bash; head -1 /etc/hosts')
 mkdir -p /var/lib/ik-trial/etc/ssl /var/lib/ik-trial/etc/pki
 cp /etc/hosts /etc/resolv.conf /etc/nsswitch.conf /var/lib/ik-trial/etc/
-try "folders only" -p TemporaryFileSystem=/:ro -p "BindReadOnlyPaths=/usr/bin $libs /var/lib/ik-trial/etc:/etc /etc/ssl /etc/pki"
-try "one program as a file" -p TemporaryFileSystem=/:ro -p "BindReadOnlyPaths=/usr/bin/bash /usr/bin/ls $libs"
-printf '(allow init_t tmpfs_t (file (create getattr open write setattr mounton relabelfrom relabelto)))\n' >/tmp/ik-trial.cil
-semodule -i /tmp/ik-trial.cil && try "files, with a rule" -p TemporaryFileSystem=/:ro -p "BindReadOnlyPaths=/usr/bin $libs /etc/hosts"
-sesearch --allow -s init_t -t tmpfs_t -c file 2>/dev/null
-systemctl --version | head -1
-rpm -q selinux-policy
+file=(-p "BindReadOnlyPaths=/usr/bin $libs /etc/hosts")
+links=(-p "BindReadOnlyPaths=/usr/bin /usr/lib:/lib /usr/lib64:/lib64 $libs")
+try "a file" "${base[@]}" "${links[@]}" "${file[@]}" "${show[@]}"
+setenforce 0
+try "a file" "${base[@]}" "${links[@]}" "${file[@]}" "${show[@]}"
+setenforce 1
+try "folders only" "${base[@]}" "${links[@]}" -p "BindReadOnlyPaths=/var/lib/ik-trial/etc:/etc /etc/ssl /etc/pki" "${show[@]}"
+try "a file, no TemporaryFileSystem" -p "BindReadOnlyPaths=/etc/hosts:/etc/ik-hosts" "${show[@]}"
+try "a file in a folder's TemporaryFileSystem" -p TemporaryFileSystem=/srv -p "BindReadOnlyPaths=/etc/hosts:/srv/hosts" /usr/bin/ls -Z /srv
+matchpathcon /run/systemd/unit-root/etc/hosts /etc/hosts
