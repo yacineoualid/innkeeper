@@ -109,6 +109,12 @@ func New(t testing.TB, direct bool, names ...string) *Relay {
 		t.Fatal(err)
 	}
 	r.Port = ln.Addr().(*net.TCPAddr).Port //nolint:forcetypeassert // it is one
+	if !direct && r.Port%1000 == 465 {
+		// By chance, one where TLS is expected to start at once. While it is
+		// held, the next is another.
+		defer func() { _ = ln.Close() }()
+		return New(t, direct, names...)
+	}
 	t.Cleanup(func() { _ = ln.Close() })
 	go func() {
 		for {
