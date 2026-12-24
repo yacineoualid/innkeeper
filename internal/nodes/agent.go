@@ -259,6 +259,14 @@ func (h agentHandler) Connect(ctx context.Context, stream agentv1connect.AgentSe
 				if f, err = factsJSON(msg.FactsChanged.GetFacts()); err == nil {
 					n, err = q.SetNodeFacts(ctx, db.SetNodeFactsParams{ID: id, Facts: f, Now: s.cfg.Now()})
 				}
+			case *agentv1.ConnectRequest_Metrics:
+				// The numbers are not worth the stream.
+				if s.metrics == nil {
+					break
+				}
+				if err := s.metrics(ctx, id, msg.Metrics); err != nil && ctx.Err() == nil {
+					s.log.ErrorContext(ctx, "could not keep a node's numbers", "node", id, "error", err)
+				}
 			case *agentv1.ConnectRequest_Response:
 				s.conns.answer(id, msg.Response)
 			case *agentv1.ConnectRequest_Hello:

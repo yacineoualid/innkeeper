@@ -107,7 +107,10 @@ func Dump(ctx context.Context, dbURL, name string) error {
 		return err
 	}
 	var stderr bytes.Buffer
-	cmd := exec.CommandContext(ctx, program, "--format=custom", "--no-password", "--dbname="+target) //nolint:gosec // no shell
+	// The numbers of what servers did are much larger than all the rest, and
+	// the only thing that nobody misses (ADR-0029, decision 1).
+	cmd := exec.CommandContext(ctx, program, "--format=custom", "--no-password", //nolint:gosec // no shell
+		"--exclude-table-data=public.*_samples", "--dbname="+target)
 	cmd.Stdout, cmd.Stderr = f, &stderr
 	cmd.Env = libpqEnv(password)
 	err = cmd.Run()

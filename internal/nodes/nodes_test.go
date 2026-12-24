@@ -572,6 +572,13 @@ func TestEnrollIsRateLimited(t *testing.T) {
 func TestStream(t *testing.T) {
 	h := newHarness(t, Config{HeartbeatInterval: 5 * time.Second})
 	n := h.enroll(h.token(nodev1.NodeRole_NODE_ROLE_WEB), "web-1")
+	kept := make(chan uuid.UUID, 1)
+	h.svc.OnMetrics(func(_ context.Context, node uuid.UUID, r *agentv1.MetricsReport) error {
+		if len(r.GetSamples()) == 1 {
+			kept <- node
+		}
+		return errors.New("the disk is full")
+	})
 	stream, welcome := h.open(n)
 	if welcome.GetNodeId() != n.id.String() || welcome.GetHeartbeatInterval().AsDuration() != 5*time.Second ||
 		welcome.GetControlPlaneVersion() != version.Version {
@@ -589,6 +596,12 @@ func TestStream(t *testing.T) {
 	if err := stream.Send(heartbeat); err != nil {
 		t.Fatal(err)
 	}
+	// Numbers that cannot be kept do not end the stream.
+	if err := stream.Send(&agentv1.ConnectRequest{Message: &agentv1.ConnectRequest_Metrics{Metrics: &agentv1.MetricsReport{
+		Samples: []*agentv1.MetricsSample{{}},
+	}}}); err != nil {
+		t.Fatal(err)
+	}
 	if err := stream.Send(&agentv1.ConnectRequest{Message: &agentv1.ConnectRequest_FactsChanged{FactsChanged: &agentv1.FactsChanged{
 		Facts: &nodev1.NodeFacts{Hostname: "web-1", Kernel: "6.13", Cpus: 8},
 	}}}); err != nil {
@@ -597,6 +610,14 @@ func TestStream(t *testing.T) {
 	waitFor(t, "the new facts", func() bool {
 		return nodeMessage(h.getNode(n.id), h.clock.Now()).GetFacts().GetKernel() == "6.13"
 	})
+	select {
+	case node := <-kept:
+		if node != n.id {
+			t.Errorf("numbers of %v", node)
+		}
+	default:
+		t.Error("the numbers were not passed on")
+	}
 	if seen := h.getNode(n.id).LastSeenAt; seen == nil || !seen.Equal(h.clock.Now()) {
 		t.Errorf("last seen %v, want %v", seen, h.clock.Now())
 	}

@@ -62,6 +62,10 @@ func TestCopyBeforeMigrate(t *testing.T) {
 	if err != nil || !strings.Contains(string(list), "TABLE DATA public installation") || !strings.Contains(string(list), "TABLE DATA public river_job") {
 		t.Errorf("the copy has\n%s\n%v", list, err)
 	}
+	// The numbers of what servers did would make it many times as large.
+	if strings.Contains(string(list), "TABLE DATA public server_samples") || !strings.Contains(string(list), "TABLE public server_samples") {
+		t.Errorf("the numbers are in the copy, or their table is not:\n%s", list)
+	}
 	for range 4 {
 		got = copies()
 	}

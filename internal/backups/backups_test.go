@@ -845,6 +845,9 @@ SELECT oid::regclass::text FROM t ORDER BY 1`)
 		if strings.HasPrefix(table, "backup") || table == "restores" || table == "recovery_key" || table == "removed_site_domains" {
 			continue // of the backups themselves, or of removed projects
 		}
+		if strings.HasSuffix(table, "_samples") {
+			continue // what the project did, and not what it is
+		}
 		n++
 		if !regexp.MustCompile(`SELECT '` + table + `'(::text AS table_name)?, to_jsonb\(t\)( AS content)? FROM ` + table + ` t\b`).MatchString(query) {
 			t.Errorf("the table %s is not in the query ProjectConfiguration", table)

@@ -156,6 +156,13 @@ type ConnectFunc func(ctx context.Context, nodeID uuid.UUID) error
 // before the agent listener starts.
 func (s *Service) OnConnect(fn ConnectFunc) { s.onConnect = append(s.onConnect, fn) }
 
+// MetricsFunc keeps what a node measured (ADR-0029).
+type MetricsFunc func(ctx context.Context, node uuid.UUID, r *agentv1.MetricsReport) error
+
+// OnMetrics registers what to do with what nodes measure. Call it before the
+// agent listener starts.
+func (s *Service) OnMetrics(fn MetricsFunc) { s.metrics = fn }
+
 // syncer sends a node's desired state on its stream.
 type syncer struct {
 	s    *Service

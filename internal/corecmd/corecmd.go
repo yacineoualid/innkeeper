@@ -19,6 +19,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -39,6 +40,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/identity"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/logging"
+	"github.com/yacineoualid/innkeeper/internal/monitor"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
 	"github.com/yacineoualid/innkeeper/internal/notices"
 	"github.com/yacineoualid/innkeeper/internal/secrets"
@@ -334,6 +336,7 @@ type services struct {
 	hosting *hosting.Service
 	backups *backups.Service
 	setup   *setup.Service
+	monitor *monitor.Service
 }
 
 func newServices(ctx context.Context, o options, st *store.Store, keyring *secrets.Keyring, log *slog.Logger) (*services, error) {
@@ -376,7 +379,9 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 	if err := runner.Subscribe(slices.Concat(hostingSvc.Subscribers(), edgeSvc.Subscribers(), noticeSvc.Subscribers())...); err != nil {
 		return nil, err
 	}
-	return &services{jobs: runner, nodes: nodeSvc, hosting: hostingSvc, backups: backupSvc, setup: setupSvc}, nil
+	monitorSvc := monitor.New(st, monitor.Config{}, log)
+	nodeSvc.OnMetrics(monitorSvc.Record)
+	return &services{jobs: runner, nodes: nodeSvc, hosting: hostingSvc, backups: backupSvc, setup: setupSvc, monitor: monitorSvc}, nil
 }
 
 func serve(ctx context.Context, o options, log *slog.Logger) int {
@@ -420,6 +425,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 			nodeSvc.RegisterConsole(server)
 			hostingSvc.Register(server)
 			backupSvc.Register(server)
+			all.monitor.Register(server)
 		},
 	}, log)
 	if err != nil {
@@ -444,11 +450,9 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 	// The two listeners stop together: if one fails, the other shuts down.
 	serveCtx, stopServing := context.WithCancel(ctx)
 	defer stopServing()
-	backupsDone := make(chan struct{})
-	go func() {
-		backupSvc.Run(serveCtx)
-		close(backupsDone)
-	}()
+	var background sync.WaitGroup
+	background.Go(func() { backupSvc.Run(serveCtx) })
+	background.Go(func() { all.monitor.Run(serveCtx) })
 	agentErr := make(chan error, 1)
 	go func() {
 		err := nodeSvc.RunAgentListener(serveCtx, o.agentListen)
@@ -461,7 +465,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 		code = 1
 	}
 	stopServing()
-	<-backupsDone
+	background.Wait()
 	if err := <-agentErr; err != nil {
 		log.Error("agent listener stopped", "error", err)
 		code = 1

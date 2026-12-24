@@ -78,6 +78,8 @@ type Service struct {
 	// onConnect runs when a node's stream opens, before its desired state
 	// is sent.
 	onConnect []ConnectFunc
+	// metrics keeps what nodes measure; nil forgets it.
+	metrics MetricsFunc
 
 	certMu     sync.Mutex
 	serverCert *tls.Certificate

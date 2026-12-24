@@ -348,6 +348,18 @@ type Process struct {
 	Stopped          bool
 }
 
+type ProjectSample struct {
+	AccountID   uuid.UUID
+	Minutes     int16
+	At          time.Time
+	Seconds     int32
+	Cpu         int64
+	Memory      int64
+	Processes   int32
+	DiskRead    int64
+	DiskWritten int64
+}
+
 type RecoveryKey struct {
 	ID              bool
 	Sealed          []byte
@@ -399,6 +411,28 @@ type Restore struct {
 	EndedAt   *time.Time
 	Whole     bool
 	LeftOut   string
+}
+
+type ServerSample struct {
+	NodeID          uuid.UUID
+	Minutes         int16
+	At              time.Time
+	Seconds         int32
+	Cpu             float32
+	CpuWaiting      float32
+	CpuStolen       float32
+	Load            float32
+	MemoryUsed      int64
+	MemoryTotal     int64
+	SwapUsed        int64
+	SwapTotal       int64
+	DiskRead        int64
+	DiskWritten     int64
+	NetworkReceived int64
+	NetworkSent     int64
+	MemoryKills     int32
+	Disks           []byte
+	Services        []byte
 }
 
 type Session struct {
