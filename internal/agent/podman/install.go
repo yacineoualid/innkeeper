@@ -19,6 +19,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
+	"github.com/yacineoualid/innkeeper/internal/agent/policy"
 	"github.com/yacineoualid/innkeeper/internal/agent/sysfile"
 	"github.com/yacineoualid/innkeeper/internal/agent/webstack"
 )
@@ -133,6 +134,10 @@ func (h *Host) Ensure(ctx context.Context) error {
 		if err := h.install(ctx); err != nil {
 			return err
 		}
+	}
+	// systemd runs Podman, and its output comes back over a pipe.
+	if err := (policy.Policy{Root: h.Root}).Ensure(ctx); err != nil {
+		return err
 	}
 	pause := h.pause()
 	if pause == "" {
