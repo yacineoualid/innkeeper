@@ -391,7 +391,7 @@ For the owner besides, whenever it suits:
   - **What GitHub's runners found then** (2026-12-24), the first to have SELinux, AppArmor and the kernel's limits:
     - *No PHP site and no database tool started on AlmaLinux*: SELinux knows `/run` as `/var/run`, and refused the rule for the PHP sockets.
     - *No backup started on AlmaLinux*: systemd may not make the empty files in the backups' sandbox over which it mounts those that they need. The agent loads a policy module with that one permission (ADR-0028). A service of a backup that fails now also says why.
-    - *A new WordPress or Laravel app answered "forbidden" on AlmaLinux*: its files kept the label of the place where they were made.
+    - *A new WordPress or Laravel app answered "forbidden" on AlmaLinux*: its files kept the label of the place where they were made. They get the right one before they take the site's place.
     - *No container app started on AlmaLinux*, and nothing could be read from a backup: the bus may not pass the agent's pipes on to systemd, which runs Podman with them. The same policy module has the permission.
     - *A backup failed while packages were being installed on AlmaLinux*: SELinux's tools do not wait for each other. The agent tries again.
     - On the way: *an installation in the first minutes of a new Ubuntu server could fail*, as the server updates itself then. The installer and the agent wait for that.
