@@ -158,7 +158,9 @@ func CaddyConfig(c Config) ([]byte, error) {
 							map[string]any{
 								"handler":           "reverse_proxy",
 								"dynamic_upstreams": map[string]any{"source": "innkeeper"},
-								"transport":         map[string]any{"protocol": "innkeeper"},
+								// A backend that does not compress is close by, and the edge
+								// does it (compressor).
+								"transport": map[string]any{"protocol": "innkeeper", "compression": false},
 							},
 						},
 					}},

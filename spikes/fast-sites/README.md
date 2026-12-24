@@ -29,6 +29,14 @@ What it shows:
 - **The edge compresses nothing.** A static site's style sheet is seven times as large as it need be. The same goes for web apps and containers that do not compress by themselves.
 - **Memory** does not decide: Apache took 11 MiB and NGINX 6.
 
+**After the edge learnt to compress** (slice 13's second pull request; 3 seconds each, the same day):
+
+| What | A second | Median | One answer |
+|---|---|---|---|
+| Edge, Apache: style sheet, compressed by Apache | 1,280 | 45 ms | 19,533 bytes |
+| Edge, Apache: style sheet, compressed by the edge | 4,138 | 14 ms | 21,796 bytes |
+| Edge alone (a static site): style sheet | 6,234 | 10 ms | 21,821 bytes |
+
 What WordPress says of its answers, which a cache must heed: for somebody who is signed in, and for the sign-in page and "not found", `Cache-Control: no-cache, must-revalidate, max-age=0, no-store, private`. For everybody else nothing, and no cookie.
 
 Not measured: a shop, a large database, many sites, a real network, and AlmaLinux.

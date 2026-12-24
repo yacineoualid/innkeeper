@@ -410,6 +410,7 @@ For the owner besides, whenever it suits:
   - Its review found that PHP could fill the server's disk through `/tmp`. PHP's `/tmp` counts for the project now.
   - The exit check turns disk limits on in the console, restarts the server from there, and has PHP, the cage and containers stop at a project's limit.
 - P1 slice 13, first pull request: **a design that changes the slice** ([ADR-0032](adr/0032-fast-sites.md), its three questions decided by the owner on 2026-12-24 as recommended). It was to bring NGINX as the faster web server for PHP. Measured with a real WordPress, NGINX is no faster than Apache, as PHP does the work. A page cache is, by a factor of 50 to 1,000. The design puts one into the edge, with compression, which the edge does not do yet.
+- P1 slice 13, second pull request: **the edge compresses text for every site**, with Zstandard or gzip. A static site's style sheet of 143 KB is 22 KB now. For PHP sites the edge does it in Apache's place, three times as fast. What another site makes a visitor's browser ask for stays plain, so that lengths tell nothing.
 
 ## Next
 

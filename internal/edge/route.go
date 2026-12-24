@@ -40,7 +40,8 @@ type Handler struct {
 	// MaxHold is how long a request may wait for a held site (default 5s).
 	MaxHold caddy.Duration `json:"max_hold,omitempty"`
 
-	app *App
+	app      *App
+	compress *compressor
 }
 
 // CaddyModule returns the Caddy module information.
@@ -54,13 +55,16 @@ func (h *Handler) Provision(ctx caddy.Context) error {
 		h.MaxHold = caddy.Duration(5 * time.Second)
 	}
 	var err error
+	if h.compress, err = newCompressor(ctx); err != nil {
+		return err
+	}
 	h.app, err = app(ctx)
 	return err
 }
 
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyhttp.Handler) (err error) {
 	if h.app.isPanel(r.Host) {
-		return h.app.servePanel(w, r, next)
+		return h.compress.serve(w, r, func(w http.ResponseWriter, r *http.Request) error { return h.app.servePanel(w, r, next) })
 	}
 	t := h.app.sh.table
 	var timer *time.Timer
@@ -117,14 +121,22 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 				w.WriteHeader(http.StatusPermanentRedirect)
 				return nil
 			case s.root != "":
-				return serveStatic(w, r, s.home, s.root)
+				return h.compress.serve(w, r, func(w http.ResponseWriter, r *http.Request) error { return serveStatic(w, r, s.home, s.root) })
 			}
 			caddyhttp.SetVar(r.Context(), VarBackend, backend)
 			if owner != nil {
 				caddyhttp.SetVar(r.Context(), VarOwner, *owner)
 			}
 			dropKey(r.Header)
-			return next.ServeHTTP(w, r)
+			return h.compress.serve(w, r, func(w http.ResponseWriter, r *http.Request) error {
+				if owner == nil {
+					// Apache, on this server: the edge compresses for it, at a
+					// third of the work. An app may have compressed its files
+					// long before, so it is asked as the visitor asks.
+					r.Header.Set("Accept-Encoding", "identity")
+				}
+				return next.ServeHTTP(w, r)
+			})
 		}
 		if timer == nil {
 			h.app.sh.held.Add(1)
