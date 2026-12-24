@@ -337,8 +337,8 @@ func (q *Queries) MoveBackupPlace(ctx context.Context, arg MoveBackupPlaceParams
 }
 
 const newestBackupIn = `-- name: NewestBackupIn :one
-SELECT b.id, b.account_id, b.repository_id, b.kind, b.state, b.snapshot, b.files, b.bytes, b.added_bytes, b.problem, b.created_by, b.created_at, b.started_at, b.ended_at, b.while_running FROM backups b JOIN backup_repositories r ON r.id = b.repository_id
-WHERE b.account_id = $1::uuid AND b.snapshot <> '' AND r.place_id = ANY ($2::uuid[])
+SELECT b.id, b.account_id, b.repository_id, b.kind, b.state, b.snapshot, b.files, b.bytes, b.added_bytes, b.problem, b.created_by, b.created_at, b.started_at, b.ended_at, b.while_running, b.gone_at FROM backups b JOIN backup_repositories r ON r.id = b.repository_id
+WHERE b.account_id = $1::uuid AND b.snapshot <> '' AND b.gone_at IS NULL AND r.place_id = ANY ($2::uuid[])
 ORDER BY b.created_at DESC, b.id LIMIT 1
 `
 
@@ -367,6 +367,7 @@ func (q *Queries) NewestBackupIn(ctx context.Context, arg NewestBackupInParams) 
 		&i.StartedAt,
 		&i.EndedAt,
 		&i.WhileRunning,
+		&i.GoneAt,
 	)
 	return i, err
 }

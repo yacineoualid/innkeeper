@@ -265,7 +265,12 @@ func (s *Service) foundBackups(ctx context.Context, q *db.Queries, place uuid.UU
 				return err
 			}
 		}
+		// The database may be from before old ones were removed, or gone ones
+		// were brought back.
 		_, err = q.DeleteGoneBackups(ctx, db.DeleteGoneBackupsParams{RepositoryID: &repo.ID, Snapshots: there})
+		if err == nil {
+			_, err = q.MarkGoneBackups(ctx, db.MarkGoneBackupsParams{RepositoryID: &repo.ID, Snapshots: there, Now: s.cfg.Now()})
+		}
 		return err
 	}
 	if err := put(nil, r.Own); err != nil {

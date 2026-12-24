@@ -90,7 +90,7 @@ SELECT id, kind, directory FROM backup_places ORDER BY created_at, id;
 -- name: NewestBackupIn :one
 -- The one of a project that is the newest in some places.
 SELECT b.* FROM backups b JOIN backup_repositories r ON r.id = b.repository_id
-WHERE b.account_id = @account_id::uuid AND b.snapshot <> '' AND r.place_id = ANY (@places::uuid[])
+WHERE b.account_id = @account_id::uuid AND b.snapshot <> '' AND b.gone_at IS NULL AND r.place_id = ANY (@places::uuid[])
 ORDER BY b.created_at DESC, b.id LIMIT 1;
 
 -- name: RepositoryInPlace :one

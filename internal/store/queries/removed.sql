@@ -29,11 +29,11 @@ ORDER BY a.leaving_since, a.id;
 
 -- name: HasBackups :one
 -- Whether a project has a backup that can be used, in whatever place.
-SELECT EXISTS (SELECT 1 FROM backups WHERE account_id = @account_id::uuid AND snapshot <> '');
+SELECT EXISTS (SELECT 1 FROM backups WHERE account_id = @account_id::uuid AND snapshot <> '' AND gone_at IS NULL);
 
 -- name: NewestBackup :one
 -- The one that brings a removed project back.
-SELECT * FROM backups WHERE account_id = @account_id::uuid AND snapshot <> '' ORDER BY created_at DESC, id LIMIT 1;
+SELECT * FROM backups WHERE account_id = @account_id::uuid AND snapshot <> '' AND gone_at IS NULL ORDER BY created_at DESC, id LIMIT 1;
 
 -- name: HasOpenRestore :one
 SELECT EXISTS (SELECT 1 FROM restores WHERE account_id = @account_id AND state IN ('waiting', 'running'));
@@ -77,7 +77,7 @@ LEFT JOIN LATERAL (
     FROM backups l
     JOIN backup_repositories r ON r.id = l.repository_id
     JOIN backup_places p ON p.id = r.place_id
-    WHERE l.account_id = a.id AND l.snapshot <> ''
+    WHERE l.account_id = a.id AND l.snapshot <> '' AND l.gone_at IS NULL
     ORDER BY l.created_at DESC, l.id LIMIT 1
 ) b ON true
 WHERE a.kept_until IS NOT NULL AND (@id::uuid = '00000000-0000-0000-0000-000000000000' OR a.id = @id)

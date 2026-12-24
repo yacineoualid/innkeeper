@@ -49,7 +49,7 @@ export function goesOn(b: Backup): boolean {
 
 /** Whether something can be put back from a backup. */
 export function usable(b: Backup): boolean {
-  return b.state === BackupState.SUCCEEDED || b.state === BackupState.INCOMPLETE;
+  return !b.goneAt && (b.state === BackupState.SUCCEEDED || b.state === BackupState.INCOMPLETE);
 }
 
 const restoreStates: Record<RestoreState, { label: string; tone: Tone }> = {
@@ -133,6 +133,12 @@ export function describeProblem(p: BackupProblem): { label: string; tone: Tone; 
         label: "Damaged",
         tone: "danger",
         text: `The backups may be damaged.${more} A new backup stores again what is missing.`,
+      };
+    case BackupProblemKind.GONE:
+      return {
+        label: "Gone",
+        tone: "danger",
+        text: `Earlier backups are gone.${more} If nobody did so by hand, somebody else has the key to the place where they are: change it, and see the guide on backups for how a bucket brings them back.`,
       };
     case BackupProblemKind.MISSING:
       return {

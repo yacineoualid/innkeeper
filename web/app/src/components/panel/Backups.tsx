@@ -99,7 +99,7 @@ export function Backups({ projectId, canManage }: { projectId: string; canManage
         )}
         {place && <PlaceNotes place={place} stored={data?.storedBytes ?? 0n} />}
         {data?.problems
-          .filter((p) => p.kind === BackupProblemKind.MISSING)
+          .filter((p) => p.kind === BackupProblemKind.MISSING || p.kind === BackupProblemKind.GONE)
           .map((p) => (
             <Notice key={p.kind} tone="danger">
               {describeProblem(p).text}
@@ -270,7 +270,7 @@ function BackupItem({
     <li className="flex flex-col gap-1 py-3 text-sm">
       <div className="flex flex-wrap items-center gap-2">
         <span className="tabular-nums">{formatTime(b.startedAt ?? b.createdAt)}</span>
-        <Badge tone={tone}>{label}</Badge>
+        {b.goneAt ? <Badge tone="danger">Gone</Badge> : <Badge tone={tone}>{label}</Badge>}
         <span className="text-fg-muted">{backupKinds[b.kind]}</span>
         {onOpen && (
           <Button
@@ -287,6 +287,11 @@ function BackupItem({
       {b.place && b.place !== here && (
         <p className="text-fg-muted">
           In an earlier place, <span className="font-mono text-xs break-all">{b.place}</span>
+        </p>
+      )}
+      {b.goneAt && (
+        <p>
+          On {formatTime(b.goneAt)} it was no longer in its place, and Innkeeper did not delete it.
         </p>
       )}
       {b.problem && <p className="break-words">{b.problem}</p>}

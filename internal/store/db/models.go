@@ -64,6 +64,7 @@ type Backup struct {
 	StartedAt    *time.Time
 	EndedAt      *time.Time
 	WhileRunning bool
+	GoneAt       *time.Time
 }
 
 type BackupPlace struct {

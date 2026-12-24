@@ -230,6 +230,9 @@ func backupMessage(r db.ListBackupsRow) *backupv1.Backup {
 	if r.EndedAt != nil {
 		b.EndedAt = timestamppb.New(*r.EndedAt)
 	}
+	if r.GoneAt != nil {
+		b.GoneAt = timestamppb.New(*r.GoneAt)
+	}
 	return b
 }
 

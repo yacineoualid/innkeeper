@@ -24,6 +24,7 @@ SELECT a.id, a.name, a.created_at, a.nightly_backups,
     ), 'epoch')::timestamptz AS tried_at,
     COALESCE(r.damage, '')::text AS damage,
     COALESCE(r.checked_at, 'epoch')::timestamptz AS checked_at,
+    x.gone, x.gone_at,
     n.name AS server, COALESCE(n.last_seen_at, 'epoch')::timestamptz AS seen_at
 FROM hosting_accounts a
 JOIN nodes n ON n.id = a.node_id
@@ -34,17 +35,22 @@ LEFT JOIN LATERAL (
 ) l ON true
 LEFT JOIN LATERAL (
     SELECT max(b.ended_at) AS ended_at FROM backups b
-    WHERE b.account_id = a.id AND b.kind <> 'before_restore' AND b.state = 'succeeded'
+    WHERE b.account_id = a.id AND b.kind <> 'before_restore' AND b.state = 'succeeded' AND b.gone_at IS NULL
 ) g ON true
-LEFT JOIN backup_repositories r ON r.account_id = a.id AND r.place_id = $1
+CROSS JOIN LATERAL (
+    SELECT count(*) AS gone, COALESCE(max(b.gone_at), 'epoch')::timestamptz AS gone_at FROM backups b
+    WHERE b.account_id = a.id AND b.gone_at >= $1::timestamptz
+) x
+LEFT JOIN backup_repositories r ON r.account_id = a.id AND r.place_id = $2
 WHERE a.removed_at IS NULL AND NOT a.held AND n.removed_at IS NULL
-    AND ($2::uuid = '00000000-0000-0000-0000-000000000000' OR a.id = $2)
+    AND ($3::uuid = '00000000-0000-0000-0000-000000000000' OR a.id = $3)
 ORDER BY a.name
 `
 
 type BackupStandingsParams struct {
-	PlaceID uuid.UUID
-	ID      uuid.UUID
+	GoneSince time.Time
+	PlaceID   uuid.UUID
+	ID        uuid.UUID
 }
 
 type BackupStandingsRow struct {
@@ -59,16 +65,18 @@ type BackupStandingsRow struct {
 	TriedAt        time.Time
 	Damage         string
 	CheckedAt      time.Time
+	Gone           int64
+	GoneAt         time.Time
 	Server         string
 	SeenAt         time.Time
 }
 
 // How each project's backups stand, for those that are or were backed up: the
 // last one that ended, the last good one, the first one tried since, and
-// whether those in the present place are damaged; and its server. Times that are not there are
-// 1970's. The states before restores do not count: they are kept for days only.
+// whether those in the present place are damaged; those that somebody else removed
+// lately; and its server. Times that are not there are 1970's. The states before restores do not count: they are kept for days only.
 func (q *Queries) BackupStandings(ctx context.Context, arg BackupStandingsParams) ([]BackupStandingsRow, error) {
-	rows, err := q.db.Query(ctx, backupStandings, arg.PlaceID, arg.ID)
+	rows, err := q.db.Query(ctx, backupStandings, arg.GoneSince, arg.PlaceID, arg.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -88,6 +96,8 @@ func (q *Queries) BackupStandings(ctx context.Context, arg BackupStandingsParams
 			&i.TriedAt,
 			&i.Damage,
 			&i.CheckedAt,
+			&i.Gone,
+			&i.GoneAt,
 			&i.Server,
 			&i.SeenAt,
 		); err != nil {
@@ -102,12 +112,12 @@ func (q *Queries) BackupStandings(ctx context.Context, arg BackupStandingsParams
 }
 
 const backupToRead = `-- name: BackupToRead :one
-SELECT b.id, b.account_id, b.repository_id, b.kind, b.state, b.snapshot, b.files, b.bytes, b.added_bytes, b.problem, b.created_by, b.created_at, b.started_at, b.ended_at, b.while_running, r.id, r.account_id, r.place_id, r.password_sealed, r.stored_bytes, r.pruned_at, r.checked_at, r.checked_part, r.damage, r.created_at, p.id, p.kind, p.directory, p.endpoint, p.bucket, p.region, p.access_key_id, p.secret_sealed, p.same_disk, p.old_versions, p.tried_at, p.created_at, p.updated_at, a.id AS account_id, a.name AS account_name, a.node_id, a.removed_at
+SELECT b.id, b.account_id, b.repository_id, b.kind, b.state, b.snapshot, b.files, b.bytes, b.added_bytes, b.problem, b.created_by, b.created_at, b.started_at, b.ended_at, b.while_running, b.gone_at, r.id, r.account_id, r.place_id, r.password_sealed, r.stored_bytes, r.pruned_at, r.checked_at, r.checked_part, r.damage, r.created_at, p.id, p.kind, p.directory, p.endpoint, p.bucket, p.region, p.access_key_id, p.secret_sealed, p.same_disk, p.old_versions, p.tried_at, p.created_at, p.updated_at, a.id AS account_id, a.name AS account_name, a.node_id, a.removed_at
 FROM backups b
 JOIN backup_repositories r ON r.id = b.repository_id
 JOIN backup_places p ON p.id = r.place_id
 JOIN hosting_accounts a ON a.id = b.account_id
-WHERE b.id = $1 AND b.snapshot <> ''
+WHERE b.id = $1 AND b.snapshot <> '' AND b.gone_at IS NULL
 `
 
 type BackupToReadRow struct {
@@ -140,6 +150,7 @@ func (q *Queries) BackupToRead(ctx context.Context, id uuid.UUID) (BackupToReadR
 		&i.Backup.StartedAt,
 		&i.Backup.EndedAt,
 		&i.Backup.WhileRunning,
+		&i.Backup.GoneAt,
 		&i.BackupRepository.ID,
 		&i.BackupRepository.AccountID,
 		&i.BackupRepository.PlaceID,
@@ -220,6 +231,27 @@ type DeleteOldFailedBackupsParams struct {
 
 func (q *Queries) DeleteOldFailedBackups(ctx context.Context, arg DeleteOldFailedBackupsParams) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteOldFailedBackups, arg.AccountID, arg.Before)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteRemovedBackups = `-- name: DeleteRemovedBackups :execrows
+DELETE FROM backups
+WHERE repository_id = $1 AND snapshot <> '' AND (snapshot = ANY ($2::text[]) OR gone_at < $3::timestamptz)
+`
+
+type DeleteRemovedBackupsParams struct {
+	RepositoryID *uuid.UUID
+	Removed      []string
+	Before       time.Time
+}
+
+// Backups that the server removed from their repository as they were old, and
+// those that somebody else did long ago.
+func (q *Queries) DeleteRemovedBackups(ctx context.Context, arg DeleteRemovedBackupsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteRemovedBackups, arg.RepositoryID, arg.Removed, arg.Before)
 	if err != nil {
 		return 0, err
 	}
@@ -361,7 +393,7 @@ func (q *Queries) FinishRestore(ctx context.Context, arg FinishRestoreParams) (i
 const insertBackup = `-- name: InsertBackup :one
 INSERT INTO backups (account_id, kind, state, created_by, created_at)
 VALUES ($1, $2, 'waiting', $3, $4)
-RETURNING id, account_id, repository_id, kind, state, snapshot, files, bytes, added_bytes, problem, created_by, created_at, started_at, ended_at, while_running
+RETURNING id, account_id, repository_id, kind, state, snapshot, files, bytes, added_bytes, problem, created_by, created_at, started_at, ended_at, while_running, gone_at
 `
 
 type InsertBackupParams struct {
@@ -395,6 +427,7 @@ func (q *Queries) InsertBackup(ctx context.Context, arg InsertBackupParams) (Bac
 		&i.StartedAt,
 		&i.EndedAt,
 		&i.WhileRunning,
+		&i.GoneAt,
 	)
 	return i, err
 }
@@ -543,7 +576,7 @@ func (q *Queries) InsertRestore(ctx context.Context, arg InsertRestoreParams) (R
 }
 
 const listBackups = `-- name: ListBackups :many
-SELECT b.id, b.account_id, b.repository_id, b.kind, b.state, b.snapshot, b.files, b.bytes, b.added_bytes, b.problem, b.created_by, b.created_at, b.started_at, b.ended_at, b.while_running, COALESCE(p.kind, '')::text AS place_kind, COALESCE(p.directory, '')::text AS directory,
+SELECT b.id, b.account_id, b.repository_id, b.kind, b.state, b.snapshot, b.files, b.bytes, b.added_bytes, b.problem, b.created_by, b.created_at, b.started_at, b.ended_at, b.while_running, b.gone_at, COALESCE(p.kind, '')::text AS place_kind, COALESCE(p.directory, '')::text AS directory,
     COALESCE(p.endpoint, '')::text AS endpoint, COALESCE(p.bucket, '')::text AS bucket
 FROM backups b
 LEFT JOIN backup_repositories r ON r.id = b.repository_id
@@ -574,6 +607,7 @@ type ListBackupsRow struct {
 	StartedAt    *time.Time
 	EndedAt      *time.Time
 	WhileRunning bool
+	GoneAt       *time.Time
 	PlaceKind    string
 	Directory    string
 	Endpoint     string
@@ -605,6 +639,7 @@ func (q *Queries) ListBackups(ctx context.Context, arg ListBackupsParams) ([]Lis
 			&i.StartedAt,
 			&i.EndedAt,
 			&i.WhileRunning,
+			&i.GoneAt,
 			&i.PlaceKind,
 			&i.Directory,
 			&i.Endpoint,
@@ -685,6 +720,27 @@ func (q *Queries) ListRestores(ctx context.Context, accountID uuid.UUID) ([]List
 		return nil, err
 	}
 	return items, nil
+}
+
+const markGoneBackups = `-- name: MarkGoneBackups :execrows
+UPDATE backups SET gone_at = CASE WHEN gone_at IS NULL THEN $1::timestamptz END
+WHERE repository_id = $2 AND snapshot <> '' AND (gone_at IS NOT NULL) = (snapshot = ANY ($3::text[]))
+`
+
+type MarkGoneBackupsParams struct {
+	Now          time.Time
+	RepositoryID *uuid.UUID
+	Snapshots    []string
+}
+
+// Of the backups that should be in a repository, those that are not are gone,
+// and those that are again are not any longer.
+func (q *Queries) MarkGoneBackups(ctx context.Context, arg MarkGoneBackupsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, markGoneBackups, arg.Now, arg.RepositoryID, arg.Snapshots)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const nightlyBackupAccounts = `-- name: NightlyBackupAccounts :many

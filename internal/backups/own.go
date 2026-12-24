@@ -367,7 +367,7 @@ func (s *Service) serverName(ctx context.Context, q *db.Queries) string {
 // ownStanding is how the backups of Innkeeper itself stand, as BackupStandings
 // has it for projects.
 func (s *Service) ownStanding(ctx context.Context, q *db.Queries, p *place) (db.BackupStandingsRow, error) {
-	params := db.OwnBackupStandingParams{Since: s.cfg.Now()}
+	params := db.OwnBackupStandingParams{Since: s.cfg.Now(), GoneSince: s.cfg.Now().Add(-goneTold)}
 	if p.row != nil {
 		params.PlaceID, params.Since = p.row.ID, p.row.CreatedAt
 	}

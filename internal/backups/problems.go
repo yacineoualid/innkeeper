@@ -41,13 +41,16 @@ const (
 
 const topicBackups = "backups"
 
+// guideGone is what to do when backups are gone.
+const guideGone = "https://github.com/yacineoualid/innkeeper/blob/main/docs/admin/backups.md#when-backups-are-gone"
+
 // problems returns what is wrong with a project's backups, or with those of
 // all and of Innkeeper itself, and how many projects are backed up every night.
 func (s *Service) problems(ctx context.Context, q *db.Queries, p *place, account uuid.UUID) ([]*backupv1.BackupProblem, uint32, error) {
 	if p == nil {
 		return nil, 0, nil
 	}
-	params := db.BackupStandingsParams{ID: account}
+	params := db.BackupStandingsParams{ID: account, GoneSince: s.cfg.Now().Add(-goneTold)}
 	if p.row != nil {
 		params.PlaceID = p.row.ID
 	}
@@ -91,6 +94,13 @@ func (s *Service) problems(ctx context.Context, q *db.Queries, p *place, account
 				}
 				add(backupv1.BackupProblemKind_BACKUP_PROBLEM_KIND_MISSING, why, time.Time{})
 			}
+		}
+		if r.Gone > 0 {
+			what := "One backup that should be there is not, and Innkeeper did not delete it."
+			if r.Gone > 1 {
+				what = fmt.Sprintf("%d backups that should be there are not, and Innkeeper did not delete them.", r.Gone)
+			}
+			add(backupv1.BackupProblemKind_BACKUP_PROBLEM_KIND_GONE, what, r.GoneAt)
 		}
 		if r.Damage != "" {
 			add(backupv1.BackupProblemKind_BACKUP_PROBLEM_KIND_DAMAGED, r.Damage, r.CheckedAt)
@@ -233,6 +243,9 @@ func (s *Service) sentenceOf(p *backupv1.BackupProblem) string {
 		out = "The backup of " + at(p.GetAt()) + " is incomplete."
 	case backupv1.BackupProblemKind_BACKUP_PROBLEM_KIND_DAMAGED:
 		out = "The backups may be damaged, as a look at them on " + at(p.GetAt()) + " found. A new backup stores again what is missing."
+	case backupv1.BackupProblemKind_BACKUP_PROBLEM_KIND_GONE:
+		return "Earlier backups are gone, as was found on " + at(p.GetAt()) + ". " + plain(p.GetDetail()) +
+			" If nobody did so by hand, somebody else has the key to the place where they are: " + guideGone
 	default:
 		out = "It has had no good backup yet."
 		if p.GetGoodAt() != nil {

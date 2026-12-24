@@ -37,6 +37,9 @@ const (
 	BackupProblemKind_BACKUP_PROBLEM_KIND_DAMAGED BackupProblemKind = 3
 	// There has been no good backup for 26 hours.
 	BackupProblemKind_BACKUP_PROBLEM_KIND_MISSING BackupProblemKind = 4
+	// Earlier backups are no longer in their place, though Innkeeper did not
+	// remove them. It is told for a week.
+	BackupProblemKind_BACKUP_PROBLEM_KIND_GONE BackupProblemKind = 5
 )
 
 // Enum value maps for BackupProblemKind.
@@ -47,6 +50,7 @@ var (
 		2: "BACKUP_PROBLEM_KIND_INCOMPLETE",
 		3: "BACKUP_PROBLEM_KIND_DAMAGED",
 		4: "BACKUP_PROBLEM_KIND_MISSING",
+		5: "BACKUP_PROBLEM_KIND_GONE",
 	}
 	BackupProblemKind_value = map[string]int32{
 		"BACKUP_PROBLEM_KIND_UNSPECIFIED": 0,
@@ -54,6 +58,7 @@ var (
 		"BACKUP_PROBLEM_KIND_INCOMPLETE":  2,
 		"BACKUP_PROBLEM_KIND_DAMAGED":     3,
 		"BACKUP_PROBLEM_KIND_MISSING":     4,
+		"BACKUP_PROBLEM_KIND_GONE":        5,
 	}
 )
 
@@ -1766,7 +1771,11 @@ type Backup struct {
 	Place string `protobuf:"bytes,11,opt,name=place,proto3" json:"place,omitempty"`
 	// The project's programs could not be paused while its files were read, or
 	// not to the end. A file that was written to just then may be damaged in it.
-	WhileRunning  bool `protobuf:"varint,12,opt,name=while_running,json=whileRunning,proto3" json:"while_running,omitempty"`
+	WhileRunning bool `protobuf:"varint,12,opt,name=while_running,json=whileRunning,proto3" json:"while_running,omitempty"`
+	// Set if it is no longer in its place, though Innkeeper did not remove it: when
+	// that was found. It cannot be used then. If it is there again, this is not
+	// set any longer. It is listed for 30 days.
+	GoneAt        *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=gone_at,json=goneAt,proto3" json:"gone_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1883,6 +1892,13 @@ func (x *Backup) GetWhileRunning() bool {
 		return x.WhileRunning
 	}
 	return false
+}
+
+func (x *Backup) GetGoneAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.GoneAt
+	}
+	return nil
 }
 
 // BackupPlace is where backups go.
@@ -3243,7 +3259,7 @@ const file_innkeeper_backup_v1_backup_proto_rawDesc = "" +
 	"\x19SetNightlyBackupsResponse\"\x17\n" +
 	"\x15GetBackupPlaceRequest\"P\n" +
 	"\x16GetBackupPlaceResponse\x126\n" +
-	"\x05place\x18\x01 \x01(\v2 .innkeeper.backup.v1.BackupPlaceR\x05place\"\xd4\x03\n" +
+	"\x05place\x18\x01 \x01(\v2 .innkeeper.backup.v1.BackupPlaceR\x05place\"\x89\x04\n" +
 	"\x06Backup\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x123\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x1f.innkeeper.backup.v1.BackupKindR\x04kind\x126\n" +
@@ -3260,7 +3276,8 @@ const file_innkeeper_backup_v1_backup_proto_rawDesc = "" +
 	"\aproblem\x18\n" +
 	" \x01(\tR\aproblem\x12\x14\n" +
 	"\x05place\x18\v \x01(\tR\x05place\x12#\n" +
-	"\rwhile_running\x18\f \x01(\bR\fwhileRunning\"\x83\x01\n" +
+	"\rwhile_running\x18\f \x01(\bR\fwhileRunning\x123\n" +
+	"\agone_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\x06goneAt\"\x83\x01\n" +
 	"\vBackupPlace\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1b\n" +
 	"\tsame_disk\x18\x02 \x01(\bR\bsameDisk\x12C\n" +
@@ -3341,13 +3358,14 @@ const file_innkeeper_backup_v1_backup_proto_rawDesc = "" +
 	"\x06folder\x18\b \x01(\tR\x06folder\x12\x18\n" +
 	"\aproblem\x18\t \x01(\tR\aproblem\x12\x14\n" +
 	"\x05whole\x18\n" +
-	" \x01(\bR\x05whole*\xbe\x01\n" +
+	" \x01(\bR\x05whole*\xdc\x01\n" +
 	"\x11BackupProblemKind\x12#\n" +
 	"\x1fBACKUP_PROBLEM_KIND_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aBACKUP_PROBLEM_KIND_FAILED\x10\x01\x12\"\n" +
 	"\x1eBACKUP_PROBLEM_KIND_INCOMPLETE\x10\x02\x12\x1f\n" +
 	"\x1bBACKUP_PROBLEM_KIND_DAMAGED\x10\x03\x12\x1f\n" +
-	"\x1bBACKUP_PROBLEM_KIND_MISSING\x10\x04*\x90\x01\n" +
+	"\x1bBACKUP_PROBLEM_KIND_MISSING\x10\x04\x12\x1c\n" +
+	"\x18BACKUP_PROBLEM_KIND_GONE\x10\x05*\x90\x01\n" +
 	"\n" +
 	"BackupKind\x12\x1b\n" +
 	"\x17BACKUP_KIND_UNSPECIFIED\x10\x00\x12\x17\n" +
@@ -3496,63 +3514,64 @@ var file_innkeeper_backup_v1_backup_proto_depIdxs = []int32{
 	53, // 22: innkeeper.backup.v1.Backup.created_at:type_name -> google.protobuf.Timestamp
 	53, // 23: innkeeper.backup.v1.Backup.started_at:type_name -> google.protobuf.Timestamp
 	53, // 24: innkeeper.backup.v1.Backup.ended_at:type_name -> google.protobuf.Timestamp
-	3,  // 25: innkeeper.backup.v1.BackupPlace.old_versions:type_name -> innkeeper.backup.v1.OldVersions
-	36, // 26: innkeeper.backup.v1.ListBackupFilesResponse.files:type_name -> innkeeper.backup.v1.BackupFile
-	4,  // 27: innkeeper.backup.v1.BackupFile.type:type_name -> innkeeper.backup.v1.BackupFileType
-	53, // 28: innkeeper.backup.v1.BackupFile.modified_at:type_name -> google.protobuf.Timestamp
-	39, // 29: innkeeper.backup.v1.ListBackupDatabasesResponse.databases:type_name -> innkeeper.backup.v1.BackupDatabase
-	42, // 30: innkeeper.backup.v1.ListBackupContainerAppsResponse.apps:type_name -> innkeeper.backup.v1.BackupContainerApp
-	43, // 31: innkeeper.backup.v1.BackupContainerApp.volumes:type_name -> innkeeper.backup.v1.BackupVolume
-	45, // 32: innkeeper.backup.v1.CreateBackupDownloadRequest.database:type_name -> innkeeper.backup.v1.BackupDatabaseName
-	46, // 33: innkeeper.backup.v1.CreateBackupDownloadRequest.volume:type_name -> innkeeper.backup.v1.BackupVolumeName
-	53, // 34: innkeeper.backup.v1.CreateBackupDownloadResponse.expires_at:type_name -> google.protobuf.Timestamp
-	50, // 35: innkeeper.backup.v1.RestoreBackupRequest.items:type_name -> innkeeper.backup.v1.RestoreItem
-	52, // 36: innkeeper.backup.v1.RestoreBackupResponse.restore:type_name -> innkeeper.backup.v1.Restore
-	51, // 37: innkeeper.backup.v1.RestoreItem.database:type_name -> innkeeper.backup.v1.RestoreDatabase
-	53, // 38: innkeeper.backup.v1.Restore.backup_at:type_name -> google.protobuf.Timestamp
-	50, // 39: innkeeper.backup.v1.Restore.items:type_name -> innkeeper.backup.v1.RestoreItem
-	5,  // 40: innkeeper.backup.v1.Restore.state:type_name -> innkeeper.backup.v1.RestoreState
-	53, // 41: innkeeper.backup.v1.Restore.created_at:type_name -> google.protobuf.Timestamp
-	53, // 42: innkeeper.backup.v1.Restore.ended_at:type_name -> google.protobuf.Timestamp
-	6,  // 43: innkeeper.backup.v1.BackupService.ListBackups:input_type -> innkeeper.backup.v1.ListBackupsRequest
-	26, // 44: innkeeper.backup.v1.BackupService.StartBackup:input_type -> innkeeper.backup.v1.StartBackupRequest
-	28, // 45: innkeeper.backup.v1.BackupService.SetNightlyBackups:input_type -> innkeeper.backup.v1.SetNightlyBackupsRequest
-	34, // 46: innkeeper.backup.v1.BackupService.ListBackupFiles:input_type -> innkeeper.backup.v1.ListBackupFilesRequest
-	37, // 47: innkeeper.backup.v1.BackupService.ListBackupDatabases:input_type -> innkeeper.backup.v1.ListBackupDatabasesRequest
-	40, // 48: innkeeper.backup.v1.BackupService.ListBackupContainerApps:input_type -> innkeeper.backup.v1.ListBackupContainerAppsRequest
-	44, // 49: innkeeper.backup.v1.BackupService.CreateBackupDownload:input_type -> innkeeper.backup.v1.CreateBackupDownloadRequest
-	48, // 50: innkeeper.backup.v1.BackupService.RestoreBackup:input_type -> innkeeper.backup.v1.RestoreBackupRequest
-	8,  // 51: innkeeper.backup.v1.BackupService.ListRemovedProjects:input_type -> innkeeper.backup.v1.ListRemovedProjectsRequest
-	11, // 52: innkeeper.backup.v1.BackupService.RestoreProject:input_type -> innkeeper.backup.v1.RestoreProjectRequest
-	13, // 53: innkeeper.backup.v1.BackupService.ReleaseProject:input_type -> innkeeper.backup.v1.ReleaseProjectRequest
-	15, // 54: innkeeper.backup.v1.BackupService.DeleteRemovedProject:input_type -> innkeeper.backup.v1.DeleteRemovedProjectRequest
-	23, // 55: innkeeper.backup.v1.BackupService.ListBackupProblems:input_type -> innkeeper.backup.v1.ListBackupProblemsRequest
-	17, // 56: innkeeper.backup.v1.BackupService.GetOwnBackup:input_type -> innkeeper.backup.v1.GetOwnBackupRequest
-	19, // 57: innkeeper.backup.v1.BackupService.StartOwnBackup:input_type -> innkeeper.backup.v1.StartOwnBackupRequest
-	21, // 58: innkeeper.backup.v1.BackupService.GetRecoveryKit:input_type -> innkeeper.backup.v1.GetRecoveryKitRequest
-	30, // 59: innkeeper.backup.v1.BackupService.GetBackupPlace:input_type -> innkeeper.backup.v1.GetBackupPlaceRequest
-	7,  // 60: innkeeper.backup.v1.BackupService.ListBackups:output_type -> innkeeper.backup.v1.ListBackupsResponse
-	27, // 61: innkeeper.backup.v1.BackupService.StartBackup:output_type -> innkeeper.backup.v1.StartBackupResponse
-	29, // 62: innkeeper.backup.v1.BackupService.SetNightlyBackups:output_type -> innkeeper.backup.v1.SetNightlyBackupsResponse
-	35, // 63: innkeeper.backup.v1.BackupService.ListBackupFiles:output_type -> innkeeper.backup.v1.ListBackupFilesResponse
-	38, // 64: innkeeper.backup.v1.BackupService.ListBackupDatabases:output_type -> innkeeper.backup.v1.ListBackupDatabasesResponse
-	41, // 65: innkeeper.backup.v1.BackupService.ListBackupContainerApps:output_type -> innkeeper.backup.v1.ListBackupContainerAppsResponse
-	47, // 66: innkeeper.backup.v1.BackupService.CreateBackupDownload:output_type -> innkeeper.backup.v1.CreateBackupDownloadResponse
-	49, // 67: innkeeper.backup.v1.BackupService.RestoreBackup:output_type -> innkeeper.backup.v1.RestoreBackupResponse
-	9,  // 68: innkeeper.backup.v1.BackupService.ListRemovedProjects:output_type -> innkeeper.backup.v1.ListRemovedProjectsResponse
-	12, // 69: innkeeper.backup.v1.BackupService.RestoreProject:output_type -> innkeeper.backup.v1.RestoreProjectResponse
-	14, // 70: innkeeper.backup.v1.BackupService.ReleaseProject:output_type -> innkeeper.backup.v1.ReleaseProjectResponse
-	16, // 71: innkeeper.backup.v1.BackupService.DeleteRemovedProject:output_type -> innkeeper.backup.v1.DeleteRemovedProjectResponse
-	24, // 72: innkeeper.backup.v1.BackupService.ListBackupProblems:output_type -> innkeeper.backup.v1.ListBackupProblemsResponse
-	18, // 73: innkeeper.backup.v1.BackupService.GetOwnBackup:output_type -> innkeeper.backup.v1.GetOwnBackupResponse
-	20, // 74: innkeeper.backup.v1.BackupService.StartOwnBackup:output_type -> innkeeper.backup.v1.StartOwnBackupResponse
-	22, // 75: innkeeper.backup.v1.BackupService.GetRecoveryKit:output_type -> innkeeper.backup.v1.GetRecoveryKitResponse
-	31, // 76: innkeeper.backup.v1.BackupService.GetBackupPlace:output_type -> innkeeper.backup.v1.GetBackupPlaceResponse
-	60, // [60:77] is the sub-list for method output_type
-	43, // [43:60] is the sub-list for method input_type
-	43, // [43:43] is the sub-list for extension type_name
-	43, // [43:43] is the sub-list for extension extendee
-	0,  // [0:43] is the sub-list for field type_name
+	53, // 25: innkeeper.backup.v1.Backup.gone_at:type_name -> google.protobuf.Timestamp
+	3,  // 26: innkeeper.backup.v1.BackupPlace.old_versions:type_name -> innkeeper.backup.v1.OldVersions
+	36, // 27: innkeeper.backup.v1.ListBackupFilesResponse.files:type_name -> innkeeper.backup.v1.BackupFile
+	4,  // 28: innkeeper.backup.v1.BackupFile.type:type_name -> innkeeper.backup.v1.BackupFileType
+	53, // 29: innkeeper.backup.v1.BackupFile.modified_at:type_name -> google.protobuf.Timestamp
+	39, // 30: innkeeper.backup.v1.ListBackupDatabasesResponse.databases:type_name -> innkeeper.backup.v1.BackupDatabase
+	42, // 31: innkeeper.backup.v1.ListBackupContainerAppsResponse.apps:type_name -> innkeeper.backup.v1.BackupContainerApp
+	43, // 32: innkeeper.backup.v1.BackupContainerApp.volumes:type_name -> innkeeper.backup.v1.BackupVolume
+	45, // 33: innkeeper.backup.v1.CreateBackupDownloadRequest.database:type_name -> innkeeper.backup.v1.BackupDatabaseName
+	46, // 34: innkeeper.backup.v1.CreateBackupDownloadRequest.volume:type_name -> innkeeper.backup.v1.BackupVolumeName
+	53, // 35: innkeeper.backup.v1.CreateBackupDownloadResponse.expires_at:type_name -> google.protobuf.Timestamp
+	50, // 36: innkeeper.backup.v1.RestoreBackupRequest.items:type_name -> innkeeper.backup.v1.RestoreItem
+	52, // 37: innkeeper.backup.v1.RestoreBackupResponse.restore:type_name -> innkeeper.backup.v1.Restore
+	51, // 38: innkeeper.backup.v1.RestoreItem.database:type_name -> innkeeper.backup.v1.RestoreDatabase
+	53, // 39: innkeeper.backup.v1.Restore.backup_at:type_name -> google.protobuf.Timestamp
+	50, // 40: innkeeper.backup.v1.Restore.items:type_name -> innkeeper.backup.v1.RestoreItem
+	5,  // 41: innkeeper.backup.v1.Restore.state:type_name -> innkeeper.backup.v1.RestoreState
+	53, // 42: innkeeper.backup.v1.Restore.created_at:type_name -> google.protobuf.Timestamp
+	53, // 43: innkeeper.backup.v1.Restore.ended_at:type_name -> google.protobuf.Timestamp
+	6,  // 44: innkeeper.backup.v1.BackupService.ListBackups:input_type -> innkeeper.backup.v1.ListBackupsRequest
+	26, // 45: innkeeper.backup.v1.BackupService.StartBackup:input_type -> innkeeper.backup.v1.StartBackupRequest
+	28, // 46: innkeeper.backup.v1.BackupService.SetNightlyBackups:input_type -> innkeeper.backup.v1.SetNightlyBackupsRequest
+	34, // 47: innkeeper.backup.v1.BackupService.ListBackupFiles:input_type -> innkeeper.backup.v1.ListBackupFilesRequest
+	37, // 48: innkeeper.backup.v1.BackupService.ListBackupDatabases:input_type -> innkeeper.backup.v1.ListBackupDatabasesRequest
+	40, // 49: innkeeper.backup.v1.BackupService.ListBackupContainerApps:input_type -> innkeeper.backup.v1.ListBackupContainerAppsRequest
+	44, // 50: innkeeper.backup.v1.BackupService.CreateBackupDownload:input_type -> innkeeper.backup.v1.CreateBackupDownloadRequest
+	48, // 51: innkeeper.backup.v1.BackupService.RestoreBackup:input_type -> innkeeper.backup.v1.RestoreBackupRequest
+	8,  // 52: innkeeper.backup.v1.BackupService.ListRemovedProjects:input_type -> innkeeper.backup.v1.ListRemovedProjectsRequest
+	11, // 53: innkeeper.backup.v1.BackupService.RestoreProject:input_type -> innkeeper.backup.v1.RestoreProjectRequest
+	13, // 54: innkeeper.backup.v1.BackupService.ReleaseProject:input_type -> innkeeper.backup.v1.ReleaseProjectRequest
+	15, // 55: innkeeper.backup.v1.BackupService.DeleteRemovedProject:input_type -> innkeeper.backup.v1.DeleteRemovedProjectRequest
+	23, // 56: innkeeper.backup.v1.BackupService.ListBackupProblems:input_type -> innkeeper.backup.v1.ListBackupProblemsRequest
+	17, // 57: innkeeper.backup.v1.BackupService.GetOwnBackup:input_type -> innkeeper.backup.v1.GetOwnBackupRequest
+	19, // 58: innkeeper.backup.v1.BackupService.StartOwnBackup:input_type -> innkeeper.backup.v1.StartOwnBackupRequest
+	21, // 59: innkeeper.backup.v1.BackupService.GetRecoveryKit:input_type -> innkeeper.backup.v1.GetRecoveryKitRequest
+	30, // 60: innkeeper.backup.v1.BackupService.GetBackupPlace:input_type -> innkeeper.backup.v1.GetBackupPlaceRequest
+	7,  // 61: innkeeper.backup.v1.BackupService.ListBackups:output_type -> innkeeper.backup.v1.ListBackupsResponse
+	27, // 62: innkeeper.backup.v1.BackupService.StartBackup:output_type -> innkeeper.backup.v1.StartBackupResponse
+	29, // 63: innkeeper.backup.v1.BackupService.SetNightlyBackups:output_type -> innkeeper.backup.v1.SetNightlyBackupsResponse
+	35, // 64: innkeeper.backup.v1.BackupService.ListBackupFiles:output_type -> innkeeper.backup.v1.ListBackupFilesResponse
+	38, // 65: innkeeper.backup.v1.BackupService.ListBackupDatabases:output_type -> innkeeper.backup.v1.ListBackupDatabasesResponse
+	41, // 66: innkeeper.backup.v1.BackupService.ListBackupContainerApps:output_type -> innkeeper.backup.v1.ListBackupContainerAppsResponse
+	47, // 67: innkeeper.backup.v1.BackupService.CreateBackupDownload:output_type -> innkeeper.backup.v1.CreateBackupDownloadResponse
+	49, // 68: innkeeper.backup.v1.BackupService.RestoreBackup:output_type -> innkeeper.backup.v1.RestoreBackupResponse
+	9,  // 69: innkeeper.backup.v1.BackupService.ListRemovedProjects:output_type -> innkeeper.backup.v1.ListRemovedProjectsResponse
+	12, // 70: innkeeper.backup.v1.BackupService.RestoreProject:output_type -> innkeeper.backup.v1.RestoreProjectResponse
+	14, // 71: innkeeper.backup.v1.BackupService.ReleaseProject:output_type -> innkeeper.backup.v1.ReleaseProjectResponse
+	16, // 72: innkeeper.backup.v1.BackupService.DeleteRemovedProject:output_type -> innkeeper.backup.v1.DeleteRemovedProjectResponse
+	24, // 73: innkeeper.backup.v1.BackupService.ListBackupProblems:output_type -> innkeeper.backup.v1.ListBackupProblemsResponse
+	18, // 74: innkeeper.backup.v1.BackupService.GetOwnBackup:output_type -> innkeeper.backup.v1.GetOwnBackupResponse
+	20, // 75: innkeeper.backup.v1.BackupService.StartOwnBackup:output_type -> innkeeper.backup.v1.StartOwnBackupResponse
+	22, // 76: innkeeper.backup.v1.BackupService.GetRecoveryKit:output_type -> innkeeper.backup.v1.GetRecoveryKitResponse
+	31, // 77: innkeeper.backup.v1.BackupService.GetBackupPlace:output_type -> innkeeper.backup.v1.GetBackupPlaceResponse
+	61, // [61:78] is the sub-list for method output_type
+	44, // [44:61] is the sub-list for method input_type
+	44, // [44:44] is the sub-list for extension type_name
+	44, // [44:44] is the sub-list for extension extendee
+	0,  // [0:44] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_backup_v1_backup_proto_init() }

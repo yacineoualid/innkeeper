@@ -417,9 +417,8 @@ func (s *Service) finish(ctx context.Context, b db.OpenBackupsRow, r *agentv1.Ba
 				return err
 			}
 		}
-		if ids := r.GetSnapshots().GetIds(); len(ids) > 0 {
-			_, err := q.DeleteGoneBackups(ctx, db.DeleteGoneBackupsParams{RepositoryID: &repo, Snapshots: ids})
-			return err
+		if there := r.GetSnapshots().GetIds(); len(there) > 0 {
+			return s.settle(ctx, q, repo, there, r.GetRemoved())
 		}
 		return nil
 	})
@@ -432,6 +431,34 @@ func (s *Service) finish(ctx context.Context, b db.OpenBackupsRow, r *agentv1.Ba
 	}
 	level(ctx, "a backup ended", "backup", b.ID, "account", b.AccountName, "state", state, "problem", problem, "damage", r.GetDamage())
 	return nil
+}
+
+// goneKept is how long a backup stays listed that somebody else removed, and
+// goneTold how long that is told. A bucket keeps old versions for 30 days if it
+// is set up as the guide says, so it may come back until then.
+const (
+	goneKept = 30 * 24 * time.Hour
+	goneTold = 7 * 24 * time.Hour
+)
+
+// settle has the list of a repository's backups say what is there. What the
+// server removed itself, as it was old, is not listed any longer. What else is
+// not there, somebody else removed: a thief who has the key of the bucket, or
+// the administrator by hand. That is told, and not taken for well.
+func (s *Service) settle(ctx context.Context, q *db.Queries, repo uuid.UUID, there []string, removed *agentv1.SnapshotList) error {
+	if removed == nil { // an older agent does not say what it removed
+		_, err := q.DeleteGoneBackups(ctx, db.DeleteGoneBackupsParams{RepositoryID: &repo, Snapshots: there})
+		return err
+	}
+	now := s.cfg.Now()
+	if _, err := q.DeleteRemovedBackups(ctx, db.DeleteRemovedBackupsParams{RepositoryID: &repo, Removed: removed.GetIds(), Before: now.Add(-goneKept)}); err != nil {
+		return err
+	}
+	n, err := q.MarkGoneBackups(ctx, db.MarkGoneBackupsParams{RepositoryID: &repo, Snapshots: there, Now: now})
+	if n > 0 {
+		s.log.WarnContext(ctx, "backups are gone from their place, or there again, and Innkeeper did not do that", "repository", repo, "backups", n)
+	}
+	return err
 }
 
 // sentence turns an agent's message into one.

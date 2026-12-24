@@ -94,6 +94,18 @@ WHERE id = @id AND state IN ('waiting', 'running');
 DELETE FROM backups
 WHERE repository_id = @repository_id AND snapshot <> '' AND snapshot <> ALL (@snapshots::text[]);
 
+-- name: DeleteRemovedBackups :execrows
+-- Backups that the server removed from their repository as they were old, and
+-- those that somebody else did long ago.
+DELETE FROM backups
+WHERE repository_id = @repository_id AND snapshot <> '' AND (snapshot = ANY (@removed::text[]) OR gone_at < @before::timestamptz);
+
+-- name: MarkGoneBackups :execrows
+-- Of the backups that should be in a repository, those that are not are gone,
+-- and those that are again are not any longer.
+UPDATE backups SET gone_at = CASE WHEN gone_at IS NULL THEN @now::timestamptz END
+WHERE repository_id = @repository_id AND snapshot <> '' AND (gone_at IS NOT NULL) = (snapshot = ANY (@snapshots::text[]));
+
 -- name: DeleteOldFailedBackups :execrows
 DELETE FROM backups WHERE account_id IS NOT DISTINCT FROM sqlc.narg('account_id') AND state = 'failed' AND created_at < @before;
 
@@ -149,7 +161,7 @@ FROM backups b
 JOIN backup_repositories r ON r.id = b.repository_id
 JOIN backup_places p ON p.id = r.place_id
 JOIN hosting_accounts a ON a.id = b.account_id
-WHERE b.id = @id AND b.snapshot <> '';
+WHERE b.id = @id AND b.snapshot <> '' AND b.gone_at IS NULL;
 
 -- name: OldBackupsBeforeRestores :many
 -- The snapshots of states before restores that were kept long enough.
@@ -193,8 +205,8 @@ WHERE id = @id AND state IN ('waiting', 'running');
 -- name: BackupStandings :many
 -- How each project's backups stand, for those that are or were backed up: the
 -- last one that ended, the last good one, the first one tried since, and
--- whether those in the present place are damaged; and its server. Times that are not there are
--- 1970's. The states before restores do not count: they are kept for days only.
+-- whether those in the present place are damaged; those that somebody else removed
+-- lately; and its server. Times that are not there are 1970's. The states before restores do not count: they are kept for days only.
 SELECT a.id, a.name, a.created_at, a.nightly_backups,
     COALESCE(l.state, '')::text AS last_state,
     COALESCE(l.problem, '')::text AS last_problem,
@@ -206,6 +218,7 @@ SELECT a.id, a.name, a.created_at, a.nightly_backups,
     ), 'epoch')::timestamptz AS tried_at,
     COALESCE(r.damage, '')::text AS damage,
     COALESCE(r.checked_at, 'epoch')::timestamptz AS checked_at,
+    x.gone, x.gone_at,
     n.name AS server, COALESCE(n.last_seen_at, 'epoch')::timestamptz AS seen_at
 FROM hosting_accounts a
 JOIN nodes n ON n.id = a.node_id
@@ -216,8 +229,12 @@ LEFT JOIN LATERAL (
 ) l ON true
 LEFT JOIN LATERAL (
     SELECT max(b.ended_at) AS ended_at FROM backups b
-    WHERE b.account_id = a.id AND b.kind <> 'before_restore' AND b.state = 'succeeded'
+    WHERE b.account_id = a.id AND b.kind <> 'before_restore' AND b.state = 'succeeded' AND b.gone_at IS NULL
 ) g ON true
+CROSS JOIN LATERAL (
+    SELECT count(*) AS gone, COALESCE(max(b.gone_at), 'epoch')::timestamptz AS gone_at FROM backups b
+    WHERE b.account_id = a.id AND b.gone_at >= @gone_since::timestamptz
+) x
 LEFT JOIN backup_repositories r ON r.account_id = a.id AND r.place_id = @place_id
 WHERE a.removed_at IS NULL AND NOT a.held AND n.removed_at IS NULL
     AND (@id::uuid = '00000000-0000-0000-0000-000000000000' OR a.id = @id)

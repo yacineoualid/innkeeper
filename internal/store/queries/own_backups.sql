@@ -38,6 +38,7 @@ SELECT '00000000-0000-0000-0000-000000000000'::uuid AS id, ''::text AS name, @si
     ), 'epoch')::timestamptz AS tried_at,
     COALESCE(r.damage, '')::text AS damage,
     COALESCE(r.checked_at, 'epoch')::timestamptz AS checked_at,
+    x.gone, x.gone_at,
     COALESCE(n.name, '')::text AS server, COALESCE(n.last_seen_at, 'epoch')::timestamptz AS seen_at
 FROM (SELECT 1) one
 LEFT JOIN LATERAL (
@@ -46,8 +47,12 @@ LEFT JOIN LATERAL (
     ORDER BY b.ended_at DESC LIMIT 1
 ) l ON true
 LEFT JOIN LATERAL (
-    SELECT max(b.ended_at) AS ended_at FROM backups b WHERE b.account_id IS NULL AND b.state = 'succeeded'
+    SELECT max(b.ended_at) AS ended_at FROM backups b WHERE b.account_id IS NULL AND b.state = 'succeeded' AND b.gone_at IS NULL
 ) g ON true
+CROSS JOIN LATERAL (
+    SELECT count(*) AS gone, COALESCE(max(b.gone_at), 'epoch')::timestamptz AS gone_at FROM backups b
+    WHERE b.account_id IS NULL AND b.gone_at >= @gone_since::timestamptz
+) x
 LEFT JOIN backup_repositories r ON r.account_id IS NULL AND r.place_id = @place_id
 LEFT JOIN LATERAL (
     SELECT nodes.name, nodes.last_seen_at FROM nodes

@@ -143,7 +143,7 @@ func (q *Queries) HasBackupRepositories(ctx context.Context, accountID uuid.UUID
 }
 
 const hasBackups = `-- name: HasBackups :one
-SELECT EXISTS (SELECT 1 FROM backups WHERE account_id = $1::uuid AND snapshot <> '')
+SELECT EXISTS (SELECT 1 FROM backups WHERE account_id = $1::uuid AND snapshot <> '' AND gone_at IS NULL)
 `
 
 // Whether a project has a backup that can be used, in whatever place.
@@ -310,7 +310,7 @@ func (q *Queries) LeavingAccounts(ctx context.Context) ([]LeavingAccountsRow, er
 }
 
 const newestBackup = `-- name: NewestBackup :one
-SELECT id, account_id, repository_id, kind, state, snapshot, files, bytes, added_bytes, problem, created_by, created_at, started_at, ended_at, while_running FROM backups WHERE account_id = $1::uuid AND snapshot <> '' ORDER BY created_at DESC, id LIMIT 1
+SELECT id, account_id, repository_id, kind, state, snapshot, files, bytes, added_bytes, problem, created_by, created_at, started_at, ended_at, while_running, gone_at FROM backups WHERE account_id = $1::uuid AND snapshot <> '' AND gone_at IS NULL ORDER BY created_at DESC, id LIMIT 1
 `
 
 // The one that brings a removed project back.
@@ -333,6 +333,7 @@ func (q *Queries) NewestBackup(ctx context.Context, accountID uuid.UUID) (Backup
 		&i.StartedAt,
 		&i.EndedAt,
 		&i.WhileRunning,
+		&i.GoneAt,
 	)
 	return i, err
 }
@@ -494,7 +495,7 @@ LEFT JOIN LATERAL (
     FROM backups l
     JOIN backup_repositories r ON r.id = l.repository_id
     JOIN backup_places p ON p.id = r.place_id
-    WHERE l.account_id = a.id AND l.snapshot <> ''
+    WHERE l.account_id = a.id AND l.snapshot <> '' AND l.gone_at IS NULL
     ORDER BY l.created_at DESC, l.id LIMIT 1
 ) b ON true
 WHERE a.kept_until IS NOT NULL AND ($1::uuid = '00000000-0000-0000-0000-000000000000' OR a.id = $1)

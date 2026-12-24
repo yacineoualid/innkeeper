@@ -77,6 +77,36 @@ describe("Backups", () => {
     expect(screen.getAllByText(/The disk is full/)).toHaveLength(1);
   });
 
+  it("says that somebody deleted backups", async () => {
+    const { container } = renderWithApi(
+      <Backups projectId="a1" canManage />,
+      api(
+        create(ListBackupsResponseSchema, {
+          place: here,
+          nightly: true,
+          backups: [
+            backup("b2", BackupState.SUCCEEDED),
+            backup("b1", BackupState.SUCCEEDED, { goneAt: at("2026-12-23T02:00:00Z") }),
+          ],
+          problems: [
+            {
+              kind: BackupProblemKind.GONE,
+              detail: "One backup that should be there is not, and Innkeeper did not delete it.",
+            },
+          ],
+        }),
+      ),
+    );
+    expect(await screen.findByText(/^Earlier backups are gone\. One backup/)).toBeInTheDocument();
+    const [last, gone] = within(screen.getByRole("list", { name: "Backups" })).getAllByRole(
+      "listitem",
+    );
+    expect(last).toHaveTextContent("Done");
+    expect(gone).toHaveTextContent(/Gone.*it was no longer in its place/);
+    expect(screen.getAllByRole("button", { name: /^Look inside/ })).toHaveLength(1);
+    await expectAccessible(container);
+  });
+
   it("lists the backups, and says what they lack", async () => {
     const { container } = renderWithApi(
       <Backups projectId="a1" canManage />,

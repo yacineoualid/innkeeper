@@ -262,6 +262,9 @@ enum BackupProblemKind {
   BACKUP_PROBLEM_KIND_DAMAGED = 3;
   // There has been no good backup for 26 hours.
   BACKUP_PROBLEM_KIND_MISSING = 4;
+  // Earlier backups are no longer in their place, though Innkeeper did not
+  // remove them. It is told for a week.
+  BACKUP_PROBLEM_KIND_GONE = 5;
 }
 
 message StartBackupRequest {
@@ -308,6 +311,10 @@ message Backup {
   // The project's programs could not be paused while its files were read, or
   // not to the end. A file that was written to just then may be damaged in it.
   bool while_running = 12;
+  // Set if it is no longer in its place, though Innkeeper did not remove it: when
+  // that was found. It cannot be used then. If it is there again, this is not
+  // set any longer. It is listed for 30 days.
+  google.protobuf.Timestamp gone_at = 13;
 }
 
 enum BackupKind {

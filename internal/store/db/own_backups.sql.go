@@ -139,7 +139,7 @@ func (q *Queries) InsertRecoveryKey(ctx context.Context, arg InsertRecoveryKeyPa
 }
 
 const listOwnBackups = `-- name: ListOwnBackups :many
-SELECT b.id, b.account_id, b.repository_id, b.kind, b.state, b.snapshot, b.files, b.bytes, b.added_bytes, b.problem, b.created_by, b.created_at, b.started_at, b.ended_at, b.while_running, COALESCE(p.kind, '')::text AS place_kind, COALESCE(p.directory, '')::text AS directory,
+SELECT b.id, b.account_id, b.repository_id, b.kind, b.state, b.snapshot, b.files, b.bytes, b.added_bytes, b.problem, b.created_by, b.created_at, b.started_at, b.ended_at, b.while_running, b.gone_at, COALESCE(p.kind, '')::text AS place_kind, COALESCE(p.directory, '')::text AS directory,
     COALESCE(p.endpoint, '')::text AS endpoint, COALESCE(p.bucket, '')::text AS bucket
 FROM backups b
 LEFT JOIN backup_repositories r ON r.id = b.repository_id
@@ -165,6 +165,7 @@ type ListOwnBackupsRow struct {
 	StartedAt    *time.Time
 	EndedAt      *time.Time
 	WhileRunning bool
+	GoneAt       *time.Time
 	PlaceKind    string
 	Directory    string
 	Endpoint     string
@@ -196,6 +197,7 @@ func (q *Queries) ListOwnBackups(ctx context.Context) ([]ListOwnBackupsRow, erro
 			&i.StartedAt,
 			&i.EndedAt,
 			&i.WhileRunning,
+			&i.GoneAt,
 			&i.PlaceKind,
 			&i.Directory,
 			&i.Endpoint,
@@ -225,7 +227,7 @@ func (q *Queries) NewestProjectRepository(ctx context.Context) (time.Time, error
 }
 
 const openOwnBackup = `-- name: OpenOwnBackup :one
-SELECT id, account_id, repository_id, kind, state, snapshot, files, bytes, added_bytes, problem, created_by, created_at, started_at, ended_at, while_running FROM backups WHERE account_id IS NULL AND state IN ('waiting', 'running')
+SELECT id, account_id, repository_id, kind, state, snapshot, files, bytes, added_bytes, problem, created_by, created_at, started_at, ended_at, while_running, gone_at FROM backups WHERE account_id IS NULL AND state IN ('waiting', 'running')
 `
 
 // The one that waits or runs.
@@ -248,6 +250,7 @@ func (q *Queries) OpenOwnBackup(ctx context.Context) (Backup, error) {
 		&i.StartedAt,
 		&i.EndedAt,
 		&i.WhileRunning,
+		&i.GoneAt,
 	)
 	return i, err
 }
@@ -263,6 +266,7 @@ SELECT '00000000-0000-0000-0000-000000000000'::uuid AS id, ''::text AS name, $1:
     ), 'epoch')::timestamptz AS tried_at,
     COALESCE(r.damage, '')::text AS damage,
     COALESCE(r.checked_at, 'epoch')::timestamptz AS checked_at,
+    x.gone, x.gone_at,
     COALESCE(n.name, '')::text AS server, COALESCE(n.last_seen_at, 'epoch')::timestamptz AS seen_at
 FROM (SELECT 1) one
 LEFT JOIN LATERAL (
@@ -271,9 +275,13 @@ LEFT JOIN LATERAL (
     ORDER BY b.ended_at DESC LIMIT 1
 ) l ON true
 LEFT JOIN LATERAL (
-    SELECT max(b.ended_at) AS ended_at FROM backups b WHERE b.account_id IS NULL AND b.state = 'succeeded'
+    SELECT max(b.ended_at) AS ended_at FROM backups b WHERE b.account_id IS NULL AND b.state = 'succeeded' AND b.gone_at IS NULL
 ) g ON true
-LEFT JOIN backup_repositories r ON r.account_id IS NULL AND r.place_id = $2
+CROSS JOIN LATERAL (
+    SELECT count(*) AS gone, COALESCE(max(b.gone_at), 'epoch')::timestamptz AS gone_at FROM backups b
+    WHERE b.account_id IS NULL AND b.gone_at >= $2::timestamptz
+) x
+LEFT JOIN backup_repositories r ON r.account_id IS NULL AND r.place_id = $3
 LEFT JOIN LATERAL (
     SELECT nodes.name, nodes.last_seen_at FROM nodes
     WHERE nodes.removed_at IS NULL AND 'control' = ANY (nodes.roles) ORDER BY nodes.enrolled_at, nodes.id LIMIT 1
@@ -281,8 +289,9 @@ LEFT JOIN LATERAL (
 `
 
 type OwnBackupStandingParams struct {
-	Since   time.Time
-	PlaceID uuid.UUID
+	Since     time.Time
+	GoneSince time.Time
+	PlaceID   uuid.UUID
 }
 
 type OwnBackupStandingRow struct {
@@ -297,13 +306,15 @@ type OwnBackupStandingRow struct {
 	TriedAt        time.Time
 	Damage         string
 	CheckedAt      time.Time
+	Gone           int64
+	GoneAt         time.Time
 	Server         string
 	SeenAt         time.Time
 }
 
 // As BackupStandings has it for projects.
 func (q *Queries) OwnBackupStanding(ctx context.Context, arg OwnBackupStandingParams) (OwnBackupStandingRow, error) {
-	row := q.db.QueryRow(ctx, ownBackupStanding, arg.Since, arg.PlaceID)
+	row := q.db.QueryRow(ctx, ownBackupStanding, arg.Since, arg.GoneSince, arg.PlaceID)
 	var i OwnBackupStandingRow
 	err := row.Scan(
 		&i.ID,
@@ -317,6 +328,8 @@ func (q *Queries) OwnBackupStanding(ctx context.Context, arg OwnBackupStandingPa
 		&i.TriedAt,
 		&i.Damage,
 		&i.CheckedAt,
+		&i.Gone,
+		&i.GoneAt,
 		&i.Server,
 		&i.SeenAt,
 	)

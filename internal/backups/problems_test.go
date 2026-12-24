@@ -5,10 +5,12 @@ package backups
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
@@ -244,6 +246,77 @@ func TestDamageIsAProblem(t *testing.T) {
 	// It does not count against another place.
 	h.mustSave(directory("/srv/c"), "")
 	h.wantProblems("")
+}
+
+// TestBackupsAreGone: a thief with the bucket's key deletes backups. The next one
+// goes well, and that must not hide it.
+func TestBackupsAreGone(t *testing.T) {
+	h, sv := newHarness(t)
+	o := h.listen()
+	h.mustSave(directory("/srv/b"), "")
+	p := h.addProject("alice", h.node, 0)
+	made := func(id string, there, removed []string) {
+		t.Helper()
+		h.now = h.now.Add(time.Hour)
+		if err := h.manual(p); err != nil {
+			t.Fatal(err)
+		}
+		h.step()
+		sv.end(&agentv1.BackupResult{Snapshot: id, Snapshots: &agentv1.SnapshotList{Ids: there}, Removed: &agentv1.SnapshotList{Ids: removed}})
+		h.step()
+	}
+	gone := func() (out []string) {
+		for _, b := range h.list(p).GetBackups() {
+			out = append(out, fmt.Sprint(b.GetGoneAt() != nil))
+		}
+		return out
+	}
+	made("s1", []string{"s1"}, nil)
+	made("s2", []string{"s1", "s2"}, nil)
+	// What the server removes itself is no reason to worry.
+	made("s3", []string{"s2", "s3"}, []string{"s1"})
+	if got := gone(); !slices.Equal(got, []string{"false", "false"}) {
+		t.Errorf("gone: %v", got)
+	}
+	h.wantProblems("")
+	h.now = h.now.Add(time.Minute)
+	made("s4", []string{"s4"}, nil)
+	if got := gone(); !slices.Equal(got, []string{"false", "true", "true"}) {
+		t.Errorf("gone: %v", got)
+	}
+	h.wantProblems("alice gone 2 backups that should be there are not, and Innkeeper did not delete them.")
+	h.now = h.now.Add(time.Minute)
+	h.step()
+	if n := len(o.emails); n != 1 || !strings.Contains(o.emails[0][1], "Earlier backups are gone, as was found on 10 June 2026 at 16:01 CEST. 2 backups that should be there are not, and Innkeeper did not delete them. If nobody did so by hand, somebody else has the key") {
+		t.Errorf("%d emails: %q", n, o.emails)
+	}
+	// They cannot be used, and are listed until they come back.
+	lost := h.list(p).GetBackups()[1].GetId()
+	if _, err := h.svc.ListBackupFiles(h.owner, &backupv1.ListBackupFilesRequest{BackupId: lost}); connect.CodeOf(err) != connect.CodeNotFound {
+		t.Errorf("what is gone can be read: %v", err)
+	}
+	made("s5", []string{"s2", "s3", "s4", "s5"}, nil)
+	if got := gone(); !slices.Equal(got, []string{"false", "false", "false", "false"}) {
+		t.Errorf("after they came back: %v", got)
+	}
+	h.wantProblems("")
+	// One that does not come back is told for a week, and listed for a month.
+	made("s6", []string{"s3", "s4", "s5", "s6"}, nil)
+	h.wantProblems("alice gone One backup that should be there is not, and Innkeeper did not delete it.")
+	if _, err := h.svc.SetNightlyBackups(h.owner, &backupv1.SetNightlyBackupsRequest{AccountId: p}); err != nil {
+		t.Fatal(err)
+	}
+	h.now = h.now.Add(goneTold + time.Minute)
+	h.wantProblems("")
+	made("s7", []string{"s3", "s4", "s5", "s6", "s7"}, nil)
+	if got := gone(); len(got) != 6 {
+		t.Errorf("after a week: %v", got)
+	}
+	h.now = h.now.Add(goneKept)
+	made("s8", []string{"s3", "s4", "s5", "s6", "s7", "s8"}, nil)
+	if got := gone(); len(got) != 6 || slices.Contains(got, "true") {
+		t.Errorf("after a month: %v", got)
+	}
 }
 
 func TestManyProblems(t *testing.T) {

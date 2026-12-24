@@ -9986,7 +9986,11 @@ type BackupResult struct {
 	// The project's programs did not stand still while its files were read, or
 	// not to the end: a file that was written to just then may be damaged in
 	// the backup.
-	WhileRunning  bool `protobuf:"varint,12,opt,name=while_running,json=whileRunning,proto3" json:"while_running,omitempty"`
+	WhileRunning bool `protobuf:"varint,12,opt,name=while_running,json=whileRunning,proto3" json:"while_running,omitempty"`
+	// The IDs of the snapshots that the server removed itself, as they were old
+	// or as it was asked to. What else is no longer among snapshots, somebody
+	// else removed. Not set if snapshots is not.
+	Removed       *SnapshotList `protobuf:"bytes,13,opt,name=removed,proto3" json:"removed,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -10103,6 +10107,13 @@ func (x *BackupResult) GetWhileRunning() bool {
 		return x.WhileRunning
 	}
 	return false
+}
+
+func (x *BackupResult) GetRemoved() *SnapshotList {
+	if x != nil {
+		return x.Removed
+	}
+	return nil
 }
 
 type SnapshotList struct {
@@ -11897,7 +11908,7 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
 	"\aaccount\x18\x02 \x01(\tR\aaccount\"N\n" +
 	"\x12ReadBackupResponse\x128\n" +
-	"\x06result\x18\x01 \x01(\v2 .innkeeper.agent.v1.BackupResultR\x06result\"\xfd\x02\n" +
+	"\x06result\x18\x01 \x01(\v2 .innkeeper.agent.v1.BackupResultR\x06result\"\xb9\x03\n" +
 	"\fBackupResult\x12\x18\n" +
 	"\aproblem\x18\x01 \x01(\tR\aproblem\x12\x1a\n" +
 	"\bsnapshot\x18\x02 \x01(\tR\bsnapshot\x12\x14\n" +
@@ -11912,7 +11923,8 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\achecked\x18\n" +
 	" \x01(\bR\achecked\x12\x16\n" +
 	"\x06damage\x18\v \x01(\tR\x06damage\x12#\n" +
-	"\rwhile_running\x18\f \x01(\bR\fwhileRunning\" \n" +
+	"\rwhile_running\x18\f \x01(\bR\fwhileRunning\x12:\n" +
+	"\aremoved\x18\r \x01(\v2 .innkeeper.agent.v1.SnapshotListR\aremoved\" \n" +
 	"\fSnapshotList\x12\x10\n" +
 	"\x03ids\x18\x01 \x03(\tR\x03ids\"\xb7\x01\n" +
 	"\fBackupSource\x12\x18\n" +
@@ -12346,32 +12358,33 @@ var file_innkeeper_agent_v1_agent_proto_depIdxs = []int32{
 	125, // 166: innkeeper.agent.v1.StartOwnBackupRequest.keep:type_name -> innkeeper.agent.v1.BackupRetention
 	130, // 167: innkeeper.agent.v1.ReadBackupResponse.result:type_name -> innkeeper.agent.v1.BackupResult
 	131, // 168: innkeeper.agent.v1.BackupResult.snapshots:type_name -> innkeeper.agent.v1.SnapshotList
-	120, // 169: innkeeper.agent.v1.BackupSource.place:type_name -> innkeeper.agent.v1.BackupPlace
-	132, // 170: innkeeper.agent.v1.ListBackupFilesRequest.source:type_name -> innkeeper.agent.v1.BackupSource
-	135, // 171: innkeeper.agent.v1.ListBackupFilesResponse.files:type_name -> innkeeper.agent.v1.BackupFile
-	2,   // 172: innkeeper.agent.v1.BackupFile.type:type_name -> innkeeper.agent.v1.BackupFileType
-	150, // 173: innkeeper.agent.v1.BackupFile.modified_at:type_name -> google.protobuf.Timestamp
-	132, // 174: innkeeper.agent.v1.StartRestoreRequest.source:type_name -> innkeeper.agent.v1.BackupSource
-	137, // 175: innkeeper.agent.v1.StartRestoreRequest.items:type_name -> innkeeper.agent.v1.RestoreItem
-	138, // 176: innkeeper.agent.v1.RestoreItem.database:type_name -> innkeeper.agent.v1.RestoreDatabase
-	142, // 177: innkeeper.agent.v1.ReadRestoreResponse.result:type_name -> innkeeper.agent.v1.RestoreResult
-	120, // 178: innkeeper.agent.v1.DeleteRepositoryRequest.place:type_name -> innkeeper.agent.v1.BackupPlace
-	132, // 179: innkeeper.agent.v1.DownloadBackupRequest.source:type_name -> innkeeper.agent.v1.BackupSource
-	146, // 180: innkeeper.agent.v1.DownloadBackupRequest.database:type_name -> innkeeper.agent.v1.BackupDatabase
-	2,   // 181: innkeeper.agent.v1.DownloadBackupResponse.type:type_name -> innkeeper.agent.v1.BackupFileType
-	8,   // 182: innkeeper.agent.v1.EnrollmentService.Enroll:input_type -> innkeeper.agent.v1.EnrollRequest
-	10,  // 183: innkeeper.agent.v1.AgentService.Connect:input_type -> innkeeper.agent.v1.ConnectRequest
-	118, // 184: innkeeper.agent.v1.AgentService.RenewCertificate:input_type -> innkeeper.agent.v1.RenewCertificateRequest
-	82,  // 185: innkeeper.agent.v1.AgentService.Tunnel:input_type -> innkeeper.agent.v1.TunnelRequest
-	9,   // 186: innkeeper.agent.v1.EnrollmentService.Enroll:output_type -> innkeeper.agent.v1.EnrollResponse
-	20,  // 187: innkeeper.agent.v1.AgentService.Connect:output_type -> innkeeper.agent.v1.ConnectResponse
-	119, // 188: innkeeper.agent.v1.AgentService.RenewCertificate:output_type -> innkeeper.agent.v1.RenewCertificateResponse
-	83,  // 189: innkeeper.agent.v1.AgentService.Tunnel:output_type -> innkeeper.agent.v1.TunnelResponse
-	186, // [186:190] is the sub-list for method output_type
-	182, // [182:186] is the sub-list for method input_type
-	182, // [182:182] is the sub-list for extension type_name
-	182, // [182:182] is the sub-list for extension extendee
-	0,   // [0:182] is the sub-list for field type_name
+	131, // 169: innkeeper.agent.v1.BackupResult.removed:type_name -> innkeeper.agent.v1.SnapshotList
+	120, // 170: innkeeper.agent.v1.BackupSource.place:type_name -> innkeeper.agent.v1.BackupPlace
+	132, // 171: innkeeper.agent.v1.ListBackupFilesRequest.source:type_name -> innkeeper.agent.v1.BackupSource
+	135, // 172: innkeeper.agent.v1.ListBackupFilesResponse.files:type_name -> innkeeper.agent.v1.BackupFile
+	2,   // 173: innkeeper.agent.v1.BackupFile.type:type_name -> innkeeper.agent.v1.BackupFileType
+	150, // 174: innkeeper.agent.v1.BackupFile.modified_at:type_name -> google.protobuf.Timestamp
+	132, // 175: innkeeper.agent.v1.StartRestoreRequest.source:type_name -> innkeeper.agent.v1.BackupSource
+	137, // 176: innkeeper.agent.v1.StartRestoreRequest.items:type_name -> innkeeper.agent.v1.RestoreItem
+	138, // 177: innkeeper.agent.v1.RestoreItem.database:type_name -> innkeeper.agent.v1.RestoreDatabase
+	142, // 178: innkeeper.agent.v1.ReadRestoreResponse.result:type_name -> innkeeper.agent.v1.RestoreResult
+	120, // 179: innkeeper.agent.v1.DeleteRepositoryRequest.place:type_name -> innkeeper.agent.v1.BackupPlace
+	132, // 180: innkeeper.agent.v1.DownloadBackupRequest.source:type_name -> innkeeper.agent.v1.BackupSource
+	146, // 181: innkeeper.agent.v1.DownloadBackupRequest.database:type_name -> innkeeper.agent.v1.BackupDatabase
+	2,   // 182: innkeeper.agent.v1.DownloadBackupResponse.type:type_name -> innkeeper.agent.v1.BackupFileType
+	8,   // 183: innkeeper.agent.v1.EnrollmentService.Enroll:input_type -> innkeeper.agent.v1.EnrollRequest
+	10,  // 184: innkeeper.agent.v1.AgentService.Connect:input_type -> innkeeper.agent.v1.ConnectRequest
+	118, // 185: innkeeper.agent.v1.AgentService.RenewCertificate:input_type -> innkeeper.agent.v1.RenewCertificateRequest
+	82,  // 186: innkeeper.agent.v1.AgentService.Tunnel:input_type -> innkeeper.agent.v1.TunnelRequest
+	9,   // 187: innkeeper.agent.v1.EnrollmentService.Enroll:output_type -> innkeeper.agent.v1.EnrollResponse
+	20,  // 188: innkeeper.agent.v1.AgentService.Connect:output_type -> innkeeper.agent.v1.ConnectResponse
+	119, // 189: innkeeper.agent.v1.AgentService.RenewCertificate:output_type -> innkeeper.agent.v1.RenewCertificateResponse
+	83,  // 190: innkeeper.agent.v1.AgentService.Tunnel:output_type -> innkeeper.agent.v1.TunnelResponse
+	187, // [187:191] is the sub-list for method output_type
+	183, // [183:187] is the sub-list for method input_type
+	183, // [183:183] is the sub-list for extension type_name
+	183, // [183:183] is the sub-list for extension extendee
+	0,   // [0:183] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_agent_v1_agent_proto_init() }

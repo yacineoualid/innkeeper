@@ -1448,6 +1448,10 @@ message BackupResult {
   // not to the end: a file that was written to just then may be damaged in
   // the backup.
   bool while_running = 12;
+  // The IDs of the snapshots that the server removed itself, as they were old
+  // or as it was asked to. What else is no longer among snapshots, somebody
+  // else removed. Not set if snapshots is not.
+  SnapshotList removed = 13;
 }
 
 message SnapshotList {

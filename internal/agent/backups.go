@@ -372,7 +372,7 @@ func (b *backups) read(r *agentv1.ReadBackupRequest) *agentv1.AgentResponse {
 			StoredBytes: got.Stored, Pruned: got.Pruned, Checked: got.Checked, Damage: got.Damage, WhileRunning: got.WhileRunning,
 		}
 		if got.Snapshots != nil {
-			out.Result.Snapshots = &agentv1.SnapshotList{Ids: got.Snapshots}
+			out.Result.Snapshots, out.Result.Removed = &agentv1.SnapshotList{Ids: got.Snapshots}, &agentv1.SnapshotList{Ids: got.Removed}
 		}
 	}
 	return &agentv1.AgentResponse{Result: &agentv1.AgentResponse_ReadBackup{ReadBackup: out}}
