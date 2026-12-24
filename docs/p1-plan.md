@@ -132,7 +132,7 @@ Sizes are rough: **S** is about one pull request, **M** two or three, **L** four
 - Email alerts on a few fixed rules: a disk filling up, a failed backup, a site down (D5).
 - Firewall: the ports of each role, in nftables, shown in the console.
 - Guard: bans by address after failed panel and SSH logins.
-- Design: [ADR-0029](adr/0029-monitoring-firewall-and-guard.md), proposed on 2026-12-24, with five questions for the owner. Its pull requests: numbers of servers and projects; of sites; alerts, the check of sites and a watchdog; the firewall; Guard; the threat note, the guides and the attacks.
+- Design: [ADR-0029](adr/0029-monitoring-firewall-and-guard.md), its five questions decided by the owner on 2026-12-24 as recommended. VictoriaMetrics waits until there are many servers (ADR-0007, decision 6). Its pull requests: numbers of servers and projects; of sites; alerts, the check of sites and a watchdog; the firewall; Guard; the threat note, the guides and the attacks.
 
 ### 11. The exit check and v0.1 alpha (S)
 

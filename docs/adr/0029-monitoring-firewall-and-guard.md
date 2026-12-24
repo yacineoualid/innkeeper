@@ -110,7 +110,9 @@ Facts that shape the design (the lab is below):
 
 ## Questions for the owner
 
-| | Question | Recommended |
+The owner took all five recommendations on 2026-12-24.
+
+| | Question | Recommended and decided |
 |---|---|---|
 | Q1 | **Where the numbers are kept** (changes an accepted decision, ADR-0007). (a) In PostgreSQL for now, and in VictoriaMetrics when there are many servers. (b) In VictoriaMetrics from the start. | **(a)**. One service less to install, update, protect and give memory to on a small server. (b) fits better from some thousands of sites on. |
 | Q2 | **The firewall on a new server.** (a) On from the start, if no other firewall runs. (b) Off, until the owner turns it on. | **(a)**. Whoever does not think of it needs it most. What a project opens by accident is then not open to the world. |
