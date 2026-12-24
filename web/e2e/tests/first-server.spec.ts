@@ -1134,6 +1134,28 @@ test("shows what the project and the server do", async () => {
   expect((await numbers("Memory", 1)).length).toBeGreaterThan(0);
   await expect(card("Use of the server").getByText(/^Allowance: [\d.]+$/)).toBeVisible();
 
+  // The edge counts the visits to a site, by how they went.
+  const visits = async () => {
+    await openProject();
+    await choose(card("Requests"), "Hour");
+    await card("Requests").getByRole("button", { name: site.name, exact: true }).click();
+    const chart = `${site.name}: requests a minute`;
+    await expect(page.getByRole("figure", { name: chart })).toBeVisible();
+    const sums: number[] = [];
+    for (const column of [1, 2, 3]) {
+      sums.push(Math.round((await numbers(chart, column)).reduce((a, b) => a + b, 0)));
+    }
+    return sums;
+  };
+  const before = await visits();
+  systemCheck("numbers-visits", account, uid, site.domain);
+  await expect
+    .poll(async () => (await visits()).map((n, i) => n - (before[i] ?? 0)), {
+      timeout: 3 * 60_000,
+      intervals: [10_000],
+    })
+    .toEqual([9, 5, 0]);
+
   await page.goto("/console/servers");
   await page.getByRole("list", { name: "Servers" }).getByRole("link").first().click();
   await expect(page.getByRole("meter", { name: "Memory" })).toBeVisible();

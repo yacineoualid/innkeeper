@@ -23,6 +23,23 @@ There is nothing to set up. The first numbers of a server come two minutes after
 
 If programs were ended because no memory was left, a notice above the charts says how many. See `journalctl -k -g 'Out of memory'` on the server for which ones.
 
+## The sites of a project
+
+**Panel → the project → Requests** has a table with all sites of the project, and charts for the one that you choose:
+
+| | What it means |
+|---|---|
+| Requests a minute | *Answered* are all that went well, with those that were sent to another address, such as from `www.` *Not found or refused* are answers from 400 to 499: a page that is not there, or a visitor who may not see it. Robots that try addresses cause most of them. *Failed* are answers from 500 on: **the site's own fault** |
+| Time until the answer | How long the first byte took: half of all answers took at most the first line's time, and 95 in 100 at most the second one's. The edge counts in steps (50, 100, 250 and 500 ms, 1, 2.5 and 5 s), so these are good estimates, and what took longer than 5 s is shown as up to 10 s |
+| Sent | Without what goes through a WebSocket |
+
+- **The edge counts the answers, and keeps nothing about visitors**: no addresses, no pages, no browsers. For statistics about visitors, install an app such as Umami from the [catalogue](app-catalogue.md).
+- Every page, picture and script is a request of its own, so this is not the number of visitors.
+- What visitors ask for while a site is [closed](app-catalogue.md) is not counted, nor are requests from programs on the server to `127.0.0.1`.
+- To see which pages failed, open the [site's logs](apache-and-php.md).
+
+The page of a server has the requests to all its sites together.
+
 ## A project
 
 **Panel → the project → Use of the server**: processors, memory, and reading and writing, for everything that runs as the project: PHP, web apps, workers, jobs, containers, SSH and the terminal. A dashed line shows [what it may use](hosting-accounts.md).
