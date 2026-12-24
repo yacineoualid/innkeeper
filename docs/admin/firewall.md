@@ -64,12 +64,14 @@ The firewall stays off until somebody chooses its settings anew in Innkeeper's c
 - If the rules disappear, as when `nftables.service` is restarted, the agent loads them again within half a minute.
 - The [ports of web apps](processes.md) have a rule of their own, which stays with the firewall off, too.
 - A firewall of your provider, in front of the server, is apart from this. A port must be open in both.
+- **It stays as it is if you remove the server from Innkeeper**, or the agent's package. Run `sudo innkeeperd firewall off` first. Without the package: `sudo systemctl disable --now innkeeper-firewall && sudo nft delete table inet innkeeper-firewall`.
 
 ## When something is wrong
 
 | What you see | What to do |
 |---|---|
 | A program cannot be reached from outside | Open its port here, and in the provider's firewall |
+| A Docker container of your own cannot reach a program on the server itself | It comes from outside, too, as far as the server is concerned. Open the program's port **Only from** Docker's networks, such as `172.16.0.0/12` |
 | "Another one runs", but you want Innkeeper's | `sudo ufw disable`, or `sudo systemctl disable --now firewalld` |
 | "The port that sshd listens on could not be found" | `sudo sshd -T` says what is wrong with sshd's settings |
 | "nftables is not installed" | `sudo apt install nftables`, or `sudo dnf install nftables` |

@@ -336,6 +336,11 @@ For the owner, besides the reviews:
   - Emails: what begins together comes in one, one a day while it lasts, and one when it is over. What comes and goes is told of three times a day, so that a restless site fills nobody's mailbox. The ADR had not thought of that.
   - A **watchdog** outside is called every minute, if Settings has its address, so that somebody hears of it when Innkeeper itself is gone.
   - *The server checks*: a site that breaks, a disk that fills up, both emails, and a watchdog (`alerts.sh`).
+- P1 slice 10, fourth pull request: **a firewall** ([guide](admin/firewall.md)). It is a table of its own in nftables that closes a server but for SSH (the port that sshd is found on), the sites, the panel, the agents' port while there are other servers, and ports that somebody opens, for everyone or for some addresses (`internal/agent/firewall.go`, `internal/firewall`, migration 00032).
+  - **On from the start on new servers**, unless `ufw` or `firewalld` runs, which keep the say, or other programs can be reached, which the console then asks about. On servers that are there already, it stays off until somebody turns it on.
+  - **Nobody locks themselves out**: what closes anything is tried for two minutes, and without **Keep** the server goes back by itself. A timer of systemd's does that, so it works with the agent stopped. `innkeeperd firewall off` is the way out on the server.
+  - *The server checks* look at the server from another network, a namespace beside it (`firewall.sh`).
+  - Not tried: IPv6, as the lab's kernel has none, and `ufw` and `firewalld` themselves, whose words the unit tests have.
 
 ## Next (P0)
 
