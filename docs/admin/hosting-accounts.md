@@ -89,11 +89,22 @@ The account shows **Removing** until its server confirms, then leaves the list. 
 
 The **Customer panel** (`/panel`) shows the same accounts as **projects**: on a personal server, each project is a hosting account, so its sites and apps are isolated and limited like the account. Anyone whose role can see hosting accounts sees the projects; those who can manage them can create one there, with the default limits, by its name alone.
 
-Each project's page shows its state, its server, its user and home directory, and its limits. Changing limits and removing a project stay in the Admin console for now.
+Each project's page has six sections. Each has an address of its own, so you can bookmark it or send it to a colleague, and the links in Innkeeper's emails lead to the right one:
+
+| Section | What is there |
+|---|---|
+| **Overview** | The sites with their addresses, what the project uses, and its server, user, home directory and limits |
+| **Sites** | [Sites](#sites), their domains and logs, [WordPress](wordpress.md), and the [requests](monitoring.md#the-sites-of-a-project) they get |
+| **Apps** | The [app catalogue](app-catalogue.md), [apps, workers and scheduled jobs](processes.md), and [container apps](container-apps.md) |
+| **Databases** | [Databases, their users](databases.md), phpMyAdmin and Adminer |
+| **Files and access** | [Files, the terminal, and SSH keys](ssh-and-files.md) |
+| **Backups** | [Backups](backups.md), and what was put back |
+
+What needs attention, such as a site that does not work, shows above all of them. An upload, an open terminal or a half-filled form goes on while you look at another section of the same project. Changing limits and removing a project stay in the Admin console for now.
 
 ### Sites
 
-A project's **Sites and apps** section holds its sites ([ADR-0020](../adr/0020-sites-and-the-edge-routing-table.md)). A site runs **static files**, served by the edge, or **PHP** ([ADR-0021](../adr/0021-php-sites.md)); apps follow in P1.
+A project's **Sites** section holds its sites ([ADR-0020](../adr/0020-sites-and-the-edge-routing-table.md)). A site runs **static files**, served by the edge, or **PHP** ([ADR-0021](../adr/0021-php-sites.md)); apps follow in P1.
 
 - **New site**: a name (3 to 32 lowercase letters, digits and hyphens, unique in the project) and, optionally, a first domain. **Also www.** adds `www.<domain>`, which redirects to it. A site's files go in `~/sites/<name>/public` in the project's home.
 - **Domains**: the first domain is the site's primary domain; others can be added, each with its `www.` alias. A domain belongs to one site in the whole installation. The primary domain can be removed only once it is the site's last.

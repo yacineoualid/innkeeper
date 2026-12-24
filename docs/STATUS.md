@@ -368,6 +368,9 @@ For the owner, besides the reviews:
   - *New certificates show within seconds*: the agent looks every 5 seconds whether the edge has another one. Before, it said so with its look at everything, every 10 minutes, and working sites had "No certificate yet" beside them.
   - *AlmaLinux*: MariaDB's socket is in a folder of its own, as on Ubuntu, with a link at the old place. An app that runs finds the database again after MariaDB has restarted. Projects have `git`.
   - The console leads to the projects, and speaks of later versions instead of milestones. The checklist asks for a domain for the panel.
+- P1 slice 11, fourth pull request: **the project's page in sections** (ADR-0030, decision 7): Overview, Sites, Apps, Databases, Files and access, Backups. Each has an address of its own, to which the emails and the console's notices lead.
+  - An empty project's overview offers the two ways to begin: an app from the catalogue, or a site.
+  - A section that was opened stays, out of sight, while somebody looks at another one: uploads, terminals and half-filled forms go on.
 
 ## Next (P0)
 

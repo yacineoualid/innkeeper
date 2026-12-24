@@ -1,6 +1,6 @@
 # Container apps
 
-A project can run an app from its **Compose file** (`docker-compose.yml` or `compose.yaml`), the format in which most container apps are published ([ADR-0026](../adr/0026-compose-apps.md)). They are managed in the panel, on the project's page, under **Container apps**. Some apps need no file: the [app catalogue](app-catalogue.md) sets them up for you.
+A project can run an app from its **Compose file** (`docker-compose.yml` or `compose.yaml`), the format in which most container apps are published ([ADR-0026](../adr/0026-compose-apps.md)). They are managed in the panel, in the project's **Apps** section, under **Container apps**. Some apps need no file: the [app catalogue](app-catalogue.md) sets them up for you.
 
 ## Who can do what
 
@@ -104,7 +104,7 @@ How long a service gets to end is its `stop_grace_period`, 10 seconds without on
 
 ## Domains and HTTPS
 
-An app is reached through a site of the same project, under **Sites and apps**:
+An app is reached through a site of the same project, in its **Sites** section:
 
 - **A whole domain**: choose *An app* as what the site runs, when you create it or with **Change**, and pick the service and its port, such as `blog: web (port 80)`.
 - **One path** of any site, such as `/shop`: **Add path route**, with the service and its port. The path reaches the app as it is.

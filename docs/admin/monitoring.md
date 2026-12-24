@@ -27,7 +27,7 @@ If programs were ended because no memory was left, a notice above the charts say
 
 ## The sites of a project
 
-**Panel → the project → Requests** has a table with all sites of the project, and charts for the one that you choose:
+**Panel → the project → Sites → Requests** has a table with all sites of the project, and charts for the one that you choose:
 
 | | What it means |
 |---|---|
@@ -44,7 +44,7 @@ The page of a server has the requests to all its sites together.
 
 ## A project
 
-**Panel → the project → Use of the server**: processors, memory, and reading and writing, for everything that runs as the project: PHP, web apps, workers, jobs, containers, SSH and the terminal. A dashed line shows [what it may use](hosting-accounts.md).
+**Panel → the project → Overview → Use of the server**: processors, memory, and reading and writing, for everything that runs as the project: PHP, web apps, workers, jobs, containers, SSH and the terminal. A dashed line shows [what it may use](hosting-accounts.md).
 
 - The processors are counted: 0.5 is half of one, all the time.
 - **What MariaDB and PostgreSQL do for a project is not in it**, as they serve all projects together. A container app's own database is.
@@ -82,7 +82,7 @@ Every five minutes, a server asks its own edge for the first page of each of its
 
 - **Down** means no answer within 10 seconds, an answer of 500 or more, or a certificate that ran out or is for another name. "Not found" and "forbidden" are answers.
 - Only sites that have a certificate and are [open to visitors](app-catalogue.md) are checked. The check shows up in the site's logs as `Innkeeper-Check/1.0`, from the server itself.
-- To turn it off for a site: **Panel → the project → Requests**, choose the site, **Check that … answers**.
+- To turn it off for a site: **Panel → the project → Sites → Requests**, choose the site, **Check that … answers**.
 - **It asks from inside.** It cannot see that the domain leads elsewhere, or that your provider's network is down.
 
 ### If Innkeeper itself is gone

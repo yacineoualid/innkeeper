@@ -1,6 +1,6 @@
 # Apps, workers and scheduled jobs
 
-A project can run its own programs on its server, besides its sites: a Node.js or Python app, a queue worker, or a job on a schedule ([ADR-0025](../adr/0025-process-apps-workers-and-cron-jobs.md)). They are managed in the panel, on the project's page, under **Apps, workers and scheduled jobs**. What protects them is in the [threat note](../security/threat-note-processes.md).
+A project can run its own programs on its server, besides its sites: a Node.js or Python app, a queue worker, or a job on a schedule ([ADR-0025](../adr/0025-process-apps-workers-and-cron-jobs.md)). They are managed in the panel, in the project's **Apps** section, under **Apps, workers and scheduled jobs**. What protects them is in the [threat note](../security/threat-note-processes.md).
 
 ## Who can do what
 

@@ -1,6 +1,6 @@
 # Databases
 
-A project can have MariaDB and PostgreSQL databases, on its server, for its sites and apps ([ADR-0023](../adr/0023-databases.md)). They are managed in the panel, on the project's page, under **Databases**.
+A project can have MariaDB and PostgreSQL databases, on its server, for its sites and apps ([ADR-0023](../adr/0023-databases.md)). They are managed in the panel, in the project's **Databases** section.
 
 ## Who can do what
 

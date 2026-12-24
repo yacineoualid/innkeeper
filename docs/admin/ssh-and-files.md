@@ -4,7 +4,7 @@ A project's user on its server can be reached over SSH and SFTP with keys that t
 
 ## SSH keys
 
-Each project has its own keys, under **SSH and SFTP** on the project's page. Anyone who manages the project adds or removes them, and each key shows its type, its SHA-256 fingerprint, who added it and when.
+Each project has its own keys, in its **Files and access** section, under **SSH and SFTP**. Anyone who manages the project adds or removes them, and each key shows its type, its SHA-256 fingerprint, who added it and when.
 
 | Role | See the keys | Add and remove keys |
 |---|---|---|
@@ -32,7 +32,7 @@ A key works once the server has applied the change, usually within seconds.
 
 ## The terminal
 
-The project's page has a **Terminal** section for people who manage the project (Owner, System administrator). **Open terminal** starts a shell as the project's user on its server, in its sandbox: bash, in the project's home, seeing its own files only, as over SSH.
+A project's **Files and access** section has a **Terminal** for people who manage the project (Owner, System administrator). **Open terminal** starts a shell as the project's user on its server, in its sandbox: bash, in the project's home, seeing its own files only, as over SSH.
 
 - It needs no SSH key and no open port: the panel reaches the server through the agent's own connection.
 - A person may have **4 terminals** open at once, and a server runs at most **16**.
@@ -44,7 +44,7 @@ How it works: the panel asks the control plane, which asks the server's agent. T
 
 ## The file manager
 
-The project's page has a **Files** section for people who manage the project (Owner, System administrator). It works on the project's files as the project's user, in its sandbox, through OpenSSH's `sftp-server`: it can do what SFTP can do as that user, and nothing more. Nothing reaches the server until you select **Browse files**.
+A project's **Files and access** section has **Files** for people who manage the project (Owner, System administrator). It works on the project's files as the project's user, in its sandbox, through OpenSSH's `sftp-server`: it can do what SFTP can do as that user, and nothing more. Nothing reaches the server until you select **Browse files**.
 
 - It starts in the project's home, with a shortcut to each site's folder, such as `sites/blog/public`. Select a folder to open it, and the path above the list to go back.
 - **Select a file to open it in the editor**, with line numbers and colours for PHP, HTML, CSS, JavaScript, JSON, Markdown, YAML and XML. **Save**, or Ctrl-S (⌘-S on a Mac), writes it back. The editor keeps the file's line endings (Windows' or Unix's) and its byte order mark. It opens UTF-8 text of up to 2 MiB; for other files, use the terminal or SFTP.

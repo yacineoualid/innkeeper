@@ -1,6 +1,6 @@
 # The app catalogue
 
-Innkeeper can set up some apps for you ([ADR-0027](../adr/0027-app-catalogue-and-wordpress.md)). You choose an app, a name and a domain in the panel, on the project's page, under **App catalogue**. Innkeeper makes the app and its site, with HTTPS and passwords of its own.
+Innkeeper can set up some apps for you ([ADR-0027](../adr/0027-app-catalogue-and-wordpress.md)). You choose an app, a name and a domain in the panel, in the project's **Apps** section, under **App catalogue**. Innkeeper makes the app and its site, with HTTPS and passwords of its own.
 
 | App | What it is | Memory | Disk space |
 |---|---|---|---|

@@ -62,7 +62,7 @@ A directory on the server keeps no old versions. What was deleted there is lost.
 - A night that was missed, for example because the server was off, is made up for as soon as it can be. So is the first one, once there is a place. A project made since then waits for its first night.
 - A backup that fails is tried again an hour later, three times in all.
 - **A backup may take two hours if others wait.** After that it is ended, and the next one goes on from what is there already. So a large project whose first backup goes to a distant bucket may need some nights, and never leaves the others without theirs.
-- **Back up now** on the project's page makes one at once.
+- **Back up now** in the project's **Backups** section makes one at once.
 - **Back up every night** turns the nightly ones off for a project. The backups that it has stay.
 
 Backups are kept for a time that you choose with the place: every one for 7 days, then one a week for 4 weeks, then one a month for 6 months, unless you change it. The time is counted from the newest backup, so when backups stop, the last ones are never removed. What does not change is stored once, so older backups cost little.
