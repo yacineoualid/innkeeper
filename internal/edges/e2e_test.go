@@ -38,9 +38,8 @@ func (f *fakeEdge) PutSettings(_ context.Context, s edgeapi.Settings) error {
 	return nil
 }
 
-func (f *fakeEdge) Status(context.Context) (edgeapi.Status, error) {
-	s, _ := f.last()
-	return edgeapi.Status{Hosts: 1, Issuing: s.ACMEEmail != ""}, nil
+func (*fakeEdge) Status(context.Context) (edgeapi.Status, error) {
+	return edgeapi.Status{Hosts: 1, Issuing: true}, nil
 }
 
 func (f *fakeEdge) Certificates(context.Context) ([]edgeapi.Certificate, error) {
@@ -150,9 +149,9 @@ func TestEndToEnd(t *testing.T) {
 		}
 		return row.State + "/" + row.Reason
 	}
-	// Placed when the agent connects; no email yet, so the edge is degraded.
+	// Placed when the agent connects, without an email yet.
 	waitFor(t, "the edge's first settings", func() bool { _, ok := edge.last(); return ok })
-	waitFor(t, "the degraded state", func() bool { return state() == "degraded/NoContactEmail" })
+	waitFor(t, "the ready state", func() bool { return state() == "ready/" })
 
 	// Setup gets an email: the event brings it to the edge.
 	answers := &setupv1.SetupAnswers{Identity: &setupv1.ServerIdentity{AcmeEmail: "admin@example.com"}}
@@ -160,7 +159,7 @@ func TestEndToEnd(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitFor(t, "the new email", func() bool { s, _ := edge.last(); return s.ACMEEmail == "admin@example.com" })
-	waitFor(t, "the ready state", func() bool { return state() == "ready/" })
+	waitFor(t, "the ready state again", func() bool { return state() == "ready/" })
 
 	// The agent reported what the edge has.
 	waitFor(t, "the edge's report", func() bool {

@@ -25,7 +25,7 @@ func (f *fakeEdge) PutSettings(_ context.Context, s edgeapi.Settings) error {
 }
 
 func (f *fakeEdge) Status(context.Context) (edgeapi.Status, error) {
-	return edgeapi.Status{Hosts: 2, Issuing: len(f.got) > 0 && f.got[len(f.got)-1].ACMEEmail != ""}, nil
+	return edgeapi.Status{Hosts: 2, Issuing: true}, nil
 }
 
 func (f *fakeEdge) Certificates(context.Context) ([]edgeapi.Certificate, error) { return f.certs, nil }
@@ -46,7 +46,7 @@ func TestEdgeReconciler(t *testing.T) {
 		sent   bool
 	}{
 		{"with an email", edgeObj("admin@example.com"), nil, agentv1.ObjectState_OBJECT_STATE_READY, "", true},
-		{"without one", edgeObj(""), nil, agentv1.ObjectState_OBJECT_STATE_DEGRADED, "NoContactEmail", true},
+		{"without one", edgeObj(""), nil, agentv1.ObjectState_OBJECT_STATE_READY, "", true},
 		{"a bad email", edgeObj("not an address"), nil, agentv1.ObjectState_OBJECT_STATE_FAILED, "BadSpec", false},
 		{"no spec", &agentv1.DesiredObject{Kind: edgeapi.Kind, Id: "n1"}, nil, agentv1.ObjectState_OBJECT_STATE_FAILED, "BadSpec", false},
 		{"edge not running", edgeObj("admin@example.com"), edgeapi.ErrNotRunning, agentv1.ObjectState_OBJECT_STATE_FAILED, "EdgeNotRunning", true},

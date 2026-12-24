@@ -143,6 +143,7 @@ var (
 	closedPage  = newPage("closed.html")
 	openPage    = newPage("open.html")
 	limitedPage = newPage("limited.html")
+	awayPage    = newPage("away.html")
 )
 
 // page is one of the edge's own pages, whole: its style and script are in

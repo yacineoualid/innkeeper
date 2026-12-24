@@ -36,7 +36,7 @@ const OpenPath = "/.innkeeper/open"
 // Settings are the edge's settings that come from the control plane.
 type Settings struct {
 	// ACMEEmail is the contact email for the ACME certificate authority.
-	// Without it the edge gets no certificates.
+	// It may be empty.
 	ACMEEmail string `json:"acme_email"`
 }
 

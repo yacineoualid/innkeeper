@@ -59,6 +59,9 @@ func (h *Handler) Provision(ctx caddy.Context) error {
 }
 
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyhttp.Handler) (err error) {
+	if h.app.isPanel(r.Host) {
+		return h.app.servePanel(w, r, next)
+	}
 	t := h.app.sh.table
 	var timer *time.Timer
 	// answer is set once the visitor is let in.
@@ -195,6 +198,9 @@ func (t *Transport) Provision(ctx caddy.Context) error {
 	dial := t.Transport.DialContext
 	t.Transport.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
 		conn, err := dial(ctx, network, addr)
+		if wait, panel := caddyhttp.GetVar(ctx, varPanel).(time.Duration); err != nil && panel {
+			conn, err = dialAgain(ctx, wait, func() (net.Conn, error) { return dial(ctx, network, addr) })
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -255,7 +261,8 @@ func (t *Transport) check(ctx context.Context, conn net.Conn) error {
 	return nil
 }
 
-// Permission allows an on-demand certificate only for a host in the table.
+// Permission allows an on-demand certificate only for a host in the table, and
+// for the panel's.
 type Permission struct {
 	app *App
 }
@@ -273,8 +280,11 @@ func (p *Permission) Provision(ctx caddy.Context) error {
 }
 
 // CertificateAllowed implements caddytls.OnDemandPermission.
-func (p *Permission) CertificateAllowed(_ context.Context, name string) error {
-	if p.app.sh.table.Has(name) {
+func (p *Permission) CertificateAllowed(ctx context.Context, name string) error {
+	if p.app.isPanel(name) || p.app.sh.table.Has(name) {
+		if err := p.app.sh.first.wait(ctx, p.app.Accounts); err != nil {
+			return err
+		}
 		p.app.sh.allowed.Add(1)
 		return nil
 	}

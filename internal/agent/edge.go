@@ -57,9 +57,6 @@ func (e *edge) Apply(ctx context.Context, obj *agentv1.DesiredObject) Result {
 		return failed("EdgeRefused", err.Error())
 	}
 	res := ready()
-	if s.ACMEEmail == "" {
-		res = degraded("NoContactEmail", "the edge gets no certificates until setup has a contact email for certificates")
-	}
 	res.Edge = e.report(ctx)
 	return res
 }

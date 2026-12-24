@@ -191,12 +191,11 @@ func TestCaddyConfigRefuses(t *testing.T) {
 	if _, err := CaddyConfig(good); err != nil {
 		t.Fatalf("the defaults with an email: %v", err)
 	}
-	// Without an email the edge runs, but issues no certificate.
+	// An email is not needed.
 	noEmail := good
 	noEmail.ACMEEmail = ""
-	b, err := CaddyConfig(noEmail)
-	if err != nil || noEmail.Issuing() || !strings.Contains(string(b), `"on_demand":false`) {
-		t.Errorf("without an email: issuing %v, %v", noEmail.Issuing(), err)
+	if _, err := CaddyConfig(noEmail); err != nil {
+		t.Errorf("without an email: %v", err)
 	}
 	for name, change := range map[string]func(*Config){
 		"no ACME directory": func(c *Config) { c.ACMEDirectory = "" },
@@ -392,6 +391,12 @@ func waitUntil(t *testing.T, what string, ok func() bool) {
 // result arrives on the channel.
 func startEdge(ctx context.Context, t *testing.T, dir string) (Config, <-chan error) {
 	t.Helper()
+	return startEdgeWith(ctx, t, dir, func(*Config) {})
+}
+
+// startEdgeWith is startEdge with settings of the test's own.
+func startEdgeWith(ctx context.Context, t *testing.T, dir string, change func(*Config)) (Config, <-chan error) {
+	t.Helper()
 	c := Defaults()
 	c.Bind = "127.0.0.1"
 	c.HTTPPort, c.HTTPSPort = freePort(ctx, t), freePort(ctx, t)
@@ -401,6 +406,7 @@ func startEdge(ctx context.Context, t *testing.T, dir string) (Config, <-chan er
 	c.Storage = filepath.Join(dir, "caddy")
 	c.Issuer = IssuerInternal
 	c.LogLevel = "ERROR"
+	change(&c)
 	done := make(chan error, 1)
 	go func() { done <- Run(ctx, c) }()
 	for range 200 {

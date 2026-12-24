@@ -47,6 +47,14 @@ type App struct {
 	Settings string `json:"settings,omitempty"`
 	// Storage is Caddy's storage directory, where the certificates are.
 	Storage string `json:"storage,omitempty"`
+	// Accounts is where Caddy keeps its accounts at the CA, if they have no
+	// contact address: the first is then made alone (firstAccount).
+	Accounts string `json:"accounts,omitempty"`
+	// Panel is the host of the panel, PanelSocket where it answers, and
+	// PanelWait how long a request waits until it does.
+	Panel       string         `json:"panel,omitempty"`
+	PanelSocket string         `json:"panel_socket,omitempty"`
+	PanelWait   caddy.Duration `json:"panel_wait,omitempty"`
 
 	key string
 	sh  *shared
@@ -125,7 +133,8 @@ type shared struct {
 	denied  atomic.Int64
 	held    atomic.Int64
 	expired atomic.Int64
-	issuing atomic.Bool
+	// first lets one certificate be asked for alone.
+	first firstAccount
 
 	// mu serialises changes of settings.
 	mu       sync.Mutex
@@ -437,7 +446,7 @@ func (sh *shared) controlAPI() http.Handler {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(edgeapi.Status{
 			Hosts:        sh.table.Len(),
-			Issuing:      sh.issuing.Load(),
+			Issuing:      true,
 			CertsAllowed: sh.allowed.Load(),
 			CertsDenied:  sh.denied.Load(),
 			Held:         sh.held.Load(),
