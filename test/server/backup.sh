@@ -278,6 +278,19 @@ for mode in ("wal", "delete"):
         n += 1
 print(n)
 CHECK
+	# At the speed of a backup. cp may be done with a file in one step, which
+	# damages nothing.
+	cat >"$tmp/copy.py" <<'COPY'
+import glob, os, sys, time
+for name in sorted(glob.glob(sys.argv[1] + "/*.db*")):
+    try:
+        with open(name, "rb") as f, open(sys.argv[2] + "/" + os.path.basename(name), "wb") as to:
+            while part := f.read(1 << 18):
+                to.write(part)
+                time.sleep(0.002)
+    except FileNotFoundError:
+        pass # a journal, which comes and goes
+COPY
 	for mode in wal delete; do
 		systemd-run --quiet --collect --unit="ik-busy-$mode" --slice="user-$uid.slice" -p "User=$name" /usr/bin/python3 -I "$tmp/write.py" "$work" "$mode" 40
 	done
@@ -289,7 +302,7 @@ CHECK
 		# As they are copied without a pause, to know that this check would see
 		# the damage.
 		mkdir "$tmp/live$i"
-		cp "$work"/*.db* "$tmp/live$i/" 2>/dev/null || true
+		python3 -I "$tmp/copy.py" "$work" "$tmp/live$i"
 		prepare "$(cat /proc/sys/kernel/random/uuid)"
 		if ! timeout 120 systemctl start "$unit"; then fail "backup $i of the busy project: $(cat "$state/$name/out/result.json" 2>&1)"; fi
 		if [[ $(cat "$state/$name/pause" 2>&1) == '{"frozen":true}' && ! -e $state/$name/late ]]; then
