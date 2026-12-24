@@ -1493,8 +1493,9 @@ test("installs an app from the catalogue, opens it, and removes it with its site
     stats.domain,
   );
   await visit(address, async (tab) => {
-    await expect(tab).toHaveURL(`https://${stats.domain}/login`, { timeout: 12 * 60_000 });
-    await expect(tab.getByLabel("Password", { exact: true })).toBeVisible({ timeout: 60_000 });
+    // The page that waits has the app's address from the beginning.
+    await expect(tab.getByLabel("Password", { exact: true })).toBeVisible({ timeout: 12 * 60_000 });
+    await expect(tab).toHaveURL(`https://${stats.domain}/login`);
     // Neither the address nor the app's scripts have the key.
     expect(await tab.evaluate(() => document.cookie)).not.toContain("innkeeper");
   });
