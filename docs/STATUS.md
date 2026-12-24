@@ -330,6 +330,12 @@ For the owner, besides the reviews:
   - Console: a page for each server. Panel: a project's use of the server. The charts are a new part of `@innkeeper/ui` (`LineChart`), without a library, for keyboards and as tables, in colours that were checked for colour blindness in both themes.
   - Limits: what MariaDB and PostgreSQL do for a project is not in its numbers, as they serve all together. A project's disk use comes with quotas.
 - P1 slice 10, second pull request: **the requests to each site** ([guide](admin/monitoring.md#the-sites-of-a-project)). The edge counts its answers by host, by kind (well, elsewhere, not found or refused, failed) and by how long the first byte took, in memory (`internal/edge/traffic.go`), and **keeps nothing about visitors**. The agent asks for the counts once a minute (migration 00030). The panel has a table of a project's sites and charts for one, the console all requests of a server. Innkeeper's own checks and closed sites are not counted.
+- P1 slice 10, third pull request: **alerts, by email and in the console** ([guide](admin/monitoring.md#alerts)).
+  - Five rules, looked at every 20 seconds (`internal/monitor/alerts.go`, migration 00031): a disk fills up, a site is down, a service does not run, a server is silent, a certificate is not renewed. Backups have their own since slice 9.
+  - A server asks its own edge for the first page of each site every five minutes, and every minute while something is wrong (`internal/agent/sitechecks.go`). The check can be turned off for a site.
+  - Emails: what begins together comes in one, one a day while it lasts, and one when it is over. What comes and goes is told of three times a day, so that a restless site fills nobody's mailbox. The ADR had not thought of that.
+  - A **watchdog** outside is called every minute, if Settings has its address, so that somebody hears of it when Innkeeper itself is gone.
+  - *The server checks*: a site that breaks, a disk that fills up, both emails, and a watchdog (`alerts.sh`).
 
 ## Next (P0)
 
@@ -358,7 +364,7 @@ P0 exit: on fresh Ubuntu 24.04 and AlmaLinux 9 servers, install, finish the wiza
   - The profile cannot change after setup; a guided migration comes later.
   - The setup pages are in English only.
 - Rate limits on the public methods are in memory and per process, and use the direct peer's address (threat note, known gaps).
-- Invitation links are copied and sent by hand: the control plane sends emails about backups only, so far. Account recovery is only through the `recovery-url` command on the server.
+- Invitation links are copied and sent by hand: the control plane sends emails about backups and alerts only, so far. Account recovery is only through the `recovery-url` command on the server.
 - Roles are fixed in code; custom roles come later. The host organisation is always called "Host" until a settings page can rename it.
 - Passkey autofill (conditional mediation) is not used yet: sign-in is a button.
 - Jobs need PostgreSQL `LISTEN`/`NOTIFY`, so a pooler in front of the database must not use transaction pooling (ADR-0011). Without notifications River falls back to polling.
