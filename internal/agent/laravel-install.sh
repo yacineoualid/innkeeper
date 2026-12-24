@@ -17,13 +17,28 @@ umask 027
 export COMPOSER_HOME=/tmp/composer COMPOSER_NO_INTERACTION=1 COMPOSER_MEMORY_LIMIT=512M
 artisan() { php -d memory_limit=256M artisan --no-ansi --no-interaction "$@"; }
 
-rm -rf app
 find public -mindepth 1 -delete
 
-echo "Downloading Laravel and its packages."
+# tries COMMAND...: up to four times. The network, and those who are on it, have
+# faults that last a moment.
+tries() {
+	local n
+	for n in 1 2 3; do
+		if "$@"; then return; fi
+		echo "That did not work. Trying again."
+		sleep $((n * 5))
+	done
+	"$@"
+}
+
 # Its newest version within one major version: another may need another PHP, or
 # other settings than those below. No package runs anything of its own meanwhile.
-php "$COMPOSER_PHAR" create-project "laravel/laravel:^13.0" app --prefer-dist --no-dev --no-scripts --no-plugins --no-progress --quiet
+download() {
+	rm -rf app
+	php "$COMPOSER_PHAR" create-project "laravel/laravel:^13.0" app --prefer-dist --no-dev --no-scripts --no-plugins --no-progress --quiet
+}
+echo "Downloading Laravel and its packages."
+tries download
 cd app
 
 # The database and its user may come a moment after this starts.

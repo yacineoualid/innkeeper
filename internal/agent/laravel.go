@@ -130,6 +130,9 @@ func (i *installations) placeLaravel(dir int, spec *agentv1.AppInstallationSpec,
 		if err := i.openStorage(dir, int(spec.GetUid())); err != nil {
 			return err
 		}
+		if err := i.sites.labelPrepared(staging, "public"); err != nil {
+			return err
+		}
 		if err := unix.Renameat2(staging, "public", dir, "public", unix.RENAME_EXCHANGE); err != nil {
 			return err
 		}

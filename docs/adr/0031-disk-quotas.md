@@ -89,7 +89,9 @@ On 2026-12-24, on GitHub's runners with KVM: [`spikes/quotas`](../../spikes/quot
 | The module `quota_v2` taken away, then a restart | The script turned the quotas off, and the server started as usual. With the module back, they were on again | Not needed: it is built in |
 | Turned off again | With one restart | With one restart |
 
-Not tried: AlmaLinux with ext4 and Ubuntu with XFS, as some providers have them; homes on a disk of their own; large disks with millions of files; the kernels of Amazon, Google and Azure. The second pull request tries the first two.
+The second pull request tried its own code on six kinds of servers, each with two restarts and one more for the module: both systems as their makers have them, with the other file system, and with the homes on a disk of their own (`test/server/quotas.sh`). That found one fault: on a disk of its own, the script and systemd's check of the disk ran at the same time, and either could fail. The script goes first now.
+
+Not tried: large disks with millions of files, and the kernels of Amazon, Google and Azure.
 
 Ubuntu 24.04's packages were read too. The kernels' own packages have `quota_v2` from 7.0 on, for servers and for Amazon, Google, Azure and Oracle. Up to 6.17 they do not, and it is in `linux-modules-extra`. Kernel 6.8 is what a new virtual server has.
 
