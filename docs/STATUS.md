@@ -420,6 +420,7 @@ For the owner besides, whenever it suits:
   - A new page is fetched before the old one's time is over. If the site fails, visitors get the last page that worked, for up to an hour.
   - Updates, restores, builds and restarts empty it, and a button does. WordPress will do so by itself with the next pull request.
 - P1 slice 13, fourth pull request, and the slice is whole: **WordPress empties the page cache by itself** when something changes that visitors see, with a small plugin that comes and goes with the cache. The project's page shows the share of kept answers, and there are a [threat note](security/threat-note-edge.md#the-page-cache) and checks for real servers.
+  - The checks of the page cache passed on real servers of both systems (2026-12-24), and so did the whole browser test on Ubuntu, with slices 12 and 13 in it.
 
 ## Next
 
@@ -460,7 +461,7 @@ For the owner besides, whenever it suits:
 - The key-encryption key is a plain file; a TPM or an external KMS comes later.
 - `cpmove` archives: the formats inside an archive are assumed until real archives are read (ADR-0018). Split archives (`.partNNNNN`) are not joined, and zone files are only checked lightly. The import comes in P4.
 - Account isolation (ADR-0005): FIFOs inside containers are refused only by Innkeeper's seccomp profile, so projects get containers only through Innkeeper (decision 1). On Ubuntu, `ik-cage` has an AppArmor profile that waives the restriction on user namespaces for the cage; on AlmaLinux, what runs for a project is in `unconfined_service_t` until there is a policy module of Innkeeper's own. CPU timings on more than 2 CPUs are still to do.
-- Web file isolation (ADR-0017): the edge serves static sites through `internal/webfs`, and the server checks attack it with the static-file spike's links, FIFOs and swap races. PHP sites have the `nosymfollow` view and the FIFO filter; NGINX comes with slice 13.
+- Web file isolation (ADR-0017): the edge serves static sites through `internal/webfs`, and the server checks attack it with the static-file spike's links, FIFOs and swap races. PHP sites have the `nosymfollow` view and the FIFO filter.
 - Design system:
   - axe runs in jsdom in the tests, so it cannot check colour contrast or layout. The token tests check contrast, and Storybook's accessibility panel checks it in a browser; the browser tests do not run axe.
   - Layouts use logical classes but have not been tried with a right-to-left language, and there are no translations yet. A few components write English words themselves ("Close", "of", "unlimited").
