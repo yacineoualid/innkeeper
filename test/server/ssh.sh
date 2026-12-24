@@ -189,12 +189,19 @@ cmd_ssh() {
 	fi
 
 	# With internal-sftp, which runs inside sshd, the forced command still
-	# sends SFTP to the cage. sshd -i serves one session on the pipe.
-	local cfg=$work/sshd_config
-	sed 's#^[[:space:]]*Subsystem[[:space:]].*#Subsystem sftp internal-sftp#' /etc/ssh/sshd_config >"$cfg"
+	# sends SFTP to the cage. It is the server's own sshd, for a moment: SELinux
+	# lets no other one open a session.
+	local cfg=/etc/ssh/sshd_config service=ssh.service
+	[[ -f /usr/lib/systemd/system/ssh.service ]] || service=sshd.service
+	cp -p "$cfg" "$work/sshd_config"
+	sed 's#^[[:space:]]*Subsystem[[:space:]].*#Subsystem sftp internal-sftp#' "$work/sshd_config" >"$cfg"
 	grep -q '^Subsystem sftp internal-sftp' "$cfg" || echo 'Subsystem sftp internal-sftp' >>"$cfg"
+	expect "sshd's own SFTP" "$(sshd -T | awk '$1 == "subsystem" {print $3}')" internal-sftp
+	systemctl reload "$service"
 	printf -- '-ls /home\n' >"$batch"
-	out=$(timeout 60 sftp "${opts[@]}" -o "ProxyCommand=/usr/sbin/sshd -i -f $cfg" -b "$batch" "$name@internal-sftp" 2>&1) || true
+	out=$(timeout 60 sftp "${opts[@]}" -P "$(port)" -b "$batch" "$name@127.0.0.1" 2>&1) || true
+	cat "$work/sshd_config" >"$cfg"
+	systemctl reload "$service"
 	if grep -Eq "^/home/$name([[:space:]]|$)" <<<"$out" && ! grep -Eq "^/home/$other([[:space:]]|$)" <<<"$out"; then
 		ok "internal-sftp: in the cage, /home lists $name only"
 	else

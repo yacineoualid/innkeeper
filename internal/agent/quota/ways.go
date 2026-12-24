@@ -317,13 +317,9 @@ func (w unit) set(ctx context.Context, want, on bool) error {
 			return err
 		}
 		mountUnit := strings.TrimSpace(escaped)
-		what, err := w.h.Output(ctx, "systemctl", "show", "--property=What", "--value", mountUnit)
+		dev, err := w.disk(ctx, mountUnit)
 		if err != nil {
 			return err
-		}
-		dev := strings.TrimSpace(what)
-		if !strings.HasPrefix(dev, "/dev/") {
-			return fmt.Errorf("systemd does not know which disk %s is on", w.m.point)
 		}
 		if escaped, err = w.h.Output(ctx, "systemd-escape", "--path", dev); err != nil {
 			return err
@@ -357,6 +353,36 @@ WantedBy=` + mountUnit + `
 		return err
 	}
 	return w.h.Run.Run(ctx, nil, "systemctl", "enable", filepath.Base(service))
+}
+
+// disk is the name of the disk by which its mount was set up. systemd checks the
+// disk under that name before, which must wait: only one program may work on it.
+// Once it is mounted, systemd gives the kernel's name as well.
+func (w unit) disk(ctx context.Context, mountUnit string) (string, error) {
+	show := func(property string) (string, error) {
+		out, err := w.h.Output(ctx, "systemctl", "show", "--property="+property, "--value", mountUnit)
+		return strings.TrimSpace(out), err
+	}
+	name, err := show("FragmentPath")
+	if err != nil {
+		return "", err
+	}
+	if name != "" {
+		b, err := os.ReadFile(w.h.path(name))
+		if err != nil {
+			return "", err
+		}
+		for line := range strings.Lines(string(b)) {
+			if what, ok := strings.CutPrefix(strings.TrimSpace(line), "What=/dev/"); ok {
+				return "/dev/" + strings.ReplaceAll(what, "%%", "%"), nil
+			}
+		}
+	}
+	dev, err := show("What")
+	if err == nil && !strings.HasPrefix(dev, "/dev/") {
+		err = fmt.Errorf("systemd does not know which disk %s is on", w.m.point)
+	}
+	return dev, err
 }
 
 // flags adds quotas to mount options, or takes them away.
