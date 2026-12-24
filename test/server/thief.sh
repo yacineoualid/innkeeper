@@ -115,6 +115,8 @@ start_bucket() {
 	install -d -m 700 "$state"
 	install -d "$state/files" "$state/versions"
 	install -m 755 "$tools/versitygw" "$state/versitygw" # the server may lose the tools' folder
+	# SELinux lets systemd start no program that is labelled as data.
+	if selinuxenabled 2>/dev/null; then chcon -t bin_t "$state/versitygw"; fi
 	openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj "/CN=$host" -keyout "$state/key.pem" -out "$state/s3.csr" 2>/dev/null
 	openssl x509 -req -in "$state/s3.csr" -CA "$ca/ca.pem" -CAkey "$ca/ca.key" -CAcreateserial -days 30 \
 		-extfile <(printf 'subjectAltName=DNS:%s\n' "$host") -out "$state/cert.pem" 2>/dev/null
