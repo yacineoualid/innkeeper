@@ -185,13 +185,15 @@ func TestSyncWithoutApache(t *testing.T) {
 func TestSyncRHELSELinux(t *testing.T) {
 	s, run, root := newStack(t, OS{ID: "almalinux", IDLike: []string{"rhel"}, VersionID: "9.5"})
 	touch(t, root, "usr/sbin/httpd", "sys/fs/selinux/enforce")
-	run.fail["semanage fcontext -a -t httpd_var_run_t"] = errors.New("ValueError: File context for /run/innkeeper/php(/.*)? already defined")
+	// As AlmaLinux 9 says it.
+	run.fail["semanage fcontext -a -t httpd_var_run_t /run/"] = errors.New("ValueError: File spec /run/innkeeper/php(/.*)? conflicts with equivalency rule '/run /var/run'; Try adding '/var/run/innkeeper/php(/.*)?' instead")
+	run.fail["semanage fcontext -a -t httpd_var_run_t /var/run/"] = errors.New("ValueError: File context for /var/run/innkeeper/php(/.*)? already defined")
 	if err := s.Sync(context.Background(), []Site{phpSite("alice", 100000, "blog", "8.4", "example.com")}, nil); err != nil {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
 		"semodule -i /etc/innkeeper/selinux/innkeeper-php.cil",
-		"semanage fcontext -m -t httpd_var_run_t /run/innkeeper/php(/.*)?",
+		"semanage fcontext -m -t httpd_var_run_t /var/run/innkeeper/php(/.*)?",
 		"setsebool -P httpd_enable_homedirs on",
 		"semanage fcontext -a -t httpd_user_content_t /home/alice/sites/blog/public(/.*)?",
 		"restorecon -R /home/alice/sites/blog/public",

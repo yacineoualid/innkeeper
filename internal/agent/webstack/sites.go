@@ -399,6 +399,11 @@ func (s *Stack) Relabel(home string) {
 // fcontext adds a file context rule, or changes the one that exists.
 func (s *Stack) fcontext(ctx context.Context, typ, spec string) error {
 	err := s.Run.Run(ctx, nil, "semanage", "fcontext", "-a", "-t", typ, spec)
+	if err != nil && strings.HasPrefix(spec, "/run/") && strings.Contains(err.Error(), "equivalency rule") {
+		// Where the policy knows /run as /var/run, as on AlmaLinux 9, a rule has
+		// to be for that name. It goes for both.
+		return s.fcontext(ctx, typ, "/var"+spec)
+	}
 	if err != nil && strings.Contains(err.Error(), "already defined") {
 		err = s.Run.Run(ctx, nil, "semanage", "fcontext", "-m", "-t", typ, spec)
 	}
