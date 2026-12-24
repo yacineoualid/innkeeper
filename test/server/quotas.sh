@@ -86,7 +86,14 @@ make_disk() {
 }
 
 # status: what the agent's code says, and does if it has to
-status() { INNKEEPER_TEST_SYSTEM=1 QUOTA_WANT=$1 "$program" -test.run '^TestRealServer$' -test.v | sed -n 's/^status: //p'; }
+status() {
+	local out
+	if ! out=$(INNKEEPER_TEST_SYSTEM=1 QUOTA_WANT=$1 "$program" -test.run '^TestRealServer$' -test.v 2>&1); then
+		printf '%s\n' "$out" >&2
+		return 1
+	fi
+	sed -n 's/^status: //p' <<<"$out"
+}
 field() { python3 -c 'import json, sys; print(json.load(sys.stdin).get(sys.argv[1]))' "$1"; }
 
 case ${1:-} in
