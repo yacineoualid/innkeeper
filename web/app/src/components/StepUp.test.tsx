@@ -8,7 +8,8 @@ import {
   FinishVerificationResponseSchema,
   StepUpRequiredSchema,
 } from "@innkeeper/api";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { Dialog } from "@innkeeper/ui";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { StepUpCancelled } from "../lib/stepup.ts";
@@ -84,6 +85,29 @@ describe("StepUpProvider", () => {
     expect(action).toHaveBeenCalledTimes(2);
     expect(finish).toHaveBeenCalledWith(expect.objectContaining({ ceremonyId: "v1" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("opens above the dialog that led to it", async () => {
+    const credentials = fakePasskeys();
+    credentials.get.mockResolvedValue(fakeAssertion());
+    const action = vi.fn().mockRejectedValueOnce(stepUpError()).mockResolvedValueOnce("done");
+    renderWithApi(
+      <StepUpProvider>
+        <Dialog open title="Are you sure?">
+          <Harness action={action} />
+        </Dialog>
+      </StepUpProvider>,
+      server(),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Run" }));
+    // A dialog hides what is behind it from everybody, so this one must not be.
+    const dialog = await screen.findByRole("dialog", { name: "Confirm it is you" });
+    const use = within(dialog).getByRole("button", { name: "Use passkey" });
+    expect(use).toHaveFocus();
+    expect(screen.queryByRole("dialog", { name: "Are you sure?" })).toBeNull();
+    fireEvent.click(use);
+    expect(await screen.findByText("Outcome: done")).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Are you sure?" })).toBeVisible();
   });
 
   it("stops when the person cancels", async () => {
