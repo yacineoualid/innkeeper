@@ -23,6 +23,8 @@ depends:
   # The guards on Apache's port and on the apps' ports are nftables rules
   # (ADR-0021, ADR-0025).
   - nftables
+  # Projects bring their code with it. AlmaLinux does not have it by itself.
+  - git
 # gpgv checks Node.js's releases for processes (ADR-0025): Debian packages
 # it alone, AlmaLinux with GnuPG. An override replaces the whole list.
 overrides:
@@ -31,12 +33,14 @@ overrides:
       - systemd
       - bubblewrap
       - nftables
+      - git
       - gpgv
   rpm:
     depends:
       - systemd
       - bubblewrap
       - nftables
+      - git-core
       - gnupg2
 contents:
   - src: ${BIN_DIR}/innkeeperd
