@@ -13,8 +13,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"golang.org/x/sys/unix"
@@ -35,6 +37,9 @@ type service struct {
 	dir string
 	// lacks says which part was not there to be backed up.
 	lacks string
+	// room is what the disk of a repository in a directory has left; nil asks
+	// the disk.
+	room func() (uint64, error)
 }
 
 // Podman keeps an account's volumes in volumesDir of storageDir, in the
@@ -194,6 +199,10 @@ func (s *service) step(ctx context.Context) error {
 	return nil
 }
 
+// onlyDeletes has restic's prune remove files of which nothing is needed any
+// longer, and write no others, as when the disk is full.
+const onlyDeletes = "--max-repack-size=0"
+
 // firstFile is what the first pass came to. It is no result: there is no
 // backup until the second.
 const firstFile = "first.json"
@@ -232,8 +241,9 @@ func tagsOf(t Task) []string {
 	return tags
 }
 
-// excluded are what a backup leaves out, besides folders that say themselves
-// that they are caches (CACHEDIR.TAG).
+// excluded are what a backup leaves out. Folders that say of themselves that
+// they are caches (CACHEDIR.TAG) are not: with such a file, a program that broke
+// into a site could have it left out without anybody noticing.
 var excluded = []string{
 	".cache",
 	".npm/_cacache",
@@ -257,7 +267,7 @@ func (s *service) backup(ctx context.Context, t Task, tags ...string) (output, s
 		args := append([]string{"backup", "--json", "--quiet", "--host", "innkeeper", "--group-by", "host"}, tags...)
 		return s.store(ctx, t, append(args, s.own)...)
 	}
-	args := []string{"backup", "--json", "--quiet", "--host", t.Account, "--group-by", "host", "--exclude-caches"}
+	args := []string{"backup", "--json", "--quiet", "--host", t.Account, "--group-by", "host"}
 	args = append(args, tags...)
 	for _, e := range excluded {
 		args = append(args, "--exclude", filepath.Join(s.files, e))
@@ -286,6 +296,13 @@ func (s *service) store(ctx context.Context, t Task, args ...string) (output, st
 			return made, made.problem("make the repository")
 		}
 		out = s.exec(ctx, t, args...)
+	}
+	if errors.Is(out.ended, errNoRoom) {
+		// What was copied until then is in no backup, and would keep the disk
+		// full. Nothing is written for this.
+		if swept := s.exec(ctx, t, "prune", "--quiet", onlyDeletes); swept.code != 0 {
+			fmt.Fprintln(s.log, "what a backup that was stopped had copied could not be removed:", swept.problem("make room"))
+		}
 	}
 	if out.code != 0 && out.code != exitSomeUnread {
 		what := "back the project up"
@@ -325,8 +342,8 @@ func (s *service) tidy(ctx context.Context, t Task, r *Result) {
 	if t.BeforeRestore {
 		return // the backup that is put back may be the oldest
 	}
-	if len(t.Forget) > 0 {
-		s.unlocked(ctx, t, append([]string{"forget", "--quiet"}, t.Forget...)...)
+	if len(t.Forget) > 0 && s.unlocked(ctx, t, append([]string{"forget", "--quiet"}, t.Forget...)...).code == 0 {
+		r.Removed = slices.Clone(t.Forget)
 	}
 	args := []string{
 		"forget", "--json", "--quiet", "--group-by", "", "--tag", ourTag, "--keep-tag", beforeTag,
@@ -342,9 +359,19 @@ func (s *service) tidy(ctx context.Context, t Task, r *Result) {
 	if t.Prune {
 		args = append(args, "--prune")
 	}
-	if out := s.unlocked(ctx, t, args...); out.code == 0 {
-		r.Snapshots = keptBy(out.stdout)
+	out := s.unlocked(ctx, t, args...)
+	if errors.Is(out.ended, errNoRoom) {
+		out = s.unlocked(ctx, t, append(args, onlyDeletes)...)
+	}
+	if out.code == 0 {
+		kept, removed := forgotten(out.stdout)
+		r.Snapshots, r.Removed = kept, append(r.Removed, removed...)
 		r.Pruned = t.Prune
+		// What follows may take long, and be cut short. What was removed must
+		// be known all the same, or it would seem that somebody else did it.
+		if err := s.leave(ResultFile, *r); err != nil {
+			fmt.Fprintln(s.log, "write down which backups were removed:", err)
+		}
 	}
 	if out := s.exec(ctx, t, "stats", "--mode", "raw-data", "--json"); out.code == 0 {
 		var st struct {
@@ -357,7 +384,7 @@ func (s *service) tidy(ctx context.Context, t Task, r *Result) {
 	if t.CheckPart == 0 || ctx.Err() != nil {
 		return
 	}
-	out := s.unlocked(ctx, t, "check", "--quiet", fmt.Sprintf("--read-data-subset=%d/%d", t.CheckPart, CheckParts))
+	out = s.unlocked(ctx, t, "check", "--quiet", fmt.Sprintf("--read-data-subset=%d/%d", t.CheckPart, CheckParts))
 	if ctx.Err() != nil {
 		return
 	}
@@ -367,24 +394,28 @@ func (s *service) tidy(ctx context.Context, t Task, r *Result) {
 	}
 }
 
-// keptBy lists the snapshots that forget kept, or nil if it does not say. What
-// it prints of removing data comes after.
-func keptBy(stdout []byte) []string {
+// forgotten lists the snapshots that forget kept, and those that it removed;
+// nothing if it does not say. What it prints of removing data comes after.
+func forgotten(stdout []byte) (kept, removed []string) {
+	type snapshot struct {
+		ID string `json:"id"`
+	}
 	var groups []struct {
-		Keep []struct {
-			ID string `json:"id"`
-		} `json:"keep"`
+		Keep   []snapshot `json:"keep"`
+		Remove []snapshot `json:"remove"`
 	}
-	if json.NewDecoder(bytes.NewReader(stdout)).Decode(&groups) != nil || len(groups) == 0 {
-		return nil
+	if json.NewDecoder(bytes.NewReader(stdout)).Decode(&groups) != nil {
+		return nil, nil
 	}
-	var kept []string
 	for _, g := range groups {
 		for _, k := range g.Keep {
 			kept = append(kept, k.ID)
 		}
+		for _, k := range g.Remove {
+			removed = append(removed, k.ID)
+		}
 	}
-	return kept
+	return kept, removed
 }
 
 // output is what a run of restic came to.
@@ -392,8 +423,10 @@ type output struct {
 	code   int
 	stdout []byte
 	stderr []string
-	// ended is why it was ended, if it was.
-	ended error
+	// ended is why it was ended, if it was, and killed says that somebody else
+	// did that, such as the kernel.
+	ended  error
+	killed bool
 }
 
 // maxOutput is how much of what restic prints is kept.
@@ -414,6 +447,12 @@ func (s *service) execTo(ctx context.Context, t Task, w io.Writer, args ...strin
 	if t.Repository == insideRepository {
 		args = append([]string{"--no-cache"}, args...) // it is as near as a cache
 	}
+	if (t.Repository == insideRepository || s.room != nil) && t.Read == nil && !slices.Contains(args, onlyDeletes) {
+		watched, stop := context.WithCancelCause(ctx)
+		defer stop(nil)
+		go s.watchRoom(watched, stop)
+		ctx = watched
+	}
 	cmd := exec.CommandContext(ctx, s.restic, args...) //nolint:gosec // the agent's own program and arguments
 	cmd.Dir = s.dir
 	cmd.Env = []string{
@@ -433,11 +472,14 @@ func (s *service) execTo(ctx context.Context, t Task, w io.Writer, args ...strin
 	stderr := &limited{n: maxOutput}
 	cmd.Stdout, cmd.Stderr = w, stderr
 	err := cmd.Run()
-	out := output{ended: ctx.Err()}
+	out := output{ended: context.Cause(ctx)}
 	var exit *exec.ExitError
 	switch {
 	case errors.As(err, &exit):
 		out.code = exit.ExitCode()
+		if st, ok := exit.Sys().(syscall.WaitStatus); ok {
+			out.killed = st.Signaled() && st.Signal() == syscall.SIGKILL
+		}
 	case err != nil:
 		out.code = -1
 		out.stderr = []string{err.Error()}
@@ -452,6 +494,34 @@ func (s *service) execTo(ctx context.Context, t Task, w io.Writer, args ...strin
 		fmt.Fprintln(s.log, l)
 	}
 	return out
+}
+
+// leastFree is the room at which a backup that runs is stopped: the disk may be
+// the one that the projects and their databases write to. It is less than what a
+// backup needs to start (minFree), so that one that adds little still ends.
+const leastFree = minFree / 2
+
+var errNoRoom = errors.New("The disk where the backups go is nearly full: when less than 500 MB was left, the backup was stopped, and what it had copied was removed") //nolint:staticcheck // it is shown to people
+
+// watchRoom stops restic when the repository's disk is nearly full. In between,
+// a fast disk takes some 200 MB.
+func (s *service) watchRoom(ctx context.Context, stop context.CancelCauseFunc) {
+	room := s.room
+	if room == nil {
+		room = func() (uint64, error) { return freeSpace(insideRepository) }
+	}
+	for every := time.NewTicker(100 * time.Millisecond); ; {
+		if free, err := room(); err == nil && free < leastFree {
+			stop(errNoRoom)
+			return
+		}
+		select {
+		case <-ctx.Done():
+			every.Stop()
+			return
+		case <-every.C:
+		}
+	}
 }
 
 // limited keeps the first n bytes that are written to it.
@@ -471,8 +541,12 @@ func (l *limited) Write(p []byte) (int, error) {
 func (o output) problem(at string) string {
 	why := "restic ended with exit status " + strconv.Itoa(o.code)
 	switch {
+	case errors.Is(o.ended, errNoRoom):
+		return errNoRoom.Error()
 	case o.ended != nil:
 		why = "it was stopped"
+	case o.killed:
+		why = "restic was killed, probably because the server had no memory left"
 	case o.code == exitWrongPassword:
 		why = "it was made with another password"
 	default:

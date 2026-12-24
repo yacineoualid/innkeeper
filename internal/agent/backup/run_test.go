@@ -4,8 +4,10 @@ package backup
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -107,13 +109,13 @@ func TestRun(t *testing.T) {
 	got := s.test(t.Context(), t, task)
 	// What both passes added counts.
 	if got.ID != testID || got.Problem != "" || got.Snapshot != "abc123" || got.Files != 7 || got.Bytes != 4096 || got.Added != 1024 ||
-		got.Missing != "" || !slices.Equal(got.Snapshots, []string{"abc123", "def456"}) || got.Stored != 2048 || !got.Pruned || !got.Checked || got.Damage != "" {
+		got.Missing != "" || !slices.Equal(got.Snapshots, []string{"abc123", "def456"}) || !slices.Equal(got.Removed, []string{"old789"}) || got.Stored != 2048 || !got.Pruned || !got.Checked || got.Damage != "" {
 		t.Errorf("result %+v", got)
 	}
 	calls, _ := os.ReadFile(root + "/calls")
 	for _, want := range []string{
-		"backup --json --quiet --host alice --group-by host --exclude-caches --tag innkeeper-first-pass --exclude ",
-		"\nbackup --json --quiet --host alice --group-by host --exclude-caches --tag innkeeper --tag backup-" + testID + " --tag nightly --exclude " + root + "/files/.cache ",
+		"backup --json --quiet --host alice --group-by host --tag innkeeper-first-pass --exclude ",
+		"\nbackup --json --quiet --host alice --group-by host --tag innkeeper --tag backup-" + testID + " --tag nightly --exclude " + root + "/files/.cache ",
 		" --exclude .innkeeper-restore-* " + root + "/files " + root + "/config\n",
 		"\nforget --quiet --group-by  --tag innkeeper-first-pass --unsafe-allow-remove-all\nforget --json --quiet --group-by  --tag innkeeper --keep-tag before-restore --keep-within 7d --keep-within-weekly 28d --keep-within-monthly 6m --prune\nstats --mode raw-data --json\n",
 		"\ncheck --quiet --read-data-subset=3/10\n",
@@ -137,7 +139,9 @@ func TestRun(t *testing.T) {
 	_ = os.Remove(root + "/calls")
 	after := task
 	after.Forget = []string{"aaaa", "bbbb"}
-	s.test(t.Context(), t, after)
+	if got := s.test(t.Context(), t, after); !slices.Equal(got.Removed, []string{"aaaa", "bbbb", "old789"}) {
+		t.Errorf("removed %q", got.Removed)
+	}
 	calls, _ = os.ReadFile(root + "/calls")
 	if !strings.Contains(string(calls), "\nforget --quiet aaaa bbbb\nforget --json ") {
 		t.Errorf("to forget:\n%s", calls)
@@ -174,6 +178,13 @@ func TestRun(t *testing.T) {
 		t.Errorf("a failure: %+v", got)
 	}
 	_ = os.Remove(root + "/fails")
+	// Without memory, the kernel ends it.
+	s.restic = root + "/killed"
+	write(t, s.restic, "#!/bin/sh\nkill -KILL $$\n", 0o700)
+	if got := s.test(t.Context(), t, task); got.Problem != "Could not back the project up: restic was killed, probably because the server had no memory left" {
+		t.Errorf("killed: %+v", got)
+	}
+	s.restic = root + "/restic"
 	for code, tc := range map[string]struct{ problem, calls string }{
 		"12": {"Could not back the project up: it was made with another password", "backup "},
 		"1":  {"Could not back the project up: restic ended with exit status 1", "backup "},
@@ -227,14 +238,14 @@ func TestLiveRestic(t *testing.T) {
 	}
 	task := Task{ID: testID, Account: "alice", Repository: repository, Keep: Keep{Days: 7, Weeks: 4, Months: 6}, Prune: true, CheckPart: 1}
 	first := s.test(t.Context(), t, task)
-	if first.Problem != "" || first.Missing != "" || first.Damage != "" || len(first.Snapshot) != 64 || first.Files != 5 || first.Stored == 0 ||
+	if first.Problem != "" || first.Missing != "" || first.Damage != "" || len(first.Snapshot) != 64 || first.Files != 6 || first.Stored == 0 ||
 		!slices.Equal(first.Snapshots, []string{first.Snapshot}) || !first.Pruned || !first.Checked {
 		t.Fatalf("result %+v", first)
 	}
 	list := s.exec(t.Context(), task, "ls", "latest")
-	if l := string(list.stdout); !strings.Contains(l, "/sites/shop/public/index.php\n") || !strings.Contains(l, "/config/project.json\n") || !strings.Contains(l, "/tmp/CACHEDIR.TAG\n") ||
+	if l := string(list.stdout); !strings.Contains(l, "/sites/shop/public/index.php\n") || !strings.Contains(l, "/config/project.json\n") || !strings.Contains(l, "/tmp/x\n") ||
 		!strings.Contains(l, "/databases/mariadb/alice_shop.sql\n") || !strings.Contains(l, "\n/volumes/shop_data/_data/x\n") || strings.Contains(l, "/overlay") ||
-		strings.Contains(l, ".cache/") || strings.Contains(l, "/copy") || strings.Contains(l, "wp-content/cache") || strings.Contains(l, "/tmp/x") {
+		strings.Contains(l, ".cache/") || strings.Contains(l, "/copy") || strings.Contains(l, "wp-content/cache") {
 		t.Errorf("the backup has\n%s", l)
 	}
 	if out := s.exec(t.Context(), task, "dump", "latest", s.files+"/link"); strings.Contains(string(out.stdout), "root:") {
@@ -269,6 +280,68 @@ func TestLiveRestic(t *testing.T) {
 	write(t, s.credentials+"/"+PasswordFile, strings.ToUpper(testPassword), 0o600)
 	if got := s.test(t.Context(), t, task); got.Problem != "Could not back the project up: it was made with another password" {
 		t.Errorf("another password: %+v", got)
+	}
+}
+
+// TestFullDisk: a backup does not take the last room of the disk that it goes
+// to, which may be everybody's, and leaves nothing behind.
+func TestFullDisk(t *testing.T) {
+	restic := os.Getenv("INNKEEPER_TEST_RESTIC")
+	if restic == "" {
+		t.Skip("INNKEEPER_TEST_RESTIC is not set")
+	}
+	s, root := inSandbox(t, restic)
+	repository := filepath.Join(root, "repository")
+	taken := func() (n int64) {
+		_ = filepath.WalkDir(repository, func(_ string, d os.DirEntry, err error) error {
+			if err == nil && d.Type().IsRegular() {
+				if fi, err := d.Info(); err == nil {
+					n += fi.Size()
+				}
+			}
+			return nil
+		})
+		return n
+	}
+	disk := int64(leastFree + 60<<20)
+	s.room = func() (uint64, error) { return uint64(max(disk-taken(), 0)), nil } //nolint:gosec // positive
+	noise := make([]byte, 40<<20)
+	for i := range 10 {
+		_, _ = rand.Read(noise)
+		write(t, fmt.Sprintf("%s/video%d", s.files, i), string(noise), 0o644)
+	}
+	task := Task{ID: testID, Account: "alice", Repository: repository, Keep: Keep{Days: 7}, Prune: true}
+	if got := s.test(t.Context(), t, task); got.Problem != errNoRoom.Error() || got.Snapshot != "" {
+		t.Errorf("result %+v", got)
+	}
+	if n := taken(); n > 1<<20 {
+		t.Errorf("%d bytes stay on the full disk", n)
+	}
+	// With less to copy, or more room, it goes on as ever.
+	disk += 1 << 30
+	if got := s.test(t.Context(), t, task); got.Problem != "" || got.Snapshot == "" || !got.Pruned {
+		t.Errorf("with room: %+v", got)
+	}
+}
+
+// TestTidyFullDisk: old data goes also if there is no room to put the rest of
+// it together anew.
+func TestTidyFullDisk(t *testing.T) {
+	s, root := inSandbox(t, strings.Replace(fake, `"forget --json")`, `"forget --json") case "$*" in *max-repack-size*) ;; *) exec sleep 60;; esac;`, 1))
+	full := false
+	s.room = func() (uint64, error) {
+		if full {
+			return leastFree - 1, nil
+		}
+		return minFree, nil
+	}
+	write(t, s.out+"/"+ResultFile, `{"id":"`+testID+`","snapshot":"abc123"}`, 0o600)
+	r := Result{ID: testID, Snapshot: "abc123"}
+	full = true
+	s.tidy(t.Context(), Task{ID: testID, Account: Own, Keep: Keep{Days: 7}, Prune: true}, &r)
+	if !r.Pruned || len(r.Snapshots) != 2 {
+		calls, _ := os.ReadFile(root + "/calls")
+		t.Errorf("result %+v, calls\n%s", r, calls)
 	}
 }
 
