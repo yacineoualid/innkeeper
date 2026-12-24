@@ -50,6 +50,8 @@ export const settings = {
   httpsAt: process.env.IK_HTTPS_AT ?? "",
   installSeconds: Number(process.env.IK_INSTALL_SECONDS || 0),
   siteDomain: process.env.IK_SITE_DOMAIN ?? "",
+  /** Where Docker's official images come from. */
+  images: process.env.IK_IMAGES || "public.ecr.aws/docker/library",
   publicIPv4: process.env.IK_PUBLIC_IPV4 ?? "",
   exitReport: process.env.IK_EXIT_REPORT ?? "",
   // biome-ignore lint/suspicious/noThenProperty: nobody awaits the settings

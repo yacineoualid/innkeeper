@@ -209,6 +209,7 @@ jobs:
         env:
           IK_SYSTEM_CHECK: ${{ github.workspace }}/test/server/vm.sh ssh /root/ik/test/server/account.sh
           IK_HTTPS_AT: 127.0.0.1:9443
+          IK_IMAGES: docker.io/library # its limit does not apply to these machines
         run: pnpm --filter @innkeeper/e2e e2e
       - name: Run the installer again
         if: steps.kvm.outputs.available == 'true'
@@ -330,6 +331,7 @@ jobs:
         working-directory: web
         env:
           IK_HTTPS_AT: 127.0.0.1:9443
+          IK_IMAGES: docker.io/library # its limit does not apply to these machines
           IK_SITE_DOMAIN: innkeeper.test
           IK_PUBLIC_IPV4: 192.0.2.10
           IK_EXIT_REPORT: ${{ runner.temp }}/exit.md
@@ -441,6 +443,7 @@ jobs:
         working-directory: last/web
         env:
           IK_HTTPS_AT: 127.0.0.1:9443
+          IK_IMAGES: docker.io/library # its limit does not apply to these machines
           IK_SITE_DOMAIN: innkeeper.test
           IK_PUBLIC_IPV4: 192.0.2.10
           IK_THEN: ${{ github.workspace }}/test/server/vm.sh ssh /root/ik/test/server/server.sh upgrade-named /root/ik/dist

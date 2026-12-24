@@ -16,6 +16,7 @@
 #
 # The browser test has the relay's host, port, user and password, too.
 set -euo pipefail
+export LC_ALL=C.UTF-8 # sort, and messages, alike on every system
 
 state=/var/lib/ik-server-checks/mail
 host=mail.innkeeper.test
