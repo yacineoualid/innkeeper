@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-12-23.
+Last updated: 2026-12-24.
 
 **Current milestone: P0 · Foundations** (plan §11.3). Nothing is installable for real use yet.
 
