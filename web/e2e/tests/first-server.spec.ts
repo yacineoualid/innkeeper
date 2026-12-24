@@ -253,13 +253,25 @@ async function changeLimits(limits: typeof before) {
   await expect(form).toHaveCount(0);
 }
 
-/** Opens a project's page in the panel. */
-async function openProject(name = account) {
+type Section = "Overview" | "Sites" | "Apps" | "Databases" | "Files and access" | "Backups";
+
+/** Opens a section of a project's page in the panel. */
+async function openProject(section: Section, name = account) {
   await page.goto("/panel");
   await page
     .getByRole("list", { name: "Projects" })
     .getByRole("link", { name, exact: true })
     .click();
+  await openSection(section);
+}
+
+/** Opens another section of the project's page. What is in the others is out of sight, and not found. */
+async function openSection(section: Section) {
+  const link = page
+    .getByRole("navigation", { name: /^Sections of / })
+    .getByRole("link", { name: section, exact: true });
+  await link.click();
+  await expect(link).toHaveAttribute("aria-current", "page");
 }
 
 /** Creates a process on the open project's page; fields are the dialog's, by label. */
@@ -400,11 +412,13 @@ test("shows the account as a project in the panel", async () => {
   await page.goto("/panel");
   await page.getByRole("list", { name: "Projects" }).getByRole("link", { name: account }).click();
   await expect(page.getByRole("heading", { name: account })).toBeVisible();
-  await expect(page.getByText("No sites yet")).toBeVisible();
+  await expect(page.getByText("Nothing here yet")).toBeVisible();
   await expect(page.getByText(`${account} (UID ${uid})`)).toBeVisible();
 });
 
 test("creates a static site with a domain in the panel", async () => {
+  await openSection("Sites");
+  await expect(page.getByText("No sites yet")).toBeVisible();
   const form = page.getByRole("form", { name: "New site" });
   await form.getByLabel("Site name").fill(site.name);
   await form.getByLabel("Domain", { exact: true }).fill(site.domain);
@@ -511,11 +525,7 @@ test("keeps one project's .htaccess files away from another project's PHP", asyn
   expect(victimUid, "the list shows the second account's UID").not.toBe("");
 
   // The second project's PHP site, on the same PHP version.
-  await page.goto("/panel");
-  await page
-    .getByRole("list", { name: "Projects" })
-    .getByRole("link", { name: victim.account })
-    .click();
+  await openProject("Sites", victim.account);
   const site = page.getByRole("form", { name: "New site" });
   await site.getByLabel("Site name").fill(victim.site);
   await choose(site, "PHP");
@@ -544,11 +554,7 @@ test("creates a MariaDB database in the panel, which the PHP site uses", async (
   test.skip(phpSite.state !== "Ready", "no edge runs");
   // Installing MariaDB takes a few minutes on a fresh server.
   test.setTimeout(10 * 60_000);
-  await page.goto("/panel");
-  await page
-    .getByRole("list", { name: "Projects" })
-    .getByRole("link", { name: account, exact: true })
-    .click();
+  await openProject("Databases");
   const form = page.getByRole("form", { name: "New database", exact: true });
   await form.getByLabel("Database name").fill(shopDb.part);
   // MariaDB offers the database's own name for its user, as on cPanel.
@@ -600,11 +606,7 @@ test("keeps one project's MariaDB databases away from another's", async () => {
     accountItem(trap.account).getByText(settings.accountState, { exact: true }),
   ).toBeVisible({ timeout: 90_000 });
 
-  await page.goto("/panel");
-  await page
-    .getByRole("list", { name: "Projects" })
-    .getByRole("link", { name: trap.account, exact: true })
-    .click();
+  await openProject("Databases", trap.account);
   const db = page.getByRole("form", { name: "New database", exact: true });
   await db.getByLabel("Database name").fill("db");
   await db.getByRole("button", { name: "Create database" }).click();
@@ -629,11 +631,7 @@ test("keeps one project's MariaDB databases away from another's", async () => {
 test("creates a PostgreSQL database in the panel, which the PHP site uses", async () => {
   test.skip(phpSite.state !== "Ready", "no edge runs");
   test.setTimeout(5 * 60_000);
-  await page.goto("/panel");
-  await page
-    .getByRole("list", { name: "Projects" })
-    .getByRole("link", { name: account, exact: true })
-    .click();
+  await openProject("Databases");
   const form = page.getByRole("form", { name: "New database", exact: true });
   await choose(form, "PostgreSQL");
   await form.getByLabel("Database name").fill(pgDb.part);
@@ -677,11 +675,7 @@ test("keeps one project's PostgreSQL databases away from another's", async () =>
   test.skip(pgPassword === "" || dbPassword === "", "no database was made");
   test.setTimeout(3 * 60_000);
   // The third project, made with the MariaDB databases.
-  await page.goto("/panel");
-  await page
-    .getByRole("list", { name: "Projects" })
-    .getByRole("link", { name: trap.account, exact: true })
-    .click();
+  await openProject("Databases", trap.account);
   const db = page.getByRole("form", { name: "New database", exact: true });
   await choose(db, "PostgreSQL");
   await db.getByLabel("Database name").fill("db");
@@ -703,11 +697,7 @@ test("keeps one project's PostgreSQL databases away from another's", async () =>
 test("opens phpMyAdmin and Adminer from the panel, signed in once", async () => {
   test.skip(pgPassword === "" || dbPassword === "", "no database was made");
   test.setTimeout(5 * 60_000);
-  await page.goto("/panel");
-  await page
-    .getByRole("list", { name: "Projects" })
-    .getByRole("link", { name: account, exact: true })
-    .click();
+  await openProject("Databases");
   // The tools' host is the server's sslip.io name. The new tab is answered
   // here, so the ticket after the URL's # stays unused: the server check
   // walks the sign-on with it, through the edge.
@@ -748,11 +738,7 @@ test("signs in over SSH and SFTP with a key added in the panel, in the cage", as
   // The server makes the key pair: its private half never leaves it.
   const publicKey = systemCheck("ssh-key", account, uid).trim();
   expect(publicKey).toMatch(/^ssh-ed25519 \S+/);
-  await page.goto("/panel");
-  await page
-    .getByRole("list", { name: "Projects" })
-    .getByRole("link", { name: account, exact: true })
-    .click();
+  await openProject("Files and access");
   const form = page.getByRole("form", { name: "New SSH key" });
   await form.getByLabel("Name").fill("server checks");
   await form.getByLabel("Public key").fill(publicKey);
@@ -778,11 +764,7 @@ test("signs in over SSH and SFTP with a key added in the panel, in the cage", as
 
 test("opens a terminal in the panel, in the project's cage", async () => {
   test.setTimeout(3 * 60_000);
-  await page.goto("/panel");
-  await page
-    .getByRole("list", { name: "Projects" })
-    .getByRole("link", { name: account, exact: true })
-    .click();
+  await openProject("Files and access");
   await page.getByRole("button", { name: "Open terminal" }).click();
   await expect(page.getByText(/^Connected\./)).toBeVisible({ timeout: 60_000 });
   const term = page.getByRole("region", { name: "Terminal" });
@@ -800,7 +782,7 @@ test("opens a terminal in the panel, in the project's cage", async () => {
 
 test("edits a site's file in the panel, as the project's user", async () => {
   test.setTimeout(3 * 60_000);
-  // Still on the project's page. The file manager starts sftp-server as the
+  // Still in the same section. The file manager starts sftp-server as the
   // account, in its cage (ADR-0024, decision 6).
   const files = filesCard();
   await files.getByRole("button", { name: "Browse files" }).click();
@@ -999,7 +981,7 @@ test("builds a Node.js app in the panel and serves it on a domain and a path", a
   // The server downloads Node.js on first use.
   test.setTimeout(10 * 60_000);
   systemCheck("process-files", account, uid);
-  await openProject();
+  await openProject("Apps");
   const environment = page.getByRole("form", {
     name: "New variable: Environment of all processes",
   });
@@ -1032,6 +1014,7 @@ test("builds a Node.js app in the panel and serves it on a domain and a path", a
   ).toContainText(`building as ${uid}, PORT undefined`);
 
   // An App site for its own domain, and a path of the static site.
+  await openSection("Sites");
   const form = page.getByRole("form", { name: "New site" });
   await form.getByLabel("Site name").fill(app.site);
   await form.getByLabel("Domain", { exact: true }).fill(app.domain);
@@ -1056,6 +1039,7 @@ test("builds a Node.js app in the panel and serves it on a domain and a path", a
   await expect(blog.getByText("Ready", { exact: true })).toBeVisible({ timeout: 90_000 });
 
   // The app passes its health check only for a domain that it serves.
+  await openSection("Apps");
   await expect(item.getByText("Running", { exact: true })).toBeVisible({ timeout: 3 * 60_000 });
   systemCheck(
     "process",
@@ -1126,7 +1110,7 @@ test("shows what the project and the server do", async () => {
     return cells.map((c) => Number.parseFloat(c));
   };
   // A program of the project's was busy for more than two minutes.
-  await openProject();
+  await openProject("Overview");
   await expect
     .poll(async () => Math.max(...(await numbers("Processors", 1))), { timeout: 3 * 60_000 })
     .toBeGreaterThan(0.5);
@@ -1136,7 +1120,7 @@ test("shows what the project and the server do", async () => {
 
   // The edge counts the visits to a site, by how they went.
   const visits = async () => {
-    await openProject();
+    await openProject("Sites");
     await choose(card("Requests"), "Hour");
     await card("Requests").getByRole("button", { name: site.name, exact: true }).click();
     const chart = `${site.name}: requests a minute`;
@@ -1176,7 +1160,7 @@ test("shows what the project and the server do", async () => {
     // They are made every five minutes, and the page asks once a minute.
     .poll(async () => (await numbers("Processors", 1)).length, { timeout: 7 * 60_000 })
     .toBeGreaterThan(0);
-  await openProject();
+  await openProject("Apps");
 });
 
 test("runs scheduled jobs, by hand and on their schedule, within their time limit", async () => {
@@ -1244,7 +1228,7 @@ test("keeps an app's port and secrets from other projects", async () => {
     victim.account,
     otherUid,
   );
-  await openProject();
+  await openProject("Apps");
   await expect(processItem(app.name).getByText("Running", { exact: true })).toBeVisible({
     timeout: 2 * 60_000,
   });
@@ -1285,7 +1269,7 @@ test("runs a container app with a database, and serves it on a domain and a path
   ).toPass({ timeout: 90_000 });
   systemCheck("container-files", account, uid, box.name, box.page);
 
-  await openProject();
+  await openProject("Apps");
   const apps = card("Container apps");
   await apps.getByRole("button", { name: "New container app" }).click();
   const form = apps.getByRole("form", { name: "New container app" });
@@ -1313,6 +1297,7 @@ test("runs a container app with a database, and serves it on a domain and a path
     /80 \((2\d{4}) on the server\)/.exec((await serviceItem("web").textContent()) ?? "")?.[1] ?? "";
   expect(boxPort, "the panel shows the port").not.toBe("");
 
+  await openSection("Sites");
   const label = `${box.name}: web (port 80)`;
   const sites = page.getByRole("form", { name: "New site" });
   await sites.getByLabel("Site name").fill(box.site);
@@ -1344,6 +1329,7 @@ test("runs a container app with a database, and serves it on a domain and a path
     box.secret,
     box.word,
   );
+  await openSection("Apps");
   const web = serviceItem("web");
   await web.getByRole("button", { name: `Logs of web in ${box.name}` }).click();
   await expect(web.getByRole("region", { name: `Output of web in ${box.name}` })).toContainText(
@@ -1433,7 +1419,7 @@ test("keeps a container app from the project's own code and from other projects"
     victim.account,
     otherUid,
   );
-  await openProject();
+  await openProject("Apps");
   for (const service of ["db", "web"]) {
     await expect(serviceItem(service).getByText("Running", { exact: true })).toBeVisible({
       timeout: 2 * 60_000,
@@ -1491,7 +1477,7 @@ test("installs an app from the catalogue, opens it, and removes it with its site
   test.skip(boxPort === "", "no container app was made");
   // The server downloads two images.
   test.setTimeout(15 * 60_000);
-  await openProject();
+  await openProject("Apps");
   const catalogue = card("App catalogue");
   await catalogue.getByRole("button", { name: "Install Umami" }).click();
   const form = catalogue.getByRole("form", { name: "Install Umami" });
@@ -1500,10 +1486,12 @@ test("installs an app from the catalogue, opens it, and removes it with its site
   await form.getByRole("button", { name: "Install Umami" }).click();
   // Its site is closed to visitors, and opens for its owner: the page waits
   // until the app has started.
+  await openSection("Sites");
   await expect(siteItem(stats.name).getByText("Ready", { exact: true })).toBeVisible({
     timeout: 90_000,
   });
   await expect(siteItem(stats.name).getByText("Closed to visitors")).toBeVisible();
+  await openSection("Apps");
   const address = await closedSiteAddress(
     catalogue.getByRole("button", { name: `Open and set up: ${stats.name}` }),
     stats.domain,
@@ -1531,6 +1519,8 @@ test("installs an app from the catalogue, opens it, and removes it with its site
   await apps.getByRole("button", { name: `Remove ${stats.name}` }).click();
   await apps.getByRole("checkbox", { name: /^Delete its data too/ }).check();
   await apps.getByRole("button", { name: `Remove ${stats.name} and its data` }).click();
+  await openSection("Sites");
+  await expect(siteItem(site.name)).toBeVisible();
   await expect(siteItem(stats.name)).toHaveCount(0);
   await expect(() => systemCheck("catalogue-gone", account, uid, stats.name, stats.domain)).toPass({
     timeout: 90_000,
@@ -1541,7 +1531,7 @@ test("installs WordPress from the catalogue, and gives another up", async () => 
   test.skip(phpSite.state !== "Ready", "PHP sites do not run here");
   // The server downloads WordPress twice.
   test.setTimeout(20 * 60_000);
-  await openProject();
+  await openProject("Apps");
   const catalogue = card("App catalogue");
   const begin = async (name: string, domain: string) => {
     await catalogue.getByRole("button", { name: "Install WordPress" }).click();
@@ -1554,6 +1544,7 @@ test("installs WordPress from the catalogue, and gives another up", async () => 
     await expect(form.getByLabel("Administrator's e-mail")).toHaveValue(admin.email);
     await expect(form.getByLabel("Administrator's user name")).toHaveValue("ada");
     await form.getByRole("button", { name: "Install WordPress" }).click();
+    await openSection("Sites");
     await expect(siteItem(name).getByText("Installing WordPress", { exact: true })).toBeVisible();
   };
 
@@ -1567,12 +1558,16 @@ test("installs WordPress from the catalogue, and gives another up", async () => 
     ).toPass({ timeout: 3 * 60_000 });
   }
 
+  await openSection("Apps");
   await catalogue.getByRole("button", { name: "Hide" }).click();
   await begin(press.name, press.domain);
   if (canCheckSystem) systemCheck("wordpress-watch", account, uid, press.name, press.domain);
+  await openSection("Apps");
   await expect(catalogue.getByText(/^WordPress is installed, at/)).toBeVisible({
     timeout: 15 * 60_000,
   });
+  await openSection("Sites");
+  await expect(siteItem(press.name)).toBeVisible();
   await expect(siteItem(press.name).getByText("Closed to visitors")).toHaveCount(0);
   if (canCheckSystem) {
     systemCheck("wordpress", account, uid, press.name, press.domain, press.shown, "fr-FR");
@@ -1582,7 +1577,7 @@ test("installs WordPress from the catalogue, and gives another up", async () => 
 test("signs in to WordPress from the panel, once", async () => {
   test.skip(phpSite.state !== "Ready", "PHP sites do not run here");
   test.setTimeout(5 * 60_000);
-  await openProject();
+  await openProject("Sites");
   const card = wordPress();
   await expect(card.getByRole("heading", { name: /^WordPress \d/ })).toBeVisible({
     timeout: 90_000,
@@ -1615,7 +1610,7 @@ test("moves WordPress, updates it, and puts it back", async () => {
   test.setTimeout(15 * 60_000);
   const check = (action: string) => systemCheck(action, account, uid, press.name, press.domain);
   check("wordpress-age");
-  await openProject();
+  await openProject("Sites");
   const card = wordPress();
   await expect(card.getByText("WordPress lives at https://old.innkeeper.test")).toBeVisible({
     timeout: 90_000,
@@ -1660,7 +1655,7 @@ test("moves WordPress, updates it, and puts it back", async () => {
 test("installs Laravel from the catalogue, with its queue worker and scheduler", async () => {
   test.skip(phpSite.state !== "Ready", "PHP sites do not run here");
   test.setTimeout(20 * 60_000);
-  await openProject();
+  await openProject("Apps");
   const catalogue = card("App catalogue");
   await catalogue.getByRole("button", { name: "Install Laravel" }).click();
   const form = catalogue.getByRole("form", { name: "Install Laravel" });
@@ -1694,7 +1689,7 @@ test("backs the project up to a directory chosen in Settings", async () => {
     planted = [account, uid, site.name, `${account}_${press.name}`];
     systemCheck("hostile-plant", ...planted, pgDb.name);
   }
-  await openProject();
+  await openProject("Backups");
   const backups = card("Backups");
   await expect(backups.getByText(/This project is not backed up/)).toBeVisible();
   await backups.getByRole("link", { name: "Settings" }).click();
@@ -1712,7 +1707,7 @@ test("backs the project up to a directory chosen in Settings", async () => {
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("Saved.")).toBeVisible({ timeout: 30_000 });
 
-  await openProject();
+  await openProject("Backups");
   await expect(backups.getByText(backupDirectory)).toBeVisible();
   await expect(backups.getByRole("switch", { name: "Back up every night" })).toBeChecked();
   await backups.getByRole("button", { name: "Back up now" }).click();
@@ -1770,7 +1765,7 @@ test("backs Innkeeper itself up, and gives the owner the recovery kit", async ()
 test("puts files and databases of the backup back", async () => {
   test.skip(!backedUp, "there is no backup");
   test.setTimeout(12 * 60_000);
-  await openProject();
+  await openProject("Backups");
   const backups = card("Backups");
   const back = backups.getByRole("region", { name: "Put back" });
   const look = async () => {
@@ -1847,9 +1842,12 @@ test("puts files and databases of the backup back", async () => {
   systemCheck("restore-beside", account, uid, folder, path, "postgresql", pgDb.name, copy);
   // One database came back in its place, and the other as a copy.
   if (planted.length > 0) systemCheck("hostile-check", ...planted, copy);
+  await openSection("Databases");
   await expect(
     card("Databases").getByRole("listitem").filter({ hasText: copy }).getByText("Ready").first(),
   ).toBeVisible({ timeout: 60_000 });
+
+  await openSection("Backups");
 
   // The container app's database, in place, after somebody emptied it.
   if (boxPort !== "") {
@@ -1884,7 +1882,7 @@ test("puts files and databases of the backup back", async () => {
 test("downloads parts of the backup", async () => {
   test.skip(!backedUp, "there is no backup");
   test.setTimeout(5 * 60_000);
-  await openProject();
+  await openProject("Backups");
   const backups = card("Backups");
   await backups
     .getByRole("listitem")
@@ -1987,7 +1985,7 @@ test("writes to administrators when a backup fails, and when all is well again",
 
   // The disk with the backups is gone.
   const backUp = async (state: string) => {
-    await openProject();
+    await openProject("Backups");
     const backups = card("Backups");
     await backups.getByRole("button", { name: "Back up now" }).click();
     const first = backups.getByRole("list", { name: "Backups" }).getByRole("listitem").first();
@@ -2048,7 +2046,7 @@ test("backs up to a bucket, and tells when a thief deleted the backups", async (
 
   const list = card("Backups").getByRole("list", { name: "Backups" }).getByRole("listitem");
   const backUp = async () => {
-    await openProject();
+    await openProject("Backups");
     const now = card("Backups").getByRole("button", { name: "Back up now" });
     await now.click();
     // The list may show the one before for a moment.
@@ -2152,7 +2150,7 @@ test("tells when a site is down and when a disk fills up, and calls a watchdog",
 
   // The site broke at the end of the step before the last.
   const down = `The site ${phpSite.domain} does not work: it answered 500 (Internal Server Error)`;
-  await openProject();
+  await openProject("Overview");
   await expect(page.getByRole("alert").filter({ hasText: down })).toBeVisible({
     timeout: 7 * 60_000,
   });
@@ -2321,7 +2319,7 @@ test("keeps the project if its last backup fails, or somebody thinks again", asy
   await item.getByRole("button", { name: `Keep ${account}` }).click();
   await expect(item.getByText("Ready", { exact: true })).toBeVisible();
   // That backup goes on, and is one like others.
-  await openProject();
+  await openProject("Backups");
   const first = card("Backups")
     .getByRole("list", { name: "Backups" })
     .getByRole("listitem")
@@ -2359,7 +2357,7 @@ test("removes the project after a last backup, and puts it back as it was", asyn
   try {
     await back.click();
     await expect(item.getByText("Being put back", { exact: true })).toBeVisible();
-    await openProject();
+    await openProject("Overview");
     await expect(page.getByText(/The project is being put back from its backup of/)).toBeVisible();
     await page.goto("/console/accounts");
     await expect(item.getByText("Ready", { exact: true })).toBeVisible({ timeout: 10 * 60_000 });
@@ -2367,14 +2365,17 @@ test("removes the project after a last backup, and puts it back as it was", asyn
     systemCheck("whole-watch", account, uid, "end", box.name, ...domains);
   }
   systemCheck("whole-after", account, uid, box.name, ...domains);
-  await openProject();
+  await openProject("Backups");
   const put = card("Backups").getByRole("region", { name: "Put back" }).getByRole("listitem");
   await expect(put.first()).toContainText("the whole project");
   await expect(put.first().getByText("Done", { exact: true })).toBeVisible();
+  await openSection("Sites");
   await expect(siteItem(press.name).getByText("Ready", { exact: true }).first()).toBeVisible({
     timeout: 60_000,
   });
+  await openSection("Apps");
   await expect(processItem(app.name).getByText("Running", { exact: true })).toBeVisible();
+  await openSection("Backups");
   // What it has now is backed up at once: its newest backup may have been old.
   const newest = card("Backups").getByRole("list", { name: "Backups" }).getByRole("listitem");
   await expect(newest.first()).toContainText("Nightly");
@@ -2399,7 +2400,7 @@ test("rebuilds the lost server from its backups, with the recovery kit", async (
   systemCheck("server-refuses", account, uid);
 
   const backUp = async (project: string) => {
-    await openProject(project);
+    await openProject("Backups", project);
     await card("Backups").getByRole("button", { name: "Back up now" }).click();
     const newest = card("Backups").getByRole("list", { name: "Backups" }).getByRole("listitem");
     await expect(newest.first()).toContainText("By hand");
@@ -2432,14 +2433,14 @@ test("rebuilds the lost server from its backups, with the recovery kit", async (
     await expect(accountItem(project).getByText("Ready", { exact: true })).toBeVisible();
   }
   systemCheck("whole-after", account, uid, box.name, ...domains);
-  await openProject();
+  await openProject("Backups");
   const put = card("Backups").getByRole("region", { name: "Put back" }).getByRole("listitem");
   await expect(put.first()).toContainText("the whole project");
   await expect(put.first().getByText("Done", { exact: true })).toBeVisible();
 
   // The third was never backed up: it is there, but closed until somebody
   // decides.
-  await openProject(trap.account);
+  await openProject("Overview", trap.account);
   await expect(page.getByText(/there is no backup of the project/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
   await page.getByRole("button", { name: "Let it run as it is" }).click();
