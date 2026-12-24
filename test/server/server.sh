@@ -281,6 +281,12 @@ ssh_ready() {
 			dnf install -yq openssh-server >/dev/null
 		fi
 	fi
+	# Newer ones, such as AlmaLinux's, turn an address away for a while after a
+	# sign-in that failed. The checks fail on purpose, and go on from there.
+	if sshd -T 2>/dev/null | grep -qi '^persourcepenalties '; then
+		echo 'PerSourcePenaltyExemptList 127.0.0.1,198.51.100.0/29' >/etc/ssh/sshd_config.d/05-ik-checks.conf
+		systemctl try-reload-or-restart sshd.service ssh.service 2>/dev/null || true
+	fi
 	for u in ssh.socket ssh.service sshd.service; do
 		systemctl is-active -q "$u" 2>/dev/null && return 0
 	done
