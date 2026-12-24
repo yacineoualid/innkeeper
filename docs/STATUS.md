@@ -383,6 +383,7 @@ For the owner besides, whenever it suits:
   - *Strangers* may send the API 64 KiB instead of 4 MiB, and can no longer block sign-ins by beginning many. The [threat note](security/threat-note-identity.md#the-panel-on-the-internet) says what they can reach.
   - The panel's address leads to the console. The prototypes are there in development only.
   - A job in the server checks installs the last release and updates it to the commit. What is built after a release has a higher version than it (`scripts/version.sh`).
+- P1 slice 11, seventh pull request: **everything into `main`**. It brings together the feature branches, the decision records, and two approved pull requests that were in neither line: the server checks run on a pull request only with a label (#22), and a project on a personal server gets the whole server by default (#23). ADR-0019 to ADR-0030 are accepted with it.
 
 ## Next
 
