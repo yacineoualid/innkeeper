@@ -158,8 +158,22 @@ func TestBuildSockets(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := os.WriteFile(filepath.Join(root, "var/lib/mysql/mysql.sock"), nil, 0o644); err != nil { //nolint:gosec // test file
+	old := filepath.Join(root, "var/lib/mysql/mysql.sock")
+	if err := os.Symlink("/run/mysqld/mysqld.sock", old); err != nil {
 		t.Fatal(err)
+	}
+	links := func() []string {
+		t.Helper()
+		p, err := Build(jdoe, nil, Options{Root: root})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, b := range pairs(p.Args, "--symlink", 2) {
+			if b[1] == oldSocket {
+				return b
+			}
+		}
+		return nil
 	}
 	shown := func() []string {
 		t.Helper()
@@ -176,8 +190,21 @@ func TestBuildSockets(t *testing.T) {
 		return out
 	}
 	// /run/postgresql is missing.
-	if got := shown(); !slices.Equal(got, []string{"/run/mysqld", "/var/lib/mysql/mysql.sock"}) {
+	if got := shown(); !slices.Equal(got, []string{"/run/mysqld"}) {
 		t.Errorf("sockets shown: %q", got)
+	}
+	// The old place of MariaDB's socket leads into its folder, in the cage too,
+	// and nowhere else.
+	if got := links(); !slices.Equal(got, []string{"/run/mysqld/mysqld.sock", oldSocket}) {
+		t.Errorf("links: %q", got)
+	}
+	for _, to := range []string{"/etc/shadow", "../../../run/mysqld/mysqld.sock"} {
+		if err := errors.Join(os.Remove(old), os.Symlink(to, old)); err != nil {
+			t.Fatal(err)
+		}
+		if got := links(); got != nil {
+			t.Errorf("a link to %s: %q", to, got)
+		}
 	}
 
 	// A socket in a directory the account may not enter. Root enters
@@ -185,12 +212,14 @@ func TestBuildSockets(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("root can reach every path; run as another user to check an unreachable socket")
 	}
-	if err := os.Chmod(filepath.Join(root, "var/lib/mysql"), 0o000); err != nil {
-		t.Fatal(err)
+	for _, d := range []string{"var/lib/mysql", "run"} {
+		if err := os.Chmod(filepath.Join(root, d), 0o000); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.Chmod(filepath.Join(root, d), 0o755) })
 	}
-	t.Cleanup(func() { _ = os.Chmod(filepath.Join(root, "var/lib/mysql"), 0o755) })
-	if got := shown(); !slices.Equal(got, []string{"/run/mysqld"}) {
-		t.Errorf("sockets shown with /var/lib/mysql closed: %q", got)
+	if got := shown(); len(got) != 0 || links() != nil {
+		t.Errorf("shown with the folders closed: %q, %q", got, links())
 	}
 }
 

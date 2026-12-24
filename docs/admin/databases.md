@@ -104,7 +104,7 @@ The agent installs MariaDB the first time a project on the server makes a MariaD
 | Its signing key | pinned in the agent: `177F 4010 FE56 CA33 3630 0305 F165 6F24 C74C D1D8`, in `/etc/apt/keyrings/innkeeper-mariadb.asc` | the same key, in `/etc/pki/rpm-gpg/RPM-GPG-KEY-innkeeper-mariadb` |
 | Packages | `mariadb-server`, `mariadb-client` | `MariaDB-server`, `MariaDB-client` |
 | Innkeeper's settings | `/etc/mysql/mariadb.conf.d/90-innkeeper.cnf` | `/etc/my.cnf.d/innkeeper.cnf` |
-| Socket | `/run/mysqld/mysqld.sock` | `/var/lib/mysql/mysql.sock` |
+| Socket | `/run/mysqld/mysqld.sock` | the same; `/var/lib/mysql/mysql.sock` leads to it |
 
 Innkeeper's settings:
 

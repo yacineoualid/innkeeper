@@ -163,8 +163,27 @@ func TestEnsureRHEL(t *testing.T) {
 			t.Errorf("no %q in %q", want, run.cmds)
 		}
 	}
-	if !strings.Contains(read(t, root, "etc/my.cnf.d/innkeeper.cnf"), "bind-address = 127.0.0.1\n") {
-		t.Error("settings")
+	if conf := read(t, root, "etc/my.cnf.d/innkeeper.cnf"); !strings.Contains(conf, "bind-address = 127.0.0.1\n") || !strings.HasSuffix(conf, "\nsocket = /run/mysqld/mysqld.sock\n") {
+		t.Errorf("settings %s", conf)
+	}
+	// The socket has a folder, which is there before MariaDB starts, and is
+	// found where it was.
+	if got := read(t, root, "etc/tmpfiles.d/innkeeper-mariadb.conf"); !strings.HasSuffix(got, "\nd /run/mysqld 0755 mysql mysql -\n") {
+		t.Errorf("tmpfiles %s", got)
+	}
+	if folder, start := run.index("systemd-tmpfiles --create innkeeper-mariadb.conf"), run.index("systemctl enable --now mariadb.service"); folder < 0 || start < folder {
+		t.Errorf("the folder is made at %d, MariaDB started at %d", folder, start)
+	}
+	old := filepath.Join(root, "var/lib/mysql/mysql.sock")
+	if to, err := os.Readlink(old); err != nil || to != "/run/mysqld/mysqld.sock" {
+		t.Errorf("the old place leads to %q, %v", to, err)
+	}
+	// One that an earlier version left there.
+	if err := errors.Join(os.Remove(old), os.WriteFile(old, nil, 0o600), s.linkSocket(), s.linkSocket()); err != nil {
+		t.Fatal(err)
+	}
+	if to, err := os.Readlink(old); err != nil || to != "/run/mysqld/mysqld.sock" {
+		t.Errorf("the old place leads to %q, %v", to, err)
 	}
 
 	for _, o := range []OS{{ID: "almalinux", VersionID: "8.10"}, {ID: "debian", VersionID: "12"}, {ID: "ubuntu"}} {

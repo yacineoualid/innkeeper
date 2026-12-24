@@ -17,6 +17,7 @@ import (
 	"io/fs"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -90,7 +91,20 @@ type layout struct {
 	confFile string
 	keyFile  string
 	repoFile string
+	// moveSocket has MariaDB's socket in socketFile, where Ubuntu has it, and a
+	// link to it in oldSocket, where this family's programs look for it. Among
+	// the data, each start makes another file: a project's app, which sees that
+	// file and not the folder, would lose the database whenever MariaDB
+	// restarts.
+	moveSocket bool
 }
+
+const (
+	socketFile = "/run/mysqld/mysqld.sock"
+	oldSocket  = "/var/lib/mysql/mysql.sock"
+	// tmpfiles has systemd make the socket's folder at each start.
+	tmpfiles = "/etc/tmpfiles.d/innkeeper-mariadb.conf"
+)
 
 const binary = "/usr/sbin/mariadbd"
 
@@ -109,6 +123,8 @@ var layouts = map[family]layout{
 		confFile: "/etc/my.cnf.d/innkeeper.cnf",
 		keyFile:  "/etc/pki/rpm-gpg/RPM-GPG-KEY-innkeeper-mariadb",
 		repoFile: "/etc/yum.repos.d/innkeeper-mariadb.repo",
+
+		moveSocket: true,
 	},
 }
 
@@ -218,7 +234,17 @@ func (s *Server) Ensure(ctx context.Context) error {
 		// policy names this one.
 		_ = s.Run.Run(ctx, nil, "restorecon", "-R", FilesDir)
 	}
-	changed, err := s.write(lay.confFile, []byte(serverConf), 0o644)
+	conf := serverConf
+	if lay.moveSocket {
+		conf += "# Where a project's sandbox shows its folder, so that apps find it after a restart.\nsocket = " + socketFile + "\n"
+		if _, err := s.write(tmpfiles, []byte(header+"d "+path.Dir(socketFile)+" 0755 mysql mysql -\n"), 0o644); err != nil {
+			return err
+		}
+		if err := s.Run.Run(ctx, nil, "systemd-tmpfiles", "--create", path.Base(tmpfiles)); err != nil {
+			return err
+		}
+	}
+	changed, err := s.write(lay.confFile, []byte(conf), 0o644)
 	if err != nil {
 		return err
 	}
@@ -227,6 +253,11 @@ func (s *Server) Ensure(ctx context.Context) error {
 	}
 	if changed {
 		if err := s.Run.Run(ctx, nil, "systemctl", "restart", Service); err != nil {
+			return err
+		}
+	}
+	if lay.moveSocket {
+		if err := s.linkSocket(); err != nil {
 			return err
 		}
 	}
@@ -245,6 +276,22 @@ FLUSH PRIVILEGES;
 	}
 	s.ready.Store(true)
 	return nil
+}
+
+// linkSocket leads from the old place of the socket to the new one. A socket
+// that is there was left behind: nothing listens at it any more.
+func (s *Server) linkSocket() error {
+	old := s.path(oldSocket)
+	if to, err := os.Readlink(old); err == nil && to == socketFile {
+		return nil
+	}
+	if err := os.Remove(old); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("the old place of MariaDB's socket: %w", err)
+	}
+	if err := os.MkdirAll(filepath.Dir(old), 0o755); err != nil { //nolint:gosec // as MariaDB's package makes it
+		return err
+	}
+	return os.Symlink(socketFile, old)
 }
 
 func (s *Server) waitReady(ctx context.Context) error {

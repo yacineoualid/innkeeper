@@ -85,7 +85,12 @@ var shared = []string{"/opt/innkeeper/runtimes", "/opt/remi", "/etc/opt/remi"}
 
 // sockets are directories of local database sockets, shown read-only:
 // connecting to a socket needs no write access to its mount.
-var sockets = []string{"/run/mysqld", "/run/postgresql", "/var/lib/mysql/mysql.sock"}
+var sockets = []string{"/run/mysqld", "/run/postgresql"}
+
+// oldSocket is where programs on AlmaLinux look for MariaDB's socket: a link
+// into one of the folders above, which the cage has too. A cage that showed the
+// socket itself would keep the one of before when MariaDB restarts.
+const oldSocket = "/var/lib/mysql/mysql.sock"
 
 // topLinks are the top-level directories that merged-/usr systems (Ubuntu
 // 24.04 and AlmaLinux 9) make links into /usr.
@@ -156,6 +161,9 @@ func Build(a Account, cmd []string, o Options) (*Plan, error) {
 		if reachable(path.Join(root, s)) {
 			add("--ro-bind-try", s, s)
 		}
+	}
+	if to, err := os.Readlink(path.Join(root, oldSocket)); err == nil && slices.Contains(sockets, path.Dir(to)) {
+		add("--symlink", to, oldSocket)
 	}
 	// A runtime directory of the cage's own, at the usual path, in the
 	// cage's private /run. The account's real one is not shown: a systemd
