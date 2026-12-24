@@ -14,6 +14,8 @@ import (
 	"time"
 
 	"golang.org/x/sys/unix"
+
+	"github.com/yacineoualid/innkeeper/internal/hosting/account"
 )
 
 const gib = 1 << 30
@@ -117,7 +119,7 @@ func TestProjects(t *testing.T) {
 	if u := uses[shop.ID]; u.Bytes != 30*gib || u.BytesLimit != 90*gib || u.FilesLimit != 850_000 {
 		t.Errorf("shop: %+v", u)
 	}
-	if u := uses[blog.ID]; u.BytesLimit != 10*gib || u.FilesLimit != 10*gib/perFile {
+	if u := uses[blog.ID]; u.BytesLimit != 10*gib || u.FilesLimit != 10*gib/account.BytesPerFile {
 		t.Errorf("blog: %+v", u)
 	}
 

@@ -25,6 +25,7 @@ type Alert struct {
 	ToldAt    *time.Time
 	ToldGrave bool
 	EndTold   bool
+	AccountID *uuid.UUID
 }
 
 type AppInstallation struct {
