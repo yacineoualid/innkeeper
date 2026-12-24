@@ -434,9 +434,12 @@ check_neighbour() {
 	own_repository
 	prepare "$(cat /proc/sys/kernel/random/uuid)"
 	systemctl start --no-block "$unit"
+	# restic stands still meanwhile, or a small backup is over before the last
+	# attempt.
 	for ((i = 0; i < 200; i++)); do
 		pid=$(pgrep -u innkeeper-backup -x "${restic##*/}" | head -n 1) || true
-		[[ -z $pid ]] || break
+		[[ -z $pid ]] || ! kill -STOP "$pid" 2>/dev/null || break
+		pid=''
 		sleep 0.05
 	done
 	creds=/run/credentials/$copy
@@ -464,7 +467,7 @@ check_neighbour() {
 	refused "start a backup" "$repository" systemctl --no-ask-password start "$unit"
 	refused "take the recovery kit" /etc/innkeeper/core.env innkeeper-core recovery-kit
 	refused "open the backups" /etc/innkeeper/core.env innkeeper-core backup-access --project "$name"
-	if [[ -e /proc/$pid ]]; then ok "$n attempts of $other while the project was backed up"; else fail "the backup was over too early: the check proves nothing"; fi
+	if [[ -n $pid ]] && kill -CONT "$pid"; then ok "$n attempts of $other while the project was backed up"; else fail "the backup was over too early: the check proves nothing"; fi
 	systemctl start "$unit" || true # waits for the one that runs
 	if [[ -f $state/$name/out/result.json && $(cat "$state/$name/out/result.json") == *'"snapshot"'* ]]; then ok "the backup went well all the same"; else fail "the backup: $(cat "$state/$name/out/result.json" 2>&1)"; fi
 	tidy_up
