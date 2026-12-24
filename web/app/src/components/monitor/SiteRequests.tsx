@@ -20,9 +20,10 @@ import {
   rangeOf,
 } from "../../lib/monitor.ts";
 import { RangePicker } from "./RangePicker.tsx";
+import { SiteWatch } from "./SiteWatch.tsx";
 
 /** What the visitors of a project's sites got (ADR-0029). */
-export function SiteRequests({ projectId }: { projectId: string }) {
+export function SiteRequests({ projectId, canManage }: { projectId: string; canManage: boolean }) {
   const [range, setRange] = useState<RangeName>("day");
   const [chosen, setChosen] = useState<string>();
   const { data, error, isPlaceholderData } = useQuery(
@@ -55,6 +56,7 @@ export function SiteRequests({ projectId }: { projectId: string }) {
             fading={isPlaceholderData}
           />
           <SiteCharts site={shown} range={range} />
+          <SiteWatch key={shown.siteId} site={shown} canManage={canManage} />
         </div>
       )}
     </Card>

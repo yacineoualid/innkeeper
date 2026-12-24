@@ -9,6 +9,7 @@ import { formatTime } from "../../lib/format.ts";
 import { describeState, formatCpu, refreshInterval, stateDetail } from "../../lib/hosting.ts";
 import { formatBytes } from "../../lib/nodes.ts";
 import { can, Permission, useCurrentUser } from "../../lib/session.ts";
+import { AlertNotices } from "../monitor/Alerts.tsx";
 import { ProjectNumbers } from "../monitor/ProjectNumbers.tsx";
 import { SiteRequests } from "../monitor/SiteRequests.tsx";
 import { Backups } from "./Backups.tsx";
@@ -60,12 +61,13 @@ export function ProjectPage({ id }: { id: string }) {
           <Badge tone={tone}>{label}</Badge>
         </div>
         {detail && !returning && <p className="text-sm text-fg-muted">{detail}</p>}
+        <AlertNotices accountId={project.id} />
         {returning && <ReturningProject projectId={project.id} canManage={canManage} />}
       </div>
 
       <Sites projectId={project.id} canManage={canManage} />
 
-      <SiteRequests projectId={project.id} />
+      <SiteRequests projectId={project.id} canManage={canManage} />
 
       <CatalogueCard
         projectId={project.id}

@@ -34,6 +34,7 @@ const actions: Record<string, string> = {
   "hosting.site_created": "Site created",
   "hosting.site_updated": "Site changed",
   "hosting.site_removed": "Site removed",
+  "hosting.site_watched": "Check of a site turned on or off",
   "hosting.site_locked": "Site closed to visitors",
   "hosting.site_unlocked": "Site opened to everyone",
   "hosting.locked_site_opened": "Closed site opened in a browser",

@@ -312,17 +312,22 @@ export function summarise(
       ];
     case SetupStep.EMAIL: {
       const e = a.email;
-      if (!e?.host) return [["Relay", "None: nobody is written to when something is wrong"]];
-      const rows: [string, string][] = [
-        ["Relay", `${e.host}, port ${e.port || relayPort}`],
-        ["Emails are from", e.sender || "Not answered"],
-      ];
-      if (e.user) {
+      const rows: [string, string][] = [];
+      if (e?.host) {
         rows.push(
-          ["User name", e.user],
-          ["Password", secrets?.smtpPassword ? "Stored" : "Not set"],
+          ["Relay", `${e.host}, port ${e.port || relayPort}`],
+          ["Emails are from", e.sender || "Not answered"],
         );
+        if (e.user) {
+          rows.push(
+            ["User name", e.user],
+            ["Password", secrets?.smtpPassword ? "Stored" : "Not set"],
+          );
+        }
+      } else {
+        rows.push(["Relay", "None: nobody is written to when something is wrong"]);
       }
+      rows.push(["Watchdog", a.watchdogUrl || "None: nobody hears of it when this server is off"]);
       return rows;
     }
     case SetupStep.BACKUPS: {

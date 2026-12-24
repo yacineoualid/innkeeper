@@ -29,7 +29,13 @@ import {
   withDefaults,
 } from "../../lib/setup.ts";
 import { OwnBackup } from "../backups/OwnBackup.tsx";
-import { EmailChecks, EmailRelayStatus, type SecretsDraft, StepFields } from "./Steps.tsx";
+import {
+  EmailChecks,
+  EmailRelayStatus,
+  type SecretsDraft,
+  StepFields,
+  WatchdogState,
+} from "./Steps.tsx";
 
 /** Sections that stay editable after setup, in Settings. */
 const editable = [
@@ -234,6 +240,7 @@ function Section({
           </dl>
           {step === SetupStep.BACKUPS && <BackupPlaceAdvice />}
           {step === SetupStep.EMAIL && <EmailRelayStatus setup={setup} canManage={canManage} />}
+          {step === SetupStep.EMAIL && <WatchdogState setup={setup} />}
           {saved && <Notice tone="info">Saved.</Notice>}
           {canManage && (
             <div>

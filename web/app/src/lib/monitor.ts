@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { type Duration, durationMs, type Timestamp, timestampMs } from "@bufbuild/protobuf/wkt";
-import { type Disk, ServerService, TimeRange, type Window } from "@innkeeper/api";
+import { AlertKind, type Disk, ServerService, TimeRange, type Window } from "@innkeeper/api";
 import { formatBytes } from "./nodes.ts";
 
 /** The time ranges to choose from, shortest first. */
@@ -74,6 +74,20 @@ export function formatFailed(failed: bigint, requests: bigint): string {
   if (failed === 0n || requests === 0n) return "0";
   const share = Number(failed) / Number(requests);
   return `${failed.toLocaleString()} (${share < 0.001 ? "under 0.1%" : formatShare(share)})`;
+}
+
+const kinds: Record<AlertKind, string> = {
+  [AlertKind.UNSPECIFIED]: "Something else",
+  [AlertKind.DISK]: "Disk filling up",
+  [AlertKind.SERVICE]: "Service stopped",
+  [AlertKind.SERVER]: "Server silent",
+  [AlertKind.CERTIFICATE]: "Certificate",
+  [AlertKind.SITE]: "Site down",
+};
+
+/** What an alert is about, in a word or two. */
+export function alertName(kind: AlertKind): string {
+  return kinds[kind] ?? kinds[AlertKind.UNSPECIFIED];
 }
 
 const services: Record<ServerService, string> = {

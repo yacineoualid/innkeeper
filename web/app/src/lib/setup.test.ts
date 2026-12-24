@@ -171,6 +171,7 @@ describe("summarise", () => {
     ]);
     expect(summarise(SetupStep.EMAIL, a, secrets)).toEqual([
       ["Relay", "None: nobody is written to when something is wrong"],
+      ["Watchdog", "None: nobody hears of it when this server is off"],
     ]);
     const email = { host: "smtp.example.com", sender: "a@example.com", user: "a" };
     expect(summarise(SetupStep.EMAIL, create(SetupAnswersSchema, { email }), secrets)).toEqual([
@@ -178,6 +179,7 @@ describe("summarise", () => {
       ["Emails are from", "a@example.com"],
       ["User name", "a"],
       ["Password", "Not set"],
+      ["Watchdog", "None: nobody hears of it when this server is off"],
     ]);
     expect(summarise(SetupStep.AI, a, secrets)).toEqual([
       ["AI provider", "Anthropic"],

@@ -8,10 +8,11 @@ import {
   GetSiteTrafficResponseSchema,
   ListSiteTrafficResponseSchema,
   MonitorService,
+  type SetSiteWatchedRequest,
 } from "@innkeeper/api";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { formatFailed, formatMilliseconds, formatRate } from "../../lib/monitor.ts";
+import { formatFailed, formatMilliseconds, formatRate, formatTypical } from "../../lib/monitor.ts";
 import { expectAccessible, renderWithApi } from "../test-utils.tsx";
 import { SiteRequests } from "./SiteRequests.tsx";
 
@@ -50,7 +51,10 @@ function serve(names: string[], answer = points) {
             name,
             requests: BigInt(i * 2000),
             failed: BigInt(i * 5),
-            typicalTime: i > 0 ? durationFromMs(35) : undefined,
+            typicalTime: i > 0 ? durationFromMs(135) : undefined,
+            watched: i > 0,
+            health:
+              i > 0 ? { checkedAt: timestampFromMs(until), problem: "it answered 500" } : undefined,
           })),
         }),
       getSiteTraffic: answer,
@@ -62,7 +66,7 @@ describe("SiteRequests", () => {
   it("lists the sites, and shows the busiest one until another is chosen", async () => {
     const answer = vi.fn(points);
     const { container } = renderWithApi(
-      <SiteRequests projectId="p1" />,
+      <SiteRequests projectId="p1" canManage />,
       serve(["blog", "shop"], answer),
     );
     const rows = within(
@@ -71,7 +75,7 @@ describe("SiteRequests", () => {
     expect(rows.map((r) => r.textContent)).toEqual([
       "SiteRequestsFailedTypical time",
       "blog00–",
-      "shop2,0005 (0.3%)under 50 ms",
+      "shop2,0005 (0.3%)135 ms",
     ]);
     expect(await screen.findByRole("region", { name: "Requests to shop" })).toBeVisible();
     const slider = screen.getByRole("slider", { name: /^shop: requests a minute/ });
@@ -87,12 +91,41 @@ describe("SiteRequests", () => {
     await waitFor(() => expect(answer.mock.calls.map(([r]) => r.siteId)).toEqual(["shop", "blog"]));
   });
 
+  it("turns the checks of a site off, and says what the last one found", async () => {
+    const set = vi.fn((_: SetSiteWatchedRequest) => ({}));
+    const transport = createRouterTransport(({ service }) => {
+      service(MonitorService, {
+        listSiteTraffic: () =>
+          create(ListSiteTrafficResponseSchema, {
+            sites: [
+              {
+                siteId: "s1",
+                name: "shop",
+                watched: set.mock.calls.length === 0,
+                health: { checkedAt: timestampFromMs(until), problem: "it answered 500" },
+              },
+            ],
+          }),
+        getSiteTraffic: points,
+        setSiteWatched: set,
+      });
+    });
+    renderWithApi(<SiteRequests projectId="p1" canManage />, transport);
+    const toggle = await screen.findByRole("switch", { name: "Check that shop answers" });
+    expect(toggle).toBeChecked();
+    expect(screen.getByText(/: It answered 500\.$/)).toBeVisible();
+    fireEvent.click(toggle);
+    await waitFor(() => expect(toggle).not.toBeChecked());
+    expect(set.mock.calls[0]?.[0]).toMatchObject({ siteId: "s1", watched: false });
+    await waitFor(() => expect(screen.queryByText(/It answered 500/)).toBeNull());
+  });
+
   it("is not there without sites", async () => {
     const list = vi.fn(() => create(ListSiteTrafficResponseSchema));
     const transport = createRouterTransport(({ service }) => {
       service(MonitorService, { listSiteTraffic: list });
     });
-    renderWithApi(<SiteRequests projectId="p1" />, transport);
+    renderWithApi(<SiteRequests projectId="p1" canManage />, transport);
     await waitFor(() => expect(list).toHaveBeenCalled());
     expect(screen.queryByText("Requests")).toBeNull();
   });
@@ -106,5 +139,8 @@ describe("the numbers", () => {
     expect(formatMilliseconds(2500)).toBe("2.5 s");
     expect(formatFailed(1n, 100_000n)).toBe("1 (under 0.1%)");
     expect(formatFailed(0n, 0n)).toBe("0");
+    expect(formatTypical(25)).toBe("under 50 ms");
+    expect(formatTypical(135)).toBe("135 ms");
+    expect(formatTypical(undefined)).toBe("–");
   });
 });

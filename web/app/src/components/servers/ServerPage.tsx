@@ -7,6 +7,7 @@ import { Link } from "@tanstack/react-router";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
 import { describeStatus, describeSystem, refreshInterval, roleName } from "../../lib/nodes.ts";
+import { AlertNotices } from "../monitor/Alerts.tsx";
 import { ServerNumbers } from "../monitor/ServerNumbers.tsx";
 
 /** One server: how it does. */
@@ -54,6 +55,7 @@ export function ServerPage({ id }: { id: string }) {
             .join(" · ")}
         </p>
       </div>
+      <AlertNotices nodeId={node.id} />
       <ServerNumbers nodeId={node.id} cpus={node.facts?.cpus ?? 0} />
     </div>
   );

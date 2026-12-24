@@ -361,9 +361,10 @@ function EmailStep({ answers, update, setup, secrets, setSecrets }: StepProps) {
   return (
     <div className="flex flex-col gap-4">
       <Intro>
-        Innkeeper writes to owners and system administrators when a backup fails, through the SMTP
-        relay of your email provider or of a sending service. Without a relay, only the console
-        shows it. The connection is always encrypted.
+        Innkeeper writes to owners and system administrators when something is wrong, such as a
+        failed backup, a full disk or a site that is down, through the SMTP relay of your email
+        provider or of a sending service. Without a relay, only the console shows it. The connection
+        is always encrypted.
       </Intro>
       <div className="grid gap-4 sm:grid-cols-[2fr_1fr]">
         <Field
@@ -431,6 +432,19 @@ function EmailStep({ answers, update, setup, secrets, setSecrets }: StepProps) {
           }
         />
       )}
+      <Field
+        label="Watchdog"
+        type="url"
+        value={answers.watchdogUrl}
+        onChange={(ev) =>
+          update((a) => {
+            a.watchdogUrl = ev.target.value;
+          })
+        }
+        hint="Innkeeper cannot write when its own server is off. A service outside can: it gives you an address, Innkeeper calls it every minute, and when the calls stop, the service tells you. Healthchecks.io is one. Leave it empty for none."
+        autoComplete="off"
+        spellCheck={false}
+      />
       {!setup.finishedAt && (
         <section
           aria-label="Email health"
@@ -461,7 +475,7 @@ export function EmailRelayStatus({ setup, canManage }: { setup: Setup; canManage
   if (!setup.answers?.email?.host) {
     return (
       <Notice tone="warning">
-        Nobody is written to when a backup fails. Add a relay to change that.
+        Nobody is written to when something is wrong. Add a relay to change that.
       </Notice>
     );
   }
@@ -509,6 +523,27 @@ export function EmailRelayStatus({ setup, canManage }: { setup: Setup; canManage
         </div>
       )}
     </>
+  );
+}
+
+/** What came of the last calls of the watchdog outside, for Settings. */
+export function WatchdogState({ setup }: { setup: Setup }) {
+  const status = setup.watchdogStatus;
+  if (!setup.answers?.watchdogUrl || !status) return null;
+  if (status.problem) {
+    return (
+      <Notice tone="danger">
+        The watchdog could not be called: {status.problem}.
+        {status.calledAt && ` It last answered ${formatTime(status.calledAt)}.`}
+      </Notice>
+    );
+  }
+  return (
+    <p className="text-sm text-fg-muted">
+      {status.calledAt
+        ? `The watchdog last answered ${formatTime(status.calledAt)}.`
+        : "The watchdog is called within a minute."}
+    </p>
   );
 }
 
