@@ -12,6 +12,7 @@ It is a short text file with:
 
 - the **recovery key**: eight groups of four letters and digits, such as `7K2M-9QXT-…`. There is no other copy of it outside the server;
 - where the backups are;
+- how to [rebuild the server](#when-the-server-is-lost) with them;
 - how to open them, on any computer, without Innkeeper.
 
 The secret of a bucket's access key is not in it. If you do not have it any longer, make a new key at the provider.
@@ -53,7 +54,55 @@ A backup takes a few seconds, and Innkeeper runs meanwhile.
 
 ## When the server is lost
 
-A command that rebuilds a server from its backups is being worked on. What it needs is in the backups already. Until then, everything can be opened by hand. The kit has these commands with your own values:
+You need the recovery kit, the backups, and a new server with Ubuntu 24.04 or AlmaLinux 9 that has nothing on it. If the backups were in a directory, connect their disk to the new server and mount it. If they were in a bucket, have the secret of its access key at hand, or make a new key at the provider.
+
+**Make sure that the old server is off, and stays off.** Two servers must not use the same backups. If the old one was stolen or broken into, delete its access key at the provider, and use a new one.
+
+1. Copy the recovery kit to the new server, and get the installer:
+
+   ```bash
+   curl -fsSLO https://github.com/yacineoualid/innkeeper/releases/latest/download/install.sh
+   ```
+
+   While Innkeeper's repository is private, get it [as for the first installation](installation.md#get-the-installer), and add `--from` with its folder below.
+
+2. Run it with the kit:
+
+   ```bash
+   sudo bash install.sh --restore kit.txt
+   ```
+
+   It installs Innkeeper, reads the backup, and shows what will come back: Innkeeper as it was at a certain time, and each project from its newest backup. **Until you type `yes`, nothing is changed.**
+
+3. **Change the DNS records** of the panel and the sites to the new server's address, if that is another. The installer says so. Sign in at the panel's address as before, with your passkey.
+
+The projects come back one after the other. First, the new server gets what they need, such as PHP and the databases, which takes a few minutes. The installer says when each is back. You can leave it: all goes on by itself, and **Hosting accounts** shows how far it is. Until a project's data is there, its sites are closed to visitors and nothing of it runs.
+
+If the data of a project cannot be put back, or it has no backup, **the project stays closed**, and its page in the Customer panel says why. There you can try again, or look at what is there and let it run as it is ([more](backups.md#putting-a-removed-project-back)).
+
+| If | Then add |
+|---|---|
+| the disk with the backups is mounted elsewhere now | `--backups /mnt/disk/backups` |
+| the bucket has a new access key | `--s3-access-key ID` |
+| nobody is there to type the secret key | `--s3-secret-file FILE`, and `--yes` |
+| the panel's certificate has expired, or was in a folder outside `/etc/innkeeper` | `--tls-cert FILE --tls-key FILE` |
+
+If the installer was cut off, such as by a lost connection, run the same command again. What it has done stays, and it goes on from there.
+
+**What is not as before:**
+
+- What was changed in Innkeeper after its last backup is lost, such as a new project of today. What changed in the projects after their last backups is lost too.
+- **Staff whose access you took away after that backup have it again.** Look at **Staff and roles** first.
+- Certificates of sites are not in the backups. Innkeeper gets new ones once the DNS records lead to the new server.
+- Everybody has to sign in again.
+- What you set up on the server yourself, outside Innkeeper, is not in the backups.
+- On another operating system than before, a site may need another PHP version.
+
+**With several servers**, this is for the one with the control plane. The others go on serving their sites meanwhile. They connect by themselves if the control plane has the same name as before. If they knew it by its number, put the new address into `/var/lib/innkeeper/agent/node.json` on each, and restart it with `systemctl restart innkeeperd`. A lost server without the control plane cannot be rebuilt in one go yet: remove it, and make its projects again on another.
+
+### Opening the backups by hand
+
+This works on any computer, without Innkeeper. The kit has these commands with your own values:
 
 ```bash
 restic -r /mnt/disk/backups/control-plane/<ID> restore latest --target innkeeper-backup
@@ -73,48 +122,48 @@ Delete `innkeeper-backup` once you are done: it has every password.
 
 ## Putting Innkeeper's database back
 
-If only the database is damaged, or something was changed by mistake, put it back on the same server. **What was changed in Innkeeper since the backup is lost**; the projects' own files and databases are not touched.
+If only Innkeeper's database or its key is damaged, or something was changed by mistake, put Innkeeper back on the same server:
 
-1. Open the backup as [above](#when-the-server-is-lost), as root on the server.
-2. Stop Innkeeper, and set the present database aside:
+```bash
+sudo innkeeper-core restore --kit kit.txt
+```
 
-   ```bash
-   systemctl stop innkeeper-core
-   ```
+It is the same command that the installer uses. **Projects that are on the server stay as they are**, with their files, databases and settings on the server; only what Innkeeper knows of them is as it was at the backup. It lists them, and asks before it changes anything. Their sites are served meanwhile. Until your `yes`, Ctrl+C ends it. After that, it does not stop half-way.
 
-   ```bash
-   sudo -u postgres psql -c 'ALTER DATABASE innkeeper RENAME TO innkeeper_old'
-   ```
+- **Innkeeper's settings** in `/etc/innkeeper` stay as they are on the server.
 
-3. Load the backup into a new one:
+- **Projects that were removed after the backup**, and those whose home folder is gone, come back with the data of their newest backups. Remove them again if you do not want them.
+- **Projects that were made after the backup** are unknown to Innkeeper then. Their users, files and databases stay on the server, but their sites are no longer served, and nothing manages them. The agent's log names them. Make them again with other names, and copy their files.
+- **Settings** of a project that were changed after the backup, such as its domains, are as they were before.
+- **Staff whose access you took away after the backup** have it again: look at **Staff and roles**.
 
-   ```bash
-   sudo -u postgres createdb --owner=innkeeper innkeeper
-   ```
+What Innkeeper's database was before that is copied to `/var/lib/innkeeper/core/copies`. The last three copies are kept. If the database is so damaged that it cannot be copied, the command says so and changes nothing. Add `--without-copy` to replace it all the same.
 
-   ```bash
-   sudo -u postgres pg_restore --no-owner --role=innkeeper -d innkeeper < innkeeper-backup/innkeeper/database.dump
-   ```
+To go back to one of the copies:
 
-4. Start Innkeeper:
+```bash
+systemctl stop innkeeper-core
+```
 
-   ```bash
-   systemctl start innkeeper-core
-   ```
+```bash
+sudo -u innkeeper psql innkeeper -c 'DROP OWNED BY CURRENT_USER'
+```
 
-If the file `/var/lib/innkeeper/core/kek` is lost as well, put `kek` back there first, with mode 0600 and the owner `innkeeper`.
+```bash
+sudo -u innkeeper pg_restore --no-owner --exit-on-error -d innkeeper /var/lib/innkeeper/core/copies/<file>
+```
 
-**Projects that were made after the backup** are unknown to Innkeeper then. Their users, files and databases stay on the server, but their sites are no longer served, and nothing manages them. The agent's log names them. Make them again with other names, and copy their files.
+```bash
+systemctl start innkeeper-core
+```
 
-**Projects that were removed after the backup** come back, but empty: Innkeeper does not know that they were removed. Put their data back from their [backups](backups.md#putting-something-back), or remove them again. Backups that were deleted since are gone for good.
-
-Once all is well, delete the old database: `sudo -u postgres dropdb innkeeper_old`.
+Do that soon. Servers renew their certificates every 20 days, and one that did so after the copy was made is refused then. It has to [join again](servers.md).
 
 ## A copy before each update
 
 When a new version of Innkeeper changes its database, it copies it first to `/var/lib/innkeeper/core/copies`, with or without a place for backups. The last three copies are kept.
 
-To go back to the version before, install that version's packages, and load the copy as [above](#putting-innkeepers-database-back). The version of the database is at the end of the file's name.
+To go back to the version before, install that version's packages, and load the copy with the commands [above](#putting-innkeepers-database-back). The version of the database is at the end of the file's name.
 
 If the database cannot be copied, the new version does not start, and changes nothing. Its log says why:
 

@@ -250,7 +250,7 @@ For PostgreSQL, use `pg_restore` and never `psql`, for the same reason:
 pg_restore --no-owner --no-privileges -h 127.0.0.1 -p 5433 -U alice_app -d alice_copy /root/from-backup/databases/postgresql/alice_shop.dump
 ```
 
-Innkeeper itself is backed up to the same place. If the server is lost, its [recovery kit](recovery.md) opens that backup, and it has the passwords of all projects' backups. **Download the kit before you need it.**
+Innkeeper itself is backed up to the same place. If the server is lost, its [recovery kit](recovery.md) opens that backup, and with it a new server gets [everything back](recovery.md#when-the-server-is-lost). **Download the kit before you need it.**
 
 ## On the server
 

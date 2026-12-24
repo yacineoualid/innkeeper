@@ -12,6 +12,8 @@ Innkeeper is in milestone P0: install it on test servers, not for real use yet.
 - A **host name** for the server, such as `host1.example.com`, and its clock set by NTP.
 - For passkeys, either a host name for the panel with a trusted certificate, or an SSH tunnel from your computer (see [Without a certificate](#without-a-certificate)).
 
+**To rebuild a server that was lost**, see [When the server is lost](recovery.md#when-the-server-is-lost): the installer does that too.
+
 ## Get the installer
 
 Each [release](https://github.com/yacineoualid/innkeeper/releases) has the packages, the installer `install.sh` and `SHA256SUMS`. [Releases](../releases.md) explains how they are made.

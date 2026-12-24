@@ -100,4 +100,4 @@ At its first start, `innkeeper-core` makes the installation's certificate author
 | The agent log says "the control plane refused this server" | The server was removed, or its certificate replaced. Join it again with a new token and `--force`. |
 | The agent log says "the node certificate has expired" | The server was offline for over 30 days. Remove it in the console, then join it again. |
 | The agent's version is refused | The agent must not be newer than the control plane, nor more than one minor version older. Upgrade the older one. |
-| `innkeeper-core` says the CA "was sealed with another key-encryption key" | Restore `/var/lib/innkeeper/core/kek` from your backup. A new key cannot open the old authority. |
+| `innkeeper-core` says the CA "was sealed with another key-encryption key" | Restore `/var/lib/innkeeper/core/kek` from your backup. A new key cannot open the old authority. With the recovery kit, [Innkeeper puts back both](recovery.md#putting-innkeepers-database-back). |
