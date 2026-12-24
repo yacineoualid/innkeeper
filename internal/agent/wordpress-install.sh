@@ -17,14 +17,14 @@ wp() { php -d memory_limit=512M "$WP_CLI" --path="$PWD" --no-color "$@"; }
 
 find . -mindepth 1 -delete
 
-# tries COMMAND...: up to four times. The network, and those who are on it, have
-# faults that last a moment.
+# tries COMMAND...: up to six times, over some two minutes. The network, and those
+# who are on it, have faults that last a moment.
 tries() {
-	local n
-	for n in 1 2 3; do
+	local wait
+	for wait in 5 10 20 40 60; do
 		if "$@"; then return; fi
-		echo "That did not work. Trying again."
-		sleep $((n * 5))
+		echo "That did not work. Trying again in $wait seconds."
+		sleep "$wait"
 	done
 	"$@"
 }
