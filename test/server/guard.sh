@@ -133,6 +133,10 @@ guard-attacks)
 	done
 	refused "read who is banned" cat /run/innkeeper-guard.nft
 	refused "lift a ban" innkeeper-core guard unban 198.51.100.2
+	# Whoever came through the edge's door could say that a stranger failed to
+	# sign in, and get them banned.
+	curl --silent --fail --output /dev/null --unix-socket /run/innkeeper-core/edge.sock --header 'X-Forwarded-For: 198.51.100.77' http://edge/healthz || fail "the edge's door does not open for root: the check proves nothing"
+	refused "speak for the edge" curl --silent --fail --unix-socket /run/innkeeper-core/edge.sock --header 'X-Forwarded-For: 198.51.100.77' http://edge/healthz
 	refused "read what the edge counted" curl --silent --fail --unix-socket /run/innkeeper-edge/control.sock http://edge/traffic
 	follower=$(pgrep -u 0 -f '^journalctl --follow .*sshd.service' | head -n 1) || true
 	[[ -n $follower ]] || fail "the agent does not follow the journal"
