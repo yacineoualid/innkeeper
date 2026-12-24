@@ -197,7 +197,7 @@ func newHandler(cfg Config, log *slog.Logger) http.Handler {
 		w.Header().Set("Cache-Control", "no-store")
 		_, _ = w.Write([]byte("ok\n"))
 	})
-	mux.Handle(RPCPrefix+"/", noStore(http.StripPrefix(RPCPrefix, rpcMux)))
+	mux.Handle(RPCPrefix+"/", noStore(limitStrangers(cfg.Authenticator, http.StripPrefix(RPCPrefix, rpcMux))))
 	for pattern, h := range cfg.Routes {
 		mux.Handle(pattern, noStore(withPrincipal(cfg.Authenticator, log, h)))
 	}

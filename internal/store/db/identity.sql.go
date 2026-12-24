@@ -12,17 +12,6 @@ import (
 	"github.com/google/uuid"
 )
 
-const countCeremonies = `-- name: CountCeremonies :one
-SELECT count(*) FROM webauthn_ceremonies
-`
-
-func (q *Queries) CountCeremonies(ctx context.Context) (int64, error) {
-	row := q.db.QueryRow(ctx, countCeremonies)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
-}
-
 const countPasskeysForUser = `-- name: CountPasskeysForUser :one
 SELECT count(*) FROM passkeys WHERE user_id = $1
 `
@@ -319,6 +308,20 @@ func (q *Queries) IsSetupTokenValid(ctx context.Context, arg IsSetupTokenValidPa
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
+}
+
+const keepNewestSignIns = `-- name: KeepNewestSignIns :exec
+DELETE FROM webauthn_ceremonies WHERE id IN (
+    SELECT id FROM webauthn_ceremonies WHERE kind = 'sign_in'
+    ORDER BY expires_at DESC, id OFFSET $1::int
+)
+`
+
+// Deletes the oldest open sign-ins beyond the newest @keep. Everything else that
+// opens a ceremony needs a session or a link, so strangers cannot push it out.
+func (q *Queries) KeepNewestSignIns(ctx context.Context, keep int32) error {
+	_, err := q.db.Exec(ctx, keepNewestSignIns, keep)
+	return err
 }
 
 const listPasskeysForUser = `-- name: ListPasskeysForUser :many

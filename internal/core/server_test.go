@@ -136,6 +136,50 @@ func TestCrossSiteRPCRejected(t *testing.T) {
 	}
 }
 
+// TestStrangersSendLittle: only somebody who is signed in may send a large
+// request, whether it says how large it is or not. A made-up session does not help.
+func TestStrangersSendLittle(t *testing.T) {
+	s, err := New(Config{Authenticator: cookieAuth{}}, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts := httptest.NewServer(s.Handler())
+	defer ts.Close()
+	// An unknown field of 100 KB, which the API leaves out.
+	large := `{"padding": "` + strings.Repeat("x", 100_000) + `"}`
+	for _, tt := range []struct {
+		name, body, cookie string
+		chunked            bool
+		want               int
+	}{
+		{"a stranger's small one", "{}", "", false, http.StatusOK},
+		{"a stranger's small one of unknown length", "{}", "", true, http.StatusOK},
+		{"a stranger's large one", large, "", false, http.StatusTooManyRequests},
+		{"a stranger's large one of unknown length", large, "", true, http.StatusTooManyRequests},
+		{"a large one with a made-up session", large, "made-up", false, http.StatusTooManyRequests},
+		{"a large one from somebody", large, "ok", false, http.StatusOK},
+		{"a large one of unknown length from somebody", large, "ok", true, http.StatusOK},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var body io.Reader = strings.NewReader(tt.body)
+			if tt.chunked {
+				body = struct{ io.Reader }{body}
+			}
+			req, err := http.NewRequest(http.MethodPost, ts.URL+"/rpc/innkeeper.system.v1.SystemService/GetVersion", body)
+			if err != nil {
+				t.Fatal(err)
+			}
+			req.Header.Set("Content-Type", "application/json")
+			if tt.cookie != "" {
+				req.AddCookie(&http.Cookie{Name: "session", Value: tt.cookie})
+			}
+			if res, got := do(t, req); res.StatusCode != tt.want {
+				t.Errorf("answer = %d %.200s, want %d", res.StatusCode, got, tt.want)
+			}
+		})
+	}
+}
+
 func TestUnknownRPCIsNotFound(t *testing.T) {
 	ts := newTestServer(t, nil)
 	res, _ := get(t, ts.URL+"/rpc/innkeeper.nothing.v1.NoService/Nothing")

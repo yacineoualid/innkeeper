@@ -30,7 +30,9 @@ It is listed for the external security audit.
 | Database leak | Session tokens and setup tokens are stored as SHA-256 hashes; passkeys are public keys | `TestSessionCookie` |
 | Replay of a passkey response | Challenges are single use (taken from the database before verification) and expire after 5 minutes | `TestCeremonyIsSingleUse`, `TestCeremonyExpires` |
 | Cloned authenticator | If the signature counter goes backwards, sign-in is refused and an audit event is written | `TestClonedPasskeyRefused` (synced passkeys report no counter, so this rarely applies) |
-| Filling the database | Ceremonies expire, expired ones are deleted, and at most 1,000 can be open. Failed sign-ins are audited only when the passkey matches a known user, so anonymous callers cannot grow the audit log | `TestCeremonyCap`, `TestSignInRejections` |
+| Filling the database | Ceremonies expire, expired ones are deleted, and at most 10,000 sign-ins can be open. Other kinds need a session or a link. Failed sign-ins are audited only when the passkey matches a known user, so anonymous callers cannot grow the audit log | `TestStrangersSignIns`, `TestSignInRejections` |
+| A stranger begins sign-ins without end, so that nobody else can sign in | The oldest open sign-ins make room for new ones, instead of new ones being refused. To push out somebody's, a stranger has to begin 10,000 in the seconds that it takes to use a passkey, and the rate limit allows 30 at once from an address | `TestStrangersSignIns` |
+| Using up the server's memory with large requests | Without a session, a request to the API may have 64 KiB, and is cut off beyond, whatever it says of its length. With one, a message may have 4 MiB. Uploads and downloads go elsewhere, need a ticket, and are not held in memory | `TestStrangersSendLittle` |
 | Flooding or guessing through the public methods | Anonymous calls to public methods (sign-in, setup, invitations, recovery) are rate limited per client address: a burst of 30, then one call every 2 seconds. IPv6 addresses count per /64. Signed-in calls are not counted. The table of addresses is capped, so a flood from many addresses cannot exhaust memory | `TestLimiterBurstAndRefill`, `TestLimiterKeys`, `TestLimiterForgetsIdleAddresses`, `TestLimiterCapsAddresses`, `TestInterceptorRateLimit`, `TestPublicCallsAreRateLimited` |
 | Using a disabled account or a revoked session | Every request checks the session and the user's state; sessions end after 12 hours idle or 7 days | `TestDisabledUser`, `TestSessionTimeouts`, `TestFirstAdminThenSignIn` |
 | A new API method left unprotected | Every method in the contract states its rule: public, any signed-in user, or a named permission. A method with no rule, or a permission the server does not know, is refused to everyone, and the server will not start | `TestRuleOf`, `TestRuleCheck`, `TestEveryMethodHasARule`, `TestInterceptorRefusesMethodWithoutRule`, `TestInterceptor` |
@@ -51,10 +53,26 @@ It is listed for the external security audit.
 | Reading the audit log without the right | `ListEvents` and `VerifyLog` need `audit.read` (owner, system administrator, auditor) | `TestAuditService`, `TestInvitationNewAccount` |
 | Tampering with the audit log | Hash chain, plus triggers that block updates, deletes and truncation | `TestDatabaseRejectsChanges`, `TestVerifyFindsTampering` |
 
+## The panel on the internet
+
+With [an address of its own](../admin/installation.md#the-panels-address), the panel is on the internet from the first minute. Names in certificates are public, so robots find a new one within minutes. What a stranger can reach:
+
+| What | What it gives them |
+|---|---|
+| The web app's files | The same for everybody, and in the public repository |
+| `/healthz` | "ok" |
+| `GetVersion`, `GetSetupState` | The version, and whether there is an administrator already |
+| Signing in, and the pages of setup, invitation and recovery links | Nothing without a passkey, or the 256 bits of a link |
+| `Enroll`, for servers that join | It is on the agents' port, 8444, and needs a join token |
+
+There is no password to guess, so robots that try passwords have nothing to try. What is left is a flood of requests. The limits above count per address, the edge refuses hosts that it does not serve, and Guard's bans apply at the edge's door too. A flood from very many addresses is not prevented: it slows the panel down, and the sites with it, as on any web server. The sites do not need the panel.
+
+If you do not want it on the internet, `install.sh --local` leaves it on the server's loopback address, behind SSH.
+
 ## Known gaps (accepted for now)
 
 - A database superuser can rewrite the audit log and recompute the chain. Shipping events to an external SIEM (plan §7.1) closes this.
-- `SystemService.GetVersion` is public, so anyone can read the exact version. Revisit when API tokens exist.
+- `SystemService.GetVersion` is public, so anyone can read the exact version, and see whether it is an old one with a known fault. Hiding it would not stop them from trying. Revisit when API tokens exist.
 - Behind Innkeeper's edge, the IP address in sessions and the audit log is the visitor's. Behind another proxy in front of the edge or of the panel, it is that proxy's: there is no setting yet to trust one.
 - On plain-HTTP `localhost` (development, or an SSH tunnel) the cookie cannot be `Secure`. The control plane refuses plain HTTP anywhere else.
 - Invitation links are passed on by hand until the control plane can send email. Whoever holds a link for a new account can create it under the invited address, because the address is not confirmed separately. Send links over a channel you trust, and cancel any link that may have leaked.
