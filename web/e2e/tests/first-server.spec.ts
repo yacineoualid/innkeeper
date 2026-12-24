@@ -2266,6 +2266,8 @@ test("bans who fails to sign in, and nobody who did nothing", async () => {
   // console and once on the server.
   systemCheck("guard-ends", account, uid, stranger);
   banned(stranger, "no", "120");
+  // The page notices by itself, and does not offer to lift the one that is over.
+  await expect(page.getByText("Nobody is banned now.")).toBeVisible({ timeout: 60_000 });
   systemCheck("outside-reach", account, uid, "22,80,443", "");
   systemCheck("guard-fail", account, uid, stranger, "5");
   banned(stranger, "yes", "30");
