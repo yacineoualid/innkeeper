@@ -50,6 +50,7 @@ export const settings = {
       ? [`--host-resolver-rules=MAP *:443 ${process.env.IK_HTTPS_AT}`]
       : []),
   ],
+  httpsAt: process.env.IK_HTTPS_AT ?? "",
   installSeconds: Number(process.env.IK_INSTALL_SECONDS || 0),
   siteDomain: process.env.IK_SITE_DOMAIN ?? "",
   publicIPv4: process.env.IK_PUBLIC_IPV4 ?? "",

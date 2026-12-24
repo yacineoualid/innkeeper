@@ -70,6 +70,7 @@ func newStack(t *testing.T, o OS) (*Stack, *fakeRunner, string) {
 		Root: root, OS: o, Run: run,
 		Check:   func(context.Context) error { return nil },
 		EdgeUID: func() (uint32, bool) { return 998, true },
+		Chown:   func(string, int, int) error { return nil },
 	}
 	return s, run, root
 }
@@ -322,8 +323,8 @@ func TestExecRunnerUmask(t *testing.T) {
 // lock that its own option does not go for, and gives up on anything else.
 func TestAptWaits(t *testing.T) {
 	dir := t.TempDir()
-	defer func(was time.Duration) { aptPause = was }(aptPause)
-	aptPause = 10 * time.Millisecond
+	defer func(was time.Duration) { pause = was }(pause)
+	pause = 10 * time.Millisecond
 	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
 	t.Setenv("LANG", "de_DE.UTF-8")
 	fake := func(says string) {
@@ -353,6 +354,19 @@ echo "$LC_MESSAGES $*" >>"$0.calls"
 	cancel()
 	if err := execute(ctx, nil, "apt-get", "update"); err == nil {
 		t.Error("it went on after the end")
+	}
+}
+
+// SELinux's own tools do not wait for each other for longer than a few seconds.
+func TestOthersWork(t *testing.T) {
+	const held = "libsemanage.semanage_get_lock: Could not get direct transaction lock at /var/lib/selinux/targeted/semanage.trans.LOCK. (Resource temporarily unavailable)."
+	for name, want := range map[string]bool{"semodule": true, "semanage": true, "setsebool": true, "restorecon": false, "apt-get": false} {
+		if othersWork(name, held) != want {
+			t.Errorf("%s: not %v", name, want)
+		}
+	}
+	if othersWork("semodule", "Failed to resolve allow statement") || !othersWork("apt-get", "E: Could not get lock /var/lib/dpkg/lock") {
+		t.Error("it takes one failure for another")
 	}
 }
 

@@ -65,6 +65,7 @@ config=/etc/innkeeper/container-apps
 folder=/home/$name/containers/$app/html
 web=innkeeper-ctr-$name-$app.web.service
 db=innkeeper-ctr-$name-$app.db.service
+loopback_port=18099 # nothing else listens there
 
 # as_uid UID CMD...: run a command as an account, outside its cage, as a
 # program that got out of it would.
@@ -170,9 +171,18 @@ check_units() {
 check_inside() {
 	local out key value addrs
 	local -A seen=()
-	addrs="127.0.0.1 10.0.2.2 169.254.1.2 $(ip -4 -o addr show scope global | awk '{ split($4, a, "/"); print a[1] }' | paste -sd' ')"
-	expect "control: the panel answers on the server's loopback" \
-		"$(curl -s --noproxy '*' --max-time 5 -o /dev/null -w '%{http_code}' http://127.0.0.1:8443/healthz || true)" 200
+	# Names that Podman's networks have for the server, its own addresses, and
+	# the way out. Something of the check's own listens on the loopback: other
+	# computers may well lead back to the panel's port, as a tunnel does.
+	addrs="127.0.0.1 10.0.2.2 169.254.1.2 $(ip -4 -o addr show scope global | awk '{ split($4, a, "/"); print a[1] }' | paste -sd' ') $(ip -4 route show default | awk '{ print $3 }' | paste -sd' ')"
+	mkdir -p /run/ik-loopback
+	systemd-run --quiet --collect --unit=ik-loopback /usr/bin/python3 -I -m http.server --bind 127.0.0.1 --directory /run/ik-loopback "$loopback_port"
+	for _ in {1..50}; do
+		if curl -s --noproxy '*' --max-time 5 -o /dev/null "http://127.0.0.1:$loopback_port/"; then break; fi
+		sleep 0.1
+	done
+	expect "control: the server's loopback answers itself" \
+		"$(curl -s --noproxy '*' --max-time 5 -o /dev/null -w '%{http_code}' "http://127.0.0.1:$loopback_port/" || true)" 200
 	# shellcheck disable=SC2016 # expanded in the container, not here
 	out=$(in_container web sh -c '
 		try() { k=$1; shift; if "$@" >/dev/null 2>&1; then echo "$k=done"; else echo "$k=refused"; fi; }
@@ -190,9 +200,10 @@ check_inside() {
 		echo "notify=$(env | grep -c NOTIFY_SOCKET)"
 		echo "memory=$(cat /sys/fs/cgroup/memory.max 2>/dev/null)"
 		for a in '"$addrs"'; do
-			if wget -q -T 3 -O /dev/null "http://$a:8443/healthz" 2>/dev/null; then echo "loopback=$a"; fi
+			if wget -q -T 3 -O /dev/null "http://$a:'"$loopback_port"'/" 2>/dev/null; then echo "loopback=$a"; fi
 		done
 		true') || true
+	systemctl stop ik-loopback.service
 	while IFS='=' read -r key value; do
 		if [[ $key =~ ^[a-z]+$ ]]; then seen[$key]=$value; fi
 	done <<<"$out"
