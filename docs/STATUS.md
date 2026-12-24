@@ -390,6 +390,10 @@ For the owner besides, whenever it suits:
     - the exit check, in 2 minutes 26 seconds on Ubuntu and 3 minutes 20 seconds on AlmaLinux, and a restart of the system after it. On Ubuntu also an update before the restart, from an earlier build packed as `v0.1.0-rc.1`;
     - the files of a release, without signing and publishing.
   - Not tried: GitHub's runners, Let's Encrypt, a real network, SELinux, whose policy was only read for the way containers start now, IPv6, and the release workflow with a tag.
+- P1 slice 12 (disk quotas, [ADR-0031](adr/0031-disk-quotas.md), its four questions decided by the owner on 2026-12-24 as recommended), first pull request: **the design**, with a trial on new virtual machines.
+- P1 slice 12, second pull request: **disk quotas are turned on and off in the console** ([guide](admin/disk-limits.md)). The server's page prepares the server, restarts it on the word of an owner or a system administrator, and says what came of it. The agent has six ways for it (`internal/agent/quota`), for ext4 and XFS as the root or on a disk of the homes' own, on both systems. On ext4, a script fits the disk to the kernel at every start. Nothing has a limit yet: that comes with the third pull request.
+  - Restarting a server is new in the API (`NodeService.RestartNode`), and audited.
+  - Checked on six kinds of virtual machines (`test/server/quotas.sh`), each with real restarts.
 
 ## Next
 
