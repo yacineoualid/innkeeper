@@ -95,6 +95,15 @@ func TestTakePorts(t *testing.T) {
 			t.Errorf("ports: %q", calls)
 		}
 	})
+	t.Run("a socket that outlives its process for an instant", func(t *testing.T) {
+		pt := setup(t, unitState{Active: "failed", Sub: "failed"})
+		pt.ports.listeners[port], pt.ports.lingers = []uint32{other}, 2
+		pt.p.checkAll(bg)
+		// Its process is ended, and nothing else of the account's.
+		if calls := pt.ports.take(); !slices.Equal(calls, []string{"pause 100001", "end 100001 100001", "resume 100001"}) {
+			t.Errorf("ports: %q", calls)
+		}
+	})
 	t.Run("on another address, beside the app", func(t *testing.T) {
 		pt := setup(t, unitState{Active: "active", Sub: "running"})
 		pt.ports.listeners[port] = []uint32{own, other}
@@ -213,6 +222,10 @@ func TestProcPorts(t *testing.T) {
 	}
 	if err := ports.End(bg, want); err != nil {
 		t.Fatal(err)
+	}
+	// Its socket went with it, not a moment later.
+	if uids, err := ports.Listeners(port); err != nil || len(uids) != 0 {
+		t.Errorf("users that listen on its port: %v, %v", uids, err)
 	}
 	if err := cmd.Wait(); err == nil || !strings.Contains(err.Error(), "killed") {
 		t.Errorf("the process: %v", err)

@@ -157,11 +157,20 @@ type fakePorts struct {
 	bound    map[uint32]uint32
 	hidden   bool // no process shows its sockets
 	reserves map[uint32]int
-	paused   map[uint32]bool
-	calls    []string
+	// lingers is in how many looks a socket is still there after its process
+	// ended, which nobody shows then.
+	lingers, ghosts int
+	paused          map[uint32]bool
+	calls           []string
 }
 
-func (f *fakePorts) Listeners(port uint32) ([]uint32, error) { return f.listeners[port], nil }
+func (f *fakePorts) Listeners(port uint32) ([]uint32, error) {
+	if f.ghosts > 0 {
+		f.ghosts--
+		return append(slices.Clone(f.listeners[port]), 100001), nil
+	}
+	return f.listeners[port], nil
+}
 
 func (f *fakePorts) Holders(_ context.Context, ports map[uint32]bool) ([]holder, error) {
 	var out []holder
@@ -181,6 +190,7 @@ func (f *fakePorts) Holders(_ context.Context, ports map[uint32]bool) ([]holder,
 
 func (f *fakePorts) End(_ context.Context, h holder) error {
 	f.calls = append(f.calls, fmt.Sprintf("end %d %d", h.UID, h.PID))
+	f.ghosts = f.lingers
 	delete(f.bound, h.Port)
 	f.listeners[h.Port] = slices.DeleteFunc(slices.Clone(f.listeners[h.Port]), func(uid uint32) bool { return uid == h.UID })
 	if f.reserves[h.UID] > 0 && !f.paused[h.UID] {

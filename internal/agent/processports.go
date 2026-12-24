@@ -50,6 +50,13 @@ const (
 	// holderScan is how long looking through the accounts' processes may
 	// take.
 	holderScan = 15 * time.Second
+	// hiddenLooks is in how many looks, portLook apart, no process of a
+	// paused account may show who listens on a port before all of them are
+	// ended. One look proves nothing: a socket outlives its process for an
+	// instant.
+	hiddenLooks = 3
+	// endWait is how long a process that was ended may take to be gone.
+	endWait = 2 * time.Second
 )
 
 // portTable finds who holds TCP ports; tests replace it.
@@ -144,6 +151,7 @@ func (k *portKeeper) take(ctx context.Context, apps map[string]portApp, wanted f
 		}
 	}()
 	held := map[string]holder{} // by app
+	hidden := map[uint32]int{}  // the looks that found nobody, by port
 	for range portRounds {
 		hs := k.holders(ctx, apps, ports, byPort)
 		if len(hs) == 0 {
@@ -162,9 +170,23 @@ func (k *portKeeper) take(ctx context.Context, apps map[string]portApp, wanted f
 		if fresh {
 			continue // paused, nobody takes the port any more: look again
 		}
+		again := false
 		for _, h := range hs {
+			if h.PID == 0 {
+				if hidden[h.Port]++; hidden[h.Port] < hiddenLooks {
+					again = true
+					continue
+				}
+				k.log.Warn("nobody shows who holds an app's port: everything that the account runs is ended", "port", h.Port, "uid", h.UID)
+			}
 			if err := k.table.End(ctx, h); err != nil {
 				k.log.Warn("cannot end a process that holds an app's port", "port", h.Port, "uid", h.UID, "pid", h.PID, "error", err)
+			}
+		}
+		if again {
+			select {
+			case <-ctx.Done():
+			case <-time.After(portLook):
 			}
 		}
 	}
@@ -448,7 +470,19 @@ func (t procPorts) End(ctx context.Context, h holder) error {
 	if err := unix.PidfdSendSignal(pidfd, unix.SIGKILL, nil, 0); err != nil && !errors.Is(err, syscall.ESRCH) {
 		return err
 	}
-	return nil
+	// Until it is gone, its sockets are there and nobody shows them.
+	for end := time.Now().Add(endWait); ; {
+		n, err := unix.Poll([]unix.PollFd{{Fd: int32(pidfd), Events: unix.POLLIN}}, int(max(0, time.Until(end)).Milliseconds())) //nolint:gosec // a file descriptor
+		switch {
+		case errors.Is(err, syscall.EINTR):
+			continue
+		case err != nil:
+			return err
+		case n == 0:
+			return errors.New("it does not end")
+		}
+		return nil
+	}
 }
 
 // freezeFile is the switch that pauses everything an account runs.
