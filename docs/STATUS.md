@@ -409,7 +409,7 @@ For the owner besides, whenever it suits:
   - A project being put back from a backup has no limit of its own until its data is there.
 - P1 slice 12, fourth pull request, and the slice is whole: **people hear of a project that is full**, by an alert from 90% of its limit on, with what helps on its page. A restore looks whether the project has room, the catalogue warns before an install, and the overview has the size of the databases. There is a [threat note](security/threat-note-disk-space.md).
   - Its review found that PHP could fill the server's disk through `/tmp`. PHP's `/tmp` counts for the project now.
-  - The exit check turns disk limits on in the console, restarts the server from there, and has PHP, the cage and containers stop at a project's limit.
+  - The exit check turns disk limits on in the console, restarts the server from there, and has PHP, the cage and containers stop at a project's limit. It passes on GitHub's machines with Ubuntu 24.04 and AlmaLinux 9 (2026-12-24), in 3.5 minutes on each.
 
 ## Next
 
