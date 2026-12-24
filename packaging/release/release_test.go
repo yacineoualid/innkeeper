@@ -91,9 +91,13 @@ func TestNotes(t *testing.T) {
 		notWant []string
 	}{
 		{
-			name: "first release lists every commit",
+			name: "the first release has every commit, out of the way",
 			args: []string{"v0.1.0"},
-			want: []string{"## Changes\n\n### Features\n\n- First feature ("},
+			want: []string{
+				"**Innkeeper is an alpha**",
+				"(https://github.com/example/innkeeper/blob/v0.1.0/docs/alpha.md)",
+				"## Changes\n\nThis is the first release.\n\n<details>\n<summary>All commits</summary>\n\n### Features\n\n- First feature (",
+			},
 		},
 		{
 			name: "stable release counts from the previous stable tag",
@@ -132,7 +136,13 @@ func TestNotes(t *testing.T) {
 				"## Changes since v0.2.0\n\n### Fixes\n\n- After the release (",
 				"Built from commit `" + git("rev-parse", "HEAD") + "`",
 			},
-			notWant: []string{"### Features"},
+			notWant: []string{"### Features", "<details>"},
+		},
+		{
+			name:    "no alpha from 1.0 on",
+			args:    []string{"v1.0.0", "HEAD"},
+			want:    []string{"## Changes since v0.2.0\n"},
+			notWant: []string{"alpha"},
 		},
 		{
 			name:    "unsigned release",

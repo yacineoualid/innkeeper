@@ -25,6 +25,8 @@ The release notes list the commits since the previous release, grouped by their 
 
 A stable release counts from the previous stable release, so `v0.2.0` covers everything since `v0.1.0`, its release candidates included. A pre-release counts from the previous tag of any kind.
 
+Until 1.0, the notes begin with what "alpha" means. The first release has its commits folded away, as there are hundreds.
+
 So write each commit subject for the reader of the release notes. To see the notes for the next release before tagging:
 
 ```bash
