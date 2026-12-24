@@ -428,6 +428,11 @@ WantedBy=sockets.target
 // (ADR-0026, decision 4). /run/innkeeper, where Podman keeps what runs, is
 // covered as a whole: what is made there later is out of sight too.
 //
+// Its /tmp is a folder of the project's on the disk with the homes, where it
+// counts for the project (ADR-0031). systemd's private one is on the server's
+// own disk, which PHP could then fill past any limit. It is emptied when the
+// pool stops.
+//
 // Not RestrictSUIDSGID=. A site's folders have the setgid bit, which gives
 // new files the web servers' group (ADR-0017), and WordPress makes a folder
 // with the mode of the one above it: with the option it cannot make its
@@ -444,6 +449,8 @@ func serviceUnit(p pool, fam family, selinux bool) string {
 	if selinux {
 		ctx = "SELinuxContext=system_u:system_r:unconfined_service_t:s0\n"
 	}
+	own := TempDir + "/" + p.account
+	temp := own + "/" + p.version // each pool empties its own
 	return `# Written by innkeeper-agent (ADR-0005, ADR-0021).
 [Unit]
 Description=Innkeeper: PHP ` + p.version + ` for ` + p.account + `
@@ -456,16 +463,18 @@ User=` + p.account + `
 Group=` + p.account + `
 Slice=user-` + uid + `.slice
 Environment=FPM_SOCKETS=` + SocketPath(p.account, p.version) + `=3
+ExecStartPre=+/usr/bin/install -d -m 0711 ` + path.Dir(TempDir) + ` ` + TempDir + ` ` + own + `
+ExecStartPre=+/usr/bin/install -d -m 0700 -o ` + p.account + ` -g ` + p.account + ` ` + temp + `
 ExecStart=` + fpmBinary(fam, p.version) + ` --nodaemonize --fpm-config ` + poolConfDir + `/` + name + `.conf
 ExecReload=/bin/kill -USR2 $MAINPID
+ExecStopPost=/usr/bin/find /tmp -xdev -mindepth 1 -delete
 KillMode=mixed
 UMask=0022
 ProtectSystem=strict
 ProtectHome=tmpfs
-BindPaths=/home/` + p.account + `
+BindPaths=/home/` + p.account + ` ` + temp + `:/tmp ` + temp + `:/var/tmp
 TemporaryFileSystem=/run/innkeeper:ro
 BindReadOnlyPaths=` + poolSockDir + `
-PrivateTmp=yes
 PrivateUsers=yes
 ProtectProc=invisible
 NoNewPrivileges=yes

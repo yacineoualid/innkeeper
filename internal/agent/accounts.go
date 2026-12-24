@@ -19,6 +19,7 @@ import (
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	"github.com/yacineoualid/innkeeper/internal/agent/sysfile"
+	"github.com/yacineoualid/innkeeper/internal/agent/webstack"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
 )
 
@@ -429,6 +430,10 @@ func (a *accounts) Delete(ctx context.Context, obj *agentv1.DesiredObject) Resul
 		if err := a.removeContainers(ctx, name, id); err != nil {
 			return failed("SystemError", err.Error())
 		}
+	}
+
+	if err := os.RemoveAll(a.path(webstack.TempDir + "/" + name)); err != nil {
+		return failed("SystemError", err.Error())
 	}
 
 	// Then its keys, the mask of its user manager and the limits, so

@@ -159,6 +159,8 @@ holds)
 	mkdir -p /home/ik-containers
 	install -d -o 199971 -g 199971 /home/ik-a/old/er /home/ik-containers/ik-a
 
+	# As on a server on which nothing was marked yet, should this run again.
+	rm -f /etc/innkeeper/quota/marked.json
 	# What was there before counts too: 100 MiB in its home and 50 in its containers.
 	as 199971 python3 /usr/local/bin/ik-quota.py fill /home/ik-a/old/er/file 100 >/dev/null
 	as 199971 python3 /usr/local/bin/ik-quota.py fill /home/ik-containers/ik-a/file 50 >/dev/null
@@ -225,14 +227,18 @@ project)
 	folder=/home/$name/sites/$site/public
 	as tee "$folder/ik-fill.php" >/dev/null <<-'PHP'
 		<?php
-		$file = fopen("ik-big", "w");
+		$file = fopen($_GET["at"], "w");
 		for ($n = 0; $n < 5000 && @fwrite($file, str_repeat("x", 1 << 20)) === 1 << 20; $n++);
 		echo "$n MiB, ", error_get_last()["message"] ?? "no error";
 	PHP
-	out=$(curl -s --noproxy '*' --max-time 60 --cacert /var/tmp/ik-server-checks/acme/root.pem --resolve "$domain:443:127.0.0.1" "https://$domain/ik-fill.php") || true
-	stops "PHP" "$out"
-	full
-	rm -f "$folder/ik-fill.php" "$folder/ik-big"
+	# Also in its /tmp, which lies elsewhere than in the home.
+	for file in ik-big /tmp/ik-big /var/tmp/ik-big; do
+		out=$(curl -s --noproxy '*' --max-time 60 --cacert /var/tmp/ik-server-checks/acme/root.pem --resolve "$domain:443:127.0.0.1" "https://$domain/ik-fill.php?at=$file") || true
+		stops "PHP, at $file" "$out"
+		full
+		rm -f "$folder/ik-big" "/home/.innkeeper/tmp/$name"/*/ik-big
+	done
+	rm -f "$folder/ik-fill.php"
 
 	for service in "${@:6}"; do
 		# Its own layer, and the database's volume.

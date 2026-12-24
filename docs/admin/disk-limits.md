@@ -30,10 +30,20 @@ It takes **a restart of the server**, as its disk has to be prepared before it i
 
 The server looks at this every ten seconds. Several projects that write very fast at the same moment can take a little of the reserve before they are stopped.
 
+### When a project is full
+
+Its programs get an error when they write: "Disk quota exceeded" on ext4, "No space left on device" on XFS. Its sites can still be read. What needs to write fails: uploads, sign-ins, updates, builds.
+
+- **An alert** begins at 90% and gets graver when the project is full ([Alerts](monitoring.md#alerts)).
+- **Its databases go on**, as they are not in the limit. So does its [backup](backups.md), which is kept elsewhere.
+- **Innkeeper says it before it starts**: a restore and an update of WordPress look whether there is room, and the catalogue warns before an install.
+
+Delete what is not needed, or raise the limit. Both hold at once.
+
 ### What a project uses
 
 - **Console → Accounts**: "3.2 GiB of 10 GiB" for each, and **Sort by** disk space.
-- **Panel → the project → Overview**: the same, and a chart.
+- **Panel → the project → Overview**: the same, a chart, and the size of its databases.
 
 The numbers come once a minute, from servers with disk limits.
 

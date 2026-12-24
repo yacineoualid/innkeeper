@@ -72,8 +72,12 @@ func poolName(account, version string) string {
 const (
 	poolConfDir = "/etc/innkeeper/php"
 	poolSockDir = "/run/innkeeper/php"
-	unitDir     = "/etc/systemd/system"
-	unitPrefix  = "innkeeper-php-"
+	// TempDir has a folder for each account whose PHP runs, with one for the
+	// /tmp of each version. Only root writes beside these, so that none can be a
+	// link.
+	TempDir    = "/home/.innkeeper/tmp"
+	unitDir    = "/etc/systemd/system"
+	unitPrefix = "innkeeper-php-"
 	// IdleAfter is how long a master may run without a worker before the
 	// agent stops it; its socket stays, so the next request starts it.
 	IdleAfter = 15 * time.Minute

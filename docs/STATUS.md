@@ -403,10 +403,13 @@ For the owner besides, whenever it suits:
 - P1 slice 12, third pull request: **projects are held to their disk space** ([guide](admin/disk-limits.md#limit-a-project)). A limit is entered in the console, and counts the home and the containers. No project gets the last 5% of the disk (2 to 20 GiB), with or without a limit. What each has on the disk stands in the console's list, in the panel and in a chart.
   - The agent marks the files that exist once, gives the kernel the limits, and looks every ten seconds at what the disk has left (`internal/agent/quota`).
   - A project being put back from a backup has no limit of its own until its data is there.
+- P1 slice 12, fourth pull request, and the slice is whole: **people hear of a project that is full**, by an alert from 90% of its limit on, with what helps on its page. A restore looks whether the project has room, the catalogue warns before an install, and the overview has the size of the databases. There is a [threat note](security/threat-note-disk-space.md).
+  - Its review found that PHP could fill the server's disk through `/tmp`. PHP's `/tmp` counts for the project now.
+  - The exit check turns disk limits on in the console, restarts the server from there, and has PHP, the cage and containers stop at a project's limit.
 
 ## Next
 
-1. **What is left of P1** after `v0.1.0`: disk quotas (slice 12; [ADR-0031](https://github.com/yacineoualid/innkeeper/pull/98) proposes how, and has four questions for the owner) and NGINX for busy PHP sites (slice 13), see the [P1 plan](p1-plan.md).
+1. **What is left of P1** after `v0.1.0`: the pull requests of disk quotas (slice 12) to merge, and NGINX for busy PHP sites (slice 13), see the [P1 plan](p1-plan.md).
 2. **On the two rented servers**, once they are there:
    - the noisy-neighbour timings with more CPUs (ADR-0005), and the static-file races with at least 4 (ADR-0017), after which both can be accepted;
    - the edge spike (`spikes/edge`) with the two origins on the two servers (ADR-0006).
