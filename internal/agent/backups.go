@@ -581,7 +581,7 @@ func (b *backups) look(ctx context.Context, acct string, st *backupState) *backu
 	default:
 		why += " (" + now.Result + ")"
 	}
-	return &backup.Result{ID: st.ID, Problem: "The backup did not end as it should: " + why}
+	return &backup.Result{ID: st.ID, Problem: "The backup did not end as it should: " + why + ". The server's journal says more: journalctl -t innkeeper-backup"}
 }
 
 // gaveWay reports whether a backup had to end for another one.

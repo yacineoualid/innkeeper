@@ -180,7 +180,7 @@ func TestBackups(t *testing.T) {
 	b.step(t.Context())
 	units.states[unit] = unitState{Active: "failed", Result: "signal"}
 	b.step(t.Context())
-	if got, _ := read(backupIDTwo, "alice"); got.GetProblem() != "The backup did not end as it should: it was cut short (signal)" {
+	if got, _ := read(backupIDTwo, "alice"); got.GetProblem() != "The backup did not end as it should: it was cut short (signal). The server's journal says more: journalctl -t innkeeper-backup" {
 		t.Errorf("killed: %v", got)
 	}
 	// Neither does one whose program cannot be had.

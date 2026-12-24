@@ -6,7 +6,6 @@
 Description=Innkeeper: backing up Innkeeper itself
 Documentation=https://github.com/yacineoualid/innkeeper
 After=network.target
-CollectMode=inactive-or-failed
 StartLimitIntervalSec=0
 
 [Service]

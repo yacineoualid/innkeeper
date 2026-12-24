@@ -362,6 +362,8 @@ cmd_logs() {
 	local dir=$1
 	mkdir -p "$dir"
 	journalctl -b --no-pager -u innkeeper-core -u innkeeperd -u innkeeper-edge -u 'postgresql*' >"$dir/journal.txt" 2>&1 || true
+	# All the rest too, such as the services of backups, sites and apps.
+	journalctl -b --no-pager | gzip >"$dir/journal-all.txt.gz" || true
 	cp /var/log/innkeeper-install.log "$dir/" 2>/dev/null || true
 	cp "$state"/*.log "$dir/" 2>/dev/null || true
 	if command -v ausearch >/dev/null 2>&1; then

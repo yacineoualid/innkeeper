@@ -177,6 +177,9 @@ func TestOwnUnit(t *testing.T) {
 	}
 	own := settings(ownUnit)
 	for _, l := range settings("innkeeper-backup-copy@.service") {
+		if strings.HasPrefix(l, "CollectMode=") {
+			continue // the agent looks at this one itself, and must find how it ended
+		}
 		if strings.Contains(l, "%i") || strings.Contains(l, "CAP_DAC_READ_SEARCH") || strings.HasPrefix(l, "Description=") || strings.HasPrefix(l, "TimeoutStartSec=") || strings.Contains(l, ".mount") {
 			continue
 		}

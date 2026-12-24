@@ -306,7 +306,7 @@ A backup needs 80 to 130 MB of memory for a project of usual size, and some 300 
 | "It took more than 2 hours, and other backups waited …" | A large first backup gets further each night. If it does not, look for files that are very large or say that they are, and for tables that a program keeps locked |
 | "… restic was killed, probably because the server had no memory left" | Look at what uses the memory at that time. The project may have millions of files |
 | "It was made with another password" | The place has a repository of the same project from another installation. Move it away, or choose another place |
-| "The backup did not end as it should: it was cut short" | The server restarted, or the service was stopped. The next backup goes on from what is there |
+| "The backup did not end as it should: it was cut short" | The server restarted, or the service was stopped or failed. The next backup goes on from what is there. If it happens again, `journalctl -t innkeeper-backup` on the server says why |
 | "The … database … could not be backed up" | The rest is in the backup. The message gives the reason: too little room on the server's disk, a damaged table, or a database that is not there yet |
 | "Taken while the project was running" | If it is there every night, the project changes too much in too short a time, or has very many files. Its backups are of use still, but busy files may be damaged in them |
 | "The present state could not be backed up first, so nothing was changed" | The message gives the reason. If there is no room for one more backup, put the parts back beside what is there |
