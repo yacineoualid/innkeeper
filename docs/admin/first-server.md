@@ -47,7 +47,7 @@ If something is wrong, the installer says what, and changes nothing that it cann
 
 The link leads to two short pages, then asks for your name, your email address and a **passkey**. A passkey is made by your phone, your computer or a security key, and replaces a password.
 
-Add a second one on another device soon, under your name at the top, in **Account**. If you ever lose all of them, [root on the server](staff-and-roles.md) can let you in again.
+Add a second one on another device soon, under your name at the top, in **Your account**. If you ever lose all of them, [root on the server](staff-and-roles.md) can let you in again.
 
 ## 5. Answer the questions
 
@@ -73,7 +73,7 @@ Its page has [six sections](hosting-accounts.md#projects-in-the-customer-panel).
 
 ## 7. WordPress
 
-1. In **Apps**, find WordPress in the **App catalogue** and choose **Install WordPress**.
+1. In **Apps**, find WordPress in the **App catalogue** and choose **Install**.
 2. Enter a name, such as `press`, a domain, such as `press.example.com`, and the site's title. Without a domain, leave that field empty.
 3. Choose **Install WordPress** and wait about a minute. The first time, the server also installs Apache, PHP and MariaDB.
 
@@ -81,7 +81,7 @@ The page then shows the site's address. To write in it, go to **Sites** and choo
 
 ## 8. Laravel
 
-The same way: **Install Laravel** in the **App catalogue**. You get a new Laravel app with its database, a queue worker and the scheduler. Its code is in `sites/lara` of the project's files. Change it there, over SFTP or [with Git in the terminal](ssh-and-files.md).
+The same way: choose **Install** on Laravel in the **App catalogue**, and name it, such as `lara`. You get a new Laravel app with its database, a queue worker and the scheduler. Its code is in `sites/lara` of the project's files. Change it there, over SFTP or [with Git in the terminal](ssh-and-files.md).
 
 ## 9. A Node.js app
 
