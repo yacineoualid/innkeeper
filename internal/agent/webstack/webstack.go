@@ -229,6 +229,10 @@ var layouts = map[family]layout{
 	},
 }
 
+// Services returns the names of Apache's systemd unit on the systems that
+// Innkeeper runs on.
+func Services() []string { return []string{layouts[ubuntu].service, layouts[rhel].service} }
+
 // Ensure makes sure Apache and the given PHP versions are installed,
 // configured and running. It does nothing for versions it already made
 // sure of in this process.

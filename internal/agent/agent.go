@@ -222,6 +222,7 @@ func (a *Agent) startWorker(ctx context.Context, node uuid.UUID) *nodeWorker {
 	ctx, cancel := context.WithCancel(ctx)
 	var wg sync.WaitGroup
 	wg.Go(func() { w.run(ctx) })
+	wg.Go(func() { w.metrics.run(ctx) })
 	for _, r := range a.cfg.Reconcilers {
 		if b, ok := r.(backgrounder); ok {
 			wg.Go(func() { b.background(ctx) })
@@ -351,6 +352,7 @@ func (a *Agent) session(ctx context.Context, id *Identity, w *worker) (connected
 	a.renewIfDue(ctx, svc, id, current)
 	// The control plane may have missed statuses while the stream was down.
 	w.resendAll()
+	w.metrics.wake()
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 	heartbeat := &agentv1.ConnectRequest{Message: &agentv1.ConnectRequest_Heartbeat{Heartbeat: &agentv1.Heartbeat{}}}
@@ -404,6 +406,13 @@ func (a *Agent) session(ctx context.Context, id *Identity, w *worker) (connected
 		case resp := <-w.requests.answers:
 			if err := stream.Send(&agentv1.ConnectRequest{Message: &agentv1.ConnectRequest_Response{Response: resp}}); err != nil {
 				return true, sendErr(err)
+			}
+		case <-w.metrics.ready:
+			for r := w.metrics.report(); r != nil; r = w.metrics.report() {
+				if err := stream.Send(&agentv1.ConnectRequest{Message: &agentv1.ConnectRequest_Metrics{Metrics: r}}); err != nil {
+					return true, sendErr(err)
+				}
+				w.metrics.sent(r)
 			}
 		case <-w.report:
 			for _, st := range w.takeUnsent() {

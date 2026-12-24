@@ -110,6 +110,8 @@ type worker struct {
 	// requests answers the control plane's requests beside the worker
 	// (ADR-0022).
 	requests *requests
+	// metrics measures the node.
+	metrics *metrics
 }
 
 func newWorker(d *desired, reconcilers map[string]Reconciler, resync, retry time.Duration, log *slog.Logger) *worker {
@@ -129,6 +131,7 @@ func newWorker(d *desired, reconcilers map[string]Reconciler, resync, retry time
 	}
 	if d != nil {
 		w.requests.objects = d.ofKind
+		w.metrics = newMetrics(d.ofKind)
 	}
 	if a, ok := reconcilers[account.Kind].(*accounts); ok && a.restores != nil {
 		w.requests.restored = a.restores.ended

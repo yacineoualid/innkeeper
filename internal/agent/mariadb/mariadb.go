@@ -94,7 +94,8 @@ type layout struct {
 
 const binary = "/usr/sbin/mariadbd"
 
-const service = "mariadb.service"
+// Service is MariaDB's systemd unit, on both systems.
+const Service = "mariadb.service"
 
 var layouts = map[family]layout{
 	ubuntu: {
@@ -221,11 +222,11 @@ func (s *Server) Ensure(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if err := s.Run.Run(ctx, nil, "systemctl", "enable", "--now", service); err != nil {
+	if err := s.Run.Run(ctx, nil, "systemctl", "enable", "--now", Service); err != nil {
 		return err
 	}
 	if changed {
-		if err := s.Run.Run(ctx, nil, "systemctl", "restart", service); err != nil {
+		if err := s.Run.Run(ctx, nil, "systemctl", "restart", Service); err != nil {
 			return err
 		}
 	}

@@ -72,7 +72,83 @@ message ConnectRequest {
     ObjectStatus object_status = 5;
     // The answer to a request from the control plane (ADR-0022).
     AgentResponse response = 6;
+    MetricsReport metrics = 7;
   }
+}
+
+// MetricsReport is what the node measured since its last report (ADR-0029,
+// decision 2), oldest first. While the control plane is away, the agent keeps
+// the samples of the last hour.
+message MetricsReport {
+  repeated MetricsSample samples = 1;
+}
+
+// MetricsSample is what happened on the node in a minute.
+message MetricsSample {
+  // The beginning of the minute, by the node's clock.
+  google.protobuf.Timestamp at = 1;
+  // How much of the minute was measured.
+  google.protobuf.Duration measured = 2;
+  ServerSample server = 3;
+  // Every project on the node.
+  repeated ProjectSample projects = 4;
+}
+
+// ServerSample is what the node as a whole did in a minute. Amounts are the
+// minute's; the others are as they were at its end.
+message ServerSample {
+  // Shares of all processors' time, from 0 to 1: at work, waiting for a disk,
+  // and taken by the host of a virtual server for others.
+  double cpu = 1;
+  double cpu_waiting = 2;
+  double cpu_stolen = 3;
+  // Programs that ran or waited to, averaged over a minute.
+  double load = 4;
+  uint64 memory_used = 5;
+  uint64 memory_total = 6;
+  uint64 swap_used = 7;
+  uint64 swap_total = 8;
+  uint64 disk_read_bytes = 9;
+  uint64 disk_written_bytes = 10;
+  // On the interfaces that lead out of the node.
+  uint64 network_received_bytes = 11;
+  uint64 network_sent_bytes = 12;
+  // Programs that the kernel ended because there was no memory left.
+  uint32 memory_kills = 13;
+  repeated DiskSpace disks = 14;
+  repeated ServiceSample services = 15;
+}
+
+// DiskSpace is how full a file system is.
+message DiskSpace {
+  // Where it is mounted, such as /.
+  string path = 1;
+  uint64 size_bytes = 2;
+  // What is not free for ordinary users is used.
+  uint64 used_bytes = 3;
+  // Files and folders that it can hold, and holds; 0 where it has no limit.
+  uint64 files = 4;
+  uint64 files_used = 5;
+}
+
+// ServiceSample is whether a service that the projects need runs.
+message ServiceSample {
+  innkeeper.node.v1.ServerService service = 1;
+  bool running = 2;
+}
+
+// ProjectSample is what a project's programs did in a minute, from the
+// kernel's accounts of its slice.
+message ProjectSample {
+  string account_id = 1;
+  // Processor time.
+  google.protobuf.Duration cpu = 2;
+  // Memory in use at the end of the minute, without files that the kernel can
+  // drop from it.
+  uint64 memory_bytes = 3;
+  uint32 processes = 4;
+  uint64 disk_read_bytes = 5;
+  uint64 disk_written_bytes = 6;
 }
 
 // Hello opens the stream.

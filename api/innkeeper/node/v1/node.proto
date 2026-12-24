@@ -54,6 +54,18 @@ enum NodeRole {
   NODE_ROLE_GATEWAY = 11;
 }
 
+// ServerService is a service of a node that its projects need.
+enum ServerService {
+  SERVER_SERVICE_UNSPECIFIED = 0;
+  // The edge, which answers for all sites.
+  SERVER_SERVICE_EDGE = 1;
+  // Apache, for sites with PHP.
+  SERVER_SERVICE_WEB_SERVER = 2;
+  SERVER_SERVICE_MARIADB = 3;
+  // The projects' PostgreSQL, not the control plane's.
+  SERVER_SERVICE_POSTGRESQL = 4;
+}
+
 // NodeStatus says whether the control plane hears from a node.
 enum NodeStatus {
   NODE_STATUS_UNSPECIFIED = 0;

@@ -93,6 +93,10 @@ var layouts = map[family]layout{
 	},
 }
 
+// Services returns the names of the sites' cluster's systemd unit on the systems
+// that Innkeeper runs on.
+func Services() []string { return []string{layouts[ubuntu].service, layouts[rhel].service} }
+
 // header starts every file Innkeeper writes for PostgreSQL.
 const header = "# Written by innkeeper-agent (ADR-0023); changes here are overwritten.\n"
 

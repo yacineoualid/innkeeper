@@ -1,0 +1,141 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.monitor.v1;
+
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+import "innkeeper/node/v1/node.proto";
+import "innkeeper/options/v1/options.proto";
+
+// MonitorService shows what the servers and the projects do (ADR-0029). The
+// servers measure once a minute.
+service MonitorService {
+  // GetServerMetrics returns what a server did over some time.
+  rpc GetServerMetrics(GetServerMetricsRequest) returns (GetServerMetricsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "nodes.read";
+  }
+  // GetProjectMetrics returns what a project's programs used over some time.
+  rpc GetProjectMetrics(GetProjectMetricsRequest) returns (GetProjectMetricsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
+}
+
+// TimeRange is how far back to look, from now.
+enum TimeRange {
+  TIME_RANGE_UNSPECIFIED = 0;
+  TIME_RANGE_HOUR = 1;
+  TIME_RANGE_DAY = 2;
+  TIME_RANGE_WEEK = 3;
+  // 90 days, which is as long as numbers are kept.
+  TIME_RANGE_QUARTER = 4;
+}
+
+// Window is the time that an answer covers, in steps of the same length. A step
+// without a point was not measured, such as when the server was off.
+message Window {
+  google.protobuf.Timestamp from = 1;
+  google.protobuf.Timestamp until = 2;
+  google.protobuf.Duration step = 3;
+}
+
+message GetServerMetricsRequest {
+  string node_id = 1;
+  // The last hour if not set.
+  TimeRange range = 2;
+}
+
+message GetServerMetricsResponse {
+  Window window = 1;
+  // Oldest first.
+  repeated ServerPoint points = 2;
+  // As last measured, which may be long ago; not set if it never was.
+  ServerState latest = 3;
+}
+
+// ServerPoint is what a server did in one step, on average.
+message ServerPoint {
+  // The beginning of the step.
+  google.protobuf.Timestamp at = 1;
+  // Shares of all processors' time, from 0 to 1: at work, waiting for a disk,
+  // and taken by the host of a virtual server for others.
+  double cpu = 2;
+  double cpu_waiting = 3;
+  double cpu_stolen = 4;
+  double load = 5;
+  uint64 memory_used = 6;
+  uint64 swap_used = 7;
+  // Bytes a second.
+  uint64 disk_read = 8;
+  uint64 disk_written = 9;
+  uint64 network_received = 10;
+  uint64 network_sent = 11;
+  // Programs that were ended in this step because there was no memory left.
+  uint32 memory_kills = 12;
+  // The disks at the end of the step.
+  repeated DiskUse disks = 13;
+}
+
+// DiskUse is how full a disk was.
+message DiskUse {
+  string path = 1;
+  // The larger share of its space and of its files that is used, from 0 to 1.
+  double used = 2;
+}
+
+// ServerState is how a server was when it was last measured.
+message ServerState {
+  google.protobuf.Timestamp at = 1;
+  uint64 memory_used = 2;
+  uint64 memory_total = 3;
+  uint64 swap_used = 4;
+  uint64 swap_total = 5;
+  repeated Disk disks = 6;
+  // The services that it has.
+  repeated ServiceState services = 7;
+}
+
+// Disk is a file system of a server.
+message Disk {
+  // Where it is mounted, such as /.
+  string path = 1;
+  uint64 size_bytes = 2;
+  uint64 used_bytes = 3;
+  // Files and folders that it can hold, and holds; 0 where it has no limit.
+  uint64 files = 4;
+  uint64 files_used = 5;
+}
+
+message ServiceState {
+  innkeeper.node.v1.ServerService service = 1;
+  bool running = 2;
+}
+
+message GetProjectMetricsRequest {
+  string account_id = 1;
+  // The last hour if not set.
+  TimeRange range = 2;
+}
+
+message GetProjectMetricsResponse {
+  Window window = 1;
+  // Oldest first.
+  repeated ProjectPoint points = 2;
+}
+
+// ProjectPoint is what a project's programs used in one step, on average. What
+// the database servers do for it is not in it.
+message ProjectPoint {
+  // The beginning of the step.
+  google.protobuf.Timestamp at = 1;
+  // Processors in use: 1 is one of them, all the time.
+  double cpus = 2;
+  uint64 memory_bytes = 3;
+  uint32 processes = 4;
+  // Bytes a second.
+  uint64 disk_read = 5;
+  uint64 disk_written = 6;
+}
