@@ -103,9 +103,8 @@ let appPort = "";
 let pythonPort = "";
 // The project's container app (ADR-0026): nginx with a folder of the
 // project's, and PostgreSQL with a volume, served on a domain of its own and
-// at a path of the static site. The images are Docker's official ones, from
-// Amazon's registry: Docker Hub lets an address download few without a
-// login, and CI's runners share theirs. container.sh writes the page.
+// at a path of the static site. The images are Docker's official ones.
+// container.sh writes the page.
 // server.sh pebble points the domain at the server.
 const box = {
   name: "shelf",
@@ -119,7 +118,7 @@ const box = {
 };
 const boxFile = `services:
   db:
-    image: public.ecr.aws/docker/library/postgres:17-alpine
+    image: ${settings.images}/postgres:17-alpine
     environment:
       POSTGRES_PASSWORD: \${API_TOKEN}
     volumes:
@@ -129,7 +128,7 @@ const boxFile = `services:
       interval: 5s
       retries: 12
   web:
-    image: public.ecr.aws/docker/library/nginx:1.29-alpine
+    image: ${settings.images}/nginx:1.29-alpine
     init: true
     command: ["sh", "-c", "echo started with ${box.word}; exec nginx -g 'daemon off;'"]
     environment:

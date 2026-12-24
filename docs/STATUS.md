@@ -397,7 +397,8 @@ For the owner besides, whenever it suits:
     - On the way: *an installation in the first minutes of a new Ubuntu server could fail*, as the server updates itself then. The installer and the agent wait for that.
     - *An installation of Laravel failed for one short fault of GitHub's*, and waited for somebody to press **Try again**. The installers of WordPress and Laravel try a download four times.
     - *A restore refused* where Innkeeper's database user is the one that set PostgreSQL up.
-    - Five faults were in the tests. Ubuntu is checked in a virtual machine of its own now, like AlmaLinux ([testing](testing.md#server-checks)).
+    - *Amazon's public registry refused a container app's images*: it allows 500 GB a month for an address without an account, and GitHub's machines share theirs. The panel now gives the registry's own words, and the agent asks registries other than Docker Hub again after 10 minutes instead of an hour. The checks take these images from Docker Hub, whose limit does not apply to GitHub's machines.
+    - Six faults were in the tests. Ubuntu is checked in a virtual machine of its own now, like AlmaLinux ([testing](testing.md#server-checks)).
   - Not tried: Let's Encrypt, a real network, IPv6, and the release workflow with a tag.
 
 ## Next
