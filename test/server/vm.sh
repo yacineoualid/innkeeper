@@ -1,27 +1,28 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-only
 #
-# An AlmaLinux 9 virtual machine for the server checks (docs/testing.md),
-# on a Linux machine with KVM, such as a GitHub runner. Needs QEMU,
+# A virtual machine for the server checks (docs/testing.md), as new as a rented
+# server, on a Linux machine with KVM, such as a GitHub runner. Needs QEMU,
 # qemu-img, cloud-localds (cloud-image-utils), curl and OpenSSH.
 #
 #   vm.sh boot              download the cloud image, start the machine, wait for SSH
 #   vm.sh ssh COMMAND...    run a command in the machine as root: a line for its
 #                           shell, or a program and its arguments as they are
-#   vm.sh push DIR          copy DIR (a checkout with its dist folder) to /root/ik
+#   vm.sh push DIR [NAME]   copy DIR (a checkout with its dist folder) to /root/ik,
+#                           or to /root/NAME
 #   vm.sh pull PATH DIR     copy a path out of the machine into DIR
 #   vm.sh tunnel PORT [TO]  forward 127.0.0.1:PORT to the machine's localhost:TO, or PORT
 #   vm.sh restart           restart the machine, wait for it, and open the tunnels again
 #   vm.sh stop              stop the machine
 #
-# VM_DIR is the working directory (default /var/tmp/ik-vm). VM_IMAGE is the
-# image's URL, by default the latest AlmaLinux 9 GenericCloud image; it is
-# checked against the CHECKSUM file next to it. VM_MEMORY (MiB, default 4096)
-# and VM_CPUS (default 2) size the machine.
+# VM_OS is the system: almalinux (9, the default) or ubuntu (24.04), each from
+# the latest of its makers' own cloud images, checked against the checksums next
+# to it. VM_DIR is the working directory (default /var/tmp/ik-vm). VM_MEMORY
+# (MiB, default 4096) and VM_CPUS (default 2) size the machine.
 set -euo pipefail
 
 dir=${VM_DIR:-/var/tmp/ik-vm}
-image_url=${VM_IMAGE:-https://repo.almalinux.org/almalinux/9/cloud/x86_64/images/AlmaLinux-9-GenericCloud-latest.x86_64.qcow2}
+os=${VM_OS:-almalinux}
 ssh_port=2222
 
 say() { printf 'vm.sh: %s\n' "$*" >&2; }
@@ -30,9 +31,20 @@ die() {
 	exit 1
 }
 usage() {
-	sed -n '8,15p' "$0" >&2
+	sed -n '8,16p' "$0" >&2
 	exit 2
 }
+case $os in
+almalinux)
+	image_url=https://repo.almalinux.org/almalinux/9/cloud/x86_64/images/AlmaLinux-9-GenericCloud-latest.x86_64.qcow2
+	sums=CHECKSUM
+	;;
+ubuntu)
+	image_url=https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img
+	sums=SHA256SUMS
+	;;
+*) die "VM_OS is $os, not almalinux or ubuntu" ;;
+esac
 vm_ssh() { ssh -F "$dir/ssh_config" vm "$@"; }
 
 boot() {
@@ -42,11 +54,11 @@ boot() {
 	if [[ ! -f $base ]]; then
 		say "Downloading $image_url"
 		curl -fsSL --proto '=https' --retry 3 -o "$base.part" "$image_url"
-		curl -fsSL --proto '=https' --retry 3 -o "$dir/CHECKSUM" "${image_url%/*}/CHECKSUM"
+		curl -fsSL --proto '=https' --retry 3 -o "$dir/$sums" "${image_url%/*}/$sums"
 		local sum
 		sum=$(sha256sum "$base.part" | cut -d' ' -f1)
-		grep -q "$sum" "$dir/CHECKSUM" || die "the image's SHA-256 $sum is not in ${image_url%/*}/CHECKSUM"
-		say "Checked the image: $(grep "$sum" "$dir/CHECKSUM" | head -n 1)"
+		grep -q "$sum" "$dir/$sums" || die "the image's SHA-256 $sum is not in ${image_url%/*}/$sums"
+		say "Checked the image: $(grep "$sum" "$dir/$sums" | head -n 1)"
 		mv "$base.part" "$base"
 	fi
 
@@ -54,13 +66,13 @@ boot() {
 	[[ -f $dir/key ]] || ssh-keygen -q -t ed25519 -N '' -C ik-vm -f "$dir/key"
 	cat >"$dir/user-data" <<EOF
 #cloud-config
-hostname: alma9
-fqdn: alma9.example.test
+hostname: $os
+fqdn: $os.example.test
 disable_root: false
 ssh_authorized_keys:
   - $(cat "$dir/key.pub")
 EOF
-	printf 'instance-id: ik-alma9\nlocal-hostname: alma9\n' >"$dir/meta-data"
+	printf 'instance-id: ik-%s\nlocal-hostname: %s\n' "$os" "$os" >"$dir/meta-data"
 	cloud-localds "$dir/seed.img" "$dir/user-data" "$dir/meta-data"
 	cat >"$dir/ssh_config" <<EOF
 Host vm
@@ -97,7 +109,7 @@ EOF
 		if vm_ssh -o ConnectTimeout=5 true 2>/dev/null; then
 			# cloud-init may still be growing the disk or adding packages.
 			vm_ssh cloud-init status --wait >/dev/null 2>&1 || true
-			say "The machine is up: $(vm_ssh 'cat /etc/redhat-release; uname -r' | tr '\n' ' ')"
+			say "The machine is up: $(vm_ssh "sed -n 's/^PRETTY_NAME=//p' /etc/os-release; uname -r" | tr '\n' ' ')"
 			return
 		fi
 		sleep 5
@@ -148,9 +160,9 @@ ssh)
 	vm_ssh "$@"
 	;;
 push)
-	(($# == 1)) || usage
-	tar -C "$1" --exclude=./.git --exclude='./web/*/node_modules' --exclude=./web/node_modules -cf - . |
-		vm_ssh 'rm -rf /root/ik && mkdir -p /root/ik && tar -C /root/ik -xf -'
+	if (($# < 1 || $# > 2)) || [[ ! ${2:-ik} =~ ^[a-z]+$ ]]; then usage; fi
+	tar -C "$1" --exclude=./.git --exclude='./web/*/node_modules' --exclude=./web/node_modules --exclude=./last -cf - . |
+		vm_ssh "rm -rf /root/${2:-ik} && mkdir -p /root/${2:-ik} && tar -C /root/${2:-ik} -xf -"
 	;;
 pull)
 	(($# == 2)) || usage

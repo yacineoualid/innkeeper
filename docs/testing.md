@@ -14,16 +14,18 @@ Innkeeper's tests come in five layers. The first two run on every pull request. 
 
 The **Server checks** workflow (`.github/workflows/server-checks.yml`) installs the packages built from a commit on real systems and checks them:
 
-- **Ubuntu 24.04**, on a GitHub runner;
-- **AlmaLinux 9**, in a virtual machine on a runner, with SELinux enforcing.
+- **Ubuntu 24.04**, with AppArmor as it comes;
+- **AlmaLinux 9**, with SELinux enforcing.
 
-On each it turns on a firewall first (ufw on Ubuntu, firewalld on AlmaLinux), so that the installer opens its port in it as on a real server. Then it runs the installer twice (an install, then an upgrade), the real-system tests, the browser test, an ACME check of the edge, and the static-file and isolation spikes.
+Both run in a virtual machine on a GitHub runner, started from the makers' own cloud images (`test/server/vm.sh`). So Innkeeper meets a server that is as new as a rented one, with the system's first updates still running. The runner itself is no such server: it has many programs, some of them on the ports of the edge. Only the spikes on Ubuntu run on it.
+
+On each it turns on a firewall first (ufw on Ubuntu, firewalld on AlmaLinux), so that the installer opens its port in it as on a real server. Then it runs the installer twice (an install, then an upgrade), the real-system tests, the browser test and an ACME check of the edge. The static-file and isolation spikes run on both systems too.
 
 Before it installs anything, `server.sh install` starts a small SMTP relay for the control plane's emails (`mail.sh`), whose certificate authority the server then trusts. As nobody is written to at night, it also gives the control plane a time zone in which it is noon.
 
 The edge gets its certificates from [Pebble](https://github.com/letsencrypt/pebble), Let's Encrypt's test CA, run on the server. Before the browser test, `server.sh pebble` starts it, points the edge at it, puts setup's public IPv4 address (`192.0.2.10`) on the loopback interface and maps the browser test's site domains and the database tools' host (`db.192-0-2-10.sslip.io`) to it in `/etc/hosts`. It also makes sure OpenSSH's server is installed and running, for the SSH checks. So the panel's DNS check finds them pointing at the server, and Pebble's challenges reach the edge through a real challenge on port 80 or 443. After the browser test, the ACME check gives the edge a backend route of its own: it must serve it over HTTPS, while a host outside its routing table gets no certificate.
 
-Two more jobs, one for each system, run the [exit check](#the-exit-check) on a new server of its own.
+Two more jobs, one for each system, run the [exit check](#the-exit-check) on a new server of its own, and restart it.
 
 **Update from the last release** installs the newest release with its own installer, has it go the way of its own exit check, installs this commit's packages over it, and looks whether all four apps still run. Until there is a release, it does nothing and says so.
 
@@ -31,14 +33,14 @@ The workflow runs on request, every Monday, and after pushes to `main` that chan
 
 ### Reading the results
 
-- The run's **summary** has one section per system: the operating system and kernel, the services and how well systemd sandboxes them, and SELinux or AppArmor denials. The spike reports follow. Each report is also printed in its job's log, and a failed AlmaLinux job prints the machine's journal, SELinux denials and serial console there.
-- The runners have 2 CPUs, so the spikes' races and latencies are a guide only.
+- The run's **summary** has one section per system: the operating system and kernel, the services and how well systemd sandboxes them, and SELinux or AppArmor denials. The spike reports follow. Each report is also printed in its job's log, and a failed job prints the machine's journal, SELinux denials and serial console there.
+- The machines have 2 CPUs, so the spikes' races and latencies are a guide only.
 - Each job keeps its files as an artefact for 14 to 30 days:
-  - the installer's logs and the journal of the services;
+  - the installer's logs, the journal of the services, and the whole journal of the server;
   - the browser test's report, with screenshots and a trace of any test that failed (open it with `pnpm exec playwright show-trace`);
   - the spike reports;
-  - for AlmaLinux, the machine's serial console.
-- If the AlmaLinux job warns that the runner has no KVM, it checked nothing.
+  - the machine's serial console.
+- If a job warns that the runner has no KVM, it checked nothing.
 
 ## The browser test
 
@@ -161,7 +163,7 @@ It creates the owner's account with a passkey that is lost when the test ends. S
 
 | Script | Runs on | What it does |
 |---|---|---|
-| `test/server/server.sh` | the server, as root | `install`, `upgrade`, `pebble`, `acme`, `report` and `logs`; for the exit check, `install-named`, `trust` and `upgrade-named` |
+| `test/server/server.sh` | the server, as root | `firewall`, `install`, `upgrade`, `pebble`, `acme`, `report` and `logs`; for the exit check, `install-named`, `trust` and `upgrade-named` |
 | `test/server/account.sh` | the server, as root | checks a hosting account: `present`, `cage`, `start`, `limits`, `absent`; its sites through `site.sh`, its databases through `database.sh`, its processes through `process.sh` and its containers through `container.sh` |
 | `test/server/site.sh` | the server, as root | checks an account's sites: `site` (served through the edge), `links` (the attacks), `unserved`, and `webstack` (Apache and PHP), `php` (a PHP site and its sandbox), and `attacks` (another project's `.htaccess` and links against a PHP site) |
 | `test/server/database.sh` | the server, as root | checks an account's databases: `mariadb` (MariaDB as Innkeeper sets it up, and the PHP site writing to its database), `mariadb-attacks` (the account's user against another account's database and the server), the same two for PostgreSQL (`postgres`, `postgres-attacks`), `tools` (phpMyAdmin's or Adminer's sign-on through the edge, with the panel's link, and how the tools run), and `databases-gone` |
@@ -179,5 +181,5 @@ It creates the owner's account with a passkey that is lost when the test ends. S
 | `test/server/mail.sh`, `relay.py` | the server, as root | the control plane's emails: `relay` (starts a small SMTP relay with STARTTLS and a password, before the installation) and `mail` (an email that it got, and where the password must not be) |
 | `test/server/backup.sh` | the server, as root | a project's backups: `backup` (its repository, what stays on the server, the service's rights, and files, databases and volumes read back by hand), `backup-busy` (a project that writes all the time, a backup that is killed and one that hangs), `backup-attacks` (links and FIFOs swapped in while a backup runs), `backup-neighbour` (another project against a backup that runs), `backup-gone` (what is left when the project is removed), `backup-deleted` (that its backups are gone too), `own-backup` (the backup of Innkeeper itself, opened with the recovery kit), and `backup-place-away` and `backup-place-back` (its directory, as if the disk were not mounted) |
 | `test/server/squat.sh` | sourced by `process.sh` and `container.sh` | another account's twelve processes against an app's port |
-| `test/server/vm.sh` | the runner | boots the AlmaLinux 9 machine, runs commands in it, copies files and forwards ports |
+| `test/server/vm.sh` | the runner | boots a new machine with AlmaLinux 9 or Ubuntu 24.04 (`VM_OS`), runs commands in it, copies files, forwards ports, and restarts it |
 | `test/server/setup.yaml` | — | the setup answers for the install: a personal server with example names |

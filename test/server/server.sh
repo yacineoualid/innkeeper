@@ -22,6 +22,8 @@
 #                            Pebble, Let's Encrypt's test CA (TOOLS has its binary and
 #                            pebble-certs/), and the browser test's site domains point here
 #   server.sh acme TOOLS     the edge gets a certificate from Pebble and serves a backend
+#   server.sh firewall       before the installation: turn the system's own firewall on
+#                            (ufw or firewalld), with only SSH open
 #   server.sh report         Markdown: the system, the services, their sandboxing, denials
 #   server.sh logs DIR       copy the logs into DIR
 #
@@ -40,7 +42,7 @@ die() {
 	exit 1
 }
 usage() {
-	sed -n '9,26p' "$0" >&2
+	sed -n '9,28p' "$0" >&2
 	exit 2
 }
 
@@ -98,6 +100,19 @@ firewall() {
 	else
 		say "No firewall runs, so there was none to open."
 	fi
+}
+
+# cmd_firewall: as many servers have it. The installer then opens its ports.
+cmd_firewall() {
+	if command -v dnf >/dev/null; then
+		dnf install -y -q firewalld >&2
+		systemctl enable --now firewalld.service
+	else
+		ufw allow OpenSSH >&2
+		ufw default deny incoming >&2
+		ufw --force enable >&2
+	fi
+	say "The firewall is on"
 }
 
 cmd_install() {
@@ -378,7 +393,7 @@ install | install-named | upgrade | upgrade-named | pebble | acme)
 	(($# == 2)) || usage
 	"cmd_${1//-/_}" "$(cd "$2" && pwd)"
 	;;
-trust | report)
+trust | report | firewall)
 	(($# == 1)) || usage
 	"cmd_$1"
 	;;
