@@ -242,6 +242,42 @@ func TestRemovedProjectComesBack(t *testing.T) {
 	}
 }
 
+// TestPanelsDomain keeps the panel's domain, and those below it, from sites:
+// new ones, and those that come back.
+func TestPanelsDomain(t *testing.T) {
+	h := newHarness(t)
+	h.addNode("main", time.Second, "web")
+	project, blog, _ := h.wholeProject()
+	sites := siteHandler{h.svc}
+	h.svc.cfg.PanelHost = "panel.example.net"
+	for domain, want := range map[string]connect.Code{
+		"panel.example.net": connect.CodeInvalidArgument, "Blog.Panel.example.net.": connect.CodeInvalidArgument,
+		"example.net": 0, "mypanel.example.net": 0,
+	} {
+		_, err := sites.AddDomain(h.owner, &hostingv1.AddDomainRequest{SiteId: blog, Domain: domain})
+		if want == 0 && err != nil || want != 0 && connect.CodeOf(err) != want {
+			t.Errorf("%s: %v", domain, err)
+		}
+	}
+	if _, err := sites.CreateSite(h.owner, &hostingv1.CreateSiteRequest{ProjectId: project, Name: "other", Domain: "panel.example.net"}); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("a new site took it: %v", err)
+	}
+
+	// The panel moved to a domain that a removed project had.
+	h.backedUp(project)
+	h.remove(&hostingv1.RemoveAccountRequest{Id: project})
+	h.sync()
+	h.confirmAll()
+	h.svc.cfg.PanelHost = "example.com"
+	left, err := h.revive(project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(left, "|"); !strings.Contains(got, "came back without example.com, www.example.com") {
+		t.Errorf("left out %s", got)
+	}
+}
+
 // compare tells what differs between two configurations.
 func compare(t *testing.T, before, after map[string]map[string]any) {
 	t.Helper()
@@ -287,7 +323,7 @@ func TestRemovedProjectWhosePlaceIsTaken(t *testing.T) {
 		t.Fatal(err)
 	}
 	// www.example.com led to example.com, so it does not come back either.
-	if got := strings.Join(left, "|"); got != "The site blog came back without example.com, www.example.com: other sites have these domains now." {
+	if got := strings.Join(left, "|"); got != "The site blog came back without example.com, www.example.com: these domains are in use by now." {
 		t.Errorf("left out %s", got)
 	}
 	h.sync()

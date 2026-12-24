@@ -15,6 +15,7 @@ import (
 	"net/netip"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect/v2"
@@ -65,6 +66,15 @@ type Config struct {
 	// begin at once.
 	BackedUp    func(ctx context.Context, q *db.Queries) (bool, error)
 	WakeBackups func()
+	// PanelHost is the host name of the panel, which no site can have, nor a
+	// name below it: a page there could have browsers ask for the panel's
+	// passkeys (ADR-0030, decision 4). Empty for a panel without a name.
+	PanelHost string
+}
+
+// panels reports whether a domain is the panel's, or below it.
+func (c Config) panels(domain string) bool {
+	return c.PanelHost != "" && (domain == c.PanelHost || strings.HasSuffix(domain, "."+c.PanelHost))
 }
 
 // Resolver looks up a host's addresses; *net.Resolver is one.

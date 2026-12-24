@@ -143,6 +143,26 @@ func TestRecoveryURL(t *testing.T) {
 	}
 }
 
+func TestRecoveryURLArguments(t *testing.T) {
+	for _, args := range [][]string{{"recovery-url"}, {"recovery-url", "--owner", "--email", "ada@example.com"}} {
+		if code, _, stderr := run(t, append(args, "--env-file", "")...); code != 2 || !strings.Contains(stderr, "--email or --owner") {
+			t.Errorf("%v: %d %s", args, code, stderr)
+		}
+	}
+}
+
+func TestPanelHost(t *testing.T) {
+	for u, want := range map[string]string{
+		"https://panel.example.com": "panel.example.com", "https://panel.example.com:8443": "panel.example.com",
+		"https://panel.203-0-113-5.sslip.io": "panel.203-0-113-5.sslip.io",
+		"http://localhost:8443":              "", "http://127.0.0.1:8443": "", "https://[2001:db8::1]:8443": "", "": "", "::": "",
+	} {
+		if got := panelHost(u); got != want {
+			t.Errorf("%q: %q, want %q", u, got, want)
+		}
+	}
+}
+
 func TestJoinToken(t *testing.T) {
 	dbURL := storetest.NewDatabase(t)
 	args := []string{"join-token", "--env-file", "", "--database-url", dbURL, "--public-url", "https://panel.example.com"}

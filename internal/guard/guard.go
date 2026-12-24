@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"net/netip"
 	"slices"
+	"sync/atomic"
 	"time"
 
 	"connectrpc.com/connect/v2"
@@ -92,6 +93,8 @@ type Service struct {
 	cfg   Config
 	log   *slog.Logger
 	wake  chan struct{}
+	// banned is until when each network is banned, as SyncAll last read it.
+	banned atomic.Pointer[map[netip.Prefix]time.Time]
 }
 
 var _ guardv1connect.GuardServiceHandler = (*Service)(nil)
@@ -279,6 +282,34 @@ func name(p netip.Prefix) string {
 	return p.String()
 }
 
+// Banned reports whether an address is banned now. The panel's visitors come
+// through the edge, on the port of the sites, so the servers' firewalls cannot
+// keep them from it.
+func (s *Service) Banned(addr netip.Addr) bool {
+	bans := s.banned.Load()
+	if bans == nil {
+		return false
+	}
+	until, is := (*bans)[auth.Network(addr)]
+	return is && s.now().Before(until)
+}
+
+// read keeps the bans that last, for Banned.
+func (s *Service) read(ctx context.Context) error {
+	bans, err := s.store.Queries().ListActiveBans(ctx, db.ListActiveBansParams{Now: s.now(), MaxRows: maxBans})
+	if err != nil {
+		return err
+	}
+	m := make(map[netip.Prefix]time.Time, len(bans))
+	for _, b := range bans {
+		if b.EndsAt.After(m[b.Network]) {
+			m[b.Network] = b.EndsAt
+		}
+	}
+	s.banned.Store(&m)
+	return nil
+}
+
 // changed has the servers' bans brought up to date soon.
 func (s *Service) changed() {
 	select {
@@ -322,8 +353,11 @@ func (s *Service) forget(ctx context.Context) error {
 	return errors.Join(q.DeleteOldSignInFailures(ctx, now.Add(-window)), q.DeleteOldGuardRecords(ctx, now.Add(-keepFor)), q.DeleteSurplusBans(ctx, maxKept))
 }
 
-// SyncAll brings the bans to all servers.
+// SyncAll brings the bans to all servers, and to Banned.
 func (s *Service) SyncAll(ctx context.Context) error {
+	if err := s.read(ctx); err != nil {
+		return err
+	}
 	servers, err := s.store.Queries().ListNodes(ctx, false)
 	if err != nil {
 		return err

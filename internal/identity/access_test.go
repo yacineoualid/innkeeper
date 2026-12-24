@@ -591,6 +591,10 @@ func TestTeamRules(t *testing.T) {
 
 func TestRecovery(t *testing.T) {
 	h := newHarness(t)
+	n := 0
+	if _, err := h.svc.IssueOwnerRecoveryURL(bg); !errors.Is(err, identity.ErrNoOwner) {
+		t.Fatalf("without an owner: %v", err)
+	}
 	b := h.browser()
 	h.createFirstAdmin(b)
 
@@ -598,7 +602,11 @@ func TestRecovery(t *testing.T) {
 		t.Fatalf("IssueRecoveryURL(unknown) = %v, want ErrUnknownAccount", err)
 	}
 	link := func() string {
+		// By the address, or as the first owner.
 		u, err := h.svc.IssueRecoveryURL(bg, "ADA@example.com")
+		if n++; n > 1 {
+			u, err = h.svc.IssueOwnerRecoveryURL(bg)
+		}
 		if err != nil {
 			t.Fatalf("IssueRecoveryURL: %v", err)
 		}

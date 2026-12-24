@@ -272,7 +272,7 @@ func (h siteHandler) insert(ctx context.Context, tx pgx.Tx, q *db.Queries, a db.
 	if err != nil {
 		return created, err
 	}
-	if err := insertDomains(ctx, q, created.ID, n.domains, n.now); err != nil {
+	if err := h.insertDomains(ctx, q, created.ID, n.domains, n.now); err != nil {
 		return created, err
 	}
 	details := map[string]string{
@@ -336,7 +336,7 @@ func (h siteHandler) AddDomain(ctx context.Context, req *hostingv1.AddDomainRequ
 				}
 			}
 		}
-		if err := insertDomains(ctx, q, id, domains, now); err != nil {
+		if err := h.insertDomains(ctx, q, id, domains, now); err != nil {
 			return err
 		}
 		if err := q.TouchSite(ctx, db.TouchSiteParams{ID: id, Now: now}); err != nil {
@@ -657,8 +657,11 @@ func newDomains(name string, addWWW, primary bool) ([]newDomain, error) {
 	return out, nil
 }
 
-func insertDomains(ctx context.Context, q *db.Queries, siteID uuid.UUID, domains []newDomain, now time.Time) error {
+func (h siteHandler) insertDomains(ctx context.Context, q *db.Queries, siteID uuid.UUID, domains []newDomain, now time.Time) error {
 	for _, d := range domains {
+		if h.s.cfg.panels(d.name) {
+			return connect.NewError(connect.CodeInvalidArgument, d.name+" belongs to Innkeeper's own address, "+h.s.cfg.PanelHost+": choose another domain")
+		}
 		var to *string
 		if d.redirectTo != "" {
 			to = &d.redirectTo

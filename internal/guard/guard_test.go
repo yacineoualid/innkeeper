@@ -386,6 +386,45 @@ func TestSync(t *testing.T) {
 	}
 }
 
+// TestBanned: who is banned, for the visitors who come through the edge.
+func TestBanned(t *testing.T) {
+	h := newHarness(t)
+	is := func(address string, want bool) {
+		t.Helper()
+		if err := h.svc.SyncAll(bg); err != nil {
+			t.Fatal(err)
+		}
+		if got := h.svc.Banned(netip.MustParseAddr(address)); got != want {
+			t.Errorf("%s is banned: %t", address, got)
+		}
+	}
+	if h.svc.Banned(netip.MustParseAddr(stranger)) {
+		t.Error("banned before the bans were read")
+	}
+	is(stranger, false)
+	h.fail(stranger, 5)
+	h.fail("2001:db8:1:2::1", 5)
+	is(stranger, true)
+	is("192.0.2.200", false)
+	is("2001:db8:1:2:ffff::7", true) // its whole network
+	is("2001:db8:1:3::1", false)
+	// It ends by itself, without the bans being read again.
+	h.now = h.now.Add(15 * time.Minute)
+	if h.svc.Banned(netip.MustParseAddr(stranger)) {
+		t.Error("banned for ever")
+	}
+	h.fail(stranger, 5)
+	is(stranger, true)
+	p, err := ParseAddress(stranger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.svc.Unban(bg, p); err != nil {
+		t.Fatal(err)
+	}
+	is(stranger, false)
+}
+
 func TestLift(t *testing.T) {
 	h := newHarness(t)
 	h.fail(stranger, 5)

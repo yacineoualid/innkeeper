@@ -31,6 +31,17 @@ GROUP BY user_id;
 -- name: CountMembersWithRole :one
 SELECT count(*) FROM memberships WHERE organization_id = @organization_id AND role = @role;
 
+-- name: FirstMemberWithRole :one
+-- The email address of who has had a role in the host organisation the longest
+-- and can sign in.
+SELECT u.email
+FROM memberships m
+JOIN users u ON u.id = m.user_id
+JOIN organizations o ON o.id = m.organization_id
+WHERE o.kind = 'host' AND m.role = @role AND u.disabled_at IS NULL
+ORDER BY m.created_at, u.id
+LIMIT 1;
+
 -- name: UpdateMembershipRole :execrows
 UPDATE memberships SET role = @role WHERE organization_id = @organization_id AND user_id = @user_id;
 

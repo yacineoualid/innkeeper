@@ -283,7 +283,7 @@ func (s *Service) ReviveProject(ctx context.Context, tx pgx.Tx, q *db.Queries, g
 		names[st.ID] = st.Name
 		events = append(events, jobs.Event{Type: EventSiteChanged, Subject: st.ID.String()})
 	}
-	if leftOut, err = domainsAgain(ctx, q, a.ID, names); err != nil {
+	if leftOut, err = s.domainsAgain(ctx, q, a.ID, names); err != nil {
 		return a, nil, err
 	}
 	return a, leftOut, publishAll(ctx, s.events, tx, events)
@@ -360,8 +360,8 @@ func portsAgain(ctx context.Context, q *db.Queries, app db.ContainerApp) error {
 }
 
 // domainsAgain gives the sites of a project that comes back their domains, but
-// for those that other sites have now. sites are their names.
-func domainsAgain(ctx context.Context, q *db.Queries, account uuid.UUID, sites map[uuid.UUID]string) ([]string, error) {
+// for those that other sites have now, or the panel. sites are their names.
+func (s *Service) domainsAgain(ctx context.Context, q *db.Queries, account uuid.UUID, sites map[uuid.UUID]string) ([]string, error) {
 	rows, err := q.RemovedSiteDomains(ctx, account)
 	if err != nil {
 		return nil, err
@@ -369,6 +369,7 @@ func domainsAgain(ctx context.Context, q *db.Queries, account uuid.UUID, sites m
 	bySite := map[uuid.UUID][]db.RemovedSiteDomainsRow{}
 	lost := map[string]bool{}
 	for _, r := range rows {
+		r.Taken = r.Taken || s.cfg.panels(r.Name)
 		if _, back := sites[r.SiteID]; back {
 			bySite[r.SiteID] = append(bySite[r.SiteID], r)
 			lost[r.Name] = r.Taken
@@ -397,9 +398,9 @@ func domainsAgain(ctx context.Context, q *db.Queries, account uuid.UUID, sites m
 		switch len(gone) {
 		case 0:
 		case 1:
-			out = append(out, fmt.Sprintf("The site %s came back without %s: another site has that domain now.", sites[id], gone[0]))
+			out = append(out, fmt.Sprintf("The site %s came back without %s: that domain is in use by now.", sites[id], gone[0]))
 		default:
-			out = append(out, fmt.Sprintf("The site %s came back without %s: other sites have these domains now.", sites[id], strings.Join(gone, ", ")))
+			out = append(out, fmt.Sprintf("The site %s came back without %s: these domains are in use by now.", sites[id], strings.Join(gone, ", ")))
 		}
 	}
 	slices.Sort(out)

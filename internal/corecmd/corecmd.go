@@ -41,6 +41,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/guard"
 	"github.com/yacineoualid/innkeeper/internal/hosting"
 	"github.com/yacineoualid/innkeeper/internal/hosting/catalog"
+	"github.com/yacineoualid/innkeeper/internal/hosting/site"
 	"github.com/yacineoualid/innkeeper/internal/identity"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/logging"
@@ -69,9 +70,10 @@ const usage = `innkeeper-core is the Innkeeper control plane.
 Usage:
   innkeeper-core [flags]             Serve the API and the web app
   innkeeper-core setup-url [flags]   Print a new setup URL for the first administrator
-  innkeeper-core recovery-url --email ADDRESS [flags]
-                                     Print a one-time link that lets the account add a new
-                                     passkey, valid for one hour
+  innkeeper-core recovery-url --email ADDRESS|--owner [flags]
+                                     Print a one-time link that lets the account, or the
+                                     installation's first owner, add a new passkey, valid
+                                     for one hour
   innkeeper-core join-token --roles ROLE,...|all [flags]
                                      Print a token that adds a server to the installation,
                                      valid for one hour: run "innkeeperd join TOKEN" on it
@@ -114,7 +116,9 @@ type options struct {
 	agentAddress string
 	withoutCopy  bool
 	showVersion  bool
+	edgeSocket   string
 	email        string // recovery-url only
+	owner        bool   // recovery-url only
 	roles        string // join-token only
 	answersFile  string // setup-answers only
 	s3SecretFile string // setup-answers only
@@ -171,6 +175,8 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	fs.StringVar(&o.listen, "listen", env.get("INNKEEPER_LISTEN", core.DefaultListen), "address of the web UI and API listener (INNKEEPER_LISTEN)")
 	fs.StringVar(&o.tlsCert, "tls-cert", env.get("INNKEEPER_TLS_CERT", ""), "TLS certificate file, required off loopback (INNKEEPER_TLS_CERT)")
 	fs.StringVar(&o.tlsKey, "tls-key", env.get("INNKEEPER_TLS_KEY", ""), "TLS private key file (INNKEEPER_TLS_KEY)")
+	fs.StringVar(&o.edgeSocket, "edge-socket", env.get("INNKEEPER_EDGE_SOCKET", edgeSocket()),
+		"Unix socket where the edge hands over the panel's requests; empty for none (INNKEEPER_EDGE_SOCKET)")
 	fs.StringVar(&o.keyFile, "key-file", env.get("INNKEEPER_KEY_FILE", DefaultKeyFile),
 		"key-encryption key that seals the internal CA's key; made at the first start, back it up (INNKEEPER_KEY_FILE)")
 	fs.StringVar(&o.agentListen, "agent-listen", env.get("INNKEEPER_AGENT_LISTEN", nodes.DefaultAgentListen),
@@ -185,6 +191,7 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	fs.BoolVar(&o.showVersion, "version", false, "print the version and exit")
 	if sub == "recovery-url" {
 		fs.StringVar(&o.email, "email", "", "recovery-url: email address of the account to recover")
+		fs.BoolVar(&o.owner, "owner", false, "recovery-url: the account of who has been an owner the longest")
 	}
 	if sub == "join-token" {
 		fs.StringVar(&o.roles, "roles", "", "join-token: comma-separated roles of the new server, or all: "+strings.Join(nodes.RoleIDs(), ", "))
@@ -218,8 +225,8 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stdout, "innkeeper-core", version.Get())
 		return 0
 	}
-	if sub == "recovery-url" && strings.TrimSpace(o.email) == "" {
-		fmt.Fprintln(stderr, "innkeeper-core: recovery-url needs --email")
+	if sub == "recovery-url" && (strings.TrimSpace(o.email) == "") != o.owner {
+		fmt.Fprintln(stderr, "innkeeper-core: recovery-url needs --email or --owner")
 		return 2
 	}
 	if sub == "join-token" && strings.TrimSpace(o.roles) == "" {
@@ -290,6 +297,32 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		return restoreDatabase(ctx, o, log, os.Stdin, stdout)
 	}
 	return serve(ctx, o, log)
+}
+
+// edgeUser is the user that the edge's package makes and runs it as.
+const edgeUser = "innkeeper-edge"
+
+// edgeSocket is the edge's socket in the folder that systemd makes for it;
+// without systemd there is none.
+func edgeSocket() string {
+	if d := os.Getenv("RUNTIME_DIRECTORY"); d != "" {
+		return filepath.Join(d, "edge.sock")
+	}
+	return ""
+}
+
+// panelHost is the host name of the panel's address; empty for localhost and
+// for an IP address, which are no names.
+func panelHost(publicURL string) string {
+	u, err := url.Parse(publicURL)
+	if err != nil {
+		return ""
+	}
+	h, err := site.CleanHost(u.Hostname())
+	if err != nil {
+		return ""
+	}
+	return h
 }
 
 // stateDir is the control plane's own folder: systemd's, or where its key is.
@@ -375,6 +408,7 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 	var backupSvc *backups.Service
 	hostingSvc := hosting.New(st, nodeSvc, runner, hosting.Config{
 		Keyring: keyring, Catalog: apps, BackedUp: backups.HasPlace, WakeBackups: func() { backupSvc.Wake() },
+		PanelHost: panelHost(o.publicURL),
 	}, log)
 	edgeSvc := edges.New(st, nodeSvc, log)
 	edgeSvc.Register(nodeSvc)
@@ -484,6 +518,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 		Listen:        o.listen,
 		TLSCertFile:   o.tlsCert,
 		TLSKeyFile:    o.tlsKey,
+		Edge:          core.EdgeDoor{Socket: o.edgeSocket, User: edgeUser, Banned: all.guard.Banned},
 		WebAssets:     assets,
 		Authenticator: svc,
 		Routes:        routes,
@@ -574,7 +609,12 @@ func recoveryURL(ctx context.Context, o options, log *slog.Logger, stdout io.Wri
 		return 1
 	}
 	defer st.Close()
-	u, err := svc.IssueRecoveryURL(ctx, strings.TrimSpace(o.email))
+	var u string
+	if o.owner {
+		u, err = svc.IssueOwnerRecoveryURL(ctx)
+	} else {
+		u, err = svc.IssueRecoveryURL(ctx, strings.TrimSpace(o.email))
+	}
 	if err != nil {
 		log.Error("cannot create a recovery link", "email", o.email, "error", err)
 		return 1

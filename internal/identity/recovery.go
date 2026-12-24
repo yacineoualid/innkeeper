@@ -12,6 +12,7 @@ import (
 
 	identityv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/identity/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
+	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -22,8 +23,25 @@ var (
 	// ErrAccountDisabled means that the account cannot sign in.
 	ErrAccountDisabled = errors.New("this account is disabled")
 
+	// ErrNoOwner means that nobody has set the installation up yet.
+	ErrNoOwner = errors.New("there is no owner yet")
+
 	errBadRecovery = errBadLink("recovery")
 )
+
+// IssueOwnerRecoveryURL is IssueRecoveryURL for the one who has been an owner
+// the longest: after the panel got another address, where nobody has a passkey
+// (ADR-0030, decision 5).
+func (s *Service) IssueOwnerRecoveryURL(ctx context.Context) (string, error) {
+	email, err := s.store.Queries().FirstMemberWithRole(ctx, auth.RoleOwner)
+	if store.IsNotFound(err) {
+		return "", ErrNoOwner
+	}
+	if err != nil {
+		return "", err
+	}
+	return s.IssueRecoveryURL(ctx, email)
+}
 
 // IssueRecoveryURL creates a recovery link for the account with the given
 // email address, replacing any unused one (ADR-0010). Only the server's
