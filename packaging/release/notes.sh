@@ -6,11 +6,12 @@
 #   packaging/release/notes.sh [--unsigned] TAG [REF]
 #
 # prints Markdown notes for the release TAG, built from the commit REF (TAG by
-# default; a dry run passes HEAD for a tag that does not exist yet): the
-# commits since the previous release, grouped by type, then how to install
-# and check the release. A stable release counts from the previous stable tag,
-# a pre-release from the previous tag of any kind. --unsigned says that the
-# release has no signature, as while the repository is private.
+# default; a dry run passes HEAD for a tag that does not exist yet): how to
+# install the release, the commits since the previous one, grouped by type, and
+# how to check it. Until 1.0 they begin with what "alpha" means. A stable
+# release counts from the previous stable tag, a pre-release from the previous
+# tag of any kind. --unsigned says that the release has no signature, as while
+# the repository is private.
 
 set -euo pipefail
 
@@ -97,13 +98,13 @@ END {
 commit=$(git rev-parse "$ref^{commit}")
 identity="https://github.com/$repo/.github/workflows/release.yml@refs/tags/$tag"
 
-if [[ -n $previous ]]; then
-	printf '## Changes since %s\n\n' "$previous"
-else
-	printf '## Changes\n\n'
+docs=https://github.com/$repo/blob/$tag/docs
+if [[ $version == 0.* ]]; then
+	cat <<EOF
+**Innkeeper is an alpha**: for your own sites and apps, on one server, with backups somewhere else. Read [what that means and what is missing]($docs/alpha.md).
+
+EOF
 fi
-printf '%s\n' "$changes"
-printf '\n'
 cat <<EOF
 ## Install
 
@@ -114,8 +115,18 @@ curl -fsSLO https://github.com/$repo/releases/download/$tag/install.sh
 sudo bash install.sh --version $tag
 \`\`\`
 
-To upgrade, run the same commands on the main server first, then on the other servers. The [installation guide](https://github.com/$repo/blob/$tag/docs/admin/installation.md) explains the options.
+[Your first server]($docs/admin/first-server.md) goes from there to your first apps. The [installation guide]($docs/admin/installation.md) explains the options.
 
+To upgrade, run the same commands on the main server first, then on the other servers.
+
+EOF
+if [[ -n $previous ]]; then
+	printf '## Changes since %s\n\n%s\n\n' "$previous" "$changes"
+else
+	# All there is so far: hundreds of commits, for those who want them.
+	printf '## Changes\n\nThis is the first release.\n\n<details>\n<summary>All commits</summary>\n\n%s\n\n</details>\n\n' "$changes"
+fi
+cat <<EOF
 ## Check this release
 
 Built from commit \`$commit\`. \`innkeeper-$version.spdx.json\` lists the dependencies.
