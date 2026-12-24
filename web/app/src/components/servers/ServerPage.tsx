@@ -1,17 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { useQuery } from "@connectrpc/connect-query";
-import { NodeService } from "@innkeeper/api";
+import { NodeService, NodeStatus } from "@innkeeper/api";
 import { Badge, Notice } from "@innkeeper/ui";
 import { Link } from "@tanstack/react-router";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
 import { describeStatus, describeSystem, refreshInterval, roleName } from "../../lib/nodes.ts";
+import { FirewallCard } from "../firewall/Firewall.tsx";
 import { AlertNotices } from "../monitor/Alerts.tsx";
 import { ServerNumbers } from "../monitor/ServerNumbers.tsx";
 
-/** One server: how it does. */
-export function ServerPage({ id }: { id: string }) {
+/** One server: how it does, and what can be reached on it. */
+export function ServerPage({ id, canManage }: { id: string; canManage: boolean }) {
   const { data, error, isPending } = useQuery(
     NodeService.method.listNodes,
     { includeRemoved: true },
@@ -57,6 +58,9 @@ export function ServerPage({ id }: { id: string }) {
       </div>
       <AlertNotices nodeId={node.id} />
       <ServerNumbers nodeId={node.id} cpus={node.facts?.cpus ?? 0} />
+      {node.status !== NodeStatus.REMOVED && (
+        <FirewallCard nodeId={node.id} canManage={canManage} />
+      )}
     </div>
   );
 }
