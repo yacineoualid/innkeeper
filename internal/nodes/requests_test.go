@@ -5,15 +5,17 @@ package nodes
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
+	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
 
-	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1/agentv1connect"
-
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
+	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1/agentv1connect"
 	nodev1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/node/v1"
+	"github.com/yacineoualid/innkeeper/internal/audit"
 )
 
 // nextRequest reads the stream until the control plane sends a request.
@@ -106,5 +108,56 @@ func TestAsk(t *testing.T) {
 		case <-time.After(10 * time.Second):
 			t.Fatal("a pending request was not failed when the stream ended")
 		}
+	}
+}
+
+func TestRestartNode(t *testing.T) {
+	h := newHarness(t, Config{HeartbeatInterval: 5 * time.Second})
+	n := h.enroll(h.token(nodev1.NodeRole_NODE_ROLE_WEB), "web-1")
+	restart := func(id string) error {
+		_, err := h.console.RestartNode(h.owner, &nodev1.RestartNodeRequest{Id: id})
+		return err
+	}
+	if err := restart(n.id.String()); code(err) != connect.CodeUnavailable {
+		t.Errorf("not connected: %v", err)
+	}
+	if err := restart(""); code(err) != connect.CodeInvalidArgument {
+		t.Errorf("no ID: %v", err)
+	}
+	if err := restart(uuid.NewString()); code(err) != connect.CodeNotFound {
+		t.Errorf("another ID: %v", err)
+	}
+
+	stream, _ := h.open(n)
+	answer := func(resp *agentv1.AgentResponse) error {
+		t.Helper()
+		done := make(chan error, 1)
+		go func() { done <- restart(n.id.String()) }()
+		req := nextRequest(t, stream)
+		if req.GetRestartNode() == nil {
+			t.Errorf("it was asked %v", req)
+		}
+		resp.Id = req.GetId()
+		if err := stream.Send(&agentv1.ConnectRequest{Message: &agentv1.ConnectRequest_Response{Response: resp}}); err != nil {
+			t.Fatal(err)
+		}
+		return <-done
+	}
+	for wrong, says := range map[agentv1.AgentError_Code]string{
+		agentv1.AgentError_CODE_UNSUPPORTED: "update innkeeper-agent there",
+		agentv1.AgentError_CODE_FAILED:      "no bus",
+	} {
+		err := answer(&agentv1.AgentResponse{Result: &agentv1.AgentResponse_Error{Error: &agentv1.AgentError{Code: wrong, Message: "no bus"}}})
+		if code(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), says) {
+			t.Errorf("%v: %v", wrong, err)
+		}
+	}
+	// Only a restart that happens is in the audit log.
+	if err := answer(&agentv1.AgentResponse{Result: &agentv1.AgentResponse_RestartNode{RestartNode: &agentv1.RestartNodeResponse{}}}); err != nil {
+		t.Fatal(err)
+	}
+	ev, details := h.auditEvent(audit.ActionNodeRestarted)
+	if ev.TargetID != n.id.String() || ev.ActorUserID == nil || *ev.ActorUserID != h.ownerID || details["name"] != "web-1" {
+		t.Errorf("audit event %+v %v", ev, details)
 	}
 }

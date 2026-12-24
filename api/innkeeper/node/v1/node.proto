@@ -36,6 +36,12 @@ service NodeService {
     option (innkeeper.options.v1.permission) = "nodes.manage";
     option (innkeeper.options.v1.step_up) = true;
   }
+  // RestartNode restarts a server. Its sites and apps are away until it is
+  // back, and so is the panel if this is its server. The answer comes before.
+  rpc RestartNode(RestartNodeRequest) returns (RestartNodeResponse) {
+    option (innkeeper.options.v1.permission) = "nodes.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
 }
 
 // NodeRole is a set of services a node runs (plan §4.4).
@@ -221,6 +227,12 @@ message CancelJoinTokenRequest {
 message CancelJoinTokenResponse {}
 
 // RemoveNodeRequest names the server to remove.
+message RestartNodeRequest {
+  string id = 1;
+}
+
+message RestartNodeResponse {}
+
 message RemoveNodeRequest {
   string id = 1;
 }

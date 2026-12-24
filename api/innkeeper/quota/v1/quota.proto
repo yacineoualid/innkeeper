@@ -1,0 +1,69 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.quota.v1;
+
+import "innkeeper/options/v1/options.proto";
+
+// QuotaService turns disk quotas on and off for a server (ADR-0031). With them,
+// the server's kernel holds each project to its disk space.
+service QuotaService {
+  // GetQuotas returns whether a server has quotas.
+  rpc GetQuotas(GetQuotasRequest) returns (GetQuotasResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "nodes.read";
+  }
+  // SetQuotas has a server get ready to turn them on or off. It does so when it
+  // starts the next time: NodeService.RestartNode restarts it.
+  rpc SetQuotas(SetQuotasRequest) returns (SetQuotasResponse) {
+    option (innkeeper.options.v1.permission) = "nodes.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+}
+
+message GetQuotasRequest {
+  string node_id = 1;
+}
+
+// QuotaState is how it is with a server's quotas.
+enum QuotaState {
+  QUOTA_STATE_UNSPECIFIED = 0;
+  // The server has not said yet, or gets ready.
+  QUOTA_STATE_APPLYING = 1;
+  QUOTA_STATE_OFF = 2;
+  // They come on when the server starts the next time.
+  QUOTA_STATE_RESTART_TO_TURN_ON = 3;
+  QUOTA_STATE_ON = 4;
+  // They go off when the server starts the next time.
+  QUOTA_STATE_RESTART_TO_TURN_OFF = 5;
+  // This server cannot have them; the message says why.
+  QUOTA_STATE_IMPOSSIBLE = 6;
+  // It could not get ready; the message says why. It tries again.
+  QUOTA_STATE_FAILED = 7;
+}
+
+message GetQuotasResponse {
+  QuotaState state = 1;
+  // For people.
+  string message = 2;
+  // The file system that has the projects' files, such as "ext4", and where it
+  // is mounted.
+  string file_system = 3;
+  string mount = 4;
+  // Kernels on the server that cannot do quotas. If it starts with one of them,
+  // it starts without limits.
+  repeated string kernels_without = 5;
+  // What was wrong when the server started the last time and they did not come
+  // on, for people.
+  string last_start = 6;
+  // Another one each time that the server starts.
+  string boot = 7;
+}
+
+message SetQuotasRequest {
+  string node_id = 1;
+  bool on = 2;
+}
+
+message SetQuotasResponse {}

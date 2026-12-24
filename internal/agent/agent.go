@@ -129,6 +129,7 @@ func New(cfg Config, log *slog.Logger) *Agent {
 			installation.Kind: newInstallations(procs, web, dbs),
 			FirewallKind:      fw,
 			GuardKind:         newGuard(fw.sshPorts),
+			QuotasKind:        newQuotas(),
 		}
 	}
 	if cfg.ResyncInterval == 0 {

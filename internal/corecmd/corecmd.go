@@ -48,6 +48,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/monitor"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
 	"github.com/yacineoualid/innkeeper/internal/notices"
+	"github.com/yacineoualid/innkeeper/internal/quota"
 	"github.com/yacineoualid/innkeeper/internal/secrets"
 	"github.com/yacineoualid/innkeeper/internal/setup"
 	"github.com/yacineoualid/innkeeper/internal/store"
@@ -389,6 +390,7 @@ type services struct {
 	monitor *monitor.Service
 
 	firewall *firewall.Service
+	quota    *quota.Service
 	guard    *guard.Service
 }
 
@@ -445,6 +447,8 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 	nodeSvc.OnMetrics(monitorSvc.Record)
 	firewallSvc := firewall.New(st, nodeSvc, firewall.Config{PanelPort: publicPort(o.listen), AgentPort: publicPort(o.agentListen)}, log)
 	nodeSvc.OnConnect(firewallSvc.Sync)
+	quotaSvc := quota.New(st, nodeSvc.Notify, nil, log)
+	nodeSvc.OnConnect(quotaSvc.Sync)
 	guardSvc := guard.New(st, guard.Config{
 		Notify: nodeSvc.Notify, Ports: publicPorts(o),
 		SiteChanged: func(ctx context.Context, tx pgx.Tx, site uuid.UUID) error {
@@ -455,7 +459,7 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 	nodeSvc.OnSignIns(guardSvc.Record)
 	nodeSvc.OnWrongToken(func(ctx context.Context, addr netip.Addr) { guardSvc.Failed(ctx, guard.Servers, addr) })
 	return &services{
-		jobs: runner, nodes: nodeSvc, hosting: hostingSvc, backups: backupSvc, setup: setupSvc, monitor: monitorSvc, firewall: firewallSvc, guard: guardSvc,
+		jobs: runner, nodes: nodeSvc, hosting: hostingSvc, backups: backupSvc, setup: setupSvc, monitor: monitorSvc, firewall: firewallSvc, guard: guardSvc, quota: quotaSvc,
 	}, nil
 }
 
@@ -531,6 +535,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 			backupSvc.Register(server)
 			all.monitor.Register(server)
 			all.firewall.Register(server)
+			all.quota.Register(server)
 			all.guard.Register(server)
 		},
 		Interceptors: []connect.ServerInterceptor{all.guard.Interceptor(identity.WrongCredential)},

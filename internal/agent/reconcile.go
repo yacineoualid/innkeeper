@@ -78,6 +78,9 @@ type Result struct {
 	Containers *agentv1.ContainerAppReport
 	// Firewall is how the node's firewall is, for that object; nil otherwise.
 	Firewall *agentv1.FirewallReport
+	// Quotas is how it is with the node's disk quotas, for that object; nil
+	// otherwise.
+	Quotas *agentv1.QuotasReport
 }
 
 func ready() Result { return Result{State: agentv1.ObjectState_OBJECT_STATE_READY} }
@@ -294,6 +297,8 @@ func (w *worker) reconcile(ctx context.Context, k key) {
 		st.Report = &agentv1.ObjectStatus_Edge{Edge: res.Edge}
 	case res.Firewall != nil:
 		st.Report = &agentv1.ObjectStatus_Firewall{Firewall: res.Firewall}
+	case res.Quotas != nil:
+		st.Report = &agentv1.ObjectStatus_Quotas{Quotas: res.Quotas}
 	case res.Containers != nil:
 		st.Report = &agentv1.ObjectStatus_ContainerApp{ContainerApp: res.Containers}
 	}
