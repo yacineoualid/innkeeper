@@ -25,6 +25,7 @@
 #   account.sh backup-place-away|backup-place-back NAME UID DIRECTORY  the place for backups is away, and back: see backup.sh
 #   account.sh mail NAME UID ADDRESS SUBJECT TEXT...    an email of the control plane's: see mail.sh
 #   account.sh alert-break|alert-disk|alert-mend|watchdog-start|watchdog-called NAME UID ...  things to tell of, and a watchdog: see alerts.sh
+#   account.sh outside-start|outside-reach|outside-wait|firewall-agent|firewall-flush|firewall-off NAME UID ...  the server as seen from outside: see firewall.sh
 #   account.sh restore-change|restore-watch|restore-back|restore-beside|restore-swap|restore-app-change|restore-app-back|whole-before|whole-watch|whole-after NAME UID ...  backups put back: see restore.sh
 #   account.sh server-kit|server-lost|server-back|server-refuses NAME UID ...  the server lost, and rebuilt from its backups: see rebuild.sh
 #
@@ -45,7 +46,7 @@ expect() {
 	if [[ $2 == "$3" ]]; then ok "$1: $2"; else fail "$1: got '$2', want '$3'"; fi
 }
 usage() {
-	sed -n '7,30p' "$0" >&2
+	sed -n '7,31p' "$0" >&2
 	exit 2
 }
 
@@ -224,6 +225,9 @@ backup | backup-busy | backup-attacks | backup-neighbour | backup-gone | backup-
 	;;
 mail)
 	exec bash "$(dirname "$0")/mail.sh" "$@"
+	;;
+outside-start | outside-reach | outside-wait | firewall-agent | firewall-flush | firewall-off)
+	exec bash "$(dirname "$0")/firewall.sh" "$@"
 	;;
 alert-break | alert-disk | alert-mend | watchdog-start | watchdog-called)
 	exec bash "$(dirname "$0")/alerts.sh" "$@"

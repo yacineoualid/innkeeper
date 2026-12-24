@@ -11,7 +11,7 @@ The **web** role is used: [hosting accounts](hosting-accounts.md) are placed on 
 - On the control plane, open **TCP port 8444** to the servers you will add. Agents connect to it; the control plane never connects to them.
 - Servers dial the address that servers use to reach the control plane, the *agent address*. By default this is the host of the public URL (`INNKEEPER_PUBLIC_URL`) on port 8444. Set `INNKEEPER_AGENT_ADDRESS` in `/etc/innkeeper/core.env` if servers use another name or a private address, for example `10.0.0.2:8444`, then restart `innkeeper-core`. Join tokens made before the change still name the old address.
 - On the new server: Ubuntu 24.04 or AlmaLinux 9, with its clock set by NTP. The installer's `--join` option installs the agent and joins in one step; by hand, install the `innkeeper-agent` package first.
-- Without a public URL, the installer sets the agent address to the main server's public IPv4 address and port 8444, and opens port 8444 if firewalld or ufw is on.
+- Without a public URL, the installer sets the agent address to the main server's public IPv4 address and port 8444, and opens port 8444 if firewalld or ufw is on. [Innkeeper's own firewall](firewall.md) opens it while a join token is open, and as long as there are other servers.
 
 ## Add a server
 

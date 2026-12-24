@@ -125,7 +125,7 @@ Passkeys made on `localhost` do not work under a domain later. To use a domain f
 2. Installs the `innkeeper-agent`, `innkeeper-edge` and `innkeeper` packages.
 3. Writes the public URL and certificate to `/etc/innkeeper/core.env`. Without a public URL, it sets the address other servers join through (`INNKEEPER_AGENT_ADDRESS`) to this server's public IPv4 address and port 8444.
 4. Opens TCP port 8444, and the panel's port when it has a certificate, if firewalld or ufw is on.
-5. Enables and starts `innkeeper-core`, then the edge, `innkeeper-edge`, on ports 80 and 443 ([The edge](edge.md)), and opens those ports if firewalld or ufw is on.
+5. Enables and starts `innkeeper-core`, then the edge, `innkeeper-edge`, on ports 80 and 443 ([The edge](edge.md)), and opens those ports if firewalld or ufw is on. If neither is, Innkeeper turns [its own firewall](firewall.md) on once the server has joined, unless other programs on it can be reached from outside.
 6. Joins this server's agent with every role, over `127.0.0.1`, so it works before DNS points at the server. Setup then keeps the roles you choose.
 7. Stores the answers of `--config`, if given (see below).
 8. Prints the setup link, with a QR code if `qrencode` is installed.

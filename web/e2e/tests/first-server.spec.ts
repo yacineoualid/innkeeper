@@ -2103,6 +2103,17 @@ async function confirmIfAsked(done: () => Promise<void>, timeout: number) {
   }).toPass({ timeout });
 }
 
+/** Uses the passkey if the console asks for it within a moment. */
+async function stepUpIfAsked() {
+  const stepUp = page.getByRole("dialog", { name: "Confirm it is you" });
+  try {
+    await stepUp.waitFor({ timeout: 2_000 });
+  } catch {
+    return;
+  }
+  await stepUp.getByRole("button", { name: "Use passkey" }).click();
+}
+
 /** Nothing of the account is left on the server. */
 async function checkGone() {
   await expect(() => systemCheck("absent", account, uid)).toPass({ timeout: 90_000 });
@@ -2157,6 +2168,78 @@ test("tells when a site is down and when a disk fills up, and calls a watchdog",
   await expect(alerts.filter({ hasText: down })).toBeVisible();
   systemCheck("alert-mend", account, uid, phpSite.name, phpSite.domain);
   systemCheck("watchdog-called", account, uid);
+});
+
+test("closes the server to the outside, and goes back if nobody keeps it", async () => {
+  test.skip(!canCheckSystem, "IK_SYSTEM_CHECK is not set");
+  test.setTimeout(15 * 60_000);
+  systemCheck("outside-start", account, uid);
+  await page.goto("/console/servers");
+  await page.getByRole("list", { name: "Servers" }).getByRole("link").first().click();
+  const firewall = card("Firewall");
+  const state = (name: string) => firewall.getByText(name, { exact: true }).first();
+  const turnOn = async () => {
+    await firewall.getByRole("button", { name: "Turn the firewall on" }).click();
+    const dialog = page.getByRole("dialog", { name: "Turn the firewall on" });
+    await expect(
+      dialog.getByRole("checkbox", { name: /^4711, TCP: python3 \(root\)$/ }),
+    ).toBeVisible({ timeout: 30_000 });
+    await dialog.getByRole("button", { name: "Turn it on and try" }).click();
+    await stepUpIfAsked();
+    await firewall.getByRole("button", { name: "Keep these settings" }).click();
+    await expect(state("On")).toBeVisible({ timeout: 60_000 });
+  };
+  // It is on already, unless the machine had programs of its own when
+  // Innkeeper came.
+  await expect(firewall.getByRole("table")).toBeVisible();
+  await expect(state("Applying")).toHaveCount(0, { timeout: 60_000 });
+  if ((await state("On").count()) === 0) await turnOn();
+  systemCheck("outside-reach", account, uid, "22,80,443", "4711,8444,3306,5432");
+
+  // Opening a port is kept at once.
+  await firewall.getByRole("button", { name: "Open a port" }).click();
+  const form = firewall.getByRole("form", { name: "Open a port" });
+  await form.getByLabel("Port", { exact: true }).fill("4711");
+  await form.getByLabel("What for").fill("The check");
+  await form.getByRole("button", { name: "Open it" }).click();
+  await stepUpIfAsked();
+  await expect(firewall.getByRole("row", { name: /^4711, TCP The check Everyone/ })).toBeVisible();
+  await expect(firewall.getByRole("timer")).toHaveCount(0);
+  systemCheck("outside-wait", account, uid, "open", "4711", "60");
+
+  // Closing it is tried, and nobody keeps it. The server goes back though its
+  // agent is gone.
+  const close = async () => {
+    await firewall.getByRole("button", { name: "Close 4711, TCP" }).click();
+    await stepUpIfAsked();
+    await expect(firewall.getByRole("timer")).toBeVisible({ timeout: 30_000 });
+    systemCheck("outside-wait", account, uid, "closed", "4711", "5");
+  };
+  await expect(state("On")).toBeVisible({ timeout: 60_000 });
+  await close();
+  systemCheck("firewall-agent", account, uid, "stop");
+  systemCheck("outside-wait", account, uid, "open", "4711", "130");
+  systemCheck("firewall-agent", account, uid, "start");
+  await expect(firewall.getByRole("timer")).toHaveCount(0, { timeout: 30_000 });
+  await expect(async () => close()).toPass({ timeout: 90_000 });
+  await firewall.getByRole("button", { name: "Keep these settings" }).click();
+  await expect(firewall.getByRole("timer")).toHaveCount(0, { timeout: 30_000 });
+  await expect(firewall.getByRole("row", { name: /^4711/ })).toHaveCount(0);
+  await expect(state("On")).toBeVisible({ timeout: 60_000 });
+  systemCheck("outside-reach", account, uid, "22,80,443", "4711");
+
+  // The rules come back if something takes them away, but not if somebody
+  // turns the firewall off on the server.
+  systemCheck("firewall-flush", account, uid);
+  systemCheck("outside-reach", account, uid, "4711", "");
+  systemCheck("outside-wait", account, uid, "closed", "4711", "60");
+  systemCheck("firewall-off", account, uid);
+  systemCheck("outside-reach", account, uid, "4711", "");
+  await expect(firewall.getByText(/turned the firewall off on the server itself/)).toBeVisible({
+    timeout: 120_000,
+  });
+  await turnOn();
+  systemCheck("outside-reach", account, uid, "22,80,443", "4711");
 });
 
 test("keeps the project if its last backup fails, or somebody thinks again", async () => {
