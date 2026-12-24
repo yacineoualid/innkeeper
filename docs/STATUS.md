@@ -329,6 +329,7 @@ For the owner, besides the reviews:
   - The control plane keeps minutes for 2 days and hours for 90 in PostgreSQL (migration 00029, `internal/monitor`). They are not in Innkeeper's own backup.
   - Console: a page for each server. Panel: a project's use of the server. The charts are a new part of `@innkeeper/ui` (`LineChart`), without a library, for keyboards and as tables, in colours that were checked for colour blindness in both themes.
   - Limits: what MariaDB and PostgreSQL do for a project is not in its numbers, as they serve all together. A project's disk use comes with quotas.
+- P1 slice 10, second pull request: **the requests to each site** ([guide](admin/monitoring.md#the-sites-of-a-project)). The edge counts its answers by host, by kind (well, elsewhere, not found or refused, failed) and by how long the first byte took, in memory (`internal/edge/traffic.go`), and **keeps nothing about visitors**. The agent asks for the counts once a minute (migration 00030). The panel has a table of a project's sites and charts for one, the console all requests of a server. Innkeeper's own checks and closed sites are not counted.
 
 ## Next (P0)
 
