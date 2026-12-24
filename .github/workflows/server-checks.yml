@@ -222,7 +222,7 @@ jobs:
         run: |
           test/server/vm.sh ssh 'systemctl is-system-running; systemctl --failed --no-pager;
             journalctl -b -p warning --no-pager | tail -n 200;
-            ausearch -m AVC,USER_AVC,SELINUX_ERR -ts boot -i 2>/dev/null | grep "^type=" | tail -n 60' || true
+            grep -h "avc: *denied" /var/log/audit/audit.log | tail -n 60' || true
           echo "--- serial console"
           tail -n 100 /var/tmp/ik-vm/serial.log || true
       - name: Collect the logs
