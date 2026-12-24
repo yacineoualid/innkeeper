@@ -135,7 +135,9 @@ What the last trial taught:
 - **Owners' numbers in volumes** must be translated on the way (decision 7).
 - **GNU tar 1.35 saves links that lead out of the folder as plain files.** That is right for a stranger's archive. A project's own backup should come back as it was, so the unpacker is Innkeeper's own.
 
-**Not tried**: AlmaLinux with SELinux, a real provider's bucket, a slow or broken connection, large databases, and an e-mail relay.
+**Tried since, on 2026-12-24**: AlmaLinux with SELinux, on GitHub's runners. SELinux's policy did not let systemd make the empty files in the sandbox over which it mounts `/etc/hosts` and the agent's program, so no backup started. The agent now loads a policy module with that one permission before the first backup: `(allow init_t root_t (file (create)))`.
+
+**Not tried**: a real provider's bucket, a slow or broken connection, large databases, and an e-mail relay.
 
 ## Consequences
 

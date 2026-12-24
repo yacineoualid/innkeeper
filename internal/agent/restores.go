@@ -288,7 +288,7 @@ func (r *restores) reader(ctx context.Context, src *agentv1.BackupSource) (*back
 		return nil, bad
 	}
 	if err := r.host.EnsureTool(ctx); err != nil {
-		return nil, refusal(agentv1.AgentError_CODE_FAILED, "restic, which reads the backups, could not be downloaded: "+oneLine(err))
+		return nil, refusal(agentv1.AgentError_CODE_FAILED, oneLine(err))
 	}
 	return reader, nil
 }
