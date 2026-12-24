@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+name: Trial
+on:
+  push:
+    branches: [claude/slice12-trial]
+permissions:
+  contents: read
+jobs:
+  selinux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: A new AlmaLinux machine
+        run: |
+          sudo chmod 666 /dev/kvm
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends qemu-system-x86 qemu-utils cloud-image-utils
+          test/server/vm.sh boot
+          test/server/vm.sh push .
+      - run: test/server/vm.sh ssh bash /root/ik/trial/pipes.sh
