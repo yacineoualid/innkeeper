@@ -135,8 +135,13 @@ func (r *requests) refuseHeld(req *agentv1.AgentRequest) *agentv1.AgentResponse 
 	if look := looksInto(req); look != "" && (r.restored == nil || !r.restored(look)) {
 		acct = look
 	}
-	if acct != "" && heldAccounts(r.objects)[acct] {
-		return requestError(req, agentv1.AgentError_CODE_INVALID, "the project waits for its data from a backup: nothing can be done in it until that is there")
+	if acct == "" || !heldAccounts(r.objects)[acct] {
+		return nil
 	}
-	return nil
+	if req.GetStartBackup() != nil {
+		// Nobody asks for one before the project may run: we have not heard of
+		// that yet, and will in a moment.
+		return requestError(req, agentv1.AgentError_CODE_BUSY, "the server has not heard yet that the project may run again")
+	}
+	return requestError(req, agentv1.AgentError_CODE_INVALID, "the project waits for its data from a backup: nothing can be done in it until that is there")
 }

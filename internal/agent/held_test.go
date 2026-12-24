@@ -164,7 +164,6 @@ func TestHeldRequests(t *testing.T) {
 		{Body: &agentv1.AgentRequest_ReadWordpress{ReadWordpress: &agentv1.ReadWordPressRequest{Account: "alice"}}},
 		{Body: &agentv1.AgentRequest_SignInWordpress{SignInWordpress: &agentv1.SignInWordPressRequest{Account: "alice"}}},
 		{Body: &agentv1.AgentRequest_StartWordpressJob{StartWordpressJob: &agentv1.StartWordPressJobRequest{Account: "alice"}}},
-		{Body: &agentv1.AgentRequest_StartBackup{StartBackup: &agentv1.StartBackupRequest{Account: "alice"}}},
 	} {
 		if !refused(req) {
 			t.Errorf("taken: %v", req)
@@ -188,6 +187,11 @@ func TestHeldRequests(t *testing.T) {
 	}
 	if refused(&agentv1.AgentRequest{Body: &agentv1.AgentRequest_StartRestore{StartRestore: &agentv1.StartRestoreRequest{Source: &agentv1.BackupSource{Account: "alice"}}}}) {
 		t.Error("its data cannot come back")
+	}
+	// A backup is only asked for once the project may run: it is to wait.
+	backup := &agentv1.AgentRequest{Body: &agentv1.AgentRequest_StartBackup{StartBackup: &agentv1.StartBackupRequest{Account: "alice"}}}
+	if got := r.run(context.Background(), backup).GetError().GetCode(); got != agentv1.AgentError_CODE_BUSY {
+		t.Errorf("a backup gets %v", got)
 	}
 	alice.GetAccount().Held = false
 	if refused(terminal("alice")) {
