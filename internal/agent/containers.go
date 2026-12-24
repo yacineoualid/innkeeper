@@ -31,10 +31,12 @@ const (
 	podmanCheck = 9 * time.Minute
 	// pullTime is how long the download of one image may take.
 	pullTime = time.Hour
-	// pullRetry is how soon a failed download is tried again, and pullLimited
-	// how soon after a registry said that there were too many.
+	// pullRetry is how soon a failed download is tried again, pullLimited how
+	// soon after a registry said that there were too many, and hubLimited how
+	// soon after Docker Hub did, which counts the hours.
 	pullRetry   = 5 * time.Minute
-	pullLimited = time.Hour
+	pullLimited = 10 * time.Minute
+	hubLimited  = time.Hour
 )
 
 // containerApps runs projects' container apps with rootless Podman
