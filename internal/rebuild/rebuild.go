@@ -185,7 +185,16 @@ func (c *Command) Run(ctx context.Context) error {
 		return err
 	}
 	// It takes moments, and half of it is of no use to anybody.
-	defer context.AfterFunc(ctx, func() { c.say("This must not stop half-way: it goes on until Innkeeper runs again …") })()
+	said := make(chan struct{})
+	quiet := context.AfterFunc(ctx, func() {
+		defer close(said)
+		c.say("This must not stop half-way: it goes on until Innkeeper runs again …")
+	})
+	defer func() {
+		if !quiet() {
+			<-said // or it would come after the end
+		}
+	}()
 	return c.apply(context.WithoutCancel(ctx), work, p)
 }
 
