@@ -14,6 +14,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // Newest is the version of the database that this program works with: a
@@ -76,6 +78,11 @@ func Load(ctx context.Context, url, name string) error {
 		return err
 	}
 	_, err = s.pool.Exec(ctx, "DROP OWNED BY CURRENT_USER")
+	if pgErr := (*pgconn.PgError)(nil); errors.As(err, &pgErr) && pgErr.Code == "2BP01" {
+		// The user that PostgreSQL was set up with owns the system itself, and
+		// may do this instead. It is one transaction.
+		_, err = s.pool.Exec(ctx, "DROP SCHEMA public CASCADE; CREATE SCHEMA public AUTHORIZATION pg_database_owner")
+	}
 	s.Close()
 	if err != nil {
 		return fmt.Errorf("empty the database: %w", err)
