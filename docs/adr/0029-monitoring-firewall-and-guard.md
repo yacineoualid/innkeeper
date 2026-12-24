@@ -141,7 +141,7 @@ In Claude's container: Ubuntu 24.04 and AlmaLinux 9.9 with their own systemd and
 
 ## As it was built (2026-12-24)
 
-Building it brought these refinements. The second one is for the owner to confirm.
+Building it brought these refinements. The owner confirmed the second one on 2026-12-24.
 
 - **Decision 7**: something that comes and goes is told of three times a day, and after that only once it has lasted an hour. A project with a restless site could otherwise fill the administrators' mailboxes.
 - **Decision 11**: on a new server, the firewall stays off if programs that it would close can be reached from outside at that moment, and the console asks what to do. Otherwise Innkeeper would cut off what the server did before it came. On a fresh rented server, it is on from the start.
