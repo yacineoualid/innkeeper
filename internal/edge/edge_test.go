@@ -319,6 +319,11 @@ func TestEdge(t *testing.T) {
 		if _, _, _, err := fetch(t, c, "unknown.test"); err == nil {
 			t.Error("unknown.test got a certificate and an answer")
 		}
+		// This test comes over loopback, as Innkeeper's own checks do, so
+		// nothing is counted.
+		if tr, err := edgeapi.NewClient(c.Control).Traffic(t.Context()); err != nil || tr.Started == 0 || len(tr.Hosts) != 0 {
+			t.Errorf("traffic %+v, %v", tr, err)
+		}
 		// The certificate is listed, from Caddy's storage.
 		var certs []edgeapi.Certificate
 		waitUntil(t, "site.test's certificate in the list", func() bool {

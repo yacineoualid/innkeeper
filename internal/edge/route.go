@@ -58,9 +58,16 @@ func (h *Handler) Provision(ctx caddy.Context) error {
 	return err
 }
 
-func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyhttp.Handler) error {
+func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyhttp.Handler) (err error) {
 	t := h.app.sh.table
 	var timer *time.Timer
+	// answer is set once the visitor is let in.
+	var answer *tally
+	defer func() {
+		if answer != nil {
+			t.traffic.of(normalise(r.Host)).count(answer.end(err))
+		}
+	}()
 	for {
 		s := t.lookup(r.Host)
 		if s == nil {
@@ -74,6 +81,10 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 				serveClosed(w, r)
 				return nil
 			}
+		}
+		if answer == nil && visitor(r) {
+			answer = newTally(w)
+			w = answer
 		}
 		if s.hold == nil {
 			c := t.counter(r.Host)

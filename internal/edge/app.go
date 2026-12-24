@@ -336,6 +336,7 @@ func writeJSON(path, pattern string, v any) error {
 //	PUT  /settings                  the settings: {"acme_email":…}
 //	GET  /settings                  the settings in use
 //	GET  /certificates              the certificates, soonest to expire first
+//	GET  /traffic                   answers to visitors, counted by host
 //	GET  /status                    counters
 func (sh *shared) controlAPI() http.Handler {
 	mux := http.NewServeMux()
@@ -427,6 +428,10 @@ func (sh *shared) controlAPI() http.Handler {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(certs)
+	})
+	mux.HandleFunc("GET /traffic", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(sh.table.traffic.report())
 	})
 	mux.HandleFunc("GET /status", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")

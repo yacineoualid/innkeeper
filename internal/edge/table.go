@@ -32,6 +32,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
 )
@@ -104,11 +105,12 @@ type Table struct {
 	mu       sync.Mutex // serialises writers
 	sites    atomic.Pointer[map[string]*site]
 	inflight sync.Map // host → *atomic.Int64, requests being proxied
+	traffic  traffic
 }
 
 // NewTable returns an empty table.
 func NewTable() *Table {
-	t := &Table{}
+	t := &Table{traffic: traffic{started: time.Now()}}
 	m := map[string]*site{}
 	t.sites.Store(&m)
 	return t
@@ -244,6 +246,7 @@ func (t *Table) Replace(routes []Route) {
 		}
 	}
 	t.sites.Store(&m)
+	t.traffic.keep(m)
 }
 
 // Hold makes new requests for host wait until Release.
