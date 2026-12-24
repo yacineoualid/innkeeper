@@ -159,7 +159,7 @@ module)
 			mv "$f" "$kept$f"
 		done
 		;;
-	back) cp -a "$kept/." / ;;
+	back) for f in "$kept"/lib/modules/*; do cp -a "$f/." "/lib/modules/${f##*/}/"; done ;;
 	*) usage ;;
 	esac
 	depmod -a

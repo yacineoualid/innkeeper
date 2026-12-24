@@ -135,7 +135,7 @@ If the backups are still in a directory on the server, now is the time for [a be
 
 ## What next
 
-- **Restart the server once**, while nothing depends on it, and see that everything comes back.
+- **Turn [disk limits](disk-limits.md) on**, so that no project can fill the disk. It takes a restart of the server, which is easiest now, while nothing depends on it. It also shows that everything comes back.
 - [Alerts](monitoring.md#alerts): what Innkeeper watches, and how it tells you.
 - [The firewall](firewall.md) and [Guard](guard.md): what is closed, and who gets banned.
 - [Updates](../alpha.md#updates): how to hear of a new release, and how to install it.
