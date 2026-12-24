@@ -181,12 +181,13 @@ print(n)')
 	find /home/ik-a -maxdepth 1 -name 'f*' -type f -delete
 
 	# One without a limit cannot have the last part of the disk.
-	as 199972 bash -c 'for i in {1..200}; do fallocate -l 1G "/home/ik-b/huge$i" || exit 0; done' >/dev/null 2>&1
+	# shellcheck disable=SC2016 # it is for the other shell
+	as 199972 bash -c 'for size in 1G 64M 4M; do for i in {1..200}; do fallocate -l $size "/home/ik-b/huge-$size-$i" || break; done; done' >/dev/null 2>&1
 	free=$(($(df --output=avail -B1M /home | tail -n 1)))
-	if ((free > 1900 && free < 3200)); then ok "a project without a limit left $free MiB of the disk"; else fail "a project without a limit left $free MiB of the disk, not 2 to 3 GiB"; fi
+	if ((free > 1900 && free < 2100)); then ok "a project without a limit left $free MiB of the disk"; else fail "a project without a limit left $free MiB of the disk, not about 2 GiB"; fi
 	hold 256
 	expect "with a full disk, nobody writes on" "$(fill 199971 ik-a 50 | cut -d' ' -f1)" stopped
-	rm -f /home/ik-b/huge* /home/ik-b/big /home/ik-a/big
+	rm -f /home/ik-b/huge-* /home/ik-b/big /home/ik-a/big
 	hold 1024
 	expect "a higher limit holds at once" "$(fill 199971 ik-a 400)" "wrote 400 MiB"
 
