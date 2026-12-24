@@ -1102,11 +1102,12 @@ test("shows what the project and the server do", async () => {
     const cells = await table.locator(`tbody td:nth-of-type(${column})`).allTextContents();
     return cells.map((c) => Number.parseFloat(c));
   };
-  // A program of the project's was busy for more than two minutes.
+  // A program of the project's was busy for more than two minutes. The project
+  // may use half a processor, and the kernel holds it to that where it can.
   await openProject("Overview");
   await expect
     .poll(async () => Math.max(...(await numbers("Processors", 1))), { timeout: 3 * 60_000 })
-    .toBeGreaterThan(0.5);
+    .toBeGreaterThan(0.3);
   expect(Math.max(...(await numbers("Processors", 1)))).toBeLessThan(4);
   expect((await numbers("Memory", 1)).length).toBeGreaterThan(0);
   await expect(card("Use of the server").getByText(/^Allowance: [\d.]+$/)).toBeVisible();
