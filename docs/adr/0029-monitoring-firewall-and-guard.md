@@ -1,6 +1,6 @@
 # 0029. Monitoring, alerts, the firewall and Guard
 
-- **Status**: Proposed
+- **Status**: Accepted (2026-12-24)
 - **Date**: 2026-12-24
 
 ## Context

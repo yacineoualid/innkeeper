@@ -1,6 +1,6 @@
 # 0027. The app catalogue and WordPress
 
-- **Status**: Proposed
+- **Status**: Accepted (2026-12-24)
 - **Date**: 2026-12-22
 
 ## Context

@@ -1,6 +1,6 @@
 # 0021. PHP sites: Apache, and PHP-FPM per account
 
-- **Status**: Proposed
+- **Status**: Accepted (2026-12-24)
 - **Date**: 2026-12-18
 
 ## Context

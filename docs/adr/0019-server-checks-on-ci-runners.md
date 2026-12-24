@@ -1,6 +1,6 @@
 # 0019. Server checks on GitHub's runners
 
-- **Status**: Proposed
+- **Status**: Accepted (2026-12-24)
 - **Date**: 2026-12-18
 
 ## Context

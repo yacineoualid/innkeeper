@@ -1,6 +1,6 @@
 # 0023. Databases: MariaDB and PostgreSQL for projects
 
-- **Status**: Proposed
+- **Status**: Accepted (2026-12-24)
 - **Date**: 2026-12-19
 
 ## Context

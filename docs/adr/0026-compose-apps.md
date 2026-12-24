@@ -1,6 +1,6 @@
 # 0026. Compose apps with rootless Podman
 
-- **Status**: Proposed
+- **Status**: Accepted (2026-12-24)
 - **Date**: 2026-12-22
 
 ## Context

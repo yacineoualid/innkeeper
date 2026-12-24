@@ -1,6 +1,6 @@
 # 0030. The panel's own address, the exit check and the first release
 
-- **Status**: Proposed
+- **Status**: Accepted (2026-12-24)
 - **Date**: 2026-12-24
 
 ## Context

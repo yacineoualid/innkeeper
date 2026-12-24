@@ -1,6 +1,6 @@
 # 0025. Process apps, workers and cron jobs
 
-- **Status**: Proposed
+- **Status**: Accepted (2026-12-24)
 - **Date**: 2026-12-20
 
 ## Context

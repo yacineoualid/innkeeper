@@ -28,7 +28,7 @@ For the owner besides, whenever it suits:
 - Feature inventory of WHM, cPanel and WHMCS; development plan; feature parity matrix.
 - Licences: AGPL-3.0-only for server code, Apache-2.0 for `api/`, `gen/` and `web/packages/`; SPDX headers checked in CI.
 - ADR-0001 to ADR-0008 written. 0005 (isolation) and 0006 (edge) stay *Proposed* until their spikes pass.
-- ADR-0009 (identity, passkeys and sessions) and ADR-0010 (roles, staff invitations and account security) written, implemented and accepted. ADR-0009's open question (a host name for fresh servers) is still open. Threat note in `docs/security/threat-note-identity.md`.
+- ADR-0009 (identity, passkeys and sessions) and ADR-0010 (roles, staff invitations and account security) written, implemented and accepted. ADR-0030 answers ADR-0009's open question (a host name for fresh servers). Threat note in `docs/security/threat-note-identity.md`.
 - Both slices merged into `main` (PR #2).
 - Code skeleton:
   - Go module, `innkeeper-core` (serves `/healthz`, the Connect API under `/rpc/` and the embedded web app; refuses plain HTTP off loopback; security headers; cross-origin protection), `innkeeperd` (`run`, and `facts` with OS, kernel, memory and cgroup v2 checks), `ik` (`version`).

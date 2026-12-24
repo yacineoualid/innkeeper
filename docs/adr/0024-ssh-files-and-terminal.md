@@ -1,6 +1,6 @@
 # 0024. SSH, files and the terminal for projects
 
-- **Status**: Proposed
+- **Status**: Accepted (2026-12-24)
 - **Date**: 2026-12-19
 
 ## Context

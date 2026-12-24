@@ -1,6 +1,6 @@
 # 0020. Sites, their domains and the edge's routing table
 
-- **Status**: Proposed
+- **Status**: Accepted (2026-12-24)
 - **Date**: 2026-12-18
 
 ## Context

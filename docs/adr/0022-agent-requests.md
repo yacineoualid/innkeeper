@@ -1,6 +1,6 @@
 # 0022. Agent requests: the control plane asks, the agent answers
 
-- **Status**: Proposed
+- **Status**: Accepted (2026-12-24)
 - **Date**: 2026-12-19
 
 ## Context

@@ -22,18 +22,18 @@ Each significant technical choice is recorded here as a short ADR, so the reason
 | [0016](0016-design-system-and-component-library.md) | Design system and component library | Accepted |
 | [0017](0017-web-server-file-access.md) | How web servers read account files | Proposed (pending spike on the test servers) |
 | [0018](0018-cpanel-account-archives.md) | Reading cPanel account archives | Proposed (pending real archives from cPanel servers) |
-| [0019](0019-server-checks-on-ci-runners.md) | Server checks on GitHub's runners | Proposed |
-| [0020](0020-sites-and-the-edge-routing-table.md) | Sites, their domains and the edge's routing table | Proposed |
-| [0021](0021-php-sites.md) | PHP sites: Apache, and PHP-FPM per account | Proposed |
-| [0022](0022-agent-requests.md) | Agent requests: the control plane asks, the agent answers | Proposed |
-| [0023](0023-databases.md) | Databases: MariaDB and PostgreSQL for projects | Proposed |
-| [0024](0024-ssh-files-and-terminal.md) | SSH, files and the terminal for projects | Proposed |
-| [0025](0025-process-apps-workers-and-cron-jobs.md) | Process apps, workers and cron jobs | Proposed |
-| [0026](0026-compose-apps.md) | Compose apps with rootless Podman | Proposed |
-| [0027](0027-app-catalogue-and-wordpress.md) | The app catalogue and WordPress | Proposed |
-| [0028](0028-backups.md) | Backups | Proposed |
-| [0029](0029-monitoring-firewall-and-guard.md) | Monitoring, alerts, the firewall and Guard | Proposed |
-| [0030](0030-the-exit-check-and-the-first-release.md) | The panel's own address, the exit check and the first release | Proposed |
+| [0019](0019-server-checks-on-ci-runners.md) | Server checks on GitHub's runners | Accepted |
+| [0020](0020-sites-and-the-edge-routing-table.md) | Sites, their domains and the edge's routing table | Accepted |
+| [0021](0021-php-sites.md) | PHP sites: Apache, and PHP-FPM per account | Accepted |
+| [0022](0022-agent-requests.md) | Agent requests: the control plane asks, the agent answers | Accepted |
+| [0023](0023-databases.md) | Databases: MariaDB and PostgreSQL for projects | Accepted |
+| [0024](0024-ssh-files-and-terminal.md) | SSH, files and the terminal for projects | Accepted |
+| [0025](0025-process-apps-workers-and-cron-jobs.md) | Process apps, workers and cron jobs | Accepted |
+| [0026](0026-compose-apps.md) | Compose apps with rootless Podman | Accepted |
+| [0027](0027-app-catalogue-and-wordpress.md) | The app catalogue and WordPress | Accepted |
+| [0028](0028-backups.md) | Backups | Accepted |
+| [0029](0029-monitoring-firewall-and-guard.md) | Monitoring, alerts, the firewall and Guard | Accepted |
+| [0030](0030-the-exit-check-and-the-first-release.md) | The panel's own address, the exit check and the first release | Accepted |
 
 ## Process
 
