@@ -8,11 +8,15 @@ permissions:
   contents: read
 jobs:
   try:
-    name: Try on AlmaLinux 9
+    name: Try on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [almalinux, ubuntu]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
-      VM_OS: almalinux
+      VM_OS: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Start the virtual machine
@@ -28,6 +32,6 @@ jobs:
         run: test/server/vm.sh ssh bash /root/ik/trial/try.sh
       - name: The same from the runner itself
         run: |
-          for i in $(seq 1 10); do curl -sS -o /dev/null -w '%{http_code}/%{remote_ip} ' --max-time 10 https://api.github.com/repos/laravel/laravel/zipball/06d016a364a37430eec9cbc52209adce3d7667ce || true; done; echo
+          for _ in $(seq 1 10); do curl -sS -o /dev/null -w '%{http_code}/%{remote_ip} ' --max-time 10 https://api.github.com/repos/laravel/laravel/zipball/06d016a364a37430eec9cbc52209adce3d7667ce || true; done; echo
           sudo ss -ltnp | grep -E ":443 " || true
           sudo iptables -t nat -S 2>/dev/null | head -20; sudo nft list ruleset 2>/dev/null | head -40
