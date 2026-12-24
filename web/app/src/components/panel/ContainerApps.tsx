@@ -30,6 +30,7 @@ import { CatalogueOrigin } from "./CatalogueOrigin.tsx";
 import { ContainerAppForm } from "./ContainerAppForm.tsx";
 import { NoEffect } from "./ContainerServices.tsx";
 import { LastOutput } from "./LastOutput.tsx";
+import { SectionLink } from "./ProjectNav.tsx";
 import { RunningServices } from "./RunningServices.tsx";
 
 /** How long after a restart or an update the services' states are refreshed often. */
@@ -292,8 +293,11 @@ function ContainerAppItem({
         <div className="flex flex-col gap-3 rounded-lg border border-line p-3">
           <p className="text-sm">
             The server downloads the newest image of each tag in the file, and starts the services
-            that get a newer one again. A new version can change an app's data for good, and
-            Innkeeper keeps no copy of it yet: save what you need first.
+            that get a newer one again. A new version can change an app's data for good:{" "}
+            <SectionLink projectId={projectId} section="backups">
+              back the project up
+            </SectionLink>{" "}
+            first.
           </p>
           <div className="flex flex-wrap gap-2">
             <Button variant="primary" busy={busy} onClick={() => void control("update")}>

@@ -9,7 +9,7 @@ Innkeeper's screens are built from one set of components, so they look and behav
 | Design tokens | `web/packages/tokens` | Colours, type, spacing, radius and shadows from the brand kit, as CSS custom properties and Tailwind theme values. Edit `src/*.ts`, then run `make generate`. |
 | Components | `web/packages/ui` (`@innkeeper/ui`) | Buttons, form fields, notices, badges, cards, meters, dialogs and menus. |
 | Catalogue | Storybook, in `web/packages/ui` | Every component in every state, page templates, light and dark themes, and an accessibility check. |
-| Prototypes | `/prototypes/panel` and `/store` in the web app | The Customer panel home and the one-page checkout, on sample data. |
+| Prototypes | `/prototypes/panel` and `/store`, with `make dev-web` | The Customer panel home and the one-page checkout, on sample data. |
 
 ## Storybook
 
@@ -68,7 +68,7 @@ A new screen or component is done when:
 
 ## The prototypes
 
-`/prototypes/panel` and `/store` show how the Customer panel home and the checkout will work. Both use made-up data and say so at the top. Nothing is saved and nothing is sent to the API.
+`/prototypes/panel` and `/store` show how the Customer panel home and the checkout will work. They are there with `make dev-web` only: an installation answers that there is no such page. Both use made-up data and say so at the top. Nothing is saved and nothing is sent to the API.
 
 - **Customer panel home:**
   - a service switcher;

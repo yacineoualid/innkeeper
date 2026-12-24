@@ -3,12 +3,16 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { AreaShell, type NavItem } from "../../components/AreaShell.tsx";
 import { PanelHome } from "../../components/panel/PanelHome.tsx";
+import { onlyInDevelopment } from "../../lib/prototypes.ts";
 
 /**
  * The Customer panel's design prototype, with sample data, for the design
  * review. The real panel is at /panel.
  */
-export const Route = createFileRoute("/prototypes/panel")({ component: PanelPrototype });
+export const Route = createFileRoute("/prototypes/panel")({
+  beforeLoad: () => onlyInDevelopment(),
+  component: PanelPrototype,
+});
 
 const nav: NavItem[] = [
   { label: "Home", to: "/prototypes/panel" },
