@@ -82,9 +82,9 @@ message Limits {
   optional uint64 disk_bytes = 4;
 }
 
-// DiskUse is what an account has on the disk of its server: its home, and its
+// AccountDisk is what an account has on the disk of its server: its home, and its
 // containers with their images and volumes. Its databases are not in it.
-message DiskUse {
+message AccountDisk {
   uint64 used_bytes = 1;
   // Files and folders, and how many it may have; 0 where that is not limited.
   uint64 files = 2;
@@ -117,7 +117,7 @@ message Account {
   string removal_problem = 13;
   // As its server measured it last. Unset where the server has no disk quotas,
   // and until all files of the account are counted.
-  DiskUse disk = 14;
+  AccountDisk disk = 14;
   // Its server holds accounts to their limit on disk space. Where this is not
   // so, the limit is kept, and holds once quotas are on.
   bool disk_limited = 15;

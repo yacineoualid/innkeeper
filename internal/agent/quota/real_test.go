@@ -42,3 +42,37 @@ func TestRealServer(t *testing.T) {
 	}
 	fmt.Printf("status: %s\n", b)
 }
+
+// TestRealProjects holds projects of the server that it runs on to their disk
+// space, for test/server/quotas.sh. QUOTA_PROJECTS has them, as JSON.
+func TestRealProjects(t *testing.T) {
+	text := os.Getenv("QUOTA_PROJECTS")
+	if os.Getenv("INNKEEPER_TEST_SYSTEM") == "" || text == "" {
+		t.Skip("it changes this machine's files; test/server/quotas.sh runs it")
+	}
+	var list []Project
+	if err := json.Unmarshal([]byte(text), &list); err != nil {
+		t.Fatal(err)
+	}
+	p := NewProjects(NewHost(realRunner{t}))
+	todo, err := p.Hold(list)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, pr := range todo {
+		if err := p.Mark(context.Background(), pr); err != nil {
+			t.Error(err)
+		}
+	}
+	if left, err := p.Hold(list); err != nil || len(left) > 0 {
+		t.Errorf("not held: %v, %v", left, err)
+	}
+	b, err := json.Marshal(struct {
+		Marked int
+		Uses   map[uint32]Use
+	}{len(todo), p.Uses()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fmt.Printf("projects: %s\n", b)
+}

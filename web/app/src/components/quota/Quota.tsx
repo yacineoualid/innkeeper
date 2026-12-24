@@ -183,11 +183,20 @@ function State({ data, canManage }: { data: GetQuotasResponse; canManage: boolea
       return <p>The limits hold until the server starts again.</p>;
     case QuotaState.ON:
       return (
-        <p>
-          The kernel holds each project to its disk space, on the{" "}
-          {data.fileSystem === "xfs" ? "XFS" : data.fileSystem} file system at{" "}
-          <span className="font-mono">{data.mount}</span>.
-        </p>
+        <>
+          <p>
+            The kernel holds each project to its disk space, on the{" "}
+            {data.fileSystem === "xfs" ? "XFS" : data.fileSystem} file system at{" "}
+            <span className="font-mono">{data.mount}</span>. The last part of the disk is for no
+            project, with or without a limit of its own, so that the databases and the system can go
+            on.
+          </p>
+          {data.message && (
+            <Notice tone="warning">
+              {data.message} What is not counted has no limit. The server tries again by itself.
+            </Notice>
+          )}
+        </>
       );
     case QuotaState.IMPOSSIBLE:
       return (

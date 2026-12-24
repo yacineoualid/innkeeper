@@ -186,9 +186,9 @@ func (x *Limits) GetDiskBytes() uint64 {
 	return 0
 }
 
-// DiskUse is what an account has on the disk of its server: its home, and its
+// AccountDisk is what an account has on the disk of its server: its home, and its
 // containers with their images and volumes. Its databases are not in it.
-type DiskUse struct {
+type AccountDisk struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	UsedBytes uint64                 `protobuf:"varint,1,opt,name=used_bytes,json=usedBytes,proto3" json:"used_bytes,omitempty"`
 	// Files and folders, and how many it may have; 0 where that is not limited.
@@ -200,20 +200,20 @@ type DiskUse struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *DiskUse) Reset() {
-	*x = DiskUse{}
+func (x *AccountDisk) Reset() {
+	*x = AccountDisk{}
 	mi := &file_innkeeper_hosting_v1_hosting_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *DiskUse) String() string {
+func (x *AccountDisk) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*DiskUse) ProtoMessage() {}
+func (*AccountDisk) ProtoMessage() {}
 
-func (x *DiskUse) ProtoReflect() protoreflect.Message {
+func (x *AccountDisk) ProtoReflect() protoreflect.Message {
 	mi := &file_innkeeper_hosting_v1_hosting_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -225,33 +225,33 @@ func (x *DiskUse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use DiskUse.ProtoReflect.Descriptor instead.
-func (*DiskUse) Descriptor() ([]byte, []int) {
+// Deprecated: Use AccountDisk.ProtoReflect.Descriptor instead.
+func (*AccountDisk) Descriptor() ([]byte, []int) {
 	return file_innkeeper_hosting_v1_hosting_proto_rawDescGZIP(), []int{1}
 }
 
-func (x *DiskUse) GetUsedBytes() uint64 {
+func (x *AccountDisk) GetUsedBytes() uint64 {
 	if x != nil {
 		return x.UsedBytes
 	}
 	return 0
 }
 
-func (x *DiskUse) GetFiles() uint64 {
+func (x *AccountDisk) GetFiles() uint64 {
 	if x != nil {
 		return x.Files
 	}
 	return 0
 }
 
-func (x *DiskUse) GetFilesLimit() uint64 {
+func (x *AccountDisk) GetFilesLimit() uint64 {
 	if x != nil {
 		return x.FilesLimit
 	}
 	return 0
 }
 
-func (x *DiskUse) GetAt() *timestamppb.Timestamp {
+func (x *AccountDisk) GetAt() *timestamppb.Timestamp {
 	if x != nil {
 		return x.At
 	}
@@ -283,7 +283,7 @@ type Account struct {
 	RemovalProblem string `protobuf:"bytes,13,opt,name=removal_problem,json=removalProblem,proto3" json:"removal_problem,omitempty"`
 	// As its server measured it last. Unset where the server has no disk quotas,
 	// and until all files of the account are counted.
-	Disk *DiskUse `protobuf:"bytes,14,opt,name=disk,proto3" json:"disk,omitempty"`
+	Disk *AccountDisk `protobuf:"bytes,14,opt,name=disk,proto3" json:"disk,omitempty"`
 	// Its server holds accounts to their limit on disk space. Where this is not
 	// so, the limit is kept, and holds once quotas are on.
 	DiskLimited   bool `protobuf:"varint,15,opt,name=disk_limited,json=diskLimited,proto3" json:"disk_limited,omitempty"`
@@ -412,7 +412,7 @@ func (x *Account) GetRemovalProblem() string {
 	return ""
 }
 
-func (x *Account) GetDisk() *DiskUse {
+func (x *Account) GetDisk() *AccountDisk {
 	if x != nil {
 		return x.Disk
 	}
@@ -1024,14 +1024,14 @@ const file_innkeeper_hosting_v1_hosting_proto_rawDesc = "" +
 	"\tprocesses\x18\x03 \x01(\rR\tprocesses\x12\"\n" +
 	"\n" +
 	"disk_bytes\x18\x04 \x01(\x04H\x00R\tdiskBytes\x88\x01\x01B\r\n" +
-	"\v_disk_bytes\"\x8b\x01\n" +
-	"\aDiskUse\x12\x1d\n" +
+	"\v_disk_bytes\"\x8f\x01\n" +
+	"\vAccountDisk\x12\x1d\n" +
 	"\n" +
 	"used_bytes\x18\x01 \x01(\x04R\tusedBytes\x12\x14\n" +
 	"\x05files\x18\x02 \x01(\x04R\x05files\x12\x1f\n" +
 	"\vfiles_limit\x18\x03 \x01(\x04R\n" +
 	"filesLimit\x12*\n" +
-	"\x02at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\"\xa0\x04\n" +
+	"\x02at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\"\xa4\x04\n" +
 	"\aAccount\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x10\n" +
@@ -1048,8 +1048,8 @@ const file_innkeeper_hosting_v1_hosting_proto_rawDesc = "" +
 	"created_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
 	"updated_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12'\n" +
-	"\x0fremoval_problem\x18\r \x01(\tR\x0eremovalProblem\x121\n" +
-	"\x04disk\x18\x0e \x01(\v2\x1d.innkeeper.hosting.v1.DiskUseR\x04disk\x12!\n" +
+	"\x0fremoval_problem\x18\r \x01(\tR\x0eremovalProblem\x125\n" +
+	"\x04disk\x18\x0e \x01(\v2!.innkeeper.hosting.v1.AccountDiskR\x04disk\x12!\n" +
 	"\fdisk_limited\x18\x0f \x01(\bR\vdiskLimited\"\x83\x01\n" +
 	"\x06Server\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
@@ -1121,7 +1121,7 @@ var file_innkeeper_hosting_v1_hosting_proto_msgTypes = make([]protoimpl.MessageI
 var file_innkeeper_hosting_v1_hosting_proto_goTypes = []any{
 	(AccountState)(0),             // 0: innkeeper.hosting.v1.AccountState
 	(*Limits)(nil),                // 1: innkeeper.hosting.v1.Limits
-	(*DiskUse)(nil),               // 2: innkeeper.hosting.v1.DiskUse
+	(*AccountDisk)(nil),           // 2: innkeeper.hosting.v1.AccountDisk
 	(*Account)(nil),               // 3: innkeeper.hosting.v1.Account
 	(*Server)(nil),                // 4: innkeeper.hosting.v1.Server
 	(*ListAccountsRequest)(nil),   // 5: innkeeper.hosting.v1.ListAccountsRequest
@@ -1137,12 +1137,12 @@ var file_innkeeper_hosting_v1_hosting_proto_goTypes = []any{
 	(*timestamppb.Timestamp)(nil), // 15: google.protobuf.Timestamp
 }
 var file_innkeeper_hosting_v1_hosting_proto_depIdxs = []int32{
-	15, // 0: innkeeper.hosting.v1.DiskUse.at:type_name -> google.protobuf.Timestamp
+	15, // 0: innkeeper.hosting.v1.AccountDisk.at:type_name -> google.protobuf.Timestamp
 	1,  // 1: innkeeper.hosting.v1.Account.limits:type_name -> innkeeper.hosting.v1.Limits
 	0,  // 2: innkeeper.hosting.v1.Account.state:type_name -> innkeeper.hosting.v1.AccountState
 	15, // 3: innkeeper.hosting.v1.Account.created_at:type_name -> google.protobuf.Timestamp
 	15, // 4: innkeeper.hosting.v1.Account.updated_at:type_name -> google.protobuf.Timestamp
-	2,  // 5: innkeeper.hosting.v1.Account.disk:type_name -> innkeeper.hosting.v1.DiskUse
+	2,  // 5: innkeeper.hosting.v1.Account.disk:type_name -> innkeeper.hosting.v1.AccountDisk
 	3,  // 6: innkeeper.hosting.v1.ListAccountsResponse.accounts:type_name -> innkeeper.hosting.v1.Account
 	4,  // 7: innkeeper.hosting.v1.ListAccountsResponse.servers:type_name -> innkeeper.hosting.v1.Server
 	1,  // 8: innkeeper.hosting.v1.ListAccountsResponse.default_limits:type_name -> innkeeper.hosting.v1.Limits

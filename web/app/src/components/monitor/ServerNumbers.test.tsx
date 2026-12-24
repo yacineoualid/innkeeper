@@ -53,7 +53,7 @@ const numbers = create(GetServerMetricsResponseSchema, {
   },
 });
 
-function serve(answer: (req: GetServerMetricsRequest) => typeof numbers) {
+function serve(answer: (req: GetServerMetricsRequest) => typeof numbers, diskUsed?: bigint) {
   return createRouterTransport(({ service }) => {
     service(MonitorService, {
       getServerMetrics: answer,
@@ -61,7 +61,12 @@ function serve(answer: (req: GetServerMetricsRequest) => typeof numbers) {
         create(GetProjectMetricsResponseSchema, {
           window,
           points: [
-            { at: timestampFromMs(until - minute), cpus: 0.25, memoryBytes: 300n * 1024n * 1024n },
+            {
+              at: timestampFromMs(until - minute),
+              cpus: 0.25,
+              memoryBytes: 300n * 1024n * 1024n,
+              diskUsed,
+            },
           ],
         }),
     });
@@ -126,9 +131,28 @@ describe("ProjectNumbers", () => {
     const memory = await screen.findByRole("figure", { name: "Memory" });
     expect(memory).toHaveTextContent("Allowance: 1.0 GiB");
     expect(screen.getByRole("figure", { name: "Processors" })).toHaveTextContent("Allowance: 1.5");
+    // Its server does not count what it has on the disk.
+    expect(screen.queryByRole("figure", { name: "Disk space" })).toBeNull();
     const slider = within(memory).getByRole("slider");
     fireEvent.focus(slider);
     expect(slider.getAttribute("aria-valuetext")).toMatch(/In use 300 MiB$/);
     await expectAccessible(container);
+  });
+
+  it("shows the disk space where it is counted", async () => {
+    const limits = create(LimitsSchema, {
+      cpuPercent: 100,
+      memoryBytes: gib,
+      diskBytes: 10n * gib,
+    });
+    renderWithApi(
+      <ProjectNumbers projectId="p1" limits={limits} />,
+      serve(() => numbers, 3n * gib),
+    );
+    const disk = await screen.findByRole("figure", { name: "Disk space" });
+    expect(disk).toHaveTextContent("Allowance: 10.0 GiB");
+    const slider = within(disk).getByRole("slider");
+    fireEvent.focus(slider);
+    expect(slider.getAttribute("aria-valuetext")).toMatch(/In use 3.0 GiB$/);
   });
 });

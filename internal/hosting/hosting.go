@@ -403,9 +403,9 @@ func accountState(r db.ListHostingAccountsRow) (state hostingv1.AccountState, re
 func accountMessage(r db.ListHostingAccountsRow) *hostingv1.Account {
 	state, reason, msg := accountState(r)
 	limited := disksLimited(r.QuotasReport)
-	var disk *hostingv1.DiskUse
+	var disk *hostingv1.AccountDisk
 	if limited && r.DiskUsed >= 0 {
-		disk = &hostingv1.DiskUse{
+		disk = &hostingv1.AccountDisk{
 			UsedBytes: uint64(r.DiskUsed), Files: uint64(r.Files), FilesLimit: uint64(r.FilesLimit), //nolint:gosec // never negative
 			At: timestamppb.New(r.MeasuredAt),
 		}

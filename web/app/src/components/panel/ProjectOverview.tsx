@@ -6,7 +6,7 @@ import { Badge, buttonClasses, Card, EmptyState, Notice } from "@innkeeper/ui";
 import { Globe } from "lucide-react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
-import { formatCpu } from "../../lib/hosting.ts";
+import { describeDisk, describeFiles, formatCpu, isDiskLimitIdle } from "../../lib/hosting.ts";
 import { formatBytes } from "../../lib/nodes.ts";
 import { describeSiteState, kindLabel, siteRefreshInterval } from "../../lib/sites.ts";
 import { ProjectNumbers } from "../monitor/ProjectNumbers.tsx";
@@ -101,6 +101,7 @@ function SiteAtAGlance({ site, projectId }: { site: Site; projectId: string }) {
 
 function Resources({ project }: { project: Account }) {
   const limits = project.limits;
+  const files = describeFiles(project);
   return (
     <Card title="Resources">
       <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[max-content_1fr]">
@@ -120,6 +121,13 @@ function Resources({ project }: { project: Account }) {
             <dd>{formatBytes(limits.memoryBytes)}</dd>
             <dt className="text-fg-muted">Processes</dt>
             <dd>{limits.processes}</dd>
+            <dt className="text-fg-muted">Disk space</dt>
+            <dd>
+              {describeDisk(project)}
+              {files && `, and ${files}`}
+              {isDiskLimitIdle(project) &&
+                `. It does not hold yet, as disk limits are off on ${project.nodeName || "the server"}.`}
+            </dd>
           </>
         )}
         <dt className="text-fg-muted">Created</dt>

@@ -93,6 +93,14 @@ describe("QuotaCard", () => {
     expect(screen.getByRole("button", { name: "Leave them off after all" })).toBeVisible();
   });
 
+  it("says which projects are not counted", async () => {
+    const message = "Not all files of shop are counted: input/output error.";
+    setup({ state: QuotaState.ON, fileSystem: "xfs", mount: "/", message });
+    expect(await screen.findByText(/^Not all files of shop/)).toHaveTextContent(
+      `${message} What is not counted has no limit.`,
+    );
+  });
+
   it("says why a server cannot have them", async () => {
     setup({ state: QuotaState.IMPOSSIBLE, message: "This server is a container." });
     expect(await screen.findByText(/^This server is a container\./)).toBeVisible();

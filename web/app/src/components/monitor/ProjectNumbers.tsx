@@ -38,7 +38,7 @@ export function ProjectNumbers({
   return (
     <Card
       title="Use of the server"
-      description="What the project’s own programs use, measured once a minute. The work of MariaDB and PostgreSQL is not in it."
+      description="What the project’s own programs use, measured once a minute. The work of MariaDB and PostgreSQL is not in it, nor is the space that databases take."
       actions={<RangePicker value={range} onChange={setRange} />}
     >
       {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
@@ -73,6 +73,23 @@ export function ProjectNumbers({
             base={1024}
             {...w}
           />
+          {data.points.some((p) => p.diskUsed !== undefined) && (
+            <LineChart
+              title="Disk space"
+              series={[{ name: "In use" }]}
+              points={data.points
+                .filter((p) => p.diskUsed !== undefined)
+                .map((p) => ({ at: moment(p.at), values: [Number(p.diskUsed)] }))}
+              format={formatSize}
+              base={1024}
+              limit={
+                limits?.diskBytes
+                  ? { name: "Allowance", value: Number(limits.diskBytes) }
+                  : undefined
+              }
+              {...w}
+            />
+          )}
         </div>
       )}
     </Card>
