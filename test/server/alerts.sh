@@ -62,8 +62,14 @@ alert-break)
 	if [[ $got == 500 ]]; then ok "$5 answers 500"; else fail "$5 answers $got"; fi
 	;;
 alert-disk)
-	truncate -s 64M /var/tmp/ik-small.img
-	mkfs.ext4 -q -F /var/tmp/ik-small.img
+	# A server has the tools for one of the two: that of its own disks.
+	if command -v mkfs.ext4 >/dev/null; then
+		truncate -s 64M /var/tmp/ik-small.img
+		mkfs.ext4 -q -F /var/tmp/ik-small.img
+	else
+		truncate -s 320M /var/tmp/ik-small.img # the least that XFS takes
+		mkfs.xfs -q -f /var/tmp/ik-small.img
+	fi
 	mkdir -p "$small"
 	mount -o loop /var/tmp/ik-small.img "$small"
 	# As df counts: what is kept for root is neither used nor free.
