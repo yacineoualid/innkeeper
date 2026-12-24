@@ -17,10 +17,22 @@ wp() { php -d memory_limit=512M "$WP_CLI" --path="$PWD" --no-color "$@"; }
 
 find . -mindepth 1 -delete
 
+# tries COMMAND...: up to four times. The network, and those who are on it, have
+# faults that last a moment.
+tries() {
+	local n
+	for n in 1 2 3; do
+		if "$@"; then return; fi
+		echo "That did not work. Trying again."
+		sleep $((n * 5))
+	done
+	"$@"
+}
+
 echo "Downloading WordPress."
 # In English, whatever the language: a third of the languages have no
 # WordPress of their own to download, but all have a translation.
-wp core download --quiet
+tries wp core download --force --quiet
 wp core verify-checksums --quiet
 
 if [[ $WP_LANGUAGE != en_US ]]; then
@@ -33,11 +45,22 @@ $fail = function ( $why ) {
 	WP_CLI::error( 'The translation cannot be used: ' . $why );
 };
 $get = function ( $url, $options = array() ) use ( $fail ) {
-	$answer = WP_CLI\Utils\http_request( 'GET', $url, null, array(), $options + array( 'timeout' => 120 ) );
-	if ( 200 !== (int) $answer->status_code ) {
-		$fail( "$url answered $answer->status_code." );
+	for ( $n = 1; true; $n++ ) {
+		try {
+			// Without halt_on_error, it says what is wrong instead of ending here.
+			$answer = WP_CLI\Utils\http_request( 'GET', $url, null, array(), $options + array( 'timeout' => 120, 'halt_on_error' => false ) );
+			if ( 200 === (int) $answer->status_code ) {
+				return $answer->body;
+			}
+			$why = "$url answered $answer->status_code.";
+		} catch ( Exception $e ) {
+			$why = $e->getMessage();
+		}
+		if ( 4 === $n ) {
+			$fail( $why );
+		}
+		sleep( $n * 5 );
 	}
-	return $answer->body;
 };
 $list = json_decode( $get( 'https://api.wordpress.org/translations/core/1.0/?version=' . rawurlencode( getenv( 'WP_VERSION' ) ) ), true );
 $url  = array_column( $list['translations'] ?? array(), 'package', 'language' )[ getenv( 'WP_LANGUAGE' ) ] ?? '';
