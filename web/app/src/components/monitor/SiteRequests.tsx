@@ -19,6 +19,7 @@ import {
   type RangeName,
   rangeOf,
 } from "../../lib/monitor.ts";
+import { SiteSignIns } from "../guard/SiteSignIns.tsx";
 import { RangePicker } from "./RangePicker.tsx";
 import { SiteWatch } from "./SiteWatch.tsx";
 
@@ -57,6 +58,11 @@ export function SiteRequests({ projectId, canManage }: { projectId: string; canM
           />
           <SiteCharts site={shown} range={range} />
           <SiteWatch key={shown.siteId} site={shown} canManage={canManage} />
+          <SiteSignIns
+            key={`${shown.siteId} sign-ins`}
+            siteId={shown.siteId}
+            canManage={canManage}
+          />
         </div>
       )}
     </Card>

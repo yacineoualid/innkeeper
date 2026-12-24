@@ -20,7 +20,12 @@ export function consoleNav(
     ...(settingUp && can(me, Permission.SettingsManage)
       ? [{ label: "Finish setup", to: "/console/setup" }]
       : []),
-    ...(can(me, Permission.NodesRead) ? [{ label: "Servers", to: "/console/servers" }] : []),
+    ...(can(me, Permission.NodesRead)
+      ? [
+          { label: "Servers", to: "/console/servers" },
+          { label: "Guard", to: "/console/guard" },
+        ]
+      : []),
     { label: "Sites and apps", milestone: "P1" },
     ...(can(me, Permission.HostingRead)
       ? [{ label: "Hosting accounts", to: "/console/accounts" }]
