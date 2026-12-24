@@ -86,6 +86,9 @@ type processes struct {
 
 	objects func(kind string) []*agentv1.DesiredObject
 	requeue func(kind, id string)
+	// pages is told that a project's programs answer differently now
+	// (sites.emptyPages); nil in some tests.
+	pages func(ctx context.Context, acct string)
 
 	// guardMu is held while the rule on the ports is written and loaded, also
 	// for container apps.
@@ -314,6 +317,7 @@ func (p *processes) apply(ctx context.Context, obj *agentv1.DesiredObject) Resul
 			if err := p.units.Systemctl(ctx, "stop", unit); err != nil {
 				return failed("SystemdStop", err.Error())
 			}
+			p.emptyPages(ctx, spec.GetAccount())
 		}
 		_ = p.units.Systemctl(ctx, "reset-failed", unit) // a process that failed is stopped now
 		return ready()
@@ -335,6 +339,7 @@ func (p *processes) apply(ctx context.Context, obj *agentv1.DesiredObject) Resul
 			return failed("StartFailed", strings.ReplaceAll(err.Error(), "\n", " ")+p.output(ctx, unit))
 		}
 		p.markStarted(id)
+		p.emptyPages(ctx, spec.GetAccount())
 		if st, err = p.units.State(ctx, unit); err != nil {
 			return failed("SystemError", err.Error())
 		}
@@ -629,6 +634,13 @@ func (p *processes) markStarted(id string) {
 		p.started = map[string]time.Time{}
 	}
 	p.started[id] = p.now()
+}
+
+// emptyPages has visitors see what the project's programs answer now.
+func (p *processes) emptyPages(ctx context.Context, acct string) {
+	if p.pages != nil {
+		p.pages(ctx, acct)
+	}
 }
 
 func (p *processes) healthOf(id string) health {

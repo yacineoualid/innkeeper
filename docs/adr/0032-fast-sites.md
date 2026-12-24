@@ -37,18 +37,23 @@ What shapes the design:
    - it answers a `GET` with 200, and is whole, at most 2 MiB;
    - the request had no `Authorization`, and no cookie but those of a short list of statistics tools, which sites do not read on the server;
    - the answer sets no cookie, and its `Cache-Control` has none of `private`, `no-store` and `no-cache`;
-   - it varies by nothing but compression (`Vary`).
+   - it varies by nothing but compression, or cookies, of which the request had none (`Vary`);
+   - it is a page or what pages are made of: HTML, CSS, JavaScript, SVG or XML. Other text and data, such as JSON, is kept only if the site itself says for how long. Images and films come from the site.
 
    So whoever is signed in, has something in a basket or has left a comment gets their pages from the site itself, always. What a site says of its answers holds: a shorter time in `Cache-Control` counts.
-5. **Nobody can fill it with a trick.** The request that fills the cache is the edge's own. It has the address, and of the visitor's headers only whether it is a phone. A header that a site reads and the cache does not know (*cache poisoning*) never gets there. Parameters that only track people, such as `utm_source` and `fbclid`, are left out of the address.
-6. **PHP runs once for each page and minute.** Of a hundred visitors who ask for a page at the same moment, one request goes to the site and the others wait for its answer. When a page's time is over, the next visitor still gets it, while the edge fetches a new one.
+5. **Nobody can fill it with a trick.** The request that fills the cache is the edge's own, and comes from an address that nobody has (`192.0.2.1`). It has the site's address, and of the visitor's headers only whether it is a phone. A header that a site reads and the cache does not know (*cache poisoning*) never gets there. Parameters that only track people, such as `utm_source` and `fbclid`, are left out of the address.
+
+   The first who asks for an address gets the site's answer to their own request. Only if that can be kept does the edge ask for itself, when the next one comes. So links that work once are not used up, and a search engine that reads every page once costs the site nothing more.
+
+   The other way round, a request that says something of its own goes to the site: one with a header that browsers do not send with every page, such as those of scripts that ask for a part of a page or for data.
+6. **PHP runs once for each page and minute.** Of a hundred visitors who ask for a page at the same moment, one request goes to the site and the others wait for its answer. A page that is asked for in the last fifth of its time is fetched anew behind the visitor's back. So nobody waits, and no page is shown after its time.
 7. **When the site fails, visitors get the last page that worked**, for up to an hour (Q3). The check of the site (ADR-0029) passes the cache by, so the alert comes all the same.
 8. **It empties by itself when something changes.**
    - WordPress says so when something is published, edited or commented, or its look changes. For that, a small plugin of Innkeeper's is put in place with the cache. The edge takes the word only from a program of the site's own project, on the server itself.
-   - Innkeeper says so after an update, an undo, a restore, a build or a restart that it did.
+   - Innkeeper says so after an update, an undo, a restore, a build or a restart that it did. It then empties the cache for all of the project's sites.
    - There is a button, and the time that a page is kept bounds what is missed.
-9. **It lives in memory**, with the pages compressed once. It has a twentieth of the server's memory, from 32 to 512 MiB, and one site at most a quarter of that. The oldest unused pages go first. It starts empty after a restart of the edge.
-10. **People see what it does**: the share of answers from the cache with the site's numbers, and a header `Innkeeper-Cache: hit`, `miss` or `pass` on each answer.
+9. **It lives in memory**, with the pages compressed once. It has a twentieth of the server's memory, from 32 to 512 MiB, and one project at most a quarter of that. The pages that nobody asked for the longest go first. It starts empty after a restart of the edge.
+10. **People see what it does**: the share of answers from the cache with the site's numbers, and a header `Innkeeper-Cache: hit`, `miss`, `pass` or `stale` on each answer.
 11. **It is Innkeeper's own code**, some hundreds of lines in the edge. The one ready-made for Caddy, [Souin](https://github.com/darkweak/souin), is far more general, with stores of many kinds behind it. The rules above are the point of this design, and they are few.
 
 ### In the server checks
@@ -87,3 +92,5 @@ Decided on 2026-12-24, all as recommended.
 - Decision D4 changes: P1 ships with one web server for PHP. The plan's *NGINX + PHP* profile waits for a need.
 - The edge gets memory of its own for pages, and work of its own in fetching them. Its threat note grows.
 - A site's owner can see a page that is up to a minute old. What is in the panel says so.
+- A site that answers by the visitor's language or country, and does not say so (`Vary`), shows everybody the same with the cache on. The guide says to leave it off there.
+- The site's own log has only the requests that reach it.

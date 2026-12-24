@@ -145,6 +145,7 @@ func (p *processes) restart(ctx context.Context, r *agentv1.RestartProcessReques
 	}
 	p.markStarted(id)
 	p.forgetHealth(id)
+	p.emptyPages(ctx, spec.GetAccount())
 	if p.requeue != nil {
 		p.requeue(process.Kind, id)
 	}

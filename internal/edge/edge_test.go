@@ -93,6 +93,11 @@ func TestControlAPI(t *testing.T) {
 	if code, _ := do("POST", "/hold?host=b.test", ""); code != http.StatusConflict {
 		t.Errorf("hold of an unknown host: %d", code)
 	}
+	for query, want := range map[string]int{"": 400, "?account=0": 400, "?account=x": 400, "?account=100000": 204, "?site=one": 204} {
+		if code, _ := do("POST", "/cache/empty"+query, ""); code != want {
+			t.Errorf("empty the cache with %q: %d, want %d", query, code, want)
+		}
+	}
 	code, body := do("GET", "/status", "")
 	var st edgeapi.Status
 	if code != http.StatusOK || json.Unmarshal([]byte(body), &st) != nil || st.Hosts != 1 {

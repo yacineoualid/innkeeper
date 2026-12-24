@@ -20,6 +20,7 @@ import (
 	"github.com/caddyserver/caddy/v2"
 
 	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
+	"github.com/yacineoualid/innkeeper/internal/edge/pagecache"
 )
 
 func init() {
@@ -172,6 +173,7 @@ func (sh *shared) whenReady(h http.Handler) http.Handler {
 
 func newShared(control, state, settingsFile string) (*shared, error) {
 	sh := &shared{control: control, state: state, settingsFile: settingsFile, table: NewTable(), ready: make(chan struct{})}
+	sh.table.pages = pagecache.New(cacheRoom())
 	if state != "" {
 		routes, err := readState(state)
 		if err != nil {
@@ -344,6 +346,8 @@ func writeJSON(path, pattern string, v any) error {
 //	GET  /inflight?host=H           requests being proxied for a site
 //	PUT  /settings                  the settings: {"acme_email":…}
 //	GET  /settings                  the settings in use
+//	POST /cache/empty?site=S        forget the kept pages of a site
+//	POST /cache/empty?account=N     or of all sites of an account
 //	GET  /certificates              the certificates, soonest to expire first
 //	GET  /traffic                   answers to visitors, counted by host
 //	GET  /status                    counters
@@ -425,6 +429,21 @@ func (sh *shared) controlAPI() http.Handler {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(s)
 	})
+	mux.HandleFunc("POST /cache/empty", func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		site, account := q.Get("site"), uint64(0)
+		if site == "" {
+			var err error
+			if account, err = strconv.ParseUint(q.Get("account"), 10, 32); err != nil || account == 0 {
+				http.Error(w, "a site or an account is needed", http.StatusBadRequest)
+				return
+			}
+		}
+		sh.table.EmptyCache(func(c *edgeapi.Cache) bool {
+			return site != "" && c.Site == site || site == "" && uint64(c.Account) == account
+		})
+		w.WriteHeader(http.StatusNoContent)
+	})
 	mux.HandleFunc("GET /certificates", func(w http.ResponseWriter, _ *http.Request) {
 		dir := ""
 		if p := sh.storage.Load(); p != nil {
@@ -444,6 +463,7 @@ func (sh *shared) controlAPI() http.Handler {
 	})
 	mux.HandleFunc("GET /status", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
+		pages := sh.table.pages.Stats()
 		_ = json.NewEncoder(w).Encode(edgeapi.Status{
 			Hosts:        sh.table.Len(),
 			Issuing:      true,
@@ -451,6 +471,9 @@ func (sh *shared) controlAPI() http.Handler {
 			CertsDenied:  sh.denied.Load(),
 			Held:         sh.held.Load(),
 			HoldsExpired: sh.expired.Load(),
+			CachedPages:  pages.Pages,
+			CacheBytes:   pages.Bytes,
+			CacheLimit:   pages.Limit,
 		})
 	})
 	return mux

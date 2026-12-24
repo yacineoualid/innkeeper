@@ -47,6 +47,10 @@ const (
 	SiteServiceSetSiteLockProcedure = "/innkeeper.hosting.v1.SiteService/SetSiteLock"
 	// SiteServiceOpenLockedSiteProcedure is the procedure name of the SiteService's OpenLockedSite RPC.
 	SiteServiceOpenLockedSiteProcedure = "/innkeeper.hosting.v1.SiteService/OpenLockedSite"
+	// SiteServiceSetSiteCacheProcedure is the procedure name of the SiteService's SetSiteCache RPC.
+	SiteServiceSetSiteCacheProcedure = "/innkeeper.hosting.v1.SiteService/SetSiteCache"
+	// SiteServiceEmptySiteCacheProcedure is the procedure name of the SiteService's EmptySiteCache RPC.
+	SiteServiceEmptySiteCacheProcedure = "/innkeeper.hosting.v1.SiteService/EmptySiteCache"
 	// SiteServiceListPhpVersionsProcedure is the procedure name of the SiteService's ListPhpVersions
 	// RPC.
 	SiteServiceListPhpVersionsProcedure = "/innkeeper.hosting.v1.SiteService/ListPhpVersions"
@@ -129,6 +133,20 @@ var (
 			Procedure:  SiteServiceOpenLockedSiteProcedure,
 		}
 	})
+	siteServiceSetSiteCacheSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_sites_proto.Services().ByName("SiteService").Methods().ByName("SetSiteCache"),
+			Procedure:  SiteServiceSetSiteCacheProcedure,
+		}
+	})
+	siteServiceEmptySiteCacheSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_sites_proto.Services().ByName("SiteService").Methods().ByName("EmptySiteCache"),
+			Procedure:  SiteServiceEmptySiteCacheProcedure,
+		}
+	})
 	siteServiceListPhpVersionsSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType:       connect.StreamTypeUnary,
@@ -186,6 +204,13 @@ type SiteServiceClient interface {
 	// OpenLockedSite returns what lets the caller's browser in to a site that
 	// is closed to visitors. It is audited.
 	OpenLockedSite(context.Context, *v1.OpenLockedSiteRequest) (*v1.OpenLockedSiteResponse, error)
+	// SetSiteCache has the server keep the pages of a PHP or App site for the
+	// next visitors, for a time, or not (ADR-0032). Only what is the same for
+	// everybody is kept.
+	SetSiteCache(context.Context, *v1.SetSiteCacheRequest) (*v1.SetSiteCacheResponse, error)
+	// EmptySiteCache has the server forget the pages that it keeps of a site. It
+	// must be connected.
+	EmptySiteCache(context.Context, *v1.EmptySiteCacheRequest) (*v1.EmptySiteCacheResponse, error)
 	// ListPhpVersions returns the PHP versions a site can use, newest first
 	// (ADR-0021).
 	ListPhpVersions(context.Context, *v1.ListPhpVersionsRequest) (*v1.ListPhpVersionsResponse, error)
@@ -237,6 +262,13 @@ type SiteServiceHandler interface {
 	// OpenLockedSite returns what lets the caller's browser in to a site that
 	// is closed to visitors. It is audited.
 	OpenLockedSite(context.Context, *v1.OpenLockedSiteRequest) (*v1.OpenLockedSiteResponse, error)
+	// SetSiteCache has the server keep the pages of a PHP or App site for the
+	// next visitors, for a time, or not (ADR-0032). Only what is the same for
+	// everybody is kept.
+	SetSiteCache(context.Context, *v1.SetSiteCacheRequest) (*v1.SetSiteCacheResponse, error)
+	// EmptySiteCache has the server forget the pages that it keeps of a site. It
+	// must be connected.
+	EmptySiteCache(context.Context, *v1.EmptySiteCacheRequest) (*v1.EmptySiteCacheResponse, error)
 	// ListPhpVersions returns the PHP versions a site can use, newest first
 	// (ADR-0021).
 	ListPhpVersions(context.Context, *v1.ListPhpVersionsRequest) (*v1.ListPhpVersionsResponse, error)
@@ -265,6 +297,8 @@ func RegisterSiteServiceHandler(server *connect.Server, svc SiteServiceHandler) 
 		connect.Method{Spec: siteServiceRemovePathRouteSpec(), Handler: adapter.removePathRoute},
 		connect.Method{Spec: siteServiceSetSiteLockSpec(), Handler: adapter.setSiteLock},
 		connect.Method{Spec: siteServiceOpenLockedSiteSpec(), Handler: adapter.openLockedSite},
+		connect.Method{Spec: siteServiceSetSiteCacheSpec(), Handler: adapter.setSiteCache},
+		connect.Method{Spec: siteServiceEmptySiteCacheSpec(), Handler: adapter.emptySiteCache},
 		connect.Method{Spec: siteServiceListPhpVersionsSpec(), Handler: adapter.listPhpVersions},
 		connect.Method{Spec: siteServiceReadSiteLogSpec(), Handler: adapter.readSiteLog},
 		connect.Method{Spec: siteServiceRemoveSiteSpec(), Handler: adapter.removeSite},
@@ -312,6 +346,14 @@ func (UnimplementedSiteServiceHandler) SetSiteLock(context.Context, *v1.SetSiteL
 
 func (UnimplementedSiteServiceHandler) OpenLockedSite(context.Context, *v1.OpenLockedSiteRequest) (*v1.OpenLockedSiteResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.SiteService.OpenLockedSite is not implemented")
+}
+
+func (UnimplementedSiteServiceHandler) SetSiteCache(context.Context, *v1.SetSiteCacheRequest) (*v1.SetSiteCacheResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.SiteService.SetSiteCache is not implemented")
+}
+
+func (UnimplementedSiteServiceHandler) EmptySiteCache(context.Context, *v1.EmptySiteCacheRequest) (*v1.EmptySiteCacheResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.SiteService.EmptySiteCache is not implemented")
 }
 
 func (UnimplementedSiteServiceHandler) ListPhpVersions(context.Context, *v1.ListPhpVersionsRequest) (*v1.ListPhpVersionsResponse, error) {
@@ -405,6 +447,22 @@ func (c *siteServiceClient) SetSiteLock(ctx context.Context, req *v1.SetSiteLock
 func (c *siteServiceClient) OpenLockedSite(ctx context.Context, req *v1.OpenLockedSiteRequest) (*v1.OpenLockedSiteResponse, error) {
 	var res v1.OpenLockedSiteResponse
 	if err := c.client.CallUnary(ctx, siteServiceOpenLockedSiteSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *siteServiceClient) SetSiteCache(ctx context.Context, req *v1.SetSiteCacheRequest) (*v1.SetSiteCacheResponse, error) {
+	var res v1.SetSiteCacheResponse
+	if err := c.client.CallUnary(ctx, siteServiceSetSiteCacheSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *siteServiceClient) EmptySiteCache(ctx context.Context, req *v1.EmptySiteCacheRequest) (*v1.EmptySiteCacheResponse, error) {
+	var res v1.EmptySiteCacheResponse
+	if err := c.client.CallUnary(ctx, siteServiceEmptySiteCacheSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -550,6 +608,30 @@ func (h siteServiceHandler) openLockedSite(ctx context.Context, _ connect.Spec, 
 		return err
 	}
 	res, err := h.svc.OpenLockedSite(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h siteServiceHandler) setSiteCache(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetSiteCacheRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetSiteCache(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h siteServiceHandler) emptySiteCache(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.EmptySiteCacheRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.EmptySiteCache(ctx, &req)
 	if err != nil {
 		return err
 	}

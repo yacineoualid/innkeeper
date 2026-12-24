@@ -25,6 +25,7 @@ import {
 } from "../../lib/sites.ts";
 import { ClosedSiteActions, OpenClosedSite } from "./ClosedSite.tsx";
 import { InstallationProgress } from "./InstallationProgress.tsx";
+import { PageCache } from "./PageCache.tsx";
 import { SiteLogs } from "./SiteLogs.tsx";
 import {
   AppSelect,
@@ -229,6 +230,9 @@ function SiteItem({
         )}
       </p>
       <PathRoutes site={site} apps={apps} canManage={canManage} busy={busy} run={run} />
+      {(site.kind === SiteKind.PHP || site.kind === SiteKind.APP) && !installation && (
+        <PageCache site={site} canManage={canManage} busy={busy} run={run} />
+      )}
       {site.previewDomain && opens && site.domains.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <span className="break-all">Preview: {site.previewDomain}</span>

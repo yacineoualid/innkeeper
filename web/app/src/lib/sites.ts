@@ -63,6 +63,16 @@ export function serverHasSite(site: Pick<Site, "state">): boolean {
   return !moving.has(site.state);
 }
 
+/** How long a site's pages can be kept, in seconds; 0 for not at all (ADR-0032). */
+export const cacheTimes: readonly number[] = [0, 10, 60, 600, 3600];
+
+/** Such as "10 minutes". */
+export function cacheTime(seconds: number): string {
+  if (seconds === 3600) return "an hour";
+  if (seconds === 60) return "a minute";
+  return seconds % 60 === 0 ? `${seconds / 60} minutes` : `${seconds} seconds`;
+}
+
 /**
  * Where a site that is closed to visitors lets a browser in. The key and
  * the page to show then go after the #, which browsers keep to themselves.

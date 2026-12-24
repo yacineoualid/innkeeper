@@ -25,6 +25,10 @@ UPDATE sites SET lock_key_sealed = sqlc.narg(lock_key_sealed), lock_sha256 = sql
     generation = generation + 1, updated_at = @now
 WHERE id = @id AND removed_at IS NULL;
 
+-- name: SetSiteCache :exec
+UPDATE sites SET cache_seconds = @seconds, generation = generation + 1, updated_at = @now
+WHERE id = @id AND removed_at IS NULL;
+
 -- name: ListSites :many
 -- Sites not removed, with their project, by project and name; one project's
 -- if account_id is set.

@@ -97,6 +97,7 @@ func (p *processes) updateRuntimes(ctx context.Context) {
 			if err := p.units.Systemctl(ctx, "restart", processUnit(spec)); err != nil {
 				p.log.Error("cannot restart a process on the new Node.js", "process", processUnit(spec), "error", err)
 			}
+			p.emptyPages(ctx, spec.GetAccount())
 		}
 	}
 }

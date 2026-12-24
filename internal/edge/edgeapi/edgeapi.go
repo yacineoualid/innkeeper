@@ -16,7 +16,9 @@ import (
 	"net"
 	"net/http"
 	"net/mail"
+	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -66,6 +68,11 @@ type Status struct {
 	CertsDenied  int64 `json:"certs_denied"`
 	Held         int64 `json:"requests_held"`
 	HoldsExpired int64 `json:"holds_expired"`
+	// The page cache: how many pages it has, how much memory they take, and
+	// how much they may.
+	CachedPages int   `json:"cached_pages"`
+	CacheBytes  int64 `json:"cache_bytes"`
+	CacheLimit  int64 `json:"cache_limit"`
 }
 
 // Route says what the edge does with a host's requests: one of
@@ -96,6 +103,24 @@ type Route struct {
 	// FreeSignIns leaves out the limit on failed sign-ins to a WordPress
 	// (ADR-0029, decision 17).
 	FreeSignIns bool `json:"free_sign_ins,omitempty"`
+	// Cache keeps the pages of a host with a Backend for its visitors
+	// (ADR-0032); nil for none.
+	Cache *Cache `json:"cache,omitempty"`
+}
+
+// MaxCacheSeconds is the longest time that a page is kept.
+const MaxCacheSeconds = 3600
+
+// Cache is how a host's pages are kept.
+type Cache struct {
+	// Seconds is how long.
+	Seconds int `json:"seconds"`
+	// Site names the site that the host belongs to: the pages of all its
+	// hosts are emptied together.
+	Site string `json:"site"`
+	// Account is the user of the site's project, whose sites have a share of
+	// the memory together.
+	Account uint32 `json:"account"`
 }
 
 // PathRoute sends the requests whose path is Prefix, or starts with Prefix
@@ -110,12 +135,14 @@ type PathRoute struct {
 // Equal reports whether two routes say the same, owners by their value.
 func (r Route) Equal(o Route) bool {
 	return r.Host == o.Host && r.Backend == o.Backend && sameOwner(r.Owner, o.Owner) && r.Home == o.Home &&
-		r.Root == o.Root && r.Redirect == o.Redirect && r.Lock == o.Lock && r.FreeSignIns == o.FreeSignIns && slices.EqualFunc(r.Paths, o.Paths, func(a, b PathRoute) bool {
+		r.Root == o.Root && r.Redirect == o.Redirect && r.Lock == o.Lock && r.FreeSignIns == o.FreeSignIns && sameCache(r.Cache, o.Cache) && slices.EqualFunc(r.Paths, o.Paths, func(a, b PathRoute) bool {
 		return a.Prefix == b.Prefix && a.Backend == b.Backend && sameOwner(a.Owner, b.Owner)
 	})
 }
 
 func sameOwner(a, b *uint32) bool { return (a == nil) == (b == nil) && (a == nil || *a == *b) }
+
+func sameCache(a, b *Cache) bool { return (a == nil) == (b == nil) && (a == nil || *a == *b) }
 
 // Certificate is a certificate the edge holds.
 type Certificate struct {
@@ -197,6 +224,17 @@ func (c *Client) Routes(ctx context.Context) ([]Route, error) {
 	var out []Route
 	err := c.do(ctx, http.MethodGet, "/routes", nil, &out)
 	return out, err
+}
+
+// EmptyCache forgets the pages of a site (Cache.Site).
+func (c *Client) EmptyCache(ctx context.Context, site string) error {
+	return c.do(ctx, http.MethodPost, "/cache/empty?site="+url.QueryEscape(site), nil, nil)
+}
+
+// EmptyAccountCache forgets the pages of all sites of a project's user
+// (Cache.Account).
+func (c *Client) EmptyAccountCache(ctx context.Context, account uint32) error {
+	return c.do(ctx, http.MethodPost, "/cache/empty?account="+strconv.FormatUint(uint64(account), 10), nil, nil)
 }
 
 // Certificates returns the edge's certificates, soonest to expire first.

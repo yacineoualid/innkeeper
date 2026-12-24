@@ -62,6 +62,17 @@ service SiteService {
   rpc OpenLockedSite(OpenLockedSiteRequest) returns (OpenLockedSiteResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
   }
+  // SetSiteCache has the server keep the pages of a PHP or App site for the
+  // next visitors, for a time, or not (ADR-0032). Only what is the same for
+  // everybody is kept.
+  rpc SetSiteCache(SetSiteCacheRequest) returns (SetSiteCacheResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // EmptySiteCache has the server forget the pages that it keeps of a site. It
+  // must be connected.
+  rpc EmptySiteCache(EmptySiteCacheRequest) returns (EmptySiteCacheResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
   // ListPhpVersions returns the PHP versions a site can use, newest first
   // (ADR-0021).
   rpc ListPhpVersions(ListPhpVersionsRequest) returns (ListPhpVersionsResponse) {
@@ -217,6 +228,9 @@ message Site {
   // An app of the catalogue is being installed into the site, or could not
   // be. Not set once it is there. Until then the site is closed to visitors.
   SiteInstallation installation = 21;
+  // How long the server keeps a page for the next visitors; 0 for not at all.
+  // Of a site that turned static, it says what holds when it turns back.
+  uint32 cache_seconds = 22;
 }
 
 // SiteInstallation is an app on its way into a site (ADR-0027, decision 5).
@@ -440,6 +454,26 @@ message OpenLockedSiteResponse {
   // or "/".
   string path = 3;
 }
+
+// SetSiteCacheRequest turns a site's page cache on or off.
+message SetSiteCacheRequest {
+  string site_id = 1;
+  // How long a page is kept: 10 to 3600 seconds; 0 turns the cache off.
+  uint32 seconds = 2;
+}
+
+// SetSiteCacheResponse holds the site as it is now.
+message SetSiteCacheResponse {
+  Site site = 1;
+}
+
+// EmptySiteCacheRequest empties a site's page cache.
+message EmptySiteCacheRequest {
+  string site_id = 1;
+}
+
+// EmptySiteCacheResponse has no fields.
+message EmptySiteCacheResponse {}
 
 // RemoveSiteRequest removes a site.
 message RemoveSiteRequest {

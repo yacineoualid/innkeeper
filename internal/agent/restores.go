@@ -609,6 +609,9 @@ func (r *restores) step(ctx context.Context) bool {
 	if err := r.change(acct, st, func() { st.Phase, st.Open, st.Result = restoreEnded, true, res }); err != nil {
 		r.log.Error("end a restore", "account", acct, "error", err)
 	}
+	if r.sites != nil {
+		r.sites.emptyPages(ctx, acct)
+	}
 	if j, err := r.job(acct, st); err == nil {
 		j.clean()
 	}

@@ -435,6 +435,7 @@ message AgentRequest {
     EndFirewallTrialRequest end_firewall_trial = 41;
     ReadListenersRequest read_listeners = 42;
     RestartNodeRequest restart_node = 43;
+    EmptyPageCacheRequest empty_page_cache = 44;
   }
 }
 
@@ -476,6 +477,7 @@ message AgentResponse {
     EndFirewallTrialResponse end_firewall_trial = 41;
     ReadListenersResponse read_listeners = 42;
     RestartNodeResponse restart_node = 43;
+    EmptyPageCacheResponse empty_page_cache = 44;
   }
 }
 
@@ -1132,6 +1134,15 @@ message RestartNodeRequest {}
 
 message RestartNodeResponse {}
 
+// EmptyPageCacheRequest has the edge forget the pages that it keeps of a site
+// (ADR-0032), so that visitors get them as they are now.
+message EmptyPageCacheRequest {
+  // The site's ID.
+  string site_id = 1;
+}
+
+message EmptyPageCacheResponse {}
+
 // FirewallSpec is what can be reached on the node from outside (ADR-0029,
 // decision 9). SSH is open besides, on the port that the node finds.
 message FirewallSpec {
@@ -1234,6 +1245,9 @@ message SiteSpec {
   // The edge does not slow down failed sign-ins to WordPress (ADR-0029,
   // decision 17).
   bool unlimited_sign_ins = 12;
+  // How long the edge keeps a page of a PHP or App site for the next
+  // visitors, up to an hour (ADR-0032). 0 for not at all.
+  uint32 page_cache_seconds = 13;
 }
 
 // SitePathRoute sends a path prefix of a site to a web app.

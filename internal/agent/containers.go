@@ -63,6 +63,9 @@ type containerApps struct {
 
 	objects func(kind string) []*agentv1.DesiredObject
 	requeue func(kind, id string)
+	// pages is told that a project's programs answer differently now
+	// (sites.emptyPages); nil in some tests.
+	pages func(ctx context.Context, acct string)
 	// held reports whether an app's data is being put back from a backup: it
 	// is kept stopped until then. nil if that never happens.
 	held func(acct, app string) bool

@@ -123,20 +123,26 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 			case s.root != "":
 				return h.compress.serve(w, r, func(w http.ResponseWriter, r *http.Request) error { return serveStatic(w, r, s.home, s.root) })
 			}
-			caddyhttp.SetVar(r.Context(), VarBackend, backend)
-			if owner != nil {
-				caddyhttp.SetVar(r.Context(), VarOwner, *owner)
-			}
 			dropKey(r.Header)
-			return h.compress.serve(w, r, func(w http.ResponseWriter, r *http.Request) error {
-				if owner == nil {
-					// Apache, on this server: the edge compresses for it, at a
-					// third of the work. An app may have compressed its files
-					// long before, so it is asked as the visitor asks.
-					r.Header.Set("Accept-Encoding", "identity")
+			send := func(w http.ResponseWriter, r *http.Request) error {
+				caddyhttp.SetVar(r.Context(), VarBackend, backend)
+				if owner != nil {
+					caddyhttp.SetVar(r.Context(), VarOwner, *owner)
 				}
-				return next.ServeHTTP(w, r)
-			})
+				return h.compress.serve(w, r, func(w http.ResponseWriter, r *http.Request) error {
+					if owner == nil {
+						// Apache, on this server: the edge compresses for it, at a
+						// third of the work. An app may have compressed its files
+						// long before, so it is asked as the visitor asks.
+						r.Header.Set("Accept-Encoding", "identity")
+					}
+					return next.ServeHTTP(w, r)
+				})
+			}
+			if s.cache == nil || s.lock != nil || t.pages == nil || !visitor(r) {
+				return send(w, r) // Innkeeper's own checks see how the site is
+			}
+			return t.pages.Serve(w, r, cacheSite(r.Host, s.cache), send, own(next, c, backend, owner))
 		}
 		if timer == nil {
 			h.app.sh.held.Add(1)
