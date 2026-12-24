@@ -502,6 +502,26 @@ type SitePathRoute struct {
 	ContainerPort    pgtype.Int4
 }
 
+type SiteSample struct {
+	SiteID     uuid.UUID
+	Minutes    int16
+	At         time.Time
+	Seconds    int32
+	Answered   int64
+	Redirected int64
+	Refused    int64
+	Failed     int64
+	Sent       int64
+	Time1      int64
+	Time2      int64
+	Time3      int64
+	Time4      int64
+	Time5      int64
+	Time6      int64
+	Time7      int64
+	Time8      int64
+}
+
 type SshKey struct {
 	ID          uuid.UUID
 	AccountID   uuid.UUID

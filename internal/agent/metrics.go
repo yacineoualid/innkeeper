@@ -21,7 +21,9 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/agent/measure"
 	"github.com/yacineoualid/innkeeper/internal/agent/postgres"
 	"github.com/yacineoualid/innkeeper/internal/agent/webstack"
+	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
+	"github.com/yacineoualid/innkeeper/internal/hosting/site"
 )
 
 const (
@@ -42,7 +44,11 @@ type metrics struct {
 	measure func(now time.Time, uids []uint32) (measure.Sample, bool)
 	// services says which of the node's services run.
 	services func(ctx context.Context) []*agentv1.ServiceSample
-	objects  func(kind string) []*agentv1.DesiredObject
+	// traffic returns what the edge counted since it started, and counted is
+	// what it said last.
+	traffic func(ctx context.Context) (edgeapi.TrafficReport, error)
+	counted *edgeapi.TrafficReport
+	objects func(kind string) []*agentv1.DesiredObject
 
 	mu     sync.Mutex
 	unsent []*agentv1.MetricsSample
@@ -54,12 +60,14 @@ func newMetrics(objects func(kind string) []*agentv1.DesiredObject) *metrics {
 	return &metrics{
 		now: time.Now, measure: measure.New().Measure, objects: objects, ready: make(chan struct{}, 1),
 		services: func(ctx context.Context) []*agentv1.ServiceSample { return runningServices(ctx, output) },
+		traffic:  edgeapi.NewClient(edgeapi.DefaultSocket).Traffic,
 	}
 }
 
 // run measures at the end of each minute of the clock.
 func (m *metrics) run(ctx context.Context) {
 	m.measure(m.now(), m.uids(nil))
+	m.requests(ctx)
 	for {
 		now := m.now()
 		if sleep(ctx, now.Truncate(time.Minute).Add(time.Minute).Sub(now)); ctx.Err() != nil {
@@ -88,12 +96,13 @@ func (m *metrics) take(ctx context.Context) {
 	now := m.now()
 	ids := map[uint32]string{}
 	s, ok := m.measure(now, m.uids(ids))
+	sites := m.requests(ctx)
 	if !ok || s.Took < leastMeasured {
 		return
 	}
 	out := &agentv1.MetricsSample{
 		At: timestamppb.New(now.Add(-time.Second).Truncate(time.Minute)), Measured: durationpb.New(s.Took),
-		Server: serverSample(s.Server),
+		Server: serverSample(s.Server), Sites: sites,
 	}
 	out.Server.Services = m.services(ctx)
 	for _, uid := range slices.Sorted(maps.Keys(s.Projects)) {
@@ -108,6 +117,46 @@ func (m *metrics) take(ctx context.Context) {
 	m.unsent = m.unsent[max(0, len(m.unsent)-maxSamples):]
 	m.mu.Unlock()
 	m.wake()
+}
+
+// requests returns what the edge answered to the visitors of each site since the
+// last call. If the edge does not say, the next call has it.
+func (m *metrics) requests(ctx context.Context) []*agentv1.SiteSample {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	now, err := m.traffic(ctx)
+	if err != nil {
+		return nil
+	}
+	last := m.counted
+	m.counted = &now
+	if last == nil {
+		return nil // it may have counted for long
+	}
+	if last.Started != now.Started {
+		last = &edgeapi.TrafficReport{}
+	}
+	sum := map[string]edgeapi.Traffic{}
+	for _, o := range m.objects(site.Kind) {
+		if o.GetDeleted() {
+			continue
+		}
+		for _, d := range o.GetSite().GetDomains() {
+			if t, ok := now.Hosts[d.GetName()]; ok {
+				sum[o.GetId()] = sum[o.GetId()].Add(t.Since(last.Hosts[d.GetName()]))
+			}
+		}
+	}
+	var out []*agentv1.SiteSample
+	for _, id := range slices.Sorted(maps.Keys(sum)) {
+		if t := sum[id]; t.Requests() > 0 {
+			out = append(out, &agentv1.SiteSample{
+				SiteId: id, Answered: t.Answers[edgeapi.AnswerOK], Redirected: t.Answers[edgeapi.AnswerElsewhere],
+				Refused: t.Answers[edgeapi.AnswerRefused], Failed: t.Answers[edgeapi.AnswerFailed], SentBytes: t.Bytes, Times: t.Times[:],
+			})
+		}
+	}
+	return out
 }
 
 func (m *metrics) wake() {

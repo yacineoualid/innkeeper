@@ -22,6 +22,17 @@ service MonitorService {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "hosting.read";
   }
+  // ListSiteTraffic returns how many requests each of a project's sites had
+  // over some time.
+  rpc ListSiteTraffic(ListSiteTrafficRequest) returns (ListSiteTrafficResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
+  // GetSiteTraffic returns a site's requests over some time.
+  rpc GetSiteTraffic(GetSiteTrafficRequest) returns (GetSiteTrafficResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
 }
 
 // TimeRange is how far back to look, from now.
@@ -77,6 +88,10 @@ message ServerPoint {
   uint32 memory_kills = 12;
   // The disks at the end of the step.
   repeated DiskUse disks = 13;
+  // Requests a minute to all sites on the server, and those of them that
+  // failed.
+  double requests = 14;
+  double failed_requests = 15;
 }
 
 // DiskUse is how full a disk was.
@@ -138,4 +153,57 @@ message ProjectPoint {
   // Bytes a second.
   uint64 disk_read = 5;
   uint64 disk_written = 6;
+}
+
+message ListSiteTrafficRequest {
+  string account_id = 1;
+  // The last hour if not set.
+  TimeRange range = 2;
+}
+
+message ListSiteTrafficResponse {
+  // Every site of the project, by name.
+  repeated SiteTraffic sites = 1;
+}
+
+// SiteTraffic is what a site's visitors got in the whole time.
+message SiteTraffic {
+  string site_id = 1;
+  string name = 2;
+  uint64 requests = 3;
+  // Of these, the ones that were answered with 5xx: the site's own fault.
+  uint64 failed = 4;
+  // How long the first byte of half of the answers took at most, about; not
+  // set without requests.
+  google.protobuf.Duration typical_time = 5;
+}
+
+message GetSiteTrafficRequest {
+  string site_id = 1;
+  // The last hour if not set.
+  TimeRange range = 2;
+}
+
+message GetSiteTrafficResponse {
+  Window window = 1;
+  // Oldest first. A step without visitors has a point with zeros, unless the
+  // server was not measured.
+  repeated SitePoint points = 2;
+}
+
+// SitePoint is what a site's visitors got in one step.
+message SitePoint {
+  // The beginning of the step.
+  google.protobuf.Timestamp at = 1;
+  // Requests a minute, by their answer: 2xx, 3xx, 4xx and 5xx.
+  double answered = 2;
+  double redirected = 3;
+  double refused = 4;
+  double failed = 5;
+  // Bytes a second.
+  uint64 sent = 6;
+  // How long the first byte of half of the answers took at most, and that of 95
+  // in 100, about; not set without requests.
+  google.protobuf.Duration typical_time = 7;
+  google.protobuf.Duration slow_time = 8;
 }

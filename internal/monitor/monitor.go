@@ -43,6 +43,7 @@ const (
 	// speaks.
 	maxSamples  = 60
 	maxProjects = 10_000
+	maxSites    = 20_000
 	maxDisks    = 32
 	maxServices = 16
 	maxPath     = 4096
@@ -98,7 +99,8 @@ func (s *Service) condense(ctx context.Context) error {
 	since := now.Add(-late).Truncate(time.Hour)
 	_, err := q.DeleteOldServerSamples(ctx, db.DeleteOldServerSamplesParams{MinutesBefore: now.Add(-keepMinutes), HoursBefore: now.Add(-keepHours)})
 	_, err2 := q.DeleteOldProjectSamples(ctx, db.DeleteOldProjectSamplesParams{MinutesBefore: now.Add(-keepMinutes), HoursBefore: now.Add(-keepHours)})
-	return errors.Join(q.RollUpServerSamples(ctx, since), q.RollUpProjectSamples(ctx, since), err, err2)
+	_, err3 := q.DeleteOldSiteSamples(ctx, db.DeleteOldSiteSamplesParams{MinutesBefore: now.Add(-keepMinutes), HoursBefore: now.Add(-keepHours)})
+	return errors.Join(q.RollUpServerSamples(ctx, since), q.RollUpProjectSamples(ctx, since), q.RollUpSiteSamples(ctx, since), err, err2, err3)
 }
 
 // disk and service are how the database keeps them.
@@ -175,16 +177,45 @@ func insert(ctx context.Context, q *db.Queries, node uuid.UUID, at time.Time, se
 		p.DiskRead = append(p.DiskRead, amount(a.GetDiskReadBytes()))
 		p.DiskWritten = append(p.DiskWritten, amount(a.GetDiskWrittenBytes()))
 	}
-	if len(p.AccountIds) == 0 {
+	if len(p.AccountIds) > 0 {
+		if err := q.InsertProjectSamples(ctx, p); err != nil {
+			return err
+		}
+	}
+	return insertSites(ctx, q, node, at, seconds, m.GetSites())
+}
+
+func insertSites(ctx context.Context, q *db.Queries, node uuid.UUID, at time.Time, seconds int32, sites []*agentv1.SiteSample) error {
+	p := db.InsertSiteSamplesParams{NodeID: node, At: at, Seconds: seconds}
+	times := [...]*[]int64{&p.Time1, &p.Time2, &p.Time3, &p.Time4, &p.Time5, &p.Time6, &p.Time7, &p.Time8}
+	for _, s := range sites[:min(len(sites), maxSites)] {
+		id, err := uuid.Parse(s.GetSiteId())
+		if err != nil || len(s.GetTimes()) != len(times) {
+			continue
+		}
+		p.SiteIds = append(p.SiteIds, id)
+		p.Answered = append(p.Answered, requests(s.GetAnswered()))
+		p.Redirected = append(p.Redirected, requests(s.GetRedirected()))
+		p.Refused = append(p.Refused, requests(s.GetRefused()))
+		p.Failed = append(p.Failed, requests(s.GetFailed()))
+		p.Sent = append(p.Sent, amount(s.GetSentBytes()))
+		for i, t := range times {
+			*t = append(*t, requests(s.GetTimes()[i]))
+		}
+	}
+	if len(p.SiteIds) == 0 {
 		return nil
 	}
-	return q.InsertProjectSamples(ctx, p)
+	return q.InsertSiteSamples(ctx, p)
 }
 
 // maxAmount is far more than any server does, and leaves room for sums.
 const maxAmount = 1 << 53
 
 func amount(n uint64) int64 { return int64(min(n, maxAmount)) } //nolint:gosec // capped
+
+// requests is a number of them in a minute.
+func requests(n uint64) int64 { return int64(min(n, 1<<36)) } //nolint:gosec // capped
 
 func count(n uint32) int32 { return int32(min(n, 1<<24)) } //nolint:gosec // capped
 
@@ -250,12 +281,22 @@ func (s *Service) GetServerMetrics(ctx context.Context, req *monitorv1.GetServer
 	if err != nil {
 		return nil, s.fail(ctx, "read a server's numbers", err)
 	}
+	asked, err := q.ServerRequests(ctx, db.ServerRequestsParams{Step: sp.step.Seconds(), NodeID: id, Minutes: sp.minutes, Since: from, Until: until})
+	if err != nil {
+		return nil, s.fail(ctx, "read the requests to a server's sites", err)
+	}
+	visits := make(map[time.Time]db.ServerRequestsRow, len(asked))
+	for _, r := range asked {
+		visits[r.StepAt.UTC()] = r
+	}
 	out := &monitorv1.GetServerMetricsResponse{Window: windowMessage(sp, from, until)}
 	for _, r := range rows {
+		v := visits[r.StepAt.UTC()]
 		p := &monitorv1.ServerPoint{
 			At: timestamppb.New(r.StepAt), Cpu: r.Cpu, CpuWaiting: r.CpuWaiting, CpuStolen: r.CpuStolen, Load: r.Load,
 			MemoryUsed: size(r.MemoryUsed), SwapUsed: size(r.SwapUsed), DiskRead: size(r.DiskRead), DiskWritten: size(r.DiskWritten),
 			NetworkReceived: size(r.NetworkReceived), NetworkSent: size(r.NetworkSent), MemoryKills: uint32(max(r.MemoryKills, 0)), //nolint:gosec // not negative
+			Requests: aMinute(v.Requests, r.Seconds), FailedRequests: aMinute(v.Failed, r.Seconds),
 		}
 		disks, err := decode[disk](r.Disks)
 		if err != nil {
@@ -316,9 +357,7 @@ func (s *Service) GetProjectMetrics(ctx context.Context, req *monitorv1.GetProje
 		return nil, err
 	}
 	q := s.store.Queries()
-	if a, err := q.GetHostingAccount(ctx, id); store.IsNotFound(err) || err == nil && a.RemovedAt != nil {
-		return nil, connect.NewError(connect.CodeNotFound, "no project has this ID, or it is being removed")
-	} else if err != nil {
+	if err := project(ctx, q, id); err != nil {
 		return nil, s.fail(ctx, "read the project", err)
 	}
 	rows, err := q.ProjectPoints(ctx, db.ProjectPointsParams{Step: sp.step.Seconds(), AccountID: id, Minutes: sp.minutes, Since: from, Until: until})
@@ -333,6 +372,15 @@ func (s *Service) GetProjectMetrics(ctx context.Context, req *monitorv1.GetProje
 		})
 	}
 	return out, nil
+}
+
+// project returns an error if there is no such project.
+func project(ctx context.Context, q *db.Queries, id uuid.UUID) error {
+	a, err := q.GetHostingAccount(ctx, id)
+	if store.IsNotFound(err) || err == nil && a.RemovedAt != nil {
+		return connect.NewError(connect.CodeNotFound, "no project has this ID, or it is being removed")
+	}
+	return err
 }
 
 func decode[T any](b []byte) ([]T, error) {

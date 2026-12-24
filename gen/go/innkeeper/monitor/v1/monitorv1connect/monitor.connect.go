@@ -32,6 +32,12 @@ const (
 	// MonitorServiceGetProjectMetricsProcedure is the procedure name of the MonitorService's
 	// GetProjectMetrics RPC.
 	MonitorServiceGetProjectMetricsProcedure = "/innkeeper.monitor.v1.MonitorService/GetProjectMetrics"
+	// MonitorServiceListSiteTrafficProcedure is the procedure name of the MonitorService's
+	// ListSiteTraffic RPC.
+	MonitorServiceListSiteTrafficProcedure = "/innkeeper.monitor.v1.MonitorService/ListSiteTraffic"
+	// MonitorServiceGetSiteTrafficProcedure is the procedure name of the MonitorService's
+	// GetSiteTraffic RPC.
+	MonitorServiceGetSiteTrafficProcedure = "/innkeeper.monitor.v1.MonitorService/GetSiteTraffic"
 )
 
 var (
@@ -51,6 +57,22 @@ var (
 			IdempotencyLevel: connect.IdempotencyNoSideEffects,
 		}
 	})
+	monitorServiceListSiteTrafficSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_monitor_v1_monitor_proto.Services().ByName("MonitorService").Methods().ByName("ListSiteTraffic"),
+			Procedure:        MonitorServiceListSiteTrafficProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	monitorServiceGetSiteTrafficSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_monitor_v1_monitor_proto.Services().ByName("MonitorService").Methods().ByName("GetSiteTraffic"),
+			Procedure:        MonitorServiceGetSiteTrafficProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
 )
 
 // MonitorServiceClient is a client for the innkeeper.monitor.v1.MonitorService service.
@@ -59,6 +81,11 @@ type MonitorServiceClient interface {
 	GetServerMetrics(context.Context, *v1.GetServerMetricsRequest) (*v1.GetServerMetricsResponse, error)
 	// GetProjectMetrics returns what a project's programs used over some time.
 	GetProjectMetrics(context.Context, *v1.GetProjectMetricsRequest) (*v1.GetProjectMetricsResponse, error)
+	// ListSiteTraffic returns how many requests each of a project's sites had
+	// over some time.
+	ListSiteTraffic(context.Context, *v1.ListSiteTrafficRequest) (*v1.ListSiteTrafficResponse, error)
+	// GetSiteTraffic returns a site's requests over some time.
+	GetSiteTraffic(context.Context, *v1.GetSiteTrafficRequest) (*v1.GetSiteTrafficResponse, error)
 }
 
 // NewMonitorServiceClient constructs a client for the innkeeper.monitor.v1.MonitorService service.
@@ -73,6 +100,11 @@ type MonitorServiceHandler interface {
 	GetServerMetrics(context.Context, *v1.GetServerMetricsRequest) (*v1.GetServerMetricsResponse, error)
 	// GetProjectMetrics returns what a project's programs used over some time.
 	GetProjectMetrics(context.Context, *v1.GetProjectMetricsRequest) (*v1.GetProjectMetricsResponse, error)
+	// ListSiteTraffic returns how many requests each of a project's sites had
+	// over some time.
+	ListSiteTraffic(context.Context, *v1.ListSiteTrafficRequest) (*v1.ListSiteTrafficResponse, error)
+	// GetSiteTraffic returns a site's requests over some time.
+	GetSiteTraffic(context.Context, *v1.GetSiteTrafficRequest) (*v1.GetSiteTrafficResponse, error)
 }
 
 // RegisterMonitorServiceHandler registers svc as the innkeeper.monitor.v1.MonitorService
@@ -82,6 +114,8 @@ func RegisterMonitorServiceHandler(server *connect.Server, svc MonitorServiceHan
 	server.Register(
 		connect.Method{Spec: monitorServiceGetServerMetricsSpec(), Handler: adapter.getServerMetrics},
 		connect.Method{Spec: monitorServiceGetProjectMetricsSpec(), Handler: adapter.getProjectMetrics},
+		connect.Method{Spec: monitorServiceListSiteTrafficSpec(), Handler: adapter.listSiteTraffic},
+		connect.Method{Spec: monitorServiceGetSiteTrafficSpec(), Handler: adapter.getSiteTraffic},
 	)
 }
 
@@ -94,6 +128,14 @@ func (UnimplementedMonitorServiceHandler) GetServerMetrics(context.Context, *v1.
 
 func (UnimplementedMonitorServiceHandler) GetProjectMetrics(context.Context, *v1.GetProjectMetricsRequest) (*v1.GetProjectMetricsResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.monitor.v1.MonitorService.GetProjectMetrics is not implemented")
+}
+
+func (UnimplementedMonitorServiceHandler) ListSiteTraffic(context.Context, *v1.ListSiteTrafficRequest) (*v1.ListSiteTrafficResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.monitor.v1.MonitorService.ListSiteTraffic is not implemented")
+}
+
+func (UnimplementedMonitorServiceHandler) GetSiteTraffic(context.Context, *v1.GetSiteTrafficRequest) (*v1.GetSiteTrafficResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.monitor.v1.MonitorService.GetSiteTraffic is not implemented")
 }
 
 type monitorServiceClient struct {
@@ -111,6 +153,22 @@ func (c *monitorServiceClient) GetServerMetrics(ctx context.Context, req *v1.Get
 func (c *monitorServiceClient) GetProjectMetrics(ctx context.Context, req *v1.GetProjectMetricsRequest) (*v1.GetProjectMetricsResponse, error) {
 	var res v1.GetProjectMetricsResponse
 	if err := c.client.CallUnary(ctx, monitorServiceGetProjectMetricsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *monitorServiceClient) ListSiteTraffic(ctx context.Context, req *v1.ListSiteTrafficRequest) (*v1.ListSiteTrafficResponse, error) {
+	var res v1.ListSiteTrafficResponse
+	if err := c.client.CallUnary(ctx, monitorServiceListSiteTrafficSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *monitorServiceClient) GetSiteTraffic(ctx context.Context, req *v1.GetSiteTrafficRequest) (*v1.GetSiteTrafficResponse, error) {
+	var res v1.GetSiteTrafficResponse
+	if err := c.client.CallUnary(ctx, monitorServiceGetSiteTrafficSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -136,6 +194,30 @@ func (h monitorServiceHandler) getProjectMetrics(ctx context.Context, _ connect.
 		return err
 	}
 	res, err := h.svc.GetProjectMetrics(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h monitorServiceHandler) listSiteTraffic(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListSiteTrafficRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListSiteTraffic(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h monitorServiceHandler) getSiteTraffic(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetSiteTrafficRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetSiteTraffic(ctx, &req)
 	if err != nil {
 		return err
 	}

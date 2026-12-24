@@ -17,7 +17,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/monitor/v1/monitor.proto.
  */
 export const file_innkeeper_monitor_v1_monitor: GenFile = /*@__PURE__*/
-  fileDesc("CiJpbm5rZWVwZXIvbW9uaXRvci92MS9tb25pdG9yLnByb3RvEhRpbm5rZWVwZXIubW9uaXRvci52MSKGAQoGV2luZG93EigKBGZyb20YASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEikKBXVudGlsGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBInCgRzdGVwGAMgASgLMhkuZ29vZ2xlLnByb3RvYnVmLkR1cmF0aW9uIloKF0dldFNlcnZlck1ldHJpY3NSZXF1ZXN0Eg8KB25vZGVfaWQYASABKAkSLgoFcmFuZ2UYAiABKA4yHy5pbm5rZWVwZXIubW9uaXRvci52MS5UaW1lUmFuZ2UirgEKGEdldFNlcnZlck1ldHJpY3NSZXNwb25zZRIsCgZ3aW5kb3cYASABKAsyHC5pbm5rZWVwZXIubW9uaXRvci52MS5XaW5kb3cSMQoGcG9pbnRzGAIgAygLMiEuaW5ua2VlcGVyLm1vbml0b3IudjEuU2VydmVyUG9pbnQSMQoGbGF0ZXN0GAMgASgLMiEuaW5ua2VlcGVyLm1vbml0b3IudjEuU2VydmVyU3RhdGUivgIKC1NlcnZlclBvaW50EiYKAmF0GAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBILCgNjcHUYAiABKAESEwoLY3B1X3dhaXRpbmcYAyABKAESEgoKY3B1X3N0b2xlbhgEIAEoARIMCgRsb2FkGAUgASgBEhMKC21lbW9yeV91c2VkGAYgASgEEhEKCXN3YXBfdXNlZBgHIAEoBBIRCglkaXNrX3JlYWQYCCABKAQSFAoMZGlza193cml0dGVuGAkgASgEEhgKEG5ldHdvcmtfcmVjZWl2ZWQYCiABKAQSFAoMbmV0d29ya19zZW50GAsgASgEEhQKDG1lbW9yeV9raWxscxgMIAEoDRIsCgVkaXNrcxgNIAMoCzIdLmlubmtlZXBlci5tb25pdG9yLnYxLkRpc2tVc2UiJQoHRGlza1VzZRIMCgRwYXRoGAEgASgJEgwKBHVzZWQYAiABKAEi6AEKC1NlcnZlclN0YXRlEiYKAmF0GAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBITCgttZW1vcnlfdXNlZBgCIAEoBBIUCgxtZW1vcnlfdG90YWwYAyABKAQSEQoJc3dhcF91c2VkGAQgASgEEhIKCnN3YXBfdG90YWwYBSABKAQSKQoFZGlza3MYBiADKAsyGi5pbm5rZWVwZXIubW9uaXRvci52MS5EaXNrEjQKCHNlcnZpY2VzGAcgAygLMiIuaW5ua2VlcGVyLm1vbml0b3IudjEuU2VydmljZVN0YXRlIl8KBERpc2sSDAoEcGF0aBgBIAEoCRISCgpzaXplX2J5dGVzGAIgASgEEhIKCnVzZWRfYnl0ZXMYAyABKAQSDQoFZmlsZXMYBCABKAQSEgoKZmlsZXNfdXNlZBgFIAEoBCJSCgxTZXJ2aWNlU3RhdGUSMQoHc2VydmljZRgBIAEoDjIgLmlubmtlZXBlci5ub2RlLnYxLlNlcnZlclNlcnZpY2USDwoHcnVubmluZxgCIAEoCCJeChhHZXRQcm9qZWN0TWV0cmljc1JlcXVlc3QSEgoKYWNjb3VudF9pZBgBIAEoCRIuCgVyYW5nZRgCIAEoDjIfLmlubmtlZXBlci5tb25pdG9yLnYxLlRpbWVSYW5nZSJ9ChlHZXRQcm9qZWN0TWV0cmljc1Jlc3BvbnNlEiwKBndpbmRvdxgBIAEoCzIcLmlubmtlZXBlci5tb25pdG9yLnYxLldpbmRvdxIyCgZwb2ludHMYAiADKAsyIi5pbm5rZWVwZXIubW9uaXRvci52MS5Qcm9qZWN0UG9pbnQilgEKDFByb2plY3RQb2ludBImCgJhdBgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDAoEY3B1cxgCIAEoARIUCgxtZW1vcnlfYnl0ZXMYAyABKAQSEQoJcHJvY2Vzc2VzGAQgASgNEhEKCWRpc2tfcmVhZBgFIAEoBBIUCgxkaXNrX3dyaXR0ZW4YBiABKAQqfQoJVGltZVJhbmdlEhoKFlRJTUVfUkFOR0VfVU5TUEVDSUZJRUQQABITCg9USU1FX1JBTkdFX0hPVVIQARISCg5USU1FX1JBTkdFX0RBWRACEhMKD1RJTUVfUkFOR0VfV0VFSxADEhYKElRJTUVfUkFOR0VfUVVBUlRFUhAEMqMCCg5Nb25pdG9yU2VydmljZRKEAQoQR2V0U2VydmVyTWV0cmljcxItLmlubmtlZXBlci5tb25pdG9yLnYxLkdldFNlcnZlck1ldHJpY3NSZXF1ZXN0Gi4uaW5ua2VlcGVyLm1vbml0b3IudjEuR2V0U2VydmVyTWV0cmljc1Jlc3BvbnNlIhGQAgHS8xgKbm9kZXMucmVhZBKJAQoRR2V0UHJvamVjdE1ldHJpY3MSLi5pbm5rZWVwZXIubW9uaXRvci52MS5HZXRQcm9qZWN0TWV0cmljc1JlcXVlc3QaLy5pbm5rZWVwZXIubW9uaXRvci52MS5HZXRQcm9qZWN0TWV0cmljc1Jlc3BvbnNlIhOQAgHS8xgMaG9zdGluZy5yZWFkQuMBChhjb20uaW5ua2VlcGVyLm1vbml0b3IudjFCDE1vbml0b3JQcm90b1ABWkdnaXRodWIuY29tL3lhY2luZW91YWxpZC9pbm5rZWVwZXIvZ2VuL2dvL2lubmtlZXBlci9tb25pdG9yL3YxO21vbml0b3J2MaICA0lNWKoCFElubmtlZXBlci5Nb25pdG9yLlYxygIUSW5ua2VlcGVyXE1vbml0b3JcVjHiAiBJbm5rZWVwZXJcTW9uaXRvclxWMVxHUEJNZXRhZGF0YeoCFklubmtlZXBlcjo6TW9uaXRvcjo6VjFiBnByb3RvMw", [file_google_protobuf_duration, file_google_protobuf_timestamp, file_innkeeper_node_v1_node, file_innkeeper_options_v1_options]);
+  fileDesc("CiJpbm5rZWVwZXIvbW9uaXRvci92MS9tb25pdG9yLnByb3RvEhRpbm5rZWVwZXIubW9uaXRvci52MSKGAQoGV2luZG93EigKBGZyb20YASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEikKBXVudGlsGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBInCgRzdGVwGAMgASgLMhkuZ29vZ2xlLnByb3RvYnVmLkR1cmF0aW9uIloKF0dldFNlcnZlck1ldHJpY3NSZXF1ZXN0Eg8KB25vZGVfaWQYASABKAkSLgoFcmFuZ2UYAiABKA4yHy5pbm5rZWVwZXIubW9uaXRvci52MS5UaW1lUmFuZ2UirgEKGEdldFNlcnZlck1ldHJpY3NSZXNwb25zZRIsCgZ3aW5kb3cYASABKAsyHC5pbm5rZWVwZXIubW9uaXRvci52MS5XaW5kb3cSMQoGcG9pbnRzGAIgAygLMiEuaW5ua2VlcGVyLm1vbml0b3IudjEuU2VydmVyUG9pbnQSMQoGbGF0ZXN0GAMgASgLMiEuaW5ua2VlcGVyLm1vbml0b3IudjEuU2VydmVyU3RhdGUi6QIKC1NlcnZlclBvaW50EiYKAmF0GAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBILCgNjcHUYAiABKAESEwoLY3B1X3dhaXRpbmcYAyABKAESEgoKY3B1X3N0b2xlbhgEIAEoARIMCgRsb2FkGAUgASgBEhMKC21lbW9yeV91c2VkGAYgASgEEhEKCXN3YXBfdXNlZBgHIAEoBBIRCglkaXNrX3JlYWQYCCABKAQSFAoMZGlza193cml0dGVuGAkgASgEEhgKEG5ldHdvcmtfcmVjZWl2ZWQYCiABKAQSFAoMbmV0d29ya19zZW50GAsgASgEEhQKDG1lbW9yeV9raWxscxgMIAEoDRIsCgVkaXNrcxgNIAMoCzIdLmlubmtlZXBlci5tb25pdG9yLnYxLkRpc2tVc2USEAoIcmVxdWVzdHMYDiABKAESFwoPZmFpbGVkX3JlcXVlc3RzGA8gASgBIiUKB0Rpc2tVc2USDAoEcGF0aBgBIAEoCRIMCgR1c2VkGAIgASgBIugBCgtTZXJ2ZXJTdGF0ZRImCgJhdBgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEwoLbWVtb3J5X3VzZWQYAiABKAQSFAoMbWVtb3J5X3RvdGFsGAMgASgEEhEKCXN3YXBfdXNlZBgEIAEoBBISCgpzd2FwX3RvdGFsGAUgASgEEikKBWRpc2tzGAYgAygLMhouaW5ua2VlcGVyLm1vbml0b3IudjEuRGlzaxI0CghzZXJ2aWNlcxgHIAMoCzIiLmlubmtlZXBlci5tb25pdG9yLnYxLlNlcnZpY2VTdGF0ZSJfCgREaXNrEgwKBHBhdGgYASABKAkSEgoKc2l6ZV9ieXRlcxgCIAEoBBISCgp1c2VkX2J5dGVzGAMgASgEEg0KBWZpbGVzGAQgASgEEhIKCmZpbGVzX3VzZWQYBSABKAQiUgoMU2VydmljZVN0YXRlEjEKB3NlcnZpY2UYASABKA4yIC5pbm5rZWVwZXIubm9kZS52MS5TZXJ2ZXJTZXJ2aWNlEg8KB3J1bm5pbmcYAiABKAgiXgoYR2V0UHJvamVjdE1ldHJpY3NSZXF1ZXN0EhIKCmFjY291bnRfaWQYASABKAkSLgoFcmFuZ2UYAiABKA4yHy5pbm5rZWVwZXIubW9uaXRvci52MS5UaW1lUmFuZ2UifQoZR2V0UHJvamVjdE1ldHJpY3NSZXNwb25zZRIsCgZ3aW5kb3cYASABKAsyHC5pbm5rZWVwZXIubW9uaXRvci52MS5XaW5kb3cSMgoGcG9pbnRzGAIgAygLMiIuaW5ua2VlcGVyLm1vbml0b3IudjEuUHJvamVjdFBvaW50IpYBCgxQcm9qZWN0UG9pbnQSJgoCYXQYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEgwKBGNwdXMYAiABKAESFAoMbWVtb3J5X2J5dGVzGAMgASgEEhEKCXByb2Nlc3NlcxgEIAEoDRIRCglkaXNrX3JlYWQYBSABKAQSFAoMZGlza193cml0dGVuGAYgASgEIlwKFkxpc3RTaXRlVHJhZmZpY1JlcXVlc3QSEgoKYWNjb3VudF9pZBgBIAEoCRIuCgVyYW5nZRgCIAEoDjIfLmlubmtlZXBlci5tb25pdG9yLnYxLlRpbWVSYW5nZSJLChdMaXN0U2l0ZVRyYWZmaWNSZXNwb25zZRIwCgVzaXRlcxgBIAMoCzIhLmlubmtlZXBlci5tb25pdG9yLnYxLlNpdGVUcmFmZmljIn8KC1NpdGVUcmFmZmljEg8KB3NpdGVfaWQYASABKAkSDAoEbmFtZRgCIAEoCRIQCghyZXF1ZXN0cxgDIAEoBBIOCgZmYWlsZWQYBCABKAQSLwoMdHlwaWNhbF90aW1lGAUgASgLMhkuZ29vZ2xlLnByb3RvYnVmLkR1cmF0aW9uIlgKFUdldFNpdGVUcmFmZmljUmVxdWVzdBIPCgdzaXRlX2lkGAEgASgJEi4KBXJhbmdlGAIgASgOMh8uaW5ua2VlcGVyLm1vbml0b3IudjEuVGltZVJhbmdlIncKFkdldFNpdGVUcmFmZmljUmVzcG9uc2USLAoGd2luZG93GAEgASgLMhwuaW5ua2VlcGVyLm1vbml0b3IudjEuV2luZG93Ei8KBnBvaW50cxgCIAMoCzIfLmlubmtlZXBlci5tb25pdG9yLnYxLlNpdGVQb2ludCLnAQoJU2l0ZVBvaW50EiYKAmF0GAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIQCghhbnN3ZXJlZBgCIAEoARISCgpyZWRpcmVjdGVkGAMgASgBEg8KB3JlZnVzZWQYBCABKAESDgoGZmFpbGVkGAUgASgBEgwKBHNlbnQYBiABKAQSLwoMdHlwaWNhbF90aW1lGAcgASgLMhkuZ29vZ2xlLnByb3RvYnVmLkR1cmF0aW9uEiwKCXNsb3dfdGltZRgIIAEoCzIZLmdvb2dsZS5wcm90b2J1Zi5EdXJhdGlvbip9CglUaW1lUmFuZ2USGgoWVElNRV9SQU5HRV9VTlNQRUNJRklFRBAAEhMKD1RJTUVfUkFOR0VfSE9VUhABEhIKDlRJTUVfUkFOR0VfREFZEAISEwoPVElNRV9SQU5HRV9XRUVLEAMSFgoSVElNRV9SQU5HRV9RVUFSVEVSEAQyrAQKDk1vbml0b3JTZXJ2aWNlEoQBChBHZXRTZXJ2ZXJNZXRyaWNzEi0uaW5ua2VlcGVyLm1vbml0b3IudjEuR2V0U2VydmVyTWV0cmljc1JlcXVlc3QaLi5pbm5rZWVwZXIubW9uaXRvci52MS5HZXRTZXJ2ZXJNZXRyaWNzUmVzcG9uc2UiEZACAdLzGApub2Rlcy5yZWFkEokBChFHZXRQcm9qZWN0TWV0cmljcxIuLmlubmtlZXBlci5tb25pdG9yLnYxLkdldFByb2plY3RNZXRyaWNzUmVxdWVzdBovLmlubmtlZXBlci5tb25pdG9yLnYxLkdldFByb2plY3RNZXRyaWNzUmVzcG9uc2UiE5ACAdLzGAxob3N0aW5nLnJlYWQSgwEKD0xpc3RTaXRlVHJhZmZpYxIsLmlubmtlZXBlci5tb25pdG9yLnYxLkxpc3RTaXRlVHJhZmZpY1JlcXVlc3QaLS5pbm5rZWVwZXIubW9uaXRvci52MS5MaXN0U2l0ZVRyYWZmaWNSZXNwb25zZSITkAIB0vMYDGhvc3RpbmcucmVhZBKAAQoOR2V0U2l0ZVRyYWZmaWMSKy5pbm5rZWVwZXIubW9uaXRvci52MS5HZXRTaXRlVHJhZmZpY1JlcXVlc3QaLC5pbm5rZWVwZXIubW9uaXRvci52MS5HZXRTaXRlVHJhZmZpY1Jlc3BvbnNlIhOQAgHS8xgMaG9zdGluZy5yZWFkQuMBChhjb20uaW5ua2VlcGVyLm1vbml0b3IudjFCDE1vbml0b3JQcm90b1ABWkdnaXRodWIuY29tL3lhY2luZW91YWxpZC9pbm5rZWVwZXIvZ2VuL2dvL2lubmtlZXBlci9tb25pdG9yL3YxO21vbml0b3J2MaICA0lNWKoCFElubmtlZXBlci5Nb25pdG9yLlYxygIUSW5ua2VlcGVyXE1vbml0b3JcVjHiAiBJbm5rZWVwZXJcTW9uaXRvclxWMVxHUEJNZXRhZGF0YeoCFklubmtlZXBlcjo6TW9uaXRvcjo6VjFiBnByb3RvMw", [file_google_protobuf_duration, file_google_protobuf_timestamp, file_innkeeper_node_v1_node, file_innkeeper_options_v1_options]);
 
 /**
  * Window is the time that an answer covers, in steps of the same length. A step
@@ -185,6 +185,19 @@ export type ServerPoint = Message<"innkeeper.monitor.v1.ServerPoint"> & {
    * @generated from field: repeated innkeeper.monitor.v1.DiskUse disks = 13;
    */
   disks: DiskUse[];
+
+  /**
+   * Requests a minute to all sites on the server, and those of them that
+   * failed.
+   *
+   * @generated from field: double requests = 14;
+   */
+  requests: number;
+
+  /**
+   * @generated from field: double failed_requests = 15;
+   */
+  failedRequests: number;
 };
 
 /**
@@ -436,6 +449,205 @@ export const ProjectPointSchema: GenMessage<ProjectPoint> = /*@__PURE__*/
   messageDesc(file_innkeeper_monitor_v1_monitor, 10);
 
 /**
+ * @generated from message innkeeper.monitor.v1.ListSiteTrafficRequest
+ */
+export type ListSiteTrafficRequest = Message<"innkeeper.monitor.v1.ListSiteTrafficRequest"> & {
+  /**
+   * @generated from field: string account_id = 1;
+   */
+  accountId: string;
+
+  /**
+   * The last hour if not set.
+   *
+   * @generated from field: innkeeper.monitor.v1.TimeRange range = 2;
+   */
+  range: TimeRange;
+};
+
+/**
+ * Describes the message innkeeper.monitor.v1.ListSiteTrafficRequest.
+ * Use `create(ListSiteTrafficRequestSchema)` to create a new message.
+ */
+export const ListSiteTrafficRequestSchema: GenMessage<ListSiteTrafficRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_monitor_v1_monitor, 11);
+
+/**
+ * @generated from message innkeeper.monitor.v1.ListSiteTrafficResponse
+ */
+export type ListSiteTrafficResponse = Message<"innkeeper.monitor.v1.ListSiteTrafficResponse"> & {
+  /**
+   * Every site of the project, by name.
+   *
+   * @generated from field: repeated innkeeper.monitor.v1.SiteTraffic sites = 1;
+   */
+  sites: SiteTraffic[];
+};
+
+/**
+ * Describes the message innkeeper.monitor.v1.ListSiteTrafficResponse.
+ * Use `create(ListSiteTrafficResponseSchema)` to create a new message.
+ */
+export const ListSiteTrafficResponseSchema: GenMessage<ListSiteTrafficResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_monitor_v1_monitor, 12);
+
+/**
+ * SiteTraffic is what a site's visitors got in the whole time.
+ *
+ * @generated from message innkeeper.monitor.v1.SiteTraffic
+ */
+export type SiteTraffic = Message<"innkeeper.monitor.v1.SiteTraffic"> & {
+  /**
+   * @generated from field: string site_id = 1;
+   */
+  siteId: string;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * @generated from field: uint64 requests = 3;
+   */
+  requests: bigint;
+
+  /**
+   * Of these, the ones that were answered with 5xx: the site's own fault.
+   *
+   * @generated from field: uint64 failed = 4;
+   */
+  failed: bigint;
+
+  /**
+   * How long the first byte of half of the answers took at most, about; not
+   * set without requests.
+   *
+   * @generated from field: google.protobuf.Duration typical_time = 5;
+   */
+  typicalTime?: Duration | undefined;
+};
+
+/**
+ * Describes the message innkeeper.monitor.v1.SiteTraffic.
+ * Use `create(SiteTrafficSchema)` to create a new message.
+ */
+export const SiteTrafficSchema: GenMessage<SiteTraffic> = /*@__PURE__*/
+  messageDesc(file_innkeeper_monitor_v1_monitor, 13);
+
+/**
+ * @generated from message innkeeper.monitor.v1.GetSiteTrafficRequest
+ */
+export type GetSiteTrafficRequest = Message<"innkeeper.monitor.v1.GetSiteTrafficRequest"> & {
+  /**
+   * @generated from field: string site_id = 1;
+   */
+  siteId: string;
+
+  /**
+   * The last hour if not set.
+   *
+   * @generated from field: innkeeper.monitor.v1.TimeRange range = 2;
+   */
+  range: TimeRange;
+};
+
+/**
+ * Describes the message innkeeper.monitor.v1.GetSiteTrafficRequest.
+ * Use `create(GetSiteTrafficRequestSchema)` to create a new message.
+ */
+export const GetSiteTrafficRequestSchema: GenMessage<GetSiteTrafficRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_monitor_v1_monitor, 14);
+
+/**
+ * @generated from message innkeeper.monitor.v1.GetSiteTrafficResponse
+ */
+export type GetSiteTrafficResponse = Message<"innkeeper.monitor.v1.GetSiteTrafficResponse"> & {
+  /**
+   * @generated from field: innkeeper.monitor.v1.Window window = 1;
+   */
+  window?: Window | undefined;
+
+  /**
+   * Oldest first. A step without visitors has a point with zeros, unless the
+   * server was not measured.
+   *
+   * @generated from field: repeated innkeeper.monitor.v1.SitePoint points = 2;
+   */
+  points: SitePoint[];
+};
+
+/**
+ * Describes the message innkeeper.monitor.v1.GetSiteTrafficResponse.
+ * Use `create(GetSiteTrafficResponseSchema)` to create a new message.
+ */
+export const GetSiteTrafficResponseSchema: GenMessage<GetSiteTrafficResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_monitor_v1_monitor, 15);
+
+/**
+ * SitePoint is what a site's visitors got in one step.
+ *
+ * @generated from message innkeeper.monitor.v1.SitePoint
+ */
+export type SitePoint = Message<"innkeeper.monitor.v1.SitePoint"> & {
+  /**
+   * The beginning of the step.
+   *
+   * @generated from field: google.protobuf.Timestamp at = 1;
+   */
+  at?: Timestamp | undefined;
+
+  /**
+   * Requests a minute, by their answer: 2xx, 3xx, 4xx and 5xx.
+   *
+   * @generated from field: double answered = 2;
+   */
+  answered: number;
+
+  /**
+   * @generated from field: double redirected = 3;
+   */
+  redirected: number;
+
+  /**
+   * @generated from field: double refused = 4;
+   */
+  refused: number;
+
+  /**
+   * @generated from field: double failed = 5;
+   */
+  failed: number;
+
+  /**
+   * Bytes a second.
+   *
+   * @generated from field: uint64 sent = 6;
+   */
+  sent: bigint;
+
+  /**
+   * How long the first byte of half of the answers took at most, and that of 95
+   * in 100, about; not set without requests.
+   *
+   * @generated from field: google.protobuf.Duration typical_time = 7;
+   */
+  typicalTime?: Duration | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Duration slow_time = 8;
+   */
+  slowTime?: Duration | undefined;
+};
+
+/**
+ * Describes the message innkeeper.monitor.v1.SitePoint.
+ * Use `create(SitePointSchema)` to create a new message.
+ */
+export const SitePointSchema: GenMessage<SitePoint> = /*@__PURE__*/
+  messageDesc(file_innkeeper_monitor_v1_monitor, 16);
+
+/**
  * TimeRange is how far back to look, from now.
  *
  * @generated from enum innkeeper.monitor.v1.TimeRange
@@ -501,6 +713,27 @@ export const MonitorService: GenService<{
     methodKind: "unary";
     input: typeof GetProjectMetricsRequestSchema;
     output: typeof GetProjectMetricsResponseSchema;
+  },
+  /**
+   * ListSiteTraffic returns how many requests each of a project's sites had
+   * over some time.
+   *
+   * @generated from rpc innkeeper.monitor.v1.MonitorService.ListSiteTraffic
+   */
+  listSiteTraffic: {
+    methodKind: "unary";
+    input: typeof ListSiteTrafficRequestSchema;
+    output: typeof ListSiteTrafficResponseSchema;
+  },
+  /**
+   * GetSiteTraffic returns a site's requests over some time.
+   *
+   * @generated from rpc innkeeper.monitor.v1.MonitorService.GetSiteTraffic
+   */
+  getSiteTraffic: {
+    methodKind: "unary";
+    input: typeof GetSiteTrafficRequestSchema;
+    output: typeof GetSiteTrafficResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_innkeeper_monitor_v1_monitor, 0);

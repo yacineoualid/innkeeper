@@ -46,6 +46,23 @@ func (q *Queries) DeleteOldServerSamples(ctx context.Context, arg DeleteOldServe
 	return result.RowsAffected(), nil
 }
 
+const deleteOldSiteSamples = `-- name: DeleteOldSiteSamples :execrows
+DELETE FROM site_samples WHERE (minutes = 1 AND at < $1) OR at < $2
+`
+
+type DeleteOldSiteSamplesParams struct {
+	MinutesBefore time.Time
+	HoursBefore   time.Time
+}
+
+func (q *Queries) DeleteOldSiteSamples(ctx context.Context, arg DeleteOldSiteSamplesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteOldSiteSamples, arg.MinutesBefore, arg.HoursBefore)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const insertProjectSamples = `-- name: InsertProjectSamples :exec
 INSERT INTO project_samples (account_id, minutes, at, seconds, cpu, memory, processes, disk_read, disk_written)
 SELECT a.id, 1, $1, $2, s.cpu, s.memory, s.processes, s.disk_read, s.disk_written
@@ -139,6 +156,68 @@ func (q *Queries) InsertServerSample(ctx context.Context, arg InsertServerSample
 		arg.MemoryKills,
 		arg.Disks,
 		arg.Services,
+	)
+	return err
+}
+
+const insertSiteSamples = `-- name: InsertSiteSamples :exec
+INSERT INTO site_samples (site_id, minutes, at, seconds, answered, redirected, refused, failed, sent,
+    time1, time2, time3, time4, time5, time6, time7, time8)
+SELECT s.id, 1, $1, $2, x.answered, x.redirected, x.refused, x.failed, x.sent,
+    x.time1, x.time2, x.time3, x.time4, x.time5, x.time6, x.time7, x.time8
+FROM (
+    SELECT unnest($3::uuid[]) AS site_id, unnest($4::bigint[]) AS answered, unnest($5::bigint[]) AS redirected,
+        unnest($6::bigint[]) AS refused, unnest($7::bigint[]) AS failed, unnest($8::bigint[]) AS sent,
+        unnest($9::bigint[]) AS time1, unnest($10::bigint[]) AS time2, unnest($11::bigint[]) AS time3, unnest($12::bigint[]) AS time4,
+        unnest($13::bigint[]) AS time5, unnest($14::bigint[]) AS time6, unnest($15::bigint[]) AS time7, unnest($16::bigint[]) AS time8
+) x
+JOIN sites s ON s.id = x.site_id
+JOIN hosting_accounts a ON a.id = s.account_id
+WHERE a.node_id = $17
+ON CONFLICT DO NOTHING
+`
+
+type InsertSiteSamplesParams struct {
+	At         time.Time
+	Seconds    int32
+	SiteIds    []uuid.UUID
+	Answered   []int64
+	Redirected []int64
+	Refused    []int64
+	Failed     []int64
+	Sent       []int64
+	Time1      []int64
+	Time2      []int64
+	Time3      []int64
+	Time4      []int64
+	Time5      []int64
+	Time6      []int64
+	Time7      []int64
+	Time8      []int64
+	NodeID     uuid.UUID
+}
+
+// Only for sites that are on the node that says so. Those without visitors have
+// no row.
+func (q *Queries) InsertSiteSamples(ctx context.Context, arg InsertSiteSamplesParams) error {
+	_, err := q.db.Exec(ctx, insertSiteSamples,
+		arg.At,
+		arg.Seconds,
+		arg.SiteIds,
+		arg.Answered,
+		arg.Redirected,
+		arg.Refused,
+		arg.Failed,
+		arg.Sent,
+		arg.Time1,
+		arg.Time2,
+		arg.Time3,
+		arg.Time4,
+		arg.Time5,
+		arg.Time6,
+		arg.Time7,
+		arg.Time8,
+		arg.NodeID,
 	)
 	return err
 }
@@ -287,6 +366,25 @@ func (q *Queries) RollUpServerSamples(ctx context.Context, since time.Time) erro
 	return err
 }
 
+const rollUpSiteSamples = `-- name: RollUpSiteSamples :exec
+INSERT INTO site_samples (site_id, minutes, at, seconds, answered, redirected, refused, failed, sent,
+    time1, time2, time3, time4, time5, time6, time7, time8)
+SELECT site_id, 60, date_bin('1 hour', m.at, 'epoch'), sum(seconds), sum(answered), sum(redirected), sum(refused), sum(failed), sum(sent),
+    sum(time1), sum(time2), sum(time3), sum(time4), sum(time5), sum(time6), sum(time7), sum(time8)
+FROM site_samples m
+WHERE m.minutes = 1 AND m.at >= $1
+GROUP BY 1, 3
+ON CONFLICT (site_id, minutes, at) DO UPDATE SET
+    seconds = EXCLUDED.seconds, answered = EXCLUDED.answered, redirected = EXCLUDED.redirected, refused = EXCLUDED.refused,
+    failed = EXCLUDED.failed, sent = EXCLUDED.sent, time1 = EXCLUDED.time1, time2 = EXCLUDED.time2, time3 = EXCLUDED.time3,
+    time4 = EXCLUDED.time4, time5 = EXCLUDED.time5, time6 = EXCLUDED.time6, time7 = EXCLUDED.time7, time8 = EXCLUDED.time8
+`
+
+func (q *Queries) RollUpSiteSamples(ctx context.Context, since time.Time) error {
+	_, err := q.db.Exec(ctx, rollUpSiteSamples, since)
+	return err
+}
+
 const serverPoints = `-- name: ServerPoints :many
 SELECT date_bin(make_interval(secs => $1), at, 'epoch')::timestamptz AS step_at,
     (sum(cpu * seconds) / sum(seconds))::float8 AS cpu,
@@ -300,6 +398,7 @@ SELECT date_bin(make_interval(secs => $1), at, 'epoch')::timestamptz AS step_at,
     (sum(network_received) / sum(seconds))::bigint AS network_received,
     (sum(network_sent) / sum(seconds))::bigint AS network_sent,
     sum(memory_kills)::integer AS memory_kills,
+    sum(seconds)::bigint AS seconds,
     (array_agg(disks ORDER BY at DESC))[1]::jsonb AS disks
 FROM server_samples
 WHERE node_id = $2 AND minutes = $3 AND at >= $4 AND at < $5
@@ -328,6 +427,7 @@ type ServerPointsRow struct {
 	NetworkReceived int64
 	NetworkSent     int64
 	MemoryKills     int32
+	Seconds         int64
 	Disks           []byte
 }
 
@@ -360,7 +460,249 @@ func (q *Queries) ServerPoints(ctx context.Context, arg ServerPointsParams) ([]S
 			&i.NetworkReceived,
 			&i.NetworkSent,
 			&i.MemoryKills,
+			&i.Seconds,
 			&i.Disks,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const serverRequests = `-- name: ServerRequests :many
+SELECT date_bin(make_interval(secs => $1), s.at, 'epoch')::timestamptz AS step_at,
+    sum(s.answered + s.redirected + s.refused + s.failed)::bigint AS requests, sum(s.failed)::bigint AS failed
+FROM site_samples s
+JOIN sites i ON i.id = s.site_id
+JOIN hosting_accounts a ON a.id = i.account_id
+WHERE a.node_id = $2 AND s.minutes = $3 AND s.at >= $4 AND s.at < $5
+GROUP BY 1
+ORDER BY 1
+`
+
+type ServerRequestsParams struct {
+	Step    float64
+	NodeID  uuid.UUID
+	Minutes int16
+	Since   time.Time
+	Until   time.Time
+}
+
+type ServerRequestsRow struct {
+	StepAt   time.Time
+	Requests int64
+	Failed   int64
+}
+
+// The requests to all sites of a server in each step.
+func (q *Queries) ServerRequests(ctx context.Context, arg ServerRequestsParams) ([]ServerRequestsRow, error) {
+	rows, err := q.db.Query(ctx, serverRequests,
+		arg.Step,
+		arg.NodeID,
+		arg.Minutes,
+		arg.Since,
+		arg.Until,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ServerRequestsRow{}
+	for rows.Next() {
+		var i ServerRequestsRow
+		if err := rows.Scan(&i.StepAt, &i.Requests, &i.Failed); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const siteAndServer = `-- name: SiteAndServer :one
+SELECT s.id, s.name, s.account_id, a.node_id
+FROM sites s
+JOIN hosting_accounts a ON a.id = s.account_id
+WHERE s.id = $1 AND s.removed_at IS NULL AND a.removed_at IS NULL
+`
+
+type SiteAndServerRow struct {
+	ID        uuid.UUID
+	Name      string
+	AccountID uuid.UUID
+	NodeID    uuid.UUID
+}
+
+// A site that is not removed, and the server that it is on.
+func (q *Queries) SiteAndServer(ctx context.Context, id uuid.UUID) (SiteAndServerRow, error) {
+	row := q.db.QueryRow(ctx, siteAndServer, id)
+	var i SiteAndServerRow
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.AccountID,
+		&i.NodeID,
+	)
+	return i, err
+}
+
+const sitePoints = `-- name: SitePoints :many
+SELECT date_bin(make_interval(secs => $1), n.at, 'epoch')::timestamptz AS step_at,
+    sum(n.seconds)::bigint AS seconds,
+    coalesce(sum(s.answered), 0)::bigint AS answered, coalesce(sum(s.redirected), 0)::bigint AS redirected,
+    coalesce(sum(s.refused), 0)::bigint AS refused, coalesce(sum(s.failed), 0)::bigint AS failed, coalesce(sum(s.sent), 0)::bigint AS sent,
+    coalesce(sum(s.time1), 0)::bigint AS time1, coalesce(sum(s.time2), 0)::bigint AS time2,
+    coalesce(sum(s.time3), 0)::bigint AS time3, coalesce(sum(s.time4), 0)::bigint AS time4,
+    coalesce(sum(s.time5), 0)::bigint AS time5, coalesce(sum(s.time6), 0)::bigint AS time6,
+    coalesce(sum(s.time7), 0)::bigint AS time7, coalesce(sum(s.time8), 0)::bigint AS time8
+FROM server_samples n
+LEFT JOIN site_samples s ON s.site_id = $2 AND s.minutes = n.minutes AND s.at = n.at
+WHERE n.node_id = $3 AND n.minutes = $4 AND n.at >= $5 AND n.at < $6
+GROUP BY 1
+ORDER BY 1
+`
+
+type SitePointsParams struct {
+	Step    float64
+	SiteID  uuid.UUID
+	NodeID  uuid.UUID
+	Minutes int16
+	Since   time.Time
+	Until   time.Time
+}
+
+type SitePointsRow struct {
+	StepAt     time.Time
+	Seconds    int64
+	Answered   int64
+	Redirected int64
+	Refused    int64
+	Failed     int64
+	Sent       int64
+	Time1      int64
+	Time2      int64
+	Time3      int64
+	Time4      int64
+	Time5      int64
+	Time6      int64
+	Time7      int64
+	Time8      int64
+}
+
+// What a site's visitors got in each step in which its server was measured.
+func (q *Queries) SitePoints(ctx context.Context, arg SitePointsParams) ([]SitePointsRow, error) {
+	rows, err := q.db.Query(ctx, sitePoints,
+		arg.Step,
+		arg.SiteID,
+		arg.NodeID,
+		arg.Minutes,
+		arg.Since,
+		arg.Until,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SitePointsRow{}
+	for rows.Next() {
+		var i SitePointsRow
+		if err := rows.Scan(
+			&i.StepAt,
+			&i.Seconds,
+			&i.Answered,
+			&i.Redirected,
+			&i.Refused,
+			&i.Failed,
+			&i.Sent,
+			&i.Time1,
+			&i.Time2,
+			&i.Time3,
+			&i.Time4,
+			&i.Time5,
+			&i.Time6,
+			&i.Time7,
+			&i.Time8,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const siteTotals = `-- name: SiteTotals :many
+SELECT i.id, i.name,
+    coalesce(sum(s.answered + s.redirected + s.refused + s.failed), 0)::bigint AS requests, coalesce(sum(s.failed), 0)::bigint AS failed,
+    coalesce(sum(s.time1), 0)::bigint AS time1, coalesce(sum(s.time2), 0)::bigint AS time2,
+    coalesce(sum(s.time3), 0)::bigint AS time3, coalesce(sum(s.time4), 0)::bigint AS time4,
+    coalesce(sum(s.time5), 0)::bigint AS time5, coalesce(sum(s.time6), 0)::bigint AS time6,
+    coalesce(sum(s.time7), 0)::bigint AS time7, coalesce(sum(s.time8), 0)::bigint AS time8
+FROM sites i
+LEFT JOIN site_samples s ON s.site_id = i.id AND s.minutes = $1 AND s.at >= $2 AND s.at < $3
+WHERE i.account_id = $4 AND i.removed_at IS NULL
+GROUP BY i.id, i.name
+ORDER BY i.name
+`
+
+type SiteTotalsParams struct {
+	Minutes   int16
+	Since     time.Time
+	Until     time.Time
+	AccountID uuid.UUID
+}
+
+type SiteTotalsRow struct {
+	ID       uuid.UUID
+	Name     string
+	Requests int64
+	Failed   int64
+	Time1    int64
+	Time2    int64
+	Time3    int64
+	Time4    int64
+	Time5    int64
+	Time6    int64
+	Time7    int64
+	Time8    int64
+}
+
+// What the visitors of each of a project's sites got in some time.
+func (q *Queries) SiteTotals(ctx context.Context, arg SiteTotalsParams) ([]SiteTotalsRow, error) {
+	rows, err := q.db.Query(ctx, siteTotals,
+		arg.Minutes,
+		arg.Since,
+		arg.Until,
+		arg.AccountID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SiteTotalsRow{}
+	for rows.Next() {
+		var i SiteTotalsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Requests,
+			&i.Failed,
+			&i.Time1,
+			&i.Time2,
+			&i.Time3,
+			&i.Time4,
+			&i.Time5,
+			&i.Time6,
+			&i.Time7,
+			&i.Time8,
 		); err != nil {
 			return nil, err
 		}

@@ -13,14 +13,16 @@ import (
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	nodev1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/node/v1"
 	"github.com/yacineoualid/innkeeper/internal/agent/measure"
+	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
+	"github.com/yacineoualid/innkeeper/internal/hosting/site"
 )
 
 func TestMetrics(t *testing.T) {
 	now, took := time.Date(2026, 12, 24, 10, 1, 0, 1e6, time.UTC), time.Minute
 	m := newMetrics(func(kind string) []*agentv1.DesiredObject {
 		if kind != account.Kind {
-			t.Errorf("asked for %s", kind)
+			return nil
 		}
 		return []*agentv1.DesiredObject{
 			{Id: "a", Spec: &agentv1.DesiredObject_Account{Account: &agentv1.AccountSpec{Uid: 100000}}},
@@ -38,6 +40,9 @@ func TestMetrics(t *testing.T) {
 		}}, true
 	}
 	m.services = func(context.Context) []*agentv1.ServiceSample { return nil }
+	m.traffic = func(context.Context) (edgeapi.TrafficReport, error) {
+		return edgeapi.TrafficReport{}, edgeapi.ErrNotRunning
+	}
 
 	if m.report() != nil {
 		t.Error("a report without samples")
@@ -84,6 +89,62 @@ func TestMetrics(t *testing.T) {
 	if m.report() != nil {
 		t.Error("a sample of two seconds")
 	}
+}
+
+func TestRequests(t *testing.T) {
+	siteObject := func(id string, deleted bool, hosts ...string) *agentv1.DesiredObject {
+		s := &agentv1.SiteSpec{}
+		for _, h := range hosts {
+			s.Domains = append(s.Domains, &agentv1.SiteDomain{Name: h})
+		}
+		return &agentv1.DesiredObject{Id: id, Deleted: deleted, Spec: &agentv1.DesiredObject_Site{Site: s}}
+	}
+	m := newMetrics(func(kind string) []*agentv1.DesiredObject {
+		if kind != site.Kind {
+			t.Errorf("asked for %s", kind)
+		}
+		return []*agentv1.DesiredObject{
+			siteObject("shop", false, "shop.test", "www.shop.test"), siteObject("quiet", false, "quiet.test"), siteObject("gone", true, "gone.test"),
+		}
+	})
+	var report edgeapi.TrafficReport
+	var broken error
+	m.traffic = func(context.Context) (edgeapi.TrafficReport, error) { return report, broken }
+	hosts := func(n uint64) map[string]edgeapi.Traffic {
+		return map[string]edgeapi.Traffic{
+			"shop.test":     {Answers: [4]uint64{n, 0, 2 * n, n}, Times: [8]uint64{4 * n}, Bytes: 100 * n},
+			"www.shop.test": {Answers: [4]uint64{0, n, 0, 0}, Times: [8]uint64{0, n}},
+			"quiet.test":    {Answers: [4]uint64{7, 0, 0, 0}},
+			"gone.test":     {Answers: [4]uint64{n, 0, 0, 0}},
+			"db.test":       {Answers: [4]uint64{n, 0, 0, 0}}, // the database tools
+		}
+	}
+	want := func(what string, n uint64) {
+		t.Helper()
+		got := m.requests(t.Context())
+		if n == 0 {
+			if len(got) != 0 {
+				t.Errorf("%s: %v", what, got)
+			}
+			return
+		}
+		if len(got) != 1 || got[0].GetSiteId() != "shop" || got[0].GetAnswered() != n || got[0].GetRedirected() != n || got[0].GetRefused() != 2*n ||
+			got[0].GetFailed() != n || got[0].GetSentBytes() != 100*n || !slices.Equal(got[0].GetTimes(), []uint64{4 * n, n, 0, 0, 0, 0, 0, 0}) {
+			t.Errorf("%s: %v", what, got)
+		}
+	}
+	report = edgeapi.TrafficReport{Started: 1, Hosts: hosts(10)}
+	want("before the agent started", 0)
+	want("no visitors", 0)
+	report.Hosts = hosts(13)
+	want("three more", 3)
+	broken = edgeapi.ErrNotRunning
+	want("the edge is away", 0)
+	broken, report.Hosts = nil, hosts(15)
+	want("after it was away", 2)
+	report = edgeapi.TrafficReport{Started: 2, Hosts: hosts(20)}
+	delete(report.Hosts, "quiet.test")
+	want("it started again", 20)
 }
 
 func TestRunningServices(t *testing.T) {

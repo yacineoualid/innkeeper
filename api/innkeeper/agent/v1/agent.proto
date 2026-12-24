@@ -92,6 +92,23 @@ message MetricsSample {
   ServerSample server = 3;
   // Every project on the node.
   repeated ProjectSample projects = 4;
+  // The sites that had visitors.
+  repeated SiteSample sites = 5;
+}
+
+// SiteSample is what the edge answered to a site's visitors in a minute, on all
+// of its domains. Nothing in it is about the visitors.
+message SiteSample {
+  string site_id = 1;
+  // Answers by their status: 2xx, 3xx, 4xx and 5xx.
+  uint64 answered = 2;
+  uint64 redirected = 3;
+  uint64 refused = 4;
+  uint64 failed = 5;
+  uint64 sent_bytes = 6;
+  // How many answers began within 50, 100, 250 and 500 ms, within 1, 2.5 and
+  // 5 s, and later: each is in the first of these 8 steps that it fits.
+  repeated uint64 times = 7;
 }
 
 // ServerSample is what the node as a whole did in a minute. Amounts are the
