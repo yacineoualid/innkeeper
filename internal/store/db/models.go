@@ -212,6 +212,15 @@ type EnvironmentVariable struct {
 	UpdatedAt time.Time
 }
 
+type Firewall struct {
+	NodeID   uuid.UUID
+	Settings []byte
+	Cautious bool
+	Trial    []byte
+	TrialAt  *time.Time
+	ChosenAt time.Time
+}
+
 type HostingAccount struct {
 	ID             uuid.UUID
 	Name           string

@@ -13,11 +13,13 @@ import (
 	"log/slog"
 	"maps"
 	"net"
+	"net/netip"
 	"net/url"
 	"os"
 	"os/signal"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -35,6 +37,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/core"
 	"github.com/yacineoualid/innkeeper/internal/download"
 	"github.com/yacineoualid/innkeeper/internal/edges"
+	"github.com/yacineoualid/innkeeper/internal/firewall"
 	"github.com/yacineoualid/innkeeper/internal/hosting"
 	"github.com/yacineoualid/innkeeper/internal/hosting/catalog"
 	"github.com/yacineoualid/innkeeper/internal/identity"
@@ -337,6 +340,8 @@ type services struct {
 	backups *backups.Service
 	setup   *setup.Service
 	monitor *monitor.Service
+
+	firewall *firewall.Service
 }
 
 func newServices(ctx context.Context, o options, st *store.Store, keyring *secrets.Keyring, log *slog.Logger) (*services, error) {
@@ -389,7 +394,26 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 		},
 	}, log)
 	nodeSvc.OnMetrics(monitorSvc.Record)
-	return &services{jobs: runner, nodes: nodeSvc, hosting: hostingSvc, backups: backupSvc, setup: setupSvc, monitor: monitorSvc}, nil
+	firewallSvc := firewall.New(st, nodeSvc, firewall.Config{PanelPort: publicPort(o.listen), AgentPort: publicPort(o.agentListen)}, log)
+	nodeSvc.OnConnect(firewallSvc.Sync)
+	return &services{jobs: runner, nodes: nodeSvc, hosting: hostingSvc, backups: backupSvc, setup: setupSvc, monitor: monitorSvc, firewall: firewallSvc}, nil
+}
+
+// publicPort returns the port of an address to listen on, or 0 if only
+// programs on the server itself reach it.
+func publicPort(listen string) uint32 {
+	host, port, err := net.SplitHostPort(listen)
+	if err != nil || host == "localhost" {
+		return 0
+	}
+	if ip, err := netip.ParseAddr(host); err == nil && ip.IsLoopback() {
+		return 0
+	}
+	n, err := strconv.ParseUint(port, 10, 16)
+	if err != nil {
+		return 0
+	}
+	return uint32(n)
 }
 
 func serve(ctx context.Context, o options, log *slog.Logger) int {
@@ -434,6 +458,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 			hostingSvc.Register(server)
 			backupSvc.Register(server)
 			all.monitor.Register(server)
+			all.firewall.Register(server)
 		},
 	}, log)
 	if err != nil {
@@ -461,6 +486,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 	var background sync.WaitGroup
 	background.Go(func() { backupSvc.Run(serveCtx) })
 	background.Go(func() { all.monitor.Run(serveCtx) })
+	background.Go(func() { all.firewall.Run(serveCtx) })
 	agentErr := make(chan error, 1)
 	go func() {
 		err := nodeSvc.RunAgentListener(serveCtx, o.agentListen)

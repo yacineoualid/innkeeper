@@ -32,6 +32,8 @@ Usage:
                                     the token from the console's Servers page; "-"
                                     reads it from standard input
   innkeeperd run [flags]            Run the agent (systemd starts this)
+  innkeeperd firewall off           Turn Innkeeper's firewall off on this server, as root,
+                                    if it keeps you out
   innkeeperd facts                  Print this server's facts and checks as JSON
   innkeeperd version                Print the version
 `
@@ -83,6 +85,17 @@ func run(args []string) int {
 			fmt.Fprintln(os.Stderr, "innkeeperd:", err)
 			return 1
 		}
+		return 0
+	case "firewall":
+		if len(args) != 2 || args[1] != "off" {
+			fmt.Fprint(os.Stderr, "usage: innkeeperd firewall off (the console turns it on)\n")
+			return 2
+		}
+		if err := agent.TurnFirewallOff(context.Background()); err != nil {
+			fmt.Fprintln(os.Stderr, "innkeeperd: cannot turn the firewall off:", err)
+			return 1
+		}
+		fmt.Println("The firewall is off. It stays so until somebody chooses its settings anew in the console, on the server's page.")
 		return 0
 	case "version":
 		fmt.Println("innkeeperd", version.Get())

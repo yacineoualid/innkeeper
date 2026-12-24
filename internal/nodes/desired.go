@@ -391,6 +391,8 @@ func reportBytes(st *agentv1.ObjectStatus) []byte {
 		m = r.Edge
 	case *agentv1.ObjectStatus_ContainerApp:
 		m = r.ContainerApp
+	case *agentv1.ObjectStatus_Firewall:
+		m = r.Firewall
 	default:
 		return nil
 	}

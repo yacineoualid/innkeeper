@@ -6,6 +6,7 @@ package innkeeper.agent.v1;
 
 import "google/protobuf/duration.proto";
 import "google/protobuf/timestamp.proto";
+import "innkeeper/firewall/v1/firewall.proto";
 import "innkeeper/node/v1/node.proto";
 import "innkeeper/options/v1/options.proto";
 
@@ -235,6 +236,7 @@ message ObjectStatus {
   oneof report {
     EdgeReport edge = 7;
     ContainerAppReport container_app = 8;
+    FirewallReport firewall = 9;
   }
 }
 
@@ -249,6 +251,21 @@ message EdgeReport {
   repeated innkeeper.node.v1.EdgeCertificate certificates = 3;
   // How many certificates it has in all.
   int32 certificates_total = 4;
+}
+
+// FirewallReport is how the node's firewall is.
+message FirewallReport {
+  // Whether Innkeeper's own is on.
+  bool on = 1;
+  // The ports that sshd listens on, which are always open.
+  repeated uint32 ssh_ports = 2;
+  // Another firewall that runs, "ufw" or "firewalld", so that Innkeeper's is
+  // off, and the ports of the spec that it does not open.
+  string other = 3;
+  repeated FirewallPort other_closed = 4;
+  // Programs that can be reached from outside on ports that are not in the
+  // spec, which kept a cautious firewall off.
+  repeated innkeeper.firewall.v1.Listener listeners = 5;
 }
 
 // ContainerAppReport is how each service of a container app does, as the
@@ -360,6 +377,9 @@ message AgentRequest {
     DownloadBackupRequest download_backup = 37;
     StartOwnBackupRequest start_own_backup = 38;
     DeleteRepositoryRequest delete_repository = 39;
+    TryFirewallRequest try_firewall = 40;
+    EndFirewallTrialRequest end_firewall_trial = 41;
+    ReadListenersRequest read_listeners = 42;
   }
 }
 
@@ -397,6 +417,9 @@ message AgentResponse {
     ReadRestoreResponse read_restore = 36;
     DownloadBackupResponse download_backup = 37;
     DeleteRepositoryResponse delete_repository = 39;
+    TryFirewallResponse try_firewall = 40;
+    EndFirewallTrialResponse end_firewall_trial = 41;
+    ReadListenersResponse read_listeners = 42;
   }
 }
 
@@ -1005,6 +1028,7 @@ message DesiredObject {
     ProcessSpec process = 16;
     ContainerAppSpec container_app = 17;
     AppInstallationSpec app_installation = 18;
+    FirewallSpec firewall = 19;
   }
 }
 
@@ -1036,6 +1060,53 @@ message SshKey {
   string public_key = 2;
   // A name for people, written as the key's comment.
   string name = 3;
+}
+
+// FirewallSpec is what can be reached on the node from outside (ADR-0029,
+// decision 9). SSH is open besides, on the port that the node finds.
+message FirewallSpec {
+  bool on = 1;
+  repeated FirewallPort ports = 2;
+  // Nobody chose this, as on a new node: it is turned on only if no program
+  // that it would close can be reached from outside then. The node decides
+  // once.
+  bool cautious = 3;
+  // When somebody last chose something. A firewall that was turned off on the
+  // node itself stays off until somebody chooses anew.
+  google.protobuf.Timestamp chosen_at = 4;
+}
+
+// FirewallPort is an open port, or a range of them.
+message FirewallPort {
+  uint32 port = 1;
+  // The last one of a range; 0 for a single port.
+  uint32 last_port = 2;
+  innkeeper.firewall.v1.Protocol protocol = 3;
+  // The addresses that may use it, such as 192.0.2.0/24; empty for everyone.
+  repeated string from = 4;
+}
+
+// TryFirewallRequest has the node use other rules for a while. Unless a new
+// spec comes before, the node goes back to those it had, by itself and even if
+// the agent is gone.
+message TryFirewallRequest {
+  FirewallSpec spec = 1;
+  google.protobuf.Duration back_after = 2;
+}
+
+message TryFirewallResponse {}
+
+// EndFirewallTrialRequest has the node go back at once.
+message EndFirewallTrialRequest {}
+
+message EndFirewallTrialResponse {}
+
+// ReadListenersRequest asks which programs can be reached from outside, if no
+// firewall closes them.
+message ReadListenersRequest {}
+
+message ReadListenersResponse {
+  repeated innkeeper.firewall.v1.Listener listeners = 1;
 }
 
 // EdgeSpec is the settings of the node's edge, innkeeper-edge (ADR-0006).

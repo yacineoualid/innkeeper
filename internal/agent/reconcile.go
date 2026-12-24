@@ -76,6 +76,8 @@ type Result struct {
 	Edge *agentv1.EdgeReport
 	// Containers is how the services do, for a container app; nil otherwise.
 	Containers *agentv1.ContainerAppReport
+	// Firewall is how the node's firewall is, for that object; nil otherwise.
+	Firewall *agentv1.FirewallReport
 }
 
 func ready() Result { return Result{State: agentv1.ObjectState_OBJECT_STATE_READY} }
@@ -287,6 +289,8 @@ func (w *worker) reconcile(ctx context.Context, k key) {
 	switch {
 	case res.Edge != nil:
 		st.Report = &agentv1.ObjectStatus_Edge{Edge: res.Edge}
+	case res.Firewall != nil:
+		st.Report = &agentv1.ObjectStatus_Firewall{Firewall: res.Firewall}
 	case res.Containers != nil:
 		st.Report = &agentv1.ObjectStatus_ContainerApp{ContainerApp: res.Containers}
 	}

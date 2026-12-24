@@ -126,6 +126,7 @@ func New(cfg Config, log *slog.Logger) *Agent {
 			container.Kind: apps,
 
 			installation.Kind: newInstallations(procs, web),
+			FirewallKind:      newFirewall(),
 		}
 	}
 	if cfg.ResyncInterval == 0 {
