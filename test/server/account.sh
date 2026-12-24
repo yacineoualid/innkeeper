@@ -14,6 +14,7 @@
 #   account.sh mariadb|mariadb-attacks|postgres|postgres-attacks|tools|databases-gone NAME ...  the account's databases: see database.sh
 #   account.sh ssh-key|ssh NAME UID ...                 the account's SSH and SFTP: see ssh.sh
 #   account.sh process|process-files|process-health|process-attacks|process-gone NAME UID ...  its web apps, workers and jobs: see process.sh
+#   account.sh numbers-busy NAME UID                    something for its charts to show: see numbers.sh
 #   account.sh container|container-files|container-attacks|container-gone|catalogue|catalogue-open|catalogue-gone NAME UID ...  its container app: see container.sh
 #   account.sh wordpress-watch|wordpress|wordpress-gone NAME UID SITE ...  WordPress from the catalogue: see wordpress.sh
 #   account.sh wordpress-age|wordpress-moved|wordpress-updated|wordpress-trap|wordpress-old|wordpress-ticket NAME UID SITE ...  changes to it: see wordpress-changes.sh
@@ -43,7 +44,7 @@ expect() {
 	if [[ $2 == "$3" ]]; then ok "$1: $2"; else fail "$1: got '$2', want '$3'"; fi
 }
 usage() {
-	sed -n '7,28p' "$0" >&2
+	sed -n '7,29p' "$0" >&2
 	exit 2
 }
 
@@ -201,6 +202,9 @@ ssh-key | ssh)
 	;;
 process | process-files | process-health | process-attacks | process-gone)
 	exec bash "$(dirname "$0")/process.sh" "$@"
+	;;
+numbers-busy)
+	exec bash "$(dirname "$0")/numbers.sh" "$@"
 	;;
 container | container-files | container-attacks | container-gone | catalogue | catalogue-open | catalogue-gone)
 	exec bash "$(dirname "$0")/container.sh" "$@"

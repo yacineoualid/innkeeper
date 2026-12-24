@@ -1078,6 +1078,8 @@ test("shows an app that fails its health check, and restarts it", async () => {
   test.setTimeout(8 * 60_000);
   const item = processItem(app.name);
   systemCheck("process-health", account, uid, "bad");
+  // For the charts, two steps on.
+  systemCheck("numbers-busy", account, uid);
   // Three checks in a row, 30 seconds apart. Until then, it may show that it
   // restarted, after the crash above.
   await expect(item.getByText(/answered 500/).first()).toBeVisible({ timeout: 4 * 60_000 });
@@ -1107,6 +1109,52 @@ test("runs a Python app and a PHP worker", async () => {
       { timeout: 2_000 },
     );
   }).toPass({ timeout: 60_000 });
+});
+
+test("shows what the project and the server do", async () => {
+  test.skip(appPort === "", "no app was made");
+  test.setTimeout(12 * 60_000);
+  /** The numbers in a chart's table, newest first. */
+  const numbers = async (chart: string, column: number) => {
+    const figure = page.getByRole("figure", { name: chart, exact: true });
+    const table = figure.getByRole("table");
+    const opens = figure.getByText("As a table");
+    if ((await opens.count()) === 0) return []; // nothing measured yet
+    if ((await table.count()) === 0) await opens.click();
+    await table.locator("tbody tr").first().waitFor();
+    const cells = await table.locator(`tbody td:nth-of-type(${column})`).allTextContents();
+    return cells.map((c) => Number.parseFloat(c));
+  };
+  // A program of the project's was busy for more than two minutes.
+  await openProject();
+  await expect
+    .poll(async () => Math.max(...(await numbers("Processors", 1))), { timeout: 3 * 60_000 })
+    .toBeGreaterThan(0.5);
+  expect(Math.max(...(await numbers("Processors", 1)))).toBeLessThan(4);
+  expect((await numbers("Memory", 1)).length).toBeGreaterThan(0);
+  await expect(card("Use of the server").getByText(/^Allowance: [\d.]+$/)).toBeVisible();
+
+  await page.goto("/console/servers");
+  await page.getByRole("list", { name: "Servers" }).getByRole("link").first().click();
+  await expect(page.getByRole("meter", { name: "Memory" })).toBeVisible();
+  await expect(page.getByRole("meter", { name: "Disk /", exact: true })).toBeVisible();
+  const services = page.getByRole("list", { name: "Services" }).getByRole("listitem");
+  await expect(services).toHaveText([
+    /^The edge\s*Running$/,
+    /^Apache\s*Running$/,
+    /^MariaDB\s*Running$/,
+    /^PostgreSQL\s*Running$/,
+  ]);
+  const busy = Math.max(...(await numbers("Processors", 1)));
+  expect(busy).toBeGreaterThan(0);
+  expect(busy).toBeLessThanOrEqual(100);
+  // The hours are made from the minutes every 5 minutes.
+  await choose(card("Over time"), "Week");
+  await expect
+    // They are made every five minutes, and the page asks once a minute.
+    .poll(async () => (await numbers("Processors", 1)).length, { timeout: 7 * 60_000 })
+    .toBeGreaterThan(0);
+  await openProject();
 });
 
 test("runs scheduled jobs, by hand and on their schedule, within their time limit", async () => {
