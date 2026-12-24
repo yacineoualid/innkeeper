@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -162,11 +163,42 @@ func ids(objs []*agentv1.DesiredObject) []string {
 	return out
 }
 
+// noted keeps what the service's side of a connection calls back with.
+type noted struct {
+	mu  sync.Mutex
+	ids []uuid.UUID
+}
+
+func (n *noted) add(id uuid.UUID) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	n.ids = append(n.ids, id)
+}
+
+func (n *noted) all() []uuid.UUID {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return slices.Clone(n.ids)
+}
+
 func TestDesiredState(t *testing.T) {
 	h := newHarness(t, Config{HeartbeatInterval: time.Hour})
 	n := h.enroll(h.token(nodev1.NodeRole_NODE_ROLE_WEB), "web-1")
 	other := h.enroll(h.token(nodev1.NodeRole_NODE_ROLE_WEB), "web-2")
 	a, b, c := uuid.New(), uuid.New(), uuid.New()
+	// The services say so before any server connects.
+	var readied, deleted noted
+	h.svc.OnReady(KindAccount, func(_ context.Context, tx pgx.Tx, q *db.Queries, id uuid.UUID, _ time.Time) error {
+		if tx == nil || q == nil {
+			t.Error("no transaction")
+		}
+		readied.add(id)
+		return nil
+	})
+	h.svc.OnDeleted(KindAccount, func(_ context.Context, _ *db.Queries, id uuid.UUID, _ time.Time) error {
+		deleted.add(id)
+		return nil
+	})
 	h.put(n.id, accountObject(a, "alpha", 1, false), accountObject(b, "bravo", 1, false))
 	h.put(other.id, accountObject(c, "charlie", 1, false))
 
@@ -217,14 +249,6 @@ func TestDesiredState(t *testing.T) {
 
 	// What waits for an object to be ready runs with the report, and only
 	// for the object as it is asked for now.
-	var readied []uuid.UUID
-	h.svc.OnReady(KindAccount, func(_ context.Context, tx pgx.Tx, q *db.Queries, id uuid.UUID, _ time.Time) error {
-		if tx == nil || q == nil {
-			t.Error("no transaction")
-		}
-		readied = append(readied, id)
-		return nil
-	})
 	conn.status(KindAccount, a, 1, agentv1.ObjectState_OBJECT_STATE_READY, "", "")
 	conn.status(KindAccount, uuid.New(), 1, agentv1.ObjectState_OBJECT_STATE_READY, "", "")
 	conn.status(KindAccount, a, 2, agentv1.ObjectState_OBJECT_STATE_DEGRADED, "", "")
@@ -233,16 +257,11 @@ func TestDesiredState(t *testing.T) {
 		o, _ := h.nodeObject(n.id, a)
 		return o.State == "ready" && o.ObservedGeneration == 2
 	})
-	if !slices.Equal(readied, []uuid.UUID{a}) {
-		t.Errorf("ready %v, want %s once", readied, a)
+	if got := readied.all(); !slices.Equal(got, []uuid.UUID{a}) {
+		t.Errorf("ready %v, want %s once", got, a)
 	}
 
 	// A tombstone goes out; the node's confirmation clears it.
-	var deleted []uuid.UUID
-	h.svc.OnDeleted(KindAccount, func(_ context.Context, _ *db.Queries, id uuid.UUID, _ time.Time) error {
-		deleted = append(deleted, id)
-		return nil
-	})
 	h.put(n.id, accountObject(b, "bravo", 2, true))
 	ds = conn.desired()
 	if !slices.Equal(ids(ds.GetObjects()), []string{"bravo@2-deleted"}) || ds.GetRevision() != 4 {
@@ -251,13 +270,13 @@ func TestDesiredState(t *testing.T) {
 	conn.status(KindAccount, b, 1, agentv1.ObjectState_OBJECT_STATE_DELETED, "", "")
 	conn.status(KindAccount, b, 2, agentv1.ObjectState_OBJECT_STATE_DELETED, "", "")
 	waitFor(t, "the tombstone to clear", func() bool { _, ok := h.nodeObject(n.id, b); return !ok })
-	if !slices.Equal(deleted, []uuid.UUID{b}) || h.getNode(n.id).CompactedRevision != 4 {
-		t.Errorf("deleted %v, compacted revision %d; want bravo and 4", deleted, h.getNode(n.id).CompactedRevision)
+	if got := deleted.all(); !slices.Equal(got, []uuid.UUID{b}) || h.getNode(n.id).CompactedRevision != 4 {
+		t.Errorf("deleted %v, compacted revision %d; want bravo and 4", got, h.getNode(n.id).CompactedRevision)
 	}
 	// A deleted report on a live object only records it.
 	conn.status(KindAccount, a, 2, agentv1.ObjectState_OBJECT_STATE_DELETED, "", "")
 	waitFor(t, "the status", func() bool { o, _ := h.nodeObject(n.id, a); return o.State == "deleted" })
-	if _, ok := h.nodeObject(n.id, a); !ok || len(deleted) != 1 {
+	if _, ok := h.nodeObject(n.id, a); !ok || len(deleted.all()) != 1 {
 		t.Error("a live object was cleared")
 	}
 
