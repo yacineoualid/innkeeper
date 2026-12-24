@@ -324,6 +324,11 @@ For the owner, besides the reviews:
   - *The server checks*: a neighbour against a backup that runs, names that are commands in both database engines, and a bucket of a real S3 server with a thief (`thief.sh`, `s3.py`).
   - **How it was tried** (2026-12-24): the whole browser test but its step on applied limits, 48 steps in one run each, on a fresh Ubuntu 24.04 and a fresh AlmaLinux 9.9. By hand on Ubuntu: a file of 4 TB and a locked table, with the clock's record moved by three hours; a disk of 1.5 GB for more than that; 400,000 files, for which restic took 311 MB; hostile databases, also loaded from downloads; a bucket emptied by a thief, one night more, and the rescue with rclone. On both: one reading's sandbox looking for another's password, before and after. Not tried: a real provider's bucket, SELinux, a server without memory (a unit test has it), and a backup that really takes hours.
   - *Next*: slice 10 of the [P1 plan](p1-plan.md).
+- P1 slice 10 (monitoring, alerts, firewall and Guard), [ADR-0029](adr/0029-monitoring-firewall-and-guard.md), its five questions decided by the owner on 2026-12-24 as recommended (PR #83). First pull request: **what servers and projects do, as charts** ([guide](admin/monitoring.md)).
+  - The agent measures once a minute (`internal/agent/measure`): processors, load, memory, swap, disks with their files, network, programs ended for lack of memory, and whether the edge, Apache and the databases run. For each project it reads the kernel's own accounts of its slice. It keeps an hour while the control plane is away.
+  - The control plane keeps minutes for 2 days and hours for 90 in PostgreSQL (migration 00029, `internal/monitor`). They are not in Innkeeper's own backup.
+  - Console: a page for each server. Panel: a project's use of the server. The charts are a new part of `@innkeeper/ui` (`LineChart`), without a library, for keyboards and as tables, in colours that were checked for colour blindness in both themes.
+  - Limits: what MariaDB and PostgreSQL do for a project is not in its numbers, as they serve all together. A project's disk use comes with quotas.
 
 ## Next (P0)
 
