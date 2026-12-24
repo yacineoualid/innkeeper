@@ -16,12 +16,14 @@ on:
       - .github/workflows/server-checks.yml
       - cmd/**
       - internal/agent/**
+      - internal/backups/**
       - internal/cage/**
       - internal/corecmd/**
       - internal/edge/**
       - internal/edges/**
       - internal/hosting/**
       - internal/nodes/**
+      - internal/rebuild/**
       - internal/setup/**
       - internal/webfs/**
       - packaging/**
@@ -35,12 +37,14 @@ on:
       - .github/workflows/server-checks.yml
       - cmd/**
       - internal/agent/**
+      - internal/backups/**
       - internal/cage/**
       - internal/corecmd/**
       - internal/edge/**
       - internal/edges/**
       - internal/hosting/**
       - internal/nodes/**
+      - internal/rebuild/**
       - internal/setup/**
       - internal/webfs/**
       - packaging/**
@@ -109,7 +113,7 @@ jobs:
     name: Ubuntu 24.04
     needs: build
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     permissions:
       contents: read
       actions: read # download this run's artefacts

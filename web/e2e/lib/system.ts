@@ -12,15 +12,20 @@ export const canCheckSystem = settings.systemCheck !== "";
  * output when a check fails.
  */
 export function systemCheck(...args: string[]): string {
+  // Long enough for the edge to get a certificate and for the attacks, some
+  // of which wait for the agent to look again, to run.
+  return systemCheckFor(5, ...args);
+}
+
+/** systemCheck for what may take some minutes more. */
+export function systemCheckFor(minutes: number, ...args: string[]): string {
   const [command, ...prefix] = settings.systemCheck.split(/\s+/);
   if (!command) throw new Error("IK_SYSTEM_CHECK is not set");
   try {
     return execFileSync(command, [...prefix, ...args], {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
-      // Long enough for the edge to get a certificate and for the attacks,
-      // some of which wait for the agent to look again, to run.
-      timeout: 300_000,
+      timeout: minutes * 60_000,
     });
   } catch (e) {
     const out = e as { stdout?: string; stderr?: string; message: string };

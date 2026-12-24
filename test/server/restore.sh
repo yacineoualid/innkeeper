@@ -75,7 +75,7 @@ psql_in() { (cd / && runuser -u postgres -- psql -X -q -At -v ON_ERROR_STOP=1 -p
 # is in them.
 files() {
 	(
-		cd "$1"
+		cd "$1" || exit # nor look at the whole server instead
 		find . -type d -printf '%y %m %U:%G %p\n' | sort -k4
 		find . -type l -printf '%y %U:%G %p -> %l\n' | sort -k3
 		# To the second, as a backup has the times: a half one counts as a whole.
@@ -219,7 +219,11 @@ FLIP
 	end)
 		systemctl stop ik-restore-swap 2>/dev/null || true
 		if [[ -L /home/$name/sites/$site ]]; then rm "/home/$name/sites/$site"; fi
-		if [[ -d /home/$name/sites/$site.away && ! -e /home/$name/sites/$site ]]; then mv -T "/home/$name/sites/$site.away" "/home/$name/sites/$site"; fi
+		if [[ -d /home/$name/sites/$site.away ]]; then
+			# It was away just when a restore needed it, which then made a new one.
+			rm -rf "/home/${name:?}/sites/${site:?}"
+			mv -T "/home/$name/sites/$site.away" "/home/$name/sites/$site"
+		fi
 		if diff <(files "$target") "$keep/other" >/dev/null; then ok "nothing of $other's was changed"; else fail "$target was changed: $(diff <(files "$target") "$keep/other" | head -n 5)"; fi
 		expect "what the restores left with $other" "$(find "/home/$other" -name '.innkeeper-restore-*' | wc -l)" 0
 		find "/home/$name/sites" -name '.innkeeper-restore-*' -prune -exec rm -rf {} +
@@ -285,9 +289,10 @@ check_app_back() {
 
 # whole_files: the files of the whole home, but for what its programs write
 # while they run, and the copies for undoing WordPress updates, which no backup
-# has.
+# has. The web servers' group is by name, as a rebuilt server may give it another
+# number.
 whole_files() {
-	files "/home/$name" | grep -avE " \./(\.innkeeper/wordpress/[a-z]+/copy|\.cache|\.npm|\.php/sessions|sites/[a-z]+/storage/(logs|framework)|sites/[a-z]+/public/wp-content/(cache|upgrade))(/|$)"
+	files "/home/$name" | sed "s/:$(getent group innkeeper-web | cut -d: -f3) /:web /" | grep -avE " \./(\.innkeeper/wordpress/[a-z]+/copy|\.cache|\.npm|\.php/sessions|sites/[a-z]+/storage/(logs|framework)|sites/[a-z]+/public/wp-content/(cache|upgrade))(/|$)"
 }
 
 # own_databases: its databases with what their users may do, and what is in

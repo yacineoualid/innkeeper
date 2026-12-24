@@ -543,7 +543,8 @@ backup-gone)
 	;;
 backup-deleted)
 	(($# == 4)) || usage
-	expect "projects' backups in $4" "$(find "$4/projects" -mindepth 1 -maxdepth 1 | wc -l)" 0
+	line="SELECT DISTINCT b.account_id FROM backups b JOIN hosting_accounts a ON a.id = b.account_id WHERE a.removed_at IS NULL AND b.state = 'succeeded'"
+	expect "the projects with backups in $4" "$(find "$4/projects" -mindepth 1 -maxdepth 1 -printf '%f\n' | sort | xargs)" "$(cd / && runuser -u postgres -- psql -X -q -At -d innkeeper -c "$line" | sort | xargs)"
 	expect "backups of Innkeeper itself" "$(find "$4/control-plane" -mindepth 2 -maxdepth 2 -name config | wc -l)" 1
 	if [[ -f $4/.innkeeper-backups ]]; then ok "$4 has its marker"; else fail "$4 has no marker"; fi
 	;;

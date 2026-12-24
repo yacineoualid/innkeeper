@@ -23,6 +23,7 @@
 #   account.sh backup-place-away|backup-place-back NAME UID DIRECTORY  the place for backups is away, and back: see backup.sh
 #   account.sh mail NAME UID ADDRESS SUBJECT TEXT...    an email of the control plane's: see mail.sh
 #   account.sh restore-change|restore-watch|restore-back|restore-beside|restore-swap|restore-app-change|restore-app-back|whole-before|whole-watch|whole-after NAME UID ...  backups put back: see restore.sh
+#   account.sh server-kit|server-lost|server-back|server-refuses NAME UID ...  the server lost, and rebuilt from its backups: see rebuild.sh
 #
 # CPU is in percent. Each check prints "ok" or "FAIL" with what it found;
 # the script exits 1 when any fails.
@@ -41,7 +42,7 @@ expect() {
 	if [[ $2 == "$3" ]]; then ok "$1: $2"; else fail "$1: got '$2', want '$3'"; fi
 }
 usage() {
-	sed -n '7,25p' "$0" >&2
+	sed -n '7,26p' "$0" >&2
 	exit 2
 }
 
@@ -220,6 +221,9 @@ mail)
 	;;
 restore-change | restore-watch | restore-back | restore-beside | restore-swap | restore-app-change | restore-app-back | whole-before | whole-watch | whole-after)
 	exec bash "$(dirname "$0")/restore.sh" "$@"
+	;;
+server-kit | server-lost | server-back | server-refuses)
+	exec bash "$(dirname "$0")/rebuild.sh" "$@"
 	;;
 cage)
 	(($# == 3)) || usage

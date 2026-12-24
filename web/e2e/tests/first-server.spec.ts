@@ -14,7 +14,7 @@ import {
 } from "@playwright/test";
 import { addVirtualAuthenticator } from "../lib/passkey.ts";
 import { settings } from "../lib/settings.ts";
-import { canCheckSystem, systemCheck } from "../lib/system.ts";
+import { canCheckSystem, systemCheck, systemCheckFor } from "../lib/system.ts";
 
 /**
  * The P0 exit check (plan §11.3), on a freshly installed server: create the
@@ -34,6 +34,8 @@ test.describe.configure({ mode: "serial" });
 const admin = { name: "Ada Admin", email: "ada@example.com" };
 const backupDirectory = "/var/backups/innkeeper";
 let backedUp = false;
+// The recovery kit, as the owner downloaded it.
+let recoveryKit = "";
 // The relay for the control plane's emails, which mail.sh starts.
 const relay = {
   host: "mail.innkeeper.test",
@@ -1675,6 +1677,7 @@ test("backs Innkeeper itself up, and gives the owner the recovery kit", async ()
   const repository = /restic -r (\S+) restore latest/.exec(kit)?.[1] ?? "";
   expect(kit).toContain(`by ${admin.name}`);
   systemCheck("own-backup", account, uid, backupDirectory, key, repository);
+  recoveryKit = Buffer.from(kit).toString("base64");
   await page.goto("/console");
   await expect(page.getByRole("heading", { name: "Backups" })).toBeVisible();
   await expect(page.getByText(/^Nobody has the recovery kit yet/)).toHaveCount(0);
@@ -2037,7 +2040,7 @@ test("removes the project after a last backup, and puts it back as it was", asyn
   systemCheck("whole-after", account, uid, box.name, ...domains);
   await openProject();
   const put = card("Backups").getByRole("region", { name: "Put back" }).getByRole("listitem");
-  await expect(put.first()).toContainText("all of the removed project");
+  await expect(put.first()).toContainText("the whole project");
   await expect(put.first().getByText("Done", { exact: true })).toBeVisible();
   await expect(siteItem(press.name).getByText("Ready", { exact: true }).first()).toBeVisible({
     timeout: 60_000,
@@ -2048,6 +2051,65 @@ test("removes the project after a last backup, and puts it back as it was", asyn
   await expect(newest.first()).toContainText("Nightly");
   await expect(newest.first().getByText("Done", { exact: true })).toBeVisible({
     timeout: 5 * 60_000,
+  });
+});
+
+test("rebuilds the lost server from its backups, with the recovery kit", async () => {
+  test.skip(recoveryKit === "" || boxPort === "", "there is no recovery kit");
+  test.setTimeout(45 * 60_000);
+  const domains = [site.domain, phpSite.domain, app.domain, box.domain, press.domain, lara.domain];
+  systemCheck("server-kit", account, uid, recoveryKit);
+  systemCheck("server-refuses", account, uid);
+
+  const backUp = async (project: string) => {
+    await openProject(project);
+    await card("Backups").getByRole("button", { name: "Back up now" }).click();
+    const newest = card("Backups").getByRole("list", { name: "Backups" }).getByRole("listitem");
+    await expect(newest.first()).toContainText("By hand");
+    await expect(newest.first().getByText("Done", { exact: true })).toBeVisible({
+      timeout: 5 * 60_000,
+    });
+  };
+  // The second project gets its first backup, and with it a password, which
+  // Innkeeper's own backup must have. The first gets one more afterwards,
+  // which Innkeeper does not know of when it comes back.
+  await backUp(victim.account);
+  await page.goto("/console/settings");
+  const start = card("Innkeeper itself").getByRole("button", { name: "Back Innkeeper up now" });
+  await expect(start).toBeEnabled({ timeout: 2 * 60_000 }); // it may do so by itself just now
+  await start.click();
+  await expect(start).toBeDisabled();
+  await expect(start).toBeEnabled({ timeout: 2 * 60_000 });
+  systemCheck("whole-before", account, uid, box.name, ...domains);
+  await backUp(account);
+
+  systemCheckFor(10, "server-lost", account, uid);
+  systemCheckFor(25, "server-back", account, uid, appPort);
+
+  // Whoever was signed in signs in again, with the same passkey.
+  await page.goto("/console");
+  await page.getByRole("button", { name: "Sign in with a passkey" }).click();
+  await expect(page.getByRole("button", { name: `Account: ${admin.name}` })).toBeVisible();
+  await page.goto("/console/accounts");
+  for (const project of [account, victim.account]) {
+    await expect(accountItem(project).getByText("Ready", { exact: true })).toBeVisible();
+  }
+  systemCheck("whole-after", account, uid, box.name, ...domains);
+  await openProject();
+  const put = card("Backups").getByRole("region", { name: "Put back" }).getByRole("listitem");
+  await expect(put.first()).toContainText("the whole project");
+  await expect(put.first().getByText("Done", { exact: true })).toBeVisible();
+
+  // The third was never backed up: it is there, but closed until somebody
+  // decides.
+  await openProject(trap.account);
+  await expect(page.getByText(/there is no backup of the project/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Let it run as it is" }).click();
+  await expect(page.getByText(/there is no backup of the project/)).toHaveCount(0);
+  await page.goto("/console/accounts");
+  await expect(accountItem(trap.account).getByText("Ready", { exact: true })).toBeVisible({
+    timeout: 60_000,
   });
 });
 
