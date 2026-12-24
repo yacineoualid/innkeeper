@@ -1456,7 +1456,10 @@ async function visit(address: string, check: (tab: Page) => Promise<void>) {
   const server = settings.httpsAt || new URL(settings.baseURL).hostname;
   const browser = await chromium.launch({
     executablePath: settings.chromium,
-    args: [`--host-resolver-rules=MAP ${new URL(address).hostname}:443 ${server}`, "--no-proxy-server"],
+    args: [
+      `--host-resolver-rules=MAP ${new URL(address).hostname}:443 ${server}`,
+      "--no-proxy-server",
+    ],
   });
   try {
     const tab = await (await browser.newContext({ ignoreHTTPSErrors: true })).newPage();
@@ -2185,6 +2188,13 @@ test("closes the server to the outside, and goes back if nobody keeps it", async
   // Innkeeper came.
   await expect(firewall.getByRole("table")).toBeVisible();
   await expect(state("Applying")).toHaveCount(0, { timeout: 60_000 });
+  // The system may have a firewall that runs. Innkeeper leaves it alone, and
+  // comes on by itself once that is off.
+  if ((await firewall.getByText(/^This server has (ufw|firewalld)/).count()) > 0) {
+    systemCheck("firewall-other-off", account, uid);
+    const button = firewall.getByRole("button", { name: "Turn the firewall on" });
+    await expect(state("On").or(button)).toBeVisible({ timeout: 180_000 });
+  }
   if ((await state("On").count()) === 0) await turnOn();
   systemCheck("outside-reach", account, uid, "22,80,443", "4711,8444,3306,5432");
 

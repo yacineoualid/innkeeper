@@ -19,6 +19,9 @@
 #   firewall.sh firewall-flush NAME UID
 #       the firewall's rules are gone, as after a restart of nftables's own
 #       service
+#   firewall.sh firewall-other-off NAME UID
+#       the system's own firewall is turned off, so that Innkeeper's comes on;
+#       the agent starts again, as it looks only every ten minutes
 #   firewall.sh firewall-off NAME UID
 #       turned off on the server itself
 #
@@ -36,7 +39,7 @@ fail() {
 	failures=$((failures + 1))
 }
 usage() {
-	sed -n '9,23p' "$0" >&2
+	sed -n '9,30p' "$0" >&2
 	exit 2
 }
 
@@ -99,6 +102,12 @@ firewall-agent)
 firewall-flush)
 	nft delete table inet innkeeper-firewall
 	ok "the rules are gone"
+	;;
+firewall-other-off)
+	if command -v ufw >/dev/null; then ufw disable >/dev/null; fi
+	if [[ $(systemctl is-active firewalld.service) == active ]]; then systemctl disable --now firewalld.service; fi
+	systemctl restart innkeeperd.service
+	ok "the system's own firewall is off"
 	;;
 firewall-off)
 	innkeeperd firewall off
