@@ -22,6 +22,7 @@
 #
 # The browser test has the bucket's address and key, too.
 set -euo pipefail
+export LC_ALL=C.UTF-8 # sort, and messages, alike on every system
 
 state=/var/lib/ik-server-checks/s3
 host=s3.innkeeper.test
@@ -114,6 +115,8 @@ start_bucket() {
 	install -d -m 700 "$state"
 	install -d "$state/files" "$state/versions"
 	install -m 755 "$tools/versitygw" "$state/versitygw" # the server may lose the tools' folder
+	# SELinux lets systemd start no program that is labelled as data.
+	if selinuxenabled 2>/dev/null; then chcon -t bin_t "$state/versitygw"; fi
 	openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj "/CN=$host" -keyout "$state/key.pem" -out "$state/s3.csr" 2>/dev/null
 	openssl x509 -req -in "$state/s3.csr" -CA "$ca/ca.pem" -CAkey "$ca/ca.key" -CAcreateserial -days 30 \
 		-extfile <(printf 'subjectAltName=DNS:%s\n' "$host") -out "$state/cert.pem" 2>/dev/null
@@ -144,7 +147,13 @@ bucket-start)
 	start_bucket
 	;;
 bucket-thief)
-	n=$(ask count)
+	# A new place gets a backup of Innkeeper itself at once, beside the project's.
+	n=0 still=0
+	for ((i = 0; i < 90 && still < 5; i++)); do
+		sleep 1
+		was=$n n=$(ask count)
+		if [[ $n == "$was" && $(systemctl show -p ActiveState --value innkeeper-backup-own.service) == inactive ]]; then still=$((still + 1)); else still=0; fi
+	done
 	if ((n >= 5)); then ok "the bucket has $n files"; else fail "the bucket has only $n files"; fi
 	# Its times are whole seconds.
 	sleep 2

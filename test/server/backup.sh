@@ -38,6 +38,7 @@
 # Each check prints "ok" or "FAIL" with what it found; the script exits 1
 # when any fails.
 set -euo pipefail
+export LC_ALL=C.UTF-8 # sort, and messages, alike on every system
 
 state=/var/lib/innkeeper/backup
 restic=/opt/innkeeper/tools/restic-0.20.0
@@ -581,6 +582,7 @@ check_own() {
 	if journalctl -q -b --no-pager 2>/dev/null | grep -qF -- "$key"; then fail "the recovery key is in the journal"; else ok "the recovery key is not in the journal"; fi
 	if pg pg_dump innkeeper | grep -qF -- "$key"; then fail "the recovery key is in the database"; else ok "nor in the database"; fi
 	expect "the service's user" "$(systemctl show -p User --value innkeeper-backup-own.service)" innkeeper-backup
+	expect "how it ended" "$(systemctl show -p Result --value innkeeper-backup-own.service)" success
 	expect "its capabilities" "$(systemctl show -p CapabilityBoundingSet --value innkeeper-backup-own.service)" ""
 	rm -rf -- "${work:?}"
 }
