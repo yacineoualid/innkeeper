@@ -126,7 +126,7 @@ func New(cfg Config, log *slog.Logger) *Agent {
 			process.Kind:   procs,
 			container.Kind: apps,
 
-			installation.Kind: newInstallations(procs, web),
+			installation.Kind: newInstallations(procs, web, dbs),
 			FirewallKind:      fw,
 			GuardKind:         newGuard(fw.sshPorts),
 		}

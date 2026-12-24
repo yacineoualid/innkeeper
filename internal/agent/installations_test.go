@@ -29,6 +29,10 @@ type installTest struct {
 	// toolErr is what downloading a tool answers, and asked which were.
 	toolErr error
 	asked   []string
+	// mariadbErr is what making MariaDB ready answers, and mariadbs how often
+	// it was asked for.
+	mariadbErr error
+	mariadbs   int
 }
 
 func newInstallTest(t *testing.T) *installTest {
@@ -48,6 +52,13 @@ func newInstallTest(t *testing.T) *installTest {
 	h.installations = &installations{
 		procs: procs, wordpress: newWordPress(procs), sites: &sites{users: users, root: root, fchown: func(int, int, int) error { return nil }},
 		tool: func(_ context.Context, tool string) error { h.asked = append(h.asked, tool); return h.toolErr },
+		mariadb: func(context.Context) error {
+			if calls := h.units.calls; slices.ContainsFunc(calls, func(c string) bool { return strings.HasPrefix(c, "start") }) {
+				t.Error("the installation started before MariaDB was ready")
+			}
+			h.mariadbs++
+			return h.mariadbErr
+		},
 	}
 	return h
 }
@@ -188,8 +199,15 @@ func TestInstallationFails(t *testing.T) {
 		t.Errorf("%+v", r)
 	}
 	h.toolErr = nil
-	if r := h.Apply(bg, installObject(1)); r.State != agentv1.ObjectState_OBJECT_STATE_PROGRESSING {
+	// The database's server is there first: the cage would not show its
+	// socket otherwise.
+	h.mariadbErr = errors.New("no\nroom")
+	if r := h.Apply(bg, installObject(1)); r.Reason != "MariaDB" || r.Message != "no room" || len(h.units.take()) != 1 {
 		t.Errorf("%+v", r)
+	}
+	h.mariadbErr = nil
+	if r := h.Apply(bg, installObject(1)); r.State != agentv1.ObjectState_OBJECT_STATE_PROGRESSING || h.mariadbs != 2 {
+		t.Errorf("%+v, MariaDB was asked for %d times", r, h.mariadbs)
 	}
 	h.units.states[installTestUnit] = unitState{Active: "failed", Sub: "failed", Result: "exit-code", Run: "last"}
 	h.units.journal = []string{"Downloading WordPress.", "Error: no such language"}

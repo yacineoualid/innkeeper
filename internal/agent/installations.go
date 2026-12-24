@@ -64,6 +64,7 @@ type installations struct {
 	procs   *processes
 	sites   *sites
 	tool    func(ctx context.Context, tool string) error // runtimes.Manager's EnsureTool
+	mariadb func(ctx context.Context) error              // mariadb.Server's Ensure
 	objects func(kind string) []*agentv1.DesiredObject
 	requeue func(kind, id string)
 	// wordpress looks after WordPress once it is there, whoever installed it.
@@ -74,8 +75,8 @@ type installations struct {
 	seen map[string]string
 }
 
-func newInstallations(procs *processes, web *sites) *installations {
-	i := &installations{procs: procs, sites: web, wordpress: newWordPress(procs)}
+func newInstallations(procs *processes, web *sites, dbs *databases) *installations {
+	i := &installations{procs: procs, sites: web, wordpress: newWordPress(procs), mariadb: dbs.engines[database.MariaDB].Ensure}
 	web.removed = i.wordpress.forget
 	if m, ok := procs.runtimes.(*runtimes.Manager); ok {
 		i.tool = m.EnsureTool
@@ -239,6 +240,12 @@ func (i *installations) start(ctx context.Context, spec *agentv1.AppInstallation
 	}
 	if err := i.tool(ctx, tool); err != nil {
 		return failed("ToolNotInstalled", name+" could not be downloaded: "+oneLine(err)+"; the agent tries again in a minute")
+	}
+	// The cage shows the database's socket only if it is there when the cage
+	// starts. On a new server, an installation comes before the first database,
+	// and would wait for it in vain.
+	if err := i.mariadb(ctx); err != nil {
+		return failed("MariaDB", oneLine(err))
 	}
 	dir, err := i.openSite(spec)
 	if err != nil {
