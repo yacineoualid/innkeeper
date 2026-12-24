@@ -114,6 +114,7 @@ jobs:
           link=$(test/server/vm.sh ssh /root/ik/test/server/server.sh install /root/ik/dist)
           echo "IK_SETUP_URL=$link" >> "$GITHUB_ENV"
           test/server/vm.sh tunnel 8443
+          test/server/vm.sh tunnel 9443 443
       - name: Point the browser test's site here and the edge at Pebble
         if: steps.kvm.outputs.available == 'true'
         run: test/server/vm.sh ssh /root/ik/test/server/server.sh pebble /root/ik/dist/tools
@@ -141,6 +142,7 @@ jobs:
         working-directory: web
         env:
           IK_SYSTEM_CHECK: ${{ github.workspace }}/test/server/vm.sh ssh /root/ik/test/server/account.sh
+          IK_HTTPS_AT: 127.0.0.1:9443
         run: pnpm --filter @innkeeper/e2e e2e
       - name: Run the installer again
         if: steps.kvm.outputs.available == 'true'
