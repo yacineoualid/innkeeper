@@ -381,6 +381,7 @@ func TestMoveHomeGoesOn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	j.uid, j.web = uint32(b.uid), uint32(b.web) //nolint:gosec // IDs
 	at := b.root + "/home/alice/" + j.gather(1)
 	for _, name := range []string{"/sites/press", "/notes-folder"} {
 		if err := os.MkdirAll(at+name, 0o700); err != nil {

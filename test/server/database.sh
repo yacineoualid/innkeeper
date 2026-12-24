@@ -133,10 +133,14 @@ check_mariadb() {
 	rm -f "$pub/dbcheck.php"
 	expect "rows written" "$(root_sql "SELECT COUNT(*) FROM \`$db\`.ik_check")" 2
 	# PHP's command line in the cage, as workers and scheduled jobs have it.
-	local php=''
+	# Its error output is apart: extensions such as snmp write there on their own.
+	local php='' errors
 	for php in /usr/bin/php[0-9].[0-9] /opt/remi/php[0-9][0-9]/root/usr/bin/php; do [[ ! -x $php ]] || break; done
 	if [[ -x $php ]]; then
-		out=$(cd / && as_account /usr/libexec/innkeeper/ik-cage -- "$php" -r "echo (new PDO('mysql:host=localhost;dbname=$db', '$db_user', '$db_password'))->query('SELECT COUNT(*) FROM ik_check')->fetchColumn();" 2>&1) || true
+		errors=$(mktemp)
+		out=$(cd / && as_account /usr/libexec/innkeeper/ik-cage -- "$php" -r "echo (new PDO('mysql:host=localhost;dbname=$db', '$db_user', '$db_password'))->query('SELECT COUNT(*) FROM ik_check')->fetchColumn();" 2>"$errors") || true
+		[[ $out == 2 ]] || tail -n 5 "$errors"
+		rm -f "$errors"
 		expect "PHP's command line reaches it as localhost" "$out" 2
 	else
 		printf "skip  PHP's command line: it is not installed yet\n"
