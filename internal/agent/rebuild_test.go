@@ -98,9 +98,28 @@ func TestRebuiltServer(t *testing.T) {
 	}}); err != nil {
 		t.Fatal(err)
 	}
-	passwd("bob:x:100000:100000::/home/bob:/x\nalice:x:100001:100001::/home/alice:/x\n")
-	if p := look(); p.NodeID != first.String() || !slices.Equal(p.Accounts, []ownbackup.PresentAccount{{Name: "alice", UID: 100001}, {Name: "bob", UID: 100000, Held: true}}) {
+	for _, home := range []string{"home/alice", "home/bob"} {
+		if err := os.MkdirAll(filepath.Join(root, home), 0o750); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Carol's home is gone, such as with its disk.
+	passwd("bob:x:100000:100000::/home/bob:/x\nalice:x:100001:100001::/home/alice:/x\ncarol:x:100002:100002::/home/carol:/x\n")
+	if p := look(); p.NodeID != first.String() || !bytes.Equal(p.Certificate, n.Certificate) ||
+		!slices.Equal(p.Accounts, []ownbackup.PresentAccount{{Name: "alice", UID: 100001}, {Name: "bob", UID: 100000, Held: true}, {Name: "carol", UID: 100002, Held: true}}) {
 		t.Errorf("it has %+v", p)
+	}
+
+	// Without its key, the certificate is of no use.
+	pair, err := os.ReadFile(filepath.Join(dir, keyPairFile)) //nolint:gosec // a test's
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, keyPairFile), pair[:len(pair)/2], 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if p := look(); p.NodeID != first.String() || p.Certificate != nil {
+		t.Errorf("without the key it has %+v", p)
 	}
 
 	// The same node with a new certificate keeps what it is to do; another one

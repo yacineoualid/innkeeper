@@ -83,6 +83,8 @@ type Project struct {
 type Present struct {
 	// NodeID is the server's in its installation; empty if it has joined none.
 	NodeID string `json:"node_id"`
+	// Certificate is its agent's, in DER; empty if it cannot be used.
+	Certificate []byte `json:"certificate,omitempty"`
 	// Accounts are the Linux users with numbers of hosting accounts.
 	Accounts []PresentAccount `json:"accounts"`
 }
@@ -91,8 +93,8 @@ type Present struct {
 type PresentAccount struct {
 	Name string `json:"name"`
 	UID  uint32 `json:"uid"`
-	// Held says that its data is still to come back: what is in its home and
-	// its databases is not the project.
+	// Held says that its data is still to come back, or that its home is gone:
+	// what the server has of it is not the project.
 	Held bool `json:"held,omitempty"`
 }
 

@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -37,6 +38,9 @@ func Look(root, stateDir string) (ownbackup.Present, error) {
 		return p, err
 	default:
 		p.NodeID = id.NodeID.String()
+		if whole, err := LoadIdentity(stateDir); err == nil && time.Now().Before(whole.Cert.NotAfter) {
+			p.Certificate = whole.Cert.Raw
+		}
 		d, err := loadDesired(stateDir, id.NodeID)
 		if err != nil && !errors.Is(err, errOtherNode) {
 			return p, err
@@ -49,12 +53,17 @@ func Look(root, stateDir string) (ownbackup.Present, error) {
 	}
 	_, err = shadowUsers{root: root}.findUser(func(u User) bool {
 		if u.UID >= account.MinUID && u.UID <= account.MaxUID {
-			p.Accounts = append(p.Accounts, ownbackup.PresentAccount{Name: u.Name, UID: u.UID, Held: held[u.Name]})
+			p.Accounts = append(p.Accounts, ownbackup.PresentAccount{Name: u.Name, UID: u.UID, Held: held[u.Name] || !isFolder(filepath.Join(root, u.Home))})
 		}
 		return false
 	})
 	slices.SortFunc(p.Accounts, func(a, b ownbackup.PresentAccount) int { return strings.Compare(a.Name, b.Name) })
 	return p, err
+}
+
+func isFolder(path string) bool {
+	fi, err := os.Stat(path)
+	return err == nil && fi.IsDir()
 }
 
 // TakeIdentity writes an identity that is read from r into the state directory,
