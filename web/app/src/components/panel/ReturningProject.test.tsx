@@ -53,6 +53,16 @@ const failed = create(RestoreSchema, {
 });
 
 describe("ReturningProject", () => {
+  it("says that there is nothing to put back", async () => {
+    const { release } = renderIt([]);
+    expect(
+      await screen.findByText("Its server was lost, and there is no backup of the project."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Let it run as it is" }));
+    await waitFor(() => expect(release).toHaveBeenCalledWith("p1"));
+  });
+
   it("says that the project is on its way", async () => {
     renderIt([running]);
     expect(await screen.findByText(/is being put back from its backup of/)).toHaveTextContent(
