@@ -395,10 +395,12 @@ For the owner besides, whenever it suits:
     - *No container app started on AlmaLinux*, and nothing could be read from a backup: the bus may not pass the agent's pipes on to systemd, which runs Podman with them. The same policy module has the permission.
     - *A backup failed while packages were being installed on AlmaLinux*: SELinux's tools do not wait for each other. The agent tries again.
     - On the way: *an installation in the first minutes of a new Ubuntu server could fail*, as the server updates itself then. The installer and the agent wait for that.
-    - *An installation of Laravel failed for one short fault of GitHub's*, and waited for somebody to press **Try again**. The installers of WordPress and Laravel try a download four times.
+    - *An installation of Laravel failed for one short fault of GitHub's*, and waited for somebody to press **Try again**. The installers of WordPress and Laravel try a download six times, over some two minutes.
     - *A restore refused* where Innkeeper's database user is the one that set PostgreSQL up.
     - *Amazon's public registry refused a container app's images*: it allows 500 GB a month for an address without an account, and GitHub's machines share theirs. The panel now gives the registry's own words, and the agent asks registries other than Docker Hub again after 10 minutes instead of an hour. The checks take these images from Docker Hub, whose limit does not apply to GitHub's machines.
-    - Six faults were in the tests. Ubuntu is checked in a virtual machine of its own now, like AlmaLinux ([testing](testing.md#server-checks)).
+    - *Nothing could be read from a backup on AlmaLinux, and nothing put back*: its systemd took the `-` before the SELinux context, which means that a failure does not matter, for a part of the context.
+    - *Old backups of Innkeeper itself were not removed on AlmaLinux*: its systemd gives a service's credentials to its first command only. One command does both steps now.
+    - Eight faults were in the tests, or in how GitHub's machines are set up. Ubuntu is checked in a virtual machine of its own now, like AlmaLinux ([testing](testing.md#server-checks)).
   - Not tried: Let's Encrypt, a real network, IPv6, and the release workflow with a tag.
 
 ## Next
