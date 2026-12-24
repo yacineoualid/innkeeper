@@ -265,6 +265,7 @@ type HostingAccount struct {
 	DeleteTriedAt  *time.Time
 	DeleteProblem  string
 	Held           bool
+	DiskBytes      int64
 }
 
 type Installation struct {
@@ -409,6 +410,10 @@ type ProjectSample struct {
 	Processes   int32
 	DiskRead    int64
 	DiskWritten int64
+	DiskUsed    pgtype.Int8
+	DiskLimit   pgtype.Int8
+	Files       pgtype.Int8
+	FilesLimit  pgtype.Int8
 }
 
 type RecoveryKey struct {

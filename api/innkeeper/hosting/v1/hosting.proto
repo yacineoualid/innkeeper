@@ -77,6 +77,20 @@ message Limits {
   uint64 memory_bytes = 2;
   // Processes and threads.
   uint32 processes = 3;
+  // Space on the disk in bytes, for its home and its containers with their
+  // images and volumes (ADR-0031). 0 is no limit. Unset leaves it as it is.
+  optional uint64 disk_bytes = 4;
+}
+
+// DiskUse is what an account has on the disk of its server: its home, and its
+// containers with their images and volumes. Its databases are not in it.
+message DiskUse {
+  uint64 used_bytes = 1;
+  // Files and folders, and how many it may have; 0 where that is not limited.
+  uint64 files = 2;
+  uint64 files_limit = 3;
+  // When it was measured.
+  google.protobuf.Timestamp at = 4;
 }
 
 // Account is a hosting account.
@@ -101,6 +115,12 @@ message Account {
   // Why it was not removed when that was last asked for: what was wrong with
   // its last backup, as sentences. Empty otherwise.
   string removal_problem = 13;
+  // As its server measured it last. Unset where the server has no disk quotas,
+  // and until all files of the account are counted.
+  DiskUse disk = 14;
+  // Its server holds accounts to their limit on disk space. Where this is not
+  // so, the limit is kept, and holds once quotas are on.
+  bool disk_limited = 15;
 }
 
 // Server is a web server that can take new accounts.
@@ -110,6 +130,8 @@ message Server {
   bool online = 3;
   // How many accounts it has.
   int32 accounts = 4;
+  // It holds accounts to their limit on disk space.
+  bool disk_limited = 5;
 }
 
 // ListAccountsRequest has no fields.

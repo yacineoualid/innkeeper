@@ -119,7 +119,8 @@ func New(cfg Config, log *slog.Logger) *Agent {
 			}
 			accts.restores = newRestores(accts.backups, web, procs, apps)
 		}
-		fw := newFirewall()
+		fw, disks := newFirewall(), newQuotas()
+		accts.changed = disks.changed
 		cfg.Reconcilers = map[string]Reconciler{
 			account.Kind: accts, edgeapi.Kind: newEdge(), site.Kind: web,
 			database.Kind: dbs, database.UserKind: dbs, database.ToolsKind: toolsReconciler{web},
@@ -129,7 +130,7 @@ func New(cfg Config, log *slog.Logger) *Agent {
 			installation.Kind: newInstallations(procs, web, dbs),
 			FirewallKind:      fw,
 			GuardKind:         newGuard(fw.sshPorts),
-			QuotasKind:        newQuotas(),
+			QuotasKind:        disks,
 		}
 	}
 	if cfg.ResyncInterval == 0 {

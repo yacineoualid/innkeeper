@@ -68,6 +68,8 @@ func (h handler) ListAccounts(ctx context.Context, _ *hostingv1.ListAccountsRequ
 			Name:     sv.Name,
 			Online:   sv.online,
 			Accounts: sv.Accounts,
+
+			DiskLimited: disksLimited(sv.QuotasReport),
 		})
 	}
 	return res, nil
@@ -124,6 +126,7 @@ func (h handler) CreateAccount(ctx context.Context, req *hostingv1.CreateAccount
 			CpuPercent:  l.cpuPercent,
 			MemoryBytes: l.memoryBytes,
 			Processes:   l.processes,
+			DiskBytes:   l.diskBytes,
 			CreatedBy:   &p.UserID,
 			Now:         now,
 		})
@@ -217,7 +220,7 @@ func (h handler) UpdateAccount(ctx context.Context, req *hostingv1.UpdateAccount
 			return connect.NewError(connect.CodeFailedPrecondition,
 				"the server of this account was removed, so the account cannot change; remove it instead")
 		}
-		old := limits{cpuPercent: a.CpuPercent, memoryBytes: a.MemoryBytes, processes: a.Processes}
+		old := limits{cpuPercent: a.CpuPercent, memoryBytes: a.MemoryBytes, processes: a.Processes, diskBytes: a.DiskBytes}
 		l, err := limitsFrom(req.GetLimits(), old)
 		if err != nil {
 			return connect.NewError(connect.CodeInvalidArgument, err.Error())
@@ -230,6 +233,7 @@ func (h handler) UpdateAccount(ctx context.Context, req *hostingv1.UpdateAccount
 			CpuPercent:  l.cpuPercent,
 			MemoryBytes: l.memoryBytes,
 			Processes:   l.processes,
+			DiskBytes:   l.diskBytes,
 			Now:         now,
 		}); err != nil {
 			return err

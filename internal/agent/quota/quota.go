@@ -250,35 +250,27 @@ func (h *Host) on(m mount) (bool, error) {
 	return false, nil
 }
 
-// enforce makes the kernel's quotactl call for ext4's project quotas.
+// enforce has the kernel hold projects on an ext4 file system to their limits.
 func enforce(dev string) (bool, error) {
-	const (
-		quotaOn = 0x800002 // Q_QUOTAON
-		project = 2        // PRJQUOTA
-		format  = 4        // QFMT_VFS_V1
-	)
 	// Below, the kernel says the same of a device that is not there.
 	if _, err := os.Stat(dev); err != nil {
 		return false, err
 	}
-	name, err := unix.BytePtrFromString(dev)
-	if err != nil {
-		return false, err
-	}
+	// It wants a name for a file with the quotas, and does not look at it.
 	none, err := unix.BytePtrFromString("")
 	if err != nil {
 		return false, err
 	}
-	_, _, no := unix.Syscall6(unix.SYS_QUOTACTL, quotaOn<<8|project, uintptr(unsafe.Pointer(name)), format, uintptr(unsafe.Pointer(none)), 0, 0) //nolint:gosec // the kernel only reads the names
-	switch no {
+	switch no := quotactl(quotaOn, dev, format, unsafe.Pointer(none)); no { //nolint:gosec // the kernel only reads it
 	case 0, unix.EBUSY, unix.EEXIST: // these two: it does so already
 		return true, nil
 	case unix.EINVAL, unix.ESRCH, unix.ENOSYS, unix.ENOTSUP, unix.ENOENT:
 		// It does not even count. ENOENT: it looked for a file with quotas, as
 		// ext4 had them once.
 		return false, nil
+	default:
+		return false, fmt.Errorf("ask the kernel to enforce the quotas on %s: %w", dev, no)
 	}
-	return false, fmt.Errorf("ask the kernel to enforce the quotas on %s: %w", dev, no)
 }
 
 // kernel is an installed kernel.

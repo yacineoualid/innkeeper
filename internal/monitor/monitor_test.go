@@ -95,6 +95,11 @@ func use(id uuid.UUID, cpu time.Duration, memory uint64) *agentv1.ProjectSample 
 	return &agentv1.ProjectSample{AccountId: id.String(), Cpu: durationpb.New(cpu), MemoryBytes: memory, Processes: 3, DiskWrittenBytes: 1200}
 }
 
+func onDisk(p *agentv1.ProjectSample, used uint64) *agentv1.ProjectSample {
+	p.Disk = &agentv1.DiskUse{UsedBytes: used}
+	return p
+}
+
 const (
 	hour    = monitorv1.TimeRange_TIME_RANGE_HOUR
 	day     = monitorv1.TimeRange_TIME_RANGE_DAY
@@ -117,7 +122,9 @@ func TestRecord(t *testing.T) {
 	}
 
 	at := h.now.Truncate(time.Minute).Add(-2 * time.Minute)
-	h.record(n, sample(at, 0.25, use(a, 30*time.Second, 100), use(b, time.Second, 5)), sample(at.Add(time.Minute), 0.75, use(a, 90*time.Second, 300)))
+	first := use(a, 30*time.Second, 100)
+	first.Disk = &agentv1.DiskUse{UsedBytes: 4000, LimitBytes: 9000, Files: 7, FilesLimit: 70}
+	h.record(n, sample(at, 0.25, first, use(b, time.Second, 5)), sample(at.Add(time.Minute), 0.75, use(a, 90*time.Second, 300)))
 	// The same again, as after a connection that broke, changes nothing.
 	h.record(n, sample(at, 1, use(a, time.Hour, 1)))
 
@@ -138,6 +145,10 @@ func TestRecord(t *testing.T) {
 	pp := h.projectPoints(a, hour)
 	if len(pp) != 2 || pp[0].GetCpus() != 0.5 || pp[1].GetCpus() != 1.5 || pp[1].GetMemoryBytes() != 300 || pp[1].GetProcesses() != 3 || pp[1].GetDiskWritten() != 20 {
 		t.Errorf("project's points %v", pp)
+	}
+	// What it has on the disk is not there where it was not measured.
+	if pp[0].GetDiskUsed() != 4000 || pp[1].DiskUsed != nil {
+		t.Errorf("on the disk: %v", pp)
 	}
 	// A server speaks for its own projects only.
 	if pp := h.projectPoints(b, hour); len(pp) != 0 {
@@ -183,7 +194,7 @@ func TestCondense(t *testing.T) {
 		if i >= 60 {
 			cpu = 0.6
 		}
-		h.record(n, sample(first.Add(time.Duration(i)*time.Minute), cpu, use(a, 6*time.Second, 1000)))
+		h.record(n, sample(first.Add(time.Duration(i)*time.Minute), cpu, onDisk(use(a, 6*time.Second, 1000), uint64(i)))) //nolint:gosec // not negative
 	}
 	condense := func() {
 		t.Helper()
@@ -202,7 +213,8 @@ func TestCondense(t *testing.T) {
 			t.Errorf("hour %d: %v", i, p)
 		}
 	}
-	if pp := h.projectPoints(a, week); len(pp) != 2 || math.Abs(pp[1].GetCpus()-0.1) > 1e-9 || pp[1].GetMemoryBytes() != 1000 || pp[1].GetDiskWritten() != 20 {
+	if pp := h.projectPoints(a, week); len(pp) != 2 || math.Abs(pp[1].GetCpus()-0.1) > 1e-9 || pp[1].GetMemoryBytes() != 1000 || pp[1].GetDiskWritten() != 20 ||
+		pp[0].GetDiskUsed() != 30 || pp[1].GetDiskUsed() != 75 {
 		t.Errorf("project's hours %v", pp)
 	}
 	if out := h.server(n, quarter); len(out.GetPoints()) != 1 || math.Abs(out.GetPoints()[0].GetCpu()-(0.2*60+0.6*30)/90) > 1e-6 {

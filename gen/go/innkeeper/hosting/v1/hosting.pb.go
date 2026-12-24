@@ -120,7 +120,10 @@ type Limits struct {
 	// Hard memory limit in bytes.
 	MemoryBytes uint64 `protobuf:"varint,2,opt,name=memory_bytes,json=memoryBytes,proto3" json:"memory_bytes,omitempty"`
 	// Processes and threads.
-	Processes     uint32 `protobuf:"varint,3,opt,name=processes,proto3" json:"processes,omitempty"`
+	Processes uint32 `protobuf:"varint,3,opt,name=processes,proto3" json:"processes,omitempty"`
+	// Space on the disk in bytes, for its home and its containers with their
+	// images and volumes (ADR-0031). 0 is no limit. Unset leaves it as it is.
+	DiskBytes     *uint64 `protobuf:"varint,4,opt,name=disk_bytes,json=diskBytes,proto3,oneof" json:"disk_bytes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -176,6 +179,85 @@ func (x *Limits) GetProcesses() uint32 {
 	return 0
 }
 
+func (x *Limits) GetDiskBytes() uint64 {
+	if x != nil && x.DiskBytes != nil {
+		return *x.DiskBytes
+	}
+	return 0
+}
+
+// DiskUse is what an account has on the disk of its server: its home, and its
+// containers with their images and volumes. Its databases are not in it.
+type DiskUse struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	UsedBytes uint64                 `protobuf:"varint,1,opt,name=used_bytes,json=usedBytes,proto3" json:"used_bytes,omitempty"`
+	// Files and folders, and how many it may have; 0 where that is not limited.
+	Files      uint64 `protobuf:"varint,2,opt,name=files,proto3" json:"files,omitempty"`
+	FilesLimit uint64 `protobuf:"varint,3,opt,name=files_limit,json=filesLimit,proto3" json:"files_limit,omitempty"`
+	// When it was measured.
+	At            *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=at,proto3" json:"at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DiskUse) Reset() {
+	*x = DiskUse{}
+	mi := &file_innkeeper_hosting_v1_hosting_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DiskUse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DiskUse) ProtoMessage() {}
+
+func (x *DiskUse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_hosting_v1_hosting_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DiskUse.ProtoReflect.Descriptor instead.
+func (*DiskUse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_hosting_v1_hosting_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *DiskUse) GetUsedBytes() uint64 {
+	if x != nil {
+		return x.UsedBytes
+	}
+	return 0
+}
+
+func (x *DiskUse) GetFiles() uint64 {
+	if x != nil {
+		return x.Files
+	}
+	return 0
+}
+
+func (x *DiskUse) GetFilesLimit() uint64 {
+	if x != nil {
+		return x.FilesLimit
+	}
+	return 0
+}
+
+func (x *DiskUse) GetAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.At
+	}
+	return nil
+}
+
 // Account is a hosting account.
 type Account struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -199,13 +281,19 @@ type Account struct {
 	// Why it was not removed when that was last asked for: what was wrong with
 	// its last backup, as sentences. Empty otherwise.
 	RemovalProblem string `protobuf:"bytes,13,opt,name=removal_problem,json=removalProblem,proto3" json:"removal_problem,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// As its server measured it last. Unset where the server has no disk quotas,
+	// and until all files of the account are counted.
+	Disk *DiskUse `protobuf:"bytes,14,opt,name=disk,proto3" json:"disk,omitempty"`
+	// Its server holds accounts to their limit on disk space. Where this is not
+	// so, the limit is kept, and holds once quotas are on.
+	DiskLimited   bool `protobuf:"varint,15,opt,name=disk_limited,json=diskLimited,proto3" json:"disk_limited,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Account) Reset() {
 	*x = Account{}
-	mi := &file_innkeeper_hosting_v1_hosting_proto_msgTypes[1]
+	mi := &file_innkeeper_hosting_v1_hosting_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -217,7 +305,7 @@ func (x *Account) String() string {
 func (*Account) ProtoMessage() {}
 
 func (x *Account) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_hosting_proto_msgTypes[1]
+	mi := &file_innkeeper_hosting_v1_hosting_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -230,7 +318,7 @@ func (x *Account) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Account.ProtoReflect.Descriptor instead.
 func (*Account) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_hosting_proto_rawDescGZIP(), []int{1}
+	return file_innkeeper_hosting_v1_hosting_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *Account) GetId() string {
@@ -324,6 +412,20 @@ func (x *Account) GetRemovalProblem() string {
 	return ""
 }
 
+func (x *Account) GetDisk() *DiskUse {
+	if x != nil {
+		return x.Disk
+	}
+	return nil
+}
+
+func (x *Account) GetDiskLimited() bool {
+	if x != nil {
+		return x.DiskLimited
+	}
+	return false
+}
+
 // Server is a web server that can take new accounts.
 type Server struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
@@ -331,14 +433,16 @@ type Server struct {
 	Name   string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	Online bool                   `protobuf:"varint,3,opt,name=online,proto3" json:"online,omitempty"`
 	// How many accounts it has.
-	Accounts      int32 `protobuf:"varint,4,opt,name=accounts,proto3" json:"accounts,omitempty"`
+	Accounts int32 `protobuf:"varint,4,opt,name=accounts,proto3" json:"accounts,omitempty"`
+	// It holds accounts to their limit on disk space.
+	DiskLimited   bool `protobuf:"varint,5,opt,name=disk_limited,json=diskLimited,proto3" json:"disk_limited,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Server) Reset() {
 	*x = Server{}
-	mi := &file_innkeeper_hosting_v1_hosting_proto_msgTypes[2]
+	mi := &file_innkeeper_hosting_v1_hosting_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -350,7 +454,7 @@ func (x *Server) String() string {
 func (*Server) ProtoMessage() {}
 
 func (x *Server) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_hosting_proto_msgTypes[2]
+	mi := &file_innkeeper_hosting_v1_hosting_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -363,7 +467,7 @@ func (x *Server) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Server.ProtoReflect.Descriptor instead.
 func (*Server) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_hosting_proto_rawDescGZIP(), []int{2}
+	return file_innkeeper_hosting_v1_hosting_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *Server) GetId() string {
@@ -394,6 +498,13 @@ func (x *Server) GetAccounts() int32 {
 	return 0
 }
 
+func (x *Server) GetDiskLimited() bool {
+	if x != nil {
+		return x.DiskLimited
+	}
+	return false
+}
+
 // ListAccountsRequest has no fields.
 type ListAccountsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -403,7 +514,7 @@ type ListAccountsRequest struct {
 
 func (x *ListAccountsRequest) Reset() {
 	*x = ListAccountsRequest{}
-	mi := &file_innkeeper_hosting_v1_hosting_proto_msgTypes[3]
+	mi := &file_innkeeper_hosting_v1_hosting_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -415,7 +526,7 @@ func (x *ListAccountsRequest) String() string {
 func (*ListAccountsRequest) ProtoMessage() {}
 
 func (x *ListAccountsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_hosting_proto_msgTypes[3]
+	mi := &file_innkeeper_hosting_v1_hosting_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -428,7 +539,7 @@ func (x *ListAccountsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAccountsRequest.ProtoReflect.Descriptor instead.
 func (*ListAccountsRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_hosting_proto_rawDescGZIP(), []int{3}
+	return file_innkeeper_hosting_v1_hosting_proto_rawDescGZIP(), []int{4}
 }
 
 // ListAccountsResponse holds the accounts.
@@ -449,7 +560,7 @@ type ListAccountsResponse struct {
 
 func (x *ListAccountsResponse) Reset() {
 	*x = ListAccountsResponse{}
-	mi := &file_innkeeper_hosting_v1_hosting_proto_msgTypes[4]
+	mi := &file_innkeeper_hosting_v1_hosting_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -461,7 +572,7 @@ func (x *ListAccountsResponse) String() string {
 func (*ListAccountsResponse) ProtoMessage() {}
 
 func (x *ListAccountsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_hosting_proto_msgTypes[4]
+	mi := &file_innkeeper_hosting_v1_hosting_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -474,7 +585,7 @@ func (x *ListAccountsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAccountsResponse.ProtoReflect.Descriptor instead.
 func (*ListAccountsResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_hosting_proto_rawDescGZIP(), []int{4}
+	return file_innkeeper_hosting_v1_hosting_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ListAccountsResponse) GetAccounts() []*Account {
@@ -519,7 +630,7 @@ type CreateAccountRequest struct {
 
 func (x *CreateAccountRequest) Reset() {
 	*x = CreateAccountRequest{}
-	mi := &file_innkeeper_hosting_v1_hosting_proto_msgTypes[5]
+	mi := &file_innkeeper_hosting_v1_hosting_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -531,7 +642,7 @@ func (x *CreateAccountRequest) String() string {
 func (*CreateAccountRequest) ProtoMessage() {}
 
 func (x *CreateAccountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_hosting_proto_msgTypes[5]
+	mi := &file_innkeeper_hosting_v1_hosting_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -544,7 +655,7 @@ func (x *CreateAccountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateAccountRequest.ProtoReflect.Descriptor instead.
 func (*CreateAccountRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_hosting_proto_rawDescGZIP(), []int{5}
+	return file_innkeeper_hosting_v1_hosting_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *CreateAccountRequest) GetName() string {
@@ -578,7 +689,7 @@ type CreateAccountResponse struct {
 
 func (x *CreateAccountResponse) Reset() {
 	*x = CreateAccountResponse{}
-	mi := &file_innkeeper_hosting_v1_hosting_proto_msgTypes[6]
+	mi := &file_innkeeper_hosting_v1_hosting_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -590,7 +701,7 @@ func (x *CreateAccountResponse) String() string {
 func (*CreateAccountResponse) ProtoMessage() {}
 
 func (x *CreateAccountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_hosting_proto_msgTypes[6]
+	mi := &file_innkeeper_hosting_v1_hosting_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -603,7 +714,7 @@ func (x *CreateAccountResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateAccountResponse.ProtoReflect.Descriptor instead.
 func (*CreateAccountResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_hosting_proto_rawDescGZIP(), []int{6}
+	return file_innkeeper_hosting_v1_hosting_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *CreateAccountResponse) GetAccount() *Account {
@@ -624,7 +735,7 @@ type UpdateAccountRequest struct {
 
 func (x *UpdateAccountRequest) Reset() {
 	*x = UpdateAccountRequest{}
-	mi := &file_innkeeper_hosting_v1_hosting_proto_msgTypes[7]
+	mi := &file_innkeeper_hosting_v1_hosting_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -636,7 +747,7 @@ func (x *UpdateAccountRequest) String() string {
 func (*UpdateAccountRequest) ProtoMessage() {}
 
 func (x *UpdateAccountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_hosting_proto_msgTypes[7]
+	mi := &file_innkeeper_hosting_v1_hosting_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -649,7 +760,7 @@ func (x *UpdateAccountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateAccountRequest.ProtoReflect.Descriptor instead.
 func (*UpdateAccountRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_hosting_proto_rawDescGZIP(), []int{7}
+	return file_innkeeper_hosting_v1_hosting_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *UpdateAccountRequest) GetId() string {
@@ -676,7 +787,7 @@ type UpdateAccountResponse struct {
 
 func (x *UpdateAccountResponse) Reset() {
 	*x = UpdateAccountResponse{}
-	mi := &file_innkeeper_hosting_v1_hosting_proto_msgTypes[8]
+	mi := &file_innkeeper_hosting_v1_hosting_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -688,7 +799,7 @@ func (x *UpdateAccountResponse) String() string {
 func (*UpdateAccountResponse) ProtoMessage() {}
 
 func (x *UpdateAccountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_hosting_proto_msgTypes[8]
+	mi := &file_innkeeper_hosting_v1_hosting_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -701,7 +812,7 @@ func (x *UpdateAccountResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateAccountResponse.ProtoReflect.Descriptor instead.
 func (*UpdateAccountResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_hosting_proto_rawDescGZIP(), []int{8}
+	return file_innkeeper_hosting_v1_hosting_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *UpdateAccountResponse) GetAccount() *Account {
@@ -727,7 +838,7 @@ type RemoveAccountRequest struct {
 
 func (x *RemoveAccountRequest) Reset() {
 	*x = RemoveAccountRequest{}
-	mi := &file_innkeeper_hosting_v1_hosting_proto_msgTypes[9]
+	mi := &file_innkeeper_hosting_v1_hosting_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -739,7 +850,7 @@ func (x *RemoveAccountRequest) String() string {
 func (*RemoveAccountRequest) ProtoMessage() {}
 
 func (x *RemoveAccountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_hosting_proto_msgTypes[9]
+	mi := &file_innkeeper_hosting_v1_hosting_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -752,7 +863,7 @@ func (x *RemoveAccountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveAccountRequest.ProtoReflect.Descriptor instead.
 func (*RemoveAccountRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_hosting_proto_rawDescGZIP(), []int{9}
+	return file_innkeeper_hosting_v1_hosting_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *RemoveAccountRequest) GetId() string {
@@ -786,7 +897,7 @@ type RemoveAccountResponse struct {
 
 func (x *RemoveAccountResponse) Reset() {
 	*x = RemoveAccountResponse{}
-	mi := &file_innkeeper_hosting_v1_hosting_proto_msgTypes[10]
+	mi := &file_innkeeper_hosting_v1_hosting_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -798,7 +909,7 @@ func (x *RemoveAccountResponse) String() string {
 func (*RemoveAccountResponse) ProtoMessage() {}
 
 func (x *RemoveAccountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_hosting_proto_msgTypes[10]
+	mi := &file_innkeeper_hosting_v1_hosting_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -811,7 +922,7 @@ func (x *RemoveAccountResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveAccountResponse.ProtoReflect.Descriptor instead.
 func (*RemoveAccountResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_hosting_proto_rawDescGZIP(), []int{10}
+	return file_innkeeper_hosting_v1_hosting_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *RemoveAccountResponse) GetWaits() bool {
@@ -830,7 +941,7 @@ type KeepAccountRequest struct {
 
 func (x *KeepAccountRequest) Reset() {
 	*x = KeepAccountRequest{}
-	mi := &file_innkeeper_hosting_v1_hosting_proto_msgTypes[11]
+	mi := &file_innkeeper_hosting_v1_hosting_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -842,7 +953,7 @@ func (x *KeepAccountRequest) String() string {
 func (*KeepAccountRequest) ProtoMessage() {}
 
 func (x *KeepAccountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_hosting_proto_msgTypes[11]
+	mi := &file_innkeeper_hosting_v1_hosting_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -855,7 +966,7 @@ func (x *KeepAccountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KeepAccountRequest.ProtoReflect.Descriptor instead.
 func (*KeepAccountRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_hosting_proto_rawDescGZIP(), []int{11}
+	return file_innkeeper_hosting_v1_hosting_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *KeepAccountRequest) GetId() string {
@@ -873,7 +984,7 @@ type KeepAccountResponse struct {
 
 func (x *KeepAccountResponse) Reset() {
 	*x = KeepAccountResponse{}
-	mi := &file_innkeeper_hosting_v1_hosting_proto_msgTypes[12]
+	mi := &file_innkeeper_hosting_v1_hosting_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -885,7 +996,7 @@ func (x *KeepAccountResponse) String() string {
 func (*KeepAccountResponse) ProtoMessage() {}
 
 func (x *KeepAccountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_hosting_proto_msgTypes[12]
+	mi := &file_innkeeper_hosting_v1_hosting_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -898,19 +1009,29 @@ func (x *KeepAccountResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KeepAccountResponse.ProtoReflect.Descriptor instead.
 func (*KeepAccountResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_hosting_proto_rawDescGZIP(), []int{12}
+	return file_innkeeper_hosting_v1_hosting_proto_rawDescGZIP(), []int{13}
 }
 
 var File_innkeeper_hosting_v1_hosting_proto protoreflect.FileDescriptor
 
 const file_innkeeper_hosting_v1_hosting_proto_rawDesc = "" +
 	"\n" +
-	"\"innkeeper/hosting/v1/hosting.proto\x12\x14innkeeper.hosting.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\"j\n" +
+	"\"innkeeper/hosting/v1/hosting.proto\x12\x14innkeeper.hosting.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\"\x9d\x01\n" +
 	"\x06Limits\x12\x1f\n" +
 	"\vcpu_percent\x18\x01 \x01(\rR\n" +
 	"cpuPercent\x12!\n" +
 	"\fmemory_bytes\x18\x02 \x01(\x04R\vmemoryBytes\x12\x1c\n" +
-	"\tprocesses\x18\x03 \x01(\rR\tprocesses\"\xca\x03\n" +
+	"\tprocesses\x18\x03 \x01(\rR\tprocesses\x12\"\n" +
+	"\n" +
+	"disk_bytes\x18\x04 \x01(\x04H\x00R\tdiskBytes\x88\x01\x01B\r\n" +
+	"\v_disk_bytes\"\x8b\x01\n" +
+	"\aDiskUse\x12\x1d\n" +
+	"\n" +
+	"used_bytes\x18\x01 \x01(\x04R\tusedBytes\x12\x14\n" +
+	"\x05files\x18\x02 \x01(\x04R\x05files\x12\x1f\n" +
+	"\vfiles_limit\x18\x03 \x01(\x04R\n" +
+	"filesLimit\x12*\n" +
+	"\x02at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\"\xa0\x04\n" +
 	"\aAccount\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x10\n" +
@@ -927,12 +1048,15 @@ const file_innkeeper_hosting_v1_hosting_proto_rawDesc = "" +
 	"created_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
 	"updated_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12'\n" +
-	"\x0fremoval_problem\x18\r \x01(\tR\x0eremovalProblem\"`\n" +
+	"\x0fremoval_problem\x18\r \x01(\tR\x0eremovalProblem\x121\n" +
+	"\x04disk\x18\x0e \x01(\v2\x1d.innkeeper.hosting.v1.DiskUseR\x04disk\x12!\n" +
+	"\fdisk_limited\x18\x0f \x01(\bR\vdiskLimited\"\x83\x01\n" +
 	"\x06Server\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
 	"\x06online\x18\x03 \x01(\bR\x06online\x12\x1a\n" +
-	"\baccounts\x18\x04 \x01(\x05R\baccounts\"\x15\n" +
+	"\baccounts\x18\x04 \x01(\x05R\baccounts\x12!\n" +
+	"\fdisk_limited\x18\x05 \x01(\bR\vdiskLimited\"\x15\n" +
 	"\x13ListAccountsRequest\"\xeb\x01\n" +
 	"\x14ListAccountsResponse\x129\n" +
 	"\baccounts\x18\x01 \x03(\v2\x1d.innkeeper.hosting.v1.AccountR\baccounts\x126\n" +
@@ -993,51 +1117,54 @@ func file_innkeeper_hosting_v1_hosting_proto_rawDescGZIP() []byte {
 }
 
 var file_innkeeper_hosting_v1_hosting_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_innkeeper_hosting_v1_hosting_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
+var file_innkeeper_hosting_v1_hosting_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
 var file_innkeeper_hosting_v1_hosting_proto_goTypes = []any{
 	(AccountState)(0),             // 0: innkeeper.hosting.v1.AccountState
 	(*Limits)(nil),                // 1: innkeeper.hosting.v1.Limits
-	(*Account)(nil),               // 2: innkeeper.hosting.v1.Account
-	(*Server)(nil),                // 3: innkeeper.hosting.v1.Server
-	(*ListAccountsRequest)(nil),   // 4: innkeeper.hosting.v1.ListAccountsRequest
-	(*ListAccountsResponse)(nil),  // 5: innkeeper.hosting.v1.ListAccountsResponse
-	(*CreateAccountRequest)(nil),  // 6: innkeeper.hosting.v1.CreateAccountRequest
-	(*CreateAccountResponse)(nil), // 7: innkeeper.hosting.v1.CreateAccountResponse
-	(*UpdateAccountRequest)(nil),  // 8: innkeeper.hosting.v1.UpdateAccountRequest
-	(*UpdateAccountResponse)(nil), // 9: innkeeper.hosting.v1.UpdateAccountResponse
-	(*RemoveAccountRequest)(nil),  // 10: innkeeper.hosting.v1.RemoveAccountRequest
-	(*RemoveAccountResponse)(nil), // 11: innkeeper.hosting.v1.RemoveAccountResponse
-	(*KeepAccountRequest)(nil),    // 12: innkeeper.hosting.v1.KeepAccountRequest
-	(*KeepAccountResponse)(nil),   // 13: innkeeper.hosting.v1.KeepAccountResponse
-	(*timestamppb.Timestamp)(nil), // 14: google.protobuf.Timestamp
+	(*DiskUse)(nil),               // 2: innkeeper.hosting.v1.DiskUse
+	(*Account)(nil),               // 3: innkeeper.hosting.v1.Account
+	(*Server)(nil),                // 4: innkeeper.hosting.v1.Server
+	(*ListAccountsRequest)(nil),   // 5: innkeeper.hosting.v1.ListAccountsRequest
+	(*ListAccountsResponse)(nil),  // 6: innkeeper.hosting.v1.ListAccountsResponse
+	(*CreateAccountRequest)(nil),  // 7: innkeeper.hosting.v1.CreateAccountRequest
+	(*CreateAccountResponse)(nil), // 8: innkeeper.hosting.v1.CreateAccountResponse
+	(*UpdateAccountRequest)(nil),  // 9: innkeeper.hosting.v1.UpdateAccountRequest
+	(*UpdateAccountResponse)(nil), // 10: innkeeper.hosting.v1.UpdateAccountResponse
+	(*RemoveAccountRequest)(nil),  // 11: innkeeper.hosting.v1.RemoveAccountRequest
+	(*RemoveAccountResponse)(nil), // 12: innkeeper.hosting.v1.RemoveAccountResponse
+	(*KeepAccountRequest)(nil),    // 13: innkeeper.hosting.v1.KeepAccountRequest
+	(*KeepAccountResponse)(nil),   // 14: innkeeper.hosting.v1.KeepAccountResponse
+	(*timestamppb.Timestamp)(nil), // 15: google.protobuf.Timestamp
 }
 var file_innkeeper_hosting_v1_hosting_proto_depIdxs = []int32{
-	1,  // 0: innkeeper.hosting.v1.Account.limits:type_name -> innkeeper.hosting.v1.Limits
-	0,  // 1: innkeeper.hosting.v1.Account.state:type_name -> innkeeper.hosting.v1.AccountState
-	14, // 2: innkeeper.hosting.v1.Account.created_at:type_name -> google.protobuf.Timestamp
-	14, // 3: innkeeper.hosting.v1.Account.updated_at:type_name -> google.protobuf.Timestamp
-	2,  // 4: innkeeper.hosting.v1.ListAccountsResponse.accounts:type_name -> innkeeper.hosting.v1.Account
-	3,  // 5: innkeeper.hosting.v1.ListAccountsResponse.servers:type_name -> innkeeper.hosting.v1.Server
-	1,  // 6: innkeeper.hosting.v1.ListAccountsResponse.default_limits:type_name -> innkeeper.hosting.v1.Limits
-	1,  // 7: innkeeper.hosting.v1.CreateAccountRequest.limits:type_name -> innkeeper.hosting.v1.Limits
-	2,  // 8: innkeeper.hosting.v1.CreateAccountResponse.account:type_name -> innkeeper.hosting.v1.Account
-	1,  // 9: innkeeper.hosting.v1.UpdateAccountRequest.limits:type_name -> innkeeper.hosting.v1.Limits
-	2,  // 10: innkeeper.hosting.v1.UpdateAccountResponse.account:type_name -> innkeeper.hosting.v1.Account
-	4,  // 11: innkeeper.hosting.v1.HostingService.ListAccounts:input_type -> innkeeper.hosting.v1.ListAccountsRequest
-	6,  // 12: innkeeper.hosting.v1.HostingService.CreateAccount:input_type -> innkeeper.hosting.v1.CreateAccountRequest
-	8,  // 13: innkeeper.hosting.v1.HostingService.UpdateAccount:input_type -> innkeeper.hosting.v1.UpdateAccountRequest
-	10, // 14: innkeeper.hosting.v1.HostingService.RemoveAccount:input_type -> innkeeper.hosting.v1.RemoveAccountRequest
-	12, // 15: innkeeper.hosting.v1.HostingService.KeepAccount:input_type -> innkeeper.hosting.v1.KeepAccountRequest
-	5,  // 16: innkeeper.hosting.v1.HostingService.ListAccounts:output_type -> innkeeper.hosting.v1.ListAccountsResponse
-	7,  // 17: innkeeper.hosting.v1.HostingService.CreateAccount:output_type -> innkeeper.hosting.v1.CreateAccountResponse
-	9,  // 18: innkeeper.hosting.v1.HostingService.UpdateAccount:output_type -> innkeeper.hosting.v1.UpdateAccountResponse
-	11, // 19: innkeeper.hosting.v1.HostingService.RemoveAccount:output_type -> innkeeper.hosting.v1.RemoveAccountResponse
-	13, // 20: innkeeper.hosting.v1.HostingService.KeepAccount:output_type -> innkeeper.hosting.v1.KeepAccountResponse
-	16, // [16:21] is the sub-list for method output_type
-	11, // [11:16] is the sub-list for method input_type
-	11, // [11:11] is the sub-list for extension type_name
-	11, // [11:11] is the sub-list for extension extendee
-	0,  // [0:11] is the sub-list for field type_name
+	15, // 0: innkeeper.hosting.v1.DiskUse.at:type_name -> google.protobuf.Timestamp
+	1,  // 1: innkeeper.hosting.v1.Account.limits:type_name -> innkeeper.hosting.v1.Limits
+	0,  // 2: innkeeper.hosting.v1.Account.state:type_name -> innkeeper.hosting.v1.AccountState
+	15, // 3: innkeeper.hosting.v1.Account.created_at:type_name -> google.protobuf.Timestamp
+	15, // 4: innkeeper.hosting.v1.Account.updated_at:type_name -> google.protobuf.Timestamp
+	2,  // 5: innkeeper.hosting.v1.Account.disk:type_name -> innkeeper.hosting.v1.DiskUse
+	3,  // 6: innkeeper.hosting.v1.ListAccountsResponse.accounts:type_name -> innkeeper.hosting.v1.Account
+	4,  // 7: innkeeper.hosting.v1.ListAccountsResponse.servers:type_name -> innkeeper.hosting.v1.Server
+	1,  // 8: innkeeper.hosting.v1.ListAccountsResponse.default_limits:type_name -> innkeeper.hosting.v1.Limits
+	1,  // 9: innkeeper.hosting.v1.CreateAccountRequest.limits:type_name -> innkeeper.hosting.v1.Limits
+	3,  // 10: innkeeper.hosting.v1.CreateAccountResponse.account:type_name -> innkeeper.hosting.v1.Account
+	1,  // 11: innkeeper.hosting.v1.UpdateAccountRequest.limits:type_name -> innkeeper.hosting.v1.Limits
+	3,  // 12: innkeeper.hosting.v1.UpdateAccountResponse.account:type_name -> innkeeper.hosting.v1.Account
+	5,  // 13: innkeeper.hosting.v1.HostingService.ListAccounts:input_type -> innkeeper.hosting.v1.ListAccountsRequest
+	7,  // 14: innkeeper.hosting.v1.HostingService.CreateAccount:input_type -> innkeeper.hosting.v1.CreateAccountRequest
+	9,  // 15: innkeeper.hosting.v1.HostingService.UpdateAccount:input_type -> innkeeper.hosting.v1.UpdateAccountRequest
+	11, // 16: innkeeper.hosting.v1.HostingService.RemoveAccount:input_type -> innkeeper.hosting.v1.RemoveAccountRequest
+	13, // 17: innkeeper.hosting.v1.HostingService.KeepAccount:input_type -> innkeeper.hosting.v1.KeepAccountRequest
+	6,  // 18: innkeeper.hosting.v1.HostingService.ListAccounts:output_type -> innkeeper.hosting.v1.ListAccountsResponse
+	8,  // 19: innkeeper.hosting.v1.HostingService.CreateAccount:output_type -> innkeeper.hosting.v1.CreateAccountResponse
+	10, // 20: innkeeper.hosting.v1.HostingService.UpdateAccount:output_type -> innkeeper.hosting.v1.UpdateAccountResponse
+	12, // 21: innkeeper.hosting.v1.HostingService.RemoveAccount:output_type -> innkeeper.hosting.v1.RemoveAccountResponse
+	14, // 22: innkeeper.hosting.v1.HostingService.KeepAccount:output_type -> innkeeper.hosting.v1.KeepAccountResponse
+	18, // [18:23] is the sub-list for method output_type
+	13, // [13:18] is the sub-list for method input_type
+	13, // [13:13] is the sub-list for extension type_name
+	13, // [13:13] is the sub-list for extension extendee
+	0,  // [0:13] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_hosting_v1_hosting_proto_init() }
@@ -1045,13 +1172,14 @@ func file_innkeeper_hosting_v1_hosting_proto_init() {
 	if File_innkeeper_hosting_v1_hosting_proto != nil {
 		return
 	}
+	file_innkeeper_hosting_v1_hosting_proto_msgTypes[0].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_hosting_v1_hosting_proto_rawDesc), len(file_innkeeper_hosting_v1_hosting_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   13,
+			NumMessages:   14,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

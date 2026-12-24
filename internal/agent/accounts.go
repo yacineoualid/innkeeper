@@ -113,6 +113,10 @@ type accounts struct {
 	objects func(kind string) []*agentv1.DesiredObject
 	requeue func(kind, id string)
 
+	// changed is told of each account that was applied or removed; nil for
+	// nothing.
+	changed func()
+
 	mu sync.Mutex
 	// held are the accounts that waited for their data when they were last
 	// applied.
@@ -243,6 +247,9 @@ func (a *accounts) Apply(ctx context.Context, obj *agentv1.DesiredObject) Result
 	}
 	if !a.isRoot() {
 		return failed("NotRoot", "the agent must run as root to manage Linux users")
+	}
+	if a.changed != nil {
+		defer a.changed()
 	}
 	name, id := spec.GetName(), spec.GetUid()
 	// The cage is the login shell, and the accounts' group is what the
