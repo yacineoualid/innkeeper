@@ -107,9 +107,11 @@ func unpack(r io.Reader, dir string) error {
 const (
 	envDatabase = "INNKEEPER_DATABASE_URL"
 	envKeyFile  = "INNKEEPER_KEY_FILE"
+	envURL      = "INNKEEPER_PUBLIC_URL"
 	envCert     = "INNKEEPER_TLS_CERT"
 	envKey      = "INNKEEPER_TLS_KEY"
 	envAgents   = "INNKEEPER_AGENT_ADDRESS"
+	envListen   = "INNKEEPER_AGENT_LISTEN"
 )
 
 // The files of the settings that a restore puts back. The rest of
@@ -187,6 +189,10 @@ func (c *Command) checkPanel(work string) error {
 		return err
 	}
 	cert, key := c.PanelCert, c.PanelKey
+	if cert != "" && !strings.HasPrefix(env[envURL], "https://") {
+		return errors.New("the panel had no address of its own: it was opened on the server itself, such as through an SSH tunnel. " +
+			"Leave out its certificate; once Innkeeper is back, the installer gives the panel an address, with --public-url, --tls-cert and --tls-key")
+	}
 	if cert == "" {
 		if env[envCert] == "" {
 			return nil // it listens on this server only
@@ -396,32 +402,35 @@ func (c *Command) agentAddress(was, now string) string {
 }
 
 // keyFile puts the key-encryption key back. Another one that is there opens only
-// the database that is replaced, whose copy may be of use to somebody.
-func (c *Command) keyFile(from string) error {
+// the database that is replaced, whose copy may be of use to somebody. undo puts
+// that one back, if there was one.
+func (c *Command) keyFile(from string) (undo func() error, err error) {
+	undo = func() error { return nil }
 	uid, gid, err := c.System.Owner()
 	if err != nil {
-		return err
+		return undo, err
 	}
 	key, err := os.ReadFile(from) //nolint:gosec // the command's own folder
 	if err != nil {
-		return err
+		return undo, err
 	}
 	at := c.path(c.KeyFile)
 	switch old, err := os.ReadFile(at); { //nolint:gosec // the control plane's own
 	case err == nil && bytes.Equal(old, key):
-		return nil
+		return undo, nil
 	case err == nil:
 		if err := os.Rename(at, at+".before-restore"); err != nil {
-			return err
+			return undo, err
 		}
+		undo = func() error { return os.Rename(at+".before-restore", at) }
 	case !errors.Is(err, fs.ErrNotExist):
-		return err
+		return undo, err
 	}
 	dir := filepath.Dir(at)
 	if !isDir(dir) { // systemd makes it when the control plane first starts
 		if err := errors.Join(sysfile.MkdirAll(filepath.Dir(dir)), os.Mkdir(dir, 0o700), c.System.Chown(dir, uid, gid)); err != nil {
-			return err
+			return undo, err
 		}
 	}
-	return errors.Join(sysfile.Write(at, key, 0o600), c.System.Chown(at, uid, gid))
+	return undo, errors.Join(sysfile.Write(at, key, 0o600), c.System.Chown(at, uid, gid))
 }

@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -53,12 +54,15 @@ type machine struct {
 	links     map[string]string
 	snapshots map[string][]backup.Snapshot // by repository
 	broken    map[string]error
+	mu        sync.Mutex
 	asked     []backup.Source
 	calls     []string
 	order     Order
 	done      Done
 	identity  ownbackup.Identity
+	port      string // that it was asked to answer on
 	fails     error
+	stop      func()         // for each systemctl
 	owners    map[string]int // gid by path
 	addresses []netip.Addr
 }
@@ -66,6 +70,8 @@ type machine struct {
 func (m *machine) EnsureTool(context.Context) error { return nil }
 
 func (m *machine) Snapshots(_ context.Context, src backup.Source) ([]backup.Snapshot, error) {
+	m.mu.Lock() // repositories are read side by side
+	defer m.mu.Unlock()
 	m.asked = append(m.asked, src)
 	if err := m.broken[src.Repository]; err != nil {
 		return nil, err
@@ -135,14 +141,23 @@ func (m *machine) Chown(name string, uid, gid int) error {
 	return nil
 }
 
-func (m *machine) Systemctl(_ context.Context, args ...string) error {
+func (m *machine) Systemctl(ctx context.Context, args ...string) error {
+	if m.stop != nil {
+		m.stop()
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	m.calls = append(m.calls, strings.ReplaceAll(strings.Join(args, " "), ".service", ""))
 	return nil
 }
 
 func (m *machine) Addresses() []netip.Addr { return m.addresses }
 
-func (m *machine) Answers(_ context.Context, port string) bool { return port == "8444" }
+func (m *machine) Answers(_ context.Context, port string) bool {
+	m.port = port
+	return true
+}
 
 func (m *machine) write(name, body string) {
 	m.t.Helper()
@@ -194,7 +209,7 @@ func newMachine(t *testing.T) *machine {
 			aliceID: {{ID: strings.Repeat("c", 64), Backup: uuid.NewString(), At: madeAt.Add(8 * time.Hour), EndedAt: madeAt.Add(8 * time.Hour), Files: 3}},
 			carolID: {},
 		},
-		done: Done{Identity: ownbackup.Identity{NodeID: serverID}},
+		done: Done{Identity: ownbackup.Identity{NodeID: serverID, Key: []byte("a key")}},
 	}
 	m.files = map[string]string{
 		"database.dump": "the dump", "kek": "the old key", "README.txt": "x", "agent/node.pem": "x",
@@ -233,7 +248,7 @@ func (m *machine) command(change func(*Command)) (*Command, *bytes.Buffer) {
 	return c, out
 }
 
-const allCalls = "stop innkeeper-core innkeeperd; database; identity; enable --now innkeeper-core; enable innkeeper-edge; restart innkeeper-edge; enable --now innkeeperd"
+const allCalls = "stop innkeeper-core innkeeperd; database; identity; enable --now innkeeper-core; enable --now innkeeper-edge; restart innkeeper-edge; enable --now innkeeperd"
 
 func TestNewServer(t *testing.T) {
 	m := newMachine(t)
@@ -254,8 +269,8 @@ func TestNewServer(t *testing.T) {
 	if m.order.Copies != "/var/lib/innkeeper/core/copies" {
 		t.Errorf("copies go to %s", m.order.Copies)
 	}
-	if m.identity.Address != "127.0.0.1:8444" || m.identity.NodeID != serverID {
-		t.Errorf("the identity is %+v", m.identity)
+	if m.identity.Address != "127.0.0.1:8444" || m.identity.NodeID != serverID || m.port != "8444" {
+		t.Errorf("the identity is %+v, and the port %s", m.identity, m.port)
 	}
 	// The settings are the backup's, but for what is this server's; the agent's
 	// files are not touched.
@@ -279,7 +294,7 @@ func TestNewServer(t *testing.T) {
 		t.Error("the backup's secrets stayed on the disk")
 	}
 	for _, want := range []string{
-		"  alice  23 December 2026, 13:30\n", "  bob    it has no backup: it comes back empty, and stays closed\n", "  dave   it has no backup", "As it was    on 23 December 2026, 05:30, on the server web1",
+		"  alice  23 December 2026, 13:30\n", "  bob    there is no backup of it that can be opened: it comes back empty, and stays closed\n", "  dave   there is no backup of it", "As it was    on 23 December 2026, 05:30, on the server web1",
 		"This server's address is 8.8.4.4; it was 1.2.3.4.", "The other servers (web2)", "Make sure that the old server is off",
 	} {
 		if !strings.Contains(out.String(), want) {
@@ -297,9 +312,13 @@ func TestSameServer(t *testing.T) {
 		{Name: "alice", UID: 100001}, {Name: "bob", UID: 100002, Held: true}, {Name: "later", UID: 100009},
 	}}
 	m.write("/var/lib/innkeeper/core/kek", "the old key")
+	m.present.Certificate, m.done.Identity = []byte("a certificate"), ownbackup.Identity{}
 	c, out := m.command(nil)
 	if err := c.Run(t.Context()); err != nil {
 		t.Fatal(err)
+	}
+	if string(m.order.Rebuild.Certificate) != "a certificate" || slices.Contains(m.calls, "identity") {
+		t.Errorf("the server does not keep its identity: %q", m.calls)
 	}
 	// Bob's data was still to come back, and dave was removed since.
 	if r := m.order.Rebuild; r.New || !slices.Equal(r.Here, []uuid.UUID{uuid.MustParse(aliceID)}) {
@@ -311,14 +330,14 @@ func TestSameServer(t *testing.T) {
 	if _, err := os.Stat(m.root + "/var/lib/innkeeper/core/kek.before-restore"); err == nil {
 		t.Error("the same key was replaced")
 	}
-	if s := out.String(); !strings.Contains(s, "stay as they are: alice\n") || !strings.Contains(s, "What was changed in Innkeeper after that is lost.") || strings.Contains(s, "later") || strings.Contains(s, "old server") {
+	if s := out.String(); !strings.Contains(s, "stay as they are: alice\n") || !strings.Contains(s, "What was changed in Innkeeper after that is lost. Whoever") || strings.Contains(s, "later") || strings.Contains(s, "old server") {
 		t.Errorf("it says\n%s", s)
 	}
-	if got := strings.Join(m.calls, "; "); strings.Contains(got, "edge") {
+	if got := strings.Join(m.calls, "; "); strings.Contains(got, "restart innkeeper-edge") {
 		t.Errorf("the sites were cut off: %s", got)
 	}
 	// If the database cannot be put back, Innkeeper stays stopped.
-	m.calls, m.fails, m.done.Copy = nil, errors.New("the disk is full"), "/x/before.dump"
+	m.calls, m.fails, m.done.Copy, m.done.Replaced = nil, errors.New("the disk is full"), "/x/before.dump", true
 	c, _ = m.command(nil)
 	if err := c.Run(t.Context()); err == nil || !strings.Contains(err.Error(), "the disk is full") || !strings.Contains(err.Error(), "/x/before.dump") {
 		t.Errorf("a failure: %v", err)
@@ -326,11 +345,25 @@ func TestSameServer(t *testing.T) {
 	if got := strings.Join(m.calls, "; "); got != "stop innkeeper-core innkeeperd; database" {
 		t.Errorf("after a failure it did %s", got)
 	}
-	// What was held by a first try on a new server is all to come back.
-	m.fails, m.present.Accounts = nil, []ownbackup.PresentAccount{{Name: "alice", UID: 100001, Held: true}}
+	// If it was not touched, all goes on as before, with the key that it had.
+	m.calls, m.done.Replaced = nil, false
+	m.write("/var/lib/innkeeper/core/kek", "another key")
+	c, _ = m.command(func(c *Command) { c.WithoutCopy = true })
+	if err := c.Run(t.Context()); err == nil || !strings.Contains(err.Error(), "the database was not changed: the disk is full") || !m.order.WithoutCopy {
+		t.Errorf("a failure before anything: %v", err)
+	}
+	if got := strings.Join(m.calls, "; "); got != "stop innkeeper-core innkeeperd; database; start innkeeper-core innkeeperd" || m.read("/var/lib/innkeeper/core/kek") != "another key" {
+		t.Errorf("after that it did %s", got)
+	}
+	// What was held by a first try on a new server is all to come back. It
+	// has the settings by now.
+	m.calls, m.fails, m.present.Accounts = nil, nil, []ownbackup.PresentAccount{{Name: "alice", UID: 100001, Held: true}}
 	c, _ = m.command(nil)
-	if err := c.Run(t.Context()); err != nil || !m.order.Rebuild.New {
+	if err := c.Run(t.Context()); err != nil || m.order.Rebuild.New || len(m.order.Rebuild.Here) != 0 {
 		t.Errorf("the second try: %+v, %v", m.order.Rebuild, err)
+	}
+	if !slices.Contains(m.calls, "enable --now innkeeper-edge") || slices.Contains(m.calls, "restart innkeeper-edge") {
+		t.Errorf("the second try did %q", m.calls)
 	}
 }
 
@@ -506,8 +539,14 @@ func TestPanelCertificate(t *testing.T) {
 	if m.read("/etc/innkeeper/tls/panel.crt") != newCert || m.read("/etc/innkeeper/mine/p.key") != newKey {
 		t.Error("the certificate is not the new one")
 	}
+	// A panel that had no address cannot have one.
+	m.files["etc/core.env"], m.calls = "INNKEEPER_AGENT_ADDRESS=1.2.3.4:8444\n", nil
+	c, _ = m.command(func(c *Command) { c.PanelCert, c.PanelKey = m.root+"/root/c", m.root+"/root/k" })
+	if err := c.Run(t.Context()); err == nil || !strings.Contains(err.Error(), "had no address") || len(m.calls) != 0 {
+		t.Errorf("a certificate for a panel without an address: %v, %q", err, m.calls)
+	}
 	// A panel that had none, or one of another program.
-	m.files["etc/core.env"] = "INNKEEPER_TLS_CERT=/etc/letsencrypt/p.crt\n"
+	m.files["etc/core.env"] = "INNKEEPER_PUBLIC_URL=https://panel.example.com\nINNKEEPER_TLS_CERT=/etc/letsencrypt/p.crt\n"
 	c, _ = m.command(func(c *Command) { c.PanelCert, c.PanelKey = m.root+"/root/c", m.root+"/root/k" })
 	if err := c.Run(t.Context()); err != nil {
 		t.Fatal(err)
@@ -526,6 +565,42 @@ func TestPanelCertificate(t *testing.T) {
 	}
 	if to, err := os.Readlink(m.root + "/etc/innkeeper/tls/l.crt"); err != nil || to != "../../letsencrypt/p.crt" {
 		t.Errorf("the link leads to %q, %v", to, err)
+	}
+}
+
+// TestStopped: Ctrl+C ends it before it changes anything, but not half-way.
+func TestStopped(t *testing.T) {
+	m := newMachine(t)
+	ctx, stop := context.WithCancel(t.Context())
+	defer stop()
+	c, _ := m.command(func(c *Command) {
+		c.Yes, c.Ask = false, func(string, bool) (string, error) { stop(); return "", ctx.Err() }
+	})
+	if err := c.Run(ctx); !errors.Is(err, errStopped) || len(m.calls) != 0 {
+		t.Errorf("stopped at the question: %v, %q", err, m.calls)
+	}
+
+	ctx, stop = context.WithCancel(t.Context())
+	defer stop()
+	m.stop = stop
+	c, out := m.command(nil)
+	if err := c.Run(ctx); err != nil || strings.Join(m.calls, "; ") != allCalls {
+		t.Errorf("stopped half-way: %v, %q", err, m.calls)
+	}
+	c.say("") // after what is said meanwhile
+	if !strings.Contains(out.String(), "is back") {
+		t.Errorf("it says %s", out)
+	}
+}
+
+// TestAnotherPort: the settings of the backup have the servers connect
+// elsewhere.
+func TestAnotherPort(t *testing.T) {
+	m := newMachine(t)
+	m.files["etc/core.env"] += "INNKEEPER_AGENT_LISTEN=0.0.0.0:9444\n"
+	c, _ := m.command(nil)
+	if err := c.Run(t.Context()); err != nil || m.port != "9444" || m.identity.Address != "127.0.0.1:9444" {
+		t.Errorf("the port is %s, the identity %+v, %v", m.port, m.identity, err)
 	}
 }
 

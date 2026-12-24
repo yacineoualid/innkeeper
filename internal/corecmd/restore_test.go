@@ -138,8 +138,17 @@ SELECT id FROM n`, repository, sealed).Scan(&server); err != nil {
 
 	// What failed is said with the copy that was made.
 	order.Dump, order.Copies = filepath.Join(dir, "none"), filepath.Join(dir, "more")
-	if done, code := put(order); code != 1 || done.Copy == "" {
+	if done, code := put(order); code != 1 || done.Copy == "" || !done.Replaced {
 		t.Errorf("without a dump it is %d, %+v", code, done)
+	}
+	// One that cannot be copied is replaced only if somebody says so.
+	order.Dump, order.Copies = dump, filepath.Join(kek, "no folder")
+	if done, code := put(order); code != 1 || done.Replaced {
+		t.Errorf("without a copy it is %d, %+v", code, done)
+	}
+	order.WithoutCopy = true
+	if done, code := put(order); code != 0 || !done.Replaced || done.Copy != "" {
+		t.Errorf("without a copy, on purpose, it is %d, %+v", code, done)
 	}
 }
 

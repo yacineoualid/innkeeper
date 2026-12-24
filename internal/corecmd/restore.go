@@ -16,13 +16,14 @@ import (
 	"net/netip"
 	"os"
 	"os/exec"
+	"os/signal"
 	"os/user"
 	"strconv"
 	"strings"
 	"syscall"
 	"time"
 
-	"golang.org/x/term"
+	"golang.org/x/sys/unix"
 
 	"github.com/yacineoualid/innkeeper/internal/agent/backup"
 	"github.com/yacineoualid/innkeeper/internal/agent/runtimes"
@@ -41,7 +42,7 @@ const restoreStep = "restore-database"
 type restoreOptions struct {
 	kit, repository, region, accessKey, secretFile string
 	panelCert, panelKey                            string
-	yes, detach, follow                            bool
+	yes, withoutCopy, detach, follow               bool
 }
 
 func (r *restoreOptions) flags(fs *flag.FlagSet) {
@@ -53,6 +54,7 @@ func (r *restoreOptions) flags(fs *flag.FlagSet) {
 	fs.StringVar(&r.panelCert, "panel-cert", "", "restore: file with a new certificate for the panel, with its chain")
 	fs.StringVar(&r.panelKey, "panel-key", "", "restore: file with its private key")
 	fs.BoolVar(&r.yes, "yes", false, "restore: go on without asking")
+	fs.BoolVar(&r.withoutCopy, "without-copy", false, "restore: replace Innkeeper's database even if it cannot be copied first, as when it is damaged")
 	fs.BoolVar(&r.detach, "detach", false, "restore: end once Innkeeper runs; the projects come back by themselves")
 	fs.BoolVar(&r.follow, "follow", false, "restore: do nothing, but say how the projects come back")
 }
@@ -74,6 +76,11 @@ func restore(ctx context.Context, o options, stdout, stderr io.Writer) int {
 	if _, err := os.Stat(agentProgram); err != nil {
 		return fail(errors.New("the innkeeper-agent package is missing: install Innkeeper first, with its installer"))
 	}
+	// It goes on without its terminal, such as after a lost SSH connection:
+	// as far as after Ctrl+C.
+	signal.Ignore(syscall.SIGPIPE)
+	ctx, stop := signal.NotifyContext(ctx, syscall.SIGHUP)
+	defer stop()
 	sys := &server{o: o}
 	follow := func() int {
 		if err := sys.step(ctx, nil, stdout, "--follow"); err != nil && ctx.Err() == nil {
@@ -85,7 +92,7 @@ func restore(ctx context.Context, o options, stdout, stderr io.Writer) int {
 		return follow()
 	}
 	opts := rebuild.Options{
-		Address: r.repository, Region: r.region, AccessKeyID: r.accessKey, PanelCert: r.panelCert, PanelKey: r.panelKey, Yes: r.yes,
+		Address: r.repository, Region: r.region, AccessKeyID: r.accessKey, PanelCert: r.panelCert, PanelKey: r.panelKey, Yes: r.yes, WithoutCopy: r.withoutCopy,
 		KeyFile: o.keyFile, EnvFile: o.envFile, DatabaseURL: o.databaseURL, AgentListen: o.agentListen,
 	}
 	if r.kit != "" {
@@ -108,7 +115,7 @@ func restore(ctx context.Context, o options, stdout, stderr io.Writer) int {
 	c := &rebuild.Command{Options: opts, Reader: reader{host}, System: sys, Root: "/", Out: stdout, Version: version.Version}
 	if tty, err := os.OpenFile("/dev/tty", os.O_RDWR, 0); err == nil {
 		defer func() { _ = tty.Close() }()
-		c.Ask = func(question string, hidden bool) (string, error) { return askOn(tty, question, hidden) }
+		c.Ask = func(question string, hidden bool) (string, error) { return askOn(ctx, tty, question, hidden) }
 	}
 	if err := c.Run(ctx); err != nil {
 		return fail(err)
@@ -120,17 +127,47 @@ func restore(ctx context.Context, o options, stdout, stderr io.Writer) int {
 	return follow()
 }
 
-// askOn asks on a terminal.
-func askOn(tty *os.File, question string, hidden bool) (string, error) {
+// askOn asks on a terminal, until ctx ends.
+func askOn(ctx context.Context, tty *os.File, question string, hidden bool) (string, error) {
 	fmt.Fprintf(tty, "%s: ", question)
 	if hidden {
-		b, err := term.ReadPassword(int(tty.Fd()))
-		fmt.Fprintln(tty)
-		return string(b), err
+		fd := int(tty.Fd()) //nolint:gosec // a file's number
+		before, err := unix.IoctlGetTermios(fd, unix.TCGETS)
+		if err != nil {
+			return "", err
+		}
+		quiet := *before
+		quiet.Lflag &^= unix.ECHO
+		if err := unix.IoctlSetTermios(fd, unix.TCSETS, &quiet); err != nil {
+			return "", err
+		}
+		defer func() {
+			_ = unix.IoctlSetTermios(fd, unix.TCSETS, before)
+			fmt.Fprintln(tty) // the one that was typed was not shown either
+		}()
 	}
+	type answer struct {
+		line string
+		err  error
+	}
+	got := make(chan answer, 1)
+	go func() {
+		line, err := readLine(tty)
+		got <- answer{line, err}
+	}()
+	select {
+	case a := <-got:
+		return a.line, a.err
+	case <-ctx.Done():
+		return "", ctx.Err()
+	}
+}
+
+// readLine reads one line, and nothing of the next.
+func readLine(r io.Reader) (string, error) {
 	var line []byte
 	for one := make([]byte, 1); ; {
-		n, err := tty.Read(one)
+		n, err := r.Read(one)
 		if n == 1 && one[0] != '\n' {
 			line = append(line, one[0])
 			continue
@@ -187,6 +224,7 @@ func output(ctx context.Context, stdin io.Reader, program string, args ...string
 	var stdout, stderr bytes.Buffer
 	cmd := exec.CommandContext(ctx, program, args...) //nolint:gosec // no shell, and our own programs
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = stdin, &stdout, &stderr
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true} // Ctrl+C is ours to handle
 	if err := cmd.Run(); err != nil {
 		if said := strings.TrimSpace(stderr.String()); said != "" {
 			err = errors.New(said)
@@ -274,7 +312,7 @@ func (s *server) step(ctx context.Context, stdin io.Reader, stdout io.Writer, ar
 	}
 	var stderr bytes.Buffer
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = stdin, stdout, &stderr
-	cmd.SysProcAttr = &syscall.SysProcAttr{Credential: &syscall.Credential{Uid: uint32(uid), Gid: uint32(gid)}} //nolint:gosec // IDs
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Credential: &syscall.Credential{Uid: uint32(uid), Gid: uint32(gid)}} //nolint:gosec // IDs
 	if err := cmd.Run(); err != nil {
 		if said := strings.TrimSpace(stderr.String()); said != "" {
 			return errors.New(said)
@@ -317,9 +355,10 @@ func putDatabaseBack(ctx context.Context, o options, log *slog.Logger, order reb
 	}
 	done.Copy, err = st.CopyBeforeRestore(ctx, o.databaseURL, order.Copies, time.Now())
 	st.Close()
-	if err != nil {
-		return fmt.Errorf("copy the database that is there: %w", err)
+	if err != nil && !order.WithoutCopy {
+		return fmt.Errorf("it could not be copied first. To replace it without a copy, add --without-copy. This is why: %w", err)
 	}
+	done.Replaced = true
 	if err := store.Load(ctx, o.databaseURL, order.Dump); err != nil {
 		return err
 	}
@@ -335,11 +374,13 @@ func putDatabaseBack(ctx context.Context, o options, log *slog.Logger, order reb
 	if err != nil {
 		return err
 	}
-	key, err := x509.MarshalPKCS8PrivateKey(made.Key)
-	if err != nil {
-		return err
+	if made.Key != nil {
+		key, err := x509.MarshalPKCS8PrivateKey(made.Key)
+		if err != nil {
+			return err
+		}
+		done.Identity = ownbackup.Identity{NodeID: order.Rebuild.Server.String(), CA: all.nodes.CA().Raw, Certificate: made.Certificate.Raw, Key: key}
 	}
-	done.Identity = ownbackup.Identity{NodeID: order.Rebuild.Server.String(), CA: all.nodes.CA().Raw, Certificate: made.Certificate.Raw, Key: key}
 	done.Projects, done.Addresses, done.Servers = made.Projects, made.Addresses, made.Servers
 	return nil
 }

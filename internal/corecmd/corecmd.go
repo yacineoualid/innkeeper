@@ -217,8 +217,10 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "innkeeper-core: backup-access needs --project, such as --project alice")
 		return 2
 	}
+	// A restore does not serve the panel, whose settings may be what is damaged.
+	restores := sub == "restore" || sub == restoreStep
 	if o.publicURL == "" {
-		if o.tlsCert != "" {
+		if o.tlsCert != "" && !restores {
 			fmt.Fprintln(stderr, "innkeeper-core: set --public-url when TLS is on")
 			return 2
 		}

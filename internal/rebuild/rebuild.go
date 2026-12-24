@@ -31,6 +31,7 @@ import (
 
 	"github.com/yacineoualid/innkeeper/internal/agent/backup"
 	"github.com/yacineoualid/innkeeper/internal/backups"
+	"github.com/yacineoualid/innkeeper/internal/nodes"
 	"github.com/yacineoualid/innkeeper/internal/ownbackup"
 	"github.com/yacineoualid/innkeeper/internal/store"
 )
@@ -48,6 +49,8 @@ type Options struct {
 	PanelCert, PanelKey string
 	// Yes goes on without asking.
 	Yes bool
+	// WithoutCopy replaces the database even if it cannot be copied first.
+	WithoutCopy bool
 	// KeyFile has the control plane's key, EnvFile its settings, DatabaseURL
 	// names its database, and AgentListen is where servers reach it: all of
 	// them as this server is set up now.
@@ -58,15 +61,20 @@ type Options struct {
 type Order struct {
 	// Dump is the database's copy, and Copies the folder for one of what is
 	// there now.
-	Dump    string          `json:"dump"`
-	Copies  string          `json:"copies"`
-	Rebuild backups.Rebuild `json:"rebuild"`
+	Dump        string          `json:"dump"`
+	Copies      string          `json:"copies"`
+	WithoutCopy bool            `json:"without_copy,omitempty"`
+	Rebuild     backups.Rebuild `json:"rebuild"`
 }
 
 // Done is what came of an Order.
 type Done struct {
 	// Copy is the copy of what was there before; empty if there was nothing.
-	Copy      string                     `json:"copy"`
+	Copy string `json:"copy"`
+	// Replaced says that the database is no longer what it was, whatever
+	// happened then.
+	Replaced bool `json:"replaced"`
+	// Identity is the server's new one; without a key if it keeps what it has.
 	Identity  ownbackup.Identity         `json:"identity"`
 	Projects  []backups.ReturningProject `json:"projects"`
 	Addresses [][2]string                `json:"addresses"`
@@ -116,6 +124,8 @@ type Command struct {
 	// Version is this Innkeeper's.
 	Version string
 
+	saying sync.Mutex
+
 	place ownbackup.Place
 	id    string // the repository's
 	key   string
@@ -152,19 +162,41 @@ type returning struct {
 
 func (c *Command) path(name string) string { return filepath.Join(c.Root, name) }
 
-func (c *Command) say(format string, args ...any) { fmt.Fprintf(c.Out, format+"\n", args...) }
+func (c *Command) say(format string, args ...any) {
+	c.saying.Lock()
+	defer c.saying.Unlock()
+	fmt.Fprintf(c.Out, format+"\n", args...)
+}
 
 // errStopped is returned when the administrator does not want to go on.
 var errStopped = errors.New("nothing was changed")
 
-// Run puts Innkeeper back, and returns once it runs again.
+// Run puts Innkeeper back, and returns once it runs again. It can be stopped
+// until it begins to change something.
 func (c *Command) Run(ctx context.Context) error {
-	if err := c.locate(); err != nil {
+	work := c.path(workDir)
+	defer func() { _ = os.RemoveAll(work) }()
+	p, err := c.prepare(ctx, work)
+	if ctx.Err() != nil {
+		return errStopped
+	}
+	if err != nil {
 		return err
+	}
+	// It takes moments, and half of it is of no use to anybody.
+	defer context.AfterFunc(ctx, func() { c.say("This must not stop half-way: it goes on until Innkeeper runs again …") })()
+	return c.apply(context.WithoutCancel(ctx), work, p)
+}
+
+// prepare reads the backup into the folder work, makes the plan, and asks
+// whether it may be done.
+func (c *Command) prepare(ctx context.Context, work string) (*plan, error) {
+	if err := c.locate(); err != nil {
+		return nil, err
 	}
 	c.say("Reading Innkeeper's own backup, in %s …", c.place)
 	if err := c.Reader.EnsureTool(ctx); err != nil {
-		return fmt.Errorf("restic, which reads the backups, could not be downloaded: %w", err)
+		return nil, fmt.Errorf("restic, which reads the backups, could not be downloaded: %w", err)
 	}
 	src := c.source(backup.Own, c.id, c.key)
 	list, err := c.Reader.Snapshots(ctx, src)
@@ -172,28 +204,23 @@ func (c *Command) Run(ctx context.Context) error {
 		if strings.Contains(err.Error(), "another password") {
 			err = errors.New("the recovery key does not open the backup: is it from another installation's kit?")
 		}
-		return err
+		return nil, err
 	}
 	if len(list) == 0 {
-		return errors.New("there is no backup of Innkeeper itself")
+		return nil, errors.New("there is no backup of Innkeeper itself")
 	}
 	src.Snapshot = list[0].ID
-	work := c.path(workDir)
 	if err := os.RemoveAll(work); err != nil {
-		return err
+		return nil, err
 	}
-	defer func() { _ = os.RemoveAll(work) }()
 	if err := c.fetch(ctx, src, work); err != nil {
-		return err
+		return nil, err
 	}
 	p, err := c.plan(ctx, work, list)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if err := c.confirm(p); err != nil {
-		return err
-	}
-	return c.apply(ctx, work, p)
+	return p, c.confirm(p)
 }
 
 // locate finds out where the backup is, and what opens it.
@@ -348,7 +375,7 @@ func (c *Command) plan(ctx context.Context, work string, own []backup.Snapshot) 
 		return nil, err
 	}
 	p := &plan{order: Order{
-		Dump: filepath.Join(work, ownbackup.DatabaseFile), Copies: filepath.Join(filepath.Dir(c.KeyFile), "copies"),
+		Dump: filepath.Join(work, ownbackup.DatabaseFile), Copies: filepath.Join(filepath.Dir(c.KeyFile), "copies"), WithoutCopy: c.WithoutCopy,
 		Rebuild: backups.Rebuild{
 			Server: server, Repository: repository, Place: c.place, Region: c.Region, AccessKeyID: c.AccessKeyID, Secret: c.Secret,
 			Backup: backupID, Own: found(own), Addresses: c.System.Addresses(),
@@ -359,7 +386,8 @@ func (c *Command) plan(ctx context.Context, work string, own []backup.Snapshot) 
 		return nil, err
 	}
 	r := &p.order.Rebuild
-	r.New = here.NodeID != c.about.ServerID || len(r.Here) == 0 && len(missing) > 0
+	r.New = here.NodeID != c.about.ServerID
+	r.Certificate = here.Certificate
 	p.fresh = r.New
 	if err := c.projects(ctx, work, missing, p); err != nil {
 		return nil, err
@@ -516,7 +544,7 @@ func (c *Command) confirm(p *plan) error {
 			case r.problem != "":
 				from = r.problem
 			case r.at.IsZero():
-				from = "it has no backup: it comes back empty, and stays closed"
+				from = "there is no backup of it that can be opened: it comes back empty, and stays closed"
 			}
 			c.say("  %-*s  %s", width, r.name, from)
 		}
@@ -526,7 +554,7 @@ func (c *Command) confirm(p *plan) error {
 		c.say("These are on this server, and stay as they are: %s", strings.Join(p.staying, ", "))
 		c.say("")
 	}
-	c.say("What was changed in Innkeeper after that is lost.")
+	c.say("What was changed in Innkeeper after that is lost. Whoever lost their access since then has it again: look at Staff and roles.")
 	if p.fresh {
 		c.say("What this server has of Innkeeper now, such as its administrator, is replaced.")
 		c.say("Make sure that the old server is off, and stays off: two must not use the same backups.")
@@ -555,10 +583,14 @@ func (c *Command) apply(ctx context.Context, work string, p *plan) error {
 	if err := c.System.Systemctl(ctx, "stop", core, agent); err != nil {
 		return err
 	}
-	// Until the database is touched, all can go on as before.
+	// Until the database is replaced, all can go on as before.
+	var oldKey func() error
 	back := func(err error) error {
 		if !p.fresh {
-			err = errors.Join(err, c.System.Systemctl(context.WithoutCancel(ctx), "start", core, agent))
+			if oldKey != nil {
+				err = errors.Join(err, oldKey())
+			}
+			err = errors.Join(err, c.System.Systemctl(ctx, "start", core, agent))
 		}
 		return err
 	}
@@ -567,11 +599,15 @@ func (c *Command) apply(ctx context.Context, work string, p *plan) error {
 			return back(err)
 		}
 	}
-	if err := c.keyFile(filepath.Join(work, ownbackup.KeyFile)); err != nil {
+	var err error
+	if oldKey, err = c.keyFile(filepath.Join(work, ownbackup.KeyFile)); err != nil {
 		return back(err)
 	}
 	c.say("Putting its database back …")
 	done, err := c.System.Database(ctx, p.order)
+	if err != nil && !done.Replaced {
+		return back(fmt.Errorf("the database was not changed: %w", err))
+	}
 	if err != nil {
 		more := ""
 		if done.Copy != "" {
@@ -579,14 +615,16 @@ func (c *Command) apply(ctx context.Context, work string, p *plan) error {
 		}
 		return fmt.Errorf("the database could not be put back: %w. Innkeeper is stopped; run this again once that is mended%s", err, more)
 	}
-	_, port, err := net.SplitHostPort(c.AgentListen)
+	port, err := c.agentPort(p.fresh)
 	if err != nil {
-		return fmt.Errorf("the address %q that servers connect to: %w", c.AgentListen, err)
+		return err
 	}
-	// This server's agent reaches the control plane without any DNS.
-	done.Identity.Address = net.JoinHostPort("127.0.0.1", port)
-	if err := c.System.TakeIdentity(ctx, done.Identity); err != nil {
-		return fmt.Errorf("make this server a part of the installation: %w", err)
+	if len(done.Identity.Key) > 0 {
+		// This server's agent reaches the control plane without any DNS.
+		done.Identity.Address = net.JoinHostPort("127.0.0.1", port)
+		if err := c.System.TakeIdentity(ctx, done.Identity); err != nil {
+			return fmt.Errorf("make this server a part of the installation: %w", err)
+		}
 	}
 	c.say("Starting Innkeeper …")
 	if err := c.System.Systemctl(ctx, "enable", "--now", core); err != nil {
@@ -595,8 +633,11 @@ func (c *Command) apply(ctx context.Context, work string, p *plan) error {
 	if err := c.wait(ctx, port); err != nil {
 		return err
 	}
+	if err := c.System.Systemctl(ctx, "enable", "--now", edge); err != nil {
+		return err
+	}
 	if p.fresh { // it has other settings; otherwise it serves the sites all the while
-		if err := errors.Join(c.System.Systemctl(ctx, "enable", edge), c.System.Systemctl(ctx, "restart", edge)); err != nil {
+		if err := c.System.Systemctl(ctx, "restart", edge); err != nil {
 			return err
 		}
 	}
@@ -605,6 +646,24 @@ func (c *Command) apply(ctx context.Context, work string, p *plan) error {
 	}
 	c.report(p, done)
 	return nil
+}
+
+// agentPort is the port that servers connect to, which the settings of the
+// backup may name.
+func (c *Command) agentPort(fresh bool) (string, error) {
+	listen := c.AgentListen
+	if fresh {
+		env, err := readEnv(c.path(c.EnvFile))
+		if err != nil {
+			return "", err
+		}
+		listen = cmp.Or(env[envListen], nodes.DefaultAgentListen)
+	}
+	_, port, err := net.SplitHostPort(listen)
+	if err != nil {
+		return "", fmt.Errorf("the address %q that servers connect to: %w", listen, err)
+	}
+	return port, nil
 }
 
 // startLimit is how long the control plane may take to start: it updates its
