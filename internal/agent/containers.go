@@ -20,6 +20,7 @@ import (
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	"github.com/yacineoualid/innkeeper/internal/agent/podman"
+	"github.com/yacineoualid/innkeeper/internal/agent/sysfile"
 	"github.com/yacineoualid/innkeeper/internal/agent/webstack"
 	"github.com/yacineoualid/innkeeper/internal/hosting/container"
 )
@@ -299,17 +300,15 @@ func (c *containerApps) apply(ctx context.Context, obj *agentv1.DesiredObject) R
 		return r
 	}
 
-	var changed []string
 	if c.due(obj) {
-		var bad *Result
-		if changed, bad = c.install(ctx, obj, spec); bad != nil {
+		if bad := c.install(ctx, obj, spec); bad != nil {
 			// What ran before may go on meanwhile.
 			bad.Containers = c.report(ctx, spec)
 			return *bad
 		}
 		c.done(obj)
 	}
-	if err := c.start(ctx, spec, changed); err != nil {
+	if err := c.start(ctx, spec); err != nil {
 		return failed("StartFailed", err.Error())
 	}
 	return c.result(ctx, obj.GetId(), spec)
@@ -333,19 +332,23 @@ func (c *containerApps) done(obj *agentv1.DesiredObject) {
 	c.applied[obj.GetId()] = applied{obj.GetGeneration(), c.now()}
 }
 
-// install makes everything that the app's services need, and returns the
-// units that changed. While an image is missing, what runs already goes on
+// install makes everything that the app's services need, and notes which
+// units are to be started again. While an image is missing, what runs already goes on
 // as it is.
-func (c *containerApps) install(ctx context.Context, obj *agentv1.DesiredObject, spec *agentv1.ContainerAppSpec) ([]string, *Result) {
-	fail := func(reason string, err error) ([]string, *Result) {
+func (c *containerApps) install(ctx context.Context, obj *agentv1.DesiredObject, spec *agentv1.ContainerAppSpec) *Result {
+	fail := func(reason string, err error) *Result {
 		r := failed(reason, strings.ReplaceAll(err.Error(), "\n", " "))
-		return nil, &r
+		return &r
 	}
 	a := podmanAccount(spec)
 	if err := c.host.Ensure(ctx); err != nil {
 		return fail("PodmanNotInstalled", fmt.Errorf("podman could not be installed: %w; the agent tries again in a minute", err))
 	}
+	todo := c.todo()
 	holderChanged, err := c.host.EnsureAccount(ctx, a)
+	if err == nil && holderChanged {
+		err = todo.Add("restart-"+a.HolderUnit(), reloadContainers)
+	}
 	if err != nil {
 		return fail("SystemError", err)
 	}
@@ -355,10 +358,13 @@ func (c *containerApps) install(ctx context.Context, obj *agentv1.DesiredObject,
 	}
 	images, bad := c.images(ctx, obj, a, spec, app.Images)
 	if bad != nil {
-		return nil, bad
+		return bad
 	}
 	c.useImages(obj.GetId(), spec, &app, images)
 	gone, err := app.Update(spec.GetNetwork(), spec.GetServices())
+	if err == nil && len(gone) > 0 {
+		err = todo.Add(reloadContainers)
+	}
 	if err == nil {
 		// First, so that a service taken out of the file is known until its
 		// unit is gone.
@@ -377,15 +383,20 @@ func (c *containerApps) install(ctx context.Context, obj *agentv1.DesiredObject,
 	if err != nil {
 		return fail("NetworkFailed", err)
 	}
+	if remade {
+		for _, s := range spec.GetServices() {
+			if err := todo.Add("restart-" + serviceUnit(spec, s.GetName())); err != nil {
+				return fail("SystemError", err)
+			}
+		}
+	}
 
 	dns, err := c.host.DNS(ctx)
 	if err != nil {
 		return fail("SystemError", err)
 	}
 
-	var changed []string
 	hosts := app.HostsFile(spec.GetServices())
-	reload := holderChanged || len(gone) > 0
 	for _, s := range spec.GetServices() {
 		svc := podman.Service{
 			Account: a, App: spec.GetName(), Network: spec.GetNetwork(), Spec: s, Host: app.Hosts[s.GetName()],
@@ -394,24 +405,23 @@ func (c *containerApps) install(ctx context.Context, obj *agentv1.DesiredObject,
 		health := podman.HealthOf(s.GetHealthCheck(), svc.Image.Health)
 		c.setCheck(svc.Unit(), health)
 		differs, err := c.host.WriteService(&svc, hosts, health)
+		if err == nil && differs {
+			err = todo.Add("restart-"+svc.Unit(), reloadContainers)
+		}
 		if err != nil {
 			return fail("SystemError", err)
 		}
-		if differs || remade {
-			changed = append(changed, svc.Unit())
-			reload = true
+		if todo.Has("restart-" + svc.Unit()) {
 			continue
 		}
 		if err := podman.UpdateHosts(c.root, a.Name, spec.GetName(), s.GetName(), hosts); err != nil {
 			return fail("SystemError", err)
 		}
 	}
-	if reload {
-		if err := c.units.Systemctl(ctx, "daemon-reload"); err != nil {
-			return fail("SystemdReload", err)
-		}
+	if err := todo.Do(reloadContainers, func() error { return c.units.Systemctl(ctx, "daemon-reload") }); err != nil {
+		return fail("SystemdReload", err)
 	}
-	if err := c.hold(ctx, a, holderChanged); err != nil {
+	if err := c.hold(ctx, a); err != nil {
 		c.log.Warn("the network of a project's containers does not start", "account", a.Name, "error", err)
 		r := failed("NetworkFailed", "the network that the project's containers share does not start; the agent tries again in a minute")
 		if st, err := c.units.State(ctx, a.HolderUnit()); err == nil && st.Run != "" {
@@ -419,10 +429,10 @@ func (c *containerApps) install(ctx context.Context, obj *agentv1.DesiredObject,
 				r.Message += "\n" + strings.Join(lines, "\n")
 			}
 		}
-		return nil, &r
+		return &r
 	}
 	c.updated(obj.GetId())
-	return changed, nil
+	return nil
 }
 
 // limits reports whether the server's control groups can limit a
@@ -435,23 +445,36 @@ func (c *containerApps) limits() bool {
 
 // hold has the container that holds the account's network run. When it
 // starts again, systemd starts the services that need it again too.
-func (c *containerApps) hold(ctx context.Context, a podman.Account, changed bool) error {
+func (c *containerApps) hold(ctx context.Context, a podman.Account) error {
+	todo, restart := c.todo(), "restart-"+a.HolderUnit()
 	st, err := c.units.State(ctx, a.HolderUnit())
 	if err != nil {
 		return err
 	}
 	switch {
-	case st.Active == "active" && !changed:
+	case st.Active == "active" && !todo.Has(restart):
 		return nil
 	case st.Active == "failed":
 		_ = c.units.Systemctl(ctx, "reset-failed", a.HolderUnit()) // only clears a count
 	}
-	return c.units.Systemctl(ctx, "restart", a.HolderUnit())
+	if err := c.units.Systemctl(ctx, "restart", a.HolderUnit()); err != nil {
+		return err
+	}
+	return todo.Done(restart)
+}
+
+// reloadContainers is to be done once containers' units were changed: see
+// sysfile.Todo. A unit that is to be started again has a note of its own,
+// "restart-" and its name.
+const reloadContainers = "reload-container-units"
+
+func (c *containerApps) todo() sysfile.Todo {
+	return sysfile.Todo(filepath.Join(c.root, sysfile.TodoDir))
 }
 
 // start starts the services that changed and those that should run and do
 // not. It does not wait for them: one may wait for another for long.
-func (c *containerApps) start(ctx context.Context, spec *agentv1.ContainerAppSpec, changed []string) error {
+func (c *containerApps) start(ctx context.Context, spec *agentv1.ContainerAppSpec) error {
 	names := make([]string, 0, len(spec.GetServices()))
 	policy := map[string]string{}
 	for _, s := range spec.GetServices() {
@@ -467,7 +490,7 @@ func (c *containerApps) start(ctx context.Context, spec *agentv1.ContainerAppSpe
 	for _, u := range names {
 		st := states[u]
 		switch {
-		case slices.Contains(changed, u):
+		case c.todo().Has("restart-" + u):
 			restart = append(restart, u)
 		case st.Queued: // it is on its way
 		case st.Active == "inactive" && !finished(st, policy[u]):
@@ -483,6 +506,11 @@ func (c *containerApps) start(ctx context.Context, spec *agentv1.ContainerAppSpe
 		_ = c.units.Systemctl(ctx, append([]string{"reset-failed"}, units...)...) // only clears counts
 		if err := c.units.Systemctl(ctx, append([]string{verb, "--no-block"}, units...)...); err != nil {
 			return errors.New(strings.ReplaceAll(err.Error(), "\n", " "))
+		}
+		for _, u := range units {
+			if err := c.todo().Done("restart-" + u); err != nil {
+				return err
+			}
 		}
 		c.markStarted(units)
 	}
