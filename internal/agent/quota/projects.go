@@ -18,6 +18,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	"github.com/yacineoualid/innkeeper/internal/agent/sysfile"
+	"github.com/yacineoualid/innkeeper/internal/hosting/account"
 )
 
 // Project is one whose files count together. Its user's ID is their mark.
@@ -31,9 +32,6 @@ type Project struct {
 }
 
 const (
-	// perFile is the space for which a project may have one file, as ext4 has
-	// them: whoever has a limit cannot use up the disk's files instead.
-	perFile = 16 << 10
 	// markedFile has the folders that were looked through to the end.
 	markedFile = stateDir + "/marked.json"
 	// Every is how often projects are held to what the disk has left.
@@ -71,7 +69,7 @@ func left(st *unix.Statfs_t) room {
 func limits(own uint64, u Use, r room) (bytes, files uint64) {
 	bytes, files = u.Bytes+r.bytes, u.Files+r.files
 	if own > 0 {
-		bytes, files = min(bytes, own), min(files, own/perFile)
+		bytes, files = min(bytes, own), min(files, own/account.BytesPerFile)
 	}
 	return max((bytes+1023)>>10<<10, 1024), max(files, 1)
 }
@@ -204,7 +202,7 @@ func (p *Projects) Hold(list []Project) ([]Project, error) {
 			continue
 		}
 		bytes, files := limits(pr.Limit, u, r)
-		if !near(u.BytesLimit, bytes, pr.Limit, r.bytes) || !near(u.FilesLimit, files, pr.Limit/perFile, r.files) {
+		if !near(u.BytesLimit, bytes, pr.Limit, r.bytes) || !near(u.FilesLimit, files, pr.Limit/account.BytesPerFile, r.files) {
 			if err := p.Kernel.Limit(dev, pr.ID, bytes, files); err != nil {
 				errs = append(errs, err)
 				continue

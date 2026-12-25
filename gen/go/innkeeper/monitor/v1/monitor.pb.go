@@ -43,6 +43,9 @@ const (
 	AlertKind_ALERT_KIND_CERTIFICATE AlertKind = 4
 	// A site does not answer; the subject is its domain.
 	AlertKind_ALERT_KIND_SITE AlertKind = 5
+	// A project has used nearly all of its disk space, or all of it; the subject
+	// is its name.
+	AlertKind_ALERT_KIND_PROJECT AlertKind = 6
 )
 
 // Enum value maps for AlertKind.
@@ -54,6 +57,7 @@ var (
 		3: "ALERT_KIND_SERVER",
 		4: "ALERT_KIND_CERTIFICATE",
 		5: "ALERT_KIND_SITE",
+		6: "ALERT_KIND_PROJECT",
 	}
 	AlertKind_value = map[string]int32{
 		"ALERT_KIND_UNSPECIFIED": 0,
@@ -62,6 +66,7 @@ var (
 		"ALERT_KIND_SERVER":      3,
 		"ALERT_KIND_CERTIFICATE": 4,
 		"ALERT_KIND_SITE":        5,
+		"ALERT_KIND_PROJECT":     6,
 	}
 )
 
@@ -1908,14 +1913,15 @@ const file_innkeeper_monitor_v1_monitor_proto_rawDesc = "" +
 	"\x15SetSiteWatchedRequest\x12\x17\n" +
 	"\asite_id\x18\x01 \x01(\tR\x06siteId\x12\x18\n" +
 	"\awatched\x18\x02 \x01(\bR\awatched\"\x18\n" +
-	"\x16SetSiteWatchedResponse*\x9c\x01\n" +
+	"\x16SetSiteWatchedResponse*\xb4\x01\n" +
 	"\tAlertKind\x12\x1a\n" +
 	"\x16ALERT_KIND_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fALERT_KIND_DISK\x10\x01\x12\x16\n" +
 	"\x12ALERT_KIND_SERVICE\x10\x02\x12\x15\n" +
 	"\x11ALERT_KIND_SERVER\x10\x03\x12\x1a\n" +
 	"\x16ALERT_KIND_CERTIFICATE\x10\x04\x12\x13\n" +
-	"\x0fALERT_KIND_SITE\x10\x05*}\n" +
+	"\x0fALERT_KIND_SITE\x10\x05\x12\x16\n" +
+	"\x12ALERT_KIND_PROJECT\x10\x06*}\n" +
 	"\tTimeRange\x12\x1a\n" +
 	"\x16TIME_RANGE_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fTIME_RANGE_HOUR\x10\x01\x12\x12\n" +

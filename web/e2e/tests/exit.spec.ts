@@ -59,7 +59,13 @@ const sites: { name: string; address: string; words: RegExp }[] = [];
 
 test.describe.configure({ mode: "serial" });
 
-test("a new server runs four apps, with HTTPS and nightly backups", async ({ page }, info) => {
+/** One for all tests: it stays signed in. */
+let page: Page;
+test.beforeAll(async ({ browser }) => {
+  page = await (await browser.newContext()).newPage();
+});
+
+test("a new server runs four apps, with HTTPS and nightly backups", async () => {
   test.skip(settings.setupURL === "", "IK_SETUP_URL is not set");
   // Longer than the limit, to see how long it takes when it takes too long.
   test.setTimeout(25 * 60_000);
@@ -111,15 +117,92 @@ test("a new server runs four apps, with HTTPS and nightly backups", async ({ pag
     "",
   ].join("\n");
   console.log(`\n${report}`);
-  await info.attach("times.md", { body: report, contentType: "text/markdown" });
+  await test.info().attach("times.md", { body: report, contentType: "text/markdown" });
   if (settings.exitReport) appendFileSync(settings.exitReport, `${report}\n`);
   expect(total, `the way took ${clock(total)}`).toBeLessThan(limitMinutes * 60);
 });
 
-test("all of it still runs after a restart or an update of the server", async ({ page }) => {
+test("all of it still runs after a restart or an update of the server", async () => {
   test.skip(settings.then === "" || sites.length < 4, "IK_THEN is not set, or no apps run");
   test.setTimeout(20 * 60_000);
   execSync(settings.then, { stdio: "inherit", timeout: 10 * 60_000 });
+  await allAnswer();
+});
+
+// ADR-0031: turned on in the console, which restarts the server; then one
+// project is stopped at its limit, and people are told.
+test("disk limits come on with a restart from the console, and hold", async () => {
+  test.skip(settings.back === "" || sites.length < 4, "IK_BACK is not set, or no apps run");
+  test.setTimeout(25 * 60_000);
+  await page.goto("/console/servers");
+  await page.getByRole("list", { name: "Servers" }).getByRole("link").first().click();
+  const limits = card(page, "Disk limits");
+  await limits.getByRole("button", { name: "Turn disk limits on" }).click();
+  await usePasskeyIfAsked();
+  // On Ubuntu it installs a package, and builds the initramfs again.
+  const restart = limits.getByRole("button", { name: "Restart the server…" });
+  await expect(restart).toBeEnabled({ timeout: 8 * 60_000 });
+  await restart.click();
+  await page.getByRole("button", { name: "Restart it now" }).click();
+  await usePasskeyIfAsked();
+  await expect(limits.getByRole("status")).toContainText("The server restarts");
+  execSync(settings.back, { stdio: "inherit", timeout: 10 * 60_000 });
+  // The page finds out by itself.
+  await expect(limits.getByText(/^The kernel holds each project/)).toBeVisible({
+    timeout: 5 * 60_000,
+  });
+  await allAnswer();
+
+  await page.goto("/console/accounts");
+  const account = page.getByRole("list", { name: "Hosting accounts" }).getByRole("listitem");
+  const space = account.getByText(/^Disk space: /);
+  // Its files are counted once, and measured with the next minute.
+  await expect(space).toHaveText(/^Disk space: [\d.]+ [KMG]iB, no limit$/, { timeout: 5 * 60_000 });
+  const [, amount = "", unit = ""] =
+    /: ([\d.]+) ([KMG])iB/.exec((await space.textContent()) ?? "") ?? [];
+  const used = Number(amount) / { K: 1024 ** 2, M: 1024, G: 1 }[unit as "K" | "M" | "G"];
+  const limit = Math.ceil((used + 0.1) * 4) / 4;
+  await account.getByRole("button", { name: `Change the limits of ${project}` }).click();
+  const form = page.getByRole("form", { name: `Limits of ${project}` });
+  await form.getByLabel("Disk space (GiB)").fill(String(limit));
+  await form.getByRole("button", { name: "Save limits" }).click();
+  const written = limit < 1 ? `${limit * 1024} MiB` : `${limit.toFixed(1)} GiB`;
+  await expect(space).toHaveText(new RegExp(` of ${written}$`));
+  await expect(account.getByText("Ready", { exact: true })).toBeVisible({ timeout: 60_000 });
+
+  const press = new URL(sites[0]?.address ?? "").hostname;
+  execSync(`${settings.quotaCheck} project ${project} ${press} press shelf web db`, {
+    stdio: "inherit",
+    timeout: 5 * 60_000,
+  });
+  // The project is full now. Its sites are still read, and people hear of it.
+  await allAnswer();
+  await page.goto("/console");
+  const alerts = page.getByRole("list", { name: "Alerts", exact: true });
+  await expect(alerts.getByText(`The project ${project} is full`)).toBeVisible({
+    timeout: 4 * 60_000,
+  });
+  await alerts.getByRole("link", { name: project, exact: true }).click();
+  await expect(page.getByText(/^Uploads, sign-ins and updates fail/)).toBeVisible();
+  execSync(`${settings.quotaCheck} project-clean ${project}`, { stdio: "inherit" });
+  await expect(page.getByText(`The project ${project} is full`)).toHaveCount(0, {
+    timeout: 5 * 60_000,
+  });
+});
+
+/** Confirms with the passkey, if the console wants that again. */
+async function usePasskeyIfAsked() {
+  const dialog = page.getByRole("dialog", { name: "Confirm it is you" });
+  try {
+    await dialog.waitFor({ timeout: 2_000 });
+  } catch {
+    return;
+  }
+  await dialog.getByRole("button", { name: "Use passkey" }).click();
+}
+
+/** Every site answers as it did, and so does the console. */
+async function allAnswer() {
   for (const site of sites) {
     await expect(async () => {
       const res = await page.goto(site.address, { timeout: 20_000 });
@@ -130,7 +213,7 @@ test("all of it still runs after a restart or an update of the server", async ({
   await expect(async () => {
     expect((await page.goto("/console", { timeout: 20_000 }))?.status()).toBe(200);
   }).toPass({ timeout: 60_000 });
-});
+}
 
 function clock(seconds: number): string {
   const s = Math.round(seconds);

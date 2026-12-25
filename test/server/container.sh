@@ -508,6 +508,10 @@ container-gone)
 	(($# == 3)) || usage
 	check_gone
 	;;
+container-run)
+	(($# >= 6)) || usage
+	in_container "$5" "${@:6}"
+	;;
 catalogue)
 	(($# == 6)) || usage
 	[[ $6 =~ ^[A-Za-z0-9_-]{43}$ ]] || usage

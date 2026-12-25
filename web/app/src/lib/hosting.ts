@@ -130,6 +130,13 @@ export function describeDisk(account: Pick<Account, "disk" | "limits">): string 
   return limit > 0n ? `${used} of ${most}` : `${used}, ${most}`;
 }
 
+/** What an account's limit on disk space leaves; undefined without a limit that holds. */
+export function diskLeft(account: Pick<Account, "disk" | "limits">): bigint | undefined {
+  const limit = account.limits?.diskBytes ?? 0n;
+  if (!account.disk || limit === 0n) return undefined;
+  return limit > account.disk.usedBytes ? limit - account.disk.usedBytes : 0n;
+}
+
 /** The number of files, once that runs out before the space does. */
 export function describeFiles(account: Pick<Account, "disk" | "limits">): string | undefined {
   const { disk, limits } = account;

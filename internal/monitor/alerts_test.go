@@ -40,6 +40,8 @@ type watched struct {
 	disk     float64
 	services map[nodev1.ServerService]bool
 	quiet    bool
+	// space is what the project has on the disk; nil for not measured.
+	space *agentv1.DiskUse
 }
 
 func newWatched(t *testing.T) *watched {
@@ -92,6 +94,9 @@ func (w *watched) minutes(n int) {
 				if running, ok := w.services[v]; ok {
 					s.Server.Services = append(s.Server.Services, &agentv1.ServiceSample{Service: v, Running: running})
 				}
+			}
+			if w.space != nil {
+				s.Projects = append(s.Projects, &agentv1.ProjectSample{AccountId: w.account.String(), Disk: proto.CloneOf(w.space)})
 			}
 			w.record(w.node, s)
 		}
@@ -216,6 +221,59 @@ func TestDiskAlert(t *testing.T) {
 	if _, ended := w.alerts(); len(ended) != 0 {
 		t.Errorf("a week later: %q", ended)
 	}
+}
+
+// A project's own alert begins at 90% of its limit, is grave once it is full, and
+// ends under 85%. One without a limit has none.
+func TestProjectAlert(t *testing.T) {
+	const gib = 1 << 30
+	w := newWatched(t)
+	used := func(gibs float64, files uint64) {
+		t.Helper()
+		w.space = &agentv1.DiskUse{UsedBytes: uint64(gibs * gib), Files: files}
+		w.minutes(1)
+	}
+	used(100, 10)
+	w.want("without a limit")
+	if _, err := w.st.Pool().Exec(bg, "UPDATE hosting_accounts SET disk_bytes = $1 WHERE id = $2", int64(10*gib), w.account); err != nil {
+		t.Fatal(err)
+	}
+	used(8.9, 10)
+	w.want("nearly there")
+	used(9.25, 10)
+	const nearly = "The project shop has used 92% of its disk space of 10 GiB."
+	w.want("nearly full", nearly)
+	w.minutes(1)
+	if len(w.emails) != 1 || !strings.Contains(w.emails[0].text, "https://panel.test/panel/projects/"+w.account.String()+"\n") {
+		t.Errorf("emails %+v", w.emails)
+	}
+	used(8.6, 10)
+	w.want("a little less", nearly)
+	used(9.96, 10)
+	w.want("full", "The project shop is full: it has used all of its disk space of 10 GiB, and cannot write any more.")
+	res, err := w.svc.ListAlerts(owner(), &monitorv1.ListAlertsRequest{AccountId: w.account.String()})
+	if err != nil || len(res.GetAlerts()) != 1 {
+		t.Fatalf("the project's: %v, %v", res, err)
+	}
+	if a := res.GetAlerts()[0]; a.GetKind() != monitorv1.AlertKind_ALERT_KIND_PROJECT || !a.GetGrave() || a.GetAccountId() != w.account.String() || a.GetProject() != "shop" || a.GetSiteId() != "" {
+		t.Errorf("the alert %v", a)
+	}
+	// Its server is gone for a while: nothing is known.
+	w.quiet = true
+	w.minutes(4)
+	if open, _ := w.alerts(); len(open) != 1 {
+		t.Errorf("while the server is silent: %q", open)
+	}
+	w.quiet = false
+	used(8.4, 10)
+	w.want("over")
+	// It runs out of files first: 65,536 for each GiB.
+	used(1, 655_000)
+	w.want("files", "The project shop is full: it has used all of the 655360 files that it may have, and cannot write any more.")
+	// Its server no longer holds it to anything.
+	w.space = nil
+	w.minutes(16)
+	w.want("no quotas")
 }
 
 func TestDailyReminder(t *testing.T) {

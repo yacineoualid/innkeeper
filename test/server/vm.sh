@@ -13,6 +13,7 @@
 #   vm.sh pull PATH DIR     copy a path out of the machine into DIR
 #   vm.sh tunnel PORT [TO]  forward 127.0.0.1:PORT to the machine's localhost:TO, or PORT
 #   vm.sh restart           restart the machine, wait for it, and open the tunnels again
+#   vm.sh back              the same for a machine that somebody else restarts
 #   vm.sh stop              stop the machine
 #
 # VM_OS is the system: almalinux (9, the default) or ubuntu (24.04), each from
@@ -142,6 +143,7 @@ EOF
 		if vm_ssh -o ConnectTimeout=5 true 2>/dev/null; then
 			# cloud-init may still be growing the disk or adding packages.
 			vm_ssh cloud-init status --wait >/dev/null 2>&1 || true
+			vm_ssh cat /proc/sys/kernel/random/boot_id >"$dir/boot_id"
 			say "The machine is up: $(vm_ssh "sed -n 's/^PRETTY_NAME=//p' /etc/os-release; uname -r" | tr '\n' ' ')"
 			return
 		fi
@@ -156,18 +158,25 @@ tunnel() {
 	ssh -F "$dir/ssh_config" -f -N -o ExitOnForwardFailure=yes -L "127.0.0.1:$1:localhost:$2" vm
 }
 
-# restart: as the owner of a server does it. The tunnels end with the machine.
+# restart: as the owner of a server does it.
 restart() {
-	local was is="" port to
-	was=$(vm_ssh cat /proc/sys/kernel/random/boot_id)
 	say "Restarting the machine"
 	vm_ssh systemctl reboot || true
+	back
+}
+
+# back: wait until the machine has started again, whoever had it do so. The
+# tunnels ended with it.
+back() {
+	local was is="" port to
+	was=$(<"$dir/boot_id")
 	for _ in $(seq 60); do
 		sleep 5
 		is=$(vm_ssh -o ConnectTimeout=5 cat /proc/sys/kernel/random/boot_id 2>/dev/null) || continue
 		[[ $is == "$was" ]] || break
 	done
 	[[ -n $is && $is != "$was" ]] || die "the machine did not come back within five minutes"
+	echo "$is" >"$dir/boot_id"
 	if [[ -f $dir/tunnels ]]; then
 		while read -r port to; do tunnel "$port" "$to" </dev/null; done <"$dir/tunnels"
 	fi
@@ -185,6 +194,10 @@ boot)
 restart)
 	(($# == 0)) || usage
 	restart
+	;;
+back)
+	(($# == 0)) || usage
+	back
 	;;
 ssh)
 	(($# > 0)) || usage

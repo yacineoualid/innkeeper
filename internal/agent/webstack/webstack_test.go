@@ -70,6 +70,7 @@ func newStack(t *testing.T, o OS) (*Stack, *fakeRunner, string) {
 		Root: root, OS: o, Run: run,
 		Check:   func(context.Context) error { return nil },
 		EdgeUID: func() (uint32, bool) { return 998, true },
+		Chown:   func(string, int, int) error { return nil },
 	}
 	return s, run, root
 }

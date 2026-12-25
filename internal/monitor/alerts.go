@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -22,6 +23,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
+	"github.com/yacineoualid/innkeeper/internal/hosting/account"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
@@ -34,12 +36,13 @@ const (
 	kindServer      = "server"
 	kindCertificate = "certificate"
 	kindSite        = "site"
+	kindProject     = "project"
 )
 
 var alertKinds = map[string]monitorv1.AlertKind{
 	kindDisk: monitorv1.AlertKind_ALERT_KIND_DISK, kindService: monitorv1.AlertKind_ALERT_KIND_SERVICE,
 	kindServer: monitorv1.AlertKind_ALERT_KIND_SERVER, kindCertificate: monitorv1.AlertKind_ALERT_KIND_CERTIFICATE,
-	kindSite: monitorv1.AlertKind_ALERT_KIND_SITE,
+	kindSite: monitorv1.AlertKind_ALERT_KIND_SITE, kindProject: monitorv1.AlertKind_ALERT_KIND_PROJECT,
 }
 
 const (
@@ -48,6 +51,9 @@ const (
 	// A disk is filling up from diskFull on, nearly full from diskGrave on, and
 	// well again under diskWell.
 	diskFull, diskGrave, diskWell = 0.90, 0.97, 0.85
+	// The same goes for a project and its limit; from projectFull on it is full:
+	// what it writes seldom fits to the last byte.
+	projectFull = 0.99
 	// silentAfter is how long a server may say nothing.
 	silentAfter = 5 * time.Minute
 	// serviceMinutes is in how many minutes in a row a service did not run.
@@ -80,6 +86,8 @@ var serviceNames = map[nodev1.ServerService]string{
 type about struct {
 	kind, subject string
 	node, site    uuid.UUID
+	// project is for an alert of the project itself.
+	project uuid.UUID
 }
 
 // finding is what the rules say of it now. One that is not wrong enough to
@@ -106,6 +114,9 @@ func (s *Service) judge(ctx context.Context) error {
 			if a.SiteID != nil {
 				k.site = *a.SiteID
 			}
+			if a.AccountID != nil {
+				k.project = *a.AccountID
+			}
 			f, ok := found[k]
 			delete(found, k)
 			switch {
@@ -127,6 +138,9 @@ func (s *Service) judge(ctx context.Context) error {
 			p := db.BeginAlertParams{Kind: k.kind, Subject: k.subject, NodeID: k.node, Grave: f.grave, Summary: f.summary, Now: now}
 			if k.site != uuid.Nil {
 				p.SiteID = &k.site
+			}
+			if k.project != uuid.Nil {
+				p.AccountID = &k.project
 			}
 			if err := q.BeginAlert(ctx, p); err != nil {
 				return err
@@ -184,6 +198,9 @@ func (s *Service) look(ctx context.Context, q *db.Queries, now time.Time) (map[a
 	if err := s.lookAtSites(ctx, q, found, there, silent, noEdge, now); err != nil {
 		return nil, nil, err
 	}
+	if err := lookAtProjects(ctx, q, found, there, silent, now); err != nil {
+		return nil, nil, err
+	}
 	return found, silent, s.lookAtCertificates(ctx, q, found, silent, now)
 }
 
@@ -207,6 +224,46 @@ func lookAtDisks(found map[about]finding, n db.Node, last db.RecentServerStatesR
 		}
 	}
 	return nil
+}
+
+// lookAtProjects finds the projects that have used up most of their disk space,
+// or of the files that go with it (ADR-0031, decision 13).
+func lookAtProjects(ctx context.Context, q *db.Queries, found map[about]finding, there, silent map[uuid.UUID]bool, now time.Time) error {
+	rows, err := q.ListProjectDisks(ctx, now.Add(-fresh))
+	if err != nil {
+		return err
+	}
+	for _, r := range rows {
+		if !there[r.NodeID] || silent[r.NodeID] {
+			continue
+		}
+		most := r.DiskBytes / account.BytesPerFile
+		space, files := float64(r.DiskUsed)/float64(r.DiskBytes), float64(r.Files)/float64(most)
+		used := max(space, files)
+		if used < diskWell {
+			continue
+		}
+		of := "its disk space of " + sizeText(r.DiskBytes)
+		if files > space {
+			of = fmt.Sprintf("the %d files that it may have", most)
+		}
+		f := finding{wrong: used >= diskFull, grave: used >= projectFull, summary: fmt.Sprintf("the project %s has used %d%% of %s", r.Name, int(used*100), of)}
+		if f.grave {
+			f.summary = fmt.Sprintf("the project %s is full: it has used all of %s, and cannot write any more", r.Name, of)
+		}
+		found[about{kind: kindProject, subject: r.Name, node: r.NodeID, project: r.ID}] = f
+	}
+	return nil
+}
+
+// sizeText writes a number of bytes as people read it, such as "10 GiB".
+func sizeText(n int64) string {
+	units := []string{"bytes", "KiB", "MiB", "GiB", "TiB"}
+	v, unit := float64(n), 0
+	for v >= 1024 && unit < len(units)-1 {
+		v, unit = v/1024, unit+1
+	}
+	return strings.TrimSuffix(strconv.FormatFloat(v, 'f', 1, 64), ".0") + " " + units[unit]
 }
 
 // lookAtServices reports whether the edge does not run now, too.
@@ -355,8 +412,11 @@ func (s *Service) ListAlerts(ctx context.Context, req *monitorv1.ListAlertsReque
 		if r.EndedAt != nil {
 			a.EndedAt = timestamppb.New(*r.EndedAt)
 		}
-		if r.SiteID != nil && r.AccountID != nil {
-			a.SiteId, a.AccountId = r.SiteID.String(), r.AccountID.String()
+		if r.SiteID != nil {
+			a.SiteId = r.SiteID.String()
+		}
+		if r.AccountID != nil {
+			a.AccountId = r.AccountID.String()
 		}
 		out.Alerts = append(out.Alerts, a)
 	}

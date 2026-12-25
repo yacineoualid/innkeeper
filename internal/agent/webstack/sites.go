@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"maps"
 	"os"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -75,8 +76,12 @@ func poolName(account, version string) string {
 const (
 	poolConfDir = "/etc/innkeeper/php"
 	poolSockDir = "/run/innkeeper/php"
-	unitDir     = "/etc/systemd/system"
-	unitPrefix  = "innkeeper-php-"
+	// TempDir has a folder for each account whose PHP runs, with one for the
+	// /tmp of each version. Only root writes beside these, so that none can be a
+	// link.
+	TempDir    = "/home/.innkeeper/tmp"
+	unitDir    = "/etc/systemd/system"
+	unitPrefix = "innkeeper-php-"
 	// IdleAfter is how long a master may run without a worker before the
 	// agent stops it; its socket stays, so the next request starts it.
 	IdleAfter = 15 * time.Minute
@@ -169,6 +174,11 @@ func (s *Stack) Sync(ctx context.Context, sites []Site, tools *Tools) error {
 	}
 	var restart, start []string
 	for name, p := range pools {
+		if !p.tools {
+			if err := s.makeTemp(p); err != nil {
+				return err
+			}
+		}
 		socket, service := unitPrefix+name+".socket", unitPrefix+name+".service"
 		if _, err := write(poolConfDir+"/"+name+".conf", poolConf(p), "restart-"+service); err != nil {
 			return err
@@ -313,6 +323,28 @@ func (s *Stack) removeExtra(ctx context.Context, lay layout, pools map[string]po
 		}
 	}
 	return nil
+}
+
+// temp is the folder that a pool has as its /tmp. Each pool empties its own.
+func (p pool) temp() string { return TempDir + "/" + p.account + "/" + p.version }
+
+// makeTemp makes that folder. systemd mounts it before it runs anything of the
+// pool's service, so the service cannot.
+func (s *Stack) makeTemp(p pool) error {
+	dir := p.temp()
+	for _, d := range []string{path.Dir(TempDir), TempDir, path.Dir(dir)} {
+		if err := s.mkdirMode(d, 0o711); err != nil {
+			return err
+		}
+	}
+	if err := s.mkdirMode(dir, 0o700); err != nil {
+		return err
+	}
+	chown := s.Chown
+	if chown == nil {
+		chown = os.Lchown
+	}
+	return chown(s.path(dir), int(p.uid), int(p.uid))
 }
 
 // selinux reports whether SELinux is on, so that pools need their context

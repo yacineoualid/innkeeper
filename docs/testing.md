@@ -141,7 +141,8 @@ Without systemd, accounts end up **Degraded** and `account.sh` cannot run. The b
 `web/e2e/tests/exit.spec.ts` is the exit check of P1 ([the plan](p1-plan.md), [ADR-0030](adr/0030-the-exit-check-and-the-first-release.md)): *from a new server, a developer runs WordPress, a Laravel app, a Node.js app and a Compose app with HTTPS and nightly backups in under 15 minutes.* It goes the way of the guide [Your first server](admin/first-server.md): the setup link, the wizard with nothing prepared, a project, the four apps one after the other, and a backup by hand. It opens every app in a tab of its own, where the browser must trust its certificate by itself.
 
 - **The clock starts with the installer**, and the check fails after 8 minutes: the test types at once, and a person has to read. It writes down how long each part took. The summary of a run has the table, so a part that gets slower shows.
-- **Afterwards it runs what `IK_THEN` says**, and every app must then answer as before. In the server checks, Ubuntu runs the installer once more, and the AlmaLinux machine restarts.
+- **Afterwards it runs what `IK_THEN` says**, and every app must then answer as before. In the server checks that is a restart of the machine.
+- **With `IK_BACK` it turns disk limits on** ([ADR-0031](adr/0031-disk-quotas.md)): in the console, with a restart of the server from its page. It gives the project a limit. `test/server/quotas.sh project` then has PHP, the cage and two containers write until they are stopped. The console must tell that the project is full, and that it no longer is.
 
 It needs a new server and the setup link, and nothing on the server itself. **To check a rented server**, install Innkeeper on it as anybody would, and run this in your checkout on your own computer, with the link that the installer printed:
 
@@ -158,6 +159,8 @@ It creates the owner's account with a passkey that is lost when the test ends. S
 | `IK_SITE_DOMAIN` | A domain whose names all lead to the server, such as `example.com` with a record for `*.example.com`. The sites are then `press.example.com` and so on. Without it, they get free names, as for somebody without a domain |
 | `IK_PUBLIC_IPV4` | The server's address, for one that does not find it by itself |
 | `IK_THEN` | A command to run afterwards, such as `ssh root@SERVER reboot` |
+| `IK_BACK` | A command that waits until the server has started again, for the check of disk limits |
+| `IK_QUOTA_CHECK` | How to run `test/server/quotas.sh` as root on the server; it goes with `IK_BACK` |
 | `IK_EXIT_REPORT` | A file to which the times go, as a Markdown table |
 | `IK_TRUST` | The hash of the key of a test authority, whose certificates the browser then trusts. `server.sh trust` prints Pebble's |
 | `IK_HTTPS_AT` | Where port 443 of the server is, such as `127.0.0.1:9443`, if this computer reaches it only through a tunnel |
@@ -186,7 +189,7 @@ It creates the owner's account with a passkey that is lost when the test ends. S
 | `test/server/rebuild.sh` | the server, as root | the server lost and rebuilt: `server-kit` (keeps the recovery kit), `server-refuses` (what a restore refuses), `server-lost` (removes Innkeeper with all that it has on the server but the backups; **never where something matters**), and `server-back` (the installer rebuilds it) |
 | `test/server/mail.sh`, `relay.py` | the server, as root | the control plane's emails: `relay` (starts a small SMTP relay with STARTTLS and a password, before the installation) and `mail` (an email that it got, and where the password must not be) |
 | `test/server/backup.sh` | the server, as root | a project's backups: `backup` (its repository, what stays on the server, the service's rights, and files, databases and volumes read back by hand), `backup-busy` (a project that writes all the time, a backup that is killed and one that hangs), `backup-attacks` (links and FIFOs swapped in while a backup runs), `backup-neighbour` (another project against a backup that runs), `backup-gone` (what is left when the project is removed), `backup-deleted` (that its backups are gone too), `own-backup` (the backup of Innkeeper itself, opened with the recovery kit), and `backup-place-away` and `backup-place-back` (its directory, as if the disk were not mounted) |
-| `test/server/quotas.sh` | the server, as root | disk quotas on a server whose start they change: `disk` (makes it one of six kinds, with its second disk), `set`, `expect`, `holds` and `module` |
+| `test/server/quotas.sh` | the server, as root | disk quotas on a server whose start they change: `disk` (makes it one of six kinds, with its second disk), `set`, `expect`, `holds` and `module`; and `project`, on a server with Innkeeper |
 | `test/server/squat.sh` | sourced by `process.sh` and `container.sh` | another account's twelve processes against an app's port |
 | `test/server/vm.sh` | the runner | boots a new machine with AlmaLinux 9 or Ubuntu 24.04 (`VM_OS`), runs commands in it, copies files, forwards ports, and restarts it |
 | `test/server/setup.yaml` | — | the setup answers for the install: a personal server with example names |

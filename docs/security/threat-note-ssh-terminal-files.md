@@ -61,7 +61,7 @@ This note covers how people reach a project's files and shell, as P1's slice 5 s
 - **Reads leave no trace.** Listing, opening and downloading files, and what passes through a terminal, are not audited (ADR-0024, Q5 and decision 6). Anyone who manages projects can read every project's files, its secrets included, with only a terminal's opening and closing recorded.
 - **Keys outlive the people who added them.** They belong to the project; when a staff member leaves, the console lists their keys, but someone must remove them.
 - **A save replaces the whole file.** If the file changed on the server after it was opened, the save overwrites that change.
-- **There are no disk quotas yet.** An upload, like anything a project writes, can fill the server's disk.
+- **Disk space is limited only where quotas are on**, which takes a restart of the server. Elsewhere an upload, like anything a project writes, can fill the server's disk ([threat note](threat-note-disk-space.md)).
 - **Transfers pass through the control plane.** Uploads and downloads use its bandwidth, and its restart ends them; there is no limit on concurrent downloads per server, beyond 16 unused tickets per person.
 - **`sftp-server` and xterm.js are other people's code.** A flaw in `sftp-server` gives no more than the project's own rights in its cage; xterm.js runs in the panel's origin, as any of the panel's libraries.
 - **Host keys are checked by people.** The first connection is safe only if someone compares the fingerprint the panel shows.

@@ -32,11 +32,14 @@ import { SectionLink } from "./ProjectNav.tsx";
 export function CatalogueCard({
   projectId,
   memoryLimit,
+  diskLeft,
   canManage,
 }: {
   projectId: string;
   /** What the project may use; 0 if it is not known. */
   memoryLimit: bigint;
+  /** What its limit on disk space leaves; undefined without one that holds. */
+  diskLeft?: bigint;
   canManage: boolean;
 }) {
   const { data, error, isPending } = useQuery(
@@ -65,7 +68,7 @@ export function CatalogueCard({
             key={choice.id}
             projectId={projectId}
             app={choice}
-            warnings={shortages(choice, memoryLimit, data?.freeDiskBytes ?? 0n)}
+            warnings={shortages(choice, memoryLimit, data?.freeDiskBytes ?? 0n, diskLeft)}
             onClose={() => setChoice(undefined)}
             onDone={(made) => {
               setDone({ app: choice, made });

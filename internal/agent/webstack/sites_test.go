@@ -5,6 +5,7 @@ package webstack
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -48,7 +49,8 @@ func TestSyncUbuntu(t *testing.T) {
 	for _, want := range []string{
 		"User=alice\n", "Slice=user-100000.slice\n", "Environment=FPM_SOCKETS=/run/innkeeper/php/alice-84.sock=3\n",
 		"ExecStart=/usr/sbin/php-fpm8.4 --nodaemonize --fpm-config /etc/innkeeper/php/alice-84.conf\n",
-		"ProtectHome=tmpfs\nBindPaths=/home/alice\n",
+		// Its /tmp counts for the project, and each version has its own.
+		"ProtectHome=tmpfs\nBindPaths=/home/alice /home/.innkeeper/tmp/alice/8.4:/tmp /home/.innkeeper/tmp/alice/8.4:/var/tmp\n",
 		// Neither the processes of its containers nor Podman's files.
 		"PrivateUsers=yes\nProtectProc=invisible\n", "TemporaryFileSystem=/run/innkeeper:ro\nBindReadOnlyPaths=/run/innkeeper/php\n",
 		"SystemCallFilter=~mknod mknodat\nSystemCallErrorNumber=EPERM\n",
@@ -59,6 +61,11 @@ func TestSyncUbuntu(t *testing.T) {
 	}
 	if strings.Contains(svc, "SELinuxContext") {
 		t.Error("a SELinux context on Ubuntu")
+	}
+	for dir, mode := range map[string]fs.FileMode{"": 0o711, "/alice": 0o711, "/alice/8.4": 0o700, "/bob": 0o711} {
+		if fi, err := os.Stat(filepath.Join(root, TempDir+dir)); err != nil || fi.Mode().Perm() != mode {
+			t.Errorf("%s%s: %v, %v", TempDir, dir, fi, err)
+		}
 	}
 	if strings.Contains(svc, "RestrictSUIDSGID") {
 		t.Error("WordPress could not make its uploads folder")

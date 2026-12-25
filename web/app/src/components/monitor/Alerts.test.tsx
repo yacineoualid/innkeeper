@@ -50,7 +50,31 @@ const serve = (list = alerts) =>
     service(MonitorService, { listAlerts: () => list });
   });
 
+const full = create(ListAlertsResponseSchema, {
+  alerts: [
+    {
+      id: "4",
+      kind: AlertKind.PROJECT,
+      summary: "The project shop is full: it has used all of its disk space of 10 GiB.",
+      grave: true,
+      beganAt: at(5),
+      nodeId: "n1",
+      server: "web-1",
+      accountId: "p1",
+      project: "shop",
+    },
+  ],
+});
+
 describe("AlertsCard", () => {
+  it("leads to the project that is full", async () => {
+    renderWithApi(<AlertsCard />, serve(full));
+    expect(await screen.findByRole("link", { name: "shop" })).toHaveAttribute(
+      "href",
+      "/panel/projects/p1",
+    );
+  });
+
   it("lists what is wrong, and what was", async () => {
     const { container } = renderWithApi(<AlertsCard />, serve());
     const list = await screen.findByRole("list", { name: "Alerts" });
@@ -74,6 +98,18 @@ describe("AlertsCard", () => {
 });
 
 describe("AlertNotices", () => {
+  it("says what helps a project that is full", async () => {
+    renderWithApi(<AlertNotices accountId="p1" />, serve(full));
+    expect(await screen.findByText(/^The project shop is full/)).toBeVisible();
+    expect(screen.getByText(/^Uploads, sign-ins and updates fail/)).toHaveTextContent(
+      "Delete what is not needed, such as old logs, archives and copies in Files, or have the project’s limit raised",
+    );
+    expect(screen.getByRole("link", { name: "Files" })).toHaveAttribute(
+      "href",
+      "/panel/projects/p1/files",
+    );
+  });
+
   it("shows what is wrong on a server now", async () => {
     renderWithApi(<AlertNotices nodeId="n1" />, serve());
     expect(await screen.findByRole("alert")).toHaveTextContent(/blog\.test/);

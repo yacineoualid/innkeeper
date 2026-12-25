@@ -238,6 +238,9 @@ type Stack struct {
 	// EdgeUID returns the edge's UID, for the firewall rule; nil looks up
 	// the user in Root's /etc/passwd.
 	EdgeUID func() (uint32, bool)
+	// Chown gives a folder to an account; nil means os.Lchown, which only root
+	// can use.
+	Chown func(name string, uid, gid int) error
 
 	mu sync.Mutex
 	// ready holds the PHP versions this process has made sure of, so that
