@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# For trials on this branch only.
+name: Trial
+on:
+  push:
+    branches: [claude/p2-dns-trial]
+permissions:
+  contents: read
+jobs:
+  try:
+    name: ${{ matrix.part }} on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [almalinux, ubuntu]
+        part: [pdns, knot]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      VM_OS: ${{ matrix.os }}
+      VM_CPUS: 4
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Start the virtual machine
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules >/dev/null
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends qemu-system-x86 qemu-utils cloud-image-utils
+          test/server/vm.sh boot
+          test/server/vm.sh push .
+      - name: Try
+        run: test/server/vm.sh ssh bash /root/ik/spikes/dns/run.sh ${{ matrix.part }}
