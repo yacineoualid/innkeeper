@@ -19,8 +19,17 @@ export function systemCheck(...args: string[]): string {
 
 /** systemCheck for what may take some minutes more. */
 export function systemCheckFor(minutes: number, ...args: string[]): string {
-  const [command, ...prefix] = settings.systemCheck.split(/\s+/);
-  if (!command) throw new Error("IK_SYSTEM_CHECK is not set");
+  return run("account.sh", settings.systemCheck, minutes, args);
+}
+
+/** Runs test/server/second.sh through IK_SECOND_SERVER, as systemCheck does. */
+export function secondServer(...args: string[]): string {
+  return run("second.sh", settings.secondServer, 8, args);
+}
+
+function run(name: string, how: string, minutes: number, args: string[]): string {
+  const [command, ...prefix] = how.split(/\s+/);
+  if (!command) throw new Error(`there is no way to run ${name}`);
   try {
     return execFileSync(command, [...prefix, ...args], {
       encoding: "utf8",
@@ -30,7 +39,7 @@ export function systemCheckFor(minutes: number, ...args: string[]): string {
   } catch (e) {
     const out = e as { stdout?: string; stderr?: string; message: string };
     throw new Error(
-      `account.sh ${args.join(" ")} failed:\n${out.stdout ?? ""}${out.stderr ?? ""}`.trim() ||
+      `${name} ${args.join(" ")} failed:\n${out.stdout ?? ""}${out.stderr ?? ""}`.trim() ||
         out.message,
     );
   }

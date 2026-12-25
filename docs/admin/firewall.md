@@ -12,6 +12,7 @@ Innkeeper closes a server to the outside, but for the ports that it needs and th
 | 80 and 443, TCP, and 443, UDP | Your sites, over HTTP, HTTPS and HTTP/3 | On servers with the edge |
 | The panel's own port, such as 8443 | This panel | On the main server, if the panel has [a certificate that you gave it](installation.md#the-panels-address). Otherwise it is on port 443, with the sites |
 | 8444, TCP | The other servers' agents | On the main server, while there are other servers or an open [join token](servers.md) |
+| 53, UDP and TCP | The [name server](domains.md) of your projects' domains | On servers with the role *DNS*, from the first domain on |
 | What you add | | |
 
 Everything else from outside gets no answer. Answers to what the server itself began come in, so updates, downloads and emails work as before. The server also answers `ping`.

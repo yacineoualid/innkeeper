@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/miekg/dns"
 )
@@ -242,5 +243,27 @@ www 300 CNAME example.com.
 		if got, _, err := ReadFile("example.com", text); err == nil {
 			t.Errorf("%s: %v", name, got)
 		}
+	}
+}
+
+// TestFileBomb: a small file that makes a lot of records stops early, also if none
+// of them counts.
+func TestFileBomb(t *testing.T) {
+	for what, line := range map[string]string{
+		"records":                          "$GENERATE 1-65535 h$ 60 A 192.0.2.1\n",
+		"records that are left out":        "$GENERATE 1-65535 h$ 60 HINFO a b\n",
+		"records that are the zone's own":  "$GENERATE 1-65535 @ 60 NS n$.example.\n",
+		"records of the zone's signatures": "$GENERATE 1-65535 @ 60 DNSKEY 256 3 13 AAAA\n",
+	} {
+		start := time.Now()
+		if _, _, err := ReadFile("example.com", strings.Repeat(line, 20_000)); err == nil {
+			t.Errorf("%s: read", what)
+		}
+		if d := time.Since(start); d > 2*time.Second {
+			t.Errorf("%s: it took %v", what, d)
+		}
+	}
+	if _, _, err := ReadFile("example.com", "$INCLUDE /etc/passwd\n"); err == nil || strings.Contains(err.Error(), "root") {
+		t.Errorf("another file: %v", err)
 	}
 }
