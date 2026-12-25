@@ -166,7 +166,11 @@ Do that soon. Servers renew their certificates every 20 days, and one that did s
 
 When a new version of Innkeeper changes its database, it copies it first to `/var/lib/innkeeper/core/copies`, with or without a place for backups. The last three copies are kept.
 
-To go back to the version before, install that version's packages, and load the copy with the commands [above](#putting-innkeepers-database-back). The version of the database is at the end of the file's name.
+To go back to the version before:
+
+1. Install that version's packages, with its own installer or with `apt-get install --allow-downgrades` or `rpm -Uvh --oldpackage`.
+2. Its control plane does not start, and says that the database is of a newer version. It changes nothing, and your sites are served meanwhile.
+3. Load the copy from before the update with the commands [above](#putting-innkeepers-database-back). The version of the database is at the end of the file's name. What was changed in the panel since the update is gone then.
 
 If the database cannot be copied, the new version does not start, and changes nothing. Its log says why:
 
