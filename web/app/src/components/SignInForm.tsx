@@ -58,6 +58,12 @@ export function SignInForm({ onSignedIn }: { onSignedIn: () => void }) {
         {!busy && <KeyRound aria-hidden size={16} />}
         Sign in with a passkey
       </PrimaryButton>
+      <Link
+        to="/recover"
+        className="self-center text-sm text-fg-muted underline underline-offset-4 hover:text-fg"
+      >
+        Lost your passkeys?
+      </Link>
     </form>
   );
 }

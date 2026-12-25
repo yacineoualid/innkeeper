@@ -26,6 +26,12 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
+	// RecoveryServiceGetRecoveryOptionsProcedure is the procedure name of the RecoveryService's
+	// GetRecoveryOptions RPC.
+	RecoveryServiceGetRecoveryOptionsProcedure = "/innkeeper.identity.v1.RecoveryService/GetRecoveryOptions"
+	// RecoveryServiceRequestRecoveryProcedure is the procedure name of the RecoveryService's
+	// RequestRecovery RPC.
+	RecoveryServiceRequestRecoveryProcedure = "/innkeeper.identity.v1.RecoveryService/RequestRecovery"
 	// RecoveryServiceGetRecoveryProcedure is the procedure name of the RecoveryService's GetRecovery
 	// RPC.
 	RecoveryServiceGetRecoveryProcedure = "/innkeeper.identity.v1.RecoveryService/GetRecovery"
@@ -38,6 +44,21 @@ const (
 )
 
 var (
+	recoveryServiceGetRecoveryOptionsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_identity_v1_recovery_proto.Services().ByName("RecoveryService").Methods().ByName("GetRecoveryOptions"),
+			Procedure:        RecoveryServiceGetRecoveryOptionsProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	recoveryServiceRequestRecoverySpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_identity_v1_recovery_proto.Services().ByName("RecoveryService").Methods().ByName("RequestRecovery"),
+			Procedure:  RecoveryServiceRequestRecoveryProcedure,
+		}
+	})
 	recoveryServiceGetRecoverySpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType:       connect.StreamTypeUnary,
@@ -64,6 +85,13 @@ var (
 
 // RecoveryServiceClient is a client for the innkeeper.identity.v1.RecoveryService service.
 type RecoveryServiceClient interface {
+	// GetRecoveryOptions says whether links can be sent by email here.
+	GetRecoveryOptions(context.Context, *v1.GetRecoveryOptionsRequest) (*v1.GetRecoveryOptionsResponse, error)
+	// RequestRecovery has an email sent to an address, if it is an account's: a
+	// link, or for staff and for people whose customer wants it so, whom to ask.
+	// The answer says nothing of what happens. An address gets three emails an
+	// hour. FailedPrecondition if emails cannot be sent here.
+	RequestRecovery(context.Context, *v1.RequestRecoveryRequest) (*v1.RequestRecoveryResponse, error)
 	// GetRecovery describes the account that a recovery token belongs to.
 	GetRecovery(context.Context, *v1.GetRecoveryRequest) (*v1.GetRecoveryResponse, error)
 	// BeginRecovery starts the registration of a new passkey.
@@ -81,6 +109,13 @@ func NewRecoveryServiceClient(client *connect.Client) RecoveryServiceClient {
 
 // RecoveryServiceHandler is an implementation of the innkeeper.identity.v1.RecoveryService service.
 type RecoveryServiceHandler interface {
+	// GetRecoveryOptions says whether links can be sent by email here.
+	GetRecoveryOptions(context.Context, *v1.GetRecoveryOptionsRequest) (*v1.GetRecoveryOptionsResponse, error)
+	// RequestRecovery has an email sent to an address, if it is an account's: a
+	// link, or for staff and for people whose customer wants it so, whom to ask.
+	// The answer says nothing of what happens. An address gets three emails an
+	// hour. FailedPrecondition if emails cannot be sent here.
+	RequestRecovery(context.Context, *v1.RequestRecoveryRequest) (*v1.RequestRecoveryResponse, error)
 	// GetRecovery describes the account that a recovery token belongs to.
 	GetRecovery(context.Context, *v1.GetRecoveryRequest) (*v1.GetRecoveryResponse, error)
 	// BeginRecovery starts the registration of a new passkey.
@@ -95,6 +130,8 @@ type RecoveryServiceHandler interface {
 func RegisterRecoveryServiceHandler(server *connect.Server, svc RecoveryServiceHandler) {
 	adapter := recoveryServiceHandler{svc: svc}
 	server.Register(
+		connect.Method{Spec: recoveryServiceGetRecoveryOptionsSpec(), Handler: adapter.getRecoveryOptions},
+		connect.Method{Spec: recoveryServiceRequestRecoverySpec(), Handler: adapter.requestRecovery},
 		connect.Method{Spec: recoveryServiceGetRecoverySpec(), Handler: adapter.getRecovery},
 		connect.Method{Spec: recoveryServiceBeginRecoverySpec(), Handler: adapter.beginRecovery},
 		connect.Method{Spec: recoveryServiceFinishRecoverySpec(), Handler: adapter.finishRecovery},
@@ -103,6 +140,14 @@ func RegisterRecoveryServiceHandler(server *connect.Server, svc RecoveryServiceH
 
 // UnimplementedRecoveryServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedRecoveryServiceHandler struct{}
+
+func (UnimplementedRecoveryServiceHandler) GetRecoveryOptions(context.Context, *v1.GetRecoveryOptionsRequest) (*v1.GetRecoveryOptionsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.identity.v1.RecoveryService.GetRecoveryOptions is not implemented")
+}
+
+func (UnimplementedRecoveryServiceHandler) RequestRecovery(context.Context, *v1.RequestRecoveryRequest) (*v1.RequestRecoveryResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.identity.v1.RecoveryService.RequestRecovery is not implemented")
+}
 
 func (UnimplementedRecoveryServiceHandler) GetRecovery(context.Context, *v1.GetRecoveryRequest) (*v1.GetRecoveryResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.identity.v1.RecoveryService.GetRecovery is not implemented")
@@ -118,6 +163,22 @@ func (UnimplementedRecoveryServiceHandler) FinishRecovery(context.Context, *v1.F
 
 type recoveryServiceClient struct {
 	client *connect.Client
+}
+
+func (c *recoveryServiceClient) GetRecoveryOptions(ctx context.Context, req *v1.GetRecoveryOptionsRequest) (*v1.GetRecoveryOptionsResponse, error) {
+	var res v1.GetRecoveryOptionsResponse
+	if err := c.client.CallUnary(ctx, recoveryServiceGetRecoveryOptionsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *recoveryServiceClient) RequestRecovery(ctx context.Context, req *v1.RequestRecoveryRequest) (*v1.RequestRecoveryResponse, error) {
+	var res v1.RequestRecoveryResponse
+	if err := c.client.CallUnary(ctx, recoveryServiceRequestRecoverySpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
 }
 
 func (c *recoveryServiceClient) GetRecovery(ctx context.Context, req *v1.GetRecoveryRequest) (*v1.GetRecoveryResponse, error) {
@@ -145,6 +206,30 @@ func (c *recoveryServiceClient) FinishRecovery(ctx context.Context, req *v1.Fini
 }
 
 type recoveryServiceHandler struct{ svc RecoveryServiceHandler }
+
+func (h recoveryServiceHandler) getRecoveryOptions(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetRecoveryOptionsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetRecoveryOptions(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h recoveryServiceHandler) requestRecovery(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.RequestRecoveryRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RequestRecovery(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
 
 func (h recoveryServiceHandler) getRecovery(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
 	var req v1.GetRecoveryRequest

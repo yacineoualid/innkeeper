@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	identityv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/identity/v1"
@@ -66,7 +67,7 @@ func (s *Service) IssueRecoveryURL(ctx context.Context, email string) (string, e
 			return err
 		}
 		if err := q.InsertRecoveryToken(ctx, db.InsertRecoveryTokenParams{
-			TokenHash: hash, UserID: u.ID, Now: now, ExpiresAt: expires,
+			TokenHash: hash, UserID: u.ID, Now: now, ExpiresAt: expires, Emailed: false,
 		}); err != nil {
 			return err
 		}
@@ -84,8 +85,12 @@ func (s *Service) IssueRecoveryURL(ctx context.Context, email string) (string, e
 	if err != nil {
 		return "", err
 	}
-	return s.publicURL.String() + "/recover#token=" + token, nil
+	return s.publicURL.String() + recoverPath + token, nil
 }
+
+// recoverPath is where a recovery link leads. The token is behind the #, which
+// browsers send to nobody.
+const recoverPath = "/recover#token="
 
 // recoveryHandler implements innkeeper.identity.v1.RecoveryService.
 type recoveryHandler struct{ s *Service }
@@ -101,6 +106,14 @@ func (s *Service) validRecovery(ctx context.Context, token string) (db.GetValidR
 		return r, nil, errBadRecovery
 	}
 	return r, hash, err
+}
+
+// linkFrom says where a recovery link came from, for the audit log.
+func linkFrom(emailed bool) string {
+	if emailed {
+		return "email"
+	}
+	return "server command"
 }
 
 func (h recoveryHandler) GetRecovery(ctx context.Context, req *identityv1.GetRecoveryRequest) (*identityv1.GetRecoveryResponse, error) {
@@ -162,12 +175,16 @@ func (h recoveryHandler) FinishRecovery(ctx context.Context, req *identityv1.Fin
 		recovered db.User
 		cookie    *http.Cookie
 	)
-	err = s.store.Tx(ctx, func(q *db.Queries) error {
-		owner, err := q.UseRecoveryToken(ctx, db.UseRecoveryTokenParams{Now: now, TokenHash: c.TokenHash})
-		if store.IsNotFound(err) || (err == nil && owner != userID) {
+	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+		used, err := q.UseRecoveryToken(ctx, db.UseRecoveryTokenParams{Now: now, TokenHash: c.TokenHash})
+		if store.IsNotFound(err) || (err == nil && used.UserID != userID) {
 			return errBadRecovery
 		}
 		if err != nil {
+			return err
+		}
+		// Whoever has another link has it no longer.
+		if err := q.DeleteUnusedRecoveryTokens(ctx, userID); err != nil {
 			return err
 		}
 		if err := q.LockUser(ctx, userID); err != nil {
@@ -197,6 +214,7 @@ func (h recoveryHandler) FinishRecovery(ctx context.Context, req *identityv1.Fin
 			Details: map[string]string{
 				"passkey_id":     passkeyID(credential.ID),
 				"sessions_ended": strconv.FormatInt(ended, 10),
+				"link":           linkFrom(used.Emailed),
 			},
 		}); err != nil {
 			return err
@@ -204,15 +222,17 @@ func (h recoveryHandler) FinishRecovery(ctx context.Context, req *identityv1.Fin
 		if cookie, err = s.startSession(ctx, q, userID, now, from); err != nil {
 			return err
 		}
-		_, err = audit.Append(ctx, q, now, audit.Event{
+		if _, err = audit.Append(ctx, q, now, audit.Event{
 			Action:      audit.ActionSignIn,
 			ActorUserID: &userID,
 			ActorIP:     from.ip,
 			TargetType:  "user",
 			TargetID:    userID.String(),
 			Details:     map[string]string{"method": "recovery"},
-		})
-		return err
+		}); err != nil {
+			return err
+		}
+		return s.backIn.tell(ctx, tx, q, userID, from.ip)
 	})
 	if err != nil {
 		return nil, s.internal(ctx, "recover account", err)

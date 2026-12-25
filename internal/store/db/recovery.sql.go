@@ -12,6 +12,70 @@ import (
 	"github.com/google/uuid"
 )
 
+const countRecoveryRequests = `-- name: CountRecoveryRequests :one
+SELECT count(*) FROM recovery_requests WHERE user_id = $1 AND created_at > $2::timestamptz
+`
+
+type CountRecoveryRequestsParams struct {
+	UserID uuid.UUID
+	Since  time.Time
+}
+
+func (q *Queries) CountRecoveryRequests(ctx context.Context, arg CountRecoveryRequestsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countRecoveryRequests, arg.UserID, arg.Since)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const customersWithoutEmailRecovery = `-- name: CustomersWithoutEmailRecovery :many
+SELECT o.id, o.name, COALESCE(m.role, '')::text AS role
+FROM organizations o
+LEFT JOIN memberships m ON m.organization_id = o.id AND m.user_id = $1
+WHERE o.kind = 'customer' AND NOT o.email_recovery AND (m.user_id IS NOT NULL OR EXISTS (
+    SELECT 1 FROM project_members p JOIN hosting_accounts a ON a.id = p.account_id
+    WHERE p.user_id = $1 AND a.customer_id = o.id AND a.removed_at IS NULL))
+ORDER BY lower(o.name)
+`
+
+type CustomersWithoutEmailRecoveryRow struct {
+	ID   uuid.UUID
+	Name string
+	Role string
+}
+
+// The customers with whom somebody has to do, as one of their people or as a
+// guest in a project of theirs, that let nobody back in by email alone. The
+// role is empty for a guest.
+func (q *Queries) CustomersWithoutEmailRecovery(ctx context.Context, userID uuid.UUID) ([]CustomersWithoutEmailRecoveryRow, error) {
+	rows, err := q.db.Query(ctx, customersWithoutEmailRecovery, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CustomersWithoutEmailRecoveryRow{}
+	for rows.Next() {
+		var i CustomersWithoutEmailRecoveryRow
+		if err := rows.Scan(&i.ID, &i.Name, &i.Role); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const deleteOldRecoveryRequests = `-- name: DeleteOldRecoveryRequests :exec
+DELETE FROM recovery_requests WHERE created_at < $1::timestamptz
+`
+
+func (q *Queries) DeleteOldRecoveryRequests(ctx context.Context, before time.Time) error {
+	_, err := q.db.Exec(ctx, deleteOldRecoveryRequests, before)
+	return err
+}
+
 const deleteUnusedRecoveryTokens = `-- name: DeleteUnusedRecoveryTokens :exec
 
 DELETE FROM recovery_tokens WHERE user_id = $1 AND used_at IS NULL
@@ -23,6 +87,33 @@ func (q *Queries) DeleteUnusedRecoveryTokens(ctx context.Context, userID uuid.UU
 	return err
 }
 
+const getRecoveryRequest = `-- name: GetRecoveryRequest :one
+SELECT r.user_id, r.created_at, u.email, a.name AS asked_by_name
+FROM recovery_requests r
+JOIN users u ON u.id = r.user_id AND u.disabled_at IS NULL
+LEFT JOIN users a ON a.id = r.asked_by
+WHERE r.id = $1
+`
+
+type GetRecoveryRequestRow struct {
+	UserID      uuid.UUID
+	CreatedAt   time.Time
+	Email       string
+	AskedByName *string
+}
+
+func (q *Queries) GetRecoveryRequest(ctx context.Context, id uuid.UUID) (GetRecoveryRequestRow, error) {
+	row := q.db.QueryRow(ctx, getRecoveryRequest, id)
+	var i GetRecoveryRequestRow
+	err := row.Scan(
+		&i.UserID,
+		&i.CreatedAt,
+		&i.Email,
+		&i.AskedByName,
+	)
+	return i, err
+}
+
 const getValidRecoveryToken = `-- name: GetValidRecoveryToken :one
 SELECT r.user_id, r.expires_at, u.email, u.name
 FROM recovery_tokens r
@@ -30,6 +121,8 @@ JOIN users u ON u.id = r.user_id
 WHERE r.token_hash = $1
     AND r.used_at IS NULL AND r.expires_at > $2
     AND u.disabled_at IS NULL
+    AND NOT (r.emailed AND EXISTS (
+        SELECT 1 FROM memberships m JOIN organizations o ON o.id = m.organization_id AND o.kind = 'host' WHERE m.user_id = r.user_id))
 `
 
 type GetValidRecoveryTokenParams struct {
@@ -44,6 +137,7 @@ type GetValidRecoveryTokenRow struct {
 	Name      string
 }
 
+// One that came by email is worth nothing to somebody who is on the staff now.
 func (q *Queries) GetValidRecoveryToken(ctx context.Context, arg GetValidRecoveryTokenParams) (GetValidRecoveryTokenRow, error) {
 	row := q.db.QueryRow(ctx, getValidRecoveryToken, arg.TokenHash, arg.Now)
 	var i GetValidRecoveryTokenRow
@@ -56,9 +150,26 @@ func (q *Queries) GetValidRecoveryToken(ctx context.Context, arg GetValidRecover
 	return i, err
 }
 
+const insertRecoveryRequest = `-- name: InsertRecoveryRequest :one
+INSERT INTO recovery_requests (user_id, asked_by, created_at) VALUES ($1, $2, $3) RETURNING id
+`
+
+type InsertRecoveryRequestParams struct {
+	UserID  uuid.UUID
+	AskedBy *uuid.UUID
+	Now     time.Time
+}
+
+func (q *Queries) InsertRecoveryRequest(ctx context.Context, arg InsertRecoveryRequestParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, insertRecoveryRequest, arg.UserID, arg.AskedBy, arg.Now)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const insertRecoveryToken = `-- name: InsertRecoveryToken :exec
-INSERT INTO recovery_tokens (token_hash, user_id, created_at, expires_at)
-VALUES ($1, $2, $3, $4)
+INSERT INTO recovery_tokens (token_hash, user_id, created_at, expires_at, emailed)
+VALUES ($1, $2, $3, $4, $5)
 `
 
 type InsertRecoveryTokenParams struct {
@@ -66,6 +177,7 @@ type InsertRecoveryTokenParams struct {
 	UserID    uuid.UUID
 	Now       time.Time
 	ExpiresAt time.Time
+	Emailed   bool
 }
 
 func (q *Queries) InsertRecoveryToken(ctx context.Context, arg InsertRecoveryTokenParams) error {
@@ -74,14 +186,45 @@ func (q *Queries) InsertRecoveryToken(ctx context.Context, arg InsertRecoveryTok
 		arg.UserID,
 		arg.Now,
 		arg.ExpiresAt,
+		arg.Emailed,
 	)
 	return err
 }
 
+const isStaff = `-- name: IsStaff :one
+SELECT EXISTS (SELECT 1 FROM memberships m JOIN organizations o ON o.id = m.organization_id AND o.kind = 'host' WHERE m.user_id = $1)
+`
+
+func (q *Queries) IsStaff(ctx context.Context, userID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, isStaff, userID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const setEmailRecovery = `-- name: SetEmailRecovery :execrows
+UPDATE organizations SET email_recovery = $1::boolean WHERE id = $2 AND kind = 'customer' AND email_recovery <> $1
+`
+
+type SetEmailRecoveryParams struct {
+	Allowed bool
+	ID      uuid.UUID
+}
+
+func (q *Queries) SetEmailRecovery(ctx context.Context, arg SetEmailRecoveryParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setEmailRecovery, arg.Allowed, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const useRecoveryToken = `-- name: UseRecoveryToken :one
-UPDATE recovery_tokens SET used_at = $1::timestamptz
-WHERE token_hash = $2 AND used_at IS NULL AND expires_at > $1
-RETURNING user_id
+UPDATE recovery_tokens r SET used_at = $1::timestamptz
+WHERE r.token_hash = $2 AND r.used_at IS NULL AND r.expires_at > $1
+    AND NOT (r.emailed AND EXISTS (
+        SELECT 1 FROM memberships m JOIN organizations o ON o.id = m.organization_id AND o.kind = 'host' WHERE m.user_id = r.user_id))
+RETURNING r.user_id, r.emailed
 `
 
 type UseRecoveryTokenParams struct {
@@ -89,10 +232,15 @@ type UseRecoveryTokenParams struct {
 	TokenHash []byte
 }
 
+type UseRecoveryTokenRow struct {
+	UserID  uuid.UUID
+	Emailed bool
+}
+
 // Marks the token used, if it is still valid, and returns its user.
-func (q *Queries) UseRecoveryToken(ctx context.Context, arg UseRecoveryTokenParams) (uuid.UUID, error) {
+func (q *Queries) UseRecoveryToken(ctx context.Context, arg UseRecoveryTokenParams) (UseRecoveryTokenRow, error) {
 	row := q.db.QueryRow(ctx, useRecoveryToken, arg.Now, arg.TokenHash)
-	var user_id uuid.UUID
-	err := row.Scan(&user_id)
-	return user_id, err
+	var i UseRecoveryTokenRow
+	err := row.Scan(&i.UserID, &i.Emailed)
+	return i, err
 }

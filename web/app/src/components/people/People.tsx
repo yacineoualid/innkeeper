@@ -9,7 +9,7 @@ import {
   type PersonInvitation,
   type PersonRole,
 } from "@innkeeper/api";
-import { Button, Card, Checkbox, Field, Notice, SelectField } from "@innkeeper/ui";
+import { Button, Card, Checkbox, Field, Notice, SelectField, Switch } from "@innkeeper/ui";
 import { UserPlus } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
@@ -63,6 +63,7 @@ export function People({
                   place={place}
                   roles={data.roles}
                   editable={canManage && p.user?.id !== myId}
+                  emails={data.emails}
                   onChange={refetch}
                 />
               ))}
@@ -72,6 +73,13 @@ export function People({
           <>
             <InviteForm place={place} data={data} onInvited={refetch} />
             <Invitations data={data} onChange={refetch} />
+            {"customerId" in place && data.emails && (
+              <EmailRecovery
+                customerId={place.customerId}
+                on={data.emailRecovery}
+                onChange={refetch}
+              />
+            )}
           </>
         )}
       </div>
@@ -90,12 +98,15 @@ function PersonItem({
   place,
   roles,
   editable,
+  emails,
   onChange,
 }: {
   person: Person;
   place: Place;
   roles: PersonRole[];
   editable: boolean;
+  /** Whether emails can be sent. */
+  emails: boolean;
   onChange: () => Promise<unknown>;
 }) {
   const transport = useTransport();
@@ -105,6 +116,7 @@ function PersonItem({
   const [kept, setKept] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const [sent, setSent] = useState(false);
   // The role picked but not yet saved, shown while a passkey is confirmed.
   const [picked, setPicked] = useState<string>();
   const user = person.user;
@@ -119,6 +131,7 @@ function PersonItem({
       await stepUp(action);
       setRemoving(false);
       await onChange();
+      return true;
     } catch (e) {
       if (!(e instanceof StepUpCancelled)) setError(errorMessage(e));
     } finally {
@@ -157,6 +170,19 @@ function PersonItem({
                 </option>
               ))}
             </select>
+            {emails && !removing && (
+              <Button
+                disabled={busy}
+                aria-label={`Lost passkeys? Send ${user.name} a link`}
+                onClick={() =>
+                  void act(() => client.sendRecovery({ ...place, userId })).then(
+                    (ok) => ok && setSent(true),
+                  )
+                }
+              >
+                Lost passkeys?
+              </Button>
+            )}
             {!removing && (
               <Button onClick={() => setRemoving(true)} aria-label={`Remove ${user.name}`}>
                 Remove
@@ -168,6 +194,12 @@ function PersonItem({
         )}
       </div>
       {error && <Notice tone="danger">{error}</Notice>}
+      {sent && !error && (
+        <Notice tone="success">
+          An email goes to <strong className="break-all">{user.email}</strong>, with a link to make
+          a new passkey. It works once, for 30 minutes.
+        </Notice>
+      )}
       {removing && (
         <Notice tone="warning">
           <div className="flex flex-col gap-3">
@@ -357,4 +389,51 @@ function Invitations({
 
 function emailState(i: PersonInvitation) {
   return i.emailedAt ? `Emailed ${formatTime(i.emailedAt)}` : "The email is on its way";
+}
+
+/** Whether a customer's people get back in by a link that they have sent to themselves. */
+function EmailRecovery({
+  customerId,
+  on,
+  onChange,
+}: {
+  customerId: string;
+  on: boolean;
+  onChange: () => Promise<unknown>;
+}) {
+  const transport = useTransport();
+  const stepUp = useStepUp();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+
+  async function set(wanted: boolean) {
+    setBusy(true);
+    setError(undefined);
+    try {
+      const people = createClient(PeopleService, transport);
+      await stepUp(() => people.setEmailRecovery({ customerId, on: wanted }));
+      await onChange();
+    } catch (e) {
+      if (!(e instanceof StepUpCancelled)) setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-2 border-t border-line pt-4">
+      <Switch
+        label="Whoever loses their passkeys gets back in by a link to their mailbox"
+        hint={
+          on
+            ? "They ask for it on the sign-in page. Whoever reads their emails could do so too."
+            : "An owner sends the link here, with “Lost passkeys?”. To an owner, only the host sends one."
+        }
+        checked={on}
+        disabled={busy}
+        onChange={(wanted) => void set(wanted)}
+      />
+      {error && <Notice tone="danger">{error}</Notice>}
+    </div>
+  );
 }

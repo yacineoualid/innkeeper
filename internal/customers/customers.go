@@ -45,6 +45,9 @@ type Config struct {
 	// as notices.Service does.
 	Emails func(ctx context.Context, q *db.Queries) (bool, error)
 	Send   func(ctx context.Context, to, subject, text string) error
+	// SendBackIn has an email with a way back in sent to somebody, as
+	// identity.BackIn.Ask does.
+	SendBackIn func(ctx context.Context, tx pgx.Tx, q *db.Queries, user uuid.UUID, by *uuid.UUID, from *netip.Addr) error
 	// RemoveKeys removes SSH keys from their projects, as
 	// hosting.Service.RemoveKeys does.
 	RemoveKeys func(ctx context.Context, tx pgx.Tx, q *db.Queries, keys []uuid.UUID, by uuid.UUID, ip *netip.Addr) error

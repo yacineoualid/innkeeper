@@ -29,6 +29,7 @@ function server(over: {
         create(ListPeopleResponseSchema, {
           roles,
           emails,
+          emailRecovery: true,
           customerName: "Annas Bakery",
           people: [
             { user: { id: "u1", name: "Anna", email: "anna@example.com" }, role: "owner" },
@@ -55,6 +56,16 @@ function server(over: {
       },
       changeRole: (req) => {
         calls.push({ user: req.userId, role: req.role, at: req.customerId || req.projectId });
+        return {};
+      },
+      sendRecovery: (req) => {
+        calls.push({ link: req.userId });
+        if (req.userId !== "u2")
+          throw new ConnectError("only your host can", Code.PermissionDenied);
+        return {};
+      },
+      setEmailRecovery: (req) => {
+        calls.push({ emailRecovery: req.on, at: req.customerId });
         return {};
       },
       removePerson: (req) => {
@@ -139,6 +150,24 @@ describe("People", () => {
       screen.getByRole("button", { name: "Cancel the invitation for b@example.com" }),
     );
     await waitFor(() => expect(calls).toEqual([{ cancel: "i2" }]));
+  });
+
+  it("sends somebody a way back in, and lets a customer turn that off for its people", async () => {
+    const calls: unknown[] = [];
+    show({ calls, emails: true });
+    fireEvent.click(await screen.findByRole("button", { name: "Lost passkeys? Send Mia a link" }));
+    expect(await screen.findByText(/An email goes to/)).toHaveTextContent("mia@example.com");
+    fireEvent.click(screen.getByRole("switch", { name: /gets back in by a link/ }));
+    await waitFor(() =>
+      expect(calls).toEqual([{ link: "u2" }, { emailRecovery: false, at: "c1" }]),
+    );
+  });
+
+  it("offers no links where no emails can be sent", async () => {
+    show({});
+    expect(await screen.findByText("Mia")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Lost passkeys/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("switch")).not.toBeInTheDocument();
   });
 
   it("shows those who do not manage people only who is there", async () => {
