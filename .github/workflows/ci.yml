@@ -77,7 +77,7 @@ jobs:
         # needs systemd and root, so it is checked on the test servers.
         run: |
           command -v shellcheck >/dev/null || sudo apt-get install -y shellcheck
-          shellcheck packaging/install/install.sh packaging/scripts/*.sh packaging/release/*.sh spikes/*/*.sh test/server/*.sh
+          shellcheck packaging/install/install.sh packaging/scripts/*.sh packaging/release/*.sh spikes/*/*.sh test/server/*.sh internal/agent/*.sh
 
   api:
     name: API contract

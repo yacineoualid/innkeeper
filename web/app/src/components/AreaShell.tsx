@@ -31,7 +31,8 @@ export function AreaShell({
     <div className="flex min-h-dvh flex-col">
       <header className="border-b border-line bg-surface">
         <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3 sm:px-6">
-          <Link to="/" className="shrink-0 rounded-md">
+          {/* The area's own first page, as the rest of the frame is its too. */}
+          <Link to={nav.find((item) => item.to)?.to ?? "/"} className="shrink-0 rounded-md">
             <Logo />
           </Link>
           <span className="hidden rounded-full bg-canvas px-2.5 py-0.5 text-xs font-medium text-fg-muted min-[24rem]:inline">
@@ -64,8 +65,8 @@ export function AreaShell({
                   >
                     {item.label}
                     {item.milestone && (
-                      <span className="rounded bg-accent px-1.5 font-mono text-[0.6875rem] font-medium text-on-accent">
-                        {item.milestone}
+                      <span className="rounded bg-accent px-1.5 text-[0.6875rem] font-medium text-on-accent">
+                        Later
                       </span>
                     )}
                   </span>

@@ -4,14 +4,14 @@ An installation is one control plane and any number of servers. Each server runs
 
 The [installer](installation.md) adds the main server itself, with every role; setup then keeps the roles you choose. If you install by hand, add the control plane's own server the same way as the others.
 
-The **web** role is used: [hosting accounts](hosting-accounts.md) are placed on web servers, and the agent creates their Linux users. Other roles are recorded, but nothing acts on them yet.
+Two of the roles do something today. [Hosting accounts](hosting-accounts.md) are placed on servers with the **web** role, with everything they have: sites, databases and apps. A server with the **edge** role gets the settings of [the edge](edge.md), and shows its state. The other roles are recorded for later versions.
 
 ## Before you start
 
 - On the control plane, open **TCP port 8444** to the servers you will add. Agents connect to it; the control plane never connects to them.
-- Servers dial the address that servers use to reach the control plane, the *agent address*. By default this is the host of the public URL (`INNKEEPER_PUBLIC_URL`) on port 8444. Set `INNKEEPER_AGENT_ADDRESS` in `/etc/innkeeper/core.env` if servers use another name or a private address, for example `10.0.0.2:8444`, then restart `innkeeper-core`. Join tokens made before the change still name the old address.
+- Servers dial the address that servers use to reach the control plane, the *agent address*. The installer sets it to the main server's public IPv4 address and port 8444. Without that, it is the host of the public URL (`INNKEEPER_PUBLIC_URL`) on port 8444. Set `INNKEEPER_AGENT_ADDRESS` in `/etc/innkeeper/core.env` if servers use another name or a private address, for example `10.0.0.2:8444`, then restart `innkeeper-core`. Join tokens made before the change still name the old address.
 - On the new server: Ubuntu 24.04 or AlmaLinux 9, with its clock set by NTP. The installer's `--join` option installs the agent and joins in one step; by hand, install the `innkeeper-agent` package first.
-- Without a public URL, the installer sets the agent address to the main server's public IPv4 address and port 8444, and opens port 8444 if firewalld or ufw is on.
+- Without a public URL, the installer sets the agent address to the main server's public IPv4 address and port 8444, and opens port 8444 if firewalld or ufw is on. [Innkeeper's own firewall](firewall.md) opens it while a join token is open, and as long as there are other servers.
 
 ## Add a server
 
@@ -85,7 +85,7 @@ Making a token, cancelling one, a server joining and removing a server are all r
 
 At its first start, `innkeeper-core` makes the installation's certificate authority. The authority's private key is stored in the database, encrypted with a *key-encryption key* kept in a file: `/var/lib/innkeeper/core/kek` (setting `INNKEEPER_KEY_FILE`).
 
-**Back up this file with the database, but keep the copies apart.** A database backup alone cannot sign certificates for servers. If you restore the database without the key file, `innkeeper-core` refuses to start and asks for the file.
+**Once there is a place for backups, both are in [Innkeeper's own backup](recovery.md), which is encrypted.** Without one, back up this file with the database, but keep the copies apart. A database backup alone cannot sign certificates for servers. If you restore the database without the key file, `innkeeper-core` refuses to start and asks for the file.
 
 ## If something goes wrong
 
@@ -100,4 +100,4 @@ At its first start, `innkeeper-core` makes the installation's certificate author
 | The agent log says "the control plane refused this server" | The server was removed, or its certificate replaced. Join it again with a new token and `--force`. |
 | The agent log says "the node certificate has expired" | The server was offline for over 30 days. Remove it in the console, then join it again. |
 | The agent's version is refused | The agent must not be newer than the control plane, nor more than one minor version older. Upgrade the older one. |
-| `innkeeper-core` says the CA "was sealed with another key-encryption key" | Restore `/var/lib/innkeeper/core/kek` from your backup. A new key cannot open the old authority. |
+| `innkeeper-core` says the CA "was sealed with another key-encryption key" | Restore `/var/lib/innkeeper/core/kek` from your backup. A new key cannot open the old authority. With the recovery kit, [Innkeeper puts back both](recovery.md#putting-innkeepers-database-back). |

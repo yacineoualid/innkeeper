@@ -91,19 +91,25 @@ func (q *Queries) GetNodeObject(ctx context.Context, arg GetNodeObjectParams) (N
 }
 
 const getNodeRevisions = `-- name: GetNodeRevisions :one
-SELECT desired_revision, acked_revision, compacted_revision FROM nodes WHERE id = $1
+SELECT desired_revision, acked_revision, compacted_revision, restored_revision FROM nodes WHERE id = $1
 `
 
 type GetNodeRevisionsRow struct {
 	DesiredRevision   int64
 	AckedRevision     int64
 	CompactedRevision int64
+	RestoredRevision  int64
 }
 
 func (q *Queries) GetNodeRevisions(ctx context.Context, id uuid.UUID) (GetNodeRevisionsRow, error) {
 	row := q.db.QueryRow(ctx, getNodeRevisions, id)
 	var i GetNodeRevisionsRow
-	err := row.Scan(&i.DesiredRevision, &i.AckedRevision, &i.CompactedRevision)
+	err := row.Scan(
+		&i.DesiredRevision,
+		&i.AckedRevision,
+		&i.CompactedRevision,
+		&i.RestoredRevision,
+	)
 	return i, err
 }
 
@@ -361,4 +367,18 @@ func (q *Queries) SetNodeObjectStatus(ctx context.Context, arg SetNodeObjectStat
 	var i SetNodeObjectStatusRow
 	err := row.Scan(&i.Generation, &i.Revision, &i.Deleted)
 	return i, err
+}
+
+const skipAccountUIDs = `-- name: SkipAccountUIDs :exec
+SELECT setval('hosting_account_uid', LEAST(GREATEST(
+    COALESCE(pg_sequence_last_value('hosting_account_uid'::regclass), 100000),
+    (SELECT COALESCE(max(uid), 99999) FROM hosting_accounts) + $1::bigint
+), 199998))
+`
+
+// The next account's user ID is more than skip after the highest that we know.
+// Asked again, it skips no further: a server cannot use the numbers up.
+func (q *Queries) SkipAccountUIDs(ctx context.Context, skip int64) error {
+	_, err := q.db.Exec(ctx, skipAccountUIDs, skip)
+	return err
 }

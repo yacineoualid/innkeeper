@@ -1,0 +1,255 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.hosting.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+
+// DatabaseService manages a project's databases and their users, in
+// MariaDB or PostgreSQL on the project's server (ADR-0023).
+//
+// Names are the project's name, an underscore and a name of 1 to 32
+// lowercase letters, digits and underscores that starts with a letter, such
+// as alice_shop. Requests take the part after the underscore.
+service DatabaseService {
+  // ListDatabases returns a project's databases and users that are not
+  // removed, by engine and name.
+  rpc ListDatabases(ListDatabasesRequest) returns (ListDatabasesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
+  // CreateDatabase creates a database, and with user_name a user with all
+  // privileges on it, whose password the answer holds once.
+  rpc CreateDatabase(CreateDatabaseRequest) returns (CreateDatabaseResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // RemoveDatabase drops a database with all its data, and takes it out of
+  // its users' grants. There are no backups yet.
+  rpc RemoveDatabase(RemoveDatabaseRequest) returns (RemoveDatabaseResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // CreateDatabaseUser creates a user with grants on the project's
+  // databases of the same engine. The answer holds its password once.
+  rpc CreateDatabaseUser(CreateDatabaseUserRequest) returns (CreateDatabaseUserResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // SetDatabaseGrants replaces a user's grants.
+  rpc SetDatabaseGrants(SetDatabaseGrantsRequest) returns (SetDatabaseGrantsResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // ResetDatabasePassword gives a user a new password, which the answer
+  // holds once. The old one stops working.
+  rpc ResetDatabasePassword(ResetDatabasePasswordRequest) returns (ResetDatabasePasswordResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // ReadDatabaseSizes asks the project's server for the size of each of
+  // its databases (ADR-0022). Databases whose engine the server does not
+  // run yet are left out.
+  rpc ReadDatabaseSizes(ReadDatabaseSizesRequest) returns (ReadDatabaseSizesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
+  // OpenDatabaseTool signs the caller in to the project's databases of an
+  // engine in its tool (phpMyAdmin for MariaDB, Adminer for PostgreSQL),
+  // through a temporary database user that the server makes, valid for an
+  // hour (ADR-0023, decision 7). It is audited.
+  rpc OpenDatabaseTool(OpenDatabaseToolRequest) returns (OpenDatabaseToolResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // RemoveDatabaseUser removes a user. Its databases stay.
+  rpc RemoveDatabaseUser(RemoveDatabaseUserRequest) returns (RemoveDatabaseUserResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+}
+
+// DatabaseEngine is the database server a database lives in.
+enum DatabaseEngine {
+  DATABASE_ENGINE_UNSPECIFIED = 0;
+  // MariaDB 11.4 LTS, compatible with MySQL clients.
+  DATABASE_ENGINE_MARIADB = 1;
+  // PostgreSQL 16.
+  DATABASE_ENGINE_POSTGRESQL = 2;
+}
+
+// DatabasePreset is what a user may do in a database.
+enum DatabasePreset {
+  DATABASE_PRESET_UNSPECIFIED = 0;
+  // Everything in the database, including changing its tables and
+  // dropping it; not granting to others.
+  DATABASE_PRESET_ALL = 1;
+  // Read and change rows; not change tables.
+  DATABASE_PRESET_READ_WRITE = 2;
+  // Read only.
+  DATABASE_PRESET_READ_ONLY = 3;
+}
+
+// DatabaseState says how far the project's server got with a database or a
+// user.
+enum DatabaseState {
+  DATABASE_STATE_UNSPECIFIED = 0;
+  // Not on its server yet.
+  DATABASE_STATE_WAITING = 1;
+  // Its server has not applied the latest change yet.
+  DATABASE_STATE_APPLYING = 2;
+  // On its server as it is.
+  DATABASE_STATE_READY = 3;
+  // Its server applied it in part; the reason says what is missing.
+  DATABASE_STATE_DEGRADED = 4;
+  // Its server could not apply it; it tries again.
+  DATABASE_STATE_FAILED = 5;
+}
+
+// Database is a database of a project.
+message Database {
+  string id = 1;
+  string project_id = 2;
+  DatabaseEngine engine = 3;
+  // The full name, such as alice_shop.
+  string name = 4;
+  // Where sites and apps on the server connect: such as localhost for
+  // MariaDB (its socket, for PHP) and 127.0.0.1 for PostgreSQL.
+  string host = 5;
+  uint32 port = 6;
+  DatabaseState state = 7;
+  // Set when the state is degraded or failed.
+  string reason = 8;
+  string message = 9;
+  google.protobuf.Timestamp created_at = 10;
+}
+
+// DatabaseGrant is a user's access to one database.
+message DatabaseGrant {
+  string database_id = 1;
+  // The database's full name, in answers.
+  string database_name = 2;
+  DatabasePreset preset = 3;
+}
+
+// DatabaseUser is a user that sites and apps sign in as.
+message DatabaseUser {
+  string id = 1;
+  string project_id = 2;
+  DatabaseEngine engine = 3;
+  // The full name, such as alice_shop.
+  string name = 4;
+  repeated DatabaseGrant grants = 5;
+  // How many connections the user may have open at once.
+  uint32 connection_limit = 6;
+  DatabaseState state = 7;
+  string reason = 8;
+  string message = 9;
+  google.protobuf.Timestamp created_at = 10;
+  // When its password was last set.
+  google.protobuf.Timestamp password_set_at = 11;
+}
+
+message ListDatabasesRequest {
+  string project_id = 1;
+}
+
+message ListDatabasesResponse {
+  repeated Database databases = 1;
+  repeated DatabaseUser users = 2;
+}
+
+message CreateDatabaseRequest {
+  string project_id = 1;
+  DatabaseEngine engine = 2;
+  // The part after the project's name and underscore.
+  string name = 3;
+  // If set, also a user with all privileges on the database, named like
+  // this (the part after the underscore). In PostgreSQL it cannot be the
+  // database's name.
+  string user_name = 4;
+}
+
+message CreateDatabaseResponse {
+  Database database = 1;
+  // Set with user_name.
+  DatabaseUser user = 2;
+  // The user's password: shown once, kept nowhere.
+  string password = 3;
+}
+
+message RemoveDatabaseRequest {
+  string id = 1;
+}
+
+message RemoveDatabaseResponse {}
+
+message CreateDatabaseUserRequest {
+  string project_id = 1;
+  DatabaseEngine engine = 2;
+  // The part after the project's name and underscore.
+  string name = 3;
+  // Databases of the project, of the same engine.
+  repeated DatabaseGrant grants = 4;
+}
+
+message CreateDatabaseUserResponse {
+  DatabaseUser user = 1;
+  // Shown once, kept nowhere.
+  string password = 2;
+}
+
+message SetDatabaseGrantsRequest {
+  string user_id = 1;
+  // All of the user's grants: databases left out lose theirs.
+  repeated DatabaseGrant grants = 2;
+}
+
+message SetDatabaseGrantsResponse {
+  DatabaseUser user = 1;
+}
+
+message ResetDatabasePasswordRequest {
+  string user_id = 1;
+}
+
+message ResetDatabasePasswordResponse {
+  DatabaseUser user = 1;
+  // Shown once, kept nowhere.
+  string password = 2;
+}
+
+message ReadDatabaseSizesRequest {
+  string project_id = 1;
+}
+
+message ReadDatabaseSizesResponse {
+  repeated DatabaseSize sizes = 1;
+  google.protobuf.Timestamp read_at = 2;
+}
+
+// DatabaseSize is a database's size: its tables' data and indexes, as its
+// engine estimates them.
+message DatabaseSize {
+  string database_id = 1;
+  uint64 bytes = 2;
+}
+
+message OpenDatabaseToolRequest {
+  string project_id = 1;
+  DatabaseEngine engine = 2;
+}
+
+message OpenDatabaseToolResponse {
+  // The tool's sign-on page, on a host of its own, never the panel's.
+  string url = 1;
+  // Goes after the URL's #, which browsers do not send: the page posts it
+  // to its own server, so it stays out of logs. It works once, until
+  // ticket_expires_at.
+  string ticket = 2;
+  google.protobuf.Timestamp ticket_expires_at = 3;
+  // When the temporary user stops working.
+  google.protobuf.Timestamp session_expires_at = 4;
+}
+
+message RemoveDatabaseUserRequest {
+  string id = 1;
+}
+
+message RemoveDatabaseUserResponse {}

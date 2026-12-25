@@ -1,0 +1,120 @@
+# Monitoring
+
+Innkeeper measures your servers and projects once a minute, and shows what they do as charts. The decisions behind it are in [ADR-0029](../adr/0029-monitoring-firewall-and-guard.md).
+
+There is nothing to set up. The first numbers of a server come two minutes after its agent started.
+
+It also watches for what goes wrong, and [tells you](#alerts).
+
+## A server
+
+**Console → Servers**, then the name of the server.
+
+- **Memory and disks** as they are now. A disk turns amber from 85% on, and red from 90% on. Where files and folders run out before space does, the count of files is shown instead. Each disk is listed once, by where it is mounted. `/boot`, and what cannot be written to, is left out.
+- **Services**: whether the edge, Apache, MariaDB and the projects' PostgreSQL run. A service that the server does not have, or that somebody turned off with `systemctl disable`, is not listed.
+- **Over time**:
+
+| Chart | What it means |
+|---|---|
+| Processors | The share of all processors' time. *Waiting for a disk* is time in which nothing could be done until a disk had answered. *Taken by the host* is time that the provider of a virtual server gave to other customers: if it is high for long, the server is not at fault |
+| Load | How many programs ran or waited to. More than there are processors, for long, means that something waits |
+| Memory | What is in use, without what the system would give back at once. Swap is on top of it |
+| Disks, how full | The larger share of space and files |
+| Network | On the way out of the server. Traffic between programs on it is not counted |
+| Disks, reading and writing | All disks together |
+
+If programs were ended because no memory was left, a notice above the charts says how many. See `journalctl -k -g 'Out of memory'` on the server for which ones.
+
+## The sites of a project
+
+**Panel → the project → Sites → Requests** has a table with all sites of the project, and charts for the one that you choose:
+
+| | What it means |
+|---|---|
+| Requests a minute | *Answered* are all that went well, with those that were sent to another address, such as from `www.` *Not found or refused* are answers from 400 to 499: a page that is not there, or a visitor who may not see it. Robots that try addresses cause most of them. *Failed* are answers from 500 on: **the site's own fault** |
+| Time until the answer | How long the first byte took: half of all answers took at most the first line's time, and 95 in 100 at most the second one's. The edge counts in steps (50, 100, 250 and 500 ms, 1, 2.5 and 5 s), so these are good estimates, and what took longer than 5 s is shown as up to 10 s |
+| Sent | Without what goes through a WebSocket |
+
+- **The edge counts the answers, and keeps nothing about visitors**: no addresses, no pages, no browsers. For statistics about visitors, install an app such as Umami from the [catalogue](app-catalogue.md).
+- Every page, picture and script is a request of its own, so this is not the number of visitors.
+- What visitors ask for while a site is [closed](app-catalogue.md) is not counted, nor are requests from programs on the server to `127.0.0.1`.
+- To see which pages failed, open the [site's logs](apache-and-php.md).
+
+The page of a server has the requests to all its sites together.
+
+## A project
+
+**Panel → the project → Overview → Use of the server**: processors, memory, and reading and writing, for everything that runs as the project: PHP, web apps, workers, jobs, containers, SSH and the terminal. A dashed line shows [what it may use](hosting-accounts.md).
+
+- The processors are counted: 0.5 is half of one, all the time.
+- **What MariaDB and PostgreSQL do for a project is not in it**, as they serve all projects together. A container app's own database is.
+- How much disk space a project takes is not measured yet. [Its last backup](backups.md) shows the size.
+
+## Alerts
+
+**Console → Overview → Alerts** shows what is wrong now, and what was in the last 7 days. The page of a server and the page of a project show their own.
+
+| Alert | It begins | It is over | What to do |
+|---|---|---|---|
+| **Disk filling up** | When 90% of the space, or of the files that a disk can hold, is used. From 97% on it is marked as grave | Under 85% | `sudo du -xh --max-depth=2 / \| sort -h \| tail` finds what takes the space. Often it is backups on the same disk, old logs, or the images of container apps. A full disk stops the databases, so do not wait |
+| **Site down** | After three checks in a row that failed: within about 7 minutes, and earlier if visitors get errors | After two that went well | Look into the [site's logs](apache-and-php.md), or those of its [web app](processes.md) or [container app](container-apps.md). The alert says what the site answered |
+| **Service stopped** | When the edge, Apache, MariaDB or the projects' PostgreSQL did not run for 5 minutes | When it runs | `systemctl status` and `journalctl -u` on the server say why. The page of the server has the names |
+| **Server silent** | When its agent said nothing for 5 minutes | When it is back | See whether the server runs, in your provider's console. If its sites work, only the agent has gone: `systemctl status innkeeperd` |
+| **Certificate not renewed** | 10 days before it runs out. The edge renews one much earlier, so by then it has failed for days | When there is a new one | See whether the domain still points at the server, under the site in the panel, and [what else can be wrong](edge.md) |
+
+[Backups](backups.md) have notices of their own.
+
+### Emails
+
+With an [email relay](setup-and-settings.md#email-relay), Innkeeper writes to all owners and system administrators
+
+- when something begins or gets worse, half a minute later, so that what happens together is in one email. There are at least five minutes between two;
+- once a day while it lasts;
+- when it is over.
+
+Something that comes and goes is told of three times in a day. After that, you hear of it only once it has lasted an hour.
+
+If a server is silent or its edge stopped, you get one email about that, and not one for each of its sites.
+
+### How a site is checked
+
+Every five minutes, a server asks its own edge for the first page of each of its sites, over HTTPS, as a visitor would. If that fails, or half of the visitors get errors, it asks every minute.
+
+- **Down** means no answer within 10 seconds, an answer of 500 or more, or a certificate that ran out or is for another name. "Not found" and "forbidden" are answers.
+- Only sites that have a certificate and are [open to visitors](app-catalogue.md) are checked. The check shows up in the site's logs as `Innkeeper-Check/1.0`, from the server itself.
+- To turn it off for a site: **Panel → the project → Sites → Requests**, choose the site, **Check that … answers**.
+- **It asks from inside.** It cannot see that the domain leads elsewhere, or that your provider's network is down.
+
+### If Innkeeper itself is gone
+
+If the main server is down, nobody is there to write to you. A **watchdog** outside takes care of that: a service that expects a call every minute, and writes to you when none comes. Such as [Healthchecks.io](https://healthchecks.io), which has a free plan, or an Uptime Kuma with a "Push" monitor on **another** server.
+
+1. Add a check there, with a period of one minute and some minutes of grace. You get an address.
+2. **Console → Settings → Email → Watchdog**: enter it. Innkeeper calls it when you save, and says if that did not work.
+
+Innkeeper calls it only while its database works and the rules above are looked at. It sends nothing but the call. **Whoever knows the address can call it too**, and hide that Innkeeper is gone, so keep it to yourself.
+
+## Reading the charts
+
+- Choose an **hour**, a **day**, a **week** or **90 days**. A point is the average of a minute, 5 minutes, an hour and 6 hours. So a short peak looks lower in a longer chart.
+- Point at a chart, or go to it with the Tab key and use the arrow keys, for the values of one moment. **As a table** has them all.
+- A gap means that nothing was measured: the server was off, or its agent did not run. While only the control plane is away, the server keeps the last hour and sends it later.
+
+## Where the numbers are
+
+In Innkeeper's own database: every minute for 2 days, and every hour for 90 days. With 100 sites and 50 projects that is about 160 MB.
+
+- They are **not in Innkeeper's own backup**. A [rebuilt server](recovery.md) begins with empty charts.
+- Whoever may see [servers or projects](staff-and-roles.md) sees their numbers and alerts. Those who may change projects can turn the check of a site off, which is in the audit log.
+- Alerts that are over are kept for 90 days.
+
+## When something is wrong
+
+| What you see | What to do |
+|---|---|
+| "This server has not measured anything yet" | Wait two minutes. If it stays, its agent may be older than the control plane: update `innkeeper-agent` there |
+| "It was not asked yet" at a site | It has no certificate yet, or is closed to visitors, or the check is less than five minutes old |
+| An alert, but no email | **Settings → Email** says why. Without a relay, or while it refuses the mail, nothing goes out; it is sent once the relay works |
+| "The watchdog could not be called" | Open its address in a browser. If it leads to another address, enter that one |
+| Gaps in every chart | `systemctl status innkeeperd` on the server |
+| The charts stop, and the log of `innkeeper-core` says "left out numbers of a server: is its clock right?" | The server's clock is wrong by more than some minutes. Turn on time synchronisation: `timedatectl set-ntp true` |

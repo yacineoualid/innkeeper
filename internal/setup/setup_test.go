@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"net/netip"
 	"slices"
 	"strings"
 	"testing"
@@ -23,6 +24,7 @@ import (
 	setupv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/setup/v1"
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
+	"github.com/yacineoualid/innkeeper/internal/mailer"
 	"github.com/yacineoualid/innkeeper/internal/secrets"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
@@ -306,9 +308,9 @@ func TestSave(t *testing.T) {
 		t.Errorf("profile after changing the purpose = %v", st.GetProfile())
 	}
 
-	_, err := h.save(&setupv1.SetupAnswers{Identity: &setupv1.ServerIdentity{PanelDomain: "panel"}}, 0, nil)
+	_, err := h.save(&setupv1.SetupAnswers{Identity: &setupv1.ServerIdentity{Hostname: "panel"}}, 0, nil)
 	wantCode(t, "a bad domain", err, connect.CodeInvalidArgument)
-	if err == nil || !strings.Contains(err.Error(), "Panel domain: enter a full host name") {
+	if err == nil || !strings.Contains(err.Error(), "Host name: enter a full host name") {
 		t.Errorf("message = %v", err)
 	}
 	_, err = h.save(a, 42, nil)
@@ -373,6 +375,142 @@ func TestSecrets(t *testing.T) {
 	}
 }
 
+func TestEmailRelay(t *testing.T) {
+	h := newHarness(t)
+	relay := func(host, sender, user string, port uint32) *setupv1.SetupAnswers {
+		return &setupv1.SetupAnswers{Email: &setupv1.EmailRelay{Host: host, Sender: sender, User: user, Port: port}}
+	}
+	password := func(p string) *setupv1.SetupSecrets { return &setupv1.SetupSecrets{SmtpPassword: &p} }
+	for name, tc := range map[string]struct {
+		a    *setupv1.SetupAnswers
+		sec  *setupv1.SetupSecrets
+		want string
+	}{
+		"no sender":          {relay("relay.example.com", "", "", 0), nil, "Sender: enter the address"},
+		"no host":            {relay("", "a@example.com", "", 0), nil, "Relay: enter the relay's host name"},
+		"a host with a port": {relay("relay.example.com:25", "a@example.com", "", 0), nil, "Relay: enter a host name"},
+		"a port":             {relay("relay.example.com", "a@example.com", "", 70000), nil, "Port: enter a port"},
+		"a name as sender":   {relay("relay.example.com", "A <a@example.com>", "", 0), nil, "Sender: enter an email address"},
+		"a user's line":      {relay("relay.example.com", "a@example.com", "a\nb", 0), password("x"), "User name: enter the user name"},
+		"no password":        {relay("relay.example.com", "a@example.com", "a", 0), nil, "Password: enter the password that goes with"},
+		"an empty password":  {relay("relay.example.com", "a@example.com", "a", 0), password(""), "Password: enter the password that goes with"},
+	} {
+		if _, err := h.save(tc.a, 0, tc.sec); connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	stored := func() mailer.Relay {
+		t.Helper()
+		r, _, err := Relay(bg, h.st.Queries(), h.keyring)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	if r, ok, err := Relay(bg, h.st.Queries(), h.keyring); ok || err != nil {
+		t.Errorf("without one: %v, %v", r, err)
+	}
+	st := h.mustSave(relay(" Relay.Example.com ", " panel@example.com ", " panel ", 0), 0, password(" s3cret "))
+	if e := st.GetAnswers().GetEmail(); e.GetHost() != "relay.example.com" || e.GetSender() != "panel@example.com" || e.GetUser() != "panel" || !st.GetSecrets().GetSmtpPassword() {
+		t.Errorf("stored %v", st)
+	}
+	if r := stored(); r.Port != 587 || r.Password != "s3cret" || r.Name == "" {
+		t.Errorf("the relay %+v", r)
+	}
+	// Other settings leave it alone, and so does another sender.
+	h.mustSave(relay("relay.example.com", "other@example.com", "panel", 587), 0, nil)
+	if r := stored(); r.Password != "s3cret" || r.Sender != "other@example.com" {
+		t.Errorf("the relay %+v", r)
+	}
+	// The password goes to no other relay, port or user name.
+	for name, a := range map[string]*setupv1.SetupAnswers{
+		"another host": relay("evil.example.com", "other@example.com", "panel", 587),
+		"another port": relay("relay.example.com", "other@example.com", "panel", 2525),
+		"another user": relay("relay.example.com", "other@example.com", "root", 587),
+	} {
+		if _, err := h.save(a, 0, nil); connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "enter the password again") {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	h.mustSave(relay("evil.example.com", "other@example.com", "panel", 587), 0, password("another"))
+	if r := stored(); r.Password != "another" {
+		t.Errorf("the relay %+v", r)
+	}
+	// Without a user name, or a relay, the password is forgotten.
+	if st := h.mustSave(relay("relay.example.com", "other@example.com", "", 25), 0, nil); st.GetSecrets().GetSmtpPassword() {
+		t.Error("the password is kept though nobody uses it")
+	}
+	h.mustSave(relay("relay.example.com", "other@example.com", "panel", 25), 0, password("x"))
+	if st := h.mustSave(nil, 0, nil); st.GetSecrets().GetSmtpPassword() || st.GetAnswers().GetEmail() != nil {
+		t.Errorf("without a relay: %v", st)
+	}
+	var got []string
+	for _, e := range h.events("setup.secret") {
+		got = append(got, strings.TrimPrefix(e.action, "setup.secret_")+" "+e.details["name"])
+	}
+	if want := []string{"set smtp_password", "set smtp_password", "cleared smtp_password", "set smtp_password", "cleared smtp_password"}; !slices.Equal(got, want) {
+		t.Errorf("events %q", got)
+	}
+}
+
+func TestTryWatchdog(t *testing.T) {
+	h := newHarness(t)
+	var called []string
+	problem := ""
+	h.svc.cfg.TryWatchdog = func(_ context.Context, address string) string {
+		called = append(called, address)
+		return problem
+	}
+	watchdog := func(address string) *setupv1.SetupAnswers { return &setupv1.SetupAnswers{WatchdogUrl: address} }
+	for _, address := range []string{"hc-ping.com/abc", "ftp://hc-ping.com/abc", "https://", "https://hc-ping.com/abc#x", "https://hc-ping.com/" + strings.Repeat("a", 500)} {
+		if _, err := h.save(watchdog(address), 0, nil); connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "Watchdog: enter the whole address") {
+			t.Errorf("%s: %v", address, err)
+		}
+	}
+	problem = "it answered 404"
+	if _, err := h.save(watchdog("https://hc-ping.com/wrong"), 0, nil); connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "the watchdog could not be called: it answered 404") {
+		t.Errorf("one that does not answer: %v", err)
+	}
+	problem = ""
+	if st := h.mustSave(watchdog(" https://hc-ping.com/abc "), 0, nil); st.GetAnswers().GetWatchdogUrl() != "https://hc-ping.com/abc" {
+		t.Errorf("stored %v", st.GetAnswers())
+	}
+	if err := h.st.Queries().SetWatchdogFailed(bg, "it did not answer"); err != nil {
+		t.Fatal(err)
+	}
+	// The same one is not called again, whatever else is saved, nor is none.
+	if st := h.mustSave(watchdog("https://hc-ping.com/abc"), 0, nil); st.GetWatchdogStatus().GetProblem() != "it did not answer" {
+		t.Errorf("its state is %v", st.GetWatchdogStatus())
+	}
+	if st := h.mustSave(nil, 0, nil); st.GetAnswers().GetWatchdogUrl() != "" || st.GetWatchdogStatus().GetProblem() != "" {
+		t.Errorf("without one: %v", st)
+	}
+	if want := []string{"https://hc-ping.com/wrong", "https://hc-ping.com/abc"}; !slices.Equal(called, want) {
+		t.Errorf("called %q", called)
+	}
+}
+
+func TestSendTestEmail(t *testing.T) {
+	h := newHarness(t)
+	if _, err := h.svc.SendTestEmail(h.owner, nil); connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("nothing sends: %v", err)
+	}
+	to := ""
+	answer := error(nil)
+	h.svc.cfg.SendTestEmail = func(_ context.Context, address string) error { to = address; return answer }
+	me := auth.WithPrincipal(bg, &auth.Principal{UserID: h.ownerID, Email: "olive@example.org", Role: auth.RoleOwner})
+	if r, err := h.svc.SendTestEmail(me, nil); err != nil || r.GetAddress() != "olive@example.org" || to != "olive@example.org" {
+		t.Errorf("sent to %q: %v, %v", to, r, err)
+	}
+	answer = connect.NewError(connect.CodeFailedPrecondition, "the relay says no")
+	if _, err := h.svc.SendTestEmail(me, nil); connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "says no") {
+		t.Errorf("a refusal: %v", err)
+	}
+	if _, err := h.svc.SendTestEmail(bg, nil); connect.CodeOf(err) != connect.CodeUnauthenticated {
+		t.Errorf("nobody: %v", err)
+	}
+}
+
 func TestFinish(t *testing.T) {
 	h := newHarness(t)
 	_, err := h.svc.FinishSetup(h.owner, &setupv1.FinishSetupRequest{})
@@ -408,7 +546,7 @@ func TestFinish(t *testing.T) {
 			t.Errorf("item without detail: %v", it)
 		}
 	}
-	wantTitles := []string{"Setup profile:true", "Roles of this server:true", "Panel domain:false", "Nameservers:true", "Backups:true", "AI:true"}
+	wantTitles := []string{"Setup profile:true", "Roles of this server:true", "The panel's address:true", "Nameservers:true", "Email:false", "Backups:true", "AI:true"}
 	if !slices.Equal(titles, wantTitles) {
 		t.Errorf("items = %v, want %v", titles, wantTitles)
 	}
@@ -491,8 +629,8 @@ func TestFinishWithoutRoles(t *testing.T) {
 		got = append(got, fmt.Sprintf("%s:%v", it.GetTitle(), it.GetApplied()))
 	}
 	want := []string{
-		"Setup profile:true", "Roles of this server:false", "Panel domain:false", "Nameservers:false",
-		"Backups:false", "Business details:false", "AI:false",
+		"Setup profile:true", "Roles of this server:false", "The panel's address:true", "Nameservers:false", "Email:false",
+		"Backups:true", "Business details:false", "AI:false",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("items = %v, want %v", got, want)
@@ -518,10 +656,40 @@ func TestFinishKeepsRolesWhenUnanswered(t *testing.T) {
 	}
 }
 
+// TestPanelAddress: the panel's address is what the installer gave it, whatever
+// an answer says.
+func TestPanelAddress(t *testing.T) {
+	for _, tc := range []struct {
+		url, name string
+		applied   bool
+		detail    string
+	}{
+		{"https://Panel.Example.com:8443", "panel.example.com", true, "https://Panel.Example.com:8443."},
+		{"https://panel.203-0-113-5.sslip.io", "panel.203-0-113-5.sslip.io", true, "the free service sslip.io"},
+		{"http://localhost:8443", "", false, "SSH tunnel"},
+		{"https://203.0.113.5:8443", "", false, "SSH tunnel"},
+	} {
+		h := newHarness(t)
+		h.svc = New(h.st, h.svc.keyring, Config{PublicURL: tc.url, Now: h.svc.cfg.Now, InterfaceAddrs: h.svc.cfg.InterfaceAddrs}, h.svc.log)
+		a := complete()
+		a.Identity.PanelDomain = "elsewhere.example.com"
+		if st := h.mustSave(a, 0, nil); st.GetAnswers().GetIdentity().GetPanelDomain() != tc.name || len(st.GetIssues()) != 0 {
+			t.Errorf("%s: %q, %v", tc.url, st.GetAnswers().GetIdentity().GetPanelDomain(), st.GetIssues())
+		}
+		res, err := h.svc.FinishSetup(h.owner, &setupv1.FinishSetupRequest{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if it := res.GetItems()[2]; it.GetApplied() != tc.applied || !strings.Contains(it.GetDetail(), tc.detail) {
+			t.Errorf("%s: %v", tc.url, it)
+		}
+	}
+}
+
 func TestUnattended(t *testing.T) {
 	h := newHarness(t)
 	a := complete()
-	a.Identity.AcmeEmail = ""
+	a.Identity.PublicIpv4 = ""
 	err := h.svc.Save(bg, Actor{Source: "cli"}, Input{
 		Answers: a, Secrets: &setupv1.SetupSecrets{S3SecretKey: proto.String("s3")}, MarkComplete: true,
 	})
@@ -538,7 +706,7 @@ func TestUnattended(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !strings.Contains(summary, "Profile: Personal server.") ||
-		!strings.Contains(summary, "  - Server identity: Enter a contact email for certificates.") {
+		!strings.Contains(summary, "  - Server identity: Enter at least one public address.") {
 		t.Errorf("summary = %q", summary)
 	}
 	for _, e := range h.events("setup.") {
@@ -547,7 +715,7 @@ func TestUnattended(t *testing.T) {
 		}
 	}
 
-	a.Identity.AcmeEmail = "admin@example.com"
+	a.Identity.PublicIpv4 = "192.0.2.10"
 	if err := h.svc.Save(bg, Actor{Source: "cli"}, Input{Answers: a, MarkComplete: true}); err != nil {
 		t.Fatal(err)
 	}
@@ -670,5 +838,135 @@ func TestEvents(t *testing.T) {
 	}
 	if len(pub.got) != 2 || pub.got[1].Data["changed"] != "finished" {
 		t.Errorf("events after finishing = %+v", pub.got)
+	}
+}
+
+// TestTryBackups checks when the server tries a place for backups: when it, or
+// its key, is new, and never for what comes from the command line.
+// TestMove: the installation was put back on another server.
+func TestMove(t *testing.T) {
+	h := newHarness(t)
+	in := &setupv1.SetupAnswers{
+		Identity: &setupv1.ServerIdentity{Hostname: "web1.example.com", PublicIpv4: "198.51.100.7"},
+		Backups:  &setupv1.Backups{Target: setupv1.BackupTarget_BACKUP_TARGET_LOCAL, LocalPath: "/srv/b"},
+	}
+	if err := h.svc.Save(bg, Actor{Source: "cli"}, Input{Answers: in}); err != nil {
+		t.Fatal(err)
+	}
+	move := func(m Move) [][2]string {
+		t.Helper()
+		var changed [][2]string
+		if err := h.st.TxPgx(bg, func(tx pgx.Tx, q *db.Queries) (err error) {
+			changed, err = h.svc.Move(bg, tx, q, m)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return changed
+	}
+	address := func() string {
+		t.Helper()
+		v4, v6, err := PublicAddresses(bg, h.st.Queries())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v4 + "|" + v6
+	}
+	ips := func(list ...string) (out []netip.Addr) {
+		for _, s := range list {
+			out = append(out, netip.MustParseAddr(s))
+		}
+		return out
+	}
+	for _, tc := range []struct {
+		name string
+		own  []netip.Addr
+		want string
+	}{
+		{"the same address", ips("127.0.0.1", "198.51.100.7"), "198.51.100.7|"},
+		{"no address is known", nil, "198.51.100.7|"},
+		{"behind a router", ips("127.0.0.1", "10.0.0.5"), "198.51.100.7|"},
+		{"another address, and one of a kind that it had none of", ips("127.0.0.1", "10.0.0.5", "8.8.4.4", "2606:4700::1"), "8.8.4.4|"},
+	} {
+		if changed := move(Move{Addresses: tc.own}); address() != tc.want || (len(changed) > 0) != (tc.want != "198.51.100.7|") {
+			t.Errorf("%s: %s, changed %v", tc.name, address(), changed)
+		}
+	}
+	secret := "s3-secret"
+	move(Move{S3Secret: secret, Backups: &setupv1.Backups{Target: setupv1.BackupTarget_BACKUP_TARGET_S3, S3: &setupv1.S3Target{Endpoint: "https://s3.example.com", Bucket: "b", AccessKeyId: "k"}}})
+	b, err := BackupAnswers(bg, h.st.Queries())
+	if err != nil || b.GetS3().GetBucket() != "b" || b.GetLocalPath() != "" || address() != "8.8.4.4|" {
+		t.Errorf("the settings %v, %v", b, err)
+	}
+	if got, err := S3Secret(bg, h.st.Queries(), h.keyring); err != nil || got != secret {
+		t.Errorf("the secret %q, %v", got, err)
+	}
+}
+
+func TestTryBackups(t *testing.T) {
+	h := newHarness(t)
+	type try struct {
+		target, secret string
+		required       bool
+	}
+	var tried []try
+	var refuse error
+	h.svc.cfg.TryBackups = func(_ context.Context, b *setupv1.Backups, secret string, required bool) error {
+		tried = append(tried, try{b.GetLocalPath() + b.GetS3().GetBucket(), secret, required})
+		return refuse
+	}
+	want := func(what string, w ...try) {
+		t.Helper()
+		if !slices.Equal(tried, w) {
+			t.Errorf("%s: tried %v, want %v", what, tried, w)
+		}
+		tried = nil
+	}
+	s3 := func(bucket string) *setupv1.SetupAnswers {
+		a := complete()
+		a.Backups = &setupv1.Backups{Target: setupv1.BackupTarget_BACKUP_TARGET_S3, S3: &setupv1.S3Target{Endpoint: "https://s3.example.com", Bucket: bucket, AccessKeyId: "AK1"}}
+		return a
+	}
+	a := complete()
+	a.Backups = &setupv1.Backups{Target: setupv1.BackupTarget_BACKUP_TARGET_LOCAL, LocalPath: "/srv/b"}
+	h.mustSave(a, 0, nil)
+	want("a directory", try{target: "/srv/b"})
+	h.mustSave(a, 0, nil)
+	a.Backups.Keep = &setupv1.BackupRetention{Days: 14, Weeks: 8}
+	h.mustSave(a, 0, nil)
+	want("the same one, kept longer")
+	if k := h.get().GetAnswers().GetBackups().GetKeep(); k.GetDays() != 14 || k.GetWeeks() != 8 || k.GetMonths() != 0 {
+		t.Errorf("keep %v", k)
+	}
+	h.mustSave(s3("one"), 0, nil)
+	want("a bucket whose key is missing")
+	h.mustSave(s3("one"), 0, &setupv1.SetupSecrets{S3SecretKey: proto.String(" k1 ")})
+	want("its key", try{target: "one", secret: "k1"})
+	h.mustSave(s3("two"), 0, nil)
+	want("another bucket, with the stored key", try{target: "two", secret: "k1"})
+	if _, err := h.svc.FinishSetup(h.owner, &setupv1.FinishSetupRequest{}); err != nil {
+		t.Fatal(err)
+	}
+	refuse = errors.New("there is no such bucket")
+	if _, err := h.save(s3("three"), 0, nil); connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "Backups: this place cannot be used: there is no such bucket") {
+		t.Errorf("a refusal: %v", err)
+	}
+	want("once setup is finished", try{target: "three", secret: "k1", required: true})
+	if b := h.get().GetAnswers().GetBackups().GetS3().GetBucket(); b != "two" {
+		t.Errorf("the bucket is %s", b)
+	}
+	if err := h.svc.Save(bg, Actor{Source: "cli"}, Input{Answers: s3("three")}); err != nil {
+		t.Fatal(err)
+	}
+	want("from the command line")
+
+	for field, k := range map[string]*setupv1.BackupRetention{
+		"Keep every backup": {Weeks: 4}, "Keep every backup:": {Days: 400}, "Then one a week": {Days: 1, Weeks: 1000}, "Then one a month": {Days: 1, Months: 1000},
+	} {
+		a := s3("three")
+		a.Backups.Keep = k
+		if _, err := h.save(a, 0, nil); err == nil || !strings.Contains(err.Error(), field) {
+			t.Errorf("keep %v: %v", k, err)
+		}
 	}
 }

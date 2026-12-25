@@ -6,6 +6,8 @@ import { SystemService } from "@innkeeper/api";
 import { Card, Notice } from "@innkeeper/ui";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
+import { BackupHealth } from "../../components/backups/BackupHealth.tsx";
+import { AlertsCard } from "../../components/monitor/Alerts.tsx";
 import { Checklist } from "../../components/setup/Checklist.tsx";
 import { can, Permission, useCurrentUser } from "../../lib/session.ts";
 import { useInstallation } from "../../lib/setup.ts";
@@ -41,11 +43,10 @@ function Overview() {
       )}
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Get started">
-          <div className="flex flex-col gap-3">
-            <Checklist me={me} />
-            <p className="text-sm text-fg-muted">Sites and apps arrive in milestone P1.</p>
-          </div>
+          <Checklist me={me} host={window.location.hostname} />
         </Card>
+        {can(me, Permission.HostingRead) && <AlertsCard />}
+        {can(me, Permission.HostingRead) && <BackupHealth me={me} />}
         <Card title="Control plane">
           <VersionDetails />
         </Card>

@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -56,6 +57,19 @@ func (s shadowUsers) findUser(match func(User) bool) (*User, error) {
 		}
 		return false
 	})
+	if err != nil || found == nil {
+		return found, err
+	}
+	// Its supplementary groups: those that list it as a member.
+	var groups []string
+	err = scanDB(filepath.Join(s.root, "etc/group"), 4, func(f []string) bool {
+		if slices.Contains(strings.Split(f[3], ","), found.Name) {
+			groups = append(groups, f[0])
+		}
+		return false
+	})
+	slices.Sort(groups)
+	found.Groups = strings.Join(groups, ",")
 	return found, err
 }
 
@@ -102,14 +116,22 @@ func (shadowUsers) AddGroup(ctx context.Context, g Group) error {
 	return run(ctx, "groupadd", "--gid", strconv.FormatUint(uint64(g.GID), 10), g.Name)
 }
 
+func (shadowUsers) AddSystemGroup(ctx context.Context, name string) error {
+	return run(ctx, "groupadd", "--system", name)
+}
+
 func (shadowUsers) AddUser(ctx context.Context, u User) error {
-	return run(ctx, "useradd",
+	args := []string{
 		"--uid", strconv.FormatUint(uint64(u.UID), 10),
 		"--gid", strconv.FormatUint(uint64(u.GID), 10),
 		"--home-dir", u.Home, "--create-home",
 		"--shell", u.Shell,
 		"--comment", "Innkeeper account",
-		u.Name)
+	}
+	if u.Groups != "" {
+		args = append(args, "--groups", u.Groups)
+	}
+	return run(ctx, "useradd", append(args, u.Name)...)
 }
 
 func (shadowUsers) ModifyUser(ctx context.Context, u User) error {
@@ -117,6 +139,7 @@ func (shadowUsers) ModifyUser(ctx context.Context, u User) error {
 		"--gid", strconv.FormatUint(uint64(u.GID), 10),
 		"--home", u.Home,
 		"--shell", u.Shell,
+		"--groups", u.Groups,
 		u.Name)
 }
 
@@ -147,6 +170,21 @@ func run(ctx context.Context, name string, args ...string) error {
 		return fmt.Errorf("%s: %s", name, msg)
 	}
 	return nil
+}
+
+// output runs a command, as run does, and returns its standard output.
+func output(ctx context.Context, name string, args ...string) (string, error) {
+	cmd := exec.CommandContext(ctx, name, args...) //nolint:gosec // as run
+	var out, errs bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &errs
+	if err := cmd.Run(); err != nil {
+		msg := strings.TrimSpace(errs.String())
+		if msg == "" {
+			msg = err.Error()
+		}
+		return "", fmt.Errorf("%s: %s", name, msg)
+	}
+	return out.String(), nil
 }
 
 // systemdManager talks to systemd with systemctl.

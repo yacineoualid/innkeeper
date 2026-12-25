@@ -14,6 +14,8 @@ export default defineConfig({
     proxy: {
       "/rpc": core,
       "/healthz": core,
+      "/files": core,
+      "/backups/download": core,
     },
   },
   build: {

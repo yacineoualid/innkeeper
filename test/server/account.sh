@@ -9,10 +9,31 @@
 #   account.sh start NAME UID                           start a process in the account's slice
 #   account.sh limits NAME UID CPU MEMORY_MIB TASKS     the limits, applied to that process
 #   account.sh absent NAME UID                          everything of the account is gone
+#   account.sh site|links|unserved|webstack|php|attacks|file NAME UID ...  the account's sites: see site.sh
+#   account.sh files-plant|files-check NAME UID ...  attacks on the file manager: see files.sh
+#   account.sh mariadb|mariadb-attacks|postgres|postgres-attacks|tools|databases-gone NAME ...  the account's databases: see database.sh
+#   account.sh ssh-key|ssh NAME UID ...                 the account's SSH and SFTP: see ssh.sh
+#   account.sh process|process-files|process-health|process-attacks|process-gone NAME UID ...  its web apps, workers and jobs: see process.sh
+#   account.sh numbers-busy|numbers-visits NAME UID ...  something for its charts to show: see numbers.sh
+#   account.sh container|container-files|container-attacks|container-gone|catalogue|catalogue-open|catalogue-gone NAME UID ...  its container app: see container.sh
+#   account.sh wordpress-watch|wordpress|wordpress-gone NAME UID SITE ...  WordPress from the catalogue: see wordpress.sh
+#   account.sh wordpress-age|wordpress-moved|wordpress-updated|wordpress-trap|wordpress-old|wordpress-ticket NAME UID SITE ...  changes to it: see wordpress-changes.sh
+#   account.sh laravel|catalogue-attacks NAME UID SITE ...  Laravel from the catalogue, and attacks on what installs apps: see laravel.sh
+#   account.sh hostile-plant|hostile-check|bucket-start|bucket-thief|bucket-back NAME UID ...  hostile projects, and a thief of backups: see thief.sh
+#   account.sh backup|backup-busy|backup-attacks|backup-neighbour|backup-gone|backup-deleted NAME UID ...  the account's backups: see backup.sh
+#   account.sh own-backup NAME UID DIRECTORY KEY REPOSITORY  the backup of Innkeeper itself, opened with the recovery kit: see backup.sh
+#   account.sh backup-place-away|backup-place-back NAME UID DIRECTORY  the place for backups is away, and back: see backup.sh
+#   account.sh mail NAME UID ADDRESS SUBJECT TEXT...    an email of the control plane's: see mail.sh
+#   account.sh alert-break|alert-disk|alert-mend|watchdog-start|watchdog-called NAME UID ...  things to tell of, and a watchdog: see alerts.sh
+#   account.sh outside-start|outside-reach|outside-wait|firewall-agent|firewall-flush|firewall-other-off|firewall-off NAME UID ...  the server as seen from outside: see firewall.sh
+#   account.sh guard-fail|guard-forge|guard-attacks|guard-trust|guard-banned|guard-ends|guard-unban|wordpress-guess NAME UID ...  sign-ins that fail: see guard.sh
+#   account.sh restore-change|restore-watch|restore-back|restore-beside|restore-swap|restore-app-change|restore-app-back|whole-before|whole-watch|whole-after NAME UID ...  backups put back: see restore.sh
+#   account.sh server-kit|server-lost|server-back|server-refuses NAME UID ...  the server lost, and rebuilt from its backups: see rebuild.sh
 #
 # CPU is in percent. Each check prints "ok" or "FAIL" with what it found;
 # the script exits 1 when any fails.
 set -euo pipefail
+export LC_ALL=C.UTF-8 # sort, and messages, alike on every system
 
 state_dir=/run/ik-server-checks
 failures=0
@@ -27,7 +48,7 @@ expect() {
 	if [[ $2 == "$3" ]]; then ok "$1: $2"; else fail "$1: got '$2', want '$3'"; fi
 }
 usage() {
-	sed -n '7,11p' "$0" >&2
+	sed -n '7,32p' "$0" >&2
 	exit 2
 }
 
@@ -62,9 +83,20 @@ check_identity() {
 	expect "user $name UID" "$u" "$uid"
 	expect "user $name GID" "$g" "$uid"
 	expect "user $name home" "$home" "/home/$name"
-	expect "user $name shell" "${shell##*/}" nologin
+	# The cage is the login shell, and the account is in the group that the
+	# sshd drop-in matches (ADR-0024).
+	expect "user $name shell" "$shell" /usr/libexec/innkeeper/ik-cage
+	if id -nG "$name" | tr ' ' '\n' | grep -qx innkeeper-accounts; then
+		ok "user $name is in innkeeper-accounts"
+	else
+		fail "user $name groups: $(id -nG "$name")"
+	fi
 	expect "group $name GID" "$(getent group "$name" | cut -d: -f3)" "$uid"
-	expect "home owner and mode" "$(stat -c '%u:%g %a' "/home/$name" 2>&1)" "$uid:$uid 750"
+	# Homes have the web servers' group and mode 0710 (ADR-0017).
+	local web
+	web=$(getent group innkeeper-web | cut -d: -f3)
+	[[ -n $web ]] || fail "the innkeeper-web group is missing"
+	expect "home owner and mode" "$(stat -c '%u:%g %a' "/home/$name" 2>&1)" "$uid:$web 710"
 }
 
 # check_limits CPU MEMORY_MIB TASKS: the drop-in and what systemd read from it.
@@ -124,14 +156,14 @@ check_process() {
 		return
 	fi
 	ok "process $pid still runs"
-	expect "process $pid cgroup" "$(cut -d: -f3 "/proc/$pid/cgroup")" "/user.slice/$slice/$unit"
+	expect "process $pid cgroup" "$(sed -n 's/^0:://p' "/proc/$pid/cgroup")" "/user.slice/$slice/$unit"
 	expect "process $pid user" "$(stat -c %u "/proc/$pid")" "$uid"
 }
 
 # check_cage: commands that the account runs through the installed
 # ik-cage see only what the cage shows (ADR-0005).
 check_cage() {
-	local launcher=/usr/lib/innkeeper/ik-cage out key value
+	local launcher=/usr/libexec/innkeeper/ik-cage out key value
 	if [[ ! -x $launcher ]]; then
 		fail "$launcher: missing"
 		return
@@ -160,6 +192,60 @@ check_cage() {
 }
 
 case $action in
+site | links | unserved | webstack | php | attacks | file)
+	exec bash "$(dirname "$0")/site.sh" "$@"
+	;;
+mariadb | mariadb-attacks | postgres | postgres-attacks | tools | databases-gone)
+	exec bash "$(dirname "$0")/database.sh" "$@"
+	;;
+files-plant | files-check)
+	exec bash "$(dirname "$0")/files.sh" "$@"
+	;;
+ssh-key | ssh)
+	exec bash "$(dirname "$0")/ssh.sh" "$@"
+	;;
+process | process-files | process-health | process-attacks | process-gone)
+	exec bash "$(dirname "$0")/process.sh" "$@"
+	;;
+numbers-busy | numbers-visits)
+	exec bash "$(dirname "$0")/numbers.sh" "$@"
+	;;
+container | container-files | container-attacks | container-gone | catalogue | catalogue-open | catalogue-gone)
+	exec bash "$(dirname "$0")/container.sh" "$@"
+	;;
+wordpress-watch | wordpress | wordpress-gone)
+	exec bash "$(dirname "$0")/wordpress.sh" "$@"
+	;;
+wordpress-age | wordpress-moved | wordpress-updated | wordpress-trap | wordpress-old | wordpress-ticket)
+	exec bash "$(dirname "$0")/wordpress-changes.sh" "$@"
+	;;
+laravel | catalogue-attacks)
+	exec bash "$(dirname "$0")/laravel.sh" "$@"
+	;;
+backup | backup-busy | backup-attacks | backup-neighbour | backup-gone | backup-deleted | own-backup | backup-place-away | backup-place-back)
+	exec bash "$(dirname "$0")/backup.sh" "$@"
+	;;
+mail)
+	exec bash "$(dirname "$0")/mail.sh" "$@"
+	;;
+guard-fail | guard-forge | guard-attacks | guard-trust | guard-banned | guard-ends | guard-unban | wordpress-guess)
+	exec bash "$(dirname "$0")/guard.sh" "$@"
+	;;
+outside-start | outside-reach | outside-wait | firewall-agent | firewall-flush | firewall-other-off | firewall-off)
+	exec bash "$(dirname "$0")/firewall.sh" "$@"
+	;;
+alert-break | alert-disk | alert-mend | watchdog-start | watchdog-called)
+	exec bash "$(dirname "$0")/alerts.sh" "$@"
+	;;
+restore-change | restore-watch | restore-back | restore-beside | restore-swap | restore-app-change | restore-app-back | whole-before | whole-watch | whole-after)
+	exec bash "$(dirname "$0")/restore.sh" "$@"
+	;;
+hostile-plant | hostile-check | bucket-start | bucket-thief | bucket-back)
+	exec bash "$(dirname "$0")/thief.sh" "$@"
+	;;
+server-kit | server-lost | server-back | server-refuses)
+	exec bash "$(dirname "$0")/rebuild.sh" "$@"
+	;;
 cage)
 	(($# == 3)) || usage
 	check_cage

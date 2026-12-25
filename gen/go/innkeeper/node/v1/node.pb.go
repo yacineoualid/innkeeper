@@ -102,6 +102,65 @@ func (NodeRole) EnumDescriptor() ([]byte, []int) {
 	return file_innkeeper_node_v1_node_proto_rawDescGZIP(), []int{0}
 }
 
+// ServerService is a service of a node that its projects need.
+type ServerService int32
+
+const (
+	ServerService_SERVER_SERVICE_UNSPECIFIED ServerService = 0
+	// The edge, which answers for all sites.
+	ServerService_SERVER_SERVICE_EDGE ServerService = 1
+	// Apache, for sites with PHP.
+	ServerService_SERVER_SERVICE_WEB_SERVER ServerService = 2
+	ServerService_SERVER_SERVICE_MARIADB    ServerService = 3
+	// The projects' PostgreSQL, not the control plane's.
+	ServerService_SERVER_SERVICE_POSTGRESQL ServerService = 4
+)
+
+// Enum value maps for ServerService.
+var (
+	ServerService_name = map[int32]string{
+		0: "SERVER_SERVICE_UNSPECIFIED",
+		1: "SERVER_SERVICE_EDGE",
+		2: "SERVER_SERVICE_WEB_SERVER",
+		3: "SERVER_SERVICE_MARIADB",
+		4: "SERVER_SERVICE_POSTGRESQL",
+	}
+	ServerService_value = map[string]int32{
+		"SERVER_SERVICE_UNSPECIFIED": 0,
+		"SERVER_SERVICE_EDGE":        1,
+		"SERVER_SERVICE_WEB_SERVER":  2,
+		"SERVER_SERVICE_MARIADB":     3,
+		"SERVER_SERVICE_POSTGRESQL":  4,
+	}
+)
+
+func (x ServerService) Enum() *ServerService {
+	p := new(ServerService)
+	*p = x
+	return p
+}
+
+func (x ServerService) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ServerService) Descriptor() protoreflect.EnumDescriptor {
+	return file_innkeeper_node_v1_node_proto_enumTypes[1].Descriptor()
+}
+
+func (ServerService) Type() protoreflect.EnumType {
+	return &file_innkeeper_node_v1_node_proto_enumTypes[1]
+}
+
+func (x ServerService) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ServerService.Descriptor instead.
+func (ServerService) EnumDescriptor() ([]byte, []int) {
+	return file_innkeeper_node_v1_node_proto_rawDescGZIP(), []int{1}
+}
+
 // NodeStatus says whether the control plane hears from a node.
 type NodeStatus int32
 
@@ -146,11 +205,11 @@ func (x NodeStatus) String() string {
 }
 
 func (NodeStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_innkeeper_node_v1_node_proto_enumTypes[1].Descriptor()
+	return file_innkeeper_node_v1_node_proto_enumTypes[2].Descriptor()
 }
 
 func (NodeStatus) Type() protoreflect.EnumType {
-	return &file_innkeeper_node_v1_node_proto_enumTypes[1]
+	return &file_innkeeper_node_v1_node_proto_enumTypes[2]
 }
 
 func (x NodeStatus) Number() protoreflect.EnumNumber {
@@ -159,7 +218,7 @@ func (x NodeStatus) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use NodeStatus.Descriptor instead.
 func (NodeStatus) EnumDescriptor() ([]byte, []int) {
-	return file_innkeeper_node_v1_node_proto_rawDescGZIP(), []int{1}
+	return file_innkeeper_node_v1_node_proto_rawDescGZIP(), []int{2}
 }
 
 // EdgeState is how far a server's edge got with its settings.
@@ -206,11 +265,11 @@ func (x EdgeState) String() string {
 }
 
 func (EdgeState) Descriptor() protoreflect.EnumDescriptor {
-	return file_innkeeper_node_v1_node_proto_enumTypes[2].Descriptor()
+	return file_innkeeper_node_v1_node_proto_enumTypes[3].Descriptor()
 }
 
 func (EdgeState) Type() protoreflect.EnumType {
-	return &file_innkeeper_node_v1_node_proto_enumTypes[2]
+	return &file_innkeeper_node_v1_node_proto_enumTypes[3]
 }
 
 func (x EdgeState) Number() protoreflect.EnumNumber {
@@ -219,7 +278,7 @@ func (x EdgeState) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use EdgeState.Descriptor instead.
 func (EdgeState) EnumDescriptor() ([]byte, []int) {
-	return file_innkeeper_node_v1_node_proto_rawDescGZIP(), []int{2}
+	return file_innkeeper_node_v1_node_proto_rawDescGZIP(), []int{3}
 }
 
 // Node is a server in the installation.
@@ -550,8 +609,13 @@ type NodeFacts struct {
 	CgroupControllers []string `protobuf:"bytes,10,rep,name=cgroup_controllers,json=cgroupControllers,proto3" json:"cgroup_controllers,omitempty"`
 	// Whether the server meets every requirement; problems says what is
 	// missing otherwise.
-	Supported     bool     `protobuf:"varint,11,opt,name=supported,proto3" json:"supported,omitempty"`
-	Problems      []string `protobuf:"bytes,12,rep,name=problems,proto3" json:"problems,omitempty"`
+	Supported bool     `protobuf:"varint,11,opt,name=supported,proto3" json:"supported,omitempty"`
+	Problems  []string `protobuf:"bytes,12,rep,name=problems,proto3" json:"problems,omitempty"`
+	// The SSH host keys' fingerprints, as ssh-keygen -l shows them, such as
+	// "ED25519 SHA256:…", for people to check on their first connection.
+	SshHostKeys []string `protobuf:"bytes,13,rep,name=ssh_host_keys,json=sshHostKeys,proto3" json:"ssh_host_keys,omitempty"`
+	// The port sshd listens on; 0 when the server has no sshd settings.
+	SshPort       uint32 `protobuf:"varint,14,opt,name=ssh_port,json=sshPort,proto3" json:"ssh_port,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -668,6 +732,20 @@ func (x *NodeFacts) GetProblems() []string {
 		return x.Problems
 	}
 	return nil
+}
+
+func (x *NodeFacts) GetSshHostKeys() []string {
+	if x != nil {
+		return x.SshHostKeys
+	}
+	return nil
+}
+
+func (x *NodeFacts) GetSshPort() uint32 {
+	if x != nil {
+		return x.SshPort
+	}
+	return 0
 }
 
 // JoinToken describes a token that can still enrol a server. Its secret is
@@ -1230,7 +1308,7 @@ const file_innkeeper_node_v1_node_proto_rawDesc = "" +
 	"\x0fEdgeCertificate\x12\x12\n" +
 	"\x04host\x18\x01 \x01(\tR\x04host\x12\x16\n" +
 	"\x06issuer\x18\x02 \x01(\tR\x06issuer\x127\n" +
-	"\tnot_after\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\bnotAfter\"\xdd\x02\n" +
+	"\tnot_after\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\bnotAfter\"\x9c\x03\n" +
 	"\tNodeFacts\x12\x1a\n" +
 	"\bhostname\x18\x01 \x01(\tR\bhostname\x12\x13\n" +
 	"\x05os_id\x18\x02 \x01(\tR\x04osId\x12\x1d\n" +
@@ -1245,7 +1323,9 @@ const file_innkeeper_node_v1_node_proto_rawDesc = "" +
 	"\x12cgroup_controllers\x18\n" +
 	" \x03(\tR\x11cgroupControllers\x12\x1c\n" +
 	"\tsupported\x18\v \x01(\bR\tsupported\x12\x1a\n" +
-	"\bproblems\x18\f \x03(\tR\bproblems\"\xec\x01\n" +
+	"\bproblems\x18\f \x03(\tR\bproblems\x12\"\n" +
+	"\rssh_host_keys\x18\r \x03(\tR\vsshHostKeys\x12\x19\n" +
+	"\bssh_port\x18\x0e \x01(\rR\asshPort\"\xec\x01\n" +
 	"\tJoinToken\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x121\n" +
 	"\x05roles\x18\x02 \x03(\x0e2\x1b.innkeeper.node.v1.NodeRoleR\x05roles\x129\n" +
@@ -1288,7 +1368,13 @@ const file_innkeeper_node_v1_node_proto_rawDesc = "" +
 	"\x10NODE_ROLE_BACKUP\x10\t\x12\x13\n" +
 	"\x0fNODE_ROLE_BUILD\x10\n" +
 	"\x12\x15\n" +
-	"\x11NODE_ROLE_GATEWAY\x10\v*\x8c\x01\n" +
+	"\x11NODE_ROLE_GATEWAY\x10\v*\xa2\x01\n" +
+	"\rServerService\x12\x1e\n" +
+	"\x1aSERVER_SERVICE_UNSPECIFIED\x10\x00\x12\x17\n" +
+	"\x13SERVER_SERVICE_EDGE\x10\x01\x12\x1d\n" +
+	"\x19SERVER_SERVICE_WEB_SERVER\x10\x02\x12\x1a\n" +
+	"\x16SERVER_SERVICE_MARIADB\x10\x03\x12\x1d\n" +
+	"\x19SERVER_SERVICE_POSTGRESQL\x10\x04*\x8c\x01\n" +
 	"\n" +
 	"NodeStatus\x12\x1b\n" +
 	"\x17NODE_STATUS_UNSPECIFIED\x10\x00\x12\x16\n" +
@@ -1325,60 +1411,61 @@ func file_innkeeper_node_v1_node_proto_rawDescGZIP() []byte {
 	return file_innkeeper_node_v1_node_proto_rawDescData
 }
 
-var file_innkeeper_node_v1_node_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
+var file_innkeeper_node_v1_node_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
 var file_innkeeper_node_v1_node_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_innkeeper_node_v1_node_proto_goTypes = []any{
 	(NodeRole)(0),                   // 0: innkeeper.node.v1.NodeRole
-	(NodeStatus)(0),                 // 1: innkeeper.node.v1.NodeStatus
-	(EdgeState)(0),                  // 2: innkeeper.node.v1.EdgeState
-	(*Node)(nil),                    // 3: innkeeper.node.v1.Node
-	(*NodeEdge)(nil),                // 4: innkeeper.node.v1.NodeEdge
-	(*EdgeCertificate)(nil),         // 5: innkeeper.node.v1.EdgeCertificate
-	(*NodeFacts)(nil),               // 6: innkeeper.node.v1.NodeFacts
-	(*JoinToken)(nil),               // 7: innkeeper.node.v1.JoinToken
-	(*ListNodesRequest)(nil),        // 8: innkeeper.node.v1.ListNodesRequest
-	(*ListNodesResponse)(nil),       // 9: innkeeper.node.v1.ListNodesResponse
-	(*ListJoinTokensRequest)(nil),   // 10: innkeeper.node.v1.ListJoinTokensRequest
-	(*ListJoinTokensResponse)(nil),  // 11: innkeeper.node.v1.ListJoinTokensResponse
-	(*CreateJoinTokenRequest)(nil),  // 12: innkeeper.node.v1.CreateJoinTokenRequest
-	(*CreateJoinTokenResponse)(nil), // 13: innkeeper.node.v1.CreateJoinTokenResponse
-	(*CancelJoinTokenRequest)(nil),  // 14: innkeeper.node.v1.CancelJoinTokenRequest
-	(*CancelJoinTokenResponse)(nil), // 15: innkeeper.node.v1.CancelJoinTokenResponse
-	(*RemoveNodeRequest)(nil),       // 16: innkeeper.node.v1.RemoveNodeRequest
-	(*RemoveNodeResponse)(nil),      // 17: innkeeper.node.v1.RemoveNodeResponse
-	(*timestamppb.Timestamp)(nil),   // 18: google.protobuf.Timestamp
+	(ServerService)(0),              // 1: innkeeper.node.v1.ServerService
+	(NodeStatus)(0),                 // 2: innkeeper.node.v1.NodeStatus
+	(EdgeState)(0),                  // 3: innkeeper.node.v1.EdgeState
+	(*Node)(nil),                    // 4: innkeeper.node.v1.Node
+	(*NodeEdge)(nil),                // 5: innkeeper.node.v1.NodeEdge
+	(*EdgeCertificate)(nil),         // 6: innkeeper.node.v1.EdgeCertificate
+	(*NodeFacts)(nil),               // 7: innkeeper.node.v1.NodeFacts
+	(*JoinToken)(nil),               // 8: innkeeper.node.v1.JoinToken
+	(*ListNodesRequest)(nil),        // 9: innkeeper.node.v1.ListNodesRequest
+	(*ListNodesResponse)(nil),       // 10: innkeeper.node.v1.ListNodesResponse
+	(*ListJoinTokensRequest)(nil),   // 11: innkeeper.node.v1.ListJoinTokensRequest
+	(*ListJoinTokensResponse)(nil),  // 12: innkeeper.node.v1.ListJoinTokensResponse
+	(*CreateJoinTokenRequest)(nil),  // 13: innkeeper.node.v1.CreateJoinTokenRequest
+	(*CreateJoinTokenResponse)(nil), // 14: innkeeper.node.v1.CreateJoinTokenResponse
+	(*CancelJoinTokenRequest)(nil),  // 15: innkeeper.node.v1.CancelJoinTokenRequest
+	(*CancelJoinTokenResponse)(nil), // 16: innkeeper.node.v1.CancelJoinTokenResponse
+	(*RemoveNodeRequest)(nil),       // 17: innkeeper.node.v1.RemoveNodeRequest
+	(*RemoveNodeResponse)(nil),      // 18: innkeeper.node.v1.RemoveNodeResponse
+	(*timestamppb.Timestamp)(nil),   // 19: google.protobuf.Timestamp
 }
 var file_innkeeper_node_v1_node_proto_depIdxs = []int32{
 	0,  // 0: innkeeper.node.v1.Node.roles:type_name -> innkeeper.node.v1.NodeRole
-	1,  // 1: innkeeper.node.v1.Node.status:type_name -> innkeeper.node.v1.NodeStatus
-	18, // 2: innkeeper.node.v1.Node.enrolled_at:type_name -> google.protobuf.Timestamp
-	18, // 3: innkeeper.node.v1.Node.last_seen_at:type_name -> google.protobuf.Timestamp
-	6,  // 4: innkeeper.node.v1.Node.facts:type_name -> innkeeper.node.v1.NodeFacts
-	18, // 5: innkeeper.node.v1.Node.certificate_expires_at:type_name -> google.protobuf.Timestamp
-	18, // 6: innkeeper.node.v1.Node.removed_at:type_name -> google.protobuf.Timestamp
-	4,  // 7: innkeeper.node.v1.Node.edge:type_name -> innkeeper.node.v1.NodeEdge
-	2,  // 8: innkeeper.node.v1.NodeEdge.state:type_name -> innkeeper.node.v1.EdgeState
-	18, // 9: innkeeper.node.v1.NodeEdge.reported_at:type_name -> google.protobuf.Timestamp
-	5,  // 10: innkeeper.node.v1.NodeEdge.certificates:type_name -> innkeeper.node.v1.EdgeCertificate
-	18, // 11: innkeeper.node.v1.EdgeCertificate.not_after:type_name -> google.protobuf.Timestamp
+	2,  // 1: innkeeper.node.v1.Node.status:type_name -> innkeeper.node.v1.NodeStatus
+	19, // 2: innkeeper.node.v1.Node.enrolled_at:type_name -> google.protobuf.Timestamp
+	19, // 3: innkeeper.node.v1.Node.last_seen_at:type_name -> google.protobuf.Timestamp
+	7,  // 4: innkeeper.node.v1.Node.facts:type_name -> innkeeper.node.v1.NodeFacts
+	19, // 5: innkeeper.node.v1.Node.certificate_expires_at:type_name -> google.protobuf.Timestamp
+	19, // 6: innkeeper.node.v1.Node.removed_at:type_name -> google.protobuf.Timestamp
+	5,  // 7: innkeeper.node.v1.Node.edge:type_name -> innkeeper.node.v1.NodeEdge
+	3,  // 8: innkeeper.node.v1.NodeEdge.state:type_name -> innkeeper.node.v1.EdgeState
+	19, // 9: innkeeper.node.v1.NodeEdge.reported_at:type_name -> google.protobuf.Timestamp
+	6,  // 10: innkeeper.node.v1.NodeEdge.certificates:type_name -> innkeeper.node.v1.EdgeCertificate
+	19, // 11: innkeeper.node.v1.EdgeCertificate.not_after:type_name -> google.protobuf.Timestamp
 	0,  // 12: innkeeper.node.v1.JoinToken.roles:type_name -> innkeeper.node.v1.NodeRole
-	18, // 13: innkeeper.node.v1.JoinToken.created_at:type_name -> google.protobuf.Timestamp
-	18, // 14: innkeeper.node.v1.JoinToken.expires_at:type_name -> google.protobuf.Timestamp
-	3,  // 15: innkeeper.node.v1.ListNodesResponse.nodes:type_name -> innkeeper.node.v1.Node
-	7,  // 16: innkeeper.node.v1.ListJoinTokensResponse.join_tokens:type_name -> innkeeper.node.v1.JoinToken
+	19, // 13: innkeeper.node.v1.JoinToken.created_at:type_name -> google.protobuf.Timestamp
+	19, // 14: innkeeper.node.v1.JoinToken.expires_at:type_name -> google.protobuf.Timestamp
+	4,  // 15: innkeeper.node.v1.ListNodesResponse.nodes:type_name -> innkeeper.node.v1.Node
+	8,  // 16: innkeeper.node.v1.ListJoinTokensResponse.join_tokens:type_name -> innkeeper.node.v1.JoinToken
 	0,  // 17: innkeeper.node.v1.CreateJoinTokenRequest.roles:type_name -> innkeeper.node.v1.NodeRole
-	7,  // 18: innkeeper.node.v1.CreateJoinTokenResponse.join_token:type_name -> innkeeper.node.v1.JoinToken
-	3,  // 19: innkeeper.node.v1.RemoveNodeResponse.node:type_name -> innkeeper.node.v1.Node
-	8,  // 20: innkeeper.node.v1.NodeService.ListNodes:input_type -> innkeeper.node.v1.ListNodesRequest
-	10, // 21: innkeeper.node.v1.NodeService.ListJoinTokens:input_type -> innkeeper.node.v1.ListJoinTokensRequest
-	12, // 22: innkeeper.node.v1.NodeService.CreateJoinToken:input_type -> innkeeper.node.v1.CreateJoinTokenRequest
-	14, // 23: innkeeper.node.v1.NodeService.CancelJoinToken:input_type -> innkeeper.node.v1.CancelJoinTokenRequest
-	16, // 24: innkeeper.node.v1.NodeService.RemoveNode:input_type -> innkeeper.node.v1.RemoveNodeRequest
-	9,  // 25: innkeeper.node.v1.NodeService.ListNodes:output_type -> innkeeper.node.v1.ListNodesResponse
-	11, // 26: innkeeper.node.v1.NodeService.ListJoinTokens:output_type -> innkeeper.node.v1.ListJoinTokensResponse
-	13, // 27: innkeeper.node.v1.NodeService.CreateJoinToken:output_type -> innkeeper.node.v1.CreateJoinTokenResponse
-	15, // 28: innkeeper.node.v1.NodeService.CancelJoinToken:output_type -> innkeeper.node.v1.CancelJoinTokenResponse
-	17, // 29: innkeeper.node.v1.NodeService.RemoveNode:output_type -> innkeeper.node.v1.RemoveNodeResponse
+	8,  // 18: innkeeper.node.v1.CreateJoinTokenResponse.join_token:type_name -> innkeeper.node.v1.JoinToken
+	4,  // 19: innkeeper.node.v1.RemoveNodeResponse.node:type_name -> innkeeper.node.v1.Node
+	9,  // 20: innkeeper.node.v1.NodeService.ListNodes:input_type -> innkeeper.node.v1.ListNodesRequest
+	11, // 21: innkeeper.node.v1.NodeService.ListJoinTokens:input_type -> innkeeper.node.v1.ListJoinTokensRequest
+	13, // 22: innkeeper.node.v1.NodeService.CreateJoinToken:input_type -> innkeeper.node.v1.CreateJoinTokenRequest
+	15, // 23: innkeeper.node.v1.NodeService.CancelJoinToken:input_type -> innkeeper.node.v1.CancelJoinTokenRequest
+	17, // 24: innkeeper.node.v1.NodeService.RemoveNode:input_type -> innkeeper.node.v1.RemoveNodeRequest
+	10, // 25: innkeeper.node.v1.NodeService.ListNodes:output_type -> innkeeper.node.v1.ListNodesResponse
+	12, // 26: innkeeper.node.v1.NodeService.ListJoinTokens:output_type -> innkeeper.node.v1.ListJoinTokensResponse
+	14, // 27: innkeeper.node.v1.NodeService.CreateJoinToken:output_type -> innkeeper.node.v1.CreateJoinTokenResponse
+	16, // 28: innkeeper.node.v1.NodeService.CancelJoinToken:output_type -> innkeeper.node.v1.CancelJoinTokenResponse
+	18, // 29: innkeeper.node.v1.NodeService.RemoveNode:output_type -> innkeeper.node.v1.RemoveNodeResponse
 	25, // [25:30] is the sub-list for method output_type
 	20, // [20:25] is the sub-list for method input_type
 	20, // [20:20] is the sub-list for extension type_name
@@ -1396,7 +1483,7 @@ func file_innkeeper_node_v1_node_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_node_v1_node_proto_rawDesc), len(file_innkeeper_node_v1_node_proto_rawDesc)),
-			NumEnums:      3,
+			NumEnums:      4,
 			NumMessages:   15,
 			NumExtensions: 0,
 			NumServices:   1,

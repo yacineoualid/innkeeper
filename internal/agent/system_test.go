@@ -31,7 +31,7 @@ func TestShadowUsersLookup(t *testing.T) {
 		"+@nis\n" +
 		"bad:x:notanumber:0::/:/bin/sh\n" +
 		"shop:x:100000:100000:Innkeeper account:/home/shop:/usr/sbin/nologin\n"
-	group := "root:x:0:\nshop:x:100000:\nwww-data:x:33:shop\n"
+	group := "root:x:0:\nshop:x:100000:\nwww-data:x:33:shop\ninnkeeper-accounts:x:990:other,shop\nshoppers:x:991:shopx\n"
 	for name, data := range map[string]string{"passwd": passwd, "group": group} {
 		if err := os.WriteFile(filepath.Join(root, "etc", name), []byte(data), 0o644); err != nil { //nolint:gosec // test data
 			t.Fatal(err)
@@ -39,7 +39,9 @@ func TestShadowUsersLookup(t *testing.T) {
 	}
 	s := shadowUsers{root: root}
 	u, err := s.UserByName("shop")
-	want := User{Name: "shop", UID: 100000, GID: 100000, Home: "/home/shop", Shell: "/usr/sbin/nologin"}
+	// Its supplementary groups, sorted: not shoppers, whose member only
+	// starts with its name.
+	want := User{Name: "shop", UID: 100000, GID: 100000, Home: "/home/shop", Shell: "/usr/sbin/nologin", Groups: "innkeeper-accounts,www-data"}
 	if err != nil || u == nil || *u != want {
 		t.Errorf("UserByName = %+v, %v", u, err)
 	}
@@ -100,7 +102,7 @@ func TestRealAccount(t *testing.T) {
 		}
 	}
 	u, err := a.users.UserByName(name)
-	want := User{Name: name, UID: uid, GID: uid, Home: account.Home(name), Shell: account.Shell}
+	want := User{Name: name, UID: uid, GID: uid, Home: account.Home(name), Shell: account.Shell, Groups: account.Group}
 	if err != nil || u == nil || *u != want {
 		t.Errorf("user %+v, %v; want %+v", u, err, want)
 	}
@@ -112,8 +114,13 @@ func TestRealAccount(t *testing.T) {
 		t.Fatal(err)
 	}
 	st, _ := info.Sys().(*syscall.Stat_t)
-	if !info.IsDir() || info.Mode().Perm() != account.HomeMode || st == nil || st.Uid != uid || st.Gid != uid {
-		t.Errorf("home %v, mode %v, owner %+v", info.Name(), info.Mode().Perm(), st)
+	// Where the web servers' group exists, homes have it (ADR-0017).
+	wantGID, wantMode := uid, os.FileMode(account.HomeMode)
+	if web, err := a.users.GroupByName(account.WebGroup); err == nil && web != nil {
+		wantGID, wantMode = web.GID, account.WebHomeMode
+	}
+	if !info.IsDir() || info.Mode().Perm() != wantMode || st == nil || st.Uid != uid || st.Gid != wantGID {
+		t.Errorf("home %v, mode %v, owner %+v; want mode %v, group %d", info.Name(), info.Mode().Perm(), st, wantMode, wantGID)
 	}
 
 	if _, err := os.Stat(a.dropIn(uid)); err != nil {

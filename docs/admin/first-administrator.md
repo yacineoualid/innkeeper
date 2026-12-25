@@ -25,7 +25,8 @@ sudo -u postgres createdb --owner innkeeper innkeeper
 
 Edit `/etc/innkeeper/core.env`:
 
-- With a host name and certificate, set `INNKEEPER_PUBLIC_URL=https://panel.example.com`, and set `INNKEEPER_LISTEN`, `INNKEEPER_TLS_CERT` and `INNKEEPER_TLS_KEY`.
+- Behind Innkeeper's edge, set `INNKEEPER_PUBLIC_URL=https://panel.example.com`, and `INNKEEPER_EDGE_PANEL=panel.example.com` in `/etc/innkeeper/edge.env`. Then restart both services. The edge gets the certificate.
+- With a certificate of your own, set `INNKEEPER_PUBLIC_URL=https://panel.example.com:8443`, and set `INNKEEPER_LISTEN`, `INNKEEPER_TLS_CERT` and `INNKEEPER_TLS_KEY`.
 - Without one, keep the defaults. The panel listens on `127.0.0.1:8443`, and you reach it from your computer through an SSH tunnel:
 
   ```bash
@@ -73,7 +74,7 @@ You are now signed in to the Admin console, which opens the rest of setup. Your 
 - Answer the setup questions and finish setup. See [Setup and Settings](setup-and-settings.md).
 - Add a second passkey on another device under **Your account**, so losing one device does not lock you out.
 - Invite the rest of your team, and a second owner. See [Staff, roles and account security](staff-and-roles.md), which also explains how to recover an account.
-- Back up `/var/lib/innkeeper/core/kek` with your database backups. The control plane makes this key file at its first start; see [Servers](servers.md#back-up-the-key-file).
+- Choose a place for [backups](backups.md), then download the [recovery kit](recovery.md), which opens them when the server is lost.
 - Add your other servers under **Servers**. See [Servers](servers.md). The installer has already added this one.
 
 ## If something goes wrong

@@ -19,7 +19,7 @@ function SetupPage() {
         </p>
       </div>
       {can(me, Permission.SettingsManage) ? (
-        <Wizard email={me?.user?.email ?? ""} />
+        <Wizard />
       ) : (
         <Notice tone="warning">
           Only owners and system administrators can set up the installation.

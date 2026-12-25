@@ -1,0 +1,258 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { create, type MessageInitShape } from "@bufbuild/protobuf";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
+import {
+  ReadWordPressJobResponseSchema,
+  ReadWordPressResponseSchema,
+  SignInToWordPressResponseSchema,
+  SiteKind,
+  SiteSchema,
+  SiteState,
+  WordPressJobKind,
+  WordPressJobState,
+  WordPressService,
+} from "@innkeeper/api";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { expectAccessible, renderWithApi } from "../test-utils.tsx";
+import { WordPressCard } from "./WordPressCard.tsx";
+
+const site = create(SiteSchema, {
+  id: "s1",
+  name: "blog",
+  kind: SiteKind.PHP,
+  state: SiteState.READY,
+});
+
+const wordpress = {
+  version: "7.1",
+  newVersion: "7.2",
+  home: "https://example.com",
+  plugins: [{ name: "akismet", title: "Akismet", version: "1", newVersion: "2", active: true }],
+  administrators: [{ login: "ada", displayName: "Ada Lovelace" }, { login: "bob" }],
+};
+
+type Read = MessageInitShape<typeof ReadWordPressResponseSchema>;
+type Job = MessageInitShape<typeof ReadWordPressJobResponseSchema>;
+
+/** A server whose answers a test can change, with what it was asked. */
+function server(read: Read | (() => Read), job: Job | (() => Job) = {}) {
+  const asked: unknown[][] = [];
+  const now = <T,>(v: T | (() => T)) => (v instanceof Function ? v() : v);
+  const transport = createRouterTransport(({ service }) => {
+    service(WordPressService, {
+      readWordPress: (req) => {
+        asked.push(["read", req.refresh]);
+        return create(ReadWordPressResponseSchema, now(read));
+      },
+      readWordPressJob: () => create(ReadWordPressJobResponseSchema, now(job)),
+      signInToWordPress: (req) => {
+        asked.push(["sign in", req.login]);
+        return create(SignInToWordPressResponseSchema, {
+          url: "https://example.com/.innkeeper/login",
+          ticket: "T",
+        });
+      },
+      updateWordPress: (req) => {
+        asked.push(["update", req.core, req.plugins, req.themes, req.translations]);
+        return {};
+      },
+      undoWordPressUpdate: (req) => {
+        asked.push(["undo", req.siteId]);
+        return {};
+      },
+      moveWordPress: (req) => {
+        asked.push(["move", req.to]);
+        return {};
+      },
+    });
+  });
+  return { asked, transport };
+}
+
+const card = () => screen.findByRole("region", { name: "WordPress of blog" });
+
+afterEach(() => vi.restoreAllMocks());
+
+describe("WordPressCard", () => {
+  it("shows nothing for a site without WordPress", async () => {
+    const { asked, transport } = server({});
+    const { container } = renderWithApi(<WordPressCard site={site} canManage />, transport);
+    await screen.findByText("Asking the site for its WordPress…");
+    await waitFor(() => expect(container).toBeEmptyDOMElement());
+    expect(asked).toEqual([["read", false]]);
+  });
+
+  it("waits for what the server installs first", async () => {
+    let ready = false;
+    const { transport } = server(() => (ready ? { wordpress } : { preparing: true }));
+    renderWithApi(<WordPressCard site={site} canManage />, transport);
+    await screen.findByText(/gets ready to look after WordPress/);
+    ready = true;
+    await screen.findByRole("heading", { name: "WordPress 7.1" }, { timeout: 5_000 });
+  }, 10_000);
+
+  it("asks again while the server reads other sites", async () => {
+    let busy = 2;
+    const { transport } = server(() => {
+      if (busy-- > 0) throw new ConnectError("wait", Code.ResourceExhausted);
+      return { wordpress };
+    });
+    renderWithApi(<WordPressCard site={site} canManage />, transport);
+    await screen.findByRole("heading", { name: "WordPress 7.1" }, { timeout: 8_000 });
+  }, 12_000);
+
+  it("says why it cannot be read, and tries again", async () => {
+    let fail = true;
+    const { transport } = server(
+      () => ({ wordpress }),
+      () => {
+        if (fail) throw new ConnectError("the project's server is not connected", Code.NotFound);
+        return {};
+      },
+    );
+    renderWithApi(<WordPressCard site={site} canManage />, transport);
+    await screen.findByText(/WordPress could not be read. The project's server is not connected/);
+    fail = false;
+    fireEvent.click(screen.getByRole("button", { name: "Read the WordPress of blog again" }));
+    await screen.findByRole("heading", { name: "WordPress 7.1" });
+  });
+
+  it("shows the version and the updates, and only that without the permission", async () => {
+    const { transport } = server({ wordpress }, { copyMadeAt: timestampFromDate(new Date()) });
+    const { container } = renderWithApi(<WordPressCard site={site} canManage={false} />, transport);
+    const region = within(await card());
+    region.getByText("2 updates");
+    expect(region.queryAllByRole("button").map((b) => b.textContent)).toEqual([
+      "Check for updates",
+    ]);
+    await expectAccessible(container);
+  });
+
+  it("shows what the site says as text, and that its code does not run", async () => {
+    const { transport } = server({
+      wordpress: { version: "7.1", error: "PHP Parse error in <b>x.php</b>" },
+    });
+    renderWithApi(<WordPressCard site={site} canManage />, transport);
+    const region = within(await card());
+    expect(region.getByRole("alert")).toHaveTextContent("PHP Parse error in <b>x.php</b>");
+    expect(region.queryByText("Up to date")).toBeNull();
+    expect(region.queryByRole("button", { name: /^Sign in/ })).toBeNull();
+  });
+
+  it("updates what was chosen, and shows how it does", async () => {
+    let job: Job = {};
+    let read: Read = { wordpress };
+    const { asked, transport } = server(
+      () => read,
+      () => job,
+    );
+    const { container } = renderWithApi(<WordPressCard site={site} canManage />, transport);
+    const region = within(await card());
+    fireEvent.click(region.getByRole("checkbox", { name: "WordPress" }));
+    job = {
+      job: {
+        kind: WordPressJobKind.UPDATE,
+        state: WordPressJobState.RUNNING,
+        lines: ["Updating plugins."],
+      },
+    };
+    const update = region.getByRole("button", { name: "Update the WordPress of blog" });
+    expect(update).toHaveTextContent("Update 1 chosen");
+    fireEvent.click(update);
+    await region.findByText("Updating");
+    expect(asked).toContainEqual(["update", false, ["akismet"], [], false]);
+    region.getByText("Updating plugins.");
+    expect(region.queryByRole("button", { name: /^Sign in/ })).toBeNull();
+    expect(region.getByRole("button", { name: "Check blog for updates" })).toBeDisabled();
+    await expectAccessible(container);
+
+    // Its end brings the new versions, and a way back.
+    job = {
+      job: { kind: WordPressJobKind.UPDATE, state: WordPressJobState.SUCCEEDED },
+      copyMadeAt: timestampFromDate(new Date()),
+    };
+    read = { wordpress: { ...wordpress, newVersion: "", plugins: [] } };
+    await region.findByText("The update is done, and the site works.", {}, { timeout: 5_000 });
+    await region.findByText("Up to date");
+    fireEvent.click(
+      region.getByRole("button", { name: "Undo the last change to the WordPress of blog" }),
+    );
+    const dialog = within(await screen.findByRole("dialog", { name: "Put blog back as it was?" }));
+    dialog.getByText(/is lost, such as posts, comments and orders/);
+    expect(asked).not.toContainEqual(["undo", "s1"]);
+    fireEvent.click(dialog.getByRole("button", { name: "Put it back" }));
+    await waitFor(() => expect(asked).toContainEqual(["undo", "s1"]));
+  }, 12_000);
+
+  it("says that an update broke the site", async () => {
+    const { transport } = server(
+      { wordpress },
+      {
+        job: {
+          kind: WordPressJobKind.UPDATE,
+          state: WordPressJobState.PUT_BACK,
+          endedAt: timestampFromDate(new Date()),
+          message: "The site answered 500 Internal Server Error.",
+        },
+        copyMadeAt: timestampFromDate(new Date()),
+      },
+    );
+    renderWithApi(<WordPressCard site={site} canManage />, transport);
+    const region = within(await card());
+    region.getByText("The update broke the site, so it is back as it was");
+    region.getByText("The site answered 500 Internal Server Error.");
+    expect(region.queryByRole("button", { name: /^Undo/ })).toBeNull();
+  });
+
+  it("asks WordPress.org again when told to", async () => {
+    let read: Read = { wordpress };
+    const { asked, transport } = server(() => read);
+    renderWithApi(<WordPressCard site={site} canManage />, transport);
+    const region = within(await card());
+    read = { wordpress: { ...wordpress, translations: true } };
+    fireEvent.click(region.getByRole("button", { name: "Check blog for updates" }));
+    await region.findByText("3 updates");
+    expect(asked).toEqual([
+      ["read", false],
+      ["read", true],
+    ]);
+  });
+
+  it("moves WordPress to the site's address", async () => {
+    const { asked, transport } = server({
+      wordpress: { ...wordpress, home: "https://old.example", moveTo: "https://example.com" },
+    });
+    renderWithApi(<WordPressCard site={site} canManage />, transport);
+    const region = within(await card());
+    region.getByText("WordPress lives at https://old.example");
+    fireEvent.click(region.getByRole("button", { name: "Move it to example.com" }));
+    await waitFor(() => expect(asked).toContainEqual(["move", "https://example.com"]));
+  });
+
+  it("signs in as the administrator that was chosen, in a new tab", async () => {
+    const tab = { opener: window, location: { href: "" }, close: vi.fn() };
+    vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);
+    const { asked, transport } = server({ wordpress });
+    renderWithApi(<WordPressCard site={site} canManage />, transport);
+    const region = within(await card());
+    fireEvent.change(region.getByRole("combobox", { name: "Sign in as" }), {
+      target: { value: "bob" },
+    });
+    region.getByRole("option", { name: "Ada Lovelace (ada)" });
+    fireEvent.click(region.getByRole("button", { name: "Sign in to the WordPress of blog" }));
+    await waitFor(() => expect(tab.location.href).toBe("https://example.com/.innkeeper/login#T"));
+    expect(tab.opener).toBeNull();
+    expect(asked).toContainEqual(["sign in", "bob"]);
+
+    // A browser that blocks the tab gets a link.
+    vi.spyOn(window, "open").mockReturnValue(null);
+    fireEvent.click(region.getByRole("button", { name: "Sign in to the WordPress of blog" }));
+    expect(await region.findByRole("link", { name: "sign in here" })).toHaveAttribute(
+      "href",
+      "https://example.com/.innkeeper/login#T",
+    );
+  });
+});

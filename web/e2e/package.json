@@ -6,7 +6,8 @@
   "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
-    "e2e": "playwright test",
+    "e2e": "playwright test first-server",
+    "exit": "playwright test exit",
     "typecheck": "tsc -p ."
   },
   "devDependencies": {

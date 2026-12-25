@@ -23,6 +23,7 @@ import {
   firstOpenPage,
   needsKey,
   nextPage,
+  panelAddress,
   previousPage,
   profileName,
   profileOf,
@@ -46,7 +47,7 @@ describe("wizard steps", () => {
       "Hosting model",
       "Roles of this server",
       "Server identity",
-      "Email health",
+      "Email",
       "Backups",
       "AI",
     ]);
@@ -93,6 +94,20 @@ describe("profiles", () => {
   });
 });
 
+describe("panelAddress", () => {
+  it.each([
+    ["panel.example.com", "own"],
+    ["panel.203-0-113-5.sslip.io", "free"],
+    ["sslip.io.example.com", "own"],
+    ["localhost", "none"],
+    ["", "none"],
+    ["203.0.113.5", "none"],
+    ["2001:db8::1", "none"],
+  ])("%s is %s", (host, want) => {
+    expect(panelAddress(host)).toBe(want);
+  });
+});
+
 describe("withDefaults", () => {
   const setup = create(SetupSchema, {
     detected: create(DetectedServerSchema, {
@@ -108,12 +123,13 @@ describe("withDefaults", () => {
   });
 
   it("fills empty answers from what the server detected", () => {
-    const a = withDefaults(create(SetupAnswersSchema), setup, "ada@example.com");
+    const a = withDefaults(create(SetupAnswersSchema), setup);
     expect(a.identity?.hostname).toBe("host1.example.com");
     expect(a.identity?.publicIpv4).toBe("93.184.216.34");
     expect(a.identity?.publicIpv6).toBe("2a01:4f8::10");
-    expect(a.identity?.panelDomain).toBe("panel.example.com");
-    expect(a.identity?.acmeEmail).toBe("ada@example.com");
+    expect(a.identity?.nameservers).toBe(Nameservers.EXTERNAL);
+    expect(a.identity?.acmeEmail).toBe("");
+    expect(a.ai?.provider).toBe(AiProvider.NONE);
     expect(a.roles).toEqual([NodeRole.CONTROL, NodeRole.WEB]);
     expect(a.backups?.s3).toBeDefined();
     expect(a.business?.invoicePrefix).toBe("INV-");
@@ -126,22 +142,21 @@ describe("withDefaults", () => {
       roles: [NodeRole.DNS],
       identity: create(ServerIdentitySchema, { hostname: "" }),
     });
-    const a = withDefaults(answers, setup, "ada@example.com");
+    const a = withDefaults(answers, setup);
     expect(a.identity?.hostname).toBe("");
     expect(a.identity?.acmeEmail).toBe("");
     expect(a.roles).toEqual([NodeRole.DNS]);
     expect(answers.backups).toBeUndefined(); // the input is not changed
   });
 
-  it("offers every role without a local server, and no localhost domain", () => {
+  it("offers every role without a local server", () => {
     const bare = create(SetupSchema, {
       detected: create(DetectedServerSchema, { hostname: "box", publicUrlHost: "localhost" }),
     });
-    const a = withDefaults(create(SetupAnswersSchema), bare, "");
+    const a = withDefaults(create(SetupAnswersSchema), bare);
     expect(a.roles).toContain(NodeRole.CONTROL);
     expect(a.roles.length).toBe(11);
     expect(a.identity?.hostname).toBe("");
-    expect(a.identity?.panelDomain).toBe("");
   });
 });
 
@@ -164,6 +179,22 @@ describe("summarise", () => {
       ["Backups", "An S3-compatible bucket"],
       ["Bucket", "https://s3.example.com / b"],
       ["Secret key", "Stored"],
+      [
+        "Kept",
+        "Every backup for 7 days, then one a week for 4 weeks, then one a month for 6 months",
+      ],
+    ]);
+    expect(summarise(SetupStep.EMAIL, a, secrets)).toEqual([
+      ["Relay", "None: nobody is written to when something is wrong"],
+      ["Watchdog", "None: nobody hears of it when this server is off"],
+    ]);
+    const email = { host: "smtp.example.com", sender: "a@example.com", user: "a" };
+    expect(summarise(SetupStep.EMAIL, create(SetupAnswersSchema, { email }), secrets)).toEqual([
+      ["Relay", "smtp.example.com, port 587"],
+      ["Emails are from", "a@example.com"],
+      ["User name", "a"],
+      ["Password", "Not set"],
+      ["Watchdog", "None: nobody hears of it when this server is off"],
     ]);
     expect(summarise(SetupStep.AI, a, secrets)).toEqual([
       ["AI provider", "Anthropic"],

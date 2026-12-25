@@ -25,7 +25,7 @@ func (f *fakeEdge) PutSettings(_ context.Context, s edgeapi.Settings) error {
 }
 
 func (f *fakeEdge) Status(context.Context) (edgeapi.Status, error) {
-	return edgeapi.Status{Hosts: 2, Issuing: len(f.got) > 0 && f.got[len(f.got)-1].ACMEEmail != ""}, nil
+	return edgeapi.Status{Hosts: 2, Issuing: true}, nil
 }
 
 func (f *fakeEdge) Certificates(context.Context) ([]edgeapi.Certificate, error) { return f.certs, nil }
@@ -46,7 +46,7 @@ func TestEdgeReconciler(t *testing.T) {
 		sent   bool
 	}{
 		{"with an email", edgeObj("admin@example.com"), nil, agentv1.ObjectState_OBJECT_STATE_READY, "", true},
-		{"without one", edgeObj(""), nil, agentv1.ObjectState_OBJECT_STATE_DEGRADED, "NoContactEmail", true},
+		{"without one", edgeObj(""), nil, agentv1.ObjectState_OBJECT_STATE_READY, "", true},
 		{"a bad email", edgeObj("not an address"), nil, agentv1.ObjectState_OBJECT_STATE_FAILED, "BadSpec", false},
 		{"no spec", &agentv1.DesiredObject{Kind: edgeapi.Kind, Id: "n1"}, nil, agentv1.ObjectState_OBJECT_STATE_FAILED, "BadSpec", false},
 		{"edge not running", edgeObj("admin@example.com"), edgeapi.ErrNotRunning, agentv1.ObjectState_OBJECT_STATE_FAILED, "EdgeNotRunning", true},
@@ -75,5 +75,45 @@ func TestEdgeReconciler(t *testing.T) {
 	}
 	if r := (&edge{client: &fakeEdge{}}).Delete(context.Background(), edgeObj("")); r.State != agentv1.ObjectState_OBJECT_STATE_DELETED {
 		t.Errorf("Delete = %v", r.State)
+	}
+}
+
+// TestEdgeCertificates: a certificate that comes later is reported soon, and
+// not only at the next look at everything.
+func TestEdgeCertificates(t *testing.T) {
+	f := &fakeEdge{}
+	e := &edge{client: f}
+	asked := 0
+	e.useRequeue(func(kind, id string) {
+		if kind != edgeapi.Kind || id != "n1" {
+			t.Errorf("asked for %s %s", kind, id)
+		}
+		asked++
+	})
+	obj := &agentv1.DesiredObject{Kind: edgeapi.Kind, Id: "n1", Spec: &agentv1.DesiredObject_Edge{Edge: &agentv1.EdgeSpec{}}}
+	if e.look(t.Context()); asked != 0 {
+		t.Error("asked before there is an object")
+	}
+	e.Apply(t.Context(), obj)
+	if e.look(t.Context()); asked != 0 {
+		t.Error("asked for nothing")
+	}
+	f.certs = []edgeapi.Certificate{{Host: "shop.test", Issuer: "Test CA", NotAfter: time.Unix(100, 0)}}
+	if e.look(t.Context()); asked != 1 {
+		t.Error("the new certificate was not seen")
+	}
+	if r := e.Apply(t.Context(), obj); len(r.Edge.GetCertificates()) != 1 {
+		t.Errorf("reported %v", r.Edge)
+	}
+	if e.look(t.Context()); asked != 1 {
+		t.Error("asked for what is reported")
+	}
+	f.certs = []edgeapi.Certificate{{Host: "shop.test", Issuer: "Test CA", NotAfter: time.Unix(200, 0)}} // renewed
+	if e.look(t.Context()); asked != 2 {
+		t.Error("the renewed certificate was not seen")
+	}
+	e.Delete(t.Context(), obj)
+	if e.look(t.Context()); asked != 2 {
+		t.Error("asked after the object was gone")
 	}
 }

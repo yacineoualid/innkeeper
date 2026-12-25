@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Backs one project up (ADR-0028). The agent starts it, after it wrote what is
+# to be done to /var/lib/innkeeper/backup/%i. This service only says when; it
+# reads nothing of the project's. innkeeper-backup-copy@%i does the copying in
+# a sandbox, which no command of the same service could leave: the empty root
+# (TemporaryFileSystem=/) is there for commands with a "+" as well.
+[Unit]
+Description=Innkeeper: backing up %i
+Documentation=https://github.com/yacineoualid/innkeeper
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+# Most of the work is done while the project runs. Then its programs stand
+# still, for ten seconds at most, and what changed since is copied again
+# (decision 4). "-" goes on with the backup if the project cannot be paused.
+# The last step removes old backups.
+ExecStart=/usr/bin/systemctl start innkeeper-backup-copy@%i.service
+ExecStart=-/usr/bin/innkeeperd backup pause %i
+ExecStart=/usr/bin/systemctl start innkeeper-backup-copy@%i.service
+ExecStart=-/usr/bin/innkeeperd backup resume %i
+ExecStart=/usr/bin/systemctl start innkeeper-backup-copy@%i.service
+# Whatever ends the service, the project goes on, and the copying ends.
+ExecStopPost=/usr/bin/innkeeperd backup resume %i
+ExecStopPost=/usr/bin/systemctl stop innkeeper-backup-copy@%i.service
+TimeoutStartSec=12h
+TimeoutStopSec=90
+SyslogIdentifier=innkeeper-backup

@@ -1,0 +1,287 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.monitor.v1;
+
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+import "innkeeper/node/v1/node.proto";
+import "innkeeper/options/v1/options.proto";
+
+// MonitorService shows what the servers and the projects do (ADR-0029). The
+// servers measure once a minute.
+service MonitorService {
+  // GetServerMetrics returns what a server did over some time.
+  rpc GetServerMetrics(GetServerMetricsRequest) returns (GetServerMetricsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "nodes.read";
+  }
+  // GetProjectMetrics returns what a project's programs used over some time.
+  rpc GetProjectMetrics(GetProjectMetricsRequest) returns (GetProjectMetricsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
+  // ListSiteTraffic returns how many requests each of a project's sites had
+  // over some time.
+  rpc ListSiteTraffic(ListSiteTrafficRequest) returns (ListSiteTrafficResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
+  // ListAlerts returns what is wrong now, the newest first, and then what was in
+  // the last 7 days. Alerts about servers are left out for those who may not see
+  // servers.
+  rpc ListAlerts(ListAlertsRequest) returns (ListAlertsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
+  // SetSiteWatched turns the checks of a site off, or on again.
+  rpc SetSiteWatched(SetSiteWatchedRequest) returns (SetSiteWatchedResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // GetSiteTraffic returns a site's requests over some time.
+  rpc GetSiteTraffic(GetSiteTrafficRequest) returns (GetSiteTrafficResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
+}
+
+// AlertKind is what an alert is about. Problems with backups are apart, in
+// BackupService.
+enum AlertKind {
+  ALERT_KIND_UNSPECIFIED = 0;
+  // A disk is filling up; the subject is where it is mounted.
+  ALERT_KIND_DISK = 1;
+  // A service that the projects need does not run.
+  ALERT_KIND_SERVICE = 2;
+  // A server does not report.
+  ALERT_KIND_SERVER = 3;
+  // A certificate is not renewed; the subject is its domain.
+  ALERT_KIND_CERTIFICATE = 4;
+  // A site does not answer; the subject is its domain.
+  ALERT_KIND_SITE = 5;
+}
+
+// TimeRange is how far back to look, from now.
+enum TimeRange {
+  TIME_RANGE_UNSPECIFIED = 0;
+  TIME_RANGE_HOUR = 1;
+  TIME_RANGE_DAY = 2;
+  TIME_RANGE_WEEK = 3;
+  // 90 days, which is as long as numbers are kept.
+  TIME_RANGE_QUARTER = 4;
+}
+
+// Window is the time that an answer covers, in steps of the same length. A step
+// without a point was not measured, such as when the server was off.
+message Window {
+  google.protobuf.Timestamp from = 1;
+  google.protobuf.Timestamp until = 2;
+  google.protobuf.Duration step = 3;
+}
+
+message GetServerMetricsRequest {
+  string node_id = 1;
+  // The last hour if not set.
+  TimeRange range = 2;
+}
+
+message GetServerMetricsResponse {
+  Window window = 1;
+  // Oldest first.
+  repeated ServerPoint points = 2;
+  // As last measured, which may be long ago; not set if it never was.
+  ServerState latest = 3;
+}
+
+// ServerPoint is what a server did in one step, on average.
+message ServerPoint {
+  // The beginning of the step.
+  google.protobuf.Timestamp at = 1;
+  // Shares of all processors' time, from 0 to 1: at work, waiting for a disk,
+  // and taken by the host of a virtual server for others.
+  double cpu = 2;
+  double cpu_waiting = 3;
+  double cpu_stolen = 4;
+  double load = 5;
+  uint64 memory_used = 6;
+  uint64 swap_used = 7;
+  // Bytes a second.
+  uint64 disk_read = 8;
+  uint64 disk_written = 9;
+  uint64 network_received = 10;
+  uint64 network_sent = 11;
+  // Programs that were ended in this step because there was no memory left.
+  uint32 memory_kills = 12;
+  // The disks at the end of the step.
+  repeated DiskUse disks = 13;
+  // Requests a minute to all sites on the server, and those of them that
+  // failed.
+  double requests = 14;
+  double failed_requests = 15;
+}
+
+// DiskUse is how full a disk was.
+message DiskUse {
+  string path = 1;
+  // The larger share of its space and of its files that is used, from 0 to 1.
+  double used = 2;
+}
+
+// ServerState is how a server was when it was last measured.
+message ServerState {
+  google.protobuf.Timestamp at = 1;
+  uint64 memory_used = 2;
+  uint64 memory_total = 3;
+  uint64 swap_used = 4;
+  uint64 swap_total = 5;
+  repeated Disk disks = 6;
+  // The services that it has.
+  repeated ServiceState services = 7;
+}
+
+// Disk is a file system of a server.
+message Disk {
+  // Where it is mounted, such as /.
+  string path = 1;
+  uint64 size_bytes = 2;
+  uint64 used_bytes = 3;
+  // Files and folders that it can hold, and holds; 0 where it has no limit.
+  uint64 files = 4;
+  uint64 files_used = 5;
+}
+
+message ServiceState {
+  innkeeper.node.v1.ServerService service = 1;
+  bool running = 2;
+}
+
+message GetProjectMetricsRequest {
+  string account_id = 1;
+  // The last hour if not set.
+  TimeRange range = 2;
+}
+
+message GetProjectMetricsResponse {
+  Window window = 1;
+  // Oldest first.
+  repeated ProjectPoint points = 2;
+}
+
+// ProjectPoint is what a project's programs used in one step, on average. What
+// the database servers do for it is not in it.
+message ProjectPoint {
+  // The beginning of the step.
+  google.protobuf.Timestamp at = 1;
+  // Processors in use: 1 is one of them, all the time.
+  double cpus = 2;
+  uint64 memory_bytes = 3;
+  uint32 processes = 4;
+  // Bytes a second.
+  uint64 disk_read = 5;
+  uint64 disk_written = 6;
+}
+
+message ListSiteTrafficRequest {
+  string account_id = 1;
+  // The last hour if not set.
+  TimeRange range = 2;
+}
+
+message ListSiteTrafficResponse {
+  // Every site of the project, by name.
+  repeated SiteTraffic sites = 1;
+}
+
+// SiteTraffic is what a site's visitors got in the whole time.
+message SiteTraffic {
+  string site_id = 1;
+  string name = 2;
+  uint64 requests = 3;
+  // Of these, the ones that were answered with 5xx: the site's own fault.
+  uint64 failed = 4;
+  // How long the first byte of half of the answers took at most, about; not
+  // set without requests.
+  google.protobuf.Duration typical_time = 5;
+  // Whether its server checks that it answers.
+  bool watched = 6;
+  // The last check; not set before there was one, as for a site that is closed
+  // to visitors or has no certificate yet.
+  SiteHealth health = 7;
+}
+
+// SiteHealth is how the last check of a site went.
+message SiteHealth {
+  google.protobuf.Timestamp checked_at = 1;
+  // What was wrong, for people; empty if it answered.
+  string problem = 2;
+  google.protobuf.Duration took = 3;
+}
+
+message GetSiteTrafficRequest {
+  string site_id = 1;
+  // The last hour if not set.
+  TimeRange range = 2;
+}
+
+message GetSiteTrafficResponse {
+  Window window = 1;
+  // Oldest first. A step without visitors has a point with zeros, unless the
+  // server was not measured.
+  repeated SitePoint points = 2;
+}
+
+// SitePoint is what a site's visitors got in one step.
+message SitePoint {
+  // The beginning of the step.
+  google.protobuf.Timestamp at = 1;
+  // Requests a minute, by their answer: 2xx, 3xx, 4xx and 5xx.
+  double answered = 2;
+  double redirected = 3;
+  double refused = 4;
+  double failed = 5;
+  // Bytes a second.
+  uint64 sent = 6;
+  // How long the first byte of half of the answers took at most, and that of 95
+  // in 100, about; not set without requests.
+  google.protobuf.Duration typical_time = 7;
+  google.protobuf.Duration slow_time = 8;
+}
+
+message ListAlertsRequest {
+  // Only those about this project's sites, if set.
+  string account_id = 1;
+}
+
+message ListAlertsResponse {
+  repeated Alert alerts = 1;
+}
+
+// Alert is something that is wrong, or was.
+message Alert {
+  string id = 1;
+  AlertKind kind = 2;
+  // What it is about, as its kind says.
+  string subject = 3;
+  // What is wrong, as a sentence.
+  string summary = 4;
+  // Something breaks soon, or is broken.
+  bool grave = 5;
+  google.protobuf.Timestamp began_at = 6;
+  // Not set while it lasts.
+  google.protobuf.Timestamp ended_at = 7;
+  // The server, and for a site or a certificate, its project and site.
+  string node_id = 8;
+  string server = 9;
+  string account_id = 10;
+  string project = 11;
+  string site_id = 12;
+  string site = 13;
+}
+
+message SetSiteWatchedRequest {
+  string site_id = 1;
+  bool watched = 2;
+}
+
+message SetSiteWatchedResponse {}

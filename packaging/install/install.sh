@@ -23,12 +23,16 @@ readonly REPO="yacineoualid/innkeeper"
 readonly RELEASE_WORKFLOW="https://github.com/$REPO/.github/workflows/release.yml"
 readonly RELEASE_ISSUER=https://token.actions.githubusercontent.com
 readonly ENV_FILE=/etc/innkeeper/core.env
+readonly EDGE_ENV_FILE=/etc/innkeeper/edge.env
 readonly TLS_DIR=/etc/innkeeper/tls
 readonly AGENT_DIR=/var/lib/innkeeper/agent
 readonly LOG_FILE=/var/log/innkeeper-install.log
 readonly DEFAULT_PANEL_PORT=8443
 readonly AGENT_PORT=8444
 readonly SMTP_PROBE_HOST=gmail-smtp-in.l.google.com
+# A free service, not Innkeeper's, whose names lead to the address in them
+# (ADR-0030, decision 2).
+readonly NAME_ZONE=sslip.io
 
 usage() {
 	cat <<'EOF'
@@ -37,22 +41,45 @@ Innkeeper installer.
 Usage:
   sudo bash install.sh [options]              Install or upgrade the main server
   sudo bash install.sh --join TOKEN [options] Add this server to an installation
+  sudo bash install.sh --restore KIT [options]
+                                              Rebuild a lost main server
   bash install.sh --check [options]           Run only the preflight checks
 
 Main server:
-  --public-url URL       Address people use to reach the panel, such as
-                         https://panel.example.com:8443. Needs --tls-cert and
-                         --tls-key; without them the panel listens on
-                         127.0.0.1:8443 only, for an SSH tunnel.
+  --domain NAME          The panel's address, such as panel.example.com. It must
+                         lead to this server; the certificate comes by itself.
+                         Without it, the panel gets a name of the free service
+                         sslip.io, such as panel.203-0-113-5.sslip.io.
+  --local                No address: the panel listens on 127.0.0.1:8443 only,
+                         for an SSH tunnel
+  --public-url URL       With a certificate of your own: the address people use,
+                         such as https://panel.example.com:8443. The panel then
+                         listens on that port itself.
   --tls-cert FILE        Certificate chain for the public URL's host name
   --tls-key FILE         Its private key
   --agent-address H:P    Address other servers dial to join, such as
-                         203.0.113.10:8444. Defaults to the public URL's host,
-                         or this server's public IPv4 address.
+                         203.0.113.10:8444. Defaults to this server's public
+                         IPv4 address, or the panel's name.
   --config FILE          Answer the setup wizard's questions from a YAML file
                          (see setup.example.yaml)
   --s3-secret-file FILE  With --config: the S3 secret key for backups
   --ai-key-file FILE     With --config: the AI provider's API key
+  --smtp-password-file FILE
+                         With --config: the email relay's password
+
+A lost main server, on a new one:
+  --restore KIT          Install, then put Innkeeper and all its projects back
+                         from the backups. KIT is the file with the recovery
+                         kit. It shows what comes back, and asks.
+  --backups PLACE        Where the backups are now, if that is not what the kit
+                         says, such as the directory where their disk is mounted
+  --s3-access-key ID     Access key of the bucket, if the kit's is gone
+  --s3-secret-file FILE  Its secret key; without it, the installer asks
+  --domain NAME          Another address for the panel. Passkeys belong to the
+                         old one: the installer prints a link to make a new one
+  --tls-cert, --tls-key  A new certificate for the panel, if you gave it one of
+                         your own and that is gone
+  --yes                  Do not ask
 
 Secondary server:
   --join TOKEN           Join token from Servers in the main installation's
@@ -80,6 +107,8 @@ mode=main # main, join, or agent (an upgrade of a server that joined elsewhere)
 join_token=""
 from_dir=""
 release=""
+domain=""
+local_only=false
 public_url=""
 tls_cert=""
 tls_key=""
@@ -87,6 +116,11 @@ agent_address=""
 config_file=""
 s3_secret_file=""
 ai_key_file=""
+smtp_password_file=""
+restore_kit=""
+backups_at=""
+s3_access_key=""
+yes=false
 unsupported_os=false
 force=false
 panel_port=$DEFAULT_PANEL_PORT
@@ -124,11 +158,17 @@ parse_args() {
 		--check) check_only=true ;;
 		--unsupported-os) unsupported_os=true ;;
 		--force) force=true ;;
-		--join | --from | --version | --public-url | --tls-cert | --tls-key | --agent-address | \
-			--config | --s3-secret-file | --ai-key-file)
+		--yes) yes=true ;;
+		--local) local_only=true ;;
+		--join | --domain | --restore | --backups | --s3-access-key | --from | --version | --public-url | --tls-cert | --tls-key | --agent-address | \
+			--config | --s3-secret-file | --ai-key-file | --smtp-password-file)
 			if (($# == 0)) || [[ -z $1 ]]; then usage_error "$arg needs a value"; fi
 			case $arg in
 			--join) join_token=$1 mode=join ;;
+			--domain) domain=$1 ;;
+			--restore) restore_kit=$1 ;;
+			--backups) backups_at=$1 ;;
+			--s3-access-key) s3_access_key=$1 ;;
 			--from) from_dir=$1 ;;
 			--version) release=$1 ;;
 			--public-url) public_url=$1 ;;
@@ -138,6 +178,7 @@ parse_args() {
 			--config) config_file=$1 ;;
 			--s3-secret-file) s3_secret_file=$1 ;;
 			--ai-key-file) ai_key_file=$1 ;;
+			--smtp-password-file) smtp_password_file=$1 ;;
 			esac
 			shift
 			;;
@@ -147,11 +188,13 @@ parse_args() {
 
 	if [[ $mode == join ]]; then
 		local opt var
-		for opt in public-url:public_url tls-cert:tls_cert tls-key:tls_key agent-address:agent_address \
-			config:config_file s3-secret-file:s3_secret_file ai-key-file:ai_key_file; do
+		for opt in restore:restore_kit domain:domain public-url:public_url tls-cert:tls_cert tls-key:tls_key agent-address:agent_address \
+			config:config_file s3-secret-file:s3_secret_file ai-key-file:ai_key_file \
+			smtp-password-file:smtp_password_file; do
 			var=${opt#*:}
 			[[ -z ${!var} ]] || usage_error "--${opt%%:*} is for the main server, not with --join"
 		done
+		if $local_only; then usage_error "--local is for the main server, not with --join"; fi
 		if [[ $join_token == - ]]; then
 			IFS= read -r join_token || true
 		fi
@@ -161,6 +204,22 @@ parse_args() {
 			usage_error "this is not a join token: copy it again from Servers in the main installation's console"
 	elif $force; then
 		usage_error "--force goes with --join"
+	fi
+	if [[ -n $restore_kit ]]; then
+		readable "$restore_kit" --restore
+		# The settings are the backup's, and passkeys work under its address only.
+		if $local_only; then usage_error "--local is not for --restore: the settings come from the backup"; fi
+		local opt var
+		for opt in public-url:public_url agent-address:agent_address config:config_file; do
+			var=${opt#*:}
+			[[ -z ${!var} ]] || usage_error "--${opt%%:*} is not for --restore: the settings come from the backup"
+		done
+	elif [[ -n $backups_at ]]; then
+		usage_error "--backups goes with --restore"
+	elif [[ -n $s3_access_key ]]; then
+		usage_error "--s3-access-key goes with --restore"
+	elif $yes; then
+		usage_error "--yes goes with --restore"
 	fi
 
 	if [[ -n $from_dir ]]; then
@@ -174,6 +233,17 @@ parse_args() {
 		release=v${release#v}
 	fi
 
+	if [[ -n $domain ]]; then
+		domain=$(tr '[:upper:]' '[:lower:]' <<<"${domain%.}")
+		[[ $domain =~ ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$ && ! $domain =~ ^[0-9.]+$ ]] ||
+			usage_error "--domain: $domain is not a name such as panel.example.com; leave out https:// and the port"
+		[[ -z $public_url && -z $tls_cert && -z $tls_key ]] ||
+			usage_error "--domain gets its certificate by itself: leave out --public-url, --tls-cert and --tls-key"
+	fi
+	if $local_only; then
+		[[ -z $domain && -z $public_url && -z $tls_cert && -z $tls_key ]] || usage_error "--local is for a panel without an address"
+	fi
+
 	# A host name, an IPv4 address or an IPv6 one in brackets, and a port.
 	local url_re='^https?://[]A-Za-z0-9.:[-]+(/[A-Za-z0-9._~/-]*)?$' address_re='^[]A-Za-z0-9.:[-]+:[0-9]+$'
 	if [[ -n $public_url ]]; then
@@ -183,11 +253,13 @@ parse_args() {
 	fi
 	if [[ -n $tls_cert || -n $tls_key ]]; then
 		[[ -n $tls_cert && -n $tls_key ]] || usage_error "--tls-cert and --tls-key go together"
-		[[ $public_url == https://* ]] || usage_error "--tls-cert needs --public-url https://…, the name on the certificate"
 		readable "$tls_cert" --tls-cert
 		readable "$tls_key" --tls-key
-		# Without the edge (ADR-0006), the panel itself listens on the URL's
-		# port, and it runs without the right to use ports below 1024.
+	fi
+	if [[ -n $tls_cert && -z $restore_kit ]]; then
+		[[ $public_url == https://* ]] || usage_error "--tls-cert needs --public-url https://…, the name on the certificate"
+		# The panel itself listens on the URL's port, and it runs without the
+		# right to use ports below 1024. The edge has 443.
 		local hostport=${public_url#https://}
 		hostport=${hostport%%/*}
 		if [[ $hostport =~ :([0-9]+)$ ]]; then
@@ -196,10 +268,10 @@ parse_args() {
 			panel_port=443
 		fi
 		((10#$panel_port >= 1024 && 10#$panel_port <= 65535)) ||
-			usage_error "--public-url: until the edge arrives, the panel listens on its own port above 1024: use a URL such as https://${hostport%:*}:8443"
+			usage_error "--public-url: with a certificate of your own, the panel listens on a port of its own above 1024: use a URL such as https://${hostport%:*}:8443, or --domain ${hostport%:*} for port 443"
 		((10#$panel_port != AGENT_PORT)) || usage_error "--public-url: port $AGENT_PORT is the agents' port; use another, such as 8443"
 	elif [[ $public_url == http://* && ! $public_url =~ ^http://(localhost|127\.0\.0\.1)(:[0-9]+)?$ ]]; then
-		usage_error "--public-url: plain http works only on localhost; use https:// with --tls-cert and --tls-key"
+		usage_error "--public-url: plain http works only on localhost; use --domain, or https:// with --tls-cert and --tls-key"
 	fi
 	if [[ -n $agent_address ]]; then
 		[[ $agent_address =~ $address_re ]] ||
@@ -209,9 +281,9 @@ parse_args() {
 		readable "$config_file" --config
 	fi
 	local secret
-	for secret in s3_secret_file ai_key_file; do
+	for secret in s3_secret_file ai_key_file smtp_password_file; do
 		if [[ -n ${!secret} ]]; then
-			[[ -n $config_file ]] || usage_error "--${secret//_/-} goes with --config"
+			[[ -n $config_file || $secret == s3_secret_file && -n $restore_kit ]] || usage_error "--${secret//_/-} goes with --config"
 			readable "${!secret}" "--${secret//_/-}"
 		fi
 	done
@@ -342,8 +414,12 @@ check_memory() {
 	fi
 }
 
+# check_disk: an install needs room for the packages and for what the server
+# will hold. An upgrade needs it for the packages only: a server whose disk
+# fills up must still get its updates.
 check_disk() {
-	local path line avail mount seen=" "
+	local path line avail mount seen=" " installed=false
+	if [[ -f $root$AGENT_DIR/node.json ]]; then installed=true; fi
 	for path in / /var; do
 		line=$(df -Pk -- "$path" 2>/dev/null | awk 'NR == 2 { print $2, $4, $6 }') || true
 		read -r _ avail mount <<<"$line"
@@ -353,7 +429,11 @@ check_disk() {
 		fi
 		[[ $seen != *" $mount "* ]] || continue
 		seen+="$mount "
-		if ((avail < 10485760)); then
+		if $installed && ((avail < 1048576)); then
+			fail "$(gib "$avail") GiB free on $mount: an upgrade needs at least 1 GB."
+		elif $installed && ((avail < 10485760)); then
+			warn "$(gib "$avail") GiB free on $mount: 10 GB or more is recommended."
+		elif ((avail < 10485760)); then
 			fail "$(gib "$avail") GiB free on $mount: Innkeeper needs at least 10 GB."
 		else
 			pass "$(gib "$avail") GiB free on $mount"
@@ -489,6 +569,31 @@ check_network() {
 	fi
 }
 
+# check_domain says whether the panel's name leads here. Nothing is installed
+# before it leads somewhere: each failed attempt at a certificate counts, and
+# Let's Encrypt allows five an hour.
+check_domain() {
+	[[ -n $domain && $mode == main ]] || return 0
+	local found own address elsewhere=()
+	found=$(getent ahosts "$domain" 2>/dev/null | awk '{ print $1 }' | sort -u || true)
+	if [[ -z $found ]]; then
+		address=${public_ip:-"with this server's public IPv4 address"}
+		fail "$domain leads nowhere yet." \
+			"Add this record at your DNS provider, and run the installer again once it works:  $domain  A  $address"
+		return
+	fi
+	own=$(ip -o addr show scope global 2>/dev/null | awk '{ sub(/\/.*/, "", $4); print $4 }' || true)
+	for address in $found; do
+		grep -qxF -- "$address" <<<"$own" || elsewhere+=("$address")
+	done
+	if ((${#elsewhere[@]} == 0)); then
+		pass "$domain leads to this server"
+	else
+		warn "$domain leads to ${elsewhere[*]}, which this server does not have." \
+			"That is right behind NAT or a proxy that passes ports 80 and 443 on. Otherwise there will be no certificate."
+	fi
+}
+
 # check_agent looks for an agent that joined before, which decides what an
 # install does: an upgrade of a secondary server, or a join elsewhere. An
 # agent that joined over loopback, or on a server whose control plane is
@@ -505,7 +610,10 @@ check_agent() {
 	if [[ -e $root/etc/systemd/system/multi-user.target.wants/innkeeper-core.service ]]; then own=true; fi
 	case $mode in
 	main)
-		if ! $own; then
+		if ! $own && [[ -n $restore_kit ]]; then
+			fail "This server is part of the installation at $joined_address." \
+				"Rebuild a lost server on a new one, or remove this one there first and delete $AGENT_DIR."
+		elif ! $own; then
 			mode=agent
 			pass "This server joined the installation at $joined_address: only its agent is upgraded"
 		fi
@@ -541,6 +649,7 @@ preflight() {
 	check_hostname
 	check_clock
 	check_network
+	check_domain
 	printf '\n%d failure(s), %d warning(s).\n' "$failures" "$warnings"
 }
 
@@ -561,23 +670,41 @@ step() {
 
 # run COMMAND... runs a command with its output in the log, and shows the end
 # of the log if it fails. Never pass a secret as an argument: it is logged.
+# What the command writes to 3 is shown.
 run() {
 	printf '+ %s\n' "$*" >>"$LOG_FILE"
-	if ! "$@" >>"$LOG_FILE" 2>&1; then
+	if ! "$@" 3>&1 >>"$LOG_FILE" 2>&1; then
 		printf '\nFailed: %s\nThe last lines of %s:\n' "$*" "$LOG_FILE" >&2
 		tail -n 20 "$LOG_FILE" >&2
 		exit 1
 	fi
 }
 
+# apt_run ARGS... runs apt-get. It waits while another one works: a new server
+# updates itself in its first minutes. The option does so for one of apt's
+# locks only. What apt says is looked for, so it must be in English.
+apt_run() {
+	local out end=$((SECONDS + 600)) told=false
+	until out=$(env -u LC_ALL "LANG=${LC_ALL:-${LANG:-}}" LC_MESSAGES=C DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l \
+		apt-get -o DPkg::Lock::Timeout=600 "$@" 2>&1 3>&-); do
+		if [[ $out != *"Could not get lock"* ]] || ((SECONDS >= end)); then
+			printf '%s\n' "$out"
+			return 1
+		fi
+		$told || say "Another program installs packages, such as this server's own updates. Waiting for it, for ten minutes at most." >&3
+		told=true
+		sleep 5
+	done
+	printf '%s\n' "$out"
+}
+
 apt_updated=false
 apt_get() {
 	if ! $apt_updated; then
-		DEBIAN_FRONTEND=noninteractive apt-get -q update
+		apt_run -q update || true # an old list may still do
 		apt_updated=true
 	fi
-	DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l apt-get -y -q \
-		-o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold "$@"
+	apt_run -y -q -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold "$@"
 }
 
 # as USER COMMAND... runs a command as another user, from a directory they
@@ -588,23 +715,34 @@ as() {
 	(cd / && runuser -u "$user" -- "$@")
 }
 
+# env_get KEY [FILE] prints a setting of core.env, or of FILE.
 env_get() {
-	[[ -f $ENV_FILE ]] || return 0
-	sed -n "s/^[[:space:]]*$1=//p" "$ENV_FILE" | tail -n 1 | sed "s/^[\"']//; s/[\"']\$//"
+	local file=${2:-$ENV_FILE}
+	[[ -f $file ]] || return 0
+	sed -n "s/^[[:space:]]*$1=//p" "$file" | tail -n 1 | sed "s/^[\"']//; s/[\"']\$//"
 }
 
-# env_set KEY VALUE sets KEY in core.env, replacing an earlier value.
+# env_set KEY VALUE [FILE] sets KEY in core.env, or in FILE, replacing an
+# earlier value.
 env_set() {
-	local tmp
-	tmp=$(mktemp "$ENV_FILE.XXXXXX")
+	local tmp file=${3:-$ENV_FILE}
+	tmp=$(mktemp "$file.XXXXXX")
 	awk -v k="$1" -v v="$2" '
 		$0 ~ "^[[:space:]]*" k "=" { if (!done) print k "=" v; done = 1; next }
 		{ print }
 		END { if (!done) print k "=" v }
-	' "$ENV_FILE" >"$tmp"
-	chown root:innkeeper "$tmp"
-	chmod 0640 "$tmp"
-	mv -f "$tmp" "$ENV_FILE"
+	' "$file" >"$tmp"
+	chown --reference="$file" "$tmp"
+	chmod --reference="$file" "$tmp"
+	mv -f "$tmp" "$file"
+}
+
+# edge_panel HOST has the edge serve the panel at HOST from its next start;
+# empty for nowhere.
+edge_panel() {
+	if [[ $(env_get INNKEEPER_EDGE_PANEL "$EDGE_ENV_FILE") != "$1" ]]; then
+		env_set INNKEEPER_EDGE_PANEL "$1" "$EDGE_ENV_FILE"
+	fi
 }
 
 install_postgres() {
@@ -802,7 +940,10 @@ configure_core() {
 	step "Control plane settings"
 	if [[ -n $public_url ]]; then
 		env_set INNKEEPER_PUBLIC_URL "$public_url"
+		edge_panel ""
 		say "Public URL: $public_url"
+	elif $local_only && [[ -n $(env_get INNKEEPER_PUBLIC_URL) ]]; then
+		die "--local: the panel has the address $(env_get INNKEEPER_PUBLIC_URL) already, and passkeys belong to it. To take it away, empty INNKEEPER_PUBLIC_URL in $ENV_FILE."
 	fi
 	if [[ -n $tls_cert ]]; then
 		install -d -m 0750 -o root -g innkeeper "$TLS_DIR"
@@ -821,8 +962,8 @@ configure_core() {
 	if [[ -n $agent_address ]]; then
 		env_set INNKEEPER_AGENT_ADDRESS "$agent_address"
 	elif [[ -z $(env_get INNKEEPER_AGENT_ADDRESS) && -z $(env_get INNKEEPER_PUBLIC_URL) && -n $public_ip ]]; then
-		# Without a public URL, join tokens would point other servers at
-		# localhost; this server's public address is a better default.
+		# Without it, join tokens would point other servers at localhost, or at
+		# the panel's name, which may lead to a proxy.
 		env_set INNKEEPER_AGENT_ADDRESS "$public_ip:$AGENT_PORT"
 	fi
 	local address
@@ -839,6 +980,10 @@ start_core() {
 	step "Starting the control plane"
 	run systemctl daemon-reload
 	run systemctl enable innkeeper-core.service
+	restart_core
+}
+
+restart_core() {
 	run systemctl restart innkeeper-core.service
 	local i
 	for ((i = 0; i < 60; i++)); do
@@ -858,20 +1003,127 @@ start_edge() {
 	step "Starting the edge"
 	run systemctl daemon-reload
 	run systemctl enable innkeeper-edge.service
+	restart_edge
+	say "innkeeper-edge is running on ports 80 and 443."
+	open_ports 80 443
+}
+
+restart_edge() {
 	run systemctl restart innkeeper-edge.service
 	local i
 	for ((i = 0; i < 30; i++)); do
-		if [[ -n $(ss -Hltn "sport = :443" 2>/dev/null) ]]; then
-			say "innkeeper-edge is running on ports 80 and 443."
-			open_ports 80 443
-			return
-		fi
+		if [[ -n $(ss -Hltn "sport = :443" 2>/dev/null) ]]; then return; fi
 		if ! systemctl is-active --quiet innkeeper-edge.service; then break; fi
 		sleep 1
 	done
 	printf '\ninnkeeper-edge did not start. Its last log lines:\n' >&2
 	journalctl -u innkeeper-edge.service -n 30 --no-pager >&2 || true
 	exit 1
+}
+
+# set_up succeeds if somebody has set the installation up: there are passkeys.
+set_up() {
+	! as innkeeper innkeeper-core setup-url >/dev/null 2>&1
+}
+
+# automatic_name prints the name that leads to this server without a domain.
+automatic_name() { printf 'panel.%s.%s' "${public_ip//./-}" "$NAME_ZONE"; }
+
+# get_certificate HOST has the edge get a certificate for the panel's name, and
+# succeeds once it serves the panel there and this system trusts it. Otherwise
+# it sets why. It gives up at the first refusal: Let's Encrypt allows five
+# failures an hour, and an attempt can take three of them.
+get_certificate() {
+	local host=$1 began pid refused
+	began=$(date +%s)
+	curl -fsS --noproxy '*' --max-time 120 --resolve "$host:443:127.0.0.1" -o /dev/null "https://$host/healthz" 2>>"$LOG_FILE" &
+	pid=$!
+	while kill -0 "$pid" 2>/dev/null; do
+		sleep 1
+		refused=$(journalctl -u innkeeper-edge.service --since "@$began" -o cat --no-pager 2>/dev/null |
+			grep -F '"msg":"could not get certificate from issuer"' | grep -F "\"identifier\":\"$host\"" | tail -n 1 || true)
+		if [[ -n $refused ]]; then
+			kill "$pid" 2>/dev/null || true
+			wait "$pid" 2>/dev/null || true
+			why=$(sed 's/.*"error":"//; s/"}$//; s/\\"/"/g; s/^HTTP [0-9]* urn:[^ ]* - //; s/ (ca=[^)]*)$//' <<<"$refused")
+			printf '%s\n' "$refused" >>"$LOG_FILE"
+			return 1
+		fi
+	done
+	if wait "$pid"; then return 0; fi
+	why="it did not come within two minutes; $LOG_FILE and journalctl -u innkeeper-edge may say why"
+	return 1
+}
+
+# panel_address gives the panel a name of its own, which the edge serves over
+# HTTPS (ADR-0030): --domain, or one of the free service. The certificate comes
+# first, and only then the address: a certificate shows that the name leads here
+# and that the ports are open.
+address_changed=false
+no_address="" # why the panel has none
+panel_address() {
+	[[ -z $public_url ]] || return 0
+	local host=$domain have automatic=false
+	have=$(env_get INNKEEPER_PUBLIC_URL)
+	if [[ -z $host ]]; then
+		if [[ $have == "https://panel."*".$NAME_ZONE" && -n $public_ip && $have != "https://$(automatic_name)" ]]; then
+			say "The panel's name $have led to another address: this server's is $public_ip."
+		elif $local_only || [[ -n $have ]] || set_up; then
+			return 0
+		fi
+		if [[ -z $public_ip ]]; then
+			no_address="This server has no public IPv4 address of its own, so it gets no name by itself."
+			return 0
+		fi
+		host=$(automatic_name)
+		automatic=true
+	fi
+	step "The panel's address: https://$host"
+	local before
+	before=$(env_get INNKEEPER_EDGE_PANEL "$EDGE_ENV_FILE")
+	if [[ $have == "https://$host" && $before == "$host" ]]; then
+		say "The panel has it already."
+		return 0
+	fi
+	if $automatic; then
+		say "$NAME_ZONE is a free service whose names lead to the address in them. It is not"
+		say "Innkeeper's: whoever runs it could lead the name elsewhere. With a domain of"
+		say "your own, run the installer again with --domain, best before you go on."
+	fi
+	ensure_curl
+	edge_panel "$host"
+	restart_edge
+	say "Getting a certificate. This can take a minute."
+	local why=""
+	if ! get_certificate "$host"; then
+		edge_panel "$before"
+		restart_edge
+		no_address="There is no certificate for $host: ${why%.}. Let's Encrypt must reach this server on ports 80 and 443: look at your provider's firewall too."
+		say "$no_address"
+		return 0
+	fi
+	env_set INNKEEPER_PUBLIC_URL "https://$host"
+	local key
+	for key in INNKEEPER_TLS_CERT INNKEEPER_TLS_KEY INNKEEPER_LISTEN; do
+		# From when the panel had a certificate of its own.
+		if [[ -n $(env_get "$key") ]]; then env_set "$key" ""; fi
+	done
+	address_changed=true
+	restart_core
+}
+
+# print_owner_link prints a link that makes a passkey for a new address.
+print_owner_link() {
+	local link
+	link=$(as innkeeper innkeeper-core recovery-url --owner 2>>"$LOG_FILE") || die "cannot make a link for the owner; see $LOG_FILE"
+	say "Passkeys belong to an address, and the panel has a new one. Open this link to"
+	say "make a passkey there. It is the first owner's, and works once, within an hour:"
+	say ""
+	say "  $link"
+	say ""
+	say "For everybody else, make such a link on this server:"
+	say ""
+	say "  sudo -u innkeeper innkeeper-core recovery-url --email ADDRESS"
 }
 
 join_local_agent() {
@@ -907,6 +1159,10 @@ apply_config() {
 		install -m 0640 -o root -g innkeeper -- "$ai_key_file" "$dir/ai-key"
 		args+=(--ai-key-file "$dir/ai-key")
 	fi
+	if [[ -n $smtp_password_file ]]; then
+		install -m 0640 -o root -g innkeeper -- "$smtp_password_file" "$dir/smtp-password"
+		args+=(--smtp-password-file "$dir/smtp-password")
+	fi
 	as innkeeper innkeeper-core setup-answers "${args[@]}" ||
 		die "the setup answers were not stored; fix $config_file and run the installer again"
 }
@@ -921,7 +1177,12 @@ print_setup_link() {
 	link=$(as innkeeper innkeeper-core setup-url 2>"$err") || status=$?
 	if ((status != 0)); then
 		if grep -q "already has an administrator" "$err"; then
-			say "Setup is done. Sign in at $base/"
+			if $address_changed; then
+				print_owner_link
+			else
+				say "Setup is done. Sign in at $base/"
+				[[ -z $no_address ]] || say "$no_address"
+			fi
 			return
 		fi
 		cat "$err" >&2
@@ -934,26 +1195,64 @@ print_setup_link() {
 	if command -v qrencode >/dev/null 2>&1; then
 		qrencode -t ANSIUTF8 -- "$link"
 	fi
-	if [[ $base == http://localhost* ]]; then
+	if [[ $base != http://localhost* ]]; then
+		[[ -z $no_address ]] || say "$no_address"
+	else
 		cat <<EOF
-The panel listens on this server's 127.0.0.1:$DEFAULT_PANEL_PORT only. To open the link from
-your computer, make a tunnel first, then open the link there:
+The panel has no address: it listens on this server's 127.0.0.1:$DEFAULT_PANEL_PORT only.
+${no_address:+$no_address
+}To open the link from your computer, make a tunnel first, then open the link there:
 
   ssh -L $DEFAULT_PANEL_PORT:localhost:$DEFAULT_PANEL_PORT root@${public_ip:-this-server}
 
-Passkeys made on localhost do not work under a domain later. To use a
-domain from the start, run the installer again with --public-url, --tls-cert
-and --tls-key before you open the link.
+Passkeys made on localhost do not work under a name later. To give the panel an
+address from the start, run the installer again with --domain, such as
+--domain panel.example.com, before you open the link.
 EOF
+	fi
+}
+
+# restore_core puts Innkeeper back from its backup, instead of setting it up.
+restore_core() {
+	step "Putting Innkeeper back from its backup"
+	local args=(--kit "$restore_kit" --detach)
+	if [[ -n $backups_at ]]; then args+=(--repository "$backups_at"); fi
+	if [[ -n $s3_access_key ]]; then args+=(--s3-access-key "$s3_access_key"); fi
+	if [[ -n $s3_secret_file ]]; then args+=(--s3-secret-file "$s3_secret_file"); fi
+	if [[ -n $tls_cert ]]; then args+=(--panel-cert "$tls_cert" --panel-key "$tls_key"); fi
+	if $yes; then args+=(--yes); fi
+	innkeeper-core restore "${args[@]}" ||
+		die "Innkeeper was not put back. It is installed: once that is mended, run this again, or \"innkeeper-core restore --kit $restore_kit\""
+	local ports=("$AGENT_PORT") listen
+	listen=$(env_get INNKEEPER_LISTEN)
+	if [[ -n $(env_get INNKEEPER_TLS_CERT) ]]; then ports+=("${listen##*:}"); fi
+	step "Firewall"
+	open_ports "${ports[@]}"
+	start_edge
+	panel_address
+	step "The projects"
+	innkeeper-core restore --follow
+	if $address_changed; then
+		step "The panel's new address"
+		print_owner_link
+	elif [[ -n $no_address ]]; then
+		step "The panel's address"
+		say "$no_address"
+		say "Once that is mended, run the installer again${domain:+ with --domain $domain}."
 	fi
 }
 
 install_main() {
 	install_postgres
 	install_packages innkeeper-agent innkeeper-edge innkeeper
+	if [[ -n $restore_kit ]]; then
+		restore_core
+		return
+	fi
 	configure_core
 	start_core
 	start_edge
+	panel_address
 	join_local_agent
 	apply_config
 	print_setup_link

@@ -47,6 +47,14 @@ type App struct {
 	Settings string `json:"settings,omitempty"`
 	// Storage is Caddy's storage directory, where the certificates are.
 	Storage string `json:"storage,omitempty"`
+	// Accounts is where Caddy keeps its accounts at the CA, if they have no
+	// contact address: the first is then made alone (firstAccount).
+	Accounts string `json:"accounts,omitempty"`
+	// Panel is the host of the panel, PanelSocket where it answers, and
+	// PanelWait how long a request waits until it does.
+	Panel       string         `json:"panel,omitempty"`
+	PanelSocket string         `json:"panel_socket,omitempty"`
+	PanelWait   caddy.Duration `json:"panel_wait,omitempty"`
 
 	key string
 	sh  *shared
@@ -125,7 +133,8 @@ type shared struct {
 	denied  atomic.Int64
 	held    atomic.Int64
 	expired atomic.Int64
-	issuing atomic.Bool
+	// first lets one certificate be asked for alone.
+	first firstAccount
 
 	// mu serialises changes of settings.
 	mu       sync.Mutex
@@ -139,10 +148,30 @@ type shared struct {
 
 	srvMu sync.Mutex
 	srv   *http.Server
+	// ready is closed once Caddy has started whole: the control API's
+	// socket opens with the innkeeper app, which Caddy may start before
+	// its HTTP server, and the requests it waits for until then would
+	// otherwise reach a server still starting (Run closes it).
+	ready     chan struct{}
+	readyOnce sync.Once
+}
+
+// markReady lets the control API answer.
+func (sh *shared) markReady() { sh.readyOnce.Do(func() { close(sh.ready) }) }
+
+// whenReady makes h wait until the edge has started.
+func (sh *shared) whenReady(h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-sh.ready:
+			h.ServeHTTP(w, r)
+		case <-r.Context().Done():
+		}
+	})
 }
 
 func newShared(control, state, settingsFile string) (*shared, error) {
-	sh := &shared{control: control, state: state, settingsFile: settingsFile, table: NewTable()}
+	sh := &shared{control: control, state: state, settingsFile: settingsFile, table: NewTable(), ready: make(chan struct{})}
 	if state != "" {
 		routes, err := readState(state)
 		if err != nil {
@@ -177,7 +206,7 @@ func (sh *shared) start() error {
 		_ = ln.Close()
 		return fmt.Errorf("edge: control API: %w", err)
 	}
-	sh.srv = &http.Server{Handler: sh.controlAPI(), ReadHeaderTimeout: 5 * time.Second}
+	sh.srv = &http.Server{Handler: sh.whenReady(sh.controlAPI()), ReadHeaderTimeout: 5 * time.Second}
 	go func() { _ = sh.srv.Serve(ln) }()
 	return nil
 }
@@ -316,12 +345,17 @@ func writeJSON(path, pattern string, v any) error {
 //	PUT  /settings                  the settings: {"acme_email":…}
 //	GET  /settings                  the settings in use
 //	GET  /certificates              the certificates, soonest to expire first
+//	GET  /traffic                   answers to visitors, counted by host
 //	GET  /status                    counters
 func (sh *shared) controlAPI() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("PUT /routes", func(w http.ResponseWriter, r *http.Request) {
 		var routes []Route
-		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxTable)).Decode(&routes); err != nil {
+		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxTable))
+		// An agent that is newer than this edge may ask for what it cannot do,
+		// such as closing a site: refuse, rather than serve it without.
+		dec.DisallowUnknownFields()
+		if err := dec.Decode(&routes); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
@@ -404,11 +438,15 @@ func (sh *shared) controlAPI() http.Handler {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(certs)
 	})
+	mux.HandleFunc("GET /traffic", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(sh.table.traffic.report())
+	})
 	mux.HandleFunc("GET /status", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(edgeapi.Status{
 			Hosts:        sh.table.Len(),
-			Issuing:      sh.issuing.Load(),
+			Issuing:      true,
 			CertsAllowed: sh.allowed.Load(),
 			CertsDenied:  sh.denied.Load(),
 			Held:         sh.held.Load(),

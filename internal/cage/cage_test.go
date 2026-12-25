@@ -54,6 +54,12 @@ func TestBuild(t *testing.T) {
 	if got := a[len(a)-2:]; !slices.Equal(got, []string{"--", "/usr/lib/openssh/sftp-server"}) {
 		t.Errorf("the command is %q", got)
 	}
+	if !slices.Equal(p.Command, []string{"/usr/lib/openssh/sftp-server"}) || len(p.Options()) != len(a)-2 {
+		t.Errorf("command %q, options end %q", p.Command, p.Options()[len(p.Options())-2:])
+	}
+	if !slices.ContainsFunc(pairs(a, "--chdir", 1), func(p []string) bool { return p[0] == "/home/jdoe" }) {
+		t.Errorf("starts in %q", pairs(a, "--chdir", 1))
+	}
 	if !slices.ContainsFunc(pairs(a, "--symlink", 2), func(p []string) bool { return p[0] == "usr/bin" && p[1] == "/bin" }) {
 		t.Errorf("/bin is not a link to usr/bin: %q", pairs(a, "--symlink", 2))
 	}
@@ -61,8 +67,14 @@ func TestBuild(t *testing.T) {
 		t.Errorf("/lib is not shown: %q", pairs(a, "--ro-bind", 2))
 	}
 	for _, p := range pairs(a, "--ro-bind-try", 2) {
-		if strings.Contains(p[0], "shadow") || strings.Contains(p[0], "innkeeper") || p[0] == "/etc/passwd" {
+		if strings.Contains(p[0], "shadow") || strings.HasPrefix(p[0], "/etc/innkeeper") || p[0] == "/etc/passwd" {
 			t.Errorf("the cage shows %s", p[0])
+		}
+	}
+	// The runtimes and Remi's PHP, read-only, where they are.
+	for _, d := range []string{"/opt/innkeeper/runtimes", "/opt/remi", "/etc/opt/remi"} {
+		if !slices.ContainsFunc(pairs(a, "--ro-bind-try", 2), func(p []string) bool { return p[0] == d && p[1] == d }) {
+			t.Errorf("%s is not shown", d)
 		}
 	}
 
@@ -78,13 +90,20 @@ func TestBuild(t *testing.T) {
 			t.Errorf("%s is not private", d)
 		}
 	}
-	// Only the account's own runtime directory is shown in /run/user.
-	run := pairs(a, "--bind-try", 2)
-	if len(run) != 1 || run[0][0] != "/run/user/100001" || run[0][1] != "/run/user/100001" {
-		t.Errorf("runtime directory binds: %q", run)
+	if !slices.ContainsFunc(pairs(a, "--symlink", 2), func(p []string) bool { return p[0] == "/run" && p[1] == "/var/run" }) {
+		t.Errorf("/var/run is not a link to /run: %q", pairs(a, "--symlink", 2))
+	}
+	// The cage's runtime directory is its own, in its private /run: the
+	// account's real one, where a user manager would keep its sockets, is
+	// not shown (ADR-0024, decision 3).
+	if run := pairs(a, "--bind-try", 2); len(run) != 0 {
+		t.Errorf("binds: %q", run)
+	}
+	if !slices.ContainsFunc(pairs(a, "--dir", 1), func(p []string) bool { return p[0] == "/run/user/100001" }) {
+		t.Error("no runtime directory")
 	}
 	if i, j := slices.Index(a, "/run"), slices.Index(a, "/run/user/100001"); i < 0 || j < i {
-		t.Error("the runtime directory is bound before /run is replaced")
+		t.Error("the runtime directory is made before /run is replaced")
 	}
 	// Only the account's own cgroup is shown in /sys.
 	var sys [][]string
@@ -109,6 +128,9 @@ func TestBuild(t *testing.T) {
 	}
 	if _, ok := env["BAD=NAME"]; ok {
 		t.Errorf("an invalid name was passed: %v", env)
+	}
+	if env["PATH"] != DefaultPath {
+		t.Errorf("PATH = %q", env["PATH"])
 	}
 
 	// The files: passwd, group and the filter, in that order.
@@ -136,8 +158,22 @@ func TestBuildSockets(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := os.WriteFile(filepath.Join(root, "var/lib/mysql/mysql.sock"), nil, 0o644); err != nil { //nolint:gosec // test file
+	old := filepath.Join(root, "var/lib/mysql/mysql.sock")
+	if err := os.Symlink("/run/mysqld/mysqld.sock", old); err != nil {
 		t.Fatal(err)
+	}
+	links := func() []string {
+		t.Helper()
+		p, err := Build(jdoe, nil, Options{Root: root})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, b := range pairs(p.Args, "--symlink", 2) {
+			if b[1] == oldSocket {
+				return b
+			}
+		}
+		return nil
 	}
 	shown := func() []string {
 		t.Helper()
@@ -154,8 +190,21 @@ func TestBuildSockets(t *testing.T) {
 		return out
 	}
 	// /run/postgresql is missing.
-	if got := shown(); !slices.Equal(got, []string{"/run/mysqld", "/var/lib/mysql/mysql.sock"}) {
+	if got := shown(); !slices.Equal(got, []string{"/run/mysqld"}) {
 		t.Errorf("sockets shown: %q", got)
+	}
+	// The old place of MariaDB's socket leads into its folder, in the cage too,
+	// and nowhere else.
+	if got := links(); !slices.Equal(got, []string{"/run/mysqld/mysqld.sock", oldSocket}) {
+		t.Errorf("links: %q", got)
+	}
+	for _, to := range []string{"/etc/shadow", "../../../run/mysqld/mysqld.sock"} {
+		if err := errors.Join(os.Remove(old), os.Symlink(to, old)); err != nil {
+			t.Fatal(err)
+		}
+		if got := links(); got != nil {
+			t.Errorf("a link to %s: %q", to, got)
+		}
 	}
 
 	// A socket in a directory the account may not enter. Root enters
@@ -163,12 +212,14 @@ func TestBuildSockets(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("root can reach every path; run as another user to check an unreachable socket")
 	}
-	if err := os.Chmod(filepath.Join(root, "var/lib/mysql"), 0o000); err != nil {
-		t.Fatal(err)
+	for _, d := range []string{"var/lib/mysql", "run"} {
+		if err := os.Chmod(filepath.Join(root, d), 0o000); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.Chmod(filepath.Join(root, d), 0o755) })
 	}
-	t.Cleanup(func() { _ = os.Chmod(filepath.Join(root, "var/lib/mysql"), 0o755) })
-	if got := shown(); !slices.Equal(got, []string{"/run/mysqld"}) {
-		t.Errorf("sockets shown with /var/lib/mysql closed: %q", got)
+	if got := shown(); len(got) != 0 || links() != nil {
+		t.Errorf("shown with the folders closed: %q, %q", got, links())
 	}
 }
 
@@ -334,4 +385,90 @@ func filterChild(dir string) {
 	}
 	report("file", err)
 	os.Exit(0)
+}
+
+// TestBuildFolder checks the folder a command starts in, and a PATH of the
+// caller's.
+func TestBuildFolder(t *testing.T) {
+	p, err := Build(jdoe, []string{"node", "server.js"}, Options{
+		Dir: "/home/jdoe/apps/api", Env: map[string]string{"PATH": "/opt/node/bin:/usr/bin", "HOME": "/elsewhere"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	env := map[string]string{}
+	for _, p := range pairs(p.Args, "--setenv", 2) {
+		env[p[0]] = p[1]
+	}
+	if env["PATH"] != "/opt/node/bin:/usr/bin" || env["HOME"] != "/home/jdoe" {
+		t.Errorf("environment = %v", env)
+	}
+	if got := pairs(p.Args, "--chdir", 1); len(got) != 1 || got[0][0] != "/home/jdoe/apps/api" {
+		t.Errorf("starts in %q", got)
+	}
+	for _, dir := range []string{"/home/other", "/home/jdoe2", "/home/jdoe/../other", "apps", "/home/jdoe/"} {
+		if _, err := Build(jdoe, nil, Options{Dir: dir}); err == nil {
+			t.Errorf("Build with folder %q passed", dir)
+		}
+	}
+}
+
+func TestService(t *testing.T) {
+	s := Service{Command: "npm start", Folder: "/home/jdoe/app", Env: map[string]string{"B": "2", "A": "line\nnext\x01"}}
+	b := s.Marshal()
+	if string(b) != string(s.Marshal()) {
+		t.Error("Marshal is not stable")
+	}
+	got, err := ReadService(strings.NewReader(string(b)))
+	if err != nil || got.Command != s.Command || got.Folder != s.Folder || got.Env["A"] != s.Env["A"] || len(got.Env) != 2 {
+		t.Errorf("ReadService = %+v, %v", got, err)
+	}
+	if (Service{Command: "ls"}).line() != "ls" {
+		t.Error("a command without a folder")
+	}
+	for name, in := range map[string]string{
+		"no command":    `{"command":" ","folder":"/home/jdoe"}`,
+		"unknown field": `{"command":"x","folder":"/home/jdoe","user":"root"}`,
+		"not JSON":      `command=x`,
+		"too large":     `{"command":"` + strings.Repeat("x", maxService) + `"}`,
+	} {
+		if _, err := ReadService(strings.NewReader(in)); err == nil {
+			t.Errorf("%s: read", name)
+		}
+	}
+}
+
+// TestServiceFolder runs commands in a login shell whose profile goes
+// elsewhere, as people's profiles do.
+func TestServiceFolder(t *testing.T) {
+	if _, err := os.Stat(Shell); err != nil {
+		t.Skip("no bash")
+	}
+	home := t.TempDir()
+	folder := filepath.Join(home, "it's an app")
+	if err := os.Mkdir(folder, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, ".bash_profile"), []byte("cd /\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	run := func(s Service) (string, error) {
+		cmd := exec.CommandContext(t.Context(), Shell, "-l", "-c", s.line()) //nolint:gosec // this test's own commands
+		cmd.Env, cmd.Dir = []string{"HOME=" + home, "PATH=/usr/bin:/bin"}, home
+		out, err := cmd.Output()
+		return strings.TrimSpace(string(out)), err
+	}
+	for _, command := range []string{"pwd", "true && pwd", "echo x >/dev/null; pwd"} {
+		if got, err := run(Service{Command: command, Folder: folder}); err != nil || got != folder {
+			t.Errorf("%s: in %q, %v", command, got, err)
+		}
+	}
+	// The shell gives its place to the command.
+	if got, err := run(Service{Command: "ps -o comm= -p $$", Folder: folder}); err != nil || got != "ps" {
+		t.Errorf("the command's process is %q, %v", got, err)
+	}
+	// Nothing runs elsewhere when its folder went.
+	if got, err := run(Service{Command: "pwd", Folder: folder + "/gone"}); err == nil || got != "" {
+		t.Errorf("without its folder it ran in %q", got)
+	}
 }

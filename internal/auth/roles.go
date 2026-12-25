@@ -18,13 +18,16 @@ const (
 	PermHostingManage  = "hosting.manage"
 	PermSettingsRead   = "settings.read"
 	PermSettingsManage = "settings.manage"
+	// PermRecoveryKit is an owner's: the kit opens all backups, wherever they
+	// are, for as long as they are kept.
+	PermRecoveryKit = "recovery.kit"
 )
 
 // permissions lists every known permission. A method that names another one
 // is refused, and the control plane does not start.
 var permissions = []string{
 	PermStaffRead, PermStaffManage, PermAuditRead, PermJobsRead, PermJobsManage, PermNodesRead, PermNodesManage,
-	PermHostingRead, PermHostingManage, PermSettingsRead, PermSettingsManage,
+	PermHostingRead, PermHostingManage, PermSettingsRead, PermSettingsManage, PermRecoveryKit,
 }
 
 // KnownPermission reports whether p is a permission the control plane knows.
@@ -55,7 +58,7 @@ var roles = []Role{
 		Description: "Full control of the installation, including staff and roles.",
 		Permissions: []string{
 			PermStaffRead, PermStaffManage, PermAuditRead, PermJobsRead, PermJobsManage, PermNodesRead, PermNodesManage,
-			PermHostingRead, PermHostingManage, PermSettingsRead, PermSettingsManage,
+			PermHostingRead, PermHostingManage, PermSettingsRead, PermSettingsManage, PermRecoveryKit,
 		},
 	},
 	{

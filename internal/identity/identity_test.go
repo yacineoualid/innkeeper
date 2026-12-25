@@ -14,6 +14,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -68,6 +69,8 @@ type harness struct {
 	ts    *httptest.Server
 	// adminKey is the first administrator's passkey, once created.
 	adminKey passkey
+	// wrong counts the calls with a wrong passkey, link or token.
+	wrong *atomic.Int32
 }
 
 // browser is an HTTP client with its own cookies.
@@ -96,7 +99,17 @@ func newHarness(t *testing.T) *harness {
 	if err != nil {
 		t.Fatal(err)
 	}
+	wrong := &atomic.Int32{}
 	srv, err := core.New(core.Config{
+		Interceptors: []connect.ServerInterceptor{func(next connect.ServerFunc) connect.ServerFunc {
+			return func(ctx context.Context, spec connect.Spec, stream connect.ServerStream) error {
+				err := next(ctx, spec, stream)
+				if identity.WrongCredential(err) {
+					wrong.Add(1)
+				}
+				return err
+			}
+		}},
 		Authenticator: svc,
 		// Tests make many anonymous calls from one address; core's tests
 		// cover the default limit.
@@ -111,7 +124,7 @@ func newHarness(t *testing.T) *harness {
 	}
 	ts := httptest.NewTLSServer(srv.Handler())
 	t.Cleanup(ts.Close)
-	return &harness{t: t, store: s, svc: svc, clock: clk, ts: ts}
+	return &harness{t: t, store: s, svc: svc, clock: clk, ts: ts, wrong: wrong}
 }
 
 func (h *harness) browser() *browser {
@@ -506,22 +519,54 @@ func TestCeremonyExpires(t *testing.T) {
 	wantCode(t, "expired ceremony", err, connect.CodeFailedPrecondition)
 }
 
-func TestCeremonyCap(t *testing.T) {
+// TestStrangersSignIns: strangers begin sign-ins without end. The table stays
+// small, and neither somebody who signs in meanwhile nor a ceremony of another
+// kind is pushed out.
+func TestStrangersSignIns(t *testing.T) {
 	h := newHarness(t)
 	b := h.browser()
-	if _, err := h.store.Pool().Exec(context.Background(),
-		`INSERT INTO webauthn_ceremonies (kind, session_data, expires_at)
-		 SELECT 'sign_in', '{}', $1 FROM generate_series(1, $2)`,
-		h.clock.Now().Add(identity.CeremonyTTL), identity.MaxOpenCeremonies); err != nil {
+	pk := h.createFirstAdmin(b)
+	bg := context.Background()
+	strangers := func(n int) {
+		t.Helper()
+		if _, err := h.store.Pool().Exec(bg,
+			`INSERT INTO webauthn_ceremonies (kind, session_data, expires_at)
+			 SELECT 'sign_in', '{}', $1 FROM generate_series(1, $2)`,
+			h.clock.Now().Add(identity.CeremonyTTL), n); err != nil {
+			t.Fatal(err)
+		}
+	}
+	count := func(kind string) (n int) {
+		t.Helper()
+		if err := h.store.Pool().QueryRow(bg, `SELECT count(*) FROM webauthn_ceremonies WHERE kind = $1`, kind).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	if _, err := h.store.Pool().Exec(bg,
+		`INSERT INTO webauthn_ceremonies (kind, session_data, expires_at) VALUES ('verify', '{}', $1)`,
+		h.clock.Now().Add(time.Minute)); err != nil {
 		t.Fatal(err)
 	}
-	_, err := b.auth.BeginSignIn(context.Background(), &identityv1.BeginSignInRequest{})
-	wantCode(t, "begin with too many open ceremonies", err, connect.CodeResourceExhausted)
+	strangers(identity.MaxOpenSignIns + 50)
 
-	// Expired ceremonies are cleared, which makes room again.
-	h.clock.Advance(identity.CeremonyTTL + time.Second)
-	if _, err := b.auth.BeginSignIn(context.Background(), &identityv1.BeginSignInRequest{}); err != nil {
-		t.Fatalf("begin after expiry: %v", err)
+	h.clock.Advance(time.Second)
+	ceremony, answer := b.beginSignIn(t, pk, panel)
+	if n := count("sign_in"); n != identity.MaxOpenSignIns {
+		t.Errorf("%d sign-ins are open, want %d", n, identity.MaxOpenSignIns)
+	}
+	if n := count("verify"); n != 1 {
+		t.Error("a sign-in pushed out a ceremony of another kind")
+	}
+
+	// While somebody uses their passkey, more come.
+	h.clock.Advance(time.Second)
+	strangers(identity.MaxOpenSignIns / 2)
+	if _, err := h.browser().auth.BeginSignIn(bg, &identityv1.BeginSignInRequest{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.finishSignIn(ceremony, answer); err != nil {
+		t.Errorf("sign in while strangers begin many: %v", err)
 	}
 }
 

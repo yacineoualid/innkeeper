@@ -1,6 +1,6 @@
 # 0009. Identity: passkeys, sessions and first-admin setup
 
-- **Status**: Accepted (2026-12-09). The open question at the end is still open.
+- **Status**: Accepted (2026-12-09). [ADR-0030](0030-the-exit-check-and-the-first-release.md) answers the open question at the end.
 - **Date**: 2026-12-06
 
 ## Context

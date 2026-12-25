@@ -1,0 +1,63 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.hosting.v1;
+
+import "innkeeper/options/v1/options.proto";
+
+// TerminalService runs a shell as a project's user on its server, in its
+// cage, for the panel's terminal (ADR-0024, decision 5). What the terminal
+// shows comes as a stream; what is typed goes up in small calls. Opening
+// and closing a terminal are audited; what passes through it is not kept.
+service TerminalService {
+  // OpenTerminal starts a shell and streams what it shows until it ends,
+  // the caller goes, it has had no input for 30 minutes, or it has run for
+  // 12 hours. The first message names the session, for input; the last
+  // says why it ended. A person may have 4 terminals open, a server 16.
+  rpc OpenTerminal(OpenTerminalRequest) returns (stream OpenTerminalResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // SendTerminalInput sends what was typed into one of the caller's own
+  // terminals.
+  rpc SendTerminalInput(SendTerminalInputRequest) returns (SendTerminalInputResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // ResizeTerminal gives one of the caller's terminals its new size.
+  rpc ResizeTerminal(ResizeTerminalRequest) returns (ResizeTerminalResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+}
+
+message OpenTerminalRequest {
+  string project_id = 1;
+  // The terminal's size in characters: 10 to 500 columns, 2 to 200 rows.
+  uint32 cols = 2;
+  uint32 rows = 3;
+}
+
+// OpenTerminalResponse is a part of what the terminal shows.
+message OpenTerminalResponse {
+  // In the first message only: the session, for input and resizes.
+  string session_id = 1;
+  bytes data = 2;
+  // In the last message only: the terminal ended, and why.
+  bool ended = 3;
+  string reason = 4;
+}
+
+message SendTerminalInputRequest {
+  string session_id = 1;
+  // At most 64 KiB.
+  bytes data = 2;
+}
+
+message SendTerminalInputResponse {}
+
+message ResizeTerminalRequest {
+  string session_id = 1;
+  uint32 cols = 2;
+  uint32 rows = 3;
+}
+
+message ResizeTerminalResponse {}

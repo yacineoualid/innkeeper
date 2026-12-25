@@ -9,6 +9,8 @@ import (
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	"google.golang.org/protobuf/proto"
+
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	nodev1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/node/v1"
 	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
@@ -91,5 +93,10 @@ func TestReportBytes(t *testing.T) {
 	small := &agentv1.ObjectStatus{Report: &agentv1.ObjectStatus_Edge{Edge: &agentv1.EdgeReport{Hosts: 1}}}
 	if b := reportBytes(small); len(b) == 0 {
 		t.Error("a small report was dropped")
+	}
+	app := &agentv1.ContainerAppReport{Services: []*agentv1.ContainerServiceStatus{{Name: "web", State: agentv1.ContainerServiceStatus_STATE_RUNNING}}}
+	got := &agentv1.ContainerAppReport{}
+	if err := proto.Unmarshal(reportBytes(&agentv1.ObjectStatus{Report: &agentv1.ObjectStatus_ContainerApp{ContainerApp: app}}), got); err != nil || !proto.Equal(got, app) {
+		t.Errorf("a container app's report: %v, %v", got, err)
 	}
 }

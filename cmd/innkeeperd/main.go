@@ -10,6 +10,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"log/slog"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -18,6 +19,8 @@ import (
 	"time"
 
 	"github.com/yacineoualid/innkeeper/internal/agent"
+	"github.com/yacineoualid/innkeeper/internal/agent/backup"
+	"github.com/yacineoualid/innkeeper/internal/agent/podman"
 	"github.com/yacineoualid/innkeeper/internal/logging"
 	"github.com/yacineoualid/innkeeper/internal/version"
 )
@@ -29,6 +32,8 @@ Usage:
                                     the token from the console's Servers page; "-"
                                     reads it from standard input
   innkeeperd run [flags]            Run the agent (systemd starts this)
+  innkeeperd firewall off           Turn Innkeeper's firewall off on this server, as root,
+                                    if it keeps you out
   innkeeperd facts                  Print this server's facts and checks as JSON
   innkeeperd version                Print the version
 `
@@ -57,6 +62,41 @@ func run(args []string) int {
 			return 1
 		}
 		return 0
+	case "container":
+		// The units of container apps' services run this as root (ADR-0026).
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		if err := podman.Main(ctx, args[1:], os.Stderr); err != nil {
+			fmt.Fprintln(os.Stderr, "innkeeperd:", err)
+			return 1
+		}
+		return 0
+	case "backup":
+		// innkeeper-backup@.service runs this as a user of its own (ADR-0028).
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		if err := backup.Main(ctx, args[1:], os.Stderr); err != nil {
+			fmt.Fprintln(os.Stderr, "innkeeperd:", err)
+			return 1
+		}
+		return 0
+	case "rebuild":
+		if err := rebuild(args[1:]); err != nil {
+			fmt.Fprintln(os.Stderr, "innkeeperd:", err)
+			return 1
+		}
+		return 0
+	case "firewall":
+		if len(args) != 2 || args[1] != "off" {
+			fmt.Fprint(os.Stderr, "usage: innkeeperd firewall off (the console turns it on)\n")
+			return 2
+		}
+		if err := agent.TurnFirewallOff(context.Background()); err != nil {
+			fmt.Fprintln(os.Stderr, "innkeeperd: cannot turn the firewall off:", err)
+			return 1
+		}
+		fmt.Println("The firewall is off. It stays so until somebody chooses its settings anew in the console, on the server's page.")
+		return 0
 	case "version":
 		fmt.Println("innkeeperd", version.Get())
 		return 0
@@ -67,6 +107,22 @@ func run(args []string) int {
 		fmt.Fprintf(os.Stderr, "innkeeperd: unknown command %q\n\n%s", args[0], usage)
 		return 2
 	}
+}
+
+// rebuild is for `innkeeper-core restore`, which runs it as root: it says what
+// is on this server, or takes an identity from its input (ADR-0028).
+func rebuild(args []string) error {
+	if len(args) != 1 || args[0] != "look" && args[0] != "identity" {
+		return errors.New("usage: innkeeperd rebuild look|identity (innkeeper-core restore runs these)")
+	}
+	if args[0] == "identity" {
+		return agent.TakeIdentity(os.Stdin, agent.DefaultStateDir)
+	}
+	p, err := agent.Look("/", agent.DefaultStateDir)
+	if err != nil {
+		return err
+	}
+	return json.NewEncoder(os.Stdout).Encode(p)
 }
 
 func runAgent(args []string) int {
@@ -85,6 +141,8 @@ func runAgent(args []string) int {
 		fmt.Fprintln(os.Stderr, "innkeeperd:", err)
 		return 2
 	}
+
+	slog.SetDefault(log) // what the reconcilers say in the background goes there too
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

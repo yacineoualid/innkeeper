@@ -4,12 +4,15 @@ package core
 
 import (
 	"context"
+	"errors"
 	"io"
+	"log"
 	"log/slog"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -118,15 +121,62 @@ func TestGetVersionJSON(t *testing.T) {
 
 func TestCrossSiteRPCRejected(t *testing.T) {
 	ts := newTestServer(t, nil)
-	req, err := http.NewRequest(http.MethodPost, ts.URL+"/rpc/innkeeper.system.v1.SystemService/GetVersion", strings.NewReader("{}"))
+	// A page with the same ending is another site too, such as the previews
+	// under a name of the free service that the panel has.
+	for from, want := range map[string]int{"cross-site": http.StatusForbidden, "same-site": http.StatusForbidden, "same-origin": http.StatusOK} {
+		req, err := http.NewRequest(http.MethodPost, ts.URL+"/rpc/innkeeper.system.v1.SystemService/GetVersion", strings.NewReader("{}"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Sec-Fetch-Site", from)
+		if res, _ := do(t, req); res.StatusCode != want {
+			t.Errorf("%s POST = %d, want %d", from, res.StatusCode, want)
+		}
+	}
+}
+
+// TestStrangersSendLittle: only somebody who is signed in may send a large
+// request, whether it says how large it is or not. A made-up session does not help.
+func TestStrangersSendLittle(t *testing.T) {
+	s, err := New(Config{Authenticator: cookieAuth{}}, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Sec-Fetch-Site", "cross-site")
-	res, _ := do(t, req)
-	if res.StatusCode != http.StatusForbidden {
-		t.Fatalf("cross-site POST = %d, want 403", res.StatusCode)
+	ts := httptest.NewServer(s.Handler())
+	defer ts.Close()
+	// An unknown field of 100 KB, which the API leaves out.
+	large := `{"padding": "` + strings.Repeat("x", 100_000) + `"}`
+	for _, tt := range []struct {
+		name, body, cookie string
+		chunked            bool
+		want               int
+	}{
+		{"a stranger's small one", "{}", "", false, http.StatusOK},
+		{"a stranger's small one of unknown length", "{}", "", true, http.StatusOK},
+		{"a stranger's large one", large, "", false, http.StatusTooManyRequests},
+		{"a stranger's large one of unknown length", large, "", true, http.StatusTooManyRequests},
+		{"a large one with a made-up session", large, "made-up", false, http.StatusTooManyRequests},
+		{"a large one from somebody", large, "ok", false, http.StatusOK},
+		{"a large one of unknown length from somebody", large, "ok", true, http.StatusOK},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var body io.Reader = strings.NewReader(tt.body)
+			if tt.chunked {
+				body = struct{ io.Reader }{body}
+			}
+			req, err := http.NewRequest(http.MethodPost, ts.URL+"/rpc/innkeeper.system.v1.SystemService/GetVersion", body)
+			if err != nil {
+				t.Fatal(err)
+			}
+			req.Header.Set("Content-Type", "application/json")
+			if tt.cookie != "" {
+				req.AddCookie(&http.Cookie{Name: "session", Value: tt.cookie})
+			}
+			if res, got := do(t, req); res.StatusCode != tt.want {
+				t.Errorf("answer = %d %.200s, want %d", res.StatusCode, got, tt.want)
+			}
+		})
 	}
 }
 
@@ -250,5 +300,91 @@ func TestPublicCallsAreRateLimited(t *testing.T) {
 	_, err := c.GetVersion(context.Background(), &systemv1.GetVersionRequest{})
 	if code := connect.CodeOf(err); code != connect.CodeResourceExhausted {
 		t.Errorf("call over the default limit: %v, want ResourceExhausted", err)
+	}
+}
+
+// cookieAuth signs in requests whose cookie is "session=ok", and fails on
+// "session=broken".
+type cookieAuth struct{}
+
+func (cookieAuth) Authenticate(_ context.Context, h *connect.Header) (*auth.Principal, error) {
+	switch h.Get("Cookie") {
+	case "session=ok":
+		return &auth.Principal{Email: "ada@example.com"}, nil
+	case "session=broken":
+		return nil, errors.New("database down")
+	}
+	return nil, nil
+}
+
+func TestRoutesGetThePrincipal(t *testing.T) {
+	s, err := New(Config{Authenticator: cookieAuth{}, Routes: map[string]http.Handler{
+		"GET /files/download/{ticket}": http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			who := "nobody"
+			if p, ok := auth.PrincipalFrom(r.Context()); ok {
+				who = p.Email
+			}
+			_, _ = io.WriteString(w, who+" "+r.PathValue("ticket"))
+		}),
+	}}, discardLogger())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts := httptest.NewServer(s.Handler())
+	t.Cleanup(ts.Close)
+	for cookie, want := range map[string]string{"": "nobody t1", "session=ok": "ada@example.com t1"} {
+		req, _ := http.NewRequest(http.MethodGet, ts.URL+"/files/download/t1", nil)
+		if cookie != "" {
+			req.Header.Set("Cookie", cookie)
+		}
+		res, body := do(t, req)
+		if res.StatusCode != http.StatusOK || body != want {
+			t.Errorf("cookie %q: %d %q", cookie, res.StatusCode, body)
+		}
+		if res.Header.Get("Cache-Control") != "no-store" || res.Header.Get("X-Content-Type-Options") != "nosniff" {
+			t.Errorf("cookie %q: headers %v", cookie, res.Header)
+		}
+	}
+	req, _ := http.NewRequest(http.MethodGet, ts.URL+"/files/download/t1", nil)
+	req.Header.Set("Cookie", "session=broken")
+	if res, _ := do(t, req); res.StatusCode != http.StatusServiceUnavailable {
+		t.Errorf("a failed session check: %d", res.StatusCode)
+	}
+}
+
+// A route that sends its headers, then breaks, must reach the client as a
+// broken response, not be asked again: a download's ticket works once.
+func TestRouteFlushesThroughTheMiddleware(t *testing.T) {
+	var calls atomic.Int32
+	s, err := New(Config{Routes: map[string]http.Handler{
+		"GET /files/download/{ticket}": http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			calls.Add(1)
+			w.Header().Set("Content-Length", "100")
+			w.WriteHeader(http.StatusOK)
+			if err := http.NewResponseController(w).Flush(); err != nil {
+				t.Errorf("flush: %v", err)
+			}
+			_, _ = io.WriteString(w, "partial")
+			panic(http.ErrAbortHandler)
+		}),
+	}}, discardLogger())
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewUnstartedServer(s.Handler())
+	srv.Config.ErrorLog = log.New(io.Discard, "", 0)
+	srv.Start()
+	t.Cleanup(srv.Close)
+	res, err := http.Get(srv.URL + "/files/download/t1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = io.ReadAll(res.Body)
+	_ = res.Body.Close()
+	if err == nil {
+		t.Error("a broken response read as whole")
+	}
+	if n := calls.Load(); n != 1 {
+		t.Errorf("the route ran %d times", n)
 	}
 }

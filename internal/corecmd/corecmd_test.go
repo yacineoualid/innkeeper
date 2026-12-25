@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -45,8 +46,12 @@ func TestBadArguments(t *testing.T) {
 		{"--env-file", "", "--email", "a@example.com"}, // a recovery-url flag
 		{"recovery-url", "--env-file", ""},             // no address
 		{"join-token", "--env-file", ""},               // no roles
-		{"setup-answers", "--env-file", ""},            // no file
-		{"--env-file", "", "--file", "setup.yaml"},     // a setup-answers flag
+		{"backup-access", "--env-file", ""},            // no project
+		{"guard", "--env-file", ""},                    // nothing to do
+		{"guard", "unban", "--env-file", ""},           // no address
+		{"guard", "unban", "example.com", "--env-file", ""},
+		{"setup-answers", "--env-file", ""},        // no file
+		{"--env-file", "", "--file", "setup.yaml"}, // a setup-answers flag
 		{"--env-file", "", "--agent-address", "nonsense"},
 	} {
 		if code, _, _ := run(t, args...); code != 2 {
@@ -135,6 +140,26 @@ func TestRecoveryURL(t *testing.T) {
 	code, out, stderr = run(t, append(args, "--email", "Ada@Example.com")...)
 	if code != 0 || !strings.HasPrefix(out, "https://panel.example.com/recover#token=") {
 		t.Fatalf("recovery-url = %d %q %s", code, out, stderr)
+	}
+}
+
+func TestRecoveryURLArguments(t *testing.T) {
+	for _, args := range [][]string{{"recovery-url"}, {"recovery-url", "--owner", "--email", "ada@example.com"}} {
+		if code, _, stderr := run(t, append(args, "--env-file", "")...); code != 2 || !strings.Contains(stderr, "--email or --owner") {
+			t.Errorf("%v: %d %s", args, code, stderr)
+		}
+	}
+}
+
+func TestPanelHost(t *testing.T) {
+	for u, want := range map[string]string{
+		"https://panel.example.com": "panel.example.com", "https://panel.example.com:8443": "panel.example.com",
+		"https://panel.203-0-113-5.sslip.io": "panel.203-0-113-5.sslip.io",
+		"http://localhost:8443":              "", "http://127.0.0.1:8443": "", "https://[2001:db8::1]:8443": "", "": "", "::": "",
+	} {
+		if got := panelHost(u); got != want {
+			t.Errorf("%q: %q, want %q", u, got, want)
+		}
 	}
 }
 
@@ -249,7 +274,16 @@ func TestSetupAnswers(t *testing.T) {
 		t.Errorf("the AI key was not stored: %v", err)
 	}
 
+	smtp := write("smtp.key", "s3cret\n")
+	mail := write("mail.yaml", "email: {host: relay.example.com, port: 465, sender: panel@example.com, user: panel}\n")
+	code, _, stderr = run(t, append(args[:len(args)-1:len(args)-1], mail, "--smtp-password-file", smtp)...)
+	if _, err := st.Queries().GetSettingsSecret(ctx, "smtp_password"); code != 0 || err != nil {
+		t.Errorf("setup-answers with a relay = %d %s, %v", code, stderr, err)
+	}
+
 	for _, tt := range []struct{ name, content, want string }{
+		{"relay.yaml", "email: {host: relay.example.com, password: x}\n", "--smtp-password-file"},
+		{"other.yaml", "email: {host: other.example.com, sender: panel@example.com, user: panel}\n", "is another one: give it with --smtp-password-file"},
 		{"unknown.yaml", "purpose: own\nai_key: sk-1\n", "--ai-key-file"},
 		{"bad.yaml", "identity: {hostname: localhost}\n", "identity.hostname"},
 	} {
@@ -268,5 +302,129 @@ func TestReadInput(t *testing.T) {
 	b, err := readInput("-", strings.NewReader("purpose: own\n"))
 	if err != nil || string(b) != "purpose: own\n" {
 		t.Errorf("readInput(-) = %q, %v", b, err)
+	}
+}
+
+func TestGuardUnban(t *testing.T) {
+	dbURL := storetest.NewDatabase(t)
+	unban := func(address string) (int, string, string) {
+		t.Helper()
+		return run(t, "guard", "unban", address, "--env-file", "", "--database-url", dbURL)
+	}
+	if code, out, stderr := unban("192.0.2.7"); code != 0 || out != "192.0.2.7 is not banned.\n" {
+		t.Fatalf("without a ban: %d %q %s", code, out, stderr)
+	}
+	st, err := store.Open(t.Context(), dbURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	if _, err := st.Pool().Exec(t.Context(), "INSERT INTO bans (network, service, failures, began_at, ends_at) VALUES ('192.0.2.7', 'ssh', 5, now(), now() + interval '1 hour')"); err != nil {
+		t.Fatal(err)
+	}
+	if code, out, stderr := unban("192.0.2.7"); code != 0 || !strings.HasPrefix(out, "192.0.2.7 is not banned any longer.") {
+		t.Errorf("with a ban: %d %q %s", code, out, stderr)
+	}
+	var lifted bool
+	if err := st.Pool().QueryRow(t.Context(), "SELECT lifted_at IS NOT NULL FROM bans").Scan(&lifted); err != nil || !lifted {
+		t.Errorf("lifted: %t, %v", lifted, err)
+	}
+}
+
+func TestBackupAccess(t *testing.T) {
+	dbURL := storetest.NewDatabase(t)
+	kek := filepath.Join(t.TempDir(), "kek")
+	args := []string{"backup-access", "--env-file", "", "--database-url", dbURL, "--key-file", kek, "--project"}
+	if code, _, stderr := run(t, append(args, "alice")...); code != 1 || !strings.Contains(stderr, "key-encryption key") {
+		t.Errorf("without the key = %d %s", code, stderr)
+	}
+	keyring, _, err := secrets.LoadOrCreate(kek)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if code, out, stderr := run(t, append(args, "alice")...); code != 1 || out != "" || !strings.Contains(stderr, `no project named \"alice\" was ever backed up`) {
+		t.Errorf("an unknown project = %d %q %s", code, out, stderr)
+	}
+	st, err := store.Open(t.Context(), dbURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	const repository = "0f7a1a50-5b32-4b8e-9d5e-0a4c9f6d1b11"
+	sealed, err := keyring.Seal([]byte("the-password"), []byte("innkeeper/backups/repository/"+repository))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var account string
+	if err := st.Pool().QueryRow(t.Context(), `WITH n AS (INSERT INTO nodes (id, name, roles, enrolled_at, cert_serial, cert_expires_at, facts)
+  VALUES (gen_random_uuid(), 'main', '{web}', now(), 's', now(), '{}') RETURNING id),
+a AS (INSERT INTO hosting_accounts (name, node_id, cpu_percent, memory_bytes, processes, created_at, updated_at) SELECT 'alice', id, 1, 1, 1, now(), now() FROM n RETURNING id),
+p AS (INSERT INTO backup_places (kind, directory, created_at, updated_at) VALUES ('directory', '/srv/it''s here', now(), now()) RETURNING id),
+r AS (INSERT INTO backup_repositories (id, account_id, place_id, password_sealed, created_at) SELECT $1, a.id, p.id, $2, now() FROM a, p)
+SELECT id::text FROM a`, repository, sealed).Scan(&account); err != nil {
+		t.Fatal(err)
+	}
+	want := "# alice, in /srv/it's here\nexport RESTIC_REPOSITORY='/srv/it'\\''s here/projects/" + account + "'\nexport RESTIC_PASSWORD='the-password'\n"
+	if code, out, stderr := run(t, append(args, "alice")...); code != 0 || out != want {
+		t.Errorf("backup-access = %d %s\n%s", code, out, stderr)
+	}
+}
+
+// TestRecoveryKit: the command prints the kit, and an update of the database is
+// preceded by a copy of it.
+func TestRecoveryKit(t *testing.T) {
+	dbURL, dir := storetest.NewDatabase(t), t.TempDir()
+	kek := filepath.Join(dir, "kek")
+	args := []string{"--env-file", "", "--database-url", dbURL, "--key-file", kek, "--public-url", "https://panel.example.com"}
+	if _, _, err := secrets.LoadOrCreate(kek); err != nil {
+		t.Fatal(err)
+	}
+	if code, out, stderr := run(t, append([]string{"recovery-kit"}, args...)...); code != 1 || out != "" || !strings.Contains(stderr, "there is no place for backups") {
+		t.Errorf("without a place = %d %q %s", code, out, stderr)
+	}
+	answers := filepath.Join(dir, "setup.yaml")
+	if err := os.WriteFile(answers, []byte("backups: {target: local, local_path: /mnt/disk/backups}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, stderr := run(t, append([]string{"setup-answers", "--file", answers}, args...)...); code != 0 {
+		t.Fatalf("setup-answers = %d %s", code, stderr)
+	}
+	code, first, stderr := run(t, append([]string{"recovery-kit"}, args...)...)
+	if code != 0 || !strings.HasPrefix(first, "INNKEEPER RECOVERY KIT\n\nFor       https://panel.example.com\n") || !strings.Contains(first, "\n    /mnt/disk/backups/control-plane/") {
+		t.Errorf("recovery-kit = %d %s\n%s", code, first, stderr)
+	}
+	if copies, _ := filepath.Glob(filepath.Join(dir, "copies", "*")); len(copies) != 0 {
+		t.Errorf("copies without an update: %q", copies)
+	}
+
+	st, err := store.Open(t.Context(), dbURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	// As an earlier version leaves the database: the last migration undone.
+	migrations, err := filepath.Glob("../store/migrations/*.sql")
+	if err != nil || len(migrations) == 0 {
+		t.Fatal(migrations, err)
+	}
+	last, err := os.ReadFile(slices.Max(migrations))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, down, _ := strings.Cut(string(last), "-- +goose Down")
+	if _, err := st.Pool().Exec(t.Context(), down+fmt.Sprintf("; DELETE FROM goose_db_version WHERE version_id = %d", len(migrations))); err != nil {
+		t.Fatal(err)
+	}
+	// Without a copy, nothing is changed.
+	t.Setenv("PATH", t.TempDir())
+	if code, _, stderr := run(t, append([]string{"setup-url"}, args...)...); code != 1 || !strings.Contains(stderr, "could not be copied before that: pg_dump is missing") || !strings.Contains(stderr, "INNKEEPER_MIGRATE_WITHOUT_COPY=yes") {
+		t.Errorf("without pg_dump = %d %s", code, stderr)
+	}
+	var version int
+	if err := st.Pool().QueryRow(t.Context(), "SELECT max(version_id) FROM goose_db_version").Scan(&version); err != nil || version != len(migrations)-1 {
+		t.Errorf("the database's version is %d, %v", version, err)
+	}
+	if code, _, stderr := run(t, append([]string{"setup-url", "--migrate-without-copy"}, args...)...); code != 0 || !strings.Contains(stderr, "without a copy of it") {
+		t.Errorf("without pg_dump, on purpose = %d %s", code, stderr)
 	}
 }

@@ -13,6 +13,10 @@ Type=exec
 ExecStart=/usr/bin/innkeeperd run --log-format json
 Restart=always
 RestartSec=5s
+# Only the agent is told to stop, and then ends its own programs. If systemd
+# ended them all at once, the agent could take a restore that was cut off for
+# one that failed.
+KillMode=mixed
 StateDirectory=innkeeper/agent
 StateDirectoryMode=0700
 UMask=0077

@@ -38,6 +38,8 @@ const (
 	// HostingServiceRemoveAccountProcedure is the procedure name of the HostingService's RemoveAccount
 	// RPC.
 	HostingServiceRemoveAccountProcedure = "/innkeeper.hosting.v1.HostingService/RemoveAccount"
+	// HostingServiceKeepAccountProcedure is the procedure name of the HostingService's KeepAccount RPC.
+	HostingServiceKeepAccountProcedure = "/innkeeper.hosting.v1.HostingService/KeepAccount"
 )
 
 var (
@@ -70,6 +72,13 @@ var (
 			Procedure:  HostingServiceRemoveAccountProcedure,
 		}
 	})
+	hostingServiceKeepAccountSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_hosting_proto.Services().ByName("HostingService").Methods().ByName("KeepAccount"),
+			Procedure:  HostingServiceKeepAccountProcedure,
+		}
+	})
 )
 
 // HostingServiceClient is a client for the innkeeper.hosting.v1.HostingService service.
@@ -84,8 +93,13 @@ type HostingServiceClient interface {
 	// FailedPrecondition when the account's server was removed.
 	UpdateAccount(context.Context, *v1.UpdateAccountRequest) (*v1.UpdateAccountResponse, error)
 	// RemoveAccount removes an account: its server deletes the Linux user,
-	// its home directory and its limits.
+	// its home directory and its limits. If there is a place for backups, a last
+	// one is made first (ADR-0028, decision 12): the account goes once that is
+	// done, and stays if it fails. The account's backups are kept for 30 days
+	// (innkeeper.backup.v1, ListRemovedProjects).
 	RemoveAccount(context.Context, *v1.RemoveAccountRequest) (*v1.RemoveAccountResponse, error)
+	// KeepAccount keeps an account that waits for its last backup to be removed.
+	KeepAccount(context.Context, *v1.KeepAccountRequest) (*v1.KeepAccountResponse, error)
 }
 
 // NewHostingServiceClient constructs a client for the innkeeper.hosting.v1.HostingService service.
@@ -106,8 +120,13 @@ type HostingServiceHandler interface {
 	// FailedPrecondition when the account's server was removed.
 	UpdateAccount(context.Context, *v1.UpdateAccountRequest) (*v1.UpdateAccountResponse, error)
 	// RemoveAccount removes an account: its server deletes the Linux user,
-	// its home directory and its limits.
+	// its home directory and its limits. If there is a place for backups, a last
+	// one is made first (ADR-0028, decision 12): the account goes once that is
+	// done, and stays if it fails. The account's backups are kept for 30 days
+	// (innkeeper.backup.v1, ListRemovedProjects).
 	RemoveAccount(context.Context, *v1.RemoveAccountRequest) (*v1.RemoveAccountResponse, error)
+	// KeepAccount keeps an account that waits for its last backup to be removed.
+	KeepAccount(context.Context, *v1.KeepAccountRequest) (*v1.KeepAccountResponse, error)
 }
 
 // RegisterHostingServiceHandler registers svc as the innkeeper.hosting.v1.HostingService
@@ -119,6 +138,7 @@ func RegisterHostingServiceHandler(server *connect.Server, svc HostingServiceHan
 		connect.Method{Spec: hostingServiceCreateAccountSpec(), Handler: adapter.createAccount},
 		connect.Method{Spec: hostingServiceUpdateAccountSpec(), Handler: adapter.updateAccount},
 		connect.Method{Spec: hostingServiceRemoveAccountSpec(), Handler: adapter.removeAccount},
+		connect.Method{Spec: hostingServiceKeepAccountSpec(), Handler: adapter.keepAccount},
 	)
 }
 
@@ -139,6 +159,10 @@ func (UnimplementedHostingServiceHandler) UpdateAccount(context.Context, *v1.Upd
 
 func (UnimplementedHostingServiceHandler) RemoveAccount(context.Context, *v1.RemoveAccountRequest) (*v1.RemoveAccountResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.HostingService.RemoveAccount is not implemented")
+}
+
+func (UnimplementedHostingServiceHandler) KeepAccount(context.Context, *v1.KeepAccountRequest) (*v1.KeepAccountResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.HostingService.KeepAccount is not implemented")
 }
 
 type hostingServiceClient struct {
@@ -172,6 +196,14 @@ func (c *hostingServiceClient) UpdateAccount(ctx context.Context, req *v1.Update
 func (c *hostingServiceClient) RemoveAccount(ctx context.Context, req *v1.RemoveAccountRequest) (*v1.RemoveAccountResponse, error) {
 	var res v1.RemoveAccountResponse
 	if err := c.client.CallUnary(ctx, hostingServiceRemoveAccountSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *hostingServiceClient) KeepAccount(ctx context.Context, req *v1.KeepAccountRequest) (*v1.KeepAccountResponse, error) {
+	var res v1.KeepAccountResponse
+	if err := c.client.CallUnary(ctx, hostingServiceKeepAccountSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -221,6 +253,18 @@ func (h hostingServiceHandler) removeAccount(ctx context.Context, _ connect.Spec
 		return err
 	}
 	res, err := h.svc.RemoveAccount(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h hostingServiceHandler) keepAccount(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.KeepAccountRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.KeepAccount(ctx, &req)
 	if err != nil {
 		return err
 	}

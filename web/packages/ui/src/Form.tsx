@@ -58,12 +58,13 @@ export function Field({
   );
 }
 
-/** A labelled text area. */
+/** A labelled text area. Its class adds to the look of the area itself, such as a font for code. */
 export function TextArea({
   id: givenId,
   label,
   hint,
   error,
+  className,
   ...area
 }: { label: string; hint?: string; error?: string } & ComponentProps<"textarea">) {
   const generated = useId();
@@ -77,7 +78,7 @@ export function TextArea({
         id={id}
         aria-describedby={describedBy(id, hint, error)}
         aria-invalid={error ? true : undefined}
-        className={control}
+        className={cx(control, className)}
         {...area}
       />
       <Help id={id} hint={hint} error={error} />

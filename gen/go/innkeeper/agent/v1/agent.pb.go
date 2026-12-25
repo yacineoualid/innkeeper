@@ -9,11 +9,13 @@
 package agentv1
 
 import (
+	v11 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/firewall/v1"
 	v1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/node/v1"
 	_ "github.com/yacineoualid/innkeeper/gen/go/innkeeper/options/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	durationpb "google.golang.org/protobuf/types/known/durationpb"
+	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -88,6 +90,427 @@ func (x ObjectState) Number() protoreflect.EnumNumber {
 // Deprecated: Use ObjectState.Descriptor instead.
 func (ObjectState) EnumDescriptor() ([]byte, []int) {
 	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{0}
+}
+
+// SiteLog is one of a site's logs.
+type SiteLog int32
+
+const (
+	SiteLog_SITE_LOG_UNSPECIFIED SiteLog = 0
+	SiteLog_SITE_LOG_ACCESS      SiteLog = 1
+	SiteLog_SITE_LOG_ERROR       SiteLog = 2
+)
+
+// Enum value maps for SiteLog.
+var (
+	SiteLog_name = map[int32]string{
+		0: "SITE_LOG_UNSPECIFIED",
+		1: "SITE_LOG_ACCESS",
+		2: "SITE_LOG_ERROR",
+	}
+	SiteLog_value = map[string]int32{
+		"SITE_LOG_UNSPECIFIED": 0,
+		"SITE_LOG_ACCESS":      1,
+		"SITE_LOG_ERROR":       2,
+	}
+)
+
+func (x SiteLog) Enum() *SiteLog {
+	p := new(SiteLog)
+	*p = x
+	return p
+}
+
+func (x SiteLog) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (SiteLog) Descriptor() protoreflect.EnumDescriptor {
+	return file_innkeeper_agent_v1_agent_proto_enumTypes[1].Descriptor()
+}
+
+func (SiteLog) Type() protoreflect.EnumType {
+	return &file_innkeeper_agent_v1_agent_proto_enumTypes[1]
+}
+
+func (x SiteLog) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use SiteLog.Descriptor instead.
+func (SiteLog) EnumDescriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{1}
+}
+
+type BackupFileType int32
+
+const (
+	BackupFileType_BACKUP_FILE_TYPE_UNSPECIFIED BackupFileType = 0
+	BackupFileType_BACKUP_FILE_TYPE_FILE        BackupFileType = 1
+	BackupFileType_BACKUP_FILE_TYPE_FOLDER      BackupFileType = 2
+	BackupFileType_BACKUP_FILE_TYPE_LINK        BackupFileType = 3
+	// A FIFO, a socket or a device, which is not put back.
+	BackupFileType_BACKUP_FILE_TYPE_OTHER BackupFileType = 4
+)
+
+// Enum value maps for BackupFileType.
+var (
+	BackupFileType_name = map[int32]string{
+		0: "BACKUP_FILE_TYPE_UNSPECIFIED",
+		1: "BACKUP_FILE_TYPE_FILE",
+		2: "BACKUP_FILE_TYPE_FOLDER",
+		3: "BACKUP_FILE_TYPE_LINK",
+		4: "BACKUP_FILE_TYPE_OTHER",
+	}
+	BackupFileType_value = map[string]int32{
+		"BACKUP_FILE_TYPE_UNSPECIFIED": 0,
+		"BACKUP_FILE_TYPE_FILE":        1,
+		"BACKUP_FILE_TYPE_FOLDER":      2,
+		"BACKUP_FILE_TYPE_LINK":        3,
+		"BACKUP_FILE_TYPE_OTHER":       4,
+	}
+)
+
+func (x BackupFileType) Enum() *BackupFileType {
+	p := new(BackupFileType)
+	*p = x
+	return p
+}
+
+func (x BackupFileType) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (BackupFileType) Descriptor() protoreflect.EnumDescriptor {
+	return file_innkeeper_agent_v1_agent_proto_enumTypes[2].Descriptor()
+}
+
+func (BackupFileType) Type() protoreflect.EnumType {
+	return &file_innkeeper_agent_v1_agent_proto_enumTypes[2]
+}
+
+func (x BackupFileType) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use BackupFileType.Descriptor instead.
+func (BackupFileType) EnumDescriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{2}
+}
+
+type ImageUpdate_State int32
+
+const (
+	ImageUpdate_STATE_UNSPECIFIED ImageUpdate_State = 0
+	// The images are being downloaded; the app runs on meanwhile.
+	ImageUpdate_STATE_RUNNING ImageUpdate_State = 1
+	ImageUpdate_STATE_DONE    ImageUpdate_State = 2
+	// An image could not be downloaded, and nothing changed.
+	ImageUpdate_STATE_FAILED ImageUpdate_State = 3
+)
+
+// Enum value maps for ImageUpdate_State.
+var (
+	ImageUpdate_State_name = map[int32]string{
+		0: "STATE_UNSPECIFIED",
+		1: "STATE_RUNNING",
+		2: "STATE_DONE",
+		3: "STATE_FAILED",
+	}
+	ImageUpdate_State_value = map[string]int32{
+		"STATE_UNSPECIFIED": 0,
+		"STATE_RUNNING":     1,
+		"STATE_DONE":        2,
+		"STATE_FAILED":      3,
+	}
+)
+
+func (x ImageUpdate_State) Enum() *ImageUpdate_State {
+	p := new(ImageUpdate_State)
+	*p = x
+	return p
+}
+
+func (x ImageUpdate_State) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ImageUpdate_State) Descriptor() protoreflect.EnumDescriptor {
+	return file_innkeeper_agent_v1_agent_proto_enumTypes[3].Descriptor()
+}
+
+func (ImageUpdate_State) Type() protoreflect.EnumType {
+	return &file_innkeeper_agent_v1_agent_proto_enumTypes[3]
+}
+
+func (x ImageUpdate_State) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ImageUpdate_State.Descriptor instead.
+func (ImageUpdate_State) EnumDescriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{21, 0}
+}
+
+type ContainerServiceStatus_State int32
+
+const (
+	ContainerServiceStatus_STATE_UNSPECIFIED ContainerServiceStatus_State = 0
+	// It does not run: the app is stopped, or was not started yet.
+	ContainerServiceStatus_STATE_STOPPED ContainerServiceStatus_State = 1
+	// It waits for the services that it depends on.
+	ContainerServiceStatus_STATE_WAITING ContainerServiceStatus_State = 2
+	// Its container starts, or has not passed its health check yet.
+	ContainerServiceStatus_STATE_STARTING ContainerServiceStatus_State = 3
+	ContainerServiceStatus_STATE_RUNNING  ContainerServiceStatus_State = 4
+	// It runs, and does not pass its health check.
+	ContainerServiceStatus_STATE_UNHEALTHY ContainerServiceStatus_State = 5
+	// It ended, and starts again in a few seconds.
+	ContainerServiceStatus_STATE_RESTARTING ContainerServiceStatus_State = 6
+	// It ended well, and was not to run for ever.
+	ContainerServiceStatus_STATE_FINISHED ContainerServiceStatus_State = 7
+	// It ended, and does not start again by itself soon.
+	ContainerServiceStatus_STATE_FAILED ContainerServiceStatus_State = 8
+)
+
+// Enum value maps for ContainerServiceStatus_State.
+var (
+	ContainerServiceStatus_State_name = map[int32]string{
+		0: "STATE_UNSPECIFIED",
+		1: "STATE_STOPPED",
+		2: "STATE_WAITING",
+		3: "STATE_STARTING",
+		4: "STATE_RUNNING",
+		5: "STATE_UNHEALTHY",
+		6: "STATE_RESTARTING",
+		7: "STATE_FINISHED",
+		8: "STATE_FAILED",
+	}
+	ContainerServiceStatus_State_value = map[string]int32{
+		"STATE_UNSPECIFIED": 0,
+		"STATE_STOPPED":     1,
+		"STATE_WAITING":     2,
+		"STATE_STARTING":    3,
+		"STATE_RUNNING":     4,
+		"STATE_UNHEALTHY":   5,
+		"STATE_RESTARTING":  6,
+		"STATE_FINISHED":    7,
+		"STATE_FAILED":      8,
+	}
+)
+
+func (x ContainerServiceStatus_State) Enum() *ContainerServiceStatus_State {
+	p := new(ContainerServiceStatus_State)
+	*p = x
+	return p
+}
+
+func (x ContainerServiceStatus_State) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ContainerServiceStatus_State) Descriptor() protoreflect.EnumDescriptor {
+	return file_innkeeper_agent_v1_agent_proto_enumTypes[4].Descriptor()
+}
+
+func (ContainerServiceStatus_State) Type() protoreflect.EnumType {
+	return &file_innkeeper_agent_v1_agent_proto_enumTypes[4]
+}
+
+func (x ContainerServiceStatus_State) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ContainerServiceStatus_State.Descriptor instead.
+func (ContainerServiceStatus_State) EnumDescriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{22, 0}
+}
+
+type AgentError_Code int32
+
+const (
+	AgentError_CODE_UNSPECIFIED AgentError_Code = 0
+	// The agent does not know this kind of request: it is older or newer.
+	AgentError_CODE_UNSUPPORTED AgentError_Code = 1
+	// What the request names is not on this node.
+	AgentError_CODE_NOT_FOUND AgentError_Code = 2
+	// The request is not valid.
+	AgentError_CODE_INVALID AgentError_Code = 3
+	// The agent runs as many requests as it may.
+	AgentError_CODE_BUSY AgentError_Code = 4
+	// The agent tried and failed.
+	AgentError_CODE_FAILED AgentError_Code = 5
+)
+
+// Enum value maps for AgentError_Code.
+var (
+	AgentError_Code_name = map[int32]string{
+		0: "CODE_UNSPECIFIED",
+		1: "CODE_UNSUPPORTED",
+		2: "CODE_NOT_FOUND",
+		3: "CODE_INVALID",
+		4: "CODE_BUSY",
+		5: "CODE_FAILED",
+	}
+	AgentError_Code_value = map[string]int32{
+		"CODE_UNSPECIFIED": 0,
+		"CODE_UNSUPPORTED": 1,
+		"CODE_NOT_FOUND":   2,
+		"CODE_INVALID":     3,
+		"CODE_BUSY":        4,
+		"CODE_FAILED":      5,
+	}
+)
+
+func (x AgentError_Code) Enum() *AgentError_Code {
+	p := new(AgentError_Code)
+	*p = x
+	return p
+}
+
+func (x AgentError_Code) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (AgentError_Code) Descriptor() protoreflect.EnumDescriptor {
+	return file_innkeeper_agent_v1_agent_proto_enumTypes[5].Descriptor()
+}
+
+func (AgentError_Code) Type() protoreflect.EnumType {
+	return &file_innkeeper_agent_v1_agent_proto_enumTypes[5]
+}
+
+func (x AgentError_Code) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use AgentError_Code.Descriptor instead.
+func (AgentError_Code) EnumDescriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{26, 0}
+}
+
+type ProcessRun_State int32
+
+const (
+	ProcessRun_STATE_UNSPECIFIED ProcessRun_State = 0
+	ProcessRun_STATE_RUNNING     ProcessRun_State = 1
+	// It ended with exit status 0.
+	ProcessRun_STATE_SUCCEEDED ProcessRun_State = 2
+	// It ended with another exit status, or could not start.
+	ProcessRun_STATE_FAILED ProcessRun_State = 3
+	// It was ended at its time limit.
+	ProcessRun_STATE_TIMED_OUT ProcessRun_State = 4
+	// It was ended because it, or its account, reached its memory limit.
+	ProcessRun_STATE_OUT_OF_MEMORY ProcessRun_State = 5
+	// It was ended before it finished: the job or the build was stopped, or
+	// the node.
+	ProcessRun_STATE_STOPPED ProcessRun_State = 6
+)
+
+// Enum value maps for ProcessRun_State.
+var (
+	ProcessRun_State_name = map[int32]string{
+		0: "STATE_UNSPECIFIED",
+		1: "STATE_RUNNING",
+		2: "STATE_SUCCEEDED",
+		3: "STATE_FAILED",
+		4: "STATE_TIMED_OUT",
+		5: "STATE_OUT_OF_MEMORY",
+		6: "STATE_STOPPED",
+	}
+	ProcessRun_State_value = map[string]int32{
+		"STATE_UNSPECIFIED":   0,
+		"STATE_RUNNING":       1,
+		"STATE_SUCCEEDED":     2,
+		"STATE_FAILED":        3,
+		"STATE_TIMED_OUT":     4,
+		"STATE_OUT_OF_MEMORY": 5,
+		"STATE_STOPPED":       6,
+	}
+)
+
+func (x ProcessRun_State) Enum() *ProcessRun_State {
+	p := new(ProcessRun_State)
+	*p = x
+	return p
+}
+
+func (x ProcessRun_State) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ProcessRun_State) Descriptor() protoreflect.EnumDescriptor {
+	return file_innkeeper_agent_v1_agent_proto_enumTypes[6].Descriptor()
+}
+
+func (ProcessRun_State) Type() protoreflect.EnumType {
+	return &file_innkeeper_agent_v1_agent_proto_enumTypes[6]
+}
+
+func (x ProcessRun_State) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ProcessRun_State.Descriptor instead.
+func (ProcessRun_State) EnumDescriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{54, 0}
+}
+
+type WordPressJob_State int32
+
+const (
+	WordPressJob_STATE_UNSPECIFIED WordPressJob_State = 0
+	WordPressJob_STATE_RUNNING     WordPressJob_State = 1
+	WordPressJob_STATE_SUCCEEDED   WordPressJob_State = 2
+	// It failed, and the site works, with what was done until then.
+	WordPressJob_STATE_FAILED WordPressJob_State = 3
+	// The site no longer worked, so the copy was put back.
+	WordPressJob_STATE_PUT_BACK WordPressJob_State = 4
+)
+
+// Enum value maps for WordPressJob_State.
+var (
+	WordPressJob_State_name = map[int32]string{
+		0: "STATE_UNSPECIFIED",
+		1: "STATE_RUNNING",
+		2: "STATE_SUCCEEDED",
+		3: "STATE_FAILED",
+		4: "STATE_PUT_BACK",
+	}
+	WordPressJob_State_value = map[string]int32{
+		"STATE_UNSPECIFIED": 0,
+		"STATE_RUNNING":     1,
+		"STATE_SUCCEEDED":   2,
+		"STATE_FAILED":      3,
+		"STATE_PUT_BACK":    4,
+	}
+)
+
+func (x WordPressJob_State) Enum() *WordPressJob_State {
+	p := new(WordPressJob_State)
+	*p = x
+	return p
+}
+
+func (x WordPressJob_State) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (WordPressJob_State) Descriptor() protoreflect.EnumDescriptor {
+	return file_innkeeper_agent_v1_agent_proto_enumTypes[7].Descriptor()
+}
+
+func (WordPressJob_State) Type() protoreflect.EnumType {
+	return &file_innkeeper_agent_v1_agent_proto_enumTypes[7]
+}
+
+func (x WordPressJob_State) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use WordPressJob_State.Descriptor instead.
+func (WordPressJob_State) EnumDescriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{72, 0}
 }
 
 // EnrollRequest carries the join token's secret and the new node's request.
@@ -234,6 +657,9 @@ type ConnectRequest struct {
 	//	*ConnectRequest_FactsChanged
 	//	*ConnectRequest_DesiredAck
 	//	*ConnectRequest_ObjectStatus
+	//	*ConnectRequest_Response
+	//	*ConnectRequest_Metrics
+	//	*ConnectRequest_SignIns
 	Message       isConnectRequest_Message `protobuf_oneof:"message"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -321,6 +747,33 @@ func (x *ConnectRequest) GetObjectStatus() *ObjectStatus {
 	return nil
 }
 
+func (x *ConnectRequest) GetResponse() *AgentResponse {
+	if x != nil {
+		if x, ok := x.Message.(*ConnectRequest_Response); ok {
+			return x.Response
+		}
+	}
+	return nil
+}
+
+func (x *ConnectRequest) GetMetrics() *MetricsReport {
+	if x != nil {
+		if x, ok := x.Message.(*ConnectRequest_Metrics); ok {
+			return x.Metrics
+		}
+	}
+	return nil
+}
+
+func (x *ConnectRequest) GetSignIns() *SignInReport {
+	if x != nil {
+		if x, ok := x.Message.(*ConnectRequest_SignIns); ok {
+			return x.SignIns
+		}
+	}
+	return nil
+}
+
 type isConnectRequest_Message interface {
 	isConnectRequest_Message()
 }
@@ -345,6 +798,19 @@ type ConnectRequest_ObjectStatus struct {
 	ObjectStatus *ObjectStatus `protobuf:"bytes,5,opt,name=object_status,json=objectStatus,proto3,oneof"`
 }
 
+type ConnectRequest_Response struct {
+	// The answer to a request from the control plane (ADR-0022).
+	Response *AgentResponse `protobuf:"bytes,6,opt,name=response,proto3,oneof"`
+}
+
+type ConnectRequest_Metrics struct {
+	Metrics *MetricsReport `protobuf:"bytes,7,opt,name=metrics,proto3,oneof"`
+}
+
+type ConnectRequest_SignIns struct {
+	SignIns *SignInReport `protobuf:"bytes,8,opt,name=sign_ins,json=signIns,proto3,oneof"`
+}
+
 func (*ConnectRequest_Hello) isConnectRequest_Message() {}
 
 func (*ConnectRequest_Heartbeat) isConnectRequest_Message() {}
@@ -354,6 +820,823 @@ func (*ConnectRequest_FactsChanged) isConnectRequest_Message() {}
 func (*ConnectRequest_DesiredAck) isConnectRequest_Message() {}
 
 func (*ConnectRequest_ObjectStatus) isConnectRequest_Message() {}
+
+func (*ConnectRequest_Response) isConnectRequest_Message() {}
+
+func (*ConnectRequest_Metrics) isConnectRequest_Message() {}
+
+func (*ConnectRequest_SignIns) isConnectRequest_Message() {}
+
+// SignInReport is what came of attempts to sign in to the node over SSH since
+// the last report (ADR-0029, decision 12). The user names that were tried are
+// not in it: people type passwords there by mistake.
+type SignInReport struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Attempts      []*SignInAttempts      `protobuf:"bytes,1,rep,name=attempts,proto3" json:"attempts,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SignInReport) Reset() {
+	*x = SignInReport{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SignInReport) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SignInReport) ProtoMessage() {}
+
+func (x *SignInReport) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SignInReport.ProtoReflect.Descriptor instead.
+func (*SignInReport) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *SignInReport) GetAttempts() []*SignInAttempts {
+	if x != nil {
+		return x.Attempts
+	}
+	return nil
+}
+
+// SignInAttempts are those from one address.
+type SignInAttempts struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Address string                 `protobuf:"bytes,1,opt,name=address,proto3" json:"address,omitempty"`
+	// How many connections ended without signing in, within the last 10 minutes.
+	Failed uint32 `protobuf:"varint,2,opt,name=failed,proto3" json:"failed,omitempty"`
+	// Somebody who is not a hosting account signed in from there.
+	Trusted bool `protobuf:"varint,3,opt,name=trusted,proto3" json:"trusted,omitempty"`
+	// The address is the node's own.
+	Own           bool `protobuf:"varint,4,opt,name=own,proto3" json:"own,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SignInAttempts) Reset() {
+	*x = SignInAttempts{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SignInAttempts) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SignInAttempts) ProtoMessage() {}
+
+func (x *SignInAttempts) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SignInAttempts.ProtoReflect.Descriptor instead.
+func (*SignInAttempts) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *SignInAttempts) GetAddress() string {
+	if x != nil {
+		return x.Address
+	}
+	return ""
+}
+
+func (x *SignInAttempts) GetFailed() uint32 {
+	if x != nil {
+		return x.Failed
+	}
+	return 0
+}
+
+func (x *SignInAttempts) GetTrusted() bool {
+	if x != nil {
+		return x.Trusted
+	}
+	return false
+}
+
+func (x *SignInAttempts) GetOwn() bool {
+	if x != nil {
+		return x.Own
+	}
+	return false
+}
+
+// MetricsReport is what the node measured since its last report (ADR-0029,
+// decision 2), oldest first. While the control plane is away, the agent keeps
+// the samples of the last hour.
+type MetricsReport struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Samples []*MetricsSample       `protobuf:"bytes,1,rep,name=samples,proto3" json:"samples,omitempty"`
+	// The checks of sites since the last report.
+	SiteChecks    []*SiteCheck `protobuf:"bytes,2,rep,name=site_checks,json=siteChecks,proto3" json:"site_checks,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MetricsReport) Reset() {
+	*x = MetricsReport{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MetricsReport) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MetricsReport) ProtoMessage() {}
+
+func (x *MetricsReport) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MetricsReport.ProtoReflect.Descriptor instead.
+func (*MetricsReport) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *MetricsReport) GetSamples() []*MetricsSample {
+	if x != nil {
+		return x.Samples
+	}
+	return nil
+}
+
+func (x *MetricsReport) GetSiteChecks() []*SiteCheck {
+	if x != nil {
+		return x.SiteChecks
+	}
+	return nil
+}
+
+// SiteCheck is what the node got when it asked for a site's first page over
+// HTTPS, from its own edge (ADR-0029, decision 6).
+type SiteCheck struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	SiteId string                 `protobuf:"bytes,1,opt,name=site_id,json=siteId,proto3" json:"site_id,omitempty"`
+	At     *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=at,proto3" json:"at,omitempty"`
+	// How long the answer took.
+	Took *durationpb.Duration `protobuf:"bytes,3,opt,name=took,proto3" json:"took,omitempty"`
+	// What was wrong, for people, such as "it answered 500"; empty if the site
+	// answered.
+	Problem       string `protobuf:"bytes,4,opt,name=problem,proto3" json:"problem,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SiteCheck) Reset() {
+	*x = SiteCheck{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SiteCheck) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SiteCheck) ProtoMessage() {}
+
+func (x *SiteCheck) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SiteCheck.ProtoReflect.Descriptor instead.
+func (*SiteCheck) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *SiteCheck) GetSiteId() string {
+	if x != nil {
+		return x.SiteId
+	}
+	return ""
+}
+
+func (x *SiteCheck) GetAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.At
+	}
+	return nil
+}
+
+func (x *SiteCheck) GetTook() *durationpb.Duration {
+	if x != nil {
+		return x.Took
+	}
+	return nil
+}
+
+func (x *SiteCheck) GetProblem() string {
+	if x != nil {
+		return x.Problem
+	}
+	return ""
+}
+
+// MetricsSample is what happened on the node in a minute.
+type MetricsSample struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The beginning of the minute, by the node's clock.
+	At *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=at,proto3" json:"at,omitempty"`
+	// How much of the minute was measured.
+	Measured *durationpb.Duration `protobuf:"bytes,2,opt,name=measured,proto3" json:"measured,omitempty"`
+	Server   *ServerSample        `protobuf:"bytes,3,opt,name=server,proto3" json:"server,omitempty"`
+	// Every project on the node.
+	Projects []*ProjectSample `protobuf:"bytes,4,rep,name=projects,proto3" json:"projects,omitempty"`
+	// The sites that had visitors.
+	Sites         []*SiteSample `protobuf:"bytes,5,rep,name=sites,proto3" json:"sites,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MetricsSample) Reset() {
+	*x = MetricsSample{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MetricsSample) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MetricsSample) ProtoMessage() {}
+
+func (x *MetricsSample) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MetricsSample.ProtoReflect.Descriptor instead.
+func (*MetricsSample) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *MetricsSample) GetAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.At
+	}
+	return nil
+}
+
+func (x *MetricsSample) GetMeasured() *durationpb.Duration {
+	if x != nil {
+		return x.Measured
+	}
+	return nil
+}
+
+func (x *MetricsSample) GetServer() *ServerSample {
+	if x != nil {
+		return x.Server
+	}
+	return nil
+}
+
+func (x *MetricsSample) GetProjects() []*ProjectSample {
+	if x != nil {
+		return x.Projects
+	}
+	return nil
+}
+
+func (x *MetricsSample) GetSites() []*SiteSample {
+	if x != nil {
+		return x.Sites
+	}
+	return nil
+}
+
+// SiteSample is what the edge answered to a site's visitors in a minute, on all
+// of its domains. Nothing in it is about the visitors.
+type SiteSample struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	SiteId string                 `protobuf:"bytes,1,opt,name=site_id,json=siteId,proto3" json:"site_id,omitempty"`
+	// Answers by their status: 2xx, 3xx, 4xx and 5xx.
+	Answered   uint64 `protobuf:"varint,2,opt,name=answered,proto3" json:"answered,omitempty"`
+	Redirected uint64 `protobuf:"varint,3,opt,name=redirected,proto3" json:"redirected,omitempty"`
+	Refused    uint64 `protobuf:"varint,4,opt,name=refused,proto3" json:"refused,omitempty"`
+	Failed     uint64 `protobuf:"varint,5,opt,name=failed,proto3" json:"failed,omitempty"`
+	SentBytes  uint64 `protobuf:"varint,6,opt,name=sent_bytes,json=sentBytes,proto3" json:"sent_bytes,omitempty"`
+	// How many answers began within 50, 100, 250 and 500 ms, within 1, 2.5 and
+	// 5 s, and later: each is in the first of these 8 steps that it fits.
+	Times         []uint64 `protobuf:"varint,7,rep,packed,name=times,proto3" json:"times,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SiteSample) Reset() {
+	*x = SiteSample{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SiteSample) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SiteSample) ProtoMessage() {}
+
+func (x *SiteSample) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SiteSample.ProtoReflect.Descriptor instead.
+func (*SiteSample) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *SiteSample) GetSiteId() string {
+	if x != nil {
+		return x.SiteId
+	}
+	return ""
+}
+
+func (x *SiteSample) GetAnswered() uint64 {
+	if x != nil {
+		return x.Answered
+	}
+	return 0
+}
+
+func (x *SiteSample) GetRedirected() uint64 {
+	if x != nil {
+		return x.Redirected
+	}
+	return 0
+}
+
+func (x *SiteSample) GetRefused() uint64 {
+	if x != nil {
+		return x.Refused
+	}
+	return 0
+}
+
+func (x *SiteSample) GetFailed() uint64 {
+	if x != nil {
+		return x.Failed
+	}
+	return 0
+}
+
+func (x *SiteSample) GetSentBytes() uint64 {
+	if x != nil {
+		return x.SentBytes
+	}
+	return 0
+}
+
+func (x *SiteSample) GetTimes() []uint64 {
+	if x != nil {
+		return x.Times
+	}
+	return nil
+}
+
+// ServerSample is what the node as a whole did in a minute. Amounts are the
+// minute's; the others are as they were at its end.
+type ServerSample struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Shares of all processors' time, from 0 to 1: at work, waiting for a disk,
+	// and taken by the host of a virtual server for others.
+	Cpu        float64 `protobuf:"fixed64,1,opt,name=cpu,proto3" json:"cpu,omitempty"`
+	CpuWaiting float64 `protobuf:"fixed64,2,opt,name=cpu_waiting,json=cpuWaiting,proto3" json:"cpu_waiting,omitempty"`
+	CpuStolen  float64 `protobuf:"fixed64,3,opt,name=cpu_stolen,json=cpuStolen,proto3" json:"cpu_stolen,omitempty"`
+	// Programs that ran or waited to, averaged over a minute.
+	Load             float64 `protobuf:"fixed64,4,opt,name=load,proto3" json:"load,omitempty"`
+	MemoryUsed       uint64  `protobuf:"varint,5,opt,name=memory_used,json=memoryUsed,proto3" json:"memory_used,omitempty"`
+	MemoryTotal      uint64  `protobuf:"varint,6,opt,name=memory_total,json=memoryTotal,proto3" json:"memory_total,omitempty"`
+	SwapUsed         uint64  `protobuf:"varint,7,opt,name=swap_used,json=swapUsed,proto3" json:"swap_used,omitempty"`
+	SwapTotal        uint64  `protobuf:"varint,8,opt,name=swap_total,json=swapTotal,proto3" json:"swap_total,omitempty"`
+	DiskReadBytes    uint64  `protobuf:"varint,9,opt,name=disk_read_bytes,json=diskReadBytes,proto3" json:"disk_read_bytes,omitempty"`
+	DiskWrittenBytes uint64  `protobuf:"varint,10,opt,name=disk_written_bytes,json=diskWrittenBytes,proto3" json:"disk_written_bytes,omitempty"`
+	// On the interfaces that lead out of the node.
+	NetworkReceivedBytes uint64 `protobuf:"varint,11,opt,name=network_received_bytes,json=networkReceivedBytes,proto3" json:"network_received_bytes,omitempty"`
+	NetworkSentBytes     uint64 `protobuf:"varint,12,opt,name=network_sent_bytes,json=networkSentBytes,proto3" json:"network_sent_bytes,omitempty"`
+	// Programs that the kernel ended because there was no memory left.
+	MemoryKills   uint32           `protobuf:"varint,13,opt,name=memory_kills,json=memoryKills,proto3" json:"memory_kills,omitempty"`
+	Disks         []*DiskSpace     `protobuf:"bytes,14,rep,name=disks,proto3" json:"disks,omitempty"`
+	Services      []*ServiceSample `protobuf:"bytes,15,rep,name=services,proto3" json:"services,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ServerSample) Reset() {
+	*x = ServerSample{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ServerSample) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ServerSample) ProtoMessage() {}
+
+func (x *ServerSample) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ServerSample.ProtoReflect.Descriptor instead.
+func (*ServerSample) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *ServerSample) GetCpu() float64 {
+	if x != nil {
+		return x.Cpu
+	}
+	return 0
+}
+
+func (x *ServerSample) GetCpuWaiting() float64 {
+	if x != nil {
+		return x.CpuWaiting
+	}
+	return 0
+}
+
+func (x *ServerSample) GetCpuStolen() float64 {
+	if x != nil {
+		return x.CpuStolen
+	}
+	return 0
+}
+
+func (x *ServerSample) GetLoad() float64 {
+	if x != nil {
+		return x.Load
+	}
+	return 0
+}
+
+func (x *ServerSample) GetMemoryUsed() uint64 {
+	if x != nil {
+		return x.MemoryUsed
+	}
+	return 0
+}
+
+func (x *ServerSample) GetMemoryTotal() uint64 {
+	if x != nil {
+		return x.MemoryTotal
+	}
+	return 0
+}
+
+func (x *ServerSample) GetSwapUsed() uint64 {
+	if x != nil {
+		return x.SwapUsed
+	}
+	return 0
+}
+
+func (x *ServerSample) GetSwapTotal() uint64 {
+	if x != nil {
+		return x.SwapTotal
+	}
+	return 0
+}
+
+func (x *ServerSample) GetDiskReadBytes() uint64 {
+	if x != nil {
+		return x.DiskReadBytes
+	}
+	return 0
+}
+
+func (x *ServerSample) GetDiskWrittenBytes() uint64 {
+	if x != nil {
+		return x.DiskWrittenBytes
+	}
+	return 0
+}
+
+func (x *ServerSample) GetNetworkReceivedBytes() uint64 {
+	if x != nil {
+		return x.NetworkReceivedBytes
+	}
+	return 0
+}
+
+func (x *ServerSample) GetNetworkSentBytes() uint64 {
+	if x != nil {
+		return x.NetworkSentBytes
+	}
+	return 0
+}
+
+func (x *ServerSample) GetMemoryKills() uint32 {
+	if x != nil {
+		return x.MemoryKills
+	}
+	return 0
+}
+
+func (x *ServerSample) GetDisks() []*DiskSpace {
+	if x != nil {
+		return x.Disks
+	}
+	return nil
+}
+
+func (x *ServerSample) GetServices() []*ServiceSample {
+	if x != nil {
+		return x.Services
+	}
+	return nil
+}
+
+// DiskSpace is how full a file system is.
+type DiskSpace struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Where it is mounted, such as /.
+	Path      string `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	SizeBytes uint64 `protobuf:"varint,2,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
+	// What is not free for ordinary users is used.
+	UsedBytes uint64 `protobuf:"varint,3,opt,name=used_bytes,json=usedBytes,proto3" json:"used_bytes,omitempty"`
+	// Files and folders that it can hold, and holds; 0 where it has no limit.
+	Files         uint64 `protobuf:"varint,4,opt,name=files,proto3" json:"files,omitempty"`
+	FilesUsed     uint64 `protobuf:"varint,5,opt,name=files_used,json=filesUsed,proto3" json:"files_used,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DiskSpace) Reset() {
+	*x = DiskSpace{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DiskSpace) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DiskSpace) ProtoMessage() {}
+
+func (x *DiskSpace) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DiskSpace.ProtoReflect.Descriptor instead.
+func (*DiskSpace) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *DiskSpace) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *DiskSpace) GetSizeBytes() uint64 {
+	if x != nil {
+		return x.SizeBytes
+	}
+	return 0
+}
+
+func (x *DiskSpace) GetUsedBytes() uint64 {
+	if x != nil {
+		return x.UsedBytes
+	}
+	return 0
+}
+
+func (x *DiskSpace) GetFiles() uint64 {
+	if x != nil {
+		return x.Files
+	}
+	return 0
+}
+
+func (x *DiskSpace) GetFilesUsed() uint64 {
+	if x != nil {
+		return x.FilesUsed
+	}
+	return 0
+}
+
+// ServiceSample is whether a service that the projects need runs.
+type ServiceSample struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Service       v1.ServerService       `protobuf:"varint,1,opt,name=service,proto3,enum=innkeeper.node.v1.ServerService" json:"service,omitempty"`
+	Running       bool                   `protobuf:"varint,2,opt,name=running,proto3" json:"running,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ServiceSample) Reset() {
+	*x = ServiceSample{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ServiceSample) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ServiceSample) ProtoMessage() {}
+
+func (x *ServiceSample) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ServiceSample.ProtoReflect.Descriptor instead.
+func (*ServiceSample) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *ServiceSample) GetService() v1.ServerService {
+	if x != nil {
+		return x.Service
+	}
+	return v1.ServerService(0)
+}
+
+func (x *ServiceSample) GetRunning() bool {
+	if x != nil {
+		return x.Running
+	}
+	return false
+}
+
+// ProjectSample is what a project's programs did in a minute, from the
+// kernel's accounts of its slice.
+type ProjectSample struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	AccountId string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	// Processor time.
+	Cpu *durationpb.Duration `protobuf:"bytes,2,opt,name=cpu,proto3" json:"cpu,omitempty"`
+	// Memory in use at the end of the minute, without files that the kernel can
+	// drop from it.
+	MemoryBytes      uint64 `protobuf:"varint,3,opt,name=memory_bytes,json=memoryBytes,proto3" json:"memory_bytes,omitempty"`
+	Processes        uint32 `protobuf:"varint,4,opt,name=processes,proto3" json:"processes,omitempty"`
+	DiskReadBytes    uint64 `protobuf:"varint,5,opt,name=disk_read_bytes,json=diskReadBytes,proto3" json:"disk_read_bytes,omitempty"`
+	DiskWrittenBytes uint64 `protobuf:"varint,6,opt,name=disk_written_bytes,json=diskWrittenBytes,proto3" json:"disk_written_bytes,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *ProjectSample) Reset() {
+	*x = ProjectSample{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProjectSample) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProjectSample) ProtoMessage() {}
+
+func (x *ProjectSample) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProjectSample.ProtoReflect.Descriptor instead.
+func (*ProjectSample) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *ProjectSample) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *ProjectSample) GetCpu() *durationpb.Duration {
+	if x != nil {
+		return x.Cpu
+	}
+	return nil
+}
+
+func (x *ProjectSample) GetMemoryBytes() uint64 {
+	if x != nil {
+		return x.MemoryBytes
+	}
+	return 0
+}
+
+func (x *ProjectSample) GetProcesses() uint32 {
+	if x != nil {
+		return x.Processes
+	}
+	return 0
+}
+
+func (x *ProjectSample) GetDiskReadBytes() uint64 {
+	if x != nil {
+		return x.DiskReadBytes
+	}
+	return 0
+}
+
+func (x *ProjectSample) GetDiskWrittenBytes() uint64 {
+	if x != nil {
+		return x.DiskWrittenBytes
+	}
+	return 0
+}
 
 // Hello opens the stream.
 type Hello struct {
@@ -369,7 +1652,7 @@ type Hello struct {
 
 func (x *Hello) Reset() {
 	*x = Hello{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[3]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -381,7 +1664,7 @@ func (x *Hello) String() string {
 func (*Hello) ProtoMessage() {}
 
 func (x *Hello) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[3]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -394,7 +1677,7 @@ func (x *Hello) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Hello.ProtoReflect.Descriptor instead.
 func (*Hello) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{3}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *Hello) GetAgentVersion() string {
@@ -427,7 +1710,7 @@ type Heartbeat struct {
 
 func (x *Heartbeat) Reset() {
 	*x = Heartbeat{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[4]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -439,7 +1722,7 @@ func (x *Heartbeat) String() string {
 func (*Heartbeat) ProtoMessage() {}
 
 func (x *Heartbeat) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[4]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -452,7 +1735,7 @@ func (x *Heartbeat) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Heartbeat.ProtoReflect.Descriptor instead.
 func (*Heartbeat) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{4}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{14}
 }
 
 // FactsChanged carries the node's facts after they changed.
@@ -465,7 +1748,7 @@ type FactsChanged struct {
 
 func (x *FactsChanged) Reset() {
 	*x = FactsChanged{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[5]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -477,7 +1760,7 @@ func (x *FactsChanged) String() string {
 func (*FactsChanged) ProtoMessage() {}
 
 func (x *FactsChanged) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[5]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -490,7 +1773,7 @@ func (x *FactsChanged) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FactsChanged.ProtoReflect.Descriptor instead.
 func (*FactsChanged) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{5}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *FactsChanged) GetFacts() *v1.NodeFacts {
@@ -510,7 +1793,7 @@ type DesiredAck struct {
 
 func (x *DesiredAck) Reset() {
 	*x = DesiredAck{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[6]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -522,7 +1805,7 @@ func (x *DesiredAck) String() string {
 func (*DesiredAck) ProtoMessage() {}
 
 func (x *DesiredAck) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[6]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -535,7 +1818,7 @@ func (x *DesiredAck) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DesiredAck.ProtoReflect.Descriptor instead.
 func (*DesiredAck) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{6}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *DesiredAck) GetRevision() int64 {
@@ -563,6 +1846,8 @@ type ObjectStatus struct {
 	// Types that are valid to be assigned to Report:
 	//
 	//	*ObjectStatus_Edge
+	//	*ObjectStatus_ContainerApp
+	//	*ObjectStatus_Firewall
 	Report        isObjectStatus_Report `protobuf_oneof:"report"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -570,7 +1855,7 @@ type ObjectStatus struct {
 
 func (x *ObjectStatus) Reset() {
 	*x = ObjectStatus{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[7]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -582,7 +1867,7 @@ func (x *ObjectStatus) String() string {
 func (*ObjectStatus) ProtoMessage() {}
 
 func (x *ObjectStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[7]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -595,7 +1880,7 @@ func (x *ObjectStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ObjectStatus.ProtoReflect.Descriptor instead.
 func (*ObjectStatus) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{7}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ObjectStatus) GetKind() string {
@@ -656,6 +1941,24 @@ func (x *ObjectStatus) GetEdge() *EdgeReport {
 	return nil
 }
 
+func (x *ObjectStatus) GetContainerApp() *ContainerAppReport {
+	if x != nil {
+		if x, ok := x.Report.(*ObjectStatus_ContainerApp); ok {
+			return x.ContainerApp
+		}
+	}
+	return nil
+}
+
+func (x *ObjectStatus) GetFirewall() *FirewallReport {
+	if x != nil {
+		if x, ok := x.Report.(*ObjectStatus_Firewall); ok {
+			return x.Firewall
+		}
+	}
+	return nil
+}
+
 type isObjectStatus_Report interface {
 	isObjectStatus_Report()
 }
@@ -664,7 +1967,19 @@ type ObjectStatus_Edge struct {
 	Edge *EdgeReport `protobuf:"bytes,7,opt,name=edge,proto3,oneof"`
 }
 
+type ObjectStatus_ContainerApp struct {
+	ContainerApp *ContainerAppReport `protobuf:"bytes,8,opt,name=container_app,json=containerApp,proto3,oneof"`
+}
+
+type ObjectStatus_Firewall struct {
+	Firewall *FirewallReport `protobuf:"bytes,9,opt,name=firewall,proto3,oneof"`
+}
+
 func (*ObjectStatus_Edge) isObjectStatus_Report() {}
+
+func (*ObjectStatus_ContainerApp) isObjectStatus_Report() {}
+
+func (*ObjectStatus_Firewall) isObjectStatus_Report() {}
 
 // EdgeReport is what the node's edge has, as its agent found it when it
 // last applied the edge object.
@@ -684,7 +1999,7 @@ type EdgeReport struct {
 
 func (x *EdgeReport) Reset() {
 	*x = EdgeReport{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[8]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -696,7 +2011,7 @@ func (x *EdgeReport) String() string {
 func (*EdgeReport) ProtoMessage() {}
 
 func (x *EdgeReport) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[8]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -709,7 +2024,7 @@ func (x *EdgeReport) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EdgeReport.ProtoReflect.Descriptor instead.
 func (*EdgeReport) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{8}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *EdgeReport) GetHosts() int32 {
@@ -740,6 +2055,307 @@ func (x *EdgeReport) GetCertificatesTotal() int32 {
 	return 0
 }
 
+// FirewallReport is how the node's firewall is.
+type FirewallReport struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Whether Innkeeper's own is on.
+	On bool `protobuf:"varint,1,opt,name=on,proto3" json:"on,omitempty"`
+	// The ports that sshd listens on, which are always open.
+	SshPorts []uint32 `protobuf:"varint,2,rep,packed,name=ssh_ports,json=sshPorts,proto3" json:"ssh_ports,omitempty"`
+	// Another firewall that runs, "ufw" or "firewalld", so that Innkeeper's is
+	// off, and the ports of the spec that it does not open.
+	Other       string          `protobuf:"bytes,3,opt,name=other,proto3" json:"other,omitempty"`
+	OtherClosed []*FirewallPort `protobuf:"bytes,4,rep,name=other_closed,json=otherClosed,proto3" json:"other_closed,omitempty"`
+	// Programs that can be reached from outside on ports that are not in the
+	// spec, which kept a cautious firewall off.
+	Listeners []*v11.Listener `protobuf:"bytes,5,rep,name=listeners,proto3" json:"listeners,omitempty"`
+	// Whether sshd takes passwords, and not keys alone.
+	SshPasswords  bool `protobuf:"varint,6,opt,name=ssh_passwords,json=sshPasswords,proto3" json:"ssh_passwords,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FirewallReport) Reset() {
+	*x = FirewallReport{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FirewallReport) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FirewallReport) ProtoMessage() {}
+
+func (x *FirewallReport) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FirewallReport.ProtoReflect.Descriptor instead.
+func (*FirewallReport) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *FirewallReport) GetOn() bool {
+	if x != nil {
+		return x.On
+	}
+	return false
+}
+
+func (x *FirewallReport) GetSshPorts() []uint32 {
+	if x != nil {
+		return x.SshPorts
+	}
+	return nil
+}
+
+func (x *FirewallReport) GetOther() string {
+	if x != nil {
+		return x.Other
+	}
+	return ""
+}
+
+func (x *FirewallReport) GetOtherClosed() []*FirewallPort {
+	if x != nil {
+		return x.OtherClosed
+	}
+	return nil
+}
+
+func (x *FirewallReport) GetListeners() []*v11.Listener {
+	if x != nil {
+		return x.Listeners
+	}
+	return nil
+}
+
+func (x *FirewallReport) GetSshPasswords() bool {
+	if x != nil {
+		return x.SshPasswords
+	}
+	return false
+}
+
+// ContainerAppReport is how each service of a container app does, as the
+// node found it when it last looked.
+type ContainerAppReport struct {
+	state    protoimpl.MessageState    `protogen:"open.v1"`
+	Services []*ContainerServiceStatus `protobuf:"bytes,1,rep,name=services,proto3" json:"services,omitempty"`
+	// The last update of its images since the agent started; not set without
+	// one.
+	ImageUpdate   *ImageUpdate `protobuf:"bytes,2,opt,name=image_update,json=imageUpdate,proto3" json:"image_update,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ContainerAppReport) Reset() {
+	*x = ContainerAppReport{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ContainerAppReport) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ContainerAppReport) ProtoMessage() {}
+
+func (x *ContainerAppReport) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ContainerAppReport.ProtoReflect.Descriptor instead.
+func (*ContainerAppReport) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *ContainerAppReport) GetServices() []*ContainerServiceStatus {
+	if x != nil {
+		return x.Services
+	}
+	return nil
+}
+
+func (x *ContainerAppReport) GetImageUpdate() *ImageUpdate {
+	if x != nil {
+		return x.ImageUpdate
+	}
+	return nil
+}
+
+// ImageUpdate is how an update of a container app's images goes or went
+// (UpdateContainerImagesRequest).
+type ImageUpdate struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	State ImageUpdate_State      `protobuf:"varint,1,opt,name=state,proto3,enum=innkeeper.agent.v1.ImageUpdate_State" json:"state,omitempty"`
+	// When it began, or ended.
+	At *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=at,proto3" json:"at,omitempty"`
+	// Why it failed, for people.
+	Message string `protobuf:"bytes,3,opt,name=message,proto3" json:"message,omitempty"`
+	// The services that got a newer image, by name.
+	Services      []string `protobuf:"bytes,4,rep,name=services,proto3" json:"services,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ImageUpdate) Reset() {
+	*x = ImageUpdate{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ImageUpdate) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ImageUpdate) ProtoMessage() {}
+
+func (x *ImageUpdate) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ImageUpdate.ProtoReflect.Descriptor instead.
+func (*ImageUpdate) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *ImageUpdate) GetState() ImageUpdate_State {
+	if x != nil {
+		return x.State
+	}
+	return ImageUpdate_STATE_UNSPECIFIED
+}
+
+func (x *ImageUpdate) GetAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.At
+	}
+	return nil
+}
+
+func (x *ImageUpdate) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
+func (x *ImageUpdate) GetServices() []string {
+	if x != nil {
+		return x.Services
+	}
+	return nil
+}
+
+// ContainerServiceStatus is how one service of a container app does.
+type ContainerServiceStatus struct {
+	state protoimpl.MessageState       `protogen:"open.v1"`
+	Name  string                       `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	State ContainerServiceStatus_State `protobuf:"varint,2,opt,name=state,proto3,enum=innkeeper.agent.v1.ContainerServiceStatus_State" json:"state,omitempty"`
+	// What is wrong or awaited, for people; empty when all is well.
+	Message string `protobuf:"bytes,3,opt,name=message,proto3" json:"message,omitempty"`
+	// The image that it runs, as its registry calls it, such as sha256:0123…,
+	// and when that was made; not set before the image is on the node.
+	ImageDigest    string                 `protobuf:"bytes,4,opt,name=image_digest,json=imageDigest,proto3" json:"image_digest,omitempty"`
+	ImageCreatedAt *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=image_created_at,json=imageCreatedAt,proto3" json:"image_created_at,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ContainerServiceStatus) Reset() {
+	*x = ContainerServiceStatus{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ContainerServiceStatus) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ContainerServiceStatus) ProtoMessage() {}
+
+func (x *ContainerServiceStatus) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ContainerServiceStatus.ProtoReflect.Descriptor instead.
+func (*ContainerServiceStatus) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *ContainerServiceStatus) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *ContainerServiceStatus) GetState() ContainerServiceStatus_State {
+	if x != nil {
+		return x.State
+	}
+	return ContainerServiceStatus_STATE_UNSPECIFIED
+}
+
+func (x *ContainerServiceStatus) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
+func (x *ContainerServiceStatus) GetImageDigest() string {
+	if x != nil {
+		return x.ImageDigest
+	}
+	return ""
+}
+
+func (x *ContainerServiceStatus) GetImageCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ImageCreatedAt
+	}
+	return nil
+}
+
 // ConnectResponse is a message from the control plane.
 type ConnectResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -747,6 +2363,7 @@ type ConnectResponse struct {
 	//
 	//	*ConnectResponse_Welcome
 	//	*ConnectResponse_DesiredState
+	//	*ConnectResponse_Request
 	Message       isConnectResponse_Message `protobuf_oneof:"message"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -754,7 +2371,7 @@ type ConnectResponse struct {
 
 func (x *ConnectResponse) Reset() {
 	*x = ConnectResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[9]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -766,7 +2383,7 @@ func (x *ConnectResponse) String() string {
 func (*ConnectResponse) ProtoMessage() {}
 
 func (x *ConnectResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[9]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -779,7 +2396,7 @@ func (x *ConnectResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConnectResponse.ProtoReflect.Descriptor instead.
 func (*ConnectResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{9}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ConnectResponse) GetMessage() isConnectResponse_Message {
@@ -807,6 +2424,15 @@ func (x *ConnectResponse) GetDesiredState() *DesiredState {
 	return nil
 }
 
+func (x *ConnectResponse) GetRequest() *AgentRequest {
+	if x != nil {
+		if x, ok := x.Message.(*ConnectResponse_Request); ok {
+			return x.Request
+		}
+	}
+	return nil
+}
+
 type isConnectResponse_Message interface {
 	isConnectResponse_Message()
 }
@@ -819,9 +2445,5084 @@ type ConnectResponse_DesiredState struct {
 	DesiredState *DesiredState `protobuf:"bytes,2,opt,name=desired_state,json=desiredState,proto3,oneof"`
 }
 
+type ConnectResponse_Request struct {
+	// A request the agent answers with a response (ADR-0022).
+	Request *AgentRequest `protobuf:"bytes,3,opt,name=request,proto3,oneof"`
+}
+
 func (*ConnectResponse_Welcome) isConnectResponse_Message() {}
 
 func (*ConnectResponse_DesiredState) isConnectResponse_Message() {}
+
+func (*ConnectResponse_Request) isConnectResponse_Message() {}
+
+// AgentRequest is something the control plane asks of the agent and waits
+// for. Requests are not stored: a node that is not connected gets none.
+type AgentRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Random; the response carries it back.
+	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// How long the control plane waits; at most 60 seconds.
+	Timeout *durationpb.Duration `protobuf:"bytes,2,opt,name=timeout,proto3" json:"timeout,omitempty"`
+	// What is asked. An agent that does not know the kind answers
+	// UNSUPPORTED.
+	//
+	// Types that are valid to be assigned to Body:
+	//
+	//	*AgentRequest_ReadSiteLog
+	//	*AgentRequest_ReadDatabaseSizes
+	//	*AgentRequest_OpenDatabaseTool
+	//	*AgentRequest_OpenTerminal
+	//	*AgentRequest_File
+	//	*AgentRequest_ReadProcessLog
+	//	*AgentRequest_RestartProcess
+	//	*AgentRequest_RunProcess
+	//	*AgentRequest_ListProcessRuns
+	//	*AgentRequest_BuildProcess
+	//	*AgentRequest_ReadProcessBuild
+	//	*AgentRequest_StopProcessBuild
+	//	*AgentRequest_ReadContainerLog
+	//	*AgentRequest_RestartContainerApp
+	//	*AgentRequest_ReadVolumeSizes
+	//	*AgentRequest_UpdateContainerImages
+	//	*AgentRequest_ReadDiskSpace
+	//	*AgentRequest_ReadWordpress
+	//	*AgentRequest_SignInWordpress
+	//	*AgentRequest_StartWordpressJob
+	//	*AgentRequest_ReadWordpressJob
+	//	*AgentRequest_TryBackupPlace
+	//	*AgentRequest_StartBackup
+	//	*AgentRequest_ReadBackup
+	//	*AgentRequest_ListBackupFiles
+	//	*AgentRequest_StartRestore
+	//	*AgentRequest_ReadRestore
+	//	*AgentRequest_DownloadBackup
+	//	*AgentRequest_StartOwnBackup
+	//	*AgentRequest_DeleteRepository
+	//	*AgentRequest_TryFirewall
+	//	*AgentRequest_EndFirewallTrial
+	//	*AgentRequest_ReadListeners
+	Body          isAgentRequest_Body `protobuf_oneof:"body"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AgentRequest) Reset() {
+	*x = AgentRequest{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AgentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AgentRequest) ProtoMessage() {}
+
+func (x *AgentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AgentRequest.ProtoReflect.Descriptor instead.
+func (*AgentRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *AgentRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *AgentRequest) GetTimeout() *durationpb.Duration {
+	if x != nil {
+		return x.Timeout
+	}
+	return nil
+}
+
+func (x *AgentRequest) GetBody() isAgentRequest_Body {
+	if x != nil {
+		return x.Body
+	}
+	return nil
+}
+
+func (x *AgentRequest) GetReadSiteLog() *ReadSiteLogRequest {
+	if x != nil {
+		if x, ok := x.Body.(*AgentRequest_ReadSiteLog); ok {
+			return x.ReadSiteLog
+		}
+	}
+	return nil
+}
+
+func (x *AgentRequest) GetReadDatabaseSizes() *ReadDatabaseSizesRequest {
+	if x != nil {
+		if x, ok := x.Body.(*AgentRequest_ReadDatabaseSizes); ok {
+			return x.ReadDatabaseSizes
+		}
+	}
+	return nil
+}
+
+func (x *AgentRequest) GetOpenDatabaseTool() *OpenDatabaseToolRequest {
+	if x != nil {
+		if x, ok := x.Body.(*AgentRequest_OpenDatabaseTool); ok {
+			return x.OpenDatabaseTool
+		}
+	}
+	return nil
+}
+
+func (x *AgentRequest) GetOpenTerminal() *OpenTerminalRequest {
+	if x != nil {
+		if x, ok := x.Body.(*AgentRequest_OpenTerminal); ok {
+			return x.OpenTerminal
+		}
+	}
+	return nil
+}
+
+func (x *AgentRequest) GetFile() *FileRequest {
+	if x != nil {
+		if x, ok := x.Body.(*AgentRequest_File); ok {
+			return x.File
+		}
+	}
+	return nil
+}
+
+func (x *AgentRequest) GetReadProcessLog() *ReadProcessLogRequest {
+	if x != nil {
+		if x, ok := x.Body.(*AgentRequest_ReadProcessLog); ok {
+			return x.ReadProcessLog
+		}
+	}
+	return nil
+}
+
+func (x *AgentRequest) GetRestartProcess() *RestartProcessRequest {
+	if x != nil {
+		if x, ok := x.Body.(*AgentRequest_RestartProcess); ok {
+			return x.RestartProcess
+		}
+	}
+	return nil
+}
+
+func (x *AgentRequest) GetRunProcess() *RunProcessRequest {
+	if x != nil {
+		if x, ok := x.Body.(*AgentRequest_RunProcess); ok {
+			return x.RunProcess
+		}
+	}
+	return nil
+}
+
+func (x *AgentRequest) GetListProcessRuns() *ListProcessRunsRequest {
+	if x != nil {
+		if x, ok := x.Body.(*AgentRequest_ListProcessRuns); ok {
+			return x.ListProcessRuns
+		}
+	}
+	return nil
+}
+
+func (x *AgentRequest) GetBuildProcess() *BuildProcessRequest {
+	if x != nil {
+		if x, ok := x.Body.(*AgentRequest_BuildProcess); ok {
+			return x.BuildProcess
+		}
+	}
+	return nil
+}
+
+func (x *AgentRequest) GetReadProcessBuild() *ReadProcessBuildRequest {
+	if x != nil {
+		if x, ok := x.Body.(*AgentRequest_ReadProcessBuild); ok {
+			return x.ReadProcessBuild
+		}
+	}
+	return nil
+}
+
+func (x *AgentRequest) GetStopProcessBuild() *StopProcessBuildRequest {
+	if x != nil {
+		if x, ok := x.Body.(*AgentRequest_StopProcessBuild); ok {
+			return x.StopProcessBuild
+		}
+	}
+	return nil
+}
+
+func (x *AgentRequest) GetReadContainerLog() *ReadContainerLogRequest {
+	if x != nil {
+		if x, ok := x.Body.(*AgentRequest_ReadContainerLog); ok {
+			return x.ReadContainerLog
+		}
+	}
+	return nil
+}
+
+func (x *AgentRequest) GetRestartContainerApp() *RestartContainerAppRequest {
+	if x != nil {
+		if x, ok := x.Body.(*AgentRequest_RestartContainerApp); ok {
+			return x.RestartContainerApp
+		}
+	}
+	return nil
+}
+
+func (x *AgentRequest) GetReadVolumeSizes() *ReadVolumeSizesRequest {
+	if x != nil {
+		if x, ok := x.Body.(*AgentRequest_ReadVolumeSizes); ok {
+			return x.ReadVolumeSizes
+		}
+	}
+	return nil
+}
+
+func (x *AgentRequest) GetUpdateContainerImages() *UpdateContainerImagesRequest {
+	if x != nil {
+		if x, ok := x.Body.(*AgentRequest_UpdateContainerImages); ok {
+			return x.UpdateContainerImages
+		}
+	}
+	return nil
+}
+
+func (x *AgentRequest) GetReadDiskSpace() *ReadDiskSpaceRequest {
+	if x != nil {
+		if x, ok := x.Body.(*AgentRequest_ReadDiskSpace); ok {
+			return x.ReadDiskSpace
+		}
+	}
+	return nil
+}
+
+func (x *AgentRequest) GetReadWordpress() *ReadWordPressRequest {
+	if x != nil {
+		if x, ok := x.Body.(*AgentRequest_ReadWordpress); ok {
+			return x.ReadWordpress
+		}
+	}
+	return nil
+}
+
+func (x *AgentRequest) GetSignInWordpress() *SignInWordPressRequest {
+	if x != nil {
+		if x, ok := x.Body.(*AgentRequest_SignInWordpress); ok {
+			return x.SignInWordpress
+		}
+	}
+	return nil
+}
+
+func (x *AgentRequest) GetStartWordpressJob() *StartWordPressJobRequest {
+	if x != nil {
+		if x, ok := x.Body.(*AgentRequest_StartWordpressJob); ok {
+			return x.StartWordpressJob
+		}
+	}
+	return nil
+}
+
+func (x *AgentRequest) GetReadWordpressJob() *ReadWordPressJobRequest {
+	if x != nil {
+		if x, ok := x.Body.(*AgentRequest_ReadWordpressJob); ok {
+			return x.ReadWordpressJob
+		}
+	}
+	return nil
+}
+
+func (x *AgentRequest) GetTryBackupPlace() *TryBackupPlaceRequest {
+	if x != nil {
+		if x, ok := x.Body.(*AgentRequest_TryBackupPlace); ok {
+			return x.TryBackupPlace
+		}
+	}
+	return nil
+}
+
+func (x *AgentRequest) GetStartBackup() *StartBackupRequest {
+	if x != nil {
+		if x, ok := x.Body.(*AgentRequest_StartBackup); ok {
+			return x.StartBackup
+		}
+	}
+	return nil
+}
+
+func (x *AgentRequest) GetReadBackup() *ReadBackupRequest {
+	if x != nil {
+		if x, ok := x.Body.(*AgentRequest_ReadBackup); ok {
+			return x.ReadBackup
+		}
+	}
+	return nil
+}
+
+func (x *AgentRequest) GetListBackupFiles() *ListBackupFilesRequest {
+	if x != nil {
+		if x, ok := x.Body.(*AgentRequest_ListBackupFiles); ok {
+			return x.ListBackupFiles
+		}
+	}
+	return nil
+}
+
+func (x *AgentRequest) GetStartRestore() *StartRestoreRequest {
+	if x != nil {
+		if x, ok := x.Body.(*AgentRequest_StartRestore); ok {
+			return x.StartRestore
+		}
+	}
+	return nil
+}
+
+func (x *AgentRequest) GetReadRestore() *ReadRestoreRequest {
+	if x != nil {
+		if x, ok := x.Body.(*AgentRequest_ReadRestore); ok {
+			return x.ReadRestore
+		}
+	}
+	return nil
+}
+
+func (x *AgentRequest) GetDownloadBackup() *DownloadBackupRequest {
+	if x != nil {
+		if x, ok := x.Body.(*AgentRequest_DownloadBackup); ok {
+			return x.DownloadBackup
+		}
+	}
+	return nil
+}
+
+func (x *AgentRequest) GetStartOwnBackup() *StartOwnBackupRequest {
+	if x != nil {
+		if x, ok := x.Body.(*AgentRequest_StartOwnBackup); ok {
+			return x.StartOwnBackup
+		}
+	}
+	return nil
+}
+
+func (x *AgentRequest) GetDeleteRepository() *DeleteRepositoryRequest {
+	if x != nil {
+		if x, ok := x.Body.(*AgentRequest_DeleteRepository); ok {
+			return x.DeleteRepository
+		}
+	}
+	return nil
+}
+
+func (x *AgentRequest) GetTryFirewall() *TryFirewallRequest {
+	if x != nil {
+		if x, ok := x.Body.(*AgentRequest_TryFirewall); ok {
+			return x.TryFirewall
+		}
+	}
+	return nil
+}
+
+func (x *AgentRequest) GetEndFirewallTrial() *EndFirewallTrialRequest {
+	if x != nil {
+		if x, ok := x.Body.(*AgentRequest_EndFirewallTrial); ok {
+			return x.EndFirewallTrial
+		}
+	}
+	return nil
+}
+
+func (x *AgentRequest) GetReadListeners() *ReadListenersRequest {
+	if x != nil {
+		if x, ok := x.Body.(*AgentRequest_ReadListeners); ok {
+			return x.ReadListeners
+		}
+	}
+	return nil
+}
+
+type isAgentRequest_Body interface {
+	isAgentRequest_Body()
+}
+
+type AgentRequest_ReadSiteLog struct {
+	ReadSiteLog *ReadSiteLogRequest `protobuf:"bytes,10,opt,name=read_site_log,json=readSiteLog,proto3,oneof"`
+}
+
+type AgentRequest_ReadDatabaseSizes struct {
+	ReadDatabaseSizes *ReadDatabaseSizesRequest `protobuf:"bytes,11,opt,name=read_database_sizes,json=readDatabaseSizes,proto3,oneof"`
+}
+
+type AgentRequest_OpenDatabaseTool struct {
+	OpenDatabaseTool *OpenDatabaseToolRequest `protobuf:"bytes,12,opt,name=open_database_tool,json=openDatabaseTool,proto3,oneof"`
+}
+
+type AgentRequest_OpenTerminal struct {
+	OpenTerminal *OpenTerminalRequest `protobuf:"bytes,13,opt,name=open_terminal,json=openTerminal,proto3,oneof"`
+}
+
+type AgentRequest_File struct {
+	File *FileRequest `protobuf:"bytes,14,opt,name=file,proto3,oneof"`
+}
+
+type AgentRequest_ReadProcessLog struct {
+	ReadProcessLog *ReadProcessLogRequest `protobuf:"bytes,15,opt,name=read_process_log,json=readProcessLog,proto3,oneof"`
+}
+
+type AgentRequest_RestartProcess struct {
+	RestartProcess *RestartProcessRequest `protobuf:"bytes,16,opt,name=restart_process,json=restartProcess,proto3,oneof"`
+}
+
+type AgentRequest_RunProcess struct {
+	RunProcess *RunProcessRequest `protobuf:"bytes,17,opt,name=run_process,json=runProcess,proto3,oneof"`
+}
+
+type AgentRequest_ListProcessRuns struct {
+	ListProcessRuns *ListProcessRunsRequest `protobuf:"bytes,18,opt,name=list_process_runs,json=listProcessRuns,proto3,oneof"`
+}
+
+type AgentRequest_BuildProcess struct {
+	BuildProcess *BuildProcessRequest `protobuf:"bytes,19,opt,name=build_process,json=buildProcess,proto3,oneof"`
+}
+
+type AgentRequest_ReadProcessBuild struct {
+	ReadProcessBuild *ReadProcessBuildRequest `protobuf:"bytes,20,opt,name=read_process_build,json=readProcessBuild,proto3,oneof"`
+}
+
+type AgentRequest_StopProcessBuild struct {
+	StopProcessBuild *StopProcessBuildRequest `protobuf:"bytes,21,opt,name=stop_process_build,json=stopProcessBuild,proto3,oneof"`
+}
+
+type AgentRequest_ReadContainerLog struct {
+	ReadContainerLog *ReadContainerLogRequest `protobuf:"bytes,22,opt,name=read_container_log,json=readContainerLog,proto3,oneof"`
+}
+
+type AgentRequest_RestartContainerApp struct {
+	RestartContainerApp *RestartContainerAppRequest `protobuf:"bytes,23,opt,name=restart_container_app,json=restartContainerApp,proto3,oneof"`
+}
+
+type AgentRequest_ReadVolumeSizes struct {
+	ReadVolumeSizes *ReadVolumeSizesRequest `protobuf:"bytes,24,opt,name=read_volume_sizes,json=readVolumeSizes,proto3,oneof"`
+}
+
+type AgentRequest_UpdateContainerImages struct {
+	UpdateContainerImages *UpdateContainerImagesRequest `protobuf:"bytes,25,opt,name=update_container_images,json=updateContainerImages,proto3,oneof"`
+}
+
+type AgentRequest_ReadDiskSpace struct {
+	ReadDiskSpace *ReadDiskSpaceRequest `protobuf:"bytes,26,opt,name=read_disk_space,json=readDiskSpace,proto3,oneof"`
+}
+
+type AgentRequest_ReadWordpress struct {
+	ReadWordpress *ReadWordPressRequest `protobuf:"bytes,27,opt,name=read_wordpress,json=readWordpress,proto3,oneof"`
+}
+
+type AgentRequest_SignInWordpress struct {
+	SignInWordpress *SignInWordPressRequest `protobuf:"bytes,28,opt,name=sign_in_wordpress,json=signInWordpress,proto3,oneof"`
+}
+
+type AgentRequest_StartWordpressJob struct {
+	StartWordpressJob *StartWordPressJobRequest `protobuf:"bytes,29,opt,name=start_wordpress_job,json=startWordpressJob,proto3,oneof"`
+}
+
+type AgentRequest_ReadWordpressJob struct {
+	ReadWordpressJob *ReadWordPressJobRequest `protobuf:"bytes,30,opt,name=read_wordpress_job,json=readWordpressJob,proto3,oneof"`
+}
+
+type AgentRequest_TryBackupPlace struct {
+	TryBackupPlace *TryBackupPlaceRequest `protobuf:"bytes,31,opt,name=try_backup_place,json=tryBackupPlace,proto3,oneof"`
+}
+
+type AgentRequest_StartBackup struct {
+	StartBackup *StartBackupRequest `protobuf:"bytes,32,opt,name=start_backup,json=startBackup,proto3,oneof"`
+}
+
+type AgentRequest_ReadBackup struct {
+	ReadBackup *ReadBackupRequest `protobuf:"bytes,33,opt,name=read_backup,json=readBackup,proto3,oneof"`
+}
+
+type AgentRequest_ListBackupFiles struct {
+	ListBackupFiles *ListBackupFilesRequest `protobuf:"bytes,34,opt,name=list_backup_files,json=listBackupFiles,proto3,oneof"`
+}
+
+type AgentRequest_StartRestore struct {
+	StartRestore *StartRestoreRequest `protobuf:"bytes,35,opt,name=start_restore,json=startRestore,proto3,oneof"`
+}
+
+type AgentRequest_ReadRestore struct {
+	ReadRestore *ReadRestoreRequest `protobuf:"bytes,36,opt,name=read_restore,json=readRestore,proto3,oneof"`
+}
+
+type AgentRequest_DownloadBackup struct {
+	DownloadBackup *DownloadBackupRequest `protobuf:"bytes,37,opt,name=download_backup,json=downloadBackup,proto3,oneof"`
+}
+
+type AgentRequest_StartOwnBackup struct {
+	StartOwnBackup *StartOwnBackupRequest `protobuf:"bytes,38,opt,name=start_own_backup,json=startOwnBackup,proto3,oneof"`
+}
+
+type AgentRequest_DeleteRepository struct {
+	DeleteRepository *DeleteRepositoryRequest `protobuf:"bytes,39,opt,name=delete_repository,json=deleteRepository,proto3,oneof"`
+}
+
+type AgentRequest_TryFirewall struct {
+	TryFirewall *TryFirewallRequest `protobuf:"bytes,40,opt,name=try_firewall,json=tryFirewall,proto3,oneof"`
+}
+
+type AgentRequest_EndFirewallTrial struct {
+	EndFirewallTrial *EndFirewallTrialRequest `protobuf:"bytes,41,opt,name=end_firewall_trial,json=endFirewallTrial,proto3,oneof"`
+}
+
+type AgentRequest_ReadListeners struct {
+	ReadListeners *ReadListenersRequest `protobuf:"bytes,42,opt,name=read_listeners,json=readListeners,proto3,oneof"`
+}
+
+func (*AgentRequest_ReadSiteLog) isAgentRequest_Body() {}
+
+func (*AgentRequest_ReadDatabaseSizes) isAgentRequest_Body() {}
+
+func (*AgentRequest_OpenDatabaseTool) isAgentRequest_Body() {}
+
+func (*AgentRequest_OpenTerminal) isAgentRequest_Body() {}
+
+func (*AgentRequest_File) isAgentRequest_Body() {}
+
+func (*AgentRequest_ReadProcessLog) isAgentRequest_Body() {}
+
+func (*AgentRequest_RestartProcess) isAgentRequest_Body() {}
+
+func (*AgentRequest_RunProcess) isAgentRequest_Body() {}
+
+func (*AgentRequest_ListProcessRuns) isAgentRequest_Body() {}
+
+func (*AgentRequest_BuildProcess) isAgentRequest_Body() {}
+
+func (*AgentRequest_ReadProcessBuild) isAgentRequest_Body() {}
+
+func (*AgentRequest_StopProcessBuild) isAgentRequest_Body() {}
+
+func (*AgentRequest_ReadContainerLog) isAgentRequest_Body() {}
+
+func (*AgentRequest_RestartContainerApp) isAgentRequest_Body() {}
+
+func (*AgentRequest_ReadVolumeSizes) isAgentRequest_Body() {}
+
+func (*AgentRequest_UpdateContainerImages) isAgentRequest_Body() {}
+
+func (*AgentRequest_ReadDiskSpace) isAgentRequest_Body() {}
+
+func (*AgentRequest_ReadWordpress) isAgentRequest_Body() {}
+
+func (*AgentRequest_SignInWordpress) isAgentRequest_Body() {}
+
+func (*AgentRequest_StartWordpressJob) isAgentRequest_Body() {}
+
+func (*AgentRequest_ReadWordpressJob) isAgentRequest_Body() {}
+
+func (*AgentRequest_TryBackupPlace) isAgentRequest_Body() {}
+
+func (*AgentRequest_StartBackup) isAgentRequest_Body() {}
+
+func (*AgentRequest_ReadBackup) isAgentRequest_Body() {}
+
+func (*AgentRequest_ListBackupFiles) isAgentRequest_Body() {}
+
+func (*AgentRequest_StartRestore) isAgentRequest_Body() {}
+
+func (*AgentRequest_ReadRestore) isAgentRequest_Body() {}
+
+func (*AgentRequest_DownloadBackup) isAgentRequest_Body() {}
+
+func (*AgentRequest_StartOwnBackup) isAgentRequest_Body() {}
+
+func (*AgentRequest_DeleteRepository) isAgentRequest_Body() {}
+
+func (*AgentRequest_TryFirewall) isAgentRequest_Body() {}
+
+func (*AgentRequest_EndFirewallTrial) isAgentRequest_Body() {}
+
+func (*AgentRequest_ReadListeners) isAgentRequest_Body() {}
+
+// AgentResponse answers a request.
+type AgentResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Types that are valid to be assigned to Result:
+	//
+	//	*AgentResponse_Error
+	//	*AgentResponse_ReadSiteLog
+	//	*AgentResponse_ReadDatabaseSizes
+	//	*AgentResponse_OpenDatabaseTool
+	//	*AgentResponse_OpenTerminal
+	//	*AgentResponse_File
+	//	*AgentResponse_ReadProcessLog
+	//	*AgentResponse_RestartProcess
+	//	*AgentResponse_RunProcess
+	//	*AgentResponse_ListProcessRuns
+	//	*AgentResponse_BuildProcess
+	//	*AgentResponse_ReadProcessBuild
+	//	*AgentResponse_StopProcessBuild
+	//	*AgentResponse_ReadContainerLog
+	//	*AgentResponse_RestartContainerApp
+	//	*AgentResponse_ReadVolumeSizes
+	//	*AgentResponse_UpdateContainerImages
+	//	*AgentResponse_ReadDiskSpace
+	//	*AgentResponse_ReadWordpress
+	//	*AgentResponse_SignInWordpress
+	//	*AgentResponse_StartWordpressJob
+	//	*AgentResponse_ReadWordpressJob
+	//	*AgentResponse_TryBackupPlace
+	//	*AgentResponse_StartBackup
+	//	*AgentResponse_ReadBackup
+	//	*AgentResponse_ListBackupFiles
+	//	*AgentResponse_StartRestore
+	//	*AgentResponse_ReadRestore
+	//	*AgentResponse_DownloadBackup
+	//	*AgentResponse_DeleteRepository
+	//	*AgentResponse_TryFirewall
+	//	*AgentResponse_EndFirewallTrial
+	//	*AgentResponse_ReadListeners
+	Result        isAgentResponse_Result `protobuf_oneof:"result"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AgentResponse) Reset() {
+	*x = AgentResponse{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AgentResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AgentResponse) ProtoMessage() {}
+
+func (x *AgentResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AgentResponse.ProtoReflect.Descriptor instead.
+func (*AgentResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *AgentResponse) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *AgentResponse) GetResult() isAgentResponse_Result {
+	if x != nil {
+		return x.Result
+	}
+	return nil
+}
+
+func (x *AgentResponse) GetError() *AgentError {
+	if x != nil {
+		if x, ok := x.Result.(*AgentResponse_Error); ok {
+			return x.Error
+		}
+	}
+	return nil
+}
+
+func (x *AgentResponse) GetReadSiteLog() *ReadSiteLogResponse {
+	if x != nil {
+		if x, ok := x.Result.(*AgentResponse_ReadSiteLog); ok {
+			return x.ReadSiteLog
+		}
+	}
+	return nil
+}
+
+func (x *AgentResponse) GetReadDatabaseSizes() *ReadDatabaseSizesResponse {
+	if x != nil {
+		if x, ok := x.Result.(*AgentResponse_ReadDatabaseSizes); ok {
+			return x.ReadDatabaseSizes
+		}
+	}
+	return nil
+}
+
+func (x *AgentResponse) GetOpenDatabaseTool() *OpenDatabaseToolResponse {
+	if x != nil {
+		if x, ok := x.Result.(*AgentResponse_OpenDatabaseTool); ok {
+			return x.OpenDatabaseTool
+		}
+	}
+	return nil
+}
+
+func (x *AgentResponse) GetOpenTerminal() *OpenTerminalResponse {
+	if x != nil {
+		if x, ok := x.Result.(*AgentResponse_OpenTerminal); ok {
+			return x.OpenTerminal
+		}
+	}
+	return nil
+}
+
+func (x *AgentResponse) GetFile() *FileResponse {
+	if x != nil {
+		if x, ok := x.Result.(*AgentResponse_File); ok {
+			return x.File
+		}
+	}
+	return nil
+}
+
+func (x *AgentResponse) GetReadProcessLog() *ReadProcessLogResponse {
+	if x != nil {
+		if x, ok := x.Result.(*AgentResponse_ReadProcessLog); ok {
+			return x.ReadProcessLog
+		}
+	}
+	return nil
+}
+
+func (x *AgentResponse) GetRestartProcess() *RestartProcessResponse {
+	if x != nil {
+		if x, ok := x.Result.(*AgentResponse_RestartProcess); ok {
+			return x.RestartProcess
+		}
+	}
+	return nil
+}
+
+func (x *AgentResponse) GetRunProcess() *RunProcessResponse {
+	if x != nil {
+		if x, ok := x.Result.(*AgentResponse_RunProcess); ok {
+			return x.RunProcess
+		}
+	}
+	return nil
+}
+
+func (x *AgentResponse) GetListProcessRuns() *ListProcessRunsResponse {
+	if x != nil {
+		if x, ok := x.Result.(*AgentResponse_ListProcessRuns); ok {
+			return x.ListProcessRuns
+		}
+	}
+	return nil
+}
+
+func (x *AgentResponse) GetBuildProcess() *BuildProcessResponse {
+	if x != nil {
+		if x, ok := x.Result.(*AgentResponse_BuildProcess); ok {
+			return x.BuildProcess
+		}
+	}
+	return nil
+}
+
+func (x *AgentResponse) GetReadProcessBuild() *ReadProcessBuildResponse {
+	if x != nil {
+		if x, ok := x.Result.(*AgentResponse_ReadProcessBuild); ok {
+			return x.ReadProcessBuild
+		}
+	}
+	return nil
+}
+
+func (x *AgentResponse) GetStopProcessBuild() *StopProcessBuildResponse {
+	if x != nil {
+		if x, ok := x.Result.(*AgentResponse_StopProcessBuild); ok {
+			return x.StopProcessBuild
+		}
+	}
+	return nil
+}
+
+func (x *AgentResponse) GetReadContainerLog() *ReadContainerLogResponse {
+	if x != nil {
+		if x, ok := x.Result.(*AgentResponse_ReadContainerLog); ok {
+			return x.ReadContainerLog
+		}
+	}
+	return nil
+}
+
+func (x *AgentResponse) GetRestartContainerApp() *RestartContainerAppResponse {
+	if x != nil {
+		if x, ok := x.Result.(*AgentResponse_RestartContainerApp); ok {
+			return x.RestartContainerApp
+		}
+	}
+	return nil
+}
+
+func (x *AgentResponse) GetReadVolumeSizes() *ReadVolumeSizesResponse {
+	if x != nil {
+		if x, ok := x.Result.(*AgentResponse_ReadVolumeSizes); ok {
+			return x.ReadVolumeSizes
+		}
+	}
+	return nil
+}
+
+func (x *AgentResponse) GetUpdateContainerImages() *UpdateContainerImagesResponse {
+	if x != nil {
+		if x, ok := x.Result.(*AgentResponse_UpdateContainerImages); ok {
+			return x.UpdateContainerImages
+		}
+	}
+	return nil
+}
+
+func (x *AgentResponse) GetReadDiskSpace() *ReadDiskSpaceResponse {
+	if x != nil {
+		if x, ok := x.Result.(*AgentResponse_ReadDiskSpace); ok {
+			return x.ReadDiskSpace
+		}
+	}
+	return nil
+}
+
+func (x *AgentResponse) GetReadWordpress() *ReadWordPressResponse {
+	if x != nil {
+		if x, ok := x.Result.(*AgentResponse_ReadWordpress); ok {
+			return x.ReadWordpress
+		}
+	}
+	return nil
+}
+
+func (x *AgentResponse) GetSignInWordpress() *SignInWordPressResponse {
+	if x != nil {
+		if x, ok := x.Result.(*AgentResponse_SignInWordpress); ok {
+			return x.SignInWordpress
+		}
+	}
+	return nil
+}
+
+func (x *AgentResponse) GetStartWordpressJob() *StartWordPressJobResponse {
+	if x != nil {
+		if x, ok := x.Result.(*AgentResponse_StartWordpressJob); ok {
+			return x.StartWordpressJob
+		}
+	}
+	return nil
+}
+
+func (x *AgentResponse) GetReadWordpressJob() *ReadWordPressJobResponse {
+	if x != nil {
+		if x, ok := x.Result.(*AgentResponse_ReadWordpressJob); ok {
+			return x.ReadWordpressJob
+		}
+	}
+	return nil
+}
+
+func (x *AgentResponse) GetTryBackupPlace() *TryBackupPlaceResponse {
+	if x != nil {
+		if x, ok := x.Result.(*AgentResponse_TryBackupPlace); ok {
+			return x.TryBackupPlace
+		}
+	}
+	return nil
+}
+
+func (x *AgentResponse) GetStartBackup() *StartBackupResponse {
+	if x != nil {
+		if x, ok := x.Result.(*AgentResponse_StartBackup); ok {
+			return x.StartBackup
+		}
+	}
+	return nil
+}
+
+func (x *AgentResponse) GetReadBackup() *ReadBackupResponse {
+	if x != nil {
+		if x, ok := x.Result.(*AgentResponse_ReadBackup); ok {
+			return x.ReadBackup
+		}
+	}
+	return nil
+}
+
+func (x *AgentResponse) GetListBackupFiles() *ListBackupFilesResponse {
+	if x != nil {
+		if x, ok := x.Result.(*AgentResponse_ListBackupFiles); ok {
+			return x.ListBackupFiles
+		}
+	}
+	return nil
+}
+
+func (x *AgentResponse) GetStartRestore() *StartRestoreResponse {
+	if x != nil {
+		if x, ok := x.Result.(*AgentResponse_StartRestore); ok {
+			return x.StartRestore
+		}
+	}
+	return nil
+}
+
+func (x *AgentResponse) GetReadRestore() *ReadRestoreResponse {
+	if x != nil {
+		if x, ok := x.Result.(*AgentResponse_ReadRestore); ok {
+			return x.ReadRestore
+		}
+	}
+	return nil
+}
+
+func (x *AgentResponse) GetDownloadBackup() *DownloadBackupResponse {
+	if x != nil {
+		if x, ok := x.Result.(*AgentResponse_DownloadBackup); ok {
+			return x.DownloadBackup
+		}
+	}
+	return nil
+}
+
+func (x *AgentResponse) GetDeleteRepository() *DeleteRepositoryResponse {
+	if x != nil {
+		if x, ok := x.Result.(*AgentResponse_DeleteRepository); ok {
+			return x.DeleteRepository
+		}
+	}
+	return nil
+}
+
+func (x *AgentResponse) GetTryFirewall() *TryFirewallResponse {
+	if x != nil {
+		if x, ok := x.Result.(*AgentResponse_TryFirewall); ok {
+			return x.TryFirewall
+		}
+	}
+	return nil
+}
+
+func (x *AgentResponse) GetEndFirewallTrial() *EndFirewallTrialResponse {
+	if x != nil {
+		if x, ok := x.Result.(*AgentResponse_EndFirewallTrial); ok {
+			return x.EndFirewallTrial
+		}
+	}
+	return nil
+}
+
+func (x *AgentResponse) GetReadListeners() *ReadListenersResponse {
+	if x != nil {
+		if x, ok := x.Result.(*AgentResponse_ReadListeners); ok {
+			return x.ReadListeners
+		}
+	}
+	return nil
+}
+
+type isAgentResponse_Result interface {
+	isAgentResponse_Result()
+}
+
+type AgentResponse_Error struct {
+	Error *AgentError `protobuf:"bytes,2,opt,name=error,proto3,oneof"`
+}
+
+type AgentResponse_ReadSiteLog struct {
+	ReadSiteLog *ReadSiteLogResponse `protobuf:"bytes,10,opt,name=read_site_log,json=readSiteLog,proto3,oneof"`
+}
+
+type AgentResponse_ReadDatabaseSizes struct {
+	ReadDatabaseSizes *ReadDatabaseSizesResponse `protobuf:"bytes,11,opt,name=read_database_sizes,json=readDatabaseSizes,proto3,oneof"`
+}
+
+type AgentResponse_OpenDatabaseTool struct {
+	OpenDatabaseTool *OpenDatabaseToolResponse `protobuf:"bytes,12,opt,name=open_database_tool,json=openDatabaseTool,proto3,oneof"`
+}
+
+type AgentResponse_OpenTerminal struct {
+	OpenTerminal *OpenTerminalResponse `protobuf:"bytes,13,opt,name=open_terminal,json=openTerminal,proto3,oneof"`
+}
+
+type AgentResponse_File struct {
+	File *FileResponse `protobuf:"bytes,14,opt,name=file,proto3,oneof"`
+}
+
+type AgentResponse_ReadProcessLog struct {
+	ReadProcessLog *ReadProcessLogResponse `protobuf:"bytes,15,opt,name=read_process_log,json=readProcessLog,proto3,oneof"`
+}
+
+type AgentResponse_RestartProcess struct {
+	RestartProcess *RestartProcessResponse `protobuf:"bytes,16,opt,name=restart_process,json=restartProcess,proto3,oneof"`
+}
+
+type AgentResponse_RunProcess struct {
+	RunProcess *RunProcessResponse `protobuf:"bytes,17,opt,name=run_process,json=runProcess,proto3,oneof"`
+}
+
+type AgentResponse_ListProcessRuns struct {
+	ListProcessRuns *ListProcessRunsResponse `protobuf:"bytes,18,opt,name=list_process_runs,json=listProcessRuns,proto3,oneof"`
+}
+
+type AgentResponse_BuildProcess struct {
+	BuildProcess *BuildProcessResponse `protobuf:"bytes,19,opt,name=build_process,json=buildProcess,proto3,oneof"`
+}
+
+type AgentResponse_ReadProcessBuild struct {
+	ReadProcessBuild *ReadProcessBuildResponse `protobuf:"bytes,20,opt,name=read_process_build,json=readProcessBuild,proto3,oneof"`
+}
+
+type AgentResponse_StopProcessBuild struct {
+	StopProcessBuild *StopProcessBuildResponse `protobuf:"bytes,21,opt,name=stop_process_build,json=stopProcessBuild,proto3,oneof"`
+}
+
+type AgentResponse_ReadContainerLog struct {
+	ReadContainerLog *ReadContainerLogResponse `protobuf:"bytes,22,opt,name=read_container_log,json=readContainerLog,proto3,oneof"`
+}
+
+type AgentResponse_RestartContainerApp struct {
+	RestartContainerApp *RestartContainerAppResponse `protobuf:"bytes,23,opt,name=restart_container_app,json=restartContainerApp,proto3,oneof"`
+}
+
+type AgentResponse_ReadVolumeSizes struct {
+	ReadVolumeSizes *ReadVolumeSizesResponse `protobuf:"bytes,24,opt,name=read_volume_sizes,json=readVolumeSizes,proto3,oneof"`
+}
+
+type AgentResponse_UpdateContainerImages struct {
+	UpdateContainerImages *UpdateContainerImagesResponse `protobuf:"bytes,25,opt,name=update_container_images,json=updateContainerImages,proto3,oneof"`
+}
+
+type AgentResponse_ReadDiskSpace struct {
+	ReadDiskSpace *ReadDiskSpaceResponse `protobuf:"bytes,26,opt,name=read_disk_space,json=readDiskSpace,proto3,oneof"`
+}
+
+type AgentResponse_ReadWordpress struct {
+	ReadWordpress *ReadWordPressResponse `protobuf:"bytes,27,opt,name=read_wordpress,json=readWordpress,proto3,oneof"`
+}
+
+type AgentResponse_SignInWordpress struct {
+	SignInWordpress *SignInWordPressResponse `protobuf:"bytes,28,opt,name=sign_in_wordpress,json=signInWordpress,proto3,oneof"`
+}
+
+type AgentResponse_StartWordpressJob struct {
+	StartWordpressJob *StartWordPressJobResponse `protobuf:"bytes,29,opt,name=start_wordpress_job,json=startWordpressJob,proto3,oneof"`
+}
+
+type AgentResponse_ReadWordpressJob struct {
+	ReadWordpressJob *ReadWordPressJobResponse `protobuf:"bytes,30,opt,name=read_wordpress_job,json=readWordpressJob,proto3,oneof"`
+}
+
+type AgentResponse_TryBackupPlace struct {
+	TryBackupPlace *TryBackupPlaceResponse `protobuf:"bytes,31,opt,name=try_backup_place,json=tryBackupPlace,proto3,oneof"`
+}
+
+type AgentResponse_StartBackup struct {
+	StartBackup *StartBackupResponse `protobuf:"bytes,32,opt,name=start_backup,json=startBackup,proto3,oneof"`
+}
+
+type AgentResponse_ReadBackup struct {
+	ReadBackup *ReadBackupResponse `protobuf:"bytes,33,opt,name=read_backup,json=readBackup,proto3,oneof"`
+}
+
+type AgentResponse_ListBackupFiles struct {
+	ListBackupFiles *ListBackupFilesResponse `protobuf:"bytes,34,opt,name=list_backup_files,json=listBackupFiles,proto3,oneof"`
+}
+
+type AgentResponse_StartRestore struct {
+	StartRestore *StartRestoreResponse `protobuf:"bytes,35,opt,name=start_restore,json=startRestore,proto3,oneof"`
+}
+
+type AgentResponse_ReadRestore struct {
+	ReadRestore *ReadRestoreResponse `protobuf:"bytes,36,opt,name=read_restore,json=readRestore,proto3,oneof"`
+}
+
+type AgentResponse_DownloadBackup struct {
+	DownloadBackup *DownloadBackupResponse `protobuf:"bytes,37,opt,name=download_backup,json=downloadBackup,proto3,oneof"`
+}
+
+type AgentResponse_DeleteRepository struct {
+	DeleteRepository *DeleteRepositoryResponse `protobuf:"bytes,39,opt,name=delete_repository,json=deleteRepository,proto3,oneof"`
+}
+
+type AgentResponse_TryFirewall struct {
+	TryFirewall *TryFirewallResponse `protobuf:"bytes,40,opt,name=try_firewall,json=tryFirewall,proto3,oneof"`
+}
+
+type AgentResponse_EndFirewallTrial struct {
+	EndFirewallTrial *EndFirewallTrialResponse `protobuf:"bytes,41,opt,name=end_firewall_trial,json=endFirewallTrial,proto3,oneof"`
+}
+
+type AgentResponse_ReadListeners struct {
+	ReadListeners *ReadListenersResponse `protobuf:"bytes,42,opt,name=read_listeners,json=readListeners,proto3,oneof"`
+}
+
+func (*AgentResponse_Error) isAgentResponse_Result() {}
+
+func (*AgentResponse_ReadSiteLog) isAgentResponse_Result() {}
+
+func (*AgentResponse_ReadDatabaseSizes) isAgentResponse_Result() {}
+
+func (*AgentResponse_OpenDatabaseTool) isAgentResponse_Result() {}
+
+func (*AgentResponse_OpenTerminal) isAgentResponse_Result() {}
+
+func (*AgentResponse_File) isAgentResponse_Result() {}
+
+func (*AgentResponse_ReadProcessLog) isAgentResponse_Result() {}
+
+func (*AgentResponse_RestartProcess) isAgentResponse_Result() {}
+
+func (*AgentResponse_RunProcess) isAgentResponse_Result() {}
+
+func (*AgentResponse_ListProcessRuns) isAgentResponse_Result() {}
+
+func (*AgentResponse_BuildProcess) isAgentResponse_Result() {}
+
+func (*AgentResponse_ReadProcessBuild) isAgentResponse_Result() {}
+
+func (*AgentResponse_StopProcessBuild) isAgentResponse_Result() {}
+
+func (*AgentResponse_ReadContainerLog) isAgentResponse_Result() {}
+
+func (*AgentResponse_RestartContainerApp) isAgentResponse_Result() {}
+
+func (*AgentResponse_ReadVolumeSizes) isAgentResponse_Result() {}
+
+func (*AgentResponse_UpdateContainerImages) isAgentResponse_Result() {}
+
+func (*AgentResponse_ReadDiskSpace) isAgentResponse_Result() {}
+
+func (*AgentResponse_ReadWordpress) isAgentResponse_Result() {}
+
+func (*AgentResponse_SignInWordpress) isAgentResponse_Result() {}
+
+func (*AgentResponse_StartWordpressJob) isAgentResponse_Result() {}
+
+func (*AgentResponse_ReadWordpressJob) isAgentResponse_Result() {}
+
+func (*AgentResponse_TryBackupPlace) isAgentResponse_Result() {}
+
+func (*AgentResponse_StartBackup) isAgentResponse_Result() {}
+
+func (*AgentResponse_ReadBackup) isAgentResponse_Result() {}
+
+func (*AgentResponse_ListBackupFiles) isAgentResponse_Result() {}
+
+func (*AgentResponse_StartRestore) isAgentResponse_Result() {}
+
+func (*AgentResponse_ReadRestore) isAgentResponse_Result() {}
+
+func (*AgentResponse_DownloadBackup) isAgentResponse_Result() {}
+
+func (*AgentResponse_DeleteRepository) isAgentResponse_Result() {}
+
+func (*AgentResponse_TryFirewall) isAgentResponse_Result() {}
+
+func (*AgentResponse_EndFirewallTrial) isAgentResponse_Result() {}
+
+func (*AgentResponse_ReadListeners) isAgentResponse_Result() {}
+
+// AgentError says why a request was not answered.
+type AgentError struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Code          AgentError_Code        `protobuf:"varint,1,opt,name=code,proto3,enum=innkeeper.agent.v1.AgentError_Code" json:"code,omitempty"`
+	Message       string                 `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AgentError) Reset() {
+	*x = AgentError{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AgentError) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AgentError) ProtoMessage() {}
+
+func (x *AgentError) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AgentError.ProtoReflect.Descriptor instead.
+func (*AgentError) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *AgentError) GetCode() AgentError_Code {
+	if x != nil {
+		return x.Code
+	}
+	return AgentError_CODE_UNSPECIFIED
+}
+
+func (x *AgentError) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
+// ReadSiteLogRequest asks for the end of a PHP site's log (ADR-0021).
+type ReadSiteLogRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The account's Linux user name, and the site's name.
+	Account string  `protobuf:"bytes,1,opt,name=account,proto3" json:"account,omitempty"`
+	Site    string  `protobuf:"bytes,2,opt,name=site,proto3" json:"site,omitempty"`
+	Log     SiteLog `protobuf:"varint,3,opt,name=log,proto3,enum=innkeeper.agent.v1.SiteLog" json:"log,omitempty"`
+	// How many lines from the end: 1 to 1000.
+	Lines         uint32 `protobuf:"varint,4,opt,name=lines,proto3" json:"lines,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReadSiteLogRequest) Reset() {
+	*x = ReadSiteLogRequest{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReadSiteLogRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReadSiteLogRequest) ProtoMessage() {}
+
+func (x *ReadSiteLogRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReadSiteLogRequest.ProtoReflect.Descriptor instead.
+func (*ReadSiteLogRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *ReadSiteLogRequest) GetAccount() string {
+	if x != nil {
+		return x.Account
+	}
+	return ""
+}
+
+func (x *ReadSiteLogRequest) GetSite() string {
+	if x != nil {
+		return x.Site
+	}
+	return ""
+}
+
+func (x *ReadSiteLogRequest) GetLog() SiteLog {
+	if x != nil {
+		return x.Log
+	}
+	return SiteLog_SITE_LOG_UNSPECIFIED
+}
+
+func (x *ReadSiteLogRequest) GetLines() uint32 {
+	if x != nil {
+		return x.Lines
+	}
+	return 0
+}
+
+// ReadProcessLogRequest asks for the end of a process's output, which
+// journald keeps (ADR-0025, decision 7). The process must be in the node's
+// desired state.
+type ReadProcessLogRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The account's Linux user name, and the process's name.
+	Account string `protobuf:"bytes,1,opt,name=account,proto3" json:"account,omitempty"`
+	Name    string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// How many lines from the end: 1 to 1000.
+	Lines uint32 `protobuf:"varint,3,opt,name=lines,proto3" json:"lines,omitempty"`
+	// One run of a scheduled job, by its ID (ProcessRun): its output only;
+	// "" for all of the process's.
+	Run string `protobuf:"bytes,4,opt,name=run,proto3" json:"run,omitempty"`
+	// Leaves out older lines: an earlier process may have had the name, even
+	// of another project's.
+	Since         *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=since,proto3" json:"since,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReadProcessLogRequest) Reset() {
+	*x = ReadProcessLogRequest{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReadProcessLogRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReadProcessLogRequest) ProtoMessage() {}
+
+func (x *ReadProcessLogRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReadProcessLogRequest.ProtoReflect.Descriptor instead.
+func (*ReadProcessLogRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *ReadProcessLogRequest) GetAccount() string {
+	if x != nil {
+		return x.Account
+	}
+	return ""
+}
+
+func (x *ReadProcessLogRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *ReadProcessLogRequest) GetLines() uint32 {
+	if x != nil {
+		return x.Lines
+	}
+	return 0
+}
+
+func (x *ReadProcessLogRequest) GetRun() string {
+	if x != nil {
+		return x.Run
+	}
+	return ""
+}
+
+func (x *ReadProcessLogRequest) GetSince() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Since
+	}
+	return nil
+}
+
+// ReadProcessLogResponse holds the lines, oldest first.
+type ReadProcessLogResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Lines []*ProcessLogLine      `protobuf:"bytes,1,rep,name=lines,proto3" json:"lines,omitempty"`
+	// Older lines exist that are not in this answer.
+	Truncated     bool `protobuf:"varint,2,opt,name=truncated,proto3" json:"truncated,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReadProcessLogResponse) Reset() {
+	*x = ReadProcessLogResponse{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReadProcessLogResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReadProcessLogResponse) ProtoMessage() {}
+
+func (x *ReadProcessLogResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReadProcessLogResponse.ProtoReflect.Descriptor instead.
+func (*ReadProcessLogResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *ReadProcessLogResponse) GetLines() []*ProcessLogLine {
+	if x != nil {
+		return x.Lines
+	}
+	return nil
+}
+
+func (x *ReadProcessLogResponse) GetTruncated() bool {
+	if x != nil {
+		return x.Truncated
+	}
+	return false
+}
+
+// ProcessLogLine is a line of a process's output.
+type ProcessLogLine struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Time          *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=time,proto3" json:"time,omitempty"`
+	Text          string                 `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProcessLogLine) Reset() {
+	*x = ProcessLogLine{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProcessLogLine) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProcessLogLine) ProtoMessage() {}
+
+func (x *ProcessLogLine) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProcessLogLine.ProtoReflect.Descriptor instead.
+func (*ProcessLogLine) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *ProcessLogLine) GetTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Time
+	}
+	return nil
+}
+
+func (x *ProcessLogLine) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+// RestartProcessRequest restarts a process of the node's desired state
+// that is not stopped.
+type RestartProcessRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Account       string                 `protobuf:"bytes,1,opt,name=account,proto3" json:"account,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RestartProcessRequest) Reset() {
+	*x = RestartProcessRequest{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RestartProcessRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RestartProcessRequest) ProtoMessage() {}
+
+func (x *RestartProcessRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RestartProcessRequest.ProtoReflect.Descriptor instead.
+func (*RestartProcessRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *RestartProcessRequest) GetAccount() string {
+	if x != nil {
+		return x.Account
+	}
+	return ""
+}
+
+func (x *RestartProcessRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+// RestartProcessResponse says the process started again.
+type RestartProcessResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RestartProcessResponse) Reset() {
+	*x = RestartProcessResponse{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RestartProcessResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RestartProcessResponse) ProtoMessage() {}
+
+func (x *RestartProcessResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RestartProcessResponse.ProtoReflect.Descriptor instead.
+func (*RestartProcessResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{32}
+}
+
+// RunProcessRequest runs a scheduled job of the node's desired state at
+// once, besides its schedule (ADR-0025, decision 8). A job that is stopped,
+// or that runs already, is refused.
+type RunProcessRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Account       string                 `protobuf:"bytes,1,opt,name=account,proto3" json:"account,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RunProcessRequest) Reset() {
+	*x = RunProcessRequest{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RunProcessRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RunProcessRequest) ProtoMessage() {}
+
+func (x *RunProcessRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RunProcessRequest.ProtoReflect.Descriptor instead.
+func (*RunProcessRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *RunProcessRequest) GetAccount() string {
+	if x != nil {
+		return x.Account
+	}
+	return ""
+}
+
+func (x *RunProcessRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+// RunProcessResponse says the run started.
+type RunProcessResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RunProcessResponse) Reset() {
+	*x = RunProcessResponse{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RunProcessResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RunProcessResponse) ProtoMessage() {}
+
+func (x *RunProcessResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RunProcessResponse.ProtoReflect.Descriptor instead.
+func (*RunProcessResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{34}
+}
+
+// ListProcessRunsRequest asks for a scheduled job's last runs, which the
+// node's journal keeps.
+type ListProcessRunsRequest struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Account string                 `protobuf:"bytes,1,opt,name=account,proto3" json:"account,omitempty"`
+	Name    string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// Leaves out runs that started earlier, as for ReadProcessLogRequest.
+	Since         *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=since,proto3" json:"since,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListProcessRunsRequest) Reset() {
+	*x = ListProcessRunsRequest{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListProcessRunsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListProcessRunsRequest) ProtoMessage() {}
+
+func (x *ListProcessRunsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListProcessRunsRequest.ProtoReflect.Descriptor instead.
+func (*ListProcessRunsRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *ListProcessRunsRequest) GetAccount() string {
+	if x != nil {
+		return x.Account
+	}
+	return ""
+}
+
+func (x *ListProcessRunsRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *ListProcessRunsRequest) GetSince() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Since
+	}
+	return nil
+}
+
+// ListProcessRunsResponse holds at most 20 runs, newest first.
+type ListProcessRunsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Runs          []*ProcessRun          `protobuf:"bytes,1,rep,name=runs,proto3" json:"runs,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListProcessRunsResponse) Reset() {
+	*x = ListProcessRunsResponse{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListProcessRunsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListProcessRunsResponse) ProtoMessage() {}
+
+func (x *ListProcessRunsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListProcessRunsResponse.ProtoReflect.Descriptor instead.
+func (*ListProcessRunsResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *ListProcessRunsResponse) GetRuns() []*ProcessRun {
+	if x != nil {
+		return x.Runs
+	}
+	return nil
+}
+
+// BuildProcessRequest runs the build command of a process of the node's
+// desired state, once, as the process's account in its cage (ADR-0025,
+// decision 9). A build that succeeds restarts the process, unless it is
+// stopped or a scheduled job. One that goes on already is refused.
+type BuildProcessRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Account       string                 `protobuf:"bytes,1,opt,name=account,proto3" json:"account,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BuildProcessRequest) Reset() {
+	*x = BuildProcessRequest{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BuildProcessRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BuildProcessRequest) ProtoMessage() {}
+
+func (x *BuildProcessRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BuildProcessRequest.ProtoReflect.Descriptor instead.
+func (*BuildProcessRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *BuildProcessRequest) GetAccount() string {
+	if x != nil {
+		return x.Account
+	}
+	return ""
+}
+
+func (x *BuildProcessRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+// BuildProcessResponse says the build started: ReadProcessBuildRequest
+// returns it from now on.
+type BuildProcessResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BuildProcessResponse) Reset() {
+	*x = BuildProcessResponse{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BuildProcessResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BuildProcessResponse) ProtoMessage() {}
+
+func (x *BuildProcessResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BuildProcessResponse.ProtoReflect.Descriptor instead.
+func (*BuildProcessResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{38}
+}
+
+// ReadProcessBuildRequest asks for a process's last build and the end of
+// its output, which the node's journal keeps.
+type ReadProcessBuildRequest struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Account string                 `protobuf:"bytes,1,opt,name=account,proto3" json:"account,omitempty"`
+	Name    string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// How many lines from the end: 1 to 1000.
+	Lines uint32 `protobuf:"varint,3,opt,name=lines,proto3" json:"lines,omitempty"`
+	// Leaves out a build that started earlier, as for ReadProcessLogRequest.
+	Since         *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=since,proto3" json:"since,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReadProcessBuildRequest) Reset() {
+	*x = ReadProcessBuildRequest{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReadProcessBuildRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReadProcessBuildRequest) ProtoMessage() {}
+
+func (x *ReadProcessBuildRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReadProcessBuildRequest.ProtoReflect.Descriptor instead.
+func (*ReadProcessBuildRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *ReadProcessBuildRequest) GetAccount() string {
+	if x != nil {
+		return x.Account
+	}
+	return ""
+}
+
+func (x *ReadProcessBuildRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *ReadProcessBuildRequest) GetLines() uint32 {
+	if x != nil {
+		return x.Lines
+	}
+	return 0
+}
+
+func (x *ReadProcessBuildRequest) GetSince() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Since
+	}
+	return nil
+}
+
+// ReadProcessBuildResponse holds the last build, going on or not, and its
+// output's lines, oldest first.
+type ReadProcessBuildResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Not set if the journal knows no build.
+	Build *ProcessRun       `protobuf:"bytes,1,opt,name=build,proto3" json:"build,omitempty"`
+	Lines []*ProcessLogLine `protobuf:"bytes,2,rep,name=lines,proto3" json:"lines,omitempty"`
+	// Older lines exist that are not in this answer.
+	Truncated     bool `protobuf:"varint,3,opt,name=truncated,proto3" json:"truncated,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReadProcessBuildResponse) Reset() {
+	*x = ReadProcessBuildResponse{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[40]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReadProcessBuildResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReadProcessBuildResponse) ProtoMessage() {}
+
+func (x *ReadProcessBuildResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[40]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReadProcessBuildResponse.ProtoReflect.Descriptor instead.
+func (*ReadProcessBuildResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{40}
+}
+
+func (x *ReadProcessBuildResponse) GetBuild() *ProcessRun {
+	if x != nil {
+		return x.Build
+	}
+	return nil
+}
+
+func (x *ReadProcessBuildResponse) GetLines() []*ProcessLogLine {
+	if x != nil {
+		return x.Lines
+	}
+	return nil
+}
+
+func (x *ReadProcessBuildResponse) GetTruncated() bool {
+	if x != nil {
+		return x.Truncated
+	}
+	return false
+}
+
+// StopProcessBuildRequest ends a build that goes on; the process is not
+// restarted.
+type StopProcessBuildRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Account       string                 `protobuf:"bytes,1,opt,name=account,proto3" json:"account,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StopProcessBuildRequest) Reset() {
+	*x = StopProcessBuildRequest{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[41]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StopProcessBuildRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StopProcessBuildRequest) ProtoMessage() {}
+
+func (x *StopProcessBuildRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[41]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StopProcessBuildRequest.ProtoReflect.Descriptor instead.
+func (*StopProcessBuildRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{41}
+}
+
+func (x *StopProcessBuildRequest) GetAccount() string {
+	if x != nil {
+		return x.Account
+	}
+	return ""
+}
+
+func (x *StopProcessBuildRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+// StopProcessBuildResponse says the build is being ended.
+type StopProcessBuildResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StopProcessBuildResponse) Reset() {
+	*x = StopProcessBuildResponse{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[42]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StopProcessBuildResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StopProcessBuildResponse) ProtoMessage() {}
+
+func (x *StopProcessBuildResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[42]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StopProcessBuildResponse.ProtoReflect.Descriptor instead.
+func (*StopProcessBuildResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{42}
+}
+
+// ReadContainerLogRequest asks for the end of the output of a container
+// app's service, which journald keeps (ADR-0026). The app must be in the
+// node's desired state.
+type ReadContainerLogRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The account's Linux user name, and the app's and the service's names.
+	Account string `protobuf:"bytes,1,opt,name=account,proto3" json:"account,omitempty"`
+	App     string `protobuf:"bytes,2,opt,name=app,proto3" json:"app,omitempty"`
+	Service string `protobuf:"bytes,3,opt,name=service,proto3" json:"service,omitempty"`
+	// How many lines from the end: 1 to 1000.
+	Lines uint32 `protobuf:"varint,4,opt,name=lines,proto3" json:"lines,omitempty"`
+	// Leaves out older lines: an earlier app may have had the name, even of
+	// another project's.
+	Since         *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=since,proto3" json:"since,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReadContainerLogRequest) Reset() {
+	*x = ReadContainerLogRequest{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[43]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReadContainerLogRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReadContainerLogRequest) ProtoMessage() {}
+
+func (x *ReadContainerLogRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[43]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReadContainerLogRequest.ProtoReflect.Descriptor instead.
+func (*ReadContainerLogRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{43}
+}
+
+func (x *ReadContainerLogRequest) GetAccount() string {
+	if x != nil {
+		return x.Account
+	}
+	return ""
+}
+
+func (x *ReadContainerLogRequest) GetApp() string {
+	if x != nil {
+		return x.App
+	}
+	return ""
+}
+
+func (x *ReadContainerLogRequest) GetService() string {
+	if x != nil {
+		return x.Service
+	}
+	return ""
+}
+
+func (x *ReadContainerLogRequest) GetLines() uint32 {
+	if x != nil {
+		return x.Lines
+	}
+	return 0
+}
+
+func (x *ReadContainerLogRequest) GetSince() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Since
+	}
+	return nil
+}
+
+// ReadContainerLogResponse holds the lines, oldest first.
+type ReadContainerLogResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Lines []*ProcessLogLine      `protobuf:"bytes,1,rep,name=lines,proto3" json:"lines,omitempty"`
+	// Older lines exist that are not in this answer.
+	Truncated     bool `protobuf:"varint,2,opt,name=truncated,proto3" json:"truncated,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReadContainerLogResponse) Reset() {
+	*x = ReadContainerLogResponse{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[44]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReadContainerLogResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReadContainerLogResponse) ProtoMessage() {}
+
+func (x *ReadContainerLogResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[44]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReadContainerLogResponse.ProtoReflect.Descriptor instead.
+func (*ReadContainerLogResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{44}
+}
+
+func (x *ReadContainerLogResponse) GetLines() []*ProcessLogLine {
+	if x != nil {
+		return x.Lines
+	}
+	return nil
+}
+
+func (x *ReadContainerLogResponse) GetTruncated() bool {
+	if x != nil {
+		return x.Truncated
+	}
+	return false
+}
+
+// RestartContainerAppRequest restarts a service of a container app that is
+// not stopped, or all of them.
+type RestartContainerAppRequest struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Account string                 `protobuf:"bytes,1,opt,name=account,proto3" json:"account,omitempty"`
+	App     string                 `protobuf:"bytes,2,opt,name=app,proto3" json:"app,omitempty"`
+	// "" for all of the app's.
+	Service       string `protobuf:"bytes,3,opt,name=service,proto3" json:"service,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RestartContainerAppRequest) Reset() {
+	*x = RestartContainerAppRequest{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[45]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RestartContainerAppRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RestartContainerAppRequest) ProtoMessage() {}
+
+func (x *RestartContainerAppRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[45]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RestartContainerAppRequest.ProtoReflect.Descriptor instead.
+func (*RestartContainerAppRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{45}
+}
+
+func (x *RestartContainerAppRequest) GetAccount() string {
+	if x != nil {
+		return x.Account
+	}
+	return ""
+}
+
+func (x *RestartContainerAppRequest) GetApp() string {
+	if x != nil {
+		return x.App
+	}
+	return ""
+}
+
+func (x *RestartContainerAppRequest) GetService() string {
+	if x != nil {
+		return x.Service
+	}
+	return ""
+}
+
+// RestartContainerAppResponse says that the services are starting again: one
+// may wait for another for long, and the app's status says how they do.
+type RestartContainerAppResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RestartContainerAppResponse) Reset() {
+	*x = RestartContainerAppResponse{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[46]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RestartContainerAppResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RestartContainerAppResponse) ProtoMessage() {}
+
+func (x *RestartContainerAppResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[46]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RestartContainerAppResponse.ProtoReflect.Descriptor instead.
+func (*RestartContainerAppResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{46}
+}
+
+// UpdateContainerImagesRequest downloads the newest image of each tag that a
+// container app names, and restarts the services that got another one
+// (ADR-0026, decision 10). An app that is stopped is refused.
+type UpdateContainerImagesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Account       string                 `protobuf:"bytes,1,opt,name=account,proto3" json:"account,omitempty"`
+	App           string                 `protobuf:"bytes,2,opt,name=app,proto3" json:"app,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateContainerImagesRequest) Reset() {
+	*x = UpdateContainerImagesRequest{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[47]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateContainerImagesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateContainerImagesRequest) ProtoMessage() {}
+
+func (x *UpdateContainerImagesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[47]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateContainerImagesRequest.ProtoReflect.Descriptor instead.
+func (*UpdateContainerImagesRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{47}
+}
+
+func (x *UpdateContainerImagesRequest) GetAccount() string {
+	if x != nil {
+		return x.Account
+	}
+	return ""
+}
+
+func (x *UpdateContainerImagesRequest) GetApp() string {
+	if x != nil {
+		return x.App
+	}
+	return ""
+}
+
+// UpdateContainerImagesResponse says that the download began: the app's
+// status says how it goes (ImageUpdate).
+type UpdateContainerImagesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateContainerImagesResponse) Reset() {
+	*x = UpdateContainerImagesResponse{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[48]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateContainerImagesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateContainerImagesResponse) ProtoMessage() {}
+
+func (x *UpdateContainerImagesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[48]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateContainerImagesResponse.ProtoReflect.Descriptor instead.
+func (*UpdateContainerImagesResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{48}
+}
+
+// ReadDiskSpaceRequest asks how much room there is where the projects'
+// homes, images and volumes are.
+type ReadDiskSpaceRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReadDiskSpaceRequest) Reset() {
+	*x = ReadDiskSpaceRequest{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[49]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReadDiskSpaceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReadDiskSpaceRequest) ProtoMessage() {}
+
+func (x *ReadDiskSpaceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[49]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReadDiskSpaceRequest.ProtoReflect.Descriptor instead.
+func (*ReadDiskSpaceRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{49}
+}
+
+type ReadDiskSpaceResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// What programs that are not root's can still write.
+	FreeBytes     uint64 `protobuf:"varint,1,opt,name=free_bytes,json=freeBytes,proto3" json:"free_bytes,omitempty"`
+	SizeBytes     uint64 `protobuf:"varint,2,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReadDiskSpaceResponse) Reset() {
+	*x = ReadDiskSpaceResponse{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[50]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReadDiskSpaceResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReadDiskSpaceResponse) ProtoMessage() {}
+
+func (x *ReadDiskSpaceResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[50]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReadDiskSpaceResponse.ProtoReflect.Descriptor instead.
+func (*ReadDiskSpaceResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{50}
+}
+
+func (x *ReadDiskSpaceResponse) GetFreeBytes() uint64 {
+	if x != nil {
+		return x.FreeBytes
+	}
+	return 0
+}
+
+func (x *ReadDiskSpaceResponse) GetSizeBytes() uint64 {
+	if x != nil {
+		return x.SizeBytes
+	}
+	return 0
+}
+
+// ReadVolumeSizesRequest asks how much the named volumes of a container app
+// take on the disk.
+type ReadVolumeSizesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Account       string                 `protobuf:"bytes,1,opt,name=account,proto3" json:"account,omitempty"`
+	App           string                 `protobuf:"bytes,2,opt,name=app,proto3" json:"app,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReadVolumeSizesRequest) Reset() {
+	*x = ReadVolumeSizesRequest{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[51]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReadVolumeSizesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReadVolumeSizesRequest) ProtoMessage() {}
+
+func (x *ReadVolumeSizesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[51]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReadVolumeSizesRequest.ProtoReflect.Descriptor instead.
+func (*ReadVolumeSizesRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{51}
+}
+
+func (x *ReadVolumeSizesRequest) GetAccount() string {
+	if x != nil {
+		return x.Account
+	}
+	return ""
+}
+
+func (x *ReadVolumeSizesRequest) GetApp() string {
+	if x != nil {
+		return x.App
+	}
+	return ""
+}
+
+// ReadVolumeSizesResponse holds the volumes that are there, by name.
+type ReadVolumeSizesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Volumes       []*VolumeSize          `protobuf:"bytes,1,rep,name=volumes,proto3" json:"volumes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReadVolumeSizesResponse) Reset() {
+	*x = ReadVolumeSizesResponse{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[52]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReadVolumeSizesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReadVolumeSizesResponse) ProtoMessage() {}
+
+func (x *ReadVolumeSizesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[52]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReadVolumeSizesResponse.ProtoReflect.Descriptor instead.
+func (*ReadVolumeSizesResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{52}
+}
+
+func (x *ReadVolumeSizesResponse) GetVolumes() []*VolumeSize {
+	if x != nil {
+		return x.Volumes
+	}
+	return nil
+}
+
+type VolumeSize struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// As in the app's Compose file.
+	Name          string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	SizeBytes     uint64 `protobuf:"varint,2,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *VolumeSize) Reset() {
+	*x = VolumeSize{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[53]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VolumeSize) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VolumeSize) ProtoMessage() {}
+
+func (x *VolumeSize) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[53]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VolumeSize.ProtoReflect.Descriptor instead.
+func (*VolumeSize) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{53}
+}
+
+func (x *VolumeSize) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *VolumeSize) GetSizeBytes() uint64 {
+	if x != nil {
+		return x.SizeBytes
+	}
+	return 0
+}
+
+// ProcessRun is a run of a scheduled job, or a build of a process.
+type ProcessRun struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// systemd's invocation ID: 32 hexadecimal digits.
+	Id        string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	State     ProcessRun_State       `protobuf:"varint,2,opt,name=state,proto3,enum=innkeeper.agent.v1.ProcessRun_State" json:"state,omitempty"`
+	StartedAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
+	// Not set while it runs, or when the node stopped without a word.
+	EndedAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=ended_at,json=endedAt,proto3" json:"ended_at,omitempty"`
+	// For a run that succeeded or failed: its command's exit status, if it
+	// has one.
+	ExitStatus    *int32 `protobuf:"varint,5,opt,name=exit_status,json=exitStatus,proto3,oneof" json:"exit_status,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProcessRun) Reset() {
+	*x = ProcessRun{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[54]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProcessRun) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProcessRun) ProtoMessage() {}
+
+func (x *ProcessRun) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[54]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProcessRun.ProtoReflect.Descriptor instead.
+func (*ProcessRun) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{54}
+}
+
+func (x *ProcessRun) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ProcessRun) GetState() ProcessRun_State {
+	if x != nil {
+		return x.State
+	}
+	return ProcessRun_STATE_UNSPECIFIED
+}
+
+func (x *ProcessRun) GetStartedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.StartedAt
+	}
+	return nil
+}
+
+func (x *ProcessRun) GetEndedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.EndedAt
+	}
+	return nil
+}
+
+func (x *ProcessRun) GetExitStatus() int32 {
+	if x != nil && x.ExitStatus != nil {
+		return *x.ExitStatus
+	}
+	return 0
+}
+
+// ReadSiteLogResponse holds the lines, oldest first.
+// ReadDatabaseSizesRequest asks for the sizes of an account's databases
+// (ADR-0023): those of its databases in the node's desired state.
+type ReadDatabaseSizesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Account       string                 `protobuf:"bytes,1,opt,name=account,proto3" json:"account,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReadDatabaseSizesRequest) Reset() {
+	*x = ReadDatabaseSizesRequest{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[55]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReadDatabaseSizesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReadDatabaseSizesRequest) ProtoMessage() {}
+
+func (x *ReadDatabaseSizesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[55]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReadDatabaseSizesRequest.ProtoReflect.Descriptor instead.
+func (*ReadDatabaseSizesRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{55}
+}
+
+func (x *ReadDatabaseSizesRequest) GetAccount() string {
+	if x != nil {
+		return x.Account
+	}
+	return ""
+}
+
+type ReadDatabaseSizesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Sizes         []*DatabaseSize        `protobuf:"bytes,1,rep,name=sizes,proto3" json:"sizes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReadDatabaseSizesResponse) Reset() {
+	*x = ReadDatabaseSizesResponse{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[56]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReadDatabaseSizesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReadDatabaseSizesResponse) ProtoMessage() {}
+
+func (x *ReadDatabaseSizesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[56]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReadDatabaseSizesResponse.ProtoReflect.Descriptor instead.
+func (*ReadDatabaseSizesResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{56}
+}
+
+func (x *ReadDatabaseSizesResponse) GetSizes() []*DatabaseSize {
+	if x != nil {
+		return x.Sizes
+	}
+	return nil
+}
+
+// OpenDatabaseToolRequest asks for a database tool's sign-on (ADR-0023,
+// decision 7): a temporary user with all privileges on the account's
+// databases of an engine, in the node's desired state, and a one-time
+// ticket that the tool's sign-on page takes.
+type OpenDatabaseToolRequest struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Account string                 `protobuf:"bytes,1,opt,name=account,proto3" json:"account,omitempty"`
+	// "mariadb" or "postgresql".
+	Engine        string `protobuf:"bytes,2,opt,name=engine,proto3" json:"engine,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OpenDatabaseToolRequest) Reset() {
+	*x = OpenDatabaseToolRequest{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[57]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OpenDatabaseToolRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OpenDatabaseToolRequest) ProtoMessage() {}
+
+func (x *OpenDatabaseToolRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[57]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OpenDatabaseToolRequest.ProtoReflect.Descriptor instead.
+func (*OpenDatabaseToolRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{57}
+}
+
+func (x *OpenDatabaseToolRequest) GetAccount() string {
+	if x != nil {
+		return x.Account
+	}
+	return ""
+}
+
+func (x *OpenDatabaseToolRequest) GetEngine() string {
+	if x != nil {
+		return x.Engine
+	}
+	return ""
+}
+
+type OpenDatabaseToolResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Works once, until ticket_expires_at.
+	Ticket          string                 `protobuf:"bytes,1,opt,name=ticket,proto3" json:"ticket,omitempty"`
+	TicketExpiresAt *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=ticket_expires_at,json=ticketExpiresAt,proto3" json:"ticket_expires_at,omitempty"`
+	// When the temporary user stops working.
+	SessionExpiresAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=session_expires_at,json=sessionExpiresAt,proto3" json:"session_expires_at,omitempty"`
+	// The temporary user's name, for the audit log.
+	User          string `protobuf:"bytes,4,opt,name=user,proto3" json:"user,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OpenDatabaseToolResponse) Reset() {
+	*x = OpenDatabaseToolResponse{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[58]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OpenDatabaseToolResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OpenDatabaseToolResponse) ProtoMessage() {}
+
+func (x *OpenDatabaseToolResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[58]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OpenDatabaseToolResponse.ProtoReflect.Descriptor instead.
+func (*OpenDatabaseToolResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{58}
+}
+
+func (x *OpenDatabaseToolResponse) GetTicket() string {
+	if x != nil {
+		return x.Ticket
+	}
+	return ""
+}
+
+func (x *OpenDatabaseToolResponse) GetTicketExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.TicketExpiresAt
+	}
+	return nil
+}
+
+func (x *OpenDatabaseToolResponse) GetSessionExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.SessionExpiresAt
+	}
+	return nil
+}
+
+func (x *OpenDatabaseToolResponse) GetUser() string {
+	if x != nil {
+		return x.User
+	}
+	return ""
+}
+
+// ReadWordPressRequest asks what WordPress a PHP site has (ADR-0027,
+// decision 6). The site's own code runs for the answer, as the account and in
+// its cage, and with a time limit. So whatever it says of itself may be
+// anything that text can be.
+type ReadWordPressRequest struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Account string                 `protobuf:"bytes,1,opt,name=account,proto3" json:"account,omitempty"`
+	// The site's name.
+	Site string `protobuf:"bytes,2,opt,name=site,proto3" json:"site,omitempty"`
+	// Ask WordPress.org for updates again, and not what the site knows.
+	Refresh       bool `protobuf:"varint,3,opt,name=refresh,proto3" json:"refresh,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReadWordPressRequest) Reset() {
+	*x = ReadWordPressRequest{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[59]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReadWordPressRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReadWordPressRequest) ProtoMessage() {}
+
+func (x *ReadWordPressRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[59]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReadWordPressRequest.ProtoReflect.Descriptor instead.
+func (*ReadWordPressRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{59}
+}
+
+func (x *ReadWordPressRequest) GetAccount() string {
+	if x != nil {
+		return x.Account
+	}
+	return ""
+}
+
+func (x *ReadWordPressRequest) GetSite() string {
+	if x != nil {
+		return x.Site
+	}
+	return ""
+}
+
+func (x *ReadWordPressRequest) GetRefresh() bool {
+	if x != nil {
+		return x.Refresh
+	}
+	return false
+}
+
+type ReadWordPressResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The site has no WordPress; nothing else is set.
+	Absent bool `protobuf:"varint,1,opt,name=absent,proto3" json:"absent,omitempty"`
+	// The server installs what it reads WordPress with; ask again in a few
+	// seconds. Nothing else is set.
+	Preparing bool `protobuf:"varint,2,opt,name=preparing,proto3" json:"preparing,omitempty"`
+	// Such as 7.2.
+	Version string `protobuf:"bytes,3,opt,name=version,proto3" json:"version,omitempty"`
+	// The newest version, if it is another one.
+	NewVersion string `protobuf:"bytes,4,opt,name=new_version,json=newVersion,proto3" json:"new_version,omitempty"`
+	// Where WordPress says that it is, such as https://example.com.
+	Home    string                `protobuf:"bytes,5,opt,name=home,proto3" json:"home,omitempty"`
+	SiteUrl string                `protobuf:"bytes,6,opt,name=site_url,json=siteUrl,proto3" json:"site_url,omitempty"`
+	Plugins []*WordPressExtension `protobuf:"bytes,7,rep,name=plugins,proto3" json:"plugins,omitempty"`
+	Themes  []*WordPressExtension `protobuf:"bytes,8,rep,name=themes,proto3" json:"themes,omitempty"`
+	// Newer translations wait.
+	Translations   bool                      `protobuf:"varint,9,opt,name=translations,proto3" json:"translations,omitempty"`
+	Administrators []*WordPressAdministrator `protobuf:"bytes,10,rep,name=administrators,proto3" json:"administrators,omitempty"`
+	// Why the site's own code does not run, in its words; what is set besides
+	// was read without it.
+	Error         string `protobuf:"bytes,11,opt,name=error,proto3" json:"error,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReadWordPressResponse) Reset() {
+	*x = ReadWordPressResponse{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[60]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReadWordPressResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReadWordPressResponse) ProtoMessage() {}
+
+func (x *ReadWordPressResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[60]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReadWordPressResponse.ProtoReflect.Descriptor instead.
+func (*ReadWordPressResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{60}
+}
+
+func (x *ReadWordPressResponse) GetAbsent() bool {
+	if x != nil {
+		return x.Absent
+	}
+	return false
+}
+
+func (x *ReadWordPressResponse) GetPreparing() bool {
+	if x != nil {
+		return x.Preparing
+	}
+	return false
+}
+
+func (x *ReadWordPressResponse) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+func (x *ReadWordPressResponse) GetNewVersion() string {
+	if x != nil {
+		return x.NewVersion
+	}
+	return ""
+}
+
+func (x *ReadWordPressResponse) GetHome() string {
+	if x != nil {
+		return x.Home
+	}
+	return ""
+}
+
+func (x *ReadWordPressResponse) GetSiteUrl() string {
+	if x != nil {
+		return x.SiteUrl
+	}
+	return ""
+}
+
+func (x *ReadWordPressResponse) GetPlugins() []*WordPressExtension {
+	if x != nil {
+		return x.Plugins
+	}
+	return nil
+}
+
+func (x *ReadWordPressResponse) GetThemes() []*WordPressExtension {
+	if x != nil {
+		return x.Themes
+	}
+	return nil
+}
+
+func (x *ReadWordPressResponse) GetTranslations() bool {
+	if x != nil {
+		return x.Translations
+	}
+	return false
+}
+
+func (x *ReadWordPressResponse) GetAdministrators() []*WordPressAdministrator {
+	if x != nil {
+		return x.Administrators
+	}
+	return nil
+}
+
+func (x *ReadWordPressResponse) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
+}
+
+// WordPressExtension is a plugin or a theme.
+type WordPressExtension struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// As updates name it, such as classic-editor.
+	Name    string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Title   string `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	Version string `protobuf:"bytes,3,opt,name=version,proto3" json:"version,omitempty"`
+	// The newest version, if it is another one that it can be updated to.
+	NewVersion    string `protobuf:"bytes,4,opt,name=new_version,json=newVersion,proto3" json:"new_version,omitempty"`
+	Active        bool   `protobuf:"varint,5,opt,name=active,proto3" json:"active,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WordPressExtension) Reset() {
+	*x = WordPressExtension{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[61]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WordPressExtension) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WordPressExtension) ProtoMessage() {}
+
+func (x *WordPressExtension) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[61]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WordPressExtension.ProtoReflect.Descriptor instead.
+func (*WordPressExtension) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{61}
+}
+
+func (x *WordPressExtension) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *WordPressExtension) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *WordPressExtension) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+func (x *WordPressExtension) GetNewVersion() string {
+	if x != nil {
+		return x.NewVersion
+	}
+	return ""
+}
+
+func (x *WordPressExtension) GetActive() bool {
+	if x != nil {
+		return x.Active
+	}
+	return false
+}
+
+type WordPressAdministrator struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Login         string                 `protobuf:"bytes,1,opt,name=login,proto3" json:"login,omitempty"`
+	DisplayName   string                 `protobuf:"bytes,2,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WordPressAdministrator) Reset() {
+	*x = WordPressAdministrator{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[62]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WordPressAdministrator) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WordPressAdministrator) ProtoMessage() {}
+
+func (x *WordPressAdministrator) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[62]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WordPressAdministrator.ProtoReflect.Descriptor instead.
+func (*WordPressAdministrator) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{62}
+}
+
+func (x *WordPressAdministrator) GetLogin() string {
+	if x != nil {
+		return x.Login
+	}
+	return ""
+}
+
+func (x *WordPressAdministrator) GetDisplayName() string {
+	if x != nil {
+		return x.DisplayName
+	}
+	return ""
+}
+
+// SignInWordPressRequest asks for a ticket that signs one administrator of a
+// site's WordPress in, once (ADR-0027, decision 7).
+type SignInWordPressRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Account       string                 `protobuf:"bytes,1,opt,name=account,proto3" json:"account,omitempty"`
+	Site          string                 `protobuf:"bytes,2,opt,name=site,proto3" json:"site,omitempty"`
+	Login         string                 `protobuf:"bytes,3,opt,name=login,proto3" json:"login,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SignInWordPressRequest) Reset() {
+	*x = SignInWordPressRequest{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[63]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SignInWordPressRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SignInWordPressRequest) ProtoMessage() {}
+
+func (x *SignInWordPressRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[63]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SignInWordPressRequest.ProtoReflect.Descriptor instead.
+func (*SignInWordPressRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{63}
+}
+
+func (x *SignInWordPressRequest) GetAccount() string {
+	if x != nil {
+		return x.Account
+	}
+	return ""
+}
+
+func (x *SignInWordPressRequest) GetSite() string {
+	if x != nil {
+		return x.Site
+	}
+	return ""
+}
+
+func (x *SignInWordPressRequest) GetLogin() string {
+	if x != nil {
+		return x.Login
+	}
+	return ""
+}
+
+type SignInWordPressResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// For /.innkeeper/login on the site, after the address's #.
+	Ticket    string                 `protobuf:"bytes,1,opt,name=ticket,proto3" json:"ticket,omitempty"`
+	ExpiresAt *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	// Where WordPress says that its dashboard is: the browser must be signed in
+	// at that host.
+	SiteUrl       string `protobuf:"bytes,3,opt,name=site_url,json=siteUrl,proto3" json:"site_url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SignInWordPressResponse) Reset() {
+	*x = SignInWordPressResponse{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[64]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SignInWordPressResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SignInWordPressResponse) ProtoMessage() {}
+
+func (x *SignInWordPressResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[64]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SignInWordPressResponse.ProtoReflect.Descriptor instead.
+func (*SignInWordPressResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{64}
+}
+
+func (x *SignInWordPressResponse) GetTicket() string {
+	if x != nil {
+		return x.Ticket
+	}
+	return ""
+}
+
+func (x *SignInWordPressResponse) GetExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return nil
+}
+
+func (x *SignInWordPressResponse) GetSiteUrl() string {
+	if x != nil {
+		return x.SiteUrl
+	}
+	return ""
+}
+
+// StartWordPressJobRequest changes a site's WordPress: one thing at a time
+// (ADR-0027, decision 8). An update and a move first copy the site's files,
+// without its uploads, and its database. If the site worked before and does
+// not afterwards, the agent puts the copy back at once.
+type StartWordPressJobRequest struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Account string                 `protobuf:"bytes,1,opt,name=account,proto3" json:"account,omitempty"`
+	Site    string                 `protobuf:"bytes,2,opt,name=site,proto3" json:"site,omitempty"`
+	// Types that are valid to be assigned to Job:
+	//
+	//	*StartWordPressJobRequest_Update
+	//	*StartWordPressJobRequest_Undo
+	//	*StartWordPressJobRequest_Move
+	Job           isStartWordPressJobRequest_Job `protobuf_oneof:"job"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StartWordPressJobRequest) Reset() {
+	*x = StartWordPressJobRequest{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[65]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StartWordPressJobRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StartWordPressJobRequest) ProtoMessage() {}
+
+func (x *StartWordPressJobRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[65]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StartWordPressJobRequest.ProtoReflect.Descriptor instead.
+func (*StartWordPressJobRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{65}
+}
+
+func (x *StartWordPressJobRequest) GetAccount() string {
+	if x != nil {
+		return x.Account
+	}
+	return ""
+}
+
+func (x *StartWordPressJobRequest) GetSite() string {
+	if x != nil {
+		return x.Site
+	}
+	return ""
+}
+
+func (x *StartWordPressJobRequest) GetJob() isStartWordPressJobRequest_Job {
+	if x != nil {
+		return x.Job
+	}
+	return nil
+}
+
+func (x *StartWordPressJobRequest) GetUpdate() *WordPressUpdate {
+	if x != nil {
+		if x, ok := x.Job.(*StartWordPressJobRequest_Update); ok {
+			return x.Update
+		}
+	}
+	return nil
+}
+
+func (x *StartWordPressJobRequest) GetUndo() *WordPressUndo {
+	if x != nil {
+		if x, ok := x.Job.(*StartWordPressJobRequest_Undo); ok {
+			return x.Undo
+		}
+	}
+	return nil
+}
+
+func (x *StartWordPressJobRequest) GetMove() *WordPressMove {
+	if x != nil {
+		if x, ok := x.Job.(*StartWordPressJobRequest_Move); ok {
+			return x.Move
+		}
+	}
+	return nil
+}
+
+type isStartWordPressJobRequest_Job interface {
+	isStartWordPressJobRequest_Job()
+}
+
+type StartWordPressJobRequest_Update struct {
+	Update *WordPressUpdate `protobuf:"bytes,3,opt,name=update,proto3,oneof"`
+}
+
+type StartWordPressJobRequest_Undo struct {
+	Undo *WordPressUndo `protobuf:"bytes,4,opt,name=undo,proto3,oneof"`
+}
+
+type StartWordPressJobRequest_Move struct {
+	Move *WordPressMove `protobuf:"bytes,5,opt,name=move,proto3,oneof"`
+}
+
+func (*StartWordPressJobRequest_Update) isStartWordPressJobRequest_Job() {}
+
+func (*StartWordPressJobRequest_Undo) isStartWordPressJobRequest_Job() {}
+
+func (*StartWordPressJobRequest_Move) isStartWordPressJobRequest_Job() {}
+
+// WordPressUpdate updates what it names to the newest versions.
+type WordPressUpdate struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Core  bool                   `protobuf:"varint,1,opt,name=core,proto3" json:"core,omitempty"`
+	// By their names (WordPressExtension.name).
+	Plugins       []string `protobuf:"bytes,2,rep,name=plugins,proto3" json:"plugins,omitempty"`
+	Themes        []string `protobuf:"bytes,3,rep,name=themes,proto3" json:"themes,omitempty"`
+	Translations  bool     `protobuf:"varint,4,opt,name=translations,proto3" json:"translations,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WordPressUpdate) Reset() {
+	*x = WordPressUpdate{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[66]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WordPressUpdate) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WordPressUpdate) ProtoMessage() {}
+
+func (x *WordPressUpdate) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[66]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WordPressUpdate.ProtoReflect.Descriptor instead.
+func (*WordPressUpdate) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{66}
+}
+
+func (x *WordPressUpdate) GetCore() bool {
+	if x != nil {
+		return x.Core
+	}
+	return false
+}
+
+func (x *WordPressUpdate) GetPlugins() []string {
+	if x != nil {
+		return x.Plugins
+	}
+	return nil
+}
+
+func (x *WordPressUpdate) GetThemes() []string {
+	if x != nil {
+		return x.Themes
+	}
+	return nil
+}
+
+func (x *WordPressUpdate) GetTranslations() bool {
+	if x != nil {
+		return x.Translations
+	}
+	return false
+}
+
+// WordPressUndo puts the last copy back.
+type WordPressUndo struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WordPressUndo) Reset() {
+	*x = WordPressUndo{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[67]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WordPressUndo) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WordPressUndo) ProtoMessage() {}
+
+func (x *WordPressUndo) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[67]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WordPressUndo.ProtoReflect.Descriptor instead.
+func (*WordPressUndo) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{67}
+}
+
+// WordPressMove has WordPress live at another address of the site.
+type WordPressMove struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Such as https://example.com.
+	Url           string `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WordPressMove) Reset() {
+	*x = WordPressMove{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[68]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WordPressMove) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WordPressMove) ProtoMessage() {}
+
+func (x *WordPressMove) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[68]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WordPressMove.ProtoReflect.Descriptor instead.
+func (*WordPressMove) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{68}
+}
+
+func (x *WordPressMove) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+type StartWordPressJobResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StartWordPressJobResponse) Reset() {
+	*x = StartWordPressJobResponse{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[69]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StartWordPressJobResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StartWordPressJobResponse) ProtoMessage() {}
+
+func (x *StartWordPressJobResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[69]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StartWordPressJobResponse.ProtoReflect.Descriptor instead.
+func (*StartWordPressJobResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{69}
+}
+
+// ReadWordPressJobRequest asks for a site's last job.
+type ReadWordPressJobRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Account       string                 `protobuf:"bytes,1,opt,name=account,proto3" json:"account,omitempty"`
+	Site          string                 `protobuf:"bytes,2,opt,name=site,proto3" json:"site,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReadWordPressJobRequest) Reset() {
+	*x = ReadWordPressJobRequest{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[70]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReadWordPressJobRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReadWordPressJobRequest) ProtoMessage() {}
+
+func (x *ReadWordPressJobRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[70]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReadWordPressJobRequest.ProtoReflect.Descriptor instead.
+func (*ReadWordPressJobRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{70}
+}
+
+func (x *ReadWordPressJobRequest) GetAccount() string {
+	if x != nil {
+		return x.Account
+	}
+	return ""
+}
+
+func (x *ReadWordPressJobRequest) GetSite() string {
+	if x != nil {
+		return x.Site
+	}
+	return ""
+}
+
+type ReadWordPressJobResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Not set if there was none.
+	Job *WordPressJob `protobuf:"bytes,1,opt,name=job,proto3" json:"job,omitempty"`
+	// When the copy that WordPressUndo puts back was made; not set if there is
+	// none.
+	CopyMadeAt    *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=copy_made_at,json=copyMadeAt,proto3" json:"copy_made_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReadWordPressJobResponse) Reset() {
+	*x = ReadWordPressJobResponse{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[71]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReadWordPressJobResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReadWordPressJobResponse) ProtoMessage() {}
+
+func (x *ReadWordPressJobResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[71]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReadWordPressJobResponse.ProtoReflect.Descriptor instead.
+func (*ReadWordPressJobResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{71}
+}
+
+func (x *ReadWordPressJobResponse) GetJob() *WordPressJob {
+	if x != nil {
+		return x.Job
+	}
+	return nil
+}
+
+func (x *ReadWordPressJobResponse) GetCopyMadeAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CopyMadeAt
+	}
+	return nil
+}
+
+// WordPressJob is a job and how it does.
+type WordPressJob struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// "update", "undo" or "move".
+	Kind      string                 `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
+	State     WordPressJob_State     `protobuf:"varint,2,opt,name=state,proto3,enum=innkeeper.agent.v1.WordPressJob_State" json:"state,omitempty"`
+	StartedAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
+	// Not set while it runs.
+	EndedAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=ended_at,json=endedAt,proto3" json:"ended_at,omitempty"`
+	// What it says of itself, oldest first: the last lines.
+	Lines []string `protobuf:"bytes,5,rep,name=lines,proto3" json:"lines,omitempty"`
+	// Why it failed, or what was wrong with the site.
+	Message       string `protobuf:"bytes,6,opt,name=message,proto3" json:"message,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WordPressJob) Reset() {
+	*x = WordPressJob{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[72]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WordPressJob) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WordPressJob) ProtoMessage() {}
+
+func (x *WordPressJob) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[72]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WordPressJob.ProtoReflect.Descriptor instead.
+func (*WordPressJob) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{72}
+}
+
+func (x *WordPressJob) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *WordPressJob) GetState() WordPressJob_State {
+	if x != nil {
+		return x.State
+	}
+	return WordPressJob_STATE_UNSPECIFIED
+}
+
+func (x *WordPressJob) GetStartedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.StartedAt
+	}
+	return nil
+}
+
+func (x *WordPressJob) GetEndedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.EndedAt
+	}
+	return nil
+}
+
+func (x *WordPressJob) GetLines() []string {
+	if x != nil {
+		return x.Lines
+	}
+	return nil
+}
+
+func (x *WordPressJob) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
+// OpenTerminalRequest asks for a shell as an account, in its cage and its
+// slice, on a pseudo-terminal (ADR-0024, decision 5). The agent starts it,
+// opens a tunnel for it, then answers.
+type OpenTerminalRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The account's Linux user name and UID, which must match an account of
+	// the node's desired state.
+	Account       string        `protobuf:"bytes,1,opt,name=account,proto3" json:"account,omitempty"`
+	Uid           uint32        `protobuf:"varint,2,opt,name=uid,proto3" json:"uid,omitempty"`
+	Size          *TerminalSize `protobuf:"bytes,3,opt,name=size,proto3" json:"size,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OpenTerminalRequest) Reset() {
+	*x = OpenTerminalRequest{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[73]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OpenTerminalRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OpenTerminalRequest) ProtoMessage() {}
+
+func (x *OpenTerminalRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[73]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OpenTerminalRequest.ProtoReflect.Descriptor instead.
+func (*OpenTerminalRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{73}
+}
+
+func (x *OpenTerminalRequest) GetAccount() string {
+	if x != nil {
+		return x.Account
+	}
+	return ""
+}
+
+func (x *OpenTerminalRequest) GetUid() uint32 {
+	if x != nil {
+		return x.Uid
+	}
+	return 0
+}
+
+func (x *OpenTerminalRequest) GetSize() *TerminalSize {
+	if x != nil {
+		return x.Size
+	}
+	return nil
+}
+
+type OpenTerminalResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OpenTerminalResponse) Reset() {
+	*x = OpenTerminalResponse{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[74]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OpenTerminalResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OpenTerminalResponse) ProtoMessage() {}
+
+func (x *OpenTerminalResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[74]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OpenTerminalResponse.ProtoReflect.Descriptor instead.
+func (*OpenTerminalResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{74}
+}
+
+// FileRequest works on an account's files as the account, through
+// OpenSSH's sftp-server run in its cage, never as root (ADR-0024, decision
+// 6). Paths are absolute, clean, and within the account's home.
+type FileRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The account's Linux user name and UID, which must match an account of
+	// the node's desired state.
+	Account string `protobuf:"bytes,1,opt,name=account,proto3" json:"account,omitempty"`
+	Uid     uint32 `protobuf:"varint,2,opt,name=uid,proto3" json:"uid,omitempty"`
+	// Who works on the files, such as a person's ID: the agent keeps one
+	// session per account and client, closed after 5 idle minutes.
+	Client string `protobuf:"bytes,3,opt,name=client,proto3" json:"client,omitempty"`
+	// Types that are valid to be assigned to Op:
+	//
+	//	*FileRequest_List
+	//	*FileRequest_MakeDirectory
+	//	*FileRequest_Rename
+	//	*FileRequest_Remove
+	//	*FileRequest_ChangeMode
+	//	*FileRequest_Read
+	//	*FileRequest_Write
+	Op            isFileRequest_Op `protobuf_oneof:"op"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FileRequest) Reset() {
+	*x = FileRequest{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[75]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FileRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FileRequest) ProtoMessage() {}
+
+func (x *FileRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[75]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FileRequest.ProtoReflect.Descriptor instead.
+func (*FileRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{75}
+}
+
+func (x *FileRequest) GetAccount() string {
+	if x != nil {
+		return x.Account
+	}
+	return ""
+}
+
+func (x *FileRequest) GetUid() uint32 {
+	if x != nil {
+		return x.Uid
+	}
+	return 0
+}
+
+func (x *FileRequest) GetClient() string {
+	if x != nil {
+		return x.Client
+	}
+	return ""
+}
+
+func (x *FileRequest) GetOp() isFileRequest_Op {
+	if x != nil {
+		return x.Op
+	}
+	return nil
+}
+
+func (x *FileRequest) GetList() *FilePath {
+	if x != nil {
+		if x, ok := x.Op.(*FileRequest_List); ok {
+			return x.List
+		}
+	}
+	return nil
+}
+
+func (x *FileRequest) GetMakeDirectory() *FilePath {
+	if x != nil {
+		if x, ok := x.Op.(*FileRequest_MakeDirectory); ok {
+			return x.MakeDirectory
+		}
+	}
+	return nil
+}
+
+func (x *FileRequest) GetRename() *RenameFile {
+	if x != nil {
+		if x, ok := x.Op.(*FileRequest_Rename); ok {
+			return x.Rename
+		}
+	}
+	return nil
+}
+
+func (x *FileRequest) GetRemove() *RemoveFile {
+	if x != nil {
+		if x, ok := x.Op.(*FileRequest_Remove); ok {
+			return x.Remove
+		}
+	}
+	return nil
+}
+
+func (x *FileRequest) GetChangeMode() *ChangeFileMode {
+	if x != nil {
+		if x, ok := x.Op.(*FileRequest_ChangeMode); ok {
+			return x.ChangeMode
+		}
+	}
+	return nil
+}
+
+func (x *FileRequest) GetRead() *ReadFile {
+	if x != nil {
+		if x, ok := x.Op.(*FileRequest_Read); ok {
+			return x.Read
+		}
+	}
+	return nil
+}
+
+func (x *FileRequest) GetWrite() *WriteFile {
+	if x != nil {
+		if x, ok := x.Op.(*FileRequest_Write); ok {
+			return x.Write
+		}
+	}
+	return nil
+}
+
+type isFileRequest_Op interface {
+	isFileRequest_Op()
+}
+
+type FileRequest_List struct {
+	// A folder's entries.
+	List *FilePath `protobuf:"bytes,10,opt,name=list,proto3,oneof"`
+}
+
+type FileRequest_MakeDirectory struct {
+	// A new folder; it must not exist.
+	MakeDirectory *FilePath `protobuf:"bytes,11,opt,name=make_directory,json=makeDirectory,proto3,oneof"`
+}
+
+type FileRequest_Rename struct {
+	// A move or a new name; the target must not exist.
+	Rename *RenameFile `protobuf:"bytes,12,opt,name=rename,proto3,oneof"`
+}
+
+type FileRequest_Remove struct {
+	Remove *RemoveFile `protobuf:"bytes,13,opt,name=remove,proto3,oneof"`
+}
+
+type FileRequest_ChangeMode struct {
+	ChangeMode *ChangeFileMode `protobuf:"bytes,14,opt,name=change_mode,json=changeMode,proto3,oneof"`
+}
+
+type FileRequest_Read struct {
+	// A file's bytes, through a tunnel: the agent answers with the file,
+	// then sends its bytes and an end.
+	Read *ReadFile `protobuf:"bytes,15,opt,name=read,proto3,oneof"`
+}
+
+type FileRequest_Write struct {
+	// New bytes for a file, through a tunnel: the agent answers, takes
+	// size bytes, puts them in place and sends an end.
+	Write *WriteFile `protobuf:"bytes,16,opt,name=write,proto3,oneof"`
+}
+
+func (*FileRequest_List) isFileRequest_Op() {}
+
+func (*FileRequest_MakeDirectory) isFileRequest_Op() {}
+
+func (*FileRequest_Rename) isFileRequest_Op() {}
+
+func (*FileRequest_Remove) isFileRequest_Op() {}
+
+func (*FileRequest_ChangeMode) isFileRequest_Op() {}
+
+func (*FileRequest_Read) isFileRequest_Op() {}
+
+func (*FileRequest_Write) isFileRequest_Op() {}
+
+type FilePath struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Path          string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FilePath) Reset() {
+	*x = FilePath{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[76]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FilePath) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FilePath) ProtoMessage() {}
+
+func (x *FilePath) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[76]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FilePath.ProtoReflect.Descriptor instead.
+func (*FilePath) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{76}
+}
+
+func (x *FilePath) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+type RenameFile struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	From          string                 `protobuf:"bytes,1,opt,name=from,proto3" json:"from,omitempty"`
+	To            string                 `protobuf:"bytes,2,opt,name=to,proto3" json:"to,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RenameFile) Reset() {
+	*x = RenameFile{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[77]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RenameFile) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RenameFile) ProtoMessage() {}
+
+func (x *RenameFile) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[77]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RenameFile.ProtoReflect.Descriptor instead.
+func (*RenameFile) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{77}
+}
+
+func (x *RenameFile) GetFrom() string {
+	if x != nil {
+		return x.From
+	}
+	return ""
+}
+
+func (x *RenameFile) GetTo() string {
+	if x != nil {
+		return x.To
+	}
+	return ""
+}
+
+type RemoveFile struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Path  string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	// A folder with what is in it; links are removed, never followed.
+	Recursive     bool `protobuf:"varint,2,opt,name=recursive,proto3" json:"recursive,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RemoveFile) Reset() {
+	*x = RemoveFile{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[78]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemoveFile) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemoveFile) ProtoMessage() {}
+
+func (x *RemoveFile) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[78]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemoveFile.ProtoReflect.Descriptor instead.
+func (*RemoveFile) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{78}
+}
+
+func (x *RemoveFile) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *RemoveFile) GetRecursive() bool {
+	if x != nil {
+		return x.Recursive
+	}
+	return false
+}
+
+type ChangeFileMode struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Path  string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	// Permission bits only, at most 0777.
+	Mode          uint32 `protobuf:"varint,2,opt,name=mode,proto3" json:"mode,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChangeFileMode) Reset() {
+	*x = ChangeFileMode{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[79]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChangeFileMode) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChangeFileMode) ProtoMessage() {}
+
+func (x *ChangeFileMode) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[79]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChangeFileMode.ProtoReflect.Descriptor instead.
+func (*ChangeFileMode) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{79}
+}
+
+func (x *ChangeFileMode) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *ChangeFileMode) GetMode() uint32 {
+	if x != nil {
+		return x.Mode
+	}
+	return 0
+}
+
+type ReadFile struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Path  string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	// A larger file is refused.
+	MaxSize       uint64 `protobuf:"varint,2,opt,name=max_size,json=maxSize,proto3" json:"max_size,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReadFile) Reset() {
+	*x = ReadFile{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[80]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReadFile) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReadFile) ProtoMessage() {}
+
+func (x *ReadFile) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[80]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReadFile.ProtoReflect.Descriptor instead.
+func (*ReadFile) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{80}
+}
+
+func (x *ReadFile) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *ReadFile) GetMaxSize() uint64 {
+	if x != nil {
+		return x.MaxSize
+	}
+	return 0
+}
+
+type WriteFile struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Path  string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	Size  uint64                 `protobuf:"varint,2,opt,name=size,proto3" json:"size,omitempty"`
+	// The file must not exist yet.
+	Create        bool `protobuf:"varint,3,opt,name=create,proto3" json:"create,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WriteFile) Reset() {
+	*x = WriteFile{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[81]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WriteFile) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WriteFile) ProtoMessage() {}
+
+func (x *WriteFile) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[81]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WriteFile.ProtoReflect.Descriptor instead.
+func (*WriteFile) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{81}
+}
+
+func (x *WriteFile) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *WriteFile) GetSize() uint64 {
+	if x != nil {
+		return x.Size
+	}
+	return 0
+}
+
+func (x *WriteFile) GetCreate() bool {
+	if x != nil {
+		return x.Create
+	}
+	return false
+}
+
+type FileResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// For list: the folder's entries, by name; truncated when there were too
+	// many for one answer.
+	Entries   []*FileEntry `protobuf:"bytes,1,rep,name=entries,proto3" json:"entries,omitempty"`
+	Truncated bool         `protobuf:"varint,2,opt,name=truncated,proto3" json:"truncated,omitempty"`
+	// For read: the file.
+	Entry         *FileEntry `protobuf:"bytes,3,opt,name=entry,proto3" json:"entry,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FileResponse) Reset() {
+	*x = FileResponse{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[82]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FileResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FileResponse) ProtoMessage() {}
+
+func (x *FileResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[82]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FileResponse.ProtoReflect.Descriptor instead.
+func (*FileResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{82}
+}
+
+func (x *FileResponse) GetEntries() []*FileEntry {
+	if x != nil {
+		return x.Entries
+	}
+	return nil
+}
+
+func (x *FileResponse) GetTruncated() bool {
+	if x != nil {
+		return x.Truncated
+	}
+	return false
+}
+
+func (x *FileResponse) GetEntry() *FileEntry {
+	if x != nil {
+		return x.Entry
+	}
+	return nil
+}
+
+// FileEntry is a file, folder or link, as lstat sees it.
+type FileEntry struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// "file", "directory", "link" or "other".
+	Type string `protobuf:"bytes,2,opt,name=type,proto3" json:"type,omitempty"`
+	Size uint64 `protobuf:"varint,3,opt,name=size,proto3" json:"size,omitempty"`
+	// Permission bits.
+	Mode     uint32                 `protobuf:"varint,4,opt,name=mode,proto3" json:"mode,omitempty"`
+	Modified *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=modified,proto3" json:"modified,omitempty"`
+	// For a link: where it points.
+	LinkTarget    string `protobuf:"bytes,6,opt,name=link_target,json=linkTarget,proto3" json:"link_target,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FileEntry) Reset() {
+	*x = FileEntry{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[83]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FileEntry) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FileEntry) ProtoMessage() {}
+
+func (x *FileEntry) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[83]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FileEntry.ProtoReflect.Descriptor instead.
+func (*FileEntry) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{83}
+}
+
+func (x *FileEntry) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *FileEntry) GetType() string {
+	if x != nil {
+		return x.Type
+	}
+	return ""
+}
+
+func (x *FileEntry) GetSize() uint64 {
+	if x != nil {
+		return x.Size
+	}
+	return 0
+}
+
+func (x *FileEntry) GetMode() uint32 {
+	if x != nil {
+		return x.Mode
+	}
+	return 0
+}
+
+func (x *FileEntry) GetModified() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Modified
+	}
+	return nil
+}
+
+func (x *FileEntry) GetLinkTarget() string {
+	if x != nil {
+		return x.LinkTarget
+	}
+	return ""
+}
+
+// TerminalSize is a terminal's size in characters.
+type TerminalSize struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Cols          uint32                 `protobuf:"varint,1,opt,name=cols,proto3" json:"cols,omitempty"`
+	Rows          uint32                 `protobuf:"varint,2,opt,name=rows,proto3" json:"rows,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TerminalSize) Reset() {
+	*x = TerminalSize{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[84]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TerminalSize) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TerminalSize) ProtoMessage() {}
+
+func (x *TerminalSize) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[84]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TerminalSize.ProtoReflect.Descriptor instead.
+func (*TerminalSize) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{84}
+}
+
+func (x *TerminalSize) GetCols() uint32 {
+	if x != nil {
+		return x.Cols
+	}
+	return 0
+}
+
+func (x *TerminalSize) GetRows() uint32 {
+	if x != nil {
+		return x.Rows
+	}
+	return 0
+}
+
+// TunnelRequest is the agent's side of a tunnel.
+type TunnelRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// In the first message only: the request the tunnel is for.
+	RequestId string `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	// What the terminal shows; at most 32 KiB a message.
+	Data []byte `protobuf:"bytes,2,opt,name=data,proto3" json:"data,omitempty"`
+	// The last message: the terminal ended.
+	End           *TunnelEnd `protobuf:"bytes,3,opt,name=end,proto3" json:"end,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TunnelRequest) Reset() {
+	*x = TunnelRequest{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[85]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TunnelRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TunnelRequest) ProtoMessage() {}
+
+func (x *TunnelRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[85]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TunnelRequest.ProtoReflect.Descriptor instead.
+func (*TunnelRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{85}
+}
+
+func (x *TunnelRequest) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
+func (x *TunnelRequest) GetData() []byte {
+	if x != nil {
+		return x.Data
+	}
+	return nil
+}
+
+func (x *TunnelRequest) GetEnd() *TunnelEnd {
+	if x != nil {
+		return x.End
+	}
+	return nil
+}
+
+// TunnelResponse is the control plane's side of a tunnel.
+type TunnelResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// What was typed; at most 64 KiB a message.
+	Data []byte `protobuf:"bytes,1,opt,name=data,proto3" json:"data,omitempty"`
+	// The terminal's new size.
+	Size          *TerminalSize `protobuf:"bytes,2,opt,name=size,proto3" json:"size,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TunnelResponse) Reset() {
+	*x = TunnelResponse{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[86]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TunnelResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TunnelResponse) ProtoMessage() {}
+
+func (x *TunnelResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[86]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TunnelResponse.ProtoReflect.Descriptor instead.
+func (*TunnelResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{86}
+}
+
+func (x *TunnelResponse) GetData() []byte {
+	if x != nil {
+		return x.Data
+	}
+	return nil
+}
+
+func (x *TunnelResponse) GetSize() *TerminalSize {
+	if x != nil {
+		return x.Size
+	}
+	return nil
+}
+
+// TunnelEnd says why a terminal ended.
+type TunnelEnd struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The shell's exit status, or -1 if it did not exit by itself.
+	ExitCode      int32  `protobuf:"varint,1,opt,name=exit_code,json=exitCode,proto3" json:"exit_code,omitempty"`
+	Reason        string `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TunnelEnd) Reset() {
+	*x = TunnelEnd{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[87]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TunnelEnd) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TunnelEnd) ProtoMessage() {}
+
+func (x *TunnelEnd) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[87]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TunnelEnd.ProtoReflect.Descriptor instead.
+func (*TunnelEnd) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{87}
+}
+
+func (x *TunnelEnd) GetExitCode() int32 {
+	if x != nil {
+		return x.ExitCode
+	}
+	return 0
+}
+
+func (x *TunnelEnd) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+// DatabaseSize is a database's size, as its engine estimates it.
+type DatabaseSize struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The full name, such as alice_shop.
+	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// "mariadb" or "postgresql".
+	Engine        string `protobuf:"bytes,2,opt,name=engine,proto3" json:"engine,omitempty"`
+	Bytes         uint64 `protobuf:"varint,3,opt,name=bytes,proto3" json:"bytes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DatabaseSize) Reset() {
+	*x = DatabaseSize{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[88]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DatabaseSize) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DatabaseSize) ProtoMessage() {}
+
+func (x *DatabaseSize) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[88]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DatabaseSize.ProtoReflect.Descriptor instead.
+func (*DatabaseSize) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{88}
+}
+
+func (x *DatabaseSize) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *DatabaseSize) GetEngine() string {
+	if x != nil {
+		return x.Engine
+	}
+	return ""
+}
+
+func (x *DatabaseSize) GetBytes() uint64 {
+	if x != nil {
+		return x.Bytes
+	}
+	return 0
+}
+
+type ReadSiteLogResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Lines []string               `protobuf:"bytes,1,rep,name=lines,proto3" json:"lines,omitempty"`
+	// The log's size in bytes.
+	Size uint64 `protobuf:"varint,2,opt,name=size,proto3" json:"size,omitempty"`
+	// Older lines exist that are not in this answer.
+	Truncated     bool `protobuf:"varint,3,opt,name=truncated,proto3" json:"truncated,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReadSiteLogResponse) Reset() {
+	*x = ReadSiteLogResponse{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[89]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReadSiteLogResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReadSiteLogResponse) ProtoMessage() {}
+
+func (x *ReadSiteLogResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[89]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReadSiteLogResponse.ProtoReflect.Descriptor instead.
+func (*ReadSiteLogResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{89}
+}
+
+func (x *ReadSiteLogResponse) GetLines() []string {
+	if x != nil {
+		return x.Lines
+	}
+	return nil
+}
+
+func (x *ReadSiteLogResponse) GetSize() uint64 {
+	if x != nil {
+		return x.Size
+	}
+	return 0
+}
+
+func (x *ReadSiteLogResponse) GetTruncated() bool {
+	if x != nil {
+		return x.Truncated
+	}
+	return false
+}
 
 // DesiredState carries changes to the node's desired state, in revision
 // order.
@@ -835,14 +7536,19 @@ type DesiredState struct {
 	// acknowledges it after saving them.
 	Revision int64 `protobuf:"varint,3,opt,name=revision,proto3" json:"revision,omitempty"`
 	// The agent has everything the control plane had when it sent this.
-	Synced        bool `protobuf:"varint,4,opt,name=synced,proto3" json:"synced,omitempty"`
+	Synced bool `protobuf:"varint,4,opt,name=synced,proto3" json:"synced,omitempty"`
+	// With replace: what these messages do not name stays on the server as it is,
+	// and the agent forgets it, instead of removing it. The control plane is
+	// older than the agent's state then, because its database was put back from a
+	// backup: what it does not know may be newer than that.
+	KeepOthers    bool `protobuf:"varint,5,opt,name=keep_others,json=keepOthers,proto3" json:"keep_others,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *DesiredState) Reset() {
 	*x = DesiredState{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[10]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[90]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -854,7 +7560,7 @@ func (x *DesiredState) String() string {
 func (*DesiredState) ProtoMessage() {}
 
 func (x *DesiredState) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[10]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[90]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -867,7 +7573,7 @@ func (x *DesiredState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DesiredState.ProtoReflect.Descriptor instead.
 func (*DesiredState) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{10}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{90}
 }
 
 func (x *DesiredState) GetReplace() bool {
@@ -898,6 +7604,13 @@ func (x *DesiredState) GetSynced() bool {
 	return false
 }
 
+func (x *DesiredState) GetKeepOthers() bool {
+	if x != nil {
+		return x.KeepOthers
+	}
+	return false
+}
+
 // DesiredObject is one object placed on the node, or a tombstone for one
 // taken off it.
 type DesiredObject struct {
@@ -915,6 +7628,15 @@ type DesiredObject struct {
 	//
 	//	*DesiredObject_Account
 	//	*DesiredObject_Edge
+	//	*DesiredObject_Site
+	//	*DesiredObject_Database
+	//	*DesiredObject_DatabaseUser
+	//	*DesiredObject_DatabaseTools
+	//	*DesiredObject_Process
+	//	*DesiredObject_ContainerApp
+	//	*DesiredObject_AppInstallation
+	//	*DesiredObject_Firewall
+	//	*DesiredObject_Guard
 	Spec          isDesiredObject_Spec `protobuf_oneof:"spec"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -922,7 +7644,7 @@ type DesiredObject struct {
 
 func (x *DesiredObject) Reset() {
 	*x = DesiredObject{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[11]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[91]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -934,7 +7656,7 @@ func (x *DesiredObject) String() string {
 func (*DesiredObject) ProtoMessage() {}
 
 func (x *DesiredObject) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[11]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[91]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -947,7 +7669,7 @@ func (x *DesiredObject) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DesiredObject.ProtoReflect.Descriptor instead.
 func (*DesiredObject) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{11}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{91}
 }
 
 func (x *DesiredObject) GetKind() string {
@@ -1003,6 +7725,87 @@ func (x *DesiredObject) GetEdge() *EdgeSpec {
 	return nil
 }
 
+func (x *DesiredObject) GetSite() *SiteSpec {
+	if x != nil {
+		if x, ok := x.Spec.(*DesiredObject_Site); ok {
+			return x.Site
+		}
+	}
+	return nil
+}
+
+func (x *DesiredObject) GetDatabase() *DatabaseSpec {
+	if x != nil {
+		if x, ok := x.Spec.(*DesiredObject_Database); ok {
+			return x.Database
+		}
+	}
+	return nil
+}
+
+func (x *DesiredObject) GetDatabaseUser() *DatabaseUserSpec {
+	if x != nil {
+		if x, ok := x.Spec.(*DesiredObject_DatabaseUser); ok {
+			return x.DatabaseUser
+		}
+	}
+	return nil
+}
+
+func (x *DesiredObject) GetDatabaseTools() *DatabaseToolsSpec {
+	if x != nil {
+		if x, ok := x.Spec.(*DesiredObject_DatabaseTools); ok {
+			return x.DatabaseTools
+		}
+	}
+	return nil
+}
+
+func (x *DesiredObject) GetProcess() *ProcessSpec {
+	if x != nil {
+		if x, ok := x.Spec.(*DesiredObject_Process); ok {
+			return x.Process
+		}
+	}
+	return nil
+}
+
+func (x *DesiredObject) GetContainerApp() *ContainerAppSpec {
+	if x != nil {
+		if x, ok := x.Spec.(*DesiredObject_ContainerApp); ok {
+			return x.ContainerApp
+		}
+	}
+	return nil
+}
+
+func (x *DesiredObject) GetAppInstallation() *AppInstallationSpec {
+	if x != nil {
+		if x, ok := x.Spec.(*DesiredObject_AppInstallation); ok {
+			return x.AppInstallation
+		}
+	}
+	return nil
+}
+
+func (x *DesiredObject) GetFirewall() *FirewallSpec {
+	if x != nil {
+		if x, ok := x.Spec.(*DesiredObject_Firewall); ok {
+			return x.Firewall
+		}
+	}
+	return nil
+}
+
+func (x *DesiredObject) GetGuard() *GuardSpec {
+	if x != nil {
+		if x, ok := x.Spec.(*DesiredObject_Guard); ok {
+			return x.Guard
+		}
+	}
+	return nil
+}
+
 type isDesiredObject_Spec interface {
 	isDesiredObject_Spec()
 }
@@ -1015,9 +7818,63 @@ type DesiredObject_Edge struct {
 	Edge *EdgeSpec `protobuf:"bytes,11,opt,name=edge,proto3,oneof"`
 }
 
+type DesiredObject_Site struct {
+	Site *SiteSpec `protobuf:"bytes,12,opt,name=site,proto3,oneof"`
+}
+
+type DesiredObject_Database struct {
+	Database *DatabaseSpec `protobuf:"bytes,13,opt,name=database,proto3,oneof"`
+}
+
+type DesiredObject_DatabaseUser struct {
+	DatabaseUser *DatabaseUserSpec `protobuf:"bytes,14,opt,name=database_user,json=databaseUser,proto3,oneof"`
+}
+
+type DesiredObject_DatabaseTools struct {
+	DatabaseTools *DatabaseToolsSpec `protobuf:"bytes,15,opt,name=database_tools,json=databaseTools,proto3,oneof"`
+}
+
+type DesiredObject_Process struct {
+	Process *ProcessSpec `protobuf:"bytes,16,opt,name=process,proto3,oneof"`
+}
+
+type DesiredObject_ContainerApp struct {
+	ContainerApp *ContainerAppSpec `protobuf:"bytes,17,opt,name=container_app,json=containerApp,proto3,oneof"`
+}
+
+type DesiredObject_AppInstallation struct {
+	AppInstallation *AppInstallationSpec `protobuf:"bytes,18,opt,name=app_installation,json=appInstallation,proto3,oneof"`
+}
+
+type DesiredObject_Firewall struct {
+	Firewall *FirewallSpec `protobuf:"bytes,19,opt,name=firewall,proto3,oneof"`
+}
+
+type DesiredObject_Guard struct {
+	Guard *GuardSpec `protobuf:"bytes,20,opt,name=guard,proto3,oneof"`
+}
+
 func (*DesiredObject_Account) isDesiredObject_Spec() {}
 
 func (*DesiredObject_Edge) isDesiredObject_Spec() {}
+
+func (*DesiredObject_Site) isDesiredObject_Spec() {}
+
+func (*DesiredObject_Database) isDesiredObject_Spec() {}
+
+func (*DesiredObject_DatabaseUser) isDesiredObject_Spec() {}
+
+func (*DesiredObject_DatabaseTools) isDesiredObject_Spec() {}
+
+func (*DesiredObject_Process) isDesiredObject_Spec() {}
+
+func (*DesiredObject_ContainerApp) isDesiredObject_Spec() {}
+
+func (*DesiredObject_AppInstallation) isDesiredObject_Spec() {}
+
+func (*DesiredObject_Firewall) isDesiredObject_Spec() {}
+
+func (*DesiredObject_Guard) isDesiredObject_Spec() {}
 
 // AccountSpec is a hosting account: a Linux user with resource limits
 // (ADR-0005, ADR-0013). The agent derives the home directory
@@ -1028,15 +7885,23 @@ type AccountSpec struct {
 	// with a letter.
 	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	// From the reserved range 100000 to 199999.
-	Uid           uint32         `protobuf:"varint,2,opt,name=uid,proto3" json:"uid,omitempty"`
-	Limits        *AccountLimits `protobuf:"bytes,3,opt,name=limits,proto3" json:"limits,omitempty"`
+	Uid    uint32         `protobuf:"varint,2,opt,name=uid,proto3" json:"uid,omitempty"`
+	Limits *AccountLimits `protobuf:"bytes,3,opt,name=limits,proto3" json:"limits,omitempty"`
+	// The keys that sign in as the account over SSH and SFTP (ADR-0024),
+	// oldest first. The agent writes them, and only them, into the
+	// account's root-owned keys file.
+	SshKeys []*SshKey `protobuf:"bytes,4,rep,name=ssh_keys,json=sshKeys,proto3" json:"ssh_keys,omitempty"`
+	// Its data is still to come back from a backup (ADR-0028, decision 11).
+	// Until this is unset, its sites are closed to visitors, nothing of it runs,
+	// and nobody can sign in as it. Its databases are there, to be filled.
+	Held          bool `protobuf:"varint,5,opt,name=held,proto3" json:"held,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *AccountSpec) Reset() {
 	*x = AccountSpec{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[12]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[92]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1048,7 +7913,7 @@ func (x *AccountSpec) String() string {
 func (*AccountSpec) ProtoMessage() {}
 
 func (x *AccountSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[12]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[92]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1061,7 +7926,7 @@ func (x *AccountSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AccountSpec.ProtoReflect.Descriptor instead.
 func (*AccountSpec) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{12}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{92}
 }
 
 func (x *AccountSpec) GetName() string {
@@ -1085,6 +7950,586 @@ func (x *AccountSpec) GetLimits() *AccountLimits {
 	return nil
 }
 
+func (x *AccountSpec) GetSshKeys() []*SshKey {
+	if x != nil {
+		return x.SshKeys
+	}
+	return nil
+}
+
+func (x *AccountSpec) GetHeld() bool {
+	if x != nil {
+		return x.Held
+	}
+	return false
+}
+
+// SshKey is a public key of an account. Nothing in it is secret.
+type SshKey struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The key's type, such as ssh-ed25519; checked by the control plane.
+	Type string `protobuf:"bytes,1,opt,name=type,proto3" json:"type,omitempty"`
+	// The key, base64-encoded as in an authorized_keys file.
+	PublicKey string `protobuf:"bytes,2,opt,name=public_key,json=publicKey,proto3" json:"public_key,omitempty"`
+	// A name for people, written as the key's comment.
+	Name          string `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SshKey) Reset() {
+	*x = SshKey{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[93]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SshKey) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SshKey) ProtoMessage() {}
+
+func (x *SshKey) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[93]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SshKey.ProtoReflect.Descriptor instead.
+func (*SshKey) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{93}
+}
+
+func (x *SshKey) GetType() string {
+	if x != nil {
+		return x.Type
+	}
+	return ""
+}
+
+func (x *SshKey) GetPublicKey() string {
+	if x != nil {
+		return x.PublicKey
+	}
+	return ""
+}
+
+func (x *SshKey) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+// FirewallSpec is what can be reached on the node from outside (ADR-0029,
+// decision 9). SSH is open besides, on the port that the node finds.
+type FirewallSpec struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	On    bool                   `protobuf:"varint,1,opt,name=on,proto3" json:"on,omitempty"`
+	Ports []*FirewallPort        `protobuf:"bytes,2,rep,name=ports,proto3" json:"ports,omitempty"`
+	// Nobody chose this, as on a new node: it is turned on only if no program
+	// that it would close can be reached from outside then. The node decides
+	// once.
+	Cautious bool `protobuf:"varint,3,opt,name=cautious,proto3" json:"cautious,omitempty"`
+	// When somebody last chose something. A firewall that was turned off on the
+	// node itself stays off until somebody chooses anew.
+	ChosenAt      *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=chosen_at,json=chosenAt,proto3" json:"chosen_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FirewallSpec) Reset() {
+	*x = FirewallSpec{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[94]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FirewallSpec) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FirewallSpec) ProtoMessage() {}
+
+func (x *FirewallSpec) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[94]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FirewallSpec.ProtoReflect.Descriptor instead.
+func (*FirewallSpec) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{94}
+}
+
+func (x *FirewallSpec) GetOn() bool {
+	if x != nil {
+		return x.On
+	}
+	return false
+}
+
+func (x *FirewallSpec) GetPorts() []*FirewallPort {
+	if x != nil {
+		return x.Ports
+	}
+	return nil
+}
+
+func (x *FirewallSpec) GetCautious() bool {
+	if x != nil {
+		return x.Cautious
+	}
+	return false
+}
+
+func (x *FirewallSpec) GetChosenAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ChosenAt
+	}
+	return nil
+}
+
+// GuardSpec is who is banned (ADR-0029, decision 14): no new connection from
+// there reaches the ports, nor SSH, whose port the node finds. The object's ID
+// is the node's.
+type GuardSpec struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Bans  []*GuardBan            `protobuf:"bytes,1,rep,name=bans,proto3" json:"bans,omitempty"`
+	// TCP ports besides SSH.
+	Ports         []uint32 `protobuf:"varint,2,rep,packed,name=ports,proto3" json:"ports,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GuardSpec) Reset() {
+	*x = GuardSpec{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[95]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GuardSpec) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GuardSpec) ProtoMessage() {}
+
+func (x *GuardSpec) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[95]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GuardSpec.ProtoReflect.Descriptor instead.
+func (*GuardSpec) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{95}
+}
+
+func (x *GuardSpec) GetBans() []*GuardBan {
+	if x != nil {
+		return x.Bans
+	}
+	return nil
+}
+
+func (x *GuardSpec) GetPorts() []uint32 {
+	if x != nil {
+		return x.Ports
+	}
+	return nil
+}
+
+type GuardBan struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// An IPv4 address, or an IPv6 network, such as 2001:db8:1:2::/64.
+	Address string `protobuf:"bytes,1,opt,name=address,proto3" json:"address,omitempty"`
+	// The node ends the ban by itself then.
+	Until         *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=until,proto3" json:"until,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GuardBan) Reset() {
+	*x = GuardBan{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[96]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GuardBan) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GuardBan) ProtoMessage() {}
+
+func (x *GuardBan) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[96]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GuardBan.ProtoReflect.Descriptor instead.
+func (*GuardBan) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{96}
+}
+
+func (x *GuardBan) GetAddress() string {
+	if x != nil {
+		return x.Address
+	}
+	return ""
+}
+
+func (x *GuardBan) GetUntil() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Until
+	}
+	return nil
+}
+
+// FirewallPort is an open port, or a range of them.
+type FirewallPort struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Port  uint32                 `protobuf:"varint,1,opt,name=port,proto3" json:"port,omitempty"`
+	// The last one of a range; 0 for a single port.
+	LastPort uint32       `protobuf:"varint,2,opt,name=last_port,json=lastPort,proto3" json:"last_port,omitempty"`
+	Protocol v11.Protocol `protobuf:"varint,3,opt,name=protocol,proto3,enum=innkeeper.firewall.v1.Protocol" json:"protocol,omitempty"`
+	// The addresses that may use it, such as 192.0.2.0/24; empty for everyone.
+	From          []string `protobuf:"bytes,4,rep,name=from,proto3" json:"from,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FirewallPort) Reset() {
+	*x = FirewallPort{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[97]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FirewallPort) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FirewallPort) ProtoMessage() {}
+
+func (x *FirewallPort) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[97]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FirewallPort.ProtoReflect.Descriptor instead.
+func (*FirewallPort) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{97}
+}
+
+func (x *FirewallPort) GetPort() uint32 {
+	if x != nil {
+		return x.Port
+	}
+	return 0
+}
+
+func (x *FirewallPort) GetLastPort() uint32 {
+	if x != nil {
+		return x.LastPort
+	}
+	return 0
+}
+
+func (x *FirewallPort) GetProtocol() v11.Protocol {
+	if x != nil {
+		return x.Protocol
+	}
+	return v11.Protocol(0)
+}
+
+func (x *FirewallPort) GetFrom() []string {
+	if x != nil {
+		return x.From
+	}
+	return nil
+}
+
+// TryFirewallRequest has the node use other rules for a while. Unless a new
+// spec comes before, the node goes back to those it had, by itself and even if
+// the agent is gone.
+type TryFirewallRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Spec          *FirewallSpec          `protobuf:"bytes,1,opt,name=spec,proto3" json:"spec,omitempty"`
+	BackAfter     *durationpb.Duration   `protobuf:"bytes,2,opt,name=back_after,json=backAfter,proto3" json:"back_after,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TryFirewallRequest) Reset() {
+	*x = TryFirewallRequest{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[98]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TryFirewallRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TryFirewallRequest) ProtoMessage() {}
+
+func (x *TryFirewallRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[98]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TryFirewallRequest.ProtoReflect.Descriptor instead.
+func (*TryFirewallRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{98}
+}
+
+func (x *TryFirewallRequest) GetSpec() *FirewallSpec {
+	if x != nil {
+		return x.Spec
+	}
+	return nil
+}
+
+func (x *TryFirewallRequest) GetBackAfter() *durationpb.Duration {
+	if x != nil {
+		return x.BackAfter
+	}
+	return nil
+}
+
+type TryFirewallResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TryFirewallResponse) Reset() {
+	*x = TryFirewallResponse{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[99]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TryFirewallResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TryFirewallResponse) ProtoMessage() {}
+
+func (x *TryFirewallResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[99]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TryFirewallResponse.ProtoReflect.Descriptor instead.
+func (*TryFirewallResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{99}
+}
+
+// EndFirewallTrialRequest has the node go back at once.
+type EndFirewallTrialRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EndFirewallTrialRequest) Reset() {
+	*x = EndFirewallTrialRequest{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[100]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EndFirewallTrialRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EndFirewallTrialRequest) ProtoMessage() {}
+
+func (x *EndFirewallTrialRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[100]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EndFirewallTrialRequest.ProtoReflect.Descriptor instead.
+func (*EndFirewallTrialRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{100}
+}
+
+type EndFirewallTrialResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EndFirewallTrialResponse) Reset() {
+	*x = EndFirewallTrialResponse{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[101]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EndFirewallTrialResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EndFirewallTrialResponse) ProtoMessage() {}
+
+func (x *EndFirewallTrialResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[101]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EndFirewallTrialResponse.ProtoReflect.Descriptor instead.
+func (*EndFirewallTrialResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{101}
+}
+
+// ReadListenersRequest asks which programs can be reached from outside, if no
+// firewall closes them.
+type ReadListenersRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReadListenersRequest) Reset() {
+	*x = ReadListenersRequest{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[102]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReadListenersRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReadListenersRequest) ProtoMessage() {}
+
+func (x *ReadListenersRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[102]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReadListenersRequest.ProtoReflect.Descriptor instead.
+func (*ReadListenersRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{102}
+}
+
+type ReadListenersResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Listeners     []*v11.Listener        `protobuf:"bytes,1,rep,name=listeners,proto3" json:"listeners,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReadListenersResponse) Reset() {
+	*x = ReadListenersResponse{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[103]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReadListenersResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReadListenersResponse) ProtoMessage() {}
+
+func (x *ReadListenersResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[103]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReadListenersResponse.ProtoReflect.Descriptor instead.
+func (*ReadListenersResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{103}
+}
+
+func (x *ReadListenersResponse) GetListeners() []*v11.Listener {
+	if x != nil {
+		return x.Listeners
+	}
+	return nil
+}
+
 // EdgeSpec is the settings of the node's edge, innkeeper-edge (ADR-0006).
 // A node with the edge role has one, whose ID is the node's.
 type EdgeSpec struct {
@@ -1098,7 +8543,7 @@ type EdgeSpec struct {
 
 func (x *EdgeSpec) Reset() {
 	*x = EdgeSpec{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[13]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[104]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1110,7 +8555,7 @@ func (x *EdgeSpec) String() string {
 func (*EdgeSpec) ProtoMessage() {}
 
 func (x *EdgeSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[13]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[104]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1123,12 +8568,2055 @@ func (x *EdgeSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EdgeSpec.ProtoReflect.Descriptor instead.
 func (*EdgeSpec) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{13}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{104}
 }
 
 func (x *EdgeSpec) GetAcmeEmail() string {
 	if x != nil {
 		return x.AcmeEmail
+	}
+	return ""
+}
+
+// SiteSpec is a site on the node (ADR-0020): its files in a hosting
+// account's home, served by the node's edge on its domains.
+type SiteSpec struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The account's Linux user name and UID.
+	Account string `protobuf:"bytes,1,opt,name=account,proto3" json:"account,omitempty"`
+	Uid     uint32 `protobuf:"varint,2,opt,name=uid,proto3" json:"uid,omitempty"`
+	// The site's name, unique within the account.
+	Name string `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	// "static": the edge serves the files. "php": Apache and the account's
+	// PHP-FPM serve them (ADR-0021). "app": the account's web app on
+	// app_port answers (ADR-0025).
+	Kind string `protobuf:"bytes,4,opt,name=kind,proto3" json:"kind,omitempty"`
+	// The document root, inside the account's home, such as
+	// /home/alice/sites/blog/public.
+	DocumentRoot string        `protobuf:"bytes,5,opt,name=document_root,json=documentRoot,proto3" json:"document_root,omitempty"`
+	Domains      []*SiteDomain `protobuf:"bytes,6,rep,name=domains,proto3" json:"domains,omitempty"`
+	// For a PHP site.
+	Php *PhpSpec `protobuf:"bytes,7,opt,name=php,proto3" json:"php,omitempty"`
+	// For an App site: its web app's port on 127.0.0.1, which the edge uses
+	// only when the account's user listens on it (ADR-0025, decision 3).
+	AppPort uint32 `protobuf:"varint,8,opt,name=app_port,json=appPort,proto3" json:"app_port,omitempty"`
+	// Path prefixes that go to the account's web apps, with the same check.
+	PathRoutes []*SitePathRoute `protobuf:"bytes,9,rep,name=path_routes,json=pathRoutes,proto3" json:"path_routes,omitempty"`
+	// The SHA-256 of the key that lets a browser in, 32 bytes, for a site that
+	// is closed to visitors (ADR-0027, decision 4). Empty for one that is open.
+	LockSha256 []byte `protobuf:"bytes,10,opt,name=lock_sha256,json=lockSha256,proto3" json:"lock_sha256,omitempty"`
+	// The node does not check whether the site answers (ADR-0029, decision 6).
+	Unwatched bool `protobuf:"varint,11,opt,name=unwatched,proto3" json:"unwatched,omitempty"`
+	// The edge does not slow down failed sign-ins to WordPress (ADR-0029,
+	// decision 17).
+	UnlimitedSignIns bool `protobuf:"varint,12,opt,name=unlimited_sign_ins,json=unlimitedSignIns,proto3" json:"unlimited_sign_ins,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *SiteSpec) Reset() {
+	*x = SiteSpec{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[105]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SiteSpec) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SiteSpec) ProtoMessage() {}
+
+func (x *SiteSpec) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[105]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SiteSpec.ProtoReflect.Descriptor instead.
+func (*SiteSpec) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{105}
+}
+
+func (x *SiteSpec) GetAccount() string {
+	if x != nil {
+		return x.Account
+	}
+	return ""
+}
+
+func (x *SiteSpec) GetUid() uint32 {
+	if x != nil {
+		return x.Uid
+	}
+	return 0
+}
+
+func (x *SiteSpec) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *SiteSpec) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *SiteSpec) GetDocumentRoot() string {
+	if x != nil {
+		return x.DocumentRoot
+	}
+	return ""
+}
+
+func (x *SiteSpec) GetDomains() []*SiteDomain {
+	if x != nil {
+		return x.Domains
+	}
+	return nil
+}
+
+func (x *SiteSpec) GetPhp() *PhpSpec {
+	if x != nil {
+		return x.Php
+	}
+	return nil
+}
+
+func (x *SiteSpec) GetAppPort() uint32 {
+	if x != nil {
+		return x.AppPort
+	}
+	return 0
+}
+
+func (x *SiteSpec) GetPathRoutes() []*SitePathRoute {
+	if x != nil {
+		return x.PathRoutes
+	}
+	return nil
+}
+
+func (x *SiteSpec) GetLockSha256() []byte {
+	if x != nil {
+		return x.LockSha256
+	}
+	return nil
+}
+
+func (x *SiteSpec) GetUnwatched() bool {
+	if x != nil {
+		return x.Unwatched
+	}
+	return false
+}
+
+func (x *SiteSpec) GetUnlimitedSignIns() bool {
+	if x != nil {
+		return x.UnlimitedSignIns
+	}
+	return false
+}
+
+// SitePathRoute sends a path prefix of a site to a web app.
+type SitePathRoute struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Such as /api.
+	Prefix string `protobuf:"bytes,1,opt,name=prefix,proto3" json:"prefix,omitempty"`
+	// The web app's port on 127.0.0.1.
+	Port          uint32 `protobuf:"varint,2,opt,name=port,proto3" json:"port,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SitePathRoute) Reset() {
+	*x = SitePathRoute{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[106]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SitePathRoute) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SitePathRoute) ProtoMessage() {}
+
+func (x *SitePathRoute) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[106]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SitePathRoute.ProtoReflect.Descriptor instead.
+func (*SitePathRoute) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{106}
+}
+
+func (x *SitePathRoute) GetPrefix() string {
+	if x != nil {
+		return x.Prefix
+	}
+	return ""
+}
+
+func (x *SitePathRoute) GetPort() uint32 {
+	if x != nil {
+		return x.Port
+	}
+	return 0
+}
+
+// PhpSpec is what a PHP site runs with.
+type PhpSpec struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Such as 8.4.
+	Version             string `protobuf:"bytes,1,opt,name=version,proto3" json:"version,omitempty"`
+	MemoryLimitMib      uint32 `protobuf:"varint,2,opt,name=memory_limit_mib,json=memoryLimitMib,proto3" json:"memory_limit_mib,omitempty"`
+	UploadMaxMib        uint32 `protobuf:"varint,3,opt,name=upload_max_mib,json=uploadMaxMib,proto3" json:"upload_max_mib,omitempty"`
+	MaxExecutionSeconds uint32 `protobuf:"varint,4,opt,name=max_execution_seconds,json=maxExecutionSeconds,proto3" json:"max_execution_seconds,omitempty"`
+	DisplayErrors       bool   `protobuf:"varint,5,opt,name=display_errors,json=displayErrors,proto3" json:"display_errors,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *PhpSpec) Reset() {
+	*x = PhpSpec{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[107]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PhpSpec) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PhpSpec) ProtoMessage() {}
+
+func (x *PhpSpec) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[107]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PhpSpec.ProtoReflect.Descriptor instead.
+func (*PhpSpec) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{107}
+}
+
+func (x *PhpSpec) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+func (x *PhpSpec) GetMemoryLimitMib() uint32 {
+	if x != nil {
+		return x.MemoryLimitMib
+	}
+	return 0
+}
+
+func (x *PhpSpec) GetUploadMaxMib() uint32 {
+	if x != nil {
+		return x.UploadMaxMib
+	}
+	return 0
+}
+
+func (x *PhpSpec) GetMaxExecutionSeconds() uint32 {
+	if x != nil {
+		return x.MaxExecutionSeconds
+	}
+	return 0
+}
+
+func (x *PhpSpec) GetDisplayErrors() bool {
+	if x != nil {
+		return x.DisplayErrors
+	}
+	return false
+}
+
+// SiteDomain is a host name of a site.
+type SiteDomain struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// For an alias that redirects, the domain it redirects to; empty for a
+	// domain that serves the site.
+	RedirectTo    string `protobuf:"bytes,2,opt,name=redirect_to,json=redirectTo,proto3" json:"redirect_to,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SiteDomain) Reset() {
+	*x = SiteDomain{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[108]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SiteDomain) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SiteDomain) ProtoMessage() {}
+
+func (x *SiteDomain) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[108]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SiteDomain.ProtoReflect.Descriptor instead.
+func (*SiteDomain) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{108}
+}
+
+func (x *SiteDomain) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *SiteDomain) GetRedirectTo() string {
+	if x != nil {
+		return x.RedirectTo
+	}
+	return ""
+}
+
+// DatabaseSpec is a database of a hosting account (ADR-0023). The agent
+// installs its engine on first use, and drops the database, with its data,
+// when the object is deleted.
+type DatabaseSpec struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The hosting account's name.
+	Account string `protobuf:"bytes,1,opt,name=account,proto3" json:"account,omitempty"`
+	// "mariadb" or "postgresql".
+	Engine string `protobuf:"bytes,2,opt,name=engine,proto3" json:"engine,omitempty"`
+	// The full name, such as alice_shop: the account's name, an underscore,
+	// then lowercase letters, digits and underscores.
+	Name          string `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DatabaseSpec) Reset() {
+	*x = DatabaseSpec{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[109]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DatabaseSpec) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DatabaseSpec) ProtoMessage() {}
+
+func (x *DatabaseSpec) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[109]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DatabaseSpec.ProtoReflect.Descriptor instead.
+func (*DatabaseSpec) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{109}
+}
+
+func (x *DatabaseSpec) GetAccount() string {
+	if x != nil {
+		return x.Account
+	}
+	return ""
+}
+
+func (x *DatabaseSpec) GetEngine() string {
+	if x != nil {
+		return x.Engine
+	}
+	return ""
+}
+
+func (x *DatabaseSpec) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+// DatabaseUserSpec is a user that a hosting account's sites and apps sign
+// in as (ADR-0023).
+type DatabaseUserSpec struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Account string                 `protobuf:"bytes,1,opt,name=account,proto3" json:"account,omitempty"`
+	// "mariadb" or "postgresql".
+	Engine string `protobuf:"bytes,2,opt,name=engine,proto3" json:"engine,omitempty"`
+	// The full name, such as alice_shop.
+	Name string `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	// What the engine checks the password against, never the password: for
+	// MariaDB a mysql_native_password hash (*, then 40 hex digits), for
+	// PostgreSQL a SCRAM-SHA-256 verifier.
+	Verifier string `protobuf:"bytes,4,opt,name=verifier,proto3" json:"verifier,omitempty"`
+	// Connections the user may have open at once.
+	ConnectionLimit uint32 `protobuf:"varint,5,opt,name=connection_limit,json=connectionLimit,proto3" json:"connection_limit,omitempty"`
+	// All of the user's grants; the agent revokes any other.
+	Grants        []*DatabaseGrantSpec `protobuf:"bytes,6,rep,name=grants,proto3" json:"grants,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DatabaseUserSpec) Reset() {
+	*x = DatabaseUserSpec{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[110]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DatabaseUserSpec) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DatabaseUserSpec) ProtoMessage() {}
+
+func (x *DatabaseUserSpec) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[110]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DatabaseUserSpec.ProtoReflect.Descriptor instead.
+func (*DatabaseUserSpec) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{110}
+}
+
+func (x *DatabaseUserSpec) GetAccount() string {
+	if x != nil {
+		return x.Account
+	}
+	return ""
+}
+
+func (x *DatabaseUserSpec) GetEngine() string {
+	if x != nil {
+		return x.Engine
+	}
+	return ""
+}
+
+func (x *DatabaseUserSpec) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *DatabaseUserSpec) GetVerifier() string {
+	if x != nil {
+		return x.Verifier
+	}
+	return ""
+}
+
+func (x *DatabaseUserSpec) GetConnectionLimit() uint32 {
+	if x != nil {
+		return x.ConnectionLimit
+	}
+	return 0
+}
+
+func (x *DatabaseUserSpec) GetGrants() []*DatabaseGrantSpec {
+	if x != nil {
+		return x.Grants
+	}
+	return nil
+}
+
+// DatabaseToolsSpec is the database tools of a node with databases
+// (ADR-0023, decision 7): phpMyAdmin and Adminer, on a host name of their
+// own, which the edge routes to Apache. There is one per node, its ID the
+// node's.
+type DatabaseToolsSpec struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Such as db.203-0-113-10.sslip.io; never the panel's host.
+	Host          string `protobuf:"bytes,1,opt,name=host,proto3" json:"host,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DatabaseToolsSpec) Reset() {
+	*x = DatabaseToolsSpec{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[111]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DatabaseToolsSpec) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DatabaseToolsSpec) ProtoMessage() {}
+
+func (x *DatabaseToolsSpec) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[111]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DatabaseToolsSpec.ProtoReflect.Descriptor instead.
+func (*DatabaseToolsSpec) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{111}
+}
+
+func (x *DatabaseToolsSpec) GetHost() string {
+	if x != nil {
+		return x.Host
+	}
+	return ""
+}
+
+// ProcessSpec is a project's web app, worker or scheduled job: a systemd
+// service of the agent's, run as the account in its cage and slice
+// (ADR-0025).
+type ProcessSpec struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The account it runs as.
+	Account string `protobuf:"bytes,1,opt,name=account,proto3" json:"account,omitempty"`
+	Uid     uint32 `protobuf:"varint,2,opt,name=uid,proto3" json:"uid,omitempty"`
+	// 2 to 32 lowercase letters, digits and hyphens, unique in the account.
+	Name string `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	// "web", "worker" or "scheduled".
+	Kind string `protobuf:"bytes,4,opt,name=kind,proto3" json:"kind,omitempty"`
+	// The line bash runs, in the cage.
+	Command string `protobuf:"bytes,5,opt,name=command,proto3" json:"command,omitempty"`
+	// The working folder: the home, or a folder in it, as an absolute path.
+	Folder string `protobuf:"bytes,6,opt,name=folder,proto3" json:"folder,omitempty"`
+	// "node-22", "python-3.12", "php-8.4", or "" for none: it sets PATH.
+	Runtime string `protobuf:"bytes,7,opt,name=runtime,proto3" json:"runtime,omitempty"`
+	// A memory cap below the account's; 0 for none.
+	MemoryMaxBytes uint64 `protobuf:"varint,8,opt,name=memory_max_bytes,json=memoryMaxBytes,proto3" json:"memory_max_bytes,omitempty"`
+	// A web app's port, from 20000 to 29999; 0 for other kinds.
+	Port uint32 `protobuf:"varint,9,opt,name=port,proto3" json:"port,omitempty"`
+	// A web app's health-check path, such as /healthz; "" checks the port.
+	HealthPath string `protobuf:"bytes,10,opt,name=health_path,json=healthPath,proto3" json:"health_path,omitempty"`
+	// A scheduled job's timer lines (OnCalendar=), with their time zone.
+	Calendar []string `protobuf:"bytes,11,rep,name=calendar,proto3" json:"calendar,omitempty"`
+	// A scheduled job's time limit; a run is ended after it.
+	TimeLimitSeconds uint32 `protobuf:"varint,12,opt,name=time_limit_seconds,json=timeLimitSeconds,proto3" json:"time_limit_seconds,omitempty"`
+	// Run on demand before a restart; "" for none.
+	BuildCommand string `protobuf:"bytes,13,opt,name=build_command,json=buildCommand,proto3" json:"build_command,omitempty"`
+	// The project's environment, then the process's own: a later entry of
+	// the same name wins.
+	Environment []*EnvironmentEntry `protobuf:"bytes,14,rep,name=environment,proto3" json:"environment,omitempty"`
+	// Stopped as asked: it does not run until started again, at the
+	// server's start either.
+	Stopped       bool `protobuf:"varint,15,opt,name=stopped,proto3" json:"stopped,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProcessSpec) Reset() {
+	*x = ProcessSpec{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[112]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProcessSpec) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProcessSpec) ProtoMessage() {}
+
+func (x *ProcessSpec) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[112]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProcessSpec.ProtoReflect.Descriptor instead.
+func (*ProcessSpec) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{112}
+}
+
+func (x *ProcessSpec) GetAccount() string {
+	if x != nil {
+		return x.Account
+	}
+	return ""
+}
+
+func (x *ProcessSpec) GetUid() uint32 {
+	if x != nil {
+		return x.Uid
+	}
+	return 0
+}
+
+func (x *ProcessSpec) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *ProcessSpec) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *ProcessSpec) GetCommand() string {
+	if x != nil {
+		return x.Command
+	}
+	return ""
+}
+
+func (x *ProcessSpec) GetFolder() string {
+	if x != nil {
+		return x.Folder
+	}
+	return ""
+}
+
+func (x *ProcessSpec) GetRuntime() string {
+	if x != nil {
+		return x.Runtime
+	}
+	return ""
+}
+
+func (x *ProcessSpec) GetMemoryMaxBytes() uint64 {
+	if x != nil {
+		return x.MemoryMaxBytes
+	}
+	return 0
+}
+
+func (x *ProcessSpec) GetPort() uint32 {
+	if x != nil {
+		return x.Port
+	}
+	return 0
+}
+
+func (x *ProcessSpec) GetHealthPath() string {
+	if x != nil {
+		return x.HealthPath
+	}
+	return ""
+}
+
+func (x *ProcessSpec) GetCalendar() []string {
+	if x != nil {
+		return x.Calendar
+	}
+	return nil
+}
+
+func (x *ProcessSpec) GetTimeLimitSeconds() uint32 {
+	if x != nil {
+		return x.TimeLimitSeconds
+	}
+	return 0
+}
+
+func (x *ProcessSpec) GetBuildCommand() string {
+	if x != nil {
+		return x.BuildCommand
+	}
+	return ""
+}
+
+func (x *ProcessSpec) GetEnvironment() []*EnvironmentEntry {
+	if x != nil {
+		return x.Environment
+	}
+	return nil
+}
+
+func (x *ProcessSpec) GetStopped() bool {
+	if x != nil {
+		return x.Stopped
+	}
+	return false
+}
+
+// EnvironmentEntry is an environment variable of a process.
+type EnvironmentEntry struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Value         *SealedValue           `protobuf:"bytes,2,opt,name=value,proto3" json:"value,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EnvironmentEntry) Reset() {
+	*x = EnvironmentEntry{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[113]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EnvironmentEntry) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EnvironmentEntry) ProtoMessage() {}
+
+func (x *EnvironmentEntry) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[113]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EnvironmentEntry.ProtoReflect.Descriptor instead.
+func (*EnvironmentEntry) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{113}
+}
+
+func (x *EnvironmentEntry) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *EnvironmentEntry) GetValue() *SealedValue {
+	if x != nil {
+		return x.Value
+	}
+	return nil
+}
+
+// SealedValue is a value the control plane may keep sealed. In its stored
+// desired state, a secret has sealed and aad set; the control plane opens
+// it into value as it sends the desired state, so the agent always gets
+// value (ADR-0025, decision 6). A plain setting has value only.
+type SealedValue struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Value string                 `protobuf:"bytes,1,opt,name=value,proto3" json:"value,omitempty"`
+	// Sealed with the control plane's key-encryption key.
+	Sealed []byte `protobuf:"bytes,2,opt,name=sealed,proto3" json:"sealed,omitempty"`
+	// What the seal is bound to; not secret.
+	Aad           []byte `protobuf:"bytes,3,opt,name=aad,proto3" json:"aad,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SealedValue) Reset() {
+	*x = SealedValue{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[114]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SealedValue) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SealedValue) ProtoMessage() {}
+
+func (x *SealedValue) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[114]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SealedValue.ProtoReflect.Descriptor instead.
+func (*SealedValue) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{114}
+}
+
+func (x *SealedValue) GetValue() string {
+	if x != nil {
+		return x.Value
+	}
+	return ""
+}
+
+func (x *SealedValue) GetSealed() []byte {
+	if x != nil {
+		return x.Sealed
+	}
+	return nil
+}
+
+func (x *SealedValue) GetAad() []byte {
+	if x != nil {
+		return x.Aad
+	}
+	return nil
+}
+
+// AppInstallationSpec puts an app of the catalogue into a new site, once
+// (ADR-0027, decision 5). The agent prepares it beside the site's document
+// root, as the account and in its cage, and puts it in place when it is
+// whole. READY means that it is there. The control plane then takes the
+// object off the server. A new generation of one that failed tries again.
+type AppInstallationSpec struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The account it runs as.
+	Account string `protobuf:"bytes,1,opt,name=account,proto3" json:"account,omitempty"`
+	Uid     uint32 `protobuf:"varint,2,opt,name=uid,proto3" json:"uid,omitempty"`
+	// The name of the site, whose document root is empty but for the page
+	// that the agent puts into a new one.
+	Site string `protobuf:"bytes,3,opt,name=site,proto3" json:"site,omitempty"`
+	// The site's PHP version, such as 8.4.
+	PhpVersion string `protobuf:"bytes,4,opt,name=php_version,json=phpVersion,proto3" json:"php_version,omitempty"`
+	// The app's own MariaDB database, its user, and the user's password.
+	Database         string       `protobuf:"bytes,5,opt,name=database,proto3" json:"database,omitempty"`
+	DatabaseUser     string       `protobuf:"bytes,6,opt,name=database_user,json=databaseUser,proto3" json:"database_user,omitempty"`
+	DatabasePassword *SealedValue `protobuf:"bytes,7,opt,name=database_password,json=databasePassword,proto3" json:"database_password,omitempty"`
+	// Where the site is, such as https://example.com.
+	Url string `protobuf:"bytes,8,opt,name=url,proto3" json:"url,omitempty"`
+	// Types that are valid to be assigned to App:
+	//
+	//	*AppInstallationSpec_Wordpress
+	//	*AppInstallationSpec_Laravel
+	App           isAppInstallationSpec_App `protobuf_oneof:"app"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AppInstallationSpec) Reset() {
+	*x = AppInstallationSpec{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[115]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AppInstallationSpec) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AppInstallationSpec) ProtoMessage() {}
+
+func (x *AppInstallationSpec) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[115]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AppInstallationSpec.ProtoReflect.Descriptor instead.
+func (*AppInstallationSpec) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{115}
+}
+
+func (x *AppInstallationSpec) GetAccount() string {
+	if x != nil {
+		return x.Account
+	}
+	return ""
+}
+
+func (x *AppInstallationSpec) GetUid() uint32 {
+	if x != nil {
+		return x.Uid
+	}
+	return 0
+}
+
+func (x *AppInstallationSpec) GetSite() string {
+	if x != nil {
+		return x.Site
+	}
+	return ""
+}
+
+func (x *AppInstallationSpec) GetPhpVersion() string {
+	if x != nil {
+		return x.PhpVersion
+	}
+	return ""
+}
+
+func (x *AppInstallationSpec) GetDatabase() string {
+	if x != nil {
+		return x.Database
+	}
+	return ""
+}
+
+func (x *AppInstallationSpec) GetDatabaseUser() string {
+	if x != nil {
+		return x.DatabaseUser
+	}
+	return ""
+}
+
+func (x *AppInstallationSpec) GetDatabasePassword() *SealedValue {
+	if x != nil {
+		return x.DatabasePassword
+	}
+	return nil
+}
+
+func (x *AppInstallationSpec) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+func (x *AppInstallationSpec) GetApp() isAppInstallationSpec_App {
+	if x != nil {
+		return x.App
+	}
+	return nil
+}
+
+func (x *AppInstallationSpec) GetWordpress() *WordPressInstallation {
+	if x != nil {
+		if x, ok := x.App.(*AppInstallationSpec_Wordpress); ok {
+			return x.Wordpress
+		}
+	}
+	return nil
+}
+
+func (x *AppInstallationSpec) GetLaravel() *LaravelInstallation {
+	if x != nil {
+		if x, ok := x.App.(*AppInstallationSpec_Laravel); ok {
+			return x.Laravel
+		}
+	}
+	return nil
+}
+
+type isAppInstallationSpec_App interface {
+	isAppInstallationSpec_App()
+}
+
+type AppInstallationSpec_Wordpress struct {
+	Wordpress *WordPressInstallation `protobuf:"bytes,10,opt,name=wordpress,proto3,oneof"`
+}
+
+type AppInstallationSpec_Laravel struct {
+	Laravel *LaravelInstallation `protobuf:"bytes,11,opt,name=laravel,proto3,oneof"`
+}
+
+func (*AppInstallationSpec_Wordpress) isAppInstallationSpec_App() {}
+
+func (*AppInstallationSpec_Laravel) isAppInstallationSpec_App() {}
+
+// WordPressInstallation is what WordPress is set up with.
+type WordPressInstallation struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Title string                 `protobuf:"bytes,1,opt,name=title,proto3" json:"title,omitempty"`
+	// One of WordPress's languages, such as en_US or fr_FR.
+	Language string `protobuf:"bytes,2,opt,name=language,proto3" json:"language,omitempty"`
+	// The first administrator, whose password nobody gets to know.
+	AdminUser     string `protobuf:"bytes,3,opt,name=admin_user,json=adminUser,proto3" json:"admin_user,omitempty"`
+	AdminEmail    string `protobuf:"bytes,4,opt,name=admin_email,json=adminEmail,proto3" json:"admin_email,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WordPressInstallation) Reset() {
+	*x = WordPressInstallation{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[116]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WordPressInstallation) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WordPressInstallation) ProtoMessage() {}
+
+func (x *WordPressInstallation) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[116]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WordPressInstallation.ProtoReflect.Descriptor instead.
+func (*WordPressInstallation) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{116}
+}
+
+func (x *WordPressInstallation) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *WordPressInstallation) GetLanguage() string {
+	if x != nil {
+		return x.Language
+	}
+	return ""
+}
+
+func (x *WordPressInstallation) GetAdminUser() string {
+	if x != nil {
+		return x.AdminUser
+	}
+	return ""
+}
+
+func (x *WordPressInstallation) GetAdminEmail() string {
+	if x != nil {
+		return x.AdminEmail
+	}
+	return ""
+}
+
+// LaravelInstallation is what Laravel is set up with. Its folder public is
+// the site's document root, and the rest of it is beside that, in the site's
+// folder.
+type LaravelInstallation struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LaravelInstallation) Reset() {
+	*x = LaravelInstallation{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[117]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LaravelInstallation) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LaravelInstallation) ProtoMessage() {}
+
+func (x *LaravelInstallation) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[117]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LaravelInstallation.ProtoReflect.Descriptor instead.
+func (*LaravelInstallation) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{117}
+}
+
+// ContainerAppSpec is a container app of a project: the services of a
+// Compose file, which the control plane read, run with rootless Podman as the
+// account (ADR-0026).
+type ContainerAppSpec struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The account it runs as.
+	Account string `protobuf:"bytes,1,opt,name=account,proto3" json:"account,omitempty"`
+	Uid     uint32 `protobuf:"varint,2,opt,name=uid,proto3" json:"uid,omitempty"`
+	// 2 to 32 lowercase letters, digits and hyphens, unique in the account.
+	Name string `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	// The account's range of subordinate user and group IDs, which its
+	// containers' users other than root get.
+	IdBase  uint32 `protobuf:"varint,4,opt,name=id_base,json=idBase,proto3" json:"id_base,omitempty"`
+	IdCount uint32 `protobuf:"varint,5,opt,name=id_count,json=idCount,proto3" json:"id_count,omitempty"`
+	// The app's network, from 1 to 250, unique in the account.
+	Network uint32 `protobuf:"varint,6,opt,name=network,proto3" json:"network,omitempty"`
+	// At least one, by name.
+	Services []*ContainerServiceSpec `protobuf:"bytes,7,rep,name=services,proto3" json:"services,omitempty"`
+	// The named volumes that the services use.
+	Volumes []string `protobuf:"bytes,8,rep,name=volumes,proto3" json:"volumes,omitempty"`
+	// The logins for the registries that the images come from.
+	RegistryLogins []*RegistryLoginSpec `protobuf:"bytes,9,rep,name=registry_logins,json=registryLogins,proto3" json:"registry_logins,omitempty"`
+	// For an app that is taken off the server: its volumes go too.
+	DeleteVolumes bool `protobuf:"varint,10,opt,name=delete_volumes,json=deleteVolumes,proto3" json:"delete_volumes,omitempty"`
+	// Stopped as asked: its services do not run until started again, at the
+	// server's start either.
+	Stopped       bool `protobuf:"varint,11,opt,name=stopped,proto3" json:"stopped,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ContainerAppSpec) Reset() {
+	*x = ContainerAppSpec{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[118]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ContainerAppSpec) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ContainerAppSpec) ProtoMessage() {}
+
+func (x *ContainerAppSpec) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[118]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ContainerAppSpec.ProtoReflect.Descriptor instead.
+func (*ContainerAppSpec) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{118}
+}
+
+func (x *ContainerAppSpec) GetAccount() string {
+	if x != nil {
+		return x.Account
+	}
+	return ""
+}
+
+func (x *ContainerAppSpec) GetUid() uint32 {
+	if x != nil {
+		return x.Uid
+	}
+	return 0
+}
+
+func (x *ContainerAppSpec) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *ContainerAppSpec) GetIdBase() uint32 {
+	if x != nil {
+		return x.IdBase
+	}
+	return 0
+}
+
+func (x *ContainerAppSpec) GetIdCount() uint32 {
+	if x != nil {
+		return x.IdCount
+	}
+	return 0
+}
+
+func (x *ContainerAppSpec) GetNetwork() uint32 {
+	if x != nil {
+		return x.Network
+	}
+	return 0
+}
+
+func (x *ContainerAppSpec) GetServices() []*ContainerServiceSpec {
+	if x != nil {
+		return x.Services
+	}
+	return nil
+}
+
+func (x *ContainerAppSpec) GetVolumes() []string {
+	if x != nil {
+		return x.Volumes
+	}
+	return nil
+}
+
+func (x *ContainerAppSpec) GetRegistryLogins() []*RegistryLoginSpec {
+	if x != nil {
+		return x.RegistryLogins
+	}
+	return nil
+}
+
+func (x *ContainerAppSpec) GetDeleteVolumes() bool {
+	if x != nil {
+		return x.DeleteVolumes
+	}
+	return false
+}
+
+func (x *ContainerAppSpec) GetStopped() bool {
+	if x != nil {
+		return x.Stopped
+	}
+	return false
+}
+
+// ContainerServiceSpec is one service of a container app: one container.
+type ContainerServiceSpec struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Lowercase letters, digits, hyphens, underscores and dots, unique in the
+	// app. The app's other services reach it by this name and its aliases.
+	Name    string   `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Aliases []string `protobuf:"bytes,2,rep,name=aliases,proto3" json:"aliases,omitempty"`
+	// The image's full name, such as docker.io/library/postgres:16.
+	Image string `protobuf:"bytes,3,opt,name=image,proto3" json:"image,omitempty"`
+	// In place of the image's own, if set; set and empty clears it.
+	Entrypoint  *StringList          `protobuf:"bytes,4,opt,name=entrypoint,proto3" json:"entrypoint,omitempty"`
+	Command     *StringList          `protobuf:"bytes,5,opt,name=command,proto3" json:"command,omitempty"`
+	Environment []*ContainerVariable `protobuf:"bytes,6,rep,name=environment,proto3" json:"environment,omitempty"`
+	Ports       []*ContainerPort     `protobuf:"bytes,7,rep,name=ports,proto3" json:"ports,omitempty"`
+	Mounts      []*ContainerMount    `protobuf:"bytes,8,rep,name=mounts,proto3" json:"mounts,omitempty"`
+	// Files written into the container, from the Compose file's own text.
+	Files     []*ContainerFile       `protobuf:"bytes,9,rep,name=files,proto3" json:"files,omitempty"`
+	DependsOn []*ContainerDependency `protobuf:"bytes,10,rep,name=depends_on,json=dependsOn,proto3" json:"depends_on,omitempty"`
+	// Not set without a health check of the app's own.
+	HealthCheck *ContainerHealthCheck `protobuf:"bytes,11,opt,name=health_check,json=healthCheck,proto3" json:"health_check,omitempty"`
+	// "always", "on-failure" or "no".
+	Restart string `protobuf:"bytes,12,opt,name=restart,proto3" json:"restart,omitempty"`
+	// A user, and a group after a colon, by name or number; "" for the
+	// image's.
+	User       string `protobuf:"bytes,13,opt,name=user,proto3" json:"user,omitempty"`
+	WorkingDir string `protobuf:"bytes,14,opt,name=working_dir,json=workingDir,proto3" json:"working_dir,omitempty"`
+	Hostname   string `protobuf:"bytes,15,opt,name=hostname,proto3" json:"hostname,omitempty"`
+	// A small init process runs as the container's first.
+	Init bool `protobuf:"varint,16,opt,name=init,proto3" json:"init,omitempty"`
+	// The container's own file system is read-only.
+	ReadOnly     bool   `protobuf:"varint,17,opt,name=read_only,json=readOnly,proto3" json:"read_only,omitempty"`
+	ShmSizeBytes uint64 `protobuf:"varint,18,opt,name=shm_size_bytes,json=shmSizeBytes,proto3" json:"shm_size_bytes,omitempty"`
+	// Such as SIGINT; "" for the image's.
+	StopSignal string `protobuf:"bytes,19,opt,name=stop_signal,json=stopSignal,proto3" json:"stop_signal,omitempty"`
+	// How long it gets to stop; 0 for 10 seconds.
+	StopGraceSeconds uint32 `protobuf:"varint,20,opt,name=stop_grace_seconds,json=stopGraceSeconds,proto3" json:"stop_grace_seconds,omitempty"`
+	// Capabilities it goes without, such as NET_RAW, or ALL.
+	CapDrop []string `protobuf:"bytes,21,rep,name=cap_drop,json=capDrop,proto3" json:"cap_drop,omitempty"`
+	// Limits below the account's; 0 for none.
+	MemoryMaxBytes uint64 `protobuf:"varint,22,opt,name=memory_max_bytes,json=memoryMaxBytes,proto3" json:"memory_max_bytes,omitempty"`
+	TasksMax       uint32 `protobuf:"varint,23,opt,name=tasks_max,json=tasksMax,proto3" json:"tasks_max,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ContainerServiceSpec) Reset() {
+	*x = ContainerServiceSpec{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[119]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ContainerServiceSpec) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ContainerServiceSpec) ProtoMessage() {}
+
+func (x *ContainerServiceSpec) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[119]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ContainerServiceSpec.ProtoReflect.Descriptor instead.
+func (*ContainerServiceSpec) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{119}
+}
+
+func (x *ContainerServiceSpec) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *ContainerServiceSpec) GetAliases() []string {
+	if x != nil {
+		return x.Aliases
+	}
+	return nil
+}
+
+func (x *ContainerServiceSpec) GetImage() string {
+	if x != nil {
+		return x.Image
+	}
+	return ""
+}
+
+func (x *ContainerServiceSpec) GetEntrypoint() *StringList {
+	if x != nil {
+		return x.Entrypoint
+	}
+	return nil
+}
+
+func (x *ContainerServiceSpec) GetCommand() *StringList {
+	if x != nil {
+		return x.Command
+	}
+	return nil
+}
+
+func (x *ContainerServiceSpec) GetEnvironment() []*ContainerVariable {
+	if x != nil {
+		return x.Environment
+	}
+	return nil
+}
+
+func (x *ContainerServiceSpec) GetPorts() []*ContainerPort {
+	if x != nil {
+		return x.Ports
+	}
+	return nil
+}
+
+func (x *ContainerServiceSpec) GetMounts() []*ContainerMount {
+	if x != nil {
+		return x.Mounts
+	}
+	return nil
+}
+
+func (x *ContainerServiceSpec) GetFiles() []*ContainerFile {
+	if x != nil {
+		return x.Files
+	}
+	return nil
+}
+
+func (x *ContainerServiceSpec) GetDependsOn() []*ContainerDependency {
+	if x != nil {
+		return x.DependsOn
+	}
+	return nil
+}
+
+func (x *ContainerServiceSpec) GetHealthCheck() *ContainerHealthCheck {
+	if x != nil {
+		return x.HealthCheck
+	}
+	return nil
+}
+
+func (x *ContainerServiceSpec) GetRestart() string {
+	if x != nil {
+		return x.Restart
+	}
+	return ""
+}
+
+func (x *ContainerServiceSpec) GetUser() string {
+	if x != nil {
+		return x.User
+	}
+	return ""
+}
+
+func (x *ContainerServiceSpec) GetWorkingDir() string {
+	if x != nil {
+		return x.WorkingDir
+	}
+	return ""
+}
+
+func (x *ContainerServiceSpec) GetHostname() string {
+	if x != nil {
+		return x.Hostname
+	}
+	return ""
+}
+
+func (x *ContainerServiceSpec) GetInit() bool {
+	if x != nil {
+		return x.Init
+	}
+	return false
+}
+
+func (x *ContainerServiceSpec) GetReadOnly() bool {
+	if x != nil {
+		return x.ReadOnly
+	}
+	return false
+}
+
+func (x *ContainerServiceSpec) GetShmSizeBytes() uint64 {
+	if x != nil {
+		return x.ShmSizeBytes
+	}
+	return 0
+}
+
+func (x *ContainerServiceSpec) GetStopSignal() string {
+	if x != nil {
+		return x.StopSignal
+	}
+	return ""
+}
+
+func (x *ContainerServiceSpec) GetStopGraceSeconds() uint32 {
+	if x != nil {
+		return x.StopGraceSeconds
+	}
+	return 0
+}
+
+func (x *ContainerServiceSpec) GetCapDrop() []string {
+	if x != nil {
+		return x.CapDrop
+	}
+	return nil
+}
+
+func (x *ContainerServiceSpec) GetMemoryMaxBytes() uint64 {
+	if x != nil {
+		return x.MemoryMaxBytes
+	}
+	return 0
+}
+
+func (x *ContainerServiceSpec) GetTasksMax() uint32 {
+	if x != nil {
+		return x.TasksMax
+	}
+	return 0
+}
+
+// StringList tells an empty list from none.
+type StringList struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Values        []string               `protobuf:"bytes,1,rep,name=values,proto3" json:"values,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StringList) Reset() {
+	*x = StringList{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[120]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StringList) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StringList) ProtoMessage() {}
+
+func (x *StringList) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[120]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StringList.ProtoReflect.Descriptor instead.
+func (*StringList) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{120}
+}
+
+func (x *StringList) GetValues() []string {
+	if x != nil {
+		return x.Values
+	}
+	return nil
+}
+
+// ContainerVariable is an environment variable of a container. Its value is
+// the parts one after the other, as a secret may be a part of it, such as in
+// a database URL.
+type ContainerVariable struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Parts         []*SealedValue         `protobuf:"bytes,2,rep,name=parts,proto3" json:"parts,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ContainerVariable) Reset() {
+	*x = ContainerVariable{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[121]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ContainerVariable) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ContainerVariable) ProtoMessage() {}
+
+func (x *ContainerVariable) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[121]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ContainerVariable.ProtoReflect.Descriptor instead.
+func (*ContainerVariable) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{121}
+}
+
+func (x *ContainerVariable) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *ContainerVariable) GetParts() []*SealedValue {
+	if x != nil {
+		return x.Parts
+	}
+	return nil
+}
+
+// ContainerPort is a TCP port of a container and the port on the server's
+// loopback that leads to it.
+type ContainerPort struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ContainerPort uint32                 `protobuf:"varint,1,opt,name=container_port,json=containerPort,proto3" json:"container_port,omitempty"`
+	// From 20000 to 29999.
+	Port          uint32 `protobuf:"varint,2,opt,name=port,proto3" json:"port,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ContainerPort) Reset() {
+	*x = ContainerPort{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[122]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ContainerPort) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ContainerPort) ProtoMessage() {}
+
+func (x *ContainerPort) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[122]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ContainerPort.ProtoReflect.Descriptor instead.
+func (*ContainerPort) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{122}
+}
+
+func (x *ContainerPort) GetContainerPort() uint32 {
+	if x != nil {
+		return x.ContainerPort
+	}
+	return 0
+}
+
+func (x *ContainerPort) GetPort() uint32 {
+	if x != nil {
+		return x.Port
+	}
+	return 0
+}
+
+// ContainerMount is something mounted in a container.
+type ContainerMount struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// "volume", a named volume; "folder", a file or folder of the app's own
+	// folder; or "tmpfs".
+	Kind string `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
+	// The volume's name, or the path from the app's folder, "" for that
+	// folder; "" for a tmpfs.
+	Source string `protobuf:"bytes,2,opt,name=source,proto3" json:"source,omitempty"`
+	// Where, as an absolute path in the container.
+	Target   string `protobuf:"bytes,3,opt,name=target,proto3" json:"target,omitempty"`
+	ReadOnly bool   `protobuf:"varint,4,opt,name=read_only,json=readOnly,proto3" json:"read_only,omitempty"`
+	// For a tmpfs; 0 for no limit of its own.
+	SizeBytes     uint64 `protobuf:"varint,5,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ContainerMount) Reset() {
+	*x = ContainerMount{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[123]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ContainerMount) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ContainerMount) ProtoMessage() {}
+
+func (x *ContainerMount) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[123]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ContainerMount.ProtoReflect.Descriptor instead.
+func (*ContainerMount) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{123}
+}
+
+func (x *ContainerMount) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *ContainerMount) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
+}
+
+func (x *ContainerMount) GetTarget() string {
+	if x != nil {
+		return x.Target
+	}
+	return ""
+}
+
+func (x *ContainerMount) GetReadOnly() bool {
+	if x != nil {
+		return x.ReadOnly
+	}
+	return false
+}
+
+func (x *ContainerMount) GetSizeBytes() uint64 {
+	if x != nil {
+		return x.SizeBytes
+	}
+	return 0
+}
+
+// ContainerFile is a small file for a container.
+type ContainerFile struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Target  string                 `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
+	Content string                 `protobuf:"bytes,2,opt,name=content,proto3" json:"content,omitempty"`
+	// Permission bits, such as 0444.
+	Mode          uint32 `protobuf:"varint,3,opt,name=mode,proto3" json:"mode,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ContainerFile) Reset() {
+	*x = ContainerFile{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[124]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ContainerFile) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ContainerFile) ProtoMessage() {}
+
+func (x *ContainerFile) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[124]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ContainerFile.ProtoReflect.Descriptor instead.
+func (*ContainerFile) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{124}
+}
+
+func (x *ContainerFile) GetTarget() string {
+	if x != nil {
+		return x.Target
+	}
+	return ""
+}
+
+func (x *ContainerFile) GetContent() string {
+	if x != nil {
+		return x.Content
+	}
+	return ""
+}
+
+func (x *ContainerFile) GetMode() uint32 {
+	if x != nil {
+		return x.Mode
+	}
+	return 0
+}
+
+// ContainerDependency is a service that another starts after.
+type ContainerDependency struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Service string                 `protobuf:"bytes,1,opt,name=service,proto3" json:"service,omitempty"`
+	// "started", "healthy" or "completed": what it waits for.
+	Condition     string `protobuf:"bytes,2,opt,name=condition,proto3" json:"condition,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ContainerDependency) Reset() {
+	*x = ContainerDependency{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[125]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ContainerDependency) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ContainerDependency) ProtoMessage() {}
+
+func (x *ContainerDependency) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[125]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ContainerDependency.ProtoReflect.Descriptor instead.
+func (*ContainerDependency) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{125}
+}
+
+func (x *ContainerDependency) GetService() string {
+	if x != nil {
+		return x.Service
+	}
+	return ""
+}
+
+func (x *ContainerDependency) GetCondition() string {
+	if x != nil {
+		return x.Condition
+	}
+	return ""
+}
+
+// ContainerHealthCheck is a command that tells whether a service works.
+type ContainerHealthCheck struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// In exec form; "CMD-SHELL" first has the container's shell run the
+	// second.
+	Test            []string `protobuf:"bytes,1,rep,name=test,proto3" json:"test,omitempty"`
+	IntervalSeconds uint32   `protobuf:"varint,2,opt,name=interval_seconds,json=intervalSeconds,proto3" json:"interval_seconds,omitempty"`
+	TimeoutSeconds  uint32   `protobuf:"varint,3,opt,name=timeout_seconds,json=timeoutSeconds,proto3" json:"timeout_seconds,omitempty"`
+	Retries         uint32   `protobuf:"varint,4,opt,name=retries,proto3" json:"retries,omitempty"`
+	// Failures this soon after the start do not count.
+	StartPeriodSeconds uint32 `protobuf:"varint,5,opt,name=start_period_seconds,json=startPeriodSeconds,proto3" json:"start_period_seconds,omitempty"`
+	// The image's own health check is off, and there is none.
+	Disabled      bool `protobuf:"varint,6,opt,name=disabled,proto3" json:"disabled,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ContainerHealthCheck) Reset() {
+	*x = ContainerHealthCheck{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[126]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ContainerHealthCheck) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ContainerHealthCheck) ProtoMessage() {}
+
+func (x *ContainerHealthCheck) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[126]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ContainerHealthCheck.ProtoReflect.Descriptor instead.
+func (*ContainerHealthCheck) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{126}
+}
+
+func (x *ContainerHealthCheck) GetTest() []string {
+	if x != nil {
+		return x.Test
+	}
+	return nil
+}
+
+func (x *ContainerHealthCheck) GetIntervalSeconds() uint32 {
+	if x != nil {
+		return x.IntervalSeconds
+	}
+	return 0
+}
+
+func (x *ContainerHealthCheck) GetTimeoutSeconds() uint32 {
+	if x != nil {
+		return x.TimeoutSeconds
+	}
+	return 0
+}
+
+func (x *ContainerHealthCheck) GetRetries() uint32 {
+	if x != nil {
+		return x.Retries
+	}
+	return 0
+}
+
+func (x *ContainerHealthCheck) GetStartPeriodSeconds() uint32 {
+	if x != nil {
+		return x.StartPeriodSeconds
+	}
+	return 0
+}
+
+func (x *ContainerHealthCheck) GetDisabled() bool {
+	if x != nil {
+		return x.Disabled
+	}
+	return false
+}
+
+// RegistryLoginSpec is a login for an image registry.
+type RegistryLoginSpec struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Such as ghcr.io; docker.io for Docker Hub.
+	Server        string       `protobuf:"bytes,1,opt,name=server,proto3" json:"server,omitempty"`
+	Username      string       `protobuf:"bytes,2,opt,name=username,proto3" json:"username,omitempty"`
+	Password      *SealedValue `protobuf:"bytes,3,opt,name=password,proto3" json:"password,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RegistryLoginSpec) Reset() {
+	*x = RegistryLoginSpec{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[127]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RegistryLoginSpec) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RegistryLoginSpec) ProtoMessage() {}
+
+func (x *RegistryLoginSpec) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[127]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RegistryLoginSpec.ProtoReflect.Descriptor instead.
+func (*RegistryLoginSpec) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{127}
+}
+
+func (x *RegistryLoginSpec) GetServer() string {
+	if x != nil {
+		return x.Server
+	}
+	return ""
+}
+
+func (x *RegistryLoginSpec) GetUsername() string {
+	if x != nil {
+		return x.Username
+	}
+	return ""
+}
+
+func (x *RegistryLoginSpec) GetPassword() *SealedValue {
+	if x != nil {
+		return x.Password
+	}
+	return nil
+}
+
+// DatabaseGrantSpec is a user's access to one database of the same engine
+// and account.
+type DatabaseGrantSpec struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The database's full name.
+	Database string `protobuf:"bytes,1,opt,name=database,proto3" json:"database,omitempty"`
+	// "all", "read_write" or "read_only".
+	Preset        string `protobuf:"bytes,2,opt,name=preset,proto3" json:"preset,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DatabaseGrantSpec) Reset() {
+	*x = DatabaseGrantSpec{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[128]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DatabaseGrantSpec) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DatabaseGrantSpec) ProtoMessage() {}
+
+func (x *DatabaseGrantSpec) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[128]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DatabaseGrantSpec.ProtoReflect.Descriptor instead.
+func (*DatabaseGrantSpec) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{128}
+}
+
+func (x *DatabaseGrantSpec) GetDatabase() string {
+	if x != nil {
+		return x.Database
+	}
+	return ""
+}
+
+func (x *DatabaseGrantSpec) GetPreset() string {
+	if x != nil {
+		return x.Preset
 	}
 	return ""
 }
@@ -1148,7 +10636,7 @@ type AccountLimits struct {
 
 func (x *AccountLimits) Reset() {
 	*x = AccountLimits{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[14]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[129]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1160,7 +10648,7 @@ func (x *AccountLimits) String() string {
 func (*AccountLimits) ProtoMessage() {}
 
 func (x *AccountLimits) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[14]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[129]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1173,7 +10661,7 @@ func (x *AccountLimits) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AccountLimits.ProtoReflect.Descriptor instead.
 func (*AccountLimits) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{14}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{129}
 }
 
 func (x *AccountLimits) GetCpuPercent() uint32 {
@@ -1210,7 +10698,7 @@ type Welcome struct {
 
 func (x *Welcome) Reset() {
 	*x = Welcome{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[15]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[130]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1222,7 +10710,7 @@ func (x *Welcome) String() string {
 func (*Welcome) ProtoMessage() {}
 
 func (x *Welcome) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[15]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[130]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1235,7 +10723,7 @@ func (x *Welcome) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Welcome.ProtoReflect.Descriptor instead.
 func (*Welcome) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{15}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{130}
 }
 
 func (x *Welcome) GetNodeId() string {
@@ -1270,7 +10758,7 @@ type RenewCertificateRequest struct {
 
 func (x *RenewCertificateRequest) Reset() {
 	*x = RenewCertificateRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[16]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[131]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1282,7 +10770,7 @@ func (x *RenewCertificateRequest) String() string {
 func (*RenewCertificateRequest) ProtoMessage() {}
 
 func (x *RenewCertificateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[16]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[131]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1295,7 +10783,7 @@ func (x *RenewCertificateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenewCertificateRequest.ProtoReflect.Descriptor instead.
 func (*RenewCertificateRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{16}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{131}
 }
 
 func (x *RenewCertificateRequest) GetCertificateRequest() []byte {
@@ -1316,7 +10804,7 @@ type RenewCertificateResponse struct {
 
 func (x *RenewCertificateResponse) Reset() {
 	*x = RenewCertificateResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[17]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[132]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1328,7 +10816,7 @@ func (x *RenewCertificateResponse) String() string {
 func (*RenewCertificateResponse) ProtoMessage() {}
 
 func (x *RenewCertificateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[17]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[132]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1341,7 +10829,7 @@ func (x *RenewCertificateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenewCertificateResponse.ProtoReflect.Descriptor instead.
 func (*RenewCertificateResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{17}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{132}
 }
 
 func (x *RenewCertificateResponse) GetCertificate() []byte {
@@ -1351,11 +10839,1978 @@ func (x *RenewCertificateResponse) GetCertificate() []byte {
 	return nil
 }
 
+// BackupPlace is where backups go (ADR-0028, decision 2).
+type BackupPlace struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Types that are valid to be assigned to Place:
+	//
+	//	*BackupPlace_Directory
+	//	*BackupPlace_S3
+	Place         isBackupPlace_Place `protobuf_oneof:"place"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BackupPlace) Reset() {
+	*x = BackupPlace{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[133]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BackupPlace) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BackupPlace) ProtoMessage() {}
+
+func (x *BackupPlace) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[133]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BackupPlace.ProtoReflect.Descriptor instead.
+func (*BackupPlace) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{133}
+}
+
+func (x *BackupPlace) GetPlace() isBackupPlace_Place {
+	if x != nil {
+		return x.Place
+	}
+	return nil
+}
+
+func (x *BackupPlace) GetDirectory() string {
+	if x != nil {
+		if x, ok := x.Place.(*BackupPlace_Directory); ok {
+			return x.Directory
+		}
+	}
+	return ""
+}
+
+func (x *BackupPlace) GetS3() *S3BackupPlace {
+	if x != nil {
+		if x, ok := x.Place.(*BackupPlace_S3); ok {
+			return x.S3
+		}
+	}
+	return nil
+}
+
+type isBackupPlace_Place interface {
+	isBackupPlace_Place()
+}
+
+type BackupPlace_Directory struct {
+	// An absolute path on this server.
+	Directory string `protobuf:"bytes,1,opt,name=directory,proto3,oneof"`
+}
+
+type BackupPlace_S3 struct {
+	S3 *S3BackupPlace `protobuf:"bytes,2,opt,name=s3,proto3,oneof"`
+}
+
+func (*BackupPlace_Directory) isBackupPlace_Place() {}
+
+func (*BackupPlace_S3) isBackupPlace_Place() {}
+
+// S3BackupPlace is a bucket of S3-compatible storage.
+type S3BackupPlace struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// An https URL.
+	Endpoint string `protobuf:"bytes,1,opt,name=endpoint,proto3" json:"endpoint,omitempty"`
+	// Empty to have the storage name it.
+	Region          string `protobuf:"bytes,2,opt,name=region,proto3" json:"region,omitempty"`
+	Bucket          string `protobuf:"bytes,3,opt,name=bucket,proto3" json:"bucket,omitempty"`
+	AccessKeyId     string `protobuf:"bytes,4,opt,name=access_key_id,json=accessKeyId,proto3" json:"access_key_id,omitempty"`
+	SecretAccessKey string `protobuf:"bytes,5,opt,name=secret_access_key,json=secretAccessKey,proto3" json:"secret_access_key,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *S3BackupPlace) Reset() {
+	*x = S3BackupPlace{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[134]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *S3BackupPlace) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*S3BackupPlace) ProtoMessage() {}
+
+func (x *S3BackupPlace) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[134]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use S3BackupPlace.ProtoReflect.Descriptor instead.
+func (*S3BackupPlace) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{134}
+}
+
+func (x *S3BackupPlace) GetEndpoint() string {
+	if x != nil {
+		return x.Endpoint
+	}
+	return ""
+}
+
+func (x *S3BackupPlace) GetRegion() string {
+	if x != nil {
+		return x.Region
+	}
+	return ""
+}
+
+func (x *S3BackupPlace) GetBucket() string {
+	if x != nil {
+		return x.Bucket
+	}
+	return ""
+}
+
+func (x *S3BackupPlace) GetAccessKeyId() string {
+	if x != nil {
+		return x.AccessKeyId
+	}
+	return ""
+}
+
+func (x *S3BackupPlace) GetSecretAccessKey() string {
+	if x != nil {
+		return x.SecretAccessKey
+	}
+	return ""
+}
+
+// TryBackupPlaceRequest asks to write, read and delete a small file where
+// backups go. If that fails, the answer is an AgentError that says why, for
+// people.
+type TryBackupPlaceRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Place         *BackupPlace           `protobuf:"bytes,1,opt,name=place,proto3" json:"place,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TryBackupPlaceRequest) Reset() {
+	*x = TryBackupPlaceRequest{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[135]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TryBackupPlaceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TryBackupPlaceRequest) ProtoMessage() {}
+
+func (x *TryBackupPlaceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[135]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TryBackupPlaceRequest.ProtoReflect.Descriptor instead.
+func (*TryBackupPlaceRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{135}
+}
+
+func (x *TryBackupPlaceRequest) GetPlace() *BackupPlace {
+	if x != nil {
+		return x.Place
+	}
+	return nil
+}
+
+type TryBackupPlaceResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The directory is on the file system that has the projects.
+	SameDisk bool `protobuf:"varint,1,opt,name=same_disk,json=sameDisk,proto3" json:"same_disk,omitempty"`
+	// Not set for a directory, or if the storage does not say: whether the
+	// bucket keeps what is deleted or overwritten.
+	KeepsOldVersions *bool `protobuf:"varint,2,opt,name=keeps_old_versions,json=keepsOldVersions,proto3,oneof" json:"keeps_old_versions,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *TryBackupPlaceResponse) Reset() {
+	*x = TryBackupPlaceResponse{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[136]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TryBackupPlaceResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TryBackupPlaceResponse) ProtoMessage() {}
+
+func (x *TryBackupPlaceResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[136]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TryBackupPlaceResponse.ProtoReflect.Descriptor instead.
+func (*TryBackupPlaceResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{136}
+}
+
+func (x *TryBackupPlaceResponse) GetSameDisk() bool {
+	if x != nil {
+		return x.SameDisk
+	}
+	return false
+}
+
+func (x *TryBackupPlaceResponse) GetKeepsOldVersions() bool {
+	if x != nil && x.KeepsOldVersions != nil {
+		return *x.KeepsOldVersions
+	}
+	return false
+}
+
+// StartBackupRequest asks to back a project up: its home, its databases, the
+// volumes of its container apps, and its configuration. The backup goes on by
+// itself; ReadBackup tells how it does. Asked again with the same ID, nothing
+// new starts. While another backup runs on the server, the answer is BUSY.
+type StartBackupRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The backup's, a UUID.
+	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// The hosting account.
+	Account string `protobuf:"bytes,2,opt,name=account,proto3" json:"account,omitempty"`
+	// Names the project's folder in the place, a UUID.
+	Repository string       `protobuf:"bytes,3,opt,name=repository,proto3" json:"repository,omitempty"`
+	Place      *BackupPlace `protobuf:"bytes,4,opt,name=place,proto3" json:"place,omitempty"`
+	// The repository's.
+	Password string `protobuf:"bytes,5,opt,name=password,proto3" json:"password,omitempty"`
+	// The project's configuration, a JSON document, which the backup holds as
+	// it is.
+	Configuration []byte           `protobuf:"bytes,6,opt,name=configuration,proto3" json:"configuration,omitempty"`
+	Nightly       bool             `protobuf:"varint,7,opt,name=nightly,proto3" json:"nightly,omitempty"`
+	Keep          *BackupRetention `protobuf:"bytes,8,opt,name=keep,proto3" json:"keep,omitempty"`
+	// Also remove the data that no backup needs any longer.
+	Prune bool `protobuf:"varint,9,opt,name=prune,proto3" json:"prune,omitempty"`
+	// Also check the repository, and read a tenth of its data back: which one,
+	// from 1 to 10. 0 for no check.
+	CheckPart uint32 `protobuf:"varint,10,opt,name=check_part,json=checkPart,proto3" json:"check_part,omitempty"`
+	// It is of the state before a restore. Older backups are not removed then,
+	// whatever keep says, as one of them is about to be put back. It is kept
+	// itself until forget names it.
+	BeforeRestore bool `protobuf:"varint,11,opt,name=before_restore,json=beforeRestore,proto3" json:"before_restore,omitempty"`
+	// Snapshots to remove, whatever keep says.
+	Forget        []string `protobuf:"bytes,12,rep,name=forget,proto3" json:"forget,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StartBackupRequest) Reset() {
+	*x = StartBackupRequest{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[137]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StartBackupRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StartBackupRequest) ProtoMessage() {}
+
+func (x *StartBackupRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[137]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StartBackupRequest.ProtoReflect.Descriptor instead.
+func (*StartBackupRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{137}
+}
+
+func (x *StartBackupRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *StartBackupRequest) GetAccount() string {
+	if x != nil {
+		return x.Account
+	}
+	return ""
+}
+
+func (x *StartBackupRequest) GetRepository() string {
+	if x != nil {
+		return x.Repository
+	}
+	return ""
+}
+
+func (x *StartBackupRequest) GetPlace() *BackupPlace {
+	if x != nil {
+		return x.Place
+	}
+	return nil
+}
+
+func (x *StartBackupRequest) GetPassword() string {
+	if x != nil {
+		return x.Password
+	}
+	return ""
+}
+
+func (x *StartBackupRequest) GetConfiguration() []byte {
+	if x != nil {
+		return x.Configuration
+	}
+	return nil
+}
+
+func (x *StartBackupRequest) GetNightly() bool {
+	if x != nil {
+		return x.Nightly
+	}
+	return false
+}
+
+func (x *StartBackupRequest) GetKeep() *BackupRetention {
+	if x != nil {
+		return x.Keep
+	}
+	return nil
+}
+
+func (x *StartBackupRequest) GetPrune() bool {
+	if x != nil {
+		return x.Prune
+	}
+	return false
+}
+
+func (x *StartBackupRequest) GetCheckPart() uint32 {
+	if x != nil {
+		return x.CheckPart
+	}
+	return 0
+}
+
+func (x *StartBackupRequest) GetBeforeRestore() bool {
+	if x != nil {
+		return x.BeforeRestore
+	}
+	return false
+}
+
+func (x *StartBackupRequest) GetForget() []string {
+	if x != nil {
+		return x.Forget
+	}
+	return nil
+}
+
+// BackupRetention says how long backups are kept: all of them for some days,
+// then one a week for some weeks, then one a month for some months, counted
+// from the newest.
+type BackupRetention struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Days          uint32                 `protobuf:"varint,1,opt,name=days,proto3" json:"days,omitempty"`
+	Weeks         uint32                 `protobuf:"varint,2,opt,name=weeks,proto3" json:"weeks,omitempty"`
+	Months        uint32                 `protobuf:"varint,3,opt,name=months,proto3" json:"months,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BackupRetention) Reset() {
+	*x = BackupRetention{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[138]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BackupRetention) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BackupRetention) ProtoMessage() {}
+
+func (x *BackupRetention) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[138]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BackupRetention.ProtoReflect.Descriptor instead.
+func (*BackupRetention) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{138}
+}
+
+func (x *BackupRetention) GetDays() uint32 {
+	if x != nil {
+		return x.Days
+	}
+	return 0
+}
+
+func (x *BackupRetention) GetWeeks() uint32 {
+	if x != nil {
+		return x.Weeks
+	}
+	return 0
+}
+
+func (x *BackupRetention) GetMonths() uint32 {
+	if x != nil {
+		return x.Months
+	}
+	return 0
+}
+
+type StartBackupResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StartBackupResponse) Reset() {
+	*x = StartBackupResponse{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[139]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StartBackupResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StartBackupResponse) ProtoMessage() {}
+
+func (x *StartBackupResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[139]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StartBackupResponse.ProtoReflect.Descriptor instead.
+func (*StartBackupResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{139}
+}
+
+// StartOwnBackupRequest has the control plane's server back Innkeeper itself
+// up, so that a lost server can be rebuilt (ADR-0028, decision 11): what the
+// control plane left in /var/lib/innkeeper/core/backup/<id>, the settings in
+// /etc/innkeeper, and this server's identity. ReadBackup without an account
+// tells how it does. The answer is as StartBackup's.
+type StartOwnBackupRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The backup's, a UUID.
+	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Names its folder in the place, a UUID.
+	Repository string       `protobuf:"bytes,2,opt,name=repository,proto3" json:"repository,omitempty"`
+	Place      *BackupPlace `protobuf:"bytes,3,opt,name=place,proto3" json:"place,omitempty"`
+	// The repository's: the recovery key.
+	Password string           `protobuf:"bytes,4,opt,name=password,proto3" json:"password,omitempty"`
+	Nightly  bool             `protobuf:"varint,5,opt,name=nightly,proto3" json:"nightly,omitempty"`
+	Keep     *BackupRetention `protobuf:"bytes,6,opt,name=keep,proto3" json:"keep,omitempty"`
+	// As StartBackupRequest has them.
+	Prune         bool   `protobuf:"varint,7,opt,name=prune,proto3" json:"prune,omitempty"`
+	CheckPart     uint32 `protobuf:"varint,8,opt,name=check_part,json=checkPart,proto3" json:"check_part,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StartOwnBackupRequest) Reset() {
+	*x = StartOwnBackupRequest{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[140]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StartOwnBackupRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StartOwnBackupRequest) ProtoMessage() {}
+
+func (x *StartOwnBackupRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[140]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StartOwnBackupRequest.ProtoReflect.Descriptor instead.
+func (*StartOwnBackupRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{140}
+}
+
+func (x *StartOwnBackupRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *StartOwnBackupRequest) GetRepository() string {
+	if x != nil {
+		return x.Repository
+	}
+	return ""
+}
+
+func (x *StartOwnBackupRequest) GetPlace() *BackupPlace {
+	if x != nil {
+		return x.Place
+	}
+	return nil
+}
+
+func (x *StartOwnBackupRequest) GetPassword() string {
+	if x != nil {
+		return x.Password
+	}
+	return ""
+}
+
+func (x *StartOwnBackupRequest) GetNightly() bool {
+	if x != nil {
+		return x.Nightly
+	}
+	return false
+}
+
+func (x *StartOwnBackupRequest) GetKeep() *BackupRetention {
+	if x != nil {
+		return x.Keep
+	}
+	return nil
+}
+
+func (x *StartOwnBackupRequest) GetPrune() bool {
+	if x != nil {
+		return x.Prune
+	}
+	return false
+}
+
+func (x *StartOwnBackupRequest) GetCheckPart() uint32 {
+	if x != nil {
+		return x.CheckPart
+	}
+	return 0
+}
+
+// ReadBackupRequest asks how a backup does. The answer is NOT_FOUND if the
+// server does not know it: it knows the last one of each account.
+type ReadBackupRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Empty for one of Innkeeper itself.
+	Account       string `protobuf:"bytes,2,opt,name=account,proto3" json:"account,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReadBackupRequest) Reset() {
+	*x = ReadBackupRequest{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[141]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReadBackupRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReadBackupRequest) ProtoMessage() {}
+
+func (x *ReadBackupRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[141]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReadBackupRequest.ProtoReflect.Descriptor instead.
+func (*ReadBackupRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{141}
+}
+
+func (x *ReadBackupRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ReadBackupRequest) GetAccount() string {
+	if x != nil {
+		return x.Account
+	}
+	return ""
+}
+
+type ReadBackupResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Not set while it runs.
+	Result        *BackupResult `protobuf:"bytes,1,opt,name=result,proto3" json:"result,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReadBackupResponse) Reset() {
+	*x = ReadBackupResponse{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[142]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReadBackupResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReadBackupResponse) ProtoMessage() {}
+
+func (x *ReadBackupResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[142]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReadBackupResponse.ProtoReflect.Descriptor instead.
+func (*ReadBackupResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{142}
+}
+
+func (x *ReadBackupResponse) GetResult() *BackupResult {
+	if x != nil {
+		return x.Result
+	}
+	return nil
+}
+
+// BackupResult is what a backup came to.
+type BackupResult struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Why there is none, for people; empty if there is one.
+	Problem string `protobuf:"bytes,1,opt,name=problem,proto3" json:"problem,omitempty"`
+	// The snapshot's ID in the repository.
+	Snapshot   string `protobuf:"bytes,2,opt,name=snapshot,proto3" json:"snapshot,omitempty"`
+	Files      uint64 `protobuf:"varint,3,opt,name=files,proto3" json:"files,omitempty"`
+	Bytes      uint64 `protobuf:"varint,4,opt,name=bytes,proto3" json:"bytes,omitempty"`
+	AddedBytes uint64 `protobuf:"varint,5,opt,name=added_bytes,json=addedBytes,proto3" json:"added_bytes,omitempty"`
+	// What could not be read, some of it by name, for people; empty if the
+	// backup is whole.
+	Missing string `protobuf:"bytes,6,opt,name=missing,proto3" json:"missing,omitempty"`
+	// The IDs of all snapshots in the repository, now that old ones are
+	// removed. Not set if the server could not list them.
+	Snapshots *SnapshotList `protobuf:"bytes,7,opt,name=snapshots,proto3" json:"snapshots,omitempty"`
+	// What the repository takes; 0 if not known.
+	StoredBytes uint64 `protobuf:"varint,8,opt,name=stored_bytes,json=storedBytes,proto3" json:"stored_bytes,omitempty"`
+	// Data that no backup needs was removed.
+	Pruned bool `protobuf:"varint,9,opt,name=pruned,proto3" json:"pruned,omitempty"`
+	// The check was done, and what it found, for people; empty if nothing.
+	Checked bool   `protobuf:"varint,10,opt,name=checked,proto3" json:"checked,omitempty"`
+	Damage  string `protobuf:"bytes,11,opt,name=damage,proto3" json:"damage,omitempty"`
+	// The project's programs did not stand still while its files were read, or
+	// not to the end: a file that was written to just then may be damaged in
+	// the backup.
+	WhileRunning bool `protobuf:"varint,12,opt,name=while_running,json=whileRunning,proto3" json:"while_running,omitempty"`
+	// The IDs of the snapshots that the server removed itself, as they were old
+	// or as it was asked to. What else is no longer among snapshots, somebody
+	// else removed. Not set if snapshots is not.
+	Removed       *SnapshotList `protobuf:"bytes,13,opt,name=removed,proto3" json:"removed,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BackupResult) Reset() {
+	*x = BackupResult{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[143]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BackupResult) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BackupResult) ProtoMessage() {}
+
+func (x *BackupResult) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[143]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BackupResult.ProtoReflect.Descriptor instead.
+func (*BackupResult) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{143}
+}
+
+func (x *BackupResult) GetProblem() string {
+	if x != nil {
+		return x.Problem
+	}
+	return ""
+}
+
+func (x *BackupResult) GetSnapshot() string {
+	if x != nil {
+		return x.Snapshot
+	}
+	return ""
+}
+
+func (x *BackupResult) GetFiles() uint64 {
+	if x != nil {
+		return x.Files
+	}
+	return 0
+}
+
+func (x *BackupResult) GetBytes() uint64 {
+	if x != nil {
+		return x.Bytes
+	}
+	return 0
+}
+
+func (x *BackupResult) GetAddedBytes() uint64 {
+	if x != nil {
+		return x.AddedBytes
+	}
+	return 0
+}
+
+func (x *BackupResult) GetMissing() string {
+	if x != nil {
+		return x.Missing
+	}
+	return ""
+}
+
+func (x *BackupResult) GetSnapshots() *SnapshotList {
+	if x != nil {
+		return x.Snapshots
+	}
+	return nil
+}
+
+func (x *BackupResult) GetStoredBytes() uint64 {
+	if x != nil {
+		return x.StoredBytes
+	}
+	return 0
+}
+
+func (x *BackupResult) GetPruned() bool {
+	if x != nil {
+		return x.Pruned
+	}
+	return false
+}
+
+func (x *BackupResult) GetChecked() bool {
+	if x != nil {
+		return x.Checked
+	}
+	return false
+}
+
+func (x *BackupResult) GetDamage() string {
+	if x != nil {
+		return x.Damage
+	}
+	return ""
+}
+
+func (x *BackupResult) GetWhileRunning() bool {
+	if x != nil {
+		return x.WhileRunning
+	}
+	return false
+}
+
+func (x *BackupResult) GetRemoved() *SnapshotList {
+	if x != nil {
+		return x.Removed
+	}
+	return nil
+}
+
+type SnapshotList struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Ids           []string               `protobuf:"bytes,1,rep,name=ids,proto3" json:"ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SnapshotList) Reset() {
+	*x = SnapshotList{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[144]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SnapshotList) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SnapshotList) ProtoMessage() {}
+
+func (x *SnapshotList) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[144]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SnapshotList.ProtoReflect.Descriptor instead.
+func (*SnapshotList) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{144}
+}
+
+func (x *SnapshotList) GetIds() []string {
+	if x != nil {
+		return x.Ids
+	}
+	return nil
+}
+
+// BackupSource is a backup to read from.
+type BackupSource struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The hosting account.
+	Account string `protobuf:"bytes,1,opt,name=account,proto3" json:"account,omitempty"`
+	// As in StartBackupRequest.
+	Repository string       `protobuf:"bytes,2,opt,name=repository,proto3" json:"repository,omitempty"`
+	Place      *BackupPlace `protobuf:"bytes,3,opt,name=place,proto3" json:"place,omitempty"`
+	Password   string       `protobuf:"bytes,4,opt,name=password,proto3" json:"password,omitempty"`
+	// The snapshot's ID, as BackupResult has it.
+	Snapshot      string `protobuf:"bytes,5,opt,name=snapshot,proto3" json:"snapshot,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BackupSource) Reset() {
+	*x = BackupSource{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[145]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BackupSource) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BackupSource) ProtoMessage() {}
+
+func (x *BackupSource) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[145]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BackupSource.ProtoReflect.Descriptor instead.
+func (*BackupSource) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{145}
+}
+
+func (x *BackupSource) GetAccount() string {
+	if x != nil {
+		return x.Account
+	}
+	return ""
+}
+
+func (x *BackupSource) GetRepository() string {
+	if x != nil {
+		return x.Repository
+	}
+	return ""
+}
+
+func (x *BackupSource) GetPlace() *BackupPlace {
+	if x != nil {
+		return x.Place
+	}
+	return nil
+}
+
+func (x *BackupSource) GetPassword() string {
+	if x != nil {
+		return x.Password
+	}
+	return ""
+}
+
+func (x *BackupSource) GetSnapshot() string {
+	if x != nil {
+		return x.Snapshot
+	}
+	return ""
+}
+
+// ListBackupFilesRequest asks what is in a folder of a backup. The answer is
+// NOT_FOUND if the backup does not have it.
+type ListBackupFilesRequest struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Source *BackupSource          `protobuf:"bytes,1,opt,name=source,proto3" json:"source,omitempty"`
+	// "/files", which is the project's home; "/databases", which has its
+	// databases' copies by engine; "/volumes", which has the volumes of its
+	// container apps as "<app>_<volume>"; or a folder in one of them.
+	Path string `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
+	// Also what is in the folders in it.
+	Below bool `protobuf:"varint,3,opt,name=below,proto3" json:"below,omitempty"`
+	// Give each folder the size of all that is in it. Not with below.
+	FolderSizes   bool `protobuf:"varint,4,opt,name=folder_sizes,json=folderSizes,proto3" json:"folder_sizes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListBackupFilesRequest) Reset() {
+	*x = ListBackupFilesRequest{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[146]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListBackupFilesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListBackupFilesRequest) ProtoMessage() {}
+
+func (x *ListBackupFilesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[146]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListBackupFilesRequest.ProtoReflect.Descriptor instead.
+func (*ListBackupFilesRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{146}
+}
+
+func (x *ListBackupFilesRequest) GetSource() *BackupSource {
+	if x != nil {
+		return x.Source
+	}
+	return nil
+}
+
+func (x *ListBackupFilesRequest) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *ListBackupFilesRequest) GetBelow() bool {
+	if x != nil {
+		return x.Below
+	}
+	return false
+}
+
+func (x *ListBackupFilesRequest) GetFolderSizes() bool {
+	if x != nil {
+		return x.FolderSizes
+	}
+	return false
+}
+
+type ListBackupFilesResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Files []*BackupFile          `protobuf:"bytes,1,rep,name=files,proto3" json:"files,omitempty"`
+	// There are more than fit in an answer.
+	Truncated     bool `protobuf:"varint,2,opt,name=truncated,proto3" json:"truncated,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListBackupFilesResponse) Reset() {
+	*x = ListBackupFilesResponse{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[147]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListBackupFilesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListBackupFilesResponse) ProtoMessage() {}
+
+func (x *ListBackupFilesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[147]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListBackupFilesResponse.ProtoReflect.Descriptor instead.
+func (*ListBackupFilesResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{147}
+}
+
+func (x *ListBackupFilesResponse) GetFiles() []*BackupFile {
+	if x != nil {
+		return x.Files
+	}
+	return nil
+}
+
+func (x *ListBackupFilesResponse) GetTruncated() bool {
+	if x != nil {
+		return x.Truncated
+	}
+	return false
+}
+
+// BackupFile is a file in a backup.
+type BackupFile struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Its path from the folder that was asked for.
+	Path string         `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	Type BackupFileType `protobuf:"varint,2,opt,name=type,proto3,enum=innkeeper.agent.v1.BackupFileType" json:"type,omitempty"`
+	// A file's, in bytes; a folder's only if it was asked for.
+	Size          uint64                 `protobuf:"varint,3,opt,name=size,proto3" json:"size,omitempty"`
+	ModifiedAt    *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=modified_at,json=modifiedAt,proto3" json:"modified_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BackupFile) Reset() {
+	*x = BackupFile{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[148]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BackupFile) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BackupFile) ProtoMessage() {}
+
+func (x *BackupFile) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[148]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BackupFile.ProtoReflect.Descriptor instead.
+func (*BackupFile) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{148}
+}
+
+func (x *BackupFile) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *BackupFile) GetType() BackupFileType {
+	if x != nil {
+		return x.Type
+	}
+	return BackupFileType_BACKUP_FILE_TYPE_UNSPECIFIED
+}
+
+func (x *BackupFile) GetSize() uint64 {
+	if x != nil {
+		return x.Size
+	}
+	return 0
+}
+
+func (x *BackupFile) GetModifiedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ModifiedAt
+	}
+	return nil
+}
+
+// StartRestoreRequest asks to put parts of a backup back. The restore goes on
+// by itself, also when the agent restarts; ReadRestore tells how it does.
+// Asked again with the same ID, nothing new starts. While the project is being
+// backed up, or another restore runs on the server, the answer is BUSY.
+//
+// Everything is fetched and checked first. If something fails then, nothing
+// was changed. If a database cannot be loaded in place, each gets back the
+// state from before.
+type StartRestoreRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The restore's, a UUID.
+	Id     string         `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Source *BackupSource  `protobuf:"bytes,2,opt,name=source,proto3" json:"source,omitempty"`
+	Items  []*RestoreItem `protobuf:"bytes,3,rep,name=items,proto3" json:"items,omitempty"`
+	// The name of a new folder in the home, for files that go beside what is
+	// there. Empty to put everything in the place of what is there.
+	Folder string `protobuf:"bytes,4,opt,name=folder,proto3" json:"folder,omitempty"`
+	// All of the project comes back: its whole home, and the databases and
+	// container apps that the items name. It is refused unless the account is
+	// held (AccountSpec). Nothing is there yet that is worth keeping, so a
+	// database that cannot be loaded, or that the backup does not have, stays
+	// empty, and the rest goes on. The result's problem names it.
+	Whole         bool `protobuf:"varint,5,opt,name=whole,proto3" json:"whole,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StartRestoreRequest) Reset() {
+	*x = StartRestoreRequest{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[149]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StartRestoreRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StartRestoreRequest) ProtoMessage() {}
+
+func (x *StartRestoreRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[149]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StartRestoreRequest.ProtoReflect.Descriptor instead.
+func (*StartRestoreRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{149}
+}
+
+func (x *StartRestoreRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *StartRestoreRequest) GetSource() *BackupSource {
+	if x != nil {
+		return x.Source
+	}
+	return nil
+}
+
+func (x *StartRestoreRequest) GetItems() []*RestoreItem {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+func (x *StartRestoreRequest) GetFolder() string {
+	if x != nil {
+		return x.Folder
+	}
+	return ""
+}
+
+func (x *StartRestoreRequest) GetWhole() bool {
+	if x != nil {
+		return x.Whole
+	}
+	return false
+}
+
+// RestoreItem is a part of a backup to put back.
+type RestoreItem struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Types that are valid to be assigned to Item:
+	//
+	//	*RestoreItem_File
+	//	*RestoreItem_Database
+	//	*RestoreItem_ContainerApp
+	Item          isRestoreItem_Item `protobuf_oneof:"item"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RestoreItem) Reset() {
+	*x = RestoreItem{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[150]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RestoreItem) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RestoreItem) ProtoMessage() {}
+
+func (x *RestoreItem) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[150]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RestoreItem.ProtoReflect.Descriptor instead.
+func (*RestoreItem) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{150}
+}
+
+func (x *RestoreItem) GetItem() isRestoreItem_Item {
+	if x != nil {
+		return x.Item
+	}
+	return nil
+}
+
+func (x *RestoreItem) GetFile() string {
+	if x != nil {
+		if x, ok := x.Item.(*RestoreItem_File); ok {
+			return x.File
+		}
+	}
+	return ""
+}
+
+func (x *RestoreItem) GetDatabase() *RestoreDatabase {
+	if x != nil {
+		if x, ok := x.Item.(*RestoreItem_Database); ok {
+			return x.Database
+		}
+	}
+	return nil
+}
+
+func (x *RestoreItem) GetContainerApp() string {
+	if x != nil {
+		if x, ok := x.Item.(*RestoreItem_ContainerApp); ok {
+			return x.ContainerApp
+		}
+	}
+	return ""
+}
+
+type isRestoreItem_Item interface {
+	isRestoreItem_Item()
+}
+
+type RestoreItem_File struct {
+	// A file or a folder, as its path from the home; "" for all of the home,
+	// which cannot go in the place of what is there.
+	File string `protobuf:"bytes,1,opt,name=file,proto3,oneof"`
+}
+
+type RestoreItem_Database struct {
+	Database *RestoreDatabase `protobuf:"bytes,2,opt,name=database,proto3,oneof"`
+}
+
+type RestoreItem_ContainerApp struct {
+	// The volumes of a container app, by the app's name. In place, those that
+	// the app has now are put back, and the app is stopped meanwhile; beside,
+	// all of them go into the folder container-data/<app> of the new folder.
+	ContainerApp string `protobuf:"bytes,3,opt,name=container_app,json=containerApp,proto3,oneof"`
+}
+
+func (*RestoreItem_File) isRestoreItem_Item() {}
+
+func (*RestoreItem_Database) isRestoreItem_Item() {}
+
+func (*RestoreItem_ContainerApp) isRestoreItem_Item() {}
+
+type RestoreDatabase struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// "mariadb" or "postgresql".
+	Engine string `protobuf:"bytes,1,opt,name=engine,proto3" json:"engine,omitempty"`
+	// Its name in the backup.
+	Name string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// The database that is emptied and filled: the same, or a new one in the
+	// desired state, which the agent waits for.
+	To            string `protobuf:"bytes,3,opt,name=to,proto3" json:"to,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RestoreDatabase) Reset() {
+	*x = RestoreDatabase{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[151]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RestoreDatabase) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RestoreDatabase) ProtoMessage() {}
+
+func (x *RestoreDatabase) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[151]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RestoreDatabase.ProtoReflect.Descriptor instead.
+func (*RestoreDatabase) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{151}
+}
+
+func (x *RestoreDatabase) GetEngine() string {
+	if x != nil {
+		return x.Engine
+	}
+	return ""
+}
+
+func (x *RestoreDatabase) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *RestoreDatabase) GetTo() string {
+	if x != nil {
+		return x.To
+	}
+	return ""
+}
+
+type StartRestoreResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StartRestoreResponse) Reset() {
+	*x = StartRestoreResponse{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[152]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StartRestoreResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StartRestoreResponse) ProtoMessage() {}
+
+func (x *StartRestoreResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[152]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StartRestoreResponse.ProtoReflect.Descriptor instead.
+func (*StartRestoreResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{152}
+}
+
+// ReadRestoreRequest asks how a restore does. The answer is NOT_FOUND if the
+// server does not know it: it knows the last one of each account.
+type ReadRestoreRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Account       string                 `protobuf:"bytes,2,opt,name=account,proto3" json:"account,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReadRestoreRequest) Reset() {
+	*x = ReadRestoreRequest{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[153]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReadRestoreRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReadRestoreRequest) ProtoMessage() {}
+
+func (x *ReadRestoreRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[153]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReadRestoreRequest.ProtoReflect.Descriptor instead.
+func (*ReadRestoreRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{153}
+}
+
+func (x *ReadRestoreRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ReadRestoreRequest) GetAccount() string {
+	if x != nil {
+		return x.Account
+	}
+	return ""
+}
+
+type ReadRestoreResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Not set while it goes on.
+	Result        *RestoreResult `protobuf:"bytes,1,opt,name=result,proto3" json:"result,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReadRestoreResponse) Reset() {
+	*x = ReadRestoreResponse{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[154]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReadRestoreResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReadRestoreResponse) ProtoMessage() {}
+
+func (x *ReadRestoreResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[154]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReadRestoreResponse.ProtoReflect.Descriptor instead.
+func (*ReadRestoreResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{154}
+}
+
+func (x *ReadRestoreResponse) GetResult() *RestoreResult {
+	if x != nil {
+		return x.Result
+	}
+	return nil
+}
+
+// RestoreResult is what came of a restore.
+type RestoreResult struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Why it failed, as sentences; empty if it did not. It says whether anything
+	// was changed.
+	Problem string `protobuf:"bytes,1,opt,name=problem,proto3" json:"problem,omitempty"`
+	// The folder in the home that the files are in, if they went beside.
+	Folder string `protobuf:"bytes,2,opt,name=folder,proto3" json:"folder,omitempty"`
+	// What could not be made again, such as a view that names a table that is
+	// gone, as sentences.
+	Missing       string `protobuf:"bytes,3,opt,name=missing,proto3" json:"missing,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RestoreResult) Reset() {
+	*x = RestoreResult{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[155]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RestoreResult) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RestoreResult) ProtoMessage() {}
+
+func (x *RestoreResult) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[155]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RestoreResult.ProtoReflect.Descriptor instead.
+func (*RestoreResult) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{155}
+}
+
+func (x *RestoreResult) GetProblem() string {
+	if x != nil {
+		return x.Problem
+	}
+	return ""
+}
+
+func (x *RestoreResult) GetFolder() string {
+	if x != nil {
+		return x.Folder
+	}
+	return ""
+}
+
+func (x *RestoreResult) GetMissing() string {
+	if x != nil {
+		return x.Missing
+	}
+	return ""
+}
+
+// DeleteRepositoryRequest asks to delete all backups of a project that is not
+// on this server, or no longer. It is done as far as time allows.
+type DeleteRepositoryRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Place *BackupPlace           `protobuf:"bytes,1,opt,name=place,proto3" json:"place,omitempty"`
+	// As in BackupSource.
+	Repository    string `protobuf:"bytes,2,opt,name=repository,proto3" json:"repository,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteRepositoryRequest) Reset() {
+	*x = DeleteRepositoryRequest{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[156]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteRepositoryRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteRepositoryRequest) ProtoMessage() {}
+
+func (x *DeleteRepositoryRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[156]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteRepositoryRequest.ProtoReflect.Descriptor instead.
+func (*DeleteRepositoryRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{156}
+}
+
+func (x *DeleteRepositoryRequest) GetPlace() *BackupPlace {
+	if x != nil {
+		return x.Place
+	}
+	return nil
+}
+
+func (x *DeleteRepositoryRequest) GetRepository() string {
+	if x != nil {
+		return x.Repository
+	}
+	return ""
+}
+
+type DeleteRepositoryResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Something is left: ask again.
+	More          bool `protobuf:"varint,1,opt,name=more,proto3" json:"more,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteRepositoryResponse) Reset() {
+	*x = DeleteRepositoryResponse{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[157]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteRepositoryResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteRepositoryResponse) ProtoMessage() {}
+
+func (x *DeleteRepositoryResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[157]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteRepositoryResponse.ProtoReflect.Descriptor instead.
+func (*DeleteRepositoryResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{157}
+}
+
+func (x *DeleteRepositoryResponse) GetMore() bool {
+	if x != nil {
+		return x.More
+	}
+	return false
+}
+
+// DownloadBackupRequest asks for a part of a backup. Once the answer says what
+// it is, its bytes come through the request's tunnel, which ends with an exit
+// code of 0 if they all came. With too many downloads at once, the answer is
+// BUSY.
+type DownloadBackupRequest struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Source *BackupSource          `protobuf:"bytes,1,opt,name=source,proto3" json:"source,omitempty"`
+	// Types that are valid to be assigned to Part:
+	//
+	//	*DownloadBackupRequest_Path
+	//	*DownloadBackupRequest_Database
+	Part          isDownloadBackupRequest_Part `protobuf_oneof:"part"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DownloadBackupRequest) Reset() {
+	*x = DownloadBackupRequest{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[158]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DownloadBackupRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DownloadBackupRequest) ProtoMessage() {}
+
+func (x *DownloadBackupRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[158]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DownloadBackupRequest.ProtoReflect.Descriptor instead.
+func (*DownloadBackupRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{158}
+}
+
+func (x *DownloadBackupRequest) GetSource() *BackupSource {
+	if x != nil {
+		return x.Source
+	}
+	return nil
+}
+
+func (x *DownloadBackupRequest) GetPart() isDownloadBackupRequest_Part {
+	if x != nil {
+		return x.Part
+	}
+	return nil
+}
+
+func (x *DownloadBackupRequest) GetPath() string {
+	if x != nil {
+		if x, ok := x.Part.(*DownloadBackupRequest_Path); ok {
+			return x.Path
+		}
+	}
+	return ""
+}
+
+func (x *DownloadBackupRequest) GetDatabase() *BackupDatabase {
+	if x != nil {
+		if x, ok := x.Part.(*DownloadBackupRequest_Database); ok {
+			return x.Database
+		}
+	}
+	return nil
+}
+
+type isDownloadBackupRequest_Part interface {
+	isDownloadBackupRequest_Part()
+}
+
+type DownloadBackupRequest_Path struct {
+	// A path as in ListBackupFilesRequest, in "/files" or "/volumes". A file
+	// comes as it is, and a folder as a ZIP archive.
+	Path string `protobuf:"bytes,2,opt,name=path,proto3,oneof"`
+}
+
+type DownloadBackupRequest_Database struct {
+	// A database comes as SQL, compressed with gzip.
+	Database *BackupDatabase `protobuf:"bytes,3,opt,name=database,proto3,oneof"`
+}
+
+func (*DownloadBackupRequest_Path) isDownloadBackupRequest_Part() {}
+
+func (*DownloadBackupRequest_Database) isDownloadBackupRequest_Part() {}
+
+// BackupDatabase is a database in a backup.
+type BackupDatabase struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// "mariadb" or "postgresql".
+	Engine        string `protobuf:"bytes,1,opt,name=engine,proto3" json:"engine,omitempty"`
+	Name          string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BackupDatabase) Reset() {
+	*x = BackupDatabase{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[159]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BackupDatabase) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BackupDatabase) ProtoMessage() {}
+
+func (x *BackupDatabase) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[159]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BackupDatabase.ProtoReflect.Descriptor instead.
+func (*BackupDatabase) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{159}
+}
+
+func (x *BackupDatabase) GetEngine() string {
+	if x != nil {
+		return x.Engine
+	}
+	return ""
+}
+
+func (x *BackupDatabase) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+type DownloadBackupResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// FILE or FOLDER.
+	Type BackupFileType `protobuf:"varint,1,opt,name=type,proto3,enum=innkeeper.agent.v1.BackupFileType" json:"type,omitempty"`
+	// How many bytes come; not set for what is packed on the way.
+	Size          *uint64 `protobuf:"varint,2,opt,name=size,proto3,oneof" json:"size,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DownloadBackupResponse) Reset() {
+	*x = DownloadBackupResponse{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[160]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DownloadBackupResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DownloadBackupResponse) ProtoMessage() {}
+
+func (x *DownloadBackupResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[160]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DownloadBackupResponse.ProtoReflect.Descriptor instead.
+func (*DownloadBackupResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{160}
+}
+
+func (x *DownloadBackupResponse) GetType() BackupFileType {
+	if x != nil {
+		return x.Type
+	}
+	return BackupFileType_BACKUP_FILE_TYPE_UNSPECIFIED
+}
+
+func (x *DownloadBackupResponse) GetSize() uint64 {
+	if x != nil && x.Size != nil {
+		return *x.Size
+	}
+	return 0
+}
+
 var File_innkeeper_agent_v1_agent_proto protoreflect.FileDescriptor
 
 const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\n" +
-	"\x1einnkeeper/agent/v1/agent.proto\x12\x12innkeeper.agent.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1cinnkeeper/node/v1/node.proto\x1a\"innkeeper/options/v1/options.proto\"\xb1\x01\n" +
+	"\x1einnkeeper/agent/v1/agent.proto\x12\x12innkeeper.agent.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a$innkeeper/firewall/v1/firewall.proto\x1a\x1cinnkeeper/node/v1/node.proto\x1a\"innkeeper/options/v1/options.proto\"\xb1\x01\n" +
 	"\rEnrollRequest\x12\x16\n" +
 	"\x06secret\x18\x01 \x01(\tR\x06secret\x12/\n" +
 	"\x13certificate_request\x18\x02 \x01(\fR\x12certificateRequest\x12#\n" +
@@ -1364,15 +12819,93 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\x0eEnrollResponse\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12 \n" +
 	"\vcertificate\x18\x02 \x01(\fR\vcertificate\x12%\n" +
-	"\x0eca_certificate\x18\x03 \x01(\fR\rcaCertificate\"\xe2\x02\n" +
+	"\x0eca_certificate\x18\x03 \x01(\fR\rcaCertificate\"\xa1\x04\n" +
 	"\x0eConnectRequest\x121\n" +
 	"\x05hello\x18\x01 \x01(\v2\x19.innkeeper.agent.v1.HelloH\x00R\x05hello\x12=\n" +
 	"\theartbeat\x18\x02 \x01(\v2\x1d.innkeeper.agent.v1.HeartbeatH\x00R\theartbeat\x12G\n" +
 	"\rfacts_changed\x18\x03 \x01(\v2 .innkeeper.agent.v1.FactsChangedH\x00R\ffactsChanged\x12A\n" +
 	"\vdesired_ack\x18\x04 \x01(\v2\x1e.innkeeper.agent.v1.DesiredAckH\x00R\n" +
 	"desiredAck\x12G\n" +
-	"\robject_status\x18\x05 \x01(\v2 .innkeeper.agent.v1.ObjectStatusH\x00R\fobjectStatusB\t\n" +
-	"\amessage\"\x8b\x01\n" +
+	"\robject_status\x18\x05 \x01(\v2 .innkeeper.agent.v1.ObjectStatusH\x00R\fobjectStatus\x12?\n" +
+	"\bresponse\x18\x06 \x01(\v2!.innkeeper.agent.v1.AgentResponseH\x00R\bresponse\x12=\n" +
+	"\ametrics\x18\a \x01(\v2!.innkeeper.agent.v1.MetricsReportH\x00R\ametrics\x12=\n" +
+	"\bsign_ins\x18\b \x01(\v2 .innkeeper.agent.v1.SignInReportH\x00R\asignInsB\t\n" +
+	"\amessage\"N\n" +
+	"\fSignInReport\x12>\n" +
+	"\battempts\x18\x01 \x03(\v2\".innkeeper.agent.v1.SignInAttemptsR\battempts\"n\n" +
+	"\x0eSignInAttempts\x12\x18\n" +
+	"\aaddress\x18\x01 \x01(\tR\aaddress\x12\x16\n" +
+	"\x06failed\x18\x02 \x01(\rR\x06failed\x12\x18\n" +
+	"\atrusted\x18\x03 \x01(\bR\atrusted\x12\x10\n" +
+	"\x03own\x18\x04 \x01(\bR\x03own\"\x8c\x01\n" +
+	"\rMetricsReport\x12;\n" +
+	"\asamples\x18\x01 \x03(\v2!.innkeeper.agent.v1.MetricsSampleR\asamples\x12>\n" +
+	"\vsite_checks\x18\x02 \x03(\v2\x1d.innkeeper.agent.v1.SiteCheckR\n" +
+	"siteChecks\"\x99\x01\n" +
+	"\tSiteCheck\x12\x17\n" +
+	"\asite_id\x18\x01 \x01(\tR\x06siteId\x12*\n" +
+	"\x02at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\x12-\n" +
+	"\x04took\x18\x03 \x01(\v2\x19.google.protobuf.DurationR\x04took\x12\x18\n" +
+	"\aproblem\x18\x04 \x01(\tR\aproblem\"\xa1\x02\n" +
+	"\rMetricsSample\x12*\n" +
+	"\x02at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\x125\n" +
+	"\bmeasured\x18\x02 \x01(\v2\x19.google.protobuf.DurationR\bmeasured\x128\n" +
+	"\x06server\x18\x03 \x01(\v2 .innkeeper.agent.v1.ServerSampleR\x06server\x12=\n" +
+	"\bprojects\x18\x04 \x03(\v2!.innkeeper.agent.v1.ProjectSampleR\bprojects\x124\n" +
+	"\x05sites\x18\x05 \x03(\v2\x1e.innkeeper.agent.v1.SiteSampleR\x05sites\"\xc8\x01\n" +
+	"\n" +
+	"SiteSample\x12\x17\n" +
+	"\asite_id\x18\x01 \x01(\tR\x06siteId\x12\x1a\n" +
+	"\banswered\x18\x02 \x01(\x04R\banswered\x12\x1e\n" +
+	"\n" +
+	"redirected\x18\x03 \x01(\x04R\n" +
+	"redirected\x12\x18\n" +
+	"\arefused\x18\x04 \x01(\x04R\arefused\x12\x16\n" +
+	"\x06failed\x18\x05 \x01(\x04R\x06failed\x12\x1d\n" +
+	"\n" +
+	"sent_bytes\x18\x06 \x01(\x04R\tsentBytes\x12\x14\n" +
+	"\x05times\x18\a \x03(\x04R\x05times\"\xc5\x04\n" +
+	"\fServerSample\x12\x10\n" +
+	"\x03cpu\x18\x01 \x01(\x01R\x03cpu\x12\x1f\n" +
+	"\vcpu_waiting\x18\x02 \x01(\x01R\n" +
+	"cpuWaiting\x12\x1d\n" +
+	"\n" +
+	"cpu_stolen\x18\x03 \x01(\x01R\tcpuStolen\x12\x12\n" +
+	"\x04load\x18\x04 \x01(\x01R\x04load\x12\x1f\n" +
+	"\vmemory_used\x18\x05 \x01(\x04R\n" +
+	"memoryUsed\x12!\n" +
+	"\fmemory_total\x18\x06 \x01(\x04R\vmemoryTotal\x12\x1b\n" +
+	"\tswap_used\x18\a \x01(\x04R\bswapUsed\x12\x1d\n" +
+	"\n" +
+	"swap_total\x18\b \x01(\x04R\tswapTotal\x12&\n" +
+	"\x0fdisk_read_bytes\x18\t \x01(\x04R\rdiskReadBytes\x12,\n" +
+	"\x12disk_written_bytes\x18\n" +
+	" \x01(\x04R\x10diskWrittenBytes\x124\n" +
+	"\x16network_received_bytes\x18\v \x01(\x04R\x14networkReceivedBytes\x12,\n" +
+	"\x12network_sent_bytes\x18\f \x01(\x04R\x10networkSentBytes\x12!\n" +
+	"\fmemory_kills\x18\r \x01(\rR\vmemoryKills\x123\n" +
+	"\x05disks\x18\x0e \x03(\v2\x1d.innkeeper.agent.v1.DiskSpaceR\x05disks\x12=\n" +
+	"\bservices\x18\x0f \x03(\v2!.innkeeper.agent.v1.ServiceSampleR\bservices\"\x92\x01\n" +
+	"\tDiskSpace\x12\x12\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path\x12\x1d\n" +
+	"\n" +
+	"size_bytes\x18\x02 \x01(\x04R\tsizeBytes\x12\x1d\n" +
+	"\n" +
+	"used_bytes\x18\x03 \x01(\x04R\tusedBytes\x12\x14\n" +
+	"\x05files\x18\x04 \x01(\x04R\x05files\x12\x1d\n" +
+	"\n" +
+	"files_used\x18\x05 \x01(\x04R\tfilesUsed\"e\n" +
+	"\rServiceSample\x12:\n" +
+	"\aservice\x18\x01 \x01(\x0e2 .innkeeper.node.v1.ServerServiceR\aservice\x12\x18\n" +
+	"\arunning\x18\x02 \x01(\bR\arunning\"\xf2\x01\n" +
+	"\rProjectSample\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x01 \x01(\tR\taccountId\x12+\n" +
+	"\x03cpu\x18\x02 \x01(\v2\x19.google.protobuf.DurationR\x03cpu\x12!\n" +
+	"\fmemory_bytes\x18\x03 \x01(\x04R\vmemoryBytes\x12\x1c\n" +
+	"\tprocesses\x18\x04 \x01(\rR\tprocesses\x12&\n" +
+	"\x0fdisk_read_bytes\x18\x05 \x01(\x04R\rdiskReadBytes\x12,\n" +
+	"\x12disk_written_bytes\x18\x06 \x01(\x04R\x10diskWrittenBytes\"\x8b\x01\n" +
 	"\x05Hello\x12#\n" +
 	"\ragent_version\x18\x01 \x01(\tR\fagentVersion\x122\n" +
 	"\x05facts\x18\x02 \x01(\v2\x1c.innkeeper.node.v1.NodeFactsR\x05facts\x12)\n" +
@@ -1382,7 +12915,7 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\x05facts\x18\x01 \x01(\v2\x1c.innkeeper.node.v1.NodeFactsR\x05facts\"(\n" +
 	"\n" +
 	"DesiredAck\x12\x1a\n" +
-	"\brevision\x18\x01 \x01(\x03R\brevision\"\xfb\x01\n" +
+	"\brevision\x18\x01 \x01(\x03R\brevision\"\x8c\x03\n" +
 	"\fObjectStatus\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12\x1e\n" +
@@ -1392,23 +12925,414 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\x05state\x18\x04 \x01(\x0e2\x1f.innkeeper.agent.v1.ObjectStateR\x05state\x12\x16\n" +
 	"\x06reason\x18\x05 \x01(\tR\x06reason\x12\x18\n" +
 	"\amessage\x18\x06 \x01(\tR\amessage\x124\n" +
-	"\x04edge\x18\a \x01(\v2\x1e.innkeeper.agent.v1.EdgeReportH\x00R\x04edgeB\b\n" +
+	"\x04edge\x18\a \x01(\v2\x1e.innkeeper.agent.v1.EdgeReportH\x00R\x04edge\x12M\n" +
+	"\rcontainer_app\x18\b \x01(\v2&.innkeeper.agent.v1.ContainerAppReportH\x00R\fcontainerApp\x12@\n" +
+	"\bfirewall\x18\t \x01(\v2\".innkeeper.agent.v1.FirewallReportH\x00R\bfirewallB\b\n" +
 	"\x06report\"\xb3\x01\n" +
 	"\n" +
 	"EdgeReport\x12\x14\n" +
 	"\x05hosts\x18\x01 \x01(\x05R\x05hosts\x12\x18\n" +
 	"\aissuing\x18\x02 \x01(\bR\aissuing\x12F\n" +
 	"\fcertificates\x18\x03 \x03(\v2\".innkeeper.node.v1.EdgeCertificateR\fcertificates\x12-\n" +
-	"\x12certificates_total\x18\x04 \x01(\x05R\x11certificatesTotal\"\x9e\x01\n" +
+	"\x12certificates_total\x18\x04 \x01(\x05R\x11certificatesTotal\"\xfc\x01\n" +
+	"\x0eFirewallReport\x12\x0e\n" +
+	"\x02on\x18\x01 \x01(\bR\x02on\x12\x1b\n" +
+	"\tssh_ports\x18\x02 \x03(\rR\bsshPorts\x12\x14\n" +
+	"\x05other\x18\x03 \x01(\tR\x05other\x12C\n" +
+	"\fother_closed\x18\x04 \x03(\v2 .innkeeper.agent.v1.FirewallPortR\votherClosed\x12=\n" +
+	"\tlisteners\x18\x05 \x03(\v2\x1f.innkeeper.firewall.v1.ListenerR\tlisteners\x12#\n" +
+	"\rssh_passwords\x18\x06 \x01(\bR\fsshPasswords\"\xa0\x01\n" +
+	"\x12ContainerAppReport\x12F\n" +
+	"\bservices\x18\x01 \x03(\v2*.innkeeper.agent.v1.ContainerServiceStatusR\bservices\x12B\n" +
+	"\fimage_update\x18\x02 \x01(\v2\x1f.innkeeper.agent.v1.ImageUpdateR\vimageUpdate\"\x81\x02\n" +
+	"\vImageUpdate\x12;\n" +
+	"\x05state\x18\x01 \x01(\x0e2%.innkeeper.agent.v1.ImageUpdate.StateR\x05state\x12*\n" +
+	"\x02at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\x12\x18\n" +
+	"\amessage\x18\x03 \x01(\tR\amessage\x12\x1a\n" +
+	"\bservices\x18\x04 \x03(\tR\bservices\"S\n" +
+	"\x05State\x12\x15\n" +
+	"\x11STATE_UNSPECIFIED\x10\x00\x12\x11\n" +
+	"\rSTATE_RUNNING\x10\x01\x12\x0e\n" +
+	"\n" +
+	"STATE_DONE\x10\x02\x12\x10\n" +
+	"\fSTATE_FAILED\x10\x03\"\xb6\x03\n" +
+	"\x16ContainerServiceStatus\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12F\n" +
+	"\x05state\x18\x02 \x01(\x0e20.innkeeper.agent.v1.ContainerServiceStatus.StateR\x05state\x12\x18\n" +
+	"\amessage\x18\x03 \x01(\tR\amessage\x12!\n" +
+	"\fimage_digest\x18\x04 \x01(\tR\vimageDigest\x12D\n" +
+	"\x10image_created_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x0eimageCreatedAt\"\xbc\x01\n" +
+	"\x05State\x12\x15\n" +
+	"\x11STATE_UNSPECIFIED\x10\x00\x12\x11\n" +
+	"\rSTATE_STOPPED\x10\x01\x12\x11\n" +
+	"\rSTATE_WAITING\x10\x02\x12\x12\n" +
+	"\x0eSTATE_STARTING\x10\x03\x12\x11\n" +
+	"\rSTATE_RUNNING\x10\x04\x12\x13\n" +
+	"\x0fSTATE_UNHEALTHY\x10\x05\x12\x14\n" +
+	"\x10STATE_RESTARTING\x10\x06\x12\x12\n" +
+	"\x0eSTATE_FINISHED\x10\a\x12\x10\n" +
+	"\fSTATE_FAILED\x10\b\"\xdc\x01\n" +
 	"\x0fConnectResponse\x127\n" +
 	"\awelcome\x18\x01 \x01(\v2\x1b.innkeeper.agent.v1.WelcomeH\x00R\awelcome\x12G\n" +
-	"\rdesired_state\x18\x02 \x01(\v2 .innkeeper.agent.v1.DesiredStateH\x00R\fdesiredStateB\t\n" +
-	"\amessage\"\x99\x01\n" +
+	"\rdesired_state\x18\x02 \x01(\v2 .innkeeper.agent.v1.DesiredStateH\x00R\fdesiredState\x12<\n" +
+	"\arequest\x18\x03 \x01(\v2 .innkeeper.agent.v1.AgentRequestH\x00R\arequestB\t\n" +
+	"\amessage\"\xfa\x16\n" +
+	"\fAgentRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x123\n" +
+	"\atimeout\x18\x02 \x01(\v2\x19.google.protobuf.DurationR\atimeout\x12L\n" +
+	"\rread_site_log\x18\n" +
+	" \x01(\v2&.innkeeper.agent.v1.ReadSiteLogRequestH\x00R\vreadSiteLog\x12^\n" +
+	"\x13read_database_sizes\x18\v \x01(\v2,.innkeeper.agent.v1.ReadDatabaseSizesRequestH\x00R\x11readDatabaseSizes\x12[\n" +
+	"\x12open_database_tool\x18\f \x01(\v2+.innkeeper.agent.v1.OpenDatabaseToolRequestH\x00R\x10openDatabaseTool\x12N\n" +
+	"\ropen_terminal\x18\r \x01(\v2'.innkeeper.agent.v1.OpenTerminalRequestH\x00R\fopenTerminal\x125\n" +
+	"\x04file\x18\x0e \x01(\v2\x1f.innkeeper.agent.v1.FileRequestH\x00R\x04file\x12U\n" +
+	"\x10read_process_log\x18\x0f \x01(\v2).innkeeper.agent.v1.ReadProcessLogRequestH\x00R\x0ereadProcessLog\x12T\n" +
+	"\x0frestart_process\x18\x10 \x01(\v2).innkeeper.agent.v1.RestartProcessRequestH\x00R\x0erestartProcess\x12H\n" +
+	"\vrun_process\x18\x11 \x01(\v2%.innkeeper.agent.v1.RunProcessRequestH\x00R\n" +
+	"runProcess\x12X\n" +
+	"\x11list_process_runs\x18\x12 \x01(\v2*.innkeeper.agent.v1.ListProcessRunsRequestH\x00R\x0flistProcessRuns\x12N\n" +
+	"\rbuild_process\x18\x13 \x01(\v2'.innkeeper.agent.v1.BuildProcessRequestH\x00R\fbuildProcess\x12[\n" +
+	"\x12read_process_build\x18\x14 \x01(\v2+.innkeeper.agent.v1.ReadProcessBuildRequestH\x00R\x10readProcessBuild\x12[\n" +
+	"\x12stop_process_build\x18\x15 \x01(\v2+.innkeeper.agent.v1.StopProcessBuildRequestH\x00R\x10stopProcessBuild\x12[\n" +
+	"\x12read_container_log\x18\x16 \x01(\v2+.innkeeper.agent.v1.ReadContainerLogRequestH\x00R\x10readContainerLog\x12d\n" +
+	"\x15restart_container_app\x18\x17 \x01(\v2..innkeeper.agent.v1.RestartContainerAppRequestH\x00R\x13restartContainerApp\x12X\n" +
+	"\x11read_volume_sizes\x18\x18 \x01(\v2*.innkeeper.agent.v1.ReadVolumeSizesRequestH\x00R\x0freadVolumeSizes\x12j\n" +
+	"\x17update_container_images\x18\x19 \x01(\v20.innkeeper.agent.v1.UpdateContainerImagesRequestH\x00R\x15updateContainerImages\x12R\n" +
+	"\x0fread_disk_space\x18\x1a \x01(\v2(.innkeeper.agent.v1.ReadDiskSpaceRequestH\x00R\rreadDiskSpace\x12Q\n" +
+	"\x0eread_wordpress\x18\x1b \x01(\v2(.innkeeper.agent.v1.ReadWordPressRequestH\x00R\rreadWordpress\x12X\n" +
+	"\x11sign_in_wordpress\x18\x1c \x01(\v2*.innkeeper.agent.v1.SignInWordPressRequestH\x00R\x0fsignInWordpress\x12^\n" +
+	"\x13start_wordpress_job\x18\x1d \x01(\v2,.innkeeper.agent.v1.StartWordPressJobRequestH\x00R\x11startWordpressJob\x12[\n" +
+	"\x12read_wordpress_job\x18\x1e \x01(\v2+.innkeeper.agent.v1.ReadWordPressJobRequestH\x00R\x10readWordpressJob\x12U\n" +
+	"\x10try_backup_place\x18\x1f \x01(\v2).innkeeper.agent.v1.TryBackupPlaceRequestH\x00R\x0etryBackupPlace\x12K\n" +
+	"\fstart_backup\x18  \x01(\v2&.innkeeper.agent.v1.StartBackupRequestH\x00R\vstartBackup\x12H\n" +
+	"\vread_backup\x18! \x01(\v2%.innkeeper.agent.v1.ReadBackupRequestH\x00R\n" +
+	"readBackup\x12X\n" +
+	"\x11list_backup_files\x18\" \x01(\v2*.innkeeper.agent.v1.ListBackupFilesRequestH\x00R\x0flistBackupFiles\x12N\n" +
+	"\rstart_restore\x18# \x01(\v2'.innkeeper.agent.v1.StartRestoreRequestH\x00R\fstartRestore\x12K\n" +
+	"\fread_restore\x18$ \x01(\v2&.innkeeper.agent.v1.ReadRestoreRequestH\x00R\vreadRestore\x12T\n" +
+	"\x0fdownload_backup\x18% \x01(\v2).innkeeper.agent.v1.DownloadBackupRequestH\x00R\x0edownloadBackup\x12U\n" +
+	"\x10start_own_backup\x18& \x01(\v2).innkeeper.agent.v1.StartOwnBackupRequestH\x00R\x0estartOwnBackup\x12Z\n" +
+	"\x11delete_repository\x18' \x01(\v2+.innkeeper.agent.v1.DeleteRepositoryRequestH\x00R\x10deleteRepository\x12K\n" +
+	"\ftry_firewall\x18( \x01(\v2&.innkeeper.agent.v1.TryFirewallRequestH\x00R\vtryFirewall\x12[\n" +
+	"\x12end_firewall_trial\x18) \x01(\v2+.innkeeper.agent.v1.EndFirewallTrialRequestH\x00R\x10endFirewallTrial\x12Q\n" +
+	"\x0eread_listeners\x18* \x01(\v2(.innkeeper.agent.v1.ReadListenersRequestH\x00R\rreadListenersB\x06\n" +
+	"\x04body\"\xc9\x16\n" +
+	"\rAgentResponse\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x126\n" +
+	"\x05error\x18\x02 \x01(\v2\x1e.innkeeper.agent.v1.AgentErrorH\x00R\x05error\x12M\n" +
+	"\rread_site_log\x18\n" +
+	" \x01(\v2'.innkeeper.agent.v1.ReadSiteLogResponseH\x00R\vreadSiteLog\x12_\n" +
+	"\x13read_database_sizes\x18\v \x01(\v2-.innkeeper.agent.v1.ReadDatabaseSizesResponseH\x00R\x11readDatabaseSizes\x12\\\n" +
+	"\x12open_database_tool\x18\f \x01(\v2,.innkeeper.agent.v1.OpenDatabaseToolResponseH\x00R\x10openDatabaseTool\x12O\n" +
+	"\ropen_terminal\x18\r \x01(\v2(.innkeeper.agent.v1.OpenTerminalResponseH\x00R\fopenTerminal\x126\n" +
+	"\x04file\x18\x0e \x01(\v2 .innkeeper.agent.v1.FileResponseH\x00R\x04file\x12V\n" +
+	"\x10read_process_log\x18\x0f \x01(\v2*.innkeeper.agent.v1.ReadProcessLogResponseH\x00R\x0ereadProcessLog\x12U\n" +
+	"\x0frestart_process\x18\x10 \x01(\v2*.innkeeper.agent.v1.RestartProcessResponseH\x00R\x0erestartProcess\x12I\n" +
+	"\vrun_process\x18\x11 \x01(\v2&.innkeeper.agent.v1.RunProcessResponseH\x00R\n" +
+	"runProcess\x12Y\n" +
+	"\x11list_process_runs\x18\x12 \x01(\v2+.innkeeper.agent.v1.ListProcessRunsResponseH\x00R\x0flistProcessRuns\x12O\n" +
+	"\rbuild_process\x18\x13 \x01(\v2(.innkeeper.agent.v1.BuildProcessResponseH\x00R\fbuildProcess\x12\\\n" +
+	"\x12read_process_build\x18\x14 \x01(\v2,.innkeeper.agent.v1.ReadProcessBuildResponseH\x00R\x10readProcessBuild\x12\\\n" +
+	"\x12stop_process_build\x18\x15 \x01(\v2,.innkeeper.agent.v1.StopProcessBuildResponseH\x00R\x10stopProcessBuild\x12\\\n" +
+	"\x12read_container_log\x18\x16 \x01(\v2,.innkeeper.agent.v1.ReadContainerLogResponseH\x00R\x10readContainerLog\x12e\n" +
+	"\x15restart_container_app\x18\x17 \x01(\v2/.innkeeper.agent.v1.RestartContainerAppResponseH\x00R\x13restartContainerApp\x12Y\n" +
+	"\x11read_volume_sizes\x18\x18 \x01(\v2+.innkeeper.agent.v1.ReadVolumeSizesResponseH\x00R\x0freadVolumeSizes\x12k\n" +
+	"\x17update_container_images\x18\x19 \x01(\v21.innkeeper.agent.v1.UpdateContainerImagesResponseH\x00R\x15updateContainerImages\x12S\n" +
+	"\x0fread_disk_space\x18\x1a \x01(\v2).innkeeper.agent.v1.ReadDiskSpaceResponseH\x00R\rreadDiskSpace\x12R\n" +
+	"\x0eread_wordpress\x18\x1b \x01(\v2).innkeeper.agent.v1.ReadWordPressResponseH\x00R\rreadWordpress\x12Y\n" +
+	"\x11sign_in_wordpress\x18\x1c \x01(\v2+.innkeeper.agent.v1.SignInWordPressResponseH\x00R\x0fsignInWordpress\x12_\n" +
+	"\x13start_wordpress_job\x18\x1d \x01(\v2-.innkeeper.agent.v1.StartWordPressJobResponseH\x00R\x11startWordpressJob\x12\\\n" +
+	"\x12read_wordpress_job\x18\x1e \x01(\v2,.innkeeper.agent.v1.ReadWordPressJobResponseH\x00R\x10readWordpressJob\x12V\n" +
+	"\x10try_backup_place\x18\x1f \x01(\v2*.innkeeper.agent.v1.TryBackupPlaceResponseH\x00R\x0etryBackupPlace\x12L\n" +
+	"\fstart_backup\x18  \x01(\v2'.innkeeper.agent.v1.StartBackupResponseH\x00R\vstartBackup\x12I\n" +
+	"\vread_backup\x18! \x01(\v2&.innkeeper.agent.v1.ReadBackupResponseH\x00R\n" +
+	"readBackup\x12Y\n" +
+	"\x11list_backup_files\x18\" \x01(\v2+.innkeeper.agent.v1.ListBackupFilesResponseH\x00R\x0flistBackupFiles\x12O\n" +
+	"\rstart_restore\x18# \x01(\v2(.innkeeper.agent.v1.StartRestoreResponseH\x00R\fstartRestore\x12L\n" +
+	"\fread_restore\x18$ \x01(\v2'.innkeeper.agent.v1.ReadRestoreResponseH\x00R\vreadRestore\x12U\n" +
+	"\x0fdownload_backup\x18% \x01(\v2*.innkeeper.agent.v1.DownloadBackupResponseH\x00R\x0edownloadBackup\x12[\n" +
+	"\x11delete_repository\x18' \x01(\v2,.innkeeper.agent.v1.DeleteRepositoryResponseH\x00R\x10deleteRepository\x12L\n" +
+	"\ftry_firewall\x18( \x01(\v2'.innkeeper.agent.v1.TryFirewallResponseH\x00R\vtryFirewall\x12\\\n" +
+	"\x12end_firewall_trial\x18) \x01(\v2,.innkeeper.agent.v1.EndFirewallTrialResponseH\x00R\x10endFirewallTrial\x12R\n" +
+	"\x0eread_listeners\x18* \x01(\v2).innkeeper.agent.v1.ReadListenersResponseH\x00R\rreadListenersB\b\n" +
+	"\x06result\"\xd9\x01\n" +
+	"\n" +
+	"AgentError\x127\n" +
+	"\x04code\x18\x01 \x01(\x0e2#.innkeeper.agent.v1.AgentError.CodeR\x04code\x12\x18\n" +
+	"\amessage\x18\x02 \x01(\tR\amessage\"x\n" +
+	"\x04Code\x12\x14\n" +
+	"\x10CODE_UNSPECIFIED\x10\x00\x12\x14\n" +
+	"\x10CODE_UNSUPPORTED\x10\x01\x12\x12\n" +
+	"\x0eCODE_NOT_FOUND\x10\x02\x12\x10\n" +
+	"\fCODE_INVALID\x10\x03\x12\r\n" +
+	"\tCODE_BUSY\x10\x04\x12\x0f\n" +
+	"\vCODE_FAILED\x10\x05\"\x87\x01\n" +
+	"\x12ReadSiteLogRequest\x12\x18\n" +
+	"\aaccount\x18\x01 \x01(\tR\aaccount\x12\x12\n" +
+	"\x04site\x18\x02 \x01(\tR\x04site\x12-\n" +
+	"\x03log\x18\x03 \x01(\x0e2\x1b.innkeeper.agent.v1.SiteLogR\x03log\x12\x14\n" +
+	"\x05lines\x18\x04 \x01(\rR\x05lines\"\x9f\x01\n" +
+	"\x15ReadProcessLogRequest\x12\x18\n" +
+	"\aaccount\x18\x01 \x01(\tR\aaccount\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
+	"\x05lines\x18\x03 \x01(\rR\x05lines\x12\x10\n" +
+	"\x03run\x18\x04 \x01(\tR\x03run\x120\n" +
+	"\x05since\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x05since\"p\n" +
+	"\x16ReadProcessLogResponse\x128\n" +
+	"\x05lines\x18\x01 \x03(\v2\".innkeeper.agent.v1.ProcessLogLineR\x05lines\x12\x1c\n" +
+	"\ttruncated\x18\x02 \x01(\bR\ttruncated\"T\n" +
+	"\x0eProcessLogLine\x12.\n" +
+	"\x04time\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x04time\x12\x12\n" +
+	"\x04text\x18\x02 \x01(\tR\x04text\"E\n" +
+	"\x15RestartProcessRequest\x12\x18\n" +
+	"\aaccount\x18\x01 \x01(\tR\aaccount\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\"\x18\n" +
+	"\x16RestartProcessResponse\"A\n" +
+	"\x11RunProcessRequest\x12\x18\n" +
+	"\aaccount\x18\x01 \x01(\tR\aaccount\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\"\x14\n" +
+	"\x12RunProcessResponse\"x\n" +
+	"\x16ListProcessRunsRequest\x12\x18\n" +
+	"\aaccount\x18\x01 \x01(\tR\aaccount\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x120\n" +
+	"\x05since\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x05since\"M\n" +
+	"\x17ListProcessRunsResponse\x122\n" +
+	"\x04runs\x18\x01 \x03(\v2\x1e.innkeeper.agent.v1.ProcessRunR\x04runs\"C\n" +
+	"\x13BuildProcessRequest\x12\x18\n" +
+	"\aaccount\x18\x01 \x01(\tR\aaccount\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\"\x16\n" +
+	"\x14BuildProcessResponse\"\x8f\x01\n" +
+	"\x17ReadProcessBuildRequest\x12\x18\n" +
+	"\aaccount\x18\x01 \x01(\tR\aaccount\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
+	"\x05lines\x18\x03 \x01(\rR\x05lines\x120\n" +
+	"\x05since\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x05since\"\xa8\x01\n" +
+	"\x18ReadProcessBuildResponse\x124\n" +
+	"\x05build\x18\x01 \x01(\v2\x1e.innkeeper.agent.v1.ProcessRunR\x05build\x128\n" +
+	"\x05lines\x18\x02 \x03(\v2\".innkeeper.agent.v1.ProcessLogLineR\x05lines\x12\x1c\n" +
+	"\ttruncated\x18\x03 \x01(\bR\ttruncated\"G\n" +
+	"\x17StopProcessBuildRequest\x12\x18\n" +
+	"\aaccount\x18\x01 \x01(\tR\aaccount\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\"\x1a\n" +
+	"\x18StopProcessBuildResponse\"\xa7\x01\n" +
+	"\x17ReadContainerLogRequest\x12\x18\n" +
+	"\aaccount\x18\x01 \x01(\tR\aaccount\x12\x10\n" +
+	"\x03app\x18\x02 \x01(\tR\x03app\x12\x18\n" +
+	"\aservice\x18\x03 \x01(\tR\aservice\x12\x14\n" +
+	"\x05lines\x18\x04 \x01(\rR\x05lines\x120\n" +
+	"\x05since\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x05since\"r\n" +
+	"\x18ReadContainerLogResponse\x128\n" +
+	"\x05lines\x18\x01 \x03(\v2\".innkeeper.agent.v1.ProcessLogLineR\x05lines\x12\x1c\n" +
+	"\ttruncated\x18\x02 \x01(\bR\ttruncated\"b\n" +
+	"\x1aRestartContainerAppRequest\x12\x18\n" +
+	"\aaccount\x18\x01 \x01(\tR\aaccount\x12\x10\n" +
+	"\x03app\x18\x02 \x01(\tR\x03app\x12\x18\n" +
+	"\aservice\x18\x03 \x01(\tR\aservice\"\x1d\n" +
+	"\x1bRestartContainerAppResponse\"J\n" +
+	"\x1cUpdateContainerImagesRequest\x12\x18\n" +
+	"\aaccount\x18\x01 \x01(\tR\aaccount\x12\x10\n" +
+	"\x03app\x18\x02 \x01(\tR\x03app\"\x1f\n" +
+	"\x1dUpdateContainerImagesResponse\"\x16\n" +
+	"\x14ReadDiskSpaceRequest\"U\n" +
+	"\x15ReadDiskSpaceResponse\x12\x1d\n" +
+	"\n" +
+	"free_bytes\x18\x01 \x01(\x04R\tfreeBytes\x12\x1d\n" +
+	"\n" +
+	"size_bytes\x18\x02 \x01(\x04R\tsizeBytes\"D\n" +
+	"\x16ReadVolumeSizesRequest\x12\x18\n" +
+	"\aaccount\x18\x01 \x01(\tR\aaccount\x12\x10\n" +
+	"\x03app\x18\x02 \x01(\tR\x03app\"S\n" +
+	"\x17ReadVolumeSizesResponse\x128\n" +
+	"\avolumes\x18\x01 \x03(\v2\x1e.innkeeper.agent.v1.VolumeSizeR\avolumes\"?\n" +
+	"\n" +
+	"VolumeSize\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1d\n" +
+	"\n" +
+	"size_bytes\x18\x02 \x01(\x04R\tsizeBytes\"\x9c\x03\n" +
+	"\n" +
+	"ProcessRun\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12:\n" +
+	"\x05state\x18\x02 \x01(\x0e2$.innkeeper.agent.v1.ProcessRun.StateR\x05state\x129\n" +
+	"\n" +
+	"started_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tstartedAt\x125\n" +
+	"\bended_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\aendedAt\x12$\n" +
+	"\vexit_status\x18\x05 \x01(\x05H\x00R\n" +
+	"exitStatus\x88\x01\x01\"\x99\x01\n" +
+	"\x05State\x12\x15\n" +
+	"\x11STATE_UNSPECIFIED\x10\x00\x12\x11\n" +
+	"\rSTATE_RUNNING\x10\x01\x12\x13\n" +
+	"\x0fSTATE_SUCCEEDED\x10\x02\x12\x10\n" +
+	"\fSTATE_FAILED\x10\x03\x12\x13\n" +
+	"\x0fSTATE_TIMED_OUT\x10\x04\x12\x17\n" +
+	"\x13STATE_OUT_OF_MEMORY\x10\x05\x12\x11\n" +
+	"\rSTATE_STOPPED\x10\x06B\x0e\n" +
+	"\f_exit_status\"4\n" +
+	"\x18ReadDatabaseSizesRequest\x12\x18\n" +
+	"\aaccount\x18\x01 \x01(\tR\aaccount\"S\n" +
+	"\x19ReadDatabaseSizesResponse\x126\n" +
+	"\x05sizes\x18\x01 \x03(\v2 .innkeeper.agent.v1.DatabaseSizeR\x05sizes\"K\n" +
+	"\x17OpenDatabaseToolRequest\x12\x18\n" +
+	"\aaccount\x18\x01 \x01(\tR\aaccount\x12\x16\n" +
+	"\x06engine\x18\x02 \x01(\tR\x06engine\"\xd8\x01\n" +
+	"\x18OpenDatabaseToolResponse\x12\x16\n" +
+	"\x06ticket\x18\x01 \x01(\tR\x06ticket\x12F\n" +
+	"\x11ticket_expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x0fticketExpiresAt\x12H\n" +
+	"\x12session_expires_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x10sessionExpiresAt\x12\x12\n" +
+	"\x04user\x18\x04 \x01(\tR\x04user\"^\n" +
+	"\x14ReadWordPressRequest\x12\x18\n" +
+	"\aaccount\x18\x01 \x01(\tR\aaccount\x12\x12\n" +
+	"\x04site\x18\x02 \x01(\tR\x04site\x12\x18\n" +
+	"\arefresh\x18\x03 \x01(\bR\arefresh\"\xc7\x03\n" +
+	"\x15ReadWordPressResponse\x12\x16\n" +
+	"\x06absent\x18\x01 \x01(\bR\x06absent\x12\x1c\n" +
+	"\tpreparing\x18\x02 \x01(\bR\tpreparing\x12\x18\n" +
+	"\aversion\x18\x03 \x01(\tR\aversion\x12\x1f\n" +
+	"\vnew_version\x18\x04 \x01(\tR\n" +
+	"newVersion\x12\x12\n" +
+	"\x04home\x18\x05 \x01(\tR\x04home\x12\x19\n" +
+	"\bsite_url\x18\x06 \x01(\tR\asiteUrl\x12@\n" +
+	"\aplugins\x18\a \x03(\v2&.innkeeper.agent.v1.WordPressExtensionR\aplugins\x12>\n" +
+	"\x06themes\x18\b \x03(\v2&.innkeeper.agent.v1.WordPressExtensionR\x06themes\x12\"\n" +
+	"\ftranslations\x18\t \x01(\bR\ftranslations\x12R\n" +
+	"\x0eadministrators\x18\n" +
+	" \x03(\v2*.innkeeper.agent.v1.WordPressAdministratorR\x0eadministrators\x12\x14\n" +
+	"\x05error\x18\v \x01(\tR\x05error\"\x91\x01\n" +
+	"\x12WordPressExtension\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x12\x18\n" +
+	"\aversion\x18\x03 \x01(\tR\aversion\x12\x1f\n" +
+	"\vnew_version\x18\x04 \x01(\tR\n" +
+	"newVersion\x12\x16\n" +
+	"\x06active\x18\x05 \x01(\bR\x06active\"Q\n" +
+	"\x16WordPressAdministrator\x12\x14\n" +
+	"\x05login\x18\x01 \x01(\tR\x05login\x12!\n" +
+	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\"\\\n" +
+	"\x16SignInWordPressRequest\x12\x18\n" +
+	"\aaccount\x18\x01 \x01(\tR\aaccount\x12\x12\n" +
+	"\x04site\x18\x02 \x01(\tR\x04site\x12\x14\n" +
+	"\x05login\x18\x03 \x01(\tR\x05login\"\x87\x01\n" +
+	"\x17SignInWordPressResponse\x12\x16\n" +
+	"\x06ticket\x18\x01 \x01(\tR\x06ticket\x129\n" +
+	"\n" +
+	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12\x19\n" +
+	"\bsite_url\x18\x03 \x01(\tR\asiteUrl\"\x80\x02\n" +
+	"\x18StartWordPressJobRequest\x12\x18\n" +
+	"\aaccount\x18\x01 \x01(\tR\aaccount\x12\x12\n" +
+	"\x04site\x18\x02 \x01(\tR\x04site\x12=\n" +
+	"\x06update\x18\x03 \x01(\v2#.innkeeper.agent.v1.WordPressUpdateH\x00R\x06update\x127\n" +
+	"\x04undo\x18\x04 \x01(\v2!.innkeeper.agent.v1.WordPressUndoH\x00R\x04undo\x127\n" +
+	"\x04move\x18\x05 \x01(\v2!.innkeeper.agent.v1.WordPressMoveH\x00R\x04moveB\x05\n" +
+	"\x03job\"{\n" +
+	"\x0fWordPressUpdate\x12\x12\n" +
+	"\x04core\x18\x01 \x01(\bR\x04core\x12\x18\n" +
+	"\aplugins\x18\x02 \x03(\tR\aplugins\x12\x16\n" +
+	"\x06themes\x18\x03 \x03(\tR\x06themes\x12\"\n" +
+	"\ftranslations\x18\x04 \x01(\bR\ftranslations\"\x0f\n" +
+	"\rWordPressUndo\"!\n" +
+	"\rWordPressMove\x12\x10\n" +
+	"\x03url\x18\x01 \x01(\tR\x03url\"\x1b\n" +
+	"\x19StartWordPressJobResponse\"G\n" +
+	"\x17ReadWordPressJobRequest\x12\x18\n" +
+	"\aaccount\x18\x01 \x01(\tR\aaccount\x12\x12\n" +
+	"\x04site\x18\x02 \x01(\tR\x04site\"\x8c\x01\n" +
+	"\x18ReadWordPressJobResponse\x122\n" +
+	"\x03job\x18\x01 \x01(\v2 .innkeeper.agent.v1.WordPressJobR\x03job\x12<\n" +
+	"\fcopy_made_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"copyMadeAt\"\xf0\x02\n" +
+	"\fWordPressJob\x12\x12\n" +
+	"\x04kind\x18\x01 \x01(\tR\x04kind\x12<\n" +
+	"\x05state\x18\x02 \x01(\x0e2&.innkeeper.agent.v1.WordPressJob.StateR\x05state\x129\n" +
+	"\n" +
+	"started_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tstartedAt\x125\n" +
+	"\bended_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\aendedAt\x12\x14\n" +
+	"\x05lines\x18\x05 \x03(\tR\x05lines\x12\x18\n" +
+	"\amessage\x18\x06 \x01(\tR\amessage\"l\n" +
+	"\x05State\x12\x15\n" +
+	"\x11STATE_UNSPECIFIED\x10\x00\x12\x11\n" +
+	"\rSTATE_RUNNING\x10\x01\x12\x13\n" +
+	"\x0fSTATE_SUCCEEDED\x10\x02\x12\x10\n" +
+	"\fSTATE_FAILED\x10\x03\x12\x12\n" +
+	"\x0eSTATE_PUT_BACK\x10\x04\"w\n" +
+	"\x13OpenTerminalRequest\x12\x18\n" +
+	"\aaccount\x18\x01 \x01(\tR\aaccount\x12\x10\n" +
+	"\x03uid\x18\x02 \x01(\rR\x03uid\x124\n" +
+	"\x04size\x18\x03 \x01(\v2 .innkeeper.agent.v1.TerminalSizeR\x04size\"\x16\n" +
+	"\x14OpenTerminalResponse\"\xf8\x03\n" +
+	"\vFileRequest\x12\x18\n" +
+	"\aaccount\x18\x01 \x01(\tR\aaccount\x12\x10\n" +
+	"\x03uid\x18\x02 \x01(\rR\x03uid\x12\x16\n" +
+	"\x06client\x18\x03 \x01(\tR\x06client\x122\n" +
+	"\x04list\x18\n" +
+	" \x01(\v2\x1c.innkeeper.agent.v1.FilePathH\x00R\x04list\x12E\n" +
+	"\x0emake_directory\x18\v \x01(\v2\x1c.innkeeper.agent.v1.FilePathH\x00R\rmakeDirectory\x128\n" +
+	"\x06rename\x18\f \x01(\v2\x1e.innkeeper.agent.v1.RenameFileH\x00R\x06rename\x128\n" +
+	"\x06remove\x18\r \x01(\v2\x1e.innkeeper.agent.v1.RemoveFileH\x00R\x06remove\x12E\n" +
+	"\vchange_mode\x18\x0e \x01(\v2\".innkeeper.agent.v1.ChangeFileModeH\x00R\n" +
+	"changeMode\x122\n" +
+	"\x04read\x18\x0f \x01(\v2\x1c.innkeeper.agent.v1.ReadFileH\x00R\x04read\x125\n" +
+	"\x05write\x18\x10 \x01(\v2\x1d.innkeeper.agent.v1.WriteFileH\x00R\x05writeB\x04\n" +
+	"\x02op\"\x1e\n" +
+	"\bFilePath\x12\x12\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path\"0\n" +
+	"\n" +
+	"RenameFile\x12\x12\n" +
+	"\x04from\x18\x01 \x01(\tR\x04from\x12\x0e\n" +
+	"\x02to\x18\x02 \x01(\tR\x02to\">\n" +
+	"\n" +
+	"RemoveFile\x12\x12\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path\x12\x1c\n" +
+	"\trecursive\x18\x02 \x01(\bR\trecursive\"8\n" +
+	"\x0eChangeFileMode\x12\x12\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path\x12\x12\n" +
+	"\x04mode\x18\x02 \x01(\rR\x04mode\"9\n" +
+	"\bReadFile\x12\x12\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path\x12\x19\n" +
+	"\bmax_size\x18\x02 \x01(\x04R\amaxSize\"K\n" +
+	"\tWriteFile\x12\x12\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path\x12\x12\n" +
+	"\x04size\x18\x02 \x01(\x04R\x04size\x12\x16\n" +
+	"\x06create\x18\x03 \x01(\bR\x06create\"\x9a\x01\n" +
+	"\fFileResponse\x127\n" +
+	"\aentries\x18\x01 \x03(\v2\x1d.innkeeper.agent.v1.FileEntryR\aentries\x12\x1c\n" +
+	"\ttruncated\x18\x02 \x01(\bR\ttruncated\x123\n" +
+	"\x05entry\x18\x03 \x01(\v2\x1d.innkeeper.agent.v1.FileEntryR\x05entry\"\xb4\x01\n" +
+	"\tFileEntry\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
+	"\x04type\x18\x02 \x01(\tR\x04type\x12\x12\n" +
+	"\x04size\x18\x03 \x01(\x04R\x04size\x12\x12\n" +
+	"\x04mode\x18\x04 \x01(\rR\x04mode\x126\n" +
+	"\bmodified\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\bmodified\x12\x1f\n" +
+	"\vlink_target\x18\x06 \x01(\tR\n" +
+	"linkTarget\"6\n" +
+	"\fTerminalSize\x12\x12\n" +
+	"\x04cols\x18\x01 \x01(\rR\x04cols\x12\x12\n" +
+	"\x04rows\x18\x02 \x01(\rR\x04rows\"s\n" +
+	"\rTunnelRequest\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x01 \x01(\tR\trequestId\x12\x12\n" +
+	"\x04data\x18\x02 \x01(\fR\x04data\x12/\n" +
+	"\x03end\x18\x03 \x01(\v2\x1d.innkeeper.agent.v1.TunnelEndR\x03end\"Z\n" +
+	"\x0eTunnelResponse\x12\x12\n" +
+	"\x04data\x18\x01 \x01(\fR\x04data\x124\n" +
+	"\x04size\x18\x02 \x01(\v2 .innkeeper.agent.v1.TerminalSizeR\x04size\"@\n" +
+	"\tTunnelEnd\x12\x1b\n" +
+	"\texit_code\x18\x01 \x01(\x05R\bexitCode\x12\x16\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\"P\n" +
+	"\fDatabaseSize\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x16\n" +
+	"\x06engine\x18\x02 \x01(\tR\x06engine\x12\x14\n" +
+	"\x05bytes\x18\x03 \x01(\x04R\x05bytes\"]\n" +
+	"\x13ReadSiteLogResponse\x12\x14\n" +
+	"\x05lines\x18\x01 \x03(\tR\x05lines\x12\x12\n" +
+	"\x04size\x18\x02 \x01(\x04R\x04size\x12\x1c\n" +
+	"\ttruncated\x18\x03 \x01(\bR\ttruncated\"\xba\x01\n" +
 	"\fDesiredState\x12\x18\n" +
 	"\areplace\x18\x01 \x01(\bR\areplace\x12;\n" +
 	"\aobjects\x18\x02 \x03(\v2!.innkeeper.agent.v1.DesiredObjectR\aobjects\x12\x1a\n" +
 	"\brevision\x18\x03 \x01(\x03R\brevision\x12\x16\n" +
-	"\x06synced\x18\x04 \x01(\bR\x06synced\"\xe6\x01\n" +
+	"\x06synced\x18\x04 \x01(\bR\x06synced\x12\x1f\n" +
+	"\vkeep_others\x18\x05 \x01(\bR\n" +
+	"keepOthers\"\xce\x06\n" +
 	"\rDesiredObject\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12\x1e\n" +
@@ -1418,15 +13342,227 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\adeleted\x18\x04 \x01(\bR\adeleted\x12;\n" +
 	"\aaccount\x18\n" +
 	" \x01(\v2\x1f.innkeeper.agent.v1.AccountSpecH\x00R\aaccount\x122\n" +
-	"\x04edge\x18\v \x01(\v2\x1c.innkeeper.agent.v1.EdgeSpecH\x00R\x04edgeB\x06\n" +
-	"\x04spec\"n\n" +
+	"\x04edge\x18\v \x01(\v2\x1c.innkeeper.agent.v1.EdgeSpecH\x00R\x04edge\x122\n" +
+	"\x04site\x18\f \x01(\v2\x1c.innkeeper.agent.v1.SiteSpecH\x00R\x04site\x12>\n" +
+	"\bdatabase\x18\r \x01(\v2 .innkeeper.agent.v1.DatabaseSpecH\x00R\bdatabase\x12K\n" +
+	"\rdatabase_user\x18\x0e \x01(\v2$.innkeeper.agent.v1.DatabaseUserSpecH\x00R\fdatabaseUser\x12N\n" +
+	"\x0edatabase_tools\x18\x0f \x01(\v2%.innkeeper.agent.v1.DatabaseToolsSpecH\x00R\rdatabaseTools\x12;\n" +
+	"\aprocess\x18\x10 \x01(\v2\x1f.innkeeper.agent.v1.ProcessSpecH\x00R\aprocess\x12K\n" +
+	"\rcontainer_app\x18\x11 \x01(\v2$.innkeeper.agent.v1.ContainerAppSpecH\x00R\fcontainerApp\x12T\n" +
+	"\x10app_installation\x18\x12 \x01(\v2'.innkeeper.agent.v1.AppInstallationSpecH\x00R\x0fappInstallation\x12>\n" +
+	"\bfirewall\x18\x13 \x01(\v2 .innkeeper.agent.v1.FirewallSpecH\x00R\bfirewall\x125\n" +
+	"\x05guard\x18\x14 \x01(\v2\x1d.innkeeper.agent.v1.GuardSpecH\x00R\x05guardB\x06\n" +
+	"\x04spec\"\xb9\x01\n" +
 	"\vAccountSpec\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x10\n" +
 	"\x03uid\x18\x02 \x01(\rR\x03uid\x129\n" +
-	"\x06limits\x18\x03 \x01(\v2!.innkeeper.agent.v1.AccountLimitsR\x06limits\")\n" +
+	"\x06limits\x18\x03 \x01(\v2!.innkeeper.agent.v1.AccountLimitsR\x06limits\x125\n" +
+	"\bssh_keys\x18\x04 \x03(\v2\x1a.innkeeper.agent.v1.SshKeyR\asshKeys\x12\x12\n" +
+	"\x04held\x18\x05 \x01(\bR\x04held\"O\n" +
+	"\x06SshKey\x12\x12\n" +
+	"\x04type\x18\x01 \x01(\tR\x04type\x12\x1d\n" +
+	"\n" +
+	"public_key\x18\x02 \x01(\tR\tpublicKey\x12\x12\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name\"\xab\x01\n" +
+	"\fFirewallSpec\x12\x0e\n" +
+	"\x02on\x18\x01 \x01(\bR\x02on\x126\n" +
+	"\x05ports\x18\x02 \x03(\v2 .innkeeper.agent.v1.FirewallPortR\x05ports\x12\x1a\n" +
+	"\bcautious\x18\x03 \x01(\bR\bcautious\x127\n" +
+	"\tchosen_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\bchosenAt\"S\n" +
+	"\tGuardSpec\x120\n" +
+	"\x04bans\x18\x01 \x03(\v2\x1c.innkeeper.agent.v1.GuardBanR\x04bans\x12\x14\n" +
+	"\x05ports\x18\x02 \x03(\rR\x05ports\"V\n" +
+	"\bGuardBan\x12\x18\n" +
+	"\aaddress\x18\x01 \x01(\tR\aaddress\x120\n" +
+	"\x05until\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x05until\"\x90\x01\n" +
+	"\fFirewallPort\x12\x12\n" +
+	"\x04port\x18\x01 \x01(\rR\x04port\x12\x1b\n" +
+	"\tlast_port\x18\x02 \x01(\rR\blastPort\x12;\n" +
+	"\bprotocol\x18\x03 \x01(\x0e2\x1f.innkeeper.firewall.v1.ProtocolR\bprotocol\x12\x12\n" +
+	"\x04from\x18\x04 \x03(\tR\x04from\"\x84\x01\n" +
+	"\x12TryFirewallRequest\x124\n" +
+	"\x04spec\x18\x01 \x01(\v2 .innkeeper.agent.v1.FirewallSpecR\x04spec\x128\n" +
+	"\n" +
+	"back_after\x18\x02 \x01(\v2\x19.google.protobuf.DurationR\tbackAfter\"\x15\n" +
+	"\x13TryFirewallResponse\"\x19\n" +
+	"\x17EndFirewallTrialRequest\"\x1a\n" +
+	"\x18EndFirewallTrialResponse\"\x16\n" +
+	"\x14ReadListenersRequest\"V\n" +
+	"\x15ReadListenersResponse\x12=\n" +
+	"\tlisteners\x18\x01 \x03(\v2\x1f.innkeeper.firewall.v1.ListenerR\tlisteners\")\n" +
 	"\bEdgeSpec\x12\x1d\n" +
 	"\n" +
-	"acme_email\x18\x01 \x01(\tR\tacmeEmail\"w\n" +
+	"acme_email\x18\x01 \x01(\tR\tacmeEmail\"\xb8\x03\n" +
+	"\bSiteSpec\x12\x18\n" +
+	"\aaccount\x18\x01 \x01(\tR\aaccount\x12\x10\n" +
+	"\x03uid\x18\x02 \x01(\rR\x03uid\x12\x12\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name\x12\x12\n" +
+	"\x04kind\x18\x04 \x01(\tR\x04kind\x12#\n" +
+	"\rdocument_root\x18\x05 \x01(\tR\fdocumentRoot\x128\n" +
+	"\adomains\x18\x06 \x03(\v2\x1e.innkeeper.agent.v1.SiteDomainR\adomains\x12-\n" +
+	"\x03php\x18\a \x01(\v2\x1b.innkeeper.agent.v1.PhpSpecR\x03php\x12\x19\n" +
+	"\bapp_port\x18\b \x01(\rR\aappPort\x12B\n" +
+	"\vpath_routes\x18\t \x03(\v2!.innkeeper.agent.v1.SitePathRouteR\n" +
+	"pathRoutes\x12\x1f\n" +
+	"\vlock_sha256\x18\n" +
+	" \x01(\fR\n" +
+	"lockSha256\x12\x1c\n" +
+	"\tunwatched\x18\v \x01(\bR\tunwatched\x12,\n" +
+	"\x12unlimited_sign_ins\x18\f \x01(\bR\x10unlimitedSignIns\";\n" +
+	"\rSitePathRoute\x12\x16\n" +
+	"\x06prefix\x18\x01 \x01(\tR\x06prefix\x12\x12\n" +
+	"\x04port\x18\x02 \x01(\rR\x04port\"\xce\x01\n" +
+	"\aPhpSpec\x12\x18\n" +
+	"\aversion\x18\x01 \x01(\tR\aversion\x12(\n" +
+	"\x10memory_limit_mib\x18\x02 \x01(\rR\x0ememoryLimitMib\x12$\n" +
+	"\x0eupload_max_mib\x18\x03 \x01(\rR\fuploadMaxMib\x122\n" +
+	"\x15max_execution_seconds\x18\x04 \x01(\rR\x13maxExecutionSeconds\x12%\n" +
+	"\x0edisplay_errors\x18\x05 \x01(\bR\rdisplayErrors\"A\n" +
+	"\n" +
+	"SiteDomain\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1f\n" +
+	"\vredirect_to\x18\x02 \x01(\tR\n" +
+	"redirectTo\"T\n" +
+	"\fDatabaseSpec\x12\x18\n" +
+	"\aaccount\x18\x01 \x01(\tR\aaccount\x12\x16\n" +
+	"\x06engine\x18\x02 \x01(\tR\x06engine\x12\x12\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name\"\xde\x01\n" +
+	"\x10DatabaseUserSpec\x12\x18\n" +
+	"\aaccount\x18\x01 \x01(\tR\aaccount\x12\x16\n" +
+	"\x06engine\x18\x02 \x01(\tR\x06engine\x12\x12\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name\x12\x1a\n" +
+	"\bverifier\x18\x04 \x01(\tR\bverifier\x12)\n" +
+	"\x10connection_limit\x18\x05 \x01(\rR\x0fconnectionLimit\x12=\n" +
+	"\x06grants\x18\x06 \x03(\v2%.innkeeper.agent.v1.DatabaseGrantSpecR\x06grants\"'\n" +
+	"\x11DatabaseToolsSpec\x12\x12\n" +
+	"\x04host\x18\x01 \x01(\tR\x04host\"\xdd\x03\n" +
+	"\vProcessSpec\x12\x18\n" +
+	"\aaccount\x18\x01 \x01(\tR\aaccount\x12\x10\n" +
+	"\x03uid\x18\x02 \x01(\rR\x03uid\x12\x12\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name\x12\x12\n" +
+	"\x04kind\x18\x04 \x01(\tR\x04kind\x12\x18\n" +
+	"\acommand\x18\x05 \x01(\tR\acommand\x12\x16\n" +
+	"\x06folder\x18\x06 \x01(\tR\x06folder\x12\x18\n" +
+	"\aruntime\x18\a \x01(\tR\aruntime\x12(\n" +
+	"\x10memory_max_bytes\x18\b \x01(\x04R\x0ememoryMaxBytes\x12\x12\n" +
+	"\x04port\x18\t \x01(\rR\x04port\x12\x1f\n" +
+	"\vhealth_path\x18\n" +
+	" \x01(\tR\n" +
+	"healthPath\x12\x1a\n" +
+	"\bcalendar\x18\v \x03(\tR\bcalendar\x12,\n" +
+	"\x12time_limit_seconds\x18\f \x01(\rR\x10timeLimitSeconds\x12#\n" +
+	"\rbuild_command\x18\r \x01(\tR\fbuildCommand\x12F\n" +
+	"\venvironment\x18\x0e \x03(\v2$.innkeeper.agent.v1.EnvironmentEntryR\venvironment\x12\x18\n" +
+	"\astopped\x18\x0f \x01(\bR\astopped\"]\n" +
+	"\x10EnvironmentEntry\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x125\n" +
+	"\x05value\x18\x02 \x01(\v2\x1f.innkeeper.agent.v1.SealedValueR\x05value\"M\n" +
+	"\vSealedValue\x12\x14\n" +
+	"\x05value\x18\x01 \x01(\tR\x05value\x12\x16\n" +
+	"\x06sealed\x18\x02 \x01(\fR\x06sealed\x12\x10\n" +
+	"\x03aad\x18\x03 \x01(\fR\x03aad\"\xae\x03\n" +
+	"\x13AppInstallationSpec\x12\x18\n" +
+	"\aaccount\x18\x01 \x01(\tR\aaccount\x12\x10\n" +
+	"\x03uid\x18\x02 \x01(\rR\x03uid\x12\x12\n" +
+	"\x04site\x18\x03 \x01(\tR\x04site\x12\x1f\n" +
+	"\vphp_version\x18\x04 \x01(\tR\n" +
+	"phpVersion\x12\x1a\n" +
+	"\bdatabase\x18\x05 \x01(\tR\bdatabase\x12#\n" +
+	"\rdatabase_user\x18\x06 \x01(\tR\fdatabaseUser\x12L\n" +
+	"\x11database_password\x18\a \x01(\v2\x1f.innkeeper.agent.v1.SealedValueR\x10databasePassword\x12\x10\n" +
+	"\x03url\x18\b \x01(\tR\x03url\x12I\n" +
+	"\twordpress\x18\n" +
+	" \x01(\v2).innkeeper.agent.v1.WordPressInstallationH\x00R\twordpress\x12C\n" +
+	"\alaravel\x18\v \x01(\v2'.innkeeper.agent.v1.LaravelInstallationH\x00R\alaravelB\x05\n" +
+	"\x03app\"\x89\x01\n" +
+	"\x15WordPressInstallation\x12\x14\n" +
+	"\x05title\x18\x01 \x01(\tR\x05title\x12\x1a\n" +
+	"\blanguage\x18\x02 \x01(\tR\blanguage\x12\x1d\n" +
+	"\n" +
+	"admin_user\x18\x03 \x01(\tR\tadminUser\x12\x1f\n" +
+	"\vadmin_email\x18\x04 \x01(\tR\n" +
+	"adminEmail\"\x15\n" +
+	"\x13LaravelInstallation\"\x91\x03\n" +
+	"\x10ContainerAppSpec\x12\x18\n" +
+	"\aaccount\x18\x01 \x01(\tR\aaccount\x12\x10\n" +
+	"\x03uid\x18\x02 \x01(\rR\x03uid\x12\x12\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name\x12\x17\n" +
+	"\aid_base\x18\x04 \x01(\rR\x06idBase\x12\x19\n" +
+	"\bid_count\x18\x05 \x01(\rR\aidCount\x12\x18\n" +
+	"\anetwork\x18\x06 \x01(\rR\anetwork\x12D\n" +
+	"\bservices\x18\a \x03(\v2(.innkeeper.agent.v1.ContainerServiceSpecR\bservices\x12\x18\n" +
+	"\avolumes\x18\b \x03(\tR\avolumes\x12N\n" +
+	"\x0fregistry_logins\x18\t \x03(\v2%.innkeeper.agent.v1.RegistryLoginSpecR\x0eregistryLogins\x12%\n" +
+	"\x0edelete_volumes\x18\n" +
+	" \x01(\bR\rdeleteVolumes\x12\x18\n" +
+	"\astopped\x18\v \x01(\bR\astopped\"\xd3\a\n" +
+	"\x14ContainerServiceSpec\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
+	"\aaliases\x18\x02 \x03(\tR\aaliases\x12\x14\n" +
+	"\x05image\x18\x03 \x01(\tR\x05image\x12>\n" +
+	"\n" +
+	"entrypoint\x18\x04 \x01(\v2\x1e.innkeeper.agent.v1.StringListR\n" +
+	"entrypoint\x128\n" +
+	"\acommand\x18\x05 \x01(\v2\x1e.innkeeper.agent.v1.StringListR\acommand\x12G\n" +
+	"\venvironment\x18\x06 \x03(\v2%.innkeeper.agent.v1.ContainerVariableR\venvironment\x127\n" +
+	"\x05ports\x18\a \x03(\v2!.innkeeper.agent.v1.ContainerPortR\x05ports\x12:\n" +
+	"\x06mounts\x18\b \x03(\v2\".innkeeper.agent.v1.ContainerMountR\x06mounts\x127\n" +
+	"\x05files\x18\t \x03(\v2!.innkeeper.agent.v1.ContainerFileR\x05files\x12F\n" +
+	"\n" +
+	"depends_on\x18\n" +
+	" \x03(\v2'.innkeeper.agent.v1.ContainerDependencyR\tdependsOn\x12K\n" +
+	"\fhealth_check\x18\v \x01(\v2(.innkeeper.agent.v1.ContainerHealthCheckR\vhealthCheck\x12\x18\n" +
+	"\arestart\x18\f \x01(\tR\arestart\x12\x12\n" +
+	"\x04user\x18\r \x01(\tR\x04user\x12\x1f\n" +
+	"\vworking_dir\x18\x0e \x01(\tR\n" +
+	"workingDir\x12\x1a\n" +
+	"\bhostname\x18\x0f \x01(\tR\bhostname\x12\x12\n" +
+	"\x04init\x18\x10 \x01(\bR\x04init\x12\x1b\n" +
+	"\tread_only\x18\x11 \x01(\bR\breadOnly\x12$\n" +
+	"\x0eshm_size_bytes\x18\x12 \x01(\x04R\fshmSizeBytes\x12\x1f\n" +
+	"\vstop_signal\x18\x13 \x01(\tR\n" +
+	"stopSignal\x12,\n" +
+	"\x12stop_grace_seconds\x18\x14 \x01(\rR\x10stopGraceSeconds\x12\x19\n" +
+	"\bcap_drop\x18\x15 \x03(\tR\acapDrop\x12(\n" +
+	"\x10memory_max_bytes\x18\x16 \x01(\x04R\x0ememoryMaxBytes\x12\x1b\n" +
+	"\ttasks_max\x18\x17 \x01(\rR\btasksMax\"$\n" +
+	"\n" +
+	"StringList\x12\x16\n" +
+	"\x06values\x18\x01 \x03(\tR\x06values\"^\n" +
+	"\x11ContainerVariable\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x125\n" +
+	"\x05parts\x18\x02 \x03(\v2\x1f.innkeeper.agent.v1.SealedValueR\x05parts\"J\n" +
+	"\rContainerPort\x12%\n" +
+	"\x0econtainer_port\x18\x01 \x01(\rR\rcontainerPort\x12\x12\n" +
+	"\x04port\x18\x02 \x01(\rR\x04port\"\x90\x01\n" +
+	"\x0eContainerMount\x12\x12\n" +
+	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x16\n" +
+	"\x06source\x18\x02 \x01(\tR\x06source\x12\x16\n" +
+	"\x06target\x18\x03 \x01(\tR\x06target\x12\x1b\n" +
+	"\tread_only\x18\x04 \x01(\bR\breadOnly\x12\x1d\n" +
+	"\n" +
+	"size_bytes\x18\x05 \x01(\x04R\tsizeBytes\"U\n" +
+	"\rContainerFile\x12\x16\n" +
+	"\x06target\x18\x01 \x01(\tR\x06target\x12\x18\n" +
+	"\acontent\x18\x02 \x01(\tR\acontent\x12\x12\n" +
+	"\x04mode\x18\x03 \x01(\rR\x04mode\"M\n" +
+	"\x13ContainerDependency\x12\x18\n" +
+	"\aservice\x18\x01 \x01(\tR\aservice\x12\x1c\n" +
+	"\tcondition\x18\x02 \x01(\tR\tcondition\"\xe6\x01\n" +
+	"\x14ContainerHealthCheck\x12\x12\n" +
+	"\x04test\x18\x01 \x03(\tR\x04test\x12)\n" +
+	"\x10interval_seconds\x18\x02 \x01(\rR\x0fintervalSeconds\x12'\n" +
+	"\x0ftimeout_seconds\x18\x03 \x01(\rR\x0etimeoutSeconds\x12\x18\n" +
+	"\aretries\x18\x04 \x01(\rR\aretries\x120\n" +
+	"\x14start_period_seconds\x18\x05 \x01(\rR\x12startPeriodSeconds\x12\x1a\n" +
+	"\bdisabled\x18\x06 \x01(\bR\bdisabled\"\x84\x01\n" +
+	"\x11RegistryLoginSpec\x12\x16\n" +
+	"\x06server\x18\x01 \x01(\tR\x06server\x12\x1a\n" +
+	"\busername\x18\x02 \x01(\tR\busername\x12;\n" +
+	"\bpassword\x18\x03 \x01(\v2\x1f.innkeeper.agent.v1.SealedValueR\bpassword\"G\n" +
+	"\x11DatabaseGrantSpec\x12\x1a\n" +
+	"\bdatabase\x18\x01 \x01(\tR\bdatabase\x12\x16\n" +
+	"\x06preset\x18\x02 \x01(\tR\x06preset\"w\n" +
 	"\rAccountLimits\x12\x1f\n" +
 	"\vcpu_percent\x18\x01 \x01(\rR\n" +
 	"cpuPercent\x12(\n" +
@@ -1439,19 +13575,170 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\x17RenewCertificateRequest\x12/\n" +
 	"\x13certificate_request\x18\x01 \x01(\fR\x12certificateRequest\"<\n" +
 	"\x18RenewCertificateResponse\x12 \n" +
-	"\vcertificate\x18\x01 \x01(\fR\vcertificate*\xaf\x01\n" +
+	"\vcertificate\x18\x01 \x01(\fR\vcertificate\"k\n" +
+	"\vBackupPlace\x12\x1e\n" +
+	"\tdirectory\x18\x01 \x01(\tH\x00R\tdirectory\x123\n" +
+	"\x02s3\x18\x02 \x01(\v2!.innkeeper.agent.v1.S3BackupPlaceH\x00R\x02s3B\a\n" +
+	"\x05place\"\xab\x01\n" +
+	"\rS3BackupPlace\x12\x1a\n" +
+	"\bendpoint\x18\x01 \x01(\tR\bendpoint\x12\x16\n" +
+	"\x06region\x18\x02 \x01(\tR\x06region\x12\x16\n" +
+	"\x06bucket\x18\x03 \x01(\tR\x06bucket\x12\"\n" +
+	"\raccess_key_id\x18\x04 \x01(\tR\vaccessKeyId\x12*\n" +
+	"\x11secret_access_key\x18\x05 \x01(\tR\x0fsecretAccessKey\"N\n" +
+	"\x15TryBackupPlaceRequest\x125\n" +
+	"\x05place\x18\x01 \x01(\v2\x1f.innkeeper.agent.v1.BackupPlaceR\x05place\"\x7f\n" +
+	"\x16TryBackupPlaceResponse\x12\x1b\n" +
+	"\tsame_disk\x18\x01 \x01(\bR\bsameDisk\x121\n" +
+	"\x12keeps_old_versions\x18\x02 \x01(\bH\x00R\x10keepsOldVersions\x88\x01\x01B\x15\n" +
+	"\x13_keeps_old_versions\"\x9e\x03\n" +
+	"\x12StartBackupRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
+	"\aaccount\x18\x02 \x01(\tR\aaccount\x12\x1e\n" +
+	"\n" +
+	"repository\x18\x03 \x01(\tR\n" +
+	"repository\x125\n" +
+	"\x05place\x18\x04 \x01(\v2\x1f.innkeeper.agent.v1.BackupPlaceR\x05place\x12\x1a\n" +
+	"\bpassword\x18\x05 \x01(\tR\bpassword\x12$\n" +
+	"\rconfiguration\x18\x06 \x01(\fR\rconfiguration\x12\x18\n" +
+	"\anightly\x18\a \x01(\bR\anightly\x127\n" +
+	"\x04keep\x18\b \x01(\v2#.innkeeper.agent.v1.BackupRetentionR\x04keep\x12\x14\n" +
+	"\x05prune\x18\t \x01(\bR\x05prune\x12\x1d\n" +
+	"\n" +
+	"check_part\x18\n" +
+	" \x01(\rR\tcheckPart\x12%\n" +
+	"\x0ebefore_restore\x18\v \x01(\bR\rbeforeRestore\x12\x16\n" +
+	"\x06forget\x18\f \x03(\tR\x06forget\"S\n" +
+	"\x0fBackupRetention\x12\x12\n" +
+	"\x04days\x18\x01 \x01(\rR\x04days\x12\x14\n" +
+	"\x05weeks\x18\x02 \x01(\rR\x05weeks\x12\x16\n" +
+	"\x06months\x18\x03 \x01(\rR\x06months\"\x15\n" +
+	"\x13StartBackupResponse\"\xa2\x02\n" +
+	"\x15StartOwnBackupRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1e\n" +
+	"\n" +
+	"repository\x18\x02 \x01(\tR\n" +
+	"repository\x125\n" +
+	"\x05place\x18\x03 \x01(\v2\x1f.innkeeper.agent.v1.BackupPlaceR\x05place\x12\x1a\n" +
+	"\bpassword\x18\x04 \x01(\tR\bpassword\x12\x18\n" +
+	"\anightly\x18\x05 \x01(\bR\anightly\x127\n" +
+	"\x04keep\x18\x06 \x01(\v2#.innkeeper.agent.v1.BackupRetentionR\x04keep\x12\x14\n" +
+	"\x05prune\x18\a \x01(\bR\x05prune\x12\x1d\n" +
+	"\n" +
+	"check_part\x18\b \x01(\rR\tcheckPart\"=\n" +
+	"\x11ReadBackupRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
+	"\aaccount\x18\x02 \x01(\tR\aaccount\"N\n" +
+	"\x12ReadBackupResponse\x128\n" +
+	"\x06result\x18\x01 \x01(\v2 .innkeeper.agent.v1.BackupResultR\x06result\"\xb9\x03\n" +
+	"\fBackupResult\x12\x18\n" +
+	"\aproblem\x18\x01 \x01(\tR\aproblem\x12\x1a\n" +
+	"\bsnapshot\x18\x02 \x01(\tR\bsnapshot\x12\x14\n" +
+	"\x05files\x18\x03 \x01(\x04R\x05files\x12\x14\n" +
+	"\x05bytes\x18\x04 \x01(\x04R\x05bytes\x12\x1f\n" +
+	"\vadded_bytes\x18\x05 \x01(\x04R\n" +
+	"addedBytes\x12\x18\n" +
+	"\amissing\x18\x06 \x01(\tR\amissing\x12>\n" +
+	"\tsnapshots\x18\a \x01(\v2 .innkeeper.agent.v1.SnapshotListR\tsnapshots\x12!\n" +
+	"\fstored_bytes\x18\b \x01(\x04R\vstoredBytes\x12\x16\n" +
+	"\x06pruned\x18\t \x01(\bR\x06pruned\x12\x18\n" +
+	"\achecked\x18\n" +
+	" \x01(\bR\achecked\x12\x16\n" +
+	"\x06damage\x18\v \x01(\tR\x06damage\x12#\n" +
+	"\rwhile_running\x18\f \x01(\bR\fwhileRunning\x12:\n" +
+	"\aremoved\x18\r \x01(\v2 .innkeeper.agent.v1.SnapshotListR\aremoved\" \n" +
+	"\fSnapshotList\x12\x10\n" +
+	"\x03ids\x18\x01 \x03(\tR\x03ids\"\xb7\x01\n" +
+	"\fBackupSource\x12\x18\n" +
+	"\aaccount\x18\x01 \x01(\tR\aaccount\x12\x1e\n" +
+	"\n" +
+	"repository\x18\x02 \x01(\tR\n" +
+	"repository\x125\n" +
+	"\x05place\x18\x03 \x01(\v2\x1f.innkeeper.agent.v1.BackupPlaceR\x05place\x12\x1a\n" +
+	"\bpassword\x18\x04 \x01(\tR\bpassword\x12\x1a\n" +
+	"\bsnapshot\x18\x05 \x01(\tR\bsnapshot\"\x9f\x01\n" +
+	"\x16ListBackupFilesRequest\x128\n" +
+	"\x06source\x18\x01 \x01(\v2 .innkeeper.agent.v1.BackupSourceR\x06source\x12\x12\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\x12\x14\n" +
+	"\x05below\x18\x03 \x01(\bR\x05below\x12!\n" +
+	"\ffolder_sizes\x18\x04 \x01(\bR\vfolderSizes\"m\n" +
+	"\x17ListBackupFilesResponse\x124\n" +
+	"\x05files\x18\x01 \x03(\v2\x1e.innkeeper.agent.v1.BackupFileR\x05files\x12\x1c\n" +
+	"\ttruncated\x18\x02 \x01(\bR\ttruncated\"\xa9\x01\n" +
+	"\n" +
+	"BackupFile\x12\x12\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path\x126\n" +
+	"\x04type\x18\x02 \x01(\x0e2\".innkeeper.agent.v1.BackupFileTypeR\x04type\x12\x12\n" +
+	"\x04size\x18\x03 \x01(\x04R\x04size\x12;\n" +
+	"\vmodified_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"modifiedAt\"\xc4\x01\n" +
+	"\x13StartRestoreRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x128\n" +
+	"\x06source\x18\x02 \x01(\v2 .innkeeper.agent.v1.BackupSourceR\x06source\x125\n" +
+	"\x05items\x18\x03 \x03(\v2\x1f.innkeeper.agent.v1.RestoreItemR\x05items\x12\x16\n" +
+	"\x06folder\x18\x04 \x01(\tR\x06folder\x12\x14\n" +
+	"\x05whole\x18\x05 \x01(\bR\x05whole\"\x95\x01\n" +
+	"\vRestoreItem\x12\x14\n" +
+	"\x04file\x18\x01 \x01(\tH\x00R\x04file\x12A\n" +
+	"\bdatabase\x18\x02 \x01(\v2#.innkeeper.agent.v1.RestoreDatabaseH\x00R\bdatabase\x12%\n" +
+	"\rcontainer_app\x18\x03 \x01(\tH\x00R\fcontainerAppB\x06\n" +
+	"\x04item\"M\n" +
+	"\x0fRestoreDatabase\x12\x16\n" +
+	"\x06engine\x18\x01 \x01(\tR\x06engine\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x0e\n" +
+	"\x02to\x18\x03 \x01(\tR\x02to\"\x16\n" +
+	"\x14StartRestoreResponse\">\n" +
+	"\x12ReadRestoreRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
+	"\aaccount\x18\x02 \x01(\tR\aaccount\"P\n" +
+	"\x13ReadRestoreResponse\x129\n" +
+	"\x06result\x18\x01 \x01(\v2!.innkeeper.agent.v1.RestoreResultR\x06result\"[\n" +
+	"\rRestoreResult\x12\x18\n" +
+	"\aproblem\x18\x01 \x01(\tR\aproblem\x12\x16\n" +
+	"\x06folder\x18\x02 \x01(\tR\x06folder\x12\x18\n" +
+	"\amissing\x18\x03 \x01(\tR\amissing\"p\n" +
+	"\x17DeleteRepositoryRequest\x125\n" +
+	"\x05place\x18\x01 \x01(\v2\x1f.innkeeper.agent.v1.BackupPlaceR\x05place\x12\x1e\n" +
+	"\n" +
+	"repository\x18\x02 \x01(\tR\n" +
+	"repository\".\n" +
+	"\x18DeleteRepositoryResponse\x12\x12\n" +
+	"\x04more\x18\x01 \x01(\bR\x04more\"\xb1\x01\n" +
+	"\x15DownloadBackupRequest\x128\n" +
+	"\x06source\x18\x01 \x01(\v2 .innkeeper.agent.v1.BackupSourceR\x06source\x12\x14\n" +
+	"\x04path\x18\x02 \x01(\tH\x00R\x04path\x12@\n" +
+	"\bdatabase\x18\x03 \x01(\v2\".innkeeper.agent.v1.BackupDatabaseH\x00R\bdatabaseB\x06\n" +
+	"\x04part\"<\n" +
+	"\x0eBackupDatabase\x12\x16\n" +
+	"\x06engine\x18\x01 \x01(\tR\x06engine\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\"r\n" +
+	"\x16DownloadBackupResponse\x126\n" +
+	"\x04type\x18\x01 \x01(\x0e2\".innkeeper.agent.v1.BackupFileTypeR\x04type\x12\x17\n" +
+	"\x04size\x18\x02 \x01(\x04H\x00R\x04size\x88\x01\x01B\a\n" +
+	"\x05_size*\xaf\x01\n" +
 	"\vObjectState\x12\x1c\n" +
 	"\x18OBJECT_STATE_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18OBJECT_STATE_PROGRESSING\x10\x01\x12\x16\n" +
 	"\x12OBJECT_STATE_READY\x10\x02\x12\x19\n" +
 	"\x15OBJECT_STATE_DEGRADED\x10\x03\x12\x17\n" +
 	"\x13OBJECT_STATE_FAILED\x10\x04\x12\x18\n" +
-	"\x14OBJECT_STATE_DELETED\x10\x052j\n" +
+	"\x14OBJECT_STATE_DELETED\x10\x05*L\n" +
+	"\aSiteLog\x12\x18\n" +
+	"\x14SITE_LOG_UNSPECIFIED\x10\x00\x12\x13\n" +
+	"\x0fSITE_LOG_ACCESS\x10\x01\x12\x12\n" +
+	"\x0eSITE_LOG_ERROR\x10\x02*\xa1\x01\n" +
+	"\x0eBackupFileType\x12 \n" +
+	"\x1cBACKUP_FILE_TYPE_UNSPECIFIED\x10\x00\x12\x19\n" +
+	"\x15BACKUP_FILE_TYPE_FILE\x10\x01\x12\x1b\n" +
+	"\x17BACKUP_FILE_TYPE_FOLDER\x10\x02\x12\x19\n" +
+	"\x15BACKUP_FILE_TYPE_LINK\x10\x03\x12\x1a\n" +
+	"\x16BACKUP_FILE_TYPE_OTHER\x10\x042j\n" +
 	"\x11EnrollmentService\x12U\n" +
-	"\x06Enroll\x12!.innkeeper.agent.v1.EnrollRequest\x1a\".innkeeper.agent.v1.EnrollResponse\"\x04\xc8\xf3\x18\x022\xe1\x01\n" +
+	"\x06Enroll\x12!.innkeeper.agent.v1.EnrollRequest\x1a\".innkeeper.agent.v1.EnrollResponse\"\x04\xc8\xf3\x18\x022\xbc\x02\n" +
 	"\fAgentService\x12\\\n" +
 	"\aConnect\x12\".innkeeper.agent.v1.ConnectRequest\x1a#.innkeeper.agent.v1.ConnectResponse\"\x04\xc8\xf3\x18\x03(\x010\x01\x12s\n" +
-	"\x10RenewCertificate\x12+.innkeeper.agent.v1.RenewCertificateRequest\x1a,.innkeeper.agent.v1.RenewCertificateResponse\"\x04\xc8\xf3\x18\x03B\xd3\x01\n" +
+	"\x10RenewCertificate\x12+.innkeeper.agent.v1.RenewCertificateRequest\x1a,.innkeeper.agent.v1.RenewCertificateResponse\"\x04\xc8\xf3\x18\x03\x12Y\n" +
+	"\x06Tunnel\x12!.innkeeper.agent.v1.TunnelRequest\x1a\".innkeeper.agent.v1.TunnelResponse\"\x04\xc8\xf3\x18\x03(\x010\x01B\xd3\x01\n" +
 	"\x16com.innkeeper.agent.v1B\n" +
 	"AgentProtoP\x01ZCgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1;agentv1\xa2\x02\x03IAX\xaa\x02\x12Innkeeper.Agent.V1\xca\x02\x12Innkeeper\\Agent\\V1\xe2\x02\x1eInnkeeper\\Agent\\V1\\GPBMetadata\xea\x02\x14Innkeeper::Agent::V1b\x06proto3"
 
@@ -1467,62 +13754,418 @@ func file_innkeeper_agent_v1_agent_proto_rawDescGZIP() []byte {
 	return file_innkeeper_agent_v1_agent_proto_rawDescData
 }
 
-var file_innkeeper_agent_v1_agent_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_innkeeper_agent_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
+var file_innkeeper_agent_v1_agent_proto_enumTypes = make([]protoimpl.EnumInfo, 8)
+var file_innkeeper_agent_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 161)
 var file_innkeeper_agent_v1_agent_proto_goTypes = []any{
-	(ObjectState)(0),                 // 0: innkeeper.agent.v1.ObjectState
-	(*EnrollRequest)(nil),            // 1: innkeeper.agent.v1.EnrollRequest
-	(*EnrollResponse)(nil),           // 2: innkeeper.agent.v1.EnrollResponse
-	(*ConnectRequest)(nil),           // 3: innkeeper.agent.v1.ConnectRequest
-	(*Hello)(nil),                    // 4: innkeeper.agent.v1.Hello
-	(*Heartbeat)(nil),                // 5: innkeeper.agent.v1.Heartbeat
-	(*FactsChanged)(nil),             // 6: innkeeper.agent.v1.FactsChanged
-	(*DesiredAck)(nil),               // 7: innkeeper.agent.v1.DesiredAck
-	(*ObjectStatus)(nil),             // 8: innkeeper.agent.v1.ObjectStatus
-	(*EdgeReport)(nil),               // 9: innkeeper.agent.v1.EdgeReport
-	(*ConnectResponse)(nil),          // 10: innkeeper.agent.v1.ConnectResponse
-	(*DesiredState)(nil),             // 11: innkeeper.agent.v1.DesiredState
-	(*DesiredObject)(nil),            // 12: innkeeper.agent.v1.DesiredObject
-	(*AccountSpec)(nil),              // 13: innkeeper.agent.v1.AccountSpec
-	(*EdgeSpec)(nil),                 // 14: innkeeper.agent.v1.EdgeSpec
-	(*AccountLimits)(nil),            // 15: innkeeper.agent.v1.AccountLimits
-	(*Welcome)(nil),                  // 16: innkeeper.agent.v1.Welcome
-	(*RenewCertificateRequest)(nil),  // 17: innkeeper.agent.v1.RenewCertificateRequest
-	(*RenewCertificateResponse)(nil), // 18: innkeeper.agent.v1.RenewCertificateResponse
-	(*v1.NodeFacts)(nil),             // 19: innkeeper.node.v1.NodeFacts
-	(*v1.EdgeCertificate)(nil),       // 20: innkeeper.node.v1.EdgeCertificate
-	(*durationpb.Duration)(nil),      // 21: google.protobuf.Duration
+	(ObjectState)(0),                      // 0: innkeeper.agent.v1.ObjectState
+	(SiteLog)(0),                          // 1: innkeeper.agent.v1.SiteLog
+	(BackupFileType)(0),                   // 2: innkeeper.agent.v1.BackupFileType
+	(ImageUpdate_State)(0),                // 3: innkeeper.agent.v1.ImageUpdate.State
+	(ContainerServiceStatus_State)(0),     // 4: innkeeper.agent.v1.ContainerServiceStatus.State
+	(AgentError_Code)(0),                  // 5: innkeeper.agent.v1.AgentError.Code
+	(ProcessRun_State)(0),                 // 6: innkeeper.agent.v1.ProcessRun.State
+	(WordPressJob_State)(0),               // 7: innkeeper.agent.v1.WordPressJob.State
+	(*EnrollRequest)(nil),                 // 8: innkeeper.agent.v1.EnrollRequest
+	(*EnrollResponse)(nil),                // 9: innkeeper.agent.v1.EnrollResponse
+	(*ConnectRequest)(nil),                // 10: innkeeper.agent.v1.ConnectRequest
+	(*SignInReport)(nil),                  // 11: innkeeper.agent.v1.SignInReport
+	(*SignInAttempts)(nil),                // 12: innkeeper.agent.v1.SignInAttempts
+	(*MetricsReport)(nil),                 // 13: innkeeper.agent.v1.MetricsReport
+	(*SiteCheck)(nil),                     // 14: innkeeper.agent.v1.SiteCheck
+	(*MetricsSample)(nil),                 // 15: innkeeper.agent.v1.MetricsSample
+	(*SiteSample)(nil),                    // 16: innkeeper.agent.v1.SiteSample
+	(*ServerSample)(nil),                  // 17: innkeeper.agent.v1.ServerSample
+	(*DiskSpace)(nil),                     // 18: innkeeper.agent.v1.DiskSpace
+	(*ServiceSample)(nil),                 // 19: innkeeper.agent.v1.ServiceSample
+	(*ProjectSample)(nil),                 // 20: innkeeper.agent.v1.ProjectSample
+	(*Hello)(nil),                         // 21: innkeeper.agent.v1.Hello
+	(*Heartbeat)(nil),                     // 22: innkeeper.agent.v1.Heartbeat
+	(*FactsChanged)(nil),                  // 23: innkeeper.agent.v1.FactsChanged
+	(*DesiredAck)(nil),                    // 24: innkeeper.agent.v1.DesiredAck
+	(*ObjectStatus)(nil),                  // 25: innkeeper.agent.v1.ObjectStatus
+	(*EdgeReport)(nil),                    // 26: innkeeper.agent.v1.EdgeReport
+	(*FirewallReport)(nil),                // 27: innkeeper.agent.v1.FirewallReport
+	(*ContainerAppReport)(nil),            // 28: innkeeper.agent.v1.ContainerAppReport
+	(*ImageUpdate)(nil),                   // 29: innkeeper.agent.v1.ImageUpdate
+	(*ContainerServiceStatus)(nil),        // 30: innkeeper.agent.v1.ContainerServiceStatus
+	(*ConnectResponse)(nil),               // 31: innkeeper.agent.v1.ConnectResponse
+	(*AgentRequest)(nil),                  // 32: innkeeper.agent.v1.AgentRequest
+	(*AgentResponse)(nil),                 // 33: innkeeper.agent.v1.AgentResponse
+	(*AgentError)(nil),                    // 34: innkeeper.agent.v1.AgentError
+	(*ReadSiteLogRequest)(nil),            // 35: innkeeper.agent.v1.ReadSiteLogRequest
+	(*ReadProcessLogRequest)(nil),         // 36: innkeeper.agent.v1.ReadProcessLogRequest
+	(*ReadProcessLogResponse)(nil),        // 37: innkeeper.agent.v1.ReadProcessLogResponse
+	(*ProcessLogLine)(nil),                // 38: innkeeper.agent.v1.ProcessLogLine
+	(*RestartProcessRequest)(nil),         // 39: innkeeper.agent.v1.RestartProcessRequest
+	(*RestartProcessResponse)(nil),        // 40: innkeeper.agent.v1.RestartProcessResponse
+	(*RunProcessRequest)(nil),             // 41: innkeeper.agent.v1.RunProcessRequest
+	(*RunProcessResponse)(nil),            // 42: innkeeper.agent.v1.RunProcessResponse
+	(*ListProcessRunsRequest)(nil),        // 43: innkeeper.agent.v1.ListProcessRunsRequest
+	(*ListProcessRunsResponse)(nil),       // 44: innkeeper.agent.v1.ListProcessRunsResponse
+	(*BuildProcessRequest)(nil),           // 45: innkeeper.agent.v1.BuildProcessRequest
+	(*BuildProcessResponse)(nil),          // 46: innkeeper.agent.v1.BuildProcessResponse
+	(*ReadProcessBuildRequest)(nil),       // 47: innkeeper.agent.v1.ReadProcessBuildRequest
+	(*ReadProcessBuildResponse)(nil),      // 48: innkeeper.agent.v1.ReadProcessBuildResponse
+	(*StopProcessBuildRequest)(nil),       // 49: innkeeper.agent.v1.StopProcessBuildRequest
+	(*StopProcessBuildResponse)(nil),      // 50: innkeeper.agent.v1.StopProcessBuildResponse
+	(*ReadContainerLogRequest)(nil),       // 51: innkeeper.agent.v1.ReadContainerLogRequest
+	(*ReadContainerLogResponse)(nil),      // 52: innkeeper.agent.v1.ReadContainerLogResponse
+	(*RestartContainerAppRequest)(nil),    // 53: innkeeper.agent.v1.RestartContainerAppRequest
+	(*RestartContainerAppResponse)(nil),   // 54: innkeeper.agent.v1.RestartContainerAppResponse
+	(*UpdateContainerImagesRequest)(nil),  // 55: innkeeper.agent.v1.UpdateContainerImagesRequest
+	(*UpdateContainerImagesResponse)(nil), // 56: innkeeper.agent.v1.UpdateContainerImagesResponse
+	(*ReadDiskSpaceRequest)(nil),          // 57: innkeeper.agent.v1.ReadDiskSpaceRequest
+	(*ReadDiskSpaceResponse)(nil),         // 58: innkeeper.agent.v1.ReadDiskSpaceResponse
+	(*ReadVolumeSizesRequest)(nil),        // 59: innkeeper.agent.v1.ReadVolumeSizesRequest
+	(*ReadVolumeSizesResponse)(nil),       // 60: innkeeper.agent.v1.ReadVolumeSizesResponse
+	(*VolumeSize)(nil),                    // 61: innkeeper.agent.v1.VolumeSize
+	(*ProcessRun)(nil),                    // 62: innkeeper.agent.v1.ProcessRun
+	(*ReadDatabaseSizesRequest)(nil),      // 63: innkeeper.agent.v1.ReadDatabaseSizesRequest
+	(*ReadDatabaseSizesResponse)(nil),     // 64: innkeeper.agent.v1.ReadDatabaseSizesResponse
+	(*OpenDatabaseToolRequest)(nil),       // 65: innkeeper.agent.v1.OpenDatabaseToolRequest
+	(*OpenDatabaseToolResponse)(nil),      // 66: innkeeper.agent.v1.OpenDatabaseToolResponse
+	(*ReadWordPressRequest)(nil),          // 67: innkeeper.agent.v1.ReadWordPressRequest
+	(*ReadWordPressResponse)(nil),         // 68: innkeeper.agent.v1.ReadWordPressResponse
+	(*WordPressExtension)(nil),            // 69: innkeeper.agent.v1.WordPressExtension
+	(*WordPressAdministrator)(nil),        // 70: innkeeper.agent.v1.WordPressAdministrator
+	(*SignInWordPressRequest)(nil),        // 71: innkeeper.agent.v1.SignInWordPressRequest
+	(*SignInWordPressResponse)(nil),       // 72: innkeeper.agent.v1.SignInWordPressResponse
+	(*StartWordPressJobRequest)(nil),      // 73: innkeeper.agent.v1.StartWordPressJobRequest
+	(*WordPressUpdate)(nil),               // 74: innkeeper.agent.v1.WordPressUpdate
+	(*WordPressUndo)(nil),                 // 75: innkeeper.agent.v1.WordPressUndo
+	(*WordPressMove)(nil),                 // 76: innkeeper.agent.v1.WordPressMove
+	(*StartWordPressJobResponse)(nil),     // 77: innkeeper.agent.v1.StartWordPressJobResponse
+	(*ReadWordPressJobRequest)(nil),       // 78: innkeeper.agent.v1.ReadWordPressJobRequest
+	(*ReadWordPressJobResponse)(nil),      // 79: innkeeper.agent.v1.ReadWordPressJobResponse
+	(*WordPressJob)(nil),                  // 80: innkeeper.agent.v1.WordPressJob
+	(*OpenTerminalRequest)(nil),           // 81: innkeeper.agent.v1.OpenTerminalRequest
+	(*OpenTerminalResponse)(nil),          // 82: innkeeper.agent.v1.OpenTerminalResponse
+	(*FileRequest)(nil),                   // 83: innkeeper.agent.v1.FileRequest
+	(*FilePath)(nil),                      // 84: innkeeper.agent.v1.FilePath
+	(*RenameFile)(nil),                    // 85: innkeeper.agent.v1.RenameFile
+	(*RemoveFile)(nil),                    // 86: innkeeper.agent.v1.RemoveFile
+	(*ChangeFileMode)(nil),                // 87: innkeeper.agent.v1.ChangeFileMode
+	(*ReadFile)(nil),                      // 88: innkeeper.agent.v1.ReadFile
+	(*WriteFile)(nil),                     // 89: innkeeper.agent.v1.WriteFile
+	(*FileResponse)(nil),                  // 90: innkeeper.agent.v1.FileResponse
+	(*FileEntry)(nil),                     // 91: innkeeper.agent.v1.FileEntry
+	(*TerminalSize)(nil),                  // 92: innkeeper.agent.v1.TerminalSize
+	(*TunnelRequest)(nil),                 // 93: innkeeper.agent.v1.TunnelRequest
+	(*TunnelResponse)(nil),                // 94: innkeeper.agent.v1.TunnelResponse
+	(*TunnelEnd)(nil),                     // 95: innkeeper.agent.v1.TunnelEnd
+	(*DatabaseSize)(nil),                  // 96: innkeeper.agent.v1.DatabaseSize
+	(*ReadSiteLogResponse)(nil),           // 97: innkeeper.agent.v1.ReadSiteLogResponse
+	(*DesiredState)(nil),                  // 98: innkeeper.agent.v1.DesiredState
+	(*DesiredObject)(nil),                 // 99: innkeeper.agent.v1.DesiredObject
+	(*AccountSpec)(nil),                   // 100: innkeeper.agent.v1.AccountSpec
+	(*SshKey)(nil),                        // 101: innkeeper.agent.v1.SshKey
+	(*FirewallSpec)(nil),                  // 102: innkeeper.agent.v1.FirewallSpec
+	(*GuardSpec)(nil),                     // 103: innkeeper.agent.v1.GuardSpec
+	(*GuardBan)(nil),                      // 104: innkeeper.agent.v1.GuardBan
+	(*FirewallPort)(nil),                  // 105: innkeeper.agent.v1.FirewallPort
+	(*TryFirewallRequest)(nil),            // 106: innkeeper.agent.v1.TryFirewallRequest
+	(*TryFirewallResponse)(nil),           // 107: innkeeper.agent.v1.TryFirewallResponse
+	(*EndFirewallTrialRequest)(nil),       // 108: innkeeper.agent.v1.EndFirewallTrialRequest
+	(*EndFirewallTrialResponse)(nil),      // 109: innkeeper.agent.v1.EndFirewallTrialResponse
+	(*ReadListenersRequest)(nil),          // 110: innkeeper.agent.v1.ReadListenersRequest
+	(*ReadListenersResponse)(nil),         // 111: innkeeper.agent.v1.ReadListenersResponse
+	(*EdgeSpec)(nil),                      // 112: innkeeper.agent.v1.EdgeSpec
+	(*SiteSpec)(nil),                      // 113: innkeeper.agent.v1.SiteSpec
+	(*SitePathRoute)(nil),                 // 114: innkeeper.agent.v1.SitePathRoute
+	(*PhpSpec)(nil),                       // 115: innkeeper.agent.v1.PhpSpec
+	(*SiteDomain)(nil),                    // 116: innkeeper.agent.v1.SiteDomain
+	(*DatabaseSpec)(nil),                  // 117: innkeeper.agent.v1.DatabaseSpec
+	(*DatabaseUserSpec)(nil),              // 118: innkeeper.agent.v1.DatabaseUserSpec
+	(*DatabaseToolsSpec)(nil),             // 119: innkeeper.agent.v1.DatabaseToolsSpec
+	(*ProcessSpec)(nil),                   // 120: innkeeper.agent.v1.ProcessSpec
+	(*EnvironmentEntry)(nil),              // 121: innkeeper.agent.v1.EnvironmentEntry
+	(*SealedValue)(nil),                   // 122: innkeeper.agent.v1.SealedValue
+	(*AppInstallationSpec)(nil),           // 123: innkeeper.agent.v1.AppInstallationSpec
+	(*WordPressInstallation)(nil),         // 124: innkeeper.agent.v1.WordPressInstallation
+	(*LaravelInstallation)(nil),           // 125: innkeeper.agent.v1.LaravelInstallation
+	(*ContainerAppSpec)(nil),              // 126: innkeeper.agent.v1.ContainerAppSpec
+	(*ContainerServiceSpec)(nil),          // 127: innkeeper.agent.v1.ContainerServiceSpec
+	(*StringList)(nil),                    // 128: innkeeper.agent.v1.StringList
+	(*ContainerVariable)(nil),             // 129: innkeeper.agent.v1.ContainerVariable
+	(*ContainerPort)(nil),                 // 130: innkeeper.agent.v1.ContainerPort
+	(*ContainerMount)(nil),                // 131: innkeeper.agent.v1.ContainerMount
+	(*ContainerFile)(nil),                 // 132: innkeeper.agent.v1.ContainerFile
+	(*ContainerDependency)(nil),           // 133: innkeeper.agent.v1.ContainerDependency
+	(*ContainerHealthCheck)(nil),          // 134: innkeeper.agent.v1.ContainerHealthCheck
+	(*RegistryLoginSpec)(nil),             // 135: innkeeper.agent.v1.RegistryLoginSpec
+	(*DatabaseGrantSpec)(nil),             // 136: innkeeper.agent.v1.DatabaseGrantSpec
+	(*AccountLimits)(nil),                 // 137: innkeeper.agent.v1.AccountLimits
+	(*Welcome)(nil),                       // 138: innkeeper.agent.v1.Welcome
+	(*RenewCertificateRequest)(nil),       // 139: innkeeper.agent.v1.RenewCertificateRequest
+	(*RenewCertificateResponse)(nil),      // 140: innkeeper.agent.v1.RenewCertificateResponse
+	(*BackupPlace)(nil),                   // 141: innkeeper.agent.v1.BackupPlace
+	(*S3BackupPlace)(nil),                 // 142: innkeeper.agent.v1.S3BackupPlace
+	(*TryBackupPlaceRequest)(nil),         // 143: innkeeper.agent.v1.TryBackupPlaceRequest
+	(*TryBackupPlaceResponse)(nil),        // 144: innkeeper.agent.v1.TryBackupPlaceResponse
+	(*StartBackupRequest)(nil),            // 145: innkeeper.agent.v1.StartBackupRequest
+	(*BackupRetention)(nil),               // 146: innkeeper.agent.v1.BackupRetention
+	(*StartBackupResponse)(nil),           // 147: innkeeper.agent.v1.StartBackupResponse
+	(*StartOwnBackupRequest)(nil),         // 148: innkeeper.agent.v1.StartOwnBackupRequest
+	(*ReadBackupRequest)(nil),             // 149: innkeeper.agent.v1.ReadBackupRequest
+	(*ReadBackupResponse)(nil),            // 150: innkeeper.agent.v1.ReadBackupResponse
+	(*BackupResult)(nil),                  // 151: innkeeper.agent.v1.BackupResult
+	(*SnapshotList)(nil),                  // 152: innkeeper.agent.v1.SnapshotList
+	(*BackupSource)(nil),                  // 153: innkeeper.agent.v1.BackupSource
+	(*ListBackupFilesRequest)(nil),        // 154: innkeeper.agent.v1.ListBackupFilesRequest
+	(*ListBackupFilesResponse)(nil),       // 155: innkeeper.agent.v1.ListBackupFilesResponse
+	(*BackupFile)(nil),                    // 156: innkeeper.agent.v1.BackupFile
+	(*StartRestoreRequest)(nil),           // 157: innkeeper.agent.v1.StartRestoreRequest
+	(*RestoreItem)(nil),                   // 158: innkeeper.agent.v1.RestoreItem
+	(*RestoreDatabase)(nil),               // 159: innkeeper.agent.v1.RestoreDatabase
+	(*StartRestoreResponse)(nil),          // 160: innkeeper.agent.v1.StartRestoreResponse
+	(*ReadRestoreRequest)(nil),            // 161: innkeeper.agent.v1.ReadRestoreRequest
+	(*ReadRestoreResponse)(nil),           // 162: innkeeper.agent.v1.ReadRestoreResponse
+	(*RestoreResult)(nil),                 // 163: innkeeper.agent.v1.RestoreResult
+	(*DeleteRepositoryRequest)(nil),       // 164: innkeeper.agent.v1.DeleteRepositoryRequest
+	(*DeleteRepositoryResponse)(nil),      // 165: innkeeper.agent.v1.DeleteRepositoryResponse
+	(*DownloadBackupRequest)(nil),         // 166: innkeeper.agent.v1.DownloadBackupRequest
+	(*BackupDatabase)(nil),                // 167: innkeeper.agent.v1.BackupDatabase
+	(*DownloadBackupResponse)(nil),        // 168: innkeeper.agent.v1.DownloadBackupResponse
+	(*v1.NodeFacts)(nil),                  // 169: innkeeper.node.v1.NodeFacts
+	(*timestamppb.Timestamp)(nil),         // 170: google.protobuf.Timestamp
+	(*durationpb.Duration)(nil),           // 171: google.protobuf.Duration
+	(v1.ServerService)(0),                 // 172: innkeeper.node.v1.ServerService
+	(*v1.EdgeCertificate)(nil),            // 173: innkeeper.node.v1.EdgeCertificate
+	(*v11.Listener)(nil),                  // 174: innkeeper.firewall.v1.Listener
+	(v11.Protocol)(0),                     // 175: innkeeper.firewall.v1.Protocol
 }
 var file_innkeeper_agent_v1_agent_proto_depIdxs = []int32{
-	19, // 0: innkeeper.agent.v1.EnrollRequest.facts:type_name -> innkeeper.node.v1.NodeFacts
-	4,  // 1: innkeeper.agent.v1.ConnectRequest.hello:type_name -> innkeeper.agent.v1.Hello
-	5,  // 2: innkeeper.agent.v1.ConnectRequest.heartbeat:type_name -> innkeeper.agent.v1.Heartbeat
-	6,  // 3: innkeeper.agent.v1.ConnectRequest.facts_changed:type_name -> innkeeper.agent.v1.FactsChanged
-	7,  // 4: innkeeper.agent.v1.ConnectRequest.desired_ack:type_name -> innkeeper.agent.v1.DesiredAck
-	8,  // 5: innkeeper.agent.v1.ConnectRequest.object_status:type_name -> innkeeper.agent.v1.ObjectStatus
-	19, // 6: innkeeper.agent.v1.Hello.facts:type_name -> innkeeper.node.v1.NodeFacts
-	19, // 7: innkeeper.agent.v1.FactsChanged.facts:type_name -> innkeeper.node.v1.NodeFacts
-	0,  // 8: innkeeper.agent.v1.ObjectStatus.state:type_name -> innkeeper.agent.v1.ObjectState
-	9,  // 9: innkeeper.agent.v1.ObjectStatus.edge:type_name -> innkeeper.agent.v1.EdgeReport
-	20, // 10: innkeeper.agent.v1.EdgeReport.certificates:type_name -> innkeeper.node.v1.EdgeCertificate
-	16, // 11: innkeeper.agent.v1.ConnectResponse.welcome:type_name -> innkeeper.agent.v1.Welcome
-	11, // 12: innkeeper.agent.v1.ConnectResponse.desired_state:type_name -> innkeeper.agent.v1.DesiredState
-	12, // 13: innkeeper.agent.v1.DesiredState.objects:type_name -> innkeeper.agent.v1.DesiredObject
-	13, // 14: innkeeper.agent.v1.DesiredObject.account:type_name -> innkeeper.agent.v1.AccountSpec
-	14, // 15: innkeeper.agent.v1.DesiredObject.edge:type_name -> innkeeper.agent.v1.EdgeSpec
-	15, // 16: innkeeper.agent.v1.AccountSpec.limits:type_name -> innkeeper.agent.v1.AccountLimits
-	21, // 17: innkeeper.agent.v1.Welcome.heartbeat_interval:type_name -> google.protobuf.Duration
-	1,  // 18: innkeeper.agent.v1.EnrollmentService.Enroll:input_type -> innkeeper.agent.v1.EnrollRequest
-	3,  // 19: innkeeper.agent.v1.AgentService.Connect:input_type -> innkeeper.agent.v1.ConnectRequest
-	17, // 20: innkeeper.agent.v1.AgentService.RenewCertificate:input_type -> innkeeper.agent.v1.RenewCertificateRequest
-	2,  // 21: innkeeper.agent.v1.EnrollmentService.Enroll:output_type -> innkeeper.agent.v1.EnrollResponse
-	10, // 22: innkeeper.agent.v1.AgentService.Connect:output_type -> innkeeper.agent.v1.ConnectResponse
-	18, // 23: innkeeper.agent.v1.AgentService.RenewCertificate:output_type -> innkeeper.agent.v1.RenewCertificateResponse
-	21, // [21:24] is the sub-list for method output_type
-	18, // [18:21] is the sub-list for method input_type
-	18, // [18:18] is the sub-list for extension type_name
-	18, // [18:18] is the sub-list for extension extendee
-	0,  // [0:18] is the sub-list for field type_name
+	169, // 0: innkeeper.agent.v1.EnrollRequest.facts:type_name -> innkeeper.node.v1.NodeFacts
+	21,  // 1: innkeeper.agent.v1.ConnectRequest.hello:type_name -> innkeeper.agent.v1.Hello
+	22,  // 2: innkeeper.agent.v1.ConnectRequest.heartbeat:type_name -> innkeeper.agent.v1.Heartbeat
+	23,  // 3: innkeeper.agent.v1.ConnectRequest.facts_changed:type_name -> innkeeper.agent.v1.FactsChanged
+	24,  // 4: innkeeper.agent.v1.ConnectRequest.desired_ack:type_name -> innkeeper.agent.v1.DesiredAck
+	25,  // 5: innkeeper.agent.v1.ConnectRequest.object_status:type_name -> innkeeper.agent.v1.ObjectStatus
+	33,  // 6: innkeeper.agent.v1.ConnectRequest.response:type_name -> innkeeper.agent.v1.AgentResponse
+	13,  // 7: innkeeper.agent.v1.ConnectRequest.metrics:type_name -> innkeeper.agent.v1.MetricsReport
+	11,  // 8: innkeeper.agent.v1.ConnectRequest.sign_ins:type_name -> innkeeper.agent.v1.SignInReport
+	12,  // 9: innkeeper.agent.v1.SignInReport.attempts:type_name -> innkeeper.agent.v1.SignInAttempts
+	15,  // 10: innkeeper.agent.v1.MetricsReport.samples:type_name -> innkeeper.agent.v1.MetricsSample
+	14,  // 11: innkeeper.agent.v1.MetricsReport.site_checks:type_name -> innkeeper.agent.v1.SiteCheck
+	170, // 12: innkeeper.agent.v1.SiteCheck.at:type_name -> google.protobuf.Timestamp
+	171, // 13: innkeeper.agent.v1.SiteCheck.took:type_name -> google.protobuf.Duration
+	170, // 14: innkeeper.agent.v1.MetricsSample.at:type_name -> google.protobuf.Timestamp
+	171, // 15: innkeeper.agent.v1.MetricsSample.measured:type_name -> google.protobuf.Duration
+	17,  // 16: innkeeper.agent.v1.MetricsSample.server:type_name -> innkeeper.agent.v1.ServerSample
+	20,  // 17: innkeeper.agent.v1.MetricsSample.projects:type_name -> innkeeper.agent.v1.ProjectSample
+	16,  // 18: innkeeper.agent.v1.MetricsSample.sites:type_name -> innkeeper.agent.v1.SiteSample
+	18,  // 19: innkeeper.agent.v1.ServerSample.disks:type_name -> innkeeper.agent.v1.DiskSpace
+	19,  // 20: innkeeper.agent.v1.ServerSample.services:type_name -> innkeeper.agent.v1.ServiceSample
+	172, // 21: innkeeper.agent.v1.ServiceSample.service:type_name -> innkeeper.node.v1.ServerService
+	171, // 22: innkeeper.agent.v1.ProjectSample.cpu:type_name -> google.protobuf.Duration
+	169, // 23: innkeeper.agent.v1.Hello.facts:type_name -> innkeeper.node.v1.NodeFacts
+	169, // 24: innkeeper.agent.v1.FactsChanged.facts:type_name -> innkeeper.node.v1.NodeFacts
+	0,   // 25: innkeeper.agent.v1.ObjectStatus.state:type_name -> innkeeper.agent.v1.ObjectState
+	26,  // 26: innkeeper.agent.v1.ObjectStatus.edge:type_name -> innkeeper.agent.v1.EdgeReport
+	28,  // 27: innkeeper.agent.v1.ObjectStatus.container_app:type_name -> innkeeper.agent.v1.ContainerAppReport
+	27,  // 28: innkeeper.agent.v1.ObjectStatus.firewall:type_name -> innkeeper.agent.v1.FirewallReport
+	173, // 29: innkeeper.agent.v1.EdgeReport.certificates:type_name -> innkeeper.node.v1.EdgeCertificate
+	105, // 30: innkeeper.agent.v1.FirewallReport.other_closed:type_name -> innkeeper.agent.v1.FirewallPort
+	174, // 31: innkeeper.agent.v1.FirewallReport.listeners:type_name -> innkeeper.firewall.v1.Listener
+	30,  // 32: innkeeper.agent.v1.ContainerAppReport.services:type_name -> innkeeper.agent.v1.ContainerServiceStatus
+	29,  // 33: innkeeper.agent.v1.ContainerAppReport.image_update:type_name -> innkeeper.agent.v1.ImageUpdate
+	3,   // 34: innkeeper.agent.v1.ImageUpdate.state:type_name -> innkeeper.agent.v1.ImageUpdate.State
+	170, // 35: innkeeper.agent.v1.ImageUpdate.at:type_name -> google.protobuf.Timestamp
+	4,   // 36: innkeeper.agent.v1.ContainerServiceStatus.state:type_name -> innkeeper.agent.v1.ContainerServiceStatus.State
+	170, // 37: innkeeper.agent.v1.ContainerServiceStatus.image_created_at:type_name -> google.protobuf.Timestamp
+	138, // 38: innkeeper.agent.v1.ConnectResponse.welcome:type_name -> innkeeper.agent.v1.Welcome
+	98,  // 39: innkeeper.agent.v1.ConnectResponse.desired_state:type_name -> innkeeper.agent.v1.DesiredState
+	32,  // 40: innkeeper.agent.v1.ConnectResponse.request:type_name -> innkeeper.agent.v1.AgentRequest
+	171, // 41: innkeeper.agent.v1.AgentRequest.timeout:type_name -> google.protobuf.Duration
+	35,  // 42: innkeeper.agent.v1.AgentRequest.read_site_log:type_name -> innkeeper.agent.v1.ReadSiteLogRequest
+	63,  // 43: innkeeper.agent.v1.AgentRequest.read_database_sizes:type_name -> innkeeper.agent.v1.ReadDatabaseSizesRequest
+	65,  // 44: innkeeper.agent.v1.AgentRequest.open_database_tool:type_name -> innkeeper.agent.v1.OpenDatabaseToolRequest
+	81,  // 45: innkeeper.agent.v1.AgentRequest.open_terminal:type_name -> innkeeper.agent.v1.OpenTerminalRequest
+	83,  // 46: innkeeper.agent.v1.AgentRequest.file:type_name -> innkeeper.agent.v1.FileRequest
+	36,  // 47: innkeeper.agent.v1.AgentRequest.read_process_log:type_name -> innkeeper.agent.v1.ReadProcessLogRequest
+	39,  // 48: innkeeper.agent.v1.AgentRequest.restart_process:type_name -> innkeeper.agent.v1.RestartProcessRequest
+	41,  // 49: innkeeper.agent.v1.AgentRequest.run_process:type_name -> innkeeper.agent.v1.RunProcessRequest
+	43,  // 50: innkeeper.agent.v1.AgentRequest.list_process_runs:type_name -> innkeeper.agent.v1.ListProcessRunsRequest
+	45,  // 51: innkeeper.agent.v1.AgentRequest.build_process:type_name -> innkeeper.agent.v1.BuildProcessRequest
+	47,  // 52: innkeeper.agent.v1.AgentRequest.read_process_build:type_name -> innkeeper.agent.v1.ReadProcessBuildRequest
+	49,  // 53: innkeeper.agent.v1.AgentRequest.stop_process_build:type_name -> innkeeper.agent.v1.StopProcessBuildRequest
+	51,  // 54: innkeeper.agent.v1.AgentRequest.read_container_log:type_name -> innkeeper.agent.v1.ReadContainerLogRequest
+	53,  // 55: innkeeper.agent.v1.AgentRequest.restart_container_app:type_name -> innkeeper.agent.v1.RestartContainerAppRequest
+	59,  // 56: innkeeper.agent.v1.AgentRequest.read_volume_sizes:type_name -> innkeeper.agent.v1.ReadVolumeSizesRequest
+	55,  // 57: innkeeper.agent.v1.AgentRequest.update_container_images:type_name -> innkeeper.agent.v1.UpdateContainerImagesRequest
+	57,  // 58: innkeeper.agent.v1.AgentRequest.read_disk_space:type_name -> innkeeper.agent.v1.ReadDiskSpaceRequest
+	67,  // 59: innkeeper.agent.v1.AgentRequest.read_wordpress:type_name -> innkeeper.agent.v1.ReadWordPressRequest
+	71,  // 60: innkeeper.agent.v1.AgentRequest.sign_in_wordpress:type_name -> innkeeper.agent.v1.SignInWordPressRequest
+	73,  // 61: innkeeper.agent.v1.AgentRequest.start_wordpress_job:type_name -> innkeeper.agent.v1.StartWordPressJobRequest
+	78,  // 62: innkeeper.agent.v1.AgentRequest.read_wordpress_job:type_name -> innkeeper.agent.v1.ReadWordPressJobRequest
+	143, // 63: innkeeper.agent.v1.AgentRequest.try_backup_place:type_name -> innkeeper.agent.v1.TryBackupPlaceRequest
+	145, // 64: innkeeper.agent.v1.AgentRequest.start_backup:type_name -> innkeeper.agent.v1.StartBackupRequest
+	149, // 65: innkeeper.agent.v1.AgentRequest.read_backup:type_name -> innkeeper.agent.v1.ReadBackupRequest
+	154, // 66: innkeeper.agent.v1.AgentRequest.list_backup_files:type_name -> innkeeper.agent.v1.ListBackupFilesRequest
+	157, // 67: innkeeper.agent.v1.AgentRequest.start_restore:type_name -> innkeeper.agent.v1.StartRestoreRequest
+	161, // 68: innkeeper.agent.v1.AgentRequest.read_restore:type_name -> innkeeper.agent.v1.ReadRestoreRequest
+	166, // 69: innkeeper.agent.v1.AgentRequest.download_backup:type_name -> innkeeper.agent.v1.DownloadBackupRequest
+	148, // 70: innkeeper.agent.v1.AgentRequest.start_own_backup:type_name -> innkeeper.agent.v1.StartOwnBackupRequest
+	164, // 71: innkeeper.agent.v1.AgentRequest.delete_repository:type_name -> innkeeper.agent.v1.DeleteRepositoryRequest
+	106, // 72: innkeeper.agent.v1.AgentRequest.try_firewall:type_name -> innkeeper.agent.v1.TryFirewallRequest
+	108, // 73: innkeeper.agent.v1.AgentRequest.end_firewall_trial:type_name -> innkeeper.agent.v1.EndFirewallTrialRequest
+	110, // 74: innkeeper.agent.v1.AgentRequest.read_listeners:type_name -> innkeeper.agent.v1.ReadListenersRequest
+	34,  // 75: innkeeper.agent.v1.AgentResponse.error:type_name -> innkeeper.agent.v1.AgentError
+	97,  // 76: innkeeper.agent.v1.AgentResponse.read_site_log:type_name -> innkeeper.agent.v1.ReadSiteLogResponse
+	64,  // 77: innkeeper.agent.v1.AgentResponse.read_database_sizes:type_name -> innkeeper.agent.v1.ReadDatabaseSizesResponse
+	66,  // 78: innkeeper.agent.v1.AgentResponse.open_database_tool:type_name -> innkeeper.agent.v1.OpenDatabaseToolResponse
+	82,  // 79: innkeeper.agent.v1.AgentResponse.open_terminal:type_name -> innkeeper.agent.v1.OpenTerminalResponse
+	90,  // 80: innkeeper.agent.v1.AgentResponse.file:type_name -> innkeeper.agent.v1.FileResponse
+	37,  // 81: innkeeper.agent.v1.AgentResponse.read_process_log:type_name -> innkeeper.agent.v1.ReadProcessLogResponse
+	40,  // 82: innkeeper.agent.v1.AgentResponse.restart_process:type_name -> innkeeper.agent.v1.RestartProcessResponse
+	42,  // 83: innkeeper.agent.v1.AgentResponse.run_process:type_name -> innkeeper.agent.v1.RunProcessResponse
+	44,  // 84: innkeeper.agent.v1.AgentResponse.list_process_runs:type_name -> innkeeper.agent.v1.ListProcessRunsResponse
+	46,  // 85: innkeeper.agent.v1.AgentResponse.build_process:type_name -> innkeeper.agent.v1.BuildProcessResponse
+	48,  // 86: innkeeper.agent.v1.AgentResponse.read_process_build:type_name -> innkeeper.agent.v1.ReadProcessBuildResponse
+	50,  // 87: innkeeper.agent.v1.AgentResponse.stop_process_build:type_name -> innkeeper.agent.v1.StopProcessBuildResponse
+	52,  // 88: innkeeper.agent.v1.AgentResponse.read_container_log:type_name -> innkeeper.agent.v1.ReadContainerLogResponse
+	54,  // 89: innkeeper.agent.v1.AgentResponse.restart_container_app:type_name -> innkeeper.agent.v1.RestartContainerAppResponse
+	60,  // 90: innkeeper.agent.v1.AgentResponse.read_volume_sizes:type_name -> innkeeper.agent.v1.ReadVolumeSizesResponse
+	56,  // 91: innkeeper.agent.v1.AgentResponse.update_container_images:type_name -> innkeeper.agent.v1.UpdateContainerImagesResponse
+	58,  // 92: innkeeper.agent.v1.AgentResponse.read_disk_space:type_name -> innkeeper.agent.v1.ReadDiskSpaceResponse
+	68,  // 93: innkeeper.agent.v1.AgentResponse.read_wordpress:type_name -> innkeeper.agent.v1.ReadWordPressResponse
+	72,  // 94: innkeeper.agent.v1.AgentResponse.sign_in_wordpress:type_name -> innkeeper.agent.v1.SignInWordPressResponse
+	77,  // 95: innkeeper.agent.v1.AgentResponse.start_wordpress_job:type_name -> innkeeper.agent.v1.StartWordPressJobResponse
+	79,  // 96: innkeeper.agent.v1.AgentResponse.read_wordpress_job:type_name -> innkeeper.agent.v1.ReadWordPressJobResponse
+	144, // 97: innkeeper.agent.v1.AgentResponse.try_backup_place:type_name -> innkeeper.agent.v1.TryBackupPlaceResponse
+	147, // 98: innkeeper.agent.v1.AgentResponse.start_backup:type_name -> innkeeper.agent.v1.StartBackupResponse
+	150, // 99: innkeeper.agent.v1.AgentResponse.read_backup:type_name -> innkeeper.agent.v1.ReadBackupResponse
+	155, // 100: innkeeper.agent.v1.AgentResponse.list_backup_files:type_name -> innkeeper.agent.v1.ListBackupFilesResponse
+	160, // 101: innkeeper.agent.v1.AgentResponse.start_restore:type_name -> innkeeper.agent.v1.StartRestoreResponse
+	162, // 102: innkeeper.agent.v1.AgentResponse.read_restore:type_name -> innkeeper.agent.v1.ReadRestoreResponse
+	168, // 103: innkeeper.agent.v1.AgentResponse.download_backup:type_name -> innkeeper.agent.v1.DownloadBackupResponse
+	165, // 104: innkeeper.agent.v1.AgentResponse.delete_repository:type_name -> innkeeper.agent.v1.DeleteRepositoryResponse
+	107, // 105: innkeeper.agent.v1.AgentResponse.try_firewall:type_name -> innkeeper.agent.v1.TryFirewallResponse
+	109, // 106: innkeeper.agent.v1.AgentResponse.end_firewall_trial:type_name -> innkeeper.agent.v1.EndFirewallTrialResponse
+	111, // 107: innkeeper.agent.v1.AgentResponse.read_listeners:type_name -> innkeeper.agent.v1.ReadListenersResponse
+	5,   // 108: innkeeper.agent.v1.AgentError.code:type_name -> innkeeper.agent.v1.AgentError.Code
+	1,   // 109: innkeeper.agent.v1.ReadSiteLogRequest.log:type_name -> innkeeper.agent.v1.SiteLog
+	170, // 110: innkeeper.agent.v1.ReadProcessLogRequest.since:type_name -> google.protobuf.Timestamp
+	38,  // 111: innkeeper.agent.v1.ReadProcessLogResponse.lines:type_name -> innkeeper.agent.v1.ProcessLogLine
+	170, // 112: innkeeper.agent.v1.ProcessLogLine.time:type_name -> google.protobuf.Timestamp
+	170, // 113: innkeeper.agent.v1.ListProcessRunsRequest.since:type_name -> google.protobuf.Timestamp
+	62,  // 114: innkeeper.agent.v1.ListProcessRunsResponse.runs:type_name -> innkeeper.agent.v1.ProcessRun
+	170, // 115: innkeeper.agent.v1.ReadProcessBuildRequest.since:type_name -> google.protobuf.Timestamp
+	62,  // 116: innkeeper.agent.v1.ReadProcessBuildResponse.build:type_name -> innkeeper.agent.v1.ProcessRun
+	38,  // 117: innkeeper.agent.v1.ReadProcessBuildResponse.lines:type_name -> innkeeper.agent.v1.ProcessLogLine
+	170, // 118: innkeeper.agent.v1.ReadContainerLogRequest.since:type_name -> google.protobuf.Timestamp
+	38,  // 119: innkeeper.agent.v1.ReadContainerLogResponse.lines:type_name -> innkeeper.agent.v1.ProcessLogLine
+	61,  // 120: innkeeper.agent.v1.ReadVolumeSizesResponse.volumes:type_name -> innkeeper.agent.v1.VolumeSize
+	6,   // 121: innkeeper.agent.v1.ProcessRun.state:type_name -> innkeeper.agent.v1.ProcessRun.State
+	170, // 122: innkeeper.agent.v1.ProcessRun.started_at:type_name -> google.protobuf.Timestamp
+	170, // 123: innkeeper.agent.v1.ProcessRun.ended_at:type_name -> google.protobuf.Timestamp
+	96,  // 124: innkeeper.agent.v1.ReadDatabaseSizesResponse.sizes:type_name -> innkeeper.agent.v1.DatabaseSize
+	170, // 125: innkeeper.agent.v1.OpenDatabaseToolResponse.ticket_expires_at:type_name -> google.protobuf.Timestamp
+	170, // 126: innkeeper.agent.v1.OpenDatabaseToolResponse.session_expires_at:type_name -> google.protobuf.Timestamp
+	69,  // 127: innkeeper.agent.v1.ReadWordPressResponse.plugins:type_name -> innkeeper.agent.v1.WordPressExtension
+	69,  // 128: innkeeper.agent.v1.ReadWordPressResponse.themes:type_name -> innkeeper.agent.v1.WordPressExtension
+	70,  // 129: innkeeper.agent.v1.ReadWordPressResponse.administrators:type_name -> innkeeper.agent.v1.WordPressAdministrator
+	170, // 130: innkeeper.agent.v1.SignInWordPressResponse.expires_at:type_name -> google.protobuf.Timestamp
+	74,  // 131: innkeeper.agent.v1.StartWordPressJobRequest.update:type_name -> innkeeper.agent.v1.WordPressUpdate
+	75,  // 132: innkeeper.agent.v1.StartWordPressJobRequest.undo:type_name -> innkeeper.agent.v1.WordPressUndo
+	76,  // 133: innkeeper.agent.v1.StartWordPressJobRequest.move:type_name -> innkeeper.agent.v1.WordPressMove
+	80,  // 134: innkeeper.agent.v1.ReadWordPressJobResponse.job:type_name -> innkeeper.agent.v1.WordPressJob
+	170, // 135: innkeeper.agent.v1.ReadWordPressJobResponse.copy_made_at:type_name -> google.protobuf.Timestamp
+	7,   // 136: innkeeper.agent.v1.WordPressJob.state:type_name -> innkeeper.agent.v1.WordPressJob.State
+	170, // 137: innkeeper.agent.v1.WordPressJob.started_at:type_name -> google.protobuf.Timestamp
+	170, // 138: innkeeper.agent.v1.WordPressJob.ended_at:type_name -> google.protobuf.Timestamp
+	92,  // 139: innkeeper.agent.v1.OpenTerminalRequest.size:type_name -> innkeeper.agent.v1.TerminalSize
+	84,  // 140: innkeeper.agent.v1.FileRequest.list:type_name -> innkeeper.agent.v1.FilePath
+	84,  // 141: innkeeper.agent.v1.FileRequest.make_directory:type_name -> innkeeper.agent.v1.FilePath
+	85,  // 142: innkeeper.agent.v1.FileRequest.rename:type_name -> innkeeper.agent.v1.RenameFile
+	86,  // 143: innkeeper.agent.v1.FileRequest.remove:type_name -> innkeeper.agent.v1.RemoveFile
+	87,  // 144: innkeeper.agent.v1.FileRequest.change_mode:type_name -> innkeeper.agent.v1.ChangeFileMode
+	88,  // 145: innkeeper.agent.v1.FileRequest.read:type_name -> innkeeper.agent.v1.ReadFile
+	89,  // 146: innkeeper.agent.v1.FileRequest.write:type_name -> innkeeper.agent.v1.WriteFile
+	91,  // 147: innkeeper.agent.v1.FileResponse.entries:type_name -> innkeeper.agent.v1.FileEntry
+	91,  // 148: innkeeper.agent.v1.FileResponse.entry:type_name -> innkeeper.agent.v1.FileEntry
+	170, // 149: innkeeper.agent.v1.FileEntry.modified:type_name -> google.protobuf.Timestamp
+	95,  // 150: innkeeper.agent.v1.TunnelRequest.end:type_name -> innkeeper.agent.v1.TunnelEnd
+	92,  // 151: innkeeper.agent.v1.TunnelResponse.size:type_name -> innkeeper.agent.v1.TerminalSize
+	99,  // 152: innkeeper.agent.v1.DesiredState.objects:type_name -> innkeeper.agent.v1.DesiredObject
+	100, // 153: innkeeper.agent.v1.DesiredObject.account:type_name -> innkeeper.agent.v1.AccountSpec
+	112, // 154: innkeeper.agent.v1.DesiredObject.edge:type_name -> innkeeper.agent.v1.EdgeSpec
+	113, // 155: innkeeper.agent.v1.DesiredObject.site:type_name -> innkeeper.agent.v1.SiteSpec
+	117, // 156: innkeeper.agent.v1.DesiredObject.database:type_name -> innkeeper.agent.v1.DatabaseSpec
+	118, // 157: innkeeper.agent.v1.DesiredObject.database_user:type_name -> innkeeper.agent.v1.DatabaseUserSpec
+	119, // 158: innkeeper.agent.v1.DesiredObject.database_tools:type_name -> innkeeper.agent.v1.DatabaseToolsSpec
+	120, // 159: innkeeper.agent.v1.DesiredObject.process:type_name -> innkeeper.agent.v1.ProcessSpec
+	126, // 160: innkeeper.agent.v1.DesiredObject.container_app:type_name -> innkeeper.agent.v1.ContainerAppSpec
+	123, // 161: innkeeper.agent.v1.DesiredObject.app_installation:type_name -> innkeeper.agent.v1.AppInstallationSpec
+	102, // 162: innkeeper.agent.v1.DesiredObject.firewall:type_name -> innkeeper.agent.v1.FirewallSpec
+	103, // 163: innkeeper.agent.v1.DesiredObject.guard:type_name -> innkeeper.agent.v1.GuardSpec
+	137, // 164: innkeeper.agent.v1.AccountSpec.limits:type_name -> innkeeper.agent.v1.AccountLimits
+	101, // 165: innkeeper.agent.v1.AccountSpec.ssh_keys:type_name -> innkeeper.agent.v1.SshKey
+	105, // 166: innkeeper.agent.v1.FirewallSpec.ports:type_name -> innkeeper.agent.v1.FirewallPort
+	170, // 167: innkeeper.agent.v1.FirewallSpec.chosen_at:type_name -> google.protobuf.Timestamp
+	104, // 168: innkeeper.agent.v1.GuardSpec.bans:type_name -> innkeeper.agent.v1.GuardBan
+	170, // 169: innkeeper.agent.v1.GuardBan.until:type_name -> google.protobuf.Timestamp
+	175, // 170: innkeeper.agent.v1.FirewallPort.protocol:type_name -> innkeeper.firewall.v1.Protocol
+	102, // 171: innkeeper.agent.v1.TryFirewallRequest.spec:type_name -> innkeeper.agent.v1.FirewallSpec
+	171, // 172: innkeeper.agent.v1.TryFirewallRequest.back_after:type_name -> google.protobuf.Duration
+	174, // 173: innkeeper.agent.v1.ReadListenersResponse.listeners:type_name -> innkeeper.firewall.v1.Listener
+	116, // 174: innkeeper.agent.v1.SiteSpec.domains:type_name -> innkeeper.agent.v1.SiteDomain
+	115, // 175: innkeeper.agent.v1.SiteSpec.php:type_name -> innkeeper.agent.v1.PhpSpec
+	114, // 176: innkeeper.agent.v1.SiteSpec.path_routes:type_name -> innkeeper.agent.v1.SitePathRoute
+	136, // 177: innkeeper.agent.v1.DatabaseUserSpec.grants:type_name -> innkeeper.agent.v1.DatabaseGrantSpec
+	121, // 178: innkeeper.agent.v1.ProcessSpec.environment:type_name -> innkeeper.agent.v1.EnvironmentEntry
+	122, // 179: innkeeper.agent.v1.EnvironmentEntry.value:type_name -> innkeeper.agent.v1.SealedValue
+	122, // 180: innkeeper.agent.v1.AppInstallationSpec.database_password:type_name -> innkeeper.agent.v1.SealedValue
+	124, // 181: innkeeper.agent.v1.AppInstallationSpec.wordpress:type_name -> innkeeper.agent.v1.WordPressInstallation
+	125, // 182: innkeeper.agent.v1.AppInstallationSpec.laravel:type_name -> innkeeper.agent.v1.LaravelInstallation
+	127, // 183: innkeeper.agent.v1.ContainerAppSpec.services:type_name -> innkeeper.agent.v1.ContainerServiceSpec
+	135, // 184: innkeeper.agent.v1.ContainerAppSpec.registry_logins:type_name -> innkeeper.agent.v1.RegistryLoginSpec
+	128, // 185: innkeeper.agent.v1.ContainerServiceSpec.entrypoint:type_name -> innkeeper.agent.v1.StringList
+	128, // 186: innkeeper.agent.v1.ContainerServiceSpec.command:type_name -> innkeeper.agent.v1.StringList
+	129, // 187: innkeeper.agent.v1.ContainerServiceSpec.environment:type_name -> innkeeper.agent.v1.ContainerVariable
+	130, // 188: innkeeper.agent.v1.ContainerServiceSpec.ports:type_name -> innkeeper.agent.v1.ContainerPort
+	131, // 189: innkeeper.agent.v1.ContainerServiceSpec.mounts:type_name -> innkeeper.agent.v1.ContainerMount
+	132, // 190: innkeeper.agent.v1.ContainerServiceSpec.files:type_name -> innkeeper.agent.v1.ContainerFile
+	133, // 191: innkeeper.agent.v1.ContainerServiceSpec.depends_on:type_name -> innkeeper.agent.v1.ContainerDependency
+	134, // 192: innkeeper.agent.v1.ContainerServiceSpec.health_check:type_name -> innkeeper.agent.v1.ContainerHealthCheck
+	122, // 193: innkeeper.agent.v1.ContainerVariable.parts:type_name -> innkeeper.agent.v1.SealedValue
+	122, // 194: innkeeper.agent.v1.RegistryLoginSpec.password:type_name -> innkeeper.agent.v1.SealedValue
+	171, // 195: innkeeper.agent.v1.Welcome.heartbeat_interval:type_name -> google.protobuf.Duration
+	142, // 196: innkeeper.agent.v1.BackupPlace.s3:type_name -> innkeeper.agent.v1.S3BackupPlace
+	141, // 197: innkeeper.agent.v1.TryBackupPlaceRequest.place:type_name -> innkeeper.agent.v1.BackupPlace
+	141, // 198: innkeeper.agent.v1.StartBackupRequest.place:type_name -> innkeeper.agent.v1.BackupPlace
+	146, // 199: innkeeper.agent.v1.StartBackupRequest.keep:type_name -> innkeeper.agent.v1.BackupRetention
+	141, // 200: innkeeper.agent.v1.StartOwnBackupRequest.place:type_name -> innkeeper.agent.v1.BackupPlace
+	146, // 201: innkeeper.agent.v1.StartOwnBackupRequest.keep:type_name -> innkeeper.agent.v1.BackupRetention
+	151, // 202: innkeeper.agent.v1.ReadBackupResponse.result:type_name -> innkeeper.agent.v1.BackupResult
+	152, // 203: innkeeper.agent.v1.BackupResult.snapshots:type_name -> innkeeper.agent.v1.SnapshotList
+	152, // 204: innkeeper.agent.v1.BackupResult.removed:type_name -> innkeeper.agent.v1.SnapshotList
+	141, // 205: innkeeper.agent.v1.BackupSource.place:type_name -> innkeeper.agent.v1.BackupPlace
+	153, // 206: innkeeper.agent.v1.ListBackupFilesRequest.source:type_name -> innkeeper.agent.v1.BackupSource
+	156, // 207: innkeeper.agent.v1.ListBackupFilesResponse.files:type_name -> innkeeper.agent.v1.BackupFile
+	2,   // 208: innkeeper.agent.v1.BackupFile.type:type_name -> innkeeper.agent.v1.BackupFileType
+	170, // 209: innkeeper.agent.v1.BackupFile.modified_at:type_name -> google.protobuf.Timestamp
+	153, // 210: innkeeper.agent.v1.StartRestoreRequest.source:type_name -> innkeeper.agent.v1.BackupSource
+	158, // 211: innkeeper.agent.v1.StartRestoreRequest.items:type_name -> innkeeper.agent.v1.RestoreItem
+	159, // 212: innkeeper.agent.v1.RestoreItem.database:type_name -> innkeeper.agent.v1.RestoreDatabase
+	163, // 213: innkeeper.agent.v1.ReadRestoreResponse.result:type_name -> innkeeper.agent.v1.RestoreResult
+	141, // 214: innkeeper.agent.v1.DeleteRepositoryRequest.place:type_name -> innkeeper.agent.v1.BackupPlace
+	153, // 215: innkeeper.agent.v1.DownloadBackupRequest.source:type_name -> innkeeper.agent.v1.BackupSource
+	167, // 216: innkeeper.agent.v1.DownloadBackupRequest.database:type_name -> innkeeper.agent.v1.BackupDatabase
+	2,   // 217: innkeeper.agent.v1.DownloadBackupResponse.type:type_name -> innkeeper.agent.v1.BackupFileType
+	8,   // 218: innkeeper.agent.v1.EnrollmentService.Enroll:input_type -> innkeeper.agent.v1.EnrollRequest
+	10,  // 219: innkeeper.agent.v1.AgentService.Connect:input_type -> innkeeper.agent.v1.ConnectRequest
+	139, // 220: innkeeper.agent.v1.AgentService.RenewCertificate:input_type -> innkeeper.agent.v1.RenewCertificateRequest
+	93,  // 221: innkeeper.agent.v1.AgentService.Tunnel:input_type -> innkeeper.agent.v1.TunnelRequest
+	9,   // 222: innkeeper.agent.v1.EnrollmentService.Enroll:output_type -> innkeeper.agent.v1.EnrollResponse
+	31,  // 223: innkeeper.agent.v1.AgentService.Connect:output_type -> innkeeper.agent.v1.ConnectResponse
+	140, // 224: innkeeper.agent.v1.AgentService.RenewCertificate:output_type -> innkeeper.agent.v1.RenewCertificateResponse
+	94,  // 225: innkeeper.agent.v1.AgentService.Tunnel:output_type -> innkeeper.agent.v1.TunnelResponse
+	222, // [222:226] is the sub-list for method output_type
+	218, // [218:222] is the sub-list for method input_type
+	218, // [218:218] is the sub-list for extension type_name
+	218, // [218:218] is the sub-list for extension extendee
+	0,   // [0:218] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_agent_v1_agent_proto_init() }
@@ -1536,25 +14179,144 @@ func file_innkeeper_agent_v1_agent_proto_init() {
 		(*ConnectRequest_FactsChanged)(nil),
 		(*ConnectRequest_DesiredAck)(nil),
 		(*ConnectRequest_ObjectStatus)(nil),
+		(*ConnectRequest_Response)(nil),
+		(*ConnectRequest_Metrics)(nil),
+		(*ConnectRequest_SignIns)(nil),
 	}
-	file_innkeeper_agent_v1_agent_proto_msgTypes[7].OneofWrappers = []any{
+	file_innkeeper_agent_v1_agent_proto_msgTypes[17].OneofWrappers = []any{
 		(*ObjectStatus_Edge)(nil),
+		(*ObjectStatus_ContainerApp)(nil),
+		(*ObjectStatus_Firewall)(nil),
 	}
-	file_innkeeper_agent_v1_agent_proto_msgTypes[9].OneofWrappers = []any{
+	file_innkeeper_agent_v1_agent_proto_msgTypes[23].OneofWrappers = []any{
 		(*ConnectResponse_Welcome)(nil),
 		(*ConnectResponse_DesiredState)(nil),
+		(*ConnectResponse_Request)(nil),
 	}
-	file_innkeeper_agent_v1_agent_proto_msgTypes[11].OneofWrappers = []any{
+	file_innkeeper_agent_v1_agent_proto_msgTypes[24].OneofWrappers = []any{
+		(*AgentRequest_ReadSiteLog)(nil),
+		(*AgentRequest_ReadDatabaseSizes)(nil),
+		(*AgentRequest_OpenDatabaseTool)(nil),
+		(*AgentRequest_OpenTerminal)(nil),
+		(*AgentRequest_File)(nil),
+		(*AgentRequest_ReadProcessLog)(nil),
+		(*AgentRequest_RestartProcess)(nil),
+		(*AgentRequest_RunProcess)(nil),
+		(*AgentRequest_ListProcessRuns)(nil),
+		(*AgentRequest_BuildProcess)(nil),
+		(*AgentRequest_ReadProcessBuild)(nil),
+		(*AgentRequest_StopProcessBuild)(nil),
+		(*AgentRequest_ReadContainerLog)(nil),
+		(*AgentRequest_RestartContainerApp)(nil),
+		(*AgentRequest_ReadVolumeSizes)(nil),
+		(*AgentRequest_UpdateContainerImages)(nil),
+		(*AgentRequest_ReadDiskSpace)(nil),
+		(*AgentRequest_ReadWordpress)(nil),
+		(*AgentRequest_SignInWordpress)(nil),
+		(*AgentRequest_StartWordpressJob)(nil),
+		(*AgentRequest_ReadWordpressJob)(nil),
+		(*AgentRequest_TryBackupPlace)(nil),
+		(*AgentRequest_StartBackup)(nil),
+		(*AgentRequest_ReadBackup)(nil),
+		(*AgentRequest_ListBackupFiles)(nil),
+		(*AgentRequest_StartRestore)(nil),
+		(*AgentRequest_ReadRestore)(nil),
+		(*AgentRequest_DownloadBackup)(nil),
+		(*AgentRequest_StartOwnBackup)(nil),
+		(*AgentRequest_DeleteRepository)(nil),
+		(*AgentRequest_TryFirewall)(nil),
+		(*AgentRequest_EndFirewallTrial)(nil),
+		(*AgentRequest_ReadListeners)(nil),
+	}
+	file_innkeeper_agent_v1_agent_proto_msgTypes[25].OneofWrappers = []any{
+		(*AgentResponse_Error)(nil),
+		(*AgentResponse_ReadSiteLog)(nil),
+		(*AgentResponse_ReadDatabaseSizes)(nil),
+		(*AgentResponse_OpenDatabaseTool)(nil),
+		(*AgentResponse_OpenTerminal)(nil),
+		(*AgentResponse_File)(nil),
+		(*AgentResponse_ReadProcessLog)(nil),
+		(*AgentResponse_RestartProcess)(nil),
+		(*AgentResponse_RunProcess)(nil),
+		(*AgentResponse_ListProcessRuns)(nil),
+		(*AgentResponse_BuildProcess)(nil),
+		(*AgentResponse_ReadProcessBuild)(nil),
+		(*AgentResponse_StopProcessBuild)(nil),
+		(*AgentResponse_ReadContainerLog)(nil),
+		(*AgentResponse_RestartContainerApp)(nil),
+		(*AgentResponse_ReadVolumeSizes)(nil),
+		(*AgentResponse_UpdateContainerImages)(nil),
+		(*AgentResponse_ReadDiskSpace)(nil),
+		(*AgentResponse_ReadWordpress)(nil),
+		(*AgentResponse_SignInWordpress)(nil),
+		(*AgentResponse_StartWordpressJob)(nil),
+		(*AgentResponse_ReadWordpressJob)(nil),
+		(*AgentResponse_TryBackupPlace)(nil),
+		(*AgentResponse_StartBackup)(nil),
+		(*AgentResponse_ReadBackup)(nil),
+		(*AgentResponse_ListBackupFiles)(nil),
+		(*AgentResponse_StartRestore)(nil),
+		(*AgentResponse_ReadRestore)(nil),
+		(*AgentResponse_DownloadBackup)(nil),
+		(*AgentResponse_DeleteRepository)(nil),
+		(*AgentResponse_TryFirewall)(nil),
+		(*AgentResponse_EndFirewallTrial)(nil),
+		(*AgentResponse_ReadListeners)(nil),
+	}
+	file_innkeeper_agent_v1_agent_proto_msgTypes[54].OneofWrappers = []any{}
+	file_innkeeper_agent_v1_agent_proto_msgTypes[65].OneofWrappers = []any{
+		(*StartWordPressJobRequest_Update)(nil),
+		(*StartWordPressJobRequest_Undo)(nil),
+		(*StartWordPressJobRequest_Move)(nil),
+	}
+	file_innkeeper_agent_v1_agent_proto_msgTypes[75].OneofWrappers = []any{
+		(*FileRequest_List)(nil),
+		(*FileRequest_MakeDirectory)(nil),
+		(*FileRequest_Rename)(nil),
+		(*FileRequest_Remove)(nil),
+		(*FileRequest_ChangeMode)(nil),
+		(*FileRequest_Read)(nil),
+		(*FileRequest_Write)(nil),
+	}
+	file_innkeeper_agent_v1_agent_proto_msgTypes[91].OneofWrappers = []any{
 		(*DesiredObject_Account)(nil),
 		(*DesiredObject_Edge)(nil),
+		(*DesiredObject_Site)(nil),
+		(*DesiredObject_Database)(nil),
+		(*DesiredObject_DatabaseUser)(nil),
+		(*DesiredObject_DatabaseTools)(nil),
+		(*DesiredObject_Process)(nil),
+		(*DesiredObject_ContainerApp)(nil),
+		(*DesiredObject_AppInstallation)(nil),
+		(*DesiredObject_Firewall)(nil),
+		(*DesiredObject_Guard)(nil),
 	}
+	file_innkeeper_agent_v1_agent_proto_msgTypes[115].OneofWrappers = []any{
+		(*AppInstallationSpec_Wordpress)(nil),
+		(*AppInstallationSpec_Laravel)(nil),
+	}
+	file_innkeeper_agent_v1_agent_proto_msgTypes[133].OneofWrappers = []any{
+		(*BackupPlace_Directory)(nil),
+		(*BackupPlace_S3)(nil),
+	}
+	file_innkeeper_agent_v1_agent_proto_msgTypes[136].OneofWrappers = []any{}
+	file_innkeeper_agent_v1_agent_proto_msgTypes[150].OneofWrappers = []any{
+		(*RestoreItem_File)(nil),
+		(*RestoreItem_Database)(nil),
+		(*RestoreItem_ContainerApp)(nil),
+	}
+	file_innkeeper_agent_v1_agent_proto_msgTypes[158].OneofWrappers = []any{
+		(*DownloadBackupRequest_Path)(nil),
+		(*DownloadBackupRequest_Database)(nil),
+	}
+	file_innkeeper_agent_v1_agent_proto_msgTypes[160].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_agent_v1_agent_proto_rawDesc), len(file_innkeeper_agent_v1_agent_proto_rawDesc)),
-			NumEnums:      1,
-			NumMessages:   18,
+			NumEnums:      8,
+			NumMessages:   161,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

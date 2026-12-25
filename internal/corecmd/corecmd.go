@@ -11,29 +11,47 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"net"
+	"net/netip"
 	"net/url"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
 	"connectrpc.com/connect/v2"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
+	catalogfiles "github.com/yacineoualid/innkeeper/catalog"
+	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	setupv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/setup/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
+	"github.com/yacineoualid/innkeeper/internal/backups"
 	"github.com/yacineoualid/innkeeper/internal/core"
+	"github.com/yacineoualid/innkeeper/internal/download"
 	"github.com/yacineoualid/innkeeper/internal/edges"
+	"github.com/yacineoualid/innkeeper/internal/firewall"
+	"github.com/yacineoualid/innkeeper/internal/guard"
 	"github.com/yacineoualid/innkeeper/internal/hosting"
+	"github.com/yacineoualid/innkeeper/internal/hosting/catalog"
+	"github.com/yacineoualid/innkeeper/internal/hosting/site"
 	"github.com/yacineoualid/innkeeper/internal/identity"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/logging"
+	"github.com/yacineoualid/innkeeper/internal/monitor"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
+	"github.com/yacineoualid/innkeeper/internal/notices"
 	"github.com/yacineoualid/innkeeper/internal/secrets"
 	"github.com/yacineoualid/innkeeper/internal/setup"
 	"github.com/yacineoualid/innkeeper/internal/store"
+	"github.com/yacineoualid/innkeeper/internal/store/db"
 	"github.com/yacineoualid/innkeeper/internal/version"
 	"github.com/yacineoualid/innkeeper/web"
 )
@@ -52,15 +70,30 @@ const usage = `innkeeper-core is the Innkeeper control plane.
 Usage:
   innkeeper-core [flags]             Serve the API and the web app
   innkeeper-core setup-url [flags]   Print a new setup URL for the first administrator
-  innkeeper-core recovery-url --email ADDRESS [flags]
-                                     Print a one-time link that lets the account add a new
-                                     passkey, valid for one hour
+  innkeeper-core recovery-url --email ADDRESS|--owner [flags]
+                                     Print a one-time link that lets the account, or the
+                                     installation's first owner, add a new passkey, valid
+                                     for one hour
   innkeeper-core join-token --roles ROLE,...|all [flags]
                                      Print a token that adds a server to the installation,
                                      valid for one hour: run "innkeeperd join TOKEN" on it
-  innkeeper-core setup-answers --file FILE [--s3-secret-file FILE] [--ai-key-file FILE] [flags]
+  innkeeper-core setup-answers --file FILE [--s3-secret-file FILE] [--ai-key-file FILE]
+                               [--smtp-password-file FILE] [flags]
                                      Store the setup wizard's answers from a YAML file
                                      ("-" for standard input)
+  innkeeper-core recovery-kit [flags]
+                                     Print the recovery kit, which opens the backups when the
+                                     server is lost: keep it elsewhere
+  innkeeper-core backup-access --project NAME [flags]
+                                     Print what restic needs to open a project's backups,
+                                     with their password
+  innkeeper-core guard unban ADDRESS [flags]
+                                     Let an address in again that was banned after failed
+                                     sign-ins
+  innkeeper-core restore --kit FILE [--repository PLACE] [--s3-secret-file FILE] [flags]
+                                     Put Innkeeper back from its own backup, as root: on a new
+                                     server, with all its projects, or on the same one if its
+                                     database is lost
 
 Settings come from flags, then environment variables, then the file %s.
 
@@ -81,19 +114,33 @@ type options struct {
 	keyFile      string
 	agentListen  string
 	agentAddress string
+	withoutCopy  bool
 	showVersion  bool
+	edgeSocket   string
 	email        string // recovery-url only
+	owner        bool   // recovery-url only
 	roles        string // join-token only
 	answersFile  string // setup-answers only
 	s3SecretFile string // setup-answers only
 	aiKeyFile    string // setup-answers only
+	smtpFile     string // setup-answers only
+	project      string // backup-access only
+	restore      restoreOptions
 }
 
 // Run runs innkeeper-core with args and returns the exit code.
 func Run(args []string, stdout, stderr io.Writer) int {
 	sub := "serve"
-	if len(args) > 0 && slices.Contains([]string{"setup-url", "recovery-url", "join-token", "setup-answers"}, args[0]) {
+	if len(args) > 0 && slices.Contains([]string{"setup-url", "recovery-url", "join-token", "setup-answers", "backup-access", "recovery-kit", "guard", "restore", restoreStep}, args[0]) {
 		sub, args = args[0], args[1:]
+	}
+	var unban string
+	if sub == "guard" {
+		if len(args) < 2 || args[0] != "unban" || strings.HasPrefix(args[1], "-") {
+			fmt.Fprintln(stderr, "innkeeper-core: guard needs unban and an address, such as guard unban 192.0.2.7")
+			return 2
+		}
+		unban, args = args[1], args[2:]
 	}
 
 	// The environment file may set the defaults of the other flags, so it
@@ -128,6 +175,8 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	fs.StringVar(&o.listen, "listen", env.get("INNKEEPER_LISTEN", core.DefaultListen), "address of the web UI and API listener (INNKEEPER_LISTEN)")
 	fs.StringVar(&o.tlsCert, "tls-cert", env.get("INNKEEPER_TLS_CERT", ""), "TLS certificate file, required off loopback (INNKEEPER_TLS_CERT)")
 	fs.StringVar(&o.tlsKey, "tls-key", env.get("INNKEEPER_TLS_KEY", ""), "TLS private key file (INNKEEPER_TLS_KEY)")
+	fs.StringVar(&o.edgeSocket, "edge-socket", env.get("INNKEEPER_EDGE_SOCKET", edgeSocket()),
+		"Unix socket where the edge hands over the panel's requests; empty for none (INNKEEPER_EDGE_SOCKET)")
 	fs.StringVar(&o.keyFile, "key-file", env.get("INNKEEPER_KEY_FILE", DefaultKeyFile),
 		"key-encryption key that seals the internal CA's key; made at the first start, back it up (INNKEEPER_KEY_FILE)")
 	fs.StringVar(&o.agentListen, "agent-listen", env.get("INNKEEPER_AGENT_LISTEN", nodes.DefaultAgentListen),
@@ -135,11 +184,14 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	fs.StringVar(&o.agentAddress, "agent-address", env.get("INNKEEPER_AGENT_ADDRESS", ""),
 		"host:port that servers dial to reach the agent listener; defaults to the public URL's host on port "+
 			nodes.DefaultAgentPort+" (INNKEEPER_AGENT_ADDRESS)")
+	fs.BoolVar(&o.withoutCopy, "migrate-without-copy", env.get("INNKEEPER_MIGRATE_WITHOUT_COPY", "") == "yes",
+		"update the database's tables even if it cannot be copied first (INNKEEPER_MIGRATE_WITHOUT_COPY=yes)")
 	fs.StringVar(&o.logLevel, "log-level", env.get("INNKEEPER_LOG_LEVEL", "info"), "log level: debug, info, warn or error")
 	fs.StringVar(&o.logFormat, "log-format", env.get("INNKEEPER_LOG_FORMAT", "text"), "log format: text or json")
 	fs.BoolVar(&o.showVersion, "version", false, "print the version and exit")
 	if sub == "recovery-url" {
 		fs.StringVar(&o.email, "email", "", "recovery-url: email address of the account to recover")
+		fs.BoolVar(&o.owner, "owner", false, "recovery-url: the account of who has been an owner the longest")
 	}
 	if sub == "join-token" {
 		fs.StringVar(&o.roles, "roles", "", "join-token: comma-separated roles of the new server, or all: "+strings.Join(nodes.RoleIDs(), ", "))
@@ -148,6 +200,16 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		fs.StringVar(&o.answersFile, "file", "", "setup-answers: YAML file of answers, or - for standard input")
 		fs.StringVar(&o.s3SecretFile, "s3-secret-file", "", "setup-answers: file holding the S3 secret key")
 		fs.StringVar(&o.aiKeyFile, "ai-key-file", "", "setup-answers: file holding the AI provider's key")
+		fs.StringVar(&o.smtpFile, "smtp-password-file", "", "setup-answers: file holding the email relay's password")
+	}
+	if sub == "backup-access" {
+		fs.StringVar(&o.project, "project", "", "backup-access: name of the project")
+	}
+	if sub == "restore" {
+		o.restore.flags(fs)
+	}
+	if sub == restoreStep {
+		fs.BoolVar(&o.restore.follow, "follow", false, "say how the projects come back")
 	}
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -163,8 +225,8 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stdout, "innkeeper-core", version.Get())
 		return 0
 	}
-	if sub == "recovery-url" && strings.TrimSpace(o.email) == "" {
-		fmt.Fprintln(stderr, "innkeeper-core: recovery-url needs --email")
+	if sub == "recovery-url" && (strings.TrimSpace(o.email) == "") != o.owner {
+		fmt.Fprintln(stderr, "innkeeper-core: recovery-url needs --email or --owner")
 		return 2
 	}
 	if sub == "join-token" && strings.TrimSpace(o.roles) == "" {
@@ -175,8 +237,14 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "innkeeper-core: setup-answers needs --file, such as --file setup.yaml")
 		return 2
 	}
+	if sub == "backup-access" && strings.TrimSpace(o.project) == "" {
+		fmt.Fprintln(stderr, "innkeeper-core: backup-access needs --project, such as --project alice")
+		return 2
+	}
+	// A restore does not serve the panel, whose settings may be what is damaged.
+	restores := sub == "restore" || sub == restoreStep
 	if o.publicURL == "" {
-		if o.tlsCert != "" {
+		if o.tlsCert != "" && !restores {
 			fmt.Fprintln(stderr, "innkeeper-core: set --public-url when TLS is on")
 			return 2
 		}
@@ -217,17 +285,70 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		return joinToken(ctx, o, log, stdout)
 	case "setup-answers":
 		return setupAnswers(ctx, o, log, os.Stdin, stdout)
+	case "guard":
+		return guardUnban(ctx, o, unban, log, stdout)
+	case "backup-access":
+		return backupAccess(ctx, o, log, stdout)
+	case "recovery-kit":
+		return recoveryKit(ctx, o, log, stdout)
+	case "restore":
+		return restore(ctx, o, stdout, stderr)
+	case restoreStep:
+		return restoreDatabase(ctx, o, log, os.Stdin, stdout)
 	}
 	return serve(ctx, o, log)
 }
 
-// openStore connects to the database and applies migrations.
+// edgeUser is the user that the edge's package makes and runs it as.
+const edgeUser = "innkeeper-edge"
+
+// edgeSocket is the edge's socket in the folder that systemd makes for it;
+// without systemd there is none.
+func edgeSocket() string {
+	if d := os.Getenv("RUNTIME_DIRECTORY"); d != "" {
+		return filepath.Join(d, "edge.sock")
+	}
+	return ""
+}
+
+// panelHost is the host name of the panel's address; empty for localhost and
+// for an IP address, which are no names.
+func panelHost(publicURL string) string {
+	u, err := url.Parse(publicURL)
+	if err != nil {
+		return ""
+	}
+	h, err := site.CleanHost(u.Hostname())
+	if err != nil {
+		return ""
+	}
+	return h
+}
+
+// stateDir is the control plane's own folder: systemd's, or where its key is.
+func stateDir(o options) string {
+	if d := os.Getenv("STATE_DIRECTORY"); d != "" {
+		return d
+	}
+	return filepath.Dir(o.keyFile)
+}
+
+// openStore connects to the database and applies migrations, after it copied
+// what they are about to change.
 func openStore(ctx context.Context, o options, log *slog.Logger) (*store.Store, error) {
 	connectCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	st, err := store.Open(connectCtx, o.databaseURL)
 	if err != nil {
 		return nil, err
+	}
+	if err := st.CopyBeforeMigrate(ctx, o.databaseURL, filepath.Join(stateDir(o), "copies"), time.Now(), log); err != nil {
+		if !o.withoutCopy {
+			st.Close()
+			return nil, fmt.Errorf("this version changes the database, which could not be copied before that: %w. "+
+				"To go on without a copy, start it once with INNKEEPER_MIGRATE_WITHOUT_COPY=yes", err)
+		}
+		log.Warn("the database is changed without a copy of it", "error", err)
 	}
 	if err := st.Migrate(ctx, log); err != nil {
 		st.Close()
@@ -257,6 +378,115 @@ func openIdentity(ctx context.Context, o options, log *slog.Logger) (*store.Stor
 	return st, svc, nil
 }
 
+// services are the control plane's: serve runs them, and restoreDatabase uses
+// what they know of a database that was put back.
+type services struct {
+	jobs    *jobs.Runner
+	nodes   *nodes.Service
+	hosting *hosting.Service
+	backups *backups.Service
+	setup   *setup.Service
+	monitor *monitor.Service
+
+	firewall *firewall.Service
+	guard    *guard.Service
+}
+
+func newServices(ctx context.Context, o options, st *store.Store, keyring *secrets.Keyring, log *slog.Logger) (*services, error) {
+	runner, err := jobs.New(st, jobs.Config{}, log)
+	if err != nil {
+		return nil, err
+	}
+	nodeSvc, err := nodes.New(ctx, st, keyring, nodes.Config{AgentAddress: o.agentAddress}, log)
+	if err != nil {
+		return nil, err
+	}
+	apps, err := catalog.Load(ctx, catalogfiles.Files)
+	if err != nil {
+		return nil, err
+	}
+	var backupSvc *backups.Service
+	hostingSvc := hosting.New(st, nodeSvc, runner, hosting.Config{
+		Keyring: keyring, Catalog: apps, BackedUp: backups.HasPlace, WakeBackups: func() { backupSvc.Wake() },
+		PanelHost: panelHost(o.publicURL),
+	}, log)
+	edgeSvc := edges.New(st, nodeSvc, log)
+	edgeSvc.Register(nodeSvc)
+	noticeSvc := notices.New(st, notices.Config{Keyring: keyring, Events: runner, PublicURL: o.publicURL}, log)
+	backupSvc = backups.New(st, backups.Config{
+		PublicURL: o.publicURL, Projects: hostingSvc,
+		Notify: func(ctx context.Context, tx pgx.Tx, q *db.Queries, subject, text string) (bool, error) {
+			return noticeSvc.Send(ctx, tx, q, notices.Notice{Subject: subject, Text: text})
+		},
+		DumpDatabase: func(ctx context.Context, file string) error { return store.Dump(ctx, o.databaseURL, file) },
+		KeyFile:      o.keyFile, HandoverDir: filepath.Join(stateDir(o), "backup"),
+		Keyring: keyring, Ask: nodeSvc.Ask, AddDatabase: hostingSvc.AddDatabaseCopy,
+		OpenTunnel: func(ctx context.Context, node uuid.UUID, req *agentv1.AgentRequest, timeout time.Duration) (download.Tunnel, *agentv1.AgentResponse, error) {
+			t, resp, err := nodeSvc.OpenTunnel(ctx, node, req, timeout)
+			if t == nil {
+				return nil, resp, err
+			}
+			return t, resp, err
+		},
+	}, log)
+	setupSvc := setup.New(st, keyring, setup.Config{PublicURL: o.publicURL, Events: runner, TryBackups: backupSvc.TryPlace, SendTestEmail: noticeSvc.SendTest, TryWatchdog: monitor.CallWatchdog}, log)
+	if err := runner.Subscribe(slices.Concat(hostingSvc.Subscribers(), edgeSvc.Subscribers(), noticeSvc.Subscribers())...); err != nil {
+		return nil, err
+	}
+	monitorSvc := monitor.New(st, monitor.Config{
+		PublicURL: o.publicURL,
+		Notify: func(ctx context.Context, tx pgx.Tx, q *db.Queries, subject, text string) (bool, error) {
+			return noticeSvc.Send(ctx, tx, q, notices.Notice{Subject: subject, Text: text})
+		},
+		SiteChanged: func(ctx context.Context, tx pgx.Tx, site uuid.UUID) error {
+			return runner.Publish(ctx, tx, jobs.Event{Type: hosting.EventSiteChanged, Subject: site.String()})
+		},
+	}, log)
+	nodeSvc.OnMetrics(monitorSvc.Record)
+	firewallSvc := firewall.New(st, nodeSvc, firewall.Config{PanelPort: publicPort(o.listen), AgentPort: publicPort(o.agentListen)}, log)
+	nodeSvc.OnConnect(firewallSvc.Sync)
+	guardSvc := guard.New(st, guard.Config{
+		Notify: nodeSvc.Notify, Ports: publicPorts(o),
+		SiteChanged: func(ctx context.Context, tx pgx.Tx, site uuid.UUID) error {
+			return runner.Publish(ctx, tx, jobs.Event{Type: hosting.EventSiteChanged, Subject: site.String()})
+		},
+	}, log)
+	nodeSvc.OnConnect(guardSvc.Sync)
+	nodeSvc.OnSignIns(guardSvc.Record)
+	nodeSvc.OnWrongToken(func(ctx context.Context, addr netip.Addr) { guardSvc.Failed(ctx, guard.Servers, addr) })
+	return &services{
+		jobs: runner, nodes: nodeSvc, hosting: hostingSvc, backups: backupSvc, setup: setupSvc, monitor: monitorSvc, firewall: firewallSvc, guard: guardSvc,
+	}, nil
+}
+
+// publicPorts returns the ports of the control plane that others can reach.
+func publicPorts(o options) []uint32 {
+	var out []uint32
+	for _, listen := range []string{o.listen, o.agentListen} {
+		if p := publicPort(listen); p != 0 {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// publicPort returns the port of an address to listen on, or 0 if only
+// programs on the server itself reach it.
+func publicPort(listen string) uint32 {
+	host, port, err := net.SplitHostPort(listen)
+	if err != nil || host == "localhost" {
+		return 0
+	}
+	if ip, err := netip.ParseAddr(host); err == nil && ip.IsLoopback() {
+		return 0
+	}
+	n, err := strconv.ParseUint(port, 10, 16)
+	if err != nil {
+		return 0
+	}
+	return uint32(n)
+}
+
 func serve(ctx context.Context, o options, log *slog.Logger) int {
 	log.Info("starting innkeeper-core", "version", version.Get().String())
 	st, svc, err := openIdentity(ctx, o, log)
@@ -265,12 +495,6 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 		return 1
 	}
 	defer st.Close()
-
-	runner, err := jobs.New(st, jobs.Config{}, log)
-	if err != nil {
-		log.Error("cannot start", "error", err)
-		return 1
-	}
 	keyring, created, err := secrets.LoadOrCreate(o.keyFile)
 	if err != nil {
 		log.Error("cannot start", "error", err)
@@ -280,34 +504,36 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 		log.Warn("created the key-encryption key: back it up with the database; without it, a restored database "+
 			"cannot sign certificates for servers", "key_file", o.keyFile)
 	}
-	nodeSvc, err := nodes.New(ctx, st, keyring, nodes.Config{AgentAddress: o.agentAddress}, log)
+	all, err := newServices(ctx, o, st, keyring, log)
 	if err != nil {
 		log.Error("cannot start", "error", err)
 		return 1
 	}
-	hostingSvc := hosting.New(st, nodeSvc, runner, hosting.Config{}, log)
-	edgeSvc := edges.New(st, nodeSvc, log)
-	edgeSvc.Register(nodeSvc)
-	setupSvc := setup.New(st, keyring, setup.Config{PublicURL: o.publicURL, Events: runner}, log)
-	if err := runner.Subscribe(append(hostingSvc.Subscribers(), edgeSvc.Subscribers()...)...); err != nil {
-		log.Error("cannot start", "error", err)
-		return 1
-	}
+	runner, nodeSvc, hostingSvc, backupSvc, setupSvc := all.jobs, all.nodes, all.hosting, all.backups, all.setup
 
+	routes := hostingSvc.Routes()
+	maps.Copy(routes, backupSvc.Routes())
 	assets, _ := web.Assets()
 	srv, err := core.New(core.Config{
 		Listen:        o.listen,
 		TLSCertFile:   o.tlsCert,
 		TLSKeyFile:    o.tlsKey,
+		Edge:          core.EdgeDoor{Socket: o.edgeSocket, User: edgeUser, Banned: all.guard.Banned},
 		WebAssets:     assets,
 		Authenticator: svc,
+		Routes:        routes,
 		Register: func(server *connect.Server) {
 			svc.Register(server, setupSvc)
 			audit.NewService(st, log).Register(server)
 			jobs.NewService(runner, log).Register(server)
 			nodeSvc.RegisterConsole(server)
 			hostingSvc.Register(server)
+			backupSvc.Register(server)
+			all.monitor.Register(server)
+			all.firewall.Register(server)
+			all.guard.Register(server)
 		},
+		Interceptors: []connect.ServerInterceptor{all.guard.Interceptor(identity.WrongCredential)},
 	}, log)
 	if err != nil {
 		log.Error("invalid configuration", "error", err)
@@ -331,6 +557,11 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 	// The two listeners stop together: if one fails, the other shuts down.
 	serveCtx, stopServing := context.WithCancel(ctx)
 	defer stopServing()
+	var background sync.WaitGroup
+	background.Go(func() { backupSvc.Run(serveCtx) })
+	background.Go(func() { all.monitor.Run(serveCtx) })
+	background.Go(func() { all.firewall.Run(serveCtx) })
+	background.Go(func() { all.guard.Run(serveCtx) })
 	agentErr := make(chan error, 1)
 	go func() {
 		err := nodeSvc.RunAgentListener(serveCtx, o.agentListen)
@@ -343,6 +574,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 		code = 1
 	}
 	stopServing()
+	background.Wait()
 	if err := <-agentErr; err != nil {
 		log.Error("agent listener stopped", "error", err)
 		code = 1
@@ -377,7 +609,12 @@ func recoveryURL(ctx context.Context, o options, log *slog.Logger, stdout io.Wri
 		return 1
 	}
 	defer st.Close()
-	u, err := svc.IssueRecoveryURL(ctx, strings.TrimSpace(o.email))
+	var u string
+	if o.owner {
+		u, err = svc.IssueOwnerRecoveryURL(ctx)
+	} else {
+		u, err = svc.IssueRecoveryURL(ctx, strings.TrimSpace(o.email))
+	}
 	if err != nil {
 		log.Error("cannot create a recovery link", "email", o.email, "error", err)
 		return 1
@@ -385,6 +622,94 @@ func recoveryURL(ctx context.Context, o options, log *slog.Logger, stdout io.Wri
 	fmt.Fprintln(stdout, u)
 	return 0
 }
+
+// guardUnban lets an address in again. The servers get it within half a minute,
+// from the control plane that runs.
+func guardUnban(ctx context.Context, o options, address string, log *slog.Logger, stdout io.Writer) int {
+	p, err := guard.ParseAddress(address)
+	if err != nil {
+		log.Error("cannot lift a ban", "error", err)
+		return 2
+	}
+	st, err := openStore(ctx, o, log)
+	if err != nil {
+		log.Error("cannot lift a ban", "error", err)
+		return 1
+	}
+	defer st.Close()
+	n, err := guard.New(st, guard.Config{Ports: publicPorts(o)}, log).Unban(ctx, p)
+	if err != nil {
+		log.Error("cannot lift a ban", "error", err)
+		return 1
+	}
+	if n == 0 {
+		fmt.Fprintf(stdout, "%s is not banned.\n", address)
+		return 0
+	}
+	fmt.Fprintf(stdout, "%s is not banned any longer. The servers let it in within a minute.\n", address)
+	return 0
+}
+
+// backupAccess prints what restic needs to open a project's repositories. It
+// runs as root on the control plane's server, so the audit log records no
+// user.
+func backupAccess(ctx context.Context, o options, log *slog.Logger, stdout io.Writer) int {
+	keyring, err := secrets.Load(o.keyFile)
+	if err != nil {
+		log.Error("cannot open the backups' passwords", "error", err)
+		return 1
+	}
+	st, err := openStore(ctx, o, log)
+	if err != nil {
+		log.Error("cannot open the backups' passwords", "error", err)
+		return 1
+	}
+	defer st.Close()
+	list, err := backups.New(st, backups.Config{Keyring: keyring}, log).Access(ctx, strings.TrimSpace(o.project))
+	if err != nil {
+		log.Error("cannot open the backups' passwords", "project", o.project, "error", err)
+		return 1
+	}
+	for _, a := range list {
+		note := ""
+		if a.Removed {
+			note = " (a project that was removed)"
+		}
+		fmt.Fprintf(stdout, "# %s%s, in %s\n", a.Project, note, a.Place)
+		if a.AccessKeyID != "" {
+			fmt.Fprintf(stdout, "export AWS_ACCESS_KEY_ID=%s  # and its secret in AWS_SECRET_ACCESS_KEY\n", shellQuote(a.AccessKeyID))
+		}
+		fmt.Fprintf(stdout, "export RESTIC_REPOSITORY=%s\nexport RESTIC_PASSWORD=%s\n", shellQuote(a.Repository), shellQuote(a.Password))
+	}
+	return 0
+}
+
+// recoveryKit prints the recovery kit. As with backupAccess, who runs it is
+// root on the control plane's server, so the audit log records no user.
+func recoveryKit(ctx context.Context, o options, log *slog.Logger, stdout io.Writer) int {
+	keyring, err := secrets.Load(o.keyFile)
+	if err != nil {
+		log.Error("cannot make the recovery kit", "error", err)
+		return 1
+	}
+	st, err := openStore(ctx, o, log)
+	if err != nil {
+		log.Error("cannot make the recovery kit", "error", err)
+		return 1
+	}
+	defer st.Close()
+	_, kit, err := backups.New(st, backups.Config{Keyring: keyring, PublicURL: o.publicURL}, log).RecoveryKit(ctx, backups.KitFor{})
+	if err != nil {
+		log.Error("cannot make the recovery kit", "error", err)
+		return 1
+	}
+	fmt.Fprint(stdout, kit)
+	return 0
+}
+
+// shellQuote quotes a word for a shell, so that what is printed can be used
+// there.
+func shellQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
 
 // joinToken prints a join token. It runs as root on the control plane's
 // server, so the audit log records no user.
@@ -434,7 +759,7 @@ func setupAnswers(ctx context.Context, o options, log *slog.Logger, stdin io.Rea
 	for _, f := range []struct {
 		path string
 		dst  **string
-	}{{o.s3SecretFile, &sec.S3SecretKey}, {o.aiKeyFile, &sec.AiKey}} {
+	}{{o.s3SecretFile, &sec.S3SecretKey}, {o.aiKeyFile, &sec.AiKey}, {o.smtpFile, &sec.SmtpPassword}} {
 		if f.path == "" {
 			continue
 		}
@@ -446,7 +771,7 @@ func setupAnswers(ctx context.Context, o options, log *slog.Logger, stdin io.Rea
 		*f.dst = &v
 	}
 	var keyring *secrets.Keyring
-	if sec.S3SecretKey != nil || sec.AiKey != nil {
+	if sec.S3SecretKey != nil || sec.AiKey != nil || sec.SmtpPassword != nil {
 		if keyring, err = secrets.Load(o.keyFile); err != nil {
 			log.Error("cannot store secrets: start innkeeper-core once first, so that it makes its key", "error", err)
 			return 1
@@ -471,6 +796,10 @@ func setupAnswers(ctx context.Context, o options, log *slog.Logger, stdin io.Rea
 	svc := setup.New(st, keyring, setup.Config{PublicURL: o.publicURL, Events: events}, log)
 	in := setup.Input{Answers: answers, Secrets: sec, MarkComplete: true}
 	if err := svc.Save(ctx, setup.Actor{Source: "cli"}, in); err != nil {
+		var bad *setup.FieldError
+		if errors.As(err, &bad) && bad.Path == "smtp_password" {
+			err = fmt.Errorf("%w: give it with --smtp-password-file", err)
+		}
 		log.Error("cannot store the answers", "file", o.answersFile, "error", err)
 		return 1
 	}

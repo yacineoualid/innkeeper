@@ -9,7 +9,46 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
+
+type Alert struct {
+	ID        uuid.UUID
+	Kind      string
+	Subject   string
+	NodeID    uuid.UUID
+	SiteID    *uuid.UUID
+	Grave     bool
+	Summary   string
+	BeganAt   time.Time
+	EndedAt   *time.Time
+	ToldAt    *time.Time
+	ToldGrave bool
+	EndTold   bool
+}
+
+type AppInstallation struct {
+	ID             uuid.UUID
+	AccountID      uuid.UUID
+	SiteID         uuid.UUID
+	DatabaseID     uuid.UUID
+	DatabaseUserID uuid.UUID
+	CatalogApp     string
+	Title          string
+	Language       string
+	AdminUser      string
+	AdminEmail     string
+	PasswordSealed []byte
+	Generation     int64
+	CreatedBy      *uuid.UUID
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+	FinishedAt     *time.Time
+	RemovedAt      *time.Time
+	DeletedAt      *time.Time
+	QueueWorker    bool
+	Scheduler      bool
+}
 
 type AuditEvent struct {
 	ID          int64
@@ -24,6 +63,65 @@ type AuditEvent struct {
 	Hash        []byte
 }
 
+type Backup struct {
+	ID           uuid.UUID
+	AccountID    *uuid.UUID
+	RepositoryID *uuid.UUID
+	Kind         string
+	State        string
+	Snapshot     string
+	Files        int64
+	Bytes        int64
+	AddedBytes   int64
+	Problem      string
+	CreatedBy    *uuid.UUID
+	CreatedAt    time.Time
+	StartedAt    *time.Time
+	EndedAt      *time.Time
+	WhileRunning bool
+	GoneAt       *time.Time
+}
+
+type BackupPlace struct {
+	ID           uuid.UUID
+	Kind         string
+	Directory    string
+	Endpoint     string
+	Bucket       string
+	Region       string
+	AccessKeyID  string
+	SecretSealed []byte
+	SameDisk     bool
+	OldVersions  string
+	TriedAt      *time.Time
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+}
+
+type BackupRepository struct {
+	ID             uuid.UUID
+	AccountID      *uuid.UUID
+	PlaceID        uuid.UUID
+	PasswordSealed []byte
+	StoredBytes    int64
+	PrunedAt       *time.Time
+	CheckedAt      *time.Time
+	CheckedPart    int32
+	Damage         string
+	CreatedAt      time.Time
+}
+
+type Ban struct {
+	ID       uuid.UUID
+	Network  netip.Prefix
+	Service  string
+	NodeID   *uuid.UUID
+	Failures int32
+	BeganAt  time.Time
+	EndsAt   time.Time
+	LiftedAt *time.Time
+}
+
 type CertificateAuthority struct {
 	ID          int16
 	Certificate []byte
@@ -31,20 +129,142 @@ type CertificateAuthority struct {
 	CreatedAt   time.Time
 }
 
+type ContainerApp struct {
+	ID                uuid.UUID
+	AccountID         uuid.UUID
+	NodeID            uuid.UUID
+	Name              string
+	File              string
+	Services          []byte
+	Findings          []byte
+	Network           int32
+	Generation        int64
+	CreatedBy         *uuid.UUID
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+	RemovedAt         *time.Time
+	DeleteVolumes     bool
+	DeletedAt         *time.Time
+	Stopped           bool
+	CatalogApp        *string
+	CatalogRevision   pgtype.Int4
+	CatalogFileSha256 []byte
+	KeptVolumes       bool
+}
+
+type ContainerAppPort struct {
+	AppID         uuid.UUID
+	NodeID        uuid.UUID
+	Service       string
+	ContainerPort int32
+	Port          int32
+}
+
+type ContainerAppVariable struct {
+	AppID     uuid.UUID
+	Name      string
+	Value     *string
+	Sealed    []byte
+	UpdatedBy *uuid.UUID
+	UpdatedAt time.Time
+}
+
+type Database struct {
+	ID         uuid.UUID
+	AccountID  uuid.UUID
+	Engine     string
+	Name       string
+	Generation int64
+	CreatedBy  *uuid.UUID
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+	RemovedAt  *time.Time
+	DeletedAt  *time.Time
+}
+
+type DatabaseGrant struct {
+	UserID     uuid.UUID
+	DatabaseID uuid.UUID
+	Preset     string
+}
+
+type DatabaseUser struct {
+	ID              uuid.UUID
+	AccountID       uuid.UUID
+	Engine          string
+	Name            string
+	Verifier        string
+	ConnectionLimit int32
+	PasswordSetAt   time.Time
+	Generation      int64
+	CreatedBy       *uuid.UUID
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+	RemovedAt       *time.Time
+	DeletedAt       *time.Time
+}
+
+type EmailStatus struct {
+	ID             bool
+	SentAt         *time.Time
+	FailedAt       *time.Time
+	Problem        string
+	RefusedAddress string
+}
+
+type EnvironmentVariable struct {
+	ID        uuid.UUID
+	AccountID uuid.UUID
+	ProcessID *uuid.UUID
+	Name      string
+	Value     *string
+	Sealed    []byte
+	UpdatedBy *uuid.UUID
+	UpdatedAt time.Time
+}
+
+type Firewall struct {
+	NodeID   uuid.UUID
+	Settings []byte
+	Cautious bool
+	Trial    []byte
+	TrialAt  *time.Time
+	ChosenAt time.Time
+}
+
+type GuardNever struct {
+	Network netip.Prefix
+	Note    string
+}
+
+type GuardSetting struct {
+	Singleton bool
+	Enabled   bool
+}
+
 type HostingAccount struct {
-	ID          uuid.UUID
-	Name        string
-	Uid         int32
-	NodeID      uuid.UUID
-	Generation  int64
-	CpuPercent  int32
-	MemoryBytes int64
-	Processes   int32
-	CreatedBy   *uuid.UUID
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
-	RemovedAt   *time.Time
-	DeletedAt   *time.Time
+	ID             uuid.UUID
+	Name           string
+	Uid            int32
+	NodeID         uuid.UUID
+	Generation     int64
+	CpuPercent     int32
+	MemoryBytes    int64
+	Processes      int32
+	CreatedBy      *uuid.UUID
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+	RemovedAt      *time.Time
+	DeletedAt      *time.Time
+	ContainerIds   pgtype.Int4
+	NightlyBackups bool
+	LeavingSince   *time.Time
+	LeavingBy      *uuid.UUID
+	RemovalProblem string
+	KeptUntil      *time.Time
+	DeleteTriedAt  *time.Time
+	DeleteProblem  string
+	Held           bool
 }
 
 type Installation struct {
@@ -105,6 +325,8 @@ type Node struct {
 	DesiredRevision   int64
 	AckedRevision     int64
 	CompactedRevision int64
+	RestoredAt        *time.Time
+	RestoredRevision  int64
 }
 
 type NodeObject struct {
@@ -123,6 +345,12 @@ type NodeObject struct {
 	Report             []byte
 }
 
+type Notice struct {
+	Topic  string
+	Open   bool
+	ToldAt *time.Time
+}
+
 type Organization struct {
 	ID        uuid.UUID
 	Name      string
@@ -139,12 +367,117 @@ type Passkey struct {
 	LastUsedAt *time.Time
 }
 
+type Process struct {
+	ID               uuid.UUID
+	AccountID        uuid.UUID
+	NodeID           uuid.UUID
+	Name             string
+	Kind             string
+	Command          string
+	Folder           string
+	RuntimeKind      string
+	RuntimeVersion   string
+	MemoryMaxBytes   int64
+	Port             pgtype.Int4
+	HealthPath       string
+	Schedule         string
+	TimeZone         string
+	TimeLimitSeconds int32
+	BuildCommand     string
+	Generation       int64
+	CreatedBy        *uuid.UUID
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+	RemovedAt        *time.Time
+	DeletedAt        *time.Time
+	Stopped          bool
+}
+
+type ProjectSample struct {
+	AccountID   uuid.UUID
+	Minutes     int16
+	At          time.Time
+	Seconds     int32
+	Cpu         int64
+	Memory      int64
+	Processes   int32
+	DiskRead    int64
+	DiskWritten int64
+}
+
+type RecoveryKey struct {
+	ID              bool
+	Sealed          []byte
+	CreatedAt       time.Time
+	KitAt           *time.Time
+	KitBy           *uuid.UUID
+	KitRepositoryID *uuid.UUID
+}
+
 type RecoveryToken struct {
 	TokenHash []byte
 	UserID    uuid.UUID
 	CreatedAt time.Time
 	ExpiresAt time.Time
 	UsedAt    *time.Time
+}
+
+type RegistryLogin struct {
+	AccountID      uuid.UUID
+	Server         string
+	Username       string
+	SealedPassword []byte
+	UpdatedBy      *uuid.UUID
+	UpdatedAt      time.Time
+}
+
+type RemovedSiteDomain struct {
+	SiteID     uuid.UUID
+	Name       string
+	IsPrimary  bool
+	RedirectTo *string
+	CreatedAt  time.Time
+}
+
+type Restore struct {
+	ID        uuid.UUID
+	AccountID uuid.UUID
+	BackupID  *uuid.UUID
+	BackupAt  time.Time
+	InPlace   bool
+	Items     []byte
+	Folder    string
+	BeforeID  *uuid.UUID
+	State     string
+	Problem   string
+	CreatedBy *uuid.UUID
+	CreatedAt time.Time
+	StartedAt *time.Time
+	EndedAt   *time.Time
+	Whole     bool
+	LeftOut   string
+}
+
+type ServerSample struct {
+	NodeID          uuid.UUID
+	Minutes         int16
+	At              time.Time
+	Seconds         int32
+	Cpu             float32
+	CpuWaiting      float32
+	CpuStolen       float32
+	Load            float32
+	MemoryUsed      int64
+	MemoryTotal     int64
+	SwapUsed        int64
+	SwapTotal       int64
+	DiskRead        int64
+	DiskWritten     int64
+	NetworkReceived int64
+	NetworkSent     int64
+	MemoryKills     int32
+	Disks           []byte
+	Services        []byte
 }
 
 type Session struct {
@@ -173,6 +506,117 @@ type SetupToken struct {
 	UsedAt    *time.Time
 }
 
+type SignInFailure struct {
+	ID       int64
+	Network  netip.Prefix
+	Service  string
+	At       time.Time
+	Failures int32
+}
+
+type SignInFailureHour struct {
+	Hour     time.Time
+	Service  string
+	Failures int64
+}
+
+type Site struct {
+	ID                     uuid.UUID
+	AccountID              uuid.UUID
+	Name                   string
+	Kind                   string
+	Generation             int64
+	CreatedBy              *uuid.UUID
+	CreatedAt              time.Time
+	UpdatedAt              time.Time
+	RemovedAt              *time.Time
+	PhpVersion             string
+	PhpMemoryLimitMib      int32
+	PhpUploadMaxMib        int32
+	PhpMaxExecutionSeconds int32
+	PhpDisplayErrors       bool
+	AppProcessID           *uuid.UUID
+	ContainerAppID         *uuid.UUID
+	ContainerService       *string
+	ContainerPort          pgtype.Int4
+	LockKeySealed          []byte
+	LockSha256             []byte
+	Watched                bool
+	SignInsLimited         bool
+}
+
+type SiteCheck struct {
+	SiteID    uuid.UUID
+	CheckedAt time.Time
+	Good      int32
+	Bad       int32
+	Problem   string
+	TookMs    int32
+}
+
+type SiteDomain struct {
+	Name       string
+	SiteID     uuid.UUID
+	IsPrimary  bool
+	RedirectTo *string
+	CreatedAt  time.Time
+}
+
+type SitePathRoute struct {
+	SiteID           uuid.UUID
+	Prefix           string
+	ProcessID        *uuid.UUID
+	CreatedAt        time.Time
+	ContainerAppID   *uuid.UUID
+	ContainerService *string
+	ContainerPort    pgtype.Int4
+}
+
+type SiteSample struct {
+	SiteID     uuid.UUID
+	Minutes    int16
+	At         time.Time
+	Seconds    int32
+	Answered   int64
+	Redirected int64
+	Refused    int64
+	Failed     int64
+	Sent       int64
+	Time1      int64
+	Time2      int64
+	Time3      int64
+	Time4      int64
+	Time5      int64
+	Time6      int64
+	Time7      int64
+	Time8      int64
+}
+
+type SparedAddress struct {
+	Network  netip.Prefix
+	Reason   string
+	Service  string
+	NodeID   *uuid.UUID
+	Failures int64
+	At       time.Time
+}
+
+type SshKey struct {
+	ID          uuid.UUID
+	AccountID   uuid.UUID
+	Name        string
+	Type        string
+	PublicKey   string
+	Fingerprint string
+	CreatedBy   *uuid.UUID
+	CreatedAt   time.Time
+}
+
+type SshSignIn struct {
+	Network netip.Prefix
+	At      time.Time
+}
+
 type User struct {
 	ID             uuid.UUID
 	Email          string
@@ -180,6 +624,12 @@ type User struct {
 	WebauthnHandle []byte
 	CreatedAt      time.Time
 	DisabledAt     *time.Time
+}
+
+type WatchdogStatus struct {
+	ID       bool
+	CalledAt *time.Time
+	Problem  string
 }
 
 type WebauthnCeremony struct {

@@ -23,6 +23,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	setupv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/setup/v1"
@@ -37,8 +38,9 @@ import (
 
 // Names of the stored secrets.
 const (
-	SecretS3 = "s3_secret_key" //nolint:gosec // a name, not a credential
-	SecretAI = "ai_key"
+	SecretS3   = "s3_secret_key" //nolint:gosec // a name, not a credential
+	SecretAI   = "ai_key"
+	SecretSMTP = "smtp_password" //nolint:gosec // a name, not a credential
 )
 
 // Config configures the service. Nil functions mean the real system.
@@ -59,6 +61,16 @@ type Config struct {
 	Resolver Resolver
 	// Dial opens connections for the email checks.
 	Dial func(ctx context.Context, network, address string) (net.Conn, error)
+	// TryBackups has the server try a place for backups before it is saved in
+	// the console; its error is for people. Unless required is set, a server
+	// that is not connected is no error. nil tries nothing.
+	TryBackups func(ctx context.Context, b *setupv1.Backups, s3Secret string, required bool) error
+	// TryWatchdog calls a watchdog once before its address is saved, and returns
+	// what went wrong, for people.
+	TryWatchdog func(ctx context.Context, address string) string
+	// SendTestEmail sends a test email to an address, through the relay in the
+	// settings; its error is for people.
+	SendTestEmail func(ctx context.Context, address string) error
 }
 
 // Service implements the signed-in part of innkeeper.setup.v1.SetupService
@@ -97,6 +109,53 @@ func ACMEEmail(ctx context.Context, q *db.Queries) (string, error) {
 	return a.GetIdentity().GetAcmeEmail(), nil
 }
 
+// PublicAddresses returns the server's public addresses from the stored
+// answers; each is empty if not given.
+func PublicAddresses(ctx context.Context, q *db.Queries) (ipv4, ipv6 string, err error) {
+	row, err := q.GetInstallation(ctx)
+	if err != nil {
+		return "", "", fmt.Errorf("read the setup answers: %w", err)
+	}
+	a, err := readAnswers(row.Answers)
+	if err != nil {
+		return "", "", fmt.Errorf("read the setup answers: %w", err)
+	}
+	return a.GetIdentity().GetPublicIpv4(), a.GetIdentity().GetPublicIpv6(), nil
+}
+
+// BackupAnswers returns the stored answers on backups; never nil.
+func BackupAnswers(ctx context.Context, q *db.Queries) (*setupv1.Backups, error) {
+	row, err := q.GetInstallation(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("read the setup answers: %w", err)
+	}
+	a, err := readAnswers(row.Answers)
+	if err != nil {
+		return nil, fmt.Errorf("read the setup answers: %w", err)
+	}
+	if a.GetBackups() == nil {
+		return &setupv1.Backups{}, nil
+	}
+	return a.GetBackups(), nil
+}
+
+// S3Secret opens the stored secret key of the bucket for backups; empty if
+// there is none.
+func S3Secret(ctx context.Context, q *db.Queries, keyring *secrets.Keyring) (string, error) {
+	sealed, err := q.GetSettingsSecret(ctx, SecretS3)
+	if store.IsNotFound(err) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("read the bucket's secret key: %w", err)
+	}
+	b, err := keyring.Open(sealed, secretAAD(SecretS3))
+	if err != nil {
+		return "", fmt.Errorf("open the bucket's secret key: %w", err)
+	}
+	return string(b), nil
+}
+
 type Service struct {
 	store      *store.Store
 	keyring    *secrets.Keyring
@@ -104,6 +163,7 @@ type Service struct {
 	log        *slog.Logger
 	publicHost string
 	checking   atomic.Bool
+	sending    atomic.Bool
 }
 
 // New returns the service. keyring seals the secrets; it may be nil for
@@ -129,6 +189,15 @@ func New(st *store.Store, keyring *secrets.Keyring, cfg Config, log *slog.Logger
 		host = strings.ToLower(u.Hostname())
 	}
 	return &Service{store: st, keyring: keyring, cfg: cfg, log: log, publicHost: host}
+}
+
+// panelName is the host name of the panel's address; empty if it has none, such
+// as behind an SSH tunnel.
+func (s *Service) panelName() string {
+	if n, err := hostName("", s.publicHost); err == nil {
+		return n
+	}
+	return ""
 }
 
 // Actor is who changes the answers, for the audit log.
@@ -232,7 +301,19 @@ func (s *Service) state(ctx context.Context, q *db.Queries) (*setupv1.Setup, err
 	if err != nil {
 		return nil, err
 	}
+	if a.Identity == nil {
+		a.Identity = &setupv1.ServerIdentity{}
+	}
+	a.Identity.PanelDomain = s.panelName()
 	set, err := secretsSet(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	emails, err := q.GetEmailStatus(ctx)
+	if err != nil {
+		return nil, err
+	}
+	watchdog, err := q.GetWatchdogStatus(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -242,6 +323,18 @@ func (s *Service) state(ctx context.Context, q *db.Queries) (*setupv1.Setup, err
 		Detected: s.detect(),
 		Secrets:  set,
 		Issues:   issues(a, set),
+
+		EmailStatus:    &setupv1.EmailStatus{Problem: emails.Problem},
+		WatchdogStatus: &setupv1.WatchdogStatus{Problem: watchdog.Problem},
+	}
+	if watchdog.CalledAt != nil {
+		st.WatchdogStatus.CalledAt = timestamppb.New(*watchdog.CalledAt)
+	}
+	if emails.SentAt != nil {
+		st.EmailStatus.SentAt = timestamppb.New(*emails.SentAt)
+	}
+	if emails.FailedAt != nil && emails.Problem != "" {
+		st.EmailStatus.FailedAt = timestamppb.New(*emails.FailedAt)
 	}
 	if row.SetupFinishedAt != nil {
 		st.Profile = parseProfile(row.Profile)
@@ -271,6 +364,8 @@ func secretsSet(ctx context.Context, q *db.Queries) (*setupv1.SecretsSet, error)
 	return &setupv1.SecretsSet{
 		S3SecretKey: slices.Contains(names, SecretS3),
 		AiKey:       slices.Contains(names, SecretAI),
+
+		SmtpPassword: slices.Contains(names, SecretSMTP),
 	}, nil
 }
 
@@ -321,8 +416,23 @@ func (s *Service) Save(ctx context.Context, who Actor, in Input) error {
 		}
 		toStore = append(toStore, secret{SecretAI, v})
 	}
+	if sec != nil && sec.SmtpPassword != nil {
+		v, err := cleanSecret("smtp_password", sec.GetSmtpPassword())
+		if err != nil {
+			return err
+		}
+		toStore = append(toStore, secret{SecretSMTP, v})
+	}
 	if len(toStore) > 0 && s.keyring == nil {
 		return errors.New("no key-encryption key to seal secrets with")
+	}
+	if who.Source == "console" {
+		if err := s.tryBackups(ctx, a, sec); err != nil {
+			return err
+		}
+		if err := s.tryWatchdog(ctx, a); err != nil {
+			return err
+		}
 	}
 
 	now := s.cfg.Now()
@@ -338,6 +448,23 @@ func (s *Service) Save(ctx context.Context, who Actor, in Input) error {
 		if row.SetupFinishedAt != nil && (a.GetPurpose() != old.GetPurpose() ||
 			a.GetHostingModel() != old.GetHostingModel() || !slices.Equal(a.GetRoles(), old.GetRoles())) {
 			return errFixed
+		}
+		relayChanged := !proto.Equal(old.GetEmail(), a.GetEmail()) || sec != nil && sec.SmtpPassword != nil
+		if relayChanged {
+			set, err := secretsSet(ctx, q)
+			if err != nil {
+				return err
+			}
+			forget, err := checkPassword(old.GetEmail(), a.GetEmail(), sec, set)
+			if err != nil {
+				return err
+			}
+			if forget {
+				toStore = append(slices.DeleteFunc(toStore, func(s secret) bool { return s.name == SecretSMTP }), secret{SecretSMTP, ""})
+			}
+			if err := q.ForgetEmailProblem(ctx); err != nil {
+				return err
+			}
 		}
 		event := func(action string, details map[string]string) error {
 			details["source"] = who.Source
@@ -382,6 +509,11 @@ func (s *Service) Save(ctx context.Context, who Actor, in Input) error {
 		if len(changed) == 0 {
 			return nil
 		}
+		if slices.Contains(changed, "watchdog_url") {
+			if err := q.ForgetWatchdog(ctx); err != nil {
+				return err
+			}
+		}
 		b, err := answersJSON.Marshal(a)
 		if err != nil {
 			return err
@@ -397,11 +529,58 @@ func (s *Service) Save(ctx context.Context, who Actor, in Input) error {
 		if step != setupv1.SetupStep_SETUP_STEP_UNSPECIFIED {
 			details["step"] = stepID(step)
 		}
+		if slices.Contains(changed, "email") {
+			details["email_relay"] = a.GetEmail().GetHost() // empty for none
+		}
 		if err := event(audit.ActionSetupAnswersSaved, details); err != nil {
 			return err
 		}
 		return s.publish(ctx, tx, changed)
 	})
+}
+
+// tryBackups has the server try the place for backups in new answers, if it is
+// another one, or has another key.
+func (s *Service) tryBackups(ctx context.Context, a *setupv1.SetupAnswers, sec *setupv1.SetupSecrets) error {
+	if s.cfg.TryBackups == nil {
+		return nil
+	}
+	q := s.store.Queries()
+	row, err := q.GetInstallation(ctx)
+	if err != nil {
+		return err
+	}
+	old, err := readAnswers(row.Answers)
+	if err != nil {
+		return err
+	}
+	was, is := proto.CloneOf(old.GetBackups()), proto.CloneOf(a.GetBackups())
+	if was != nil {
+		was.Keep = nil
+	}
+	if is != nil {
+		is.Keep = nil
+	}
+	if proto.Equal(was, is) && (sec == nil || sec.S3SecretKey == nil) {
+		return nil
+	}
+	secret := ""
+	if is.GetTarget() == setupv1.BackupTarget_BACKUP_TARGET_S3 {
+		if sec != nil && sec.S3SecretKey != nil {
+			secret = strings.TrimSpace(sec.GetS3SecretKey())
+		} else if s.keyring != nil {
+			if secret, err = S3Secret(ctx, q, s.keyring); err != nil {
+				return err
+			}
+		}
+		if secret == "" {
+			return nil // the answer is not whole yet
+		}
+	}
+	if err := s.cfg.TryBackups(ctx, is, secret, row.SetupFinishedAt != nil); err != nil {
+		return fieldError("backups.target", "this place cannot be used: %v", err)
+	}
+	return nil
 }
 
 // secretAAD binds a sealed secret to its name.
@@ -473,7 +652,7 @@ func stepTitle(s setupv1.SetupStep) string {
 	case setupv1.SetupStep_SETUP_STEP_IDENTITY:
 		return "Server identity"
 	case setupv1.SetupStep_SETUP_STEP_EMAIL:
-		return "Email health"
+		return "Email"
 	case setupv1.SetupStep_SETUP_STEP_BACKUPS:
 		return "Backups"
 	case setupv1.SetupStep_SETUP_STEP_BUSINESS:

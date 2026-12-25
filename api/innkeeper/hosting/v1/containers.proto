@@ -1,0 +1,409 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.hosting.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/hosting/v1/processes.proto";
+import "innkeeper/options/v1/options.proto";
+
+// ContainerAppService manages a project's container apps: Compose files
+// whose services its server runs with rootless Podman, as the project's user
+// (ADR-0026), and the project's logins for image registries.
+service ContainerAppService {
+  // ListContainerApps returns a project's container apps, with what was read
+  // from their files, and its registry logins. Secrets' values and
+  // passwords are never returned.
+  rpc ListContainerApps(ListContainerAppsRequest) returns (ListContainerAppsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
+  // CheckComposeFile reads a Compose file without saving it, and returns
+  // its services, what in it has no effect or is refused, and the variables
+  // it uses.
+  rpc CheckComposeFile(CheckComposeFileRequest) returns (CheckComposeFileResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // CreateContainerApp adds a container app. A file with anything refused
+  // answers InvalidArgument.
+  rpc CreateContainerApp(CreateContainerAppRequest) returns (CreateContainerAppResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // UpdateContainerApp changes an app's file and its variables; its name
+  // stays, and so do the server's ports of the services it keeps.
+  rpc UpdateContainerApp(UpdateContainerAppRequest) returns (UpdateContainerAppResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // RemoveContainerApp stops an app and removes it from its server, with its
+  // volumes if asked.
+  rpc RemoveContainerApp(RemoveContainerAppRequest) returns (RemoveContainerAppResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // StartContainerApp starts an app that was stopped: its services run
+  // again, at the server's start too.
+  rpc StartContainerApp(StartContainerAppRequest) returns (StartContainerAppResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // StopContainerApp stops an app's services until it is started again; it
+  // keeps its file, its data and its ports.
+  rpc StopContainerApp(StopContainerAppRequest) returns (StopContainerAppResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // RestartContainerApp has an app's server restart one of its services, or
+  // all of them, at once. A server that is not connected answers
+  // FailedPrecondition.
+  rpc RestartContainerApp(RestartContainerAppRequest) returns (RestartContainerAppResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // UpdateContainerImages has an app's server download the newest image of
+  // each tag in its file, and restart the services that got another one. It
+  // answers once the download began; the app says how it goes. A server that
+  // is not connected answers FailedPrecondition.
+  rpc UpdateContainerImages(UpdateContainerImagesRequest) returns (UpdateContainerImagesResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // ReadContainerLog returns the end of a service's output, which its
+  // server's journal keeps, read when asked (ADR-0022, ADR-0026).
+  rpc ReadContainerLog(ReadContainerLogRequest) returns (ReadContainerLogResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
+  // ReadVolumeSizes asks an app's server how much its named volumes take on
+  // the disk, such as before they are deleted.
+  rpc ReadVolumeSizes(ReadVolumeSizesRequest) returns (ReadVolumeSizesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
+  // SetRegistryLogin sets the project's login for an image registry, in
+  // place of an earlier one. The password is sealed and never shown again.
+  rpc SetRegistryLogin(SetRegistryLoginRequest) returns (SetRegistryLoginResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // RemoveRegistryLogin removes one.
+  rpc RemoveRegistryLogin(RemoveRegistryLoginRequest) returns (RemoveRegistryLoginResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+}
+
+// ContainerApp is a Compose file of a project, with its variables.
+message ContainerApp {
+  string id = 1;
+  string project_id = 2;
+  // 2 to 32 lowercase letters, digits and hyphens, starting with a letter.
+  string name = 3;
+  // The file as it was saved, with ${NAME} where a variable goes.
+  string file = 4;
+  // The values for ${NAME} in the file; a secret's is never shown.
+  repeated EnvironmentVariable variables = 5;
+  repeated ComposeService services = 6;
+  // What in the file has no effect.
+  repeated ComposeFinding findings = 7;
+  ProcessState state = 8;
+  // A short code from the server when the state is degraded or failed, and
+  // its message.
+  string reason = 9;
+  string message = 10;
+  google.protobuf.Timestamp created_at = 11;
+  // Stopped until it is started again.
+  bool stopped = 12;
+  // The last update of its images; not set without one, or once the
+  // server's agent started again.
+  ImageUpdate image_update = 13;
+  // Set for an app from the catalogue (ADR-0027).
+  CatalogOrigin catalog = 14;
+}
+
+// CatalogOrigin is where in the catalogue an app comes from.
+message CatalogOrigin {
+  // The catalogue's ID and name for it, such as "ghost" and "Ghost". The
+  // name is the ID once the catalogue no longer has the app.
+  string app_id = 1;
+  string name = 2;
+  // The revision of the catalogue that the app's file is from.
+  uint32 revision = 3;
+  // The file was changed since.
+  bool changed = 4;
+  // The page where the app is set up, such as "/ghost", and what to do
+  // there.
+  string setup_path = 5;
+  string setup_text = 6;
+  // Set when the catalogue has a newer file.
+  CatalogUpgrade upgrade = 7;
+}
+
+// CatalogUpgrade is a newer Compose file from the catalogue.
+message CatalogUpgrade {
+  uint32 revision = 1;
+  // What changed, in a sentence or two.
+  string notes = 2;
+  string file = 3;
+}
+
+// ImageUpdateState is how an update of an app's images goes.
+enum ImageUpdateState {
+  IMAGE_UPDATE_STATE_UNSPECIFIED = 0;
+  // The images are being downloaded; the app runs on meanwhile.
+  IMAGE_UPDATE_STATE_RUNNING = 1;
+  IMAGE_UPDATE_STATE_DONE = 2;
+  // An image could not be downloaded, and nothing changed.
+  IMAGE_UPDATE_STATE_FAILED = 3;
+}
+
+// ImageUpdate is how an update of an app's images goes or went.
+message ImageUpdate {
+  ImageUpdateState state = 1;
+  // When it began, or ended.
+  google.protobuf.Timestamp at = 2;
+  // Why it failed.
+  string message = 3;
+  // The services that got a newer image; none if all were the newest.
+  repeated string services = 4;
+}
+
+// ComposeService is a service of a Compose file, as Innkeeper runs it.
+message ComposeService {
+  string name = 1;
+  // The image's full name, such as docker.io/library/postgres:16.
+  string image = 2;
+  repeated ComposePort ports = 3;
+  // The named volumes it uses.
+  repeated string volumes = 4;
+  // The files and folders it uses, from the app's folder,
+  // ~/containers/<app>; "" is that folder.
+  repeated string folders = 5;
+  // How it does, as its server last said; not set while the file is only
+  // checked, or before the server said anything.
+  ContainerServiceState state = 6;
+  // What is wrong or awaited, from the server; empty when all is well.
+  string message = 7;
+  // The image that it runs, as its registry calls it, such as sha256:0123…,
+  // and when that was made. It stays the same until the images are updated.
+  string image_digest = 8;
+  google.protobuf.Timestamp image_created_at = 9;
+}
+
+// ContainerServiceState is how a service of a container app does.
+enum ContainerServiceState {
+  CONTAINER_SERVICE_STATE_UNSPECIFIED = 0;
+  // It does not run: the app is stopped, or was not started yet.
+  CONTAINER_SERVICE_STATE_STOPPED = 1;
+  // It waits for the services that it depends on.
+  CONTAINER_SERVICE_STATE_WAITING = 2;
+  // Its container starts, or has not passed its health check yet.
+  CONTAINER_SERVICE_STATE_STARTING = 3;
+  CONTAINER_SERVICE_STATE_RUNNING = 4;
+  // It runs, and does not pass its health check.
+  CONTAINER_SERVICE_STATE_UNHEALTHY = 5;
+  // It ended, and starts again in a few seconds.
+  CONTAINER_SERVICE_STATE_RESTARTING = 6;
+  // It ended well, and was not to run for ever.
+  CONTAINER_SERVICE_STATE_FINISHED = 7;
+  // It ended, and does not start again by itself soon.
+  CONTAINER_SERVICE_STATE_FAILED = 8;
+}
+
+// ComposePort is a port that a service listens on in its container.
+message ComposePort {
+  uint32 container_port = 1;
+  // The port on the server's loopback that leads to it, from 20000 to
+  // 29999; 0 while the file is only checked.
+  uint32 port = 2;
+}
+
+// ComposeFindingKind is what a finding means for the file.
+enum ComposeFindingKind {
+  COMPOSE_FINDING_KIND_UNSPECIFIED = 0;
+  // It is left out, and the rest runs.
+  COMPOSE_FINDING_KIND_NO_EFFECT = 1;
+  // The file cannot be saved with it.
+  COMPOSE_FINDING_KIND_REFUSED = 2;
+}
+
+// ComposeFinding is something in a Compose file that Innkeeper does not run
+// as it is.
+message ComposeFinding {
+  ComposeFindingKind kind = 1;
+  // The service it is in; "" for the file's other parts.
+  string service = 2;
+  // Where it is, such as "privileged" or "deploy.replicas"; "" for the file
+  // as a whole.
+  string key = 3;
+  // Why, in a sentence.
+  string message = 4;
+}
+
+// ComposeVariable is a variable that a Compose file uses.
+message ComposeVariable {
+  string name = 1;
+  // What the file uses without a value, as in ${NAME:-value}.
+  string default_value = 2;
+  // The file needs a value, as in ${NAME:?message}.
+  bool required = 3;
+  // It has a value, saved or given with the check.
+  bool set = 4;
+  bool secret = 5;
+}
+
+// VariableInput sets a variable of a container app.
+message VariableInput {
+  string name = 1;
+  // At most 32 KiB. For a secret, it is sealed at once.
+  string value = 2;
+  bool secret = 3;
+}
+
+// RegistryLogin is a project's login for an image registry.
+message RegistryLogin {
+  // Such as ghcr.io, registry.example.com:5000, or docker.io for Docker
+  // Hub.
+  string server = 1;
+  string username = 2;
+  google.protobuf.Timestamp updated_at = 3;
+}
+
+message ListContainerAppsRequest {
+  string project_id = 1;
+}
+
+message ListContainerAppsResponse {
+  repeated ContainerApp apps = 1;
+  repeated RegistryLogin registry_logins = 2;
+}
+
+message CheckComposeFileRequest {
+  string project_id = 1;
+  // The app that the file is for, whose saved variables count; "" for a new
+  // one.
+  string app_id = 2;
+  // At most 256 KiB.
+  string file = 3;
+  // Counted as set, or as removed, for this check only.
+  repeated VariableInput set_variables = 4;
+  repeated string remove_variables = 5;
+}
+
+// CheckComposeFileResponse holds what was read. The file can be saved if no
+// finding is refused.
+message CheckComposeFileResponse {
+  repeated ComposeService services = 1;
+  repeated ComposeFinding findings = 2;
+  // By name.
+  repeated ComposeVariable variables = 3;
+}
+
+message CreateContainerAppRequest {
+  string project_id = 1;
+  string name = 2;
+  string file = 3;
+  repeated VariableInput set_variables = 4;
+}
+
+message CreateContainerAppResponse {
+  ContainerApp app = 1;
+}
+
+message UpdateContainerAppRequest {
+  string id = 1;
+  string file = 2;
+  // The app's other variables stay as they are.
+  repeated VariableInput set_variables = 3;
+  repeated string remove_variables = 4;
+}
+
+message UpdateContainerAppResponse {
+  ContainerApp app = 1;
+}
+
+message RemoveContainerAppRequest {
+  string id = 1;
+  // Also deletes the data in its named volumes. Its folder in the home
+  // stays either way.
+  bool delete_volumes = 2;
+  // Also removes the App sites that lead to it. Without it, an app that a
+  // site leads to cannot be removed. Path routes of other sites must be
+  // removed first either way.
+  bool remove_sites = 3;
+}
+
+message RemoveContainerAppResponse {}
+
+message StartContainerAppRequest {
+  string id = 1;
+}
+
+// StartContainerAppResponse holds the changed app.
+message StartContainerAppResponse {
+  ContainerApp app = 1;
+}
+
+message StopContainerAppRequest {
+  string id = 1;
+}
+
+// StopContainerAppResponse holds the changed app.
+message StopContainerAppResponse {
+  ContainerApp app = 1;
+}
+
+message RestartContainerAppRequest {
+  string id = 1;
+  // The service, by its name; "" for all of the app's.
+  string service = 2;
+}
+
+message RestartContainerAppResponse {}
+
+message UpdateContainerImagesRequest {
+  string id = 1;
+}
+
+message UpdateContainerImagesResponse {}
+
+message ReadContainerLogRequest {
+  string id = 1;
+  string service = 2;
+  // How many lines from the end: 1 to 1000; 0 means 100.
+  uint32 lines = 3;
+}
+
+// ReadContainerLogResponse holds the lines, oldest first.
+message ReadContainerLogResponse {
+  repeated ProcessLogLine lines = 1;
+  // Older lines exist that are not in this answer.
+  bool truncated = 2;
+  google.protobuf.Timestamp read_at = 3;
+}
+
+message ReadVolumeSizesRequest {
+  string id = 1;
+}
+
+// ReadVolumeSizesResponse holds the app's volumes that are on the server.
+message ReadVolumeSizesResponse {
+  repeated VolumeSize volumes = 1;
+  google.protobuf.Timestamp read_at = 2;
+}
+
+// VolumeSize is how much a named volume takes on the disk.
+message VolumeSize {
+  string name = 1;
+  uint64 size_bytes = 2;
+}
+
+message SetRegistryLoginRequest {
+  string project_id = 1;
+  string server = 2;
+  string username = 3;
+  // A password or an access token, at most 4 KiB.
+  string password = 4;
+}
+
+message SetRegistryLoginResponse {}
+
+message RemoveRegistryLoginRequest {
+  string project_id = 1;
+  string server = 2;
+}
+
+message RemoveRegistryLoginResponse {}

@@ -13,9 +13,16 @@ EnvironmentFile=-/etc/innkeeper/core.env
 ExecStart=/usr/bin/innkeeper-core --log-format json
 Restart=on-failure
 RestartSec=5s
+# Only the control plane is told to stop, and then ends its own programs, such as
+# the one that copies the database.
+KillMode=mixed
 StateDirectory=innkeeper/core
 StateDirectoryMode=0700
 ConfigurationDirectory=innkeeper
+# The socket where the edge hands over the panel's requests. The control plane
+# looks at who connects (ADR-0030).
+RuntimeDirectory=innkeeper-core
+RuntimeDirectoryMode=0755
 UMask=0077
 
 # Sandboxing: the control plane only needs the network and its own state.
@@ -37,7 +44,8 @@ ProtectHostname=yes
 RestrictNamespaces=yes
 RestrictRealtime=yes
 RestrictSUIDSGID=yes
-RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+# AF_NETLINK to list the server's own addresses, for setup.
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
 LockPersonality=yes
 MemoryDenyWriteExecute=yes
 RemoveIPC=yes

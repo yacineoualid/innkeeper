@@ -2,6 +2,7 @@
 
 This note covers identity and access in the control plane:
 - the setup token, first-admin creation, passkey sign-in, sessions and the audit log ([ADR-0009](../adr/0009-identity-passkeys-and-sessions.md));
+- the panel's own address and the edge's door in the control plane ([ADR-0030](../adr/0030-the-exit-check-and-the-first-release.md));
 - roles and permissions, staff invitations, step-up confirmation, passkey and session management, account recovery and the audit log view ([ADR-0010](../adr/0010-roles-invitations-and-account-security.md)).
 
 It is listed for the external security audit.
@@ -29,7 +30,9 @@ It is listed for the external security audit.
 | Database leak | Session tokens and setup tokens are stored as SHA-256 hashes; passkeys are public keys | `TestSessionCookie` |
 | Replay of a passkey response | Challenges are single use (taken from the database before verification) and expire after 5 minutes | `TestCeremonyIsSingleUse`, `TestCeremonyExpires` |
 | Cloned authenticator | If the signature counter goes backwards, sign-in is refused and an audit event is written | `TestClonedPasskeyRefused` (synced passkeys report no counter, so this rarely applies) |
-| Filling the database | Ceremonies expire, expired ones are deleted, and at most 1,000 can be open. Failed sign-ins are audited only when the passkey matches a known user, so anonymous callers cannot grow the audit log | `TestCeremonyCap`, `TestSignInRejections` |
+| Filling the database | Ceremonies expire, expired ones are deleted, and at most 10,000 sign-ins can be open. Other kinds need a session or a link. Failed sign-ins are audited only when the passkey matches a known user, so anonymous callers cannot grow the audit log | `TestStrangersSignIns`, `TestSignInRejections` |
+| A stranger begins sign-ins without end, so that nobody else can sign in | The oldest open sign-ins make room for new ones, instead of new ones being refused. To push out somebody's, a stranger has to begin 10,000 in the seconds that it takes to use a passkey, and the rate limit allows 30 at once from an address | `TestStrangersSignIns` |
+| Using up the server's memory with large requests | Without a session, a request to the API may have 64 KiB, and is cut off beyond, whatever it says of its length. With one, a message may have 4 MiB. Uploads come in parts of 1 MiB | `TestStrangersSendLittle` |
 | Flooding or guessing through the public methods | Anonymous calls to public methods (sign-in, setup, invitations, recovery) are rate limited per client address: a burst of 30, then one call every 2 seconds. IPv6 addresses count per /64. Signed-in calls are not counted. The table of addresses is capped, so a flood from many addresses cannot exhaust memory | `TestLimiterBurstAndRefill`, `TestLimiterKeys`, `TestLimiterForgetsIdleAddresses`, `TestLimiterCapsAddresses`, `TestInterceptorRateLimit`, `TestPublicCallsAreRateLimited` |
 | Using a disabled account or a revoked session | Every request checks the session and the user's state; sessions end after 12 hours idle or 7 days | `TestDisabledUser`, `TestSessionTimeouts`, `TestFirstAdminThenSignIn` |
 | A new API method left unprotected | Every method in the contract states its rule: public, any signed-in user, or a named permission. A method with no rule, or a permission the server does not know, is refused to everyone, and the server will not start | `TestRuleOf`, `TestRuleCheck`, `TestEveryMethodHasARule`, `TestInterceptorRefusesMethodWithoutRule`, `TestInterceptor` |
@@ -42,16 +45,37 @@ It is listed for the external security audit.
 | Losing the last passkey, or piling up passkeys | The last passkey cannot be removed; at most 20 per person. The browser is told which passkeys the account has, so one device does not register twice, and the server refuses a repeat | `TestPasskeyManagement`, `TestPasskeyLimits` |
 | One user acting on another's passkeys or sessions | Passkeys and sessions are looked up with the caller's user ID; others' look not found | `TestPasskeyManagement`, `TestSessionManagement` |
 | Account recovery abused | Only someone with root on the server can make a recovery link (`innkeeper-core recovery-url`, which needs the database). It is valid 1 hour and once; a new one replaces the old. Recovery adds a passkey, ends every other session, and is audited with the number of sessions ended | `TestRecovery`, `TestRecoveryURL` |
+| Somebody hides who they are, or has a stranger banned, by saying they come from another address | `X-Forwarded-For` is believed only on a Unix socket that takes connections from the edge's user and root alone, whom the kernel names. The edge replaces what a visitor sent; of several addresses the last one counts, which is the edge's own. On the ordinary listener, the header means nothing | `TestEdgeDoor`, `TestEdgeDoorRefuses`, `TestPanel` (edge); `guard.sh guard-attacks` |
+| A banned address reaches the panel on port 443, which the firewall leaves open for the sites | The control plane turns it away at the edge's door, before anything else | `TestEdgeDoor`, `TestBanned` |
+| A project's site below the panel's name asks browsers for the panel's passkeys | No site can have the panel's domain or one below it. A passkey's answer names the page that asked, and only the panel's own is taken | `TestPanelsDomain`, `TestSignInRejections` |
+| A site under the same free name service uses a visitor's session | The cookie is `__Host-`, for the panel's host alone, and requests from another host are refused, also from one with the same ending | `TestSessionCookie`, `TestCrossSiteRPCRejected` |
+| Whoever runs the free name service leads the panel's name to a server of theirs | Not prevented: they could get a certificate, and have people sign in there. The installer and the guide say so, and recommend a domain of one's own | – (operational) |
 | Reading the audit log without the right | `ListEvents` and `VerifyLog` need `audit.read` (owner, system administrator, auditor) | `TestAuditService`, `TestInvitationNewAccount` |
 | Tampering with the audit log | Hash chain, plus triggers that block updates, deletes and truncation | `TestDatabaseRejectsChanges`, `TestVerifyFindsTampering` |
+
+## The panel on the internet
+
+With [an address of its own](../admin/installation.md#the-panels-address), the panel is on the internet from the first minute. Names in certificates are public, so robots find a new one within minutes. What a stranger can reach:
+
+| What | What it gives them |
+|---|---|
+| The web app's files | The same for everybody, and in the public repository |
+| `/healthz` | "ok" |
+| `GetVersion`, `GetSetupState` | The version, and whether there is an administrator already |
+| Signing in, and the pages of setup, invitation and recovery links | Nothing without a passkey, or the 256 bits of a link |
+| `Enroll`, for servers that join | It is on the agents' port, 8444, and needs a join token |
+
+There is no password to guess, so robots that try passwords have nothing to try. What is left is a flood of requests. The limits above count per address, the edge refuses hosts that it does not serve, and Guard's bans apply at the edge's door too. A flood from very many addresses is not prevented: it slows the panel down, and the sites with it, as on any web server. The sites do not need the panel.
+
+If you do not want it on the internet, `install.sh --local` leaves it on the server's loopback address, behind SSH.
 
 ## Known gaps (accepted for now)
 
 - A database superuser can rewrite the audit log and recompute the chain. Shipping events to an external SIEM (plan §7.1) closes this.
-- `SystemService.GetVersion` is public, so anyone can read the exact version. Revisit when API tokens exist.
-- The IP address in sessions and the audit log is the direct peer. Behind a reverse proxy it will be the proxy's, until trusted proxy headers are handled with the edge (ADR-0006).
+- `SystemService.GetVersion` is public, so anyone can read the exact version, and see whether it is an old one with a known fault. Hiding it would not stop them from trying. Revisit when API tokens exist.
+- Behind Innkeeper's edge, the IP address in sessions and the audit log is the visitor's. Behind another proxy in front of the edge or of the panel, it is that proxy's: there is no setting yet to trust one.
 - On plain-HTTP `localhost` (development, or an SSH tunnel) the cookie cannot be `Secure`. The control plane refuses plain HTTP anywhere else.
 - Invitation links are passed on by hand until the control plane can send email. Whoever holds a link for a new account can create it under the invited address, because the address is not confirmed separately. Send links over a channel you trust, and cancel any link that may have leaked.
 - Recovery adds a passkey but does not remove the old ones, because the person may still hold some. After a recovery, they should remove the passkey they lost (the admin guide says so).
 - Roles are fixed in code. Custom roles come later (ADR-0010).
-- Rate limits are kept in memory, per control plane process, and use the direct peer's address. Behind a reverse proxy every caller shares the proxy's address until trusted proxy headers are handled (see above). A caller with a made-up session cookie still costs one indexed database lookup per call before the limit applies.
+- Rate limits are kept in memory, per control plane process, and use the visitor's address as the edge gives it. Behind another proxy, every caller shares the proxy's (see above). A caller with a made-up session cookie still costs one indexed database lookup per call before the limit applies.

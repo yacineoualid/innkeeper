@@ -1,6 +1,6 @@
 # Hosting accounts
 
-A hosting account is a Linux user on a web server, with its own group, its own home directory and limits on CPU, memory and processes. Everything the account runs will run inside those limits. For now an account is only that: sites, databases, mail and SSH access are added to accounts in later milestones.
+A hosting account is a Linux user on a web server, with its own group, its own home directory and limits on CPU, memory and processes. Everything the account runs stays inside those limits. Sites, apps, databases and SSH access are added to it from the panel; email comes in a later version.
 
 This guide covers creating, changing and removing accounts, and what each state on the **Hosting accounts** page means. The decisions behind it are in [ADR-0013](../adr/0013-desired-state-sync-and-hosting-accounts.md); the isolation model they build on is [ADR-0005](../adr/0005-account-isolation.md).
 
@@ -33,6 +33,8 @@ Removing an account also asks for your passkey, if you have not used it in the l
    | Memory (MiB) | 1024 | 128 to 262144 | The hard memory limit. Swap is not allowed |
    | Processes | 100 | 10 to 10000 | Processes and threads together |
 
+   On a **personal server** (the setup profile), each account is one of your projects rather than a customer's, so the defaults are the whole server instead: 100 for each of its CPUs, all its memory and 10000 processes, within the ranges above. The form shows them for the server Innkeeper would choose. A server that has not reported its size yet gets the standard defaults.
+
 5. Choose **Create account**. The account appears in the list as **Waiting** or **Applying**, and turns **Ready** within seconds if its server is online.
 
 ### What the server does
@@ -40,7 +42,7 @@ Removing an account also asks for your passkey, if you have not used it in the l
 The agent on the account's server:
 
 - creates a group and a user with the account's name and the same number as user and group ID. IDs come from the range 100000 to 199999 and are never used twice, even after an account is removed. Gaps in the numbers are normal: an attempt that was refused can use one up;
-- gives the user the home directory `/home/<name>`, owned by the account, with mode `0750`, and the shell `/usr/sbin/nologin`: nobody can log in as an account yet;
+- gives the user the home directory `/home/<name>`, owned by the account, with mode `0750`, and the cage, `/usr/libexec/innkeeper/ik-cage`, as its login shell; puts it in the `innkeeper-accounts` group; and masks its systemd user manager. Only the keys added in the panel sign in as it ([SSH, files and the terminal](ssh-and-files.md));
 - writes the limits to `/etc/systemd/system/user-<uid>.slice.d/50-innkeeper.conf`, then runs `systemctl daemon-reload`. The file sets `CPUQuota`, `MemoryMax`, `MemoryHigh` (90% of the hard limit, where the kernel starts to reclaim memory), `MemorySwapMax=0` and `TasksMax`;
 - checks every account again every 10 minutes and puts back what was changed by hand, such as the shell, the home directory's mode or the limits file.
 
@@ -57,7 +59,10 @@ Each account shows its user ID, its server, its home directory, its limits and i
 | **Ready** | The server applied the latest change. |
 | **Degraded** | The server applied the change in part. The message says what is missing. |
 | **Failed** | The server could not apply the change. The message and its code say why. The server tries again every minute. |
+| **Last backup** | The account is backed up a last time, and is removed once that is done. **Keep** calls it off. |
 | **Removing** | The server is deleting the account. |
+| **Being put back** | The account was removed and comes back from a backup. Until its data is there, its sites are closed and nothing of it runs. |
+| **Data missing** | Its data could not all be put back. Open the project in the Customer panel to try again, or to let it run as it is. |
 | **Server removed** | The account's server was removed from the installation. The account can no longer change. |
 
 ## Change the limits
@@ -66,17 +71,60 @@ Choose **Change limits** next to the account, enter the new limits, then **Save 
 
 ## Remove an account
 
-Choose **Remove** next to the account, read the warning, then choose **Remove** with the account's name, and use your passkey if asked.
+Choose **Remove** next to the account, choose what is to become of its [backups](backups.md#removing-a-project), then choose **Remove** with the account's name, and use your passkey if asked.
 
-**Removing an account deletes its files.** The server first stops everything the account runs: the services in its slice, then any process left that runs as its user. Then it deletes the limits file, the user with its home directory and every file in it, and the group. Innkeeper does not back up accounts yet, so this cannot be undone.
+**Removing an account deletes its files, its databases and its container apps.** Unless you choose otherwise, it is backed up a last time first, and the account goes once that is done. If that backup fails, the account stays.
+
+The server first stops everything the account runs: the services in its slice, then any process left that runs as its user. Then it deletes the limits file, the user with its home directory and every file in it, and the group.
 
 The account shows **Removing** until its server confirms, then leaves the list. Its name can then be used again; its ID is not.
+
+**Removed projects**, below the list, has the accounts whose backups are still kept: for 30 days, **Put it back** brings one back as it was ([how](backups.md#putting-a-removed-project-back)). Without a place for backups, or once they are deleted, nothing of it can be brought back.
 
 ## Servers that are offline or removed
 
 - **Offline server.** Changes wait for it. When the agent reconnects, it gets every change it missed, in order. The agent keeps its last known accounts in `/var/lib/innkeeper/agent/desired.json` and keeps checking them while the control plane is out of reach.
 - **Removed server.** Its accounts show **Server removed**, and nothing on the server is changed: the Linux users and their files stay there. Removing such an account only removes it from Innkeeper. Delete the users on the old server by hand, with `userdel --remove <name>`, if you need to.
 - **A server that joins again** joins as a new server. Users left from before are not its accounts: creating an account with one of their names on it fails with `NameTaken` until the old user is deleted.
+
+## Projects in the Customer panel
+
+The **Customer panel** (`/panel`) shows the same accounts as **projects**: on a personal server, each project is a hosting account, so its sites and apps are isolated and limited like the account. Anyone whose role can see hosting accounts sees the projects; those who can manage them can create one there, by its name alone. It gets the [default limits](#create-an-account), which are the whole server on a personal server.
+
+Each project's page has six sections. Each has an address of its own, so you can bookmark it or send it to a colleague, and the links in Innkeeper's emails lead to the right one:
+
+| Section | What is there |
+|---|---|
+| **Overview** | The sites with their addresses, what the project uses, and its server, user, home directory and limits |
+| **Sites** | [Sites](#sites), their domains and logs, [WordPress](wordpress.md), and the [requests](monitoring.md#the-sites-of-a-project) they get |
+| **Apps** | The [app catalogue](app-catalogue.md), [apps, workers and scheduled jobs](processes.md), and [container apps](container-apps.md) |
+| **Databases** | [Databases, their users](databases.md), phpMyAdmin and Adminer |
+| **Files and access** | [Files, the terminal, and SSH keys](ssh-and-files.md) |
+| **Backups** | [Backups](backups.md), and what was put back |
+
+What needs attention, such as a site that does not work, shows above all of them. An upload, an open terminal or a half-filled form goes on while you look at another section of the same project. Changing limits and removing a project stay in the Admin console for now.
+
+### Sites
+
+A project's **Sites** section holds its sites ([ADR-0020](../adr/0020-sites-and-the-edge-routing-table.md)). A site runs **static files**, served by the edge, **PHP** ([ADR-0021](../adr/0021-php-sites.md)), or one of the project's [web apps](processes.md#serving-a-web-app) or [container apps](container-apps.md#domains-and-https).
+
+- **New site**: a name (3 to 32 lowercase letters, digits and hyphens, unique in the project) and, optionally, a first domain. **Also www.** adds `www.<domain>`, which redirects to it. A site's files go in `~/sites/<name>/public` in the project's home.
+- **Domains**: the first domain is the site's primary domain; others can be added, each with its `www.` alias. A domain belongs to one site in the whole installation. The primary domain can be removed only once it is the site's last.
+- **DNS records**: each site lists the `A` and `AAAA` records to add at the domain's DNS provider, with the server's public addresses from setup. Innkeeper does not host DNS yet.
+- **Check DNS** looks each domain up and says whether it points at this server: every address it resolves to must be one of the server's public addresses from setup. Otherwise it shows the addresses it found, or why the lookup failed. A domain that does not point here gets no certificate.
+- **Preview**: each site has a preview address, `<site>-<project>.<server IPv4 with dashes>.sslip.io`, such as `blog-alice.203-0-113-10.sslip.io`, so it can be tried before its domains point here. sslip.io answers with the address written in the name. A server without a public IPv4 address in setup gets no preview. When the project registers its own domain, previews move to it. Let's Encrypt limits the certificates for each registered domain per week, and sslip.io is not on the public suffix list, so its names may share that limit with sslip.io's other users: a preview's certificate can be refused for a while.
+- **Certificates**: each domain shows its certificate's expiry date and issuer once the edge has one. The edge asks for it the first time someone opens the domain over HTTPS, and the panel shows it some seconds later.
+- **Runs**: *Static files*, *PHP* or, if the project has one, *An app*, chosen when the site is made and changed later with **Change**. The files and domains stay the same.
+  - **PHP version**: one per site. The versions that the PHP project still fixes are offered, newest first, with the default marked. Older versions (7.4 and 8.1 today) are offered for old sites only and marked *no security fixes*; the panel says since when.
+  - **PHP settings**: the memory limit (32 to 4096 MiB), the upload size (1 to 2048 MiB, for both `upload_max_filesize` and `post_max_size`), the execution time (1 to 3600 seconds), and whether errors show in pages, for development only. Other settings go in a `.user.ini` file in the site's files.
+  - **A PHP site that turns static** keeps its PHP version and settings for later. The edge serves no PHP source as a file (`.php`, `.phtml`, `.phar` and the like), so a `wp-config.php` stays private.
+  - **The first PHP site** on a server makes the agent install Apache and PHP, and each version the first time a site uses it ([Apache and PHP](apache-and-php.md)). The site shows **Applying** meanwhile, which takes a few minutes.
+  - **Apache serves PHP sites**, with `.htaccess` files, and hands their PHP to the project's own PHP-FPM, which runs as the project's user in its limits and sandbox, starting at the first request ([Apache and PHP](apache-and-php.md)). If installing or configuring fails, the site shows **Failed** (`WebStack`) with the error, and the agent tries again.
+- **Remove** takes a site away and frees its domains; its files stay in the project's home.
+
+Each change goes to the project's server, where the agent makes the document root and gives the edge its routes. The site shows **Applying** until the server has done so, then **Ready**, or **Failed** with the reason, such as `EdgeNotRunning`. A new site's empty document root gets a placeholder `index.html` that says it is ready; upload the site's files over it. Removing a project removes its sites, and its databases and their users ([Databases](databases.md)).
+
+On a server where the `innkeeper-web` group exists (it comes with the agent's package), home directories are `0710` with that group, instead of `0750` with the account's own group, so the web servers can reach the sites and nothing else (ADR-0017).
 
 ## Audit log and jobs
 

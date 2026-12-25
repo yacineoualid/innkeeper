@@ -116,6 +116,30 @@ func TestDesiredApply(t *testing.T) {
 		t.Errorf("reload: %v %v", err, names(d))
 	}
 
+	// A control plane whose database was put back from a backup knows less than
+	// the server has, such as a newer project. That stays, also if the agent is
+	// restarted before it has heard all.
+	if keys, err := d.apply(&agentv1.DesiredState{Replace: true, KeepOthers: true, Revision: 2, Objects: []*agentv1.DesiredObject{
+		accountObj("b", "bravo", 100001, 1, false),
+	}}); err != nil || len(keys) != 1 {
+		t.Fatalf("an older database: %v, %v", keys, err)
+	}
+	if d, err = loadDesired(dir, node); err != nil || !d.keeping {
+		t.Fatalf("reload: %v, keeping %v", err, d.keeping)
+	}
+	keys, _ = d.apply(&agentv1.DesiredState{Synced: true, Revision: 3})
+	if got := names(d); !slices.Equal(got, []string{"bravo@1"}) || len(keys) != 0 || d.keeping || d.replacing {
+		t.Errorf("after an older database: %v, keys %v", got, keys)
+	}
+	if left := d.takeLeft(); !slices.Equal(left, []key{{account.Kind, "c"}}) || len(d.takeLeft()) != 0 {
+		t.Errorf("left on the server: %v", left)
+	}
+	// The next replacement is an ordinary one again.
+	keys, _ = d.apply(&agentv1.DesiredState{Replace: true, Synced: true, Revision: 4})
+	if got := names(d); !slices.Equal(got, []string{"bravo@1-deleted"}) || len(keys) != 1 {
+		t.Errorf("replaced by nothing: %v, keys %v", got, keys)
+	}
+
 	// The state of another node is not used.
 	other, err := loadDesired(dir, uuid.New())
 	if !errors.Is(err, errOtherNode) || len(other.objects) != 0 || other.Revision() != 0 {
@@ -255,6 +279,105 @@ func TestWorker(t *testing.T) {
 	}
 }
 
+// slowLanes reconciles objects in lanes named by their account's name: those
+// of kind "slow" beside the others, until they are let go.
+type slowLanes struct {
+	fakeReconciler
+	beside bool
+	let    chan struct{}
+	begun  chan string
+}
+
+func (s *slowLanes) lane(obj *agentv1.DesiredObject) (string, bool) {
+	return obj.GetAccount().GetName(), s.beside
+}
+
+func (s *slowLanes) Apply(ctx context.Context, obj *agentv1.DesiredObject) Result {
+	if s.beside {
+		s.begun <- obj.GetId()
+		select {
+		case <-s.let:
+		case <-ctx.Done():
+		}
+	}
+	return s.fakeReconciler.Apply(ctx, obj)
+}
+
+// TestWorkerLanes: what one account makes slow holds up its own objects
+// only.
+func TestWorkerLanes(t *testing.T) {
+	d, _ := loadDesired(t.TempDir(), uuid.New())
+	slow := &slowLanes{beside: true, let: make(chan struct{}), begun: make(chan string, 10)}
+	quick := &slowLanes{}
+	w := newWorker(d, map[string]Reconciler{"slow": slow, account.Kind: quick}, time.Hour, time.Hour, slog.New(slog.DiscardHandler))
+	ctx, cancel := context.WithCancel(bg)
+	done := make(chan struct{})
+	go func() { defer close(done); w.run(ctx) }()
+	defer func() { cancel(); <-done }()
+
+	object := func(kind, id, name string) *agentv1.DesiredObject {
+		o := accountObj(id, name, 100000, 1, false)
+		o.Kind = kind
+		return o
+	}
+	keys, _ := d.apply(&agentv1.DesiredState{Replace: true, Synced: true, Revision: 1, Objects: []*agentv1.DesiredObject{
+		object("slow", "a1", "alpha"), object("slow", "a2", "alpha"), object("slow", "b1", "bravo"),
+	}})
+	w.enqueue(keys...)
+	// One of each account's works, beside the other's.
+	if got := []string{<-slow.begun, <-slow.begun}; !slices.Contains(got, "a1") || !slices.Contains(got, "b1") {
+		t.Errorf("began %v", got)
+	}
+	// Another account's objects go on; alpha itself waits for its lane.
+	keys, _ = d.apply(&agentv1.DesiredState{Revision: 2, Objects: []*agentv1.DesiredObject{
+		object(account.Kind, "alpha", "alpha"), object(account.Kind, "charlie", "charlie"),
+	}})
+	w.enqueue(keys...)
+	if got := collect(t, w, 1); got["charlie"] == nil {
+		t.Errorf("reconciled %v", got)
+	}
+	select {
+	case id := <-slow.begun:
+		t.Errorf("%s began while its lane was busy", id)
+	case <-time.After(50 * time.Millisecond):
+	}
+	if len(quick.seen()) != 1 {
+		t.Errorf("reconciled %v", quick.seen())
+	}
+	close(slow.let)
+	if got := collect(t, w, 4); got["a1"] == nil || got["a2"] == nil || got["b1"] == nil || got["alpha"] == nil {
+		t.Errorf("in the end: %v", got)
+	}
+}
+
+// TestWorkerManyLanes: only some lanes work at once, and the rest follow.
+func TestWorkerManyLanes(t *testing.T) {
+	d, _ := loadDesired(t.TempDir(), uuid.New())
+	slow := &slowLanes{beside: true, let: make(chan struct{}), begun: make(chan string, 50)}
+	w := newWorker(d, map[string]Reconciler{"slow": slow}, time.Hour, time.Hour, slog.New(slog.DiscardHandler))
+	ctx, cancel := context.WithCancel(bg)
+	done := make(chan struct{})
+	go func() { defer close(done); w.run(ctx) }()
+	defer func() { cancel(); <-done }()
+	var objects []*agentv1.DesiredObject
+	for i := range maxLanes + 3 {
+		o := accountObj(fmt.Sprintf("o%d", i), fmt.Sprintf("acct%d", i), 100000, 1, false)
+		o.Kind = "slow"
+		objects = append(objects, o)
+	}
+	keys, _ := d.apply(&agentv1.DesiredState{Replace: true, Synced: true, Revision: 1, Objects: objects})
+	w.enqueue(keys...)
+	waitFor(t, "the lanes to be full", func() bool { return len(slow.begun) == maxLanes })
+	time.Sleep(30 * time.Millisecond)
+	if n := len(slow.begun); n != maxLanes {
+		t.Errorf("%d work at once", n)
+	}
+	close(slow.let)
+	if got := collect(t, w, maxLanes+3); len(got) != maxLanes+3 {
+		t.Errorf("%d in the end", len(got))
+	}
+}
+
 // fakeUsers is a user database in memory. Adding a user makes its home
 // directory, as useradd --create-home does.
 type fakeUsers struct {
@@ -303,6 +426,12 @@ func (f *fakeUsers) GroupByID(gid uint32) (*Group, error) {
 func (f *fakeUsers) AddGroup(_ context.Context, g Group) error {
 	f.calls = append(f.calls, "groupadd "+g.Name)
 	f.groups[g.Name] = g
+	return nil
+}
+
+func (f *fakeUsers) AddSystemGroup(_ context.Context, name string) error {
+	f.calls = append(f.calls, "groupadd --system "+name)
+	f.groups[name] = Group{Name: name, GID: 990}
 	return nil
 }
 
@@ -407,8 +536,43 @@ func testAccounts(t *testing.T) (*accounts, *fakeUsers, *fakeSystemd, map[string
 			uid, ok := owners[p]
 			return uid, ok
 		},
+		ssh: &sshAccess{root: root, sshd: newFakeSSHD()},
 	}
 	return a, users, sd, owners
+}
+
+// fakeSSHD stands for OpenSSH's server: installed, its settings passing,
+// and the drop-in's settings in effect for every account.
+type fakeSSHD struct {
+	installed bool
+	testErr   error
+	eff       map[string][]string
+	tests     int
+	reloads   int
+}
+
+func newFakeSSHD() *fakeSSHD {
+	eff := map[string][]string{}
+	for k, v := range sshdSettings {
+		eff[k] = strings.Fields(v)
+	}
+	return &fakeSSHD{installed: true, eff: eff}
+}
+
+func (f *fakeSSHD) Installed() bool { return f.installed }
+
+func (f *fakeSSHD) Test(context.Context) error {
+	f.tests++
+	return f.testErr
+}
+
+func (f *fakeSSHD) Effective(context.Context, string) (map[string][]string, error) {
+	return f.eff, nil
+}
+
+func (f *fakeSSHD) Reload(context.Context) error {
+	f.reloads++
+	return nil
 }
 
 func TestAccountsApply(t *testing.T) {
@@ -420,10 +584,12 @@ func TestAccountsApply(t *testing.T) {
 	if r := a.Apply(bg, obj); r.State != agentv1.ObjectState_OBJECT_STATE_READY {
 		t.Fatalf("Apply = %+v", r)
 	}
-	if calls := users.take(); !slices.Equal(calls, []string{"groupadd shop", "useradd shop"}) {
+	if calls := users.take(); !slices.Equal(calls, []string{"groupadd --system innkeeper-accounts", "groupadd shop", "useradd shop"}) {
 		t.Errorf("calls %v", calls)
 	}
-	want := User{Name: "shop", UID: 100000, GID: 100000, Home: "/home/shop", Shell: "/usr/sbin/nologin"}
+	// The cage is its login shell, and it is in the accounts' group that
+	// the sshd drop-in matches (ADR-0024).
+	want := User{Name: "shop", UID: 100000, GID: 100000, Home: "/home/shop", Shell: "/usr/libexec/innkeeper/ik-cage", Groups: "innkeeper-accounts"}
 	if users.users["shop"] != want || users.groups["shop"] != (Group{Name: "shop", GID: 100000}) {
 		t.Errorf("user %+v, group %+v", users.users["shop"], users.groups["shop"])
 	}
@@ -549,6 +715,24 @@ func TestAccountsRefuse(t *testing.T) {
 	}
 }
 
+func TestAccountsDiskSpace(t *testing.T) {
+	a := &accounts{root: t.TempDir()}
+	ask := &agentv1.AgentRequest{Body: &agentv1.AgentRequest_ReadDiskSpace{ReadDiskSpace: &agentv1.ReadDiskSpaceRequest{}}}
+	if resp, ok := a.answer(bg, ask); !ok || resp.GetError().GetCode() != agentv1.AgentError_CODE_FAILED {
+		t.Errorf("without homes: %v", resp)
+	}
+	if err := os.Mkdir(filepath.Join(a.root, "home"), 0o755); err != nil { //nolint:gosec // a test's
+		t.Fatal(err)
+	}
+	resp, ok := a.answer(bg, ask)
+	if got := resp.GetReadDiskSpace(); !ok || got.GetSizeBytes() == 0 || got.GetFreeBytes() > got.GetSizeBytes() {
+		t.Errorf("%v", resp)
+	}
+	if _, ok := a.answer(bg, &agentv1.AgentRequest{}); ok {
+		t.Error("answered another request")
+	}
+}
+
 func TestAccountsDelete(t *testing.T) {
 	a, users, sd, _ := testAccounts(t)
 	obj := accountObj("a", "shop", 100000, 1, false)
@@ -560,9 +744,22 @@ func TestAccountsDelete(t *testing.T) {
 	}
 	users.take()
 	obj.Deleted = true
+	// Its containers' storage goes once nothing of the account runs.
+	storage := errors.New("busy")
+	a.removeContainers = func(_ context.Context, name string, uid uint32) error {
+		if name != "shop" || uid != 100000 || len(sd.stopped) == 0 {
+			t.Errorf("containers of %s (%d) removed after stopping %v", name, uid, sd.stopped)
+		}
+		return storage
+	}
+	if r := a.Delete(bg, obj); r.State != agentv1.ObjectState_OBJECT_STATE_FAILED || len(users.take()) != 0 {
+		t.Errorf("with storage that stays: %+v", r)
+	}
+	storage, sd.stopped, a.processes = nil, nil, &fakeProcesses{}
 	if r := a.Delete(bg, obj); r.State != agentv1.ObjectState_OBJECT_STATE_DELETED {
 		t.Fatalf("Delete = %+v", r)
 	}
+	a.removeContainers = nil
 	if calls := users.take(); !slices.Equal(calls, []string{"userdel shop true", "groupdel shop"}) {
 		t.Errorf("calls %v", calls)
 	}
@@ -709,5 +906,30 @@ func TestDropInContent(t *testing.T) {
 		"MemoryHigh=120795948\nMemoryMax=134217728\nMemorySwapMax=0\nTasksMax=10\n"
 	if got != want {
 		t.Errorf("drop-in\n%s\nwant\n%s", got, want)
+	}
+}
+
+// requeueReconciler asks for objects again, as the processes' health
+// checks do.
+type requeueReconciler struct {
+	fakeReconciler
+	objects func(string) []*agentv1.DesiredObject
+	requeue func(kind, id string)
+}
+
+func (r *requeueReconciler) useDesired(o func(string) []*agentv1.DesiredObject) { r.objects = o }
+func (r *requeueReconciler) useRequeue(q func(kind, id string))                 { r.requeue = q }
+
+func TestWorkerConnect(t *testing.T) {
+	d, _ := loadDesired(t.TempDir(), uuid.New())
+	r := &requeueReconciler{}
+	w := newWorker(d, map[string]Reconciler{"process": r}, time.Hour, time.Minute, slog.New(slog.DiscardHandler))
+	w.connect()
+	if r.objects == nil || r.requeue == nil {
+		t.Fatal("the reconciler was not connected")
+	}
+	r.requeue("process", "p1")
+	if k, _, ok := w.next(); !ok || k != (key{Kind: "process", ID: "p1"}) {
+		t.Errorf("next = %v, %v", k, ok)
 	}
 }

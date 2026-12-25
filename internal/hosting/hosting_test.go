@@ -61,6 +61,7 @@ type harness struct {
 	svc     *Service
 	h       handler
 	events  *recorder
+	keyring *secrets.Keyring
 	now     time.Time
 	joined  int
 	owner   context.Context
@@ -76,13 +77,13 @@ func newHarness(t *testing.T) *harness {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := &harness{t: t, st: st, events: &recorder{}, now: time.Now().UTC().Truncate(time.Microsecond)}
+	h := &harness{t: t, st: st, events: &recorder{}, keyring: keyring, now: time.Now().UTC().Truncate(time.Microsecond)}
 	log := slog.New(slog.DiscardHandler)
 	nodeSvc, err := nodes.New(bg, st, keyring, nodes.Config{AgentAddress: "localhost:8444", Now: h.clock}, log)
 	if err != nil {
 		t.Fatal(err)
 	}
-	h.svc = New(st, nodeSvc, h.events, Config{Now: h.clock}, log)
+	h.svc = New(st, nodeSvc, h.events, Config{Now: h.clock, Keyring: keyring}, log)
 	h.h = handler{h.svc}
 	h.owner, h.ownerID = addOwner(t, st)
 	return h
@@ -148,8 +149,26 @@ func (h *harness) mustCreate(name, node string) *hostingv1.Account {
 func (h *harness) sync() {
 	h.t.Helper()
 	for _, e := range h.events.take() {
-		if err := h.svc.syncAccount(bg, e); err != nil {
-			h.t.Fatalf("syncAccount(%v): %v", e, err)
+		sync := h.svc.syncAccount
+		switch e.Type {
+		case EventSiteChanged:
+			sync = h.svc.syncSite
+		case EventDatabaseChanged:
+			sync = h.svc.syncDatabase
+		case EventDatabaseUserChanged:
+			sync = h.svc.syncDatabaseUser
+		case EventProcessChanged:
+			sync = h.svc.syncProcess
+		case EventContainerAppChanged:
+			sync = h.svc.syncContainerApp
+		case EventInstallationChanged:
+			sync = h.svc.syncInstallation
+			if err := h.svc.makeLaravelProcesses(bg, e); err != nil {
+				h.t.Fatalf("make the processes of %v: %v", e, err)
+			}
+		}
+		if err := sync(bg, e); err != nil {
+			h.t.Fatalf("sync(%v): %v", e, err)
 		}
 	}
 }
@@ -233,6 +252,7 @@ func TestConsoleRules(t *testing.T) {
 		"CreateAccount": {Permission: auth.PermHostingManage},
 		"UpdateAccount": {Permission: auth.PermHostingManage},
 		"RemoveAccount": {Permission: auth.PermHostingManage, StepUp: true},
+		"KeepAccount":   {Permission: auth.PermHostingManage},
 	}
 	if methods.Len() != len(tests) {
 		t.Errorf("HostingService has %d methods, the test knows %d", methods.Len(), len(tests))
@@ -535,4 +555,63 @@ func TestAccountState(t *testing.T) {
 			t.Errorf("%s: message %q", tt.name, msg)
 		}
 	}
+}
+
+// TestPersonalServerDefaults: on a personal server, a new account may use
+// the whole server unless its limits are given (P1 plan, decision D1);
+// elsewhere it gets the standard limits.
+func TestPersonalServerDefaults(t *testing.T) {
+	h := newHarness(t)
+	q := h.st.Queries()
+	setFacts := func(node uuid.UUID, facts string) {
+		t.Helper()
+		if _, err := q.SetNodeFacts(bg, db.SetNodeFactsParams{ID: node, Facts: []byte(facts), Now: h.now}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	main := h.addNode("main", time.Second, "control", "web")
+	setFacts(main, `{"cpus": 4, "memoryBytes": "8589934592"}`)
+	want := func(a *hostingv1.Limits, cpu uint32, mem uint64, procs uint32) {
+		t.Helper()
+		if a.GetCpuPercent() != cpu || a.GetMemoryBytes() != mem || a.GetProcesses() != procs {
+			t.Errorf("limits = %v, want %d%%, %d bytes, %d processes", a, cpu, mem, procs)
+		}
+	}
+
+	// Before setup chose a profile: the standard limits.
+	want(h.mustCreate("alpha", "").GetLimits(), account.DefaultCPUPercent, account.DefaultMemoryBytes, account.DefaultProcesses)
+
+	if err := q.SaveSetupAnswers(bg, db.SaveSetupAnswersParams{Answers: []byte("{}"), Profile: "personal_server", Now: h.now}); err != nil {
+		t.Fatal(err)
+	}
+	want(h.list().GetDefaultLimits(), 400, 8<<30, account.MaxProcesses)
+	want(h.mustCreate("bravo", "").GetLimits(), 400, 8<<30, account.MaxProcesses)
+	// Limits that are given win; the others are the whole server's.
+	a, err := h.create("charlie", "", &hostingv1.Limits{CpuPercent: 150})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want(a.GetLimits(), 150, 8<<30, account.MaxProcesses)
+
+	// A server larger than the limits allow gets the largest limits; one that
+	// has not reported its size, the standard ones.
+	big := h.addNode("big", time.Second, "web")
+	setFacts(big, `{"cpus": 128, "memoryBytes": "549755813888"}`)
+	a, err = h.create("delta", big.String(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want(a.GetLimits(), account.MaxCPUPercent, account.MaxMemoryBytes, account.MaxProcesses)
+	unknown := h.addNode("unknown", time.Second, "web")
+	a, err = h.create("echo", unknown.String(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want(a.GetLimits(), account.DefaultCPUPercent, account.DefaultMemoryBytes, account.DefaultProcesses)
+
+	// Another profile: the standard limits again.
+	if err := q.SaveSetupAnswers(bg, db.SaveSetupAnswersParams{Answers: []byte("{}"), Profile: "commercial_single", Now: h.now}); err != nil {
+		t.Fatal(err)
+	}
+	want(h.mustCreate("foxtrot", main.String()).GetLimits(), account.DefaultCPUPercent, account.DefaultMemoryBytes, account.DefaultProcesses)
 }

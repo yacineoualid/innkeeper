@@ -22,10 +22,21 @@ const (
 	MaxUID = 199999
 	// HomeBase is the directory that holds account homes.
 	HomeBase = "/home"
-	// Shell is the login shell of accounts until SSH arrives with ik-cage.
-	Shell = "/usr/sbin/nologin"
-	// HomeMode is the permission of an account's home directory.
+	// Shell is every account's login shell: ik-cage, the cage itself, so
+	// that every login of the account runs in it (ADR-0024).
+	Shell = "/usr/libexec/innkeeper/ik-cage"
+	// Group is the system group every account is in, which the sshd
+	// drop-in for accounts matches (ADR-0024).
+	Group = "innkeeper-accounts"
+	// HomeMode is the permission of an account's home directory on a server
+	// without web servers.
 	HomeMode = 0o750
+	// WebGroup is the group of the web servers' users: the edge, Apache
+	// and NGINX (ADR-0017). Homes and sites' directories have it.
+	WebGroup = "innkeeper-web"
+	// WebHomeMode is the permission of a home directory where WebGroup
+	// exists: the web servers may pass through it, and see nothing else.
+	WebHomeMode = 0o710
 )
 
 // Limit ranges and defaults.

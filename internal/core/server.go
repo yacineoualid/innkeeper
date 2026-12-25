@@ -38,6 +38,9 @@ type Config struct {
 	// Without TLS the listener must be on a loopback address.
 	TLSCertFile string
 	TLSKeyFile  string
+	// Edge is the door for the edge, which serves the panel to visitors
+	// (ADR-0030); without a Socket there is none.
+	Edge EdgeDoor
 	// WebAssets holds the built web app, or nil when the binary has none.
 	WebAssets fs.FS
 	// Authenticator finds the signed-in user of each call. With nil, nobody
@@ -49,6 +52,14 @@ type Config struct {
 	// address. With nil, New uses auth.DefaultPublicBurst and
 	// auth.DefaultPublicRefill.
 	PublicLimiter *auth.Limiter
+	// Interceptors see each call after its access rule was checked, with the
+	// principal of whoever is signed in.
+	Interceptors []connect.ServerInterceptor
+	// Routes are plain HTTP handlers outside /rpc/, such as file downloads,
+	// by ServeMux pattern. Their requests carry the signed-in user's
+	// principal, if any (auth.PrincipalFrom); each handler decides who may
+	// use it. Responses are not cached.
+	Routes map[string]http.Handler
 }
 
 // Server is the control plane's HTTP server.
@@ -84,14 +95,34 @@ func New(cfg Config, log *slog.Logger) (*Server, error) {
 // Handler returns the server's HTTP handler.
 func (s *Server) Handler() http.Handler { return s.handler }
 
-// Run listens on the configured address and serves until ctx is cancelled.
+// Run listens on the configured address, and at the door for the edge, and
+// serves until ctx is cancelled.
 func (s *Server) Run(ctx context.Context) error {
 	var lc net.ListenConfig
 	ln, err := lc.Listen(ctx, "tcp", s.cfg.Listen)
 	if err != nil {
 		return err
 	}
-	return s.Serve(ctx, ln)
+	if s.cfg.Edge.Socket == "" {
+		return s.Serve(ctx, ln)
+	}
+	door, err := s.openDoor(ctx)
+	if err != nil {
+		_ = ln.Close()
+		return err
+	}
+	// The two stop together: if one fails, the other shuts down.
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
+	doorErr := make(chan error, 1)
+	go func() {
+		err := s.serveDoor(ctx, door)
+		stop()
+		doorErr <- err
+	}()
+	err = s.Serve(ctx, ln)
+	stop()
+	return errors.Join(err, <-doorErr)
 }
 
 // Serve serves on ln until ctx is cancelled, then shuts down gracefully.
@@ -105,13 +136,7 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 		// Agents and the CLI use HTTP/2 without TLS on loopback.
 		protocols.SetUnencryptedHTTP2(true)
 	}
-	srv := &http.Server{
-		Handler:           s.handler,
-		Protocols:         &protocols,
-		ReadHeaderTimeout: 10 * time.Second,
-		IdleTimeout:       2 * time.Minute,
-		ErrorLog:          slog.NewLogLogger(s.log.Handler(), slog.LevelWarn),
-	}
+	srv := s.httpServer(s.handler, &protocols)
 
 	scheme := "http"
 	if tls {
@@ -119,14 +144,28 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 	}
 	s.log.Info("control plane listening", "url", scheme+"://"+ln.Addr().String(), "web_app", s.cfg.WebAssets != nil)
 
-	errc := make(chan error, 1)
-	go func() {
+	return s.serveUntil(ctx, srv, func() error {
 		if tls {
-			errc <- srv.ServeTLS(ln, s.cfg.TLSCertFile, s.cfg.TLSKeyFile)
-		} else {
-			errc <- srv.Serve(ln)
+			return srv.ServeTLS(ln, s.cfg.TLSCertFile, s.cfg.TLSKeyFile)
 		}
-	}()
+		return srv.Serve(ln)
+	})
+}
+
+func (s *Server) httpServer(h http.Handler, protocols *http.Protocols) *http.Server {
+	return &http.Server{
+		Handler:           h,
+		Protocols:         protocols,
+		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       2 * time.Minute,
+		ErrorLog:          slog.NewLogLogger(s.log.Handler(), slog.LevelWarn),
+	}
+}
+
+// serveUntil runs serve until ctx is cancelled, then shuts srv down gracefully.
+func (s *Server) serveUntil(ctx context.Context, srv *http.Server, serve func() error) error {
+	errc := make(chan error, 1)
+	go func() { errc <- serve() }()
 
 	select {
 	case err := <-errc:
@@ -144,7 +183,7 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 }
 
 func newHandler(cfg Config, log *slog.Logger) http.Handler {
-	rpc := connect.NewServer(auth.NewInterceptor(cfg.Authenticator, cfg.PublicLimiter, log))
+	rpc := connect.NewServer(append([]connect.ServerInterceptor{auth.NewInterceptor(cfg.Authenticator, cfg.PublicLimiter, log)}, cfg.Interceptors...)...)
 	systemv1connect.RegisterSystemServiceHandler(rpc, systemService{})
 	if cfg.Register != nil {
 		cfg.Register(rpc)
@@ -158,7 +197,10 @@ func newHandler(cfg Config, log *slog.Logger) http.Handler {
 		w.Header().Set("Cache-Control", "no-store")
 		_, _ = w.Write([]byte("ok\n"))
 	})
-	mux.Handle(RPCPrefix+"/", noStore(http.StripPrefix(RPCPrefix, rpcMux)))
+	mux.Handle(RPCPrefix+"/", noStore(limitStrangers(cfg.Authenticator, http.StripPrefix(RPCPrefix, rpcMux))))
+	for pattern, h := range cfg.Routes {
+		mux.Handle(pattern, noStore(withPrincipal(cfg.Authenticator, log, h)))
+	}
 	mux.Handle("/", newWebHandler(cfg.WebAssets))
 
 	return securityHeaders(http.NewCrossOriginProtection().Handler(logRequests(log, mux)))

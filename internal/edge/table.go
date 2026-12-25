@@ -7,9 +7,13 @@
 //     file and reloaded at start, and a control API on a Unix socket that
 //     replaces the table and holds or releases a site;
 //   - http.handlers.innkeeper_route: finds the request's site, waits while
-//     the site is held, and picks its backend;
+//     the site is held, and picks its backend, by its path where the site
+//     has path routes;
 //   - http.reverse_proxy.upstreams.innkeeper: hands that backend to Caddy's
 //     reverse proxy;
+//   - http.reverse_proxy.transport.innkeeper: Caddy's HTTP transport, which
+//     uses a new connection to a backend only if the backend's owner
+//     accepted it;
 //   - tls.permission.innkeeper: allows an on-demand certificate only for a
 //     host in the routing table.
 //
@@ -19,27 +23,82 @@
 package edge
 
 import (
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"net"
+	"path"
 	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
+
+	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
 )
 
-// Route sends a host to a backend address (host:port).
-type Route struct {
-	Host    string `json:"host"`
-	Backend string `json:"backend"`
-}
+// Route says what the edge does with a host's requests (edgeapi.Route).
+type Route = edgeapi.Route
+
+// PathRoute sends a path prefix to a backend (edgeapi.PathRoute).
+type PathRoute = edgeapi.PathRoute
 
 // site is one host's entry. Entries are never changed once published: a
 // change makes a new entry and publishes a new table.
 type site struct {
-	backend string
+	backend    string
+	owner      *uint32
+	home, root string
+	redirect   string
+	// paths are the path routes, longest prefix first.
+	paths []PathRoute
+	// lock is the SHA-256 of the key that opens a closed site; nil when the
+	// site is open.
+	lock []byte
+	// freeSignIns leaves out the limit on failed sign-ins to WordPress.
+	freeSignIns bool
 	// hold is closed when the hold ends; nil when the site is not held.
 	hold chan struct{}
+}
+
+// maxPrefix is the longest path prefix.
+const maxPrefix = 256
+
+// pathRoute returns the path route for a request's path, or nil.
+func (s *site) pathRoute(p string) *PathRoute {
+	if len(s.paths) == 0 {
+		return nil
+	}
+	p = cleanPath(p)
+	for i := range s.paths {
+		r := &s.paths[i]
+		if p == r.Prefix || strings.HasPrefix(p, r.Prefix+"/") {
+			return r
+		}
+	}
+	return nil
+}
+
+// cleanPath is a request's path with its dot segments and repeated slashes
+// resolved, as the backends behind would read it, so that a path such as
+// /static/../api cannot pass a prefix by.
+func cleanPath(p string) string {
+	return path.Clean("/" + p)
+}
+
+// checkPrefix says why a path prefix is not valid: it starts with a slash,
+// is not the root, is clean, and has printable ASCII only, without ?, #, %
+// or a backslash.
+func checkPrefix(p string) error {
+	if !strings.HasPrefix(p, "/") || p == "/" || len(p) > maxPrefix || path.Clean(p) != p {
+		return fmt.Errorf("path prefix %q is not a clean path such as /api", p)
+	}
+	for _, c := range []byte(p) {
+		if c <= ' ' || c >= 0x7f || strings.IndexByte("?#%\\", c) >= 0 {
+			return fmt.Errorf("path prefix %q has a character a prefix may not", p)
+		}
+	}
+	return nil
 }
 
 // Table is the routing table. Readers never lock; writers copy the map and
@@ -48,11 +107,13 @@ type Table struct {
 	mu       sync.Mutex // serialises writers
 	sites    atomic.Pointer[map[string]*site]
 	inflight sync.Map // host → *atomic.Int64, requests being proxied
+	traffic  traffic
+	signIns  *signIns
 }
 
 // NewTable returns an empty table.
 func NewTable() *Table {
-	t := &Table{}
+	t := &Table{traffic: traffic{started: time.Now()}, signIns: newSignIns()}
 	m := map[string]*site{}
 	t.sites.Store(&m)
 	return t
@@ -66,8 +127,10 @@ func normalise(host string) string {
 	return strings.TrimSuffix(strings.ToLower(host), ".")
 }
 
-// CheckRoutes refuses a table with an empty or repeated host, or a backend
-// that is not host:port.
+// CheckRoutes refuses a table with an empty or repeated host, or a route
+// that is not exactly one of a backend (host:port), a document root (an
+// absolute, clean home and a relative root that stays in it) or a redirect
+// (a host name), or that has a lock which no key could open.
 func CheckRoutes(routes []Route) error {
 	seen := make(map[string]bool, len(routes))
 	for _, r := range routes {
@@ -78,8 +141,55 @@ func CheckRoutes(routes []Route) error {
 		case seen[h]:
 			return fmt.Errorf("edge: host %q appears twice", h)
 		}
-		if _, _, err := net.SplitHostPort(r.Backend); err != nil {
-			return fmt.Errorf("edge: backend %q of %s is not host:port", r.Backend, h)
+		kinds := 0
+		if r.Backend != "" {
+			kinds++
+			if _, _, err := net.SplitHostPort(r.Backend); err != nil {
+				return fmt.Errorf("edge: backend %q of %s is not host:port", r.Backend, h)
+			}
+		}
+		if r.Home != "" || r.Root != "" {
+			kinds++
+			if !path.IsAbs(r.Home) || path.Clean(r.Home) != r.Home || r.Home == "/" {
+				return fmt.Errorf("edge: home %q of %s is not an absolute, clean path", r.Home, h)
+			}
+			if r.Root == "" || path.IsAbs(r.Root) || path.Clean(r.Root) != r.Root || r.Root == ".." || strings.HasPrefix(r.Root, "../") {
+				return fmt.Errorf("edge: root %q of %s is not a relative path inside the home", r.Root, h)
+			}
+		}
+		if r.Redirect != "" {
+			kinds++
+			if n := normalise(r.Redirect); n == "" || n != r.Redirect || strings.ContainsAny(n, "/ \t:") {
+				return fmt.Errorf("edge: redirect %q of %s is not a host name", r.Redirect, h)
+			}
+		}
+		if kinds != 1 {
+			return fmt.Errorf("edge: %s needs exactly one of a backend, a document root or a redirect", h)
+		}
+		if r.Owner != nil && r.Backend == "" {
+			return fmt.Errorf("edge: %s has an owner but no backend", h)
+		}
+		if len(r.Paths) > 0 && r.Redirect != "" {
+			return fmt.Errorf("edge: %s redirects, so it has no path routes", h)
+		}
+		if _, err := parseLock(r.Lock); err != nil {
+			return fmt.Errorf("edge: %s: %w", h, err)
+		}
+		if r.Lock != "" && r.Redirect != "" {
+			return fmt.Errorf("edge: %s redirects, so it has no lock", h)
+		}
+		prefixes := map[string]bool{}
+		for _, p := range r.Paths {
+			if err := checkPrefix(p.Prefix); err != nil {
+				return fmt.Errorf("edge: %s: %w", h, err)
+			}
+			if prefixes[p.Prefix] {
+				return fmt.Errorf("edge: %s has the path prefix %s twice", h, p.Prefix)
+			}
+			prefixes[p.Prefix] = true
+			if _, _, err := net.SplitHostPort(p.Backend); err != nil {
+				return fmt.Errorf("edge: backend %q of %s%s is not host:port", p.Backend, h, p.Prefix)
+			}
 		}
 		seen[h] = true
 	}
@@ -101,7 +211,7 @@ func (t *Table) Routes() []Route {
 	m := *t.sites.Load()
 	out := make([]Route, 0, len(m))
 	for h, s := range m {
-		out = append(out, Route{Host: h, Backend: s.backend})
+		out = append(out, Route{Host: h, Backend: s.backend, Owner: s.owner, Home: s.home, Root: s.root, Redirect: s.redirect, Paths: s.paths, Lock: hex.EncodeToString(s.lock), FreeSignIns: s.freeSignIns})
 	}
 	slices.SortFunc(out, func(a, b Route) int { return strings.Compare(a.Host, b.Host) })
 	return out
@@ -115,7 +225,18 @@ func (t *Table) Replace(routes []Route) {
 	m := make(map[string]*site, len(routes))
 	for _, r := range routes {
 		h := normalise(r.Host)
-		s := &site{backend: r.Backend}
+		s := &site{backend: r.Backend, owner: r.Owner, home: r.Home, root: r.Root, redirect: r.Redirect, freeSignIns: r.FreeSignIns}
+		// CheckRoutes read it already. One that cannot be read must not leave
+		// the site open: no key has an empty hash.
+		if r.Lock != "" {
+			if s.lock, _ = parseLock(r.Lock); s.lock == nil {
+				s.lock = []byte{}
+			}
+		}
+		if len(r.Paths) > 0 {
+			s.paths = slices.Clone(r.Paths)
+			slices.SortStableFunc(s.paths, func(a, b PathRoute) int { return len(b.Prefix) - len(a.Prefix) })
+		}
 		if o := old[h]; o != nil {
 			s.hold = o.hold
 		}
@@ -128,6 +249,7 @@ func (t *Table) Replace(routes []Route) {
 		}
 	}
 	t.sites.Store(&m)
+	t.traffic.keep(m)
 }
 
 // Hold makes new requests for host wait until Release.

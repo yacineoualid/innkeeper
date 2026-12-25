@@ -10,22 +10,36 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
+	"net"
+	"net/netip"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	hostingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1"
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1/hostingv1connect"
+	nodev1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/node/v1"
+	downloads "github.com/yacineoualid/innkeeper/internal/download"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
+	"github.com/yacineoualid/innkeeper/internal/hosting/catalog"
+	"github.com/yacineoualid/innkeeper/internal/hosting/container"
+	"github.com/yacineoualid/innkeeper/internal/hosting/database"
+	"github.com/yacineoualid/innkeeper/internal/hosting/installation"
+	"github.com/yacineoualid/innkeeper/internal/hosting/process"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
+	"github.com/yacineoualid/innkeeper/internal/secrets"
+	"github.com/yacineoualid/innkeeper/internal/setup"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -43,6 +57,32 @@ type Publisher interface {
 type Config struct {
 	// Now is the clock; nil means time.Now.
 	Now func() time.Time
+	// Resolver looks up where sites' domains point; nil means the system's.
+	Resolver Resolver
+	// Keyring seals processes' secrets (ADR-0025); without it, secrets
+	// cannot be set.
+	Keyring *secrets.Keyring
+	// Catalog is the apps that projects can install (ADR-0027).
+	Catalog catalog.Catalog
+	// BackedUp reports whether there is a place for backups, so that a project
+	// is backed up before it is removed; nil for never. WakeBackups has that
+	// begin at once.
+	BackedUp    func(ctx context.Context, q *db.Queries) (bool, error)
+	WakeBackups func()
+	// PanelHost is the host name of the panel, which no site can have, nor a
+	// name below it: a page there could have browsers ask for the panel's
+	// passkeys (ADR-0030, decision 4). Empty for a panel without a name.
+	PanelHost string
+}
+
+// panels reports whether a domain is the panel's, or below it.
+func (c Config) panels(domain string) bool {
+	return c.PanelHost != "" && (domain == c.PanelHost || strings.HasSuffix(domain, "."+c.PanelHost))
+}
+
+// Resolver looks up a host's addresses; *net.Resolver is one.
+type Resolver interface {
+	LookupNetIP(ctx context.Context, network, host string) ([]netip.Addr, error)
 }
 
 // Service manages hosting accounts.
@@ -52,6 +92,17 @@ type Service struct {
 	events Publisher
 	cfg    Config
 	log    *slog.Logger
+	// terms are the terminals open through this process (ADR-0024), and
+	// tunnels how they reach the servers.
+	terms   *terminalSessions
+	tunnels tunnelOpener
+	// ask asks a server's agent; the file manager uses it, and tests
+	// replace it.
+	ask askFunc
+	// uploads and downloads are the file transfers under way through this
+	// process.
+	uploads   *uploads
+	downloads *downloads.Links[download]
 }
 
 // New returns the service. It tells nodeSvc to delete an account once its
@@ -61,8 +112,21 @@ func New(st *store.Store, nodeSvc *nodes.Service, events Publisher, cfg Config, 
 	if cfg.Now == nil {
 		cfg.Now = time.Now
 	}
-	s := &Service{store: st, nodes: nodeSvc, events: events, cfg: cfg, log: log}
+	if cfg.Resolver == nil {
+		cfg.Resolver = net.DefaultResolver
+	}
+	s := &Service{
+		store: st, nodes: nodeSvc, events: events, cfg: cfg, log: log, terms: newTerminalSessions(), tunnels: nodeTunnels(nodeSvc),
+		ask: nodeSvc.Ask, uploads: newUploads(),
+	}
+	s.downloads = downloads.New(DownloadPath, func() time.Time { return s.cfg.Now() }, s.openDownload)
 	nodeSvc.OnDeleted(nodes.KindAccount, s.accountDeleted)
+	nodeSvc.OnDeleted(database.Kind, s.databaseDeleted)
+	nodeSvc.OnDeleted(database.UserKind, s.databaseUserDeleted)
+	nodeSvc.OnDeleted(process.Kind, s.processDeleted)
+	nodeSvc.OnDeleted(container.Kind, s.containerAppDeleted)
+	nodeSvc.OnReady(installation.Kind, s.installationFinished)
+	nodeSvc.OnDeleted(installation.Kind, s.installationDeleted)
 	return s
 }
 
@@ -71,12 +135,34 @@ func New(st *store.Store, nodeSvc *nodes.Service, events Publisher, cfg Config, 
 // step-up before every call.
 func (s *Service) Register(server *connect.Server) {
 	hostingv1connect.RegisterHostingServiceHandler(server, handler{s})
+	hostingv1connect.RegisterSiteServiceHandler(server, siteHandler{s})
+	hostingv1connect.RegisterDatabaseServiceHandler(server, databaseHandler{s})
+	hostingv1connect.RegisterSshKeyServiceHandler(server, sshKeyHandler{s})
+	hostingv1connect.RegisterTerminalServiceHandler(server, terminalHandler{s})
+	hostingv1connect.RegisterFileServiceHandler(server, fileHandler{s})
+	hostingv1connect.RegisterProcessServiceHandler(server, processHandler{s})
+	hostingv1connect.RegisterContainerAppServiceHandler(server, containerHandler{s})
+	hostingv1connect.RegisterCatalogServiceHandler(server, catalogHandler{s})
+	hostingv1connect.RegisterWordPressServiceHandler(server, wordPressHandler{s})
 }
 
 // Subscribers returns the job that places changed accounts on their
 // servers.
 func (s *Service) Subscribers() []jobs.Subscriber {
-	return []jobs.Subscriber{{Name: "hosting-sync", Types: []string{EventAccountChanged}, Handle: s.syncAccount}}
+	return []jobs.Subscriber{
+		{Name: "hosting-sync", Types: []string{EventAccountChanged}, Handle: s.syncAccount},
+		{Name: "sites-sync", Types: []string{EventSiteChanged}, Handle: s.syncSite},
+		{Name: "databases-sync", Types: []string{EventDatabaseChanged}, Handle: s.syncDatabase},
+		{Name: "database-users-sync", Types: []string{EventDatabaseUserChanged}, Handle: s.syncDatabaseUser},
+		{Name: "processes-sync", Types: []string{EventProcessChanged}, Handle: s.syncProcess},
+		{Name: "app-installations-sync", Types: []string{EventInstallationChanged}, Handle: s.syncInstallation},
+		{Name: "laravel-processes", Types: []string{EventInstallationChanged}, Handle: s.makeLaravelProcesses},
+		{Name: "container-apps-sync", Types: []string{EventContainerAppChanged}, Handle: s.syncContainerApp},
+		// The server's public address names the database tools' host.
+		{Name: "database-tools-sync", Types: []string{setup.EventChanged}, Handle: s.syncAllDatabaseTools},
+		// The server's public address names the sites' previews.
+		{Name: "sites-preview-sync", Types: []string{setup.EventChanged}, Handle: s.syncAllSites},
+	}
 }
 
 // syncAccount writes an account's spec into its server's desired state, or
@@ -119,12 +205,16 @@ func (s *Service) syncAccount(ctx context.Context, e jobs.Event) error {
 			// The console shows that the account's server was removed.
 			return nil
 		}
+		keys, err := q.ListAccountSshKeys(ctx, a.ID)
+		if err != nil {
+			return err
+		}
 		changed, err = nodes.Put(ctx, q, a.NodeID, nodes.Object{
 			Kind:       nodes.KindAccount,
 			ID:         a.ID,
 			Generation: a.Generation,
 			Deleted:    a.RemovedAt != nil,
-			Spec:       accountSpec(a),
+			Spec:       accountSpec(a, keys),
 		})
 		return err
 	})
@@ -149,11 +239,14 @@ func (s *Service) accountDeleted(ctx context.Context, q *db.Queries, id uuid.UUI
 	return err
 }
 
-// accountSpec is what the account's server needs.
-func accountSpec(a db.HostingAccount) *agentv1.DesiredObject {
+// accountSpec is what the account's server needs: its user, its limits
+// and its SSH keys.
+func accountSpec(a db.HostingAccount, keys []db.ListAccountSshKeysRow) *agentv1.DesiredObject {
 	return &agentv1.DesiredObject{Spec: &agentv1.DesiredObject_Account{Account: &agentv1.AccountSpec{
-		Name: a.Name,
-		Uid:  uint32(a.Uid), //nolint:gosec // from the reserved range, checked by the database sequence
+		SshKeys: accountSSHKeys(keys),
+		Held:    a.Held,
+		Name:    a.Name,
+		Uid:     uint32(a.Uid), //nolint:gosec // from the reserved range, checked by the database sequence
 		Limits: &agentv1.AccountLimits{
 			CpuPercent:     uint32(a.CpuPercent),  //nolint:gosec // checked against the limit ranges
 			MemoryMaxBytes: uint64(a.MemoryBytes), //nolint:gosec // checked against the limit ranges
@@ -173,6 +266,53 @@ var defaultLimits = limits{
 	cpuPercent:  account.DefaultCPUPercent,
 	memoryBytes: account.DefaultMemoryBytes,
 	processes:   account.DefaultProcesses,
+}
+
+// profilePersonalServer is the setup profile of a personal server
+// (ADR-0014), where an account is one of the owner's projects.
+const profilePersonalServer = "personal_server"
+
+// wholeServer is the limits of an account that may use the whole server:
+// every CPU, all the memory, the most processes. ok is false if the server
+// has not reported its size.
+func wholeServer(f *nodev1.NodeFacts) (l limits, ok bool) {
+	if f.GetCpus() <= 0 || f.GetMemoryBytes() == 0 {
+		return defaultLimits, false
+	}
+	cpu := min(int64(f.GetCpus())*100, account.MaxCPUPercent)
+	mem := min(max(f.GetMemoryBytes(), account.MinMemoryBytes), account.MaxMemoryBytes)
+	return limits{
+		cpuPercent:  int32(max(cpu, account.MinCPUPercent)), //nolint:gosec // within the limit ranges
+		memoryBytes: int64(mem),                             //nolint:gosec // within the limit ranges
+		processes:   account.MaxProcesses,
+	}, true
+}
+
+// defaultsFor returns the default limits of a new account on node. On a
+// personal server, each account is a project of the owner, so it may use
+// the whole server (P1 plan, decision D1); elsewhere accounts share their
+// server and get the standard limits.
+func defaultsFor(ctx context.Context, q *db.Queries, servers []server, node uuid.UUID) (limits, error) {
+	inst, err := q.GetInstallation(ctx)
+	if err != nil {
+		return defaultLimits, fmt.Errorf("read the setup profile: %w", err)
+	}
+	if inst.Profile != profilePersonalServer {
+		return defaultLimits, nil
+	}
+	for _, sv := range servers {
+		if sv.ID != node {
+			continue
+		}
+		// Facts that cannot be read count as a server of unknown size.
+		f := &nodev1.NodeFacts{}
+		if (protojson.UnmarshalOptions{DiscardUnknown: true}).Unmarshal(sv.Facts, f) != nil {
+			f.Reset()
+		}
+		l, _ := wholeServer(f)
+		return l, nil
+	}
+	return defaultLimits, nil
 }
 
 // limitsFrom checks the limits in a request. A field left at zero takes
@@ -223,6 +363,13 @@ func accountState(r db.ListHostingAccountsRow) (state hostingv1.AccountState, re
 		return hostingv1.AccountState_ACCOUNT_STATE_REMOVING, "", ""
 	case r.NodeRemovedAt != nil:
 		return hostingv1.AccountState_ACCOUNT_STATE_SERVER_REMOVED, "", ""
+	case r.LeavingSince != nil:
+		return hostingv1.AccountState_ACCOUNT_STATE_LAST_BACKUP, "", ""
+	case r.Held && (r.State != "failed" || r.ObservedGeneration < r.Generation):
+		if r.Restoring {
+			return hostingv1.AccountState_ACCOUNT_STATE_RESTORING, "", ""
+		}
+		return hostingv1.AccountState_ACCOUNT_STATE_DATA_MISSING, "", ""
 	case !r.Placed:
 		return hostingv1.AccountState_ACCOUNT_STATE_WAITING, "", ""
 	case r.ObservedGeneration < r.Generation:
@@ -259,6 +406,8 @@ func accountMessage(r db.ListHostingAccountsRow) *hostingv1.Account {
 		Message:   msg,
 		CreatedAt: timestamppb.New(r.CreatedAt),
 		UpdatedAt: timestamppb.New(r.UpdatedAt),
+
+		RemovalProblem: r.RemovalProblem,
 	}
 }
 

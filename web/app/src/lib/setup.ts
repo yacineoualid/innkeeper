@@ -5,10 +5,12 @@ import { useQuery } from "@connectrpc/connect-query";
 import {
   AISettingsSchema,
   AiProvider,
+  BackupRetentionSchema,
   BackupsSchema,
   BackupTarget,
   BusinessSchema,
   CheckResult,
+  EmailRelaySchema,
   HostingModel,
   Nameservers,
   NodeRole,
@@ -26,6 +28,7 @@ import {
   TaxRegime,
 } from "@innkeeper/api";
 import type { Tone } from "@innkeeper/ui";
+import { defaultRetention, describeRetention } from "./backups.ts";
 import { nodeRoles, roleName } from "./nodes.ts";
 
 /** Features that a setup profile turns on (ADR-0014). */
@@ -47,7 +50,7 @@ const steps: { step: SetupStep; title: string }[] = [
   { step: SetupStep.HOSTING_MODEL, title: "Hosting model" },
   { step: SetupStep.ROLES, title: "Roles of this server" },
   { step: SetupStep.IDENTITY, title: "Server identity" },
-  { step: SetupStep.EMAIL, title: "Email health" },
+  { step: SetupStep.EMAIL, title: "Email" },
   { step: SetupStep.BACKUPS, title: "Backups" },
   { step: SetupStep.BUSINESS, title: "Business" },
   { step: SetupStep.AI, title: "AI" },
@@ -68,6 +71,20 @@ export function wizardSteps(a: SetupAnswers): SetupStep[] {
   return steps
     .map((s) => s.step)
     .filter((s) => s !== SetupStep.BUSINESS || a.purpose === Purpose.COMMERCIAL);
+}
+
+/** Whether a step is done: it was saved, and nothing that setup needs is missing in it. */
+export function stepComplete(setup: Pick<Setup, "answers" | "issues">, step: WizardPage): boolean {
+  if (step === REVIEW) return false;
+  return (
+    (setup.answers?.done.includes(step) ?? false) && !setup.issues.some((i) => i.step === step)
+  );
+}
+
+/** What the panel's address is: none, a name of the free service, or a domain of one's own. */
+export function panelAddress(host: string): "none" | "free" | "own" {
+  if (!host || host === "localhost" || /^[\d.]+$|:/.test(host)) return "none";
+  return host.endsWith(".sslip.io") ? "free" : "own";
 }
 
 /** Where the wizard resumes: the first step not done, or the review. */
@@ -127,6 +144,9 @@ export function featureName(f: string): string {
   return featureNames[f] ?? f;
 }
 
+/** The relay's port when none is given. */
+export const relayPort = 587;
+
 /** A choice of a radio group: its value, label and a line of help. */
 export interface Choice<T> {
   value: T;
@@ -169,14 +189,18 @@ export const nameserverChoices: Choice<Nameservers>[] = [
   {
     value: Nameservers.OWN,
     label: "This installation",
-    hint: "Its own nameservers, such as ns1 and ns2. Hosted DNS arrives in P2.",
+    hint: "Its own nameservers, such as ns1 and ns2. Hosted DNS comes in a later version.",
   },
 ];
 
 export const backupTargets: Choice<BackupTarget>[] = [
   { value: BackupTarget.LOCAL, label: "A directory on this server" },
   { value: BackupTarget.S3, label: "An S3-compatible bucket" },
-  { value: BackupTarget.REMOTE, label: "Another server, over SSH" },
+  {
+    value: BackupTarget.REMOTE,
+    label: "Another server, over SSH",
+    hint: "Comes in a later version: nothing is backed up until then.",
+  },
   {
     value: BackupTarget.NONE,
     label: "No backups for now",
@@ -214,12 +238,14 @@ function labelOf<T>(choices: Choice<T>[], value: T): string {
  * A copy of the answers with every section present and the empty answers
  * filled from what the control plane detected, for a step not done yet.
  */
-export function withDefaults(answers: SetupAnswers, setup: Setup, email: string): SetupAnswers {
+export function withDefaults(answers: SetupAnswers, setup: Setup): SetupAnswers {
   const a = clone(SetupAnswersSchema, answers);
   a.identity ??= create(ServerIdentitySchema);
+  a.email ??= create(EmailRelaySchema);
   a.backups ??= create(BackupsSchema);
   a.backups.s3 ??= create(S3TargetSchema);
   a.backups.remote ??= create(RemoteTargetSchema);
+  a.backups.keep ??= create(BackupRetentionSchema, defaultRetention);
   a.business ??= create(BusinessSchema);
   a.ai ??= create(AISettingsSchema);
 
@@ -231,16 +257,16 @@ export function withDefaults(answers: SetupAnswers, setup: Setup, email: string)
   const detected = setup.detected;
   if (!a.done.includes(SetupStep.IDENTITY)) {
     const id = a.identity;
-    id.acmeEmail ||= email;
+    // Hosted DNS comes later, so most have it elsewhere.
+    id.nameservers ||= Nameservers.EXTERNAL;
     if (detected) {
       id.hostname ||= detected.hostname.includes(".") ? detected.hostname : "";
       const publicIPs = detected.addresses.filter((d) => d.public).map((d) => d.ip);
       id.publicIpv4 ||= publicIPs.find((ip) => !ip.includes(":")) ?? "";
       id.publicIpv6 ||= publicIPs.find((ip) => ip.includes(":")) ?? "";
-      const host = detected.publicUrlHost;
-      id.panelDomain ||= host.includes(".") && !host.endsWith("localhost") ? host : "";
     }
   }
+  if (!a.done.includes(SetupStep.AI)) a.ai.provider ||= AiProvider.NONE;
   if (!a.done.includes(SetupStep.BUSINESS)) {
     a.business.invoicePrefix ||= "INV-";
     a.business.invoiceNextNumber ||= 1n;
@@ -284,22 +310,40 @@ export function summarise(
       ];
     case SetupStep.IDENTITY:
       return [
-        ["Host name", id?.hostname || "Not answered"],
+        ["Panel", id?.panelDomain || "No address: reached through an SSH tunnel"],
+        ["Host name", id?.hostname || "None"],
         [
           "Public addresses",
           [id?.publicIpv4, id?.publicIpv6].filter(Boolean).join(", ") || "Not answered",
         ],
-        ["Panel domain", id?.panelDomain || "Not answered"],
         [
           "DNS",
           id?.nameservers === Nameservers.OWN
             ? `This installation: ${id.nameserverNames.join(", ") || "no nameservers yet"}`
             : labelOf(nameserverChoices, id?.nameservers ?? Nameservers.UNSPECIFIED),
         ],
-        ["Contact email for certificates", id?.acmeEmail || "Not answered"],
+        ["Contact email for certificates", id?.acmeEmail || "None"],
       ];
-    case SetupStep.EMAIL:
-      return [["Email health", "Checked on request; the results are advice"]];
+    case SetupStep.EMAIL: {
+      const e = a.email;
+      const rows: [string, string][] = [];
+      if (e?.host) {
+        rows.push(
+          ["Relay", `${e.host}, port ${e.port || relayPort}`],
+          ["Emails are from", e.sender || "Not answered"],
+        );
+        if (e.user) {
+          rows.push(
+            ["User name", e.user],
+            ["Password", secrets?.smtpPassword ? "Stored" : "Not set"],
+          );
+        }
+      } else {
+        rows.push(["Relay", "None: nobody is written to when something is wrong"]);
+      }
+      rows.push(["Watchdog", a.watchdogUrl || "None: nobody hears of it when this server is off"]);
+      return rows;
+    }
     case SetupStep.BACKUPS: {
       const target = b?.target ?? BackupTarget.UNSPECIFIED;
       const rows: [string, string][] = [["Backups", labelOf(backupTargets, target)]];
@@ -311,6 +355,9 @@ export function summarise(
       if (target === BackupTarget.REMOTE) {
         const r = b?.remote;
         rows.push(["Server", r?.host ? `${r.user}@${r.host}:${r.port || 22} ${r.path}` : ""]);
+      }
+      if (target === BackupTarget.LOCAL || target === BackupTarget.S3) {
+        rows.push(["Kept", describeRetention(b?.keep)]);
       }
       return rows;
     }

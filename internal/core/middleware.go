@@ -6,11 +6,18 @@ import (
 	"log/slog"
 	"net/http"
 	"time"
+
+	"connectrpc.com/connect/v2"
+
+	"github.com/yacineoualid/innkeeper/internal/auth"
 )
 
 const contentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
 	"img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; " +
 	"base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+
+// hsts has browsers use HTTPS only, for two years.
+const hsts = "max-age=63072000"
 
 // securityHeaders sets the browser security headers on every response.
 func securityHeaders(next http.Handler) http.Handler {
@@ -21,7 +28,7 @@ func securityHeaders(next http.Handler) http.Handler {
 		h.Set("X-Frame-Options", "DENY")
 		h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
 		if r.TLS != nil {
-			h.Set("Strict-Transport-Security", "max-age=63072000")
+			h.Set("Strict-Transport-Security", hsts)
 		}
 		next.ServeHTTP(w, r)
 	})
@@ -77,3 +84,57 @@ func (w *statusWriter) Flush() {
 }
 
 func (w *statusWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+
+// strangersMax is how large an API request may be from somebody who is not
+// signed in. The largest that they need has a passkey's answer, a few KiB.
+const strangersMax = 64 << 10
+
+// limitStrangers lets only somebody who is signed in send a large request. A
+// message is read before the API knows whether its sender may call the method,
+// and is held in memory: without this, a few hundred requests of the largest
+// size would use up a small server's.
+func limitStrangers(a auth.Authenticator, next http.Handler) http.Handler {
+	small := http.MaxBytesHandler(next, strangersMax)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Small ones, nearly all, cost no look at the session here.
+		if r.ContentLength < 0 || r.ContentLength > strangersMax {
+			if p, err := principalOf(a, r); err != nil || p == nil {
+				small.ServeHTTP(w, r)
+				return
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// principalOf is the signed-in user of a plain HTTP request, as the API finds
+// it from the same headers, or nil.
+func principalOf(a auth.Authenticator, r *http.Request) (*auth.Principal, error) {
+	if a == nil {
+		return nil, nil
+	}
+	var h connect.Header
+	for k, vs := range r.Header {
+		h.SetValues(k, vs)
+	}
+	return a.Authenticate(r.Context(), &h)
+}
+
+// withPrincipal gives the signed-in user of a plain HTTP request to next, in
+// the request's context. Without credentials, next gets the request as it is.
+func withPrincipal(a auth.Authenticator, log *slog.Logger, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if a != nil {
+			p, err := principalOf(a, r)
+			if err != nil {
+				log.ErrorContext(r.Context(), "cannot check a request's session", "path", r.URL.Path, "error", err)
+				http.Error(w, "The control plane could not check your session. Try again.", http.StatusServiceUnavailable)
+				return
+			}
+			if p != nil {
+				r = r.WithContext(auth.WithPrincipal(r.Context(), p))
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
+}

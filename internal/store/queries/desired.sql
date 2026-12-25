@@ -28,7 +28,7 @@ ORDER BY revision
 LIMIT @max_rows;
 
 -- name: GetNodeRevisions :one
-SELECT desired_revision, acked_revision, compacted_revision FROM nodes WHERE id = @id;
+SELECT desired_revision, acked_revision, compacted_revision, restored_revision FROM nodes WHERE id = @id;
 
 -- name: AckNodeRevision :execrows
 UPDATE nodes SET acked_revision = @revision WHERE id = @id AND removed_at IS NULL;
@@ -64,3 +64,11 @@ LIMIT @max_rows;
 -- name: ListLiveNodeObjects :many
 -- The objects of a kind on every node, without tombstones.
 SELECT * FROM node_objects WHERE kind = @kind AND NOT deleted;
+
+-- name: SkipAccountUIDs :exec
+-- The next account's user ID is more than skip after the highest that we know.
+-- Asked again, it skips no further: a server cannot use the numbers up.
+SELECT setval('hosting_account_uid', LEAST(GREATEST(
+    COALESCE(pg_sequence_last_value('hosting_account_uid'::regclass), 100000),
+    (SELECT COALESCE(max(uid), 99999) FROM hosting_accounts) + @skip::bigint
+), 199998));

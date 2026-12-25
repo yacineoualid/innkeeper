@@ -16,6 +16,8 @@ RestartSec=2s
 # Routes and certificates; the control socket for the agent.
 StateDirectory=innkeeper/edge
 StateDirectoryMode=0700
+# Caddy keeps an ID of its own in $XDG_DATA_HOME/caddy; the user has no home.
+Environment=XDG_DATA_HOME=/var/lib/innkeeper/edge
 RuntimeDirectory=innkeeper-edge
 RuntimeDirectoryMode=0700
 UMask=0077
@@ -27,7 +29,10 @@ LimitNOFILE=1048576
 # Sandboxing: the edge needs the network and its own state.
 NoNewPrivileges=yes
 ProtectSystem=strict
-ProtectHome=yes
+# Static sites are served from account homes, read-only, through the
+# innkeeper-web group (ADR-0017, ADR-0020).
+ProtectHome=read-only
+SupplementaryGroups=innkeeper-web
 PrivateTmp=yes
 PrivateDevices=yes
 ProtectProc=invisible
@@ -40,8 +45,12 @@ ProtectClock=yes
 ProtectHostname=yes
 RestrictNamespaces=yes
 RestrictRealtime=yes
-RestrictSUIDSGID=yes
-RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+# Not RestrictSUIDSGID=: with it systemd refuses openat2 (ENOSYS), as its
+# filter cannot look into that call's arguments, and the edge opens every
+# file of a static site with it (ADR-0017).
+# AF_NETLINK for the kernel's socket diagnostics: the edge asks which user
+# accepted each connection it opens to an app (ADR-0025, decision 3).
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
 LockPersonality=yes
 MemoryDenyWriteExecute=yes
 RemoveIPC=yes

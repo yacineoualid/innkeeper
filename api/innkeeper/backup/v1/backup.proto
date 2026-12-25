@@ -1,0 +1,527 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.backup.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+
+// BackupService backs projects up (ADR-0028). Where backups go is an answer
+// of the setup wizard, changed in Settings (innkeeper.setup.v1).
+service BackupService {
+  // ListBackups returns a project's backups, newest first, and how it is
+  // backed up.
+  rpc ListBackups(ListBackupsRequest) returns (ListBackupsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
+  // StartBackup backs a project up now, or as soon as its server is done with
+  // another. It fails with FailedPrecondition if there is no place for
+  // backups, or if the project is being backed up already.
+  rpc StartBackup(StartBackupRequest) returns (StartBackupResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // SetNightlyBackups turns a project's nightly backups on or off. The
+  // backups that it has are kept.
+  rpc SetNightlyBackups(SetNightlyBackupsRequest) returns (SetNightlyBackupsResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // ListBackupFiles returns what is in a folder of a backup. The project's
+  // server reads it, which takes a second or more.
+  rpc ListBackupFiles(ListBackupFilesRequest) returns (ListBackupFilesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // ListBackupDatabases returns the databases that are in a backup.
+  rpc ListBackupDatabases(ListBackupDatabasesRequest) returns (ListBackupDatabasesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // ListBackupContainerApps returns the container apps whose data is in a
+  // backup.
+  rpc ListBackupContainerApps(ListBackupContainerAppsRequest) returns (ListBackupContainerAppsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // CreateBackupDownload returns a link to download a part of a backup: a file
+  // as it is, a folder or a volume as a ZIP archive, and a database as SQL,
+  // compressed with gzip. It works once, for a minute, in the caller's session.
+  rpc CreateBackupDownload(CreateBackupDownloadRequest) returns (CreateBackupDownloadResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // RestoreBackup puts parts of a backup back: beside what is there, or in its
+  // place. In place, the present state is backed up first, and kept for seven
+  // days, so that a restore can be undone with another. It fails with
+  // FailedPrecondition if the project is being backed up or restored.
+  rpc RestoreBackup(RestoreBackupRequest) returns (RestoreBackupResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // ListRemovedProjects returns the removed projects whose backups are still
+  // kept, those that were removed last first.
+  rpc ListRemovedProjects(ListRemovedProjectsRequest) returns (ListRemovedProjectsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
+  // RestoreProject brings a removed project back on its server, as it was, with
+  // the data of its newest backup; or tries that again for one whose data could
+  // not be put back. Until the data is there, its sites are closed to visitors
+  // and nothing of it runs. It fails with FailedPrecondition, and says why, if
+  // the project cannot come back, such as when another one has its name.
+  rpc RestoreProject(RestoreProjectRequest) returns (RestoreProjectResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // ReleaseProject opens a project's sites and has it run although its data
+  // could not all be put back.
+  rpc ReleaseProject(ReleaseProjectRequest) returns (ReleaseProjectResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // DeleteRemovedProject deletes the backups of a removed project now, rather
+  // than 30 days after it was removed. Nothing of it can be brought back then.
+  rpc DeleteRemovedProject(DeleteRemovedProjectRequest) returns (DeleteRemovedProjectResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // ListBackupProblems returns what is wrong with the projects' backups, as the
+  // emails to owners and system administrators say it.
+  rpc ListBackupProblems(ListBackupProblemsRequest) returns (ListBackupProblemsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
+  // GetOwnBackup returns how Innkeeper itself is backed up, and whether
+  // anybody has the recovery kit.
+  rpc GetOwnBackup(GetOwnBackupRequest) returns (GetOwnBackupResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "settings.read";
+  }
+  // StartOwnBackup backs Innkeeper itself up now. FailedPrecondition if there
+  // is no place for backups, or one goes on already.
+  rpc StartOwnBackup(StartOwnBackupRequest) returns (StartOwnBackupResponse) {
+    option (innkeeper.options.v1.permission) = "settings.manage";
+  }
+  // GetRecoveryKit returns what it takes to open the backups without this
+  // server: whoever has it and can reach them can read all that Innkeeper
+  // knows. FailedPrecondition if there is no place for backups.
+  rpc GetRecoveryKit(GetRecoveryKitRequest) returns (GetRecoveryKitResponse) {
+    option (innkeeper.options.v1.permission) = "recovery.kit";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // GetBackupPlace returns where backups go, and what the server found when
+  // it tried the place.
+  rpc GetBackupPlace(GetBackupPlaceRequest) returns (GetBackupPlaceResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "settings.read";
+  }
+}
+
+message ListBackupsRequest {
+  // The project's hosting account.
+  string account_id = 1;
+}
+
+message ListBackupsResponse {
+  repeated Backup backups = 1;
+  // Whether the project is backed up every night.
+  bool nightly = 2;
+  // When the next one is due; not set without a place, or with nightly
+  // backups off.
+  google.protobuf.Timestamp next_at = 3;
+  // Not set if there is none, so that nothing is backed up.
+  BackupPlace place = 4;
+  // What the project's backups take in that place.
+  uint64 stored_bytes = 5;
+  // What was wrong when the server last read the backups back; empty if
+  // nothing was.
+  string damage = 6;
+  // What was put back from backups, newest first.
+  repeated Restore restores = 7;
+  // As ListBackupProblems has them, for this project.
+  repeated BackupProblem problems = 8;
+}
+
+message ListRemovedProjectsRequest {}
+
+message ListRemovedProjectsResponse {
+  repeated RemovedProject projects = 1;
+}
+
+// RemovedProject is a project that is gone but for its backups.
+message RemovedProject {
+  // Its hosting account's.
+  string account_id = 1;
+  string name = 2;
+  // The server that it was on, and comes back on.
+  string server = 3;
+  google.protobuf.Timestamp removed_at = 4;
+  // When its backups are deleted.
+  google.protobuf.Timestamp kept_until = 5;
+  // When its newest backup was made, which brings it back; not set if none can
+  // be used.
+  google.protobuf.Timestamp backup_at = 6;
+  // What that backup lacks, as sentences.
+  string backup_problem = 7;
+  // Where it is, as BackupPlace.name.
+  string place = 8;
+  // Why it cannot come back now, as sentences; empty if it can.
+  string obstacle = 9;
+  // Why its backups could not be deleted yet; it is tried again.
+  string problem = 10;
+}
+
+message RestoreProjectRequest {
+  string account_id = 1;
+}
+
+message RestoreProjectResponse {
+  // What did not come back with it, such as a domain that another site has now,
+  // as sentences.
+  string left_out = 1;
+}
+
+message ReleaseProjectRequest {
+  string account_id = 1;
+}
+
+message ReleaseProjectResponse {}
+
+message DeleteRemovedProjectRequest {
+  string account_id = 1;
+}
+
+message DeleteRemovedProjectResponse {}
+
+message GetOwnBackupRequest {}
+
+message GetOwnBackupResponse {
+  // Not set if there is no place for backups: Innkeeper is not backed up then.
+  BackupPlace place = 1;
+  // The last ones, newest first.
+  repeated Backup backups = 2;
+  // When the next one is due.
+  google.protobuf.Timestamp next_at = 3;
+  // What the backups in the present place take there.
+  uint64 stored_bytes = 4;
+  // What the last look at them found; empty if nothing is wrong.
+  string damage = 5;
+  // When somebody last took the recovery kit, and who; not set if nobody ever
+  // did. The name is empty if it was made on the server's command line.
+  google.protobuf.Timestamp kit_taken_at = 6;
+  string kit_taken_by = 7;
+  // That kit names another place than where backups go now.
+  bool kit_outdated = 8;
+}
+
+message StartOwnBackupRequest {}
+
+message StartOwnBackupResponse {
+  Backup backup = 1;
+}
+
+message GetRecoveryKitRequest {}
+
+// GetRecoveryKitResponse is a text file.
+message GetRecoveryKitResponse {
+  string file_name = 1;
+  string content = 2;
+}
+
+message ListBackupProblemsRequest {}
+
+message ListBackupProblemsResponse {
+  // By project.
+  repeated BackupProblem problems = 1;
+  // There is a place for backups. Without one there are no problems: nothing is
+  // backed up.
+  bool has_place = 2;
+  // How many projects are backed up every night.
+  uint32 projects = 3;
+}
+
+// BackupProblem is something that is wrong with a project's backups.
+message BackupProblem {
+  // Empty if it is about the backups of Innkeeper itself.
+  string account_id = 1;
+  // The project's name.
+  string project = 2;
+  BackupProblemKind kind = 3;
+  // Why, as sentences; may be empty. Mostly the server's words.
+  string detail = 4;
+  // When that backup ended, or the damage was found.
+  google.protobuf.Timestamp at = 5;
+  // When the last good backup ended; not set if there is none.
+  google.protobuf.Timestamp good_at = 6;
+}
+
+enum BackupProblemKind {
+  BACKUP_PROBLEM_KIND_UNSPECIFIED = 0;
+  // The last backup failed.
+  BACKUP_PROBLEM_KIND_FAILED = 1;
+  // The last one lacks something.
+  BACKUP_PROBLEM_KIND_INCOMPLETE = 2;
+  // Backups may be damaged, as the last look at them found.
+  BACKUP_PROBLEM_KIND_DAMAGED = 3;
+  // There has been no good backup for 26 hours.
+  BACKUP_PROBLEM_KIND_MISSING = 4;
+  // Earlier backups are no longer in their place, though Innkeeper did not
+  // remove them. It is told for a week.
+  BACKUP_PROBLEM_KIND_GONE = 5;
+}
+
+message StartBackupRequest {
+  string account_id = 1;
+}
+
+message StartBackupResponse {
+  Backup backup = 1;
+}
+
+message SetNightlyBackupsRequest {
+  string account_id = 1;
+  bool nightly = 2;
+}
+
+message SetNightlyBackupsResponse {}
+
+message GetBackupPlaceRequest {}
+
+message GetBackupPlaceResponse {
+  // Not set if there is none.
+  BackupPlace place = 1;
+}
+
+// Backup is one backup of a project.
+message Backup {
+  string id = 1;
+  BackupKind kind = 2;
+  BackupState state = 3;
+  google.protobuf.Timestamp created_at = 4;
+  // Not set while it waits.
+  google.protobuf.Timestamp started_at = 5;
+  // Not set until it ends.
+  google.protobuf.Timestamp ended_at = 6;
+  // How many files it has, and how large they are together.
+  uint64 files = 7;
+  uint64 bytes = 8;
+  // What it added to the place: what no earlier backup has, compressed.
+  uint64 added_bytes = 9;
+  // Why it failed, or what is missing from it, as sentences.
+  string problem = 10;
+  // Where it is, as BackupPlace.name.
+  string place = 11;
+  // The project's programs could not be paused while its files were read, or
+  // not to the end. A file that was written to just then may be damaged in it.
+  bool while_running = 12;
+  // Set if it is no longer in its place, though Innkeeper did not remove it: when
+  // that was found. It cannot be used then. If it is there again, this is not
+  // set any longer. It is listed for 30 days.
+  google.protobuf.Timestamp gone_at = 13;
+}
+
+enum BackupKind {
+  BACKUP_KIND_UNSPECIFIED = 0;
+  // Innkeeper made it, at night.
+  BACKUP_KIND_NIGHTLY = 1;
+  // Somebody asked for it.
+  BACKUP_KIND_MANUAL = 2;
+  // It is of the state before a restore, and kept for seven days.
+  BACKUP_KIND_BEFORE_RESTORE = 3;
+  // It was made before the project was to be removed.
+  BACKUP_KIND_LAST = 4;
+}
+
+enum BackupState {
+  BACKUP_STATE_UNSPECIFIED = 0;
+  // It waits for its server.
+  BACKUP_STATE_WAITING = 1;
+  BACKUP_STATE_RUNNING = 2;
+  BACKUP_STATE_SUCCEEDED = 3;
+  // It is there and can be used, but something could not be read.
+  BACKUP_STATE_INCOMPLETE = 4;
+  BACKUP_STATE_FAILED = 5;
+}
+
+// BackupPlace is where backups go.
+message BackupPlace {
+  // The directory, or the bucket with its host, for people.
+  string name = 1;
+  // It is a directory on the disk that has the projects. It does not help
+  // when the server is lost.
+  bool same_disk = 2;
+  // Whether the bucket keeps what is deleted or overwritten for a while, so
+  // that a thief on the server cannot destroy the backups.
+  OldVersions old_versions = 3;
+}
+
+enum OldVersions {
+  // Not a bucket, or it did not say.
+  OLD_VERSIONS_UNSPECIFIED = 0;
+  OLD_VERSIONS_KEPT = 1;
+  OLD_VERSIONS_NOT_KEPT = 2;
+}
+
+message ListBackupFilesRequest {
+  string backup_id = 1;
+  // A folder, as its path from the project's home; "" for the home.
+  string path = 2;
+}
+
+message ListBackupFilesResponse {
+  // Folders first, then by name.
+  repeated BackupFile files = 1;
+  // There are more than fit in an answer.
+  bool truncated = 2;
+}
+
+// BackupFile is a file in a backup.
+message BackupFile {
+  string name = 1;
+  BackupFileType type = 2;
+  // A file's, in bytes.
+  uint64 size = 3;
+  google.protobuf.Timestamp modified_at = 4;
+}
+
+enum BackupFileType {
+  BACKUP_FILE_TYPE_UNSPECIFIED = 0;
+  BACKUP_FILE_TYPE_FILE = 1;
+  BACKUP_FILE_TYPE_FOLDER = 2;
+  // It is put back only with the folder that it is in.
+  BACKUP_FILE_TYPE_LINK = 3;
+  // A FIFO, a socket or a device, which is not put back.
+  BACKUP_FILE_TYPE_OTHER = 4;
+}
+
+message ListBackupDatabasesRequest {
+  string backup_id = 1;
+}
+
+message ListBackupDatabasesResponse {
+  repeated BackupDatabase databases = 1;
+}
+
+// BackupDatabase is a database in a backup.
+message BackupDatabase {
+  // "mariadb" or "postgresql".
+  string engine = 1;
+  string name = 2;
+  // The size of its copy.
+  uint64 bytes = 3;
+  // The project still has a database of this name, so it can be put back in
+  // place.
+  bool exists = 4;
+}
+
+message ListBackupContainerAppsRequest {
+  string backup_id = 1;
+}
+
+message ListBackupContainerAppsResponse {
+  repeated BackupContainerApp apps = 1;
+}
+
+// BackupContainerApp is a container app's data in a backup.
+message BackupContainerApp {
+  string name = 1;
+  repeated BackupVolume volumes = 2;
+  // The project still has a container app of this name, so its data can be put
+  // back in place.
+  bool exists = 3;
+}
+
+message BackupVolume {
+  string name = 1;
+  uint64 bytes = 2;
+}
+
+message CreateBackupDownloadRequest {
+  string backup_id = 1;
+  oneof part {
+    // A file or a folder, as its path from the home; "" for all of the home.
+    string file = 2;
+    BackupDatabaseName database = 3;
+    BackupVolumeName volume = 4;
+  }
+}
+
+message BackupDatabaseName {
+  // "mariadb" or "postgresql".
+  string engine = 1;
+  string name = 2;
+}
+
+message BackupVolumeName {
+  string container_app = 1;
+  string name = 2;
+}
+
+message CreateBackupDownloadResponse {
+  // A path on this server, to open from this session.
+  string url = 1;
+  google.protobuf.Timestamp expires_at = 2;
+}
+
+message RestoreBackupRequest {
+  string backup_id = 1;
+  repeated RestoreItem items = 2;
+  // In the place of what is there. Otherwise, files and container apps' data go
+  // into a new folder in the home, and each database into a new one.
+  bool in_place = 3;
+}
+
+message RestoreBackupResponse {
+  Restore restore = 1;
+}
+
+// RestoreItem is a part of a backup to put back.
+message RestoreItem {
+  oneof item {
+    // A file or a folder, as its path from the home; "" for all of the home,
+    // which cannot go in the place of what is there.
+    string file = 1;
+    RestoreDatabase database = 2;
+    // All volumes of a container app, by the app's name. In place, the app is
+    // stopped meanwhile.
+    string container_app = 3;
+  }
+}
+
+message RestoreDatabase {
+  // "mariadb" or "postgresql".
+  string engine = 1;
+  string name = 2;
+  // In answers: the database that it went to.
+  string to = 3;
+}
+
+// Restore is what was asked of a backup, and what came of it.
+message Restore {
+  string id = 1;
+  // When the backup was made that it is from.
+  google.protobuf.Timestamp backup_at = 2;
+  bool in_place = 3;
+  repeated RestoreItem items = 4;
+  RestoreState state = 5;
+  google.protobuf.Timestamp created_at = 6;
+  // Not set until it ends.
+  google.protobuf.Timestamp ended_at = 7;
+  // The folder in the home that the files are in, if they went beside.
+  string folder = 8;
+  // Why it failed and what is changed, or what could not be made again, as
+  // sentences.
+  string problem = 9;
+  // The project was removed, and all of it was put back.
+  bool whole = 10;
+}
+
+enum RestoreState {
+  RESTORE_STATE_UNSPECIFIED = 0;
+  // It waits for its server.
+  RESTORE_STATE_WAITING = 1;
+  // The present state is being backed up.
+  RESTORE_STATE_BACKING_UP = 2;
+  RESTORE_STATE_RUNNING = 3;
+  RESTORE_STATE_SUCCEEDED = 4;
+  // All is back, but something could not be made again.
+  RESTORE_STATE_INCOMPLETE = 5;
+  RESTORE_STATE_FAILED = 6;
+}

@@ -55,6 +55,11 @@ service SetupService {
   rpc CheckEmail(CheckEmailRequest) returns (CheckEmailResponse) {
     option (innkeeper.options.v1.permission) = "settings.manage";
   }
+  // SendTestEmail sends an email to the caller's own address through the
+  // relay in the settings. FailedPrecondition says why it could not be sent.
+  rpc SendTestEmail(SendTestEmailRequest) returns (SendTestEmailResponse) {
+    option (innkeeper.options.v1.permission) = "settings.manage";
+  }
   // FinishSetup checks that the answers are complete for the profile
   // (FailedPrecondition otherwise, and once setup is finished), applies what
   // can be applied now and marks setup finished.
@@ -210,23 +215,47 @@ message SetupAnswers {
   AISettings ai = 8;
   // The steps the administrator has completed.
   repeated SetupStep done = 9;
+  EmailRelay email = 10;
+  // The address of a watchdog outside the installation, which is called every
+  // minute while all is well and tells somebody when the calls stop (ADR-0029,
+  // decision 8). Empty for none.
+  string watchdog_url = 11;
+}
+
+// EmailRelay is an SMTP server that passes on the installation's own emails,
+// such as those about failed backups (ADR-0028, decision 10). The password is
+// set apart, in SetupSecrets.
+message EmailRelay {
+  // Its host name; empty for none, so that no email is sent.
+  string host = 1;
+  // 587 when unset. On a port that ends in 465, TLS begins at once; on any
+  // other, with STARTTLS, which the relay must offer.
+  uint32 port = 2;
+  // The address that the emails are from, which the relay must allow.
+  string sender = 3;
+  // Empty for a relay that asks for none.
+  string user = 4;
 }
 
 // ServerIdentity is how the installation names itself.
 message ServerIdentity {
-  // The server's fully qualified host name, such as host1.example.com.
+  // The server's fully qualified host name, such as host1.example.com. Empty
+  // for a server without one.
   string hostname = 1;
   // The public addresses. Behind NAT, the public address that maps to this
   // server.
   string public_ipv4 = 2;
   string public_ipv6 = 3;
-  // The host name people use for the panel, such as panel.example.com.
+  // The host name people use for the panel, such as panel.example.com; empty
+  // for a panel without one, which is reached through an SSH tunnel. It is not
+  // an answer: the installer sets it (ADR-0030), and what is sent is ignored.
   string panel_domain = 4;
   Nameservers nameservers = 5;
   // With own nameservers: their names, such as ns1.example.com, at least
   // two.
   repeated string nameserver_names = 6;
-  // The contact address for certificate authorities such as Let's Encrypt.
+  // The contact address for certificate authorities such as Let's Encrypt, if
+  // there is one.
   string acme_email = 7;
 }
 
@@ -238,8 +267,18 @@ message Backups {
   string local_path = 2;
   // With BACKUP_TARGET_S3.
   S3Target s3 = 3;
-  // With BACKUP_TARGET_REMOTE.
+  // With BACKUP_TARGET_REMOTE. Nothing is backed up there yet.
   RemoteTarget remote = 4;
+  BackupRetention keep = 5;
+}
+
+// BackupRetention says how long backups are kept: all of them for some days,
+// then one a week for some weeks, then one a month for some months, counted
+// from the newest. Zero means the default: 7 days, 4 weeks and 6 months.
+message BackupRetention {
+  uint32 days = 1;
+  uint32 weeks = 2;
+  uint32 months = 3;
 }
 
 // S3Target is an S3-compatible bucket.
@@ -297,6 +336,8 @@ message AISettings {
 message SetupSecrets {
   optional string s3_secret_key = 1;
   optional string ai_key = 2;
+  // The email relay's password.
+  optional string smtp_password = 3;
 }
 
 // SecretsSet says which secrets are stored. Their values are never
@@ -304,6 +345,7 @@ message SetupSecrets {
 message SecretsSet {
   bool s3_secret_key = 1;
   bool ai_key = 2;
+  bool smtp_password = 3;
 }
 
 // DetectedServer is what the control plane sees of its own server.
@@ -346,6 +388,34 @@ message Setup {
   LocalServer local_server = 6;
   // What still needs an answer before setup can finish.
   repeated SetupIssue issues = 7;
+  EmailStatus email_status = 8;
+  WatchdogStatus watchdog_status = 9;
+}
+
+// WatchdogStatus is what came of the last calls of the watchdog.
+message WatchdogStatus {
+  // When it last answered; not set if it never did.
+  google.protobuf.Timestamp called_at = 1;
+  // Why the last call failed, as a sentence; empty if it did not.
+  string problem = 2;
+}
+
+// EmailStatus is what came of the installation's last emails.
+message EmailStatus {
+  // When the relay last took one; not set if it never did.
+  google.protobuf.Timestamp sent_at = 1;
+  // Why one could not be sent, as a sentence, and when; empty if they are
+  // sent since.
+  string problem = 2;
+  google.protobuf.Timestamp failed_at = 3;
+}
+
+// SendTestEmailRequest has no fields.
+message SendTestEmailRequest {}
+
+// SendTestEmailResponse says where the test email went.
+message SendTestEmailResponse {
+  string address = 1;
 }
 
 // SetupIssue is an answer that setup needs before it can finish.

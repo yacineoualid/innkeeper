@@ -44,19 +44,31 @@ const (
 	AccountState_ACCOUNT_STATE_REMOVING AccountState = 6
 	// Its server was removed from the installation.
 	AccountState_ACCOUNT_STATE_SERVER_REMOVED AccountState = 7
+	// Its last backup is made. Once that is done, it is removed.
+	AccountState_ACCOUNT_STATE_LAST_BACKUP AccountState = 8
+	// It is put back from a backup. Until its data is there, its sites are
+	// closed to visitors and nothing of it runs.
+	AccountState_ACCOUNT_STATE_RESTORING AccountState = 9
+	// As before, but its data could not all be put back, and nothing goes on:
+	// somebody is to try again, or to let it run as it is (innkeeper.backup.v1,
+	// RestoreProject and ReleaseProject).
+	AccountState_ACCOUNT_STATE_DATA_MISSING AccountState = 10
 )
 
 // Enum value maps for AccountState.
 var (
 	AccountState_name = map[int32]string{
-		0: "ACCOUNT_STATE_UNSPECIFIED",
-		1: "ACCOUNT_STATE_WAITING",
-		2: "ACCOUNT_STATE_APPLYING",
-		3: "ACCOUNT_STATE_READY",
-		4: "ACCOUNT_STATE_DEGRADED",
-		5: "ACCOUNT_STATE_FAILED",
-		6: "ACCOUNT_STATE_REMOVING",
-		7: "ACCOUNT_STATE_SERVER_REMOVED",
+		0:  "ACCOUNT_STATE_UNSPECIFIED",
+		1:  "ACCOUNT_STATE_WAITING",
+		2:  "ACCOUNT_STATE_APPLYING",
+		3:  "ACCOUNT_STATE_READY",
+		4:  "ACCOUNT_STATE_DEGRADED",
+		5:  "ACCOUNT_STATE_FAILED",
+		6:  "ACCOUNT_STATE_REMOVING",
+		7:  "ACCOUNT_STATE_SERVER_REMOVED",
+		8:  "ACCOUNT_STATE_LAST_BACKUP",
+		9:  "ACCOUNT_STATE_RESTORING",
+		10: "ACCOUNT_STATE_DATA_MISSING",
 	}
 	AccountState_value = map[string]int32{
 		"ACCOUNT_STATE_UNSPECIFIED":    0,
@@ -67,6 +79,9 @@ var (
 		"ACCOUNT_STATE_FAILED":         5,
 		"ACCOUNT_STATE_REMOVING":       6,
 		"ACCOUNT_STATE_SERVER_REMOVED": 7,
+		"ACCOUNT_STATE_LAST_BACKUP":    8,
+		"ACCOUNT_STATE_RESTORING":      9,
+		"ACCOUNT_STATE_DATA_MISSING":   10,
 	}
 )
 
@@ -178,11 +193,14 @@ type Account struct {
 	// degraded or failed.
 	Reason string `protobuf:"bytes,9,opt,name=reason,proto3" json:"reason,omitempty"`
 	// The server's message, when the state is degraded or failed.
-	Message       string                 `protobuf:"bytes,10,opt,name=message,proto3" json:"message,omitempty"`
-	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Message   string                 `protobuf:"bytes,10,opt,name=message,proto3" json:"message,omitempty"`
+	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// Why it was not removed when that was last asked for: what was wrong with
+	// its last backup, as sentences. Empty otherwise.
+	RemovalProblem string `protobuf:"bytes,13,opt,name=removal_problem,json=removalProblem,proto3" json:"removal_problem,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *Account) Reset() {
@@ -297,6 +315,13 @@ func (x *Account) GetUpdatedAt() *timestamppb.Timestamp {
 		return x.UpdatedAt
 	}
 	return nil
+}
+
+func (x *Account) GetRemovalProblem() string {
+	if x != nil {
+		return x.RemovalProblem
+	}
+	return ""
 }
 
 // Server is a web server that can take new accounts.
@@ -415,6 +440,9 @@ type ListAccountsResponse struct {
 	Servers []*Server `protobuf:"bytes,2,rep,name=servers,proto3" json:"servers,omitempty"`
 	// The limits a new account gets when none are given.
 	DefaultLimits *Limits `protobuf:"bytes,3,opt,name=default_limits,json=defaultLimits,proto3" json:"default_limits,omitempty"`
+	// There is a place for backups, so an account that is removed is backed up
+	// first.
+	BackedUp      bool `protobuf:"varint,4,opt,name=backed_up,json=backedUp,proto3" json:"backed_up,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -468,6 +496,13 @@ func (x *ListAccountsResponse) GetDefaultLimits() *Limits {
 		return x.DefaultLimits
 	}
 	return nil
+}
+
+func (x *ListAccountsResponse) GetBackedUp() bool {
+	if x != nil {
+		return x.BackedUp
+	}
+	return false
 }
 
 // CreateAccountRequest describes a new account.
@@ -678,10 +713,16 @@ func (x *UpdateAccountResponse) GetAccount() *Account {
 
 // RemoveAccountRequest names the account to remove.
 type RemoveAccountRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Its backups are deleted too, at once, and no last one is made: nothing of
+	// it can be brought back.
+	DeleteBackups bool `protobuf:"varint,2,opt,name=delete_backups,json=deleteBackups,proto3" json:"delete_backups,omitempty"`
+	// It is removed at once, without a last backup. Those that it has are kept
+	// for 30 days.
+	SkipLastBackup bool `protobuf:"varint,3,opt,name=skip_last_backup,json=skipLastBackup,proto3" json:"skip_last_backup,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *RemoveAccountRequest) Reset() {
@@ -721,9 +762,24 @@ func (x *RemoveAccountRequest) GetId() string {
 	return ""
 }
 
-// RemoveAccountResponse has no fields.
+func (x *RemoveAccountRequest) GetDeleteBackups() bool {
+	if x != nil {
+		return x.DeleteBackups
+	}
+	return false
+}
+
+func (x *RemoveAccountRequest) GetSkipLastBackup() bool {
+	if x != nil {
+		return x.SkipLastBackup
+	}
+	return false
+}
+
 type RemoveAccountResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Its last backup is made first.
+	Waits         bool `protobuf:"varint,1,opt,name=waits,proto3" json:"waits,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -758,6 +814,93 @@ func (*RemoveAccountResponse) Descriptor() ([]byte, []int) {
 	return file_innkeeper_hosting_v1_hosting_proto_rawDescGZIP(), []int{10}
 }
 
+func (x *RemoveAccountResponse) GetWaits() bool {
+	if x != nil {
+		return x.Waits
+	}
+	return false
+}
+
+type KeepAccountRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *KeepAccountRequest) Reset() {
+	*x = KeepAccountRequest{}
+	mi := &file_innkeeper_hosting_v1_hosting_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *KeepAccountRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*KeepAccountRequest) ProtoMessage() {}
+
+func (x *KeepAccountRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_hosting_v1_hosting_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use KeepAccountRequest.ProtoReflect.Descriptor instead.
+func (*KeepAccountRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_hosting_v1_hosting_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *KeepAccountRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type KeepAccountResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *KeepAccountResponse) Reset() {
+	*x = KeepAccountResponse{}
+	mi := &file_innkeeper_hosting_v1_hosting_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *KeepAccountResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*KeepAccountResponse) ProtoMessage() {}
+
+func (x *KeepAccountResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_hosting_v1_hosting_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use KeepAccountResponse.ProtoReflect.Descriptor instead.
+func (*KeepAccountResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_hosting_v1_hosting_proto_rawDescGZIP(), []int{12}
+}
+
 var File_innkeeper_hosting_v1_hosting_proto protoreflect.FileDescriptor
 
 const file_innkeeper_hosting_v1_hosting_proto_rawDesc = "" +
@@ -767,7 +910,7 @@ const file_innkeeper_hosting_v1_hosting_proto_rawDesc = "" +
 	"\vcpu_percent\x18\x01 \x01(\rR\n" +
 	"cpuPercent\x12!\n" +
 	"\fmemory_bytes\x18\x02 \x01(\x04R\vmemoryBytes\x12\x1c\n" +
-	"\tprocesses\x18\x03 \x01(\rR\tprocesses\"\xa1\x03\n" +
+	"\tprocesses\x18\x03 \x01(\rR\tprocesses\"\xca\x03\n" +
 	"\aAccount\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x10\n" +
@@ -783,17 +926,19 @@ const file_innkeeper_hosting_v1_hosting_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"`\n" +
+	"updated_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12'\n" +
+	"\x0fremoval_problem\x18\r \x01(\tR\x0eremovalProblem\"`\n" +
 	"\x06Server\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
 	"\x06online\x18\x03 \x01(\bR\x06online\x12\x1a\n" +
 	"\baccounts\x18\x04 \x01(\x05R\baccounts\"\x15\n" +
-	"\x13ListAccountsRequest\"\xce\x01\n" +
+	"\x13ListAccountsRequest\"\xeb\x01\n" +
 	"\x14ListAccountsResponse\x129\n" +
 	"\baccounts\x18\x01 \x03(\v2\x1d.innkeeper.hosting.v1.AccountR\baccounts\x126\n" +
 	"\aservers\x18\x02 \x03(\v2\x1c.innkeeper.hosting.v1.ServerR\aservers\x12C\n" +
-	"\x0edefault_limits\x18\x03 \x01(\v2\x1c.innkeeper.hosting.v1.LimitsR\rdefaultLimits\"y\n" +
+	"\x0edefault_limits\x18\x03 \x01(\v2\x1c.innkeeper.hosting.v1.LimitsR\rdefaultLimits\x12\x1b\n" +
+	"\tbacked_up\x18\x04 \x01(\bR\bbackedUp\"y\n" +
 	"\x14CreateAccountRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x17\n" +
 	"\anode_id\x18\x02 \x01(\tR\x06nodeId\x124\n" +
@@ -804,10 +949,16 @@ const file_innkeeper_hosting_v1_hosting_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x124\n" +
 	"\x06limits\x18\x02 \x01(\v2\x1c.innkeeper.hosting.v1.LimitsR\x06limits\"P\n" +
 	"\x15UpdateAccountResponse\x127\n" +
-	"\aaccount\x18\x01 \x01(\v2\x1d.innkeeper.hosting.v1.AccountR\aaccount\"&\n" +
+	"\aaccount\x18\x01 \x01(\v2\x1d.innkeeper.hosting.v1.AccountR\aaccount\"w\n" +
 	"\x14RemoveAccountRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"\x17\n" +
-	"\x15RemoveAccountResponse*\xf1\x01\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12%\n" +
+	"\x0edelete_backups\x18\x02 \x01(\bR\rdeleteBackups\x12(\n" +
+	"\x10skip_last_backup\x18\x03 \x01(\bR\x0eskipLastBackup\"-\n" +
+	"\x15RemoveAccountResponse\x12\x14\n" +
+	"\x05waits\x18\x01 \x01(\bR\x05waits\"$\n" +
+	"\x12KeepAccountRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"\x15\n" +
+	"\x13KeepAccountResponse*\xcd\x02\n" +
 	"\fAccountState\x12\x1d\n" +
 	"\x19ACCOUNT_STATE_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15ACCOUNT_STATE_WAITING\x10\x01\x12\x1a\n" +
@@ -816,12 +967,17 @@ const file_innkeeper_hosting_v1_hosting_proto_rawDesc = "" +
 	"\x16ACCOUNT_STATE_DEGRADED\x10\x04\x12\x18\n" +
 	"\x14ACCOUNT_STATE_FAILED\x10\x05\x12\x1a\n" +
 	"\x16ACCOUNT_STATE_REMOVING\x10\x06\x12 \n" +
-	"\x1cACCOUNT_STATE_SERVER_REMOVED\x10\a2\x8b\x04\n" +
+	"\x1cACCOUNT_STATE_SERVER_REMOVED\x10\a\x12\x1d\n" +
+	"\x19ACCOUNT_STATE_LAST_BACKUP\x10\b\x12\x1b\n" +
+	"\x17ACCOUNT_STATE_RESTORING\x10\t\x12\x1e\n" +
+	"\x1aACCOUNT_STATE_DATA_MISSING\x10\n" +
+	"2\x83\x05\n" +
 	"\x0eHostingService\x12z\n" +
 	"\fListAccounts\x12).innkeeper.hosting.v1.ListAccountsRequest\x1a*.innkeeper.hosting.v1.ListAccountsResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12|\n" +
 	"\rCreateAccount\x12*.innkeeper.hosting.v1.CreateAccountRequest\x1a+.innkeeper.hosting.v1.CreateAccountResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12|\n" +
 	"\rUpdateAccount\x12*.innkeeper.hosting.v1.UpdateAccountRequest\x1a+.innkeeper.hosting.v1.UpdateAccountResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x80\x01\n" +
-	"\rRemoveAccount\x12*.innkeeper.hosting.v1.RemoveAccountRequest\x1a+.innkeeper.hosting.v1.RemoveAccountResponse\"\x16\xd2\xf3\x18\x0ehosting.manage\xd8\xf3\x18\x01B\xe3\x01\n" +
+	"\rRemoveAccount\x12*.innkeeper.hosting.v1.RemoveAccountRequest\x1a+.innkeeper.hosting.v1.RemoveAccountResponse\"\x16\xd2\xf3\x18\x0ehosting.manage\xd8\xf3\x18\x01\x12v\n" +
+	"\vKeepAccount\x12(.innkeeper.hosting.v1.KeepAccountRequest\x1a).innkeeper.hosting.v1.KeepAccountResponse\"\x12\xd2\xf3\x18\x0ehosting.manageB\xe3\x01\n" +
 	"\x18com.innkeeper.hosting.v1B\fHostingProtoP\x01ZGgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1;hostingv1\xa2\x02\x03IHX\xaa\x02\x14Innkeeper.Hosting.V1\xca\x02\x14Innkeeper\\Hosting\\V1\xe2\x02 Innkeeper\\Hosting\\V1\\GPBMetadata\xea\x02\x16Innkeeper::Hosting::V1b\x06proto3"
 
 var (
@@ -837,7 +993,7 @@ func file_innkeeper_hosting_v1_hosting_proto_rawDescGZIP() []byte {
 }
 
 var file_innkeeper_hosting_v1_hosting_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_innkeeper_hosting_v1_hosting_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_innkeeper_hosting_v1_hosting_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_innkeeper_hosting_v1_hosting_proto_goTypes = []any{
 	(AccountState)(0),             // 0: innkeeper.hosting.v1.AccountState
 	(*Limits)(nil),                // 1: innkeeper.hosting.v1.Limits
@@ -851,13 +1007,15 @@ var file_innkeeper_hosting_v1_hosting_proto_goTypes = []any{
 	(*UpdateAccountResponse)(nil), // 9: innkeeper.hosting.v1.UpdateAccountResponse
 	(*RemoveAccountRequest)(nil),  // 10: innkeeper.hosting.v1.RemoveAccountRequest
 	(*RemoveAccountResponse)(nil), // 11: innkeeper.hosting.v1.RemoveAccountResponse
-	(*timestamppb.Timestamp)(nil), // 12: google.protobuf.Timestamp
+	(*KeepAccountRequest)(nil),    // 12: innkeeper.hosting.v1.KeepAccountRequest
+	(*KeepAccountResponse)(nil),   // 13: innkeeper.hosting.v1.KeepAccountResponse
+	(*timestamppb.Timestamp)(nil), // 14: google.protobuf.Timestamp
 }
 var file_innkeeper_hosting_v1_hosting_proto_depIdxs = []int32{
 	1,  // 0: innkeeper.hosting.v1.Account.limits:type_name -> innkeeper.hosting.v1.Limits
 	0,  // 1: innkeeper.hosting.v1.Account.state:type_name -> innkeeper.hosting.v1.AccountState
-	12, // 2: innkeeper.hosting.v1.Account.created_at:type_name -> google.protobuf.Timestamp
-	12, // 3: innkeeper.hosting.v1.Account.updated_at:type_name -> google.protobuf.Timestamp
+	14, // 2: innkeeper.hosting.v1.Account.created_at:type_name -> google.protobuf.Timestamp
+	14, // 3: innkeeper.hosting.v1.Account.updated_at:type_name -> google.protobuf.Timestamp
 	2,  // 4: innkeeper.hosting.v1.ListAccountsResponse.accounts:type_name -> innkeeper.hosting.v1.Account
 	3,  // 5: innkeeper.hosting.v1.ListAccountsResponse.servers:type_name -> innkeeper.hosting.v1.Server
 	1,  // 6: innkeeper.hosting.v1.ListAccountsResponse.default_limits:type_name -> innkeeper.hosting.v1.Limits
@@ -869,12 +1027,14 @@ var file_innkeeper_hosting_v1_hosting_proto_depIdxs = []int32{
 	6,  // 12: innkeeper.hosting.v1.HostingService.CreateAccount:input_type -> innkeeper.hosting.v1.CreateAccountRequest
 	8,  // 13: innkeeper.hosting.v1.HostingService.UpdateAccount:input_type -> innkeeper.hosting.v1.UpdateAccountRequest
 	10, // 14: innkeeper.hosting.v1.HostingService.RemoveAccount:input_type -> innkeeper.hosting.v1.RemoveAccountRequest
-	5,  // 15: innkeeper.hosting.v1.HostingService.ListAccounts:output_type -> innkeeper.hosting.v1.ListAccountsResponse
-	7,  // 16: innkeeper.hosting.v1.HostingService.CreateAccount:output_type -> innkeeper.hosting.v1.CreateAccountResponse
-	9,  // 17: innkeeper.hosting.v1.HostingService.UpdateAccount:output_type -> innkeeper.hosting.v1.UpdateAccountResponse
-	11, // 18: innkeeper.hosting.v1.HostingService.RemoveAccount:output_type -> innkeeper.hosting.v1.RemoveAccountResponse
-	15, // [15:19] is the sub-list for method output_type
-	11, // [11:15] is the sub-list for method input_type
+	12, // 15: innkeeper.hosting.v1.HostingService.KeepAccount:input_type -> innkeeper.hosting.v1.KeepAccountRequest
+	5,  // 16: innkeeper.hosting.v1.HostingService.ListAccounts:output_type -> innkeeper.hosting.v1.ListAccountsResponse
+	7,  // 17: innkeeper.hosting.v1.HostingService.CreateAccount:output_type -> innkeeper.hosting.v1.CreateAccountResponse
+	9,  // 18: innkeeper.hosting.v1.HostingService.UpdateAccount:output_type -> innkeeper.hosting.v1.UpdateAccountResponse
+	11, // 19: innkeeper.hosting.v1.HostingService.RemoveAccount:output_type -> innkeeper.hosting.v1.RemoveAccountResponse
+	13, // 20: innkeeper.hosting.v1.HostingService.KeepAccount:output_type -> innkeeper.hosting.v1.KeepAccountResponse
+	16, // [16:21] is the sub-list for method output_type
+	11, // [11:16] is the sub-list for method input_type
 	11, // [11:11] is the sub-list for extension type_name
 	11, // [11:11] is the sub-list for extension extendee
 	0,  // [0:11] is the sub-list for field type_name
@@ -891,7 +1051,7 @@ func file_innkeeper_hosting_v1_hosting_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_hosting_v1_hosting_proto_rawDesc), len(file_innkeeper_hosting_v1_hosting_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   11,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

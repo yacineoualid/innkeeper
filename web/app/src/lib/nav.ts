@@ -20,10 +20,17 @@ export function consoleNav(
     ...(settingUp && can(me, Permission.SettingsManage)
       ? [{ label: "Finish setup", to: "/console/setup" }]
       : []),
-    ...(can(me, Permission.NodesRead) ? [{ label: "Servers", to: "/console/servers" }] : []),
-    { label: "Sites and apps", milestone: "P1" },
+    ...(can(me, Permission.NodesRead)
+      ? [
+          { label: "Servers", to: "/console/servers" },
+          { label: "Guard", to: "/console/guard" },
+        ]
+      : []),
     ...(can(me, Permission.HostingRead)
-      ? [{ label: "Hosting accounts", to: "/console/accounts" }]
+      ? [
+          { label: "Projects", to: "/panel" },
+          { label: "Hosting accounts", to: "/console/accounts" },
+        ]
       : []),
     ...(has(Feature.Commerce) ? [{ label: "Customers and billing", milestone: "P3" }] : []),
     ...(has(Feature.Support) ? [{ label: "Support", milestone: "P3" }] : []),
@@ -32,5 +39,25 @@ export function consoleNav(
     ...(can(me, Permission.JobsRead) ? [{ label: "Jobs", to: "/console/jobs" }] : []),
     { label: "Your account", to: "/console/account" },
     ...(can(me, Permission.SettingsRead) ? [{ label: "Settings", to: "/console/settings" }] : []),
+  ];
+}
+
+/**
+ * The Customer panel's sections (P1 plan, decision D1), by the features of
+ * the installation's profile. Items without a path are planned.
+ */
+export function panelNav(
+  me: GetCurrentUserResponse | undefined,
+  installation: GetInstallationResponse | undefined,
+): NavItem[] {
+  const has = (feature: string) => installation?.features.includes(feature) ?? false;
+  return [
+    { label: "Projects", to: "/panel" },
+    { label: "Email", milestone: "P2" },
+    { label: "Domains and DNS", milestone: "P3" },
+    ...(has(Feature.Commerce) ? [{ label: "Billing", milestone: "P3" }] : []),
+    ...(has(Feature.Support) ? [{ label: "Support", milestone: "P3" }] : []),
+    // Every signed-in user is staff until customers can sign in (P3).
+    ...(me ? [{ label: "Admin console", to: "/console" }] : []),
   ];
 }

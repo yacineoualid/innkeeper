@@ -1,6 +1,6 @@
 # Background jobs
 
-The control plane does some work in the background: housekeeping now, and soon the work it sends to servers. This guide covers the **Jobs** page, where you can see that work, retry it and stop it. The decisions behind it are in [ADR-0011](../adr/0011-jobs-and-events.md).
+The control plane does some work in the background: housekeeping, what it sends to servers, backups, and emails. This guide covers the **Jobs** page, where you can see that work, retry it and stop it. The decisions behind it are in [ADR-0011](../adr/0011-jobs-and-events.md).
 
 ## How jobs work
 

@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ConsoleRouteRouteImport } from './routes/console/route'
 import { Route as InviteRouteImport } from './routes/invite'
+import { Route as PanelRouteRouteImport } from './routes/panel/route'
 import { Route as RecoverRouteImport } from './routes/recover'
 import { Route as SetupRouteImport } from './routes/setup'
 import { Route as SignInRouteImport } from './routes/sign-in'
@@ -19,13 +20,17 @@ import { Route as ConsoleIndexRouteImport } from './routes/console/index'
 import { Route as ConsoleAccountRouteImport } from './routes/console/account'
 import { Route as ConsoleAccountsRouteImport } from './routes/console/accounts'
 import { Route as ConsoleAuditRouteImport } from './routes/console/audit'
+import { Route as ConsoleGuardRouteImport } from './routes/console/guard'
 import { Route as ConsoleJobsRouteImport } from './routes/console/jobs'
 import { Route as ConsoleServersRouteImport } from './routes/console/servers'
 import { Route as ConsoleSettingsRouteImport } from './routes/console/settings'
 import { Route as ConsoleSetupRouteImport } from './routes/console/setup'
 import { Route as ConsoleStaffRouteImport } from './routes/console/staff'
 import { Route as PanelIndexRouteImport } from './routes/panel/index'
+import { Route as PrototypesPanelRouteImport } from './routes/prototypes/panel'
 import { Route as StoreIndexRouteImport } from './routes/store/index'
+import { Route as ConsoleServersServerIdRouteImport } from './routes/console/servers_.$serverId'
+import { Route as PanelProjectsProjectIdChar123SectionChar125RouteImport } from './routes/panel/projects.$projectId.{-$section}'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -40,6 +45,11 @@ const ConsoleRouteRoute = ConsoleRouteRouteImport.update({
 const InviteRoute = InviteRouteImport.update({
   id: '/invite',
   path: '/invite',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PanelRouteRoute = PanelRouteRouteImport.update({
+  id: '/panel',
+  path: '/panel',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RecoverRoute = RecoverRouteImport.update({
@@ -77,6 +87,11 @@ const ConsoleAuditRoute = ConsoleAuditRouteImport.update({
   path: '/audit',
   getParentRoute: () => ConsoleRouteRoute,
 } as any)
+const ConsoleGuardRoute = ConsoleGuardRouteImport.update({
+  id: '/guard',
+  path: '/guard',
+  getParentRoute: () => ConsoleRouteRoute,
+} as any)
 const ConsoleJobsRoute = ConsoleJobsRouteImport.update({
   id: '/jobs',
   path: '/jobs',
@@ -103,8 +118,13 @@ const ConsoleStaffRoute = ConsoleStaffRouteImport.update({
   getParentRoute: () => ConsoleRouteRoute,
 } as any)
 const PanelIndexRoute = PanelIndexRouteImport.update({
-  id: '/panel/',
-  path: '/panel/',
+  id: '/',
+  path: '/',
+  getParentRoute: () => PanelRouteRoute,
+} as any)
+const PrototypesPanelRoute = PrototypesPanelRouteImport.update({
+  id: '/prototypes/panel',
+  path: '/prototypes/panel',
   getParentRoute: () => rootRouteImport,
 } as any)
 const StoreIndexRoute = StoreIndexRouteImport.update({
@@ -112,10 +132,22 @@ const StoreIndexRoute = StoreIndexRouteImport.update({
   path: '/store/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ConsoleServersServerIdRoute = ConsoleServersServerIdRouteImport.update({
+  id: '/servers_/$serverId',
+  path: '/servers/$serverId',
+  getParentRoute: () => ConsoleRouteRoute,
+} as any)
+const PanelProjectsProjectIdChar123SectionChar125Route =
+  PanelProjectsProjectIdChar123SectionChar125RouteImport.update({
+    id: '/projects/$projectId/{-$section}',
+    path: '/projects/$projectId/{-$section}',
+    getParentRoute: () => PanelRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/console': typeof ConsoleRouteRouteWithChildren
+  '/panel': typeof PanelRouteRouteWithChildren
   '/invite': typeof InviteRoute
   '/recover': typeof RecoverRoute
   '/setup': typeof SetupRoute
@@ -123,14 +155,18 @@ export interface FileRoutesByFullPath {
   '/console/account': typeof ConsoleAccountRoute
   '/console/accounts': typeof ConsoleAccountsRoute
   '/console/audit': typeof ConsoleAuditRoute
+  '/console/guard': typeof ConsoleGuardRoute
   '/console/jobs': typeof ConsoleJobsRoute
   '/console/servers': typeof ConsoleServersRoute
   '/console/settings': typeof ConsoleSettingsRoute
   '/console/setup': typeof ConsoleSetupRoute
   '/console/staff': typeof ConsoleStaffRoute
+  '/prototypes/panel': typeof PrototypesPanelRoute
   '/console/': typeof ConsoleIndexRoute
   '/panel/': typeof PanelIndexRoute
   '/store/': typeof StoreIndexRoute
+  '/console/servers/$serverId': typeof ConsoleServersServerIdRoute
+  '/panel/projects/$projectId/{-$section}': typeof PanelProjectsProjectIdChar123SectionChar125Route
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -141,19 +177,24 @@ export interface FileRoutesByTo {
   '/console/account': typeof ConsoleAccountRoute
   '/console/accounts': typeof ConsoleAccountsRoute
   '/console/audit': typeof ConsoleAuditRoute
+  '/console/guard': typeof ConsoleGuardRoute
   '/console/jobs': typeof ConsoleJobsRoute
   '/console/servers': typeof ConsoleServersRoute
   '/console/settings': typeof ConsoleSettingsRoute
   '/console/setup': typeof ConsoleSetupRoute
   '/console/staff': typeof ConsoleStaffRoute
+  '/prototypes/panel': typeof PrototypesPanelRoute
   '/console': typeof ConsoleIndexRoute
   '/panel': typeof PanelIndexRoute
   '/store': typeof StoreIndexRoute
+  '/console/servers/$serverId': typeof ConsoleServersServerIdRoute
+  '/panel/projects/$projectId/{-$section}': typeof PanelProjectsProjectIdChar123SectionChar125Route
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/console': typeof ConsoleRouteRouteWithChildren
+  '/panel': typeof PanelRouteRouteWithChildren
   '/invite': typeof InviteRoute
   '/recover': typeof RecoverRoute
   '/setup': typeof SetupRoute
@@ -161,20 +202,25 @@ export interface FileRoutesById {
   '/console/account': typeof ConsoleAccountRoute
   '/console/accounts': typeof ConsoleAccountsRoute
   '/console/audit': typeof ConsoleAuditRoute
+  '/console/guard': typeof ConsoleGuardRoute
   '/console/jobs': typeof ConsoleJobsRoute
   '/console/servers': typeof ConsoleServersRoute
   '/console/settings': typeof ConsoleSettingsRoute
   '/console/setup': typeof ConsoleSetupRoute
   '/console/staff': typeof ConsoleStaffRoute
+  '/prototypes/panel': typeof PrototypesPanelRoute
   '/console/': typeof ConsoleIndexRoute
   '/panel/': typeof PanelIndexRoute
   '/store/': typeof StoreIndexRoute
+  '/console/servers_/$serverId': typeof ConsoleServersServerIdRoute
+  '/panel/projects/$projectId/{-$section}': typeof PanelProjectsProjectIdChar123SectionChar125Route
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/console'
+    | '/panel'
     | '/invite'
     | '/recover'
     | '/setup'
@@ -182,14 +228,18 @@ export interface FileRouteTypes {
     | '/console/account'
     | '/console/accounts'
     | '/console/audit'
+    | '/console/guard'
     | '/console/jobs'
     | '/console/servers'
     | '/console/settings'
     | '/console/setup'
     | '/console/staff'
+    | '/prototypes/panel'
     | '/console/'
     | '/panel/'
     | '/store/'
+    | '/console/servers/$serverId'
+    | '/panel/projects/$projectId/{-$section}'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -200,18 +250,23 @@ export interface FileRouteTypes {
     | '/console/account'
     | '/console/accounts'
     | '/console/audit'
+    | '/console/guard'
     | '/console/jobs'
     | '/console/servers'
     | '/console/settings'
     | '/console/setup'
     | '/console/staff'
+    | '/prototypes/panel'
     | '/console'
     | '/panel'
     | '/store'
+    | '/console/servers/$serverId'
+    | '/panel/projects/$projectId/{-$section}'
   id:
     | '__root__'
     | '/'
     | '/console'
+    | '/panel'
     | '/invite'
     | '/recover'
     | '/setup'
@@ -219,24 +274,29 @@ export interface FileRouteTypes {
     | '/console/account'
     | '/console/accounts'
     | '/console/audit'
+    | '/console/guard'
     | '/console/jobs'
     | '/console/servers'
     | '/console/settings'
     | '/console/setup'
     | '/console/staff'
+    | '/prototypes/panel'
     | '/console/'
     | '/panel/'
     | '/store/'
+    | '/console/servers_/$serverId'
+    | '/panel/projects/$projectId/{-$section}'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ConsoleRouteRoute: typeof ConsoleRouteRouteWithChildren
+  PanelRouteRoute: typeof PanelRouteRouteWithChildren
   InviteRoute: typeof InviteRoute
   RecoverRoute: typeof RecoverRoute
   SetupRoute: typeof SetupRoute
   SignInRoute: typeof SignInRoute
-  PanelIndexRoute: typeof PanelIndexRoute
+  PrototypesPanelRoute: typeof PrototypesPanelRoute
   StoreIndexRoute: typeof StoreIndexRoute
 }
 
@@ -261,6 +321,13 @@ declare module '@tanstack/react-router' {
       path: '/invite'
       fullPath: '/invite'
       preLoaderRoute: typeof InviteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/panel': {
+      id: '/panel'
+      path: '/panel'
+      fullPath: '/panel'
+      preLoaderRoute: typeof PanelRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/recover': {
@@ -312,6 +379,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConsoleAuditRouteImport
       parentRoute: typeof ConsoleRouteRoute
     }
+    '/console/guard': {
+      id: '/console/guard'
+      path: '/guard'
+      fullPath: '/console/guard'
+      preLoaderRoute: typeof ConsoleGuardRouteImport
+      parentRoute: typeof ConsoleRouteRoute
+    }
     '/console/jobs': {
       id: '/console/jobs'
       path: '/jobs'
@@ -349,9 +423,16 @@ declare module '@tanstack/react-router' {
     }
     '/panel/': {
       id: '/panel/'
-      path: '/panel'
+      path: '/'
       fullPath: '/panel/'
       preLoaderRoute: typeof PanelIndexRouteImport
+      parentRoute: typeof PanelRouteRoute
+    }
+    '/prototypes/panel': {
+      id: '/prototypes/panel'
+      path: '/prototypes/panel'
+      fullPath: '/prototypes/panel'
+      preLoaderRoute: typeof PrototypesPanelRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/store/': {
@@ -361,6 +442,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StoreIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/console/servers_/$serverId': {
+      id: '/console/servers_/$serverId'
+      path: '/servers/$serverId'
+      fullPath: '/console/servers/$serverId'
+      preLoaderRoute: typeof ConsoleServersServerIdRouteImport
+      parentRoute: typeof ConsoleRouteRoute
+    }
+    '/panel/projects/$projectId/{-$section}': {
+      id: '/panel/projects/$projectId/{-$section}'
+      path: '/projects/$projectId/{-$section}'
+      fullPath: '/panel/projects/$projectId/{-$section}'
+      preLoaderRoute: typeof PanelProjectsProjectIdChar123SectionChar125RouteImport
+      parentRoute: typeof PanelRouteRoute
+    }
   }
 }
 
@@ -368,38 +463,58 @@ interface ConsoleRouteRouteChildren {
   ConsoleAccountRoute: typeof ConsoleAccountRoute
   ConsoleAccountsRoute: typeof ConsoleAccountsRoute
   ConsoleAuditRoute: typeof ConsoleAuditRoute
+  ConsoleGuardRoute: typeof ConsoleGuardRoute
   ConsoleJobsRoute: typeof ConsoleJobsRoute
   ConsoleServersRoute: typeof ConsoleServersRoute
   ConsoleSettingsRoute: typeof ConsoleSettingsRoute
   ConsoleSetupRoute: typeof ConsoleSetupRoute
   ConsoleStaffRoute: typeof ConsoleStaffRoute
   ConsoleIndexRoute: typeof ConsoleIndexRoute
+  ConsoleServersServerIdRoute: typeof ConsoleServersServerIdRoute
 }
 
 const ConsoleRouteRouteChildren: ConsoleRouteRouteChildren = {
   ConsoleAccountRoute: ConsoleAccountRoute,
   ConsoleAccountsRoute: ConsoleAccountsRoute,
   ConsoleAuditRoute: ConsoleAuditRoute,
+  ConsoleGuardRoute: ConsoleGuardRoute,
   ConsoleJobsRoute: ConsoleJobsRoute,
   ConsoleServersRoute: ConsoleServersRoute,
   ConsoleSettingsRoute: ConsoleSettingsRoute,
   ConsoleSetupRoute: ConsoleSetupRoute,
   ConsoleStaffRoute: ConsoleStaffRoute,
   ConsoleIndexRoute: ConsoleIndexRoute,
+  ConsoleServersServerIdRoute: ConsoleServersServerIdRoute,
 }
 
 const ConsoleRouteRouteWithChildren = ConsoleRouteRoute._addFileChildren(
   ConsoleRouteRouteChildren,
 )
 
+interface PanelRouteRouteChildren {
+  PanelIndexRoute: typeof PanelIndexRoute
+  PanelProjectsProjectIdChar123SectionChar125Route: typeof PanelProjectsProjectIdChar123SectionChar125Route
+}
+
+const PanelRouteRouteChildren: PanelRouteRouteChildren = {
+  PanelIndexRoute: PanelIndexRoute,
+  PanelProjectsProjectIdChar123SectionChar125Route:
+    PanelProjectsProjectIdChar123SectionChar125Route,
+}
+
+const PanelRouteRouteWithChildren = PanelRouteRoute._addFileChildren(
+  PanelRouteRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ConsoleRouteRoute: ConsoleRouteRouteWithChildren,
+  PanelRouteRoute: PanelRouteRouteWithChildren,
   InviteRoute: InviteRoute,
   RecoverRoute: RecoverRoute,
   SetupRoute: SetupRoute,
   SignInRoute: SignInRoute,
-  PanelIndexRoute: PanelIndexRoute,
+  PrototypesPanelRoute: PrototypesPanelRoute,
   StoreIndexRoute: StoreIndexRoute,
 }
 export const routeTree = rootRouteImport

@@ -78,23 +78,42 @@ func (s *Store) Migrate(ctx context.Context, log *slog.Logger) error {
 	return s.migrateRiver(ctx, log)
 }
 
-func (s *Store) migrateOwn(ctx context.Context, log *slog.Logger) error {
+// ownMigrations returns what applies our migrations. Close it once done.
+func (s *Store) ownMigrations() (provider *goose.Provider, done func(), err error) {
 	fsys, err := fs.Sub(migrations, "migrations")
 	if err != nil {
-		return err
+		return nil, nil, err
 	}
 	locker, err := lock.NewPostgresSessionLocker()
 	if err != nil {
+		return nil, nil, err
+	}
+	// Closing this handle leaves the pool open; it holds no connection of its own.
+	sqlDB := stdlib.OpenDBFromPool(s.pool)
+	provider, err = goose.NewProvider(goose.DialectPostgres, sqlDB, fsys, goose.WithSessionLocker(locker))
+	if err != nil {
+		_ = sqlDB.Close()
+		return nil, nil, fmt.Errorf("prepare migrations: %w", err)
+	}
+	return provider, func() { _ = sqlDB.Close() }, nil
+}
+
+func (s *Store) riverMigrations() (*rivermigrate.Migrator[pgx.Tx], error) {
+	migrator, err := rivermigrate.New(riverpgxv5.New(s.pool), &rivermigrate.Config{
+		Logger: slog.New(slog.DiscardHandler),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("prepare job queue migrations: %w", err)
+	}
+	return migrator, nil
+}
+
+func (s *Store) migrateOwn(ctx context.Context, log *slog.Logger) error {
+	provider, done, err := s.ownMigrations()
+	if err != nil {
 		return err
 	}
-	sqlDB := stdlib.OpenDBFromPool(s.pool)
-	// Closing this handle leaves the pool open; it holds no connection of its own.
-	defer func() { _ = sqlDB.Close() }()
-
-	provider, err := goose.NewProvider(goose.DialectPostgres, sqlDB, fsys, goose.WithSessionLocker(locker))
-	if err != nil {
-		return fmt.Errorf("prepare migrations: %w", err)
-	}
+	defer done()
 	results, err := provider.Up(ctx)
 	for _, r := range results {
 		log.Info("applied database migration", "version", r.Source.Version, "file", r.Source.Path, "duration", r.Duration)
@@ -108,11 +127,9 @@ func (s *Store) migrateOwn(ctx context.Context, log *slog.Logger) error {
 // migrateRiver creates and updates the job queue's tables with River's own
 // migrator, which always matches the River version in go.mod.
 func (s *Store) migrateRiver(ctx context.Context, log *slog.Logger) error {
-	migrator, err := rivermigrate.New(riverpgxv5.New(s.pool), &rivermigrate.Config{
-		Logger: slog.New(slog.DiscardHandler),
-	})
+	migrator, err := s.riverMigrations()
 	if err != nil {
-		return fmt.Errorf("prepare job queue migrations: %w", err)
+		return err
 	}
 	// Some of River's migrations must commit before the next one runs (a
 	// new enum value cannot be used in the transaction that adds it), so the

@@ -53,9 +53,9 @@ func NewLimiter(burst int, refill time.Duration, now func() time.Time) *Limiter 
 	}
 }
 
-// key groups addresses: one IPv4 address, or one IPv6 /64 network. Calls
-// without a readable address share one bucket.
-func key(addr netip.Addr) netip.Prefix {
+// Network groups addresses as clients have them: one IPv4 address, or one IPv6
+// /64 network. An address that is not valid gives the zero prefix.
+func Network(addr netip.Addr) netip.Prefix {
 	addr = addr.Unmap()
 	switch {
 	case addr.Is4():
@@ -71,7 +71,7 @@ func key(addr netip.Addr) netip.Prefix {
 // Allow takes one call from addr's bucket. When the bucket is empty, it
 // returns false and how long until the next call is allowed.
 func (l *Limiter) Allow(addr netip.Addr) (bool, time.Duration) {
-	k := key(addr)
+	k := Network(addr)
 	now := l.now()
 
 	l.mu.Lock()

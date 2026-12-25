@@ -38,9 +38,11 @@ import (
 const (
 	// CeremonyTTL is how long a passkey ceremony may take, from begin to finish.
 	CeremonyTTL = 5 * time.Minute
-	// MaxOpenCeremonies caps the ceremonies waiting to be finished, so that
-	// unauthenticated callers cannot fill the database.
-	MaxOpenCeremonies = 1000
+	// MaxOpenSignIns caps the sign-ins waiting to be finished, so that strangers
+	// cannot fill the database. The oldest make room for a new one: to keep
+	// somebody from signing in, a stranger has to begin that many in the
+	// seconds that it takes to use a passkey.
+	MaxOpenSignIns = 10_000
 	// SetupTokenTTL is how long a setup token stays valid.
 	SetupTokenTTL = 24 * time.Hour
 	// SessionIdleTimeout ends a session that has not been used for this long.
@@ -145,6 +147,7 @@ type Wizard interface {
 	GetSetup(context.Context, *setupv1.GetSetupRequest) (*setupv1.GetSetupResponse, error)
 	SaveSetup(context.Context, *setupv1.SaveSetupRequest) (*setupv1.SaveSetupResponse, error)
 	CheckEmail(context.Context, *setupv1.CheckEmailRequest) (*setupv1.CheckEmailResponse, error)
+	SendTestEmail(context.Context, *setupv1.SendTestEmailRequest) (*setupv1.SendTestEmailResponse, error)
 	FinishSetup(context.Context, *setupv1.FinishSetupRequest) (*setupv1.FinishSetupResponse, error)
 }
 
@@ -330,9 +333,6 @@ func truncate(s string, n int) string {
 	return strings.ToValidUTF8(s[:n], "")
 }
 
-var errTooManyCeremonies = connect.NewError(connect.CodeResourceExhausted,
-	"too many sign-in attempts are in progress; try again in a few minutes")
-
 // openCeremony stores the state of a new passkey ceremony and returns its ID.
 func (s *Service) openCeremony(ctx context.Context, p db.InsertCeremonyParams, session *webauthn.SessionData) (uuid.UUID, error) {
 	data, err := json.Marshal(session)
@@ -347,13 +347,12 @@ func (s *Service) openCeremony(ctx context.Context, p db.InsertCeremonyParams, s
 		if err := q.DeleteExpiredCeremonies(ctx, now); err != nil {
 			return err
 		}
-		n, err := q.CountCeremonies(ctx)
-		if err != nil {
-			return err
+		if p.Kind == kindSignIn {
+			if err := q.KeepNewestSignIns(ctx, MaxOpenSignIns-1); err != nil {
+				return err
+			}
 		}
-		if n >= MaxOpenCeremonies {
-			return errTooManyCeremonies
-		}
+		var err error
 		id, err = q.InsertCeremony(ctx, p)
 		return err
 	})
@@ -414,4 +413,16 @@ var registrationOptions = []webauthn.RegistrationOption{
 		UserVerification:   protocol.VerificationRequired,
 	}),
 	webauthn.WithConveyancePreference(protocol.PreferNoAttestation),
+}
+
+// WrongCredential reports whether an error is what a caller gets for a passkey
+// that is not right, or for a link for setup, an invitation or recovery that
+// was never made, or no longer works (ADR-0029, decision 12).
+func WrongCredential(err error) bool {
+	for _, e := range []error{errPasskeyRejected, errBadSetupToken, errBadInvitation, errBadRecovery} {
+		if errors.Is(err, e) {
+			return true
+		}
+	}
+	return false
 }

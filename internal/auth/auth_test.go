@@ -212,7 +212,7 @@ func TestPrincipalPermissions(t *testing.T) {
 	}{
 		{"owner", []string{
 			"staff.read", "staff.manage", "audit.read", "jobs.read", "jobs.manage", "nodes.read", "nodes.manage",
-			"hosting.read", "hosting.manage", "settings.read", "settings.manage",
+			"hosting.read", "hosting.manage", "settings.read", "settings.manage", "recovery.kit",
 		}},
 		{"auditor", []string{"staff.read", "audit.read", "jobs.read", "nodes.read", "hosting.read", "settings.read"}},
 		{"billing", []string{"staff.read", "hosting.read"}},

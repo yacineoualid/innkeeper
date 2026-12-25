@@ -1,19 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { useTransport } from "@connectrpc/connect-query";
-import { Button, Notice } from "@innkeeper/ui";
+import { Button, Dialog, Notice } from "@innkeeper/ui";
 import { KeyRound } from "lucide-react";
-import {
-  createContext,
-  type KeyboardEvent,
-  type ReactNode,
-  useCallback,
-  useContext,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from "react";
+import { createContext, type ReactNode, useCallback, useContext, useRef, useState } from "react";
 import { errorMessage } from "../lib/errors.ts";
 import { confirmWithPasskey, isStepUpRequired, StepUpCancelled } from "../lib/stepup.ts";
 
@@ -83,6 +73,7 @@ export function useStepUp(): RunWithStepUp {
   return run;
 }
 
+/** A dialog of its own, so that it opens above the one that may have led to it. */
 function StepUpDialog({
   busy,
   error,
@@ -94,31 +85,16 @@ function StepUpDialog({
   onConfirm: () => void;
   onCancel: () => void;
 }) {
-  const title = useId();
   const confirmRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => confirmRef.current?.focus(), []);
-
-  function onKeyDown(event: KeyboardEvent) {
-    if (event.key === "Escape" && !busy) onCancel();
-  }
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={title}
-        onKeyDown={onKeyDown}
-        className="flex w-full max-w-sm flex-col gap-4 rounded-xl border border-line bg-raised p-5 shadow-lg"
-      >
-        <h2 id={title} className="text-base font-semibold">
-          Confirm it is you
-        </h2>
-        <p className="text-sm text-fg-muted">
-          This change needs your passkey. Use it to confirm, then the change goes ahead.
-        </p>
-        {error && <Notice tone="danger">{error}</Notice>}
-        <div className="flex justify-end gap-2">
+    <Dialog
+      open
+      initialFocus={confirmRef}
+      onOpenChange={(open) => !open && !busy && onCancel()}
+      title="Confirm it is you"
+      description="This change needs your passkey. Use it to confirm, then the change goes ahead."
+      footer={
+        <>
           <Button onClick={onCancel} disabled={busy}>
             Cancel
           </Button>
@@ -126,8 +102,10 @@ function StepUpDialog({
             {!busy && <KeyRound aria-hidden size={14} />}
             Use passkey
           </Button>
-        </div>
-      </div>
-    </div>
+        </>
+      }
+    >
+      {error && <Notice tone="danger">{error}</Notice>}
+    </Dialog>
   );
 }

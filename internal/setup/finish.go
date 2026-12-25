@@ -14,6 +14,7 @@ import (
 	nodev1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/node/v1"
 	setupv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/setup/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
+	"github.com/yacineoualid/innkeeper/internal/hosting/site"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -85,7 +86,7 @@ func (s *Service) FinishSetup(ctx context.Context, _ *setupv1.FinishSetupRequest
 	if err != nil {
 		return nil, s.fail(ctx, "read setup", err)
 	}
-	return &setupv1.FinishSetupResponse{Setup: st, Items: appliedItems(a, server, roles)}, nil
+	return &setupv1.FinishSetupResponse{Setup: st, Items: s.appliedItems(a, server, roles)}, nil
 }
 
 // setRoles gives server the roles in the answers, if any, and returns its
@@ -127,9 +128,27 @@ func (s *Service) setRoles(ctx context.Context, q *db.Queries, who Actor, server
 	return list, err
 }
 
-// appliedItems says what finishing setup did, and what later milestones
-// will do with the answers.
-func appliedItems(a *setupv1.SetupAnswers, server *db.Node, roles string) []*setupv1.AppliedItem {
+// panelItem says where the panel is.
+func (s *Service) panelItem() *setupv1.AppliedItem {
+	name := s.panelName()
+	switch {
+	case name == "":
+		return &setupv1.AppliedItem{
+			Title:  "The panel's address",
+			Detail: "The panel has none, and is reached through an SSH tunnel. To give it one, run the installer again on the server with --domain.",
+		}
+	case strings.HasSuffix(name, "."+site.PreviewZone):
+		return &setupv1.AppliedItem{
+			Title: "The panel's address", Applied: true,
+			Detail: s.cfg.PublicURL + ", a name of the free service " + site.PreviewZone + ". With a domain of your own, run the installer again on the server with --domain.",
+		}
+	}
+	return &setupv1.AppliedItem{Title: "The panel's address", Applied: true, Detail: s.cfg.PublicURL + "."}
+}
+
+// appliedItems says what finishing setup did, and what later versions will do
+// with the answers.
+func (s *Service) appliedItems(a *setupv1.SetupAnswers, server *db.Node, roles string) []*setupv1.AppliedItem {
 	p := ProfileOf(a.GetPurpose(), a.GetHostingModel())
 	items := []*setupv1.AppliedItem{{
 		Title: "Setup profile", Applied: true,
@@ -147,14 +166,11 @@ func appliedItems(a *setupv1.SetupAnswers, server *db.Node, roles string) []*set
 		})
 	}
 	id := a.GetIdentity()
-	items = append(items, &setupv1.AppliedItem{
-		Title:  "Panel domain",
-		Detail: "HTTPS for " + id.GetPanelDomain() + " comes with the edge, in Personal server (P1).",
-	})
+	items = append(items, s.panelItem())
 	if id.GetNameservers() == setupv1.Nameservers_NAMESERVERS_OWN {
 		items = append(items, &setupv1.AppliedItem{
 			Title:  "Nameservers",
-			Detail: strings.Join(id.GetNameserverNames(), " and ") + " start serving DNS with hosted DNS, in Shared hosting (P2).",
+			Detail: strings.Join(id.GetNameserverNames(), " and ") + " start serving DNS in a later version. Until then, add the records that the panel shows at your DNS provider.",
 		})
 	} else {
 		items = append(items, &setupv1.AppliedItem{
@@ -162,20 +178,33 @@ func appliedItems(a *setupv1.SetupAnswers, server *db.Node, roles string) []*set
 			Detail: "An external DNS provider serves your zones; the panel will show the records to add.",
 		})
 	}
+	if relay := a.GetEmail().GetHost(); relay != "" {
+		items = append(items, &setupv1.AppliedItem{
+			Title: "Email", Applied: true, Detail: "Emails to owners and system administrators go through " + relay + ". Settings has a button to try it.",
+		})
+	} else {
+		items = append(items, &setupv1.AppliedItem{
+			Title: "Email", Detail: "There is no relay, so nobody is written to when something is wrong. You can add one in Settings.",
+		})
+	}
 	switch a.GetBackups().GetTarget() {
 	case setupv1.BackupTarget_BACKUP_TARGET_NONE:
 		items = append(items, &setupv1.AppliedItem{
 			Title: "Backups", Applied: true, Detail: "No backups for now. You can choose a target in Settings.",
 		})
+	case setupv1.BackupTarget_BACKUP_TARGET_REMOTE:
+		items = append(items, &setupv1.AppliedItem{
+			Title: "Backups", Detail: "Backups over SSH come in a later version. Until then, nothing is backed up: you can choose a directory or a bucket in Settings.",
+		})
 	default:
 		items = append(items, &setupv1.AppliedItem{
-			Title: "Backups", Detail: "Backups to the target you chose start with Personal server (P1).",
+			Title: "Backups", Applied: true, Detail: "Every project is backed up each night to the place you chose.",
 		})
 	}
 	if commercial(a) {
 		items = append(items, &setupv1.AppliedItem{
 			Title:  "Business details",
-			Detail: "Invoices, tax and the storefront use them from Commerce and support (P3).",
+			Detail: "Invoices, tax and the storefront use them in a later version.",
 		})
 	}
 	if a.GetAi().GetProvider() == setupv1.AiProvider_AI_PROVIDER_NONE {
@@ -184,7 +213,7 @@ func appliedItems(a *setupv1.SetupAnswers, server *db.Node, roles string) []*set
 		})
 	} else {
 		items = append(items, &setupv1.AppliedItem{
-			Title: "AI", Detail: "AI features arrive with the AI foundation, in Shared hosting (P2).",
+			Title: "AI", Detail: "AI features come in a later version.",
 		})
 	}
 	return items

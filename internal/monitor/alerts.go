@@ -1,0 +1,426 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package monitor
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+	"unicode"
+
+	"connectrpc.com/connect/v2"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
+	monitorv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/monitor/v1"
+	nodev1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/node/v1"
+	"github.com/yacineoualid/innkeeper/internal/audit"
+	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
+	"github.com/yacineoualid/innkeeper/internal/nodes"
+	"github.com/yacineoualid/innkeeper/internal/store"
+	"github.com/yacineoualid/innkeeper/internal/store/db"
+)
+
+// The kinds of alerts, as the database has them (ADR-0029, decision 5).
+const (
+	kindDisk        = "disk"
+	kindService     = "service"
+	kindServer      = "server"
+	kindCertificate = "certificate"
+	kindSite        = "site"
+)
+
+var alertKinds = map[string]monitorv1.AlertKind{
+	kindDisk: monitorv1.AlertKind_ALERT_KIND_DISK, kindService: monitorv1.AlertKind_ALERT_KIND_SERVICE,
+	kindServer: monitorv1.AlertKind_ALERT_KIND_SERVER, kindCertificate: monitorv1.AlertKind_ALERT_KIND_CERTIFICATE,
+	kindSite: monitorv1.AlertKind_ALERT_KIND_SITE,
+}
+
+const (
+	// judgeEvery is how often the rules are looked at.
+	judgeEvery = 20 * time.Second
+	// A disk is filling up from diskFull on, nearly full from diskGrave on, and
+	// well again under diskWell.
+	diskFull, diskGrave, diskWell = 0.90, 0.97, 0.85
+	// silentAfter is how long a server may say nothing.
+	silentAfter = 5 * time.Minute
+	// serviceMinutes is in how many minutes in a row a service did not run.
+	serviceMinutes = 5
+	// A site is down after checksBad checks that failed in a row, and up again
+	// after checksGood that went well.
+	checksBad, checksGood = 3, 2
+	// fresh is how old the last check of a site may be to say anything new.
+	fresh = 15 * time.Minute
+	// forgotten is how old it may be to leave an alert as it is.
+	forgotten = time.Hour
+	// certificateLeft is how long before its end a certificate should have been
+	// renewed: the edge does so when a third of its time is left.
+	certificateLeft = 10 * 24 * time.Hour
+	// showEnded is how long an alert is shown after it is over, and keepEnded
+	// how long it is kept.
+	showEnded = 7 * 24 * time.Hour
+	keepEnded = 90 * 24 * time.Hour
+
+	maxProblem = 300
+)
+
+// serviceNames are the services' names for people.
+var serviceNames = map[nodev1.ServerService]string{
+	nodev1.ServerService_SERVER_SERVICE_EDGE: "the edge", nodev1.ServerService_SERVER_SERVICE_WEB_SERVER: "Apache",
+	nodev1.ServerService_SERVER_SERVICE_MARIADB: "MariaDB", nodev1.ServerService_SERVER_SERVICE_POSTGRESQL: "PostgreSQL",
+}
+
+// about is what an alert is about.
+type about struct {
+	kind, subject string
+	node, site    uuid.UUID
+}
+
+// finding is what the rules say of it now. One that is not wrong enough to
+// begin an alert, or of which nothing new is known, leaves an alert as it is.
+type finding struct {
+	wrong, grave bool
+	summary      string
+}
+
+// judge looks at all servers and sites, and begins and ends alerts.
+func (s *Service) judge(ctx context.Context) error {
+	now := s.cfg.Now()
+	return s.store.Tx(ctx, func(q *db.Queries) error {
+		open, err := q.LockAlerts(ctx)
+		if err != nil {
+			return err
+		}
+		found, silent, err := s.look(ctx, q, now)
+		if err != nil {
+			return err
+		}
+		for _, a := range open {
+			k := about{kind: a.Kind, subject: a.Subject, node: a.NodeID}
+			if a.SiteID != nil {
+				k.site = *a.SiteID
+			}
+			f, ok := found[k]
+			delete(found, k)
+			switch {
+			// Nothing is known of what is on a server that says nothing.
+			case !ok && a.Kind != kindServer && silent[a.NodeID]:
+			case !ok:
+				err = q.EndAlert(ctx, db.EndAlertParams{ID: a.ID, Now: now})
+			case f.wrong && (f.grave != a.Grave || f.summary != a.Summary):
+				err = q.ChangeAlert(ctx, db.ChangeAlertParams{ID: a.ID, Grave: f.grave, Summary: f.summary})
+			}
+			if err != nil {
+				return err
+			}
+		}
+		for k, f := range found {
+			if !f.wrong {
+				continue
+			}
+			p := db.BeginAlertParams{Kind: k.kind, Subject: k.subject, NodeID: k.node, Grave: f.grave, Summary: f.summary, Now: now}
+			if k.site != uuid.Nil {
+				p.SiteID = &k.site
+			}
+			if err := q.BeginAlert(ctx, p); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// look returns what the rules find, and the servers of which nothing is known.
+func (s *Service) look(ctx context.Context, q *db.Queries, now time.Time) (map[about]finding, map[uuid.UUID]bool, error) {
+	found, silent := map[about]finding{}, map[uuid.UUID]bool{}
+	servers, err := q.ListNodes(ctx, false)
+	if err != nil {
+		return nil, nil, err
+	}
+	states, err := q.RecentServerStates(ctx, now.Add(-(serviceMinutes+2)*time.Minute))
+	if err != nil {
+		return nil, nil, err
+	}
+	byNode := map[uuid.UUID][]db.RecentServerStatesRow{}
+	for _, r := range states {
+		byNode[r.NodeID] = append(byNode[r.NodeID], r)
+	}
+	noEdge, there := map[uuid.UUID]bool{}, map[uuid.UUID]bool{}
+	for _, n := range servers {
+		there[n.ID] = true
+		if n.LastSeenAt == nil {
+			silent[n.ID] = true // it never connected
+			continue
+		}
+		quiet := now.Sub(*n.LastSeenAt)
+		if quiet >= nodes.OnlineWindow {
+			silent[n.ID] = true
+			// After a start of the control plane, the servers get as long to
+			// connect again.
+			found[about{kind: kindServer, node: n.ID}] = finding{
+				wrong: quiet >= silentAfter && now.Sub(s.started) >= silentAfter, grave: true,
+				summary: fmt.Sprintf("the server %s has not been heard from since %s", n.Name, s.when(*n.LastSeenAt)),
+			}
+			continue
+		}
+		rows := byNode[n.ID]
+		if len(rows) == 0 {
+			silent[n.ID] = true
+			continue
+		}
+		if err := lookAtDisks(found, n, rows[0]); err != nil {
+			return nil, nil, err
+		}
+		if noEdge[n.ID], err = lookAtServices(found, n, rows); err != nil {
+			return nil, nil, err
+		}
+	}
+	if err := s.lookAtSites(ctx, q, found, there, silent, noEdge, now); err != nil {
+		return nil, nil, err
+	}
+	return found, silent, s.lookAtCertificates(ctx, q, found, silent, now)
+}
+
+func lookAtDisks(found map[about]finding, n db.Node, last db.RecentServerStatesRow) error {
+	disks, err := decode[disk](last.Disks)
+	if err != nil {
+		return err
+	}
+	for _, d := range disks {
+		full := d.fullest()
+		if full < diskWell {
+			continue
+		}
+		what := "is full to"
+		if d.Files > 0 && float64(d.FilesUsed)/float64(d.Files) >= full {
+			what = "has room for no more files soon: it has used"
+		}
+		found[about{kind: kindDisk, subject: d.Path, node: n.ID}] = finding{
+			wrong: full >= diskFull, grave: full >= diskGrave,
+			summary: fmt.Sprintf("the disk %s of %s %s %d%%", d.Path, n.Name, what, int(full*100)),
+		}
+	}
+	return nil
+}
+
+// lookAtServices reports whether the edge does not run now, too.
+func lookAtServices(found map[about]finding, n db.Node, rows []db.RecentServerStatesRow) (noEdge bool, err error) {
+	down := map[nodev1.ServerService]int{} // minutes in a row, up to now
+	for i, r := range rows {
+		services, err := decode[service](r.Services)
+		if err != nil {
+			return false, err
+		}
+		for _, v := range services {
+			if !v.Running && down[v.Service] == i {
+				down[v.Service]++
+			}
+		}
+	}
+	for v, minutes := range down {
+		if minutes == 0 {
+			continue
+		}
+		name := serviceNames[v]
+		if name == "" {
+			name = "a service"
+		}
+		found[about{kind: kindService, subject: fmt.Sprint(int32(v)), node: n.ID}] = finding{
+			wrong: minutes >= serviceMinutes, grave: true, summary: fmt.Sprintf("%s does not run on %s", name, n.Name),
+		}
+	}
+	return down[nodev1.ServerService_SERVER_SERVICE_EDGE] > 0, nil
+}
+
+func (s *Service) lookAtSites(ctx context.Context, q *db.Queries, found map[about]finding, there, silent, noEdge map[uuid.UUID]bool, now time.Time) error {
+	rows, err := q.ListSiteChecks(ctx)
+	if err != nil {
+		return err
+	}
+	for _, r := range rows {
+		k := about{kind: kindSite, subject: r.Domain, node: r.NodeID, site: r.ID}
+		// A server that was removed, or no longer asks the site, says nothing
+		// more of it.
+		if !there[r.NodeID] || silent[r.NodeID] || r.Good >= checksGood || now.Sub(r.CheckedAt) >= forgotten {
+			continue
+		}
+		found[k] = finding{
+			// Without the edge no site answers, which is one alert.
+			wrong: r.Bad >= checksBad && now.Sub(r.CheckedAt) < fresh && !noEdge[r.NodeID], grave: true,
+			summary: fmt.Sprintf("the site %s does not work: %s", r.Domain, r.Problem),
+		}
+	}
+	return nil
+}
+
+func (s *Service) lookAtCertificates(ctx context.Context, q *db.Queries, found map[about]finding, silent map[uuid.UUID]bool, now time.Time) error {
+	edges, err := q.ListLiveNodeObjects(ctx, edgeapi.Kind)
+	if err != nil {
+		return err
+	}
+	ends := map[uuid.UUID]map[string]time.Time{}
+	for _, e := range edges {
+		r := &agentv1.EdgeReport{}
+		if silent[e.NodeID] || len(e.Report) == 0 || proto.Unmarshal(e.Report, r) != nil {
+			continue
+		}
+		byHost := map[string]time.Time{}
+		for _, c := range r.GetCertificates() {
+			if at := c.GetNotAfter().AsTime(); at.After(byHost[c.GetHost()]) {
+				byHost[c.GetHost()] = at
+			}
+		}
+		ends[e.NodeID] = byHost
+	}
+	domains, err := q.ListDomainsOfSites(ctx)
+	if err != nil {
+		return err
+	}
+	for _, d := range domains {
+		end, ok := ends[d.NodeID][d.Name]
+		if !ok || end.Sub(now) >= certificateLeft {
+			continue
+		}
+		summary := fmt.Sprintf("the certificate of %s runs out on %s, and could not be renewed", d.Name, s.when(end))
+		if now.After(end) {
+			summary = fmt.Sprintf("the certificate of %s ran out on %s, so browsers warn of the site", d.Name, s.when(end))
+		}
+		found[about{kind: kindCertificate, subject: d.Name, node: d.NodeID, site: d.SiteID}] = finding{wrong: true, grave: now.After(end), summary: summary}
+	}
+	return nil
+}
+
+func (s *Service) when(t time.Time) string {
+	return t.In(s.cfg.Location).Format("2 January 2006 at 15:04 MST")
+}
+
+// recordChecks keeps what a server's checks of its sites found.
+func (s *Service) recordChecks(ctx context.Context, node uuid.UUID, checks []*agentv1.SiteCheck) error {
+	now, q := s.cfg.Now(), s.store.Queries()
+	for _, c := range checks[:min(len(checks), maxSites)] {
+		id, err := uuid.Parse(c.GetSiteId())
+		at := c.GetAt().AsTime()
+		if err != nil || at.Before(now.Add(-late)) || at.After(now.Add(early)) {
+			continue
+		}
+		if err := q.RecordSiteCheck(ctx, db.RecordSiteCheckParams{
+			SiteID: id, NodeID: node, At: at, Problem: plain(c.GetProblem()), TookMs: int32(min(max(c.GetTook().AsDuration().Milliseconds(), 0), 3_600_000)), //nolint:gosec // capped
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// plain makes a server's words fit into a line.
+func plain(s string) string {
+	s = strings.Join(strings.FieldsFunc(strings.ToValidUTF8(s, "?"), func(r rune) bool { return !unicode.IsPrint(r) || r == ' ' }), " ")
+	if r := []rune(s); len(r) > maxProblem {
+		s = string(r[:maxProblem]) + "…"
+	}
+	return s
+}
+
+// ListAlerts returns what is wrong, and what was lately.
+func (s *Service) ListAlerts(ctx context.Context, req *monitorv1.ListAlertsRequest) (*monitorv1.ListAlertsResponse, error) {
+	p, ok := auth.PrincipalFrom(ctx)
+	if !ok {
+		return nil, connect.NewError(connect.CodeUnauthenticated, "sign in to continue")
+	}
+	params := db.ListAlertsParams{Since: s.cfg.Now().Add(-showEnded), Servers: p.Can(auth.PermNodesRead)}
+	if req.GetAccountId() != "" {
+		id, err := uuid.Parse(req.GetAccountId())
+		if err != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, "the project ID is not valid")
+		}
+		params.AccountID = &id
+	}
+	rows, err := s.store.Queries().ListAlerts(ctx, params)
+	if err != nil {
+		return nil, s.fail(ctx, "list the alerts", err)
+	}
+	out := &monitorv1.ListAlertsResponse{}
+	for _, r := range rows {
+		a := &monitorv1.Alert{
+			Id: r.ID.String(), Kind: alertKinds[r.Kind], Subject: r.Subject, Summary: sentence(r.Summary), Grave: r.Grave,
+			BeganAt: timestamppb.New(r.BeganAt), NodeId: r.NodeID.String(), Server: r.Server,
+			Site: value(r.Site), Project: value(r.Project),
+		}
+		if r.EndedAt != nil {
+			a.EndedAt = timestamppb.New(*r.EndedAt)
+		}
+		if r.SiteID != nil && r.AccountID != nil {
+			a.SiteId, a.AccountId = r.SiteID.String(), r.AccountID.String()
+		}
+		out.Alerts = append(out.Alerts, a)
+	}
+	return out, nil
+}
+
+func value(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}
+
+// sentence writes a summary as one.
+func sentence(s string) string {
+	r := []rune(s)
+	if len(r) == 0 {
+		return ""
+	}
+	r[0] = unicode.ToUpper(r[0])
+	if !slices.Contains([]rune{'.', '!', '?', '…'}, r[len(r)-1]) {
+		r = append(r, '.')
+	}
+	return string(r)
+}
+
+// SetSiteWatched turns the checks of a site off, or on again.
+func (s *Service) SetSiteWatched(ctx context.Context, req *monitorv1.SetSiteWatchedRequest) (*monitorv1.SetSiteWatchedResponse, error) {
+	p, ok := auth.PrincipalFrom(ctx)
+	if !ok {
+		return nil, connect.NewError(connect.CodeUnauthenticated, "sign in to continue")
+	}
+	id, err := uuid.Parse(req.GetSiteId())
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "the site ID is not valid")
+	}
+	ip, now := auth.PeerAddr(ctx), s.cfg.Now()
+	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+		if _, err := q.SiteAndServer(ctx, id); store.IsNotFound(err) {
+			return connect.NewError(connect.CodeNotFound, "no site has this ID")
+		} else if err != nil {
+			return err
+		}
+		name, err := q.SetSiteWatched(ctx, db.SetSiteWatchedParams{ID: id, Watched: req.GetWatched(), Now: now})
+		if store.IsNotFound(err) {
+			return nil // it is so already
+		}
+		if err != nil {
+			return err
+		}
+		// What was found before says nothing once it is watched again.
+		if err := q.ForgetSiteCheck(ctx, id); err != nil {
+			return err
+		}
+		if _, err := audit.Append(ctx, q, now, audit.Event{
+			Action: audit.ActionSiteWatched, ActorUserID: &p.UserID, ActorIP: &ip, TargetType: "site", TargetID: id.String(),
+			Details: map[string]string{"name": name, "watched": fmt.Sprint(req.GetWatched())},
+		}); err != nil {
+			return err
+		}
+		return s.cfg.SiteChanged(ctx, tx, id)
+	})
+	if err != nil {
+		return nil, s.fail(ctx, "change whether a site is watched", err)
+	}
+	return &monitorv1.SetSiteWatchedResponse{}, nil
+}

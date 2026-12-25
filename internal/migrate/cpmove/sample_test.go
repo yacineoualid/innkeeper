@@ -6,8 +6,7 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
-	"crypto/ecdsa"
-	"crypto/elliptic"
+	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/x509"
 	"crypto/x509/pkix"
@@ -98,10 +97,11 @@ const (
 
 var secrets = []string{shadowHash, mailHash, ftpHash, mysqlHash, sha2Hash, pipeSecret, cronSecret, filterSecret, "PRIVATE KEY", "ssh-ed25519"}
 
-// tlsPEM returns a self-signed certificate for example.com and its key.
+// tlsPEM returns a self-signed certificate for example.com and its key. It is
+// always as long, as the manifest has the size: ECDSA's signatures are not.
 func tlsPEM(t testing.TB) string {
 	t.Helper()
-	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	public, key, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,7 +112,7 @@ func tlsPEM(t testing.TB) string {
 		NotBefore:    time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC),
 		NotAfter:     time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC),
 	}
-	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, public, key)
 	if err != nil {
 		t.Fatal(err)
 	}

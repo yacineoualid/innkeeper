@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: Apache-2.0
+revision: 1
+name: Uptime Kuma
+summary: Watches your sites and servers, and tells you when one is down.
+website: https://uptimekuma.org
+licence: MIT
+memory_mib: 200
+disk_mib: 650
+serves:
+  service: uptime-kuma
+  port: 3001
+setup:
+  path: /
+  text: Choose a user name and a password there. The first visitor to that page becomes the administrator.

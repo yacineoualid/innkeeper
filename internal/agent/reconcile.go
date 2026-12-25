@@ -13,6 +13,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
+	"github.com/yacineoualid/innkeeper/internal/hosting/account"
 )
 
 const (
@@ -33,6 +34,39 @@ type Reconciler interface {
 	Delete(ctx context.Context, obj *agentv1.DesiredObject) Result
 }
 
+// desiredAware is a reconciler that needs every object of its kind on the
+// node, such as the site reconciler, which builds the edge's whole routing
+// table.
+type desiredAware interface {
+	useDesired(objects func(kind string) []*agentv1.DesiredObject)
+}
+
+// backgrounder is a reconciler with work of its own while the worker runs,
+// such as stopping idle PHP-FPM masters.
+type backgrounder interface {
+	background(ctx context.Context)
+}
+
+// requeuer is a reconciler whose background work can change what Apply
+// reports, such as a process's health checks: it asks for an object to be
+// reconciled again.
+type requeuer interface {
+	useRequeue(requeue func(kind, id string))
+}
+
+// laned is a reconciler whose objects are an account's. While one that works
+// beside the others has an account's object in hand, no other object of the
+// account's in a lane is reconciled, but everything else is: what an account
+// can make slow, such as its containers, holds up nobody else.
+type laned interface {
+	// lane names the object's lane, such as its account; "" for none.
+	// beside is whether its work is done beside the worker's other work.
+	lane(obj *agentv1.DesiredObject) (name string, beside bool)
+}
+
+// maxLanes is how many lanes work at once.
+const maxLanes = 8
+
 // Result is what a reconciler reached.
 type Result struct {
 	State   agentv1.ObjectState
@@ -40,6 +74,10 @@ type Result struct {
 	Message string
 	// Edge is what the edge has, for an edge object; nil otherwise.
 	Edge *agentv1.EdgeReport
+	// Containers is how the services do, for a container app; nil otherwise.
+	Containers *agentv1.ContainerAppReport
+	// Firewall is how the node's firewall is, for that object; nil otherwise.
+	Firewall *agentv1.FirewallReport
 }
 
 func ready() Result { return Result{State: agentv1.ObjectState_OBJECT_STATE_READY} }
@@ -54,9 +92,9 @@ func degraded(reason, message string) Result {
 	return Result{State: agentv1.ObjectState_OBJECT_STATE_DEGRADED, Reason: reason, Message: message}
 }
 
-// worker reconciles the desired state, one object at a time, and keeps
-// the statuses to report. It runs whether or not the control plane is
-// reachable.
+// worker reconciles the desired state, one object at a time but for those in
+// lanes of their own, and keeps the statuses to report. It runs whether or
+// not the control plane is reachable.
 type worker struct {
 	desired     *desired
 	reconcilers map[string]Reconciler
@@ -66,40 +104,81 @@ type worker struct {
 
 	mu       sync.Mutex
 	due      map[key]bool
+	busy     map[string]bool // the lanes that work
 	statuses map[key]*agentv1.ObjectStatus
 	unsent   map[key]bool
 	kick     chan struct{} // wakes the worker
 	report   chan struct{} // tells the stream that statuses wait
+	// requests answers the control plane's requests beside the worker
+	// (ADR-0022).
+	requests *requests
+	// metrics measures the node.
+	metrics *metrics
+	// signIns follows attempts to sign in to it.
+	signIns *signIns
 }
 
 func newWorker(d *desired, reconcilers map[string]Reconciler, resync, retry time.Duration, log *slog.Logger) *worker {
-	return &worker{
+	w := &worker{
 		desired:     d,
 		reconcilers: reconcilers,
 		resync:      resync,
 		retry:       retry,
 		log:         log,
 		due:         map[key]bool{},
+		busy:        map[string]bool{},
 		statuses:    map[key]*agentv1.ObjectStatus{},
 		unsent:      map[key]bool{},
 		kick:        make(chan struct{}, 1),
 		report:      make(chan struct{}, 1),
+		requests:    newRequests(reconcilers),
+		signIns:     newSignIns(),
+	}
+	if d != nil {
+		w.requests.objects = d.ofKind
+		w.metrics = newMetrics(d.ofKind)
+	}
+	if a, ok := reconcilers[account.Kind].(*accounts); ok && a.restores != nil {
+		w.requests.restored = a.restores.ended
+	}
+	return w
+}
+
+// connect gives the reconcilers what they ask of the worker: the node's
+// objects, and a way to have one reconciled again.
+func (w *worker) connect() {
+	for _, r := range w.reconcilers {
+		if da, ok := r.(desiredAware); ok {
+			da.useDesired(w.desired.ofKind)
+		}
+		if rq, ok := r.(requeuer); ok {
+			rq.useRequeue(func(kind, id string) { w.enqueue(key{Kind: kind, ID: id}) })
+		}
 	}
 }
 
 // run reconciles until ctx is cancelled: everything at start and every
 // resync interval, and what changed whenever enqueue is called.
 func (w *worker) run(ctx context.Context) {
+	var lanes sync.WaitGroup
+	defer lanes.Wait()
 	w.enqueue(w.desired.keys()...)
 	ticker := time.NewTicker(w.resync)
 	defer ticker.Stop()
 	for {
 		for {
-			k, ok := w.next()
+			k, lane, ok := w.next()
 			if !ok {
 				break
 			}
-			w.reconcile(ctx, k)
+			if lane != "" {
+				lanes.Go(func() {
+					w.reconcile(ctx, k)
+					w.leave(lane)
+				})
+			} else {
+				w.reconcile(ctx, k)
+			}
 			if ctx.Err() != nil {
 				return
 			}
@@ -130,16 +209,48 @@ func (w *worker) enqueue(keys ...key) {
 	}
 }
 
-// next takes a due object, in a stable order.
-func (w *worker) next() (key, bool) {
+// next takes a due object, in a stable order, whose lane is free. It returns
+// the lane that the object is to be reconciled in, beside the others, which
+// leave frees again; "" for one that the worker does itself.
+func (w *worker) next() (k key, lane string, ok bool) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if len(w.due) == 0 {
-		return key{}, false
+	for _, k := range slices.SortedFunc(maps.Keys(w.due), func(a, b key) int { return compare(a.String(), b.String()) }) {
+		name, beside := w.laneOf(k)
+		if name != "" && w.busy[name] || beside && len(w.busy) >= maxLanes {
+			continue // leave wakes the worker
+		}
+		delete(w.due, k)
+		if !beside {
+			return k, "", true
+		}
+		w.busy[name] = true
+		return k, name, true
 	}
-	keys := slices.SortedFunc(maps.Keys(w.due), func(a, b key) int { return compare(a.String(), b.String()) })
-	delete(w.due, keys[0])
-	return keys[0], true
+	return key{}, "", false
+}
+
+func (w *worker) laneOf(k key) (name string, beside bool) {
+	r, ok := w.reconcilers[k.Kind].(laned)
+	if !ok {
+		return "", false
+	}
+	obj := w.desired.get(k)
+	if obj == nil {
+		return "", false
+	}
+	name, beside = r.lane(obj)
+	return name, beside && name != ""
+}
+
+func (w *worker) leave(lane string) {
+	w.mu.Lock()
+	delete(w.busy, lane)
+	w.mu.Unlock()
+	select {
+	case w.kick <- struct{}{}:
+	default:
+	}
 }
 
 func (w *worker) reconcile(ctx context.Context, k key) {
@@ -178,8 +289,13 @@ func (w *worker) reconcile(ctx context.Context, k key) {
 		Reason:     res.Reason,
 		Message:    res.Message,
 	}
-	if res.Edge != nil {
+	switch {
+	case res.Edge != nil:
 		st.Report = &agentv1.ObjectStatus_Edge{Edge: res.Edge}
+	case res.Firewall != nil:
+		st.Report = &agentv1.ObjectStatus_Firewall{Firewall: res.Firewall}
+	case res.Containers != nil:
+		st.Report = &agentv1.ObjectStatus_ContainerApp{ContainerApp: res.Containers}
 	}
 	w.setStatus(st, log)
 }

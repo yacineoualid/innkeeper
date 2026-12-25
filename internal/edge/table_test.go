@@ -4,6 +4,8 @@ package edge
 
 import (
 	"fmt"
+	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -52,6 +54,7 @@ func TestTable(t *testing.T) {
 }
 
 func TestCheckRoutes(t *testing.T) {
+	uid := uint32(100000)
 	for _, c := range []struct {
 		name   string
 		routes []Route
@@ -63,6 +66,17 @@ func TestCheckRoutes(t *testing.T) {
 		{"path in host", []Route{{Host: "a.test/x", Backend: "127.0.0.1:80"}}, false},
 		{"same host twice", []Route{{Host: "a.test", Backend: "127.0.0.1:80"}, {Host: "A.TEST", Backend: "127.0.0.1:81"}}, false},
 		{"backend without port", []Route{{Host: "a.test", Backend: "127.0.0.1"}}, false},
+		{"paths", []Route{{Host: "a.test", Home: "/home/a", Root: "sites/a/public", Paths: []PathRoute{
+			{Prefix: "/api", Backend: "127.0.0.1:21000", Owner: &uid}, {Prefix: "/api/v2", Backend: "127.0.0.1:21001"},
+		}}}, true},
+		{"an owner", []Route{{Host: "a.test", Backend: "127.0.0.1:21000", Owner: &uid}}, true},
+		{"an owner without a backend", []Route{{Host: "a.test", Home: "/home/a", Root: "x", Owner: &uid}}, false},
+		{"paths on a redirect", []Route{{Host: "a.test", Redirect: "b.test", Paths: []PathRoute{{Prefix: "/api", Backend: "127.0.0.1:1"}}}}, false},
+		{"a prefix twice", []Route{{Host: "a.test", Backend: "127.0.0.1:1", Paths: []PathRoute{{Prefix: "/api", Backend: "127.0.0.1:2"}, {Prefix: "/api", Backend: "127.0.0.1:3"}}}}, false},
+		{"a lock", []Route{{Host: "a.test", Backend: "127.0.0.1:1", Lock: strings.Repeat("0a", 32)}}, true},
+		{"a lock that is not a hash", []Route{{Host: "a.test", Backend: "127.0.0.1:1", Lock: "secret"}}, false},
+		{"a lock on a redirect", []Route{{Host: "a.test", Redirect: "b.test", Lock: strings.Repeat("0a", 32)}}, false},
+		{"a path backend without port", []Route{{Host: "a.test", Backend: "127.0.0.1:1", Paths: []PathRoute{{Prefix: "/api", Backend: "127.0.0.1"}}}}, false},
 	} {
 		if err := CheckRoutes(c.routes); (err == nil) != c.ok {
 			t.Errorf("%s: CheckRoutes = %v", c.name, err)
@@ -75,7 +89,7 @@ func TestRoutes(t *testing.T) {
 	tb.Replace([]Route{{Host: "B.test", Backend: "b:1"}, {Host: "a.test.", Backend: "a:1"}})
 	got := tb.Routes()
 	want := []Route{{Host: "a.test", Backend: "a:1"}, {Host: "b.test", Backend: "b:1"}}
-	if len(got) != 2 || got[0] != want[0] || got[1] != want[1] {
+	if len(got) != 2 || !got[0].Equal(want[0]) || !got[1].Equal(want[1]) {
 		t.Errorf("Routes = %v, want %v", got, want)
 	}
 }
@@ -165,5 +179,63 @@ func BenchmarkReplace(b *testing.B) {
 			close(stop)
 			wg.Wait()
 		})
+	}
+}
+
+func TestCheckPrefix(t *testing.T) {
+	for _, ok := range []string{"/api", "/api/v1", "/.well-known/x", "/a-b_c~d.e", "/@user"} {
+		if err := checkPrefix(ok); err != nil {
+			t.Errorf("checkPrefix(%q) = %v", ok, err)
+		}
+	}
+	for _, bad := range []string{"", "/", "api", "/api/", "/api//v1", "/api/../x", "/./api", "/a b", "/a?b", "/a#b", "/a%2f", "/a\\b", "/caf\u00e9", "/" + strings.Repeat("a", 256)} {
+		if err := checkPrefix(bad); err == nil {
+			t.Errorf("checkPrefix(%q) passed", bad)
+		}
+	}
+}
+
+// TestPathRoutes checks the longest prefix first, on whole segments, on
+// the cleaned path, and the routes as the control API gives them back.
+func TestPathRoutes(t *testing.T) {
+	uid := uint32(100000)
+	tb := NewTable()
+	routes := []Route{{Host: "a.test", Home: "/home/a", Root: "sites/a/public", Paths: []PathRoute{
+		{Prefix: "/api", Backend: "127.0.0.1:21000", Owner: &uid},
+		{Prefix: "/api/admin", Backend: "127.0.0.1:21001"},
+		{Prefix: "/ws", Backend: "127.0.0.1:21002"},
+	}}}
+	tb.Replace(routes)
+	s := tb.lookup("a.test")
+	for p, want := range map[string]string{
+		"/api": "127.0.0.1:21000", "/api/": "127.0.0.1:21000", "/api/users": "127.0.0.1:21000",
+		"/api/admin": "127.0.0.1:21001", "/api/admin/x": "127.0.0.1:21001", "/api/adminx": "127.0.0.1:21000",
+		"/apix": "", "/": "", "": "", "/static/../api/x": "127.0.0.1:21000", "//api": "127.0.0.1:21000",
+		"/api/../admin": "", "/ws/socket": "127.0.0.1:21002", "/API": "",
+	} {
+		got := ""
+		if r := s.pathRoute(p); r != nil {
+			got = r.Backend
+		}
+		if got != want {
+			t.Errorf("path %q: backend %q, want %q", p, got, want)
+		}
+	}
+	if r := s.pathRoute("/api/x"); r.Owner == nil || *r.Owner != uid {
+		t.Errorf("owner %v", r.Owner)
+	}
+	got := tb.Routes()
+	if len(got) != 1 || len(got[0].Paths) != 3 || got[0].Paths[0].Prefix != "/api/admin" {
+		t.Errorf("Routes = %+v", got)
+	}
+	if !got[0].Equal(Route{Host: "a.test", Home: "/home/a", Root: "sites/a/public", Paths: got[0].Paths}) {
+		t.Error("Equal")
+	}
+	other := uint32(100001)
+	changed := got[0]
+	changed.Paths = slices.Clone(got[0].Paths)
+	changed.Paths[1].Owner = &other
+	if got[0].Equal(changed) {
+		t.Error("routes with other owners are equal")
 	}
 }

@@ -1,0 +1,450 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.hosting.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+
+// SiteService manages sites: what a project serves on its domains
+// (ADR-0020).
+service SiteService {
+  // ListSites returns the sites that are not removed, by project and name.
+  rpc ListSites(ListSitesRequest) returns (ListSitesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
+  // CreateSite creates a site in a project, with a first domain if given.
+  rpc CreateSite(CreateSiteRequest) returns (CreateSiteResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // AddDomain adds a domain to a site. A site's first domain is its
+  // primary one.
+  rpc AddDomain(AddDomainRequest) returns (AddDomainResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // RemoveDomain takes a domain off a site, with the www. alias that
+  // redirects to it.
+  rpc RemoveDomain(RemoveDomainRequest) returns (RemoveDomainResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // CheckDomains looks up where a site's domains point: whether their A
+  // and AAAA records lead to the server's public addresses.
+  rpc CheckDomains(CheckDomainsRequest) returns (CheckDomainsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
+  // UpdateSite changes what a site runs: its kind, for a PHP site its PHP
+  // version and settings, and for an App site its web app. Its files and
+  // domains stay as they are.
+  rpc UpdateSite(UpdateSiteRequest) returns (UpdateSiteResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // AddPathRoute sends a path prefix of a site, such as /api, to one of the
+  // project's web apps (ADR-0025, decision 4) or container apps (ADR-0026,
+  // decision 6).
+  rpc AddPathRoute(AddPathRouteRequest) returns (AddPathRouteResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // RemovePathRoute takes a path prefix off a site.
+  rpc RemovePathRoute(RemovePathRouteRequest) returns (RemovePathRouteResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // SetSiteLock closes a site to visitors, who then see only that it is being
+  // set up, or opens it to everyone (ADR-0027, decision 4). Closing a site
+  // again makes a new key, so whoever had the old one is a visitor too.
+  rpc SetSiteLock(SetSiteLockRequest) returns (SetSiteLockResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // OpenLockedSite returns what lets the caller's browser in to a site that
+  // is closed to visitors. It is audited.
+  rpc OpenLockedSite(OpenLockedSiteRequest) returns (OpenLockedSiteResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // ListPhpVersions returns the PHP versions a site can use, newest first
+  // (ADR-0021).
+  rpc ListPhpVersions(ListPhpVersionsRequest) returns (ListPhpVersionsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
+  // ReadSiteLog returns the end of a PHP site's access or error log, read
+  // from its server when asked (ADR-0022). A server that is not connected
+  // answers Unavailable.
+  rpc ReadSiteLog(ReadSiteLogRequest) returns (ReadSiteLogResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
+  // RemoveSite removes a site and frees its domains. Its files stay in the
+  // project's home. While an app is being installed into it, the app's
+  // database and its user go too.
+  rpc RemoveSite(RemoveSiteRequest) returns (RemoveSiteResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+}
+
+// SiteKind is what a site runs.
+enum SiteKind {
+  SITE_KIND_UNSPECIFIED = 0;
+  // Files served by the edge.
+  SITE_KIND_STATIC = 1;
+  // Classic PHP: Apache with .htaccess files, in front of the project's
+  // PHP-FPM for the site's PHP version (ADR-0021).
+  SITE_KIND_PHP = 2;
+  // Sends its requests to one of the project's web apps (ADR-0025), or to a
+  // service of one of its container apps (ADR-0026).
+  SITE_KIND_APP = 3;
+}
+
+// PhpSettings are a PHP site's php.ini settings that the panel offers
+// (ADR-0021, Q3). The project's own .user.ini files can set others.
+message PhpSettings {
+  // memory_limit, 32 to 4096 MiB.
+  uint32 memory_limit_mib = 1;
+  // upload_max_filesize and post_max_size, 1 to 2048 MiB.
+  uint32 upload_max_mib = 2;
+  // max_execution_time, 1 to 3600 seconds.
+  uint32 max_execution_seconds = 3;
+  // display_errors: show errors in pages, for development only.
+  bool display_errors = 4;
+}
+
+// PhpVersion is a PHP version that sites can use.
+message PhpVersion {
+  // Such as 8.4.
+  string version = 1;
+  // When the PHP project stops fixing its security problems.
+  google.protobuf.Timestamp security_support_until = 2;
+  // The PHP project still fixes its security problems.
+  bool security_supported = 3;
+  // New PHP sites get this version unless another is chosen.
+  bool is_default = 4;
+}
+
+// SiteState says how far the site's server got with it.
+enum SiteState {
+  SITE_STATE_UNSPECIFIED = 0;
+  // Not on its server yet.
+  SITE_STATE_WAITING = 1;
+  // Its server has not applied the latest change yet.
+  SITE_STATE_APPLYING = 2;
+  // Its server serves it as it is.
+  SITE_STATE_READY = 3;
+  // Its server applied it in part; the reason says what is missing.
+  SITE_STATE_DEGRADED = 4;
+  // Its server could not apply it; it tries again.
+  SITE_STATE_FAILED = 5;
+}
+
+// Domain is a host name of a site.
+message Domain {
+  // Lowercase, such as www.example.com.
+  string name = 1;
+  // The site's main domain; the others redirect to it or serve the same
+  // files.
+  bool primary = 2;
+  // For an alias that redirects, such as www., the domain it redirects to.
+  string redirect_to = 3;
+  // The certificate the server's edge holds for it, as the edge last
+  // reported; unset if it has none yet (it gets one at the first visit over
+  // HTTPS once the domain points at the server).
+  google.protobuf.Timestamp certificate_not_after = 4;
+  string certificate_issuer = 5;
+}
+
+// DomainCheck is where a domain points.
+message DomainCheck {
+  string name = 1;
+  // Its A and AAAA records lead to the server's public addresses.
+  bool points_here = 2;
+  // The addresses it resolves to.
+  repeated string addresses = 3;
+  // Why it could not be looked up, if it could not.
+  string problem = 4;
+}
+
+// DnsRecord is a record to add at the domain's DNS provider.
+message DnsRecord {
+  string name = 1;
+  // A or AAAA.
+  string type = 2;
+  string value = 3;
+}
+
+// Site is a site in a project.
+message Site {
+  string id = 1;
+  // The project (hosting account) it belongs to.
+  string project_id = 2;
+  string project_name = 3;
+  // 3 to 32 lowercase letters, digits and hyphens.
+  string name = 4;
+  SiteKind kind = 5;
+  // The primary domain first.
+  repeated Domain domains = 6;
+  // Where its files are on the server, such as /home/alice/sites/blog/public.
+  string document_root = 7;
+  SiteState state = 8;
+  // The records that point its domains at its server, from the server's
+  // public addresses in setup.
+  repeated DnsRecord dns_records = 9;
+  google.protobuf.Timestamp created_at = 10;
+  // A short code from the server, such as "EdgeNotRunning", when the state
+  // is degraded or failed, and its message.
+  string reason = 11;
+  string message = 12;
+  // A name that serves the site before its domains point at the server,
+  // such as blog-alice.203-0-113-10.sslip.io; empty without a public IPv4
+  // address in setup (ADR-0020, Q2).
+  string preview_domain = 13;
+  // For a PHP site, its PHP version, such as 8.4, and settings. Kept when
+  // the site turns static, for when it turns back.
+  string php_version = 14;
+  PhpSettings php_settings = 15;
+  // For an App site, its web app, one of the same project's, unless a
+  // container app serves it.
+  string app_process_id = 16;
+  // The name of its web app or its container app.
+  string app_name = 17;
+  // Path prefixes that go to the project's web apps, such as /api: the
+  // longest that matches wins, before the site's own files or app.
+  repeated PathRoute path_routes = 18;
+  // For an App site that a container app serves, the service and its port.
+  ContainerBackend app_container = 19;
+  // The site is closed to visitors: only browsers that were let in from the
+  // panel see it. A new app of the catalogue is, until its owner opens it.
+  bool locked = 20;
+  // An app of the catalogue is being installed into the site, or could not
+  // be. Not set once it is there. Until then the site is closed to visitors.
+  SiteInstallation installation = 21;
+}
+
+// SiteInstallation is an app on its way into a site (ADR-0027, decision 5).
+message SiteInstallation {
+  // Such as "WordPress".
+  string app_name = 1;
+  InstallationState state = 2;
+  // The step that it is at, or why it failed: a sentence, then the last
+  // lines of its output, one per line.
+  string message = 3;
+  google.protobuf.Timestamp started_at = 4;
+}
+
+// InstallationState is how far an installation is.
+enum InstallationState {
+  INSTALLATION_STATE_UNSPECIFIED = 0;
+  // Its server has not begun, or has not got it yet.
+  INSTALLATION_STATE_WAITING = 1;
+  INSTALLATION_STATE_RUNNING = 2;
+  // It can be tried again.
+  INSTALLATION_STATE_FAILED = 3;
+}
+
+// PathRoute sends a path prefix of a site to a web app or a container app.
+// The path reaches the app as it is.
+message PathRoute {
+  // Such as /api: it matches /api and the paths under /api/.
+  string prefix = 1;
+  // The web app, unless container is set.
+  string process_id = 2;
+  string process_name = 3;
+  ContainerBackend container = 4;
+}
+
+// ContainerBackend is a port of a container app's service that answers
+// requests over HTTP.
+message ContainerBackend {
+  string app_id = 1;
+  // The service, by its name in the Compose file.
+  string service = 2;
+  // One of the ports that the file gives the service.
+  uint32 container_port = 3;
+  // The app's name, in answers only.
+  string app_name = 4;
+}
+
+// ListSitesRequest says which sites to list.
+message ListSitesRequest {
+  // Only the sites of this project; empty for every project.
+  string project_id = 1;
+}
+
+// ListSitesResponse holds the sites.
+message ListSitesResponse {
+  repeated Site sites = 1;
+}
+
+// CreateSiteRequest creates a site.
+message CreateSiteRequest {
+  string project_id = 1;
+  string name = 2;
+  // The first domain, such as example.com; empty for none yet.
+  string domain = 3;
+  // Also add www.<domain>, redirecting to it.
+  bool add_www = 4;
+  // What it runs; unspecified means static.
+  SiteKind kind = 5;
+  // For a PHP site, its PHP version; empty for the default.
+  string php_version = 6;
+  // For an App site, one of the two: its web app, or its container app.
+  string app_process_id = 7;
+  ContainerBackend app_container = 8;
+}
+
+// CreateSiteResponse holds the new site.
+message CreateSiteResponse {
+  Site site = 1;
+}
+
+// AddDomainRequest adds a domain to a site.
+message AddDomainRequest {
+  string site_id = 1;
+  string domain = 2;
+  // Also add www.<domain>, redirecting to the site's primary domain.
+  bool add_www = 3;
+}
+
+// AddDomainResponse holds the changed site.
+message AddDomainResponse {
+  Site site = 1;
+}
+
+// RemoveDomainRequest takes a domain off a site.
+message RemoveDomainRequest {
+  string site_id = 1;
+  string domain = 2;
+}
+
+// RemoveDomainResponse holds the changed site.
+message RemoveDomainResponse {
+  Site site = 1;
+}
+
+// CheckDomainsRequest names the site.
+message CheckDomainsRequest {
+  string site_id = 1;
+}
+
+// CheckDomainsResponse holds a check per domain.
+message CheckDomainsResponse {
+  repeated DomainCheck checks = 1;
+}
+
+// UpdateSiteRequest says what the site runs from now on.
+message UpdateSiteRequest {
+  string id = 1;
+  SiteKind kind = 2;
+  // For a PHP site: the PHP version, empty for the site's current one or
+  // the default, and the settings, unset to keep the current ones.
+  string php_version = 3;
+  PhpSettings php_settings = 4;
+  // For an App site, one of the two: its web app, or its container app;
+  // neither keeps the current one.
+  string app_process_id = 5;
+  ContainerBackend app_container = 6;
+}
+
+// UpdateSiteResponse holds the changed site.
+message UpdateSiteResponse {
+  Site site = 1;
+}
+
+// AddPathRouteRequest sends a path prefix of a site to an app.
+message AddPathRouteRequest {
+  string site_id = 1;
+  string prefix = 2;
+  // One of the two: a web app, or a container app, of the site's project.
+  string process_id = 3;
+  ContainerBackend container = 4;
+}
+
+// AddPathRouteResponse holds the changed site.
+message AddPathRouteResponse {
+  Site site = 1;
+}
+
+// RemovePathRouteRequest takes a path prefix off a site.
+message RemovePathRouteRequest {
+  string site_id = 1;
+  string prefix = 2;
+}
+
+// RemovePathRouteResponse holds the changed site.
+message RemovePathRouteResponse {
+  Site site = 1;
+}
+
+// ListPhpVersionsRequest has no fields.
+message ListPhpVersionsRequest {}
+
+// ListPhpVersionsResponse holds the versions, newest first.
+message ListPhpVersionsResponse {
+  repeated PhpVersion versions = 1;
+}
+
+// SiteLog is one of a PHP site's logs.
+enum SiteLog {
+  SITE_LOG_UNSPECIFIED = 0;
+  // The requests, with the visitor's address.
+  SITE_LOG_ACCESS = 1;
+  // Apache's and PHP's errors.
+  SITE_LOG_ERROR = 2;
+}
+
+// ReadSiteLogRequest asks for the end of a site's log.
+message ReadSiteLogRequest {
+  string site_id = 1;
+  SiteLog log = 2;
+  // How many lines from the end: 1 to 1000; 0 means 100.
+  uint32 lines = 3;
+}
+
+// ReadSiteLogResponse holds the lines, oldest first.
+message ReadSiteLogResponse {
+  repeated string lines = 1;
+  // The log's size in bytes.
+  uint64 size_bytes = 2;
+  // Older lines exist that are not here.
+  bool truncated = 3;
+  // When the server read them.
+  google.protobuf.Timestamp read_at = 4;
+}
+
+// SetSiteLockRequest closes a site to visitors, or opens it to everyone.
+message SetSiteLockRequest {
+  string site_id = 1;
+  bool locked = 2;
+}
+
+// SetSiteLockResponse holds the site as it is now.
+message SetSiteLockResponse {
+  Site site = 1;
+}
+
+// OpenLockedSiteRequest asks to be let in to a closed site.
+message OpenLockedSiteRequest {
+  string site_id = 1;
+  // One of the site's domains that serve it, or its preview domain. Empty
+  // for its primary domain, or without one its preview domain.
+  string domain = 2;
+}
+
+// OpenLockedSiteResponse holds the page to open in a new tab, with the key
+// and the path after its #, which browsers do not send:
+// <url>#key=<key>&to=<path>. The page gives the browser a cookie for the
+// domain, then goes to the path.
+message OpenLockedSiteResponse {
+  string url = 1;
+  string key = 2;
+  // Where to go then: the page where a new app of the catalogue is set up,
+  // or "/".
+  string path = 3;
+}
+
+// RemoveSiteRequest removes a site.
+message RemoveSiteRequest {
+  string id = 1;
+}
+
+// RemoveSiteResponse has no fields.
+message RemoveSiteResponse {}

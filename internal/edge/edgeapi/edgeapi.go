@@ -16,6 +16,7 @@ import (
 	"net"
 	"net/http"
 	"net/mail"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -27,10 +28,15 @@ const Kind = "edge"
 // DefaultSocket is the control API's socket on a server.
 const DefaultSocket = "/run/innkeeper-edge/control.sock"
 
+// OpenPath is where every site takes the key that lets a browser in while
+// the site is closed to visitors (Route.Lock). The panel puts the key after
+// the address's #, which browsers do not send, and the page there posts it.
+const OpenPath = "/.innkeeper/open"
+
 // Settings are the edge's settings that come from the control plane.
 type Settings struct {
 	// ACMEEmail is the contact email for the ACME certificate authority.
-	// Without it the edge gets no certificates.
+	// It may be empty.
 	ACMEEmail string `json:"acme_email"`
 }
 
@@ -61,6 +67,55 @@ type Status struct {
 	Held         int64 `json:"requests_held"`
 	HoldsExpired int64 `json:"holds_expired"`
 }
+
+// Route says what the edge does with a host's requests: one of
+//
+//   - Backend: proxy them to an address (host:port);
+//   - Home and Root: serve the files of the document root Root, a path
+//     relative to the account's home Home, opened with internal/webfs
+//     (ADR-0017, ADR-0020);
+//   - Redirect: redirect them to the same path on another host, with 308.
+//
+// Besides, a host that is not a redirect may send path prefixes to
+// backends of their own (ADR-0025, decision 4).
+type Route struct {
+	Host    string `json:"host"`
+	Backend string `json:"backend,omitempty"`
+	// Owner, with Backend, is the user whose listener must have accepted
+	// each connection the edge opens to it; the edge answers 502 otherwise
+	// (ADR-0025, decision 3). Nil checks nothing, as for Apache.
+	Owner    *uint32     `json:"owner,omitempty"`
+	Home     string      `json:"home,omitempty"`
+	Root     string      `json:"root,omitempty"`
+	Redirect string      `json:"redirect,omitempty"`
+	Paths    []PathRoute `json:"paths,omitempty"`
+	// Lock closes the host, its paths included, to every browser without
+	// its key: the SHA-256 of the key, in lower-case hexadecimal (ADR-0027,
+	// decision 4). Empty for a host that is open. A redirect has none.
+	Lock string `json:"lock,omitempty"`
+	// FreeSignIns leaves out the limit on failed sign-ins to a WordPress
+	// (ADR-0029, decision 17).
+	FreeSignIns bool `json:"free_sign_ins,omitempty"`
+}
+
+// PathRoute sends the requests whose path is Prefix, or starts with Prefix
+// and a slash, to Backend, with their path as it is. The longest prefix
+// that matches wins, before the host's own route.
+type PathRoute struct {
+	Prefix  string  `json:"prefix"`
+	Backend string  `json:"backend"`
+	Owner   *uint32 `json:"owner,omitempty"`
+}
+
+// Equal reports whether two routes say the same, owners by their value.
+func (r Route) Equal(o Route) bool {
+	return r.Host == o.Host && r.Backend == o.Backend && sameOwner(r.Owner, o.Owner) && r.Home == o.Home &&
+		r.Root == o.Root && r.Redirect == o.Redirect && r.Lock == o.Lock && r.FreeSignIns == o.FreeSignIns && slices.EqualFunc(r.Paths, o.Paths, func(a, b PathRoute) bool {
+		return a.Prefix == b.Prefix && a.Backend == b.Backend && sameOwner(a.Owner, b.Owner)
+	})
+}
+
+func sameOwner(a, b *uint32) bool { return (a == nil) == (b == nil) && (a == nil || *a == *b) }
 
 // Certificate is a certificate the edge holds.
 type Certificate struct {
@@ -122,6 +177,26 @@ func (c *Client) Status(ctx context.Context) (Status, error) {
 	var s Status
 	err := c.do(ctx, http.MethodGet, "/status", nil, &s)
 	return s, err
+}
+
+// PutRoutes replaces the edge's routing table. The edge saves it before it
+// uses it.
+func (c *Client) PutRoutes(ctx context.Context, routes []Route) error {
+	if routes == nil {
+		routes = []Route{}
+	}
+	b, err := json.Marshal(routes)
+	if err != nil {
+		return err
+	}
+	return c.do(ctx, http.MethodPut, "/routes", b, nil)
+}
+
+// Routes returns the edge's routing table, sorted by host.
+func (c *Client) Routes(ctx context.Context) ([]Route, error) {
+	var out []Route
+	err := c.do(ctx, http.MethodGet, "/routes", nil, &out)
+	return out, err
 }
 
 // Certificates returns the edge's certificates, soonest to expire first.

@@ -8,12 +8,17 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strconv"
+	"sync"
 	"syscall"
 
+	"golang.org/x/sys/unix"
+
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
+	"github.com/yacineoualid/innkeeper/internal/agent/sysfile"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
 )
 
@@ -24,6 +29,9 @@ type User struct {
 	GID   uint32
 	Home  string
 	Shell string
+	// Groups are its supplementary groups, as /etc/group lists them:
+	// sorted, joined by commas.
+	Groups string
 }
 
 // Group is a Linux group, as /etc/group lists it.
@@ -41,9 +49,12 @@ type Users interface {
 	GroupByName(name string) (*Group, error)
 	GroupByID(gid uint32) (*Group, error)
 	AddGroup(ctx context.Context, g Group) error
+	// AddSystemGroup creates a group with a GID from the system range.
+	AddSystemGroup(ctx context.Context, name string) error
 	// AddUser creates the user and its home directory.
 	AddUser(ctx context.Context, u User) error
-	// ModifyUser sets the user's group, home and shell.
+	// ModifyUser sets the user's group, home, shell and supplementary
+	// groups.
 	ModifyUser(ctx context.Context, u User) error
 	// DeleteUser deletes the user, and its home directory with removeHome.
 	DeleteUser(ctx context.Context, name string, removeHome bool) error
@@ -84,6 +95,95 @@ type accounts struct {
 	// as only root can give files away.
 	chown   func(path string, uid, gid int) error
 	ownerOf func(path string, fi fs.FileInfo) (uint32, bool)
+	// ssh sets up the accounts' SSH logins (ADR-0024).
+	ssh *sshAccess
+	// terminals runs the panel's terminals (ADR-0024, decision 5), and
+	// files its file manager's work (decision 6).
+	terminals *terminals
+	files     *files
+	// removeContainers removes what is left of an account's containers,
+	// once nothing of it runs (ADR-0026); nil for nothing.
+	removeContainers func(ctx context.Context, name string, uid uint32) error
+	// backups backs the accounts up (ADR-0028); nil for none.
+	backups *backups
+	// restores puts parts of backups back; nil for none.
+	restores *restores
+	// objects are the node's, and requeue has one looked at again (useDesired,
+	// useRequeue).
+	objects func(kind string) []*agentv1.DesiredObject
+	requeue func(kind, id string)
+
+	mu sync.Mutex
+	// held are the accounts that waited for their data when they were last
+	// applied.
+	held map[string]bool
+}
+
+// useDesired gives the terminals the node's accounts, which a terminal
+// must be for.
+func (a *accounts) useDesired(objects func(kind string) []*agentv1.DesiredObject) {
+	a.objects = objects
+	if a.terminals != nil {
+		a.terminals.objects = objects
+	}
+	if a.files != nil {
+		a.files.objects = objects
+	}
+	if a.backups != nil {
+		a.backups.objects = objects
+	}
+	if a.restores != nil {
+		a.restores.objects = objects
+	}
+}
+
+func (a *accounts) background(ctx context.Context) {
+	var wg sync.WaitGroup
+	defer wg.Wait()
+	if a.restores != nil {
+		wg.Go(func() { a.restores.background(ctx) })
+	}
+	if a.backups != nil {
+		a.backups.background(ctx)
+	}
+}
+
+// answer opens terminals, works on files, backs accounts up, and says how much
+// room there is for them.
+func (a *accounts) answer(ctx context.Context, req *agentv1.AgentRequest) (*agentv1.AgentResponse, bool) {
+	if req.GetReadDiskSpace() != nil {
+		space, err := diskSpace(filepath.Join(a.root, "home"))
+		if err != nil {
+			return requestError(req, agentv1.AgentError_CODE_FAILED, "read the free disk space: "+err.Error()), true
+		}
+		return &agentv1.AgentResponse{Result: &agentv1.AgentResponse_ReadDiskSpace{ReadDiskSpace: space}}, true
+	}
+	if ot := req.GetOpenTerminal(); ot != nil && a.terminals != nil {
+		return a.terminals.open(ctx, req, ot), true
+	}
+	if fr := req.GetFile(); fr != nil && a.files != nil {
+		return a.files.answer(ctx, req, fr), true
+	}
+	if a.restores != nil {
+		if resp, ok := a.restores.answer(ctx, req); ok {
+			return resp, true
+		}
+	}
+	if a.backups != nil {
+		return a.backups.answer(ctx, req)
+	}
+	return nil, false
+}
+
+// diskSpace is that of the file system that has the homes. The containers'
+// images and volumes are on it too (ADR-0026, decision 4).
+func diskSpace(dir string) (*agentv1.ReadDiskSpaceResponse, error) {
+	var st unix.Statfs_t
+	if err := unix.Statfs(dir, &st); err != nil {
+		return nil, err
+	}
+	block := uint64(st.Bsize) //nolint:gosec // positive
+	return &agentv1.ReadDiskSpaceResponse{FreeBytes: st.Bavail * block, SizeBytes: st.Blocks * block}, nil
 }
 
 // newAccounts returns the reconciler for a real server.
@@ -96,6 +196,12 @@ func newAccounts() *accounts {
 		isRoot:    func() bool { return os.Geteuid() == 0 },
 		chown:     os.Lchown,
 		ownerOf:   fileOwner,
+		ssh:       &sshAccess{root: "/", sshd: openSSH{root: "/"}},
+		terminals: newTerminals(systemdManager{root: "/"}, slog.Default()),
+		files:     newFiles(systemdManager{root: "/"}, slog.Default()),
+		removeContainers: func(ctx context.Context, name string, uid uint32) error {
+			return removeStorage(ctx, newPodmanHost(), name, uid)
+		},
 	}
 }
 
@@ -132,11 +238,19 @@ func (a *accounts) Apply(ctx context.Context, obj *agentv1.DesiredObject) Result
 	if bad != nil {
 		return *bad
 	}
+	if a.setHeld(spec.GetName(), spec.GetHeld()) {
+		defer a.released(spec.GetName())
+	}
 	if !a.isRoot() {
 		return failed("NotRoot", "the agent must run as root to manage Linux users")
 	}
 	name, id := spec.GetName(), spec.GetUid()
-	want := User{Name: name, UID: id, GID: id, Home: account.Home(name), Shell: account.Shell}
+	// The cage is the login shell, and the accounts' group is what the
+	// sshd drop-in matches (ADR-0024).
+	want := User{Name: name, UID: id, GID: id, Home: account.Home(name), Shell: account.Shell, Groups: account.Group}
+	if err := a.ensureAccountsGroup(ctx); err != nil {
+		return failed("SystemError", err.Error())
+	}
 
 	// The group, then the user, each with the account's ID. Never take
 	// over a user or group that has the name or the ID already.
@@ -182,6 +296,21 @@ func (a *accounts) Apply(ctx context.Context, obj *agentv1.DesiredObject) Result
 		return failed("SystemError", err.Error())
 	}
 
+	// SSH (ADR-0024): no systemd user manager, which would run outside the
+	// cage; the account's keys in root's file; sshd's drop-in.
+	masked, err := maskUserManager(a.root, id)
+	if err != nil {
+		return failed("SystemError", err.Error())
+	}
+	keys := spec.GetSshKeys()
+	if spec.GetHeld() {
+		keys = nil
+	}
+	if err := a.ssh.writeKeys(name, keys); err != nil {
+		return failed("SshKeys", err.Error())
+	}
+	sshProblem := a.sshState(ctx, name, len(keys) > 0)
+
 	// The limits. The drop-in is written even without systemd, which reads
 	// it when it starts.
 	path := a.dropIn(id)
@@ -192,14 +321,57 @@ func (a *accounts) Apply(ctx context.Context, obj *agentv1.DesiredObject) Result
 	if !a.systemd.Running() {
 		return degraded("NoSystemd", "the Linux user is ready, but its limits are not applied: systemd is not running on this server")
 	}
-	if changed {
+	if changed || masked {
 		if err := a.systemd.Reload(ctx); err != nil {
-			// Without the file, the retry writes it again and reloads.
+			// Without the files, the retry writes them again and reloads.
 			_, _ = removeDropIn(path)
+			_, _ = unmaskUserManager(a.root, id)
 			return failed("SystemdReload", err.Error())
 		}
 	}
+	if sshProblem != nil {
+		return *sshProblem
+	}
 	return ready()
+}
+
+// ensureAccountsGroup makes the group that every account is in, if the
+// agent's package has not.
+func (a *accounts) ensureAccountsGroup(ctx context.Context) error {
+	g, err := a.users.GroupByName(account.Group)
+	if err != nil || g != nil {
+		return err
+	}
+	return a.users.AddSystemGroup(ctx, account.Group)
+}
+
+// sshState sets up sshd for accounts and checks that its settings apply to
+// this one. A server without OpenSSH's server is a problem only for an
+// account with keys. Settings that override Innkeeper's are one for every
+// account: a key planted in a home could then sign in.
+func (a *accounts) sshState(ctx context.Context, name string, hasKeys bool) *Result {
+	err := a.ssh.ensure(ctx)
+	switch {
+	case errors.Is(err, errNoSSHD):
+		if hasKeys {
+			r := degraded("SshNotAvailable", err.Error())
+			return &r
+		}
+		return nil
+	case err != nil:
+		r := degraded("SshNotConfigured", err.Error())
+		return &r
+	}
+	if err := a.ssh.check(ctx, name); err != nil {
+		r := degraded("SshOverridden", err.Error())
+		return &r
+	}
+	return nil
+}
+
+// lane has an account wait until nothing works on its containers.
+func (a *accounts) lane(obj *agentv1.DesiredObject) (string, bool) {
+	return obj.GetAccount().GetName(), false
 }
 
 func (a *accounts) Delete(ctx context.Context, obj *agentv1.DesiredObject) Result {
@@ -233,13 +405,40 @@ func (a *accounts) Delete(ctx context.Context, obj *agentv1.DesiredObject) Resul
 		}
 	}
 
-	// Then the limits, so nothing is left that names the user.
+	// Nothing reads the home any longer, nor writes to it.
+	if a.restores != nil {
+		if err := a.restores.removeAccount(ctx, name); err != nil {
+			return failed("SystemError", err.Error())
+		}
+	}
+	if a.backups != nil {
+		if err := a.backups.removeAccount(ctx, name); err != nil {
+			return failed("SystemError", err.Error())
+		}
+	}
+
+	// Its containers' storage is outside its home.
+	if a.removeContainers != nil {
+		if err := a.removeContainers(ctx, name, id); err != nil {
+			return failed("SystemError", err.Error())
+		}
+	}
+
+	// Then its keys, the mask of its user manager and the limits, so
+	// nothing is left that names the user.
+	if err := a.ssh.removeKeys(name); err != nil {
+		return failed("SystemError", err.Error())
+	}
+	unmasked, err := unmaskUserManager(a.root, id)
+	if err != nil {
+		return failed("SystemError", err.Error())
+	}
 	dir := filepath.Dir(a.dropIn(id))
 	removed, err := removeDropIn(a.dropIn(id))
 	if err != nil {
 		return failed("SystemError", err.Error())
 	}
-	if removed && a.systemd.Running() {
+	if (removed || unmasked) && a.systemd.Running() {
 		if err := a.systemd.Reload(ctx); err != nil {
 			return failed("SystemdReload", err.Error())
 		}
@@ -294,14 +493,24 @@ func dropInContent(l *agentv1.AccountLimits) []byte {
 	return b.Bytes()
 }
 
-// ensureHome makes the home directory exist, owned by the user, with the
-// account's mode.
+// ensureHome makes the home directory exist, owned by the user. Where the
+// web servers' group exists it is the home's group, with mode 0710, so they
+// may reach the sites in it and nothing else (ADR-0017); elsewhere the
+// account's own group, with mode 0750.
 func (a *accounts) ensureHome(u User) error {
+	gid, mode := int(u.GID), os.FileMode(account.HomeMode)
+	web, err := a.users.GroupByName(account.WebGroup)
+	if err != nil {
+		return fmt.Errorf("look up the %s group: %w", account.WebGroup, err)
+	}
+	if web != nil {
+		gid, mode = int(web.GID), account.WebHomeMode
+	}
 	home := a.path(u.Home)
 	fi, err := os.Lstat(home)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		if err := os.Mkdir(home, account.HomeMode); err != nil {
+		if err := os.Mkdir(home, mode); err != nil {
 			return fmt.Errorf("create the home directory: %w", err)
 		}
 	case err != nil:
@@ -309,10 +518,10 @@ func (a *accounts) ensureHome(u User) error {
 	case !fi.IsDir():
 		return fmt.Errorf("%s is not a directory", u.Home)
 	}
-	if err := a.chown(home, int(u.UID), int(u.GID)); err != nil {
+	if err := a.chown(home, int(u.UID), gid); err != nil {
 		return fmt.Errorf("set the owner of the home directory: %w", err)
 	}
-	if err := os.Chmod(home, account.HomeMode); err != nil {
+	if err := os.Chmod(home, mode); err != nil {
 		return fmt.Errorf("set the mode of the home directory: %w", err)
 	}
 	return nil
@@ -348,7 +557,7 @@ func writeIfChanged(path string, data []byte) (bool, error) {
 	// systemd unit directories are world-readable. The mode is set again
 	// because the agent's service runs with a strict umask.
 	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0o755); err != nil { //nolint:gosec // see above
+	if err := sysfile.MkdirAll(dir); err != nil {
 		return false, fmt.Errorf("create %s: %w", dir, err)
 	}
 	if err := os.Chmod(dir, 0o755); err != nil { //nolint:gosec // see above

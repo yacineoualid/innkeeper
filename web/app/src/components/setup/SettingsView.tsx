@@ -4,6 +4,7 @@ import { clone, create } from "@bufbuild/protobuf";
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
 import {
+  BackupService,
   Purpose,
   type Setup,
   type SetupAnswers,
@@ -14,7 +15,8 @@ import {
 import { Button, Card, Notice, PrimaryButton } from "@innkeeper/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, Fragment, useState } from "react";
+import { placeAdvice } from "../../lib/backups.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
 import {
@@ -26,13 +28,33 @@ import {
   useInstallation,
   withDefaults,
 } from "../../lib/setup.ts";
-import { EmailChecks, type SecretsDraft, StepFields } from "./Steps.tsx";
+import { OwnBackup } from "../backups/OwnBackup.tsx";
+import {
+  EmailChecks,
+  EmailRelayStatus,
+  PanelAddress,
+  type SecretsDraft,
+  StepFields,
+  WatchdogState,
+} from "./Steps.tsx";
 
 /** Sections that stay editable after setup, in Settings. */
-const editable = [SetupStep.IDENTITY, SetupStep.BACKUPS, SetupStep.BUSINESS, SetupStep.AI];
+const editable = [
+  SetupStep.IDENTITY,
+  SetupStep.EMAIL,
+  SetupStep.BACKUPS,
+  SetupStep.BUSINESS,
+  SetupStep.AI,
+];
 
 /** The installation's profile and setup answers, for Settings. */
-export function SettingsView({ canManage, email }: { canManage: boolean; email: string }) {
+export function SettingsView({
+  canManage,
+  canTakeKit = false,
+}: {
+  canManage: boolean;
+  canTakeKit?: boolean;
+}) {
   const { data, error, isPending } = useQuery(SetupService.method.getSetup);
   if (error) return <Notice tone="danger">{errorMessage(error)}</Notice>;
   if (isPending || !data.setup) return <p className="text-fg-muted">Loading…</p>;
@@ -62,8 +84,8 @@ export function SettingsView({ canManage, email }: { canManage: boolean; email: 
       <Card title="Profile">
         <div className="flex flex-col gap-3 text-sm">
           <p>
-            <strong>{profileName(setup.profile)}</strong>, since {formatTime(setup.finishedAt)}.
-            Changing the profile will be a guided migration in a later milestone.
+            <strong>{profileName(setup.profile)}</strong>, since {formatTime(setup.finishedAt)}. It
+            cannot change yet: a later version will guide through that.
           </p>
           <ProfileFeatures />
           <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-[max-content_1fr]">
@@ -79,22 +101,37 @@ export function SettingsView({ canManage, email }: { canManage: boolean; email: 
       {editable
         .filter((s) => s !== SetupStep.BUSINESS || answers.purpose === Purpose.COMMERCIAL)
         .map((step) => (
-          <Section
-            key={step}
-            step={step}
-            setup={setup}
-            answers={answers}
-            canManage={canManage}
-            email={email}
-          />
+          <Fragment key={step}>
+            <Section step={step} setup={setup} answers={answers} canManage={canManage} />
+            {step === SetupStep.BACKUPS && (
+              <OwnBackup canManage={canManage} canTakeKit={canTakeKit} />
+            )}
+          </Fragment>
         ))}
       {canManage && (
         <Card title="Email health">
-          <EmailChecks />
+          <div className="flex flex-col gap-3">
+            <p className="text-sm text-fg-muted">
+              Whether mail from this server itself, without a relay, would reach inboxes: it needs
+              port 25 to other mail servers, and reverse DNS that points back.
+            </p>
+            <EmailChecks />
+          </div>
         </Card>
       )}
     </div>
   );
+}
+
+/** What the server found when it tried the place for backups, if that matters. */
+function BackupPlaceAdvice() {
+  const place = useQuery(BackupService.method.getBackupPlace).data?.place;
+  if (!place) return null;
+  return placeAdvice(place).map((advice) => (
+    <Notice key={advice} tone="warning">
+      {advice}
+    </Notice>
+  ));
 }
 
 function ProfileFeatures() {
@@ -115,13 +152,11 @@ function Section({
   setup,
   answers,
   canManage,
-  email,
 }: {
   step: SetupStep;
   setup: Setup;
   answers: SetupAnswers;
   canManage: boolean;
-  email: string;
 }) {
   const transport = useTransport();
   const queryClient = useQueryClient();
@@ -132,7 +167,7 @@ function Section({
   const [saved, setSaved] = useState(false);
 
   function edit() {
-    setDraft(withDefaults(answers, setup, email));
+    setDraft(withDefaults(answers, setup));
     setSecrets({});
     setError(undefined);
     setSaved(false);
@@ -194,6 +229,12 @@ function Section({
               </div>
             ))}
           </dl>
+          {step === SetupStep.IDENTITY && (
+            <PanelAddress host={answers.identity?.panelDomain ?? ""} />
+          )}
+          {step === SetupStep.BACKUPS && <BackupPlaceAdvice />}
+          {step === SetupStep.EMAIL && <EmailRelayStatus setup={setup} canManage={canManage} />}
+          {step === SetupStep.EMAIL && <WatchdogState setup={setup} />}
           {saved && <Notice tone="info">Saved.</Notice>}
           {canManage && (
             <div>

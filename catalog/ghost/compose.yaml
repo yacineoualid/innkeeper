@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: Apache-2.0
+services:
+  ghost:
+    image: public.ecr.aws/docker/library/ghost:6-alpine
+    restart: always
+    environment:
+      # The address that visitors use. Change it with the site's domain.
+      url: ${URL}
+      # On IPv4 too: Ghost's own setting is IPv6, which a server may not have.
+      server__host: 0.0.0.0
+      # Without a mail server, Ghost could not send its sign-in codes, and
+      # nobody could sign in from a second device. Turn it on with mail__.
+      security__staffDeviceVerification: "false"
+      database__client: mysql
+      database__connection__host: db
+      database__connection__user: ghost
+      database__connection__password: ${DB_PASSWORD}
+      database__connection__database: ghost
+    volumes:
+      - content:/var/lib/ghost/content
+    expose:
+      - "2368"
+    depends_on:
+      db:
+        condition: service_healthy
+  db:
+    # Ghost supports MySQL 8 only.
+    image: public.ecr.aws/docker/library/mysql:8.4
+    # Its own measurements would take 180 MiB more.
+    command: ["--performance-schema=OFF", "--mysqlx=OFF"]
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+      MYSQL_USER: ghost
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_DATABASE: ghost
+    volumes:
+      - db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping --silent -h 127.0.0.1 -u ghost -p\"$$MYSQL_PASSWORD\""]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+volumes:
+  content:
+  db:

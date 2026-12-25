@@ -4,9 +4,10 @@ import { defineConfig, devices } from "@playwright/test";
 import { settings } from "./lib/settings.ts";
 
 /**
- * End-to-end tests against an installed Innkeeper (docs/testing.md). They
- * run one after another in one browser, because each builds on the last:
- * the first administrator, then setup, then a hosting account.
+ * End-to-end tests against an installed Innkeeper (docs/testing.md): the
+ * browser test (first-server) and the exit check (exit). Each needs a new
+ * server of its own. Their steps run one after another in one browser, because
+ * each builds on the last.
  */
 export default defineConfig({
   testDir: "tests",
@@ -25,6 +26,8 @@ export default defineConfig({
     baseURL: settings.baseURL,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
-    launchOptions: { executablePath: settings.chromium },
+    // A click on what never comes fails by itself, not with its whole test.
+    actionTimeout: 30_000,
+    launchOptions: { executablePath: settings.chromium, args: settings.browserArgs },
   },
 });

@@ -74,8 +74,13 @@ UPDATE passkeys SET credential = @credential, last_used_at = @now::timestamptz W
 -- name: DeleteExpiredCeremonies :exec
 DELETE FROM webauthn_ceremonies WHERE expires_at <= @now;
 
--- name: CountCeremonies :one
-SELECT count(*) FROM webauthn_ceremonies;
+-- name: KeepNewestSignIns :exec
+-- Deletes the oldest open sign-ins beyond the newest @keep. Everything else that
+-- opens a ceremony needs a session or a link, so strangers cannot push it out.
+DELETE FROM webauthn_ceremonies WHERE id IN (
+    SELECT id FROM webauthn_ceremonies WHERE kind = 'sign_in'
+    ORDER BY expires_at DESC, id OFFSET @keep::int
+);
 
 -- name: InsertCeremony :one
 INSERT INTO webauthn_ceremonies (

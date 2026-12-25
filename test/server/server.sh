@@ -7,16 +7,30 @@
 # DIST:
 #
 #   server.sh install DIST   preflight checks, install with test/server/setup.yaml,
-#                            check the services and the firewall; prints the setup link
+#                            check the services and the firewall; prints the setup link.
+#                            A small relay takes the control plane's emails (mail.sh)
+#   server.sh install-named DIST
+#                            install a server whose panel has an address of its own, with
+#                            a certificate from Pebble, for the exit check; prints the
+#                            setup link
+#   server.sh trust          print the hash of the key with which Pebble signs, for the
+#                            browser (IK_TRUST)
+#   server.sh upgrade-named DIST
+#                            run the installer again on that server
 #   server.sh upgrade DIST   run the installer again; check that everything still runs
-#   server.sh acme TOOLS     the edge gets a certificate from Pebble, Let's Encrypt's test
-#                            CA (TOOLS has its binary and pebble-certs/), and serves a site
+#   server.sh pebble TOOLS   before the browser test: the edge gets its certificates from
+#                            Pebble, Let's Encrypt's test CA (TOOLS has its binary and
+#                            pebble-certs/), and the browser test's site domains point here
+#   server.sh acme TOOLS     the edge gets a certificate from Pebble and serves a backend
+#   server.sh firewall       before the installation: turn the system's own firewall on
+#                            (ufw or firewalld), with only SSH open
 #   server.sh report         Markdown: the system, the services, their sandboxing, denials
 #   server.sh logs DIR       copy the logs into DIR
 #
 # Never run it on a server that matters: it installs packages, PostgreSQL
 # and the Innkeeper services, and the browser test then creates users.
 set -euo pipefail
+export LC_ALL=C.UTF-8 # sort, and messages, alike on every system
 
 repo=$(cd "$(dirname "$0")/../.." && pwd)
 installer=$repo/packaging/install/install.sh
@@ -29,7 +43,7 @@ die() {
 	exit 1
 }
 usage() {
-	sed -n '9,15p' "$0" >&2
+	sed -n '9,28p' "$0" >&2
 	exit 2
 }
 
@@ -89,10 +103,25 @@ firewall() {
 	fi
 }
 
+# cmd_firewall: as many servers have it. The installer then opens its ports.
+cmd_firewall() {
+	if command -v dnf >/dev/null; then
+		dnf install -y -q firewalld >&2
+		systemctl enable --now firewalld.service
+	else
+		ufw allow OpenSSH >&2
+		ufw default deny incoming >&2
+		ufw --force enable >&2
+	fi
+	say "The firewall is on"
+}
+
 cmd_install() {
 	local dist=$1 link
 	[[ -f $dist/SHA256SUMS ]] || die "$dist has no SHA256SUMS"
 	mkdir -p "$state"
+	# First: a restart before there is an administrator makes a new setup link.
+	bash "$repo/test/server/mail.sh" relay
 	say "Preflight checks"
 	bash "$installer" --check >&2
 	say "Installing from $dist"
@@ -106,6 +135,49 @@ cmd_install() {
 	printf '%s\n' "$link"
 }
 
+# cmd_install_named: a new server whose panel gets an address of its own, as
+# somebody installs it who has a domain (ADR-0030). Pebble is the authority for
+# certificates, from before the installation. It prints the setup link. The
+# other names are those of the exit check's sites.
+panel_host=panel.innkeeper.test
+cmd_install_named() {
+	local dist=$1 link
+	mkdir -p "$state"
+	names_here "$panel_host" {press,lara,hello,shelf}.innkeeper.test
+	pebble_run "$dist/tools"
+	printf 'INNKEEPER_EDGE_ACME_DIRECTORY=https://localhost:14000/dir\nINNKEEPER_EDGE_ACME_ROOT=%s\n' "$pebble_ca" >/etc/innkeeper/edge.env
+	named_install --from "$dist" --domain "$panel_host" 2>&1 | tee "$state/install.log" >&2
+	services
+	link=$(grep -oE 'https://[^ ]+/setup#token=[A-Za-z0-9_-]+' "$state/install.log" | tail -n 1)
+	[[ $link == "https://$panel_host/setup#token="* ]] || die "the installer printed no setup link at https://$panel_host"
+	printf '%s\n' "$link"
+}
+
+# named_install ARGS: the installer, on a server that trusts Pebble's root.
+named_install() {
+	local system=/etc/ssl/certs/ca-certificates.crt
+	[[ -f $system ]] || system=/etc/pki/tls/certs/ca-bundle.crt
+	cat "$system" "$acme/root.pem" >"$acme/bundle.pem"
+	CURL_CA_BUNDLE=$acme/bundle.pem bash "$installer" "$@"
+}
+
+# cmd_trust: what the browser of the exit check needs to trust Pebble's
+# certificates: Chromium takes the hash of a key in the chain.
+cmd_trust() {
+	openssl x509 -in "$acme/intermediate.pem" -noout -pubkey | openssl pkey -pubin -outform der |
+		openssl dgst -sha256 -binary | base64
+}
+
+cmd_upgrade_named() {
+	local dist=$1
+	say "Running the installer again"
+	named_install --from "$dist" 2>&1 | tee "$state/upgrade.log" >&2
+	grep -qF "Setup is done. Sign in at https://$panel_host/" "$state/upgrade.log" ||
+		die "the installer did not keep the panel's address"
+	grep -q 'already joined' "$state/upgrade.log" || die "the installer did not keep the agent's enrollment"
+	services
+}
+
 cmd_upgrade() {
 	local dist=$1
 	say "Running the installer again"
@@ -117,44 +189,131 @@ cmd_upgrade() {
 	edge_settings
 }
 
+# Pebble, Let's Encrypt's test CA, and the edge pointed at it. Pebble
+# makes a new root at each start; $acme/root.pem is the running one's, which
+# test/server/site.sh trusts.
+acme=$state/acme
+sock=/run/innkeeper-edge/control.sock
+
+# pebble_run TOOLS: start Pebble unless it runs. Its own certificate's CA goes
+# to $pebble_ca, for the edge.
+pebble_ca=/etc/innkeeper/pebble.minica.pem
+pebble_run() {
+	local tools=$1 root=$pebble_ca
+	mkdir -p "$acme" "${root%/*}"
+	if [[ -f $acme/pebble.pid ]] && kill -0 "$(cat "$acme/pebble.pid")" 2>/dev/null; then
+		say "Pebble already runs"
+	else
+		install -m 0644 "$tools/pebble-certs/pebble.minica.pem" "$root"
+		# Pebble validates on the edge's ports, not its defaults (5002, 5001).
+		cat >"$acme/pebble.json" <<-EOF
+			{"pebble": {"listenAddress": "127.0.0.1:14000", "managementListenAddress": "127.0.0.1:15000",
+			 "certificate": "$tools/pebble-certs/cert.pem", "privateKey": "$tools/pebble-certs/key.pem",
+			 "httpPort": 80, "tlsPort": 443, "ocspResponderURL": "", "externalAccountBindingRequired": false}}
+		EOF
+		# No random waits and no refused nonces: the checks want one quick run.
+		PEBBLE_VA_NOSLEEP=1 PEBBLE_WFE_NONCEREJECT=0 setsid "$tools/pebble" -config "$acme/pebble.json" \
+			>"$acme/pebble.log" 2>&1 </dev/null &
+		echo $! >"$acme/pebble.pid"
+		curl -fsS --noproxy '*' --retry 20 --retry-delay 1 --retry-all-errors --cacert "$root" -o /dev/null \
+			https://localhost:14000/dir || die "Pebble does not answer: $(tail -5 "$acme/pebble.log")"
+		curl -fsS --noproxy '*' --cacert "$root" https://localhost:15000/roots/0 >"$acme/root.pem"
+		curl -fsS --noproxy '*' --cacert "$root" https://localhost:15000/intermediates/0 >"$acme/intermediate.pem"
+	fi
+}
+
+# pebble_start TOOLS: start Pebble unless it runs, and point the edge at it.
+pebble_start() {
+	local env=/etc/innkeeper/edge.env
+	pebble_run "$1"
+	if ! grep -qx 'INNKEEPER_EDGE_ACME_DIRECTORY=https://localhost:14000/dir' "$env"; then
+		say "Pointing the edge at Pebble"
+		sed -i '/^INNKEEPER_EDGE_ACME_\(DIRECTORY\|ROOT\)=/d' "$env"
+		printf 'INNKEEPER_EDGE_ACME_DIRECTORY=https://localhost:14000/dir\nINNKEEPER_EDGE_ACME_ROOT=%s\n' "$pebble_ca" >>"$env"
+		systemctl restart innkeeper-edge.service
+	fi
+	curl -fsS --retry 10 --retry-delay 1 --retry-all-errors -o /dev/null --unix-socket "$sock" http://edge/status ||
+		die "the edge did not come back"
+}
+
+# cmd_pebble: before the browser test. The edge gets its certificates from
+# Pebble, and the domains of the browser test's site point at this server:
+# the public IPv4 address from setup.yaml goes on the loopback interface and
+# /etc/hosts maps the domains to it, so the panel's DNS check finds them
+# pointing here and Pebble's challenges reach the edge. The database tools'
+# host (ADR-0023) is the address's sslip.io name, mapped here too, as the
+# documentation address does not resolve to this server.
+public_ipv4() {
+	local ipv4
+	ipv4=$(sed -n 's/^ *public_ipv4: *//p' "$repo/test/server/setup.yaml")
+	[[ -n $ipv4 ]] || die "setup.yaml has no public_ipv4"
+	printf '%s' "$ipv4"
+}
+
+# names_here NAME...: the names point at this server, at the public IPv4
+# address from setup.yaml.
+names_here() {
+	local ipv4
+	ipv4=$(public_ipv4)
+	ip -4 addr show dev lo | grep -q " $ipv4/" || ip addr add "$ipv4/32" dev lo
+	grep -qF " ${*: -1}" /etc/hosts || echo "$ipv4 $*" >>/etc/hosts
+}
+
+site_hosts=(blog.innkeeper.test www.blog.innkeeper.test shop.innkeeper.test app.innkeeper.test box.innkeeper.test stats.innkeeper.test press.innkeeper.test lara.innkeeper.test)
+cmd_pebble() {
+	local tools=$1 ipv4 hosts
+	ipv4=$(public_ipv4)
+	hosts=("${site_hosts[@]}" "db.${ipv4//./-}.sslip.io")
+	names_here "${hosts[@]}"
+	pebble_start "$tools"
+	ssh_ready
+	say "the edge gets certificates from Pebble; ${hosts[*]} point at $ipv4, on this server"
+}
+
+# ssh_ready: OpenSSH's server runs, for the browser test's SSH and SFTP
+# checks (ADR-0024). Servers have it; a CI runner may not.
+ssh_ready() {
+	local u
+	if [[ ! -x /usr/sbin/sshd ]]; then
+		say "Installing OpenSSH's server"
+		if command -v apt-get >/dev/null; then
+			DEBIAN_FRONTEND=noninteractive apt-get install -yq openssh-server >/dev/null
+		else
+			dnf install -yq openssh-server >/dev/null
+		fi
+	fi
+	# Newer ones, such as AlmaLinux's, turn an address away for a while after a
+	# sign-in that failed. The checks fail on purpose, and go on from there.
+	if sshd -T 2>/dev/null | grep -qi '^persourcepenalties '; then
+		echo 'PerSourcePenaltyExemptList 127.0.0.1,198.51.100.0/29' >/etc/ssh/sshd_config.d/05-ik-checks.conf
+		systemctl try-reload-or-restart sshd.service ssh.service 2>/dev/null || true
+	fi
+	for u in ssh.socket ssh.service sshd.service; do
+		systemctl is-active -q "$u" 2>/dev/null && return 0
+	done
+	for u in ssh.socket sshd.service ssh.service; do
+		systemctl enable --now "$u" >/dev/null 2>&1 && return 0
+	done
+	die "OpenSSH's server does not start"
+}
+
 # cmd_acme: the installed edge, under its sandbox (and SELinux), gets a
 # certificate from Pebble for a host in its routing table, through a real
 # ACME challenge on port 80 or 443, and serves the host over HTTPS; a host
-# not in the table gets none. The edge keeps Pebble as its CA afterwards: run
-# this last but for the report.
+# not in the table gets none. It replaces the edge's routing table, and the
+# edge keeps Pebble as its CA afterwards: run this after the browser test.
 acme_host=site.innkeeper.test
 acme_other=other.innkeeper.test
 cmd_acme() {
-	local tools=$1 w=$state/acme sock=/run/innkeeper-edge/control.sock env=/etc/innkeeper/edge.env
-	local root=/etc/innkeeper/pebble.minica.pem body issuer code status
+	local tools=$1 w=$acme body issuer code status
+	pebble_start "$tools"
 	mkdir -p "$w/site"
-	install -m 0644 "$tools/pebble-certs/pebble.minica.pem" "$root"
-	# Pebble validates on the edge's ports, not its defaults (5002, 5001).
-	cat >"$w/pebble.json" <<-EOF
-		{"pebble": {"listenAddress": "127.0.0.1:14000", "managementListenAddress": "127.0.0.1:15000",
-		 "certificate": "$tools/pebble-certs/cert.pem", "privateKey": "$tools/pebble-certs/key.pem",
-		 "httpPort": 80, "tlsPort": 443, "ocspResponderURL": "", "externalAccountBindingRequired": false}}
-	EOF
 	grep -q " $acme_host" /etc/hosts || echo "127.0.0.1 $acme_host $acme_other" >>/etc/hosts
 	echo "hello from $acme_host" >"$w/site/index.html"
-	# No random waits and no refused nonces: the checks want one quick run.
-	PEBBLE_VA_NOSLEEP=1 PEBBLE_WFE_NONCEREJECT=0 setsid "$tools/pebble" -config "$w/pebble.json" \
-		>"$w/pebble.log" 2>&1 </dev/null &
-	echo $! >"$w/pebble.pid"
 	setsid python3 -m http.server 8099 --bind 127.0.0.1 --directory "$w/site" >"$w/site.log" 2>&1 </dev/null &
 	echo $! >"$w/site.pid"
-	curl -fsS --noproxy '*' --retry 20 --retry-delay 1 --retry-all-errors --cacert "$root" -o /dev/null \
-		https://localhost:14000/dir || die "Pebble does not answer: $(tail -5 "$w/pebble.log")"
-
-	say "Pointing the edge at Pebble"
-	sed -i '/^INNKEEPER_EDGE_ACME_\(DIRECTORY\|ROOT\)=/d' "$env"
-	printf 'INNKEEPER_EDGE_ACME_DIRECTORY=https://localhost:14000/dir\nINNKEEPER_EDGE_ACME_ROOT=%s\n' "$root" >>"$env"
-	systemctl restart innkeeper-edge.service
-	curl -fsS --retry 10 --retry-delay 1 --retry-all-errors -o /dev/null --unix-socket "$sock" http://edge/status ||
-		die "the edge did not come back"
 	curl -fsS -X PUT --unix-socket "$sock" http://edge/routes \
 		-d "[{\"host\":\"$acme_host\",\"backend\":\"127.0.0.1:8099\"}]" || die "the edge refused the route"
-	curl -fsS --noproxy '*' --cacert "$root" https://localhost:15000/roots/0 >"$w/root.pem"
 
 	say "Asking the edge for https://$acme_host/"
 	body=$(curl -fsS --noproxy '*' --max-time 60 --retry 5 --retry-delay 2 --retry-all-errors \
@@ -204,14 +363,11 @@ cmd_report() {
 		printf -- '- Firewall: none running\n'
 	fi
 	if command -v getenforce >/dev/null 2>&1; then
-		local denials
-		denials=$(ausearch -m AVC,USER_AVC,SELINUX_ERR -ts boot -i 2>/dev/null | grep -c '^type=' || true)
-		printf -- '- SELinux: %s, %s denial(s) since boot\n' "$(getenforce)" "$denials"
-		if ((denials > 0)); then
-			printf '\n```\n'
-			ausearch -m AVC,USER_AVC,SELINUX_ERR -ts boot -i 2>/dev/null | grep '^type=' | head -n 40
-			printf '```\n'
-		fi
+		local list
+		list=$(denials)
+		printf -- '- SELinux: %s, %s kind(s) of denials since the server exists\n' "$(getenforce)" "$(grep -c . <<<"$list" || true)"
+		# shellcheck disable=SC2016 # the backquotes are Markdown's
+		if [[ -n $list ]]; then printf '\n```\n%s\n```\n' "$(head -n 40 <<<"$list")"; fi
 	fi
 	if [[ -d /sys/kernel/security/apparmor ]]; then
 		printf -- '- AppArmor profile of the cage: %s\n' \
@@ -221,27 +377,36 @@ cmd_report() {
 	fi
 }
 
+# denials: what SELinux refused, each kind once, with how often. ausearch found
+# nothing on GitHub's machines, whatever the log had.
+denials() {
+	[[ -f /var/log/audit/audit.log ]] || return 0
+	grep -hE 'avc: +denied|^type=SELINUX_ERR' /var/log/audit/audit.log |
+		sed -E 's/^type=([A-Z_]+) msg=audit\([^)]*\): */\1 /; s/ (pid|ino|dev|path)=("[^"]*"|[^ ]*)//g' |
+		sort | uniq -c | sort -rn || true
+}
+
 cmd_logs() {
 	local dir=$1
 	mkdir -p "$dir"
 	journalctl -b --no-pager -u innkeeper-core -u innkeeperd -u innkeeper-edge -u 'postgresql*' >"$dir/journal.txt" 2>&1 || true
+	# All the rest too, such as the services of backups, sites and apps.
+	journalctl -b --no-pager | gzip >"$dir/journal-all.txt.gz" || true
 	cp /var/log/innkeeper-install.log "$dir/" 2>/dev/null || true
 	cp "$state"/*.log "$dir/" 2>/dev/null || true
-	if command -v ausearch >/dev/null 2>&1; then
-		ausearch -m AVC,USER_AVC,SELINUX_ERR -ts boot -i >"$dir/selinux-denials.txt" 2>&1 || true
-	fi
+	denials >"$dir/selinux-denials.txt"
 	chmod -R a+rX "$dir"
 }
 
 [[ $EUID -eq 0 ]] || die "run me as root on a disposable server"
 case ${1:-} in
-install | upgrade | acme)
+install | install-named | upgrade | upgrade-named | pebble | acme)
 	(($# == 2)) || usage
-	"cmd_$1" "$(cd "$2" && pwd)"
+	"cmd_${1//-/_}" "$(cd "$2" && pwd)"
 	;;
-report)
+trust | report | firewall)
 	(($# == 1)) || usage
-	cmd_report
+	"cmd_$1"
 	;;
 logs)
 	(($# == 2)) || usage

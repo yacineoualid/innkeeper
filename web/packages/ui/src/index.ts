@@ -11,6 +11,7 @@ export {
   buttonClasses,
   PrimaryButton,
 } from "./Button.tsx";
+export { type ChartPoint, type ChartSeries, LineChart } from "./Chart.tsx";
 export { cx } from "./cx.ts";
 export { Dialog, DialogClose } from "./Dialog.tsx";
 export { Badge, EmptyState, Notice, Skeleton, SkeletonText, Spinner } from "./Feedback.tsx";

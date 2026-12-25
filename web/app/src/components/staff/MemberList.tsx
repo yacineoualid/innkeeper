@@ -2,11 +2,13 @@
 
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
-import { type Member, type Role, TeamService } from "@innkeeper/api";
+import { type Member, type Role, SshKeyService, TeamService } from "@innkeeper/api";
 import { Button, Card, Notice } from "@innkeeper/ui";
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
+import { sectionParams } from "../../lib/projects.ts";
 import { StepUpCancelled } from "../../lib/stepup.ts";
 import { useStepUp } from "../StepUp.tsx";
 
@@ -129,6 +131,7 @@ function MemberRow({
             <Notice tone="danger">{error}</Notice>
           </div>
         )}
+        {confirming && <AddedSshKeys userId={userId} />}
       </td>
       <td className="py-2.5 pe-4">
         {editable ? (
@@ -174,5 +177,44 @@ function MemberRow({
         </td>
       )}
     </tr>
+  );
+}
+
+/**
+ * The SSH keys a person added to projects, which keep working after they
+ * go (ADR-0024, decision 4). Shown while their removal waits for a yes.
+ */
+function AddedSshKeys({ userId }: { userId: string }) {
+  const { data } = useQuery(
+    SshKeyService.method.listSshKeys,
+    { addedBy: userId },
+    { retry: false, refetchOnWindowFocus: false },
+  );
+  const keys = data?.keys ?? [];
+  if (keys.length === 0) return null;
+  return (
+    <div className="mt-2">
+      <Notice tone="warning">
+        <p>
+          They added {keys.length === 1 ? "an SSH key" : `${keys.length} SSH keys`}, which keep
+          working after they go:
+        </p>
+        <ul aria-label="SSH keys they added" className="my-1 list-disc ps-5">
+          {keys.map((k) => (
+            <li key={k.id}>
+              <Link
+                to="/panel/projects/$projectId/{-$section}"
+                params={sectionParams(k.projectId, "files")}
+                className="font-medium underline underline-offset-2"
+              >
+                {k.projectName}
+              </Link>
+              : {k.name}
+            </li>
+          ))}
+        </ul>
+        <p>Remove them there, unless the project still needs them.</p>
+      </Notice>
+    </div>
   );
 }

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"path/filepath"
 	"strconv"
 	"time"
 
@@ -19,8 +20,10 @@ import (
 	_ "github.com/caddyserver/caddy/v2/modules/caddypki"
 	_ "github.com/caddyserver/caddy/v2/modules/caddytls"
 	_ "github.com/caddyserver/caddy/v2/modules/filestorage"
+	"github.com/caddyserver/certmagic"
 
 	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
+	names "github.com/yacineoualid/innkeeper/internal/hosting/site"
 )
 
 // LetsEncrypt is the ACME directory the edge uses unless told otherwise.
@@ -47,11 +50,16 @@ type Config struct {
 	// Issuer is IssuerACME or IssuerInternal.
 	Issuer string
 	// ACMEDirectory is the ACME CA's directory URL; ACMEEmail is the
-	// account's contact, which the edge spike found it must have: without
-	// it the edge issues no certificate (Issuing). ACMERoot
+	// account's contact, if there is one. ACMERoot
 	// is a PEM file of a CA that signs the ACME server's own certificate,
 	// for test CAs such as Pebble.
 	ACMEDirectory, ACMEEmail, ACMERoot string
+	// Panel is the host under which this edge serves the panel (ADR-0030);
+	// empty for none. PanelSocket is the control plane's door for the edge,
+	// and PanelWait how long a request waits for a control plane that starts,
+	// such as after an update.
+	Panel, PanelSocket string
+	PanelWait          time.Duration
 	// MaxHold is the longest wait for a held site.
 	MaxHold time.Duration
 	// LogLevel is Caddy's: DEBUG, INFO, WARN or ERROR.
@@ -69,6 +77,8 @@ func Defaults() Config {
 		Storage:       "/var/lib/innkeeper/edge/caddy",
 		Issuer:        IssuerACME,
 		ACMEDirectory: LetsEncrypt,
+		PanelSocket:   "/run/innkeeper-core/edge.sock",
+		PanelWait:     10 * time.Second,
 		MaxHold:       5 * time.Second,
 		LogLevel:      "WARN",
 	}
@@ -87,15 +97,25 @@ func (c Config) check() error {
 	case c.MaxHold <= 0:
 		return errors.New("edge: the longest hold must be positive")
 	}
+	if c.Panel != "" {
+		if h, err := names.CleanHost(c.Panel); err != nil || h != c.Panel {
+			return fmt.Errorf("edge: the panel's host %q is not a host name such as panel.example.com", c.Panel)
+		}
+		if !filepath.IsAbs(c.PanelSocket) {
+			return fmt.Errorf("edge: the panel's socket %q is not an absolute path", c.PanelSocket)
+		}
+	}
 	return nil
 }
 
-// Issuing reports whether the edge gets certificates: always from its
-// internal CA, and from an ACME CA only with a contact email. Without one,
-// two first issuances at once can register an account that the CA then
-// refuses (the edge spike).
-func (c Config) Issuing() bool {
-	return c.Issuer == IssuerInternal || c.ACMEEmail != ""
+// accounts is where Caddy keeps its accounts at the CA, if the first of them
+// is to be made alone (App.Accounts); empty otherwise.
+func (c Config) accounts() string {
+	if c.Issuer != IssuerACME || c.ACMEEmail != "" {
+		return ""
+	}
+	ca := (&certmagic.ACMEIssuer{CA: c.ACMEDirectory}).IssuerKey()
+	return filepath.Join(c.Storage, "acme", certmagic.StorageKeys.Safe(ca), "users")
 }
 
 // with returns the configuration with the control plane's settings.
@@ -121,7 +141,10 @@ func CaddyConfig(c Config) ([]byte, error) {
 		}
 	}
 	apps := map[string]any{
-		"innkeeper": map[string]any{"control": c.Control, "state": c.State, "settings": c.Settings, "storage": c.Storage},
+		"innkeeper": map[string]any{
+			"control": c.Control, "state": c.State, "settings": c.Settings, "storage": c.Storage,
+			"accounts": c.accounts(), "panel": c.Panel, "panel_socket": c.PanelSocket, "panel_wait": c.PanelWait.String(),
+		},
 		"http": map[string]any{
 			"http_port":    c.HTTPPort,
 			"https_port":   c.HTTPSPort,
@@ -132,7 +155,11 @@ func CaddyConfig(c Config) ([]byte, error) {
 					"routes": []any{map[string]any{
 						"handle": []any{
 							map[string]any{"handler": "innkeeper_route", "max_hold": c.MaxHold.String()},
-							map[string]any{"handler": "reverse_proxy", "dynamic_upstreams": map[string]any{"source": "innkeeper"}},
+							map[string]any{
+								"handler":           "reverse_proxy",
+								"dynamic_upstreams": map[string]any{"source": "innkeeper"},
+								"transport":         map[string]any{"protocol": "innkeeper"},
+							},
 						},
 					}},
 					"tls_connection_policies": []any{map[string]any{}},
@@ -141,7 +168,7 @@ func CaddyConfig(c Config) ([]byte, error) {
 		},
 		"tls": map[string]any{
 			"automation": map[string]any{
-				"policies":  []any{map[string]any{"issuers": []any{issuer}, "on_demand": c.Issuing()}},
+				"policies":  []any{map[string]any{"issuers": []any{issuer}, "on_demand": true}},
 				"on_demand": map[string]any{"permission": map[string]any{"module": "innkeeper"}},
 			},
 		},
@@ -184,11 +211,10 @@ func Run(ctx context.Context, c Config) error {
 	if err != nil {
 		return err
 	}
-	warnIfNotIssuing(c)
 	if err := caddy.Load(b, true); err != nil {
 		return fmt.Errorf("edge: start: %w", err)
 	}
-	sh.issuing.Store(c.Issuing())
+	sh.markReady()
 	sh.mu.Lock()
 	sh.apply = func(s edgeapi.Settings) error {
 		nc := c.with(s)
@@ -199,9 +225,7 @@ func Run(ctx context.Context, c Config) error {
 		if err := caddy.Load(b, false); err != nil {
 			return fmt.Errorf("edge: use the new settings: %w", err)
 		}
-		sh.issuing.Store(nc.Issuing())
-		slog.Info("edge settings changed", "issuing", nc.Issuing())
-		warnIfNotIssuing(nc)
+		slog.Info("edge settings changed")
 		return nil
 	}
 	sh.mu.Unlock()
@@ -213,10 +237,4 @@ func Run(ctx context.Context, c Config) error {
 		return fmt.Errorf("edge: stop: %w", err)
 	}
 	return nil
-}
-
-func warnIfNotIssuing(c Config) {
-	if !c.Issuing() {
-		slog.Warn("no ACME contact email: the edge gets no certificates until setup gives one")
-	}
 }

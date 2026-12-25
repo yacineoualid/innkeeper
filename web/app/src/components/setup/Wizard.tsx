@@ -23,6 +23,7 @@ import {
   previousPage,
   profileName,
   REVIEW,
+  stepComplete,
   stepTitle,
   summarise,
   type WizardPage,
@@ -35,19 +36,19 @@ import { type SecretsDraft, StepFields } from "./Steps.tsx";
  * The signed-in part of the setup wizard (ADR-0014). Each step saves when
  * the administrator continues, so the wizard resumes where it was left.
  */
-export function Wizard({ email }: { email: string }) {
+export function Wizard() {
   const { data, error, isPending } = useQuery(SetupService.method.getSetup);
   if (error) return <Notice tone="danger">{errorMessage(error)}</Notice>;
   if (isPending || !data.setup) return <p className="text-fg-muted">Loading…</p>;
-  return <WizardForm initial={data.setup} email={email} />;
+  return <WizardForm initial={data.setup} />;
 }
 
-function WizardForm({ initial, email }: { initial: Setup; email: string }) {
+function WizardForm({ initial }: { initial: Setup }) {
   const transport = useTransport();
   const queryClient = useQueryClient();
   const [setup, setSetup] = useState(initial);
   const [answers, setAnswers] = useState(() =>
-    withDefaults(initial.answers ?? create(SetupAnswersSchema), initial, email),
+    withDefaults(initial.answers ?? create(SetupAnswersSchema), initial),
   );
   const [page, setPage] = useState<WizardPage>(() =>
     initial.finishedAt ? REVIEW : firstOpenPage(answers),
@@ -84,7 +85,7 @@ function WizardForm({ initial, email }: { initial: Setup; email: string }) {
       });
       if (res.setup) {
         setSetup(res.setup);
-        setAnswers(withDefaults(res.setup.answers ?? answers, res.setup, email));
+        setAnswers(withDefaults(res.setup.answers ?? answers, res.setup));
       }
       setSecrets({});
       void queryClient.invalidateQueries();
@@ -114,7 +115,6 @@ function WizardForm({ initial, email }: { initial: Setup; email: string }) {
   if (finished) return <Finished result={finished} />;
 
   const steps = wizardSteps(answers);
-  const done = setup.answers?.done ?? [];
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
     if (page !== REVIEW) void save(page, nextPage(answers, page));
@@ -127,7 +127,7 @@ function WizardForm({ initial, email }: { initial: Setup; email: string }) {
         <ol className="flex flex-wrap gap-1 lg:flex-col">
           {[...steps, REVIEW as WizardPage].map((s, i) => {
             const current = s === page;
-            const complete = s !== REVIEW && done.includes(s);
+            const complete = stepComplete(setup, s);
             return (
               <li key={s}>
                 <button
@@ -277,14 +277,14 @@ function Finished({ result }: { result: FinishSetupResponse }) {
       <h2 className="text-xl font-semibold">Setup is finished</h2>
       <p className="text-fg-muted">
         Profile: <strong className="text-fg">{profileName(result.setup?.profile ?? 0)}</strong>.
-        Here is what was applied now, and what later milestones will do with your answers.
+        Here is what became of your answers.
       </p>
       <ul className="flex flex-col gap-3">
         {result.items.map((it) => (
           <li key={it.title} className="flex flex-col gap-1 rounded-md border border-line p-3">
             <div className="flex items-center gap-2">
               <Badge tone={it.applied ? "success" : "neutral"}>
-                {it.applied ? "Applied" : "Later"}
+                {it.applied ? "Applied" : "Not yet"}
               </Badge>
               <span className="font-medium">{it.title}</span>
             </div>

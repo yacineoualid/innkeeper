@@ -6,11 +6,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/netip"
 	"time"
 
 	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
@@ -130,6 +133,20 @@ func (s *Service) OnDeleted(kind string, fn DeletedFunc) {
 	s.deleted[kind] = fn
 }
 
+// ReadyFunc runs when a node reports that an object is ready as it is asked
+// for now, in the same transaction that records the report. It may run again
+// for the same object, so it must be idempotent. The node's lock is held.
+type ReadyFunc func(ctx context.Context, tx pgx.Tx, q *db.Queries, id uuid.UUID, now time.Time) error
+
+// OnReady registers what to do when a node reports an object of a kind
+// ready. Call it before the agent listener starts.
+func (s *Service) OnReady(kind string, fn ReadyFunc) {
+	if s.ready == nil {
+		s.ready = map[string]ReadyFunc{}
+	}
+	s.ready[kind] = fn
+}
+
 // ConnectFunc brings objects that derive from a node's settings up to date
 // in its desired state, such as its edge's settings. It must be idempotent.
 type ConnectFunc func(ctx context.Context, nodeID uuid.UUID) error
@@ -139,6 +156,24 @@ type ConnectFunc func(ctx context.Context, nodeID uuid.UUID) error
 // gets what derives from its roles and the installation's settings. Call it
 // before the agent listener starts.
 func (s *Service) OnConnect(fn ConnectFunc) { s.onConnect = append(s.onConnect, fn) }
+
+// MetricsFunc keeps what a node measured (ADR-0029).
+type MetricsFunc func(ctx context.Context, node uuid.UUID, r *agentv1.MetricsReport) error
+
+// OnMetrics registers what to do with what nodes measure. Call it before the
+// agent listener starts.
+func (s *Service) OnMetrics(fn MetricsFunc) { s.metrics = fn }
+
+// SignInsFunc is told what came of attempts to sign in to a node over SSH
+// (ADR-0029).
+type SignInsFunc func(ctx context.Context, node uuid.UUID, r *agentv1.SignInReport) error
+
+// OnSignIns registers who is told. Call it before the service serves.
+func (s *Service) OnSignIns(fn SignInsFunc) { s.signIns = fn }
+
+// OnWrongToken registers who is told of the address of a caller whose join token
+// is wrong. Call it before the service serves.
+func (s *Service) OnWrongToken(fn func(ctx context.Context, addr netip.Addr)) { s.wrongToken = fn }
 
 // syncer sends a node's desired state on its stream.
 type syncer struct {
@@ -155,7 +190,24 @@ func (y *syncer) catchUp(ctx context.Context, stream sender, agentRevision int64
 	if err != nil {
 		return fmt.Errorf("read node revisions: %w", err)
 	}
-	reset := agentRevision == 0 || agentRevision > revs.DesiredRevision || agentRevision < revs.CompactedRevision
+	// Our database was put back from a backup. What the agent has beyond it may
+	// be newer, such as a project: that must not go. If that was done with
+	// `innkeeper-core restore`, all revisions from before are lower than ours.
+	older := agentRevision > 0 && agentRevision < revs.RestoredRevision
+	if older {
+		y.s.log.InfoContext(ctx, "a server starts over, as the database was put back from a backup; "+
+			"what the database does not know stays on the server, but is no longer managed", "node", y.node, "server_revision", agentRevision)
+	} else if agentRevision > revs.DesiredRevision {
+		older = true
+		y.s.log.WarnContext(ctx, "a server has a newer state than the database, which was probably put back from a backup; "+
+			"what the database does not know stays on the server, but is no longer managed", "node", y.node, "server_revision", agentRevision, "revision", revs.DesiredRevision)
+		// New projects must not get the numbers of those that stay. There are
+		// no more of them than revisions that we do not know.
+		if err := y.s.store.Queries().SkipAccountUIDs(ctx, min(agentRevision-revs.DesiredRevision, maxSkipped)); err != nil {
+			return fmt.Errorf("skip user IDs: %w", err)
+		}
+	}
+	reset := agentRevision == 0 || older || agentRevision < revs.CompactedRevision
 	if reset {
 		y.sent = 0
 	} else {
@@ -164,7 +216,7 @@ func (y *syncer) catchUp(ctx context.Context, stream sender, agentRevision int64
 			return err
 		}
 	}
-	return y.send(ctx, stream, revs.DesiredRevision, reset, true)
+	return y.send(ctx, stream, revs.DesiredRevision, sending{reset: reset, keepOthers: older, always: true})
 }
 
 // resendTombstones sends again the tombstones up to the agent's revision
@@ -183,7 +235,7 @@ func (y *syncer) resendTombstones(ctx context.Context, stream sender) error {
 		}
 		msg := &agentv1.DesiredState{Revision: y.sent}
 		for _, r := range rows {
-			o, err := desiredObject(r)
+			o, err := y.s.desiredObject(r)
 			if err != nil {
 				return err
 			}
@@ -205,34 +257,45 @@ func (y *syncer) update(ctx context.Context, stream sender) error {
 	if err != nil {
 		return fmt.Errorf("read node revisions: %w", err)
 	}
-	return y.send(ctx, stream, revs.DesiredRevision, false, false)
+	return y.send(ctx, stream, revs.DesiredRevision, sending{})
 }
 
 type sender interface {
 	Send(*agentv1.ConnectResponse) error
 }
 
+// maxSkipped is how many user IDs are skipped at most, of a hundred thousand.
+const maxSkipped = 1000
+
+// sending says how to send rows.
+type sending struct {
+	// reset has the agent replace what it has. With keepOthers, what we do not
+	// name stays on the server.
+	reset, keepOthers bool
+	// always sends an empty last batch too, to say synced.
+	always bool
+}
+
 // send sends the rows after y.sent in batches. Every row up to current is
 // committed (the revision is raised in the same transaction as the row is
 // written), so after the last batch the agent is at current or later.
-// With always, an empty last batch is sent too, to say synced.
-func (y *syncer) send(ctx context.Context, stream sender, current int64, reset, always bool) error {
+func (y *syncer) send(ctx context.Context, stream sender, current int64, how sending) error {
 	q := y.s.store.Queries()
 	first := true
 	for {
 		rows, err := q.NodeObjectsAfter(ctx, db.NodeObjectsAfterParams{
 			NodeID:   y.node,
 			After:    y.sent,
-			LiveOnly: reset,
+			LiveOnly: how.reset,
 			MaxRows:  batchSize,
 		})
 		if err != nil {
 			return fmt.Errorf("read desired state: %w", err)
 		}
 		last := len(rows) < batchSize
-		msg := &agentv1.DesiredState{Replace: reset && first, Revision: y.sent, Synced: last}
+		msg := &agentv1.DesiredState{Replace: how.reset && first, KeepOthers: how.keepOthers && first, Revision: y.sent, Synced: last}
 		for _, r := range rows {
-			o, err := desiredObject(r)
+			o, err := y.s.desiredObject(r)
 			if err != nil {
 				return err
 			}
@@ -242,7 +305,7 @@ func (y *syncer) send(ctx context.Context, stream sender, current int64, reset, 
 		if last {
 			msg.Revision = max(msg.Revision, current)
 		}
-		if len(msg.Objects) == 0 && msg.Revision == y.sent && !always && (!reset || !first) {
+		if len(msg.Objects) == 0 && msg.Revision == y.sent && !how.always && (!how.reset || !first) {
 			return nil
 		}
 		if err := stream.Send(&agentv1.ConnectResponse{Message: &agentv1.ConnectResponse_DesiredState{DesiredState: msg}}); err != nil {
@@ -259,8 +322,11 @@ func (y *syncer) send(ctx context.Context, stream sender, current int64, reset, 
 	}
 }
 
-// desiredObject turns a row into the message the agent gets.
-func desiredObject(r db.NodeObject) (*agentv1.DesiredObject, error) {
+// desiredObject turns a row into the message the agent gets. The secrets
+// of a live object are opened on the way: the stored desired state holds
+// them sealed (ADR-0025, decision 6). A tombstone's stay sealed, as the
+// agent needs none of them to remove the object.
+func (s *Service) desiredObject(r db.NodeObject) (*agentv1.DesiredObject, error) {
 	o := &agentv1.DesiredObject{}
 	if err := proto.Unmarshal(r.Spec, o); err != nil {
 		return nil, fmt.Errorf("decode the spec of %s %s: %w", r.Kind, r.ObjectID, err)
@@ -269,7 +335,50 @@ func desiredObject(r db.NodeObject) (*agentv1.DesiredObject, error) {
 	o.Id = r.ObjectID.String()
 	o.Generation = r.Generation
 	o.Deleted = r.Deleted
+	if !r.Deleted {
+		if err := s.unseal(o.ProtoReflect()); err != nil {
+			return nil, fmt.Errorf("the secrets of %s %s: %w", r.Kind, r.ObjectID, err)
+		}
+	}
 	return o, nil
+}
+
+// sealedValueName is the message that holds a value the control plane may
+// keep sealed.
+var sealedValueName = (&agentv1.SealedValue{}).ProtoReflect().Descriptor().FullName()
+
+// unseal opens, in place, every sealed value within m.
+func (s *Service) unseal(m protoreflect.Message) error {
+	if m.Descriptor().FullName() == sealedValueName {
+		v, ok := m.Interface().(*agentv1.SealedValue)
+		if !ok || len(v.GetSealed()) == 0 {
+			return nil
+		}
+		if s.keyring == nil {
+			return errors.New("no key-encryption key to open secrets with")
+		}
+		plain, err := s.keyring.Open(v.GetSealed(), v.GetAad())
+		if err != nil {
+			return err
+		}
+		v.Value, v.Sealed, v.Aad = string(plain), nil, nil
+		return nil
+	}
+	var err error
+	m.Range(func(fd protoreflect.FieldDescriptor, val protoreflect.Value) bool {
+		switch {
+		case fd.Message() == nil || fd.IsMap():
+		case fd.IsList():
+			l := val.List()
+			for i := 0; i < l.Len() && err == nil; i++ {
+				err = s.unseal(l.Get(i).Message())
+			}
+		default:
+			err = s.unseal(val.Message())
+		}
+		return err == nil
+	})
+	return err
 }
 
 // ack records the revision the agent saved.
@@ -292,6 +401,10 @@ func reportBytes(st *agentv1.ObjectStatus) []byte {
 	switch r := st.GetReport().(type) {
 	case *agentv1.ObjectStatus_Edge:
 		m = r.Edge
+	case *agentv1.ObjectStatus_ContainerApp:
+		m = r.ContainerApp
+	case *agentv1.ObjectStatus_Firewall:
+		m = r.Firewall
 	default:
 		return nil
 	}
@@ -327,6 +440,21 @@ func (y *syncer) status(ctx context.Context, st *agentv1.ObjectStatus) error {
 		NodeID:             y.node,
 		Kind:               kind,
 		ObjectID:           id,
+	}
+	if fn := s.ready[kind]; fn != nil && st.GetState() == agentv1.ObjectState_OBJECT_STATE_READY {
+		return s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+			if _, err := LockNode(ctx, q, y.node); err != nil {
+				return err
+			}
+			row, err := q.SetNodeObjectStatus(ctx, params)
+			if store.IsNotFound(err) {
+				return nil
+			}
+			if err != nil || row.Deleted || st.GetGeneration() < row.Generation {
+				return err
+			}
+			return fn(ctx, tx, q, id, now)
+		})
 	}
 	if st.GetState() != agentv1.ObjectState_OBJECT_STATE_DELETED {
 		_, err := s.store.Queries().SetNodeObjectStatus(ctx, params)

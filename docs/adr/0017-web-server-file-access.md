@@ -67,6 +67,16 @@ The server checks ([ADR-0019](0019-server-checks-on-ci-runners.md)) ran the spik
 - The races found nothing on these 2-CPU machines, so they prove nothing there; the first run's race results stand.
 - The `mknod` filter refused `mkfifo` in an app and a cron job on both systems, in the PHP-FPM pool on Ubuntu (on AlmaLinux the pool could not read the site at all), in the cage's shell on AlmaLinux (on Ubuntu the cage did not start; SFTP has no such operation), and in containers with Innkeeper's seccomp profile. A container that the account runs with podman's own profile can still make a FIFO (ADR-0005).
 
+### Apache in the product (P1 slice 3, 2026-12-19)
+
+The agent now writes Apache's configuration for PHP sites (ADR-0021): the read-only `nosymfollow` view of `/home` through `BindReadOnlyPaths=`, `Options SymLinksIfOwnerMatch`, and only a listed set of modules. In a lab in the development container (Ubuntu's Apache 2.4.58 in its own mount namespace with the view, two accounts, and their PHP-FPM masters), the static-file spike's attacks against Apache in that configuration gave:
+
+- a link to the other account's secret: 403;
+- a `.htaccess` that is a link to it: 403, with nothing of the secret in the site's error log;
+- a link swapped with a harmless file during 2,000 requests: no leak with the view, 271 leaks without it.
+
+The server checks now run these attacks against the installed Apache on both systems (`site.sh attacks`). This ADR can be accepted once they pass there; GitHub Actions refuse jobs at the time of writing.
+
 ## Consequences
 
 - There is no patched web server to build and maintain. The protections come from the kernel (`openat2`, `nosymfollow`, seccomp) or from NGINX itself.

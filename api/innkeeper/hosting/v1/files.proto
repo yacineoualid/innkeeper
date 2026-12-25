@@ -1,0 +1,214 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.hosting.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+
+// FileService works on a project's files, as the project's user in its
+// cage on its server, through OpenSSH's sftp-server: what SFTP may do, and
+// nothing more (ADR-0024, decision 6). Paths are relative to the project's
+// home, such as "sites/blog/public/index.html"; "" is the home itself.
+// Changes are audited with their paths; reads are not.
+service FileService {
+  // ListFiles returns a folder's entries.
+  rpc ListFiles(ListFilesRequest) returns (ListFilesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // ReadFile returns a file of at most 2 MiB, for the editor.
+  rpc ReadFile(ReadFileRequest) returns (ReadFileResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // WriteFile saves a file of at most 2 MiB: written beside it, then put
+  // in its place, keeping its mode.
+  rpc WriteFile(WriteFileRequest) returns (WriteFileResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // MakeDirectory makes a folder.
+  rpc MakeDirectory(MakeDirectoryRequest) returns (MakeDirectoryResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // RenameFile moves or renames a file or folder; the target must not
+  // exist.
+  rpc RenameFile(RenameFileRequest) returns (RenameFileResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // DeleteFile deletes a file, a link, or a folder with what is in it.
+  rpc DeleteFile(DeleteFileRequest) returns (DeleteFileResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // ChangeFileMode sets a file's or folder's permission bits.
+  rpc ChangeFileMode(ChangeFileModeRequest) returns (ChangeFileModeResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // StartUpload begins an upload of a file of up to 4 GiB. Its bytes follow
+  // in order in SendUploadChunk calls, from the person who started it. The
+  // file is written beside its place and put there once whole; an upload
+  // without a chunk for 2 minutes is given up.
+  rpc StartUpload(StartUploadRequest) returns (StartUploadResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // SendUploadChunk sends the next bytes of an upload, at most 1 MiB. The
+  // last chunk returns once the file is in place.
+  rpc SendUploadChunk(SendUploadChunkRequest) returns (SendUploadChunkResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // CancelUpload gives up an upload: the file stays as it was.
+  rpc CancelUpload(CancelUploadRequest) returns (CancelUploadResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // CreateDownload returns a link that downloads a file of up to 4 GiB: once,
+  // within a minute, and only in the session that asked for it. The link is
+  // a plain GET outside /rpc/, as browsers save files from navigations
+  // (ADR-0024, decision 6).
+  rpc CreateDownload(CreateDownloadRequest) returns (CreateDownloadResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+}
+
+// FileType is what an entry is.
+enum FileType {
+  FILE_TYPE_UNSPECIFIED = 0;
+  FILE_TYPE_FILE = 1;
+  FILE_TYPE_DIRECTORY = 2;
+  FILE_TYPE_LINK = 3;
+  // Such as a socket.
+  FILE_TYPE_OTHER = 4;
+}
+
+// FileEntry is a file, folder or link in a folder.
+message FileEntry {
+  string name = 1;
+  FileType type = 2;
+  uint64 size = 3;
+  // Permission bits, such as 0644.
+  uint32 mode = 4;
+  google.protobuf.Timestamp modified = 5;
+  // For a link: where it points.
+  string link_target = 6;
+}
+
+message ListFilesRequest {
+  string project_id = 1;
+  string path = 2;
+}
+
+message ListFilesResponse {
+  // The folder, cleaned, relative to the home.
+  string path = 1;
+  // The home's absolute path on the server, such as /home/alice.
+  string home = 2;
+  // Folders first, then by name.
+  repeated FileEntry entries = 3;
+  // Too many entries to list them all.
+  bool truncated = 4;
+}
+
+message ReadFileRequest {
+  string project_id = 1;
+  string path = 2;
+}
+
+message ReadFileResponse {
+  bytes content = 1;
+  uint32 mode = 2;
+  google.protobuf.Timestamp modified = 3;
+}
+
+message WriteFileRequest {
+  string project_id = 1;
+  string path = 2;
+  // At most 2 MiB.
+  bytes content = 3;
+  // A new file: refused if one is there.
+  bool create = 4;
+}
+
+message WriteFileResponse {}
+
+message MakeDirectoryRequest {
+  string project_id = 1;
+  string path = 2;
+}
+
+message MakeDirectoryResponse {}
+
+message RenameFileRequest {
+  string project_id = 1;
+  string from = 2;
+  string to = 3;
+}
+
+message RenameFileResponse {}
+
+message DeleteFileRequest {
+  string project_id = 1;
+  string path = 2;
+  // Needed for a folder that is not empty.
+  bool recursive = 3;
+}
+
+message DeleteFileResponse {}
+
+message ChangeFileModeRequest {
+  string project_id = 1;
+  string path = 2;
+  // Permission bits, at most 0777.
+  uint32 mode = 3;
+}
+
+message ChangeFileModeResponse {}
+
+message StartUploadRequest {
+  string project_id = 1;
+  // The file's path from the home.
+  string path = 2;
+  // Its size in bytes, at most 4 GiB.
+  uint64 size = 3;
+  // Replace a file that is there; without it, one there refuses the upload.
+  bool replace = 4;
+}
+
+message StartUploadResponse {
+  // Names the upload in the calls that follow.
+  string upload_id = 1;
+  // The file is in place already: an empty file needs no chunk.
+  bool done = 2;
+}
+
+message SendUploadChunkRequest {
+  string upload_id = 1;
+  // Where data starts in the file: the bytes received so far.
+  uint64 offset = 2;
+  // At most 1 MiB.
+  bytes data = 3;
+}
+
+message SendUploadChunkResponse {
+  // The bytes received so far.
+  uint64 received = 1;
+  // The file is whole and in place.
+  bool done = 2;
+}
+
+message CancelUploadRequest {
+  string upload_id = 1;
+}
+
+message CancelUploadResponse {}
+
+message CreateDownloadRequest {
+  string project_id = 1;
+  string path = 2;
+}
+
+message CreateDownloadResponse {
+  // A path on this server, such as /files/download/…, to open from this
+  // session.
+  string url = 1;
+  google.protobuf.Timestamp expires_at = 2;
+}

@@ -87,7 +87,7 @@ Every new screen or shared component meets these rules before it is merged:
 
 ### 7. Prototypes
 
-- `/panel` (Customer panel home) and `/store` (one-page checkout) are clickable prototypes on sample data. They do not call the API.
+- The Customer panel home (now at `/prototypes/panel`, since `/panel` is the real panel from P1) and `/store` (one-page checkout) are clickable prototypes on sample data. They do not call the API.
 - Each shows a notice: "Prototype with sample data". The real screens replace them in P2 and P3.
 - Their logic, such as prices and VAT by country, is sample code for the prototype, not the tax engine (§7.17). The tests keep the summary arithmetic honest.
 - The prototypes use only `@innkeeper/ui` components, so every gap they find becomes a component, not a one-off.

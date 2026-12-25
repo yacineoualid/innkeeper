@@ -21,6 +21,7 @@ import (
 	"math/rand/v2"
 	"net"
 	"os"
+	"path/filepath"
 	"reflect"
 	"sync"
 	"time"
@@ -30,8 +31,15 @@ import (
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1/agentv1connect"
+	"github.com/yacineoualid/innkeeper/internal/agent/runtimes"
+	"github.com/yacineoualid/innkeeper/internal/agent/webstack"
 	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
+	"github.com/yacineoualid/innkeeper/internal/hosting/container"
+	"github.com/yacineoualid/innkeeper/internal/hosting/database"
+	"github.com/yacineoualid/innkeeper/internal/hosting/installation"
+	"github.com/yacineoualid/innkeeper/internal/hosting/process"
+	"github.com/yacineoualid/innkeeper/internal/hosting/site"
 	"github.com/yacineoualid/innkeeper/internal/pki"
 	"github.com/yacineoualid/innkeeper/internal/version"
 )
@@ -96,7 +104,32 @@ func New(cfg Config, log *slog.Logger) *Agent {
 		cfg.PollInterval = defaultPollInterval
 	}
 	if cfg.Reconcilers == nil {
-		cfg.Reconcilers = map[string]Reconciler{account.Kind: newAccounts(), edgeapi.Kind: newEdge()}
+		dbs, web := newDatabases(), newSites()
+		var php func(context.Context, string) (string, error)
+		if st, ok := web.web.(*webstack.Stack); ok {
+			php = st.EnsureCLI
+		}
+		procs, accts := newProcesses(php), newAccounts()
+		apps := newContainerApps(procs.guardPorts, procs.ports)
+		if m, ok := procs.runtimes.(*runtimes.Manager); ok {
+			accts.backups = newBackups(m.EnsureTool, dbs)
+			accts.backups.webGroup = web.webGroupID
+			for _, f := range []string{nodeFile, keyPairFile, caFile} {
+				accts.backups.identity = append(accts.backups.identity, filepath.Join(cfg.StateDir, f))
+			}
+			accts.restores = newRestores(accts.backups, web, procs, apps)
+		}
+		fw := newFirewall()
+		cfg.Reconcilers = map[string]Reconciler{
+			account.Kind: accts, edgeapi.Kind: newEdge(), site.Kind: web,
+			database.Kind: dbs, database.UserKind: dbs, database.ToolsKind: toolsReconciler{web},
+			process.Kind:   procs,
+			container.Kind: apps,
+
+			installation.Kind: newInstallations(procs, web, dbs),
+			FirewallKind:      fw,
+			GuardKind:         newGuard(fw.sshPorts),
+		}
 	}
 	if cfg.ResyncInterval == 0 {
 		cfg.ResyncInterval = defaultResync
@@ -188,13 +221,18 @@ func (a *Agent) startWorker(ctx context.Context, node uuid.UUID) *nodeWorker {
 		a.log.Info("loaded the desired state", "revision", d.revision, "objects", len(d.objects))
 	}
 	w := newWorker(d, a.cfg.Reconcilers, a.cfg.ResyncInterval, a.cfg.RetryInterval, a.log)
+	w.connect()
 	ctx, cancel := context.WithCancel(ctx)
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		w.run(ctx)
-	}()
-	return &nodeWorker{node: node, w: w, stop: func() { cancel(); <-done }}
+	var wg sync.WaitGroup
+	wg.Go(func() { w.run(ctx) })
+	wg.Go(func() { w.metrics.run(ctx) })
+	wg.Go(func() { w.signIns.run(ctx) })
+	for _, r := range a.cfg.Reconcilers {
+		if b, ok := r.(backgrounder); ok {
+			wg.Go(func() { b.background(ctx) })
+		}
+	}
+	return &nodeWorker{node: node, w: w, stop: func() { cancel(); wg.Wait() }}
 }
 
 // afterSession waits as the way a stream ended calls for.
@@ -243,6 +281,19 @@ func (a *Agent) session(ctx context.Context, id *Identity, w *worker) (connected
 		return false, err
 	}
 	defer func() { _ = stream.Close() }()
+	// Requests that ask for a tunnel open it on this connection, for as
+	// long as the stream lasts (ADR-0022, decision 6).
+	tunnels := withTunnels(ctx, tunnelOpener{base: ctx, open: func(ctx context.Context, requestID string) (tunnel, error) {
+		t, err := svc.Tunnel(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if err := t.Send(&agentv1.TunnelRequest{RequestId: requestID}); err != nil {
+			_ = t.Close()
+			return nil, err
+		}
+		return t, nil
+	}})
 	msgs := make(chan *agentv1.ConnectResponse)
 	errc := make(chan error, 1)
 	go func() {
@@ -305,6 +356,8 @@ func (a *Agent) session(ctx context.Context, id *Identity, w *worker) (connected
 	a.renewIfDue(ctx, svc, id, current)
 	// The control plane may have missed statuses while the stream was down.
 	w.resendAll()
+	w.metrics.wake()
+	w.signIns.wake()
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 	heartbeat := &agentv1.ConnectRequest{Message: &agentv1.ConnectRequest_Heartbeat{Heartbeat: &agentv1.Heartbeat{}}}
@@ -328,6 +381,10 @@ func (a *Agent) session(ctx context.Context, id *Identity, w *worker) (connected
 				return true, errIdentityChanged
 			}
 		case m := <-msgs:
+			if req := m.GetRequest(); req != nil {
+				w.requests.start(tunnels, req)
+				continue
+			}
 			ds := m.GetDesiredState()
 			if ds == nil {
 				a.log.Debug("ignored a message from the control plane", "message", m)
@@ -347,7 +404,28 @@ func (a *Agent) session(ctx context.Context, id *Identity, w *worker) (connected
 				a.log.Info("received desired state", "revision", ds.GetRevision(), "objects", len(keys),
 					"replace", ds.GetReplace(), "synced", ds.GetSynced())
 			}
+			if left := w.desired.takeLeft(); len(left) > 0 {
+				a.log.Warn("the control plane does not know these, as its database is older than they are: they stay on the server, but are no longer managed", "objects", left)
+			}
 			w.enqueue(keys...)
+		case resp := <-w.requests.answers:
+			if err := stream.Send(&agentv1.ConnectRequest{Message: &agentv1.ConnectRequest_Response{Response: resp}}); err != nil {
+				return true, sendErr(err)
+			}
+		case <-w.metrics.ready:
+			for r := w.metrics.report(); r != nil; r = w.metrics.report() {
+				if err := stream.Send(&agentv1.ConnectRequest{Message: &agentv1.ConnectRequest_Metrics{Metrics: r}}); err != nil {
+					return true, sendErr(err)
+				}
+				w.metrics.sent(r)
+			}
+		case <-w.signIns.ready:
+			for r := w.signIns.take(); r != nil; r = w.signIns.take() {
+				if err := stream.Send(&agentv1.ConnectRequest{Message: &agentv1.ConnectRequest_SignIns{SignIns: r}}); err != nil {
+					w.signIns.putBack(r)
+					return true, sendErr(err)
+				}
+			}
 		case <-w.report:
 			for _, st := range w.takeUnsent() {
 				if err := stream.Send(&agentv1.ConnectRequest{Message: &agentv1.ConnectRequest_ObjectStatus{ObjectStatus: st}}); err != nil {

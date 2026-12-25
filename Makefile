@@ -9,7 +9,7 @@ export GOTOOLCHAIN := go1.27.5
 export CGO_ENABLED := 0
 
 MODULE  := github.com/yacineoualid/innkeeper
-VERSION ?= $(or $(shell git describe --tags --match 'v*' --dirty 2>/dev/null | sed 's/^v//'),0.0.0-dev)
+VERSION ?= $(shell scripts/version.sh)
 COMMIT  ?= $(shell git rev-parse HEAD 2>/dev/null)
 # Builds are reproducible (ADR-0015): times come from the last commit, not the
 # clock. nFPM reads SOURCE_DATE_EPOCH for the times inside the packages.
@@ -127,6 +127,10 @@ test-web: ## Run the web tests
 e2e: ## Run the browser test against an installed Innkeeper (IK_SETUP_URL; see docs/testing.md)
 	cd web && $(PNPM) --filter @innkeeper/e2e e2e
 
+.PHONY: exit-check
+exit-check: ## Run the exit check against a new server (IK_SETUP_URL; see docs/testing.md)
+	cd web && $(PNPM) --filter @innkeeper/e2e exit
+
 .PHONY: lint
 lint: ## Run all linters and format checks
 	$(TOOLS)/golangci-lint run ./...
@@ -136,7 +140,7 @@ lint: ## Run all linters and format checks
 	cd web && $(PNPM) lint && $(PNPM) -r typecheck
 	scripts/check-spdx.sh
 	@if command -v shellcheck >/dev/null 2>&1; then \
-		shellcheck packaging/install/install.sh packaging/scripts/*.sh packaging/release/*.sh spikes/*/*.sh test/server/*.sh; \
+		shellcheck packaging/install/install.sh packaging/scripts/*.sh packaging/release/*.sh spikes/*/*.sh test/server/*.sh internal/agent/*.sh; \
 	else echo "shellcheck is not installed: skipped the shell scripts (CI checks them)"; fi
 
 .PHONY: fmt

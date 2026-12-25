@@ -1,6 +1,6 @@
 # 0019. Server checks on GitHub's runners
 
-- **Status**: Proposed
+- **Status**: Accepted (2026-12-24)
 - **Date**: 2026-12-18
 
 ## Context
@@ -14,7 +14,7 @@ The plan asks for reconciler integration tests in real virtual machines or syste
 ## Decision
 
 1. **A workflow, `server-checks.yml`**, builds the packages from the commit and checks them on real systems:
-   - **Ubuntu 24.04**: a GitHub runner itself. It is a virtual machine with systemd as PID 1, cgroup v2 and root.
+   - **Ubuntu 24.04**: a GitHub runner itself. It is a virtual machine with systemd as PID 1, cgroup v2 and root. *Since 2026-12-24 it is a virtual machine on a runner too, from Ubuntu's cloud image: some runners have a program of GitHub's on port 443, which the edge needs. It is also a new server then, and can be restarted.*
    - **AlmaLinux 9**: a virtual machine started with QEMU and KVM on a runner, from AlmaLinux's GenericCloud image. The image is checked against the `CHECKSUM` file published next to it. SELinux stays enforcing, as shipped.
 2. **On each system** it runs:
    - the installer: its preflight checks, an install from the built packages with the answers in `test/server/setup.yaml`, a check that the services run, then a second run as an upgrade;
@@ -22,7 +22,7 @@ The plan asks for reconciler integration tests in real virtual machines or syste
    - **the P0 exit check in a browser**, with Playwright and a virtual passkey. It creates the first administrator, saves every step of the wizard and finishes it, then signs out and in again. It then creates a hosting account, changes its limits while a process runs in the account's slice, and removes the account. At each step, `test/server/account.sh` checks the server: the user, group and home, the drop-in, what systemd read from it, and the limits in force in the cgroup;
    - the static-file spike (ADR-0017) and the isolation spike (ADR-0005). Their reports go into the run's summary.
 3. **The steps are scripts**, so they also work by hand on a real test server: `test/server/server.sh` runs on the server, `vm.sh` manages the virtual machine, and `account.sh` checks an account.
-4. **When**: on request, every Monday, and for pull requests and pushes to `main` that change what the checks cover (the agent, the installer and packaging, setup, the spikes, the checks themselves). Not on every pull request: a run takes about twice the runner time of CI (19 billed minutes against 11).
+4. **When**: on request, every Monday, after pushes to `main` that change what the checks cover (the agent, the installer and packaging, setup, the edge, the spikes, the checks themselves), and on a pull request that changes them and has the `server-checks` label. Not on every pull request: a run takes about 40 runner minutes, more than CI. On 2026-12-18, runs on every such pull request used up the account's included minutes for the month, and GitHub stopped starting jobs; since then a pull request gets them only when asked.
 5. **The browser test** lives in `web/e2e` (`@innkeeper/e2e`), with `@playwright/test` pinned. It never runs in `pnpm test`.
 
 ## Consequences

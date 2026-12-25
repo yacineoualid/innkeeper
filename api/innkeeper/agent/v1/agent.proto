@@ -5,6 +5,8 @@ syntax = "proto3";
 package innkeeper.agent.v1;
 
 import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+import "innkeeper/firewall/v1/firewall.proto";
 import "innkeeper/node/v1/node.proto";
 import "innkeeper/options/v1/options.proto";
 
@@ -30,6 +32,14 @@ service AgentService {
   }
   // RenewCertificate signs a new certificate for the calling node.
   rpc RenewCertificate(RenewCertificateRequest) returns (RenewCertificateResponse) {
+    option (innkeeper.options.v1.access) = ACCESS_NODE;
+  }
+  // Tunnel carries one terminal between the control plane and the agent,
+  // on a stream of its own with its own flow control (ADR-0022, decision
+  // 6). The agent opens it for a request that asks for one, such as
+  // OpenTerminal, and names the request in its first message; the control
+  // plane refuses a tunnel for any other.
+  rpc Tunnel(stream TunnelRequest) returns (stream TunnelResponse) {
     option (innkeeper.options.v1.access) = ACCESS_NODE;
   }
 }
@@ -61,7 +71,135 @@ message ConnectRequest {
     FactsChanged facts_changed = 3;
     DesiredAck desired_ack = 4;
     ObjectStatus object_status = 5;
+    // The answer to a request from the control plane (ADR-0022).
+    AgentResponse response = 6;
+    MetricsReport metrics = 7;
+    SignInReport sign_ins = 8;
   }
+}
+
+// SignInReport is what came of attempts to sign in to the node over SSH since
+// the last report (ADR-0029, decision 12). The user names that were tried are
+// not in it: people type passwords there by mistake.
+message SignInReport {
+  repeated SignInAttempts attempts = 1;
+}
+
+// SignInAttempts are those from one address.
+message SignInAttempts {
+  string address = 1;
+  // How many connections ended without signing in, within the last 10 minutes.
+  uint32 failed = 2;
+  // Somebody who is not a hosting account signed in from there.
+  bool trusted = 3;
+  // The address is the node's own.
+  bool own = 4;
+}
+
+// MetricsReport is what the node measured since its last report (ADR-0029,
+// decision 2), oldest first. While the control plane is away, the agent keeps
+// the samples of the last hour.
+message MetricsReport {
+  repeated MetricsSample samples = 1;
+  // The checks of sites since the last report.
+  repeated SiteCheck site_checks = 2;
+}
+
+// SiteCheck is what the node got when it asked for a site's first page over
+// HTTPS, from its own edge (ADR-0029, decision 6).
+message SiteCheck {
+  string site_id = 1;
+  google.protobuf.Timestamp at = 2;
+  // How long the answer took.
+  google.protobuf.Duration took = 3;
+  // What was wrong, for people, such as "it answered 500"; empty if the site
+  // answered.
+  string problem = 4;
+}
+
+// MetricsSample is what happened on the node in a minute.
+message MetricsSample {
+  // The beginning of the minute, by the node's clock.
+  google.protobuf.Timestamp at = 1;
+  // How much of the minute was measured.
+  google.protobuf.Duration measured = 2;
+  ServerSample server = 3;
+  // Every project on the node.
+  repeated ProjectSample projects = 4;
+  // The sites that had visitors.
+  repeated SiteSample sites = 5;
+}
+
+// SiteSample is what the edge answered to a site's visitors in a minute, on all
+// of its domains. Nothing in it is about the visitors.
+message SiteSample {
+  string site_id = 1;
+  // Answers by their status: 2xx, 3xx, 4xx and 5xx.
+  uint64 answered = 2;
+  uint64 redirected = 3;
+  uint64 refused = 4;
+  uint64 failed = 5;
+  uint64 sent_bytes = 6;
+  // How many answers began within 50, 100, 250 and 500 ms, within 1, 2.5 and
+  // 5 s, and later: each is in the first of these 8 steps that it fits.
+  repeated uint64 times = 7;
+}
+
+// ServerSample is what the node as a whole did in a minute. Amounts are the
+// minute's; the others are as they were at its end.
+message ServerSample {
+  // Shares of all processors' time, from 0 to 1: at work, waiting for a disk,
+  // and taken by the host of a virtual server for others.
+  double cpu = 1;
+  double cpu_waiting = 2;
+  double cpu_stolen = 3;
+  // Programs that ran or waited to, averaged over a minute.
+  double load = 4;
+  uint64 memory_used = 5;
+  uint64 memory_total = 6;
+  uint64 swap_used = 7;
+  uint64 swap_total = 8;
+  uint64 disk_read_bytes = 9;
+  uint64 disk_written_bytes = 10;
+  // On the interfaces that lead out of the node.
+  uint64 network_received_bytes = 11;
+  uint64 network_sent_bytes = 12;
+  // Programs that the kernel ended because there was no memory left.
+  uint32 memory_kills = 13;
+  repeated DiskSpace disks = 14;
+  repeated ServiceSample services = 15;
+}
+
+// DiskSpace is how full a file system is.
+message DiskSpace {
+  // Where it is mounted, such as /.
+  string path = 1;
+  uint64 size_bytes = 2;
+  // What is not free for ordinary users is used.
+  uint64 used_bytes = 3;
+  // Files and folders that it can hold, and holds; 0 where it has no limit.
+  uint64 files = 4;
+  uint64 files_used = 5;
+}
+
+// ServiceSample is whether a service that the projects need runs.
+message ServiceSample {
+  innkeeper.node.v1.ServerService service = 1;
+  bool running = 2;
+}
+
+// ProjectSample is what a project's programs did in a minute, from the
+// kernel's accounts of its slice.
+message ProjectSample {
+  string account_id = 1;
+  // Processor time.
+  google.protobuf.Duration cpu = 2;
+  // Memory in use at the end of the minute, without files that the kernel can
+  // drop from it.
+  uint64 memory_bytes = 3;
+  uint32 processes = 4;
+  uint64 disk_read_bytes = 5;
+  uint64 disk_written_bytes = 6;
 }
 
 // Hello opens the stream.
@@ -116,6 +254,8 @@ message ObjectStatus {
   // What the node found besides the state, for some kinds.
   oneof report {
     EdgeReport edge = 7;
+    ContainerAppReport container_app = 8;
+    FirewallReport firewall = 9;
   }
 }
 
@@ -132,12 +272,740 @@ message EdgeReport {
   int32 certificates_total = 4;
 }
 
+// FirewallReport is how the node's firewall is.
+message FirewallReport {
+  // Whether Innkeeper's own is on.
+  bool on = 1;
+  // The ports that sshd listens on, which are always open.
+  repeated uint32 ssh_ports = 2;
+  // Another firewall that runs, "ufw" or "firewalld", so that Innkeeper's is
+  // off, and the ports of the spec that it does not open.
+  string other = 3;
+  repeated FirewallPort other_closed = 4;
+  // Programs that can be reached from outside on ports that are not in the
+  // spec, which kept a cautious firewall off.
+  repeated innkeeper.firewall.v1.Listener listeners = 5;
+  // Whether sshd takes passwords, and not keys alone.
+  bool ssh_passwords = 6;
+}
+
+// ContainerAppReport is how each service of a container app does, as the
+// node found it when it last looked.
+message ContainerAppReport {
+  repeated ContainerServiceStatus services = 1;
+  // The last update of its images since the agent started; not set without
+  // one.
+  ImageUpdate image_update = 2;
+}
+
+// ImageUpdate is how an update of a container app's images goes or went
+// (UpdateContainerImagesRequest).
+message ImageUpdate {
+  enum State {
+    STATE_UNSPECIFIED = 0;
+    // The images are being downloaded; the app runs on meanwhile.
+    STATE_RUNNING = 1;
+    STATE_DONE = 2;
+    // An image could not be downloaded, and nothing changed.
+    STATE_FAILED = 3;
+  }
+  State state = 1;
+  // When it began, or ended.
+  google.protobuf.Timestamp at = 2;
+  // Why it failed, for people.
+  string message = 3;
+  // The services that got a newer image, by name.
+  repeated string services = 4;
+}
+
+// ContainerServiceStatus is how one service of a container app does.
+message ContainerServiceStatus {
+  enum State {
+    STATE_UNSPECIFIED = 0;
+    // It does not run: the app is stopped, or was not started yet.
+    STATE_STOPPED = 1;
+    // It waits for the services that it depends on.
+    STATE_WAITING = 2;
+    // Its container starts, or has not passed its health check yet.
+    STATE_STARTING = 3;
+    STATE_RUNNING = 4;
+    // It runs, and does not pass its health check.
+    STATE_UNHEALTHY = 5;
+    // It ended, and starts again in a few seconds.
+    STATE_RESTARTING = 6;
+    // It ended well, and was not to run for ever.
+    STATE_FINISHED = 7;
+    // It ended, and does not start again by itself soon.
+    STATE_FAILED = 8;
+  }
+  string name = 1;
+  State state = 2;
+  // What is wrong or awaited, for people; empty when all is well.
+  string message = 3;
+  // The image that it runs, as its registry calls it, such as sha256:0123…,
+  // and when that was made; not set before the image is on the node.
+  string image_digest = 4;
+  google.protobuf.Timestamp image_created_at = 5;
+}
+
 // ConnectResponse is a message from the control plane.
 message ConnectResponse {
   oneof message {
     Welcome welcome = 1;
     DesiredState desired_state = 2;
+    // A request the agent answers with a response (ADR-0022).
+    AgentRequest request = 3;
   }
+}
+
+// AgentRequest is something the control plane asks of the agent and waits
+// for. Requests are not stored: a node that is not connected gets none.
+message AgentRequest {
+  // Random; the response carries it back.
+  string id = 1;
+  // How long the control plane waits; at most 60 seconds.
+  google.protobuf.Duration timeout = 2;
+  // What is asked. An agent that does not know the kind answers
+  // UNSUPPORTED.
+  oneof body {
+    ReadSiteLogRequest read_site_log = 10;
+    ReadDatabaseSizesRequest read_database_sizes = 11;
+    OpenDatabaseToolRequest open_database_tool = 12;
+    OpenTerminalRequest open_terminal = 13;
+    FileRequest file = 14;
+    ReadProcessLogRequest read_process_log = 15;
+    RestartProcessRequest restart_process = 16;
+    RunProcessRequest run_process = 17;
+    ListProcessRunsRequest list_process_runs = 18;
+    BuildProcessRequest build_process = 19;
+    ReadProcessBuildRequest read_process_build = 20;
+    StopProcessBuildRequest stop_process_build = 21;
+    ReadContainerLogRequest read_container_log = 22;
+    RestartContainerAppRequest restart_container_app = 23;
+    ReadVolumeSizesRequest read_volume_sizes = 24;
+    UpdateContainerImagesRequest update_container_images = 25;
+    ReadDiskSpaceRequest read_disk_space = 26;
+    ReadWordPressRequest read_wordpress = 27;
+    SignInWordPressRequest sign_in_wordpress = 28;
+    StartWordPressJobRequest start_wordpress_job = 29;
+    ReadWordPressJobRequest read_wordpress_job = 30;
+    TryBackupPlaceRequest try_backup_place = 31;
+    StartBackupRequest start_backup = 32;
+    ReadBackupRequest read_backup = 33;
+    ListBackupFilesRequest list_backup_files = 34;
+    StartRestoreRequest start_restore = 35;
+    ReadRestoreRequest read_restore = 36;
+    DownloadBackupRequest download_backup = 37;
+    StartOwnBackupRequest start_own_backup = 38;
+    DeleteRepositoryRequest delete_repository = 39;
+    TryFirewallRequest try_firewall = 40;
+    EndFirewallTrialRequest end_firewall_trial = 41;
+    ReadListenersRequest read_listeners = 42;
+  }
+}
+
+// AgentResponse answers a request.
+message AgentResponse {
+  string id = 1;
+  oneof result {
+    AgentError error = 2;
+    ReadSiteLogResponse read_site_log = 10;
+    ReadDatabaseSizesResponse read_database_sizes = 11;
+    OpenDatabaseToolResponse open_database_tool = 12;
+    OpenTerminalResponse open_terminal = 13;
+    FileResponse file = 14;
+    ReadProcessLogResponse read_process_log = 15;
+    RestartProcessResponse restart_process = 16;
+    RunProcessResponse run_process = 17;
+    ListProcessRunsResponse list_process_runs = 18;
+    BuildProcessResponse build_process = 19;
+    ReadProcessBuildResponse read_process_build = 20;
+    StopProcessBuildResponse stop_process_build = 21;
+    ReadContainerLogResponse read_container_log = 22;
+    RestartContainerAppResponse restart_container_app = 23;
+    ReadVolumeSizesResponse read_volume_sizes = 24;
+    UpdateContainerImagesResponse update_container_images = 25;
+    ReadDiskSpaceResponse read_disk_space = 26;
+    ReadWordPressResponse read_wordpress = 27;
+    SignInWordPressResponse sign_in_wordpress = 28;
+    StartWordPressJobResponse start_wordpress_job = 29;
+    ReadWordPressJobResponse read_wordpress_job = 30;
+    TryBackupPlaceResponse try_backup_place = 31;
+    StartBackupResponse start_backup = 32;
+    ReadBackupResponse read_backup = 33;
+    ListBackupFilesResponse list_backup_files = 34;
+    StartRestoreResponse start_restore = 35;
+    ReadRestoreResponse read_restore = 36;
+    DownloadBackupResponse download_backup = 37;
+    DeleteRepositoryResponse delete_repository = 39;
+    TryFirewallResponse try_firewall = 40;
+    EndFirewallTrialResponse end_firewall_trial = 41;
+    ReadListenersResponse read_listeners = 42;
+  }
+}
+
+// AgentError says why a request was not answered.
+message AgentError {
+  enum Code {
+    CODE_UNSPECIFIED = 0;
+    // The agent does not know this kind of request: it is older or newer.
+    CODE_UNSUPPORTED = 1;
+    // What the request names is not on this node.
+    CODE_NOT_FOUND = 2;
+    // The request is not valid.
+    CODE_INVALID = 3;
+    // The agent runs as many requests as it may.
+    CODE_BUSY = 4;
+    // The agent tried and failed.
+    CODE_FAILED = 5;
+  }
+  Code code = 1;
+  string message = 2;
+}
+
+// SiteLog is one of a site's logs.
+enum SiteLog {
+  SITE_LOG_UNSPECIFIED = 0;
+  SITE_LOG_ACCESS = 1;
+  SITE_LOG_ERROR = 2;
+}
+
+// ReadSiteLogRequest asks for the end of a PHP site's log (ADR-0021).
+message ReadSiteLogRequest {
+  // The account's Linux user name, and the site's name.
+  string account = 1;
+  string site = 2;
+  SiteLog log = 3;
+  // How many lines from the end: 1 to 1000.
+  uint32 lines = 4;
+}
+
+// ReadProcessLogRequest asks for the end of a process's output, which
+// journald keeps (ADR-0025, decision 7). The process must be in the node's
+// desired state.
+message ReadProcessLogRequest {
+  // The account's Linux user name, and the process's name.
+  string account = 1;
+  string name = 2;
+  // How many lines from the end: 1 to 1000.
+  uint32 lines = 3;
+  // One run of a scheduled job, by its ID (ProcessRun): its output only;
+  // "" for all of the process's.
+  string run = 4;
+  // Leaves out older lines: an earlier process may have had the name, even
+  // of another project's.
+  google.protobuf.Timestamp since = 5;
+}
+
+// ReadProcessLogResponse holds the lines, oldest first.
+message ReadProcessLogResponse {
+  repeated ProcessLogLine lines = 1;
+  // Older lines exist that are not in this answer.
+  bool truncated = 2;
+}
+
+// ProcessLogLine is a line of a process's output.
+message ProcessLogLine {
+  google.protobuf.Timestamp time = 1;
+  string text = 2;
+}
+
+// RestartProcessRequest restarts a process of the node's desired state
+// that is not stopped.
+message RestartProcessRequest {
+  string account = 1;
+  string name = 2;
+}
+
+// RestartProcessResponse says the process started again.
+message RestartProcessResponse {}
+
+// RunProcessRequest runs a scheduled job of the node's desired state at
+// once, besides its schedule (ADR-0025, decision 8). A job that is stopped,
+// or that runs already, is refused.
+message RunProcessRequest {
+  string account = 1;
+  string name = 2;
+}
+
+// RunProcessResponse says the run started.
+message RunProcessResponse {}
+
+// ListProcessRunsRequest asks for a scheduled job's last runs, which the
+// node's journal keeps.
+message ListProcessRunsRequest {
+  string account = 1;
+  string name = 2;
+  // Leaves out runs that started earlier, as for ReadProcessLogRequest.
+  google.protobuf.Timestamp since = 3;
+}
+
+// ListProcessRunsResponse holds at most 20 runs, newest first.
+message ListProcessRunsResponse {
+  repeated ProcessRun runs = 1;
+}
+
+// BuildProcessRequest runs the build command of a process of the node's
+// desired state, once, as the process's account in its cage (ADR-0025,
+// decision 9). A build that succeeds restarts the process, unless it is
+// stopped or a scheduled job. One that goes on already is refused.
+message BuildProcessRequest {
+  string account = 1;
+  string name = 2;
+}
+
+// BuildProcessResponse says the build started: ReadProcessBuildRequest
+// returns it from now on.
+message BuildProcessResponse {}
+
+// ReadProcessBuildRequest asks for a process's last build and the end of
+// its output, which the node's journal keeps.
+message ReadProcessBuildRequest {
+  string account = 1;
+  string name = 2;
+  // How many lines from the end: 1 to 1000.
+  uint32 lines = 3;
+  // Leaves out a build that started earlier, as for ReadProcessLogRequest.
+  google.protobuf.Timestamp since = 4;
+}
+
+// ReadProcessBuildResponse holds the last build, going on or not, and its
+// output's lines, oldest first.
+message ReadProcessBuildResponse {
+  // Not set if the journal knows no build.
+  ProcessRun build = 1;
+  repeated ProcessLogLine lines = 2;
+  // Older lines exist that are not in this answer.
+  bool truncated = 3;
+}
+
+// StopProcessBuildRequest ends a build that goes on; the process is not
+// restarted.
+message StopProcessBuildRequest {
+  string account = 1;
+  string name = 2;
+}
+
+// StopProcessBuildResponse says the build is being ended.
+message StopProcessBuildResponse {}
+
+// ReadContainerLogRequest asks for the end of the output of a container
+// app's service, which journald keeps (ADR-0026). The app must be in the
+// node's desired state.
+message ReadContainerLogRequest {
+  // The account's Linux user name, and the app's and the service's names.
+  string account = 1;
+  string app = 2;
+  string service = 3;
+  // How many lines from the end: 1 to 1000.
+  uint32 lines = 4;
+  // Leaves out older lines: an earlier app may have had the name, even of
+  // another project's.
+  google.protobuf.Timestamp since = 5;
+}
+
+// ReadContainerLogResponse holds the lines, oldest first.
+message ReadContainerLogResponse {
+  repeated ProcessLogLine lines = 1;
+  // Older lines exist that are not in this answer.
+  bool truncated = 2;
+}
+
+// RestartContainerAppRequest restarts a service of a container app that is
+// not stopped, or all of them.
+message RestartContainerAppRequest {
+  string account = 1;
+  string app = 2;
+  // "" for all of the app's.
+  string service = 3;
+}
+
+// RestartContainerAppResponse says that the services are starting again: one
+// may wait for another for long, and the app's status says how they do.
+message RestartContainerAppResponse {}
+
+// UpdateContainerImagesRequest downloads the newest image of each tag that a
+// container app names, and restarts the services that got another one
+// (ADR-0026, decision 10). An app that is stopped is refused.
+message UpdateContainerImagesRequest {
+  string account = 1;
+  string app = 2;
+}
+
+// UpdateContainerImagesResponse says that the download began: the app's
+// status says how it goes (ImageUpdate).
+message UpdateContainerImagesResponse {}
+
+// ReadDiskSpaceRequest asks how much room there is where the projects'
+// homes, images and volumes are.
+message ReadDiskSpaceRequest {}
+
+message ReadDiskSpaceResponse {
+  // What programs that are not root's can still write.
+  uint64 free_bytes = 1;
+  uint64 size_bytes = 2;
+}
+
+// ReadVolumeSizesRequest asks how much the named volumes of a container app
+// take on the disk.
+message ReadVolumeSizesRequest {
+  string account = 1;
+  string app = 2;
+}
+
+// ReadVolumeSizesResponse holds the volumes that are there, by name.
+message ReadVolumeSizesResponse {
+  repeated VolumeSize volumes = 1;
+}
+
+message VolumeSize {
+  // As in the app's Compose file.
+  string name = 1;
+  uint64 size_bytes = 2;
+}
+
+// ProcessRun is a run of a scheduled job, or a build of a process.
+message ProcessRun {
+  enum State {
+    STATE_UNSPECIFIED = 0;
+    STATE_RUNNING = 1;
+    // It ended with exit status 0.
+    STATE_SUCCEEDED = 2;
+    // It ended with another exit status, or could not start.
+    STATE_FAILED = 3;
+    // It was ended at its time limit.
+    STATE_TIMED_OUT = 4;
+    // It was ended because it, or its account, reached its memory limit.
+    STATE_OUT_OF_MEMORY = 5;
+    // It was ended before it finished: the job or the build was stopped, or
+    // the node.
+    STATE_STOPPED = 6;
+  }
+  // systemd's invocation ID: 32 hexadecimal digits.
+  string id = 1;
+  State state = 2;
+  google.protobuf.Timestamp started_at = 3;
+  // Not set while it runs, or when the node stopped without a word.
+  google.protobuf.Timestamp ended_at = 4;
+  // For a run that succeeded or failed: its command's exit status, if it
+  // has one.
+  optional int32 exit_status = 5;
+}
+
+// ReadSiteLogResponse holds the lines, oldest first.
+// ReadDatabaseSizesRequest asks for the sizes of an account's databases
+// (ADR-0023): those of its databases in the node's desired state.
+message ReadDatabaseSizesRequest {
+  string account = 1;
+}
+
+message ReadDatabaseSizesResponse {
+  repeated DatabaseSize sizes = 1;
+}
+
+// OpenDatabaseToolRequest asks for a database tool's sign-on (ADR-0023,
+// decision 7): a temporary user with all privileges on the account's
+// databases of an engine, in the node's desired state, and a one-time
+// ticket that the tool's sign-on page takes.
+message OpenDatabaseToolRequest {
+  string account = 1;
+  // "mariadb" or "postgresql".
+  string engine = 2;
+}
+
+message OpenDatabaseToolResponse {
+  // Works once, until ticket_expires_at.
+  string ticket = 1;
+  google.protobuf.Timestamp ticket_expires_at = 2;
+  // When the temporary user stops working.
+  google.protobuf.Timestamp session_expires_at = 3;
+  // The temporary user's name, for the audit log.
+  string user = 4;
+}
+
+// ReadWordPressRequest asks what WordPress a PHP site has (ADR-0027,
+// decision 6). The site's own code runs for the answer, as the account and in
+// its cage, and with a time limit. So whatever it says of itself may be
+// anything that text can be.
+message ReadWordPressRequest {
+  string account = 1;
+  // The site's name.
+  string site = 2;
+  // Ask WordPress.org for updates again, and not what the site knows.
+  bool refresh = 3;
+}
+
+message ReadWordPressResponse {
+  // The site has no WordPress; nothing else is set.
+  bool absent = 1;
+  // The server installs what it reads WordPress with; ask again in a few
+  // seconds. Nothing else is set.
+  bool preparing = 2;
+  // Such as 7.2.
+  string version = 3;
+  // The newest version, if it is another one.
+  string new_version = 4;
+  // Where WordPress says that it is, such as https://example.com.
+  string home = 5;
+  string site_url = 6;
+  repeated WordPressExtension plugins = 7;
+  repeated WordPressExtension themes = 8;
+  // Newer translations wait.
+  bool translations = 9;
+  repeated WordPressAdministrator administrators = 10;
+  // Why the site's own code does not run, in its words; what is set besides
+  // was read without it.
+  string error = 11;
+}
+
+// WordPressExtension is a plugin or a theme.
+message WordPressExtension {
+  // As updates name it, such as classic-editor.
+  string name = 1;
+  string title = 2;
+  string version = 3;
+  // The newest version, if it is another one that it can be updated to.
+  string new_version = 4;
+  bool active = 5;
+}
+
+message WordPressAdministrator {
+  string login = 1;
+  string display_name = 2;
+}
+
+// SignInWordPressRequest asks for a ticket that signs one administrator of a
+// site's WordPress in, once (ADR-0027, decision 7).
+message SignInWordPressRequest {
+  string account = 1;
+  string site = 2;
+  string login = 3;
+}
+
+message SignInWordPressResponse {
+  // For /.innkeeper/login on the site, after the address's #.
+  string ticket = 1;
+  google.protobuf.Timestamp expires_at = 2;
+  // Where WordPress says that its dashboard is: the browser must be signed in
+  // at that host.
+  string site_url = 3;
+}
+
+// StartWordPressJobRequest changes a site's WordPress: one thing at a time
+// (ADR-0027, decision 8). An update and a move first copy the site's files,
+// without its uploads, and its database. If the site worked before and does
+// not afterwards, the agent puts the copy back at once.
+message StartWordPressJobRequest {
+  string account = 1;
+  string site = 2;
+  oneof job {
+    WordPressUpdate update = 3;
+    WordPressUndo undo = 4;
+    WordPressMove move = 5;
+  }
+}
+
+// WordPressUpdate updates what it names to the newest versions.
+message WordPressUpdate {
+  bool core = 1;
+  // By their names (WordPressExtension.name).
+  repeated string plugins = 2;
+  repeated string themes = 3;
+  bool translations = 4;
+}
+
+// WordPressUndo puts the last copy back.
+message WordPressUndo {}
+
+// WordPressMove has WordPress live at another address of the site.
+message WordPressMove {
+  // Such as https://example.com.
+  string url = 1;
+}
+
+message StartWordPressJobResponse {}
+
+// ReadWordPressJobRequest asks for a site's last job.
+message ReadWordPressJobRequest {
+  string account = 1;
+  string site = 2;
+}
+
+message ReadWordPressJobResponse {
+  // Not set if there was none.
+  WordPressJob job = 1;
+  // When the copy that WordPressUndo puts back was made; not set if there is
+  // none.
+  google.protobuf.Timestamp copy_made_at = 2;
+}
+
+// WordPressJob is a job and how it does.
+message WordPressJob {
+  enum State {
+    STATE_UNSPECIFIED = 0;
+    STATE_RUNNING = 1;
+    STATE_SUCCEEDED = 2;
+    // It failed, and the site works, with what was done until then.
+    STATE_FAILED = 3;
+    // The site no longer worked, so the copy was put back.
+    STATE_PUT_BACK = 4;
+  }
+  // "update", "undo" or "move".
+  string kind = 1;
+  State state = 2;
+  google.protobuf.Timestamp started_at = 3;
+  // Not set while it runs.
+  google.protobuf.Timestamp ended_at = 4;
+  // What it says of itself, oldest first: the last lines.
+  repeated string lines = 5;
+  // Why it failed, or what was wrong with the site.
+  string message = 6;
+}
+
+// OpenTerminalRequest asks for a shell as an account, in its cage and its
+// slice, on a pseudo-terminal (ADR-0024, decision 5). The agent starts it,
+// opens a tunnel for it, then answers.
+message OpenTerminalRequest {
+  // The account's Linux user name and UID, which must match an account of
+  // the node's desired state.
+  string account = 1;
+  uint32 uid = 2;
+  TerminalSize size = 3;
+}
+
+message OpenTerminalResponse {}
+
+// FileRequest works on an account's files as the account, through
+// OpenSSH's sftp-server run in its cage, never as root (ADR-0024, decision
+// 6). Paths are absolute, clean, and within the account's home.
+message FileRequest {
+  // The account's Linux user name and UID, which must match an account of
+  // the node's desired state.
+  string account = 1;
+  uint32 uid = 2;
+  // Who works on the files, such as a person's ID: the agent keeps one
+  // session per account and client, closed after 5 idle minutes.
+  string client = 3;
+  oneof op {
+    // A folder's entries.
+    FilePath list = 10;
+    // A new folder; it must not exist.
+    FilePath make_directory = 11;
+    // A move or a new name; the target must not exist.
+    RenameFile rename = 12;
+    RemoveFile remove = 13;
+    ChangeFileMode change_mode = 14;
+    // A file's bytes, through a tunnel: the agent answers with the file,
+    // then sends its bytes and an end.
+    ReadFile read = 15;
+    // New bytes for a file, through a tunnel: the agent answers, takes
+    // size bytes, puts them in place and sends an end.
+    WriteFile write = 16;
+  }
+}
+
+message FilePath {
+  string path = 1;
+}
+
+message RenameFile {
+  string from = 1;
+  string to = 2;
+}
+
+message RemoveFile {
+  string path = 1;
+  // A folder with what is in it; links are removed, never followed.
+  bool recursive = 2;
+}
+
+message ChangeFileMode {
+  string path = 1;
+  // Permission bits only, at most 0777.
+  uint32 mode = 2;
+}
+
+message ReadFile {
+  string path = 1;
+  // A larger file is refused.
+  uint64 max_size = 2;
+}
+
+message WriteFile {
+  string path = 1;
+  uint64 size = 2;
+  // The file must not exist yet.
+  bool create = 3;
+}
+
+message FileResponse {
+  // For list: the folder's entries, by name; truncated when there were too
+  // many for one answer.
+  repeated FileEntry entries = 1;
+  bool truncated = 2;
+  // For read: the file.
+  FileEntry entry = 3;
+}
+
+// FileEntry is a file, folder or link, as lstat sees it.
+message FileEntry {
+  string name = 1;
+  // "file", "directory", "link" or "other".
+  string type = 2;
+  uint64 size = 3;
+  // Permission bits.
+  uint32 mode = 4;
+  google.protobuf.Timestamp modified = 5;
+  // For a link: where it points.
+  string link_target = 6;
+}
+
+// TerminalSize is a terminal's size in characters.
+message TerminalSize {
+  uint32 cols = 1;
+  uint32 rows = 2;
+}
+
+// TunnelRequest is the agent's side of a tunnel.
+message TunnelRequest {
+  // In the first message only: the request the tunnel is for.
+  string request_id = 1;
+  // What the terminal shows; at most 32 KiB a message.
+  bytes data = 2;
+  // The last message: the terminal ended.
+  TunnelEnd end = 3;
+}
+
+// TunnelResponse is the control plane's side of a tunnel.
+message TunnelResponse {
+  // What was typed; at most 64 KiB a message.
+  bytes data = 1;
+  // The terminal's new size.
+  TerminalSize size = 2;
+}
+
+// TunnelEnd says why a terminal ended.
+message TunnelEnd {
+  // The shell's exit status, or -1 if it did not exit by itself.
+  int32 exit_code = 1;
+  string reason = 2;
+}
+
+// DatabaseSize is a database's size, as its engine estimates it.
+message DatabaseSize {
+  // The full name, such as alice_shop.
+  string name = 1;
+  // "mariadb" or "postgresql".
+  string engine = 2;
+  uint64 bytes = 3;
+}
+
+message ReadSiteLogResponse {
+  repeated string lines = 1;
+  // The log's size in bytes.
+  uint64 size = 2;
+  // Older lines exist that are not in this answer.
+  bool truncated = 3;
 }
 
 // DesiredState carries changes to the node's desired state, in revision
@@ -152,6 +1020,11 @@ message DesiredState {
   int64 revision = 3;
   // The agent has everything the control plane had when it sent this.
   bool synced = 4;
+  // With replace: what these messages do not name stays on the server as it is,
+  // and the agent forgets it, instead of removing it. The control plane is
+  // older than the agent's state then, because its database was put back from a
+  // backup: what it does not know may be newer than that.
+  bool keep_others = 5;
 }
 
 // DesiredObject is one object placed on the node, or a tombstone for one
@@ -169,6 +1042,15 @@ message DesiredObject {
   oneof spec {
     AccountSpec account = 10;
     EdgeSpec edge = 11;
+    SiteSpec site = 12;
+    DatabaseSpec database = 13;
+    DatabaseUserSpec database_user = 14;
+    DatabaseToolsSpec database_tools = 15;
+    ProcessSpec process = 16;
+    ContainerAppSpec container_app = 17;
+    AppInstallationSpec app_installation = 18;
+    FirewallSpec firewall = 19;
+    GuardSpec guard = 20;
   }
 }
 
@@ -182,6 +1064,87 @@ message AccountSpec {
   // From the reserved range 100000 to 199999.
   uint32 uid = 2;
   AccountLimits limits = 3;
+  // The keys that sign in as the account over SSH and SFTP (ADR-0024),
+  // oldest first. The agent writes them, and only them, into the
+  // account's root-owned keys file.
+  repeated SshKey ssh_keys = 4;
+  // Its data is still to come back from a backup (ADR-0028, decision 11).
+  // Until this is unset, its sites are closed to visitors, nothing of it runs,
+  // and nobody can sign in as it. Its databases are there, to be filled.
+  bool held = 5;
+}
+
+// SshKey is a public key of an account. Nothing in it is secret.
+message SshKey {
+  // The key's type, such as ssh-ed25519; checked by the control plane.
+  string type = 1;
+  // The key, base64-encoded as in an authorized_keys file.
+  string public_key = 2;
+  // A name for people, written as the key's comment.
+  string name = 3;
+}
+
+// FirewallSpec is what can be reached on the node from outside (ADR-0029,
+// decision 9). SSH is open besides, on the port that the node finds.
+message FirewallSpec {
+  bool on = 1;
+  repeated FirewallPort ports = 2;
+  // Nobody chose this, as on a new node: it is turned on only if no program
+  // that it would close can be reached from outside then. The node decides
+  // once.
+  bool cautious = 3;
+  // When somebody last chose something. A firewall that was turned off on the
+  // node itself stays off until somebody chooses anew.
+  google.protobuf.Timestamp chosen_at = 4;
+}
+
+// GuardSpec is who is banned (ADR-0029, decision 14): no new connection from
+// there reaches the ports, nor SSH, whose port the node finds. The object's ID
+// is the node's.
+message GuardSpec {
+  repeated GuardBan bans = 1;
+  // TCP ports besides SSH.
+  repeated uint32 ports = 2;
+}
+
+message GuardBan {
+  // An IPv4 address, or an IPv6 network, such as 2001:db8:1:2::/64.
+  string address = 1;
+  // The node ends the ban by itself then.
+  google.protobuf.Timestamp until = 2;
+}
+
+// FirewallPort is an open port, or a range of them.
+message FirewallPort {
+  uint32 port = 1;
+  // The last one of a range; 0 for a single port.
+  uint32 last_port = 2;
+  innkeeper.firewall.v1.Protocol protocol = 3;
+  // The addresses that may use it, such as 192.0.2.0/24; empty for everyone.
+  repeated string from = 4;
+}
+
+// TryFirewallRequest has the node use other rules for a while. Unless a new
+// spec comes before, the node goes back to those it had, by itself and even if
+// the agent is gone.
+message TryFirewallRequest {
+  FirewallSpec spec = 1;
+  google.protobuf.Duration back_after = 2;
+}
+
+message TryFirewallResponse {}
+
+// EndFirewallTrialRequest has the node go back at once.
+message EndFirewallTrialRequest {}
+
+message EndFirewallTrialResponse {}
+
+// ReadListenersRequest asks which programs can be reached from outside, if no
+// firewall closes them.
+message ReadListenersRequest {}
+
+message ReadListenersResponse {
+  repeated innkeeper.firewall.v1.Listener listeners = 1;
 }
 
 // EdgeSpec is the settings of the node's edge, innkeeper-edge (ADR-0006).
@@ -190,6 +1153,353 @@ message EdgeSpec {
   // The contact email for the ACME certificate authority, from setup.
   // Empty: the edge gets no certificates.
   string acme_email = 1;
+}
+
+// SiteSpec is a site on the node (ADR-0020): its files in a hosting
+// account's home, served by the node's edge on its domains.
+message SiteSpec {
+  // The account's Linux user name and UID.
+  string account = 1;
+  uint32 uid = 2;
+  // The site's name, unique within the account.
+  string name = 3;
+  // "static": the edge serves the files. "php": Apache and the account's
+  // PHP-FPM serve them (ADR-0021). "app": the account's web app on
+  // app_port answers (ADR-0025).
+  string kind = 4;
+  // The document root, inside the account's home, such as
+  // /home/alice/sites/blog/public.
+  string document_root = 5;
+  repeated SiteDomain domains = 6;
+  // For a PHP site.
+  PhpSpec php = 7;
+  // For an App site: its web app's port on 127.0.0.1, which the edge uses
+  // only when the account's user listens on it (ADR-0025, decision 3).
+  uint32 app_port = 8;
+  // Path prefixes that go to the account's web apps, with the same check.
+  repeated SitePathRoute path_routes = 9;
+  // The SHA-256 of the key that lets a browser in, 32 bytes, for a site that
+  // is closed to visitors (ADR-0027, decision 4). Empty for one that is open.
+  bytes lock_sha256 = 10;
+  // The node does not check whether the site answers (ADR-0029, decision 6).
+  bool unwatched = 11;
+  // The edge does not slow down failed sign-ins to WordPress (ADR-0029,
+  // decision 17).
+  bool unlimited_sign_ins = 12;
+}
+
+// SitePathRoute sends a path prefix of a site to a web app.
+message SitePathRoute {
+  // Such as /api.
+  string prefix = 1;
+  // The web app's port on 127.0.0.1.
+  uint32 port = 2;
+}
+
+// PhpSpec is what a PHP site runs with.
+message PhpSpec {
+  // Such as 8.4.
+  string version = 1;
+  uint32 memory_limit_mib = 2;
+  uint32 upload_max_mib = 3;
+  uint32 max_execution_seconds = 4;
+  bool display_errors = 5;
+}
+
+// SiteDomain is a host name of a site.
+message SiteDomain {
+  string name = 1;
+  // For an alias that redirects, the domain it redirects to; empty for a
+  // domain that serves the site.
+  string redirect_to = 2;
+}
+
+// DatabaseSpec is a database of a hosting account (ADR-0023). The agent
+// installs its engine on first use, and drops the database, with its data,
+// when the object is deleted.
+message DatabaseSpec {
+  // The hosting account's name.
+  string account = 1;
+  // "mariadb" or "postgresql".
+  string engine = 2;
+  // The full name, such as alice_shop: the account's name, an underscore,
+  // then lowercase letters, digits and underscores.
+  string name = 3;
+}
+
+// DatabaseUserSpec is a user that a hosting account's sites and apps sign
+// in as (ADR-0023).
+message DatabaseUserSpec {
+  string account = 1;
+  // "mariadb" or "postgresql".
+  string engine = 2;
+  // The full name, such as alice_shop.
+  string name = 3;
+  // What the engine checks the password against, never the password: for
+  // MariaDB a mysql_native_password hash (*, then 40 hex digits), for
+  // PostgreSQL a SCRAM-SHA-256 verifier.
+  string verifier = 4;
+  // Connections the user may have open at once.
+  uint32 connection_limit = 5;
+  // All of the user's grants; the agent revokes any other.
+  repeated DatabaseGrantSpec grants = 6;
+}
+
+// DatabaseToolsSpec is the database tools of a node with databases
+// (ADR-0023, decision 7): phpMyAdmin and Adminer, on a host name of their
+// own, which the edge routes to Apache. There is one per node, its ID the
+// node's.
+message DatabaseToolsSpec {
+  // Such as db.203-0-113-10.sslip.io; never the panel's host.
+  string host = 1;
+}
+
+// ProcessSpec is a project's web app, worker or scheduled job: a systemd
+// service of the agent's, run as the account in its cage and slice
+// (ADR-0025).
+message ProcessSpec {
+  // The account it runs as.
+  string account = 1;
+  uint32 uid = 2;
+  // 2 to 32 lowercase letters, digits and hyphens, unique in the account.
+  string name = 3;
+  // "web", "worker" or "scheduled".
+  string kind = 4;
+  // The line bash runs, in the cage.
+  string command = 5;
+  // The working folder: the home, or a folder in it, as an absolute path.
+  string folder = 6;
+  // "node-22", "python-3.12", "php-8.4", or "" for none: it sets PATH.
+  string runtime = 7;
+  // A memory cap below the account's; 0 for none.
+  uint64 memory_max_bytes = 8;
+  // A web app's port, from 20000 to 29999; 0 for other kinds.
+  uint32 port = 9;
+  // A web app's health-check path, such as /healthz; "" checks the port.
+  string health_path = 10;
+  // A scheduled job's timer lines (OnCalendar=), with their time zone.
+  repeated string calendar = 11;
+  // A scheduled job's time limit; a run is ended after it.
+  uint32 time_limit_seconds = 12;
+  // Run on demand before a restart; "" for none.
+  string build_command = 13;
+  // The project's environment, then the process's own: a later entry of
+  // the same name wins.
+  repeated EnvironmentEntry environment = 14;
+  // Stopped as asked: it does not run until started again, at the
+  // server's start either.
+  bool stopped = 15;
+}
+
+// EnvironmentEntry is an environment variable of a process.
+message EnvironmentEntry {
+  string name = 1;
+  SealedValue value = 2;
+}
+
+// SealedValue is a value the control plane may keep sealed. In its stored
+// desired state, a secret has sealed and aad set; the control plane opens
+// it into value as it sends the desired state, so the agent always gets
+// value (ADR-0025, decision 6). A plain setting has value only.
+message SealedValue {
+  string value = 1;
+  // Sealed with the control plane's key-encryption key.
+  bytes sealed = 2;
+  // What the seal is bound to; not secret.
+  bytes aad = 3;
+}
+
+// AppInstallationSpec puts an app of the catalogue into a new site, once
+// (ADR-0027, decision 5). The agent prepares it beside the site's document
+// root, as the account and in its cage, and puts it in place when it is
+// whole. READY means that it is there. The control plane then takes the
+// object off the server. A new generation of one that failed tries again.
+message AppInstallationSpec {
+  // The account it runs as.
+  string account = 1;
+  uint32 uid = 2;
+  // The name of the site, whose document root is empty but for the page
+  // that the agent puts into a new one.
+  string site = 3;
+  // The site's PHP version, such as 8.4.
+  string php_version = 4;
+  // The app's own MariaDB database, its user, and the user's password.
+  string database = 5;
+  string database_user = 6;
+  SealedValue database_password = 7;
+  // Where the site is, such as https://example.com.
+  string url = 8;
+  oneof app {
+    WordPressInstallation wordpress = 10;
+    LaravelInstallation laravel = 11;
+  }
+}
+
+// WordPressInstallation is what WordPress is set up with.
+message WordPressInstallation {
+  string title = 1;
+  // One of WordPress's languages, such as en_US or fr_FR.
+  string language = 2;
+  // The first administrator, whose password nobody gets to know.
+  string admin_user = 3;
+  string admin_email = 4;
+}
+
+// LaravelInstallation is what Laravel is set up with. Its folder public is
+// the site's document root, and the rest of it is beside that, in the site's
+// folder.
+message LaravelInstallation {}
+
+// ContainerAppSpec is a container app of a project: the services of a
+// Compose file, which the control plane read, run with rootless Podman as the
+// account (ADR-0026).
+message ContainerAppSpec {
+  // The account it runs as.
+  string account = 1;
+  uint32 uid = 2;
+  // 2 to 32 lowercase letters, digits and hyphens, unique in the account.
+  string name = 3;
+  // The account's range of subordinate user and group IDs, which its
+  // containers' users other than root get.
+  uint32 id_base = 4;
+  uint32 id_count = 5;
+  // The app's network, from 1 to 250, unique in the account.
+  uint32 network = 6;
+  // At least one, by name.
+  repeated ContainerServiceSpec services = 7;
+  // The named volumes that the services use.
+  repeated string volumes = 8;
+  // The logins for the registries that the images come from.
+  repeated RegistryLoginSpec registry_logins = 9;
+  // For an app that is taken off the server: its volumes go too.
+  bool delete_volumes = 10;
+  // Stopped as asked: its services do not run until started again, at the
+  // server's start either.
+  bool stopped = 11;
+}
+
+// ContainerServiceSpec is one service of a container app: one container.
+message ContainerServiceSpec {
+  // Lowercase letters, digits, hyphens, underscores and dots, unique in the
+  // app. The app's other services reach it by this name and its aliases.
+  string name = 1;
+  repeated string aliases = 2;
+  // The image's full name, such as docker.io/library/postgres:16.
+  string image = 3;
+  // In place of the image's own, if set; set and empty clears it.
+  StringList entrypoint = 4;
+  StringList command = 5;
+  repeated ContainerVariable environment = 6;
+  repeated ContainerPort ports = 7;
+  repeated ContainerMount mounts = 8;
+  // Files written into the container, from the Compose file's own text.
+  repeated ContainerFile files = 9;
+  repeated ContainerDependency depends_on = 10;
+  // Not set without a health check of the app's own.
+  ContainerHealthCheck health_check = 11;
+  // "always", "on-failure" or "no".
+  string restart = 12;
+  // A user, and a group after a colon, by name or number; "" for the
+  // image's.
+  string user = 13;
+  string working_dir = 14;
+  string hostname = 15;
+  // A small init process runs as the container's first.
+  bool init = 16;
+  // The container's own file system is read-only.
+  bool read_only = 17;
+  uint64 shm_size_bytes = 18;
+  // Such as SIGINT; "" for the image's.
+  string stop_signal = 19;
+  // How long it gets to stop; 0 for 10 seconds.
+  uint32 stop_grace_seconds = 20;
+  // Capabilities it goes without, such as NET_RAW, or ALL.
+  repeated string cap_drop = 21;
+  // Limits below the account's; 0 for none.
+  uint64 memory_max_bytes = 22;
+  uint32 tasks_max = 23;
+}
+
+// StringList tells an empty list from none.
+message StringList {
+  repeated string values = 1;
+}
+
+// ContainerVariable is an environment variable of a container. Its value is
+// the parts one after the other, as a secret may be a part of it, such as in
+// a database URL.
+message ContainerVariable {
+  string name = 1;
+  repeated SealedValue parts = 2;
+}
+
+// ContainerPort is a TCP port of a container and the port on the server's
+// loopback that leads to it.
+message ContainerPort {
+  uint32 container_port = 1;
+  // From 20000 to 29999.
+  uint32 port = 2;
+}
+
+// ContainerMount is something mounted in a container.
+message ContainerMount {
+  // "volume", a named volume; "folder", a file or folder of the app's own
+  // folder; or "tmpfs".
+  string kind = 1;
+  // The volume's name, or the path from the app's folder, "" for that
+  // folder; "" for a tmpfs.
+  string source = 2;
+  // Where, as an absolute path in the container.
+  string target = 3;
+  bool read_only = 4;
+  // For a tmpfs; 0 for no limit of its own.
+  uint64 size_bytes = 5;
+}
+
+// ContainerFile is a small file for a container.
+message ContainerFile {
+  string target = 1;
+  string content = 2;
+  // Permission bits, such as 0444.
+  uint32 mode = 3;
+}
+
+// ContainerDependency is a service that another starts after.
+message ContainerDependency {
+  string service = 1;
+  // "started", "healthy" or "completed": what it waits for.
+  string condition = 2;
+}
+
+// ContainerHealthCheck is a command that tells whether a service works.
+message ContainerHealthCheck {
+  // In exec form; "CMD-SHELL" first has the container's shell run the
+  // second.
+  repeated string test = 1;
+  uint32 interval_seconds = 2;
+  uint32 timeout_seconds = 3;
+  uint32 retries = 4;
+  // Failures this soon after the start do not count.
+  uint32 start_period_seconds = 5;
+  // The image's own health check is off, and there is none.
+  bool disabled = 6;
+}
+
+// RegistryLoginSpec is a login for an image registry.
+message RegistryLoginSpec {
+  // Such as ghcr.io; docker.io for Docker Hub.
+  string server = 1;
+  string username = 2;
+  SealedValue password = 3;
+}
+
+// DatabaseGrantSpec is a user's access to one database of the same engine
+// and account.
+message DatabaseGrantSpec {
+  // The database's full name.
+  string database = 1;
+  // "all", "read_write" or "read_only".
+  string preset = 2;
 }
 
 // AccountLimits are the limits of an account's cgroup slice.
@@ -220,4 +1530,318 @@ message RenewCertificateRequest {
 message RenewCertificateResponse {
   // DER.
   bytes certificate = 1;
+}
+
+// BackupPlace is where backups go (ADR-0028, decision 2).
+message BackupPlace {
+  oneof place {
+    // An absolute path on this server.
+    string directory = 1;
+    S3BackupPlace s3 = 2;
+  }
+}
+
+// S3BackupPlace is a bucket of S3-compatible storage.
+message S3BackupPlace {
+  // An https URL.
+  string endpoint = 1;
+  // Empty to have the storage name it.
+  string region = 2;
+  string bucket = 3;
+  string access_key_id = 4;
+  string secret_access_key = 5;
+}
+
+// TryBackupPlaceRequest asks to write, read and delete a small file where
+// backups go. If that fails, the answer is an AgentError that says why, for
+// people.
+message TryBackupPlaceRequest {
+  BackupPlace place = 1;
+}
+
+message TryBackupPlaceResponse {
+  // The directory is on the file system that has the projects.
+  bool same_disk = 1;
+  // Not set for a directory, or if the storage does not say: whether the
+  // bucket keeps what is deleted or overwritten.
+  optional bool keeps_old_versions = 2;
+}
+
+// StartBackupRequest asks to back a project up: its home, its databases, the
+// volumes of its container apps, and its configuration. The backup goes on by
+// itself; ReadBackup tells how it does. Asked again with the same ID, nothing
+// new starts. While another backup runs on the server, the answer is BUSY.
+message StartBackupRequest {
+  // The backup's, a UUID.
+  string id = 1;
+  // The hosting account.
+  string account = 2;
+  // Names the project's folder in the place, a UUID.
+  string repository = 3;
+  BackupPlace place = 4;
+  // The repository's.
+  string password = 5;
+  // The project's configuration, a JSON document, which the backup holds as
+  // it is.
+  bytes configuration = 6;
+  bool nightly = 7;
+  BackupRetention keep = 8;
+  // Also remove the data that no backup needs any longer.
+  bool prune = 9;
+  // Also check the repository, and read a tenth of its data back: which one,
+  // from 1 to 10. 0 for no check.
+  uint32 check_part = 10;
+  // It is of the state before a restore. Older backups are not removed then,
+  // whatever keep says, as one of them is about to be put back. It is kept
+  // itself until forget names it.
+  bool before_restore = 11;
+  // Snapshots to remove, whatever keep says.
+  repeated string forget = 12;
+}
+
+// BackupRetention says how long backups are kept: all of them for some days,
+// then one a week for some weeks, then one a month for some months, counted
+// from the newest.
+message BackupRetention {
+  uint32 days = 1;
+  uint32 weeks = 2;
+  uint32 months = 3;
+}
+
+message StartBackupResponse {}
+
+// StartOwnBackupRequest has the control plane's server back Innkeeper itself
+// up, so that a lost server can be rebuilt (ADR-0028, decision 11): what the
+// control plane left in /var/lib/innkeeper/core/backup/<id>, the settings in
+// /etc/innkeeper, and this server's identity. ReadBackup without an account
+// tells how it does. The answer is as StartBackup's.
+message StartOwnBackupRequest {
+  // The backup's, a UUID.
+  string id = 1;
+  // Names its folder in the place, a UUID.
+  string repository = 2;
+  BackupPlace place = 3;
+  // The repository's: the recovery key.
+  string password = 4;
+  bool nightly = 5;
+  BackupRetention keep = 6;
+  // As StartBackupRequest has them.
+  bool prune = 7;
+  uint32 check_part = 8;
+}
+
+// ReadBackupRequest asks how a backup does. The answer is NOT_FOUND if the
+// server does not know it: it knows the last one of each account.
+message ReadBackupRequest {
+  string id = 1;
+  // Empty for one of Innkeeper itself.
+  string account = 2;
+}
+
+message ReadBackupResponse {
+  // Not set while it runs.
+  BackupResult result = 1;
+}
+
+// BackupResult is what a backup came to.
+message BackupResult {
+  // Why there is none, for people; empty if there is one.
+  string problem = 1;
+  // The snapshot's ID in the repository.
+  string snapshot = 2;
+  uint64 files = 3;
+  uint64 bytes = 4;
+  uint64 added_bytes = 5;
+  // What could not be read, some of it by name, for people; empty if the
+  // backup is whole.
+  string missing = 6;
+  // The IDs of all snapshots in the repository, now that old ones are
+  // removed. Not set if the server could not list them.
+  SnapshotList snapshots = 7;
+  // What the repository takes; 0 if not known.
+  uint64 stored_bytes = 8;
+  // Data that no backup needs was removed.
+  bool pruned = 9;
+  // The check was done, and what it found, for people; empty if nothing.
+  bool checked = 10;
+  string damage = 11;
+  // The project's programs did not stand still while its files were read, or
+  // not to the end: a file that was written to just then may be damaged in
+  // the backup.
+  bool while_running = 12;
+  // The IDs of the snapshots that the server removed itself, as they were old
+  // or as it was asked to. What else is no longer among snapshots, somebody
+  // else removed. Not set if snapshots is not.
+  SnapshotList removed = 13;
+}
+
+message SnapshotList {
+  repeated string ids = 1;
+}
+
+// BackupSource is a backup to read from.
+message BackupSource {
+  // The hosting account.
+  string account = 1;
+  // As in StartBackupRequest.
+  string repository = 2;
+  BackupPlace place = 3;
+  string password = 4;
+  // The snapshot's ID, as BackupResult has it.
+  string snapshot = 5;
+}
+
+// ListBackupFilesRequest asks what is in a folder of a backup. The answer is
+// NOT_FOUND if the backup does not have it.
+message ListBackupFilesRequest {
+  BackupSource source = 1;
+  // "/files", which is the project's home; "/databases", which has its
+  // databases' copies by engine; "/volumes", which has the volumes of its
+  // container apps as "<app>_<volume>"; or a folder in one of them.
+  string path = 2;
+  // Also what is in the folders in it.
+  bool below = 3;
+  // Give each folder the size of all that is in it. Not with below.
+  bool folder_sizes = 4;
+}
+
+message ListBackupFilesResponse {
+  repeated BackupFile files = 1;
+  // There are more than fit in an answer.
+  bool truncated = 2;
+}
+
+// BackupFile is a file in a backup.
+message BackupFile {
+  // Its path from the folder that was asked for.
+  string path = 1;
+  BackupFileType type = 2;
+  // A file's, in bytes; a folder's only if it was asked for.
+  uint64 size = 3;
+  google.protobuf.Timestamp modified_at = 4;
+}
+
+enum BackupFileType {
+  BACKUP_FILE_TYPE_UNSPECIFIED = 0;
+  BACKUP_FILE_TYPE_FILE = 1;
+  BACKUP_FILE_TYPE_FOLDER = 2;
+  BACKUP_FILE_TYPE_LINK = 3;
+  // A FIFO, a socket or a device, which is not put back.
+  BACKUP_FILE_TYPE_OTHER = 4;
+}
+
+// StartRestoreRequest asks to put parts of a backup back. The restore goes on
+// by itself, also when the agent restarts; ReadRestore tells how it does.
+// Asked again with the same ID, nothing new starts. While the project is being
+// backed up, or another restore runs on the server, the answer is BUSY.
+//
+// Everything is fetched and checked first. If something fails then, nothing
+// was changed. If a database cannot be loaded in place, each gets back the
+// state from before.
+message StartRestoreRequest {
+  // The restore's, a UUID.
+  string id = 1;
+  BackupSource source = 2;
+  repeated RestoreItem items = 3;
+  // The name of a new folder in the home, for files that go beside what is
+  // there. Empty to put everything in the place of what is there.
+  string folder = 4;
+  // All of the project comes back: its whole home, and the databases and
+  // container apps that the items name. It is refused unless the account is
+  // held (AccountSpec). Nothing is there yet that is worth keeping, so a
+  // database that cannot be loaded, or that the backup does not have, stays
+  // empty, and the rest goes on. The result's problem names it.
+  bool whole = 5;
+}
+
+// RestoreItem is a part of a backup to put back.
+message RestoreItem {
+  oneof item {
+    // A file or a folder, as its path from the home; "" for all of the home,
+    // which cannot go in the place of what is there.
+    string file = 1;
+    RestoreDatabase database = 2;
+    // The volumes of a container app, by the app's name. In place, those that
+    // the app has now are put back, and the app is stopped meanwhile; beside,
+    // all of them go into the folder container-data/<app> of the new folder.
+    string container_app = 3;
+  }
+}
+
+message RestoreDatabase {
+  // "mariadb" or "postgresql".
+  string engine = 1;
+  // Its name in the backup.
+  string name = 2;
+  // The database that is emptied and filled: the same, or a new one in the
+  // desired state, which the agent waits for.
+  string to = 3;
+}
+
+message StartRestoreResponse {}
+
+// ReadRestoreRequest asks how a restore does. The answer is NOT_FOUND if the
+// server does not know it: it knows the last one of each account.
+message ReadRestoreRequest {
+  string id = 1;
+  string account = 2;
+}
+
+message ReadRestoreResponse {
+  // Not set while it goes on.
+  RestoreResult result = 1;
+}
+
+// RestoreResult is what came of a restore.
+message RestoreResult {
+  // Why it failed, as sentences; empty if it did not. It says whether anything
+  // was changed.
+  string problem = 1;
+  // The folder in the home that the files are in, if they went beside.
+  string folder = 2;
+  // What could not be made again, such as a view that names a table that is
+  // gone, as sentences.
+  string missing = 3;
+}
+
+// DeleteRepositoryRequest asks to delete all backups of a project that is not
+// on this server, or no longer. It is done as far as time allows.
+message DeleteRepositoryRequest {
+  BackupPlace place = 1;
+  // As in BackupSource.
+  string repository = 2;
+}
+
+message DeleteRepositoryResponse {
+  // Something is left: ask again.
+  bool more = 1;
+}
+
+// DownloadBackupRequest asks for a part of a backup. Once the answer says what
+// it is, its bytes come through the request's tunnel, which ends with an exit
+// code of 0 if they all came. With too many downloads at once, the answer is
+// BUSY.
+message DownloadBackupRequest {
+  BackupSource source = 1;
+  oneof part {
+    // A path as in ListBackupFilesRequest, in "/files" or "/volumes". A file
+    // comes as it is, and a folder as a ZIP archive.
+    string path = 2;
+    // A database comes as SQL, compressed with gzip.
+    BackupDatabase database = 3;
+  }
+}
+
+// BackupDatabase is a database in a backup.
+message BackupDatabase {
+  // "mariadb" or "postgresql".
+  string engine = 1;
+  string name = 2;
+}
+
+message DownloadBackupResponse {
+  // FILE or FOLDER.
+  BackupFileType type = 1;
+  // How many bytes come; not set for what is packed on the way.
+  optional uint64 size = 2;
 }

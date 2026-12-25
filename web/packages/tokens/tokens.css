@@ -117,6 +117,9 @@
   --ik-on-info: #FFFFFF;
   --ik-info-fg: #0157AB;
   --ik-info-soft: #F2F7FE;
+  --ik-chart-1: #026ED4;
+  --ik-chart-2: #AB8001;
+  --ik-chart-3: #8E3A43;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -153,6 +156,9 @@
     --ik-on-info: #FFFFFF;
     --ik-info-fg: #93C3FF;
     --ik-info-soft: #002249;
+    --ik-chart-1: #3287EC;
+    --ik-chart-2: #AB8001;
+    --ik-chart-3: #CB5566;
   }
 }
 
@@ -189,4 +195,7 @@
   --ik-on-info: #FFFFFF;
   --ik-info-fg: #93C3FF;
   --ik-info-soft: #002249;
+  --ik-chart-1: #3287EC;
+  --ik-chart-2: #AB8001;
+  --ik-chart-3: #CB5566;
 }

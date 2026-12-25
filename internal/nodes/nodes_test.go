@@ -10,11 +10,13 @@ import (
 	"crypto/x509"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"maps"
 	"net"
 	"net/http"
+	"net/netip"
 	"slices"
 	"strings"
 	"sync"
@@ -501,12 +503,23 @@ func TestEnroll(t *testing.T) {
 	if _, err := c.Enroll(bg, bad); code(err) != connect.CodeInvalidArgument {
 		t.Errorf("Enroll with a bad CSR = %v, want InvalidArgument", err)
 	}
+	wrong := 0
+	h.svc.OnWrongToken(func(_ context.Context, addr netip.Addr) {
+		if !addr.IsLoopback() {
+			t.Errorf("a wrong token from %v", addr)
+		}
+		wrong++
+	})
 	for _, secret := range []string{"", "!!!", strings.Repeat("A", 43)} {
 		req := enrollRequest(t, tok)
 		req.Secret = secret
 		if _, err := c.Enroll(bg, req); code(err) != connect.CodeNotFound {
 			t.Errorf("Enroll with secret %q = %v, want NotFound", secret, err)
 		}
+	}
+
+	if wrong != 3 {
+		t.Errorf("told of %d wrong tokens", wrong)
 	}
 
 	n := h.enroll(tok, "web-1")
@@ -572,6 +585,18 @@ func TestEnrollIsRateLimited(t *testing.T) {
 func TestStream(t *testing.T) {
 	h := newHarness(t, Config{HeartbeatInterval: 5 * time.Second})
 	n := h.enroll(h.token(nodev1.NodeRole_NODE_ROLE_WEB), "web-1")
+	kept := make(chan uuid.UUID, 1)
+	h.svc.OnMetrics(func(_ context.Context, node uuid.UUID, r *agentv1.MetricsReport) error {
+		if len(r.GetSamples()) == 1 {
+			kept <- node
+		}
+		return errors.New("the disk is full")
+	})
+	tried := make(chan string, 1)
+	h.svc.OnSignIns(func(_ context.Context, node uuid.UUID, r *agentv1.SignInReport) error {
+		tried <- fmt.Sprint(node, " ", r.GetAttempts()[0].GetAddress())
+		return errors.New("the disk is full")
+	})
 	stream, welcome := h.open(n)
 	if welcome.GetNodeId() != n.id.String() || welcome.GetHeartbeatInterval().AsDuration() != 5*time.Second ||
 		welcome.GetControlPlaneVersion() != version.Version {
@@ -589,6 +614,17 @@ func TestStream(t *testing.T) {
 	if err := stream.Send(heartbeat); err != nil {
 		t.Fatal(err)
 	}
+	// Numbers that cannot be kept do not end the stream.
+	if err := stream.Send(&agentv1.ConnectRequest{Message: &agentv1.ConnectRequest_Metrics{Metrics: &agentv1.MetricsReport{
+		Samples: []*agentv1.MetricsSample{{}},
+	}}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := stream.Send(&agentv1.ConnectRequest{Message: &agentv1.ConnectRequest_SignIns{SignIns: &agentv1.SignInReport{
+		Attempts: []*agentv1.SignInAttempts{{Address: "192.0.2.7", Failed: 1}},
+	}}}); err != nil {
+		t.Fatal(err)
+	}
 	if err := stream.Send(&agentv1.ConnectRequest{Message: &agentv1.ConnectRequest_FactsChanged{FactsChanged: &agentv1.FactsChanged{
 		Facts: &nodev1.NodeFacts{Hostname: "web-1", Kernel: "6.13", Cpus: 8},
 	}}}); err != nil {
@@ -597,6 +633,22 @@ func TestStream(t *testing.T) {
 	waitFor(t, "the new facts", func() bool {
 		return nodeMessage(h.getNode(n.id), h.clock.Now()).GetFacts().GetKernel() == "6.13"
 	})
+	select {
+	case node := <-kept:
+		if node != n.id {
+			t.Errorf("numbers of %v", node)
+		}
+	default:
+		t.Error("the numbers were not passed on")
+	}
+	select {
+	case got := <-tried:
+		if got != n.id.String()+" 192.0.2.7" {
+			t.Errorf("sign-ins of %s", got)
+		}
+	default:
+		t.Error("the failed sign-ins were not passed on")
+	}
 	if seen := h.getNode(n.id).LastSeenAt; seen == nil || !seen.Equal(h.clock.Now()) {
 		t.Errorf("last seen %v, want %v", seen, h.clock.Now())
 	}
@@ -788,6 +840,94 @@ func TestRenewCertificate(t *testing.T) {
 	_ = stream.Send(hello("dev"))
 	if err := receiveError(t, stream); code(err) != connect.CodePermissionDenied {
 		t.Errorf("connect with a replaced certificate: %v, want PermissionDenied", err)
+	}
+}
+
+// TestCertificatesAfterARestore: a server renewed its certificate after the
+// backup that the database was put back from.
+func TestCertificatesAfterARestore(t *testing.T) {
+	h := newHarness(t, Config{})
+	enrolled := h.enroll(h.token(nodev1.NodeRole_NODE_ROLE_WEB), "web-1")
+	sign := func(now time.Time) node {
+		t.Helper()
+		key, req := csr(t)
+		cert, err := h.svc.ca.SignNode(req, enrolled.id, now, pki.NodeLifetime)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return node{id: enrolled.id, key: key, cert: cert, ca: enrolled.ca}
+	}
+	refused := func(n node) bool {
+		t.Helper()
+		stream, err := h.agent(n).Connect(bg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = stream.Close() }()
+		_ = stream.Send(hello("dev"))
+		if m, err := stream.Receive(); err == nil && m.GetWelcome() != nil {
+			return false
+		} else if err != nil && code(err) != connect.CodePermissionDenied {
+			t.Fatal(err)
+		}
+		return true
+	}
+	now := time.Now()
+	older, first, renewed, later := sign(now.Add(-9*time.Hour)), sign(now.Add(-7*time.Hour)), sign(now.Add(-5*time.Hour)), sign(now.Add(-time.Hour))
+	if _, err := h.st.Pool().Exec(bg, "UPDATE nodes SET cert_serial = $1, cert_expires_at = $2", pki.Serial(first.cert), first.cert.NotAfter); err != nil {
+		t.Fatal(err)
+	}
+	if !refused(renewed) {
+		t.Error("a certificate that the database does not know was accepted")
+	}
+	if err := h.st.Tx(bg, func(q *db.Queries) error { return h.svc.Restored(bg, q, now.Add(-3*time.Hour)) }); err != nil {
+		t.Fatal(err)
+	}
+	for name, n := range map[string]node{"older than the one that is known": older, "from after the restore": later} {
+		if !refused(n) {
+			t.Errorf("one was accepted that is %s", name)
+		}
+	}
+	if refused(first) || refused(renewed) {
+		t.Error("the server is refused")
+	}
+	if n := h.getNode(first.id); n.CertSerial != pki.Serial(renewed.cert) || n.PrevCertSerial == nil || *n.PrevCertSerial != pki.Serial(first.cert) || !n.CertExpiresAt.Equal(renewed.cert.NotAfter) {
+		t.Errorf("the node is %+v", n)
+	}
+
+	// The server that the database was put back on keeps the one that it has.
+	other := h.enroll(h.token(nodev1.NodeRole_NODE_ROLE_WEB), "web-2")
+	if err := h.st.Tx(bg, func(q *db.Queries) error {
+		for name, bad := range map[string][]byte{"another server's": other.cert.Raw, "the authority's": h.svc.CA().Raw, "none": []byte("x")} {
+			if err := h.svc.KeepCertificate(bg, q, enrolled.id, bad); err == nil {
+				t.Errorf("a certificate was kept that is %s", name)
+			}
+		}
+		return h.svc.KeepCertificate(bg, q, enrolled.id, later.cert.Raw)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if refused(later) || !refused(renewed) {
+		t.Error("the one that it has is not the only one")
+	}
+
+	// A server that takes a node's place gets one of its own.
+	var fresh node
+	if err := h.st.Tx(bg, func(q *db.Queries) error {
+		key, cert, err := h.svc.NewCertificate(bg, q, first.id)
+		fresh = node{id: first.id, key: key, cert: cert, ca: first.ca}
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if refused(fresh) || !refused(first) || !refused(later) {
+		t.Error("the new certificate is not the only one")
+	}
+	if err := h.st.Tx(bg, func(q *db.Queries) error {
+		_, _, err := h.svc.NewCertificate(bg, q, uuid.New())
+		return err
+	}); err == nil {
+		t.Error("a server that is not there got a certificate")
 	}
 }
 

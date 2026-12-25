@@ -12,8 +12,9 @@
 //   - a seccomp filter refuses mknod and mknodat, so that the account cannot
 //     make named pipes that would block the web server (ADR-0017).
 //
-// Services (PHP, applications, cron jobs) get the same view from systemd's
-// sandboxing options instead.
+// PHP-FPM gets a similar view from systemd's sandboxing options instead.
+// A project's apps, workers and scheduled jobs run in the cage, inside a
+// systemd service (ADR-0025).
 package cage
 
 import (
@@ -43,19 +44,26 @@ type Options struct {
 	// input into the caller's terminal.
 	Interactive bool
 	// Env holds variables to pass in, such as TERM and LANG. HOME, USER,
-	// LOGNAME, SHELL and PATH are always set.
+	// LOGNAME and SHELL are always set, and PATH when Env has none.
 	Env map[string]string
+	// Dir is the folder the command starts in: the home, or a folder in it.
+	// Empty means the home.
+	Dir string
 	// Root is the host's file system root, "/" when empty. Tests set it.
 	Root string
 }
 
 // Plan is a bubblewrap command line. Args refer to file descriptors 3, 4,
 // and so on, whose content is in Files: the caller passes them to
-// bubblewrap as extra files, in order.
+// bubblewrap as extra files, in order. Args end with "--" and Command.
 type Plan struct {
-	Args  []string
-	Files [][]byte
+	Args    []string
+	Files   [][]byte
+	Command []string
 }
+
+// Options returns the arguments before "--" and the command.
+func (p *Plan) Options() []string { return p.Args[:len(p.Args)-1-len(p.Command)] }
 
 // etcFiles are the parts of /etc that a shell needs, shown read-only when
 // the host has them. Anything else in /etc, such as shadow, ssh host keys
@@ -69,9 +77,20 @@ var etcFiles = []string{
 	"ssl", "terminfo", "timezone", "vim", "vimrc", "wgetrc",
 }
 
+// shared are folders of programs that the cage shows read-only when the
+// host has them: the runtimes Innkeeper installs for processes (ADR-0025),
+// and on AlmaLinux Remi's PHP versions with their settings, whose
+// command-line programs processes and terminals may run.
+var shared = []string{"/opt/innkeeper/runtimes", "/opt/remi", "/etc/opt/remi"}
+
 // sockets are directories of local database sockets, shown read-only:
 // connecting to a socket needs no write access to its mount.
-var sockets = []string{"/run/mysqld", "/run/postgresql", "/var/lib/mysql/mysql.sock"}
+var sockets = []string{"/run/mysqld", "/run/postgresql"}
+
+// oldSocket is where programs on AlmaLinux look for MariaDB's socket: a link
+// into one of the folders above, which the cage has too. A cage that showed the
+// socket itself would keep the one of before when MariaDB restarts.
+const oldSocket = "/var/lib/mysql/mysql.sock"
 
 // topLinks are the top-level directories that merged-/usr systems (Ubuntu
 // 24.04 and AlmaLinux 9) make links into /usr.
@@ -126,22 +145,31 @@ func Build(a Account, cmd []string, o Options) (*Plan, error) {
 	for _, f := range etcFiles {
 		add("--ro-bind-try", "/etc/"+f, "/etc/"+f)
 	}
+	for _, d := range shared {
+		add("--ro-bind-try", d, d)
+	}
 	add("--file", file(Passwd(a)), "/etc/passwd")
 	add("--file", file(Group(a)), "/etc/group")
 
 	// Private kernel views and temporary directories.
 	add("--proc", "/proc", "--dev", "/dev")
 	add("--tmpfs", "/tmp", "--tmpfs", "/var/tmp", "--tmpfs", "/run")
+	// Where many programs still look for sockets, such as Ubuntu's PHP for
+	// MariaDB's.
+	add("--symlink", "/run", "/var/run")
 	for _, s := range sockets {
 		if reachable(path.Join(root, s)) {
 			add("--ro-bind-try", s, s)
 		}
 	}
-	// The account's own runtime directory, which pam_systemd makes for a
-	// login. Tools such as rootless podman keep state there and record its
-	// path, so it must be the same inside the cage as outside.
-	run := RuntimeDir(a)
-	add("--bind-try", run, run)
+	if to, err := os.Readlink(path.Join(root, oldSocket)); err == nil && slices.Contains(sockets, path.Dir(to)) {
+		add("--symlink", to, oldSocket)
+	}
+	// A runtime directory of the cage's own, at the usual path, in the
+	// cage's private /run. The account's real one is not shown: a systemd
+	// user manager would keep its sockets there, and through them start
+	// programs outside the cage (ADR-0024, decision 3).
+	add("--dir", RuntimeDir(a))
 	// The account's own cgroup, read-only, where tools look for their
 	// limits (Node.js and Java size their heaps from memory.max; podman
 	// checks the cgroup version). Other accounts' cgroups are not shown.
@@ -150,7 +178,14 @@ func Build(a Account, cmd []string, o Options) (*Plan, error) {
 	// The account's home and nothing else under its parent.
 	add("--tmpfs", path.Dir(a.Home))
 	add("--bind", a.Home, a.Home)
-	add("--chdir", a.Home)
+	dir := a.Home
+	if o.Dir != "" {
+		if !InHome(a, o.Dir) {
+			return nil, fmt.Errorf("cage: the folder %q is not in the home %s", o.Dir, a.Home)
+		}
+		dir = o.Dir
+	}
+	add("--chdir", dir)
 
 	// A clean environment.
 	add("--clearenv")
@@ -164,7 +199,9 @@ func Build(a Account, cmd []string, o Options) (*Plan, error) {
 	env["USER"] = a.Name
 	env["LOGNAME"] = a.Name
 	env["SHELL"] = a.Shell
-	env["PATH"] = "/usr/local/bin:/usr/bin:/bin"
+	if env["PATH"] == "" {
+		env["PATH"] = DefaultPath
+	}
 	for _, k := range slices.Sorted(maps.Keys(env)) {
 		add("--setenv", k, env[k])
 	}
@@ -175,7 +212,17 @@ func Build(a Account, cmd []string, o Options) (*Plan, error) {
 	}
 	add("--")
 	add(cmd...)
+	p.Command = cmd
 	return p, nil
+}
+
+// DefaultPath is the cage's PATH, unless the caller gives one.
+const DefaultPath = "/usr/local/bin:/usr/bin:/bin"
+
+// InHome reports whether dir is the account's home or a folder in it, as a
+// clean absolute path.
+func InHome(a Account, dir string) bool {
+	return path.IsAbs(dir) && path.Clean(dir) == dir && (dir == a.Home || strings.HasPrefix(dir, a.Home+"/"))
 }
 
 func (a Account) check() error {

@@ -7,6 +7,7 @@ import {
   AccountSchema,
   AccountState,
   HostingService,
+  KeepAccountResponseSchema,
   LimitsSchema,
   ListAccountsResponseSchema,
   RemoveAccountResponseSchema,
@@ -62,16 +63,33 @@ const old = create(AccountSchema, {
   createdAt: created,
 });
 
-function server(onUpdate = vi.fn(), onRemove = vi.fn()) {
+const leaving = create(AccountSchema, {
+  ...shop,
+  id: "a4",
+  name: "leaving",
+  state: AccountState.LAST_BACKUP,
+});
+
+function server(
+  onUpdate = vi.fn(),
+  onRemove = vi.fn(),
+  accounts = [blog, old, shop],
+  backedUp = false,
+  onKeep = vi.fn(),
+) {
   return createRouterTransport(({ service }) => {
     service(HostingService, {
-      listAccounts: () => create(ListAccountsResponseSchema, { accounts: [blog, old, shop] }),
+      listAccounts: () => create(ListAccountsResponseSchema, { accounts, backedUp }),
+      keepAccount: (req) => {
+        onKeep(req.id);
+        return create(KeepAccountResponseSchema, {});
+      },
       updateAccount: (req: UpdateAccountRequest) => {
         onUpdate(req);
         return create(UpdateAccountResponseSchema, { account: shop });
       },
       removeAccount: (req) => {
-        onRemove(req.id);
+        onRemove(req);
         return create(RemoveAccountResponseSchema, {});
       },
     });
@@ -79,11 +97,15 @@ function server(onUpdate = vi.fn(), onRemove = vi.fn()) {
 }
 
 function renderList(canManage: boolean, onUpdate = vi.fn(), onRemove = vi.fn()) {
+  renderFrom(server(onUpdate, onRemove), canManage);
+}
+
+function renderFrom(transport: ReturnType<typeof server>, canManage = true) {
   renderWithApi(
     <StepUpProvider>
       <AccountList canManage={canManage} />
     </StepUpProvider>,
-    server(onUpdate, onRemove),
+    transport,
   );
 }
 
@@ -154,14 +176,64 @@ describe("AccountList", () => {
     renderList(true, vi.fn(), onRemove);
     fireEvent.click(await screen.findByRole("button", { name: "Remove shop" }));
     expect(
-      screen.getByText(/deletes its Linux user and its home directory on web-1/),
+      screen.getByText(
+        /deletes its Linux user and its home directory on web-1.*no place for backups/,
+      ),
     ).toBeInTheDocument();
+    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Keep" }));
     expect(onRemove).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: "Remove shop" }));
     fireEvent.click(screen.getByRole("button", { name: "Remove shop" }));
-    await waitFor(() => expect(onRemove).toHaveBeenCalledWith("a1"));
+    await waitFor(() => expect(onRemove).toHaveBeenCalledTimes(1));
+    expect(onRemove.mock.calls[0]?.[0]).toMatchObject({
+      id: "a1",
+      skipLastBackup: false,
+      deleteBackups: false,
+    });
+  });
+
+  it("asks what is to become of the backups", async () => {
+    const onRemove = vi.fn();
+    renderFrom(server(vi.fn(), onRemove, [shop], true));
+    for (const [choice, want] of [
+      [undefined, { skipLastBackup: false, deleteBackups: false }],
+      [/^Remove it now(?!,)/, { skipLastBackup: true, deleteBackups: false }],
+      [/^Remove it now, with its backups/, { skipLastBackup: false, deleteBackups: true }],
+    ] as const) {
+      onRemove.mockClear();
+      fireEvent.click(await screen.findByRole("button", { name: "Remove shop" }));
+      expect(screen.getByRole("radio", { name: /^Back it up a last time first/ })).toBeChecked();
+      if (choice) fireEvent.click(screen.getByRole("radio", { name: choice }));
+      fireEvent.click(screen.getByRole("button", { name: "Remove shop" }));
+      await waitFor(() => expect(onRemove).toHaveBeenCalledTimes(1));
+      expect(onRemove.mock.calls[0]?.[0]).toMatchObject(want);
+      await waitFor(() => expect(screen.queryByRole("radio")).not.toBeInTheDocument());
+    }
+  });
+
+  it("keeps an account that waits for its last backup, or removes it now", async () => {
+    const onKeep = vi.fn();
+    const onRemove = vi.fn();
+    renderFrom(server(vi.fn(), onRemove, [leaving], true, onKeep));
+    const li = await item("leaving");
+    expect(within(li).getByText("Last backup")).toBeInTheDocument();
+    expect(within(li).getByText(/backed up a last time/)).toBeInTheDocument();
+    expect(within(li).queryByRole("button", { name: /Change/ })).not.toBeInTheDocument();
+    fireEvent.click(within(li).getByRole("button", { name: "Keep leaving" }));
+    await waitFor(() => expect(onKeep).toHaveBeenCalledWith("a4"));
+    fireEvent.click(within(li).getByRole("button", { name: "Remove leaving now" }));
+    expect(within(li).getAllByRole("radio")).toHaveLength(2);
+    fireEvent.click(within(li).getByRole("button", { name: "Remove leaving" }));
+    await waitFor(() => expect(onRemove).toHaveBeenCalledTimes(1));
+    expect(onRemove.mock.calls[0]?.[0]).toMatchObject({ skipLastBackup: true });
+  });
+
+  it("says why an account was not removed", async () => {
+    const stayed = create(AccountSchema, { ...shop, removalProblem: "No space." });
+    renderFrom(server(vi.fn(), vi.fn(), [stayed], true));
+    expect(await screen.findByText(/shop was not removed\. No space\./)).toBeInTheDocument();
   });
 
   it("offers only removal when the server is gone", async () => {

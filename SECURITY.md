@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Innkeeper has no release yet. Until 1.0, only the latest release will receive security fixes.
+Until 1.0, only the newest release gets security fixes. Every release can be installed over the one before it, so please update: see [What "alpha" means](docs/alpha.md#updates).
 
 ## Reporting a vulnerability
 

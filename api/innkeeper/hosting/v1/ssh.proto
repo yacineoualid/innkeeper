@@ -1,0 +1,97 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.hosting.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+
+// SshKeyService manages the SSH keys that sign in as a project's user on
+// its server, for SSH and SFTP (ADR-0024). Keys belong to the project:
+// anyone who manages it adds or removes them, and each shows who added it.
+service SshKeyService {
+  // ListSshKeys returns a project's keys, oldest first, and how to connect.
+  // With added_by instead, it returns the keys that a person added, on
+  // every project that is not removed.
+  rpc ListSshKeys(ListSshKeysRequest) returns (ListSshKeysResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
+  // AddSshKey adds a public key to a project. A key grants lasting access
+  // outside the panel, so it needs a recent passkey.
+  rpc AddSshKey(AddSshKeyRequest) returns (AddSshKeyResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // RemoveSshKey removes a key. It stops signing in once the server has
+  // applied the change.
+  rpc RemoveSshKey(RemoveSshKeyRequest) returns (RemoveSshKeyResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+}
+
+// SshKey is a public key that signs in as a project's user.
+message SshKey {
+  string id = 1;
+  string project_id = 2;
+  // The project's name, which is also its user's name on the server.
+  string project_name = 3;
+  // A name for people, such as "Ada's laptop".
+  string name = 4;
+  // The key's type, such as ssh-ed25519.
+  string type = 5;
+  // The SHA-256 fingerprint, as ssh-keygen -l shows it: SHA256:….
+  string fingerprint = 6;
+  google.protobuf.Timestamp created_at = 7;
+  // Who added it: a name, or an email address; empty once they are gone.
+  string created_by = 8;
+}
+
+// SshConnection is how to connect to a project's user.
+message SshConnection {
+  // The user on the server: the project's name.
+  string user = 1;
+  // The server's public address, from the settings; empty when it has
+  // none.
+  string host = 2;
+  // sshd's port on the server, as its agent reports it; 22 when it has not
+  // said.
+  uint32 port = 3;
+  // The server's SSH host keys' fingerprints, such as "ED25519 SHA256:…",
+  // to check on the first connection.
+  repeated string host_keys = 4;
+}
+
+message ListSshKeysRequest {
+  // One of the two.
+  string project_id = 1;
+  // A person's user ID.
+  string added_by = 2;
+}
+
+message ListSshKeysResponse {
+  repeated SshKey keys = 1;
+  // With project_id only.
+  SshConnection connection = 2;
+}
+
+message AddSshKeyRequest {
+  string project_id = 1;
+  // 1 to 64 characters, without control characters.
+  string name = 2;
+  // One public key, as in an authorized_keys file or a .pub file:
+  // Ed25519, ECDSA, a FIDO security key, or RSA of at least 2048 bits.
+  // Options before the key and its comment are dropped.
+  string public_key = 3;
+}
+
+message AddSshKeyResponse {
+  SshKey key = 1;
+}
+
+message RemoveSshKeyRequest {
+  string id = 1;
+}
+
+message RemoveSshKeyResponse {}

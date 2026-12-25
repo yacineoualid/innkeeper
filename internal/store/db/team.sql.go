@@ -45,6 +45,25 @@ func (q *Queries) DeleteMembership(ctx context.Context, arg DeleteMembershipPara
 	return result.RowsAffected(), nil
 }
 
+const firstMemberWithRole = `-- name: FirstMemberWithRole :one
+SELECT u.email
+FROM memberships m
+JOIN users u ON u.id = m.user_id
+JOIN organizations o ON o.id = m.organization_id
+WHERE o.kind = 'host' AND m.role = $1 AND u.disabled_at IS NULL
+ORDER BY m.created_at, u.id
+LIMIT 1
+`
+
+// The email address of who has had a role in the host organisation the longest
+// and can sign in.
+func (q *Queries) FirstMemberWithRole(ctx context.Context, role string) (string, error) {
+	row := q.db.QueryRow(ctx, firstMemberWithRole, role)
+	var email string
+	err := row.Scan(&email)
+	return email, err
+}
+
 const getHostOrganization = `-- name: GetHostOrganization :one
 
 SELECT id, name, kind, created_at FROM organizations WHERE kind = 'host'

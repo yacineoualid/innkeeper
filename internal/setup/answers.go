@@ -51,7 +51,6 @@ var labels = map[string]string{
 	"identity.hostname":            "Host name",
 	"identity.public_ipv4":         "Public IPv4 address",
 	"identity.public_ipv6":         "Public IPv6 address",
-	"identity.panel_domain":        "Panel domain",
 	"identity.nameservers":         "Nameservers",
 	"identity.nameserver_names":    "Nameservers",
 	"identity.acme_email":          "Contact email for certificates",
@@ -65,6 +64,9 @@ var labels = map[string]string{
 	"backups.remote.port":          "Port",
 	"backups.remote.user":          "Remote user",
 	"backups.remote.path":          "Remote path",
+	"backups.keep.days":            "Keep every backup",
+	"backups.keep.weeks":           "Then one a week",
+	"backups.keep.months":          "Then one a month",
 	"business.legal_name":          "Legal name",
 	"business.address":             "Address",
 	"business.country":             "Country",
@@ -79,6 +81,12 @@ var labels = map[string]string{
 	"ai.base_url":                  "Base URL",
 	"s3_secret_key":                "Secret key",
 	"ai_key":                       "API key",
+	"email.host":                   "Relay",
+	"email.port":                   "Port",
+	"email.sender":                 "Sender",
+	"email.user":                   "User name",
+	"smtp_password":                "Password",
+	"watchdog_url":                 "Watchdog",
 }
 
 func fieldError(path, format string, args ...any) *FieldError {
@@ -166,6 +174,12 @@ func clean(in *setupv1.SetupAnswers) (*setupv1.SetupAnswers, error) {
 	if a.Ai, err = cleanAI(a.GetAi()); err != nil {
 		return nil, err
 	}
+	if a.Email, err = cleanEmail(a.GetEmail()); err != nil {
+		return nil, err
+	}
+	if a.WatchdogUrl, err = cleanWatchdog(a.GetWatchdogUrl()); err != nil {
+		return nil, err
+	}
 	return a, nil
 }
 
@@ -198,9 +212,8 @@ func cleanIdentity(in *setupv1.ServerIdentity) (*setupv1.ServerIdentity, error) 
 	if id.PublicIpv6, err = address("identity.public_ipv6", id.GetPublicIpv6(), false); err != nil {
 		return nil, err
 	}
-	if id.PanelDomain, err = hostName("identity.panel_domain", id.GetPanelDomain()); err != nil {
-		return nil, err
-	}
+	// The installer's to set, not an answer.
+	id.PanelDomain = ""
 	if err := checkEnum("identity.nameservers", id.GetNameservers()); err != nil {
 		return nil, err
 	}
@@ -267,7 +280,24 @@ func cleanBackups(in *setupv1.Backups) (*setupv1.Backups, error) {
 			return nil, err
 		}
 	}
-	return b, nil
+	return b, cleanKeep(b)
+}
+
+// cleanKeep checks how long backups are kept. Without days nothing is said, and
+// the defaults apply.
+func cleanKeep(b *setupv1.Backups) error {
+	k := b.GetKeep()
+	switch {
+	case k.GetDays() == 0 && k.GetWeeks() == 0 && k.GetMonths() == 0:
+		b.Keep = nil
+	case k.GetDays() < 1 || k.GetDays() > 366:
+		return fieldError("backups.keep.days", "enter a number of days from 1 to 366")
+	case k.GetWeeks() > 260:
+		return fieldError("backups.keep.weeks", "enter a number of weeks up to 260")
+	case k.GetMonths() > 120:
+		return fieldError("backups.keep.months", "enter a number of months up to 120")
+	}
+	return nil
 }
 
 func cleanBusiness(in *setupv1.Business) (*setupv1.Business, error) {
@@ -456,14 +486,8 @@ func issues(a *setupv1.SetupAnswers, set *setupv1.SecretsSet) []*setupv1.SetupIs
 
 	id := a.GetIdentity()
 	const identity = setupv1.SetupStep_SETUP_STEP_IDENTITY
-	if id.GetHostname() == "" {
-		add(identity, "Enter the server's host name.")
-	}
 	if id.GetPublicIpv4() == "" && id.GetPublicIpv6() == "" {
 		add(identity, "Enter at least one public address.")
-	}
-	if id.GetPanelDomain() == "" {
-		add(identity, "Enter the panel's domain.")
 	}
 	switch id.GetNameservers() {
 	case setupv1.Nameservers_NAMESERVERS_UNSPECIFIED:
@@ -472,9 +496,6 @@ func issues(a *setupv1.SetupAnswers, set *setupv1.SecretsSet) []*setupv1.SetupIs
 		if len(id.GetNameserverNames()) < 2 {
 			add(identity, "Enter at least two nameservers.")
 		}
-	}
-	if id.GetAcmeEmail() == "" {
-		add(identity, "Enter a contact email for certificates.")
 	}
 
 	b := a.GetBackups()

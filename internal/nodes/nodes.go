@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"net/netip"
 	"sync"
 	"time"
 
@@ -65,15 +66,24 @@ type Config struct {
 type Service struct {
 	store *store.Store
 	ca    *pki.CA
-	cfg   Config
-	log   *slog.Logger
-	conns *registry
+	// keyring opens the secrets of the desired state as it is sent.
+	keyring *secrets.Keyring
+	cfg     Config
+	log     *slog.Logger
+	conns   *registry
 	// deleted holds what to do when a node confirms it removed an object,
 	// by kind.
 	deleted map[string]DeletedFunc
+	// ready is what to do when a node reports an object ready, by kind.
+	ready map[string]ReadyFunc
 	// onConnect runs when a node's stream opens, before its desired state
 	// is sent.
 	onConnect []ConnectFunc
+	// metrics keeps what nodes measure; nil forgets it.
+	metrics MetricsFunc
+	// signIns and wrongToken are told of attempts to sign in; nil forgets them.
+	signIns    SignInsFunc
+	wrongToken func(ctx context.Context, addr netip.Addr)
 
 	certMu     sync.Mutex
 	serverCert *tls.Certificate
@@ -101,7 +111,7 @@ func New(ctx context.Context, st *store.Store, keyring *secrets.Keyring, cfg Con
 	if err != nil {
 		return nil, err
 	}
-	return &Service{store: st, ca: ca, cfg: cfg, log: log, conns: newRegistry()}, nil
+	return &Service{store: st, ca: ca, keyring: keyring, cfg: cfg, log: log, conns: newRegistry()}, nil
 }
 
 // CA returns the installation's CA certificate.
@@ -380,6 +390,11 @@ func factsJSON(f *nodev1.NodeFacts) ([]byte, error) {
 		CgroupControllers: trimList(f.GetCgroupControllers()),
 		Supported:         f.GetSupported(),
 		Problems:          trimList(f.GetProblems()),
+		SshHostKeys:       trimList(f.GetSshHostKeys()),
+		SshPort:           f.GetSshPort(),
+	}
+	if c.SshPort > 65535 {
+		c.SshPort = 0
 	}
 	return protojson.Marshal(c)
 }

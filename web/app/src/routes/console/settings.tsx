@@ -21,7 +21,7 @@ function SettingsPage() {
       {can(me, Permission.SettingsRead) ? (
         <SettingsView
           canManage={can(me, Permission.SettingsManage)}
-          email={me?.user?.email ?? ""}
+          canTakeKit={can(me, Permission.RecoveryKit)}
         />
       ) : (
         <Notice tone="warning">Your role does not include settings.</Notice>

@@ -3,12 +3,18 @@
 package cage
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
+	"os/signal"
 	"os/user"
+	"path"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -34,9 +40,18 @@ type LaunchOptions struct {
 	Bwrap string
 	// Interactive keeps the terminal session, for a login shell.
 	Interactive bool
-	Stdin       io.Reader
-	Stdout      io.Writer
-	Stderr      io.Writer
+	// ShellCommand, if set, is run by the account's shell with -c, in place
+	// of cmd.
+	ShellCommand string
+	// Service, if set, runs a project's process as a systemd service: its
+	// command by the account's login shell, in place of cmd, in its folder
+	// and with its environment (ADR-0025). The launcher then passes the
+	// signals that stop a service (SIGTERM, SIGINT and SIGHUP) to the
+	// command's process group in the cage, and waits for it to finish.
+	Service *Service
+	Stdin   io.Reader
+	Stdout  io.Writer
+	Stderr  io.Writer
 }
 
 // Current returns the account that runs this process, with its login
@@ -77,7 +92,16 @@ func Launch(cmd []string, o LaunchOptions) (int, error) {
 			env[k] = v
 		}
 	}
-	plan, err := Build(a, cmd, Options{Interactive: o.Interactive, Env: env})
+	opts := Options{Interactive: o.Interactive, Env: env}
+	switch s := o.Service; {
+	case s != nil:
+		cmd = []string{a.Shell, "-l", "-c", s.line()}
+		maps.Copy(env, s.Env)
+		opts.Dir = s.Folder
+	case o.ShellCommand != "":
+		cmd = []string{a.Shell, "-c", o.ShellCommand}
+	}
+	plan, err := Build(a, cmd, opts)
 	if err != nil {
 		return 0, err
 	}
@@ -86,9 +110,39 @@ func Launch(cmd []string, o LaunchOptions) (int, error) {
 		bwrap = Bwrap
 	}
 
-	c := exec.Command(bwrap, plan.Args...) //nolint:gosec,noctx // a fixed program; the cage lasts as long as its command
+	// The options go to bubblewrap through a file, NUL-separated, and only
+	// the command on its command line, which other users may read: the
+	// environment can hold secrets. They are not put in bubblewrap's own
+	// environment either, where the dynamic loader would act on some, such
+	// as LD_PRELOAD, before the cage exists.
+	options := plan.Options()
+	var info *os.File
+	if o.Service != nil {
+		// bubblewrap writes the cage's first process here, through which
+		// stop signals reach the command.
+		r, w, err := os.Pipe()
+		if err != nil {
+			return 0, fmt.Errorf("cage: pipe: %w", err)
+		}
+		defer func() { _ = r.Close() }()
+		info = w
+		options = append(slices.Clip(options), "--info-fd", strconv.Itoa(3+len(plan.Files)+1))
+		// Caught from now on, and so never fatal to the launcher.
+		stop := make(chan os.Signal, 1)
+		signal.Notify(stop, stopSignals...)
+		defer func() { signal.Stop(stop); close(stop) }()
+		go forwardStops(r, stop)
+	}
+	var args bytes.Buffer
+	for _, arg := range options {
+		args.WriteString(arg)
+		args.WriteByte(0)
+	}
+	files := slices.Concat(plan.Files, [][]byte{args.Bytes()})
+	argv := append([]string{"--args", strconv.Itoa(2 + len(files)), "--"}, plan.Command...)
+	c := exec.Command(bwrap, argv...) //nolint:gosec,noctx // a fixed program; the cage lasts as long as its command
 	c.Stdin, c.Stdout, c.Stderr = o.Stdin, o.Stdout, o.Stderr
-	for i, content := range plan.Files {
+	for i, content := range files {
 		f, err := memfile(fmt.Sprintf("ik-cage-%d", i), content)
 		if err != nil {
 			return 0, err
@@ -96,7 +150,16 @@ func Launch(cmd []string, o LaunchOptions) (int, error) {
 		defer func() { _ = f.Close() }() // bubblewrap has its own copy
 		c.ExtraFiles = append(c.ExtraFiles, f)
 	}
-	err = c.Run()
+	if info != nil {
+		c.ExtraFiles = append(c.ExtraFiles, info)
+	}
+	err = c.Start()
+	if info != nil {
+		_ = info.Close() // bubblewrap's copy is the one left: its end is the end of the information
+	}
+	if err == nil {
+		err = c.Wait()
+	}
 	var exit *exec.ExitError
 	if errors.As(err, &exit) {
 		return exit.ExitCode(), nil
@@ -127,18 +190,86 @@ func memfile(name string, content []byte) (*os.File, error) {
 }
 
 // loginShell reads the user's shell from /etc/passwd, which os/user does
-// not report. A missing or nologin shell gives /bin/sh, so that commands
-// still run.
+// not report, for use inside the cage. Where the login shell is the cage
+// itself, or nologin, or missing, the cage runs bash, or /bin/sh where
+// there is no bash.
 func loginShell(name string) string {
+	fallback := Shell
+	if _, err := os.Stat(Shell); err != nil {
+		fallback = "/bin/sh"
+	}
 	b, err := os.ReadFile(passwdFile)
 	if err != nil {
-		return "/bin/sh"
+		return fallback
 	}
 	for l := range strings.SplitSeq(string(b), "\n") {
 		f := strings.Split(l, ":")
-		if len(f) == 7 && f[0] == name && strings.HasPrefix(f[6], "/") && !strings.HasSuffix(f[6], "nologin") {
+		if len(f) == 7 && f[0] == name && strings.HasPrefix(f[6], "/") &&
+			!strings.HasSuffix(f[6], "nologin") && path.Base(f[6]) != path.Base(Path) {
 			return f[6]
 		}
 	}
-	return "/bin/sh"
+	return fallback
+}
+
+// stopSignals are the signals that the launcher passes on to a service's
+// command.
+var stopSignals = []os.Signal{unix.SIGTERM, unix.SIGINT, unix.SIGHUP}
+
+// forwardStops passes stop signals on to the command in the cage. It reads
+// the cage's first process from bubblewrap's information, as systemd's
+// signals reach only the launcher (KillMode=mixed): the cage's first
+// process ignores them, as a PID namespace's init does, and bubblewrap
+// would end the cage at once if they reached it. The command is the
+// first process's child, the leader of its own session and group.
+func forwardStops(info io.Reader, stop <-chan os.Signal) {
+	var cage struct {
+		ChildPID int `json:"child-pid"`
+	}
+	b, _ := io.ReadAll(io.LimitReader(info, 64<<10))
+	if err := json.Unmarshal(b, &cage); err != nil || cage.ChildPID <= 0 {
+		for range stop { // no cage: the launcher ends with bubblewrap
+		}
+		return
+	}
+	for sig := range stop {
+		if pid := childOf(cage.ChildPID); pid > 0 {
+			s, _ := sig.(unix.Signal)
+			if unix.Kill(-pid, s) != nil {
+				_ = unix.Kill(pid, s)
+			}
+		}
+	}
+}
+
+// childOf returns the first child of a process, or 0.
+func childOf(pid int) int {
+	p := strconv.Itoa(pid)
+	if b, err := os.ReadFile("/proc/" + p + "/task/" + p + "/children"); err == nil { //nolint:gosec // a process's file in /proc
+		if f := strings.Fields(string(b)); len(f) > 0 {
+			n, _ := strconv.Atoi(f[0])
+			return n
+		}
+		return 0
+	}
+	// Kernels without CONFIG_PROC_CHILDREN: each process's parent.
+	entries, _ := os.ReadDir("/proc")
+	for _, e := range entries {
+		n, err := strconv.Atoi(e.Name())
+		if err != nil {
+			continue
+		}
+		b, err := os.ReadFile("/proc/" + e.Name() + "/stat") //nolint:gosec // a process's file in /proc
+		if err != nil {
+			continue
+		}
+		// pid (comm) state ppid ...: comm may hold spaces and parentheses.
+		s := string(b)
+		if i := strings.LastIndexByte(s, ')'); i >= 0 {
+			if f := strings.Fields(s[i+1:]); len(f) > 1 && f[1] == p {
+				return n
+			}
+		}
+	}
+	return 0
 }

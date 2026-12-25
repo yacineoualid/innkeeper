@@ -54,6 +54,18 @@ enum NodeRole {
   NODE_ROLE_GATEWAY = 11;
 }
 
+// ServerService is a service of a node that its projects need.
+enum ServerService {
+  SERVER_SERVICE_UNSPECIFIED = 0;
+  // The edge, which answers for all sites.
+  SERVER_SERVICE_EDGE = 1;
+  // Apache, for sites with PHP.
+  SERVER_SERVICE_WEB_SERVER = 2;
+  SERVER_SERVICE_MARIADB = 3;
+  // The projects' PostgreSQL, not the control plane's.
+  SERVER_SERVICE_POSTGRESQL = 4;
+}
+
 // NodeStatus says whether the control plane hears from a node.
 enum NodeStatus {
   NODE_STATUS_UNSPECIFIED = 0;
@@ -149,6 +161,11 @@ message NodeFacts {
   // missing otherwise.
   bool supported = 11;
   repeated string problems = 12;
+  // The SSH host keys' fingerprints, as ssh-keygen -l shows them, such as
+  // "ED25519 SHA256:…", for people to check on their first connection.
+  repeated string ssh_host_keys = 13;
+  // The port sshd listens on; 0 when the server has no sshd settings.
+  uint32 ssh_port = 14;
 }
 
 // JoinToken describes a token that can still enrol a server. Its secret is

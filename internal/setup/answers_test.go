@@ -79,7 +79,6 @@ func TestClean(t *testing.T) {
 			Hostname:        "host1.example.com",
 			PublicIpv4:      "192.0.2.10",
 			PublicIpv6:      "2001:db8::10",
-			PanelDomain:     "panel.example.com",
 			Nameservers:     setupv1.Nameservers_NAMESERVERS_OWN,
 			NameserverNames: []string{"ns1.example.com", "ns2.example.com"},
 			AcmeEmail:       "admin@example.com",
@@ -179,7 +178,7 @@ func complete() *setupv1.SetupAnswers {
 		Purpose:      setupv1.Purpose_PURPOSE_OWN,
 		HostingModel: setupv1.HostingModel_HOSTING_MODEL_SINGLE,
 		Identity: &setupv1.ServerIdentity{
-			Hostname: "host1.example.com", PublicIpv4: "192.0.2.10", PanelDomain: "panel.example.com",
+			Hostname: "host1.example.com", PublicIpv4: "192.0.2.10",
 			Nameservers: setupv1.Nameservers_NAMESERVERS_EXTERNAL, AcmeEmail: "admin@example.com",
 		},
 		Backups: &setupv1.Backups{Target: setupv1.BackupTarget_BACKUP_TARGET_NONE},
@@ -290,7 +289,7 @@ func TestCompleteSteps(t *testing.T) {
 		t.Errorf("completeSteps = %v", got)
 	}
 	a.Purpose = setupv1.Purpose_PURPOSE_COMMERCIAL
-	a.Identity.AcmeEmail = ""
+	a.Identity.PublicIpv4 = ""
 	got := completeSteps(a, &setupv1.SecretsSet{})
 	if slices.Contains(got, setupv1.SetupStep_SETUP_STEP_BUSINESS) || slices.Contains(got, setupv1.SetupStep_SETUP_STEP_IDENTITY) ||
 		!slices.Contains(got, setupv1.SetupStep_SETUP_STEP_PURPOSE) {

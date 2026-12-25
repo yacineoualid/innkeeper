@@ -16,7 +16,7 @@ Every member of staff has one role. A role is a fixed set of permissions; custom
 | Support | yes | | | | |
 | Auditor | yes | | yes | yes | |
 
-The roles will gain more permissions as servers, hosting accounts and billing arrive. The first administrator is an owner. Keep at least two owners, so losing one person does not leave nobody able to manage the staff.
+What a role may do with servers, hosting accounts, backups and the rest is in the guide of each. The first administrator is an owner. Keep at least two owners, so losing one person does not leave nobody able to manage the staff.
 
 The menu shows only the sections your role allows. Jobs are covered in [Background jobs](background-jobs.md), servers in [Servers](servers.md).
 
@@ -26,7 +26,7 @@ You need the owner role.
 
 1. Open **Staff and roles**.
 2. Under **Invitations**, enter the person's email address, choose a role, then choose **Invite**.
-3. Copy the **invitation link** and send it to them over a channel you trust, such as your team chat. Innkeeper cannot send email yet.
+3. Copy the **invitation link** and send it to them over a channel you trust, such as your team chat. Innkeeper does not send invitations by email.
 
 The link works **once**, for **7 days**. Inviting the same address again cancels the earlier link. To cancel a link, choose **Cancel invitation** next to it. Anyone who has the link can use it, so cancel it if it may have leaked.
 

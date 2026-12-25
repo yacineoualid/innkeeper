@@ -202,6 +202,17 @@ func TestChecks(t *testing.T) {
 			},
 		},
 		{
+			name: "an upgrade on a disk that fills up",
+			sys:  healthy().with(joined("127.0.0.1:8444"), map[string]string{"df": dfOutput(104857600, 5242880)}),
+			want: []string{"warn  5.0 GiB free on /: 10 GB or more is recommended.", "0 failure(s)"},
+		},
+		{
+			name: "an upgrade on a full disk",
+			sys:  healthy().with(joined("127.0.0.1:8444"), map[string]string{"df": dfOutput(104857600, 524288)}),
+			code: 1,
+			want: []string{"FAIL  0.5 GiB free on /: an upgrade needs at least 1 GB.", "1 failure(s)"},
+		},
+		{
 			name: "warnings",
 			sys: healthy().with(
 				map[string]string{"proc/meminfo": "MemTotal:        3000000 kB\n"},
@@ -389,11 +400,36 @@ func TestArguments(t *testing.T) {
 		{[]string{"--public-url", "https://panel.example.com:8444", "--tls-cert", file, "--tls-key", file}, "port 8444 is the agents' port"},
 		{[]string{"--public-url", "https://panel.example.com:8443", "--tls-cert", file, "--tls-key", "/nonexistent"}, "--tls-key: cannot read /nonexistent"},
 		{[]string{"--public-url", "http://panel.example.com"}, "plain http works only on localhost"},
+		{[]string{"--public-url", "https://panel.example.com", "--tls-cert", file, "--tls-key", file}, "or --domain panel.example.com for port 443"},
+		{[]string{"--domain"}, "--domain needs a value"},
+		{[]string{"--domain", "https://panel.example.com"}, "is not a name such as panel.example.com"},
+		{[]string{"--domain", "panel.example.com:8443"}, "is not a name such as panel.example.com"},
+		{[]string{"--domain", "panel"}, "is not a name such as panel.example.com"},
+		{[]string{"--domain", "203.0.113.5"}, "is not a name such as panel.example.com"},
+		{[]string{"--domain", "-x.example.com"}, "is not a name such as panel.example.com"},
+		{[]string{"--domain", "a..example.com"}, "is not a name such as panel.example.com"},
+		{[]string{"--domain", "x.example.com;id"}, "is not a name such as panel.example.com"},
+		{[]string{"--domain", "panel.example.com", "--public-url", "https://panel.example.com"}, "--domain gets its certificate by itself"},
+		{[]string{"--domain", "panel.example.com", "--tls-cert", file, "--tls-key", file}, "--domain gets its certificate by itself"},
+		{[]string{"--domain", "panel.example.com", "--local"}, "--local is for a panel without an address"},
+		{[]string{"--join", token, "--domain", "panel.example.com"}, "--domain is for the main server"},
+		{[]string{"--join", token, "--local"}, "--local is for the main server"},
+		{[]string{"--restore", file, "--local"}, "--local is not for --restore"},
 		{[]string{"--public-url", "panel.example.com"}, "is not a URL"},
 		{[]string{"--agent-address", "panel.example.com"}, "is not host:port"},
 		{[]string{"--s3-secret-file", file}, "--s3-secret-file goes with --config"},
+		{[]string{"--smtp-password-file", file}, "--smtp-password-file goes with --config"},
 		{[]string{"--config", "/nonexistent"}, "--config: cannot read /nonexistent"},
 		{[]string{"--version", "latest"}, "is not a version"},
+		{[]string{"--restore", "/nonexistent"}, "--restore: cannot read /nonexistent"},
+		{[]string{"--restore", file, "--join", token}, "--restore is for the main server"},
+		{[]string{"--restore", file, "--public-url", "https://panel.example.com:8443"}, "--public-url is not for --restore"},
+		{[]string{"--restore", file, "--config", file}, "--config is not for --restore"},
+		{[]string{"--restore", file, "--smtp-password-file", file}, "--smtp-password-file goes with --config"},
+		{[]string{"--restore", file, "--tls-key", file}, "--tls-cert and --tls-key go together"},
+		{[]string{"--backups", "/mnt"}, "--backups goes with --restore"},
+		{[]string{"--s3-access-key", "x"}, "--s3-access-key goes with --restore"},
+		{[]string{"--yes"}, "--yes goes with --restore"},
 		{[]string{"--from", "/nonexistent"}, "is not a directory"},
 		{[]string{"--from", t.TempDir(), "--version", "v0.1.0"}, "leave it out with --from"},
 	} {
@@ -407,9 +443,49 @@ func TestArguments(t *testing.T) {
 	if code != 0 || !strings.Contains(out, "sudo bash install.sh --join TOKEN") {
 		t.Errorf("--help = %d %q", code, out)
 	}
+	if code, out := run(t, healthy(), "", "--check", "--restore", file, "--s3-secret-file", file, "--s3-access-key", "x", "--backups", "/mnt", "--tls-cert", file, "--tls-key", file, "--yes"); code != 0 {
+		t.Errorf("--restore with all that goes with it = %d %q", code, out)
+	}
+	for _, args := range [][]string{{"--local"}, {"--restore", file, "--domain", "localhost.localdomain"}} {
+		s := healthy().with(nil, map[string]string{"getent": "echo '93.184.216.34 STREAM'"})
+		if code, out := run(t, s, "", append([]string{"--check"}, args...)...); code != 0 {
+			t.Errorf("%v = %d %q", args, code, out)
+		}
+	}
 	// Plain http is fine on localhost, for an SSH tunnel.
 	if code, out := run(t, healthy(), "", "--check", "--public-url", "http://localhost:8443/"); code != 0 {
 		t.Errorf("--public-url http://localhost:8443/ = %d %q", code, out)
+	}
+}
+
+// TestDomain checks where the panel's name leads before anything is installed.
+func TestDomain(t *testing.T) {
+	for name, tt := range map[string]struct {
+		getent, ip string
+		code       int
+		want       string
+	}{
+		"nowhere": {"exit 2", "", 1, "FAIL  panel.example.com leads nowhere yet.\n        Add this record at your DNS provider, and run the installer again once it works:  panel.example.com  A  93.184.216.34\n"},
+		"nowhere, behind NAT": {
+			"exit 2", "echo '2: eth0    inet 10.0.0.5/24 brd 10.0.0.255 scope global eth0'", 1,
+			"panel.example.com  A  with this server's public IPv4 address",
+		},
+		"here": {"echo '93.184.216.34 STREAM panel.example.com'; echo '93.184.216.34 DGRAM'", "", 0, "pass  panel.example.com leads to this server"},
+		"here, and elsewhere over IPv6": {
+			"echo '93.184.216.34 STREAM'; echo '2001:db8::9 STREAM'", "", 0,
+			"warn  panel.example.com leads to 2001:db8::9, which this server does not have.",
+		},
+		"elsewhere": {"echo '93.184.216.99 STREAM'", "", 0, "warn  panel.example.com leads to 93.184.216.99, which this server does not have."},
+	} {
+		s := healthy().with(nil, map[string]string{"getent": `[ "$*" = "ahosts panel.example.com" ] || exit 9; ` + tt.getent})
+		if tt.ip != "" {
+			s = s.with(nil, map[string]string{"ip": tt.ip})
+		}
+		// Capitals and a final dot mean the same name.
+		code, out := run(t, s, "", "--check", "--domain", "Panel.Example.com.")
+		if code != tt.code || !strings.Contains(out, tt.want) {
+			t.Errorf("%s: %d %q, want %d and %q", name, code, out, tt.code, tt.want)
+		}
 	}
 }
 
@@ -463,6 +539,52 @@ eval "$(sed -n '/^verify_signature() {/,/^}/p; /^check_sums() {/,/^}/p' install.
 	}
 	args, _ := os.ReadFile(filepath.Join(bin, "args"))
 	return code, string(out), string(args)
+}
+
+// TestAptWaits: a new server updates itself in its first minutes. The
+// installer waits for that and says so; its log has what apt said.
+func TestAptWaits(t *testing.T) {
+	bash, err := exec.LookPath("bash")
+	if err != nil {
+		t.Skip("bash is not installed")
+	}
+	dir := t.TempDir()
+	install := func(says string) (string, string, string) {
+		t.Helper()
+		_ = os.Remove(filepath.Join(dir, "calls"))
+		for name, body := range map[string]string{"sleep": "", "apt-get": `echo "$LANG $LC_MESSAGES $*" >>"$DIR/calls"
+[ "$(wc -l <"$DIR/calls")" -gt 2 ] || { echo "` + says + `"; exit 100; }
+echo "All is there"`} {
+			if err := os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\n"+body+"\n"), 0o700); err != nil { //nolint:gosec // a fake command must be executable
+				t.Fatal(err)
+			}
+		}
+		cmd := exec.Command(bash, "-c", `set -euo pipefail
+LOG_FILE=$DIR/log
+: >"$LOG_FILE"
+say() { printf '%s\n' "$*"; }
+eval "$(sed -n '/^run() {/,/^}/p; /^apt_run() {/,/^}/p; /^apt_updated=/,/^}/p' install.sh)"
+run apt_get install curl`)
+		cmd.Env = []string{"PATH=" + dir + ":" + os.Getenv("PATH"), "DIR=" + dir, "LC_ALL=C.UTF-8"}
+		out, _ := cmd.CombinedOutput()
+		log, _ := os.ReadFile(filepath.Join(dir, "log"))
+		calls, _ := os.ReadFile(filepath.Join(dir, "calls"))
+		return string(out), string(log), string(calls)
+	}
+	out, log, calls := install("E: Could not get lock /var/lib/apt/lists/lock. It is held by process 7 (apt-get)")
+	if out != "Another program installs packages, such as this server's own updates. Waiting for it, for ten minutes at most.\n" {
+		t.Errorf("it says %q", out)
+	}
+	if !strings.Contains(log, "All is there") {
+		t.Errorf("its log: %q", log)
+	}
+	const update = "C.UTF-8 C -o DPkg::Lock::Timeout=600 -q update\n"
+	if !strings.HasPrefix(calls, strings.Repeat(update, 3)) || !strings.HasSuffix(calls, " install curl\n") || strings.Count(calls, "\n") != 4 {
+		t.Errorf("it called %q", calls)
+	}
+	if out, _, calls = install("E: Unable to locate package curl"); !strings.Contains(out, "Failed: apt_get install curl") || strings.Count(calls, "\n") != 2 {
+		t.Errorf("another error: %q, %q", out, calls)
+	}
 }
 
 func TestPackageChecks(t *testing.T) {

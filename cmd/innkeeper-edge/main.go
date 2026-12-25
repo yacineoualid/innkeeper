@@ -31,6 +31,8 @@ func main() {
 	flags.StringVar(&c.ACMEDirectory, "acme-directory", envOr("INNKEEPER_EDGE_ACME_DIRECTORY", c.ACMEDirectory), "the ACME CA's directory URL (INNKEEPER_EDGE_ACME_DIRECTORY)")
 	flags.StringVar(&c.ACMEEmail, "acme-email", os.Getenv("INNKEEPER_EDGE_ACME_EMAIL"), "the ACME account's contact email, until the control plane gives one (INNKEEPER_EDGE_ACME_EMAIL)")
 	flags.StringVar(&c.ACMERoot, "acme-root", os.Getenv("INNKEEPER_EDGE_ACME_ROOT"), "PEM file of the CA that signs the ACME server's certificate, for test CAs (INNKEEPER_EDGE_ACME_ROOT)")
+	flags.StringVar(&c.Panel, "panel", os.Getenv("INNKEEPER_EDGE_PANEL"), "host under which this edge serves the panel, such as panel.example.com (INNKEEPER_EDGE_PANEL)")
+	flags.StringVar(&c.PanelSocket, "panel-socket", c.PanelSocket, "the control plane's Unix socket for the edge")
 	flags.DurationVar(&c.MaxHold, "max-hold", c.MaxHold, "longest wait for a held site")
 	flags.StringVar(&c.LogLevel, "log-level", c.LogLevel, "log level: DEBUG, INFO, WARN or ERROR")
 	showVersion := flags.Bool("version", false, "print the version and exit")

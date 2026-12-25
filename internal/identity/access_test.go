@@ -4,6 +4,7 @@ package identity_test
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"slices"
 	"strings"
@@ -158,7 +159,7 @@ func TestCurrentUserRole(t *testing.T) {
 	me := b.me(t)
 	if me.GetRole() != "owner" || !slices.Equal(me.GetPermissions(), []string{
 		"staff.read", "staff.manage", "audit.read", "jobs.read", "jobs.manage", "nodes.read", "nodes.manage",
-		"hosting.read", "hosting.manage", "settings.read", "settings.manage",
+		"hosting.read", "hosting.manage", "settings.read", "settings.manage", "recovery.kit",
 	}) {
 		t.Errorf("GetCurrentUser = role %q, permissions %v", me.GetRole(), me.GetPermissions())
 	}
@@ -590,6 +591,10 @@ func TestTeamRules(t *testing.T) {
 
 func TestRecovery(t *testing.T) {
 	h := newHarness(t)
+	n := 0
+	if _, err := h.svc.IssueOwnerRecoveryURL(bg); !errors.Is(err, identity.ErrNoOwner) {
+		t.Fatalf("without an owner: %v", err)
+	}
 	b := h.browser()
 	h.createFirstAdmin(b)
 
@@ -597,7 +602,11 @@ func TestRecovery(t *testing.T) {
 		t.Fatalf("IssueRecoveryURL(unknown) = %v, want ErrUnknownAccount", err)
 	}
 	link := func() string {
+		// By the address, or as the first owner.
 		u, err := h.svc.IssueRecoveryURL(bg, "ADA@example.com")
+		if n++; n > 1 {
+			u, err = h.svc.IssueOwnerRecoveryURL(bg)
+		}
 		if err != nil {
 			t.Fatalf("IssueRecoveryURL: %v", err)
 		}
@@ -654,6 +663,38 @@ func TestRecovery(t *testing.T) {
 	wantCode(t, "expired recovery link", err, connect.CodeNotFound)
 
 	h.logged(t, audit.ActionRecoveryLinkIssued, audit.ActionRecoveryCompleted)
+}
+
+// TestWrongCredential shows which calls count as failed sign-ins (ADR-0029,
+// decision 12).
+func TestWrongCredential(t *testing.T) {
+	h := newHarness(t)
+	b := h.browser()
+	expect := func(what string, want int32, err error) {
+		t.Helper()
+		if err == nil {
+			t.Errorf("%s: accepted", what)
+		}
+		if got := h.wrong.Swap(0); got != want {
+			t.Errorf("%s: counted %d times, want %d", what, got, want)
+		}
+	}
+	_, _, err := b.beginFirstAdmin(t, "nonsense")
+	expect("a setup link", 1, err)
+	h.createFirstAdmin(b)
+	if got := h.wrong.Swap(0); got != 0 {
+		t.Errorf("the first administrator: counted %d times", got)
+	}
+	anon := h.browser()
+	_, err = anon.invite.GetInvitation(bg, &identityv1.GetInvitationRequest{Token: "nonsense"})
+	expect("an invitation", 1, err)
+	_, err = anon.recovery.GetRecovery(bg, &identityv1.GetRecoveryRequest{Token: base64.RawURLEncoding.EncodeToString(make([]byte, 32))})
+	expect("a recovery link", 1, err)
+	expect("a passkey that was never here", 1, h.browser().signIn(t, newPasskey([]byte("nobody"))))
+	_, err = anon.auth.GetCurrentUser(bg, &identityv1.GetCurrentUserRequest{})
+	expect("a call without a session", 0, err)
+	_, err = anon.auth.FinishSignIn(bg, &identityv1.FinishSignInRequest{CredentialJson: "{}"})
+	expect("an answer that is none", 0, err)
 }
 
 func TestAuditService(t *testing.T) {

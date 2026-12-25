@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/hosting/v1/hosting.proto.
  */
 export const file_innkeeper_hosting_v1_hosting: GenFile = /*@__PURE__*/
-  fileDesc("CiJpbm5rZWVwZXIvaG9zdGluZy92MS9ob3N0aW5nLnByb3RvEhRpbm5rZWVwZXIuaG9zdGluZy52MSJGCgZMaW1pdHMSEwoLY3B1X3BlcmNlbnQYASABKA0SFAoMbWVtb3J5X2J5dGVzGAIgASgEEhEKCXByb2Nlc3NlcxgDIAEoDSLEAgoHQWNjb3VudBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEgsKA3VpZBgDIAEoDRIMCgRob21lGAQgASgJEg8KB25vZGVfaWQYBSABKAkSEQoJbm9kZV9uYW1lGAYgASgJEiwKBmxpbWl0cxgHIAEoCzIcLmlubmtlZXBlci5ob3N0aW5nLnYxLkxpbWl0cxIxCgVzdGF0ZRgIIAEoDjIiLmlubmtlZXBlci5ob3N0aW5nLnYxLkFjY291bnRTdGF0ZRIOCgZyZWFzb24YCSABKAkSDwoHbWVzc2FnZRgKIAEoCRIuCgpjcmVhdGVkX2F0GAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgp1cGRhdGVkX2F0GAwgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJECgZTZXJ2ZXISCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIOCgZvbmxpbmUYAyABKAgSEAoIYWNjb3VudHMYBCABKAUiFQoTTGlzdEFjY291bnRzUmVxdWVzdCKsAQoUTGlzdEFjY291bnRzUmVzcG9uc2USLwoIYWNjb3VudHMYASADKAsyHS5pbm5rZWVwZXIuaG9zdGluZy52MS5BY2NvdW50Ei0KB3NlcnZlcnMYAiADKAsyHC5pbm5rZWVwZXIuaG9zdGluZy52MS5TZXJ2ZXISNAoOZGVmYXVsdF9saW1pdHMYAyABKAsyHC5pbm5rZWVwZXIuaG9zdGluZy52MS5MaW1pdHMiYwoUQ3JlYXRlQWNjb3VudFJlcXVlc3QSDAoEbmFtZRgBIAEoCRIPCgdub2RlX2lkGAIgASgJEiwKBmxpbWl0cxgDIAEoCzIcLmlubmtlZXBlci5ob3N0aW5nLnYxLkxpbWl0cyJHChVDcmVhdGVBY2NvdW50UmVzcG9uc2USLgoHYWNjb3VudBgBIAEoCzIdLmlubmtlZXBlci5ob3N0aW5nLnYxLkFjY291bnQiUAoUVXBkYXRlQWNjb3VudFJlcXVlc3QSCgoCaWQYASABKAkSLAoGbGltaXRzGAIgASgLMhwuaW5ua2VlcGVyLmhvc3RpbmcudjEuTGltaXRzIkcKFVVwZGF0ZUFjY291bnRSZXNwb25zZRIuCgdhY2NvdW50GAEgASgLMh0uaW5ua2VlcGVyLmhvc3RpbmcudjEuQWNjb3VudCIiChRSZW1vdmVBY2NvdW50UmVxdWVzdBIKCgJpZBgBIAEoCSIXChVSZW1vdmVBY2NvdW50UmVzcG9uc2Uq8QEKDEFjY291bnRTdGF0ZRIdChlBQ0NPVU5UX1NUQVRFX1VOU1BFQ0lGSUVEEAASGQoVQUNDT1VOVF9TVEFURV9XQUlUSU5HEAESGgoWQUNDT1VOVF9TVEFURV9BUFBMWUlORxACEhcKE0FDQ09VTlRfU1RBVEVfUkVBRFkQAxIaChZBQ0NPVU5UX1NUQVRFX0RFR1JBREVEEAQSGAoUQUNDT1VOVF9TVEFURV9GQUlMRUQQBRIaChZBQ0NPVU5UX1NUQVRFX1JFTU9WSU5HEAYSIAocQUNDT1VOVF9TVEFURV9TRVJWRVJfUkVNT1ZFRBAHMosECg5Ib3N0aW5nU2VydmljZRJ6CgxMaXN0QWNjb3VudHMSKS5pbm5rZWVwZXIuaG9zdGluZy52MS5MaXN0QWNjb3VudHNSZXF1ZXN0GiouaW5ua2VlcGVyLmhvc3RpbmcudjEuTGlzdEFjY291bnRzUmVzcG9uc2UiE5ACAdLzGAxob3N0aW5nLnJlYWQSfAoNQ3JlYXRlQWNjb3VudBIqLmlubmtlZXBlci5ob3N0aW5nLnYxLkNyZWF0ZUFjY291bnRSZXF1ZXN0GisuaW5ua2VlcGVyLmhvc3RpbmcudjEuQ3JlYXRlQWNjb3VudFJlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2USfAoNVXBkYXRlQWNjb3VudBIqLmlubmtlZXBlci5ob3N0aW5nLnYxLlVwZGF0ZUFjY291bnRSZXF1ZXN0GisuaW5ua2VlcGVyLmhvc3RpbmcudjEuVXBkYXRlQWNjb3VudFJlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2USgAEKDVJlbW92ZUFjY291bnQSKi5pbm5rZWVwZXIuaG9zdGluZy52MS5SZW1vdmVBY2NvdW50UmVxdWVzdBorLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlbW92ZUFjY291bnRSZXNwb25zZSIW0vMYDmhvc3RpbmcubWFuYWdl2PMYAULjAQoYY29tLmlubmtlZXBlci5ob3N0aW5nLnYxQgxIb3N0aW5nUHJvdG9QAVpHZ2l0aHViLmNvbS95YWNpbmVvdWFsaWQvaW5ua2VlcGVyL2dlbi9nby9pbm5rZWVwZXIvaG9zdGluZy92MTtob3N0aW5ndjGiAgNJSFiqAhRJbm5rZWVwZXIuSG9zdGluZy5WMcoCFElubmtlZXBlclxIb3N0aW5nXFYx4gIgSW5ua2VlcGVyXEhvc3RpbmdcVjFcR1BCTWV0YWRhdGHqAhZJbm5rZWVwZXI6Okhvc3Rpbmc6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options]);
+  fileDesc("CiJpbm5rZWVwZXIvaG9zdGluZy92MS9ob3N0aW5nLnByb3RvEhRpbm5rZWVwZXIuaG9zdGluZy52MSJGCgZMaW1pdHMSEwoLY3B1X3BlcmNlbnQYASABKA0SFAoMbWVtb3J5X2J5dGVzGAIgASgEEhEKCXByb2Nlc3NlcxgDIAEoDSLdAgoHQWNjb3VudBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEgsKA3VpZBgDIAEoDRIMCgRob21lGAQgASgJEg8KB25vZGVfaWQYBSABKAkSEQoJbm9kZV9uYW1lGAYgASgJEiwKBmxpbWl0cxgHIAEoCzIcLmlubmtlZXBlci5ob3N0aW5nLnYxLkxpbWl0cxIxCgVzdGF0ZRgIIAEoDjIiLmlubmtlZXBlci5ob3N0aW5nLnYxLkFjY291bnRTdGF0ZRIOCgZyZWFzb24YCSABKAkSDwoHbWVzc2FnZRgKIAEoCRIuCgpjcmVhdGVkX2F0GAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgp1cGRhdGVkX2F0GAwgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIXCg9yZW1vdmFsX3Byb2JsZW0YDSABKAkiRAoGU2VydmVyEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDgoGb25saW5lGAMgASgIEhAKCGFjY291bnRzGAQgASgFIhUKE0xpc3RBY2NvdW50c1JlcXVlc3QivwEKFExpc3RBY2NvdW50c1Jlc3BvbnNlEi8KCGFjY291bnRzGAEgAygLMh0uaW5ua2VlcGVyLmhvc3RpbmcudjEuQWNjb3VudBItCgdzZXJ2ZXJzGAIgAygLMhwuaW5ua2VlcGVyLmhvc3RpbmcudjEuU2VydmVyEjQKDmRlZmF1bHRfbGltaXRzGAMgASgLMhwuaW5ua2VlcGVyLmhvc3RpbmcudjEuTGltaXRzEhEKCWJhY2tlZF91cBgEIAEoCCJjChRDcmVhdGVBY2NvdW50UmVxdWVzdBIMCgRuYW1lGAEgASgJEg8KB25vZGVfaWQYAiABKAkSLAoGbGltaXRzGAMgASgLMhwuaW5ua2VlcGVyLmhvc3RpbmcudjEuTGltaXRzIkcKFUNyZWF0ZUFjY291bnRSZXNwb25zZRIuCgdhY2NvdW50GAEgASgLMh0uaW5ua2VlcGVyLmhvc3RpbmcudjEuQWNjb3VudCJQChRVcGRhdGVBY2NvdW50UmVxdWVzdBIKCgJpZBgBIAEoCRIsCgZsaW1pdHMYAiABKAsyHC5pbm5rZWVwZXIuaG9zdGluZy52MS5MaW1pdHMiRwoVVXBkYXRlQWNjb3VudFJlc3BvbnNlEi4KB2FjY291bnQYASABKAsyHS5pbm5rZWVwZXIuaG9zdGluZy52MS5BY2NvdW50IlQKFFJlbW92ZUFjY291bnRSZXF1ZXN0EgoKAmlkGAEgASgJEhYKDmRlbGV0ZV9iYWNrdXBzGAIgASgIEhgKEHNraXBfbGFzdF9iYWNrdXAYAyABKAgiJgoVUmVtb3ZlQWNjb3VudFJlc3BvbnNlEg0KBXdhaXRzGAEgASgIIiAKEktlZXBBY2NvdW50UmVxdWVzdBIKCgJpZBgBIAEoCSIVChNLZWVwQWNjb3VudFJlc3BvbnNlKs0CCgxBY2NvdW50U3RhdGUSHQoZQUNDT1VOVF9TVEFURV9VTlNQRUNJRklFRBAAEhkKFUFDQ09VTlRfU1RBVEVfV0FJVElORxABEhoKFkFDQ09VTlRfU1RBVEVfQVBQTFlJTkcQAhIXChNBQ0NPVU5UX1NUQVRFX1JFQURZEAMSGgoWQUNDT1VOVF9TVEFURV9ERUdSQURFRBAEEhgKFEFDQ09VTlRfU1RBVEVfRkFJTEVEEAUSGgoWQUNDT1VOVF9TVEFURV9SRU1PVklORxAGEiAKHEFDQ09VTlRfU1RBVEVfU0VSVkVSX1JFTU9WRUQQBxIdChlBQ0NPVU5UX1NUQVRFX0xBU1RfQkFDS1VQEAgSGwoXQUNDT1VOVF9TVEFURV9SRVNUT1JJTkcQCRIeChpBQ0NPVU5UX1NUQVRFX0RBVEFfTUlTU0lORxAKMoMFCg5Ib3N0aW5nU2VydmljZRJ6CgxMaXN0QWNjb3VudHMSKS5pbm5rZWVwZXIuaG9zdGluZy52MS5MaXN0QWNjb3VudHNSZXF1ZXN0GiouaW5ua2VlcGVyLmhvc3RpbmcudjEuTGlzdEFjY291bnRzUmVzcG9uc2UiE5ACAdLzGAxob3N0aW5nLnJlYWQSfAoNQ3JlYXRlQWNjb3VudBIqLmlubmtlZXBlci5ob3N0aW5nLnYxLkNyZWF0ZUFjY291bnRSZXF1ZXN0GisuaW5ua2VlcGVyLmhvc3RpbmcudjEuQ3JlYXRlQWNjb3VudFJlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2USfAoNVXBkYXRlQWNjb3VudBIqLmlubmtlZXBlci5ob3N0aW5nLnYxLlVwZGF0ZUFjY291bnRSZXF1ZXN0GisuaW5ua2VlcGVyLmhvc3RpbmcudjEuVXBkYXRlQWNjb3VudFJlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2USgAEKDVJlbW92ZUFjY291bnQSKi5pbm5rZWVwZXIuaG9zdGluZy52MS5SZW1vdmVBY2NvdW50UmVxdWVzdBorLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlbW92ZUFjY291bnRSZXNwb25zZSIW0vMYDmhvc3RpbmcubWFuYWdl2PMYARJ2CgtLZWVwQWNjb3VudBIoLmlubmtlZXBlci5ob3N0aW5nLnYxLktlZXBBY2NvdW50UmVxdWVzdBopLmlubmtlZXBlci5ob3N0aW5nLnYxLktlZXBBY2NvdW50UmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZULjAQoYY29tLmlubmtlZXBlci5ob3N0aW5nLnYxQgxIb3N0aW5nUHJvdG9QAVpHZ2l0aHViLmNvbS95YWNpbmVvdWFsaWQvaW5ua2VlcGVyL2dlbi9nby9pbm5rZWVwZXIvaG9zdGluZy92MTtob3N0aW5ndjGiAgNJSFiqAhRJbm5rZWVwZXIuSG9zdGluZy5WMcoCFElubmtlZXBlclxIb3N0aW5nXFYx4gIgSW5ua2VlcGVyXEhvc3RpbmdcVjFcR1BCTWV0YWRhdGHqAhZJbm5rZWVwZXI6Okhvc3Rpbmc6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options]);
 
 /**
  * Limits are an account's resource limits.
@@ -126,6 +126,14 @@ export type Account = Message<"innkeeper.hosting.v1.Account"> & {
    * @generated from field: google.protobuf.Timestamp updated_at = 12;
    */
   updatedAt?: Timestamp | undefined;
+
+  /**
+   * Why it was not removed when that was last asked for: what was wrong with
+   * its last backup, as sentences. Empty otherwise.
+   *
+   * @generated from field: string removal_problem = 13;
+   */
+  removalProblem: string;
 };
 
 /**
@@ -211,6 +219,14 @@ export type ListAccountsResponse = Message<"innkeeper.hosting.v1.ListAccountsRes
    * @generated from field: innkeeper.hosting.v1.Limits default_limits = 3;
    */
   defaultLimits?: Limits | undefined;
+
+  /**
+   * There is a place for backups, so an account that is removed is backed up
+   * first.
+   *
+   * @generated from field: bool backed_up = 4;
+   */
+  backedUp: boolean;
 };
 
 /**
@@ -325,6 +341,22 @@ export type RemoveAccountRequest = Message<"innkeeper.hosting.v1.RemoveAccountRe
    * @generated from field: string id = 1;
    */
   id: string;
+
+  /**
+   * Its backups are deleted too, at once, and no last one is made: nothing of
+   * it can be brought back.
+   *
+   * @generated from field: bool delete_backups = 2;
+   */
+  deleteBackups: boolean;
+
+  /**
+   * It is removed at once, without a last backup. Those that it has are kept
+   * for 30 days.
+   *
+   * @generated from field: bool skip_last_backup = 3;
+   */
+  skipLastBackup: boolean;
 };
 
 /**
@@ -335,11 +367,15 @@ export const RemoveAccountRequestSchema: GenMessage<RemoveAccountRequest> = /*@_
   messageDesc(file_innkeeper_hosting_v1_hosting, 9);
 
 /**
- * RemoveAccountResponse has no fields.
- *
  * @generated from message innkeeper.hosting.v1.RemoveAccountResponse
  */
 export type RemoveAccountResponse = Message<"innkeeper.hosting.v1.RemoveAccountResponse"> & {
+  /**
+   * Its last backup is made first.
+   *
+   * @generated from field: bool waits = 1;
+   */
+  waits: boolean;
 };
 
 /**
@@ -348,6 +384,36 @@ export type RemoveAccountResponse = Message<"innkeeper.hosting.v1.RemoveAccountR
  */
 export const RemoveAccountResponseSchema: GenMessage<RemoveAccountResponse> = /*@__PURE__*/
   messageDesc(file_innkeeper_hosting_v1_hosting, 10);
+
+/**
+ * @generated from message innkeeper.hosting.v1.KeepAccountRequest
+ */
+export type KeepAccountRequest = Message<"innkeeper.hosting.v1.KeepAccountRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.KeepAccountRequest.
+ * Use `create(KeepAccountRequestSchema)` to create a new message.
+ */
+export const KeepAccountRequestSchema: GenMessage<KeepAccountRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_hosting, 11);
+
+/**
+ * @generated from message innkeeper.hosting.v1.KeepAccountResponse
+ */
+export type KeepAccountResponse = Message<"innkeeper.hosting.v1.KeepAccountResponse"> & {
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.KeepAccountResponse.
+ * Use `create(KeepAccountResponseSchema)` to create a new message.
+ */
+export const KeepAccountResponseSchema: GenMessage<KeepAccountResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_hosting, 12);
 
 /**
  * AccountState says how far an account's server got with it.
@@ -408,6 +474,30 @@ export enum AccountState {
    * @generated from enum value: ACCOUNT_STATE_SERVER_REMOVED = 7;
    */
   SERVER_REMOVED = 7,
+
+  /**
+   * Its last backup is made. Once that is done, it is removed.
+   *
+   * @generated from enum value: ACCOUNT_STATE_LAST_BACKUP = 8;
+   */
+  LAST_BACKUP = 8,
+
+  /**
+   * It is put back from a backup. Until its data is there, its sites are
+   * closed to visitors and nothing of it runs.
+   *
+   * @generated from enum value: ACCOUNT_STATE_RESTORING = 9;
+   */
+  RESTORING = 9,
+
+  /**
+   * As before, but its data could not all be put back, and nothing goes on:
+   * somebody is to try again, or to let it run as it is (innkeeper.backup.v1,
+   * RestoreProject and ReleaseProject).
+   *
+   * @generated from enum value: ACCOUNT_STATE_DATA_MISSING = 10;
+   */
+  DATA_MISSING = 10,
 }
 
 /**
@@ -458,7 +548,10 @@ export const HostingService: GenService<{
   },
   /**
    * RemoveAccount removes an account: its server deletes the Linux user,
-   * its home directory and its limits.
+   * its home directory and its limits. If there is a place for backups, a last
+   * one is made first (ADR-0028, decision 12): the account goes once that is
+   * done, and stays if it fails. The account's backups are kept for 30 days
+   * (innkeeper.backup.v1, ListRemovedProjects).
    *
    * @generated from rpc innkeeper.hosting.v1.HostingService.RemoveAccount
    */
@@ -466,6 +559,16 @@ export const HostingService: GenService<{
     methodKind: "unary";
     input: typeof RemoveAccountRequestSchema;
     output: typeof RemoveAccountResponseSchema;
+  },
+  /**
+   * KeepAccount keeps an account that waits for its last backup to be removed.
+   *
+   * @generated from rpc innkeeper.hosting.v1.HostingService.KeepAccount
+   */
+  keepAccount: {
+    methodKind: "unary";
+    input: typeof KeepAccountRequestSchema;
+    output: typeof KeepAccountResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_innkeeper_hosting_v1_hosting, 0);
