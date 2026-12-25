@@ -38,6 +38,7 @@ Each significant technical choice is recorded here as a short ADR, so the reason
 | [0032](0032-fast-sites.md) | Fast sites: compression and a page cache in the edge | Proposed (decided by the owner, accepted with its merge) |
 | [0033](0033-updates-from-the-console.md) | Updates from the console | Proposed (decided by the owner, accepted with its merge) |
 | [0034](0034-customers.md) | Customers | Proposed (decided by the owner, accepted with its merge) |
+| [0035](0035-plans-and-a-fair-share.md) | Plans, and a fair share for everybody | Proposed (decided by the owner, accepted with its merge) |
 
 ## Process
 
