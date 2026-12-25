@@ -357,7 +357,7 @@ func TestSyncAfterAFailure(t *testing.T) {
 		delete(run.fail, failing)
 		n := len(run.cmds)
 		// Another process of the agent's: an update came in between.
-		s = &Stack{Root: s.Root, OS: s.OS, Run: s.Run, Check: s.Check, EdgeUID: s.EdgeUID}
+		s.ready = nil
 		if err := s.Sync(t.Context(), sites, nil); err != nil {
 			t.Fatalf("%s, again: %v", failing, err)
 		}
