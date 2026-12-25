@@ -22,6 +22,8 @@ type EdgeClient interface {
 	PutSettings(ctx context.Context, s edgeapi.Settings) error
 	Status(ctx context.Context) (edgeapi.Status, error)
 	Certificates(ctx context.Context) ([]edgeapi.Certificate, error)
+	// Challenges are the DNS records that the certificate authority wants to see.
+	Challenges(ctx context.Context) ([]edgeapi.Challenge, error)
 }
 
 // maxReportCertificates is how many certificates an edge report lists.
@@ -40,9 +42,11 @@ type edge struct {
 	requeue func(kind, id string)
 
 	mu sync.Mutex
-	// id is the object's, and reported the certificates of the last report.
+	// id is the object's, reported the certificates of the last report, and
+	// wanted its challenges.
 	id       string
 	reported []edgeapi.Certificate
+	wanted   []edgeapi.Challenge
 }
 
 func (e *edge) useRequeue(requeue func(kind, id string)) { e.requeue = requeue }
@@ -57,16 +61,20 @@ func (e *edge) background(ctx context.Context) {
 }
 
 // look has the edge reported again if its certificates are not those of the
-// last report.
+// last report, or if the certificate authority wants to see other records.
 func (e *edge) look(ctx context.Context) {
 	e.mu.Lock()
-	id, reported := e.id, e.reported
+	id, reported, wanted := e.id, e.reported, e.wanted
 	e.mu.Unlock()
 	if id == "" || e.requeue == nil {
 		return
 	}
 	certs, err := e.client.Certificates(ctx)
-	if err == nil && !slices.EqualFunc(certs, reported, sameCertificate) {
+	if err != nil {
+		return
+	}
+	challenges, err := e.client.Challenges(ctx)
+	if err == nil && (!slices.EqualFunc(certs, reported, sameCertificate) || !slices.Equal(challenges, wanted)) {
 		e.requeue(edgeapi.Kind, id)
 	}
 }
@@ -87,7 +95,7 @@ func (e *edge) Apply(ctx context.Context, obj *agentv1.DesiredObject) Result {
 	if spec == nil {
 		return failed("BadSpec", "the object has no edge spec")
 	}
-	s := edgeapi.Settings{ACMEEmail: spec.GetAcmeEmail()}
+	s := edgeapi.Settings{ACMEEmail: spec.GetAcmeEmail(), Wildcards: spec.GetWildcards()}
 	if err := s.Check(); err != nil {
 		return failed("BadSpec", err.Error())
 	}
@@ -115,8 +123,12 @@ func (e *edge) report(ctx context.Context, id string) *agentv1.EdgeReport {
 	if err != nil {
 		return nil
 	}
+	challenges, err := e.client.Challenges(ctx)
+	if err != nil {
+		return nil
+	}
 	e.mu.Lock()
-	e.id, e.reported = id, certs
+	e.id, e.reported, e.wanted = id, certs, challenges
 	e.mu.Unlock()
 	r := &agentv1.EdgeReport{
 		Hosts:             int32(min(st.Hosts, 1<<31-1)), //nolint:gosec // capped above
@@ -127,6 +139,9 @@ func (e *edge) report(ctx context.Context, id string) *agentv1.EdgeReport {
 		r.Certificates = append(r.Certificates, &nodev1.EdgeCertificate{
 			Host: c.Host, Issuer: c.Issuer, NotAfter: timestamppb.New(c.NotAfter),
 		})
+	}
+	for _, c := range challenges {
+		r.Challenges = append(r.Challenges, &agentv1.DnsChallenge{Name: c.Name, Value: c.Value})
 	}
 	return r
 }

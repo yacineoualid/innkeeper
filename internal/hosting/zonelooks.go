@@ -12,15 +12,21 @@ import (
 
 	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	hostingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1"
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/hosting/zone"
+	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/setup"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
+
+// EventZoneLeads is published when a zone's domain leads here now, does not any
+// more, or is no longer a zone here. Its subject is the zone's ID.
+const EventZoneLeads = "hosting.zone_leads"
 
 // How a zone's domain leads here, in the database.
 const (
@@ -139,10 +145,15 @@ func (s *Service) lookAtZone(ctx context.Context, id uuid.UUID, name, before str
 	case before != "" && before != leadsNotYet:
 		leads = leadsNoLonger
 	}
-	_, err = q.ZoneLookedAt(ctx, db.ZoneLookedAtParams{
-		ID: id, Leads: leads, FoundServers: nonNil(d.Servers), FoundSigners: nonNil(d.Signers), Now: s.cfg.Now(),
+	return s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+		n, err := q.ZoneLookedAt(ctx, db.ZoneLookedAtParams{
+			ID: id, Leads: leads, FoundServers: nonNil(d.Servers), FoundSigners: nonNil(d.Signers), Now: s.cfg.Now(),
+		})
+		if err != nil || n == 0 || leads == before {
+			return err
+		}
+		return s.events.Publish(ctx, tx, jobs.Event{Type: EventZoneLeads, Subject: id.String()})
 	})
-	return err
 }
 
 func nonNil(list []string) []string {

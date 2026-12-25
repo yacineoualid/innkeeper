@@ -187,3 +187,39 @@ JOIN LATERAL (
     ORDER BY length(o.name) DESC LIMIT 1
 ) z ON true
 WHERE d.site_id = ANY (@sites::uuid[]);
+
+-- name: WildcardsOnNode :many
+-- The names for all below a domain that a server's sites have, whose DNS is here
+-- and leads here: the edge gets certificates for them.
+SELECT d.name, z.id AS zone_id
+FROM site_domains d
+JOIN sites s ON s.id = d.site_id AND s.removed_at IS NULL
+JOIN hosting_accounts sa ON sa.id = s.account_id AND sa.removed_at IS NULL
+JOIN LATERAL (
+    SELECT o.id, o.leads FROM zones o JOIN hosting_accounts oa ON oa.id = o.account_id
+    WHERE o.removed_at IS NULL AND right(d.name, length(o.name) + 1) = '.' || o.name
+        AND (oa.customer_id IS NULL OR oa.customer_id = sa.customer_id)
+    ORDER BY length(o.name) DESC LIMIT 1
+) z ON z.leads = 'used'
+WHERE sa.node_id = @node_id AND left(d.name, 2) = '*.'
+ORDER BY d.name COLLATE "C";
+
+-- name: NodeChallenges :many
+SELECT zone_id, name, value FROM zone_challenges WHERE node_id = @node_id ORDER BY zone_id, name, value;
+
+-- name: ZoneChallenges :many
+SELECT DISTINCT name, value FROM zone_challenges WHERE zone_id = @zone_id ORDER BY name, value;
+
+-- name: InsertZoneChallenge :exec
+INSERT INTO zone_challenges (node_id, zone_id, name, value, created_at) VALUES (@node_id, @zone_id, @name, @value, @now)
+ON CONFLICT DO NOTHING;
+
+-- name: DeleteZoneChallenge :exec
+DELETE FROM zone_challenges WHERE node_id = @node_id AND zone_id = @zone_id AND name = @name AND value = @value;
+
+-- name: ZoneForNames :one
+-- The nearest zone that a project may use for a name of its sites.
+SELECT z.id, z.name, z.leads FROM zones z JOIN hosting_accounts za ON za.id = z.account_id
+WHERE z.removed_at IS NULL AND right(@name::text, length(z.name) + 1) = '.' || z.name
+    AND (za.customer_id IS NULL OR za.customer_id = sqlc.narg('customer_id')::uuid)
+ORDER BY length(z.name) DESC LIMIT 1;

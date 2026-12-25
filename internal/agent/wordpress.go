@@ -521,11 +521,12 @@ func checkMove(spec *agentv1.SiteSpec, to string) string {
 	return ""
 }
 
-// servingHosts are the hosts that a site answers on, the primary first.
+// servingHosts are the hosts that a site answers on, the primary first, but for
+// a name that stands for all below a domain.
 func servingHosts(spec *agentv1.SiteSpec) []string {
 	var out []string
 	for _, d := range spec.GetDomains() {
-		if d.GetRedirectTo() == "" {
+		if _, below := site.AllBelow(d.GetName()); !below && d.GetRedirectTo() == "" {
 			out = append(out, d.GetName())
 		}
 	}

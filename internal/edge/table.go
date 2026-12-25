@@ -218,12 +218,29 @@ func CheckRoutes(routes []Route) error {
 	return nil
 }
 
-func (t *Table) lookup(host string) *site {
-	return (*t.sites.Load())[normalise(host)]
+// lookup finds the entry for a host, and the name that it is under: the host's
+// own, or that for all names of its domain, such as *.example.com for
+// shop.example.com. A certificate for such a name covers no more than one level.
+func (t *Table) lookup(host string) (string, *site) {
+	sites, h := *t.sites.Load(), normalise(host)
+	if s := sites[h]; s != nil {
+		return h, s
+	}
+	if _, domain, ok := strings.Cut(h, "."); ok {
+		if s := sites["*."+domain]; s != nil {
+			return "*." + domain, s
+		}
+	}
+	return h, nil
 }
 
-// Has reports whether host is in the table.
-func (t *Table) Has(host string) bool { return t.lookup(host) != nil }
+// Has reports whether host itself is in the table. A name that is only below one
+// for all names has that one's certificate, and gets none of its own: visitors
+// could ask for as many as they can think of.
+func (t *Table) Has(host string) bool {
+	h, s := t.lookup(host)
+	return s != nil && !strings.HasPrefix(h, "*.")
+}
 
 // Len is the number of hosts.
 func (t *Table) Len() int { return len(*t.sites.Load()) }

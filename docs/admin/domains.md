@@ -67,6 +67,24 @@ Changes are collected at the bottom of the list, and nothing happens before you 
 
 **Download as a zone file** gives you all records in a form that other providers read.
 
+### Records of sites
+
+A site whose domain is in one of these domains needs no records: Innkeeper adds them by itself, and shows them below yours. They come and go with the site's domains, and follow the server's address. This works for sites of all your projects, and for those of all customers in a domain that is in a project of the host's own.
+
+If the domain already has an `A`, `AAAA` or `CNAME` record for the name, that one stays, such as one from the old provider while you still move the site. The domain's page then says that the name leads elsewhere. **Lead it here** takes the old record away, once you save.
+
+## All names below a domain
+
+A site can answer on `*.example.com`, so on every name below `example.com` that no other site has. Some apps and networks of WordPress sites want that.
+
+1. The DNS of `example.com` must be here, and the domain must lead here.
+2. The site needs a single domain first, such as `example.com`. Then add `*.example.com` to it, as any other.
+3. Its certificate comes a minute or two later. The certificate authority wants to see a record in the domain's DNS for that. Innkeeper adds it, and takes it away again.
+
+One such name has one level: `*.example.com` has `shop.example.com`, but not `www.shop.example.com`. A site with a name of its own always comes first. Pages of names below a domain are not kept in the [page cache](page-cache.md).
+
+If the domain has `CAA` records, `issuewild` or `issue` must allow `letsencrypt.org`.
+
 ## Who may have which domain
 
 - Whoever has a domain here has all names below it. A customer cannot add `shop.example.com` if `example.com` is somebody else's, and cannot add the domain of somebody else's site.
@@ -93,4 +111,4 @@ On the server, `dig @127.0.0.1 example.com` shows what the name server answers. 
 
 The name server answers 100 questions a second over UDP for each network, after the first 500, and all over TCP. This keeps others from using it to flood somebody. A zone has up to 1,000 records.
 
-Not there yet: a second name server, DNSSEC, records that a site adds by itself, and certificates for `*.example.com`. These are the next steps of [this part](../adr/0036-dns.md).
+Not there yet: a second name server, and DNSSEC. These are the next steps of [this part](../adr/0036-dns.md).

@@ -203,7 +203,7 @@ func (p *processes) healthHost(spec *agentv1.ProcessSpec) string {
 	slices.SortFunc(routed, byName)
 	for _, s := range append(sites, routed...) {
 		for _, d := range s.GetDomains() {
-			if d.GetRedirectTo() == "" {
+			if _, below := site.AllBelow(d.GetName()); !below && d.GetRedirectTo() == "" {
 				return d.GetName()
 			}
 		}

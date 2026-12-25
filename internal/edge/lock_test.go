@@ -52,7 +52,7 @@ func TestParseLock(t *testing.T) {
 	tb.Replace([]Route{{Host: "a.test", Backend: "a:1", Lock: "broken"}})
 	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "https://a.test/", nil)
 	r.AddCookie(&http.Cookie{Name: keyCookie, Value: ""})
-	if tb.lookup("a.test").admits(r) {
+	if entry(tb, "a.test").admits(r) {
 		t.Error("a site with a lock that cannot be read is open")
 	}
 }

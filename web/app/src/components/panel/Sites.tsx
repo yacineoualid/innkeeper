@@ -3,6 +3,7 @@
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
 import {
+  type Domain,
   type DomainCheck,
   type PhpVersion,
   type Site,
@@ -27,6 +28,7 @@ import { ClosedSiteActions, OpenClosedSite } from "./ClosedSite.tsx";
 import { DomainRefused } from "./DomainRefused.tsx";
 import { InstallationProgress } from "./InstallationProgress.tsx";
 import { PageCache } from "./PageCache.tsx";
+import { SectionLink } from "./ProjectNav.tsx";
 import { SiteLogs } from "./SiteLogs.tsx";
 import {
   AppSelect,
@@ -265,8 +267,9 @@ function SiteItem({
               <span className="text-xs text-fg-muted">
                 {d.certificateNotAfter
                   ? `Certificate until ${formatTime(d.certificateNotAfter)}${d.certificateIssuer ? `, issued by ${d.certificateIssuer}` : ""}`
-                  : "No certificate yet"}
+                  : missingCertificate(d)}
               </span>
+              {d.zone && <ZoneOf projectId={site.projectId} domain={d} />}
               <DnsResult check={checks?.[d.name]} />
               {canManage && (
                 <Button
@@ -429,12 +432,41 @@ function DnsResult({ check }: { check: DomainCheck | undefined }) {
   );
 }
 
+/** Why a domain has no certificate yet, where that is not only for want of a visitor. */
+function missingCertificate(d: Domain): string {
+  if (!d.name.startsWith("*.")) return "No certificate yet";
+  return d.zoneUsed
+    ? "Its certificate is on its way, which takes a minute or two"
+    : `Its certificate comes once ${d.zone || "the domain"} leads here`;
+}
+
+/** That a domain's DNS is here, and what that means for the name. */
+function ZoneOf({ projectId, domain: d }: { projectId: string; domain: Domain }) {
+  const zone = (
+    <SectionLink projectId={projectId} section="domains">
+      {d.zone}
+    </SectionLink>
+  );
+  return (
+    <span className="text-xs text-fg-muted">
+      {d.zoneRecords ? (
+        <>Its DNS is here, in {zone}</>
+      ) : (
+        <>Its DNS is here: a record of {zone} says where it leads</>
+      )}
+      {!d.zoneUsed && `. ${d.zone} does not lead here yet`}
+    </span>
+  );
+}
+
 function AddDomain({ site, onAdded }: { site: Site; onAdded: () => Promise<unknown> }) {
   const transport = useTransport();
   const [domain, setDomain] = useState("");
   const [www, setWww] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
+  // One for all names below a domain has www. among them.
+  const below = domain.trim().startsWith("*");
 
   async function add(besideOthers: boolean) {
     setBusy(true);
@@ -443,7 +475,7 @@ function AddDomain({ site, onAdded }: { site: Site; onAdded: () => Promise<unkno
       await createClient(SiteService, transport).addDomain({
         siteId: site.id,
         domain: domain.trim(),
-        addWww: www,
+        addWww: www && !below,
         besideOthers,
       });
       setDomain("");
@@ -474,7 +506,12 @@ function AddDomain({ site, onAdded }: { site: Site; onAdded: () => Promise<unkno
           autoCapitalize="none"
           spellCheck={false}
         />
-        <Checkbox label="Also www." checked={www} onChange={(e) => setWww(e.target.checked)} />
+        <Checkbox
+          label="Also www."
+          checked={www && !below}
+          disabled={below}
+          onChange={(e) => setWww(e.target.checked)}
+        />
         <Button type="submit" busy={busy}>
           Add domain
         </Button>

@@ -14,7 +14,7 @@ import (
 func TestTable(t *testing.T) {
 	tb := NewTable()
 	tb.Replace([]Route{{Host: "A.test", Backend: "a:1"}, {Host: "b.test", Backend: "b:1"}})
-	if s := tb.lookup("a.test:443"); s == nil || s.backend != "a:1" {
+	if s := entry(tb, "a.test:443"); s == nil || s.backend != "a:1" {
 		t.Fatalf("lookup(a.test:443) = %+v", s)
 	}
 	if tb.Has("c.test") || !tb.Has("B.TEST.") {
@@ -30,13 +30,13 @@ func TestTable(t *testing.T) {
 	if err := tb.Hold("a.test"); err == nil {
 		t.Fatal("a second Hold succeeded")
 	}
-	held := tb.lookup("a.test")
+	held := entry(tb, "a.test")
 	if held.hold == nil {
 		t.Fatal("not held")
 	}
 	// Replacing the table keeps the hold.
 	tb.Replace([]Route{{Host: "a.test", Backend: "a:2"}, {Host: "b.test", Backend: "b:1"}})
-	if s := tb.lookup("a.test"); s.hold != held.hold || s.backend != "a:2" {
+	if s := entry(tb, "a.test"); s.hold != held.hold || s.backend != "a:2" {
 		t.Fatalf("after Replace: %+v", s)
 	}
 
@@ -48,7 +48,7 @@ func TestTable(t *testing.T) {
 	default:
 		t.Fatal("Release did not end the hold")
 	}
-	if s := tb.lookup("a.test"); s.hold != nil || s.backend != "a:3" {
+	if s := entry(tb, "a.test"); s.hold != nil || s.backend != "a:3" {
 		t.Fatalf("after Release: %+v", s)
 	}
 }
@@ -100,7 +100,7 @@ func TestReplaceEndsHoldsOfRemovedHosts(t *testing.T) {
 	if err := tb.Hold("a.test"); err != nil {
 		t.Fatal(err)
 	}
-	ch := tb.lookup("a.test").hold
+	ch := entry(tb, "a.test").hold
 	tb.Replace(nil)
 	select {
 	case <-ch:
@@ -124,7 +124,7 @@ func TestConcurrent(t *testing.T) {
 				case <-stop:
 					return
 				default:
-					if s := tb.lookup("a.test"); s == nil {
+					if s := entry(tb, "a.test"); s == nil {
 						t.Error("host vanished")
 						return
 					}
@@ -206,7 +206,7 @@ func TestPathRoutes(t *testing.T) {
 		{Prefix: "/ws", Backend: "127.0.0.1:21002"},
 	}}}
 	tb.Replace(routes)
-	s := tb.lookup("a.test")
+	s := entry(tb, "a.test")
 	for p, want := range map[string]string{
 		"/api": "127.0.0.1:21000", "/api/": "127.0.0.1:21000", "/api/users": "127.0.0.1:21000",
 		"/api/admin": "127.0.0.1:21001", "/api/admin/x": "127.0.0.1:21001", "/api/adminx": "127.0.0.1:21000",
@@ -238,4 +238,10 @@ func TestPathRoutes(t *testing.T) {
 	if got[0].Equal(changed) {
 		t.Error("routes with other owners are equal")
 	}
+}
+
+// entry is a host's entry in a table.
+func entry(t *Table, host string) *site {
+	_, s := t.lookup(host)
+	return s
 }

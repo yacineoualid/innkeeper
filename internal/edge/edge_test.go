@@ -20,6 +20,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/libdns/libdns"
+
 	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
 )
 
@@ -155,7 +157,10 @@ func TestSettings(t *testing.T) {
 		applied = append(applied, s)
 		return nil
 	}
-	for _, bad := range []string{`not json`, `{"acme_email":"not an address"}`, `{"acme_email":"Admin <a@example.com>"}`, `{"other":1}`} {
+	for _, bad := range []string{
+		`not json`, `{"acme_email":"not an address"}`, `{"acme_email":"Admin <a@example.com>"}`, `{"other":1}`,
+		`{"acme_email":"","wildcards":["example.com"]}`, `{"acme_email":"","wildcards":["*.com"]}`, `{"acme_email":"","wildcards":["*.b.example","*.a.example"]}`, `{"acme_email":"","wildcards":["*.*.example.com"]}`,
+	} {
 		if code := put(bad); code != http.StatusBadRequest {
 			t.Errorf("%s: %d, want 400", bad, code)
 		}
@@ -578,5 +583,116 @@ func TestControlAPIWaitsUntilReady(t *testing.T) {
 	h.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/status", nil))
 	if rec.Body.String() != "ok" {
 		t.Errorf("after ready: %q", rec.Body.String())
+	}
+}
+
+// TestEdgeWildcard: the names below a domain have one certificate together, and
+// nobody can have the edge get one for each that they think of.
+func TestEdgeWildcard(t *testing.T) {
+	if testing.Short() {
+		t.Skip("runs Caddy")
+	}
+	backend := func(name string) string {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = io.WriteString(w, name+" "+r.Host) }))
+		t.Cleanup(srv.Close)
+		return strings.TrimPrefix(srv.URL, "http://")
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	c, done := startEdge(ctx, t, t.TempDir())
+	client := edgeapi.NewClient(c.Control)
+	if err := client.PutRoutes(t.Context(), []Route{
+		{Host: "*.shop.test", Backend: backend("all")}, {Host: "own.shop.test", Backend: backend("own")}, {Host: "shop.test", Backend: backend("top")},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, _, err := fetch(t, c, "early.shop.test"); err == nil {
+		t.Error("a name below got a certificate of its own")
+	}
+	if err := client.PutSettings(t.Context(), edgeapi.Settings{Wildcards: []string{"*.shop.test"}}); err != nil {
+		t.Fatal(err)
+	}
+	waitUntil(t, "the certificate for *.shop.test", func() bool {
+		certs, err := client.Certificates(t.Context())
+		return err == nil && len(certs) == 1 && certs[0].Host == "*.shop.test"
+	})
+	for host, want := range map[string]string{
+		"any.shop.test": "all any.shop.test *.shop.test", "Other.Shop.test": "all Other.Shop.test *.shop.test",
+		"own.shop.test": "own own.shop.test *.shop.test", "shop.test": "top shop.test shop.test",
+	} {
+		code, body, name, err := fetch(t, c, host)
+		if got := body + " " + name; err != nil || code != http.StatusOK || got != want {
+			t.Errorf("%s: %d %q, %v, want %q", host, code, got, err, want)
+		}
+	}
+	for _, host := range []string{"a.b.shop.test", "other.test"} {
+		if _, _, _, err := fetch(t, c, host); err == nil {
+			t.Errorf("%s got an answer", host)
+		}
+	}
+	if err := client.PutSettings(t.Context(), edgeapi.Settings{}); err != nil {
+		t.Fatal(err)
+	}
+	if code, body, _, err := fetch(t, c, "shop.test"); err != nil || code != http.StatusOK || body != "top shop.test" {
+		t.Errorf("without a wildcard: %d %q, %v", code, body, err)
+	}
+	cancel()
+	if err := <-done; err != nil {
+		t.Errorf("Run: %v", err)
+	}
+}
+
+func TestChallenges(t *testing.T) {
+	sh := &shared{table: NewTable()}
+	srv := httptest.NewServer(sh.controlAPI())
+	defer srv.Close()
+	list := func() string {
+		req, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, srv.URL+"/challenges", nil)
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = resp.Body.Close() }()
+		b, _ := io.ReadAll(resp.Body)
+		return strings.TrimSpace(string(b))
+	}
+	p := &Records{app: &App{sh: sh}}
+	one := []libdns.Record{libdns.RR{Type: "TXT", Name: "_acme-challenge.shop", Data: "abc"}}
+	two := []libdns.Record{libdns.RR{Type: "TXT", Name: "_acme-challenge.shop", Data: "ABC"}}
+	for range 2 {
+		if _, err := p.AppendRecords(t.Context(), "Example.com.", one); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, _ = p.AppendRecords(t.Context(), "example.com.", two)
+	if got := list(); got != `[{"name":"_acme-challenge.shop.example.com","value":"ABC"},{"name":"_acme-challenge.shop.example.com","value":"abc"}]` {
+		t.Errorf("wanted: %s", got)
+	}
+	_, _ = p.DeleteRecords(t.Context(), "example.com.", two)
+	_, _ = p.DeleteRecords(t.Context(), "example.com.", one)
+	if got := list(); got != "[]" && got != "null" {
+		t.Errorf("wanted at the end: %s", got)
+	}
+}
+
+// TestCaddyConfigWildcards: a certificate for all names below a domain takes a
+// record in its DNS, and all others go on as they did.
+func TestCaddyConfigWildcards(t *testing.T) {
+	c := Defaults()
+	without, err := CaddyConfig(c)
+	if err != nil || strings.Contains(string(without), "automate") || strings.Contains(string(without), "challenges") {
+		t.Errorf("without: %v\n%s", err, without)
+	}
+	b, err := CaddyConfig(c.with(edgeapi.Settings{Wildcards: []string{"*.example.com"}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`"certificates":{"automate":["*.example.com"]}`, `"subjects":["*.example.com"]`,
+		`"challenges":{"dns":{"propagation_timeout":"10m0s","provider":{"name":"innkeeper"}}}`, `"on_demand":true`,
+	} {
+		if !strings.Contains(string(b), want) {
+			t.Errorf("the configuration lacks %s:\n%s", want, b)
+		}
 	}
 }

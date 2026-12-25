@@ -33,6 +33,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/customers"
 	downloads "github.com/yacineoualid/innkeeper/internal/download"
+	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
 	"github.com/yacineoualid/innkeeper/internal/hosting/catalog"
 	"github.com/yacineoualid/innkeeper/internal/hosting/container"
@@ -155,6 +156,7 @@ func New(st *store.Store, nodeSvc *nodes.Service, events Publisher, cfg Config, 
 	nodeSvc.OnDeleted(zone.Kind, s.zoneDeleted)
 	nodeSvc.OnConnect(s.SyncZones)
 	nodeSvc.OnReady(installation.Kind, s.installationFinished)
+	nodeSvc.OnReady(edgeapi.Kind, s.edgeReported)
 	nodeSvc.OnDeleted(installation.Kind, s.installationDeleted)
 	return s
 }

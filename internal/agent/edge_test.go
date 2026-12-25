@@ -17,6 +17,7 @@ type fakeEdge struct {
 	got   []edgeapi.Settings
 	err   error
 	certs []edgeapi.Certificate
+	wants []edgeapi.Challenge
 }
 
 func (f *fakeEdge) PutSettings(_ context.Context, s edgeapi.Settings) error {
@@ -29,6 +30,8 @@ func (f *fakeEdge) Status(context.Context) (edgeapi.Status, error) {
 }
 
 func (f *fakeEdge) Certificates(context.Context) ([]edgeapi.Certificate, error) { return f.certs, nil }
+
+func (f *fakeEdge) Challenges(context.Context) ([]edgeapi.Challenge, error) { return f.wants, nil }
 
 func TestEdgeReconciler(t *testing.T) {
 	edgeObj := func(email string) *agentv1.DesiredObject {
@@ -112,8 +115,29 @@ func TestEdgeCertificates(t *testing.T) {
 	if e.look(t.Context()); asked != 2 {
 		t.Error("the renewed certificate was not seen")
 	}
+	e.Apply(t.Context(), obj)
+	// A record that the certificate authority wants to see is reported soon, too,
+	// and that it does not want to see it any more.
+	f.wants = []edgeapi.Challenge{{Name: "_acme-challenge.shop.test", Value: "abc"}}
+	if e.look(t.Context()); asked != 3 {
+		t.Error("the record that is wanted was not seen")
+	}
+	if r := e.Apply(t.Context(), obj); len(r.Edge.GetChallenges()) != 1 || r.Edge.GetChallenges()[0].GetName() != "_acme-challenge.shop.test" || r.Edge.GetChallenges()[0].GetValue() != "abc" {
+		t.Errorf("reported %v", r.Edge)
+	}
+	if e.look(t.Context()); asked != 3 {
+		t.Error("asked for the same record")
+	}
+	f.wants = nil
+	if e.look(t.Context()); asked != 4 {
+		t.Error("a record that is not wanted any more was not seen")
+	}
+	obj.GetEdge().Wildcards = []string{"*.a.test", "*.b.test"}
+	if e.Apply(t.Context(), obj); len(f.got[len(f.got)-1].Wildcards) != 2 {
+		t.Errorf("the edge got %+v", f.got[len(f.got)-1])
+	}
 	e.Delete(t.Context(), obj)
-	if e.look(t.Context()); asked != 2 {
+	if e.look(t.Context()); asked != 4 {
 		t.Error("asked after the object was gone")
 	}
 }

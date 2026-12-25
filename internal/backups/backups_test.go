@@ -842,7 +842,7 @@ SELECT oid::regclass::text FROM t ORDER BY 1`)
 		if err := rows.Scan(&table); err != nil {
 			t.Fatal(err)
 		}
-		if strings.HasPrefix(table, "backup") || table == "restores" || table == "recovery_key" || table == "removed_site_domains" || table == "zone_sites" {
+		if strings.HasPrefix(table, "backup") || table == "restores" || table == "recovery_key" || table == "removed_site_domains" || table == "zone_sites" || table == "zone_challenges" {
 			continue // of the backups themselves, of removed projects, or made from the rest
 		}
 		if strings.HasSuffix(table, "_samples") || table == "site_checks" || table == "alerts" {

@@ -80,6 +80,27 @@ func (q *Queries) DeleteOldZoneVersions(ctx context.Context, arg DeleteOldZoneVe
 	return err
 }
 
+const deleteZoneChallenge = `-- name: DeleteZoneChallenge :exec
+DELETE FROM zone_challenges WHERE node_id = $1 AND zone_id = $2 AND name = $3 AND value = $4
+`
+
+type DeleteZoneChallengeParams struct {
+	NodeID uuid.UUID
+	ZoneID uuid.UUID
+	Name   string
+	Value  string
+}
+
+func (q *Queries) DeleteZoneChallenge(ctx context.Context, arg DeleteZoneChallengeParams) error {
+	_, err := q.db.Exec(ctx, deleteZoneChallenge,
+		arg.NodeID,
+		arg.ZoneID,
+		arg.Name,
+		arg.Value,
+	)
+	return err
+}
+
 const deleteZoneSites = `-- name: DeleteZoneSites :exec
 DELETE FROM zone_sites WHERE zone_id = $1
 `
@@ -221,6 +242,30 @@ func (q *Queries) InsertZone(ctx context.Context, arg InsertZoneParams) (Zone, e
 		&i.LookedAt,
 	)
 	return i, err
+}
+
+const insertZoneChallenge = `-- name: InsertZoneChallenge :exec
+INSERT INTO zone_challenges (node_id, zone_id, name, value, created_at) VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT DO NOTHING
+`
+
+type InsertZoneChallengeParams struct {
+	NodeID uuid.UUID
+	ZoneID uuid.UUID
+	Name   string
+	Value  string
+	Now    time.Time
+}
+
+func (q *Queries) InsertZoneChallenge(ctx context.Context, arg InsertZoneChallengeParams) error {
+	_, err := q.db.Exec(ctx, insertZoneChallenge,
+		arg.NodeID,
+		arg.ZoneID,
+		arg.Name,
+		arg.Value,
+		arg.Now,
+	)
+	return err
 }
 
 const insertZoneSite = `-- name: InsertZoneSite :exec
@@ -477,6 +522,36 @@ func (q *Queries) NameServerNodes(ctx context.Context) ([]uuid.UUID, error) {
 	return items, nil
 }
 
+const nodeChallenges = `-- name: NodeChallenges :many
+SELECT zone_id, name, value FROM zone_challenges WHERE node_id = $1 ORDER BY zone_id, name, value
+`
+
+type NodeChallengesRow struct {
+	ZoneID uuid.UUID
+	Name   string
+	Value  string
+}
+
+func (q *Queries) NodeChallenges(ctx context.Context, nodeID uuid.UUID) ([]NodeChallengesRow, error) {
+	rows, err := q.db.Query(ctx, nodeChallenges, nodeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []NodeChallengesRow{}
+	for rows.Next() {
+		var i NodeChallengesRow
+		if err := rows.Scan(&i.ZoneID, &i.Name, &i.Value); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const nodesWithZone = `-- name: NodesWithZone :many
 SELECT o.node_id FROM node_objects o JOIN nodes n ON n.id = o.node_id
 WHERE o.kind = 'zone' AND o.object_id = $1 AND NOT o.deleted AND n.removed_at IS NULL
@@ -719,6 +794,103 @@ func (q *Queries) TouchZones(ctx context.Context, arg TouchZonesParams) ([]uuid.
 		return nil, err
 	}
 	return items, nil
+}
+
+const wildcardsOnNode = `-- name: WildcardsOnNode :many
+SELECT d.name, z.id AS zone_id
+FROM site_domains d
+JOIN sites s ON s.id = d.site_id AND s.removed_at IS NULL
+JOIN hosting_accounts sa ON sa.id = s.account_id AND sa.removed_at IS NULL
+JOIN LATERAL (
+    SELECT o.id, o.leads FROM zones o JOIN hosting_accounts oa ON oa.id = o.account_id
+    WHERE o.removed_at IS NULL AND right(d.name, length(o.name) + 1) = '.' || o.name
+        AND (oa.customer_id IS NULL OR oa.customer_id = sa.customer_id)
+    ORDER BY length(o.name) DESC LIMIT 1
+) z ON z.leads = 'used'
+WHERE sa.node_id = $1 AND left(d.name, 2) = '*.'
+ORDER BY d.name COLLATE "C"
+`
+
+type WildcardsOnNodeRow struct {
+	Name   string
+	ZoneID uuid.UUID
+}
+
+// The names for all below a domain that a server's sites have, whose DNS is here
+// and leads here: the edge gets certificates for them.
+func (q *Queries) WildcardsOnNode(ctx context.Context, nodeID uuid.UUID) ([]WildcardsOnNodeRow, error) {
+	rows, err := q.db.Query(ctx, wildcardsOnNode, nodeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []WildcardsOnNodeRow{}
+	for rows.Next() {
+		var i WildcardsOnNodeRow
+		if err := rows.Scan(&i.Name, &i.ZoneID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const zoneChallenges = `-- name: ZoneChallenges :many
+SELECT DISTINCT name, value FROM zone_challenges WHERE zone_id = $1 ORDER BY name, value
+`
+
+type ZoneChallengesRow struct {
+	Name  string
+	Value string
+}
+
+func (q *Queries) ZoneChallenges(ctx context.Context, zoneID uuid.UUID) ([]ZoneChallengesRow, error) {
+	rows, err := q.db.Query(ctx, zoneChallenges, zoneID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ZoneChallengesRow{}
+	for rows.Next() {
+		var i ZoneChallengesRow
+		if err := rows.Scan(&i.Name, &i.Value); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const zoneForNames = `-- name: ZoneForNames :one
+SELECT z.id, z.name, z.leads FROM zones z JOIN hosting_accounts za ON za.id = z.account_id
+WHERE z.removed_at IS NULL AND right($1::text, length(z.name) + 1) = '.' || z.name
+    AND (za.customer_id IS NULL OR za.customer_id = $2::uuid)
+ORDER BY length(z.name) DESC LIMIT 1
+`
+
+type ZoneForNamesParams struct {
+	Name       string
+	CustomerID *uuid.UUID
+}
+
+type ZoneForNamesRow struct {
+	ID    uuid.UUID
+	Name  string
+	Leads string
+}
+
+// The nearest zone that a project may use for a name of its sites.
+func (q *Queries) ZoneForNames(ctx context.Context, arg ZoneForNamesParams) (ZoneForNamesRow, error) {
+	row := q.db.QueryRow(ctx, zoneForNames, arg.Name, arg.CustomerID)
+	var i ZoneForNamesRow
+	err := row.Scan(&i.ID, &i.Name, &i.Leads)
+	return i, err
 }
 
 const zoneIDs = `-- name: ZoneIDs :many

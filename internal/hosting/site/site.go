@@ -61,7 +61,7 @@ func CleanHost(name string) (string, error) {
 	case len(d) > 253:
 		return "", errors.New("a domain has at most 253 characters")
 	case strings.Contains(d, "*"):
-		return "", errors.New("wildcard domains are not supported yet")
+		return "", errors.New("only a site's further domain can be for all names below one, such as *.example.com")
 	}
 	if _, err := netip.ParseAddr(d); err == nil {
 		return "", errors.New("enter a domain, not an IP address")
@@ -76,6 +76,24 @@ func CleanHost(name string) (string, error) {
 		}
 	}
 	return d, nil
+}
+
+// AllBelow returns the domain of a name that stands for all names below it, such
+// as example.com for *.example.com.
+func AllBelow(name string) (domain string, ok bool) { return strings.CutPrefix(name, "*.") }
+
+// CleanName is CleanHost for the names that a site can have: one can stand for
+// all names below a domain (ADR-0036, decision 9).
+func CleanName(name string) (string, error) {
+	below, ok := AllBelow(strings.TrimSpace(name))
+	if !ok {
+		return CleanHost(name)
+	}
+	d, err := CleanHost(below)
+	if err != nil {
+		return "", err
+	}
+	return "*." + d, nil
 }
 
 // WWW returns www.<domain>, or "" if the domain already starts with www.

@@ -161,7 +161,7 @@ func (c *siteChecks) due(now time.Time, failing map[string]bool) (out map[string
 			early[id] = true
 		}
 		for _, d := range s.GetDomains() {
-			if d.GetRedirectTo() == "" {
+			if _, below := site.AllBelow(d.GetName()); !below && d.GetRedirectTo() == "" {
 				out[id] = append(out[id], d.GetName())
 			}
 		}

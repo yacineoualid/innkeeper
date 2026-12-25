@@ -45,6 +45,27 @@ type Settings struct {
 	// ACMEEmail is the contact email for the ACME certificate authority.
 	// It may be empty.
 	ACMEEmail string `json:"acme_email"`
+	// Wildcards are the names for all below a domain, such as *.example.com,
+	// that the edge gets certificates for, with a record in the domain's DNS
+	// (Challenge). Sorted; an edge that has none does not know the field.
+	Wildcards []string `json:"wildcards,omitempty"`
+}
+
+// Equal reports whether two settings are the same.
+func (s Settings) Equal(o Settings) bool {
+	return s.ACMEEmail == o.ACMEEmail && slices.Equal(s.Wildcards, o.Wildcards)
+}
+
+// maxWildcards is how many of them there can be.
+const maxWildcards = 1000
+
+// Challenge is a TXT record that the certificate authority wants to see before it
+// gives out a certificate for all names below a domain.
+type Challenge struct {
+	// Name is whole, without a dot at its end, such as
+	// _acme-challenge.example.com.
+	Name  string `json:"name"`
+	Value string `json:"value"`
 }
 
 // maxEmail is the longest email address (RFC 5321's path limit).
@@ -52,6 +73,17 @@ const maxEmail = 254
 
 // Check reports what is wrong with the settings.
 func (s Settings) Check() error {
+	if len(s.Wildcards) > maxWildcards {
+		return fmt.Errorf("edge: %d wildcards are more than %d", len(s.Wildcards), maxWildcards)
+	}
+	for i, w := range s.Wildcards {
+		if base, ok := strings.CutPrefix(w, "*."); !ok || !strings.Contains(base, ".") || strings.ContainsAny(base, "*/ \t:") || strings.ToLower(w) != w {
+			return fmt.Errorf("edge: %q is not a name such as *.example.com", w)
+		}
+		if i > 0 && s.Wildcards[i-1] >= w {
+			return fmt.Errorf("edge: the wildcards are not sorted at %s", w)
+		}
+	}
 	e := s.ACMEEmail
 	if e == "" {
 		return nil
@@ -261,6 +293,13 @@ func (c *Client) EmptyAccountCache(ctx context.Context, account uint32) error {
 func (c *Client) Certificates(ctx context.Context) ([]Certificate, error) {
 	var out []Certificate
 	err := c.do(ctx, http.MethodGet, "/certificates", nil, &out)
+	return out, err
+}
+
+// Challenges returns the records that the certificate authority wants to see now.
+func (c *Client) Challenges(ctx context.Context) ([]Challenge, error) {
+	var out []Challenge
+	err := c.do(ctx, http.MethodGet, "/challenges", nil, &out)
 	return out, err
 }
 

@@ -46,6 +46,8 @@ func (f *fakeEdge) Certificates(context.Context) ([]edgeapi.Certificate, error) 
 	return []edgeapi.Certificate{{Host: "site.test", Issuer: "Test CA", NotAfter: time.Date(2027, 3, 1, 0, 0, 0, 0, time.UTC)}}, nil
 }
 
+func (*fakeEdge) Challenges(context.Context) ([]edgeapi.Challenge, error) { return nil, nil }
+
 func (f *fakeEdge) last() (edgeapi.Settings, bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()

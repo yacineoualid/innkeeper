@@ -671,6 +671,18 @@ func newDomains(name string, addWWW, primary bool) ([]newDomain, error) {
 		}
 		return nil, connect.NewError(connect.CodeInvalidArgument, "enter a domain, such as example.com")
 	}
+	if below, ok := site.AllBelow(strings.TrimSpace(name)); ok {
+		d, err := site.CleanDomain(below)
+		switch {
+		case err != nil:
+			return nil, connect.NewError(connect.CodeInvalidArgument, err.Error())
+		case primary:
+			return nil, connect.NewError(connect.CodeInvalidArgument, "a site's first domain is a single one, such as "+d+": add that first, and then *."+d)
+		case addWWW:
+			return nil, connect.NewError(connect.CodeInvalidArgument, "*."+d+" has all names below "+d+" already: leave www. out")
+		}
+		return []newDomain{{name: "*." + d}}, nil
+	}
 	d, err := site.CleanDomain(name)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error())
@@ -699,6 +711,16 @@ func (h siteHandler) insertDomains(ctx context.Context, q *db.Queries, a db.Host
 		}
 		if err := h.s.mayHaveDomain(ctx, q, a, d.name, besideOthers, false); err != nil {
 			return err
+		}
+		if below, ok := site.AllBelow(d.name); ok {
+			// Its certificate takes a record in the domain's DNS.
+			_, err := q.ZoneForNames(ctx, db.ZoneForNamesParams{Name: d.name, CustomerID: a.CustomerID})
+			if store.IsNotFound(err) {
+				return connect.NewError(connect.CodeFailedPrecondition, d.name+" needs the DNS of "+below+", or of the domain above it, to be here: add that domain in the section Domains first")
+			}
+			if err != nil {
+				return err
+			}
 		}
 		var to *string
 		if d.redirectTo != "" {
@@ -937,10 +959,14 @@ func (h siteHandler) CheckDomains(ctx context.Context, req *hostingv1.CheckDomai
 // checkDomain looks up a domain: it points here if it resolves to at least
 // one address and every address is one of the server's.
 func (h siteHandler) checkDomain(ctx context.Context, name string, want map[netip.Addr]bool) *hostingv1.DomainCheck {
+	host := name
+	if below, ok := site.AllBelow(name); ok {
+		host = "innkeeper-looks." + below
+	}
 	c := &hostingv1.DomainCheck{Name: name}
 	ctx, cancel := context.WithTimeout(ctx, dnsTimeout)
 	defer cancel()
-	addrs, err := h.s.cfg.Resolver.LookupNetIP(ctx, "ip", name)
+	addrs, err := h.s.cfg.Resolver.LookupNetIP(ctx, "ip", host)
 	if err != nil {
 		var dnsErr *net.DNSError
 		if errors.As(err, &dnsErr) && dnsErr.IsNotFound {

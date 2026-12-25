@@ -544,6 +544,9 @@ func (h zoneHandler) RemoveZone(ctx context.Context, req *hostingv1.RemoveZoneRe
 		}); err != nil {
 			return err
 		}
+		if err := s.events.Publish(ctx, tx, jobs.Event{Type: EventZoneLeads, Subject: id.String()}); err != nil {
+			return err
+		}
 		return s.events.Publish(ctx, tx, jobs.Event{Type: EventZoneChanged, Subject: id.String()})
 	})
 	if err != nil {
@@ -663,6 +666,15 @@ func (s *Service) placeZone(ctx context.Context, q *db.Queries, node uuid.UUID, 
 	}
 	for _, n := range names {
 		records = append(records, about.leadHere(z.Name, n.Name)...)
+	}
+	wanted, err := q.ZoneChallenges(ctx, id)
+	if err != nil {
+		return false, err
+	}
+	for _, c := range wanted {
+		if name, ok := zone.Relative(z.Name, c.Name); ok {
+			records = append(records, zone.Record{Name: name, Type: "TXT", TTL: zone.MinTTL, Data: c.Value})
+		}
 	}
 	want, generation := about.spec(z.Name, records, z.Serial), z.Generation
 	if placed {
