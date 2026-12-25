@@ -753,7 +753,7 @@ test("keeps one project from taking the server from the others", async () => {
 
 test("gives the project a plan, and holds it to its share", async () => {
   test.setTimeout(6 * 60_000);
-  const share = { disk: "20", operations: "500", network: "50" };
+  const share = { disk: "20", operations: "500", network: "50", connections: "5" };
   await page.goto("/console/plans");
   const made = page.getByRole("form", { name: "New plan" });
   await made.getByLabel("Name", { exact: true }).fill("Held");
@@ -775,6 +775,7 @@ test("gives the project a plan, and holds it to its share", async () => {
   await made.getByLabel("Disk speed (MB/s)").fill(share.disk);
   await made.getByLabel("Disk operations (each second)").fill(share.operations);
   await made.getByLabel("Network speed (Mbit/s)").fill(share.network);
+  await made.getByLabel("Database connections").fill(share.connections);
   await made.getByLabel("Mail straight to other servers").selectOption({ label: "Not allowed" });
   await made.getByRole("button", { name: "Create plan" }).click();
   await expect(page.getByRole("button", { name: "Change Held" })).toBeVisible();
@@ -783,6 +784,19 @@ test("gives the project a plan, and holds it to its share", async () => {
   await expect(accountItem().getByText(/^Plan Held: 1 CPU /)).toBeVisible();
   if (canCheckSystem) {
     systemCheck("share-limits", account, uid, share.disk, share.operations, share.network);
+    if (dbPassword !== "" && pgPassword !== "") {
+      systemCheck(
+        "share-databases",
+        account,
+        uid,
+        "100",
+        share.connections,
+        shopDb.name,
+        dbPassword,
+        `${pgDb.user}/${pgDb.name}`,
+        pgPassword,
+      );
+    }
   }
 
   // Back to limits of its own, and to an open network.
@@ -793,6 +807,7 @@ test("gives the project a plan, and holds it to its share", async () => {
       "Disk operations (each second)",
       "Network speed (Mbit/s)",
       "PHP requests at once",
+      "Database connections",
     ]) {
       await form.getByLabel(free).fill("");
     }

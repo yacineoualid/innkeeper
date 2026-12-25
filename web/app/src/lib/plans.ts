@@ -135,6 +135,15 @@ export const limitKinds: LimitInfo[] = [
     hint: "Of all sites together. Others wait up to 10 seconds.",
     text: (n) => n.toLocaleString("en"),
   },
+  {
+    kind: LimitKind.DATABASE_CONNECTIONS,
+    label: "Database connections",
+    factor: 1,
+    min: 1,
+    max: 1000,
+    hint: "To MariaDB, and as many to PostgreSQL. Without a limit, each database user has 20.",
+    text: (n) => n.toLocaleString("en"),
+  },
   choice(
     LimitKind.DIRECT_MAIL,
     "Mail straight to other servers",
@@ -272,18 +281,18 @@ export const starterPlans: Starter[] = [
     "Small",
     "One site, such as a WordPress",
     ...[100, 1024, 100, 10, 1, 5, 2, 1, 5, 0],
-    ...[undefined, 50, 1000, 100, 10, 0],
+    ...[undefined, 50, 1000, 100, 10, 20, 0],
   ),
   starter(
     "Medium",
     "A few sites and apps",
     ...[200, 2048, 200, 25, 5, 25, 10, 5, 20, 2],
-    ...[undefined, 100, 2000, 200, 20, 0],
+    ...[undefined, 100, 2000, 200, 20, 40, 0],
   ),
   starter(
     "Large",
     "Many sites, or a busy one",
     ...[400, 4096, 400, 100, 25, 100, 50, 20, 50, 10],
-    ...[undefined, 200, 4000, 500, 40, 0],
+    ...[undefined, 200, 4000, 500, 40, 100, 0],
   ),
 ];
