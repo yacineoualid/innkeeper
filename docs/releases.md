@@ -48,6 +48,7 @@ In the repository's settings on GitHub:
 1. **A tag ruleset** for `v*`: restrict creating, updating and deleting matching tags, with only the owner allowed to bypass. Nobody else can then publish a release or move a tag.
 2. **Immutable releases**: once published, a release's files and its tag cannot change.
 3. **Read-only workflow permissions by default** (Actions, General, Workflow permissions). The release workflow asks for write access only in the job that publishes.
+4. **Private vulnerability reporting** (Advanced Security). [SECURITY.md](../SECURITY.md) sends people there; without it they have no private way to report a problem.
 
 ## Make a release
 

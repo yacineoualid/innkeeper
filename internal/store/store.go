@@ -71,9 +71,22 @@ func (s *Store) Pool() *pgxpool.Pool { return s.pool }
 // Queries returns the typed queries, run outside a transaction.
 func (s *Store) Queries() *db.Queries { return db.New(s.pool) }
 
+// ErrNewer is the error for a database that a newer version of Innkeeper has
+// changed. This one does not know what is in it, and leaves it alone.
+var ErrNewer = errors.New("the database is of a newer version of Innkeeper")
+
+// fits returns ErrNewer if a database's version is higher than the one that
+// this program works with.
+func fits(version, target int64) error {
+	if version > target {
+		return fmt.Errorf("%w: its version is %d, and this one knows %d", ErrNewer, version, target)
+	}
+	return nil
+}
+
 // Migrate applies every pending migration: ours, then River's (ADR-0011).
 // PostgreSQL advisory locks make concurrent calls from several processes
-// safe.
+// safe. It returns ErrNewer for a database that is ahead of this program.
 func (s *Store) Migrate(ctx context.Context, log *slog.Logger) error {
 	if err := s.migrateOwn(ctx, log); err != nil {
 		return err
@@ -117,6 +130,13 @@ func (s *Store) migrateOwn(ctx context.Context, log *slog.Logger) error {
 		return err
 	}
 	defer done()
+	version, target, err := provider.GetVersions(ctx)
+	if err != nil {
+		return fmt.Errorf("read the database's version: %w", err)
+	}
+	if err := fits(version, target); err != nil {
+		return err
+	}
 	results, err := provider.Up(ctx)
 	for _, r := range results {
 		log.Info("applied database migration", "version", r.Source.Version, "file", r.Source.Path, "duration", r.Duration)
