@@ -25,6 +25,9 @@ const (
 	// checkEvery is how many minutes lie between two checks of a site that
 	// answers: each makes WordPress work for a moment.
 	checkEvery = 5
+	// goodChecks is how many good answers in a row end an alert (see
+	// internal/monitor): until then, a site is asked each minute.
+	goodChecks = 2
 	// checkTimeout is how long a site may take to answer.
 	checkTimeout = 10 * time.Second
 	// maxAnswerHeader is how large the header of an answer may be.
@@ -50,21 +53,22 @@ type siteChecks struct {
 
 	mu   sync.Mutex
 	busy bool
-	// bad are the sites whose last check failed.
-	bad map[string]bool
+	// left is how many good answers each site still has to give in a row. A site
+	// that was not asked since the agent started is not in it.
+	left map[string]int
 }
 
 func newSiteChecks(objects func(kind string) []*agentv1.DesiredObject) *siteChecks {
 	return &siteChecks{
 		objects: objects, certificates: edgeapi.NewClient(edgeapi.DefaultSocket).Certificates,
-		ask: func(ctx context.Context, host string) (string, error) { return askSite(ctx, edgeAddress, host) },
-		bad: map[string]bool{},
+		ask:  func(ctx context.Context, host string) (string, error) { return askSite(ctx, edgeAddress, host) },
+		left: map[string]int{},
 	}
 }
 
 // check asks the sites whose turn it is in this minute: every fifth minute,
-// and each minute while one does not answer or its visitors get errors. It
-// returns nothing while an earlier call still runs.
+// and each minute while one does not answer or its visitors get errors, until
+// it is surely well. It returns nothing while an earlier call still runs.
 func (c *siteChecks) check(ctx context.Context, now time.Time, failing map[string]bool) []*agentv1.SiteCheck {
 	c.mu.Lock()
 	if c.busy {
@@ -118,7 +122,7 @@ func (c *siteChecks) check(ctx context.Context, now time.Time, failing map[strin
 			}
 			c.mu.Lock()
 			defer c.mu.Unlock()
-			c.bad[id] = problem != ""
+			c.answered(id, problem == "")
 			out = append(out, &agentv1.SiteCheck{
 				SiteId: id, At: timestamppb.New(now), Took: durationpb.New(time.Since(began)), Problem: problem,
 			})
@@ -126,6 +130,20 @@ func (c *siteChecks) check(ctx context.Context, now time.Time, failing map[strin
 	}
 	wg.Wait()
 	return out
+}
+
+// answered notes how a site's check went. The agent forgets at each start which
+// sites were down, so the first good answer is not enough then either. The
+// caller holds c.mu.
+func (c *siteChecks) answered(id string, well bool) {
+	left, known := c.left[id]
+	if !well || !known {
+		left = goodChecks
+	}
+	if well {
+		left = max(left-1, 0)
+	}
+	c.left[id] = left
 }
 
 // due returns the sites to ask now, by ID, with the hosts that serve them. The
@@ -142,7 +160,7 @@ func (c *siteChecks) due(now time.Time, failing map[string]bool) map[string][]st
 		there[id] = true
 		h := fnv.New32a()
 		_, _ = h.Write([]byte(id))
-		if !c.bad[id] && !failing[id] && (now.Unix()/60+int64(h.Sum32()))%checkEvery != 0 {
+		if c.left[id] == 0 && !failing[id] && (now.Unix()/60+int64(h.Sum32()))%checkEvery != 0 {
 			continue
 		}
 		for _, d := range s.GetDomains() {
@@ -151,9 +169,9 @@ func (c *siteChecks) due(now time.Time, failing map[string]bool) map[string][]st
 			}
 		}
 	}
-	for id := range c.bad {
+	for id := range c.left {
 		if !there[id] {
-			delete(c.bad, id)
+			delete(c.left, id)
 		}
 	}
 	return out
