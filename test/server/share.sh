@@ -288,7 +288,9 @@ share-databases)
 		if [[ ! -d $group ]]; then ok "$engine: nothing is left of the group"; else fail "$engine: the group is still there: $(xargs <"$group/cgroup.threads")"; fi
 	}
 	long MariaDB mariadb.service mysql_ask mariadb_end "SELECT BENCHMARK(4000000000, SHA2('x', 512))"
-	long PostgreSQL "$pg_unit" pg_ask pg_end "SELECT count(*) FROM generate_series(1, 10000000000) g"
+	# In the FROM itself, the series would go to a temporary file first, and the
+	# question would wait for the disk instead of using its processor.
+	long PostgreSQL "$pg_unit" pg_ask pg_end "SELECT count(*) FROM (SELECT generate_series(1, 10000000000)) g"
 
 	# many ENGINE HOW_MANY COUNT END WHO: so many connections of each who ask. The
 	# server refuses one user more than the project may have, and the agent closes
