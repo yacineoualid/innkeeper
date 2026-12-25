@@ -34,7 +34,7 @@ for u, p in (("anna@a.test", "trial-password-1"), ("anna@a.test", "trial-passwor
     except Exception as e: r = str(e)[:60]
     print("sign in", u, p[-7:], r, f"{(time.time()-t)*1000:.0f} ms")
 print("bob reads:", subprocess.run(["runuser", "-u", "bob", "--", "ls", "/var/lib/ikmail/alice"], capture_output=True, text=True).stderr.strip())
-print("full:", [send("full@a.test", body="x" * 9000) for _ in range(4)]); time.sleep(1); print(subprocess.run("tail -n 5 /var/log/dovecot.log | cut -c1-200", shell=True, capture_output=True, text=True).stdout)
+print("full:", [send("full@a.test", body="x" * 9000) for _ in range(4)]); 
 s = smtplib.SMTP_SSL("mail.host.test", 465, context=C); s.login("anna@a.test", "trial-password-2"); print("submission:", s.sendmail("anna@a.test", "x@out.test", "Subject: mine\r\n\r\nhi"))
 try: s.sendmail("bert@b.test", "x@out.test", "Subject: not mine\r\n\r\nhi")
 except Exception as e: print("in another's name:", str(e)[:120])

@@ -46,11 +46,10 @@ smtp_tls_security_level = may
 disable_vrfy_command = yes
 relayhost = [$AT]:2525
 smtpd_sasl_local_domain =
-maillog_file = /var/log/postfix.log
 C
 sed "s/  y  -/  $CHROOT  -/; s/^\(127.0.0.1:10027 inet n - \)y/\1$CHROOT/; s/  y  60/  $CHROOT  60/; s/  y  1000/  $CHROOT  1000/" > /etc/postfix/master.cf <<'C'
 smtp       inet  n  -  y  -  -  smtpd
-submissions inet n  -  y  -  -  smtpd
+465        inet n  -  y  -  -  smtpd
   -o smtpd_tls_wrappermode=yes -o smtpd_sasl_auth_enable=yes -o smtpd_sasl_type=dovecot -o smtpd_sasl_path=private/ik-auth
   -o smtpd_relay_restrictions=permit_sasl_authenticated,reject -o smtpd_sender_login_maps=socketmap:unix:ik/tables:boxes
 pickup     unix  n  -  y  60 1  pickup
@@ -72,7 +71,6 @@ retry      unix  -  -  y  -  -  error
 lmtp       unix  -  -  y  -  -  lmtp
 anvil      unix  -  -  y  -  1  anvil
 scache     unix  -  -  y  -  1  scache
-postlog    unix-dgram n - n  -  1  postlogd
 127.0.0.1:10027 inet n - y - - smtpd
   -o cleanup_service_name=forwarded -o smtpd_recipient_restrictions=permit_mynetworks,reject -o syslog_name=postfix/forwarded
 forwarded  unix  n  -  y  -  0  cleanup
@@ -92,7 +90,6 @@ sed "s,HERE,$CERT," > /etc/dovecot/dovecot.conf <<'C'
 protocols = imap pop3 lmtp
 listen = *
 base_dir = /run/dovecot
-log_path = /var/log/dovecot.log
 ssl = required
 ssl_cert = <HERE/cert.pem
 ssl_key = <HERE/key.pem

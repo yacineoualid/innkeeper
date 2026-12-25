@@ -32,7 +32,7 @@ jobs:
       - name: Try it as it is
         run: |
           test/server/vm.sh ssh 'getenforce 2>/dev/null; timeout 200 bash /root/ik/spikes/mail/run.sh 2>&1 | cut -c1-900' || true
-          test/server/vm.sh ssh 'rpm -q postfix dovecot 2>/dev/null; postconf -h mail_version; dovecot --version; postconf -m | tr "\n" " "; tail -n 12 /var/log/postfix.log | cut -c1-300; tail -n 8 /var/log/dovecot.log | cut -c1-300; postfix check; journalctl -u postfix -u dovecot --no-pager -o cat | tail -n 12; systemctl is-active postfix dovecot; cat /root/ik/spikes/mail/tables.log | tail -5' || true
+          test/server/vm.sh ssh 'rpm -q postfix dovecot 2>/dev/null; postconf -h mail_version; dovecot --version; postconf -m | tr "\n" " "; postfix check; journalctl -u postfix -u dovecot --no-pager -o cat | tail -n 12; systemctl is-active postfix dovecot; cat /root/ik/spikes/mail/tables.log | tail -5' || true
           test/server/vm.sh ssh 'grep -h avc: /var/log/audit/audit.log | grep -o "avc:.*" | sed "s/pid=[0-9]*//; s/ino=[0-9]*//" | sort | uniq -c | sort -rn | head -40' || true
       - name: And without SELinux in the way
         if: matrix.os == 'almalinux'
