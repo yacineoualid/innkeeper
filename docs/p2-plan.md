@@ -1,6 +1,6 @@
 # P2 · Shared hosting on one server: the plan in slices
 
-**Status**: proposed. Its five decisions are the owner's to take.
+**Status**: accepted. The owner took the five recommendations below on 2026-12-25.
 
 P2 lets other people in. Until now everybody who signs in works for the one who runs the server. After P2 a server has customers, who see their own projects and nobody else's, with their own mail and DNS. The [development plan](02-development-plan.md#113-milestone-contents-and-exit-criteria) sets its scope and its exit:
 
@@ -19,7 +19,7 @@ The rules are those of the [P1 plan](p1-plan.md): vertical slices, in order, eac
 
 ## Decisions
 
-| # | Question | Recommendation |
+| # | Question | Decided as recommended |
 |---|---|---|
 | D1 | **What comes first?** (a) Customers and plans, then DNS and mail. (b) DNS and mail, then customers. | **(a)**. Of the control plane's methods, 105 ask only whether somebody works for the host. Each must learn whose project it is about. DNS and mail bring dozens more, which would be written twice. (b) would give those with a personal server their mail sooner. |
 | D2 | **Which mail server?** (a) Postfix, Dovecot and Rspamd, as the development plan has it. (b) Stalwart, one program for all of it, calendars included. | **(a)**. Both systems ship Postfix and Dovecot with their security updates, hosts know them, and cPanel keeps its mailboxes in Dovecot too, which makes moving them simpler (P4). Stalwart is promising, but its [first stable version](https://linuxiac.com/stalwart-1-0-open-source-mail-server-reaches-its-first-stable-release/) is two months old. |
@@ -36,7 +36,6 @@ Sizes as in P1: **S** is about one pull request, **M** two or three, **L** four 
 - The console shows a new release with its notes, and an alert says so for one with security fixes.
 - **Update** checks the signature, backs Innkeeper up, updates the packages, and goes back if the control plane does not come up again. Sites run on meanwhile.
 - Server checks: from the last release to this one through the console, and one that fails and goes back.
-- It waits for D4.
 
 ### 2. Customers (L)
 
