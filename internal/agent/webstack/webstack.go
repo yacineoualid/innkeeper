@@ -91,8 +91,14 @@ func execute(ctx context.Context, env []string, name string, args ...string) err
 	// root only. The shell only sets it; the command and its arguments are
 	// passed as its positional parameters, never parsed.
 	shArgs := append([]string{"-c", `umask 022 && exec "$0" "$@"`, name}, args...)
-	if name == "apt-get" {
+	switch name {
+	case "apt-get":
 		shArgs = append(shArgs, "-o", "DPkg::Lock::Timeout="+strconv.Itoa(int(patience.Seconds())))
+	case "dnf":
+		// One source that is away does not hold up packages from the others, as
+		// with apt. A package that comes from it is then not found, and the
+		// agent tries again.
+		shArgs = append(shArgs, "--setopt=*.skip_if_unavailable=True")
 	}
 	var out bytes.Buffer
 	run := func() error {

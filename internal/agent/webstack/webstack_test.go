@@ -356,6 +356,21 @@ echo "$LC_MESSAGES $*" >>"$0.calls"
 	}
 }
 
+// One source of packages that is away does not hold up those of the others.
+func TestDnfSkipsSourcesThatAreAway(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
+	if err := os.WriteFile(filepath.Join(dir, "dnf"), []byte("#!/bin/sh\necho \"$*\" >\"$0.call\"\n"), 0o755); err != nil { //nolint:gosec // a test's program
+		t.Fatal(err)
+	}
+	if err := execute(t.Context(), nil, "dnf", "install", "-y", "x"); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := os.ReadFile(filepath.Join(dir, "dnf.call")); err != nil || string(b) != "install -y x --setopt=*.skip_if_unavailable=True\n" { //nolint:gosec // a test path
+		t.Errorf("it called dnf %s, %v", b, err)
+	}
+}
+
 // SELinux's own tools do not wait for each other for longer than a few seconds.
 func TestOthersWork(t *testing.T) {
 	const held = "libsemanage.semanage_get_lock: Could not get direct transaction lock at /var/lib/selinux/targeted/semanage.trans.LOCK. (Resource temporarily unavailable)."
