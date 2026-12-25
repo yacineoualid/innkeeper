@@ -62,6 +62,8 @@ type Config struct {
 	PanelWait          time.Duration
 	// MaxHold is the longest wait for a held site.
 	MaxHold time.Duration
+	// MaxWait is how long a request may wait for a place with Apache.
+	MaxWait time.Duration
 	// LogLevel is Caddy's: DEBUG, INFO, WARN or ERROR.
 	LogLevel string
 }
@@ -80,6 +82,7 @@ func Defaults() Config {
 		PanelSocket:   "/run/innkeeper-core/edge.sock",
 		PanelWait:     10 * time.Second,
 		MaxHold:       5 * time.Second,
+		MaxWait:       10 * time.Second,
 		LogLevel:      "WARN",
 	}
 }
@@ -154,7 +157,7 @@ func CaddyConfig(c Config) ([]byte, error) {
 					"listen": []string{net.JoinHostPort(c.Bind, strconv.Itoa(c.HTTPSPort))},
 					"routes": []any{map[string]any{
 						"handle": []any{
-							map[string]any{"handler": "innkeeper_route", "max_hold": c.MaxHold.String()},
+							map[string]any{"handler": "innkeeper_route", "max_hold": c.MaxHold.String(), "max_wait": c.MaxWait.String()},
 							map[string]any{
 								"handler":           "reverse_proxy",
 								"dynamic_upstreams": map[string]any{"source": "innkeeper"},
