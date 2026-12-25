@@ -41,6 +41,10 @@ describe("plans", () => {
       const again = planLimits(planDraft(limits));
       expect("limits" in again && again.limits).toEqual(limits);
     }
+    // As a project has it that may use all of a server.
+    const all = planDraft([{ kind: LimitKind.MEMORY, most: 16_379_568_128n }]);
+    expect(all).toEqual({ [LimitKind.MEMORY]: "15620" });
+    expect("limits" in planLimits(all)).toBe(true);
     const some = planLimits({ [LimitKind.DISK_SPACE]: "0.5", [LimitKind.SSH]: "no" });
     expect("limits" in some && some.limits.map((l) => [l.kind, l.most])).toEqual([
       [LimitKind.DISK_SPACE, 512n << 20n],

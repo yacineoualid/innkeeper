@@ -102,6 +102,7 @@ export const limitKinds: LimitInfo[] = [
   {
     kind: LimitKind.DISK_SPEED,
     label: "Disk speed (MB/s)",
+    fractions: true,
     factor: 1_000_000,
     min: 1,
     max: 100_000,
@@ -120,6 +121,7 @@ export const limitKinds: LimitInfo[] = [
   {
     kind: LimitKind.NETWORK_SPEED,
     label: "Network speed (Mbit/s)",
+    fractions: true,
     factor: 1_000_000,
     min: 1,
     max: 100_000,
@@ -212,7 +214,12 @@ export function planDraft(limits: Pick<Limit, "kind" | "most">[]): PlanDraft {
     const info = limitInfo(l.kind);
     if (!info) continue;
     if (info.choice) out[l.kind] = l.most === 0n ? "no" : "yes";
-    else out[l.kind] = l.most === undefined ? "" : String(Number(l.most) / info.factor);
+    else if (l.most === undefined) out[l.kind] = "";
+    else {
+      const n = Number(l.most) / info.factor;
+      // All the memory of a server is seldom a whole number of MiB.
+      out[l.kind] = String(info.fractions ? n : Math.floor(n));
+    }
   }
   return out;
 }
