@@ -17,7 +17,9 @@ SELECT t.account_id FROM database_users t WHERE @kind = 'database_user' AND t.id
 UNION ALL
 SELECT t.account_id FROM ssh_keys t WHERE @kind = 'ssh_key' AND t.id = @id
 UNION ALL
-SELECT t.account_id FROM backups t WHERE @kind = 'backup' AND t.id = @id AND t.account_id IS NOT NULL;
+SELECT t.account_id FROM backups t WHERE @kind = 'backup' AND t.id = @id AND t.account_id IS NOT NULL
+UNION ALL
+SELECT t.account_id FROM zones t WHERE @kind = 'zone' AND t.id = @id;
 
 -- name: RolesInProject :many
 -- What lets a person into a project: a role in the customer that has it, and

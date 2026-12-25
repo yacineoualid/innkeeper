@@ -278,9 +278,10 @@ func reached(t *testing.T, what string, err error, kind planv1.LimitKind, n uint
 // something must be in here, or among those that take no place.
 func TestFullProject(t *testing.T) {
 	h := newHarness(t)
-	h.addNode("main", time.Second, "web")
+	h.addNode("main", time.Second, "web", "dns")
 	h.withCatalog()
-	sites, procs, containers, dbs := siteHandler{h.svc}, processHandler{h.svc}, containerHandler{h.svc}, databaseHandler{h.svc}
+	h.withNameServers("ns1.host.example", "ns2.host.example")
+	sites, procs, containers, dbs, zones := siteHandler{h.svc}, processHandler{h.svc}, containerHandler{h.svc}, databaseHandler{h.svc}, zoneHandler{h.svc}
 	keys, terms, cat := sshKeyHandler{h.svc}, terminalHandler{h.svc}, catalogHandler{h.svc}
 	process := func(project, name string, kind hostingv1.ProcessKind) error {
 		s := &hostingv1.ProcessSettings{Command: "node a.js", Runtime: node22()}
@@ -329,6 +330,10 @@ func TestFullProject(t *testing.T) {
 			_, err := cat.InstallCatalogApp(h.owner, &hostingv1.InstallCatalogAppRequest{
 				ProjectId: p, CatalogAppId: "wordpress", Name: "press", Domain: "p" + p[:8] + ".example", Wordpress: wordpress,
 			})
+			return err
+		}},
+		{"CreateZone", kindDomains, func(p string) error {
+			_, err := zones.CreateZone(h.owner, &hostingv1.CreateZoneRequest{ProjectId: p, Name: "z" + p[:8] + ".example"})
 			return err
 		}},
 		{"AddSshKey", kindSSH, func(p string) error {

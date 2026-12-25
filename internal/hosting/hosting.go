@@ -38,6 +38,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/hosting/database"
 	"github.com/yacineoualid/innkeeper/internal/hosting/installation"
 	"github.com/yacineoualid/innkeeper/internal/hosting/process"
+	"github.com/yacineoualid/innkeeper/internal/hosting/zone"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
 	"github.com/yacineoualid/innkeeper/internal/plans"
@@ -64,6 +65,8 @@ type Config struct {
 	Access auth.Access
 	// Resolver looks up where sites' domains point; nil means the system's.
 	Resolver Resolver
+	// Domains asks the registries where domains lead; nil means over the network.
+	Domains DomainLookup
 	// Keyring seals processes' secrets (ADR-0025); without it, secrets
 	// cannot be set.
 	Keyring *secrets.Keyring
@@ -122,6 +125,9 @@ func New(st *store.Store, nodeSvc *nodes.Service, events Publisher, cfg Config, 
 	if cfg.Resolver == nil {
 		cfg.Resolver = net.DefaultResolver
 	}
+	if cfg.Domains == nil {
+		cfg.Domains = &zone.Lookup{}
+	}
 	if cfg.Access == nil {
 		cfg.Access = auth.StaffOnly{}
 	}
@@ -139,6 +145,8 @@ func New(st *store.Store, nodeSvc *nodes.Service, events Publisher, cfg Config, 
 	nodeSvc.OnDeleted(database.UserKind, s.databaseUserDeleted)
 	nodeSvc.OnDeleted(process.Kind, s.processDeleted)
 	nodeSvc.OnDeleted(container.Kind, s.containerAppDeleted)
+	nodeSvc.OnDeleted(zone.Kind, s.zoneDeleted)
+	nodeSvc.OnConnect(s.SyncZones)
 	nodeSvc.OnReady(installation.Kind, s.installationFinished)
 	nodeSvc.OnDeleted(installation.Kind, s.installationDeleted)
 	return s
@@ -160,6 +168,7 @@ func (s *Service) Register(server *connect.Server) {
 	hostingv1connect.RegisterCatalogServiceHandler(server, catalogHandler{s})
 	hostingv1connect.RegisterWordPressServiceHandler(server, wordPressHandler{s})
 	hostingv1connect.RegisterPlaceServiceHandler(server, placeHandler{s})
+	hostingv1connect.RegisterZoneServiceHandler(server, zoneHandler{s})
 	s.plans.Register(server)
 }
 
@@ -174,6 +183,8 @@ func (s *Service) Subscribers() []jobs.Subscriber {
 		{Name: "processes-sync", Types: []string{EventProcessChanged}, Handle: s.syncProcess},
 		{Name: "app-installations-sync", Types: []string{EventInstallationChanged}, Handle: s.syncInstallation},
 		{Name: "laravel-processes", Types: []string{EventInstallationChanged}, Handle: s.makeLaravelProcesses},
+		{Name: "zones-sync", Types: []string{EventZoneChanged}, Handle: s.syncZone},
+		{Name: "name-servers", Types: []string{setup.EventChanged}, Handle: s.syncNameServers},
 		{Name: "container-apps-sync", Types: []string{EventContainerAppChanged}, Handle: s.syncContainerApp},
 		// The server's public address names the database tools' host.
 		{Name: "database-tools-sync", Types: []string{setup.EventChanged}, Handle: s.syncAllDatabaseTools},

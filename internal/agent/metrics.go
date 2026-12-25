@@ -20,6 +20,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/agent/mariadb"
 	"github.com/yacineoualid/innkeeper/internal/agent/measure"
 	"github.com/yacineoualid/innkeeper/internal/agent/postgres"
+	"github.com/yacineoualid/innkeeper/internal/agent/powerdns"
 	"github.com/yacineoualid/innkeeper/internal/agent/quota"
 	"github.com/yacineoualid/innkeeper/internal/agent/webstack"
 	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
@@ -310,6 +311,7 @@ func neededServices() map[string]nodev1.ServerService {
 	units := map[string]nodev1.ServerService{
 		"innkeeper-edge.service": nodev1.ServerService_SERVER_SERVICE_EDGE,
 		mariadb.Service:          nodev1.ServerService_SERVER_SERVICE_MARIADB,
+		powerdns.Service:         nodev1.ServerService_SERVER_SERVICE_NAME_SERVER,
 	}
 	for _, u := range webstack.Services() {
 		units[u] = nodev1.ServerService_SERVER_SERVICE_WEB_SERVER

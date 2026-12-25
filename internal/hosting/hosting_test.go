@@ -159,6 +159,8 @@ func (h *harness) sync() {
 			sync = h.svc.syncDatabaseUser
 		case EventProcessChanged:
 			sync = h.svc.syncProcess
+		case EventZoneChanged:
+			sync = h.svc.syncZone
 		case EventContainerAppChanged:
 			sync = h.svc.syncContainerApp
 		case EventInstallationChanged:

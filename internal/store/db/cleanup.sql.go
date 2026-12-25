@@ -91,3 +91,18 @@ func (q *Queries) CleanupSetupTokens(ctx context.Context, before time.Time) (int
 	}
 	return result.RowsAffected(), nil
 }
+
+const cleanupZones = `-- name: CleanupZones :execrows
+DELETE FROM zones z USING hosting_accounts a
+WHERE a.id = z.account_id AND z.deleted_at IS NOT NULL AND z.removed_at < $1::timestamptz AND a.kept_until IS NULL
+`
+
+// Zones that were removed long ago and are on no server any more. Those of a
+// removed project stay for as long as it can come back.
+func (q *Queries) CleanupZones(ctx context.Context, before time.Time) (int64, error) {
+	result, err := q.db.Exec(ctx, cleanupZones, before)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}

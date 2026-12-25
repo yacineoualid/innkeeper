@@ -202,6 +202,16 @@ func (s *Service) rules(ctx context.Context, q *db.Queries, n db.Node) ([]*firew
 		add(443, tcp, firewallv1.RulePurpose_RULE_PURPOSE_SITES)
 		add(443, udp, firewallv1.RulePurpose_RULE_PURPOSE_SITES)
 	}
+	if slices.Contains(n.Roles, "dns") {
+		zones, err := q.CountZones(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if zones > 0 {
+			add(53, tcp, firewallv1.RulePurpose_RULE_PURPOSE_DNS)
+			add(53, udp, firewallv1.RulePurpose_RULE_PURPOSE_DNS)
+		}
+	}
 	if slices.Contains(n.Roles, "control") {
 		add(s.cfg.PanelPort, tcp, firewallv1.RulePurpose_RULE_PURPOSE_PANEL)
 		others, err := q.CountServersToJoin(ctx, db.CountServersToJoinParams{NodeID: n.ID, Now: s.cfg.Now()})

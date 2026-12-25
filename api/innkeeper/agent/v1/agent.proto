@@ -1126,7 +1126,28 @@ message DesiredObject {
     FirewallSpec firewall = 19;
     GuardSpec guard = 20;
     QuotasSpec quotas = 21;
+    ZoneSpec zone = 22;
   }
+}
+
+// ZoneSpec is a domain that the node's name server answers for (ADR-0036). The
+// agent installs the name server with the first one. It is on every node with
+// the role "dns".
+message ZoneSpec {
+  // Such as example.com, without a dot at its end.
+  string name = 1;
+  // All its records, the SOA and the name servers' among them.
+  repeated ZoneRecords records = 2;
+}
+
+// ZoneRecords are all records of one name and type.
+message ZoneRecords {
+  // Whole, with a dot at its end.
+  string name = 1;
+  string type = 2;
+  uint32 ttl = 3;
+  // Each as in a zone file, with whole names.
+  repeated string contents = 4;
 }
 
 // AccountSpec is a hosting account: a Linux user with resource limits

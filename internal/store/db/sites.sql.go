@@ -113,11 +113,16 @@ func (q *Queries) DeleteSitePathRoutes(ctx context.Context, siteID uuid.UUID) er
 
 const domainsBeside = `-- name: DomainsBeside :many
 WITH held AS (
-    SELECT d.name, s.account_id, false AS removed FROM site_domains d JOIN sites s ON s.id = d.site_id
+    SELECT d.name, s.account_id, false AS removed, false AS zone FROM site_domains d JOIN sites s ON s.id = d.site_id
     UNION ALL
-    SELECT d.name, s.account_id, true FROM removed_site_domains d JOIN sites s ON s.id = d.site_id
+    SELECT d.name, s.account_id, true, false FROM removed_site_domains d JOIN sites s ON s.id = d.site_id
+    UNION ALL
+    SELECT z.name, z.account_id, false, true FROM zones z WHERE z.removed_at IS NULL
+    UNION ALL
+    SELECT z.name, z.account_id, true, true FROM zones z JOIN hosting_accounts a ON a.id = z.account_id
+    WHERE z.removed_at IS NOT NULL AND a.kept_until IS NOT NULL AND z.removed_at = a.removed_at
 )
-SELECT h.name, h.removed, a.name AS project, a.customer_id, c.name AS customer,
+SELECT h.name, h.removed, h.zone, a.name AS project, a.customer_id, c.name AS customer,
     (h.name = ANY ($1::text[]))::boolean AS above
 FROM held h
 JOIN hosting_accounts a ON a.id = h.account_id
@@ -135,6 +140,7 @@ type DomainsBesideParams struct {
 type DomainsBesideRow struct {
 	Name       string
 	Removed    bool
+	Zone       bool
 	Project    string
 	CustomerID *uuid.UUID
 	Customer   *string
@@ -144,6 +150,7 @@ type DomainsBesideRow struct {
 // The names that stand beside a domain, whoever has them: the same, those
 // above it, the nearest first, and those below it. Removed projects that can
 // come back count too.
+// A zone's name is as good as a site's domain (ADR-0036, decision 11).
 func (q *Queries) DomainsBeside(ctx context.Context, arg DomainsBesideParams) ([]DomainsBesideRow, error) {
 	rows, err := q.db.Query(ctx, domainsBeside, arg.Above, arg.Domain)
 	if err != nil {
@@ -156,6 +163,7 @@ func (q *Queries) DomainsBeside(ctx context.Context, arg DomainsBesideParams) ([
 		if err := rows.Scan(
 			&i.Name,
 			&i.Removed,
+			&i.Zone,
 			&i.Project,
 			&i.CustomerID,
 			&i.Customer,

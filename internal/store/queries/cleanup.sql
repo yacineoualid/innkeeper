@@ -22,6 +22,12 @@ WHERE accepted_at < @before::timestamptz OR revoked_at < @before OR expires_at <
 -- name: CleanupRecoveryTokens :execrows
 DELETE FROM recovery_tokens WHERE used_at < @before::timestamptz OR expires_at < @before;
 
+-- name: CleanupZones :execrows
+-- Zones that were removed long ago and are on no server any more. Those of a
+-- removed project stay for as long as it can come back.
+DELETE FROM zones z USING hosting_accounts a
+WHERE a.id = z.account_id AND z.deleted_at IS NOT NULL AND z.removed_at < @before::timestamptz AND a.kept_until IS NULL;
+
 -- name: CleanupJoinTokens :execrows
 DELETE FROM join_tokens
 WHERE used_at < @before::timestamptz OR cancelled_at < @before OR expires_at < @before;

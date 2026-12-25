@@ -781,3 +781,28 @@ type WebauthnCeremony struct {
 	ExpiresAt   time.Time
 	UserID      *uuid.UUID
 }
+
+type Zone struct {
+	ID         uuid.UUID
+	AccountID  uuid.UUID
+	Name       string
+	Version    int32
+	Serial     int64
+	Generation int64
+	CreatedBy  *uuid.UUID
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+	RemovedAt  *time.Time
+	DeletedAt  *time.Time
+}
+
+type ZoneVersion struct {
+	ZoneID      uuid.UUID
+	Number      int32
+	Records     []byte
+	Added       int32
+	Removed     int32
+	BroughtBack pgtype.Int4
+	CreatedBy   *uuid.UUID
+	CreatedAt   time.Time
+}
