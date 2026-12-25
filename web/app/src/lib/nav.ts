@@ -36,6 +36,9 @@ export function consoleNav(
     ...(has(Feature.Customers) && can(me, Permission.CustomersRead)
       ? [{ label: "Customers", to: "/console/customers" }]
       : []),
+    ...(has(Feature.Customers) && can(me, Permission.PlansRead)
+      ? [{ label: "Plans", to: "/console/plans" }]
+      : []),
     ...(has(Feature.Commerce) ? [{ label: "Billing", milestone: "P3" }] : []),
     ...(has(Feature.Support) ? [{ label: "Support", milestone: "P3" }] : []),
     ...(can(me, Permission.StaffRead) ? [{ label: "Staff and roles", to: "/console/staff" }] : []),

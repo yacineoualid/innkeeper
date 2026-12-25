@@ -23,6 +23,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/hosting/container"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
+	"github.com/yacineoualid/innkeeper/internal/plans"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -246,6 +247,10 @@ func (s *Service) ReviveProject(ctx context.Context, tx pgx.Tx, q *db.Queries, g
 		return gone, nil, connect.NewError(connect.CodeFailedPrecondition, "another project is named "+gone.Name+" now")
 	}
 	if err != nil {
+		return gone, nil, err
+	}
+	// Its plan may have changed meanwhile.
+	if err := plans.Apply(ctx, q, a.ID, now); err != nil {
 		return gone, nil, err
 	}
 	events := []jobs.Event{{Type: EventAccountChanged, Subject: a.ID.String()}}

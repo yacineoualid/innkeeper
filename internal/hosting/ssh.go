@@ -21,6 +21,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/hosting/sshkey"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
+	"github.com/yacineoualid/innkeeper/internal/plans"
 	"github.com/yacineoualid/innkeeper/internal/setup"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
@@ -119,6 +120,9 @@ func (h sshKeyHandler) AddSshKey(ctx context.Context, req *hostingv1.AddSshKeyRe
 	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		a, err := lockProject(ctx, q, accountID)
 		if err != nil {
+			return err
+		}
+		if err := plans.Allow(ctx, q, a.ID, plans.SSH); err != nil {
 			return err
 		}
 		n, err := q.CountSshKeys(ctx, accountID)

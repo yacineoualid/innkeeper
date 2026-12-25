@@ -71,7 +71,7 @@ func (h *harness) configuration(project string) map[string]map[string]any {
 		delete(row, "generation")
 		delete(row, "updated_at")
 		key := r.TableName
-		for _, c := range []string{"id", "name", "site_id", "app_id", "user_id", "database_id", "service", "server", "prefix"} {
+		for _, c := range []string{"id", "name", "site_id", "app_id", "user_id", "database_id", "plan_id", "kind", "service", "server", "prefix"} {
 			if v, ok := row[c].(string); ok {
 				key += " " + v
 			}

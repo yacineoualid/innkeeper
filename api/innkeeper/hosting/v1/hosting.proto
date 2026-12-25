@@ -127,6 +127,9 @@ message Account {
   string customer_name = 17;
   // What the caller may do in it, such as "hosting.manage".
   repeated string permissions = 18;
+  // Its plan (innkeeper.plan.v1); empty for a project with limits of its own.
+  string plan_id = 19 [(innkeeper.options.v1.names) = NAMES_PUBLIC];
+  string plan_name = 20;
 }
 
 // Server is a web server that can take new accounts.
@@ -165,6 +168,8 @@ message CreateAccountRequest {
   Limits limits = 3;
   // The customer that gets it; empty for the host's own.
   string customer_id = 4 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  // Its plan (innkeeper.plan.v1), instead of limits; empty for none.
+  string plan_id = 5 [(innkeeper.options.v1.names) = NAMES_STAFF];
 }
 
 // CreateAccountResponse holds the new account.

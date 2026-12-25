@@ -6,6 +6,7 @@ import {
   HostingService,
   NodeRole,
   NodeService,
+  PlanService,
   TeamService,
 } from "@innkeeper/api";
 import { Link } from "@tanstack/react-router";
@@ -29,8 +30,11 @@ export function Checklist({ me, host }: { me: GetCurrentUserResponse | undefined
   const canNodes = can(me, Permission.NodesRead);
   const canHosting = can(me, Permission.HostingRead);
   const canStaff = can(me, Permission.StaffRead);
+  const customers = installation?.features.includes(Feature.Customers) ?? false;
+  const canPlans = customers && can(me, Permission.PlansRead);
   const nodes = useQuery(NodeService.method.listNodes, {}, { enabled: canNodes });
   const accounts = useQuery(HostingService.method.listAccounts, {}, { enabled: canHosting });
+  const plans = useQuery(PlanService.method.listPlans, {}, { enabled: canPlans });
   const members = useQuery(TeamService.method.listMembers, {}, { enabled: canStaff });
   const invitations = useQuery(TeamService.method.listInvitations, {}, { enabled: canStaff });
 
@@ -56,9 +60,16 @@ export function Checklist({ me, host }: { me: GetCurrentUserResponse | undefined
       done: nodes.data?.nodes.some((n) => n.roles.includes(NodeRole.WEB)) ?? false,
     });
   }
+  if (canPlans) {
+    items.push({
+      label: "Make your plans",
+      hint: "What a project may have and use. There are three to begin with.",
+      to: "/console/plans",
+      done: (plans.data?.plans.length ?? 0) > 0,
+    });
+  }
   if (canHosting) {
     // Where customers have accounts, staff make them in the console.
-    const customers = installation?.features.includes(Feature.Customers) ?? false;
     items.push({
       ...(customers
         ? {

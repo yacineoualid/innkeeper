@@ -213,7 +213,7 @@ const leaveHostingAccount = `-- name: LeaveHostingAccount :one
 
 UPDATE hosting_accounts SET leaving_since = $1::timestamptz, leaving_by = $2, removal_problem = '', updated_at = $1
 WHERE id = $3 AND removed_at IS NULL
-RETURNING id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held, disk_bytes, customer_id
+RETURNING id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held, disk_bytes, customer_id, plan_id, domains_added, domains_since
 `
 
 type LeaveHostingAccountParams struct {
@@ -253,6 +253,9 @@ func (q *Queries) LeaveHostingAccount(ctx context.Context, arg LeaveHostingAccou
 		&i.Held,
 		&i.DiskBytes,
 		&i.CustomerID,
+		&i.PlanID,
+		&i.DomainsAdded,
+		&i.DomainsSince,
 	)
 	return i, err
 }
@@ -790,7 +793,7 @@ UPDATE hosting_accounts
 SET removed_at = NULL, deleted_at = NULL, kept_until = NULL, delete_tried_at = NULL, delete_problem = '', removal_problem = '',
     held = true, generation = generation + 1, updated_at = $1
 WHERE id = $2 AND kept_until IS NOT NULL
-RETURNING id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held, disk_bytes, customer_id
+RETURNING id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held, disk_bytes, customer_id, plan_id, domains_added, domains_since
 `
 
 type ReviveHostingAccountParams struct {
@@ -827,6 +830,9 @@ func (q *Queries) ReviveHostingAccount(ctx context.Context, arg ReviveHostingAcc
 		&i.Held,
 		&i.DiskBytes,
 		&i.CustomerID,
+		&i.PlanID,
+		&i.DomainsAdded,
+		&i.DomainsSince,
 	)
 	return i, err
 }

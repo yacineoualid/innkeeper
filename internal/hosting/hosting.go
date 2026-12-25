@@ -40,6 +40,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/hosting/process"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
+	"github.com/yacineoualid/innkeeper/internal/plans"
 	"github.com/yacineoualid/innkeeper/internal/secrets"
 	"github.com/yacineoualid/innkeeper/internal/setup"
 	"github.com/yacineoualid/innkeeper/internal/store"
@@ -107,6 +108,8 @@ type Service struct {
 	// process.
 	uploads   *uploads
 	downloads *downloads.Links[download]
+	// plans says what projects may have (ADR-0035).
+	plans *plans.Service
 }
 
 // New returns the service. It tells nodeSvc to delete an account once its
@@ -126,6 +129,9 @@ func New(st *store.Store, nodeSvc *nodes.Service, events Publisher, cfg Config, 
 		store: st, nodes: nodeSvc, events: events, cfg: cfg, log: log, terms: newTerminalSessions(), tunnels: nodeTunnels(nodeSvc),
 		ask: nodeSvc.Ask, uploads: newUploads(),
 	}
+	s.plans = plans.New(st, plans.Config{Now: cfg.Now, ProjectChanged: func(ctx context.Context, tx pgx.Tx, project uuid.UUID) error {
+		return s.events.Publish(ctx, tx, jobs.Event{Type: EventAccountChanged, Subject: project.String()})
+	}}, log)
 	s.downloads = downloads.New(DownloadPath, func() time.Time { return s.cfg.Now() }, cfg.Access,
 		func(d download) uuid.UUID { return d.target.a.ID }, s.openDownload)
 	nodeSvc.OnDeleted(nodes.KindAccount, s.accountDeleted)
@@ -138,7 +144,8 @@ func New(st *store.Store, nodeSvc *nodes.Service, events Publisher, cfg Config, 
 	return s
 }
 
-// Register adds innkeeper.hosting.v1.HostingService to the web API server.
+// Register adds innkeeper.hosting.v1.HostingService and what belongs to it to
+// the web API server.
 // The interceptor in package auth checks before every call whether its caller
 // may touch the project that it is about (ADR-0034), and step-up.
 func (s *Service) Register(server *connect.Server) {
@@ -152,6 +159,7 @@ func (s *Service) Register(server *connect.Server) {
 	hostingv1connect.RegisterContainerAppServiceHandler(server, containerHandler{s})
 	hostingv1connect.RegisterCatalogServiceHandler(server, catalogHandler{s})
 	hostingv1connect.RegisterWordPressServiceHandler(server, wordPressHandler{s})
+	s.plans.Register(server)
 }
 
 // Subscribers returns the job that places changed accounts on their
@@ -216,6 +224,13 @@ func (s *Service) syncAccount(ctx context.Context, e jobs.Event) error {
 		keys, err := q.ListAccountSshKeys(ctx, a.ID)
 		if err != nil {
 			return err
+		}
+		may, err := plans.OfProject(ctx, q, a.ID)
+		if err != nil {
+			return err
+		}
+		if !may.Allows(plans.SSH) {
+			keys = nil // they stay in the panel, for when it may again
 		}
 		changed, err = nodes.Put(ctx, q, a.NodeID, nodes.Object{
 			Kind:       nodes.KindAccount,
@@ -444,6 +459,7 @@ func accountMessage(r db.ListHostingAccountsRow, p *auth.Principal) *hostingv1.A
 		DiskLimited:    limited,
 
 		CustomerId: idText(r.CustomerID), CustomerName: stringOf(r.CustomerName), Permissions: permissionsIn(r, p),
+		PlanId: idText(r.PlanID), PlanName: stringOf(r.PlanName),
 	}
 }
 

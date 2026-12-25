@@ -245,7 +245,7 @@ func TestDiskSpace(t *testing.T) {
 		}
 	}
 	update(&hostingv1.Limits{DiskBytes: new(uint64(10 << 30))}, 10<<30)
-	if d := h.auditEvent(audit.ActionAccountUpdated); d["disk_bytes"] != "10737418240" || d["old_disk_bytes"] != "0" {
+	if d := h.auditEvent(audit.ActionAccountUpdated); d["disk_bytes"] != "10737418240" || d["old_disk_bytes"] != "none" {
 		t.Errorf("audit details %v", d)
 	}
 	update(&hostingv1.Limits{CpuPercent: 200}, 10<<30)

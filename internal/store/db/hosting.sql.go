@@ -29,7 +29,7 @@ func (q *Queries) BumpHostingAccount(ctx context.Context, arg BumpHostingAccount
 }
 
 const getHostingAccount = `-- name: GetHostingAccount :one
-SELECT id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held, disk_bytes, customer_id FROM hosting_accounts WHERE id = $1
+SELECT id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held, disk_bytes, customer_id, plan_id, domains_added, domains_since FROM hosting_accounts WHERE id = $1
 `
 
 func (q *Queries) GetHostingAccount(ctx context.Context, id uuid.UUID) (HostingAccount, error) {
@@ -60,6 +60,9 @@ func (q *Queries) GetHostingAccount(ctx context.Context, id uuid.UUID) (HostingA
 		&i.Held,
 		&i.DiskBytes,
 		&i.CustomerID,
+		&i.PlanID,
+		&i.DomainsAdded,
+		&i.DomainsSince,
 	)
 	return i, err
 }
@@ -68,7 +71,7 @@ const insertHostingAccount = `-- name: InsertHostingAccount :one
 
 INSERT INTO hosting_accounts (name, node_id, cpu_percent, memory_bytes, processes, disk_bytes, customer_id, created_by, created_at, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)
-RETURNING id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held, disk_bytes, customer_id
+RETURNING id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held, disk_bytes, customer_id, plan_id, domains_added, domains_since
 `
 
 type InsertHostingAccountParams struct {
@@ -123,6 +126,9 @@ func (q *Queries) InsertHostingAccount(ctx context.Context, arg InsertHostingAcc
 		&i.Held,
 		&i.DiskBytes,
 		&i.CustomerID,
+		&i.PlanID,
+		&i.DomainsAdded,
+		&i.DomainsSince,
 	)
 	return i, err
 }
@@ -130,6 +136,7 @@ func (q *Queries) InsertHostingAccount(ctx context.Context, arg InsertHostingAcc
 const listHostingAccounts = `-- name: ListHostingAccounts :many
 SELECT a.id, a.name, a.uid, a.node_id, a.generation, a.cpu_percent, a.memory_bytes, a.processes, a.disk_bytes,
     a.created_at, a.updated_at, a.removed_at, a.leaving_since, a.removal_problem, a.held, a.customer_id, c.name AS customer_name,
+    a.plan_id, p.name AS plan_name,
     -- What lets that person in: roles in the customer, and in the project.
     COALESCE((SELECT m.role FROM memberships m WHERE m.organization_id = a.customer_id AND m.user_id = $1::uuid), '')::text AS customer_role,
     COALESCE((SELECT p.role FROM project_members p WHERE p.account_id = a.id AND p.user_id = $1), '')::text AS guest_role,
@@ -148,6 +155,7 @@ SELECT a.id, a.name, a.uid, a.node_id, a.generation, a.cpu_percent, a.memory_byt
 FROM hosting_accounts a
 JOIN nodes n ON n.id = a.node_id
 LEFT JOIN organizations c ON c.id = a.customer_id
+LEFT JOIN plans p ON p.id = a.plan_id
 LEFT JOIN node_objects o ON o.node_id = a.node_id AND o.kind = 'account' AND o.object_id = a.id
 LEFT JOIN node_objects q ON q.node_id = a.node_id AND q.kind = 'quotas' AND q.object_id = a.node_id
 LEFT JOIN LATERAL (
@@ -189,6 +197,8 @@ type ListHostingAccountsRow struct {
 	Held               bool
 	CustomerID         *uuid.UUID
 	CustomerName       *string
+	PlanID             *uuid.UUID
+	PlanName           *string
 	CustomerRole       string
 	GuestRole          string
 	Restoring          bool
@@ -239,6 +249,8 @@ func (q *Queries) ListHostingAccounts(ctx context.Context, arg ListHostingAccoun
 			&i.Held,
 			&i.CustomerID,
 			&i.CustomerName,
+			&i.PlanID,
+			&i.PlanName,
 			&i.CustomerRole,
 			&i.GuestRole,
 			&i.Restoring,
@@ -289,7 +301,7 @@ UPDATE hosting_accounts
 SET removed_at = $1::timestamptz, generation = generation + 1, updated_at = $1, kept_until = $2,
     leaving_since = NULL, leaving_by = NULL, removal_problem = '', held = false
 WHERE id = $3 AND removed_at IS NULL
-RETURNING id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held, disk_bytes, customer_id
+RETURNING id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held, disk_bytes, customer_id, plan_id, domains_added, domains_since
 `
 
 type RemoveHostingAccountParams struct {
@@ -327,6 +339,9 @@ func (q *Queries) RemoveHostingAccount(ctx context.Context, arg RemoveHostingAcc
 		&i.Held,
 		&i.DiskBytes,
 		&i.CustomerID,
+		&i.PlanID,
+		&i.DomainsAdded,
+		&i.DomainsSince,
 	)
 	return i, err
 }
@@ -336,7 +351,7 @@ UPDATE hosting_accounts
 SET cpu_percent = $1, memory_bytes = $2, processes = $3, disk_bytes = $4,
     generation = generation + 1, updated_at = $5
 WHERE id = $6 AND removed_at IS NULL
-RETURNING id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held, disk_bytes, customer_id
+RETURNING id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held, disk_bytes, customer_id, plan_id, domains_added, domains_since
 `
 
 type UpdateHostingAccountLimitsParams struct {
@@ -383,6 +398,9 @@ func (q *Queries) UpdateHostingAccountLimits(ctx context.Context, arg UpdateHost
 		&i.Held,
 		&i.DiskBytes,
 		&i.CustomerID,
+		&i.PlanID,
+		&i.DomainsAdded,
+		&i.DomainsSince,
 	)
 	return i, err
 }

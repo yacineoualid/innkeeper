@@ -28,6 +28,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/hosting/site"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
+	"github.com/yacineoualid/innkeeper/internal/plans"
 	"github.com/yacineoualid/innkeeper/internal/setup"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
@@ -265,6 +266,9 @@ type newSite struct {
 
 // insert makes a site. The caller holds the project's lock.
 func (h siteHandler) insert(ctx context.Context, tx pgx.Tx, q *db.Queries, a db.HostingAccount, n newSite) (db.Site, error) {
+	if err := plans.Take(ctx, q, a.ID, map[plans.Kind]int{plans.Sites: 1}); err != nil {
+		return db.Site{}, err
+	}
 	created, err := q.InsertSite(ctx, db.InsertSiteParams{
 		AccountID: a.ID, Name: n.name, Kind: n.kind, PhpVersion: n.phpVersion, AppProcessID: n.app.process,
 		ContainerAppID: n.app.container, ContainerService: n.app.service, ContainerPort: n.app.port,
@@ -666,6 +670,16 @@ func newDomains(name string, addWWW, primary bool) ([]newDomain, error) {
 }
 
 func (h siteHandler) insertDomains(ctx context.Context, q *db.Queries, a db.HostingAccount, siteID uuid.UUID, domains []newDomain, besideOthers bool, now time.Time) error {
+	more := 0
+	for _, d := range domains {
+		if d.redirectTo == "" {
+			more++
+		}
+	}
+	p, _ := auth.PrincipalFrom(ctx)
+	if err := plans.TakeDomains(ctx, q, a, more, p != nil && p.Can(auth.PermProjectsManage), now); err != nil {
+		return err
+	}
 	for _, d := range domains {
 		if h.s.cfg.panels(d.name) {
 			return connect.NewError(connect.CodeInvalidArgument, d.name+" belongs to Innkeeper's own address, "+h.s.cfg.PanelHost+": choose another domain")

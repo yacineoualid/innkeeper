@@ -28,6 +28,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/hosting/site"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
+	"github.com/yacineoualid/innkeeper/internal/plans"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -356,6 +357,13 @@ func (h processHandler) CreateProcess(ctx context.Context, req *hostingv1.Create
 		if n >= process.MaxPerProject {
 			return connect.NewError(connect.CodeResourceExhausted,
 				"a project may have "+strconv.Itoa(process.MaxPerProject)+" processes; remove one first")
+		}
+		takes := plans.Apps
+		if kind == process.KindScheduled {
+			takes = plans.Jobs
+		}
+		if err := plans.Take(ctx, q, a.ID, map[plans.Kind]int{takes: 1}); err != nil {
+			return err
 		}
 		var port pgtype.Int4
 		if kind == process.KindWeb {

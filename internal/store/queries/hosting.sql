@@ -12,6 +12,7 @@ SELECT * FROM hosting_accounts WHERE id = @id;
 -- name: ListHostingAccounts :many
 SELECT a.id, a.name, a.uid, a.node_id, a.generation, a.cpu_percent, a.memory_bytes, a.processes, a.disk_bytes,
     a.created_at, a.updated_at, a.removed_at, a.leaving_since, a.removal_problem, a.held, a.customer_id, c.name AS customer_name,
+    a.plan_id, p.name AS plan_name,
     -- What lets that person in: roles in the customer, and in the project.
     COALESCE((SELECT m.role FROM memberships m WHERE m.organization_id = a.customer_id AND m.user_id = @person::uuid), '')::text AS customer_role,
     COALESCE((SELECT p.role FROM project_members p WHERE p.account_id = a.id AND p.user_id = @person), '')::text AS guest_role,
@@ -30,6 +31,7 @@ SELECT a.id, a.name, a.uid, a.node_id, a.generation, a.cpu_percent, a.memory_byt
 FROM hosting_accounts a
 JOIN nodes n ON n.id = a.node_id
 LEFT JOIN organizations c ON c.id = a.customer_id
+LEFT JOIN plans p ON p.id = a.plan_id
 LEFT JOIN node_objects o ON o.node_id = a.node_id AND o.kind = 'account' AND o.object_id = a.id
 LEFT JOIN node_objects q ON q.node_id = a.node_id AND q.kind = 'quotas' AND q.object_id = a.node_id
 LEFT JOIN LATERAL (

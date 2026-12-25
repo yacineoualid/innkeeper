@@ -4,7 +4,7 @@ A **customer** is a company, or a person, that has projects on your server. Its 
 
 A **guest** is let into one project only, such as whoever builds the theme. That works on a personal server too, where there are no customers.
 
-**For now, only let in people whom you trust.** Each project is apart from the others, with limits on processor time, memory, processes and disk space ([hosting accounts](hosting-accounts.md)). But there are no plans yet: a customer can use containers, SSH and any number of sites, and a project that reads and writes a lot on the disk, or sends out a lot, slows down its neighbours.
+**For now, only let in people whom you trust.** Each project is apart from the others, and its [plan](plans.md) says what it may have. But a project that reads and writes a lot on the disk, or sends out a lot, still slows down its neighbours.
 
 ## Add a customer
 
@@ -18,11 +18,11 @@ The link works once, for 7 days. Whoever opens it makes a passkey, or signs in w
 
 ## Give it projects
 
-On the customer's page, make a **new project**, or choose one that is there already and **give it** to the customer. **Move** gives a project to another customer, or back to you.
+On the customer's page, make a **new project** with one of your [plans](plans.md), or choose one that is there already and **give it** to the customer. **Move** gives a project to another customer, or back to you.
 
 When a project moves, whoever could touch it before cannot any longer, its guests included. SSH keys stay, as programs may use them: look at them in the project, under **Files and access**.
 
-Only the staff make and remove projects, and change their limits.
+Only the staff make and remove projects, and change their plans and limits. Without a plan, a project has no limit on sites, domains, databases, containers and SSH.
 
 ## Who may do what
 

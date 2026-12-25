@@ -12,6 +12,7 @@ import { checkName, describeLimits, describeState } from "../../lib/hosting.ts";
 import { StepUpCancelled } from "../../lib/stepup.ts";
 import { Looks } from "../people/Looks.tsx";
 import { People } from "../people/People.tsx";
+import { PlanChoice, usePlanChoice } from "../plans/PlanChoice.tsx";
 import { useStepUp } from "../StepUp.tsx";
 import { LookAs } from "./LookAs.tsx";
 
@@ -183,7 +184,10 @@ function ProjectItem({
           >
             {project.name}
           </Link>
-          <p className="text-xs text-fg-muted">{describeLimits(project.limits)}</p>
+          <p className="text-xs text-fg-muted">
+            {project.planName && `Plan ${project.planName}: `}
+            {describeLimits(project.limits)}
+          </p>
         </div>
         <div className="flex items-center gap-3">
           <Badge tone={tone}>{label}</Badge>
@@ -288,6 +292,7 @@ function NewProject({
 }) {
   const transport = useTransport();
   const hint = useId();
+  const choice = usePlanChoice();
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -304,7 +309,11 @@ function NewProject({
     setError(undefined);
     try {
       const hosting = createClient(HostingService, transport);
-      await hosting.createAccount({ name: wanted, customerId: customer.id });
+      await hosting.createAccount({
+        name: wanted,
+        customerId: customer.id,
+        planId: choice.plan?.id,
+      });
       setName("");
       await onCreated();
     } catch (e) {
@@ -334,6 +343,7 @@ function NewProject({
       <p id={hint} className="text-xs text-fg-muted">
         3 to 16 lowercase letters and digits, starting with a letter. It cannot be changed later.
       </p>
+      <PlanChoice {...choice} without="The usual limits, which you can change afterwards." />
       {error && <Notice tone="danger">{error}</Notice>}
     </form>
   );

@@ -28,6 +28,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/hosting/process"
 	"github.com/yacineoualid/innkeeper/internal/hosting/site"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
+	"github.com/yacineoualid/innkeeper/internal/plans"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -109,6 +110,17 @@ func (h catalogHandler) installIntoSite(ctx context.Context, req *hostingv1.Inst
 			return connect.NewError(connect.CodeInvalidArgument, app.Name+" must know its address: enter a domain")
 		}
 		if err := roomForLaravel(ctx, q, a.ID, req.GetLaravel()); err != nil {
+			return err
+		}
+		// The site and its domains take their places themselves.
+		more := map[plans.Kind]int{plans.Databases: 1}
+		if req.GetLaravel().GetQueueWorker() {
+			more[plans.Apps]++
+		}
+		if req.GetLaravel().GetScheduler() {
+			more[plans.Jobs]++
+		}
+		if err := plans.Take(ctx, q, a.ID, more); err != nil {
 			return err
 		}
 		// The folder of an installation that was given up must be gone first.

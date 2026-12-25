@@ -26,6 +26,10 @@ const (
 	// and are for staff.
 	PermCustomersRead   = "customers.read"
 	PermCustomersManage = "customers.manage"
+	// PermPlansRead and PermPlansManage are about plans (ADR-0035), and are for
+	// staff. Which project has which plan is about the project.
+	PermPlansRead   = "plans.read"
+	PermPlansManage = "plans.manage"
 	// PermPeopleRead and PermPeopleManage are about who is in a customer, and
 	// who is a guest in one of its projects. A customer's owners have them for
 	// their own; staff for all.
@@ -43,7 +47,7 @@ const (
 var permissions = []string{
 	PermStaffRead, PermStaffManage, PermAuditRead, PermJobsRead, PermJobsManage, PermNodesRead, PermNodesManage,
 	PermHostingRead, PermHostingManage, PermProjectsRead, PermProjectsManage,
-	PermCustomersRead, PermCustomersManage, PermPeopleRead, PermPeopleManage,
+	PermCustomersRead, PermCustomersManage, PermPlansRead, PermPlansManage, PermPeopleRead, PermPeopleManage,
 	PermSettingsRead, PermSettingsManage, PermRecoveryKit,
 }
 
@@ -76,7 +80,7 @@ var roles = []Role{
 		Permissions: []string{
 			PermStaffRead, PermStaffManage, PermAuditRead, PermJobsRead, PermJobsManage, PermNodesRead, PermNodesManage,
 			PermHostingRead, PermHostingManage, PermProjectsRead, PermProjectsManage,
-			PermCustomersRead, PermCustomersManage, PermPeopleRead, PermPeopleManage,
+			PermCustomersRead, PermCustomersManage, PermPlansRead, PermPlansManage, PermPeopleRead, PermPeopleManage,
 			PermSettingsRead, PermSettingsManage, PermRecoveryKit,
 		},
 	},
@@ -87,7 +91,7 @@ var roles = []Role{
 		Permissions: []string{
 			PermStaffRead, PermAuditRead, PermJobsRead, PermJobsManage, PermNodesRead, PermNodesManage,
 			PermHostingRead, PermHostingManage, PermProjectsRead, PermProjectsManage,
-			PermCustomersRead, PermCustomersManage, PermPeopleRead, PermPeopleManage,
+			PermCustomersRead, PermCustomersManage, PermPlansRead, PermPlansManage, PermPeopleRead, PermPeopleManage,
 			PermSettingsRead, PermSettingsManage,
 		},
 	},
@@ -95,13 +99,13 @@ var roles = []Role{
 		ID:          RoleBilling,
 		Name:        "Billing",
 		Description: "Handles customers, invoices and payments.",
-		Permissions: []string{PermStaffRead, PermHostingRead, PermProjectsRead, PermCustomersRead, PermPeopleRead},
+		Permissions: []string{PermStaffRead, PermHostingRead, PermProjectsRead, PermCustomersRead, PermPlansRead, PermPeopleRead},
 	},
 	{
 		ID:          RoleSupport,
 		Name:        "Support",
 		Description: "Answers customers and looks after their services.",
-		Permissions: []string{PermStaffRead, PermNodesRead, PermHostingRead, PermProjectsRead, PermCustomersRead, PermPeopleRead},
+		Permissions: []string{PermStaffRead, PermNodesRead, PermHostingRead, PermProjectsRead, PermCustomersRead, PermPlansRead, PermPeopleRead},
 	},
 	{
 		ID:          RoleAuditor,
@@ -109,7 +113,7 @@ var roles = []Role{
 		Description: "Reads the audit log, and changes nothing.",
 		Permissions: []string{
 			PermStaffRead, PermAuditRead, PermJobsRead, PermNodesRead, PermHostingRead, PermProjectsRead,
-			PermCustomersRead, PermPeopleRead, PermSettingsRead,
+			PermCustomersRead, PermPlansRead, PermPeopleRead, PermSettingsRead,
 		},
 	},
 }

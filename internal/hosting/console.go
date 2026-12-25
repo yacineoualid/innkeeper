@@ -18,6 +18,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
+	"github.com/yacineoualid/innkeeper/internal/plans"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -117,6 +118,17 @@ func (h handler) CreateAccount(ctx context.Context, req *hostingv1.CreateAccount
 	if _, err := limitsFrom(req.GetLimits(), defaultLimits); err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error())
 	}
+	var plan *uuid.UUID
+	if req.GetPlanId() != "" {
+		if req.GetLimits() != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, "give the account a plan or limits, and not both")
+		}
+		id, err := uuid.Parse(req.GetPlanId())
+		if err != nil {
+			return nil, plans.ErrNoPlan
+		}
+		plan = &id
+	}
 	var customer *uuid.UUID
 	if req.GetCustomerId() != "" {
 		id, err := uuid.Parse(req.GetCustomerId())
@@ -155,7 +167,18 @@ func (h handler) CreateAccount(ctx context.Context, req *hostingv1.CreateAccount
 		if l, err = limitsFrom(req.GetLimits(), base); err != nil {
 			return err
 		}
+		own, planName := plans.Of(l.cpuPercent, l.memoryBytes, l.processes, l.diskBytes), ""
+		if plan != nil {
+			pl, may, err := plans.OfPlan(ctx, q, *plan)
+			if err != nil {
+				return err
+			}
+			l, own, planName = limitsOfPlan(may), nil, pl.Name
+		}
 		details := l.details()
+		if planName != "" {
+			details["plan"] = planName
+		}
 		if customer != nil {
 			org, err := q.LockCustomer(ctx, *customer)
 			if store.IsNotFound(err) {
@@ -183,6 +206,9 @@ func (h handler) CreateAccount(ctx context.Context, req *hostingv1.CreateAccount
 		case isSequenceExhausted(err):
 			return connect.NewError(connect.CodeResourceExhausted, "no UIDs are left in the range for accounts")
 		case err != nil:
+			return err
+		}
+		if err := plans.Save(ctx, q, created.ID, plan, own); err != nil {
 			return err
 		}
 		details["name"] = name
@@ -257,15 +283,6 @@ func (h handler) UpdateAccount(ctx context.Context, req *hostingv1.UpdateAccount
 		if err != nil {
 			return err
 		}
-		// Nothing would apply the change on a removed server.
-		n, err := q.GetNode(ctx, a.NodeID)
-		if err != nil {
-			return err
-		}
-		if n.RemovedAt != nil {
-			return connect.NewError(connect.CodeFailedPrecondition,
-				"the server of this account was removed, so the account cannot change; remove it instead")
-		}
 		old := limits{cpuPercent: a.CpuPercent, memoryBytes: a.MemoryBytes, processes: a.Processes, diskBytes: a.DiskBytes}
 		l, err := limitsFrom(req.GetLimits(), old)
 		if err != nil {
@@ -274,32 +291,17 @@ func (h handler) UpdateAccount(ctx context.Context, req *hostingv1.UpdateAccount
 		if l == old {
 			return nil
 		}
-		if _, err := q.UpdateHostingAccountLimits(ctx, db.UpdateHostingAccountLimitsParams{
-			ID:          id,
-			CpuPercent:  l.cpuPercent,
-			MemoryBytes: l.memoryBytes,
-			Processes:   l.processes,
-			DiskBytes:   l.diskBytes,
-			Now:         now,
-		}); err != nil {
+		// The rest of what the project may have stays, and its plan too.
+		own, err := plans.Exceptions(ctx, q, id)
+		if err != nil {
 			return err
 		}
-		details := l.details()
-		for k, v := range old.details() {
-			details["old_"+k] = v
+		for k, most := range plans.Of(l.cpuPercent, l.memoryBytes, l.processes, l.diskBytes) {
+			if before := plans.Of(old.cpuPercent, old.memoryBytes, old.processes, old.diskBytes); !same(before[k], most) {
+				own[k] = most
+			}
 		}
-		details["name"] = a.Name
-		if _, err := audit.Append(ctx, q, now, audit.Event{
-			Action:      audit.ActionAccountUpdated,
-			ActorUserID: &p.UserID,
-			ActorIP:     &ip,
-			TargetType:  "hosting_account",
-			TargetID:    id.String(),
-			Details:     details,
-		}); err != nil {
-			return err
-		}
-		return s.events.Publish(ctx, tx, jobs.Event{Type: EventAccountChanged, Subject: id.String()})
+		return s.plans.Set(ctx, tx, q, p.UserID, ip, id, a.PlanID, own, now)
 	})
 	if err != nil {
 		return nil, s.fail(ctx, "update account", err)
@@ -309,6 +311,17 @@ func (h handler) UpdateAccount(ctx context.Context, req *hostingv1.UpdateAccount
 		return nil, err
 	}
 	return &hostingv1.UpdateAccountResponse{Account: a}, nil
+}
+
+func same(a, b *uint64) bool { return (a == nil) == (b == nil) && (a == nil || *a == *b) }
+
+// limitsOfPlan are what a plan says of what the account itself has.
+func limitsOfPlan(may plans.Limits) limits {
+	n := func(k plans.Kind) uint64 { most, _ := may.Most(k); return most }
+	return limits{
+		cpuPercent: int32(n(plans.CPU)), memoryBytes: int64(n(plans.Memory)), processes: int32(n(plans.Processes)), //nolint:gosec // checked against their ranges
+		diskBytes: int64(n(plans.DiskSpace)), //nolint:gosec // as above
+	}
 }
 
 // get returns one account as the console shows it.

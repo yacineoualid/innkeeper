@@ -33,6 +33,8 @@ Removing an account also asks for your passkey, if you have not used it in the l
    | Memory (MiB) | 1024 | 128 to 262144 | The hard memory limit. Swap is not allowed |
    | Processes | 100 | 10 to 10000 | Processes and threads together |
 
+   Where there are [plans](plans.md), choose the account's **Plan** instead, or **Limits of its own** to enter these.
+
    On a **personal server** (the setup profile), each account is one of your projects rather than a customer's, so the defaults are the whole server instead: 100 for each of its CPUs, all its memory and 10000 processes, within the ranges above. The form shows them for the server Innkeeper would choose. A server that has not reported its size yet gets the standard defaults.
 
 5. Choose **Create account**. The account appears in the list as **Waiting** or **Applying**, and turns **Ready** within seconds if its server is online.
@@ -78,6 +80,8 @@ Each account shows its user ID, its server, its home directory, its limits and i
 
 Choose **Change limits** next to the account, enter the new limits, then **Save limits**. A limit on disk space needs a server with [disk limits](disk-limits.md) on. The account shows **Applying** until its server has written the new limits.
 
+Where there are [plans](plans.md), the form has the account's plan with its exceptions, or all the limits of its own. That includes how many sites, domains, databases and apps it may have. On a personal server these have no limit.
+
 ## Remove an account
 
 Choose **Remove** next to the account, choose what is to become of its [backups](backups.md#removing-a-project), then choose **Remove** with the account's name, and use your passkey if asked.
@@ -98,7 +102,7 @@ The account shows **Removing** until its server confirms, then leaves the list. 
 
 ## Projects in the Customer panel
 
-The **Customer panel** (`/panel`) shows the same accounts as **projects**: on a personal server, each project is a hosting account, so its sites and apps are isolated and limited like the account. Anyone whose role can see hosting accounts sees the projects; those who can manage them can create one there, by its name alone. It gets the [default limits](#create-an-account), which are the whole server on a personal server.
+The **Customer panel** (`/panel`) shows the same accounts as **projects**: on a personal server, each project is a hosting account, so its sites and apps are isolated and limited like the account. Anyone whose role can see hosting accounts sees the projects; those who can manage them can create one there, by its name alone. It gets the [default limits](#create-an-account), which are the whole server on a personal server, or the [plan](plans.md) that they choose.
 
 Each project's page has six sections. Each has an address of its own, so you can bookmark it or send it to a colleague, and the links in Innkeeper's emails lead to the right one:
 
@@ -137,7 +141,7 @@ On a server where the `innkeeper-web` group exists (it comes with the agent's pa
 
 ## Audit log and jobs
 
-Creating an account, changing its limits (with the old and new values) and removing it are recorded in the audit log.
+Creating an account, changing its plan or its limits (with the old and new values) and removing it are recorded in the audit log.
 
 Each change is sent to its server by a background job, listed on the **Jobs** page as *Deliver hosting.account_changed to hosting-sync*. If an account stays **Waiting**, look there for a failed job.
 

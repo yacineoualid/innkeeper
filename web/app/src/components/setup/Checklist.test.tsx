@@ -8,6 +8,7 @@ import {
   HostingService,
   NodeRole,
   NodeService,
+  PlanService,
   SetupService,
   TeamService,
 } from "@innkeeper/api";
@@ -24,6 +25,7 @@ const api = (features: string[] = []) =>
     });
     service(NodeService, { listNodes: () => ({ nodes: [{ id: "n1", roles: [NodeRole.WEB] }] }) });
     service(HostingService, { listAccounts: () => ({ accounts: [] }) });
+    service(PlanService, { listPlans: () => ({ plans: [] }) });
     service(TeamService, {
       listMembers: () => ({ members: [{ role: "owner" }] }),
       listInvitations: () => ({ invitations: [] }),
@@ -46,6 +48,19 @@ describe("Checklist", () => {
     expect(
       await screen.findByRole("link", { name: "Create a hosting account" }),
     ).toBeInTheDocument();
+  });
+
+  it("has plans where there are customers", async () => {
+    const both = me(["hosting.read", "plans.read"]);
+    const { unmount } = renderWithApi(<Checklist me={both} host="x.test" />, api(["customers"]));
+    expect(await screen.findByRole("link", { name: "Make your plans" })).toHaveAttribute(
+      "href",
+      "/console/plans",
+    );
+    unmount();
+    renderWithApi(<Checklist me={both} host="x.test" />, api());
+    expect(await screen.findByRole("link", { name: "Make a project" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Make your plans" })).toBeNull();
   });
 
   it.each([

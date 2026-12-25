@@ -54,7 +54,7 @@ Setup can finish before any other server has joined.
 | Commercial single server | Commercial | This server only | Storefront and invoices, support desk, customer logins, resellers |
 | Commercial shared | Commercial | Shared | All of these |
 
-The console hides the sections a profile does not use: **[Customers](customers.md)** is there for shared and commercial hosting, **Billing** needs the storefront, and **Support** needs the support desk.
+The console hides the sections a profile does not use: **[Customers](customers.md)** and **[Plans](plans.md)** are there for shared and commercial hosting, **Billing** needs the storefront, and **Support** needs the support desk.
 
 ## Settings
 
@@ -62,7 +62,7 @@ The console hides the sections a profile does not use: **[Customers](customers.m
 
 Each section that stays editable (server identity, email, backups, business for a commercial service, and AI) has a **Change** button. **Save** stores the section; **Cancel** leaves it as it was.
 
-While setup is not finished, Settings links to the setup page instead. Until then, the console's Overview takes owners and system administrators to setup, and other pages show a banner. After setup, the Overview shows a **Get started** checklist: a domain of its own for the panel, a web server, the first project, and your team.
+While setup is not finished, Settings links to the setup page instead. Until then, the console's Overview takes owners and system administrators to setup, and other pages show a banner. After setup, the Overview shows a **Get started** checklist: a domain of its own for the panel, a web server, your [plans](plans.md) if the profile has customers, the first project, and your team.
 
 ## Innkeeper itself
 
