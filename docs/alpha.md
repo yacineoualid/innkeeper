@@ -32,7 +32,6 @@ Until 1.0, there is no promise that these stay as they are. The [release notes](
 | **DNS hosting** | Add records at your domain's provider. The panel shows which, and checks them |
 | **Projects on more than one server** | Install Innkeeper on each |
 | **Deploying with Git**: a push that builds and publishes | `git pull` in the project's terminal, then **Build and restart** |
-| **Updating with a click** | See [Updates](#updates) |
 | **Moving from cPanel** | Copy files and databases by hand |
 | **Customers, plans, invoices and support** | They come after the hosting |
 
@@ -42,7 +41,7 @@ The [development plan](02-development-plan.md) says in which order these come, a
 
 The console tells you of a new version, and writes to administrators when it fixes a security problem: see [Updates](admin/updates.md).
 
-To update, get the new installer and run it on the server:
+A button there installs it, and goes back if it does not work. Or get the new installer and run it on the server:
 
 ```bash
 curl -fsSLO https://github.com/yacineoualid/innkeeper/releases/latest/download/install.sh

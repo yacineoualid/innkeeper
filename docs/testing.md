@@ -144,6 +144,8 @@ Without systemd, accounts end up **Degraded** and `account.sh` cannot run. The b
 - **Afterwards it runs what `IK_THEN` says**, and every app must then answer as before. In the server checks that is a restart of the machine.
 - **With `IK_BACK` it turns disk limits on** ([ADR-0031](adr/0031-disk-quotas.md)): in the console, with a restart of the server from its page. It gives the project a limit. `test/server/quotas.sh project` then has PHP, the cage and two containers write until they are stopped. The console must tell that the project is full, and that it no longer is.
 
+- **With `IK_UPDATES` it installs updates from the console** ([ADR-0033](adr/0033-updates-from-the-console.md)). `test/server/releases.sh` makes three releases of this commit, signed by an authority of their own: a good one that changes the database, one whose second change of the database fails, and one with the signature of another. `test/server/updates.sh` serves them on the server, and has Innkeeper look there instead of at GitHub. The forged one must be refused, with nothing changed. After the one that fails, the version before must run again with its database, and every app must answer. After the good one, the page must have loaded itself anew, and another tab must say that there is a new version.
+
 It needs a new server and the setup link, and nothing on the server itself. **To check a rented server**, install Innkeeper on it as anybody would, and run this in your checkout on your own computer, with the link that the installer printed:
 
 ```bash
@@ -161,6 +163,7 @@ It creates the owner's account with a passkey that is lost when the test ends. S
 | `IK_THEN` | A command to run afterwards, such as `ssh root@SERVER reboot` |
 | `IK_BACK` | A command that waits until the server has started again, for the check of disk limits |
 | `IK_QUOTA_CHECK` | How to run `test/server/quotas.sh` as root on the server; it goes with `IK_BACK` |
+| `IK_UPDATES` | How to run `test/server/updates.sh` as root on the server, with the releases beside it |
 | `IK_EXIT_REPORT` | A file to which the times go, as a Markdown table |
 | `IK_TRUST` | The hash of the key of a test authority, whose certificates the browser then trusts. `server.sh trust` prints Pebble's |
 | `IK_HTTPS_AT` | Where port 443 of the server is, such as `127.0.0.1:9443`, if this computer reaches it only through a tunnel |
@@ -190,6 +193,8 @@ It creates the owner's account with a passkey that is lost when the test ends. S
 | `test/server/mail.sh`, `relay.py` | the server, as root | the control plane's emails: `relay` (starts a small SMTP relay with STARTTLS and a password, before the installation) and `mail` (an email that it got, and where the password must not be) |
 | `test/server/backup.sh` | the server, as root | a project's backups: `backup` (its repository, what stays on the server, the service's rights, and files, databases and volumes read back by hand), `backup-busy` (a project that writes all the time, a backup that is killed and one that hangs), `backup-attacks` (links and FIFOs swapped in while a backup runs), `backup-neighbour` (another project against a backup that runs), `backup-gone` (what is left when the project is removed), `backup-deleted` (that its backups are gone too), `own-backup` (the backup of Innkeeper itself, opened with the recovery kit), and `backup-place-away` and `backup-place-back` (its directory, as if the disk were not mounted) |
 | `test/server/quotas.sh` | the server, as root | disk quotas on a server whose start they change: `disk` (makes it one of six kinds, with its second disk), `set`, `expect`, `holds` and `module`; and `project`, on a server with Innkeeper |
+| `test/server/updates.sh` | the server, as root | updates from the console, during the exit check: `start` (serves test releases on the server), `offer`, `refuses` (what `ik-update` does not take) and `check` (which version runs) |
+| `test/server/releases.sh`, `releases/` | a computer with a checkout | makes those releases, and signs them with an authority of their own |
 | `test/server/squat.sh` | sourced by `process.sh` and `container.sh` | another account's twelve processes against an app's port |
 | `test/server/vm.sh` | the runner | boots a new machine with AlmaLinux 9 or Ubuntu 24.04 (`VM_OS`), runs commands in it, copies files, forwards ports, and restarts it |
 | `test/server/setup.yaml` | — | the setup answers for the install: a personal server with example names |

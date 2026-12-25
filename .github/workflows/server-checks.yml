@@ -28,6 +28,8 @@ on:
       - internal/nodes/**
       - internal/rebuild/**
       - internal/setup/**
+      - internal/updater/**
+      - internal/updates/**
       - internal/webfs/**
       - packaging/**
       - spikes/isolation/**
@@ -49,6 +51,8 @@ on:
       - internal/nodes/**
       - internal/rebuild/**
       - internal/setup/**
+      - internal/updater/**
+      - internal/updates/**
       - internal/webfs/**
       - packaging/**
       - spikes/isolation/**
@@ -111,6 +115,15 @@ jobs:
       - name: Write SHA256SUMS
         working-directory: dist
         run: sha256sum -- *.deb *.rpm > SHA256SUMS
+      - name: Make releases, for the check of updates
+        run: test/server/releases.sh dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: server-checks-releases
+          path: dist/releases/
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0 # packages are compressed
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: server-checks-files
@@ -254,7 +267,7 @@ jobs:
     name: Exit check, ${{ matrix.name }}
     needs: build
     runs-on: ubuntu-24.04
-    timeout-minutes: 50
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -276,6 +289,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           gh run download "$GITHUB_RUN_ID" --name server-checks-files --dir dist
+          gh run download "$GITHUB_RUN_ID" --name server-checks-releases --dir dist/releases
           chmod +x dist/tools/*
       - name: Check for KVM
         id: kvm
@@ -326,7 +340,7 @@ jobs:
             echo "IK_TRUST=$(test/server/vm.sh ssh /root/ik/test/server/server.sh trust)"
           } >> "$GITHUB_ENV"
           test/server/vm.sh tunnel 9443 443
-      - name: The exit check, then a restart of the machine
+      - name: The exit check, a restart of the machine, and updates
         if: steps.kvm.outputs.available == 'true'
         working-directory: web
         env:
@@ -338,6 +352,7 @@ jobs:
           IK_THEN: ${{ github.workspace }}/test/server/vm.sh restart
           IK_BACK: ${{ github.workspace }}/test/server/vm.sh back
           IK_QUOTA_CHECK: ${{ github.workspace }}/test/server/vm.sh ssh /root/ik/test/server/quotas.sh
+          IK_UPDATES: ${{ github.workspace }}/test/server/vm.sh ssh /root/ik/test/server/updates.sh
         run: pnpm --filter @innkeeper/e2e exit
       - name: Report
         if: always() && steps.kvm.outputs.available == 'true'
