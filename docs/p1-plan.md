@@ -34,7 +34,7 @@ Taken by the owner on 2026-12-18, as recommended.
 | D1 | **Where a personal server's sites are managed.** The plan organises a personal server by *projects*, with team members as the only logins. | The **Customer panel** (`/panel`), in every profile. On a personal server, a project is a hosting account, so isolation and limits come for free: the limits default to the whole server. The Admin console keeps infrastructure, staff and settings. | Slice 1 |
 | D2 | **The project domain** (plan §13.2). Sites need a domain for temporary preview URLs (`<site>.<preview-domain>`), and the installer and package repositories need one before the v0.1 alpha. | The owner registers it before slice 2. Until then, previews use sslip.io names, which the edge spike already tried. | Slice 2 |
 | D3 | **Where PHP comes from.** P1 offers PHP 8.1 to 8.5, and 7.4 for legacy sites; the distributions ship one version each. | The usual third-party repositories, with their signing keys pinned: Ondřej Surý's packages on Ubuntu and Remi's on AlmaLinux. Building our own packages can come later, if needed. | Slice 3 |
-| D4 | **Which web servers ship first.** The plan has two PHP profiles: Apache with `.htaccess`, and NGINX. | **Apache first** (Classic PHP, with the `nosymfollow` view of ADR-0017), as WordPress and migrated sites expect `.htaccess`. NGINX + PHP follows within P1, after the catalogue (since 2026-12-22 as slice 13, after the exit check). | Slice 3 |
+| D4 | **Which web servers ship first.** The plan has two PHP profiles: Apache with `.htaccess`, and NGINX. | **Apache first** (Classic PHP, with the `nosymfollow` view of ADR-0017), as WordPress and migrated sites expect `.htaccess`. NGINX + PHP follows within P1, after the catalogue (since 2026-12-22 as slice 13, after the exit check). *(Changed on 2026-12-24: a cache in the edge instead, ADR-0032.)* | Slice 3 |
 | D5 | **How a personal server sends email** (alerts, invitations) while it hosts no email. | An outgoing SMTP relay in Settings: host, port, user and a sealed password, with a test button. Direct delivery waits for the mail stack in P2. | Slice 9 |
 | D6 | **The edge as its own package.** | `innkeeper-edge`, its own binary and systemd service in its own package, installed on servers with the edge role (ADR-0006). Its Caddy modules join the main `go.mod`. | Slice 1 |
 
@@ -111,7 +111,7 @@ Sizes are rough: **S** is about one pull request, **M** two or three, **L** four
 - WordPress: install (site, database, WP-CLI), update with a copy first that can be put back, magic login. A few container apps through slice 7: Uptime Kuma, Umami and Ghost.
 - Laravel: a new app with its database, queue worker and scheduler, on Apache.
 - A new app stays closed to visitors until its owner opens it.
-- NGINX + PHP was part of this slice until 2026-12-22. It is now slice 13.
+- NGINX + PHP was part of this slice until 2026-12-22. It was then slice 13, which is now about a cache instead.
 - Server checks: WordPress installed from the catalogue, and a Laravel app.
 - Design: [ADR-0027](adr/0027-app-catalogue-and-wordpress.md), its five questions decided by the owner on 2026-12-22 as recommended: the catalogue in Innkeeper itself; WordPress, Laravel, Uptime Kuma, Umami and Ghost first; WordPress updates with a copy and an undo of their own until backups exist; new apps closed until opened; and NGINX with PHP in a slice of its own (slice 13). Its pull requests: three faults that its lab found, the catalogue and the container apps; the lock on new apps; installing WordPress; WordPress's card, sign-in, updates and undo; Laravel, the threat note and the attacks in the server checks.
 
@@ -152,13 +152,15 @@ Moved out of slice 7 by the owner on 2026-12-22 (ADR-0026, Q6). The exit check d
 - Server checks: a project stopped at its limit on both systems, containers included.
 - Design: [ADR-0031](adr/0031-disk-quotas.md), its four questions decided by the owner on 2026-12-24 as recommended: quotas are turned on in the console, with a restart; a new project has no limit of its own; a reserve of the disk that no project can use; and databases shown, not limited. Its pull requests: turning quotas on and off; limits, the reserve and the space used; the alert, the size of databases, the threat note and the server checks. A [trial](../spikes/quotas/README.md) on new virtual machines showed that one restart is enough on both systems.
 
-### 13. NGINX with PHP (M)
+### 13. Fast sites (M)
 
-Moved out of slice 8 by the owner on 2026-12-22 (ADR-0027, Q5). The exit check does not need it: WordPress and Laravel run on Apache.
+Planned as "NGINX with PHP", moved out of slice 8 by the owner on 2026-12-22 (ADR-0027, Q5). A [measurement](../spikes/fast-sites/README.md) on 2026-12-24 showed that NGINX makes no page of PHP faster, and that a page cache makes them 50 to 1,000 times faster. So the slice is another one now ([ADR-0032](adr/0032-fast-sites.md), its three questions decided by the owner on 2026-12-24 as recommended), and NGINX waits for a need:
 
-- NGINX + PHP as a second PHP profile, with WordPress and Laravel rewrite presets (D4), chosen per site.
-- It follows a site's links to its own files, race-free, with `disable_symlinks if_not_owner` (ADR-0017).
-- The same project isolation, logs and one-time sign-in as on Apache, and the static-file and cross-account attacks against it in the server checks.
+- Compression in the edge, for every kind of site.
+- A page cache in the edge, off until it is turned on for a site, which keeps only what is the same for everybody. When a site fails, visitors get the last page that worked, for up to an hour.
+- WordPress empties it when something changes.
+
+Its pull requests: compression; the cache, its settings and its button; and WordPress emptying it, the numbers, the threat note, the guide and the server checks.
 
 ## How the work runs
 
