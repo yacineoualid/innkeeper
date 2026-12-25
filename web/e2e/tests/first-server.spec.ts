@@ -728,6 +728,16 @@ test("creates a PostgreSQL database in the panel, which the PHP site uses", asyn
   }
 });
 
+test("keeps one project from taking the server from the others", async () => {
+  test.skip(
+    !canCheckSystem || phpSite.state !== "Ready",
+    "IK_SYSTEM_CHECK is not set, or no edge runs",
+  );
+  test.setTimeout(6 * 60_000);
+  systemCheck("share-visitors", account, uid, phpSite.name, phpSite.domain);
+  systemCheck("share-memory", account, uid);
+});
+
 test("keeps one project's PostgreSQL databases away from another's", async () => {
   test.skip(pgPassword === "" || dbPassword === "", "no database was made");
   test.setTimeout(3 * 60_000);

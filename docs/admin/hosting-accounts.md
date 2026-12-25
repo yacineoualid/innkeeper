@@ -39,6 +39,14 @@ Removing an account also asks for your passkey, if you have not used it in the l
 
 5. Choose **Create account**. The account appears in the list as **Waiting** or **Applying**, and turns **Ready** within seconds if its server is online.
 
+### Memory that is kept for the server
+
+**All accounts together may use three quarters of the server's memory.** The rest, at least 1 GiB and at most 8 GiB, is for the databases, the web servers and Innkeeper; on a server with less than 2 GiB it is half. An account's own limit can be higher than that, and the limits of all accounts can add up to more than there is, as few use all they may.
+
+If the accounts want more together, the kernel ends the largest of *their* programs. Without this limit, that could be MariaDB, and every site would be down with it. Whoever is signed in to the server over SSH counts with the accounts.
+
+`systemctl show -P MemoryMax user.slice` shows the limit, in bytes. The agent sets it with the first account and takes it away with the last.
+
 ### What the server does
 
 The agent on the account's server:
@@ -46,6 +54,7 @@ The agent on the account's server:
 - creates a group and a user with the account's name and the same number as user and group ID. IDs come from the range 100000 to 199999 and are never used twice, even after an account is removed. Gaps in the numbers are normal: an attempt that was refused can use one up;
 - gives the user the home directory `/home/<name>`, owned by the account, with mode `0750`, and the cage, `/usr/libexec/innkeeper/ik-cage`, as its login shell; puts it in the `innkeeper-accounts` group; and masks its systemd user manager. Only the keys added in the panel sign in as it ([SSH, files and the terminal](ssh-and-files.md));
 - writes the limits to `/etc/systemd/system/user-<uid>.slice.d/50-innkeeper.conf`, then runs `systemctl daemon-reload`. The file sets `CPUQuota`, `MemoryMax`, `MemoryHigh` (90% of the hard limit, where the kernel starts to reclaim memory), `MemorySwapMax=0` and `TasksMax`;
+- limits all accounts together in `/etc/systemd/system/user.slice.d/50-innkeeper.conf` ([why](#memory-that-is-kept-for-the-server));
 - checks every account again every 10 minutes and puts back what was changed by hand, such as the shell, the home directory's mode or the limits file.
 
 The agent never takes over a user or group that already exists with another ID, nor an ID that another user or group holds. The account then shows as **Failed**, and nothing on the server is changed.

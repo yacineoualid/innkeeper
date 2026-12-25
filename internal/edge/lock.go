@@ -143,6 +143,7 @@ var (
 	closedPage  = newPage("closed.html")
 	openPage    = newPage("open.html")
 	limitedPage = newPage("limited.html")
+	busyPage    = newPage("busy.html")
 	awayPage    = newPage("away.html")
 )
 
