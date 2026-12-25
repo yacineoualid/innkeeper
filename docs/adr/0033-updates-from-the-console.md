@@ -84,6 +84,10 @@ The first update from `v0.1` to `v0.2.0-alpha.1` is still by command line, as th
 - **Decision 1**: the switch is on the page *Updates*, not in Settings: that is where one looks for it. The first question comes one to ten minutes after the first start, so that installations do not all ask at once.
 - **Decision 3**: `release.json` names every security fix up to its release, each with the first version that has it. Installations skip releases, and so need to ask for the newest one only. It has the changes too: the console shows these, sorted, instead of GitHub's text of the release.
 - **Decision 4**: the email is one of its own, once for a release and then once a week, not one about alerts. Those say that something is broken and tell when it is over, which fits neither.
+- **Decision 6**: a mirror, and the keys of another Sigstore, are set in `/etc/innkeeper/update.json`, which must be root's. Tests use it. The keys of Sigstore that are built in are of 2026-12-25; if they do not fit, `ik-update` gets those of the day.
+- **Decision 8**: the backup of Innkeeper itself comes first, before step 1, as it is the control plane that makes it. In step 2 the new release's installer also makes its own checks (`--check`), so that what it would refuse ends the update before anything is changed. In step 5 Innkeeper has to run for ten seconds before the sites are asked, for the agent to apply what the new version does in another way.
+- **An update that was cut off** goes on: the agent looks once a minute. Before step 4 it begins anew; in step 4 it goes back, as nobody knows how much was installed; in step 5 it looks again.
+- **Which copy of the database** one goes back to matters. A new version that fails half-way through changing the database starts again every few seconds and copied it each time, so the good copy was soon pushed out. Of each version of the database one copy stays now, and `ik-update` takes the oldest version of those since the update began.
 
 ## Consequences
 

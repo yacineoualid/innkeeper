@@ -12,7 +12,7 @@ Innkeeper is an open-source hosting platform that replaces WHM, cPanel and WHMCS
 | `api/` | Protobuf contracts (`innkeeper.<area>.v1`), Apache-2.0 |
 | `gen/` | Generated Go code, committed, Apache-2.0. Never edit by hand |
 | `catalog/` | The app catalogue: a manifest and a Compose file per app (ADR-0027), built into the control plane, Apache-2.0. Raise `revision` with every change to a `compose.yaml` |
-| `cmd/` | `innkeeper-core` (control plane), `innkeeperd` (node agent), `innkeeper-edge` (the edge, ADR-0006), `ik` (CLI), `ik-cage` (the account cage's launcher); keep `main` thin |
+| `cmd/` | `innkeeper-core` (control plane), `innkeeperd` (node agent), `innkeeper-edge` (the edge, ADR-0006), `ik` (CLI), `ik-cage` (the account cage's launcher), `ik-update` (installs updates and goes back, ADR-0033; the only one with Sigstore's library in it); keep `main` thin |
 | `internal/` | All Go packages, by domain (`core`, `corecmd`, `identity`, `auth`, `audit`, `store`, `agent`, `cli`, …) |
 | `internal/store/` | PostgreSQL: `migrations/` (goose), `queries/` (SQL for sqlc), `db/` (generated, never edit), `storetest/` |
 | `docs/admin/`, `docs/security/` | Admin guides, `first-server.md` first; threat notes for sensitive areas |

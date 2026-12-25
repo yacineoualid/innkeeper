@@ -54,8 +54,8 @@ Then add `--from /root/innkeeper` to the commands below. Read the script before 
 ### How the download is checked
 
 - The installer checks every package it downloads against the release's `SHA256SUMS`. With `--from`, it does the same when the folder has a `SHA256SUMS`, as a downloaded release does.
-- When [cosign](https://docs.sigstore.dev/) 3 or later is installed on the server, it also checks the signature of `SHA256SUMS`. The signature must come from this repository's release workflow: at the tag given with `--version`, or at any release tag. If the signature is missing or wrong, nothing is installed.
-- Without cosign, the checksums show that the packages are complete, but not who built them. Ubuntu and AlmaLinux do not package cosign.
+- **An update also checks the signature of `SHA256SUMS`**, with the Innkeeper that is installed already. A first installation does so when [cosign](https://docs.sigstore.dev/) 3 or later is on the server. The signature must come from this repository's release workflow: at the tag given with `--version`, or at any release tag. If the signature is missing or wrong, nothing is installed.
+- Without either, the checksums show that the packages are complete, but not who built them. Ubuntu and AlmaLinux do not package cosign.
 
 The installer cannot check itself: a changed script would skip its own check. To check `install.sh` before you run it, download the release's `SHA256SUMS` and `SHA256SUMS.sigstore.json` next to it, then run:
 
@@ -234,7 +234,7 @@ Without `--version` or `--from`, it installs the latest release.
 | "innkeeper-edge did not start" | The installer prints the edge's last log lines. Look for a port in use, then run the installer again. |
 | "Failed: …" followed by log lines | A command failed; the end of `/var/log/innkeeper-install.log` says why. Fix it and run the installer again. |
 | "the packages do not match SHA256SUMS" | Nothing was installed. Download again; if it repeats, report it, since the files may have been tampered with. |
-| "the signature of SHA256SUMS is not from Innkeeper's release workflow" | Nothing was installed. Check that `--version` names the release you meant. If it repeats, report it: the files may have been tampered with. The log has cosign's reason. |
+| "the signature of SHA256SUMS is not from Innkeeper's release workflow" | Nothing was installed. Check that `--version` names the release you meant. If it repeats, report it: the files may have been tampered with. The log has the reason. |
 | "the release has no signature" | The release was published while the repository was private, or the download failed. Install a signed release, or download the release and use `--from`, which checks `SHA256SUMS` only. |
 | "SHA256SUMS lists no …" | The `--from` folder mixes files of different releases. Keep one release per folder. |
 | "innkeeper-core did not start" | The installer shows the service's last log lines. Check `/etc/innkeeper/core.env`, then `journalctl -u innkeeper-core`. |

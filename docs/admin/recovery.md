@@ -149,11 +149,7 @@ systemctl stop innkeeper-core
 ```
 
 ```bash
-sudo -u innkeeper psql innkeeper -c 'DROP OWNED BY CURRENT_USER'
-```
-
-```bash
-sudo -u innkeeper pg_restore --no-owner --exit-on-error -d innkeeper /var/lib/innkeeper/core/copies/<file>
+sudo -u innkeeper innkeeper-core load-copy --file /var/lib/innkeeper/core/copies/<file>
 ```
 
 ```bash
@@ -166,7 +162,14 @@ Do that soon. Servers renew their certificates every 20 days, and one that did s
 
 When a new version of Innkeeper changes its database, it copies it first to `/var/lib/innkeeper/core/copies`, with or without a place for backups. Copies of the last three versions are kept.
 
-To go back to the version before, install that version's packages, and load the copy with the commands [above](#putting-innkeepers-database-back). The version of the database is at the end of the file's name.
+To go back to the version before, stop the control plane with `systemctl stop innkeeper-core`, and install that version's packages:
+
+| System | Command |
+|---|---|
+| Ubuntu | `apt-get install --allow-downgrades ./innkeeper*.deb` |
+| AlmaLinux | `rpm -U --oldpackage innkeeper*.rpm` |
+
+Then load the copy with the commands [above](#putting-innkeepers-database-back). The version of the database is at the end of the file's name: take the newest copy with the lowest number of those from this update. The charts begin anew, as the numbers behind them are not in the copy.
 
 If the database cannot be copied, the new version does not start, and changes nothing. Its log says why:
 

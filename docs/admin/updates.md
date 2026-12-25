@@ -36,6 +36,7 @@ sudo bash install.sh --version v0.2.0
 
 - An update takes some ten seconds. Your sites run on: visitors may notice a break of less than a second.
 - The panel's address, the settings and the data stay.
+- Before anything is installed, Innkeeper checks that the release is its own: that this project's release workflow on GitHub signed it.
 - Before the database changes, Innkeeper makes a copy of it.
 - If something does not work afterwards, [go back to the version before](recovery.md#a-copy-before-each-update).
 
