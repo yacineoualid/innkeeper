@@ -4,6 +4,7 @@ package hosting
 
 import (
 	"context"
+	"net/netip"
 	"strconv"
 	"time"
 
@@ -174,38 +175,54 @@ func (h sshKeyHandler) RemoveSshKey(ctx context.Context, req *hostingv1.RemoveSs
 		return nil, connect.NewError(connect.CodeInvalidArgument, "the SSH key ID is not valid")
 	}
 	ip := auth.PeerAddr(ctx)
-	now := s.cfg.Now()
 	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
-		k, err := q.GetSshKey(ctx, id)
-		if store.IsNotFound(err) {
-			return errNoSSHKey
-		}
-		if err != nil {
-			return err
-		}
-		a, err := lockProject(ctx, q, k.AccountID)
-		if err != nil {
-			return err
-		}
-		if _, err := q.DeleteSshKey(ctx, id); store.IsNotFound(err) {
-			return errNoSSHKey
-		} else if err != nil {
-			return err
-		}
-		_, err = audit.Append(ctx, q, now, audit.Event{
-			Action: audit.ActionSSHKeyRemoved, ActorUserID: &p.UserID, ActorIP: &ip,
-			TargetType: "ssh_key", TargetID: id.String(),
-			Details: map[string]string{"project": a.Name, "name": k.Name, "type": k.Type, "fingerprint": k.Fingerprint},
-		})
-		if err != nil {
-			return err
-		}
-		return h.accountChanged(ctx, tx, q, k.AccountID, now)
+		return s.removeKey(ctx, tx, q, id, p.UserID, &ip)
 	})
 	if err != nil {
 		return nil, s.fail(ctx, "remove the SSH key", err)
 	}
 	return &hostingv1.RemoveSshKeyResponse{}, nil
+}
+
+// removeKey removes an SSH key from its project, in q's transaction.
+func (s *Service) removeKey(ctx context.Context, tx pgx.Tx, q *db.Queries, id, by uuid.UUID, ip *netip.Addr) error {
+	now := s.cfg.Now()
+	k, err := q.GetSshKey(ctx, id)
+	if store.IsNotFound(err) {
+		return errNoSSHKey
+	}
+	if err != nil {
+		return err
+	}
+	a, err := lockProject(ctx, q, k.AccountID)
+	if err != nil {
+		return err
+	}
+	if _, err := q.DeleteSshKey(ctx, id); store.IsNotFound(err) {
+		return errNoSSHKey
+	} else if err != nil {
+		return err
+	}
+	_, err = audit.Append(ctx, q, now, audit.Event{
+		Action: audit.ActionSSHKeyRemoved, ActorUserID: &by, ActorIP: ip,
+		TargetType: "ssh_key", TargetID: id.String(),
+		Details: map[string]string{"project": a.Name, "name": k.Name, "type": k.Type, "fingerprint": k.Fingerprint},
+	})
+	if err != nil {
+		return err
+	}
+	return sshKeyHandler{s}.accountChanged(ctx, tx, q, k.AccountID, now)
+}
+
+// RemoveKeys removes the SSH keys of somebody who goes from their projects, in
+// q's transaction.
+func (s *Service) RemoveKeys(ctx context.Context, tx pgx.Tx, q *db.Queries, keys []uuid.UUID, by uuid.UUID, ip *netip.Addr) error {
+	for _, id := range keys {
+		if err := s.removeKey(ctx, tx, q, id, by, ip); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // accountChanged gives the account a new generation, so that its server

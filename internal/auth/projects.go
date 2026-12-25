@@ -23,19 +23,30 @@ import (
 // Whose project a call is about (ADR-0034). People who are not on the staff
 // have their permissions in their own projects only. The contract says of each
 // ID in a request what it belongs to; before a method runs, the interceptor
-// finds the project of everything that the request names.
+// finds the project, or the customer, of everything that the request names.
+
+// Scope is where somebody has a permission: in a project, or in a customer. It
+// has one of the two.
+type Scope struct{ Project, Customer uuid.UUID }
+
+// InProject is the scope of a project.
+func InProject(id uuid.UUID) Scope { return Scope{Project: id} }
+
+// InCustomer is the scope of a customer.
+func InCustomer(id uuid.UUID) Scope { return Scope{Customer: id} }
 
 // Access knows whose project is whose; package access has one.
 type Access interface {
-	// ProjectOf returns the project that has a thing, or false if there is no
-	// such thing.
-	ProjectOf(ctx context.Context, kind optionsv1.Names, id uuid.UUID) (uuid.UUID, bool, error)
-	// May reports whether p has a permission in a project, from a role on the
-	// staff, in the customer that has the project, or in the project itself.
-	May(ctx context.Context, p *Principal, project uuid.UUID, permission string) (bool, error)
-	// Still reports whether what p has open in a project may go on: p's session
-	// is still good, and May as of now.
-	Still(ctx context.Context, p *Principal, project uuid.UUID, permission string) (bool, error)
+	// ScopeOf returns the project that has a thing, or the customer, or false
+	// if there is no such thing.
+	ScopeOf(ctx context.Context, kind optionsv1.Names, id uuid.UUID) (Scope, bool, error)
+	// May reports whether p has a permission somewhere, from a role on the
+	// staff, in the customer, which may be the one that has the project, or in
+	// the project itself.
+	May(ctx context.Context, p *Principal, in Scope, permission string) (bool, error)
+	// Still reports whether what p has open somewhere may go on: p's session is
+	// still good, and May as of now.
+	Still(ctx context.Context, p *Principal, in Scope, permission string) (bool, error)
 }
 
 // WatchEvery is how often Watch looks.
@@ -46,9 +57,9 @@ const WatchEvery = 10 * time.Second
 const maxUnknown = 3
 
 // Watch returns a channel that is closed once p may not go on with what they
-// have open in a project: their session ended, or their role there. It looks
+// have open somewhere: their session ended, or their role there. It looks
 // every now and then until ctx ends.
-func Watch(ctx context.Context, a Access, every time.Duration, p *Principal, project uuid.UUID, permission string) <-chan struct{} {
+func Watch(ctx context.Context, a Access, every time.Duration, p *Principal, in Scope, permission string) <-chan struct{} {
 	ended := make(chan struct{})
 	go func() {
 		t := time.NewTicker(every)
@@ -60,7 +71,7 @@ func Watch(ctx context.Context, a Access, every time.Duration, p *Principal, pro
 				return
 			case <-t.C:
 			}
-			ok, err := a.Still(ctx, p, project, permission)
+			ok, err := a.Still(ctx, p, in, permission)
 			switch {
 			case ctx.Err() != nil:
 				return
@@ -82,24 +93,20 @@ func Watch(ctx context.Context, a Access, every time.Duration, p *Principal, pro
 // permission has it in every project.
 type StaffOnly struct{}
 
-// ProjectOf implements Access.
-func (StaffOnly) ProjectOf(context.Context, optionsv1.Names, uuid.UUID) (uuid.UUID, bool, error) {
-	return uuid.Nil, false, nil
+// ScopeOf implements Access.
+func (StaffOnly) ScopeOf(context.Context, optionsv1.Names, uuid.UUID) (Scope, bool, error) {
+	return Scope{}, false, nil
 }
 
 // May implements Access.
-func (StaffOnly) May(_ context.Context, p *Principal, _ uuid.UUID, permission string) (bool, error) {
+func (StaffOnly) May(_ context.Context, p *Principal, _ Scope, permission string) (bool, error) {
 	return p.Can(permission), nil
 }
 
 // Still implements Access.
-func (StaffOnly) Still(_ context.Context, p *Principal, _ uuid.UUID, permission string) (bool, error) {
+func (StaffOnly) Still(_ context.Context, p *Principal, _ Scope, permission string) (bool, error) {
 	return p.Can(permission), nil
 }
-
-// CustomerCan reports whether a role in a customer, or in one project, grants
-// a permission in its projects.
-func CustomerCan(role, permission string) bool { return customerGrants(role, permission) }
 
 var (
 	errNotYours = connect.NewError(connect.CodeNotFound, "there is no such thing, or it is not yours")
@@ -199,15 +206,15 @@ func checkNames(md protoreflect.MessageDescriptor, own bool) error {
 }
 
 // inProject checks a request of somebody who is not let in by a role on the
-// staff: all that it names is in one project, in which they have the method's
-// permission.
-func (r Rule) inProject(ctx context.Context, a Access, p *Principal, m proto.Message) error {
+// staff: all that it names is in one project, or of one customer, where they
+// have the method's permission.
+func (r Rule) inScope(ctx context.Context, a Access, p *Principal, m proto.Message) error {
 	// What is not theirs does not exist, for whoever cannot see all projects.
 	refused := errNotYours
 	if p.Can(PermHostingRead) {
 		refused = errNotRole
 	}
-	var project uuid.UUID
+	var scope Scope
 	own := false
 	for _, n := range namedIn(m.ProtoReflect(), nil) {
 		switch n.kind {
@@ -221,29 +228,29 @@ func (r Rule) inProject(ctx context.Context, a Access, p *Principal, m proto.Mes
 		if err != nil {
 			return refused
 		}
-		of, ok, err := a.ProjectOf(ctx, n.kind, id)
+		of, ok, err := a.ScopeOf(ctx, n.kind, id)
 		if err != nil {
 			return err
 		}
-		if !ok || project != uuid.Nil && of != project {
+		if !ok || scope != (Scope{}) && of != scope {
 			return refused
 		}
-		project = of
+		scope = of
 	}
-	if project == uuid.Nil {
+	if scope == (Scope{}) {
 		if own || r.Own {
 			return nil
 		}
 		return errNotRole
 	}
-	switch ok, err := a.May(ctx, p, project, r.Permission); {
+	switch ok, err := a.May(ctx, p, scope, r.Permission); {
 	case err != nil:
 		return err
 	case ok:
 		return nil
 	}
 	// Whoever sees the project may know that their role is the reason.
-	if ok, err := a.May(ctx, p, project, PermHostingRead); err != nil {
+	if ok, err := a.May(ctx, p, scope, PermHostingRead); err != nil {
 		return err
 	} else if ok {
 		return errNotRole
@@ -316,7 +323,7 @@ func (s *projectStream) Receive(msg any) error {
 	if !ok {
 		return errNotRole
 	}
-	err := s.rule.inProject(s.ctx, s.checks.access, s.person, m)
+	err := s.rule.inScope(s.ctx, s.checks.access, s.person, m)
 	if err == nil {
 		return nil
 	}

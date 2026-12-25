@@ -22,6 +22,15 @@ const (
 	// themselves, such as making and removing them, and are for staff.
 	PermProjectsRead   = "projects.read"
 	PermProjectsManage = "projects.manage"
+	// PermCustomersRead and PermCustomersManage are about the host's customers,
+	// and are for staff.
+	PermCustomersRead   = "customers.read"
+	PermCustomersManage = "customers.manage"
+	// PermPeopleRead and PermPeopleManage are about who is in a customer, and
+	// who is a guest in one of its projects. A customer's owners have them for
+	// their own; staff for all.
+	PermPeopleRead     = "people.read"
+	PermPeopleManage   = "people.manage"
 	PermSettingsRead   = "settings.read"
 	PermSettingsManage = "settings.manage"
 	// PermRecoveryKit is an owner's: the kit opens all backups, wherever they
@@ -34,6 +43,7 @@ const (
 var permissions = []string{
 	PermStaffRead, PermStaffManage, PermAuditRead, PermJobsRead, PermJobsManage, PermNodesRead, PermNodesManage,
 	PermHostingRead, PermHostingManage, PermProjectsRead, PermProjectsManage,
+	PermCustomersRead, PermCustomersManage, PermPeopleRead, PermPeopleManage,
 	PermSettingsRead, PermSettingsManage, PermRecoveryKit,
 }
 
@@ -66,6 +76,7 @@ var roles = []Role{
 		Permissions: []string{
 			PermStaffRead, PermStaffManage, PermAuditRead, PermJobsRead, PermJobsManage, PermNodesRead, PermNodesManage,
 			PermHostingRead, PermHostingManage, PermProjectsRead, PermProjectsManage,
+			PermCustomersRead, PermCustomersManage, PermPeopleRead, PermPeopleManage,
 			PermSettingsRead, PermSettingsManage, PermRecoveryKit,
 		},
 	},
@@ -76,6 +87,7 @@ var roles = []Role{
 		Permissions: []string{
 			PermStaffRead, PermAuditRead, PermJobsRead, PermJobsManage, PermNodesRead, PermNodesManage,
 			PermHostingRead, PermHostingManage, PermProjectsRead, PermProjectsManage,
+			PermCustomersRead, PermCustomersManage, PermPeopleRead, PermPeopleManage,
 			PermSettingsRead, PermSettingsManage,
 		},
 	},
@@ -83,32 +95,28 @@ var roles = []Role{
 		ID:          RoleBilling,
 		Name:        "Billing",
 		Description: "Handles customers, invoices and payments.",
-		Permissions: []string{PermStaffRead, PermHostingRead, PermProjectsRead},
+		Permissions: []string{PermStaffRead, PermHostingRead, PermProjectsRead, PermCustomersRead, PermPeopleRead},
 	},
 	{
 		ID:          RoleSupport,
 		Name:        "Support",
 		Description: "Answers customers and looks after their services.",
-		Permissions: []string{PermStaffRead, PermNodesRead, PermHostingRead, PermProjectsRead},
+		Permissions: []string{PermStaffRead, PermNodesRead, PermHostingRead, PermProjectsRead, PermCustomersRead, PermPeopleRead},
 	},
 	{
 		ID:          RoleAuditor,
 		Name:        "Auditor",
 		Description: "Reads the audit log, and changes nothing.",
 		Permissions: []string{
-			PermStaffRead, PermAuditRead, PermJobsRead, PermNodesRead, PermHostingRead, PermProjectsRead, PermSettingsRead,
+			PermStaffRead, PermAuditRead, PermJobsRead, PermNodesRead, PermHostingRead, PermProjectsRead,
+			PermCustomersRead, PermPeopleRead, PermSettingsRead,
 		},
 	},
 }
 
 // Roles returns the staff roles, from most to least powerful.
 func Roles() []Role {
-	out := make([]Role, len(roles))
-	for i, r := range roles {
-		r.Permissions = slices.Clone(r.Permissions)
-		out[i] = r
-	}
-	return out
+	return cloneRoles(roles)
 }
 
 // RoleByID returns the role with the given ID.
@@ -139,29 +147,64 @@ const (
 )
 
 // customerRoles are the built-in roles of a customer's people, from most to
-// least powerful. They hold in the customer's own projects.
+// least powerful. They hold in the customer and in its own projects.
 var customerRoles = []Role{
 	{
 		ID: CustomerOwner, Name: "Owner",
-		Description: "Sees and changes all of the customer's projects, and says who may.",
-		Permissions: []string{PermHostingRead, PermHostingManage},
+		Description: "Sees and changes all of the customer's projects, and says who else may.",
+		Permissions: []string{PermHostingRead, PermHostingManage, PermPeopleRead, PermPeopleManage},
 	},
 	{
 		ID: CustomerMember, Name: "Member",
 		Description: "Sees and changes all of the customer's projects.",
-		Permissions: []string{PermHostingRead, PermHostingManage},
+		Permissions: []string{PermHostingRead, PermHostingManage, PermPeopleRead},
 	},
 	{
 		ID: CustomerReadOnly, Name: "Read-only",
-		Description: "Sees the customer's projects, without files, secrets and terminals.",
+		Description: "Sees all of the customer's projects, without files, secrets and terminals.",
 		Permissions: []string{PermHostingRead},
 	},
 }
 
-// customerGrants reports whether a role in a customer, or in one project,
-// grants permission p. Unknown roles grant nothing.
-func customerGrants(roleID, p string) bool {
-	return slices.ContainsFunc(customerRoles, func(r Role) bool { return r.ID == roleID && slices.Contains(r.Permissions, p) })
+// guestRoles are those of people who are let into one project only.
+var guestRoles = []Role{
+	{
+		ID: CustomerMember, Name: "Member",
+		Description: "Sees and changes this project, and no other.",
+		Permissions: []string{PermHostingRead, PermHostingManage},
+	},
+	{
+		ID: CustomerReadOnly, Name: "Read-only",
+		Description: "Sees this project, without files, secrets and terminals.",
+		Permissions: []string{PermHostingRead},
+	},
+}
+
+// CustomerRoles returns the roles that people can have in a customer, from
+// most to least powerful.
+func CustomerRoles() []Role { return cloneRoles(customerRoles) }
+
+// GuestRoles returns the roles that people can have in one project only.
+func GuestRoles() []Role { return cloneRoles(guestRoles) }
+
+func cloneRoles(in []Role) []Role {
+	out := make([]Role, len(in))
+	for i, r := range in {
+		r.Permissions = slices.Clone(r.Permissions)
+		out[i] = r
+	}
+	return out
+}
+
+// CustomerCan reports whether a role in a customer grants permission p there
+// and in its projects. Unknown roles grant nothing.
+func CustomerCan(role, p string) bool { return has(customerRoles, role, p) }
+
+// GuestCan reports whether a role in one project grants permission p there.
+func GuestCan(role, p string) bool { return has(guestRoles, role, p) }
+
+func has(roles []Role, id, p string) bool {
+	return slices.ContainsFunc(roles, func(r Role) bool { return r.ID == id && slices.Contains(r.Permissions, p) })
 }
 
 // forCustomers reports whether some customer's role grants permission p, so

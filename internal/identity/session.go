@@ -53,7 +53,7 @@ func (c cookieConfig) build(value string, maxAge int) *http.Cookie {
 // startSession creates a session for userID through q and returns the
 // cookie that carries its token.
 func (s *Service) startSession(ctx context.Context, q *db.Queries, userID uuid.UUID, now time.Time, from caller) (*http.Cookie, error) {
-	token, hash := newToken()
+	token, hash := NewToken()
 	if _, err := q.InsertSession(ctx, db.InsertSessionParams{
 		TokenHash: hash,
 		UserID:    userID,

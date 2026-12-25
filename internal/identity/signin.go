@@ -15,6 +15,7 @@ import (
 
 	identityv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/identity/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
+	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -151,11 +152,29 @@ func (h authHandler) GetCurrentUser(ctx context.Context, _ *identityv1.GetCurren
 	if err != nil {
 		return nil, err
 	}
-	return &identityv1.GetCurrentUserResponse{
+	out := &identityv1.GetCurrentUserResponse{
 		User:        userMessage(p.UserID.String(), p.Email, p.Name),
 		Role:        p.Role,
 		Permissions: p.Permissions(),
-	}, nil
+	}
+	q := h.s.store.Queries()
+	in, err := q.CustomersOf(ctx, p.UserID)
+	if err != nil {
+		return nil, h.s.internal(ctx, "read somebody's customers", err)
+	}
+	for _, c := range in {
+		m := &identityv1.CustomerRole{CustomerId: c.ID.String(), Name: c.Name, Role: c.Role}
+		for _, r := range auth.CustomerRoles() {
+			if r.ID == c.Role {
+				m.Permissions = r.Permissions
+			}
+		}
+		out.Customers = append(out.Customers, m)
+	}
+	if out.Guest, err = q.IsGuest(ctx, p.UserID); err != nil {
+		return nil, h.s.internal(ctx, "read whether somebody is a guest", err)
+	}
+	return out, nil
 }
 
 // credentials loads the passkeys of u.

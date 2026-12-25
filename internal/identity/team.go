@@ -5,6 +5,7 @@ package identity
 import (
 	"context"
 	"strconv"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect/v2"
@@ -159,9 +160,11 @@ func (h teamHandler) ListInvitations(ctx context.Context, _ *teamv1.ListInvitati
 	return res, nil
 }
 
-// InvitationURL returns the address of the invitation page for token.
-func (s *Service) InvitationURL(token string) string {
-	return s.publicURL.String() + "/invite#token=" + token
+// InvitationURL returns what gives the address of the invitation page for a
+// token, at the panel's address.
+func InvitationURL(publicURL string) func(token string) string {
+	base := strings.TrimRight(publicURL, "/")
+	return func(token string) string { return base + "/invite#token=" + token }
 }
 
 func (h teamHandler) CreateInvitation(ctx context.Context, req *teamv1.CreateInvitationRequest) (*teamv1.CreateInvitationResponse, error) {
@@ -170,14 +173,14 @@ func (h teamHandler) CreateInvitation(ctx context.Context, req *teamv1.CreateInv
 	if err != nil {
 		return nil, err
 	}
-	email, err := checkEmail(req.GetEmail())
+	email, err := CheckEmail(req.GetEmail())
 	if err != nil {
 		return nil, err
 	}
 	if _, ok := auth.RoleByID(req.GetRole()); !ok {
 		return nil, errUnknownRole
 	}
-	token, hash := newToken()
+	token, hash := NewToken()
 	now := s.now()
 	from := callerOf(ctx)
 	var inv db.Invitation
@@ -227,7 +230,7 @@ func (h teamHandler) CreateInvitation(ctx context.Context, req *teamv1.CreateInv
 	}
 	return &teamv1.CreateInvitationResponse{
 		Invitation: invitationMessage(inv.ID, inv.Email, inv.Role, inv.CreatedAt, inv.ExpiresAt, &p.UserID, &p.Email, &p.Name),
-		Url:        s.InvitationURL(token),
+		Url:        InvitationURL(s.publicURL.String())(token),
 	}, nil
 }
 

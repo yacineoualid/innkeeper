@@ -4,8 +4,8 @@
 // @generated from file innkeeper/identity/v1/invitation.proto (package innkeeper.identity.v1, syntax proto3)
 /* eslint-disable */
 
-import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { User } from "./identity_pb";
@@ -17,7 +17,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/identity/v1/invitation.proto.
  */
 export const file_innkeeper_identity_v1_invitation: GenFile = /*@__PURE__*/
-  fileDesc("CiZpbm5rZWVwZXIvaWRlbnRpdHkvdjEvaW52aXRhdGlvbi5wcm90bxIVaW5ua2VlcGVyLmlkZW50aXR5LnYxIiUKFEdldEludml0YXRpb25SZXF1ZXN0Eg0KBXRva2VuGAEgASgJIrIBChVHZXRJbnZpdGF0aW9uUmVzcG9uc2USGQoRb3JnYW5pemF0aW9uX25hbWUYASABKAkSDQoFZW1haWwYAiABKAkSEQoJcm9sZV9uYW1lGAMgASgJEhQKDGludml0ZXJfbmFtZRgEIAEoCRIuCgpleHBpcmVzX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIWCg5hY2NvdW50X2V4aXN0cxgGIAEoCCI7ChxCZWdpbkFjY2VwdEludml0YXRpb25SZXF1ZXN0Eg0KBXRva2VuGAEgASgJEgwKBG5hbWUYAiABKAkiUwodQmVnaW5BY2NlcHRJbnZpdGF0aW9uUmVzcG9uc2USEwoLY2VyZW1vbnlfaWQYASABKAkSHQoVY3JlYXRpb25fb3B0aW9uc19qc29uGAIgASgJIk0KHUZpbmlzaEFjY2VwdEludml0YXRpb25SZXF1ZXN0EhMKC2NlcmVtb255X2lkGAEgASgJEhcKD2NyZWRlbnRpYWxfanNvbhgCIAEoCSJLCh5GaW5pc2hBY2NlcHRJbnZpdGF0aW9uUmVzcG9uc2USKQoEdXNlchgBIAEoCzIbLmlubmtlZXBlci5pZGVudGl0eS52MS5Vc2VyIigKF0FjY2VwdEludml0YXRpb25SZXF1ZXN0Eg0KBXRva2VuGAEgASgJIhoKGEFjY2VwdEludml0YXRpb25SZXNwb25zZTKcBAoRSW52aXRhdGlvblNlcnZpY2UScwoNR2V0SW52aXRhdGlvbhIrLmlubmtlZXBlci5pZGVudGl0eS52MS5HZXRJbnZpdGF0aW9uUmVxdWVzdBosLmlubmtlZXBlci5pZGVudGl0eS52MS5HZXRJbnZpdGF0aW9uUmVzcG9uc2UiB5ACAcjzGAISiAEKFUJlZ2luQWNjZXB0SW52aXRhdGlvbhIzLmlubmtlZXBlci5pZGVudGl0eS52MS5CZWdpbkFjY2VwdEludml0YXRpb25SZXF1ZXN0GjQuaW5ua2VlcGVyLmlkZW50aXR5LnYxLkJlZ2luQWNjZXB0SW52aXRhdGlvblJlc3BvbnNlIgTI8xgCEosBChZGaW5pc2hBY2NlcHRJbnZpdGF0aW9uEjQuaW5ua2VlcGVyLmlkZW50aXR5LnYxLkZpbmlzaEFjY2VwdEludml0YXRpb25SZXF1ZXN0GjUuaW5ua2VlcGVyLmlkZW50aXR5LnYxLkZpbmlzaEFjY2VwdEludml0YXRpb25SZXNwb25zZSIEyPMYAhJ5ChBBY2NlcHRJbnZpdGF0aW9uEi4uaW5ua2VlcGVyLmlkZW50aXR5LnYxLkFjY2VwdEludml0YXRpb25SZXF1ZXN0Gi8uaW5ua2VlcGVyLmlkZW50aXR5LnYxLkFjY2VwdEludml0YXRpb25SZXNwb25zZSIEyPMYAULtAQoZY29tLmlubmtlZXBlci5pZGVudGl0eS52MUIPSW52aXRhdGlvblByb3RvUAFaSWdpdGh1Yi5jb20veWFjaW5lb3VhbGlkL2lubmtlZXBlci9nZW4vZ28vaW5ua2VlcGVyL2lkZW50aXR5L3YxO2lkZW50aXR5djGiAgNJSViqAhVJbm5rZWVwZXIuSWRlbnRpdHkuVjHKAhVJbm5rZWVwZXJcSWRlbnRpdHlcVjHiAiFJbm5rZWVwZXJcSWRlbnRpdHlcVjFcR1BCTWV0YWRhdGHqAhdJbm5rZWVwZXI6OklkZW50aXR5OjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_innkeeper_identity_v1_identity, file_innkeeper_options_v1_options]);
+  fileDesc("CiZpbm5rZWVwZXIvaWRlbnRpdHkvdjEvaW52aXRhdGlvbi5wcm90bxIVaW5ua2VlcGVyLmlkZW50aXR5LnYxIiUKFEdldEludml0YXRpb25SZXF1ZXN0Eg0KBXRva2VuGAEgASgJIv0BChVHZXRJbnZpdGF0aW9uUmVzcG9uc2USGQoRb3JnYW5pemF0aW9uX25hbWUYASABKAkSDQoFZW1haWwYAiABKAkSEQoJcm9sZV9uYW1lGAMgASgJEhQKDGludml0ZXJfbmFtZRgEIAEoCRIuCgpleHBpcmVzX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIWCg5hY2NvdW50X2V4aXN0cxgGIAEoCBIzCgRraW5kGAcgASgOMiUuaW5ua2VlcGVyLmlkZW50aXR5LnYxLkludml0YXRpb25LaW5kEhQKDHByb2plY3RfbmFtZRgIIAEoCSI7ChxCZWdpbkFjY2VwdEludml0YXRpb25SZXF1ZXN0Eg0KBXRva2VuGAEgASgJEgwKBG5hbWUYAiABKAkiUwodQmVnaW5BY2NlcHRJbnZpdGF0aW9uUmVzcG9uc2USEwoLY2VyZW1vbnlfaWQYASABKAkSHQoVY3JlYXRpb25fb3B0aW9uc19qc29uGAIgASgJIk0KHUZpbmlzaEFjY2VwdEludml0YXRpb25SZXF1ZXN0EhMKC2NlcmVtb255X2lkGAEgASgJEhcKD2NyZWRlbnRpYWxfanNvbhgCIAEoCSJLCh5GaW5pc2hBY2NlcHRJbnZpdGF0aW9uUmVzcG9uc2USKQoEdXNlchgBIAEoCzIbLmlubmtlZXBlci5pZGVudGl0eS52MS5Vc2VyIigKF0FjY2VwdEludml0YXRpb25SZXF1ZXN0Eg0KBXRva2VuGAEgASgJIhoKGEFjY2VwdEludml0YXRpb25SZXNwb25zZSqHAQoOSW52aXRhdGlvbktpbmQSHwobSU5WSVRBVElPTl9LSU5EX1VOU1BFQ0lGSUVEEAASGQoVSU5WSVRBVElPTl9LSU5EX1NUQUZGEAESHAoYSU5WSVRBVElPTl9LSU5EX0NVU1RPTUVSEAISGwoXSU5WSVRBVElPTl9LSU5EX1BST0pFQ1QQAzKcBAoRSW52aXRhdGlvblNlcnZpY2UScwoNR2V0SW52aXRhdGlvbhIrLmlubmtlZXBlci5pZGVudGl0eS52MS5HZXRJbnZpdGF0aW9uUmVxdWVzdBosLmlubmtlZXBlci5pZGVudGl0eS52MS5HZXRJbnZpdGF0aW9uUmVzcG9uc2UiB5ACAcjzGAISiAEKFUJlZ2luQWNjZXB0SW52aXRhdGlvbhIzLmlubmtlZXBlci5pZGVudGl0eS52MS5CZWdpbkFjY2VwdEludml0YXRpb25SZXF1ZXN0GjQuaW5ua2VlcGVyLmlkZW50aXR5LnYxLkJlZ2luQWNjZXB0SW52aXRhdGlvblJlc3BvbnNlIgTI8xgCEosBChZGaW5pc2hBY2NlcHRJbnZpdGF0aW9uEjQuaW5ua2VlcGVyLmlkZW50aXR5LnYxLkZpbmlzaEFjY2VwdEludml0YXRpb25SZXF1ZXN0GjUuaW5ua2VlcGVyLmlkZW50aXR5LnYxLkZpbmlzaEFjY2VwdEludml0YXRpb25SZXNwb25zZSIEyPMYAhJ5ChBBY2NlcHRJbnZpdGF0aW9uEi4uaW5ua2VlcGVyLmlkZW50aXR5LnYxLkFjY2VwdEludml0YXRpb25SZXF1ZXN0Gi8uaW5ua2VlcGVyLmlkZW50aXR5LnYxLkFjY2VwdEludml0YXRpb25SZXNwb25zZSIEyPMYAULtAQoZY29tLmlubmtlZXBlci5pZGVudGl0eS52MUIPSW52aXRhdGlvblByb3RvUAFaSWdpdGh1Yi5jb20veWFjaW5lb3VhbGlkL2lubmtlZXBlci9nZW4vZ28vaW5ua2VlcGVyL2lkZW50aXR5L3YxO2lkZW50aXR5djGiAgNJSViqAhVJbm5rZWVwZXIuSWRlbnRpdHkuVjHKAhVJbm5rZWVwZXJcSWRlbnRpdHlcVjHiAiFJbm5rZWVwZXJcSWRlbnRpdHlcVjFcR1BCTWV0YWRhdGHqAhdJbm5rZWVwZXI6OklkZW50aXR5OjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_innkeeper_identity_v1_identity, file_innkeeper_options_v1_options]);
 
 /**
  * GetInvitationRequest carries the token from the invitation link.
@@ -84,6 +84,20 @@ export type GetInvitationResponse = Message<"innkeeper.identity.v1.GetInvitation
    * @generated from field: bool account_exists = 6;
    */
   accountExists: boolean;
+
+  /**
+   * What the person is invited to.
+   *
+   * @generated from field: innkeeper.identity.v1.InvitationKind kind = 7;
+   */
+  kind: InvitationKind;
+
+  /**
+   * The project, if it is to one only.
+   *
+   * @generated from field: string project_name = 8;
+   */
+  projectName: string;
 };
 
 /**
@@ -231,6 +245,45 @@ export type AcceptInvitationResponse = Message<"innkeeper.identity.v1.AcceptInvi
  */
 export const AcceptInvitationResponseSchema: GenMessage<AcceptInvitationResponse> = /*@__PURE__*/
   messageDesc(file_innkeeper_identity_v1_invitation, 7);
+
+/**
+ * InvitationKind is what an invitation is to.
+ *
+ * @generated from enum innkeeper.identity.v1.InvitationKind
+ */
+export enum InvitationKind {
+  /**
+   * @generated from enum value: INVITATION_KIND_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * To the staff, who run the installation.
+   *
+   * @generated from enum value: INVITATION_KIND_STAFF = 1;
+   */
+  STAFF = 1,
+
+  /**
+   * To a customer, with all of its projects.
+   *
+   * @generated from enum value: INVITATION_KIND_CUSTOMER = 2;
+   */
+  CUSTOMER = 2,
+
+  /**
+   * To one project only.
+   *
+   * @generated from enum value: INVITATION_KIND_PROJECT = 3;
+   */
+  PROJECT = 3,
+}
+
+/**
+ * Describes the enum innkeeper.identity.v1.InvitationKind.
+ */
+export const InvitationKindSchema: GenEnum<InvitationKind> = /*@__PURE__*/
+  enumDesc(file_innkeeper_identity_v1_invitation, 0);
 
 /**
  * InvitationService lets an invited person join an organisation with the

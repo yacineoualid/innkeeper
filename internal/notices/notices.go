@@ -142,6 +142,30 @@ func (s *Service) send(ctx context.Context, r mailer.Relay, m mailer.Email) erro
 	return errors.Join(err, q.SetEmailFailed(ctx, db.SetEmailFailedParams{Problem: why.Reason, RefusedAddress: why.Address, Now: now}))
 }
 
+// Emails reports whether there is a relay to send emails through.
+func (s *Service) Emails(ctx context.Context, q *db.Queries) (bool, error) {
+	_, ok, err := setup.Relay(ctx, q, s.cfg.Keyring)
+	return ok, err
+}
+
+// SendTo sends an email to an address, now, for a job: its error ends the job
+// if trying again cannot help. If there is no relay any longer, it fails.
+func (s *Service) SendTo(ctx context.Context, to, subject, text string) error {
+	r, ok, err := setup.Relay(ctx, s.store.Queries(), s.cfg.Keyring)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return jobs.GiveUp(&mailer.Error{Reason: "there is no email relay in the settings any longer", Final: true})
+	}
+	err = s.send(ctx, r, mailer.Email{To: to, Subject: subject, Text: text, At: s.cfg.Now()})
+	var why *mailer.Error
+	if errors.As(err, &why) && why.Final {
+		return jobs.GiveUp(err)
+	}
+	return err
+}
+
 // SendTest sends a test email to an address, now. Its error is for people.
 func (s *Service) SendTest(ctx context.Context, address string) error {
 	r, ok, err := setup.Relay(ctx, s.store.Queries(), s.cfg.Keyring)

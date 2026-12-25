@@ -142,7 +142,7 @@ func (t *terminalSessions) mine(id string, user uuid.UUID) (*terminalSession, bo
 // mayManage reports whether p may manage a project now, in which they have
 // something open since before.
 func (s *Service) mayManage(ctx context.Context, p *auth.Principal, project uuid.UUID) bool {
-	ok, err := s.cfg.Access.May(ctx, p, project, auth.PermHostingManage)
+	ok, err := s.cfg.Access.May(ctx, p, auth.InProject(project), auth.PermHostingManage)
 	if err != nil {
 		s.log.WarnContext(ctx, "could not find out whether somebody may go on in a project", "error", err)
 	}
@@ -215,7 +215,7 @@ func (h terminalHandler) open(ctx context.Context, req *hostingv1.OpenTerminalRe
 	}
 	watch, done := context.WithCancel(ctx)
 	defer done()
-	gone := auth.Watch(watch, s.cfg.Access, watchEvery, p, a.ID, auth.PermHostingManage)
+	gone := auth.Watch(watch, s.cfg.Access, watchEvery, p, auth.InProject(a.ID), auth.PermHostingManage)
 	reason := h.relay(ctx, send, sess, gone)
 	// The record of the end is written even though the caller has gone.
 	_ = s.auditTerminal(context.WithoutCancel(ctx), audit.ActionTerminalClosed, p.UserID, ip, a, sess.id, map[string]string{

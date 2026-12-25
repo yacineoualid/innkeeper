@@ -1,0 +1,290 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+// Package customers manages the host's customers, the people in them, and the
+// guests of single projects (ADR-0034). Who may call what is checked before,
+// by the interceptor in package auth.
+package customers
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/netip"
+	"time"
+
+	"connectrpc.com/connect/v2"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	customerv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/customer/v1"
+	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/customer/v1/customerv1connect"
+	"github.com/yacineoualid/innkeeper/internal/audit"
+	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/identity"
+	"github.com/yacineoualid/innkeeper/internal/jobs"
+	"github.com/yacineoualid/innkeeper/internal/store"
+	"github.com/yacineoualid/innkeeper/internal/store/db"
+)
+
+// Publisher adds events to a transaction; *jobs.Runner is one.
+type Publisher interface {
+	Publish(ctx context.Context, tx pgx.Tx, e jobs.Event) error
+}
+
+// Config configures the service.
+type Config struct {
+	// Now is the clock; nil means time.Now.
+	Now    func() time.Time
+	Events Publisher
+	Access auth.Access
+	// InvitationURL returns the address of the invitation page for a token,
+	// as identity.Service.InvitationURL does.
+	InvitationURL func(token string) string
+	// Emails reports whether there is a relay for emails, and Send sends one,
+	// as notices.Service does.
+	Emails func(ctx context.Context, q *db.Queries) (bool, error)
+	Send   func(ctx context.Context, to, subject, text string) error
+	// RemoveKeys removes SSH keys from their projects, as
+	// hosting.Service.RemoveKeys does.
+	RemoveKeys func(ctx context.Context, tx pgx.Tx, q *db.Queries, keys []uuid.UUID, by uuid.UUID, ip *netip.Addr) error
+}
+
+// Service manages customers and their people.
+type Service struct {
+	store *store.Store
+	cfg   Config
+	log   *slog.Logger
+}
+
+var (
+	_ customerv1connect.CustomerServiceHandler = (*Service)(nil)
+	_ customerv1connect.PeopleServiceHandler   = (*Service)(nil)
+)
+
+// New returns the service. Subscribe its Subscribers to the job runner.
+func New(st *store.Store, cfg Config, log *slog.Logger) *Service {
+	if cfg.Now == nil {
+		cfg.Now = time.Now
+	}
+	return &Service{store: st, cfg: cfg, log: log}
+}
+
+// Register adds the services to the web API's server.
+func (s *Service) Register(server *connect.Server) {
+	customerv1connect.RegisterCustomerServiceHandler(server, s)
+	customerv1connect.RegisterPeopleServiceHandler(server, s)
+}
+
+var (
+	errNoCustomer = connect.NewError(connect.CodeNotFound, "no customer has this ID")
+	errNoProject  = connect.NewError(connect.CodeNotFound, "no project has this ID, or it is being removed")
+	errNameTaken  = connect.NewError(connect.CodeAlreadyExists, "another customer has this name")
+)
+
+// fail returns err as it is if it is for people, and otherwise logs it.
+func (s *Service) fail(ctx context.Context, doing string, err error) error {
+	var known *connect.Error
+	if errors.As(err, &known) {
+		return err
+	}
+	s.log.ErrorContext(ctx, "could not "+doing, "error", err)
+	return connect.NewError(connect.CodeInternal, "something went wrong; the control plane's log says what")
+}
+
+// caller is who calls, and from where.
+type caller struct {
+	*auth.Principal
+	ip netip.Addr
+}
+
+func callerOf(ctx context.Context) (caller, error) {
+	p, ok := auth.PrincipalFrom(ctx)
+	if !ok {
+		return caller{}, connect.NewError(connect.CodeUnauthenticated, "sign in to continue")
+	}
+	return caller{p, auth.PeerAddr(ctx)}, nil
+}
+
+// record writes an event to the audit log.
+func (s *Service) record(ctx context.Context, q *db.Queries, by caller, action, kind string, id uuid.UUID, details map[string]string) error {
+	_, err := audit.Append(ctx, q, s.cfg.Now(), audit.Event{
+		Action: action, ActorUserID: &by.UserID, ActorIP: &by.ip, TargetType: kind, TargetID: id.String(), Details: details,
+	})
+	return err
+}
+
+// ListCustomers implements the CustomerService.
+func (s *Service) ListCustomers(ctx context.Context, _ *customerv1.ListCustomersRequest) (*customerv1.ListCustomersResponse, error) {
+	rows, err := s.store.Queries().ListCustomers(ctx)
+	if err != nil {
+		return nil, s.fail(ctx, "list the customers", err)
+	}
+	out := &customerv1.ListCustomersResponse{}
+	for _, r := range rows {
+		out.Customers = append(out.Customers, &customerv1.Customer{
+			Id: r.ID.String(), Name: r.Name, CreatedAt: timestamppb.New(r.CreatedAt), Projects: r.Projects, People: r.People, Owners: r.Owners,
+		})
+	}
+	return out, nil
+}
+
+// CreateCustomer implements the CustomerService.
+func (s *Service) CreateCustomer(ctx context.Context, req *customerv1.CreateCustomerRequest) (*customerv1.CreateCustomerResponse, error) {
+	by, err := callerOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	name, err := identity.CheckName(req.GetName())
+	if err != nil {
+		return nil, err
+	}
+	out := &customerv1.CreateCustomerResponse{}
+	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+		org, err := q.InsertOrganization(ctx, db.InsertOrganizationParams{Name: name, Kind: "customer", Now: s.cfg.Now()})
+		if store.IsUniqueViolation(err) {
+			return errNameTaken
+		}
+		if err != nil {
+			return err
+		}
+		if err := s.record(ctx, q, by, audit.ActionCustomerCreated, "customer", org.ID, map[string]string{"name": name}); err != nil {
+			return err
+		}
+		out.Customer = &customerv1.Customer{Id: org.ID.String(), Name: name, CreatedAt: timestamppb.New(org.CreatedAt)}
+		out.Invitation, out.Url, err = s.invite(ctx, tx, q, by, place{org: org}, req.GetOwnerEmail(), auth.CustomerOwner)
+		return err
+	})
+	if err != nil {
+		return nil, s.fail(ctx, "add a customer", err)
+	}
+	return out, nil
+}
+
+// RenameCustomer implements the CustomerService.
+func (s *Service) RenameCustomer(ctx context.Context, req *customerv1.RenameCustomerRequest) (*customerv1.RenameCustomerResponse, error) {
+	by, err := callerOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	name, err := identity.CheckName(req.GetName())
+	if err != nil {
+		return nil, err
+	}
+	err = s.store.Tx(ctx, func(q *db.Queries) error {
+		org, err := lockCustomer(ctx, q, req.GetId())
+		if err != nil || org.Name == name {
+			return err
+		}
+		if _, err := q.RenameCustomer(ctx, db.RenameCustomerParams{ID: org.ID, Name: name}); store.IsUniqueViolation(err) {
+			return errNameTaken
+		} else if err != nil {
+			return err
+		}
+		return s.record(ctx, q, by, audit.ActionCustomerRenamed, "customer", org.ID, map[string]string{"name": name, "was": org.Name})
+	})
+	if err != nil {
+		return nil, s.fail(ctx, "rename a customer", err)
+	}
+	return &customerv1.RenameCustomerResponse{}, nil
+}
+
+// RemoveCustomer implements the CustomerService.
+func (s *Service) RemoveCustomer(ctx context.Context, req *customerv1.RemoveCustomerRequest) (*customerv1.RemoveCustomerResponse, error) {
+	by, err := callerOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	err = s.store.Tx(ctx, func(q *db.Queries) error {
+		org, err := lockCustomer(ctx, q, req.GetId())
+		if err != nil {
+			return err
+		}
+		if n, err := q.ProjectsOfCustomer(ctx, &org.ID); err != nil {
+			return err
+		} else if n > 0 {
+			return connect.NewError(connect.CodeFailedPrecondition, org.Name+" still has projects: remove them, or give them to somebody else, first")
+		}
+		if err := q.LetGoOfRemovedProjects(ctx, &org.ID); err != nil {
+			return err
+		}
+		if _, err := q.DeleteCustomer(ctx, org.ID); err != nil {
+			return err
+		}
+		return s.record(ctx, q, by, audit.ActionCustomerRemoved, "customer", org.ID, map[string]string{"name": org.Name})
+	})
+	if err != nil {
+		return nil, s.fail(ctx, "remove a customer", err)
+	}
+	return &customerv1.RemoveCustomerResponse{}, nil
+}
+
+// MoveProject implements the CustomerService.
+func (s *Service) MoveProject(ctx context.Context, req *customerv1.MoveProjectRequest) (*customerv1.MoveProjectResponse, error) {
+	by, err := callerOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	project, err := uuid.Parse(req.GetProjectId())
+	if err != nil {
+		return nil, errNoProject
+	}
+	err = s.store.Tx(ctx, func(q *db.Queries) error {
+		// The customer first, as RemoveCustomer has it.
+		var to *uuid.UUID
+		details := map[string]string{}
+		if req.GetCustomerId() != "" {
+			org, err := lockCustomer(ctx, q, req.GetCustomerId())
+			if err != nil {
+				return err
+			}
+			to, details["to"] = &org.ID, org.Name
+		}
+		a, err := q.LockHostingAccount(ctx, project)
+		if store.IsNotFound(err) || err == nil && a.RemovedAt != nil {
+			return errNoProject
+		}
+		if err != nil {
+			return err
+		}
+		if (to == nil) == (a.CustomerID == nil) && (to == nil || *to == *a.CustomerID) {
+			return nil
+		}
+		details["name"] = a.Name
+		if a.CustomerID != nil {
+			org, err := q.GetCustomer(ctx, *a.CustomerID)
+			if err != nil {
+				return err
+			}
+			details["from"] = org.Name
+		}
+		now := s.cfg.Now()
+		if err := q.SetProjectCustomer(ctx, db.SetProjectCustomerParams{ID: a.ID, CustomerID: to, Now: now}); err != nil {
+			return err
+		}
+		// Guests were let in by whoever had it.
+		if _, err := q.DeleteGuests(ctx, a.ID); err != nil {
+			return err
+		}
+		if err := q.RevokeProjectInvitations(ctx, db.RevokeProjectInvitationsParams{AccountID: &a.ID, Now: now}); err != nil {
+			return err
+		}
+		return s.record(ctx, q, by, audit.ActionProjectMoved, "hosting_account", a.ID, details)
+	})
+	if err != nil {
+		return nil, s.fail(ctx, "move a project", err)
+	}
+	return &customerv1.MoveProjectResponse{}, nil
+}
+
+func lockCustomer(ctx context.Context, q *db.Queries, id string) (db.Organization, error) {
+	u, err := uuid.Parse(id)
+	if err != nil {
+		return db.Organization{}, errNoCustomer
+	}
+	org, err := q.LockCustomer(ctx, u)
+	if store.IsNotFound(err) {
+		return org, errNoCustomer
+	}
+	return org, err
+}

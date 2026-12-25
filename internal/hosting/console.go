@@ -27,8 +27,9 @@ type handler struct{ s *Service }
 var _ hostingv1connect.HostingServiceHandler = handler{}
 
 var (
-	errNotFound = connect.NewError(connect.CodeNotFound, "no account has this ID, or it is being removed")
-	errNoID     = connect.NewError(connect.CodeInvalidArgument, "an account ID is required")
+	errNotFound   = connect.NewError(connect.CodeNotFound, "no account has this ID, or it is being removed")
+	errNoCustomer = connect.NewError(connect.CodeNotFound, "no customer has this ID")
+	errNoID       = connect.NewError(connect.CodeInvalidArgument, "an account ID is required")
 )
 
 func (h handler) ListAccounts(ctx context.Context, _ *hostingv1.ListAccountsRequest) (*hostingv1.ListAccountsResponse, error) {
@@ -39,9 +40,9 @@ func (h handler) ListAccounts(ctx context.Context, _ *hostingv1.ListAccountsRequ
 	}
 	q := s.store.Queries()
 	if !p.Can(auth.PermHostingRead) {
-		return s.projectsOf(ctx, q, p.UserID)
+		return s.projectsOf(ctx, q, p)
 	}
-	rows, err := q.ListHostingAccounts(ctx, db.ListHostingAccountsParams{})
+	rows, err := q.ListHostingAccounts(ctx, db.ListHostingAccountsParams{Person: p.UserID})
 	if err != nil {
 		return nil, s.fail(ctx, "list accounts", err)
 	}
@@ -67,7 +68,7 @@ func (h handler) ListAccounts(ctx context.Context, _ *hostingv1.ListAccountsRequ
 		}
 	}
 	for _, r := range rows {
-		res.Accounts = append(res.Accounts, accountMessage(r))
+		res.Accounts = append(res.Accounts, accountMessage(r, p))
 	}
 	for _, sv := range servers {
 		res.Servers = append(res.Servers, &hostingv1.Server{
@@ -84,14 +85,14 @@ func (h handler) ListAccounts(ctx context.Context, _ *hostingv1.ListAccountsRequ
 
 // projectsOf is ListAccounts for somebody who is not on the staff: the
 // projects that they are let into, and nothing about the servers.
-func (s *Service) projectsOf(ctx context.Context, q *db.Queries, person uuid.UUID) (*hostingv1.ListAccountsResponse, error) {
-	rows, err := q.ListHostingAccounts(ctx, db.ListHostingAccountsParams{Person: &person})
+func (s *Service) projectsOf(ctx context.Context, q *db.Queries, p *auth.Principal) (*hostingv1.ListAccountsResponse, error) {
+	rows, err := q.ListHostingAccounts(ctx, db.ListHostingAccountsParams{Person: p.UserID, OnlyTheirs: true})
 	if err != nil {
 		return nil, s.fail(ctx, "list somebody's projects", err)
 	}
 	res := &hostingv1.ListAccountsResponse{Accounts: make([]*hostingv1.Account, 0, len(rows))}
 	for _, r := range rows {
-		res.Accounts = append(res.Accounts, accountMessage(r))
+		res.Accounts = append(res.Accounts, accountMessage(r, p))
 	}
 	return res, nil
 }
@@ -110,6 +111,14 @@ func (h handler) CreateAccount(ctx context.Context, req *hostingv1.CreateAccount
 	// server, chosen below.
 	if _, err := limitsFrom(req.GetLimits(), defaultLimits); err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error())
+	}
+	var customer *uuid.UUID
+	if req.GetCustomerId() != "" {
+		id, err := uuid.Parse(req.GetCustomerId())
+		if err != nil {
+			return nil, errNoCustomer
+		}
+		customer = &id
 	}
 	var want uuid.UUID
 	if req.GetNodeId() != "" {
@@ -141,8 +150,20 @@ func (h handler) CreateAccount(ctx context.Context, req *hostingv1.CreateAccount
 		if l, err = limitsFrom(req.GetLimits(), base); err != nil {
 			return err
 		}
+		details := l.details()
+		if customer != nil {
+			org, err := q.LockCustomer(ctx, *customer)
+			if store.IsNotFound(err) {
+				return errNoCustomer
+			}
+			if err != nil {
+				return err
+			}
+			details["customer"] = org.Name
+		}
 		created, err = q.InsertHostingAccount(ctx, db.InsertHostingAccountParams{
 			Name:        name,
+			CustomerID:  customer,
 			NodeID:      node,
 			CpuPercent:  l.cpuPercent,
 			MemoryBytes: l.memoryBytes,
@@ -159,7 +180,6 @@ func (h handler) CreateAccount(ctx context.Context, req *hostingv1.CreateAccount
 		case err != nil:
 			return err
 		}
-		details := l.details()
 		details["name"] = name
 		details["uid"] = strconv.Itoa(int(created.Uid))
 		details["node"] = node.String()
@@ -288,12 +308,16 @@ func (h handler) UpdateAccount(ctx context.Context, req *hostingv1.UpdateAccount
 
 // get returns one account as the console shows it.
 func (h handler) get(ctx context.Context, id uuid.UUID) (*hostingv1.Account, error) {
-	rows, err := h.s.store.Queries().ListHostingAccounts(ctx, db.ListHostingAccountsParams{ID: id})
+	p, ok := auth.PrincipalFrom(ctx)
+	if !ok {
+		return nil, connect.NewError(connect.CodeUnauthenticated, "sign in to continue")
+	}
+	rows, err := h.s.store.Queries().ListHostingAccounts(ctx, db.ListHostingAccountsParams{ID: id, Person: p.UserID})
 	if err != nil {
 		return nil, h.s.fail(ctx, "read account", err)
 	}
 	if len(rows) == 0 {
 		return nil, errNotFound
 	}
-	return accountMessage(rows[0]), nil
+	return accountMessage(rows[0], p), nil
 }

@@ -96,6 +96,20 @@ message GetCurrentUserResponse {
   string role = 2;
   // The permissions that role grants, such as "audit.read".
   repeated string permissions = 3;
+  // The customers that the user is in, by name (ADR-0034).
+  repeated CustomerRole customers = 4;
+  // Whether the user is a guest in some project.
+  bool guest = 5;
+}
+
+// CustomerRole is a customer that somebody is in.
+message CustomerRole {
+  string customer_id = 1;
+  string name = 2;
+  // Their role there, such as "owner".
+  string role = 3;
+  // What it grants in the customer and in its projects.
+  repeated string permissions = 4;
 }
 
 // BeginVerificationRequest has no fields.
