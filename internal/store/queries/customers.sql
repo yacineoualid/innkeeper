@@ -162,3 +162,6 @@ ORDER BY began_at DESC LIMIT 100;
 
 -- name: DeleteOldLooks :exec
 DELETE FROM customer_looks WHERE began_at < @before::timestamptz;
+
+-- name: CountCustomers :one
+SELECT count(*) FROM organizations WHERE kind = 'customer';

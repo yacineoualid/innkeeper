@@ -15,6 +15,10 @@ UPDATE installation SET answers = @answers, profile = @profile, updated_at = @no
 UPDATE installation SET profile = @profile, setup_finished_at = @now::timestamptz, updated_at = @now
 WHERE setup_finished_at IS NULL;
 
+-- name: ShareProfile :one
+-- The profile, which does not change until the transaction ends.
+SELECT profile FROM installation FOR SHARE;
+
 -- name: PutSettingsSecret :exec
 INSERT INTO settings_secrets (name, sealed, updated_at) VALUES (@name, @sealed, @now)
 ON CONFLICT (name) DO UPDATE SET sealed = excluded.sealed, updated_at = excluded.updated_at;

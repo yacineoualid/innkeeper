@@ -41,6 +41,9 @@ const (
 	SetupServiceGetSetupProcedure = "/innkeeper.setup.v1.SetupService/GetSetup"
 	// SetupServiceSaveSetupProcedure is the procedure name of the SetupService's SaveSetup RPC.
 	SetupServiceSaveSetupProcedure = "/innkeeper.setup.v1.SetupService/SaveSetup"
+	// SetupServiceLetCustomersInProcedure is the procedure name of the SetupService's LetCustomersIn
+	// RPC.
+	SetupServiceLetCustomersInProcedure = "/innkeeper.setup.v1.SetupService/LetCustomersIn"
 	// SetupServiceCheckEmailProcedure is the procedure name of the SetupService's CheckEmail RPC.
 	SetupServiceCheckEmailProcedure = "/innkeeper.setup.v1.SetupService/CheckEmail"
 	// SetupServiceSendTestEmailProcedure is the procedure name of the SetupService's SendTestEmail RPC.
@@ -95,6 +98,13 @@ var (
 			Procedure:  SetupServiceSaveSetupProcedure,
 		}
 	})
+	setupServiceLetCustomersInSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_setup_v1_setup_proto.Services().ByName("SetupService").Methods().ByName("LetCustomersIn"),
+			Procedure:  SetupServiceLetCustomersInProcedure,
+		}
+	})
 	setupServiceCheckEmailSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -140,6 +150,12 @@ type SetupServiceClient interface {
 	// purpose, hosting model and roles can no longer change
 	// (FailedPrecondition).
 	SaveSetup(context.Context, *v1.SaveSetupRequest) (*v1.SaveSetupResponse, error)
+	// LetCustomersIn turns a personal server into a personal shared one, whose
+	// projects can be customers' and have plans (ADR-0035, decision 20), or back.
+	// Nothing of what is there changes. FailedPrecondition for the way back while
+	// there are customers, and for a commercial installation, which has them
+	// always.
+	LetCustomersIn(context.Context, *v1.LetCustomersInRequest) (*v1.LetCustomersInResponse, error)
 	// CheckEmail checks whether this server can send mail: outbound port 25
 	// and reverse DNS of its public addresses.
 	CheckEmail(context.Context, *v1.CheckEmailRequest) (*v1.CheckEmailResponse, error)
@@ -180,6 +196,12 @@ type SetupServiceHandler interface {
 	// purpose, hosting model and roles can no longer change
 	// (FailedPrecondition).
 	SaveSetup(context.Context, *v1.SaveSetupRequest) (*v1.SaveSetupResponse, error)
+	// LetCustomersIn turns a personal server into a personal shared one, whose
+	// projects can be customers' and have plans (ADR-0035, decision 20), or back.
+	// Nothing of what is there changes. FailedPrecondition for the way back while
+	// there are customers, and for a commercial installation, which has them
+	// always.
+	LetCustomersIn(context.Context, *v1.LetCustomersInRequest) (*v1.LetCustomersInResponse, error)
 	// CheckEmail checks whether this server can send mail: outbound port 25
 	// and reverse DNS of its public addresses.
 	CheckEmail(context.Context, *v1.CheckEmailRequest) (*v1.CheckEmailResponse, error)
@@ -203,6 +225,7 @@ func RegisterSetupServiceHandler(server *connect.Server, svc SetupServiceHandler
 		connect.Method{Spec: setupServiceGetInstallationSpec(), Handler: adapter.getInstallation},
 		connect.Method{Spec: setupServiceGetSetupSpec(), Handler: adapter.getSetup},
 		connect.Method{Spec: setupServiceSaveSetupSpec(), Handler: adapter.saveSetup},
+		connect.Method{Spec: setupServiceLetCustomersInSpec(), Handler: adapter.letCustomersIn},
 		connect.Method{Spec: setupServiceCheckEmailSpec(), Handler: adapter.checkEmail},
 		connect.Method{Spec: setupServiceSendTestEmailSpec(), Handler: adapter.sendTestEmail},
 		connect.Method{Spec: setupServiceFinishSetupSpec(), Handler: adapter.finishSetup},
@@ -234,6 +257,10 @@ func (UnimplementedSetupServiceHandler) GetSetup(context.Context, *v1.GetSetupRe
 
 func (UnimplementedSetupServiceHandler) SaveSetup(context.Context, *v1.SaveSetupRequest) (*v1.SaveSetupResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.setup.v1.SetupService.SaveSetup is not implemented")
+}
+
+func (UnimplementedSetupServiceHandler) LetCustomersIn(context.Context, *v1.LetCustomersInRequest) (*v1.LetCustomersInResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.setup.v1.SetupService.LetCustomersIn is not implemented")
 }
 
 func (UnimplementedSetupServiceHandler) CheckEmail(context.Context, *v1.CheckEmailRequest) (*v1.CheckEmailResponse, error) {
@@ -295,6 +322,14 @@ func (c *setupServiceClient) GetSetup(ctx context.Context, req *v1.GetSetupReque
 func (c *setupServiceClient) SaveSetup(ctx context.Context, req *v1.SaveSetupRequest) (*v1.SaveSetupResponse, error) {
 	var res v1.SaveSetupResponse
 	if err := c.client.CallUnary(ctx, setupServiceSaveSetupSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *setupServiceClient) LetCustomersIn(ctx context.Context, req *v1.LetCustomersInRequest) (*v1.LetCustomersInResponse, error) {
+	var res v1.LetCustomersInResponse
+	if err := c.client.CallUnary(ctx, setupServiceLetCustomersInSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -392,6 +427,18 @@ func (h setupServiceHandler) saveSetup(ctx context.Context, _ connect.Spec, stre
 		return err
 	}
 	res, err := h.svc.SaveSetup(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h setupServiceHandler) letCustomersIn(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.LetCustomersInRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.LetCustomersIn(ctx, &req)
 	if err != nil {
 		return err
 	}

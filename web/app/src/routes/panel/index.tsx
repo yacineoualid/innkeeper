@@ -3,6 +3,7 @@
 import { Notice } from "@innkeeper/ui";
 import { createFileRoute } from "@tanstack/react-router";
 import { NewProject } from "../../components/panel/NewProject.tsx";
+import { NewInPlaces } from "../../components/panel/OwnProjects.tsx";
 import { ProjectList } from "../../components/panel/ProjectList.tsx";
 import { can, isStaff, Permission, useCurrentUser } from "../../lib/session.ts";
 
@@ -29,6 +30,7 @@ function ProjectsPage() {
         <>
           <ProjectList />
           {can(me, Permission.ProjectsManage) && <NewProject />}
+          <NewInPlaces />
         </>
       )}
     </div>

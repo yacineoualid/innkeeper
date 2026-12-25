@@ -27,7 +27,7 @@ export function ProjectList() {
         {data && (
           <EmptyState icon={<FolderOpen size={28} />} title="No projects yet">
             A project holds a site or an app, or a few that belong together.
-            {!staff && " Your host makes them for you."}
+            {!staff && " Your host makes them for you, or gives you places to make them yourself."}
           </EmptyState>
         )}
       </Card>

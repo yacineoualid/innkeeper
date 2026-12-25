@@ -113,3 +113,36 @@ FROM project_samples m JOIN hosting_accounts a ON a.id = m.account_id
 WHERE m.minutes = 1 AND m.at >= @since AND (m.programs_ended > 0 OR m.visitors_refused > 0 OR m.connections_refused > 0)
     AND a.removed_at IS NULL
 GROUP BY a.id;
+
+-- name: ListPlaces :many
+-- A customer's places, with how many projects of the plan it has.
+SELECT sqlc.embed(p), c.places, (
+        SELECT count(*) FROM hosting_accounts a WHERE a.plan_id = p.id AND a.customer_id = c.customer_id AND a.removed_at IS NULL
+    )::integer AS taken
+FROM customer_places c JOIN plans p ON p.id = c.plan_id
+WHERE c.customer_id = @customer_id
+ORDER BY (SELECT l.most FROM plan_limits l WHERE l.plan_id = p.id AND l.kind = 'memory'), lower(p.name);
+
+-- name: DeletePlaces :exec
+DELETE FROM customer_places WHERE customer_id = @customer_id;
+
+-- name: InsertPlaces :exec
+INSERT INTO customer_places (customer_id, plan_id, places) VALUES (@customer_id, @plan_id, @places);
+
+-- name: ProjectsMadeSince :one
+-- How many projects a customer got since some time, those that are removed by
+-- now as well.
+SELECT count(*) FROM hosting_accounts WHERE customer_id = @customer_id AND created_at >= @since;
+
+-- name: CustomersWithPlaces :one
+SELECT count(*) FROM customer_places WHERE plan_id = @plan_id;
+
+-- name: KeepPlansLimits :exec
+-- Gives all projects that have a plan what it says as limits of their own, those
+-- that are removed and can come back as well.
+INSERT INTO project_limits (account_id, kind, most)
+SELECT a.id, l.kind, l.most FROM hosting_accounts a JOIN plan_limits l ON l.plan_id = a.plan_id
+ON CONFLICT (account_id, kind) DO NOTHING;
+
+-- name: LeavePlans :execrows
+UPDATE hosting_accounts SET plan_id = NULL WHERE plan_id IS NOT NULL;

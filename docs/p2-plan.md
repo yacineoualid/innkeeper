@@ -55,7 +55,7 @@ The design is [ADR-0034](adr/0034-customers.md). It is five pull requests after 
 
 The design is [ADR-0035](adr/0035-plans-and-a-fair-share.md). It is five pull requests after the design: what protects every server, plans, the fair share on the server, what people see, and customers who make projects themselves with the way there from a personal server.
 
-- The profile **Personal shared** in the setup wizard, and a way there from a personal server.
+- The profile **Personal shared**, and a way there from a personal server.
 - A **plan** is a named set of limits, and of what may be used: containers, SSH, the number of sites, databases and mailboxes. A project has a plan, and exceptions of its own.
 - The limits that a shared server needs besides (ADR-0005): reading and writing, PHP requests at once, connections and long queries in databases, and what projects may send out.
 - Customers see how close they are to their limits, and hear when they reach one.

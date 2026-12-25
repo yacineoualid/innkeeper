@@ -84,7 +84,16 @@ let phpVersion = "";
 // A third project's name extends the first's, so that a grant on
 // e2esite_shop_db written plainly would match its e2esitexshop_db.
 const shopDb = { part: "shop_db", name: `${account}_shop_db` };
-const trap = { account: `${account}xshop`, db: `${account}xshop_db` };
+const trap = {
+  account: `${account}xshop`,
+  db: `${account}xshop_db`,
+  uid: "",
+  mysqlPassword: "",
+  pgPassword: "",
+};
+// Its PHP site, which 200 visitors want (ADR-0035), on a domain that server.sh
+// pebble points at the server.
+const noise = { name: "noise", domain: "noise.innkeeper.test" };
 let dbPassword = "";
 // Its PostgreSQL database; the user cannot have the database's name, so the
 // panel offers <name>_app.
@@ -175,6 +184,9 @@ const customers = [
     project: victim.account,
   },
 ] as const;
+// The project that the first customer makes in a place of theirs (ADR-0035), and
+// its site, on a domain that server.sh pebble points at the server.
+const first = { project: "annasfirst", site: "first", domain: "first.innkeeper.test" };
 const guest = { name: "Gus", email: "gus@example.com" };
 const lookReason = "You asked why your site is slow";
 
@@ -318,13 +330,13 @@ async function changeLimits(limits: typeof before) {
   await expect(form).toHaveCount(0);
 }
 
-/** Gives the account another plan in the console, or limits of its own. */
-async function setPlan(plan: string, more?: (form: Locator) => Promise<void>) {
+/** Gives an account another plan in the console, or limits of its own. */
+async function setPlan(plan: string, more?: (form: Locator) => Promise<void>, name = account) {
   await page.goto("/console/accounts");
-  await accountItem()
-    .getByRole("button", { name: `Change the limits of ${account}` })
+  await accountItem(name)
+    .getByRole("button", { name: `Change the limits of ${name}` })
     .click();
-  const form = page.getByRole("form", { name: `Limits of ${account}` });
+  const form = page.getByRole("form", { name: `Limits of ${name}` });
   await form.getByLabel("Plan", { exact: true }).selectOption({ label: plan });
   await more?.(form);
   await form.getByRole("button", { name: "Save limits" }).click();
@@ -376,6 +388,8 @@ async function ensureAccount(name: string): Promise<string> {
       has: page.getByRole("button", { name: "Create account" }),
     });
     await form.getByLabel("Name", { exact: true }).fill(name);
+    const plan = form.getByLabel("Plan", { exact: true });
+    if (await plan.isVisible()) await plan.selectOption({ label: "Limits of its own" });
     await fillLimits(form, before);
     await form.getByRole("button", { name: "Create account" }).click();
   }
@@ -676,10 +690,17 @@ test("keeps one project's MariaDB databases away from another's", async () => {
     accountItem(trap.account).getByText(settings.accountState, { exact: true }),
   ).toBeVisible({ timeout: 90_000 });
 
+  trap.uid =
+    /\bUID (\d+)/.exec(
+      (await accountItem(trap.account)
+        .getByText(/\bUID \d+/)
+        .textContent()) ?? "",
+    )?.[1] ?? "";
   await openProject("Databases", trap.account);
   const db = page.getByRole("form", { name: "New database", exact: true });
   await db.getByLabel("Database name").fill("db");
   await db.getByRole("button", { name: "Create database" }).click();
+  trap.mysqlPassword = await page.getByLabel("Password", { exact: true }).inputValue();
   await page.getByRole("button", { name: "Done" }).click();
   await expect(databaseItem(trap.db).getByText("Ready", { exact: true })).toBeVisible({
     timeout: 2 * 60_000,
@@ -756,6 +777,27 @@ test("keeps one project from taking the server from the others", async () => {
   });
 });
 
+test("lets customers in on a personal server, and offers its projects limits", async () => {
+  const nav = page.getByRole("navigation", { name: "Admin console" });
+  await page.goto("/console/settings");
+  await expect(nav.getByRole("link", { name: "Customers", exact: true })).toHaveCount(0);
+  await expect(page.getByText("Personal server", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Let customers in…" }).click();
+  await page.getByRole("button", { name: "Let customers in", exact: true }).click();
+  await expect(page.getByText("Personal shared", { exact: true })).toBeVisible();
+  await expect(page.getByText("Customer logins: on")).toBeVisible();
+  // There and back again: nothing is lost on the way.
+  await page.getByRole("button", { name: "Back to a personal server…" }).click();
+  await page.getByRole("button", { name: "Go back", exact: true }).click();
+  await expect(nav.getByRole("link", { name: "Plans", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Let customers in…" }).click();
+  await page.getByRole("button", { name: "Let customers in", exact: true }).click();
+  await nav.getByRole("link", { name: "Plans", exact: true }).click();
+  await expect(page.getByRole("list", { name: "Plans" }).getByRole("listitem")).toHaveCount(3);
+  await nav.getByRole("link", { name: "Customers", exact: true }).click();
+  await expect(page.getByText("No customers yet")).toBeVisible();
+});
+
 test("gives the project a plan, and holds it to its share", async () => {
   test.setTimeout(6 * 60_000);
   const share = { disk: "20", operations: "500", network: "50", connections: "5" };
@@ -821,7 +863,8 @@ test("gives the project a plan, and holds it to its share", async () => {
   await page.goto("/console/plans");
   await page.getByRole("button", { name: "Remove Held" }).click();
   await page.getByRole("button", { name: "Remove Held" }).click();
-  await expect(page.getByText("No plans yet")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Remove Held" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Change Small" })).toBeVisible();
 });
 
 test("keeps one project's PostgreSQL databases away from another's", async () => {
@@ -833,6 +876,7 @@ test("keeps one project's PostgreSQL databases away from another's", async () =>
   await choose(db, "PostgreSQL");
   await db.getByLabel("Database name").fill("db");
   await db.getByRole("button", { name: "Create database" }).click();
+  trap.pgPassword = await page.getByLabel("Password", { exact: true }).inputValue();
   await page.getByRole("button", { name: "Done" }).click();
   await expect(
     page
@@ -845,6 +889,41 @@ test("keeps one project's PostgreSQL databases away from another's", async () =>
   if (canCheckSystem) {
     systemCheck("postgres-attacks", account, uid, pgDb.name, pgDb.user, pgPassword, trap.db);
   }
+});
+
+test("keeps a noisy neighbour of each kind from slowing the others down", async () => {
+  test.skip(
+    !canCheckSystem || dbPassword === "" || trap.pgPassword === "",
+    "IK_SYSTEM_CHECK is not set, or no database was made",
+  );
+  test.setTimeout(8 * 60_000);
+  await setPlan("Small", undefined, trap.account);
+  await expect(accountItem(trap.account).getByText(/^Plan Small: 1 CPU /)).toBeVisible();
+
+  await openProject("Sites", trap.account);
+  const form = page.getByRole("form", { name: "New site" });
+  await form.getByLabel("Site name").fill(noise.name);
+  await form.getByLabel("Domain", { exact: true }).fill(noise.domain);
+  await form.getByLabel("Also www., redirecting to the domain").uncheck();
+  await choose(form, "PHP");
+  await form.getByRole("button", { name: "Create site" }).click();
+  await expect(siteItem(noise.name).getByText("Ready", { exact: true })).toBeVisible({
+    timeout: 2 * 60_000,
+  });
+  // The plan has one site.
+  await form.getByLabel("Site name").fill("second");
+  await form.getByRole("button", { name: "Create site" }).click();
+  await expect(form.getByText(/may have at most 1 site, and has 1/)).toBeVisible();
+
+  const report = systemCheck(
+    "share-neighbours",
+    ...[trap.account, trap.uid, noise.name, noise.domain],
+    ...[trap.db, trap.mysqlPassword, `${trap.db}_app/${trap.db}`, trap.pgPassword],
+    ...[account, uid, phpSite.name, phpSite.domain],
+    ...[shopDb.name, dbPassword, `${pgDb.user}/${pgDb.name}`, pgPassword],
+  );
+  // How slow the page was beside each says more than that it was fast enough.
+  console.log(report);
 });
 
 test("opens phpMyAdmin and Adminer from the panel, signed in once", async () => {
@@ -1195,6 +1274,70 @@ test("lets two customers in, each to their own project", async ({ browser }) => 
   await form.getByLabel("Domain", { exact: true }).fill(`login.${site.domain}`);
   await form.getByRole("button", { name: "Create site" }).click();
   await expect(form.getByText(/which somebody else has here/)).toContainText("Ask your host");
+});
+
+test("lets a customer make a project in a place, with what its plan has", async () => {
+  test.setTimeout(6 * 60_000);
+  const anna = browserOf(customers[0].owner);
+  await anna.goto("/panel");
+  await expect(anna.getByRole("list", { name: "Projects" })).toBeVisible();
+  await expect(anna.getByRole("button", { name: "Create project" })).toHaveCount(0);
+
+  await page.goto("/console/customers");
+  await page.getByRole("link", { name: customers[0].name, exact: true }).click();
+  const places = page.getByRole("form", { name: "Places for projects" });
+  await places.getByLabel("Small").fill("1");
+  const saved = page.waitForResponse((r) => r.url().endsWith("/SetPlaces"));
+  await places.getByRole("button", { name: "Save places" }).click();
+  expect((await saved).status()).toBe(200);
+
+  await anna.reload();
+  await expect(anna.getByLabel("Plan", { exact: true })).toHaveText("Small (1 of 1 free)");
+  await anna.getByLabel("Name", { exact: true }).fill(first.project);
+  await anna.getByRole("button", { name: "Create project" }).click();
+  await expect(anna.getByRole("heading", { name: first.project, level: 1 })).toBeVisible();
+  await expect(anna.getByText(settings.accountState, { exact: true }).first()).toBeVisible({
+    timeout: 90_000,
+  });
+  const limits = anna.locator("section").filter({
+    has: anna.getByRole("heading", { name: "Plan: Small", exact: true }),
+  });
+  await expect(limits.getByText("0 of 1", { exact: true }).first()).toBeVisible();
+
+  // It is like any other project.
+  await showSection(anna, "Sites");
+  const form = anna.getByRole("form", { name: "New site" });
+  await form.getByLabel("Site name").fill(first.site);
+  await form.getByLabel("Domain", { exact: true }).fill(first.domain);
+  await form.getByLabel("Also www., redirecting to the domain").uncheck();
+  await form.getByRole("button", { name: "Create site" }).click();
+  await expect(
+    anna.getByRole("list", { name: "Sites" }).getByText(siteState, { exact: true }),
+  ).toBeVisible({ timeout: 2 * 60_000 });
+
+  // The plan gets a second site, and with it the project, at once.
+  await page.goto("/console/plans");
+  await page.getByRole("button", { name: "Change Small" }).click();
+  const plan = page.getByRole("form", { name: "Change Small" });
+  await plan.getByLabel("Sites", { exact: true }).fill("2");
+  await plan.getByRole("button", { name: "Save plan" }).click();
+  await expect(plan).toHaveCount(0);
+  await anna.reload();
+  await showSection(anna, "Overview");
+  await expect(limits.getByText("1 of 2", { exact: true })).toBeVisible();
+
+  // There is no place for backups yet, so it goes at once.
+  await anna.getByRole("button", { name: "Remove…" }).click();
+  await expect(anna.getByText(/so nothing of it can be brought back/)).toBeVisible();
+  await confirmed(
+    anna,
+    () => anna.getByRole("button", { name: `Remove ${first.project}` }).click(),
+    anna.getByRole("button", { name: "Create project" }),
+  );
+  await expect(anna.getByLabel("Plan", { exact: true })).toHaveText("Small (1 of 1 free)");
+  await expect(anna.getByRole("list", { name: "Projects" }).getByRole("link")).toHaveText([
+    account,
+  ]);
 });
 
 test("closes what a guest has open once they are removed", async ({ browser }) => {
@@ -1641,7 +1784,14 @@ test("runs a container app with a database, and serves it on a domain and a path
     box.secret,
     box.word,
   );
-  await openSection("Apps");
+  // Port 25 of other servers is closed for its containers too (ADR-0035).
+  await setPlan("Limits of its own", async (form) => {
+    await form.getByLabel("Mail straight to other servers").selectOption({ label: "Not allowed" });
+  });
+  await expect(() => systemCheck("share-mail", account, uid, box.name, "web")).toPass({
+    timeout: 90_000,
+  });
+  await openProject("Apps");
   const web = serviceItem("web");
   await web.getByRole("button", { name: `Logs of web in ${box.name}` }).click();
   await expect(web.getByRole("region", { name: `Output of web in ${box.name}` })).toContainText(

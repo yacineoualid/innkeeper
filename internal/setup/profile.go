@@ -30,7 +30,7 @@ var profiles = []struct {
 	features []string
 }{
 	{
-		setupv1.Profile_PROFILE_PERSONAL_SERVER, "personal_server",
+		setupv1.Profile_PROFILE_PERSONAL_SERVER, ProfilePersonalServer,
 		setupv1.Purpose_PURPOSE_OWN, setupv1.HostingModel_HOSTING_MODEL_SINGLE,
 		[]string{},
 	},

@@ -46,6 +46,7 @@ const (
 	ActionCustomerCreated       = "customers.created"
 	ActionCustomerRenamed       = "customers.renamed"
 	ActionCustomerRemoved       = "customers.removed"
+	ActionCustomerPlaces        = "customers.places_changed"
 	ActionProjectMoved          = "customers.project_moved"
 	ActionPlanCreated           = "plans.created"
 	ActionPlanUpdated           = "plans.updated"
@@ -153,6 +154,7 @@ const (
 	ActionSetupSecretSet        = "setup.secret_set" //nolint:gosec // an action name, not a credential
 	ActionSetupSecretCleared    = "setup.secret_cleared"
 	ActionSetupFinished         = "setup.finished"
+	ActionSetupProfileChanged   = "setup.profile_changed"
 	ActionNodeRolesChanged      = "nodes.node_roles_changed"
 )
 

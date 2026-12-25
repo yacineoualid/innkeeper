@@ -259,7 +259,7 @@ names_here() {
 	grep -qF " ${*: -1}" /etc/hosts || echo "$ipv4 $*" >>/etc/hosts
 }
 
-site_hosts=(blog.innkeeper.test www.blog.innkeeper.test shop.innkeeper.test app.innkeeper.test box.innkeeper.test stats.innkeeper.test press.innkeeper.test lara.innkeeper.test)
+site_hosts=(blog.innkeeper.test www.blog.innkeeper.test shop.innkeeper.test app.innkeeper.test box.innkeeper.test stats.innkeeper.test press.innkeeper.test lara.innkeeper.test noise.innkeeper.test first.innkeeper.test)
 cmd_pebble() {
 	local tools=$1 ipv4 hosts
 	ipv4=$(public_ipv4)

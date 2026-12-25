@@ -488,7 +488,9 @@ type Server struct {
 	// How many accounts it has.
 	Accounts int32 `protobuf:"varint,4,opt,name=accounts,proto3" json:"accounts,omitempty"`
 	// It holds accounts to their limit on disk space.
-	DiskLimited   bool `protobuf:"varint,5,opt,name=disk_limited,json=diskLimited,proto3" json:"disk_limited,omitempty"`
+	DiskLimited bool `protobuf:"varint,5,opt,name=disk_limited,json=diskLimited,proto3" json:"disk_limited,omitempty"`
+	// All its memory, in bytes; zero until it has reported it.
+	MemoryBytes   uint64 `protobuf:"varint,6,opt,name=memory_bytes,json=memoryBytes,proto3" json:"memory_bytes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -556,6 +558,13 @@ func (x *Server) GetDiskLimited() bool {
 		return x.DiskLimited
 	}
 	return false
+}
+
+func (x *Server) GetMemoryBytes() uint64 {
+	if x != nil {
+		return x.MemoryBytes
+	}
+	return 0
 }
 
 // ListAccountsRequest has no fields.
@@ -1128,13 +1137,14 @@ const file_innkeeper_hosting_v1_hosting_proto_rawDesc = "" +
 	"\vpermissions\x18\x12 \x03(\tR\vpermissions\x12\x1d\n" +
 	"\aplan_id\x18\x13 \x01(\tB\x04\x98\xf4\x18\vR\x06planId\x12\x1b\n" +
 	"\tplan_name\x18\x14 \x01(\tR\bplanName\x126\n" +
-	"\areached\x18\x15 \x03(\x0e2\x1c.innkeeper.plan.v1.LimitKindR\areached\"\x83\x01\n" +
+	"\areached\x18\x15 \x03(\x0e2\x1c.innkeeper.plan.v1.LimitKindR\areached\"\xa6\x01\n" +
 	"\x06Server\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
 	"\x06online\x18\x03 \x01(\bR\x06online\x12\x1a\n" +
 	"\baccounts\x18\x04 \x01(\x05R\baccounts\x12!\n" +
-	"\fdisk_limited\x18\x05 \x01(\bR\vdiskLimited\"\x15\n" +
+	"\fdisk_limited\x18\x05 \x01(\bR\vdiskLimited\x12!\n" +
+	"\fmemory_bytes\x18\x06 \x01(\x04R\vmemoryBytes\"\x15\n" +
 	"\x13ListAccountsRequest\"\xf7\x01\n" +
 	"\x14ListAccountsResponse\x129\n" +
 	"\baccounts\x18\x01 \x03(\v2\x1d.innkeeper.hosting.v1.AccountR\baccounts\x12<\n" +

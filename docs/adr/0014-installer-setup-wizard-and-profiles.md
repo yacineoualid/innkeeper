@@ -59,7 +59,7 @@ Some things are not settled yet:
      - Every signed-in user can read the profile and features (`GetInstallation`).
      - The console hides sections that the profile turns off.
      - AI features are not a profile feature: they follow whether an AI key is set.
-   - Purpose and hosting model can change freely until setup is finished. After that they are fixed until the guided profile migration exists (plan §3.3), and so are this server's roles until the Servers page can change roles. Every other answer can still be changed in **Settings**.
+   - Purpose and hosting model can change freely until setup is finished. After that they are fixed until the guided profile migration exists (plan §3.3; from a personal server to a shared one and back since [ADR-0035](0035-plans-and-a-fair-share.md)), and so are this server's roles until the Servers page can change roles. Every other answer can still be changed in **Settings**.
    - `GetSetup` returns the **issues**: each answer that setup still needs, with its step. The review step and `FinishSetup` use the same list.
 
 3. **Secrets in answers are write-only.**

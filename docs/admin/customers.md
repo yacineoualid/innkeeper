@@ -8,7 +8,7 @@ A **guest** is let into one project only, such as whoever builds the theme. That
 
 ## Add a customer
 
-**Console → Customers** is there if the installation's [profile](setup-and-settings.md) is one with customers. Owners and system administrators of the [staff](staff-and-roles.md) can change it; the others see it.
+**Console → Customers** is there if the installation's [profile](setup-and-settings.md) is one with customers. A personal server can [let customers in](setup-and-settings.md#let-customers-in). Owners and system administrators of the [staff](staff-and-roles.md) can change it; the others see it.
 
 1. Enter the customer's name, and the email address of its owner.
 2. Choose **Add customer**, and confirm with your passkey.
@@ -22,7 +22,19 @@ On the customer's page, make a **new project** with one of your [plans](plans.md
 
 When a project moves, whoever could touch it before cannot any longer, its guests included. SSH keys stay, as programs may use them: look at them in the project, under **Files and access**.
 
-Only the staff make and remove projects, and change their plans and limits. Without a plan, a project has no limit on sites, domains, databases, containers and SSH.
+Only the staff change a project's plan and limits. Without a plan, a project has no limit on sites, domains, databases, containers and SSH.
+
+### Places: customers make projects themselves
+
+Under **Places for projects** on the customer's page, say how many projects of each [plan](plans.md) the customer may have, such as three of *Small*. Its owners then have **New project** in their panel. They choose a name and a plan with a free place, and Innkeeper chooses the server.
+
+- Every project of the customer's with that plan takes a place, also those that you made or moved.
+- At the end of such a project's overview, owners have **Remove…**. It is backed up a last time first, if there is a [place for backups](backups.md), and goes once that is done. You can put it back for 30 days. Its place is free as soon as it is gone.
+- Projects that are in no place, such as those with limits of their own, only you can remove.
+- **Fewer places take nothing away.** A customer with three projects and two places keeps all three, and can make no more.
+- A customer can make 20 projects within a day.
+
+A plan for which somebody has places cannot be removed.
 
 ## Who may do what
 
@@ -32,6 +44,7 @@ Only the staff make and remove projects, and change their plans and limits. With
 | Change them; files, terminal, SSH keys, databases, downloads | ✓ | ✓ | |
 | See who else is there | ✓ | ✓ | |
 | Invite, change roles, remove; let guests in | ✓ | | |
+| Make and remove projects in the customer's places | ✓ | | |
 
 A guest is a member, or read-only, in one project.
 
@@ -120,4 +133,4 @@ A customer without projects can be removed, at the bottom of its page. Its peopl
 
 ## The audit log
 
-Who added, renamed or removed a customer, moved a project, invited or removed somebody or changed a role is in the [audit log](staff-and-roles.md#the-audit-log).
+Who added, renamed or removed a customer, gave it places, made, moved or removed a project, invited or removed somebody or changed a role is in the [audit log](staff-and-roles.md#the-audit-log).

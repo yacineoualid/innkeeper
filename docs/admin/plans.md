@@ -2,13 +2,13 @@
 
 A **plan** says what a project may have and use. It is a name with a set of limits, such as *Small* with one site and 10 GiB. Give each project a plan, and change the plan to change all of them. The design is [ADR-0035](../adr/0035-plans-and-a-fair-share.md).
 
-**Console → Plans** is there if the installation's [profile](setup-and-settings.md) is one with customers. A personal server has no plans: each project has [limits of its own](hosting-accounts.md#change-the-limits).
+**Console → Plans** is there if the installation's [profile](setup-and-settings.md) is one with customers. A personal server has no plans: each project has [limits of its own](hosting-accounts.md#change-the-limits). It has both once it [lets customers in](setup-and-settings.md#let-customers-in).
 
 Owners and system administrators make and change plans. The rest of the [staff](staff-and-roles.md) can read them.
 
 ## Three to begin with
 
-Choose **Start with Small, Medium, Large**, and change them as you like:
+Choose **Start with Small, Medium, Large**, and change them as you like. A server that lets customers in has them already:
 
 | | Small | Medium | Large |
 |---|--:|--:|--:|
@@ -63,6 +63,8 @@ Two things are different:
 
 Choose it when you make a project: in the console under **Hosting accounts**, on a [customer's](customers.md) page, or in the panel. The smallest plan is chosen until you choose another one.
 
+Customers make projects themselves in [places](customers.md#places-customers-make-projects-themselves) that you give them: so many of this plan, so many of that.
+
 For a project that is there, choose **Change limits** under **Hosting accounts**, then its **Plan**.
 
 **Exceptions** are for a single project that needs something else than its plan says, such as 50 GiB instead of 10. Choose the limit under **Add an exception** and enter the number. An exception stays when the plan changes, and when the project gets another plan. **As the plan** ends it.
@@ -87,7 +89,7 @@ It also shows what the project sent since the month began, to the visitors of it
 
 If your customers are to keep what they bought, leave their plan as it is and make a new one for new projects.
 
-A plan can be removed once no project has it. A [removed project](backups.md#removing-a-project) that had it comes back with the same limits, as its own.
+A plan can be removed once no project has it, and no customer has places for it. A [removed project](backups.md#removing-a-project) that had it comes back with the same limits, as its own.
 
 ## What a project sends to other servers
 

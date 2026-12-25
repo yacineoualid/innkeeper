@@ -13,6 +13,26 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const customersWithPlaces = `-- name: CustomersWithPlaces :one
+SELECT count(*) FROM customer_places WHERE plan_id = $1
+`
+
+func (q *Queries) CustomersWithPlaces(ctx context.Context, planID uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, customersWithPlaces, planID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const deletePlaces = `-- name: DeletePlaces :exec
+DELETE FROM customer_places WHERE customer_id = $1
+`
+
+func (q *Queries) DeletePlaces(ctx context.Context, customerID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deletePlaces, customerID)
+	return err
+}
+
 const deletePlan = `-- name: DeletePlan :exec
 DELETE FROM plans WHERE id = $1
 `
@@ -37,6 +57,21 @@ DELETE FROM project_limits WHERE account_id = $1
 
 func (q *Queries) DeleteProjectLimits(ctx context.Context, accountID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, deleteProjectLimits, accountID)
+	return err
+}
+
+const insertPlaces = `-- name: InsertPlaces :exec
+INSERT INTO customer_places (customer_id, plan_id, places) VALUES ($1, $2, $3)
+`
+
+type InsertPlacesParams struct {
+	CustomerID uuid.UUID
+	PlanID     uuid.UUID
+	Places     int32
+}
+
+func (q *Queries) InsertPlaces(ctx context.Context, arg InsertPlacesParams) error {
+	_, err := q.db.Exec(ctx, insertPlaces, arg.CustomerID, arg.PlanID, arg.Places)
 	return err
 }
 
@@ -94,6 +129,19 @@ func (q *Queries) InsertProjectLimit(ctx context.Context, arg InsertProjectLimit
 	return err
 }
 
+const keepPlansLimits = `-- name: KeepPlansLimits :exec
+INSERT INTO project_limits (account_id, kind, most)
+SELECT a.id, l.kind, l.most FROM hosting_accounts a JOIN plan_limits l ON l.plan_id = a.plan_id
+ON CONFLICT (account_id, kind) DO NOTHING
+`
+
+// Gives all projects that have a plan what it says as limits of their own, those
+// that are removed and can come back as well.
+func (q *Queries) KeepPlansLimits(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, keepPlansLimits)
+	return err
+}
+
 const latestProjectSample = `-- name: LatestProjectSample :one
 SELECT seconds, cpu, memory, processes, at FROM project_samples
 WHERE account_id = $1 AND minutes = 1 AND at >= $2
@@ -124,6 +172,18 @@ func (q *Queries) LatestProjectSample(ctx context.Context, arg LatestProjectSamp
 		&i.At,
 	)
 	return i, err
+}
+
+const leavePlans = `-- name: LeavePlans :execrows
+UPDATE hosting_accounts SET plan_id = NULL WHERE plan_id IS NOT NULL
+`
+
+func (q *Queries) LeavePlans(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, leavePlans)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const limitsOfProjects = `-- name: LimitsOfProjects :many
@@ -269,6 +329,50 @@ func (q *Queries) LimitsThatHarmed(ctx context.Context, since time.Time) ([]Limi
 			&i.VisitorsRefused,
 			&i.ConnectionsRefused,
 			&i.LastAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPlaces = `-- name: ListPlaces :many
+SELECT p.id, p.name, p.description, p.created_at, p.updated_at, c.places, (
+        SELECT count(*) FROM hosting_accounts a WHERE a.plan_id = p.id AND a.customer_id = c.customer_id AND a.removed_at IS NULL
+    )::integer AS taken
+FROM customer_places c JOIN plans p ON p.id = c.plan_id
+WHERE c.customer_id = $1
+ORDER BY (SELECT l.most FROM plan_limits l WHERE l.plan_id = p.id AND l.kind = 'memory'), lower(p.name)
+`
+
+type ListPlacesRow struct {
+	Plan   Plan
+	Places int32
+	Taken  int32
+}
+
+// A customer's places, with how many projects of the plan it has.
+func (q *Queries) ListPlaces(ctx context.Context, customerID uuid.UUID) ([]ListPlacesRow, error) {
+	rows, err := q.db.Query(ctx, listPlaces, customerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListPlacesRow{}
+	for rows.Next() {
+		var i ListPlacesRow
+		if err := rows.Scan(
+			&i.Plan.ID,
+			&i.Plan.Name,
+			&i.Plan.Description,
+			&i.Plan.CreatedAt,
+			&i.Plan.UpdatedAt,
+			&i.Places,
+			&i.Taken,
 		); err != nil {
 			return nil, err
 		}
@@ -439,6 +543,24 @@ func (q *Queries) LockProjectsOfPlan(ctx context.Context, planID *uuid.UUID) ([]
 		return nil, err
 	}
 	return items, nil
+}
+
+const projectsMadeSince = `-- name: ProjectsMadeSince :one
+SELECT count(*) FROM hosting_accounts WHERE customer_id = $1 AND created_at >= $2
+`
+
+type ProjectsMadeSinceParams struct {
+	CustomerID *uuid.UUID
+	Since      time.Time
+}
+
+// How many projects a customer got since some time, those that are removed by
+// now as well.
+func (q *Queries) ProjectsMadeSince(ctx context.Context, arg ProjectsMadeSinceParams) (int64, error) {
+	row := q.db.QueryRow(ctx, projectsMadeSince, arg.CustomerID, arg.Since)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
 }
 
 const setDomainsAdded = `-- name: SetDomainsAdded :exec

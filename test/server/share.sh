@@ -17,6 +17,13 @@
 #   share.sh share-databases NAME UID CPU_PERCENT CONNECTIONS MYSQL_USER PASSWORD PG_USER/DATABASE PASSWORD
 #       long questions of the project use as much of the processor as it may, and
 #       it has no more connections than it may
+#   share.sh share-neighbours NAME UID SITE DOMAIN DATABASE PASSWORD PG_USER/DATABASE PASSWORD \
+#           OTHER OTHER_UID SITE DOMAIN DATABASE PASSWORD PG_USER/DATABASE PASSWORD
+#       a noisy neighbour of each kind: whatever the project does, a page of
+#       OTHER's that reads both databases and saves a file takes at most twice
+#       its usual time, and 10 milliseconds. A database's user has its name
+#   share.sh share-mail NAME UID APP SERVICE
+#       a container of the project reaches other servers, but not their port 25
 #
 # Each check prints "ok" or "FAIL" with what it found; the script exits 1
 # when any fails.
@@ -32,7 +39,7 @@ fail() {
 	failures=$((failures + 1))
 }
 usage() {
-	sed -n '8,19p' "$0" >&2
+	sed -n '8,27p' "$0" >&2
 	exit 2
 }
 
@@ -77,6 +84,38 @@ neighbour() {
 		sleep 0.3
 	done
 	if [[ $(printf '%s\n1\n' "$slowest" | sort -g | head -n 1) != 1 ]]; then ok "another site of Apache's, $1: at most $slowest s"; else fail "another site of Apache's, $1: $slowest s"; fi
+}
+
+# as COMMAND...: as the project, in its slice.
+as() { systemd-run --quiet --collect --pipe --wait --slice="user-$uid.slice" --uid="$uid" --gid="$uid" --working-directory="/home/$name" "$@"; }
+
+# world_up: another machine, which is a network of its own at the end of a
+# cable, 10.203.0.2: it takes mail on port 25, and all that is sent to 5001.
+world_up() {
+	world_down
+	ip netns add ikworld
+	ip link add ikout type veth peer name ikin netns ikworld
+	ip addr add 10.203.0.1/30 dev ikout
+	ip link set ikout up
+	ip -n ikworld addr add 10.203.0.2/30 dev ikin
+	ip -n ikworld link set ikin up
+	systemd-run --quiet --collect --unit=ik-world -p NetworkNamespacePath=/run/netns/ikworld python3 -I -c '
+import socket, threading
+def serve(port, answer):
+    s = socket.create_server(("10.203.0.2", port), backlog=1024)
+    while True:
+        threading.Thread(target=answer, args=(s.accept()[0],), daemon=True).start()
+def hello(c):
+    c.sendall(b"220 hello\r\n"); c.close()
+def sink(c):
+    while c.recv(1 << 20): pass
+threading.Thread(target=serve, args=(25, hello), daemon=True).start()
+serve(5001, sink)'
+	sleep 1
+}
+world_down() {
+	systemctl stop ik-world 2>/dev/null || true
+	ip netns del ikworld 2>/dev/null || true
 }
 
 case $action in
@@ -151,8 +190,6 @@ share-limits)
 	(($# == 6)) || usage
 	speed=$(($4 * 1000000)) operations=$5 network=$6
 	slice=/sys/fs/cgroup/user.slice/user-$uid.slice
-	# as COMMAND...: as the project, in its slice.
-	as() { systemd-run --quiet --collect --pipe --wait --slice="user-$uid.slice" --uid="$uid" --gid="$uid" --working-directory="/home/$name" "$@"; }
 
 	# The agent applies them once the control plane has sent them.
 	drop_in=/etc/systemd/system/user-$uid.slice.d/50-innkeeper.conf
@@ -174,28 +211,7 @@ share-limits)
 		ok "this kernel does not divide the disk: not tried"
 	fi
 
-	# Another machine: a network of its own at the end of a cable.
-	systemctl stop ik-world 2>/dev/null || true
-	ip netns del ikworld 2>/dev/null || true
-	ip netns add ikworld
-	ip link add ikout type veth peer name ikin netns ikworld
-	ip addr add 10.203.0.1/30 dev ikout
-	ip link set ikout up
-	ip -n ikworld addr add 10.203.0.2/30 dev ikin
-	ip -n ikworld link set ikin up
-	systemd-run --quiet --collect --unit=ik-world -p NetworkNamespacePath=/run/netns/ikworld python3 -I -c '
-import socket, threading
-def serve(port, answer):
-    s = socket.create_server(("10.203.0.2", port))
-    while True:
-        threading.Thread(target=answer, args=(s.accept()[0],), daemon=True).start()
-def hello(c):
-    c.sendall(b"220 hello\r\n"); c.close()
-def sink(c):
-    while c.recv(1 << 20): pass
-threading.Thread(target=serve, args=(25, hello), daemon=True).start()
-serve(5001, sink)'
-	sleep 1
+	world_up
 	try='
 import socket, time
 try: print("mail", socket.create_connection(("10.203.0.2", 25), 3).recv(20).decode().strip())
@@ -212,8 +228,8 @@ while time.monotonic() < end:
 print("new %d" % (new / 5))'
 	got=$(as python3 -I -c "$try" 2>&1 | xargs || true)
 	theirs=$(python3 -I -c "$try" 2>&1 | xargs || true)
-	systemctl stop ik-world ik-stay 2>/dev/null || true
-	ip netns del ikworld
+	systemctl stop ik-stay 2>/dev/null || true
+	world_down
 	read -r _ mail _ sent _ new <<<"$got"
 	if [[ $mail == ConnectionRefusedError ]]; then ok "another server's port 25 is closed for the project"; else fail "another server's port 25: '$got'"; fi
 	# What comes at once is on top: a quarter of a second, and what waits in the kernel.
@@ -300,6 +316,202 @@ share-databases)
 	many PostgreSQL $((most + 3)) pg_count pg_end pg_wait
 	got=$(pg_ask 'SHOW temp_file_limit')
 	if [[ $got == 1GB ]]; then ok "PostgreSQL: a question may use 1 GB for temporary files"; else fail "PostgreSQL: temporary files: '$got'"; fi
+	;;
+share-neighbours)
+	(($# == 17)) || usage
+	other=${10} other_uid=${11} other_site=${12} other_domain=${13}
+	[[ $other =~ ^[a-z][a-z0-9]*$ && $other_uid =~ ^[0-9]+$ ]] || usage
+	slice=/sys/fs/cgroup/user.slice/user-$uid.slice
+	page=/home/$other/sites/$other_site/public/ik-neighbour.php
+	cat >"$page" <<-P
+		<?php
+		\$m = new PDO('mysql:host=localhost;dbname=${14}', '${14}', '${15}', [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+		\$p = new PDO('pgsql:host=127.0.0.1;port=5433;dbname=${16#*/}', '${16%%/*}', '${17}', [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+		\$sum = \$m->query('SELECT 20')->fetchColumn() + \$p->query('SELECT 22')->fetchColumn();
+		\$f = fopen(__DIR__ . '/../ik-neighbour.txt', 'w');
+		fwrite(\$f, str_repeat('x', 4096));
+		fsync(\$f);
+		echo \$sum;
+	P
+	chown "$other_uid:$other_uid" "$page"
+	chmod 0600 "$page"
+	# shellcheck disable=SC2016 # PHP
+	printf '<?php sleep(3); echo "served";\n' >"/home/$name/sites/$4/public/slow.php"
+	chown "$uid:$uid" "/home/$name/sites/$4/public/slow.php"
+	chmod 0644 "/home/$name/sites/$4/public/slow.php"
+
+	# measure SECONDS: what the page takes, in thousandths of a millisecond:
+	# the middle, and the slowest.
+	measure() {
+		python3 -I - "$other_domain" "$1" "$pebble_root" <<-'P'
+			import http.client, ssl, sys, time
+			host, seconds, root = sys.argv[1], float(sys.argv[2]), sys.argv[3]
+			took, start = [], time.monotonic()
+			c = http.client.HTTPSConnection(host, timeout=20, context=ssl.create_default_context(cafile=root))
+			while time.monotonic() < start + seconds:
+			    t = time.monotonic()
+			    c.request("GET", "/ik-neighbour.php")
+			    r = c.getresponse()
+			    body = r.read()
+			    if r.status != 200 or body != b"42":
+			        sys.exit(f"{r.status} {body[:200]}")
+			    took.append(time.monotonic() - t)
+			    time.sleep(0.03)
+			took.sort()
+			print(int(took[len(took) // 2] * 1e6), int(took[-1] * 1e6), len(took))
+		P
+	}
+	ms() { printf '%d.%d ms' $(($1 / 1000)) $(($1 % 1000 / 100)); }
+	# beside WHAT [MOST]: the page while the project does it. Whether the middle
+	# is slow says more than one page that had to wait.
+	beside() {
+		local got middle slowest pages
+		sleep 1
+		if ! got=$(measure 5 2>&1); then
+			fail "beside $1: $got"
+			return
+		fi
+		read -r middle slowest pages <<<"$got"
+		got="$(ms "$middle"), at most $(ms "$slowest"), $pages pages"
+		if ((middle <= usual * 2 + 10000)); then ok "beside $1: $got"; else fail "beside $1: $got, want $(ms $((usual * 2 + 10000)))"; fi
+	}
+	# noise PROGRAM: has the project run it, in Python, until quiet.
+	noise() {
+		systemd-run --quiet --collect --unit=ik-noise --slice="user-$uid.slice" --uid="$uid" --gid="$uid" --working-directory="/home/$name" \
+			-p OOMPolicy=continue -p KillSignal=SIGKILL -p RuntimeMaxSec=60 -p LimitNOFILE=4096 python3 -I -c "$1"
+	}
+	quiet() { systemctl stop ik-noise.service 2>/dev/null || true; }
+	# limited FILE: whether the kernel holds the project to a limit. Without one,
+	# a noisy neighbour takes it all.
+	limited() {
+		local got
+		got=$(cat "$slice/$1" 2>/dev/null || true)
+		[[ -n $got && $got != max* ]]
+	}
+	mysql_noise() { mariadb --protocol=socket -u "$6" -p"$7" -e "SELECT BENCHMARK(4000000000, SHA2('x', 512))"; }
+	pg_noise() { PGPASSWORD=$9 psql -qAt -h 127.0.0.1 -p 5433 -U "${8%%/*}" -d "${8#*/}" -c 'SELECT count(*) FROM (SELECT generate_series(1, 10000000000)) g'; }
+
+	for _ in $(seq 30); do
+		if measure 0.1 >/dev/null 2>&1; then break; fi
+		sleep 1
+	done
+	usual=$(measure 6 | cut -d ' ' -f 1)
+	ok "the page alone: $(ms "$usual"), on $(nproc) processors"
+	# The slice has its limits while something of the project runs.
+	systemd-run --quiet --collect --unit=ik-stay --slice="user-$uid.slice" --uid="$uid" --gid="$uid" sleep 300
+
+	if limited cpu.max; then
+		noise '
+import os
+for _ in range(5): os.fork()
+while True: pass'
+		beside "32 busy programs"
+		quiet
+	else
+		ok "beside busy programs: this kernel does not divide the processor: not tried"
+	fi
+	if limited memory.max; then
+		noise '
+import os, time
+while True:
+    if os.fork() == 0:
+        keep = []
+        while True: keep.append(b"x" * (8 << 20) + bytes([len(keep) % 256]))
+    os.wait()'
+		beside "programs that want all the memory"
+		quiet
+	else
+		ok "beside programs that want all the memory: this kernel does not divide it: not tried"
+	fi
+	if limited pids.max; then
+		noise '
+import os
+while True:
+    try: os.fork()
+    except OSError: pass'
+		beside "a program that makes copies of itself"
+		quiet
+	else
+		ok "beside a program that makes copies of itself: this kernel does not count them: not tried"
+	fi
+	if limited io.max; then
+		noise '
+block = b"x" * (1 << 20)
+while True:
+    with open("ik-noise", "wb") as f:
+        for _ in range(400): f.write(block)'
+		beside "somebody who writes a big file"
+		quiet
+		noise '
+import os, threading
+os.makedirs("ik-noises", exist_ok=True)
+def write(n):
+    i = 0
+    while True:
+        with open(f"ik-noises/{n}-{i % 200}", "wb") as f:
+            f.write(b"x" * 4096); f.flush(); os.fsync(f.fileno())
+        i += 1
+for n in range(16): threading.Thread(target=write, args=(n,)).start()'
+		beside "somebody who saves many small files"
+		quiet
+		as rm -rf ik-noise ik-noises
+	else
+		ok "beside somebody who writes big and many files: this kernel does not divide the disk: not tried"
+	fi
+
+	visitors "$5" /slow.php 200 45 >/run/ik-visitors &
+	beside "200 visitors of a slow page"
+	wait $!
+	rm -f "/home/$name/sites/$4/public/slow.php" /run/ik-visitors
+
+	if grep -qw cpu /sys/fs/cgroup/cgroup.controllers; then
+		for i in 1 2 3 4; do mysql_noise "$@" >/dev/null 2>&1 & done
+		beside "four long questions to MariaDB"
+		mariadb --batch --skip-column-names -e "SELECT CONCAT('KILL ', ID, ';') FROM information_schema.PROCESSLIST WHERE USER LIKE '$name\\_%'" | mariadb --force 2>/dev/null || true
+		wait
+		for i in 1 2 3 4; do pg_noise "$@" >/dev/null 2>&1 & done
+		beside "four long questions to PostgreSQL"
+		runuser -u postgres -- psql -qAt -p 5433 -d postgres -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE usename LIKE '$name\_%'" >/dev/null
+		wait
+	else
+		ok "beside long questions: this kernel does not divide the processor: not tried"
+	fi
+
+	world_up
+	noise '
+import socket, threading
+def knock():
+    while True:
+        s = socket.socket(); s.setblocking(False)
+        try: s.connect(("10.203.0.2", 5001))
+        except OSError: pass
+        s.close()
+def shout():
+    while True:
+        u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try: u.sendto(b"x" * 1000, ("10.203.0.2", 9))
+        except OSError: pass
+        u.close()
+for f in (knock, shout) * 4: threading.Thread(target=f).start()'
+	beside "a flood of connections to another server"
+	quiet
+	world_down
+	systemctl stop ik-stay.service 2>/dev/null || true
+	rm -f "$page"
+	;;
+share-mail)
+	(($# == 5)) || usage
+	world_up
+	# reach PORT: what the container reads there.
+	reach() { bash "$(dirname "$0")/container.sh" container-run "$name" "$uid" "$4" "$5" sh -c "echo | nc -w 4 10.203.0.2 $1 && echo open || echo closed" 2>&1 | xargs || true; }
+	# shellcheck disable=SC2016 # the other bash's
+	got=$(timeout 5 bash -c 'read -r line </dev/tcp/10.203.0.2/25 && echo "$line"' | tr -d '\r' || true)
+	if [[ $got == '220 hello' ]]; then ok "the server itself reaches port 25 of another"; else fail "the server itself at port 25: '$got'"; fi
+	got=$(reach 5001 "${@:2}")
+	if [[ $got == open ]]; then ok "a container reaches another server"; else fail "a container at another server: '$got'"; fi
+	got=$(reach 25 "${@:2}")
+	if [[ $got == closed ]]; then ok "but not its port 25"; else fail "a container at another server's port 25: '$got'"; fi
+	world_down
 	;;
 *) usage ;;
 esac

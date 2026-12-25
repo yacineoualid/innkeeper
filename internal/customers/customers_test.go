@@ -199,6 +199,10 @@ func TestCustomers(t *testing.T) {
 	h.code("a name that is taken", err, connect.CodeAlreadyExists, "another customer")
 	_, err = h.s.RenameCustomer(h.staff, &customerv1.RenameCustomerRequest{Id: id, Name: "Annas Café"})
 	h.ok("rename", err)
+	h.one(`UPDATE installation SET profile = 'personal_server' RETURNING (SELECT id FROM users LIMIT 1)`)
+	_, err = h.s.CreateCustomer(h.staff, &customerv1.CreateCustomerRequest{Name: "Mias Cakes", OwnerEmail: "mia@example.com"})
+	h.code("a customer on a personal server", err, connect.CodeFailedPrecondition, "let customers in first")
+	h.one(`UPDATE installation SET profile = 'personal_shared' RETURNING (SELECT id FROM users LIMIT 1)`)
 	_, err = h.s.RenameCustomer(h.staff, &customerv1.RenameCustomerRequest{Id: h.host.String(), Name: "Mine"})
 	h.code("rename the host", err, connect.CodeNotFound, "no customer")
 

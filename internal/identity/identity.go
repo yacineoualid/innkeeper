@@ -151,6 +151,7 @@ type Wizard interface {
 	CheckEmail(context.Context, *setupv1.CheckEmailRequest) (*setupv1.CheckEmailResponse, error)
 	SendTestEmail(context.Context, *setupv1.SendTestEmailRequest) (*setupv1.SendTestEmailResponse, error)
 	FinishSetup(context.Context, *setupv1.FinishSetupRequest) (*setupv1.FinishSetupResponse, error)
+	LetCustomersIn(context.Context, *setupv1.LetCustomersInRequest) (*setupv1.LetCustomersInResponse, error)
 }
 
 // Register adds the setup, sign-in, account, invitation, recovery and team

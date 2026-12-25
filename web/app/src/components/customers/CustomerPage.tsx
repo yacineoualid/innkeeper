@@ -15,6 +15,7 @@ import { People } from "../people/People.tsx";
 import { PlanChoice, usePlanChoice } from "../plans/PlanChoice.tsx";
 import { useStepUp } from "../StepUp.tsx";
 import { LookAs } from "./LookAs.tsx";
+import { Places } from "./Places.tsx";
 
 /** A customer: its people, its projects, its name, and its end. */
 export function CustomerPage({
@@ -71,6 +72,7 @@ export function CustomerPage({
         canCreate={canManageProjects}
         onChange={refetch}
       />
+      <Places customer={customer} canManage={canManage} />
       <LookAs customer={customer} />
       {canManagePeople && (
         <Looks

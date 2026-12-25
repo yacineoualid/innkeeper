@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"strconv"
+	"time"
 
 	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
@@ -89,6 +90,7 @@ func (h handler) ListAccounts(ctx context.Context, _ *hostingv1.ListAccountsRequ
 			Accounts: sv.Accounts,
 
 			DiskLimited: disksLimited(sv.QuotasReport),
+			MemoryBytes: factsOf(sv.Facts).GetMemoryBytes(),
 		})
 	}
 	return res, nil
@@ -114,21 +116,7 @@ func (s *Service) projectsOf(ctx context.Context, q *db.Queries, p *auth.Princip
 }
 
 func (h handler) CreateAccount(ctx context.Context, req *hostingv1.CreateAccountRequest) (*hostingv1.CreateAccountResponse, error) {
-	s := h.s
-	p, ok := auth.PrincipalFrom(ctx)
-	if !ok {
-		return nil, connect.NewError(connect.CodeUnauthenticated, "sign in to continue")
-	}
-	name := req.GetName()
-	if err := account.CheckName(name); err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "account name: "+err.Error())
-	}
-	// Checked now; the defaults for the fields left out depend on the
-	// server, chosen below.
-	if _, err := limitsFrom(req.GetLimits(), defaultLimits); err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error())
-	}
-	var plan *uuid.UUID
+	n := newProject{name: req.GetName(), limits: req.GetLimits()}
 	if req.GetPlanId() != "" {
 		if req.GetLimits() != nil {
 			return nil, connect.NewError(connect.CodeInvalidArgument, "give the account a plan or limits, and not both")
@@ -137,22 +125,56 @@ func (h handler) CreateAccount(ctx context.Context, req *hostingv1.CreateAccount
 		if err != nil {
 			return nil, plans.ErrNoPlan
 		}
-		plan = &id
+		n.plan = &id
 	}
-	var customer *uuid.UUID
 	if req.GetCustomerId() != "" {
 		id, err := uuid.Parse(req.GetCustomerId())
 		if err != nil {
 			return nil, errNoCustomer
 		}
-		customer = &id
+		n.customer = &id
 	}
-	var want uuid.UUID
 	if req.GetNodeId() != "" {
 		var err error
-		if want, err = uuid.Parse(req.GetNodeId()); err != nil {
+		if n.node, err = uuid.Parse(req.GetNodeId()); err != nil {
 			return nil, connect.NewError(connect.CodeInvalidArgument, "the server ID is not valid")
 		}
+	}
+	a, err := h.make(ctx, n)
+	if err != nil {
+		return nil, err
+	}
+	return &hostingv1.CreateAccountResponse{Account: a}, nil
+}
+
+// newProject is a project that somebody makes.
+type newProject struct {
+	name string
+	// node is where it is to be; Nil lets Innkeeper choose.
+	node uuid.UUID
+	// plan is its plan, or limits what it may have; those left out are the
+	// server's defaults.
+	plan     *uuid.UUID
+	limits   *hostingv1.Limits
+	customer *uuid.UUID
+	// may is asked in the transaction, with the customer locked; nil for yes.
+	may func(ctx context.Context, q *db.Queries, now time.Time) error
+}
+
+// make makes a project, in the name of whoever calls.
+func (h handler) make(ctx context.Context, n newProject) (*hostingv1.Account, error) {
+	s := h.s
+	p, ok := auth.PrincipalFrom(ctx)
+	if !ok {
+		return nil, connect.NewError(connect.CodeUnauthenticated, "sign in to continue")
+	}
+	if err := account.CheckName(n.name); err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "account name: "+err.Error())
+	}
+	// Checked now; the defaults for the fields left out depend on the
+	// server, chosen below.
+	if _, err := limitsFrom(n.limits, defaultLimits); err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error())
 	}
 
 	ip := auth.PeerAddr(ctx)
@@ -166,7 +188,7 @@ func (h handler) CreateAccount(ctx context.Context, req *hostingv1.CreateAccount
 		if err != nil {
 			return err
 		}
-		node, err := chooseServer(servers, want)
+		node, err := chooseServer(servers, n.node)
 		if err != nil {
 			return err
 		}
@@ -174,12 +196,12 @@ func (h handler) CreateAccount(ctx context.Context, req *hostingv1.CreateAccount
 		if err != nil {
 			return err
 		}
-		if l, err = limitsFrom(req.GetLimits(), base); err != nil {
+		if l, err = limitsFrom(n.limits, base); err != nil {
 			return err
 		}
 		own, planName := plans.Of(l.cpuPercent, l.memoryBytes, l.processes, l.diskBytes), ""
-		if plan != nil {
-			pl, may, err := plans.OfPlan(ctx, q, *plan)
+		if n.plan != nil {
+			pl, may, err := plans.OfPlan(ctx, q, *n.plan)
 			if err != nil {
 				return err
 			}
@@ -189,8 +211,8 @@ func (h handler) CreateAccount(ctx context.Context, req *hostingv1.CreateAccount
 		if planName != "" {
 			details["plan"] = planName
 		}
-		if customer != nil {
-			org, err := q.LockCustomer(ctx, *customer)
+		if n.customer != nil {
+			org, err := q.LockCustomer(ctx, *n.customer)
 			if store.IsNotFound(err) {
 				return errNoCustomer
 			}
@@ -199,9 +221,14 @@ func (h handler) CreateAccount(ctx context.Context, req *hostingv1.CreateAccount
 			}
 			details["customer"] = org.Name
 		}
+		if n.may != nil {
+			if err := n.may(ctx, q, now); err != nil {
+				return err
+			}
+		}
 		created, err = q.InsertHostingAccount(ctx, db.InsertHostingAccountParams{
-			Name:        name,
-			CustomerID:  customer,
+			Name:        n.name,
+			CustomerID:  n.customer,
 			NodeID:      node,
 			CpuPercent:  l.cpuPercent,
 			MemoryBytes: l.memoryBytes,
@@ -212,16 +239,16 @@ func (h handler) CreateAccount(ctx context.Context, req *hostingv1.CreateAccount
 		})
 		switch {
 		case store.IsUniqueViolation(err):
-			return connect.NewError(connect.CodeAlreadyExists, "an account named "+name+" already exists")
+			return connect.NewError(connect.CodeAlreadyExists, "an account named "+n.name+" already exists")
 		case isSequenceExhausted(err):
 			return connect.NewError(connect.CodeResourceExhausted, "no UIDs are left in the range for accounts")
 		case err != nil:
 			return err
 		}
-		if err := plans.Save(ctx, q, created.ID, plan, own); err != nil {
+		if err := plans.Save(ctx, q, created.ID, n.plan, own); err != nil {
 			return err
 		}
-		details["name"] = name
+		details["name"] = n.name
 		details["uid"] = strconv.Itoa(int(created.Uid))
 		details["node"] = node.String()
 		if _, err := audit.Append(ctx, q, now, audit.Event{
@@ -239,12 +266,8 @@ func (h handler) CreateAccount(ctx context.Context, req *hostingv1.CreateAccount
 	if err != nil {
 		return nil, s.fail(ctx, "create account", err)
 	}
-	s.log.InfoContext(ctx, "account created", "account", created.ID, "name", name, "uid", created.Uid, "node", created.NodeID)
-	a, err := h.get(ctx, created.ID)
-	if err != nil {
-		return nil, err
-	}
-	return &hostingv1.CreateAccountResponse{Account: a}, nil
+	s.log.InfoContext(ctx, "account created", "account", created.ID, "name", n.name, "uid", created.Uid, "node", created.NodeID)
+	return h.get(ctx, created.ID)
 }
 
 // chooseServer returns the wanted server if it can take accounts, or the

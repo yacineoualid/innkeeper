@@ -29,6 +29,7 @@ import {
   withDefaults,
 } from "../../lib/setup.ts";
 import { OwnBackup } from "../backups/OwnBackup.tsx";
+import { LetCustomersIn } from "./LetCustomersIn.tsx";
 import {
   EmailChecks,
   EmailRelayStatus,
@@ -84,8 +85,8 @@ export function SettingsView({
       <Card title="Profile">
         <div className="flex flex-col gap-3 text-sm">
           <p>
-            <strong>{profileName(setup.profile)}</strong>, since {formatTime(setup.finishedAt)}. It
-            cannot change yet: a later version will guide through that.
+            <strong>{profileName(setup.profile)}</strong>. Setup was finished on{" "}
+            {formatTime(setup.finishedAt)}.
           </p>
           <ProfileFeatures />
           <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-[max-content_1fr]">
@@ -96,6 +97,7 @@ export function SettingsView({
               </div>
             ))}
           </dl>
+          <LetCustomersIn profile={setup.profile} canManage={canManage} />
         </div>
       </Card>
       {editable
