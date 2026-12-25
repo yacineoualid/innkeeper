@@ -1169,7 +1169,9 @@ type SiteSample struct {
 	SentBytes  uint64 `protobuf:"varint,6,opt,name=sent_bytes,json=sentBytes,proto3" json:"sent_bytes,omitempty"`
 	// How many answers began within 50, 100, 250 and 500 ms, within 1, 2.5 and
 	// 5 s, and later: each is in the first of these 8 steps that it fits.
-	Times         []uint64 `protobuf:"varint,7,rep,packed,name=times,proto3" json:"times,omitempty"`
+	Times []uint64 `protobuf:"varint,7,rep,packed,name=times,proto3" json:"times,omitempty"`
+	// How many of the answers came from the edge's page cache (ADR-0032).
+	Kept          uint64 `protobuf:"varint,8,opt,name=kept,proto3" json:"kept,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1251,6 +1253,13 @@ func (x *SiteSample) GetTimes() []uint64 {
 		return x.Times
 	}
 	return nil
+}
+
+func (x *SiteSample) GetKept() uint64 {
+	if x != nil {
+		return x.Kept
+	}
+	return 0
 }
 
 // ServerSample is what the node as a whole did in a minute. Amounts are the
@@ -13360,7 +13369,7 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\bmeasured\x18\x02 \x01(\v2\x19.google.protobuf.DurationR\bmeasured\x128\n" +
 	"\x06server\x18\x03 \x01(\v2 .innkeeper.agent.v1.ServerSampleR\x06server\x12=\n" +
 	"\bprojects\x18\x04 \x03(\v2!.innkeeper.agent.v1.ProjectSampleR\bprojects\x124\n" +
-	"\x05sites\x18\x05 \x03(\v2\x1e.innkeeper.agent.v1.SiteSampleR\x05sites\"\xc8\x01\n" +
+	"\x05sites\x18\x05 \x03(\v2\x1e.innkeeper.agent.v1.SiteSampleR\x05sites\"\xdc\x01\n" +
 	"\n" +
 	"SiteSample\x12\x17\n" +
 	"\asite_id\x18\x01 \x01(\tR\x06siteId\x12\x1a\n" +
@@ -13372,7 +13381,8 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\x06failed\x18\x05 \x01(\x04R\x06failed\x12\x1d\n" +
 	"\n" +
 	"sent_bytes\x18\x06 \x01(\x04R\tsentBytes\x12\x14\n" +
-	"\x05times\x18\a \x03(\x04R\x05times\"\xc5\x04\n" +
+	"\x05times\x18\a \x03(\x04R\x05times\x12\x12\n" +
+	"\x04kept\x18\b \x01(\x04R\x04kept\"\xc5\x04\n" +
 	"\fServerSample\x12\x10\n" +
 	"\x03cpu\x18\x01 \x01(\x01R\x03cpu\x12\x1f\n" +
 	"\vcpu_waiting\x18\x02 \x01(\x01R\n" +

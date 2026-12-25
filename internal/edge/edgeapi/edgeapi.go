@@ -35,6 +35,11 @@ const DefaultSocket = "/run/innkeeper-edge/control.sock"
 // the address's #, which browsers do not send, and the page there posts it.
 const OpenPath = "/.innkeeper/open"
 
+// CachePath is where a program of a site's own project, on this server, has the
+// edge forget the site's kept pages (ADR-0032, decision 8): POST with a path in
+// each line, or nothing for all of them.
+const CachePath = "/.innkeeper/cache"
+
 // Settings are the edge's settings that come from the control plane.
 type Settings struct {
 	// ACMEEmail is the contact email for the ACME certificate authority.

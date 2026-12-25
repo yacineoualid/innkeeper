@@ -171,6 +171,56 @@ func TestPageCache(t *testing.T) {
 	if how, body, _ := get(visitor, "other.test/"); how != pagecache.Hit || body != other {
 		t.Errorf("another account's site: %s %q", how, body)
 	}
+	// A program of the site's own project has it emptied, over loopback.
+	word := func(by *http.Client, method, host, body string) int {
+		t.Helper()
+		req, err := http.NewRequestWithContext(t.Context(), method, "https://"+host+edgeapi.CachePath, strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp, err := by.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = resp.Body.Close()
+		return resp.StatusCode
+	}
+	if uid != 0 { // root's sites are nobody's
+		routes[3].Cache.Account = uid
+		put()
+		for _, p := range []string{"other.test/", "other.test/a", "other.test/a/b", "other.test/c"} {
+			warm(p)
+		}
+		for name, tc := range map[string]struct {
+			by           *http.Client
+			method, host string
+			body         string
+			status, left int
+		}{
+			"a visitor":           {visitor, http.MethodPost, "other.test", "", http.StatusNotFound, 4},
+			"another project":     {server, http.MethodPost, "php.test", "", http.StatusForbidden, 4},
+			"of no cache":         {server, http.MethodPost, "plain.test", "", http.StatusNotFound, 4},
+			"a question":          {server, http.MethodGet, "other.test", "", http.StatusMethodNotAllowed, 4},
+			"what is no path":     {server, http.MethodPost, "other.test", "/a\nb", http.StatusBadRequest, 4},
+			"a long list":         {server, http.MethodPost, "other.test", "/" + strings.Repeat("x", maxEmpty), http.StatusRequestEntityTooLarge, 4},
+			"one that is unknown": {server, http.MethodPost, "other.test", "/z", http.StatusNoContent, 4},
+		} {
+			if got := word(tc.by, tc.method, tc.host, tc.body); got != tc.status {
+				t.Errorf("%s: %d, want %d", name, got, tc.status)
+			}
+			pages(tc.left, name)
+		}
+		if got := word(server, http.MethodPost, "other.test", "/\n/a"); got != http.StatusNoContent {
+			t.Errorf("two pages: %d", got)
+		}
+		pages(1, "the home page, /a and what is under it")
+		if got := word(server, http.MethodPost, "other.test", ""); got != http.StatusNoContent {
+			t.Errorf("all: %d", got)
+		}
+		pages(0, "all of the site")
+		warm("other.test/")
+	}
+
 	routes[3].Lock = strings.Repeat("ab", 32)
 	put()
 	pages(0, "a site that was closed")
@@ -191,6 +241,9 @@ func TestPageCache(t *testing.T) {
 
 	// The site fails: a page that is still good is there, and Innkeeper sees it.
 	page = warm("app.test/")
+	if tr, err := api.Traffic(t.Context()); err != nil || tr.Hosts["app.test"].Kept < 2 || tr.Hosts["app.test"].Kept >= tr.Hosts["app.test"].Requests() || tr.Hosts["plain.test"].Kept != 0 {
+		t.Errorf("counted: %+v, %v", tr.Hosts, err)
+	}
 	backend.Close()
 	if how, body, status := get(visitor, "app.test/"); how != pagecache.Hit || body != page || status != http.StatusOK {
 		t.Errorf("a site that fails: %s %d %q", how, status, body)

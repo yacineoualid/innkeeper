@@ -213,6 +213,8 @@ message SiteTraffic {
   // The last check; not set before there was one, as for a site that is closed
   // to visitors or has no certificate yet.
   SiteHealth health = 7;
+  // Of the requests, those that were answered from the page cache.
+  uint64 from_cache = 8;
 }
 
 // SiteHealth is how the last check of a site went.
@@ -251,6 +253,9 @@ message SitePoint {
   // in 100, about; not set without requests.
   google.protobuf.Duration typical_time = 7;
   google.protobuf.Duration slow_time = 8;
+  // Requests a minute that were answered from the page cache. They are among
+  // those above.
+  double from_cache = 9;
 }
 
 message ListAlertsRequest {

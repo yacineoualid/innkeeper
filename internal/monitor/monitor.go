@@ -253,6 +253,7 @@ func insertSites(ctx context.Context, q *db.Queries, node uuid.UUID, at time.Tim
 		p.Refused = append(p.Refused, requests(s.GetRefused()))
 		p.Failed = append(p.Failed, requests(s.GetFailed()))
 		p.Sent = append(p.Sent, amount(s.GetSentBytes()))
+		p.Kept = append(p.Kept, requests(s.GetKept()))
 		for i, t := range times {
 			*t = append(*t, requests(s.GetTimes()[i]))
 		}

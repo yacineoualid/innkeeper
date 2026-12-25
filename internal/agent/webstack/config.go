@@ -293,6 +293,29 @@ const LoginPage = "/usr/share/innkeeper/wordpress/login.php"
 //go:embed login.php
 var loginPage []byte
 
+// PageCacheHook is what a site's must-use plugin loads (PageCachePlugin). It has
+// the edge forget the kept pages when WordPress changes something.
+const PageCacheHook = "/usr/share/innkeeper/wordpress/page-cache.php"
+
+//go:embed page-cache.php
+var pageCacheHook []byte
+
+// PageCachePlugin is the plugin that the agent puts into a WordPress whose pages
+// are kept (ADR-0032, decision 8). What it does is outside the site, where it
+// is as new as the agent. In a copy of the site elsewhere it does nothing.
+const PageCachePlugin = `<?php
+/**
+ * Plugin Name: Innkeeper page cache
+ * Description: Has the server's page cache forget this site's pages when something changes. Innkeeper put it here when the cache was turned on, and takes it away when it is turned off.
+ * Author: Innkeeper
+ *
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+if (is_readable('` + PageCacheHook + `')) {
+    require '` + PageCacheHook + `';
+}
+`
+
 // ClosedFile closes a site at the web server while it exists: every request
 // is answered with a page that says so. Only root can make it.
 func ClosedFile(account, siteName string) string {

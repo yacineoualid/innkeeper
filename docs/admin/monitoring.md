@@ -31,6 +31,7 @@ If programs were ended because no memory was left, a notice above the charts say
 
 | | What it means |
 |---|---|
+| From the page cache | The share of requests that the [page cache](page-cache.md) answered. Only for a site that has one on |
 | Requests a minute | *Answered* are all that went well, with those that were sent to another address, such as from `www.` *Not found or refused* are answers from 400 to 499: a page that is not there, or a visitor who may not see it. Robots that try addresses cause most of them. *Failed* are answers from 500 on: **the site's own fault** |
 | Time until the answer | How long the first byte took: half of all answers took at most the first line's time, and 95 in 100 at most the second one's. The edge counts in steps (50, 100, 250 and 500 ms, 1, 2.5 and 5 s), so these are good estimates, and what took longer than 5 s is shown as up to 10 s |
 | Sent | Without what goes through a WebSocket |

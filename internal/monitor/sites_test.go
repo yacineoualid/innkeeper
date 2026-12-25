@@ -32,7 +32,7 @@ func (h *harness) points(id uuid.UUID, r monitorv1.TimeRange) []*monitorv1.SiteP
 }
 
 func visits(id uuid.UUID, answered, failed uint64) *agentv1.SiteSample {
-	return &agentv1.SiteSample{SiteId: id.String(), Answered: answered, Redirected: 1, Refused: 2, Failed: failed, SentBytes: 6000, Times: []uint64{answered, 0, 0, 0, 0, 0, 0, failed + 3}}
+	return &agentv1.SiteSample{SiteId: id.String(), Answered: answered, Redirected: 1, Refused: 2, Failed: failed, SentBytes: 6000, Kept: answered / 2, Times: []uint64{answered, 0, 0, 0, 0, 0, 0, failed + 3}}
 }
 
 func TestSiteTraffic(t *testing.T) {
@@ -53,7 +53,7 @@ func TestSiteTraffic(t *testing.T) {
 	if len(p) != 2 {
 		t.Fatalf("points %v", p)
 	}
-	if p[0].GetAnswered() != 97 || p[0].GetRedirected() != 1 || p[0].GetRefused() != 2 || p[0].GetFailed() != 0 || p[0].GetSent() != 100 ||
+	if p[0].GetAnswered() != 97 || p[0].GetRedirected() != 1 || p[0].GetRefused() != 2 || p[0].GetFailed() != 0 || p[0].GetSent() != 100 || p[0].GetFromCache() != 48 ||
 		p[0].GetTypicalTime().AsDuration() != 26*time.Millisecond || p[0].GetSlowTime().AsDuration() != 49*time.Millisecond {
 		t.Errorf("a minute with visitors: %v", p[0])
 	}
@@ -73,7 +73,7 @@ func TestSiteTraffic(t *testing.T) {
 	if err != nil || len(list.GetSites()) != 2 {
 		t.Fatalf("list %v, %v", list, err)
 	}
-	if s := list.GetSites()[0]; s.GetName() != "blog" || s.GetSiteId() != blog.String() || s.GetRequests() != 100 || s.GetFailed() != 0 || s.GetTypicalTime() == nil {
+	if s := list.GetSites()[0]; s.GetName() != "blog" || s.GetSiteId() != blog.String() || s.GetRequests() != 100 || s.GetFailed() != 0 || s.GetFromCache() != 48 || s.GetTypicalTime() == nil {
 		t.Errorf("blog: %v", s)
 	}
 	if s := list.GetSites()[1]; s.GetName() != "quiet" || s.GetRequests() != 0 || s.GetTypicalTime() != nil {
@@ -91,7 +91,7 @@ func TestSiteTraffic(t *testing.T) {
 		t.Fatal(err)
 	}
 	p = h.points(blog, week)
-	if len(p) != 1 || p[0].GetAnswered()*3 != 97 || p[0].GetRefused()*3 != 4 || p[0].GetSent() != 66 {
+	if len(p) != 1 || p[0].GetAnswered()*3 != 97 || p[0].GetRefused()*3 != 4 || p[0].GetSent() != 66 || p[0].GetFromCache() != 16 {
 		t.Errorf("hours: %v", p)
 	}
 	if list, err = h.svc.ListSiteTraffic(bg, &monitorv1.ListSiteTrafficRequest{AccountId: a.String(), Range: quarter}); err != nil ||

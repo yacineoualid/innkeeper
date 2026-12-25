@@ -41,8 +41,29 @@ This note covers `innkeeper-edge`, which ends TLS for every site on a server and
 | Another site on the same parent domain sets the cookie, or uses it | The cookie's name starts with `__Host-`, so browsers take it from the site itself only, over HTTPS. It is `HttpOnly` and `SameSite=Lax` | `TestClosedSite` |
 | An older edge does not know closed sites, and serves one | The edge refuses a table with a field that it does not know, and the site shows the error | `TestClosedSite` |
 
+### The page cache
+
+The edge can keep a site's pages and give them to the next visitors ([ADR-0032](../adr/0032-fast-sites.md)). What it gives to everybody must be for everybody.
+
+| Threat | Mitigation | Test |
+|---|---|---|
+| Somebody's own page is kept, and shown to others | The request that fills the cache is the edge's own. It has no cookie, no password and no address of a visitor's, so the site cannot answer it with anybody's page. Besides, an answer is not kept if it sets a cookie, is called private, varies by anything else, or has a nonce | `TestWhatTheSiteIsTold`, `TestWhatIsKept` |
+| Whoever is signed in gets the page that is for everybody, or the other way round | A request with any cookie but those of a short list, or with any header that browsers do not send with every page, goes to the site as it is | `TestWhoIsAsked`; `page-cache.sh` |
+| **Cache poisoning**: a forged header, host, port, method or body makes the site write something into a page, which is then kept for all | None of it is in the edge's own request. A host in other letters or with a port, a body with `GET`, and an override of the method pass the cache by. Tracking parameters are taken out of the address before the site sees it | `TestWhatTheSiteIsTold`, `TestWhoIsAsked`; `page-cache.sh` with forged headers |
+| **Cache deception**: a victim follows a link such as `/account/x.css`, and their page is kept as a file | The address decides nothing. The victim's request has their cookie, so it passes the cache by, and what the edge asks for itself has nobody's data | `TestWhoIsAsked` |
+| A site that shows more to the server itself, such as a debugging page | The edge's own request does not come from the server's address, but from `192.0.2.1`, which nobody has | `TestPageCache`; `page-cache.sh` |
+| A link that works once, such as for a new password, is used up by the cache | The first request for an address is the visitor's own. The edge asks only for addresses whose first answer could be kept, which such answers cannot | `TestNotKept` |
+| Another project empties a site's cache again and again, to have it do all the work | The word is taken over loopback only. The kernel says whose program is at the other end, and it must be the site's own project | `TestPageCache`; `page-cache.sh` with the second project |
+| One project fills the memory, or asks for ever new addresses | All pages together have a twentieth of the server's memory, and one project a quarter of that. What is remembered of addresses without a page is bounded. At most 64 of the edge's own requests are on their way, and 8 to one project | `TestRoom`, `TestManyAddresses` |
+| Old pages hide that a site fails | Innkeeper's own check comes over loopback and passes the cache by. Old pages say `stale`, and end after an hour | `TestSiteThatFails`; `page-cache.sh` |
+| What was taken down is still shown | WordPress empties the cache when something is taken away, and so do restores. What was emptied is not kept as an old page either. Otherwise a page lasts as long as its owner chose, at most an hour | `TestEmpty`, `TestPageCacheHook` |
+| The agent, as root, is led elsewhere when it puts the plugin into a site | It opens each folder without following links, makes a new file and renames it into place | `TestPageCachePlugin` |
+
+What the cache changes for a site: one that turns visitors away by their address, as some security plugins do, does not see those who get a kept page. Guard's bans hold, as they are in the firewall.
+
 ## Known gaps (accepted for now)
 
+- **The list of harmless cookies is ours.** If a site reads one of them on the server, such as that of a consent tool, visitors get the page for people without it. The guide says when to leave the cache off.
 - **A browser that was let in stays in for 30 days**, or until the site is opened to everyone and closed again. The key is the site's, not a person's: someone who may no longer manage the project keeps their way in to a closed site until then.
 
 - **No sites yet.** The agent does not send the table until the next pull requests of P1 slice 1. It sends the edge's settings: the ACME email from setup.

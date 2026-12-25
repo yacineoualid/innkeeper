@@ -14,6 +14,7 @@ import (
 	"github.com/caddyserver/caddy/v2/modules/caddyhttp"
 
 	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
+	"github.com/yacineoualid/innkeeper/internal/edge/pagecache"
 )
 
 // traffic counts the answers to the visitors of each host in the routing table
@@ -28,6 +29,7 @@ type hostTraffic struct {
 	answers [edgeapi.AnswerKinds]atomic.Uint64
 	times   [edgeapi.TimeKinds]atomic.Uint64
 	bytes   atomic.Uint64
+	kept    atomic.Uint64
 }
 
 func (t *traffic) of(host string) *hostTraffic {
@@ -59,7 +61,7 @@ func (t *traffic) report() edgeapi.TrafficReport {
 	r := edgeapi.TrafficReport{Started: t.started.UnixNano(), Hosts: map[string]edgeapi.Traffic{}}
 	t.hosts.Range(func(host, v any) bool {
 		h := v.(*hostTraffic) //nolint:forcetypeassert // only *hostTraffic is stored
-		c := edgeapi.Traffic{Bytes: h.bytes.Load()}
+		c := edgeapi.Traffic{Bytes: h.bytes.Load(), Kept: h.kept.Load()}
 		for i := range h.answers {
 			c.Answers[i] = h.answers[i].Load()
 		}
@@ -126,6 +128,12 @@ func (t *tally) end(err error) (status int, first time.Duration, bytes uint64) {
 		t.note(status)
 	}
 	return t.status, t.first, t.bytes
+}
+
+// kept reports whether the answer was one of the page cache's.
+func (t *tally) kept() bool {
+	how := t.Header().Get(pagecache.Header)
+	return how == pagecache.Hit || how == pagecache.Stale
 }
 
 // visitor reports whether a request came from outside: Innkeeper's own checks

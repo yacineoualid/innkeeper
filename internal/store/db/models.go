@@ -603,6 +603,7 @@ type SiteSample struct {
 	Time6      int64
 	Time7      int64
 	Time8      int64
+	Kept       int64
 }
 
 type SparedAddress struct {

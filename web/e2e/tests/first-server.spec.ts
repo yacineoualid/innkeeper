@@ -1659,6 +1659,33 @@ test("moves WordPress, updates it, and puts it back", async () => {
   check("wordpress-old");
 });
 
+test("keeps WordPress's pages for the next visitors", async () => {
+  test.skip(phpSite.state !== "Ready", "PHP sites do not run here");
+  test.setTimeout(8 * 60_000);
+  const other = canCheckSystem ? await ensureAccount(victim.account) : "";
+  await openProject("Sites");
+  const item = siteItem(press.name);
+  const time = item.getByLabel(`Keep pages of ${press.name} for the next visitors`);
+  const save = item.getByRole("button", { name: `Save the page cache of ${press.name}` });
+  const empty = item.getByRole("button", { name: `Empty the page cache of ${press.name}` });
+  await expect(time).toHaveValue("0");
+  await expect(empty).toHaveCount(0);
+  await time.selectOption({ label: "For 10 seconds" });
+  await save.click();
+  await expect(save).toBeDisabled();
+  await expect(empty).toBeEnabled({ timeout: 60_000 });
+  if (canCheckSystem) {
+    const cached = [account, uid, press.name, press.domain, victim.account, other];
+    systemCheck("page-cache", ...cached);
+  }
+  await empty.click();
+  await expect(item.getByText("The cache is empty.", { exact: false })).toBeVisible();
+  await time.selectOption({ label: "Off" });
+  await save.click();
+  await expect(empty).toHaveCount(0);
+  if (canCheckSystem) systemCheck("page-cache-off", account, uid, press.name, press.domain);
+});
+
 test("installs Laravel from the catalogue, with its queue worker and scheduler", async () => {
   test.skip(phpSite.state !== "Ready", "PHP sites do not run here");
   test.setTimeout(20 * 60_000);

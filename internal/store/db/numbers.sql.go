@@ -175,19 +175,20 @@ func (q *Queries) InsertServerSample(ctx context.Context, arg InsertServerSample
 }
 
 const insertSiteSamples = `-- name: InsertSiteSamples :exec
-INSERT INTO site_samples (site_id, minutes, at, seconds, answered, redirected, refused, failed, sent,
+INSERT INTO site_samples (site_id, minutes, at, seconds, answered, redirected, refused, failed, sent, kept,
     time1, time2, time3, time4, time5, time6, time7, time8)
-SELECT s.id, 1, $1, $2, x.answered, x.redirected, x.refused, x.failed, x.sent,
+SELECT s.id, 1, $1, $2, x.answered, x.redirected, x.refused, x.failed, x.sent, x.kept,
     x.time1, x.time2, x.time3, x.time4, x.time5, x.time6, x.time7, x.time8
 FROM (
     SELECT unnest($3::uuid[]) AS site_id, unnest($4::bigint[]) AS answered, unnest($5::bigint[]) AS redirected,
         unnest($6::bigint[]) AS refused, unnest($7::bigint[]) AS failed, unnest($8::bigint[]) AS sent,
-        unnest($9::bigint[]) AS time1, unnest($10::bigint[]) AS time2, unnest($11::bigint[]) AS time3, unnest($12::bigint[]) AS time4,
-        unnest($13::bigint[]) AS time5, unnest($14::bigint[]) AS time6, unnest($15::bigint[]) AS time7, unnest($16::bigint[]) AS time8
+        unnest($9::bigint[]) AS kept,
+        unnest($10::bigint[]) AS time1, unnest($11::bigint[]) AS time2, unnest($12::bigint[]) AS time3, unnest($13::bigint[]) AS time4,
+        unnest($14::bigint[]) AS time5, unnest($15::bigint[]) AS time6, unnest($16::bigint[]) AS time7, unnest($17::bigint[]) AS time8
 ) x
 JOIN sites s ON s.id = x.site_id
 JOIN hosting_accounts a ON a.id = s.account_id
-WHERE a.node_id = $17
+WHERE a.node_id = $18
 ON CONFLICT DO NOTHING
 `
 
@@ -200,6 +201,7 @@ type InsertSiteSamplesParams struct {
 	Refused    []int64
 	Failed     []int64
 	Sent       []int64
+	Kept       []int64
 	Time1      []int64
 	Time2      []int64
 	Time3      []int64
@@ -223,6 +225,7 @@ func (q *Queries) InsertSiteSamples(ctx context.Context, arg InsertSiteSamplesPa
 		arg.Refused,
 		arg.Failed,
 		arg.Sent,
+		arg.Kept,
 		arg.Time1,
 		arg.Time2,
 		arg.Time3,
@@ -387,16 +390,16 @@ func (q *Queries) RollUpServerSamples(ctx context.Context, since time.Time) erro
 }
 
 const rollUpSiteSamples = `-- name: RollUpSiteSamples :exec
-INSERT INTO site_samples (site_id, minutes, at, seconds, answered, redirected, refused, failed, sent,
+INSERT INTO site_samples (site_id, minutes, at, seconds, answered, redirected, refused, failed, sent, kept,
     time1, time2, time3, time4, time5, time6, time7, time8)
-SELECT site_id, 60, date_bin('1 hour', m.at, 'epoch'), sum(seconds), sum(answered), sum(redirected), sum(refused), sum(failed), sum(sent),
+SELECT site_id, 60, date_bin('1 hour', m.at, 'epoch'), sum(seconds), sum(answered), sum(redirected), sum(refused), sum(failed), sum(sent), sum(kept),
     sum(time1), sum(time2), sum(time3), sum(time4), sum(time5), sum(time6), sum(time7), sum(time8)
 FROM site_samples m
 WHERE m.minutes = 1 AND m.at >= $1
 GROUP BY 1, 3
 ON CONFLICT (site_id, minutes, at) DO UPDATE SET
     seconds = EXCLUDED.seconds, answered = EXCLUDED.answered, redirected = EXCLUDED.redirected, refused = EXCLUDED.refused,
-    failed = EXCLUDED.failed, sent = EXCLUDED.sent, time1 = EXCLUDED.time1, time2 = EXCLUDED.time2, time3 = EXCLUDED.time3,
+    failed = EXCLUDED.failed, sent = EXCLUDED.sent, kept = EXCLUDED.kept, time1 = EXCLUDED.time1, time2 = EXCLUDED.time2, time3 = EXCLUDED.time3,
     time4 = EXCLUDED.time4, time5 = EXCLUDED.time5, time6 = EXCLUDED.time6, time7 = EXCLUDED.time7, time8 = EXCLUDED.time8
 `
 
@@ -577,6 +580,7 @@ SELECT date_bin(make_interval(secs => $1), n.at, 'epoch')::timestamptz AS step_a
     sum(n.seconds)::bigint AS seconds,
     coalesce(sum(s.answered), 0)::bigint AS answered, coalesce(sum(s.redirected), 0)::bigint AS redirected,
     coalesce(sum(s.refused), 0)::bigint AS refused, coalesce(sum(s.failed), 0)::bigint AS failed, coalesce(sum(s.sent), 0)::bigint AS sent,
+    coalesce(sum(s.kept), 0)::bigint AS kept,
     coalesce(sum(s.time1), 0)::bigint AS time1, coalesce(sum(s.time2), 0)::bigint AS time2,
     coalesce(sum(s.time3), 0)::bigint AS time3, coalesce(sum(s.time4), 0)::bigint AS time4,
     coalesce(sum(s.time5), 0)::bigint AS time5, coalesce(sum(s.time6), 0)::bigint AS time6,
@@ -605,6 +609,7 @@ type SitePointsRow struct {
 	Refused    int64
 	Failed     int64
 	Sent       int64
+	Kept       int64
 	Time1      int64
 	Time2      int64
 	Time3      int64
@@ -640,6 +645,7 @@ func (q *Queries) SitePoints(ctx context.Context, arg SitePointsParams) ([]SiteP
 			&i.Refused,
 			&i.Failed,
 			&i.Sent,
+			&i.Kept,
 			&i.Time1,
 			&i.Time2,
 			&i.Time3,
@@ -662,6 +668,7 @@ func (q *Queries) SitePoints(ctx context.Context, arg SitePointsParams) ([]SiteP
 const siteTotals = `-- name: SiteTotals :many
 SELECT i.id, i.name,
     coalesce(sum(s.answered + s.redirected + s.refused + s.failed), 0)::bigint AS requests, coalesce(sum(s.failed), 0)::bigint AS failed,
+    coalesce(sum(s.kept), 0)::bigint AS kept,
     coalesce(sum(s.time1), 0)::bigint AS time1, coalesce(sum(s.time2), 0)::bigint AS time2,
     coalesce(sum(s.time3), 0)::bigint AS time3, coalesce(sum(s.time4), 0)::bigint AS time4,
     coalesce(sum(s.time5), 0)::bigint AS time5, coalesce(sum(s.time6), 0)::bigint AS time6,
@@ -687,6 +694,7 @@ type SiteTotalsRow struct {
 	Name      string
 	Requests  int64
 	Failed    int64
+	Kept      int64
 	Time1     int64
 	Time2     int64
 	Time3     int64
@@ -721,6 +729,7 @@ func (q *Queries) SiteTotals(ctx context.Context, arg SiteTotalsParams) ([]SiteT
 			&i.Name,
 			&i.Requests,
 			&i.Failed,
+			&i.Kept,
 			&i.Time1,
 			&i.Time2,
 			&i.Time3,

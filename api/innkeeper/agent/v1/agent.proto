@@ -143,6 +143,8 @@ message SiteSample {
   // How many answers began within 50, 100, 250 and 500 ms, within 1, 2.5 and
   // 5 s, and later: each is in the first of these 8 steps that it fits.
   repeated uint64 times = 7;
+  // How many of the answers came from the edge's page cache (ADR-0032).
+  uint64 kept = 8;
 }
 
 // ServerSample is what the node as a whole did in a minute. Amounts are the

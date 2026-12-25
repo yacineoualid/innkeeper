@@ -8,9 +8,11 @@ import { useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import {
   chartWindow,
+  formatCached,
   formatFailed,
   formatMilliseconds,
   formatRate,
+  formatShare,
   formatSpeed,
   formatTypical,
   measuredEvery,
@@ -81,6 +83,8 @@ function SiteTable({
   fading: boolean;
 }) {
   const number = "px-3 py-2 text-end tabular-nums";
+  // Only a project that uses the page cache has a use for the column.
+  const cached = sites.some((s) => s.fromCache > 0n);
   return (
     <div className="overflow-x-auto">
       <table className={`w-full text-sm ${fading ? "opacity-60" : ""}`}>
@@ -99,6 +103,11 @@ function SiteTable({
             <th scope="col" className="px-3 py-2 text-end font-medium">
               Typical time
             </th>
+            {cached && (
+              <th scope="col" className="px-3 py-2 text-end font-medium">
+                From the cache
+              </th>
+            )}
           </tr>
         </thead>
         <tbody>
@@ -119,6 +128,7 @@ function SiteTable({
                 {formatFailed(s.failed, s.requests)}
               </td>
               <td className={number}>{formatTypical(milliseconds(s.typicalTime))}</td>
+              {cached && <td className={number}>{formatCached(s.fromCache, s.requests)}</td>}
             </tr>
           ))}
         </tbody>
@@ -136,6 +146,7 @@ function SiteCharts({ site, range }: { site: SiteTraffic; range: RangeName }) {
   if (error) return <Notice tone="danger">{errorMessage(error)}</Notice>;
   if (!data) return <p className="text-fg-muted">Loading…</p>;
   const w = chartWindow(data.window);
+  const cached = data.points.some((p) => p.fromCache > 0);
   const at = (value: (p: SitePoint) => (number | undefined)[]) =>
     data.points.map((p) => ({ at: moment(p.at), values: value(p) }));
   return (
@@ -166,6 +177,18 @@ function SiteCharts({ site, range }: { site: SiteTraffic; range: RangeName }) {
         base={1024}
         {...w}
       />
+      {cached && (
+        <LineChart
+          title={`${site.name}: from the page cache`}
+          series={[{ name: "Of all requests" }]}
+          points={at((p) => {
+            const all = p.answered + p.redirected + p.refused + p.failed;
+            return [all > 0 ? p.fromCache / all : undefined];
+          })}
+          format={formatShare}
+          {...w}
+        />
+      )}
     </section>
   );
 }

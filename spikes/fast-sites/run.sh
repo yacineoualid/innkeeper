@@ -69,6 +69,8 @@ wp() { setpriv --reuid=ik-fast --regid=ik-fast --clear-groups env HOME="$lab/run
 wp core download
 wp config create --dbname=wp --dbuser=wp --dbpass=wp --dbhost="localhost:$lab/run/db.sock"
 wp core install --url=https://bench.test --title=Bench --admin_user=a --admin_password=aaaaaaaaaaaa --admin_email=a@example.com --skip-email
+wp option update siteurl https://bench.test # else it takes the folder's name for a part of its address
+wp option update home https://bench.test
 wp option update permalink_structure '/%postname%/'
 wp post generate --count=40
 cat >"$lab/site/.htaccess" <<'E1'
