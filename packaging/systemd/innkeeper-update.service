@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Installs a newer version of Innkeeper, looks whether all is well, and goes
+# back if not (ADR-0033). The agent starts it with "ik-update start VERSION".
+[Unit]
+Description=Innkeeper: an update of Innkeeper itself
+Documentation=https://github.com/yacineoualid/innkeeper
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+# As root and without a sandbox, as it installs packages.
+ExecStart=/usr/libexec/innkeeper/ik-update run
+StateDirectory=innkeeper/update
+StateDirectoryMode=0700
+CacheDirectory=innkeeper-update
+CacheDirectoryMode=0700
+# The control plane looks here whether it may change anything.
+RuntimeDirectory=innkeeper-update
+RuntimeDirectoryMode=0755
+# Told to stop, it lets the installer end: a package that is installed in part
+# is worse than a wait. It goes on once the server is back.
+KillMode=mixed
+TimeoutStopSec=15min
