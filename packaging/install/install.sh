@@ -12,7 +12,8 @@
 # /var/log/innkeeper-install.log.
 #
 # Packages are checked against the release's SHA256SUMS, and SHA256SUMS
-# against its signature when cosign 3 or later is installed (ADR-0015).
+# against its signature (ADR-0015): by the Innkeeper that is installed already,
+# or by cosign 3 or later.
 
 set -euo pipefail
 umask 022
@@ -22,6 +23,8 @@ readonly REPO="yacineoualid/innkeeper"
 # GitHub's OIDC issuer.
 readonly RELEASE_WORKFLOW="https://github.com/$REPO/.github/workflows/release.yml"
 readonly RELEASE_ISSUER=https://token.actions.githubusercontent.com
+# What checks signatures once Innkeeper is installed (ADR-0033).
+readonly UPDATER=/usr/libexec/innkeeper/ik-update
 readonly ENV_FILE=/etc/innkeeper/core.env
 readonly EDGE_ENV_FILE=/etc/innkeeper/edge.env
 readonly TLS_DIR=/etc/innkeeper/tls
@@ -724,8 +727,10 @@ env_get() {
 
 # env_set KEY VALUE [FILE] sets KEY in core.env, or in FILE, replacing an
 # earlier value.
+settings_changed=false
 env_set() {
 	local tmp file=${3:-$ENV_FILE}
+	if [[ $(env_get "$1" "$file") != "$2" ]]; then settings_changed=true; fi
 	tmp=$(mktemp "$file.XXXXXX")
 	awk -v k="$1" -v v="$2" '
 		$0 ~ "^[[:space:]]*" k "=" { if (!done) print k "=" v; done = 1; next }
@@ -850,21 +855,24 @@ fetch_packages() {
 }
 
 # verify_signature DIR [URL] checks DIR/SHA256SUMS against its Sigstore
-# bundle, downloaded from URL or found in DIR, when cosign 3 or later is
-# installed. The bundle must show that the release workflow of this
-# repository signed it, at the tag given with --version or at any release
-# tag. A missing bundle is fine only for files given with --from.
+# bundle, downloaded from URL or found in DIR, with the Innkeeper that is
+# installed already or with cosign 3 or later. The bundle must show that the
+# release workflow of this repository signed it, at the tag given with
+# --version or at any release tag. A missing bundle is fine only for files
+# given with --from.
 verify_signature() {
 	local dir=$1 base=${2:-} major bundle
-	if ! command -v cosign >/dev/null 2>&1; then
-		say "cosign is not installed, so the signature of SHA256SUMS was not checked:"
-		say "the checksums show that the packages are complete, not who built them."
-		return 0
-	fi
-	major=$(cosign version 2>/dev/null | sed -n 's/^GitVersion: *v\{0,1\}\([0-9][0-9]*\)\..*/\1/p' | head -n 1)
-	if [[ -z $major ]] || ((major < 3)); then
-		say "Checking the signature of SHA256SUMS needs cosign 3 or later; this one is older, so it was not checked."
-		return 0
+	if [[ ! -x $UPDATER ]]; then
+		if ! command -v cosign >/dev/null 2>&1; then
+			say "cosign is not installed, so the signature of SHA256SUMS was not checked:"
+			say "the checksums show that the packages are complete, not who built them."
+			return 0
+		fi
+		major=$(cosign version 2>/dev/null | sed -n 's/^GitVersion: *v\{0,1\}\([0-9][0-9]*\)\..*/\1/p' | head -n 1)
+		if [[ -z $major ]] || ((major < 3)); then
+			say "Checking the signature of SHA256SUMS needs cosign 3 or later; this one is older, so it was not checked."
+			return 0
+		fi
 	fi
 	bundle=$dir/SHA256SUMS.sigstore.json
 	if [[ -n $base ]]; then
@@ -874,11 +882,17 @@ verify_signature() {
 		say "$dir has no SHA256SUMS.sigstore.json, so the signature was not checked."
 		return 0
 	fi
-	local identity=(--certificate-identity-regexp "^${RELEASE_WORKFLOW//./\\.}@refs/tags/v[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?\$")
-	if [[ -n $release ]]; then identity=(--certificate-identity "$RELEASE_WORKFLOW@refs/tags/$release"); fi
-	printf '+ cosign verify-blob %s/SHA256SUMS %s\n' "$dir" "${identity[*]}" >>"$LOG_FILE"
-	cosign verify-blob "$dir/SHA256SUMS" --bundle "$bundle" "${identity[@]}" \
-		--certificate-oidc-issuer "$RELEASE_ISSUER" >>"$LOG_FILE" 2>&1 ||
+	local check=("$UPDATER" verify "$dir" ${release:+"${release#v}"})
+	if [[ ! -x $UPDATER ]]; then
+		check=(cosign verify-blob "$dir/SHA256SUMS" --bundle "$bundle" --certificate-oidc-issuer "$RELEASE_ISSUER")
+		if [[ -n $release ]]; then
+			check+=(--certificate-identity "$RELEASE_WORKFLOW@refs/tags/$release")
+		else
+			check+=(--certificate-identity-regexp "^${RELEASE_WORKFLOW//./\\.}@refs/tags/v[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?\$")
+		fi
+	fi
+	printf '+ %s\n' "${check[*]}" >>"$LOG_FILE"
+	"${check[@]}" >>"$LOG_FILE" 2>&1 ||
 		die "the signature of SHA256SUMS is not from Innkeeper's release workflow; nothing was installed (details in $LOG_FILE)"
 	say "Checked the signature: Innkeeper's release workflow signed SHA256SUMS."
 }
@@ -950,6 +964,7 @@ configure_core() {
 		# The service reads them as the innkeeper user.
 		if [[ $(realpath -- "$tls_cert") != "$TLS_DIR/panel.crt" ]]; then
 			install -m 0644 -o root -g innkeeper -- "$tls_cert" "$TLS_DIR/panel.crt"
+			settings_changed=true
 		fi
 		if [[ $(realpath -- "$tls_key") != "$TLS_DIR/panel.key" ]]; then
 			install -m 0640 -o root -g innkeeper -- "$tls_key" "$TLS_DIR/panel.key"
@@ -980,11 +995,24 @@ start_core() {
 	step "Starting the control plane"
 	run systemctl daemon-reload
 	run systemctl enable innkeeper-core.service
-	restart_core
+	if fresh innkeeper-core.service "$core_began"; then wait_core; else restart_core; fi
+}
+
+# began SERVICE prints when a service was started, as a number.
+began() { systemctl show --property=ExecMainStartTimestampMonotonic --value "$1" 2>/dev/null || true; }
+
+# fresh SERVICE BEGAN succeeds if a service that was started at BEGAN runs with
+# the new program and all its settings: a package restarts its own.
+fresh() {
+	! $settings_changed && systemctl is-active --quiet "$1" && [[ $(began "$1") != "$2" ]]
 }
 
 restart_core() {
 	run systemctl restart innkeeper-core.service
+	wait_core
+}
+
+wait_core() {
 	local i
 	for ((i = 0; i < 60; i++)); do
 		if [[ -n $(ss -Hltn "sport = :$AGENT_PORT" 2>/dev/null) ]]; then
@@ -1003,13 +1031,18 @@ start_edge() {
 	step "Starting the edge"
 	run systemctl daemon-reload
 	run systemctl enable innkeeper-edge.service
-	restart_edge
+	# Once is enough: visitors notice.
+	if fresh innkeeper-edge.service "$edge_began"; then wait_edge; else restart_edge; fi
 	say "innkeeper-edge is running on ports 80 and 443."
 	open_ports 80 443
 }
 
 restart_edge() {
 	run systemctl restart innkeeper-edge.service
+	wait_edge
+}
+
+wait_edge() {
 	local i
 	for ((i = 0; i < 30; i++)); do
 		if [[ -n $(ss -Hltn "sport = :443" 2>/dev/null) ]]; then return; fi
@@ -1242,8 +1275,11 @@ restore_core() {
 	fi
 }
 
+core_began="" edge_began="" # when they were started before
 install_main() {
 	install_postgres
+	core_began=$(began innkeeper-core.service)
+	edge_began=$(began innkeeper-edge.service)
 	install_packages innkeeper-agent innkeeper-edge innkeeper
 	if [[ -n $restore_kit ]]; then
 		restore_core
