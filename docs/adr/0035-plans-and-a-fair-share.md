@@ -80,7 +80,7 @@ These hold on **every server, with or without plans** (Q4).
 14. **What projects send out** goes through rules of the kernel's firewall for each project's user. That covers containers too.
     - **Port 25 is closed** for a project with a plan, unless the plan opens it, as ADR-0005 has it. A site that was broken into sends spam that way, and then other servers refuse all mail from this one. Mail through a provider, on port 587 or 465, goes on. Slice 5 brings the server's own mail server.
     - **Network speed**, for a project whose plan limits it.
-    - **At most 100 new connections a second**, after the first 200, so that nobody attacks others from here, or fills the table of connections that all share.
+    - **At most 100 new connections a second**, after the first 200, with a plan, so that nobody attacks others from here, or fills the table of connections that all share.
     - Talking to the server itself, such as to its databases, is not limited.
 15. **Domains**: at most 20 new ones an hour in a project. Let's Encrypt gives a server [300 orders in three hours](https://letsencrypt.org/docs/rate-limits/), and nobody shall use them up for all.
 

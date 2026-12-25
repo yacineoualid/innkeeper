@@ -11,6 +11,9 @@
 #   share.sh share-memory NAME UID
 #       projects that want all the memory lose their own programs, and not the
 #       databases or Innkeeper
+#   share.sh share-limits NAME UID MB_A_SECOND OPERATIONS MBIT_A_SECOND
+#       the disk's and the network's limits hold for the project, whose plan
+#       leaves out mail to other servers, and for nobody else
 #
 # Each check prints "ok" or "FAIL" with what it found; the script exits 1
 # when any fails.
@@ -26,7 +29,7 @@ fail() {
 	failures=$((failures + 1))
 }
 usage() {
-	sed -n '8,13p' "$0" >&2
+	sed -n '8,16p' "$0" >&2
 	exit 2
 }
 
@@ -140,6 +143,81 @@ while True: keep.append(b"x" * (8 << 20) + bytes([len(keep) % 256]))' || true
 	if [[ $result == oom-kill ]]; then ok "a program that wants all the memory is ended"; else fail "a program that wants all the memory: '$result'"; fi
 	after=$(systemctl show -P MainPID "${services[@]/%/.service}" | xargs)
 	if [[ $before == "$after" ]]; then ok "these ran on: ${services[*]}"; else fail "of ${services[*]}, one was ended: $before, then $after"; fi
+	;;
+share-limits)
+	(($# == 6)) || usage
+	speed=$(($4 * 1000000)) operations=$5 network=$6
+	slice=/sys/fs/cgroup/user.slice/user-$uid.slice
+	# as COMMAND...: as the project, in its slice.
+	as() { systemd-run --quiet --collect --pipe --wait --slice="user-$uid.slice" --uid="$uid" --gid="$uid" --working-directory="/home/$name" "$@"; }
+
+	# The agent applies them once the control plane has sent them.
+	drop_in=/etc/systemd/system/user-$uid.slice.d/50-innkeeper.conf
+	for _ in $(seq 90); do
+		if grep -qx "IOWriteBandwidthMax=/home $speed" "$drop_in" && grep -qw "$uid" /etc/innkeeper/outbound.nft; then break; fi
+		sleep 1
+	done
+	if grep -qx "IOReadIOPSMax=/home $operations" "$drop_in"; then ok "the project's slice has limits on the disk"; else fail "the project's slice: $(xargs <"$drop_in")"; fi
+	systemd-run --quiet --collect --unit=ik-stay --slice="user-$uid.slice" --uid="$uid" --gid="$uid" sleep 120
+
+	if grep -qw io /sys/fs/cgroup/cgroup.controllers; then
+		got=$(cat "$slice/io.max" 2>&1 || true)
+		if [[ $got == *"rbps=$speed wbps=$speed riops=$operations wiops=$operations" ]]; then ok "the disk's limits: $got"; else fail "the disk's limits: '$got'"; fi
+		written=$(as dd if=/dev/zero of="/home/$name/ik-big" bs=1M count=$(($4 * 4)) oflag=direct 2>&1 | tail -n 1 || true)
+		rm -f "/home/$name/ik-big"
+		took=$(sed -n 's/.* \([0-9.]*\) s, .*/\1/p' <<<"$written")
+		if [[ $(printf '%s\n3.5\n' "${took:-0}" | sort -g | head -n 1) == 3.5 ]]; then ok "a file that takes 4 seconds: $written"; else fail "a file that takes 4 seconds: $written"; fi
+	else
+		ok "this kernel does not divide the disk: not tried"
+	fi
+
+	# Another machine: a network of its own at the end of a cable.
+	systemctl stop ik-world 2>/dev/null || true
+	ip netns del ikworld 2>/dev/null || true
+	ip netns add ikworld
+	ip link add ikout type veth peer name ikin netns ikworld
+	ip addr add 10.203.0.1/30 dev ikout
+	ip link set ikout up
+	ip -n ikworld addr add 10.203.0.2/30 dev ikin
+	ip -n ikworld link set ikin up
+	systemd-run --quiet --collect --unit=ik-world -p NetworkNamespacePath=/run/netns/ikworld python3 -I -c '
+import socket, threading
+def serve(port, answer):
+    s = socket.create_server(("10.203.0.2", port))
+    while True:
+        threading.Thread(target=answer, args=(s.accept()[0],), daemon=True).start()
+def hello(c):
+    c.sendall(b"220 hello\r\n"); c.close()
+def sink(c):
+    while c.recv(1 << 20): pass
+threading.Thread(target=serve, args=(25, hello), daemon=True).start()
+serve(5001, sink)'
+	sleep 1
+	try='
+import socket, time
+try: print("mail", socket.create_connection(("10.203.0.2", 25), 3).recv(20).decode().strip())
+except OSError as e: print("mail", type(e).__name__)
+s, block, sent, start = socket.create_connection(("10.203.0.2", 5001), 5), b"x" * (1 << 16), 0, time.monotonic()
+while time.monotonic() < start + 5: sent += s.send(block)
+print("speed %d" % (sent * 8 / 1e6 / 5))
+new, end = 0, time.monotonic() + 5
+while time.monotonic() < end:
+    u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try: u.sendto(b"x", ("10.203.0.2", 10000 + new % 50000)); new += 1
+    except OSError: pass
+    u.close()
+print("new %d" % (new / 5))'
+	got=$(as python3 -I -c "$try" 2>&1 | xargs || true)
+	theirs=$(python3 -I -c "$try" 2>&1 | xargs || true)
+	systemctl stop ik-world ik-stay 2>/dev/null || true
+	ip netns del ikworld
+	read -r _ mail _ sent _ new <<<"$got"
+	if [[ $mail == ConnectionRefusedError ]]; then ok "another server's port 25 is closed for the project"; else fail "another server's port 25: '$got'"; fi
+	# What comes at once is on top: a quarter of a second, and what waits in the kernel.
+	if ((${sent:-0} > network / 2 && ${sent:-0} < network * 3 / 2)); then ok "it sends $sent Mbit/s of $network"; else fail "it sends '$sent' Mbit/s, may send $network"; fi
+	if ((${new:-0} > 50 && ${new:-0} <= 145)); then ok "it opens $new new connections a second"; else fail "new connections: '$new' a second"; fi
+	if [[ $theirs == "mail 220 hello speed "* ]]; then ok "nothing of this is for others: $theirs"; else fail "somebody else: '$theirs'"; fi
+	if [[ $(systemctl is-enabled innkeeper-outbound.service 2>&1) == enabled ]]; then ok "the rules are there from boot"; else fail "no unit loads the rules at boot"; fi
 	;;
 *) usage ;;
 esac
