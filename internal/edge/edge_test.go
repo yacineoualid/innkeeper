@@ -8,6 +8,7 @@ import (
 	"crypto/tls"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -394,35 +395,53 @@ func startEdge(ctx context.Context, t *testing.T, dir string) (Config, <-chan er
 	return startEdgeWith(ctx, t, dir, func(*Config) {})
 }
 
-// startEdgeWith is startEdge with settings of the test's own.
+// startEdgeWith is startEdge with settings of the test's own. Somebody else may
+// take a port that was free a moment ago: then it tries others.
 func startEdgeWith(ctx context.Context, t *testing.T, dir string, change func(*Config)) (Config, <-chan error) {
 	t.Helper()
-	c := Defaults()
-	c.Bind = "127.0.0.1"
-	c.HTTPPort, c.HTTPSPort = freePort(ctx, t), freePort(ctx, t)
-	c.Control = filepath.Join(dir, "control.sock")
-	c.State = filepath.Join(dir, "routes.json")
-	c.Settings = filepath.Join(dir, "settings.json")
-	c.Storage = filepath.Join(dir, "caddy")
-	c.Issuer = IssuerInternal
-	c.LogLevel = "ERROR"
-	change(&c)
-	done := make(chan error, 1)
-	go func() { done <- Run(ctx, c) }()
-	for range 200 {
+	for try := 1; ; try++ {
+		c := Defaults()
+		c.Bind = "127.0.0.1"
+		c.HTTPPort, c.HTTPSPort = freePort(ctx, t), freePort(ctx, t)
+		c.Control = filepath.Join(dir, "control.sock")
+		c.State = filepath.Join(dir, "routes.json")
+		c.Settings = filepath.Join(dir, "settings.json")
+		c.Storage = filepath.Join(dir, "caddy")
+		c.Issuer = IssuerInternal
+		c.LogLevel = "ERROR"
+		change(&c)
+		done := make(chan error, 1)
+		go func() { done <- Run(ctx, c) }()
+		err := edgeStarted(ctx, c, done)
+		if err == nil {
+			return c, done
+		}
+		if try == 5 || !strings.Contains(err.Error(), "address already in use") {
+			t.Fatalf("the edge did not start: %v", err)
+		}
+	}
+}
+
+// edgeStarted waits until the edge's control API answers, which it does once
+// Caddy has started whole.
+func edgeStarted(ctx context.Context, c Config, done <-chan error) error {
+	late := time.After(20 * time.Second)
+	for {
 		var d net.Dialer
 		if conn, err := d.DialContext(ctx, "unix", c.Control); err == nil {
 			_ = conn.Close()
-			// The control API answers once Caddy has started whole.
-			if _, err := edgeapi.NewClient(c.Control).Status(ctx); err != nil {
-				t.Fatalf("the edge's status: %v", err)
+			if _, err := edgeapi.NewClient(c.Control).Status(ctx); err == nil {
+				return nil
 			}
-			return c, done
 		}
-		time.Sleep(20 * time.Millisecond)
+		select {
+		case err := <-done:
+			return fmt.Errorf("it ended: %w", err)
+		case <-late:
+			return errors.New("it does not answer after 20 seconds")
+		case <-time.After(20 * time.Millisecond):
+		}
 	}
-	t.Fatal("the edge did not start")
-	return c, done
 }
 
 // TestEdgeApps runs the edge with apps behind it (ADR-0025): a backend is
