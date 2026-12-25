@@ -1,6 +1,6 @@
 # 0034. Customers
 
-- **Status**: Proposed
+- **Status**: Proposed (decided by the owner on 2026-12-25, accepted with its merge)
 - **Date**: 2026-12-25
 
 ## Context
@@ -51,7 +51,7 @@ So one check in one place can know whose project every call is about, before the
 4. **Closed until it says so.** An ID field without the option, or a method that names nothing and does not say that it answers only about the caller, is refused to all but staff, and a test fails.
 5. **What is not one's own does not exist.** The answer is the same as for an ID that was never given out.
 6. **Some fields are for staff**: `[(innkeeper.options.v1.staff_only) = true]`. The interceptor empties them in answers to others: the server's name and ID, the list of servers, the bucket that backups go to. Customers see the names of staff, not their email addresses.
-7. **Nine methods stay with the staff**, with a permission of their own, `projects.manage`: making, removing, keeping and bringing back projects, their limits, and the lists of removed projects and of backup problems.
+7. **Nine methods stay with the staff**, with permissions of their own, `projects.manage` and `projects.read`: making, removing, keeping and bringing back projects, their limits, and the lists of removed projects and of backup problems. The staff's roles get them with `hosting.manage` and `hosting.read`, so nothing changes for them.
 8. **What is not a method gets the same check**: the two addresses for downloads ask again when a link is used, not only when it is made. Terminals, uploads, downloads and database tools of a person end when their access ends. (Today a removed member of staff cannot type any more into an open terminal, but sees what it prints for up to half an hour.)
 9. **A limit per person.** Calls of signed-in people are not limited today. A customer's are, well above what the panel needs, so that nobody keeps the control plane and the agent busy.
 
@@ -82,7 +82,7 @@ So one check in one place can know whose project every call is about, before the
 20. **Notices go to those whom they are about.** A site that is down, a certificate that cannot be renewed, a project that is full, a backup that failed: to the customer's owners, and to others of its people who want them. Staff see them in the console, and get emails only about servers, the host's own projects, and backups that fail for many. Everybody can turn off what they do not want, except what is about their own account.
 21. **What is missing is said.** Until slice 3 there are limits on processors, memory, processes and disk space, but none on reading and writing, on what a project sends out, or on what it may use. The guide and the page say: only customers whom you trust.
 
-## Questions for the owner
+## Questions for the owner (decided as recommended, 2026-12-25)
 
 | | Question | Options | Recommended |
 |---|---|---|---|
