@@ -17,6 +17,7 @@ import (
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	backupv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/backup/v1"
 	setupv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/setup/v1"
+	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
 
@@ -24,13 +25,17 @@ import (
 type told struct {
 	relay  bool
 	emails [][2]string
+	// theirs are those that went to customers, with the customer first.
+	theirs [][3]string
 }
 
 func (h *harness) listen() *told {
 	o := &told{relay: true}
 	h.svc.cfg.PublicURL = "https://panel.example.com"
-	h.svc.cfg.Notify = func(_ context.Context, _ pgx.Tx, _ *db.Queries, subject, text string) (bool, error) {
-		if o.relay {
+	h.svc.cfg.Notify = func(_ context.Context, _ pgx.Tx, _ *db.Queries, customer *uuid.UUID, subject, text string) (bool, error) {
+		if o.relay && customer != nil {
+			o.theirs = append(o.theirs, [3]string{customer.String(), subject, text})
+		} else if o.relay {
 			o.emails = append(o.emails, [2]string{subject, text})
 		}
 		return o.relay, nil
@@ -133,7 +138,7 @@ func TestTell(t *testing.T) {
 	}
 	for _, want := range []string{
 		"\nalice: https://panel.example.com/panel/projects/" + alice + "/backups\n- The backup of 13 June 2026 at ", " CEST failed. The disk of /srv/b is nearly full.\n",
-		"\n- It has had no good backup since 11 June 2026 at ", "one email a day", "Innkeeper at https://panel.example.com.\n",
+		"\n- It has had no good backup since 11 June 2026 at ", "one email a day",
 	} {
 		if !strings.Contains(second[1], want) {
 			t.Errorf("no %q in\n%s", want, second[1])
@@ -148,6 +153,120 @@ func TestTell(t *testing.T) {
 		t.Errorf("then told %q", o.emails[2:])
 	}
 	h.wantProblems("")
+}
+
+// TestTellCustomers: each hears about their own projects, and the staff about
+// those of customers only if they are many (ADR-0034, decision 20).
+func TestTellCustomers(t *testing.T) {
+	h, sv := newHarness(t)
+	o := h.listen()
+	add := func(name string, owner bool) string {
+		t.Helper()
+		var id string
+		if err := h.st.Pool().QueryRow(bg, "INSERT INTO organizations (name, kind) VALUES ($1, 'customer') RETURNING id::text", name).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		if owner {
+			if _, err := h.st.Pool().Exec(bg, `WITH u AS (INSERT INTO users (email, name, webauthn_handle) VALUES ($2, $2, $3) RETURNING id)
+				INSERT INTO memberships (user_id, organization_id, role) SELECT id, $1::uuid, 'owner' FROM u`, id, name+"@example.org", []byte(name)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return id
+	}
+	give := func(customer string, projects ...string) {
+		t.Helper()
+		for _, name := range projects {
+			if _, err := h.st.Pool().Exec(bg, "UPDATE hosting_accounts SET customer_id = $1 WHERE id = $2", customer, h.addProject(name, h.node, 100*time.Hour)); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	annas, berts, new := add("annas", true), add("berts", true), add("newcomers", false)
+	give(annas, "bread", "cakes")
+	give(berts, "bikes", "tyres", "pumps", "bells", "seats")
+	give(new, "later")
+	h.addProject("host", h.node, 100*time.Hour)
+	h.mustSave(directory("/srv/b"), "")
+	h.nights(sv, 24*time.Hour, good)
+	fail := func(names ...string) func(string) *agentv1.BackupResult {
+		return func(account string) *agentv1.BackupResult {
+			switch {
+			case !slices.Contains(names, account):
+				return good(account)
+			case account == "cakes":
+				return &agentv1.BackupResult{Snapshot: uuid.NewString(), Missing: "the database cakes_shop could not be backed up"}
+			}
+			return &agentv1.BackupResult{Problem: "the disk of /srv/b is nearly full"}
+		}
+	}
+	told := func(what, staff string, theirs ...string) {
+		t.Helper()
+		got := ""
+		for _, e := range o.emails {
+			got += e[0]
+		}
+		if got != staff {
+			t.Errorf("%s: the staff heard %q, want %q", what, got, staff)
+		}
+		var who []string
+		for _, e := range o.theirs {
+			who = append(who, map[string]string{annas: "annas", berts: "berts"}[e[0]]+" "+e[1])
+			if strings.Contains(e[2], "/srv/b") || strings.Contains(e[2], "web1") {
+				t.Errorf("%s: a customer reads of the server: %s", what, e[2])
+			}
+		}
+		slices.Sort(who)
+		if !slices.Equal(who, theirs) {
+			t.Errorf("%s: customers heard %q, want %q", what, who, theirs)
+		}
+	}
+	forget := func() { o.emails, o.theirs = nil, nil }
+
+	h.nights(sv, 24*time.Hour, fail("cakes"))
+	told("one of seven", "", "annas Backups: cakes needs attention")
+	if text := o.theirs[0][2]; !strings.Contains(text, "is incomplete. The database cakes_shop could not be backed up.") || !strings.Contains(text, "ask your host") {
+		t.Errorf("annas: %s", text)
+	}
+	forget()
+	h.nights(sv, 24*time.Hour, fail("host", "later"))
+	told("the host's, and of a customer without an owner", "Backups: host and 1 more need attention", "annas Backups: all is well again")
+	forget()
+	h.nights(sv, 24*time.Hour, fail("bread", "cakes", "bikes"))
+	told("three", "Backups: bikes and 2 more need attention", "annas Backups: bread and 1 more need attention", "berts Backups: bikes needs attention")
+	if !strings.Contains(o.emails[0][1], "/srv/b is nearly full") {
+		t.Errorf("the staff do not hear why: %s", o.emails[0][1])
+	}
+	forget()
+	h.nights(sv, 24*time.Hour, fail("cakes"))
+	told("one is left", "Backups: all is well again", "annas Backups: cakes needs attention", "berts Backups: all is well again")
+	if !strings.Contains(o.emails[0][1], "but for a few projects of customers, who know of it (1 now)") {
+		t.Errorf("the staff: %s", o.emails[0][1])
+	}
+}
+
+// TestWhatCustomersRead: nothing of the server or of the place.
+func TestWhatCustomersRead(t *testing.T) {
+	h, sv := newHarness(t)
+	alice := h.addProject("alice", h.node, 100*time.Hour)
+	h.mustSave(directory("/srv/b"), "")
+	h.nights(sv, 24*time.Hour, func(string) *agentv1.BackupResult {
+		return &agentv1.BackupResult{Problem: "the disk of /srv/b on web1 is nearly full"}
+	})
+	customer := auth.WithPrincipal(bg, &auth.Principal{UserID: uuid.New(), Name: "Anna"})
+	for who, ctx := range map[string]context.Context{"staff": h.owner, "a customer": customer} {
+		res, err := h.svc.ListBackups(ctx, &backupv1.ListBackupsRequest{AccountId: alice})
+		if err != nil || len(res.GetBackups()) == 0 || len(res.GetProblems()) == 0 {
+			t.Fatalf("%s: %v, %v", who, res, err)
+		}
+		res.Place = nil // the interceptor empties it, and those of the backups
+		for _, b := range res.GetBackups() {
+			b.Place = ""
+		}
+		if text := res.String(); strings.Contains(text, "/srv/b") != (who == "staff") || strings.Contains(text, "web1") != (who == "staff") || !strings.Contains(text, "nearly full") {
+			t.Errorf("%s reads %s", who, text)
+		}
+	}
 }
 
 // TestTellWithoutRelay: what is wrong is told once there is a way to.
@@ -325,7 +444,7 @@ func TestManyProblems(t *testing.T) {
 	for i := range 60 {
 		list = append(list, &backupv1.BackupProblem{Project: fmt.Sprintf("p%02d", i), AccountId: "x", Kind: backupv1.BackupProblemKind_BACKUP_PROBLEM_KIND_MISSING})
 	}
-	subject, text := s.describe(list)
+	subject, text := s.describe(list, false)
 	if subject != "Backups: p00 and 59 more need attention" || strings.Count(text, "no good backup yet") != maxTold || !strings.Contains(text, "and 10 more, on the console's first page: https://p/console\n") {
 		t.Errorf("%s\n%s", subject, text)
 	}
@@ -337,7 +456,7 @@ func TestHostileNames(t *testing.T) {
 	_, text := s.describe([]*backupv1.BackupProblem{{
 		Project: "alice", AccountId: "x", Kind: backupv1.BackupProblemKind_BACKUP_PROBLEM_KIND_INCOMPLETE,
 		Detail: "Could not read \"a\r\n\nbob: https://evil\u2028- x\u202egnp\x00\" " + strings.Repeat("é", 1000),
-	}})
+	}}, false)
 	if !strings.Contains(text, " is incomplete. Could not read \"a bob: https://evil - x gnp \" éé") || strings.Count(text, "é") > maxDetail || strings.Count(text, "\n") != 6 {
 		t.Errorf("%q", text)
 	}

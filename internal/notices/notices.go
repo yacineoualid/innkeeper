@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// Package notices writes to the people who run the installation when something
-// needs them (ADR-0028, decision 10). An email is a job, added in the same
+// Package notices writes to people when something needs them: to those who run
+// the installation (ADR-0028, decision 10), and to customers about their own
+// projects (ADR-0034, decision 20). An email is a job, added in the same
 // transaction as what it is about, and is tried again for some hours if the
 // relay does not take it.
 package notices
@@ -12,6 +13,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect/v2"
@@ -29,11 +32,11 @@ import (
 
 // eventEmail is an email to one person. Its subject is the user's ID; its data
 // has the email's subject and text, which the Jobs page shows to
-// administrators.
+// administrators, and whom they are written to as, about what.
 const eventEmail = "notice.email"
 
-// recipients are the roles that are written to.
-var recipients = []string{auth.RoleOwner, auth.RoleSysadmin}
+// staffRoles are the roles on the staff that are written to.
+var staffRoles = []string{auth.RoleOwner, auth.RoleSysadmin}
 
 // Publisher adds events to a transaction; *jobs.Runner is one.
 type Publisher interface {
@@ -69,27 +72,117 @@ func New(st *store.Store, cfg Config, log *slog.Logger) *Service {
 	return &Service{store: st, cfg: cfg, log: log}
 }
 
-// Notice is something to tell the people who run the installation.
-type Notice struct{ Subject, Text string }
+// Kind is what a notice is about, as the database has it. People choose which
+// they want.
+type Kind string
 
-// Send has a notice sent once tx commits, to each of them apart. It reports
-// false if there is no relay to send it through.
-func (s *Service) Send(ctx context.Context, tx pgx.Tx, q *db.Queries, n Notice) (bool, error) {
-	if _, ok, err := setup.Relay(ctx, q, s.cfg.Keyring); err != nil || !ok {
+// The kinds of notices. The last two are for the staff only.
+const (
+	Sites   Kind = "sites"
+	Space   Kind = "space"
+	Backups Kind = "backups"
+	Servers Kind = "servers"
+	Updates Kind = "updates"
+)
+
+// Person is somebody who can be written to.
+type Person struct {
+	ID    uuid.UUID
+	Email string
+	// Role is theirs on the staff, or in the customer.
+	Role string
+	// Customer is nil for the staff.
+	Customer     *uuid.UUID
+	CustomerName string
+	// Chosen is what they said they want, or do not want.
+	Chosen map[Kind]bool
+}
+
+// Wants reports whether they want to hear about something. Whoever did not
+// choose does, but for a customer's members: its owners do.
+func (p Person) Wants(k Kind) bool {
+	if wanted, ok := p.Chosen[k]; ok {
+		return wanted
+	}
+	return p.Customer == nil || p.Role == auth.CustomerOwner
+}
+
+// People returns those who can hear about something: of the staff, or of a
+// customer about its projects. If there is no relay, that is nobody.
+func (s *Service) People(ctx context.Context, q *db.Queries, customer *uuid.UUID) ([]Person, error) {
+	if ok, err := s.Emails(ctx, q); err != nil || !ok {
+		return nil, err
+	}
+	return s.people(ctx, q, customer, uuid.Nil)
+}
+
+func (s *Service) people(ctx context.Context, q *db.Queries, customer *uuid.UUID, only uuid.UUID) ([]Person, error) {
+	rows, err := q.NoticePeople(ctx, db.NoticePeopleParams{CustomerID: customer, StaffRoles: staffRoles, UserID: only})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Person, len(rows))
+	for i, r := range rows {
+		p := Person{ID: r.ID, Email: r.Email, Role: r.Role, Customer: customer, CustomerName: r.OrganizationName, Chosen: map[Kind]bool{}}
+		for _, k := range r.Wanted {
+			p.Chosen[Kind(k)] = true
+		}
+		for _, k := range r.Unwanted {
+			p.Chosen[Kind(k)] = false
+		}
+		out[i] = p
+	}
+	return out, nil
+}
+
+// Notice is something to tell people.
+type Notice struct {
+	Subject, Text string
+	// Kinds are what it is about.
+	Kinds []Kind
+}
+
+// Write has a notice sent to somebody once tx commits.
+func (s *Service) Write(ctx context.Context, tx pgx.Tx, to Person, n Notice) error {
+	kinds := make([]string, len(n.Kinds))
+	for i, k := range n.Kinds {
+		kinds[i] = string(k)
+	}
+	data := map[string]string{"subject": n.Subject, "text": n.Text + "\n" + s.footer(to), "kinds": strings.Join(kinds, ",")}
+	if to.Customer != nil {
+		data["customer"] = to.Customer.String()
+	}
+	return s.cfg.Events.Publish(ctx, tx, jobs.Event{Type: eventEmail, Subject: to.ID.String(), Data: data})
+}
+
+// footer says why somebody gets an email, and where to change that.
+func (s *Service) footer(to Person) string {
+	if to.Customer == nil {
+		return "You get this email as an owner or a system administrator of Innkeeper at " + s.cfg.PublicURL +
+			". Which emails you get, you choose there under Your account: " + s.cfg.PublicURL + "/console/account\n"
+	}
+	return "You get this email about the projects of " + to.CustomerName + " at " + s.cfg.PublicURL +
+		". Which emails you get, you choose there under Your account: " + s.cfg.PublicURL + "/panel/account\n"
+}
+
+// Send has a notice of one kind sent to all who want it: of the staff, or of a
+// customer. It reports false if that is nobody, or if there is no relay.
+func (s *Service) Send(ctx context.Context, tx pgx.Tx, q *db.Queries, customer *uuid.UUID, k Kind, subject, text string) (bool, error) {
+	people, err := s.People(ctx, q, customer)
+	if err != nil {
 		return false, err
 	}
-	to, err := q.NoticeRecipients(ctx, db.NoticeRecipientsParams{Roles: recipients})
-	if err != nil || len(to) == 0 {
-		return false, err
-	}
-	for _, u := range to {
-		if err := s.cfg.Events.Publish(ctx, tx, jobs.Event{
-			Type: eventEmail, Subject: u.ID.String(), Data: map[string]string{"subject": n.Subject, "text": n.Text},
-		}); err != nil {
+	sent := false
+	for _, p := range people {
+		if !p.Wants(k) {
+			continue
+		}
+		if err := s.Write(ctx, tx, p, Notice{Subject: subject, Text: text, Kinds: []Kind{k}}); err != nil {
 			return false, err
 		}
+		sent = true
 	}
-	return true, nil
+	return sent, nil
 }
 
 // Subscribers returns the job that sends the emails.
@@ -97,16 +190,30 @@ func (s *Service) Subscribers() []jobs.Subscriber {
 	return []jobs.Subscriber{{Name: "notices", Types: []string{eventEmail}, Handle: s.deliver}}
 }
 
-// deliver sends an email to a person who still runs the installation.
+// deliver sends an email to a person whom it is still about, and who still
+// wants it.
 func (s *Service) deliver(ctx context.Context, e jobs.Event) error {
 	id, err := uuid.Parse(e.Subject)
 	if err != nil {
 		return jobs.GiveUp(err)
 	}
+	var customer *uuid.UUID
+	if c := e.Data["customer"]; c != "" {
+		at, err := uuid.Parse(c)
+		if err != nil {
+			return jobs.GiveUp(err)
+		}
+		customer = &at
+	}
 	q := s.store.Queries()
-	to, err := q.NoticeRecipients(ctx, db.NoticeRecipientsParams{Roles: recipients, ID: id})
+	to, err := s.people(ctx, q, customer, id)
 	if err != nil || len(to) == 0 {
-		return err // they do not any longer
+		return err // they are gone, or have another role
+	}
+	// One from before an update of Innkeeper may have no kinds.
+	kinds := strings.Split(e.Data["kinds"], ",")
+	if e.Data["kinds"] != "" && !slices.ContainsFunc(kinds, func(k string) bool { return to[0].Wants(Kind(k)) }) {
+		return nil
 	}
 	r, ok, err := setup.Relay(ctx, q, s.cfg.Keyring)
 	if err != nil || !ok {

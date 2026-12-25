@@ -68,9 +68,18 @@ UPDATE alerts SET ended_at = @now::timestamptz, end_told = (told_at IS NULL) WHE
 -- name: DeleteOldAlerts :exec
 DELETE FROM alerts WHERE ended_at < @before::timestamptz;
 
+-- name: AlertAudiences :many
+-- Who is to hear about alerts: customers, and the staff if it is NULL.
+SELECT DISTINCT pa.customer_id
+FROM alerts a
+LEFT JOIN sites s ON s.id = a.site_id
+LEFT JOIN project_audiences pa ON pa.account_id = COALESCE(a.account_id, s.account_id)
+WHERE a.ended_at IS NULL OR NOT a.end_told;
+
 -- name: AlertsToTell :many
 -- What is wrong, and what is over and was told, with how often people were told
--- of the same thing lately.
+-- of the same thing lately. That is about a customer's projects, or without
+-- customer_id about the servers and the host's own.
 SELECT a.*, n.name AS server, s.name AS site, p.id AS project_id, p.name AS project, (
         SELECT count(*) FROM alerts o
         WHERE o.kind = a.kind AND o.subject = a.subject AND o.node_id = a.node_id AND o.id <> a.id
@@ -80,7 +89,8 @@ FROM alerts a
 JOIN nodes n ON n.id = a.node_id
 LEFT JOIN sites s ON s.id = a.site_id
 LEFT JOIN hosting_accounts p ON p.id = COALESCE(a.account_id, s.account_id)
-WHERE a.ended_at IS NULL OR NOT a.end_told
+LEFT JOIN project_audiences pa ON pa.account_id = p.id
+WHERE (a.ended_at IS NULL OR NOT a.end_told) AND pa.customer_id IS NOT DISTINCT FROM sqlc.narg('customer_id')::uuid
 ORDER BY a.grave DESC, a.began_at, a.id;
 
 -- name: SetAlertsTold :exec

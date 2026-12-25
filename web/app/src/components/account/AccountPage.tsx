@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { EmailChoices } from "./EmailChoices.tsx";
 import { PasskeyList } from "./PasskeyList.tsx";
 import { Places } from "./Places.tsx";
 import { SessionList } from "./SessionList.tsx";
@@ -12,6 +13,7 @@ export function AccountPage() {
       <PasskeyList />
       <SessionList />
       <Places />
+      <EmailChoices />
     </div>
   );
 }

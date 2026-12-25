@@ -61,8 +61,8 @@ type Config struct {
 	Client *http.Client
 	// Now is the clock.
 	Now func() time.Time
-	// Notify writes to those who run the installation once tx commits, and
-	// reports false if it has no way to; nil never does.
+	// Notify writes to those of the staff who want to hear of updates once tx
+	// commits, and reports false if it has no way to; nil never does.
 	Notify func(ctx context.Context, tx pgx.Tx, q *db.Queries, subject, text string) (bool, error)
 	// PublicURL is the panel's address, for links in what it writes.
 	PublicURL string
@@ -246,7 +246,7 @@ func (s *Service) tell(ctx context.Context) error {
 		if len(mends) == 0 {
 			return nil
 		}
-		n, err := q.LockNotice(ctx, topic)
+		n, err := q.LockNotice(ctx, db.LockNoticeParams{Topic: topic})
 		if err != nil {
 			return err
 		}
@@ -279,8 +279,7 @@ func (s *Service) write(r *release.Release, mends []string) (subject, text strin
 		b.WriteString("- " + m + "\n")
 	}
 	fmt.Fprintf(&b, "\nWhat else it changes, and how to update: %s/console/updates\n\n"+
-		"You get one email a week until you have updated.\n"+
-		"You get this email as an owner or a system administrator of Innkeeper at %s.\n", s.cfg.PublicURL, s.cfg.PublicURL)
+		"You get one email a week until you have updated.\n", s.cfg.PublicURL)
 	return subject, b.String()
 }
 

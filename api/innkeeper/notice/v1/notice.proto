@@ -1,0 +1,71 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.notice.v1;
+
+import "innkeeper/options/v1/options.proto";
+
+// NoticeService has what each person wants to get emails about (ADR-0034,
+// decision 20). Emails about one's own account always come.
+service NoticeService {
+  // ListNoticeChoices returns the caller's own, for each place where there is
+  // something to choose: the host, for owners and system administrators, and
+  // the customers that they are in.
+  rpc ListNoticeChoices(ListNoticeChoicesRequest) returns (ListNoticeChoicesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.access) = ACCESS_SIGNED_IN;
+  }
+  // SetNoticeChoice changes one of them.
+  rpc SetNoticeChoice(SetNoticeChoiceRequest) returns (SetNoticeChoiceResponse) {
+    option (innkeeper.options.v1.access) = ACCESS_SIGNED_IN;
+  }
+}
+
+// NoticeKind is what an email is about.
+enum NoticeKind {
+  NOTICE_KIND_UNSPECIFIED = 0;
+  // A site that does not work, or a certificate that could not be renewed.
+  NOTICE_KIND_SITES = 1;
+  // A project that has used up its disk space.
+  NOTICE_KIND_SPACE = 2;
+  // A backup that failed.
+  NOTICE_KIND_BACKUPS = 3;
+  // A server that is away or full, or a service that does not run. Only for
+  // the staff.
+  NOTICE_KIND_SERVERS = 4;
+  // A security problem of this version, and updates that failed. Only for the
+  // staff.
+  NOTICE_KIND_UPDATES = 5;
+}
+
+message ListNoticeChoicesRequest {}
+
+message ListNoticeChoicesResponse {
+  repeated NoticePlace places = 1;
+  // Whether there is an email relay.
+  bool emails = 2;
+}
+
+// NoticePlace is what somebody can hear about, and why.
+message NoticePlace {
+  // Empty for the host.
+  string customer_id = 1;
+  // The customer's name; empty for the host.
+  string customer_name = 2;
+  repeated NoticeChoice choices = 3;
+}
+
+message NoticeChoice {
+  NoticeKind kind = 1;
+  bool wanted = 2;
+}
+
+message SetNoticeChoiceRequest {
+  // Empty for the host.
+  string customer_id = 1;
+  NoticeKind kind = 2;
+  bool wanted = 3;
+}
+
+message SetNoticeChoiceResponse {}

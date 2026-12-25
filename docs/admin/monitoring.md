@@ -68,7 +68,7 @@ The page of a server has the requests to all its sites together.
 
 ### Emails
 
-With an [email relay](setup-and-settings.md#email-relay), Innkeeper writes to all owners and system administrators
+With an [email relay](setup-and-settings.md#email-relay), Innkeeper writes to all owners and system administrators. About a customer's project it writes to [the customer's people](customers.md#who-gets-which-emails) instead. Everybody chooses which emails they get, under **Your account**. You get one
 
 - when something begins or gets worse, half a minute later, so that what happens together is in one email. There are at least five minutes between two;
 - once a day while it lasts;

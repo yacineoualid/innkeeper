@@ -12,6 +12,35 @@ import (
 	"github.com/google/uuid"
 )
 
+const alertAudiences = `-- name: AlertAudiences :many
+SELECT DISTINCT pa.customer_id
+FROM alerts a
+LEFT JOIN sites s ON s.id = a.site_id
+LEFT JOIN project_audiences pa ON pa.account_id = COALESCE(a.account_id, s.account_id)
+WHERE a.ended_at IS NULL OR NOT a.end_told
+`
+
+// Who is to hear about alerts: customers, and the staff if it is NULL.
+func (q *Queries) AlertAudiences(ctx context.Context) ([]*uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, alertAudiences)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []*uuid.UUID{}
+	for rows.Next() {
+		var customer_id *uuid.UUID
+		if err := rows.Scan(&customer_id); err != nil {
+			return nil, err
+		}
+		items = append(items, customer_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const alertsToTell = `-- name: AlertsToTell :many
 SELECT a.id, a.kind, a.subject, a.node_id, a.site_id, a.grave, a.summary, a.began_at, a.ended_at, a.told_at, a.told_grave, a.end_told, a.account_id, n.name AS server, s.name AS site, p.id AS project_id, p.name AS project, (
         SELECT count(*) FROM alerts o
@@ -22,9 +51,15 @@ FROM alerts a
 JOIN nodes n ON n.id = a.node_id
 LEFT JOIN sites s ON s.id = a.site_id
 LEFT JOIN hosting_accounts p ON p.id = COALESCE(a.account_id, s.account_id)
-WHERE a.ended_at IS NULL OR NOT a.end_told
+LEFT JOIN project_audiences pa ON pa.account_id = p.id
+WHERE (a.ended_at IS NULL OR NOT a.end_told) AND pa.customer_id IS NOT DISTINCT FROM $2::uuid
 ORDER BY a.grave DESC, a.began_at, a.id
 `
+
+type AlertsToTellParams struct {
+	Since      time.Time
+	CustomerID *uuid.UUID
+}
 
 type AlertsToTellRow struct {
 	ID        uuid.UUID
@@ -48,9 +83,10 @@ type AlertsToTellRow struct {
 }
 
 // What is wrong, and what is over and was told, with how often people were told
-// of the same thing lately.
-func (q *Queries) AlertsToTell(ctx context.Context, since time.Time) ([]AlertsToTellRow, error) {
-	rows, err := q.db.Query(ctx, alertsToTell, since)
+// of the same thing lately. That is about a customer's projects, or without
+// customer_id about the servers and the host's own.
+func (q *Queries) AlertsToTell(ctx context.Context, arg AlertsToTellParams) ([]AlertsToTellRow, error) {
+	rows, err := q.db.Query(ctx, alertsToTell, arg.Since, arg.CustomerID)
 	if err != nil {
 		return nil, err
 	}

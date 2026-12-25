@@ -14,6 +14,8 @@ import (
 	"log/slog"
 	"net/netip"
 	"net/url"
+	"slices"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect/v2"
@@ -58,7 +60,7 @@ type Config struct {
 	Projects Projects
 	// Notify writes to those who run the installation once tx commits, and
 	// reports false if it has no way to; nil never does.
-	Notify func(ctx context.Context, tx pgx.Tx, q *db.Queries, subject, text string) (bool, error)
+	Notify func(ctx context.Context, tx pgx.Tx, q *db.Queries, customer *uuid.UUID, subject, text string) (bool, error)
 	// PublicURL is the panel's address, for links in what it writes.
 	PublicURL string
 	// DumpDatabase writes Innkeeper's own database to a new file, for the
@@ -190,6 +192,13 @@ func (s *Service) ListBackups(ctx context.Context, req *backupv1.ListBackupsRequ
 		return nil, s.fail(ctx, "read the place for backups", err)
 	}
 	out := &backupv1.ListBackupsResponse{Nightly: a.NightlyBackups}
+	if by, ok := auth.PrincipalFrom(ctx); !ok || !by.Can(auth.PermHostingRead) {
+		n, err := q.GetNode(ctx, a.NodeID)
+		if err != nil {
+			return nil, s.fail(ctx, "read the project's server", err)
+		}
+		defer func() { forCustomer(out, rows, p, n.Name) }()
+	}
 	for _, r := range rows {
 		out.Backups = append(out.Backups, backupMessage(r))
 	}
@@ -218,6 +227,43 @@ func (s *Service) ListBackups(ctx context.Context, req *backupv1.ListBackupsRequ
 		out.StoredBytes, out.Damage = uint64(repo.StoredBytes), repo.Damage //nolint:gosec // a size
 	}
 	return out, nil
+}
+
+// forCustomer takes the names of servers and of places for backups out of what
+// a server said went wrong, for those who are not on the staff.
+func forCustomer(out *backupv1.ListBackupsResponse, rows []db.ListBackupsRow, p *place, server string) {
+	hide := []string{server}
+	add := func(directory, endpoint, bucket string) {
+		hide = append(hide, directory, endpoint, bucket)
+		if u, err := url.Parse(endpoint); err == nil {
+			hide = append(hide, u.Host)
+		}
+	}
+	for _, r := range rows {
+		add(r.Directory, r.Endpoint, r.Bucket)
+	}
+	if p != nil {
+		at := location(p.answers)
+		add(at.Directory, at.Endpoint, at.Bucket)
+	}
+	hide = slices.DeleteFunc(hide, func(s string) bool { return s == "" })
+	// The longest first, as an endpoint has its host in it.
+	slices.SortFunc(hide, func(a, b string) int { return len(b) - len(a) })
+	pairs := make([]string, 0, 2*len(hide))
+	for _, s := range hide {
+		pairs = append(pairs, s, "…")
+	}
+	clean := strings.NewReplacer(pairs...).Replace
+	for _, b := range out.GetBackups() {
+		b.Problem = clean(b.GetProblem())
+	}
+	for _, r := range out.GetRestores() {
+		r.Problem = clean(r.GetProblem())
+	}
+	for _, w := range out.GetProblems() {
+		w.Detail = clean(w.GetDetail())
+	}
+	out.Damage = clean(out.GetDamage())
 }
 
 func backupMessage(r db.ListBackupsRow) *backupv1.Backup {
