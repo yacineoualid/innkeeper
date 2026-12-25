@@ -10,12 +10,14 @@ import (
 	"io/fs"
 	"log/slog"
 	"maps"
+	"math"
 	"os"
 	"path/filepath"
 	"runtime"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -57,6 +59,18 @@ type dbShare struct {
 	// put writes to a file of the kernel's.
 	put     func(path, value string) error
 	servers []*sharedServer
+
+	mu sync.Mutex
+	// full are the accounts whose connections to a server were all in use, since
+	// somebody asked.
+	full map[string]fullShare
+}
+
+// fullShare says for how long all connections of an account were in use, and how
+// many more were refused or closed.
+type fullShare struct {
+	last    time.Duration
+	refused uint64
 }
 
 // sharedServer is one database server.
@@ -75,8 +89,10 @@ type sharedServer struct {
 	held map[int]string
 	// tidy says that groups of an earlier run of the agent were looked for.
 	tidy bool
-	// counted is when connections were counted last.
+	// counted is when connections were counted last, and refused how many the
+	// server had refused then; -1 if that is not known.
 	counted time.Time
+	refused int64
 	// problem is what went wrong last, and told when that was logged.
 	problem string
 	told    time.Time
@@ -93,7 +109,7 @@ func newDBShare(engines map[string]Engine) *dbShare {
 		put: func(path, value string) error { return os.WriteFile(path, []byte(value), 0o600) },
 	}
 	for _, name := range slices.Sorted(maps.Keys(engines)) {
-		d.servers = append(d.servers, &sharedServer{name: engineName(name), engine: engines[name]})
+		d.servers = append(d.servers, &sharedServer{name: engineName(name), engine: engines[name], refused: -1})
 	}
 	return d
 }
@@ -195,10 +211,73 @@ func (d *dbShare) look(ctx context.Context, s *sharedServer, limits map[string]d
 	}
 	err = d.divide(s, conns, limits)
 	if count {
-		s.counted = now
-		err = errors.Join(err, endMore(ctx, s.watcher, conns, limits))
+		err = errors.Join(err, d.count(ctx, s, conns, limits, now))
 	}
 	return err
+}
+
+// count closes what accounts have more than they may, and notes whose connections
+// are all in use.
+func (d *dbShare) count(ctx context.Context, s *sharedServer, conns []database.Connection, limits map[string]dbLimits, now time.Time) error {
+	// What it is now it was since the last look, but for a time without looks.
+	since := min(now.Sub(s.counted), 2*countEvery)
+	s.counted = now
+	closed, err := endMore(ctx, s.watcher, conns, limits)
+	if err != nil {
+		return err
+	}
+	// The server only says how many it refused in all. They were of those who
+	// have as many as they may.
+	refused, known, err := s.watcher.Refused(ctx)
+	if err != nil {
+		s.close()
+		return err
+	}
+	more := uint64(0)
+	if known && s.refused >= 0 && refused > uint64(s.refused) {
+		more = refused - uint64(s.refused)
+	}
+	s.refused = -1
+	if known {
+		s.refused = int64(min(refused, math.MaxInt64)) //nolint:gosec // capped
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	for acct, list := range connectionsOf(conns, limits) {
+		if len(list) < int(limits[acct].connections) {
+			continue
+		}
+		if d.full == nil {
+			d.full = map[string]fullShare{}
+		}
+		f := d.full[acct]
+		f.last += since
+		f.refused += more + uint64(closed[acct]) //nolint:gosec // never negative
+		d.full[acct] = f
+	}
+	return nil
+}
+
+// takeFull returns the accounts whose connections were all in use since the last
+// call.
+func (d *dbShare) takeFull() map[string]fullShare {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	out := d.full
+	d.full = nil
+	return out
+}
+
+// connectionsOf returns the connections of the accounts that have a limit on
+// them. Temporary users are the database tools' and the backups'.
+func connectionsOf(conns []database.Connection, limits map[string]dbLimits) map[string][]database.Connection {
+	open := map[string][]database.Connection{}
+	for _, c := range conns {
+		if acct := c.Account(); !c.Helper && limits[acct].connections > 0 && !strings.HasPrefix(c.User, database.TemporaryPrefix) {
+			open[acct] = append(open[acct], c)
+		}
+	}
+	return open
 }
 
 // usage finds the service's group, and reads how much processor time it has used
@@ -222,7 +301,7 @@ func (d *dbShare) usage(ctx context.Context, s *sharedServer, now time.Time) (ui
 		b, err := os.ReadFile(filepath.Join(s.group, "cpu.stat"))
 		if errors.Is(err, fs.ErrNotExist) {
 			// It was stopped, or is another one by now.
-			s.group, s.asked = "", time.Time{}
+			s.group, s.asked, s.refused = "", time.Time{}, -1
 			s.close()
 			continue
 		}
@@ -367,17 +446,12 @@ func (s *sharedServer) close() {
 
 // endMore closes the newest connections of the accounts that have more than they
 // may, over all their users. Each user has the same limit besides, which the
-// server itself refuses more than; this is for accounts with several users.
-func endMore(ctx context.Context, w database.Watcher, conns []database.Connection, limits map[string]dbLimits) error {
-	open := map[string][]database.Connection{}
-	for _, c := range conns {
-		// Temporary users are the database tools' and the backups'.
-		if acct := c.Account(); !c.Helper && limits[acct].connections > 0 && !strings.HasPrefix(c.User, database.TemporaryPrefix) {
-			open[acct] = append(open[acct], c)
-		}
-	}
+// server itself refuses more than; this is for accounts with several users. It
+// returns how many it closed of each account.
+func endMore(ctx context.Context, w database.Watcher, conns []database.Connection, limits map[string]dbLimits) (map[string]int, error) {
 	var end []uint64
-	for acct, list := range open {
+	closed := map[string]int{}
+	for acct, list := range connectionsOf(conns, limits) {
 		most := int(limits[acct].connections)
 		if len(list) <= most {
 			continue
@@ -386,10 +460,11 @@ func endMore(ctx context.Context, w database.Watcher, conns []database.Connectio
 		for _, c := range list[most:] {
 			end = append(end, c.ID)
 		}
+		closed[acct] = len(list) - most
 	}
 	if len(end) == 0 {
-		return nil
+		return nil, nil
 	}
 	slices.Sort(end)
-	return w.End(ctx, end)
+	return closed, w.End(ctx, end)
 }

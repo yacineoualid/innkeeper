@@ -116,6 +116,8 @@ type TrafficReport struct {
 	Started int64 `json:"started"`
 	// Hosts are those of the routing table that had visitors.
 	Hosts map[string]Traffic `json:"hosts"`
+	// Busy is how many visitors found no place with Apache in time, by project.
+	Busy map[string]uint64 `json:"busy,omitempty"`
 }
 
 // Traffic returns what the edge counted.

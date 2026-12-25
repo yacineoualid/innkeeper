@@ -14,6 +14,7 @@ import (
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
+	"github.com/yacineoualid/innkeeper/internal/hosting/database"
 )
 
 const (
@@ -145,6 +146,12 @@ func newWorker(d *desired, reconcilers map[string]Reconciler, resync, retry time
 		w.metrics = newMetrics(d.ofKind)
 		if q, ok := reconcilers[QuotasKind].(*quotas); ok && q.projects != nil {
 			w.metrics.disk = q.projects.Uses
+		}
+		if a, ok := reconcilers[account.Kind].(*accounts); ok && a.outbound != nil {
+			w.metrics.sentBy = a.outbound.sent
+		}
+		if dbs, ok := reconcilers[database.Kind].(*databases); ok && dbs.share != nil {
+			w.metrics.full = dbs.share.takeFull
 		}
 	}
 	if a, ok := reconcilers[account.Kind].(*accounts); ok && a.restores != nil {

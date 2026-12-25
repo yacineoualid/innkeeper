@@ -94,6 +94,38 @@ func (q *Queries) InsertProjectLimit(ctx context.Context, arg InsertProjectLimit
 	return err
 }
 
+const latestProjectSample = `-- name: LatestProjectSample :one
+SELECT seconds, cpu, memory, processes, at FROM project_samples
+WHERE account_id = $1 AND minutes = 1 AND at >= $2
+ORDER BY at DESC LIMIT 1
+`
+
+type LatestProjectSampleParams struct {
+	AccountID uuid.UUID
+	Since     time.Time
+}
+
+type LatestProjectSampleRow struct {
+	Seconds   int32
+	Cpu       int64
+	Memory    int64
+	Processes int32
+	At        time.Time
+}
+
+func (q *Queries) LatestProjectSample(ctx context.Context, arg LatestProjectSampleParams) (LatestProjectSampleRow, error) {
+	row := q.db.QueryRow(ctx, latestProjectSample, arg.AccountID, arg.Since)
+	var i LatestProjectSampleRow
+	err := row.Scan(
+		&i.Seconds,
+		&i.Cpu,
+		&i.Memory,
+		&i.Processes,
+		&i.At,
+	)
+	return i, err
+}
+
 const limitsOfProjects = `-- name: LimitsOfProjects :many
 SELECT a.id AS account_id, l.kind, l.most, true AS own
 FROM hosting_accounts a JOIN project_limits l ON l.account_id = a.id
@@ -128,6 +160,115 @@ func (q *Queries) LimitsOfProjects(ctx context.Context, accountIds []uuid.UUID) 
 			&i.Kind,
 			&i.Most,
 			&i.Own,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const limitsReached = `-- name: LimitsReached :many
+SELECT m.account_id, COALESCE(sum(m.slowed), 0)::bigint AS slowed, COALESCE(sum(m.programs_ended), 0)::bigint AS programs_ended,
+    COALESCE(sum(m.programs_refused), 0)::bigint AS programs_refused, COALESCE(sum(m.visitors_refused), 0)::bigint AS visitors_refused,
+    COALESCE(sum(m.connections_full), 0)::bigint AS connections_full,
+    COALESCE(sum(m.connections_refused), 0)::bigint AS connections_refused, COALESCE(sum(m.network_sent), 0)::bigint AS network_sent
+FROM project_samples m
+WHERE m.account_id = ANY ($1::uuid[]) AND m.at >= $2
+    AND (m.minutes = 60 AND m.at < $3::timestamptz OR m.minutes = 1 AND m.at >= $3)
+GROUP BY m.account_id
+`
+
+type LimitsReachedParams struct {
+	AccountIds  []uuid.UUID
+	Since       time.Time
+	MinutesFrom time.Time
+}
+
+type LimitsReachedRow struct {
+	AccountID          uuid.UUID
+	Slowed             int64
+	ProgramsEnded      int64
+	ProgramsRefused    int64
+	VisitorsRefused    int64
+	ConnectionsFull    int64
+	ConnectionsRefused int64
+	NetworkSent        int64
+}
+
+// What projects reached of their limits since some time: from the hours up to
+// the last full one, and from the minutes after it, which the hours may not have
+// yet.
+func (q *Queries) LimitsReached(ctx context.Context, arg LimitsReachedParams) ([]LimitsReachedRow, error) {
+	rows, err := q.db.Query(ctx, limitsReached, arg.AccountIds, arg.Since, arg.MinutesFrom)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LimitsReachedRow{}
+	for rows.Next() {
+		var i LimitsReachedRow
+		if err := rows.Scan(
+			&i.AccountID,
+			&i.Slowed,
+			&i.ProgramsEnded,
+			&i.ProgramsRefused,
+			&i.VisitorsRefused,
+			&i.ConnectionsFull,
+			&i.ConnectionsRefused,
+			&i.NetworkSent,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const limitsThatHarmed = `-- name: LimitsThatHarmed :many
+SELECT a.id, a.name, a.node_id, sum(m.programs_ended)::bigint AS programs_ended, sum(m.visitors_refused)::bigint AS visitors_refused,
+    sum(m.connections_refused)::bigint AS connections_refused, max(m.at)::timestamptz AS last_at
+FROM project_samples m JOIN hosting_accounts a ON a.id = m.account_id
+WHERE m.minutes = 1 AND m.at >= $1 AND (m.programs_ended > 0 OR m.visitors_refused > 0 OR m.connections_refused > 0)
+    AND a.removed_at IS NULL
+GROUP BY a.id
+`
+
+type LimitsThatHarmedRow struct {
+	ID                 uuid.UUID
+	Name               string
+	NodeID             uuid.UUID
+	ProgramsEnded      int64
+	VisitorsRefused    int64
+	ConnectionsRefused int64
+	LastAt             time.Time
+}
+
+// The projects whose limits did harm since some time, and when that was last. Of
+// the last two days, all minutes are kept.
+func (q *Queries) LimitsThatHarmed(ctx context.Context, since time.Time) ([]LimitsThatHarmedRow, error) {
+	rows, err := q.db.Query(ctx, limitsThatHarmed, since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LimitsThatHarmedRow{}
+	for rows.Next() {
+		var i LimitsThatHarmedRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.NodeID,
+			&i.ProgramsEnded,
+			&i.VisitorsRefused,
+			&i.ConnectionsRefused,
+			&i.LastAt,
 		); err != nil {
 			return nil, err
 		}
@@ -327,6 +468,27 @@ type SetProjectPlanParams struct {
 func (q *Queries) SetProjectPlan(ctx context.Context, arg SetProjectPlanParams) error {
 	_, err := q.db.Exec(ctx, setProjectPlan, arg.PlanID, arg.ID)
 	return err
+}
+
+const sitesSent = `-- name: SitesSent :one
+SELECT COALESCE(sum(m.sent), 0)::bigint AS sent
+FROM site_samples m JOIN sites s ON s.id = m.site_id
+WHERE s.account_id = $1 AND m.at >= $2
+    AND (m.minutes = 60 AND m.at < $3::timestamptz OR m.minutes = 1 AND m.at >= $3)
+`
+
+type SitesSentParams struct {
+	AccountID   uuid.UUID
+	Since       time.Time
+	MinutesFrom time.Time
+}
+
+// What the edge sent to the visitors of a project's sites since some time.
+func (q *Queries) SitesSent(ctx context.Context, arg SitesSentParams) (int64, error) {
+	row := q.db.QueryRow(ctx, sitesSent, arg.AccountID, arg.Since, arg.MinutesFrom)
+	var sent int64
+	err := row.Scan(&sent)
+	return sent, err
 }
 
 const updatePlan = `-- name: UpdatePlan :exec

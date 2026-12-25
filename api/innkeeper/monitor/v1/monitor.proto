@@ -63,6 +63,9 @@ enum AlertKind {
   // A project has used nearly all of its disk space, or all of it; the subject
   // is its name.
   ALERT_KIND_PROJECT = 6;
+  // A limit of a project that did harm in the last day: visitors who were turned
+  // away, programs that were ended, connections to databases that were refused.
+  ALERT_KIND_LIMIT = 7;
 }
 
 // TimeRange is how far back to look, from now.

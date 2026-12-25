@@ -6,6 +6,7 @@ package innkeeper.hosting.v1;
 
 import "google/protobuf/timestamp.proto";
 import "innkeeper/options/v1/options.proto";
+import "innkeeper/plan/v1/plan.proto";
 
 // HostingService manages hosting accounts: Linux users with resource
 // limits on web servers (ADR-0013).
@@ -130,6 +131,8 @@ message Account {
   // Its plan (innkeeper.plan.v1); empty for a project with limits of its own.
   string plan_id = 19 [(innkeeper.options.v1.names) = NAMES_PUBLIC];
   string plan_name = 20;
+  // The limits that it reached in the last day, for the staff's list.
+  repeated innkeeper.plan.v1.LimitKind reached = 21;
 }
 
 // Server is a web server that can take new accounts.

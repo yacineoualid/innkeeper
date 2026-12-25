@@ -10,6 +10,7 @@ package hostingv1
 
 import (
 	_ "github.com/yacineoualid/innkeeper/gen/go/innkeeper/options/v1"
+	v1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/plan/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -293,8 +294,10 @@ type Account struct {
 	// What the caller may do in it, such as "hosting.manage".
 	Permissions []string `protobuf:"bytes,18,rep,name=permissions,proto3" json:"permissions,omitempty"`
 	// Its plan (innkeeper.plan.v1); empty for a project with limits of its own.
-	PlanId        string `protobuf:"bytes,19,opt,name=plan_id,json=planId,proto3" json:"plan_id,omitempty"`
-	PlanName      string `protobuf:"bytes,20,opt,name=plan_name,json=planName,proto3" json:"plan_name,omitempty"`
+	PlanId   string `protobuf:"bytes,19,opt,name=plan_id,json=planId,proto3" json:"plan_id,omitempty"`
+	PlanName string `protobuf:"bytes,20,opt,name=plan_name,json=planName,proto3" json:"plan_name,omitempty"`
+	// The limits that it reached in the last day, for the staff's list.
+	Reached       []v1.LimitKind `protobuf:"varint,21,rep,packed,name=reached,proto3,enum=innkeeper.plan.v1.LimitKind" json:"reached,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -467,6 +470,13 @@ func (x *Account) GetPlanName() string {
 		return x.PlanName
 	}
 	return ""
+}
+
+func (x *Account) GetReached() []v1.LimitKind {
+	if x != nil {
+		return x.Reached
+	}
+	return nil
 }
 
 // Server is a web server that can take new accounts.
@@ -1077,7 +1087,7 @@ var File_innkeeper_hosting_v1_hosting_proto protoreflect.FileDescriptor
 
 const file_innkeeper_hosting_v1_hosting_proto_rawDesc = "" +
 	"\n" +
-	"\"innkeeper/hosting/v1/hosting.proto\x12\x14innkeeper.hosting.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\"\x9d\x01\n" +
+	"\"innkeeper/hosting/v1/hosting.proto\x12\x14innkeeper.hosting.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1cinnkeeper/plan/v1/plan.proto\"\x9d\x01\n" +
 	"\x06Limits\x12\x1f\n" +
 	"\vcpu_percent\x18\x01 \x01(\rR\n" +
 	"cpuPercent\x12!\n" +
@@ -1092,7 +1102,7 @@ const file_innkeeper_hosting_v1_hosting_proto_rawDesc = "" +
 	"\x05files\x18\x02 \x01(\x04R\x05files\x12\x1f\n" +
 	"\vfiles_limit\x18\x03 \x01(\x04R\n" +
 	"filesLimit\x12*\n" +
-	"\x02at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\"\xd4\x05\n" +
+	"\x02at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\"\x8c\x06\n" +
 	"\aAccount\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x10\n" +
@@ -1117,7 +1127,8 @@ const file_innkeeper_hosting_v1_hosting_proto_rawDesc = "" +
 	"\rcustomer_name\x18\x11 \x01(\tR\fcustomerName\x12 \n" +
 	"\vpermissions\x18\x12 \x03(\tR\vpermissions\x12\x1d\n" +
 	"\aplan_id\x18\x13 \x01(\tB\x04\x98\xf4\x18\vR\x06planId\x12\x1b\n" +
-	"\tplan_name\x18\x14 \x01(\tR\bplanName\"\x83\x01\n" +
+	"\tplan_name\x18\x14 \x01(\tR\bplanName\x126\n" +
+	"\areached\x18\x15 \x03(\x0e2\x1c.innkeeper.plan.v1.LimitKindR\areached\"\x83\x01\n" +
 	"\x06Server\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
@@ -1205,6 +1216,7 @@ var file_innkeeper_hosting_v1_hosting_proto_goTypes = []any{
 	(*KeepAccountRequest)(nil),    // 13: innkeeper.hosting.v1.KeepAccountRequest
 	(*KeepAccountResponse)(nil),   // 14: innkeeper.hosting.v1.KeepAccountResponse
 	(*timestamppb.Timestamp)(nil), // 15: google.protobuf.Timestamp
+	(v1.LimitKind)(0),             // 16: innkeeper.plan.v1.LimitKind
 }
 var file_innkeeper_hosting_v1_hosting_proto_depIdxs = []int32{
 	15, // 0: innkeeper.hosting.v1.AccountDisk.at:type_name -> google.protobuf.Timestamp
@@ -1213,28 +1225,29 @@ var file_innkeeper_hosting_v1_hosting_proto_depIdxs = []int32{
 	15, // 3: innkeeper.hosting.v1.Account.created_at:type_name -> google.protobuf.Timestamp
 	15, // 4: innkeeper.hosting.v1.Account.updated_at:type_name -> google.protobuf.Timestamp
 	2,  // 5: innkeeper.hosting.v1.Account.disk:type_name -> innkeeper.hosting.v1.AccountDisk
-	3,  // 6: innkeeper.hosting.v1.ListAccountsResponse.accounts:type_name -> innkeeper.hosting.v1.Account
-	4,  // 7: innkeeper.hosting.v1.ListAccountsResponse.servers:type_name -> innkeeper.hosting.v1.Server
-	1,  // 8: innkeeper.hosting.v1.ListAccountsResponse.default_limits:type_name -> innkeeper.hosting.v1.Limits
-	1,  // 9: innkeeper.hosting.v1.CreateAccountRequest.limits:type_name -> innkeeper.hosting.v1.Limits
-	3,  // 10: innkeeper.hosting.v1.CreateAccountResponse.account:type_name -> innkeeper.hosting.v1.Account
-	1,  // 11: innkeeper.hosting.v1.UpdateAccountRequest.limits:type_name -> innkeeper.hosting.v1.Limits
-	3,  // 12: innkeeper.hosting.v1.UpdateAccountResponse.account:type_name -> innkeeper.hosting.v1.Account
-	5,  // 13: innkeeper.hosting.v1.HostingService.ListAccounts:input_type -> innkeeper.hosting.v1.ListAccountsRequest
-	7,  // 14: innkeeper.hosting.v1.HostingService.CreateAccount:input_type -> innkeeper.hosting.v1.CreateAccountRequest
-	9,  // 15: innkeeper.hosting.v1.HostingService.UpdateAccount:input_type -> innkeeper.hosting.v1.UpdateAccountRequest
-	11, // 16: innkeeper.hosting.v1.HostingService.RemoveAccount:input_type -> innkeeper.hosting.v1.RemoveAccountRequest
-	13, // 17: innkeeper.hosting.v1.HostingService.KeepAccount:input_type -> innkeeper.hosting.v1.KeepAccountRequest
-	6,  // 18: innkeeper.hosting.v1.HostingService.ListAccounts:output_type -> innkeeper.hosting.v1.ListAccountsResponse
-	8,  // 19: innkeeper.hosting.v1.HostingService.CreateAccount:output_type -> innkeeper.hosting.v1.CreateAccountResponse
-	10, // 20: innkeeper.hosting.v1.HostingService.UpdateAccount:output_type -> innkeeper.hosting.v1.UpdateAccountResponse
-	12, // 21: innkeeper.hosting.v1.HostingService.RemoveAccount:output_type -> innkeeper.hosting.v1.RemoveAccountResponse
-	14, // 22: innkeeper.hosting.v1.HostingService.KeepAccount:output_type -> innkeeper.hosting.v1.KeepAccountResponse
-	18, // [18:23] is the sub-list for method output_type
-	13, // [13:18] is the sub-list for method input_type
-	13, // [13:13] is the sub-list for extension type_name
-	13, // [13:13] is the sub-list for extension extendee
-	0,  // [0:13] is the sub-list for field type_name
+	16, // 6: innkeeper.hosting.v1.Account.reached:type_name -> innkeeper.plan.v1.LimitKind
+	3,  // 7: innkeeper.hosting.v1.ListAccountsResponse.accounts:type_name -> innkeeper.hosting.v1.Account
+	4,  // 8: innkeeper.hosting.v1.ListAccountsResponse.servers:type_name -> innkeeper.hosting.v1.Server
+	1,  // 9: innkeeper.hosting.v1.ListAccountsResponse.default_limits:type_name -> innkeeper.hosting.v1.Limits
+	1,  // 10: innkeeper.hosting.v1.CreateAccountRequest.limits:type_name -> innkeeper.hosting.v1.Limits
+	3,  // 11: innkeeper.hosting.v1.CreateAccountResponse.account:type_name -> innkeeper.hosting.v1.Account
+	1,  // 12: innkeeper.hosting.v1.UpdateAccountRequest.limits:type_name -> innkeeper.hosting.v1.Limits
+	3,  // 13: innkeeper.hosting.v1.UpdateAccountResponse.account:type_name -> innkeeper.hosting.v1.Account
+	5,  // 14: innkeeper.hosting.v1.HostingService.ListAccounts:input_type -> innkeeper.hosting.v1.ListAccountsRequest
+	7,  // 15: innkeeper.hosting.v1.HostingService.CreateAccount:input_type -> innkeeper.hosting.v1.CreateAccountRequest
+	9,  // 16: innkeeper.hosting.v1.HostingService.UpdateAccount:input_type -> innkeeper.hosting.v1.UpdateAccountRequest
+	11, // 17: innkeeper.hosting.v1.HostingService.RemoveAccount:input_type -> innkeeper.hosting.v1.RemoveAccountRequest
+	13, // 18: innkeeper.hosting.v1.HostingService.KeepAccount:input_type -> innkeeper.hosting.v1.KeepAccountRequest
+	6,  // 19: innkeeper.hosting.v1.HostingService.ListAccounts:output_type -> innkeeper.hosting.v1.ListAccountsResponse
+	8,  // 20: innkeeper.hosting.v1.HostingService.CreateAccount:output_type -> innkeeper.hosting.v1.CreateAccountResponse
+	10, // 21: innkeeper.hosting.v1.HostingService.UpdateAccount:output_type -> innkeeper.hosting.v1.UpdateAccountResponse
+	12, // 22: innkeeper.hosting.v1.HostingService.RemoveAccount:output_type -> innkeeper.hosting.v1.RemoveAccountResponse
+	14, // 23: innkeeper.hosting.v1.HostingService.KeepAccount:output_type -> innkeeper.hosting.v1.KeepAccountResponse
+	19, // [19:24] is the sub-list for method output_type
+	14, // [14:19] is the sub-list for method input_type
+	14, // [14:14] is the sub-list for extension type_name
+	14, // [14:14] is the sub-list for extension extendee
+	0,  // [0:14] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_hosting_v1_hosting_proto_init() }

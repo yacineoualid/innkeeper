@@ -204,6 +204,22 @@ message ProjectSample {
   uint64 disk_written_bytes = 6;
   // Unset on a node without disk quotas, and until all its files are counted.
   DiskUse disk = 7;
+  // What it reached of its limits (ADR-0035, decision 16). For how long it had
+  // used up its share of the processor and had to wait.
+  google.protobuf.Duration slowed = 8;
+  // Programs that the kernel ended because there was no memory left for them,
+  // and those that could not start because there were too many.
+  uint32 programs_ended = 9;
+  uint32 programs_refused = 10;
+  // Visitors who read that a site is busy.
+  uint32 visitors_refused = 11;
+  // For how long all its connections to a database server were in use.
+  google.protobuf.Duration connections_full = 12;
+  // What its programs sent to other machines.
+  uint64 network_sent_bytes = 13;
+  // Connections to a database server that it did not get, or lost, as it had as
+  // many as it may. PostgreSQL does not say what it refuses.
+  uint32 connections_refused = 14;
 }
 
 // DiskUse is what a project has on the disk at the end of a minute, in its home

@@ -230,10 +230,10 @@ func TestChoices(t *testing.T) {
 	}
 	const sites, backups, servers = noticev1.NoticeKind_NOTICE_KIND_SITES, noticev1.NoticeKind_NOTICE_KIND_BACKUPS, noticev1.NoticeKind_NOTICE_KIND_SERVERS
 	for name, want := range map[string]string{
-		"olive":  "host +sites +space +backups +servers +updates; Customer -sites -space -backups",
+		"olive":  "host +sites +space +limits +backups +servers +updates; Customer -sites -space -limits -backups",
 		"billie": "", // the staff's other roles get no emails
-		"cleo":   "Customer +sites +space +backups",
-		"mia":    "Customer -sites -space -backups",
+		"cleo":   "Customer +sites +space +limits +backups",
+		"mia":    "Customer -sites -space -limits -backups",
 	} {
 		if got := offered(name); got != want {
 			t.Errorf("%s: %q, want %q", name, got, want)
@@ -247,7 +247,7 @@ func TestChoices(t *testing.T) {
 			t.Error(err)
 		}
 	}
-	if got := offered("mia") + offered("cleo") + offered("sam"); got != "Customer +sites -space -backupsCustomer +sites +space -backupshost +sites +space +backups -servers +updates" {
+	if got := offered("mia") + offered("cleo") + offered("sam"); got != "Customer +sites -space -limits -backupsCustomer +sites +space +limits -backupshost +sites +space +limits +backups -servers +updates" {
 		t.Errorf("then %q", got)
 	}
 	for what, err := range map[string]error{

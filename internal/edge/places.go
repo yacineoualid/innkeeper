@@ -61,6 +61,8 @@ type projectPlaces struct {
 	// waiting are those without, the first to come first. Whoever closes one
 	// has given it a place.
 	waiting []chan struct{}
+	// refused are its visitors who found no place in time.
+	refused uint64
 }
 
 func newPlaces() *places { return &places{projects: map[string]*projectPlaces{}} }
@@ -89,6 +91,21 @@ func (p *places) keep(used map[string]bool) {
 	}
 }
 
+// refusedBy returns how many visitors of each project found no place.
+func (p *places) refusedBy() map[string]uint64 {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	out := map[string]uint64{}
+	for name, pp := range p.projects {
+		pp.mu.Lock()
+		if pp.refused > 0 {
+			out[name] = pp.refused
+		}
+		pp.mu.Unlock()
+	}
+	return out
+}
+
 // take waits for a place, for at most wait. It returns nil if there was none
 // in time, or the visitor has gone.
 func (p *places) take(ctx context.Context, want *edgeapi.Places, wait time.Duration) *place {
@@ -102,6 +119,7 @@ func (p *places) take(ctx context.Context, want *edgeapi.Places, wait time.Durat
 		return &place{of: pp}
 	}
 	if len(pp.waiting) >= maxWaiting {
+		pp.refused++
 		pp.mu.Unlock()
 		p.refused.Add(1)
 		return nil
@@ -129,6 +147,7 @@ func (p *places) take(ctx context.Context, want *edgeapi.Places, wait time.Durat
 		pp.admit()
 	}
 	if ctx.Err() == nil {
+		pp.refused++
 		p.refused.Add(1)
 	}
 	return nil

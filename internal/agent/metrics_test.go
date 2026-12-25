@@ -5,6 +5,7 @@ package agent
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -26,7 +27,7 @@ func TestMetrics(t *testing.T) {
 			return nil
 		}
 		return []*agentv1.DesiredObject{
-			{Id: "a", Spec: &agentv1.DesiredObject_Account{Account: &agentv1.AccountSpec{Uid: 100000}}},
+			{Id: "a", Spec: &agentv1.DesiredObject_Account{Account: &agentv1.AccountSpec{Name: "anna", Uid: 100000}}},
 			{Id: "b", Spec: &agentv1.DesiredObject_Account{Account: &agentv1.AccountSpec{Uid: 100001}}},
 			{Id: "idle", Spec: &agentv1.DesiredObject_Account{Account: &agentv1.AccountSpec{Uid: 100003}}},
 			{Id: "new", Spec: &agentv1.DesiredObject_Account{Account: &agentv1.AccountSpec{Uid: 100004}}},
@@ -39,7 +40,7 @@ func TestMetrics(t *testing.T) {
 			t.Errorf("measured %v at %v", uids, at)
 		}
 		return measure.Sample{Took: took, Server: measure.Server{CPU: 0.5, Disks: []measure.Disk{{Path: "/\xff", Size: 10, Used: 5}}}, Projects: map[uint32]measure.Project{
-			100000: {CPU: time.Second, Memory: 5}, 100001: {},
+			100000: {CPU: time.Second, Memory: 5, Slowed: 3 * time.Second, Ended: 1, Refused: 2}, 100001: {},
 		}}, true
 	}
 	m.services = func(context.Context) []*agentv1.ServiceSample { return nil }
@@ -50,6 +51,12 @@ func TestMetrics(t *testing.T) {
 	m.disk = func() map[uint32]quota.Use {
 		return map[uint32]quota.Use{100000: {Bytes: 70, BytesLimit: 90, Files: 7, FilesLimit: 9}, 100003: {}}
 	}
+
+	sent := map[uint32]uint64{100000: 1000}
+	m.sentBy = func(context.Context) (map[uint32]uint64, error) { return maps.Clone(sent), nil }
+	m.sentSince(t.Context())
+	sent[100000], sent[100001] = 1500, 40
+	m.full = func() map[string]fullShare { return map[string]fullShare{"anna": {last: time.Hour, refused: 6}} }
 
 	if m.report() != nil {
 		t.Error("a report without samples")
@@ -72,6 +79,14 @@ func TestMetrics(t *testing.T) {
 	}
 	if d := s.GetProjects()[0].GetDisk(); d.GetUsedBytes() != 70 || d.GetLimitBytes() != 90 || d.GetFiles() != 7 || d.GetFilesLimit() != 9 {
 		t.Errorf("on the disk: %v", d)
+	}
+	if p := s.GetProjects()[0]; p.GetSlowed().AsDuration() != 3*time.Second || p.GetProgramsEnded() != 1 || p.GetProgramsRefused() != 2 ||
+		p.GetConnectionsFull().AsDuration() != time.Minute || p.GetConnectionsRefused() != 6 || p.GetNetworkSentBytes() != 500 || s.GetProjects()[1].GetNetworkSentBytes() != 40 {
+		t.Errorf("what it reached: %v", p)
+	}
+	sent = map[uint32]uint64{100000: 30} // the rules were loaded again
+	if got := m.sentSince(t.Context()); got[100000] != 30 {
+		t.Errorf("after the rules were loaded again: %v", got)
 	}
 	if s.GetProjects()[1].GetDisk() != nil || s.GetProjects()[2].GetAccountId() != "idle" || s.GetProjects()[2].GetDisk() == nil {
 		t.Errorf("projects %v", s.GetProjects())
@@ -135,7 +150,10 @@ func TestRequests(t *testing.T) {
 	}
 	want := func(what string, n uint64) {
 		t.Helper()
-		got := m.requests(t.Context())
+		got, busy := m.requests(t.Context())
+		if busy["shop"] != n {
+			t.Errorf("%s: %v visitors found it busy, want %d", what, busy, n)
+		}
 		if n == 0 {
 			if len(got) != 0 {
 				t.Errorf("%s: %v", what, got)
@@ -147,16 +165,17 @@ func TestRequests(t *testing.T) {
 			t.Errorf("%s: %v", what, got)
 		}
 	}
-	report = edgeapi.TrafficReport{Started: 1, Hosts: hosts(10)}
+	busy := func(n uint64) map[string]uint64 { return map[string]uint64{"shop": n} }
+	report = edgeapi.TrafficReport{Started: 1, Hosts: hosts(10), Busy: busy(10)}
 	want("before the agent started", 0)
 	want("no visitors", 0)
-	report.Hosts = hosts(13)
+	report.Hosts, report.Busy = hosts(13), busy(13)
 	want("three more", 3)
 	broken = edgeapi.ErrNotRunning
 	want("the edge is away", 0)
-	broken, report.Hosts = nil, hosts(15)
+	broken, report.Hosts, report.Busy = nil, hosts(15), busy(15)
 	want("after it was away", 2)
-	report = edgeapi.TrafficReport{Started: 2, Hosts: hosts(20)}
+	report = edgeapi.TrafficReport{Started: 2, Hosts: hosts(20), Busy: busy(20)}
 	delete(report.Hosts, "quiet.test")
 	want("it started again", 20)
 }

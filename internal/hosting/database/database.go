@@ -92,6 +92,9 @@ type Connection struct {
 type Watcher interface {
 	// Look returns the connections of projects' and temporary users.
 	Look(ctx context.Context) ([]Connection, error)
+	// Refused returns how many connections the server has refused since it was
+	// started, whoever asked and for whatever reason; false if it does not say.
+	Refused(ctx context.Context) (n uint64, ok bool, err error)
 	// End closes connections, those that are still there.
 	End(ctx context.Context, ids []uint64) error
 	Close()

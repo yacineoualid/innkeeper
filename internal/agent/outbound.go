@@ -4,6 +4,7 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -49,7 +50,7 @@ func newOutbound() *outbound { return &outbound{root: "/", log: slog.Default(), 
 
 func (o *outbound) path(p string) string { return filepath.Join(o.root, p) }
 
-// outboundRules are the rules for accounts, or none if nobody has a limit.
+// outboundRules are the rules for accounts, or none without any.
 func outboundRules(accounts []*agentv1.AccountSpec) string {
 	var closed, few []string
 	speeds := map[uint32]uint64{}
@@ -71,7 +72,7 @@ func outboundRules(accounts []*agentv1.AccountSpec) string {
 # Changes here are overwritten.
 `)
 	fmt.Fprintf(&b, "table inet %[1]s\ndelete table inet %[1]s\n", outboundTable)
-	if len(closed)+len(few)+len(speeds) == 0 {
+	if len(accounts) == 0 {
 		return b.String()
 	}
 	uids := slices.Sorted(maps.Keys(speeds))
@@ -95,6 +96,8 @@ func outboundRules(accounts []*agentv1.AccountSpec) string {
 	if len(few) > 0 {
 		b.WriteString("\tset starts { type uid; size 65535; flags dynamic; timeout 1m; }\n")
 	}
+	// What each project sent, for its numbers.
+	b.WriteString("\tset sent { type uid; size 65535; flags dynamic; }\n")
 	b.WriteString("\tchain out {\n\t\ttype filter hook output priority filter; policy accept;\n\t\toifname \"lo\" accept\n")
 	if len(closed) > 0 {
 		b.WriteString("\t\tmeta skuid @no_mail tcp dport 25 counter reject with tcp reset\n")
@@ -105,7 +108,7 @@ func outboundRules(accounts []*agentv1.AccountSpec) string {
 	if len(uids) > 0 {
 		b.WriteString("\t\tlimit name meta skuid map @speeds counter drop\n")
 	}
-	b.WriteString("\t}\n}\n")
+	fmt.Fprintf(&b, "\t\tmeta skuid %d-%d add @sent { meta skuid counter }\n\t}\n}\n", account.MinUID, account.MaxUID)
 	return b.String()
 }
 
@@ -141,18 +144,18 @@ func (o *outbound) keep(ctx context.Context, objects []*agentv1.DesiredObject) e
 	}
 	slices.SortFunc(accounts, func(a, b *agentv1.AccountSpec) int { return int(a.GetUid()) - int(b.GetUid()) })
 	rules := outboundRules(accounts)
-	none := !strings.Contains(rules, "chain out")
+	none := len(accounts) == 0
 
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	if _, err := os.Stat(o.path(nftProgram)); err != nil {
-		if none {
-			return nil
+		if none || !strings.Contains(rules, " drop") && !strings.Contains(rules, " reject") {
+			return nil // without a limit, only the count of what was sent is missing
 		}
 		return errors.New("nftables is not installed: install the nftables package")
 	}
 	if _, err := os.Stat(o.path(outboundFile)); none && errors.Is(err, fs.ErrNotExist) {
-		return nil // nobody ever had a limit here
+		return nil // nobody was ever here
 	}
 	changed, err := writeIfChanged(o.path(outboundFile), []byte(rules))
 	if err != nil {
@@ -210,4 +213,47 @@ func (o *outbound) check(ctx context.Context) {
 	if err := o.run(ctx, nftProgram, "-f", outboundFile); err != nil {
 		o.log.Error("cannot load the rules for what projects send", "error", err)
 	}
+}
+
+// sent returns how many bytes each account has sent to other machines since the
+// rules were loaded, by its user ID.
+func (o *outbound) sent(ctx context.Context) (map[uint32]uint64, error) {
+	if _, err := os.Stat(o.path(outboundFile)); errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	text, err := o.out(ctx, nftProgram, "--json", "--numeric", "list", "set", "inet", outboundTable, "sent")
+	if err != nil {
+		return nil, err
+	}
+	return parseSent([]byte(text))
+}
+
+func parseSent(b []byte) (map[uint32]uint64, error) {
+	var list struct {
+		Nftables []struct {
+			Set *struct {
+				Elem []struct {
+					Elem struct {
+						Val     uint32 `json:"val"`
+						Counter struct {
+							Bytes uint64 `json:"bytes"`
+						} `json:"counter"`
+					} `json:"elem"`
+				} `json:"elem"`
+			} `json:"set"`
+		} `json:"nftables"`
+	}
+	if err := json.Unmarshal(b, &list); err != nil {
+		return nil, fmt.Errorf("read what projects sent: %w", err)
+	}
+	out := map[uint32]uint64{}
+	for _, n := range list.Nftables {
+		if n.Set == nil {
+			continue
+		}
+		for _, e := range n.Set.Elem {
+			out[e.Elem.Val] = e.Elem.Counter.Bytes
+		}
+	}
+	return out, nil
 }

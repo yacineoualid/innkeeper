@@ -105,6 +105,20 @@ func (w *Watcher) Look(context.Context) ([]database.Connection, error) {
 	return out, nil
 }
 
+// Refused returns how many connections MariaDB has refused. A user that has too
+// many already is among them.
+func (w *Watcher) Refused(context.Context) (uint64, bool, error) {
+	rows, err := w.ask("SHOW GLOBAL STATUS LIKE 'Aborted_connects'")
+	if err != nil {
+		return 0, false, err
+	}
+	if len(rows) != 1 || len(rows[0]) != 2 {
+		return 0, false, nil
+	}
+	n, err := strconv.ParseUint(rows[0][1], 10, 64)
+	return n, err == nil, err
+}
+
 // End closes connections, those that are still there.
 func (w *Watcher) End(ctx context.Context, ids []uint64) error {
 	var script strings.Builder

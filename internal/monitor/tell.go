@@ -38,7 +38,7 @@ const (
 )
 
 // kinds are what people choose to hear about; all else is about servers.
-var kinds = map[string]notices.Kind{kindSite: notices.Sites, kindCertificate: notices.Sites, kindProject: notices.Space}
+var kinds = map[string]notices.Kind{kindSite: notices.Sites, kindCertificate: notices.Sites, kindProject: notices.Space, kindLimit: notices.Limits}
 
 func kindOf(a db.AlertsToTellRow) notices.Kind {
 	if k, ok := kinds[a.Kind]; ok {
@@ -106,10 +106,13 @@ func (s *Service) tellThem(ctx context.Context, customer *uuid.UUID) error {
 		if err != nil {
 			return err
 		}
-		all := news{}
+		all, quiet := news{}, []uuid.UUID(nil)
 		due := func(a db.AlertsToTellRow) bool { return now.Sub(*a.ToldAt) >= remindEvery }
 		for _, a := range rows {
 			switch {
+			case a.EndedAt != nil && a.Kind == kindLimit:
+				// That a limit did no harm for a day is no news.
+				quiet = append(quiet, a.ID)
 			case a.EndedAt != nil:
 				if now.Sub(*a.EndedAt) >= settle {
 					all.over = append(all.over, a)
@@ -119,9 +122,16 @@ func (s *Service) tellThem(ctx context.Context, customer *uuid.UUID) error {
 				if now.Sub(a.BeganAt) >= settle {
 					all.begun = append(all.begun, a)
 				}
+			case a.Kind == kindLimit && !due(a):
+				// It happened, and does not last like the others.
 			default:
 				// Whoever reads one email knows all that is wrong.
 				all.still = append(all.still, a)
+			}
+		}
+		if len(quiet) > 0 {
+			if err := q.SetAlertsTold(ctx, db.SetAlertsToldParams{Ids: quiet, Now: now}); err != nil {
+				return err
 			}
 		}
 		if len(all.begun) == 0 && len(all.over) == 0 && !slices.ContainsFunc(all.still, due) {
@@ -210,6 +220,10 @@ func (s *Service) write(n news, customer bool) (subject, text string) {
 	section("Something is wrong:", n.begun, false)
 	section("Over:", n.over, true)
 	section("Still wrong:", n.still, false)
+	if slices.ContainsFunc(slices.Concat(n.begun, n.still), func(a db.AlertsToTellRow) bool { return a.Kind == kindLimit }) {
+		b.WriteString("What helps against a limit: the page cache of a site that is busy, a look at what the project's programs do, or a larger plan. " +
+			"The project's overview shows what it uses.\n\n")
+	}
 	if customer {
 		b.WriteString("If you do not know what to do, ask your host.")
 	} else {
@@ -231,7 +245,7 @@ func short(list []db.AlertsToTellRow) string {
 		name = "the disk " + a.Subject + " of " + a.Server
 	case kindService, kindServer:
 		name = a.Server
-	case kindProject:
+	case kindProject, kindLimit:
 		name = "the project " + a.Subject
 	}
 	if len(list) > 1 {

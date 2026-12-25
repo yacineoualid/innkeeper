@@ -4,6 +4,7 @@ syntax = "proto3";
 
 package innkeeper.plan.v1;
 
+import "google/protobuf/duration.proto";
 import "google/protobuf/timestamp.proto";
 import "innkeeper/options/v1/options.proto";
 
@@ -178,8 +179,8 @@ message ProjectLimit {
   // Unset is no limit.
   optional uint64 most = 2;
   // Unset where it cannot be told, such as the disk space on a server that
-  // does not count it. For processor, memory and processes, see the project's
-  // charts.
+  // does not count it. Of the processor, memory and processes, it is what the
+  // project used in the last minute that was measured.
   optional uint64 used = 3;
   // It is the project's own, and not the plan's.
   bool own = 4;
@@ -193,6 +194,35 @@ message ProjectLimits {
   string plan_description = 3;
   // Each kind once, in the order of LimitKind.
   repeated ProjectLimit limits = 4;
+  // What the project reached of them in the last seven days.
+  LimitsReached reached = 5;
+  // What was sent since the month began.
+  SentTraffic month = 6;
+}
+
+// LimitsReached is what came of a project's limits in some time.
+message LimitsReached {
+  // For how long it had used up its share of the processor, and had to wait.
+  google.protobuf.Duration slowed = 1;
+  // Programs that were ended because its memory was used up, and those that
+  // could not start because it had too many.
+  uint64 programs_ended = 2;
+  uint64 programs_refused = 3;
+  // Visitors who read that a site is busy.
+  uint64 visitors_refused = 4;
+  // For how long all its connections to a database server were in use, and how
+  // many more were refused or closed. PostgreSQL does not say what it refuses.
+  google.protobuf.Duration connections_full = 5;
+  uint64 connections_refused = 6;
+}
+
+// SentTraffic is what a project sent.
+message SentTraffic {
+  google.protobuf.Timestamp since = 1;
+  // To the visitors of its sites.
+  uint64 sites_bytes = 2;
+  // By its own programs, to other servers.
+  uint64 programs_bytes = 3;
 }
 
 message ReadProjectLimitsResponse {

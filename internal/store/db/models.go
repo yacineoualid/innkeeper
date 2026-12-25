@@ -472,19 +472,26 @@ type ProjectMember struct {
 }
 
 type ProjectSample struct {
-	AccountID   uuid.UUID
-	Minutes     int16
-	At          time.Time
-	Seconds     int32
-	Cpu         int64
-	Memory      int64
-	Processes   int32
-	DiskRead    int64
-	DiskWritten int64
-	DiskUsed    pgtype.Int8
-	DiskLimit   pgtype.Int8
-	Files       pgtype.Int8
-	FilesLimit  pgtype.Int8
+	AccountID          uuid.UUID
+	Minutes            int16
+	At                 time.Time
+	Seconds            int32
+	Cpu                int64
+	Memory             int64
+	Processes          int32
+	DiskRead           int64
+	DiskWritten        int64
+	DiskUsed           pgtype.Int8
+	DiskLimit          pgtype.Int8
+	Files              pgtype.Int8
+	FilesLimit         pgtype.Int8
+	Slowed             int64
+	ProgramsEnded      int32
+	ProgramsRefused    int32
+	VisitorsRefused    int64
+	ConnectionsFull    int64
+	ConnectionsRefused int64
+	NetworkSent        int64
 }
 
 type RecoveryKey struct {

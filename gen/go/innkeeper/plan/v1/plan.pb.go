@@ -12,6 +12,7 @@ import (
 	_ "github.com/yacineoualid/innkeeper/gen/go/innkeeper/options/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	durationpb "google.golang.org/protobuf/types/known/durationpb"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
@@ -896,8 +897,8 @@ type ProjectLimit struct {
 	// Unset is no limit.
 	Most *uint64 `protobuf:"varint,2,opt,name=most,proto3,oneof" json:"most,omitempty"`
 	// Unset where it cannot be told, such as the disk space on a server that
-	// does not count it. For processor, memory and processes, see the project's
-	// charts.
+	// does not count it. Of the processor, memory and processes, it is what the
+	// project used in the last minute that was measured.
 	Used *uint64 `protobuf:"varint,3,opt,name=used,proto3,oneof" json:"used,omitempty"`
 	// It is the project's own, and not the plan's.
 	Own           bool `protobuf:"varint,4,opt,name=own,proto3" json:"own,omitempty"`
@@ -971,7 +972,11 @@ type ProjectLimits struct {
 	PlanName        string `protobuf:"bytes,2,opt,name=plan_name,json=planName,proto3" json:"plan_name,omitempty"`
 	PlanDescription string `protobuf:"bytes,3,opt,name=plan_description,json=planDescription,proto3" json:"plan_description,omitempty"`
 	// Each kind once, in the order of LimitKind.
-	Limits        []*ProjectLimit `protobuf:"bytes,4,rep,name=limits,proto3" json:"limits,omitempty"`
+	Limits []*ProjectLimit `protobuf:"bytes,4,rep,name=limits,proto3" json:"limits,omitempty"`
+	// What the project reached of them in the last seven days.
+	Reached *LimitsReached `protobuf:"bytes,5,opt,name=reached,proto3" json:"reached,omitempty"`
+	// What was sent since the month began.
+	Month         *SentTraffic `protobuf:"bytes,6,opt,name=month,proto3" json:"month,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1034,6 +1039,174 @@ func (x *ProjectLimits) GetLimits() []*ProjectLimit {
 	return nil
 }
 
+func (x *ProjectLimits) GetReached() *LimitsReached {
+	if x != nil {
+		return x.Reached
+	}
+	return nil
+}
+
+func (x *ProjectLimits) GetMonth() *SentTraffic {
+	if x != nil {
+		return x.Month
+	}
+	return nil
+}
+
+// LimitsReached is what came of a project's limits in some time.
+type LimitsReached struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// For how long it had used up its share of the processor, and had to wait.
+	Slowed *durationpb.Duration `protobuf:"bytes,1,opt,name=slowed,proto3" json:"slowed,omitempty"`
+	// Programs that were ended because its memory was used up, and those that
+	// could not start because it had too many.
+	ProgramsEnded   uint64 `protobuf:"varint,2,opt,name=programs_ended,json=programsEnded,proto3" json:"programs_ended,omitempty"`
+	ProgramsRefused uint64 `protobuf:"varint,3,opt,name=programs_refused,json=programsRefused,proto3" json:"programs_refused,omitempty"`
+	// Visitors who read that a site is busy.
+	VisitorsRefused uint64 `protobuf:"varint,4,opt,name=visitors_refused,json=visitorsRefused,proto3" json:"visitors_refused,omitempty"`
+	// For how long all its connections to a database server were in use, and how
+	// many more were refused or closed. PostgreSQL does not say what it refuses.
+	ConnectionsFull    *durationpb.Duration `protobuf:"bytes,5,opt,name=connections_full,json=connectionsFull,proto3" json:"connections_full,omitempty"`
+	ConnectionsRefused uint64               `protobuf:"varint,6,opt,name=connections_refused,json=connectionsRefused,proto3" json:"connections_refused,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *LimitsReached) Reset() {
+	*x = LimitsReached{}
+	mi := &file_innkeeper_plan_v1_plan_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LimitsReached) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LimitsReached) ProtoMessage() {}
+
+func (x *LimitsReached) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_plan_v1_plan_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LimitsReached.ProtoReflect.Descriptor instead.
+func (*LimitsReached) Descriptor() ([]byte, []int) {
+	return file_innkeeper_plan_v1_plan_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *LimitsReached) GetSlowed() *durationpb.Duration {
+	if x != nil {
+		return x.Slowed
+	}
+	return nil
+}
+
+func (x *LimitsReached) GetProgramsEnded() uint64 {
+	if x != nil {
+		return x.ProgramsEnded
+	}
+	return 0
+}
+
+func (x *LimitsReached) GetProgramsRefused() uint64 {
+	if x != nil {
+		return x.ProgramsRefused
+	}
+	return 0
+}
+
+func (x *LimitsReached) GetVisitorsRefused() uint64 {
+	if x != nil {
+		return x.VisitorsRefused
+	}
+	return 0
+}
+
+func (x *LimitsReached) GetConnectionsFull() *durationpb.Duration {
+	if x != nil {
+		return x.ConnectionsFull
+	}
+	return nil
+}
+
+func (x *LimitsReached) GetConnectionsRefused() uint64 {
+	if x != nil {
+		return x.ConnectionsRefused
+	}
+	return 0
+}
+
+// SentTraffic is what a project sent.
+type SentTraffic struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Since *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=since,proto3" json:"since,omitempty"`
+	// To the visitors of its sites.
+	SitesBytes uint64 `protobuf:"varint,2,opt,name=sites_bytes,json=sitesBytes,proto3" json:"sites_bytes,omitempty"`
+	// By its own programs, to other servers.
+	ProgramsBytes uint64 `protobuf:"varint,3,opt,name=programs_bytes,json=programsBytes,proto3" json:"programs_bytes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SentTraffic) Reset() {
+	*x = SentTraffic{}
+	mi := &file_innkeeper_plan_v1_plan_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SentTraffic) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SentTraffic) ProtoMessage() {}
+
+func (x *SentTraffic) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_plan_v1_plan_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SentTraffic.ProtoReflect.Descriptor instead.
+func (*SentTraffic) Descriptor() ([]byte, []int) {
+	return file_innkeeper_plan_v1_plan_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *SentTraffic) GetSince() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Since
+	}
+	return nil
+}
+
+func (x *SentTraffic) GetSitesBytes() uint64 {
+	if x != nil {
+		return x.SitesBytes
+	}
+	return 0
+}
+
+func (x *SentTraffic) GetProgramsBytes() uint64 {
+	if x != nil {
+		return x.ProgramsBytes
+	}
+	return 0
+}
+
 type ReadProjectLimitsResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Limits        *ProjectLimits         `protobuf:"bytes,1,opt,name=limits,proto3" json:"limits,omitempty"`
@@ -1043,7 +1216,7 @@ type ReadProjectLimitsResponse struct {
 
 func (x *ReadProjectLimitsResponse) Reset() {
 	*x = ReadProjectLimitsResponse{}
-	mi := &file_innkeeper_plan_v1_plan_proto_msgTypes[16]
+	mi := &file_innkeeper_plan_v1_plan_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1055,7 +1228,7 @@ func (x *ReadProjectLimitsResponse) String() string {
 func (*ReadProjectLimitsResponse) ProtoMessage() {}
 
 func (x *ReadProjectLimitsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_plan_v1_plan_proto_msgTypes[16]
+	mi := &file_innkeeper_plan_v1_plan_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1068,7 +1241,7 @@ func (x *ReadProjectLimitsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadProjectLimitsResponse.ProtoReflect.Descriptor instead.
 func (*ReadProjectLimitsResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_plan_v1_plan_proto_rawDescGZIP(), []int{16}
+	return file_innkeeper_plan_v1_plan_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ReadProjectLimitsResponse) GetLimits() *ProjectLimits {
@@ -1092,7 +1265,7 @@ type SetProjectLimitsRequest struct {
 
 func (x *SetProjectLimitsRequest) Reset() {
 	*x = SetProjectLimitsRequest{}
-	mi := &file_innkeeper_plan_v1_plan_proto_msgTypes[17]
+	mi := &file_innkeeper_plan_v1_plan_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1104,7 +1277,7 @@ func (x *SetProjectLimitsRequest) String() string {
 func (*SetProjectLimitsRequest) ProtoMessage() {}
 
 func (x *SetProjectLimitsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_plan_v1_plan_proto_msgTypes[17]
+	mi := &file_innkeeper_plan_v1_plan_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1117,7 +1290,7 @@ func (x *SetProjectLimitsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetProjectLimitsRequest.ProtoReflect.Descriptor instead.
 func (*SetProjectLimitsRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_plan_v1_plan_proto_rawDescGZIP(), []int{17}
+	return file_innkeeper_plan_v1_plan_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *SetProjectLimitsRequest) GetProjectId() string {
@@ -1150,7 +1323,7 @@ type SetProjectLimitsResponse struct {
 
 func (x *SetProjectLimitsResponse) Reset() {
 	*x = SetProjectLimitsResponse{}
-	mi := &file_innkeeper_plan_v1_plan_proto_msgTypes[18]
+	mi := &file_innkeeper_plan_v1_plan_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1162,7 +1335,7 @@ func (x *SetProjectLimitsResponse) String() string {
 func (*SetProjectLimitsResponse) ProtoMessage() {}
 
 func (x *SetProjectLimitsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_plan_v1_plan_proto_msgTypes[18]
+	mi := &file_innkeeper_plan_v1_plan_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1175,7 +1348,7 @@ func (x *SetProjectLimitsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetProjectLimitsResponse.ProtoReflect.Descriptor instead.
 func (*SetProjectLimitsResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_plan_v1_plan_proto_rawDescGZIP(), []int{18}
+	return file_innkeeper_plan_v1_plan_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *SetProjectLimitsResponse) GetLimits() *ProjectLimits {
@@ -1196,7 +1369,7 @@ type LimitReached struct {
 
 func (x *LimitReached) Reset() {
 	*x = LimitReached{}
-	mi := &file_innkeeper_plan_v1_plan_proto_msgTypes[19]
+	mi := &file_innkeeper_plan_v1_plan_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1208,7 +1381,7 @@ func (x *LimitReached) String() string {
 func (*LimitReached) ProtoMessage() {}
 
 func (x *LimitReached) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_plan_v1_plan_proto_msgTypes[19]
+	mi := &file_innkeeper_plan_v1_plan_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1221,7 +1394,7 @@ func (x *LimitReached) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LimitReached.ProtoReflect.Descriptor instead.
 func (*LimitReached) Descriptor() ([]byte, []int) {
-	return file_innkeeper_plan_v1_plan_proto_rawDescGZIP(), []int{19}
+	return file_innkeeper_plan_v1_plan_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *LimitReached) GetKind() LimitKind {
@@ -1242,7 +1415,7 @@ var File_innkeeper_plan_v1_plan_proto protoreflect.FileDescriptor
 
 const file_innkeeper_plan_v1_plan_proto_rawDesc = "" +
 	"\n" +
-	"\x1cinnkeeper/plan/v1/plan.proto\x12\x11innkeeper.plan.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\"[\n" +
+	"\x1cinnkeeper/plan/v1/plan.proto\x12\x11innkeeper.plan.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\"[\n" +
 	"\x05Limit\x120\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x1c.innkeeper.plan.v1.LimitKindR\x04kind\x12\x17\n" +
 	"\x04most\x18\x02 \x01(\x04H\x00R\x04most\x88\x01\x01B\a\n" +
@@ -1297,12 +1470,26 @@ const file_innkeeper_plan_v1_plan_proto_rawDesc = "" +
 	"\x04used\x18\x03 \x01(\x04H\x01R\x04used\x88\x01\x01\x12\x10\n" +
 	"\x03own\x18\x04 \x01(\bR\x03ownB\a\n" +
 	"\x05_mostB\a\n" +
-	"\x05_used\"\xaf\x01\n" +
+	"\x05_used\"\xa1\x02\n" +
 	"\rProjectLimits\x12\x1d\n" +
 	"\aplan_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\vR\x06planId\x12\x1b\n" +
 	"\tplan_name\x18\x02 \x01(\tR\bplanName\x12)\n" +
 	"\x10plan_description\x18\x03 \x01(\tR\x0fplanDescription\x127\n" +
-	"\x06limits\x18\x04 \x03(\v2\x1f.innkeeper.plan.v1.ProjectLimitR\x06limits\"U\n" +
+	"\x06limits\x18\x04 \x03(\v2\x1f.innkeeper.plan.v1.ProjectLimitR\x06limits\x12:\n" +
+	"\areached\x18\x05 \x01(\v2 .innkeeper.plan.v1.LimitsReachedR\areached\x124\n" +
+	"\x05month\x18\x06 \x01(\v2\x1e.innkeeper.plan.v1.SentTrafficR\x05month\"\xb6\x02\n" +
+	"\rLimitsReached\x121\n" +
+	"\x06slowed\x18\x01 \x01(\v2\x19.google.protobuf.DurationR\x06slowed\x12%\n" +
+	"\x0eprograms_ended\x18\x02 \x01(\x04R\rprogramsEnded\x12)\n" +
+	"\x10programs_refused\x18\x03 \x01(\x04R\x0fprogramsRefused\x12)\n" +
+	"\x10visitors_refused\x18\x04 \x01(\x04R\x0fvisitorsRefused\x12D\n" +
+	"\x10connections_full\x18\x05 \x01(\v2\x19.google.protobuf.DurationR\x0fconnectionsFull\x12/\n" +
+	"\x13connections_refused\x18\x06 \x01(\x04R\x12connectionsRefused\"\x87\x01\n" +
+	"\vSentTraffic\x120\n" +
+	"\x05since\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x05since\x12\x1f\n" +
+	"\vsites_bytes\x18\x02 \x01(\x04R\n" +
+	"sitesBytes\x12%\n" +
+	"\x0eprograms_bytes\x18\x03 \x01(\x04R\rprogramsBytes\"U\n" +
 	"\x19ReadProjectLimitsResponse\x128\n" +
 	"\x06limits\x18\x01 \x01(\v2 .innkeeper.plan.v1.ProjectLimitsR\x06limits\"\x8f\x01\n" +
 	"\x17SetProjectLimitsRequest\x12#\n" +
@@ -1363,7 +1550,7 @@ func file_innkeeper_plan_v1_plan_proto_rawDescGZIP() []byte {
 }
 
 var file_innkeeper_plan_v1_plan_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_innkeeper_plan_v1_plan_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
+var file_innkeeper_plan_v1_plan_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
 var file_innkeeper_plan_v1_plan_proto_goTypes = []any{
 	(LimitKind)(0),                    // 0: innkeeper.plan.v1.LimitKind
 	(*Limit)(nil),                     // 1: innkeeper.plan.v1.Limit
@@ -1382,17 +1569,20 @@ var file_innkeeper_plan_v1_plan_proto_goTypes = []any{
 	(*ReadProjectLimitsRequest)(nil),  // 14: innkeeper.plan.v1.ReadProjectLimitsRequest
 	(*ProjectLimit)(nil),              // 15: innkeeper.plan.v1.ProjectLimit
 	(*ProjectLimits)(nil),             // 16: innkeeper.plan.v1.ProjectLimits
-	(*ReadProjectLimitsResponse)(nil), // 17: innkeeper.plan.v1.ReadProjectLimitsResponse
-	(*SetProjectLimitsRequest)(nil),   // 18: innkeeper.plan.v1.SetProjectLimitsRequest
-	(*SetProjectLimitsResponse)(nil),  // 19: innkeeper.plan.v1.SetProjectLimitsResponse
-	(*LimitReached)(nil),              // 20: innkeeper.plan.v1.LimitReached
-	(*timestamppb.Timestamp)(nil),     // 21: google.protobuf.Timestamp
+	(*LimitsReached)(nil),             // 17: innkeeper.plan.v1.LimitsReached
+	(*SentTraffic)(nil),               // 18: innkeeper.plan.v1.SentTraffic
+	(*ReadProjectLimitsResponse)(nil), // 19: innkeeper.plan.v1.ReadProjectLimitsResponse
+	(*SetProjectLimitsRequest)(nil),   // 20: innkeeper.plan.v1.SetProjectLimitsRequest
+	(*SetProjectLimitsResponse)(nil),  // 21: innkeeper.plan.v1.SetProjectLimitsResponse
+	(*LimitReached)(nil),              // 22: innkeeper.plan.v1.LimitReached
+	(*timestamppb.Timestamp)(nil),     // 23: google.protobuf.Timestamp
+	(*durationpb.Duration)(nil),       // 24: google.protobuf.Duration
 }
 var file_innkeeper_plan_v1_plan_proto_depIdxs = []int32{
 	0,  // 0: innkeeper.plan.v1.Limit.kind:type_name -> innkeeper.plan.v1.LimitKind
 	1,  // 1: innkeeper.plan.v1.Plan.limits:type_name -> innkeeper.plan.v1.Limit
-	21, // 2: innkeeper.plan.v1.Plan.created_at:type_name -> google.protobuf.Timestamp
-	21, // 3: innkeeper.plan.v1.Plan.updated_at:type_name -> google.protobuf.Timestamp
+	23, // 2: innkeeper.plan.v1.Plan.created_at:type_name -> google.protobuf.Timestamp
+	23, // 3: innkeeper.plan.v1.Plan.updated_at:type_name -> google.protobuf.Timestamp
 	2,  // 4: innkeeper.plan.v1.ListPlansResponse.plans:type_name -> innkeeper.plan.v1.Plan
 	1,  // 5: innkeeper.plan.v1.CreatePlanRequest.limits:type_name -> innkeeper.plan.v1.Limit
 	2,  // 6: innkeeper.plan.v1.CreatePlanResponse.plan:type_name -> innkeeper.plan.v1.Plan
@@ -1403,29 +1593,34 @@ var file_innkeeper_plan_v1_plan_proto_depIdxs = []int32{
 	10, // 11: innkeeper.plan.v1.PreviewPlanResponse.excesses:type_name -> innkeeper.plan.v1.Excess
 	0,  // 12: innkeeper.plan.v1.ProjectLimit.kind:type_name -> innkeeper.plan.v1.LimitKind
 	15, // 13: innkeeper.plan.v1.ProjectLimits.limits:type_name -> innkeeper.plan.v1.ProjectLimit
-	16, // 14: innkeeper.plan.v1.ReadProjectLimitsResponse.limits:type_name -> innkeeper.plan.v1.ProjectLimits
-	1,  // 15: innkeeper.plan.v1.SetProjectLimitsRequest.limits:type_name -> innkeeper.plan.v1.Limit
-	16, // 16: innkeeper.plan.v1.SetProjectLimitsResponse.limits:type_name -> innkeeper.plan.v1.ProjectLimits
-	0,  // 17: innkeeper.plan.v1.LimitReached.kind:type_name -> innkeeper.plan.v1.LimitKind
-	3,  // 18: innkeeper.plan.v1.PlanService.ListPlans:input_type -> innkeeper.plan.v1.ListPlansRequest
-	5,  // 19: innkeeper.plan.v1.PlanService.CreatePlan:input_type -> innkeeper.plan.v1.CreatePlanRequest
-	7,  // 20: innkeeper.plan.v1.PlanService.UpdatePlan:input_type -> innkeeper.plan.v1.UpdatePlanRequest
-	9,  // 21: innkeeper.plan.v1.PlanService.PreviewPlan:input_type -> innkeeper.plan.v1.PreviewPlanRequest
-	12, // 22: innkeeper.plan.v1.PlanService.RemovePlan:input_type -> innkeeper.plan.v1.RemovePlanRequest
-	14, // 23: innkeeper.plan.v1.PlanService.ReadProjectLimits:input_type -> innkeeper.plan.v1.ReadProjectLimitsRequest
-	18, // 24: innkeeper.plan.v1.PlanService.SetProjectLimits:input_type -> innkeeper.plan.v1.SetProjectLimitsRequest
-	4,  // 25: innkeeper.plan.v1.PlanService.ListPlans:output_type -> innkeeper.plan.v1.ListPlansResponse
-	6,  // 26: innkeeper.plan.v1.PlanService.CreatePlan:output_type -> innkeeper.plan.v1.CreatePlanResponse
-	8,  // 27: innkeeper.plan.v1.PlanService.UpdatePlan:output_type -> innkeeper.plan.v1.UpdatePlanResponse
-	11, // 28: innkeeper.plan.v1.PlanService.PreviewPlan:output_type -> innkeeper.plan.v1.PreviewPlanResponse
-	13, // 29: innkeeper.plan.v1.PlanService.RemovePlan:output_type -> innkeeper.plan.v1.RemovePlanResponse
-	17, // 30: innkeeper.plan.v1.PlanService.ReadProjectLimits:output_type -> innkeeper.plan.v1.ReadProjectLimitsResponse
-	19, // 31: innkeeper.plan.v1.PlanService.SetProjectLimits:output_type -> innkeeper.plan.v1.SetProjectLimitsResponse
-	25, // [25:32] is the sub-list for method output_type
-	18, // [18:25] is the sub-list for method input_type
-	18, // [18:18] is the sub-list for extension type_name
-	18, // [18:18] is the sub-list for extension extendee
-	0,  // [0:18] is the sub-list for field type_name
+	17, // 14: innkeeper.plan.v1.ProjectLimits.reached:type_name -> innkeeper.plan.v1.LimitsReached
+	18, // 15: innkeeper.plan.v1.ProjectLimits.month:type_name -> innkeeper.plan.v1.SentTraffic
+	24, // 16: innkeeper.plan.v1.LimitsReached.slowed:type_name -> google.protobuf.Duration
+	24, // 17: innkeeper.plan.v1.LimitsReached.connections_full:type_name -> google.protobuf.Duration
+	23, // 18: innkeeper.plan.v1.SentTraffic.since:type_name -> google.protobuf.Timestamp
+	16, // 19: innkeeper.plan.v1.ReadProjectLimitsResponse.limits:type_name -> innkeeper.plan.v1.ProjectLimits
+	1,  // 20: innkeeper.plan.v1.SetProjectLimitsRequest.limits:type_name -> innkeeper.plan.v1.Limit
+	16, // 21: innkeeper.plan.v1.SetProjectLimitsResponse.limits:type_name -> innkeeper.plan.v1.ProjectLimits
+	0,  // 22: innkeeper.plan.v1.LimitReached.kind:type_name -> innkeeper.plan.v1.LimitKind
+	3,  // 23: innkeeper.plan.v1.PlanService.ListPlans:input_type -> innkeeper.plan.v1.ListPlansRequest
+	5,  // 24: innkeeper.plan.v1.PlanService.CreatePlan:input_type -> innkeeper.plan.v1.CreatePlanRequest
+	7,  // 25: innkeeper.plan.v1.PlanService.UpdatePlan:input_type -> innkeeper.plan.v1.UpdatePlanRequest
+	9,  // 26: innkeeper.plan.v1.PlanService.PreviewPlan:input_type -> innkeeper.plan.v1.PreviewPlanRequest
+	12, // 27: innkeeper.plan.v1.PlanService.RemovePlan:input_type -> innkeeper.plan.v1.RemovePlanRequest
+	14, // 28: innkeeper.plan.v1.PlanService.ReadProjectLimits:input_type -> innkeeper.plan.v1.ReadProjectLimitsRequest
+	20, // 29: innkeeper.plan.v1.PlanService.SetProjectLimits:input_type -> innkeeper.plan.v1.SetProjectLimitsRequest
+	4,  // 30: innkeeper.plan.v1.PlanService.ListPlans:output_type -> innkeeper.plan.v1.ListPlansResponse
+	6,  // 31: innkeeper.plan.v1.PlanService.CreatePlan:output_type -> innkeeper.plan.v1.CreatePlanResponse
+	8,  // 32: innkeeper.plan.v1.PlanService.UpdatePlan:output_type -> innkeeper.plan.v1.UpdatePlanResponse
+	11, // 33: innkeeper.plan.v1.PlanService.PreviewPlan:output_type -> innkeeper.plan.v1.PreviewPlanResponse
+	13, // 34: innkeeper.plan.v1.PlanService.RemovePlan:output_type -> innkeeper.plan.v1.RemovePlanResponse
+	19, // 35: innkeeper.plan.v1.PlanService.ReadProjectLimits:output_type -> innkeeper.plan.v1.ReadProjectLimitsResponse
+	21, // 36: innkeeper.plan.v1.PlanService.SetProjectLimits:output_type -> innkeeper.plan.v1.SetProjectLimitsResponse
+	30, // [30:37] is the sub-list for method output_type
+	23, // [23:30] is the sub-list for method input_type
+	23, // [23:23] is the sub-list for extension type_name
+	23, // [23:23] is the sub-list for extension extendee
+	0,  // [0:23] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_plan_v1_plan_proto_init() }
@@ -1441,7 +1636,7 @@ func file_innkeeper_plan_v1_plan_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_plan_v1_plan_proto_rawDesc), len(file_innkeeper_plan_v1_plan_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   20,
+			NumMessages:   22,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

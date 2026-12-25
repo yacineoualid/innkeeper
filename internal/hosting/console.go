@@ -68,8 +68,18 @@ func (h handler) ListAccounts(ctx context.Context, _ *hostingv1.ListAccountsRequ
 			return nil, s.fail(ctx, "read the place for backups", err)
 		}
 	}
+	ids := make([]uuid.UUID, len(rows))
+	for i, r := range rows {
+		ids[i] = r.ID
+	}
+	reached, err := plans.ReachedLately(ctx, q, ids, s.cfg.Now())
+	if err != nil {
+		return nil, s.fail(ctx, "read what projects reached of their limits", err)
+	}
 	for _, r := range rows {
-		res.Accounts = append(res.Accounts, accountMessage(r, p))
+		m := accountMessage(r, p)
+		m.Reached = reached[r.ID]
+		res.Accounts = append(res.Accounts, m)
 	}
 	for _, sv := range servers {
 		res.Servers = append(res.Servers, &hostingv1.Server{

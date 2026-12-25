@@ -498,6 +498,9 @@ func (s *Service) project(ctx context.Context, id uuid.UUID) (*planv1.ProjectLim
 	for _, r := range has {
 		uses = used(r)
 	}
+	if err := s.addUse(ctx, q, id, uses, out); err != nil {
+		return nil, s.fail(ctx, "read what a project uses", err)
+	}
 	for _, r := range rules {
 		m := &planv1.ProjectLimit{Kind: r.message, Most: limits[id].Limits[r.kind], Own: limits[id].own[r.kind]}
 		if n, ok := uses[r.kind]; ok {

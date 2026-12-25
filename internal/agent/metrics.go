@@ -57,6 +57,13 @@ type metrics struct {
 	// disk returns what the projects have on the disk, by their user IDs; nil
 	// where that is not counted.
 	disk func() map[uint32]quota.Use
+	// sentBy returns what each project has sent to other machines, by its user
+	// ID, and sentLast is what it said last. nil where that is not counted.
+	sentBy   func(ctx context.Context) (map[uint32]uint64, error)
+	sentLast map[uint32]uint64
+	// full returns the projects whose connections to a database server were all in
+	// use since the last call, by name; nil where that is not looked at.
+	full func() map[string]fullShare
 
 	mu      sync.Mutex
 	unsent  []*agentv1.MetricsSample
@@ -77,6 +84,7 @@ func newMetrics(objects func(kind string) []*agentv1.DesiredObject) *metrics {
 func (m *metrics) run(ctx context.Context) {
 	m.measure(m.now(), m.uids(nil))
 	m.requests(ctx)
+	m.sentSince(ctx)
 	var wg sync.WaitGroup
 	defer wg.Wait()
 	for {
@@ -103,16 +111,47 @@ func (m *metrics) check(ctx context.Context, failing map[string]bool) {
 	m.wake()
 }
 
-// uids returns the user IDs of the node's projects, and notes their IDs.
-func (m *metrics) uids(ids map[uint32]string) []uint32 {
+// measured is a project that is measured.
+type measured struct{ id, name string }
+
+// uids returns the user IDs of the node's projects, and notes who they are.
+func (m *metrics) uids(who map[uint32]measured) []uint32 {
 	var out []uint32
 	for _, o := range m.objects(account.Kind) {
 		if uid := o.GetAccount().GetUid(); !o.GetDeleted() && uid != 0 {
 			out = append(out, uid)
-			if ids != nil {
-				ids[uid] = o.GetId()
+			if who != nil {
+				who[uid] = measured{o.GetId(), o.GetAccount().GetName()}
 			}
 		}
+	}
+	return out
+}
+
+// sentSince returns what each project sent since the last call.
+func (m *metrics) sentSince(ctx context.Context) map[uint32]uint64 {
+	if m.sentBy == nil {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	now, err := m.sentBy(ctx)
+	if err != nil {
+		return nil // the next call has it
+	}
+	last := m.sentLast
+	if m.sentLast = now; m.sentLast == nil {
+		m.sentLast = map[uint32]uint64{}
+	}
+	if last == nil {
+		return nil // it may have counted for long
+	}
+	out := map[uint32]uint64{}
+	for uid, n := range now {
+		if n < last[uid] {
+			last[uid] = 0 // the rules were loaded again
+		}
+		out[uid] = n - last[uid]
 	}
 	return out
 }
@@ -120,9 +159,14 @@ func (m *metrics) uids(ids map[uint32]string) []uint32 {
 // take measures the minute that just ended, and returns its requests to sites.
 func (m *metrics) take(ctx context.Context) []*agentv1.SiteSample {
 	now := m.now()
-	ids := map[uint32]string{}
-	s, ok := m.measure(now, m.uids(ids))
-	sites := m.requests(ctx)
+	who := map[uint32]measured{}
+	s, ok := m.measure(now, m.uids(who))
+	sites, busy := m.requests(ctx)
+	sent := m.sentSince(ctx)
+	var full map[string]fullShare
+	if m.full != nil {
+		full = m.full()
+	}
 	if !ok || s.Took < leastMeasured {
 		return sites
 	}
@@ -135,15 +179,18 @@ func (m *metrics) take(ctx context.Context) []*agentv1.SiteSample {
 	if m.disk != nil {
 		disk = m.disk()
 	}
-	for _, uid := range slices.Sorted(maps.Keys(ids)) {
+	for _, uid := range slices.Sorted(maps.Keys(who)) {
 		// Files take space also when nothing of the project runs.
 		p, runs := s.Projects[uid]
 		use, counted := disk[uid]
 		if !runs && !counted {
 			continue
 		}
+		name := who[uid].name
 		ps := &agentv1.ProjectSample{
-			AccountId: ids[uid], Cpu: durationpb.New(p.CPU), MemoryBytes: p.Memory, Processes: upTo32(p.Processes),
+			AccountId: who[uid].id, Slowed: durationpb.New(p.Slowed), ProgramsEnded: upTo32(p.Ended), ProgramsRefused: upTo32(p.Refused),
+			VisitorsRefused: upTo32(busy[name]), ConnectionsFull: durationpb.New(min(full[name].last, s.Took)), ConnectionsRefused: upTo32(full[name].refused), NetworkSentBytes: sent[uid],
+			Cpu: durationpb.New(p.CPU), MemoryBytes: p.Memory, Processes: upTo32(p.Processes),
 			DiskReadBytes: p.DiskRead, DiskWrittenBytes: p.DiskWritten,
 		}
 		if counted {
@@ -160,18 +207,19 @@ func (m *metrics) take(ctx context.Context) []*agentv1.SiteSample {
 }
 
 // requests returns what the edge answered to the visitors of each site since the
-// last call. If the edge does not say, the next call has it.
-func (m *metrics) requests(ctx context.Context) []*agentv1.SiteSample {
+// last call, and how many of each project's found it busy. If the edge does not
+// say, the next call has it.
+func (m *metrics) requests(ctx context.Context) ([]*agentv1.SiteSample, map[string]uint64) {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	now, err := m.traffic(ctx)
 	if err != nil {
-		return nil
+		return nil, nil
 	}
 	last := m.counted
 	m.counted = &now
 	if last == nil {
-		return nil // it may have counted for long
+		return nil, nil // it may have counted for long
 	}
 	if last.Started != now.Started {
 		last = &edgeapi.TrafficReport{}
@@ -196,7 +244,15 @@ func (m *metrics) requests(ctx context.Context) []*agentv1.SiteSample {
 			})
 		}
 	}
-	return out
+	busy := map[string]uint64{}
+	for name, n := range now.Busy {
+		if n < last.Busy[name] {
+			busy[name] = n // its project had left the edge, and came back
+		} else {
+			busy[name] = n - last.Busy[name]
+		}
+	}
+	return out, busy
 }
 
 func (m *metrics) wake() {
