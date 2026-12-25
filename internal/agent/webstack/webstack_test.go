@@ -356,6 +356,21 @@ echo "$LC_MESSAGES $*" >>"$0.calls"
 	}
 }
 
+// One source of packages that is away does not hold up those of the others.
+func TestDnfSkipsSourcesThatAreAway(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
+	if err := os.WriteFile(filepath.Join(dir, "dnf"), []byte("#!/bin/sh\necho \"$*\" >\"$0.call\"\n"), 0o755); err != nil { //nolint:gosec // a test's program
+		t.Fatal(err)
+	}
+	if err := execute(t.Context(), nil, "dnf", "install", "-y", "x"); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := os.ReadFile(filepath.Join(dir, "dnf.call")); err != nil || string(b) != "install -y x --setopt=*.skip_if_unavailable=True\n" { //nolint:gosec // a test path
+		t.Errorf("it called dnf %s, %v", b, err)
+	}
+}
+
 // SELinux's own tools do not wait for each other for longer than a few seconds.
 func TestOthersWork(t *testing.T) {
 	const held = "libsemanage.semanage_get_lock: Could not get direct transaction lock at /var/lib/selinux/targeted/semanage.trans.LOCK. (Resource temporarily unavailable)."
@@ -432,5 +447,22 @@ func TestEnsureCLI(t *testing.T) {
 	s, _, _ := newStack(t, OS{ID: "ubuntu", VersionID: "24.04", Codename: "noble"})
 	if _, err := s.EnsureCLI(context.Background(), "5.6"); err == nil {
 		t.Error("installed PHP 5.6")
+	}
+}
+
+// TestEnsureAfterAFailure: as TestSyncAfterAFailure, for Apache's own
+// settings: it is started again with them.
+func TestEnsureAfterAFailure(t *testing.T) {
+	s, run, root := newStack(t, noble)
+	touch(t, root, "etc/apache2/mods-enabled/mpm_event.load")
+	delete(run.fail, "systemctl is-active") // it runs already
+	run.fail["apache2ctl -t"] = errors.New("it is busy")
+	if err := s.Ensure(t.Context(), []string{"8.4"}); err == nil {
+		t.Fatal("the failure is lost")
+	}
+	delete(run.fail, "apache2ctl -t")
+	n := len(run.cmds)
+	if err := s.Ensure(t.Context(), []string{"8.4"}); err != nil || !slices.Contains(run.cmds[n:], "systemctl restart apache2.service") {
+		t.Errorf("%v: Apache runs with its old settings: %q", err, run.cmds[n:])
 	}
 }
