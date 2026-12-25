@@ -439,6 +439,7 @@ For the owner besides, whenever it suits:
 - P2 slice 2, fifth pull request, second part: **notices go to those whom they are about** (migration 00044). A customer's people hear about their sites, disk space and backups; the staff about servers, updates and the host's own projects, and about customers' backups if many fail. Everybody chooses under *Your account* (`innkeeper.notice.v1`). What a server says of a failed backup reaches customers without the names of servers and of the place.
 - P2 slice 2, sixth pull request: **staff look at the panel as a customer sees it** (`internal/auth/look.go`, `internal/customers/looks.go`, migration 00045). For a reason, in one browser tab, for an hour at most, and without changing anything: `TestLook` calls every method, and all 121 that change something are refused. The customer's owners read who looked and why.
 - P2 slice 2, seventh and last pull request: **the slice is checked as a whole**. The [threat note for customers](security/threat-note-customers.md) says what is new when strangers have the panel, and what is missing. The browser test gives its two projects to two customers, who try each other's addresses and API; a guest's open terminal and phpMyAdmin close when the guest is removed; and staff look as a customer ([testing](testing.md)). All attacks between the two projects are now between two customers.
+- P2 slice 3, design: [ADR-0035](adr/0035-plans-and-a-fair-share.md), **plans and a fair share for everybody**, with a trial on both systems ([`spikes/fair-share`](../spikes/fair-share/README.md)). It found two weaknesses that every server has today: 200 visitors on one project's slow page stop all PHP sites, and projects that use the memory they were promised can make the kernel end MariaDB. Both have a mend that was tried.
 
 ## Next
 
@@ -447,7 +448,7 @@ For the owner besides, whenever it suits:
    - the noisy-neighbour timings with more CPUs (ADR-0005), and the static-file races with at least 4 (ADR-0017), after which both can be accepted;
    - the edge spike (`spikes/edge`) with the two origins on the two servers (ADR-0006).
 3. **`cpmove` archives** (ADR-0018): reading real ones, from at least two cPanel versions, with an account that has every kind of item. That needs a cPanel server, not one of the two (see the open questions).
-4. **P2**, shared hosting on one server: [its plan](p2-plan.md) is accepted. Its first two slices, updates from the console ([ADR-0033](adr/0033-updates-from-the-console.md)) and customers who sign in themselves ([ADR-0034](adr/0034-customers.md)), are built and wait to be merged. The next is plans: what a customer gets, and limits for a fair share of the server. The servers for the mail slices must be allowed to send mail, which some providers open only after a month.
+4. **P2**, shared hosting on one server: [its plan](p2-plan.md) is accepted. Its first two slices, updates from the console ([ADR-0033](adr/0033-updates-from-the-console.md)) and customers who sign in themselves ([ADR-0034](adr/0034-customers.md)), are built and wait to be merged. The next is plans: what a customer gets, and limits for a fair share of the server. Its design, [ADR-0035](adr/0035-plans-and-a-fair-share.md), waits for the owner's answers to four questions. The servers for the mail slices must be allowed to send mail, which some providers open only after a month.
 
 ## Known limitations
 
@@ -466,6 +467,7 @@ For the owner besides, whenever it suits:
 - Jobs need PostgreSQL `LISTEN`/`NOTIFY`, so a pooler in front of the database must not use transaction pooling (ADR-0011). Without notifications River falls back to polling.
 - The Jobs page refreshes on request, not live.
 - Of the server roles, only *web* (which places hosting accounts) and *edge* (which gives the edge its settings) do something; the others are recorded.
+- **One project can stop the others** ([ADR-0035](adr/0035-plans-and-a-fair-share.md)): many visitors on a slow PHP page fill Apache's workers for all sites, and nothing limits how fast a project reads and writes. When all projects together want more memory than there is, the kernel may end MariaDB.
 - Hosting accounts:
   - A removed project comes back on its own server only, and not under another name.
   - A lost server is rebuilt only if it had the control plane. The projects of another one must be made again, and their backups put back by hand.
