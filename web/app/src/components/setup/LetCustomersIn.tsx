@@ -138,12 +138,14 @@ function WholeServer({ canManage }: { canManage: boolean }) {
                 )}
               </div>
               {changing === p.id && (
-                <ProjectLimits
-                  account={p}
-                  hasPlans
-                  onDone={() => setChanging(undefined)}
-                  onChange={refetch}
-                />
+                <div className="rounded-md bg-surface text-fg">
+                  <ProjectLimits
+                    account={p}
+                    hasPlans
+                    onDone={() => setChanging(undefined)}
+                    onChange={refetch}
+                  />
+                </div>
               )}
             </li>
           ))}
