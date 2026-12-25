@@ -187,12 +187,12 @@ type changing struct {
 	asked      atomic.Value
 }
 
-func (c *changing) May(_ context.Context, _ *auth.Principal, project uuid.UUID, permission string) (bool, error) {
-	c.asked.Store(project.String() + " " + permission)
+func (c *changing) May(_ context.Context, _ *auth.Principal, in auth.Scope, permission string) (bool, error) {
+	c.asked.Store(in.Project.String() + " " + permission)
 	return c.may.Load(), nil
 }
 
-func (c *changing) Still(context.Context, *auth.Principal, uuid.UUID, string) (bool, error) {
+func (c *changing) Still(context.Context, *auth.Principal, auth.Scope, string) (bool, error) {
 	return c.still.Load(), nil
 }
 

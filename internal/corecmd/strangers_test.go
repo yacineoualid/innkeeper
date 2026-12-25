@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"io"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -63,11 +64,29 @@ func namesOf(fd protoreflect.FieldDescriptor) optionsv1.Names {
 	return n
 }
 
-// about reports whether a method is about a project or something in one.
+// scoped are the kinds of things that are in a project, or of a customer.
+var scoped = []optionsv1.Names{
+	optionsv1.Names_NAMES_PROJECT, optionsv1.Names_NAMES_SITE, optionsv1.Names_NAMES_PROCESS, optionsv1.Names_NAMES_CONTAINER_APP,
+	optionsv1.Names_NAMES_DATABASE, optionsv1.Names_NAMES_DATABASE_USER, optionsv1.Names_NAMES_SSH_KEY, optionsv1.Names_NAMES_BACKUP,
+	optionsv1.Names_NAMES_CUSTOMER, optionsv1.Names_NAMES_INVITATION,
+}
+
+// about reports whether a method is about a project or something in one, or
+// about a customer.
 func (m method) about() bool {
-	return slices.ContainsFunc(m.names, func(n optionsv1.Names) bool {
-		return n >= optionsv1.Names_NAMES_PROJECT && n <= optionsv1.Names_NAMES_BACKUP
-	})
+	return slices.ContainsFunc(m.names, func(n optionsv1.Names) bool { return slices.Contains(scoped, n) })
+}
+
+// ways are the things that a method can be called with: one that is about a
+// customer or about a project is called in both ways.
+func (m method) ways(t things) []things {
+	if !slices.Contains(m.names, optionsv1.Names_NAMES_CUSTOMER) || !slices.Contains(m.names, optionsv1.Names_NAMES_PROJECT) {
+		return []things{t}
+	}
+	customer, project := maps.Clone(t), maps.Clone(t)
+	delete(customer, optionsv1.Names_NAMES_PROJECT)
+	delete(project, optionsv1.Names_NAMES_CUSTOMER)
+	return []things{customer, project}
 }
 
 // contract returns every method that users can call.
@@ -181,9 +200,9 @@ func (h *hotel) person(name string) uuid.UUID {
 	return id
 }
 
-func (h *hotel) organization(kind string, roles map[uuid.UUID]string) uuid.UUID {
+func (h *hotel) organization(kind, name string, roles map[uuid.UUID]string) uuid.UUID {
 	h.t.Helper()
-	id := h.one(`INSERT INTO organizations (name, kind) VALUES ($1, $1) RETURNING id`, kind)
+	id := h.one(`INSERT INTO organizations (name, kind) VALUES ($1, $2) RETURNING id`, name, kind)
 	for user, role := range roles {
 		h.one(`INSERT INTO memberships (user_id, organization_id, role) VALUES ($1, $2, $3) RETURNING user_id`, user, id, role)
 	}
@@ -191,14 +210,17 @@ func (h *hotel) organization(kind string, roles map[uuid.UUID]string) uuid.UUID 
 }
 
 // project adds a project with one of everything.
-func (h *hotel) project(name string, node uuid.UUID, customer *uuid.UUID, place uuid.UUID) things {
+func (h *hotel) project(name string, node, customer, place uuid.UUID) things {
 	h.t.Helper()
 	p := h.one(`INSERT INTO hosting_accounts (name, node_id, cpu_percent, memory_bytes, processes, created_at, updated_at, customer_id)
 		VALUES ($1, $2, 100, 1073741824, 100, now(), now(), $3) RETURNING id`, name, node, customer)
 	repository := h.one(`INSERT INTO backup_repositories (id, account_id, place_id, password_sealed, created_at) VALUES (gen_random_uuid(), $1, $2, 'x', now()) RETURNING id`, p, place)
 	t := things{
-		optionsv1.Names_NAMES_PROJECT: p.String(),
-		optionsv1.Names_NAMES_SITE:    h.one(`INSERT INTO sites (account_id, name, kind, created_at, updated_at) VALUES ($1, 'shop', 'static', now(), now()) RETURNING id`, p).String(),
+		optionsv1.Names_NAMES_PROJECT:  p.String(),
+		optionsv1.Names_NAMES_CUSTOMER: customer.String(),
+		optionsv1.Names_NAMES_INVITATION: h.one(`INSERT INTO invitations (organization_id, account_id, email, role, token_hash, created_at, expires_at)
+			VALUES ($1, $2, 'carla@example.com', 'member', $3, now(), now() + interval '1 day') RETURNING id`, customer, p, []byte(name)).String(),
+		optionsv1.Names_NAMES_SITE: h.one(`INSERT INTO sites (account_id, name, kind, created_at, updated_at) VALUES ($1, 'shop', 'static', now(), now()) RETURNING id`, p).String(),
 		optionsv1.Names_NAMES_PROCESS: h.one(`INSERT INTO processes (account_id, node_id, name, kind, command, runtime_kind, created_at, updated_at)
 			VALUES ($1, $2, 'mail', 'worker', 'true', 'none', now(), now()) RETURNING id`, p, node).String(),
 		optionsv1.Names_NAMES_CONTAINER_APP: h.one(`INSERT INTO container_apps (id, account_id, node_id, name, file, services, findings, network, created_at, updated_at)
@@ -313,12 +335,12 @@ func newHotel(t *testing.T) (h *hotel, annas, berts, berts2 things) {
 	node := h.one(`INSERT INTO nodes (id, name, roles, enrolled_at, cert_serial, cert_expires_at, facts)
 		VALUES (gen_random_uuid(), $1, '{control,web}', now(), 's', now(), '{}') RETURNING id`, serverName)
 	place := h.one(`INSERT INTO backup_places (kind, bucket, endpoint, secret_sealed, created_at, updated_at) VALUES ('s3', $1, 'https://s3.example.com', 'x', now(), now()) RETURNING id`, bucketName)
-	h.organization("host", map[uuid.UUID]string{h.person("olive"): auth.RoleOwner, h.person("sue"): auth.RoleSupport})
-	anna := h.organization("customer", map[uuid.UUID]string{h.person("anna"): auth.CustomerOwner})
-	bert := h.organization("customer", map[uuid.UUID]string{
+	h.organization("host", "Host", map[uuid.UUID]string{h.person("olive"): auth.RoleOwner, h.person("sue"): auth.RoleSupport})
+	anna := h.organization("customer", "Annas Bakery", map[uuid.UUID]string{h.person("anna"): auth.CustomerOwner})
+	bert := h.organization("customer", "Berts Bikes", map[uuid.UUID]string{
 		h.person("bert"): auth.CustomerOwner, h.person("mia"): auth.CustomerMember, h.person("rita"): auth.CustomerReadOnly,
 	})
-	annas, berts, berts2 = h.project("annas", node, &anna, place), h.project("berts", node, &bert, place), h.project("second", node, &bert, place)
+	annas, berts, berts2 = h.project("annas", node, anna, place), h.project("berts", node, bert, place), h.project("second", node, bert, place)
 	h.one(`INSERT INTO project_members (account_id, user_id, role, created_at) VALUES ($1, $2, 'member', now()) RETURNING user_id`,
 		berts[optionsv1.Names_NAMES_PROJECT], h.person("gus"))
 	h.person("nobody")
@@ -328,7 +350,7 @@ func newHotel(t *testing.T) (h *hotel, annas, berts, berts2 things) {
 // nothing is a set of IDs that were never given out.
 func nothing() things {
 	t := things{}
-	for n := optionsv1.Names_NAMES_PROJECT; n <= optionsv1.Names_NAMES_BACKUP; n++ {
+	for _, n := range scoped {
 		t[n] = uuid.NewString()
 	}
 	return t
@@ -352,20 +374,22 @@ func TestStrangers(t *testing.T) {
 			}
 		case m.about():
 			about++
-			gone := h.call("anna", m, request(t, m, nothing()))
+			gone := h.call("anna", m, request(t, m, m.ways(nothing())[0]))
 			for who, th := range map[string]things{"anna": berts, "nobody": berts, "gus": berts2} {
-				a := h.call(who, m, request(t, m, th))
-				if a.code != "not_found" || a.message != notYours {
-					t.Errorf("%s with somebody else's IDs, as %s = %+v", m.name(), who, a)
-				}
-				// It cannot be told from what does not exist.
-				if a != gone {
-					t.Errorf("%s with somebody else's IDs = %+v, and with none of anybody's %+v", m.name(), a, gone)
+				for _, way := range m.ways(th) {
+					a := h.call(who, m, request(t, m, way))
+					if a.code != "not_found" || a.message != notYours {
+						t.Errorf("%s with somebody else's IDs, as %s = %+v", m.name(), who, a)
+					}
+					// It cannot be told from what does not exist.
+					if a != gone {
+						t.Errorf("%s with somebody else's IDs = %+v, and with none of anybody's %+v", m.name(), a, gone)
+					}
 				}
 			}
 			// One's own project, with one thing of somebody else's in it.
 			for n, id := range berts {
-				if !slices.Contains(m.names, n) || len(m.names) < 2 {
+				if !slices.Contains(m.names, n) || len(m.names) < 2 || len(m.ways(berts)) > 1 {
 					continue
 				}
 				mixed := things{}
@@ -395,7 +419,7 @@ func TestStrangers(t *testing.T) {
 		}
 	}
 	// The numbers only grow: a method that is skipped by mistake shows here.
-	if about < 89 || others < 7 || staffs < 51 {
+	if about < 94 || others < 7 || staffs < 56 {
 		t.Errorf("only %d methods about projects, %d others and %d for staff were tried", about, others, staffs)
 	}
 	t.Logf("%d methods about projects, %d others, %d for staff", about, others, staffs)
@@ -404,7 +428,13 @@ func TestStrangers(t *testing.T) {
 // TestOneIsLetIn calls every method with the IDs of a project's things as those
 // who are let into it, each as far as their role goes.
 func TestOneIsLetIn(t *testing.T) {
-	for who, manages := range map[string]bool{"bert": true, "mia": true, "gus": true, "rita": false} {
+	read, manage := auth.PermHostingRead, auth.PermHostingManage
+	for who, may := range map[string][]string{
+		"bert": {read, manage, auth.PermPeopleRead, auth.PermPeopleManage},
+		"mia":  {read, manage, auth.PermPeopleRead},
+		"gus":  {read, manage},
+		"rita": {read},
+	} {
 		t.Run(who, func(t *testing.T) {
 			t.Parallel()
 			h, _, berts, _ := newHotel(t)
@@ -418,19 +448,27 @@ func TestOneIsLetIn(t *testing.T) {
 				if !m.forAll {
 					continue
 				}
-				a := h.call(who, m, request(t, m, berts))
-				allowed := manages || m.rule.Permission == auth.PermHostingRead
-				switch {
-				case m.about() && !allowed:
-					if a.code != "permission_denied" || a.message != notRole {
-						t.Errorf("%s = %+v, want that the role does not allow it", m.name(), a)
+				for _, way := range m.ways(berts) {
+					a := h.call(who, m, request(t, m, way))
+					_, customer := way[optionsv1.Names_NAMES_CUSTOMER]
+					allowed := slices.Contains(may, m.rule.Permission)
+					switch {
+					case who == "gus" && customer && slices.Contains(m.names, optionsv1.Names_NAMES_CUSTOMER):
+						// He knows one project, and not whose it is.
+						if a.code != "not_found" || a.message != notYours {
+							t.Errorf("%s about the customer = %+v", m.name(), a)
+						}
+					case m.about() && !allowed:
+						if a.code != "permission_denied" || a.message != notRole {
+							t.Errorf("%s = %+v, want that the role does not allow it", m.name(), a)
+						}
+					case a.refused() && !gone(h, m, berts):
+						t.Errorf("%s = %+v, want it let through", m.name(), a)
 					}
-				case a.refused() && !gone(h, m, berts):
-					t.Errorf("%s = %+v, want it let through", m.name(), a)
-				}
-				for _, secret := range []string{serverName, node, bucketName} {
-					if strings.Contains(a.body, secret) {
-						t.Errorf("%s shows what is for staff: %s", m.name(), a.body)
+					for _, secret := range []string{serverName, node, bucketName} {
+						if strings.Contains(a.body, secret) {
+							t.Errorf("%s shows what is for staff: %s", m.name(), a.body)
+						}
 					}
 				}
 			}
@@ -452,13 +490,17 @@ func TestStaffSeeAll(t *testing.T) {
 	h, annas, _, _ := newHotel(t)
 	for _, m := range contract() {
 		switch m.rule.Permission {
-		case auth.PermHostingRead, auth.PermProjectsRead:
-			if a := h.call("sue", m, request(t, m, annas)); a.refused() {
-				t.Errorf("%s as support = %+v", m.name(), a)
+		case auth.PermHostingRead, auth.PermProjectsRead, auth.PermCustomersRead, auth.PermPeopleRead:
+			for _, way := range m.ways(annas) {
+				if a := h.call("sue", m, request(t, m, way)); a.refused() {
+					t.Errorf("%s as support = %+v", m.name(), a)
+				}
 			}
-		case auth.PermHostingManage, auth.PermProjectsManage:
-			if a := h.call("sue", m, request(t, m, annas)); m.about() && (a.code != "permission_denied" || a.message != notRole) {
-				t.Errorf("%s as support = %+v, want that the role does not allow it", m.name(), a)
+		case auth.PermHostingManage, auth.PermProjectsManage, auth.PermCustomersManage, auth.PermPeopleManage:
+			for _, way := range m.ways(annas) {
+				if a := h.call("sue", m, request(t, m, way)); m.about() && (a.code != "permission_denied" || a.message != notRole) {
+					t.Errorf("%s as support = %+v, want that the role does not allow it", m.name(), a)
+				}
 			}
 		}
 		if m.name() == "ListAccounts" {

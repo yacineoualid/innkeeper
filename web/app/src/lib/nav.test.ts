@@ -67,10 +67,20 @@ describe("consoleNav", () => {
     expect(links(["settings.read"], settingUp)).toEqual(["Overview", "Your account", "Settings"]);
   });
 
+  it("shows customers where the profile has them", () => {
+    const shared = create(GetInstallationResponseSchema, {
+      setupFinished: true,
+      features: ["customers"],
+    });
+    expect(links(["customers.read"], shared)).toEqual(["Overview", "Customers", "Your account"]);
+    expect(links(["customers.read"])).toEqual(["Overview", "Your account"]);
+    expect(links([], shared)).toEqual(["Overview", "Your account"]);
+  });
+
   it("hides planned sections that the profile turns off", () => {
     expect(planned([])).toEqual([]);
     expect(planned(["support", "customers", "multi_server"])).toEqual(["Support"]);
-    expect(planned(["commerce", "support"])).toEqual(["Customers and billing", "Support"]);
+    expect(planned(["commerce", "support"])).toEqual(["Billing", "Support"]);
   });
 });
 

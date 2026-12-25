@@ -130,7 +130,7 @@ export function InviteForm({ roles, onInvited }: { roles: Role[]; onInvited: () 
   );
 }
 
-function InvitationLink({ email, url }: { email: string; url: string }) {
+export function InvitationLink({ email, url }: { email: string; url: string }) {
   const [copied, setCopied] = useState(false);
   async function copy() {
     await navigator.clipboard.writeText(url);

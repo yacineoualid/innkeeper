@@ -265,11 +265,11 @@ type changing struct {
 	may, still atomic.Bool
 }
 
-func (c *changing) May(context.Context, *auth.Principal, uuid.UUID, string) (bool, error) {
+func (c *changing) May(context.Context, *auth.Principal, auth.Scope, string) (bool, error) {
 	return c.may.Load(), nil
 }
 
-func (c *changing) Still(context.Context, *auth.Principal, uuid.UUID, string) (bool, error) {
+func (c *changing) Still(context.Context, *auth.Principal, auth.Scope, string) (bool, error) {
 	return c.still.Load(), nil
 }
 

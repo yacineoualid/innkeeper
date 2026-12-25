@@ -158,7 +158,7 @@ func (l *Links[T]) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	project := l.project(what)
-	if ok, err := l.access.May(ctx, p, project, auth.PermHostingManage); err != nil || !ok {
+	if ok, err := l.access.May(ctx, p, auth.InProject(project), auth.PermHostingManage); err != nil || !ok {
 		refuse(http.StatusNotFound, "You cannot download from this project any longer.")
 		return
 	}
@@ -182,7 +182,7 @@ func (l *Links[T]) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// It ends when their access does, which breaks the tunnel below.
 	watch, done := context.WithCancel(ctx)
 	defer done()
-	gone := auth.Watch(watch, l.access, watchEvery, p, project, auth.PermHostingManage)
+	gone := auth.Watch(watch, l.access, watchEvery, p, auth.InProject(project), auth.PermHostingManage)
 	go func() {
 		select {
 		case <-gone:

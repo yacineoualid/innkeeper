@@ -188,16 +188,16 @@ func parsePublicURL(raw string) (*url.URL, error) {
 
 func origin(u *url.URL) string { return u.Scheme + "://" + strings.ToLower(u.Host) }
 
-// newToken returns a random token for a cookie or URL and the SHA-256 hash
+// NewToken returns a random token for a cookie or URL and the SHA-256 hash
 // that the database stores instead.
-func newToken() (token string, hash []byte) {
+func NewToken() (token string, hash []byte) {
 	b := make([]byte, tokenBytes)
 	_, _ = rand.Read(b) // never fails; panics if the system has no randomness
 	sum := sha256.Sum256(b)
 	return base64.RawURLEncoding.EncodeToString(b), sum[:]
 }
 
-// hashToken returns the hash of a token made by newToken, or false if token
+// hashToken returns the hash of a token made by NewToken, or false if token
 // cannot be one.
 func hashToken(token string) ([]byte, bool) {
 	b, err := base64.RawURLEncoding.DecodeString(token)

@@ -2,8 +2,8 @@
 -- Hosting accounts (ADR-0013).
 
 -- name: InsertHostingAccount :one
-INSERT INTO hosting_accounts (name, node_id, cpu_percent, memory_bytes, processes, disk_bytes, created_by, created_at, updated_at)
-VALUES (@name, @node_id, @cpu_percent, @memory_bytes, @processes, @disk_bytes, @created_by, @now, @now)
+INSERT INTO hosting_accounts (name, node_id, cpu_percent, memory_bytes, processes, disk_bytes, customer_id, created_by, created_at, updated_at)
+VALUES (@name, @node_id, @cpu_percent, @memory_bytes, @processes, @disk_bytes, sqlc.narg('customer_id'), @created_by, @now, @now)
 RETURNING *;
 
 -- name: GetHostingAccount :one
@@ -11,7 +11,10 @@ SELECT * FROM hosting_accounts WHERE id = @id;
 
 -- name: ListHostingAccounts :many
 SELECT a.id, a.name, a.uid, a.node_id, a.generation, a.cpu_percent, a.memory_bytes, a.processes, a.disk_bytes,
-    a.created_at, a.updated_at, a.removed_at, a.leaving_since, a.removal_problem, a.held,
+    a.created_at, a.updated_at, a.removed_at, a.leaving_since, a.removal_problem, a.held, a.customer_id, c.name AS customer_name,
+    -- What lets that person in: roles in the customer, and in the project.
+    COALESCE((SELECT m.role FROM memberships m WHERE m.organization_id = a.customer_id AND m.user_id = @person::uuid), '')::text AS customer_role,
+    COALESCE((SELECT p.role FROM project_members p WHERE p.account_id = a.id AND p.user_id = @person), '')::text AS guest_role,
     EXISTS (SELECT 1 FROM restores r WHERE r.account_id = a.id AND r.state IN ('waiting', 'running')) AS restoring,
     n.name AS node_name, n.removed_at AS node_removed_at,
     (o.object_id IS NOT NULL)::boolean AS placed,
@@ -26,6 +29,7 @@ SELECT a.id, a.name, a.uid, a.node_id, a.generation, a.cpu_percent, a.memory_byt
     COALESCE(m.files, 0)::bigint AS files, COALESCE(m.files_limit, 0)::bigint AS files_limit
 FROM hosting_accounts a
 JOIN nodes n ON n.id = a.node_id
+LEFT JOIN organizations c ON c.id = a.customer_id
 LEFT JOIN node_objects o ON o.node_id = a.node_id AND o.kind = 'account' AND o.object_id = a.id
 LEFT JOIN node_objects q ON q.node_id = a.node_id AND q.kind = 'quotas' AND q.object_id = a.node_id
 LEFT JOIN LATERAL (
@@ -34,10 +38,10 @@ LEFT JOIN LATERAL (
     WHERE s.account_id = a.id AND s.minutes = 1 ORDER BY s.at DESC LIMIT 1
 ) m ON true
 WHERE a.deleted_at IS NULL AND (@id::uuid = '00000000-0000-0000-0000-000000000000' OR a.id = @id)
-    -- Only those that a person is let into (ADR-0034); for staff, all.
-    AND (sqlc.narg('person')::uuid IS NULL
-        OR EXISTS (SELECT 1 FROM memberships m WHERE m.organization_id = a.customer_id AND m.user_id = sqlc.narg('person'))
-        OR EXISTS (SELECT 1 FROM project_members p WHERE p.account_id = a.id AND p.user_id = sqlc.narg('person')))
+    -- Only those that the person is let into (ADR-0034), or all.
+    AND (NOT @only_theirs::boolean
+        OR EXISTS (SELECT 1 FROM memberships m WHERE m.organization_id = a.customer_id AND m.user_id = @person)
+        OR EXISTS (SELECT 1 FROM project_members p WHERE p.account_id = a.id AND p.user_id = @person))
 ORDER BY a.name;
 
 -- name: UpdateHostingAccountLimits :one

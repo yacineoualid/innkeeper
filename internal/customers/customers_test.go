@@ -1,0 +1,491 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package customers
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/netip"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"connectrpc.com/connect/v2"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	customerv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/customer/v1"
+	"github.com/yacineoualid/innkeeper/internal/access"
+	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/identity"
+	"github.com/yacineoualid/innkeeper/internal/jobs"
+	"github.com/yacineoualid/innkeeper/internal/mailer"
+	"github.com/yacineoualid/innkeeper/internal/store"
+	"github.com/yacineoualid/innkeeper/internal/store/db"
+	"github.com/yacineoualid/innkeeper/internal/store/storetest"
+)
+
+type harness struct {
+	t      *testing.T
+	st     *store.Store
+	s      *Service
+	now    time.Time
+	relay  bool
+	events []jobs.Event
+	// sent are the emails, as "to|subject|text"; fail is what comes of them.
+	sent []string
+	fail error
+	// removed are the keys that went.
+	removed []uuid.UUID
+	host    uuid.UUID
+	node    uuid.UUID
+	staff   context.Context
+	people  map[string]*auth.Principal
+}
+
+func (h *harness) Publish(_ context.Context, _ pgx.Tx, e jobs.Event) error {
+	h.events = append(h.events, e)
+	return nil
+}
+
+func newHarness(t *testing.T) *harness {
+	t.Helper()
+	h := &harness{t: t, st: storetest.New(t), now: time.Now().UTC().Truncate(time.Microsecond), people: map[string]*auth.Principal{}}
+	h.s = New(h.st, Config{
+		Now: func() time.Time { return h.now }, Events: h, Access: access.New(h.st, nil),
+		InvitationURL: identity.InvitationURL("https://panel.example.com/"),
+		Emails:        func(context.Context, *db.Queries) (bool, error) { return h.relay, nil },
+		Send: func(_ context.Context, to, subject, text string) error {
+			h.sent = append(h.sent, to+"|"+subject+"|"+text)
+			return h.fail
+		},
+		RemoveKeys: func(ctx context.Context, _ pgx.Tx, q *db.Queries, keys []uuid.UUID, _ uuid.UUID, _ *netip.Addr) error {
+			h.removed = append(h.removed, keys...)
+			for _, k := range keys {
+				if _, err := q.DeleteSshKey(ctx, k); err != nil {
+					return err
+				}
+			}
+			return nil
+		},
+	}, slog.New(slog.DiscardHandler))
+	h.host = h.one(`INSERT INTO organizations (name, kind) VALUES ('Host', 'host') RETURNING id`)
+	h.node = h.one(`INSERT INTO nodes (id, name, roles, enrolled_at, cert_serial, cert_expires_at, facts) VALUES (gen_random_uuid(), 'n', '{web}', now(), 's', now(), '{}') RETURNING id`)
+	h.staff = h.as("Olive")
+	h.people["Olive"].Role = auth.RoleOwner
+	h.member(h.host, "Olive", auth.RoleOwner)
+	return h
+}
+
+func (h *harness) one(sql string, args ...any) uuid.UUID {
+	h.t.Helper()
+	var id uuid.UUID
+	if err := h.st.Pool().QueryRow(context.Background(), sql, args...).Scan(&id); err != nil {
+		h.t.Fatalf("%s: %v", sql, err)
+	}
+	return id
+}
+
+// as returns a context of somebody, who is added if they are new.
+func (h *harness) as(name string) context.Context {
+	h.t.Helper()
+	p, ok := h.people[name]
+	if !ok {
+		id := h.one(`INSERT INTO users (email, name, webauthn_handle) VALUES ($1, $2, $3) RETURNING id`, strings.ToLower(name)+"@example.com", name, []byte(name))
+		p = &auth.Principal{UserID: id, SessionID: uuid.New(), Name: name, Email: strings.ToLower(name) + "@example.com"}
+		h.people[name] = p
+	}
+	return auth.WithPrincipal(h.t.Context(), p)
+}
+
+func (h *harness) id(name string) uuid.UUID { h.as(name); return h.people[name].UserID }
+
+func (h *harness) member(org uuid.UUID, name, role string) {
+	h.t.Helper()
+	h.one(`INSERT INTO memberships (organization_id, user_id, role) VALUES ($1, $2, $3) RETURNING user_id`, org, h.id(name), role)
+}
+
+func (h *harness) customer(name string) uuid.UUID {
+	h.t.Helper()
+	return h.one(`INSERT INTO organizations (name, kind) VALUES ($1, 'customer') RETURNING id`, name)
+}
+
+func (h *harness) project(name string, customer *uuid.UUID) uuid.UUID {
+	h.t.Helper()
+	return h.one(`INSERT INTO hosting_accounts (name, node_id, cpu_percent, memory_bytes, processes, created_at, updated_at, customer_id)
+		VALUES ($1, $2, 1, 1, 1, now(), now(), $3) RETURNING id`, name, h.node, customer)
+}
+
+func (h *harness) key(project uuid.UUID, by, name string) uuid.UUID {
+	h.t.Helper()
+	return h.one(`INSERT INTO ssh_keys (account_id, name, type, public_key, fingerprint, created_by, created_at) VALUES ($1, $2, 'ssh-ed25519', 'A', $2, $3, now()) RETURNING id`, project, name, h.id(by))
+}
+
+func (h *harness) code(what string, err error, want connect.Code, words string) {
+	h.t.Helper()
+	if connect.CodeOf(err) != want || err == nil || !strings.Contains(err.Error(), words) {
+		h.t.Errorf("%s: %v, want %v with %q", what, err, want, words)
+	}
+}
+
+func (h *harness) ok(what string, err error) {
+	h.t.Helper()
+	if err != nil {
+		h.t.Fatalf("%s: %v", what, err)
+	}
+}
+
+// audited returns the actions in the audit log that begin with a word.
+func (h *harness) audited(prefix string) []string {
+	h.t.Helper()
+	rows, err := h.st.Pool().Query(h.t.Context(), `SELECT action FROM audit_events WHERE action LIKE $1 ORDER BY id`, prefix+"%")
+	h.ok("read the audit log", err)
+	out, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	h.ok("read the audit log", err)
+	return out
+}
+
+func (h *harness) list(ctx context.Context, customer, project string) *customerv1.ListPeopleResponse {
+	h.t.Helper()
+	res, err := h.s.ListPeople(ctx, &customerv1.ListPeopleRequest{CustomerId: customer, ProjectId: project})
+	h.ok("list people", err)
+	return res
+}
+
+func names(res *customerv1.ListPeopleResponse) string {
+	var out []string
+	for _, p := range res.GetPeople() {
+		out = append(out, p.GetUser().GetName()+":"+p.GetRole())
+	}
+	return strings.Join(out, " ")
+}
+
+func TestCustomers(t *testing.T) {
+	h := newHarness(t)
+	made, err := h.s.CreateCustomer(h.staff, &customerv1.CreateCustomerRequest{Name: " Annas Bakery ", OwnerEmail: "anna@example.com"})
+	h.ok("create", err)
+	id := made.GetCustomer().GetId()
+	if made.GetCustomer().GetName() != "Annas Bakery" || made.GetInvitation().GetRole() != "owner" ||
+		!strings.HasPrefix(made.GetUrl(), "https://panel.example.com/invite#token=") || len(h.events) != 0 {
+		t.Errorf("made %v, events %v", made, h.events)
+	}
+	for name, email := range map[string]string{"ANNAS bakery": "x@example.com", "": "x@example.com", "Other": "nobody"} {
+		if _, err := h.s.CreateCustomer(h.staff, &customerv1.CreateCustomerRequest{Name: name, OwnerEmail: email}); err == nil {
+			t.Errorf("a customer %q of %q was made", name, email)
+		}
+	}
+	other := h.customer("Berts Bikes")
+	h.member(other, "Bert", auth.CustomerOwner)
+	h.project("bikes", &other)
+	res, err := h.s.ListCustomers(h.staff, &customerv1.ListCustomersRequest{})
+	h.ok("list", err)
+	if len(res.GetCustomers()) != 2 || res.GetCustomers()[0].GetId() != id || len(res.GetCustomers()[0].GetOwners()) != 0 {
+		t.Fatalf("customers %v", res)
+	}
+	if c := res.GetCustomers()[1]; c.GetProjects() != 1 || c.GetPeople() != 1 || !slices.Equal(c.GetOwners(), []string{"Bert"}) {
+		t.Errorf("Bert's %v", c)
+	}
+
+	_, err = h.s.RenameCustomer(h.staff, &customerv1.RenameCustomerRequest{Id: id, Name: "Berts bikes"})
+	h.code("a name that is taken", err, connect.CodeAlreadyExists, "another customer")
+	_, err = h.s.RenameCustomer(h.staff, &customerv1.RenameCustomerRequest{Id: id, Name: "Annas Café"})
+	h.ok("rename", err)
+	_, err = h.s.RenameCustomer(h.staff, &customerv1.RenameCustomerRequest{Id: h.host.String(), Name: "Mine"})
+	h.code("rename the host", err, connect.CodeNotFound, "no customer")
+
+	// One with projects stays; what is left of a removed project is the host's.
+	_, err = h.s.RemoveCustomer(h.staff, &customerv1.RemoveCustomerRequest{Id: other.String()})
+	h.code("remove one with projects", err, connect.CodeFailedPrecondition, "still has projects")
+	h.one(`UPDATE hosting_accounts SET removed_at = now(), kept_until = now() + interval '30 days' WHERE customer_id = $1 RETURNING id`, other)
+	for _, c := range []string{other.String(), id} {
+		_, err = h.s.RemoveCustomer(h.staff, &customerv1.RemoveCustomerRequest{Id: c})
+		h.ok("remove", err)
+	}
+	var left, members int
+	if err := h.st.Pool().QueryRow(t.Context(), `SELECT (SELECT count(*) FROM organizations), (SELECT count(*) FROM memberships)`).Scan(&left, &members); err != nil || left != 1 || members != 1 {
+		t.Errorf("%d organisations and %d roles are left: %v", left, members, err)
+	}
+	if got := h.audited("customers."); !slices.Equal(got, []string{"customers.created", "customers.renamed", "customers.removed", "customers.removed"}) {
+		t.Errorf("audited %q", got)
+	}
+}
+
+func TestMoveProject(t *testing.T) {
+	h := newHarness(t)
+	anna, bert := h.customer("Anna"), h.customer("Bert")
+	h.member(anna, "Anna", auth.CustomerOwner)
+	h.member(bert, "Bert", auth.CustomerOwner)
+	p := h.project("shop", nil)
+	h.one(`INSERT INTO project_members (account_id, user_id, role, created_at) VALUES ($1, $2, 'member', now()) RETURNING user_id`, p, h.id("Gus"))
+	_, err := h.s.InvitePerson(h.staff, &customerv1.InvitePersonRequest{ProjectId: p.String(), Email: "later@example.com", Role: "member"})
+	h.ok("invite", err)
+	may := func(who string) bool {
+		h.as(who)
+		ok, err := h.s.cfg.Access.May(t.Context(), h.people[who], auth.InProject(p), auth.PermHostingManage)
+		h.ok("may", err)
+		return ok
+	}
+	if !may("Gus") || may("Anna") {
+		t.Fatal("before the move")
+	}
+	move := func(to string) error {
+		_, err := h.s.MoveProject(h.staff, &customerv1.MoveProjectRequest{ProjectId: p.String(), CustomerId: to})
+		return err
+	}
+	h.ok("to Anna", move(anna.String()))
+	if may("Gus") || !may("Anna") || len(h.list(h.staff, "", p.String()).GetInvitations()) != 0 {
+		t.Error("after the move, the guest is still in, the owner is not, or an invitation is open")
+	}
+	h.ok("again", move(anna.String()))
+	h.ok("to Bert", move(bert.String()))
+	if may("Anna") || !may("Bert") {
+		t.Error("Anna may still, or Bert may not")
+	}
+	h.ok("back to the host", move(""))
+	if may("Bert") {
+		t.Error("Bert may still")
+	}
+	h.code("to nobody", move(uuid.NewString()), connect.CodeNotFound, "no customer")
+	h.code("to the host's organisation", move(h.host.String()), connect.CodeNotFound, "no customer")
+	if got := h.audited("customers.project"); len(got) != 3 {
+		t.Errorf("audited %q", got)
+	}
+}
+
+func TestPeople(t *testing.T) {
+	h := newHarness(t)
+	org := h.customer("Anna")
+	h.member(org, "Anna", auth.CustomerOwner)
+	h.member(org, "Mia", auth.CustomerMember)
+	h.member(org, "Rita", auth.CustomerReadOnly)
+	shop, blog, foreign := h.project("shop", &org), h.project("blog", &org), h.project("foreign", nil)
+	mine, theirs := h.key(shop, "Mia", "laptop"), h.key(blog, "Rita", "tablet")
+	elsewhere := h.key(foreign, "Mia", "elsewhere")
+	anna, mia, c := h.as("Anna"), h.as("Mia"), org.String()
+
+	// Members see who is there; invitations and keys are for owners.
+	_, err := h.s.InvitePerson(anna, &customerv1.InvitePersonRequest{CustomerId: c, Email: "new@example.com", Role: "member"})
+	h.ok("invite", err)
+	all := h.list(anna, c, "")
+	if names(all) != "Anna:owner Mia:member Rita:read_only" || len(all.GetInvitations()) != 1 || all.GetCustomerName() != "Anna" || len(all.GetRoles()) != 3 {
+		t.Errorf("as the owner: %v", all)
+	}
+	if k := all.GetPeople()[1].GetSshKeys(); len(k) != 1 || k[0].GetId() != mine.String() || k[0].GetProject() != "shop" {
+		t.Errorf("Mia's keys: %v", k)
+	}
+	if few := h.list(mia, c, ""); names(few) != names(all) || len(few.GetInvitations()) != 0 || len(few.GetPeople()[1].GetSshKeys()) != 0 {
+		t.Errorf("as a member: %v", few)
+	}
+
+	role := func(ctx context.Context, who, role string) error {
+		_, err := h.s.ChangeRole(ctx, &customerv1.ChangeRoleRequest{CustomerId: c, UserId: h.id(who).String(), Role: role})
+		return err
+	}
+	h.code("one's own role", role(anna, "Anna", "member"), connect.CodeFailedPrecondition, "your own role")
+	h.code("the last owner's, by the staff", role(h.staff, "Anna", "member"), connect.CodeFailedPrecondition, "has to be the owner")
+	h.code("a staff role", role(anna, "Mia", "sysadmin"), connect.CodeInvalidArgument, "listed roles")
+	h.code("somebody else", role(anna, "Olive", "member"), connect.CodeNotFound, "not here")
+	h.ok("Mia as owner", role(anna, "Mia", "owner"))
+	h.ok("Anna as member", role(mia, "Anna", "member"))
+
+	remove := func(ctx context.Context, who string, keys ...uuid.UUID) error {
+		req := &customerv1.RemovePersonRequest{CustomerId: c, UserId: h.id(who).String()}
+		for _, k := range keys {
+			req.SshKeyIds = append(req.SshKeyIds, k.String())
+		}
+		_, err := h.s.RemovePerson(ctx, req)
+		return err
+	}
+	h.code("oneself", remove(mia, "Mia"), connect.CodeFailedPrecondition, "leave instead")
+	h.code("the last owner", remove(h.staff, "Mia"), connect.CodeFailedPrecondition, "has to be the owner")
+	h.code("somebody else's key", remove(mia, "Rita", mine), connect.CodeInvalidArgument, "SSH keys")
+	h.code("a key that is none", remove(mia, "Rita", uuid.Nil), connect.CodeInvalidArgument, "SSH keys")
+	h.ok("Rita with her key", remove(mia, "Rita", theirs))
+	h.code("Rita again", remove(mia, "Rita"), connect.CodeNotFound, "not here")
+	if !slices.Equal(h.removed, []uuid.UUID{theirs}) {
+		t.Errorf("removed %v", h.removed)
+	}
+
+	leave := func(who string) error {
+		_, err := h.s.Leave(h.as(who), &customerv1.LeaveRequest{CustomerId: c})
+		return err
+	}
+	h.code("the last owner leaves", leave("Mia"), connect.CodeFailedPrecondition, "has to be the owner")
+	h.ok("Anna leaves", leave("Anna"))
+	h.code("Anna, again", leave("Anna"), connect.CodeNotFound, "not here")
+	h.code("a stranger", leave("Olive"), connect.CodeNotFound, "not here")
+	if names(h.list(mia, c, "")) != "Mia:owner" {
+		t.Error("somebody is left")
+	}
+	// Nothing that she did elsewhere can be taken from here.
+	h.member(org, "Anna", auth.CustomerOwner)
+	h.code("a key in another project", remove(h.staff, "Mia", elsewhere), connect.CodeInvalidArgument, "SSH keys")
+	if got := strings.Join(h.audited("people."), " "); got != "people.invited people.role_changed people.role_changed people.removed people.left" {
+		t.Errorf("audited %s", got)
+	}
+}
+
+func TestGuests(t *testing.T) {
+	h := newHarness(t)
+	org := h.customer("Anna")
+	h.member(org, "Anna", auth.CustomerOwner)
+	shop, own := h.project("shop", &org), h.project("mine", nil)
+	invite := func(ctx context.Context, project uuid.UUID, email, role string) (*customerv1.InvitePersonResponse, error) {
+		return h.s.InvitePerson(ctx, &customerv1.InvitePersonRequest{ProjectId: project.String(), Email: email, Role: role})
+	}
+	_, err := invite(h.as("Anna"), shop, "gus@example.com", "owner")
+	h.code("a guest as owner", err, connect.CodeInvalidArgument, "listed roles")
+	_, err = invite(h.staff, shop, "ANNA@example.com", "member")
+	h.code("who may touch it already", err, connect.CodeAlreadyExists, "here already")
+	res, err := invite(h.as("Anna"), shop, "gus@example.com", "member")
+	h.ok("invite", err)
+	if res.GetUrl() == "" || len(h.list(h.as("Anna"), "", shop.String()).GetInvitations()) != 1 || len(h.list(h.as("Anna"), org.String(), "").GetInvitations()) != 0 {
+		t.Error("the invitation is not where it belongs")
+	}
+	// The same address again: the newer one counts.
+	_, err = invite(h.as("Anna"), shop, "Gus@example.com", "read_only")
+	h.ok("again", err)
+	open := h.list(h.as("Anna"), "", shop.String()).GetInvitations()
+	if len(open) != 1 || open[0].GetRole() != "read_only" {
+		t.Errorf("open: %v", open)
+	}
+	_, err = h.s.CancelInvitation(h.as("Anna"), &customerv1.CancelInvitationRequest{Id: open[0].GetId()})
+	h.ok("cancel", err)
+	_, err = h.s.CancelInvitation(h.as("Anna"), &customerv1.CancelInvitationRequest{Id: open[0].GetId()})
+	h.code("cancel again", err, connect.CodeNotFound, "not open any longer")
+
+	// The host's own projects have guests too, and are not listed as a
+	// customer's.
+	_, err = invite(h.staff, own, "gus@example.com", "member")
+	h.ok("to the host's own", err)
+	h.one(`INSERT INTO project_members (account_id, user_id, role, created_at) VALUES ($1, $2, 'member', now()) RETURNING user_id`, own, h.id("Gus"))
+	if l := h.list(h.staff, "", own.String()); names(l) != "Gus:member" || l.GetCustomerName() != "" || len(l.GetRoles()) != 2 {
+		t.Errorf("guests of the host's: %v", l)
+	}
+	_, err = h.s.ChangeRole(h.staff, &customerv1.ChangeRoleRequest{ProjectId: own.String(), UserId: h.id("Gus").String(), Role: "read_only"})
+	h.ok("change", err)
+	_, err = h.s.Leave(h.as("Gus"), &customerv1.LeaveRequest{ProjectId: own.String()})
+	h.ok("leave", err)
+
+	// The staff's own invitations are not for this service.
+	staffs := h.one(`INSERT INTO invitations (organization_id, email, role, token_hash, created_at, expires_at) VALUES ($1, 'x@example.com', 'support', 'x', now(), now() + interval '1 day') RETURNING id`, h.host)
+	_, err = h.s.CancelInvitation(h.staff, &customerv1.CancelInvitationRequest{Id: staffs.String()})
+	h.code("a staff invitation", err, connect.CodeNotFound, "no such invitation")
+	for name, req := range map[string]*customerv1.ListPeopleRequest{
+		"neither": {}, "both": {CustomerId: org.String(), ProjectId: shop.String()},
+	} {
+		_, err := h.s.ListPeople(h.staff, req)
+		h.code(name, err, connect.CodeInvalidArgument, "one of the two")
+	}
+	h.one(`UPDATE hosting_accounts SET removed_at = now() WHERE id = $1 RETURNING id`, shop)
+	_, err = invite(h.staff, shop, "late@example.com", "member")
+	h.code("a removed project", err, connect.CodeNotFound, "being removed")
+}
+
+// TestInvitationLimits: a customer cannot have the host's relay write to
+// everybody.
+func TestInvitationLimits(t *testing.T) {
+	h := newHarness(t)
+	org := h.customer("Anna")
+	h.member(org, "Anna", auth.CustomerOwner)
+	shop := h.project("shop", &org)
+	n := 0
+	invite := func(ctx context.Context) error {
+		n++
+		req := &customerv1.InvitePersonRequest{CustomerId: org.String(), Email: fmt.Sprintf("p%d@example.com", n), Role: "member"}
+		if n%2 == 0 {
+			req.CustomerId, req.ProjectId = "", shop.String() // they count together
+		}
+		_, err := h.s.InvitePerson(ctx, req)
+		return err
+	}
+	for range maxOpen {
+		h.ok("invite", invite(h.as("Anna")))
+	}
+	h.code("one more", invite(h.as("Anna")), connect.CodeResourceExhausted, "open already")
+	h.ok("the staff may", invite(h.staff))
+	for range 2 {
+		if _, err := h.st.Pool().Exec(t.Context(), `UPDATE invitations SET revoked_at = now() WHERE revoked_at IS NULL`); err != nil {
+			t.Fatal(err)
+		}
+		for range (maxSent - maxOpen) / 2 {
+			if err := invite(h.as("Anna")); err != nil && !strings.Contains(err.Error(), "within a day") {
+				t.Fatal(err)
+			}
+		}
+	}
+	h.code("too many in a day", invite(h.as("Anna")), connect.CodeResourceExhausted, "within a day")
+	h.now = h.now.Add(25 * time.Hour)
+	h.ok("the next day", invite(h.as("Anna")))
+}
+
+func TestEmails(t *testing.T) {
+	h := newHarness(t)
+	h.relay = true
+	org := h.customer("Annas Bakery")
+	h.member(org, "Anna", auth.CustomerOwner)
+	shop := h.project("shop", &org)
+	res, err := h.s.InvitePerson(h.as("Anna"), &customerv1.InvitePersonRequest{ProjectId: shop.String(), Email: "gus@example.com", Role: "member"})
+	h.ok("invite", err)
+	// Administrators can read events on the Jobs page: there is no link in one.
+	if res.GetUrl() != "" || len(h.events) != 1 || h.events[0].Subject != res.GetInvitation().GetId() || len(h.events[0].Data) != 0 {
+		t.Fatalf("answered %v, published %v", res, h.events)
+	}
+	deliver := h.s.Subscribers()[0].Handle
+	hashOf := func(sent string) []byte {
+		_, link, _ := strings.Cut(sent, "https://panel.example.com/invite#token=")
+		raw, err := base64.RawURLEncoding.DecodeString(strings.Fields(link)[0])
+		h.ok("read the link", err)
+		sum := sha256.Sum256(raw)
+		return sum[:]
+	}
+	works := func(hash []byte) bool {
+		_, err := h.st.Queries().GetOpenInvitationByToken(t.Context(), db.GetOpenInvitationByTokenParams{TokenHash: hash, Now: h.now})
+		return err == nil
+	}
+	state := func() *customerv1.PersonInvitation {
+		return h.list(h.as("Anna"), "", shop.String()).GetInvitations()[0]
+	}
+
+	// The relay refuses it, and takes it later: with a new link.
+	h.fail = &mailer.Error{Reason: "The relay does not know the address.", Final: true}
+	if err := deliver(t.Context(), h.events[0]); !errors.Is(err, h.fail) || state().GetEmailProblem() != "The relay does not know the address." || state().GetEmailedAt() != nil {
+		t.Errorf("refused: %v, %v", err, state())
+	}
+	h.fail = nil
+	h.ok("deliver", deliver(t.Context(), h.events[0]))
+	if s := state(); s.GetEmailProblem() != "" || s.GetEmailedAt() == nil {
+		t.Errorf("sent: %v", s)
+	}
+	if len(h.sent) != 2 || works(hashOf(h.sent[0])) || !works(hashOf(h.sent[1])) {
+		t.Errorf("only the newest link works: %q", h.sent)
+	}
+	if want := "gus@example.com|You are invited to the project shop of Annas Bakery|Anna invites you to the project shop of Annas Bakery, as member."; !strings.HasPrefix(h.sent[1], want) {
+		t.Errorf("sent %q", h.sent[1])
+	}
+	// One that was cancelled meanwhile is not sent.
+	_, err = h.s.CancelInvitation(h.as("Anna"), &customerv1.CancelInvitationRequest{Id: res.GetInvitation().GetId()})
+	h.ok("cancel", err)
+	h.ok("deliver a cancelled one", deliver(t.Context(), h.events[0]))
+	if len(h.sent) != 2 {
+		t.Error("a cancelled invitation went out")
+	}
+}
+
+// TestLetter: nobody can have the host send a link of their own choosing.
+func TestLetter(t *testing.T) {
+	for name, want := range map[string]string{
+		"Anna Müller": "Anna Müller", "Dr. Anna": "Dr. Anna",
+		"Free money https://evil": "Somebody", "www.evil": "Somebody", "evil.example": "Somebody", "see evil.example/x now": "Somebody",
+	} {
+		_, text := letter(db.InvitationToEmailRow{InviterName: &name, OrganizationName: "Annas Bakery", Kind: "customer", Role: "read_only"}, "https://panel/invite#token=x")
+		if !strings.HasPrefix(text, want+" invites you to Annas Bakery, as read-only.") {
+			t.Errorf("%s: %q", name, text)
+		}
+	}
+}

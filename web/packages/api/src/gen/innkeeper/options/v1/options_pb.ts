@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/options/v1/options.proto.
  */
 export const file_innkeeper_options_v1_options: GenFile = /*@__PURE__*/
-  fileDesc("CiJpbm5rZWVwZXIvb3B0aW9ucy92MS9vcHRpb25zLnByb3RvEhRpbm5rZWVwZXIub3B0aW9ucy52MSIQCg5TdGVwVXBSZXF1aXJlZCpaCgZBY2Nlc3MSFgoSQUNDRVNTX1VOU1BFQ0lGSUVEEAASFAoQQUNDRVNTX1NJR05FRF9JThABEhEKDUFDQ0VTU19QVUJMSUMQAhIPCgtBQ0NFU1NfTk9ERRADKoECCgVOYW1lcxIVChFOQU1FU19VTlNQRUNJRklFRBAAEhEKDU5BTUVTX1BST0pFQ1QQARIOCgpOQU1FU19TSVRFEAISEQoNTkFNRVNfUFJPQ0VTUxADEhcKE05BTUVTX0NPTlRBSU5FUl9BUFAQBBISCg5OQU1FU19EQVRBQkFTRRAFEhcKE05BTUVTX0RBVEFCQVNFX1VTRVIQBhIRCg1OQU1FU19TU0hfS0VZEAcSEAoMTkFNRVNfQkFDS1VQEAgSDQoJTkFNRVNfT1dOEAkSDgoKTkFNRVNfUEFSVBAKEhAKDE5BTUVTX1BVQkxJQxALEg8KC05BTUVTX1NUQUZGEAw6VgoGYWNjZXNzEh4uZ29vZ2xlLnByb3RvYnVmLk1ldGhvZE9wdGlvbnMYuY4DIAEoDjIcLmlubmtlZXBlci5vcHRpb25zLnYxLkFjY2Vzc1IGYWNjZXNzOkAKCnBlcm1pc3Npb24SHi5nb29nbGUucHJvdG9idWYuTWV0aG9kT3B0aW9ucxi6jgMgASgJUgpwZXJtaXNzaW9uOjkKB3N0ZXBfdXASHi5nb29nbGUucHJvdG9idWYuTWV0aG9kT3B0aW9ucxi7jgMgASgIUgZzdGVwVXA6MgoDb3duEh4uZ29vZ2xlLnByb3RvYnVmLk1ldGhvZE9wdGlvbnMYvI4DIAEoCFIDb3duOlIKBW5hbWVzEh0uZ29vZ2xlLnByb3RvYnVmLkZpZWxkT3B0aW9ucxjDjgMgASgOMhsuaW5ua2VlcGVyLm9wdGlvbnMudjEuTmFtZXNSBW5hbWVzOj4KCnN0YWZmX29ubHkSHS5nb29nbGUucHJvdG9idWYuRmllbGRPcHRpb25zGMSOAyABKAhSCXN0YWZmT25seULjAQoYY29tLmlubmtlZXBlci5vcHRpb25zLnYxQgxPcHRpb25zUHJvdG9QAVpHZ2l0aHViLmNvbS95YWNpbmVvdWFsaWQvaW5ua2VlcGVyL2dlbi9nby9pbm5rZWVwZXIvb3B0aW9ucy92MTtvcHRpb25zdjGiAgNJT1iqAhRJbm5rZWVwZXIuT3B0aW9ucy5WMcoCFElubmtlZXBlclxPcHRpb25zXFYx4gIgSW5ua2VlcGVyXE9wdGlvbnNcVjFcR1BCTWV0YWRhdGHqAhZJbm5rZWVwZXI6Ok9wdGlvbnM6OlYxYgZwcm90bzM", [file_google_protobuf_descriptor]);
+  fileDesc("CiJpbm5rZWVwZXIvb3B0aW9ucy92MS9vcHRpb25zLnByb3RvEhRpbm5rZWVwZXIub3B0aW9ucy52MSIQCg5TdGVwVXBSZXF1aXJlZCpaCgZBY2Nlc3MSFgoSQUNDRVNTX1VOU1BFQ0lGSUVEEAASFAoQQUNDRVNTX1NJR05FRF9JThABEhEKDUFDQ0VTU19QVUJMSUMQAhIPCgtBQ0NFU1NfTk9ERRADKqsCCgVOYW1lcxIVChFOQU1FU19VTlNQRUNJRklFRBAAEhEKDU5BTUVTX1BST0pFQ1QQARIOCgpOQU1FU19TSVRFEAISEQoNTkFNRVNfUFJPQ0VTUxADEhcKE05BTUVTX0NPTlRBSU5FUl9BUFAQBBISCg5OQU1FU19EQVRBQkFTRRAFEhcKE05BTUVTX0RBVEFCQVNFX1VTRVIQBhIRCg1OQU1FU19TU0hfS0VZEAcSEAoMTkFNRVNfQkFDS1VQEAgSDQoJTkFNRVNfT1dOEAkSDgoKTkFNRVNfUEFSVBAKEhAKDE5BTUVTX1BVQkxJQxALEg8KC05BTUVTX1NUQUZGEAwSEgoOTkFNRVNfQ1VTVE9NRVIQDRIUChBOQU1FU19JTlZJVEFUSU9OEA46VgoGYWNjZXNzEh4uZ29vZ2xlLnByb3RvYnVmLk1ldGhvZE9wdGlvbnMYuY4DIAEoDjIcLmlubmtlZXBlci5vcHRpb25zLnYxLkFjY2Vzc1IGYWNjZXNzOkAKCnBlcm1pc3Npb24SHi5nb29nbGUucHJvdG9idWYuTWV0aG9kT3B0aW9ucxi6jgMgASgJUgpwZXJtaXNzaW9uOjkKB3N0ZXBfdXASHi5nb29nbGUucHJvdG9idWYuTWV0aG9kT3B0aW9ucxi7jgMgASgIUgZzdGVwVXA6MgoDb3duEh4uZ29vZ2xlLnByb3RvYnVmLk1ldGhvZE9wdGlvbnMYvI4DIAEoCFIDb3duOlIKBW5hbWVzEh0uZ29vZ2xlLnByb3RvYnVmLkZpZWxkT3B0aW9ucxjDjgMgASgOMhsuaW5ua2VlcGVyLm9wdGlvbnMudjEuTmFtZXNSBW5hbWVzOj4KCnN0YWZmX29ubHkSHS5nb29nbGUucHJvdG9idWYuRmllbGRPcHRpb25zGMSOAyABKAhSCXN0YWZmT25seULjAQoYY29tLmlubmtlZXBlci5vcHRpb25zLnYxQgxPcHRpb25zUHJvdG9QAVpHZ2l0aHViLmNvbS95YWNpbmVvdWFsaWQvaW5ua2VlcGVyL2dlbi9nby9pbm5rZWVwZXIvb3B0aW9ucy92MTtvcHRpb25zdjGiAgNJT1iqAhRJbm5rZWVwZXIuT3B0aW9ucy5WMcoCFElubmtlZXBlclxPcHRpb25zXFYx4gIgSW5ua2VlcGVyXE9wdGlvbnNcVjFcR1BCTWV0YWRhdGHqAhZJbm5rZWVwZXI6Ok9wdGlvbnM6OlYxYgZwcm90bzM", [file_google_protobuf_descriptor]);
 
 /**
  * StepUpRequired is an error detail. The call needs a recent passkey
@@ -82,9 +82,9 @@ export const AccessSchema: GenEnum<Access> = /*@__PURE__*/
 
 /**
  * Names says what the ID in a request's field belongs to. The control plane
- * finds the project of everything that a request names, and refuses a request
- * about a project that its caller may not touch, or about more than one, before
- * the method runs (ADR-0034).
+ * finds the project, or the customer, of everything that a request names, and
+ * refuses a request about one that its caller may not touch, or about more than
+ * one, before the method runs (ADR-0034).
  *
  * @generated from enum innkeeper.options.v1.Names
  */
@@ -168,6 +168,20 @@ export enum Names {
    * @generated from enum value: NAMES_STAFF = 12;
    */
   STAFF = 12,
+
+  /**
+   * A customer. A request about one is not about a project.
+   *
+   * @generated from enum value: NAMES_CUSTOMER = 13;
+   */
+  CUSTOMER = 13,
+
+  /**
+   * An invitation, to a customer or to one project.
+   *
+   * @generated from enum value: NAMES_INVITATION = 14;
+   */
+  INVITATION = 14,
 }
 
 /**

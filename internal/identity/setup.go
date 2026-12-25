@@ -38,7 +38,7 @@ var (
 // returns the setup URL that carries it. It returns ErrSetupComplete once a
 // user exists.
 func (s *Service) IssueSetupToken(ctx context.Context) (string, error) {
-	token, hash := newToken()
+	token, hash := NewToken()
 	now := s.now()
 	err := s.store.Tx(ctx, func(q *db.Queries) error {
 		if err := q.LockInstallation(ctx); err != nil {
@@ -96,11 +96,11 @@ func (h setupHandler) GetSetupState(ctx context.Context, _ *setupv1.GetSetupStat
 
 func (h setupHandler) BeginCreateFirstAdmin(ctx context.Context, req *setupv1.BeginCreateFirstAdminRequest) (*setupv1.BeginCreateFirstAdminResponse, error) {
 	s := h.s
-	name, err := checkName(req.GetName())
+	name, err := CheckName(req.GetName())
 	if err != nil {
 		return nil, err
 	}
-	email, err := checkEmail(req.GetEmail())
+	email, err := CheckEmail(req.GetEmail())
 	if err != nil {
 		return nil, err
 	}
@@ -252,7 +252,7 @@ func userMessage(id, email, name string) *identityv1.User {
 }
 
 // checkName trims a person's name and checks its length.
-func checkName(raw string) (string, error) {
+func CheckName(raw string) (string, error) {
 	name := strings.TrimSpace(raw)
 	if name == "" || utf8.RuneCountInString(name) > maxNameLength || strings.IndexFunc(name, unicode.IsControl) >= 0 {
 		return "", connect.NewError(connect.CodeInvalidArgument, "enter a name of 1 to 100 characters")
@@ -260,9 +260,9 @@ func checkName(raw string) (string, error) {
 	return name, nil
 }
 
-// checkEmail checks that raw is a bare email address such as
+// CheckEmail checks that raw is a bare email address such as
 // someone@example.com.
-func checkEmail(raw string) (string, error) {
+func CheckEmail(raw string) (string, error) {
 	email := strings.TrimSpace(raw)
 	addr, err := mail.ParseAddress(email)
 	if err != nil || addr.Address != email || addr.Name != "" || len(email) > maxEmailLength {

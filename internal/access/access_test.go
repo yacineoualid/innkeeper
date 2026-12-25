@@ -67,10 +67,10 @@ func TestAccess(t *testing.T) {
 		"somebody of nowhere, host's ": {person("noone"), hosts, false, false},
 	} {
 		for perm, want := range map[string]bool{auth.PermHostingRead: tc.read, auth.PermHostingManage: tc.manage, auth.PermProjectsManage: false} {
-			if got, err := s.May(ctx, tc.who, tc.project, perm); err != nil || got != want {
+			if got, err := s.May(ctx, tc.who, auth.InProject(tc.project), perm); err != nil || got != want {
 				t.Errorf("%s: %s = %t, %v; want %t", name, perm, got, err, want)
 			}
-			if got, err := s.Still(ctx, tc.who, tc.project, perm); err != nil || got != want {
+			if got, err := s.Still(ctx, tc.who, auth.InProject(tc.project), perm); err != nil || got != want {
 				t.Errorf("%s, still: %s = %t, %v; want %t", name, perm, got, err, want)
 			}
 		}
@@ -80,7 +80,7 @@ func TestAccess(t *testing.T) {
 	// account, whatever the principal said when it began.
 	still := func(what string, p *auth.Principal, project uuid.UUID, want bool) {
 		t.Helper()
-		if got, err := s.Still(ctx, p, project, auth.PermHostingRead); err != nil || got != want {
+		if got, err := s.Still(ctx, p, auth.InProject(project), auth.PermHostingRead); err != nil || got != want {
 			t.Errorf("%s: still = %t, %v; want %t", what, got, err, want)
 		}
 	}
@@ -101,19 +101,19 @@ func TestAccess(t *testing.T) {
 
 	// Things that are in no project, or are not there.
 	for _, kind := range []optionsv1.Names{optionsv1.Names_NAMES_STAFF, optionsv1.Names_NAMES_UNSPECIFIED, optionsv1.Names_NAMES_SITE} {
-		if _, ok, err := s.ProjectOf(ctx, kind, theirs); ok || err != nil {
-			t.Errorf("ProjectOf(%v) = %t, %v", kind, ok, err)
+		if _, ok, err := s.ScopeOf(ctx, kind, theirs); ok || err != nil {
+			t.Errorf("ScopeOf(%v) = %t, %v", kind, ok, err)
 		}
 	}
-	if p, ok, err := s.ProjectOf(ctx, optionsv1.Names_NAMES_PROJECT, theirs); p != theirs || !ok || err != nil {
-		t.Errorf("ProjectOf(project) = %v, %t, %v", p, ok, err)
+	if p, ok, err := s.ScopeOf(ctx, optionsv1.Names_NAMES_PROJECT, theirs); p != auth.InProject(theirs) || !ok || err != nil {
+		t.Errorf("ScopeOf(project) = %v, %t, %v", p, ok, err)
 	}
 	gone, cancel := context.WithCancel(ctx)
 	cancel()
-	if ok, err := s.May(gone, owner, theirs, auth.PermHostingRead); ok || err == nil {
+	if ok, err := s.May(gone, owner, auth.InProject(theirs), auth.PermHostingRead); ok || err == nil {
 		t.Errorf("without a database: %t, %v", ok, err)
 	}
-	if ok, err := s.Still(gone, owner, theirs, auth.PermHostingRead); ok || err == nil {
+	if ok, err := s.Still(gone, owner, auth.InProject(theirs), auth.PermHostingRead); ok || err == nil {
 		t.Errorf("without a database, still: %t, %v", ok, err)
 	}
 }

@@ -58,7 +58,7 @@ func (s *Service) IssueRecoveryURL(ctx context.Context, email string) (string, e
 	if u.DisabledAt != nil {
 		return "", ErrAccountDisabled
 	}
-	token, hash := newToken()
+	token, hash := NewToken()
 	now := s.now()
 	expires := now.Add(RecoveryTokenTTL)
 	err = s.store.Tx(ctx, func(q *db.Queries) error {

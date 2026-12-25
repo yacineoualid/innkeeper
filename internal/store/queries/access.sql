@@ -29,6 +29,10 @@ UNION ALL
 SELECT p.role, false AS in_customer FROM project_members p
 WHERE p.account_id = @account_id AND p.user_id = @user_id;
 
+-- name: RoleInCustomer :one
+SELECT m.role FROM memberships m JOIN organizations o ON o.id = m.organization_id AND o.kind = 'customer'
+WHERE m.organization_id = @customer_id AND m.user_id = @user_id;
+
 -- name: GetSessionNow :one
 -- As GetActiveSession, for a session that somebody has something open in.
 SELECT s.id, s.user_id, u.email, u.name, s.verified_at,

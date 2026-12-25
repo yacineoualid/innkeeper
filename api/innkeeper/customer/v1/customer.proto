@@ -1,0 +1,248 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.customer.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/identity/v1/identity.proto";
+import "innkeeper/options/v1/options.proto";
+
+// CustomerService is for the staff: the host's customers, and which projects
+// each of them has (ADR-0034). A project without a customer is the host's own.
+service CustomerService {
+  // ListCustomers returns the customers, by name.
+  rpc ListCustomers(ListCustomersRequest) returns (ListCustomersResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "customers.read";
+  }
+  // CreateCustomer adds a customer, and invites its first owner.
+  rpc CreateCustomer(CreateCustomerRequest) returns (CreateCustomerResponse) {
+    option (innkeeper.options.v1.permission) = "customers.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // RenameCustomer changes a customer's name.
+  rpc RenameCustomer(RenameCustomerRequest) returns (RenameCustomerResponse) {
+    option (innkeeper.options.v1.permission) = "customers.manage";
+  }
+  // RemoveCustomer removes a customer that has no projects. Its people lose
+  // their role in it; their accounts stay. FailedPrecondition if it has any.
+  rpc RemoveCustomer(RemoveCustomerRequest) returns (RemoveCustomerResponse) {
+    option (innkeeper.options.v1.permission) = "customers.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // MoveProject gives a project to a customer, or to the host. Whoever was let
+  // into this one project only is not any longer. SSH keys stay.
+  rpc MoveProject(MoveProjectRequest) returns (MoveProjectResponse) {
+    option (innkeeper.options.v1.permission) = "customers.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+}
+
+// PeopleService is about the people in a customer, who may touch all of its
+// projects, and about guests, who may touch one project only (ADR-0034).
+// Customers' owners have it for their own customer and its projects, and the
+// staff for all.
+service PeopleService {
+  // ListPeople returns who is in a customer, or a project's guests.
+  rpc ListPeople(ListPeopleRequest) returns (ListPeopleResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "people.read";
+  }
+  // InvitePerson invites an email address. It replaces an open invitation of
+  // the same address there. ResourceExhausted if there are too many.
+  rpc InvitePerson(InvitePersonRequest) returns (InvitePersonResponse) {
+    option (innkeeper.options.v1.permission) = "people.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // CancelInvitation makes an invitation's link useless.
+  rpc CancelInvitation(CancelInvitationRequest) returns (CancelInvitationResponse) {
+    option (innkeeper.options.v1.permission) = "people.manage";
+  }
+  // ChangeRole gives somebody another role. Nobody can change their own, and
+  // a customer keeps an owner.
+  rpc ChangeRole(ChangeRoleRequest) returns (ChangeRoleResponse) {
+    option (innkeeper.options.v1.permission) = "people.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // RemovePerson takes somebody's role away, and the SSH keys that are named.
+  // Their account stays. What they have open in the projects ends.
+  rpc RemovePerson(RemovePersonRequest) returns (RemovePersonResponse) {
+    option (innkeeper.options.v1.permission) = "people.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // Leave gives up the caller's own role. The last owner of a customer cannot.
+  rpc Leave(LeaveRequest) returns (LeaveResponse) {
+    option (innkeeper.options.v1.access) = ACCESS_SIGNED_IN;
+    option (innkeeper.options.v1.step_up) = true;
+  }
+}
+
+// Customer is an organisation that has projects here, or somebody who does.
+message Customer {
+  string id = 1;
+  string name = 2;
+  google.protobuf.Timestamp created_at = 3;
+  // How many projects it has.
+  int32 projects = 4;
+  // How many people are in it.
+  int32 people = 5;
+  // Its owners' names; empty while the first has not accepted yet.
+  repeated string owners = 6;
+}
+
+message ListCustomersRequest {}
+
+message ListCustomersResponse {
+  repeated Customer customers = 1;
+}
+
+message CreateCustomerRequest {
+  // 1 to 100 characters, and no other customer's.
+  string name = 1;
+  // The address of its first owner, who gets an invitation.
+  string owner_email = 2;
+}
+
+message CreateCustomerResponse {
+  Customer customer = 1;
+  // As InvitePersonResponse has them.
+  PersonInvitation invitation = 2;
+  string url = 3;
+}
+
+message RenameCustomerRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  string name = 2;
+}
+
+message RenameCustomerResponse {}
+
+message RemoveCustomerRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+}
+
+message RemoveCustomerResponse {}
+
+message MoveProjectRequest {
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+  // Empty for the host's own.
+  string customer_id = 2 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+}
+
+message MoveProjectResponse {}
+
+// PersonRole is what somebody may do in a customer, or in a project.
+message PersonRole {
+  // Such as "member".
+  string id = 1;
+  string name = 2;
+  string description = 3;
+}
+
+// Person is somebody in a customer, or a guest in a project.
+message Person {
+  innkeeper.identity.v1.User user = 1;
+  // The role's ID.
+  string role = 2;
+  google.protobuf.Timestamp joined_at = 3;
+  // When they last used the panel; not set if never.
+  google.protobuf.Timestamp last_active_at = 4;
+  // The SSH keys that they added to the projects in question, which work on
+  // after they go. Only for those who manage people.
+  repeated AddedKey ssh_keys = 5;
+}
+
+// AddedKey is an SSH key that somebody added to a project.
+message AddedKey {
+  string id = 1;
+  string name = 2;
+  string project_id = 3;
+  string project = 4;
+}
+
+// PersonInvitation is one that nobody has accepted yet.
+message PersonInvitation {
+  string id = 1;
+  string email = 2;
+  // The role's ID.
+  string role = 3;
+  // Who invited them; empty once they are gone.
+  string inviter = 4;
+  google.protobuf.Timestamp created_at = 5;
+  google.protobuf.Timestamp expires_at = 6;
+  // When the email went out; not set if none did.
+  google.protobuf.Timestamp emailed_at = 7;
+  // Why it could not be sent, as a sentence; empty otherwise.
+  string email_problem = 8;
+}
+
+// ListPeopleRequest has one of the two.
+message ListPeopleRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  string project_id = 2 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+}
+
+message ListPeopleResponse {
+  repeated Person people = 1;
+  repeated PersonInvitation invitations = 2;
+  // The roles that people can have there, the most powerful first.
+  repeated PersonRole roles = 3;
+  // The customer's name: the one asked about, or the one that has the project.
+  // Empty for a project of the host's own.
+  string customer_name = 4;
+  // Whether invitations go out by email. Otherwise their links are to be
+  // passed on.
+  bool emails = 5;
+}
+
+// InvitePersonRequest has one of the two.
+message InvitePersonRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  string project_id = 2 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+  string email = 3;
+  // The role's ID.
+  string role = 4;
+}
+
+message InvitePersonResponse {
+  PersonInvitation invitation = 1;
+  // The link to pass on, which works once and for 7 days; empty if it goes out
+  // by email. It is shown only here.
+  string url = 2;
+}
+
+message CancelInvitationRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_INVITATION];
+}
+
+message CancelInvitationResponse {}
+
+// ChangeRoleRequest has one of the first two.
+message ChangeRoleRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  string project_id = 2 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+  string user_id = 3 [(innkeeper.options.v1.names) = NAMES_PART];
+  string role = 4;
+}
+
+message ChangeRoleResponse {}
+
+// RemovePersonRequest has one of the first two.
+message RemovePersonRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  string project_id = 2 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+  string user_id = 3 [(innkeeper.options.v1.names) = NAMES_PART];
+  // Those of Person.ssh_keys that go too.
+  repeated string ssh_key_ids = 4 [(innkeeper.options.v1.names) = NAMES_PART];
+}
+
+message RemovePersonResponse {}
+
+// LeaveRequest has one of the two.
+message LeaveRequest {
+  string customer_id = 1;
+  string project_id = 2;
+}
+
+message LeaveResponse {}

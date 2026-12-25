@@ -50,7 +50,7 @@ DELETE FROM memberships WHERE organization_id = @organization_id AND user_id = @
 
 -- name: RevokeOpenInvitationsForEmail :exec
 UPDATE invitations SET revoked_at = @now::timestamptz
-WHERE organization_id = @organization_id AND lower(email) = lower(@email)
+WHERE organization_id = @organization_id AND account_id IS NULL AND lower(email) = lower(@email)
     AND accepted_at IS NULL AND revoked_at IS NULL;
 
 -- name: InsertInvitation :one
@@ -64,22 +64,23 @@ SELECT
     u.email AS inviter_email, u.name AS inviter_name
 FROM invitations i
 LEFT JOIN users u ON u.id = i.invited_by
-WHERE i.organization_id = @organization_id
+WHERE i.organization_id = @organization_id AND i.account_id IS NULL
     AND i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > @now
 ORDER BY i.created_at DESC, i.id;
 
 -- name: RevokeInvitation :execrows
 UPDATE invitations SET revoked_at = @now::timestamptz
-WHERE id = @id AND organization_id = @organization_id
+WHERE id = @id AND organization_id = @organization_id AND account_id IS NULL
     AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > @now;
 
 -- name: GetOpenInvitationByToken :one
 SELECT
-    i.id, i.organization_id, i.email, i.role, i.expires_at,
-    o.name AS organization_name,
-    u.name AS inviter_name
+    i.id, i.organization_id, i.email, i.role, i.expires_at, i.account_id,
+    o.name AS organization_name, o.kind AS organization_kind,
+    u.name AS inviter_name, a.name AS account_name
 FROM invitations i
 JOIN organizations o ON o.id = i.organization_id
+LEFT JOIN hosting_accounts a ON a.id = i.account_id
 LEFT JOIN users u ON u.id = i.invited_by
 WHERE i.token_hash = @token_hash
     AND i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > @now;

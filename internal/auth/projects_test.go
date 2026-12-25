@@ -79,7 +79,7 @@ type answers struct {
 	next []any
 }
 
-func (a *answers) Still(context.Context, *Principal, uuid.UUID, string) (bool, error) {
+func (a *answers) Still(context.Context, *Principal, Scope, string) (bool, error) {
 	n := a.next[0]
 	if len(a.next) > 1 {
 		a.next = a.next[1:]
@@ -104,7 +104,7 @@ func TestWatch(t *testing.T) {
 		"away for too long": {[]any{true, down}, true},
 	} {
 		ctx, cancel := context.WithCancel(t.Context())
-		gone := Watch(ctx, &answers{next: tc.next}, time.Millisecond, &Principal{}, uuid.New(), PermHostingRead)
+		gone := Watch(ctx, &answers{next: tc.next}, time.Millisecond, &Principal{}, InProject(uuid.New()), PermHostingRead)
 		wait := 10 * time.Second
 		if !tc.ends {
 			wait = 100 * time.Millisecond

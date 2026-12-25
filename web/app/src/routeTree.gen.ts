@@ -20,6 +20,7 @@ import { Route as ConsoleIndexRouteImport } from './routes/console/index'
 import { Route as ConsoleAccountRouteImport } from './routes/console/account'
 import { Route as ConsoleAccountsRouteImport } from './routes/console/accounts'
 import { Route as ConsoleAuditRouteImport } from './routes/console/audit'
+import { Route as ConsoleCustomersRouteImport } from './routes/console/customers'
 import { Route as ConsoleGuardRouteImport } from './routes/console/guard'
 import { Route as ConsoleJobsRouteImport } from './routes/console/jobs'
 import { Route as ConsoleServersRouteImport } from './routes/console/servers'
@@ -30,6 +31,7 @@ import { Route as ConsoleUpdatesRouteImport } from './routes/console/updates'
 import { Route as PanelIndexRouteImport } from './routes/panel/index'
 import { Route as PrototypesPanelRouteImport } from './routes/prototypes/panel'
 import { Route as StoreIndexRouteImport } from './routes/store/index'
+import { Route as ConsoleCustomersCustomerIdRouteImport } from './routes/console/customers_.$customerId'
 import { Route as ConsoleServersServerIdRouteImport } from './routes/console/servers_.$serverId'
 import { Route as PanelProjectsProjectIdChar123SectionChar125RouteImport } from './routes/panel/projects.$projectId.{-$section}'
 
@@ -88,6 +90,11 @@ const ConsoleAuditRoute = ConsoleAuditRouteImport.update({
   path: '/audit',
   getParentRoute: () => ConsoleRouteRoute,
 } as any)
+const ConsoleCustomersRoute = ConsoleCustomersRouteImport.update({
+  id: '/customers',
+  path: '/customers',
+  getParentRoute: () => ConsoleRouteRoute,
+} as any)
 const ConsoleGuardRoute = ConsoleGuardRouteImport.update({
   id: '/guard',
   path: '/guard',
@@ -138,6 +145,12 @@ const StoreIndexRoute = StoreIndexRouteImport.update({
   path: '/store/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ConsoleCustomersCustomerIdRoute =
+  ConsoleCustomersCustomerIdRouteImport.update({
+    id: '/customers_/$customerId',
+    path: '/customers/$customerId',
+    getParentRoute: () => ConsoleRouteRoute,
+  } as any)
 const ConsoleServersServerIdRoute = ConsoleServersServerIdRouteImport.update({
   id: '/servers_/$serverId',
   path: '/servers/$serverId',
@@ -161,6 +174,7 @@ export interface FileRoutesByFullPath {
   '/console/account': typeof ConsoleAccountRoute
   '/console/accounts': typeof ConsoleAccountsRoute
   '/console/audit': typeof ConsoleAuditRoute
+  '/console/customers': typeof ConsoleCustomersRoute
   '/console/guard': typeof ConsoleGuardRoute
   '/console/jobs': typeof ConsoleJobsRoute
   '/console/servers': typeof ConsoleServersRoute
@@ -172,6 +186,7 @@ export interface FileRoutesByFullPath {
   '/console/': typeof ConsoleIndexRoute
   '/panel/': typeof PanelIndexRoute
   '/store/': typeof StoreIndexRoute
+  '/console/customers/$customerId': typeof ConsoleCustomersCustomerIdRoute
   '/console/servers/$serverId': typeof ConsoleServersServerIdRoute
   '/panel/projects/$projectId/{-$section}': typeof PanelProjectsProjectIdChar123SectionChar125Route
 }
@@ -184,6 +199,7 @@ export interface FileRoutesByTo {
   '/console/account': typeof ConsoleAccountRoute
   '/console/accounts': typeof ConsoleAccountsRoute
   '/console/audit': typeof ConsoleAuditRoute
+  '/console/customers': typeof ConsoleCustomersRoute
   '/console/guard': typeof ConsoleGuardRoute
   '/console/jobs': typeof ConsoleJobsRoute
   '/console/servers': typeof ConsoleServersRoute
@@ -195,6 +211,7 @@ export interface FileRoutesByTo {
   '/console': typeof ConsoleIndexRoute
   '/panel': typeof PanelIndexRoute
   '/store': typeof StoreIndexRoute
+  '/console/customers/$customerId': typeof ConsoleCustomersCustomerIdRoute
   '/console/servers/$serverId': typeof ConsoleServersServerIdRoute
   '/panel/projects/$projectId/{-$section}': typeof PanelProjectsProjectIdChar123SectionChar125Route
 }
@@ -210,6 +227,7 @@ export interface FileRoutesById {
   '/console/account': typeof ConsoleAccountRoute
   '/console/accounts': typeof ConsoleAccountsRoute
   '/console/audit': typeof ConsoleAuditRoute
+  '/console/customers': typeof ConsoleCustomersRoute
   '/console/guard': typeof ConsoleGuardRoute
   '/console/jobs': typeof ConsoleJobsRoute
   '/console/servers': typeof ConsoleServersRoute
@@ -221,6 +239,7 @@ export interface FileRoutesById {
   '/console/': typeof ConsoleIndexRoute
   '/panel/': typeof PanelIndexRoute
   '/store/': typeof StoreIndexRoute
+  '/console/customers_/$customerId': typeof ConsoleCustomersCustomerIdRoute
   '/console/servers_/$serverId': typeof ConsoleServersServerIdRoute
   '/panel/projects/$projectId/{-$section}': typeof PanelProjectsProjectIdChar123SectionChar125Route
 }
@@ -237,6 +256,7 @@ export interface FileRouteTypes {
     | '/console/account'
     | '/console/accounts'
     | '/console/audit'
+    | '/console/customers'
     | '/console/guard'
     | '/console/jobs'
     | '/console/servers'
@@ -248,6 +268,7 @@ export interface FileRouteTypes {
     | '/console/'
     | '/panel/'
     | '/store/'
+    | '/console/customers/$customerId'
     | '/console/servers/$serverId'
     | '/panel/projects/$projectId/{-$section}'
   fileRoutesByTo: FileRoutesByTo
@@ -260,6 +281,7 @@ export interface FileRouteTypes {
     | '/console/account'
     | '/console/accounts'
     | '/console/audit'
+    | '/console/customers'
     | '/console/guard'
     | '/console/jobs'
     | '/console/servers'
@@ -271,6 +293,7 @@ export interface FileRouteTypes {
     | '/console'
     | '/panel'
     | '/store'
+    | '/console/customers/$customerId'
     | '/console/servers/$serverId'
     | '/panel/projects/$projectId/{-$section}'
   id:
@@ -285,6 +308,7 @@ export interface FileRouteTypes {
     | '/console/account'
     | '/console/accounts'
     | '/console/audit'
+    | '/console/customers'
     | '/console/guard'
     | '/console/jobs'
     | '/console/servers'
@@ -296,6 +320,7 @@ export interface FileRouteTypes {
     | '/console/'
     | '/panel/'
     | '/store/'
+    | '/console/customers_/$customerId'
     | '/console/servers_/$serverId'
     | '/panel/projects/$projectId/{-$section}'
   fileRoutesById: FileRoutesById
@@ -391,6 +416,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConsoleAuditRouteImport
       parentRoute: typeof ConsoleRouteRoute
     }
+    '/console/customers': {
+      id: '/console/customers'
+      path: '/customers'
+      fullPath: '/console/customers'
+      preLoaderRoute: typeof ConsoleCustomersRouteImport
+      parentRoute: typeof ConsoleRouteRoute
+    }
     '/console/guard': {
       id: '/console/guard'
       path: '/guard'
@@ -461,6 +493,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StoreIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/console/customers_/$customerId': {
+      id: '/console/customers_/$customerId'
+      path: '/customers/$customerId'
+      fullPath: '/console/customers/$customerId'
+      preLoaderRoute: typeof ConsoleCustomersCustomerIdRouteImport
+      parentRoute: typeof ConsoleRouteRoute
+    }
     '/console/servers_/$serverId': {
       id: '/console/servers_/$serverId'
       path: '/servers/$serverId'
@@ -482,6 +521,7 @@ interface ConsoleRouteRouteChildren {
   ConsoleAccountRoute: typeof ConsoleAccountRoute
   ConsoleAccountsRoute: typeof ConsoleAccountsRoute
   ConsoleAuditRoute: typeof ConsoleAuditRoute
+  ConsoleCustomersRoute: typeof ConsoleCustomersRoute
   ConsoleGuardRoute: typeof ConsoleGuardRoute
   ConsoleJobsRoute: typeof ConsoleJobsRoute
   ConsoleServersRoute: typeof ConsoleServersRoute
@@ -490,6 +530,7 @@ interface ConsoleRouteRouteChildren {
   ConsoleStaffRoute: typeof ConsoleStaffRoute
   ConsoleUpdatesRoute: typeof ConsoleUpdatesRoute
   ConsoleIndexRoute: typeof ConsoleIndexRoute
+  ConsoleCustomersCustomerIdRoute: typeof ConsoleCustomersCustomerIdRoute
   ConsoleServersServerIdRoute: typeof ConsoleServersServerIdRoute
 }
 
@@ -497,6 +538,7 @@ const ConsoleRouteRouteChildren: ConsoleRouteRouteChildren = {
   ConsoleAccountRoute: ConsoleAccountRoute,
   ConsoleAccountsRoute: ConsoleAccountsRoute,
   ConsoleAuditRoute: ConsoleAuditRoute,
+  ConsoleCustomersRoute: ConsoleCustomersRoute,
   ConsoleGuardRoute: ConsoleGuardRoute,
   ConsoleJobsRoute: ConsoleJobsRoute,
   ConsoleServersRoute: ConsoleServersRoute,
@@ -505,6 +547,7 @@ const ConsoleRouteRouteChildren: ConsoleRouteRouteChildren = {
   ConsoleStaffRoute: ConsoleStaffRoute,
   ConsoleUpdatesRoute: ConsoleUpdatesRoute,
   ConsoleIndexRoute: ConsoleIndexRoute,
+  ConsoleCustomersCustomerIdRoute: ConsoleCustomersCustomerIdRoute,
   ConsoleServersServerIdRoute: ConsoleServersServerIdRoute,
 }
 

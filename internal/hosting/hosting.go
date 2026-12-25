@@ -407,7 +407,7 @@ func accountState(r db.ListHostingAccountsRow) (state hostingv1.AccountState, re
 	}
 }
 
-func accountMessage(r db.ListHostingAccountsRow) *hostingv1.Account {
+func accountMessage(r db.ListHostingAccountsRow, p *auth.Principal) *hostingv1.Account {
 	state, reason, msg := accountState(r)
 	limited := disksLimited(r.QuotasReport)
 	var disk *hostingv1.AccountDisk
@@ -442,7 +442,35 @@ func accountMessage(r db.ListHostingAccountsRow) *hostingv1.Account {
 		RemovalProblem: r.RemovalProblem,
 		Disk:           disk,
 		DiskLimited:    limited,
+
+		CustomerId: idText(r.CustomerID), CustomerName: stringOf(r.CustomerName), Permissions: permissionsIn(r, p),
 	}
+}
+
+func idText(id *uuid.UUID) string {
+	if id == nil {
+		return ""
+	}
+	return id.String()
+}
+
+func stringOf(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}
+
+// permissionsIn returns what somebody may do in a project, from their roles on
+// the staff, in the customer that has it, and in the project itself.
+func permissionsIn(r db.ListHostingAccountsRow, p *auth.Principal) []string {
+	var out []string
+	for _, perm := range []string{auth.PermHostingRead, auth.PermHostingManage, auth.PermPeopleRead, auth.PermPeopleManage} {
+		if p.Can(perm) || auth.CustomerCan(r.CustomerRole, perm) || auth.GuestCan(r.GuestRole, perm) {
+			out = append(out, perm)
+		}
+	}
+	return out
 }
 
 // disksLimited says whether a server holds its projects to their disk space,

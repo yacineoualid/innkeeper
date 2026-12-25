@@ -122,6 +122,11 @@ message Account {
   // Its server holds accounts to their limit on disk space. Where this is not
   // so, the limit is kept, and holds once quotas are on.
   bool disk_limited = 15;
+  // The customer that has the project; empty for the host's own.
+  string customer_id = 16;
+  string customer_name = 17;
+  // What the caller may do in it, such as "hosting.manage".
+  repeated string permissions = 18;
 }
 
 // Server is a web server that can take new accounts.
@@ -158,6 +163,8 @@ message CreateAccountRequest {
   string node_id = 2 [(innkeeper.options.v1.names) = NAMES_STAFF];
   // Unset for the default limits.
   Limits limits = 3;
+  // The customer that gets it; empty for the host's own.
+  string customer_id = 4 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
 }
 
 // CreateAccountResponse holds the new account.

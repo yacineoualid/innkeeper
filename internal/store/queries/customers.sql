@@ -1,0 +1,145 @@
+-- SPDX-License-Identifier: AGPL-3.0-only
+-- Customers, their people, and guests in one project (ADR-0034).
+
+-- name: ListCustomers :many
+SELECT o.id, o.name, o.created_at,
+    (SELECT count(*) FROM hosting_accounts a WHERE a.customer_id = o.id AND a.removed_at IS NULL)::integer AS projects,
+    (SELECT count(*) FROM memberships m WHERE m.organization_id = o.id)::integer AS people,
+    COALESCE((SELECT array_agg(u.name ORDER BY lower(u.name)) FROM memberships m JOIN users u ON u.id = m.user_id
+        WHERE m.organization_id = o.id AND m.role = 'owner'), '{}')::text[] AS owners
+FROM organizations o
+WHERE o.kind = 'customer'
+ORDER BY lower(o.name);
+
+-- name: GetCustomer :one
+SELECT * FROM organizations WHERE id = @id AND kind = 'customer';
+
+-- name: LockCustomer :one
+SELECT * FROM organizations WHERE id = @id AND kind = 'customer' FOR UPDATE;
+
+-- name: RenameCustomer :execrows
+UPDATE organizations SET name = @name WHERE id = @id AND kind = 'customer';
+
+-- name: ProjectsOfCustomer :one
+-- How many projects it has that are not removed.
+SELECT count(*) FROM hosting_accounts WHERE customer_id = @id AND removed_at IS NULL;
+
+-- name: LetGoOfRemovedProjects :exec
+-- A removed project that can still come back does so as the host's own, once
+-- its customer is gone.
+UPDATE hosting_accounts SET customer_id = NULL WHERE customer_id = @id AND removed_at IS NOT NULL;
+
+-- name: DeleteCustomer :execrows
+DELETE FROM organizations WHERE id = @id AND kind = 'customer';
+
+-- name: SetProjectCustomer :exec
+UPDATE hosting_accounts SET customer_id = sqlc.narg('customer_id'), updated_at = @now WHERE id = @id;
+
+-- name: CustomersOf :many
+-- The customers that a person is in.
+SELECT o.id, o.name, m.role FROM memberships m
+JOIN organizations o ON o.id = m.organization_id AND o.kind = 'customer'
+WHERE m.user_id = @user_id
+ORDER BY lower(o.name);
+
+-- name: IsGuest :one
+SELECT EXISTS (SELECT 1 FROM project_members p JOIN hosting_accounts a ON a.id = p.account_id
+    WHERE p.user_id = @user_id AND a.removed_at IS NULL);
+
+-- name: ListGuests :many
+SELECT u.id, u.email, u.name, p.role, p.created_at AS joined_at
+FROM project_members p
+JOIN users u ON u.id = p.user_id
+WHERE p.account_id = @account_id
+ORDER BY lower(u.name), u.id;
+
+-- name: GetGuest :one
+SELECT u.id, u.email, u.name, p.role, p.created_at AS joined_at
+FROM project_members p
+JOIN users u ON u.id = p.user_id
+WHERE p.account_id = @account_id AND p.user_id = @user_id;
+
+-- name: InsertGuest :exec
+INSERT INTO project_members (account_id, user_id, role, created_at) VALUES (@account_id, @user_id, @role, @now);
+
+-- name: UpdateGuestRole :execrows
+UPDATE project_members SET role = @role WHERE account_id = @account_id AND user_id = @user_id;
+
+-- name: DeleteGuest :execrows
+DELETE FROM project_members WHERE account_id = @account_id AND user_id = @user_id;
+
+-- name: DeleteGuests :execrows
+DELETE FROM project_members WHERE account_id = @account_id;
+
+-- name: KeysAddedBy :many
+-- The SSH keys that people added to a customer's projects, or to one project.
+SELECT k.id, k.name, k.created_by, a.id AS account_id, a.name AS account_name
+FROM ssh_keys k
+JOIN hosting_accounts a ON a.id = k.account_id
+WHERE a.removed_at IS NULL AND k.created_by = ANY(@users::uuid[])
+    AND (a.id = sqlc.narg('account_id')::uuid OR a.customer_id = sqlc.narg('customer_id')::uuid)
+ORDER BY a.name, k.name, k.id;
+
+-- name: OpenInvitationsOf :many
+-- Those to a customer as a whole, or to one project.
+SELECT i.id, i.email, i.role, i.created_at, i.expires_at, i.emailed_at, i.email_problem, u.name AS inviter_name
+FROM invitations i
+LEFT JOIN users u ON u.id = i.invited_by
+WHERE i.organization_id = @organization_id AND i.account_id IS NOT DISTINCT FROM sqlc.narg('account_id')::uuid
+    AND i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > @now
+ORDER BY i.created_at DESC, i.id;
+
+-- name: CountInvitations :one
+-- Those that an organisation has open, to it and to its projects, and those
+-- that it sent since a time.
+SELECT count(*) FILTER (WHERE accepted_at IS NULL AND revoked_at IS NULL AND expires_at > @now) AS open,
+    count(*) FILTER (WHERE created_at > @since) AS sent
+FROM invitations WHERE organization_id = @organization_id;
+
+-- name: RevokeOpenInvitationsTo :exec
+-- The open ones of an address to a customer as a whole, or to one project.
+UPDATE invitations SET revoked_at = @now::timestamptz
+WHERE organization_id = @organization_id AND account_id IS NOT DISTINCT FROM sqlc.narg('account_id')::uuid AND lower(email) = lower(@email)
+    AND accepted_at IS NULL AND revoked_at IS NULL;
+
+-- name: RevokeProjectInvitations :exec
+UPDATE invitations SET revoked_at = @now::timestamptz
+WHERE account_id = @account_id AND accepted_at IS NULL AND revoked_at IS NULL;
+
+-- name: InsertPersonInvitation :one
+INSERT INTO invitations (organization_id, account_id, email, role, token_hash, invited_by, created_at, expires_at)
+VALUES (@organization_id, sqlc.narg('account_id'), @email, @role, @token_hash, @invited_by, @now, @expires_at)
+RETURNING *;
+
+-- name: InvitationScope :one
+-- What an invitation is to: a customer, or a project of anybody's.
+SELECT i.organization_id, i.account_id, o.kind FROM invitations i JOIN organizations o ON o.id = i.organization_id WHERE i.id = @id;
+
+-- name: RevokeInvitationByID :one
+UPDATE invitations SET revoked_at = @now::timestamptz
+WHERE id = @id AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > @now
+RETURNING *;
+
+-- name: InvitationToEmail :one
+SELECT i.id, i.email, i.role, i.expires_at, i.account_id, o.name AS organization_name, o.kind, u.name AS inviter_name, a.name AS account_name
+FROM invitations i
+JOIN organizations o ON o.id = i.organization_id
+LEFT JOIN users u ON u.id = i.invited_by
+LEFT JOIN hosting_accounts a ON a.id = i.account_id
+WHERE i.id = @id AND i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > @now;
+
+-- name: RenewInvitationToken :exec
+UPDATE invitations SET token_hash = @token_hash WHERE id = @id;
+
+-- name: SetInvitationEmailed :exec
+UPDATE invitations SET emailed_at = COALESCE(sqlc.narg('emailed_at'), emailed_at), email_problem = @problem WHERE id = @id;
+
+-- name: InsertDatabaseToolSession :exec
+INSERT INTO database_tool_sessions (account_id, user_id, session_id, engine, tool_user, ends_at)
+VALUES (@account_id, @user_id, @session_id, @engine, @tool_user, @ends_at);
+
+-- name: ListDatabaseToolSessions :many
+SELECT t.*, a.name AS account_name, a.node_id FROM database_tool_sessions t JOIN hosting_accounts a ON a.id = t.account_id ORDER BY t.ends_at;
+
+-- name: DeleteDatabaseToolSession :exec
+DELETE FROM database_tool_sessions WHERE id = @id;

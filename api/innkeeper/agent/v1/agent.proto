@@ -440,6 +440,7 @@ message AgentRequest {
     EmptyPageCacheRequest empty_page_cache = 44;
     StartUpdateRequest start_update = 45;
     ReadUpdateRequest read_update = 46;
+    CloseDatabaseToolRequest close_database_tool = 47;
   }
 }
 
@@ -484,6 +485,7 @@ message AgentResponse {
     EmptyPageCacheResponse empty_page_cache = 44;
     StartUpdateResponse start_update = 45;
     ReadUpdateResponse read_update = 46;
+    CloseDatabaseToolResponse close_database_tool = 47;
   }
 }
 
@@ -765,6 +767,19 @@ message OpenDatabaseToolResponse {
   // The temporary user's name, for the audit log.
   string user = 4;
 }
+
+// CloseDatabaseToolRequest ends a database tool's session before its time, as
+// the person's access to the project ended (ADR-0034, decision 8). A session
+// that is over already is closed too.
+message CloseDatabaseToolRequest {
+  string account = 1;
+  // "mariadb" or "postgresql".
+  string engine = 2;
+  // As OpenDatabaseToolResponse has it.
+  string user = 3;
+}
+
+message CloseDatabaseToolResponse {}
 
 // ReadWordPressRequest asks what WordPress a PHP site has (ADR-0027,
 // decision 6). The site's own code runs for the answer, as the account and in

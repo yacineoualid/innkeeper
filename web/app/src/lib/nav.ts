@@ -33,7 +33,10 @@ export function consoleNav(
           { label: "Hosting accounts", to: "/console/accounts" },
         ]
       : []),
-    ...(has(Feature.Commerce) ? [{ label: "Customers and billing", milestone: "P3" }] : []),
+    ...(has(Feature.Customers) && can(me, Permission.CustomersRead)
+      ? [{ label: "Customers", to: "/console/customers" }]
+      : []),
+    ...(has(Feature.Commerce) ? [{ label: "Billing", milestone: "P3" }] : []),
     ...(has(Feature.Support) ? [{ label: "Support", milestone: "P3" }] : []),
     ...(can(me, Permission.StaffRead) ? [{ label: "Staff and roles", to: "/console/staff" }] : []),
     ...(can(me, Permission.AuditRead) ? [{ label: "Audit log", to: "/console/audit" }] : []),

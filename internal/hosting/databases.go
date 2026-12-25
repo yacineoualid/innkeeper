@@ -4,6 +4,7 @@ package hosting
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/netip"
 	"slices"
@@ -805,6 +806,11 @@ func (h databaseHandler) OpenDatabaseTool(ctx context.Context, req *hostingv1.Op
 	// project's databases: it is audited.
 	ip := auth.PeerAddr(ctx)
 	err = s.store.Tx(ctx, func(q *db.Queries) error {
+		if err := q.InsertDatabaseToolSession(ctx, db.InsertDatabaseToolSessionParams{
+			AccountID: accountID, UserID: p.UserID, SessionID: p.SessionID, Engine: engine, ToolUser: got.GetUser(), EndsAt: got.GetSessionExpiresAt().AsTime(),
+		}); err != nil {
+			return err
+		}
 		_, err := audit.Append(ctx, q, s.cfg.Now(), audit.Event{
 			Action: audit.ActionDatabaseToolOpened, ActorUserID: &p.UserID, ActorIP: &ip,
 			TargetType: "hosting_account", TargetID: accountID.String(),
@@ -822,6 +828,64 @@ func (h databaseHandler) OpenDatabaseTool(ctx context.Context, req *hostingv1.Op
 		Url: "https://" + host + database.ToolPath(engine), Ticket: got.GetTicket(),
 		TicketExpiresAt: got.GetTicketExpiresAt(), SessionExpiresAt: got.GetSessionExpiresAt(),
 	}, nil
+}
+
+// toolsEvery is how often Run looks whether the people who have database tools
+// open may still manage the projects.
+const toolsEvery = 30 * time.Second
+
+// Run closes the database tools of people whose access to the project ended,
+// or who signed out (ADR-0034, decision 8), until ctx ends.
+func (s *Service) Run(ctx context.Context) {
+	t := time.NewTicker(toolsEvery)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+		if err := s.closeTools(ctx); err != nil && ctx.Err() == nil {
+			s.log.WarnContext(ctx, "could not look at the open database tools", "error", err)
+		}
+	}
+}
+
+func (s *Service) closeTools(ctx context.Context) error {
+	q := s.store.Queries()
+	open, err := q.ListDatabaseToolSessions(ctx)
+	if err != nil {
+		return err
+	}
+	for _, t := range open {
+		// The server drops the tool's user by itself when its hour is over.
+		if s.cfg.Now().Before(t.EndsAt) {
+			p := &auth.Principal{UserID: t.UserID, SessionID: t.SessionID}
+			ok, err := s.cfg.Access.Still(ctx, p, auth.InProject(t.AccountID), auth.PermHostingManage)
+			if err != nil {
+				return err
+			}
+			if ok {
+				continue
+			}
+			resp, err := s.ask(ctx, t.NodeID, &agentv1.AgentRequest{Body: &agentv1.AgentRequest_CloseDatabaseTool{
+				CloseDatabaseTool: &agentv1.CloseDatabaseToolRequest{Account: t.AccountName, Engine: t.Engine, User: t.ToolUser},
+			}}, 0)
+			if err == nil && resp.GetError() != nil {
+				err = errors.New(resp.GetError().GetMessage())
+			}
+			if err != nil {
+				// It is tried again; at the latest, it is over within the hour.
+				s.log.WarnContext(ctx, "could not close a database tool of somebody who has no access any longer", "project", t.AccountName, "error", err)
+				continue
+			}
+			s.log.InfoContext(ctx, "closed a database tool of somebody who has no access any longer", "project", t.AccountName, "engine", t.Engine)
+		}
+		if err := q.DeleteDatabaseToolSession(ctx, t.ID); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // matchSizes gives the sizes an agent sent to the project's databases by

@@ -37,6 +37,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/backups"
 	"github.com/yacineoualid/innkeeper/internal/core"
+	"github.com/yacineoualid/innkeeper/internal/customers"
 	"github.com/yacineoualid/innkeeper/internal/download"
 	"github.com/yacineoualid/innkeeper/internal/edges"
 	"github.com/yacineoualid/innkeeper/internal/firewall"
@@ -417,11 +418,12 @@ type services struct {
 	setup   *setup.Service
 	monitor *monitor.Service
 
-	firewall *firewall.Service
-	quota    *quota.Service
-	updates  *updates.Service
-	guard    *guard.Service
-	access   *access.Service
+	firewall  *firewall.Service
+	quota     *quota.Service
+	updates   *updates.Service
+	guard     *guard.Service
+	access    *access.Service
+	customers *customers.Service
 }
 
 // register adds the services that are not about signing in to the API's server.
@@ -436,6 +438,7 @@ func (s *services) register(server *connect.Server, st *store.Store, log *slog.L
 	s.quota.Register(server)
 	s.guard.Register(server)
 	s.updates.Register(server)
+	s.customers.Register(server)
 }
 
 // routes are the services' plain HTTP handlers, such as for downloads.
@@ -484,8 +487,12 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 			return t, resp, err
 		},
 	}, log)
+	customerSvc := customers.New(st, customers.Config{
+		Events: runner, Access: accessSvc, InvitationURL: identity.InvitationURL(o.publicURL),
+		Emails: noticeSvc.Emails, Send: noticeSvc.SendTo, RemoveKeys: hostingSvc.RemoveKeys,
+	}, log)
 	setupSvc := setup.New(st, keyring, setup.Config{PublicURL: o.publicURL, Events: runner, TryBackups: backupSvc.TryPlace, SendTestEmail: noticeSvc.SendTest, TryWatchdog: monitor.CallWatchdog}, log)
-	if err := runner.Subscribe(slices.Concat(hostingSvc.Subscribers(), edgeSvc.Subscribers(), noticeSvc.Subscribers())...); err != nil {
+	if err := runner.Subscribe(slices.Concat(hostingSvc.Subscribers(), edgeSvc.Subscribers(), noticeSvc.Subscribers(), customerSvc.Subscribers())...); err != nil {
 		return nil, err
 	}
 	monitorSvc := monitor.New(st, monitor.Config{
@@ -522,7 +529,7 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 	}, log)
 	return &services{
 		jobs: runner, nodes: nodeSvc, hosting: hostingSvc, backups: backupSvc, setup: setupSvc, monitor: monitorSvc, firewall: firewallSvc, guard: guardSvc, quota: quotaSvc, updates: updateSvc,
-		access: accessSvc,
+		access: accessSvc, customers: customerSvc,
 	}, nil
 }
 
@@ -626,6 +633,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 	defer stopServing()
 	var background sync.WaitGroup
 	background.Go(func() { backupSvc.Run(serveCtx) })
+	background.Go(func() { all.hosting.Run(serveCtx) })
 	background.Go(func() { all.monitor.Run(serveCtx) })
 	background.Go(func() { all.firewall.Run(serveCtx) })
 	background.Go(func() { all.guard.Run(serveCtx) })

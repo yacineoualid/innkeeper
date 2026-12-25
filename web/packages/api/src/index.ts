@@ -5,6 +5,7 @@ import { createConnectTransport } from "@connectrpc/connect-web";
 
 export * from "./gen/innkeeper/audit/v1/audit_pb.ts";
 export * from "./gen/innkeeper/backup/v1/backup_pb.ts";
+export * from "./gen/innkeeper/customer/v1/customer_pb.ts";
 export * from "./gen/innkeeper/firewall/v1/firewall_pb.ts";
 export * from "./gen/innkeeper/guard/v1/guard_pb.ts";
 export * from "./gen/innkeeper/hosting/v1/catalog_pb.ts";

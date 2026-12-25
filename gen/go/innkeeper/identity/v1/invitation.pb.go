@@ -25,6 +25,62 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// InvitationKind is what an invitation is to.
+type InvitationKind int32
+
+const (
+	InvitationKind_INVITATION_KIND_UNSPECIFIED InvitationKind = 0
+	// To the staff, who run the installation.
+	InvitationKind_INVITATION_KIND_STAFF InvitationKind = 1
+	// To a customer, with all of its projects.
+	InvitationKind_INVITATION_KIND_CUSTOMER InvitationKind = 2
+	// To one project only.
+	InvitationKind_INVITATION_KIND_PROJECT InvitationKind = 3
+)
+
+// Enum value maps for InvitationKind.
+var (
+	InvitationKind_name = map[int32]string{
+		0: "INVITATION_KIND_UNSPECIFIED",
+		1: "INVITATION_KIND_STAFF",
+		2: "INVITATION_KIND_CUSTOMER",
+		3: "INVITATION_KIND_PROJECT",
+	}
+	InvitationKind_value = map[string]int32{
+		"INVITATION_KIND_UNSPECIFIED": 0,
+		"INVITATION_KIND_STAFF":       1,
+		"INVITATION_KIND_CUSTOMER":    2,
+		"INVITATION_KIND_PROJECT":     3,
+	}
+)
+
+func (x InvitationKind) Enum() *InvitationKind {
+	p := new(InvitationKind)
+	*p = x
+	return p
+}
+
+func (x InvitationKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (InvitationKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_innkeeper_identity_v1_invitation_proto_enumTypes[0].Descriptor()
+}
+
+func (InvitationKind) Type() protoreflect.EnumType {
+	return &file_innkeeper_identity_v1_invitation_proto_enumTypes[0]
+}
+
+func (x InvitationKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use InvitationKind.Descriptor instead.
+func (InvitationKind) EnumDescriptor() ([]byte, []int) {
+	return file_innkeeper_identity_v1_invitation_proto_rawDescGZIP(), []int{0}
+}
+
 // GetInvitationRequest carries the token from the invitation link.
 type GetInvitationRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -85,6 +141,10 @@ type GetInvitationResponse struct {
 	// Whether an account with the invited address exists. If it does, the
 	// person signs in and calls AcceptInvitation.
 	AccountExists bool `protobuf:"varint,6,opt,name=account_exists,json=accountExists,proto3" json:"account_exists,omitempty"`
+	// What the person is invited to.
+	Kind InvitationKind `protobuf:"varint,7,opt,name=kind,proto3,enum=innkeeper.identity.v1.InvitationKind" json:"kind,omitempty"`
+	// The project, if it is to one only.
+	ProjectName   string `protobuf:"bytes,8,opt,name=project_name,json=projectName,proto3" json:"project_name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -159,6 +219,20 @@ func (x *GetInvitationResponse) GetAccountExists() bool {
 		return x.AccountExists
 	}
 	return false
+}
+
+func (x *GetInvitationResponse) GetKind() InvitationKind {
+	if x != nil {
+		return x.Kind
+	}
+	return InvitationKind_INVITATION_KIND_UNSPECIFIED
+}
+
+func (x *GetInvitationResponse) GetProjectName() string {
+	if x != nil {
+		return x.ProjectName
+	}
+	return ""
 }
 
 // BeginAcceptInvitationRequest starts creating an account.
@@ -461,7 +535,7 @@ const file_innkeeper_identity_v1_invitation_proto_rawDesc = "" +
 	"\n" +
 	"&innkeeper/identity/v1/invitation.proto\x12\x15innkeeper.identity.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a$innkeeper/identity/v1/identity.proto\x1a\"innkeeper/options/v1/options.proto\",\n" +
 	"\x14GetInvitationRequest\x12\x14\n" +
-	"\x05token\x18\x01 \x01(\tR\x05token\"\xfc\x01\n" +
+	"\x05token\x18\x01 \x01(\tR\x05token\"\xda\x02\n" +
 	"\x15GetInvitationResponse\x12+\n" +
 	"\x11organization_name\x18\x01 \x01(\tR\x10organizationName\x12\x14\n" +
 	"\x05email\x18\x02 \x01(\tR\x05email\x12\x1b\n" +
@@ -469,7 +543,9 @@ const file_innkeeper_identity_v1_invitation_proto_rawDesc = "" +
 	"\finviter_name\x18\x04 \x01(\tR\vinviterName\x129\n" +
 	"\n" +
 	"expires_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12%\n" +
-	"\x0eaccount_exists\x18\x06 \x01(\bR\raccountExists\"H\n" +
+	"\x0eaccount_exists\x18\x06 \x01(\bR\raccountExists\x129\n" +
+	"\x04kind\x18\a \x01(\x0e2%.innkeeper.identity.v1.InvitationKindR\x04kind\x12!\n" +
+	"\fproject_name\x18\b \x01(\tR\vprojectName\"H\n" +
 	"\x1cBeginAcceptInvitationRequest\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\"t\n" +
@@ -485,7 +561,12 @@ const file_innkeeper_identity_v1_invitation_proto_rawDesc = "" +
 	"\x04user\x18\x01 \x01(\v2\x1b.innkeeper.identity.v1.UserR\x04user\"/\n" +
 	"\x17AcceptInvitationRequest\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token\"\x1a\n" +
-	"\x18AcceptInvitationResponse2\x9c\x04\n" +
+	"\x18AcceptInvitationResponse*\x87\x01\n" +
+	"\x0eInvitationKind\x12\x1f\n" +
+	"\x1bINVITATION_KIND_UNSPECIFIED\x10\x00\x12\x19\n" +
+	"\x15INVITATION_KIND_STAFF\x10\x01\x12\x1c\n" +
+	"\x18INVITATION_KIND_CUSTOMER\x10\x02\x12\x1b\n" +
+	"\x17INVITATION_KIND_PROJECT\x10\x032\x9c\x04\n" +
 	"\x11InvitationService\x12s\n" +
 	"\rGetInvitation\x12+.innkeeper.identity.v1.GetInvitationRequest\x1a,.innkeeper.identity.v1.GetInvitationResponse\"\a\xc8\xf3\x18\x02\x90\x02\x01\x12\x88\x01\n" +
 	"\x15BeginAcceptInvitation\x123.innkeeper.identity.v1.BeginAcceptInvitationRequest\x1a4.innkeeper.identity.v1.BeginAcceptInvitationResponse\"\x04\xc8\xf3\x18\x02\x12\x8b\x01\n" +
@@ -505,35 +586,38 @@ func file_innkeeper_identity_v1_invitation_proto_rawDescGZIP() []byte {
 	return file_innkeeper_identity_v1_invitation_proto_rawDescData
 }
 
+var file_innkeeper_identity_v1_invitation_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
 var file_innkeeper_identity_v1_invitation_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
 var file_innkeeper_identity_v1_invitation_proto_goTypes = []any{
-	(*GetInvitationRequest)(nil),           // 0: innkeeper.identity.v1.GetInvitationRequest
-	(*GetInvitationResponse)(nil),          // 1: innkeeper.identity.v1.GetInvitationResponse
-	(*BeginAcceptInvitationRequest)(nil),   // 2: innkeeper.identity.v1.BeginAcceptInvitationRequest
-	(*BeginAcceptInvitationResponse)(nil),  // 3: innkeeper.identity.v1.BeginAcceptInvitationResponse
-	(*FinishAcceptInvitationRequest)(nil),  // 4: innkeeper.identity.v1.FinishAcceptInvitationRequest
-	(*FinishAcceptInvitationResponse)(nil), // 5: innkeeper.identity.v1.FinishAcceptInvitationResponse
-	(*AcceptInvitationRequest)(nil),        // 6: innkeeper.identity.v1.AcceptInvitationRequest
-	(*AcceptInvitationResponse)(nil),       // 7: innkeeper.identity.v1.AcceptInvitationResponse
-	(*timestamppb.Timestamp)(nil),          // 8: google.protobuf.Timestamp
-	(*User)(nil),                           // 9: innkeeper.identity.v1.User
+	(InvitationKind)(0),                    // 0: innkeeper.identity.v1.InvitationKind
+	(*GetInvitationRequest)(nil),           // 1: innkeeper.identity.v1.GetInvitationRequest
+	(*GetInvitationResponse)(nil),          // 2: innkeeper.identity.v1.GetInvitationResponse
+	(*BeginAcceptInvitationRequest)(nil),   // 3: innkeeper.identity.v1.BeginAcceptInvitationRequest
+	(*BeginAcceptInvitationResponse)(nil),  // 4: innkeeper.identity.v1.BeginAcceptInvitationResponse
+	(*FinishAcceptInvitationRequest)(nil),  // 5: innkeeper.identity.v1.FinishAcceptInvitationRequest
+	(*FinishAcceptInvitationResponse)(nil), // 6: innkeeper.identity.v1.FinishAcceptInvitationResponse
+	(*AcceptInvitationRequest)(nil),        // 7: innkeeper.identity.v1.AcceptInvitationRequest
+	(*AcceptInvitationResponse)(nil),       // 8: innkeeper.identity.v1.AcceptInvitationResponse
+	(*timestamppb.Timestamp)(nil),          // 9: google.protobuf.Timestamp
+	(*User)(nil),                           // 10: innkeeper.identity.v1.User
 }
 var file_innkeeper_identity_v1_invitation_proto_depIdxs = []int32{
-	8, // 0: innkeeper.identity.v1.GetInvitationResponse.expires_at:type_name -> google.protobuf.Timestamp
-	9, // 1: innkeeper.identity.v1.FinishAcceptInvitationResponse.user:type_name -> innkeeper.identity.v1.User
-	0, // 2: innkeeper.identity.v1.InvitationService.GetInvitation:input_type -> innkeeper.identity.v1.GetInvitationRequest
-	2, // 3: innkeeper.identity.v1.InvitationService.BeginAcceptInvitation:input_type -> innkeeper.identity.v1.BeginAcceptInvitationRequest
-	4, // 4: innkeeper.identity.v1.InvitationService.FinishAcceptInvitation:input_type -> innkeeper.identity.v1.FinishAcceptInvitationRequest
-	6, // 5: innkeeper.identity.v1.InvitationService.AcceptInvitation:input_type -> innkeeper.identity.v1.AcceptInvitationRequest
-	1, // 6: innkeeper.identity.v1.InvitationService.GetInvitation:output_type -> innkeeper.identity.v1.GetInvitationResponse
-	3, // 7: innkeeper.identity.v1.InvitationService.BeginAcceptInvitation:output_type -> innkeeper.identity.v1.BeginAcceptInvitationResponse
-	5, // 8: innkeeper.identity.v1.InvitationService.FinishAcceptInvitation:output_type -> innkeeper.identity.v1.FinishAcceptInvitationResponse
-	7, // 9: innkeeper.identity.v1.InvitationService.AcceptInvitation:output_type -> innkeeper.identity.v1.AcceptInvitationResponse
-	6, // [6:10] is the sub-list for method output_type
-	2, // [2:6] is the sub-list for method input_type
-	2, // [2:2] is the sub-list for extension type_name
-	2, // [2:2] is the sub-list for extension extendee
-	0, // [0:2] is the sub-list for field type_name
+	9,  // 0: innkeeper.identity.v1.GetInvitationResponse.expires_at:type_name -> google.protobuf.Timestamp
+	0,  // 1: innkeeper.identity.v1.GetInvitationResponse.kind:type_name -> innkeeper.identity.v1.InvitationKind
+	10, // 2: innkeeper.identity.v1.FinishAcceptInvitationResponse.user:type_name -> innkeeper.identity.v1.User
+	1,  // 3: innkeeper.identity.v1.InvitationService.GetInvitation:input_type -> innkeeper.identity.v1.GetInvitationRequest
+	3,  // 4: innkeeper.identity.v1.InvitationService.BeginAcceptInvitation:input_type -> innkeeper.identity.v1.BeginAcceptInvitationRequest
+	5,  // 5: innkeeper.identity.v1.InvitationService.FinishAcceptInvitation:input_type -> innkeeper.identity.v1.FinishAcceptInvitationRequest
+	7,  // 6: innkeeper.identity.v1.InvitationService.AcceptInvitation:input_type -> innkeeper.identity.v1.AcceptInvitationRequest
+	2,  // 7: innkeeper.identity.v1.InvitationService.GetInvitation:output_type -> innkeeper.identity.v1.GetInvitationResponse
+	4,  // 8: innkeeper.identity.v1.InvitationService.BeginAcceptInvitation:output_type -> innkeeper.identity.v1.BeginAcceptInvitationResponse
+	6,  // 9: innkeeper.identity.v1.InvitationService.FinishAcceptInvitation:output_type -> innkeeper.identity.v1.FinishAcceptInvitationResponse
+	8,  // 10: innkeeper.identity.v1.InvitationService.AcceptInvitation:output_type -> innkeeper.identity.v1.AcceptInvitationResponse
+	7,  // [7:11] is the sub-list for method output_type
+	3,  // [3:7] is the sub-list for method input_type
+	3,  // [3:3] is the sub-list for extension type_name
+	3,  // [3:3] is the sub-list for extension extendee
+	0,  // [0:3] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_identity_v1_invitation_proto_init() }
@@ -547,13 +631,14 @@ func file_innkeeper_identity_v1_invitation_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_identity_v1_invitation_proto_rawDesc), len(file_innkeeper_identity_v1_invitation_proto_rawDesc)),
-			NumEnums:      0,
+			NumEnums:      1,
 			NumMessages:   8,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_innkeeper_identity_v1_invitation_proto_goTypes,
 		DependencyIndexes: file_innkeeper_identity_v1_invitation_proto_depIdxs,
+		EnumInfos:         file_innkeeper_identity_v1_invitation_proto_enumTypes,
 		MessageInfos:      file_innkeeper_identity_v1_invitation_proto_msgTypes,
 	}.Build()
 	File_innkeeper_identity_v1_invitation_proto = out.File

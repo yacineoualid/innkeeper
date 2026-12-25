@@ -87,6 +87,23 @@ func (q *Queries) ProjectOf(ctx context.Context, arg ProjectOfParams) (uuid.UUID
 	return id, err
 }
 
+const roleInCustomer = `-- name: RoleInCustomer :one
+SELECT m.role FROM memberships m JOIN organizations o ON o.id = m.organization_id AND o.kind = 'customer'
+WHERE m.organization_id = $1 AND m.user_id = $2
+`
+
+type RoleInCustomerParams struct {
+	CustomerID uuid.UUID
+	UserID     uuid.UUID
+}
+
+func (q *Queries) RoleInCustomer(ctx context.Context, arg RoleInCustomerParams) (string, error) {
+	row := q.db.QueryRow(ctx, roleInCustomer, arg.CustomerID, arg.UserID)
+	var role string
+	err := row.Scan(&role)
+	return role, err
+}
+
 const rolesInProject = `-- name: RolesInProject :many
 SELECT m.role, true AS in_customer FROM hosting_accounts a
 JOIN memberships m ON m.organization_id = a.customer_id AND m.user_id = $1

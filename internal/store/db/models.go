@@ -189,6 +189,16 @@ type DatabaseGrant struct {
 	Preset     string
 }
 
+type DatabaseToolSession struct {
+	ID        uuid.UUID
+	AccountID uuid.UUID
+	UserID    uuid.UUID
+	SessionID uuid.UUID
+	Engine    string
+	ToolUser  string
+	EndsAt    time.Time
+}
+
 type DatabaseUser struct {
 	ID              uuid.UUID
 	AccountID       uuid.UUID
@@ -291,6 +301,9 @@ type Invitation struct {
 	AcceptedAt     *time.Time
 	AcceptedBy     *uuid.UUID
 	RevokedAt      *time.Time
+	AccountID      *uuid.UUID
+	EmailedAt      *time.Time
+	EmailProblem   string
 }
 
 type JoinToken struct {

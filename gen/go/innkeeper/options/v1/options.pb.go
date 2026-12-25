@@ -88,9 +88,9 @@ func (Access) EnumDescriptor() ([]byte, []int) {
 }
 
 // Names says what the ID in a request's field belongs to. The control plane
-// finds the project of everything that a request names, and refuses a request
-// about a project that its caller may not touch, or about more than one, before
-// the method runs (ADR-0034).
+// finds the project, or the customer, of everything that a request names, and
+// refuses a request about one that its caller may not touch, or about more than
+// one, before the method runs (ADR-0034).
 type Names int32
 
 const (
@@ -116,6 +116,10 @@ const (
 	Names_NAMES_PUBLIC Names = 11
 	// Something that only staff deal with, such as a server.
 	Names_NAMES_STAFF Names = 12
+	// A customer. A request about one is not about a project.
+	Names_NAMES_CUSTOMER Names = 13
+	// An invitation, to a customer or to one project.
+	Names_NAMES_INVITATION Names = 14
 )
 
 // Enum value maps for Names.
@@ -134,6 +138,8 @@ var (
 		10: "NAMES_PART",
 		11: "NAMES_PUBLIC",
 		12: "NAMES_STAFF",
+		13: "NAMES_CUSTOMER",
+		14: "NAMES_INVITATION",
 	}
 	Names_value = map[string]int32{
 		"NAMES_UNSPECIFIED":   0,
@@ -149,6 +155,8 @@ var (
 		"NAMES_PART":          10,
 		"NAMES_PUBLIC":        11,
 		"NAMES_STAFF":         12,
+		"NAMES_CUSTOMER":      13,
+		"NAMES_INVITATION":    14,
 	}
 )
 
@@ -319,7 +327,7 @@ const file_innkeeper_options_v1_options_proto_rawDesc = "" +
 	"\x12ACCESS_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10ACCESS_SIGNED_IN\x10\x01\x12\x11\n" +
 	"\rACCESS_PUBLIC\x10\x02\x12\x0f\n" +
-	"\vACCESS_NODE\x10\x03*\x81\x02\n" +
+	"\vACCESS_NODE\x10\x03*\xab\x02\n" +
 	"\x05Names\x12\x15\n" +
 	"\x11NAMES_UNSPECIFIED\x10\x00\x12\x11\n" +
 	"\rNAMES_PROJECT\x10\x01\x12\x0e\n" +
@@ -336,7 +344,9 @@ const file_innkeeper_options_v1_options_proto_rawDesc = "" +
 	"NAMES_PART\x10\n" +
 	"\x12\x10\n" +
 	"\fNAMES_PUBLIC\x10\v\x12\x0f\n" +
-	"\vNAMES_STAFF\x10\f:V\n" +
+	"\vNAMES_STAFF\x10\f\x12\x12\n" +
+	"\x0eNAMES_CUSTOMER\x10\r\x12\x14\n" +
+	"\x10NAMES_INVITATION\x10\x0e:V\n" +
 	"\x06access\x12\x1e.google.protobuf.MethodOptions\x18\xb9\x8e\x03 \x01(\x0e2\x1c.innkeeper.options.v1.AccessR\x06access:@\n" +
 	"\n" +
 	"permission\x12\x1e.google.protobuf.MethodOptions\x18\xba\x8e\x03 \x01(\tR\n" +

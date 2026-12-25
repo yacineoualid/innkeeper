@@ -484,3 +484,41 @@ func TestOpenDatabaseTool(t *testing.T) {
 		t.Errorf("left after their minute: %v", entries)
 	}
 }
+
+// TestCloseDatabaseTool: a tool of somebody whose access ended is closed before
+// its time, with its ticket if nobody took it (ADR-0034).
+func TestCloseDatabaseTool(t *testing.T) {
+	m := &fakeEngine{installed: true}
+	r := &databases{
+		engines: map[string]Engine{database.MariaDB: m, database.PostgreSQL: &fakeEngine{}}, root: t.TempDir(), now: time.Now, log: slog.New(slog.DiscardHandler),
+		toolsOwner: func() (int, int, bool) { return os.Getuid(), os.Getgid(), true },
+	}
+	const user = "ik_tmp_1800000000_0123456789abcdef"
+	for _, u := range []string{user, "ik_tmp_1800000000_ffffffffffffffff"} {
+		if _, err := r.writeTicket(ticketFile{Engine: database.MariaDB, User: u, Expires: time.Now().Add(time.Minute).Unix()}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	end := func(engine string) *agentv1.AgentResponse {
+		resp, _ := r.answer(bg, &agentv1.AgentRequest{Id: "r", Body: &agentv1.AgentRequest_CloseDatabaseTool{
+			CloseDatabaseTool: &agentv1.CloseDatabaseToolRequest{Account: "alice", Engine: engine, User: user},
+		}})
+		return resp
+	}
+	if resp := end(database.MariaDB); resp.GetCloseDatabaseTool() == nil || !slices.Equal(m.calls, []string{"drop temporary " + user}) {
+		t.Errorf("answered %v, after %q", resp, m.calls)
+	}
+	if left, err := os.ReadDir(filepath.Join(r.root, dbtools.TicketDir)); err != nil || len(left) != 1 {
+		t.Errorf("tickets left: %v, %v", left, err)
+	}
+	if resp := end(database.PostgreSQL); resp.GetCloseDatabaseTool() == nil {
+		t.Errorf("an engine that is not there: %v", resp)
+	}
+	if resp := end("mysql"); resp.GetError().GetCode() != agentv1.AgentError_CODE_INVALID {
+		t.Errorf("no engine: %v", resp)
+	}
+	m.fail = errors.New("ERROR 2002")
+	if resp := end(database.MariaDB); resp.GetError().GetCode() != agentv1.AgentError_CODE_FAILED {
+		t.Errorf("a failure: %v", resp)
+	}
+}

@@ -14,6 +14,7 @@ import (
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connectproto"
 	"github.com/descope/virtualwebauthn"
+	"github.com/google/uuid"
 
 	auditv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/audit/v1"
 	identityv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/identity/v1"
@@ -159,7 +160,8 @@ func TestCurrentUserRole(t *testing.T) {
 	me := b.me(t)
 	if me.GetRole() != "owner" || !slices.Equal(me.GetPermissions(), []string{
 		"staff.read", "staff.manage", "audit.read", "jobs.read", "jobs.manage", "nodes.read", "nodes.manage",
-		"hosting.read", "hosting.manage", "projects.read", "projects.manage", "settings.read", "settings.manage", "recovery.kit",
+		"hosting.read", "hosting.manage", "projects.read", "projects.manage",
+		"customers.read", "customers.manage", "people.read", "people.manage", "settings.read", "settings.manage", "recovery.kit",
 	}) {
 		t.Errorf("GetCurrentUser = role %q, permissions %v", me.GetRole(), me.GetPermissions())
 	}
@@ -425,7 +427,7 @@ func TestInvitationNewAccount(t *testing.T) {
 	bob, bobKey := h.acceptNew(t, token, "Bob")
 	me := bob.me(t)
 	if me.GetUser().GetEmail() != "Bob@Example.com" || me.GetRole() != "support" ||
-		!slices.Equal(me.GetPermissions(), []string{"staff.read", "nodes.read", "hosting.read", "projects.read"}) {
+		!slices.Equal(me.GetPermissions(), []string{"staff.read", "nodes.read", "hosting.read", "projects.read", "customers.read", "people.read"}) {
 		t.Errorf("new member = %v", me)
 	}
 	if err := h.browser().signIn(t, bobKey); err != nil {
@@ -738,4 +740,80 @@ func TestAuditService(t *testing.T) {
 	}
 	_, err = h.browser().audit.VerifyLog(bg, &auditv1.VerifyLogRequest{})
 	wantCode(t, "anonymous VerifyLog", err, connect.CodeUnauthenticated)
+}
+
+// TestCustomersInvitations: an invitation can be to a customer, or to one
+// project, for somebody new and for somebody who has an account (ADR-0034).
+func TestCustomersInvitations(t *testing.T) {
+	h := newHarness(t)
+	owner := h.browser()
+	h.createFirstAdmin(owner)
+	one := func(sql string, args ...any) uuid.UUID {
+		t.Helper()
+		var id uuid.UUID
+		if err := h.store.Pool().QueryRow(bg, sql, args...).Scan(&id); err != nil {
+			t.Fatalf("%s: %v", sql, err)
+		}
+		return id
+	}
+	host := one(`SELECT id FROM organizations`)
+	customer := one(`INSERT INTO organizations (name, kind) VALUES ('Annas Bakery', 'customer') RETURNING id`)
+	node := one(`INSERT INTO nodes (id, name, roles, enrolled_at, cert_serial, cert_expires_at, facts) VALUES (gen_random_uuid(), 'n', '{web}', now(), 's', now(), '{}') RETURNING id`)
+	project := func(name string, customer *uuid.UUID) uuid.UUID {
+		return one(`INSERT INTO hosting_accounts (name, node_id, cpu_percent, memory_bytes, processes, created_at, updated_at, customer_id)
+			VALUES ($1, $2, 1, 1, 1, now(), now(), $3) RETURNING id`, name, node, customer)
+	}
+	shop, own, gone := project("shop", &customer), project("mine", nil), project("gone", nil)
+	invite := func(org uuid.UUID, project *uuid.UUID, email, role string) string {
+		token, hash := identity.NewToken()
+		one(`INSERT INTO invitations (organization_id, account_id, email, role, token_hash, created_at, expires_at)
+			VALUES ($1, $2, $3, $4, $5, now(), now() + interval '1 day') RETURNING id`, org, project, email, role, hash)
+		return token
+	}
+	kind := func(token string, want identityv1.InvitationKind, words string) {
+		t.Helper()
+		inv, err := h.browser().invite.GetInvitation(bg, &identityv1.GetInvitationRequest{Token: token})
+		if got := inv.GetOrganizationName() + "/" + inv.GetProjectName() + "/" + inv.GetRoleName(); err != nil || inv.GetKind() != want || got != words {
+			t.Errorf("the invitation is %v %s, %v; want %v %s", inv.GetKind(), got, err, want, words)
+		}
+	}
+	kind(invite(host, nil, "x@example.com", "support"), identityv1.InvitationKind_INVITATION_KIND_STAFF, "Host//Support")
+	kind(invite(host, &own, "x@example.com", "read_only"), identityv1.InvitationKind_INVITATION_KIND_PROJECT, "/mine/Read-only")
+	kind(invite(customer, &shop, "x@example.com", "member"), identityv1.InvitationKind_INVITATION_KIND_PROJECT, "Annas Bakery/shop/Member")
+
+	// A new account: no role on the staff, one in the customer.
+	token := invite(customer, nil, "anna@example.com", "owner")
+	kind(token, identityv1.InvitationKind_INVITATION_KIND_CUSTOMER, "Annas Bakery//Owner")
+	anna, _ := h.acceptNew(t, token, "Anna")
+	me := anna.me(t)
+	if me.GetRole() != "" || len(me.GetPermissions()) != 0 || me.GetGuest() || len(me.GetCustomers()) != 1 ||
+		me.GetCustomers()[0].GetName() != "Annas Bakery" || me.GetCustomers()[0].GetRole() != "owner" || !slices.Contains(me.GetCustomers()[0].GetPermissions(), "people.manage") {
+		t.Errorf("Anna is %v", me)
+	}
+	_, err := anna.team.ListMembers(bg, &teamv1.ListMembersRequest{})
+	wantCode(t, "a customer's owner lists the staff", err, connect.CodePermissionDenied)
+
+	// The same person as a guest of the host's own project.
+	accept := func(token string) error {
+		_, err := anna.invite.AcceptInvitation(bg, &identityv1.AcceptInvitationRequest{Token: token})
+		return err
+	}
+	if err := accept(invite(host, &own, "anna@example.com", "member")); err != nil {
+		t.Fatal(err)
+	}
+	if me := anna.me(t); !me.GetGuest() || me.GetRole() != "" || len(me.GetCustomers()) != 1 {
+		t.Errorf("Anna, as a guest too, is %v", me)
+	}
+	// What one has already is not to be accepted, and the invitation stays open.
+	again := invite(customer, nil, "anna@example.com", "read_only")
+	wantCode(t, "accept what one has", accept(again), connect.CodeAlreadyExists)
+	kind(again, identityv1.InvitationKind_INVITATION_KIND_CUSTOMER, "Annas Bakery//Read-only")
+	if me := anna.me(t); me.GetCustomers()[0].GetRole() != "owner" {
+		t.Error("the role changed")
+	}
+	// A project that goes takes its invitations along.
+	late := invite(host, &gone, "anna@example.com", "member")
+	one(`UPDATE hosting_accounts SET removed_at = now() WHERE id = $1 RETURNING id`, gone)
+	wantCode(t, "a project that is gone", accept(late), connect.CodeNotFound)
+	h.logged(t, audit.ActionInvitationAccepted, audit.ActionInvitationAccepted)
 }

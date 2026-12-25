@@ -15,14 +15,11 @@ function InvitePage() {
 
   async function joined() {
     queryClient.removeQueries();
-    await navigate({ to: "/console", hash: "", replace: true });
+    await navigate({ to: "/", hash: "", replace: true });
   }
 
   return (
-    <AuthLayout
-      title="Join the team"
-      intro="You were invited to help run this Innkeeper installation."
-    >
+    <AuthLayout title="You are invited" intro="Accept with a passkey: there is no password.">
       <InviteAccept token={token} onJoined={joined} />
     </AuthLayout>
   );

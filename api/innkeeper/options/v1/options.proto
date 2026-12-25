@@ -42,9 +42,9 @@ extend google.protobuf.MethodOptions {
 }
 
 // Names says what the ID in a request's field belongs to. The control plane
-// finds the project of everything that a request names, and refuses a request
-// about a project that its caller may not touch, or about more than one, before
-// the method runs (ADR-0034).
+// finds the project, or the customer, of everything that a request names, and
+// refuses a request about one that its caller may not touch, or about more than
+// one, before the method runs (ADR-0034).
 enum Names {
   // Not said: a method with such an ID is for staff only, and the control
   // plane does not start.
@@ -68,6 +68,10 @@ enum Names {
   NAMES_PUBLIC = 11;
   // Something that only staff deal with, such as a server.
   NAMES_STAFF = 12;
+  // A customer. A request about one is not about a project.
+  NAMES_CUSTOMER = 13;
+  // An invitation, to a customer or to one project.
+  NAMES_INVITATION = 14;
 }
 
 extend google.protobuf.FieldOptions {

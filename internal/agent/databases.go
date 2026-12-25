@@ -274,6 +274,9 @@ func (d *databases) answer(ctx context.Context, req *agentv1.AgentRequest) (*age
 	if ot := req.GetOpenDatabaseTool(); ot != nil {
 		return d.openTool(ctx, req, ot), true
 	}
+	if ct := req.GetCloseDatabaseTool(); ct != nil {
+		return d.closeTool(ctx, req, ct), true
+	}
 	rs := req.GetReadDatabaseSizes()
 	if rs == nil {
 		return nil, false
@@ -377,6 +380,27 @@ func (d *databases) openTool(ctx context.Context, req *agentv1.AgentRequest, ot 
 	return &agentv1.AgentResponse{Result: &agentv1.AgentResponse_OpenDatabaseTool{OpenDatabaseTool: &agentv1.OpenDatabaseToolResponse{
 		Ticket: ticket, TicketExpiresAt: timestamppb.New(time.Unix(t.Expires, 0)), SessionExpiresAt: timestamppb.New(session), User: user,
 	}}}
+}
+
+// closeTool drops a tool's temporary user before its time, which ends its
+// session, and its ticket if nobody took it yet.
+func (d *databases) closeTool(ctx context.Context, req *agentv1.AgentRequest, ct *agentv1.CloseDatabaseToolRequest) *agentv1.AgentResponse {
+	if err := errors.Join(account.CheckName(ct.GetAccount()), database.CheckEngine(ct.GetEngine())); err != nil {
+		return requestError(req, agentv1.AgentError_CODE_INVALID, err.Error())
+	}
+	dir := filepath.Join(d.root, dbtools.TicketDir)
+	entries, _ := os.ReadDir(dir) // there may be none
+	for _, e := range entries {
+		if t, err := readTicket(filepath.Join(dir, e.Name())); err == nil && t.User == ct.GetUser() {
+			_ = os.Remove(filepath.Join(dir, e.Name()))
+		}
+	}
+	if e := d.engines[ct.GetEngine()]; e != nil && e.Installed() {
+		if err := e.DropTemporaryUser(ctx, ct.GetUser()); err != nil {
+			return requestError(req, agentv1.AgentError_CODE_FAILED, err.Error())
+		}
+	}
+	return &agentv1.AgentResponse{Result: &agentv1.AgentResponse_CloseDatabaseTool{CloseDatabaseTool: &agentv1.CloseDatabaseToolResponse{}}}
 }
 
 // writeTicket writes a ticket's file, readable by the tools' user only,

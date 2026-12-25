@@ -54,7 +54,7 @@ Setup can finish before any other server has joined.
 | Commercial single server | Commercial | This server only | Storefront and invoices, support desk, customer logins, resellers |
 | Commercial shared | Commercial | Shared | All of these |
 
-The console hides the sections a profile does not use: **Customers and billing** needs the storefront, and **Support** needs the support desk.
+The console hides the sections a profile does not use: **[Customers](customers.md)** is there for shared and commercial hosting, **Billing** needs the storefront, and **Support** needs the support desk.
 
 ## Settings
 

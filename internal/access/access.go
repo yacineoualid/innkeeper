@@ -44,31 +44,61 @@ func New(st *store.Store, now func() time.Time) *Service {
 	return &Service{store: st, now: now}
 }
 
-// ProjectOf implements auth.Access. A kind that is in no project, such as a
-// server, is in none.
-func (s *Service) ProjectOf(ctx context.Context, kind optionsv1.Names, id uuid.UUID) (uuid.UUID, bool, error) {
-	k, ok := kinds[kind]
-	if !ok {
-		return uuid.Nil, false, nil
+// ScopeOf implements auth.Access. A kind that is in no project and of no
+// customer, such as a server, is nowhere.
+func (s *Service) ScopeOf(ctx context.Context, kind optionsv1.Names, id uuid.UUID) (auth.Scope, bool, error) {
+	q := s.store.Queries()
+	var (
+		scope auth.Scope
+		err   error
+	)
+	switch kind {
+	case optionsv1.Names_NAMES_CUSTOMER:
+		_, err = q.GetCustomer(ctx, id)
+		scope = auth.InCustomer(id)
+	case optionsv1.Names_NAMES_INVITATION:
+		var inv db.InvitationScopeRow
+		inv, err = q.InvitationScope(ctx, id)
+		switch {
+		case inv.AccountID != nil:
+			scope = auth.InProject(*inv.AccountID)
+		case inv.Kind == "customer":
+			scope = auth.InCustomer(inv.OrganizationID)
+		case err == nil:
+			return scope, false, nil // to the staff
+		}
+	default:
+		k, ok := kinds[kind]
+		if !ok {
+			return scope, false, nil
+		}
+		scope.Project, err = q.ProjectOf(ctx, db.ProjectOfParams{Kind: k, ID: id})
 	}
-	p, err := s.store.Queries().ProjectOf(ctx, db.ProjectOfParams{Kind: k, ID: id})
 	if store.IsNotFound(err) {
-		return uuid.Nil, false, nil
+		return auth.Scope{}, false, nil
 	}
-	return p, err == nil, err
+	return scope, err == nil, err
 }
 
 // May implements auth.Access.
-func (s *Service) May(ctx context.Context, p *auth.Principal, project uuid.UUID, permission string) (bool, error) {
+func (s *Service) May(ctx context.Context, p *auth.Principal, in auth.Scope, permission string) (bool, error) {
 	if p.Can(permission) {
 		return true, nil
 	}
-	rows, err := s.store.Queries().RolesInProject(ctx, db.RolesInProjectParams{UserID: p.UserID, AccountID: project})
+	q := s.store.Queries()
+	if in.Customer != uuid.Nil {
+		role, err := q.RoleInCustomer(ctx, db.RoleInCustomerParams{CustomerID: in.Customer, UserID: p.UserID})
+		if store.IsNotFound(err) {
+			return false, nil
+		}
+		return err == nil && auth.CustomerCan(role, permission), err
+	}
+	rows, err := q.RolesInProject(ctx, db.RolesInProjectParams{UserID: p.UserID, AccountID: in.Project})
 	if err != nil {
 		return false, err
 	}
 	for _, r := range rows {
-		if auth.CustomerCan(r.Role, permission) {
+		if r.InCustomer && auth.CustomerCan(r.Role, permission) || !r.InCustomer && auth.GuestCan(r.Role, permission) {
 			return true, nil
 		}
 	}
@@ -76,7 +106,7 @@ func (s *Service) May(ctx context.Context, p *auth.Principal, project uuid.UUID,
 }
 
 // Still implements auth.Access.
-func (s *Service) Still(ctx context.Context, p *auth.Principal, project uuid.UUID, permission string) (bool, error) {
+func (s *Service) Still(ctx context.Context, p *auth.Principal, in auth.Scope, permission string) (bool, error) {
 	row, err := s.store.Queries().GetSessionNow(ctx, db.GetSessionNowParams{ID: p.SessionID, Now: s.now()})
 	if store.IsNotFound(err) {
 		return false, nil
@@ -85,5 +115,5 @@ func (s *Service) Still(ctx context.Context, p *auth.Principal, project uuid.UUI
 		return false, err
 	}
 	now := &auth.Principal{UserID: row.UserID, SessionID: row.ID, Email: row.Email, Name: row.Name, Role: row.HostRole}
-	return s.May(ctx, now, project, permission)
+	return s.May(ctx, now, in, permission)
 }

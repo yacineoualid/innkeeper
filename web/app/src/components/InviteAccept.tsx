@@ -2,7 +2,7 @@
 
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
-import { type GetInvitationResponse, InvitationService } from "@innkeeper/api";
+import { type GetInvitationResponse, InvitationKind, InvitationService } from "@innkeeper/api";
 import { Field, Notice, PrimaryButton } from "@innkeeper/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
@@ -37,8 +37,8 @@ export function InviteAccept({ token, onJoined }: { token: string; onJoined: () 
   return (
     <div className="flex flex-col gap-5">
       <p>
-        {inv.inviterName || "Someone"} invited <strong>{inv.email}</strong> to join the staff as{" "}
-        <strong>{inv.roleName}</strong>.
+        {inv.inviterName || "Someone"} invited <strong>{inv.email}</strong> to{" "}
+        <InvitedTo invitation={inv} /> as <strong>{inv.roleName}</strong>.
       </p>
       {inv.accountExists ? (
         <ExistingAccount token={token} invitation={inv} onJoined={onJoined} />
@@ -47,6 +47,26 @@ export function InviteAccept({ token, onJoined }: { token: string; onJoined: () 
       )}
     </div>
   );
+}
+
+function InvitedTo({ invitation: inv }: { invitation: GetInvitationResponse }) {
+  switch (inv.kind) {
+    case InvitationKind.CUSTOMER:
+      return (
+        <>
+          the projects of <strong>{inv.organizationName}</strong>
+        </>
+      );
+    case InvitationKind.PROJECT:
+      return (
+        <>
+          the project <strong>{inv.projectName}</strong>
+          {inv.organizationName && ` of ${inv.organizationName}`}
+        </>
+      );
+    default:
+      return "join the staff";
+  }
 }
 
 function NewAccount({ token, onJoined }: { token: string; onJoined: () => void }) {

@@ -3,7 +3,9 @@
 package hosting
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"net/netip"
 	"slices"
 	"strings"
@@ -609,5 +611,50 @@ func TestAddDatabaseCopy(t *testing.T) {
 	}
 	if _, err := add(database.MariaDB, "alice_shop"); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Errorf("one more than there are names: %v", err)
+	}
+}
+
+// TestCloseTools: the database tools of somebody whose access ended are closed,
+// and tried again if their server does not answer.
+func TestCloseTools(t *testing.T) {
+	h := newHarness(t)
+	h.addNode("main", time.Second, "web")
+	alice := h.mustCreate("alice", "")
+	access := &changing{}
+	access.still.Store(true)
+	h.svc.cfg.Access = access
+	var asked []*agentv1.CloseDatabaseToolRequest
+	var answer error
+	h.svc.ask = func(_ context.Context, _ uuid.UUID, req *agentv1.AgentRequest, _ time.Duration) (*agentv1.AgentResponse, error) {
+		asked = append(asked, req.GetCloseDatabaseTool())
+		return &agentv1.AgentResponse{Result: &agentv1.AgentResponse_CloseDatabaseTool{CloseDatabaseTool: &agentv1.CloseDatabaseToolResponse{}}}, answer
+	}
+	open := func(user string, ends time.Time) {
+		t.Helper()
+		if err := h.st.Queries().InsertDatabaseToolSession(bg, db.InsertDatabaseToolSessionParams{
+			AccountID: uuid.MustParse(alice.GetId()), UserID: h.ownerID, SessionID: uuid.New(), Engine: "mariadb", ToolUser: user, EndsAt: ends,
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	look := func(left, questions int) {
+		t.Helper()
+		if err := h.svc.closeTools(bg); err != nil {
+			t.Fatal(err)
+		}
+		if rows, err := h.st.Queries().ListDatabaseToolSessions(bg); err != nil || len(rows) != left || len(asked) != questions {
+			t.Errorf("%d are open, after %d questions, %v; want %d and %d", len(rows), len(asked), err, left, questions)
+		}
+	}
+	open("ik_tmp_one", h.now.Add(time.Hour))
+	open("ik_tmp_over", h.now)
+	look(1, 0) // one is over by itself, and the other goes on
+	access.still.Store(false)
+	answer = errors.New("the server is off")
+	look(1, 1)
+	answer = nil
+	look(0, 2)
+	if a := asked[1]; a.GetAccount() != "alice" || a.GetEngine() != "mariadb" || a.GetUser() != "ik_tmp_one" {
+		t.Errorf("asked %v", a)
 	}
 }

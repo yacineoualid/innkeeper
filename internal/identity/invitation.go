@@ -5,10 +5,13 @@ package identity
 import (
 	"context"
 	"crypto/rand"
+	"errors"
 	"net/http"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect/v2"
+	"github.com/google/uuid"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	identityv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/identity/v1"
@@ -24,7 +27,7 @@ var (
 		"an account with this email address already exists; sign in to accept the invitation")
 	errInvitationForOther = connect.NewError(connect.CodePermissionDenied,
 		"this invitation is for another email address; sign in with the invited account")
-	errAlreadyStaff = connect.NewError(connect.CodeAlreadyExists, "you are already on the staff")
+	errAlreadyIn = connect.NewError(connect.CodeAlreadyExists, "you have this already: there is nothing to accept")
 )
 
 // invitationHandler implements innkeeper.identity.v1.InvitationService.
@@ -52,6 +55,26 @@ func accountExists(ctx context.Context, q *db.Queries, email string) (bool, erro
 	return err == nil, err
 }
 
+// letIn gives a person what an invitation is for: a role on the staff, in a
+// customer, or in one project.
+func letIn(ctx context.Context, q *db.Queries, inv db.Invitation, user uuid.UUID, now time.Time) error {
+	var err error
+	if inv.AccountID != nil {
+		// A project that is being removed takes its invitations along later.
+		a, gone := q.GetHostingAccount(ctx, *inv.AccountID)
+		if store.IsNotFound(gone) || gone == nil && a.RemovedAt != nil {
+			return errBadInvitation
+		}
+		err = errors.Join(gone, q.InsertGuest(ctx, db.InsertGuestParams{AccountID: a.ID, UserID: user, Role: inv.Role, Now: now}))
+	} else {
+		err = q.InsertMembership(ctx, db.InsertMembershipParams{UserID: user, OrganizationID: inv.OrganizationID, Role: inv.Role, Now: now})
+	}
+	if store.IsUniqueViolation(err) {
+		return errAlreadyIn
+	}
+	return err
+}
+
 func (h invitationHandler) GetInvitation(ctx context.Context, req *identityv1.GetInvitationRequest) (*identityv1.GetInvitationResponse, error) {
 	s := h.s
 	q := s.store.Queries()
@@ -67,11 +90,24 @@ func (h invitationHandler) GetInvitation(ctx context.Context, req *identityv1.Ge
 		OrganizationName: inv.OrganizationName,
 		Email:            inv.Email,
 		RoleName:         inv.Role,
+		Kind:             identityv1.InvitationKind_INVITATION_KIND_STAFF,
 		ExpiresAt:        timestamppb.New(inv.ExpiresAt),
 		AccountExists:    exists,
 	}
-	if r, ok := auth.RoleByID(inv.Role); ok {
-		res.RoleName = r.Name
+	roles := auth.Roles()
+	switch {
+	case inv.AccountID != nil:
+		res.Kind, res.ProjectName, roles = identityv1.InvitationKind_INVITATION_KIND_PROJECT, *inv.AccountName, auth.GuestRoles()
+		if inv.OrganizationKind == "host" {
+			res.OrganizationName = ""
+		}
+	case inv.OrganizationKind == "customer":
+		res.Kind, roles = identityv1.InvitationKind_INVITATION_KIND_CUSTOMER, auth.CustomerRoles()
+	}
+	for _, r := range roles {
+		if r.ID == inv.Role {
+			res.RoleName = r.Name
+		}
 	}
 	if inv.InviterName != nil {
 		res.InviterName = *inv.InviterName
@@ -81,7 +117,7 @@ func (h invitationHandler) GetInvitation(ctx context.Context, req *identityv1.Ge
 
 func (h invitationHandler) BeginAcceptInvitation(ctx context.Context, req *identityv1.BeginAcceptInvitationRequest) (*identityv1.BeginAcceptInvitationResponse, error) {
 	s := h.s
-	name, err := checkName(req.GetName())
+	name, err := CheckName(req.GetName())
 	if err != nil {
 		return nil, err
 	}
@@ -158,9 +194,7 @@ func (h invitationHandler) FinishAcceptInvitation(ctx context.Context, req *iden
 		if !strings.EqualFold(inv.Email, created.Email) {
 			return errBadInvitation
 		}
-		if err := q.InsertMembership(ctx, db.InsertMembershipParams{
-			UserID: created.ID, OrganizationID: inv.OrganizationID, Role: inv.Role, Now: now,
-		}); err != nil {
+		if err := letIn(ctx, q, inv, created.ID, now); err != nil {
 			return err
 		}
 		if _, err := q.InsertPasskey(ctx, db.InsertPasskeyParams{
@@ -214,11 +248,6 @@ func (h invitationHandler) AcceptInvitation(ctx context.Context, req *identityv1
 		if !strings.EqualFold(open.Email, p.Email) {
 			return errInvitationForOther
 		}
-		if _, err := q.GetMember(ctx, db.GetMemberParams{OrganizationID: open.OrganizationID, UserID: p.UserID}); err == nil {
-			return errAlreadyStaff
-		} else if !store.IsNotFound(err) {
-			return err
-		}
 		inv, err := q.UseInvitation(ctx, db.UseInvitationParams{Now: now, UserID: &p.UserID, TokenHash: hash})
 		if store.IsNotFound(err) {
 			return errBadInvitation
@@ -226,9 +255,7 @@ func (h invitationHandler) AcceptInvitation(ctx context.Context, req *identityv1
 		if err != nil {
 			return err
 		}
-		if err := q.InsertMembership(ctx, db.InsertMembershipParams{
-			UserID: p.UserID, OrganizationID: inv.OrganizationID, Role: inv.Role, Now: now,
-		}); err != nil {
+		if err := letIn(ctx, q, inv, p.UserID, now); err != nil {
 			return err
 		}
 		_, err = audit.Append(ctx, q, now, audit.Event{

@@ -117,11 +117,12 @@ func (q *Queries) GetMember(ctx context.Context, arg GetMemberParams) (GetMember
 
 const getOpenInvitationByToken = `-- name: GetOpenInvitationByToken :one
 SELECT
-    i.id, i.organization_id, i.email, i.role, i.expires_at,
-    o.name AS organization_name,
-    u.name AS inviter_name
+    i.id, i.organization_id, i.email, i.role, i.expires_at, i.account_id,
+    o.name AS organization_name, o.kind AS organization_kind,
+    u.name AS inviter_name, a.name AS account_name
 FROM invitations i
 JOIN organizations o ON o.id = i.organization_id
+LEFT JOIN hosting_accounts a ON a.id = i.account_id
 LEFT JOIN users u ON u.id = i.invited_by
 WHERE i.token_hash = $1
     AND i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > $2
@@ -138,8 +139,11 @@ type GetOpenInvitationByTokenRow struct {
 	Email            string
 	Role             string
 	ExpiresAt        time.Time
+	AccountID        *uuid.UUID
 	OrganizationName string
+	OrganizationKind string
 	InviterName      *string
+	AccountName      *string
 }
 
 func (q *Queries) GetOpenInvitationByToken(ctx context.Context, arg GetOpenInvitationByTokenParams) (GetOpenInvitationByTokenRow, error) {
@@ -151,8 +155,11 @@ func (q *Queries) GetOpenInvitationByToken(ctx context.Context, arg GetOpenInvit
 		&i.Email,
 		&i.Role,
 		&i.ExpiresAt,
+		&i.AccountID,
 		&i.OrganizationName,
+		&i.OrganizationKind,
 		&i.InviterName,
+		&i.AccountName,
 	)
 	return i, err
 }
@@ -160,7 +167,7 @@ func (q *Queries) GetOpenInvitationByToken(ctx context.Context, arg GetOpenInvit
 const insertInvitation = `-- name: InsertInvitation :one
 INSERT INTO invitations (organization_id, email, role, token_hash, invited_by, created_at, expires_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7)
-RETURNING id, organization_id, email, role, token_hash, invited_by, created_at, expires_at, accepted_at, accepted_by, revoked_at
+RETURNING id, organization_id, email, role, token_hash, invited_by, created_at, expires_at, accepted_at, accepted_by, revoked_at, account_id, emailed_at, email_problem
 `
 
 type InsertInvitationParams struct {
@@ -196,6 +203,9 @@ func (q *Queries) InsertInvitation(ctx context.Context, arg InsertInvitationPara
 		&i.AcceptedAt,
 		&i.AcceptedBy,
 		&i.RevokedAt,
+		&i.AccountID,
+		&i.EmailedAt,
+		&i.EmailProblem,
 	)
 	return i, err
 }
@@ -282,7 +292,7 @@ SELECT
     u.email AS inviter_email, u.name AS inviter_name
 FROM invitations i
 LEFT JOIN users u ON u.id = i.invited_by
-WHERE i.organization_id = $1
+WHERE i.organization_id = $1 AND i.account_id IS NULL
     AND i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > $2
 ORDER BY i.created_at DESC, i.id
 `
@@ -344,7 +354,7 @@ func (q *Queries) LockOrganization(ctx context.Context, id uuid.UUID) error {
 
 const revokeInvitation = `-- name: RevokeInvitation :execrows
 UPDATE invitations SET revoked_at = $1::timestamptz
-WHERE id = $2 AND organization_id = $3
+WHERE id = $2 AND organization_id = $3 AND account_id IS NULL
     AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > $1
 `
 
@@ -364,7 +374,7 @@ func (q *Queries) RevokeInvitation(ctx context.Context, arg RevokeInvitationPara
 
 const revokeOpenInvitationsForEmail = `-- name: RevokeOpenInvitationsForEmail :exec
 UPDATE invitations SET revoked_at = $1::timestamptz
-WHERE organization_id = $2 AND lower(email) = lower($3)
+WHERE organization_id = $2 AND account_id IS NULL AND lower(email) = lower($3)
     AND accepted_at IS NULL AND revoked_at IS NULL
 `
 
@@ -401,7 +411,7 @@ const useInvitation = `-- name: UseInvitation :one
 UPDATE invitations SET accepted_at = $1::timestamptz, accepted_by = $2
 WHERE token_hash = $3
     AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > $1
-RETURNING id, organization_id, email, role, token_hash, invited_by, created_at, expires_at, accepted_at, accepted_by, revoked_at
+RETURNING id, organization_id, email, role, token_hash, invited_by, created_at, expires_at, accepted_at, accepted_by, revoked_at, account_id, emailed_at, email_problem
 `
 
 type UseInvitationParams struct {
@@ -426,6 +436,9 @@ func (q *Queries) UseInvitation(ctx context.Context, arg UseInvitationParams) (I
 		&i.AcceptedAt,
 		&i.AcceptedBy,
 		&i.RevokedAt,
+		&i.AccountID,
+		&i.EmailedAt,
+		&i.EmailProblem,
 	)
 	return i, err
 }

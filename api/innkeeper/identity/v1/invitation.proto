@@ -53,6 +53,21 @@ message GetInvitationResponse {
   // Whether an account with the invited address exists. If it does, the
   // person signs in and calls AcceptInvitation.
   bool account_exists = 6;
+  // What the person is invited to.
+  InvitationKind kind = 7;
+  // The project, if it is to one only.
+  string project_name = 8;
+}
+
+// InvitationKind is what an invitation is to.
+enum InvitationKind {
+  INVITATION_KIND_UNSPECIFIED = 0;
+  // To the staff, who run the installation.
+  INVITATION_KIND_STAFF = 1;
+  // To a customer, with all of its projects.
+  INVITATION_KIND_CUSTOMER = 2;
+  // To one project only.
+  INVITATION_KIND_PROJECT = 3;
 }
 
 // BeginAcceptInvitationRequest starts creating an account.
