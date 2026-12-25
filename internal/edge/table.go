@@ -61,6 +61,8 @@ type site struct {
 	freeSignIns bool
 	// cache keeps the site's pages; nil if it does not.
 	cache *edgeapi.Cache
+	// places are the project's places with the backend; nil for no limit.
+	places *edgeapi.Places
 	// hold is closed when the hold ends; nil when the site is not held.
 	hold chan struct{}
 }
@@ -114,12 +116,13 @@ type Table struct {
 	traffic  traffic
 	signIns  *signIns
 	// pages are the kept pages; nil in tests that need none.
-	pages *pagecache.Cache
+	pages  *pagecache.Cache
+	places *places
 }
 
 // NewTable returns an empty table.
 func NewTable() *Table {
-	t := &Table{traffic: traffic{started: time.Now()}, signIns: newSignIns()}
+	t := &Table{traffic: traffic{started: time.Now()}, signIns: newSignIns(), places: newPlaces()}
 	m := map[string]*site{}
 	t.sites.Store(&m)
 	return t
@@ -174,6 +177,9 @@ func CheckRoutes(routes []Route) error {
 		}
 		if r.Owner != nil && r.Backend == "" {
 			return fmt.Errorf("edge: %s has an owner but no backend", h)
+		}
+		if r.Places != nil && (r.Backend == "" || r.Places.Project == "" || r.Places.Most < 1) {
+			return fmt.Errorf("edge: the places of %s need a backend, a project and a number", h)
 		}
 		if len(r.Paths) > 0 && r.Redirect != "" {
 			return fmt.Errorf("edge: %s redirects, so it has no path routes", h)
@@ -236,7 +242,7 @@ func (t *Table) Routes() []Route {
 func (s *site) route(host string) Route {
 	return Route{
 		Host: host, Backend: s.backend, Owner: s.owner, Home: s.home, Root: s.root, Redirect: s.redirect, Paths: s.paths,
-		Lock: hex.EncodeToString(s.lock), FreeSignIns: s.freeSignIns, Cache: s.cache,
+		Lock: hex.EncodeToString(s.lock), FreeSignIns: s.freeSignIns, Cache: s.cache, Places: s.places,
 	}
 }
 
@@ -246,10 +252,13 @@ func (t *Table) Replace(routes []Route) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	old := *t.sites.Load()
-	m := make(map[string]*site, len(routes))
+	m, projects := make(map[string]*site, len(routes)), map[string]bool{}
 	for _, r := range routes {
 		h := normalise(r.Host)
-		s := &site{backend: r.Backend, owner: r.Owner, home: r.Home, root: r.Root, redirect: r.Redirect, freeSignIns: r.FreeSignIns, cache: r.Cache}
+		s := &site{backend: r.Backend, owner: r.Owner, home: r.Home, root: r.Root, redirect: r.Redirect, freeSignIns: r.FreeSignIns, cache: r.Cache, places: r.Places}
+		if r.Places != nil {
+			projects[r.Places.Project] = true
+		}
 		// CheckRoutes read it already. One that cannot be read must not leave
 		// the site open: no key has an empty hash.
 		if r.Lock != "" {
@@ -274,6 +283,7 @@ func (t *Table) Replace(routes []Route) {
 	}
 	t.sites.Store(&m)
 	t.traffic.keep(m)
+	t.places.keep(projects)
 	for h, o := range old {
 		if s := m[h]; o.cache != nil && (s == nil || !s.route(h).Equal(o.route(h))) {
 			t.pages.Empty(h)
