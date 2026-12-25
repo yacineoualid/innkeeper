@@ -88,6 +88,12 @@ jobs:
           if [[ $SIGN != true ]]; then flags+=(--unsigned); fi
           packaging/release/notes.sh "${flags[@]}" "$TAG" HEAD >dist/release-notes.md
           cat dist/release-notes.md >>"$GITHUB_STEP_SUMMARY"
+      - name: Write what installations are told of the release
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          go run ./packaging/release/describe "$TAG" HEAD >dist/release.json
+          cat dist/release.json
       - name: Write the SBOM
         env:
           VERSION: ${{ steps.version.outputs.version }}
@@ -97,6 +103,7 @@ jobs:
           name: release-prepare
           path: |
             dist/release-notes.md
+            dist/release.json
             dist/innkeeper-*.spdx.json
           if-no-files-found: error
           retention-days: 7

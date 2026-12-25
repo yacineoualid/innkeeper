@@ -187,6 +187,7 @@ release-files: ## Build every file of a release into dist/release, as the releas
 	$(MAKE) package ARCH=amd64 VERSION=$(VERSION)
 	$(MAKE) package ARCH=arm64 VERSION=$(VERSION)
 	$(MAKE) sbom VERSION=$(VERSION)
+	go run ./packaging/release/describe v$(VERSION) HEAD > $(DIST)/release.json
 	packaging/release/assemble.sh $(VERSION) $(DIST)/release $(DIST)
 
 # In development, people use the web app through `make dev-web` on port 5173.

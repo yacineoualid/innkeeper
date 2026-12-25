@@ -33,22 +33,7 @@ git rev-parse --verify --quiet "$ref^{commit}" >/dev/null || {
 	exit 1
 }
 
-# version_lt A B: whether version A comes before B. A pre-release comes
-# before its release: sort -V puts "~" before everything.
-version_lt() {
-	local a=${1/-/\~} b=${2/-/\~}
-	[[ $a != "$b" && $(printf '%s\n%s\n' "$a" "$b" | sort -V | head -n 1) == "$a" ]]
-}
-
-# The previous release: the highest version below this one among the tags
-# REF contains, of any kind for a pre-release and stable for a stable release.
-previous=""
-while read -r other; do
-	[[ $other =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || continue
-	if [[ $version != *-* && $other == *-* ]]; then continue; fi
-	version_lt "${other#v}" "$version" || continue
-	if [[ -z $previous ]] || version_lt "${previous#v}" "${other#v}"; then previous=$other; fi
-done < <(git tag --merged "$ref" --list 'v[0-9]*')
+previous=$("$(dirname "${BASH_SOURCE[0]}")/previous.sh" "$tag" "$ref")
 range=$ref
 if [[ -n $previous ]]; then range="$previous..$ref"; fi
 
@@ -56,7 +41,8 @@ if [[ -n $previous ]]; then range="$previous..$ref"; fi
 changes=$(git log --no-merges --format='%h%x1f%s%x1f%b%x1e' "$range" | awk '
 BEGIN {
 	RS = "\036"; FS = "\037"
-	split("breaking feat fix perf docs other", order, " ")
+	split("security breaking feat fix perf docs other", order, " ")
+	title["security"] = "Security problems that are mended"
 	title["breaking"] = "Breaking changes"
 	title["feat"] = "Features"
 	title["fix"] = "Fixes"
@@ -77,7 +63,7 @@ BEGIN {
 			scope = substr(head, RSTART + 1, RLENGTH - 2)
 			head = substr(head, 1, RSTART - 1)
 		}
-		if (head in title && head != "breaking" && head != "other") type = head
+		if (head in title && head != "security" && head != "breaking" && head != "other") type = head
 	}
 	if (body ~ /(^|\n)BREAKING[ -]CHANGE: /) breaking = 1
 	if (breaking) type = "breaking"
@@ -86,9 +72,17 @@ BEGIN {
 	line = line toupper(substr(text, 1, 1)) substr(text, 2) " (" hash ")"
 	lines[type] = lines[type] line "\n"
 	count++
+	# A line for those who run a server (describe/main.go).
+	n = split(body, text_lines, "\n")
+	for (i = 1; i <= n; i++) {
+		if (match(text_lines[i], /^Security: *[^ ]/)) {
+			text = substr(text_lines[i], RLENGTH)
+			lines["security"] = lines["security"] "- " toupper(substr(text, 1, 1)) substr(text, 2) " (" hash ")\n"
+		}
+	}
 }
 END {
-	for (i = 1; i <= 6; i++) {
+	for (i = 1; i <= 7; i++) {
 		t = order[i]
 		if (t in lines) printf "### %s\n\n%s\n", title[t], lines[t]
 	}
