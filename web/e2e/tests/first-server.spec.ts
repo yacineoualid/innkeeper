@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { gunzipSync } from "node:zlib";
 import {
+  type Browser,
   type CDPSession,
   chromium,
   expect,
@@ -163,8 +164,24 @@ const press = {
 // server.
 const lara = { name: "lara", domain: "lara.innkeeper.test" };
 
+// Two customers (ADR-0034): the first gets the project with all the sites and
+// apps, the second the project that attacks it. A guest is let into the first
+// project only.
+const customers = [
+  { name: "Annas Bakery", owner: { name: "Anna", email: "anna@example.com" }, project: account },
+  {
+    name: "Berts Bikes",
+    owner: { name: "Bert", email: "bert@example.com" },
+    project: victim.account,
+  },
+] as const;
+const guest = { name: "Gus", email: "gus@example.com" };
+const lookReason = "You asked why your site is slow";
+
 let page: Page;
 let authenticator: CDPSession;
+/** The browsers of the customers and of the guest, each with a passkey of its own. */
+const people: Record<string, Page> = {};
 let uid = "";
 
 test.beforeAll(async ({ browser }) => {
@@ -175,7 +192,43 @@ test.beforeAll(async ({ browser }) => {
 test.afterAll(async () => {
   await authenticator?.detach();
   await page?.close();
+  for (const p of Object.values(people)) await p.context().close();
 });
+
+/**
+ * Does something that needs a passkey used in the last 10 minutes, and waits
+ * for what comes of it. Whether the page asks for one depends on the time.
+ */
+async function confirmed(on: Page, act: () => Promise<void>, done: Locator) {
+  await act();
+  const stepUp = on.getByRole("dialog", { name: "Confirm it is you" });
+  await expect(async () => {
+    if (await stepUp.isVisible()) await stepUp.getByRole("button", { name: "Use passkey" }).click();
+    await expect(done).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 60_000 });
+}
+
+/** Accepts an invitation in a browser of its own, with a new passkey. */
+async function accept(browser: Browser, link: string, who: { name: string; email: string }) {
+  const context = await browser.newContext({ baseURL: settings.baseURL });
+  const own = await context.newPage();
+  await addVirtualAuthenticator(own);
+  await own.goto(link);
+  await expect(own.getByText(who.email)).toBeVisible();
+  await own.getByLabel("Your name").fill(who.name);
+  await own.getByRole("button", { name: /passkey/ }).click();
+  // Whoever is not on the staff comes to the panel.
+  await expect(own).toHaveURL(/\/panel$/);
+  people[who.name] = own;
+  return own;
+}
+
+/** The browser of somebody who has accepted an invitation. */
+function browserOf(who: { name: string }): Page {
+  const own = people[who.name];
+  if (!own) throw new Error(`${who.name} is not here`);
+  return own;
+}
 
 /** An account's entry in the list of hosting accounts. */
 function accountItem(name = account): Locator {
@@ -257,7 +310,7 @@ async function changeLimits(limits: typeof before) {
 async function openProject(section: Section, name = account) {
   await page.goto("/panel");
   await page
-    .getByRole("list", { name: "Projects" })
+    .getByRole("list", { name: /^Projects/ })
     .getByRole("link", { name, exact: true })
     .click();
   await openSection(section);
@@ -963,6 +1016,170 @@ test("keeps the file API inside the project", async () => {
     (await call("DeleteFile", { projectId, path: `${pub}/ik-other-home`, recursive: true })).code,
   ).toBe("ok");
   systemCheck("files-check", account, uid, site.name, victim.account);
+});
+
+test("lets two customers in, each to their own project", async ({ browser }) => {
+  test.setTimeout(5 * 60_000);
+  await ensureAccount(victim.account);
+  const addresses: string[] = [];
+  for (const customer of customers) {
+    await page
+      .getByRole("navigation", { name: "Admin console" })
+      .getByRole("link", { name: "Customers", exact: true })
+      .click();
+    await page.getByLabel("Name", { exact: true }).fill(customer.name);
+    await page.getByLabel("Owner's email address").fill(customer.owner.email);
+    // Without an email relay, the link is shown.
+    const link = page.getByLabel("Invitation link");
+    await confirmed(
+      page,
+      () => page.getByRole("button", { name: "Add customer" }).click(),
+      page.getByText(`Send this link to ${customer.owner.email}`),
+    );
+    const invitation = await link.inputValue();
+
+    await page.getByRole("link", { name: customer.name, exact: true }).click();
+    await page
+      .getByLabel("A project that is there already", { exact: true })
+      .selectOption({ label: customer.project });
+    const theirs = page.getByRole("list", { name: "Projects" });
+    await confirmed(
+      page,
+      () => page.getByRole("button", { name: `Give it to ${customer.name}` }).click(),
+      theirs.getByRole("link", { name: customer.project, exact: true }),
+    );
+
+    const own = await accept(browser, invitation, customer.owner);
+    const list = own.getByRole("list", { name: "Projects" });
+    await expect(list.getByRole("link")).toHaveText([customer.project]);
+    await list.getByRole("link").click();
+    await expect(own.getByRole("heading", { name: customer.project, level: 1 })).toBeVisible();
+    addresses.push(new URL(own.url()).pathname);
+    // The console is not theirs, and neither is anything of the server's.
+    await own.goto("/console/servers");
+    await expect(own).toHaveURL(/\/panel$/);
+  }
+
+  // Each tries the other's address, and asks for what is in it past the page.
+  for (const [i, customer] of customers.entries()) {
+    const own = browserOf(customer.owner);
+    const others = addresses[1 - i] ?? "";
+    await own.goto(others);
+    await expect(own.getByText("This project does not exist, or it was removed.")).toBeVisible();
+    const projectId = others.split("/").at(-1);
+    for (const method of [
+      "SiteService/ListSites",
+      "SshKeyService/ListSshKeys",
+      "DatabaseService/ListDatabases",
+      "ProcessService/ListProcesses",
+      "SiteService/CreateSite",
+    ]) {
+      const answer = await own.request.post(`/rpc/innkeeper.hosting.v1.${method}`, {
+        data: { projectId, name: "theirs" },
+      });
+      expect(answer.status(), `${method} of the other's project`).toBe(404);
+      expect(await answer.text()).toContain("there is no such thing, or it is not yours");
+    }
+  }
+
+  // A name below the first customer's domain is not the second's to take.
+  const bert = browserOf(customers[1].owner);
+  await bert.goto(`${addresses[1]}/sites`);
+  const form = bert.getByRole("form", { name: "New site" });
+  await form.getByLabel("Site name").fill("login");
+  await form.getByLabel("Domain", { exact: true }).fill(`login.${site.domain}`);
+  await form.getByRole("button", { name: "Create site" }).click();
+  await expect(form.getByText(/which somebody else has here/)).toContainText("Ask your host");
+});
+
+test("closes what a guest has open once they are removed", async ({ browser }) => {
+  test.setTimeout(5 * 60_000);
+  const anna = browserOf(customers[0].owner);
+  await anna.goto("/panel");
+  await anna.getByRole("link", { name: account, exact: true }).click();
+  await showSection(anna, "Files and access");
+  await anna.getByLabel("Email address").fill(guest.email);
+  await confirmed(
+    anna,
+    () => anna.getByRole("button", { name: "Invite" }).click(),
+    anna.getByText(`Send this link to ${guest.email}`),
+  );
+  const gus = await accept(browser, await anna.getByLabel("Invitation link").inputValue(), guest);
+
+  // The guest works in the project: a terminal in its cage, and phpMyAdmin.
+  await gus.getByRole("link", { name: account, exact: true }).click();
+  let tools = 0;
+  const countTools = () => Number(systemCheck("tool-users", account, uid));
+  if (canCheckSystem && dbPassword !== "") {
+    tools = countTools();
+    await showSection(gus, "Databases");
+    await gus
+      .context()
+      .route(/^https:\/\/db\.[0-9-]+\.sslip\.io\//, (route) =>
+        route.fulfill({ contentType: "text/html", body: "<title>Database tool</title>" }),
+      );
+    const [tab] = await Promise.all([
+      gus.waitForEvent("popup"),
+      gus.getByRole("button", { name: "Open phpMyAdmin" }).click(),
+    ]);
+    await expect.poll(() => tab.url(), { timeout: 60_000 }).toContain("/phpmyadmin/signon.php#");
+    expect(countTools(), "the guest's phpMyAdmin has a user in MariaDB").toBe(tools + 1);
+  }
+  await showSection(gus, "Files and access");
+  await gus.getByRole("button", { name: "Open terminal" }).click();
+  await expect(gus.getByText(/^Connected\./)).toBeVisible({ timeout: 60_000 });
+  await gus.getByRole("region", { name: "Terminal" }).click();
+  await gus.keyboard.type("echo guest-$((6*7)); while sleep 1; do date +%s; done\n");
+  const rows = gus.getByRole("region", { name: "Terminal" }).locator(".xterm-rows");
+  await expect(rows).toContainText("guest-42", { timeout: 30_000 });
+
+  await anna.reload();
+  await anna.getByRole("button", { name: `Remove ${guest.name}` }).click();
+  await confirmed(
+    anna,
+    () => anna.getByRole("button", { name: `Remove ${guest.name}` }).click(),
+    anna.getByText("Nobody is a guest in this project."),
+  );
+  // It still prints, and nobody types: it ends all the same.
+  await expect(gus.getByText(/^The terminal closed/)).toBeVisible({ timeout: 40_000 });
+  if (canCheckSystem && dbPassword !== "") {
+    await expect
+      .poll(countTools, { message: "the guest's phpMyAdmin is closed", timeout: 90_000 })
+      .toBe(tools);
+  }
+  await gus.reload();
+  await expect(gus.getByText("This project does not exist, or it was removed.")).toBeVisible();
+  await gus.goto("/panel");
+  await expect(gus.getByText(/You have no access to any project now/)).toBeVisible();
+});
+
+test("shows staff the panel as a customer sees it, and lets them change nothing", async () => {
+  await page.goto("/console");
+  await page
+    .getByRole("navigation", { name: "Admin console" })
+    .getByRole("link", { name: "Customers", exact: true })
+    .click();
+  await page.getByRole("link", { name: customers[0].name, exact: true }).click();
+  await page.getByLabel(/^Why do you look/).fill(lookReason);
+  await page.getByRole("button", { name: "Look", exact: true }).click();
+  const bar = page.getByRole("region", { name: "You look as a customer" });
+  await expect(bar).toContainText(customers[0].name);
+  await expect(page.getByRole("list", { name: "Projects" }).getByRole("link")).toHaveText([
+    account,
+  ]);
+  await openProject("Sites");
+  await expect(siteItem()).toBeVisible();
+  await expect(page.getByRole("form", { name: "New site" })).toHaveCount(0);
+  await openSection("Files and access");
+  await expect(page.getByRole("button", { name: "Open terminal" })).toHaveCount(0);
+  await bar.getByRole("button", { name: "Back to the console" }).click();
+  await expect(page).toHaveURL(/\/console\/customers\//);
+
+  const anna = browserOf(customers[0].owner);
+  await anna.goto("/panel/people");
+  await expect(
+    anna.getByRole("list", { name: "When your host looked" }).getByText(lookReason),
+  ).toBeVisible();
 });
 
 test("builds a Node.js app in the panel and serves it on a domain and a path", async () => {
@@ -1703,6 +1920,36 @@ test("installs Laravel from the catalogue, with its queue worker and scheduler",
       ...[account, uid, lara.name, press.name, victim.account, other],
     );
   }
+});
+
+test("takes the projects back from the customers, who lose them at once", async () => {
+  test.setTimeout(5 * 60_000);
+  for (const customer of customers) {
+    const own = browserOf(customer.owner);
+    await own.goto("/panel");
+    await own.getByRole("link", { name: customer.project, exact: true }).click();
+    await expect(own.getByRole("heading", { name: customer.project, level: 1 })).toBeVisible();
+
+    await page.goto("/console/customers");
+    await page.getByRole("link", { name: customer.name, exact: true }).click();
+    await page.getByRole("button", { name: `Move ${customer.project}` }).click();
+    const move = page.getByRole("form", { name: `Move ${customer.project}` });
+    await confirmed(
+      page,
+      () => move.getByRole("button", { name: `Move ${customer.project}` }).click(),
+      page.getByText("No projects yet."),
+    );
+    await own.reload();
+    await expect(own.getByText("This project does not exist, or it was removed.")).toBeVisible();
+
+    await page.getByRole("button", { name: "Remove customer" }).click();
+    await confirmed(
+      page,
+      () => page.getByRole("button", { name: `Remove ${customer.name}` }).click(),
+      page.getByRole("heading", { name: "Customers", level: 1 }),
+    );
+  }
+  await expect(page.getByText("No customers yet")).toBeVisible();
 });
 
 test("backs the project up to a directory chosen in Settings", async () => {

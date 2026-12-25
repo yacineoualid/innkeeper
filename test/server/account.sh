@@ -11,7 +11,7 @@
 #   account.sh absent NAME UID                          everything of the account is gone
 #   account.sh site|links|unserved|webstack|php|attacks|file NAME UID ...  the account's sites: see site.sh
 #   account.sh files-plant|files-check NAME UID ...  attacks on the file manager: see files.sh
-#   account.sh mariadb|mariadb-attacks|postgres|postgres-attacks|tools|databases-gone NAME ...  the account's databases: see database.sh
+#   account.sh mariadb|mariadb-attacks|postgres|postgres-attacks|tools|tool-users|databases-gone NAME ...  the account's databases: see database.sh
 #   account.sh ssh-key|ssh NAME UID ...                 the account's SSH and SFTP: see ssh.sh
 #   account.sh process|process-files|process-health|process-attacks|process-gone NAME UID ...  its web apps, workers and jobs: see process.sh
 #   account.sh numbers-busy|numbers-visits NAME UID ...  something for its charts to show: see numbers.sh
@@ -196,7 +196,7 @@ case $action in
 site | links | unserved | webstack | php | attacks | file)
 	exec bash "$(dirname "$0")/site.sh" "$@"
 	;;
-mariadb | mariadb-attacks | postgres | postgres-attacks | tools | databases-gone)
+mariadb | mariadb-attacks | postgres | postgres-attacks | tools | tool-users | databases-gone)
 	exec bash "$(dirname "$0")/database.sh" "$@"
 	;;
 files-plant | files-check)

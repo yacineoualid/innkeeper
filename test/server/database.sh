@@ -21,6 +21,8 @@
 #       the database tool's sign-on through the edge with URL, the panel's
 #       link with the ticket after its #, as a temporary user on DB, and
 #       how the tools run; ENGINE is mariadb or postgres
+#   database.sh tool-users NAME UID
+#       prints how many temporary users of phpMyAdmin MariaDB has
 #   database.sh databases-gone NAME UID
 #       no database or user of the account is left, in either engine
 #
@@ -42,7 +44,7 @@ expect() {
 	if [[ $2 == "$3" ]]; then ok "$1: $2"; else fail "$1: got '$2', want '$3'"; fi
 }
 usage() {
-	sed -n '8,25p' "$0" >&2
+	sed -n '8,27p' "$0" >&2
 	exit 2
 }
 
@@ -452,6 +454,10 @@ tools)
 		exit 1
 	}
 	check_tools "$4" "$6"
+	;;
+tool-users)
+	(($# == 3)) || usage
+	root_sql "SELECT COUNT(DISTINCT User) FROM mysql.global_priv WHERE User LIKE 'ik\\_tmp\\_%'"
 	;;
 databases-gone)
 	(($# == 3)) || usage
