@@ -24,6 +24,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/hosting/database"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
+	"github.com/yacineoualid/innkeeper/internal/plans"
 	"github.com/yacineoualid/innkeeper/internal/setup"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
@@ -295,6 +296,9 @@ func (h databaseHandler) CreateDatabase(ctx context.Context, req *hostingv1.Crea
 		if err := database.CheckFullName(a.Name, name); err != nil {
 			return connect.NewError(connect.CodeInvalidArgument, "database name: "+err.Error())
 		}
+		if err := plans.Take(ctx, q, a.ID, map[plans.Kind]int{plans.Databases: 1}); err != nil {
+			return err
+		}
 		if err := checkPostgresName(ctx, q, engine, name); err != nil {
 			return err
 		}
@@ -350,7 +354,8 @@ const maxCopies = 26
 
 // AddDatabaseCopy adds an empty database for a restore that puts one of a
 // project's databases beside itself (ADR-0028, decision 7). Its name is that
-// one's with the backup's day. Nobody has rights on it yet.
+// one's with the backup's day. Nobody has rights on it yet. It may be one more
+// than the project's plan has: what comes from a backup comes whole.
 func (s *Service) AddDatabaseCopy(ctx context.Context, tx pgx.Tx, q *db.Queries, a db.HostingAccount, engine, name string, day time.Time, by *uuid.UUID, ip *netip.Addr) (string, error) {
 	part := strings.TrimPrefix(name, a.Name+"_")
 	for n := range maxCopies {

@@ -1,0 +1,202 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.plan.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+
+// PlanService is about what projects may have and use (ADR-0035). A plan is a
+// named set of limits. A project has a plan, with exceptions of its own, or
+// else limits of its own alone.
+service PlanService {
+  // ListPlans returns the plans, the one with the least memory first.
+  rpc ListPlans(ListPlansRequest) returns (ListPlansResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "plans.read";
+  }
+  // CreatePlan adds a plan. AlreadyExists if one has its name.
+  rpc CreatePlan(CreatePlanRequest) returns (CreatePlanResponse) {
+    option (innkeeper.options.v1.permission) = "plans.manage";
+  }
+  // UpdatePlan changes a plan, and with it at once all projects that have it.
+  // What they have already stays, also if it is more than the plan allows.
+  rpc UpdatePlan(UpdatePlanRequest) returns (UpdatePlanResponse) {
+    option (innkeeper.options.v1.permission) = "plans.manage";
+  }
+  // PreviewPlan returns which projects have more than a plan would allow with
+  // these limits. It changes nothing.
+  rpc PreviewPlan(PreviewPlanRequest) returns (PreviewPlanResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "plans.read";
+  }
+  // RemovePlan removes a plan. FailedPrecondition if projects have it.
+  rpc RemovePlan(RemovePlanRequest) returns (RemovePlanResponse) {
+    option (innkeeper.options.v1.permission) = "plans.manage";
+  }
+  // ReadProjectLimits returns a project's plan, its limits, and what it has of
+  // each.
+  rpc ReadProjectLimits(ReadProjectLimitsRequest) returns (ReadProjectLimitsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
+  // SetProjectLimits gives a project a plan with exceptions, or limits of its
+  // own. It replaces what the project had.
+  rpc SetProjectLimits(SetProjectLimitsRequest) returns (SetProjectLimitsResponse) {
+    option (innkeeper.options.v1.permission) = "projects.manage";
+  }
+}
+
+// LimitKind is what a limit is about.
+enum LimitKind {
+  LIMIT_KIND_UNSPECIFIED = 0;
+  // Percent of one processor core. Always has a number.
+  LIMIT_KIND_CPU = 1;
+  // Bytes. Always has a number.
+  LIMIT_KIND_MEMORY = 2;
+  // Processes and threads. Always has a number.
+  LIMIT_KIND_PROCESSES = 3;
+  // Bytes on the disk: the home, and the containers with their images and
+  // volumes.
+  LIMIT_KIND_DISK_SPACE = 4;
+  LIMIT_KIND_SITES = 5;
+  // Domains of all sites together, without names that only redirect to them.
+  LIMIT_KIND_DOMAINS = 6;
+  LIMIT_KIND_DATABASES = 7;
+  // Web apps and workers.
+  LIMIT_KIND_APPS = 8;
+  // Scheduled jobs.
+  LIMIT_KIND_JOBS = 9;
+  LIMIT_KIND_CONTAINER_APPS = 10;
+  // Signing in over SSH and SFTP, and the panel's terminal: 0 is not allowed,
+  // and no limit is allowed.
+  LIMIT_KIND_SSH = 11;
+}
+
+// Limit is how much there may be of something.
+message Limit {
+  LimitKind kind = 1;
+  // Unset is no limit.
+  optional uint64 most = 2;
+}
+
+// Plan is a named set of limits.
+message Plan {
+  string id = 1;
+  string name = 2;
+  // For the staff and the customers who have it. May be empty.
+  string description = 3;
+  // Each kind once, in the order of LimitKind.
+  repeated Limit limits = 4;
+  // How many projects have it.
+  uint32 projects = 5;
+  google.protobuf.Timestamp created_at = 6;
+  google.protobuf.Timestamp updated_at = 7;
+}
+
+message ListPlansRequest {}
+
+message ListPlansResponse {
+  repeated Plan plans = 1;
+}
+
+message CreatePlanRequest {
+  // 1 to 60 characters.
+  string name = 1;
+  // At most 200 characters.
+  string description = 2;
+  // A kind that is left out has no limit.
+  repeated Limit limits = 3;
+}
+
+message CreatePlanResponse {
+  Plan plan = 1;
+}
+
+message UpdatePlanRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string name = 2;
+  string description = 3;
+  // All of them: a kind that is left out has no limit.
+  repeated Limit limits = 4;
+}
+
+message UpdatePlanResponse {
+  Plan plan = 1;
+}
+
+message PreviewPlanRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  repeated Limit limits = 2;
+}
+
+// Excess is something of which a project has more than it may.
+message Excess {
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+  string project_name = 2;
+  LimitKind kind = 3;
+  uint64 used = 4;
+  uint64 most = 5;
+}
+
+message PreviewPlanResponse {
+  // By project, then by kind.
+  repeated Excess excesses = 1;
+}
+
+message RemovePlanRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+}
+
+message RemovePlanResponse {}
+
+message ReadProjectLimitsRequest {
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+}
+
+// ProjectLimit is a limit of a project's, and what the project has of it.
+message ProjectLimit {
+  LimitKind kind = 1;
+  // Unset is no limit.
+  optional uint64 most = 2;
+  // Unset where it cannot be told, such as the disk space on a server that
+  // does not count it. For processor, memory and processes, see the project's
+  // charts.
+  optional uint64 used = 3;
+  // It is the project's own, and not the plan's.
+  bool own = 4;
+}
+
+// ProjectLimits is what a project may have and use.
+message ProjectLimits {
+  // Empty for a project without a plan.
+  string plan_id = 1 [(innkeeper.options.v1.names) = NAMES_PUBLIC];
+  string plan_name = 2;
+  string plan_description = 3;
+  // Each kind once, in the order of LimitKind.
+  repeated ProjectLimit limits = 4;
+}
+
+message ReadProjectLimitsResponse {
+  ProjectLimits limits = 1;
+}
+
+message SetProjectLimitsRequest {
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+  // Empty for none.
+  string plan_id = 2 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  // With a plan, the exceptions; without, all limits: a kind that is left out
+  // then has none.
+  repeated Limit limits = 3;
+}
+
+message SetProjectLimitsResponse {
+  ProjectLimits limits = 1;
+}
+
+// LimitReached is an error detail: the project has as much as it may.
+message LimitReached {
+  LimitKind kind = 1;
+  uint64 most = 2;
+}

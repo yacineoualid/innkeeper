@@ -28,6 +28,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/hosting/process"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
+	"github.com/yacineoualid/innkeeper/internal/plans"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -510,6 +511,9 @@ type newApp struct {
 
 // insert makes a container app. The caller holds the project's lock.
 func (h containerHandler) insert(ctx context.Context, tx pgx.Tx, q *db.Queries, a db.HostingAccount, n newApp) error {
+	if err := plans.Take(ctx, q, a.ID, map[plans.Kind]int{plans.ContainerApps: 1}); err != nil {
+		return err
+	}
 	count, err := q.CountContainerApps(ctx, a.ID)
 	if err != nil {
 		return err

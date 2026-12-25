@@ -161,7 +161,7 @@ func TestCurrentUserRole(t *testing.T) {
 	if me.GetRole() != "owner" || !slices.Equal(me.GetPermissions(), []string{
 		"staff.read", "staff.manage", "audit.read", "jobs.read", "jobs.manage", "nodes.read", "nodes.manage",
 		"hosting.read", "hosting.manage", "projects.read", "projects.manage",
-		"customers.read", "customers.manage", "people.read", "people.manage", "settings.read", "settings.manage", "recovery.kit",
+		"customers.read", "customers.manage", "plans.read", "plans.manage", "people.read", "people.manage", "settings.read", "settings.manage", "recovery.kit",
 	}) {
 		t.Errorf("GetCurrentUser = role %q, permissions %v", me.GetRole(), me.GetPermissions())
 	}
@@ -427,7 +427,7 @@ func TestInvitationNewAccount(t *testing.T) {
 	bob, bobKey := h.acceptNew(t, token, "Bob")
 	me := bob.me(t)
 	if me.GetUser().GetEmail() != "Bob@Example.com" || me.GetRole() != "support" ||
-		!slices.Equal(me.GetPermissions(), []string{"staff.read", "nodes.read", "hosting.read", "projects.read", "customers.read", "people.read"}) {
+		!slices.Equal(me.GetPermissions(), []string{"staff.read", "nodes.read", "hosting.read", "projects.read", "customers.read", "plans.read", "people.read"}) {
 		t.Errorf("new member = %v", me)
 	}
 	if err := h.browser().signIn(t, bobKey); err != nil {

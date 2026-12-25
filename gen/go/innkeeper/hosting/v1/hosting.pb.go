@@ -291,7 +291,10 @@ type Account struct {
 	CustomerId   string `protobuf:"bytes,16,opt,name=customer_id,json=customerId,proto3" json:"customer_id,omitempty"`
 	CustomerName string `protobuf:"bytes,17,opt,name=customer_name,json=customerName,proto3" json:"customer_name,omitempty"`
 	// What the caller may do in it, such as "hosting.manage".
-	Permissions   []string `protobuf:"bytes,18,rep,name=permissions,proto3" json:"permissions,omitempty"`
+	Permissions []string `protobuf:"bytes,18,rep,name=permissions,proto3" json:"permissions,omitempty"`
+	// Its plan (innkeeper.plan.v1); empty for a project with limits of its own.
+	PlanId        string `protobuf:"bytes,19,opt,name=plan_id,json=planId,proto3" json:"plan_id,omitempty"`
+	PlanName      string `protobuf:"bytes,20,opt,name=plan_name,json=planName,proto3" json:"plan_name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -450,6 +453,20 @@ func (x *Account) GetPermissions() []string {
 		return x.Permissions
 	}
 	return nil
+}
+
+func (x *Account) GetPlanId() string {
+	if x != nil {
+		return x.PlanId
+	}
+	return ""
+}
+
+func (x *Account) GetPlanName() string {
+	if x != nil {
+		return x.PlanName
+	}
+	return ""
 }
 
 // Server is a web server that can take new accounts.
@@ -651,7 +668,9 @@ type CreateAccountRequest struct {
 	// Unset for the default limits.
 	Limits *Limits `protobuf:"bytes,3,opt,name=limits,proto3" json:"limits,omitempty"`
 	// The customer that gets it; empty for the host's own.
-	CustomerId    string `protobuf:"bytes,4,opt,name=customer_id,json=customerId,proto3" json:"customer_id,omitempty"`
+	CustomerId string `protobuf:"bytes,4,opt,name=customer_id,json=customerId,proto3" json:"customer_id,omitempty"`
+	// Its plan (innkeeper.plan.v1), instead of limits; empty for none.
+	PlanId        string `protobuf:"bytes,5,opt,name=plan_id,json=planId,proto3" json:"plan_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -710,6 +729,13 @@ func (x *CreateAccountRequest) GetLimits() *Limits {
 func (x *CreateAccountRequest) GetCustomerId() string {
 	if x != nil {
 		return x.CustomerId
+	}
+	return ""
+}
+
+func (x *CreateAccountRequest) GetPlanId() string {
+	if x != nil {
+		return x.PlanId
 	}
 	return ""
 }
@@ -1066,7 +1092,7 @@ const file_innkeeper_hosting_v1_hosting_proto_rawDesc = "" +
 	"\x05files\x18\x02 \x01(\x04R\x05files\x12\x1f\n" +
 	"\vfiles_limit\x18\x03 \x01(\x04R\n" +
 	"filesLimit\x12*\n" +
-	"\x02at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\"\x98\x05\n" +
+	"\x02at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\"\xd4\x05\n" +
 	"\aAccount\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x10\n" +
@@ -1089,7 +1115,9 @@ const file_innkeeper_hosting_v1_hosting_proto_rawDesc = "" +
 	"\vcustomer_id\x18\x10 \x01(\tR\n" +
 	"customerId\x12#\n" +
 	"\rcustomer_name\x18\x11 \x01(\tR\fcustomerName\x12 \n" +
-	"\vpermissions\x18\x12 \x03(\tR\vpermissions\"\x83\x01\n" +
+	"\vpermissions\x18\x12 \x03(\tR\vpermissions\x12\x1d\n" +
+	"\aplan_id\x18\x13 \x01(\tB\x04\x98\xf4\x18\vR\x06planId\x12\x1b\n" +
+	"\tplan_name\x18\x14 \x01(\tR\bplanName\"\x83\x01\n" +
 	"\x06Server\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
@@ -1101,13 +1129,14 @@ const file_innkeeper_hosting_v1_hosting_proto_rawDesc = "" +
 	"\baccounts\x18\x01 \x03(\v2\x1d.innkeeper.hosting.v1.AccountR\baccounts\x12<\n" +
 	"\aservers\x18\x02 \x03(\v2\x1c.innkeeper.hosting.v1.ServerB\x04\xa0\xf4\x18\x01R\aservers\x12I\n" +
 	"\x0edefault_limits\x18\x03 \x01(\v2\x1c.innkeeper.hosting.v1.LimitsB\x04\xa0\xf4\x18\x01R\rdefaultLimits\x12\x1b\n" +
-	"\tbacked_up\x18\x04 \x01(\bR\bbackedUp\"\xa6\x01\n" +
+	"\tbacked_up\x18\x04 \x01(\bR\bbackedUp\"\xc5\x01\n" +
 	"\x14CreateAccountRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1d\n" +
 	"\anode_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\fR\x06nodeId\x124\n" +
 	"\x06limits\x18\x03 \x01(\v2\x1c.innkeeper.hosting.v1.LimitsR\x06limits\x12%\n" +
 	"\vcustomer_id\x18\x04 \x01(\tB\x04\x98\xf4\x18\rR\n" +
-	"customerId\"P\n" +
+	"customerId\x12\x1d\n" +
+	"\aplan_id\x18\x05 \x01(\tB\x04\x98\xf4\x18\fR\x06planId\"P\n" +
 	"\x15CreateAccountResponse\x127\n" +
 	"\aaccount\x18\x01 \x01(\v2\x1d.innkeeper.hosting.v1.AccountR\aaccount\"b\n" +
 	"\x14UpdateAccountRequest\x12\x14\n" +

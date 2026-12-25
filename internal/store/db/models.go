@@ -290,6 +290,9 @@ type HostingAccount struct {
 	Held           bool
 	DiskBytes      int64
 	CustomerID     *uuid.UUID
+	PlanID         *uuid.UUID
+	DomainsAdded   int32
+	DomainsSince   *time.Time
 }
 
 type Installation struct {
@@ -410,6 +413,20 @@ type Passkey struct {
 	LastUsedAt *time.Time
 }
 
+type Plan struct {
+	ID          uuid.UUID
+	Name        string
+	Description string
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+type PlanLimit struct {
+	PlanID uuid.UUID
+	Kind   string
+	Most   pgtype.Int8
+}
+
 type Process struct {
 	ID               uuid.UUID
 	AccountID        uuid.UUID
@@ -439,6 +456,12 @@ type Process struct {
 type ProjectAudience struct {
 	AccountID  uuid.UUID
 	CustomerID *uuid.UUID
+}
+
+type ProjectLimit struct {
+	AccountID uuid.UUID
+	Kind      string
+	Most      pgtype.Int8
 }
 
 type ProjectMember struct {

@@ -16,6 +16,7 @@ import (
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	hostingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1"
+	planv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/plan/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
@@ -319,6 +320,30 @@ func TestAccessEnds(t *testing.T) {
 	// And the terminal shows nothing more.
 	access.still.Store(false)
 	if r := term.next(t); !r.GetEnded() || !strings.Contains(r.GetReason(), "cannot manage this project") {
+		t.Errorf("the terminal went on: %v", r)
+	}
+	if err := <-term.done; err != nil {
+		t.Error(err)
+	}
+}
+
+// TestTerminalOfAPlan: a terminal ends once the project may not have SSH.
+func TestTerminalOfAPlan(t *testing.T) {
+	defer func(d time.Duration) { watchEvery = d }(watchEvery)
+	watchEvery = 20 * time.Millisecond
+	h := newHarness(t)
+	h.addNode("main", time.Second, "web")
+	with, without := h.plan("With"), h.plan("Without", most(kindSSH, 0))
+	project := h.withPlan("alice", with.GetId())
+	h.svc.tunnels = func(context.Context, uuid.UUID, *agentv1.AgentRequest, time.Duration) (terminalTunnel, *agentv1.AgentResponse, error) {
+		return newFakeTermTunnel(), &agentv1.AgentResponse{Result: &agentv1.AgentResponse_OpenTerminal{OpenTerminal: &agentv1.OpenTerminalResponse{}}}, nil
+	}
+	term := openTerm(h, h.owner, project)
+	term.next(t)
+	if _, err := h.svc.plans.SetProjectLimits(h.owner, &planv1.SetProjectLimitsRequest{ProjectId: project, PlanId: without.GetId()}); err != nil {
+		t.Fatal(err)
+	}
+	if r := term.next(t); !r.GetEnded() || !strings.Contains(r.GetReason(), "may not have a terminal") {
 		t.Errorf("the terminal went on: %v", r)
 	}
 	if err := <-term.done; err != nil {

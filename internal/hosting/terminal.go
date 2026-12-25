@@ -22,6 +22,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
+	"github.com/yacineoualid/innkeeper/internal/plans"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -185,6 +186,9 @@ func (h terminalHandler) open(ctx context.Context, req *hostingv1.OpenTerminalRe
 	if err != nil {
 		return s.fail(ctx, "read the project", err)
 	}
+	if err := plans.Allow(ctx, s.store.Queries(), a.ID, plans.SSH); err != nil {
+		return s.fail(ctx, "read what the project may have", err)
+	}
 	if !s.terms.reserve(p.UserID) {
 		return connect.NewError(connect.CodeResourceExhausted,
 			"you have "+strconv.Itoa(maxTerminalsPerUser)+" terminals open; close one first")
@@ -215,13 +219,30 @@ func (h terminalHandler) open(ctx context.Context, req *hostingv1.OpenTerminalRe
 	}
 	watch, done := context.WithCancel(ctx)
 	defer done()
-	gone := auth.Watch(watch, s.cfg.Access, watchEvery, p, auth.InProject(a.ID), auth.PermHostingManage)
+	gone := auth.Watch(watch, allowedSSH{s.cfg.Access, s.store, a.ID}, watchEvery, p, auth.InProject(a.ID), auth.PermHostingManage)
 	reason := h.relay(ctx, send, sess, gone)
 	// The record of the end is written even though the caller has gone.
 	_ = s.auditTerminal(context.WithoutCancel(ctx), audit.ActionTerminalClosed, p.UserID, ip, a, sess.id, map[string]string{
 		"seconds": strconv.Itoa(int(s.cfg.Now().Sub(opened).Seconds())), "reason": reason,
 	})
 	return nil
+}
+
+// allowedSSH is an Access that ends once the project may not have SSH any
+// more: a limit takes away nothing but this (ADR-0035, decision 4).
+type allowedSSH struct {
+	auth.Access
+	store   *store.Store
+	project uuid.UUID
+}
+
+// Still implements auth.Access.
+func (a allowedSSH) Still(ctx context.Context, p *auth.Principal, in auth.Scope, permission string) (bool, error) {
+	if ok, err := a.Access.Still(ctx, p, in, permission); err != nil || !ok {
+		return ok, err
+	}
+	l, err := plans.OfProject(ctx, a.store.Queries(), a.project)
+	return err == nil && l.Allows(plans.SSH), err
 }
 
 // relay carries what the terminal shows to the browser until it ends, or gone
@@ -275,7 +296,7 @@ func (h terminalHandler) relay(ctx context.Context, send func(*hostingv1.OpenTer
 		case <-idle.C:
 			return end("no input for 30 minutes")
 		case <-gone:
-			return end("you cannot manage this project any longer, or you signed out")
+			return end("you cannot manage this project any longer, it may not have a terminal, or you signed out")
 		case <-maxAge.C:
 			return end("open for 12 hours")
 		case <-ctx.Done():

@@ -193,7 +193,7 @@ const holdHostingAccount = `-- name: HoldHostingAccount :one
 UPDATE hosting_accounts
 SET held = true, leaving_since = NULL, leaving_by = NULL, generation = generation + 1, updated_at = $1
 WHERE id = $2 AND removed_at IS NULL
-RETURNING id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held, disk_bytes, customer_id
+RETURNING id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held, disk_bytes, customer_id, plan_id, domains_added, domains_since
 `
 
 type HoldHostingAccountParams struct {
@@ -231,6 +231,9 @@ func (q *Queries) HoldHostingAccount(ctx context.Context, arg HoldHostingAccount
 		&i.Held,
 		&i.DiskBytes,
 		&i.CustomerID,
+		&i.PlanID,
+		&i.DomainsAdded,
+		&i.DomainsSince,
 	)
 	return i, err
 }
