@@ -16,7 +16,7 @@ import (
 const changeZone = `-- name: ChangeZone :one
 UPDATE zones SET version = $1, serial = GREATEST(serial + 1, $2), generation = generation + 1, updated_at = $3
 WHERE id = $4 AND removed_at IS NULL
-RETURNING id, account_id, name, version, serial, generation, created_by, created_at, updated_at, removed_at, deleted_at
+RETURNING id, account_id, name, version, serial, generation, created_by, created_at, updated_at, removed_at, deleted_at, leads, found_servers, found_signers, looked_at
 `
 
 type ChangeZoneParams struct {
@@ -47,6 +47,10 @@ func (q *Queries) ChangeZone(ctx context.Context, arg ChangeZoneParams) (Zone, e
 		&i.UpdatedAt,
 		&i.RemovedAt,
 		&i.DeletedAt,
+		&i.Leads,
+		&i.FoundServers,
+		&i.FoundSigners,
+		&i.LookedAt,
 	)
 	return i, err
 }
@@ -77,7 +81,7 @@ func (q *Queries) DeleteOldZoneVersions(ctx context.Context, arg DeleteOldZoneVe
 }
 
 const getZone = `-- name: GetZone :one
-SELECT id, account_id, name, version, serial, generation, created_by, created_at, updated_at, removed_at, deleted_at FROM zones WHERE id = $1
+SELECT id, account_id, name, version, serial, generation, created_by, created_at, updated_at, removed_at, deleted_at, leads, found_servers, found_signers, looked_at FROM zones WHERE id = $1
 `
 
 func (q *Queries) GetZone(ctx context.Context, id uuid.UUID) (Zone, error) {
@@ -95,6 +99,10 @@ func (q *Queries) GetZone(ctx context.Context, id uuid.UUID) (Zone, error) {
 		&i.UpdatedAt,
 		&i.RemovedAt,
 		&i.DeletedAt,
+		&i.Leads,
+		&i.FoundServers,
+		&i.FoundSigners,
+		&i.LookedAt,
 	)
 	return i, err
 }
@@ -117,7 +125,7 @@ func (q *Queries) GetZoneVersion(ctx context.Context, arg GetZoneVersionParams) 
 
 const insertZone = `-- name: InsertZone :one
 INSERT INTO zones (account_id, name, serial, created_by, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $5)
-RETURNING id, account_id, name, version, serial, generation, created_by, created_at, updated_at, removed_at, deleted_at
+RETURNING id, account_id, name, version, serial, generation, created_by, created_at, updated_at, removed_at, deleted_at, leads, found_servers, found_signers, looked_at
 `
 
 type InsertZoneParams struct {
@@ -149,6 +157,10 @@ func (q *Queries) InsertZone(ctx context.Context, arg InsertZoneParams) (Zone, e
 		&i.UpdatedAt,
 		&i.RemovedAt,
 		&i.DeletedAt,
+		&i.Leads,
+		&i.FoundServers,
+		&i.FoundSigners,
+		&i.LookedAt,
 	)
 	return i, err
 }
@@ -254,7 +266,7 @@ func (q *Queries) ListZoneVersions(ctx context.Context, zoneID uuid.UUID) ([]Lis
 
 const listZones = `-- name: ListZones :many
 
-SELECT z.id, z.account_id, z.name, z.version, z.created_at, z.updated_at, jsonb_array_length(v.records)::integer AS records,
+SELECT z.id, z.account_id, z.name, z.version, z.serial, z.generation, z.created_by, z.created_at, z.updated_at, z.removed_at, z.deleted_at, z.leads, z.found_servers, z.found_signers, z.looked_at, jsonb_array_length(v.records)::integer AS records,
     (SELECT count(*) FROM nodes n WHERE n.removed_at IS NULL AND 'dns' = ANY (n.roles))::integer AS servers,
     (SELECT count(*) FROM node_objects o JOIN nodes n ON n.id = o.node_id AND n.removed_at IS NULL
         WHERE o.kind = 'zone' AND o.object_id = z.id AND NOT o.deleted AND o.generation >= z.generation
@@ -272,16 +284,11 @@ type ListZonesParams struct {
 }
 
 type ListZonesRow struct {
-	ID        uuid.UUID
-	AccountID uuid.UUID
-	Name      string
-	Version   int32
-	CreatedAt time.Time
-	UpdatedAt time.Time
-	Records   int32
-	Servers   int32
-	Ready     int32
-	Problem   string
+	Zone    Zone
+	Records int32
+	Servers int32
+	Ready   int32
+	Problem string
 }
 
 // SPDX-License-Identifier: AGPL-3.0-only
@@ -297,12 +304,21 @@ func (q *Queries) ListZones(ctx context.Context, arg ListZonesParams) ([]ListZon
 	for rows.Next() {
 		var i ListZonesRow
 		if err := rows.Scan(
-			&i.ID,
-			&i.AccountID,
-			&i.Name,
-			&i.Version,
-			&i.CreatedAt,
-			&i.UpdatedAt,
+			&i.Zone.ID,
+			&i.Zone.AccountID,
+			&i.Zone.Name,
+			&i.Zone.Version,
+			&i.Zone.Serial,
+			&i.Zone.Generation,
+			&i.Zone.CreatedBy,
+			&i.Zone.CreatedAt,
+			&i.Zone.UpdatedAt,
+			&i.Zone.RemovedAt,
+			&i.Zone.DeletedAt,
+			&i.Zone.Leads,
+			&i.Zone.FoundServers,
+			&i.Zone.FoundSigners,
+			&i.Zone.LookedAt,
 			&i.Records,
 			&i.Servers,
 			&i.Ready,
@@ -319,7 +335,7 @@ func (q *Queries) ListZones(ctx context.Context, arg ListZonesParams) ([]ListZon
 }
 
 const lockZone = `-- name: LockZone :one
-SELECT id, account_id, name, version, serial, generation, created_by, created_at, updated_at, removed_at, deleted_at FROM zones WHERE id = $1 FOR UPDATE
+SELECT id, account_id, name, version, serial, generation, created_by, created_at, updated_at, removed_at, deleted_at, leads, found_servers, found_signers, looked_at FROM zones WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockZone(ctx context.Context, id uuid.UUID) (Zone, error) {
@@ -337,6 +353,10 @@ func (q *Queries) LockZone(ctx context.Context, id uuid.UUID) (Zone, error) {
 		&i.UpdatedAt,
 		&i.RemovedAt,
 		&i.DeletedAt,
+		&i.Leads,
+		&i.FoundServers,
+		&i.FoundSigners,
+		&i.LookedAt,
 	)
 	return i, err
 }
@@ -443,7 +463,7 @@ func (q *Queries) RemoveAccountZones(ctx context.Context, arg RemoveAccountZones
 const removeZone = `-- name: RemoveZone :one
 UPDATE zones SET removed_at = $1::timestamptz, updated_at = $1, generation = generation + 1
 WHERE id = $2 AND removed_at IS NULL
-RETURNING id, account_id, name, version, serial, generation, created_by, created_at, updated_at, removed_at, deleted_at
+RETURNING id, account_id, name, version, serial, generation, created_by, created_at, updated_at, removed_at, deleted_at, leads, found_servers, found_signers, looked_at
 `
 
 type RemoveZoneParams struct {
@@ -466,6 +486,10 @@ func (q *Queries) RemoveZone(ctx context.Context, arg RemoveZoneParams) (Zone, e
 		&i.UpdatedAt,
 		&i.RemovedAt,
 		&i.DeletedAt,
+		&i.Leads,
+		&i.FoundServers,
+		&i.FoundSigners,
+		&i.LookedAt,
 	)
 	return i, err
 }
@@ -504,6 +528,37 @@ func (q *Queries) ReviveZones(ctx context.Context, arg ReviveZonesParams) ([]uui
 			return nil, err
 		}
 		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const siteNamesIn = `-- name: SiteNamesIn :many
+SELECT d.name FROM site_domains d JOIN sites s ON s.id = d.site_id
+WHERE s.account_id = $1 AND right(d.name, length($2::text) + 1) = '.' || $2::text
+`
+
+type SiteNamesInParams struct {
+	AccountID uuid.UUID
+	Domain    string
+}
+
+// The names below a domain that a project has sites at.
+func (q *Queries) SiteNamesIn(ctx context.Context, arg SiteNamesInParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, siteNamesIn, arg.AccountID, arg.Domain)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		items = append(items, name)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -567,6 +622,49 @@ func (q *Queries) ZoneIDs(ctx context.Context) ([]uuid.UUID, error) {
 	return items, nil
 }
 
+const zoneLookFailed = `-- name: ZoneLookFailed :exec
+UPDATE zones SET looked_at = $1::timestamptz WHERE id = $2
+`
+
+type ZoneLookFailedParams struct {
+	Now time.Time
+	ID  uuid.UUID
+}
+
+// The registry did not answer: what is known stays.
+func (q *Queries) ZoneLookFailed(ctx context.Context, arg ZoneLookFailedParams) error {
+	_, err := q.db.Exec(ctx, zoneLookFailed, arg.Now, arg.ID)
+	return err
+}
+
+const zoneLookedAt = `-- name: ZoneLookedAt :execrows
+UPDATE zones SET leads = $1, found_servers = $2, found_signers = $3, looked_at = $4::timestamptz
+WHERE id = $5 AND removed_at IS NULL
+`
+
+type ZoneLookedAtParams struct {
+	Leads        string
+	FoundServers []string
+	FoundSigners []string
+	Now          time.Time
+	ID           uuid.UUID
+}
+
+// What the registry says of a zone.
+func (q *Queries) ZoneLookedAt(ctx context.Context, arg ZoneLookedAtParams) (int64, error) {
+	result, err := q.db.Exec(ctx, zoneLookedAt,
+		arg.Leads,
+		arg.FoundServers,
+		arg.FoundSigners,
+		arg.Now,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const zonesLeftOut = `-- name: ZonesLeftOut :many
 SELECT name FROM zones WHERE account_id = $1 AND removed_at = $2::timestamptz ORDER BY name
 `
@@ -615,6 +713,48 @@ func (q *Queries) ZonesOnNode(ctx context.Context, nodeID uuid.UUID) ([]uuid.UUI
 			return nil, err
 		}
 		items = append(items, object_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const zonesToLookAt = `-- name: ZonesToLookAt :many
+SELECT z.id, z.name, z.leads FROM zones z
+WHERE z.removed_at IS NULL AND (z.looked_at IS NULL OR z.looked_at < $1::timestamptz
+    OR (z.leads = 'not_yet' AND z.created_at > $2::timestamptz AND z.looked_at < $3::timestamptz))
+ORDER BY z.looked_at NULLS FIRST, z.id
+LIMIT 200
+`
+
+type ZonesToLookAtParams struct {
+	Before   time.Time
+	NewSince time.Time
+	Soon     time.Time
+}
+
+type ZonesToLookAtRow struct {
+	ID    uuid.UUID
+	Name  string
+	Leads string
+}
+
+// Those that nobody asked the registry about since before, or since soon if they
+// are new and not used yet.
+func (q *Queries) ZonesToLookAt(ctx context.Context, arg ZonesToLookAtParams) ([]ZonesToLookAtRow, error) {
+	rows, err := q.db.Query(ctx, zonesToLookAt, arg.Before, arg.NewSince, arg.Soon)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ZonesToLookAtRow{}
+	for rows.Next() {
+		var i ZonesToLookAtRow
+		if err := rows.Scan(&i.ID, &i.Name, &i.Leads); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

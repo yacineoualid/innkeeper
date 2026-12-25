@@ -9,6 +9,7 @@ import (
 	"net/netip"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"connectrpc.com/connect/v2"
@@ -840,8 +841,12 @@ func (h databaseHandler) OpenDatabaseTool(ctx context.Context, req *hostingv1.Op
 const toolsEvery = 30 * time.Second
 
 // Run closes the database tools of people whose access to the project ended,
-// or who signed out (ADR-0034, decision 8), until ctx ends.
+// or who signed out (ADR-0034, decision 8), and looks where the zones' domains
+// lead, until ctx ends.
 func (s *Service) Run(ctx context.Context) {
+	var wg sync.WaitGroup
+	defer wg.Wait()
+	wg.Go(func() { s.watchZones(ctx) })
 	t := time.NewTicker(toolsEvery)
 	defer t.Stop()
 	for {

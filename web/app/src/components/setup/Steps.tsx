@@ -267,7 +267,7 @@ function IdentityStep({ answers, update, setup }: StepProps) {
       />
       {id.nameservers === Nameservers.OWN && (
         <Field
-          label="Nameservers"
+          label="Name servers"
           value={names}
           onChange={(e) => {
             setNames(e.target.value);
@@ -279,7 +279,7 @@ function IdentityStep({ answers, update, setup }: StepProps) {
               if (a.identity) a.identity.nameserverNames = list;
             });
           }}
-          hint="At least two, separated by commas, such as ns1.example.com, ns2.example.com."
+          hint="At least two names, separated by commas, such as ns1.example.com, ns2.example.com. Let both lead to this server, with an A record for each."
           autoComplete="off"
         />
       )}

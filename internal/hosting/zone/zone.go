@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"maps"
 	"net/netip"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -327,14 +328,14 @@ func unquote(s string) (string, error) {
 		}
 		i := 1
 		for ; i < len(s) && s[i] != '"'; i++ {
-			if s[i] == '\\' && i+1 < len(s) {
+			if s[i] == '\\' {
 				i++
 			}
-			b.WriteByte(s[i])
 		}
 		if i >= len(s) {
 			return "", errors.New("the text has quotation marks at its beginning only: leave them out")
 		}
+		b.WriteString(unescape(s[1:i]))
 		s = strings.TrimSpace(s[i+1:])
 	}
 	return b.String(), nil
@@ -355,10 +356,14 @@ var hints = map[string]string{
 	"SVCB":  `a number, a name and settings, such as 1 . alpn="h2,h3"`,
 }
 
+// quoted is a text in quotation marks, on one line.
+var quoted = regexp.MustCompile(`"(\\.|[^"\\\r\n])*"`)
+
 func cleanData(code uint16, typ, data string) (string, error) {
 	wrong := fmt.Errorf("it must be %s", hints[typ])
 	data = strings.TrimSpace(data)
-	if data == "" || strings.ContainsAny(data, "\r\n;()") {
+	// Outside of quotation marks, these mean something else in zone files.
+	if data == "" || strings.ContainsAny(quoted.ReplaceAllString(data, ""), "\r\n;()") {
 		return "", wrong
 	}
 	f := strings.Fields(data)

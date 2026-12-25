@@ -3,7 +3,7 @@
 
 -- name: ListZones :many
 -- A project's, or a single one, with how the name servers got on with each.
-SELECT z.id, z.account_id, z.name, z.version, z.created_at, z.updated_at, jsonb_array_length(v.records)::integer AS records,
+SELECT sqlc.embed(z), jsonb_array_length(v.records)::integer AS records,
     (SELECT count(*) FROM nodes n WHERE n.removed_at IS NULL AND 'dns' = ANY (n.roles))::integer AS servers,
     (SELECT count(*) FROM node_objects o JOIN nodes n ON n.id = o.node_id AND n.removed_at IS NULL
         WHERE o.kind = 'zone' AND o.object_id = z.id AND NOT o.deleted AND o.generation >= z.generation
@@ -104,3 +104,26 @@ WHERE o.kind = 'zone' AND o.object_id = @zone_id AND NOT o.deleted AND n.removed
 
 -- name: CountZones :one
 SELECT count(*) FROM zones WHERE removed_at IS NULL;
+
+-- name: ZonesToLookAt :many
+-- Those that nobody asked the registry about since before, or since soon if they
+-- are new and not used yet.
+SELECT z.id, z.name, z.leads FROM zones z
+WHERE z.removed_at IS NULL AND (z.looked_at IS NULL OR z.looked_at < @before::timestamptz
+    OR (z.leads = 'not_yet' AND z.created_at > @new_since::timestamptz AND z.looked_at < @soon::timestamptz))
+ORDER BY z.looked_at NULLS FIRST, z.id
+LIMIT 200;
+
+-- name: ZoneLookedAt :execrows
+-- What the registry says of a zone.
+UPDATE zones SET leads = @leads, found_servers = @found_servers, found_signers = @found_signers, looked_at = @now::timestamptz
+WHERE id = @id AND removed_at IS NULL;
+
+-- name: ZoneLookFailed :exec
+-- The registry did not answer: what is known stays.
+UPDATE zones SET looked_at = @now::timestamptz WHERE id = @id;
+
+-- name: SiteNamesIn :many
+-- The names below a domain that a project has sites at.
+SELECT d.name FROM site_domains d JOIN sites s ON s.id = d.site_id
+WHERE s.account_id = @account_id AND right(d.name, length(@domain::text) + 1) = '.' || @domain::text;

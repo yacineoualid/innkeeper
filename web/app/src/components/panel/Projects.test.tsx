@@ -171,6 +171,7 @@ describe("ProjectPage", () => {
     expect(links.map((l) => [l.textContent, l.getAttribute("href")])).toEqual([
       ["Overview", "/panel/projects/a1"],
       ["Sites", "/panel/projects/a1/sites"],
+      ["Domains", "/panel/projects/a1/domains"],
       ["Apps", "/panel/projects/a1/apps"],
       ["Databases", "/panel/projects/a1/databases"],
       ["Files and access", "/panel/projects/a1/files"],

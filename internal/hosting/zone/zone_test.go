@@ -31,6 +31,8 @@ func TestCheckOne(t *testing.T) {
 		{"_sip._tcp", "SRV", "0 5 443 sip.example.com", Record{Name: "_sip._tcp", Type: "SRV", Data: "0 5 443 sip.example.com."}, ""},
 		{"@", "CAA", `0 issue "letsencrypt.org"`, Record{Name: "@", Type: "CAA", Data: `0 issue "letsencrypt.org"`}, ""},
 		{"@", "CAA", `0 issue letsencrypt.org`, Record{Name: "@", Type: "CAA", Data: `0 issue "letsencrypt.org"`}, ""},
+		{"@", "CAA", `0 issue ";"`, Record{Name: "@", Type: "CAA", Data: `0 issue ";"`}, ""},
+		{"@", "CAA", `0 issue ;`, Record{}, "a number, a word and a value"},
 		{"_443._tcp", "TLSA", "3 1 1 " + hash, Record{Name: "_443._tcp", Type: "TLSA", Data: "3 1 1 " + hash}, ""},
 		{"host", "SSHFP", "4 2 " + hash, Record{Name: "host", Type: "SSHFP", Data: "4 2 " + strings.ToUpper(hash)}, ""},
 		{"@", "HTTPS", `1 . alpn=h2,h3`, Record{Name: "@", Type: "HTTPS", Data: `1 . alpn="h2,h3"`}, ""},

@@ -17,7 +17,6 @@ import { describeInstallation } from "../../lib/catalogue.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
 import {
-  besideOthers,
   checkPathPrefix,
   checkSiteName,
   describeSiteState,
@@ -25,6 +24,7 @@ import {
   siteRefreshInterval,
 } from "../../lib/sites.ts";
 import { ClosedSiteActions, OpenClosedSite } from "./ClosedSite.tsx";
+import { DomainRefused } from "./DomainRefused.tsx";
 import { InstallationProgress } from "./InstallationProgress.tsx";
 import { PageCache } from "./PageCache.tsx";
 import { SiteLogs } from "./SiteLogs.tsx";
@@ -479,44 +479,8 @@ function AddDomain({ site, onAdded }: { site: Site; onAdded: () => Promise<unkno
           Add domain
         </Button>
       </div>
-      <SiteRefused error={error} busy={busy} onAllow={() => void add(true)} />
+      <DomainRefused error={error} busy={busy} onAllow={() => void add(true)} />
     </form>
-  );
-}
-
-/**
- * Why a site or a domain was refused. If that is for the domain of somebody
- * else beside it, staff can allow it (ADR-0034, decision 14).
- */
-function SiteRefused({
-  error,
-  busy,
-  onAllow,
-}: {
-  error: unknown;
-  busy: boolean;
-  onAllow: () => void;
-}) {
-  if (!error) return null;
-  const beside = besideOthers(error);
-  if (!beside) return <Notice tone="danger">{errorMessage(error)}</Notice>;
-  return (
-    <Notice tone="warning">
-      <div className="flex flex-col gap-3">
-        <p>
-          {errorMessage(error)}
-          {beside.project &&
-            ` It is in the project ${beside.project}${beside.customer ? `, of ${beside.customer}` : ""}.`}{" "}
-          Only add {beside.domain} if both belong together, or if whoever has the other knows of it:
-          with a wildcard in its DNS, visitors who look for one come to the other.
-        </p>
-        <div>
-          <Button busy={busy} onClick={onAllow}>
-            Add {beside.domain} all the same
-          </Button>
-        </div>
-      </div>
-    </Notice>
   );
 }
 
@@ -623,7 +587,7 @@ function NewSite({
         <PhpVersionSelect versions={versions} value={version} onChange={setVersion} />
       )}
       {kind === "app" && <AppSelect apps={apps} value={app?.key ?? ""} onChange={setApp} />}
-      <SiteRefused error={error} busy={busy} onAllow={() => void create(true)} />
+      <DomainRefused error={error} busy={busy} onAllow={() => void create(true)} />
       <div>
         <Button type="submit" variant="primary" busy={busy}>
           {!busy && <Plus aria-hidden size={16} />}

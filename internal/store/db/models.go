@@ -783,17 +783,21 @@ type WebauthnCeremony struct {
 }
 
 type Zone struct {
-	ID         uuid.UUID
-	AccountID  uuid.UUID
-	Name       string
-	Version    int32
-	Serial     int64
-	Generation int64
-	CreatedBy  *uuid.UUID
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
-	RemovedAt  *time.Time
-	DeletedAt  *time.Time
+	ID           uuid.UUID
+	AccountID    uuid.UUID
+	Name         string
+	Version      int32
+	Serial       int64
+	Generation   int64
+	CreatedBy    *uuid.UUID
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	RemovedAt    *time.Time
+	DeletedAt    *time.Time
+	Leads        string
+	FoundServers []string
+	FoundSigners []string
+	LookedAt     *time.Time
 }
 
 type ZoneVersion struct {
