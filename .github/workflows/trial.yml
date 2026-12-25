@@ -35,6 +35,7 @@ jobs:
           package zone
 
           import (
+          	"context"
           	"fmt"
           	"testing"
           	"time"
@@ -43,7 +44,9 @@ jobs:
           func TestNet(t *testing.T) {
           	for _, d := range []string{"powerdns.com", "python.org", "switch.ch", "denic.de", "bbc.co.uk", "gov.uk", "no-such-domain-of-anybody.com", "docs.python.org"} {
           		s := time.Now()
-          		got, err := (&Lookup{}).Find(t.Context(), d, nil)
+          		ctx, cancel := context.WithTimeout(t.Context(), 12*time.Second)
+          		got, err := (&Lookup{}).Find(ctx, d, nil)
+          		cancel()
           		fmt.Println(d, "|", err, "|", got.Servers, "| DS", len(got.Signers), "| silent", got.Silent, "| records", len(got.Records), "|", time.Since(s).Round(time.Millisecond), "|", got.LeftOut)
           		for _, r := range got.Records {
           			fmt.Println("   ", r.Name, r.TTL, r.Type, r.Data[:min(len(r.Data), 70)])
@@ -109,10 +112,18 @@ jobs:
           CGO_ENABLED=0 go test -c -o zone.test ./internal/hosting/zone
           CGO_ENABLED=0 go test -c -o agent.test ./internal/agent
           test/server/vm.sh push .
+      - name: Which questions get out
+        run: |
+          for c in "test/server/vm.sh ssh" "bash -c"; do
+            echo "== $c"
+            $c 'command -v dig >/dev/null || { dnf install -yq bind-utils nftables python3 || { apt-get update -q; apt-get install -yq bind9-dnsutils nftables; }; } >/dev/null 2>&1; cat /etc/resolv.conf | grep nameserver; for q in "@192.5.6.30 powerdns.com NS +norec" "@192.5.6.30 powerdns.com NS +norec +tcp" "@8.8.8.8 com NS" "com NS"; do echo "$q: $(dig +tries=1 +time=3 $q | grep -E "status|timed out|no servers" | head -1)"; done'
+          done
       - name: Ask real registries
-        run: test/server/vm.sh ssh /root/ik/zone.test -test.run TestNet -test.v
+        timeout-minutes: 2
+        run: |
+          ./zone.test -test.run TestNet -test.v -test.timeout 100s | head -200
       - name: Zones on a real server
         if: always()
         run: |
           test/server/vm.sh ssh 'command -v dig || { dnf install -yq bind-utils nftables python3 || { apt-get update -q; apt-get install -yq bind9-dnsutils nftables; }; } >/dev/null 2>&1'
-          test/server/vm.sh ssh /root/ik/agent.test -test.run TestRealZones -test.v
+          test/server/vm.sh ssh /root/ik/agent.test -test.run TestRealZones -test.v -test.timeout 400s
