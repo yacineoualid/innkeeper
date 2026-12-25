@@ -24,7 +24,7 @@ This note covers P1's slice 10 ([ADR-0029](../adr/0029-monitoring-firewall-and-g
 
 | Threat | Mitigation | Test |
 |---|---|---|
-| A project uses the check of its site against the agent, which is root: it answers without end, sends the agent elsewhere, or leaves it waiting | The agent reads no body and at most 1 MB of a header, follows no redirect, talks to its own edge alone, and gives up after 10 seconds. What it reports is one of a few fixed sentences | `TestAskSite` |
+| A project uses the check of its site against the agent, which is root: it answers without end, sends the agent elsewhere, or leaves it waiting | The agent reads no body and at most 1 MB of a header, follows no redirect, talks to its own edge alone, and gives up after 10 seconds. What it reports is one of a few fixed sentences | `TestSite` |
 | A project floods the administrators with emails, with a site that breaks every few minutes | What comes and goes is told of three times a day, and then only once it has lasted an hour. There are five minutes between two emails | `TestRestlessSite`, `TestTellTogether` |
 | A customer reads of the host or of other customers in an email or on the page of backups | Each alert and each backup problem goes to those whom it is about, in an email of their own. What a server says of a failed backup reaches customers without the names of servers, buckets and folders | `TestWhoIsTold`, `TestTellCustomers`, `TestWhatCustomersRead` |
 | Nobody hears that something is wrong, as everybody turned the emails off or a customer has nobody yet | The console shows all to the staff. Projects of a customer without an owner count as the host's. What is wrong stays untold until somebody wants to hear of it | `TestWhoIsTold` |
