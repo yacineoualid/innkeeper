@@ -230,6 +230,7 @@ func (a *Agent) startWorker(ctx context.Context, node uuid.UUID) *nodeWorker {
 	wg.Go(func() { w.run(ctx) })
 	wg.Go(func() { w.metrics.run(ctx) })
 	wg.Go(func() { w.signIns.run(ctx) })
+	wg.Go(func() { w.updates.background(ctx) })
 	for _, r := range a.cfg.Reconcilers {
 		if b, ok := r.(backgrounder); ok {
 			wg.Go(func() { b.background(ctx) })
@@ -355,6 +356,10 @@ func (a *Agent) session(ctx context.Context, id *Identity, w *worker) (connected
 	}
 	a.log.Info("connected to the control plane", "node", id.NodeID, "address", id.Address,
 		"control_plane_version", welcome.GetControlPlaneVersion(), "heartbeat", interval)
+
+	if err := noteConnected(a.cfg.StateDir, welcome.GetControlPlaneVersion(), a.cfg.Now()); err != nil {
+		a.log.Warn("cannot note that the control plane answered", "error", err)
+	}
 
 	a.renewIfDue(ctx, svc, id, current)
 	// The control plane may have missed statuses while the stream was down.

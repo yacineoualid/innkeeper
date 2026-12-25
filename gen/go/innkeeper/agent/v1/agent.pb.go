@@ -198,6 +198,129 @@ func (BackupFileType) EnumDescriptor() ([]byte, []int) {
 	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{2}
 }
 
+// UpdateStep is what an update does.
+type UpdateStep int32
+
+const (
+	UpdateStep_UPDATE_STEP_UNSPECIFIED UpdateStep = 0
+	// It looks whether it can be done.
+	UpdateStep_UPDATE_STEP_LOOK UpdateStep = 1
+	// It loads the version, and the one that runs, and checks both.
+	UpdateStep_UPDATE_STEP_LOAD UpdateStep = 2
+	// It installs the version. From here on, the node changes.
+	UpdateStep_UPDATE_STEP_INSTALL UpdateStep = 3
+	// It looks whether all is well.
+	UpdateStep_UPDATE_STEP_CHECK UpdateStep = 4
+	// It goes back to the version before.
+	UpdateStep_UPDATE_STEP_BACK UpdateStep = 5
+)
+
+// Enum value maps for UpdateStep.
+var (
+	UpdateStep_name = map[int32]string{
+		0: "UPDATE_STEP_UNSPECIFIED",
+		1: "UPDATE_STEP_LOOK",
+		2: "UPDATE_STEP_LOAD",
+		3: "UPDATE_STEP_INSTALL",
+		4: "UPDATE_STEP_CHECK",
+		5: "UPDATE_STEP_BACK",
+	}
+	UpdateStep_value = map[string]int32{
+		"UPDATE_STEP_UNSPECIFIED": 0,
+		"UPDATE_STEP_LOOK":        1,
+		"UPDATE_STEP_LOAD":        2,
+		"UPDATE_STEP_INSTALL":     3,
+		"UPDATE_STEP_CHECK":       4,
+		"UPDATE_STEP_BACK":        5,
+	}
+)
+
+func (x UpdateStep) Enum() *UpdateStep {
+	p := new(UpdateStep)
+	*p = x
+	return p
+}
+
+func (x UpdateStep) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (UpdateStep) Descriptor() protoreflect.EnumDescriptor {
+	return file_innkeeper_agent_v1_agent_proto_enumTypes[3].Descriptor()
+}
+
+func (UpdateStep) Type() protoreflect.EnumType {
+	return &file_innkeeper_agent_v1_agent_proto_enumTypes[3]
+}
+
+func (x UpdateStep) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use UpdateStep.Descriptor instead.
+func (UpdateStep) EnumDescriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{3}
+}
+
+// UpdateResult is how an update ended.
+type UpdateResult int32
+
+const (
+	UpdateResult_UPDATE_RESULT_UNSPECIFIED UpdateResult = 0
+	UpdateResult_UPDATE_RESULT_INSTALLED   UpdateResult = 1
+	// Nothing was changed.
+	UpdateResult_UPDATE_RESULT_REFUSED UpdateResult = 2
+	// The version before runs again.
+	UpdateResult_UPDATE_RESULT_WENT_BACK UpdateResult = 3
+	// Neither runs as it should: somebody has to look.
+	UpdateResult_UPDATE_RESULT_BROKEN UpdateResult = 4
+)
+
+// Enum value maps for UpdateResult.
+var (
+	UpdateResult_name = map[int32]string{
+		0: "UPDATE_RESULT_UNSPECIFIED",
+		1: "UPDATE_RESULT_INSTALLED",
+		2: "UPDATE_RESULT_REFUSED",
+		3: "UPDATE_RESULT_WENT_BACK",
+		4: "UPDATE_RESULT_BROKEN",
+	}
+	UpdateResult_value = map[string]int32{
+		"UPDATE_RESULT_UNSPECIFIED": 0,
+		"UPDATE_RESULT_INSTALLED":   1,
+		"UPDATE_RESULT_REFUSED":     2,
+		"UPDATE_RESULT_WENT_BACK":   3,
+		"UPDATE_RESULT_BROKEN":      4,
+	}
+)
+
+func (x UpdateResult) Enum() *UpdateResult {
+	p := new(UpdateResult)
+	*p = x
+	return p
+}
+
+func (x UpdateResult) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (UpdateResult) Descriptor() protoreflect.EnumDescriptor {
+	return file_innkeeper_agent_v1_agent_proto_enumTypes[4].Descriptor()
+}
+
+func (UpdateResult) Type() protoreflect.EnumType {
+	return &file_innkeeper_agent_v1_agent_proto_enumTypes[4]
+}
+
+func (x UpdateResult) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use UpdateResult.Descriptor instead.
+func (UpdateResult) EnumDescriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{4}
+}
+
 type ImageUpdate_State int32
 
 const (
@@ -236,11 +359,11 @@ func (x ImageUpdate_State) String() string {
 }
 
 func (ImageUpdate_State) Descriptor() protoreflect.EnumDescriptor {
-	return file_innkeeper_agent_v1_agent_proto_enumTypes[3].Descriptor()
+	return file_innkeeper_agent_v1_agent_proto_enumTypes[5].Descriptor()
 }
 
 func (ImageUpdate_State) Type() protoreflect.EnumType {
-	return &file_innkeeper_agent_v1_agent_proto_enumTypes[3]
+	return &file_innkeeper_agent_v1_agent_proto_enumTypes[5]
 }
 
 func (x ImageUpdate_State) Number() protoreflect.EnumNumber {
@@ -310,11 +433,11 @@ func (x ContainerServiceStatus_State) String() string {
 }
 
 func (ContainerServiceStatus_State) Descriptor() protoreflect.EnumDescriptor {
-	return file_innkeeper_agent_v1_agent_proto_enumTypes[4].Descriptor()
+	return file_innkeeper_agent_v1_agent_proto_enumTypes[6].Descriptor()
 }
 
 func (ContainerServiceStatus_State) Type() protoreflect.EnumType {
-	return &file_innkeeper_agent_v1_agent_proto_enumTypes[4]
+	return &file_innkeeper_agent_v1_agent_proto_enumTypes[6]
 }
 
 func (x ContainerServiceStatus_State) Number() protoreflect.EnumNumber {
@@ -373,11 +496,11 @@ func (x AgentError_Code) String() string {
 }
 
 func (AgentError_Code) Descriptor() protoreflect.EnumDescriptor {
-	return file_innkeeper_agent_v1_agent_proto_enumTypes[5].Descriptor()
+	return file_innkeeper_agent_v1_agent_proto_enumTypes[7].Descriptor()
 }
 
 func (AgentError_Code) Type() protoreflect.EnumType {
-	return &file_innkeeper_agent_v1_agent_proto_enumTypes[5]
+	return &file_innkeeper_agent_v1_agent_proto_enumTypes[7]
 }
 
 func (x AgentError_Code) Number() protoreflect.EnumNumber {
@@ -440,11 +563,11 @@ func (x ProcessRun_State) String() string {
 }
 
 func (ProcessRun_State) Descriptor() protoreflect.EnumDescriptor {
-	return file_innkeeper_agent_v1_agent_proto_enumTypes[6].Descriptor()
+	return file_innkeeper_agent_v1_agent_proto_enumTypes[8].Descriptor()
 }
 
 func (ProcessRun_State) Type() protoreflect.EnumType {
-	return &file_innkeeper_agent_v1_agent_proto_enumTypes[6]
+	return &file_innkeeper_agent_v1_agent_proto_enumTypes[8]
 }
 
 func (x ProcessRun_State) Number() protoreflect.EnumNumber {
@@ -497,11 +620,11 @@ func (x WordPressJob_State) String() string {
 }
 
 func (WordPressJob_State) Descriptor() protoreflect.EnumDescriptor {
-	return file_innkeeper_agent_v1_agent_proto_enumTypes[7].Descriptor()
+	return file_innkeeper_agent_v1_agent_proto_enumTypes[9].Descriptor()
 }
 
 func (WordPressJob_State) Type() protoreflect.EnumType {
-	return &file_innkeeper_agent_v1_agent_proto_enumTypes[7]
+	return &file_innkeeper_agent_v1_agent_proto_enumTypes[9]
 }
 
 func (x WordPressJob_State) Number() protoreflect.EnumNumber {
@@ -2718,6 +2841,8 @@ type AgentRequest struct {
 	//	*AgentRequest_ReadListeners
 	//	*AgentRequest_RestartNode
 	//	*AgentRequest_EmptyPageCache
+	//	*AgentRequest_StartUpdate
+	//	*AgentRequest_ReadUpdate
 	Body          isAgentRequest_Body `protobuf_oneof:"body"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3089,6 +3214,24 @@ func (x *AgentRequest) GetEmptyPageCache() *EmptyPageCacheRequest {
 	return nil
 }
 
+func (x *AgentRequest) GetStartUpdate() *StartUpdateRequest {
+	if x != nil {
+		if x, ok := x.Body.(*AgentRequest_StartUpdate); ok {
+			return x.StartUpdate
+		}
+	}
+	return nil
+}
+
+func (x *AgentRequest) GetReadUpdate() *ReadUpdateRequest {
+	if x != nil {
+		if x, ok := x.Body.(*AgentRequest_ReadUpdate); ok {
+			return x.ReadUpdate
+		}
+	}
+	return nil
+}
+
 type isAgentRequest_Body interface {
 	isAgentRequest_Body()
 }
@@ -3233,6 +3376,14 @@ type AgentRequest_EmptyPageCache struct {
 	EmptyPageCache *EmptyPageCacheRequest `protobuf:"bytes,44,opt,name=empty_page_cache,json=emptyPageCache,proto3,oneof"`
 }
 
+type AgentRequest_StartUpdate struct {
+	StartUpdate *StartUpdateRequest `protobuf:"bytes,45,opt,name=start_update,json=startUpdate,proto3,oneof"`
+}
+
+type AgentRequest_ReadUpdate struct {
+	ReadUpdate *ReadUpdateRequest `protobuf:"bytes,46,opt,name=read_update,json=readUpdate,proto3,oneof"`
+}
+
 func (*AgentRequest_ReadSiteLog) isAgentRequest_Body() {}
 
 func (*AgentRequest_ReadDatabaseSizes) isAgentRequest_Body() {}
@@ -3303,6 +3454,10 @@ func (*AgentRequest_RestartNode) isAgentRequest_Body() {}
 
 func (*AgentRequest_EmptyPageCache) isAgentRequest_Body() {}
 
+func (*AgentRequest_StartUpdate) isAgentRequest_Body() {}
+
+func (*AgentRequest_ReadUpdate) isAgentRequest_Body() {}
+
 // AgentResponse answers a request.
 type AgentResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -3344,6 +3499,8 @@ type AgentResponse struct {
 	//	*AgentResponse_ReadListeners
 	//	*AgentResponse_RestartNode
 	//	*AgentResponse_EmptyPageCache
+	//	*AgentResponse_StartUpdate
+	//	*AgentResponse_ReadUpdate
 	Result        isAgentResponse_Result `protobuf_oneof:"result"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3708,6 +3865,24 @@ func (x *AgentResponse) GetEmptyPageCache() *EmptyPageCacheResponse {
 	return nil
 }
 
+func (x *AgentResponse) GetStartUpdate() *StartUpdateResponse {
+	if x != nil {
+		if x, ok := x.Result.(*AgentResponse_StartUpdate); ok {
+			return x.StartUpdate
+		}
+	}
+	return nil
+}
+
+func (x *AgentResponse) GetReadUpdate() *ReadUpdateResponse {
+	if x != nil {
+		if x, ok := x.Result.(*AgentResponse_ReadUpdate); ok {
+			return x.ReadUpdate
+		}
+	}
+	return nil
+}
+
 type isAgentResponse_Result interface {
 	isAgentResponse_Result()
 }
@@ -3852,6 +4027,14 @@ type AgentResponse_EmptyPageCache struct {
 	EmptyPageCache *EmptyPageCacheResponse `protobuf:"bytes,44,opt,name=empty_page_cache,json=emptyPageCache,proto3,oneof"`
 }
 
+type AgentResponse_StartUpdate struct {
+	StartUpdate *StartUpdateResponse `protobuf:"bytes,45,opt,name=start_update,json=startUpdate,proto3,oneof"`
+}
+
+type AgentResponse_ReadUpdate struct {
+	ReadUpdate *ReadUpdateResponse `protobuf:"bytes,46,opt,name=read_update,json=readUpdate,proto3,oneof"`
+}
+
 func (*AgentResponse_Error) isAgentResponse_Result() {}
 
 func (*AgentResponse_ReadSiteLog) isAgentResponse_Result() {}
@@ -3921,6 +4104,10 @@ func (*AgentResponse_ReadListeners) isAgentResponse_Result() {}
 func (*AgentResponse_RestartNode) isAgentResponse_Result() {}
 
 func (*AgentResponse_EmptyPageCache) isAgentResponse_Result() {}
+
+func (*AgentResponse_StartUpdate) isAgentResponse_Result() {}
+
+func (*AgentResponse_ReadUpdate) isAgentResponse_Result() {}
 
 // AgentError says why a request was not answered.
 type AgentError struct {
@@ -13323,6 +13510,269 @@ func (x *DownloadBackupResponse) GetSize() uint64 {
 	return 0
 }
 
+// StartUpdateRequest has the node install a newer version of Innkeeper on
+// itself (ADR-0033). It answers once that has begun, and ReadUpdate tells the
+// rest: the agent is replaced on the way.
+type StartUpdateRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Such as 0.2.0. There is no more to say: the node loads that release from
+	// Innkeeper's own repository, and checks who signed it.
+	Version       string `protobuf:"bytes,1,opt,name=version,proto3" json:"version,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StartUpdateRequest) Reset() {
+	*x = StartUpdateRequest{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[168]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StartUpdateRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StartUpdateRequest) ProtoMessage() {}
+
+func (x *StartUpdateRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[168]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StartUpdateRequest.ProtoReflect.Descriptor instead.
+func (*StartUpdateRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{168}
+}
+
+func (x *StartUpdateRequest) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+type StartUpdateResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StartUpdateResponse) Reset() {
+	*x = StartUpdateResponse{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[169]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StartUpdateResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StartUpdateResponse) ProtoMessage() {}
+
+func (x *StartUpdateResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[169]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StartUpdateResponse.ProtoReflect.Descriptor instead.
+func (*StartUpdateResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{169}
+}
+
+// ReadUpdateRequest asks for the node's last update.
+type ReadUpdateRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReadUpdateRequest) Reset() {
+	*x = ReadUpdateRequest{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[170]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReadUpdateRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReadUpdateRequest) ProtoMessage() {}
+
+func (x *ReadUpdateRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[170]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReadUpdateRequest.ProtoReflect.Descriptor instead.
+func (*ReadUpdateRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{170}
+}
+
+type ReadUpdateResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Not set if the node was never updated this way.
+	Update        *Update `protobuf:"bytes,1,opt,name=update,proto3" json:"update,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReadUpdateResponse) Reset() {
+	*x = ReadUpdateResponse{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[171]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReadUpdateResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReadUpdateResponse) ProtoMessage() {}
+
+func (x *ReadUpdateResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[171]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReadUpdateResponse.ProtoReflect.Descriptor instead.
+func (*ReadUpdateResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{171}
+}
+
+func (x *ReadUpdateResponse) GetUpdate() *Update {
+	if x != nil {
+		return x.Update
+	}
+	return nil
+}
+
+// Update is how far an update is, or how it ended.
+type Update struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// What is installed, over which version.
+	Version string     `protobuf:"bytes,1,opt,name=version,proto3" json:"version,omitempty"`
+	Before  string     `protobuf:"bytes,2,opt,name=before,proto3" json:"before,omitempty"`
+	Step    UpdateStep `protobuf:"varint,3,opt,name=step,proto3,enum=innkeeper.agent.v1.UpdateStep" json:"step,omitempty"`
+	// Unspecified while it goes on.
+	Result UpdateResult `protobuf:"varint,4,opt,name=result,proto3,enum=innkeeper.agent.v1.UpdateResult" json:"result,omitempty"`
+	// Why it did not go well, for people.
+	Problem       string                 `protobuf:"bytes,5,opt,name=problem,proto3" json:"problem,omitempty"`
+	StartedAt     *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
+	EndedAt       *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=ended_at,json=endedAt,proto3" json:"ended_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Update) Reset() {
+	*x = Update{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[172]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Update) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Update) ProtoMessage() {}
+
+func (x *Update) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[172]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Update.ProtoReflect.Descriptor instead.
+func (*Update) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{172}
+}
+
+func (x *Update) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+func (x *Update) GetBefore() string {
+	if x != nil {
+		return x.Before
+	}
+	return ""
+}
+
+func (x *Update) GetStep() UpdateStep {
+	if x != nil {
+		return x.Step
+	}
+	return UpdateStep_UPDATE_STEP_UNSPECIFIED
+}
+
+func (x *Update) GetResult() UpdateResult {
+	if x != nil {
+		return x.Result
+	}
+	return UpdateResult_UPDATE_RESULT_UNSPECIFIED
+}
+
+func (x *Update) GetProblem() string {
+	if x != nil {
+		return x.Problem
+	}
+	return ""
+}
+
+func (x *Update) GetStartedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.StartedAt
+	}
+	return nil
+}
+
+func (x *Update) GetEndedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.EndedAt
+	}
+	return nil
+}
+
 var File_innkeeper_agent_v1_agent_proto protoreflect.FileDescriptor
 
 const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
@@ -13518,7 +13968,7 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\awelcome\x18\x01 \x01(\v2\x1b.innkeeper.agent.v1.WelcomeH\x00R\awelcome\x12G\n" +
 	"\rdesired_state\x18\x02 \x01(\v2 .innkeeper.agent.v1.DesiredStateH\x00R\fdesiredState\x12<\n" +
 	"\arequest\x18\x03 \x01(\v2 .innkeeper.agent.v1.AgentRequestH\x00R\arequestB\t\n" +
-	"\amessage\"\x9e\x18\n" +
+	"\amessage\"\xb5\x19\n" +
 	"\fAgentRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x123\n" +
 	"\atimeout\x18\x02 \x01(\v2\x19.google.protobuf.DurationR\atimeout\x12L\n" +
@@ -13559,8 +14009,11 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\x12end_firewall_trial\x18) \x01(\v2+.innkeeper.agent.v1.EndFirewallTrialRequestH\x00R\x10endFirewallTrial\x12Q\n" +
 	"\x0eread_listeners\x18* \x01(\v2(.innkeeper.agent.v1.ReadListenersRequestH\x00R\rreadListeners\x12K\n" +
 	"\frestart_node\x18+ \x01(\v2&.innkeeper.agent.v1.RestartNodeRequestH\x00R\vrestartNode\x12U\n" +
-	"\x10empty_page_cache\x18, \x01(\v2).innkeeper.agent.v1.EmptyPageCacheRequestH\x00R\x0eemptyPageCacheB\x06\n" +
-	"\x04body\"\xef\x17\n" +
+	"\x10empty_page_cache\x18, \x01(\v2).innkeeper.agent.v1.EmptyPageCacheRequestH\x00R\x0eemptyPageCache\x12K\n" +
+	"\fstart_update\x18- \x01(\v2&.innkeeper.agent.v1.StartUpdateRequestH\x00R\vstartUpdate\x12H\n" +
+	"\vread_update\x18. \x01(\v2%.innkeeper.agent.v1.ReadUpdateRequestH\x00R\n" +
+	"readUpdateB\x06\n" +
+	"\x04body\"\x88\x19\n" +
 	"\rAgentResponse\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x126\n" +
 	"\x05error\x18\x02 \x01(\v2\x1e.innkeeper.agent.v1.AgentErrorH\x00R\x05error\x12M\n" +
@@ -13600,7 +14053,10 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\x12end_firewall_trial\x18) \x01(\v2,.innkeeper.agent.v1.EndFirewallTrialResponseH\x00R\x10endFirewallTrial\x12R\n" +
 	"\x0eread_listeners\x18* \x01(\v2).innkeeper.agent.v1.ReadListenersResponseH\x00R\rreadListeners\x12L\n" +
 	"\frestart_node\x18+ \x01(\v2'.innkeeper.agent.v1.RestartNodeResponseH\x00R\vrestartNode\x12V\n" +
-	"\x10empty_page_cache\x18, \x01(\v2*.innkeeper.agent.v1.EmptyPageCacheResponseH\x00R\x0eemptyPageCacheB\b\n" +
+	"\x10empty_page_cache\x18, \x01(\v2*.innkeeper.agent.v1.EmptyPageCacheResponseH\x00R\x0eemptyPageCache\x12L\n" +
+	"\fstart_update\x18- \x01(\v2'.innkeeper.agent.v1.StartUpdateResponseH\x00R\vstartUpdate\x12I\n" +
+	"\vread_update\x18. \x01(\v2&.innkeeper.agent.v1.ReadUpdateResponseH\x00R\n" +
+	"readUpdateB\b\n" +
 	"\x06result\"\xd9\x01\n" +
 	"\n" +
 	"AgentError\x127\n" +
@@ -14272,7 +14728,22 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\x16DownloadBackupResponse\x126\n" +
 	"\x04type\x18\x01 \x01(\x0e2\".innkeeper.agent.v1.BackupFileTypeR\x04type\x12\x17\n" +
 	"\x04size\x18\x02 \x01(\x04H\x00R\x04size\x88\x01\x01B\a\n" +
-	"\x05_size*\xaf\x01\n" +
+	"\x05_size\".\n" +
+	"\x12StartUpdateRequest\x12\x18\n" +
+	"\aversion\x18\x01 \x01(\tR\aversion\"\x15\n" +
+	"\x13StartUpdateResponse\"\x13\n" +
+	"\x11ReadUpdateRequest\"H\n" +
+	"\x12ReadUpdateResponse\x122\n" +
+	"\x06update\x18\x01 \x01(\v2\x1a.innkeeper.agent.v1.UpdateR\x06update\"\xb4\x02\n" +
+	"\x06Update\x12\x18\n" +
+	"\aversion\x18\x01 \x01(\tR\aversion\x12\x16\n" +
+	"\x06before\x18\x02 \x01(\tR\x06before\x122\n" +
+	"\x04step\x18\x03 \x01(\x0e2\x1e.innkeeper.agent.v1.UpdateStepR\x04step\x128\n" +
+	"\x06result\x18\x04 \x01(\x0e2 .innkeeper.agent.v1.UpdateResultR\x06result\x12\x18\n" +
+	"\aproblem\x18\x05 \x01(\tR\aproblem\x129\n" +
+	"\n" +
+	"started_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tstartedAt\x125\n" +
+	"\bended_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\aendedAt*\xaf\x01\n" +
 	"\vObjectState\x12\x1c\n" +
 	"\x18OBJECT_STATE_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18OBJECT_STATE_PROGRESSING\x10\x01\x12\x16\n" +
@@ -14289,7 +14760,21 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\x15BACKUP_FILE_TYPE_FILE\x10\x01\x12\x1b\n" +
 	"\x17BACKUP_FILE_TYPE_FOLDER\x10\x02\x12\x19\n" +
 	"\x15BACKUP_FILE_TYPE_LINK\x10\x03\x12\x1a\n" +
-	"\x16BACKUP_FILE_TYPE_OTHER\x10\x042j\n" +
+	"\x16BACKUP_FILE_TYPE_OTHER\x10\x04*\x9b\x01\n" +
+	"\n" +
+	"UpdateStep\x12\x1b\n" +
+	"\x17UPDATE_STEP_UNSPECIFIED\x10\x00\x12\x14\n" +
+	"\x10UPDATE_STEP_LOOK\x10\x01\x12\x14\n" +
+	"\x10UPDATE_STEP_LOAD\x10\x02\x12\x17\n" +
+	"\x13UPDATE_STEP_INSTALL\x10\x03\x12\x15\n" +
+	"\x11UPDATE_STEP_CHECK\x10\x04\x12\x14\n" +
+	"\x10UPDATE_STEP_BACK\x10\x05*\x9c\x01\n" +
+	"\fUpdateResult\x12\x1d\n" +
+	"\x19UPDATE_RESULT_UNSPECIFIED\x10\x00\x12\x1b\n" +
+	"\x17UPDATE_RESULT_INSTALLED\x10\x01\x12\x19\n" +
+	"\x15UPDATE_RESULT_REFUSED\x10\x02\x12\x1b\n" +
+	"\x17UPDATE_RESULT_WENT_BACK\x10\x03\x12\x18\n" +
+	"\x14UPDATE_RESULT_BROKEN\x10\x042j\n" +
 	"\x11EnrollmentService\x12U\n" +
 	"\x06Enroll\x12!.innkeeper.agent.v1.EnrollRequest\x1a\".innkeeper.agent.v1.EnrollResponse\"\x04\xc8\xf3\x18\x022\xbc\x02\n" +
 	"\fAgentService\x12\\\n" +
@@ -14311,432 +14796,448 @@ func file_innkeeper_agent_v1_agent_proto_rawDescGZIP() []byte {
 	return file_innkeeper_agent_v1_agent_proto_rawDescData
 }
 
-var file_innkeeper_agent_v1_agent_proto_enumTypes = make([]protoimpl.EnumInfo, 8)
-var file_innkeeper_agent_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 168)
+var file_innkeeper_agent_v1_agent_proto_enumTypes = make([]protoimpl.EnumInfo, 10)
+var file_innkeeper_agent_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 173)
 var file_innkeeper_agent_v1_agent_proto_goTypes = []any{
 	(ObjectState)(0),                      // 0: innkeeper.agent.v1.ObjectState
 	(SiteLog)(0),                          // 1: innkeeper.agent.v1.SiteLog
 	(BackupFileType)(0),                   // 2: innkeeper.agent.v1.BackupFileType
-	(ImageUpdate_State)(0),                // 3: innkeeper.agent.v1.ImageUpdate.State
-	(ContainerServiceStatus_State)(0),     // 4: innkeeper.agent.v1.ContainerServiceStatus.State
-	(AgentError_Code)(0),                  // 5: innkeeper.agent.v1.AgentError.Code
-	(ProcessRun_State)(0),                 // 6: innkeeper.agent.v1.ProcessRun.State
-	(WordPressJob_State)(0),               // 7: innkeeper.agent.v1.WordPressJob.State
-	(*EnrollRequest)(nil),                 // 8: innkeeper.agent.v1.EnrollRequest
-	(*EnrollResponse)(nil),                // 9: innkeeper.agent.v1.EnrollResponse
-	(*ConnectRequest)(nil),                // 10: innkeeper.agent.v1.ConnectRequest
-	(*SignInReport)(nil),                  // 11: innkeeper.agent.v1.SignInReport
-	(*SignInAttempts)(nil),                // 12: innkeeper.agent.v1.SignInAttempts
-	(*MetricsReport)(nil),                 // 13: innkeeper.agent.v1.MetricsReport
-	(*SiteCheck)(nil),                     // 14: innkeeper.agent.v1.SiteCheck
-	(*MetricsSample)(nil),                 // 15: innkeeper.agent.v1.MetricsSample
-	(*SiteSample)(nil),                    // 16: innkeeper.agent.v1.SiteSample
-	(*ServerSample)(nil),                  // 17: innkeeper.agent.v1.ServerSample
-	(*DiskSpace)(nil),                     // 18: innkeeper.agent.v1.DiskSpace
-	(*ServiceSample)(nil),                 // 19: innkeeper.agent.v1.ServiceSample
-	(*ProjectSample)(nil),                 // 20: innkeeper.agent.v1.ProjectSample
-	(*DiskUse)(nil),                       // 21: innkeeper.agent.v1.DiskUse
-	(*Hello)(nil),                         // 22: innkeeper.agent.v1.Hello
-	(*Heartbeat)(nil),                     // 23: innkeeper.agent.v1.Heartbeat
-	(*FactsChanged)(nil),                  // 24: innkeeper.agent.v1.FactsChanged
-	(*DesiredAck)(nil),                    // 25: innkeeper.agent.v1.DesiredAck
-	(*ObjectStatus)(nil),                  // 26: innkeeper.agent.v1.ObjectStatus
-	(*EdgeReport)(nil),                    // 27: innkeeper.agent.v1.EdgeReport
-	(*QuotasReport)(nil),                  // 28: innkeeper.agent.v1.QuotasReport
-	(*FirewallReport)(nil),                // 29: innkeeper.agent.v1.FirewallReport
-	(*ContainerAppReport)(nil),            // 30: innkeeper.agent.v1.ContainerAppReport
-	(*ImageUpdate)(nil),                   // 31: innkeeper.agent.v1.ImageUpdate
-	(*ContainerServiceStatus)(nil),        // 32: innkeeper.agent.v1.ContainerServiceStatus
-	(*ConnectResponse)(nil),               // 33: innkeeper.agent.v1.ConnectResponse
-	(*AgentRequest)(nil),                  // 34: innkeeper.agent.v1.AgentRequest
-	(*AgentResponse)(nil),                 // 35: innkeeper.agent.v1.AgentResponse
-	(*AgentError)(nil),                    // 36: innkeeper.agent.v1.AgentError
-	(*ReadSiteLogRequest)(nil),            // 37: innkeeper.agent.v1.ReadSiteLogRequest
-	(*ReadProcessLogRequest)(nil),         // 38: innkeeper.agent.v1.ReadProcessLogRequest
-	(*ReadProcessLogResponse)(nil),        // 39: innkeeper.agent.v1.ReadProcessLogResponse
-	(*ProcessLogLine)(nil),                // 40: innkeeper.agent.v1.ProcessLogLine
-	(*RestartProcessRequest)(nil),         // 41: innkeeper.agent.v1.RestartProcessRequest
-	(*RestartProcessResponse)(nil),        // 42: innkeeper.agent.v1.RestartProcessResponse
-	(*RunProcessRequest)(nil),             // 43: innkeeper.agent.v1.RunProcessRequest
-	(*RunProcessResponse)(nil),            // 44: innkeeper.agent.v1.RunProcessResponse
-	(*ListProcessRunsRequest)(nil),        // 45: innkeeper.agent.v1.ListProcessRunsRequest
-	(*ListProcessRunsResponse)(nil),       // 46: innkeeper.agent.v1.ListProcessRunsResponse
-	(*BuildProcessRequest)(nil),           // 47: innkeeper.agent.v1.BuildProcessRequest
-	(*BuildProcessResponse)(nil),          // 48: innkeeper.agent.v1.BuildProcessResponse
-	(*ReadProcessBuildRequest)(nil),       // 49: innkeeper.agent.v1.ReadProcessBuildRequest
-	(*ReadProcessBuildResponse)(nil),      // 50: innkeeper.agent.v1.ReadProcessBuildResponse
-	(*StopProcessBuildRequest)(nil),       // 51: innkeeper.agent.v1.StopProcessBuildRequest
-	(*StopProcessBuildResponse)(nil),      // 52: innkeeper.agent.v1.StopProcessBuildResponse
-	(*ReadContainerLogRequest)(nil),       // 53: innkeeper.agent.v1.ReadContainerLogRequest
-	(*ReadContainerLogResponse)(nil),      // 54: innkeeper.agent.v1.ReadContainerLogResponse
-	(*RestartContainerAppRequest)(nil),    // 55: innkeeper.agent.v1.RestartContainerAppRequest
-	(*RestartContainerAppResponse)(nil),   // 56: innkeeper.agent.v1.RestartContainerAppResponse
-	(*UpdateContainerImagesRequest)(nil),  // 57: innkeeper.agent.v1.UpdateContainerImagesRequest
-	(*UpdateContainerImagesResponse)(nil), // 58: innkeeper.agent.v1.UpdateContainerImagesResponse
-	(*ReadDiskSpaceRequest)(nil),          // 59: innkeeper.agent.v1.ReadDiskSpaceRequest
-	(*ReadDiskSpaceResponse)(nil),         // 60: innkeeper.agent.v1.ReadDiskSpaceResponse
-	(*ReadVolumeSizesRequest)(nil),        // 61: innkeeper.agent.v1.ReadVolumeSizesRequest
-	(*ReadVolumeSizesResponse)(nil),       // 62: innkeeper.agent.v1.ReadVolumeSizesResponse
-	(*VolumeSize)(nil),                    // 63: innkeeper.agent.v1.VolumeSize
-	(*ProcessRun)(nil),                    // 64: innkeeper.agent.v1.ProcessRun
-	(*ReadDatabaseSizesRequest)(nil),      // 65: innkeeper.agent.v1.ReadDatabaseSizesRequest
-	(*ReadDatabaseSizesResponse)(nil),     // 66: innkeeper.agent.v1.ReadDatabaseSizesResponse
-	(*OpenDatabaseToolRequest)(nil),       // 67: innkeeper.agent.v1.OpenDatabaseToolRequest
-	(*OpenDatabaseToolResponse)(nil),      // 68: innkeeper.agent.v1.OpenDatabaseToolResponse
-	(*ReadWordPressRequest)(nil),          // 69: innkeeper.agent.v1.ReadWordPressRequest
-	(*ReadWordPressResponse)(nil),         // 70: innkeeper.agent.v1.ReadWordPressResponse
-	(*WordPressExtension)(nil),            // 71: innkeeper.agent.v1.WordPressExtension
-	(*WordPressAdministrator)(nil),        // 72: innkeeper.agent.v1.WordPressAdministrator
-	(*SignInWordPressRequest)(nil),        // 73: innkeeper.agent.v1.SignInWordPressRequest
-	(*SignInWordPressResponse)(nil),       // 74: innkeeper.agent.v1.SignInWordPressResponse
-	(*StartWordPressJobRequest)(nil),      // 75: innkeeper.agent.v1.StartWordPressJobRequest
-	(*WordPressUpdate)(nil),               // 76: innkeeper.agent.v1.WordPressUpdate
-	(*WordPressUndo)(nil),                 // 77: innkeeper.agent.v1.WordPressUndo
-	(*WordPressMove)(nil),                 // 78: innkeeper.agent.v1.WordPressMove
-	(*StartWordPressJobResponse)(nil),     // 79: innkeeper.agent.v1.StartWordPressJobResponse
-	(*ReadWordPressJobRequest)(nil),       // 80: innkeeper.agent.v1.ReadWordPressJobRequest
-	(*ReadWordPressJobResponse)(nil),      // 81: innkeeper.agent.v1.ReadWordPressJobResponse
-	(*WordPressJob)(nil),                  // 82: innkeeper.agent.v1.WordPressJob
-	(*OpenTerminalRequest)(nil),           // 83: innkeeper.agent.v1.OpenTerminalRequest
-	(*OpenTerminalResponse)(nil),          // 84: innkeeper.agent.v1.OpenTerminalResponse
-	(*FileRequest)(nil),                   // 85: innkeeper.agent.v1.FileRequest
-	(*FilePath)(nil),                      // 86: innkeeper.agent.v1.FilePath
-	(*RenameFile)(nil),                    // 87: innkeeper.agent.v1.RenameFile
-	(*RemoveFile)(nil),                    // 88: innkeeper.agent.v1.RemoveFile
-	(*ChangeFileMode)(nil),                // 89: innkeeper.agent.v1.ChangeFileMode
-	(*ReadFile)(nil),                      // 90: innkeeper.agent.v1.ReadFile
-	(*WriteFile)(nil),                     // 91: innkeeper.agent.v1.WriteFile
-	(*FileResponse)(nil),                  // 92: innkeeper.agent.v1.FileResponse
-	(*FileEntry)(nil),                     // 93: innkeeper.agent.v1.FileEntry
-	(*TerminalSize)(nil),                  // 94: innkeeper.agent.v1.TerminalSize
-	(*TunnelRequest)(nil),                 // 95: innkeeper.agent.v1.TunnelRequest
-	(*TunnelResponse)(nil),                // 96: innkeeper.agent.v1.TunnelResponse
-	(*TunnelEnd)(nil),                     // 97: innkeeper.agent.v1.TunnelEnd
-	(*DatabaseSize)(nil),                  // 98: innkeeper.agent.v1.DatabaseSize
-	(*ReadSiteLogResponse)(nil),           // 99: innkeeper.agent.v1.ReadSiteLogResponse
-	(*DesiredState)(nil),                  // 100: innkeeper.agent.v1.DesiredState
-	(*DesiredObject)(nil),                 // 101: innkeeper.agent.v1.DesiredObject
-	(*AccountSpec)(nil),                   // 102: innkeeper.agent.v1.AccountSpec
-	(*SshKey)(nil),                        // 103: innkeeper.agent.v1.SshKey
-	(*QuotasSpec)(nil),                    // 104: innkeeper.agent.v1.QuotasSpec
-	(*RestartNodeRequest)(nil),            // 105: innkeeper.agent.v1.RestartNodeRequest
-	(*RestartNodeResponse)(nil),           // 106: innkeeper.agent.v1.RestartNodeResponse
-	(*EmptyPageCacheRequest)(nil),         // 107: innkeeper.agent.v1.EmptyPageCacheRequest
-	(*EmptyPageCacheResponse)(nil),        // 108: innkeeper.agent.v1.EmptyPageCacheResponse
-	(*FirewallSpec)(nil),                  // 109: innkeeper.agent.v1.FirewallSpec
-	(*GuardSpec)(nil),                     // 110: innkeeper.agent.v1.GuardSpec
-	(*GuardBan)(nil),                      // 111: innkeeper.agent.v1.GuardBan
-	(*FirewallPort)(nil),                  // 112: innkeeper.agent.v1.FirewallPort
-	(*TryFirewallRequest)(nil),            // 113: innkeeper.agent.v1.TryFirewallRequest
-	(*TryFirewallResponse)(nil),           // 114: innkeeper.agent.v1.TryFirewallResponse
-	(*EndFirewallTrialRequest)(nil),       // 115: innkeeper.agent.v1.EndFirewallTrialRequest
-	(*EndFirewallTrialResponse)(nil),      // 116: innkeeper.agent.v1.EndFirewallTrialResponse
-	(*ReadListenersRequest)(nil),          // 117: innkeeper.agent.v1.ReadListenersRequest
-	(*ReadListenersResponse)(nil),         // 118: innkeeper.agent.v1.ReadListenersResponse
-	(*EdgeSpec)(nil),                      // 119: innkeeper.agent.v1.EdgeSpec
-	(*SiteSpec)(nil),                      // 120: innkeeper.agent.v1.SiteSpec
-	(*SitePathRoute)(nil),                 // 121: innkeeper.agent.v1.SitePathRoute
-	(*PhpSpec)(nil),                       // 122: innkeeper.agent.v1.PhpSpec
-	(*SiteDomain)(nil),                    // 123: innkeeper.agent.v1.SiteDomain
-	(*DatabaseSpec)(nil),                  // 124: innkeeper.agent.v1.DatabaseSpec
-	(*DatabaseUserSpec)(nil),              // 125: innkeeper.agent.v1.DatabaseUserSpec
-	(*DatabaseToolsSpec)(nil),             // 126: innkeeper.agent.v1.DatabaseToolsSpec
-	(*ProcessSpec)(nil),                   // 127: innkeeper.agent.v1.ProcessSpec
-	(*EnvironmentEntry)(nil),              // 128: innkeeper.agent.v1.EnvironmentEntry
-	(*SealedValue)(nil),                   // 129: innkeeper.agent.v1.SealedValue
-	(*AppInstallationSpec)(nil),           // 130: innkeeper.agent.v1.AppInstallationSpec
-	(*WordPressInstallation)(nil),         // 131: innkeeper.agent.v1.WordPressInstallation
-	(*LaravelInstallation)(nil),           // 132: innkeeper.agent.v1.LaravelInstallation
-	(*ContainerAppSpec)(nil),              // 133: innkeeper.agent.v1.ContainerAppSpec
-	(*ContainerServiceSpec)(nil),          // 134: innkeeper.agent.v1.ContainerServiceSpec
-	(*StringList)(nil),                    // 135: innkeeper.agent.v1.StringList
-	(*ContainerVariable)(nil),             // 136: innkeeper.agent.v1.ContainerVariable
-	(*ContainerPort)(nil),                 // 137: innkeeper.agent.v1.ContainerPort
-	(*ContainerMount)(nil),                // 138: innkeeper.agent.v1.ContainerMount
-	(*ContainerFile)(nil),                 // 139: innkeeper.agent.v1.ContainerFile
-	(*ContainerDependency)(nil),           // 140: innkeeper.agent.v1.ContainerDependency
-	(*ContainerHealthCheck)(nil),          // 141: innkeeper.agent.v1.ContainerHealthCheck
-	(*RegistryLoginSpec)(nil),             // 142: innkeeper.agent.v1.RegistryLoginSpec
-	(*DatabaseGrantSpec)(nil),             // 143: innkeeper.agent.v1.DatabaseGrantSpec
-	(*AccountLimits)(nil),                 // 144: innkeeper.agent.v1.AccountLimits
-	(*Welcome)(nil),                       // 145: innkeeper.agent.v1.Welcome
-	(*RenewCertificateRequest)(nil),       // 146: innkeeper.agent.v1.RenewCertificateRequest
-	(*RenewCertificateResponse)(nil),      // 147: innkeeper.agent.v1.RenewCertificateResponse
-	(*BackupPlace)(nil),                   // 148: innkeeper.agent.v1.BackupPlace
-	(*S3BackupPlace)(nil),                 // 149: innkeeper.agent.v1.S3BackupPlace
-	(*TryBackupPlaceRequest)(nil),         // 150: innkeeper.agent.v1.TryBackupPlaceRequest
-	(*TryBackupPlaceResponse)(nil),        // 151: innkeeper.agent.v1.TryBackupPlaceResponse
-	(*StartBackupRequest)(nil),            // 152: innkeeper.agent.v1.StartBackupRequest
-	(*BackupRetention)(nil),               // 153: innkeeper.agent.v1.BackupRetention
-	(*StartBackupResponse)(nil),           // 154: innkeeper.agent.v1.StartBackupResponse
-	(*StartOwnBackupRequest)(nil),         // 155: innkeeper.agent.v1.StartOwnBackupRequest
-	(*ReadBackupRequest)(nil),             // 156: innkeeper.agent.v1.ReadBackupRequest
-	(*ReadBackupResponse)(nil),            // 157: innkeeper.agent.v1.ReadBackupResponse
-	(*BackupResult)(nil),                  // 158: innkeeper.agent.v1.BackupResult
-	(*SnapshotList)(nil),                  // 159: innkeeper.agent.v1.SnapshotList
-	(*BackupSource)(nil),                  // 160: innkeeper.agent.v1.BackupSource
-	(*ListBackupFilesRequest)(nil),        // 161: innkeeper.agent.v1.ListBackupFilesRequest
-	(*ListBackupFilesResponse)(nil),       // 162: innkeeper.agent.v1.ListBackupFilesResponse
-	(*BackupFile)(nil),                    // 163: innkeeper.agent.v1.BackupFile
-	(*StartRestoreRequest)(nil),           // 164: innkeeper.agent.v1.StartRestoreRequest
-	(*RestoreItem)(nil),                   // 165: innkeeper.agent.v1.RestoreItem
-	(*RestoreDatabase)(nil),               // 166: innkeeper.agent.v1.RestoreDatabase
-	(*StartRestoreResponse)(nil),          // 167: innkeeper.agent.v1.StartRestoreResponse
-	(*ReadRestoreRequest)(nil),            // 168: innkeeper.agent.v1.ReadRestoreRequest
-	(*ReadRestoreResponse)(nil),           // 169: innkeeper.agent.v1.ReadRestoreResponse
-	(*RestoreResult)(nil),                 // 170: innkeeper.agent.v1.RestoreResult
-	(*DeleteRepositoryRequest)(nil),       // 171: innkeeper.agent.v1.DeleteRepositoryRequest
-	(*DeleteRepositoryResponse)(nil),      // 172: innkeeper.agent.v1.DeleteRepositoryResponse
-	(*DownloadBackupRequest)(nil),         // 173: innkeeper.agent.v1.DownloadBackupRequest
-	(*BackupDatabase)(nil),                // 174: innkeeper.agent.v1.BackupDatabase
-	(*DownloadBackupResponse)(nil),        // 175: innkeeper.agent.v1.DownloadBackupResponse
-	(*v1.NodeFacts)(nil),                  // 176: innkeeper.node.v1.NodeFacts
-	(*timestamppb.Timestamp)(nil),         // 177: google.protobuf.Timestamp
-	(*durationpb.Duration)(nil),           // 178: google.protobuf.Duration
-	(v1.ServerService)(0),                 // 179: innkeeper.node.v1.ServerService
-	(*v1.EdgeCertificate)(nil),            // 180: innkeeper.node.v1.EdgeCertificate
-	(*v11.Listener)(nil),                  // 181: innkeeper.firewall.v1.Listener
-	(v11.Protocol)(0),                     // 182: innkeeper.firewall.v1.Protocol
+	(UpdateStep)(0),                       // 3: innkeeper.agent.v1.UpdateStep
+	(UpdateResult)(0),                     // 4: innkeeper.agent.v1.UpdateResult
+	(ImageUpdate_State)(0),                // 5: innkeeper.agent.v1.ImageUpdate.State
+	(ContainerServiceStatus_State)(0),     // 6: innkeeper.agent.v1.ContainerServiceStatus.State
+	(AgentError_Code)(0),                  // 7: innkeeper.agent.v1.AgentError.Code
+	(ProcessRun_State)(0),                 // 8: innkeeper.agent.v1.ProcessRun.State
+	(WordPressJob_State)(0),               // 9: innkeeper.agent.v1.WordPressJob.State
+	(*EnrollRequest)(nil),                 // 10: innkeeper.agent.v1.EnrollRequest
+	(*EnrollResponse)(nil),                // 11: innkeeper.agent.v1.EnrollResponse
+	(*ConnectRequest)(nil),                // 12: innkeeper.agent.v1.ConnectRequest
+	(*SignInReport)(nil),                  // 13: innkeeper.agent.v1.SignInReport
+	(*SignInAttempts)(nil),                // 14: innkeeper.agent.v1.SignInAttempts
+	(*MetricsReport)(nil),                 // 15: innkeeper.agent.v1.MetricsReport
+	(*SiteCheck)(nil),                     // 16: innkeeper.agent.v1.SiteCheck
+	(*MetricsSample)(nil),                 // 17: innkeeper.agent.v1.MetricsSample
+	(*SiteSample)(nil),                    // 18: innkeeper.agent.v1.SiteSample
+	(*ServerSample)(nil),                  // 19: innkeeper.agent.v1.ServerSample
+	(*DiskSpace)(nil),                     // 20: innkeeper.agent.v1.DiskSpace
+	(*ServiceSample)(nil),                 // 21: innkeeper.agent.v1.ServiceSample
+	(*ProjectSample)(nil),                 // 22: innkeeper.agent.v1.ProjectSample
+	(*DiskUse)(nil),                       // 23: innkeeper.agent.v1.DiskUse
+	(*Hello)(nil),                         // 24: innkeeper.agent.v1.Hello
+	(*Heartbeat)(nil),                     // 25: innkeeper.agent.v1.Heartbeat
+	(*FactsChanged)(nil),                  // 26: innkeeper.agent.v1.FactsChanged
+	(*DesiredAck)(nil),                    // 27: innkeeper.agent.v1.DesiredAck
+	(*ObjectStatus)(nil),                  // 28: innkeeper.agent.v1.ObjectStatus
+	(*EdgeReport)(nil),                    // 29: innkeeper.agent.v1.EdgeReport
+	(*QuotasReport)(nil),                  // 30: innkeeper.agent.v1.QuotasReport
+	(*FirewallReport)(nil),                // 31: innkeeper.agent.v1.FirewallReport
+	(*ContainerAppReport)(nil),            // 32: innkeeper.agent.v1.ContainerAppReport
+	(*ImageUpdate)(nil),                   // 33: innkeeper.agent.v1.ImageUpdate
+	(*ContainerServiceStatus)(nil),        // 34: innkeeper.agent.v1.ContainerServiceStatus
+	(*ConnectResponse)(nil),               // 35: innkeeper.agent.v1.ConnectResponse
+	(*AgentRequest)(nil),                  // 36: innkeeper.agent.v1.AgentRequest
+	(*AgentResponse)(nil),                 // 37: innkeeper.agent.v1.AgentResponse
+	(*AgentError)(nil),                    // 38: innkeeper.agent.v1.AgentError
+	(*ReadSiteLogRequest)(nil),            // 39: innkeeper.agent.v1.ReadSiteLogRequest
+	(*ReadProcessLogRequest)(nil),         // 40: innkeeper.agent.v1.ReadProcessLogRequest
+	(*ReadProcessLogResponse)(nil),        // 41: innkeeper.agent.v1.ReadProcessLogResponse
+	(*ProcessLogLine)(nil),                // 42: innkeeper.agent.v1.ProcessLogLine
+	(*RestartProcessRequest)(nil),         // 43: innkeeper.agent.v1.RestartProcessRequest
+	(*RestartProcessResponse)(nil),        // 44: innkeeper.agent.v1.RestartProcessResponse
+	(*RunProcessRequest)(nil),             // 45: innkeeper.agent.v1.RunProcessRequest
+	(*RunProcessResponse)(nil),            // 46: innkeeper.agent.v1.RunProcessResponse
+	(*ListProcessRunsRequest)(nil),        // 47: innkeeper.agent.v1.ListProcessRunsRequest
+	(*ListProcessRunsResponse)(nil),       // 48: innkeeper.agent.v1.ListProcessRunsResponse
+	(*BuildProcessRequest)(nil),           // 49: innkeeper.agent.v1.BuildProcessRequest
+	(*BuildProcessResponse)(nil),          // 50: innkeeper.agent.v1.BuildProcessResponse
+	(*ReadProcessBuildRequest)(nil),       // 51: innkeeper.agent.v1.ReadProcessBuildRequest
+	(*ReadProcessBuildResponse)(nil),      // 52: innkeeper.agent.v1.ReadProcessBuildResponse
+	(*StopProcessBuildRequest)(nil),       // 53: innkeeper.agent.v1.StopProcessBuildRequest
+	(*StopProcessBuildResponse)(nil),      // 54: innkeeper.agent.v1.StopProcessBuildResponse
+	(*ReadContainerLogRequest)(nil),       // 55: innkeeper.agent.v1.ReadContainerLogRequest
+	(*ReadContainerLogResponse)(nil),      // 56: innkeeper.agent.v1.ReadContainerLogResponse
+	(*RestartContainerAppRequest)(nil),    // 57: innkeeper.agent.v1.RestartContainerAppRequest
+	(*RestartContainerAppResponse)(nil),   // 58: innkeeper.agent.v1.RestartContainerAppResponse
+	(*UpdateContainerImagesRequest)(nil),  // 59: innkeeper.agent.v1.UpdateContainerImagesRequest
+	(*UpdateContainerImagesResponse)(nil), // 60: innkeeper.agent.v1.UpdateContainerImagesResponse
+	(*ReadDiskSpaceRequest)(nil),          // 61: innkeeper.agent.v1.ReadDiskSpaceRequest
+	(*ReadDiskSpaceResponse)(nil),         // 62: innkeeper.agent.v1.ReadDiskSpaceResponse
+	(*ReadVolumeSizesRequest)(nil),        // 63: innkeeper.agent.v1.ReadVolumeSizesRequest
+	(*ReadVolumeSizesResponse)(nil),       // 64: innkeeper.agent.v1.ReadVolumeSizesResponse
+	(*VolumeSize)(nil),                    // 65: innkeeper.agent.v1.VolumeSize
+	(*ProcessRun)(nil),                    // 66: innkeeper.agent.v1.ProcessRun
+	(*ReadDatabaseSizesRequest)(nil),      // 67: innkeeper.agent.v1.ReadDatabaseSizesRequest
+	(*ReadDatabaseSizesResponse)(nil),     // 68: innkeeper.agent.v1.ReadDatabaseSizesResponse
+	(*OpenDatabaseToolRequest)(nil),       // 69: innkeeper.agent.v1.OpenDatabaseToolRequest
+	(*OpenDatabaseToolResponse)(nil),      // 70: innkeeper.agent.v1.OpenDatabaseToolResponse
+	(*ReadWordPressRequest)(nil),          // 71: innkeeper.agent.v1.ReadWordPressRequest
+	(*ReadWordPressResponse)(nil),         // 72: innkeeper.agent.v1.ReadWordPressResponse
+	(*WordPressExtension)(nil),            // 73: innkeeper.agent.v1.WordPressExtension
+	(*WordPressAdministrator)(nil),        // 74: innkeeper.agent.v1.WordPressAdministrator
+	(*SignInWordPressRequest)(nil),        // 75: innkeeper.agent.v1.SignInWordPressRequest
+	(*SignInWordPressResponse)(nil),       // 76: innkeeper.agent.v1.SignInWordPressResponse
+	(*StartWordPressJobRequest)(nil),      // 77: innkeeper.agent.v1.StartWordPressJobRequest
+	(*WordPressUpdate)(nil),               // 78: innkeeper.agent.v1.WordPressUpdate
+	(*WordPressUndo)(nil),                 // 79: innkeeper.agent.v1.WordPressUndo
+	(*WordPressMove)(nil),                 // 80: innkeeper.agent.v1.WordPressMove
+	(*StartWordPressJobResponse)(nil),     // 81: innkeeper.agent.v1.StartWordPressJobResponse
+	(*ReadWordPressJobRequest)(nil),       // 82: innkeeper.agent.v1.ReadWordPressJobRequest
+	(*ReadWordPressJobResponse)(nil),      // 83: innkeeper.agent.v1.ReadWordPressJobResponse
+	(*WordPressJob)(nil),                  // 84: innkeeper.agent.v1.WordPressJob
+	(*OpenTerminalRequest)(nil),           // 85: innkeeper.agent.v1.OpenTerminalRequest
+	(*OpenTerminalResponse)(nil),          // 86: innkeeper.agent.v1.OpenTerminalResponse
+	(*FileRequest)(nil),                   // 87: innkeeper.agent.v1.FileRequest
+	(*FilePath)(nil),                      // 88: innkeeper.agent.v1.FilePath
+	(*RenameFile)(nil),                    // 89: innkeeper.agent.v1.RenameFile
+	(*RemoveFile)(nil),                    // 90: innkeeper.agent.v1.RemoveFile
+	(*ChangeFileMode)(nil),                // 91: innkeeper.agent.v1.ChangeFileMode
+	(*ReadFile)(nil),                      // 92: innkeeper.agent.v1.ReadFile
+	(*WriteFile)(nil),                     // 93: innkeeper.agent.v1.WriteFile
+	(*FileResponse)(nil),                  // 94: innkeeper.agent.v1.FileResponse
+	(*FileEntry)(nil),                     // 95: innkeeper.agent.v1.FileEntry
+	(*TerminalSize)(nil),                  // 96: innkeeper.agent.v1.TerminalSize
+	(*TunnelRequest)(nil),                 // 97: innkeeper.agent.v1.TunnelRequest
+	(*TunnelResponse)(nil),                // 98: innkeeper.agent.v1.TunnelResponse
+	(*TunnelEnd)(nil),                     // 99: innkeeper.agent.v1.TunnelEnd
+	(*DatabaseSize)(nil),                  // 100: innkeeper.agent.v1.DatabaseSize
+	(*ReadSiteLogResponse)(nil),           // 101: innkeeper.agent.v1.ReadSiteLogResponse
+	(*DesiredState)(nil),                  // 102: innkeeper.agent.v1.DesiredState
+	(*DesiredObject)(nil),                 // 103: innkeeper.agent.v1.DesiredObject
+	(*AccountSpec)(nil),                   // 104: innkeeper.agent.v1.AccountSpec
+	(*SshKey)(nil),                        // 105: innkeeper.agent.v1.SshKey
+	(*QuotasSpec)(nil),                    // 106: innkeeper.agent.v1.QuotasSpec
+	(*RestartNodeRequest)(nil),            // 107: innkeeper.agent.v1.RestartNodeRequest
+	(*RestartNodeResponse)(nil),           // 108: innkeeper.agent.v1.RestartNodeResponse
+	(*EmptyPageCacheRequest)(nil),         // 109: innkeeper.agent.v1.EmptyPageCacheRequest
+	(*EmptyPageCacheResponse)(nil),        // 110: innkeeper.agent.v1.EmptyPageCacheResponse
+	(*FirewallSpec)(nil),                  // 111: innkeeper.agent.v1.FirewallSpec
+	(*GuardSpec)(nil),                     // 112: innkeeper.agent.v1.GuardSpec
+	(*GuardBan)(nil),                      // 113: innkeeper.agent.v1.GuardBan
+	(*FirewallPort)(nil),                  // 114: innkeeper.agent.v1.FirewallPort
+	(*TryFirewallRequest)(nil),            // 115: innkeeper.agent.v1.TryFirewallRequest
+	(*TryFirewallResponse)(nil),           // 116: innkeeper.agent.v1.TryFirewallResponse
+	(*EndFirewallTrialRequest)(nil),       // 117: innkeeper.agent.v1.EndFirewallTrialRequest
+	(*EndFirewallTrialResponse)(nil),      // 118: innkeeper.agent.v1.EndFirewallTrialResponse
+	(*ReadListenersRequest)(nil),          // 119: innkeeper.agent.v1.ReadListenersRequest
+	(*ReadListenersResponse)(nil),         // 120: innkeeper.agent.v1.ReadListenersResponse
+	(*EdgeSpec)(nil),                      // 121: innkeeper.agent.v1.EdgeSpec
+	(*SiteSpec)(nil),                      // 122: innkeeper.agent.v1.SiteSpec
+	(*SitePathRoute)(nil),                 // 123: innkeeper.agent.v1.SitePathRoute
+	(*PhpSpec)(nil),                       // 124: innkeeper.agent.v1.PhpSpec
+	(*SiteDomain)(nil),                    // 125: innkeeper.agent.v1.SiteDomain
+	(*DatabaseSpec)(nil),                  // 126: innkeeper.agent.v1.DatabaseSpec
+	(*DatabaseUserSpec)(nil),              // 127: innkeeper.agent.v1.DatabaseUserSpec
+	(*DatabaseToolsSpec)(nil),             // 128: innkeeper.agent.v1.DatabaseToolsSpec
+	(*ProcessSpec)(nil),                   // 129: innkeeper.agent.v1.ProcessSpec
+	(*EnvironmentEntry)(nil),              // 130: innkeeper.agent.v1.EnvironmentEntry
+	(*SealedValue)(nil),                   // 131: innkeeper.agent.v1.SealedValue
+	(*AppInstallationSpec)(nil),           // 132: innkeeper.agent.v1.AppInstallationSpec
+	(*WordPressInstallation)(nil),         // 133: innkeeper.agent.v1.WordPressInstallation
+	(*LaravelInstallation)(nil),           // 134: innkeeper.agent.v1.LaravelInstallation
+	(*ContainerAppSpec)(nil),              // 135: innkeeper.agent.v1.ContainerAppSpec
+	(*ContainerServiceSpec)(nil),          // 136: innkeeper.agent.v1.ContainerServiceSpec
+	(*StringList)(nil),                    // 137: innkeeper.agent.v1.StringList
+	(*ContainerVariable)(nil),             // 138: innkeeper.agent.v1.ContainerVariable
+	(*ContainerPort)(nil),                 // 139: innkeeper.agent.v1.ContainerPort
+	(*ContainerMount)(nil),                // 140: innkeeper.agent.v1.ContainerMount
+	(*ContainerFile)(nil),                 // 141: innkeeper.agent.v1.ContainerFile
+	(*ContainerDependency)(nil),           // 142: innkeeper.agent.v1.ContainerDependency
+	(*ContainerHealthCheck)(nil),          // 143: innkeeper.agent.v1.ContainerHealthCheck
+	(*RegistryLoginSpec)(nil),             // 144: innkeeper.agent.v1.RegistryLoginSpec
+	(*DatabaseGrantSpec)(nil),             // 145: innkeeper.agent.v1.DatabaseGrantSpec
+	(*AccountLimits)(nil),                 // 146: innkeeper.agent.v1.AccountLimits
+	(*Welcome)(nil),                       // 147: innkeeper.agent.v1.Welcome
+	(*RenewCertificateRequest)(nil),       // 148: innkeeper.agent.v1.RenewCertificateRequest
+	(*RenewCertificateResponse)(nil),      // 149: innkeeper.agent.v1.RenewCertificateResponse
+	(*BackupPlace)(nil),                   // 150: innkeeper.agent.v1.BackupPlace
+	(*S3BackupPlace)(nil),                 // 151: innkeeper.agent.v1.S3BackupPlace
+	(*TryBackupPlaceRequest)(nil),         // 152: innkeeper.agent.v1.TryBackupPlaceRequest
+	(*TryBackupPlaceResponse)(nil),        // 153: innkeeper.agent.v1.TryBackupPlaceResponse
+	(*StartBackupRequest)(nil),            // 154: innkeeper.agent.v1.StartBackupRequest
+	(*BackupRetention)(nil),               // 155: innkeeper.agent.v1.BackupRetention
+	(*StartBackupResponse)(nil),           // 156: innkeeper.agent.v1.StartBackupResponse
+	(*StartOwnBackupRequest)(nil),         // 157: innkeeper.agent.v1.StartOwnBackupRequest
+	(*ReadBackupRequest)(nil),             // 158: innkeeper.agent.v1.ReadBackupRequest
+	(*ReadBackupResponse)(nil),            // 159: innkeeper.agent.v1.ReadBackupResponse
+	(*BackupResult)(nil),                  // 160: innkeeper.agent.v1.BackupResult
+	(*SnapshotList)(nil),                  // 161: innkeeper.agent.v1.SnapshotList
+	(*BackupSource)(nil),                  // 162: innkeeper.agent.v1.BackupSource
+	(*ListBackupFilesRequest)(nil),        // 163: innkeeper.agent.v1.ListBackupFilesRequest
+	(*ListBackupFilesResponse)(nil),       // 164: innkeeper.agent.v1.ListBackupFilesResponse
+	(*BackupFile)(nil),                    // 165: innkeeper.agent.v1.BackupFile
+	(*StartRestoreRequest)(nil),           // 166: innkeeper.agent.v1.StartRestoreRequest
+	(*RestoreItem)(nil),                   // 167: innkeeper.agent.v1.RestoreItem
+	(*RestoreDatabase)(nil),               // 168: innkeeper.agent.v1.RestoreDatabase
+	(*StartRestoreResponse)(nil),          // 169: innkeeper.agent.v1.StartRestoreResponse
+	(*ReadRestoreRequest)(nil),            // 170: innkeeper.agent.v1.ReadRestoreRequest
+	(*ReadRestoreResponse)(nil),           // 171: innkeeper.agent.v1.ReadRestoreResponse
+	(*RestoreResult)(nil),                 // 172: innkeeper.agent.v1.RestoreResult
+	(*DeleteRepositoryRequest)(nil),       // 173: innkeeper.agent.v1.DeleteRepositoryRequest
+	(*DeleteRepositoryResponse)(nil),      // 174: innkeeper.agent.v1.DeleteRepositoryResponse
+	(*DownloadBackupRequest)(nil),         // 175: innkeeper.agent.v1.DownloadBackupRequest
+	(*BackupDatabase)(nil),                // 176: innkeeper.agent.v1.BackupDatabase
+	(*DownloadBackupResponse)(nil),        // 177: innkeeper.agent.v1.DownloadBackupResponse
+	(*StartUpdateRequest)(nil),            // 178: innkeeper.agent.v1.StartUpdateRequest
+	(*StartUpdateResponse)(nil),           // 179: innkeeper.agent.v1.StartUpdateResponse
+	(*ReadUpdateRequest)(nil),             // 180: innkeeper.agent.v1.ReadUpdateRequest
+	(*ReadUpdateResponse)(nil),            // 181: innkeeper.agent.v1.ReadUpdateResponse
+	(*Update)(nil),                        // 182: innkeeper.agent.v1.Update
+	(*v1.NodeFacts)(nil),                  // 183: innkeeper.node.v1.NodeFacts
+	(*timestamppb.Timestamp)(nil),         // 184: google.protobuf.Timestamp
+	(*durationpb.Duration)(nil),           // 185: google.protobuf.Duration
+	(v1.ServerService)(0),                 // 186: innkeeper.node.v1.ServerService
+	(*v1.EdgeCertificate)(nil),            // 187: innkeeper.node.v1.EdgeCertificate
+	(*v11.Listener)(nil),                  // 188: innkeeper.firewall.v1.Listener
+	(v11.Protocol)(0),                     // 189: innkeeper.firewall.v1.Protocol
 }
 var file_innkeeper_agent_v1_agent_proto_depIdxs = []int32{
-	176, // 0: innkeeper.agent.v1.EnrollRequest.facts:type_name -> innkeeper.node.v1.NodeFacts
-	22,  // 1: innkeeper.agent.v1.ConnectRequest.hello:type_name -> innkeeper.agent.v1.Hello
-	23,  // 2: innkeeper.agent.v1.ConnectRequest.heartbeat:type_name -> innkeeper.agent.v1.Heartbeat
-	24,  // 3: innkeeper.agent.v1.ConnectRequest.facts_changed:type_name -> innkeeper.agent.v1.FactsChanged
-	25,  // 4: innkeeper.agent.v1.ConnectRequest.desired_ack:type_name -> innkeeper.agent.v1.DesiredAck
-	26,  // 5: innkeeper.agent.v1.ConnectRequest.object_status:type_name -> innkeeper.agent.v1.ObjectStatus
-	35,  // 6: innkeeper.agent.v1.ConnectRequest.response:type_name -> innkeeper.agent.v1.AgentResponse
-	13,  // 7: innkeeper.agent.v1.ConnectRequest.metrics:type_name -> innkeeper.agent.v1.MetricsReport
-	11,  // 8: innkeeper.agent.v1.ConnectRequest.sign_ins:type_name -> innkeeper.agent.v1.SignInReport
-	12,  // 9: innkeeper.agent.v1.SignInReport.attempts:type_name -> innkeeper.agent.v1.SignInAttempts
-	15,  // 10: innkeeper.agent.v1.MetricsReport.samples:type_name -> innkeeper.agent.v1.MetricsSample
-	14,  // 11: innkeeper.agent.v1.MetricsReport.site_checks:type_name -> innkeeper.agent.v1.SiteCheck
-	177, // 12: innkeeper.agent.v1.SiteCheck.at:type_name -> google.protobuf.Timestamp
-	178, // 13: innkeeper.agent.v1.SiteCheck.took:type_name -> google.protobuf.Duration
-	177, // 14: innkeeper.agent.v1.MetricsSample.at:type_name -> google.protobuf.Timestamp
-	178, // 15: innkeeper.agent.v1.MetricsSample.measured:type_name -> google.protobuf.Duration
-	17,  // 16: innkeeper.agent.v1.MetricsSample.server:type_name -> innkeeper.agent.v1.ServerSample
-	20,  // 17: innkeeper.agent.v1.MetricsSample.projects:type_name -> innkeeper.agent.v1.ProjectSample
-	16,  // 18: innkeeper.agent.v1.MetricsSample.sites:type_name -> innkeeper.agent.v1.SiteSample
-	18,  // 19: innkeeper.agent.v1.ServerSample.disks:type_name -> innkeeper.agent.v1.DiskSpace
-	19,  // 20: innkeeper.agent.v1.ServerSample.services:type_name -> innkeeper.agent.v1.ServiceSample
-	179, // 21: innkeeper.agent.v1.ServiceSample.service:type_name -> innkeeper.node.v1.ServerService
-	178, // 22: innkeeper.agent.v1.ProjectSample.cpu:type_name -> google.protobuf.Duration
-	21,  // 23: innkeeper.agent.v1.ProjectSample.disk:type_name -> innkeeper.agent.v1.DiskUse
-	176, // 24: innkeeper.agent.v1.Hello.facts:type_name -> innkeeper.node.v1.NodeFacts
-	176, // 25: innkeeper.agent.v1.FactsChanged.facts:type_name -> innkeeper.node.v1.NodeFacts
+	183, // 0: innkeeper.agent.v1.EnrollRequest.facts:type_name -> innkeeper.node.v1.NodeFacts
+	24,  // 1: innkeeper.agent.v1.ConnectRequest.hello:type_name -> innkeeper.agent.v1.Hello
+	25,  // 2: innkeeper.agent.v1.ConnectRequest.heartbeat:type_name -> innkeeper.agent.v1.Heartbeat
+	26,  // 3: innkeeper.agent.v1.ConnectRequest.facts_changed:type_name -> innkeeper.agent.v1.FactsChanged
+	27,  // 4: innkeeper.agent.v1.ConnectRequest.desired_ack:type_name -> innkeeper.agent.v1.DesiredAck
+	28,  // 5: innkeeper.agent.v1.ConnectRequest.object_status:type_name -> innkeeper.agent.v1.ObjectStatus
+	37,  // 6: innkeeper.agent.v1.ConnectRequest.response:type_name -> innkeeper.agent.v1.AgentResponse
+	15,  // 7: innkeeper.agent.v1.ConnectRequest.metrics:type_name -> innkeeper.agent.v1.MetricsReport
+	13,  // 8: innkeeper.agent.v1.ConnectRequest.sign_ins:type_name -> innkeeper.agent.v1.SignInReport
+	14,  // 9: innkeeper.agent.v1.SignInReport.attempts:type_name -> innkeeper.agent.v1.SignInAttempts
+	17,  // 10: innkeeper.agent.v1.MetricsReport.samples:type_name -> innkeeper.agent.v1.MetricsSample
+	16,  // 11: innkeeper.agent.v1.MetricsReport.site_checks:type_name -> innkeeper.agent.v1.SiteCheck
+	184, // 12: innkeeper.agent.v1.SiteCheck.at:type_name -> google.protobuf.Timestamp
+	185, // 13: innkeeper.agent.v1.SiteCheck.took:type_name -> google.protobuf.Duration
+	184, // 14: innkeeper.agent.v1.MetricsSample.at:type_name -> google.protobuf.Timestamp
+	185, // 15: innkeeper.agent.v1.MetricsSample.measured:type_name -> google.protobuf.Duration
+	19,  // 16: innkeeper.agent.v1.MetricsSample.server:type_name -> innkeeper.agent.v1.ServerSample
+	22,  // 17: innkeeper.agent.v1.MetricsSample.projects:type_name -> innkeeper.agent.v1.ProjectSample
+	18,  // 18: innkeeper.agent.v1.MetricsSample.sites:type_name -> innkeeper.agent.v1.SiteSample
+	20,  // 19: innkeeper.agent.v1.ServerSample.disks:type_name -> innkeeper.agent.v1.DiskSpace
+	21,  // 20: innkeeper.agent.v1.ServerSample.services:type_name -> innkeeper.agent.v1.ServiceSample
+	186, // 21: innkeeper.agent.v1.ServiceSample.service:type_name -> innkeeper.node.v1.ServerService
+	185, // 22: innkeeper.agent.v1.ProjectSample.cpu:type_name -> google.protobuf.Duration
+	23,  // 23: innkeeper.agent.v1.ProjectSample.disk:type_name -> innkeeper.agent.v1.DiskUse
+	183, // 24: innkeeper.agent.v1.Hello.facts:type_name -> innkeeper.node.v1.NodeFacts
+	183, // 25: innkeeper.agent.v1.FactsChanged.facts:type_name -> innkeeper.node.v1.NodeFacts
 	0,   // 26: innkeeper.agent.v1.ObjectStatus.state:type_name -> innkeeper.agent.v1.ObjectState
-	27,  // 27: innkeeper.agent.v1.ObjectStatus.edge:type_name -> innkeeper.agent.v1.EdgeReport
-	30,  // 28: innkeeper.agent.v1.ObjectStatus.container_app:type_name -> innkeeper.agent.v1.ContainerAppReport
-	29,  // 29: innkeeper.agent.v1.ObjectStatus.firewall:type_name -> innkeeper.agent.v1.FirewallReport
-	28,  // 30: innkeeper.agent.v1.ObjectStatus.quotas:type_name -> innkeeper.agent.v1.QuotasReport
-	180, // 31: innkeeper.agent.v1.EdgeReport.certificates:type_name -> innkeeper.node.v1.EdgeCertificate
-	112, // 32: innkeeper.agent.v1.FirewallReport.other_closed:type_name -> innkeeper.agent.v1.FirewallPort
-	181, // 33: innkeeper.agent.v1.FirewallReport.listeners:type_name -> innkeeper.firewall.v1.Listener
-	32,  // 34: innkeeper.agent.v1.ContainerAppReport.services:type_name -> innkeeper.agent.v1.ContainerServiceStatus
-	31,  // 35: innkeeper.agent.v1.ContainerAppReport.image_update:type_name -> innkeeper.agent.v1.ImageUpdate
-	3,   // 36: innkeeper.agent.v1.ImageUpdate.state:type_name -> innkeeper.agent.v1.ImageUpdate.State
-	177, // 37: innkeeper.agent.v1.ImageUpdate.at:type_name -> google.protobuf.Timestamp
-	4,   // 38: innkeeper.agent.v1.ContainerServiceStatus.state:type_name -> innkeeper.agent.v1.ContainerServiceStatus.State
-	177, // 39: innkeeper.agent.v1.ContainerServiceStatus.image_created_at:type_name -> google.protobuf.Timestamp
-	145, // 40: innkeeper.agent.v1.ConnectResponse.welcome:type_name -> innkeeper.agent.v1.Welcome
-	100, // 41: innkeeper.agent.v1.ConnectResponse.desired_state:type_name -> innkeeper.agent.v1.DesiredState
-	34,  // 42: innkeeper.agent.v1.ConnectResponse.request:type_name -> innkeeper.agent.v1.AgentRequest
-	178, // 43: innkeeper.agent.v1.AgentRequest.timeout:type_name -> google.protobuf.Duration
-	37,  // 44: innkeeper.agent.v1.AgentRequest.read_site_log:type_name -> innkeeper.agent.v1.ReadSiteLogRequest
-	65,  // 45: innkeeper.agent.v1.AgentRequest.read_database_sizes:type_name -> innkeeper.agent.v1.ReadDatabaseSizesRequest
-	67,  // 46: innkeeper.agent.v1.AgentRequest.open_database_tool:type_name -> innkeeper.agent.v1.OpenDatabaseToolRequest
-	83,  // 47: innkeeper.agent.v1.AgentRequest.open_terminal:type_name -> innkeeper.agent.v1.OpenTerminalRequest
-	85,  // 48: innkeeper.agent.v1.AgentRequest.file:type_name -> innkeeper.agent.v1.FileRequest
-	38,  // 49: innkeeper.agent.v1.AgentRequest.read_process_log:type_name -> innkeeper.agent.v1.ReadProcessLogRequest
-	41,  // 50: innkeeper.agent.v1.AgentRequest.restart_process:type_name -> innkeeper.agent.v1.RestartProcessRequest
-	43,  // 51: innkeeper.agent.v1.AgentRequest.run_process:type_name -> innkeeper.agent.v1.RunProcessRequest
-	45,  // 52: innkeeper.agent.v1.AgentRequest.list_process_runs:type_name -> innkeeper.agent.v1.ListProcessRunsRequest
-	47,  // 53: innkeeper.agent.v1.AgentRequest.build_process:type_name -> innkeeper.agent.v1.BuildProcessRequest
-	49,  // 54: innkeeper.agent.v1.AgentRequest.read_process_build:type_name -> innkeeper.agent.v1.ReadProcessBuildRequest
-	51,  // 55: innkeeper.agent.v1.AgentRequest.stop_process_build:type_name -> innkeeper.agent.v1.StopProcessBuildRequest
-	53,  // 56: innkeeper.agent.v1.AgentRequest.read_container_log:type_name -> innkeeper.agent.v1.ReadContainerLogRequest
-	55,  // 57: innkeeper.agent.v1.AgentRequest.restart_container_app:type_name -> innkeeper.agent.v1.RestartContainerAppRequest
-	61,  // 58: innkeeper.agent.v1.AgentRequest.read_volume_sizes:type_name -> innkeeper.agent.v1.ReadVolumeSizesRequest
-	57,  // 59: innkeeper.agent.v1.AgentRequest.update_container_images:type_name -> innkeeper.agent.v1.UpdateContainerImagesRequest
-	59,  // 60: innkeeper.agent.v1.AgentRequest.read_disk_space:type_name -> innkeeper.agent.v1.ReadDiskSpaceRequest
-	69,  // 61: innkeeper.agent.v1.AgentRequest.read_wordpress:type_name -> innkeeper.agent.v1.ReadWordPressRequest
-	73,  // 62: innkeeper.agent.v1.AgentRequest.sign_in_wordpress:type_name -> innkeeper.agent.v1.SignInWordPressRequest
-	75,  // 63: innkeeper.agent.v1.AgentRequest.start_wordpress_job:type_name -> innkeeper.agent.v1.StartWordPressJobRequest
-	80,  // 64: innkeeper.agent.v1.AgentRequest.read_wordpress_job:type_name -> innkeeper.agent.v1.ReadWordPressJobRequest
-	150, // 65: innkeeper.agent.v1.AgentRequest.try_backup_place:type_name -> innkeeper.agent.v1.TryBackupPlaceRequest
-	152, // 66: innkeeper.agent.v1.AgentRequest.start_backup:type_name -> innkeeper.agent.v1.StartBackupRequest
-	156, // 67: innkeeper.agent.v1.AgentRequest.read_backup:type_name -> innkeeper.agent.v1.ReadBackupRequest
-	161, // 68: innkeeper.agent.v1.AgentRequest.list_backup_files:type_name -> innkeeper.agent.v1.ListBackupFilesRequest
-	164, // 69: innkeeper.agent.v1.AgentRequest.start_restore:type_name -> innkeeper.agent.v1.StartRestoreRequest
-	168, // 70: innkeeper.agent.v1.AgentRequest.read_restore:type_name -> innkeeper.agent.v1.ReadRestoreRequest
-	173, // 71: innkeeper.agent.v1.AgentRequest.download_backup:type_name -> innkeeper.agent.v1.DownloadBackupRequest
-	155, // 72: innkeeper.agent.v1.AgentRequest.start_own_backup:type_name -> innkeeper.agent.v1.StartOwnBackupRequest
-	171, // 73: innkeeper.agent.v1.AgentRequest.delete_repository:type_name -> innkeeper.agent.v1.DeleteRepositoryRequest
-	113, // 74: innkeeper.agent.v1.AgentRequest.try_firewall:type_name -> innkeeper.agent.v1.TryFirewallRequest
-	115, // 75: innkeeper.agent.v1.AgentRequest.end_firewall_trial:type_name -> innkeeper.agent.v1.EndFirewallTrialRequest
-	117, // 76: innkeeper.agent.v1.AgentRequest.read_listeners:type_name -> innkeeper.agent.v1.ReadListenersRequest
-	105, // 77: innkeeper.agent.v1.AgentRequest.restart_node:type_name -> innkeeper.agent.v1.RestartNodeRequest
-	107, // 78: innkeeper.agent.v1.AgentRequest.empty_page_cache:type_name -> innkeeper.agent.v1.EmptyPageCacheRequest
-	36,  // 79: innkeeper.agent.v1.AgentResponse.error:type_name -> innkeeper.agent.v1.AgentError
-	99,  // 80: innkeeper.agent.v1.AgentResponse.read_site_log:type_name -> innkeeper.agent.v1.ReadSiteLogResponse
-	66,  // 81: innkeeper.agent.v1.AgentResponse.read_database_sizes:type_name -> innkeeper.agent.v1.ReadDatabaseSizesResponse
-	68,  // 82: innkeeper.agent.v1.AgentResponse.open_database_tool:type_name -> innkeeper.agent.v1.OpenDatabaseToolResponse
-	84,  // 83: innkeeper.agent.v1.AgentResponse.open_terminal:type_name -> innkeeper.agent.v1.OpenTerminalResponse
-	92,  // 84: innkeeper.agent.v1.AgentResponse.file:type_name -> innkeeper.agent.v1.FileResponse
-	39,  // 85: innkeeper.agent.v1.AgentResponse.read_process_log:type_name -> innkeeper.agent.v1.ReadProcessLogResponse
-	42,  // 86: innkeeper.agent.v1.AgentResponse.restart_process:type_name -> innkeeper.agent.v1.RestartProcessResponse
-	44,  // 87: innkeeper.agent.v1.AgentResponse.run_process:type_name -> innkeeper.agent.v1.RunProcessResponse
-	46,  // 88: innkeeper.agent.v1.AgentResponse.list_process_runs:type_name -> innkeeper.agent.v1.ListProcessRunsResponse
-	48,  // 89: innkeeper.agent.v1.AgentResponse.build_process:type_name -> innkeeper.agent.v1.BuildProcessResponse
-	50,  // 90: innkeeper.agent.v1.AgentResponse.read_process_build:type_name -> innkeeper.agent.v1.ReadProcessBuildResponse
-	52,  // 91: innkeeper.agent.v1.AgentResponse.stop_process_build:type_name -> innkeeper.agent.v1.StopProcessBuildResponse
-	54,  // 92: innkeeper.agent.v1.AgentResponse.read_container_log:type_name -> innkeeper.agent.v1.ReadContainerLogResponse
-	56,  // 93: innkeeper.agent.v1.AgentResponse.restart_container_app:type_name -> innkeeper.agent.v1.RestartContainerAppResponse
-	62,  // 94: innkeeper.agent.v1.AgentResponse.read_volume_sizes:type_name -> innkeeper.agent.v1.ReadVolumeSizesResponse
-	58,  // 95: innkeeper.agent.v1.AgentResponse.update_container_images:type_name -> innkeeper.agent.v1.UpdateContainerImagesResponse
-	60,  // 96: innkeeper.agent.v1.AgentResponse.read_disk_space:type_name -> innkeeper.agent.v1.ReadDiskSpaceResponse
-	70,  // 97: innkeeper.agent.v1.AgentResponse.read_wordpress:type_name -> innkeeper.agent.v1.ReadWordPressResponse
-	74,  // 98: innkeeper.agent.v1.AgentResponse.sign_in_wordpress:type_name -> innkeeper.agent.v1.SignInWordPressResponse
-	79,  // 99: innkeeper.agent.v1.AgentResponse.start_wordpress_job:type_name -> innkeeper.agent.v1.StartWordPressJobResponse
-	81,  // 100: innkeeper.agent.v1.AgentResponse.read_wordpress_job:type_name -> innkeeper.agent.v1.ReadWordPressJobResponse
-	151, // 101: innkeeper.agent.v1.AgentResponse.try_backup_place:type_name -> innkeeper.agent.v1.TryBackupPlaceResponse
-	154, // 102: innkeeper.agent.v1.AgentResponse.start_backup:type_name -> innkeeper.agent.v1.StartBackupResponse
-	157, // 103: innkeeper.agent.v1.AgentResponse.read_backup:type_name -> innkeeper.agent.v1.ReadBackupResponse
-	162, // 104: innkeeper.agent.v1.AgentResponse.list_backup_files:type_name -> innkeeper.agent.v1.ListBackupFilesResponse
-	167, // 105: innkeeper.agent.v1.AgentResponse.start_restore:type_name -> innkeeper.agent.v1.StartRestoreResponse
-	169, // 106: innkeeper.agent.v1.AgentResponse.read_restore:type_name -> innkeeper.agent.v1.ReadRestoreResponse
-	175, // 107: innkeeper.agent.v1.AgentResponse.download_backup:type_name -> innkeeper.agent.v1.DownloadBackupResponse
-	172, // 108: innkeeper.agent.v1.AgentResponse.delete_repository:type_name -> innkeeper.agent.v1.DeleteRepositoryResponse
-	114, // 109: innkeeper.agent.v1.AgentResponse.try_firewall:type_name -> innkeeper.agent.v1.TryFirewallResponse
-	116, // 110: innkeeper.agent.v1.AgentResponse.end_firewall_trial:type_name -> innkeeper.agent.v1.EndFirewallTrialResponse
-	118, // 111: innkeeper.agent.v1.AgentResponse.read_listeners:type_name -> innkeeper.agent.v1.ReadListenersResponse
-	106, // 112: innkeeper.agent.v1.AgentResponse.restart_node:type_name -> innkeeper.agent.v1.RestartNodeResponse
-	108, // 113: innkeeper.agent.v1.AgentResponse.empty_page_cache:type_name -> innkeeper.agent.v1.EmptyPageCacheResponse
-	5,   // 114: innkeeper.agent.v1.AgentError.code:type_name -> innkeeper.agent.v1.AgentError.Code
-	1,   // 115: innkeeper.agent.v1.ReadSiteLogRequest.log:type_name -> innkeeper.agent.v1.SiteLog
-	177, // 116: innkeeper.agent.v1.ReadProcessLogRequest.since:type_name -> google.protobuf.Timestamp
-	40,  // 117: innkeeper.agent.v1.ReadProcessLogResponse.lines:type_name -> innkeeper.agent.v1.ProcessLogLine
-	177, // 118: innkeeper.agent.v1.ProcessLogLine.time:type_name -> google.protobuf.Timestamp
-	177, // 119: innkeeper.agent.v1.ListProcessRunsRequest.since:type_name -> google.protobuf.Timestamp
-	64,  // 120: innkeeper.agent.v1.ListProcessRunsResponse.runs:type_name -> innkeeper.agent.v1.ProcessRun
-	177, // 121: innkeeper.agent.v1.ReadProcessBuildRequest.since:type_name -> google.protobuf.Timestamp
-	64,  // 122: innkeeper.agent.v1.ReadProcessBuildResponse.build:type_name -> innkeeper.agent.v1.ProcessRun
-	40,  // 123: innkeeper.agent.v1.ReadProcessBuildResponse.lines:type_name -> innkeeper.agent.v1.ProcessLogLine
-	177, // 124: innkeeper.agent.v1.ReadContainerLogRequest.since:type_name -> google.protobuf.Timestamp
-	40,  // 125: innkeeper.agent.v1.ReadContainerLogResponse.lines:type_name -> innkeeper.agent.v1.ProcessLogLine
-	63,  // 126: innkeeper.agent.v1.ReadVolumeSizesResponse.volumes:type_name -> innkeeper.agent.v1.VolumeSize
-	6,   // 127: innkeeper.agent.v1.ProcessRun.state:type_name -> innkeeper.agent.v1.ProcessRun.State
-	177, // 128: innkeeper.agent.v1.ProcessRun.started_at:type_name -> google.protobuf.Timestamp
-	177, // 129: innkeeper.agent.v1.ProcessRun.ended_at:type_name -> google.protobuf.Timestamp
-	98,  // 130: innkeeper.agent.v1.ReadDatabaseSizesResponse.sizes:type_name -> innkeeper.agent.v1.DatabaseSize
-	177, // 131: innkeeper.agent.v1.OpenDatabaseToolResponse.ticket_expires_at:type_name -> google.protobuf.Timestamp
-	177, // 132: innkeeper.agent.v1.OpenDatabaseToolResponse.session_expires_at:type_name -> google.protobuf.Timestamp
-	71,  // 133: innkeeper.agent.v1.ReadWordPressResponse.plugins:type_name -> innkeeper.agent.v1.WordPressExtension
-	71,  // 134: innkeeper.agent.v1.ReadWordPressResponse.themes:type_name -> innkeeper.agent.v1.WordPressExtension
-	72,  // 135: innkeeper.agent.v1.ReadWordPressResponse.administrators:type_name -> innkeeper.agent.v1.WordPressAdministrator
-	177, // 136: innkeeper.agent.v1.SignInWordPressResponse.expires_at:type_name -> google.protobuf.Timestamp
-	76,  // 137: innkeeper.agent.v1.StartWordPressJobRequest.update:type_name -> innkeeper.agent.v1.WordPressUpdate
-	77,  // 138: innkeeper.agent.v1.StartWordPressJobRequest.undo:type_name -> innkeeper.agent.v1.WordPressUndo
-	78,  // 139: innkeeper.agent.v1.StartWordPressJobRequest.move:type_name -> innkeeper.agent.v1.WordPressMove
-	82,  // 140: innkeeper.agent.v1.ReadWordPressJobResponse.job:type_name -> innkeeper.agent.v1.WordPressJob
-	177, // 141: innkeeper.agent.v1.ReadWordPressJobResponse.copy_made_at:type_name -> google.protobuf.Timestamp
-	7,   // 142: innkeeper.agent.v1.WordPressJob.state:type_name -> innkeeper.agent.v1.WordPressJob.State
-	177, // 143: innkeeper.agent.v1.WordPressJob.started_at:type_name -> google.protobuf.Timestamp
-	177, // 144: innkeeper.agent.v1.WordPressJob.ended_at:type_name -> google.protobuf.Timestamp
-	94,  // 145: innkeeper.agent.v1.OpenTerminalRequest.size:type_name -> innkeeper.agent.v1.TerminalSize
-	86,  // 146: innkeeper.agent.v1.FileRequest.list:type_name -> innkeeper.agent.v1.FilePath
-	86,  // 147: innkeeper.agent.v1.FileRequest.make_directory:type_name -> innkeeper.agent.v1.FilePath
-	87,  // 148: innkeeper.agent.v1.FileRequest.rename:type_name -> innkeeper.agent.v1.RenameFile
-	88,  // 149: innkeeper.agent.v1.FileRequest.remove:type_name -> innkeeper.agent.v1.RemoveFile
-	89,  // 150: innkeeper.agent.v1.FileRequest.change_mode:type_name -> innkeeper.agent.v1.ChangeFileMode
-	90,  // 151: innkeeper.agent.v1.FileRequest.read:type_name -> innkeeper.agent.v1.ReadFile
-	91,  // 152: innkeeper.agent.v1.FileRequest.write:type_name -> innkeeper.agent.v1.WriteFile
-	93,  // 153: innkeeper.agent.v1.FileResponse.entries:type_name -> innkeeper.agent.v1.FileEntry
-	93,  // 154: innkeeper.agent.v1.FileResponse.entry:type_name -> innkeeper.agent.v1.FileEntry
-	177, // 155: innkeeper.agent.v1.FileEntry.modified:type_name -> google.protobuf.Timestamp
-	97,  // 156: innkeeper.agent.v1.TunnelRequest.end:type_name -> innkeeper.agent.v1.TunnelEnd
-	94,  // 157: innkeeper.agent.v1.TunnelResponse.size:type_name -> innkeeper.agent.v1.TerminalSize
-	101, // 158: innkeeper.agent.v1.DesiredState.objects:type_name -> innkeeper.agent.v1.DesiredObject
-	102, // 159: innkeeper.agent.v1.DesiredObject.account:type_name -> innkeeper.agent.v1.AccountSpec
-	119, // 160: innkeeper.agent.v1.DesiredObject.edge:type_name -> innkeeper.agent.v1.EdgeSpec
-	120, // 161: innkeeper.agent.v1.DesiredObject.site:type_name -> innkeeper.agent.v1.SiteSpec
-	124, // 162: innkeeper.agent.v1.DesiredObject.database:type_name -> innkeeper.agent.v1.DatabaseSpec
-	125, // 163: innkeeper.agent.v1.DesiredObject.database_user:type_name -> innkeeper.agent.v1.DatabaseUserSpec
-	126, // 164: innkeeper.agent.v1.DesiredObject.database_tools:type_name -> innkeeper.agent.v1.DatabaseToolsSpec
-	127, // 165: innkeeper.agent.v1.DesiredObject.process:type_name -> innkeeper.agent.v1.ProcessSpec
-	133, // 166: innkeeper.agent.v1.DesiredObject.container_app:type_name -> innkeeper.agent.v1.ContainerAppSpec
-	130, // 167: innkeeper.agent.v1.DesiredObject.app_installation:type_name -> innkeeper.agent.v1.AppInstallationSpec
-	109, // 168: innkeeper.agent.v1.DesiredObject.firewall:type_name -> innkeeper.agent.v1.FirewallSpec
-	110, // 169: innkeeper.agent.v1.DesiredObject.guard:type_name -> innkeeper.agent.v1.GuardSpec
-	104, // 170: innkeeper.agent.v1.DesiredObject.quotas:type_name -> innkeeper.agent.v1.QuotasSpec
-	144, // 171: innkeeper.agent.v1.AccountSpec.limits:type_name -> innkeeper.agent.v1.AccountLimits
-	103, // 172: innkeeper.agent.v1.AccountSpec.ssh_keys:type_name -> innkeeper.agent.v1.SshKey
-	112, // 173: innkeeper.agent.v1.FirewallSpec.ports:type_name -> innkeeper.agent.v1.FirewallPort
-	177, // 174: innkeeper.agent.v1.FirewallSpec.chosen_at:type_name -> google.protobuf.Timestamp
-	111, // 175: innkeeper.agent.v1.GuardSpec.bans:type_name -> innkeeper.agent.v1.GuardBan
-	177, // 176: innkeeper.agent.v1.GuardBan.until:type_name -> google.protobuf.Timestamp
-	182, // 177: innkeeper.agent.v1.FirewallPort.protocol:type_name -> innkeeper.firewall.v1.Protocol
-	109, // 178: innkeeper.agent.v1.TryFirewallRequest.spec:type_name -> innkeeper.agent.v1.FirewallSpec
-	178, // 179: innkeeper.agent.v1.TryFirewallRequest.back_after:type_name -> google.protobuf.Duration
-	181, // 180: innkeeper.agent.v1.ReadListenersResponse.listeners:type_name -> innkeeper.firewall.v1.Listener
-	123, // 181: innkeeper.agent.v1.SiteSpec.domains:type_name -> innkeeper.agent.v1.SiteDomain
-	122, // 182: innkeeper.agent.v1.SiteSpec.php:type_name -> innkeeper.agent.v1.PhpSpec
-	121, // 183: innkeeper.agent.v1.SiteSpec.path_routes:type_name -> innkeeper.agent.v1.SitePathRoute
-	143, // 184: innkeeper.agent.v1.DatabaseUserSpec.grants:type_name -> innkeeper.agent.v1.DatabaseGrantSpec
-	128, // 185: innkeeper.agent.v1.ProcessSpec.environment:type_name -> innkeeper.agent.v1.EnvironmentEntry
-	129, // 186: innkeeper.agent.v1.EnvironmentEntry.value:type_name -> innkeeper.agent.v1.SealedValue
-	129, // 187: innkeeper.agent.v1.AppInstallationSpec.database_password:type_name -> innkeeper.agent.v1.SealedValue
-	131, // 188: innkeeper.agent.v1.AppInstallationSpec.wordpress:type_name -> innkeeper.agent.v1.WordPressInstallation
-	132, // 189: innkeeper.agent.v1.AppInstallationSpec.laravel:type_name -> innkeeper.agent.v1.LaravelInstallation
-	134, // 190: innkeeper.agent.v1.ContainerAppSpec.services:type_name -> innkeeper.agent.v1.ContainerServiceSpec
-	142, // 191: innkeeper.agent.v1.ContainerAppSpec.registry_logins:type_name -> innkeeper.agent.v1.RegistryLoginSpec
-	135, // 192: innkeeper.agent.v1.ContainerServiceSpec.entrypoint:type_name -> innkeeper.agent.v1.StringList
-	135, // 193: innkeeper.agent.v1.ContainerServiceSpec.command:type_name -> innkeeper.agent.v1.StringList
-	136, // 194: innkeeper.agent.v1.ContainerServiceSpec.environment:type_name -> innkeeper.agent.v1.ContainerVariable
-	137, // 195: innkeeper.agent.v1.ContainerServiceSpec.ports:type_name -> innkeeper.agent.v1.ContainerPort
-	138, // 196: innkeeper.agent.v1.ContainerServiceSpec.mounts:type_name -> innkeeper.agent.v1.ContainerMount
-	139, // 197: innkeeper.agent.v1.ContainerServiceSpec.files:type_name -> innkeeper.agent.v1.ContainerFile
-	140, // 198: innkeeper.agent.v1.ContainerServiceSpec.depends_on:type_name -> innkeeper.agent.v1.ContainerDependency
-	141, // 199: innkeeper.agent.v1.ContainerServiceSpec.health_check:type_name -> innkeeper.agent.v1.ContainerHealthCheck
-	129, // 200: innkeeper.agent.v1.ContainerVariable.parts:type_name -> innkeeper.agent.v1.SealedValue
-	129, // 201: innkeeper.agent.v1.RegistryLoginSpec.password:type_name -> innkeeper.agent.v1.SealedValue
-	178, // 202: innkeeper.agent.v1.Welcome.heartbeat_interval:type_name -> google.protobuf.Duration
-	149, // 203: innkeeper.agent.v1.BackupPlace.s3:type_name -> innkeeper.agent.v1.S3BackupPlace
-	148, // 204: innkeeper.agent.v1.TryBackupPlaceRequest.place:type_name -> innkeeper.agent.v1.BackupPlace
-	148, // 205: innkeeper.agent.v1.StartBackupRequest.place:type_name -> innkeeper.agent.v1.BackupPlace
-	153, // 206: innkeeper.agent.v1.StartBackupRequest.keep:type_name -> innkeeper.agent.v1.BackupRetention
-	148, // 207: innkeeper.agent.v1.StartOwnBackupRequest.place:type_name -> innkeeper.agent.v1.BackupPlace
-	153, // 208: innkeeper.agent.v1.StartOwnBackupRequest.keep:type_name -> innkeeper.agent.v1.BackupRetention
-	158, // 209: innkeeper.agent.v1.ReadBackupResponse.result:type_name -> innkeeper.agent.v1.BackupResult
-	159, // 210: innkeeper.agent.v1.BackupResult.snapshots:type_name -> innkeeper.agent.v1.SnapshotList
-	159, // 211: innkeeper.agent.v1.BackupResult.removed:type_name -> innkeeper.agent.v1.SnapshotList
-	148, // 212: innkeeper.agent.v1.BackupSource.place:type_name -> innkeeper.agent.v1.BackupPlace
-	160, // 213: innkeeper.agent.v1.ListBackupFilesRequest.source:type_name -> innkeeper.agent.v1.BackupSource
-	163, // 214: innkeeper.agent.v1.ListBackupFilesResponse.files:type_name -> innkeeper.agent.v1.BackupFile
-	2,   // 215: innkeeper.agent.v1.BackupFile.type:type_name -> innkeeper.agent.v1.BackupFileType
-	177, // 216: innkeeper.agent.v1.BackupFile.modified_at:type_name -> google.protobuf.Timestamp
-	160, // 217: innkeeper.agent.v1.StartRestoreRequest.source:type_name -> innkeeper.agent.v1.BackupSource
-	165, // 218: innkeeper.agent.v1.StartRestoreRequest.items:type_name -> innkeeper.agent.v1.RestoreItem
-	166, // 219: innkeeper.agent.v1.RestoreItem.database:type_name -> innkeeper.agent.v1.RestoreDatabase
-	170, // 220: innkeeper.agent.v1.ReadRestoreResponse.result:type_name -> innkeeper.agent.v1.RestoreResult
-	148, // 221: innkeeper.agent.v1.DeleteRepositoryRequest.place:type_name -> innkeeper.agent.v1.BackupPlace
-	160, // 222: innkeeper.agent.v1.DownloadBackupRequest.source:type_name -> innkeeper.agent.v1.BackupSource
-	174, // 223: innkeeper.agent.v1.DownloadBackupRequest.database:type_name -> innkeeper.agent.v1.BackupDatabase
-	2,   // 224: innkeeper.agent.v1.DownloadBackupResponse.type:type_name -> innkeeper.agent.v1.BackupFileType
-	8,   // 225: innkeeper.agent.v1.EnrollmentService.Enroll:input_type -> innkeeper.agent.v1.EnrollRequest
-	10,  // 226: innkeeper.agent.v1.AgentService.Connect:input_type -> innkeeper.agent.v1.ConnectRequest
-	146, // 227: innkeeper.agent.v1.AgentService.RenewCertificate:input_type -> innkeeper.agent.v1.RenewCertificateRequest
-	95,  // 228: innkeeper.agent.v1.AgentService.Tunnel:input_type -> innkeeper.agent.v1.TunnelRequest
-	9,   // 229: innkeeper.agent.v1.EnrollmentService.Enroll:output_type -> innkeeper.agent.v1.EnrollResponse
-	33,  // 230: innkeeper.agent.v1.AgentService.Connect:output_type -> innkeeper.agent.v1.ConnectResponse
-	147, // 231: innkeeper.agent.v1.AgentService.RenewCertificate:output_type -> innkeeper.agent.v1.RenewCertificateResponse
-	96,  // 232: innkeeper.agent.v1.AgentService.Tunnel:output_type -> innkeeper.agent.v1.TunnelResponse
-	229, // [229:233] is the sub-list for method output_type
-	225, // [225:229] is the sub-list for method input_type
-	225, // [225:225] is the sub-list for extension type_name
-	225, // [225:225] is the sub-list for extension extendee
-	0,   // [0:225] is the sub-list for field type_name
+	29,  // 27: innkeeper.agent.v1.ObjectStatus.edge:type_name -> innkeeper.agent.v1.EdgeReport
+	32,  // 28: innkeeper.agent.v1.ObjectStatus.container_app:type_name -> innkeeper.agent.v1.ContainerAppReport
+	31,  // 29: innkeeper.agent.v1.ObjectStatus.firewall:type_name -> innkeeper.agent.v1.FirewallReport
+	30,  // 30: innkeeper.agent.v1.ObjectStatus.quotas:type_name -> innkeeper.agent.v1.QuotasReport
+	187, // 31: innkeeper.agent.v1.EdgeReport.certificates:type_name -> innkeeper.node.v1.EdgeCertificate
+	114, // 32: innkeeper.agent.v1.FirewallReport.other_closed:type_name -> innkeeper.agent.v1.FirewallPort
+	188, // 33: innkeeper.agent.v1.FirewallReport.listeners:type_name -> innkeeper.firewall.v1.Listener
+	34,  // 34: innkeeper.agent.v1.ContainerAppReport.services:type_name -> innkeeper.agent.v1.ContainerServiceStatus
+	33,  // 35: innkeeper.agent.v1.ContainerAppReport.image_update:type_name -> innkeeper.agent.v1.ImageUpdate
+	5,   // 36: innkeeper.agent.v1.ImageUpdate.state:type_name -> innkeeper.agent.v1.ImageUpdate.State
+	184, // 37: innkeeper.agent.v1.ImageUpdate.at:type_name -> google.protobuf.Timestamp
+	6,   // 38: innkeeper.agent.v1.ContainerServiceStatus.state:type_name -> innkeeper.agent.v1.ContainerServiceStatus.State
+	184, // 39: innkeeper.agent.v1.ContainerServiceStatus.image_created_at:type_name -> google.protobuf.Timestamp
+	147, // 40: innkeeper.agent.v1.ConnectResponse.welcome:type_name -> innkeeper.agent.v1.Welcome
+	102, // 41: innkeeper.agent.v1.ConnectResponse.desired_state:type_name -> innkeeper.agent.v1.DesiredState
+	36,  // 42: innkeeper.agent.v1.ConnectResponse.request:type_name -> innkeeper.agent.v1.AgentRequest
+	185, // 43: innkeeper.agent.v1.AgentRequest.timeout:type_name -> google.protobuf.Duration
+	39,  // 44: innkeeper.agent.v1.AgentRequest.read_site_log:type_name -> innkeeper.agent.v1.ReadSiteLogRequest
+	67,  // 45: innkeeper.agent.v1.AgentRequest.read_database_sizes:type_name -> innkeeper.agent.v1.ReadDatabaseSizesRequest
+	69,  // 46: innkeeper.agent.v1.AgentRequest.open_database_tool:type_name -> innkeeper.agent.v1.OpenDatabaseToolRequest
+	85,  // 47: innkeeper.agent.v1.AgentRequest.open_terminal:type_name -> innkeeper.agent.v1.OpenTerminalRequest
+	87,  // 48: innkeeper.agent.v1.AgentRequest.file:type_name -> innkeeper.agent.v1.FileRequest
+	40,  // 49: innkeeper.agent.v1.AgentRequest.read_process_log:type_name -> innkeeper.agent.v1.ReadProcessLogRequest
+	43,  // 50: innkeeper.agent.v1.AgentRequest.restart_process:type_name -> innkeeper.agent.v1.RestartProcessRequest
+	45,  // 51: innkeeper.agent.v1.AgentRequest.run_process:type_name -> innkeeper.agent.v1.RunProcessRequest
+	47,  // 52: innkeeper.agent.v1.AgentRequest.list_process_runs:type_name -> innkeeper.agent.v1.ListProcessRunsRequest
+	49,  // 53: innkeeper.agent.v1.AgentRequest.build_process:type_name -> innkeeper.agent.v1.BuildProcessRequest
+	51,  // 54: innkeeper.agent.v1.AgentRequest.read_process_build:type_name -> innkeeper.agent.v1.ReadProcessBuildRequest
+	53,  // 55: innkeeper.agent.v1.AgentRequest.stop_process_build:type_name -> innkeeper.agent.v1.StopProcessBuildRequest
+	55,  // 56: innkeeper.agent.v1.AgentRequest.read_container_log:type_name -> innkeeper.agent.v1.ReadContainerLogRequest
+	57,  // 57: innkeeper.agent.v1.AgentRequest.restart_container_app:type_name -> innkeeper.agent.v1.RestartContainerAppRequest
+	63,  // 58: innkeeper.agent.v1.AgentRequest.read_volume_sizes:type_name -> innkeeper.agent.v1.ReadVolumeSizesRequest
+	59,  // 59: innkeeper.agent.v1.AgentRequest.update_container_images:type_name -> innkeeper.agent.v1.UpdateContainerImagesRequest
+	61,  // 60: innkeeper.agent.v1.AgentRequest.read_disk_space:type_name -> innkeeper.agent.v1.ReadDiskSpaceRequest
+	71,  // 61: innkeeper.agent.v1.AgentRequest.read_wordpress:type_name -> innkeeper.agent.v1.ReadWordPressRequest
+	75,  // 62: innkeeper.agent.v1.AgentRequest.sign_in_wordpress:type_name -> innkeeper.agent.v1.SignInWordPressRequest
+	77,  // 63: innkeeper.agent.v1.AgentRequest.start_wordpress_job:type_name -> innkeeper.agent.v1.StartWordPressJobRequest
+	82,  // 64: innkeeper.agent.v1.AgentRequest.read_wordpress_job:type_name -> innkeeper.agent.v1.ReadWordPressJobRequest
+	152, // 65: innkeeper.agent.v1.AgentRequest.try_backup_place:type_name -> innkeeper.agent.v1.TryBackupPlaceRequest
+	154, // 66: innkeeper.agent.v1.AgentRequest.start_backup:type_name -> innkeeper.agent.v1.StartBackupRequest
+	158, // 67: innkeeper.agent.v1.AgentRequest.read_backup:type_name -> innkeeper.agent.v1.ReadBackupRequest
+	163, // 68: innkeeper.agent.v1.AgentRequest.list_backup_files:type_name -> innkeeper.agent.v1.ListBackupFilesRequest
+	166, // 69: innkeeper.agent.v1.AgentRequest.start_restore:type_name -> innkeeper.agent.v1.StartRestoreRequest
+	170, // 70: innkeeper.agent.v1.AgentRequest.read_restore:type_name -> innkeeper.agent.v1.ReadRestoreRequest
+	175, // 71: innkeeper.agent.v1.AgentRequest.download_backup:type_name -> innkeeper.agent.v1.DownloadBackupRequest
+	157, // 72: innkeeper.agent.v1.AgentRequest.start_own_backup:type_name -> innkeeper.agent.v1.StartOwnBackupRequest
+	173, // 73: innkeeper.agent.v1.AgentRequest.delete_repository:type_name -> innkeeper.agent.v1.DeleteRepositoryRequest
+	115, // 74: innkeeper.agent.v1.AgentRequest.try_firewall:type_name -> innkeeper.agent.v1.TryFirewallRequest
+	117, // 75: innkeeper.agent.v1.AgentRequest.end_firewall_trial:type_name -> innkeeper.agent.v1.EndFirewallTrialRequest
+	119, // 76: innkeeper.agent.v1.AgentRequest.read_listeners:type_name -> innkeeper.agent.v1.ReadListenersRequest
+	107, // 77: innkeeper.agent.v1.AgentRequest.restart_node:type_name -> innkeeper.agent.v1.RestartNodeRequest
+	109, // 78: innkeeper.agent.v1.AgentRequest.empty_page_cache:type_name -> innkeeper.agent.v1.EmptyPageCacheRequest
+	178, // 79: innkeeper.agent.v1.AgentRequest.start_update:type_name -> innkeeper.agent.v1.StartUpdateRequest
+	180, // 80: innkeeper.agent.v1.AgentRequest.read_update:type_name -> innkeeper.agent.v1.ReadUpdateRequest
+	38,  // 81: innkeeper.agent.v1.AgentResponse.error:type_name -> innkeeper.agent.v1.AgentError
+	101, // 82: innkeeper.agent.v1.AgentResponse.read_site_log:type_name -> innkeeper.agent.v1.ReadSiteLogResponse
+	68,  // 83: innkeeper.agent.v1.AgentResponse.read_database_sizes:type_name -> innkeeper.agent.v1.ReadDatabaseSizesResponse
+	70,  // 84: innkeeper.agent.v1.AgentResponse.open_database_tool:type_name -> innkeeper.agent.v1.OpenDatabaseToolResponse
+	86,  // 85: innkeeper.agent.v1.AgentResponse.open_terminal:type_name -> innkeeper.agent.v1.OpenTerminalResponse
+	94,  // 86: innkeeper.agent.v1.AgentResponse.file:type_name -> innkeeper.agent.v1.FileResponse
+	41,  // 87: innkeeper.agent.v1.AgentResponse.read_process_log:type_name -> innkeeper.agent.v1.ReadProcessLogResponse
+	44,  // 88: innkeeper.agent.v1.AgentResponse.restart_process:type_name -> innkeeper.agent.v1.RestartProcessResponse
+	46,  // 89: innkeeper.agent.v1.AgentResponse.run_process:type_name -> innkeeper.agent.v1.RunProcessResponse
+	48,  // 90: innkeeper.agent.v1.AgentResponse.list_process_runs:type_name -> innkeeper.agent.v1.ListProcessRunsResponse
+	50,  // 91: innkeeper.agent.v1.AgentResponse.build_process:type_name -> innkeeper.agent.v1.BuildProcessResponse
+	52,  // 92: innkeeper.agent.v1.AgentResponse.read_process_build:type_name -> innkeeper.agent.v1.ReadProcessBuildResponse
+	54,  // 93: innkeeper.agent.v1.AgentResponse.stop_process_build:type_name -> innkeeper.agent.v1.StopProcessBuildResponse
+	56,  // 94: innkeeper.agent.v1.AgentResponse.read_container_log:type_name -> innkeeper.agent.v1.ReadContainerLogResponse
+	58,  // 95: innkeeper.agent.v1.AgentResponse.restart_container_app:type_name -> innkeeper.agent.v1.RestartContainerAppResponse
+	64,  // 96: innkeeper.agent.v1.AgentResponse.read_volume_sizes:type_name -> innkeeper.agent.v1.ReadVolumeSizesResponse
+	60,  // 97: innkeeper.agent.v1.AgentResponse.update_container_images:type_name -> innkeeper.agent.v1.UpdateContainerImagesResponse
+	62,  // 98: innkeeper.agent.v1.AgentResponse.read_disk_space:type_name -> innkeeper.agent.v1.ReadDiskSpaceResponse
+	72,  // 99: innkeeper.agent.v1.AgentResponse.read_wordpress:type_name -> innkeeper.agent.v1.ReadWordPressResponse
+	76,  // 100: innkeeper.agent.v1.AgentResponse.sign_in_wordpress:type_name -> innkeeper.agent.v1.SignInWordPressResponse
+	81,  // 101: innkeeper.agent.v1.AgentResponse.start_wordpress_job:type_name -> innkeeper.agent.v1.StartWordPressJobResponse
+	83,  // 102: innkeeper.agent.v1.AgentResponse.read_wordpress_job:type_name -> innkeeper.agent.v1.ReadWordPressJobResponse
+	153, // 103: innkeeper.agent.v1.AgentResponse.try_backup_place:type_name -> innkeeper.agent.v1.TryBackupPlaceResponse
+	156, // 104: innkeeper.agent.v1.AgentResponse.start_backup:type_name -> innkeeper.agent.v1.StartBackupResponse
+	159, // 105: innkeeper.agent.v1.AgentResponse.read_backup:type_name -> innkeeper.agent.v1.ReadBackupResponse
+	164, // 106: innkeeper.agent.v1.AgentResponse.list_backup_files:type_name -> innkeeper.agent.v1.ListBackupFilesResponse
+	169, // 107: innkeeper.agent.v1.AgentResponse.start_restore:type_name -> innkeeper.agent.v1.StartRestoreResponse
+	171, // 108: innkeeper.agent.v1.AgentResponse.read_restore:type_name -> innkeeper.agent.v1.ReadRestoreResponse
+	177, // 109: innkeeper.agent.v1.AgentResponse.download_backup:type_name -> innkeeper.agent.v1.DownloadBackupResponse
+	174, // 110: innkeeper.agent.v1.AgentResponse.delete_repository:type_name -> innkeeper.agent.v1.DeleteRepositoryResponse
+	116, // 111: innkeeper.agent.v1.AgentResponse.try_firewall:type_name -> innkeeper.agent.v1.TryFirewallResponse
+	118, // 112: innkeeper.agent.v1.AgentResponse.end_firewall_trial:type_name -> innkeeper.agent.v1.EndFirewallTrialResponse
+	120, // 113: innkeeper.agent.v1.AgentResponse.read_listeners:type_name -> innkeeper.agent.v1.ReadListenersResponse
+	108, // 114: innkeeper.agent.v1.AgentResponse.restart_node:type_name -> innkeeper.agent.v1.RestartNodeResponse
+	110, // 115: innkeeper.agent.v1.AgentResponse.empty_page_cache:type_name -> innkeeper.agent.v1.EmptyPageCacheResponse
+	179, // 116: innkeeper.agent.v1.AgentResponse.start_update:type_name -> innkeeper.agent.v1.StartUpdateResponse
+	181, // 117: innkeeper.agent.v1.AgentResponse.read_update:type_name -> innkeeper.agent.v1.ReadUpdateResponse
+	7,   // 118: innkeeper.agent.v1.AgentError.code:type_name -> innkeeper.agent.v1.AgentError.Code
+	1,   // 119: innkeeper.agent.v1.ReadSiteLogRequest.log:type_name -> innkeeper.agent.v1.SiteLog
+	184, // 120: innkeeper.agent.v1.ReadProcessLogRequest.since:type_name -> google.protobuf.Timestamp
+	42,  // 121: innkeeper.agent.v1.ReadProcessLogResponse.lines:type_name -> innkeeper.agent.v1.ProcessLogLine
+	184, // 122: innkeeper.agent.v1.ProcessLogLine.time:type_name -> google.protobuf.Timestamp
+	184, // 123: innkeeper.agent.v1.ListProcessRunsRequest.since:type_name -> google.protobuf.Timestamp
+	66,  // 124: innkeeper.agent.v1.ListProcessRunsResponse.runs:type_name -> innkeeper.agent.v1.ProcessRun
+	184, // 125: innkeeper.agent.v1.ReadProcessBuildRequest.since:type_name -> google.protobuf.Timestamp
+	66,  // 126: innkeeper.agent.v1.ReadProcessBuildResponse.build:type_name -> innkeeper.agent.v1.ProcessRun
+	42,  // 127: innkeeper.agent.v1.ReadProcessBuildResponse.lines:type_name -> innkeeper.agent.v1.ProcessLogLine
+	184, // 128: innkeeper.agent.v1.ReadContainerLogRequest.since:type_name -> google.protobuf.Timestamp
+	42,  // 129: innkeeper.agent.v1.ReadContainerLogResponse.lines:type_name -> innkeeper.agent.v1.ProcessLogLine
+	65,  // 130: innkeeper.agent.v1.ReadVolumeSizesResponse.volumes:type_name -> innkeeper.agent.v1.VolumeSize
+	8,   // 131: innkeeper.agent.v1.ProcessRun.state:type_name -> innkeeper.agent.v1.ProcessRun.State
+	184, // 132: innkeeper.agent.v1.ProcessRun.started_at:type_name -> google.protobuf.Timestamp
+	184, // 133: innkeeper.agent.v1.ProcessRun.ended_at:type_name -> google.protobuf.Timestamp
+	100, // 134: innkeeper.agent.v1.ReadDatabaseSizesResponse.sizes:type_name -> innkeeper.agent.v1.DatabaseSize
+	184, // 135: innkeeper.agent.v1.OpenDatabaseToolResponse.ticket_expires_at:type_name -> google.protobuf.Timestamp
+	184, // 136: innkeeper.agent.v1.OpenDatabaseToolResponse.session_expires_at:type_name -> google.protobuf.Timestamp
+	73,  // 137: innkeeper.agent.v1.ReadWordPressResponse.plugins:type_name -> innkeeper.agent.v1.WordPressExtension
+	73,  // 138: innkeeper.agent.v1.ReadWordPressResponse.themes:type_name -> innkeeper.agent.v1.WordPressExtension
+	74,  // 139: innkeeper.agent.v1.ReadWordPressResponse.administrators:type_name -> innkeeper.agent.v1.WordPressAdministrator
+	184, // 140: innkeeper.agent.v1.SignInWordPressResponse.expires_at:type_name -> google.protobuf.Timestamp
+	78,  // 141: innkeeper.agent.v1.StartWordPressJobRequest.update:type_name -> innkeeper.agent.v1.WordPressUpdate
+	79,  // 142: innkeeper.agent.v1.StartWordPressJobRequest.undo:type_name -> innkeeper.agent.v1.WordPressUndo
+	80,  // 143: innkeeper.agent.v1.StartWordPressJobRequest.move:type_name -> innkeeper.agent.v1.WordPressMove
+	84,  // 144: innkeeper.agent.v1.ReadWordPressJobResponse.job:type_name -> innkeeper.agent.v1.WordPressJob
+	184, // 145: innkeeper.agent.v1.ReadWordPressJobResponse.copy_made_at:type_name -> google.protobuf.Timestamp
+	9,   // 146: innkeeper.agent.v1.WordPressJob.state:type_name -> innkeeper.agent.v1.WordPressJob.State
+	184, // 147: innkeeper.agent.v1.WordPressJob.started_at:type_name -> google.protobuf.Timestamp
+	184, // 148: innkeeper.agent.v1.WordPressJob.ended_at:type_name -> google.protobuf.Timestamp
+	96,  // 149: innkeeper.agent.v1.OpenTerminalRequest.size:type_name -> innkeeper.agent.v1.TerminalSize
+	88,  // 150: innkeeper.agent.v1.FileRequest.list:type_name -> innkeeper.agent.v1.FilePath
+	88,  // 151: innkeeper.agent.v1.FileRequest.make_directory:type_name -> innkeeper.agent.v1.FilePath
+	89,  // 152: innkeeper.agent.v1.FileRequest.rename:type_name -> innkeeper.agent.v1.RenameFile
+	90,  // 153: innkeeper.agent.v1.FileRequest.remove:type_name -> innkeeper.agent.v1.RemoveFile
+	91,  // 154: innkeeper.agent.v1.FileRequest.change_mode:type_name -> innkeeper.agent.v1.ChangeFileMode
+	92,  // 155: innkeeper.agent.v1.FileRequest.read:type_name -> innkeeper.agent.v1.ReadFile
+	93,  // 156: innkeeper.agent.v1.FileRequest.write:type_name -> innkeeper.agent.v1.WriteFile
+	95,  // 157: innkeeper.agent.v1.FileResponse.entries:type_name -> innkeeper.agent.v1.FileEntry
+	95,  // 158: innkeeper.agent.v1.FileResponse.entry:type_name -> innkeeper.agent.v1.FileEntry
+	184, // 159: innkeeper.agent.v1.FileEntry.modified:type_name -> google.protobuf.Timestamp
+	99,  // 160: innkeeper.agent.v1.TunnelRequest.end:type_name -> innkeeper.agent.v1.TunnelEnd
+	96,  // 161: innkeeper.agent.v1.TunnelResponse.size:type_name -> innkeeper.agent.v1.TerminalSize
+	103, // 162: innkeeper.agent.v1.DesiredState.objects:type_name -> innkeeper.agent.v1.DesiredObject
+	104, // 163: innkeeper.agent.v1.DesiredObject.account:type_name -> innkeeper.agent.v1.AccountSpec
+	121, // 164: innkeeper.agent.v1.DesiredObject.edge:type_name -> innkeeper.agent.v1.EdgeSpec
+	122, // 165: innkeeper.agent.v1.DesiredObject.site:type_name -> innkeeper.agent.v1.SiteSpec
+	126, // 166: innkeeper.agent.v1.DesiredObject.database:type_name -> innkeeper.agent.v1.DatabaseSpec
+	127, // 167: innkeeper.agent.v1.DesiredObject.database_user:type_name -> innkeeper.agent.v1.DatabaseUserSpec
+	128, // 168: innkeeper.agent.v1.DesiredObject.database_tools:type_name -> innkeeper.agent.v1.DatabaseToolsSpec
+	129, // 169: innkeeper.agent.v1.DesiredObject.process:type_name -> innkeeper.agent.v1.ProcessSpec
+	135, // 170: innkeeper.agent.v1.DesiredObject.container_app:type_name -> innkeeper.agent.v1.ContainerAppSpec
+	132, // 171: innkeeper.agent.v1.DesiredObject.app_installation:type_name -> innkeeper.agent.v1.AppInstallationSpec
+	111, // 172: innkeeper.agent.v1.DesiredObject.firewall:type_name -> innkeeper.agent.v1.FirewallSpec
+	112, // 173: innkeeper.agent.v1.DesiredObject.guard:type_name -> innkeeper.agent.v1.GuardSpec
+	106, // 174: innkeeper.agent.v1.DesiredObject.quotas:type_name -> innkeeper.agent.v1.QuotasSpec
+	146, // 175: innkeeper.agent.v1.AccountSpec.limits:type_name -> innkeeper.agent.v1.AccountLimits
+	105, // 176: innkeeper.agent.v1.AccountSpec.ssh_keys:type_name -> innkeeper.agent.v1.SshKey
+	114, // 177: innkeeper.agent.v1.FirewallSpec.ports:type_name -> innkeeper.agent.v1.FirewallPort
+	184, // 178: innkeeper.agent.v1.FirewallSpec.chosen_at:type_name -> google.protobuf.Timestamp
+	113, // 179: innkeeper.agent.v1.GuardSpec.bans:type_name -> innkeeper.agent.v1.GuardBan
+	184, // 180: innkeeper.agent.v1.GuardBan.until:type_name -> google.protobuf.Timestamp
+	189, // 181: innkeeper.agent.v1.FirewallPort.protocol:type_name -> innkeeper.firewall.v1.Protocol
+	111, // 182: innkeeper.agent.v1.TryFirewallRequest.spec:type_name -> innkeeper.agent.v1.FirewallSpec
+	185, // 183: innkeeper.agent.v1.TryFirewallRequest.back_after:type_name -> google.protobuf.Duration
+	188, // 184: innkeeper.agent.v1.ReadListenersResponse.listeners:type_name -> innkeeper.firewall.v1.Listener
+	125, // 185: innkeeper.agent.v1.SiteSpec.domains:type_name -> innkeeper.agent.v1.SiteDomain
+	124, // 186: innkeeper.agent.v1.SiteSpec.php:type_name -> innkeeper.agent.v1.PhpSpec
+	123, // 187: innkeeper.agent.v1.SiteSpec.path_routes:type_name -> innkeeper.agent.v1.SitePathRoute
+	145, // 188: innkeeper.agent.v1.DatabaseUserSpec.grants:type_name -> innkeeper.agent.v1.DatabaseGrantSpec
+	130, // 189: innkeeper.agent.v1.ProcessSpec.environment:type_name -> innkeeper.agent.v1.EnvironmentEntry
+	131, // 190: innkeeper.agent.v1.EnvironmentEntry.value:type_name -> innkeeper.agent.v1.SealedValue
+	131, // 191: innkeeper.agent.v1.AppInstallationSpec.database_password:type_name -> innkeeper.agent.v1.SealedValue
+	133, // 192: innkeeper.agent.v1.AppInstallationSpec.wordpress:type_name -> innkeeper.agent.v1.WordPressInstallation
+	134, // 193: innkeeper.agent.v1.AppInstallationSpec.laravel:type_name -> innkeeper.agent.v1.LaravelInstallation
+	136, // 194: innkeeper.agent.v1.ContainerAppSpec.services:type_name -> innkeeper.agent.v1.ContainerServiceSpec
+	144, // 195: innkeeper.agent.v1.ContainerAppSpec.registry_logins:type_name -> innkeeper.agent.v1.RegistryLoginSpec
+	137, // 196: innkeeper.agent.v1.ContainerServiceSpec.entrypoint:type_name -> innkeeper.agent.v1.StringList
+	137, // 197: innkeeper.agent.v1.ContainerServiceSpec.command:type_name -> innkeeper.agent.v1.StringList
+	138, // 198: innkeeper.agent.v1.ContainerServiceSpec.environment:type_name -> innkeeper.agent.v1.ContainerVariable
+	139, // 199: innkeeper.agent.v1.ContainerServiceSpec.ports:type_name -> innkeeper.agent.v1.ContainerPort
+	140, // 200: innkeeper.agent.v1.ContainerServiceSpec.mounts:type_name -> innkeeper.agent.v1.ContainerMount
+	141, // 201: innkeeper.agent.v1.ContainerServiceSpec.files:type_name -> innkeeper.agent.v1.ContainerFile
+	142, // 202: innkeeper.agent.v1.ContainerServiceSpec.depends_on:type_name -> innkeeper.agent.v1.ContainerDependency
+	143, // 203: innkeeper.agent.v1.ContainerServiceSpec.health_check:type_name -> innkeeper.agent.v1.ContainerHealthCheck
+	131, // 204: innkeeper.agent.v1.ContainerVariable.parts:type_name -> innkeeper.agent.v1.SealedValue
+	131, // 205: innkeeper.agent.v1.RegistryLoginSpec.password:type_name -> innkeeper.agent.v1.SealedValue
+	185, // 206: innkeeper.agent.v1.Welcome.heartbeat_interval:type_name -> google.protobuf.Duration
+	151, // 207: innkeeper.agent.v1.BackupPlace.s3:type_name -> innkeeper.agent.v1.S3BackupPlace
+	150, // 208: innkeeper.agent.v1.TryBackupPlaceRequest.place:type_name -> innkeeper.agent.v1.BackupPlace
+	150, // 209: innkeeper.agent.v1.StartBackupRequest.place:type_name -> innkeeper.agent.v1.BackupPlace
+	155, // 210: innkeeper.agent.v1.StartBackupRequest.keep:type_name -> innkeeper.agent.v1.BackupRetention
+	150, // 211: innkeeper.agent.v1.StartOwnBackupRequest.place:type_name -> innkeeper.agent.v1.BackupPlace
+	155, // 212: innkeeper.agent.v1.StartOwnBackupRequest.keep:type_name -> innkeeper.agent.v1.BackupRetention
+	160, // 213: innkeeper.agent.v1.ReadBackupResponse.result:type_name -> innkeeper.agent.v1.BackupResult
+	161, // 214: innkeeper.agent.v1.BackupResult.snapshots:type_name -> innkeeper.agent.v1.SnapshotList
+	161, // 215: innkeeper.agent.v1.BackupResult.removed:type_name -> innkeeper.agent.v1.SnapshotList
+	150, // 216: innkeeper.agent.v1.BackupSource.place:type_name -> innkeeper.agent.v1.BackupPlace
+	162, // 217: innkeeper.agent.v1.ListBackupFilesRequest.source:type_name -> innkeeper.agent.v1.BackupSource
+	165, // 218: innkeeper.agent.v1.ListBackupFilesResponse.files:type_name -> innkeeper.agent.v1.BackupFile
+	2,   // 219: innkeeper.agent.v1.BackupFile.type:type_name -> innkeeper.agent.v1.BackupFileType
+	184, // 220: innkeeper.agent.v1.BackupFile.modified_at:type_name -> google.protobuf.Timestamp
+	162, // 221: innkeeper.agent.v1.StartRestoreRequest.source:type_name -> innkeeper.agent.v1.BackupSource
+	167, // 222: innkeeper.agent.v1.StartRestoreRequest.items:type_name -> innkeeper.agent.v1.RestoreItem
+	168, // 223: innkeeper.agent.v1.RestoreItem.database:type_name -> innkeeper.agent.v1.RestoreDatabase
+	172, // 224: innkeeper.agent.v1.ReadRestoreResponse.result:type_name -> innkeeper.agent.v1.RestoreResult
+	150, // 225: innkeeper.agent.v1.DeleteRepositoryRequest.place:type_name -> innkeeper.agent.v1.BackupPlace
+	162, // 226: innkeeper.agent.v1.DownloadBackupRequest.source:type_name -> innkeeper.agent.v1.BackupSource
+	176, // 227: innkeeper.agent.v1.DownloadBackupRequest.database:type_name -> innkeeper.agent.v1.BackupDatabase
+	2,   // 228: innkeeper.agent.v1.DownloadBackupResponse.type:type_name -> innkeeper.agent.v1.BackupFileType
+	182, // 229: innkeeper.agent.v1.ReadUpdateResponse.update:type_name -> innkeeper.agent.v1.Update
+	3,   // 230: innkeeper.agent.v1.Update.step:type_name -> innkeeper.agent.v1.UpdateStep
+	4,   // 231: innkeeper.agent.v1.Update.result:type_name -> innkeeper.agent.v1.UpdateResult
+	184, // 232: innkeeper.agent.v1.Update.started_at:type_name -> google.protobuf.Timestamp
+	184, // 233: innkeeper.agent.v1.Update.ended_at:type_name -> google.protobuf.Timestamp
+	10,  // 234: innkeeper.agent.v1.EnrollmentService.Enroll:input_type -> innkeeper.agent.v1.EnrollRequest
+	12,  // 235: innkeeper.agent.v1.AgentService.Connect:input_type -> innkeeper.agent.v1.ConnectRequest
+	148, // 236: innkeeper.agent.v1.AgentService.RenewCertificate:input_type -> innkeeper.agent.v1.RenewCertificateRequest
+	97,  // 237: innkeeper.agent.v1.AgentService.Tunnel:input_type -> innkeeper.agent.v1.TunnelRequest
+	11,  // 238: innkeeper.agent.v1.EnrollmentService.Enroll:output_type -> innkeeper.agent.v1.EnrollResponse
+	35,  // 239: innkeeper.agent.v1.AgentService.Connect:output_type -> innkeeper.agent.v1.ConnectResponse
+	149, // 240: innkeeper.agent.v1.AgentService.RenewCertificate:output_type -> innkeeper.agent.v1.RenewCertificateResponse
+	98,  // 241: innkeeper.agent.v1.AgentService.Tunnel:output_type -> innkeeper.agent.v1.TunnelResponse
+	238, // [238:242] is the sub-list for method output_type
+	234, // [234:238] is the sub-list for method input_type
+	234, // [234:234] is the sub-list for extension type_name
+	234, // [234:234] is the sub-list for extension extendee
+	0,   // [0:234] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_agent_v1_agent_proto_init() }
@@ -14801,6 +15302,8 @@ func file_innkeeper_agent_v1_agent_proto_init() {
 		(*AgentRequest_ReadListeners)(nil),
 		(*AgentRequest_RestartNode)(nil),
 		(*AgentRequest_EmptyPageCache)(nil),
+		(*AgentRequest_StartUpdate)(nil),
+		(*AgentRequest_ReadUpdate)(nil),
 	}
 	file_innkeeper_agent_v1_agent_proto_msgTypes[27].OneofWrappers = []any{
 		(*AgentResponse_Error)(nil),
@@ -14838,6 +15341,8 @@ func file_innkeeper_agent_v1_agent_proto_init() {
 		(*AgentResponse_ReadListeners)(nil),
 		(*AgentResponse_RestartNode)(nil),
 		(*AgentResponse_EmptyPageCache)(nil),
+		(*AgentResponse_StartUpdate)(nil),
+		(*AgentResponse_ReadUpdate)(nil),
 	}
 	file_innkeeper_agent_v1_agent_proto_msgTypes[56].OneofWrappers = []any{}
 	file_innkeeper_agent_v1_agent_proto_msgTypes[67].OneofWrappers = []any{
@@ -14892,8 +15397,8 @@ func file_innkeeper_agent_v1_agent_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_agent_v1_agent_proto_rawDesc), len(file_innkeeper_agent_v1_agent_proto_rawDesc)),
-			NumEnums:      8,
-			NumMessages:   168,
+			NumEnums:      10,
+			NumMessages:   173,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

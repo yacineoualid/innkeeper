@@ -4,12 +4,7 @@ package agent
 
 import (
 	"context"
-	"crypto/tls"
-	"errors"
-	"fmt"
 	"hash/fnv"
-	"net"
-	"net/http"
 	"sync"
 	"time"
 
@@ -18,6 +13,7 @@ import (
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
+	"github.com/yacineoualid/innkeeper/internal/edge/visit"
 	"github.com/yacineoualid/innkeeper/internal/hosting/site"
 )
 
@@ -32,19 +28,9 @@ const (
 	// when nothing is known of any: the agent may have been started anew while
 	// people wait to hear that a site works again.
 	maxAtStart = 30
-	// checkTimeout is how long a site may take to answer.
-	checkTimeout = 10 * time.Second
-	// maxAnswerHeader is how large the header of an answer may be.
-	maxAnswerHeader = 1 << 20
 	// maxChecks is how many sites are asked at once.
 	maxChecks = 8
-	// edgeAddress is where the node's edge answers.
-	edgeAddress = "127.0.0.1:443"
 )
-
-// errNoEdge means that the edge cannot be reached at all, which says nothing
-// about a site.
-var errNoEdge = errors.New("the edge does not answer")
 
 // siteChecks asks the node's own edge for the first page of each site, as a
 // visitor would (ADR-0029, decision 6).
@@ -67,7 +53,7 @@ type siteChecks struct {
 func newSiteChecks(objects func(kind string) []*agentv1.DesiredObject) *siteChecks {
 	return &siteChecks{
 		objects: objects, certificates: edgeapi.NewClient(edgeapi.DefaultSocket).Certificates,
-		ask:  func(ctx context.Context, host string) (string, error) { return askSite(ctx, edgeAddress, host) },
+		ask:  func(ctx context.Context, host string) (string, error) { return visit.Site(ctx, visit.Address, host) },
 		good: map[string]int{},
 	}
 }
@@ -197,81 +183,4 @@ func failing(sites []*agentv1.SiteSample) map[string]bool {
 		}
 	}
 	return out
-}
-
-// askSite asks for a host's first page over HTTPS at address. It returns what
-// is wrong, or errNoEdge if nothing listens there.
-func askSite(ctx context.Context, address, host string) (string, error) {
-	var refused bool
-	client := &http.Client{
-		Timeout:       checkTimeout,
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-		Transport: &http.Transport{
-			DisableKeepAlives: true,
-			// What a project's program answers must not fill the memory.
-			MaxResponseHeaderBytes: maxAnswerHeader,
-			DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
-				d := net.Dialer{Timeout: 5 * time.Second}
-				conn, err := d.DialContext(ctx, network, address)
-				refused = err != nil
-				return conn, err
-			},
-			TLSClientConfig: &tls.Config{
-				ServerName: host, MinVersion: tls.VersionTLS12,
-				// Whether browsers trust who issued it is not for this check to
-				// say: the edge may be told to use another authority.
-				InsecureSkipVerify: true, //nolint:gosec // the name and the time are checked below, and it is this server's own edge
-				VerifyConnection:   func(cs tls.ConnectionState) error { return checkLeaf(cs, host, time.Now()) },
-			},
-		},
-	}
-	defer client.CloseIdleConnections()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://"+host+"/", nil)
-	if err != nil {
-		return "", err
-	}
-	req.Header.Set("User-Agent", "Innkeeper-Check/1.0")
-	resp, err := client.Do(req)
-	if err != nil {
-		var bad certificateError
-		var timeout net.Error
-		switch {
-		case ctx.Err() != nil:
-			return "", ctx.Err()
-		case refused:
-			return "", errNoEdge
-		case errors.As(err, &bad):
-			return string(bad), nil
-		case errors.As(err, &timeout) && timeout.Timeout():
-			return fmt.Sprintf("it did not answer within %d seconds", int(checkTimeout.Seconds())), nil
-		}
-		return "the connection broke off", nil
-	}
-	_ = resp.Body.Close()
-	if resp.StatusCode >= http.StatusInternalServerError {
-		if text := http.StatusText(resp.StatusCode); text != "" {
-			return fmt.Sprintf("it answered %d (%s)", resp.StatusCode, text), nil
-		}
-		return fmt.Sprintf("it answered %d", resp.StatusCode), nil
-	}
-	return "", nil
-}
-
-// certificateError is what is wrong with a site's certificate, for people.
-type certificateError string
-
-func (e certificateError) Error() string { return string(e) }
-
-func checkLeaf(cs tls.ConnectionState, host string, now time.Time) error {
-	if len(cs.PeerCertificates) == 0 {
-		return certificateError("it has no certificate")
-	}
-	leaf := cs.PeerCertificates[0]
-	switch {
-	case leaf.VerifyHostname(host) != nil:
-		return certificateError("its certificate is for another name")
-	case now.After(leaf.NotAfter):
-		return certificateError("its certificate ran out on " + leaf.NotAfter.UTC().Format("2 January 2006"))
-	}
-	return nil
 }

@@ -18,6 +18,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"os/user"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"syscall"
@@ -458,4 +459,43 @@ func comeBack(n int) string {
 		return "One project comes back now."
 	}
 	return fmt.Sprintf("%d projects come back now, one after the other.", n)
+}
+
+const loadCopyCommand = "load-copy"
+
+// loadCopy puts the database back into the state of one of the copies that are
+// made before updates and restores. A control plane that runs would not notice.
+func loadCopy(ctx context.Context, o options, stdout, stderr io.Writer) int {
+	err := noneConnected(ctx, o.databaseURL)
+	if err == nil {
+		err = store.Load(ctx, o.databaseURL, o.copyFile)
+	}
+	if err != nil {
+		fmt.Fprintln(stderr, "innkeeper-core:", err)
+		return 1
+	}
+	fmt.Fprintf(stdout, "The database is as it was in %s.\n", filepath.Base(o.copyFile))
+	return 0
+}
+
+// noneConnected returns an error while a control plane uses the database. One
+// that has just stopped gets a moment.
+func noneConnected(ctx context.Context, url string) error {
+	st, err := store.Open(ctx, url)
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+	for range 10 {
+		n, err := st.Others(ctx)
+		if err != nil || n == 0 {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(500 * time.Millisecond):
+		}
+	}
+	return errors.New("the control plane still runs: stop it first, with systemctl stop innkeeper-core")
 }

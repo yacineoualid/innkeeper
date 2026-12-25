@@ -189,3 +189,46 @@ func TestFollow(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+func TestLoadCopy(t *testing.T) {
+	if code, _, stderr := run(t, "load-copy", "--env-file", ""); code != 2 || !strings.Contains(stderr, "needs --file") {
+		t.Errorf("without a file = %d %s", code, stderr)
+	}
+	dbURL := storetest.NewDatabase(t)
+	ctx, log := t.Context(), slog.New(slog.DiscardHandler)
+	st, err := store.Open(ctx, dbURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.Migrate(ctx, log); err != nil {
+		t.Fatal(err)
+	}
+	name := filepath.Join(t.TempDir(), "before-update-20261225T100000-v39.dump")
+	if err := store.Dump(ctx, dbURL, name); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.Pool().Exec(ctx, "CREATE TABLE of_a_newer_version (x int)"); err != nil {
+		t.Fatal(err)
+	}
+	args := []string{"load-copy", "--env-file", "", "--database-url", dbURL, "--file"}
+	// This test's own connection is a control plane that runs.
+	if code, _, stderr := run(t, append(args, name)...); code != 1 || !strings.Contains(stderr, "stop it first") {
+		t.Errorf("while it runs = %d %s", code, stderr)
+	}
+	st.Close()
+	if code, _, stderr := run(t, append(args, name+".not")...); code != 1 || !strings.Contains(stderr, "pg_restore failed") {
+		t.Errorf("without the copy = %d %s", code, stderr)
+	}
+	code, out, stderr := run(t, append(args, name)...)
+	if code != 0 || out != "The database is as it was in before-update-20261225T100000-v39.dump.\n" {
+		t.Errorf("load-copy = %d %q %s", code, out, stderr)
+	}
+	if st, err = store.Open(ctx, dbURL); err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	var left bool
+	if err := st.Pool().QueryRow(ctx, "SELECT to_regclass('of_a_newer_version') IS NOT NULL OR to_regclass('installation') IS NULL").Scan(&left); err != nil || left {
+		t.Errorf("the database is not as it was: %v, %v", left, err)
+	}
+}

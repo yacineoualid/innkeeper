@@ -149,11 +149,7 @@ systemctl stop innkeeper-core
 ```
 
 ```bash
-sudo -u innkeeper psql innkeeper -c 'DROP OWNED BY CURRENT_USER'
-```
-
-```bash
-sudo -u innkeeper pg_restore --no-owner --exit-on-error -d innkeeper /var/lib/innkeeper/core/copies/<file>
+sudo -u innkeeper innkeeper-core load-copy --file /var/lib/innkeeper/core/copies/<file>
 ```
 
 ```bash
@@ -164,13 +160,21 @@ Do that soon. Servers renew their certificates every 20 days, and one that did s
 
 ## A copy before each update
 
-When a new version of Innkeeper changes its database, it copies it first to `/var/lib/innkeeper/core/copies`, with or without a place for backups. The last three copies are kept.
+When a new version of Innkeeper changes its database, it copies it first to `/var/lib/innkeeper/core/copies`, with or without a place for backups. Copies of the last three versions are kept.
 
 To go back to the version before:
 
-1. Install that version's packages, with its own installer or with `apt-get install --allow-downgrades` or `rpm -Uvh --oldpackage`.
-2. Its control plane does not start, and says that the database is of a newer version. It changes nothing, and your sites are served meanwhile.
-3. Load the copy from before the update with the commands [above](#putting-innkeepers-database-back). The version of the database is at the end of the file's name. What was changed in the panel since the update is gone then.
+1. Stop the control plane with `systemctl stop innkeeper-core`. Your sites are served meanwhile.
+2. Install that version's packages:
+
+   | System | Command |
+   |---|---|
+   | Ubuntu | `apt-get install --allow-downgrades ./innkeeper*.deb` |
+   | AlmaLinux | `rpm -U --oldpackage innkeeper*.rpm` |
+
+3. Load the copy from before the update with the commands [above](#putting-innkeepers-database-back). The version of the database is at the end of the file's name: take the newest copy with the lowest number of those from this update.
+
+What was changed in the panel since the update is gone then. The charts begin anew, as the numbers behind them are not in the copy. Without step 3, the older control plane does not start and says that the database is of a newer version. It changes nothing.
 
 If the database cannot be copied, the new version does not start, and changes nothing. Its log says why:
 

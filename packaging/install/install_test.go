@@ -492,8 +492,8 @@ func TestDomain(t *testing.T) {
 // harness runs one of the installer's package checks (ADR-0015) in bash: it
 // defines the helpers they use and loads verify_signature and check_sums from
 // install.sh. PATH holds only the fake commands and the tools the checks use,
-// so a cosign or curl installed on the machine stays out. It returns the exit
-// code, the output and the arguments the fake cosign got.
+// so a cosign, ik-update or curl installed on the machine stays out. It returns
+// the exit code, the output and the arguments the fake checker got.
 func harness(t *testing.T, commands map[string]string, release string, call ...string) (int, string, string) {
 	t.Helper()
 	bash, err := exec.LookPath("bash")
@@ -520,6 +520,7 @@ REPO=yacineoualid/innkeeper
 RELEASE_WORKFLOW="https://github.com/$REPO/.github/workflows/release.yml"
 RELEASE_ISSUER=https://token.actions.githubusercontent.com
 LOG_FILE=/dev/null
+UPDATER=${ARGS%/*}/ik-update
 release=$1
 shift
 temporary=()
@@ -539,6 +540,53 @@ eval "$(sed -n '/^verify_signature() {/,/^}/p; /^check_sums() {/,/^}/p' install.
 	}
 	args, _ := os.ReadFile(filepath.Join(bin, "args"))
 	return code, string(out), string(args)
+}
+
+// TestStartsOnce: a package restarts its service, and the installer does so
+// again only if that does not run or has new settings.
+func TestStartsOnce(t *testing.T) {
+	bash, err := exec.LookPath("bash")
+	if err != nil {
+		t.Skip("bash is not installed")
+	}
+	const script = `set -euo pipefail
+LOG_FILE=/dev/null
+eval "$(sed -n '/^\(start_core\|restart_core\|wait_core\|start_edge\|restart_edge\|wait_edge\|fresh\|began\)() {/,/^}/p' install.sh)"
+AGENT_PORT=8444
+step() { :; }
+say() { :; }
+open_ports() { :; }
+run() { "$@"; }
+ss() { echo listening; }
+journalctl() { :; }
+systemctl() {
+	case $1 in
+	show) echo "$NOW" ;;
+	is-active) [[ $ACTIVE == yes || $done == *"$3"* ]] ;;
+	restart) echo "restart $2"; done+=$2 ;;
+	esac
+}
+done="" core_began=100 edge_began=100 settings_changed=$CHANGED
+start_core
+start_edge
+`
+	const both = "restart innkeeper-core.service\nrestart innkeeper-edge.service\n"
+	for _, tt := range []struct{ name, now, active, changed, want string }{
+		{"the packages have done it", "200", "yes", "false", ""},
+		{"the same version again", "100", "yes", "false", both},
+		{"another setting", "200", "yes", "true", both},
+		{"they did not run", "200", "no", "false", both},
+		{"a first installation", "0", "no", "false", both},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			cmd := exec.Command(bash, "-c", script)
+			cmd.Env = append(os.Environ(), "NOW="+tt.now, "ACTIVE="+tt.active, "CHANGED="+tt.changed)
+			out, err := cmd.CombinedOutput()
+			if err != nil || string(out) != tt.want {
+				t.Errorf("it said %q, want %q (%v)", out, tt.want, err)
+			}
+		})
+	}
 }
 
 // TestAptWaits: a new server updates itself in its first minutes. The
@@ -644,6 +692,16 @@ func TestPackageChecks(t *testing.T) {
 			want: "release workflow signed SHA256SUMS",
 			args: []string{"--certificate-identity\nhttps://github.com/yacineoualid/innkeeper/.github/workflows/release.yml@refs/tags/v0.1.0\n"},
 		},
+		{
+			name: "with the Innkeeper that is there", commands: map[string]string{"cosign": badSig, "ik-update": `printf '%s ' "$@" >"$ARGS"`}, bundle: true,
+			want: "release workflow signed SHA256SUMS", args: []string{"verify /"},
+		},
+		{
+			name: "and a version", commands: map[string]string{"ik-update": `printf '%s ' "$3" "$#" >"$ARGS"`, "curl": curlOK}, release: "v0.2.0-rc.1", download: true,
+			want: "release workflow signed SHA256SUMS", args: []string{"0.2.0-rc.1 3 "},
+		},
+		{name: "which says no", commands: map[string]string{"cosign": cosign3, "ik-update": "exit 1"}, bundle: true, code: 1, want: "is not from Innkeeper's release workflow; nothing was installed"},
+		{name: "and there is no bundle", commands: map[string]string{"ik-update": "exit 1", "curl": curlFail}, download: true, code: 1, want: "the release has no signature"},
 		{name: "download without a bundle", commands: map[string]string{"cosign": cosign3, "curl": curlFail}, download: true, code: 1, want: "the release has no signature"},
 		{name: "bad signature", commands: map[string]string{"cosign": badSig}, bundle: true, code: 1, want: "is not from Innkeeper's release workflow; nothing was installed"},
 	}

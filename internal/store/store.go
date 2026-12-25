@@ -36,6 +36,9 @@ var migrations embed.FS
 // migrated, so that several processes starting at once take turns.
 const riverMigrationLock = 0x696b_7276 // "ikrv"
 
+// applicationName is what the control plane calls itself at the database.
+const applicationName = "innkeeper-core"
+
 // Store is a pool of database connections.
 type Store struct {
 	pool *pgxpool.Pool
@@ -47,7 +50,7 @@ func Open(ctx context.Context, url string) (*Store, error) {
 	if err != nil {
 		return nil, fmt.Errorf("invalid database URL: %w", err)
 	}
-	cfg.ConnConfig.RuntimeParams["application_name"] = "innkeeper-core"
+	cfg.ConnConfig.RuntimeParams["application_name"] = applicationName
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		return nil, fmt.Errorf("connect to the database: %w", err)

@@ -17,7 +17,7 @@ import (
 	"time"
 )
 
-// copiesKept is how many copies from before updates stay.
+// copiesKept is how many copies stay of each kind.
 const copiesKept = 3
 
 // What starts the names of those copies, and of those from before restores.
@@ -30,7 +30,7 @@ const (
 // dir if Migrate is about to change it (ADR-0007, ADR-0028). An empty database
 // is not copied, and neither is one of a newer Innkeeper, for which it returns
 // ErrNewer: such copies would push out the one with which one goes back. The
-// last three copies are kept.
+// copies of the last three versions are kept.
 func (s *Store) CopyBeforeMigrate(ctx context.Context, url, dir string, now time.Time, log *slog.Logger) error {
 	version, target, pending, err := s.pending(ctx)
 	if err != nil {
@@ -64,13 +64,33 @@ func (s *Store) copyTo(ctx context.Context, url, dir, prefix string, version int
 	if err != nil {
 		return "", err
 	}
-	slices.Sort(old)
-	for _, f := range old[:max(len(old)-copiesKept, 0)] {
+	for _, f := range outdated(old, prefix == copyPrefix) {
 		if err := os.Remove(f); err != nil {
 			return "", err
 		}
 	}
 	return name, nil
+}
+
+// outdated returns the copies that are not to stay: all but the last three, of
+// which each is of another version of the database if they are from updates. One
+// that fails half-way through changing the database starts again every few
+// seconds, and copies what it left. That must not push out the copy from before.
+func outdated(copies []string, versions bool) []string {
+	slices.Sort(copies)
+	slices.Reverse(copies)
+	stay := map[string]bool{}
+	return slices.DeleteFunc(copies, func(f string) bool {
+		what := f
+		if _, v, ok := strings.Cut(filepath.Base(f), "-v"); versions && ok {
+			what = v
+		}
+		if stay[what] || len(stay) == copiesKept {
+			return false
+		}
+		stay[what] = true
+		return true
+	})
 }
 
 // pending reports whether Migrate has something to do, the version of the
@@ -135,7 +155,7 @@ func Dump(ctx context.Context, dbURL, name string) error {
 // libpqEnv is the environment of PostgreSQL's own programs. Other users see a
 // program's arguments, but not that.
 func libpqEnv(password string) []string {
-	env := append(os.Environ(), "LC_ALL=C", "PGAPPNAME=innkeeper-core")
+	env := append(os.Environ(), "LC_ALL=C", "PGAPPNAME="+applicationName)
 	if password != "" {
 		env = append(env, "PGPASSWORD="+password)
 	}

@@ -89,3 +89,12 @@ func Load(ctx context.Context, url, name string) error {
 	}
 	return run("--no-password", "--no-owner", "--no-privileges", "--exit-on-error", "--single-transaction", "--dbname="+target, name)
 }
+
+// Others is how many connections other programs of the control plane have to the
+// database, which were there before this one.
+func (s *Store) Others(ctx context.Context) (n int, err error) {
+	err = s.pool.QueryRow(ctx, `SELECT count(*) FROM pg_stat_activity
+		WHERE datname = current_database() AND usename = current_user AND application_name = $1
+		AND backend_start < (SELECT backend_start FROM pg_stat_activity WHERE pid = pg_backend_pid())`, applicationName).Scan(&n)
+	return n, err
+}
