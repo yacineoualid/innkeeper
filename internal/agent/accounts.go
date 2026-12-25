@@ -325,13 +325,18 @@ func (a *accounts) Apply(ctx context.Context, obj *agentv1.DesiredObject) Result
 	if err != nil {
 		return failed("SystemError", err.Error())
 	}
+	reserved, err := a.ensureReserve()
+	if err != nil {
+		return failed("SystemError", err.Error())
+	}
 	if !a.systemd.Running() {
 		return degraded("NoSystemd", "the Linux user is ready, but its limits are not applied: systemd is not running on this server")
 	}
-	if changed || masked {
+	if changed || masked || reserved {
 		if err := a.systemd.Reload(ctx); err != nil {
 			// Without the files, the retry writes them again and reloads.
 			_, _ = removeDropIn(path)
+			_, _ = removeDropIn(a.reserveFile())
 			_, _ = unmaskUserManager(a.root, id)
 			return failed("SystemdReload", err.Error())
 		}
@@ -445,7 +450,11 @@ func (a *accounts) Delete(ctx context.Context, obj *agentv1.DesiredObject) Resul
 	if err != nil {
 		return failed("SystemError", err.Error())
 	}
-	if (removed || unmasked) && a.systemd.Running() {
+	unreserved, err := a.dropReserve(name)
+	if err != nil {
+		return failed("SystemError", err.Error())
+	}
+	if (removed || unmasked || unreserved) && a.systemd.Running() {
 		if err := a.systemd.Reload(ctx); err != nil {
 			return failed("SystemdReload", err.Error())
 		}

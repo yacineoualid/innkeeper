@@ -39,6 +39,9 @@ const (
 type Handler struct {
 	// MaxHold is how long a request may wait for a held site (default 5s).
 	MaxHold caddy.Duration `json:"max_hold,omitempty"`
+	// MaxWait is how long a request may wait for a place with Apache
+	// (default 10s).
+	MaxWait caddy.Duration `json:"max_wait,omitempty"`
 
 	app *App
 }
@@ -52,6 +55,9 @@ func (Handler) CaddyModule() caddy.ModuleInfo {
 func (h *Handler) Provision(ctx caddy.Context) error {
 	if h.MaxHold == 0 {
 		h.MaxHold = caddy.Duration(5 * time.Second)
+	}
+	if h.MaxWait == 0 {
+		h.MaxWait = caddy.Duration(10 * time.Second)
 	}
 	var err error
 	h.app, err = app(ctx)
@@ -108,10 +114,10 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 					}()
 				}
 			}
-			backend, owner := s.backend, s.owner
+			backend, owner, limit := s.backend, s.owner, s.places
 			switch p := s.pathRoute(r.URL.Path); {
 			case p != nil:
-				backend, owner = p.Backend, p.Owner
+				backend, owner, limit = p.Backend, p.Owner, nil
 			case s.redirect != "":
 				w.Header().Set("Location", "https://"+s.redirect+r.URL.RequestURI())
 				w.WriteHeader(http.StatusPermanentRedirect)
@@ -124,6 +130,22 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 				caddyhttp.SetVar(r.Context(), VarOwner, *owner)
 			}
 			dropKey(r.Header)
+			if limit != nil {
+				p := t.places.take(r.Context(), limit, time.Duration(h.MaxWait))
+				if p == nil {
+					if err := r.Context().Err(); err != nil {
+						return caddyhttp.Error(statusGone, err)
+					}
+					serveBusy(w, r)
+					return nil
+				}
+				caddyhttp.SetVar(r.Context(), varPlace, p)
+				defer func() {
+					if !p.used.Load() {
+						p.free()
+					}
+				}()
+			}
 			return next.ServeHTTP(w, r)
 		}
 		if timer == nil {
@@ -218,6 +240,9 @@ func (t *Transport) Provision(ctx caddy.Context) error {
 func (t *Transport) RoundTrip(req *http.Request) (*http.Response, error) {
 	owner, ok := caddyhttp.GetVar(req.Context(), VarOwner).(uint32)
 	if !ok {
+		if p, ok := caddyhttp.GetVar(req.Context(), varPlace).(*place); ok && !p.used.Load() {
+			return p.roundTrip(req, t.HTTPTransport.RoundTrip)
+		}
 		return t.HTTPTransport.RoundTrip(req)
 	}
 	t.SetScheme(req)
