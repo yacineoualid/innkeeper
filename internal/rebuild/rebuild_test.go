@@ -614,9 +614,10 @@ func TestStopped(t *testing.T) {
 	if err := c.Run(ctx); err != nil || strings.Join(m.calls, "; ") != allCalls {
 		t.Errorf("stopped half-way: %v, %q", err, m.calls)
 	}
-	c.say("") // after what is said meanwhile
-	if !strings.Contains(out.String(), "is back") {
-		t.Errorf("it says %s", out)
+	for _, want := range []string{"is back", "must not stop half-way"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("it does not say %q: %s", want, out)
+		}
 	}
 }
 

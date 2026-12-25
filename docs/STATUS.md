@@ -1,20 +1,21 @@
 # Status
 
-Last updated: 2026-12-24.
+Last updated: 2026-12-25.
 
 **Current milestone: P1 · Personal server** ([plan](02-development-plan.md) §11.3, [P1 plan](p1-plan.md)), before its first release, `v0.1.0`, an [alpha](alpha.md).
 
-## Now (2026-12-24)
+## Now (2026-12-25)
 
-Slices 1 to 11 of P1 are built and tried in the lab. P1's exit is met there: from a new server, WordPress, a Laravel app, a Node.js app and a Compose app with HTTPS and nightly backups, in about three minutes of machine time ([the exit check](testing.md#the-exit-check)).
+Slices 1 to 11 of P1 are in `main`, by one merge of everything since 2026-12-18 ([PR 97](https://github.com/yacineoualid/innkeeper/pull/97)). P1's exit is met on GitHub's machines, on Ubuntu 24.04 and AlmaLinux 9: from a new server, WordPress, a Laravel app, a Node.js app and a Compose app with HTTPS and backups ([the exit check](testing.md#the-exit-check)). So is the whole browser test, up to a lost server that is rebuilt.
 
 What `v0.1.0` waits for, in order ([ADR-0030](adr/0030-the-exit-check-and-the-first-release.md), decisions 12 to 16):
 
-1. **One pull request brings everything into `main`**, the owner merges it, and the others are closed.
-2. **The checks run green**, the server checks among them. The repository is public since 2026-12-24, and GitHub's checks run again, for the first time since 2026-12-18. What they found is under [Done](#done), at the end. Still to turn on: the [settings](releases.md#settings-to-turn-on-before-the-first-public-release).
-3. **The owner tags `v0.1.0-rc.1`** ([how](releases.md#make-a-release)). It is the release workflow's first run with a tag.
-4. **The exit check passes on two rented servers**, Ubuntu 24.04 and AlmaLinux 9, installed from that pre-release, with Let's Encrypt and a real restart. The owner goes the way once by hand, with [the guide](admin/first-server.md).
-5. **The owner tags `v0.1.0`.**
+1. **The owner turns on the [settings](releases.md#settings-to-turn-on-before-the-first-public-release)** that a public release needs.
+2. **The owner tags `v0.1.0-rc.1`** ([how](releases.md#make-a-release)). It is the release workflow's first run with a tag.
+3. **The exit check passes on two rented servers**, Ubuntu 24.04 and AlmaLinux 9, installed from that pre-release, with Let's Encrypt and a real restart. The owner goes the way once by hand, with [the guide](admin/first-server.md).
+4. **The owner tags `v0.1.0`.**
+
+Slices 12 (disk quotas) and 13 (fast sites) and the plan of P2 are pull requests that wait for that.
 
 For the owner besides, whenever it suits:
 
@@ -400,7 +401,7 @@ For the owner besides, whenever it suits:
     - *Amazon's public registry refused a container app's images*: it allows 500 GB a month for an address without an account, and GitHub's machines share theirs. The panel now gives the registry's own words, and the agent asks registries other than Docker Hub again after 10 minutes instead of an hour. The checks take these images from Docker Hub, whose limit does not apply to GitHub's machines.
     - *Nothing could be read from a backup on AlmaLinux, and nothing put back*: its systemd took the `-` before the SELinux context, which means that a failure does not matter, for a part of the context.
     - *Old backups of Innkeeper itself were not removed on AlmaLinux*: its systemd gives a service's credentials to its first command only. One command does both steps now.
-    - Ten faults were in the tests, or in how GitHub's machines are set up. Ubuntu is checked in a virtual machine of its own now, like AlmaLinux ([testing](testing.md#server-checks)).
+    - Eleven faults were in the tests, or in how GitHub's machines are set up. Ubuntu is checked in a virtual machine of its own now, like AlmaLinux ([testing](testing.md#server-checks)).
   - Not tried: Let's Encrypt, a real network, IPv6, and the release workflow with a tag.
 
 ## Next
