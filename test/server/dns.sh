@@ -1,0 +1,292 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-only
+#
+# Checks of the name server for the projects' domains (ADR-0036), for account.sh,
+# which passes its own arguments on. Run it as root on the server:
+#
+#   dns.sh dns-world NAME UID
+#       makes the rest of the internet's DNS (dnsworld.py) in a network beside the
+#       server: a registry for the ending iktest, and a provider that has
+#       moved.iktest. The server asks a resolver that knows both. The server gets
+#       the address 192.0.2.10, as setup has it (setup.yaml)
+#   dns.sh dns-lead NAME UID DOMAIN here|old
+#       somebody enters other name servers at the registrar
+#   dns.sh dns-answers NAME UID DOMAIN TYPE ANSWER...
+#       what the server's name server says to another network: ANSWER is a line of
+#       it, and "none" for a name without an answer
+#   dns.sh dns-certificate NAME UID HOST SUBJECT TEXT
+#       a visitor from the other network opens https://HOST/: the certificate is
+#       for SUBJECT, and the page has TEXT
+#   dns.sh dns-attacks NAME UID DOMAIN
+#       another network gets no copy of a zone, no other domain and no version, and
+#       the project's user no way to the name server's socket, files and settings
+#   dns.sh dns-flood NAME UID DOMAIN
+#       a flood in another's name brings that one little, and others go on asking
+#   dns.sh dns-lost NAME UID DOMAIN
+#       the name server's files are lost: they are made again within two minutes
+#   dns.sh dns-end NAME UID
+#       takes the network away, and the server asks as it did before
+#
+# Each check prints "ok" or "FAIL" with what it found; the script exits 1
+# when any fails.
+set -euo pipefail
+export LC_ALL=C.UTF-8
+
+here=$(cd "$(dirname "$0")" && pwd)
+state=/var/tmp/ik-server-checks/dns
+pebble_root=/var/tmp/ik-server-checks/acme/root.pem
+# The server, as setup has it, and in the network beside it: the registry, the
+# old provider, a visitor, and the one in whose name others ask.
+server=192.0.2.10 gateway=198.18.53.1 registry=198.18.53.54 provider=198.18.53.55 visitor=198.18.53.80 victim=198.18.60
+resolver=127.0.0.253
+resolved=/etc/systemd/resolved.conf.d/ik-dns-checks.conf
+failures=0
+
+ok() { printf 'ok    %s\n' "$*"; }
+fail() {
+	printf 'FAIL  %s\n' "$*"
+	failures=$((failures + 1))
+}
+die() {
+	echo "dns.sh: $*" >&2
+	exit 2
+}
+usage() {
+	sed -n '7,31p' "$0" >&2
+	exit 2
+}
+
+[[ $EUID -eq 0 ]] || die "run me as root"
+(($# >= 3)) || usage
+action=$1 name=$2 uid=$3
+[[ $name =~ ^[a-z][a-z0-9]*$ && $uid =~ ^[0-9]+$ ]] || usage
+
+outside() { ip netns exec ikdns "$@"; }
+as_project() { runuser -u "$name" -- "$@"; }
+
+# asked TYPE NAME [MORE]: what the server's name server says to another network,
+# one line for each record, sorted.
+asked() {
+	outside dig +short +time=3 +tries=2 -b "$visitor" "@$server" "$2" "$1" "${@:3}" 2>&1 | sort
+}
+
+# within SECONDS COMMAND...: waits until a command succeeds.
+within() {
+	local until=$((SECONDS + $1))
+	shift
+	until "$@" >/dev/null 2>&1; do
+		((SECONDS < until)) || return 1
+		sleep 1
+	done
+}
+
+wait_ready() { within 10 grep -q ready "$1" || die "the made-up DNS does not start: $(tail -5 "$1")"; }
+
+restart_edge() {
+	# The edge reads who resolves names when it starts.
+	systemctl restart innkeeper-edge.service
+	within 30 test -S /run/innkeeper-edge/control.sock || die "the edge does not start again"
+}
+
+dns_world() {
+	local upstream
+	command -v dig >/dev/null || {
+		if command -v apt-get >/dev/null; then
+			DEBIAN_FRONTEND=noninteractive apt-get install -yq bind9-dnsutils >/dev/null 2>&1
+		else dnf install -yq bind-utils >/dev/null 2>&1; fi
+	}
+	mkdir -p "$state"
+	cat >"$state/world" <<-W
+		lead moved.iktest ns1.old.iktest ns2.old.iktest
+		at ns1.host.iktest $server
+		at ns2.host.iktest $server
+		old moved.iktest A $provider
+		old moved.iktest MX 10 mail.moved.iktest
+		old moved.iktest TXT v=spf1 mx -all
+		old mail.moved.iktest A $provider
+		old www.moved.iktest CNAME moved.iktest
+		old _dmarc.moved.iktest TXT v=DMARC1; p=reject
+	W
+	ip netns add ikdns
+	ip link add ikdns0 type veth peer name world netns ikdns
+	ip addr add "$gateway/24" dev ikdns0
+	ip addr add "$server/32" dev ikdns0
+	ip link set ikdns0 up
+	ip -n ikdns link set lo up
+	for a in "$registry" "$provider" "$visitor"; do ip -n ikdns addr add "$a/24" dev world; done
+	for n in 1 2 3 4; do ip -n ikdns addr add "$victim.$n/24" dev world; done
+	ip -n ikdns link set world up
+	ip -n ikdns route add default via "$gateway"
+	ip route add "$victim.0/24" dev ikdns0
+	upstream=$(awk '$1 == "nameserver" {print $2; exit}' /etc/resolv.conf)
+	setsid ip netns exec ikdns python3 -I "$here/dnsworld.py" others "$state/world" "$resolver" "$registry" "$provider" "$upstream" >"$state/others.log" 2>&1 </dev/null &
+	echo $! >"$state/others.pid"
+	setsid python3 -I "$here/dnsworld.py" resolver "$state/world" "$resolver" "$registry" "$provider" "$upstream" >"$state/resolver.log" 2>&1 </dev/null &
+	echo $! >"$state/resolver.pid"
+	wait_ready "$state/others.log"
+	wait_ready "$state/resolver.log"
+	if systemctl is-active -q systemd-resolved.service; then
+		mkdir -p "${resolved%/*}"
+		printf '[Resolve]\nDNS=%s\nDomains=~iktest\nCache=no\n' "$resolver" >"$resolved"
+		systemctl restart systemd-resolved.service
+	else
+		cp -L /etc/resolv.conf "$state/resolv.conf"
+		printf 'nameserver %s\n' "$resolver" >/etc/resolv.conf
+	fi
+	restart_edge
+	local got
+	got=$(dig +short +time=3 iktest NS)
+	if [[ $got == ns.registry.iktest. ]]; then ok "the server's resolver knows the registry for iktest"; else fail "the server's resolver says of iktest: ${got:-nothing}"; fi
+	got=$(dig +short +time=3 www.moved.iktest A | sort | xargs)
+	if [[ $got == *"$provider"* || $got == "moved.iktest." ]]; then ok "moved.iktest is at its old provider"; else fail "www.moved.iktest leads to ${got:-nothing}"; fi
+}
+
+dns_lead() {
+	(($# == 2)) || usage
+	local to="ns1.old.iktest ns2.old.iktest"
+	[[ $2 == here ]] && to="ns1.host.iktest ns2.host.iktest"
+	sed -i "s/^lead $1 .*/lead $1 $to/" "$state/world"
+	ok "at the registry, $1 has the name servers $to"
+}
+
+dns_answers() {
+	(($# >= 3)) || usage
+	local domain=$1 type=$2 want got
+	shift 2
+	want=$(printf '%s\n' "$@" | sort)
+	[[ $want == none ]] && want=""
+	is() { got=$(asked "$type" "$domain") && [[ $got == "$want" ]]; }
+	if within 60 is; then ok "$type of $domain: ${want//$'\n'/, }"; else fail "$type of $domain: ${got:-nothing}, want ${want:-nothing}"; fi
+}
+
+dns_certificate() {
+	(($# == 3)) || usage
+	local host=$1 subject=$2 text=$3 got=""
+	look() {
+		got=$(outside python3 -I - "$host" "$server" "$pebble_root" <<-'P'
+			import http.client, socket, ssl, sys
+			host, server, root = sys.argv[1:]
+			c = ssl.create_default_context(cafile=root).wrap_socket(socket.create_connection((server, 443), 5), server_hostname=host)
+			names = ",".join(n for _, n in c.getpeercert()["subjectAltName"])
+			c.sendall(f"GET / HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n".encode())
+			r = http.client.HTTPResponse(c); r.begin()
+			print(names, r.status, r.read().decode(errors="replace"))
+		P
+		) 2>&1 && [[ $got == "$subject 200 "*"$text"* ]]
+	}
+	# The authority wants to see a record in the DNS first, which goes by way of
+	# the control plane.
+	if within 180 look; then ok "$host answers, with a certificate for $subject"; else fail "$host: ${got:0:300}, want a certificate for $subject and \"$text\""; fi
+	gone() { got=$(asked TXT "_acme-challenge.${subject#\*.}") && [[ -z $got ]]; }
+	if within 30 gone; then ok "the record for the certificate authority is gone"; else fail "the record for the certificate authority is still there: $got"; fi
+}
+
+dns_attacks() {
+	(($# == 1)) || usage
+	local domain=$1 got f
+	got=$(outside dig +time=3 +tries=1 -b "$visitor" "@$server" "$domain" AXFR 2>&1 || true)
+	if [[ $got == *"Transfer failed"* ]]; then ok "another network gets no copy of the zone"; else fail "a copy of the zone: ${got:0:300}"; fi
+	got=$(outside dig +time=3 +tries=1 -b "$visitor" "@$server" example.com A 2>&1 || true)
+	if [[ $got == *"status: REFUSED"* && $got != *"ra;"* ]]; then ok "it does not answer for other domains"; else fail "asked for example.com: ${got:0:300}"; fi
+	got=$(outside dig +short +time=3 +tries=1 -b "$visitor" "@$server" version.bind TXT CH 2>&1 || true)
+	if [[ $got != *[0-9].[0-9]* ]]; then ok "it does not say which version it is"; else fail "its version: $got"; fi
+	for f in /run/pdns/api.sock /run/pdns/pdns.controlsocket; do
+		got=$(as_project python3 -I -c 'import socket,sys; s=socket.socket(socket.AF_UNIX); s.connect(sys.argv[1])' "$f" 2>&1 || true)
+		if [[ $got == *PermissionError* ]]; then ok "the project does not reach $f"; else fail "the project at $f: ${got:-connected}"; fi
+	done
+	for f in /etc/powerdns/pdns.conf /etc/pdns/pdns.conf /var/lib/pdns/innkeeper.lmdb; do
+		[[ -e $f ]] || continue
+		if as_project cat "$f" >/dev/null 2>&1; then fail "the project reads $f"; else ok "the project does not read $f"; fi
+	done
+	got=$(outside python3 -I -c 'import socket,sys; s=socket.create_connection((sys.argv[1], 8081), 2)' "$server" 2>&1 || true)
+	if [[ $got == *Error* ]]; then ok "the name server's API is at no port"; else fail "something answers at port 8081"; fi
+	got=$(systemctl show -p User --value pdns.service)
+	if [[ $got == pdns ]]; then ok "it runs as its own user"; else fail "it runs as ${got:-root}"; fi
+}
+
+dns_flood() {
+	(($# == 1)) || usage
+	local got sent back lost
+	got=$(outside python3 -I - "$server" "$1" "$victim" "$visitor" <<-'P'
+		import random, socket, struct, subprocess, sys, threading, time
+		server, domain, victim, visitor = sys.argv[1:]
+		def query(name, kind):
+		    return struct.pack(">HHHHHH", random.randrange(65536), 0x0100, 1, 0, 0, 1) + b"".join(bytes([len(x)]) + x.encode() for x in name.split(".")) + b"\0" + struct.pack(">HH", kind, 1) + b"\0" + struct.pack(">HHIH", 41, 1232, 0x8000, 0)
+		sent, back, stop = 0, 0, time.monotonic() + 8
+		def attack(n):
+		    global sent, back
+		    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+		    s.bind((f"{victim}.{n}", 0)); s.setblocking(False)
+		    q, start, k = query(domain, 16), time.monotonic(), 0
+		    while (now := time.monotonic()) < stop:
+		        while k < (now - start) * 2500:
+		            try: s.sendto(q, (server, 53)); sent += len(q)
+		            except OSError: pass
+		            k += 1
+		        try:
+		            while True: back += len(s.recv(4096))
+		        except OSError: time.sleep(0.001)
+		threads = [threading.Thread(target=attack, args=(n,)) for n in (1, 2, 3, 4)]
+		for t in threads: t.start()
+		time.sleep(1)
+		lost = asks = 0
+		while time.monotonic() < stop - 1:
+		    asks += 1
+		    lost += subprocess.run(["dig", "+short", "+time=1", "+tries=1", "-b", visitor, "@" + server, domain, "SOA"], capture_output=True, text=True).stdout.count("hostmaster") != 1
+		    time.sleep(0.05)
+		tcp = subprocess.run(["dig", "+short", "+tcp", "+time=2", "+tries=1", "-b", victim + ".1", "@" + server, domain, "SOA"], capture_output=True, text=True).stdout.count("hostmaster")
+		for t in threads: t.join()
+		print(sent, back, lost, asks, tcp)
+	P
+	)
+	read -r sent back lost asks tcp <<<"$got"
+	if ((back * 4 < sent)); then ok "of $((sent / 1024)) KiB in another's name, $((back / 1024)) KiB come to them"; else fail "of $((sent / 1024)) KiB in another's name, $((back / 1024)) KiB come to them"; fi
+	if ((lost * 50 <= asks && asks > 10)); then ok "another network lost $lost of $asks answers meanwhile"; else fail "another network lost $lost of $asks answers meanwhile"; fi
+	if ((tcp == 1)); then ok "whoever is flooded still gets answers over TCP"; else fail "no answer over TCP for the one who is flooded"; fi
+}
+
+dns_lost() {
+	(($# == 1)) || usage
+	local before got
+	before=$(asked SOA "$1")
+	systemctl stop pdns.service
+	mkdir -p "$state/lost"
+	mv /var/lib/pdns/innkeeper.lmdb* "$state/lost/"
+	systemctl start pdns.service
+	got=$(asked SOA "$1")
+	if [[ $got != "$before" ]]; then ok "without its files, the name server knows nothing of $1"; else fail "the name server still answers for $1"; fi
+	is() { [[ $(asked SOA "$1") == "$before" ]]; }
+	if within 150 is "$1"; then ok "the zones are there again, as they were"; else fail "the name server says of $1: $(asked SOA "$1"), want $before"; fi
+}
+
+dns_end() {
+	local p
+	if [[ -e $resolved ]]; then
+		rm -f "$resolved"
+		systemctl restart systemd-resolved.service
+	elif [[ -e $state/resolv.conf ]]; then
+		cat "$state/resolv.conf" >/etc/resolv.conf
+	fi
+	for p in others resolver; do
+		if [[ -e $state/$p.pid ]]; then kill "$(cat "$state/$p.pid")" 2>/dev/null || true; fi
+	done
+	ip link del ikdns0 2>/dev/null || true
+	ip netns del ikdns 2>/dev/null || true
+	mv "$state" "$state.$(date +%s)"
+	restart_edge
+	ok "the server asks as it did before"
+}
+
+shift 3
+case $action in
+dns-world) dns_world ;;
+dns-lead) dns_lead "$@" ;;
+dns-answers) dns_answers "$@" ;;
+dns-certificate) dns_certificate "$@" ;;
+dns-attacks) dns_attacks "$@" ;;
+dns-flood) dns_flood "$@" ;;
+dns-lost) dns_lost "$@" ;;
+dns-end) dns_end ;;
+*) usage ;;
+esac
+((failures == 0))

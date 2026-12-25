@@ -61,8 +61,8 @@ export function ZoneEditor({
   const { data, error, refetch } = useQuery(
     ZoneService.method.getZone,
     { zoneId: z.id },
-    // Somebody else may be at work.
-    { refetchInterval: 60_000 },
+    // Somebody else may be at work, and sites come and go.
+    { refetchInterval: 10_000 },
   );
   const use = describeUse(z.use);
   const state = describeZoneState(z.state);
