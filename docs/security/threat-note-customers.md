@@ -31,6 +31,9 @@ Who attacks: a customer or one of their people, a guest, somebody who was one, w
 | A new method forgets the check | An ID in a request without a word on what it names closes the method to all but staff, and a test fails. So does a method that names nothing | `TestEveryMethodHasARule`, `TestStrangers`: both go through the whole contract |
 | Somebody who lost their access goes on with what they have open | Terminals, uploads and downloads look every 10 seconds whether their person may still manage the project, and whether the session is good. Nothing typed or uploaded is taken from the first moment. A download link asks when it is used, too | `TestAccessEnds` (hosting, download), `TestWatch`, `TestAccess` |
 | A guest of one project gets at the customer's others, or reads who else is there | A guest's role is in the project alone. What names the customer does not exist for them | `TestOneIsLetIn` |
+| A customer takes more than their plan has, by many calls at once or by a method that nobody thought of | What is made takes its place in the transaction that makes it, under the project's lock. A test calls every method that makes something on a project whose plan is full, and fails for a new one that it does not know. Plans and limits are changed by staff only (`plans.manage`, `projects.manage`) | `TestFullProject`, `TestPlans`, `TestStrangers` |
+| A plan without SSH is got round with a key or a terminal | Keys are kept from the server, adding one and opening a terminal are refused | `TestSSHOfAPlan`, `TestFullProject` |
+| A customer adds hundreds of domains, and uses up the certificates of all | At most 20 new domains within an hour in a project. Removing some makes no room | `TestNewDomainsAnHour` |
 | A customer keeps the control plane busy with calls | Each person who is not on the staff may make 200 calls at once, and 20 a second after that. Terminals and uploads have limits of their own | `TestPeopleLimit` |
 
 ### People
@@ -74,7 +77,7 @@ The [server checks](../testing.md) give two projects to two customers on Ubuntu 
 
 ## Known gaps (accepted for now)
 
-- **Customers are not held to a fair share yet.** Processors, memory, processes and disk space have limits. Reading and writing, what a project sends out, and the number of sites, domains and databases do not. That includes certificates: a certificate authority gives a server so many an hour, and a customer who adds hundreds of domains uses them up for the others. Plans (P2, slice 3) bring limits. Until then, the guide says to let in only people whom one trusts.
+- **Customers are not held to a fair share of everything yet.** Processors, memory, processes and disk space have limits, and so has the number of sites, domains, databases and apps, by the project's [plan](../admin/plans.md). A project gets at most 20 new domains within an hour, so that one customer does not use up the certificates of all. Reading and writing, and what a project sends out, have no limits yet: they come with the rest of [ADR-0035](../adr/0035-plans-and-a-fair-share.md). Until then, the guide says to let in only people whom one trusts.
 - **Nothing proves whose a domain is.** The first customer who adds it has it.
 - **Staff can do everything**, as before: they hold the servers. Looking is for seeing what a customer sees, not a limit on what staff can read. A member of the staff with a role in the console reads the same things there, without a reason.
 - **A password that somebody knows** stays good after they are gone: of a database, of WordPress, of an app.
