@@ -50,7 +50,10 @@ func (m *machine) Busy() (string, error)     { return m.busy, nil }
 func (m *machine) Free() (uint64, error)     { return m.free, nil }
 func (m *machine) Copies() ([]string, error) { return slices.Clone(m.copies), nil }
 
-func (m *machine) Ready(_ context.Context, dir string) error { m.note("ready " + filepath.Base(dir)); return m.ready }
+func (m *machine) Ready(_ context.Context, dir string) error {
+	m.note("ready " + filepath.Base(dir))
+	return m.ready
+}
 
 func (m *machine) Hosts(context.Context) ([]string, error) {
 	return slices.Sorted(maps.Keys(m.hosts)), nil

@@ -346,14 +346,51 @@ func (h *Host) panel(ctx context.Context) error {
 
 // Install implements server.
 func (h *Host) Install(ctx context.Context, dir string) error {
-	return h.run(ctx, "bash", installArgs(dir)...)
+	err := h.run(ctx, "bash", installArgs(dir)...)
+	if failed := (*commandError)(nil); errors.As(err, &failed) {
+		if why := installerSays(failed.said); why != "" {
+			return errors.New(why)
+		}
+	}
+	return err
+}
+
+// installerSays finds why the installer failed in what it said: its own words,
+// or those of the service that did not start.
+func installerSays(said string) string {
+	var why, cause string
+	for l := range strings.Lines(said) {
+		l = strings.TrimSpace(l)
+		if text, ok := strings.CutPrefix(l, "install.sh: "); ok {
+			why, cause = text, ""
+		} else if service, _, ok := strings.Cut(l, " did not start. Its last log lines:"); ok {
+			why, cause = service+" did not start", ""
+		} else if _, entry, ok := strings.Cut(l, "{"); ok {
+			var e struct{ Level, Error string }
+			if json.Unmarshal([]byte("{"+entry), &e) == nil && e.Level == "ERROR" && e.Error != "" {
+				cause = e.Error
+			}
+		}
+	}
+	if why != "" && cause != "" {
+		return why + ": " + cause
+	}
+	return why
 }
 
 // PutBack implements server.
-func (h *Host) PutBack(ctx context.Context, packages []string, main bool, dbCopy string) error {
+func (h *Host) PutBack(ctx context.Context, packages []string, main bool, dbCopy string) (err error) {
 	services := []string{agentService}
 	if main {
 		services = append(services, edgeService, coreService)
+	}
+	// Whatever happens, what can run is to run.
+	defer func() {
+		// A service that failed too often would not start.
+		_ = h.run(ctx, "systemctl", append([]string{"reset-failed"}, services...)...)
+		err = errors.Join(err, h.run(ctx, "systemctl", append([]string{"start"}, services...)...))
+	}()
+	if main {
 		// It must not change the database once more.
 		if err := h.run(ctx, "systemctl", "stop", coreService); err != nil {
 			return err
@@ -364,7 +401,7 @@ func (h *Host) PutBack(ctx context.Context, packages []string, main bool, dbCopy
 		// it succeeds shows below.
 		_ = h.run(ctx, "dpkg", "--configure", "-a", "--force-confdef", "--force-confold")
 		if err := h.run(ctx, "apt-get", append([]string{
-			"-y", "-q", "--allow-downgrades", "--reinstall", "--no-download", "-o", "DPkg::Lock::Timeout=600",
+			"-y", "-q", "--allow-downgrades", "--reinstall", "-o", "DPkg::Lock::Timeout=600",
 			"-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold", "install",
 		}, packages...)...); err != nil {
 			return err
@@ -378,9 +415,7 @@ func (h *Host) PutBack(ctx context.Context, packages []string, main bool, dbCopy
 			return err
 		}
 	}
-	// A service that failed too often would not start.
-	_ = h.run(ctx, "systemctl", append([]string{"reset-failed"}, services...)...)
-	return h.run(ctx, "systemctl", append([]string{"start"}, services...)...)
+	return nil
 }
 
 // environment is what the commands get.
@@ -403,9 +438,23 @@ func (h *Host) command(ctx context.Context, name string, args ...string) error {
 	// It is not to end with this program, but on its own.
 	cmd.SysProcAttr = &unix.SysProcAttr{Setpgid: true}
 	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("%s failed (%w), see %s: %s", name, err, state.Log, said.String())
+		return &commandError{name: name, err: err, said: said.String()}
 	}
 	return nil
+}
+
+// commandError is a command that failed, and the last of what it said.
+type commandError struct {
+	name, said string
+	err        error
+}
+
+func (e *commandError) Unwrap() error { return e.err }
+
+func (e *commandError) Error() string {
+	lines := strings.Split(e.said, "\n")
+	last := strings.Join(lines[max(len(lines)-3, 0):], " ")
+	return fmt.Sprintf("%s failed (%v): %s See %s", e.name, e.err, strings.ToValidUTF8(last[max(len(last)-400, 0):], ""), state.Log)
 }
 
 func output(ctx context.Context, name string, args ...string) (string, error) {
@@ -425,7 +474,7 @@ func output(ctx context.Context, name string, args ...string) (string, error) {
 // tail keeps the last lines of what a command said.
 type tail struct{ b []byte }
 
-const tailSize = 600
+const tailSize = 16 << 10
 
 func (t *tail) Write(b []byte) (int, error) {
 	t.b = append(t.b, b...)

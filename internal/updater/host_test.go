@@ -246,7 +246,7 @@ func TestPutBack(t *testing.T) {
 		{"Ubuntu", true, true, "before-update-20261225T100000-v39.dump", []string{
 			"systemctl stop innkeeper-core.service",
 			"dpkg --configure -a --force-confdef --force-confold",
-			"apt-get -y -q --allow-downgrades --reinstall --no-download -o DPkg::Lock::Timeout=600 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold install /r/0.2.0/innkeeper-agent.pkg /r/0.2.0/innkeeper.pkg",
+			"apt-get -y -q --allow-downgrades --reinstall -o DPkg::Lock::Timeout=600 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold install /r/0.2.0/innkeeper-agent.pkg /r/0.2.0/innkeeper.pkg",
 			"runuser -u innkeeper -- innkeeper-core load-copy --file /var/lib/innkeeper/core/copies/before-update-20261225T100000-v39.dump",
 			"systemctl reset-failed innkeeperd.service innkeeper-edge.service innkeeper-core.service",
 			"systemctl start innkeeperd.service innkeeper-edge.service innkeeper-core.service",
@@ -275,8 +275,9 @@ func TestPutBack(t *testing.T) {
 	}
 	h := newHost(t, true)
 	h.fail = "apt-get"
-	if err := h.PutBack(t.Context(), packages, true, "x"); err == nil || strings.HasPrefix(h.ran[len(h.ran)-1], "systemctl start") {
-		t.Errorf("without the packages: %v, %q", err, h.ran)
+	if err := h.PutBack(t.Context(), packages, true, "x"); err == nil || !strings.HasPrefix(h.ran[len(h.ran)-1], "systemctl start") ||
+		slices.ContainsFunc(h.ran, func(c string) bool { return strings.Contains(c, "load-copy") }) {
+		t.Errorf("without the packages, what can run is to run: %v, %q", err, h.ran)
 	}
 }
 
@@ -292,10 +293,33 @@ func TestCommand(t *testing.T) {
 		t.Errorf("the log is %q, want %q", log.String(), want)
 	}
 	err := h.run(t.Context(), "sh", "-c", "seq 1000; exit 3")
-	if err == nil || !strings.Contains(err.Error(), "exit status 3") || !strings.HasSuffix(err.Error(), "\n1000") || len(err.Error()) > 800 {
+	if err == nil || err.Error() != "sh failed (exit status 3): 998 999 1000 See /var/log/innkeeper-update.log" {
 		t.Errorf("got %v", err)
 	}
 	if _, err := h.output(t.Context(), "sh", "-c", "echo why >&2; exit 1"); err == nil || err.Error() != "why: exit status 1" {
 		t.Errorf("got %v", err)
+	}
+}
+
+func TestInstall(t *testing.T) {
+	h := newHost(t, true)
+	if err := h.Install(t.Context(), "/r/0.3.0"); err != nil || h.ran[0] != "bash /r/0.3.0/install.sh --from /r/0.3.0 --unsupported-os" {
+		t.Errorf("%v, %q", err, h.ran)
+	}
+	for said, want := range map[string]string{
+		"==> Starting the control plane\n\ninnkeeper-core did not start. Its last log lines:\n" +
+			"Dec 25 09:18:22 vm innkeeper-core[1]: {\"level\":\"INFO\",\"msg\":\"copied\"}\n" +
+			"Dec 25 09:18:22 vm innkeeper-core[1]: {\"level\":\"ERROR\",\"msg\":\"cannot start\",\"error\":\"migrate the database: no\"}\n" +
+			"Dec 25 09:18:22 vm systemd[1]: innkeeper-core.service: Failed with result 'exit-code'.\n": "innkeeper-core did not start: migrate the database: no",
+		"innkeeper-edge did not start. Its last log lines:\n":                       "innkeeper-edge did not start",
+		"install.sh: the packages do not match SHA256SUMS; nothing was installed\n": "the packages do not match SHA256SUMS; nothing was installed",
+		"Failed: apt-get\nE: no space\n":                                            "bash failed (exit status 1): Failed: apt-get E: no space See /var/log/innkeeper-update.log",
+	} {
+		h.run = func(context.Context, string, ...string) error {
+			return &commandError{name: "bash", err: errors.New("exit status 1"), said: strings.TrimSpace(said)}
+		}
+		if err := h.Install(t.Context(), "/r/0.3.0"); err == nil || err.Error() != want {
+			t.Errorf("got %v, want %q", err, want)
+		}
 	}
 }
