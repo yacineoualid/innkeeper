@@ -749,6 +749,11 @@ test("keeps one project from taking the server from the others", async () => {
   test.setTimeout(6 * 60_000);
   systemCheck("share-visitors", account, uid, phpSite.name, phpSite.domain);
   systemCheck("share-memory", account, uid);
+  // The next minute's numbers tell of the visitors who were turned away.
+  await openProject("Overview");
+  await expect(page.getByText(/^\d+ visitors read that a site is busy/)).toBeVisible({
+    timeout: 3 * 60_000,
+  });
 });
 
 test("gives the project a plan, and holds it to its share", async () => {
@@ -2503,7 +2508,7 @@ async function checkGone() {
 
 test("tells when a site is down and when a disk fills up, and calls a watchdog", async () => {
   test.skip(!backedUp || phpSite.state !== "Ready", "there is no email relay, or no PHP site");
-  test.setTimeout(12 * 60_000);
+  test.setTimeout(17 * 60_000);
   systemCheck("watchdog-start", account, uid);
   await page.goto("/console/settings");
   const save = async (address: string) => {
@@ -2522,7 +2527,11 @@ test("tells when a site is down and when a disk fills up, and calls a watchdog",
   await expect(page.getByRole("alert").filter({ hasText: down })).toBeVisible({
     timeout: 7 * 60_000,
   });
-  systemCheck("mail", account, uid, admin.email, down, "Something is wrong:", "/panel/projects/");
+  // That the project reached its limits was told as soon as there was a relay, and
+  // there are at least five minutes between two emails about alerts.
+  await expect(() =>
+    systemCheck("mail", account, uid, admin.email, down, "Something is wrong:", "/panel/projects/"),
+  ).toPass({ timeout: 5 * 60_000 });
 
   systemCheck("alert-disk", account, uid);
   await page.goto("/console");

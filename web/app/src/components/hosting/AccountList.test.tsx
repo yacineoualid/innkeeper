@@ -324,3 +324,25 @@ describe("AccountList", () => {
     expect(within(gone).getByText(/nothing on it changes/)).toBeInTheDocument();
   });
 });
+
+describe("who is at their limits", () => {
+  it("is marked, and can be sorted first", async () => {
+    const busy = create(AccountSchema, {
+      ...shop,
+      reached: [LimitKind.CPU, LimitKind.PHP_REQUESTS],
+    });
+    renderFrom(server(vi.fn(), vi.fn(), [blog, busy]));
+    const li = await item("shop");
+    expect(li).toHaveTextContent("At its limits In the last day: CPU, PHP requests at once.");
+    expect(within(li).getByRole("link", { name: "See what happened" })).toHaveAttribute(
+      "href",
+      "/panel/projects/a1",
+    );
+    expect(await item("blog")).not.toHaveTextContent("At its limits");
+    const names = () =>
+      screen.getAllByText(/^(shop|blog)$/, { selector: "p.font-medium" }).map((e) => e.textContent);
+    expect(names()).toEqual(["blog", "shop"]);
+    fireEvent.change(screen.getByLabelText("Sort by"), { target: { value: "limits" } });
+    expect(names()).toEqual(["shop", "blog"]);
+  });
+});

@@ -20,6 +20,7 @@ import {
   refreshInterval,
   stateDetail,
 } from "../../lib/hosting.ts";
+import { limitInfo, limitName } from "../../lib/plans.ts";
 import { useHasPlans } from "../plans/PlanChoice.tsx";
 import { ProjectLimits } from "./ProjectLimits.tsx";
 import { KeepAccount, RemoveAccount } from "./RemoveAccount.tsx";
@@ -31,10 +32,16 @@ export function AccountList({ canManage }: { canManage: boolean }) {
     {},
     { refetchInterval: (query) => refreshInterval(query.state.data?.accounts ?? []) },
   );
-  const [order, setOrder] = useState<"name" | "disk">("name");
+  const [order, setOrder] = useState<"name" | "disk" | "limits">("name");
   const all = data?.accounts ?? [];
   const measured = all.some((a) => a.disk);
-  const accounts = order === "disk" && measured ? byDiskSpace(all) : all;
+  const atLimits = all.some((a) => a.reached.length > 0);
+  const accounts =
+    order === "disk" && measured
+      ? byDiskSpace(all)
+      : order === "limits" && atLimits
+        ? all.toSorted((a, b) => b.reached.length - a.reached.length)
+        : all;
 
   return (
     <Card title="Accounts">
@@ -45,14 +52,18 @@ export function AccountList({ canManage }: { canManage: boolean }) {
               `${accounts.length} ${accounts.length === 1 ? "account" : "accounts"}`}
           </p>
           <div className="flex flex-wrap items-end gap-3">
-            {measured && all.length > 1 && (
+            {(measured || atLimits) && all.length > 1 && (
               <SelectField
                 label="Sort by"
                 value={order}
-                onChange={(e) => setOrder(e.target.value === "disk" ? "disk" : "name")}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setOrder(v === "disk" || v === "limits" ? v : "name");
+                }}
               >
                 <option value="name">Name</option>
-                <option value="disk">Disk space, most first</option>
+                {measured && <option value="disk">Disk space, most first</option>}
+                {atLimits && <option value="limits">At their limits first</option>}
               </SelectField>
             )}
             <Button busy={isRefetching} onClick={() => void refetch()}>
@@ -141,6 +152,24 @@ function AccountItem({
         {account.planName && `Plan ${account.planName}: `}
         {describeLimits(account.limits)}
       </p>
+      {account.reached.length > 0 && (
+        <p className="text-sm">
+          <Badge tone="warning">At its limits</Badge> In the last day:{" "}
+          {account.reached
+            .map((k) => limitInfo(k))
+            .filter((i) => i !== undefined)
+            .map((i) => limitName(i))
+            .join(", ")}
+          .{" "}
+          <Link
+            to="/panel/projects/$projectId/{-$section}"
+            params={{ projectId: account.id }}
+            className="underline underline-offset-4"
+          >
+            See what happened
+          </Link>
+        </p>
+      )}
       <DiskSpace account={account} />
       <p className="text-xs text-fg-muted">{timeline(account)}</p>
       {detail &&

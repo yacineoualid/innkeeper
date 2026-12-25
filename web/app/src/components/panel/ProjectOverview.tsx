@@ -6,18 +6,20 @@ import { Badge, buttonClasses, Card, EmptyState, Notice } from "@innkeeper/ui";
 import { Globe } from "lucide-react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
-import { describeDisk, describeFiles, formatCpu, isDiskLimitIdle } from "../../lib/hosting.ts";
+import { describeDisk, describeFiles, isDiskLimitIdle } from "../../lib/hosting.ts";
 import { formatBytes } from "../../lib/nodes.ts";
 import { isStaff, useCurrentUser } from "../../lib/session.ts";
 import { describeSiteState, kindLabel, siteRefreshInterval } from "../../lib/sites.ts";
 import { ProjectNumbers } from "../monitor/ProjectNumbers.tsx";
 import { SectionLink } from "./ProjectNav.tsx";
+import { ProjectPlan } from "./ProjectPlan.tsx";
 
 /** What a project has, what it uses, and where it is. */
 export function ProjectOverview({ project, canManage }: { project: Account; canManage: boolean }) {
   return (
     <>
       <SitesAtAGlance projectId={project.id} canManage={canManage} />
+      <ProjectPlan project={project} />
       <ProjectNumbers projectId={project.id} limits={project.limits} />
       <Resources project={project} />
     </>
@@ -140,12 +142,6 @@ function Resources({ project }: { project: Account }) {
         <dd className="break-all font-mono text-xs leading-5">{project.home}</dd>
         {limits && (
           <>
-            <dt className="text-fg-muted">CPU</dt>
-            <dd>{formatCpu(limits.cpuPercent)}</dd>
-            <dt className="text-fg-muted">Memory</dt>
-            <dd>{formatBytes(limits.memoryBytes)}</dd>
-            <dt className="text-fg-muted">Processes</dt>
-            <dd>{limits.processes}</dd>
             <dt className="text-fg-muted">Disk space</dt>
             <dd>
               {describeDisk(project)}

@@ -11,6 +11,7 @@ import { FirewallCard } from "../firewall/Firewall.tsx";
 import { AlertNotices } from "../monitor/Alerts.tsx";
 import { ServerNumbers } from "../monitor/ServerNumbers.tsx";
 import { QuotaCard } from "../quota/Quota.tsx";
+import { Promised } from "./Promised.tsx";
 
 /** One server: how it does, and what can be reached on it. */
 export function ServerPage({ id, canManage }: { id: string; canManage: boolean }) {
@@ -61,6 +62,7 @@ export function ServerPage({ id, canManage }: { id: string; canManage: boolean }
       <ServerNumbers nodeId={node.id} cpus={node.facts?.cpus ?? 0} />
       {node.status !== NodeStatus.REMOVED && (
         <>
+          <Promised nodeId={node.id} cpus={node.facts?.cpus ?? 0} />
           <QuotaCard nodeId={node.id} canManage={canManage} />
           <FirewallCard nodeId={node.id} canManage={canManage} />
         </>

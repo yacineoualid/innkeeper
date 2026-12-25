@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { create } from "@bufbuild/protobuf";
-import { type Limit, LimitKind, LimitSchema, type Plan } from "@innkeeper/api";
+import { durationMs } from "@bufbuild/protobuf/wkt";
+import { type Limit, LimitKind, LimitSchema, type LimitsReached, type Plan } from "@innkeeper/api";
 import { formatCpu } from "./hosting.ts";
 import { formatBytes } from "./nodes.ts";
 
@@ -296,3 +297,51 @@ export const starterPlans: Starter[] = [
     ...[undefined, 200, 4000, 500, 40, 100, 0],
   ),
 ];
+
+/** A time for people, such as "4 minutes" or "2 hours". */
+export function describeTime(ms: number): string {
+  const minutes = ms / 60_000;
+  if (minutes < 1) return "less than a minute";
+  const [n, unit] = minutes < 90 ? [minutes, "minute"] : [minutes / 60, "hour"];
+  const whole = Math.round(n as number);
+  return `${whole.toLocaleString("en")} ${unit}${whole === 1 ? "" : "s"}`;
+}
+
+/** What came of a project's limits, each as a sentence, the worst first. */
+export function describeReached(reached: LimitsReached | undefined): string[] {
+  if (!reached) return [];
+  const out: string[] = [];
+  const count = (n: bigint, one: string, many: string) => {
+    if (n === 1n) out.push(one);
+    else if (n > 1n) out.push(`${n.toLocaleString("en")} ${many}`);
+  };
+  count(
+    reached.visitorsRefused,
+    "One visitor read that a site is busy: all PHP requests that it may have at once were in use.",
+    "visitors read that a site is busy: all PHP requests that it may have at once were in use.",
+  );
+  count(
+    reached.programsEnded,
+    "One program was ended, as the memory was used up.",
+    "programs were ended, as the memory was used up.",
+  );
+  count(
+    reached.programsRefused,
+    "One program could not start, as there were too many.",
+    "programs could not start, as there were too many.",
+  );
+  count(
+    reached.connectionsRefused,
+    "One connection to a database was refused, as there were too many.",
+    "connections to databases were refused, as there were too many.",
+  );
+  const full = reached.connectionsFull ? durationMs(reached.connectionsFull) : 0;
+  if (full >= 60_000) {
+    out.push(`All connections to a database server were in use for ${describeTime(full)}.`);
+  }
+  const slowed = reached.slowed ? durationMs(reached.slowed) : 0;
+  if (slowed >= 1000) {
+    out.push(`It was slowed down for ${describeTime(slowed)}, as it had used up its CPU.`);
+  }
+  return out;
+}

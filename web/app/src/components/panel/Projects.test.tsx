@@ -180,7 +180,6 @@ describe("ProjectPage", () => {
     expect(screen.queryByRole("heading", { name: "Databases" })).toBeNull();
     expect(screen.getByText("shop (UID 100001)")).toBeInTheDocument();
     expect(screen.getByText("/home/shop")).toBeInTheDocument();
-    expect(screen.getByText("1.0 GiB")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "All projects" })).toHaveAttribute("href", "/panel");
     await expectAccessible();
   });
