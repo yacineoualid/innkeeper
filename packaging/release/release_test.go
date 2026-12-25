@@ -185,7 +185,7 @@ func TestNotesSecurity(t *testing.T) {
 	commit(git, "fix(core): look at whose project it is\n\nMore about it.\n\nSecurity: a stranger could read the names of projects\nSecurity:  and of sites\n\nCo-Authored-By: Somebody <a@example.com>")
 	commit(git, "docs: how to report\n\nWe say \"Security: x\" in the middle of a line, and Security: here.")
 	got := notes(t, dir, "v0.1.1", "HEAD")
-	want := "## Changes since v0.1.0\n\n### Security problems that are mended\n\n- A stranger could read the names of projects ("
+	want := "## Changes since v0.1.0\n\n### Security fixes\n\n- A stranger could read the names of projects ("
 	if !strings.Contains(got, want) || !strings.Contains(got, ")\n- And of sites (") || strings.Contains(got, "- X\"") || strings.Contains(got, "- Here.") {
 		t.Errorf("notes:\n%s", got)
 	}

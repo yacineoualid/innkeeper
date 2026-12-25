@@ -285,7 +285,7 @@ func TestEmail(t *testing.T) {
 		t.Fatalf("%d emails once there is a relay", len(h.mails))
 	}
 	for _, want := range []string{
-		"Update Innkeeper: version 0.1.2 mends a security problem\n", "that your version, 0.1.0, has:\n\n- Strangers could read it\n\n",
+		"Update Innkeeper: version 0.1.2 fixes a security problem\n", "that your version, 0.1.0, has:\n\n- Strangers could read it\n\n",
 		"https://panel.example.com/console/updates\n",
 	} {
 		if !strings.Contains(h.mails[0], want) {
@@ -310,7 +310,7 @@ func TestEmail(t *testing.T) {
 	h.describe("0.1.3", "0.1.0", "0.1.3", "Another", "0.1.2", "Strangers could read it")
 	h.now = h.now.Add(24 * time.Hour)
 	h.turn()
-	if len(h.mails) != 3 || !strings.HasPrefix(h.mails[2], "Update Innkeeper: version 0.1.3 mends 2 security problems\n") {
+	if len(h.mails) != 3 || !strings.HasPrefix(h.mails[2], "Update Innkeeper: version 0.1.3 fixes 2 security problems\n") {
 		t.Errorf("emails: %q", h.mails)
 	}
 	h.svc.cfg.Version = "0.1.3"

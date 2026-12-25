@@ -428,3 +428,14 @@ func TestRecoveryKit(t *testing.T) {
 		t.Errorf("without pg_dump, on purpose = %d %s", code, stderr)
 	}
 }
+
+func TestReleasesAt(t *testing.T) {
+	for base, want := range map[string][2]string{
+		"":                               {"", ""}, // GitHub
+		"https://mirror.example.com/ik/": {"https://mirror.example.com/ik/releases", "https://mirror.example.com/ik/download"},
+	} {
+		if api, downloads := releasesAt(base); api != want[0] || downloads != want[1] {
+			t.Errorf("releasesAt(%q) = %q, %q", base, api, downloads)
+		}
+	}
+}

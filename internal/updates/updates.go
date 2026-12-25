@@ -249,9 +249,9 @@ func (s *Service) write(r *release.Release, mends []string) (subject, text strin
 	if len(mends) > 1 {
 		what = fmt.Sprintf("%d security problems", len(mends))
 	}
-	subject = fmt.Sprintf("Update Innkeeper: version %s mends %s", r.Version, what)
+	subject = fmt.Sprintf("Update Innkeeper: version %s fixes %s", r.Version, what)
 	var b strings.Builder
-	fmt.Fprintf(&b, "Innkeeper %s is there. It mends %s that your version, %s, has:\n\n", r.Version, what, s.cfg.Version)
+	fmt.Fprintf(&b, "Innkeeper %s is available. It fixes %s that your version, %s, has:\n\n", r.Version, what, s.cfg.Version)
 	for _, m := range mends {
 		b.WriteString("- " + m + "\n")
 	}

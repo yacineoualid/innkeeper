@@ -206,7 +206,7 @@ A server that already joined another installation is refused. Remove it there fi
 
 ## Upgrade
 
-Get the new release's installer, then run it again with the same options: first on the main server, then on the other servers. It upgrades the packages and keeps the data, the settings and the join. On a secondary server, it upgrades only the agent.
+The console tells of new releases, see [Updates](updates.md). Get the new release's installer, then run it again with the same options: first on the main server, then on the other servers. It upgrades the packages and keeps the data, the settings and the join. On a secondary server, it upgrades only the agent.
 
 Without `--version` or `--from`, it installs the latest release.
 

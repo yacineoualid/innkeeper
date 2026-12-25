@@ -31,6 +31,7 @@ const actions: Record<string, string> = {
   "nodes.quotas_changed": "Disk limits turned on or off",
   "guard.changed": "Guard's settings changed",
   "guard.ban_lifted": "Ban lifted",
+  "updates.daily_look_changed": "Daily look for updates turned on or off",
   "hosting.account_created": "Hosting account created",
   "hosting.account_updated": "Hosting account limits changed",
   "hosting.account_removed": "Hosting account removed",

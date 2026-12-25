@@ -42,7 +42,7 @@ changes=$(git log --no-merges --format='%h%x1f%s%x1f%b%x1e' "$range" | awk '
 BEGIN {
 	RS = "\036"; FS = "\037"
 	split("security breaking feat fix perf docs other", order, " ")
-	title["security"] = "Security problems that are mended"
+	title["security"] = "Security fixes"
 	title["breaking"] = "Breaking changes"
 	title["feat"] = "Features"
 	title["fix"] = "Fixes"
