@@ -257,7 +257,8 @@ func TestPHPSiteServedByApache(t *testing.T) {
 	// Apache serves the PHP site; the www. alias still redirects at the
 	// edge, and the static site keeps its root.
 	routes := []edgeapi.Route{
-		{Host: "example.com", Backend: webstack.ApacheAddr},
+		// Eight PHP workers without a limit on memory, and PHP's queue.
+		{Host: "example.com", Backend: webstack.ApacheAddr, Places: &edgeapi.Places{Project: "alice", Most: 24}},
 		{Host: "shop.example", Home: "/home/alice", Root: "sites/shop/public"},
 		{Host: "www.example.com", Redirect: "example.com"},
 	}
@@ -435,7 +436,9 @@ func TestDatabaseToolsServed(t *testing.T) {
 	if got := web.tools[len(web.tools)-1]; got == nil || got.Host != "db.192-0-2-10.sslip.io" || got.PHP != site.DefaultPHPVersion {
 		t.Errorf("Sync's tools: %+v", got)
 	}
-	if want := []edgeapi.Route{{Host: "db.192-0-2-10.sslip.io", Backend: webstack.ApacheAddr}}; !slices.EqualFunc(edge.routes, want, edgeapi.Route.Equal) {
+	if want := []edgeapi.Route{{
+		Host: "db.192-0-2-10.sslip.io", Backend: webstack.ApacheAddr, Places: &edgeapi.Places{Project: "innkeeper-dbtools", Most: 20},
+	}}; !slices.EqualFunc(edge.routes, want, edgeapi.Route.Equal) {
 		t.Errorf("routes = %+v", edge.routes)
 	}
 
