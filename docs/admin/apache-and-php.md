@@ -51,11 +51,24 @@ Each account has a PHP-FPM master for each PHP version its sites use, **started 
 - **The master**, `innkeeper-php-alice-84.service`, runs as the account in its slice (`user-<uid>.slice`), so the account's CPU, memory and process limits hold. systemd hands it the socket, so the first request starts it: the connection waits in the socket's queue for the few tens of milliseconds a start takes.
 - **The sandbox** (ADR-0005): the account's own home and nothing else of `/home`, a private `/tmp` (on the server: `/home/.innkeeper/tmp/<project>`, which counts for its [disk space](disk-limits.md)), no other process, the system read-only, and no FIFOs (ADR-0017). On AlmaLinux it runs in `unconfined_service_t`.
 - **Idle masters stop**: with no worker for 15 minutes, the agent stops the master. Its socket stays, and the next request starts it again. Workers themselves stop after 10 seconds without work.
-- **Workers**: at most one per 64 MiB of the account's memory limit, between 2 and 32.
+- **Workers**: at most one per 64 MiB of the account's memory limit, between 2 and 32. That is how many PHP requests an account works on at once.
 - **Sessions** are kept in `~/.php/sessions`, as `/tmp` is emptied whenever an idle master stops.
 - The configuration is `/etc/innkeeper/php/alice-84.conf`. The master's own messages go to the journal (`journalctl -u innkeeper-php-alice-84`); PHP's errors go to the site's Apache error log.
 
 The database tools have a master of their own, `innkeeper-php-innkeeper-dbtools`, run as the `innkeeper-dbtools` user with PHP 8.4, on `/run/innkeeper/php/innkeeper-dbtools.sock`, and a virtual host of their own, `innkeeper/sites/innkeeper-dbtools.conf` (see [Databases](databases.md#database-tools)).
+
+## Many visitors at once
+
+Apache serves the PHP sites of all accounts. So that one busy account does not take it from the others, the edge lets only so many requests of an account through to Apache at once: one for each of its PHP workers, and 16 more, which wait in PHP's queue. An account with 1 GiB of memory has 32 such places, for all its sites together.
+
+- **Whoever finds no place waits in the edge**, for up to 10 seconds. That costs the server next to nothing.
+- **After that, visitors read "This site is busy"**, with status **503**. Search engines come back later.
+- **A place is free once Apache has answered**, not when the visitor hangs up. PHP works on for somebody who has gone, as it only notices when it has something to send.
+- **An answer that is on its way does not hold a place**, such as a large download: up to 64 of these go beside the places.
+
+If visitors read that a site is busy, its pages take too long for the number of visitors. The site's logs show which. Faster pages help most: a cache, a query that needs an index, a service elsewhere that does not answer. More memory for the account brings more workers, up to 32.
+
+Apache itself has up to 400 workers for all accounts.
 
 ## Each site's virtual host
 
