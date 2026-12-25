@@ -641,6 +641,28 @@ type Update struct {
 	Told      string
 }
 
+type UpdateRun struct {
+	ID        uuid.UUID
+	Version   string
+	CreatedBy *uuid.UUID
+	CreatedAt time.Time
+	BackupID  *uuid.UUID
+	BackedUp  bool
+	EndedAt   *time.Time
+	Result    string
+	Problem   string
+}
+
+type UpdateRunNode struct {
+	RunID     uuid.UUID
+	NodeID    uuid.UUID
+	Position  int32
+	StartedAt *time.Time
+	Step      string
+	Result    string
+	Problem   string
+}
+
 type User struct {
 	ID             uuid.UUID
 	Email          string

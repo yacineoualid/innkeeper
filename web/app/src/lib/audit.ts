@@ -32,6 +32,8 @@ const actions: Record<string, string> = {
   "guard.changed": "Guard's settings changed",
   "guard.ban_lifted": "Ban lifted",
   "updates.daily_look_changed": "Daily look for updates turned on or off",
+  "updates.install_started": "Update of Innkeeper started",
+  "updates.install_ended": "Update of Innkeeper ended",
   "hosting.account_created": "Hosting account created",
   "hosting.account_updated": "Hosting account limits changed",
   "hosting.account_removed": "Hosting account removed",

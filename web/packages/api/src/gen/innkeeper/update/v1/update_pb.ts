@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/update/v1/update.proto.
  */
 export const file_innkeeper_update_v1_update: GenFile = /*@__PURE__*/
-  fileDesc("CiBpbm5rZWVwZXIvdXBkYXRlL3YxL3VwZGF0ZS5wcm90bxITaW5ua2VlcGVyLnVwZGF0ZS52MSJFCgZDaGFuZ2USLQoEa2luZBgBIAEoDjIfLmlubmtlZXBlci51cGRhdGUudjEuQ2hhbmdlS2luZBIMCgR0ZXh0GAIgASgJIpEBCgdSZWxlYXNlEg8KB3ZlcnNpb24YASABKAkSDAoEZGF0ZRgCIAEoCRILCgN1cmwYAyABKAkSLAoHY2hhbmdlcxgEIAMoCzIbLmlubmtlZXBlci51cGRhdGUudjEuQ2hhbmdlEg0KBW1lbmRzGAUgAygJEg8KB3Rvb19mYXIYBiABKAgSDAoEZnJvbRgHIAEoCSKWAQoHVXBkYXRlcxIPCgd2ZXJzaW9uGAEgASgJEg0KBWRhaWx5GAIgASgIEi0KCWxvb2tlZF9hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDwoHcHJvYmxlbRgEIAEoCRIrCgVuZXdlchgFIAEoCzIcLmlubmtlZXBlci51cGRhdGUudjEuUmVsZWFzZSITChFHZXRVcGRhdGVzUmVxdWVzdCJDChJHZXRVcGRhdGVzUmVzcG9uc2USLQoHdXBkYXRlcxgBIAEoCzIcLmlubmtlZXBlci51cGRhdGUudjEuVXBkYXRlcyIXChVMb29rRm9yVXBkYXRlc1JlcXVlc3QiRwoWTG9va0ZvclVwZGF0ZXNSZXNwb25zZRItCgd1cGRhdGVzGAEgASgLMhwuaW5ua2VlcGVyLnVwZGF0ZS52MS5VcGRhdGVzIiQKE1NldERhaWx5TG9va1JlcXVlc3QSDQoFZGFpbHkYASABKAgiRQoUU2V0RGFpbHlMb29rUmVzcG9uc2USLQoHdXBkYXRlcxgBIAEoCzIcLmlubmtlZXBlci51cGRhdGUudjEuVXBkYXRlcypxCgpDaGFuZ2VLaW5kEhsKF0NIQU5HRV9LSU5EX1VOU1BFQ0lGSUVEEAASGAoUQ0hBTkdFX0tJTkRfQlJFQUtJTkcQARIXChNDSEFOR0VfS0lORF9GRUFUVVJFEAISEwoPQ0hBTkdFX0tJTkRfRklYEAMy9QIKDVVwZGF0ZVNlcnZpY2UScAoKR2V0VXBkYXRlcxImLmlubmtlZXBlci51cGRhdGUudjEuR2V0VXBkYXRlc1JlcXVlc3QaJy5pbm5rZWVwZXIudXBkYXRlLnYxLkdldFVwZGF0ZXNSZXNwb25zZSIRkAIB0vMYCm5vZGVzLnJlYWQSewoOTG9va0ZvclVwZGF0ZXMSKi5pbm5rZWVwZXIudXBkYXRlLnYxLkxvb2tGb3JVcGRhdGVzUmVxdWVzdBorLmlubmtlZXBlci51cGRhdGUudjEuTG9va0ZvclVwZGF0ZXNSZXNwb25zZSIQ0vMYDG5vZGVzLm1hbmFnZRJ1CgxTZXREYWlseUxvb2sSKC5pbm5rZWVwZXIudXBkYXRlLnYxLlNldERhaWx5TG9va1JlcXVlc3QaKS5pbm5rZWVwZXIudXBkYXRlLnYxLlNldERhaWx5TG9va1Jlc3BvbnNlIhDS8xgMbm9kZXMubWFuYWdlQtsBChdjb20uaW5ua2VlcGVyLnVwZGF0ZS52MUILVXBkYXRlUHJvdG9QAVpFZ2l0aHViLmNvbS95YWNpbmVvdWFsaWQvaW5ua2VlcGVyL2dlbi9nby9pbm5rZWVwZXIvdXBkYXRlL3YxO3VwZGF0ZXYxogIDSVVYqgITSW5ua2VlcGVyLlVwZGF0ZS5WMcoCE0lubmtlZXBlclxVcGRhdGVcVjHiAh9Jbm5rZWVwZXJcVXBkYXRlXFYxXEdQQk1ldGFkYXRh6gIVSW5ua2VlcGVyOjpVcGRhdGU6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options]);
+  fileDesc("CiBpbm5rZWVwZXIvdXBkYXRlL3YxL3VwZGF0ZS5wcm90bxITaW5ua2VlcGVyLnVwZGF0ZS52MSJFCgZDaGFuZ2USLQoEa2luZBgBIAEoDjIfLmlubmtlZXBlci51cGRhdGUudjEuQ2hhbmdlS2luZBIMCgR0ZXh0GAIgASgJIpEBCgdSZWxlYXNlEg8KB3ZlcnNpb24YASABKAkSDAoEZGF0ZRgCIAEoCRILCgN1cmwYAyABKAkSLAoHY2hhbmdlcxgEIAMoCzIbLmlubmtlZXBlci51cGRhdGUudjEuQ2hhbmdlEg0KBW1lbmRzGAUgAygJEg8KB3Rvb19mYXIYBiABKAgSDAoEZnJvbRgHIAEoCSKeAgoHVXBkYXRlcxIPCgd2ZXJzaW9uGAEgASgJEg0KBWRhaWx5GAIgASgIEi0KCWxvb2tlZF9hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDwoHcHJvYmxlbRgEIAEoCRIrCgVuZXdlchgFIAEoCzIcLmlubmtlZXBlci51cGRhdGUudjEuUmVsZWFzZRIzCgdzZXJ2ZXJzGAYgAygLMiIuaW5ua2VlcGVyLnVwZGF0ZS52MS5TZXJ2ZXJWZXJzaW9uEisKA3J1bhgHIAEoCzIeLmlubmtlZXBlci51cGRhdGUudjEuVXBkYXRlUnVuEhIKCmltcG9zc2libGUYCCABKAkSEAoIYmFja3NfdXAYCSABKAgiXQoNU2VydmVyVmVyc2lvbhIPCgdub2RlX2lkGAEgASgJEgwKBG5hbWUYAiABKAkSDwoHdmVyc2lvbhgDIAEoCRIMCgRtYWluGAQgASgIEg4KBmJlaGluZBgFIAEoCCKdAgoJVXBkYXRlUnVuEg8KB3ZlcnNpb24YASABKAkSEgoKc3RhcnRlZF9ieRgCIAEoCRIuCgpzdGFydGVkX2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIsCghlbmRlZF9hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEgoKYmFja2luZ191cBgFIAEoCBIxCgZyZXN1bHQYBiABKA4yIS5pbm5rZWVwZXIudXBkYXRlLnYxLlVwZGF0ZVJlc3VsdBIPCgdwcm9ibGVtGAcgASgJEjUKB3NlcnZlcnMYCCADKAsyJC5pbm5rZWVwZXIudXBkYXRlLnYxLlVwZGF0ZVJ1blNlcnZlciKjAQoPVXBkYXRlUnVuU2VydmVyEg8KB25vZGVfaWQYASABKAkSDAoEbmFtZRgCIAEoCRItCgRzdGVwGAMgASgOMh8uaW5ua2VlcGVyLnVwZGF0ZS52MS5VcGRhdGVTdGVwEjEKBnJlc3VsdBgEIAEoDjIhLmlubmtlZXBlci51cGRhdGUudjEuVXBkYXRlUmVzdWx0Eg8KB3Byb2JsZW0YBSABKAkiEwoRR2V0VXBkYXRlc1JlcXVlc3QiQwoSR2V0VXBkYXRlc1Jlc3BvbnNlEi0KB3VwZGF0ZXMYASABKAsyHC5pbm5rZWVwZXIudXBkYXRlLnYxLlVwZGF0ZXMiFwoVTG9va0ZvclVwZGF0ZXNSZXF1ZXN0IkcKFkxvb2tGb3JVcGRhdGVzUmVzcG9uc2USLQoHdXBkYXRlcxgBIAEoCzIcLmlubmtlZXBlci51cGRhdGUudjEuVXBkYXRlcyIkChNTZXREYWlseUxvb2tSZXF1ZXN0Eg0KBWRhaWx5GAEgASgIIkUKFFNldERhaWx5TG9va1Jlc3BvbnNlEi0KB3VwZGF0ZXMYASABKAsyHC5pbm5rZWVwZXIudXBkYXRlLnYxLlVwZGF0ZXMiPwoUSW5zdGFsbFVwZGF0ZVJlcXVlc3QSDwoHdmVyc2lvbhgBIAEoCRIWCg53aXRob3V0X2JhY2t1cBgCIAEoCCJGChVJbnN0YWxsVXBkYXRlUmVzcG9uc2USLQoHdXBkYXRlcxgBIAEoCzIcLmlubmtlZXBlci51cGRhdGUudjEuVXBkYXRlcypxCgpDaGFuZ2VLaW5kEhsKF0NIQU5HRV9LSU5EX1VOU1BFQ0lGSUVEEAASGAoUQ0hBTkdFX0tJTkRfQlJFQUtJTkcQARIXChNDSEFOR0VfS0lORF9GRUFUVVJFEAISEwoPQ0hBTkdFX0tJTkRfRklYEAMqmwEKClVwZGF0ZVN0ZXASGwoXVVBEQVRFX1NURVBfVU5TUEVDSUZJRUQQABIUChBVUERBVEVfU1RFUF9MT09LEAESFAoQVVBEQVRFX1NURVBfTE9BRBACEhcKE1VQREFURV9TVEVQX0lOU1RBTEwQAxIVChFVUERBVEVfU1RFUF9DSEVDSxAEEhQKEFVQREFURV9TVEVQX0JBQ0sQBSqcAQoMVXBkYXRlUmVzdWx0Eh0KGVVQREFURV9SRVNVTFRfVU5TUEVDSUZJRUQQABIbChdVUERBVEVfUkVTVUxUX0lOU1RBTExFRBABEhkKFVVQREFURV9SRVNVTFRfUkVGVVNFRBACEhsKF1VQREFURV9SRVNVTFRfV0VOVF9CQUNLEAMSGAoUVVBEQVRFX1JFU1VMVF9CUk9LRU4QBDLzAwoNVXBkYXRlU2VydmljZRJwCgpHZXRVcGRhdGVzEiYuaW5ua2VlcGVyLnVwZGF0ZS52MS5HZXRVcGRhdGVzUmVxdWVzdBonLmlubmtlZXBlci51cGRhdGUudjEuR2V0VXBkYXRlc1Jlc3BvbnNlIhGQAgHS8xgKbm9kZXMucmVhZBJ7Cg5Mb29rRm9yVXBkYXRlcxIqLmlubmtlZXBlci51cGRhdGUudjEuTG9va0ZvclVwZGF0ZXNSZXF1ZXN0GisuaW5ua2VlcGVyLnVwZGF0ZS52MS5Mb29rRm9yVXBkYXRlc1Jlc3BvbnNlIhDS8xgMbm9kZXMubWFuYWdlEnUKDFNldERhaWx5TG9vaxIoLmlubmtlZXBlci51cGRhdGUudjEuU2V0RGFpbHlMb29rUmVxdWVzdBopLmlubmtlZXBlci51cGRhdGUudjEuU2V0RGFpbHlMb29rUmVzcG9uc2UiENLzGAxub2Rlcy5tYW5hZ2USfAoNSW5zdGFsbFVwZGF0ZRIpLmlubmtlZXBlci51cGRhdGUudjEuSW5zdGFsbFVwZGF0ZVJlcXVlc3QaKi5pbm5rZWVwZXIudXBkYXRlLnYxLkluc3RhbGxVcGRhdGVSZXNwb25zZSIU0vMYDG5vZGVzLm1hbmFnZdjzGAFC2wEKF2NvbS5pbm5rZWVwZXIudXBkYXRlLnYxQgtVcGRhdGVQcm90b1ABWkVnaXRodWIuY29tL3lhY2luZW91YWxpZC9pbm5rZWVwZXIvZ2VuL2dvL2lubmtlZXBlci91cGRhdGUvdjE7dXBkYXRldjGiAgNJVViqAhNJbm5rZWVwZXIuVXBkYXRlLlYxygITSW5ua2VlcGVyXFVwZGF0ZVxWMeICH0lubmtlZXBlclxVcGRhdGVcVjFcR1BCTWV0YWRhdGHqAhVJbm5rZWVwZXI6OlVwZGF0ZTo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options]);
 
 /**
  * @generated from message innkeeper.update.v1.Change
@@ -139,6 +139,34 @@ export type Updates = Message<"innkeeper.update.v1.Updates"> & {
    * @generated from field: innkeeper.update.v1.Release newer = 5;
    */
   newer?: Release | undefined;
+
+  /**
+   * The servers, the main one first.
+   *
+   * @generated from field: repeated innkeeper.update.v1.ServerVersion servers = 6;
+   */
+  servers: ServerVersion[];
+
+  /**
+   * The last update that was started here, or the one under way.
+   *
+   * @generated from field: innkeeper.update.v1.UpdateRun run = 7;
+   */
+  run?: UpdateRun | undefined;
+
+  /**
+   * Why no update can be installed from here; empty if one can.
+   *
+   * @generated from field: string impossible = 8;
+   */
+  impossible: string;
+
+  /**
+   * Innkeeper backs itself up first: there is a place for backups.
+   *
+   * @generated from field: bool backs_up = 9;
+   */
+  backsUp: boolean;
 };
 
 /**
@@ -147,6 +175,156 @@ export type Updates = Message<"innkeeper.update.v1.Updates"> & {
  */
 export const UpdatesSchema: GenMessage<Updates> = /*@__PURE__*/
   messageDesc(file_innkeeper_update_v1_update, 2);
+
+/**
+ * @generated from message innkeeper.update.v1.ServerVersion
+ */
+export type ServerVersion = Message<"innkeeper.update.v1.ServerVersion"> & {
+  /**
+   * @generated from field: string node_id = 1;
+   */
+  nodeId: string;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * The version of its agent.
+   *
+   * @generated from field: string version = 3;
+   */
+  version: string;
+
+  /**
+   * The control plane runs on it.
+   *
+   * @generated from field: bool main = 4;
+   */
+  main: boolean;
+
+  /**
+   * It runs an older version than the control plane.
+   *
+   * @generated from field: bool behind = 5;
+   */
+  behind: boolean;
+};
+
+/**
+ * Describes the message innkeeper.update.v1.ServerVersion.
+ * Use `create(ServerVersionSchema)` to create a new message.
+ */
+export const ServerVersionSchema: GenMessage<ServerVersion> = /*@__PURE__*/
+  messageDesc(file_innkeeper_update_v1_update, 3);
+
+/**
+ * UpdateRun is an update of all servers.
+ *
+ * @generated from message innkeeper.update.v1.UpdateRun
+ */
+export type UpdateRun = Message<"innkeeper.update.v1.UpdateRun"> & {
+  /**
+   * @generated from field: string version = 1;
+   */
+  version: string;
+
+  /**
+   * Who started it, as they are called; empty if they are gone.
+   *
+   * @generated from field: string started_by = 2;
+   */
+  startedBy: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp started_at = 3;
+   */
+  startedAt?: Timestamp | undefined;
+
+  /**
+   * Not set while it goes on.
+   *
+   * @generated from field: google.protobuf.Timestamp ended_at = 4;
+   */
+  endedAt?: Timestamp | undefined;
+
+  /**
+   * Innkeeper is being backed up, before anything else.
+   *
+   * @generated from field: bool backing_up = 5;
+   */
+  backingUp: boolean;
+
+  /**
+   * Unspecified while it goes on.
+   *
+   * @generated from field: innkeeper.update.v1.UpdateResult result = 6;
+   */
+  result: UpdateResult;
+
+  /**
+   * Why it did not go well, for people.
+   *
+   * @generated from field: string problem = 7;
+   */
+  problem: string;
+
+  /**
+   * The servers that it is for, in their order.
+   *
+   * @generated from field: repeated innkeeper.update.v1.UpdateRunServer servers = 8;
+   */
+  servers: UpdateRunServer[];
+};
+
+/**
+ * Describes the message innkeeper.update.v1.UpdateRun.
+ * Use `create(UpdateRunSchema)` to create a new message.
+ */
+export const UpdateRunSchema: GenMessage<UpdateRun> = /*@__PURE__*/
+  messageDesc(file_innkeeper_update_v1_update, 4);
+
+/**
+ * UpdateRunServer is how far a server is.
+ *
+ * @generated from message innkeeper.update.v1.UpdateRunServer
+ */
+export type UpdateRunServer = Message<"innkeeper.update.v1.UpdateRunServer"> & {
+  /**
+   * @generated from field: string node_id = 1;
+   */
+  nodeId: string;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * Unspecified until it is its turn.
+   *
+   * @generated from field: innkeeper.update.v1.UpdateStep step = 3;
+   */
+  step: UpdateStep;
+
+  /**
+   * @generated from field: innkeeper.update.v1.UpdateResult result = 4;
+   */
+  result: UpdateResult;
+
+  /**
+   * @generated from field: string problem = 5;
+   */
+  problem: string;
+};
+
+/**
+ * Describes the message innkeeper.update.v1.UpdateRunServer.
+ * Use `create(UpdateRunServerSchema)` to create a new message.
+ */
+export const UpdateRunServerSchema: GenMessage<UpdateRunServer> = /*@__PURE__*/
+  messageDesc(file_innkeeper_update_v1_update, 5);
 
 /**
  * @generated from message innkeeper.update.v1.GetUpdatesRequest
@@ -159,7 +337,7 @@ export type GetUpdatesRequest = Message<"innkeeper.update.v1.GetUpdatesRequest">
  * Use `create(GetUpdatesRequestSchema)` to create a new message.
  */
 export const GetUpdatesRequestSchema: GenMessage<GetUpdatesRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_update_v1_update, 3);
+  messageDesc(file_innkeeper_update_v1_update, 6);
 
 /**
  * @generated from message innkeeper.update.v1.GetUpdatesResponse
@@ -176,7 +354,7 @@ export type GetUpdatesResponse = Message<"innkeeper.update.v1.GetUpdatesResponse
  * Use `create(GetUpdatesResponseSchema)` to create a new message.
  */
 export const GetUpdatesResponseSchema: GenMessage<GetUpdatesResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_update_v1_update, 4);
+  messageDesc(file_innkeeper_update_v1_update, 7);
 
 /**
  * @generated from message innkeeper.update.v1.LookForUpdatesRequest
@@ -189,7 +367,7 @@ export type LookForUpdatesRequest = Message<"innkeeper.update.v1.LookForUpdatesR
  * Use `create(LookForUpdatesRequestSchema)` to create a new message.
  */
 export const LookForUpdatesRequestSchema: GenMessage<LookForUpdatesRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_update_v1_update, 5);
+  messageDesc(file_innkeeper_update_v1_update, 8);
 
 /**
  * @generated from message innkeeper.update.v1.LookForUpdatesResponse
@@ -206,7 +384,7 @@ export type LookForUpdatesResponse = Message<"innkeeper.update.v1.LookForUpdates
  * Use `create(LookForUpdatesResponseSchema)` to create a new message.
  */
 export const LookForUpdatesResponseSchema: GenMessage<LookForUpdatesResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_update_v1_update, 6);
+  messageDesc(file_innkeeper_update_v1_update, 9);
 
 /**
  * @generated from message innkeeper.update.v1.SetDailyLookRequest
@@ -223,7 +401,7 @@ export type SetDailyLookRequest = Message<"innkeeper.update.v1.SetDailyLookReque
  * Use `create(SetDailyLookRequestSchema)` to create a new message.
  */
 export const SetDailyLookRequestSchema: GenMessage<SetDailyLookRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_update_v1_update, 7);
+  messageDesc(file_innkeeper_update_v1_update, 10);
 
 /**
  * @generated from message innkeeper.update.v1.SetDailyLookResponse
@@ -240,7 +418,51 @@ export type SetDailyLookResponse = Message<"innkeeper.update.v1.SetDailyLookResp
  * Use `create(SetDailyLookResponseSchema)` to create a new message.
  */
 export const SetDailyLookResponseSchema: GenMessage<SetDailyLookResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_update_v1_update, 8);
+  messageDesc(file_innkeeper_update_v1_update, 11);
+
+/**
+ * @generated from message innkeeper.update.v1.InstallUpdateRequest
+ */
+export type InstallUpdateRequest = Message<"innkeeper.update.v1.InstallUpdateRequest"> & {
+  /**
+   * The newest release, or the one that comes before it on the way; or the
+   * version that runs, for servers that are behind.
+   *
+   * @generated from field: string version = 1;
+   */
+  version: string;
+
+  /**
+   * Go on without a backup of Innkeeper itself, such as when that fails.
+   *
+   * @generated from field: bool without_backup = 2;
+   */
+  withoutBackup: boolean;
+};
+
+/**
+ * Describes the message innkeeper.update.v1.InstallUpdateRequest.
+ * Use `create(InstallUpdateRequestSchema)` to create a new message.
+ */
+export const InstallUpdateRequestSchema: GenMessage<InstallUpdateRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_update_v1_update, 12);
+
+/**
+ * @generated from message innkeeper.update.v1.InstallUpdateResponse
+ */
+export type InstallUpdateResponse = Message<"innkeeper.update.v1.InstallUpdateResponse"> & {
+  /**
+   * @generated from field: innkeeper.update.v1.Updates updates = 1;
+   */
+  updates?: Updates | undefined;
+};
+
+/**
+ * Describes the message innkeeper.update.v1.InstallUpdateResponse.
+ * Use `create(InstallUpdateResponseSchema)` to create a new message.
+ */
+export const InstallUpdateResponseSchema: GenMessage<InstallUpdateResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_update_v1_update, 13);
 
 /**
  * ChangeKind is what a change means for people.
@@ -278,7 +500,105 @@ export const ChangeKindSchema: GenEnum<ChangeKind> = /*@__PURE__*/
   enumDesc(file_innkeeper_update_v1_update, 0);
 
 /**
- * UpdateService tells of newer releases of Innkeeper (ADR-0033).
+ * UpdateStep is what an update does on a server.
+ *
+ * @generated from enum innkeeper.update.v1.UpdateStep
+ */
+export enum UpdateStep {
+  /**
+   * @generated from enum value: UPDATE_STEP_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * It looks whether it can be done.
+   *
+   * @generated from enum value: UPDATE_STEP_LOOK = 1;
+   */
+  LOOK = 1,
+
+  /**
+   * It loads the version, and the one that runs, and checks both.
+   *
+   * @generated from enum value: UPDATE_STEP_LOAD = 2;
+   */
+  LOAD = 2,
+
+  /**
+   * It installs the version. From here on, the server changes.
+   *
+   * @generated from enum value: UPDATE_STEP_INSTALL = 3;
+   */
+  INSTALL = 3,
+
+  /**
+   * It looks whether all is well.
+   *
+   * @generated from enum value: UPDATE_STEP_CHECK = 4;
+   */
+  CHECK = 4,
+
+  /**
+   * It goes back to the version before.
+   *
+   * @generated from enum value: UPDATE_STEP_BACK = 5;
+   */
+  BACK = 5,
+}
+
+/**
+ * Describes the enum innkeeper.update.v1.UpdateStep.
+ */
+export const UpdateStepSchema: GenEnum<UpdateStep> = /*@__PURE__*/
+  enumDesc(file_innkeeper_update_v1_update, 1);
+
+/**
+ * UpdateResult is how an update ended.
+ *
+ * @generated from enum innkeeper.update.v1.UpdateResult
+ */
+export enum UpdateResult {
+  /**
+   * @generated from enum value: UPDATE_RESULT_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: UPDATE_RESULT_INSTALLED = 1;
+   */
+  INSTALLED = 1,
+
+  /**
+   * Nothing was changed.
+   *
+   * @generated from enum value: UPDATE_RESULT_REFUSED = 2;
+   */
+  REFUSED = 2,
+
+  /**
+   * The version before runs again.
+   *
+   * @generated from enum value: UPDATE_RESULT_WENT_BACK = 3;
+   */
+  WENT_BACK = 3,
+
+  /**
+   * Neither runs as it should: somebody has to look.
+   *
+   * @generated from enum value: UPDATE_RESULT_BROKEN = 4;
+   */
+  BROKEN = 4,
+}
+
+/**
+ * Describes the enum innkeeper.update.v1.UpdateResult.
+ */
+export const UpdateResultSchema: GenEnum<UpdateResult> = /*@__PURE__*/
+  enumDesc(file_innkeeper_update_v1_update, 2);
+
+/**
+ * UpdateService tells of newer releases of Innkeeper and installs them
+ * (ADR-0033).
  *
  * @generated from service innkeeper.update.v1.UpdateService
  */
@@ -312,6 +632,18 @@ export const UpdateService: GenService<{
     methodKind: "unary";
     input: typeof SetDailyLookRequestSchema;
     output: typeof SetDailyLookResponseSchema;
+  },
+  /**
+   * InstallUpdate brings all servers to a version, the main server first. It
+   * answers once that is noted; GetUpdates tells the rest. The control plane is
+   * away for some seconds on the way, and may be of another version then.
+   *
+   * @generated from rpc innkeeper.update.v1.UpdateService.InstallUpdate
+   */
+  installUpdate: {
+    methodKind: "unary";
+    input: typeof InstallUpdateRequestSchema;
+    output: typeof InstallUpdateResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_innkeeper_update_v1_update, 0);

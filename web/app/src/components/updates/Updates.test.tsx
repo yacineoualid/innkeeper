@@ -12,6 +12,7 @@ import {
 } from "@innkeeper/api";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { StepUpProvider } from "../StepUp.tsx";
 import { expectAccessible, renderWithApi } from "../test-utils.tsx";
 import { UpdateNotice, Updates } from "./Updates.tsx";
 
@@ -50,10 +51,23 @@ function transportFor(
   return { transport, lookForUpdates, setDailyLook };
 }
 
+/** The page of somebody who manages servers. */
+const Page = () => (
+  <StepUpProvider>
+    <Updates canManage />
+  </StepUpProvider>
+);
+
+const Reader = () => (
+  <StepUpProvider>
+    <Updates canManage={false} />
+  </StepUpProvider>
+);
+
 describe("Updates", () => {
   it("shows what a newer version mends and changes, and how to install it", async () => {
     const { transport } = transportFor({ version: "0.1.0", daily: true, lookedAt, newer });
-    const { container } = renderWithApi(<Updates canManage={false} />, transport);
+    const { container } = renderWithApi(<Reader />, transport);
     expect(await screen.findByRole("heading", { name: "Innkeeper 0.1.0" })).toBeVisible();
     expect(screen.getByText("0.1.2 available")).toBeVisible();
     expect(screen.getByText("It fixes a security problem that your version has")).toBeVisible();
@@ -80,7 +94,7 @@ describe("Updates", () => {
       lookedAt,
       newer: { ...newer, mends: [], tooFar: true, version: "0.3.0", from: "0.2.0" },
     });
-    renderWithApi(<Updates canManage={false} />, transport);
+    renderWithApi(<Reader />, transport);
     expect(await screen.findByText("Install 0.2.0 first")).toBeVisible();
     expect(screen.getByLabelText("Command to run it")).toHaveValue(
       "sudo bash install.sh --version v0.2.0",
@@ -90,7 +104,7 @@ describe("Updates", () => {
 
   it("looks now, and shows what it found", async () => {
     const { transport, lookForUpdates } = transportFor({ version: "0.1.0", daily: true });
-    renderWithApi(<Updates canManage />, transport);
+    renderWithApi(<Page />, transport);
     expect(await screen.findByText(/has not looked for a newer version yet/)).toBeVisible();
     expect(screen.queryByText("Newest version")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Look now" }));
@@ -103,7 +117,7 @@ describe("Updates", () => {
       { version: "0.1.0", daily: true, lookedAt, problem: "GitHub answered 500" },
       { refuse: "internal error" },
     );
-    const { container } = renderWithApi(<Updates canManage />, transport);
+    const { container } = renderWithApi(<Page />, transport);
     expect(await screen.findByText(/^GitHub answered 500\. Innkeeper asks again/)).toBeVisible();
     expect(screen.getByText("Newest version")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Look now" }));
@@ -113,7 +127,7 @@ describe("Updates", () => {
 
   it("turns the daily look off", async () => {
     const { transport, setDailyLook } = transportFor({ version: "0.1.0", daily: true, lookedAt });
-    renderWithApi(<Updates canManage />, transport);
+    renderWithApi(<Page />, transport);
     fireEvent.click(await screen.findByRole("switch", { name: "Look for updates once a day" }));
     await waitFor(() => expect(setDailyLook).toHaveBeenCalledTimes(1));
     expect(setDailyLook.mock.calls[0]?.[0].daily).toBe(false);

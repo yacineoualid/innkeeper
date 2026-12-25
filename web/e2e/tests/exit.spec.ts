@@ -190,6 +190,82 @@ test("disk limits come on with a restart from the console, and hold", async () =
   });
 });
 
+// ADR-0033: a forged release, one whose control plane cannot start, and a good
+// one, each installed with a click (test/server/releases.sh).
+test("updates are installed from the console, and go back if they fail", async () => {
+  test.skip(settings.updates === "" || sites.length < 4, "IK_UPDATES is not set, or no apps run");
+  test.setTimeout(30 * 60_000);
+  const onServer = (...args: string[]) =>
+    execSync(`${settings.updates} ${args.join(" ")}`, { stdio: "inherit", timeout: 5 * 60_000 });
+  onServer("start");
+  await allAnswer();
+  onServer("refuses");
+
+  await offered(onServer, "99.0.2");
+  await install("99.0.2");
+  const update = page.getByRole("heading", { name: /^Update to 99\./ });
+  await expect(update).toHaveText("Update to 99.0.2", { timeout: 5 * 60_000 });
+  await expect(page.getByText("Nothing was changed", { exact: true })).toBeVisible();
+  await expect(page.getByText(/^The signature is not of Innkeeper's release/)).toBeVisible();
+  onServer("check", "before");
+
+  await offered(onServer, "99.0.3");
+  await install("99.0.3");
+  await expect(update).toHaveText("Update to 99.0.3", { timeout: 10 * 60_000 });
+  await expect(
+    page.getByText("It did not work, and the version before runs again", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText(/^innkeeper-core did not start: /)).toBeVisible();
+  onServer("check", "before");
+  await allAnswer();
+
+  await offered(onServer, "99.0.1");
+  await expect(page.getByText("It fixes a security problem that your version has")).toBeVisible();
+  // What another tab would show, whose page is of the version before.
+  const other = await page.context().newPage();
+  await other.goto("/console/servers");
+  await install("99.0.1");
+  // The page loads itself anew, and is of the new version then.
+  await expect(page.getByRole("heading", { name: "Innkeeper 99.0.1", exact: true })).toBeVisible({
+    timeout: 10 * 60_000,
+  });
+  await expect(page.getByText(/^Installed on .* by Ada Example\.$/)).toBeVisible({
+    timeout: 5 * 60_000,
+  });
+  await expect(page.getByText("Newest version", { exact: true })).toBeVisible();
+  await expect(other.getByText("Innkeeper was updated")).toBeVisible({ timeout: 60_000 });
+  await other.close();
+  onServer("check", "99.0.1");
+  await allAnswer();
+});
+
+/** Has the server's releases be one, and the console find it. */
+async function offered(onServer: (...args: string[]) => void, version: string) {
+  onServer("offer", version);
+  await page.goto("/console/updates");
+  const look = page.getByRole("button", { name: "Look now" });
+  // Within ten seconds of a question, it does not ask again.
+  await expect(async () => {
+    await look.click();
+    await expect(page.getByText(`${version} available`, { exact: true })).toBeVisible({
+      timeout: 3_000,
+    });
+  }).toPass({ timeout: 60_000 });
+}
+
+/** Installs an update, as people do. */
+async function install(version: string) {
+  await page.getByRole("button", { name: `Install ${version}…` }).click();
+  const dialog = page.getByRole("dialog", { name: `Install Innkeeper ${version}` });
+  await expect(dialog.getByRole("checkbox", { name: /^Do not back up/ })).not.toBeChecked();
+  await dialog.getByRole("button", { name: "Install it now" }).click();
+  await usePasskeyIfAsked();
+  await expect(dialog).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { name: `Innkeeper ${version} is being installed` }),
+  ).toBeVisible();
+}
+
 /** Confirms with the passkey, if the console wants that again. */
 async function usePasskeyIfAsked() {
   const dialog = page.getByRole("dialog", { name: "Confirm it is you" });

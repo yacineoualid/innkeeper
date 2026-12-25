@@ -17,7 +17,7 @@ What `v0.1.0` waits for, in order ([ADR-0030](adr/0030-the-exit-check-and-the-fi
 
 **One project can no longer stop the others by accident.** The trial for P2's plans showed two weaknesses of every server. 200 visitors on one project's slow page took all of Apache's workers, and no other PHP site answered, for minutes after they had gone. And when the projects together wanted more memory than there was, the kernel could end MariaDB. Now the edge gives each project places with Apache ([Many visitors at once](admin/apache-and-php.md#many-visitors-at-once)), and all projects together keep to three quarters of the memory ([Memory that is kept for the server](admin/hosting-accounts.md#memory-that-is-kept-for-the-server)). The server checks try both.
 
-Slices 12 (disk quotas) and 13 (fast sites) and the plan of P2 are pull requests that wait for that.
+Slices 12 (disk quotas) and 13 (fast sites), the plan of P2 and its first slice (updates from the console) are pull requests that wait for that, each on top of the one before. All checks have passed on them.
 
 For the owner besides, whenever it suits:
 
@@ -426,7 +426,11 @@ For the owner besides, whenever it suits:
   - On GitHub's machines (2026-12-24), **every check passed on both systems** with slices 12 and 13 in it: the whole browser test with its 54 steps, the exit check, and disk limits on six kinds of disks.
 - P2 slice 1 (updates from the console, [ADR-0033](adr/0033-updates-from-the-console.md), its three questions decided by the owner on 2026-12-25 as recommended), first pull request: **Innkeeper hears of its own releases** ([guide](admin/updates.md)). Once a day the control plane asks GitHub, with nothing in the question about the installation (`internal/updates`). The console has a page *Updates* with what a newer version changes and how to install it, and administrators get an email if it fixes a security problem. For that, each release has a `release.json`, written from the commits (`packaging/release/describe`): a commit that fixes a security problem has a line `Security: …` ([how](releases.md#release-notes-come-from-commit-messages)).
 - P2 slice 1, second pull request: **`ik-update` installs an update, and goes back if it fails**. It loads the new release and the one that runs, checks who signed both, runs the new installer, and then looks for up to two minutes: whether the control plane, the agent and the edge run in the new version, and whether each site that answered before does so again. If not, the packages of before and the copy of the database are put back. Cut off in the middle, it goes on within a minute after the server is back. The control plane can ask for it (`StartUpdate`, `ReadUpdate`), but there is no button yet. The installer checks signatures with it too, and starts each service once instead of twice. `innkeeper-core load-copy` puts a copy of the database back.
-  - Tried on Ubuntu 24.04 and AlmaLinux 9 in the lab, with releases of our own making (`test/server/releases`): a good one took 14 to 20 seconds, ten of them to look; one whose control plane cannot start went back in 18 to 25 seconds; forged and older ones were refused; killed in the middle, it went back. Not tried yet: with sites on the server, and with GitHub.
+  - Tried on Ubuntu 24.04 and AlmaLinux 9 in the lab, with releases of our own making (`test/server/releases`): a good one took 14 to 20 seconds, ten of them to look; one whose control plane cannot start went back in 18 to 25 seconds; forged and older ones were refused; killed in the middle, it went back. Not tried yet: with GitHub.
+- P2 slice 1, third pull request, and the slice is whole: **updates are installed from the console** ([guide](admin/updates.md#install-it)), on all servers, with a passkey. Innkeeper backs itself up, the main server gets the version, then the others one by one (`internal/updates/install.go`, migration 00040). The page shows the steps, stays through the restart and loads itself anew; other tabs offer to. Nothing can be changed in Innkeeper while the main server changes. There is a [threat note](security/threat-note-updates.md).
+  - In the lab, through the browser and with the four apps of the exit check on the server: a forged release was refused, one whose control plane cannot start went back in 27 seconds, and a good one was there after 21.
+  - The exit check does the same on GitHub's virtual machines (2026-12-25). It passed on both systems, with SELinux enforcing on AlmaLinux 9 and no denials: 43 and 36 seconds to go back, 26 and 33 to install. Not tried yet: several real servers, and a release from GitHub.
+  - The browser test there found that the email "All is well again" about a site could come ten minutes late after a restart of the agent, which an update brings with it. The agent now asks a site again a minute after it works, and all sites when it starts.
 
 ## Next
 
@@ -435,7 +439,7 @@ For the owner besides, whenever it suits:
    - the noisy-neighbour timings with more CPUs (ADR-0005), and the static-file races with at least 4 (ADR-0017), after which both can be accepted;
    - the edge spike (`spikes/edge`) with the two origins on the two servers (ADR-0006).
 3. **`cpmove` archives** (ADR-0018): reading real ones, from at least two cPanel versions, with an account that has every kind of item. That needs a cPanel server, not one of the two (see the open questions).
-4. **P2**, shared hosting on one server: [its plan](p2-plan.md) is accepted, and its first slice, updates from the console, is designed ([ADR-0033](adr/0033-updates-from-the-console.md), decided by the owner) and being built. The servers for its mail slices must be allowed to send mail, which some providers open only after a month.
+4. **P2**, shared hosting on one server: [its plan](p2-plan.md) is accepted, and its first slice, updates from the console, is built ([ADR-0033](adr/0033-updates-from-the-console.md)) and waits to be merged. The next is customers who sign in themselves (slice 2). The servers for its mail slices must be allowed to send mail, which some providers open only after a month.
 
 ## Known limitations
 

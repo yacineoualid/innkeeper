@@ -7,7 +7,8 @@ package innkeeper.update.v1;
 import "google/protobuf/timestamp.proto";
 import "innkeeper/options/v1/options.proto";
 
-// UpdateService tells of newer releases of Innkeeper (ADR-0033).
+// UpdateService tells of newer releases of Innkeeper and installs them
+// (ADR-0033).
 service UpdateService {
   // GetUpdates says which version runs, and whether there is a newer one.
   rpc GetUpdates(GetUpdatesRequest) returns (GetUpdatesResponse) {
@@ -21,6 +22,13 @@ service UpdateService {
   // SetDailyLook has the control plane ask for releases once a day, or not.
   rpc SetDailyLook(SetDailyLookRequest) returns (SetDailyLookResponse) {
     option (innkeeper.options.v1.permission) = "nodes.manage";
+  }
+  // InstallUpdate brings all servers to a version, the main server first. It
+  // answers once that is noted; GetUpdates tells the rest. The control plane is
+  // away for some seconds on the way, and may be of another version then.
+  rpc InstallUpdate(InstallUpdateRequest) returns (InstallUpdateResponse) {
+    option (innkeeper.options.v1.permission) = "nodes.manage";
+    option (innkeeper.options.v1.step_up) = true;
   }
 }
 
@@ -67,6 +75,80 @@ message Updates {
   string problem = 4;
   // The newest release, if it is newer than what runs.
   Release newer = 5;
+  // The servers, the main one first.
+  repeated ServerVersion servers = 6;
+  // The last update that was started here, or the one under way.
+  UpdateRun run = 7;
+  // Why no update can be installed from here; empty if one can.
+  string impossible = 8;
+  // Innkeeper backs itself up first: there is a place for backups.
+  bool backs_up = 9;
+}
+
+message ServerVersion {
+  string node_id = 1;
+  string name = 2;
+  // The version of its agent.
+  string version = 3;
+  // The control plane runs on it.
+  bool main = 4;
+  // It runs an older version than the control plane.
+  bool behind = 5;
+}
+
+// UpdateStep is what an update does on a server.
+enum UpdateStep {
+  UPDATE_STEP_UNSPECIFIED = 0;
+  // It looks whether it can be done.
+  UPDATE_STEP_LOOK = 1;
+  // It loads the version, and the one that runs, and checks both.
+  UPDATE_STEP_LOAD = 2;
+  // It installs the version. From here on, the server changes.
+  UPDATE_STEP_INSTALL = 3;
+  // It looks whether all is well.
+  UPDATE_STEP_CHECK = 4;
+  // It goes back to the version before.
+  UPDATE_STEP_BACK = 5;
+}
+
+// UpdateResult is how an update ended.
+enum UpdateResult {
+  UPDATE_RESULT_UNSPECIFIED = 0;
+  UPDATE_RESULT_INSTALLED = 1;
+  // Nothing was changed.
+  UPDATE_RESULT_REFUSED = 2;
+  // The version before runs again.
+  UPDATE_RESULT_WENT_BACK = 3;
+  // Neither runs as it should: somebody has to look.
+  UPDATE_RESULT_BROKEN = 4;
+}
+
+// UpdateRun is an update of all servers.
+message UpdateRun {
+  string version = 1;
+  // Who started it, as they are called; empty if they are gone.
+  string started_by = 2;
+  google.protobuf.Timestamp started_at = 3;
+  // Not set while it goes on.
+  google.protobuf.Timestamp ended_at = 4;
+  // Innkeeper is being backed up, before anything else.
+  bool backing_up = 5;
+  // Unspecified while it goes on.
+  UpdateResult result = 6;
+  // Why it did not go well, for people.
+  string problem = 7;
+  // The servers that it is for, in their order.
+  repeated UpdateRunServer servers = 8;
+}
+
+// UpdateRunServer is how far a server is.
+message UpdateRunServer {
+  string node_id = 1;
+  string name = 2;
+  // Unspecified until it is its turn.
+  UpdateStep step = 3;
+  UpdateResult result = 4;
+  string problem = 5;
 }
 
 message GetUpdatesRequest {}
@@ -86,5 +168,17 @@ message SetDailyLookRequest {
 }
 
 message SetDailyLookResponse {
+  Updates updates = 1;
+}
+
+message InstallUpdateRequest {
+  // The newest release, or the one that comes before it on the way; or the
+  // version that runs, for servers that are behind.
+  string version = 1;
+  // Go on without a backup of Innkeeper itself, such as when that fails.
+  bool without_backup = 2;
+}
+
+message InstallUpdateResponse {
   Updates updates = 1;
 }

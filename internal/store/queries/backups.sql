@@ -54,6 +54,9 @@ INSERT INTO backups (account_id, kind, state, created_by, created_at)
 VALUES (sqlc.narg('account_id'), @kind, 'waiting', sqlc.narg('created_by'), @now)
 RETURNING *;
 
+-- name: GetBackup :one
+SELECT * FROM backups WHERE id = @id;
+
 -- name: ListBackups :many
 SELECT b.*, COALESCE(p.kind, '')::text AS place_kind, COALESCE(p.directory, '')::text AS directory,
     COALESCE(p.endpoint, '')::text AS endpoint, COALESCE(p.bucket, '')::text AS bucket

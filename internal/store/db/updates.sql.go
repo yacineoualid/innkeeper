@@ -8,7 +8,34 @@ package db
 import (
 	"context"
 	"time"
+
+	"github.com/google/uuid"
 )
+
+const endUpdateRun = `-- name: EndUpdateRun :execrows
+UPDATE update_runs SET ended_at = $1::timestamptz, result = $2, problem = $3
+WHERE id = $4 AND ended_at IS NULL
+`
+
+type EndUpdateRunParams struct {
+	Now     time.Time
+	Result  string
+	Problem string
+	ID      uuid.UUID
+}
+
+func (q *Queries) EndUpdateRun(ctx context.Context, arg EndUpdateRunParams) (int64, error) {
+	result, err := q.db.Exec(ctx, endUpdateRun,
+		arg.Now,
+		arg.Result,
+		arg.Problem,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
 
 const getUpdates = `-- name: GetUpdates :one
 
@@ -32,6 +59,94 @@ func (q *Queries) GetUpdates(ctx context.Context) (Update, error) {
 	return i, err
 }
 
+const insertUpdateRun = `-- name: InsertUpdateRun :one
+INSERT INTO update_runs (version, created_by, created_at, backup_id, backed_up)
+VALUES ($1, $2, $3::timestamptz, $4, $4::uuid IS NULL)
+RETURNING id, version, created_by, created_at, backup_id, backed_up, ended_at, result, problem
+`
+
+type InsertUpdateRunParams struct {
+	Version   string
+	CreatedBy *uuid.UUID
+	Now       time.Time
+	BackupID  *uuid.UUID
+}
+
+func (q *Queries) InsertUpdateRun(ctx context.Context, arg InsertUpdateRunParams) (UpdateRun, error) {
+	row := q.db.QueryRow(ctx, insertUpdateRun,
+		arg.Version,
+		arg.CreatedBy,
+		arg.Now,
+		arg.BackupID,
+	)
+	var i UpdateRun
+	err := row.Scan(
+		&i.ID,
+		&i.Version,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.BackupID,
+		&i.BackedUp,
+		&i.EndedAt,
+		&i.Result,
+		&i.Problem,
+	)
+	return i, err
+}
+
+const insertUpdateRunNode = `-- name: InsertUpdateRunNode :exec
+INSERT INTO update_run_nodes (run_id, node_id, position) VALUES ($1, $2, $3)
+`
+
+type InsertUpdateRunNodeParams struct {
+	RunID    uuid.UUID
+	NodeID   uuid.UUID
+	Position int32
+}
+
+func (q *Queries) InsertUpdateRunNode(ctx context.Context, arg InsertUpdateRunNodeParams) error {
+	_, err := q.db.Exec(ctx, insertUpdateRunNode, arg.RunID, arg.NodeID, arg.Position)
+	return err
+}
+
+const lastUpdateRun = `-- name: LastUpdateRun :one
+SELECT i.id, i.version, i.created_by, i.created_at, i.backup_id, i.backed_up, i.ended_at, i.result, i.problem, COALESCE(u.name, '')::text AS created_by_name FROM update_runs i
+LEFT JOIN users u ON u.id = i.created_by
+ORDER BY i.ended_at IS NULL DESC, i.created_at DESC LIMIT 1
+`
+
+type LastUpdateRunRow struct {
+	ID            uuid.UUID
+	Version       string
+	CreatedBy     *uuid.UUID
+	CreatedAt     time.Time
+	BackupID      *uuid.UUID
+	BackedUp      bool
+	EndedAt       *time.Time
+	Result        string
+	Problem       string
+	CreatedByName string
+}
+
+// The one that goes on, or the last.
+func (q *Queries) LastUpdateRun(ctx context.Context) (LastUpdateRunRow, error) {
+	row := q.db.QueryRow(ctx, lastUpdateRun)
+	var i LastUpdateRunRow
+	err := row.Scan(
+		&i.ID,
+		&i.Version,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.BackupID,
+		&i.BackedUp,
+		&i.EndedAt,
+		&i.Result,
+		&i.Problem,
+		&i.CreatedByName,
+	)
+	return i, err
+}
+
 const lockUpdates = `-- name: LockUpdates :one
 SELECT singleton, daily, asked_at, looked_at, problem, newest, told FROM updates FOR UPDATE
 `
@@ -49,6 +164,58 @@ func (q *Queries) LockUpdates(ctx context.Context) (Update, error) {
 		&i.Told,
 	)
 	return i, err
+}
+
+const setUpdateRunBackedUp = `-- name: SetUpdateRunBackedUp :exec
+UPDATE update_runs SET backed_up = true WHERE id = $1
+`
+
+func (q *Queries) SetUpdateRunBackedUp(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, setUpdateRunBackedUp, id)
+	return err
+}
+
+const setUpdateRunStarted = `-- name: SetUpdateRunStarted :execrows
+UPDATE update_run_nodes SET started_at = $1::timestamptz
+WHERE run_id = $2 AND node_id = $3 AND started_at IS NULL
+`
+
+type SetUpdateRunStartedParams struct {
+	Now    time.Time
+	RunID  uuid.UUID
+	NodeID uuid.UUID
+}
+
+func (q *Queries) SetUpdateRunStarted(ctx context.Context, arg SetUpdateRunStartedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setUpdateRunStarted, arg.Now, arg.RunID, arg.NodeID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const setUpdateRunStep = `-- name: SetUpdateRunStep :exec
+UPDATE update_run_nodes SET step = $1, result = $2, problem = $3
+WHERE run_id = $4 AND node_id = $5
+`
+
+type SetUpdateRunStepParams struct {
+	Step    string
+	Result  string
+	Problem string
+	RunID   uuid.UUID
+	NodeID  uuid.UUID
+}
+
+func (q *Queries) SetUpdateRunStep(ctx context.Context, arg SetUpdateRunStepParams) error {
+	_, err := q.db.Exec(ctx, setUpdateRunStep,
+		arg.Step,
+		arg.Result,
+		arg.Problem,
+		arg.RunID,
+		arg.NodeID,
+	)
+	return err
 }
 
 const setUpdatesDaily = `-- name: SetUpdatesDaily :one
@@ -99,4 +266,54 @@ UPDATE updates SET told = $1
 func (q *Queries) SetUpdatesTold(ctx context.Context, told string) error {
 	_, err := q.db.Exec(ctx, setUpdatesTold, told)
 	return err
+}
+
+const updateRunNodes = `-- name: UpdateRunNodes :many
+SELECT i.run_id, i.node_id, i.position, i.started_at, i.step, i.result, i.problem, n.name, n.agent_version, n.removed_at FROM update_run_nodes i
+JOIN nodes n ON n.id = i.node_id
+WHERE i.run_id = $1 ORDER BY i.position
+`
+
+type UpdateRunNodesRow struct {
+	RunID        uuid.UUID
+	NodeID       uuid.UUID
+	Position     int32
+	StartedAt    *time.Time
+	Step         string
+	Result       string
+	Problem      string
+	Name         string
+	AgentVersion string
+	RemovedAt    *time.Time
+}
+
+func (q *Queries) UpdateRunNodes(ctx context.Context, runID uuid.UUID) ([]UpdateRunNodesRow, error) {
+	rows, err := q.db.Query(ctx, updateRunNodes, runID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []UpdateRunNodesRow{}
+	for rows.Next() {
+		var i UpdateRunNodesRow
+		if err := rows.Scan(
+			&i.RunID,
+			&i.NodeID,
+			&i.Position,
+			&i.StartedAt,
+			&i.Step,
+			&i.Result,
+			&i.Problem,
+			&i.Name,
+			&i.AgentVersion,
+			&i.RemovedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

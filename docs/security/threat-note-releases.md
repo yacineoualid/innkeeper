@@ -14,7 +14,7 @@ It is listed for the external security audit.
 
 | Threat | Mitigation | Test |
 |---|---|---|
-| A package is changed after it is built, on GitHub or on the way to the server | Downloads use HTTPS only. Every package is checked against `SHA256SUMS`, and `SHA256SUMS` against its Sigstore signature when cosign 3 or later is installed. A missing or wrong signature stops the installer before anything is installed | `TestPackageChecks`, `TestAssemble` |
+| A package is changed after it is built, on GitHub or on the way to the server | Downloads use HTTPS only. Every package is checked against `SHA256SUMS`, and `SHA256SUMS` against its Sigstore signature: by the Innkeeper that is installed already ([updates](threat-note-updates.md)), or by cosign 3 or later. A missing or wrong signature stops the installer before anything is installed | `TestPackageChecks`, `TestAssemble` |
 | Someone signs their own files as Innkeeper's | The installer accepts only a certificate for this repository's `release.yml` at a `v*` tag (exactly the tag, with `--version`), issued through GitHub's OIDC issuer. Other workflows of the repository, such as CI, do not match | `TestPackageChecks`; identity pattern checked against other repositories, workflows, branches and tags |
 | A signing key is stolen | There is none: Fulcio issues a short-lived certificate for each run. Every signature is recorded in Sigstore's public log, where a signature made outside the workflow would show | By design |
 | A malicious npm or Go dependency, run during the build, tampers with the release or signs something | The jobs that build hold read-only tokens and cannot ask for an OIDC token. The publish job does not build Innkeeper or run npm or project code; it builds cosign from checksummed Go modules, without the Go cache | Workflow review; actionlint |
@@ -26,7 +26,7 @@ It is listed for the external security audit.
 
 ## Known gaps (accepted for now)
 
-- The installer checks signatures only when cosign 3 or later is installed, which Ubuntu and AlmaLinux do not package. Without it, `SHA256SUMS` comes from the same release as the packages: it guards against corrupted downloads, not against a compromised release. Signed apt and dnf repositories close this gap once there is a domain.
+- A first installation checks signatures only when cosign 3 or later is installed, which Ubuntu and AlmaLinux do not package. Without it, `SHA256SUMS` comes from the same release as the packages: it guards against corrupted downloads, not against a compromised release. Signed apt and dnf repositories close this gap once there is a domain.
 - `curl … | sudo bash` trusts GitHub's HTTPS alone: a script cannot meaningfully check itself. The installation guide shows how to check `install.sh` first.
 - Without `--version`, an older signed release passes the check too, so someone who controls the download could serve an older release. `--version` pins the tag.
 - There is no SLSA provenance yet, and CI's build jobs run on shared runners with third-party code.

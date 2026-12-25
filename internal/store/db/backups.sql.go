@@ -390,6 +390,34 @@ func (q *Queries) FinishRestore(ctx context.Context, arg FinishRestoreParams) (i
 	return result.RowsAffected(), nil
 }
 
+const getBackup = `-- name: GetBackup :one
+SELECT id, account_id, repository_id, kind, state, snapshot, files, bytes, added_bytes, problem, created_by, created_at, started_at, ended_at, while_running, gone_at FROM backups WHERE id = $1
+`
+
+func (q *Queries) GetBackup(ctx context.Context, id uuid.UUID) (Backup, error) {
+	row := q.db.QueryRow(ctx, getBackup, id)
+	var i Backup
+	err := row.Scan(
+		&i.ID,
+		&i.AccountID,
+		&i.RepositoryID,
+		&i.Kind,
+		&i.State,
+		&i.Snapshot,
+		&i.Files,
+		&i.Bytes,
+		&i.AddedBytes,
+		&i.Problem,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.StartedAt,
+		&i.EndedAt,
+		&i.WhileRunning,
+		&i.GoneAt,
+	)
+	return i, err
+}
+
 const insertBackup = `-- name: InsertBackup :one
 INSERT INTO backups (account_id, kind, state, created_by, created_at)
 VALUES ($1, $2, 'waiting', $3, $4)

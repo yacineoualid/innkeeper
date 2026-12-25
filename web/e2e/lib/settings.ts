@@ -32,6 +32,8 @@
  * - IK_BACK: a command that waits until the server has started again. With it,
  *   the test turns disk limits on, and restarts the server from the console.
  * - IK_QUOTA_CHECK: how to run test/server/quotas.sh as root on the server.
+ * - IK_UPDATES: how to run test/server/updates.sh there, beside the releases of
+ *   test/server/releases.sh. With it, the test installs these from the console.
  */
 const setupURL = process.env.IK_SETUP_URL ?? "";
 
@@ -61,4 +63,5 @@ export const settings = {
   then: (process.env.IK_THEN ?? "").trim(),
   back: (process.env.IK_BACK ?? "").trim(),
   quotaCheck: (process.env.IK_QUOTA_CHECK ?? "").trim(),
+  updates: (process.env.IK_UPDATES ?? "").trim(),
 };

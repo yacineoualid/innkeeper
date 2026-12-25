@@ -452,6 +452,38 @@ func (s *Service) StartOwnBackup(ctx context.Context, _ *backupv1.StartOwnBackup
 	}}, nil
 }
 
+// BackUpFirst adds a backup of Innkeeper itself before somebody updates it, or
+// returns the one that goes on; nil without a place for backups. Wake starts it.
+func (s *Service) BackUpFirst(ctx context.Context, q *db.Queries, by uuid.UUID) (*uuid.UUID, error) {
+	if p, err := currentPlace(ctx, q); err != nil || p == nil || s.cfg.DumpDatabase == nil {
+		return nil, err
+	}
+	open, err := q.OpenOwnBackup(ctx)
+	if err == nil {
+		return &open.ID, nil
+	}
+	if !store.IsNotFound(err) {
+		return nil, err
+	}
+	made, err := q.InsertBackup(ctx, db.InsertBackupParams{Kind: kindManual, CreatedBy: &by, Now: s.cfg.Now()})
+	return &made.ID, err
+}
+
+// Ended reports whether a backup is over, and what is wrong with it. One that
+// is gone is over too.
+func (s *Service) Ended(ctx context.Context, id uuid.UUID) (ended bool, problem string, err error) {
+	b, err := s.store.Queries().GetBackup(ctx, id)
+	switch {
+	case store.IsNotFound(err):
+		return true, "", nil
+	case err != nil:
+		return false, "", err
+	case b.State == stateSucceeded:
+		return true, "", nil
+	}
+	return b.State != stateWaiting && b.State != stateRunning, b.Problem, nil
+}
+
 // GetRecoveryKit returns the recovery kit to an owner.
 func (s *Service) GetRecoveryKit(ctx context.Context, _ *backupv1.GetRecoveryKitRequest) (*backupv1.GetRecoveryKitResponse, error) {
 	p, ok := auth.PrincipalFrom(ctx)
