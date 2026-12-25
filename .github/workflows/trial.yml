@@ -12,8 +12,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [almalinux]
-        part: [pdns, knot]
+        os: [ubuntu, almalinux]
+        part: [agent]
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
@@ -29,6 +29,90 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -yq --no-install-recommends qemu-system-x86 qemu-utils cloud-image-utils
           test/server/vm.sh boot
+      - name: Build the tests
+        run: |
+          cat >internal/hosting/zone/net_test.go <<'E'
+          package zone
+
+          import (
+          	"fmt"
+          	"testing"
+          	"time"
+          )
+
+          func TestNet(t *testing.T) {
+          	for _, d := range []string{"powerdns.com", "python.org", "switch.ch", "denic.de", "bbc.co.uk", "gov.uk", "no-such-domain-of-anybody.com", "docs.python.org"} {
+          		s := time.Now()
+          		got, err := (&Lookup{}).Find(t.Context(), d, nil)
+          		fmt.Println(d, "|", err, "|", got.Servers, "| DS", len(got.Signers), "| silent", got.Silent, "| records", len(got.Records), "|", time.Since(s).Round(time.Millisecond), "|", got.LeftOut)
+          		for _, r := range got.Records {
+          			fmt.Println("   ", r.Name, r.TTL, r.Type, r.Data[:min(len(r.Data), 70)])
+          		}
+          		if _, bad := Check(d, got.Records); bad != nil {
+          			fmt.Println("   not right:", bad)
+          		}
+          	}
+          }
+          E
+          cat >internal/agent/zones_real_test.go <<'E'
+          package agent
+
+          import (
+          	"fmt"
+          	"os/exec"
+          	"testing"
+          	"time"
+
+          	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
+          )
+
+          func sh(c string) { out, _ := exec.Command("bash", "-c", c).CombinedOutput(); fmt.Printf("$ %s\n%s\n", c, out) }
+
+          func TestRealZones(t *testing.T) {
+          	z := newZones()
+          	soa := &agentv1.ZoneRecords{Name: "example.com.", Type: "SOA", Ttl: 3600, Contents: []string{"ns1.host.example. hostmaster.example.com. 7 10800 3600 1209600 3600"}}
+          	ns := &agentv1.ZoneRecords{Name: "example.com.", Type: "NS", Ttl: 3600, Contents: []string{"ns1.host.example."}}
+          	txt := &agentv1.ZoneRecords{Name: "example.com.", Type: "TXT", Ttl: 3600, Contents: []string{`"a \"b\" \\ c"`}}
+          	o := zoneObj("z1", "example.com", soa, ns, txt)
+          	z.useDesired(func(string) []*agentv1.DesiredObject { return []*agentv1.DesiredObject{o} })
+          	z.useRequeue(func(kind, id string) { fmt.Println("again:", kind, id); fmt.Printf("%+v\n", z.Apply(bg, o)) })
+          	for range 2 {
+          		s := time.Now()
+          		fmt.Printf("%+v in %v\n", z.Apply(bg, o), time.Since(s).Round(time.Millisecond))
+          	}
+          	sh("rpm -q pdns pdns-backend-lmdb 2>/dev/null || dpkg -l 'pdns-*' | grep ^ii; ss -lntup | grep ':53 '; ls -lZ /run/pdns /var/lib/pdns 2>/dev/null || ls -l /run/pdns /var/lib/pdns; stat -c '%A %U:%G %n' /run/pdns /var/lib/pdns /etc/pdns/pdns.conf /etc/powerdns/pdns.conf 2>/dev/null; systemctl is-active pdns; systemctl show pdns -p MemoryCurrent; nft list table inet innkeeper-dns | head -30")
+          	sh("journalctl -u pdns --no-pager -o cat | tail -n 25; ausearch -m avc -ts recent 2>/dev/null | tail -5")
+          	sh("dig +short @127.0.0.1 example.com TXT; dig +short @$(hostname -I | cut -d' ' -f1) example.com SOA; runuser -u nobody -- curl -s -m 2 --unix-socket /run/pdns/api.sock http://x/ && echo reached || echo 'nobody else reaches the API'")
+          	// The store is lost.
+          	sh("systemctl stop pdns; mkdir /root/lost; mv /var/lib/pdns/innkeeper.lmdb* /root/lost/; systemctl start pdns; sleep 1; dig +short @127.0.0.1 example.com SOA")
+          	z.check(bg)
+          	sh("dig +short @127.0.0.1 example.com SOA")
+          	// It is stopped.
+          	sh("systemctl stop pdns")
+          	z.check(bg)
+          	sh("dig +short @127.0.0.1 example.com SOA; systemctl is-active pdns")
+          	// Another address.
+          	sh("ip addr add 203.0.113.77/32 dev $(ip route show default | grep -o 'dev [^ ]*' | cut -d' ' -f2 | head -1)")
+          	z.check(bg)
+          	sh("dig +short @203.0.113.77 example.com SOA")
+          	o.Deleted = true
+          	fmt.Printf("%+v\n", z.Delete(bg, o))
+          	sh("systemctl is-active pdns; systemctl is-enabled pdns; nft list table inet innkeeper-dns; ss -lnup | grep ':53 '")
+          	// Another program has the port.
+          	o.Deleted = false
+          	sh("python3 -c 'import socket,time; s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM); s.bind((\"127.0.0.1\",53)); time.sleep(20)' & sleep 1")
+          	s := time.Now()
+          	fmt.Printf("%+v in %v\n", z.Apply(bg, o), time.Since(s).Round(time.Millisecond))
+          }
+          E
+          go version
+          CGO_ENABLED=0 go test -c -o zone.test ./internal/hosting/zone
+          CGO_ENABLED=0 go test -c -o agent.test ./internal/agent
           test/server/vm.sh push .
-      - name: Try
-        run: test/server/vm.sh ssh bash /root/ik/spikes/dns/run.sh ${{ matrix.part }}
+      - name: Ask real registries
+        run: test/server/vm.sh ssh /root/ik/zone.test -test.run TestNet -test.v
+      - name: Zones on a real server
+        if: always()
+        run: |
+          test/server/vm.sh ssh 'command -v dig || { dnf install -yq bind-utils nftables python3 || { apt-get update -q; apt-get install -yq bind9-dnsutils nftables; }; } >/dev/null 2>&1'
+          test/server/vm.sh ssh /root/ik/agent.test -test.run TestRealZones -test.v
