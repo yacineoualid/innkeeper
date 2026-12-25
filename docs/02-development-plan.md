@@ -1009,6 +1009,8 @@ The order is chosen for two people:
 
 **P2 · Shared hosting on one server (v0.2)**
 
+In slices: [P2 plan](p2-plan.md).
+
 - Accounts, plans, quotas and full isolation (§7.3), with resource charts and limit notices.
 - Customer panel (hosting part), team members and roles.
 - Email: Postfix, Dovecot, Rspamd, Roundcube, deliverability tools.
