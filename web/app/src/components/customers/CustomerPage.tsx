@@ -5,7 +5,7 @@ import { useQuery, useTransport } from "@connectrpc/connect-query";
 import { type Account, type Customer, CustomerService, HostingService } from "@innkeeper/api";
 import { Badge, Button, Card, Field, Notice, SelectField } from "@innkeeper/ui";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useId, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { checkName, describeLimits, describeState } from "../../lib/hosting.ts";
 import { StepUpCancelled } from "../../lib/stepup.ts";
@@ -276,6 +276,7 @@ function NewProject({
   onCreated: () => Promise<unknown>;
 }) {
   const transport = useTransport();
+  const hint = useId();
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -307,7 +308,7 @@ function NewProject({
       <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
         <Field
           label="New project"
-          hint="3 to 16 lowercase letters and digits, starting with a letter. It cannot be changed later."
+          aria-describedby={hint}
           value={name}
           onChange={(e) => setName(e.target.value)}
           autoComplete="off"
@@ -319,6 +320,9 @@ function NewProject({
           Create project
         </Button>
       </div>
+      <p id={hint} className="text-xs text-fg-muted">
+        3 to 16 lowercase letters and digits, starting with a letter. It cannot be changed later.
+      </p>
       {error && <Notice tone="danger">{error}</Notice>}
     </form>
   );

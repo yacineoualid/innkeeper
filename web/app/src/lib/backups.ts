@@ -159,15 +159,18 @@ export function removedInterval(projects: RemovedProject[]): number {
   return projects.some((p) => p.obstacle !== "") ? 5_000 : 30_000;
 }
 
-/** What a place for backups does not protect from, as sentences; none if there is nothing to say. */
-export function placeAdvice(p: BackupPlace): string[] {
+/**
+ * What a place for backups does not protect from, as sentences; none if there
+ * is nothing to say. What only the host can mend is said to the staff.
+ */
+export function placeAdvice(p: BackupPlace, staff = true): string[] {
   const out: string[] = [];
   if (p.sameDisk) {
     out.push(
       "The backups are on the same disk as the projects. They help against mistakes, but if the disk or the server is lost, they are lost too.",
     );
   }
-  if (p.oldVersions === OldVersions.NOT_KEPT) {
+  if (staff && p.oldVersions === OldVersions.NOT_KEPT) {
     out.push(
       "The bucket does not keep old versions. Somebody who breaks into the server could delete the backups with its key. The guide on backups says how to turn versioning on.",
     );

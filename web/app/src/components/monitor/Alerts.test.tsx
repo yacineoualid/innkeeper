@@ -6,7 +6,7 @@ import { createRouterTransport } from "@connectrpc/connect";
 import { AlertKind, ListAlertsResponseSchema, MonitorService } from "@innkeeper/api";
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { expectAccessible, renderWithApi } from "../test-utils.tsx";
+import { expectAccessible, renderWithApi, signedIn } from "../test-utils.tsx";
 import { AlertNotices, AlertsCard } from "./Alerts.tsx";
 
 const at = (minute: number) => timestampFromDate(new Date(2026, 11, 24, 10, minute));
@@ -45,8 +45,9 @@ const alerts = create(ListAlertsResponseSchema, {
   ],
 });
 
-const serve = (list = alerts) =>
+const serve = (list = alerts, me?: Parameters<typeof signedIn>[1]) =>
   createRouterTransport(({ service }) => {
+    signedIn(service, me);
     service(MonitorService, { listAlerts: () => list });
   });
 
@@ -101,12 +102,21 @@ describe("AlertNotices", () => {
   it("says what helps a project that is full", async () => {
     renderWithApi(<AlertNotices accountId="p1" />, serve(full));
     expect(await screen.findByText(/^The project shop is full/)).toBeVisible();
-    expect(screen.getByText(/^Uploads, sign-ins and updates fail/)).toHaveTextContent(
-      "Delete what is not needed, such as old logs, archives and copies in Files, or have the project’s limit raised",
+    await waitFor(() =>
+      expect(screen.getByText(/^Uploads, sign-ins and updates fail/)).toHaveTextContent(
+        "Delete what is not needed, such as old logs, archives and copies in Files, or raise the project’s limit in the console",
+      ),
     );
     expect(screen.getByRole("link", { name: "Files" })).toHaveAttribute(
       "href",
       "/panel/projects/p1/files",
+    );
+  });
+
+  it("sends a customer to their host for more space", async () => {
+    renderWithApi(<AlertNotices accountId="p1" />, serve(full, { customers: [{ name: "Annas" }] }));
+    expect(await screen.findByText(/^Uploads, sign-ins/)).toHaveTextContent(
+      "ask your host for more space",
     );
   });
 

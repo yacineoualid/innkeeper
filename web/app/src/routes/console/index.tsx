@@ -31,12 +31,6 @@ function Overview() {
   return (
     <div className="flex flex-col gap-6">
       <h1 className="text-2xl font-semibold">Overview</h1>
-      {me && !me.role && (
-        <Notice tone="warning">
-          You have no role in this installation, so you can only manage your own account. Ask an
-          owner to invite you again.
-        </Notice>
-      )}
       {settingUp && (
         <Notice tone="info">
           Setup is not finished yet. An owner or a system administrator needs to finish it.

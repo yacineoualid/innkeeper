@@ -6,13 +6,15 @@ import { SignedIn } from "../../components/SignedIn.tsx";
 import { StepUpProvider } from "../../components/StepUp.tsx";
 import { UserMenu } from "../../components/UserMenu.tsx";
 import { panelNav } from "../../lib/nav.ts";
+import { isStaff } from "../../lib/session.ts";
 import { useInstallation } from "../../lib/setup.ts";
 
 export const Route = createFileRoute("/panel")({ component: PanelLayout });
 
 /**
- * The Customer panel frame (P1 plan, decision D1): where a server's
- * projects and their sites are managed. Only signed-in users see it.
+ * The Customer panel frame (P1 plan, decision D1): where projects and their
+ * sites are managed, by the staff and by customers. Only signed-in users see
+ * it.
  */
 function PanelLayout() {
   const installation = useInstallation();
@@ -23,7 +25,13 @@ function PanelLayout() {
           <AreaShell
             area="Customer panel"
             nav={panelNav(me, installation.data)}
-            account={<UserMenu user={me.user} />}
+            account={
+              <UserMenu
+                user={me.user}
+                accountPage={isStaff(me) ? "/console/account" : "/panel/account"}
+              />
+            }
+            brief={!isStaff(me)}
           >
             <Outlet />
           </AreaShell>

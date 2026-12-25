@@ -2,7 +2,7 @@
 
 import type { GetCurrentUserResponse, GetInstallationResponse } from "@innkeeper/api";
 import type { NavItem } from "../components/AreaShell.tsx";
-import { can, Permission } from "./session.ts";
+import { can, customersWith, isStaff, Permission } from "./session.ts";
 import { Feature } from "./setup.ts";
 
 /**
@@ -47,21 +47,31 @@ export function consoleNav(
 }
 
 /**
- * The Customer panel's sections (P1 plan, decision D1), by the features of
- * the installation's profile. Items without a path are planned.
+ * The Customer panel's sections (P1 plan, decision D1), by who looks. What is
+ * planned, by the features of the installation's profile, is for the staff to
+ * know.
  */
 export function panelNav(
   me: GetCurrentUserResponse | undefined,
   installation: GetInstallationResponse | undefined,
 ): NavItem[] {
   const has = (feature: string) => installation?.features.includes(feature) ?? false;
+  const projects = { label: "Projects", to: "/panel" };
+  if (me && !isStaff(me)) {
+    return [
+      projects,
+      ...(customersWith(me, Permission.PeopleRead).length > 0
+        ? [{ label: "People", to: "/panel/people" }]
+        : []),
+      { label: "Your account", to: "/panel/account" },
+    ];
+  }
   return [
-    { label: "Projects", to: "/panel" },
+    projects,
     { label: "Email", milestone: "P2" },
     { label: "Domains and DNS", milestone: "P3" },
     ...(has(Feature.Commerce) ? [{ label: "Billing", milestone: "P3" }] : []),
     ...(has(Feature.Support) ? [{ label: "Support", milestone: "P3" }] : []),
-    // Every signed-in user is staff until customers can sign in (P3).
     ...(me ? [{ label: "Admin console", to: "/console" }] : []),
   ];
 }

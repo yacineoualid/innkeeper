@@ -16,7 +16,7 @@ import {
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { StepUpProvider } from "../StepUp.tsx";
-import { expectAccessible, renderWithApi } from "../test-utils.tsx";
+import { expectAccessible, renderWithApi, signedIn } from "../test-utils.tsx";
 import { SshKeys } from "./SshKeys.tsx";
 
 const laptop = create(SshKeySchema, {
@@ -33,9 +33,14 @@ const laptop = create(SshKeySchema, {
 const publicKey =
   "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl ci@deploy";
 
-function api(calls: Record<string, (req: unknown) => void>, host = "203.0.113.10") {
+function api(
+  calls: Record<string, (req: unknown) => void>,
+  host = "203.0.113.10",
+  me?: Parameters<typeof signedIn>[1],
+) {
   let keys: SshKey[] = [laptop];
   return createRouterTransport(({ service }) => {
+    signedIn(service, me);
     service(SshKeyService, {
       listSshKeys: () =>
         create(ListSshKeysResponseSchema, {
@@ -65,12 +70,17 @@ function api(calls: Record<string, (req: unknown) => void>, host = "203.0.113.10
   });
 }
 
-function show(calls: Record<string, (req: unknown) => void>, canManage = true, host?: string) {
+function show(
+  calls: Record<string, (req: unknown) => void>,
+  canManage = true,
+  host?: string,
+  me?: Parameters<typeof signedIn>[1],
+) {
   renderWithApi(
     <StepUpProvider>
       <SshKeys projectId="a1" canManage={canManage} />
     </StepUpProvider>,
-    api(calls, host),
+    api(calls, host, me),
   );
 }
 
@@ -99,6 +109,11 @@ describe("SshKeys", () => {
     show({}, true, "");
     expect(await screen.findByText(/public IPv4 address in the settings/)).toBeInTheDocument();
     expect(screen.queryByLabelText("SSH command")).not.toBeInTheDocument();
+  });
+
+  it("sends a customer to their host for the address", async () => {
+    show({}, true, "", { customers: [{ name: "Annas" }] });
+    expect(await screen.findByText(/Ask your host for the address/)).toBeInTheDocument();
   });
 
   it("adds a key, and keeps a private key in the browser", async () => {

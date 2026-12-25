@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { create } from "@bufbuild/protobuf";
+import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { GetCurrentUserResponseSchema, GetInstallationResponseSchema } from "@innkeeper/api";
 import { describe, expect, it } from "vitest";
 import { consoleNav, panelNav } from "./nav.ts";
@@ -85,14 +85,29 @@ describe("consoleNav", () => {
 });
 
 describe("panelNav", () => {
-  const items = (features: string[], signedIn = true) =>
+  const items = (
+    features: string[],
+    me: MessageInitShape<typeof GetCurrentUserResponseSchema> = { role: "owner" },
+  ) =>
     panelNav(
-      signedIn ? create(GetCurrentUserResponseSchema) : undefined,
+      create(GetCurrentUserResponseSchema, me),
       create(GetInstallationResponseSchema, { setupFinished: true, features }),
     ).map((item) => (item.to ? item.label : `${item.label} (${item.milestone})`));
 
   it("shows projects, the planned sections, and the way to the console", () => {
     expect(items([])).toEqual(["Projects", "Email (P2)", "Domains and DNS (P3)", "Admin console"]);
+  });
+
+  it("shows customers their projects, people and account, and nothing of what is to come", () => {
+    const customer = (...permissions: string[]) => ({ customers: [{ permissions }] });
+    const all = ["commerce", "support", "customers"];
+    expect(items(all, customer("hosting.read", "people.read"))).toEqual([
+      "Projects",
+      "People",
+      "Your account",
+    ]);
+    expect(items(all, customer("hosting.read"))).toEqual(["Projects", "Your account"]);
+    expect(items(all, { guest: true })).toEqual(["Projects", "Your account"]);
   });
 
   it("adds billing and support where the profile has them", () => {

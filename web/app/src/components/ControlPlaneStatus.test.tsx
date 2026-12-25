@@ -5,11 +5,11 @@ import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
 import { TransportProvider } from "@connectrpc/connect-query";
 import { GetVersionResponseSchema, SystemService } from "@innkeeper/api";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { ControlPlaneStatus } from "./ControlPlaneStatus.tsx";
 
-function renderWith(getVersion: () => unknown) {
+function renderWith(getVersion: () => unknown, brief = false) {
   const transport = createRouterTransport(({ service }) => {
     service(SystemService, { getVersion: getVersion as never });
   });
@@ -17,7 +17,7 @@ function renderWith(getVersion: () => unknown) {
   return render(
     <TransportProvider transport={transport}>
       <QueryClientProvider client={client}>
-        <ControlPlaneStatus />
+        <ControlPlaneStatus brief={brief} />
       </QueryClientProvider>
     </TransportProvider>,
   );
@@ -36,5 +36,14 @@ describe("ControlPlaneStatus", () => {
       throw new ConnectError("connection refused", Code.Unavailable);
     });
     expect(await screen.findByText("Control plane unreachable")).toBeInTheDocument();
+  });
+
+  it("tells customers nothing of versions", async () => {
+    const { container } = renderWith(
+      () => create(GetVersionResponseSchema, { version: "0.1.0", platform: "linux/arm64" }),
+      true,
+    );
+    await waitFor(() => expect(container.querySelector(".bg-success")).not.toBeNull());
+    expect(screen.getByRole("status")).toHaveTextContent(/^Innkeeper$/);
   });
 });

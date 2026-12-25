@@ -4,7 +4,7 @@ import { Notice } from "@innkeeper/ui";
 import { createFileRoute } from "@tanstack/react-router";
 import { NewProject } from "../../components/panel/NewProject.tsx";
 import { ProjectList } from "../../components/panel/ProjectList.tsx";
-import { can, Permission, useCurrentUser } from "../../lib/session.ts";
+import { can, isStaff, Permission, useCurrentUser } from "../../lib/session.ts";
 
 export const Route = createFileRoute("/panel/")({ component: ProjectsPage });
 
@@ -15,17 +15,21 @@ function ProjectsPage() {
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold">Projects</h1>
         <p className="text-fg-muted">
-          Each project has its own user on its server, with its own files and limits, so one project
-          cannot reach another. Its sites and apps live in it.
+          A project holds sites and apps, with files, databases and limits of its own. One project
+          cannot reach another.
         </p>
       </div>
-      {can(me, Permission.HostingRead) ? (
+      {me && isStaff(me) && !can(me, Permission.HostingRead) ? (
+        <Notice tone="warning">Your role does not include projects.</Notice>
+      ) : me && !isStaff(me) && me.customers.length === 0 && !me.guest ? (
+        <Notice tone="warning">
+          You have no access to any project now. Whoever invited you can invite you again.
+        </Notice>
+      ) : (
         <>
           <ProjectList />
           {can(me, Permission.ProjectsManage) && <NewProject />}
         </>
-      ) : (
-        <Notice tone="warning">Your role does not include projects.</Notice>
       )}
     </div>
   );

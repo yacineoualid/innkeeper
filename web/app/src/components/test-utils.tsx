@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import type { Transport } from "@connectrpc/connect";
+import { create, type MessageInitShape } from "@bufbuild/protobuf";
+import type { ConnectRouter, Transport } from "@connectrpc/connect";
 import { TransportProvider } from "@connectrpc/connect-query";
+import { AuthService, GetCurrentUserResponseSchema } from "@innkeeper/api";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -33,6 +35,14 @@ export function renderWithApi(ui: ReactNode, transport: Transport) {
       </QueryClientProvider>
     </TransportProvider>,
   );
+}
+
+/** Answers who is signed in: a member of the staff, unless me says otherwise. */
+export function signedIn(
+  service: ConnectRouter["service"],
+  me: MessageInitShape<typeof GetCurrentUserResponseSchema> = { role: "owner" },
+) {
+  service(AuthService, { getCurrentUser: () => create(GetCurrentUserResponseSchema, me) });
 }
 
 /** Fakes a browser with passkey support; returns the credentials mocks. */

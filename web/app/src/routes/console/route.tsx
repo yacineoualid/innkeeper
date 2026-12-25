@@ -3,49 +3,54 @@
 import { Notice } from "@innkeeper/ui";
 import { createFileRoute, Link, Outlet, useLocation } from "@tanstack/react-router";
 import { AreaShell } from "../../components/AreaShell.tsx";
+import { GoHome } from "../../components/Home.tsx";
 import { SignedIn } from "../../components/SignedIn.tsx";
 import { StepUpProvider } from "../../components/StepUp.tsx";
 import { UserMenu } from "../../components/UserMenu.tsx";
 import { consoleNav } from "../../lib/nav.ts";
-import { can, Permission } from "../../lib/session.ts";
+import { can, isStaff, Permission } from "../../lib/session.ts";
 import { useInstallation } from "../../lib/setup.ts";
 
 export const Route = createFileRoute("/console")({ component: ConsoleLayout });
 
-/** The Admin console frame. Only signed-in users see it. */
+/** The Admin console frame. Only staff see it: others belong in the panel. */
 function ConsoleLayout() {
   const installation = useInstallation();
   const path = useLocation({ select: (l) => l.pathname });
   return (
     <SignedIn area="/console">
-      {(me) => (
-        <StepUpProvider>
-          <AreaShell
-            area="Admin console"
-            nav={consoleNav(me, installation.data)}
-            account={<UserMenu user={me.user} />}
-          >
-            {installation.data &&
-              !installation.data.setupFinished &&
-              path !== "/console" &&
-              path !== "/console/setup" && (
-                <div className="mb-6">
-                  <Notice tone="info">
-                    Setup is not finished.{" "}
-                    {can(me, Permission.SettingsManage) ? (
-                      <Link to="/console/setup" className="underline underline-offset-4">
-                        Continue setup
-                      </Link>
-                    ) : (
-                      "An owner or a system administrator needs to finish it."
-                    )}
-                  </Notice>
-                </div>
-              )}
-            <Outlet />
-          </AreaShell>
-        </StepUpProvider>
-      )}
+      {(me) =>
+        !isStaff(me) ? (
+          <GoHome me={me} />
+        ) : (
+          <StepUpProvider>
+            <AreaShell
+              area="Admin console"
+              nav={consoleNav(me, installation.data)}
+              account={<UserMenu user={me.user} accountPage="/console/account" />}
+            >
+              {installation.data &&
+                !installation.data.setupFinished &&
+                path !== "/console" &&
+                path !== "/console/setup" && (
+                  <div className="mb-6">
+                    <Notice tone="info">
+                      Setup is not finished.{" "}
+                      {can(me, Permission.SettingsManage) ? (
+                        <Link to="/console/setup" className="underline underline-offset-4">
+                          Continue setup
+                        </Link>
+                      ) : (
+                        "An owner or a system administrator needs to finish it."
+                      )}
+                    </Notice>
+                  </div>
+                )}
+              <Outlet />
+            </AreaShell>
+          </StepUpProvider>
+        )
+      }
     </SignedIn>
   );
 }

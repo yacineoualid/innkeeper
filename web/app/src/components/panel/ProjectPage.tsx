@@ -28,7 +28,6 @@ import { TerminalCard } from "./Terminal.tsx";
 /** A project, a section of it at a time: section is the last part of the address. */
 export function ProjectPage({ id, section }: { id: string; section?: string }) {
   const me = useCurrentUser().data;
-  const canManage = can(me, Permission.HostingManage);
   const { data, error, isPending } = useQuery(
     HostingService.method.listAccounts,
     {},
@@ -50,6 +49,8 @@ export function ProjectPage({ id, section }: { id: string; section?: string }) {
       </div>
     );
   }
+  // What a customer's person may do depends on the project.
+  const canManage = project.permissions.includes(Permission.HostingManage);
   const { label, tone } = describeState(project.state);
   const detail = stateDetail(project);
   const returning =
@@ -134,11 +135,13 @@ function Section({
     case "apps":
       return (
         <>
-          <CatalogueCard
-            {...props}
-            memoryLimit={project.limits?.memoryBytes ?? 0n}
-            diskLeft={diskLeft(project)}
-          />
+          {canManage && (
+            <CatalogueCard
+              {...props}
+              memoryLimit={project.limits?.memoryBytes ?? 0n}
+              diskLeft={diskLeft(project)}
+            />
+          )}
           <ProcessesCard {...props} />
           <ContainerAppsCard {...props} />
         </>

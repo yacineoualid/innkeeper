@@ -12,6 +12,7 @@ import {
   type CreateSiteRequest,
   CreateSiteResponseSchema,
   DnsRecordSchema,
+  DomainBesideOthersSchema,
   DomainCheckSchema,
   DomainSchema,
   InstallationState,
@@ -227,6 +228,40 @@ function api(
 }
 
 describe("Sites", () => {
+  it("lets staff add a domain beside somebody else's, once they know", async () => {
+    const add = vi.fn((req: { besideOthers: boolean }) => {
+      if (req.besideOthers) return;
+      throw new ConnectError(
+        "login.example.com is below example.com, which somebody else has here",
+        Code.FailedPrecondition,
+        undefined,
+        [
+          {
+            desc: DomainBesideOthersSchema,
+            value: {
+              domain: "login.example.com",
+              other: "example.com",
+              project: "bread",
+              customer: "Annas Bakery",
+            },
+          },
+        ],
+      );
+    });
+    renderWithApi(<Sites projectId="a1" canManage />, api({ add: add as never }));
+    fireEvent.change(await screen.findByLabelText("Add a domain to blog"), {
+      target: { value: "login.example.com" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Add domain" }));
+    expect(await screen.findByText(/is below example.com/)).toHaveTextContent(
+      "It is in the project bread, of Annas Bakery.",
+    );
+    await expectAccessible();
+    fireEvent.click(screen.getByRole("button", { name: "Add login.example.com all the same" }));
+    await waitFor(() => expect(add).toHaveBeenCalledTimes(2));
+    expect(add.mock.calls[1]?.[0]).toMatchObject({ siteId: "s1", besideOthers: true });
+  });
+
   it("shows a project's sites, their domains and the DNS records to add", async () => {
     const list = vi.fn();
     renderWithApi(<Sites projectId="a1" canManage={false} />, api({ list }));

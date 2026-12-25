@@ -35,7 +35,22 @@ export function useCurrentUser() {
   return useQuery(AuthService.method.getCurrentUser);
 }
 
-/** Whether the signed-in user's role grants permission. */
+/** Whether somebody works for the host. Customers and guests do not (ADR-0034). */
+export function isStaff(me: GetCurrentUserResponse | undefined): boolean {
+  return !!me?.role;
+}
+
+/** Where somebody starts: staff in the console, everybody else in the panel. */
+export function homeOf(me: GetCurrentUserResponse | undefined) {
+  return isStaff(me) ? "/console" : "/panel";
+}
+
+/** The customers in which somebody's role grants permission. */
+export function customersWith(me: GetCurrentUserResponse | undefined, permission: PermissionName) {
+  return (me?.customers ?? []).filter((c) => c.permissions.includes(permission));
+}
+
+/** Whether the signed-in user's role on the staff grants permission. */
 export function can(me: GetCurrentUserResponse | undefined, permission: PermissionName): boolean {
   return me?.permissions.includes(permission) ?? false;
 }

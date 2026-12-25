@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { ConnectError } from "@connectrpc/connect";
 import {
+  type DomainBesideOthers,
+  DomainBesideOthersSchema,
   InstallationState,
   type PhpSettings,
   type PhpVersion,
@@ -21,6 +24,14 @@ export function checkSiteName(name: string): string | undefined {
     return "Use 3 to 32 lowercase letters, digits and hyphens, starting with a letter.";
   }
   return undefined;
+}
+
+/**
+ * What somebody else has beside a domain, if that is why it was refused. Only
+ * staff are told, who can allow it.
+ */
+export function besideOthers(error: unknown): DomainBesideOthers | undefined {
+  return error instanceof ConnectError ? error.findDetails(DomainBesideOthersSchema)[0] : undefined;
 }
 
 const states: Record<SiteState, { label: string; tone: Tone; detail: string }> = {

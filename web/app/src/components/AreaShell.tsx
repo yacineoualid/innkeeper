@@ -20,12 +20,15 @@ export function AreaShell({
   area,
   nav,
   account,
+  brief = false,
   children,
 }: {
   area: string;
   nav: NavItem[];
   /** The signed-in user's menu, if any. */
   account?: ReactNode;
+  /** Says nothing of versions, for those who do not run the server. */
+  brief?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -84,7 +87,7 @@ export function AreaShell({
 
       <footer className="border-t border-line">
         <div className="mx-auto max-w-7xl px-4 py-3 sm:px-6">
-          <ControlPlaneStatus />
+          <ControlPlaneStatus brief={brief} />
         </div>
       </footer>
     </div>
