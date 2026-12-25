@@ -29,6 +29,7 @@
 #   account.sh outside-start|outside-reach|outside-wait|firewall-agent|firewall-flush|firewall-other-off|firewall-off NAME UID ...  the server as seen from outside: see firewall.sh
 #   account.sh guard-fail|guard-forge|guard-attacks|guard-trust|guard-banned|guard-ends|guard-unban|wordpress-guess NAME UID ...  sign-ins that fail: see guard.sh
 #   account.sh restore-change|restore-watch|restore-back|restore-beside|restore-swap|restore-app-change|restore-app-back|whole-before|whole-watch|whole-after NAME UID ...  backups put back: see restore.sh
+#   account.sh share-visitors|share-memory NAME UID ...  one project cannot take the server from the others: see share.sh
 #   account.sh server-kit|server-lost|server-back|server-refuses NAME UID ...  the server lost, and rebuilt from its backups: see rebuild.sh
 #
 # CPU is in percent. Each check prints "ok" or "FAIL" with what it found;
@@ -49,7 +50,7 @@ expect() {
 	if [[ $2 == "$3" ]]; then ok "$1: $2"; else fail "$1: got '$2', want '$3'"; fi
 }
 usage() {
-	sed -n '7,32p' "$0" >&2
+	sed -n '7,33p' "$0" >&2
 	exit 2
 }
 
@@ -246,6 +247,9 @@ restore-change | restore-watch | restore-back | restore-beside | restore-swap | 
 	;;
 hostile-plant | hostile-check | bucket-start | bucket-thief | bucket-back)
 	exec bash "$(dirname "$0")/thief.sh" "$@"
+	;;
+share-visitors | share-memory)
+	exec bash "$(dirname "$0")/share.sh" "$@"
 	;;
 server-kit | server-lost | server-back | server-refuses)
 	exec bash "$(dirname "$0")/rebuild.sh" "$@"
