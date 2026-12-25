@@ -57,6 +57,8 @@ type site struct {
 	lock []byte
 	// freeSignIns leaves out the limit on failed sign-ins to WordPress.
 	freeSignIns bool
+	// places are the project's places with the backend; nil for no limit.
+	places *edgeapi.Places
 	// hold is closed when the hold ends; nil when the site is not held.
 	hold chan struct{}
 }
@@ -109,11 +111,12 @@ type Table struct {
 	inflight sync.Map // host → *atomic.Int64, requests being proxied
 	traffic  traffic
 	signIns  *signIns
+	places   *places
 }
 
 // NewTable returns an empty table.
 func NewTable() *Table {
-	t := &Table{traffic: traffic{started: time.Now()}, signIns: newSignIns()}
+	t := &Table{traffic: traffic{started: time.Now()}, signIns: newSignIns(), places: newPlaces()}
 	m := map[string]*site{}
 	t.sites.Store(&m)
 	return t
@@ -169,6 +172,9 @@ func CheckRoutes(routes []Route) error {
 		if r.Owner != nil && r.Backend == "" {
 			return fmt.Errorf("edge: %s has an owner but no backend", h)
 		}
+		if r.Places != nil && (r.Backend == "" || r.Places.Project == "" || r.Places.Most < 1) {
+			return fmt.Errorf("edge: the places of %s need a backend, a project and a number", h)
+		}
 		if len(r.Paths) > 0 && r.Redirect != "" {
 			return fmt.Errorf("edge: %s redirects, so it has no path routes", h)
 		}
@@ -211,7 +217,7 @@ func (t *Table) Routes() []Route {
 	m := *t.sites.Load()
 	out := make([]Route, 0, len(m))
 	for h, s := range m {
-		out = append(out, Route{Host: h, Backend: s.backend, Owner: s.owner, Home: s.home, Root: s.root, Redirect: s.redirect, Paths: s.paths, Lock: hex.EncodeToString(s.lock), FreeSignIns: s.freeSignIns})
+		out = append(out, Route{Host: h, Backend: s.backend, Owner: s.owner, Home: s.home, Root: s.root, Redirect: s.redirect, Paths: s.paths, Lock: hex.EncodeToString(s.lock), FreeSignIns: s.freeSignIns, Places: s.places})
 	}
 	slices.SortFunc(out, func(a, b Route) int { return strings.Compare(a.Host, b.Host) })
 	return out
@@ -222,10 +228,13 @@ func (t *Table) Replace(routes []Route) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	old := *t.sites.Load()
-	m := make(map[string]*site, len(routes))
+	m, projects := make(map[string]*site, len(routes)), map[string]bool{}
 	for _, r := range routes {
 		h := normalise(r.Host)
-		s := &site{backend: r.Backend, owner: r.Owner, home: r.Home, root: r.Root, redirect: r.Redirect, freeSignIns: r.FreeSignIns}
+		s := &site{backend: r.Backend, owner: r.Owner, home: r.Home, root: r.Root, redirect: r.Redirect, freeSignIns: r.FreeSignIns, places: r.Places}
+		if r.Places != nil {
+			projects[r.Places.Project] = true
+		}
 		// CheckRoutes read it already. One that cannot be read must not leave
 		// the site open: no key has an empty hash.
 		if r.Lock != "" {
@@ -250,6 +259,7 @@ func (t *Table) Replace(routes []Route) {
 	}
 	t.sites.Store(&m)
 	t.traffic.keep(m)
+	t.places.keep(projects)
 }
 
 // Hold makes new requests for host wait until Release.
