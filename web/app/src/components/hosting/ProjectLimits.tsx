@@ -1,0 +1,208 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { createClient } from "@connectrpc/connect";
+import { useQuery, useTransport } from "@connectrpc/connect-query";
+import { type Account, type Plan, PlanService, type ProjectLimits as Read } from "@innkeeper/api";
+import { Button, Notice, SelectField } from "@innkeeper/ui";
+import { X } from "lucide-react";
+import { type FormEvent, useState } from "react";
+import { errorMessage } from "../../lib/errors.ts";
+import {
+  describeLimit,
+  describePlan,
+  limitInfo,
+  limitKinds,
+  limitName,
+  type PlanDraft,
+  planDraft,
+  planLimits,
+} from "../../lib/plans.ts";
+import { LimitField, PlanFields } from "../plans/PlanFields.tsx";
+
+/** A form that gives a project a plan with exceptions, or limits of its own. */
+export function ProjectLimits({
+  account,
+  onDone,
+  onChange,
+}: {
+  account: Account;
+  onDone: () => void;
+  onChange: () => Promise<unknown>;
+}) {
+  const plans = useQuery(PlanService.method.listPlans);
+  // As it is now, and not as it was when somebody looked last.
+  const limits = useQuery(
+    PlanService.method.readProjectLimits,
+    { projectId: account.id },
+    { gcTime: 0, refetchOnWindowFocus: false },
+  );
+  const error = plans.error ?? limits.error;
+  return (
+    <div className="rounded-md border border-line p-3">
+      {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
+      {plans.data && limits.data?.limits ? (
+        <Editor
+          account={account}
+          plans={plans.data.plans}
+          now={limits.data.limits}
+          onDone={onDone}
+          onChange={onChange}
+        />
+      ) : (
+        !error && <p className="text-fg-muted">Loading…</p>
+      )}
+    </div>
+  );
+}
+
+function Editor({
+  account,
+  plans,
+  now,
+  onDone,
+  onChange,
+}: {
+  account: Account;
+  plans: Plan[];
+  now: Read;
+  onDone: () => void;
+  onChange: () => Promise<unknown>;
+}) {
+  const transport = useTransport();
+  const [planId, setPlanId] = useState(now.planId);
+  // Without a plan, all that the project may have; with one, its exceptions.
+  const [all, setAll] = useState<PlanDraft>(() => planDraft(now.limits));
+  const [exceptions, setExceptions] = useState<PlanDraft>(() =>
+    now.planId ? planDraft(now.limits.filter((l) => l.own)) : {},
+  );
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const plan = plans.find((p) => p.id === planId);
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    const parsed = planLimits(plan ? exceptions : all);
+    if ("error" in parsed) {
+      setError(parsed.error);
+      return;
+    }
+    setBusy(true);
+    setError(undefined);
+    try {
+      await createClient(PlanService, transport).setProjectLimits({
+        projectId: account.id,
+        planId,
+        limits: parsed.limits,
+      });
+      await onChange();
+      onDone();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form
+      onSubmit={save}
+      noValidate
+      aria-label={`Limits of ${account.name}`}
+      className="flex flex-col gap-4"
+    >
+      <SelectField
+        label="Plan"
+        hint={plan ? describePlan(plan) : "What this project may have is said below."}
+        value={planId}
+        onChange={(e) => setPlanId(e.target.value)}
+      >
+        {plans.map((p) => (
+          <option key={p.id} value={p.id}>
+            {p.name}
+          </option>
+        ))}
+        <option value="">Limits of its own</option>
+      </SelectField>
+      {plan ? (
+        <Exceptions plan={plan} draft={exceptions} onChange={setExceptions} />
+      ) : (
+        <PlanFields legend={`What ${account.name} may have`} draft={all} onChange={setAll} />
+      )}
+      <p className="text-xs text-fg-muted">
+        What the project has already stays, also if it is more. {account.nodeName || "The server"}{" "}
+        applies the new limits as soon as it gets them.
+      </p>
+      {error && <Notice tone="danger">{error}</Notice>}
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" variant="primary" busy={busy}>
+          Save limits
+        </Button>
+        <Button onClick={onDone} disabled={busy}>
+          Cancel
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/** What is different for this one project than its plan says. */
+function Exceptions({
+  plan,
+  draft,
+  onChange,
+}: {
+  plan: Plan;
+  draft: PlanDraft;
+  onChange: (draft: PlanDraft) => void;
+}) {
+  const chosen = limitKinds.filter((k) => draft[k.kind] !== undefined);
+  const others = limitKinds.filter((k) => draft[k.kind] === undefined);
+  const saysOf = (kind: number) => plan.limits.find((l) => l.kind === kind) ?? { kind };
+  return (
+    <fieldset className="flex flex-col gap-3">
+      <legend className="mb-2 text-sm font-medium">Exceptions from the plan</legend>
+      {chosen.length === 0 && (
+        <p className="text-sm text-fg-muted">None: the project has what the plan says.</p>
+      )}
+      {chosen.map((info) => (
+        <div key={info.kind} className="flex flex-wrap items-start gap-3">
+          <div className="min-w-48 flex-1">
+            <LimitField
+              info={info}
+              plan={describeLimit(saysOf(info.kind))}
+              value={draft[info.kind] ?? ""}
+              onChange={(value) => onChange({ ...draft, [info.kind]: value })}
+            />
+          </div>
+          <Button
+            className="mt-7"
+            aria-label={`As the plan says: ${limitName(info)}`}
+            onClick={() => onChange({ ...draft, [info.kind]: undefined })}
+          >
+            <X aria-hidden size={14} />
+            As the plan
+          </Button>
+        </div>
+      ))}
+      {others.length > 0 && (
+        <div className="max-w-sm">
+          <SelectField
+            label="Add an exception"
+            value=""
+            onChange={(e) => {
+              const info = limitInfo(Number(e.target.value));
+              if (info) onChange({ ...draft, ...planDraft([saysOf(info.kind)]) });
+            }}
+          >
+            <option value="">Choose what is different</option>
+            {others.map((info) => (
+              <option key={info.kind} value={info.kind}>
+                {limitName(info)}
+              </option>
+            ))}
+          </SelectField>
+        </div>
+      )}
+    </fieldset>
+  );
+}

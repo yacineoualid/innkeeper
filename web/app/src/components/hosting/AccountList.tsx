@@ -24,7 +24,9 @@ import {
   sameLimits,
   stateDetail,
 } from "../../lib/hosting.ts";
+import { useHasPlans } from "../plans/PlanChoice.tsx";
 import { LimitsFields } from "./LimitsFields.tsx";
+import { ProjectLimits } from "./ProjectLimits.tsx";
 import { KeepAccount, RemoveAccount } from "./RemoveAccount.tsx";
 
 /** The hosting accounts, with changes and removal for managers. */
@@ -101,6 +103,7 @@ function AccountItem({
   onChange: () => Promise<unknown>;
 }) {
   const [mode, setMode] = useState<"view" | "edit" | "remove">("view");
+  const plans = useHasPlans();
   const { label, tone } = describeState(account.state);
   const detail = stateDetail(account);
   const serverGone = account.state === AccountState.SERVER_REMOVED;
@@ -139,7 +142,10 @@ function AccountItem({
           )}
         </div>
       </div>
-      <p className="text-sm">{describeLimits(account.limits)}</p>
+      <p className="text-sm">
+        {account.planName && `Plan ${account.planName}: `}
+        {describeLimits(account.limits)}
+      </p>
       <DiskSpace account={account} />
       <p className="text-xs text-fg-muted">{timeline(account)}</p>
       {detail &&
@@ -150,9 +156,12 @@ function AccountItem({
         ) : (
           <p className="text-xs text-fg-muted">{detail}</p>
         ))}
-      {mode === "edit" && (
-        <LimitsEditor account={account} onDone={() => setMode("view")} onChange={onChange} />
-      )}
+      {mode === "edit" &&
+        (plans || account.planId !== "" ? (
+          <ProjectLimits account={account} onDone={() => setMode("view")} onChange={onChange} />
+        ) : (
+          <LimitsEditor account={account} onDone={() => setMode("view")} onChange={onChange} />
+        ))}
       {account.removalProblem && account.state !== AccountState.LAST_BACKUP && (
         <Notice tone="warning">
           {account.name} was not removed. {account.removalProblem} Try again, or remove it without a

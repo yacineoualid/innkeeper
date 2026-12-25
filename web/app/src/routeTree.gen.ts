@@ -23,6 +23,7 @@ import { Route as ConsoleAuditRouteImport } from './routes/console/audit'
 import { Route as ConsoleCustomersRouteImport } from './routes/console/customers'
 import { Route as ConsoleGuardRouteImport } from './routes/console/guard'
 import { Route as ConsoleJobsRouteImport } from './routes/console/jobs'
+import { Route as ConsolePlansRouteImport } from './routes/console/plans'
 import { Route as ConsoleServersRouteImport } from './routes/console/servers'
 import { Route as ConsoleSettingsRouteImport } from './routes/console/settings'
 import { Route as ConsoleSetupRouteImport } from './routes/console/setup'
@@ -107,6 +108,11 @@ const ConsoleJobsRoute = ConsoleJobsRouteImport.update({
   path: '/jobs',
   getParentRoute: () => ConsoleRouteRoute,
 } as any)
+const ConsolePlansRoute = ConsolePlansRouteImport.update({
+  id: '/plans',
+  path: '/plans',
+  getParentRoute: () => ConsoleRouteRoute,
+} as any)
 const ConsoleServersRoute = ConsoleServersRouteImport.update({
   id: '/servers',
   path: '/servers',
@@ -189,6 +195,7 @@ export interface FileRoutesByFullPath {
   '/console/customers': typeof ConsoleCustomersRoute
   '/console/guard': typeof ConsoleGuardRoute
   '/console/jobs': typeof ConsoleJobsRoute
+  '/console/plans': typeof ConsolePlansRoute
   '/console/servers': typeof ConsoleServersRoute
   '/console/settings': typeof ConsoleSettingsRoute
   '/console/setup': typeof ConsoleSetupRoute
@@ -216,6 +223,7 @@ export interface FileRoutesByTo {
   '/console/customers': typeof ConsoleCustomersRoute
   '/console/guard': typeof ConsoleGuardRoute
   '/console/jobs': typeof ConsoleJobsRoute
+  '/console/plans': typeof ConsolePlansRoute
   '/console/servers': typeof ConsoleServersRoute
   '/console/settings': typeof ConsoleSettingsRoute
   '/console/setup': typeof ConsoleSetupRoute
@@ -246,6 +254,7 @@ export interface FileRoutesById {
   '/console/customers': typeof ConsoleCustomersRoute
   '/console/guard': typeof ConsoleGuardRoute
   '/console/jobs': typeof ConsoleJobsRoute
+  '/console/plans': typeof ConsolePlansRoute
   '/console/servers': typeof ConsoleServersRoute
   '/console/settings': typeof ConsoleSettingsRoute
   '/console/setup': typeof ConsoleSetupRoute
@@ -277,6 +286,7 @@ export interface FileRouteTypes {
     | '/console/customers'
     | '/console/guard'
     | '/console/jobs'
+    | '/console/plans'
     | '/console/servers'
     | '/console/settings'
     | '/console/setup'
@@ -304,6 +314,7 @@ export interface FileRouteTypes {
     | '/console/customers'
     | '/console/guard'
     | '/console/jobs'
+    | '/console/plans'
     | '/console/servers'
     | '/console/settings'
     | '/console/setup'
@@ -333,6 +344,7 @@ export interface FileRouteTypes {
     | '/console/customers'
     | '/console/guard'
     | '/console/jobs'
+    | '/console/plans'
     | '/console/servers'
     | '/console/settings'
     | '/console/setup'
@@ -461,6 +473,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConsoleJobsRouteImport
       parentRoute: typeof ConsoleRouteRoute
     }
+    '/console/plans': {
+      id: '/console/plans'
+      path: '/plans'
+      fullPath: '/console/plans'
+      preLoaderRoute: typeof ConsolePlansRouteImport
+      parentRoute: typeof ConsoleRouteRoute
+    }
     '/console/servers': {
       id: '/console/servers'
       path: '/servers'
@@ -562,6 +581,7 @@ interface ConsoleRouteRouteChildren {
   ConsoleCustomersRoute: typeof ConsoleCustomersRoute
   ConsoleGuardRoute: typeof ConsoleGuardRoute
   ConsoleJobsRoute: typeof ConsoleJobsRoute
+  ConsolePlansRoute: typeof ConsolePlansRoute
   ConsoleServersRoute: typeof ConsoleServersRoute
   ConsoleSettingsRoute: typeof ConsoleSettingsRoute
   ConsoleSetupRoute: typeof ConsoleSetupRoute
@@ -579,6 +599,7 @@ const ConsoleRouteRouteChildren: ConsoleRouteRouteChildren = {
   ConsoleCustomersRoute: ConsoleCustomersRoute,
   ConsoleGuardRoute: ConsoleGuardRoute,
   ConsoleJobsRoute: ConsoleJobsRoute,
+  ConsolePlansRoute: ConsolePlansRoute,
   ConsoleServersRoute: ConsoleServersRoute,
   ConsoleSettingsRoute: ConsoleSettingsRoute,
   ConsoleSetupRoute: ConsoleSetupRoute,

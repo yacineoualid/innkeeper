@@ -15,6 +15,7 @@ import {
   type LimitsDraft,
   limitsFrom,
 } from "../../lib/hosting.ts";
+import { PlanChoice, usePlanChoice } from "../plans/PlanChoice.tsx";
 import { LimitsFields } from "./LimitsFields.tsx";
 
 /** A form that creates a hosting account on a web server. */
@@ -23,6 +24,8 @@ export function CreateAccount() {
   // The same query as the list, so it costs no extra request.
   const { data, refetch } = useQuery(HostingService.method.listAccounts);
   const servers = data?.servers ?? [];
+  const choice = usePlanChoice();
+  const plan = choice.plan;
   const [name, setName] = useState("");
   const [nodeId, setNodeId] = useState("");
   const [edited, setEdited] = useState<LimitsDraft>();
@@ -41,7 +44,7 @@ export function CreateAccount() {
       setError(nameError);
       return;
     }
-    const parsed = limitsFrom(draft);
+    const parsed = limitsFrom(plan ? draftFrom(data?.defaultLimits) : draft);
     if ("error" in parsed) {
       setError(parsed.error);
       return;
@@ -52,7 +55,7 @@ export function CreateAccount() {
       const res = await createClient(HostingService, transport).createAccount({
         name: wanted,
         nodeId,
-        limits: parsed.limits,
+        ...(plan ? { planId: plan.id } : { limits: parsed.limits }),
       });
       setCreated(res.account);
       setName("");
@@ -106,12 +109,15 @@ export function CreateAccount() {
             ))}
           </SelectField>
         </div>
-        <LimitsFields
-          legend="Limits"
-          draft={draft}
-          diskLimited={servers.some((s) => s.diskLimited && (nodeId === "" || s.id === nodeId))}
-          onChange={setEdited}
-        />
+        <PlanChoice {...choice} without="What this project may have is said below." />
+        {!plan && (
+          <LimitsFields
+            legend="Limits"
+            draft={draft}
+            diskLimited={servers.some((s) => s.diskLimited && (nodeId === "" || s.id === nodeId))}
+            onChange={setEdited}
+          />
+        )}
         <div>
           <Button type="submit" variant="primary" busy={busy} disabled={!data}>
             {!busy && <Plus aria-hidden size={14} />}

@@ -9,16 +9,18 @@ import { Plus } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { checkName } from "../../lib/hosting.ts";
+import { PlanChoice, usePlanChoice } from "../plans/PlanChoice.tsx";
 
 /**
- * A form that creates a project: a hosting account with the default limits,
- * on the server Innkeeper chooses. It opens the new project.
+ * A form that creates a project: a hosting account with a plan, or with the
+ * default limits, on the server Innkeeper chooses. It opens the new project.
  */
 export function NewProject() {
   const transport = useTransport();
   const navigate = useNavigate();
   // The same query as the list, so it costs no extra request.
   const { data, refetch } = useQuery(HostingService.method.listAccounts);
+  const choice = usePlanChoice();
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -34,7 +36,10 @@ export function NewProject() {
     setBusy(true);
     setError(undefined);
     try {
-      const res = await createClient(HostingService, transport).createAccount({ name: wanted });
+      const res = await createClient(HostingService, transport).createAccount({
+        name: wanted,
+        planId: choice.plan?.id,
+      });
       await refetch();
       if (res.account) {
         await navigate({
@@ -72,6 +77,7 @@ export function NewProject() {
           spellCheck={false}
           maxLength={16}
         />
+        <PlanChoice {...choice} without="The usual limits. The Admin console has them." />
         {error && <Notice tone="danger">{error}</Notice>}
         <div>
           <Button type="submit" variant="primary" busy={busy}>

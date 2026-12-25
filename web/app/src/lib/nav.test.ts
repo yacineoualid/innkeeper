@@ -74,6 +74,8 @@ describe("consoleNav", () => {
     });
     expect(links(["customers.read"], shared)).toEqual(["Overview", "Customers", "Your account"]);
     expect(links(["customers.read"])).toEqual(["Overview", "Your account"]);
+    expect(links(["plans.read"], shared)).toEqual(["Overview", "Plans", "Your account"]);
+    expect(links(["plans.read"])).toEqual(["Overview", "Your account"]);
     expect(links([], shared)).toEqual(["Overview", "Your account"]);
   });
 

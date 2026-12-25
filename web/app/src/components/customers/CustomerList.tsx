@@ -91,9 +91,12 @@ function NewCustomer({ onCreated }: { onCreated: () => Promise<unknown> }) {
     <Card title="New customer">
       <div className="flex flex-col gap-4">
         <Notice tone="info">
-          Until plans come, a customer can use containers, SSH and any number of sites, and the
-          limits do not cover everything that a project can take from its neighbours. Only add
-          customers whom you trust.
+          Give each project of a customer a{" "}
+          <Link to="/console/plans" className="font-medium underline">
+            plan
+          </Link>
+          , which says what it may have. The limits do not cover yet how fast a project reads,
+          writes and sends, so only add customers whom you trust.
         </Notice>
         <form onSubmit={create} className="flex flex-col gap-4">
           <Field
