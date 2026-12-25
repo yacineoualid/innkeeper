@@ -13,7 +13,9 @@ What `v0.1.0` waits for, in order ([ADR-0030](adr/0030-the-exit-check-and-the-fi
 1. **The owner turns on the [settings](releases.md#settings-to-turn-on-before-the-first-public-release)** that a public release needs.
 2. **The owner tags `v0.1.0-rc.1`** ([how](releases.md#make-a-release)). It is the release workflow's first run with a tag.
 3. **The exit check passes on two rented servers**, Ubuntu 24.04 and AlmaLinux 9, installed from that pre-release, with Let's Encrypt and a real restart. The owner goes the way once by hand, with [the guide](admin/first-server.md).
-4. **The owner tags `v0.1.0`.**
+4. **The owner tags `v0.1.0`.** If something came into `main` since the pre-release, a second one goes before it.
+
+**One project can no longer stop the others by accident.** The trial for P2's plans showed two weaknesses of every server. 200 visitors on one project's slow page took all of Apache's workers, and no other PHP site answered, for minutes after they had gone. And when the projects together wanted more memory than there was, the kernel could end MariaDB. Now the edge gives each project places with Apache ([Many visitors at once](admin/apache-and-php.md#many-visitors-at-once)), and all projects together keep to three quarters of the memory ([Memory that is kept for the server](admin/hosting-accounts.md#memory-that-is-kept-for-the-server)). The server checks try both.
 
 Slices 12 (disk quotas) and 13 (fast sites), the plan of P2 and its first slice (updates from the console) are pull requests that wait for that, each on top of the one before. All checks have passed on them.
 

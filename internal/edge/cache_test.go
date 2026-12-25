@@ -14,7 +14,9 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
 	"github.com/yacineoualid/innkeeper/internal/edge/pagecache"
@@ -252,6 +254,89 @@ func TestPageCache(t *testing.T) {
 	if _, _, status := get(visitor, "app.test/new"); status != http.StatusBadGateway {
 		t.Errorf("a page that is not there of a site that fails: %d", status)
 	}
+}
+
+// TestCacheAndPlaces: a page that is kept needs no place with Apache, and one
+// that the cache asks for itself does (ADR-0035, decision 11).
+func TestCacheAndPlaces(t *testing.T) {
+	if testing.Short() {
+		t.Skip("runs Caddy")
+	}
+	address := ownAddress(t)
+	answers := make(chan struct{})
+	var asked atomic.Int64
+	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/slow" {
+			asked.Add(1)
+			<-answers
+		}
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = io.WriteString(w, "served "+r.URL.Path)
+	}))
+	defer backend.Close()
+	ctx, cancel := context.WithCancel(context.Background())
+	c, done := startEdgeWith(ctx, t, t.TempDir(), func(c *Config) { c.Bind, c.MaxWait = "", 300*time.Millisecond })
+	defer func() {
+		cancel()
+		if err := <-done; err != nil {
+			t.Error(err)
+		}
+	}()
+	if err := edgeapi.NewClient(c.Control).PutRoutes(t.Context(), []Route{{
+		Host: "php.test", Backend: strings.TrimPrefix(backend.URL, "http://"), Places: &edgeapi.Places{Project: "alice", Most: 1},
+		Cache: &edgeapi.Cache{Seconds: 60, Site: "one", Account: 7},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	visitor := &http.Client{Transport: &http.Transport{
+		TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, //nolint:gosec // the edge's own CA
+		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			return new(net.Dialer).DialContext(ctx, "tcp", net.JoinHostPort(address, strconv.Itoa(c.HTTPSPort)))
+		},
+	}}
+	get := func(path string) (string, int) {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://php.test"+path, nil)
+		if err != nil {
+			return err.Error(), 0
+		}
+		resp, err := visitor.Do(req)
+		if err != nil {
+			return err.Error(), 0
+		}
+		defer func() { _ = resp.Body.Close() }()
+		_, _ = io.Copy(io.Discard, resp.Body)
+		return resp.Header.Get(pagecache.Header), resp.StatusCode
+	}
+	waitUntil(t, "the page is kept", func() bool {
+		how, status := get("/kept")
+		return status == http.StatusOK && how == pagecache.Hit
+	})
+	// The first visitor of an address is asked for as they are, so that the
+	// cache learns whether it is worth it; the second has the cache ask.
+	get("/later")
+	slow := make(chan int, 1)
+	go func() {
+		_, status := get("/slow")
+		slow <- status
+	}()
+	waitUntil(t, "the slow page has the only place", func() bool { return asked.Load() == 1 })
+	if how, status := get("/kept"); how != pagecache.Hit || status != http.StatusOK {
+		t.Errorf("a kept page while all places are taken: %s %d", how, status)
+	}
+	if how, status := get("/later"); status != http.StatusServiceUnavailable {
+		t.Errorf("a page that the cache asks for: %s %d", how, status)
+	}
+	if how, status := get("/new"); status != http.StatusServiceUnavailable {
+		t.Errorf("a page that nobody asked for: %s %d", how, status)
+	}
+	close(answers)
+	if status := <-slow; status != http.StatusOK {
+		t.Errorf("the slow page: %d", status)
+	}
+	waitUntil(t, "the place is free again", func() bool {
+		_, status := get("/later")
+		return status == http.StatusOK
+	})
 }
 
 func TestCacheRoutes(t *testing.T) {
