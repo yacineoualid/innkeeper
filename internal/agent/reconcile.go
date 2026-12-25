@@ -119,6 +119,7 @@ type worker struct {
 	metrics *metrics
 	// signIns follows attempts to sign in to it.
 	signIns *signIns
+	updates *updates
 }
 
 func newWorker(d *desired, reconcilers map[string]Reconciler, resync, retry time.Duration, log *slog.Logger) *worker {
@@ -136,7 +137,9 @@ func newWorker(d *desired, reconcilers map[string]Reconciler, resync, retry time
 		report:      make(chan struct{}, 1),
 		requests:    newRequests(reconcilers),
 		signIns:     newSignIns(),
+		updates:     newUpdates(),
 	}
+	w.requests.answerers = append(w.requests.answerers, w.updates)
 	if d != nil {
 		w.requests.objects = d.ofKind
 		w.metrics = newMetrics(d.ofKind)
@@ -146,6 +149,7 @@ func newWorker(d *desired, reconcilers map[string]Reconciler, resync, retry time
 	}
 	if a, ok := reconcilers[account.Kind].(*accounts); ok && a.restores != nil {
 		w.requests.restored = a.restores.ended
+		w.updates.atWork = a.atWork
 	}
 	return w
 }

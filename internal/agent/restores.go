@@ -232,6 +232,19 @@ func (r *restores) goesOn(acct string) bool {
 	return st != nil && st.Phase != restoreEnded
 }
 
+// goesOnAnywhere reports whether anything is being put back.
+func (r *restores) goesOnAnywhere() bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.load()
+	for _, st := range r.states {
+		if st.Phase != restoreEnded {
+			return true
+		}
+	}
+	return false
+}
+
 // ended reports whether an account's last restore ended.
 func (r *restores) ended(acct string) bool {
 	r.mu.Lock()

@@ -438,6 +438,8 @@ message AgentRequest {
     ReadListenersRequest read_listeners = 42;
     RestartNodeRequest restart_node = 43;
     EmptyPageCacheRequest empty_page_cache = 44;
+    StartUpdateRequest start_update = 45;
+    ReadUpdateRequest read_update = 46;
   }
 }
 
@@ -480,6 +482,8 @@ message AgentResponse {
     ReadListenersResponse read_listeners = 42;
     RestartNodeResponse restart_node = 43;
     EmptyPageCacheResponse empty_page_cache = 44;
+    StartUpdateResponse start_update = 45;
+    ReadUpdateResponse read_update = 46;
   }
 }
 
@@ -1911,4 +1915,64 @@ message DownloadBackupResponse {
   BackupFileType type = 1;
   // How many bytes come; not set for what is packed on the way.
   optional uint64 size = 2;
+}
+
+// StartUpdateRequest has the node install a newer version of Innkeeper on
+// itself (ADR-0033). It answers once that has begun, and ReadUpdate tells the
+// rest: the agent is replaced on the way.
+message StartUpdateRequest {
+  // Such as 0.2.0. There is no more to say: the node loads that release from
+  // Innkeeper's own repository, and checks who signed it.
+  string version = 1;
+}
+
+message StartUpdateResponse {}
+
+// ReadUpdateRequest asks for the node's last update.
+message ReadUpdateRequest {}
+
+message ReadUpdateResponse {
+  // Not set if the node was never updated this way.
+  Update update = 1;
+}
+
+// Update is how far an update is, or how it ended.
+message Update {
+  // What is installed, over which version.
+  string version = 1;
+  string before = 2;
+  UpdateStep step = 3;
+  // Unspecified while it goes on.
+  UpdateResult result = 4;
+  // Why it did not go well, for people.
+  string problem = 5;
+  google.protobuf.Timestamp started_at = 6;
+  google.protobuf.Timestamp ended_at = 7;
+}
+
+// UpdateStep is what an update does.
+enum UpdateStep {
+  UPDATE_STEP_UNSPECIFIED = 0;
+  // It looks whether it can be done.
+  UPDATE_STEP_LOOK = 1;
+  // It loads the version, and the one that runs, and checks both.
+  UPDATE_STEP_LOAD = 2;
+  // It installs the version. From here on, the node changes.
+  UPDATE_STEP_INSTALL = 3;
+  // It looks whether all is well.
+  UPDATE_STEP_CHECK = 4;
+  // It goes back to the version before.
+  UPDATE_STEP_BACK = 5;
+}
+
+// UpdateResult is how an update ended.
+enum UpdateResult {
+  UPDATE_RESULT_UNSPECIFIED = 0;
+  UPDATE_RESULT_INSTALLED = 1;
+  // Nothing was changed.
+  UPDATE_RESULT_REFUSED = 2;
+  // The version before runs again.
+  UPDATE_RESULT_WENT_BACK = 3;
+  // Neither runs as it should: somebody has to look.
+  UPDATE_RESULT_BROKEN = 4;
 }

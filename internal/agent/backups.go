@@ -238,6 +238,19 @@ func (b *backups) goesOnLocked(acct string) bool {
 	return st != nil && st.Phase != backupEnded
 }
 
+// goesOnAnywhere reports whether anything is being backed up.
+func (b *backups) goesOnAnywhere() bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.load()
+	for acct := range b.states {
+		if b.goesOnLocked(acct) {
+			return true
+		}
+	}
+	return false
+}
+
 // start takes a backup on. Getting restic may take a while, so the background
 // goes on with it.
 func (b *backups) start(r *agentv1.StartBackupRequest) *agentv1.AgentResponse {
