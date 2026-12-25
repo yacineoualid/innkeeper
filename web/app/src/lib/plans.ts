@@ -102,6 +102,7 @@ export const limitKinds: LimitInfo[] = [
   {
     kind: LimitKind.DISK_SPEED,
     label: "Disk speed (MB/s)",
+    fractions: true,
     factor: 1_000_000,
     min: 1,
     max: 100_000,
@@ -120,6 +121,7 @@ export const limitKinds: LimitInfo[] = [
   {
     kind: LimitKind.NETWORK_SPEED,
     label: "Network speed (Mbit/s)",
+    fractions: true,
     factor: 1_000_000,
     min: 1,
     max: 100_000,
