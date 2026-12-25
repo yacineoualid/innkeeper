@@ -18,6 +18,11 @@ export const Permission = {
   /** The projects themselves, such as making and removing them. */
   ProjectsRead: "projects.read",
   ProjectsManage: "projects.manage",
+  CustomersRead: "customers.read",
+  CustomersManage: "customers.manage",
+  /** Who is in a customer, and who is a guest in a project. */
+  PeopleRead: "people.read",
+  PeopleManage: "people.manage",
   SettingsRead: "settings.read",
   SettingsManage: "settings.manage",
   RecoveryKit: "recovery.kit",

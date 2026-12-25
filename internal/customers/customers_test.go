@@ -448,7 +448,9 @@ func TestEmails(t *testing.T) {
 		_, err := h.st.Queries().GetOpenInvitationByToken(t.Context(), db.GetOpenInvitationByTokenParams{TokenHash: hash, Now: h.now})
 		return err == nil
 	}
-	state := func() *customerv1.Invitation { return h.list(h.as("Anna"), "", shop.String()).GetInvitations()[0] }
+	state := func() *customerv1.PersonInvitation {
+		return h.list(h.as("Anna"), "", shop.String()).GetInvitations()[0]
+	}
 
 	// The relay refuses it, and takes it later: with a new link.
 	h.fail = &mailer.Error{Reason: "The relay does not know the address.", Final: true}

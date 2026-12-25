@@ -107,7 +107,7 @@ message CreateCustomerRequest {
 message CreateCustomerResponse {
   Customer customer = 1;
   // As InvitePersonResponse has them.
-  Invitation invitation = 2;
+  PersonInvitation invitation = 2;
   string url = 3;
 }
 
@@ -132,8 +132,8 @@ message MoveProjectRequest {
 
 message MoveProjectResponse {}
 
-// Role is what somebody may do in a customer, or in a project.
-message Role {
+// PersonRole is what somebody may do in a customer, or in a project.
+message PersonRole {
   // Such as "member".
   string id = 1;
   string name = 2;
@@ -161,8 +161,8 @@ message AddedKey {
   string project = 4;
 }
 
-// Invitation is one that nobody has accepted yet.
-message Invitation {
+// PersonInvitation is one that nobody has accepted yet.
+message PersonInvitation {
   string id = 1;
   string email = 2;
   // The role's ID.
@@ -185,9 +185,9 @@ message ListPeopleRequest {
 
 message ListPeopleResponse {
   repeated Person people = 1;
-  repeated Invitation invitations = 2;
+  repeated PersonInvitation invitations = 2;
   // The roles that people can have there, the most powerful first.
-  repeated Role roles = 3;
+  repeated PersonRole roles = 3;
   // The customer's name: the one asked about, or the one that has the project.
   // Empty for a project of the host's own.
   string customer_name = 4;
@@ -206,7 +206,7 @@ message InvitePersonRequest {
 }
 
 message InvitePersonResponse {
-  Invitation invitation = 1;
+  PersonInvitation invitation = 1;
   // The link to pass on, which works once and for 7 days; empty if it goes out
   // by email. It is shown only here.
   string url = 2;

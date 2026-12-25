@@ -112,6 +112,7 @@ function AccountItem({
         <div className="min-w-0">
           <p className="font-medium break-words">{account.name}</p>
           <p className="text-xs text-fg-muted">
+            {account.customerName && `${account.customerName} · `}
             UID {account.uid} · {account.nodeName || "No server"} · {account.home}
           </p>
         </div>

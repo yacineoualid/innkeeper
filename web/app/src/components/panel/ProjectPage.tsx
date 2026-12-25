@@ -16,6 +16,7 @@ import { CatalogueCard } from "./Catalogue.tsx";
 import { ContainerAppsCard } from "./ContainerApps.tsx";
 import { Databases } from "./Databases.tsx";
 import { FilesCard } from "./Files.tsx";
+import { Guests } from "./Guests.tsx";
 import { ProcessesCard } from "./Processes.tsx";
 import { ProjectNav, SectionLink } from "./ProjectNav.tsx";
 import { ProjectOverview } from "./ProjectOverview.tsx";
@@ -150,6 +151,7 @@ function Section({
           <FilesCard {...props} />
           <TerminalCard {...props} />
           <SshKeys {...props} />
+          <Guests project={project} />
         </>
       );
     case "backups":

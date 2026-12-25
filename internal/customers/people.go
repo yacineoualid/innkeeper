@@ -226,7 +226,7 @@ func (s *Service) list(ctx context.Context, by caller, req *customerv1.ListPeopl
 		out.CustomerName = at.org.Name
 	}
 	for _, r := range at.roles() {
-		out.Roles = append(out.Roles, &customerv1.Role{Id: r.ID, Name: r.Name, Description: r.Description})
+		out.Roles = append(out.Roles, &customerv1.PersonRole{Id: r.ID, Name: r.Name, Description: r.Description})
 	}
 	if out.Emails, err = s.cfg.Emails(ctx, q); err != nil {
 		return nil, err
@@ -258,7 +258,7 @@ func (s *Service) list(ctx context.Context, by caller, req *customerv1.ListPeopl
 			return nil, err
 		}
 		for _, r := range invitations {
-			m := &customerv1.Invitation{
+			m := &customerv1.PersonInvitation{
 				Id: r.ID.String(), Email: r.Email, Role: r.Role, CreatedAt: timestamppb.New(r.CreatedAt), ExpiresAt: timestamppb.New(r.ExpiresAt), EmailProblem: r.EmailProblem,
 			}
 			if r.InviterName != nil {
@@ -319,7 +319,7 @@ func (s *Service) InvitePerson(ctx context.Context, req *customerv1.InvitePerson
 
 // invite adds an invitation to a place. It goes out by email if there is a
 // relay; otherwise url is its link.
-func (s *Service) invite(ctx context.Context, tx pgx.Tx, q *db.Queries, by caller, at place, address, role string) (inv *customerv1.Invitation, url string, err error) {
+func (s *Service) invite(ctx context.Context, tx pgx.Tx, q *db.Queries, by caller, at place, address, role string) (inv *customerv1.PersonInvitation, url string, err error) {
 	email, err := identity.CheckEmail(address)
 	if err != nil {
 		return nil, "", err
@@ -384,7 +384,7 @@ func (s *Service) invite(ctx context.Context, tx pgx.Tx, q *db.Queries, by calle
 	} else {
 		url = s.cfg.InvitationURL(token)
 	}
-	return &customerv1.Invitation{
+	return &customerv1.PersonInvitation{
 		Id: row.ID.String(), Email: email, Role: role, Inviter: by.Name, CreatedAt: timestamppb.New(row.CreatedAt), ExpiresAt: timestamppb.New(row.ExpiresAt),
 	}, url, err
 }

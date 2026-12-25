@@ -1,0 +1,150 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { create } from "@bufbuild/protobuf";
+import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
+import {
+  AccountState,
+  CustomerService,
+  HostingService,
+  ListAccountsResponseSchema,
+  ListCustomersResponseSchema,
+  PeopleService,
+} from "@innkeeper/api";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { StepUpProvider } from "../StepUp.tsx";
+import { renderWithApi } from "../test-utils.tsx";
+import { CustomerList } from "./CustomerList.tsx";
+import { CustomerPage } from "./CustomerPage.tsx";
+
+const limits = { cpuPercent: 100, memoryBytes: 1n << 30n, processes: 100 };
+
+function server(calls: unknown[], projects = 1) {
+  return createRouterTransport(({ service }) => {
+    service(CustomerService, {
+      listCustomers: () =>
+        create(ListCustomersResponseSchema, {
+          customers: [
+            { id: "c1", name: "Annas Bakery", projects, people: 2, owners: ["Anna", "Mia"] },
+            { id: "c2", name: "Berts Bikes", projects: 2, people: 0 },
+          ],
+        }),
+      createCustomer: (req) => {
+        calls.push({ name: req.name, owner: req.ownerEmail });
+        if (req.name === "Berts Bikes")
+          throw new ConnectError("another customer has this name", Code.AlreadyExists);
+        return { customer: { id: "c3", name: req.name }, invitation: { email: req.ownerEmail } };
+      },
+      renameCustomer: (req) => {
+        calls.push({ rename: req.id, name: req.name });
+        return {};
+      },
+      moveProject: (req) => {
+        calls.push({ move: req.projectId, to: req.customerId });
+        return {};
+      },
+      removeCustomer: (req) => {
+        calls.push({ remove: req.id });
+        return {};
+      },
+    });
+    service(PeopleService, { listPeople: () => ({}) });
+    service(HostingService, {
+      listAccounts: () =>
+        create(ListAccountsResponseSchema, {
+          accounts: [
+            { id: "p1", name: "shop", customerId: "c1", state: AccountState.READY, limits },
+            { id: "p2", name: "mine", state: AccountState.READY, limits },
+            { id: "p3", name: "bikes", customerId: "c2", customerName: "Berts Bikes", limits },
+          ],
+        }),
+      createAccount: (req) => {
+        calls.push({ project: req.name, for: req.customerId });
+        return {};
+      },
+    });
+  });
+}
+
+function page(calls: unknown[], projects?: number) {
+  renderWithApi(
+    <StepUpProvider>
+      <CustomerPage id="c1" canManage canManagePeople canManageProjects myId="me" />
+    </StepUpProvider>,
+    server(calls, projects),
+  );
+}
+
+describe("CustomerList", () => {
+  it("lists customers, and adds one with its owner's address", async () => {
+    const calls: unknown[] = [];
+    renderWithApi(
+      <StepUpProvider>
+        <CustomerList canManage />
+      </StepUpProvider>,
+      server(calls),
+    );
+    expect(await screen.findByText("1 project · 2 people · Owners: Anna, Mia")).toBeInTheDocument();
+    expect(screen.getByText("2 projects · 0 people · No owner yet")).toBeInTheDocument();
+    const add = (name: string) => {
+      fireEvent.change(screen.getByLabelText("Name"), { target: { value: name } });
+      fireEvent.change(screen.getByLabelText("Owner's email address"), {
+        target: { value: "carla@example.com" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Add customer" }));
+    };
+    add("Berts Bikes");
+    expect(await screen.findByText(/Another customer has this name/)).toBeInTheDocument();
+    add("Carlas Cafe");
+    expect(await screen.findByText(/An email with a link goes to/)).toBeInTheDocument();
+    expect(calls.at(-1)).toEqual({ name: "Carlas Cafe", owner: "carla@example.com" });
+  });
+});
+
+describe("CustomerPage", () => {
+  it("shows the customer's own projects, makes one and moves some", async () => {
+    const calls: unknown[] = [];
+    page(calls);
+    const list = await screen.findByRole("list", { name: "Projects" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(1);
+
+    fireEvent.change(screen.getByLabelText("New project"), { target: { value: "Bad name" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create project" }));
+    expect(calls).toEqual([]);
+    fireEvent.change(screen.getByLabelText("New project"), { target: { value: "blog" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create project" }));
+    await waitFor(() => expect(calls).toEqual([{ project: "blog", for: "c1" }]));
+
+    fireEvent.change(screen.getByLabelText("A project that is there already"), {
+      target: { value: "p3" },
+    });
+    expect(screen.getByRole("option", { name: "bikes, of Berts Bikes" })).toBeInTheDocument();
+    expect(screen.getByText(/SSH keys stay/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Give it to Annas Bakery" }));
+    await waitFor(() => expect(calls.at(-1)).toEqual({ move: "p3", to: "c1" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Move shop" }));
+    const form = screen.getByRole("form", { name: "Move shop" });
+    fireEvent.change(within(form).getByLabelText("To"), { target: { value: "c2" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Move shop" }));
+    await waitFor(() => expect(calls.at(-1)).toEqual({ move: "p1", to: "c2" }));
+  });
+
+  it("removes only a customer without projects", async () => {
+    const calls: unknown[] = [];
+    page(calls, 0);
+    fireEvent.click(await screen.findByRole("button", { name: "Remove customer" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove Annas Bakery" }));
+    await waitFor(() => expect(calls).toEqual([{ remove: "c1" }]));
+  });
+
+  it("keeps one that has some, and renames it", async () => {
+    const calls: unknown[] = [];
+    page(calls);
+    expect(await screen.findByText(/It still has projects/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Remove customer" })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("The customer's name"), { target: { value: "Annas" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save name" }));
+    await waitFor(() => expect(calls).toEqual([{ rename: "c1", name: "Annas" }]));
+  });
+});

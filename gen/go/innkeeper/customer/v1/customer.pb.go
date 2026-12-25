@@ -252,8 +252,8 @@ type CreateCustomerResponse struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	Customer *Customer              `protobuf:"bytes,1,opt,name=customer,proto3" json:"customer,omitempty"`
 	// As InvitePersonResponse has them.
-	Invitation    *Invitation `protobuf:"bytes,2,opt,name=invitation,proto3" json:"invitation,omitempty"`
-	Url           string      `protobuf:"bytes,3,opt,name=url,proto3" json:"url,omitempty"`
+	Invitation    *PersonInvitation `protobuf:"bytes,2,opt,name=invitation,proto3" json:"invitation,omitempty"`
+	Url           string            `protobuf:"bytes,3,opt,name=url,proto3" json:"url,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -295,7 +295,7 @@ func (x *CreateCustomerResponse) GetCustomer() *Customer {
 	return nil
 }
 
-func (x *CreateCustomerResponse) GetInvitation() *Invitation {
+func (x *CreateCustomerResponse) GetInvitation() *PersonInvitation {
 	if x != nil {
 		return x.Invitation
 	}
@@ -566,8 +566,8 @@ func (*MoveProjectResponse) Descriptor() ([]byte, []int) {
 	return file_innkeeper_customer_v1_customer_proto_rawDescGZIP(), []int{10}
 }
 
-// Role is what somebody may do in a customer, or in a project.
-type Role struct {
+// PersonRole is what somebody may do in a customer, or in a project.
+type PersonRole struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Such as "member".
 	Id            string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -577,20 +577,20 @@ type Role struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *Role) Reset() {
-	*x = Role{}
+func (x *PersonRole) Reset() {
+	*x = PersonRole{}
 	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *Role) String() string {
+func (x *PersonRole) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*Role) ProtoMessage() {}
+func (*PersonRole) ProtoMessage() {}
 
-func (x *Role) ProtoReflect() protoreflect.Message {
+func (x *PersonRole) ProtoReflect() protoreflect.Message {
 	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -602,26 +602,26 @@ func (x *Role) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use Role.ProtoReflect.Descriptor instead.
-func (*Role) Descriptor() ([]byte, []int) {
+// Deprecated: Use PersonRole.ProtoReflect.Descriptor instead.
+func (*PersonRole) Descriptor() ([]byte, []int) {
 	return file_innkeeper_customer_v1_customer_proto_rawDescGZIP(), []int{11}
 }
 
-func (x *Role) GetId() string {
+func (x *PersonRole) GetId() string {
 	if x != nil {
 		return x.Id
 	}
 	return ""
 }
 
-func (x *Role) GetName() string {
+func (x *PersonRole) GetName() string {
 	if x != nil {
 		return x.Name
 	}
 	return ""
 }
 
-func (x *Role) GetDescription() string {
+func (x *PersonRole) GetDescription() string {
 	if x != nil {
 		return x.Description
 	}
@@ -778,8 +778,8 @@ func (x *AddedKey) GetProject() string {
 	return ""
 }
 
-// Invitation is one that nobody has accepted yet.
-type Invitation struct {
+// PersonInvitation is one that nobody has accepted yet.
+type PersonInvitation struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Email string                 `protobuf:"bytes,2,opt,name=email,proto3" json:"email,omitempty"`
@@ -797,20 +797,20 @@ type Invitation struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *Invitation) Reset() {
-	*x = Invitation{}
+func (x *PersonInvitation) Reset() {
+	*x = PersonInvitation{}
 	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *Invitation) String() string {
+func (x *PersonInvitation) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*Invitation) ProtoMessage() {}
+func (*PersonInvitation) ProtoMessage() {}
 
-func (x *Invitation) ProtoReflect() protoreflect.Message {
+func (x *PersonInvitation) ProtoReflect() protoreflect.Message {
 	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -822,61 +822,61 @@ func (x *Invitation) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use Invitation.ProtoReflect.Descriptor instead.
-func (*Invitation) Descriptor() ([]byte, []int) {
+// Deprecated: Use PersonInvitation.ProtoReflect.Descriptor instead.
+func (*PersonInvitation) Descriptor() ([]byte, []int) {
 	return file_innkeeper_customer_v1_customer_proto_rawDescGZIP(), []int{14}
 }
 
-func (x *Invitation) GetId() string {
+func (x *PersonInvitation) GetId() string {
 	if x != nil {
 		return x.Id
 	}
 	return ""
 }
 
-func (x *Invitation) GetEmail() string {
+func (x *PersonInvitation) GetEmail() string {
 	if x != nil {
 		return x.Email
 	}
 	return ""
 }
 
-func (x *Invitation) GetRole() string {
+func (x *PersonInvitation) GetRole() string {
 	if x != nil {
 		return x.Role
 	}
 	return ""
 }
 
-func (x *Invitation) GetInviter() string {
+func (x *PersonInvitation) GetInviter() string {
 	if x != nil {
 		return x.Inviter
 	}
 	return ""
 }
 
-func (x *Invitation) GetCreatedAt() *timestamppb.Timestamp {
+func (x *PersonInvitation) GetCreatedAt() *timestamppb.Timestamp {
 	if x != nil {
 		return x.CreatedAt
 	}
 	return nil
 }
 
-func (x *Invitation) GetExpiresAt() *timestamppb.Timestamp {
+func (x *PersonInvitation) GetExpiresAt() *timestamppb.Timestamp {
 	if x != nil {
 		return x.ExpiresAt
 	}
 	return nil
 }
 
-func (x *Invitation) GetEmailedAt() *timestamppb.Timestamp {
+func (x *PersonInvitation) GetEmailedAt() *timestamppb.Timestamp {
 	if x != nil {
 		return x.EmailedAt
 	}
 	return nil
 }
 
-func (x *Invitation) GetEmailProblem() string {
+func (x *PersonInvitation) GetEmailProblem() string {
 	if x != nil {
 		return x.EmailProblem
 	}
@@ -939,9 +939,9 @@ func (x *ListPeopleRequest) GetProjectId() string {
 type ListPeopleResponse struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	People      []*Person              `protobuf:"bytes,1,rep,name=people,proto3" json:"people,omitempty"`
-	Invitations []*Invitation          `protobuf:"bytes,2,rep,name=invitations,proto3" json:"invitations,omitempty"`
+	Invitations []*PersonInvitation    `protobuf:"bytes,2,rep,name=invitations,proto3" json:"invitations,omitempty"`
 	// The roles that people can have there, the most powerful first.
-	Roles []*Role `protobuf:"bytes,3,rep,name=roles,proto3" json:"roles,omitempty"`
+	Roles []*PersonRole `protobuf:"bytes,3,rep,name=roles,proto3" json:"roles,omitempty"`
 	// The customer's name: the one asked about, or the one that has the project.
 	// Empty for a project of the host's own.
 	CustomerName string `protobuf:"bytes,4,opt,name=customer_name,json=customerName,proto3" json:"customer_name,omitempty"`
@@ -989,14 +989,14 @@ func (x *ListPeopleResponse) GetPeople() []*Person {
 	return nil
 }
 
-func (x *ListPeopleResponse) GetInvitations() []*Invitation {
+func (x *ListPeopleResponse) GetInvitations() []*PersonInvitation {
 	if x != nil {
 		return x.Invitations
 	}
 	return nil
 }
 
-func (x *ListPeopleResponse) GetRoles() []*Role {
+func (x *ListPeopleResponse) GetRoles() []*PersonRole {
 	if x != nil {
 		return x.Roles
 	}
@@ -1089,7 +1089,7 @@ func (x *InvitePersonRequest) GetRole() string {
 
 type InvitePersonResponse struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
-	Invitation *Invitation            `protobuf:"bytes,1,opt,name=invitation,proto3" json:"invitation,omitempty"`
+	Invitation *PersonInvitation      `protobuf:"bytes,1,opt,name=invitation,proto3" json:"invitation,omitempty"`
 	// The link to pass on, which works once and for 7 days; empty if it goes out
 	// by email. It is shown only here.
 	Url           string `protobuf:"bytes,2,opt,name=url,proto3" json:"url,omitempty"`
@@ -1127,7 +1127,7 @@ func (*InvitePersonResponse) Descriptor() ([]byte, []int) {
 	return file_innkeeper_customer_v1_customer_proto_rawDescGZIP(), []int{18}
 }
 
-func (x *InvitePersonResponse) GetInvitation() *Invitation {
+func (x *InvitePersonResponse) GetInvitation() *PersonInvitation {
 	if x != nil {
 		return x.Invitation
 	}
@@ -1540,11 +1540,11 @@ const file_innkeeper_customer_v1_customer_proto_rawDesc = "" +
 	"\x15CreateCustomerRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1f\n" +
 	"\vowner_email\x18\x02 \x01(\tR\n" +
-	"ownerEmail\"\xaa\x01\n" +
+	"ownerEmail\"\xb0\x01\n" +
 	"\x16CreateCustomerResponse\x12;\n" +
-	"\bcustomer\x18\x01 \x01(\v2\x1f.innkeeper.customer.v1.CustomerR\bcustomer\x12A\n" +
+	"\bcustomer\x18\x01 \x01(\v2\x1f.innkeeper.customer.v1.CustomerR\bcustomer\x12G\n" +
 	"\n" +
-	"invitation\x18\x02 \x01(\v2!.innkeeper.customer.v1.InvitationR\n" +
+	"invitation\x18\x02 \x01(\v2'.innkeeper.customer.v1.PersonInvitationR\n" +
 	"invitation\x12\x10\n" +
 	"\x03url\x18\x03 \x01(\tR\x03url\"A\n" +
 	"\x15RenameCustomerRequest\x12\x14\n" +
@@ -1559,8 +1559,9 @@ const file_innkeeper_customer_v1_customer_proto_rawDesc = "" +
 	"project_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\x12%\n" +
 	"\vcustomer_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\rR\n" +
 	"customerId\"\x15\n" +
-	"\x13MoveProjectResponse\"L\n" +
-	"\x04Role\x12\x0e\n" +
+	"\x13MoveProjectResponse\"R\n" +
+	"\n" +
+	"PersonRole\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x03 \x01(\tR\vdescription\"\x84\x02\n" +
@@ -1575,9 +1576,8 @@ const file_innkeeper_customer_v1_customer_proto_rawDesc = "" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x03 \x01(\tR\tprojectId\x12\x18\n" +
-	"\aproject\x18\x04 \x01(\tR\aproject\"\xb6\x02\n" +
-	"\n" +
-	"Invitation\x12\x0e\n" +
+	"\aproject\x18\x04 \x01(\tR\aproject\"\xbc\x02\n" +
+	"\x10PersonInvitation\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05email\x18\x02 \x01(\tR\x05email\x12\x12\n" +
 	"\x04role\x18\x03 \x01(\tR\x04role\x12\x18\n" +
@@ -1593,11 +1593,11 @@ const file_innkeeper_customer_v1_customer_proto_rawDesc = "" +
 	"\vcustomer_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\rR\n" +
 	"customerId\x12#\n" +
 	"\n" +
-	"project_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\"\x80\x02\n" +
+	"project_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\"\x8c\x02\n" +
 	"\x12ListPeopleResponse\x125\n" +
-	"\x06people\x18\x01 \x03(\v2\x1d.innkeeper.customer.v1.PersonR\x06people\x12C\n" +
-	"\vinvitations\x18\x02 \x03(\v2!.innkeeper.customer.v1.InvitationR\vinvitations\x121\n" +
-	"\x05roles\x18\x03 \x03(\v2\x1b.innkeeper.customer.v1.RoleR\x05roles\x12#\n" +
+	"\x06people\x18\x01 \x03(\v2\x1d.innkeeper.customer.v1.PersonR\x06people\x12I\n" +
+	"\vinvitations\x18\x02 \x03(\v2'.innkeeper.customer.v1.PersonInvitationR\vinvitations\x127\n" +
+	"\x05roles\x18\x03 \x03(\v2!.innkeeper.customer.v1.PersonRoleR\x05roles\x12#\n" +
 	"\rcustomer_name\x18\x04 \x01(\tR\fcustomerName\x12\x16\n" +
 	"\x06emails\x18\x05 \x01(\bR\x06emails\"\x8b\x01\n" +
 	"\x13InvitePersonRequest\x12%\n" +
@@ -1606,10 +1606,10 @@ const file_innkeeper_customer_v1_customer_proto_rawDesc = "" +
 	"\n" +
 	"project_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\x12\x14\n" +
 	"\x05email\x18\x03 \x01(\tR\x05email\x12\x12\n" +
-	"\x04role\x18\x04 \x01(\tR\x04role\"k\n" +
-	"\x14InvitePersonResponse\x12A\n" +
+	"\x04role\x18\x04 \x01(\tR\x04role\"q\n" +
+	"\x14InvitePersonResponse\x12G\n" +
 	"\n" +
-	"invitation\x18\x01 \x01(\v2!.innkeeper.customer.v1.InvitationR\n" +
+	"invitation\x18\x01 \x01(\v2'.innkeeper.customer.v1.PersonInvitationR\n" +
 	"invitation\x12\x10\n" +
 	"\x03url\x18\x02 \x01(\tR\x03url\"/\n" +
 	"\x17CancelInvitationRequest\x12\x14\n" +
@@ -1682,10 +1682,10 @@ var file_innkeeper_customer_v1_customer_proto_goTypes = []any{
 	(*RemoveCustomerResponse)(nil),   // 8: innkeeper.customer.v1.RemoveCustomerResponse
 	(*MoveProjectRequest)(nil),       // 9: innkeeper.customer.v1.MoveProjectRequest
 	(*MoveProjectResponse)(nil),      // 10: innkeeper.customer.v1.MoveProjectResponse
-	(*Role)(nil),                     // 11: innkeeper.customer.v1.Role
+	(*PersonRole)(nil),               // 11: innkeeper.customer.v1.PersonRole
 	(*Person)(nil),                   // 12: innkeeper.customer.v1.Person
 	(*AddedKey)(nil),                 // 13: innkeeper.customer.v1.AddedKey
-	(*Invitation)(nil),               // 14: innkeeper.customer.v1.Invitation
+	(*PersonInvitation)(nil),         // 14: innkeeper.customer.v1.PersonInvitation
 	(*ListPeopleRequest)(nil),        // 15: innkeeper.customer.v1.ListPeopleRequest
 	(*ListPeopleResponse)(nil),       // 16: innkeeper.customer.v1.ListPeopleResponse
 	(*InvitePersonRequest)(nil),      // 17: innkeeper.customer.v1.InvitePersonRequest
@@ -1705,18 +1705,18 @@ var file_innkeeper_customer_v1_customer_proto_depIdxs = []int32{
 	27, // 0: innkeeper.customer.v1.Customer.created_at:type_name -> google.protobuf.Timestamp
 	0,  // 1: innkeeper.customer.v1.ListCustomersResponse.customers:type_name -> innkeeper.customer.v1.Customer
 	0,  // 2: innkeeper.customer.v1.CreateCustomerResponse.customer:type_name -> innkeeper.customer.v1.Customer
-	14, // 3: innkeeper.customer.v1.CreateCustomerResponse.invitation:type_name -> innkeeper.customer.v1.Invitation
+	14, // 3: innkeeper.customer.v1.CreateCustomerResponse.invitation:type_name -> innkeeper.customer.v1.PersonInvitation
 	28, // 4: innkeeper.customer.v1.Person.user:type_name -> innkeeper.identity.v1.User
 	27, // 5: innkeeper.customer.v1.Person.joined_at:type_name -> google.protobuf.Timestamp
 	27, // 6: innkeeper.customer.v1.Person.last_active_at:type_name -> google.protobuf.Timestamp
 	13, // 7: innkeeper.customer.v1.Person.ssh_keys:type_name -> innkeeper.customer.v1.AddedKey
-	27, // 8: innkeeper.customer.v1.Invitation.created_at:type_name -> google.protobuf.Timestamp
-	27, // 9: innkeeper.customer.v1.Invitation.expires_at:type_name -> google.protobuf.Timestamp
-	27, // 10: innkeeper.customer.v1.Invitation.emailed_at:type_name -> google.protobuf.Timestamp
+	27, // 8: innkeeper.customer.v1.PersonInvitation.created_at:type_name -> google.protobuf.Timestamp
+	27, // 9: innkeeper.customer.v1.PersonInvitation.expires_at:type_name -> google.protobuf.Timestamp
+	27, // 10: innkeeper.customer.v1.PersonInvitation.emailed_at:type_name -> google.protobuf.Timestamp
 	12, // 11: innkeeper.customer.v1.ListPeopleResponse.people:type_name -> innkeeper.customer.v1.Person
-	14, // 12: innkeeper.customer.v1.ListPeopleResponse.invitations:type_name -> innkeeper.customer.v1.Invitation
-	11, // 13: innkeeper.customer.v1.ListPeopleResponse.roles:type_name -> innkeeper.customer.v1.Role
-	14, // 14: innkeeper.customer.v1.InvitePersonResponse.invitation:type_name -> innkeeper.customer.v1.Invitation
+	14, // 12: innkeeper.customer.v1.ListPeopleResponse.invitations:type_name -> innkeeper.customer.v1.PersonInvitation
+	11, // 13: innkeeper.customer.v1.ListPeopleResponse.roles:type_name -> innkeeper.customer.v1.PersonRole
+	14, // 14: innkeeper.customer.v1.InvitePersonResponse.invitation:type_name -> innkeeper.customer.v1.PersonInvitation
 	1,  // 15: innkeeper.customer.v1.CustomerService.ListCustomers:input_type -> innkeeper.customer.v1.ListCustomersRequest
 	3,  // 16: innkeeper.customer.v1.CustomerService.CreateCustomer:input_type -> innkeeper.customer.v1.CreateCustomerRequest
 	5,  // 17: innkeeper.customer.v1.CustomerService.RenameCustomer:input_type -> innkeeper.customer.v1.RenameCustomerRequest
