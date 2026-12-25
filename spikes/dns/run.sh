@@ -17,6 +17,11 @@ which=$1
 [[ $which == pdns || $which == knot ]] || exit 2
 say() { printf '\n== %s\n' "$*"; }
 rhel() { command -v dnf >/dev/null; }
+refused() {
+	command -v ausearch >/dev/null || return 0
+	say "What SELinux refused"
+	ausearch -m avc -ts boot 2>/dev/null | grep "$which" | sed 's/.*denied/denied/; s/pid=[0-9]* //; s/ino=[0-9]* //' | sort | uniq -c | head || true
+}
 
 if rhel; then
 	dnf install -yq epel-release bind-utils nftables python3 >/dev/null 2>&1
@@ -66,6 +71,9 @@ if [[ $which == pdns ]]; then
 		security-poll-suffix=
 		version-string=anonymous
 	C
+	ls -lZ "$conf" 2>/dev/null || ls -l "$conf"
+	chown root:pdns "$conf"
+	chmod 0640 "$conf"
 	pdns_server --version 2>&1 | grep -o 'Authoritative Server [0-9.]*' || true
 else
 	if rhel; then
@@ -138,7 +146,4 @@ if [[ $which == knot ]]; then
 	printf '%-24s ' "its own limit:"; flood 20000
 fi
 journalctl -u "$which" --no-pager -o cat -p warning | sort | uniq -c | sort -rn | head -n 5
-if command -v ausearch >/dev/null; then
-	say "What SELinux refused"
-	ausearch -m avc -ts boot 2>/dev/null | grep -E "$which" | sed 's/.*denied/denied/' | sort | uniq -c | head || true
-fi
+refused
