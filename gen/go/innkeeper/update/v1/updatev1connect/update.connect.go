@@ -33,6 +33,9 @@ const (
 	UpdateServiceLookForUpdatesProcedure = "/innkeeper.update.v1.UpdateService/LookForUpdates"
 	// UpdateServiceSetDailyLookProcedure is the procedure name of the UpdateService's SetDailyLook RPC.
 	UpdateServiceSetDailyLookProcedure = "/innkeeper.update.v1.UpdateService/SetDailyLook"
+	// UpdateServiceInstallUpdateProcedure is the procedure name of the UpdateService's InstallUpdate
+	// RPC.
+	UpdateServiceInstallUpdateProcedure = "/innkeeper.update.v1.UpdateService/InstallUpdate"
 )
 
 var (
@@ -58,6 +61,13 @@ var (
 			Procedure:  UpdateServiceSetDailyLookProcedure,
 		}
 	})
+	updateServiceInstallUpdateSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_update_v1_update_proto.Services().ByName("UpdateService").Methods().ByName("InstallUpdate"),
+			Procedure:  UpdateServiceInstallUpdateProcedure,
+		}
+	})
 )
 
 // UpdateServiceClient is a client for the innkeeper.update.v1.UpdateService service.
@@ -68,6 +78,10 @@ type UpdateServiceClient interface {
 	LookForUpdates(context.Context, *v1.LookForUpdatesRequest) (*v1.LookForUpdatesResponse, error)
 	// SetDailyLook has the control plane ask for releases once a day, or not.
 	SetDailyLook(context.Context, *v1.SetDailyLookRequest) (*v1.SetDailyLookResponse, error)
+	// InstallUpdate brings all servers to a version, the main server first. It
+	// answers once that is noted; GetUpdates tells the rest. The control plane is
+	// away for some seconds on the way, and may be of another version then.
+	InstallUpdate(context.Context, *v1.InstallUpdateRequest) (*v1.InstallUpdateResponse, error)
 }
 
 // NewUpdateServiceClient constructs a client for the innkeeper.update.v1.UpdateService service.
@@ -84,6 +98,10 @@ type UpdateServiceHandler interface {
 	LookForUpdates(context.Context, *v1.LookForUpdatesRequest) (*v1.LookForUpdatesResponse, error)
 	// SetDailyLook has the control plane ask for releases once a day, or not.
 	SetDailyLook(context.Context, *v1.SetDailyLookRequest) (*v1.SetDailyLookResponse, error)
+	// InstallUpdate brings all servers to a version, the main server first. It
+	// answers once that is noted; GetUpdates tells the rest. The control plane is
+	// away for some seconds on the way, and may be of another version then.
+	InstallUpdate(context.Context, *v1.InstallUpdateRequest) (*v1.InstallUpdateResponse, error)
 }
 
 // RegisterUpdateServiceHandler registers svc as the innkeeper.update.v1.UpdateService
@@ -94,6 +112,7 @@ func RegisterUpdateServiceHandler(server *connect.Server, svc UpdateServiceHandl
 		connect.Method{Spec: updateServiceGetUpdatesSpec(), Handler: adapter.getUpdates},
 		connect.Method{Spec: updateServiceLookForUpdatesSpec(), Handler: adapter.lookForUpdates},
 		connect.Method{Spec: updateServiceSetDailyLookSpec(), Handler: adapter.setDailyLook},
+		connect.Method{Spec: updateServiceInstallUpdateSpec(), Handler: adapter.installUpdate},
 	)
 }
 
@@ -110,6 +129,10 @@ func (UnimplementedUpdateServiceHandler) LookForUpdates(context.Context, *v1.Loo
 
 func (UnimplementedUpdateServiceHandler) SetDailyLook(context.Context, *v1.SetDailyLookRequest) (*v1.SetDailyLookResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.update.v1.UpdateService.SetDailyLook is not implemented")
+}
+
+func (UnimplementedUpdateServiceHandler) InstallUpdate(context.Context, *v1.InstallUpdateRequest) (*v1.InstallUpdateResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.update.v1.UpdateService.InstallUpdate is not implemented")
 }
 
 type updateServiceClient struct {
@@ -135,6 +158,14 @@ func (c *updateServiceClient) LookForUpdates(ctx context.Context, req *v1.LookFo
 func (c *updateServiceClient) SetDailyLook(ctx context.Context, req *v1.SetDailyLookRequest) (*v1.SetDailyLookResponse, error) {
 	var res v1.SetDailyLookResponse
 	if err := c.client.CallUnary(ctx, updateServiceSetDailyLookSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *updateServiceClient) InstallUpdate(ctx context.Context, req *v1.InstallUpdateRequest) (*v1.InstallUpdateResponse, error) {
+	var res v1.InstallUpdateResponse
+	if err := c.client.CallUnary(ctx, updateServiceInstallUpdateSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -172,6 +203,18 @@ func (h updateServiceHandler) setDailyLook(ctx context.Context, _ connect.Spec, 
 		return err
 	}
 	res, err := h.svc.SetDailyLook(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h updateServiceHandler) installUpdate(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.InstallUpdateRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.InstallUpdate(ctx, &req)
 	if err != nil {
 		return err
 	}

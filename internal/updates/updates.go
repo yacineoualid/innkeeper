@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// Package updates tells of newer releases of Innkeeper (ADR-0033). Once a day
-// the control plane asks GitHub which releases there are. The question has
-// nothing in it about the installation.
+// Package updates tells of newer releases of Innkeeper, and has the servers
+// install them (ADR-0033). Once a day the control plane asks GitHub which
+// releases there are. The question has nothing in it about the installation.
 package updates
 
 import (
@@ -18,9 +18,11 @@ import (
 	"time"
 
 	"connectrpc.com/connect/v2"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	updatev1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/update/v1"
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/update/v1/updatev1connect"
 	"github.com/yacineoualid/innkeeper/internal/audit"
@@ -64,6 +66,19 @@ type Config struct {
 	Notify func(ctx context.Context, tx pgx.Tx, q *db.Queries, subject, text string) (bool, error)
 	// PublicURL is the panel's address, for links in what it writes.
 	PublicURL string
+
+	// Ask asks a server; nil if no update is to be installed from here.
+	Ask func(ctx context.Context, node uuid.UUID, req *agentv1.AgentRequest, timeout time.Duration) (*agentv1.AgentResponse, error)
+	// BackedUp reports whether Innkeeper has a place for its backups. BackUp
+	// adds a backup of itself, or returns the one that goes on; nil without a
+	// place. BackupEnded reports whether that is over, and what went wrong.
+	BackedUp    func(ctx context.Context, q *db.Queries) (bool, error)
+	BackUp      func(ctx context.Context, q *db.Queries, by uuid.UUID) (*uuid.UUID, error)
+	BackupEnded func(ctx context.Context, id uuid.UUID) (ended bool, problem string, err error)
+	WakeBackups func()
+	// Changing is a file that is there while this server is being updated;
+	// empty for never.
+	Changing string
 }
 
 // Service serves innkeeper.update.v1.UpdateService.
@@ -73,6 +88,11 @@ type Service struct {
 	log   *slog.Logger
 	// asking is held while releases are asked for.
 	asking sync.Mutex
+
+	wake chan struct{} // there is a run
+	// awaited is the server that is to connect for its turn, since when.
+	awaited      uuid.UUID
+	awaitedSince time.Time
 }
 
 var _ updatev1connect.UpdateServiceHandler = (*Service)(nil)
@@ -91,7 +111,10 @@ func New(st *store.Store, cfg Config, log *slog.Logger) *Service {
 	if cfg.Now == nil {
 		cfg.Now = time.Now
 	}
-	return &Service{store: st, cfg: cfg, log: log}
+	if cfg.WakeBackups == nil {
+		cfg.WakeBackups = func() {}
+	}
+	return &Service{store: st, cfg: cfg, log: log, wake: make(chan struct{}, 1)}
 }
 
 // Register adds the service to a server.
@@ -323,6 +346,9 @@ func (s *Service) updates(ctx context.Context) (*updatev1.Updates, error) {
 	out := &updatev1.Updates{Version: s.cfg.Version, Daily: u.Daily, Problem: u.Problem}
 	if u.LookedAt != nil {
 		out.LookedAt = timestamppb.New(*u.LookedAt)
+	}
+	if err := s.addRun(ctx, out); err != nil {
+		return nil, err
 	}
 	r, err := s.newer(u)
 	if err != nil || r == nil {

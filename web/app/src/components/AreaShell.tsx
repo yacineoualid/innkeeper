@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { ControlPlaneStatus } from "./ControlPlaneStatus.tsx";
 import { Logo } from "./Logo.tsx";
+import { NewVersionNotice } from "./NewVersionNotice.tsx";
 import { ThemeToggle } from "./ThemeToggle.tsx";
 
 export interface NavItem {
@@ -75,7 +76,10 @@ export function AreaShell({
             ))}
           </ul>
         </nav>
-        <main className="min-w-0 flex-1">{children}</main>
+        <main className="min-w-0 flex-1">
+          <NewVersionNotice />
+          {children}
+        </main>
       </div>
 
       <footer className="border-t border-line">

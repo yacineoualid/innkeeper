@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-import type { Transport } from "@connectrpc/connect";
+import type { Interceptor, Transport } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
 
 export * from "./gen/innkeeper/audit/v1/audit_pb.ts";
@@ -37,7 +37,11 @@ export const RPC_PATH = "/rpc";
 /**
  * Creates a transport for the Innkeeper API. In the browser the default base
  * URL is the page's own origin, so cookies and the same-origin policy apply.
+ * Interceptors see each call and its answer.
  */
-export function createTransport(baseUrl: string = RPC_PATH): Transport {
-  return createConnectTransport({ baseUrl, useHttpGet: true });
+export function createTransport(
+  baseUrl: string = RPC_PATH,
+  interceptors: Interceptor[] = [],
+): Transport {
+  return createConnectTransport({ baseUrl, useHttpGet: true, interceptors });
 }

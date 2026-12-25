@@ -53,6 +53,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/setup"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
+	"github.com/yacineoualid/innkeeper/internal/updater/state"
 	"github.com/yacineoualid/innkeeper/internal/updates"
 	"github.com/yacineoualid/innkeeper/internal/version"
 	"github.com/yacineoualid/innkeeper/web"
@@ -479,6 +480,8 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 	api, downloads := releasesAt(o.releasesURL)
 	updateSvc := updates.New(st, updates.Config{
 		Version: version.Version, API: api, Downloads: downloads, PublicURL: o.publicURL,
+		Ask: nodeSvc.Ask, BackedUp: backups.HasPlace, BackUp: backupSvc.BackUpFirst, BackupEnded: backupSvc.Ended, WakeBackups: backupSvc.Wake,
+		Changing: state.Changing,
 		Notify: func(ctx context.Context, tx pgx.Tx, q *db.Queries, subject, text string) (bool, error) {
 			return noticeSvc.Send(ctx, tx, q, notices.Notice{Subject: subject, Text: text})
 		},
@@ -573,7 +576,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 			all.guard.Register(server)
 			all.updates.Register(server)
 		},
-		Interceptors: []connect.ServerInterceptor{all.guard.Interceptor(identity.WrongCredential)},
+		Interceptors: []connect.ServerInterceptor{all.guard.Interceptor(identity.WrongCredential), all.updates.Interceptor()},
 	}, log)
 	if err != nil {
 		log.Error("invalid configuration", "error", err)
@@ -603,6 +606,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 	background.Go(func() { all.firewall.Run(serveCtx) })
 	background.Go(func() { all.guard.Run(serveCtx) })
 	background.Go(func() { all.updates.Run(serveCtx) })
+	background.Go(func() { all.updates.RunUpdates(serveCtx) })
 	agentErr := make(chan error, 1)
 	go func() {
 		err := nodeSvc.RunAgentListener(serveCtx, o.agentListen)

@@ -7,18 +7,30 @@ import {
   ChangeKind,
   type Release,
   type Updates as State,
+  UpdateResult,
   UpdateService,
 } from "@innkeeper/api";
 import { Badge, Button, Card, Notice, Switch } from "@innkeeper/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime, sentence } from "../../lib/format.ts";
+import { goesOn } from "../../lib/updates.ts";
+import { useOutdated } from "../../lib/version.ts";
 import { CopyField } from "../panel/CopyField.tsx";
+import { Behind, InstallButton, RunCard } from "./Install.tsx";
 
 function useUpdates() {
-  return useQuery(UpdateService.method.getUpdates, {}, { refetchInterval: 300_000, retry: false });
+  return useQuery(
+    UpdateService.method.getUpdates,
+    {},
+    {
+      // An update takes seconds, and the panel is away on the way.
+      refetchInterval: (query) => (goesOn(query.state.data?.updates?.run) ? 1_500 : 300_000),
+      retry: false,
+    },
+  );
 }
 
 /** Which version of Innkeeper runs, and what a newer one brings (ADR-0033). */
@@ -28,6 +40,11 @@ export function Updates({ canManage }: { canManage: boolean }) {
   const { data, error, isPending } = useUpdates();
   const [busy, setBusy] = useState("");
   const [problem, setProblem] = useState<string>();
+  // Nothing is lost here by loading the new version's page.
+  const outdated = useOutdated();
+  useEffect(() => {
+    if (outdated) window.location.reload();
+  }, [outdated]);
   if (isPending) return <p className="text-fg-muted">Loading…</p>;
   const u = data?.updates;
   if (!u) return <Notice tone="danger">{errorMessage(error)}</Notice>;
@@ -48,12 +65,24 @@ export function Updates({ canManage }: { canManage: boolean }) {
   return (
     <div className="flex flex-col gap-4">
       {problem && <Notice tone="danger">{problem}</Notice>}
+      {u.run && (goesOn(u.run) || u.run.result !== UpdateResult.INSTALLED || u.run.problem) && (
+        <RunCard run={u.run} state={u} away={error !== null} />
+      )}
+      <Behind state={u} canManage={canManage} />
       <Card
         title={`Innkeeper ${u.version}`}
         description="The version that runs."
         actions={<Standing state={u} />}
       >
         <div className="flex flex-col gap-4 text-sm">
+          {u.run?.endedAt &&
+            u.run.result === UpdateResult.INSTALLED &&
+            u.run.version === u.version && (
+              <p>
+                Installed on {formatTime(u.run.endedAt)}
+                {u.run.startedBy && ` by ${u.run.startedBy}`}.
+              </p>
+            )}
           <p>{lookedText(u)}</p>
           {u.problem && (
             <Notice tone="warning" title="The last question had no answer">
@@ -81,7 +110,7 @@ export function Updates({ canManage }: { canManage: boolean }) {
           )}
         </div>
       </Card>
-      {u.newer && <Newer release={u.newer} />}
+      {u.newer && <Newer release={u.newer} state={u} canManage={canManage} />}
     </div>
   );
 }
@@ -113,7 +142,17 @@ const groups: [ChangeKind, string][] = [
   [ChangeKind.FIX, "Fixed"],
 ];
 
-function Newer({ release: r }: { release: Release }) {
+function Newer({
+  release: r,
+  state,
+  canManage,
+}: {
+  release: Release;
+  state: State;
+  canManage: boolean;
+}) {
+  const version = r.tooFar ? r.from : r.version;
+  const here = canManage && !state.impossible;
   return (
     <Card
       title={`Innkeeper ${r.version}`}
@@ -143,7 +182,22 @@ function Newer({ release: r }: { release: Release }) {
             Your version is too old to go to {r.version} at once.
           </Notice>
         )}
-        <HowTo version={r.tooFar ? r.from : r.version} />
+        {canManage && state.impossible && <Notice tone="info">{state.impossible}</Notice>}
+        {here ? (
+          <>
+            <InstallButton version={version} state={state} />
+            <details>
+              <summary className="w-fit cursor-pointer rounded-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+                By command line instead
+              </summary>
+              <div className="pt-3">
+                <HowTo version={version} />
+              </div>
+            </details>
+          </>
+        ) : (
+          <HowTo version={version} />
+        )}
         {groups.map(([kind, title]) => (
           <Changes key={kind} title={title} changes={r.changes.filter((c) => c.kind === kind)} />
         ))}
@@ -164,8 +218,8 @@ function HowTo({ version }: { version: string }) {
   return (
     <div className="flex flex-col gap-3">
       <p>
-        To update, run these two commands on the main server, and then on the other servers. It
-        takes some ten seconds, and your sites run on.
+        Run these two commands on the main server, and then on the other servers. It takes some ten
+        seconds, and your sites run on.
       </p>
       <CopyField
         label="Command to load the installer"

@@ -2,15 +2,16 @@
 
 import { Code, ConnectError } from "@connectrpc/connect";
 import { TransportProvider } from "@connectrpc/connect-query";
-import { createTransport } from "@innkeeper/api";
+import { createTransport, RPC_PATH } from "@innkeeper/api";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { noteVersion } from "./lib/version.ts";
 import { routeTree } from "./routeTree.gen.ts";
 import "./styles.css";
 
-const transport = createTransport();
+const transport = createTransport(RPC_PATH, [noteVersion]);
 // Retrying at once cannot fix a missing session, a refused permission or a
 // rate limit.
 const final = new Set([

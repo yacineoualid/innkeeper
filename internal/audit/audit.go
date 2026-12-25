@@ -58,6 +58,8 @@ const (
 	ActionQuotasChanged         = "nodes.quotas_changed"
 	ActionGuardChanged          = "guard.changed"
 	ActionDailyLookChanged      = "updates.daily_look_changed"
+	ActionUpdateStarted         = "updates.install_started"
+	ActionUpdateEnded           = "updates.install_ended"
 	ActionBanLifted             = "guard.ban_lifted"
 	ActionAccountCreated        = "hosting.account_created"
 	ActionAccountUpdated        = "hosting.account_updated"

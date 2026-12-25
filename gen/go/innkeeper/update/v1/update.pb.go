@@ -79,6 +79,129 @@ func (ChangeKind) EnumDescriptor() ([]byte, []int) {
 	return file_innkeeper_update_v1_update_proto_rawDescGZIP(), []int{0}
 }
 
+// UpdateStep is what an update does on a server.
+type UpdateStep int32
+
+const (
+	UpdateStep_UPDATE_STEP_UNSPECIFIED UpdateStep = 0
+	// It looks whether it can be done.
+	UpdateStep_UPDATE_STEP_LOOK UpdateStep = 1
+	// It loads the version, and the one that runs, and checks both.
+	UpdateStep_UPDATE_STEP_LOAD UpdateStep = 2
+	// It installs the version. From here on, the server changes.
+	UpdateStep_UPDATE_STEP_INSTALL UpdateStep = 3
+	// It looks whether all is well.
+	UpdateStep_UPDATE_STEP_CHECK UpdateStep = 4
+	// It goes back to the version before.
+	UpdateStep_UPDATE_STEP_BACK UpdateStep = 5
+)
+
+// Enum value maps for UpdateStep.
+var (
+	UpdateStep_name = map[int32]string{
+		0: "UPDATE_STEP_UNSPECIFIED",
+		1: "UPDATE_STEP_LOOK",
+		2: "UPDATE_STEP_LOAD",
+		3: "UPDATE_STEP_INSTALL",
+		4: "UPDATE_STEP_CHECK",
+		5: "UPDATE_STEP_BACK",
+	}
+	UpdateStep_value = map[string]int32{
+		"UPDATE_STEP_UNSPECIFIED": 0,
+		"UPDATE_STEP_LOOK":        1,
+		"UPDATE_STEP_LOAD":        2,
+		"UPDATE_STEP_INSTALL":     3,
+		"UPDATE_STEP_CHECK":       4,
+		"UPDATE_STEP_BACK":        5,
+	}
+)
+
+func (x UpdateStep) Enum() *UpdateStep {
+	p := new(UpdateStep)
+	*p = x
+	return p
+}
+
+func (x UpdateStep) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (UpdateStep) Descriptor() protoreflect.EnumDescriptor {
+	return file_innkeeper_update_v1_update_proto_enumTypes[1].Descriptor()
+}
+
+func (UpdateStep) Type() protoreflect.EnumType {
+	return &file_innkeeper_update_v1_update_proto_enumTypes[1]
+}
+
+func (x UpdateStep) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use UpdateStep.Descriptor instead.
+func (UpdateStep) EnumDescriptor() ([]byte, []int) {
+	return file_innkeeper_update_v1_update_proto_rawDescGZIP(), []int{1}
+}
+
+// UpdateResult is how an update ended.
+type UpdateResult int32
+
+const (
+	UpdateResult_UPDATE_RESULT_UNSPECIFIED UpdateResult = 0
+	UpdateResult_UPDATE_RESULT_INSTALLED   UpdateResult = 1
+	// Nothing was changed.
+	UpdateResult_UPDATE_RESULT_REFUSED UpdateResult = 2
+	// The version before runs again.
+	UpdateResult_UPDATE_RESULT_WENT_BACK UpdateResult = 3
+	// Neither runs as it should: somebody has to look.
+	UpdateResult_UPDATE_RESULT_BROKEN UpdateResult = 4
+)
+
+// Enum value maps for UpdateResult.
+var (
+	UpdateResult_name = map[int32]string{
+		0: "UPDATE_RESULT_UNSPECIFIED",
+		1: "UPDATE_RESULT_INSTALLED",
+		2: "UPDATE_RESULT_REFUSED",
+		3: "UPDATE_RESULT_WENT_BACK",
+		4: "UPDATE_RESULT_BROKEN",
+	}
+	UpdateResult_value = map[string]int32{
+		"UPDATE_RESULT_UNSPECIFIED": 0,
+		"UPDATE_RESULT_INSTALLED":   1,
+		"UPDATE_RESULT_REFUSED":     2,
+		"UPDATE_RESULT_WENT_BACK":   3,
+		"UPDATE_RESULT_BROKEN":      4,
+	}
+)
+
+func (x UpdateResult) Enum() *UpdateResult {
+	p := new(UpdateResult)
+	*p = x
+	return p
+}
+
+func (x UpdateResult) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (UpdateResult) Descriptor() protoreflect.EnumDescriptor {
+	return file_innkeeper_update_v1_update_proto_enumTypes[2].Descriptor()
+}
+
+func (UpdateResult) Type() protoreflect.EnumType {
+	return &file_innkeeper_update_v1_update_proto_enumTypes[2]
+}
+
+func (x UpdateResult) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use UpdateResult.Descriptor instead.
+func (UpdateResult) EnumDescriptor() ([]byte, []int) {
+	return file_innkeeper_update_v1_update_proto_rawDescGZIP(), []int{2}
+}
+
 type Change struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Kind          ChangeKind             `protobuf:"varint,1,opt,name=kind,proto3,enum=innkeeper.update.v1.ChangeKind" json:"kind,omitempty"`
@@ -242,7 +365,15 @@ type Updates struct {
 	// Why the last question had no answer; empty if it had.
 	Problem string `protobuf:"bytes,4,opt,name=problem,proto3" json:"problem,omitempty"`
 	// The newest release, if it is newer than what runs.
-	Newer         *Release `protobuf:"bytes,5,opt,name=newer,proto3" json:"newer,omitempty"`
+	Newer *Release `protobuf:"bytes,5,opt,name=newer,proto3" json:"newer,omitempty"`
+	// The servers, the main one first.
+	Servers []*ServerVersion `protobuf:"bytes,6,rep,name=servers,proto3" json:"servers,omitempty"`
+	// The last update that was started here, or the one under way.
+	Run *UpdateRun `protobuf:"bytes,7,opt,name=run,proto3" json:"run,omitempty"`
+	// Why no update can be installed from here; empty if one can.
+	Impossible string `protobuf:"bytes,8,opt,name=impossible,proto3" json:"impossible,omitempty"`
+	// Innkeeper backs itself up first: there is a place for backups.
+	BacksUp       bool `protobuf:"varint,9,opt,name=backs_up,json=backsUp,proto3" json:"backs_up,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -312,6 +443,298 @@ func (x *Updates) GetNewer() *Release {
 	return nil
 }
 
+func (x *Updates) GetServers() []*ServerVersion {
+	if x != nil {
+		return x.Servers
+	}
+	return nil
+}
+
+func (x *Updates) GetRun() *UpdateRun {
+	if x != nil {
+		return x.Run
+	}
+	return nil
+}
+
+func (x *Updates) GetImpossible() string {
+	if x != nil {
+		return x.Impossible
+	}
+	return ""
+}
+
+func (x *Updates) GetBacksUp() bool {
+	if x != nil {
+		return x.BacksUp
+	}
+	return false
+}
+
+type ServerVersion struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	NodeId string                 `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	Name   string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// The version of its agent.
+	Version string `protobuf:"bytes,3,opt,name=version,proto3" json:"version,omitempty"`
+	// The control plane runs on it.
+	Main bool `protobuf:"varint,4,opt,name=main,proto3" json:"main,omitempty"`
+	// It runs an older version than the control plane.
+	Behind        bool `protobuf:"varint,5,opt,name=behind,proto3" json:"behind,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ServerVersion) Reset() {
+	*x = ServerVersion{}
+	mi := &file_innkeeper_update_v1_update_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ServerVersion) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ServerVersion) ProtoMessage() {}
+
+func (x *ServerVersion) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_update_v1_update_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ServerVersion.ProtoReflect.Descriptor instead.
+func (*ServerVersion) Descriptor() ([]byte, []int) {
+	return file_innkeeper_update_v1_update_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *ServerVersion) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+func (x *ServerVersion) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *ServerVersion) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+func (x *ServerVersion) GetMain() bool {
+	if x != nil {
+		return x.Main
+	}
+	return false
+}
+
+func (x *ServerVersion) GetBehind() bool {
+	if x != nil {
+		return x.Behind
+	}
+	return false
+}
+
+// UpdateRun is an update of all servers.
+type UpdateRun struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Version string                 `protobuf:"bytes,1,opt,name=version,proto3" json:"version,omitempty"`
+	// Who started it, as they are called; empty if they are gone.
+	StartedBy string                 `protobuf:"bytes,2,opt,name=started_by,json=startedBy,proto3" json:"started_by,omitempty"`
+	StartedAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
+	// Not set while it goes on.
+	EndedAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=ended_at,json=endedAt,proto3" json:"ended_at,omitempty"`
+	// Innkeeper is being backed up, before anything else.
+	BackingUp bool `protobuf:"varint,5,opt,name=backing_up,json=backingUp,proto3" json:"backing_up,omitempty"`
+	// Unspecified while it goes on.
+	Result UpdateResult `protobuf:"varint,6,opt,name=result,proto3,enum=innkeeper.update.v1.UpdateResult" json:"result,omitempty"`
+	// Why it did not go well, for people.
+	Problem string `protobuf:"bytes,7,opt,name=problem,proto3" json:"problem,omitempty"`
+	// The servers that it is for, in their order.
+	Servers       []*UpdateRunServer `protobuf:"bytes,8,rep,name=servers,proto3" json:"servers,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateRun) Reset() {
+	*x = UpdateRun{}
+	mi := &file_innkeeper_update_v1_update_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateRun) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateRun) ProtoMessage() {}
+
+func (x *UpdateRun) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_update_v1_update_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateRun.ProtoReflect.Descriptor instead.
+func (*UpdateRun) Descriptor() ([]byte, []int) {
+	return file_innkeeper_update_v1_update_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *UpdateRun) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+func (x *UpdateRun) GetStartedBy() string {
+	if x != nil {
+		return x.StartedBy
+	}
+	return ""
+}
+
+func (x *UpdateRun) GetStartedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.StartedAt
+	}
+	return nil
+}
+
+func (x *UpdateRun) GetEndedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.EndedAt
+	}
+	return nil
+}
+
+func (x *UpdateRun) GetBackingUp() bool {
+	if x != nil {
+		return x.BackingUp
+	}
+	return false
+}
+
+func (x *UpdateRun) GetResult() UpdateResult {
+	if x != nil {
+		return x.Result
+	}
+	return UpdateResult_UPDATE_RESULT_UNSPECIFIED
+}
+
+func (x *UpdateRun) GetProblem() string {
+	if x != nil {
+		return x.Problem
+	}
+	return ""
+}
+
+func (x *UpdateRun) GetServers() []*UpdateRunServer {
+	if x != nil {
+		return x.Servers
+	}
+	return nil
+}
+
+// UpdateRunServer is how far a server is.
+type UpdateRunServer struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	NodeId string                 `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	Name   string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// Unspecified until it is its turn.
+	Step          UpdateStep   `protobuf:"varint,3,opt,name=step,proto3,enum=innkeeper.update.v1.UpdateStep" json:"step,omitempty"`
+	Result        UpdateResult `protobuf:"varint,4,opt,name=result,proto3,enum=innkeeper.update.v1.UpdateResult" json:"result,omitempty"`
+	Problem       string       `protobuf:"bytes,5,opt,name=problem,proto3" json:"problem,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateRunServer) Reset() {
+	*x = UpdateRunServer{}
+	mi := &file_innkeeper_update_v1_update_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateRunServer) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateRunServer) ProtoMessage() {}
+
+func (x *UpdateRunServer) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_update_v1_update_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateRunServer.ProtoReflect.Descriptor instead.
+func (*UpdateRunServer) Descriptor() ([]byte, []int) {
+	return file_innkeeper_update_v1_update_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *UpdateRunServer) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+func (x *UpdateRunServer) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *UpdateRunServer) GetStep() UpdateStep {
+	if x != nil {
+		return x.Step
+	}
+	return UpdateStep_UPDATE_STEP_UNSPECIFIED
+}
+
+func (x *UpdateRunServer) GetResult() UpdateResult {
+	if x != nil {
+		return x.Result
+	}
+	return UpdateResult_UPDATE_RESULT_UNSPECIFIED
+}
+
+func (x *UpdateRunServer) GetProblem() string {
+	if x != nil {
+		return x.Problem
+	}
+	return ""
+}
+
 type GetUpdatesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -320,7 +743,7 @@ type GetUpdatesRequest struct {
 
 func (x *GetUpdatesRequest) Reset() {
 	*x = GetUpdatesRequest{}
-	mi := &file_innkeeper_update_v1_update_proto_msgTypes[3]
+	mi := &file_innkeeper_update_v1_update_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -332,7 +755,7 @@ func (x *GetUpdatesRequest) String() string {
 func (*GetUpdatesRequest) ProtoMessage() {}
 
 func (x *GetUpdatesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_update_v1_update_proto_msgTypes[3]
+	mi := &file_innkeeper_update_v1_update_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -345,7 +768,7 @@ func (x *GetUpdatesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetUpdatesRequest.ProtoReflect.Descriptor instead.
 func (*GetUpdatesRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_update_v1_update_proto_rawDescGZIP(), []int{3}
+	return file_innkeeper_update_v1_update_proto_rawDescGZIP(), []int{6}
 }
 
 type GetUpdatesResponse struct {
@@ -357,7 +780,7 @@ type GetUpdatesResponse struct {
 
 func (x *GetUpdatesResponse) Reset() {
 	*x = GetUpdatesResponse{}
-	mi := &file_innkeeper_update_v1_update_proto_msgTypes[4]
+	mi := &file_innkeeper_update_v1_update_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -369,7 +792,7 @@ func (x *GetUpdatesResponse) String() string {
 func (*GetUpdatesResponse) ProtoMessage() {}
 
 func (x *GetUpdatesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_update_v1_update_proto_msgTypes[4]
+	mi := &file_innkeeper_update_v1_update_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -382,7 +805,7 @@ func (x *GetUpdatesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetUpdatesResponse.ProtoReflect.Descriptor instead.
 func (*GetUpdatesResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_update_v1_update_proto_rawDescGZIP(), []int{4}
+	return file_innkeeper_update_v1_update_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *GetUpdatesResponse) GetUpdates() *Updates {
@@ -400,7 +823,7 @@ type LookForUpdatesRequest struct {
 
 func (x *LookForUpdatesRequest) Reset() {
 	*x = LookForUpdatesRequest{}
-	mi := &file_innkeeper_update_v1_update_proto_msgTypes[5]
+	mi := &file_innkeeper_update_v1_update_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -412,7 +835,7 @@ func (x *LookForUpdatesRequest) String() string {
 func (*LookForUpdatesRequest) ProtoMessage() {}
 
 func (x *LookForUpdatesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_update_v1_update_proto_msgTypes[5]
+	mi := &file_innkeeper_update_v1_update_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -425,7 +848,7 @@ func (x *LookForUpdatesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LookForUpdatesRequest.ProtoReflect.Descriptor instead.
 func (*LookForUpdatesRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_update_v1_update_proto_rawDescGZIP(), []int{5}
+	return file_innkeeper_update_v1_update_proto_rawDescGZIP(), []int{8}
 }
 
 type LookForUpdatesResponse struct {
@@ -437,7 +860,7 @@ type LookForUpdatesResponse struct {
 
 func (x *LookForUpdatesResponse) Reset() {
 	*x = LookForUpdatesResponse{}
-	mi := &file_innkeeper_update_v1_update_proto_msgTypes[6]
+	mi := &file_innkeeper_update_v1_update_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -449,7 +872,7 @@ func (x *LookForUpdatesResponse) String() string {
 func (*LookForUpdatesResponse) ProtoMessage() {}
 
 func (x *LookForUpdatesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_update_v1_update_proto_msgTypes[6]
+	mi := &file_innkeeper_update_v1_update_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -462,7 +885,7 @@ func (x *LookForUpdatesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LookForUpdatesResponse.ProtoReflect.Descriptor instead.
 func (*LookForUpdatesResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_update_v1_update_proto_rawDescGZIP(), []int{6}
+	return file_innkeeper_update_v1_update_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *LookForUpdatesResponse) GetUpdates() *Updates {
@@ -481,7 +904,7 @@ type SetDailyLookRequest struct {
 
 func (x *SetDailyLookRequest) Reset() {
 	*x = SetDailyLookRequest{}
-	mi := &file_innkeeper_update_v1_update_proto_msgTypes[7]
+	mi := &file_innkeeper_update_v1_update_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -493,7 +916,7 @@ func (x *SetDailyLookRequest) String() string {
 func (*SetDailyLookRequest) ProtoMessage() {}
 
 func (x *SetDailyLookRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_update_v1_update_proto_msgTypes[7]
+	mi := &file_innkeeper_update_v1_update_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -506,7 +929,7 @@ func (x *SetDailyLookRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetDailyLookRequest.ProtoReflect.Descriptor instead.
 func (*SetDailyLookRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_update_v1_update_proto_rawDescGZIP(), []int{7}
+	return file_innkeeper_update_v1_update_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *SetDailyLookRequest) GetDaily() bool {
@@ -525,7 +948,7 @@ type SetDailyLookResponse struct {
 
 func (x *SetDailyLookResponse) Reset() {
 	*x = SetDailyLookResponse{}
-	mi := &file_innkeeper_update_v1_update_proto_msgTypes[8]
+	mi := &file_innkeeper_update_v1_update_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -537,7 +960,7 @@ func (x *SetDailyLookResponse) String() string {
 func (*SetDailyLookResponse) ProtoMessage() {}
 
 func (x *SetDailyLookResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_update_v1_update_proto_msgTypes[8]
+	mi := &file_innkeeper_update_v1_update_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -550,10 +973,109 @@ func (x *SetDailyLookResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetDailyLookResponse.ProtoReflect.Descriptor instead.
 func (*SetDailyLookResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_update_v1_update_proto_rawDescGZIP(), []int{8}
+	return file_innkeeper_update_v1_update_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *SetDailyLookResponse) GetUpdates() *Updates {
+	if x != nil {
+		return x.Updates
+	}
+	return nil
+}
+
+type InstallUpdateRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The newest release, or the one that comes before it on the way; or the
+	// version that runs, for servers that are behind.
+	Version string `protobuf:"bytes,1,opt,name=version,proto3" json:"version,omitempty"`
+	// Go on without a backup of Innkeeper itself, such as when that fails.
+	WithoutBackup bool `protobuf:"varint,2,opt,name=without_backup,json=withoutBackup,proto3" json:"without_backup,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *InstallUpdateRequest) Reset() {
+	*x = InstallUpdateRequest{}
+	mi := &file_innkeeper_update_v1_update_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *InstallUpdateRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*InstallUpdateRequest) ProtoMessage() {}
+
+func (x *InstallUpdateRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_update_v1_update_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use InstallUpdateRequest.ProtoReflect.Descriptor instead.
+func (*InstallUpdateRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_update_v1_update_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *InstallUpdateRequest) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+func (x *InstallUpdateRequest) GetWithoutBackup() bool {
+	if x != nil {
+		return x.WithoutBackup
+	}
+	return false
+}
+
+type InstallUpdateResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Updates       *Updates               `protobuf:"bytes,1,opt,name=updates,proto3" json:"updates,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *InstallUpdateResponse) Reset() {
+	*x = InstallUpdateResponse{}
+	mi := &file_innkeeper_update_v1_update_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *InstallUpdateResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*InstallUpdateResponse) ProtoMessage() {}
+
+func (x *InstallUpdateResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_update_v1_update_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use InstallUpdateResponse.ProtoReflect.Descriptor instead.
+func (*InstallUpdateResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_update_v1_update_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *InstallUpdateResponse) GetUpdates() *Updates {
 	if x != nil {
 		return x.Updates
 	}
@@ -575,13 +1097,43 @@ const file_innkeeper_update_v1_update_proto_rawDesc = "" +
 	"\achanges\x18\x04 \x03(\v2\x1b.innkeeper.update.v1.ChangeR\achanges\x12\x14\n" +
 	"\x05mends\x18\x05 \x03(\tR\x05mends\x12\x17\n" +
 	"\atoo_far\x18\x06 \x01(\bR\x06tooFar\x12\x12\n" +
-	"\x04from\x18\a \x01(\tR\x04from\"\xc0\x01\n" +
+	"\x04from\x18\a \x01(\tR\x04from\"\xeb\x02\n" +
 	"\aUpdates\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\tR\aversion\x12\x14\n" +
 	"\x05daily\x18\x02 \x01(\bR\x05daily\x127\n" +
 	"\tlooked_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\blookedAt\x12\x18\n" +
 	"\aproblem\x18\x04 \x01(\tR\aproblem\x122\n" +
-	"\x05newer\x18\x05 \x01(\v2\x1c.innkeeper.update.v1.ReleaseR\x05newer\"\x13\n" +
+	"\x05newer\x18\x05 \x01(\v2\x1c.innkeeper.update.v1.ReleaseR\x05newer\x12<\n" +
+	"\aservers\x18\x06 \x03(\v2\".innkeeper.update.v1.ServerVersionR\aservers\x120\n" +
+	"\x03run\x18\a \x01(\v2\x1e.innkeeper.update.v1.UpdateRunR\x03run\x12\x1e\n" +
+	"\n" +
+	"impossible\x18\b \x01(\tR\n" +
+	"impossible\x12\x19\n" +
+	"\bbacks_up\x18\t \x01(\bR\abacksUp\"\x82\x01\n" +
+	"\rServerVersion\x12\x17\n" +
+	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n" +
+	"\aversion\x18\x03 \x01(\tR\aversion\x12\x12\n" +
+	"\x04main\x18\x04 \x01(\bR\x04main\x12\x16\n" +
+	"\x06behind\x18\x05 \x01(\bR\x06behind\"\xea\x02\n" +
+	"\tUpdateRun\x12\x18\n" +
+	"\aversion\x18\x01 \x01(\tR\aversion\x12\x1d\n" +
+	"\n" +
+	"started_by\x18\x02 \x01(\tR\tstartedBy\x129\n" +
+	"\n" +
+	"started_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tstartedAt\x125\n" +
+	"\bended_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\aendedAt\x12\x1d\n" +
+	"\n" +
+	"backing_up\x18\x05 \x01(\bR\tbackingUp\x129\n" +
+	"\x06result\x18\x06 \x01(\x0e2!.innkeeper.update.v1.UpdateResultR\x06result\x12\x18\n" +
+	"\aproblem\x18\a \x01(\tR\aproblem\x12>\n" +
+	"\aservers\x18\b \x03(\v2$.innkeeper.update.v1.UpdateRunServerR\aservers\"\xc8\x01\n" +
+	"\x0fUpdateRunServer\x12\x17\n" +
+	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x123\n" +
+	"\x04step\x18\x03 \x01(\x0e2\x1f.innkeeper.update.v1.UpdateStepR\x04step\x129\n" +
+	"\x06result\x18\x04 \x01(\x0e2!.innkeeper.update.v1.UpdateResultR\x06result\x12\x18\n" +
+	"\aproblem\x18\x05 \x01(\tR\aproblem\"\x13\n" +
 	"\x11GetUpdatesRequest\"L\n" +
 	"\x12GetUpdatesResponse\x126\n" +
 	"\aupdates\x18\x01 \x01(\v2\x1c.innkeeper.update.v1.UpdatesR\aupdates\"\x17\n" +
@@ -591,19 +1143,39 @@ const file_innkeeper_update_v1_update_proto_rawDesc = "" +
 	"\x13SetDailyLookRequest\x12\x14\n" +
 	"\x05daily\x18\x01 \x01(\bR\x05daily\"N\n" +
 	"\x14SetDailyLookResponse\x126\n" +
+	"\aupdates\x18\x01 \x01(\v2\x1c.innkeeper.update.v1.UpdatesR\aupdates\"W\n" +
+	"\x14InstallUpdateRequest\x12\x18\n" +
+	"\aversion\x18\x01 \x01(\tR\aversion\x12%\n" +
+	"\x0ewithout_backup\x18\x02 \x01(\bR\rwithoutBackup\"O\n" +
+	"\x15InstallUpdateResponse\x126\n" +
 	"\aupdates\x18\x01 \x01(\v2\x1c.innkeeper.update.v1.UpdatesR\aupdates*q\n" +
 	"\n" +
 	"ChangeKind\x12\x1b\n" +
 	"\x17CHANGE_KIND_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14CHANGE_KIND_BREAKING\x10\x01\x12\x17\n" +
 	"\x13CHANGE_KIND_FEATURE\x10\x02\x12\x13\n" +
-	"\x0fCHANGE_KIND_FIX\x10\x032\xf5\x02\n" +
+	"\x0fCHANGE_KIND_FIX\x10\x03*\x9b\x01\n" +
+	"\n" +
+	"UpdateStep\x12\x1b\n" +
+	"\x17UPDATE_STEP_UNSPECIFIED\x10\x00\x12\x14\n" +
+	"\x10UPDATE_STEP_LOOK\x10\x01\x12\x14\n" +
+	"\x10UPDATE_STEP_LOAD\x10\x02\x12\x17\n" +
+	"\x13UPDATE_STEP_INSTALL\x10\x03\x12\x15\n" +
+	"\x11UPDATE_STEP_CHECK\x10\x04\x12\x14\n" +
+	"\x10UPDATE_STEP_BACK\x10\x05*\x9c\x01\n" +
+	"\fUpdateResult\x12\x1d\n" +
+	"\x19UPDATE_RESULT_UNSPECIFIED\x10\x00\x12\x1b\n" +
+	"\x17UPDATE_RESULT_INSTALLED\x10\x01\x12\x19\n" +
+	"\x15UPDATE_RESULT_REFUSED\x10\x02\x12\x1b\n" +
+	"\x17UPDATE_RESULT_WENT_BACK\x10\x03\x12\x18\n" +
+	"\x14UPDATE_RESULT_BROKEN\x10\x042\xf3\x03\n" +
 	"\rUpdateService\x12p\n" +
 	"\n" +
 	"GetUpdates\x12&.innkeeper.update.v1.GetUpdatesRequest\x1a'.innkeeper.update.v1.GetUpdatesResponse\"\x11\xd2\xf3\x18\n" +
 	"nodes.read\x90\x02\x01\x12{\n" +
 	"\x0eLookForUpdates\x12*.innkeeper.update.v1.LookForUpdatesRequest\x1a+.innkeeper.update.v1.LookForUpdatesResponse\"\x10\xd2\xf3\x18\fnodes.manage\x12u\n" +
-	"\fSetDailyLook\x12(.innkeeper.update.v1.SetDailyLookRequest\x1a).innkeeper.update.v1.SetDailyLookResponse\"\x10\xd2\xf3\x18\fnodes.manageB\xdb\x01\n" +
+	"\fSetDailyLook\x12(.innkeeper.update.v1.SetDailyLookRequest\x1a).innkeeper.update.v1.SetDailyLookResponse\"\x10\xd2\xf3\x18\fnodes.manage\x12|\n" +
+	"\rInstallUpdate\x12).innkeeper.update.v1.InstallUpdateRequest\x1a*.innkeeper.update.v1.InstallUpdateResponse\"\x14\xd2\xf3\x18\fnodes.manage\xd8\xf3\x18\x01B\xdb\x01\n" +
 	"\x17com.innkeeper.update.v1B\vUpdateProtoP\x01ZEgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/update/v1;updatev1\xa2\x02\x03IUX\xaa\x02\x13Innkeeper.Update.V1\xca\x02\x13Innkeeper\\Update\\V1\xe2\x02\x1fInnkeeper\\Update\\V1\\GPBMetadata\xea\x02\x15Innkeeper::Update::V1b\x06proto3"
 
 var (
@@ -618,40 +1190,58 @@ func file_innkeeper_update_v1_update_proto_rawDescGZIP() []byte {
 	return file_innkeeper_update_v1_update_proto_rawDescData
 }
 
-var file_innkeeper_update_v1_update_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_innkeeper_update_v1_update_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_innkeeper_update_v1_update_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
+var file_innkeeper_update_v1_update_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
 var file_innkeeper_update_v1_update_proto_goTypes = []any{
 	(ChangeKind)(0),                // 0: innkeeper.update.v1.ChangeKind
-	(*Change)(nil),                 // 1: innkeeper.update.v1.Change
-	(*Release)(nil),                // 2: innkeeper.update.v1.Release
-	(*Updates)(nil),                // 3: innkeeper.update.v1.Updates
-	(*GetUpdatesRequest)(nil),      // 4: innkeeper.update.v1.GetUpdatesRequest
-	(*GetUpdatesResponse)(nil),     // 5: innkeeper.update.v1.GetUpdatesResponse
-	(*LookForUpdatesRequest)(nil),  // 6: innkeeper.update.v1.LookForUpdatesRequest
-	(*LookForUpdatesResponse)(nil), // 7: innkeeper.update.v1.LookForUpdatesResponse
-	(*SetDailyLookRequest)(nil),    // 8: innkeeper.update.v1.SetDailyLookRequest
-	(*SetDailyLookResponse)(nil),   // 9: innkeeper.update.v1.SetDailyLookResponse
-	(*timestamppb.Timestamp)(nil),  // 10: google.protobuf.Timestamp
+	(UpdateStep)(0),                // 1: innkeeper.update.v1.UpdateStep
+	(UpdateResult)(0),              // 2: innkeeper.update.v1.UpdateResult
+	(*Change)(nil),                 // 3: innkeeper.update.v1.Change
+	(*Release)(nil),                // 4: innkeeper.update.v1.Release
+	(*Updates)(nil),                // 5: innkeeper.update.v1.Updates
+	(*ServerVersion)(nil),          // 6: innkeeper.update.v1.ServerVersion
+	(*UpdateRun)(nil),              // 7: innkeeper.update.v1.UpdateRun
+	(*UpdateRunServer)(nil),        // 8: innkeeper.update.v1.UpdateRunServer
+	(*GetUpdatesRequest)(nil),      // 9: innkeeper.update.v1.GetUpdatesRequest
+	(*GetUpdatesResponse)(nil),     // 10: innkeeper.update.v1.GetUpdatesResponse
+	(*LookForUpdatesRequest)(nil),  // 11: innkeeper.update.v1.LookForUpdatesRequest
+	(*LookForUpdatesResponse)(nil), // 12: innkeeper.update.v1.LookForUpdatesResponse
+	(*SetDailyLookRequest)(nil),    // 13: innkeeper.update.v1.SetDailyLookRequest
+	(*SetDailyLookResponse)(nil),   // 14: innkeeper.update.v1.SetDailyLookResponse
+	(*InstallUpdateRequest)(nil),   // 15: innkeeper.update.v1.InstallUpdateRequest
+	(*InstallUpdateResponse)(nil),  // 16: innkeeper.update.v1.InstallUpdateResponse
+	(*timestamppb.Timestamp)(nil),  // 17: google.protobuf.Timestamp
 }
 var file_innkeeper_update_v1_update_proto_depIdxs = []int32{
 	0,  // 0: innkeeper.update.v1.Change.kind:type_name -> innkeeper.update.v1.ChangeKind
-	1,  // 1: innkeeper.update.v1.Release.changes:type_name -> innkeeper.update.v1.Change
-	10, // 2: innkeeper.update.v1.Updates.looked_at:type_name -> google.protobuf.Timestamp
-	2,  // 3: innkeeper.update.v1.Updates.newer:type_name -> innkeeper.update.v1.Release
-	3,  // 4: innkeeper.update.v1.GetUpdatesResponse.updates:type_name -> innkeeper.update.v1.Updates
-	3,  // 5: innkeeper.update.v1.LookForUpdatesResponse.updates:type_name -> innkeeper.update.v1.Updates
-	3,  // 6: innkeeper.update.v1.SetDailyLookResponse.updates:type_name -> innkeeper.update.v1.Updates
-	4,  // 7: innkeeper.update.v1.UpdateService.GetUpdates:input_type -> innkeeper.update.v1.GetUpdatesRequest
-	6,  // 8: innkeeper.update.v1.UpdateService.LookForUpdates:input_type -> innkeeper.update.v1.LookForUpdatesRequest
-	8,  // 9: innkeeper.update.v1.UpdateService.SetDailyLook:input_type -> innkeeper.update.v1.SetDailyLookRequest
-	5,  // 10: innkeeper.update.v1.UpdateService.GetUpdates:output_type -> innkeeper.update.v1.GetUpdatesResponse
-	7,  // 11: innkeeper.update.v1.UpdateService.LookForUpdates:output_type -> innkeeper.update.v1.LookForUpdatesResponse
-	9,  // 12: innkeeper.update.v1.UpdateService.SetDailyLook:output_type -> innkeeper.update.v1.SetDailyLookResponse
-	10, // [10:13] is the sub-list for method output_type
-	7,  // [7:10] is the sub-list for method input_type
-	7,  // [7:7] is the sub-list for extension type_name
-	7,  // [7:7] is the sub-list for extension extendee
-	0,  // [0:7] is the sub-list for field type_name
+	3,  // 1: innkeeper.update.v1.Release.changes:type_name -> innkeeper.update.v1.Change
+	17, // 2: innkeeper.update.v1.Updates.looked_at:type_name -> google.protobuf.Timestamp
+	4,  // 3: innkeeper.update.v1.Updates.newer:type_name -> innkeeper.update.v1.Release
+	6,  // 4: innkeeper.update.v1.Updates.servers:type_name -> innkeeper.update.v1.ServerVersion
+	7,  // 5: innkeeper.update.v1.Updates.run:type_name -> innkeeper.update.v1.UpdateRun
+	17, // 6: innkeeper.update.v1.UpdateRun.started_at:type_name -> google.protobuf.Timestamp
+	17, // 7: innkeeper.update.v1.UpdateRun.ended_at:type_name -> google.protobuf.Timestamp
+	2,  // 8: innkeeper.update.v1.UpdateRun.result:type_name -> innkeeper.update.v1.UpdateResult
+	8,  // 9: innkeeper.update.v1.UpdateRun.servers:type_name -> innkeeper.update.v1.UpdateRunServer
+	1,  // 10: innkeeper.update.v1.UpdateRunServer.step:type_name -> innkeeper.update.v1.UpdateStep
+	2,  // 11: innkeeper.update.v1.UpdateRunServer.result:type_name -> innkeeper.update.v1.UpdateResult
+	5,  // 12: innkeeper.update.v1.GetUpdatesResponse.updates:type_name -> innkeeper.update.v1.Updates
+	5,  // 13: innkeeper.update.v1.LookForUpdatesResponse.updates:type_name -> innkeeper.update.v1.Updates
+	5,  // 14: innkeeper.update.v1.SetDailyLookResponse.updates:type_name -> innkeeper.update.v1.Updates
+	5,  // 15: innkeeper.update.v1.InstallUpdateResponse.updates:type_name -> innkeeper.update.v1.Updates
+	9,  // 16: innkeeper.update.v1.UpdateService.GetUpdates:input_type -> innkeeper.update.v1.GetUpdatesRequest
+	11, // 17: innkeeper.update.v1.UpdateService.LookForUpdates:input_type -> innkeeper.update.v1.LookForUpdatesRequest
+	13, // 18: innkeeper.update.v1.UpdateService.SetDailyLook:input_type -> innkeeper.update.v1.SetDailyLookRequest
+	15, // 19: innkeeper.update.v1.UpdateService.InstallUpdate:input_type -> innkeeper.update.v1.InstallUpdateRequest
+	10, // 20: innkeeper.update.v1.UpdateService.GetUpdates:output_type -> innkeeper.update.v1.GetUpdatesResponse
+	12, // 21: innkeeper.update.v1.UpdateService.LookForUpdates:output_type -> innkeeper.update.v1.LookForUpdatesResponse
+	14, // 22: innkeeper.update.v1.UpdateService.SetDailyLook:output_type -> innkeeper.update.v1.SetDailyLookResponse
+	16, // 23: innkeeper.update.v1.UpdateService.InstallUpdate:output_type -> innkeeper.update.v1.InstallUpdateResponse
+	20, // [20:24] is the sub-list for method output_type
+	16, // [16:20] is the sub-list for method input_type
+	16, // [16:16] is the sub-list for extension type_name
+	16, // [16:16] is the sub-list for extension extendee
+	0,  // [0:16] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_update_v1_update_proto_init() }
@@ -664,8 +1254,8 @@ func file_innkeeper_update_v1_update_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_update_v1_update_proto_rawDesc), len(file_innkeeper_update_v1_update_proto_rawDesc)),
-			NumEnums:      1,
-			NumMessages:   9,
+			NumEnums:      3,
+			NumMessages:   14,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
