@@ -89,6 +89,14 @@ write_files:
     content: |
       [global-dns-domain-*]
       servers=$servers
+  - path: /etc/containers/registries.conf.d/ik.conf
+    content: |
+      # Amazon's registry has a limit for each address, which GitHub's machines
+      # reach together. The same images are on Docker Hub, which has none for them.
+      [[registry]]
+      location = "public.ecr.aws/docker/library"
+      [[registry.mirror]]
+      location = "docker.io/library"
 runcmd:
   - systemctl try-restart systemd-resolved
   - systemctl try-reload-or-restart NetworkManager
