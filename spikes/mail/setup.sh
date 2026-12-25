@@ -79,8 +79,8 @@ forwarded  unix  n  -  y  -  0  cleanup
 C
 mkdir -p /etc/dovecot/ik /var/lib/ikmail; chmod 711 /var/lib/ikmail
 mkdir -p /var/lib/ikmail/alice /var/lib/ikmail/bob; chown 100000:100000 /var/lib/ikmail/alice; chown 100001:100001 /var/lib/ikmail/bob; chmod 700 /var/lib/ikmail/*
-P=$(doveadm pw -s SHA512-CRYPT -r 5000 -p trial-password-1); Q=$(doveadm pw -s SHA512-CRYPT -r 5000 -p trial-password-2)
-printf 'anna@a.test:%s\nfull@a.test:%s\nbert@b.test:%s\n' "$P" "$P" "$P" > /etc/dovecot/ik/pass.1; printf 'anna@a.test:%s\n' "$Q" > /etc/dovecot/ik/pass.2
+P=$(openssl passwd -6 trial-password-1); Q=$(openssl passwd -6 trial-password-2)
+printf 'anna@a.test:{CRYPT}%s\nfull@a.test:{CRYPT}%s\nbert@b.test:{CRYPT}%s\n' "$P" "$P" "$P" > /etc/dovecot/ik/pass.1; printf 'anna@a.test:{CRYPT}%s\n' "$Q" > /etc/dovecot/ik/pass.2
 cat > /etc/dovecot/ik/users <<'U'
 anna@a.test::100000:100000::/var/lib/ikmail/alice/a.test/anna::userdb_quota_rule=*:storage=100M
 full@a.test::100000:100000::/var/lib/ikmail/alice/a.test/full::userdb_quota_rule=*:storage=20K
