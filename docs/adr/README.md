@@ -36,6 +36,7 @@ Each significant technical choice is recorded here as a short ADR, so the reason
 | [0030](0030-the-exit-check-and-the-first-release.md) | The panel's own address, the exit check and the first release | Accepted |
 | [0031](0031-disk-quotas.md) | Disk quotas | Proposed |
 | [0032](0032-fast-sites.md) | Fast sites: compression and a page cache in the edge | Proposed (decided by the owner, accepted with its merge) |
+| [0033](0033-updates-from-the-console.md) | Updates from the console | Proposed |
 
 ## Process
 
