@@ -18,7 +18,10 @@ import (
 
 var bg = context.Background()
 
-type fakeRunner struct{ cmds []string }
+type fakeRunner struct {
+	cmds []string
+	fail map[string]error // by a prefix of the command
+}
 
 func (f *fakeRunner) Run(_ context.Context, env []string, name string, args ...string) error {
 	cmd := strings.Join(append([]string{name}, args...), " ")
@@ -26,6 +29,11 @@ func (f *fakeRunner) Run(_ context.Context, env []string, name string, args ...s
 		cmd = strings.Join(env, " ") + " " + cmd
 	}
 	f.cmds = append(f.cmds, cmd)
+	for prefix, err := range f.fail {
+		if strings.HasPrefix(cmd, prefix) {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -474,5 +482,19 @@ func TestLiveTemporaryUsers(t *testing.T) {
 	}
 	if _, _, err := s.CreateTemporaryUser(bg, []string{"bob_shop`"}, expires); err == nil {
 		t.Error("a bad name was taken")
+	}
+}
+
+// TestEnsureAfterAFailure: settings that a try which failed had written are
+// taken up by the next one.
+func TestEnsureAfterAFailure(t *testing.T) {
+	run, sql := &fakeRunner{fail: map[string]error{"systemctl enable": errors.New("it is busy")}}, &fakeSQL{}
+	s := &Server{Root: t.TempDir(), OS: noble, Run: run, SQL: sql.run}
+	if err := s.Ensure(bg); err == nil {
+		t.Fatal("the failure is lost")
+	}
+	run.fail = nil
+	if err := s.Ensure(bg); err != nil || run.index("systemctl restart mariadb.service") < 0 {
+		t.Errorf("%v: MariaDB runs with its old settings: %q", err, run.cmds)
 	}
 }
