@@ -69,6 +69,18 @@ For a project that is there, choose **Change limits** under **Hosting accounts**
 
 **Limits of its own** is for a project without a plan. They begin with what it may have now.
 
+## See what a project uses, and what it reached
+
+**The project's overview** shows its plan to everybody who sees the project: each limit with what is used of it, and what was reached in the last seven days, such as how long the project was slowed down, how many programs were ended, and how many visitors were turned away. The server measures this once a minute. PostgreSQL does not say how many connections it refuses, so the page says for how long all of them were in use.
+
+It also shows what the project sent since the month began, to the visitors of its sites and by its own programs. There is no limit on that.
+
+**An email** comes when a limit did harm: visitors were turned away, a program was ended, or MariaDB refused a connection. It goes to the owners of the customer that has the project, or to you for your own projects, at most once a day. Everybody chooses under **Your account** whether they want it (*Limits*). Being slowed down is what a limit is for, so nobody gets an email about it.
+
+**Hosting accounts** marks the projects that reached a limit in the last day, and sorts them first if you like.
+
+**A server's page** adds up what its projects may have, beside what the server has: **Promised to projects**. More than there is works as long as few use all they have, as with every host. For memory, it leaves out what [the server keeps for itself](hosting-accounts.md#memory-that-is-kept-for-the-server).
+
 ## Change a plan
 
 **Change** a plan, and all projects that have it get the new limits at once, except where one has an exception. First, the console lists the projects that have more than the plan will allow. Choose **Save all the same** if that is what you want.

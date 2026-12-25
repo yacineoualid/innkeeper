@@ -76,6 +76,7 @@ With an [email relay](setup-and-settings.md#email-relay), people hear when somet
 |---|---|---|
 | A site is down, or its certificate could not be renewed | of your own projects | of theirs |
 | A project is full | of your own projects | of theirs |
+| A [limit](plans.md#see-what-a-project-uses-and-what-it-reached) did harm, such as visitors who were turned away | of your own projects | of theirs |
 | A backup failed, or there was none for a day | of your own projects and of Innkeeper; of customers' projects if these are many (three, or a quarter of them) | of theirs |
 | Backups are gone or damaged | of all projects | – |
 | A server or a service is down, a disk is full, an update failed | yes | – |
