@@ -7,6 +7,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"errors"
+	"fmt"
 	"maps"
 	"net"
 	"net/http"
@@ -79,6 +80,12 @@ func TestSiteChecks(t *testing.T) {
 		return out
 	}
 
+	// It starts, and knows nothing of any site: all are asked twice at once.
+	minutes(2, nil)
+	if want := map[string]int{"shop.test": 2, "new.preview.test": 2}; !maps.Equal(asked, want) {
+		t.Errorf("at the start asked %v, want %v", asked, want)
+	}
+	minutes(5, nil)
 	got := minutes(10, nil)
 	if want := map[string]int{"shop.test": 2, "new.preview.test": 2}; !maps.Equal(asked, want) || len(got) != 4 {
 		t.Errorf("in ten minutes asked %v, want %v; %v", asked, want, got)
@@ -103,7 +110,15 @@ func TestSiteChecks(t *testing.T) {
 	}
 	noEdge = false
 	delete(problems, "shop.test")
+	// It works again: the second answer, which ends an alert, comes a minute
+	// after the first.
+	if minutes(2, nil); asked["shop.test"] != 2 {
+		t.Errorf("when it works again: %v", asked)
+	}
 	minutes(5, nil)
+	if asked["shop.test"] != 1 {
+		t.Errorf("once that is sure: %v", asked)
+	}
 	minutes(5, map[string]bool{"shop": true})
 	if asked["shop.test"] != 5 {
 		t.Errorf("while visitors get errors: %v", asked)
@@ -111,6 +126,62 @@ func TestSiteChecks(t *testing.T) {
 	c.certificates = func(context.Context) ([]edgeapi.Certificate, error) { return nil, edgeapi.ErrNotRunning }
 	if got = minutes(5, nil); len(got) != 0 {
 		t.Errorf("without the edge's list: %v", got)
+	}
+}
+
+// The agent of a server with many sites starts: it does not ask all at once.
+func TestSiteChecksAtStart(t *testing.T) {
+	var sites []*agentv1.DesiredObject
+	var certs []edgeapi.Certificate
+	add := func(name string) {
+		sites = append(sites, &agentv1.DesiredObject{Id: name, Spec: &agentv1.DesiredObject_Site{Site: &agentv1.SiteSpec{Account: "alice", Domains: []*agentv1.SiteDomain{{Name: name}}}}})
+		certs = append(certs, edgeapi.Certificate{Host: name})
+	}
+	for i := range 200 {
+		add(fmt.Sprintf("s%d.test", i))
+	}
+	c := newSiteChecks(func(kind string) []*agentv1.DesiredObject {
+		if kind == site.Kind {
+			return sites
+		}
+		return nil
+	})
+	c.certificates = func(context.Context) ([]edgeapi.Certificate, error) { return certs, nil }
+	c.ask = func(context.Context, string) (string, error) { return "", nil }
+	now, seen := time.Date(2026, 12, 24, 10, 0, 0, 0, time.UTC), map[string]int{}
+	minute := func() int {
+		now = now.Add(time.Minute)
+		got := c.check(t.Context(), now, nil)
+		for _, g := range got {
+			seen[g.GetSiteId()]++
+		}
+		return len(got)
+	}
+	// A fifth has its turn, and 30 more.
+	if n := minute(); n < 50 || n > 90 {
+		t.Errorf("in the first minute it asked %d sites", n)
+	}
+	for range 5 {
+		minute()
+	}
+	for _, s := range sites {
+		if seen[s.GetId()] < 2 {
+			t.Errorf("in six minutes it asked %s %d times", s.GetId(), seen[s.GetId()])
+		}
+	}
+	for range 3 {
+		minute()
+	}
+	// A new one waits for its turn: it may not be finished.
+	add("late.test")
+	first := 0
+	for i := 1; first == 0 && i < 10; i++ {
+		if minute(); seen["late.test"] > 0 {
+			first = i
+		}
+	}
+	if first == 0 || first > checkEvery {
+		t.Errorf("a new one was asked in minute %d", first)
 	}
 }
 
