@@ -50,7 +50,7 @@ func (m *machine) Busy() (string, error)     { return m.busy, nil }
 func (m *machine) Free() (uint64, error)     { return m.free, nil }
 func (m *machine) Copies() ([]string, error) { return slices.Clone(m.copies), nil }
 
-func (m *machine) Ready(_ context.Context, dir, v string) error { m.note("ready " + v); return m.ready }
+func (m *machine) Ready(_ context.Context, dir string) error { m.note("ready " + filepath.Base(dir)); return m.ready }
 
 func (m *machine) Hosts(context.Context) ([]string, error) {
 	return slices.Sorted(maps.Keys(m.hosts)), nil
@@ -76,12 +76,12 @@ func (m *machine) to(v string) {
 	m.runs, m.started = v, m.u.now()
 }
 
-func (m *machine) Install(_ context.Context, dir, v string) error {
+func (m *machine) Install(_ context.Context, dir string) error {
 	if _, err := os.Stat(m.u.Changing); err != nil {
 		m.note("nobody knows that it changes")
 	}
-	m.note("install " + filepath.Base(dir) + " " + v)
-	m.to(v)
+	m.note("install " + filepath.Base(dir))
+	m.to(filepath.Base(dir))
 	if m.install != nil {
 		return m.install()
 	}
@@ -175,7 +175,7 @@ func TestUpdate(t *testing.T) {
 	if st.Result != state.Installed || st.Problem != "" || st.Version != "0.3.0" || st.Before != "0.2.0" {
 		t.Errorf("it ended as %+v", st)
 	}
-	if want := []string{"ready 0.3.0", "install 0.3.0 0.3.0"}; !slices.Equal(m.did, want) {
+	if want := []string{"ready 0.3.0", "install 0.3.0"}; !slices.Equal(m.did, want) {
 		t.Errorf("did %q, want %q", m.did, want)
 	}
 	if want := []string{"0.3.0", "0.2.0"}; !slices.Equal(s.ask, want) {

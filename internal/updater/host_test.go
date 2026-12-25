@@ -133,22 +133,22 @@ func TestBusy(t *testing.T) {
 
 func TestReady(t *testing.T) {
 	h := newHost(t, true)
-	if err := h.Ready(t.Context(), "/r/0.3.0", "0.3.0"); err != nil {
+	if err := h.Ready(t.Context(), "/r/0.3.0"); err != nil {
 		t.Error(err)
 	}
-	if want := "bash /r/0.3.0/install.sh --from /r/0.3.0 --version v0.3.0 --unsupported-os --check"; h.ran[0] != want {
+	if want := "bash /r/0.3.0/install.sh --from /r/0.3.0 --unsupported-os --check"; h.ran[0] != want {
 		t.Errorf("ran %q, want %q", h.ran[0], want)
 	}
 	h.fail = "bash"
 	h.says["bash"] = "Innkeeper installer\n\n  pass  Fine\n  FAIL  0.5 GiB free on /: an upgrade needs at least 1 GB.\n  warn  Hm\n        FAIL?\n  FAIL  No DNS.\n        Mend it.\n"
-	if err := h.Ready(t.Context(), "/r/0.3.0", "0.3.0"); err == nil || err.Error() != "0.5 GiB free on /: an upgrade needs at least 1 GB. No DNS." {
+	if err := h.Ready(t.Context(), "/r/0.3.0"); err == nil || err.Error() != "0.5 GiB free on /: an upgrade needs at least 1 GB. No DNS." {
 		t.Errorf("got %v", err)
 	}
 	if !strings.Contains(h.log.String(), "Mend it.") {
 		t.Error("the log does not have it all")
 	}
 	h.says["bash"] = ""
-	if err := h.Ready(t.Context(), "/r/0.3.0", "0.3.0"); err == nil || !strings.Contains(err.Error(), "exit status 1") {
+	if err := h.Ready(t.Context(), "/r/0.3.0"); err == nil || !strings.Contains(err.Error(), "exit status 1") {
 		t.Errorf("without a word: %v", err)
 	}
 }

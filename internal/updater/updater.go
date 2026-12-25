@@ -40,7 +40,7 @@ type server interface {
 	// Free is how much room there is where there is the least.
 	Free() (uint64, error)
 	// Ready has a release's own installer look whether it can be installed.
-	Ready(ctx context.Context, dir, v string) error
+	Ready(ctx context.Context, dir string) error
 	// Copies are the names of the copies of the database.
 	Copies() ([]string, error)
 	// Hosts are the names under which this server serves something.
@@ -50,7 +50,7 @@ type server interface {
 	// Runs returns since when Innkeeper runs in a version, or what does not.
 	Runs(ctx context.Context, v string, main bool) (time.Time, error)
 	// Install runs the installer of the release in a folder.
-	Install(ctx context.Context, dir, v string) error
+	Install(ctx context.Context, dir string) error
 	// PutBack installs the packages of before, and loads a copy of the
 	// database, if there is one to load.
 	PutBack(ctx context.Context, packages []string, main bool, dbCopy string) error
@@ -212,7 +212,7 @@ func (u *Updater) install(ctx context.Context, st *state.State) error {
 	if err := u.step(st, state.Install); err != nil {
 		return u.end(st, state.Refused, err)
 	}
-	if err := u.Server.Install(ctx, dir, st.Version); err != nil {
+	if err := u.Server.Install(ctx, dir); err != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
@@ -283,7 +283,7 @@ func (u *Updater) prepare(ctx context.Context, st *state.State) (was before, dir
 	if err != nil {
 		return was, "", fmt.Errorf("without the version that runs now there is no way back: %w", err)
 	}
-	if err := u.Server.Ready(ctx, dir, st.Version); err != nil {
+	if err := u.Server.Ready(ctx, dir); err != nil {
 		return was, "", err
 	}
 

@@ -170,14 +170,14 @@ func (h *Host) Free() (uint64, error) {
 	return least, nil
 }
 
-func installArgs(dir, v string, more ...string) []string {
+func installArgs(dir string, more ...string) []string {
 	// Innkeeper runs on this system already, supported or not.
-	return append([]string{filepath.Join(dir, installer), "--from", dir, "--version", "v" + v, "--unsupported-os"}, more...)
+	return append([]string{filepath.Join(dir, installer), "--from", dir, "--unsupported-os"}, more...)
 }
 
 // Ready implements server.
-func (h *Host) Ready(ctx context.Context, dir, v string) error {
-	said, err := h.output(ctx, "bash", installArgs(dir, v, "--check")...)
+func (h *Host) Ready(ctx context.Context, dir string) error {
+	said, err := h.output(ctx, "bash", installArgs(dir, "--check")...)
 	_, _ = io.WriteString(h.log, said)
 	if err == nil {
 		return nil
@@ -345,8 +345,8 @@ func (h *Host) panel(ctx context.Context) error {
 }
 
 // Install implements server.
-func (h *Host) Install(ctx context.Context, dir, v string) error {
-	return h.run(ctx, "bash", installArgs(dir, v)...)
+func (h *Host) Install(ctx context.Context, dir string) error {
+	return h.run(ctx, "bash", installArgs(dir)...)
 }
 
 // PutBack implements server.
