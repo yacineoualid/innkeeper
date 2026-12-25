@@ -62,7 +62,7 @@ while time.monotonic() < stop - 0.5:
     try:
         s.recv(4096)
         took.append(time.monotonic() - t)
-    except TimeoutError:
+    except socket.timeout:  # AlmaLinux 9 has Python 3.9
         lost += 1
     time.sleep(0.02)
 for t in threads:
