@@ -760,3 +760,34 @@ func TestWithoutEmpty(t *testing.T) {
 		t.Error("nothing has lines")
 	}
 }
+
+// TestContainerAppAfterAFailure: a service whose new settings were written by a
+// try that then failed is started again with them by the next one.
+func TestContainerAppAfterAFailure(t *testing.T) {
+	for _, failing := range []string{"daemon-reload", "restart"} {
+		h := newContainerHarness(t)
+		h.host.Install = nil
+		h.apply(shopApp(1))
+		h.set("db", unitState{Active: "active", Run: "1"})
+		h.set("web", unitState{Active: "active", Run: "1"})
+		h.units.states[holderUnit] = unitState{Active: "active"}
+		h.units.take()
+
+		o := shopApp(2)
+		o.GetContainerApp().Services[1].Command = &agentv1.StringList{Values: []string{"nginx", "-g", "daemon off;"}}
+		h.units.fail = map[string]error{failing: errors.New("it is busy")}
+		if r := h.apply(o); r.State != agentv1.ObjectState_OBJECT_STATE_FAILED {
+			t.Fatalf("%s: the failure is lost: %+v", failing, r)
+		}
+		h.units.fail = nil
+		h.units.take()
+		h.apply(o)
+		if got := h.units.take(); !slices.Contains(got, "restart --no-block "+webUnit) || failing == "daemon-reload" && !slices.Contains(got, "daemon-reload") {
+			t.Errorf("%s failed: the service runs with its old command: %q", failing, got)
+		}
+		h.apply(o)
+		if got := h.units.take(); len(got) != 0 {
+			t.Errorf("%s, once more: %q", failing, got)
+		}
+	}
+}
