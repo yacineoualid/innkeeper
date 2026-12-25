@@ -122,7 +122,7 @@ message Database {
 
 // DatabaseGrant is a user's access to one database.
 message DatabaseGrant {
-  string database_id = 1;
+  string database_id = 1 [(innkeeper.options.v1.names) = NAMES_DATABASE];
   // The database's full name, in answers.
   string database_name = 2;
   DatabasePreset preset = 3;
@@ -147,7 +147,7 @@ message DatabaseUser {
 }
 
 message ListDatabasesRequest {
-  string project_id = 1;
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
 }
 
 message ListDatabasesResponse {
@@ -156,7 +156,7 @@ message ListDatabasesResponse {
 }
 
 message CreateDatabaseRequest {
-  string project_id = 1;
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
   DatabaseEngine engine = 2;
   // The part after the project's name and underscore.
   string name = 3;
@@ -175,13 +175,13 @@ message CreateDatabaseResponse {
 }
 
 message RemoveDatabaseRequest {
-  string id = 1;
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_DATABASE];
 }
 
 message RemoveDatabaseResponse {}
 
 message CreateDatabaseUserRequest {
-  string project_id = 1;
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
   DatabaseEngine engine = 2;
   // The part after the project's name and underscore.
   string name = 3;
@@ -196,7 +196,7 @@ message CreateDatabaseUserResponse {
 }
 
 message SetDatabaseGrantsRequest {
-  string user_id = 1;
+  string user_id = 1 [(innkeeper.options.v1.names) = NAMES_DATABASE_USER];
   // All of the user's grants: databases left out lose theirs.
   repeated DatabaseGrant grants = 2;
 }
@@ -206,7 +206,7 @@ message SetDatabaseGrantsResponse {
 }
 
 message ResetDatabasePasswordRequest {
-  string user_id = 1;
+  string user_id = 1 [(innkeeper.options.v1.names) = NAMES_DATABASE_USER];
 }
 
 message ResetDatabasePasswordResponse {
@@ -216,7 +216,7 @@ message ResetDatabasePasswordResponse {
 }
 
 message ReadDatabaseSizesRequest {
-  string project_id = 1;
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
 }
 
 message ReadDatabaseSizesResponse {
@@ -232,7 +232,7 @@ message DatabaseSize {
 }
 
 message OpenDatabaseToolRequest {
-  string project_id = 1;
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
   DatabaseEngine engine = 2;
 }
 
@@ -249,7 +249,7 @@ message OpenDatabaseToolResponse {
 }
 
 message RemoveDatabaseUserRequest {
-  string id = 1;
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_DATABASE_USER];
 }
 
 message RemoveDatabaseUserResponse {}

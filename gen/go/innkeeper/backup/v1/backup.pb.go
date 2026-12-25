@@ -3171,10 +3171,10 @@ var File_innkeeper_backup_v1_backup_proto protoreflect.FileDescriptor
 
 const file_innkeeper_backup_v1_backup_proto_rawDesc = "" +
 	"\n" +
-	" innkeeper/backup/v1/backup.proto\x12\x13innkeeper.backup.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\"3\n" +
-	"\x12ListBackupsRequest\x12\x1d\n" +
+	" innkeeper/backup/v1/backup.proto\x12\x13innkeeper.backup.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\"9\n" +
+	"\x12ListBackupsRequest\x12#\n" +
 	"\n" +
-	"account_id\x18\x01 \x01(\tR\taccountId\"\x88\x03\n" +
+	"account_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\taccountId\"\x88\x03\n" +
 	"\x13ListBackupsResponse\x125\n" +
 	"\abackups\x18\x01 \x03(\v2\x1b.innkeeper.backup.v1.BackupR\abackups\x12\x18\n" +
 	"\anightly\x18\x02 \x01(\bR\anightly\x123\n" +
@@ -3201,19 +3201,19 @@ const file_innkeeper_backup_v1_backup_proto_rawDesc = "" +
 	"\x05place\x18\b \x01(\tR\x05place\x12\x1a\n" +
 	"\bobstacle\x18\t \x01(\tR\bobstacle\x12\x18\n" +
 	"\aproblem\x18\n" +
-	" \x01(\tR\aproblem\"6\n" +
-	"\x15RestoreProjectRequest\x12\x1d\n" +
+	" \x01(\tR\aproblem\"<\n" +
+	"\x15RestoreProjectRequest\x12#\n" +
 	"\n" +
-	"account_id\x18\x01 \x01(\tR\taccountId\"3\n" +
+	"account_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\taccountId\"3\n" +
 	"\x16RestoreProjectResponse\x12\x19\n" +
-	"\bleft_out\x18\x01 \x01(\tR\aleftOut\"6\n" +
-	"\x15ReleaseProjectRequest\x12\x1d\n" +
+	"\bleft_out\x18\x01 \x01(\tR\aleftOut\"<\n" +
+	"\x15ReleaseProjectRequest\x12#\n" +
 	"\n" +
-	"account_id\x18\x01 \x01(\tR\taccountId\"\x18\n" +
-	"\x16ReleaseProjectResponse\"<\n" +
-	"\x1bDeleteRemovedProjectRequest\x12\x1d\n" +
+	"account_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\taccountId\"\x18\n" +
+	"\x16ReleaseProjectResponse\"B\n" +
+	"\x1bDeleteRemovedProjectRequest\x12#\n" +
 	"\n" +
-	"account_id\x18\x01 \x01(\tR\taccountId\"\x1e\n" +
+	"account_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\taccountId\"\x1e\n" +
 	"\x1cDeleteRemovedProjectResponse\"\x15\n" +
 	"\x13GetOwnBackupRequest\"\xf8\x02\n" +
 	"\x14GetOwnBackupResponse\x126\n" +
@@ -3246,20 +3246,20 @@ const file_innkeeper_backup_v1_backup_proto_rawDesc = "" +
 	"\x04kind\x18\x03 \x01(\x0e2&.innkeeper.backup.v1.BackupProblemKindR\x04kind\x12\x16\n" +
 	"\x06detail\x18\x04 \x01(\tR\x06detail\x12*\n" +
 	"\x02at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\x123\n" +
-	"\agood_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\x06goodAt\"3\n" +
-	"\x12StartBackupRequest\x12\x1d\n" +
+	"\agood_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\x06goodAt\"9\n" +
+	"\x12StartBackupRequest\x12#\n" +
 	"\n" +
-	"account_id\x18\x01 \x01(\tR\taccountId\"J\n" +
+	"account_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\taccountId\"J\n" +
 	"\x13StartBackupResponse\x123\n" +
-	"\x06backup\x18\x01 \x01(\v2\x1b.innkeeper.backup.v1.BackupR\x06backup\"S\n" +
-	"\x18SetNightlyBackupsRequest\x12\x1d\n" +
+	"\x06backup\x18\x01 \x01(\v2\x1b.innkeeper.backup.v1.BackupR\x06backup\"Y\n" +
+	"\x18SetNightlyBackupsRequest\x12#\n" +
 	"\n" +
-	"account_id\x18\x01 \x01(\tR\taccountId\x12\x18\n" +
+	"account_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\taccountId\x12\x18\n" +
 	"\anightly\x18\x02 \x01(\bR\anightly\"\x1b\n" +
 	"\x19SetNightlyBackupsResponse\"\x17\n" +
 	"\x15GetBackupPlaceRequest\"P\n" +
 	"\x16GetBackupPlaceResponse\x126\n" +
-	"\x05place\x18\x01 \x01(\v2 .innkeeper.backup.v1.BackupPlaceR\x05place\"\x89\x04\n" +
+	"\x05place\x18\x01 \x01(\v2 .innkeeper.backup.v1.BackupPlaceR\x05place\"\x8f\x04\n" +
 	"\x06Backup\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x123\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x1f.innkeeper.backup.v1.BackupKindR\x04kind\x126\n" +
@@ -3274,16 +3274,16 @@ const file_innkeeper_backup_v1_backup_proto_rawDesc = "" +
 	"\vadded_bytes\x18\t \x01(\x04R\n" +
 	"addedBytes\x12\x18\n" +
 	"\aproblem\x18\n" +
-	" \x01(\tR\aproblem\x12\x14\n" +
-	"\x05place\x18\v \x01(\tR\x05place\x12#\n" +
+	" \x01(\tR\aproblem\x12\x1a\n" +
+	"\x05place\x18\v \x01(\tB\x04\xa0\xf4\x18\x01R\x05place\x12#\n" +
 	"\rwhile_running\x18\f \x01(\bR\fwhileRunning\x123\n" +
-	"\agone_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\x06goneAt\"\x83\x01\n" +
-	"\vBackupPlace\x12\x12\n" +
-	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1b\n" +
+	"\agone_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\x06goneAt\"\x89\x01\n" +
+	"\vBackupPlace\x12\x18\n" +
+	"\x04name\x18\x01 \x01(\tB\x04\xa0\xf4\x18\x01R\x04name\x12\x1b\n" +
 	"\tsame_disk\x18\x02 \x01(\bR\bsameDisk\x12C\n" +
-	"\fold_versions\x18\x03 \x01(\x0e2 .innkeeper.backup.v1.OldVersionsR\voldVersions\"I\n" +
-	"\x16ListBackupFilesRequest\x12\x1b\n" +
-	"\tbackup_id\x18\x01 \x01(\tR\bbackupId\x12\x12\n" +
+	"\fold_versions\x18\x03 \x01(\x0e2 .innkeeper.backup.v1.OldVersionsR\voldVersions\"O\n" +
+	"\x16ListBackupFilesRequest\x12!\n" +
+	"\tbackup_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\bR\bbackupId\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\"n\n" +
 	"\x17ListBackupFilesResponse\x125\n" +
 	"\x05files\x18\x01 \x03(\v2\x1f.innkeeper.backup.v1.BackupFileR\x05files\x12\x1c\n" +
@@ -3294,18 +3294,18 @@ const file_innkeeper_backup_v1_backup_proto_rawDesc = "" +
 	"\x04type\x18\x02 \x01(\x0e2#.innkeeper.backup.v1.BackupFileTypeR\x04type\x12\x12\n" +
 	"\x04size\x18\x03 \x01(\x04R\x04size\x12;\n" +
 	"\vmodified_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"modifiedAt\"9\n" +
-	"\x1aListBackupDatabasesRequest\x12\x1b\n" +
-	"\tbackup_id\x18\x01 \x01(\tR\bbackupId\"`\n" +
+	"modifiedAt\"?\n" +
+	"\x1aListBackupDatabasesRequest\x12!\n" +
+	"\tbackup_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\bR\bbackupId\"`\n" +
 	"\x1bListBackupDatabasesResponse\x12A\n" +
 	"\tdatabases\x18\x01 \x03(\v2#.innkeeper.backup.v1.BackupDatabaseR\tdatabases\"j\n" +
 	"\x0eBackupDatabase\x12\x16\n" +
 	"\x06engine\x18\x01 \x01(\tR\x06engine\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
 	"\x05bytes\x18\x03 \x01(\x04R\x05bytes\x12\x16\n" +
-	"\x06exists\x18\x04 \x01(\bR\x06exists\"=\n" +
-	"\x1eListBackupContainerAppsRequest\x12\x1b\n" +
-	"\tbackup_id\x18\x01 \x01(\tR\bbackupId\"^\n" +
+	"\x06exists\x18\x04 \x01(\bR\x06exists\"C\n" +
+	"\x1eListBackupContainerAppsRequest\x12!\n" +
+	"\tbackup_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\bR\bbackupId\"^\n" +
 	"\x1fListBackupContainerAppsResponse\x12;\n" +
 	"\x04apps\x18\x01 \x03(\v2'.innkeeper.backup.v1.BackupContainerAppR\x04apps\"}\n" +
 	"\x12BackupContainerApp\x12\x12\n" +
@@ -3314,9 +3314,9 @@ const file_innkeeper_backup_v1_backup_proto_rawDesc = "" +
 	"\x06exists\x18\x03 \x01(\bR\x06exists\"8\n" +
 	"\fBackupVolume\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
-	"\x05bytes\x18\x02 \x01(\x04R\x05bytes\"\xe0\x01\n" +
-	"\x1bCreateBackupDownloadRequest\x12\x1b\n" +
-	"\tbackup_id\x18\x01 \x01(\tR\bbackupId\x12\x14\n" +
+	"\x05bytes\x18\x02 \x01(\x04R\x05bytes\"\xe6\x01\n" +
+	"\x1bCreateBackupDownloadRequest\x12!\n" +
+	"\tbackup_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\bR\bbackupId\x12\x14\n" +
 	"\x04file\x18\x02 \x01(\tH\x00R\x04file\x12E\n" +
 	"\bdatabase\x18\x03 \x01(\v2'.innkeeper.backup.v1.BackupDatabaseNameH\x00R\bdatabase\x12?\n" +
 	"\x06volume\x18\x04 \x01(\v2%.innkeeper.backup.v1.BackupVolumeNameH\x00R\x06volumeB\x06\n" +
@@ -3330,9 +3330,9 @@ const file_innkeeper_backup_v1_backup_proto_rawDesc = "" +
 	"\x1cCreateBackupDownloadResponse\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x129\n" +
 	"\n" +
-	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\x86\x01\n" +
-	"\x14RestoreBackupRequest\x12\x1b\n" +
-	"\tbackup_id\x18\x01 \x01(\tR\bbackupId\x126\n" +
+	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\x8c\x01\n" +
+	"\x14RestoreBackupRequest\x12!\n" +
+	"\tbackup_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\bR\bbackupId\x126\n" +
 	"\x05items\x18\x02 \x03(\v2 .innkeeper.backup.v1.RestoreItemR\x05items\x12\x19\n" +
 	"\bin_place\x18\x03 \x01(\bR\ainPlace\"O\n" +
 	"\x15RestoreBackupResponse\x126\n" +
@@ -3397,7 +3397,7 @@ const file_innkeeper_backup_v1_backup_proto_rawDesc = "" +
 	"\x15RESTORE_STATE_RUNNING\x10\x03\x12\x1b\n" +
 	"\x17RESTORE_STATE_SUCCEEDED\x10\x04\x12\x1c\n" +
 	"\x18RESTORE_STATE_INCOMPLETE\x10\x05\x12\x18\n" +
-	"\x14RESTORE_STATE_FAILED\x10\x062\xf7\x11\n" +
+	"\x14RESTORE_STATE_FAILED\x10\x062\xfc\x11\n" +
 	"\rBackupService\x12u\n" +
 	"\vListBackups\x12'.innkeeper.backup.v1.ListBackupsRequest\x1a(.innkeeper.backup.v1.ListBackupsResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12t\n" +
 	"\vStartBackup\x12'.innkeeper.backup.v1.StartBackupRequest\x1a(.innkeeper.backup.v1.StartBackupResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x86\x01\n" +
@@ -3406,12 +3406,12 @@ const file_innkeeper_backup_v1_backup_proto_rawDesc = "" +
 	"\x13ListBackupDatabases\x12/.innkeeper.backup.v1.ListBackupDatabasesRequest\x1a0.innkeeper.backup.v1.ListBackupDatabasesResponse\"\x15\xd2\xf3\x18\x0ehosting.manage\x90\x02\x01\x12\x9b\x01\n" +
 	"\x17ListBackupContainerApps\x123.innkeeper.backup.v1.ListBackupContainerAppsRequest\x1a4.innkeeper.backup.v1.ListBackupContainerAppsResponse\"\x15\xd2\xf3\x18\x0ehosting.manage\x90\x02\x01\x12\x8f\x01\n" +
 	"\x14CreateBackupDownload\x120.innkeeper.backup.v1.CreateBackupDownloadRequest\x1a1.innkeeper.backup.v1.CreateBackupDownloadResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12z\n" +
-	"\rRestoreBackup\x12).innkeeper.backup.v1.RestoreBackupRequest\x1a*.innkeeper.backup.v1.RestoreBackupResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x8d\x01\n" +
-	"\x13ListRemovedProjects\x12/.innkeeper.backup.v1.ListRemovedProjectsRequest\x1a0.innkeeper.backup.v1.ListRemovedProjectsResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12}\n" +
-	"\x0eRestoreProject\x12*.innkeeper.backup.v1.RestoreProjectRequest\x1a+.innkeeper.backup.v1.RestoreProjectResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12}\n" +
-	"\x0eReleaseProject\x12*.innkeeper.backup.v1.ReleaseProjectRequest\x1a+.innkeeper.backup.v1.ReleaseProjectResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x93\x01\n" +
-	"\x14DeleteRemovedProject\x120.innkeeper.backup.v1.DeleteRemovedProjectRequest\x1a1.innkeeper.backup.v1.DeleteRemovedProjectResponse\"\x16\xd2\xf3\x18\x0ehosting.manage\xd8\xf3\x18\x01\x12\x8a\x01\n" +
-	"\x12ListBackupProblems\x12..innkeeper.backup.v1.ListBackupProblemsRequest\x1a/.innkeeper.backup.v1.ListBackupProblemsResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12y\n" +
+	"\rRestoreBackup\x12).innkeeper.backup.v1.RestoreBackupRequest\x1a*.innkeeper.backup.v1.RestoreBackupResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x8e\x01\n" +
+	"\x13ListRemovedProjects\x12/.innkeeper.backup.v1.ListRemovedProjectsRequest\x1a0.innkeeper.backup.v1.ListRemovedProjectsResponse\"\x14\xd2\xf3\x18\rprojects.read\x90\x02\x01\x12~\n" +
+	"\x0eRestoreProject\x12*.innkeeper.backup.v1.RestoreProjectRequest\x1a+.innkeeper.backup.v1.RestoreProjectResponse\"\x13\xd2\xf3\x18\x0fprojects.manage\x12~\n" +
+	"\x0eReleaseProject\x12*.innkeeper.backup.v1.ReleaseProjectRequest\x1a+.innkeeper.backup.v1.ReleaseProjectResponse\"\x13\xd2\xf3\x18\x0fprojects.manage\x12\x94\x01\n" +
+	"\x14DeleteRemovedProject\x120.innkeeper.backup.v1.DeleteRemovedProjectRequest\x1a1.innkeeper.backup.v1.DeleteRemovedProjectResponse\"\x17\xd2\xf3\x18\x0fprojects.manage\xd8\xf3\x18\x01\x12\x8b\x01\n" +
+	"\x12ListBackupProblems\x12..innkeeper.backup.v1.ListBackupProblemsRequest\x1a/.innkeeper.backup.v1.ListBackupProblemsResponse\"\x14\xd2\xf3\x18\rprojects.read\x90\x02\x01\x12y\n" +
 	"\fGetOwnBackup\x12(.innkeeper.backup.v1.GetOwnBackupRequest\x1a).innkeeper.backup.v1.GetOwnBackupResponse\"\x14\xd2\xf3\x18\rsettings.read\x90\x02\x01\x12~\n" +
 	"\x0eStartOwnBackup\x12*.innkeeper.backup.v1.StartOwnBackupRequest\x1a+.innkeeper.backup.v1.StartOwnBackupResponse\"\x13\xd2\xf3\x18\x0fsettings.manage\x12\x7f\n" +
 	"\x0eGetRecoveryKit\x12*.innkeeper.backup.v1.GetRecoveryKitRequest\x1a+.innkeeper.backup.v1.GetRecoveryKitResponse\"\x14\xd2\xf3\x18\frecovery.kit\xd8\xf3\x18\x01\x12\x7f\n" +

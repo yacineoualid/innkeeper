@@ -267,6 +267,7 @@ type HostingAccount struct {
 	DeleteProblem  string
 	Held           bool
 	DiskBytes      int64
+	CustomerID     *uuid.UUID
 }
 
 type Installation struct {
@@ -399,6 +400,13 @@ type Process struct {
 	RemovedAt        *time.Time
 	DeletedAt        *time.Time
 	Stopped          bool
+}
+
+type ProjectMember struct {
+	AccountID uuid.UUID
+	UserID    uuid.UUID
+	Role      string
+	CreatedAt time.Time
 }
 
 type ProjectSample struct {

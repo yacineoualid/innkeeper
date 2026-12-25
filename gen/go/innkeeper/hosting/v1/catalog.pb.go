@@ -963,17 +963,17 @@ const file_innkeeper_hosting_v1_catalog_proto_rawDesc = "" +
 	"\x04name\x18\x02 \x01(\tR\x04name\"6\n" +
 	"\fCatalogSetup\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x12\n" +
-	"\x04text\x18\x02 \x01(\tR\x04text\"7\n" +
-	"\x16ListCatalogAppsRequest\x12\x1d\n" +
+	"\x04text\x18\x02 \x01(\tR\x04text\"=\n" +
+	"\x16ListCatalogAppsRequest\x12#\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\"w\n" +
+	"project_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\"w\n" +
 	"\x17ListCatalogAppsResponse\x124\n" +
 	"\x04apps\x18\x01 \x03(\v2 .innkeeper.hosting.v1.CatalogAppR\x04apps\x12&\n" +
-	"\x0ffree_disk_bytes\x18\x02 \x01(\x04R\rfreeDiskBytes\"\xac\x02\n" +
-	"\x18InstallCatalogAppRequest\x12\x1d\n" +
+	"\x0ffree_disk_bytes\x18\x02 \x01(\x04R\rfreeDiskBytes\"\xb8\x02\n" +
+	"\x18InstallCatalogAppRequest\x12#\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x12$\n" +
-	"\x0ecatalog_app_id\x18\x02 \x01(\tR\fcatalogAppId\x12\x12\n" +
+	"project_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\x12*\n" +
+	"\x0ecatalog_app_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\vR\fcatalogAppId\x12\x12\n" +
 	"\x04name\x18\x03 \x01(\tR\x04name\x12\x16\n" +
 	"\x06domain\x18\x04 \x01(\tR\x06domain\x12\x17\n" +
 	"\aadd_www\x18\x05 \x01(\bR\x06addWww\x12E\n" +
@@ -991,13 +991,13 @@ const file_innkeeper_hosting_v1_catalog_proto_rawDesc = "" +
 	"\tscheduler\x18\x02 \x01(\bR\tscheduler\"\x81\x01\n" +
 	"\x19InstallCatalogAppResponse\x124\n" +
 	"\x03app\x18\x01 \x01(\v2\".innkeeper.hosting.v1.ContainerAppR\x03app\x12.\n" +
-	"\x04site\x18\x02 \x01(\v2\x1a.innkeeper.hosting.v1.SiteR\x04site\"3\n" +
-	"\x18RetryInstallationRequest\x12\x17\n" +
-	"\asite_id\x18\x01 \x01(\tR\x06siteId\"K\n" +
+	"\x04site\x18\x02 \x01(\v2\x1a.innkeeper.hosting.v1.SiteR\x04site\"9\n" +
+	"\x18RetryInstallationRequest\x12\x1d\n" +
+	"\asite_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x02R\x06siteId\"K\n" +
 	"\x19RetryInstallationResponse\x12.\n" +
-	"\x04site\x18\x01 \x01(\v2\x1a.innkeeper.hosting.v1.SiteR\x04site\"F\n" +
-	"\x18UpgradeCatalogAppRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
+	"\x04site\x18\x01 \x01(\v2\x1a.innkeeper.hosting.v1.SiteR\x04site\"L\n" +
+	"\x18UpgradeCatalogAppRequest\x12\x14\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x04R\x02id\x12\x1a\n" +
 	"\brevision\x18\x02 \x01(\rR\brevision\"Q\n" +
 	"\x19UpgradeCatalogAppResponse\x124\n" +
 	"\x03app\x18\x01 \x01(\v2\".innkeeper.hosting.v1.ContainerAppR\x03app2\xb7\x04\n" +

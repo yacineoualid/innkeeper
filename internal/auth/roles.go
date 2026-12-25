@@ -7,15 +7,21 @@ import "slices"
 // Permissions that API methods can require with the
 // (innkeeper.options.v1.permission) option (ADR-0010).
 const (
-	PermStaffRead      = "staff.read"
-	PermStaffManage    = "staff.manage"
-	PermAuditRead      = "audit.read"
-	PermJobsRead       = "jobs.read"
-	PermJobsManage     = "jobs.manage"
-	PermNodesRead      = "nodes.read"
-	PermNodesManage    = "nodes.manage"
-	PermHostingRead    = "hosting.read"
-	PermHostingManage  = "hosting.manage"
+	PermStaffRead   = "staff.read"
+	PermStaffManage = "staff.manage"
+	PermAuditRead   = "audit.read"
+	PermJobsRead    = "jobs.read"
+	PermJobsManage  = "jobs.manage"
+	PermNodesRead   = "nodes.read"
+	PermNodesManage = "nodes.manage"
+	// PermHostingRead and PermHostingManage are about what is in a project.
+	// Customers have them in their own projects (ADR-0034); staff in all.
+	PermHostingRead   = "hosting.read"
+	PermHostingManage = "hosting.manage"
+	// PermProjectsRead and PermProjectsManage are about the projects
+	// themselves, such as making and removing them, and are for staff.
+	PermProjectsRead   = "projects.read"
+	PermProjectsManage = "projects.manage"
 	PermSettingsRead   = "settings.read"
 	PermSettingsManage = "settings.manage"
 	// PermRecoveryKit is an owner's: the kit opens all backups, wherever they
@@ -27,7 +33,8 @@ const (
 // is refused, and the control plane does not start.
 var permissions = []string{
 	PermStaffRead, PermStaffManage, PermAuditRead, PermJobsRead, PermJobsManage, PermNodesRead, PermNodesManage,
-	PermHostingRead, PermHostingManage, PermSettingsRead, PermSettingsManage, PermRecoveryKit,
+	PermHostingRead, PermHostingManage, PermProjectsRead, PermProjectsManage,
+	PermSettingsRead, PermSettingsManage, PermRecoveryKit,
 }
 
 // KnownPermission reports whether p is a permission the control plane knows.
@@ -58,7 +65,8 @@ var roles = []Role{
 		Description: "Full control of the installation, including staff and roles.",
 		Permissions: []string{
 			PermStaffRead, PermStaffManage, PermAuditRead, PermJobsRead, PermJobsManage, PermNodesRead, PermNodesManage,
-			PermHostingRead, PermHostingManage, PermSettingsRead, PermSettingsManage, PermRecoveryKit,
+			PermHostingRead, PermHostingManage, PermProjectsRead, PermProjectsManage,
+			PermSettingsRead, PermSettingsManage, PermRecoveryKit,
 		},
 	},
 	{
@@ -67,27 +75,28 @@ var roles = []Role{
 		Description: "Runs servers, hosting and settings, and reads the audit log.",
 		Permissions: []string{
 			PermStaffRead, PermAuditRead, PermJobsRead, PermJobsManage, PermNodesRead, PermNodesManage,
-			PermHostingRead, PermHostingManage, PermSettingsRead, PermSettingsManage,
+			PermHostingRead, PermHostingManage, PermProjectsRead, PermProjectsManage,
+			PermSettingsRead, PermSettingsManage,
 		},
 	},
 	{
 		ID:          RoleBilling,
 		Name:        "Billing",
 		Description: "Handles customers, invoices and payments.",
-		Permissions: []string{PermStaffRead, PermHostingRead},
+		Permissions: []string{PermStaffRead, PermHostingRead, PermProjectsRead},
 	},
 	{
 		ID:          RoleSupport,
 		Name:        "Support",
 		Description: "Answers customers and looks after their services.",
-		Permissions: []string{PermStaffRead, PermNodesRead, PermHostingRead},
+		Permissions: []string{PermStaffRead, PermNodesRead, PermHostingRead, PermProjectsRead},
 	},
 	{
 		ID:          RoleAuditor,
 		Name:        "Auditor",
 		Description: "Reads the audit log, and changes nothing.",
 		Permissions: []string{
-			PermStaffRead, PermAuditRead, PermJobsRead, PermNodesRead, PermHostingRead, PermSettingsRead,
+			PermStaffRead, PermAuditRead, PermJobsRead, PermNodesRead, PermHostingRead, PermProjectsRead, PermSettingsRead,
 		},
 	},
 }
@@ -118,4 +127,45 @@ func RoleByID(id string) (Role, bool) {
 func grants(roleID, p string) bool {
 	r, ok := RoleByID(roleID)
 	return ok && slices.Contains(r.Permissions, p)
+}
+
+// Roles of people in a customer, or in one project (ADR-0034). The ID of the
+// first is that of the staff's owner too: what a role grants depends on where
+// somebody has it.
+const (
+	CustomerOwner    = "owner"
+	CustomerMember   = "member"
+	CustomerReadOnly = "read_only"
+)
+
+// customerRoles are the built-in roles of a customer's people, from most to
+// least powerful. They hold in the customer's own projects.
+var customerRoles = []Role{
+	{
+		ID: CustomerOwner, Name: "Owner",
+		Description: "Sees and changes all of the customer's projects, and says who may.",
+		Permissions: []string{PermHostingRead, PermHostingManage},
+	},
+	{
+		ID: CustomerMember, Name: "Member",
+		Description: "Sees and changes all of the customer's projects.",
+		Permissions: []string{PermHostingRead, PermHostingManage},
+	},
+	{
+		ID: CustomerReadOnly, Name: "Read-only",
+		Description: "Sees the customer's projects, without files, secrets and terminals.",
+		Permissions: []string{PermHostingRead},
+	},
+}
+
+// customerGrants reports whether a role in a customer, or in one project,
+// grants permission p. Unknown roles grant nothing.
+func customerGrants(roleID, p string) bool {
+	return slices.ContainsFunc(customerRoles, func(r Role) bool { return r.ID == roleID && slices.Contains(r.Permissions, p) })
+}
+
+// forCustomers reports whether some customer's role grants permission p, so
+// that people who are not on the staff can call a method that needs it.
+func forCustomers(p string) bool {
+	return slices.ContainsFunc(customerRoles, func(r Role) bool { return slices.Contains(r.Permissions, p) })
 }

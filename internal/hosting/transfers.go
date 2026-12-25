@@ -201,6 +201,10 @@ func (h fileHandler) SendUploadChunk(ctx context.Context, req *hostingv1.SendUpl
 	if !ok {
 		return nil, errNoUpload
 	}
+	if !h.s.mayManage(ctx, p, u.target.a.ID) {
+		ups.stop(u)
+		return nil, errNoUpload
+	}
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	if u.stopped.Load() {

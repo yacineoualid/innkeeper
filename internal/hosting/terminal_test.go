@@ -7,6 +7,7 @@ import (
 	"io"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -255,5 +256,72 @@ func TestTerminalService(t *testing.T) {
 	h.svc.terms.mu.Unlock()
 	if n != 0 {
 		t.Errorf("%d places taken", n)
+	}
+}
+
+// changing is an auth.Access whose answers change while something is open.
+type changing struct {
+	auth.StaffOnly
+	may, still atomic.Bool
+}
+
+func (c *changing) May(context.Context, *auth.Principal, uuid.UUID, string) (bool, error) {
+	return c.may.Load(), nil
+}
+
+func (c *changing) Still(context.Context, *auth.Principal, uuid.UUID, string) (bool, error) {
+	return c.still.Load(), nil
+}
+
+// TestAccessEnds: what somebody has open in a project ends when their access
+// does (ADR-0034).
+func TestAccessEnds(t *testing.T) {
+	defer func(d time.Duration) { watchEvery = d }(watchEvery)
+	watchEvery = 20 * time.Millisecond
+	h := newHarness(t)
+	terms, files := terminalHandler{h.svc}, fileHandler{h.svc}
+	h.addNode("main", time.Second, "web")
+	alice := h.mustCreate("alice", "")
+	h.sync()
+	fake := newFakeFiles(h)
+	access := &changing{}
+	access.may.Store(true)
+	access.still.Store(true)
+	h.svc.cfg.Access = access
+
+	upload, err := files.StartUpload(h.owner, &hostingv1.StartUploadRequest{ProjectId: alice.GetId(), Path: "a", Size: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sending := fake.tunnels[0]
+	h.svc.tunnels = func(context.Context, uuid.UUID, *agentv1.AgentRequest, time.Duration) (terminalTunnel, *agentv1.AgentResponse, error) {
+		return newFakeTermTunnel(), &agentv1.AgentResponse{Result: &agentv1.AgentResponse_OpenTerminal{OpenTerminal: &agentv1.OpenTerminalResponse{}}}, nil
+	}
+	term := openTerm(h, h.owner, alice.GetId())
+	id := term.next(t).GetSessionId()
+	if _, err := terms.SendTerminalInput(h.owner, &hostingv1.SendTerminalInputRequest{SessionId: id, Data: []byte("ls")}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Nothing that they send is taken from then on.
+	access.may.Store(false)
+	if _, err := terms.SendTerminalInput(h.owner, &hostingv1.SendTerminalInputRequest{SessionId: id, Data: []byte("ls")}); codeOf(err) != connect.CodeNotFound {
+		t.Errorf("typed without access: %v", err)
+	}
+	if _, err := files.SendUploadChunk(h.owner, &hostingv1.SendUploadChunkRequest{UploadId: upload.GetUploadId(), Data: []byte("x")}); codeOf(err) != connect.CodeNotFound {
+		t.Errorf("uploaded without access: %v", err)
+	}
+	select {
+	case <-sending.closed:
+	default:
+		t.Error("the upload stayed open")
+	}
+	// And the terminal shows nothing more.
+	access.still.Store(false)
+	if r := term.next(t); !r.GetEnded() || !strings.Contains(r.GetReason(), "cannot manage this project") {
+		t.Errorf("the terminal went on: %v", r)
+	}
+	if err := <-term.done; err != nil {
+		t.Error(err)
 	}
 }

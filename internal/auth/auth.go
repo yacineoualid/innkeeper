@@ -86,6 +86,8 @@ type Rule struct {
 	Access     optionsv1.Access
 	Permission string
 	StepUp     bool
+	// Own is whether the method answers only about what its caller may see.
+	Own bool
 }
 
 // RuleOf returns the access rule of the method md.
@@ -98,6 +100,7 @@ func RuleOf(md protoreflect.MethodDescriptor) Rule {
 	r.Access, _ = proto.GetExtension(opts, optionsv1.E_Access).(optionsv1.Access)
 	r.Permission, _ = proto.GetExtension(opts, optionsv1.E_Permission).(string)
 	r.StepUp, _ = proto.GetExtension(opts, optionsv1.E_StepUp).(bool)
+	r.Own, _ = proto.GetExtension(opts, optionsv1.E_Own).(bool)
 	return r
 }
 
@@ -126,7 +129,20 @@ func (r Rule) Check() error {
 	default:
 		return fmt.Errorf("unknown access value %d", r.Access)
 	}
+	if r.Own && !forCustomers(r.Permission) {
+		return errors.New("own is for methods that need a permission which customers can have")
+	}
 	return nil
+}
+
+// checkProject reports why a call by somebody who is not on the staff cannot
+// be checked, or nil if it can, or if none can make it. request is the type of
+// the method's request.
+func (r Rule) checkProject(request protoreflect.MessageDescriptor) error {
+	if r.Permission == "" || !forCustomers(r.Permission) {
+		return nil
+	}
+	return checkNames(request, r.Own)
 }
 
 // CheckRules checks the access rule of every Innkeeper method in files, so
@@ -143,7 +159,8 @@ func CheckRules(files *protoregistry.Files) error {
 			methods := services.Get(i).Methods()
 			for j := range methods.Len() {
 				md := methods.Get(j)
-				if err := RuleOf(md).Check(); err != nil {
+				r := RuleOf(md)
+				if err := errors.Join(r.Check(), r.checkProject(md.Input())); err != nil {
 					errs = append(errs, fmt.Errorf("%s: %w", md.FullName(), err))
 				}
 			}
@@ -164,18 +181,37 @@ func StepUpError() error {
 	return err.WithDetail(detail)
 }
 
+// Checks is what the interceptor needs to check a call.
+type Checks struct {
+	// Authenticator finds who calls. With nil, nobody is signed in, so only
+	// public methods work.
+	Authenticator Authenticator
+	// Access knows whose project is whose. With nil, only staff have projects.
+	Access Access
+	// Public, when not nil, caps anonymous calls to public methods per client
+	// address.
+	Public *Limiter
+	// People, when not nil, caps the calls of each person who is not on the
+	// staff. Those about something that they have open, such as a terminal or
+	// an upload, have limits of their own and are not counted.
+	People *Limiter
+	Log    *slog.Logger
+}
+
 // NewInterceptor returns a server interceptor that authenticates every call
-// with a and enforces the method's access rule. With a nil Authenticator
-// nobody is signed in, so only public methods work.
-//
-// limit, when not nil, caps anonymous calls to public methods per client
-// address. Signed-in calls are not counted.
-func NewInterceptor(a Authenticator, limit *Limiter, log *slog.Logger) connect.ServerInterceptor {
+// and enforces the method's access rule.
+func NewInterceptor(c Checks) connect.ServerInterceptor {
+	a, limit, log := c.Authenticator, c.Public, c.Log
+	projects := &projectChecks{access: c.Access, log: log}
+	if projects.access == nil {
+		projects.access = StaffOnly{}
+	}
 	return func(next connect.ServerFunc) connect.ServerFunc {
 		return func(ctx context.Context, spec connect.Spec, stream connect.ServerStream) error {
 			var rule Rule
+			var request protoreflect.MessageDescriptor
 			if md, ok := spec.Schema.(protoreflect.MethodDescriptor); ok {
-				rule = RuleOf(md)
+				rule, request = RuleOf(md), md.Input()
 			}
 			if err := rule.Check(); err != nil {
 				log.ErrorContext(ctx, "method has no valid access rule", "procedure", spec.Procedure, "error", err)
@@ -213,13 +249,25 @@ func NewInterceptor(a Authenticator, limit *Limiter, log *slog.Logger) connect.S
 			}
 			if !public {
 				p, ok := PrincipalFrom(ctx)
-				switch {
-				case !ok:
+				if !ok {
 					return connect.NewError(connect.CodeUnauthenticated, "sign in to continue")
-				case rule.Permission != "" && !p.Can(rule.Permission):
-					return connect.NewError(connect.CodePermissionDenied, "your role does not allow this")
-				case rule.StepUp && !p.RecentlyVerified:
+				}
+				if p.Role == "" && c.People != nil && !projects.openThing(request) {
+					if ok, wait := c.People.AllowPerson(p.UserID); !ok {
+						log.WarnContext(ctx, "a person calls too often", "procedure", spec.Procedure, "user", p.UserID)
+						return tooMany(ctx, wait, "too many requests; wait a moment and try again")
+					}
+				}
+				inProject := rule.Permission != "" && !p.Can(rule.Permission)
+				if inProject && !projects.can(ctx, spec.Procedure, rule, request) {
+					return errNotRole
+				}
+				if rule.StepUp && !p.RecentlyVerified {
 					return StepUpError()
+				}
+				if inProject {
+					// Whose project it is about, the request says.
+					stream = &projectStream{ServerStream: stream, ctx: ctx, rule: rule, person: p, checks: projects}
 				}
 			}
 			return next(ctx, spec, stream)
@@ -247,10 +295,13 @@ func PeerAddr(ctx context.Context) netip.Addr {
 // RateLimitError is the error for a call over the limit. A Retry-After
 // header tells clients how many seconds to wait.
 func RateLimitError(ctx context.Context, wait time.Duration) error {
+	return tooMany(ctx, wait, "too many requests from your address; wait a moment and try again")
+}
+
+func tooMany(ctx context.Context, wait time.Duration, msg string) error {
 	if info, ok := connect.CallInfoForServerContext(ctx); ok {
 		seconds := max(1, int(math.Ceil(wait.Seconds())))
 		info.ResponseHeader().Set("Retry-After", strconv.Itoa(seconds))
 	}
-	return connect.NewError(connect.CodeResourceExhausted,
-		"too many requests from your address; wait a moment and try again")
+	return connect.NewError(connect.CodeResourceExhausted, msg)
 }

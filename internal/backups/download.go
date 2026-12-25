@@ -33,7 +33,7 @@ const DownloadPath = "/backups/download/"
 
 // part is what a link is for.
 type part struct {
-	backup uuid.UUID
+	backup, project uuid.UUID
 	// path is a file or a folder in the backup, and base its name; or engine
 	// and base are a database's.
 	path, engine, base string
@@ -104,7 +104,7 @@ func (s *Service) CreateBackupDownload(ctx context.Context, req *backupv1.Create
 		}); err != nil {
 			return err
 		}
-		want.backup = id
+		want.backup, want.project = id, b.AccountID
 		url, expires, err := s.links.Add(p, want)
 		out.Url, out.ExpiresAt = url, timestamppb.New(expires)
 		return err

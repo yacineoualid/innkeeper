@@ -1,0 +1,404 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package auth
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"strings"
+	"sync"
+	"time"
+
+	"connectrpc.com/connect/v2"
+	"github.com/google/uuid"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
+	"google.golang.org/protobuf/types/descriptorpb"
+
+	optionsv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/options/v1"
+)
+
+// Whose project a call is about (ADR-0034). People who are not on the staff
+// have their permissions in their own projects only. The contract says of each
+// ID in a request what it belongs to; before a method runs, the interceptor
+// finds the project of everything that the request names.
+
+// Access knows whose project is whose; package access has one.
+type Access interface {
+	// ProjectOf returns the project that has a thing, or false if there is no
+	// such thing.
+	ProjectOf(ctx context.Context, kind optionsv1.Names, id uuid.UUID) (uuid.UUID, bool, error)
+	// May reports whether p has a permission in a project, from a role on the
+	// staff, in the customer that has the project, or in the project itself.
+	May(ctx context.Context, p *Principal, project uuid.UUID, permission string) (bool, error)
+	// Still reports whether what p has open in a project may go on: p's session
+	// is still good, and May as of now.
+	Still(ctx context.Context, p *Principal, project uuid.UUID, permission string) (bool, error)
+}
+
+// WatchEvery is how often Watch looks.
+const WatchEvery = 10 * time.Second
+
+// maxUnknown is how many looks in a row may fail before Watch gives up: a
+// database that is restarted ends nobody's work.
+const maxUnknown = 3
+
+// Watch returns a channel that is closed once p may not go on with what they
+// have open in a project: their session ended, or their role there. It looks
+// every now and then until ctx ends.
+func Watch(ctx context.Context, a Access, every time.Duration, p *Principal, project uuid.UUID, permission string) <-chan struct{} {
+	ended := make(chan struct{})
+	go func() {
+		t := time.NewTicker(every)
+		defer t.Stop()
+		unknown := 0
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+			}
+			ok, err := a.Still(ctx, p, project, permission)
+			switch {
+			case ctx.Err() != nil:
+				return
+			case err != nil:
+				unknown++
+			case ok:
+				unknown = 0
+			}
+			if err == nil && !ok || unknown >= maxUnknown {
+				close(ended)
+				return
+			}
+		}
+	}()
+	return ended
+}
+
+// StaffOnly is the Access of an installation without customers: whoever has a
+// permission has it in every project.
+type StaffOnly struct{}
+
+// ProjectOf implements Access.
+func (StaffOnly) ProjectOf(context.Context, optionsv1.Names, uuid.UUID) (uuid.UUID, bool, error) {
+	return uuid.Nil, false, nil
+}
+
+// May implements Access.
+func (StaffOnly) May(_ context.Context, p *Principal, _ uuid.UUID, permission string) (bool, error) {
+	return p.Can(permission), nil
+}
+
+// Still implements Access.
+func (StaffOnly) Still(_ context.Context, p *Principal, _ uuid.UUID, permission string) (bool, error) {
+	return p.Can(permission), nil
+}
+
+// CustomerCan reports whether a role in a customer, or in one project, grants
+// a permission in its projects.
+func CustomerCan(role, permission string) bool { return customerGrants(role, permission) }
+
+var (
+	errNotYours = connect.NewError(connect.CodeNotFound, "there is no such thing, or it is not yours")
+	errNotRole  = connect.NewError(connect.CodePermissionDenied, "your role does not allow this")
+)
+
+// named is a thing that a request names.
+type named struct {
+	kind optionsv1.Names
+	id   string
+}
+
+// namesOf returns what the field's ID belongs to, as the contract says.
+func namesOf(fd protoreflect.FieldDescriptor) optionsv1.Names {
+	opts, ok := fd.Options().(*descriptorpb.FieldOptions)
+	if !ok || opts == nil {
+		return optionsv1.Names_NAMES_UNSPECIFIED
+	}
+	n, _ := proto.GetExtension(opts, optionsv1.E_Names).(optionsv1.Names)
+	return n
+}
+
+// isID reports whether a field holds an ID, going by its name.
+func isID(fd protoreflect.FieldDescriptor) bool {
+	n := string(fd.Name())
+	return fd.Kind() == protoreflect.StringKind && (n == "id" || strings.HasSuffix(n, "_id") || strings.HasSuffix(n, "_ids"))
+}
+
+// namedIn returns everything that a message names, wherever in it.
+func namedIn(m protoreflect.Message, out []named) []named {
+	m.Range(func(fd protoreflect.FieldDescriptor, v protoreflect.Value) bool {
+		value := fd
+		if fd.IsMap() {
+			value = fd.MapValue()
+		}
+		kind := namesOf(fd)
+		one := func(v protoreflect.Value) {
+			switch {
+			case value.Message() != nil:
+				out = namedIn(v.Message(), out)
+			case kind != optionsv1.Names_NAMES_UNSPECIFIED:
+				out = append(out, named{kind, v.String()})
+			}
+		}
+		switch {
+		case fd.IsList():
+			for i := range v.List().Len() {
+				one(v.List().Get(i))
+			}
+		case fd.IsMap():
+			v.Map().Range(func(_ protoreflect.MapKey, v protoreflect.Value) bool { one(v); return true })
+		default:
+			one(v)
+		}
+		return true
+	})
+	return out
+}
+
+// checkNames reports why a request's type does not say whose project it is
+// about, or nil if it does.
+func checkNames(md protoreflect.MessageDescriptor, own bool) error {
+	var errs []error
+	names := false
+	seen := map[protoreflect.FullName]bool{}
+	var walk func(protoreflect.MessageDescriptor)
+	walk = func(md protoreflect.MessageDescriptor) {
+		if seen[md.FullName()] {
+			return
+		}
+		seen[md.FullName()] = true
+		for i := range md.Fields().Len() {
+			fd := md.Fields().Get(i)
+			switch n := namesOf(fd); {
+			case fd.IsMap():
+				if m := fd.MapValue().Message(); m != nil {
+					walk(m)
+				}
+			case fd.Message() != nil:
+				walk(fd.Message())
+			case n == optionsv1.Names_NAMES_UNSPECIFIED:
+				if isID(fd) {
+					errs = append(errs, fmt.Errorf("%s has an ID and does not say what it names", fd.FullName()))
+				}
+			case fd.Kind() != protoreflect.StringKind:
+				errs = append(errs, fmt.Errorf("%s names something, but is not a string", fd.FullName()))
+			case n != optionsv1.Names_NAMES_PART && n != optionsv1.Names_NAMES_PUBLIC && n != optionsv1.Names_NAMES_STAFF:
+				names = true
+			}
+		}
+	}
+	walk(md)
+	if !names && !own && len(errs) == 0 {
+		return errors.New("it names no project and nothing in one: set the option own, or a permission that only staff have")
+	}
+	return errors.Join(errs...)
+}
+
+// inProject checks a request of somebody who is not let in by a role on the
+// staff: all that it names is in one project, in which they have the method's
+// permission.
+func (r Rule) inProject(ctx context.Context, a Access, p *Principal, m proto.Message) error {
+	// What is not theirs does not exist, for whoever cannot see all projects.
+	refused := errNotYours
+	if p.Can(PermHostingRead) {
+		refused = errNotRole
+	}
+	var project uuid.UUID
+	own := false
+	for _, n := range namedIn(m.ProtoReflect(), nil) {
+		switch n.kind {
+		case optionsv1.Names_NAMES_PART, optionsv1.Names_NAMES_PUBLIC:
+			continue
+		case optionsv1.Names_NAMES_OWN:
+			own = true
+			continue
+		}
+		id, err := uuid.Parse(n.id)
+		if err != nil {
+			return refused
+		}
+		of, ok, err := a.ProjectOf(ctx, n.kind, id)
+		if err != nil {
+			return err
+		}
+		if !ok || project != uuid.Nil && of != project {
+			return refused
+		}
+		project = of
+	}
+	if project == uuid.Nil {
+		if own || r.Own {
+			return nil
+		}
+		return errNotRole
+	}
+	switch ok, err := a.May(ctx, p, project, r.Permission); {
+	case err != nil:
+		return err
+	case ok:
+		return nil
+	}
+	// Whoever sees the project may know that their role is the reason.
+	if ok, err := a.May(ctx, p, project, PermHostingRead); err != nil {
+		return err
+	} else if ok {
+		return errNotRole
+	}
+	return refused
+}
+
+// projectChecks checks the calls of those who are not let in by a role on the
+// staff.
+type projectChecks struct {
+	access Access
+	log    *slog.Logger
+	// What the contract says of a type of message does not change: requests
+	// that cannot be checked, requests about something that the caller has open,
+	// and answers with fields for staff.
+	unchecked, open, staff sync.Map
+}
+
+// remember returns what f says of a type of message, which it is asked once.
+func remember(m *sync.Map, md protoreflect.MessageDescriptor, f func() bool) bool {
+	if v, ok := m.Load(md.FullName()); ok {
+		return v.(bool) //nolint:forcetypeassert // only bools are stored
+	}
+	v := f()
+	m.Store(md.FullName(), v)
+	return v
+}
+
+// can reports whether a method can be called at all by somebody who is not let
+// in by a role on the staff.
+func (c *projectChecks) can(ctx context.Context, procedure string, r Rule, request protoreflect.MessageDescriptor) bool {
+	return forCustomers(r.Permission) && !remember(&c.unchecked, request, func() bool {
+		err := r.checkProject(request)
+		if err != nil {
+			c.log.ErrorContext(ctx, "method does not say whose project it is about", "procedure", procedure, "error", err)
+		}
+		return err != nil
+	})
+}
+
+// openThing reports whether a method is about something that its caller has
+// open, such as a terminal.
+func (c *projectChecks) openThing(request protoreflect.MessageDescriptor) bool {
+	return remember(&c.open, request, func() bool {
+		for i := range request.Fields().Len() {
+			if namesOf(request.Fields().Get(i)) == optionsv1.Names_NAMES_OWN {
+				return true
+			}
+		}
+		return false
+	})
+}
+
+// projectStream is a call of somebody who is not let in by a role on the
+// staff. The method gets a request only once it was checked, and what it
+// answers leaves without the fields that are for staff.
+type projectStream struct {
+	connect.ServerStream
+	ctx    context.Context //nolint:containedctx // of the call that the stream belongs to
+	rule   Rule
+	person *Principal
+	checks *projectChecks
+}
+
+func (s *projectStream) Receive(msg any) error {
+	if err := s.ServerStream.Receive(msg); err != nil {
+		return err
+	}
+	m, ok := msg.(proto.Message)
+	if !ok {
+		return errNotRole
+	}
+	err := s.rule.inProject(s.ctx, s.checks.access, s.person, m)
+	if err == nil {
+		return nil
+	}
+	proto.Reset(m)
+	var known *connect.Error
+	if errors.As(err, &known) {
+		return err
+	}
+	s.checks.log.ErrorContext(s.ctx, "could not find out whose project a call is about", "error", err)
+	return connect.NewError(connect.CodeUnavailable, "your access could not be checked; try again")
+}
+
+func (s *projectStream) Send(msg any) error {
+	if s.person.Role != "" {
+		return s.ServerStream.Send(msg)
+	}
+	m, ok := msg.(proto.Message)
+	if !ok {
+		return errNotRole
+	}
+	md := m.ProtoReflect().Descriptor()
+	if remember(&s.checks.staff, md, func() bool { return hasStaffFields(md, nil) }) {
+		// The method may have kept its answer.
+		m = proto.Clone(m)
+		emptyStaffFields(m.ProtoReflect())
+	}
+	return s.ServerStream.Send(m)
+}
+
+// staffOnly reports whether only staff get a field.
+func staffOnly(fd protoreflect.FieldDescriptor) bool {
+	opts, ok := fd.Options().(*descriptorpb.FieldOptions)
+	if !ok || opts == nil {
+		return false
+	}
+	v, _ := proto.GetExtension(opts, optionsv1.E_StaffOnly).(bool)
+	return v
+}
+
+// hasStaffFields reports whether a message can have a field that is for staff,
+// itself or in one inside it.
+func hasStaffFields(md protoreflect.MessageDescriptor, seen map[protoreflect.FullName]bool) bool {
+	if seen == nil {
+		seen = map[protoreflect.FullName]bool{}
+	}
+	if seen[md.FullName()] {
+		return false
+	}
+	seen[md.FullName()] = true
+	for i := range md.Fields().Len() {
+		fd := md.Fields().Get(i)
+		if staffOnly(fd) {
+			return true
+		}
+		if fd.IsMap() {
+			fd = fd.MapValue()
+		}
+		if m := fd.Message(); m != nil && hasStaffFields(m, seen) {
+			return true
+		}
+	}
+	return false
+}
+
+// emptyStaffFields empties the fields that are for staff.
+func emptyStaffFields(m protoreflect.Message) {
+	m.Range(func(fd protoreflect.FieldDescriptor, v protoreflect.Value) bool {
+		switch {
+		case staffOnly(fd):
+			m.Clear(fd)
+		case fd.IsMap() && fd.MapValue().Message() != nil:
+			v.Map().Range(func(_ protoreflect.MapKey, v protoreflect.Value) bool {
+				emptyStaffFields(v.Message())
+				return true
+			})
+		case fd.IsList() && fd.Message() != nil:
+			for i := range v.List().Len() {
+				emptyStaffFields(v.List().Get(i).Message())
+			}
+		case !fd.IsMap() && !fd.IsList() && fd.Message() != nil:
+			emptyStaffFields(v.Message())
+		}
+		return true
+	})
+}

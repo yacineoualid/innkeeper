@@ -1,0 +1,42 @@
+-- SPDX-License-Identifier: AGPL-3.0-only
+-- Whose project is whose (ADR-0034).
+
+-- name: ProjectOf :one
+-- The project that has a thing of the given kind.
+SELECT a.id FROM hosting_accounts a WHERE @kind::text = 'project' AND a.id = @id::uuid
+UNION ALL
+SELECT t.account_id FROM sites t WHERE @kind = 'site' AND t.id = @id
+UNION ALL
+SELECT t.account_id FROM processes t WHERE @kind = 'process' AND t.id = @id
+UNION ALL
+SELECT t.account_id FROM container_apps t WHERE @kind = 'container_app' AND t.id = @id
+UNION ALL
+SELECT t.account_id FROM databases t WHERE @kind = 'database' AND t.id = @id
+UNION ALL
+SELECT t.account_id FROM database_users t WHERE @kind = 'database_user' AND t.id = @id
+UNION ALL
+SELECT t.account_id FROM ssh_keys t WHERE @kind = 'ssh_key' AND t.id = @id
+UNION ALL
+SELECT t.account_id FROM backups t WHERE @kind = 'backup' AND t.id = @id AND t.account_id IS NOT NULL;
+
+-- name: RolesInProject :many
+-- What lets a person into a project: a role in the customer that has it, and
+-- one in the project itself.
+SELECT m.role, true AS in_customer FROM hosting_accounts a
+JOIN memberships m ON m.organization_id = a.customer_id AND m.user_id = @user_id
+WHERE a.id = @account_id
+UNION ALL
+SELECT p.role, false AS in_customer FROM project_members p
+WHERE p.account_id = @account_id AND p.user_id = @user_id;
+
+-- name: GetSessionNow :one
+-- As GetActiveSession, for a session that somebody has something open in.
+SELECT s.id, s.user_id, u.email, u.name, s.verified_at,
+    COALESCE((
+        SELECT m.role FROM memberships m
+        JOIN organizations o ON o.id = m.organization_id AND o.kind = 'host'
+        WHERE m.user_id = u.id
+    ), '')::text AS host_role
+FROM sessions s
+JOIN users u ON u.id = s.user_id
+WHERE s.id = @id AND s.revoked_at IS NULL AND s.expires_at > @now AND u.disabled_at IS NULL;

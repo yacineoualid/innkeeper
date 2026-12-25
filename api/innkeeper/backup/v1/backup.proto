@@ -61,7 +61,7 @@ service BackupService {
   // kept, those that were removed last first.
   rpc ListRemovedProjects(ListRemovedProjectsRequest) returns (ListRemovedProjectsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
-    option (innkeeper.options.v1.permission) = "hosting.read";
+    option (innkeeper.options.v1.permission) = "projects.read";
   }
   // RestoreProject brings a removed project back on its server, as it was, with
   // the data of its newest backup; or tries that again for one whose data could
@@ -69,24 +69,24 @@ service BackupService {
   // and nothing of it runs. It fails with FailedPrecondition, and says why, if
   // the project cannot come back, such as when another one has its name.
   rpc RestoreProject(RestoreProjectRequest) returns (RestoreProjectResponse) {
-    option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.permission) = "projects.manage";
   }
   // ReleaseProject opens a project's sites and has it run although its data
   // could not all be put back.
   rpc ReleaseProject(ReleaseProjectRequest) returns (ReleaseProjectResponse) {
-    option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.permission) = "projects.manage";
   }
   // DeleteRemovedProject deletes the backups of a removed project now, rather
   // than 30 days after it was removed. Nothing of it can be brought back then.
   rpc DeleteRemovedProject(DeleteRemovedProjectRequest) returns (DeleteRemovedProjectResponse) {
-    option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.permission) = "projects.manage";
     option (innkeeper.options.v1.step_up) = true;
   }
   // ListBackupProblems returns what is wrong with the projects' backups, as the
   // emails to owners and system administrators say it.
   rpc ListBackupProblems(ListBackupProblemsRequest) returns (ListBackupProblemsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
-    option (innkeeper.options.v1.permission) = "hosting.read";
+    option (innkeeper.options.v1.permission) = "projects.read";
   }
   // GetOwnBackup returns how Innkeeper itself is backed up, and whether
   // anybody has the recovery kit.
@@ -116,7 +116,7 @@ service BackupService {
 
 message ListBackupsRequest {
   // The project's hosting account.
-  string account_id = 1;
+  string account_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
 }
 
 message ListBackupsResponse {
@@ -169,7 +169,7 @@ message RemovedProject {
 }
 
 message RestoreProjectRequest {
-  string account_id = 1;
+  string account_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
 }
 
 message RestoreProjectResponse {
@@ -179,13 +179,13 @@ message RestoreProjectResponse {
 }
 
 message ReleaseProjectRequest {
-  string account_id = 1;
+  string account_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
 }
 
 message ReleaseProjectResponse {}
 
 message DeleteRemovedProjectRequest {
-  string account_id = 1;
+  string account_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
 }
 
 message DeleteRemovedProjectResponse {}
@@ -268,7 +268,7 @@ enum BackupProblemKind {
 }
 
 message StartBackupRequest {
-  string account_id = 1;
+  string account_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
 }
 
 message StartBackupResponse {
@@ -276,7 +276,7 @@ message StartBackupResponse {
 }
 
 message SetNightlyBackupsRequest {
-  string account_id = 1;
+  string account_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
   bool nightly = 2;
 }
 
@@ -307,7 +307,7 @@ message Backup {
   // Why it failed, or what is missing from it, as sentences.
   string problem = 10;
   // Where it is, as BackupPlace.name.
-  string place = 11;
+  string place = 11 [(innkeeper.options.v1.staff_only) = true];
   // The project's programs could not be paused while its files were read, or
   // not to the end. A file that was written to just then may be damaged in it.
   bool while_running = 12;
@@ -343,7 +343,7 @@ enum BackupState {
 // BackupPlace is where backups go.
 message BackupPlace {
   // The directory, or the bucket with its host, for people.
-  string name = 1;
+  string name = 1 [(innkeeper.options.v1.staff_only) = true];
   // It is a directory on the disk that has the projects. It does not help
   // when the server is lost.
   bool same_disk = 2;
@@ -360,7 +360,7 @@ enum OldVersions {
 }
 
 message ListBackupFilesRequest {
-  string backup_id = 1;
+  string backup_id = 1 [(innkeeper.options.v1.names) = NAMES_BACKUP];
   // A folder, as its path from the project's home; "" for the home.
   string path = 2;
 }
@@ -392,7 +392,7 @@ enum BackupFileType {
 }
 
 message ListBackupDatabasesRequest {
-  string backup_id = 1;
+  string backup_id = 1 [(innkeeper.options.v1.names) = NAMES_BACKUP];
 }
 
 message ListBackupDatabasesResponse {
@@ -412,7 +412,7 @@ message BackupDatabase {
 }
 
 message ListBackupContainerAppsRequest {
-  string backup_id = 1;
+  string backup_id = 1 [(innkeeper.options.v1.names) = NAMES_BACKUP];
 }
 
 message ListBackupContainerAppsResponse {
@@ -434,7 +434,7 @@ message BackupVolume {
 }
 
 message CreateBackupDownloadRequest {
-  string backup_id = 1;
+  string backup_id = 1 [(innkeeper.options.v1.names) = NAMES_BACKUP];
   oneof part {
     // A file or a folder, as its path from the home; "" for all of the home.
     string file = 2;
@@ -461,7 +461,7 @@ message CreateBackupDownloadResponse {
 }
 
 message RestoreBackupRequest {
-  string backup_id = 1;
+  string backup_id = 1 [(innkeeper.options.v1.names) = NAMES_BACKUP];
   repeated RestoreItem items = 2;
   // In the place of what is there. Otherwise, files and container apps' data go
   // into a new folder in the home, and each database into a new one.

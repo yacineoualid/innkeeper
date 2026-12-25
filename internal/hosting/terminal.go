@@ -45,6 +45,9 @@ var (
 	// terminalMaxAge one open for that long. Tests shorten them.
 	terminalIdle   = 30 * time.Minute
 	terminalMaxAge = 12 * time.Hour
+	// watchEvery is how often an open terminal looks whether its person may
+	// still manage the project. Tests shorten it.
+	watchEvery = auth.WatchEvery
 )
 
 var errNoTerminal = connect.NewError(connect.CodeNotFound, "no terminal of yours has this ID; it may have closed")
@@ -73,9 +76,11 @@ func nodeTunnels(n *nodes.Service) tunnelOpener {
 
 // terminalSession is an open terminal.
 type terminalSession struct {
-	id     string
-	user   uuid.UUID
-	tunnel terminalTunnel
+	id   string
+	user uuid.UUID
+	// project is where the shell runs.
+	project uuid.UUID
+	tunnel  terminalTunnel
 	// typed nudges the session's idle timer.
 	typed chan struct{}
 }
@@ -134,6 +139,16 @@ func (t *terminalSessions) mine(id string, user uuid.UUID) (*terminalSession, bo
 	return s, true
 }
 
+// mayManage reports whether p may manage a project now, in which they have
+// something open since before.
+func (s *Service) mayManage(ctx context.Context, p *auth.Principal, project uuid.UUID) bool {
+	ok, err := s.cfg.Access.May(ctx, p, project, auth.PermHostingManage)
+	if err != nil {
+		s.log.WarnContext(ctx, "could not find out whether somebody may go on in a project", "error", err)
+	}
+	return ok
+}
+
 type terminalHandler struct{ s *Service }
 
 var _ hostingv1connect.TerminalServiceHandler = terminalHandler{}
@@ -190,7 +205,7 @@ func (h terminalHandler) open(ctx context.Context, req *hostingv1.OpenTerminalRe
 	}
 	defer tun.Close()
 
-	sess := &terminalSession{id: newSessionID(), user: p.UserID, tunnel: tun, typed: make(chan struct{}, 1)}
+	sess := &terminalSession{id: newSessionID(), user: p.UserID, project: a.ID, tunnel: tun, typed: make(chan struct{}, 1)}
 	s.terms.add(sess)
 	defer s.terms.remove(sess.id)
 	ip := auth.PeerAddr(ctx)
@@ -198,7 +213,10 @@ func (h terminalHandler) open(ctx context.Context, req *hostingv1.OpenTerminalRe
 	if err := s.auditTerminal(ctx, audit.ActionTerminalOpened, p.UserID, ip, a, sess.id, nil); err != nil {
 		return err
 	}
-	reason := h.relay(ctx, send, sess)
+	watch, done := context.WithCancel(ctx)
+	defer done()
+	gone := auth.Watch(watch, s.cfg.Access, watchEvery, p, a.ID, auth.PermHostingManage)
+	reason := h.relay(ctx, send, sess, gone)
 	// The record of the end is written even though the caller has gone.
 	_ = s.auditTerminal(context.WithoutCancel(ctx), audit.ActionTerminalClosed, p.UserID, ip, a, sess.id, map[string]string{
 		"seconds": strconv.Itoa(int(s.cfg.Now().Sub(opened).Seconds())), "reason": reason,
@@ -206,9 +224,9 @@ func (h terminalHandler) open(ctx context.Context, req *hostingv1.OpenTerminalRe
 	return nil
 }
 
-// relay carries what the terminal shows to the browser until it ends, and
-// returns why it ended.
-func (h terminalHandler) relay(ctx context.Context, send func(*hostingv1.OpenTerminalResponse) error, sess *terminalSession) string {
+// relay carries what the terminal shows to the browser until it ends, or gone
+// is closed, and returns why it ended.
+func (h terminalHandler) relay(ctx context.Context, send func(*hostingv1.OpenTerminalResponse) error, sess *terminalSession, gone <-chan struct{}) string {
 	idleAfter, maxAgeAfter := terminalIdle, terminalMaxAge
 	if err := send(&hostingv1.OpenTerminalResponse{SessionId: sess.id}); err != nil {
 		return "the browser went"
@@ -256,6 +274,8 @@ func (h terminalHandler) relay(ctx context.Context, send func(*hostingv1.OpenTer
 			idle.Reset(idleAfter)
 		case <-idle.C:
 			return end("no input for 30 minutes")
+		case <-gone:
+			return end("you cannot manage this project any longer, or you signed out")
 		case <-maxAge.C:
 			return end("open for 12 hours")
 		case <-ctx.Done():
@@ -273,7 +293,7 @@ func (h terminalHandler) SendTerminalInput(ctx context.Context, req *hostingv1.S
 		return nil, connect.NewError(connect.CodeInvalidArgument, "send at most 64 KiB at a time")
 	}
 	sess, ok := h.s.terms.mine(req.GetSessionId(), p.UserID)
-	if !ok {
+	if !ok || !h.s.mayManage(ctx, p, sess.project) {
 		return nil, errNoTerminal
 	}
 	if len(req.GetData()) > 0 {
@@ -297,7 +317,7 @@ func (h terminalHandler) ResizeTerminal(ctx context.Context, req *hostingv1.Resi
 		return nil, err
 	}
 	sess, ok := h.s.terms.mine(req.GetSessionId(), p.UserID)
-	if !ok {
+	if !ok || !h.s.mayManage(ctx, p, sess.project) {
 		return nil, errNoTerminal
 	}
 	if err := sess.tunnel.Send(&agentv1.TunnelResponse{Size: &agentv1.TerminalSize{Cols: req.GetCols(), Rows: req.GetRows()}}); err != nil {

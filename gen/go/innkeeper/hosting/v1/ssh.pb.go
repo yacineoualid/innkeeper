@@ -523,26 +523,26 @@ const file_innkeeper_hosting_v1_ssh_proto_rawDesc = "" +
 	"\x04user\x18\x01 \x01(\tR\x04user\x12\x12\n" +
 	"\x04host\x18\x02 \x01(\tR\x04host\x12\x12\n" +
 	"\x04port\x18\x03 \x01(\rR\x04port\x12\x1b\n" +
-	"\thost_keys\x18\x04 \x03(\tR\bhostKeys\"N\n" +
-	"\x12ListSshKeysRequest\x12\x1d\n" +
+	"\thost_keys\x18\x04 \x03(\tR\bhostKeys\"Z\n" +
+	"\x12ListSshKeysRequest\x12#\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x19\n" +
-	"\badded_by\x18\x02 \x01(\tR\aaddedBy\"\x8c\x01\n" +
+	"project_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\x12\x1f\n" +
+	"\badded_by\x18\x02 \x01(\tB\x04\x98\xf4\x18\fR\aaddedBy\"\x8c\x01\n" +
 	"\x13ListSshKeysResponse\x120\n" +
 	"\x04keys\x18\x01 \x03(\v2\x1c.innkeeper.hosting.v1.SshKeyR\x04keys\x12C\n" +
 	"\n" +
 	"connection\x18\x02 \x01(\v2#.innkeeper.hosting.v1.SshConnectionR\n" +
-	"connection\"d\n" +
-	"\x10AddSshKeyRequest\x12\x1d\n" +
+	"connection\"j\n" +
+	"\x10AddSshKeyRequest\x12#\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x12\n" +
+	"project_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1d\n" +
 	"\n" +
 	"public_key\x18\x03 \x01(\tR\tpublicKey\"C\n" +
 	"\x11AddSshKeyResponse\x12.\n" +
-	"\x03key\x18\x01 \x01(\v2\x1c.innkeeper.hosting.v1.SshKeyR\x03key\"%\n" +
-	"\x13RemoveSshKeyRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"\x16\n" +
+	"\x03key\x18\x01 \x01(\v2\x1c.innkeeper.hosting.v1.SshKeyR\x03key\"+\n" +
+	"\x13RemoveSshKeyRequest\x12\x14\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\aR\x02id\"\x16\n" +
 	"\x14RemoveSshKeyResponse2\xf9\x02\n" +
 	"\rSshKeyService\x12w\n" +
 	"\vListSshKeys\x12(.innkeeper.hosting.v1.ListSshKeysRequest\x1a).innkeeper.hosting.v1.ListSshKeysResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12t\n" +

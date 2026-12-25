@@ -26,7 +26,8 @@ import { TerminalCard } from "./Terminal.tsx";
 
 /** A project, a section of it at a time: section is the last part of the address. */
 export function ProjectPage({ id, section }: { id: string; section?: string }) {
-  const canManage = can(useCurrentUser().data, Permission.HostingManage);
+  const me = useCurrentUser().data;
+  const canManage = can(me, Permission.HostingManage);
   const { data, error, isPending } = useQuery(
     HostingService.method.listAccounts,
     {},
@@ -63,7 +64,9 @@ export function ProjectPage({ id, section }: { id: string; section?: string }) {
         </div>
         {detail && !returning && <p className="text-sm text-fg-muted">{detail}</p>}
         <AlertNotices accountId={project.id} />
-        {returning && <ReturningProject projectId={project.id} canManage={canManage} />}
+        {returning && (
+          <ReturningProject projectId={project.id} canManage={can(me, Permission.ProjectsManage)} />
+        )}
       </div>
 
       <ProjectNav projectId={project.id} name={project.name} current={current} />

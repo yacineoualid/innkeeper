@@ -11,7 +11,7 @@ export const Route = createFileRoute("/console/accounts")({ component: AccountsP
 
 function AccountsPage() {
   const me = useCurrentUser().data;
-  const canManage = can(me, Permission.HostingManage);
+  const canManage = can(me, Permission.ProjectsManage);
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
@@ -22,7 +22,7 @@ function AccountsPage() {
           its sites, databases and apps.
         </p>
       </div>
-      {can(me, Permission.HostingRead) ? (
+      {can(me, Permission.ProjectsRead) ? (
         <>
           <AccountList canManage={canManage} />
           <RemovedProjects canManage={canManage} />

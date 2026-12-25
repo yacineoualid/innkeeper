@@ -263,7 +263,7 @@ message RegistryLogin {
 }
 
 message ListContainerAppsRequest {
-  string project_id = 1;
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
 }
 
 message ListContainerAppsResponse {
@@ -272,10 +272,10 @@ message ListContainerAppsResponse {
 }
 
 message CheckComposeFileRequest {
-  string project_id = 1;
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
   // The app that the file is for, whose saved variables count; "" for a new
   // one.
-  string app_id = 2;
+  string app_id = 2 [(innkeeper.options.v1.names) = NAMES_CONTAINER_APP];
   // At most 256 KiB.
   string file = 3;
   // Counted as set, or as removed, for this check only.
@@ -293,7 +293,7 @@ message CheckComposeFileResponse {
 }
 
 message CreateContainerAppRequest {
-  string project_id = 1;
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
   string name = 2;
   string file = 3;
   repeated VariableInput set_variables = 4;
@@ -304,7 +304,7 @@ message CreateContainerAppResponse {
 }
 
 message UpdateContainerAppRequest {
-  string id = 1;
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_CONTAINER_APP];
   string file = 2;
   // The app's other variables stay as they are.
   repeated VariableInput set_variables = 3;
@@ -316,7 +316,7 @@ message UpdateContainerAppResponse {
 }
 
 message RemoveContainerAppRequest {
-  string id = 1;
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_CONTAINER_APP];
   // Also deletes the data in its named volumes. Its folder in the home
   // stays either way.
   bool delete_volumes = 2;
@@ -329,7 +329,7 @@ message RemoveContainerAppRequest {
 message RemoveContainerAppResponse {}
 
 message StartContainerAppRequest {
-  string id = 1;
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_CONTAINER_APP];
 }
 
 // StartContainerAppResponse holds the changed app.
@@ -338,7 +338,7 @@ message StartContainerAppResponse {
 }
 
 message StopContainerAppRequest {
-  string id = 1;
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_CONTAINER_APP];
 }
 
 // StopContainerAppResponse holds the changed app.
@@ -347,7 +347,7 @@ message StopContainerAppResponse {
 }
 
 message RestartContainerAppRequest {
-  string id = 1;
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_CONTAINER_APP];
   // The service, by its name; "" for all of the app's.
   string service = 2;
 }
@@ -355,13 +355,13 @@ message RestartContainerAppRequest {
 message RestartContainerAppResponse {}
 
 message UpdateContainerImagesRequest {
-  string id = 1;
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_CONTAINER_APP];
 }
 
 message UpdateContainerImagesResponse {}
 
 message ReadContainerLogRequest {
-  string id = 1;
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_CONTAINER_APP];
   string service = 2;
   // How many lines from the end: 1 to 1000; 0 means 100.
   uint32 lines = 3;
@@ -376,7 +376,7 @@ message ReadContainerLogResponse {
 }
 
 message ReadVolumeSizesRequest {
-  string id = 1;
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_CONTAINER_APP];
 }
 
 // ReadVolumeSizesResponse holds the app's volumes that are on the server.
@@ -392,7 +392,7 @@ message VolumeSize {
 }
 
 message SetRegistryLoginRequest {
-  string project_id = 1;
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
   string server = 2;
   string username = 3;
   // A password or an access token, at most 4 KiB.
@@ -402,7 +402,7 @@ message SetRegistryLoginRequest {
 message SetRegistryLoginResponse {}
 
 message RemoveRegistryLoginRequest {
-  string project_id = 1;
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
   string server = 2;
 }
 

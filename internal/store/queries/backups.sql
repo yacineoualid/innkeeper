@@ -134,6 +134,7 @@ WHERE id = @id AND removed_at IS NULL AND nightly_backups <> @nightly;
 -- are sealed. TestProjectConfigurationHasEveryTable finds a table that is
 -- missing here.
 SELECT 'hosting_accounts'::text AS table_name, to_jsonb(t) AS content FROM hosting_accounts t WHERE t.id = @account_id
+UNION ALL SELECT 'project_members', to_jsonb(t) FROM project_members t WHERE t.account_id = @account_id
 UNION ALL SELECT 'ssh_keys', to_jsonb(t) FROM ssh_keys t WHERE t.account_id = @account_id
 UNION ALL SELECT 'databases', to_jsonb(t) FROM databases t WHERE t.account_id = @account_id AND t.removed_at IS NULL
 UNION ALL SELECT 'database_users', to_jsonb(t) FROM database_users t WHERE t.account_id = @account_id AND t.removed_at IS NULL

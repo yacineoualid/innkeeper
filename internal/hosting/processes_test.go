@@ -27,7 +27,7 @@ func TestProcessServiceRules(t *testing.T) {
 	methods := hostingv1.File_innkeeper_hosting_v1_processes_proto.Services().ByName("ProcessService").Methods()
 	tests := map[string]auth.Rule{
 		"ListProcesses":             {Permission: auth.PermHostingRead},
-		"PreviewSchedule":           {Permission: auth.PermHostingRead},
+		"PreviewSchedule":           {Permission: auth.PermHostingRead, Own: true},
 		"CreateProcess":             {Permission: auth.PermHostingManage},
 		"UpdateProcess":             {Permission: auth.PermHostingManage},
 		"RemoveProcess":             {Permission: auth.PermHostingManage},

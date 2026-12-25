@@ -65,9 +65,9 @@ message SshConnection {
 
 message ListSshKeysRequest {
   // One of the two.
-  string project_id = 1;
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
   // A person's user ID.
-  string added_by = 2;
+  string added_by = 2 [(innkeeper.options.v1.names) = NAMES_STAFF];
 }
 
 message ListSshKeysResponse {
@@ -77,7 +77,7 @@ message ListSshKeysResponse {
 }
 
 message AddSshKeyRequest {
-  string project_id = 1;
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
   // 1 to 64 characters, without control characters.
   string name = 2;
   // One public key, as in an authorized_keys file or a .pub file:
@@ -91,7 +91,7 @@ message AddSshKeyResponse {
 }
 
 message RemoveSshKeyRequest {
-  string id = 1;
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_SSH_KEY];
 }
 
 message RemoveSshKeyResponse {}

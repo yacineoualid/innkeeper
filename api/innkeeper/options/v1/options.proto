@@ -34,6 +34,49 @@ extend google.protobuf.MethodOptions {
   // Whether the caller must have used a passkey in the last 10 minutes, to
   // sign in or to confirm. For sensitive actions (ADR-0010).
   bool step_up = 51003;
+  // The method names nobody's things, and answers only about what its caller
+  // may see, such as a list of the caller's projects: the method itself sees
+  // to that. Without this, a method that names no project is for staff only
+  // (ADR-0034).
+  bool own = 51004;
+}
+
+// Names says what the ID in a request's field belongs to. The control plane
+// finds the project of everything that a request names, and refuses a request
+// about a project that its caller may not touch, or about more than one, before
+// the method runs (ADR-0034).
+enum Names {
+  // Not said: a method with such an ID is for staff only, and the control
+  // plane does not start.
+  NAMES_UNSPECIFIED = 0;
+  // A project: a hosting account.
+  NAMES_PROJECT = 1;
+  NAMES_SITE = 2;
+  NAMES_PROCESS = 3;
+  NAMES_CONTAINER_APP = 4;
+  NAMES_DATABASE = 5;
+  NAMES_DATABASE_USER = 6;
+  NAMES_SSH_KEY = 7;
+  NAMES_BACKUP = 8;
+  // Something that the caller has open, such as a terminal: the method finds
+  // it among the caller's own.
+  NAMES_OWN = 9;
+  // A part of something else that the request names, such as one run of a
+  // process: the method looks for it there.
+  NAMES_PART = 10;
+  // Something that is the same for everybody, such as an app of the catalogue.
+  NAMES_PUBLIC = 11;
+  // Something that only staff deal with, such as a server.
+  NAMES_STAFF = 12;
+}
+
+extend google.protobuf.FieldOptions {
+  // In a request: what the ID in this field belongs to. Every field with an ID
+  // has it, in methods that customers can call.
+  Names names = 51011;
+  // In an answer: only staff get this field. The control plane empties it in
+  // answers to others.
+  bool staff_only = 51012;
 }
 
 // StepUpRequired is an error detail. The call needs a recent passkey

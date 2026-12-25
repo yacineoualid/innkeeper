@@ -98,6 +98,7 @@ service ProcessService {
   rpc PreviewSchedule(PreviewScheduleRequest) returns (PreviewScheduleResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "hosting.read";
+    option (innkeeper.options.v1.own) = true;
   }
 }
 
@@ -213,7 +214,7 @@ message EnvironmentVariable {
 }
 
 message ListProcessesRequest {
-  string project_id = 1;
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
 }
 
 message ListProcessesResponse {
@@ -225,7 +226,7 @@ message ListProcessesResponse {
 }
 
 message CreateProcessRequest {
-  string project_id = 1;
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
   string name = 2;
   ProcessKind kind = 3;
   ProcessSettings settings = 4;
@@ -236,7 +237,7 @@ message CreateProcessResponse {
 }
 
 message UpdateProcessRequest {
-  string id = 1;
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_PROCESS];
   ProcessSettings settings = 2;
 }
 
@@ -245,13 +246,13 @@ message UpdateProcessResponse {
 }
 
 message RemoveProcessRequest {
-  string id = 1;
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_PROCESS];
 }
 
 message RemoveProcessResponse {}
 
 message StartProcessRequest {
-  string id = 1;
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_PROCESS];
 }
 
 // StartProcessResponse holds the changed process.
@@ -260,7 +261,7 @@ message StartProcessResponse {
 }
 
 message StopProcessRequest {
-  string id = 1;
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_PROCESS];
 }
 
 // StopProcessResponse holds the changed process.
@@ -269,18 +270,18 @@ message StopProcessResponse {
 }
 
 message RestartProcessRequest {
-  string id = 1;
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_PROCESS];
 }
 
 message RestartProcessResponse {}
 
 message ReadProcessLogRequest {
-  string id = 1;
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_PROCESS];
   // How many lines from the end: 1 to 1000; 0 means 100.
   uint32 lines = 2;
   // A run of a scheduled job, by its ID, for its output only; "" for all
   // of the process's.
-  string run_id = 3;
+  string run_id = 3 [(innkeeper.options.v1.names) = NAMES_PART];
 }
 
 // ReadProcessLogResponse holds the lines, oldest first.
@@ -299,13 +300,13 @@ message ProcessLogLine {
 }
 
 message RunProcessRequest {
-  string id = 1;
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_PROCESS];
 }
 
 message RunProcessResponse {}
 
 message ListProcessRunsRequest {
-  string id = 1;
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_PROCESS];
 }
 
 // ListProcessRunsResponse holds the last 20 runs, newest first.
@@ -315,13 +316,13 @@ message ListProcessRunsResponse {
 }
 
 message BuildProcessRequest {
-  string id = 1;
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_PROCESS];
 }
 
 message BuildProcessResponse {}
 
 message ReadProcessBuildRequest {
-  string id = 1;
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_PROCESS];
   // How many lines from the end: 1 to 1000; 0 means 100.
   uint32 lines = 2;
 }
@@ -339,7 +340,7 @@ message ReadProcessBuildResponse {
 }
 
 message StopProcessBuildRequest {
-  string id = 1;
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_PROCESS];
 }
 
 message StopProcessBuildResponse {}
@@ -376,10 +377,10 @@ message ProcessRun {
 }
 
 message SetEnvironmentVariableRequest {
-  string project_id = 1;
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
   // A process of the project, for its own environment; "" for the
   // project's.
-  string process_id = 2;
+  string process_id = 2 [(innkeeper.options.v1.names) = NAMES_PROCESS];
   string name = 3;
   // At most 32 KiB. For a secret, it is sealed at once.
   string value = 4;
@@ -389,8 +390,8 @@ message SetEnvironmentVariableRequest {
 message SetEnvironmentVariableResponse {}
 
 message RemoveEnvironmentVariableRequest {
-  string project_id = 1;
-  string process_id = 2;
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+  string process_id = 2 [(innkeeper.options.v1.names) = NAMES_PROCESS];
   string name = 3;
 }
 

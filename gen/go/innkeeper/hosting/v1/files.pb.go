@@ -1328,76 +1328,76 @@ const file_innkeeper_hosting_v1_files_proto_rawDesc = "" +
 	"\x04mode\x18\x04 \x01(\rR\x04mode\x126\n" +
 	"\bmodified\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\bmodified\x12\x1f\n" +
 	"\vlink_target\x18\x06 \x01(\tR\n" +
-	"linkTarget\"E\n" +
-	"\x10ListFilesRequest\x12\x1d\n" +
+	"linkTarget\"K\n" +
+	"\x10ListFilesRequest\x12#\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x12\n" +
+	"project_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\"\x94\x01\n" +
 	"\x11ListFilesResponse\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x12\n" +
 	"\x04home\x18\x02 \x01(\tR\x04home\x129\n" +
 	"\aentries\x18\x03 \x03(\v2\x1f.innkeeper.hosting.v1.FileEntryR\aentries\x12\x1c\n" +
-	"\ttruncated\x18\x04 \x01(\bR\ttruncated\"D\n" +
-	"\x0fReadFileRequest\x12\x1d\n" +
+	"\ttruncated\x18\x04 \x01(\bR\ttruncated\"J\n" +
+	"\x0fReadFileRequest\x12#\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x12\n" +
+	"project_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\"x\n" +
 	"\x10ReadFileResponse\x12\x18\n" +
 	"\acontent\x18\x01 \x01(\fR\acontent\x12\x12\n" +
 	"\x04mode\x18\x02 \x01(\rR\x04mode\x126\n" +
-	"\bmodified\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\bmodified\"w\n" +
-	"\x10WriteFileRequest\x12\x1d\n" +
+	"\bmodified\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\bmodified\"}\n" +
+	"\x10WriteFileRequest\x12#\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x12\n" +
+	"project_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x18\n" +
 	"\acontent\x18\x03 \x01(\fR\acontent\x12\x16\n" +
 	"\x06create\x18\x04 \x01(\bR\x06create\"\x13\n" +
-	"\x11WriteFileResponse\"I\n" +
-	"\x14MakeDirectoryRequest\x12\x1d\n" +
+	"\x11WriteFileResponse\"O\n" +
+	"\x14MakeDirectoryRequest\x12#\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x12\n" +
+	"project_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\"\x17\n" +
-	"\x15MakeDirectoryResponse\"V\n" +
-	"\x11RenameFileRequest\x12\x1d\n" +
+	"\x15MakeDirectoryResponse\"\\\n" +
+	"\x11RenameFileRequest\x12#\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x12\n" +
+	"project_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\x12\x12\n" +
 	"\x04from\x18\x02 \x01(\tR\x04from\x12\x0e\n" +
 	"\x02to\x18\x03 \x01(\tR\x02to\"\x14\n" +
-	"\x12RenameFileResponse\"d\n" +
-	"\x11DeleteFileRequest\x12\x1d\n" +
+	"\x12RenameFileResponse\"j\n" +
+	"\x11DeleteFileRequest\x12#\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x12\n" +
+	"project_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x1c\n" +
 	"\trecursive\x18\x03 \x01(\bR\trecursive\"\x14\n" +
-	"\x12DeleteFileResponse\"^\n" +
-	"\x15ChangeFileModeRequest\x12\x1d\n" +
+	"\x12DeleteFileResponse\"d\n" +
+	"\x15ChangeFileModeRequest\x12#\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x12\n" +
+	"project_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x12\n" +
 	"\x04mode\x18\x03 \x01(\rR\x04mode\"\x18\n" +
-	"\x16ChangeFileModeResponse\"u\n" +
-	"\x12StartUploadRequest\x12\x1d\n" +
+	"\x16ChangeFileModeResponse\"{\n" +
+	"\x12StartUploadRequest\x12#\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x12\n" +
+	"project_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x12\n" +
 	"\x04size\x18\x03 \x01(\x04R\x04size\x12\x18\n" +
 	"\areplace\x18\x04 \x01(\bR\areplace\"F\n" +
 	"\x13StartUploadResponse\x12\x1b\n" +
 	"\tupload_id\x18\x01 \x01(\tR\buploadId\x12\x12\n" +
-	"\x04done\x18\x02 \x01(\bR\x04done\"a\n" +
-	"\x16SendUploadChunkRequest\x12\x1b\n" +
-	"\tupload_id\x18\x01 \x01(\tR\buploadId\x12\x16\n" +
+	"\x04done\x18\x02 \x01(\bR\x04done\"g\n" +
+	"\x16SendUploadChunkRequest\x12!\n" +
+	"\tupload_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\tR\buploadId\x12\x16\n" +
 	"\x06offset\x18\x02 \x01(\x04R\x06offset\x12\x12\n" +
 	"\x04data\x18\x03 \x01(\fR\x04data\"I\n" +
 	"\x17SendUploadChunkResponse\x12\x1a\n" +
 	"\breceived\x18\x01 \x01(\x04R\breceived\x12\x12\n" +
-	"\x04done\x18\x02 \x01(\bR\x04done\"2\n" +
-	"\x13CancelUploadRequest\x12\x1b\n" +
-	"\tupload_id\x18\x01 \x01(\tR\buploadId\"\x16\n" +
-	"\x14CancelUploadResponse\"J\n" +
-	"\x15CreateDownloadRequest\x12\x1d\n" +
+	"\x04done\x18\x02 \x01(\bR\x04done\"8\n" +
+	"\x13CancelUploadRequest\x12!\n" +
+	"\tupload_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\tR\buploadId\"\x16\n" +
+	"\x14CancelUploadResponse\"P\n" +
+	"\x15CreateDownloadRequest\x12#\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x12\n" +
+	"project_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\"e\n" +
 	"\x16CreateDownloadResponse\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x129\n" +

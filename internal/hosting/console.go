@@ -33,8 +33,15 @@ var (
 
 func (h handler) ListAccounts(ctx context.Context, _ *hostingv1.ListAccountsRequest) (*hostingv1.ListAccountsResponse, error) {
 	s := h.s
+	p, ok := auth.PrincipalFrom(ctx)
+	if !ok {
+		return nil, connect.NewError(connect.CodeUnauthenticated, "sign in to continue")
+	}
 	q := s.store.Queries()
-	rows, err := q.ListHostingAccounts(ctx, uuid.Nil)
+	if !p.Can(auth.PermHostingRead) {
+		return s.projectsOf(ctx, q, p.UserID)
+	}
+	rows, err := q.ListHostingAccounts(ctx, db.ListHostingAccountsParams{})
 	if err != nil {
 		return nil, s.fail(ctx, "list accounts", err)
 	}
@@ -71,6 +78,20 @@ func (h handler) ListAccounts(ctx context.Context, _ *hostingv1.ListAccountsRequ
 
 			DiskLimited: disksLimited(sv.QuotasReport),
 		})
+	}
+	return res, nil
+}
+
+// projectsOf is ListAccounts for somebody who is not on the staff: the
+// projects that they are let into, and nothing about the servers.
+func (s *Service) projectsOf(ctx context.Context, q *db.Queries, person uuid.UUID) (*hostingv1.ListAccountsResponse, error) {
+	rows, err := q.ListHostingAccounts(ctx, db.ListHostingAccountsParams{Person: &person})
+	if err != nil {
+		return nil, s.fail(ctx, "list somebody's projects", err)
+	}
+	res := &hostingv1.ListAccountsResponse{Accounts: make([]*hostingv1.Account, 0, len(rows))}
+	for _, r := range rows {
+		res.Accounts = append(res.Accounts, accountMessage(r))
 	}
 	return res, nil
 }
@@ -267,7 +288,7 @@ func (h handler) UpdateAccount(ctx context.Context, req *hostingv1.UpdateAccount
 
 // get returns one account as the console shows it.
 func (h handler) get(ctx context.Context, id uuid.UUID) (*hostingv1.Account, error) {
-	rows, err := h.s.store.Queries().ListHostingAccounts(ctx, id)
+	rows, err := h.s.store.Queries().ListHostingAccounts(ctx, db.ListHostingAccountsParams{ID: id})
 	if err != nil {
 		return nil, h.s.fail(ctx, "read account", err)
 	}

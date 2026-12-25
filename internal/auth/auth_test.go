@@ -91,7 +91,7 @@ type clients struct {
 
 func newClients(t *testing.T, a auth.Authenticator, limit *auth.Limiter) clients {
 	t.Helper()
-	server := connect.NewServer(auth.NewInterceptor(a, limit, slog.New(slog.DiscardHandler)))
+	server := connect.NewServer(auth.NewInterceptor(auth.Checks{Authenticator: a, Public: limit, Log: slog.New(slog.DiscardHandler)}))
 	identityv1connect.RegisterAuthServiceHandler(server, stubAuth{})
 	teamv1connect.RegisterTeamServiceHandler(server, stubTeam{})
 	mux := http.NewServeMux()
@@ -212,10 +212,10 @@ func TestPrincipalPermissions(t *testing.T) {
 	}{
 		{"owner", []string{
 			"staff.read", "staff.manage", "audit.read", "jobs.read", "jobs.manage", "nodes.read", "nodes.manage",
-			"hosting.read", "hosting.manage", "settings.read", "settings.manage", "recovery.kit",
+			"hosting.read", "hosting.manage", "projects.read", "projects.manage", "settings.read", "settings.manage", "recovery.kit",
 		}},
-		{"auditor", []string{"staff.read", "audit.read", "jobs.read", "nodes.read", "hosting.read", "settings.read"}},
-		{"billing", []string{"staff.read", "hosting.read"}},
+		{"auditor", []string{"staff.read", "audit.read", "jobs.read", "nodes.read", "hosting.read", "projects.read", "settings.read"}},
+		{"billing", []string{"staff.read", "hosting.read", "projects.read"}},
 		{"no-role", []string{}},
 		{"odd-role", []string{}},
 	}
@@ -314,7 +314,7 @@ func TestInterceptorRefusesMethodWithoutRule(t *testing.T) {
 		called = true
 		return nil
 	}
-	intercept := auth.NewInterceptor(headerAuth{}, nil, slog.New(slog.DiscardHandler))
+	intercept := auth.NewInterceptor(auth.Checks{Authenticator: headerAuth{}, Log: slog.New(slog.DiscardHandler)})
 	ctx := auth.WithPrincipal(context.Background(), users["owner"])
 	err := intercept(next)(ctx, connect.Spec{Procedure: "/innkeeper.example.v1.ExampleService/Unruled"}, nil)
 	if connect.CodeOf(err) != connect.CodePermissionDenied || called {
@@ -356,7 +356,7 @@ func TestInterceptorRefusesNodeMethods(t *testing.T) {
 		called = true
 		return nil
 	}
-	intercept := auth.NewInterceptor(headerAuth{}, nil, slog.New(slog.DiscardHandler))
+	intercept := auth.NewInterceptor(auth.Checks{Authenticator: headerAuth{}, Log: slog.New(slog.DiscardHandler)})
 	ctx := auth.WithPrincipal(context.Background(), users["owner"])
 	md := agentv1.File_innkeeper_agent_v1_agent_proto.Services().ByName("AgentService").Methods().ByName("Connect")
 	err := intercept(next)(ctx, connect.Spec{Procedure: "/innkeeper.agent.v1.AgentService/Connect", Schema: md}, nil)

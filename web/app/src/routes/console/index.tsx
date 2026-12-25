@@ -48,7 +48,7 @@ function Overview() {
           <Checklist me={me} host={window.location.hostname} />
         </Card>
         {can(me, Permission.HostingRead) && <AlertsCard />}
-        {can(me, Permission.HostingRead) && <BackupHealth me={me} />}
+        {can(me, Permission.ProjectsRead) && <BackupHealth me={me} />}
         <Card title="Control plane">
           <VersionDetails />
         </Card>

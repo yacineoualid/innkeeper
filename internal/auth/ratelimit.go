@@ -6,6 +6,8 @@ import (
 	"net/netip"
 	"sync"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 // Defaults for anonymous calls to public methods (sign-in, setup,
@@ -15,13 +17,19 @@ const (
 	DefaultPublicBurst  = 30
 	DefaultPublicRefill = 2 * time.Second
 
+	// Defaults for each person who is not on the staff: 200 calls at once, and
+	// 20 every second after that. A page of the panel makes about ten calls
+	// when it opens, and one every few seconds while it is open.
+	DefaultPeopleBurst  = 200
+	DefaultPeopleRefill = 50 * time.Millisecond
+
 	// defaultMaxKeys bounds the memory a flood from many addresses can take.
 	defaultMaxKeys = 100_000
 )
 
-// Limiter is a token bucket per client address, kept in memory. IPv4
-// addresses count one by one; IPv6 addresses count per /64 network, because
-// one machine usually has a whole /64.
+// Limiter is a token bucket per client address, or per person, kept in memory.
+// IPv4 addresses count one by one; IPv6 addresses count per /64 network,
+// because one machine usually has a whole /64.
 type Limiter struct {
 	burst   float64
 	refill  time.Duration
@@ -29,7 +37,7 @@ type Limiter struct {
 	now     func() time.Time
 
 	mu        sync.Mutex
-	buckets   map[netip.Prefix]*bucket
+	buckets   map[any]*bucket
 	lastSweep time.Time
 }
 
@@ -49,7 +57,7 @@ func NewLimiter(burst int, refill time.Duration, now func() time.Time) *Limiter 
 		refill:  max(refill, time.Nanosecond),
 		maxKeys: defaultMaxKeys,
 		now:     now,
-		buckets: make(map[netip.Prefix]*bucket),
+		buckets: make(map[any]*bucket),
 	}
 }
 
@@ -70,8 +78,12 @@ func Network(addr netip.Addr) netip.Prefix {
 
 // Allow takes one call from addr's bucket. When the bucket is empty, it
 // returns false and how long until the next call is allowed.
-func (l *Limiter) Allow(addr netip.Addr) (bool, time.Duration) {
-	k := Network(addr)
+func (l *Limiter) Allow(addr netip.Addr) (bool, time.Duration) { return l.allow(Network(addr)) }
+
+// AllowPerson is Allow for a person's bucket.
+func (l *Limiter) AllowPerson(user uuid.UUID) (bool, time.Duration) { return l.allow(user) }
+
+func (l *Limiter) allow(k any) (bool, time.Duration) {
 	now := l.now()
 
 	l.mu.Lock()
@@ -83,8 +95,8 @@ func (l *Limiter) Allow(addr netip.Addr) (bool, time.Duration) {
 			l.sweep(now)
 		}
 		if len(l.buckets) >= l.maxKeys {
-			// Too many addresses at once: refuse new ones rather than grow
-			// without bound. Known addresses keep their buckets.
+			// Too many at once: refuse new ones rather than grow without
+			// bound. Known ones keep their buckets.
 			return false, l.refill
 		}
 		b = &bucket{tokens: l.burst, at: now}

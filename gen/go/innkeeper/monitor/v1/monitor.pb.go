@@ -1853,10 +1853,10 @@ const file_innkeeper_monitor_v1_monitor_proto_rawDesc = "" +
 	"files_used\x18\x05 \x01(\x04R\tfilesUsed\"d\n" +
 	"\fServiceState\x12:\n" +
 	"\aservice\x18\x01 \x01(\x0e2 .innkeeper.node.v1.ServerServiceR\aservice\x12\x18\n" +
-	"\arunning\x18\x02 \x01(\bR\arunning\"p\n" +
-	"\x18GetProjectMetricsRequest\x12\x1d\n" +
+	"\arunning\x18\x02 \x01(\bR\arunning\"v\n" +
+	"\x18GetProjectMetricsRequest\x12#\n" +
 	"\n" +
-	"account_id\x18\x01 \x01(\tR\taccountId\x125\n" +
+	"account_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\taccountId\x125\n" +
 	"\x05range\x18\x02 \x01(\x0e2\x1f.innkeeper.monitor.v1.TimeRangeR\x05range\"\x8d\x01\n" +
 	"\x19GetProjectMetricsResponse\x124\n" +
 	"\x06window\x18\x01 \x01(\v2\x1c.innkeeper.monitor.v1.WindowR\x06window\x12:\n" +
@@ -1870,10 +1870,10 @@ const file_innkeeper_monitor_v1_monitor_proto_rawDesc = "" +
 	"\fdisk_written\x18\x06 \x01(\x04R\vdiskWritten\x12 \n" +
 	"\tdisk_used\x18\a \x01(\x04H\x00R\bdiskUsed\x88\x01\x01B\f\n" +
 	"\n" +
-	"_disk_used\"n\n" +
-	"\x16ListSiteTrafficRequest\x12\x1d\n" +
+	"_disk_used\"t\n" +
+	"\x16ListSiteTrafficRequest\x12#\n" +
 	"\n" +
-	"account_id\x18\x01 \x01(\tR\taccountId\x125\n" +
+	"account_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\taccountId\x125\n" +
 	"\x05range\x18\x02 \x01(\x0e2\x1f.innkeeper.monitor.v1.TimeRangeR\x05range\"R\n" +
 	"\x17ListSiteTrafficResponse\x127\n" +
 	"\x05sites\x18\x01 \x03(\v2!.innkeeper.monitor.v1.SiteTrafficR\x05sites\"\x9f\x02\n" +
@@ -1892,9 +1892,9 @@ const file_innkeeper_monitor_v1_monitor_proto_rawDesc = "" +
 	"\n" +
 	"checked_at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\tcheckedAt\x12\x18\n" +
 	"\aproblem\x18\x02 \x01(\tR\aproblem\x12-\n" +
-	"\x04took\x18\x03 \x01(\v2\x19.google.protobuf.DurationR\x04took\"g\n" +
-	"\x15GetSiteTrafficRequest\x12\x17\n" +
-	"\asite_id\x18\x01 \x01(\tR\x06siteId\x125\n" +
+	"\x04took\x18\x03 \x01(\v2\x19.google.protobuf.DurationR\x04took\"m\n" +
+	"\x15GetSiteTrafficRequest\x12\x1d\n" +
+	"\asite_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x02R\x06siteId\x125\n" +
 	"\x05range\x18\x02 \x01(\x0e2\x1f.innkeeper.monitor.v1.TimeRangeR\x05range\"\x87\x01\n" +
 	"\x16GetSiteTrafficResponse\x124\n" +
 	"\x06window\x18\x01 \x01(\v2\x1c.innkeeper.monitor.v1.WindowR\x06window\x127\n" +
@@ -1911,12 +1911,12 @@ const file_innkeeper_monitor_v1_monitor_proto_rawDesc = "" +
 	"\ftypical_time\x18\a \x01(\v2\x19.google.protobuf.DurationR\vtypicalTime\x126\n" +
 	"\tslow_time\x18\b \x01(\v2\x19.google.protobuf.DurationR\bslowTime\x12\x1d\n" +
 	"\n" +
-	"from_cache\x18\t \x01(\x01R\tfromCache\"2\n" +
-	"\x11ListAlertsRequest\x12\x1d\n" +
+	"from_cache\x18\t \x01(\x01R\tfromCache\"8\n" +
+	"\x11ListAlertsRequest\x12#\n" +
 	"\n" +
-	"account_id\x18\x01 \x01(\tR\taccountId\"I\n" +
+	"account_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\taccountId\"I\n" +
 	"\x12ListAlertsResponse\x123\n" +
-	"\x06alerts\x18\x01 \x03(\v2\x1b.innkeeper.monitor.v1.AlertR\x06alerts\"\x9b\x03\n" +
+	"\x06alerts\x18\x01 \x03(\v2\x1b.innkeeper.monitor.v1.AlertR\x06alerts\"\xa7\x03\n" +
 	"\x05Alert\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x123\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x1f.innkeeper.monitor.v1.AlertKindR\x04kind\x12\x18\n" +
@@ -1924,17 +1924,17 @@ const file_innkeeper_monitor_v1_monitor_proto_rawDesc = "" +
 	"\asummary\x18\x04 \x01(\tR\asummary\x12\x14\n" +
 	"\x05grave\x18\x05 \x01(\bR\x05grave\x125\n" +
 	"\bbegan_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\abeganAt\x125\n" +
-	"\bended_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\aendedAt\x12\x17\n" +
-	"\anode_id\x18\b \x01(\tR\x06nodeId\x12\x16\n" +
-	"\x06server\x18\t \x01(\tR\x06server\x12\x1d\n" +
+	"\bended_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\aendedAt\x12\x1d\n" +
+	"\anode_id\x18\b \x01(\tB\x04\xa0\xf4\x18\x01R\x06nodeId\x12\x1c\n" +
+	"\x06server\x18\t \x01(\tB\x04\xa0\xf4\x18\x01R\x06server\x12\x1d\n" +
 	"\n" +
 	"account_id\x18\n" +
 	" \x01(\tR\taccountId\x12\x18\n" +
 	"\aproject\x18\v \x01(\tR\aproject\x12\x17\n" +
 	"\asite_id\x18\f \x01(\tR\x06siteId\x12\x12\n" +
-	"\x04site\x18\r \x01(\tR\x04site\"J\n" +
-	"\x15SetSiteWatchedRequest\x12\x17\n" +
-	"\asite_id\x18\x01 \x01(\tR\x06siteId\x12\x18\n" +
+	"\x04site\x18\r \x01(\tR\x04site\"P\n" +
+	"\x15SetSiteWatchedRequest\x12\x1d\n" +
+	"\asite_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x02R\x06siteId\x12\x18\n" +
 	"\awatched\x18\x02 \x01(\bR\awatched\"\x18\n" +
 	"\x16SetSiteWatchedResponse*\xb4\x01\n" +
 	"\tAlertKind\x12\x1a\n" +
