@@ -39,6 +39,9 @@ const (
 type Handler struct {
 	// MaxHold is how long a request may wait for a held site (default 5s).
 	MaxHold caddy.Duration `json:"max_hold,omitempty"`
+	// MaxWait is how long a request may wait for a place with Apache
+	// (default 10s).
+	MaxWait caddy.Duration `json:"max_wait,omitempty"`
 
 	app      *App
 	compress *compressor
@@ -55,6 +58,9 @@ func (Handler) CaddyModule() caddy.ModuleInfo {
 func (h *Handler) Provision(ctx caddy.Context) error {
 	if h.MaxHold == 0 {
 		h.MaxHold = caddy.Duration(5 * time.Second)
+	}
+	if h.MaxWait == 0 {
+		h.MaxWait = caddy.Duration(10 * time.Second)
 	}
 	var err error
 	if h.compress, err = newCompressor(ctx); err != nil {
@@ -121,10 +127,10 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 					}()
 				}
 			}
-			backend, owner := s.backend, s.owner
+			backend, owner, limit := s.backend, s.owner, s.places
 			switch p := s.pathRoute(r.URL.Path); {
 			case p != nil:
-				backend, owner = p.Backend, p.Owner
+				backend, owner, limit = p.Backend, p.Owner, nil
 			case s.redirect != "":
 				w.Header().Set("Location", "https://"+s.redirect+r.URL.RequestURI())
 				w.WriteHeader(http.StatusPermanentRedirect)
@@ -136,6 +142,10 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 			if r.URL.Path == edgeapi.CachePath {
 				return h.emptyCache(w, r, s.cache)
 			}
+			// What reaches Apache takes a place, and a page that is kept does not.
+			placed := caddyhttp.HandlerFunc(func(w http.ResponseWriter, r *http.Request) error {
+				return h.inPlace(t, limit, w, r, next.ServeHTTP)
+			})
 			send := func(w http.ResponseWriter, r *http.Request) error {
 				caddyhttp.SetVar(r.Context(), VarBackend, backend)
 				if owner != nil {
@@ -148,13 +158,13 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 						// long before, so it is asked as the visitor asks.
 						r.Header.Set("Accept-Encoding", "identity")
 					}
-					return next.ServeHTTP(w, r)
+					return placed.ServeHTTP(w, r)
 				})
 			}
 			if s.cache == nil || s.lock != nil || t.pages == nil || !visitor(r) {
 				return send(w, r) // Innkeeper's own checks see how the site is
 			}
-			return t.pages.Serve(w, r, cacheSite(r.Host, s.cache), send, own(next, c, backend, owner))
+			return t.pages.Serve(w, r, cacheSite(r.Host, s.cache), send, own(placed, c, backend, owner))
 		}
 		if timer == nil {
 			h.app.sh.held.Add(1)
@@ -172,6 +182,29 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 			return r.Context().Err()
 		}
 	}
+}
+
+// inPlace serves a request once it has its place with Apache, or tells the
+// visitor that the site is busy. Without a limit it needs none.
+func (h *Handler) inPlace(t *Table, limit *edgeapi.Places, w http.ResponseWriter, r *http.Request, serve func(http.ResponseWriter, *http.Request) error) error {
+	if limit == nil {
+		return serve(w, r)
+	}
+	p := t.places.take(r.Context(), limit, time.Duration(h.MaxWait))
+	if p == nil {
+		if err := r.Context().Err(); err != nil {
+			return caddyhttp.Error(statusGone, err)
+		}
+		serveBusy(w, r)
+		return nil
+	}
+	caddyhttp.SetVar(r.Context(), varPlace, p)
+	defer func() {
+		if !p.used.Load() {
+			p.free()
+		}
+	}()
+	return serve(w, r)
 }
 
 // Upstreams gives the reverse proxy the backend that Handler chose.
@@ -248,6 +281,9 @@ func (t *Transport) Provision(ctx caddy.Context) error {
 func (t *Transport) RoundTrip(req *http.Request) (*http.Response, error) {
 	owner, ok := caddyhttp.GetVar(req.Context(), VarOwner).(uint32)
 	if !ok {
+		if p, ok := caddyhttp.GetVar(req.Context(), varPlace).(*place); ok && !p.used.Load() {
+			return p.roundTrip(req, t.HTTPTransport.RoundTrip)
+		}
 		return t.HTTPTransport.RoundTrip(req)
 	}
 	t.SetScheme(req)
