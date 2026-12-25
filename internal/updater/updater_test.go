@@ -144,7 +144,7 @@ func setUp(t *testing.T) (*Updater, *machine, *shop) {
 // do updates, and returns how that ended.
 func do(t *testing.T, u *Updater, v string) state.State {
 	t.Helper()
-	if err := u.Begin(v); err != nil {
+	if err := Begin(u.Dir, v, u.Running); err != nil {
 		t.Fatal(err)
 	}
 	if err := u.Run(t.Context()); err != nil {
@@ -195,7 +195,7 @@ func TestBegin(t *testing.T) {
 		"0.2.0": "not newer", "0.1.9": "not newer", "0.2.0-rc.9": "not newer", "latest": "not a version", "v0.3.0": "not a version",
 		"../0.3.0": "not a version", "--help": "not a version", "": "not a version",
 	} {
-		if err := u.Begin(v); err == nil || !strings.Contains(err.Error(), want) {
+		if err := Begin(u.Dir, v, u.Running); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%q: %v", v, err)
 		}
 	}
@@ -203,7 +203,7 @@ func TestBegin(t *testing.T) {
 		t.Error("it began")
 	}
 	u.Running = "dev"
-	if err := u.Begin("0.3.0"); err == nil || !strings.Contains(err.Error(), "not a release") {
+	if err := Begin(u.Dir, "0.3.0", u.Running); err == nil || !strings.Contains(err.Error(), "not a release") {
 		t.Errorf("over what is not a release: %v", err)
 	}
 }
@@ -354,7 +354,7 @@ func TestGoesOn(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 		at(cancel)
-		if err := u.Begin("0.3.0"); err != nil {
+		if err := Begin(u.Dir, "0.3.0", u.Running); err != nil {
 			t.Fatal(err)
 		}
 		if err := u.Run(ctx); !errors.Is(err, context.Canceled) {

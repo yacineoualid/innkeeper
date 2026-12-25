@@ -93,28 +93,28 @@ func New(host *Host, log *slog.Logger) *Updater {
 	}
 }
 
-// Begin notes that a version is to be installed, for Run to do it. Only a
-// newer version than what runs will do.
-func (u *Updater) Begin(v string) error {
-	if err := u.newer(v); err != nil {
+// Begin notes in a folder that a version is to be installed over the one that
+// runs, for Run to do it. Only a newer one will do.
+func Begin(dir, v, running string) error {
+	if err := newer(v, running); err != nil {
 		return err
 	}
-	if err := os.MkdirAll(u.Dir, 0o700); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
-	return state.Write(u.Dir, state.State{Version: v, Before: u.Running, Step: state.Look, StartedAt: u.now()})
+	return state.Write(dir, state.State{Version: v, Before: running, Step: state.Look, StartedAt: time.Now()})
 }
 
-func (u *Updater) newer(v string) error {
+func newer(v, running string) error {
 	if !version.Valid(v) {
 		return fmt.Errorf("%q is not a version", v)
 	}
-	n, err := version.Compare(v, u.Running)
+	n, err := version.Compare(v, running)
 	if err != nil {
-		return fmt.Errorf("this server runs %s, which is not a release: there would be no way back", u.Running)
+		return fmt.Errorf("this server runs %s, which is not a release: there would be no way back", running)
 	}
 	if n <= 0 {
-		return fmt.Errorf("%s is not newer than %s, which runs", v, u.Running)
+		return fmt.Errorf("%s is not newer than %s, which runs", v, running)
 	}
 	return nil
 }
@@ -225,7 +225,7 @@ func (u *Updater) prepare(ctx context.Context, st *state.State) (was before, dir
 	if err := u.step(st, state.Look); err != nil {
 		return was, "", err
 	}
-	if err := u.newer(st.Version); err != nil {
+	if err := newer(st.Version, u.Running); err != nil {
 		return was, "", err
 	}
 	packages, main, err := u.Server.Packages(ctx)

@@ -110,8 +110,7 @@ func start(ctx context.Context, v string) error {
 	default:
 		return errors.New("an update goes on already")
 	}
-	u := &updater.Updater{Dir: state.Dir, Running: version.Version}
-	if err := u.Begin(v); err != nil {
+	if err := updater.Begin(state.Dir, v, version.Version); err != nil {
 		return err
 	}
 	if said, err := exec.CommandContext(ctx, "systemctl", "start", "--no-block", state.Unit).CombinedOutput(); err != nil { //nolint:gosec // a constant
