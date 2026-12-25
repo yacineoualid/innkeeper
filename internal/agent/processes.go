@@ -274,22 +274,32 @@ func (p *processes) apply(ctx context.Context, obj *agentv1.DesiredObject) Resul
 				rt, strings.ReplaceAll(err.Error(), "\n", " ")))
 		}
 	}
+	unit := processUnit(spec)
+	todo, restart := p.todo(), "restart-"+unit
 	serviceChanged, err := p.writeService(spec)
+	if err == nil && serviceChanged {
+		err = todo.Add(restart)
+	}
 	if err != nil {
 		return failed("SystemError", err.Error())
 	}
-	unit := processUnit(spec)
-	unitChanged, err := writeIfChanged(p.path(filepath.Join(unitDir, unit)), []byte(processUnitFile(spec, p.selinux())))
-	if err != nil {
+	if _, err := todo.Change(p.path(filepath.Join(unitDir, unit)), []byte(processUnitFile(spec, p.selinux())), 0o644, restart, reloadProcesses); err != nil {
 		return failed("SystemError", err.Error())
 	}
 	// Its build is a unit apart: a change to it does not restart the process.
 	buildChanged, err := p.applyBuild(ctx, spec)
+	if err == nil && buildChanged {
+		err = todo.Add(reloadProcesses)
+	}
 	if err != nil {
 		return failed("SystemError", err.Error())
 	}
 	if spec.GetKind() == process.KindScheduled {
-		return p.applyJob(ctx, spec, unitChanged || buildChanged)
+		// A change is for the next run: one that runs goes on.
+		if err := todo.Done(restart); err != nil {
+			return failed("SystemError", err.Error())
+		}
+		return p.applyJob(ctx, spec)
 	}
 	// A stopped process does not start with the server either.
 	var linkChanged bool
@@ -298,10 +308,13 @@ func (p *processes) apply(ctx context.Context, obj *agentv1.DesiredObject) Resul
 	} else {
 		linkChanged, err = p.link(wantsDir, unit)
 	}
+	if err == nil && linkChanged {
+		err = todo.Add(reloadProcesses)
+	}
 	if err != nil {
 		return failed("SystemError", err.Error())
 	}
-	if reason, err := p.ensureGuard(ctx, unitChanged || buildChanged || linkChanged); err != nil {
+	if reason, err := p.ensureGuard(ctx); err != nil {
 		return failed(reason, err.Error())
 	}
 
@@ -319,12 +332,15 @@ func (p *processes) apply(ctx context.Context, obj *agentv1.DesiredObject) Resul
 			}
 			p.emptyPages(ctx, spec.GetAccount())
 		}
+		if err := todo.Done(restart); err != nil {
+			return failed("SystemError", err.Error())
+		}
 		_ = p.units.Systemctl(ctx, "reset-failed", unit) // a process that failed is stopped now
 		return ready()
 	}
 	var start []string
 	switch {
-	case serviceChanged || unitChanged:
+	case todo.Has(restart):
 		// A new setting or environment: the process starts again with it.
 		start = []string{"restart", unit}
 		p.forgetHealth(id)
@@ -337,6 +353,9 @@ func (p *processes) apply(ctx context.Context, obj *agentv1.DesiredObject) Resul
 		_ = p.units.Systemctl(ctx, "reset-failed", unit) // only clears a count
 		if err := p.units.Systemctl(ctx, start...); err != nil {
 			return failed("StartFailed", strings.ReplaceAll(err.Error(), "\n", " ")+p.output(ctx, unit))
+		}
+		if err := todo.Done(restart); err != nil {
+			return failed("SystemError", err.Error())
 		}
 		p.markStarted(id)
 		p.emptyPages(ctx, spec.GetAccount())
@@ -517,41 +536,59 @@ func (p *processes) link(dir, unit string) (bool, error) {
 	return true, nil
 }
 
-// guardFiles is what writeGuard changed.
-type guardFiles struct{ rulesChanged, unitChanged bool }
+// What is to be done once files were changed: see sysfile.Todo. A unit that is
+// to be started again has a note of its own, "restart-" and its name.
+const (
+	reloadProcesses = "reload-process-units"
+	reloadAppsGuard = "reload-apps-firewall"
+)
+
+func (p *processes) todo() sysfile.Todo {
+	return sysfile.Todo(p.path(sysfile.TodoDir))
+}
+
+// reloadUnits has systemd read the units again, if any changed.
+func (p *processes) reloadUnits(ctx context.Context) error {
+	return p.todo().Do(reloadProcesses, func() error { return p.units.Systemctl(ctx, "daemon-reload") })
+}
 
 // writeGuard writes the rule on the apps' ports from every web app of the
 // node, and the unit that loads it.
-func (p *processes) writeGuard() (guardFiles, error) {
-	var g guardFiles
+func (p *processes) writeGuard() error {
 	if _, err := os.Stat(p.path(nftProgram)); err != nil {
-		return g, errors.New("nftables is not installed: install the nftables package, which guards the apps' ports")
+		return errors.New("nftables is not installed: install the nftables package, which guards the apps' ports")
 	}
 	var edge *uint32
 	if u, err := p.users.UserByName(webstack.EdgeUser); err == nil && u != nil {
 		edge = &u.UID
 	}
-	var err error
-	if g.rulesChanged, err = writeIfChanged(p.path(appsFirewallFile), []byte(appsFirewallRules(edge, p.webApps()))); err != nil {
-		return g, err
+	if _, err := p.todo().Change(p.path(appsFirewallFile), []byte(appsFirewallRules(edge, p.webApps())), 0o644, reloadAppsGuard); err != nil {
+		return err
 	}
-	g.unitChanged, err = p.writeUnit(AppsFirewallUnit, appsFirewallUnit)
-	return g, err
+	changed, err := p.writeUnit(AppsFirewallUnit, appsFirewallUnit)
+	if err != nil || !changed {
+		return err
+	}
+	return p.todo().Add(reloadAppsGuard, reloadProcesses)
 }
 
 // loadGuard makes the rule apply: systemd loads it again, as one change,
 // when it changed or when it is not loaded.
-func (p *processes) loadGuard(ctx context.Context, g guardFiles) error {
+func (p *processes) loadGuard(ctx context.Context) error {
 	st, err := p.units.State(ctx, AppsFirewallUnit)
 	if err != nil {
 		return err
 	}
-	if g.rulesChanged || g.unitChanged || st.Active != "active" {
+	if st.Active != "active" {
+		if err := p.todo().Add(reloadAppsGuard); err != nil {
+			return err
+		}
+	}
+	return p.todo().Do(reloadAppsGuard, func() error {
 		// Reloading, rather than restarting, never leaves the ports without
 		// the rule, nor restarts the web apps, which require the unit.
 		return p.units.Systemctl(ctx, "reload-or-restart", AppsFirewallUnit)
-	}
-	return nil
+	})
 }
 
 // portOwner is a web app's port and the account that may connect to it.
@@ -560,25 +597,22 @@ type portOwner struct{ port, uid uint32 }
 // guardPorts makes the rule on the ports as the node's web apps and
 // container apps need it, and has it loaded.
 func (p *processes) guardPorts(ctx context.Context) error {
-	_, err := p.ensureGuard(ctx, false)
+	_, err := p.ensureGuard(ctx)
 	return err
 }
 
 // ensureGuard is guardPorts with systemd reading its units again in
 // between, if they changed. It says which of the two failed.
-func (p *processes) ensureGuard(ctx context.Context, reload bool) (reason string, err error) {
+func (p *processes) ensureGuard(ctx context.Context) (reason string, err error) {
 	p.guardMu.Lock()
 	defer p.guardMu.Unlock()
-	guard, err := p.writeGuard()
-	if err != nil {
+	if err := p.writeGuard(); err != nil {
 		return "PortGuard", err
 	}
-	if reload || guard.unitChanged {
-		if err := p.units.Systemctl(ctx, "daemon-reload"); err != nil {
-			return "SystemdReload", err
-		}
+	if err := p.reloadUnits(ctx); err != nil {
+		return "SystemdReload", err
 	}
-	return "PortGuard", p.loadGuard(ctx, guard)
+	return "PortGuard", p.loadGuard(ctx)
 }
 
 // webApps returns the ports of the node's web apps and container apps, and
