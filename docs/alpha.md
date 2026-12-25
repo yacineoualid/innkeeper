@@ -4,7 +4,7 @@ Innkeeper `v0.1` is an alpha. It runs your own sites and apps on one server, and
 
 ## Use it for
 
-- **your own sites and apps**, or your team's. Not for customers who pay you: there is no billing, no customer login and no support desk yet;
+- **your own sites and apps**, your team's, or those of [people whom you trust](admin/customers.md), who sign in themselves and see only theirs. Not for customers who pay you, nor for strangers: there are no plans, no billing and no support desk yet, and [not every limit](security/threat-note-customers.md#known-gaps-accepted-for-now) that keeps a neighbour from taking too much;
 - **one server**, with Ubuntu 24.04 or AlmaLinux 9;
 - **things that you can put back**: keep [backups](admin/backups.md) somewhere else than on the server, and [the recovery kit](admin/recovery.md) somewhere else again.
 
@@ -33,7 +33,7 @@ Until 1.0, there is no promise that these stay as they are. The [release notes](
 | **Projects on more than one server** | Install Innkeeper on each |
 | **Deploying with Git**: a push that builds and publishes | `git pull` in the project's terminal, then **Build and restart** |
 | **Moving from cPanel** | Copy files and databases by hand |
-| **Customers, plans, invoices and support** | They come after the hosting |
+| **Plans, invoices and support** for customers | They come after the hosting. You make the projects of [customers](admin/customers.md) by hand, with their limits |
 
 The [development plan](02-development-plan.md) says in which order these come, and the [status](STATUS.md) what is being worked on.
 

@@ -438,6 +438,7 @@ For the owner besides, whenever it suits:
 - P2 slice 2, fifth pull request, first part: **back in by email** (`internal/identity/backin.go`, migration 00043). Customers' people and guests who have lost their passkeys ask for a link on the sign-in page, valid for 30 minutes and once. The answer is the same for every address. Staff only learn from the email how to get a link on the server. A customer can turn it off; then its owners, or for an owner the staff, have the link sent.
 - P2 slice 2, fifth pull request, second part: **notices go to those whom they are about** (migration 00044). A customer's people hear about their sites, disk space and backups; the staff about servers, updates and the host's own projects, and about customers' backups if many fail. Everybody chooses under *Your account* (`innkeeper.notice.v1`). What a server says of a failed backup reaches customers without the names of servers and of the place.
 - P2 slice 2, sixth pull request: **staff look at the panel as a customer sees it** (`internal/auth/look.go`, `internal/customers/looks.go`, migration 00045). For a reason, in one browser tab, for an hour at most, and without changing anything: `TestLook` calls every method, and all 121 that change something are refused. The customer's owners read who looked and why.
+- P2 slice 2, seventh and last pull request: **the slice is checked as a whole**. The [threat note for customers](security/threat-note-customers.md) says what is new when strangers have the panel, and what is missing. The browser test gives its two projects to two customers, who try each other's addresses and API; a guest's open terminal and phpMyAdmin close when the guest is removed; and staff look as a customer ([testing](testing.md)). All attacks between the two projects are now between two customers.
 
 ## Next
 
@@ -446,7 +447,7 @@ For the owner besides, whenever it suits:
    - the noisy-neighbour timings with more CPUs (ADR-0005), and the static-file races with at least 4 (ADR-0017), after which both can be accepted;
    - the edge spike (`spikes/edge`) with the two origins on the two servers (ADR-0006).
 3. **`cpmove` archives** (ADR-0018): reading real ones, from at least two cPanel versions, with an account that has every kind of item. That needs a cPanel server, not one of the two (see the open questions).
-4. **P2**, shared hosting on one server: [its plan](p2-plan.md) is accepted, and its first slice, updates from the console, is built ([ADR-0033](adr/0033-updates-from-the-console.md)) and waits to be merged. The next is customers who sign in themselves (slice 2, [ADR-0034](adr/0034-customers.md)), which is being built. The servers for its mail slices must be allowed to send mail, which some providers open only after a month.
+4. **P2**, shared hosting on one server: [its plan](p2-plan.md) is accepted. Its first two slices, updates from the console ([ADR-0033](adr/0033-updates-from-the-console.md)) and customers who sign in themselves ([ADR-0034](adr/0034-customers.md)), are built and wait to be merged. The next is plans: what a customer gets, and limits for a fair share of the server. The servers for the mail slices must be allowed to send mail, which some providers open only after a month.
 
 ## Known limitations
 

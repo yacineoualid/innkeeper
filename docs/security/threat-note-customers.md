@@ -1,0 +1,82 @@
+# Threat note: customers
+
+Until P2, everybody who could sign in worked for the host. Since [ADR-0034](../adr/0034-customers.md), customers, their people and guests of single projects sign in too. They are strangers to each other and to the host. This note covers what is new with that:
+- whose project a call is about (`internal/auth/projects.go`, `internal/access`), customers and their people (`internal/customers`), guests;
+- domains beside those of others (`internal/hosting/beside.go`);
+- the way back in by email (`internal/identity/backin.go`), and who gets which notices (`internal/notices`);
+- staff who look at the panel as a customer sees it (`internal/auth/look.go`).
+
+How people sign in is in the [identity note](threat-note-identity.md). How projects are kept apart on the server is in those on [isolation](threat-note-isolation.md), [web files](threat-note-web-files.md), [PHP](threat-note-php-sites.md), [databases](threat-note-databases.md), [SSH and files](threat-note-ssh-terminal-files.md), [processes](threat-note-processes.md), [containers](threat-note-containers.md) and [backups](threat-note-backups.md): they took hostile projects for granted from the start.
+
+It is listed for the external security audit.
+
+## Assets
+
+- **Each customer's projects**: files, databases, secrets, backups, visitors.
+- **What the host has and does**: servers and their names, other customers, the place where backups go, the staff's addresses.
+- **People's accounts**: with one passkey, somebody may be with several customers, and on the staff.
+- **Customers' trust** that the host's staff do not look in secret.
+
+Who attacks: a customer or one of their people, a guest, somebody who was one, whoever reads the mailbox of one of them, and a member of the staff who goes beyond their task.
+
+## Threats and mitigations
+
+### Whose project it is
+
+| Threat | Mitigation | Test |
+|---|---|---|
+| Somebody touches a project that is not theirs, by its ID or by the ID of something in it | The contract says what every ID in a request belongs to. Before a method runs, the interceptor finds the project of all of them; they must be in one, and the caller must have the method's permission there, from the staff, from the customer that has the project, or in the project itself ([ADR-0034](../adr/0034-customers.md)). The control plane does not start with a method that customers could call and that does not say it | `TestStrangers` calls every method of the contract with somebody else's IDs, alone and mixed with one's own; `TestCheckNames`, `TestAccess` |
+| Trying IDs shows what others have | What is not one's own is answered as what does not exist, word for word | `TestStrangers` |
+| Answers tell customers of the server or of the host's bucket | Such fields are marked in the contract, and emptied in answers to those who are not on the staff | `TestOneIsLetIn` |
+| A new method forgets the check | An ID in a request without a word on what it names closes the method to all but staff, and a test fails. So does a method that names nothing | `TestEveryMethodHasARule`, `TestStrangers`: both go through the whole contract |
+| Somebody who lost their access goes on with what they have open | Terminals, uploads and downloads look every 10 seconds whether their person may still manage the project, and whether the session is good. Nothing typed or uploaded is taken from the first moment. A download link asks when it is used, too | `TestAccessEnds` (hosting, download), `TestWatch`, `TestAccess` |
+| A guest of one project gets at the customer's others, or reads who else is there | A guest's role is in the project alone. What names the customer does not exist for them | `TestOneIsLetIn` |
+| A customer keeps the control plane busy with calls | Each person who is not on the staff may make 200 calls at once, and 20 a second after that. Terminals and uploads have limits of their own | `TestPeopleLimit` |
+
+### People
+
+| Threat | Mitigation | Test |
+|---|---|---|
+| A member makes themselves an owner, or an owner locks everybody out | Only owners invite and change roles, nobody changes their own, and a customer keeps an owner | `TestPeople` |
+| An invitation goes to a wrong address, or is read by somebody else | It is valid 7 days and once, and can be cancelled. With a relay it goes by email only, and the link is in no job. An address with an account accepts only when signed in as it | `TestEmails`, `TestCustomersInvitations` |
+| Invitations are used to write to strangers in the host's name | 20 open and 50 a day for each customer. The email says who invites whom to what, and leaves out a name that a mail program would make a link of | `TestInvitationLimits`, `TestLetter`, `TestPlainName` |
+| Somebody leaves and comes back through an SSH key, or a password they know | The page lists the keys that they added, marked to go with them, and says which passwords to change | `TestPeople` |
+| A project moves to another customer, and those who had it still get in | Roles are looked up for each call. Guests are removed, and open invitations to it cancelled. SSH keys stay, and the page says so | `TestMoveProject`; the browser test |
+
+### Domains
+
+| Threat | Mitigation | Test |
+|---|---|---|
+| A customer takes a name below another's domain, and with a wildcard in its DNS gets visitors, a certificate and cookies meant for them | Names below, above, or kept for a removed project of somebody else are refused, with a lock so that two cannot both be first. Names such as `co.uk` count as nobody's. Staff see whose the other is, and can allow it; that a customer says so counts for nothing | `TestDomainsBeside`, `TestDomainsOfRemovedProjects` |
+| A customer adds a domain of somebody who is not here yet | Not prevented: nothing proves whose a domain is, and the first one gets it. Without the DNS leading here they get neither visitors nor a certificate. Staff can remove it | – (operational) |
+
+### Back in by email
+
+| Threat | Mitigation | Test |
+|---|---|---|
+| Somebody reads another's emails, and gets into their account with a link | Accepted for customers and guests, who can turn it off (ADR-0034, Q1). The link is valid 30 minutes and once, and a second email says that it was used, from where, and what to do. It never works for somebody who is on the staff, also if they joined it after the link was sent | `TestBackInByEmail`, `TestStaffGetNoLinks` |
+| Asking for a link shows who has an account | The answer is the same for every address, and comes before the address is looked up, so its time says nothing either | `TestBackInByEmail` |
+| Somebody is flooded with emails, or their link is made useless by asking for another | Three emails an hour for an account. A new link leaves the others as they are, until one is used. Whoever asks is limited by address, as with all public methods | `TestBackInByEmail` |
+| An administrator, or whoever reads the database, takes a link from a job | The job has only the ID of the request. The link is made when the email is sent, and only its hash is stored | `TestBackInByEmail` |
+| A customer's owner opens another customer's projects through somebody who is with both | They can only have a link sent to that person's own mailbox. If the other customer turned the way back in off, only its own owners, or the staff, can do even that | `TestSendRecovery` |
+
+### Staff who look
+
+| Threat | Mitigation | Test |
+|---|---|---|
+| Somebody of the staff uses a look at a customer's panel to change something under the customer's name, or in secret | A look has the rights of the role read-only, and every method that changes something is refused, whatever the staff role allows. Beginning, reason and end are audited, and the customer's owners read them | `TestLook`, which calls every method |
+| Somebody thinks that they only look, and changes something as staff, as the look was over | A call that belongs to a look which is over is refused, and never answered as to staff. The browser then leaves the look | `TestLook`, `look.test.ts` |
+| A customer, or another of the staff, uses a look's ID | It belongs to the session that began it, and to somebody who still has the role | `TestLook` |
+
+### On the server
+
+The [server checks](../testing.md) give two projects to two customers on Ubuntu 24.04 and AlmaLinux 9. Each customer tries the other's address and API, and the second project attacks the first: its files, PHP, databases, ports, secrets, containers and backups. A guest who is removed loses an open terminal within seconds, and phpMyAdmin within a minute.
+
+## Known gaps (accepted for now)
+
+- **Customers are not held to a fair share yet.** Processors, memory, processes and disk space have limits. Reading and writing, what a project sends out, and the number of sites, domains and databases do not. That includes certificates: a certificate authority gives a server so many an hour, and a customer who adds hundreds of domains uses them up for the others. Plans (P2, slice 3) bring limits. Until then, the guide says to let in only people whom one trusts.
+- **Nothing proves whose a domain is.** The first customer who adds it has it.
+- **Staff can do everything**, as before: they hold the servers. Looking is for seeing what a customer sees, not a limit on what staff can read. A member of the staff with a role in the console reads the same things there, without a reason.
+- **A password that somebody knows** stays good after they are gone: of a database, of WordPress, of an app.
+- **The audit log is the host's.** Customers cannot see yet who of their people did what.
+- **The external audit has not been.** It comes before 1.0.
