@@ -27,6 +27,7 @@ import (
 // post stands for the job runner and the email relay.
 type post struct {
 	t      *testing.T
+	store  *store.Store
 	clock  *clock
 	backIn *identity.BackIn
 
@@ -39,7 +40,7 @@ type post struct {
 type mail struct{ to, subject, text string }
 
 func newPost(t *testing.T, st *store.Store, clk *clock) *post {
-	p := &post{t: t, clock: clk}
+	p := &post{t: t, store: st, clock: clk}
 	p.backIn = identity.NewBackIn(st, publicURL, identity.Mail{
 		Events: p,
 		Emails: func(context.Context, *db.Queries) (bool, error) {
@@ -90,13 +91,31 @@ func (p *post) deliver(n int) []mail {
 				p.t.Errorf("a job has a link: %v", e)
 			}
 		}
-		// The transaction that published it may still be ending.
-		time.Sleep(20 * time.Millisecond)
+		p.committed(e)
 		if err := p.backIn.Subscribers()[0].Handle(bg, e); err != nil {
 			p.t.Fatal(err)
 		}
 	}
 	return p.mails
+}
+
+// committed waits until the transaction that published a request for a way back
+// in has ended: the job runner starts a job only then.
+func (p *post) committed(e jobs.Event) {
+	p.t.Helper()
+	if e.Type != "identity.recovery" {
+		return // about somebody who is there already
+	}
+	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(2 * time.Millisecond) {
+		var there bool
+		if err := p.store.Pool().QueryRow(bg, `SELECT EXISTS (SELECT 1 FROM recovery_requests WHERE id = $1)`, e.Subject).Scan(&there); err != nil {
+			p.t.Fatal(err)
+		}
+		if there {
+			return
+		}
+	}
+	p.t.Fatalf("the request %s never came", e.Subject)
 }
 
 var recoveryLink = regexp.MustCompile(regexp.QuoteMeta(publicURL) + `/recover#token=([A-Za-z0-9_-]+)`)
