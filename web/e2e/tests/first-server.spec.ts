@@ -208,6 +208,18 @@ async function confirmed(on: Page, act: () => Promise<void>, done: Locator) {
   }).toPass({ timeout: 60_000 });
 }
 
+/**
+ * Opens the console's page of customers from its menu. The page before it stays
+ * for a moment, and may have a field of the same name.
+ */
+async function openCustomers() {
+  await page
+    .getByRole("navigation", { name: "Admin console" })
+    .getByRole("link", { name: "Customers", exact: true })
+    .click();
+  await expect(page.getByRole("heading", { name: "Customers", level: 1 })).toBeVisible();
+}
+
 /** Accepts an invitation in a browser of its own, with a new passkey. */
 async function accept(browser: Browser, link: string, who: { name: string; email: string }) {
   const context = await browser.newContext({ baseURL: settings.baseURL });
@@ -1023,10 +1035,7 @@ test("lets two customers in, each to their own project", async ({ browser }) => 
   await ensureAccount(victim.account);
   const addresses: string[] = [];
   for (const customer of customers) {
-    await page
-      .getByRole("navigation", { name: "Admin console" })
-      .getByRole("link", { name: "Customers", exact: true })
-      .click();
+    await openCustomers();
     await page.getByLabel("Name", { exact: true }).fill(customer.name);
     await page.getByLabel("Owner's email address").fill(customer.owner.email);
     // Without an email relay, the link is shown.
@@ -1155,10 +1164,7 @@ test("closes what a guest has open once they are removed", async ({ browser }) =
 
 test("shows staff the panel as a customer sees it, and lets them change nothing", async () => {
   await page.goto("/console");
-  await page
-    .getByRole("navigation", { name: "Admin console" })
-    .getByRole("link", { name: "Customers", exact: true })
-    .click();
+  await openCustomers();
   await page.getByRole("link", { name: customers[0].name, exact: true }).click();
   await page.getByLabel(/^Why do you look/).fill(lookReason);
   await page.getByRole("button", { name: "Look", exact: true }).click();
