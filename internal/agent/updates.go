@@ -92,8 +92,17 @@ func updateMessage(st state.State) *agentv1.Update {
 	return out
 }
 
-// resume has an update go on that was cut off when the server was turned off.
-// While its service runs, systemd does nothing.
+// background has an update go on that was cut off, such as when the server was
+// turned off.
+func (u *updates) background(ctx context.Context) {
+	for ctx.Err() == nil {
+		u.resume(ctx)
+		sleep(ctx, time.Minute)
+	}
+}
+
+// resume starts the service of an update that has not ended. While that runs,
+// systemd does nothing.
 func (u *updates) resume(ctx context.Context) {
 	st, ok, err := state.Read(u.dir)
 	if err != nil {

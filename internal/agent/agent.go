@@ -230,7 +230,7 @@ func (a *Agent) startWorker(ctx context.Context, node uuid.UUID) *nodeWorker {
 	wg.Go(func() { w.run(ctx) })
 	wg.Go(func() { w.metrics.run(ctx) })
 	wg.Go(func() { w.signIns.run(ctx) })
-	wg.Go(func() { w.updates.resume(ctx) })
+	wg.Go(func() { w.updates.background(ctx) })
 	for _, r := range a.cfg.Reconcilers {
 		if b, ok := r.(backgrounder); ok {
 			wg.Go(func() { b.background(ctx) })
