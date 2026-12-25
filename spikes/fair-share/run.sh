@@ -70,6 +70,13 @@ databases() {
 		psql -qU postgres -h /var/run/postgresql -c "CREATE ROLE $u LOGIN PASSWORD 'x'" -c "CREATE DATABASE $u OWNER $u"
 		psql -qU postgres -h /var/run/postgresql -d "$u" -c "CREATE TABLE t AS SELECT g AS id, g * 7 % 20011 AS v FROM generate_series(1, 20000) g" -c "ALTER TABLE t ADD PRIMARY KEY (id), OWNER TO $u" -c "ANALYZE t"
 	done
+	# Without a wish about the processor, systemd does not give a service a share
+	# of its own, and nothing below it can have one.
+	for u in mariadb.service "$pg"; do
+		mkdir -p "/etc/systemd/system/$u.d"; printf '[Service]\nCPUWeight=100\n' >"/etc/systemd/system/$u.d/50-share.conf"
+	done
+	before=$(systemctl show -P MainPID mariadb); systemctl daemon-reload
+	[[ $(systemctl show -P MainPID mariadb) == "$before" ]] && echo "the services run on, with: $(cat "/sys/fs/cgroup$(systemctl show -P ControlGroup mariadb)/cgroup.controllers")"
 	mariadb --version | cut -c1-60
 	psql --version
 }
@@ -221,8 +228,8 @@ network() {
 s = socket.create_server(("10.9.9.2", 25))
 while True: s.accept()[0].sendall(b"220 hello\r\n")'
 	sleep 1
-	speed() { as_wait ika iperf3 -c 10.9.9.2 -t 6 -O 2 -P "$1" -J | python3 -c 'import json,sys; e = json.load(sys.stdin); e = e.get("end", {}); print("%.0f Mbit/s, %d sent again" % (e["sum_received"]["bits_per_second"] / 1e6, e["sum_sent"].get("retransmits", 0)) if e else "failed")'; }
-	as_wait() { local uid; uid=$(id -u "$1"); systemd-run --quiet --collect --pipe --wait --slice="user-$uid.slice" --uid="$uid" --gid="$uid" --working-directory="/home/$1" "${@:2}" 2>&1; }
+	speed() { as_wait ika iperf3 -c 10.9.9.2 -t 6 -O 2 -P "$1" -J 2>/dev/null | sed -n '/^{/,/^}/p' | python3 -c 'import json,sys; e = json.load(sys.stdin); e = e.get("end", {}); print("%.0f Mbit/s, %d sent again" % (e["sum_received"]["bits_per_second"] / 1e6, e["sum_sent"].get("retransmits", 0)) if e else "failed")'; }
+	as_wait() { local uid; uid=$(id -u "$1"); systemd-run --quiet --collect --pipe --wait --slice="user-$uid.slice" --uid="$uid" --gid="$uid" --working-directory="/home/$1" "${@:2}"; }
 	hello='import socket
 try:
     print(socket.create_connection(("10.9.9.2", 25), 3).recv(20))
@@ -232,10 +239,10 @@ except OSError as e:
 	say "nftables: a limit for each project, what is above it is dropped"
 	nft -f - <<-N
 		table inet ikt {
-			limit l$a { rate over 12500 kbytes/second burst 4 mbytes }
-			map speed { type uid : limit; elements = { $a : "l$a" } }
-			set closed { type uid; elements = { $a } }
-			set starts { type uid; flags dynamic; timeout 1m }
+			limit l$a { rate over 12500 kbytes/second burst 4 mbytes; }
+			map speed { type uid : limit; elements = { $a : "l$a" }; }
+			set closed { type uid; elements = { $a }; }
+			set starts { type uid; flags dynamic; timeout 1m; }
 			chain out {
 				type filter hook output priority 0; policy accept;
 				oifname "lo" accept
