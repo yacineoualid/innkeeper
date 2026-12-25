@@ -123,7 +123,7 @@ func (q *Queries) DeleteGuests(ctx context.Context, accountID uuid.UUID) (int64,
 }
 
 const getCustomer = `-- name: GetCustomer :one
-SELECT id, name, kind, created_at FROM organizations WHERE id = $1 AND kind = 'customer'
+SELECT id, name, kind, created_at, email_recovery FROM organizations WHERE id = $1 AND kind = 'customer'
 `
 
 func (q *Queries) GetCustomer(ctx context.Context, id uuid.UUID) (Organization, error) {
@@ -134,6 +134,7 @@ func (q *Queries) GetCustomer(ctx context.Context, id uuid.UUID) (Organization, 
 		&i.Name,
 		&i.Kind,
 		&i.CreatedAt,
+		&i.EmailRecovery,
 	)
 	return i, err
 }
@@ -539,7 +540,7 @@ func (q *Queries) ListGuests(ctx context.Context, accountID uuid.UUID) ([]ListGu
 }
 
 const lockCustomer = `-- name: LockCustomer :one
-SELECT id, name, kind, created_at FROM organizations WHERE id = $1 AND kind = 'customer' FOR UPDATE
+SELECT id, name, kind, created_at, email_recovery FROM organizations WHERE id = $1 AND kind = 'customer' FOR UPDATE
 `
 
 func (q *Queries) LockCustomer(ctx context.Context, id uuid.UUID) (Organization, error) {
@@ -550,6 +551,7 @@ func (q *Queries) LockCustomer(ctx context.Context, id uuid.UUID) (Organization,
 		&i.Name,
 		&i.Kind,
 		&i.CreatedAt,
+		&i.EmailRecovery,
 	)
 	return i, err
 }

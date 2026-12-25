@@ -424,6 +424,7 @@ type services struct {
 	guard     *guard.Service
 	access    *access.Service
 	customers *customers.Service
+	backIn    *identity.BackIn
 }
 
 // register adds the services that are not about signing in to the API's server.
@@ -487,12 +488,13 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 			return t, resp, err
 		},
 	}, log)
+	backInSvc := identity.NewBackIn(st, o.publicURL, identity.Mail{Events: runner, Emails: noticeSvc.Emails, Send: noticeSvc.SendTo}, nil, log)
 	customerSvc := customers.New(st, customers.Config{
 		Events: runner, Access: accessSvc, InvitationURL: identity.InvitationURL(o.publicURL),
-		Emails: noticeSvc.Emails, Send: noticeSvc.SendTo, RemoveKeys: hostingSvc.RemoveKeys,
+		Emails: noticeSvc.Emails, Send: noticeSvc.SendTo, SendBackIn: backInSvc.Ask, RemoveKeys: hostingSvc.RemoveKeys,
 	}, log)
 	setupSvc := setup.New(st, keyring, setup.Config{PublicURL: o.publicURL, Events: runner, TryBackups: backupSvc.TryPlace, SendTestEmail: noticeSvc.SendTest, TryWatchdog: monitor.CallWatchdog}, log)
-	if err := runner.Subscribe(slices.Concat(hostingSvc.Subscribers(), edgeSvc.Subscribers(), noticeSvc.Subscribers(), customerSvc.Subscribers())...); err != nil {
+	if err := runner.Subscribe(slices.Concat(hostingSvc.Subscribers(), edgeSvc.Subscribers(), noticeSvc.Subscribers(), customerSvc.Subscribers(), backInSvc.Subscribers())...); err != nil {
 		return nil, err
 	}
 	monitorSvc := monitor.New(st, monitor.Config{
@@ -529,7 +531,7 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 	}, log)
 	return &services{
 		jobs: runner, nodes: nodeSvc, hosting: hostingSvc, backups: backupSvc, setup: setupSvc, monitor: monitorSvc, firewall: firewallSvc, guard: guardSvc, quota: quotaSvc, updates: updateSvc,
-		access: accessSvc, customers: customerSvc,
+		access: accessSvc, customers: customerSvc, backIn: backInSvc,
 	}, nil
 }
 
@@ -592,6 +594,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 		log.Error("cannot start", "error", err)
 		return 1
 	}
+	svc.LetBackIn(all.backIn)
 	runner, nodeSvc, backupSvc := all.jobs, all.nodes, all.backups
 	assets, _ := web.Assets()
 	srv, err := core.New(core.Config{
@@ -633,6 +636,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 	defer stopServing()
 	var background sync.WaitGroup
 	background.Go(func() { backupSvc.Run(serveCtx) })
+	background.Go(func() { all.backIn.Run(serveCtx) })
 	background.Go(func() { all.hosting.Run(serveCtx) })
 	background.Go(func() { all.monitor.Run(serveCtx) })
 	background.Go(func() { all.firewall.Run(serveCtx) })

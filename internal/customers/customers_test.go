@@ -64,6 +64,10 @@ func newHarness(t *testing.T) *harness {
 			h.sent = append(h.sent, to+"|"+subject+"|"+text)
 			return h.fail
 		},
+		SendBackIn: func(_ context.Context, _ pgx.Tx, _ *db.Queries, user uuid.UUID, by *uuid.UUID, _ *netip.Addr) error {
+			h.sent = append(h.sent, user.String()+" from "+by.String())
+			return h.fail
+		},
 		RemoveKeys: func(ctx context.Context, _ pgx.Tx, q *db.Queries, keys []uuid.UUID, _ uuid.UUID, _ *netip.Addr) error {
 			h.removed = append(h.removed, keys...)
 			for _, k := range keys {
@@ -389,6 +393,74 @@ func TestGuests(t *testing.T) {
 
 // TestInvitationLimits: a customer cannot have the host's relay write to
 // everybody.
+// TestSendRecovery: who may have a way back in sent to whom (ADR-0034,
+// decision 16).
+func TestSendRecovery(t *testing.T) {
+	h := newHarness(t)
+	annas, berts := h.customer("Annas Bakery"), h.customer("Berts Bikes")
+	shop := h.project("shop", &annas)
+	h.member(annas, "Anna", auth.CustomerOwner)
+	h.member(annas, "Olga", auth.CustomerOwner)
+	h.member(annas, "Mia", auth.CustomerMember)
+	h.member(annas, "Sue", auth.CustomerMember)
+	h.member(h.host, "Sue", auth.RoleSupport)
+	h.member(berts, "Bert", auth.CustomerOwner)
+	h.member(berts, "Mia", auth.CustomerMember)
+	h.one(`INSERT INTO project_members (account_id, user_id, role, created_at) VALUES ($1, $2, 'member', now()) RETURNING user_id`, shop, h.id("Gus"))
+	send := func(ctx context.Context, customer, project uuid.UUID, name string) error {
+		h.sent = nil
+		req := &customerv1.SendRecoveryRequest{UserId: h.id(name).String()}
+		if project != uuid.Nil {
+			req.ProjectId = project.String()
+		} else {
+			req.CustomerId = customer.String()
+		}
+		_, err := h.s.SendRecovery(ctx, req)
+		if err == nil && (len(h.sent) != 1 || !strings.HasPrefix(h.sent[0], h.id(name).String()+" from ")) {
+			t.Errorf("%s: sent %v", name, h.sent)
+		}
+		if err != nil && len(h.sent) != 0 {
+			t.Errorf("%s: sent %v although %v", name, h.sent, err)
+		}
+		return err
+	}
+	turn := func(ctx context.Context, customer uuid.UUID, on bool) {
+		t.Helper()
+		_, err := h.s.SetEmailRecovery(ctx, &customerv1.SetEmailRecoveryRequest{CustomerId: customer.String(), On: on})
+		h.ok("turn it on or off", err)
+	}
+
+	if !h.list(h.as("Anna"), annas.String(), "").GetEmailRecovery() {
+		t.Error("it is off from the start")
+	}
+	h.ok("a member", send(h.as("Anna"), annas, uuid.Nil, "Mia"))
+	h.ok("another owner", send(h.as("Anna"), annas, uuid.Nil, "Olga"))
+	h.ok("a guest", send(h.as("Anna"), uuid.Nil, shop, "Gus"))
+	h.code("oneself", send(h.as("Anna"), annas, uuid.Nil, "Anna"), connect.CodeFailedPrecondition, "signed in yourself")
+	h.code("somebody elsewhere", send(h.as("Anna"), annas, uuid.Nil, "Bert"), connect.CodeNotFound, "not here")
+	h.code("somebody on the staff", send(h.as("Anna"), annas, uuid.Nil, "Sue"), connect.CodePermissionDenied, "works for the host")
+	h.code("that, by staff", send(h.staff, annas, uuid.Nil, "Sue"), connect.CodePermissionDenied, "works for the host")
+
+	// Turned off, owners still send links to their people, but only staff to them.
+	turn(h.as("Anna"), annas, false)
+	turn(h.as("Anna"), annas, false)
+	if h.list(h.as("Anna"), annas.String(), "").GetEmailRecovery() || !h.list(h.as("Bert"), berts.String(), "").GetEmailRecovery() {
+		t.Error("it is not off, or off for others")
+	}
+	h.ok("a member", send(h.as("Anna"), annas, uuid.Nil, "Mia"))
+	h.ok("a guest", send(h.as("Anna"), uuid.Nil, shop, "Gus"))
+	h.code("another owner", send(h.as("Anna"), annas, uuid.Nil, "Olga"), connect.CodePermissionDenied, "only your host can send a link to an owner")
+	h.ok("an owner, by staff", send(h.staff, annas, uuid.Nil, "Olga"))
+	// Mia is with Bert too, who cannot open Anna's projects through her mailbox.
+	h.code("by another customer's owner", send(h.as("Bert"), berts, uuid.Nil, "Mia"), connect.CodePermissionDenied, "another customer too")
+	h.ok("that, by staff", send(h.staff, berts, uuid.Nil, "Mia"))
+	turn(h.staff, annas, true)
+	h.ok("on again", send(h.as("Bert"), berts, uuid.Nil, "Mia"))
+	if got := h.audited("customer.email"); len(got) != 2 {
+		t.Errorf("audited: %v", got)
+	}
+}
+
 func TestInvitationLimits(t *testing.T) {
 	h := newHarness(t)
 	org := h.customer("Anna")

@@ -374,10 +374,11 @@ type Notice struct {
 }
 
 type Organization struct {
-	ID        uuid.UUID
-	Name      string
-	Kind      string
-	CreatedAt time.Time
+	ID            uuid.UUID
+	Name          string
+	Kind          string
+	CreatedAt     time.Time
+	EmailRecovery bool
 }
 
 type Passkey struct {
@@ -447,12 +448,20 @@ type RecoveryKey struct {
 	KitRepositoryID *uuid.UUID
 }
 
+type RecoveryRequest struct {
+	ID        uuid.UUID
+	UserID    uuid.UUID
+	AskedBy   *uuid.UUID
+	CreatedAt time.Time
+}
+
 type RecoveryToken struct {
 	TokenHash []byte
 	UserID    uuid.UUID
 	CreatedAt time.Time
 	ExpiresAt time.Time
 	UsedAt    *time.Time
+	Emailed   bool
 }
 
 type RegistryLogin struct {

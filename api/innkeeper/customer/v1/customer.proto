@@ -71,6 +71,20 @@ service PeopleService {
     option (innkeeper.options.v1.permission) = "people.manage";
     option (innkeeper.options.v1.step_up) = true;
   }
+  // SendRecovery has a link sent to somebody who has lost their passkeys, with
+  // which they make a new one. PermissionDenied for staff, and where a customer
+  // of theirs has it that somebody else decides: see SetEmailRecovery.
+  rpc SendRecovery(SendRecoveryRequest) returns (SendRecoveryResponse) {
+    option (innkeeper.options.v1.permission) = "people.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // SetEmailRecovery says whether a customer's people, and the guests in its
+  // projects, can have such a link sent by themselves. If not, its owners have
+  // it sent to them, and the staff to its owners.
+  rpc SetEmailRecovery(SetEmailRecoveryRequest) returns (SetEmailRecoveryResponse) {
+    option (innkeeper.options.v1.permission) = "people.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
   // Leave gives up the caller's own role. The last owner of a customer cannot.
   rpc Leave(LeaveRequest) returns (LeaveResponse) {
     option (innkeeper.options.v1.access) = ACCESS_SIGNED_IN;
@@ -194,6 +208,9 @@ message ListPeopleResponse {
   // Whether invitations go out by email. Otherwise their links are to be
   // passed on.
   bool emails = 5;
+  // Whether the people of the customer in question can get back in by a link to
+  // their mailbox: see SetEmailRecovery.
+  bool email_recovery = 6;
 }
 
 // InvitePersonRequest has one of the two.
@@ -238,6 +255,22 @@ message RemovePersonRequest {
 }
 
 message RemovePersonResponse {}
+
+// SendRecoveryRequest has one of the first two.
+message SendRecoveryRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  string project_id = 2 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+  string user_id = 3 [(innkeeper.options.v1.names) = NAMES_PART];
+}
+
+message SendRecoveryResponse {}
+
+message SetEmailRecoveryRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  bool on = 2;
+}
+
+message SetEmailRecoveryResponse {}
 
 // LeaveRequest has one of the two.
 message LeaveRequest {

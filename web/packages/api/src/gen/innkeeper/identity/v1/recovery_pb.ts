@@ -17,7 +17,69 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/identity/v1/recovery.proto.
  */
 export const file_innkeeper_identity_v1_recovery: GenFile = /*@__PURE__*/
-  fileDesc("CiRpbm5rZWVwZXIvaWRlbnRpdHkvdjEvcmVjb3ZlcnkucHJvdG8SFWlubmtlZXBlci5pZGVudGl0eS52MSIjChJHZXRSZWNvdmVyeVJlcXVlc3QSDQoFdG9rZW4YASABKAkiYgoTR2V0UmVjb3ZlcnlSZXNwb25zZRINCgVlbWFpbBgBIAEoCRIMCgRuYW1lGAIgASgJEi4KCmV4cGlyZXNfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIiUKFEJlZ2luUmVjb3ZlcnlSZXF1ZXN0Eg0KBXRva2VuGAEgASgJIksKFUJlZ2luUmVjb3ZlcnlSZXNwb25zZRITCgtjZXJlbW9ueV9pZBgBIAEoCRIdChVjcmVhdGlvbl9vcHRpb25zX2pzb24YAiABKAkiRQoVRmluaXNoUmVjb3ZlcnlSZXF1ZXN0EhMKC2NlcmVtb255X2lkGAEgASgJEhcKD2NyZWRlbnRpYWxfanNvbhgCIAEoCSJDChZGaW5pc2hSZWNvdmVyeVJlc3BvbnNlEikKBHVzZXIYASABKAsyGy5pbm5rZWVwZXIuaWRlbnRpdHkudjEuVXNlcjLnAgoPUmVjb3ZlcnlTZXJ2aWNlEm0KC0dldFJlY292ZXJ5EikuaW5ua2VlcGVyLmlkZW50aXR5LnYxLkdldFJlY292ZXJ5UmVxdWVzdBoqLmlubmtlZXBlci5pZGVudGl0eS52MS5HZXRSZWNvdmVyeVJlc3BvbnNlIgeQAgHI8xgCEnAKDUJlZ2luUmVjb3ZlcnkSKy5pbm5rZWVwZXIuaWRlbnRpdHkudjEuQmVnaW5SZWNvdmVyeVJlcXVlc3QaLC5pbm5rZWVwZXIuaWRlbnRpdHkudjEuQmVnaW5SZWNvdmVyeVJlc3BvbnNlIgTI8xgCEnMKDkZpbmlzaFJlY292ZXJ5EiwuaW5ua2VlcGVyLmlkZW50aXR5LnYxLkZpbmlzaFJlY292ZXJ5UmVxdWVzdBotLmlubmtlZXBlci5pZGVudGl0eS52MS5GaW5pc2hSZWNvdmVyeVJlc3BvbnNlIgTI8xgCQusBChljb20uaW5ua2VlcGVyLmlkZW50aXR5LnYxQg1SZWNvdmVyeVByb3RvUAFaSWdpdGh1Yi5jb20veWFjaW5lb3VhbGlkL2lubmtlZXBlci9nZW4vZ28vaW5ua2VlcGVyL2lkZW50aXR5L3YxO2lkZW50aXR5djGiAgNJSViqAhVJbm5rZWVwZXIuSWRlbnRpdHkuVjHKAhVJbm5rZWVwZXJcSWRlbnRpdHlcVjHiAiFJbm5rZWVwZXJcSWRlbnRpdHlcVjFcR1BCTWV0YWRhdGHqAhdJbm5rZWVwZXI6OklkZW50aXR5OjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_innkeeper_identity_v1_identity, file_innkeeper_options_v1_options]);
+  fileDesc("CiRpbm5rZWVwZXIvaWRlbnRpdHkvdjEvcmVjb3ZlcnkucHJvdG8SFWlubmtlZXBlci5pZGVudGl0eS52MSIbChlHZXRSZWNvdmVyeU9wdGlvbnNSZXF1ZXN0IiwKGkdldFJlY292ZXJ5T3B0aW9uc1Jlc3BvbnNlEg4KBmVtYWlscxgBIAEoCCInChZSZXF1ZXN0UmVjb3ZlcnlSZXF1ZXN0Eg0KBWVtYWlsGAEgASgJIhkKF1JlcXVlc3RSZWNvdmVyeVJlc3BvbnNlIiMKEkdldFJlY292ZXJ5UmVxdWVzdBINCgV0b2tlbhgBIAEoCSJiChNHZXRSZWNvdmVyeVJlc3BvbnNlEg0KBWVtYWlsGAEgASgJEgwKBG5hbWUYAiABKAkSLgoKZXhwaXJlc19hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiJQoUQmVnaW5SZWNvdmVyeVJlcXVlc3QSDQoFdG9rZW4YASABKAkiSwoVQmVnaW5SZWNvdmVyeVJlc3BvbnNlEhMKC2NlcmVtb255X2lkGAEgASgJEh0KFWNyZWF0aW9uX29wdGlvbnNfanNvbhgCIAEoCSJFChVGaW5pc2hSZWNvdmVyeVJlcXVlc3QSEwoLY2VyZW1vbnlfaWQYASABKAkSFwoPY3JlZGVudGlhbF9qc29uGAIgASgJIkMKFkZpbmlzaFJlY292ZXJ5UmVzcG9uc2USKQoEdXNlchgBIAEoCzIbLmlubmtlZXBlci5pZGVudGl0eS52MS5Vc2VyMuQECg9SZWNvdmVyeVNlcnZpY2USggEKEkdldFJlY292ZXJ5T3B0aW9ucxIwLmlubmtlZXBlci5pZGVudGl0eS52MS5HZXRSZWNvdmVyeU9wdGlvbnNSZXF1ZXN0GjEuaW5ua2VlcGVyLmlkZW50aXR5LnYxLkdldFJlY292ZXJ5T3B0aW9uc1Jlc3BvbnNlIgeQAgHI8xgCEnYKD1JlcXVlc3RSZWNvdmVyeRItLmlubmtlZXBlci5pZGVudGl0eS52MS5SZXF1ZXN0UmVjb3ZlcnlSZXF1ZXN0Gi4uaW5ua2VlcGVyLmlkZW50aXR5LnYxLlJlcXVlc3RSZWNvdmVyeVJlc3BvbnNlIgTI8xgCEm0KC0dldFJlY292ZXJ5EikuaW5ua2VlcGVyLmlkZW50aXR5LnYxLkdldFJlY292ZXJ5UmVxdWVzdBoqLmlubmtlZXBlci5pZGVudGl0eS52MS5HZXRSZWNvdmVyeVJlc3BvbnNlIgeQAgHI8xgCEnAKDUJlZ2luUmVjb3ZlcnkSKy5pbm5rZWVwZXIuaWRlbnRpdHkudjEuQmVnaW5SZWNvdmVyeVJlcXVlc3QaLC5pbm5rZWVwZXIuaWRlbnRpdHkudjEuQmVnaW5SZWNvdmVyeVJlc3BvbnNlIgTI8xgCEnMKDkZpbmlzaFJlY292ZXJ5EiwuaW5ua2VlcGVyLmlkZW50aXR5LnYxLkZpbmlzaFJlY292ZXJ5UmVxdWVzdBotLmlubmtlZXBlci5pZGVudGl0eS52MS5GaW5pc2hSZWNvdmVyeVJlc3BvbnNlIgTI8xgCQusBChljb20uaW5ua2VlcGVyLmlkZW50aXR5LnYxQg1SZWNvdmVyeVByb3RvUAFaSWdpdGh1Yi5jb20veWFjaW5lb3VhbGlkL2lubmtlZXBlci9nZW4vZ28vaW5ua2VlcGVyL2lkZW50aXR5L3YxO2lkZW50aXR5djGiAgNJSViqAhVJbm5rZWVwZXIuSWRlbnRpdHkuVjHKAhVJbm5rZWVwZXJcSWRlbnRpdHlcVjHiAiFJbm5rZWVwZXJcSWRlbnRpdHlcVjFcR1BCTWV0YWRhdGHqAhdJbm5rZWVwZXI6OklkZW50aXR5OjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_innkeeper_identity_v1_identity, file_innkeeper_options_v1_options]);
+
+/**
+ * @generated from message innkeeper.identity.v1.GetRecoveryOptionsRequest
+ */
+export type GetRecoveryOptionsRequest = Message<"innkeeper.identity.v1.GetRecoveryOptionsRequest"> & {
+};
+
+/**
+ * Describes the message innkeeper.identity.v1.GetRecoveryOptionsRequest.
+ * Use `create(GetRecoveryOptionsRequestSchema)` to create a new message.
+ */
+export const GetRecoveryOptionsRequestSchema: GenMessage<GetRecoveryOptionsRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_identity_v1_recovery, 0);
+
+/**
+ * @generated from message innkeeper.identity.v1.GetRecoveryOptionsResponse
+ */
+export type GetRecoveryOptionsResponse = Message<"innkeeper.identity.v1.GetRecoveryOptionsResponse"> & {
+  /**
+   * Whether there is an email relay.
+   *
+   * @generated from field: bool emails = 1;
+   */
+  emails: boolean;
+};
+
+/**
+ * Describes the message innkeeper.identity.v1.GetRecoveryOptionsResponse.
+ * Use `create(GetRecoveryOptionsResponseSchema)` to create a new message.
+ */
+export const GetRecoveryOptionsResponseSchema: GenMessage<GetRecoveryOptionsResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_identity_v1_recovery, 1);
+
+/**
+ * @generated from message innkeeper.identity.v1.RequestRecoveryRequest
+ */
+export type RequestRecoveryRequest = Message<"innkeeper.identity.v1.RequestRecoveryRequest"> & {
+  /**
+   * @generated from field: string email = 1;
+   */
+  email: string;
+};
+
+/**
+ * Describes the message innkeeper.identity.v1.RequestRecoveryRequest.
+ * Use `create(RequestRecoveryRequestSchema)` to create a new message.
+ */
+export const RequestRecoveryRequestSchema: GenMessage<RequestRecoveryRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_identity_v1_recovery, 2);
+
+/**
+ * @generated from message innkeeper.identity.v1.RequestRecoveryResponse
+ */
+export type RequestRecoveryResponse = Message<"innkeeper.identity.v1.RequestRecoveryResponse"> & {
+};
+
+/**
+ * Describes the message innkeeper.identity.v1.RequestRecoveryResponse.
+ * Use `create(RequestRecoveryResponseSchema)` to create a new message.
+ */
+export const RequestRecoveryResponseSchema: GenMessage<RequestRecoveryResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_identity_v1_recovery, 3);
 
 /**
  * GetRecoveryRequest carries the token from the recovery link.
@@ -36,7 +98,7 @@ export type GetRecoveryRequest = Message<"innkeeper.identity.v1.GetRecoveryReque
  * Use `create(GetRecoveryRequestSchema)` to create a new message.
  */
 export const GetRecoveryRequestSchema: GenMessage<GetRecoveryRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_identity_v1_recovery, 0);
+  messageDesc(file_innkeeper_identity_v1_recovery, 4);
 
 /**
  * GetRecoveryResponse describes the account being recovered.
@@ -65,7 +127,7 @@ export type GetRecoveryResponse = Message<"innkeeper.identity.v1.GetRecoveryResp
  * Use `create(GetRecoveryResponseSchema)` to create a new message.
  */
 export const GetRecoveryResponseSchema: GenMessage<GetRecoveryResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_identity_v1_recovery, 1);
+  messageDesc(file_innkeeper_identity_v1_recovery, 5);
 
 /**
  * BeginRecoveryRequest carries the token from the recovery link.
@@ -84,7 +146,7 @@ export type BeginRecoveryRequest = Message<"innkeeper.identity.v1.BeginRecoveryR
  * Use `create(BeginRecoveryRequestSchema)` to create a new message.
  */
 export const BeginRecoveryRequestSchema: GenMessage<BeginRecoveryRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_identity_v1_recovery, 2);
+  messageDesc(file_innkeeper_identity_v1_recovery, 6);
 
 /**
  * BeginRecoveryResponse holds what the browser needs to create a passkey.
@@ -112,7 +174,7 @@ export type BeginRecoveryResponse = Message<"innkeeper.identity.v1.BeginRecovery
  * Use `create(BeginRecoveryResponseSchema)` to create a new message.
  */
 export const BeginRecoveryResponseSchema: GenMessage<BeginRecoveryResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_identity_v1_recovery, 3);
+  messageDesc(file_innkeeper_identity_v1_recovery, 7);
 
 /**
  * FinishRecoveryRequest carries the new passkey.
@@ -141,7 +203,7 @@ export type FinishRecoveryRequest = Message<"innkeeper.identity.v1.FinishRecover
  * Use `create(FinishRecoveryRequestSchema)` to create a new message.
  */
 export const FinishRecoveryRequestSchema: GenMessage<FinishRecoveryRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_identity_v1_recovery, 4);
+  messageDesc(file_innkeeper_identity_v1_recovery, 8);
 
 /**
  * FinishRecoveryResponse describes the recovered account.
@@ -160,16 +222,40 @@ export type FinishRecoveryResponse = Message<"innkeeper.identity.v1.FinishRecove
  * Use `create(FinishRecoveryResponseSchema)` to create a new message.
  */
 export const FinishRecoveryResponseSchema: GenMessage<FinishRecoveryResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_identity_v1_recovery, 5);
+  messageDesc(file_innkeeper_identity_v1_recovery, 9);
 
 /**
  * RecoveryService lets someone who lost their passkeys back in with a
- * one-time recovery link (/recover#token=…). Only the server's administrator
- * can create one, with `innkeeper-core recovery-url` (ADR-0010).
+ * one-time recovery link (/recover#token=…). For staff, only the server's
+ * administrator can create one, with `innkeeper-core recovery-url` (ADR-0010).
+ * Everybody else can have one sent to their address (ADR-0034).
  *
  * @generated from service innkeeper.identity.v1.RecoveryService
  */
 export const RecoveryService: GenService<{
+  /**
+   * GetRecoveryOptions says whether links can be sent by email here.
+   *
+   * @generated from rpc innkeeper.identity.v1.RecoveryService.GetRecoveryOptions
+   */
+  getRecoveryOptions: {
+    methodKind: "unary";
+    input: typeof GetRecoveryOptionsRequestSchema;
+    output: typeof GetRecoveryOptionsResponseSchema;
+  },
+  /**
+   * RequestRecovery has an email sent to an address, if it is an account's: a
+   * link, or for staff and for people whose customer wants it so, whom to ask.
+   * The answer says nothing of what happens. An address gets three emails an
+   * hour. FailedPrecondition if emails cannot be sent here.
+   *
+   * @generated from rpc innkeeper.identity.v1.RecoveryService.RequestRecovery
+   */
+  requestRecovery: {
+    methodKind: "unary";
+    input: typeof RequestRecoveryRequestSchema;
+    output: typeof RequestRecoveryResponseSchema;
+  },
   /**
    * GetRecovery describes the account that a recovery token belongs to.
    *

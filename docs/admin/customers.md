@@ -57,6 +57,23 @@ They are told to ask you. You see whose the other name is, and can **add it all 
 
 Nothing here checks whether a domain belongs to whoever adds it: the first one gets it. If a customer has taken a name that is another's, remove it from their site.
 
+## When somebody has lost their passkeys
+
+With an [email relay](setup-and-settings.md#email-relay), your customers' people and their guests help themselves. They choose **Lost your passkeys?** on the sign-in page and enter their address. An email comes with a link, which works once, for 30 minutes. With it they make a new passkey, and are signed out everywhere else. A second email tells them that this happened, and what to do if it was not them. An address gets three such emails an hour.
+
+The page says the same for every address, so nobody learns from it who has an account.
+
+Whoever can read somebody's emails can get in this way. A customer who does not want that turns it off, on the page **People**: *Whoever loses their passkeys gets back in by a link to their mailbox*. Then:
+
+- the customer's owners have the link sent to their people and guests, with **Lost passkeys?** beside the name;
+- to an owner, only you send one, on the customer's page in the console.
+
+Without a relay, or for somebody on your [staff](staff-and-roles.md#recover-an-account), the link comes from the server:
+
+```bash
+sudo -u innkeeper innkeeper-core recovery-url --email anna@example.com
+```
+
 ## When somebody leaves
 
 **Remove** takes their role away. Their next click is refused, and what they have open, such as a terminal, a download or phpMyAdmin, closes within half a minute.

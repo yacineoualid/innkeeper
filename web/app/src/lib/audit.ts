@@ -20,6 +20,8 @@ const actions: Record<string, string> = {
   "team.member_removed": "Staff member removed",
   "recovery.link_issued": "Recovery link created",
   "recovery.completed": "Account recovered",
+  "recovery.requested": "Way back in asked for by email",
+  "customer.email_recovery_set": "Way back in by email turned on or off",
   "jobs.job_retried": "Job retried",
   "jobs.job_cancelled": "Job cancelled",
   "nodes.join_token_created": "Server join token created",

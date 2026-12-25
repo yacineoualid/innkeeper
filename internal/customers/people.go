@@ -225,6 +225,7 @@ func (s *Service) list(ctx context.Context, by caller, req *customerv1.ListPeopl
 	if at.org.Kind == "customer" {
 		out.CustomerName = at.org.Name
 	}
+	out.EmailRecovery = at.org.Kind != "customer" || at.org.EmailRecovery
 	for _, r := range at.roles() {
 		out.Roles = append(out.Roles, &customerv1.PersonRole{Id: r.ID, Name: r.Name, Description: r.Description})
 	}
@@ -508,6 +509,96 @@ func (s *Service) RemovePerson(ctx context.Context, req *customerv1.RemovePerson
 		return nil, s.fail(ctx, "remove somebody", err)
 	}
 	return &customerv1.RemovePersonResponse{}, nil
+}
+
+// SendRecovery implements the PeopleService.
+func (s *Service) SendRecovery(ctx context.Context, req *customerv1.SendRecoveryRequest) (*customerv1.SendRecoveryResponse, error) {
+	by, err := callerOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	user, err := uuid.Parse(req.GetUserId())
+	if err != nil {
+		return nil, errNotThere
+	}
+	if user == by.UserID {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, "you are signed in yourself: add a passkey under Your account")
+	}
+	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+		at, err := where(ctx, q, req.GetCustomerId(), req.GetProjectId(), true)
+		if err != nil {
+			return err
+		}
+		who, err := at.person(ctx, q, user)
+		if err != nil {
+			return err
+		}
+		if err := mayLetBackIn(ctx, q, by, who); err != nil {
+			return err
+		}
+		return s.cfg.SendBackIn(ctx, tx, q, user, &by.UserID, &by.ip)
+	})
+	if err != nil {
+		return nil, s.fail(ctx, "send a way back in", err)
+	}
+	return &customerv1.SendRecoveryResponse{}, nil
+}
+
+// mayLetBackIn says whether somebody may have a link sent to a person whom they
+// manage. The link opens all that the person has, so each customer of theirs
+// that turned the way back in by email off has to agree: by an owner of its, or
+// for an owner by the staff.
+func mayLetBackIn(ctx context.Context, q *db.Queries, by caller, who person) error {
+	staff, err := q.IsStaff(ctx, who.id)
+	if err != nil {
+		return err
+	}
+	if staff {
+		return connect.NewError(connect.CodePermissionDenied, who.name+" works for the host too, and gets back in only with a link from the server")
+	}
+	if by.Can(auth.PermPeopleManage) {
+		return nil
+	}
+	closed, err := q.CustomersWithoutEmailRecovery(ctx, who.id)
+	if err != nil {
+		return err
+	}
+	for _, c := range closed {
+		role, err := q.RoleInCustomer(ctx, db.RoleInCustomerParams{CustomerID: c.ID, UserID: by.UserID})
+		if err != nil && !store.IsNotFound(err) {
+			return err
+		}
+		switch {
+		case role != auth.CustomerOwner:
+			return connect.NewError(connect.CodePermissionDenied, who.name+" has to do with another customer too, who wants to decide this: ask your host")
+		case c.Role == auth.CustomerOwner:
+			return connect.NewError(connect.CodePermissionDenied, "only your host can send a link to an owner, as "+c.Name+" has turned the way back in by email off")
+		}
+	}
+	return nil
+}
+
+// SetEmailRecovery implements the PeopleService.
+func (s *Service) SetEmailRecovery(ctx context.Context, req *customerv1.SetEmailRecoveryRequest) (*customerv1.SetEmailRecoveryResponse, error) {
+	by, err := callerOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	err = s.store.Tx(ctx, func(q *db.Queries) error {
+		org, err := lockCustomer(ctx, q, req.GetCustomerId())
+		if err != nil {
+			return err
+		}
+		n, err := q.SetEmailRecovery(ctx, db.SetEmailRecoveryParams{ID: org.ID, Allowed: req.GetOn()})
+		if err != nil || n == 0 {
+			return err
+		}
+		return s.record(ctx, q, by, audit.ActionEmailRecoverySet, "customer", org.ID, map[string]string{"name": org.Name, "on": strconv.FormatBool(req.GetOn())})
+	})
+	if err != nil {
+		return nil, s.fail(ctx, "set the way back in by email", err)
+	}
+	return &customerv1.SetEmailRecoveryResponse{}, nil
 }
 
 // Leave implements the PeopleService.

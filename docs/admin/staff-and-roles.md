@@ -64,7 +64,7 @@ Open **Your account** from the console menu, or from the menu under your name at
 
 ## Recover an account
 
-If someone has lost every passkey, a person with root access to the server makes a **recovery link** for them:
+If someone on the staff has lost every passkey, a person with root access to the server makes a **recovery link** for them. Staff get no link by email, as a mailbox must not open a whole server. [Customers and guests](customers.md#when-somebody-has-lost-their-passkeys) do.
 
 ```bash
 sudo -u innkeeper innkeeper-core recovery-url --email grace@example.com
@@ -76,7 +76,8 @@ They open the link and choose **Create a new passkey**. Innkeeper then:
 
 - adds the new passkey to their account;
 - signs them out everywhere else;
-- signs them in, on **Your account**.
+- signs them in, on **Your account**;
+- writes to their email address that this happened, if there is an [email relay](setup-and-settings.md#email-relay).
 
 Their old passkeys are kept, because they may still hold some. They should remove the one they lost.
 

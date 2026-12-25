@@ -54,6 +54,11 @@ const (
 	PeopleServiceChangeRoleProcedure = "/innkeeper.customer.v1.PeopleService/ChangeRole"
 	// PeopleServiceRemovePersonProcedure is the procedure name of the PeopleService's RemovePerson RPC.
 	PeopleServiceRemovePersonProcedure = "/innkeeper.customer.v1.PeopleService/RemovePerson"
+	// PeopleServiceSendRecoveryProcedure is the procedure name of the PeopleService's SendRecovery RPC.
+	PeopleServiceSendRecoveryProcedure = "/innkeeper.customer.v1.PeopleService/SendRecovery"
+	// PeopleServiceSetEmailRecoveryProcedure is the procedure name of the PeopleService's
+	// SetEmailRecovery RPC.
+	PeopleServiceSetEmailRecoveryProcedure = "/innkeeper.customer.v1.PeopleService/SetEmailRecovery"
 	// PeopleServiceLeaveProcedure is the procedure name of the PeopleService's Leave RPC.
 	PeopleServiceLeaveProcedure = "/innkeeper.customer.v1.PeopleService/Leave"
 )
@@ -314,6 +319,20 @@ var (
 			Procedure:  PeopleServiceRemovePersonProcedure,
 		}
 	})
+	peopleServiceSendRecoverySpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_customer_v1_customer_proto.Services().ByName("PeopleService").Methods().ByName("SendRecovery"),
+			Procedure:  PeopleServiceSendRecoveryProcedure,
+		}
+	})
+	peopleServiceSetEmailRecoverySpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_customer_v1_customer_proto.Services().ByName("PeopleService").Methods().ByName("SetEmailRecovery"),
+			Procedure:  PeopleServiceSetEmailRecoveryProcedure,
+		}
+	})
 	peopleServiceLeaveSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -338,6 +357,14 @@ type PeopleServiceClient interface {
 	// RemovePerson takes somebody's role away, and the SSH keys that are named.
 	// Their account stays. What they have open in the projects ends.
 	RemovePerson(context.Context, *v1.RemovePersonRequest) (*v1.RemovePersonResponse, error)
+	// SendRecovery has a link sent to somebody who has lost their passkeys, with
+	// which they make a new one. PermissionDenied for staff, and where a customer
+	// of theirs has it that somebody else decides: see SetEmailRecovery.
+	SendRecovery(context.Context, *v1.SendRecoveryRequest) (*v1.SendRecoveryResponse, error)
+	// SetEmailRecovery says whether a customer's people, and the guests in its
+	// projects, can have such a link sent by themselves. If not, its owners have
+	// it sent to them, and the staff to its owners.
+	SetEmailRecovery(context.Context, *v1.SetEmailRecoveryRequest) (*v1.SetEmailRecoveryResponse, error)
 	// Leave gives up the caller's own role. The last owner of a customer cannot.
 	Leave(context.Context, *v1.LeaveRequest) (*v1.LeaveResponse, error)
 }
@@ -363,6 +390,14 @@ type PeopleServiceHandler interface {
 	// RemovePerson takes somebody's role away, and the SSH keys that are named.
 	// Their account stays. What they have open in the projects ends.
 	RemovePerson(context.Context, *v1.RemovePersonRequest) (*v1.RemovePersonResponse, error)
+	// SendRecovery has a link sent to somebody who has lost their passkeys, with
+	// which they make a new one. PermissionDenied for staff, and where a customer
+	// of theirs has it that somebody else decides: see SetEmailRecovery.
+	SendRecovery(context.Context, *v1.SendRecoveryRequest) (*v1.SendRecoveryResponse, error)
+	// SetEmailRecovery says whether a customer's people, and the guests in its
+	// projects, can have such a link sent by themselves. If not, its owners have
+	// it sent to them, and the staff to its owners.
+	SetEmailRecovery(context.Context, *v1.SetEmailRecoveryRequest) (*v1.SetEmailRecoveryResponse, error)
 	// Leave gives up the caller's own role. The last owner of a customer cannot.
 	Leave(context.Context, *v1.LeaveRequest) (*v1.LeaveResponse, error)
 }
@@ -377,6 +412,8 @@ func RegisterPeopleServiceHandler(server *connect.Server, svc PeopleServiceHandl
 		connect.Method{Spec: peopleServiceCancelInvitationSpec(), Handler: adapter.cancelInvitation},
 		connect.Method{Spec: peopleServiceChangeRoleSpec(), Handler: adapter.changeRole},
 		connect.Method{Spec: peopleServiceRemovePersonSpec(), Handler: adapter.removePerson},
+		connect.Method{Spec: peopleServiceSendRecoverySpec(), Handler: adapter.sendRecovery},
+		connect.Method{Spec: peopleServiceSetEmailRecoverySpec(), Handler: adapter.setEmailRecovery},
 		connect.Method{Spec: peopleServiceLeaveSpec(), Handler: adapter.leave},
 	)
 }
@@ -402,6 +439,14 @@ func (UnimplementedPeopleServiceHandler) ChangeRole(context.Context, *v1.ChangeR
 
 func (UnimplementedPeopleServiceHandler) RemovePerson(context.Context, *v1.RemovePersonRequest) (*v1.RemovePersonResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.customer.v1.PeopleService.RemovePerson is not implemented")
+}
+
+func (UnimplementedPeopleServiceHandler) SendRecovery(context.Context, *v1.SendRecoveryRequest) (*v1.SendRecoveryResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.customer.v1.PeopleService.SendRecovery is not implemented")
+}
+
+func (UnimplementedPeopleServiceHandler) SetEmailRecovery(context.Context, *v1.SetEmailRecoveryRequest) (*v1.SetEmailRecoveryResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.customer.v1.PeopleService.SetEmailRecovery is not implemented")
 }
 
 func (UnimplementedPeopleServiceHandler) Leave(context.Context, *v1.LeaveRequest) (*v1.LeaveResponse, error) {
@@ -447,6 +492,22 @@ func (c *peopleServiceClient) ChangeRole(ctx context.Context, req *v1.ChangeRole
 func (c *peopleServiceClient) RemovePerson(ctx context.Context, req *v1.RemovePersonRequest) (*v1.RemovePersonResponse, error) {
 	var res v1.RemovePersonResponse
 	if err := c.client.CallUnary(ctx, peopleServiceRemovePersonSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *peopleServiceClient) SendRecovery(ctx context.Context, req *v1.SendRecoveryRequest) (*v1.SendRecoveryResponse, error) {
+	var res v1.SendRecoveryResponse
+	if err := c.client.CallUnary(ctx, peopleServiceSendRecoverySpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *peopleServiceClient) SetEmailRecovery(ctx context.Context, req *v1.SetEmailRecoveryRequest) (*v1.SetEmailRecoveryResponse, error) {
+	var res v1.SetEmailRecoveryResponse
+	if err := c.client.CallUnary(ctx, peopleServiceSetEmailRecoverySpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -516,6 +577,30 @@ func (h peopleServiceHandler) removePerson(ctx context.Context, _ connect.Spec, 
 		return err
 	}
 	res, err := h.svc.RemovePerson(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h peopleServiceHandler) sendRecovery(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SendRecoveryRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SendRecovery(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h peopleServiceHandler) setEmailRecovery(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetEmailRecoveryRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetEmailRecovery(ctx, &req)
 	if err != nil {
 		return err
 	}

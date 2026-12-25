@@ -9,9 +9,22 @@ import "innkeeper/identity/v1/identity.proto";
 import "innkeeper/options/v1/options.proto";
 
 // RecoveryService lets someone who lost their passkeys back in with a
-// one-time recovery link (/recover#token=…). Only the server's administrator
-// can create one, with `innkeeper-core recovery-url` (ADR-0010).
+// one-time recovery link (/recover#token=…). For staff, only the server's
+// administrator can create one, with `innkeeper-core recovery-url` (ADR-0010).
+// Everybody else can have one sent to their address (ADR-0034).
 service RecoveryService {
+  // GetRecoveryOptions says whether links can be sent by email here.
+  rpc GetRecoveryOptions(GetRecoveryOptionsRequest) returns (GetRecoveryOptionsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.access) = ACCESS_PUBLIC;
+  }
+  // RequestRecovery has an email sent to an address, if it is an account's: a
+  // link, or for staff and for people whose customer wants it so, whom to ask.
+  // The answer says nothing of what happens. An address gets three emails an
+  // hour. FailedPrecondition if emails cannot be sent here.
+  rpc RequestRecovery(RequestRecoveryRequest) returns (RequestRecoveryResponse) {
+    option (innkeeper.options.v1.access) = ACCESS_PUBLIC;
+  }
   // GetRecovery describes the account that a recovery token belongs to.
   rpc GetRecovery(GetRecoveryRequest) returns (GetRecoveryResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
@@ -27,6 +40,19 @@ service RecoveryService {
     option (innkeeper.options.v1.access) = ACCESS_PUBLIC;
   }
 }
+
+message GetRecoveryOptionsRequest {}
+
+message GetRecoveryOptionsResponse {
+  // Whether there is an email relay.
+  bool emails = 1;
+}
+
+message RequestRecoveryRequest {
+  string email = 1;
+}
+
+message RequestRecoveryResponse {}
 
 // GetRecoveryRequest carries the token from the recovery link.
 message GetRecoveryRequest {

@@ -437,6 +437,7 @@ For the owner besides, whenever it suits:
   - `TestStrangers` calls all 173 methods over HTTP as somebody else: 89 about projects, 7 about one's own, 51 for the staff; the rest are for everybody. With the check taken out, it reports 570 errors.
 - P2 slice 2, third pull request: **customers, their people, and guests** ([guide](admin/customers.md)). *Console → Customers* adds customers, gives them projects, and moves projects (`internal/customers`, migration 00042). A customer's owners invite people as owner, member or read-only, and let guests into one project, which works on a personal server too. Invitations go out by email if there is a relay; the link is made only when the email is sent, as administrators can read jobs. Whoever is removed can have their SSH keys removed with them, and their database tools close within half a minute.
 - P2 slice 2, fourth pull request: **the panel for customers**. Staff land in the console, everybody else in the panel, which has their projects under each customer, the page *People*, and an account page with a way to leave. What the role does not include is not shown. A customer cannot add a domain below or above somebody else's, unless staff allow it (`internal/hosting/beside.go`). Tried in a browser with a member of staff, two customers, somebody who only reads, and a guest.
+- P2 slice 2, fifth pull request, first part: **back in by email** (`internal/identity/backin.go`, migration 00043). Customers' people and guests who have lost their passkeys ask for a link on the sign-in page, valid for 30 minutes and once. The answer is the same for every address. Staff only learn from the email how to get a link on the server. A customer can turn it off; then its owners, or for an owner the staff, have the link sent.
 
 ## Next
 
@@ -458,7 +459,7 @@ For the owner besides, whenever it suits:
   - The profile cannot change after setup; a guided migration comes later.
   - The setup pages are in English only.
 - Rate limits on the public methods are in memory and per process. Behind a proxy of one's own in front of the edge, all callers share its address (threat note, known gaps).
-- Invitation links are copied and sent by hand: the control plane sends emails about backups and alerts only, so far. Account recovery is only through the `recovery-url` command on the server.
+- Staff invitations are copied and sent by hand. Staff who have lost their passkeys get back in only through the `recovery-url` command on the server.
 - Roles are fixed in code; custom roles come later. The host organisation is always called "Host" until a settings page can rename it.
 - Passkey autofill (conditional mediation) is not used yet: sign-in is a button.
 - Jobs need PostgreSQL `LISTEN`/`NOTIFY`, so a pooler in front of the database must not use transaction pooling (ADR-0011). Without notifications River falls back to polling.

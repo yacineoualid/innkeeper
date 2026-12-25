@@ -71,6 +71,8 @@ type harness struct {
 	adminKey passkey
 	// wrong counts the calls with a wrong passkey, link or token.
 	wrong *atomic.Int32
+	// post is where emails go.
+	post *post
 }
 
 // browser is an HTTP client with its own cookies.
@@ -99,6 +101,8 @@ func newHarness(t *testing.T) *harness {
 	if err != nil {
 		t.Fatal(err)
 	}
+	post := newPost(t, s, clk)
+	svc.LetBackIn(post.backIn)
 	wrong := &atomic.Int32{}
 	srv, err := core.New(core.Config{
 		Interceptors: []connect.ServerInterceptor{func(next connect.ServerFunc) connect.ServerFunc {
@@ -124,7 +128,7 @@ func newHarness(t *testing.T) *harness {
 	}
 	ts := httptest.NewTLSServer(srv.Handler())
 	t.Cleanup(ts.Close)
-	return &harness{t: t, store: s, svc: svc, clock: clk, ts: ts, wrong: wrong}
+	return &harness{t: t, store: s, svc: svc, clock: clk, ts: ts, wrong: wrong, post: post}
 }
 
 func (h *harness) browser() *browser {

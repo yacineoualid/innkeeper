@@ -100,6 +100,8 @@ type Service struct {
 	webauthn  *webauthn.WebAuthn
 	publicURL *url.URL
 	cookie    cookieConfig
+	// backIn sends ways back in by email; nil if nothing does.
+	backIn *BackIn
 }
 
 // New checks cfg and returns a Service.

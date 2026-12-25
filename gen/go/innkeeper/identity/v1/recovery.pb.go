@@ -25,6 +25,167 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type GetRecoveryOptionsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetRecoveryOptionsRequest) Reset() {
+	*x = GetRecoveryOptionsRequest{}
+	mi := &file_innkeeper_identity_v1_recovery_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetRecoveryOptionsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetRecoveryOptionsRequest) ProtoMessage() {}
+
+func (x *GetRecoveryOptionsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_identity_v1_recovery_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetRecoveryOptionsRequest.ProtoReflect.Descriptor instead.
+func (*GetRecoveryOptionsRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_identity_v1_recovery_proto_rawDescGZIP(), []int{0}
+}
+
+type GetRecoveryOptionsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Whether there is an email relay.
+	Emails        bool `protobuf:"varint,1,opt,name=emails,proto3" json:"emails,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetRecoveryOptionsResponse) Reset() {
+	*x = GetRecoveryOptionsResponse{}
+	mi := &file_innkeeper_identity_v1_recovery_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetRecoveryOptionsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetRecoveryOptionsResponse) ProtoMessage() {}
+
+func (x *GetRecoveryOptionsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_identity_v1_recovery_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetRecoveryOptionsResponse.ProtoReflect.Descriptor instead.
+func (*GetRecoveryOptionsResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_identity_v1_recovery_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *GetRecoveryOptionsResponse) GetEmails() bool {
+	if x != nil {
+		return x.Emails
+	}
+	return false
+}
+
+type RequestRecoveryRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Email         string                 `protobuf:"bytes,1,opt,name=email,proto3" json:"email,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RequestRecoveryRequest) Reset() {
+	*x = RequestRecoveryRequest{}
+	mi := &file_innkeeper_identity_v1_recovery_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RequestRecoveryRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RequestRecoveryRequest) ProtoMessage() {}
+
+func (x *RequestRecoveryRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_identity_v1_recovery_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RequestRecoveryRequest.ProtoReflect.Descriptor instead.
+func (*RequestRecoveryRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_identity_v1_recovery_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *RequestRecoveryRequest) GetEmail() string {
+	if x != nil {
+		return x.Email
+	}
+	return ""
+}
+
+type RequestRecoveryResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RequestRecoveryResponse) Reset() {
+	*x = RequestRecoveryResponse{}
+	mi := &file_innkeeper_identity_v1_recovery_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RequestRecoveryResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RequestRecoveryResponse) ProtoMessage() {}
+
+func (x *RequestRecoveryResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_identity_v1_recovery_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RequestRecoveryResponse.ProtoReflect.Descriptor instead.
+func (*RequestRecoveryResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_identity_v1_recovery_proto_rawDescGZIP(), []int{3}
+}
+
 // GetRecoveryRequest carries the token from the recovery link.
 type GetRecoveryRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -35,7 +196,7 @@ type GetRecoveryRequest struct {
 
 func (x *GetRecoveryRequest) Reset() {
 	*x = GetRecoveryRequest{}
-	mi := &file_innkeeper_identity_v1_recovery_proto_msgTypes[0]
+	mi := &file_innkeeper_identity_v1_recovery_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -47,7 +208,7 @@ func (x *GetRecoveryRequest) String() string {
 func (*GetRecoveryRequest) ProtoMessage() {}
 
 func (x *GetRecoveryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_identity_v1_recovery_proto_msgTypes[0]
+	mi := &file_innkeeper_identity_v1_recovery_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -60,7 +221,7 @@ func (x *GetRecoveryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRecoveryRequest.ProtoReflect.Descriptor instead.
 func (*GetRecoveryRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_identity_v1_recovery_proto_rawDescGZIP(), []int{0}
+	return file_innkeeper_identity_v1_recovery_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *GetRecoveryRequest) GetToken() string {
@@ -82,7 +243,7 @@ type GetRecoveryResponse struct {
 
 func (x *GetRecoveryResponse) Reset() {
 	*x = GetRecoveryResponse{}
-	mi := &file_innkeeper_identity_v1_recovery_proto_msgTypes[1]
+	mi := &file_innkeeper_identity_v1_recovery_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -94,7 +255,7 @@ func (x *GetRecoveryResponse) String() string {
 func (*GetRecoveryResponse) ProtoMessage() {}
 
 func (x *GetRecoveryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_identity_v1_recovery_proto_msgTypes[1]
+	mi := &file_innkeeper_identity_v1_recovery_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -107,7 +268,7 @@ func (x *GetRecoveryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRecoveryResponse.ProtoReflect.Descriptor instead.
 func (*GetRecoveryResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_identity_v1_recovery_proto_rawDescGZIP(), []int{1}
+	return file_innkeeper_identity_v1_recovery_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *GetRecoveryResponse) GetEmail() string {
@@ -141,7 +302,7 @@ type BeginRecoveryRequest struct {
 
 func (x *BeginRecoveryRequest) Reset() {
 	*x = BeginRecoveryRequest{}
-	mi := &file_innkeeper_identity_v1_recovery_proto_msgTypes[2]
+	mi := &file_innkeeper_identity_v1_recovery_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -153,7 +314,7 @@ func (x *BeginRecoveryRequest) String() string {
 func (*BeginRecoveryRequest) ProtoMessage() {}
 
 func (x *BeginRecoveryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_identity_v1_recovery_proto_msgTypes[2]
+	mi := &file_innkeeper_identity_v1_recovery_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -166,7 +327,7 @@ func (x *BeginRecoveryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BeginRecoveryRequest.ProtoReflect.Descriptor instead.
 func (*BeginRecoveryRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_identity_v1_recovery_proto_rawDescGZIP(), []int{2}
+	return file_innkeeper_identity_v1_recovery_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *BeginRecoveryRequest) GetToken() string {
@@ -189,7 +350,7 @@ type BeginRecoveryResponse struct {
 
 func (x *BeginRecoveryResponse) Reset() {
 	*x = BeginRecoveryResponse{}
-	mi := &file_innkeeper_identity_v1_recovery_proto_msgTypes[3]
+	mi := &file_innkeeper_identity_v1_recovery_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -201,7 +362,7 @@ func (x *BeginRecoveryResponse) String() string {
 func (*BeginRecoveryResponse) ProtoMessage() {}
 
 func (x *BeginRecoveryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_identity_v1_recovery_proto_msgTypes[3]
+	mi := &file_innkeeper_identity_v1_recovery_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -214,7 +375,7 @@ func (x *BeginRecoveryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BeginRecoveryResponse.ProtoReflect.Descriptor instead.
 func (*BeginRecoveryResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_identity_v1_recovery_proto_rawDescGZIP(), []int{3}
+	return file_innkeeper_identity_v1_recovery_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *BeginRecoveryResponse) GetCeremonyId() string {
@@ -245,7 +406,7 @@ type FinishRecoveryRequest struct {
 
 func (x *FinishRecoveryRequest) Reset() {
 	*x = FinishRecoveryRequest{}
-	mi := &file_innkeeper_identity_v1_recovery_proto_msgTypes[4]
+	mi := &file_innkeeper_identity_v1_recovery_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -257,7 +418,7 @@ func (x *FinishRecoveryRequest) String() string {
 func (*FinishRecoveryRequest) ProtoMessage() {}
 
 func (x *FinishRecoveryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_identity_v1_recovery_proto_msgTypes[4]
+	mi := &file_innkeeper_identity_v1_recovery_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -270,7 +431,7 @@ func (x *FinishRecoveryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FinishRecoveryRequest.ProtoReflect.Descriptor instead.
 func (*FinishRecoveryRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_identity_v1_recovery_proto_rawDescGZIP(), []int{4}
+	return file_innkeeper_identity_v1_recovery_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *FinishRecoveryRequest) GetCeremonyId() string {
@@ -297,7 +458,7 @@ type FinishRecoveryResponse struct {
 
 func (x *FinishRecoveryResponse) Reset() {
 	*x = FinishRecoveryResponse{}
-	mi := &file_innkeeper_identity_v1_recovery_proto_msgTypes[5]
+	mi := &file_innkeeper_identity_v1_recovery_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -309,7 +470,7 @@ func (x *FinishRecoveryResponse) String() string {
 func (*FinishRecoveryResponse) ProtoMessage() {}
 
 func (x *FinishRecoveryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_identity_v1_recovery_proto_msgTypes[5]
+	mi := &file_innkeeper_identity_v1_recovery_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -322,7 +483,7 @@ func (x *FinishRecoveryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FinishRecoveryResponse.ProtoReflect.Descriptor instead.
 func (*FinishRecoveryResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_identity_v1_recovery_proto_rawDescGZIP(), []int{5}
+	return file_innkeeper_identity_v1_recovery_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *FinishRecoveryResponse) GetUser() *User {
@@ -336,7 +497,13 @@ var File_innkeeper_identity_v1_recovery_proto protoreflect.FileDescriptor
 
 const file_innkeeper_identity_v1_recovery_proto_rawDesc = "" +
 	"\n" +
-	"$innkeeper/identity/v1/recovery.proto\x12\x15innkeeper.identity.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a$innkeeper/identity/v1/identity.proto\x1a\"innkeeper/options/v1/options.proto\"*\n" +
+	"$innkeeper/identity/v1/recovery.proto\x12\x15innkeeper.identity.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a$innkeeper/identity/v1/identity.proto\x1a\"innkeeper/options/v1/options.proto\"\x1b\n" +
+	"\x19GetRecoveryOptionsRequest\"4\n" +
+	"\x1aGetRecoveryOptionsResponse\x12\x16\n" +
+	"\x06emails\x18\x01 \x01(\bR\x06emails\".\n" +
+	"\x16RequestRecoveryRequest\x12\x14\n" +
+	"\x05email\x18\x01 \x01(\tR\x05email\"\x19\n" +
+	"\x17RequestRecoveryResponse\"*\n" +
 	"\x12GetRecoveryRequest\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token\"z\n" +
 	"\x13GetRecoveryResponse\x12\x14\n" +
@@ -355,8 +522,10 @@ const file_innkeeper_identity_v1_recovery_proto_rawDesc = "" +
 	"ceremonyId\x12'\n" +
 	"\x0fcredential_json\x18\x02 \x01(\tR\x0ecredentialJson\"I\n" +
 	"\x16FinishRecoveryResponse\x12/\n" +
-	"\x04user\x18\x01 \x01(\v2\x1b.innkeeper.identity.v1.UserR\x04user2\xe7\x02\n" +
-	"\x0fRecoveryService\x12m\n" +
+	"\x04user\x18\x01 \x01(\v2\x1b.innkeeper.identity.v1.UserR\x04user2\xe4\x04\n" +
+	"\x0fRecoveryService\x12\x82\x01\n" +
+	"\x12GetRecoveryOptions\x120.innkeeper.identity.v1.GetRecoveryOptionsRequest\x1a1.innkeeper.identity.v1.GetRecoveryOptionsResponse\"\a\xc8\xf3\x18\x02\x90\x02\x01\x12v\n" +
+	"\x0fRequestRecovery\x12-.innkeeper.identity.v1.RequestRecoveryRequest\x1a..innkeeper.identity.v1.RequestRecoveryResponse\"\x04\xc8\xf3\x18\x02\x12m\n" +
 	"\vGetRecovery\x12).innkeeper.identity.v1.GetRecoveryRequest\x1a*.innkeeper.identity.v1.GetRecoveryResponse\"\a\xc8\xf3\x18\x02\x90\x02\x01\x12p\n" +
 	"\rBeginRecovery\x12+.innkeeper.identity.v1.BeginRecoveryRequest\x1a,.innkeeper.identity.v1.BeginRecoveryResponse\"\x04\xc8\xf3\x18\x02\x12s\n" +
 	"\x0eFinishRecovery\x12,.innkeeper.identity.v1.FinishRecoveryRequest\x1a-.innkeeper.identity.v1.FinishRecoveryResponse\"\x04\xc8\xf3\x18\x02B\xeb\x01\n" +
@@ -374,31 +543,39 @@ func file_innkeeper_identity_v1_recovery_proto_rawDescGZIP() []byte {
 	return file_innkeeper_identity_v1_recovery_proto_rawDescData
 }
 
-var file_innkeeper_identity_v1_recovery_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
+var file_innkeeper_identity_v1_recovery_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_innkeeper_identity_v1_recovery_proto_goTypes = []any{
-	(*GetRecoveryRequest)(nil),     // 0: innkeeper.identity.v1.GetRecoveryRequest
-	(*GetRecoveryResponse)(nil),    // 1: innkeeper.identity.v1.GetRecoveryResponse
-	(*BeginRecoveryRequest)(nil),   // 2: innkeeper.identity.v1.BeginRecoveryRequest
-	(*BeginRecoveryResponse)(nil),  // 3: innkeeper.identity.v1.BeginRecoveryResponse
-	(*FinishRecoveryRequest)(nil),  // 4: innkeeper.identity.v1.FinishRecoveryRequest
-	(*FinishRecoveryResponse)(nil), // 5: innkeeper.identity.v1.FinishRecoveryResponse
-	(*timestamppb.Timestamp)(nil),  // 6: google.protobuf.Timestamp
-	(*User)(nil),                   // 7: innkeeper.identity.v1.User
+	(*GetRecoveryOptionsRequest)(nil),  // 0: innkeeper.identity.v1.GetRecoveryOptionsRequest
+	(*GetRecoveryOptionsResponse)(nil), // 1: innkeeper.identity.v1.GetRecoveryOptionsResponse
+	(*RequestRecoveryRequest)(nil),     // 2: innkeeper.identity.v1.RequestRecoveryRequest
+	(*RequestRecoveryResponse)(nil),    // 3: innkeeper.identity.v1.RequestRecoveryResponse
+	(*GetRecoveryRequest)(nil),         // 4: innkeeper.identity.v1.GetRecoveryRequest
+	(*GetRecoveryResponse)(nil),        // 5: innkeeper.identity.v1.GetRecoveryResponse
+	(*BeginRecoveryRequest)(nil),       // 6: innkeeper.identity.v1.BeginRecoveryRequest
+	(*BeginRecoveryResponse)(nil),      // 7: innkeeper.identity.v1.BeginRecoveryResponse
+	(*FinishRecoveryRequest)(nil),      // 8: innkeeper.identity.v1.FinishRecoveryRequest
+	(*FinishRecoveryResponse)(nil),     // 9: innkeeper.identity.v1.FinishRecoveryResponse
+	(*timestamppb.Timestamp)(nil),      // 10: google.protobuf.Timestamp
+	(*User)(nil),                       // 11: innkeeper.identity.v1.User
 }
 var file_innkeeper_identity_v1_recovery_proto_depIdxs = []int32{
-	6, // 0: innkeeper.identity.v1.GetRecoveryResponse.expires_at:type_name -> google.protobuf.Timestamp
-	7, // 1: innkeeper.identity.v1.FinishRecoveryResponse.user:type_name -> innkeeper.identity.v1.User
-	0, // 2: innkeeper.identity.v1.RecoveryService.GetRecovery:input_type -> innkeeper.identity.v1.GetRecoveryRequest
-	2, // 3: innkeeper.identity.v1.RecoveryService.BeginRecovery:input_type -> innkeeper.identity.v1.BeginRecoveryRequest
-	4, // 4: innkeeper.identity.v1.RecoveryService.FinishRecovery:input_type -> innkeeper.identity.v1.FinishRecoveryRequest
-	1, // 5: innkeeper.identity.v1.RecoveryService.GetRecovery:output_type -> innkeeper.identity.v1.GetRecoveryResponse
-	3, // 6: innkeeper.identity.v1.RecoveryService.BeginRecovery:output_type -> innkeeper.identity.v1.BeginRecoveryResponse
-	5, // 7: innkeeper.identity.v1.RecoveryService.FinishRecovery:output_type -> innkeeper.identity.v1.FinishRecoveryResponse
-	5, // [5:8] is the sub-list for method output_type
-	2, // [2:5] is the sub-list for method input_type
-	2, // [2:2] is the sub-list for extension type_name
-	2, // [2:2] is the sub-list for extension extendee
-	0, // [0:2] is the sub-list for field type_name
+	10, // 0: innkeeper.identity.v1.GetRecoveryResponse.expires_at:type_name -> google.protobuf.Timestamp
+	11, // 1: innkeeper.identity.v1.FinishRecoveryResponse.user:type_name -> innkeeper.identity.v1.User
+	0,  // 2: innkeeper.identity.v1.RecoveryService.GetRecoveryOptions:input_type -> innkeeper.identity.v1.GetRecoveryOptionsRequest
+	2,  // 3: innkeeper.identity.v1.RecoveryService.RequestRecovery:input_type -> innkeeper.identity.v1.RequestRecoveryRequest
+	4,  // 4: innkeeper.identity.v1.RecoveryService.GetRecovery:input_type -> innkeeper.identity.v1.GetRecoveryRequest
+	6,  // 5: innkeeper.identity.v1.RecoveryService.BeginRecovery:input_type -> innkeeper.identity.v1.BeginRecoveryRequest
+	8,  // 6: innkeeper.identity.v1.RecoveryService.FinishRecovery:input_type -> innkeeper.identity.v1.FinishRecoveryRequest
+	1,  // 7: innkeeper.identity.v1.RecoveryService.GetRecoveryOptions:output_type -> innkeeper.identity.v1.GetRecoveryOptionsResponse
+	3,  // 8: innkeeper.identity.v1.RecoveryService.RequestRecovery:output_type -> innkeeper.identity.v1.RequestRecoveryResponse
+	5,  // 9: innkeeper.identity.v1.RecoveryService.GetRecovery:output_type -> innkeeper.identity.v1.GetRecoveryResponse
+	7,  // 10: innkeeper.identity.v1.RecoveryService.BeginRecovery:output_type -> innkeeper.identity.v1.BeginRecoveryResponse
+	9,  // 11: innkeeper.identity.v1.RecoveryService.FinishRecovery:output_type -> innkeeper.identity.v1.FinishRecoveryResponse
+	7,  // [7:12] is the sub-list for method output_type
+	2,  // [2:7] is the sub-list for method input_type
+	2,  // [2:2] is the sub-list for extension type_name
+	2,  // [2:2] is the sub-list for extension extendee
+	0,  // [0:2] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_identity_v1_recovery_proto_init() }
@@ -413,7 +590,7 @@ func file_innkeeper_identity_v1_recovery_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_identity_v1_recovery_proto_rawDesc), len(file_innkeeper_identity_v1_recovery_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   6,
+			NumMessages:   10,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
