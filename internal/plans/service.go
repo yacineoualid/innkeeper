@@ -120,8 +120,8 @@ func (s *Service) record(ctx context.Context, q *db.Queries, by caller, action, 
 	return err
 }
 
-// planLimits are the limits of plans.
-func planLimits(ctx context.Context, q *db.Queries, ids ...uuid.UUID) (map[uuid.UUID]Limits, error) {
+// LimitsOfPlans are the limits of plans.
+func LimitsOfPlans(ctx context.Context, q *db.Queries, ids ...uuid.UUID) (map[uuid.UUID]Limits, error) {
 	rows, err := q.ListPlanLimits(ctx, ids)
 	if err != nil {
 		return nil, err
@@ -146,7 +146,7 @@ func OfPlan(ctx context.Context, q *db.Queries, id uuid.UUID) (db.Plan, Limits, 
 	if err != nil {
 		return p, nil, err
 	}
-	l, err := planLimits(ctx, q, id)
+	l, err := LimitsOfPlans(ctx, q, id)
 	return p, l[id], err
 }
 
@@ -159,14 +159,14 @@ func (s *Service) list(ctx context.Context, q *db.Queries, id uuid.UUID) ([]*pla
 	for i, r := range rows {
 		ids[i] = r.Plan.ID
 	}
-	limits, err := planLimits(ctx, q, ids...)
+	limits, err := LimitsOfPlans(ctx, q, ids...)
 	if err != nil {
 		return nil, err
 	}
 	out := make([]*planv1.Plan, len(rows))
 	for i, r := range rows {
 		out[i] = &planv1.Plan{
-			Id: r.Plan.ID.String(), Name: r.Plan.Name, Description: r.Plan.Description, Limits: limits[r.Plan.ID].messages(),
+			Id: r.Plan.ID.String(), Name: r.Plan.Name, Description: r.Plan.Description, Limits: limits[r.Plan.ID].Messages(),
 			Projects:  uint32(r.Projects), //nolint:gosec // a count
 			CreatedAt: timestamppb.New(r.Plan.CreatedAt), UpdatedAt: timestamppb.New(r.Plan.UpdatedAt),
 		}
@@ -428,6 +428,14 @@ func (s *Service) RemovePlan(ctx context.Context, req *planv1.RemovePlanRequest)
 			if a.RemovedAt == nil {
 				living++
 			}
+		}
+		places, err := q.CustomersWithPlaces(ctx, id)
+		if err != nil {
+			return err
+		}
+		if places > 0 {
+			return connect.NewError(connect.CodeFailedPrecondition,
+				"customers have places for projects of this plan ("+strconv.Itoa(int(places))+"): take them away first")
 		}
 		if living > 0 {
 			return connect.NewError(connect.CodeFailedPrecondition,

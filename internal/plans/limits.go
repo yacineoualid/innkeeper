@@ -216,8 +216,8 @@ func (r rule) span() string {
 	return fmt.Sprintf("from %d to %d, or none", r.least, r.most)
 }
 
-// messages returns the limits as the contract has them, every kind once.
-func (l Limits) messages() []*planv1.Limit {
+// Messages returns the limits as the contract has them, every kind once.
+func (l Limits) Messages() []*planv1.Limit {
 	out := make([]*planv1.Limit, len(rules))
 	for i, r := range rules {
 		out[i] = &planv1.Limit{Kind: r.message, Most: l[r.kind]}

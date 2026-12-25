@@ -435,7 +435,7 @@ func TestStrangers(t *testing.T) {
 func TestOneIsLetIn(t *testing.T) {
 	read, manage := auth.PermHostingRead, auth.PermHostingManage
 	for who, may := range map[string][]string{
-		"bert": {read, manage, auth.PermPeopleRead, auth.PermPeopleManage},
+		"bert": {read, manage, auth.PermProjectsMake, auth.PermPeopleRead, auth.PermPeopleManage},
 		"mia":  {read, manage, auth.PermPeopleRead},
 		"gus":  {read, manage},
 		"rita": {read},

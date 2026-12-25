@@ -182,6 +182,12 @@ type CustomerLook struct {
 	EndedAt    *time.Time
 }
 
+type CustomerPlace struct {
+	CustomerID uuid.UUID
+	PlanID     uuid.UUID
+	Places     int32
+}
+
 type Database struct {
 	ID         uuid.UUID
 	AccountID  uuid.UUID

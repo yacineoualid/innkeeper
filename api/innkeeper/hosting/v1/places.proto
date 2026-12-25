@@ -1,0 +1,106 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.hosting.v1;
+
+import "innkeeper/hosting/v1/hosting.proto";
+import "innkeeper/options/v1/options.proto";
+import "innkeeper/plan/v1/plan.proto";
+
+// PlaceService is about the projects that customers make themselves, in places
+// that the staff give them (ADR-0035, decision 8). A place is for one project of
+// a plan. Once the project is removed, its place is free again.
+service PlaceService {
+  // ListPlaces returns a customer's places, the plan with the least memory
+  // first.
+  rpc ListPlaces(ListPlacesRequest) returns (ListPlacesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
+  // SetPlaces says how many places of each plan a customer has. Projects that
+  // are there stay, also if they are more.
+  rpc SetPlaces(SetPlacesRequest) returns (SetPlacesResponse) {
+    option (innkeeper.options.v1.permission) = "customers.manage";
+  }
+  // CreateProject makes a project in a free place of the customer, on the server
+  // that Innkeeper chooses. ResourceExhausted if there is none, or if the
+  // customer made too many in a day.
+  rpc CreateProject(CreateProjectRequest) returns (CreateProjectResponse) {
+    option (innkeeper.options.v1.permission) = "projects.make";
+  }
+  // RemoveProject removes a project that is in a place. If there is a place for
+  // backups, a last one is made first: the project goes once that is done, and
+  // stays if it fails. The host can bring it back for 30 days.
+  rpc RemoveProject(RemoveProjectRequest) returns (RemoveProjectResponse) {
+    option (innkeeper.options.v1.permission) = "projects.make";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // KeepProject keeps a project that waits for its last backup to be removed.
+  rpc KeepProject(KeepProjectRequest) returns (KeepProjectResponse) {
+    option (innkeeper.options.v1.permission) = "projects.make";
+  }
+}
+
+// Place is how many projects of a plan a customer may make.
+message Place {
+  string plan_id = 1 [(innkeeper.options.v1.names) = NAMES_PUBLIC];
+  string plan_name = 2;
+  string plan_description = 3;
+  // What a project of the plan may have, each kind once.
+  repeated innkeeper.plan.v1.Limit limits = 4;
+  // How many places there are, and how many projects of the plan the customer
+  // has. These can be more.
+  uint32 places = 5;
+  uint32 taken = 6;
+}
+
+message ListPlacesRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+}
+
+message ListPlacesResponse {
+  repeated Place places = 1;
+  // There is a place for backups, so a project that is removed is backed up
+  // first, and can come back.
+  bool backed_up = 2;
+}
+
+message SetPlacesRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  // Plans that are left out have none.
+  repeated PlaceCount places = 2;
+}
+
+message PlaceCount {
+  string plan_id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  uint32 places = 2;
+}
+
+message SetPlacesResponse {}
+
+message CreateProjectRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  // One of the customer's places.
+  string plan_id = 2 [(innkeeper.options.v1.names) = NAMES_PUBLIC];
+  string name = 3;
+}
+
+message CreateProjectResponse {
+  Account project = 1;
+}
+
+message RemoveProjectRequest {
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+}
+
+message RemoveProjectResponse {
+  // Its last backup is made first.
+  bool waits = 1;
+}
+
+message KeepProjectRequest {
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+}
+
+message KeepProjectResponse {}

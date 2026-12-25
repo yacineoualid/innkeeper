@@ -22,6 +22,9 @@ const (
 	// themselves, such as making and removing them, and are for staff.
 	PermProjectsRead   = "projects.read"
 	PermProjectsManage = "projects.manage"
+	// PermProjectsMake is making and removing projects of a customer in the
+	// places that it has (ADR-0035): its owners have it for their own.
+	PermProjectsMake = "projects.make"
 	// PermCustomersRead and PermCustomersManage are about the host's customers,
 	// and are for staff.
 	PermCustomersRead   = "customers.read"
@@ -46,7 +49,7 @@ const (
 // is refused, and the control plane does not start.
 var permissions = []string{
 	PermStaffRead, PermStaffManage, PermAuditRead, PermJobsRead, PermJobsManage, PermNodesRead, PermNodesManage,
-	PermHostingRead, PermHostingManage, PermProjectsRead, PermProjectsManage,
+	PermHostingRead, PermHostingManage, PermProjectsRead, PermProjectsManage, PermProjectsMake,
 	PermCustomersRead, PermCustomersManage, PermPlansRead, PermPlansManage, PermPeopleRead, PermPeopleManage,
 	PermSettingsRead, PermSettingsManage, PermRecoveryKit,
 }
@@ -79,7 +82,7 @@ var roles = []Role{
 		Description: "Full control of the installation, including staff and roles.",
 		Permissions: []string{
 			PermStaffRead, PermStaffManage, PermAuditRead, PermJobsRead, PermJobsManage, PermNodesRead, PermNodesManage,
-			PermHostingRead, PermHostingManage, PermProjectsRead, PermProjectsManage,
+			PermHostingRead, PermHostingManage, PermProjectsRead, PermProjectsManage, PermProjectsMake,
 			PermCustomersRead, PermCustomersManage, PermPlansRead, PermPlansManage, PermPeopleRead, PermPeopleManage,
 			PermSettingsRead, PermSettingsManage, PermRecoveryKit,
 		},
@@ -90,7 +93,7 @@ var roles = []Role{
 		Description: "Runs servers, hosting and settings, and reads the audit log.",
 		Permissions: []string{
 			PermStaffRead, PermAuditRead, PermJobsRead, PermJobsManage, PermNodesRead, PermNodesManage,
-			PermHostingRead, PermHostingManage, PermProjectsRead, PermProjectsManage,
+			PermHostingRead, PermHostingManage, PermProjectsRead, PermProjectsManage, PermProjectsMake,
 			PermCustomersRead, PermCustomersManage, PermPlansRead, PermPlansManage, PermPeopleRead, PermPeopleManage,
 			PermSettingsRead, PermSettingsManage,
 		},
@@ -155,8 +158,8 @@ const (
 var customerRoles = []Role{
 	{
 		ID: CustomerOwner, Name: "Owner",
-		Description: "Sees and changes all of the customer's projects, and says who else may.",
-		Permissions: []string{PermHostingRead, PermHostingManage, PermPeopleRead, PermPeopleManage},
+		Description: "Sees and changes all of the customer's projects, makes new ones in its places, and says who else may.",
+		Permissions: []string{PermHostingRead, PermHostingManage, PermProjectsMake, PermPeopleRead, PermPeopleManage},
 	},
 	{
 		ID: CustomerMember, Name: "Member",

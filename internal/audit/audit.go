@@ -46,6 +46,7 @@ const (
 	ActionCustomerCreated       = "customers.created"
 	ActionCustomerRenamed       = "customers.renamed"
 	ActionCustomerRemoved       = "customers.removed"
+	ActionCustomerPlaces        = "customers.places_changed"
 	ActionProjectMoved          = "customers.project_moved"
 	ActionPlanCreated           = "plans.created"
 	ActionPlanUpdated           = "plans.updated"

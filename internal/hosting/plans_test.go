@@ -347,6 +347,7 @@ func TestFullProject(t *testing.T) {
 	}
 	free := map[string]string{
 		"CreateAccount":      "a project itself",
+		"CreateProject":      "a project itself, in one of its customer's places",
 		"CreateDatabaseUser": "belongs to databases, and is no use without",
 		"AddPathRoute":       "a part of a site",
 		"CreateDownload":     "a file on its way",

@@ -18,6 +18,8 @@ export const Permission = {
   /** The projects themselves, such as making and removing them. */
   ProjectsRead: "projects.read",
   ProjectsManage: "projects.manage",
+  /** Making and removing projects in a customer's places (ADR-0035). */
+  ProjectsMake: "projects.make",
   CustomersRead: "customers.read",
   CustomersManage: "customers.manage",
   /** What projects may have (ADR-0035). */

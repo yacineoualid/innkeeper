@@ -160,7 +160,7 @@ func TestCurrentUserRole(t *testing.T) {
 	me := b.me(t)
 	if me.GetRole() != "owner" || !slices.Equal(me.GetPermissions(), []string{
 		"staff.read", "staff.manage", "audit.read", "jobs.read", "jobs.manage", "nodes.read", "nodes.manage",
-		"hosting.read", "hosting.manage", "projects.read", "projects.manage",
+		"hosting.read", "hosting.manage", "projects.read", "projects.manage", "projects.make",
 		"customers.read", "customers.manage", "plans.read", "plans.manage", "people.read", "people.manage", "settings.read", "settings.manage", "recovery.kit",
 	}) {
 		t.Errorf("GetCurrentUser = role %q, permissions %v", me.GetRole(), me.GetPermissions())
