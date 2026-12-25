@@ -396,7 +396,7 @@ func TestInstallFails(t *testing.T) {
 			if err := f.install("0.3.0", true); err != nil {
 				t.Fatal(err)
 			}
-			f.harness.T = t
+			f.T = t
 			tt.do(f)
 			r := f.run()
 			if r.GetResult() != tt.result || r.GetProblem() != tt.problem || r.GetEndedAt() == nil {
