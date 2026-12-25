@@ -28,11 +28,19 @@ const (
 
 // CopyBeforeMigrate copies the database at url, which s is connected to, into
 // dir if Migrate is about to change it (ADR-0007, ADR-0028). An empty database
-// is not copied. The last three copies are kept.
+// is not copied, and neither is one of a newer Innkeeper, for which it returns
+// ErrNewer: such copies would push out the one with which one goes back. The
+// last three copies are kept.
 func (s *Store) CopyBeforeMigrate(ctx context.Context, url, dir string, now time.Time, log *slog.Logger) error {
-	version, pending, err := s.pending(ctx)
-	if err != nil || !pending || version == 0 {
+	version, target, pending, err := s.pending(ctx)
+	if err != nil {
 		return err
+	}
+	if err := fits(version, target); err != nil {
+		return err
+	}
+	if !pending || version == 0 {
+		return nil
 	}
 	name, err := s.copyTo(ctx, url, dir, copyPrefix, version, now)
 	if err == nil {
@@ -65,30 +73,30 @@ func (s *Store) copyTo(ctx context.Context, url, dir, prefix string, version int
 	return name, nil
 }
 
-// pending reports whether Migrate has something to do, and the version of the
-// database: 0 for an empty one.
-func (s *Store) pending(ctx context.Context) (version int64, pending bool, err error) {
+// pending reports whether Migrate has something to do, the version of the
+// database (0 for an empty one), and the one that this program works with.
+func (s *Store) pending(ctx context.Context) (version, target int64, pending bool, err error) {
 	provider, done, err := s.ownMigrations()
 	if err != nil {
-		return 0, false, err
+		return 0, 0, false, err
 	}
 	defer done()
-	version, target, err := provider.GetVersions(ctx)
+	version, target, err = provider.GetVersions(ctx)
 	if err != nil {
-		return 0, false, fmt.Errorf("read the database's version: %w", err)
+		return 0, 0, false, fmt.Errorf("read the database's version: %w", err)
 	}
 	if version != target {
-		return version, true, nil
+		return version, target, version < target, nil
 	}
 	river, err := s.riverMigrations()
 	if err != nil {
-		return 0, false, err
+		return 0, 0, false, err
 	}
 	res, err := river.Validate(ctx, nil)
 	if err != nil {
-		return 0, false, fmt.Errorf("read the job queue's version: %w", err)
+		return 0, 0, false, fmt.Errorf("read the job queue's version: %w", err)
 	}
-	return version, !res.OK, nil
+	return version, target, !res.OK, nil
 }
 
 // Dump writes a copy of the database at dbURL to a new file, in pg_dump's own
