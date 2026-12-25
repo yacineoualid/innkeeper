@@ -4,6 +4,7 @@ import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
 import { type Account, type Customer, CustomerService, HostingService } from "@innkeeper/api";
 import { Badge, Button, Card, Field, Notice, SelectField } from "@innkeeper/ui";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useId, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
@@ -383,6 +384,7 @@ function Remove({ customer }: { customer: Customer }) {
   const transport = useTransport();
   const stepUp = useStepUp();
   const navigate = useNavigate();
+  const queries = useQueryClient();
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -394,6 +396,8 @@ function Remove({ customer }: { customer: Customer }) {
       const customers = createClient(CustomerService, transport);
       await stepUp(() => customers.removeCustomer({ id: customer.id }));
       await navigate({ to: "/console/customers" });
+      // The list there would still have the customer from before.
+      await queries.invalidateQueries();
     } catch (e) {
       if (!(e instanceof StepUpCancelled)) setError(errorMessage(e));
       setBusy(false);

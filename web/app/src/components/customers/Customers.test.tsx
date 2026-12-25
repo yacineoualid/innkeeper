@@ -24,6 +24,7 @@ import { LookBar } from "./LookBar.tsx";
 const limits = { cpuPercent: 100, memoryBytes: 1n << 30n, processes: 100 };
 
 function server(calls: unknown[], projects = 1) {
+  let removed = "";
   return createRouterTransport(({ service }) => {
     service(CustomerService, {
       listCustomers: () =>
@@ -31,7 +32,7 @@ function server(calls: unknown[], projects = 1) {
           customers: [
             { id: "c1", name: "Annas Bakery", projects, people: 2, owners: ["Anna", "Mia"] },
             { id: "c2", name: "Berts Bikes", projects: 2, people: 0 },
-          ],
+          ].filter((c) => c.id !== removed),
         }),
       createCustomer: (req) => {
         calls.push({ name: req.name, owner: req.ownerEmail });
@@ -56,6 +57,7 @@ function server(calls: unknown[], projects = 1) {
         return {};
       },
       removeCustomer: (req) => {
+        removed = req.id;
         calls.push({ remove: req.id });
         return {};
       },
@@ -148,6 +150,8 @@ describe("CustomerPage", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Remove customer" }));
     fireEvent.click(screen.getByRole("button", { name: "Remove Annas Bakery" }));
     await waitFor(() => expect(calls).toEqual([{ remove: "c1" }]));
+    // The list no longer has the customer.
+    expect(await screen.findByText(/This customer does not exist/)).toBeInTheDocument();
   });
 
   it("keeps one that has some, and renames it", async () => {
