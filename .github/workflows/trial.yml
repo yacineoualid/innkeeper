@@ -13,7 +13,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [almalinux, ubuntu]
-        part: [network]
+        part: [db, memory, disk, network]
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:

@@ -10,6 +10,7 @@
 set -euo pipefail
 export LC_ALL=C.UTF-8 DEBIAN_FRONTEND=noninteractive
 here=$(cd "$(dirname "$0")" && pwd)
+# shellcheck source=/dev/null
 . /etc/os-release
 a=199981 b=199982 seconds=${PROBE_SECONDS:-8}
 say() { printf '\n== %s\n' "$*"; }
@@ -211,16 +212,15 @@ disk() {
 			row "  B's MariaDB write"; probe mysql "$seconds" write
 			quiet noise-ika; sleep 1; sync
 		done
-		cat "/sys/fs/cgroup/user.slice/user-$a.slice/io.stat" 2>/dev/null | cut -c1-120 | head -3 || true
 	done
 }
 
 network() {
 	if rhel; then
-		packages iperf3 nftables iproute-tc podman passt
+		packages iperf3 nftables iproute-tc passt
 		packages "kernel-modules-extra-$(uname -r)" || true # it has sch_netem
 	else
-		packages iperf3 nftables iproute2 podman uidmap slirp4netns passt crun
+		packages iperf3 nftables iproute2 passt
 	fi
 	nft --version
 	ip netns add world; ip link add out0 type veth peer name in0 netns world
@@ -263,10 +263,9 @@ except OSError as e:
 	# project's user: this is what Podman starts.
 	# Podman has a profile of its own in Ubuntu's AppArmor; pasta alone needs this.
 	sysctl -qw kernel.apparmor_restrict_unprivileged_userns=0 2>/dev/null || true
-	set +e
-	row "port 25 through pasta, as from a container"; as_wait ika pasta --config-net --quiet -- python3 -c "$hello" 2>&1 | tail -n 1
-	row "  ikb's"; as_wait ikb pasta --config-net --quiet -- python3 -c "$hello" 2>&1 | tail -n 1
-	row "  its speed"; as_wait ika pasta --config-net --quiet -- iperf3 -c 10.9.9.2 -t 6 -O 2 2>&1 | awk '/receiver/{print $7, $8}'
+	row "port 25 through pasta, as from a container"; as_wait ika pasta --config-net --quiet -- python3 -c "$hello" 2>&1 | tail -n 1 || true
+	row "  ikb's"; as_wait ikb pasta --config-net --quiet -- python3 -c "$hello" 2>&1 | tail -n 1 || true
+	row "  its speed"; as_wait ika pasta --config-net --quiet -- iperf3 -c 10.9.9.2 -t 6 -O 2 2>&1 | awk '/receiver/{print $7, $8}' || true
 	say "new connections: at most 100 a second"
 	nft add rule inet ikt out ct state new add @starts "{ meta skuid limit rate over 100/second burst 200 packets }" drop
 	many='import socket, time
@@ -284,16 +283,7 @@ print(ok, "packets to as many ports sent in 5 seconds")'
 	after=$(ip -n world -s -j link show in0 | python3 -c 'import json,sys; print(json.load(sys.stdin)[0]["stats64"]["rx"]["packets"])')
 	echo "arrived: $((after - before))"
 	nft delete table inet ikt
-	say "tc: a queue for each project"
-	tc qdisc add dev out0 root handle 1: htb default 1 && tc class add dev out0 parent 1: classid 1:1 htb rate 10gbit && tc class add dev out0 parent 1: classid 1:10 htb rate 100mbit && tc qdisc add dev out0 parent 1:10 fq_codel
-	nft -f - <<-N
-		table inet ikt {
-			chain out { type route hook output priority 0; policy accept; meta skuid $a meta priority set 1:10; }
-		}
-	N
-	row "100 Mbit/s, one connection"; speed 1
-	row "100 Mbit/s, eight"; speed 8
-	nft delete table inet ikt; ip netns del world
+	ip netns del world
 }
 
 mkdir -p /opt/fair; cp "$here"/*.py /opt/fair/; chmod -R a+rX /opt/fair
