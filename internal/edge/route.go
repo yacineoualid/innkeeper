@@ -43,7 +43,8 @@ type Handler struct {
 	// (default 10s).
 	MaxWait caddy.Duration `json:"max_wait,omitempty"`
 
-	app *App
+	app      *App
+	compress *compressor
 }
 
 // CaddyModule returns the Caddy module information.
@@ -60,13 +61,16 @@ func (h *Handler) Provision(ctx caddy.Context) error {
 		h.MaxWait = caddy.Duration(10 * time.Second)
 	}
 	var err error
+	if h.compress, err = newCompressor(ctx); err != nil {
+		return err
+	}
 	h.app, err = app(ctx)
 	return err
 }
 
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyhttp.Handler) (err error) {
 	if h.app.isPanel(r.Host) {
-		return h.app.servePanel(w, r, next)
+		return h.compress.serve(w, r, func(w http.ResponseWriter, r *http.Request) error { return h.app.servePanel(w, r, next) })
 	}
 	t := h.app.sh.table
 	var timer *time.Timer
@@ -123,30 +127,24 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 				w.WriteHeader(http.StatusPermanentRedirect)
 				return nil
 			case s.root != "":
-				return serveStatic(w, r, s.home, s.root)
+				return h.compress.serve(w, r, func(w http.ResponseWriter, r *http.Request) error { return serveStatic(w, r, s.home, s.root) })
 			}
 			caddyhttp.SetVar(r.Context(), VarBackend, backend)
 			if owner != nil {
 				caddyhttp.SetVar(r.Context(), VarOwner, *owner)
 			}
 			dropKey(r.Header)
-			if limit != nil {
-				p := t.places.take(r.Context(), limit, time.Duration(h.MaxWait))
-				if p == nil {
-					if err := r.Context().Err(); err != nil {
-						return caddyhttp.Error(statusGone, err)
+			return h.inPlace(t, limit, w, r, func(w http.ResponseWriter, r *http.Request) error {
+				return h.compress.serve(w, r, func(w http.ResponseWriter, r *http.Request) error {
+					if owner == nil {
+						// Apache, on this server: the edge compresses for it, at a
+						// third of the work. An app may have compressed its files
+						// long before, so it is asked as the visitor asks.
+						r.Header.Set("Accept-Encoding", "identity")
 					}
-					serveBusy(w, r)
-					return nil
-				}
-				caddyhttp.SetVar(r.Context(), varPlace, p)
-				defer func() {
-					if !p.used.Load() {
-						p.free()
-					}
-				}()
-			}
-			return next.ServeHTTP(w, r)
+					return next.ServeHTTP(w, r)
+				})
+			})
 		}
 		if timer == nil {
 			h.app.sh.held.Add(1)
@@ -164,6 +162,29 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 			return r.Context().Err()
 		}
 	}
+}
+
+// inPlace serves a request once it has its place with Apache, or tells the
+// visitor that the site is busy. Without a limit it needs none.
+func (h *Handler) inPlace(t *Table, limit *edgeapi.Places, w http.ResponseWriter, r *http.Request, serve func(http.ResponseWriter, *http.Request) error) error {
+	if limit == nil {
+		return serve(w, r)
+	}
+	p := t.places.take(r.Context(), limit, time.Duration(h.MaxWait))
+	if p == nil {
+		if err := r.Context().Err(); err != nil {
+			return caddyhttp.Error(statusGone, err)
+		}
+		serveBusy(w, r)
+		return nil
+	}
+	caddyhttp.SetVar(r.Context(), varPlace, p)
+	defer func() {
+		if !p.used.Load() {
+			p.free()
+		}
+	}()
+	return serve(w, r)
 }
 
 // Upstreams gives the reverse proxy the backend that Handler chose.

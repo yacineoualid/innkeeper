@@ -17,6 +17,9 @@ It serves static sites ([ADR-0020](../adr/0020-sites-and-the-edge-routing-table.
 - A host's **path routes** send path prefixes, such as `/api`, to a web app; the longest prefix that matches a whole part of the path wins, after `..` and doubled slashes are resolved, and the path reaches the app as it is. Other paths get the host's own route.
 - For a web app or a container app, the edge connects to its port on `127.0.0.1` and **checks who accepted the connection**: the kernel's socket diagnostics tell which user owns the far end, and unless it is the project's, the edge answers **502** and sends nothing. So a program of another project that took an app's port while the app was down gets no visitor. As the check runs on the open connection, no other program can come between the check and its use. Connections are reused for the same project only.
 - **WebSockets** pass through to web apps.
+- It **compresses text** for every site: pages, style sheets, scripts, JSON, SVG and the like, from 1 KiB on, with Zstandard or gzip as the browser asks. There is nothing to set. What an app has compressed itself passes as it is, and so do images, films, web fonts and streams of events.
+
+  You may see one plain answer where you expected a compressed one: whoever has a cookie of the site gets those when *another* site makes their browser ask. Otherwise the length of an answer could tell that other site what is in it.
 
 ## Closing a site to visitors
 

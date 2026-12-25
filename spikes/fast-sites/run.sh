@@ -34,6 +34,8 @@ stop() {
 	rm -rf "${lab:?}"
 }
 trap stop EXIT
+install -m 0644 "$wpcli" "$lab/wp-cli.phar" # its folder may be closed to the user below
+wpcli=$lab/wp-cli.phar
 
 # One database, one pool of PHP as Innkeeper sets it up, and one WordPress.
 useradd -M -s /usr/sbin/nologin ik-fast
