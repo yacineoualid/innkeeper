@@ -451,6 +451,7 @@ func (sh *shared) controlAPI() http.Handler {
 			CertsDenied:  sh.denied.Load(),
 			Held:         sh.held.Load(),
 			HoldsExpired: sh.expired.Load(),
+			Refused:      sh.table.places.refused.Load(),
 		})
 	})
 	return mux
