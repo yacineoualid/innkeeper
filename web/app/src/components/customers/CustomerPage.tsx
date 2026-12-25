@@ -9,8 +9,10 @@ import { type FormEvent, useId, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { checkName, describeLimits, describeState } from "../../lib/hosting.ts";
 import { StepUpCancelled } from "../../lib/stepup.ts";
+import { Looks } from "../people/Looks.tsx";
 import { People } from "../people/People.tsx";
 import { useStepUp } from "../StepUp.tsx";
+import { LookAs } from "./LookAs.tsx";
 
 /** A customer: its people, its projects, its name, and its end. */
 export function CustomerPage({
@@ -67,6 +69,14 @@ export function CustomerPage({
         canCreate={canManageProjects}
         onChange={refetch}
       />
+      <LookAs customer={customer} />
+      {canManagePeople && (
+        <Looks
+          customerId={id}
+          title="Who of the staff looked"
+          intro={`The owners of ${customer.name} read the same on their page People.`}
+        />
+      )}
       {canManage && (
         <>
           <Rename customer={customer} onChange={refetch} />

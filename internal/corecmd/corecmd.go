@@ -605,6 +605,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 		WebAssets:     assets,
 		Authenticator: svc,
 		Access:        all.access,
+		Looks:         all.access.Look,
 		Routes:        all.routes(),
 		Register: func(server *connect.Server) {
 			svc.Register(server, all.setup)

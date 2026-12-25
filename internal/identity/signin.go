@@ -12,6 +12,8 @@ import (
 	"connectrpc.com/connect/v2"
 	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/webauthn"
+	"github.com/google/uuid"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	identityv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/identity/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
@@ -157,24 +159,36 @@ func (h authHandler) GetCurrentUser(ctx context.Context, _ *identityv1.GetCurren
 		Role:        p.Role,
 		Permissions: p.Permissions(),
 	}
+	if p.Look != nil {
+		out.Look = &identityv1.CurrentLook{
+			Id: p.Look.ID.String(), CustomerId: p.Look.Customer.String(), CustomerName: p.Look.CustomerName, EndsAt: timestamppb.New(p.Look.EndsAt),
+		}
+		out.Customers = []*identityv1.CustomerRole{customerRole(p.Look.Customer, p.Look.CustomerName, auth.CustomerReadOnly)}
+		return out, nil
+	}
 	q := h.s.store.Queries()
 	in, err := q.CustomersOf(ctx, p.UserID)
 	if err != nil {
 		return nil, h.s.internal(ctx, "read somebody's customers", err)
 	}
 	for _, c := range in {
-		m := &identityv1.CustomerRole{CustomerId: c.ID.String(), Name: c.Name, Role: c.Role}
-		for _, r := range auth.CustomerRoles() {
-			if r.ID == c.Role {
-				m.Permissions = r.Permissions
-			}
-		}
-		out.Customers = append(out.Customers, m)
+		out.Customers = append(out.Customers, customerRole(c.ID, c.Name, c.Role))
 	}
 	if out.Guest, err = q.IsGuest(ctx, p.UserID); err != nil {
 		return nil, h.s.internal(ctx, "read whether somebody is a guest", err)
 	}
 	return out, nil
+}
+
+// customerRole is a role in a customer, with what it grants.
+func customerRole(id uuid.UUID, name, role string) *identityv1.CustomerRole {
+	m := &identityv1.CustomerRole{CustomerId: id.String(), Name: name, Role: role}
+	for _, r := range auth.CustomerRoles() {
+		if r.ID == role {
+			m.Permissions = r.Permissions
+		}
+	}
+	return m
 }
 
 // credentials loads the passkeys of u.

@@ -86,7 +86,12 @@ func (h handler) ListAccounts(ctx context.Context, _ *hostingv1.ListAccountsRequ
 // projectsOf is ListAccounts for somebody who is not on the staff: the
 // projects that they are let into, and nothing about the servers.
 func (s *Service) projectsOf(ctx context.Context, q *db.Queries, p *auth.Principal) (*hostingv1.ListAccountsResponse, error) {
-	rows, err := q.ListHostingAccounts(ctx, db.ListHostingAccountsParams{Person: p.UserID, OnlyTheirs: true})
+	params := db.ListHostingAccountsParams{Person: p.UserID, OnlyTheirs: true}
+	if p.Look != nil {
+		// Whatever roles of their own they have do not count.
+		params.Person, params.CustomerID = uuid.Nil, &p.Look.Customer
+	}
+	rows, err := q.ListHostingAccounts(ctx, params)
 	if err != nil {
 		return nil, s.fail(ctx, "list somebody's projects", err)
 	}

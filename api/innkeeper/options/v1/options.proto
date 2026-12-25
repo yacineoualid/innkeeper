@@ -87,3 +87,8 @@ extend google.protobuf.FieldOptions {
 // confirmation: confirm with AuthService.BeginVerification and
 // FinishVerification, then try again.
 message StepUpRequired {}
+
+// LookOver is an error detail. The call was made while looking at a customer's
+// panel (ADR-0034), as its header Innkeeper-Look says, and that is over: go on
+// without the header.
+message LookOver {}

@@ -143,3 +143,22 @@ SELECT t.*, a.name AS account_name, a.node_id FROM database_tool_sessions t JOIN
 
 -- name: DeleteDatabaseToolSession :exec
 DELETE FROM database_tool_sessions WHERE id = @id;
+
+-- name: BeginLook :one
+INSERT INTO customer_looks (customer_id, user_id, user_name, session_id, reason, began_at, ends_at)
+VALUES (@customer_id, @user_id, @user_name, @session_id, @reason, @now, @ends_at)
+RETURNING id;
+
+-- name: EndLook :one
+-- Ends a look of somebody's own, if it is not over.
+UPDATE customer_looks SET ended_at = @now::timestamptz
+WHERE id = @id AND user_id = @user_id AND ended_at IS NULL AND ends_at > @now
+RETURNING customer_id;
+
+-- name: ListLooks :many
+SELECT id, user_name, reason, began_at, LEAST(ends_at, COALESCE(ended_at, ends_at))::timestamptz AS ends_at
+FROM customer_looks WHERE customer_id = @customer_id AND began_at > @since::timestamptz
+ORDER BY began_at DESC LIMIT 100;
+
+-- name: DeleteOldLooks :exec
+DELETE FROM customer_looks WHERE began_at < @before::timestamptz;

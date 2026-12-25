@@ -63,7 +63,8 @@ export function panelNav(
       ...(customersWith(me, Permission.PeopleRead).length > 0
         ? [{ label: "People", to: "/panel/people" }]
         : []),
-      { label: "Your account", to: "/panel/account" },
+      // Whoever looks as a customer has their own account elsewhere.
+      ...(me.look ? [] : [{ label: "Your account", to: "/panel/account" }]),
     ];
   }
   return [

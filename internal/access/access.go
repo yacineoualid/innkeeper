@@ -86,6 +86,21 @@ func (s *Service) May(ctx context.Context, p *auth.Principal, in auth.Scope, per
 		return true, nil
 	}
 	q := s.store.Queries()
+	if p.Look != nil {
+		// Whatever roles of their own they have do not count.
+		of := in.Customer
+		if in.Project != uuid.Nil {
+			a, err := q.GetHostingAccount(ctx, in.Project)
+			if store.IsNotFound(err) || err == nil && a.CustomerID == nil {
+				return false, nil
+			}
+			if err != nil {
+				return false, err
+			}
+			of = *a.CustomerID
+		}
+		return of == p.Look.Customer && p.Look.Can(permission), nil
+	}
 	if in.Customer != uuid.Nil {
 		role, err := q.RoleInCustomer(ctx, db.RoleInCustomerParams{CustomerID: in.Customer, UserID: p.UserID})
 		if store.IsNotFound(err) {
@@ -105,8 +120,28 @@ func (s *Service) May(ctx context.Context, p *auth.Principal, in auth.Scope, per
 	return false, nil
 }
 
-// Still implements auth.Access.
+// Look finds a look at a customer's panel that p began in this browser and that
+// is not over, for auth.Checks.
+func (s *Service) Look(ctx context.Context, p *auth.Principal, id string) (*auth.Look, error) {
+	look, err := uuid.Parse(id)
+	if err != nil {
+		return nil, nil //nolint:nilerr // no ID of a look is the same as one that is over
+	}
+	row, err := s.store.Queries().GetLook(ctx, db.GetLookParams{ID: look, UserID: &p.UserID, SessionID: p.SessionID, Now: s.now()})
+	if store.IsNotFound(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &auth.Look{ID: row.ID, Customer: row.CustomerID, CustomerName: row.CustomerName, EndsAt: row.EndsAt}, nil
+}
+
+// Still implements auth.Access. A look opens nothing that could go on.
 func (s *Service) Still(ctx context.Context, p *auth.Principal, in auth.Scope, permission string) (bool, error) {
+	if p.Look != nil {
+		return false, nil
+	}
 	row, err := s.store.Queries().GetSessionNow(ctx, db.GetSessionNowParams{ID: p.SessionID, Now: s.now()})
 	if store.IsNotFound(err) {
 		return false, nil

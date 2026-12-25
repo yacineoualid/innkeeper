@@ -48,6 +48,8 @@ type Config struct {
 	Authenticator auth.Authenticator
 	// Access knows whose project is whose. With nil, only staff have projects.
 	Access auth.Access
+	// Looks finds a look at a customer's panel; nil if nobody can look.
+	Looks func(ctx context.Context, p *auth.Principal, id string) (*auth.Look, error)
 	// Register adds more Connect services, such as sign-in, to the server.
 	Register func(*connect.Server)
 	// PublicLimiter caps anonymous calls to public methods per client
@@ -192,7 +194,7 @@ func (s *Server) serveUntil(ctx context.Context, srv *http.Server, serve func() 
 
 func newHandler(cfg Config, log *slog.Logger) http.Handler {
 	rpc := connect.NewServer(append([]connect.ServerInterceptor{auth.NewInterceptor(auth.Checks{
-		Authenticator: cfg.Authenticator, Access: cfg.Access, Public: cfg.PublicLimiter, People: cfg.PeopleLimiter, Log: log,
+		Authenticator: cfg.Authenticator, Access: cfg.Access, Looks: cfg.Looks, Public: cfg.PublicLimiter, People: cfg.PeopleLimiter, Log: log,
 	})}, cfg.Interceptors...)...)
 	systemv1connect.RegisterSystemServiceHandler(rpc, systemService{})
 	if cfg.Register != nil {

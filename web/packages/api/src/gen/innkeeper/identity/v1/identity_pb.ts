@@ -6,6 +6,8 @@
 
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { Timestamp } from "@bufbuild/protobuf/wkt";
+import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import { file_innkeeper_options_v1_options } from "../../options/v1/options_pb";
 import type { Message } from "@bufbuild/protobuf";
 
@@ -13,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/identity/v1/identity.proto.
  */
 export const file_innkeeper_identity_v1_identity: GenFile = /*@__PURE__*/
-  fileDesc("CiRpbm5rZWVwZXIvaWRlbnRpdHkvdjEvaWRlbnRpdHkucHJvdG8SFWlubmtlZXBlci5pZGVudGl0eS52MSIvCgRVc2VyEgoKAmlkGAEgASgJEg0KBWVtYWlsGAIgASgJEgwKBG5hbWUYAyABKAkiFAoSQmVnaW5TaWduSW5SZXF1ZXN0IkgKE0JlZ2luU2lnbkluUmVzcG9uc2USEwoLY2VyZW1vbnlfaWQYASABKAkSHAoUcmVxdWVzdF9vcHRpb25zX2pzb24YAiABKAkiQwoTRmluaXNoU2lnbkluUmVxdWVzdBITCgtjZXJlbW9ueV9pZBgBIAEoCRIXCg9jcmVkZW50aWFsX2pzb24YAiABKAkiQQoURmluaXNoU2lnbkluUmVzcG9uc2USKQoEdXNlchgBIAEoCzIbLmlubmtlZXBlci5pZGVudGl0eS52MS5Vc2VyIhAKDlNpZ25PdXRSZXF1ZXN0IhEKD1NpZ25PdXRSZXNwb25zZSIXChVHZXRDdXJyZW50VXNlclJlcXVlc3QirQEKFkdldEN1cnJlbnRVc2VyUmVzcG9uc2USKQoEdXNlchgBIAEoCzIbLmlubmtlZXBlci5pZGVudGl0eS52MS5Vc2VyEgwKBHJvbGUYAiABKAkSEwoLcGVybWlzc2lvbnMYAyADKAkSNgoJY3VzdG9tZXJzGAQgAygLMiMuaW5ua2VlcGVyLmlkZW50aXR5LnYxLkN1c3RvbWVyUm9sZRINCgVndWVzdBgFIAEoCCJUCgxDdXN0b21lclJvbGUSEwoLY3VzdG9tZXJfaWQYASABKAkSDAoEbmFtZRgCIAEoCRIMCgRyb2xlGAMgASgJEhMKC3Blcm1pc3Npb25zGAQgAygJIhoKGEJlZ2luVmVyaWZpY2F0aW9uUmVxdWVzdCJOChlCZWdpblZlcmlmaWNhdGlvblJlc3BvbnNlEhMKC2NlcmVtb255X2lkGAEgASgJEhwKFHJlcXVlc3Rfb3B0aW9uc19qc29uGAIgASgJIkkKGUZpbmlzaFZlcmlmaWNhdGlvblJlcXVlc3QSEwoLY2VyZW1vbnlfaWQYASABKAkSFwoPY3JlZGVudGlhbF9qc29uGAIgASgJIhwKGkZpbmlzaFZlcmlmaWNhdGlvblJlc3BvbnNlMr8FCgtBdXRoU2VydmljZRJqCgtCZWdpblNpZ25JbhIpLmlubmtlZXBlci5pZGVudGl0eS52MS5CZWdpblNpZ25JblJlcXVlc3QaKi5pbm5rZWVwZXIuaWRlbnRpdHkudjEuQmVnaW5TaWduSW5SZXNwb25zZSIEyPMYAhJtCgxGaW5pc2hTaWduSW4SKi5pbm5rZWVwZXIuaWRlbnRpdHkudjEuRmluaXNoU2lnbkluUmVxdWVzdBorLmlubmtlZXBlci5pZGVudGl0eS52MS5GaW5pc2hTaWduSW5SZXNwb25zZSIEyPMYAhJeCgdTaWduT3V0EiUuaW5ua2VlcGVyLmlkZW50aXR5LnYxLlNpZ25PdXRSZXF1ZXN0GiYuaW5ua2VlcGVyLmlkZW50aXR5LnYxLlNpZ25PdXRSZXNwb25zZSIEyPMYAhJ2Cg5HZXRDdXJyZW50VXNlchIsLmlubmtlZXBlci5pZGVudGl0eS52MS5HZXRDdXJyZW50VXNlclJlcXVlc3QaLS5pbm5rZWVwZXIuaWRlbnRpdHkudjEuR2V0Q3VycmVudFVzZXJSZXNwb25zZSIHkAIByPMYARJ8ChFCZWdpblZlcmlmaWNhdGlvbhIvLmlubmtlZXBlci5pZGVudGl0eS52MS5CZWdpblZlcmlmaWNhdGlvblJlcXVlc3QaMC5pbm5rZWVwZXIuaWRlbnRpdHkudjEuQmVnaW5WZXJpZmljYXRpb25SZXNwb25zZSIEyPMYARJ/ChJGaW5pc2hWZXJpZmljYXRpb24SMC5pbm5rZWVwZXIuaWRlbnRpdHkudjEuRmluaXNoVmVyaWZpY2F0aW9uUmVxdWVzdBoxLmlubmtlZXBlci5pZGVudGl0eS52MS5GaW5pc2hWZXJpZmljYXRpb25SZXNwb25zZSIEyPMYAULrAQoZY29tLmlubmtlZXBlci5pZGVudGl0eS52MUINSWRlbnRpdHlQcm90b1ABWklnaXRodWIuY29tL3lhY2luZW91YWxpZC9pbm5rZWVwZXIvZ2VuL2dvL2lubmtlZXBlci9pZGVudGl0eS92MTtpZGVudGl0eXYxogIDSUlYqgIVSW5ua2VlcGVyLklkZW50aXR5LlYxygIVSW5ua2VlcGVyXElkZW50aXR5XFYx4gIhSW5ua2VlcGVyXElkZW50aXR5XFYxXEdQQk1ldGFkYXRh6gIXSW5ua2VlcGVyOjpJZGVudGl0eTo6VjFiBnByb3RvMw", [file_innkeeper_options_v1_options]);
+  fileDesc("CiRpbm5rZWVwZXIvaWRlbnRpdHkvdjEvaWRlbnRpdHkucHJvdG8SFWlubmtlZXBlci5pZGVudGl0eS52MSIvCgRVc2VyEgoKAmlkGAEgASgJEg0KBWVtYWlsGAIgASgJEgwKBG5hbWUYAyABKAkiFAoSQmVnaW5TaWduSW5SZXF1ZXN0IkgKE0JlZ2luU2lnbkluUmVzcG9uc2USEwoLY2VyZW1vbnlfaWQYASABKAkSHAoUcmVxdWVzdF9vcHRpb25zX2pzb24YAiABKAkiQwoTRmluaXNoU2lnbkluUmVxdWVzdBITCgtjZXJlbW9ueV9pZBgBIAEoCRIXCg9jcmVkZW50aWFsX2pzb24YAiABKAkiQQoURmluaXNoU2lnbkluUmVzcG9uc2USKQoEdXNlchgBIAEoCzIbLmlubmtlZXBlci5pZGVudGl0eS52MS5Vc2VyIhAKDlNpZ25PdXRSZXF1ZXN0IhEKD1NpZ25PdXRSZXNwb25zZSIXChVHZXRDdXJyZW50VXNlclJlcXVlc3Qi3wEKFkdldEN1cnJlbnRVc2VyUmVzcG9uc2USKQoEdXNlchgBIAEoCzIbLmlubmtlZXBlci5pZGVudGl0eS52MS5Vc2VyEgwKBHJvbGUYAiABKAkSEwoLcGVybWlzc2lvbnMYAyADKAkSNgoJY3VzdG9tZXJzGAQgAygLMiMuaW5ua2VlcGVyLmlkZW50aXR5LnYxLkN1c3RvbWVyUm9sZRINCgVndWVzdBgFIAEoCBIwCgRsb29rGAYgASgLMiIuaW5ua2VlcGVyLmlkZW50aXR5LnYxLkN1cnJlbnRMb29rInIKC0N1cnJlbnRMb29rEgoKAmlkGAEgASgJEhMKC2N1c3RvbWVyX2lkGAIgASgJEhUKDWN1c3RvbWVyX25hbWUYAyABKAkSKwoHZW5kc19hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiVAoMQ3VzdG9tZXJSb2xlEhMKC2N1c3RvbWVyX2lkGAEgASgJEgwKBG5hbWUYAiABKAkSDAoEcm9sZRgDIAEoCRITCgtwZXJtaXNzaW9ucxgEIAMoCSIaChhCZWdpblZlcmlmaWNhdGlvblJlcXVlc3QiTgoZQmVnaW5WZXJpZmljYXRpb25SZXNwb25zZRITCgtjZXJlbW9ueV9pZBgBIAEoCRIcChRyZXF1ZXN0X29wdGlvbnNfanNvbhgCIAEoCSJJChlGaW5pc2hWZXJpZmljYXRpb25SZXF1ZXN0EhMKC2NlcmVtb255X2lkGAEgASgJEhcKD2NyZWRlbnRpYWxfanNvbhgCIAEoCSIcChpGaW5pc2hWZXJpZmljYXRpb25SZXNwb25zZTK/BQoLQXV0aFNlcnZpY2USagoLQmVnaW5TaWduSW4SKS5pbm5rZWVwZXIuaWRlbnRpdHkudjEuQmVnaW5TaWduSW5SZXF1ZXN0GiouaW5ua2VlcGVyLmlkZW50aXR5LnYxLkJlZ2luU2lnbkluUmVzcG9uc2UiBMjzGAISbQoMRmluaXNoU2lnbkluEiouaW5ua2VlcGVyLmlkZW50aXR5LnYxLkZpbmlzaFNpZ25JblJlcXVlc3QaKy5pbm5rZWVwZXIuaWRlbnRpdHkudjEuRmluaXNoU2lnbkluUmVzcG9uc2UiBMjzGAISXgoHU2lnbk91dBIlLmlubmtlZXBlci5pZGVudGl0eS52MS5TaWduT3V0UmVxdWVzdBomLmlubmtlZXBlci5pZGVudGl0eS52MS5TaWduT3V0UmVzcG9uc2UiBMjzGAISdgoOR2V0Q3VycmVudFVzZXISLC5pbm5rZWVwZXIuaWRlbnRpdHkudjEuR2V0Q3VycmVudFVzZXJSZXF1ZXN0Gi0uaW5ua2VlcGVyLmlkZW50aXR5LnYxLkdldEN1cnJlbnRVc2VyUmVzcG9uc2UiB5ACAcjzGAESfAoRQmVnaW5WZXJpZmljYXRpb24SLy5pbm5rZWVwZXIuaWRlbnRpdHkudjEuQmVnaW5WZXJpZmljYXRpb25SZXF1ZXN0GjAuaW5ua2VlcGVyLmlkZW50aXR5LnYxLkJlZ2luVmVyaWZpY2F0aW9uUmVzcG9uc2UiBMjzGAESfwoSRmluaXNoVmVyaWZpY2F0aW9uEjAuaW5ua2VlcGVyLmlkZW50aXR5LnYxLkZpbmlzaFZlcmlmaWNhdGlvblJlcXVlc3QaMS5pbm5rZWVwZXIuaWRlbnRpdHkudjEuRmluaXNoVmVyaWZpY2F0aW9uUmVzcG9uc2UiBMjzGAFC6wEKGWNvbS5pbm5rZWVwZXIuaWRlbnRpdHkudjFCDUlkZW50aXR5UHJvdG9QAVpJZ2l0aHViLmNvbS95YWNpbmVvdWFsaWQvaW5ua2VlcGVyL2dlbi9nby9pbm5rZWVwZXIvaWRlbnRpdHkvdjE7aWRlbnRpdHl2MaICA0lJWKoCFUlubmtlZXBlci5JZGVudGl0eS5WMcoCFUlubmtlZXBlclxJZGVudGl0eVxWMeICIUlubmtlZXBlclxJZGVudGl0eVxWMVxHUEJNZXRhZGF0YeoCF0lubmtlZXBlcjo6SWRlbnRpdHk6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options]);
 
 /**
  * User is a person who can sign in.
@@ -227,6 +229,14 @@ export type GetCurrentUserResponse = Message<"innkeeper.identity.v1.GetCurrentUs
    * @generated from field: bool guest = 5;
    */
   guest: boolean;
+
+  /**
+   * Set while a member of the staff looks at the panel as a customer sees it.
+   * Then the rest is as for somebody of that customer who only reads.
+   *
+   * @generated from field: innkeeper.identity.v1.CurrentLook look = 6;
+   */
+  look?: CurrentLook | undefined;
 };
 
 /**
@@ -235,6 +245,40 @@ export type GetCurrentUserResponse = Message<"innkeeper.identity.v1.GetCurrentUs
  */
 export const GetCurrentUserResponseSchema: GenMessage<GetCurrentUserResponse> = /*@__PURE__*/
   messageDesc(file_innkeeper_identity_v1_identity, 8);
+
+/**
+ * CurrentLook is a look at a customer's panel that the call belongs to.
+ *
+ * @generated from message innkeeper.identity.v1.CurrentLook
+ */
+export type CurrentLook = Message<"innkeeper.identity.v1.CurrentLook"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string customer_id = 2;
+   */
+  customerId: string;
+
+  /**
+   * @generated from field: string customer_name = 3;
+   */
+  customerName: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp ends_at = 4;
+   */
+  endsAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message innkeeper.identity.v1.CurrentLook.
+ * Use `create(CurrentLookSchema)` to create a new message.
+ */
+export const CurrentLookSchema: GenMessage<CurrentLook> = /*@__PURE__*/
+  messageDesc(file_innkeeper_identity_v1_identity, 9);
 
 /**
  * CustomerRole is a customer that somebody is in.
@@ -272,7 +316,7 @@ export type CustomerRole = Message<"innkeeper.identity.v1.CustomerRole"> & {
  * Use `create(CustomerRoleSchema)` to create a new message.
  */
 export const CustomerRoleSchema: GenMessage<CustomerRole> = /*@__PURE__*/
-  messageDesc(file_innkeeper_identity_v1_identity, 9);
+  messageDesc(file_innkeeper_identity_v1_identity, 10);
 
 /**
  * BeginVerificationRequest has no fields.
@@ -287,7 +331,7 @@ export type BeginVerificationRequest = Message<"innkeeper.identity.v1.BeginVerif
  * Use `create(BeginVerificationRequestSchema)` to create a new message.
  */
 export const BeginVerificationRequestSchema: GenMessage<BeginVerificationRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_identity_v1_identity, 10);
+  messageDesc(file_innkeeper_identity_v1_identity, 11);
 
 /**
  * BeginVerificationResponse holds what the browser needs to ask for a passkey.
@@ -315,7 +359,7 @@ export type BeginVerificationResponse = Message<"innkeeper.identity.v1.BeginVeri
  * Use `create(BeginVerificationResponseSchema)` to create a new message.
  */
 export const BeginVerificationResponseSchema: GenMessage<BeginVerificationResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_identity_v1_identity, 11);
+  messageDesc(file_innkeeper_identity_v1_identity, 12);
 
 /**
  * FinishVerificationRequest carries the passkey's answer.
@@ -344,7 +388,7 @@ export type FinishVerificationRequest = Message<"innkeeper.identity.v1.FinishVer
  * Use `create(FinishVerificationRequestSchema)` to create a new message.
  */
 export const FinishVerificationRequestSchema: GenMessage<FinishVerificationRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_identity_v1_identity, 12);
+  messageDesc(file_innkeeper_identity_v1_identity, 13);
 
 /**
  * FinishVerificationResponse has no fields.
@@ -359,7 +403,7 @@ export type FinishVerificationResponse = Message<"innkeeper.identity.v1.FinishVe
  * Use `create(FinishVerificationResponseSchema)` to create a new message.
  */
 export const FinishVerificationResponseSchema: GenMessage<FinishVerificationResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_identity_v1_identity, 13);
+  messageDesc(file_innkeeper_identity_v1_identity, 14);
 
 /**
  * AuthService signs people in and out with passkeys. A successful sign-in

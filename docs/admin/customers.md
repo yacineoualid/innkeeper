@@ -57,6 +57,17 @@ They are told to ask you. You see whose the other name is, and can **add it all 
 
 Nothing here checks whether a domain belongs to whoever adds it: the first one gets it. If a customer has taken a name that is another's, remove it from their site.
 
+## See what a customer sees
+
+Somebody asks for help, and you want to see their panel as they do. On the customer's page in the console, say why under **Look as this customer**, and choose **Look**. The panel opens in this browser tab as for somebody of the customer's who only reads. A bar at the top says whose panel it is.
+
+- It ends with **Back to the console**, or after an hour.
+- You can change nothing meanwhile, whatever your role is, and see no files, secrets and terminals. To change something for them, go back and do it as yourself.
+- Your other tabs stay as they are.
+- All of the [staff](staff-and-roles.md) can look.
+
+**It is no secret.** The customer's owners see on their page **People** who looked, when, and the reason, for 90 days. The [audit log](staff-and-roles.md#the-audit-log) keeps it for good.
+
 ## Who gets which emails
 
 With an [email relay](setup-and-settings.md#email-relay), people hear when something is wrong with what is theirs:

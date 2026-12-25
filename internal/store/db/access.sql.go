@@ -12,6 +12,44 @@ import (
 	"github.com/google/uuid"
 )
 
+const getLook = `-- name: GetLook :one
+SELECT l.id, l.customer_id, l.ends_at, o.name AS customer_name
+FROM customer_looks l JOIN organizations o ON o.id = l.customer_id
+WHERE l.id = $1 AND l.user_id = $2 AND l.session_id = $3 AND l.ended_at IS NULL AND l.ends_at > $4::timestamptz
+`
+
+type GetLookParams struct {
+	ID        uuid.UUID
+	UserID    *uuid.UUID
+	SessionID uuid.UUID
+	Now       time.Time
+}
+
+type GetLookRow struct {
+	ID           uuid.UUID
+	CustomerID   uuid.UUID
+	EndsAt       time.Time
+	CustomerName string
+}
+
+// A look at a customer's panel that is not over, from the browser that began it.
+func (q *Queries) GetLook(ctx context.Context, arg GetLookParams) (GetLookRow, error) {
+	row := q.db.QueryRow(ctx, getLook,
+		arg.ID,
+		arg.UserID,
+		arg.SessionID,
+		arg.Now,
+	)
+	var i GetLookRow
+	err := row.Scan(
+		&i.ID,
+		&i.CustomerID,
+		&i.EndsAt,
+		&i.CustomerName,
+	)
+	return i, err
+}
+
 const getSessionNow = `-- name: GetSessionNow :one
 SELECT s.id, s.user_id, u.email, u.name, s.verified_at,
     COALESCE((

@@ -7,11 +7,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { sendLook } from "./lib/look.ts";
 import { noteVersion } from "./lib/version.ts";
 import { routeTree } from "./routeTree.gen.ts";
 import "./styles.css";
 
-const transport = createTransport(RPC_PATH, [noteVersion]);
+const transport = createTransport(RPC_PATH, [noteVersion, sendLook]);
 // Retrying at once cannot fix a missing session, a refused permission or a
 // rate limit.
 const final = new Set([

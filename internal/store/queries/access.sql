@@ -44,3 +44,9 @@ SELECT s.id, s.user_id, u.email, u.name, s.verified_at,
 FROM sessions s
 JOIN users u ON u.id = s.user_id
 WHERE s.id = @id AND s.revoked_at IS NULL AND s.expires_at > @now AND u.disabled_at IS NULL;
+
+-- name: GetLook :one
+-- A look at a customer's panel that is not over, from the browser that began it.
+SELECT l.id, l.customer_id, l.ends_at, o.name AS customer_name
+FROM customer_looks l JOIN organizations o ON o.id = l.customer_id
+WHERE l.id = @id AND l.user_id = @user_id AND l.session_id = @session_id AND l.ended_at IS NULL AND l.ends_at > @now::timestamptz;

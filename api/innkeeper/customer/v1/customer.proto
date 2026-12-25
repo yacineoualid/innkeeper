@@ -31,12 +31,35 @@ service CustomerService {
     option (innkeeper.options.v1.permission) = "customers.manage";
     option (innkeeper.options.v1.step_up) = true;
   }
+  // BeginLook lets the caller look at the panel as the customer sees it, for an
+  // hour. Calls that have the look's ID in the header Innkeeper-Look are
+  // answered as to somebody of the customer's who only reads, and refused if
+  // they change anything. The customer's owners read of it, with the reason.
+  rpc BeginLook(BeginLookRequest) returns (BeginLookResponse) {
+    option (innkeeper.options.v1.permission) = "customers.read";
+  }
+  // EndLook ends a look of the caller's own. Call it without the header.
+  rpc EndLook(EndLookRequest) returns (EndLookResponse) {
+    option (innkeeper.options.v1.permission) = "customers.read";
+  }
   // MoveProject gives a project to a customer, or to the host. Whoever was let
   // into this one project only is not any longer. SSH keys stay.
   rpc MoveProject(MoveProjectRequest) returns (MoveProjectResponse) {
     option (innkeeper.options.v1.permission) = "customers.manage";
     option (innkeeper.options.v1.step_up) = true;
   }
+}
+
+// Look is a member of the staff who looks at the panel as a customer sees it.
+message Look {
+  string id = 1;
+  // Who looks, or looked.
+  string name = 2;
+  // Why, in their words.
+  string reason = 3;
+  google.protobuf.Timestamp began_at = 4;
+  // When it ended, or will at the latest.
+  google.protobuf.Timestamp ends_at = 5;
 }
 
 // PeopleService is about the people in a customer, who may touch all of its
@@ -84,6 +107,12 @@ service PeopleService {
   rpc SetEmailRecovery(SetEmailRecoveryRequest) returns (SetEmailRecoveryResponse) {
     option (innkeeper.options.v1.permission) = "people.manage";
     option (innkeeper.options.v1.step_up) = true;
+  }
+  // ListLooks returns who of the staff looked at the panel as the customer sees
+  // it in the last 90 days, the newest first.
+  rpc ListLooks(ListLooksRequest) returns (ListLooksResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "people.manage";
   }
   // Leave gives up the caller's own role. The last owner of a customer cannot.
   rpc Leave(LeaveRequest) returns (LeaveResponse) {
@@ -137,6 +166,30 @@ message RemoveCustomerRequest {
 }
 
 message RemoveCustomerResponse {}
+
+message BeginLookRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  // 3 to 200 characters, which the customer can read.
+  string reason = 2;
+}
+
+message BeginLookResponse {
+  Look look = 1;
+}
+
+message EndLookRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+}
+
+message EndLookResponse {}
+
+message ListLooksRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+}
+
+message ListLooksResponse {
+  repeated Look looks = 1;
+}
 
 message MoveProjectRequest {
   string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];

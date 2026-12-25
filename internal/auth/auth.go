@@ -47,6 +47,9 @@ type Principal struct {
 	// RecentlyVerified is true if the user used a passkey on this session
 	// recently enough for step-up methods.
 	RecentlyVerified bool
+	// Look is set while a member of the staff looks at the panel as a customer
+	// sees it. Then Role is empty.
+	Look *Look
 }
 
 // Can reports whether the principal's role grants permission p.
@@ -188,6 +191,9 @@ type Checks struct {
 	Authenticator Authenticator
 	// Access knows whose project is whose. With nil, only staff have projects.
 	Access Access
+	// Looks finds a look at a customer's panel that a member of the staff
+	// began; nil if it is over, or not theirs. With nil, nobody can look.
+	Looks func(ctx context.Context, p *Principal, id string) (*Look, error)
 	// Public, when not nil, caps anonymous calls to public methods per client
 	// address.
 	Public *Limiter
@@ -210,8 +216,9 @@ func NewInterceptor(c Checks) connect.ServerInterceptor {
 		return func(ctx context.Context, spec connect.Spec, stream connect.ServerStream) error {
 			var rule Rule
 			var request protoreflect.MessageDescriptor
+			reads := false
 			if md, ok := spec.Schema.(protoreflect.MethodDescriptor); ok {
-				rule, request = RuleOf(md), md.Input()
+				rule, request, reads = RuleOf(md), md.Input(), changesNothing(md)
 			}
 			if err := rule.Check(); err != nil {
 				log.ErrorContext(ctx, "method has no valid access rule", "procedure", spec.Procedure, "error", err)
@@ -251,6 +258,13 @@ func NewInterceptor(c Checks) connect.ServerInterceptor {
 				p, ok := PrincipalFrom(ctx)
 				if !ok {
 					return connect.NewError(connect.CodeUnauthenticated, "sign in to continue")
+				}
+				if id := lookOf(ctx); id != "" {
+					var err error
+					if p, err = c.looking(ctx, spec.Procedure, p, reads, id); err != nil {
+						return err
+					}
+					ctx = WithPrincipal(ctx, p)
 				}
 				if p.Role == "" && c.People != nil && !projects.openThing(request) {
 					if ok, wait := c.People.AllowPerson(p.UserID); !ok {

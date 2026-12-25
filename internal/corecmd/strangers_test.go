@@ -177,6 +177,8 @@ type hotel struct {
 	ts *httptest.Server
 	// sessions are people's session tokens by name.
 	sessions map[string]string
+	// looks are the looks at a customer's panel that their calls belong to.
+	looks map[string]string
 }
 
 func (h *hotel) one(sql string, args ...any) uuid.UUID {
@@ -261,6 +263,9 @@ func (h *hotel) call(who string, m method, body []byte) answer {
 	}
 	req.Header.Set("Content-Type", contentType)
 	req.AddCookie(&http.Cookie{Name: identity.CookieNameSecure, Value: h.sessions[who]})
+	if id := h.looks[who]; id != "" {
+		req.Header.Set(auth.LookHeader, id)
+	}
 	res, err := h.ts.Client().Do(req)
 	if err != nil {
 		h.t.Fatalf("%s: %v", m.name(), err)
@@ -303,7 +308,7 @@ func (h *hotel) call(who string, m method, body []byte) answer {
 func newHotel(t *testing.T) (h *hotel, annas, berts, berts2 things) {
 	t.Helper()
 	log := slog.New(slog.DiscardHandler)
-	h = &hotel{t: t, st: storetest.New(t), sessions: map[string]string{}}
+	h = &hotel{t: t, st: storetest.New(t), sessions: map[string]string{}, looks: map[string]string{}}
 	kek := bytes.Repeat([]byte{7}, secrets.KeySize)
 	keyring, err := secrets.NewKeyring(kek)
 	if err != nil {
@@ -319,7 +324,7 @@ func newHotel(t *testing.T) (h *hotel, annas, berts, berts2 things) {
 		t.Fatal(err)
 	}
 	srv, err := core.New(core.Config{
-		Authenticator: people, Access: all.access, Routes: all.routes(),
+		Authenticator: people, Access: all.access, Looks: all.access.Look, Routes: all.routes(),
 		PeopleLimiter: auth.NewLimiter(1_000_000, time.Nanosecond, nil),
 		Register: func(server *connect.Server) {
 			people.Register(server, all.setup)
@@ -510,5 +515,143 @@ func TestStaffSeeAll(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// TestLook calls every method as staff who look at the panel as Bert's people
+// see it (ADR-0034, decision 17): as somebody who only reads, and with no
+// change of anything.
+func TestLook(t *testing.T) {
+	const onlyLook, over = "you only look at this customer's panel: end that to change anything, as yourself", "your look at this customer's panel is over"
+	h, annas, berts, berts2 := newHotel(t)
+	node := h.one(`SELECT id FROM nodes`).String()
+	// Olive has a role at Anna's too, which does not count while she looks.
+	h.one(`INSERT INTO memberships (user_id, organization_id, role) SELECT id, $1::uuid, 'owner' FROM users WHERE name = 'olive' RETURNING user_id`, annas[optionsv1.Names_NAMES_CUSTOMER])
+	byName := map[string]method{}
+	for _, m := range contract() {
+		byName[m.name()] = m
+	}
+	begin := func(who, reason string) answer {
+		b, err := json.Marshal(map[string]string{"customerId": berts[optionsv1.Names_NAMES_CUSTOMER], "reason": reason})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return h.call(who, byName["BeginLook"], b)
+	}
+	look := func(who string) string {
+		t.Helper()
+		var res struct{ Look struct{ ID string } }
+		if a := begin(who, "Bert sees no backups"); json.Unmarshal([]byte(a.body), &res) != nil || res.Look.ID == "" {
+			t.Fatalf("%s begins to look: %+v", who, a)
+		}
+		return res.Look.ID
+	}
+	if a := begin("olive", " "); a.code != "invalid_argument" {
+		t.Errorf("without a reason: %+v", a)
+	}
+
+	h.looks["olive"] = look("olive")
+	refused, seen := 0, 0
+	for _, m := range contract() {
+		if m.rule.Access == optionsv1.Access_ACCESS_PUBLIC {
+			continue
+		}
+		a := h.call("olive", m, request(t, m, m.ways(berts)[0]))
+		for _, secret := range []string{serverName, node, bucketName} {
+			if strings.Contains(a.body, secret) {
+				t.Errorf("%s shows what is for staff: %s", m.name(), a.body)
+			}
+		}
+		if m.desc.Options().(*descriptorpb.MethodOptions).GetIdempotencyLevel() != descriptorpb.MethodOptions_NO_SIDE_EFFECTS { //nolint:forcetypeassert // methods have those
+			refused++
+			if a.code != "permission_denied" || a.message != onlyLook {
+				t.Errorf("%s = %+v, want that nothing is changed", m.name(), a)
+			}
+			continue
+		}
+		switch {
+		case m.rule.Permission == "":
+		case m.rule.Permission != auth.PermHostingRead:
+			if a.code != "permission_denied" || a.message != notRole {
+				t.Errorf("%s = %+v, want that the role does not allow it", m.name(), a)
+			}
+		default:
+			seen++
+			if a.refused() {
+				t.Errorf("%s = %+v, want it let through", m.name(), a)
+			}
+			if m.about() {
+				if a := h.call("olive", m, request(t, m, annas)); a.code != "not_found" || a.message != notYours {
+					t.Errorf("%s about another customer = %+v", m.name(), a)
+				}
+			}
+		}
+	}
+	if refused < 60 || seen < 20 {
+		t.Errorf("only %d methods that change something and %d that read were tried", refused, seen)
+	}
+	t.Logf("%d methods that change something were refused, %d read", refused, seen)
+	list := h.call("olive", byName["ListAccounts"], []byte("{}")).body
+	for id, want := range map[string]bool{berts[optionsv1.Names_NAMES_PROJECT]: true, berts2[optionsv1.Names_NAMES_PROJECT]: true, annas[optionsv1.Names_NAMES_PROJECT]: false, auth.PermHostingRead: true, auth.PermHostingManage: false} {
+		if strings.Contains(list, id) != want {
+			t.Errorf("the projects have %s: %v, in %s", id, !want, list)
+		}
+	}
+	if me := h.call("olive", byName["GetCurrentUser"], []byte("{}")).body; !strings.Contains(me, `"customerName":"Berts Bikes"`) || strings.Contains(me, auth.PermStaffRead) || strings.Contains(me, "Annas") || strings.Contains(me, `"role":"owner"`) {
+		t.Errorf("who one is: %s", me)
+	}
+
+	// Nobody goes on as staff by a look that is over or not theirs.
+	isOver := func(what, who string) {
+		t.Helper()
+		for _, name := range []string{"ListAccounts", "ListNodes", "GetCurrentUser", "CreateAccount"} {
+			if a := h.call(who, byName[name], []byte("{}")); a.code != "failed_precondition" || a.message != over {
+				t.Errorf("%s: %s = %+v", what, name, a)
+			}
+		}
+	}
+	olives := h.looks["olive"]
+	for what, who := range map[string]string{"another of the staff": "sue", "a customer": "bert", "nobody": "nobody"} {
+		h.looks[who] = olives
+		isOver(what, who)
+		delete(h.looks, who)
+	}
+	h.looks["olive"] = "nonsense"
+	isOver("no ID", "olive")
+	delete(h.looks, "olive")
+	if a := h.call("olive", byName["ListNodes"], []byte("{}")); a.code != "" {
+		t.Errorf("herself again: %+v", a)
+	}
+	if a := h.call("olive", byName["EndLook"], []byte(`{"id": "`+olives+`"}`)); a.code != "" {
+		t.Errorf("end it: %+v", a)
+	}
+	h.looks["olive"] = olives
+	isOver("ended", "olive")
+	delete(h.looks, "olive")
+
+	// Support may look too. It ends after an hour, and with the role.
+	h.looks["sue"] = look("sue")
+	if a := h.call("sue", byName["ListSites"], request(t, byName["ListSites"], berts)); a.code != "" {
+		t.Errorf("support looks: %+v", a)
+	}
+	if _, err := h.st.Pool().Exec(t.Context(), `UPDATE customer_looks SET ends_at = now() WHERE id = $1`, h.looks["sue"]); err != nil {
+		t.Fatal(err)
+	}
+	isOver("after its time", "sue")
+	delete(h.looks, "sue")
+	h.looks["sue"] = look("sue")
+	if _, err := h.st.Pool().Exec(t.Context(), `DELETE FROM memberships WHERE role = 'support'`); err != nil {
+		t.Fatal(err)
+	}
+	isOver("without the role", "sue")
+	delete(h.looks, "sue")
+
+	// Bert reads of all three, and Mia, who does not say who else may, of none.
+	b := request(t, byName["ListLooks"], berts)
+	if a := h.call("bert", byName["ListLooks"], b); strings.Count(a.body, "Bert sees no backups") != 3 || !strings.Contains(a.body, `"name":"olive"`) || strings.Contains(a.body, "example.com") {
+		t.Errorf("what Bert reads: %+v", a)
+	}
+	if a := h.call("mia", byName["ListLooks"], b); a.message != notRole {
+		t.Errorf("what Mia reads: %+v", a)
 	}
 }
