@@ -338,6 +338,10 @@ func stateDir(o options) string {
 	return filepath.Dir(o.keyFile)
 }
 
+// newerDatabase is what to do about a database of a newer version.
+const newerDatabase = "nothing was changed. Install the newer version again, or put back the copy of the database from before its update: " +
+	"https://github.com/yacineoualid/innkeeper/blob/main/docs/admin/recovery.md#a-copy-before-each-update"
+
 // openStore connects to the database and applies migrations, after it copied
 // what they are about to change.
 func openStore(ctx context.Context, o options, log *slog.Logger) (*store.Store, error) {
@@ -348,6 +352,10 @@ func openStore(ctx context.Context, o options, log *slog.Logger) (*store.Store, 
 		return nil, err
 	}
 	if err := st.CopyBeforeMigrate(ctx, o.databaseURL, filepath.Join(stateDir(o), "copies"), time.Now(), log); err != nil {
+		if errors.Is(err, store.ErrNewer) {
+			st.Close()
+			return nil, fmt.Errorf("%w: %s", err, newerDatabase)
+		}
 		if !o.withoutCopy {
 			st.Close()
 			return nil, fmt.Errorf("this version changes the database, which could not be copied before that: %w. "+

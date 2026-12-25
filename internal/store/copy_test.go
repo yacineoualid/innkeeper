@@ -4,10 +4,12 @@ package store_test
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -71,6 +73,22 @@ func TestCopyBeforeMigrate(t *testing.T) {
 	}
 	if len(got) != 3 || !strings.Contains(got[0], "T180400-") {
 		t.Errorf("kept %q", got)
+	}
+	// A version of before the database's own: it takes no copies, which would
+	// push out the one that it needs, and does not run.
+	if _, err := s.Pool().Exec(ctx, "INSERT INTO goose_db_version (version_id, is_applied) VALUES (99999, true)"); err != nil {
+		t.Fatal(err)
+	}
+	for _, err := range []error{s.CopyBeforeMigrate(ctx, url, dir, at, log), s.Migrate(ctx, log)} {
+		if !errors.Is(err, store.ErrNewer) || !strings.Contains(err.Error(), "99999") {
+			t.Errorf("a newer database: %v", err)
+		}
+	}
+	if after, err := filepath.Glob(filepath.Join(dir, "*")); err != nil || !slices.Equal(after, got) {
+		t.Errorf("the copies were %q and are %q, %v", got, after, err)
+	}
+	if _, err := s.Pool().Exec(ctx, "DELETE FROM goose_db_version WHERE version_id = 99999"); err != nil {
+		t.Fatal(err)
 	}
 	// One that fails leaves nothing behind, and says why.
 	name := filepath.Join(dir, "x")
