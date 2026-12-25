@@ -57,6 +57,24 @@ They are told to ask you. You see whose the other name is, and can **add it all 
 
 Nothing here checks whether a domain belongs to whoever adds it: the first one gets it. If a customer has taken a name that is another's, remove it from their site.
 
+## Who gets which emails
+
+With an [email relay](setup-and-settings.md#email-relay), people hear when something is wrong with what is theirs:
+
+| | You and your administrators | A customer's people |
+|---|---|---|
+| A site is down, or its certificate could not be renewed | of your own projects | of theirs |
+| A project is full | of your own projects | of theirs |
+| A backup failed, or there was none for a day | of your own projects and of Innkeeper; of customers' projects if these are many (three, or a quarter of them) | of theirs |
+| Backups are gone or damaged | of all projects | – |
+| A server or a service is down, a disk is full, an update failed | yes | – |
+
+A customer's owners get these emails unless they turn them off. Members can turn them on. Guests get none. Everybody chooses under **Your account**.
+
+The console shows you everything, also what only customers got an email about. As long as a customer has no owner yet, its projects count as yours.
+
+Customers read what is wrong with their project, but not the names of servers or of the place where backups go.
+
 ## When somebody has lost their passkeys
 
 With an [email relay](setup-and-settings.md#email-relay), your customers' people and their guests help themselves. They choose **Lost your passkeys?** on the sign-in page and enter their address. An email comes with a link, which works once, for 30 minutes. With it they make a new passkey, and are signed out everywhere else. A second email tells them that this happened, and what to do if it was not them. An address gets three such emails an hour.

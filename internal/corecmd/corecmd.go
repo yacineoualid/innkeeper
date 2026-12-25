@@ -425,6 +425,7 @@ type services struct {
 	access    *access.Service
 	customers *customers.Service
 	backIn    *identity.BackIn
+	notices   *notices.Service
 }
 
 // register adds the services that are not about signing in to the API's server.
@@ -440,6 +441,7 @@ func (s *services) register(server *connect.Server, st *store.Store, log *slog.L
 	s.guard.Register(server)
 	s.updates.Register(server)
 	s.customers.Register(server)
+	s.notices.Register(server)
 }
 
 // routes are the services' plain HTTP handlers, such as for downloads.
@@ -474,8 +476,8 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 	noticeSvc := notices.New(st, notices.Config{Keyring: keyring, Events: runner, PublicURL: o.publicURL}, log)
 	backupSvc = backups.New(st, backups.Config{
 		PublicURL: o.publicURL, Projects: hostingSvc, Access: accessSvc,
-		Notify: func(ctx context.Context, tx pgx.Tx, q *db.Queries, subject, text string) (bool, error) {
-			return noticeSvc.Send(ctx, tx, q, notices.Notice{Subject: subject, Text: text})
+		Notify: func(ctx context.Context, tx pgx.Tx, q *db.Queries, customer *uuid.UUID, subject, text string) (bool, error) {
+			return noticeSvc.Send(ctx, tx, q, customer, notices.Backups, subject, text)
 		},
 		DumpDatabase: func(ctx context.Context, file string) error { return store.Dump(ctx, o.databaseURL, file) },
 		KeyFile:      o.keyFile, HandoverDir: filepath.Join(stateDir(o), "backup"),
@@ -499,9 +501,7 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 	}
 	monitorSvc := monitor.New(st, monitor.Config{
 		PublicURL: o.publicURL,
-		Notify: func(ctx context.Context, tx pgx.Tx, q *db.Queries, subject, text string) (bool, error) {
-			return noticeSvc.Send(ctx, tx, q, notices.Notice{Subject: subject, Text: text})
-		},
+		Post:      noticeSvc,
 		SiteChanged: func(ctx context.Context, tx pgx.Tx, site uuid.UUID) error {
 			return runner.Publish(ctx, tx, jobs.Event{Type: hosting.EventSiteChanged, Subject: site.String()})
 		},
@@ -526,12 +526,12 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 		Ask: nodeSvc.Ask, BackedUp: backups.HasPlace, BackUp: backupSvc.BackUpFirst, BackupEnded: backupSvc.Ended, WakeBackups: backupSvc.Wake,
 		Changing: state.Changing,
 		Notify: func(ctx context.Context, tx pgx.Tx, q *db.Queries, subject, text string) (bool, error) {
-			return noticeSvc.Send(ctx, tx, q, notices.Notice{Subject: subject, Text: text})
+			return noticeSvc.Send(ctx, tx, q, nil, notices.Updates, subject, text)
 		},
 	}, log)
 	return &services{
 		jobs: runner, nodes: nodeSvc, hosting: hostingSvc, backups: backupSvc, setup: setupSvc, monitor: monitorSvc, firewall: firewallSvc, guard: guardSvc, quota: quotaSvc, updates: updateSvc,
-		access: accessSvc, customers: customerSvc, backIn: backInSvc,
+		access: accessSvc, customers: customerSvc, backIn: backInSvc, notices: noticeSvc,
 	}, nil
 }
 

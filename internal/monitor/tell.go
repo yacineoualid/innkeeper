@@ -4,13 +4,17 @@ package monitor
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/yacineoualid/innkeeper/internal/notices"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
 
@@ -33,30 +37,77 @@ const (
 	maxTold = 50
 )
 
+// kinds are what people choose to hear about; all else is about servers.
+var kinds = map[string]notices.Kind{kindSite: notices.Sites, kindCertificate: notices.Sites, kindProject: notices.Space}
+
+func kindOf(a db.AlertsToTellRow) notices.Kind {
+	if k, ok := kinds[a.Kind]; ok {
+		return k
+	}
+	return notices.Servers
+}
+
 // news is what an email about alerts has.
 type news struct{ begun, still, over []db.AlertsToTellRow }
 
-// tell writes to those who run the installation about what began, got worse, or
-// is over, and once a day about what lasts (ADR-0029, decision 7).
+// of returns the news that somebody wants, and what they are about.
+func (n news) of(p notices.Person) (news, []notices.Kind) {
+	var about []notices.Kind
+	wanted := func(list []db.AlertsToTellRow) (out []db.AlertsToTellRow) {
+		for _, a := range list {
+			k := kindOf(a)
+			if !p.Wants(k) {
+				continue
+			}
+			out = append(out, a)
+			if !slices.Contains(about, k) {
+				about = append(about, k)
+			}
+		}
+		return out
+	}
+	return news{begun: wanted(n.begun), still: wanted(n.still), over: wanted(n.over)}, about
+}
+
+// tell writes to people about what began, got worse, or is over, and once a day
+// about what lasts (ADR-0029, decision 7): to the staff about servers and the
+// host's own projects, and to each customer about theirs (ADR-0034,
+// decision 20).
 func (s *Service) tell(ctx context.Context) error {
-	if s.cfg.Notify == nil {
+	if s.cfg.Post == nil {
 		return nil
 	}
+	audiences, err := s.store.Queries().AlertAudiences(ctx)
+	if err != nil {
+		return err
+	}
+	var errs []error
+	for _, customer := range audiences {
+		errs = append(errs, s.tellThem(ctx, customer))
+	}
+	return errors.Join(errs...)
+}
+
+// tellThem writes to the staff, or to a customer.
+func (s *Service) tellThem(ctx context.Context, customer *uuid.UUID) error {
 	now := s.cfg.Now()
 	return s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
-		n, err := q.LockNotice(ctx, topicAlerts)
+		if err := q.AddNotice(ctx, db.AddNoticeParams{Topic: topicAlerts, CustomerID: customer}); err != nil {
+			return err
+		}
+		n, err := q.LockNotice(ctx, db.LockNoticeParams{Topic: topicAlerts, CustomerID: customer})
 		if err != nil {
 			return err
 		}
 		if n.ToldAt != nil && now.Sub(*n.ToldAt) < tellEvery {
 			return nil
 		}
-		rows, err := q.AlertsToTell(ctx, now.Add(-24*time.Hour))
+		rows, err := q.AlertsToTell(ctx, db.AlertsToTellParams{Since: now.Add(-24 * time.Hour), CustomerID: customer})
 		if err != nil {
 			return err
 		}
-		all, lasting, ids := news{}, []db.AlertsToTellRow{}, []uuid.UUID{}
-		remind := false
+		all := news{}
+		due := func(a db.AlertsToTellRow) bool { return now.Sub(*a.ToldAt) >= remindEvery }
 		for _, a := range rows {
 			switch {
 			case a.EndedAt != nil:
@@ -69,39 +120,54 @@ func (s *Service) tell(ctx context.Context) error {
 					all.begun = append(all.begun, a)
 				}
 			default:
-				lasting = append(lasting, a)
-				remind = remind || now.Sub(*a.ToldAt) >= remindEvery
+				// Whoever reads one email knows all that is wrong.
+				all.still = append(all.still, a)
 			}
 		}
-		if len(all.begun) == 0 && len(all.over) == 0 && !remind {
+		if len(all.begun) == 0 && len(all.over) == 0 && !slices.ContainsFunc(all.still, due) {
 			return nil
 		}
-		// Whoever reads one email knows all that is wrong.
-		all.still = lasting
-		for _, list := range [][]db.AlertsToTellRow{all.begun, all.over} {
-			for _, a := range list {
-				ids = append(ids, a.ID)
-			}
-		}
-		if remind {
-			for _, a := range lasting {
-				ids = append(ids, a.ID)
-			}
-		}
-		subject, text := s.write(all)
-		sent, err := s.cfg.Notify(ctx, tx, q, subject, text)
-		if err != nil || !sent {
+		people, err := s.cfg.Post.People(ctx, q, customer)
+		if err != nil || len(people) == 0 {
 			return err // without a relay, it is told once there is one
 		}
-		if err := q.SetAlertsTold(ctx, db.SetAlertsToldParams{Ids: ids, Now: now}); err != nil {
+		told := map[uuid.UUID]bool{}
+		for _, p := range people {
+			theirs, about := all.of(p)
+			remind := slices.ContainsFunc(theirs.still, due)
+			if len(theirs.begun) == 0 && len(theirs.over) == 0 && !remind {
+				continue
+			}
+			subject, text := s.write(theirs, customer != nil)
+			if err := s.cfg.Post.Write(ctx, tx, p, notices.Notice{Subject: subject, Text: text, Kinds: about}); err != nil {
+				return err
+			}
+			for _, a := range theirs.begun {
+				told[a.ID] = true
+			}
+			if remind {
+				for _, a := range theirs.still {
+					told[a.ID] = true
+				}
+			}
+		}
+		// What is over is no news for anybody who comes later. What is wrong
+		// and nobody wants to hear of is, once somebody does.
+		for _, a := range all.over {
+			told[a.ID] = true
+		}
+		if len(told) == 0 {
+			return nil
+		}
+		if err := q.SetAlertsTold(ctx, db.SetAlertsToldParams{Ids: slices.Collect(maps.Keys(told)), Now: now}); err != nil {
 			return err
 		}
-		return q.SetNotice(ctx, db.SetNoticeParams{Topic: topicAlerts, Open: len(all.begun)+len(all.still) > 0, ToldAt: &now})
+		return q.SetNotice(ctx, db.SetNoticeParams{Topic: topicAlerts, CustomerID: customer, Open: len(all.begun)+len(all.still) > 0, ToldAt: &now})
 	})
 }
 
-// write writes an email.
-func (s *Service) write(n news) (subject, text string) {
+// write writes an email, to the staff or to a customer.
+func (s *Service) write(n news, customer bool) (subject, text string) {
 	first := func(list []db.AlertsToTellRow, more string) string {
 		line := sentence(list[0].Summary)
 		line = strings.TrimSuffix(line, ".")
@@ -144,8 +210,12 @@ func (s *Service) write(n news) (subject, text string) {
 	section("Something is wrong:", n.begun, false)
 	section("Over:", n.over, true)
 	section("Still wrong:", n.still, false)
-	b.WriteString("What to do: " + guide + "\n\nWhile something lasts, you get one email a day, and another one when it is over.\n" +
-		"You get this email as an owner or a system administrator of Innkeeper at " + s.cfg.PublicURL + ".\n")
+	if customer {
+		b.WriteString("If you do not know what to do, ask your host.")
+	} else {
+		b.WriteString("What to do: " + guide)
+	}
+	b.WriteString("\n\nWhile something lasts, you get one email a day, and another one when it is over.\n")
 	return subject, b.String()
 }
 

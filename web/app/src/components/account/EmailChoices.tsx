@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { createClient } from "@connectrpc/connect";
+import { useQuery, useTransport } from "@connectrpc/connect-query";
+import { NoticeKind, type NoticePlace, NoticeService } from "@innkeeper/api";
+import { Card, Notice, Switch } from "@innkeeper/ui";
+import { useState } from "react";
+import { errorMessage } from "../../lib/errors.ts";
+
+const kinds: Record<NoticeKind, { label: string; hint: string } | undefined> = {
+  [NoticeKind.UNSPECIFIED]: undefined,
+  [NoticeKind.SITES]: {
+    label: "Sites",
+    hint: "One does not work, or its certificate could not be renewed.",
+  },
+  [NoticeKind.SPACE]: { label: "Disk space", hint: "A project has used up most of its own." },
+  [NoticeKind.BACKUPS]: { label: "Backups", hint: "One failed, or there was none for a day." },
+  [NoticeKind.SERVERS]: {
+    label: "Servers",
+    hint: "One is away or nearly full, or a service does not run.",
+  },
+  [NoticeKind.UPDATES]: {
+    label: "Updates",
+    hint: "Your version has a security problem, or an update failed.",
+  },
+};
+
+/** What one wants to get emails about, for each place where one can (ADR-0034). */
+export function EmailChoices() {
+  const transport = useTransport();
+  const { data, refetch } = useQuery(NoticeService.method.listNoticeChoices);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  if (!data?.emails || data.places.length === 0) return null;
+
+  async function set(place: NoticePlace, kind: NoticeKind, wanted: boolean) {
+    setBusy(true);
+    setError(undefined);
+    try {
+      const notices = createClient(NoticeService, transport);
+      await notices.setNoticeChoice({ customerId: place.customerId, kind, wanted });
+      await refetch();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card title="Emails you get">
+      <div className="flex flex-col gap-6">
+        <p className="text-sm text-fg-muted">
+          When something is wrong: one a day while it lasts, and one when it is over. Emails about
+          your account always come.
+        </p>
+        {error && <Notice tone="danger">{error}</Notice>}
+        {data.places.map((place) => (
+          <fieldset key={place.customerId} className="flex flex-col gap-4">
+            <legend className="mb-3 font-medium">
+              {place.customerId
+                ? `About the projects of ${place.customerName}`
+                : "About your servers and your own projects"}
+            </legend>
+            {place.choices.map((c) => {
+              const kind = kinds[c.kind];
+              return (
+                kind && (
+                  <Switch
+                    key={c.kind}
+                    label={kind.label}
+                    hint={kind.hint}
+                    checked={c.wanted}
+                    disabled={busy}
+                    onChange={(wanted) => void set(place, c.kind, wanted)}
+                  />
+                )
+              );
+            })}
+          </fieldset>
+        ))}
+      </div>
+    </Card>
+  );
+}

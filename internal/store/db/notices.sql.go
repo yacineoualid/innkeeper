@@ -12,6 +12,46 @@ import (
 	"github.com/google/uuid"
 )
 
+const addNotice = `-- name: AddNotice :exec
+INSERT INTO notices (topic, customer_id) VALUES ($1, $2) ON CONFLICT DO NOTHING
+`
+
+type AddNoticeParams struct {
+	Topic      string
+	CustomerID *uuid.UUID
+}
+
+// The row that LockNotice locks, for a customer that was told nothing yet.
+func (q *Queries) AddNotice(ctx context.Context, arg AddNoticeParams) error {
+	_, err := q.db.Exec(ctx, addNotice, arg.Topic, arg.CustomerID)
+	return err
+}
+
+const customersToldOf = `-- name: CustomersToldOf :many
+SELECT customer_id::uuid AS customer_id FROM notices WHERE topic = $1 AND open AND customer_id IS NOT NULL
+`
+
+// The customers that are to be told once all is well again.
+func (q *Queries) CustomersToldOf(ctx context.Context, topic string) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, customersToldOf, topic)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var customer_id uuid.UUID
+		if err := rows.Scan(&customer_id); err != nil {
+			return nil, err
+		}
+		items = append(items, customer_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const forgetEmailProblem = `-- name: ForgetEmailProblem :exec
 WITH had AS (
     SELECT problem <> '' AS problem FROM email_status
@@ -54,51 +94,81 @@ func (q *Queries) GetEmailStatus(ctx context.Context) (GetEmailStatusRow, error)
 }
 
 const lockNotice = `-- name: LockNotice :one
-SELECT topic, open, told_at FROM notices WHERE topic = $1 FOR UPDATE
+SELECT topic, open, told_at, customer_id FROM notices WHERE topic = $1 AND customer_id IS NOT DISTINCT FROM $2::uuid FOR UPDATE
 `
 
-func (q *Queries) LockNotice(ctx context.Context, topic string) (Notice, error) {
-	row := q.db.QueryRow(ctx, lockNotice, topic)
+type LockNoticeParams struct {
+	Topic      string
+	CustomerID *uuid.UUID
+}
+
+func (q *Queries) LockNotice(ctx context.Context, arg LockNoticeParams) (Notice, error) {
+	row := q.db.QueryRow(ctx, lockNotice, arg.Topic, arg.CustomerID)
 	var i Notice
-	err := row.Scan(&i.Topic, &i.Open, &i.ToldAt)
+	err := row.Scan(
+		&i.Topic,
+		&i.Open,
+		&i.ToldAt,
+		&i.CustomerID,
+	)
 	return i, err
 }
 
-const noticeRecipients = `-- name: NoticeRecipients :many
+const noticePeople = `-- name: NoticePeople :many
 
-SELECT u.id, u.email, u.name
+SELECT u.id, u.email, m.role, o.id AS organization_id, o.name AS organization_name,
+    COALESCE(array_agg(c.kind) FILTER (WHERE c.wanted), '{}')::text[] AS wanted,
+    COALESCE(array_agg(c.kind) FILTER (WHERE NOT c.wanted), '{}')::text[] AS unwanted
 FROM memberships m
-JOIN users u ON u.id = m.user_id
+JOIN users u ON u.id = m.user_id AND u.disabled_at IS NULL
 JOIN organizations o ON o.id = m.organization_id
-WHERE o.kind = 'host' AND m.role = ANY ($1::text[]) AND u.disabled_at IS NULL
-    AND ($2::uuid = '00000000-0000-0000-0000-000000000000' OR u.id = $2)
+LEFT JOIN notice_choices c ON c.user_id = m.user_id AND c.organization_id = m.organization_id
+WHERE CASE WHEN $1::uuid IS NULL THEN o.kind = 'host' AND m.role = ANY ($2::text[])
+        ELSE o.kind = 'customer' AND o.id = $1 END
+    AND ($3::uuid = '00000000-0000-0000-0000-000000000000' OR u.id = $3)
+GROUP BY u.id, m.role, o.id
 ORDER BY u.email
 `
 
-type NoticeRecipientsParams struct {
-	Roles []string
-	ID    uuid.UUID
+type NoticePeopleParams struct {
+	CustomerID *uuid.UUID
+	StaffRoles []string
+	UserID     uuid.UUID
 }
 
-type NoticeRecipientsRow struct {
-	ID    uuid.UUID
-	Email string
-	Name  string
+type NoticePeopleRow struct {
+	ID               uuid.UUID
+	Email            string
+	Role             string
+	OrganizationID   uuid.UUID
+	OrganizationName string
+	Wanted           []string
+	Unwanted         []string
 }
 
 // SPDX-License-Identifier: AGPL-3.0-only
-// Emails to the people who run the installation (ADR-0028, decision 10).
-// Those who run the installation, by address.
-func (q *Queries) NoticeRecipients(ctx context.Context, arg NoticeRecipientsParams) ([]NoticeRecipientsRow, error) {
-	rows, err := q.db.Query(ctx, noticeRecipients, arg.Roles, arg.ID)
+// Emails to the people who run the installation (ADR-0028, decision 10), and to
+// customers (ADR-0034, decision 20).
+// The staff in some roles, or with customer_id a customer's people, by address,
+// with what they chose.
+func (q *Queries) NoticePeople(ctx context.Context, arg NoticePeopleParams) ([]NoticePeopleRow, error) {
+	rows, err := q.db.Query(ctx, noticePeople, arg.CustomerID, arg.StaffRoles, arg.UserID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []NoticeRecipientsRow{}
+	items := []NoticePeopleRow{}
 	for rows.Next() {
-		var i NoticeRecipientsRow
-		if err := rows.Scan(&i.ID, &i.Email, &i.Name); err != nil {
+		var i NoticePeopleRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Email,
+			&i.Role,
+			&i.OrganizationID,
+			&i.OrganizationName,
+			&i.Wanted,
+			&i.Unwanted,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -143,16 +213,45 @@ func (q *Queries) SetEmailSent(ctx context.Context, arg SetEmailSentParams) erro
 }
 
 const setNotice = `-- name: SetNotice :exec
-UPDATE notices SET open = $1, told_at = $2 WHERE topic = $3
+UPDATE notices SET open = $1, told_at = $2
+WHERE topic = $3 AND customer_id IS NOT DISTINCT FROM $4::uuid
 `
 
 type SetNoticeParams struct {
-	Open   bool
-	ToldAt *time.Time
-	Topic  string
+	Open       bool
+	ToldAt     *time.Time
+	Topic      string
+	CustomerID *uuid.UUID
 }
 
 func (q *Queries) SetNotice(ctx context.Context, arg SetNoticeParams) error {
-	_, err := q.db.Exec(ctx, setNotice, arg.Open, arg.ToldAt, arg.Topic)
+	_, err := q.db.Exec(ctx, setNotice,
+		arg.Open,
+		arg.ToldAt,
+		arg.Topic,
+		arg.CustomerID,
+	)
+	return err
+}
+
+const setNoticeChoice = `-- name: SetNoticeChoice :exec
+INSERT INTO notice_choices (user_id, organization_id, kind, wanted) VALUES ($1, $2, $3, $4)
+ON CONFLICT (user_id, organization_id, kind) DO UPDATE SET wanted = EXCLUDED.wanted
+`
+
+type SetNoticeChoiceParams struct {
+	UserID         uuid.UUID
+	OrganizationID uuid.UUID
+	Kind           string
+	Wanted         bool
+}
+
+func (q *Queries) SetNoticeChoice(ctx context.Context, arg SetNoticeChoiceParams) error {
+	_, err := q.db.Exec(ctx, setNoticeChoice,
+		arg.UserID,
+		arg.OrganizationID,
+		arg.Kind,
+		arg.Wanted,
+	)
 	return err
 }

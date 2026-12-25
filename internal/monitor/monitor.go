@@ -26,6 +26,7 @@ import (
 	monitorv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/monitor/v1"
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/monitor/v1/monitorv1connect"
 	nodev1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/node/v1"
+	"github.com/yacineoualid/innkeeper/internal/notices"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -58,13 +59,21 @@ type Config struct {
 	// the server's.
 	Now      func() time.Time
 	Location *time.Location
-	// Notify writes to those who run the installation once tx commits, and
-	// reports false if it has no way to; nil never does.
-	Notify func(ctx context.Context, tx pgx.Tx, q *db.Queries, subject, text string) (bool, error)
+	// Post writes to people; with nil, nobody is told anything.
+	Post Post
 	// PublicURL is the panel's address, for links in what it writes.
 	PublicURL string
 	// SiteChanged brings a site's settings to its server once tx commits.
 	SiteChanged func(ctx context.Context, tx pgx.Tx, site uuid.UUID) error
+}
+
+// Post writes to people, as notices.Service does.
+type Post interface {
+	// People returns those who can hear about something: of the staff, or of a
+	// customer about its projects; nobody if there is no way to write to them.
+	People(ctx context.Context, q *db.Queries, customer *uuid.UUID) ([]notices.Person, error)
+	// Write has a notice sent to one of them once tx commits.
+	Write(ctx context.Context, tx pgx.Tx, to notices.Person, n notices.Notice) error
 }
 
 // Service keeps the numbers, and serves innkeeper.monitor.v1.MonitorService.

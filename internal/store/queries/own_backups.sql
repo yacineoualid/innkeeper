@@ -39,7 +39,7 @@ SELECT '00000000-0000-0000-0000-000000000000'::uuid AS id, ''::text AS name, @si
     COALESCE(r.damage, '')::text AS damage,
     COALESCE(r.checked_at, 'epoch')::timestamptz AS checked_at,
     x.gone, x.gone_at,
-    COALESCE(n.name, '')::text AS server, COALESCE(n.last_seen_at, 'epoch')::timestamptz AS seen_at
+    COALESCE(n.name, '')::text AS server, COALESCE(n.last_seen_at, 'epoch')::timestamptz AS seen_at, NULL::uuid AS customer_id
 FROM (SELECT 1) one
 LEFT JOIN LATERAL (
     SELECT b.state, b.problem, b.ended_at FROM backups b

@@ -368,9 +368,17 @@ type NodeQuota struct {
 }
 
 type Notice struct {
-	Topic  string
-	Open   bool
-	ToldAt *time.Time
+	Topic      string
+	Open       bool
+	ToldAt     *time.Time
+	CustomerID *uuid.UUID
+}
+
+type NoticeChoice struct {
+	UserID         uuid.UUID
+	OrganizationID uuid.UUID
+	Kind           string
+	Wanted         bool
 }
 
 type Organization struct {
@@ -414,6 +422,11 @@ type Process struct {
 	RemovedAt        *time.Time
 	DeletedAt        *time.Time
 	Stopped          bool
+}
+
+type ProjectAudience struct {
+	AccountID  uuid.UUID
+	CustomerID *uuid.UUID
 }
 
 type ProjectMember struct {

@@ -23,10 +23,11 @@ import (
 	monitorv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/monitor/v1"
 	nodev1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/node/v1"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/notices"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
 
-type email struct{ subject, text string }
+type email struct{ to, subject, text string }
 
 // watched is a harness with a server that works, and a project with a site on
 // it.
@@ -35,7 +36,10 @@ type watched struct {
 	node, account, blog uuid.UUID
 	emails              []email
 	relay               bool
-	changed             []uuid.UUID
+	// people are those who can be written to: the staff, and by customer.
+	staff   []notices.Person
+	people  map[uuid.UUID][]notices.Person
+	changed []uuid.UUID
 	// The server as it says it is each minute.
 	disk     float64
 	services map[nodev1.ServerService]bool
@@ -51,18 +55,30 @@ func newWatched(t *testing.T) *watched {
 	w.blog = w.site("blog", w.account)
 	w.domain("blog.test", w.blog)
 	w.svc.cfg.Location, w.svc.cfg.PublicURL = time.UTC, "https://panel.test"
-	w.svc.cfg.Notify = func(_ context.Context, _ pgx.Tx, _ *db.Queries, subject, text string) (bool, error) {
-		if w.relay {
-			w.emails = append(w.emails, email{subject, text})
-		}
-		return w.relay, nil
-	}
+	w.staff, w.people = []notices.Person{{Email: "olive"}}, map[uuid.UUID][]notices.Person{}
+	w.svc.cfg.Post = w
 	w.svc.cfg.SiteChanged = func(_ context.Context, _ pgx.Tx, id uuid.UUID) error {
 		w.changed = append(w.changed, id)
 		return nil
 	}
 	w.svc.started = w.now.Add(-time.Hour)
 	return w
+}
+
+// People and Write are the notices' service.
+func (w *watched) People(_ context.Context, _ *db.Queries, customer *uuid.UUID) ([]notices.Person, error) {
+	switch {
+	case !w.relay:
+		return nil, nil
+	case customer == nil:
+		return w.staff, nil
+	}
+	return w.people[*customer], nil
+}
+
+func (w *watched) Write(_ context.Context, _ pgx.Tx, to notices.Person, n notices.Notice) error {
+	w.emails = append(w.emails, email{to.Email, n.Subject, n.Text})
+	return nil
 }
 
 const (
@@ -511,6 +527,103 @@ func TestRestlessSite(t *testing.T) {
 	w.now = w.now.Add(24 * time.Hour)
 	breaks(7)
 	w.lastEmail("a day later", "The site blog.test does not work: it answered 500")
+}
+
+// TestWhoIsTold: customers hear about their projects, and the staff about
+// servers and the host's own (ADR-0034, decision 20).
+func TestWhoIsTold(t *testing.T) {
+	w := newWatched(t)
+	sent := func(what string, want ...string) {
+		t.Helper()
+		var got []string
+		for _, e := range w.emails {
+			got = append(got, e.to+": "+e.subject)
+		}
+		slices.Sort(got)
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: %q, want %q", what, got, want)
+		}
+		w.emails = nil
+	}
+	breaks := func() {
+		t.Helper()
+		for range 5 {
+			w.check("it answered 500")
+			w.minutes(1)
+		}
+	}
+	mends := func() {
+		t.Helper()
+		for range 7 {
+			w.check("")
+			w.minutes(1)
+		}
+	}
+	var annas uuid.UUID
+	if err := w.st.Pool().QueryRow(bg, "INSERT INTO organizations (name, kind) VALUES ('Annas', 'customer') RETURNING id").Scan(&annas); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.st.Pool().Exec(bg, "UPDATE hosting_accounts SET customer_id = $1 WHERE id = $2", annas, w.account); err != nil {
+		t.Fatal(err)
+	}
+	w.people[annas] = []notices.Person{
+		{Email: "anna", Customer: &annas, Role: auth.CustomerOwner},
+		{Email: "mia", Customer: &annas, Role: auth.CustomerMember, Chosen: map[notices.Kind]bool{notices.Space: true}},
+		{Email: "otto", Customer: &annas, Role: auth.CustomerOwner, Chosen: map[notices.Kind]bool{notices.Sites: false}},
+	}
+
+	// Nobody owns it yet: the staff look after it.
+	breaks()
+	sent("without an owner", "olive: The site blog.test does not work: it answered 500")
+	mends()
+	sent("without an owner, over", "olive: All is well again: blog.test")
+	if _, err := w.st.Pool().Exec(bg, `WITH u AS (INSERT INTO users (email, name, webauthn_handle) VALUES ('anna', 'Anna', 'a') RETURNING id)
+		INSERT INTO memberships (user_id, organization_id, role) SELECT id, $1, 'owner' FROM u`, annas); err != nil {
+		t.Fatal(err)
+	}
+	w.now = w.now.Add(25 * time.Hour)
+
+	// The site is Anna's to know of, the server the staff's, and what each gets
+	// says nothing of the other's.
+	w.disk = 0.95
+	breaks()
+	for _, e := range w.emails {
+		if link := strings.Contains(e.text, "https://panel.test/panel/projects/"+w.account.String()); link != (e.to == "anna") {
+			t.Errorf("%s got a link to the project: %v", e.to, link)
+		}
+		if e.to == "anna" && (strings.Contains(e.text, "web-1") || strings.Contains(e.text, "docs/admin") || !strings.Contains(e.text, "ask your host")) {
+			t.Errorf("anna got %q", e.text)
+		}
+	}
+	sent("a site and a disk", "anna: The site blog.test does not work: it answered 500", "olive: The disk / of web-1 is full to 95%")
+	// A project that is full: to each of the three, but the site only to Anna.
+	w.space = &agentv1.DiskUse{UsedBytes: 1 << 30, Files: 1}
+	if _, err := w.st.Pool().Exec(bg, "UPDATE hosting_accounts SET disk_bytes = 1073741824 WHERE id = $1", w.account); err != nil {
+		t.Fatal(err)
+	}
+	breaks()
+	for _, e := range w.emails {
+		if has := strings.Contains(e.text, "blog.test"); has != (e.to == "anna") {
+			t.Errorf("%s hears of the site: %v", e.to, has)
+		}
+	}
+	full := "The project shop is full: it has used all of its disk space of 1 GiB, and cannot write any more"
+	sent("a full project", "anna: "+full, "mia: "+full, "otto: "+full)
+
+	// Nobody is left who wants to hear of sites. Whoever does later is told
+	// what is wrong by then, and not what is over.
+	w.disk, w.space = 0.1, &agentv1.DiskUse{UsedBytes: 1, Files: 1}
+	mends()
+	w.emails = nil
+	w.people[annas] = w.people[annas][1:]
+	w.now = w.now.Add(25 * time.Hour)
+	breaks()
+	sent("nobody wants it")
+	w.people[annas][0].Chosen[notices.Sites] = true
+	w.minutes(1)
+	sent("mia does now", "mia: The site blog.test does not work: it answered 500")
+	mends()
+	sent("over", "mia: All is well again: blog.test")
 }
 
 func TestWhoSeesAlerts(t *testing.T) {

@@ -25,9 +25,10 @@ SELECT a.id, a.name, a.created_at, a.nightly_backups,
     COALESCE(r.damage, '')::text AS damage,
     COALESCE(r.checked_at, 'epoch')::timestamptz AS checked_at,
     x.gone, x.gone_at,
-    n.name AS server, COALESCE(n.last_seen_at, 'epoch')::timestamptz AS seen_at
+    n.name AS server, COALESCE(n.last_seen_at, 'epoch')::timestamptz AS seen_at, pa.customer_id
 FROM hosting_accounts a
 JOIN nodes n ON n.id = a.node_id
+JOIN project_audiences pa ON pa.account_id = a.id
 LEFT JOIN LATERAL (
     SELECT b.state, b.problem, b.ended_at FROM backups b
     WHERE b.account_id = a.id AND b.kind <> 'before_restore' AND b.ended_at IS NOT NULL
@@ -69,6 +70,7 @@ type BackupStandingsRow struct {
 	GoneAt         time.Time
 	Server         string
 	SeenAt         time.Time
+	CustomerID     *uuid.UUID
 }
 
 // How each project's backups stand, for those that are or were backed up: the
@@ -100,6 +102,7 @@ func (q *Queries) BackupStandings(ctx context.Context, arg BackupStandingsParams
 			&i.GoneAt,
 			&i.Server,
 			&i.SeenAt,
+			&i.CustomerID,
 		); err != nil {
 			return nil, err
 		}

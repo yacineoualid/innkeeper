@@ -70,7 +70,7 @@ Below the place for backups, Settings shows how Innkeeper itself is backed up. A
 
 ## Email relay
 
-Innkeeper writes to **owners and system administrators** when something needs them: a site that is down, a disk that fills up, a service that stopped ([alerts](monitoring.md#alerts)), or a [backup](backups.md#when-you-hear-about-it) that failed. It sends these emails through the SMTP relay of your email provider or of a sending service. Without a relay nobody is written to, and only the console shows what is wrong.
+Innkeeper writes to **owners and system administrators** when something needs them: a site that is down, a disk that fills up, a service that stopped ([alerts](monitoring.md#alerts)), or a [backup](backups.md#when-you-hear-about-it) that failed. It sends these emails through the SMTP relay of your email provider or of a sending service. Customers get emails [about their own projects](customers.md#who-gets-which-emails), and [a link when they have lost their passkeys](customers.md#when-somebody-has-lost-their-passkeys). Without a relay nobody is written to, and only the console shows what is wrong.
 
 Under **Settings → Email**, or in the setup wizard:
 

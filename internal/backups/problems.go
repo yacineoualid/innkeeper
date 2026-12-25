@@ -4,6 +4,7 @@ package backups
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -44,11 +45,23 @@ const topicBackups = "backups"
 // guideGone is what to do when backups are gone.
 const guideGone = "https://github.com/yacineoualid/innkeeper/blob/main/docs/admin/backups.md#when-backups-are-gone"
 
+// standings is what there is besides the problems.
+type standings struct {
+	// nightly is how many projects are backed up every night, and
+	// customersNightly how many of these are customers'.
+	nightly          uint32
+	customersNightly int
+	// customers has who hears of a project, by its ID; the staff hear of the
+	// others.
+	customers map[string]uuid.UUID
+}
+
 // problems returns what is wrong with a project's backups, or with those of
-// all and of Innkeeper itself, and how many projects are backed up every night.
-func (s *Service) problems(ctx context.Context, q *db.Queries, p *place, account uuid.UUID) ([]*backupv1.BackupProblem, uint32, error) {
+// all and of Innkeeper itself.
+func (s *Service) problems(ctx context.Context, q *db.Queries, p *place, account uuid.UUID) ([]*backupv1.BackupProblem, standings, error) {
+	of := standings{customers: map[string]uuid.UUID{}}
 	if p == nil {
-		return nil, 0, nil
+		return nil, of, nil
 	}
 	params := db.BackupStandingsParams{ID: account, GoneSince: s.cfg.Now().Add(-goneTold)}
 	if p.row != nil {
@@ -56,18 +69,23 @@ func (s *Service) problems(ctx context.Context, q *db.Queries, p *place, account
 	}
 	rows, err := q.BackupStandings(ctx, params)
 	if err != nil {
-		return nil, 0, err
+		return nil, of, err
 	}
-	projects := uint32(0)
 	for _, r := range rows {
 		if r.NightlyBackups {
-			projects++
+			of.nightly++
+		}
+		if r.CustomerID != nil {
+			of.customers[r.ID.String()] = *r.CustomerID
+			if r.NightlyBackups {
+				of.customersNightly++
+			}
 		}
 	}
 	if account == uuid.Nil && s.cfg.DumpDatabase != nil {
 		own, err := s.ownStanding(ctx, q, p)
 		if err != nil {
-			return nil, 0, err
+			return nil, of, err
 		}
 		rows = append([]db.BackupStandingsRow{own}, rows...)
 	}
@@ -106,7 +124,7 @@ func (s *Service) problems(ctx context.Context, q *db.Queries, p *place, account
 			add(backupv1.BackupProblemKind_BACKUP_PROBLEM_KIND_DAMAGED, r.Damage, r.CheckedAt)
 		}
 	}
-	return out, projects, nil
+	return out, of, nil
 }
 
 // dueSince is from when on a project should have had a good backup within a
@@ -140,16 +158,18 @@ func (s *Service) ListBackupProblems(ctx context.Context, _ *backupv1.ListBackup
 	if err != nil {
 		return nil, s.fail(ctx, "read the place for backups", err)
 	}
-	list, nightly, err := s.problems(ctx, q, p, uuid.Nil)
+	list, of, err := s.problems(ctx, q, p, uuid.Nil)
 	if err != nil {
 		return nil, s.fail(ctx, "look for problems with backups", err)
 	}
-	return &backupv1.ListBackupProblemsResponse{Problems: list, HasPlace: p != nil, Projects: nightly}, nil
+	return &backupv1.ListBackupProblemsResponse{Problems: list, HasPlace: p != nil, Projects: of.nightly}, nil
 }
 
-// tell writes to those who run the installation when backups have problems: at
-// most once a day while that lasts, and once more when all is well again. It
-// is quiet while the night's backups are made.
+// tell writes to people when backups have problems: at most once a day while
+// that lasts, and once more when all is well again. It is quiet while the
+// night's backups are made. Customers hear about their own projects, and the
+// staff about the host's, and about what the staff alone can mend (ADR-0034,
+// decision 20).
 func (s *Service) tell(ctx context.Context) error {
 	now := s.cfg.Now()
 	if hour := now.In(s.cfg.Location).Hour(); s.cfg.Notify == nil || hour >= firstHour && hour < quietUntil {
@@ -161,45 +181,105 @@ func (s *Service) tell(ctx context.Context) error {
 		return nil
 	}
 	s.judged = now
+	q := s.store.Queries()
+	p, err := currentPlace(ctx, q)
+	if err != nil {
+		return err
+	}
+	list, of, err := s.problems(ctx, q, p, uuid.Nil)
+	if err != nil {
+		return err
+	}
+	staffs, theirs, few := forWhom(list, of)
+	errs := []error{s.tellThem(ctx, p != nil, nil, staffs, few)}
+	// Those who were told, and have none any longer, hear of that.
+	told, err := q.CustomersToldOf(ctx, topicBackups)
+	if err != nil {
+		return err
+	}
+	for _, c := range told {
+		if _, ok := theirs[c]; !ok {
+			theirs[c] = nil
+		}
+	}
+	for c, list := range theirs {
+		errs = append(errs, s.tellThem(ctx, p != nil, &c, list, 0))
+	}
+	return errors.Join(errs...)
+}
+
+// manyProjects is how many customers' projects with failed backups are many,
+// and manyShare is what part of them all is, if there are few.
+const (
+	manyProjects = 3
+	manyShare    = 4
+)
+
+// forWhom says who hears of which problems: the staff, and customers. The staff
+// hear of customers' projects if these are many, as the cause is likely the
+// server or the place, and of backups that are gone or damaged always. few is
+// how many of them have problems of which the staff do not hear.
+func forWhom(list []*backupv1.BackupProblem, of standings) (staffs []*backupv1.BackupProblem, theirs map[uuid.UUID][]*backupv1.BackupProblem, few int) {
+	theirs = map[uuid.UUID][]*backupv1.BackupProblem{}
+	failing := map[string]bool{}
+	hostsOwn := func(p *backupv1.BackupProblem) bool {
+		return p.GetKind() == backupv1.BackupProblemKind_BACKUP_PROBLEM_KIND_GONE || p.GetKind() == backupv1.BackupProblemKind_BACKUP_PROBLEM_KIND_DAMAGED
+	}
+	for _, p := range list {
+		if c, ok := of.customers[p.GetAccountId()]; ok && !hostsOwn(p) {
+			theirs[c] = append(theirs[c], p)
+			failing[p.GetAccountId()] = true
+		}
+	}
+	many := len(failing) >= manyProjects || len(failing)*manyShare >= of.customersNightly
+	for _, p := range list {
+		if _, ok := of.customers[p.GetAccountId()]; !ok || many || hostsOwn(p) {
+			staffs = append(staffs, p)
+		}
+	}
+	if !many {
+		few = len(failing)
+	}
+	return staffs, theirs, few
+}
+
+// tellThem writes to the staff, or to a customer, about the problems of which
+// they hear. few is how many projects of customers have others.
+func (s *Service) tellThem(ctx context.Context, hasPlace bool, customer *uuid.UUID, list []*backupv1.BackupProblem, few int) error {
+	now := s.cfg.Now()
 	return s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
-		p, err := currentPlace(ctx, q)
-		if err != nil {
+		if err := q.AddNotice(ctx, db.AddNoticeParams{Topic: topicBackups, CustomerID: customer}); err != nil {
 			return err
 		}
-		list, _, err := s.problems(ctx, q, p, uuid.Nil)
-		if err != nil {
-			return err
-		}
-		n, err := q.LockNotice(ctx, topicBackups)
+		n, err := q.LockNotice(ctx, db.LockNoticeParams{Topic: topicBackups, CustomerID: customer})
 		if err != nil {
 			return err
 		}
 		subject, text := "", ""
 		switch {
-		case p == nil && n.Open: // nothing is backed up: neither well nor ill
-			return q.SetNotice(ctx, db.SetNoticeParams{Topic: topicBackups, ToldAt: n.ToldAt})
+		case !hasPlace && n.Open: // nothing is backed up: neither well nor ill
+			return q.SetNotice(ctx, db.SetNoticeParams{Topic: topicBackups, CustomerID: customer, ToldAt: n.ToldAt})
 		case len(list) == 0 && n.Open:
 			subject, text = "Backups: all is well again", "There is nothing wrong with the backups any longer.\n"
+			if few > 0 {
+				text = fmt.Sprintf("There is nothing wrong with the backups any longer, but for a few projects of customers, who know of it (%d now): %s/console\n", few, s.cfg.PublicURL)
+			}
 		case len(list) > 0 && (n.ToldAt == nil || now.Sub(*n.ToldAt) >= tellEvery):
-			subject, text = s.describe(list)
+			subject, text = s.describe(list, customer != nil)
 			n.ToldAt = &now
 		default:
 			return nil
 		}
-		sent, err := s.cfg.Notify(ctx, tx, q, subject, text+"\n"+s.footer())
+		sent, err := s.cfg.Notify(ctx, tx, q, customer, subject, text)
 		if err != nil || !sent {
 			return err // without a relay, it is told once there is one
 		}
-		return q.SetNotice(ctx, db.SetNoticeParams{Topic: topicBackups, Open: len(list) > 0, ToldAt: n.ToldAt})
+		return q.SetNotice(ctx, db.SetNoticeParams{Topic: topicBackups, CustomerID: customer, Open: len(list) > 0, ToldAt: n.ToldAt})
 	})
 }
 
-func (s *Service) footer() string {
-	return "You get this email as an owner or a system administrator of Innkeeper at " + s.cfg.PublicURL + ".\n"
-}
-
-// describe writes problems as an email.
-func (s *Service) describe(list []*backupv1.BackupProblem) (subject, text string) {
+// describe writes problems as an email, to the staff or to a customer.
+func (s *Service) describe(list []*backupv1.BackupProblem, customer bool) (subject, text string) {
 	var b strings.Builder
 	projects := map[string]bool{}
 	for _, p := range list {
@@ -213,7 +293,11 @@ func (s *Service) describe(list []*backupv1.BackupProblem) (subject, text string
 	last := ""
 	for i, p := range list {
 		if i == maxTold {
-			fmt.Fprintf(&b, "\nand %d more, on the console's first page: %s/console\n", len(list)-i, s.cfg.PublicURL)
+			more := ", on the console's first page: " + s.cfg.PublicURL + "/console"
+			if customer {
+				more = ""
+			}
+			fmt.Fprintf(&b, "\nand %d more%s\n", len(list)-i, more)
 			break
 		}
 		if p.GetProject() != last {
@@ -224,14 +308,18 @@ func (s *Service) describe(list []*backupv1.BackupProblem) (subject, text string
 			}
 			fmt.Fprintf(&b, "\n%s: %s\n", last, s.cfg.PublicURL+at)
 		}
-		b.WriteString("- " + s.sentenceOf(p) + "\n")
+		b.WriteString("- " + s.sentenceOf(p, customer) + "\n")
+	}
+	if customer {
+		b.WriteString("\nBackups made by hand, on the project's page, may work already. If they do not, ask your host, who sees why.\n")
 	}
 	b.WriteString("\nWhile this lasts, you get one email a day, and another one when all is well again.\n")
 	return subject, b.String()
 }
 
-// sentenceOf says what a problem is.
-func (s *Service) sentenceOf(p *backupv1.BackupProblem) string {
+// sentenceOf says what a problem is. A customer hears what is missing in a
+// backup, which is theirs, but nothing of the server or of where backups go.
+func (s *Service) sentenceOf(p *backupv1.BackupProblem, customer bool) string {
 	at := func(t *timestamppb.Timestamp) string {
 		return t.AsTime().In(s.cfg.Location).Format("2 January 2006 at 15:04 MST")
 	}
@@ -251,6 +339,9 @@ func (s *Service) sentenceOf(p *backupv1.BackupProblem) string {
 		if p.GetGoodAt() != nil {
 			out = "It has had no good backup since " + at(p.GetGoodAt()) + "."
 		}
+	}
+	if customer && p.GetKind() != backupv1.BackupProblemKind_BACKUP_PROBLEM_KIND_INCOMPLETE {
+		return out
 	}
 	return strings.TrimSpace(out + " " + plain(p.GetDetail()))
 }

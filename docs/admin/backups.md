@@ -83,7 +83,7 @@ The console's **Overview** shows whether backups are well, and what is wrong wit
 
 *Innkeeper itself* in the list stands for [its own backup](recovery.md).
 
-Those with an [email relay](setup-and-settings.md#email-relay) also get an email, sent to every owner and system administrator:
+Those with an [email relay](setup-and-settings.md#email-relay) also get an email, sent to every owner and system administrator who did not turn it off. About a customer's projects, [the customer hears](customers.md#who-gets-which-emails), and you do if many fail:
 
 - **At most one a day while something is wrong**, with everything that is wrong at the time. It gives the reason, and links to each project's page.
 - **One when all is well again.** Something that goes wrong within the same day after that is in the next day's email.

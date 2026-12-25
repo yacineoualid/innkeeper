@@ -12,9 +12,12 @@ import (
 	"time"
 
 	"connectrpc.com/connect/v2"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	noticev1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/notice/v1"
 	setupv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/setup/v1"
+	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/mailer/mailertest"
 	"github.com/yacineoualid/innkeeper/internal/secrets"
@@ -86,7 +89,7 @@ func (h *harness) send() bool {
 	h.t.Helper()
 	sent := false
 	if err := h.st.TxPgx(bg, func(tx pgx.Tx, q *db.Queries) (err error) {
-		sent, err = h.svc.Send(bg, tx, q, Notice{Subject: "Backups: alice needs attention", Text: "It failed.\n"})
+		sent, err = h.svc.Send(bg, tx, q, nil, Backups, "Backups: alice needs attention", "It failed.\n")
 		return err
 	}); err != nil {
 		h.t.Fatal(err)
@@ -122,7 +125,7 @@ func TestNotices(t *testing.T) {
 		}
 	}
 	got := h.relay.Emails()
-	if len(got) != 2 || got[0].To != "olive@example.org" || got[1].To != "sam@example.org" || got[0].Text != "It failed.\n" || got[0].Header.Get("Subject") != "Backups: alice needs attention" {
+	if len(got) != 2 || got[0].To != "olive@example.org" || got[1].To != "sam@example.org" || !strings.HasPrefix(got[0].Text, "It failed.\n\nYou get this email as an owner or a system administrator of Innkeeper at https://panel.example.com. ") || got[0].Header.Get("Subject") != "Backups: alice needs attention" {
 		t.Fatalf("emails %+v", got)
 	}
 	if s := h.status(); !s.GetSentAt().AsTime().Equal(h.now) || s.GetProblem() != "" {
@@ -175,6 +178,146 @@ func TestNotices(t *testing.T) {
 	}
 	if s := h.status(); s.GetProblem() != "" || s.GetFailedAt() != nil {
 		t.Errorf("status after new settings %v", s)
+	}
+}
+
+// TestChoices: what people want to hear about, and whom that concerns
+// (ADR-0034, decision 20).
+func TestChoices(t *testing.T) {
+	h := newHarness(t)
+	h.saveRelay("s3cret")
+	customer := uuid.MustParse("00000000-0000-0000-0000-0000000000bb")
+	as := func(name string) context.Context {
+		var id uuid.UUID
+		if err := h.st.Pool().QueryRow(bg, "SELECT id FROM users WHERE email LIKE $1", name+"%").Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		return auth.WithPrincipal(bg, &auth.Principal{UserID: id})
+	}
+	if _, err := h.st.Pool().Exec(bg, `INSERT INTO users (email, name, webauthn_handle) VALUES ('mia@example.org', 'Mia', '6')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.st.Pool().Exec(bg, `INSERT INTO memberships (user_id, organization_id, role)
+		SELECT id, $1::uuid, 'member' FROM users WHERE email LIKE 'mia%' OR email LIKE 'olive%'`, customer); err != nil {
+		t.Fatal(err)
+	}
+	offered := func(name string) string {
+		t.Helper()
+		res, err := h.svc.ListNoticeChoices(as(name), &noticev1.ListNoticeChoicesRequest{})
+		if err != nil || !res.GetEmails() {
+			t.Fatalf("%v, %v", res, err)
+		}
+		var out []string
+		for _, p := range res.GetPlaces() {
+			at := "host"
+			if p.GetCustomerId() != "" {
+				at = p.GetCustomerName()
+			}
+			for _, c := range p.GetChoices() {
+				mark := "-"
+				if c.GetWanted() {
+					mark = "+"
+				}
+				at += " " + mark + strings.ToLower(strings.TrimPrefix(c.GetKind().String(), "NOTICE_KIND_"))
+			}
+			out = append(out, at)
+		}
+		return strings.Join(out, "; ")
+	}
+	set := func(name, at string, kind noticev1.NoticeKind, wanted bool) error {
+		_, err := h.svc.SetNoticeChoice(as(name), &noticev1.SetNoticeChoiceRequest{CustomerId: at, Kind: kind, Wanted: wanted})
+		return err
+	}
+	const sites, backups, servers = noticev1.NoticeKind_NOTICE_KIND_SITES, noticev1.NoticeKind_NOTICE_KIND_BACKUPS, noticev1.NoticeKind_NOTICE_KIND_SERVERS
+	for name, want := range map[string]string{
+		"olive":  "host +sites +space +backups +servers +updates; Customer -sites -space -backups",
+		"billie": "", // the staff's other roles get no emails
+		"cleo":   "Customer +sites +space +backups",
+		"mia":    "Customer -sites -space -backups",
+	} {
+		if got := offered(name); got != want {
+			t.Errorf("%s: %q, want %q", name, got, want)
+		}
+	}
+	for _, err := range []error{
+		set("mia", customer.String(), sites, true), set("cleo", customer.String(), backups, false), set("olive", "", servers, false),
+		set("olive", "", servers, true), set("sam", "", servers, false),
+	} {
+		if err != nil {
+			t.Error(err)
+		}
+	}
+	if got := offered("mia") + offered("cleo") + offered("sam"); got != "Customer +sites -space -backupsCustomer +sites +space -backupshost +sites +space +backups -servers +updates" {
+		t.Errorf("then %q", got)
+	}
+	for what, err := range map[string]error{
+		"another customer": set("cleo", uuid.NewString(), sites, true), "no ID": set("cleo", "x", sites, true),
+		"as staff": set("cleo", "", sites, true), "without emails": set("billie", "", sites, true),
+	} {
+		if connect.CodeOf(err) != connect.CodeNotFound {
+			t.Errorf("%s: %v", what, err)
+		}
+	}
+	if err := set("cleo", customer.String(), servers, true); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("a customer about servers: %v", err)
+	}
+
+	// Those are who gets an email.
+	send := func(at *uuid.UUID, k Kind) string {
+		t.Helper()
+		h.events = nil
+		if err := h.st.TxPgx(bg, func(tx pgx.Tx, q *db.Queries) error {
+			_, err := h.svc.Send(bg, tx, q, at, k, "S", "T\n")
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		had := len(h.relay.Emails())
+		for _, e := range h.events {
+			if err := h.svc.deliver(bg, e); err != nil {
+				t.Fatal(err)
+			}
+		}
+		var out []string
+		for _, m := range h.relay.Emails()[had:] {
+			name, _, _ := strings.Cut(m.To, "@")
+			out = append(out, name)
+			if strings.Contains(m.Text, "about the projects of Customer at https://panel.example.com.") != (at != nil) {
+				t.Errorf("%s got %q", name, m.Text)
+			}
+		}
+		return strings.Join(out, " ")
+	}
+	for _, c := range []struct {
+		at   *uuid.UUID
+		kind Kind
+		want string
+	}{{nil, Servers, "olive"}, {nil, Backups, "olive sam"}, {&customer, Sites, "cleo mia"}, {&customer, Space, "cleo"}, {&customer, Backups, ""}} {
+		if got := send(c.at, c.kind); got != c.want {
+			t.Errorf("about %s: %q, want %q", c.kind, got, c.want)
+		}
+	}
+	// Whoever changed their mind, or left, meanwhile gets none.
+	send(&customer, Sites)
+	had := len(h.relay.Emails())
+	if err := set("mia", customer.String(), sites, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.st.Pool().Exec(bg, "DELETE FROM memberships WHERE organization_id = $1 AND role = 'owner'", customer); err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range h.events {
+		if err := h.svc.deliver(bg, e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := h.relay.Emails()[had:]; len(got) != 0 {
+		t.Errorf("still sent: %v", got)
+	}
+	// An event from before an update of Innkeeper goes to the staff.
+	p, _ := auth.PrincipalFrom(as("sam"))
+	if err := h.svc.deliver(bg, jobs.Event{Subject: p.UserID.String(), Data: map[string]string{"subject": "S", "text": "T"}}); err != nil || len(h.relay.Emails()) != had+1 {
+		t.Errorf("an old event: %v", err)
 	}
 }
 
