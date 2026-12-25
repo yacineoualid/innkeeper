@@ -57,6 +57,7 @@ const (
 	ActionNodeRestarted         = "nodes.node_restarted"
 	ActionQuotasChanged         = "nodes.quotas_changed"
 	ActionGuardChanged          = "guard.changed"
+	ActionDailyLookChanged      = "updates.daily_look_changed"
 	ActionBanLifted             = "guard.ban_lifted"
 	ActionAccountCreated        = "hosting.account_created"
 	ActionAccountUpdated        = "hosting.account_updated"

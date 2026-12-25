@@ -631,6 +631,16 @@ type SshSignIn struct {
 	At      time.Time
 }
 
+type Update struct {
+	Singleton bool
+	Daily     bool
+	AskedAt   *time.Time
+	LookedAt  *time.Time
+	Problem   string
+	Newest    []byte
+	Told      string
+}
+
 type User struct {
 	ID             uuid.UUID
 	Email          string

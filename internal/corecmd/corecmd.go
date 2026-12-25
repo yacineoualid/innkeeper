@@ -53,6 +53,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/setup"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
+	"github.com/yacineoualid/innkeeper/internal/updates"
 	"github.com/yacineoualid/innkeeper/internal/version"
 	"github.com/yacineoualid/innkeeper/web"
 )
@@ -116,6 +117,7 @@ type options struct {
 	agentListen  string
 	agentAddress string
 	withoutCopy  bool
+	releasesURL  string
 	showVersion  bool
 	edgeSocket   string
 	email        string // recovery-url only
@@ -187,6 +189,8 @@ func Run(args []string, stdout, stderr io.Writer) int {
 			nodes.DefaultAgentPort+" (INNKEEPER_AGENT_ADDRESS)")
 	fs.BoolVar(&o.withoutCopy, "migrate-without-copy", env.get("INNKEEPER_MIGRATE_WITHOUT_COPY", "") == "yes",
 		"update the database's tables even if it cannot be copied first (INNKEEPER_MIGRATE_WITHOUT_COPY=yes)")
+	fs.StringVar(&o.releasesURL, "releases-url", env.get("INNKEEPER_RELEASES_URL", ""),
+		"where to look for newer releases instead of GitHub: a mirror with the list at URL/releases and the files at URL/download/TAG (INNKEEPER_RELEASES_URL)")
 	fs.StringVar(&o.logLevel, "log-level", env.get("INNKEEPER_LOG_LEVEL", "info"), "log level: debug, info, warn or error")
 	fs.StringVar(&o.logFormat, "log-format", env.get("INNKEEPER_LOG_FORMAT", "text"), "log format: text or json")
 	fs.BoolVar(&o.showVersion, "version", false, "print the version and exit")
@@ -391,6 +395,7 @@ type services struct {
 
 	firewall *firewall.Service
 	quota    *quota.Service
+	updates  *updates.Service
 	guard    *guard.Service
 }
 
@@ -458,9 +463,25 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 	nodeSvc.OnConnect(guardSvc.Sync)
 	nodeSvc.OnSignIns(guardSvc.Record)
 	nodeSvc.OnWrongToken(func(ctx context.Context, addr netip.Addr) { guardSvc.Failed(ctx, guard.Servers, addr) })
+	api, downloads := releasesAt(o.releasesURL)
+	updateSvc := updates.New(st, updates.Config{
+		Version: version.Version, API: api, Downloads: downloads, PublicURL: o.publicURL,
+		Notify: func(ctx context.Context, tx pgx.Tx, q *db.Queries, subject, text string) (bool, error) {
+			return noticeSvc.Send(ctx, tx, q, notices.Notice{Subject: subject, Text: text})
+		},
+	}, log)
 	return &services{
-		jobs: runner, nodes: nodeSvc, hosting: hostingSvc, backups: backupSvc, setup: setupSvc, monitor: monitorSvc, firewall: firewallSvc, guard: guardSvc, quota: quotaSvc,
+		jobs: runner, nodes: nodeSvc, hosting: hostingSvc, backups: backupSvc, setup: setupSvc, monitor: monitorSvc, firewall: firewallSvc, guard: guardSvc, quota: quotaSvc, updates: updateSvc,
 	}, nil
+}
+
+// releasesAt returns where releases are listed and where their files are, for
+// a place other than GitHub: BASE/releases and BASE/download/TAG/FILE.
+func releasesAt(base string) (api, downloads string) {
+	if base = strings.TrimRight(base, "/"); base == "" {
+		return "", ""
+	}
+	return base + "/releases", base + "/download"
 }
 
 // publicPorts returns the ports of the control plane that others can reach.
@@ -537,6 +558,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 			all.firewall.Register(server)
 			all.quota.Register(server)
 			all.guard.Register(server)
+			all.updates.Register(server)
 		},
 		Interceptors: []connect.ServerInterceptor{all.guard.Interceptor(identity.WrongCredential)},
 	}, log)
@@ -567,6 +589,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 	background.Go(func() { all.monitor.Run(serveCtx) })
 	background.Go(func() { all.firewall.Run(serveCtx) })
 	background.Go(func() { all.guard.Run(serveCtx) })
+	background.Go(func() { all.updates.Run(serveCtx) })
 	agentErr := make(chan error, 1)
 	go func() {
 		err := nodeSvc.RunAgentListener(serveCtx, o.agentListen)

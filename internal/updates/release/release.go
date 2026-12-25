@@ -17,6 +17,8 @@ import (
 )
 
 const (
+	// Repository is where Innkeeper's releases are, on GitHub.
+	Repository = "yacineoualid/innkeeper"
 	// File is its name among a release's files.
 	File = "release.json"
 	// MaxBytes is more than it has.

@@ -29,6 +29,7 @@ export * from "./gen/innkeeper/quota/v1/quota_pb.ts";
 export * from "./gen/innkeeper/setup/v1/setup_pb.ts";
 export * from "./gen/innkeeper/system/v1/system_pb.ts";
 export * from "./gen/innkeeper/team/v1/team_pb.ts";
+export * from "./gen/innkeeper/update/v1/update_pb.ts";
 
 /** Path under which the control plane serves its Connect services (ADR-0002). */
 export const RPC_PATH = "/rpc";
