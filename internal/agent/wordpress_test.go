@@ -585,16 +585,17 @@ func TestWordPressUndo(t *testing.T) {
 func TestWordPressRestart(t *testing.T) {
 	h := newWordPressTest(t)
 	ended := h.units.started
+	ctx, cancel := context.WithTimeout(bg, time.Minute)
+	defer cancel()
 	h.units.started = func(unit string) {
 		ended(unit)
 		h.units.runs[0][0].state = agentv1.ProcessRun_STATE_RUNNING
 		h.units.states[unit] = unitState{Active: "activating"}
+		time.AfterFunc(50*time.Millisecond, cancel) // while it runs
 	}
 	if e := h.ask(t, updateAll()).GetError(); e != nil {
 		t.Fatal(e)
 	}
-	ctx, cancel := context.WithTimeout(bg, 100*time.Millisecond)
-	defer cancel()
 	h.drive(ctx, h.job("alice-blog"))
 	if len(h.started) != 1 {
 		t.Fatalf("%d runs", len(h.started))
