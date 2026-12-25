@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net"
 	"net/netip"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -108,6 +109,14 @@ func (h siteHandler) list(ctx context.Context, q *db.Queries, account *uuid.UUID
 	if err != nil {
 		return nil, err
 	}
+	withZone, err := q.DomainsWithZone(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	zones := make(map[string]db.DomainsWithZoneRow, len(withZone))
+	for _, z := range withZone {
+		zones[z.Name] = z
+	}
 	installations, err := h.s.installationsOf(ctx, q, ids)
 	if err != nil {
 		return nil, err
@@ -115,6 +124,7 @@ func (h siteHandler) list(ctx context.Context, q *db.Queries, account *uuid.UUID
 	out := make([]*hostingv1.Site, len(rows))
 	for i, r := range rows {
 		out[i] = siteMessage(r, bySite[r.ID], ipv4, ipv6)
+		out[i].DnsRecords = slices.DeleteFunc(out[i].GetDnsRecords(), func(r *hostingv1.DnsRecord) bool { _, here := zones[r.GetName()]; return here })
 		out[i].Installation = installations[r.ID]
 		out[i].PathRoutes = routesBySite[r.ID]
 		out[i].PreviewDomain = site.PreviewDomain(r.Name, r.AccountName, ipv4)
@@ -122,6 +132,9 @@ func (h siteHandler) list(ctx context.Context, q *db.Queries, account *uuid.UUID
 			out[i].State, out[i].Reason, out[i].Message = siteState(r.Generation, o)
 		}
 		for _, d := range out[i].GetDomains() {
+			if z, ok := zones[d.GetName()]; ok {
+				d.Zone, d.ZoneUsed, d.ZoneRecords = z.Zone, z.Leads == leadsHere, z.ByItself
+			}
 			if c := certs[r.NodeID][d.GetName()]; c != nil {
 				d.CertificateNotAfter, d.CertificateIssuer = c.GetNotAfter(), c.GetIssuer()
 			}

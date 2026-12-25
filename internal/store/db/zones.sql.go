@@ -80,6 +80,64 @@ func (q *Queries) DeleteOldZoneVersions(ctx context.Context, arg DeleteOldZoneVe
 	return err
 }
 
+const deleteZoneSites = `-- name: DeleteZoneSites :exec
+DELETE FROM zone_sites WHERE zone_id = $1
+`
+
+func (q *Queries) DeleteZoneSites(ctx context.Context, zoneID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteZoneSites, zoneID)
+	return err
+}
+
+const domainsWithZone = `-- name: DomainsWithZone :many
+SELECT d.name, z.id AS zone_id, z.name AS zone, z.leads, EXISTS (SELECT 1 FROM zone_sites zs WHERE zs.zone_id = z.id AND zs.name = d.name) AS by_itself
+FROM site_domains d
+JOIN sites s ON s.id = d.site_id
+JOIN hosting_accounts sa ON sa.id = s.account_id
+JOIN LATERAL (
+    SELECT o.id, o.name, o.leads FROM zones o JOIN hosting_accounts oa ON oa.id = o.account_id
+    WHERE o.removed_at IS NULL AND (d.name = o.name OR right(d.name, length(o.name) + 1) = '.' || o.name)
+        AND (oa.customer_id IS NULL OR oa.customer_id = sa.customer_id)
+    ORDER BY length(o.name) DESC LIMIT 1
+) z ON true
+WHERE d.site_id = ANY ($1::uuid[])
+`
+
+type DomainsWithZoneRow struct {
+	Name     string
+	ZoneID   uuid.UUID
+	Zone     string
+	Leads    string
+	ByItself bool
+}
+
+// Which domains of sites have their DNS here, and whether they lead here.
+func (q *Queries) DomainsWithZone(ctx context.Context, sites []uuid.UUID) ([]DomainsWithZoneRow, error) {
+	rows, err := q.db.Query(ctx, domainsWithZone, sites)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DomainsWithZoneRow{}
+	for rows.Next() {
+		var i DomainsWithZoneRow
+		if err := rows.Scan(
+			&i.Name,
+			&i.ZoneID,
+			&i.Zone,
+			&i.Leads,
+			&i.ByItself,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getZone = `-- name: GetZone :one
 SELECT id, account_id, name, version, serial, generation, created_by, created_at, updated_at, removed_at, deleted_at, leads, found_servers, found_signers, looked_at FROM zones WHERE id = $1
 `
@@ -163,6 +221,21 @@ func (q *Queries) InsertZone(ctx context.Context, arg InsertZoneParams) (Zone, e
 		&i.LookedAt,
 	)
 	return i, err
+}
+
+const insertZoneSite = `-- name: InsertZoneSite :exec
+INSERT INTO zone_sites (zone_id, name, site_id) VALUES ($1, $2, $3)
+`
+
+type InsertZoneSiteParams struct {
+	ZoneID uuid.UUID
+	Name   string
+	SiteID uuid.UUID
+}
+
+func (q *Queries) InsertZoneSite(ctx context.Context, arg InsertZoneSiteParams) error {
+	_, err := q.db.Exec(ctx, insertZoneSite, arg.ZoneID, arg.Name, arg.SiteID)
+	return err
 }
 
 const insertZoneVersion = `-- name: InsertZoneVersion :exec
@@ -566,6 +639,56 @@ func (q *Queries) SiteNamesIn(ctx context.Context, arg SiteNamesInParams) ([]str
 	return items, nil
 }
 
+const sitesInZone = `-- name: SitesInZone :many
+SELECT d.name, d.site_id, s.name AS site, sa.name AS project, (za.customer_id IS NOT DISTINCT FROM sa.customer_id)::boolean AS same_owner
+FROM zones z
+JOIN hosting_accounts za ON za.id = z.account_id
+JOIN site_domains d ON d.name = z.name OR right(d.name, length(z.name) + 1) = '.' || z.name
+JOIN sites s ON s.id = d.site_id AND s.removed_at IS NULL
+JOIN hosting_accounts sa ON sa.id = s.account_id AND sa.removed_at IS NULL
+WHERE z.id = $1 AND z.removed_at IS NULL AND (za.customer_id IS NULL OR za.customer_id = sa.customer_id)
+    AND NOT EXISTS (SELECT 1 FROM zones o WHERE o.removed_at IS NULL AND length(o.name) > length(z.name)
+        AND (d.name = o.name OR right(d.name, length(o.name) + 1) = '.' || o.name))
+ORDER BY d.name
+`
+
+type SitesInZoneRow struct {
+	Name      string
+	SiteID    uuid.UUID
+	Site      string
+	Project   string
+	SameOwner bool
+}
+
+// The domains of sites whose records belong in a zone: those of the zone's
+// customer, or of anybody if the zone is the host's, and none that has a nearer
+// zone.
+func (q *Queries) SitesInZone(ctx context.Context, zoneID uuid.UUID) ([]SitesInZoneRow, error) {
+	rows, err := q.db.Query(ctx, sitesInZone, zoneID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SitesInZoneRow{}
+	for rows.Next() {
+		var i SitesInZoneRow
+		if err := rows.Scan(
+			&i.Name,
+			&i.SiteID,
+			&i.Site,
+			&i.Project,
+			&i.SameOwner,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const touchZones = `-- name: TouchZones :many
 UPDATE zones SET serial = GREATEST(serial + 1, $1), generation = generation + 1, updated_at = $2
 WHERE removed_at IS NULL
@@ -665,6 +788,96 @@ func (q *Queries) ZoneLookedAt(ctx context.Context, arg ZoneLookedAtParams) (int
 	return result.RowsAffected(), nil
 }
 
+const zoneOtherwise = `-- name: ZoneOtherwise :one
+UPDATE zones SET serial = GREATEST(serial + 1, $1), generation = generation + 1, updated_at = $2
+WHERE id = $3 AND removed_at IS NULL
+RETURNING id, account_id, name, version, serial, generation, created_by, created_at, updated_at, removed_at, deleted_at, leads, found_servers, found_signers, looked_at
+`
+
+type ZoneOtherwiseParams struct {
+	Serial int64
+	Now    time.Time
+	ID     uuid.UUID
+}
+
+// Something else than its records changed.
+func (q *Queries) ZoneOtherwise(ctx context.Context, arg ZoneOtherwiseParams) (Zone, error) {
+	row := q.db.QueryRow(ctx, zoneOtherwise, arg.Serial, arg.Now, arg.ID)
+	var i Zone
+	err := row.Scan(
+		&i.ID,
+		&i.AccountID,
+		&i.Name,
+		&i.Version,
+		&i.Serial,
+		&i.Generation,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.RemovedAt,
+		&i.DeletedAt,
+		&i.Leads,
+		&i.FoundServers,
+		&i.FoundSigners,
+		&i.LookedAt,
+	)
+	return i, err
+}
+
+const zoneSites = `-- name: ZoneSites :many
+SELECT name, site_id FROM zone_sites WHERE zone_id = $1 ORDER BY name
+`
+
+type ZoneSitesRow struct {
+	Name   string
+	SiteID uuid.UUID
+}
+
+func (q *Queries) ZoneSites(ctx context.Context, zoneID uuid.UUID) ([]ZoneSitesRow, error) {
+	rows, err := q.db.Query(ctx, zoneSites, zoneID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ZoneSitesRow{}
+	for rows.Next() {
+		var i ZoneSitesRow
+		if err := rows.Scan(&i.Name, &i.SiteID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const zonesAbove = `-- name: ZonesAbove :many
+SELECT id FROM zones WHERE removed_at IS NULL AND right($1::text, length(name) + 1) = '.' || name ORDER BY id
+`
+
+// The zones that a name is in.
+func (q *Queries) ZonesAbove(ctx context.Context, name string) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, zonesAbove, name)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const zonesLeftOut = `-- name: ZonesLeftOut :many
 SELECT name FROM zones WHERE account_id = $1 AND removed_at = $2::timestamptz ORDER BY name
 `
@@ -688,6 +901,44 @@ func (q *Queries) ZonesLeftOut(ctx context.Context, arg ZonesLeftOutParams) ([]s
 			return nil, err
 		}
 		items = append(items, name)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const zonesOfSites = `-- name: ZonesOfSites :many
+SELECT z.id FROM zones z WHERE z.removed_at IS NULL AND (
+    z.account_id = $1::uuid
+    OR EXISTS (SELECT 1 FROM zone_sites zs JOIN sites s ON s.id = zs.site_id
+        WHERE zs.zone_id = z.id AND (s.id = $2::uuid OR s.account_id = $1::uuid))
+    OR EXISTS (SELECT 1 FROM site_domains d JOIN sites s ON s.id = d.site_id
+        WHERE (s.id = $2::uuid OR s.account_id = $1::uuid)
+            AND (d.name = z.name OR right(d.name, length(z.name) + 1) = '.' || z.name)))
+ORDER BY z.id
+`
+
+type ZonesOfSitesParams struct {
+	AccountID *uuid.UUID
+	SiteID    *uuid.UUID
+}
+
+// The zones that have, or may have to have, records for some sites, those of the
+// sites of a project among them.
+func (q *Queries) ZonesOfSites(ctx context.Context, arg ZonesOfSitesParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, zonesOfSites, arg.AccountID, arg.SiteID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

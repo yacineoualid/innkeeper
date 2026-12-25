@@ -31,6 +31,7 @@ import (
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1/hostingv1connect"
 	nodev1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/node/v1"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/customers"
 	downloads "github.com/yacineoualid/innkeeper/internal/download"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
 	"github.com/yacineoualid/innkeeper/internal/hosting/catalog"
@@ -189,6 +190,7 @@ func (s *Service) Subscribers() []jobs.Subscriber {
 		{Name: "processes-sync", Types: []string{EventProcessChanged}, Handle: s.syncProcess},
 		{Name: "app-installations-sync", Types: []string{EventInstallationChanged}, Handle: s.syncInstallation},
 		{Name: "laravel-processes", Types: []string{EventInstallationChanged}, Handle: s.makeLaravelProcesses},
+		{Name: "zone-sites", Types: []string{EventSiteChanged, EventAccountChanged, customers.EventProjectMoved}, Handle: s.syncZoneSites},
 		{Name: "zones-sync", Types: []string{EventZoneChanged}, Handle: s.syncZone},
 		{Name: "name-servers", Types: []string{setup.EventChanged}, Handle: s.syncNameServers},
 		{Name: "container-apps-sync", Types: []string{EventContainerAppChanged}, Handle: s.syncContainerApp},

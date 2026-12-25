@@ -321,6 +321,13 @@ func (h zoneHandler) WriteZoneFile(ctx context.Context, req *hostingv1.WriteZone
 	if err != nil {
 		return nil, h.s.fail(ctx, "read the name servers", err)
 	}
+	names, err := q.ZoneSites(ctx, id)
+	if err != nil {
+		return nil, h.s.fail(ctx, "read a zone's sites", err)
+	}
+	for _, n := range names {
+		records = append(records, about.leadHere(z.Name, n.Name)...)
+	}
 	records = slices.Concat(records, about.glue(z.Name, records))
 	return &hostingv1.WriteZoneFileResponse{File: zone.WriteFile(z.Name, records, zone.Servers{Names: about.names}, uint32(z.Serial))}, nil //nolint:gosec // bounded by the database
 }

@@ -416,8 +416,16 @@ type Domain struct {
 	// HTTPS once the domain points at the server).
 	CertificateNotAfter *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=certificate_not_after,json=certificateNotAfter,proto3" json:"certificate_not_after,omitempty"`
 	CertificateIssuer   string                 `protobuf:"bytes,5,opt,name=certificate_issuer,json=certificateIssuer,proto3" json:"certificate_issuer,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// The domain whose DNS is here that the name is in, if there is one that
+	// belongs to the project's customer or to the host.
+	Zone string `protobuf:"bytes,6,opt,name=zone,proto3" json:"zone,omitempty"`
+	// Whether that domain leads here, as the registry has it.
+	ZoneUsed bool `protobuf:"varint,7,opt,name=zone_used,json=zoneUsed,proto3" json:"zone_used,omitempty"`
+	// Whether the name has its records there by itself. If not, a record of the
+	// domain says where the name leads.
+	ZoneRecords   bool `protobuf:"varint,8,opt,name=zone_records,json=zoneRecords,proto3" json:"zone_records,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Domain) Reset() {
@@ -483,6 +491,27 @@ func (x *Domain) GetCertificateIssuer() string {
 		return x.CertificateIssuer
 	}
 	return ""
+}
+
+func (x *Domain) GetZone() string {
+	if x != nil {
+		return x.Zone
+	}
+	return ""
+}
+
+func (x *Domain) GetZoneUsed() bool {
+	if x != nil {
+		return x.ZoneUsed
+	}
+	return false
+}
+
+func (x *Domain) GetZoneRecords() bool {
+	if x != nil {
+		return x.ZoneRecords
+	}
+	return false
 }
 
 // DomainCheck is where a domain points.
@@ -635,7 +664,8 @@ type Site struct {
 	DocumentRoot string    `protobuf:"bytes,7,opt,name=document_root,json=documentRoot,proto3" json:"document_root,omitempty"`
 	State        SiteState `protobuf:"varint,8,opt,name=state,proto3,enum=innkeeper.hosting.v1.SiteState" json:"state,omitempty"`
 	// The records that point its domains at its server, from the server's
-	// public addresses in setup.
+	// public addresses in setup. Those of domains whose DNS is here (Domain.zone)
+	// are left out.
 	DnsRecords []*DnsRecord           `protobuf:"bytes,9,rep,name=dns_records,json=dnsRecords,proto3" json:"dns_records,omitempty"`
 	CreatedAt  *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	// A short code from the server, such as "EdgeNotRunning", when the state
@@ -2766,14 +2796,17 @@ const file_innkeeper_hosting_v1_sites_proto_rawDesc = "" +
 	"\x16security_support_until\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x14securitySupportUntil\x12-\n" +
 	"\x12security_supported\x18\x03 \x01(\bR\x11securitySupported\x12\x1d\n" +
 	"\n" +
-	"is_default\x18\x04 \x01(\bR\tisDefault\"\xd6\x01\n" +
+	"is_default\x18\x04 \x01(\bR\tisDefault\"\xaa\x02\n" +
 	"\x06Domain\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
 	"\aprimary\x18\x02 \x01(\bR\aprimary\x12\x1f\n" +
 	"\vredirect_to\x18\x03 \x01(\tR\n" +
 	"redirectTo\x12N\n" +
 	"\x15certificate_not_after\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x13certificateNotAfter\x12-\n" +
-	"\x12certificate_issuer\x18\x05 \x01(\tR\x11certificateIssuer\"z\n" +
+	"\x12certificate_issuer\x18\x05 \x01(\tR\x11certificateIssuer\x12\x12\n" +
+	"\x04zone\x18\x06 \x01(\tR\x04zone\x12\x1b\n" +
+	"\tzone_used\x18\a \x01(\bR\bzoneUsed\x12!\n" +
+	"\fzone_records\x18\b \x01(\bR\vzoneRecords\"z\n" +
 	"\vDomainCheck\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1f\n" +
 	"\vpoints_here\x18\x02 \x01(\bR\n" +
