@@ -21,6 +21,13 @@ const (
 	// checkEvery is how many minutes lie between two checks of a site that
 	// answers: each makes WordPress work for a moment.
 	checkEvery = 5
+	// sureAfter is how many good answers in a row it takes for a site to be
+	// asked that seldom: as many as end an alert.
+	sureAfter = 2
+	// maxAtStart is how many sites more are asked in each of the first minutes,
+	// when nothing is known of any: the agent may have been started anew while
+	// people wait to hear that a site works again.
+	maxAtStart = 30
 	// maxChecks is how many sites are asked at once.
 	maxChecks = 8
 )
@@ -36,21 +43,24 @@ type siteChecks struct {
 
 	mu   sync.Mutex
 	busy bool
-	// bad are the sites whose last check failed.
-	bad map[string]bool
+	// good is how many of the last answers of a site were good, in a row. It
+	// has only sites that answered since the agent started.
+	good map[string]int
+	// began is when the first sites were asked.
+	began time.Time
 }
 
 func newSiteChecks(objects func(kind string) []*agentv1.DesiredObject) *siteChecks {
 	return &siteChecks{
 		objects: objects, certificates: edgeapi.NewClient(edgeapi.DefaultSocket).Certificates,
-		ask: func(ctx context.Context, host string) (string, error) { return visit.Site(ctx, visit.Address, host) },
-		bad: map[string]bool{},
+		ask:  func(ctx context.Context, host string) (string, error) { return visit.Site(ctx, visit.Address, host) },
+		good: map[string]int{},
 	}
 }
 
-// check asks the sites whose turn it is in this minute: every fifth minute,
-// and each minute while one does not answer or its visitors get errors. It
-// returns nothing while an earlier call still runs.
+// check asks the sites whose turn it is in this minute: every fifth minute, and
+// each minute from when one does not answer until it has twice, or while its
+// visitors get errors. It returns nothing while an earlier call still runs.
 func (c *siteChecks) check(ctx context.Context, now time.Time, failing map[string]bool) []*agentv1.SiteCheck {
 	c.mu.Lock()
 	if c.busy {
@@ -58,7 +68,10 @@ func (c *siteChecks) check(ctx context.Context, now time.Time, failing map[strin
 		return nil
 	}
 	c.busy = true
-	due := c.due(now, failing)
+	if c.began.IsZero() {
+		c.began = now
+	}
+	due, early := c.due(now, failing)
 	c.mu.Unlock()
 	defer func() {
 		c.mu.Lock()
@@ -81,6 +94,7 @@ func (c *siteChecks) check(ctx context.Context, now time.Time, failing map[strin
 		wg   sync.WaitGroup
 		out  []*agentv1.SiteCheck
 		slot = make(chan struct{}, maxChecks)
+		more = 0
 	)
 	for id, hosts := range due {
 		// The main domain, or the preview while that has no certificate yet.
@@ -94,6 +108,12 @@ func (c *siteChecks) check(ctx context.Context, now time.Time, failing map[strin
 		if host == "" {
 			continue
 		}
+		if early[id] {
+			if more == maxAtStart {
+				continue
+			}
+			more++
+		}
 		slot <- struct{}{}
 		wg.Go(func() {
 			defer func() { <-slot }()
@@ -104,7 +124,11 @@ func (c *siteChecks) check(ctx context.Context, now time.Time, failing map[strin
 			}
 			c.mu.Lock()
 			defer c.mu.Unlock()
-			c.bad[id] = problem != ""
+			if problem == "" {
+				c.good[id]++
+			} else {
+				c.good[id] = 0
+			}
 			out = append(out, &agentv1.SiteCheck{
 				SiteId: id, At: timestamppb.New(now), Took: durationpb.New(time.Since(began)), Problem: problem,
 			})
@@ -114,10 +138,12 @@ func (c *siteChecks) check(ctx context.Context, now time.Time, failing map[strin
 	return out
 }
 
-// due returns the sites to ask now, by ID, with the hosts that serve them. The
-// caller holds c.mu.
-func (c *siteChecks) due(now time.Time, failing map[string]bool) map[string][]string {
-	out, there := map[string][]string{}, map[string]bool{}
+// due returns the sites to ask now, by ID, with the hosts that serve them; early
+// are those whose turn it is not, but of which nothing is known yet. The caller
+// holds c.mu.
+func (c *siteChecks) due(now time.Time, failing map[string]bool) (out map[string][]string, early map[string]bool) {
+	out, early = map[string][]string{}, map[string]bool{}
+	there, starting := map[string]bool{}, now.Sub(c.began) < checkEvery*time.Minute
 	held := heldAccounts(c.objects)
 	for _, o := range c.objects(site.Kind) {
 		s := o.GetSite()
@@ -128,8 +154,11 @@ func (c *siteChecks) due(now time.Time, failing map[string]bool) map[string][]st
 		there[id] = true
 		h := fnv.New32a()
 		_, _ = h.Write([]byte(id))
-		if !c.bad[id] && !failing[id] && (now.Unix()/60+int64(h.Sum32()))%checkEvery != 0 {
-			continue
+		if n, known := c.good[id]; (!known || n >= sureAfter) && !failing[id] && (now.Unix()/60+int64(h.Sum32()))%checkEvery != 0 {
+			if known || !starting {
+				continue
+			}
+			early[id] = true
 		}
 		for _, d := range s.GetDomains() {
 			if d.GetRedirectTo() == "" {
@@ -137,12 +166,12 @@ func (c *siteChecks) due(now time.Time, failing map[string]bool) map[string][]st
 			}
 		}
 	}
-	for id := range c.bad {
+	for id := range c.good {
 		if !there[id] {
-			delete(c.bad, id)
+			delete(c.good, id)
 		}
 	}
-	return out
+	return out, early
 }
 
 // failing returns the sites of which half of the visitors or more got errors.

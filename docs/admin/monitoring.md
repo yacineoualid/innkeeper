@@ -80,7 +80,7 @@ If a server is silent or its edge stopped, you get one email about that, and not
 
 ### How a site is checked
 
-Every five minutes, a server asks its own edge for the first page of each of its sites, over HTTPS, as a visitor would. If that fails, or half of the visitors get errors, it asks every minute.
+Every five minutes, a server asks its own edge for the first page of each of its sites, over HTTPS, as a visitor would. If that fails, or half of the visitors get errors, it asks every minute, until it had two good answers. After Innkeeper started anew, it asks all sites within the first minutes.
 
 - **Down** means no answer within 10 seconds, an answer of 500 or more, or a certificate that ran out or is for another name. "Not found" and "forbidden" are answers.
 - Only sites that have a certificate and are [open to visitors](app-catalogue.md) are checked. The check shows up in the site's logs as `Innkeeper-Check/1.0`, from the server itself.
