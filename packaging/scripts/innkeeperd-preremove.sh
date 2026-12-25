@@ -11,6 +11,14 @@ case "$1" in
     if [ -f /etc/apparmor.d/innkeeper-cage ] && command -v apparmor_parser >/dev/null 2>&1; then
       apparmor_parser -R /etc/apparmor.d/innkeeper-cage >/dev/null 2>&1 || true
     fi
+    # The limit on all projects together (ADR-0035).
+    if [ -f /etc/systemd/system/user.slice.d/50-innkeeper.conf ]; then
+      rm -f /etc/systemd/system/user.slice.d/50-innkeeper.conf
+      rmdir /etc/systemd/system/user.slice.d 2>/dev/null || true
+      if [ -d /run/systemd/system ]; then
+        systemctl daemon-reload >/dev/null 2>&1 || true
+      fi
+    fi
     # Accounts' SSH (ADR-0024): their login shell goes with the package.
     if [ -f /etc/shells ]; then
       sed -i '\#^/usr/libexec/innkeeper/ik-cage$#d' /etc/shells
