@@ -41,6 +41,8 @@ type Config struct {
 	// Keyring seals the repositories' passwords and the buckets' keys.
 	Keyring *secrets.Keyring
 	Ask     AskFunc
+	// Access knows whose project is whose; nil means that only staff have any.
+	Access auth.Access
 	// OpenTunnel asks a server's agent for something that comes through a
 	// tunnel, as nodes.Service.OpenTunnel does.
 	OpenTunnel func(ctx context.Context, node uuid.UUID, req *agentv1.AgentRequest, timeout time.Duration) (download.Tunnel, *agentv1.AgentResponse, error)
@@ -103,7 +105,7 @@ func New(st *store.Store, cfg Config, log *slog.Logger) *Service {
 		cfg.HandoverDir = ownbackup.HandoverDir
 	}
 	s := &Service{store: st, cfg: cfg, log: log, wake: make(chan struct{}, 1)}
-	s.links = download.New(DownloadPath, cfg.Now, s.openDownload)
+	s.links = download.New(DownloadPath, cfg.Now, cfg.Access, func(p part) uuid.UUID { return p.project }, s.openDownload)
 	return s
 }
 

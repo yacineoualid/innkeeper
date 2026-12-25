@@ -1031,14 +1031,14 @@ const file_innkeeper_hosting_v1_hosting_proto_rawDesc = "" +
 	"\x05files\x18\x02 \x01(\x04R\x05files\x12\x1f\n" +
 	"\vfiles_limit\x18\x03 \x01(\x04R\n" +
 	"filesLimit\x12*\n" +
-	"\x02at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\"\xa4\x04\n" +
+	"\x02at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\"\xb0\x04\n" +
 	"\aAccount\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x10\n" +
 	"\x03uid\x18\x03 \x01(\rR\x03uid\x12\x12\n" +
-	"\x04home\x18\x04 \x01(\tR\x04home\x12\x17\n" +
-	"\anode_id\x18\x05 \x01(\tR\x06nodeId\x12\x1b\n" +
-	"\tnode_name\x18\x06 \x01(\tR\bnodeName\x124\n" +
+	"\x04home\x18\x04 \x01(\tR\x04home\x12\x1d\n" +
+	"\anode_id\x18\x05 \x01(\tB\x04\xa0\xf4\x18\x01R\x06nodeId\x12!\n" +
+	"\tnode_name\x18\x06 \x01(\tB\x04\xa0\xf4\x18\x01R\bnodeName\x124\n" +
 	"\x06limits\x18\a \x01(\v2\x1c.innkeeper.hosting.v1.LimitsR\x06limits\x128\n" +
 	"\x05state\x18\b \x01(\x0e2\".innkeeper.hosting.v1.AccountStateR\x05state\x12\x16\n" +
 	"\x06reason\x18\t \x01(\tR\x06reason\x12\x18\n" +
@@ -1057,31 +1057,31 @@ const file_innkeeper_hosting_v1_hosting_proto_rawDesc = "" +
 	"\x06online\x18\x03 \x01(\bR\x06online\x12\x1a\n" +
 	"\baccounts\x18\x04 \x01(\x05R\baccounts\x12!\n" +
 	"\fdisk_limited\x18\x05 \x01(\bR\vdiskLimited\"\x15\n" +
-	"\x13ListAccountsRequest\"\xeb\x01\n" +
+	"\x13ListAccountsRequest\"\xf7\x01\n" +
 	"\x14ListAccountsResponse\x129\n" +
-	"\baccounts\x18\x01 \x03(\v2\x1d.innkeeper.hosting.v1.AccountR\baccounts\x126\n" +
-	"\aservers\x18\x02 \x03(\v2\x1c.innkeeper.hosting.v1.ServerR\aservers\x12C\n" +
-	"\x0edefault_limits\x18\x03 \x01(\v2\x1c.innkeeper.hosting.v1.LimitsR\rdefaultLimits\x12\x1b\n" +
-	"\tbacked_up\x18\x04 \x01(\bR\bbackedUp\"y\n" +
+	"\baccounts\x18\x01 \x03(\v2\x1d.innkeeper.hosting.v1.AccountR\baccounts\x12<\n" +
+	"\aservers\x18\x02 \x03(\v2\x1c.innkeeper.hosting.v1.ServerB\x04\xa0\xf4\x18\x01R\aservers\x12I\n" +
+	"\x0edefault_limits\x18\x03 \x01(\v2\x1c.innkeeper.hosting.v1.LimitsB\x04\xa0\xf4\x18\x01R\rdefaultLimits\x12\x1b\n" +
+	"\tbacked_up\x18\x04 \x01(\bR\bbackedUp\"\x7f\n" +
 	"\x14CreateAccountRequest\x12\x12\n" +
-	"\x04name\x18\x01 \x01(\tR\x04name\x12\x17\n" +
-	"\anode_id\x18\x02 \x01(\tR\x06nodeId\x124\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1d\n" +
+	"\anode_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\fR\x06nodeId\x124\n" +
 	"\x06limits\x18\x03 \x01(\v2\x1c.innkeeper.hosting.v1.LimitsR\x06limits\"P\n" +
 	"\x15CreateAccountResponse\x127\n" +
-	"\aaccount\x18\x01 \x01(\v2\x1d.innkeeper.hosting.v1.AccountR\aaccount\"\\\n" +
-	"\x14UpdateAccountRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x124\n" +
+	"\aaccount\x18\x01 \x01(\v2\x1d.innkeeper.hosting.v1.AccountR\aaccount\"b\n" +
+	"\x14UpdateAccountRequest\x12\x14\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\x02id\x124\n" +
 	"\x06limits\x18\x02 \x01(\v2\x1c.innkeeper.hosting.v1.LimitsR\x06limits\"P\n" +
 	"\x15UpdateAccountResponse\x127\n" +
-	"\aaccount\x18\x01 \x01(\v2\x1d.innkeeper.hosting.v1.AccountR\aaccount\"w\n" +
-	"\x14RemoveAccountRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12%\n" +
+	"\aaccount\x18\x01 \x01(\v2\x1d.innkeeper.hosting.v1.AccountR\aaccount\"}\n" +
+	"\x14RemoveAccountRequest\x12\x14\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\x02id\x12%\n" +
 	"\x0edelete_backups\x18\x02 \x01(\bR\rdeleteBackups\x12(\n" +
 	"\x10skip_last_backup\x18\x03 \x01(\bR\x0eskipLastBackup\"-\n" +
 	"\x15RemoveAccountResponse\x12\x14\n" +
-	"\x05waits\x18\x01 \x01(\bR\x05waits\"$\n" +
-	"\x12KeepAccountRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"\x15\n" +
+	"\x05waits\x18\x01 \x01(\bR\x05waits\"*\n" +
+	"\x12KeepAccountRequest\x12\x14\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\x02id\"\x15\n" +
 	"\x13KeepAccountResponse*\xcd\x02\n" +
 	"\fAccountState\x12\x1d\n" +
 	"\x19ACCOUNT_STATE_UNSPECIFIED\x10\x00\x12\x19\n" +
@@ -1095,13 +1095,13 @@ const file_innkeeper_hosting_v1_hosting_proto_rawDesc = "" +
 	"\x19ACCOUNT_STATE_LAST_BACKUP\x10\b\x12\x1b\n" +
 	"\x17ACCOUNT_STATE_RESTORING\x10\t\x12\x1e\n" +
 	"\x1aACCOUNT_STATE_DATA_MISSING\x10\n" +
-	"2\x83\x05\n" +
-	"\x0eHostingService\x12z\n" +
-	"\fListAccounts\x12).innkeeper.hosting.v1.ListAccountsRequest\x1a*.innkeeper.hosting.v1.ListAccountsResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12|\n" +
-	"\rCreateAccount\x12*.innkeeper.hosting.v1.CreateAccountRequest\x1a+.innkeeper.hosting.v1.CreateAccountResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12|\n" +
-	"\rUpdateAccount\x12*.innkeeper.hosting.v1.UpdateAccountRequest\x1a+.innkeeper.hosting.v1.UpdateAccountResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x80\x01\n" +
-	"\rRemoveAccount\x12*.innkeeper.hosting.v1.RemoveAccountRequest\x1a+.innkeeper.hosting.v1.RemoveAccountResponse\"\x16\xd2\xf3\x18\x0ehosting.manage\xd8\xf3\x18\x01\x12v\n" +
-	"\vKeepAccount\x12(.innkeeper.hosting.v1.KeepAccountRequest\x1a).innkeeper.hosting.v1.KeepAccountResponse\"\x12\xd2\xf3\x18\x0ehosting.manageB\xe3\x01\n" +
+	"2\x8b\x05\n" +
+	"\x0eHostingService\x12~\n" +
+	"\fListAccounts\x12).innkeeper.hosting.v1.ListAccountsRequest\x1a*.innkeeper.hosting.v1.ListAccountsResponse\"\x17\xd2\xf3\x18\fhosting.read\xe0\xf3\x18\x01\x90\x02\x01\x12}\n" +
+	"\rCreateAccount\x12*.innkeeper.hosting.v1.CreateAccountRequest\x1a+.innkeeper.hosting.v1.CreateAccountResponse\"\x13\xd2\xf3\x18\x0fprojects.manage\x12}\n" +
+	"\rUpdateAccount\x12*.innkeeper.hosting.v1.UpdateAccountRequest\x1a+.innkeeper.hosting.v1.UpdateAccountResponse\"\x13\xd2\xf3\x18\x0fprojects.manage\x12\x81\x01\n" +
+	"\rRemoveAccount\x12*.innkeeper.hosting.v1.RemoveAccountRequest\x1a+.innkeeper.hosting.v1.RemoveAccountResponse\"\x17\xd2\xf3\x18\x0fprojects.manage\xd8\xf3\x18\x01\x12w\n" +
+	"\vKeepAccount\x12(.innkeeper.hosting.v1.KeepAccountRequest\x1a).innkeeper.hosting.v1.KeepAccountResponse\"\x13\xd2\xf3\x18\x0fprojects.manageB\xe3\x01\n" +
 	"\x18com.innkeeper.hosting.v1B\fHostingProtoP\x01ZGgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1;hostingv1\xa2\x02\x03IHX\xaa\x02\x14Innkeeper.Hosting.V1\xca\x02\x14Innkeeper\\Hosting\\V1\xe2\x02 Innkeeper\\Hosting\\V1\\GPBMetadata\xea\x02\x16Innkeeper::Hosting::V1b\x06proto3"
 
 var (

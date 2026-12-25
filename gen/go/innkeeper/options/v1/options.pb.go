@@ -87,6 +87,98 @@ func (Access) EnumDescriptor() ([]byte, []int) {
 	return file_innkeeper_options_v1_options_proto_rawDescGZIP(), []int{0}
 }
 
+// Names says what the ID in a request's field belongs to. The control plane
+// finds the project of everything that a request names, and refuses a request
+// about a project that its caller may not touch, or about more than one, before
+// the method runs (ADR-0034).
+type Names int32
+
+const (
+	// Not said: a method with such an ID is for staff only, and the control
+	// plane does not start.
+	Names_NAMES_UNSPECIFIED Names = 0
+	// A project: a hosting account.
+	Names_NAMES_PROJECT       Names = 1
+	Names_NAMES_SITE          Names = 2
+	Names_NAMES_PROCESS       Names = 3
+	Names_NAMES_CONTAINER_APP Names = 4
+	Names_NAMES_DATABASE      Names = 5
+	Names_NAMES_DATABASE_USER Names = 6
+	Names_NAMES_SSH_KEY       Names = 7
+	Names_NAMES_BACKUP        Names = 8
+	// Something that the caller has open, such as a terminal: the method finds
+	// it among the caller's own.
+	Names_NAMES_OWN Names = 9
+	// A part of something else that the request names, such as one run of a
+	// process: the method looks for it there.
+	Names_NAMES_PART Names = 10
+	// Something that is the same for everybody, such as an app of the catalogue.
+	Names_NAMES_PUBLIC Names = 11
+	// Something that only staff deal with, such as a server.
+	Names_NAMES_STAFF Names = 12
+)
+
+// Enum value maps for Names.
+var (
+	Names_name = map[int32]string{
+		0:  "NAMES_UNSPECIFIED",
+		1:  "NAMES_PROJECT",
+		2:  "NAMES_SITE",
+		3:  "NAMES_PROCESS",
+		4:  "NAMES_CONTAINER_APP",
+		5:  "NAMES_DATABASE",
+		6:  "NAMES_DATABASE_USER",
+		7:  "NAMES_SSH_KEY",
+		8:  "NAMES_BACKUP",
+		9:  "NAMES_OWN",
+		10: "NAMES_PART",
+		11: "NAMES_PUBLIC",
+		12: "NAMES_STAFF",
+	}
+	Names_value = map[string]int32{
+		"NAMES_UNSPECIFIED":   0,
+		"NAMES_PROJECT":       1,
+		"NAMES_SITE":          2,
+		"NAMES_PROCESS":       3,
+		"NAMES_CONTAINER_APP": 4,
+		"NAMES_DATABASE":      5,
+		"NAMES_DATABASE_USER": 6,
+		"NAMES_SSH_KEY":       7,
+		"NAMES_BACKUP":        8,
+		"NAMES_OWN":           9,
+		"NAMES_PART":          10,
+		"NAMES_PUBLIC":        11,
+		"NAMES_STAFF":         12,
+	}
+)
+
+func (x Names) Enum() *Names {
+	p := new(Names)
+	*p = x
+	return p
+}
+
+func (x Names) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (Names) Descriptor() protoreflect.EnumDescriptor {
+	return file_innkeeper_options_v1_options_proto_enumTypes[1].Descriptor()
+}
+
+func (Names) Type() protoreflect.EnumType {
+	return &file_innkeeper_options_v1_options_proto_enumTypes[1]
+}
+
+func (x Names) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use Names.Descriptor instead.
+func (Names) EnumDescriptor() ([]byte, []int) {
+	return file_innkeeper_options_v1_options_proto_rawDescGZIP(), []int{1}
+}
+
 // StepUpRequired is an error detail. The call needs a recent passkey
 // confirmation: confirm with AuthService.BeginVerification and
 // FinishVerification, then try again.
@@ -151,6 +243,30 @@ var file_innkeeper_options_v1_options_proto_extTypes = []protoimpl.ExtensionInfo
 		Tag:           "varint,51003,opt,name=step_up",
 		Filename:      "innkeeper/options/v1/options.proto",
 	},
+	{
+		ExtendedType:  (*descriptorpb.MethodOptions)(nil),
+		ExtensionType: (*bool)(nil),
+		Field:         51004,
+		Name:          "innkeeper.options.v1.own",
+		Tag:           "varint,51004,opt,name=own",
+		Filename:      "innkeeper/options/v1/options.proto",
+	},
+	{
+		ExtendedType:  (*descriptorpb.FieldOptions)(nil),
+		ExtensionType: (*Names)(nil),
+		Field:         51011,
+		Name:          "innkeeper.options.v1.names",
+		Tag:           "varint,51011,opt,name=names,enum=innkeeper.options.v1.Names",
+		Filename:      "innkeeper/options/v1/options.proto",
+	},
+	{
+		ExtendedType:  (*descriptorpb.FieldOptions)(nil),
+		ExtensionType: (*bool)(nil),
+		Field:         51012,
+		Name:          "innkeeper.options.v1.staff_only",
+		Tag:           "varint,51012,opt,name=staff_only",
+		Filename:      "innkeeper/options/v1/options.proto",
+	},
 }
 
 // Extension fields to descriptorpb.MethodOptions.
@@ -170,6 +286,27 @@ var (
 	//
 	// optional bool step_up = 51003;
 	E_StepUp = &file_innkeeper_options_v1_options_proto_extTypes[2]
+	// The method names nobody's things, and answers only about what its caller
+	// may see, such as a list of the caller's projects: the method itself sees
+	// to that. Without this, a method that names no project is for staff only
+	// (ADR-0034).
+	//
+	// optional bool own = 51004;
+	E_Own = &file_innkeeper_options_v1_options_proto_extTypes[3]
+)
+
+// Extension fields to descriptorpb.FieldOptions.
+var (
+	// In a request: what the ID in this field belongs to. Every field with an ID
+	// has it, in methods that customers can call.
+	//
+	// optional innkeeper.options.v1.Names names = 51011;
+	E_Names = &file_innkeeper_options_v1_options_proto_extTypes[4]
+	// In an answer: only staff get this field. The control plane empties it in
+	// answers to others.
+	//
+	// optional bool staff_only = 51012;
+	E_StaffOnly = &file_innkeeper_options_v1_options_proto_extTypes[5]
 )
 
 var File_innkeeper_options_v1_options_proto protoreflect.FileDescriptor
@@ -182,12 +319,33 @@ const file_innkeeper_options_v1_options_proto_rawDesc = "" +
 	"\x12ACCESS_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10ACCESS_SIGNED_IN\x10\x01\x12\x11\n" +
 	"\rACCESS_PUBLIC\x10\x02\x12\x0f\n" +
-	"\vACCESS_NODE\x10\x03:V\n" +
+	"\vACCESS_NODE\x10\x03*\x81\x02\n" +
+	"\x05Names\x12\x15\n" +
+	"\x11NAMES_UNSPECIFIED\x10\x00\x12\x11\n" +
+	"\rNAMES_PROJECT\x10\x01\x12\x0e\n" +
+	"\n" +
+	"NAMES_SITE\x10\x02\x12\x11\n" +
+	"\rNAMES_PROCESS\x10\x03\x12\x17\n" +
+	"\x13NAMES_CONTAINER_APP\x10\x04\x12\x12\n" +
+	"\x0eNAMES_DATABASE\x10\x05\x12\x17\n" +
+	"\x13NAMES_DATABASE_USER\x10\x06\x12\x11\n" +
+	"\rNAMES_SSH_KEY\x10\a\x12\x10\n" +
+	"\fNAMES_BACKUP\x10\b\x12\r\n" +
+	"\tNAMES_OWN\x10\t\x12\x0e\n" +
+	"\n" +
+	"NAMES_PART\x10\n" +
+	"\x12\x10\n" +
+	"\fNAMES_PUBLIC\x10\v\x12\x0f\n" +
+	"\vNAMES_STAFF\x10\f:V\n" +
 	"\x06access\x12\x1e.google.protobuf.MethodOptions\x18\xb9\x8e\x03 \x01(\x0e2\x1c.innkeeper.options.v1.AccessR\x06access:@\n" +
 	"\n" +
 	"permission\x12\x1e.google.protobuf.MethodOptions\x18\xba\x8e\x03 \x01(\tR\n" +
 	"permission:9\n" +
-	"\astep_up\x12\x1e.google.protobuf.MethodOptions\x18\xbb\x8e\x03 \x01(\bR\x06stepUpB\xe3\x01\n" +
+	"\astep_up\x12\x1e.google.protobuf.MethodOptions\x18\xbb\x8e\x03 \x01(\bR\x06stepUp:2\n" +
+	"\x03own\x12\x1e.google.protobuf.MethodOptions\x18\xbc\x8e\x03 \x01(\bR\x03own:R\n" +
+	"\x05names\x12\x1d.google.protobuf.FieldOptions\x18Î\x03 \x01(\x0e2\x1b.innkeeper.options.v1.NamesR\x05names:>\n" +
+	"\n" +
+	"staff_only\x12\x1d.google.protobuf.FieldOptions\x18Ď\x03 \x01(\bR\tstaffOnlyB\xe3\x01\n" +
 	"\x18com.innkeeper.options.v1B\fOptionsProtoP\x01ZGgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/options/v1;optionsv1\xa2\x02\x03IOX\xaa\x02\x14Innkeeper.Options.V1\xca\x02\x14Innkeeper\\Options\\V1\xe2\x02 Innkeeper\\Options\\V1\\GPBMetadata\xea\x02\x16Innkeeper::Options::V1b\x06proto3"
 
 var (
@@ -202,22 +360,28 @@ func file_innkeeper_options_v1_options_proto_rawDescGZIP() []byte {
 	return file_innkeeper_options_v1_options_proto_rawDescData
 }
 
-var file_innkeeper_options_v1_options_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_innkeeper_options_v1_options_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
 var file_innkeeper_options_v1_options_proto_msgTypes = make([]protoimpl.MessageInfo, 1)
 var file_innkeeper_options_v1_options_proto_goTypes = []any{
 	(Access)(0),                        // 0: innkeeper.options.v1.Access
-	(*StepUpRequired)(nil),             // 1: innkeeper.options.v1.StepUpRequired
-	(*descriptorpb.MethodOptions)(nil), // 2: google.protobuf.MethodOptions
+	(Names)(0),                         // 1: innkeeper.options.v1.Names
+	(*StepUpRequired)(nil),             // 2: innkeeper.options.v1.StepUpRequired
+	(*descriptorpb.MethodOptions)(nil), // 3: google.protobuf.MethodOptions
+	(*descriptorpb.FieldOptions)(nil),  // 4: google.protobuf.FieldOptions
 }
 var file_innkeeper_options_v1_options_proto_depIdxs = []int32{
-	2, // 0: innkeeper.options.v1.access:extendee -> google.protobuf.MethodOptions
-	2, // 1: innkeeper.options.v1.permission:extendee -> google.protobuf.MethodOptions
-	2, // 2: innkeeper.options.v1.step_up:extendee -> google.protobuf.MethodOptions
-	0, // 3: innkeeper.options.v1.access:type_name -> innkeeper.options.v1.Access
-	4, // [4:4] is the sub-list for method output_type
-	4, // [4:4] is the sub-list for method input_type
-	3, // [3:4] is the sub-list for extension type_name
-	0, // [0:3] is the sub-list for extension extendee
+	3, // 0: innkeeper.options.v1.access:extendee -> google.protobuf.MethodOptions
+	3, // 1: innkeeper.options.v1.permission:extendee -> google.protobuf.MethodOptions
+	3, // 2: innkeeper.options.v1.step_up:extendee -> google.protobuf.MethodOptions
+	3, // 3: innkeeper.options.v1.own:extendee -> google.protobuf.MethodOptions
+	4, // 4: innkeeper.options.v1.names:extendee -> google.protobuf.FieldOptions
+	4, // 5: innkeeper.options.v1.staff_only:extendee -> google.protobuf.FieldOptions
+	0, // 6: innkeeper.options.v1.access:type_name -> innkeeper.options.v1.Access
+	1, // 7: innkeeper.options.v1.names:type_name -> innkeeper.options.v1.Names
+	8, // [8:8] is the sub-list for method output_type
+	8, // [8:8] is the sub-list for method input_type
+	6, // [6:8] is the sub-list for extension type_name
+	0, // [0:6] is the sub-list for extension extendee
 	0, // [0:0] is the sub-list for field type_name
 }
 
@@ -231,9 +395,9 @@ func file_innkeeper_options_v1_options_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_options_v1_options_proto_rawDesc), len(file_innkeeper_options_v1_options_proto_rawDesc)),
-			NumEnums:      1,
+			NumEnums:      2,
 			NumMessages:   1,
-			NumExtensions: 3,
+			NumExtensions: 6,
 			NumServices:   0,
 		},
 		GoTypes:           file_innkeeper_options_v1_options_proto_goTypes,

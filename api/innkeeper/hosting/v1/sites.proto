@@ -78,6 +78,7 @@ service SiteService {
   rpc ListPhpVersions(ListPhpVersionsRequest) returns (ListPhpVersionsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "hosting.read";
+    option (innkeeper.options.v1.own) = true;
   }
   // ReadSiteLog returns the end of a PHP site's access or error log, read
   // from its server when asked (ADR-0022). A server that is not connected
@@ -268,7 +269,7 @@ message PathRoute {
 // ContainerBackend is a port of a container app's service that answers
 // requests over HTTP.
 message ContainerBackend {
-  string app_id = 1;
+  string app_id = 1 [(innkeeper.options.v1.names) = NAMES_CONTAINER_APP];
   // The service, by its name in the Compose file.
   string service = 2;
   // One of the ports that the file gives the service.
@@ -280,7 +281,7 @@ message ContainerBackend {
 // ListSitesRequest says which sites to list.
 message ListSitesRequest {
   // Only the sites of this project; empty for every project.
-  string project_id = 1;
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
 }
 
 // ListSitesResponse holds the sites.
@@ -290,7 +291,7 @@ message ListSitesResponse {
 
 // CreateSiteRequest creates a site.
 message CreateSiteRequest {
-  string project_id = 1;
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
   string name = 2;
   // The first domain, such as example.com; empty for none yet.
   string domain = 3;
@@ -301,7 +302,7 @@ message CreateSiteRequest {
   // For a PHP site, its PHP version; empty for the default.
   string php_version = 6;
   // For an App site, one of the two: its web app, or its container app.
-  string app_process_id = 7;
+  string app_process_id = 7 [(innkeeper.options.v1.names) = NAMES_PROCESS];
   ContainerBackend app_container = 8;
 }
 
@@ -312,7 +313,7 @@ message CreateSiteResponse {
 
 // AddDomainRequest adds a domain to a site.
 message AddDomainRequest {
-  string site_id = 1;
+  string site_id = 1 [(innkeeper.options.v1.names) = NAMES_SITE];
   string domain = 2;
   // Also add www.<domain>, redirecting to the site's primary domain.
   bool add_www = 3;
@@ -325,7 +326,7 @@ message AddDomainResponse {
 
 // RemoveDomainRequest takes a domain off a site.
 message RemoveDomainRequest {
-  string site_id = 1;
+  string site_id = 1 [(innkeeper.options.v1.names) = NAMES_SITE];
   string domain = 2;
 }
 
@@ -336,7 +337,7 @@ message RemoveDomainResponse {
 
 // CheckDomainsRequest names the site.
 message CheckDomainsRequest {
-  string site_id = 1;
+  string site_id = 1 [(innkeeper.options.v1.names) = NAMES_SITE];
 }
 
 // CheckDomainsResponse holds a check per domain.
@@ -346,7 +347,7 @@ message CheckDomainsResponse {
 
 // UpdateSiteRequest says what the site runs from now on.
 message UpdateSiteRequest {
-  string id = 1;
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_SITE];
   SiteKind kind = 2;
   // For a PHP site: the PHP version, empty for the site's current one or
   // the default, and the settings, unset to keep the current ones.
@@ -354,7 +355,7 @@ message UpdateSiteRequest {
   PhpSettings php_settings = 4;
   // For an App site, one of the two: its web app, or its container app;
   // neither keeps the current one.
-  string app_process_id = 5;
+  string app_process_id = 5 [(innkeeper.options.v1.names) = NAMES_PROCESS];
   ContainerBackend app_container = 6;
 }
 
@@ -365,10 +366,10 @@ message UpdateSiteResponse {
 
 // AddPathRouteRequest sends a path prefix of a site to an app.
 message AddPathRouteRequest {
-  string site_id = 1;
+  string site_id = 1 [(innkeeper.options.v1.names) = NAMES_SITE];
   string prefix = 2;
   // One of the two: a web app, or a container app, of the site's project.
-  string process_id = 3;
+  string process_id = 3 [(innkeeper.options.v1.names) = NAMES_PROCESS];
   ContainerBackend container = 4;
 }
 
@@ -379,7 +380,7 @@ message AddPathRouteResponse {
 
 // RemovePathRouteRequest takes a path prefix off a site.
 message RemovePathRouteRequest {
-  string site_id = 1;
+  string site_id = 1 [(innkeeper.options.v1.names) = NAMES_SITE];
   string prefix = 2;
 }
 
@@ -407,7 +408,7 @@ enum SiteLog {
 
 // ReadSiteLogRequest asks for the end of a site's log.
 message ReadSiteLogRequest {
-  string site_id = 1;
+  string site_id = 1 [(innkeeper.options.v1.names) = NAMES_SITE];
   SiteLog log = 2;
   // How many lines from the end: 1 to 1000; 0 means 100.
   uint32 lines = 3;
@@ -426,7 +427,7 @@ message ReadSiteLogResponse {
 
 // SetSiteLockRequest closes a site to visitors, or opens it to everyone.
 message SetSiteLockRequest {
-  string site_id = 1;
+  string site_id = 1 [(innkeeper.options.v1.names) = NAMES_SITE];
   bool locked = 2;
 }
 
@@ -437,7 +438,7 @@ message SetSiteLockResponse {
 
 // OpenLockedSiteRequest asks to be let in to a closed site.
 message OpenLockedSiteRequest {
-  string site_id = 1;
+  string site_id = 1 [(innkeeper.options.v1.names) = NAMES_SITE];
   // One of the site's domains that serve it, or its preview domain. Empty
   // for its primary domain, or without one its preview domain.
   string domain = 2;
@@ -457,7 +458,7 @@ message OpenLockedSiteResponse {
 
 // SetSiteCacheRequest turns a site's page cache on or off.
 message SetSiteCacheRequest {
-  string site_id = 1;
+  string site_id = 1 [(innkeeper.options.v1.names) = NAMES_SITE];
   // How long a page is kept: 10 to 3600 seconds; 0 turns the cache off.
   uint32 seconds = 2;
 }
@@ -469,7 +470,7 @@ message SetSiteCacheResponse {
 
 // EmptySiteCacheRequest empties a site's page cache.
 message EmptySiteCacheRequest {
-  string site_id = 1;
+  string site_id = 1 [(innkeeper.options.v1.names) = NAMES_SITE];
 }
 
 // EmptySiteCacheResponse has no fields.
@@ -477,7 +478,7 @@ message EmptySiteCacheResponse {}
 
 // RemoveSiteRequest removes a site.
 message RemoveSiteRequest {
-  string id = 1;
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_SITE];
 }
 
 // RemoveSiteResponse has no fields.

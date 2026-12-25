@@ -1088,14 +1088,14 @@ const file_innkeeper_guard_v1_guard_proto_rawDesc = "" +
 	"\x10SetGuardResponse\" \n" +
 	"\x0eLiftBanRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x11\n" +
-	"\x0fLiftBanResponse\"0\n" +
-	"\x15GetSiteSignInsRequest\x12\x17\n" +
-	"\asite_id\x18\x01 \x01(\tR\x06siteId\"L\n" +
+	"\x0fLiftBanResponse\"6\n" +
+	"\x15GetSiteSignInsRequest\x12\x1d\n" +
+	"\asite_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x02R\x06siteId\"L\n" +
 	"\x16GetSiteSignInsResponse\x12\x18\n" +
 	"\alimited\x18\x01 \x01(\bR\alimited\x12\x18\n" +
-	"\aapplies\x18\x02 \x01(\bR\aapplies\"J\n" +
-	"\x15SetSiteSignInsRequest\x12\x17\n" +
-	"\asite_id\x18\x01 \x01(\tR\x06siteId\x12\x18\n" +
+	"\aapplies\x18\x02 \x01(\bR\aapplies\"P\n" +
+	"\x15SetSiteSignInsRequest\x12\x1d\n" +
+	"\asite_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x02R\x06siteId\x12\x18\n" +
 	"\alimited\x18\x02 \x01(\bR\alimited\"\x18\n" +
 	"\x16SetSiteSignInsResponse*\x81\x01\n" +
 	"\rSignInService\x12\x1f\n" +

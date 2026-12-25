@@ -22,7 +22,7 @@ function ProjectsPage() {
       {can(me, Permission.HostingRead) ? (
         <>
           <ProjectList />
-          {can(me, Permission.HostingManage) && <NewProject />}
+          {can(me, Permission.ProjectsManage) && <NewProject />}
         </>
       ) : (
         <Notice tone="warning">Your role does not include projects.</Notice>

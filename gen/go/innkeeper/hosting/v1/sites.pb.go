@@ -2730,73 +2730,73 @@ const file_innkeeper_hosting_v1_sites_proto_rawDesc = "" +
 	"\n" +
 	"process_id\x18\x02 \x01(\tR\tprocessId\x12!\n" +
 	"\fprocess_name\x18\x03 \x01(\tR\vprocessName\x12D\n" +
-	"\tcontainer\x18\x04 \x01(\v2&.innkeeper.hosting.v1.ContainerBackendR\tcontainer\"\x85\x01\n" +
-	"\x10ContainerBackend\x12\x15\n" +
-	"\x06app_id\x18\x01 \x01(\tR\x05appId\x12\x18\n" +
+	"\tcontainer\x18\x04 \x01(\v2&.innkeeper.hosting.v1.ContainerBackendR\tcontainer\"\x8b\x01\n" +
+	"\x10ContainerBackend\x12\x1b\n" +
+	"\x06app_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x04R\x05appId\x12\x18\n" +
 	"\aservice\x18\x02 \x01(\tR\aservice\x12%\n" +
 	"\x0econtainer_port\x18\x03 \x01(\rR\rcontainerPort\x12\x19\n" +
-	"\bapp_name\x18\x04 \x01(\tR\aappName\"1\n" +
-	"\x10ListSitesRequest\x12\x1d\n" +
+	"\bapp_name\x18\x04 \x01(\tR\aappName\"7\n" +
+	"\x10ListSitesRequest\x12#\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\"E\n" +
+	"project_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\"E\n" +
 	"\x11ListSitesResponse\x120\n" +
-	"\x05sites\x18\x01 \x03(\v2\x1a.innkeeper.hosting.v1.SiteR\x05sites\"\xbf\x02\n" +
-	"\x11CreateSiteRequest\x12\x1d\n" +
+	"\x05sites\x18\x01 \x03(\v2\x1a.innkeeper.hosting.v1.SiteR\x05sites\"\xcb\x02\n" +
+	"\x11CreateSiteRequest\x12#\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x12\n" +
+	"project_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
 	"\x06domain\x18\x03 \x01(\tR\x06domain\x12\x17\n" +
 	"\aadd_www\x18\x04 \x01(\bR\x06addWww\x122\n" +
 	"\x04kind\x18\x05 \x01(\x0e2\x1e.innkeeper.hosting.v1.SiteKindR\x04kind\x12\x1f\n" +
 	"\vphp_version\x18\x06 \x01(\tR\n" +
-	"phpVersion\x12$\n" +
-	"\x0eapp_process_id\x18\a \x01(\tR\fappProcessId\x12K\n" +
+	"phpVersion\x12*\n" +
+	"\x0eapp_process_id\x18\a \x01(\tB\x04\x98\xf4\x18\x03R\fappProcessId\x12K\n" +
 	"\rapp_container\x18\b \x01(\v2&.innkeeper.hosting.v1.ContainerBackendR\fappContainer\"D\n" +
 	"\x12CreateSiteResponse\x12.\n" +
-	"\x04site\x18\x01 \x01(\v2\x1a.innkeeper.hosting.v1.SiteR\x04site\"\\\n" +
-	"\x10AddDomainRequest\x12\x17\n" +
-	"\asite_id\x18\x01 \x01(\tR\x06siteId\x12\x16\n" +
+	"\x04site\x18\x01 \x01(\v2\x1a.innkeeper.hosting.v1.SiteR\x04site\"b\n" +
+	"\x10AddDomainRequest\x12\x1d\n" +
+	"\asite_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x02R\x06siteId\x12\x16\n" +
 	"\x06domain\x18\x02 \x01(\tR\x06domain\x12\x17\n" +
 	"\aadd_www\x18\x03 \x01(\bR\x06addWww\"C\n" +
 	"\x11AddDomainResponse\x12.\n" +
-	"\x04site\x18\x01 \x01(\v2\x1a.innkeeper.hosting.v1.SiteR\x04site\"F\n" +
-	"\x13RemoveDomainRequest\x12\x17\n" +
-	"\asite_id\x18\x01 \x01(\tR\x06siteId\x12\x16\n" +
+	"\x04site\x18\x01 \x01(\v2\x1a.innkeeper.hosting.v1.SiteR\x04site\"L\n" +
+	"\x13RemoveDomainRequest\x12\x1d\n" +
+	"\asite_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x02R\x06siteId\x12\x16\n" +
 	"\x06domain\x18\x02 \x01(\tR\x06domain\"F\n" +
 	"\x14RemoveDomainResponse\x12.\n" +
-	"\x04site\x18\x01 \x01(\v2\x1a.innkeeper.hosting.v1.SiteR\x04site\".\n" +
-	"\x13CheckDomainsRequest\x12\x17\n" +
-	"\asite_id\x18\x01 \x01(\tR\x06siteId\"Q\n" +
+	"\x04site\x18\x01 \x01(\v2\x1a.innkeeper.hosting.v1.SiteR\x04site\"4\n" +
+	"\x13CheckDomainsRequest\x12\x1d\n" +
+	"\asite_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x02R\x06siteId\"Q\n" +
 	"\x14CheckDomainsResponse\x129\n" +
-	"\x06checks\x18\x01 \x03(\v2!.innkeeper.hosting.v1.DomainCheckR\x06checks\"\xb1\x02\n" +
-	"\x11UpdateSiteRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x122\n" +
+	"\x06checks\x18\x01 \x03(\v2!.innkeeper.hosting.v1.DomainCheckR\x06checks\"\xbd\x02\n" +
+	"\x11UpdateSiteRequest\x12\x14\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x02R\x02id\x122\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x1e.innkeeper.hosting.v1.SiteKindR\x04kind\x12\x1f\n" +
 	"\vphp_version\x18\x03 \x01(\tR\n" +
 	"phpVersion\x12D\n" +
-	"\fphp_settings\x18\x04 \x01(\v2!.innkeeper.hosting.v1.PhpSettingsR\vphpSettings\x12$\n" +
-	"\x0eapp_process_id\x18\x05 \x01(\tR\fappProcessId\x12K\n" +
+	"\fphp_settings\x18\x04 \x01(\v2!.innkeeper.hosting.v1.PhpSettingsR\vphpSettings\x12*\n" +
+	"\x0eapp_process_id\x18\x05 \x01(\tB\x04\x98\xf4\x18\x03R\fappProcessId\x12K\n" +
 	"\rapp_container\x18\x06 \x01(\v2&.innkeeper.hosting.v1.ContainerBackendR\fappContainer\"D\n" +
 	"\x12UpdateSiteResponse\x12.\n" +
-	"\x04site\x18\x01 \x01(\v2\x1a.innkeeper.hosting.v1.SiteR\x04site\"\xab\x01\n" +
-	"\x13AddPathRouteRequest\x12\x17\n" +
-	"\asite_id\x18\x01 \x01(\tR\x06siteId\x12\x16\n" +
-	"\x06prefix\x18\x02 \x01(\tR\x06prefix\x12\x1d\n" +
+	"\x04site\x18\x01 \x01(\v2\x1a.innkeeper.hosting.v1.SiteR\x04site\"\xb7\x01\n" +
+	"\x13AddPathRouteRequest\x12\x1d\n" +
+	"\asite_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x02R\x06siteId\x12\x16\n" +
+	"\x06prefix\x18\x02 \x01(\tR\x06prefix\x12#\n" +
 	"\n" +
-	"process_id\x18\x03 \x01(\tR\tprocessId\x12D\n" +
+	"process_id\x18\x03 \x01(\tB\x04\x98\xf4\x18\x03R\tprocessId\x12D\n" +
 	"\tcontainer\x18\x04 \x01(\v2&.innkeeper.hosting.v1.ContainerBackendR\tcontainer\"F\n" +
 	"\x14AddPathRouteResponse\x12.\n" +
-	"\x04site\x18\x01 \x01(\v2\x1a.innkeeper.hosting.v1.SiteR\x04site\"I\n" +
-	"\x16RemovePathRouteRequest\x12\x17\n" +
-	"\asite_id\x18\x01 \x01(\tR\x06siteId\x12\x16\n" +
+	"\x04site\x18\x01 \x01(\v2\x1a.innkeeper.hosting.v1.SiteR\x04site\"O\n" +
+	"\x16RemovePathRouteRequest\x12\x1d\n" +
+	"\asite_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x02R\x06siteId\x12\x16\n" +
 	"\x06prefix\x18\x02 \x01(\tR\x06prefix\"I\n" +
 	"\x17RemovePathRouteResponse\x12.\n" +
 	"\x04site\x18\x01 \x01(\v2\x1a.innkeeper.hosting.v1.SiteR\x04site\"\x18\n" +
 	"\x16ListPhpVersionsRequest\"W\n" +
 	"\x17ListPhpVersionsResponse\x12<\n" +
-	"\bversions\x18\x01 \x03(\v2 .innkeeper.hosting.v1.PhpVersionR\bversions\"t\n" +
-	"\x12ReadSiteLogRequest\x12\x17\n" +
-	"\asite_id\x18\x01 \x01(\tR\x06siteId\x12/\n" +
+	"\bversions\x18\x01 \x03(\v2 .innkeeper.hosting.v1.PhpVersionR\bversions\"z\n" +
+	"\x12ReadSiteLogRequest\x12\x1d\n" +
+	"\asite_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x02R\x06siteId\x12/\n" +
 	"\x03log\x18\x02 \x01(\x0e2\x1d.innkeeper.hosting.v1.SiteLogR\x03log\x12\x14\n" +
 	"\x05lines\x18\x03 \x01(\rR\x05lines\"\x9d\x01\n" +
 	"\x13ReadSiteLogResponse\x12\x14\n" +
@@ -2804,29 +2804,29 @@ const file_innkeeper_hosting_v1_sites_proto_rawDesc = "" +
 	"\n" +
 	"size_bytes\x18\x02 \x01(\x04R\tsizeBytes\x12\x1c\n" +
 	"\ttruncated\x18\x03 \x01(\bR\ttruncated\x123\n" +
-	"\aread_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x06readAt\"E\n" +
-	"\x12SetSiteLockRequest\x12\x17\n" +
-	"\asite_id\x18\x01 \x01(\tR\x06siteId\x12\x16\n" +
+	"\aread_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x06readAt\"K\n" +
+	"\x12SetSiteLockRequest\x12\x1d\n" +
+	"\asite_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x02R\x06siteId\x12\x16\n" +
 	"\x06locked\x18\x02 \x01(\bR\x06locked\"E\n" +
 	"\x13SetSiteLockResponse\x12.\n" +
-	"\x04site\x18\x01 \x01(\v2\x1a.innkeeper.hosting.v1.SiteR\x04site\"H\n" +
-	"\x15OpenLockedSiteRequest\x12\x17\n" +
-	"\asite_id\x18\x01 \x01(\tR\x06siteId\x12\x16\n" +
+	"\x04site\x18\x01 \x01(\v2\x1a.innkeeper.hosting.v1.SiteR\x04site\"N\n" +
+	"\x15OpenLockedSiteRequest\x12\x1d\n" +
+	"\asite_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x02R\x06siteId\x12\x16\n" +
 	"\x06domain\x18\x02 \x01(\tR\x06domain\"P\n" +
 	"\x16OpenLockedSiteResponse\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x12\x10\n" +
 	"\x03key\x18\x02 \x01(\tR\x03key\x12\x12\n" +
-	"\x04path\x18\x03 \x01(\tR\x04path\"H\n" +
-	"\x13SetSiteCacheRequest\x12\x17\n" +
-	"\asite_id\x18\x01 \x01(\tR\x06siteId\x12\x18\n" +
+	"\x04path\x18\x03 \x01(\tR\x04path\"N\n" +
+	"\x13SetSiteCacheRequest\x12\x1d\n" +
+	"\asite_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x02R\x06siteId\x12\x18\n" +
 	"\aseconds\x18\x02 \x01(\rR\aseconds\"F\n" +
 	"\x14SetSiteCacheResponse\x12.\n" +
-	"\x04site\x18\x01 \x01(\v2\x1a.innkeeper.hosting.v1.SiteR\x04site\"0\n" +
-	"\x15EmptySiteCacheRequest\x12\x17\n" +
-	"\asite_id\x18\x01 \x01(\tR\x06siteId\"\x18\n" +
-	"\x16EmptySiteCacheResponse\"#\n" +
-	"\x11RemoveSiteRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"\x14\n" +
+	"\x04site\x18\x01 \x01(\v2\x1a.innkeeper.hosting.v1.SiteR\x04site\"6\n" +
+	"\x15EmptySiteCacheRequest\x12\x1d\n" +
+	"\asite_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x02R\x06siteId\"\x18\n" +
+	"\x16EmptySiteCacheResponse\")\n" +
+	"\x11RemoveSiteRequest\x12\x14\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x02R\x02id\"\x14\n" +
 	"\x12RemoveSiteResponse*a\n" +
 	"\bSiteKind\x12\x19\n" +
 	"\x15SITE_KIND_UNSPECIFIED\x10\x00\x12\x14\n" +
@@ -2848,7 +2848,7 @@ const file_innkeeper_hosting_v1_sites_proto_rawDesc = "" +
 	"\aSiteLog\x12\x18\n" +
 	"\x14SITE_LOG_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fSITE_LOG_ACCESS\x10\x01\x12\x12\n" +
-	"\x0eSITE_LOG_ERROR\x10\x022\xbc\x0e\n" +
+	"\x0eSITE_LOG_ERROR\x10\x022\xc0\x0e\n" +
 	"\vSiteService\x12q\n" +
 	"\tListSites\x12&.innkeeper.hosting.v1.ListSitesRequest\x1a'.innkeeper.hosting.v1.ListSitesResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12s\n" +
 	"\n" +
@@ -2863,8 +2863,8 @@ const file_innkeeper_hosting_v1_sites_proto_rawDesc = "" +
 	"\vSetSiteLock\x12(.innkeeper.hosting.v1.SetSiteLockRequest\x1a).innkeeper.hosting.v1.SetSiteLockResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x7f\n" +
 	"\x0eOpenLockedSite\x12+.innkeeper.hosting.v1.OpenLockedSiteRequest\x1a,.innkeeper.hosting.v1.OpenLockedSiteResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12y\n" +
 	"\fSetSiteCache\x12).innkeeper.hosting.v1.SetSiteCacheRequest\x1a*.innkeeper.hosting.v1.SetSiteCacheResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x7f\n" +
-	"\x0eEmptySiteCache\x12+.innkeeper.hosting.v1.EmptySiteCacheRequest\x1a,.innkeeper.hosting.v1.EmptySiteCacheResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x83\x01\n" +
-	"\x0fListPhpVersions\x12,.innkeeper.hosting.v1.ListPhpVersionsRequest\x1a-.innkeeper.hosting.v1.ListPhpVersionsResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12w\n" +
+	"\x0eEmptySiteCache\x12+.innkeeper.hosting.v1.EmptySiteCacheRequest\x1a,.innkeeper.hosting.v1.EmptySiteCacheResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x87\x01\n" +
+	"\x0fListPhpVersions\x12,.innkeeper.hosting.v1.ListPhpVersionsRequest\x1a-.innkeeper.hosting.v1.ListPhpVersionsResponse\"\x17\xd2\xf3\x18\fhosting.read\xe0\xf3\x18\x01\x90\x02\x01\x12w\n" +
 	"\vReadSiteLog\x12(.innkeeper.hosting.v1.ReadSiteLogRequest\x1a).innkeeper.hosting.v1.ReadSiteLogResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12s\n" +
 	"\n" +
 	"RemoveSite\x12'.innkeeper.hosting.v1.RemoveSiteRequest\x1a(.innkeeper.hosting.v1.RemoveSiteResponse\"\x12\xd2\xf3\x18\x0ehosting.manageB\xe1\x01\n" +

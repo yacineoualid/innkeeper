@@ -78,7 +78,7 @@ func TestDescribe(t *testing.T) {
 	commit("fix(agent)!: it is asked in another way")
 	commit("test: nobody wants to know")
 	commit("Tidy up")
-	commit("fix: the last one\n\nSecurity: the newest")
+	commit("fix: the last one\n\nSecurity: the\nnewest\n\nCo-Authored-By: somebody <a@example.com>")
 
 	if got, want := describe(t, "v0.1.0"), (release.Release{Version: "0.1.0", Date: "2026-12-26", From: "0.1.0"}); !reflect.DeepEqual(got, want) {
 		t.Errorf("the first release: %+v", got)

@@ -77,6 +77,8 @@ BEGIN {
 	for (i = 1; i <= n; i++) {
 		if (match(text_lines[i], /^Security: *[^ ]/)) {
 			text = substr(text_lines[i], RLENGTH)
+			# It goes on until an empty line, or another line of that kind.
+			while (i < n && text_lines[i + 1] !~ /^[ \t]*$/ && text_lines[i + 1] !~ /^[A-Za-z][A-Za-z-]*: /) text = text " " text_lines[++i]
 			lines["security"] = lines["security"] "- " toupper(substr(text, 1, 1)) substr(text, 2) " (" hash ")\n"
 		}
 	}

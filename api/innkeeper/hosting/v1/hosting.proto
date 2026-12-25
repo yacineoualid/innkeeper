@@ -15,16 +15,17 @@ service HostingService {
   rpc ListAccounts(ListAccountsRequest) returns (ListAccountsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "hosting.read";
+    option (innkeeper.options.v1.own) = true;
   }
   // CreateAccount creates an account on a web server. Its server creates
   // the Linux user shortly after.
   rpc CreateAccount(CreateAccountRequest) returns (CreateAccountResponse) {
-    option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.permission) = "projects.manage";
   }
   // UpdateAccount changes an account's limits. It fails with
   // FailedPrecondition when the account's server was removed.
   rpc UpdateAccount(UpdateAccountRequest) returns (UpdateAccountResponse) {
-    option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.permission) = "projects.manage";
   }
   // RemoveAccount removes an account: its server deletes the Linux user,
   // its home directory and its limits. If there is a place for backups, a last
@@ -32,12 +33,12 @@ service HostingService {
   // done, and stays if it fails. The account's backups are kept for 30 days
   // (innkeeper.backup.v1, ListRemovedProjects).
   rpc RemoveAccount(RemoveAccountRequest) returns (RemoveAccountResponse) {
-    option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.permission) = "projects.manage";
     option (innkeeper.options.v1.step_up) = true;
   }
   // KeepAccount keeps an account that waits for its last backup to be removed.
   rpc KeepAccount(KeepAccountRequest) returns (KeepAccountResponse) {
-    option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.permission) = "projects.manage";
   }
 }
 
@@ -101,8 +102,8 @@ message Account {
   uint32 uid = 3;
   // The home directory on its server.
   string home = 4;
-  string node_id = 5;
-  string node_name = 6;
+  string node_id = 5 [(innkeeper.options.v1.staff_only) = true];
+  string node_name = 6 [(innkeeper.options.v1.staff_only) = true];
   Limits limits = 7;
   AccountState state = 8;
   // A short code from the server, such as "NameTaken", when the state is
@@ -142,9 +143,9 @@ message ListAccountsResponse {
   repeated Account accounts = 1;
   // Servers with the web role that are not removed, in the order Innkeeper
   // would choose them.
-  repeated Server servers = 2;
+  repeated Server servers = 2 [(innkeeper.options.v1.staff_only) = true];
   // The limits a new account gets when none are given.
-  Limits default_limits = 3;
+  Limits default_limits = 3 [(innkeeper.options.v1.staff_only) = true];
   // There is a place for backups, so an account that is removed is backed up
   // first.
   bool backed_up = 4;
@@ -154,7 +155,7 @@ message ListAccountsResponse {
 message CreateAccountRequest {
   string name = 1;
   // The server; empty to let Innkeeper choose.
-  string node_id = 2;
+  string node_id = 2 [(innkeeper.options.v1.names) = NAMES_STAFF];
   // Unset for the default limits.
   Limits limits = 3;
 }
@@ -166,7 +167,7 @@ message CreateAccountResponse {
 
 // UpdateAccountRequest changes an account's limits.
 message UpdateAccountRequest {
-  string id = 1;
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
   Limits limits = 2;
 }
 
@@ -177,7 +178,7 @@ message UpdateAccountResponse {
 
 // RemoveAccountRequest names the account to remove.
 message RemoveAccountRequest {
-  string id = 1;
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
   // Its backups are deleted too, at once, and no last one is made: nothing of
   // it can be brought back.
   bool delete_backups = 2;
@@ -192,7 +193,7 @@ message RemoveAccountResponse {
 }
 
 message KeepAccountRequest {
-  string id = 1;
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
 }
 
 message KeepAccountResponse {}

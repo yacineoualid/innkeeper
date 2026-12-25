@@ -1510,9 +1510,9 @@ const file_innkeeper_hosting_v1_databases_proto_rawDesc = "" +
 	"\amessage\x18\t \x01(\tR\amessage\x129\n" +
 	"\n" +
 	"created_at\x18\n" +
-	" \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"\x93\x01\n" +
-	"\rDatabaseGrant\x12\x1f\n" +
-	"\vdatabase_id\x18\x01 \x01(\tR\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"\x99\x01\n" +
+	"\rDatabaseGrant\x12%\n" +
+	"\vdatabase_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x05R\n" +
 	"databaseId\x12#\n" +
 	"\rdatabase_name\x18\x02 \x01(\tR\fdatabaseName\x12<\n" +
 	"\x06preset\x18\x03 \x01(\x0e2$.innkeeper.hosting.v1.DatabasePresetR\x06preset\"\xe3\x03\n" +
@@ -1530,66 +1530,66 @@ const file_innkeeper_hosting_v1_databases_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\n" +
 	" \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12B\n" +
-	"\x0fpassword_set_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\rpasswordSetAt\"5\n" +
-	"\x14ListDatabasesRequest\x12\x1d\n" +
+	"\x0fpassword_set_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\rpasswordSetAt\";\n" +
+	"\x14ListDatabasesRequest\x12#\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\"\x8f\x01\n" +
+	"project_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\"\x8f\x01\n" +
 	"\x15ListDatabasesResponse\x12<\n" +
 	"\tdatabases\x18\x01 \x03(\v2\x1e.innkeeper.hosting.v1.DatabaseR\tdatabases\x128\n" +
-	"\x05users\x18\x02 \x03(\v2\".innkeeper.hosting.v1.DatabaseUserR\x05users\"\xa5\x01\n" +
-	"\x15CreateDatabaseRequest\x12\x1d\n" +
+	"\x05users\x18\x02 \x03(\v2\".innkeeper.hosting.v1.DatabaseUserR\x05users\"\xab\x01\n" +
+	"\x15CreateDatabaseRequest\x12#\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x12<\n" +
+	"project_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\x12<\n" +
 	"\x06engine\x18\x02 \x01(\x0e2$.innkeeper.hosting.v1.DatabaseEngineR\x06engine\x12\x12\n" +
 	"\x04name\x18\x03 \x01(\tR\x04name\x12\x1b\n" +
 	"\tuser_name\x18\x04 \x01(\tR\buserName\"\xa8\x01\n" +
 	"\x16CreateDatabaseResponse\x12:\n" +
 	"\bdatabase\x18\x01 \x01(\v2\x1e.innkeeper.hosting.v1.DatabaseR\bdatabase\x126\n" +
 	"\x04user\x18\x02 \x01(\v2\".innkeeper.hosting.v1.DatabaseUserR\x04user\x12\x1a\n" +
-	"\bpassword\x18\x03 \x01(\tR\bpassword\"'\n" +
-	"\x15RemoveDatabaseRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"\x18\n" +
-	"\x16RemoveDatabaseResponse\"\xc9\x01\n" +
-	"\x19CreateDatabaseUserRequest\x12\x1d\n" +
+	"\bpassword\x18\x03 \x01(\tR\bpassword\"-\n" +
+	"\x15RemoveDatabaseRequest\x12\x14\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x05R\x02id\"\x18\n" +
+	"\x16RemoveDatabaseResponse\"\xcf\x01\n" +
+	"\x19CreateDatabaseUserRequest\x12#\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x12<\n" +
+	"project_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\x12<\n" +
 	"\x06engine\x18\x02 \x01(\x0e2$.innkeeper.hosting.v1.DatabaseEngineR\x06engine\x12\x12\n" +
 	"\x04name\x18\x03 \x01(\tR\x04name\x12;\n" +
 	"\x06grants\x18\x04 \x03(\v2#.innkeeper.hosting.v1.DatabaseGrantR\x06grants\"p\n" +
 	"\x1aCreateDatabaseUserResponse\x126\n" +
 	"\x04user\x18\x01 \x01(\v2\".innkeeper.hosting.v1.DatabaseUserR\x04user\x12\x1a\n" +
-	"\bpassword\x18\x02 \x01(\tR\bpassword\"p\n" +
-	"\x18SetDatabaseGrantsRequest\x12\x17\n" +
-	"\auser_id\x18\x01 \x01(\tR\x06userId\x12;\n" +
+	"\bpassword\x18\x02 \x01(\tR\bpassword\"v\n" +
+	"\x18SetDatabaseGrantsRequest\x12\x1d\n" +
+	"\auser_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x06R\x06userId\x12;\n" +
 	"\x06grants\x18\x02 \x03(\v2#.innkeeper.hosting.v1.DatabaseGrantR\x06grants\"S\n" +
 	"\x19SetDatabaseGrantsResponse\x126\n" +
-	"\x04user\x18\x01 \x01(\v2\".innkeeper.hosting.v1.DatabaseUserR\x04user\"7\n" +
-	"\x1cResetDatabasePasswordRequest\x12\x17\n" +
-	"\auser_id\x18\x01 \x01(\tR\x06userId\"s\n" +
+	"\x04user\x18\x01 \x01(\v2\".innkeeper.hosting.v1.DatabaseUserR\x04user\"=\n" +
+	"\x1cResetDatabasePasswordRequest\x12\x1d\n" +
+	"\auser_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x06R\x06userId\"s\n" +
 	"\x1dResetDatabasePasswordResponse\x126\n" +
 	"\x04user\x18\x01 \x01(\v2\".innkeeper.hosting.v1.DatabaseUserR\x04user\x12\x1a\n" +
-	"\bpassword\x18\x02 \x01(\tR\bpassword\"9\n" +
-	"\x18ReadDatabaseSizesRequest\x12\x1d\n" +
+	"\bpassword\x18\x02 \x01(\tR\bpassword\"?\n" +
+	"\x18ReadDatabaseSizesRequest\x12#\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\"\x8a\x01\n" +
+	"project_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\"\x8a\x01\n" +
 	"\x19ReadDatabaseSizesResponse\x128\n" +
 	"\x05sizes\x18\x01 \x03(\v2\".innkeeper.hosting.v1.DatabaseSizeR\x05sizes\x123\n" +
 	"\aread_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x06readAt\"E\n" +
 	"\fDatabaseSize\x12\x1f\n" +
 	"\vdatabase_id\x18\x01 \x01(\tR\n" +
 	"databaseId\x12\x14\n" +
-	"\x05bytes\x18\x02 \x01(\x04R\x05bytes\"v\n" +
-	"\x17OpenDatabaseToolRequest\x12\x1d\n" +
+	"\x05bytes\x18\x02 \x01(\x04R\x05bytes\"|\n" +
+	"\x17OpenDatabaseToolRequest\x12#\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x12<\n" +
+	"project_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\x12<\n" +
 	"\x06engine\x18\x02 \x01(\x0e2$.innkeeper.hosting.v1.DatabaseEngineR\x06engine\"\xd6\x01\n" +
 	"\x18OpenDatabaseToolResponse\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x12\x16\n" +
 	"\x06ticket\x18\x02 \x01(\tR\x06ticket\x12F\n" +
 	"\x11ticket_expires_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x0fticketExpiresAt\x12H\n" +
-	"\x12session_expires_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x10sessionExpiresAt\"+\n" +
-	"\x19RemoveDatabaseUserRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"\x1c\n" +
+	"\x12session_expires_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x10sessionExpiresAt\"1\n" +
+	"\x19RemoveDatabaseUserRequest\x12\x14\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x06R\x02id\"\x1c\n" +
 	"\x1aRemoveDatabaseUserResponse*n\n" +
 	"\x0eDatabaseEngine\x12\x1f\n" +
 	"\x1bDATABASE_ENGINE_UNSPECIFIED\x10\x00\x12\x1b\n" +

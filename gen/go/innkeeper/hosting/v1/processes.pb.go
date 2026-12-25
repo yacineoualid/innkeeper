@@ -2410,73 +2410,74 @@ const file_innkeeper_hosting_v1_processes_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\tR\x05value\x12\x16\n" +
 	"\x06secret\x18\x03 \x01(\bR\x06secret\x129\n" +
 	"\n" +
-	"updated_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"5\n" +
-	"\x14ListProcessesRequest\x12\x1d\n" +
+	"updated_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\";\n" +
+	"\x14ListProcessesRequest\x12#\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\"\xdc\x01\n" +
+	"project_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\"\xdc\x01\n" +
 	"\x15ListProcessesResponse\x12;\n" +
 	"\tprocesses\x18\x01 \x03(\v2\x1d.innkeeper.hosting.v1.ProcessR\tprocesses\x12K\n" +
 	"\venvironment\x18\x02 \x03(\v2).innkeeper.hosting.v1.EnvironmentVariableR\venvironment\x129\n" +
-	"\bruntimes\x18\x03 \x03(\v2\x1d.innkeeper.hosting.v1.RuntimeR\bruntimes\"\xc3\x01\n" +
-	"\x14CreateProcessRequest\x12\x1d\n" +
+	"\bruntimes\x18\x03 \x03(\v2\x1d.innkeeper.hosting.v1.RuntimeR\bruntimes\"\xc9\x01\n" +
+	"\x14CreateProcessRequest\x12#\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x12\n" +
+	"project_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x125\n" +
 	"\x04kind\x18\x03 \x01(\x0e2!.innkeeper.hosting.v1.ProcessKindR\x04kind\x12A\n" +
 	"\bsettings\x18\x04 \x01(\v2%.innkeeper.hosting.v1.ProcessSettingsR\bsettings\"P\n" +
 	"\x15CreateProcessResponse\x127\n" +
-	"\aprocess\x18\x01 \x01(\v2\x1d.innkeeper.hosting.v1.ProcessR\aprocess\"i\n" +
-	"\x14UpdateProcessRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12A\n" +
+	"\aprocess\x18\x01 \x01(\v2\x1d.innkeeper.hosting.v1.ProcessR\aprocess\"o\n" +
+	"\x14UpdateProcessRequest\x12\x14\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x03R\x02id\x12A\n" +
 	"\bsettings\x18\x02 \x01(\v2%.innkeeper.hosting.v1.ProcessSettingsR\bsettings\"P\n" +
 	"\x15UpdateProcessResponse\x127\n" +
-	"\aprocess\x18\x01 \x01(\v2\x1d.innkeeper.hosting.v1.ProcessR\aprocess\"&\n" +
-	"\x14RemoveProcessRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"\x17\n" +
-	"\x15RemoveProcessResponse\"%\n" +
-	"\x13StartProcessRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"O\n" +
+	"\aprocess\x18\x01 \x01(\v2\x1d.innkeeper.hosting.v1.ProcessR\aprocess\",\n" +
+	"\x14RemoveProcessRequest\x12\x14\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x03R\x02id\"\x17\n" +
+	"\x15RemoveProcessResponse\"+\n" +
+	"\x13StartProcessRequest\x12\x14\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x03R\x02id\"O\n" +
 	"\x14StartProcessResponse\x127\n" +
-	"\aprocess\x18\x01 \x01(\v2\x1d.innkeeper.hosting.v1.ProcessR\aprocess\"$\n" +
-	"\x12StopProcessRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"N\n" +
+	"\aprocess\x18\x01 \x01(\v2\x1d.innkeeper.hosting.v1.ProcessR\aprocess\"*\n" +
+	"\x12StopProcessRequest\x12\x14\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x03R\x02id\"N\n" +
 	"\x13StopProcessResponse\x127\n" +
-	"\aprocess\x18\x01 \x01(\v2\x1d.innkeeper.hosting.v1.ProcessR\aprocess\"'\n" +
-	"\x15RestartProcessRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"\x18\n" +
-	"\x16RestartProcessResponse\"T\n" +
-	"\x15ReadProcessLogRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
-	"\x05lines\x18\x02 \x01(\rR\x05lines\x12\x15\n" +
-	"\x06run_id\x18\x03 \x01(\tR\x05runId\"\xa7\x01\n" +
+	"\aprocess\x18\x01 \x01(\v2\x1d.innkeeper.hosting.v1.ProcessR\aprocess\"-\n" +
+	"\x15RestartProcessRequest\x12\x14\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x03R\x02id\"\x18\n" +
+	"\x16RestartProcessResponse\"`\n" +
+	"\x15ReadProcessLogRequest\x12\x14\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x03R\x02id\x12\x14\n" +
+	"\x05lines\x18\x02 \x01(\rR\x05lines\x12\x1b\n" +
+	"\x06run_id\x18\x03 \x01(\tB\x04\x98\xf4\x18\n" +
+	"R\x05runId\"\xa7\x01\n" +
 	"\x16ReadProcessLogResponse\x12:\n" +
 	"\x05lines\x18\x01 \x03(\v2$.innkeeper.hosting.v1.ProcessLogLineR\x05lines\x12\x1c\n" +
 	"\ttruncated\x18\x02 \x01(\bR\ttruncated\x123\n" +
 	"\aread_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x06readAt\"T\n" +
 	"\x0eProcessLogLine\x12.\n" +
 	"\x04time\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x04time\x12\x12\n" +
-	"\x04text\x18\x02 \x01(\tR\x04text\"#\n" +
-	"\x11RunProcessRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"\x14\n" +
-	"\x12RunProcessResponse\"(\n" +
-	"\x16ListProcessRunsRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"\x84\x01\n" +
+	"\x04text\x18\x02 \x01(\tR\x04text\")\n" +
+	"\x11RunProcessRequest\x12\x14\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x03R\x02id\"\x14\n" +
+	"\x12RunProcessResponse\".\n" +
+	"\x16ListProcessRunsRequest\x12\x14\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x03R\x02id\"\x84\x01\n" +
 	"\x17ListProcessRunsResponse\x124\n" +
 	"\x04runs\x18\x01 \x03(\v2 .innkeeper.hosting.v1.ProcessRunR\x04runs\x123\n" +
-	"\aread_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x06readAt\"%\n" +
-	"\x13BuildProcessRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"\x16\n" +
-	"\x14BuildProcessResponse\"?\n" +
-	"\x17ReadProcessBuildRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
+	"\aread_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x06readAt\"+\n" +
+	"\x13BuildProcessRequest\x12\x14\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x03R\x02id\"\x16\n" +
+	"\x14BuildProcessResponse\"E\n" +
+	"\x17ReadProcessBuildRequest\x12\x14\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x03R\x02id\x12\x14\n" +
 	"\x05lines\x18\x02 \x01(\rR\x05lines\"\xe1\x01\n" +
 	"\x18ReadProcessBuildResponse\x126\n" +
 	"\x05build\x18\x01 \x01(\v2 .innkeeper.hosting.v1.ProcessRunR\x05build\x12:\n" +
 	"\x05lines\x18\x02 \x03(\v2$.innkeeper.hosting.v1.ProcessLogLineR\x05lines\x12\x1c\n" +
 	"\ttruncated\x18\x03 \x01(\bR\ttruncated\x123\n" +
-	"\aread_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x06readAt\")\n" +
-	"\x17StopProcessBuildRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"\x1a\n" +
+	"\aread_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x06readAt\"/\n" +
+	"\x17StopProcessBuildRequest\x12\x14\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x03R\x02id\"\x1a\n" +
 	"\x18StopProcessBuildResponse\"\x81\x02\n" +
 	"\n" +
 	"ProcessRun\x12\x0e\n" +
@@ -2487,21 +2488,21 @@ const file_innkeeper_hosting_v1_processes_proto_rawDesc = "" +
 	"\bended_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\aendedAt\x12$\n" +
 	"\vexit_status\x18\x05 \x01(\x05H\x00R\n" +
 	"exitStatus\x88\x01\x01B\x0e\n" +
-	"\f_exit_status\"\x9f\x01\n" +
-	"\x1dSetEnvironmentVariableRequest\x12\x1d\n" +
+	"\f_exit_status\"\xab\x01\n" +
+	"\x1dSetEnvironmentVariableRequest\x12#\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x1d\n" +
+	"project_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\x12#\n" +
 	"\n" +
-	"process_id\x18\x02 \x01(\tR\tprocessId\x12\x12\n" +
+	"process_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\x03R\tprocessId\x12\x12\n" +
 	"\x04name\x18\x03 \x01(\tR\x04name\x12\x14\n" +
 	"\x05value\x18\x04 \x01(\tR\x05value\x12\x16\n" +
 	"\x06secret\x18\x05 \x01(\bR\x06secret\" \n" +
-	"\x1eSetEnvironmentVariableResponse\"t\n" +
-	" RemoveEnvironmentVariableRequest\x12\x1d\n" +
+	"\x1eSetEnvironmentVariableResponse\"\x80\x01\n" +
+	" RemoveEnvironmentVariableRequest\x12#\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x1d\n" +
+	"project_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\x12#\n" +
 	"\n" +
-	"process_id\x18\x02 \x01(\tR\tprocessId\x12\x12\n" +
+	"process_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\x03R\tprocessId\x12\x12\n" +
 	"\x04name\x18\x03 \x01(\tR\x04name\"#\n" +
 	"!RemoveEnvironmentVariableResponse\"Q\n" +
 	"\x16PreviewScheduleRequest\x12\x1a\n" +
@@ -2537,7 +2538,7 @@ const file_innkeeper_hosting_v1_processes_proto_rawDesc = "" +
 	"\x18PROCESS_RUN_STATE_FAILED\x10\x03\x12\x1f\n" +
 	"\x1bPROCESS_RUN_STATE_TIMED_OUT\x10\x04\x12#\n" +
 	"\x1fPROCESS_RUN_STATE_OUT_OF_MEMORY\x10\x05\x12\x1d\n" +
-	"\x19PROCESS_RUN_STATE_STOPPED\x10\x062\xca\x10\n" +
+	"\x19PROCESS_RUN_STATE_STOPPED\x10\x062\xce\x10\n" +
 	"\x0eProcessService\x12}\n" +
 	"\rListProcesses\x12*.innkeeper.hosting.v1.ListProcessesRequest\x1a+.innkeeper.hosting.v1.ListProcessesResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12|\n" +
 	"\rCreateProcess\x12*.innkeeper.hosting.v1.CreateProcessRequest\x1a+.innkeeper.hosting.v1.CreateProcessResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12|\n" +
@@ -2554,8 +2555,8 @@ const file_innkeeper_hosting_v1_processes_proto_rawDesc = "" +
 	"\x0fListProcessRuns\x12,.innkeeper.hosting.v1.ListProcessRunsRequest\x1a-.innkeeper.hosting.v1.ListProcessRunsResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12y\n" +
 	"\fBuildProcess\x12).innkeeper.hosting.v1.BuildProcessRequest\x1a*.innkeeper.hosting.v1.BuildProcessResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x86\x01\n" +
 	"\x10ReadProcessBuild\x12-.innkeeper.hosting.v1.ReadProcessBuildRequest\x1a..innkeeper.hosting.v1.ReadProcessBuildResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12\x85\x01\n" +
-	"\x10StopProcessBuild\x12-.innkeeper.hosting.v1.StopProcessBuildRequest\x1a..innkeeper.hosting.v1.StopProcessBuildResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x83\x01\n" +
-	"\x0fPreviewSchedule\x12,.innkeeper.hosting.v1.PreviewScheduleRequest\x1a-.innkeeper.hosting.v1.PreviewScheduleResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01B\xe5\x01\n" +
+	"\x10StopProcessBuild\x12-.innkeeper.hosting.v1.StopProcessBuildRequest\x1a..innkeeper.hosting.v1.StopProcessBuildResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x87\x01\n" +
+	"\x0fPreviewSchedule\x12,.innkeeper.hosting.v1.PreviewScheduleRequest\x1a-.innkeeper.hosting.v1.PreviewScheduleResponse\"\x17\xd2\xf3\x18\fhosting.read\xe0\xf3\x18\x01\x90\x02\x01B\xe5\x01\n" +
 	"\x18com.innkeeper.hosting.v1B\x0eProcessesProtoP\x01ZGgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1;hostingv1\xa2\x02\x03IHX\xaa\x02\x14Innkeeper.Hosting.V1\xca\x02\x14Innkeeper\\Hosting\\V1\xe2\x02 Innkeeper\\Hosting\\V1\\GPBMetadata\xea\x02\x16Innkeeper::Hosting::V1b\x06proto3"
 
 var (

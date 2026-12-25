@@ -1,0 +1,472 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package corecmd
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/binary"
+	"encoding/json"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"connectrpc.com/connect/v2"
+	"github.com/google/uuid"
+	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
+	"google.golang.org/protobuf/reflect/protoregistry"
+	"google.golang.org/protobuf/types/descriptorpb"
+
+	optionsv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/options/v1"
+	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/core"
+	"github.com/yacineoualid/innkeeper/internal/identity"
+	"github.com/yacineoualid/innkeeper/internal/secrets"
+	"github.com/yacineoualid/innkeeper/internal/store"
+	"github.com/yacineoualid/innkeeper/internal/store/storetest"
+)
+
+// The tests here go through every method of the contract, so that a new one
+// cannot be forgotten: whose project it is about is checked before it runs
+// (ADR-0034). They use the control plane as it is put together, over HTTP.
+
+const (
+	// What the check answers. Nothing else in the control plane says this.
+	notYours = "there is no such thing, or it is not yours"
+	notRole  = "your role does not allow this"
+	// What customers never see.
+	serverName, bucketName = "the-hosts-server", "the-hosts-bucket"
+)
+
+type method struct {
+	desc    protoreflect.MethodDescriptor
+	rule    auth.Rule
+	names   []optionsv1.Names
+	forAll  bool // a customer's role can grant it
+	answers bool // the server streams its answer
+}
+
+func (m method) name() string { return string(m.desc.Name()) }
+
+func namesOf(fd protoreflect.FieldDescriptor) optionsv1.Names {
+	opts, _ := fd.Options().(*descriptorpb.FieldOptions)
+	n, _ := proto.GetExtension(opts, optionsv1.E_Names).(optionsv1.Names)
+	return n
+}
+
+// about reports whether a method is about a project or something in one.
+func (m method) about() bool {
+	return slices.ContainsFunc(m.names, func(n optionsv1.Names) bool {
+		return n >= optionsv1.Names_NAMES_PROJECT && n <= optionsv1.Names_NAMES_BACKUP
+	})
+}
+
+// contract returns every method that users can call.
+func contract() []method {
+	var out []method
+	protoregistry.GlobalFiles.RangeFiles(func(fd protoreflect.FileDescriptor) bool {
+		if !strings.HasPrefix(string(fd.Package()), "innkeeper.") {
+			return true
+		}
+		for i := range fd.Services().Len() {
+			ms := fd.Services().Get(i).Methods()
+			for j := range ms.Len() {
+				m := method{desc: ms.Get(j), rule: auth.RuleOf(ms.Get(j)), answers: ms.Get(j).IsStreamingServer()}
+				if m.rule.Access == optionsv1.Access_ACCESS_NODE {
+					continue
+				}
+				m.forAll = auth.CustomerCan(auth.CustomerOwner, m.rule.Permission)
+				seen := map[protoreflect.FullName]bool{}
+				var walk func(protoreflect.MessageDescriptor)
+				walk = func(md protoreflect.MessageDescriptor) {
+					if seen[md.FullName()] {
+						return
+					}
+					seen[md.FullName()] = true
+					for k := range md.Fields().Len() {
+						f := md.Fields().Get(k)
+						if n := namesOf(f); n != 0 {
+							m.names = append(m.names, n)
+						}
+						if f.Message() != nil {
+							walk(f.Message())
+						}
+					}
+				}
+				walk(m.desc.Input())
+				out = append(out, m)
+			}
+		}
+		return true
+	})
+	slices.SortFunc(out, func(a, b method) int { return strings.Compare(string(a.desc.FullName()), string(b.desc.FullName())) })
+	return out
+}
+
+type things map[optionsv1.Names]string
+
+// fill names a project's things in every field of a request that names one.
+func fill(m protoreflect.Message, t things, depth int) {
+	for i := range m.Descriptor().Fields().Len() {
+		fd := m.Descriptor().Fields().Get(i)
+		if namesOf(fd) == optionsv1.Names_NAMES_OWN {
+			m.Set(fd, protoreflect.ValueOfString("a-terminal-of-nobodys"))
+			continue
+		}
+		if id, ok := t[namesOf(fd)]; ok {
+			m.Set(fd, protoreflect.ValueOfString(id))
+			continue
+		}
+		if fd.Message() == nil || fd.IsMap() || depth == 4 || !strings.HasPrefix(string(fd.Message().FullName()), "innkeeper.") {
+			continue
+		}
+		if fd.IsList() {
+			fill(m.Mutable(fd).List().AppendMutable().Message(), t, depth+1)
+		} else if fd.ContainingOneof() == nil || m.WhichOneof(fd.ContainingOneof()) == nil {
+			fill(m.Mutable(fd).Message(), t, depth+1)
+		}
+	}
+}
+
+func request(t *testing.T, m method, th things) []byte {
+	t.Helper()
+	mt, err := protoregistry.GlobalTypes.FindMessageByName(m.desc.Input().FullName())
+	if err != nil {
+		t.Fatal(err)
+	}
+	msg := mt.New()
+	fill(msg, th, 0)
+	b, err := protojson.Marshal(msg.Interface())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+type hotel struct {
+	t  *testing.T
+	st *store.Store
+	ts *httptest.Server
+	// sessions are people's session tokens by name.
+	sessions map[string]string
+}
+
+func (h *hotel) one(sql string, args ...any) uuid.UUID {
+	h.t.Helper()
+	var id uuid.UUID
+	if err := h.st.Pool().QueryRow(context.Background(), sql, args...).Scan(&id); err != nil {
+		h.t.Fatalf("%s: %v", sql, err)
+	}
+	return id
+}
+
+// person adds a user who is signed in, and used their passkey just now.
+func (h *hotel) person(name string) uuid.UUID {
+	h.t.Helper()
+	id := h.one(`INSERT INTO users (email, name, webauthn_handle) VALUES ($1, $2, $3) RETURNING id`, name+"@example.com", name, []byte(name))
+	token := sha256.Sum256([]byte(name))
+	hash := sha256.Sum256(token[:])
+	h.one(`INSERT INTO sessions (token_hash, user_id, created_at, last_seen_at, verified_at, expires_at)
+		VALUES ($1, $2, now(), now(), now(), now() + interval '1 day') RETURNING id`, hash[:], id)
+	h.sessions[name] = base64.RawURLEncoding.EncodeToString(token[:])
+	return id
+}
+
+func (h *hotel) organization(kind string, roles map[uuid.UUID]string) uuid.UUID {
+	h.t.Helper()
+	id := h.one(`INSERT INTO organizations (name, kind) VALUES ($1, $1) RETURNING id`, kind)
+	for user, role := range roles {
+		h.one(`INSERT INTO memberships (user_id, organization_id, role) VALUES ($1, $2, $3) RETURNING user_id`, user, id, role)
+	}
+	return id
+}
+
+// project adds a project with one of everything.
+func (h *hotel) project(name string, node uuid.UUID, customer *uuid.UUID, place uuid.UUID) things {
+	h.t.Helper()
+	p := h.one(`INSERT INTO hosting_accounts (name, node_id, cpu_percent, memory_bytes, processes, created_at, updated_at, customer_id)
+		VALUES ($1, $2, 100, 1073741824, 100, now(), now(), $3) RETURNING id`, name, node, customer)
+	repository := h.one(`INSERT INTO backup_repositories (id, account_id, place_id, password_sealed, created_at) VALUES (gen_random_uuid(), $1, $2, 'x', now()) RETURNING id`, p, place)
+	t := things{
+		optionsv1.Names_NAMES_PROJECT: p.String(),
+		optionsv1.Names_NAMES_SITE:    h.one(`INSERT INTO sites (account_id, name, kind, created_at, updated_at) VALUES ($1, 'shop', 'static', now(), now()) RETURNING id`, p).String(),
+		optionsv1.Names_NAMES_PROCESS: h.one(`INSERT INTO processes (account_id, node_id, name, kind, command, runtime_kind, created_at, updated_at)
+			VALUES ($1, $2, 'mail', 'worker', 'true', 'none', now(), now()) RETURNING id`, p, node).String(),
+		optionsv1.Names_NAMES_CONTAINER_APP: h.one(`INSERT INTO container_apps (id, account_id, node_id, name, file, services, findings, network, created_at, updated_at)
+			VALUES (gen_random_uuid(), $1, $2, 'blog', 'services: {}', '', '', 1, now(), now()) RETURNING id`, p, node).String(),
+		optionsv1.Names_NAMES_DATABASE: h.one(`INSERT INTO databases (account_id, engine, name, created_at, updated_at) VALUES ($1, 'mariadb', $2, now(), now()) RETURNING id`, p, name+"_shop").String(),
+		optionsv1.Names_NAMES_DATABASE_USER: h.one(`INSERT INTO database_users (account_id, engine, name, verifier, connection_limit, password_set_at, created_at, updated_at)
+			VALUES ($1, 'mariadb', $2, 'v', 10, now(), now(), now()) RETURNING id`, p, name+"_shop").String(),
+		optionsv1.Names_NAMES_SSH_KEY: h.one(`INSERT INTO ssh_keys (account_id, name, type, public_key, fingerprint, created_at)
+			VALUES ($1, 'laptop', 'ssh-ed25519', 'AAAA', $2, now()) RETURNING id`, p, name).String(),
+		optionsv1.Names_NAMES_BACKUP: h.one(`INSERT INTO backups (account_id, repository_id, kind, state, snapshot, created_at, started_at, ended_at)
+			VALUES ($1, $2, 'manual', 'succeeded', 'abc', now(), now(), now()) RETURNING id`, p, repository).String(),
+	}
+	h.one(`INSERT INTO alerts (kind, subject, node_id, account_id, grave, summary, began_at) VALUES ('project', $1, $2, $3, true, 'it is full', now()) RETURNING id`, name, node, p)
+	return t
+}
+
+type answer struct {
+	code, message string
+	body          string
+}
+
+// refused reports whether the check stopped a call before the method ran.
+func (a answer) refused() bool { return a.message == notYours || a.message == notRole }
+
+// call calls a method as somebody.
+func (h *hotel) call(who string, m method, body []byte) answer {
+	h.t.Helper()
+	contentType := "application/json"
+	if m.answers {
+		contentType = "application/connect+json"
+		body = append(binary.BigEndian.AppendUint32([]byte{0}, uint32(len(body))), body...) //nolint:gosec // small
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, h.ts.URL+core.RPCPrefix+"/"+string(m.desc.Parent().FullName())+"/"+m.name(), bytes.NewReader(body))
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", contentType)
+	req.AddCookie(&http.Cookie{Name: identity.CookieNameSecure, Value: h.sessions[who]})
+	res, err := h.ts.Client().Do(req)
+	if err != nil {
+		h.t.Fatalf("%s: %v", m.name(), err)
+	}
+	defer func() { _ = res.Body.Close() }()
+	b, err := io.ReadAll(res.Body)
+	if err != nil {
+		h.t.Fatalf("%s: %v", m.name(), err)
+	}
+	a := answer{body: string(b)}
+	var failed struct {
+		Code, Message string
+	}
+	if m.answers {
+		// The last envelope says how the call ended.
+		for len(b) >= 5 {
+			n := binary.BigEndian.Uint32(b[1:5])
+			if b[0]&2 != 0 {
+				var end struct {
+					Error *struct{ Code, Message string }
+				}
+				if err := json.Unmarshal(b[5:5+n], &end); err == nil && end.Error != nil {
+					failed.Code, failed.Message = end.Error.Code, end.Error.Message
+				}
+			}
+			b = b[5+n:]
+		}
+	} else if res.StatusCode != http.StatusOK {
+		if err := json.Unmarshal(b, &failed); err != nil {
+			h.t.Fatalf("%s answered %d %s", m.name(), res.StatusCode, b)
+		}
+	}
+	a.code, a.message = failed.Code, failed.Message
+	return a
+}
+
+// newHotel starts the control plane with two customers: Anna's, and Bert's,
+// which has Bert's member Mia and Rita, who only reads. Bert has two projects,
+// and Gus is a guest in the first. Olive and Sue are on the staff.
+func newHotel(t *testing.T) (h *hotel, annas, berts, berts2 things) {
+	t.Helper()
+	log := slog.New(slog.DiscardHandler)
+	h = &hotel{t: t, st: storetest.New(t), sessions: map[string]string{}}
+	kek := bytes.Repeat([]byte{7}, secrets.KeySize)
+	keyring, err := secrets.NewKeyring(kek)
+	if err != nil {
+		t.Fatal(err)
+	}
+	o := options{publicURL: "https://panel.example.com", agentAddress: "panel.example.com:8444"}
+	all, err := newServices(t.Context(), o, h.st, keyring, log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	people, err := identity.New(h.st, identity.Config{PublicURL: o.publicURL}, log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv, err := core.New(core.Config{
+		Authenticator: people, Access: all.access, Routes: all.routes(),
+		PeopleLimiter: auth.NewLimiter(1_000_000, time.Nanosecond, nil),
+		Register: func(server *connect.Server) {
+			people.Register(server, all.setup)
+			all.register(server, h.st, log)
+		},
+	}, log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.ts = httptest.NewTLSServer(srv.Handler())
+	t.Cleanup(h.ts.Close)
+
+	node := h.one(`INSERT INTO nodes (id, name, roles, enrolled_at, cert_serial, cert_expires_at, facts)
+		VALUES (gen_random_uuid(), $1, '{control,web}', now(), 's', now(), '{}') RETURNING id`, serverName)
+	place := h.one(`INSERT INTO backup_places (kind, bucket, endpoint, secret_sealed, created_at, updated_at) VALUES ('s3', $1, 'https://s3.example.com', 'x', now(), now()) RETURNING id`, bucketName)
+	h.organization("host", map[uuid.UUID]string{h.person("olive"): auth.RoleOwner, h.person("sue"): auth.RoleSupport})
+	anna := h.organization("customer", map[uuid.UUID]string{h.person("anna"): auth.CustomerOwner})
+	bert := h.organization("customer", map[uuid.UUID]string{
+		h.person("bert"): auth.CustomerOwner, h.person("mia"): auth.CustomerMember, h.person("rita"): auth.CustomerReadOnly,
+	})
+	annas, berts, berts2 = h.project("annas", node, &anna, place), h.project("berts", node, &bert, place), h.project("second", node, &bert, place)
+	h.one(`INSERT INTO project_members (account_id, user_id, role, created_at) VALUES ($1, $2, 'member', now()) RETURNING user_id`,
+		berts[optionsv1.Names_NAMES_PROJECT], h.person("gus"))
+	h.person("nobody")
+	return h, annas, berts, berts2
+}
+
+// nothing is a set of IDs that were never given out.
+func nothing() things {
+	t := things{}
+	for n := optionsv1.Names_NAMES_PROJECT; n <= optionsv1.Names_NAMES_BACKUP; n++ {
+		t[n] = uuid.NewString()
+	}
+	return t
+}
+
+// TestStrangers calls every method of the contract with the IDs of somebody
+// else's things.
+func TestStrangers(t *testing.T) {
+	h, annas, berts, berts2 := newHotel(t)
+	about, staffs, others := 0, 0, 0
+	for _, m := range contract() {
+		switch {
+		case m.rule.Permission == "":
+			continue // everybody's, or about one's own account
+		case !m.forAll:
+			staffs++
+			for _, who := range []string{"anna", "nobody"} {
+				if a := h.call(who, m, request(t, m, berts)); a.code != "permission_denied" || a.message != notRole {
+					t.Errorf("%s, for staff, as %s = %+v", m.name(), who, a)
+				}
+			}
+		case m.about():
+			about++
+			gone := h.call("anna", m, request(t, m, nothing()))
+			for who, th := range map[string]things{"anna": berts, "nobody": berts, "gus": berts2} {
+				a := h.call(who, m, request(t, m, th))
+				if a.code != "not_found" || a.message != notYours {
+					t.Errorf("%s with somebody else's IDs, as %s = %+v", m.name(), who, a)
+				}
+				// It cannot be told from what does not exist.
+				if a != gone {
+					t.Errorf("%s with somebody else's IDs = %+v, and with none of anybody's %+v", m.name(), a, gone)
+				}
+			}
+			// One's own project, with one thing of somebody else's in it.
+			for n, id := range berts {
+				if !slices.Contains(m.names, n) || len(m.names) < 2 {
+					continue
+				}
+				mixed := things{}
+				for k, v := range annas {
+					mixed[k] = v
+				}
+				mixed[n] = id
+				if a := h.call("anna", m, request(t, m, mixed)); a.code != "not_found" || a.message != notYours {
+					t.Errorf("%s with somebody else's %v among one's own = %+v", m.name(), n, a)
+				}
+			}
+			// Without any ID, a list would be of everybody's.
+			if a := h.call("anna", m, []byte("{}")); a.code == "" {
+				t.Errorf("%s with no ID answers %s", m.name(), a.body)
+			}
+		default:
+			others++
+			a := h.call("anna", m, request(t, m, berts))
+			if !m.rule.Own && a.code != "not_found" && a.code != "invalid_argument" {
+				t.Errorf("%s, about something that one has open = %+v", m.name(), a)
+			}
+			for _, id := range berts {
+				if strings.Contains(a.body, id) || strings.Contains(a.body, "berts") {
+					t.Errorf("%s shows somebody else's: %s", m.name(), a.body)
+				}
+			}
+		}
+	}
+	// The numbers only grow: a method that is skipped by mistake shows here.
+	if about < 89 || others < 7 || staffs < 51 {
+		t.Errorf("only %d methods about projects, %d others and %d for staff were tried", about, others, staffs)
+	}
+	t.Logf("%d methods about projects, %d others, %d for staff", about, others, staffs)
+}
+
+// TestOneIsLetIn calls every method with the IDs of a project's things as those
+// who are let into it, each as far as their role goes.
+func TestOneIsLetIn(t *testing.T) {
+	for who, manages := range map[string]bool{"bert": true, "mia": true, "gus": true, "rita": false} {
+		t.Run(who, func(t *testing.T) {
+			t.Parallel()
+			h, _, berts, _ := newHotel(t)
+			node := h.one(`SELECT id FROM nodes`).String()
+			ms := contract()
+			// What reads goes first: other methods remove what it reads.
+			slices.SortStableFunc(ms, func(a, b method) int {
+				return strings.Compare(b.rule.Permission, a.rule.Permission)
+			})
+			for _, m := range ms {
+				if !m.forAll {
+					continue
+				}
+				a := h.call(who, m, request(t, m, berts))
+				allowed := manages || m.rule.Permission == auth.PermHostingRead
+				switch {
+				case m.about() && !allowed:
+					if a.code != "permission_denied" || a.message != notRole {
+						t.Errorf("%s = %+v, want that the role does not allow it", m.name(), a)
+					}
+				case a.refused() && !gone(h, m, berts):
+					t.Errorf("%s = %+v, want it let through", m.name(), a)
+				}
+				for _, secret := range []string{serverName, node, bucketName} {
+					if strings.Contains(a.body, secret) {
+						t.Errorf("%s shows what is for staff: %s", m.name(), a.body)
+					}
+				}
+			}
+		})
+	}
+}
+
+// gone reports whether something that a method names was removed by one before.
+func gone(h *hotel, m method, th things) bool {
+	var n int
+	if err := h.st.Pool().QueryRow(context.Background(), `SELECT count(*) FROM ssh_keys WHERE id = $1`, th[optionsv1.Names_NAMES_SSH_KEY]).Scan(&n); err != nil {
+		h.t.Fatal(err)
+	}
+	return n == 0 && slices.Contains(m.names, optionsv1.Names_NAMES_SSH_KEY)
+}
+
+// TestStaffSeeAll: nothing changes for the staff.
+func TestStaffSeeAll(t *testing.T) {
+	h, annas, _, _ := newHotel(t)
+	for _, m := range contract() {
+		switch m.rule.Permission {
+		case auth.PermHostingRead, auth.PermProjectsRead:
+			if a := h.call("sue", m, request(t, m, annas)); a.refused() {
+				t.Errorf("%s as support = %+v", m.name(), a)
+			}
+		case auth.PermHostingManage, auth.PermProjectsManage:
+			if a := h.call("sue", m, request(t, m, annas)); m.about() && (a.code != "permission_denied" || a.message != notRole) {
+				t.Errorf("%s as support = %+v, want that the role does not allow it", m.name(), a)
+			}
+		}
+		if m.name() == "ListAccounts" {
+			for _, who := range []string{"olive", "sue"} {
+				if b := h.call(who, m, []byte("{}")).body; !strings.Contains(b, serverName) || !strings.Contains(b, "annas") || !strings.Contains(b, "berts") {
+					t.Errorf("ListAccounts as %s = %s", who, b)
+				}
+			}
+		}
+	}
+}

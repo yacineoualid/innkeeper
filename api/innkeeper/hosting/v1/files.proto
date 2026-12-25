@@ -93,7 +93,7 @@ message FileEntry {
 }
 
 message ListFilesRequest {
-  string project_id = 1;
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
   string path = 2;
 }
 
@@ -109,7 +109,7 @@ message ListFilesResponse {
 }
 
 message ReadFileRequest {
-  string project_id = 1;
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
   string path = 2;
 }
 
@@ -120,7 +120,7 @@ message ReadFileResponse {
 }
 
 message WriteFileRequest {
-  string project_id = 1;
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
   string path = 2;
   // At most 2 MiB.
   bytes content = 3;
@@ -131,14 +131,14 @@ message WriteFileRequest {
 message WriteFileResponse {}
 
 message MakeDirectoryRequest {
-  string project_id = 1;
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
   string path = 2;
 }
 
 message MakeDirectoryResponse {}
 
 message RenameFileRequest {
-  string project_id = 1;
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
   string from = 2;
   string to = 3;
 }
@@ -146,7 +146,7 @@ message RenameFileRequest {
 message RenameFileResponse {}
 
 message DeleteFileRequest {
-  string project_id = 1;
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
   string path = 2;
   // Needed for a folder that is not empty.
   bool recursive = 3;
@@ -155,7 +155,7 @@ message DeleteFileRequest {
 message DeleteFileResponse {}
 
 message ChangeFileModeRequest {
-  string project_id = 1;
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
   string path = 2;
   // Permission bits, at most 0777.
   uint32 mode = 3;
@@ -164,7 +164,7 @@ message ChangeFileModeRequest {
 message ChangeFileModeResponse {}
 
 message StartUploadRequest {
-  string project_id = 1;
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
   // The file's path from the home.
   string path = 2;
   // Its size in bytes, at most 4 GiB.
@@ -181,7 +181,7 @@ message StartUploadResponse {
 }
 
 message SendUploadChunkRequest {
-  string upload_id = 1;
+  string upload_id = 1 [(innkeeper.options.v1.names) = NAMES_OWN];
   // Where data starts in the file: the bytes received so far.
   uint64 offset = 2;
   // At most 1 MiB.
@@ -196,13 +196,13 @@ message SendUploadChunkResponse {
 }
 
 message CancelUploadRequest {
-  string upload_id = 1;
+  string upload_id = 1 [(innkeeper.options.v1.names) = NAMES_OWN];
 }
 
 message CancelUploadResponse {}
 
 message CreateDownloadRequest {
-  string project_id = 1;
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
   string path = 2;
 }
 

@@ -34,6 +34,10 @@ LEFT JOIN LATERAL (
     WHERE s.account_id = a.id AND s.minutes = 1 ORDER BY s.at DESC LIMIT 1
 ) m ON true
 WHERE a.deleted_at IS NULL AND (@id::uuid = '00000000-0000-0000-0000-000000000000' OR a.id = @id)
+    -- Only those that a person is let into (ADR-0034); for staff, all.
+    AND (sqlc.narg('person')::uuid IS NULL
+        OR EXISTS (SELECT 1 FROM memberships m WHERE m.organization_id = a.customer_id AND m.user_id = sqlc.narg('person'))
+        OR EXISTS (SELECT 1 FROM project_members p WHERE p.account_id = a.id AND p.user_id = sqlc.narg('person')))
 ORDER BY a.name;
 
 -- name: UpdateHostingAccountLimits :one

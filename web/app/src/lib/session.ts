@@ -12,8 +12,12 @@ export const Permission = {
   JobsManage: "jobs.manage",
   NodesRead: "nodes.read",
   NodesManage: "nodes.manage",
+  /** What is in projects: customers have it in their own (ADR-0034). */
   HostingRead: "hosting.read",
   HostingManage: "hosting.manage",
+  /** The projects themselves, such as making and removing them. */
+  ProjectsRead: "projects.read",
+  ProjectsManage: "projects.manage",
   SettingsRead: "settings.read",
   SettingsManage: "settings.manage",
   RecoveryKit: "recovery.kit",

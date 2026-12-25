@@ -345,10 +345,10 @@ var File_innkeeper_hosting_v1_terminal_proto protoreflect.FileDescriptor
 
 const file_innkeeper_hosting_v1_terminal_proto_rawDesc = "" +
 	"\n" +
-	"#innkeeper/hosting/v1/terminal.proto\x12\x14innkeeper.hosting.v1\x1a\"innkeeper/options/v1/options.proto\"\\\n" +
-	"\x13OpenTerminalRequest\x12\x1d\n" +
+	"#innkeeper/hosting/v1/terminal.proto\x12\x14innkeeper.hosting.v1\x1a\"innkeeper/options/v1/options.proto\"b\n" +
+	"\x13OpenTerminalRequest\x12#\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x12\n" +
+	"project_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\x12\x12\n" +
 	"\x04cols\x18\x02 \x01(\rR\x04cols\x12\x12\n" +
 	"\x04rows\x18\x03 \x01(\rR\x04rows\"w\n" +
 	"\x14OpenTerminalResponse\x12\x1d\n" +
@@ -356,15 +356,15 @@ const file_innkeeper_hosting_v1_terminal_proto_rawDesc = "" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x12\n" +
 	"\x04data\x18\x02 \x01(\fR\x04data\x12\x14\n" +
 	"\x05ended\x18\x03 \x01(\bR\x05ended\x12\x16\n" +
-	"\x06reason\x18\x04 \x01(\tR\x06reason\"M\n" +
-	"\x18SendTerminalInputRequest\x12\x1d\n" +
+	"\x06reason\x18\x04 \x01(\tR\x06reason\"S\n" +
+	"\x18SendTerminalInputRequest\x12#\n" +
 	"\n" +
-	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x12\n" +
+	"session_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\tR\tsessionId\x12\x12\n" +
 	"\x04data\x18\x02 \x01(\fR\x04data\"\x1b\n" +
-	"\x19SendTerminalInputResponse\"^\n" +
-	"\x15ResizeTerminalRequest\x12\x1d\n" +
+	"\x19SendTerminalInputResponse\"d\n" +
+	"\x15ResizeTerminalRequest\x12#\n" +
 	"\n" +
-	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x12\n" +
+	"session_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\tR\tsessionId\x12\x12\n" +
 	"\x04cols\x18\x02 \x01(\rR\x04cols\x12\x12\n" +
 	"\x04rows\x18\x03 \x01(\rR\x04rows\"\x18\n" +
 	"\x16ResizeTerminalResponse2\x9a\x03\n" +

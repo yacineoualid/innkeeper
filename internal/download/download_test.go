@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -51,7 +52,7 @@ func messages(all ...*agentv1.TunnelRequest) func() *agentv1.TunnelRequest {
 func serve(t *testing.T, size *uint64, next func() *agentv1.TunnelRequest) (url string, tun *tunnel) {
 	t.Helper()
 	tun = &tunnel{next: next, closed: make(chan struct{})}
-	l := New("/x/", time.Now, func(context.Context, string) (Content, error) {
+	l := New("/x/", time.Now, nil, func(string) uuid.UUID { return uuid.Nil }, func(context.Context, string) (Content, error) {
 		return Content{Name: "é \"a\"\n.zip", Size: size, Tunnel: tun}, nil
 	})
 	p := &auth.Principal{UserID: uuid.New(), SessionID: uuid.New(), Role: auth.RoleOwner}
@@ -130,7 +131,7 @@ func TestDownloadStalls(t *testing.T) {
 
 func TestLinks(t *testing.T) {
 	now := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
-	l := New("/x/", func() time.Time { return now }, func(context.Context, int) (Content, error) {
+	l := New("/x/", func() time.Time { return now }, nil, func(int) uuid.UUID { return uuid.Nil }, func(context.Context, int) (Content, error) {
 		return Content{}, connect.NewError(connect.CodeUnavailable, "the server is off")
 	})
 	me := &auth.Principal{UserID: uuid.New(), SessionID: uuid.New(), Role: auth.RoleOwner}
@@ -176,5 +177,77 @@ func TestLinks(t *testing.T) {
 	now = now.Add(TTL)
 	if _, _, err := l.Add(me, 1); err != nil {
 		t.Errorf("once those have expired: %v", err)
+	}
+}
+
+// changing is an auth.Access whose answers change.
+type changing struct {
+	auth.StaffOnly
+	may, still atomic.Bool
+	asked      atomic.Value
+}
+
+func (c *changing) May(_ context.Context, _ *auth.Principal, project uuid.UUID, permission string) (bool, error) {
+	c.asked.Store(project.String() + " " + permission)
+	return c.may.Load(), nil
+}
+
+func (c *changing) Still(context.Context, *auth.Principal, uuid.UUID, string) (bool, error) {
+	return c.still.Load(), nil
+}
+
+// TestAccessEnds: a link is no good once its person may not manage the project
+// any longer, and a download that goes on then breaks off (ADR-0034).
+func TestAccessEnds(t *testing.T) {
+	defer func(d time.Duration) { watchEvery = d }(watchEvery)
+	watchEvery = 20 * time.Millisecond
+	access, project := &changing{}, uuid.New()
+	tun := &tunnel{closed: make(chan struct{})}
+	tun.next = func() *agentv1.TunnelRequest {
+		select {
+		case <-tun.closed:
+			return nil
+		case <-time.After(time.Millisecond):
+			return &agentv1.TunnelRequest{Data: []byte("x")}
+		}
+	}
+	opened := 0
+	l := New("/x/", time.Now, access, func(int) uuid.UUID { return project }, func(context.Context, int) (Content, error) {
+		opened++
+		return Content{Name: "a", Tunnel: tun}, nil
+	})
+	me := &auth.Principal{UserID: uuid.New(), SessionID: uuid.New()}
+	mux := http.NewServeMux()
+	mux.HandleFunc(l.Pattern(), func(w http.ResponseWriter, r *http.Request) {
+		l.ServeHTTP(w, r.WithContext(auth.WithPrincipal(r.Context(), me)))
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	get := func() *http.Response {
+		url, _, err := l.Add(me, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res, err := http.Get(srv.URL + url) //nolint:noctx // a test's server
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res
+	}
+	res := get()
+	_ = res.Body.Close()
+	if res.StatusCode != http.StatusNotFound || opened != 0 || access.asked.Load() != project.String()+" "+auth.PermHostingManage {
+		t.Errorf("without access: %d, opened %d times, asked for %v", res.StatusCode, opened, access.asked.Load())
+	}
+	access.may.Store(true)
+	access.still.Store(true)
+	res = get()
+	defer func() { _ = res.Body.Close() }()
+	if _, err := io.ReadFull(res.Body, make([]byte, 100)); err != nil || res.StatusCode != http.StatusOK {
+		t.Fatalf("with access: %d, %v", res.StatusCode, err)
+	}
+	access.still.Store(false)
+	if _, err := io.Copy(io.Discard, res.Body); err == nil {
+		t.Error("the download ended as if it were whole")
 	}
 }

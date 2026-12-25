@@ -46,12 +46,17 @@ type Config struct {
 	// Authenticator finds the signed-in user of each call. With nil, nobody
 	// is signed in and only public methods work.
 	Authenticator auth.Authenticator
+	// Access knows whose project is whose. With nil, only staff have projects.
+	Access auth.Access
 	// Register adds more Connect services, such as sign-in, to the server.
 	Register func(*connect.Server)
 	// PublicLimiter caps anonymous calls to public methods per client
 	// address. With nil, New uses auth.DefaultPublicBurst and
 	// auth.DefaultPublicRefill.
 	PublicLimiter *auth.Limiter
+	// PeopleLimiter caps the calls of each person who is not on the staff.
+	// With nil, New uses auth.DefaultPeopleBurst and auth.DefaultPeopleRefill.
+	PeopleLimiter *auth.Limiter
 	// Interceptors see each call after its access rule was checked, with the
 	// principal of whoever is signed in.
 	Interceptors []connect.ServerInterceptor
@@ -84,6 +89,9 @@ func New(cfg Config, log *slog.Logger) (*Server, error) {
 	}
 	if cfg.PublicLimiter == nil {
 		cfg.PublicLimiter = auth.NewLimiter(auth.DefaultPublicBurst, auth.DefaultPublicRefill, nil)
+	}
+	if cfg.PeopleLimiter == nil {
+		cfg.PeopleLimiter = auth.NewLimiter(auth.DefaultPeopleBurst, auth.DefaultPeopleRefill, nil)
 	}
 	// Every method linked into the binary must say who may call it.
 	if err := auth.CheckRules(protoregistry.GlobalFiles); err != nil {
@@ -183,7 +191,9 @@ func (s *Server) serveUntil(ctx context.Context, srv *http.Server, serve func() 
 }
 
 func newHandler(cfg Config, log *slog.Logger) http.Handler {
-	rpc := connect.NewServer(append([]connect.ServerInterceptor{auth.NewInterceptor(cfg.Authenticator, cfg.PublicLimiter, log)}, cfg.Interceptors...)...)
+	rpc := connect.NewServer(append([]connect.ServerInterceptor{auth.NewInterceptor(auth.Checks{
+		Authenticator: cfg.Authenticator, Access: cfg.Access, Public: cfg.PublicLimiter, People: cfg.PeopleLimiter, Log: log,
+	})}, cfg.Interceptors...)...)
 	systemv1connect.RegisterSystemServiceHandler(rpc, systemService{})
 	if cfg.Register != nil {
 		cfg.Register(rpc)

@@ -30,6 +30,7 @@ import (
 	hostingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1"
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1/hostingv1connect"
 	nodev1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/node/v1"
+	"github.com/yacineoualid/innkeeper/internal/auth"
 	downloads "github.com/yacineoualid/innkeeper/internal/download"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
 	"github.com/yacineoualid/innkeeper/internal/hosting/catalog"
@@ -58,6 +59,8 @@ type Publisher interface {
 type Config struct {
 	// Now is the clock; nil means time.Now.
 	Now func() time.Time
+	// Access knows whose project is whose; nil means that only staff have any.
+	Access auth.Access
 	// Resolver looks up where sites' domains point; nil means the system's.
 	Resolver Resolver
 	// Keyring seals processes' secrets (ADR-0025); without it, secrets
@@ -116,11 +119,15 @@ func New(st *store.Store, nodeSvc *nodes.Service, events Publisher, cfg Config, 
 	if cfg.Resolver == nil {
 		cfg.Resolver = net.DefaultResolver
 	}
+	if cfg.Access == nil {
+		cfg.Access = auth.StaffOnly{}
+	}
 	s := &Service{
 		store: st, nodes: nodeSvc, events: events, cfg: cfg, log: log, terms: newTerminalSessions(), tunnels: nodeTunnels(nodeSvc),
 		ask: nodeSvc.Ask, uploads: newUploads(),
 	}
-	s.downloads = downloads.New(DownloadPath, func() time.Time { return s.cfg.Now() }, s.openDownload)
+	s.downloads = downloads.New(DownloadPath, func() time.Time { return s.cfg.Now() }, cfg.Access,
+		func(d download) uuid.UUID { return d.target.a.ID }, s.openDownload)
 	nodeSvc.OnDeleted(nodes.KindAccount, s.accountDeleted)
 	nodeSvc.OnDeleted(database.Kind, s.databaseDeleted)
 	nodeSvc.OnDeleted(database.UserKind, s.databaseUserDeleted)
@@ -132,8 +139,8 @@ func New(st *store.Store, nodeSvc *nodes.Service, events Publisher, cfg Config, 
 }
 
 // Register adds innkeeper.hosting.v1.HostingService to the web API server.
-// The interceptor in package auth checks hosting.read, hosting.manage and
-// step-up before every call.
+// The interceptor in package auth checks before every call whether its caller
+// may touch the project that it is about (ADR-0034), and step-up.
 func (s *Service) Register(server *connect.Server) {
 	hostingv1connect.RegisterHostingServiceHandler(server, handler{s})
 	hostingv1connect.RegisterSiteServiceHandler(server, siteHandler{s})

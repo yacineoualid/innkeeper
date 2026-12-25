@@ -29,7 +29,7 @@ func (q *Queries) BumpHostingAccount(ctx context.Context, arg BumpHostingAccount
 }
 
 const getHostingAccount = `-- name: GetHostingAccount :one
-SELECT id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held, disk_bytes FROM hosting_accounts WHERE id = $1
+SELECT id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held, disk_bytes, customer_id FROM hosting_accounts WHERE id = $1
 `
 
 func (q *Queries) GetHostingAccount(ctx context.Context, id uuid.UUID) (HostingAccount, error) {
@@ -59,6 +59,7 @@ func (q *Queries) GetHostingAccount(ctx context.Context, id uuid.UUID) (HostingA
 		&i.DeleteProblem,
 		&i.Held,
 		&i.DiskBytes,
+		&i.CustomerID,
 	)
 	return i, err
 }
@@ -67,7 +68,7 @@ const insertHostingAccount = `-- name: InsertHostingAccount :one
 
 INSERT INTO hosting_accounts (name, node_id, cpu_percent, memory_bytes, processes, disk_bytes, created_by, created_at, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8)
-RETURNING id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held, disk_bytes
+RETURNING id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held, disk_bytes, customer_id
 `
 
 type InsertHostingAccountParams struct {
@@ -119,6 +120,7 @@ func (q *Queries) InsertHostingAccount(ctx context.Context, arg InsertHostingAcc
 		&i.DeleteProblem,
 		&i.Held,
 		&i.DiskBytes,
+		&i.CustomerID,
 	)
 	return i, err
 }
@@ -148,8 +150,17 @@ LEFT JOIN LATERAL (
     WHERE s.account_id = a.id AND s.minutes = 1 ORDER BY s.at DESC LIMIT 1
 ) m ON true
 WHERE a.deleted_at IS NULL AND ($1::uuid = '00000000-0000-0000-0000-000000000000' OR a.id = $1)
+    -- Only those that a person is let into (ADR-0034); for staff, all.
+    AND ($2::uuid IS NULL
+        OR EXISTS (SELECT 1 FROM memberships m WHERE m.organization_id = a.customer_id AND m.user_id = $2)
+        OR EXISTS (SELECT 1 FROM project_members p WHERE p.account_id = a.id AND p.user_id = $2))
 ORDER BY a.name
 `
+
+type ListHostingAccountsParams struct {
+	ID     uuid.UUID
+	Person *uuid.UUID
+}
 
 type ListHostingAccountsRow struct {
 	ID                 uuid.UUID
@@ -183,8 +194,8 @@ type ListHostingAccountsRow struct {
 	FilesLimit         int64
 }
 
-func (q *Queries) ListHostingAccounts(ctx context.Context, id uuid.UUID) ([]ListHostingAccountsRow, error) {
-	rows, err := q.db.Query(ctx, listHostingAccounts, id)
+func (q *Queries) ListHostingAccounts(ctx context.Context, arg ListHostingAccountsParams) ([]ListHostingAccountsRow, error) {
+	rows, err := q.db.Query(ctx, listHostingAccounts, arg.ID, arg.Person)
 	if err != nil {
 		return nil, err
 	}
@@ -256,7 +267,7 @@ UPDATE hosting_accounts
 SET removed_at = $1::timestamptz, generation = generation + 1, updated_at = $1, kept_until = $2,
     leaving_since = NULL, leaving_by = NULL, removal_problem = '', held = false
 WHERE id = $3 AND removed_at IS NULL
-RETURNING id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held, disk_bytes
+RETURNING id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held, disk_bytes, customer_id
 `
 
 type RemoveHostingAccountParams struct {
@@ -293,6 +304,7 @@ func (q *Queries) RemoveHostingAccount(ctx context.Context, arg RemoveHostingAcc
 		&i.DeleteProblem,
 		&i.Held,
 		&i.DiskBytes,
+		&i.CustomerID,
 	)
 	return i, err
 }
@@ -302,7 +314,7 @@ UPDATE hosting_accounts
 SET cpu_percent = $1, memory_bytes = $2, processes = $3, disk_bytes = $4,
     generation = generation + 1, updated_at = $5
 WHERE id = $6 AND removed_at IS NULL
-RETURNING id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held, disk_bytes
+RETURNING id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held, disk_bytes, customer_id
 `
 
 type UpdateHostingAccountLimitsParams struct {
@@ -348,6 +360,7 @@ func (q *Queries) UpdateHostingAccountLimits(ctx context.Context, arg UpdateHost
 		&i.DeleteProblem,
 		&i.Held,
 		&i.DiskBytes,
+		&i.CustomerID,
 	)
 	return i, err
 }

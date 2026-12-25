@@ -2504,69 +2504,69 @@ const file_innkeeper_hosting_v1_containers_proto_rawDesc = "" +
 	"\x06server\x18\x01 \x01(\tR\x06server\x12\x1a\n" +
 	"\busername\x18\x02 \x01(\tR\busername\x129\n" +
 	"\n" +
-	"updated_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"9\n" +
-	"\x18ListContainerAppsRequest\x12\x1d\n" +
+	"updated_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"?\n" +
+	"\x18ListContainerAppsRequest\x12#\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\"\xa1\x01\n" +
+	"project_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\"\xa1\x01\n" +
 	"\x19ListContainerAppsResponse\x126\n" +
 	"\x04apps\x18\x01 \x03(\v2\".innkeeper.hosting.v1.ContainerAppR\x04apps\x12L\n" +
-	"\x0fregistry_logins\x18\x02 \x03(\v2#.innkeeper.hosting.v1.RegistryLoginR\x0eregistryLogins\"\xd8\x01\n" +
-	"\x17CheckComposeFileRequest\x12\x1d\n" +
+	"\x0fregistry_logins\x18\x02 \x03(\v2#.innkeeper.hosting.v1.RegistryLoginR\x0eregistryLogins\"\xe4\x01\n" +
+	"\x17CheckComposeFileRequest\x12#\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x15\n" +
-	"\x06app_id\x18\x02 \x01(\tR\x05appId\x12\x12\n" +
+	"project_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\x12\x1b\n" +
+	"\x06app_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\x04R\x05appId\x12\x12\n" +
 	"\x04file\x18\x03 \x01(\tR\x04file\x12H\n" +
 	"\rset_variables\x18\x04 \x03(\v2#.innkeeper.hosting.v1.VariableInputR\fsetVariables\x12)\n" +
 	"\x10remove_variables\x18\x05 \x03(\tR\x0fremoveVariables\"\xe3\x01\n" +
 	"\x18CheckComposeFileResponse\x12@\n" +
 	"\bservices\x18\x01 \x03(\v2$.innkeeper.hosting.v1.ComposeServiceR\bservices\x12@\n" +
 	"\bfindings\x18\x02 \x03(\v2$.innkeeper.hosting.v1.ComposeFindingR\bfindings\x12C\n" +
-	"\tvariables\x18\x03 \x03(\v2%.innkeeper.hosting.v1.ComposeVariableR\tvariables\"\xac\x01\n" +
-	"\x19CreateContainerAppRequest\x12\x1d\n" +
+	"\tvariables\x18\x03 \x03(\v2%.innkeeper.hosting.v1.ComposeVariableR\tvariables\"\xb2\x01\n" +
+	"\x19CreateContainerAppRequest\x12#\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x12\n" +
+	"project_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
 	"\x04file\x18\x03 \x01(\tR\x04file\x12H\n" +
 	"\rset_variables\x18\x04 \x03(\v2#.innkeeper.hosting.v1.VariableInputR\fsetVariables\"R\n" +
 	"\x1aCreateContainerAppResponse\x124\n" +
-	"\x03app\x18\x01 \x01(\v2\".innkeeper.hosting.v1.ContainerAppR\x03app\"\xb4\x01\n" +
-	"\x19UpdateContainerAppRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x03app\x18\x01 \x01(\v2\".innkeeper.hosting.v1.ContainerAppR\x03app\"\xba\x01\n" +
+	"\x19UpdateContainerAppRequest\x12\x14\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x04R\x02id\x12\x12\n" +
 	"\x04file\x18\x02 \x01(\tR\x04file\x12H\n" +
 	"\rset_variables\x18\x03 \x03(\v2#.innkeeper.hosting.v1.VariableInputR\fsetVariables\x12)\n" +
 	"\x10remove_variables\x18\x04 \x03(\tR\x0fremoveVariables\"R\n" +
 	"\x1aUpdateContainerAppResponse\x124\n" +
-	"\x03app\x18\x01 \x01(\v2\".innkeeper.hosting.v1.ContainerAppR\x03app\"u\n" +
-	"\x19RemoveContainerAppRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12%\n" +
+	"\x03app\x18\x01 \x01(\v2\".innkeeper.hosting.v1.ContainerAppR\x03app\"{\n" +
+	"\x19RemoveContainerAppRequest\x12\x14\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x04R\x02id\x12%\n" +
 	"\x0edelete_volumes\x18\x02 \x01(\bR\rdeleteVolumes\x12!\n" +
 	"\fremove_sites\x18\x03 \x01(\bR\vremoveSites\"\x1c\n" +
-	"\x1aRemoveContainerAppResponse\"*\n" +
-	"\x18StartContainerAppRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"Q\n" +
+	"\x1aRemoveContainerAppResponse\"0\n" +
+	"\x18StartContainerAppRequest\x12\x14\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x04R\x02id\"Q\n" +
 	"\x19StartContainerAppResponse\x124\n" +
-	"\x03app\x18\x01 \x01(\v2\".innkeeper.hosting.v1.ContainerAppR\x03app\")\n" +
-	"\x17StopContainerAppRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"P\n" +
+	"\x03app\x18\x01 \x01(\v2\".innkeeper.hosting.v1.ContainerAppR\x03app\"/\n" +
+	"\x17StopContainerAppRequest\x12\x14\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x04R\x02id\"P\n" +
 	"\x18StopContainerAppResponse\x124\n" +
-	"\x03app\x18\x01 \x01(\v2\".innkeeper.hosting.v1.ContainerAppR\x03app\"F\n" +
-	"\x1aRestartContainerAppRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
+	"\x03app\x18\x01 \x01(\v2\".innkeeper.hosting.v1.ContainerAppR\x03app\"L\n" +
+	"\x1aRestartContainerAppRequest\x12\x14\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x04R\x02id\x12\x18\n" +
 	"\aservice\x18\x02 \x01(\tR\aservice\"\x1d\n" +
-	"\x1bRestartContainerAppResponse\".\n" +
-	"\x1cUpdateContainerImagesRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"\x1f\n" +
-	"\x1dUpdateContainerImagesResponse\"Y\n" +
-	"\x17ReadContainerLogRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
+	"\x1bRestartContainerAppResponse\"4\n" +
+	"\x1cUpdateContainerImagesRequest\x12\x14\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x04R\x02id\"\x1f\n" +
+	"\x1dUpdateContainerImagesResponse\"_\n" +
+	"\x17ReadContainerLogRequest\x12\x14\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x04R\x02id\x12\x18\n" +
 	"\aservice\x18\x02 \x01(\tR\aservice\x12\x14\n" +
 	"\x05lines\x18\x03 \x01(\rR\x05lines\"\xa9\x01\n" +
 	"\x18ReadContainerLogResponse\x12:\n" +
 	"\x05lines\x18\x01 \x03(\v2$.innkeeper.hosting.v1.ProcessLogLineR\x05lines\x12\x1c\n" +
 	"\ttruncated\x18\x02 \x01(\bR\ttruncated\x123\n" +
-	"\aread_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x06readAt\"(\n" +
-	"\x16ReadVolumeSizesRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"\x8a\x01\n" +
+	"\aread_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x06readAt\".\n" +
+	"\x16ReadVolumeSizesRequest\x12\x14\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x04R\x02id\"\x8a\x01\n" +
 	"\x17ReadVolumeSizesResponse\x12:\n" +
 	"\avolumes\x18\x01 \x03(\v2 .innkeeper.hosting.v1.VolumeSizeR\avolumes\x123\n" +
 	"\aread_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x06readAt\"?\n" +
@@ -2574,17 +2574,17 @@ const file_innkeeper_hosting_v1_containers_proto_rawDesc = "" +
 	"VolumeSize\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1d\n" +
 	"\n" +
-	"size_bytes\x18\x02 \x01(\x04R\tsizeBytes\"\x88\x01\n" +
-	"\x17SetRegistryLoginRequest\x12\x1d\n" +
+	"size_bytes\x18\x02 \x01(\x04R\tsizeBytes\"\x8e\x01\n" +
+	"\x17SetRegistryLoginRequest\x12#\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x16\n" +
+	"project_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\x12\x16\n" +
 	"\x06server\x18\x02 \x01(\tR\x06server\x12\x1a\n" +
 	"\busername\x18\x03 \x01(\tR\busername\x12\x1a\n" +
 	"\bpassword\x18\x04 \x01(\tR\bpassword\"\x1a\n" +
-	"\x18SetRegistryLoginResponse\"S\n" +
-	"\x1aRemoveRegistryLoginRequest\x12\x1d\n" +
+	"\x18SetRegistryLoginResponse\"Y\n" +
+	"\x1aRemoveRegistryLoginRequest\x12#\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x16\n" +
+	"project_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\x12\x16\n" +
 	"\x06server\x18\x02 \x01(\tR\x06server\"\x1d\n" +
 	"\x1bRemoveRegistryLoginResponse*\x92\x01\n" +
 	"\x10ImageUpdateState\x12\"\n" +

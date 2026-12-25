@@ -48,7 +48,7 @@ service WordPressService {
 }
 
 message ReadWordPressRequest {
-  string site_id = 1;
+  string site_id = 1 [(innkeeper.options.v1.names) = NAMES_SITE];
   // Ask WordPress.org for updates again.
   bool refresh = 2;
 }
@@ -99,7 +99,7 @@ message WordPressAdministrator {
 }
 
 message SignInToWordPressRequest {
-  string site_id = 1;
+  string site_id = 1 [(innkeeper.options.v1.names) = NAMES_SITE];
   // An administrator's login, as ReadWordPress has it.
   string login = 2;
 }
@@ -118,7 +118,7 @@ message SignInToWordPressResponse {
 }
 
 message UpdateWordPressRequest {
-  string site_id = 1;
+  string site_id = 1 [(innkeeper.options.v1.names) = NAMES_SITE];
   bool core = 2;
   // By their names (WordPressExtension.name).
   repeated string plugins = 3;
@@ -129,13 +129,13 @@ message UpdateWordPressRequest {
 message UpdateWordPressResponse {}
 
 message UndoWordPressUpdateRequest {
-  string site_id = 1;
+  string site_id = 1 [(innkeeper.options.v1.names) = NAMES_SITE];
 }
 
 message UndoWordPressUpdateResponse {}
 
 message MoveWordPressRequest {
-  string site_id = 1;
+  string site_id = 1 [(innkeeper.options.v1.names) = NAMES_SITE];
   // The address that was shown (WordPress.move_to), so that nobody gets
   // another one.
   string to = 2;
@@ -144,7 +144,7 @@ message MoveWordPressRequest {
 message MoveWordPressResponse {}
 
 message ReadWordPressJobRequest {
-  string site_id = 1;
+  string site_id = 1 [(innkeeper.options.v1.names) = NAMES_SITE];
 }
 
 message ReadWordPressJobResponse {

@@ -144,7 +144,7 @@ message LiftBanRequest {
 message LiftBanResponse {}
 
 message GetSiteSignInsRequest {
-  string site_id = 1;
+  string site_id = 1 [(innkeeper.options.v1.names) = NAMES_SITE];
 }
 
 message GetSiteSignInsResponse {
@@ -155,7 +155,7 @@ message GetSiteSignInsResponse {
 }
 
 message SetSiteSignInsRequest {
-  string site_id = 1;
+  string site_id = 1 [(innkeeper.options.v1.names) = NAMES_SITE];
   bool limited = 2;
 }
 

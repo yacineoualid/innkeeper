@@ -36,6 +36,10 @@ const (
 // keeps programs running on a server. Tests shorten it.
 var stallLimit = 10 * time.Minute
 
+// watchEvery is how often a download looks whether it may go on. Tests shorten
+// it.
+var watchEvery = auth.WatchEvery
+
 // Tunnel is the control plane's side of a tunnel; *nodes.Tunnel is one.
 type Tunnel interface {
 	Receive() (*agentv1.TunnelRequest, error)
@@ -56,6 +60,9 @@ type Links[T any] struct {
 	// path is where they are served, followed by the ticket.
 	path string
 	now  func() time.Time
+	// access knows who may download, and project what a ticket is about.
+	access  auth.Access
+	project func(what T) uuid.UUID
 	// open has a server send what a ticket is for.
 	open func(ctx context.Context, what T) (Content, error)
 
@@ -69,9 +76,14 @@ type ticket[T any] struct {
 	expires       time.Time
 }
 
-// New returns links under a path, such as "/files/download/".
-func New[T any](path string, now func() time.Time, open func(ctx context.Context, what T) (Content, error)) *Links[T] {
-	return &Links[T]{path: path, now: now, open: open, byTicket: map[string]ticket[T]{}}
+// New returns links under a path, such as "/files/download/". Whoever uses one
+// must be able to manage the project that it is about, then and until the
+// download ends. A nil access is auth.StaffOnly.
+func New[T any](path string, now func() time.Time, access auth.Access, project func(what T) uuid.UUID, open func(ctx context.Context, what T) (Content, error)) *Links[T] {
+	if access == nil {
+		access = auth.StaffOnly{}
+	}
+	return &Links[T]{path: path, now: now, access: access, project: project, open: open, byTicket: map[string]ticket[T]{}}
 }
 
 // Pattern is what the links' handler is served under.
@@ -103,10 +115,10 @@ func (l *Links[T]) Add(p *auth.Principal, what T) (url string, expires time.Time
 	return l.path + id, t.expires, nil
 }
 
-// take returns what a ticket is for and forgets it, if it is the caller's and
-// has not expired. One of another session stays, so that somebody who saw the
-// link cannot spend it.
-func (l *Links[T]) take(id string, p *auth.Principal) (T, bool) {
+// of returns what a ticket is for, if it is the caller's and has not expired.
+// With spend, it is no good any longer. One of another session stays, so that
+// somebody who saw the link cannot spend it.
+func (l *Links[T]) of(id string, p *auth.Principal, spend bool) (T, bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	t, ok := l.byTicket[id]
@@ -114,7 +126,9 @@ func (l *Links[T]) take(id string, p *auth.Principal) (T, bool) {
 		var none T
 		return none, false
 	}
-	delete(l.byTicket, id)
+	if spend {
+		delete(l.byTicket, id)
+	}
 	return t.what, l.now().Before(t.expires)
 }
 
@@ -131,16 +145,27 @@ func (l *Links[T]) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(msg + "\n"))
 	}
 	p, ok := auth.PrincipalFrom(r.Context())
-	if !ok || !p.Can(auth.PermHostingManage) {
+	if !ok {
 		refuse(http.StatusNotFound, "This download link is not valid here: sign in to the panel and download the file again.")
 		return
 	}
-	what, ok := l.take(r.PathValue("ticket"), p)
+	const spent = "This download link is not valid: it works once, for a minute, in the session that asked for it."
+	id := r.PathValue("ticket")
+	what, ok := l.of(id, p, false)
 	if !ok {
-		refuse(http.StatusNotFound, "This download link is not valid: it works once, for a minute, in the session that asked for it.")
+		refuse(http.StatusNotFound, spent)
 		return
 	}
 	ctx := r.Context()
+	project := l.project(what)
+	if ok, err := l.access.May(ctx, p, project, auth.PermHostingManage); err != nil || !ok {
+		refuse(http.StatusNotFound, "You cannot download from this project any longer.")
+		return
+	}
+	if _, ok := l.of(id, p, true); !ok {
+		refuse(http.StatusNotFound, spent)
+		return
+	}
 	c, err := l.open(ctx, what)
 	if err != nil {
 		code, msg := http.StatusBadGateway, err.Error()
@@ -154,6 +179,17 @@ func (l *Links[T]) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	defer c.Tunnel.Close()
 	stop := context.AfterFunc(ctx, c.Tunnel.Close)
 	defer stop()
+	// It ends when their access does, which breaks the tunnel below.
+	watch, done := context.WithCancel(ctx)
+	defer done()
+	gone := auth.Watch(watch, l.access, watchEvery, p, project, auth.PermHostingManage)
+	go func() {
+		select {
+		case <-gone:
+			c.Tunnel.Close()
+		case <-watch.Done():
+		}
+	}()
 	hdr.Set("Content-Type", "application/octet-stream")
 	hdr.Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": c.Name}))
 	if c.Size != nil {

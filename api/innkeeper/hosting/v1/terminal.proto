@@ -30,7 +30,7 @@ service TerminalService {
 }
 
 message OpenTerminalRequest {
-  string project_id = 1;
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
   // The terminal's size in characters: 10 to 500 columns, 2 to 200 rows.
   uint32 cols = 2;
   uint32 rows = 3;
@@ -47,7 +47,7 @@ message OpenTerminalResponse {
 }
 
 message SendTerminalInputRequest {
-  string session_id = 1;
+  string session_id = 1 [(innkeeper.options.v1.names) = NAMES_OWN];
   // At most 64 KiB.
   bytes data = 2;
 }
@@ -55,7 +55,7 @@ message SendTerminalInputRequest {
 message SendTerminalInputResponse {}
 
 message ResizeTerminalRequest {
-  string session_id = 1;
+  string session_id = 1 [(innkeeper.options.v1.names) = NAMES_OWN];
   uint32 cols = 2;
   uint32 rows = 3;
 }

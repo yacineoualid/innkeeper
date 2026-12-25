@@ -13,6 +13,7 @@ import (
 	"log/slog"
 	"maps"
 	"net"
+	"net/http"
 	"net/netip"
 	"net/url"
 	"os"
@@ -32,6 +33,7 @@ import (
 	catalogfiles "github.com/yacineoualid/innkeeper/catalog"
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	setupv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/setup/v1"
+	"github.com/yacineoualid/innkeeper/internal/access"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/backups"
 	"github.com/yacineoualid/innkeeper/internal/core"
@@ -419,6 +421,28 @@ type services struct {
 	quota    *quota.Service
 	updates  *updates.Service
 	guard    *guard.Service
+	access   *access.Service
+}
+
+// register adds the services that are not about signing in to the API's server.
+func (s *services) register(server *connect.Server, st *store.Store, log *slog.Logger) {
+	audit.NewService(st, log).Register(server)
+	jobs.NewService(s.jobs, log).Register(server)
+	s.nodes.RegisterConsole(server)
+	s.hosting.Register(server)
+	s.backups.Register(server)
+	s.monitor.Register(server)
+	s.firewall.Register(server)
+	s.quota.Register(server)
+	s.guard.Register(server)
+	s.updates.Register(server)
+}
+
+// routes are the services' plain HTTP handlers, such as for downloads.
+func (s *services) routes() map[string]http.Handler {
+	routes := s.hosting.Routes()
+	maps.Copy(routes, s.backups.Routes())
+	return routes
 }
 
 func newServices(ctx context.Context, o options, st *store.Store, keyring *secrets.Keyring, log *slog.Logger) (*services, error) {
@@ -435,7 +459,9 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 		return nil, err
 	}
 	var backupSvc *backups.Service
+	accessSvc := access.New(st, nil)
 	hostingSvc := hosting.New(st, nodeSvc, runner, hosting.Config{
+		Access:  accessSvc,
 		Keyring: keyring, Catalog: apps, BackedUp: backups.HasPlace, WakeBackups: func() { backupSvc.Wake() },
 		PanelHost: panelHost(o.publicURL),
 	}, log)
@@ -443,7 +469,7 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 	edgeSvc.Register(nodeSvc)
 	noticeSvc := notices.New(st, notices.Config{Keyring: keyring, Events: runner, PublicURL: o.publicURL}, log)
 	backupSvc = backups.New(st, backups.Config{
-		PublicURL: o.publicURL, Projects: hostingSvc,
+		PublicURL: o.publicURL, Projects: hostingSvc, Access: accessSvc,
 		Notify: func(ctx context.Context, tx pgx.Tx, q *db.Queries, subject, text string) (bool, error) {
 			return noticeSvc.Send(ctx, tx, q, notices.Notice{Subject: subject, Text: text})
 		},
@@ -496,6 +522,7 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 	}, log)
 	return &services{
 		jobs: runner, nodes: nodeSvc, hosting: hostingSvc, backups: backupSvc, setup: setupSvc, monitor: monitorSvc, firewall: firewallSvc, guard: guardSvc, quota: quotaSvc, updates: updateSvc,
+		access: accessSvc,
 	}, nil
 }
 
@@ -558,10 +585,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 		log.Error("cannot start", "error", err)
 		return 1
 	}
-	runner, nodeSvc, hostingSvc, backupSvc, setupSvc := all.jobs, all.nodes, all.hosting, all.backups, all.setup
-
-	routes := hostingSvc.Routes()
-	maps.Copy(routes, backupSvc.Routes())
+	runner, nodeSvc, backupSvc := all.jobs, all.nodes, all.backups
 	assets, _ := web.Assets()
 	srv, err := core.New(core.Config{
 		Listen:        o.listen,
@@ -570,19 +594,11 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 		Edge:          core.EdgeDoor{Socket: o.edgeSocket, User: edgeUser, Banned: all.guard.Banned},
 		WebAssets:     assets,
 		Authenticator: svc,
-		Routes:        routes,
+		Access:        all.access,
+		Routes:        all.routes(),
 		Register: func(server *connect.Server) {
-			svc.Register(server, setupSvc)
-			audit.NewService(st, log).Register(server)
-			jobs.NewService(runner, log).Register(server)
-			nodeSvc.RegisterConsole(server)
-			hostingSvc.Register(server)
-			backupSvc.Register(server)
-			all.monitor.Register(server)
-			all.firewall.Register(server)
-			all.quota.Register(server)
-			all.guard.Register(server)
-			all.updates.Register(server)
+			svc.Register(server, all.setup)
+			all.register(server, st, log)
 		},
 		Interceptors: []connect.ServerInterceptor{all.guard.Interceptor(identity.WrongCredential), all.updates.Interceptor()},
 	}, log)

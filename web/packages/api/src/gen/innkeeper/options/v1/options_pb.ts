@@ -6,7 +6,7 @@
 
 import type { GenEnum, GenExtension, GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, extDesc, fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
-import type { MethodOptions } from "@bufbuild/protobuf/wkt";
+import type { FieldOptions, MethodOptions } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_descriptor } from "@bufbuild/protobuf/wkt";
 import type { Message } from "@bufbuild/protobuf";
 
@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/options/v1/options.proto.
  */
 export const file_innkeeper_options_v1_options: GenFile = /*@__PURE__*/
-  fileDesc("CiJpbm5rZWVwZXIvb3B0aW9ucy92MS9vcHRpb25zLnByb3RvEhRpbm5rZWVwZXIub3B0aW9ucy52MSIQCg5TdGVwVXBSZXF1aXJlZCpaCgZBY2Nlc3MSFgoSQUNDRVNTX1VOU1BFQ0lGSUVEEAASFAoQQUNDRVNTX1NJR05FRF9JThABEhEKDUFDQ0VTU19QVUJMSUMQAhIPCgtBQ0NFU1NfTk9ERRADOlYKBmFjY2VzcxIeLmdvb2dsZS5wcm90b2J1Zi5NZXRob2RPcHRpb25zGLmOAyABKA4yHC5pbm5rZWVwZXIub3B0aW9ucy52MS5BY2Nlc3NSBmFjY2VzczpACgpwZXJtaXNzaW9uEh4uZ29vZ2xlLnByb3RvYnVmLk1ldGhvZE9wdGlvbnMYuo4DIAEoCVIKcGVybWlzc2lvbjo5CgdzdGVwX3VwEh4uZ29vZ2xlLnByb3RvYnVmLk1ldGhvZE9wdGlvbnMYu44DIAEoCFIGc3RlcFVwQuMBChhjb20uaW5ua2VlcGVyLm9wdGlvbnMudjFCDE9wdGlvbnNQcm90b1ABWkdnaXRodWIuY29tL3lhY2luZW91YWxpZC9pbm5rZWVwZXIvZ2VuL2dvL2lubmtlZXBlci9vcHRpb25zL3YxO29wdGlvbnN2MaICA0lPWKoCFElubmtlZXBlci5PcHRpb25zLlYxygIUSW5ua2VlcGVyXE9wdGlvbnNcVjHiAiBJbm5rZWVwZXJcT3B0aW9uc1xWMVxHUEJNZXRhZGF0YeoCFklubmtlZXBlcjo6T3B0aW9uczo6VjFiBnByb3RvMw", [file_google_protobuf_descriptor]);
+  fileDesc("CiJpbm5rZWVwZXIvb3B0aW9ucy92MS9vcHRpb25zLnByb3RvEhRpbm5rZWVwZXIub3B0aW9ucy52MSIQCg5TdGVwVXBSZXF1aXJlZCpaCgZBY2Nlc3MSFgoSQUNDRVNTX1VOU1BFQ0lGSUVEEAASFAoQQUNDRVNTX1NJR05FRF9JThABEhEKDUFDQ0VTU19QVUJMSUMQAhIPCgtBQ0NFU1NfTk9ERRADKoECCgVOYW1lcxIVChFOQU1FU19VTlNQRUNJRklFRBAAEhEKDU5BTUVTX1BST0pFQ1QQARIOCgpOQU1FU19TSVRFEAISEQoNTkFNRVNfUFJPQ0VTUxADEhcKE05BTUVTX0NPTlRBSU5FUl9BUFAQBBISCg5OQU1FU19EQVRBQkFTRRAFEhcKE05BTUVTX0RBVEFCQVNFX1VTRVIQBhIRCg1OQU1FU19TU0hfS0VZEAcSEAoMTkFNRVNfQkFDS1VQEAgSDQoJTkFNRVNfT1dOEAkSDgoKTkFNRVNfUEFSVBAKEhAKDE5BTUVTX1BVQkxJQxALEg8KC05BTUVTX1NUQUZGEAw6VgoGYWNjZXNzEh4uZ29vZ2xlLnByb3RvYnVmLk1ldGhvZE9wdGlvbnMYuY4DIAEoDjIcLmlubmtlZXBlci5vcHRpb25zLnYxLkFjY2Vzc1IGYWNjZXNzOkAKCnBlcm1pc3Npb24SHi5nb29nbGUucHJvdG9idWYuTWV0aG9kT3B0aW9ucxi6jgMgASgJUgpwZXJtaXNzaW9uOjkKB3N0ZXBfdXASHi5nb29nbGUucHJvdG9idWYuTWV0aG9kT3B0aW9ucxi7jgMgASgIUgZzdGVwVXA6MgoDb3duEh4uZ29vZ2xlLnByb3RvYnVmLk1ldGhvZE9wdGlvbnMYvI4DIAEoCFIDb3duOlIKBW5hbWVzEh0uZ29vZ2xlLnByb3RvYnVmLkZpZWxkT3B0aW9ucxjDjgMgASgOMhsuaW5ua2VlcGVyLm9wdGlvbnMudjEuTmFtZXNSBW5hbWVzOj4KCnN0YWZmX29ubHkSHS5nb29nbGUucHJvdG9idWYuRmllbGRPcHRpb25zGMSOAyABKAhSCXN0YWZmT25seULjAQoYY29tLmlubmtlZXBlci5vcHRpb25zLnYxQgxPcHRpb25zUHJvdG9QAVpHZ2l0aHViLmNvbS95YWNpbmVvdWFsaWQvaW5ua2VlcGVyL2dlbi9nby9pbm5rZWVwZXIvb3B0aW9ucy92MTtvcHRpb25zdjGiAgNJT1iqAhRJbm5rZWVwZXIuT3B0aW9ucy5WMcoCFElubmtlZXBlclxPcHRpb25zXFYx4gIgSW5ua2VlcGVyXE9wdGlvbnNcVjFcR1BCTWV0YWRhdGHqAhZJbm5rZWVwZXI6Ok9wdGlvbnM6OlYxYgZwcm90bzM", [file_google_protobuf_descriptor]);
 
 /**
  * StepUpRequired is an error detail. The call needs a recent passkey
@@ -81,6 +81,102 @@ export const AccessSchema: GenEnum<Access> = /*@__PURE__*/
   enumDesc(file_innkeeper_options_v1_options, 0);
 
 /**
+ * Names says what the ID in a request's field belongs to. The control plane
+ * finds the project of everything that a request names, and refuses a request
+ * about a project that its caller may not touch, or about more than one, before
+ * the method runs (ADR-0034).
+ *
+ * @generated from enum innkeeper.options.v1.Names
+ */
+export enum Names {
+  /**
+   * Not said: a method with such an ID is for staff only, and the control
+   * plane does not start.
+   *
+   * @generated from enum value: NAMES_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * A project: a hosting account.
+   *
+   * @generated from enum value: NAMES_PROJECT = 1;
+   */
+  PROJECT = 1,
+
+  /**
+   * @generated from enum value: NAMES_SITE = 2;
+   */
+  SITE = 2,
+
+  /**
+   * @generated from enum value: NAMES_PROCESS = 3;
+   */
+  PROCESS = 3,
+
+  /**
+   * @generated from enum value: NAMES_CONTAINER_APP = 4;
+   */
+  CONTAINER_APP = 4,
+
+  /**
+   * @generated from enum value: NAMES_DATABASE = 5;
+   */
+  DATABASE = 5,
+
+  /**
+   * @generated from enum value: NAMES_DATABASE_USER = 6;
+   */
+  DATABASE_USER = 6,
+
+  /**
+   * @generated from enum value: NAMES_SSH_KEY = 7;
+   */
+  SSH_KEY = 7,
+
+  /**
+   * @generated from enum value: NAMES_BACKUP = 8;
+   */
+  BACKUP = 8,
+
+  /**
+   * Something that the caller has open, such as a terminal: the method finds
+   * it among the caller's own.
+   *
+   * @generated from enum value: NAMES_OWN = 9;
+   */
+  OWN = 9,
+
+  /**
+   * A part of something else that the request names, such as one run of a
+   * process: the method looks for it there.
+   *
+   * @generated from enum value: NAMES_PART = 10;
+   */
+  PART = 10,
+
+  /**
+   * Something that is the same for everybody, such as an app of the catalogue.
+   *
+   * @generated from enum value: NAMES_PUBLIC = 11;
+   */
+  PUBLIC = 11,
+
+  /**
+   * Something that only staff deal with, such as a server.
+   *
+   * @generated from enum value: NAMES_STAFF = 12;
+   */
+  STAFF = 12,
+}
+
+/**
+ * Describes the enum innkeeper.options.v1.Names.
+ */
+export const NamesSchema: GenEnum<Names> = /*@__PURE__*/
+  enumDesc(file_innkeeper_options_v1_options, 1);
+
+/**
  * Who may call the method. The control plane enforces it for every call.
  *
  * @generated from extension: innkeeper.options.v1.Access access = 51001;
@@ -106,4 +202,33 @@ export const permission: GenExtension<MethodOptions, string> = /*@__PURE__*/
  */
 export const step_up: GenExtension<MethodOptions, boolean> = /*@__PURE__*/
   extDesc(file_innkeeper_options_v1_options, 2);
+
+/**
+ * The method names nobody's things, and answers only about what its caller
+ * may see, such as a list of the caller's projects: the method itself sees
+ * to that. Without this, a method that names no project is for staff only
+ * (ADR-0034).
+ *
+ * @generated from extension: bool own = 51004;
+ */
+export const own: GenExtension<MethodOptions, boolean> = /*@__PURE__*/
+  extDesc(file_innkeeper_options_v1_options, 3);
+
+/**
+ * In a request: what the ID in this field belongs to. Every field with an ID
+ * has it, in methods that customers can call.
+ *
+ * @generated from extension: innkeeper.options.v1.Names names = 51011;
+ */
+export const names: GenExtension<FieldOptions, Names> = /*@__PURE__*/
+  extDesc(file_innkeeper_options_v1_options, 4);
+
+/**
+ * In an answer: only staff get this field. The control plane empties it in
+ * answers to others.
+ *
+ * @generated from extension: bool staff_only = 51012;
+ */
+export const staff_only: GenExtension<FieldOptions, boolean> = /*@__PURE__*/
+  extDesc(file_innkeeper_options_v1_options, 5);
 

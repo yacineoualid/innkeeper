@@ -1098,9 +1098,9 @@ var File_innkeeper_hosting_v1_wordpress_proto protoreflect.FileDescriptor
 
 const file_innkeeper_hosting_v1_wordpress_proto_rawDesc = "" +
 	"\n" +
-	"$innkeeper/hosting/v1/wordpress.proto\x12\x14innkeeper.hosting.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\"I\n" +
-	"\x14ReadWordPressRequest\x12\x17\n" +
-	"\asite_id\x18\x01 \x01(\tR\x06siteId\x12\x18\n" +
+	"$innkeeper/hosting/v1/wordpress.proto\x12\x14innkeeper.hosting.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\"O\n" +
+	"\x14ReadWordPressRequest\x12\x1d\n" +
+	"\asite_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x02R\x06siteId\x12\x18\n" +
 	"\arefresh\x18\x02 \x01(\bR\arefresh\"t\n" +
 	"\x15ReadWordPressResponse\x12=\n" +
 	"\twordpress\x18\x01 \x01(\v2\x1f.innkeeper.hosting.v1.WordPressR\twordpress\x12\x1c\n" +
@@ -1125,9 +1125,9 @@ const file_innkeeper_hosting_v1_wordpress_proto_rawDesc = "" +
 	"\x06active\x18\x05 \x01(\bR\x06active\"Q\n" +
 	"\x16WordPressAdministrator\x12\x14\n" +
 	"\x05login\x18\x01 \x01(\tR\x05login\x12!\n" +
-	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\"I\n" +
-	"\x18SignInToWordPressRequest\x12\x17\n" +
-	"\asite_id\x18\x01 \x01(\tR\x06siteId\x12\x14\n" +
+	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\"O\n" +
+	"\x18SignInToWordPressRequest\x12\x1d\n" +
+	"\asite_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x02R\x06siteId\x12\x14\n" +
 	"\x05login\x18\x02 \x01(\tR\x05login\"\xb6\x01\n" +
 	"\x19SignInToWordPressResponse\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x12\x16\n" +
@@ -1135,23 +1135,23 @@ const file_innkeeper_hosting_v1_wordpress_proto_rawDesc = "" +
 	"\n" +
 	"expires_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12\x19\n" +
 	"\bopen_url\x18\x04 \x01(\tR\aopenUrl\x12\x19\n" +
-	"\bopen_key\x18\x05 \x01(\tR\aopenKey\"\x9b\x01\n" +
-	"\x16UpdateWordPressRequest\x12\x17\n" +
-	"\asite_id\x18\x01 \x01(\tR\x06siteId\x12\x12\n" +
+	"\bopen_key\x18\x05 \x01(\tR\aopenKey\"\xa1\x01\n" +
+	"\x16UpdateWordPressRequest\x12\x1d\n" +
+	"\asite_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x02R\x06siteId\x12\x12\n" +
 	"\x04core\x18\x02 \x01(\bR\x04core\x12\x18\n" +
 	"\aplugins\x18\x03 \x03(\tR\aplugins\x12\x16\n" +
 	"\x06themes\x18\x04 \x03(\tR\x06themes\x12\"\n" +
 	"\ftranslations\x18\x05 \x01(\bR\ftranslations\"\x19\n" +
-	"\x17UpdateWordPressResponse\"5\n" +
-	"\x1aUndoWordPressUpdateRequest\x12\x17\n" +
-	"\asite_id\x18\x01 \x01(\tR\x06siteId\"\x1d\n" +
-	"\x1bUndoWordPressUpdateResponse\"?\n" +
-	"\x14MoveWordPressRequest\x12\x17\n" +
-	"\asite_id\x18\x01 \x01(\tR\x06siteId\x12\x0e\n" +
+	"\x17UpdateWordPressResponse\";\n" +
+	"\x1aUndoWordPressUpdateRequest\x12\x1d\n" +
+	"\asite_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x02R\x06siteId\"\x1d\n" +
+	"\x1bUndoWordPressUpdateResponse\"E\n" +
+	"\x14MoveWordPressRequest\x12\x1d\n" +
+	"\asite_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x02R\x06siteId\x12\x0e\n" +
 	"\x02to\x18\x02 \x01(\tR\x02to\"\x17\n" +
-	"\x15MoveWordPressResponse\"2\n" +
-	"\x17ReadWordPressJobRequest\x12\x17\n" +
-	"\asite_id\x18\x01 \x01(\tR\x06siteId\"\x8e\x01\n" +
+	"\x15MoveWordPressResponse\"8\n" +
+	"\x17ReadWordPressJobRequest\x12\x1d\n" +
+	"\asite_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x02R\x06siteId\"\x8e\x01\n" +
 	"\x18ReadWordPressJobResponse\x124\n" +
 	"\x03job\x18\x01 \x01(\v2\".innkeeper.hosting.v1.WordPressJobR\x03job\x12<\n" +
 	"\fcopy_made_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\n" +

@@ -33,7 +33,7 @@ A commit that fixes a security problem says so in a line of its own in the body,
 Security: a stranger could read the names of projects
 ```
 
-The notes list these first. The release's `release.json` has them too, and by it every installation [tells its administrators](admin/updates.md), so do not forget the line. It names all security fixes so far, as an installation may skip releases.
+It may run over several lines, up to an empty one. The notes list these first. The release's `release.json` has them too, and by it every installation [tells its administrators](admin/updates.md), so do not forget the line. It names all security fixes so far, as an installation may skip releases.
 
 So write each commit subject for the reader of the release notes. To see the notes for the next release before tagging:
 

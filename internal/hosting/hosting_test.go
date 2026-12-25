@@ -317,18 +317,18 @@ func code(err error) connect.Code { return connect.CodeOf(err) }
 func TestConsoleRules(t *testing.T) {
 	methods := hostingv1.File_innkeeper_hosting_v1_hosting_proto.Services().ByName("HostingService").Methods()
 	tests := map[string]auth.Rule{
-		"ListAccounts":  {Permission: auth.PermHostingRead},
-		"CreateAccount": {Permission: auth.PermHostingManage},
-		"UpdateAccount": {Permission: auth.PermHostingManage},
-		"RemoveAccount": {Permission: auth.PermHostingManage, StepUp: true},
-		"KeepAccount":   {Permission: auth.PermHostingManage},
+		"ListAccounts":  {Permission: auth.PermHostingRead, Own: true},
+		"CreateAccount": {Permission: auth.PermProjectsManage},
+		"UpdateAccount": {Permission: auth.PermProjectsManage},
+		"RemoveAccount": {Permission: auth.PermProjectsManage, StepUp: true},
+		"KeepAccount":   {Permission: auth.PermProjectsManage},
 	}
 	if methods.Len() != len(tests) {
 		t.Errorf("HostingService has %d methods, the test knows %d", methods.Len(), len(tests))
 	}
 	for name, want := range tests {
 		got := auth.RuleOf(methods.ByName(protoreflect.Name(name)))
-		if got.Permission != want.Permission || got.StepUp != want.StepUp || got.Check() != nil {
+		if got != want || got.Check() != nil {
 			t.Errorf("%s: rule %+v, want %+v", name, got, want)
 		}
 	}
