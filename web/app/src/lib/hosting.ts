@@ -233,13 +233,3 @@ export function limitsFrom(draft: LimitsDraft): { limits: Limits } | { error: st
     }),
   };
 }
-
-/** Whether two sets of limits are the same. */
-export function sameLimits(a: Limits | undefined, b: Limits | undefined): boolean {
-  return (
-    a?.cpuPercent === b?.cpuPercent &&
-    a?.memoryBytes === b?.memoryBytes &&
-    a?.processes === b?.processes &&
-    (a?.diskBytes ?? 0n) === (b?.diskBytes ?? 0n)
-  );
-}

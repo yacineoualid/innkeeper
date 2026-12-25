@@ -22,7 +22,7 @@ export function LimitField({
     return (
       <SelectField
         label={info.label}
-        hint={says}
+        hint={[says, info.hint].filter(Boolean).join(" ") || undefined}
         value={value}
         onChange={(e) => onChange(e.target.value)}
       >
@@ -50,10 +50,12 @@ export function LimitField({
 /** All limits of a plan, or of a project without one. */
 export function PlanFields({
   legend,
+  kinds = limitKinds,
   draft,
   onChange,
 }: {
   legend: string;
+  kinds?: LimitInfo[];
   draft: PlanDraft;
   onChange: (draft: PlanDraft) => void;
 }) {
@@ -62,7 +64,7 @@ export function PlanFields({
     <fieldset>
       <legend className="mb-2 text-sm font-medium">{legend}</legend>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {limitKinds.map((info) => (
+        {kinds.map((info) => (
           <LimitField
             key={info.kind}
             info={info}

@@ -2,7 +2,13 @@
 
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
-import { type Account, type Plan, PlanService, type ProjectLimits as Read } from "@innkeeper/api";
+import {
+  type Account,
+  LimitKind,
+  type Plan,
+  PlanService,
+  type ProjectLimits as Read,
+} from "@innkeeper/api";
 import { Button, Notice, SelectField } from "@innkeeper/ui";
 import { X } from "lucide-react";
 import { type FormEvent, useState } from "react";
@@ -16,20 +22,24 @@ import {
   type PlanDraft,
   planDraft,
   planLimits,
+  shareKinds,
 } from "../../lib/plans.ts";
 import { LimitField, PlanFields } from "../plans/PlanFields.tsx";
 
 /** A form that gives a project a plan with exceptions, or limits of its own. */
 export function ProjectLimits({
   account,
+  hasPlans,
   onDone,
   onChange,
 }: {
   account: Account;
+  /** A personal server has no plans, and limits only its projects' share. */
+  hasPlans: boolean;
   onDone: () => void;
   onChange: () => Promise<unknown>;
 }) {
-  const plans = useQuery(PlanService.method.listPlans);
+  const plans = useQuery(PlanService.method.listPlans, {}, { enabled: hasPlans });
   // As it is now, and not as it was when somebody looked last.
   const limits = useQuery(
     PlanService.method.readProjectLimits,
@@ -40,10 +50,10 @@ export function ProjectLimits({
   return (
     <div className="rounded-md border border-line p-3">
       {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
-      {plans.data && limits.data?.limits ? (
+      {(plans.data || !hasPlans) && limits.data?.limits ? (
         <Editor
           account={account}
-          plans={plans.data.plans}
+          plans={hasPlans ? (plans.data?.plans ?? []) : undefined}
           now={limits.data.limits}
           onDone={onDone}
           onChange={onChange}
@@ -63,7 +73,8 @@ function Editor({
   onChange,
 }: {
   account: Account;
-  plans: Plan[];
+  /** Undefined where there are none. */
+  plans: Plan[] | undefined;
   now: Read;
   onDone: () => void;
   onChange: () => Promise<unknown>;
@@ -71,16 +82,25 @@ function Editor({
   const transport = useTransport();
   const [planId, setPlanId] = useState(now.planId);
   // Without a plan, all that the project may have; with one, its exceptions.
-  const [all, setAll] = useState<PlanDraft>(() => planDraft(now.limits));
-  const [exceptions, setExceptions] = useState<PlanDraft>(() =>
-    now.planId ? planDraft(now.limits.filter((l) => l.own)) : {},
-  );
+  const [before] = useState<{ all: PlanDraft; exceptions: PlanDraft }>(() => ({
+    all: planDraft(now.limits),
+    exceptions: now.planId ? planDraft(now.limits.filter((l) => l.own)) : {},
+  }));
+  const [all, setAll] = useState(before.all);
+  const [exceptions, setExceptions] = useState(before.exceptions);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const plan = plans.find((p) => p.id === planId);
+  const plan = plans?.find((p) => p.id === planId);
+  const diskSpace = plan
+    ? (exceptions[LimitKind.DISK_SPACE] ?? planDraft(plan.limits)[LimitKind.DISK_SPACE])
+    : all[LimitKind.DISK_SPACE];
 
   async function save(event: FormEvent) {
     event.preventDefault();
+    if (planId === now.planId && all === before.all && exceptions === before.exceptions) {
+      onDone();
+      return;
+    }
     const parsed = planLimits(plan ? exceptions : all);
     if ("error" in parsed) {
       setError(parsed.error);
@@ -110,23 +130,36 @@ function Editor({
       aria-label={`Limits of ${account.name}`}
       className="flex flex-col gap-4"
     >
-      <SelectField
-        label="Plan"
-        hint={plan ? describePlan(plan) : "What this project may have is said below."}
-        value={planId}
-        onChange={(e) => setPlanId(e.target.value)}
-      >
-        {plans.map((p) => (
-          <option key={p.id} value={p.id}>
-            {p.name}
-          </option>
-        ))}
-        <option value="">Limits of its own</option>
-      </SelectField>
+      {plans && (
+        <SelectField
+          label="Plan"
+          hint={plan ? describePlan(plan) : "What this project may have is said below."}
+          value={planId}
+          onChange={(e) => setPlanId(e.target.value)}
+        >
+          {plans.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+          <option value="">Limits of its own</option>
+        </SelectField>
+      )}
       {plan ? (
         <Exceptions plan={plan} draft={exceptions} onChange={setExceptions} />
       ) : (
-        <PlanFields legend={`What ${account.name} may have`} draft={all} onChange={setAll} />
+        <PlanFields
+          legend={plans ? `What ${account.name} may have` : `New limits for ${account.name}`}
+          kinds={plans ? limitKinds : shareKinds}
+          draft={all}
+          onChange={setAll}
+        />
+      )}
+      {!account.diskLimited && diskSpace && (
+        <p className="text-xs text-fg-muted">
+          Disk limits are off on the server. This one is kept, and holds once they are turned on, on
+          the server’s page.
+        </p>
       )}
       <p className="text-xs text-fg-muted">
         What the project has already stays, also if it is more. {account.nodeName || "The server"}{" "}

@@ -9,14 +9,18 @@ import {
   AccountState,
   HostingService,
   KeepAccountResponseSchema,
+  LimitKind,
   LimitsSchema,
   ListAccountsResponseSchema,
+  PlanService,
+  ReadProjectLimitsResponseSchema,
   RemoveAccountResponseSchema,
-  type UpdateAccountRequest,
-  UpdateAccountResponseSchema,
+  type SetProjectLimitsRequest,
+  SetProjectLimitsResponseSchema,
 } from "@innkeeper/api";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { limitKinds } from "../../lib/plans.ts";
 import { StepUpProvider } from "../StepUp.tsx";
 import { renderWithApi } from "../test-utils.tsx";
 import { AccountList } from "./AccountList.tsx";
@@ -85,17 +89,38 @@ function server(
         onKeep(req.id);
         return create(KeepAccountResponseSchema, {});
       },
-      updateAccount: (req: UpdateAccountRequest) => {
-        onUpdate(req);
-        return create(UpdateAccountResponseSchema, { account: shop });
-      },
       removeAccount: (req) => {
         onRemove(req);
         return create(RemoveAccountResponseSchema, {});
       },
     });
+    // A personal server, which has no plans.
+    service(PlanService, {
+      readProjectLimits: (req) => {
+        const l = accounts.find((a) => a.id === req.projectId)?.limits;
+        const most = new Map([
+          [LimitKind.CPU, BigInt(l?.cpuPercent ?? 0)],
+          [LimitKind.MEMORY, l?.memoryBytes],
+          [LimitKind.PROCESSES, BigInt(l?.processes ?? 0)],
+          [LimitKind.DISK_SPACE, l?.diskBytes || undefined],
+          [LimitKind.SITES, 7n],
+        ]);
+        return create(ReadProjectLimitsResponseSchema, {
+          limits: {
+            limits: limitKinds.map(({ kind }) => ({ kind, own: true, most: most.get(kind) })),
+          },
+        });
+      },
+      setProjectLimits: (req) => {
+        onUpdate(req);
+        return create(SetProjectLimitsResponseSchema, {});
+      },
+    });
   });
 }
+
+const limitsOf = (req: SetProjectLimitsRequest) =>
+  Object.fromEntries(req.limits.map((l) => [l.kind, l.most]));
 
 function renderList(canManage: boolean, onUpdate = vi.fn(), onRemove = vi.fn()) {
   renderFrom(server(onUpdate, onRemove), canManage);
@@ -143,8 +168,11 @@ describe("AccountList", () => {
     const onUpdate = vi.fn();
     renderList(true, onUpdate);
     fireEvent.click(await screen.findByRole("button", { name: "Change the limits of shop" }));
-    const form = screen.getByRole("form", { name: "Limits of shop" });
+    const form = await screen.findByRole("form", { name: "Limits of shop" });
     expect(within(form).getByLabelText("Memory (MiB)")).toHaveValue(1024);
+    // It has no plans, and says nothing of how many sites there may be.
+    expect(within(form).queryByLabelText("Plan")).not.toBeInTheDocument();
+    expect(within(form).queryByLabelText("Sites")).not.toBeInTheDocument();
 
     fireEvent.change(within(form).getByLabelText("CPU (percent)"), { target: { value: "5" } });
     fireEvent.click(within(form).getByRole("button", { name: "Save limits" }));
@@ -153,13 +181,20 @@ describe("AccountList", () => {
 
     fireEvent.change(within(form).getByLabelText("CPU (percent)"), { target: { value: "250" } });
     fireEvent.change(within(form).getByLabelText("Memory (MiB)"), { target: { value: "2048" } });
+    fireEvent.change(within(form).getByLabelText("Disk speed (MB/s)"), { target: { value: "20" } });
     fireEvent.click(within(form).getByRole("button", { name: "Save limits" }));
     await waitFor(() => expect(onUpdate).toHaveBeenCalledTimes(1));
-    const req = onUpdate.mock.calls[0]?.[0] as UpdateAccountRequest;
-    expect(req.id).toBe("a1");
-    expect(req.limits?.cpuPercent).toBe(250);
-    expect(req.limits?.memoryBytes).toBe(2n << 30n);
-    expect(req.limits?.processes).toBe(100);
+    const req = onUpdate.mock.calls[0]?.[0] as SetProjectLimitsRequest;
+    expect([req.projectId, req.planId]).toEqual(["a1", ""]);
+    expect(limitsOf(req)).toMatchObject({
+      [LimitKind.CPU]: 250n,
+      [LimitKind.MEMORY]: 2n << 30n,
+      [LimitKind.PROCESSES]: 100n,
+      [LimitKind.DISK_SPEED]: 20_000_000n,
+      [LimitKind.NETWORK_SPEED]: undefined,
+      // What the form does not show stays.
+      [LimitKind.SITES]: 7n,
+    });
     await waitFor(() => expect(screen.queryByRole("form")).not.toBeInTheDocument());
   });
 
@@ -194,7 +229,7 @@ describe("AccountList", () => {
     expect(names()).toEqual(["shop", "blog"]);
 
     fireEvent.click(screen.getByRole("button", { name: "Change the limits of blog" }));
-    const form = screen.getByRole("form", { name: "Limits of blog" });
+    const form = await screen.findByRole("form", { name: "Limits of blog" });
     const field = within(form).getByLabelText("Disk space (GiB)");
     expect(field).toHaveValue(10);
     expect(within(form).getByText(/Disk limits are off on the server/)).toBeVisible();
@@ -203,15 +238,15 @@ describe("AccountList", () => {
     fireEvent.click(within(form).getByRole("button", { name: "Save limits" }));
     await waitFor(() => expect(onUpdate).toHaveBeenCalledTimes(1));
     // No limit is said, not left out.
-    const req = onUpdate.mock.calls[0]?.[0] as UpdateAccountRequest;
-    expect(req.limits?.diskBytes).toBe(0n);
+    const limits = limitsOf(onUpdate.mock.calls[0]?.[0]);
+    expect(LimitKind.DISK_SPACE in limits && limits[LimitKind.DISK_SPACE]).toBeUndefined();
   });
 
   it("closes the form without a request when nothing changed", async () => {
     const onUpdate = vi.fn();
     renderList(true, onUpdate);
     fireEvent.click(await screen.findByRole("button", { name: "Change the limits of shop" }));
-    fireEvent.click(screen.getByRole("button", { name: "Save limits" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Save limits" }));
     await waitFor(() => expect(screen.queryByRole("form")).not.toBeInTheDocument());
     expect(onUpdate).not.toHaveBeenCalled();
   });

@@ -318,6 +318,19 @@ async function changeLimits(limits: typeof before) {
   await expect(form).toHaveCount(0);
 }
 
+/** Gives the account another plan in the console, or limits of its own. */
+async function setPlan(plan: string, more?: (form: Locator) => Promise<void>) {
+  await page.goto("/console/accounts");
+  await accountItem()
+    .getByRole("button", { name: `Change the limits of ${account}` })
+    .click();
+  const form = page.getByRole("form", { name: `Limits of ${account}` });
+  await form.getByLabel("Plan", { exact: true }).selectOption({ label: plan });
+  await more?.(form);
+  await form.getByRole("button", { name: "Save limits" }).click();
+  await expect(form).toHaveCount(0);
+}
+
 /** Opens a section of a project's page in the panel. */
 async function openProject(section: Section, name = account) {
   await page.goto("/panel");
@@ -736,6 +749,59 @@ test("keeps one project from taking the server from the others", async () => {
   test.setTimeout(6 * 60_000);
   systemCheck("share-visitors", account, uid, phpSite.name, phpSite.domain);
   systemCheck("share-memory", account, uid);
+});
+
+test("gives the project a plan, and holds it to its share", async () => {
+  test.setTimeout(6 * 60_000);
+  const share = { disk: "20", operations: "500", network: "50" };
+  await page.goto("/console/plans");
+  const made = page.getByRole("form", { name: "New plan" });
+  await made.getByLabel("Name", { exact: true }).fill("Held");
+  await made.getByLabel("CPU (percent)").fill("100");
+  await made.getByLabel("Memory (MiB)").fill("512");
+  await made.getByLabel("Processes").fill("200");
+  // As much as there is of what is counted; the project has several sites.
+  for (const free of [
+    "Disk space (GiB)",
+    "Sites",
+    "Domains",
+    "Databases",
+    "Web apps and workers",
+    "Scheduled jobs",
+    "Container apps",
+  ]) {
+    await made.getByLabel(free, { exact: true }).fill("");
+  }
+  await made.getByLabel("Disk speed (MB/s)").fill(share.disk);
+  await made.getByLabel("Disk operations (each second)").fill(share.operations);
+  await made.getByLabel("Network speed (Mbit/s)").fill(share.network);
+  await made.getByLabel("Mail straight to other servers").selectOption({ label: "Not allowed" });
+  await made.getByRole("button", { name: "Create plan" }).click();
+  await expect(page.getByRole("button", { name: "Change Held" })).toBeVisible();
+
+  await setPlan("Held");
+  await expect(accountItem().getByText(/^Plan Held: 1 CPU /)).toBeVisible();
+  if (canCheckSystem) {
+    systemCheck("share-limits", account, uid, share.disk, share.operations, share.network);
+  }
+
+  // Back to limits of its own, and to an open network.
+  await setPlan("Limits of its own", async (form) => {
+    await fillLimits(form, before);
+    for (const free of [
+      "Disk speed (MB/s)",
+      "Disk operations (each second)",
+      "Network speed (Mbit/s)",
+      "PHP requests at once",
+    ]) {
+      await form.getByLabel(free).fill("");
+    }
+    await form.getByLabel("Mail straight to other servers").selectOption({ label: "Allowed" });
+  });
+  await page.goto("/console/plans");
+  await page.getByRole("button", { name: "Remove Held" }).click();
+  await page.getByRole("button", { name: "Remove Held" }).click();
+  await expect(page.getByText("No plans yet")).toBeVisible();
 });
 
 test("keeps one project's PostgreSQL databases away from another's", async () => {
