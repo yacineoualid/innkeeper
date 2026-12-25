@@ -203,7 +203,12 @@ export function planDraft(limits: Pick<Limit, "kind" | "most">[]): PlanDraft {
     const info = limitInfo(l.kind);
     if (!info) continue;
     if (info.choice) out[l.kind] = l.most === 0n ? "no" : "yes";
-    else out[l.kind] = l.most === undefined ? "" : String(Number(l.most) / info.factor);
+    else if (l.most === undefined) out[l.kind] = "";
+    else {
+      const n = Number(l.most) / info.factor;
+      // All the memory of a server is seldom a whole number of MiB.
+      out[l.kind] = String(info.fractions ? n : Math.floor(n));
+    }
   }
   return out;
 }
