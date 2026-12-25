@@ -38,6 +38,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/hosting/database"
 	"github.com/yacineoualid/innkeeper/internal/hosting/installation"
 	"github.com/yacineoualid/innkeeper/internal/hosting/process"
+	"github.com/yacineoualid/innkeeper/internal/hosting/zone"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
 	"github.com/yacineoualid/innkeeper/internal/plans"
@@ -64,6 +65,8 @@ type Config struct {
 	Access auth.Access
 	// Resolver looks up where sites' domains point; nil means the system's.
 	Resolver Resolver
+	// Domains asks the registries where domains lead; nil means over the network.
+	Domains DomainLookup
 	// Keyring seals processes' secrets (ADR-0025); without it, secrets
 	// cannot be set.
 	Keyring *secrets.Keyring
@@ -110,6 +113,10 @@ type Service struct {
 	downloads *downloads.Links[download]
 	// plans says what projects may have (ADR-0035).
 	plans *plans.Service
+	// finds has a place for each domain whose records are looked for.
+	finds chan struct{}
+	// nameServers is what the names of the name servers lead to.
+	nameServers addressesOf
 }
 
 // New returns the service. It tells nodeSvc to delete an account once its
@@ -127,7 +134,10 @@ func New(st *store.Store, nodeSvc *nodes.Service, events Publisher, cfg Config, 
 	}
 	s := &Service{
 		store: st, nodes: nodeSvc, events: events, cfg: cfg, log: log, terms: newTerminalSessions(), tunnels: nodeTunnels(nodeSvc),
-		ask: nodeSvc.Ask, uploads: newUploads(),
+		ask: nodeSvc.Ask, uploads: newUploads(), finds: make(chan struct{}, findsAtOnce),
+	}
+	if s.cfg.Domains == nil {
+		s.cfg.Domains = &zone.Lookup{Allow: s.mayAskAt}
 	}
 	s.plans = plans.New(st, plans.Config{Now: cfg.Now, ProjectChanged: func(ctx context.Context, tx pgx.Tx, project uuid.UUID) error {
 		return s.events.Publish(ctx, tx, jobs.Event{Type: EventAccountChanged, Subject: project.String()})
@@ -139,6 +149,8 @@ func New(st *store.Store, nodeSvc *nodes.Service, events Publisher, cfg Config, 
 	nodeSvc.OnDeleted(database.UserKind, s.databaseUserDeleted)
 	nodeSvc.OnDeleted(process.Kind, s.processDeleted)
 	nodeSvc.OnDeleted(container.Kind, s.containerAppDeleted)
+	nodeSvc.OnDeleted(zone.Kind, s.zoneDeleted)
+	nodeSvc.OnConnect(s.SyncZones)
 	nodeSvc.OnReady(installation.Kind, s.installationFinished)
 	nodeSvc.OnDeleted(installation.Kind, s.installationDeleted)
 	return s
@@ -160,6 +172,7 @@ func (s *Service) Register(server *connect.Server) {
 	hostingv1connect.RegisterCatalogServiceHandler(server, catalogHandler{s})
 	hostingv1connect.RegisterWordPressServiceHandler(server, wordPressHandler{s})
 	hostingv1connect.RegisterPlaceServiceHandler(server, placeHandler{s})
+	hostingv1connect.RegisterZoneServiceHandler(server, zoneHandler{s})
 	s.plans.Register(server)
 }
 
@@ -174,6 +187,8 @@ func (s *Service) Subscribers() []jobs.Subscriber {
 		{Name: "processes-sync", Types: []string{EventProcessChanged}, Handle: s.syncProcess},
 		{Name: "app-installations-sync", Types: []string{EventInstallationChanged}, Handle: s.syncInstallation},
 		{Name: "laravel-processes", Types: []string{EventInstallationChanged}, Handle: s.makeLaravelProcesses},
+		{Name: "zones-sync", Types: []string{EventZoneChanged}, Handle: s.syncZone},
+		{Name: "name-servers", Types: []string{setup.EventChanged}, Handle: s.syncNameServers},
 		{Name: "container-apps-sync", Types: []string{EventContainerAppChanged}, Handle: s.syncContainerApp},
 		// The server's public address names the database tools' host.
 		{Name: "database-tools-sync", Types: []string{setup.EventChanged}, Handle: s.syncAllDatabaseTools},

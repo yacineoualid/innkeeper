@@ -24,6 +24,7 @@ const purposes: Record<RulePurpose, string> = {
   [RulePurpose.SSH]: "SSH",
   [RulePurpose.SITES]: "Your sites",
   [RulePurpose.PANEL]: "This panel",
+  [RulePurpose.DNS]: "Your domains' DNS",
   [RulePurpose.SERVERS]: "Other servers",
 };
 

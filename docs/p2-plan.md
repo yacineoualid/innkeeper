@@ -63,6 +63,8 @@ The design is [ADR-0035](adr/0035-plans-and-a-fair-share.md). It is five pull re
 
 ### 4. DNS (L)
 
+The design is [ADR-0036](adr/0036-dns.md). It is five pull requests after the design: zones on the name server, the section *Domains* with its editor, records and certificates of sites, a second name server with DNSSEC, and the checks as a whole.
+
 - PowerDNS as the server's name server. Its own packages: those of Ubuntu 24.04 are of version 4.8, which [gets no fixes any more](https://doc.powerdns.com/authoritative/appendices/EOL.html).
 - Zones with an editor that knows what is right, templates such as for Google Workspace, import of zone files, a history with undo, and DNSSEC.
 - A domain added to a site gets its records by itself. Domains whose DNS is elsewhere work as today: the panel shows what to add.

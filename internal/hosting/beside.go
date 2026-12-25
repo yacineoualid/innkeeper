@@ -27,7 +27,10 @@ import (
 // On a server without customers all projects are the host's own, and nothing
 // is refused here. The transaction holds the lock of all domains afterwards,
 // so two customers cannot both be first.
-func (s *Service) mayHaveDomain(ctx context.Context, q *db.Queries, a db.HostingAccount, domain string, besideOthers bool) error {
+//
+// forZone says that it is to be a zone, and not a site's domain (ADR-0036,
+// decision 11): both count alike, and one who has the one may have the other.
+func (s *Service) mayHaveDomain(ctx context.Context, q *db.Queries, a db.HostingAccount, domain string, besideOthers, forZone bool) error {
 	p, _ := auth.PrincipalFrom(ctx)
 	staff := p != nil && p.Can(auth.PermProjectsManage)
 	if besideOthers && staff {
@@ -64,7 +67,7 @@ func (s *Service) mayHaveDomain(ctx context.Context, q *db.Queries, a db.Hosting
 	below := false
 	for _, b := range beside {
 		switch {
-		case b.Name == domain && !b.Removed:
+		case b.Name == domain && !b.Removed && b.Zone == forZone:
 			return nil // adding it says that it is taken
 		case b.Above && below:
 			continue
@@ -76,6 +79,8 @@ func (s *Service) mayHaveDomain(ctx context.Context, q *db.Queries, a db.Hosting
 		switch {
 		case b.Above:
 			why = domain + " is below " + b.Name + ", which somebody else has here"
+		case b.Name == domain && !b.Removed:
+			why = domain + " is somebody else's here"
 		case b.Name == domain:
 			why = domain + " belongs to somebody else's project here, which was removed and can come back"
 		}

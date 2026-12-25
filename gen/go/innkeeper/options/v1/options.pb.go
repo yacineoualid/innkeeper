@@ -120,6 +120,8 @@ const (
 	Names_NAMES_CUSTOMER Names = 13
 	// An invitation, to a customer or to one project.
 	Names_NAMES_INVITATION Names = 14
+	// A zone of a project: a domain whose DNS is here.
+	Names_NAMES_ZONE Names = 15
 )
 
 // Enum value maps for Names.
@@ -140,6 +142,7 @@ var (
 		12: "NAMES_STAFF",
 		13: "NAMES_CUSTOMER",
 		14: "NAMES_INVITATION",
+		15: "NAMES_ZONE",
 	}
 	Names_value = map[string]int32{
 		"NAMES_UNSPECIFIED":   0,
@@ -157,6 +160,7 @@ var (
 		"NAMES_STAFF":         12,
 		"NAMES_CUSTOMER":      13,
 		"NAMES_INVITATION":    14,
+		"NAMES_ZONE":          15,
 	}
 )
 
@@ -368,7 +372,7 @@ const file_innkeeper_options_v1_options_proto_rawDesc = "" +
 	"\x12ACCESS_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10ACCESS_SIGNED_IN\x10\x01\x12\x11\n" +
 	"\rACCESS_PUBLIC\x10\x02\x12\x0f\n" +
-	"\vACCESS_NODE\x10\x03*\xab\x02\n" +
+	"\vACCESS_NODE\x10\x03*\xbb\x02\n" +
 	"\x05Names\x12\x15\n" +
 	"\x11NAMES_UNSPECIFIED\x10\x00\x12\x11\n" +
 	"\rNAMES_PROJECT\x10\x01\x12\x0e\n" +
@@ -387,7 +391,9 @@ const file_innkeeper_options_v1_options_proto_rawDesc = "" +
 	"\fNAMES_PUBLIC\x10\v\x12\x0f\n" +
 	"\vNAMES_STAFF\x10\f\x12\x12\n" +
 	"\x0eNAMES_CUSTOMER\x10\r\x12\x14\n" +
-	"\x10NAMES_INVITATION\x10\x0e:V\n" +
+	"\x10NAMES_INVITATION\x10\x0e\x12\x0e\n" +
+	"\n" +
+	"NAMES_ZONE\x10\x0f:V\n" +
 	"\x06access\x12\x1e.google.protobuf.MethodOptions\x18\xb9\x8e\x03 \x01(\x0e2\x1c.innkeeper.options.v1.AccessR\x06access:@\n" +
 	"\n" +
 	"permission\x12\x1e.google.protobuf.MethodOptions\x18\xba\x8e\x03 \x01(\tR\n" +

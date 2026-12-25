@@ -26,6 +26,10 @@ type CleanupArgs struct{}
 
 func (CleanupArgs) Kind() string { return "cleanup" }
 
+// zonesKept is for how long a removed zone is known, so that its domain goes on
+// being its owner's (ADR-0036, decision 13).
+const zonesKept = 30 * 24 * time.Hour
+
 // CleanupResult counts the rows that housekeeping deleted.
 type CleanupResult struct {
 	Ceremonies     int64 `json:"ceremonies"`
@@ -34,6 +38,7 @@ type CleanupResult struct {
 	Invitations    int64 `json:"invitations"`
 	RecoveryTokens int64 `json:"recovery_tokens"`
 	JoinTokens     int64 `json:"join_tokens"`
+	Zones          int64 `json:"zones"`
 }
 
 // Cleanup deletes expired sign-in attempts at once, and sessions and links
@@ -58,7 +63,10 @@ func Cleanup(ctx context.Context, st *store.Store, now time.Time) (CleanupResult
 		if r.RecoveryTokens, err = q.CleanupRecoveryTokens(ctx, before); err != nil {
 			return err
 		}
-		r.JoinTokens, err = q.CleanupJoinTokens(ctx, before)
+		if r.JoinTokens, err = q.CleanupJoinTokens(ctx, before); err != nil {
+			return err
+		}
+		r.Zones, err = q.CleanupZones(ctx, now.Add(-zonesKept))
 		return err
 	})
 	if err != nil {
@@ -79,7 +87,7 @@ func (w *cleanupWorker) Work(ctx context.Context, _ *river.Job[CleanupArgs]) err
 	}
 	w.runner.log.InfoContext(ctx, "housekeeping done",
 		"ceremonies", r.Ceremonies, "sessions", r.Sessions, "setup_tokens", r.SetupTokens,
-		"invitations", r.Invitations, "recovery_tokens", r.RecoveryTokens, "join_tokens", r.JoinTokens)
+		"invitations", r.Invitations, "recovery_tokens", r.RecoveryTokens, "join_tokens", r.JoinTokens, "zones", r.Zones)
 	// The Jobs page shows what each run removed.
 	return river.RecordOutput(ctx, r)
 }

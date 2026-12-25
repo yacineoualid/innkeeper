@@ -20,6 +20,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/hosting/database"
 	"github.com/yacineoualid/innkeeper/internal/hosting/process"
 	"github.com/yacineoualid/innkeeper/internal/hosting/site"
+	"github.com/yacineoualid/innkeeper/internal/hosting/zone"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -29,7 +30,7 @@ func (h *harness) confirmAll() {
 	h.t.Helper()
 	deleted := map[string]nodes.DeletedFunc{
 		nodes.KindAccount: h.svc.accountDeleted, database.Kind: h.svc.databaseDeleted, database.UserKind: h.svc.databaseUserDeleted,
-		process.Kind: h.svc.processDeleted, container.Kind: h.svc.containerAppDeleted,
+		process.Kind: h.svc.processDeleted, container.Kind: h.svc.containerAppDeleted, zone.Kind: h.svc.zoneDeleted,
 		site.Kind: func(context.Context, *db.Queries, uuid.UUID, time.Time) error { return nil },
 	}
 	rows, err := h.st.Pool().Query(bg, "DELETE FROM node_objects WHERE deleted RETURNING kind, object_id")

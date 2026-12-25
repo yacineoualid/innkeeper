@@ -201,3 +201,20 @@ With 4 connections, the other's 12 programs without one kept knocking, which cos
 | New connections in 5 seconds, limited to 100 a second after the first 200 | 699 | 699 |
 
 Not tried: more than 4 processors, 200 projects (slice 11), disks behind LVM or software RAID, and MariaDB's own packages, which Innkeeper installs in version 11.
+
+**With everything in place**, 2026-12-25: one page of a project, asked for again and again while its neighbour does its worst (`share.sh share-neighbours`): the time in the middle, and the longest. GitHub's machines have 2 processors.
+
+| | Ubuntu | At most | AlmaLinux | At most |
+|---|---|---|---|---|
+| Alone | 9.5 ms | | 8.9 ms | |
+| 32 busy programs | 12.6 ms | | 9.1 ms | 21 ms |
+| Programs that want all the memory | 11.1 ms | | 9.1 ms | 13 ms |
+| A program that makes copies of itself | 16.3 ms | | 9.7 ms | 18 ms |
+| A big file | 10.7 ms | 1,532 ms | 9.6 ms | 26 ms |
+| Many small files | 11.0 ms | 684 ms | 9.4 ms | 19 ms |
+| 200 visitors of a slow page | 11.2 ms | | 8.5 ms | 13 ms |
+| Four long questions to MariaDB | 15.0 ms | | 8.6 ms | 16 ms |
+| Four long questions to PostgreSQL | 14.0 ms | | 11.2 ms | 16 ms |
+| A flood of connections | 13.4 ms | | 10.0 ms | 17 ms |
+
+Nobody noticed a neighbour, but for a single page on Ubuntu: it waited 1.5 seconds for the disk while the big file was written.

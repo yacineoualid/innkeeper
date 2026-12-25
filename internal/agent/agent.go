@@ -40,6 +40,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/hosting/installation"
 	"github.com/yacineoualid/innkeeper/internal/hosting/process"
 	"github.com/yacineoualid/innkeeper/internal/hosting/site"
+	"github.com/yacineoualid/innkeeper/internal/hosting/zone"
 	"github.com/yacineoualid/innkeeper/internal/pki"
 	"github.com/yacineoualid/innkeeper/internal/version"
 )
@@ -132,6 +133,7 @@ func New(cfg Config, log *slog.Logger) *Agent {
 			FirewallKind:      fw,
 			GuardKind:         newGuard(fw.sshPorts),
 			QuotasKind:        disks,
+			zone.Kind:         newZones(),
 		}
 	}
 	if cfg.ResyncInterval == 0 {

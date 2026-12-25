@@ -72,6 +72,8 @@ enum Names {
   NAMES_CUSTOMER = 13;
   // An invitation, to a customer or to one project.
   NAMES_INVITATION = 14;
+  // A zone of a project: a domain whose DNS is here.
+  NAMES_ZONE = 15;
 }
 
 extend google.protobuf.FieldOptions {
