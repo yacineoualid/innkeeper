@@ -64,8 +64,21 @@ service ZoneService {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "hosting.read";
   }
+  // SignZone signs a zone (DNSSEC), with a key that Innkeeper makes. Nothing
+  // changes for anybody until the registry knows of the key (Dnssec.ds). It also
+  // takes back an UnsignZone that is not over yet.
+  rpc SignZone(SignZoneRequest) returns (SignZoneResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // UnsignZone takes the signatures away again: at once if the registry never
+  // knew of them, and otherwise two days after it has forgotten them.
+  rpc UnsignZone(UnsignZoneRequest) returns (UnsignZoneResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
   // RemoveZone removes a zone. While the domain leads here, nobody else can add
-  // it for 30 days.
+  // it for 30 days. FailedPrecondition if it leads here and the registry says
+  // that it is signed: nobody would find it for days, wherever it goes.
   rpc RemoveZone(RemoveZoneRequest) returns (RemoveZoneResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
     option (innkeeper.options.v1.step_up) = true;
@@ -120,6 +133,42 @@ message Zone {
   // Whether the registry says that the domain is signed (DNSSEC). As long as it
   // is not signed here with the same key, nobody finds a domain that leads here.
   bool registry_signed = 13;
+  Dnssec dnssec = 14;
+}
+
+// DnssecState says how far it is with a domain's signatures.
+enum DnssecState {
+  DNSSEC_STATE_UNSPECIFIED = 0;
+  // The zone is not signed, and the registry knows of no key.
+  DNSSEC_STATE_OFF = 1;
+  // It is signed, and the registry does not know of the key yet.
+  DNSSEC_STATE_WAITING = 2;
+  // The registry knows of the key.
+  DNSSEC_STATE_PROTECTED = 3;
+  // The registry knows of other keys only, or of one although the zone is not
+  // signed. If the domain leads here, large parts of the internet do not find it.
+  DNSSEC_STATE_WRONG = 4;
+  // The signatures go once the registry has forgotten the key.
+  DNSSEC_STATE_LEAVING = 5;
+}
+
+// Dnssec is a domain's signing.
+message Dnssec {
+  DnssecState state = 1;
+  // What the registrar has to know of the key: one field for each, and the whole
+  // DS record.
+  uint32 key_tag = 2;
+  uint32 algorithm = 3;
+  uint32 digest_type = 4;
+  string digest = 5;
+  string ds = 6;
+  // The DNSKEY record's data, which some registrars ask for in its place.
+  string dnskey = 7;
+  // The DS records that the registry has.
+  repeated string registry = 8;
+  // While it leaves: from when on the zone can do without signatures, once the
+  // registry has forgotten the key.
+  google.protobuf.Timestamp safe_at = 9;
 }
 
 // Record is one record of a zone.
@@ -300,6 +349,22 @@ message GetZoneVersionRequest {
 
 message GetZoneVersionResponse {
   repeated Record records = 1;
+}
+
+message SignZoneRequest {
+  string zone_id = 1 [(innkeeper.options.v1.names) = NAMES_ZONE];
+}
+
+message SignZoneResponse {
+  Zone zone = 1;
+}
+
+message UnsignZoneRequest {
+  string zone_id = 1 [(innkeeper.options.v1.names) = NAMES_ZONE];
+}
+
+message UnsignZoneResponse {
+  Zone zone = 1;
 }
 
 message RemoveZoneRequest {

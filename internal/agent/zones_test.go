@@ -22,6 +22,7 @@ type fakeNameServer struct {
 	installed, runs, changed bool
 	fail                     error
 	zones                    map[string][]powerdns.RRSet
+	last                     powerdns.Zone
 }
 
 func (f *fakeNameServer) Installed() bool { return f.installed }
@@ -37,8 +38,8 @@ func (f *fakeNameServer) Ensure(context.Context) error {
 
 func (f *fakeNameServer) Stop(context.Context) error { f.runs = false; return nil }
 
-func (f *fakeNameServer) ApplyZone(_ context.Context, name string, want []powerdns.RRSet) error {
-	f.zones[name] = want
+func (f *fakeNameServer) ApplyZone(_ context.Context, z powerdns.Zone) error {
+	f.zones[z.Name], f.last = z.Records, z
 	return nil
 }
 
@@ -103,6 +104,13 @@ func TestZones(t *testing.T) {
 	expect("another", z.Apply(bg, two), isReady, "")
 	if got := server.zones["example.com"]; len(got) != 1 || got[0].Name != "www.example.com." || got[0].TTL != 60 || got[0].Contents[0] != "192.0.2.1" || loads != 1 || !strings.Contains(rules, "udp dport 53") {
 		t.Errorf("the name server has %+v; rules loaded %d times:\n%s", server.zones, loads, rules)
+	}
+	signed := zoneObj("z1", "example.com", a)
+	signed.GetZone().Key = &agentv1.ZoneKey{Dnskey: "257 3 13 AAAA", Private: &agentv1.SealedValue{Value: "secret"}, Leaving: true}
+	signed.GetZone().Copies = []*agentv1.ZoneCopy{{KeyName: "k1", Secret: &agentv1.SealedValue{Value: "c2VjcmV0"}, Notify: []string{"198.51.100.1"}}}
+	expect("a signed one that is copied", z.Apply(bg, signed), isReady, "")
+	if l := server.last; l.Key == nil || *l.Key != (powerdns.Key{DNSKEY: "257 3 13 AAAA", Private: "secret", Leaving: true}) || len(l.Copies) != 1 || l.Copies[0].Secret != "c2VjcmV0" || l.Copies[0].Notify[0] != "198.51.100.1" {
+		t.Errorf("the name server got %+v", l)
 	}
 	for _, bad := range []*agentv1.DesiredObject{
 		zoneObj("z3", ""), zoneObj("z3", "Example.net"), zoneObj("z3", "com"),

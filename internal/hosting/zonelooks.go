@@ -19,7 +19,6 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/hosting/zone"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
-	"github.com/yacineoualid/innkeeper/internal/setup"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -58,24 +57,6 @@ const (
 	findTimeout = 25 * time.Second
 )
 
-// ownServers is what tells the installation's name servers from others.
-type ownServers struct {
-	names     []string
-	addresses []netip.Addr
-}
-
-func readOwnServers(ctx context.Context, q *db.Queries) (ownServers, error) {
-	names, err := setup.NameServers(ctx, q)
-	if err != nil {
-		return ownServers{}, err
-	}
-	if len(names) == 0 {
-		return ownServers{}, errNoNameServers
-	}
-	addresses, err := publicAddresses(ctx, q)
-	return ownServers{names, addresses}, err
-}
-
 // own reports whether a name server is one of the installation's, by its name or
 // by its address: somebody may have given it another name of their own.
 func (s *Service) own(ctx context.Context, by ownServers, server string) bool {
@@ -112,14 +93,18 @@ func (s *Service) delegation(ctx context.Context, q *db.Queries, name string) (z
 // reaches, and in a network of one's own, where the installation's own address
 // is private, others there as well.
 func (s *Service) mayAskAt(a netip.Addr) bool {
+	ctx, cancel := context.WithTimeout(context.Background(), dnsTimeout)
+	defer cancel()
+	return s.reachable(ctx, a)
+}
+
+func (s *Service) reachable(ctx context.Context, a netip.Addr) bool {
 	if zone.Public(a) {
 		return true
 	}
 	if !a.IsPrivate() {
 		return false
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), dnsTimeout)
-	defer cancel()
 	own, err := publicAddresses(ctx, s.store.Queries())
 	return err == nil && slices.ContainsFunc(own, netip.Addr.IsPrivate)
 }
@@ -149,7 +134,10 @@ func (s *Service) lookAtZone(ctx context.Context, id uuid.UUID, name, before str
 		n, err := q.ZoneLookedAt(ctx, db.ZoneLookedAtParams{
 			ID: id, Leads: leads, FoundServers: nonNil(d.Servers), FoundSigners: nonNil(d.Signers), Now: s.cfg.Now(),
 		})
-		if err != nil || n == 0 || leads == before {
+		if err != nil || n == 0 {
+			return err
+		}
+		if err := s.endSigning(ctx, tx, q, id); err != nil || leads == before {
 			return err
 		}
 		return s.events.Publish(ctx, tx, jobs.Event{Type: EventZoneLeads, Subject: id.String()})
@@ -173,6 +161,10 @@ func (s *Service) watchZones(ctx context.Context) {
 			return
 		case <-t.C:
 		case <-s.newZone:
+		}
+		// Servers come and go, and get other addresses.
+		if err := s.refreshNameServers(ctx); err != nil && ctx.Err() == nil {
+			s.log.WarnContext(ctx, "could not look at the name servers", "error", err)
 		}
 		if err := s.lookAtZones(ctx); err != nil && ctx.Err() == nil {
 			s.log.WarnContext(ctx, "could not look where the zones' domains lead", "error", err)
@@ -340,7 +332,7 @@ func (h zoneHandler) WriteZoneFile(ctx context.Context, req *hostingv1.WriteZone
 		records = append(records, about.leadHere(z.Name, n.Name)...)
 	}
 	records = slices.Concat(records, about.glue(z.Name, records))
-	return &hostingv1.WriteZoneFileResponse{File: zone.WriteFile(z.Name, records, zone.Servers{Names: about.names}, uint32(z.Serial))}, nil //nolint:gosec // bounded by the database
+	return &hostingv1.WriteZoneFileResponse{File: zone.WriteFile(z.Name, records, zone.Servers{Names: about.all()}, uint32(z.Serial))}, nil //nolint:gosec // bounded by the database
 }
 
 // withUse adds to a zone's message what the registry said.

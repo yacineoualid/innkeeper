@@ -23,6 +23,7 @@ import (
 	monitorv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/monitor/v1"
 	nodev1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/node/v1"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/hosting/zone"
 	"github.com/yacineoualid/innkeeper/internal/notices"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -751,4 +752,48 @@ func TestWatchdog(t *testing.T) {
 	call("it could not be reached")
 	set("http://no-such-name.invalid/ping/secret")
 	call("its name could not be looked up")
+}
+
+// TestSignatureAlert: the registry has another key for a domain than it is signed
+// with, so that many do not find it (ADR-0036, decision 24).
+func TestSignatureAlert(t *testing.T) {
+	w := newWatched(t)
+	key, err := zone.NewKey("shop.example")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ds, err := zone.SignerOf("shop.example", key.Public)
+	if err != nil {
+		t.Fatal(err)
+	}
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		if _, err := w.st.Pool().Exec(bg, sql, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	id := uuid.New()
+	exec(`INSERT INTO zones (id, account_id, name, serial, leads, signing, created_at, updated_at) VALUES ($1, $2, 'shop.example', 1, 'used', 'on', now(), now())`, id, w.account)
+	exec(`INSERT INTO zone_keys (zone_id, dnskey, private, created_at) VALUES ($1, $2, '\x00', now())`, id, key.Public)
+	registry := func(ds ...string) {
+		t.Helper()
+		exec(`UPDATE zones SET found_signers = COALESCE($2, '{}'::text[]) WHERE id = $1`, id, ds)
+		w.minutes(2)
+	}
+	registry([]string{}...)
+	w.want("the registry knows of no key")
+	registry("4711 13 2 ABAB", ds.String())
+	w.want("one of the keys fits")
+	w.emails = nil
+	registry("4711 13 2 ABAB")
+	w.want("another key", "Large parts of the internet do not find the domain shop.example: the registry has another key for it (DNSSEC) than it is signed with.")
+	if len(w.emails) != 1 || !strings.Contains(w.emails[0].text, "What helps with a key (DNSSEC)") || !strings.Contains(w.emails[0].text, "/panel/projects/"+w.account.String()+"/domains\n") {
+		t.Errorf("emails %+v", w.emails)
+	}
+	exec(`UPDATE zones SET signing = '' WHERE id = $1`, id)
+	w.minutes(1)
+	w.want("not signed", "Large parts of the internet do not find the domain shop.example: the registry says that it is signed (DNSSEC), and it is not.")
+	exec(`UPDATE zones SET leads = 'no_longer' WHERE id = $1`, id)
+	w.minutes(1)
+	w.want("it leads elsewhere")
 }

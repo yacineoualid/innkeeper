@@ -202,7 +202,7 @@ func TestEnsureElsewhere(t *testing.T) {
 func TestZones(t *testing.T) {
 	s, _ := testServer(t, noble)
 	var asks []string
-	have := `{"name": "example.com.", "rrsets": [
+	have := `{"name": "example.com.", "kind": "Native", "rrsets": [
 		{"name": "example.com.", "type": "SOA", "ttl": 3600, "records": [{"content": "ns1.host.example. hostmaster.example.com. 7 10800 3600 1209600 3600"}]},
 		{"name": "example.com.", "type": "NS", "ttl": 3600, "records": [{"content": "ns2.host.example."}, {"content": "ns1.host.example."}]},
 		{"name": "h.example.com.", "type": "HTTPS", "ttl": 60, "records": [{"content": "1 . alpn=h2,h3 port=8443"}]},
@@ -233,11 +233,11 @@ func TestZones(t *testing.T) {
 	tlsa := RRSet{"_25._tcp.example.com.", "TLSA", 60, []string{"3 1 1 ABAB"}}
 	old := RRSet{"old.example.com.", "A", 60, []string{"192.0.2.1"}}
 
-	if err := s.ApplyZone(t.Context(), "example.com", []RRSet{soa, ns, https, tlsa, old}); err != nil || did() != "GET /zones/example.com." {
+	if err := s.ApplyZone(t.Context(), Zone{Name: "example.com", Records: []RRSet{soa, ns, https, tlsa, old}}); err != nil || did() != "GET /zones/example.com." {
 		t.Errorf("a zone that is as it should be: %v", err)
 	}
 	soa.Contents = []string{strings.Replace(soa.Contents[0], " 7 ", " 8 ", 1)}
-	if err := s.ApplyZone(t.Context(), "example.com", []RRSet{soa, ns, https, tlsa, {"new.example.com.", "AAAA", 60, []string{"2001:db8::1"}}}); err != nil {
+	if err := s.ApplyZone(t.Context(), Zone{Name: "example.com", Records: []RRSet{soa, ns, https, tlsa, {"new.example.com.", "AAAA", 60, []string{"2001:db8::1"}}}}); err != nil {
 		t.Fatal(err)
 	}
 	if got, want := did(), `GET /zones/example.com.
@@ -248,10 +248,10 @@ PATCH /zones/example.com. {"rrsets":[`+
 		t.Errorf("a change asks\n%s\nwant\n%s", got, want)
 	}
 	have = ""
-	if err := s.ApplyZone(t.Context(), "example.com", []RRSet{old}); err != nil {
+	if err := s.ApplyZone(t.Context(), Zone{Name: "example.com", Records: []RRSet{old}}); err != nil {
 		t.Fatal(err)
 	}
-	if got := did(); !strings.Contains(got, `POST /zones?rrsets=false {"name":"example.com.","kind":"Native","nameservers":[],"soa_edit":"","soa_edit_api":"","rrsets":[{"name":"old.example.com."`) || !strings.HasSuffix(got, "\nPUT /cache/flush?domain=example.com.") {
+	if got := did(); !strings.Contains(got, `POST /zones?rrsets=false {"name":"example.com.","kind":"Native","nameservers":[],"soa_edit":"","soa_edit_api":"","api_rectify":false,"master_tsig_key_ids":[],"rrsets":[{"name":"old.example.com."`) || !strings.HasSuffix(got, "\nPUT /cache/flush?domain=example.com.") {
 		t.Errorf("a new zone asks\n%s", got)
 	}
 	fail = &refused{http.StatusNotFound, "Not Found"}

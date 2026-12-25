@@ -359,6 +359,7 @@ func TestFullProject(t *testing.T) {
 		"OpenDatabaseTool":   "a way into databases that are there",
 		"OpenLockedSite":     "a way into a site that is there",
 		"UpgradeCatalogApp":  "an app that is there, in a newer version",
+		"AddCopy":            "a name server elsewhere, which is the host's",
 	}
 	var known []string
 	for _, c := range calls {

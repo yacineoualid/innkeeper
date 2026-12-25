@@ -17,6 +17,16 @@
 #   dns.sh dns-certificate NAME UID HOST SUBJECT TEXT
 #       a visitor from the other network opens https://HOST/: the certificate is
 #       for SUBJECT, and the page has TEXT
+#   dns.sh dns-signed NAME UID DOMAIN
+#       the registry gets the key that the zone itself says it has (CDS), as that of
+#       .ch does, and what the server says is checked as a resolver does
+#   dns.sh dns-unsigned NAME UID DOMAIN
+#       the DS record is removed at the registrar
+#   dns.sh dns-copy NAME UID DOMAIN KEY ALGORITHM SECRET
+#       a name server of another make (NSD) copies the domain with this key, at
+#       198.18.53.90 in the other network, and another one without a key does not
+#   dns.sh dns-copied NAME UID DOMAIN
+#       a change is at the copy within half a minute, with its signatures
 #   dns.sh dns-attacks NAME UID DOMAIN
 #       another network gets no copy of a zone, no other domain and no version, and
 #       the project's user no way to the name server's socket, files and settings
@@ -36,8 +46,8 @@ here=$(cd "$(dirname "$0")" && pwd)
 state=/var/tmp/ik-server-checks/dns
 pebble_root=/var/tmp/ik-server-checks/acme/root.pem
 # The server, as setup has it, and in the network beside it: the registry, the
-# old provider, a visitor, and the one in whose name others ask.
-server=192.0.2.10 gateway=198.18.53.1 registry=198.18.53.54 provider=198.18.53.55 visitor=198.18.53.80 victim=198.18.60
+# old provider, a visitor, a name server that copies, and the one in whose name others ask.
+server=192.0.2.10 gateway=198.18.53.1 registry=198.18.53.54 provider=198.18.53.55 visitor=198.18.53.80 copy=198.18.53.90 victim=198.18.60
 resolver=127.0.0.253
 resolved=/etc/systemd/resolved.conf.d/ik-dns-checks.conf
 failures=0
@@ -52,7 +62,7 @@ die() {
 	exit 2
 }
 usage() {
-	sed -n '7,31p' "$0" >&2
+	sed -n '7,41p' "$0" >&2
 	exit 2
 }
 
@@ -113,7 +123,7 @@ dns_world() {
 	ip addr add "$server/32" dev ikdns0
 	ip link set ikdns0 up
 	ip -n ikdns link set lo up
-	for a in "$registry" "$provider" "$visitor"; do ip -n ikdns addr add "$a/24" dev world; done
+	for a in "$registry" "$provider" "$visitor" "$copy"; do ip -n ikdns addr add "$a/24" dev world; done
 	for n in 1 2 3 4; do ip -n ikdns addr add "$victim.$n/24" dev world; done
 	ip -n ikdns link set world up
 	ip -n ikdns route add default via "$gateway"
@@ -179,6 +189,96 @@ dns_certificate() {
 	if within 180 look; then ok "$host answers, with a certificate for $subject"; else fail "$host: ${got:0:300}, want a certificate for $subject and \"$text\""; fi
 	gone() { got=$(asked TXT "_acme-challenge.${subject#\*.}") && [[ -z $got ]]; }
 	if within 30 gone; then ok "the record for the certificate authority is gone"; else fail "the record for the certificate authority is still there: $got"; fi
+}
+
+# believed ADDRESS NAME TYPE: what a resolver makes of an answer that knows only the
+# domain's key, such as "fully validated".
+believed() {
+	outside delv -a "$state/anchor" "+root=$domain" "@$1" "$2" "$3" 2>&1 | grep -m 1 '^; ' || true
+}
+
+validates() {
+	local at=$1 n got
+	for n in "$domain SOA" "www.$domain A" "nobody.shop.$domain A" "_none._tcp.$domain MX"; do
+		got=$(believed "$at" "${n% *}" "${n#* }")
+		if [[ $got == *"fully validated"* && $got != *unsigned* ]]; then ok "a resolver believes $at about $n"; else fail "a resolver on $n from $at: ${got:-no signature}"; fi
+	done
+}
+
+dns_signed() {
+	(($# == 1)) || usage
+	local domain=$1 cds key
+	has() { cds=$(asked CDS "$domain") && [[ $cds == [0-9]*" 13 2 "* ]]; }
+	within 60 has || die "$domain does not say which key it has: $(asked CDS "$domain")"
+	# dig writes long hashes in parts.
+	read -r tag algorithm digest hash <<<"$cds"
+	sed -i "/^signed $domain /d" "$state/world"
+	echo "signed $domain $tag $algorithm $digest ${hash// /}" >>"$state/world"
+	key=$(asked DNSKEY "$domain")
+	read -r flags protocol algorithm public <<<"$key"
+	echo "trust-anchors { \"$domain.\" static-key $flags $protocol $algorithm \"${public// /}\"; };" >"$state/anchor"
+	if [[ $(wc -l <<<"$key") == 1 && $flags == 257 ]]; then ok "$domain has one key, which the registry knows now: $tag"; else fail "the keys of $domain: $key"; fi
+	validates "$server"
+}
+
+dns_unsigned() {
+	(($# == 1)) || usage
+	sed -i "/^signed $1 /d" "$state/world"
+	ok "the registry has no key for $1 any more"
+}
+
+dns_copy() {
+	(($# == 4)) || usage
+	local domain=$1 dir=$state/nsd got
+	command -v nsd >/dev/null || {
+		# It would take port 53 as soon as it is installed.
+		systemctl mask nsd.service >/dev/null 2>&1
+		if command -v apt-get >/dev/null; then
+			DEBIAN_FRONTEND=noninteractive apt-get install -yq nsd >/dev/null 2>&1
+		else dnf install -yq nsd >/dev/null 2>&1; fi
+	}
+	mkdir -p "$dir"
+	cat >"$dir/nsd.conf" <<-C
+		server:
+		  ip-address: $copy
+		  username: ""
+		  chroot: ""
+		  zonesdir: "$dir"
+		  pidfile: "$dir/pid"
+		  xfrdfile: "$dir/xfrd.state"
+		  zonelistfile: "$dir/zone.list"
+		  xfrdir: "$dir"
+		  logfile: "$dir/log"
+		  verbosity: 1
+		remote-control:
+		  control-enable: no
+		key:
+		  name: "$2"
+		  algorithm: $3
+		  secret: "$4"
+		zone:
+		  name: "$domain"
+		  zonefile: "$domain.zone"
+		  allow-notify: 0.0.0.0/0 $2
+		  request-xfr: AXFR $server $2
+	C
+	setsid ip netns exec ikdns nsd -d -c "$dir/nsd.conf" >"$dir/out" 2>&1 </dev/null &
+	echo $! >"$state/nsd.pid"
+	same() { got=$(outside dig +short +time=2 +tries=1 "@$copy" "$domain" SOA) && [[ $got == *hostmaster* && $got == "$(asked SOA "$domain")" ]]; }
+	if within 60 same; then ok "another make of name server has a copy of $domain"; else fail "the copy of $domain: ${got:-nothing}; $(tail -3 "$dir/log" | xargs)"; fi
+	validates "$copy"
+	got=$(outside dig +time=3 +tries=1 -b "$copy" "@$server" "$domain" AXFR 2>&1 || true)
+	if [[ $got == *"Transfer failed"* ]]; then ok "without the key, it gets none"; else fail "a copy without the key: ${got:0:300}"; fi
+}
+
+dns_copied() {
+	(($# == 1)) || usage
+	local domain=$1 got want
+	same() {
+		want=$(asked SOA "$domain") && got=$(outside dig +short +time=2 +tries=1 "@$copy" "$domain" SOA) && [[ $got == *hostmaster* && $got == "$want" ]]
+	}
+	if within 30 same; then ok "the copy has the newest version"; else fail "the copy has ${got:-nothing}, want $want"; fi
+	validates "$copy"
 }
 
 dns_attacks() {
@@ -247,16 +347,16 @@ dns_flood() {
 
 dns_lost() {
 	(($# == 1)) || usage
-	local before got
-	before=$(asked SOA "$1")
+	local before keys got
+	before=$(asked SOA "$1") keys=$(asked DNSKEY "$1")
 	systemctl stop pdns.service
 	mkdir -p "$state/lost"
 	mv /var/lib/pdns/innkeeper.lmdb* "$state/lost/"
 	systemctl start pdns.service
 	got=$(asked SOA "$1")
 	if [[ $got != "$before" ]]; then ok "without its files, the name server knows nothing of $1"; else fail "the name server still answers for $1"; fi
-	is() { [[ $(asked SOA "$1") == "$before" ]]; }
-	if within 150 is "$1"; then ok "the zones are there again, as they were"; else fail "the name server says of $1: $(asked SOA "$1"), want $before"; fi
+	is() { [[ $(asked SOA "$1") == "$before" && $(asked DNSKEY "$1") == "$keys" ]]; }
+	if within 150 is "$1"; then ok "the zones are there again, as they were${keys:+, signed with the same key}"; else fail "the name server says of $1: $(asked SOA "$1"), want $before"; fi
 }
 
 dns_end() {
@@ -267,7 +367,7 @@ dns_end() {
 	elif [[ -e $state/resolv.conf ]]; then
 		cat "$state/resolv.conf" >/etc/resolv.conf
 	fi
-	for p in others resolver; do
+	for p in others resolver nsd; do
 		if [[ -e $state/$p.pid ]]; then kill "$(cat "$state/$p.pid")" 2>/dev/null || true; fi
 	done
 	ip link del ikdns0 2>/dev/null || true
@@ -283,6 +383,10 @@ dns-world) dns_world ;;
 dns-lead) dns_lead "$@" ;;
 dns-answers) dns_answers "$@" ;;
 dns-certificate) dns_certificate "$@" ;;
+dns-signed) dns_signed "$@" ;;
+dns-unsigned) dns_unsigned "$@" ;;
+dns-copy) dns_copy "$@" ;;
+dns-copied) dns_copied "$@" ;;
 dns-attacks) dns_attacks "$@" ;;
 dns-flood) dns_flood "$@" ;;
 dns-lost) dns_lost "$@" ;;

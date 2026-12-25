@@ -47,6 +47,10 @@ const (
 	ZoneServiceListZoneVersionsProcedure = "/innkeeper.hosting.v1.ZoneService/ListZoneVersions"
 	// ZoneServiceGetZoneVersionProcedure is the procedure name of the ZoneService's GetZoneVersion RPC.
 	ZoneServiceGetZoneVersionProcedure = "/innkeeper.hosting.v1.ZoneService/GetZoneVersion"
+	// ZoneServiceSignZoneProcedure is the procedure name of the ZoneService's SignZone RPC.
+	ZoneServiceSignZoneProcedure = "/innkeeper.hosting.v1.ZoneService/SignZone"
+	// ZoneServiceUnsignZoneProcedure is the procedure name of the ZoneService's UnsignZone RPC.
+	ZoneServiceUnsignZoneProcedure = "/innkeeper.hosting.v1.ZoneService/UnsignZone"
 	// ZoneServiceRemoveZoneProcedure is the procedure name of the ZoneService's RemoveZone RPC.
 	ZoneServiceRemoveZoneProcedure = "/innkeeper.hosting.v1.ZoneService/RemoveZone"
 )
@@ -128,6 +132,20 @@ var (
 			IdempotencyLevel: connect.IdempotencyNoSideEffects,
 		}
 	})
+	zoneServiceSignZoneSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_zones_proto.Services().ByName("ZoneService").Methods().ByName("SignZone"),
+			Procedure:  ZoneServiceSignZoneProcedure,
+		}
+	})
+	zoneServiceUnsignZoneSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_zones_proto.Services().ByName("ZoneService").Methods().ByName("UnsignZone"),
+			Procedure:  ZoneServiceUnsignZoneProcedure,
+		}
+	})
 	zoneServiceRemoveZoneSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -166,8 +184,16 @@ type ZoneServiceClient interface {
 	ListZoneVersions(context.Context, *v1.ListZoneVersionsRequest) (*v1.ListZoneVersionsResponse, error)
 	// GetZoneVersion returns the records of a version.
 	GetZoneVersion(context.Context, *v1.GetZoneVersionRequest) (*v1.GetZoneVersionResponse, error)
+	// SignZone signs a zone (DNSSEC), with a key that Innkeeper makes. Nothing
+	// changes for anybody until the registry knows of the key (Dnssec.ds). It also
+	// takes back an UnsignZone that is not over yet.
+	SignZone(context.Context, *v1.SignZoneRequest) (*v1.SignZoneResponse, error)
+	// UnsignZone takes the signatures away again: at once if the registry never
+	// knew of them, and otherwise two days after it has forgotten them.
+	UnsignZone(context.Context, *v1.UnsignZoneRequest) (*v1.UnsignZoneResponse, error)
 	// RemoveZone removes a zone. While the domain leads here, nobody else can add
-	// it for 30 days.
+	// it for 30 days. FailedPrecondition if it leads here and the registry says
+	// that it is signed: nobody would find it for days, wherever it goes.
 	RemoveZone(context.Context, *v1.RemoveZoneRequest) (*v1.RemoveZoneResponse, error)
 }
 
@@ -206,8 +232,16 @@ type ZoneServiceHandler interface {
 	ListZoneVersions(context.Context, *v1.ListZoneVersionsRequest) (*v1.ListZoneVersionsResponse, error)
 	// GetZoneVersion returns the records of a version.
 	GetZoneVersion(context.Context, *v1.GetZoneVersionRequest) (*v1.GetZoneVersionResponse, error)
+	// SignZone signs a zone (DNSSEC), with a key that Innkeeper makes. Nothing
+	// changes for anybody until the registry knows of the key (Dnssec.ds). It also
+	// takes back an UnsignZone that is not over yet.
+	SignZone(context.Context, *v1.SignZoneRequest) (*v1.SignZoneResponse, error)
+	// UnsignZone takes the signatures away again: at once if the registry never
+	// knew of them, and otherwise two days after it has forgotten them.
+	UnsignZone(context.Context, *v1.UnsignZoneRequest) (*v1.UnsignZoneResponse, error)
 	// RemoveZone removes a zone. While the domain leads here, nobody else can add
-	// it for 30 days.
+	// it for 30 days. FailedPrecondition if it leads here and the registry says
+	// that it is signed: nobody would find it for days, wherever it goes.
 	RemoveZone(context.Context, *v1.RemoveZoneRequest) (*v1.RemoveZoneResponse, error)
 }
 
@@ -226,6 +260,8 @@ func RegisterZoneServiceHandler(server *connect.Server, svc ZoneServiceHandler) 
 		connect.Method{Spec: zoneServiceSaveRecordsSpec(), Handler: adapter.saveRecords},
 		connect.Method{Spec: zoneServiceListZoneVersionsSpec(), Handler: adapter.listZoneVersions},
 		connect.Method{Spec: zoneServiceGetZoneVersionSpec(), Handler: adapter.getZoneVersion},
+		connect.Method{Spec: zoneServiceSignZoneSpec(), Handler: adapter.signZone},
+		connect.Method{Spec: zoneServiceUnsignZoneSpec(), Handler: adapter.unsignZone},
 		connect.Method{Spec: zoneServiceRemoveZoneSpec(), Handler: adapter.removeZone},
 	)
 }
@@ -271,6 +307,14 @@ func (UnimplementedZoneServiceHandler) ListZoneVersions(context.Context, *v1.Lis
 
 func (UnimplementedZoneServiceHandler) GetZoneVersion(context.Context, *v1.GetZoneVersionRequest) (*v1.GetZoneVersionResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.ZoneService.GetZoneVersion is not implemented")
+}
+
+func (UnimplementedZoneServiceHandler) SignZone(context.Context, *v1.SignZoneRequest) (*v1.SignZoneResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.ZoneService.SignZone is not implemented")
+}
+
+func (UnimplementedZoneServiceHandler) UnsignZone(context.Context, *v1.UnsignZoneRequest) (*v1.UnsignZoneResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.ZoneService.UnsignZone is not implemented")
 }
 
 func (UnimplementedZoneServiceHandler) RemoveZone(context.Context, *v1.RemoveZoneRequest) (*v1.RemoveZoneResponse, error) {
@@ -356,6 +400,22 @@ func (c *zoneServiceClient) ListZoneVersions(ctx context.Context, req *v1.ListZo
 func (c *zoneServiceClient) GetZoneVersion(ctx context.Context, req *v1.GetZoneVersionRequest) (*v1.GetZoneVersionResponse, error) {
 	var res v1.GetZoneVersionResponse
 	if err := c.client.CallUnary(ctx, zoneServiceGetZoneVersionSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *zoneServiceClient) SignZone(ctx context.Context, req *v1.SignZoneRequest) (*v1.SignZoneResponse, error) {
+	var res v1.SignZoneResponse
+	if err := c.client.CallUnary(ctx, zoneServiceSignZoneSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *zoneServiceClient) UnsignZone(ctx context.Context, req *v1.UnsignZoneRequest) (*v1.UnsignZoneResponse, error) {
+	var res v1.UnsignZoneResponse
+	if err := c.client.CallUnary(ctx, zoneServiceUnsignZoneSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -485,6 +545,30 @@ func (h zoneServiceHandler) getZoneVersion(ctx context.Context, _ connect.Spec, 
 		return err
 	}
 	res, err := h.svc.GetZoneVersion(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h zoneServiceHandler) signZone(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SignZoneRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SignZone(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h zoneServiceHandler) unsignZone(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.UnsignZoneRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.UnsignZone(ctx, &req)
 	if err != nil {
 		return err
 	}

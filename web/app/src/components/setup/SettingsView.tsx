@@ -30,6 +30,7 @@ import {
 } from "../../lib/setup.ts";
 import { OwnBackup } from "../backups/OwnBackup.tsx";
 import { LetCustomersIn } from "./LetCustomersIn.tsx";
+import { NameServers } from "./NameServers.tsx";
 import {
   EmailChecks,
   EmailRelayStatus,
@@ -105,6 +106,7 @@ export function SettingsView({
         .map((step) => (
           <Fragment key={step}>
             <Section step={step} setup={setup} answers={answers} canManage={canManage} />
+            {step === SetupStep.IDENTITY && <NameServers canManage={canManage} />}
             {step === SetupStep.BACKUPS && (
               <OwnBackup canManage={canManage} canTakeKit={canTakeKit} />
             )}

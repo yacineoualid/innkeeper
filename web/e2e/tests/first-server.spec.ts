@@ -2206,8 +2206,9 @@ test("takes a domain's DNS over from another provider", async () => {
   await found.getByRole("button", { name: "Add moved.iktest with 6 records" }).click();
   await expect(page.getByRole("heading", { name: moved.domain, exact: true })).toBeVisible();
   // The agent installs PowerDNS with the first one.
-  await expect(page.getByText("Ready", { exact: true })).toBeVisible({ timeout: 4 * 60_000 });
-  await expect(page.getByText("Not used yet", { exact: true })).toBeVisible({ timeout: 90_000 });
+  const state = page.getByRole("heading", { name: moved.domain, exact: true }).locator("..");
+  await expect(state.getByText("Ready", { exact: true })).toBeVisible({ timeout: 4 * 60_000 });
+  await expect(state.getByText("Not used yet", { exact: true })).toBeVisible({ timeout: 90_000 });
   systemCheck("dns-answers", account, uid, moved.domain, "MX", "10 mail.moved.iktest.");
   systemCheck(
     "dns-answers",
@@ -2287,6 +2288,51 @@ test("gives sites their DNS records, and one certificate for all names below", a
   await expect(domains.getByText(/^Certificate until/).last()).toBeVisible({ timeout: 90_000 });
 });
 
+/** Asks the registry about the open domain until the page says what it should. */
+async function lookUntil(text: string | RegExp) {
+  await expect(async () => {
+    await page.getByRole("button", { name: "Look again" }).click();
+    await expect(page.getByText(text)).toBeVisible({ timeout: 5_000 });
+  }).toPass({ timeout: 100_000 });
+}
+
+test("signs the domain, and has a name server elsewhere copy it", async () => {
+  test.skip(!canCheckSystem || siteState !== "Ready", "IK_SYSTEM_CHECK is not set, or no edge");
+  test.setTimeout(6 * 60_000);
+  await openSection("Domains");
+  await card("DNSSEC").getByRole("button", { name: "Turn DNSSEC on" }).click();
+  await expect(card("DNSSEC").getByLabel("Digest", { exact: true })).toHaveValue(/^[0-9A-F]{64}$/);
+  systemCheck("dns-signed", account, uid, moved.domain);
+  await lookUntil(/^The registry knows the key/);
+
+  await page.goto("/console/settings");
+  const servers = card("Name servers");
+  await expect(servers.getByText("All names lead to one server")).toBeVisible();
+  await servers.getByRole("button", { name: "Add one elsewhere" }).click();
+  await servers.getByLabel("Its name").fill("ns.copy.iktest");
+  await servers.getByLabel("Its addresses").fill("198.18.53.90");
+  await confirmed(
+    page,
+    () => servers.getByRole("button", { name: "Add it and make a key" }).click(),
+    servers.getByLabel("Secret", { exact: true }),
+  );
+  const [key, kind, secret] = await Promise.all(
+    ["Name of the key", "Kind of the key", "Secret"].map((l) =>
+      servers.getByLabel(l, { exact: true }).inputValue(),
+    ),
+  );
+  systemCheck("dns-copy", account, uid, moved.domain, key ?? "", kind ?? "", secret ?? "");
+  await openProject("Domains");
+  await page.getByRole("button", { name: `Open ${moved.domain}` }).click();
+  const records = card("Records");
+  await records.getByRole("button", { name: "Remove TXT _dmarc.moved.iktest" }).click();
+  const changes = records.getByRole("region", { name: "Changes" });
+  await changes.getByRole("button", { name: "Save" }).click();
+  await expect(changes).toHaveCount(0);
+  systemCheck("dns-answers", account, uid, "_dmarc.moved.iktest", "TXT", "none");
+  systemCheck("dns-copied", account, uid, moved.domain);
+});
+
 test("keeps the name server from floods and from the project, and mends it", async () => {
   test.skip(!canCheckSystem || siteState !== "Ready", "IK_SYSTEM_CHECK is not set, or no edge");
   test.setTimeout(8 * 60_000);
@@ -2302,6 +2348,15 @@ test("keeps the name server from floods and from the project, and mends it", asy
   await expect(siteItem(moved.site)).toHaveCount(0);
   await openSection("Domains");
   await expect(page.getByText("moved.iktest leads here.")).toBeVisible();
+  // The registry still says that it is signed.
+  await expect(page.getByText(/^The registry says that it is signed/)).toBeVisible();
+  await confirmed(
+    page,
+    () => page.getByRole("button", { name: "Turn DNSSEC off" }).click(),
+    page.getByText("Have the DS record removed at the registrar."),
+  );
+  systemCheck("dns-unsigned", account, uid, moved.domain);
+  await lookUntil(/^The registry has forgotten the key/);
   await page.getByRole("button", { name: "Remove…" }).click();
   await confirmed(
     page,

@@ -66,6 +66,9 @@ enum AlertKind {
   // A limit of a project that did harm in the last day: visitors who were turned
   // away, programs that were ended, connections to databases that were refused.
   ALERT_KIND_LIMIT = 7;
+  // The registry says that a domain is signed with another key than it is here
+  // (ADR-0036, decision 24): large parts of the internet do not find it.
+  ALERT_KIND_DNSSEC = 8;
 }
 
 // TimeRange is how far back to look, from now.

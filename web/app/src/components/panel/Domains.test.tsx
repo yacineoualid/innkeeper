@@ -5,6 +5,7 @@ import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
 import {
   CreateZoneResponseSchema,
+  DnssecState,
   DomainBesideOthersSchema,
   FindRecordsResponseSchema,
   GetZoneResponseSchema,
@@ -277,12 +278,22 @@ describe("Domains", () => {
   });
 
   it("says what to do at the registrar, and looks again", async () => {
-    const calls = show({ zones: [{ ...bakery, registrySigned: true }] });
+    const calls = show({
+      zones: [
+        {
+          ...bakery,
+          registrySigned: true,
+          dnssec: { state: DnssecState.WRONG, registry: ["1 13 2 AB"] },
+        },
+      ],
+    });
     await open();
     expect(screen.getByLabelText("Name server 1")).toHaveValue("ns1.host.example");
     expect(screen.getByLabelText("Name server 2")).toHaveValue("ns2.host.example");
     expect(screen.getByText("ns1.old.example")).toBeInTheDocument();
-    expect(screen.getByText(/registry says that this domain is signed/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/registry says that this domain is signed elsewhere/),
+    ).toBeInTheDocument();
     expect(screen.getByText("Not used yet")).toBeInTheDocument();
     await expectAccessible();
     click("Look again");
@@ -463,6 +474,23 @@ describe("Domains", () => {
     click("Remove example.com");
     expect(await screen.findByText("No domains yet")).toBeInTheDocument();
     expect(calls.remove).toHaveBeenCalledOnce();
+  });
+
+  it("does not remove a domain that the registry says is signed", async () => {
+    show({
+      zones: [
+        {
+          ...bakery,
+          use: ZoneUse.USED,
+          registrySigned: true,
+          dnssec: { state: DnssecState.PROTECTED, ds: "1 13 2 AB", registry: ["1 13 2 AB"] },
+        },
+      ],
+    });
+    expect(await screen.findByText("DNSSEC")).toBeInTheDocument();
+    await open();
+    expect(screen.getByText(/Turn that off first/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Remove…" })).toBeNull();
   });
 
   it("shows readers the records, and no way to change them", async () => {

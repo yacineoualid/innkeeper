@@ -63,6 +63,7 @@ The page of a server has the requests to all its sites together.
 | **Service stopped** | When the edge, Apache, MariaDB or the projects' PostgreSQL did not run for 5 minutes | When it runs | `systemctl status` and `journalctl -u` on the server say why. The page of the server has the names |
 | **Server silent** | When its agent said nothing for 5 minutes | When it is back | See whether the server runs, in your provider's console. If its sites work, only the agent has gone: `systemctl status innkeeperd` |
 | **Certificate not renewed** | 10 days before it runs out. The edge renews one much earlier, so by then it has failed for days | When there is a new one | See whether the domain still points at the server, under the site in the panel, and [what else can be wrong](edge.md) |
+| **Domain not found** | When the registry has a [DNSSEC](domains.md#dnssec-signed-domains) key for a domain that leads here, and the domain is signed with another one or not at all. Innkeeper asks the registries every hour | When the keys fit, or the registry has none | Large parts of the internet do not find the domain. Its page shows what to enter at the registrar |
 
 [Backups](backups.md) have notices of their own.
 
