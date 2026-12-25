@@ -47,6 +47,9 @@ type Tools struct {
 // have it: account names have no hyphen.
 const ToolsName = "innkeeper-dbtools"
 
+// ToolsWorkers is how many requests they work on at once.
+const ToolsWorkers = 4
+
 // Where the tools live (see package dbtools).
 const (
 	toolsDir     = "/usr/share/innkeeper/dbtools"
@@ -139,7 +142,7 @@ func (s *Stack) Sync(ctx context.Context, sites []Site, tools *Tools) error {
 		if h, err := site.CleanHost(tools.Host); err != nil || h != tools.Host {
 			return fmt.Errorf("the tools' host %q is not a host name", tools.Host)
 		}
-		pools[ToolsName] = pool{version: tools.PHP, maxChildren: 4, tools: true}
+		pools[ToolsName] = pool{version: tools.PHP, maxChildren: ToolsWorkers, tools: true}
 		vhosts[ToolsName+".conf"] = toolsVhostConf(*tools, lay.logDir)
 		if err := s.mkdirMode(lay.logDir+"/"+ToolsName, 0o750); err != nil {
 			return err

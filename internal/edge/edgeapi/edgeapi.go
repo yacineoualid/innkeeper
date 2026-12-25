@@ -66,6 +66,9 @@ type Status struct {
 	CertsDenied  int64 `json:"certs_denied"`
 	Held         int64 `json:"requests_held"`
 	HoldsExpired int64 `json:"holds_expired"`
+	// Refused counts the visitors who read that a site is busy, as they found
+	// no place with Apache in time.
+	Refused int64 `json:"requests_refused"`
 }
 
 // Route says what the edge does with a host's requests: one of
@@ -96,6 +99,17 @@ type Route struct {
 	// FreeSignIns leaves out the limit on failed sign-ins to a WordPress
 	// (ADR-0029, decision 17).
 	FreeSignIns bool `json:"free_sign_ins,omitempty"`
+	// Places, with Backend, is how many requests may ask the backend at once;
+	// others wait for a moment (ADR-0035, decision 11). Nil for any number, as
+	// for an app, which nobody shares.
+	Places *Places `json:"places,omitempty"`
+}
+
+// Places are a project's places with a backend that all projects share.
+type Places struct {
+	// Project names whose they are: all its hosts have them together.
+	Project string `json:"project"`
+	Most    int    `json:"most"`
 }
 
 // PathRoute sends the requests whose path is Prefix, or starts with Prefix
@@ -110,12 +124,14 @@ type PathRoute struct {
 // Equal reports whether two routes say the same, owners by their value.
 func (r Route) Equal(o Route) bool {
 	return r.Host == o.Host && r.Backend == o.Backend && sameOwner(r.Owner, o.Owner) && r.Home == o.Home &&
-		r.Root == o.Root && r.Redirect == o.Redirect && r.Lock == o.Lock && r.FreeSignIns == o.FreeSignIns && slices.EqualFunc(r.Paths, o.Paths, func(a, b PathRoute) bool {
+		r.Root == o.Root && r.Redirect == o.Redirect && r.Lock == o.Lock && r.FreeSignIns == o.FreeSignIns && samePlaces(r.Places, o.Places) && slices.EqualFunc(r.Paths, o.Paths, func(a, b PathRoute) bool {
 		return a.Prefix == b.Prefix && a.Backend == b.Backend && sameOwner(a.Owner, b.Owner)
 	})
 }
 
 func sameOwner(a, b *uint32) bool { return (a == nil) == (b == nil) && (a == nil || *a == *b) }
+
+func samePlaces(a, b *Places) bool { return (a == nil) == (b == nil) && (a == nil || *a == *b) }
 
 // Certificate is a certificate the edge holds.
 type Certificate struct {
