@@ -633,9 +633,11 @@ func TestEdgeWildcard(t *testing.T) {
 	if err := client.PutSettings(t.Context(), edgeapi.Settings{}); err != nil {
 		t.Fatal(err)
 	}
-	if code, body, _, err := fetch(t, c, "shop.test"); err != nil || code != http.StatusOK || body != "top shop.test" {
-		t.Errorf("without a wildcard: %d %q, %v", code, body, err)
-	}
+	// A connection that is being made while the settings change is dropped.
+	waitUntil(t, "an answer without a wildcard", func() bool {
+		code, body, _, err := fetch(t, c, "shop.test")
+		return err == nil && code == http.StatusOK && body == "top shop.test"
+	})
 	cancel()
 	if err := <-done; err != nil {
 		t.Errorf("Run: %v", err)
