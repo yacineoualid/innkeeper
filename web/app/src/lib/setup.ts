@@ -189,7 +189,7 @@ export const nameserverChoices: Choice<Nameservers>[] = [
   {
     value: Nameservers.OWN,
     label: "This installation",
-    hint: "Its own nameservers, such as ns1 and ns2. Hosted DNS comes in a later version.",
+    hint: "Its own name servers, such as ns1 and ns2. You change the domains' records in the panel.",
   },
 ];
 

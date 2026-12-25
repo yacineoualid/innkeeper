@@ -161,6 +161,7 @@ func (s *Service) watchZones(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-t.C:
+		case <-s.newZone:
 		}
 		if err := s.lookAtZones(ctx); err != nil && ctx.Err() == nil {
 			s.log.WarnContext(ctx, "could not look where the zones' domains lead", "error", err)

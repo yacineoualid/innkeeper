@@ -105,12 +105,13 @@ The account shows **Removing** until its server confirms, then leaves the list. 
 
 The **Customer panel** (`/panel`) shows the same accounts as **projects**: on a personal server, each project is a hosting account, so its sites and apps are isolated and limited like the account. Anyone whose role can see hosting accounts sees the projects; those who can manage them can create one there, by its name alone. It gets the [default limits](#create-an-account), which are the whole server on a personal server, or the [plan](plans.md) that they choose.
 
-Each project's page has six sections. Each has an address of its own, so you can bookmark it or send it to a colleague, and the links in Innkeeper's emails lead to the right one:
+Each project's page has seven sections. Each has an address of its own, so you can bookmark it or send it to a colleague, and the links in Innkeeper's emails lead to the right one:
 
 | Section | What is there |
 |---|---|
 | **Overview** | The sites with their addresses, what the project uses, and its server, user, home directory and limits |
 | **Sites** | [Sites](#sites), their domains and logs, [WordPress](wordpress.md), and the [requests](monitoring.md#the-sites-of-a-project) they get |
+| **Domains** | The [DNS of your domains](domains.md), if it is here |
 | **Apps** | The [app catalogue](app-catalogue.md), [apps, workers and scheduled jobs](processes.md), and [container apps](container-apps.md) |
 | **Databases** | [Databases, their users](databases.md), phpMyAdmin and Adminer |
 | **Files and access** | [Files, the terminal, and SSH keys](ssh-and-files.md) |
@@ -124,7 +125,7 @@ A project's **Sites** section holds its sites ([ADR-0020](../adr/0020-sites-and-
 
 - **New site**: a name (3 to 32 lowercase letters, digits and hyphens, unique in the project) and, optionally, a first domain. **Also www.** adds `www.<domain>`, which redirects to it. A site's files go in `~/sites/<name>/public` in the project's home.
 - **Domains**: the first domain is the site's primary domain; others can be added, each with its `www.` alias. A domain belongs to one site in the whole installation. The primary domain can be removed only once it is the site's last. With several customers, one cannot add a name [beside another's](customers.md#domains-beside-those-of-others).
-- **DNS records**: each site lists the `A` and `AAAA` records to add at the domain's DNS provider, with the server's public addresses from setup. Innkeeper does not host DNS yet.
+- **DNS records**: each site lists the `A` and `AAAA` records to add at the domain's DNS provider, with the server's public addresses from setup. If the domain's DNS is [here](domains.md), add them in the section **Domains**.
 - **Check DNS** looks each domain up and says whether it points at this server: every address it resolves to must be one of the server's public addresses from setup. Otherwise it shows the addresses it found, or why the lookup failed. A domain that does not point here gets no certificate.
 - **Preview**: each site has a preview address, `<site>-<project>.<server IPv4 with dashes>.sslip.io`, such as `blog-alice.203-0-113-10.sslip.io`, so it can be tried before its domains point here. sslip.io answers with the address written in the name. A server without a public IPv4 address in setup gets no preview. When the project registers its own domain, previews move to it. Let's Encrypt limits the certificates for each registered domain per week, and sslip.io is not on the public suffix list, so its names may share that limit with sslip.io's other users: a preview's certificate can be refused for a while.
 - **Certificates**: each domain shows its certificate's expiry date and issuer once the edge has one. The edge asks for it the first time someone opens the domain over HTTPS, and the panel shows it some seconds later.

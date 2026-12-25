@@ -127,7 +127,9 @@ func (l *Lookup) Find(ctx context.Context, domain string, names []string) (Found
 	f.run(ctx)
 	out := Found{Delegation: d, Silent: f.silent}
 	for r := range f.records {
-		out.Records = append(out.Records, r)
+		if !f.elsewhere(r) {
+			out.Records = append(out.Records, r)
+		}
 	}
 	Sort(out.Records)
 	for s := range f.left {
@@ -179,10 +181,26 @@ func (f *finder) take(q question, got []Record, ok bool) {
 	}
 	for _, r := range got {
 		f.records[r] = true
+		// A part of the domain can have name servers of its own, and these can be
+		// the same ones: then nothing else says so.
+		if r.Name != Top && r.Type != "NS" && r.Type != "CNAME" && !strings.HasPrefix(r.Name, "_") && !strings.HasPrefix(r.Name, "*") {
+			f.add(r.Name, dns.TypeNS)
+		}
 		if to, ok := Relative(f.domain, strings.TrimSuffix(target(r), ".")); ok && to != Top {
 			f.add(to, dns.TypeA, dns.TypeAAAA)
 		}
 	}
+}
+
+// elsewhere reports whether a record belongs to a part of the domain that has
+// name servers of its own.
+func (f *finder) elsewhere(r Record) bool {
+	for o := range f.records {
+		if o.Type == "NS" && (r.Name == o.Name && r.Type != "NS" || strings.HasSuffix(r.Name, "."+o.Name)) {
+			return true
+		}
+	}
+	return false
 }
 
 // isWild reports whether a name has only what the one for all others gives it.

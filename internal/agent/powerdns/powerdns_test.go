@@ -251,7 +251,7 @@ PATCH /zones/example.com. {"rrsets":[`+
 	if err := s.ApplyZone(t.Context(), "example.com", []RRSet{old}); err != nil {
 		t.Fatal(err)
 	}
-	if got := did(); !strings.Contains(got, `POST /zones?rrsets=false {"name":"example.com.","kind":"Native","nameservers":[],"soa_edit":"","soa_edit_api":"","rrsets":[{"name":"old.example.com."`) {
+	if got := did(); !strings.Contains(got, `POST /zones?rrsets=false {"name":"example.com.","kind":"Native","nameservers":[],"soa_edit":"","soa_edit_api":"","rrsets":[{"name":"old.example.com."`) || !strings.HasSuffix(got, "\nPUT /cache/flush?domain=example.com.") {
 		t.Errorf("a new zone asks\n%s", got)
 	}
 	fail = &refused{http.StatusNotFound, "Not Found"}

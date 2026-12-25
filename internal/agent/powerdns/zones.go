@@ -73,7 +73,11 @@ func (s *Server) ApplyZone(ctx context.Context, name string, want []RRSet) error
 		for _, r := range want {
 			z.RRSets = append(z.RRSets, asked(r, ""))
 		}
-		return s.ask(ctx, http.MethodPost, "/zones?rrsets=false", z, nil)
+		if err := s.ask(ctx, http.MethodPost, "/zones?rrsets=false", z, nil); err != nil {
+			return err
+		}
+		// PowerDNS remembers for 20 seconds that it had no answer.
+		return s.ask(ctx, http.MethodPut, "/cache/flush?domain="+dns.Fqdn(name), nil, nil)
 	}
 	if err != nil {
 		return err

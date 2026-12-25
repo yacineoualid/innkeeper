@@ -69,7 +69,7 @@ Choose **Finish setup**. Then do one more thing at once: under **Settings → In
 
 Choose **Projects**, enter a name such as `shop`, and choose **Create project**. A project is a user on the server with its own files, limits and databases. What runs in one cannot reach the others. Put things that belong together in one project, and others in projects of their own.
 
-Its page has [six sections](hosting-accounts.md#projects-in-the-customer-panel). The next steps use **Apps**, **Sites**, **Files and access** and **Backups**.
+Its page has [seven sections](hosting-accounts.md#projects-in-the-customer-panel). The next steps use **Apps**, **Sites**, **Files and access** and **Backups**.
 
 ## 7. WordPress
 
