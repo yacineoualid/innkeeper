@@ -11474,8 +11474,11 @@ type AccountLimits struct {
 	NoDirectMail bool `protobuf:"varint,9,opt,name=no_direct_mail,json=noDirectMail,proto3" json:"no_direct_mail,omitempty"`
 	// At most 100 new connections a second to other machines, once there were 200.
 	FewNewConnections bool `protobuf:"varint,10,opt,name=few_new_connections,json=fewNewConnections,proto3" json:"few_new_connections,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// Connections to MariaDB, and as many to PostgreSQL, of all its database users
+	// together; 0 for no limit but each user's own.
+	DatabaseConnections uint32 `protobuf:"varint,11,opt,name=database_connections,json=databaseConnections,proto3" json:"database_connections,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *AccountLimits) Reset() {
@@ -11576,6 +11579,13 @@ func (x *AccountLimits) GetFewNewConnections() bool {
 		return x.FewNewConnections
 	}
 	return false
+}
+
+func (x *AccountLimits) GetDatabaseConnections() uint32 {
+	if x != nil {
+		return x.DatabaseConnections
+	}
+	return 0
 }
 
 // Welcome answers the hello.
@@ -14770,7 +14780,7 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\bpassword\x18\x03 \x01(\v2\x1f.innkeeper.agent.v1.SealedValueR\bpassword\"G\n" +
 	"\x11DatabaseGrantSpec\x12\x1a\n" +
 	"\bdatabase\x18\x01 \x01(\tR\bdatabase\x12\x16\n" +
-	"\x06preset\x18\x02 \x01(\tR\x06preset\"\xbd\x03\n" +
+	"\x06preset\x18\x02 \x01(\tR\x06preset\"\xf0\x03\n" +
 	"\rAccountLimits\x12\x1f\n" +
 	"\vcpu_percent\x18\x01 \x01(\rR\n" +
 	"cpuPercent\x12(\n" +
@@ -14783,7 +14793,8 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\fphp_requests\x18\b \x01(\rR\vphpRequests\x12$\n" +
 	"\x0eno_direct_mail\x18\t \x01(\bR\fnoDirectMail\x12.\n" +
 	"\x13few_new_connections\x18\n" +
-	" \x01(\bR\x11fewNewConnections\"\xa0\x01\n" +
+	" \x01(\bR\x11fewNewConnections\x121\n" +
+	"\x14database_connections\x18\v \x01(\rR\x13databaseConnections\"\xa0\x01\n" +
 	"\aWelcome\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x122\n" +
 	"\x15control_plane_version\x18\x02 \x01(\tR\x13controlPlaneVersion\x12H\n" +

@@ -45,6 +45,8 @@ const (
 	NetworkSpeed   Kind = "network_speed"
 	PHPRequests    Kind = "php_requests"
 	DirectMail     Kind = "direct_mail"
+
+	DatabaseConnections Kind = "database_connections"
 )
 
 // rule is what there is to know of a kind.
@@ -84,6 +86,7 @@ var rules = []rule{
 	{kind: NetworkSpeed, message: planv1.LimitKind_LIMIT_KIND_NETWORK_SPEED, name: "network speed", least: 1e6, most: 100e9},
 	{kind: PHPRequests, message: planv1.LimitKind_LIMIT_KIND_PHP_REQUESTS, name: "PHP requests at once", least: 1, most: 10_000},
 	{kind: DirectMail, message: planv1.LimitKind_LIMIT_KIND_DIRECT_MAIL, name: "mail to other servers", none: true, not: "connections to other mail servers"},
+	{kind: DatabaseConnections, message: planv1.LimitKind_LIMIT_KIND_DATABASE_CONNECTIONS, name: "database connections", least: 1, most: 1000},
 }
 
 func counted(k Kind, m planv1.LimitKind, one, some string) rule {

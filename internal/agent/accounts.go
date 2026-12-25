@@ -21,6 +21,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/agent/sysfile"
 	"github.com/yacineoualid/innkeeper/internal/agent/webstack"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
+	"github.com/yacineoualid/innkeeper/internal/hosting/database"
 	"github.com/yacineoualid/innkeeper/internal/hosting/site"
 )
 
@@ -126,9 +127,15 @@ type accounts struct {
 	// held are the accounts that waited for their data when they were last
 	// applied.
 	held map[string]bool
-	// php are the limits that say how many PHP requests an account may have at
-	// once, when it was last applied.
-	php map[string][2]uint64
+	// shares are the limits of each account that others than its slice need, as
+	// they were when it was last applied.
+	shares map[string]accountShare
+}
+
+// accountShare is what an account may have of PHP and of the databases.
+type accountShare struct {
+	memory           uint64
+	php, connections uint32
 }
 
 // useDesired gives the terminals the node's accounts, which a terminal
@@ -263,7 +270,7 @@ func (a *accounts) Apply(ctx context.Context, obj *agentv1.DesiredObject) Result
 	if a.changed != nil {
 		defer a.changed()
 	}
-	defer a.phpLimits(spec)
+	defer a.shareChanged(spec)
 	name, id := spec.GetName(), spec.GetUid()
 	// The cage is the login shell, and the accounts' group is what the
 	// sshd drop-in matches (ADR-0024).
@@ -371,19 +378,31 @@ func (a *accounts) limitOutbound(ctx context.Context) error {
 	return a.outbound.keep(ctx, a.objects(account.Kind))
 }
 
-// phpLimits has an account's sites applied again once their share of PHP is
-// another: it is in the pools and in the edge's routes, which are made of all
-// sites together.
-func (a *accounts) phpLimits(spec *agentv1.AccountSpec) {
-	now := [2]uint64{spec.GetLimits().GetMemoryMaxBytes(), uint64(spec.GetLimits().GetPhpRequests())}
+// shareChanged has what depends on an account's limits applied again once they
+// are others: its sites, as its share of PHP is in the pools and in the edge's
+// routes, and its database users, which have its number of connections.
+func (a *accounts) shareChanged(spec *agentv1.AccountSpec) {
+	l := spec.GetLimits()
+	now := accountShare{memory: l.GetMemoryMaxBytes(), php: l.GetPhpRequests(), connections: l.GetDatabaseConnections()}
 	a.mu.Lock()
-	before, known := a.php[spec.GetName()]
-	if a.php == nil {
-		a.php = map[string][2]uint64{}
+	before, known := a.shares[spec.GetName()]
+	if a.shares == nil {
+		a.shares = map[string]accountShare{}
 	}
-	a.php[spec.GetName()] = now
+	a.shares[spec.GetName()] = now
 	a.mu.Unlock()
 	if !known || before == now || a.objects == nil || a.requeue == nil {
+		return
+	}
+	if before.connections != now.connections {
+		for _, o := range a.objects(database.UserKind) {
+			if !o.GetDeleted() && o.GetDatabaseUser().GetAccount() == spec.GetName() {
+				a.requeue(database.UserKind, o.GetId())
+			}
+		}
+		before.connections = now.connections
+	}
+	if before == now {
 		return
 	}
 	for _, o := range a.objects(site.Kind) {

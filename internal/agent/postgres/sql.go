@@ -285,6 +285,15 @@ func (s *Server) ApplyUser(ctx context.Context, u database.User) error {
 	if err != nil {
 		return err
 	}
+	// What a question sorts or joins on the disk counts for nobody's disk space
+	// (ADR-0035, decision 13). Only root's side can change this for a role.
+	if rows, err := sess.Query(ctx, "SELECT 1 FROM pg_roles WHERE rolname = $1 AND 'temp_file_limit=1GB' = ANY (rolconfig)", u.Name); err != nil {
+		return err
+	} else if len(rows) == 0 {
+		if err := sess.Exec(ctx, "ALTER ROLE "+ident(u.Name)+" SET temp_file_limit = '1GB'"); err != nil {
+			return err
+		}
+	}
 	cur, err := s.currentOf(ctx, sess, u.Name)
 	if err != nil {
 		return err

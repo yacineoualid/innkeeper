@@ -17,6 +17,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"sync"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -63,6 +64,10 @@ type Engine interface {
 	Load(ctx context.Context, r dump.LoadRequest) error
 	// Script writes a dump as one file of SQL. It asks no server.
 	Script(ctx context.Context, r dump.ScriptRequest, w io.Writer) error
+	// Unit is the systemd unit that it runs in.
+	Unit() string
+	// Watch starts a session for looks at who works on what.
+	Watch(ctx context.Context) (database.Watcher, error)
 }
 
 // databases reconciles databases and their users (ADR-0023). It installs
@@ -88,6 +93,8 @@ type databases struct {
 	// closed reports whether a database is being restored, so that its users
 	// are kept out of it; nil for never.
 	closed func(db string) bool
+	// share holds projects to their share of the engines; nil for not at all.
+	share *dbShare
 }
 
 func (d *databases) isClosed(db string) bool { return d.closed != nil && d.closed(db) }
@@ -98,7 +105,7 @@ func newDatabases() *databases {
 	if b, err := os.ReadFile("/etc/os-release"); err == nil {
 		o = parseOSRelease(string(b))
 	}
-	return &databases{root: "/", now: time.Now, log: slog.Default(), engines: map[string]Engine{
+	d := &databases{root: "/", now: time.Now, log: slog.Default(), engines: map[string]Engine{
 		database.MariaDB: mariadb.New(
 			mariadb.OS{ID: o.ID, IDLike: o.IDLike, VersionID: o.VersionID, Codename: o.VersionCodename},
 			webstack.ExecRunner{}),
@@ -106,10 +113,15 @@ func newDatabases() *databases {
 			postgres.OS{ID: o.ID, IDLike: o.IDLike, VersionID: o.VersionID, Codename: o.VersionCodename},
 			webstack.ExecRunner{}),
 	}}
+	d.share = newDBShare(d.engines)
+	return d
 }
 
 func (d *databases) useDesired(objects func(kind string) []*agentv1.DesiredObject) {
 	d.objects = objects
+	if d.share != nil {
+		d.share.objects = objects
+	}
 }
 
 // useRequeue lets a database that is ready have the users that wait for it
@@ -166,8 +178,26 @@ func (d *databases) Apply(ctx context.Context, obj *agentv1.DesiredObject) Resul
 // being restored.
 func (d *databases) userOf(spec *agentv1.DatabaseUserSpec) database.User {
 	u := userOf(spec)
+	if n := d.connections(spec.GetAccount()); n > 0 {
+		u.ConnectionLimit = n
+	}
 	maps.DeleteFunc(u.Grants, func(db, _ string) bool { return d.isClosed(db) })
 	return u
+}
+
+// connections is how many connections an account's users may have together, or 0
+// for no such limit. One user may have them all: then the server itself refuses
+// more, with an answer that says so.
+func (d *databases) connections(acct string) uint32 {
+	if d.objects == nil {
+		return 0
+	}
+	for _, o := range d.objects(account.Kind) {
+		if a := o.GetAccount(); a.GetName() == acct && !o.GetDeleted() {
+			return min(a.GetLimits().GetDatabaseConnections(), 1000)
+		}
+	}
+	return 0
 }
 
 // applyUsers applies the users of an account that have rights on a database.
@@ -453,6 +483,11 @@ func (d *databases) background(ctx context.Context) {
 		return
 	}
 	defer d.sweeping.Store(false)
+	var wg sync.WaitGroup
+	defer wg.Wait()
+	if d.share != nil {
+		wg.Go(func() { d.share.run(ctx) })
+	}
 	t := time.NewTicker(time.Minute)
 	defer t.Stop()
 	for {

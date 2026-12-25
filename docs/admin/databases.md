@@ -38,7 +38,7 @@ A user signs in to the project's databases of its engine. For each database it h
 | **Read and write** | Read and change rows; not change tables. |
 | **Read only** | Read rows. |
 
-Each user may have 20 connections open at once.
+Each user may have 20 connections open at once, or as many as the project's [plan](plans.md) says for all its users together. A question that runs for long uses the project's [share of the processor](plans.md#long-questions-to-databases). MariaDB takes 1,000 connections in all and PostgreSQL 500, so that one project cannot take them from the others.
 
 In PostgreSQL, each database is owned by a role of its own that cannot log in, named like the database. A user with **All** is a member of that role, and its sessions switch to it, so every table belongs to the database whichever user made it: two users of one site can both run its migrations. **Read and write** and **Read only** cover the tables and sequences of the `public` schema, those there now and those made later; other schemas are for users with **All**.
 

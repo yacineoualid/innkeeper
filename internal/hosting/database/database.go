@@ -7,6 +7,7 @@
 package database
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/pbkdf2"
 	"crypto/rand"
@@ -69,6 +70,45 @@ type User struct {
 	ConnectionLimit uint32
 	// Grants maps the full names of the account's databases to presets.
 	Grants map[string]string
+}
+
+// Connection is an open connection to a database server, or another process that
+// works on its question.
+type Connection struct {
+	// ID ends it, with a Watcher's End. A higher one is newer.
+	ID uint64
+	// Task is the thread or the process that works for it on the server.
+	Task int
+	// User and Database are their full names; Database may be empty.
+	User, Database string
+	// Running is for how long it works on a question already; 0 if it does not.
+	Running time.Duration
+	// Helper says that it is no connection of its own, but helps another.
+	Helper bool
+}
+
+// Watcher looks at a server's connections again and again, over a session of its
+// own.
+type Watcher interface {
+	// Look returns the connections of projects' and temporary users.
+	Look(ctx context.Context) ([]Connection, error)
+	// End closes connections, those that are still there.
+	End(ctx context.Context, ids []uint64) error
+	Close()
+}
+
+// Account is the account that a connection is for, or empty. A temporary user
+// works for the account whose database it uses.
+func (c Connection) Account() string {
+	name := c.User
+	if strings.HasPrefix(name, "ik_") {
+		name = c.Database
+	}
+	acct, _, ok := strings.Cut(name, "_")
+	if !ok || !fullRE.MatchString(name) {
+		return ""
+	}
+	return acct
 }
 
 // Temporary users let a database tool sign in for a while (ADR-0023,

@@ -105,7 +105,13 @@ var serverConf = header + `port = ` + strconv.Itoa(Port) + `
 listen_addresses = 'localhost'
 unix_socket_directories = '` + SocketDir + `'
 password_encryption = 'scram-sha-256'
+# Room for all projects: each has a limit of its own (ADR-0035, decision 13).
+max_connections = 500
 `
+
+// shareConf lets the agent divide PostgreSQL's processor time among projects:
+// the kernel can do that only for a service that has a weight (ADR-0035).
+const shareConf = header + "[Service]\nCPUWeight=100\n"
 
 // hbaConf lets the agent in as postgres, as root, through the innkeeper
 // map, and everyone else with a password only.
@@ -162,6 +168,15 @@ type Server struct {
 // New returns the Server for a real server.
 func New(o OS, run Runner) *Server { return &Server{Root: "/", OS: o, Run: run} }
 
+// Unit is the systemd unit of the sites' cluster.
+func (s *Server) Unit() string {
+	fam, err := familyOf(s.OS)
+	if err != nil {
+		return ""
+	}
+	return layouts[fam].service
+}
+
 // Installed reports whether the sites' cluster exists.
 func (s *Server) Installed() bool {
 	fam, err := familyOf(s.OS)
@@ -192,6 +207,9 @@ func (s *Server) Ensure(ctx context.Context) error {
 		if _, err := todo.Change(s.path("/etc/systemd/system/"+lay.service), []byte(rhelUnit), 0o644, reloadUnit); err != nil {
 			return err
 		}
+	}
+	if _, err := todo.Change(s.path("/etc/systemd/system/"+lay.service+".d/50-innkeeper.conf"), []byte(shareConf), 0o644, reloadUnit); err != nil {
+		return err
 	}
 	if !s.exists(lay.dataDir + "/PG_VERSION") {
 		if err := s.initCluster(ctx, fam, lay); err != nil {

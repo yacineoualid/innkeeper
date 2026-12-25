@@ -168,7 +168,16 @@ secure-file-priv = ` + FilesDir + `
 # Whoever waits for a table that somebody keeps locked gives up after five
 # minutes, not a day: a backup leaves the table out then.
 lock-wait-timeout = 300
+# Room for all projects: each has a limit of its own (ADR-0035, decision 13).
+max-connections = 1000
 `
+
+// shareConf lets the agent divide MariaDB's processor time among projects: the
+// kernel can do that only for a service that has a weight (ADR-0035).
+const (
+	shareFile = "/etc/systemd/system/" + Service + ".d/50-innkeeper.conf"
+	shareConf = header + "[Service]\nCPUWeight=100\n"
+)
 
 // Server installs and configures MariaDB and makes databases, users and
 // grants.
@@ -201,6 +210,9 @@ type Server struct {
 
 // New returns the Server for a real server.
 func New(o OS, run Runner) *Server { return &Server{Root: "/", OS: o, Run: run} }
+
+// Unit is MariaDB's systemd unit.
+func (s *Server) Unit() string { return Service }
 
 // Installed reports whether MariaDB is on the server.
 func (s *Server) Installed() bool { return s.exists(binary) }
@@ -247,6 +259,17 @@ func (s *Server) Ensure(ctx context.Context) error {
 	todo := sysfile.Todo(s.path(sysfile.TodoDir))
 	if _, err := todo.Change(s.path(lay.confFile), []byte(conf), 0o644, restart); err != nil {
 		return err
+	}
+	if _, err := todo.Change(s.path(shareFile), []byte(shareConf), 0o644, reloadUnit); err != nil {
+		return err
+	}
+	if todo.Has(reloadUnit) {
+		if err := s.Run.Run(ctx, nil, "systemctl", "daemon-reload"); err != nil {
+			return err
+		}
+		if err := todo.Done(reloadUnit); err != nil {
+			return err
+		}
 	}
 	if err := s.Run.Run(ctx, nil, "systemctl", "enable", "--now", Service); err != nil {
 		return err
@@ -377,7 +400,10 @@ func clientSQL(ctx context.Context, script string) (string, error) {
 
 // restart is what is to be done once its settings were changed: see
 // sysfile.Todo.
-const restart = "restart-mariadb"
+const (
+	reloadUnit = "reload-mariadb-unit"
+	restart    = "restart-mariadb"
+)
 
 // write writes a file if its content changed, and reports whether it did.
 func (s *Server) write(path string, body []byte, mode fs.FileMode) (bool, error) {

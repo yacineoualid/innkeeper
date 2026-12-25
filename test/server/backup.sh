@@ -449,12 +449,16 @@ check_neighbour() {
 	prepare "$(cat /proc/sys/kernel/random/uuid)"
 	systemctl start --no-block "$unit"
 	# restic stands still meanwhile, or a small backup is over before the last
-	# attempt.
-	for ((i = 0; i < 200; i++)); do
+	# attempt. A backup runs it several times, and one that is ending already
+	# takes the signal and ends all the same.
+	for ((i = 0; i < 400; i++)); do
 		pid=$(pgrep -u innkeeper-backup -x "${restic##*/}" | head -n 1) || true
-		[[ -z $pid ]] || ! kill -STOP "$pid" 2>/dev/null || break
+		if [[ -n $pid ]] && kill -STOP "$pid" 2>/dev/null; then
+			sleep 0.05
+			if grep -qs '^State:[[:space:]]*T' "/proc/$pid/status"; then break; fi
+		fi
 		pid=''
-		sleep 0.05
+		sleep 0.02
 	done
 	creds=/run/credentials/$copy
 	# refused WHAT PATH COMMAND...: root can see PATH, so there is something to

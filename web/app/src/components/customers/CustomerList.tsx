@@ -95,8 +95,7 @@ function NewCustomer({ onCreated }: { onCreated: () => Promise<unknown> }) {
           <Link to="/console/plans" className="font-medium underline">
             plan
           </Link>
-          , which says what it may have. The limits do not cover yet how much its databases do, so
-          only add customers whom you trust.
+          , which says what it may have. This is new: for now, only add customers whom you trust.
         </Notice>
         <form onSubmit={create} className="flex flex-col gap-4">
           <Field
