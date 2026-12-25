@@ -15,7 +15,7 @@ What `v0.1.0` waits for, in order ([ADR-0030](adr/0030-the-exit-check-and-the-fi
 3. **The exit check passes on two rented servers**, Ubuntu 24.04 and AlmaLinux 9, installed from that pre-release, with Let's Encrypt and a real restart. The owner goes the way once by hand, with [the guide](admin/first-server.md).
 4. **The owner tags `v0.1.0`.**
 
-Slices 12 (disk quotas) and 13 (fast sites) and the plan of P2 are pull requests that wait for that.
+Slices 12 (disk quotas) and 13 (fast sites), the plan of P2 and its first slice (updates from the console) are pull requests that wait for that, each on top of the one before. All checks have passed on them.
 
 For the owner besides, whenever it suits:
 
