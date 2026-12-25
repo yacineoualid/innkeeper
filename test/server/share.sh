@@ -389,7 +389,7 @@ share-neighbours)
 		[[ -n $got && $got != max* ]]
 	}
 	mysql_noise() { mariadb --protocol=socket -u "$6" -p"$7" -e "SELECT BENCHMARK(4000000000, SHA2('x', 512))"; }
-	pg_noise() { PGPASSWORD=$9 psql -qAt -h 127.0.0.1 -p 5433 -U "${8%%/*}" -d "${8#*/}" -c 'SELECT count(*) FROM generate_series(1, 10000000000) g'; }
+	pg_noise() { PGPASSWORD=$9 psql -qAt -h 127.0.0.1 -p 5433 -U "${8%%/*}" -d "${8#*/}" -c 'SELECT count(*) FROM (SELECT generate_series(1, 10000000000)) g'; }
 
 	for _ in $(seq 30); do
 		if measure 0.1 >/dev/null 2>&1; then break; fi
