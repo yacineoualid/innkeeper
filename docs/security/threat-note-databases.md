@@ -61,7 +61,7 @@ This note covers projects' MariaDB and PostgreSQL databases, their users, and th
 
 - **PostgreSQL's catalogue shows every project's database and role names** to any site user, though not their contents. This is how PostgreSQL works, and why the sites' cluster is not Innkeeper's own.
 - **A user with *All* can drop its own database.** The agent makes it again, empty, at its next pass. Its data is in the project's [backups](../admin/backups.md).
-- **Databases do not count against an account's limits yet**, and connection limits are per user, not per project.
+- **Databases do not count against a project's disk space.** Their processor time and their connections have limits ([plans](../admin/plans.md#long-questions-to-databases)), but for many questions of less than a quarter of a second at once: these are held back only by the number of connections.
 - **All projects on a server share the tools' host and their PHP-FPM pool.** A flaw that runs code in phpMyAdmin or Adminer reaches the databases open in them, for up to an hour each: tickets and sessions hold temporary users' passwords. In a browser, a script injected through one project's data could act in another project's tool session on the same server. The tools' host keeps it from the panel either way.
 - **Fixes to the tools come with Innkeeper's releases**, as they are pinned in the agent. Until a release ships, a known flaw in a tool stays.
 - **What people do in a tool is not in Innkeeper's audit log**; opening it is.

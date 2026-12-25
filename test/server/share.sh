@@ -14,6 +14,9 @@
 #   share.sh share-limits NAME UID MB_A_SECOND OPERATIONS MBIT_A_SECOND
 #       the disk's and the network's limits hold for the project, whose plan
 #       leaves out mail to other servers, and for nobody else
+#   share.sh share-databases NAME UID CPU_PERCENT CONNECTIONS MYSQL_USER PASSWORD PG_USER/DATABASE PASSWORD
+#       long questions of the project use as much of the processor as it may, and
+#       it has no more connections than it may
 #
 # Each check prints "ok" or "FAIL" with what it found; the script exits 1
 # when any fails.
@@ -29,7 +32,7 @@ fail() {
 	failures=$((failures + 1))
 }
 usage() {
-	sed -n '8,16p' "$0" >&2
+	sed -n '8,19p' "$0" >&2
 	exit 2
 }
 
@@ -218,6 +221,83 @@ print("new %d" % (new / 5))'
 	if ((${new:-0} > 50 && ${new:-0} <= 145)); then ok "it opens $new new connections a second"; else fail "new connections: '$new' a second"; fi
 	if [[ $theirs == "mail 220 hello speed "* ]]; then ok "nothing of this is for others: $theirs"; else fail "somebody else: '$theirs'"; fi
 	if [[ $(systemctl is-enabled innkeeper-outbound.service 2>&1) == enabled ]]; then ok "the rules are there from boot"; else fail "no unit loads the rules at boot"; fi
+	;;
+share-databases)
+	(($# == 9)) || usage
+	percent=$4 most=$5
+	mysql_ask() { mariadb --protocol=socket -u "$mysql_user" -p"$mysql_password" --batch --skip-column-names -e "$1"; }
+	pg_ask() { PGPASSWORD=$pg_password psql -qAt -h 127.0.0.1 -p 5433 -U "$pg_user" -d "$pg_database" -c "$1"; }
+	mysql_user=$6 mysql_password=$7 pg_user=${8%%/*} pg_database=${8#*/} pg_password=$9
+	pg_unit=postgresql@16-sites.service
+	systemctl is-active --quiet "$pg_unit" || pg_unit=postgresql-sites.service
+
+	pg_root() { runuser -u postgres -- psql -qAt -p 5433 -d postgres -c "$1"; }
+	# What is open for the project's users, and an end to it all.
+	mariadb_count() { mariadb --batch --skip-column-names -e "SELECT COUNT(*) FROM information_schema.PROCESSLIST WHERE USER LIKE '$name\\_%'"; }
+	mariadb_end() { mariadb --batch --skip-column-names -e "SELECT CONCAT('KILL ', ID, ';') FROM information_schema.PROCESSLIST WHERE USER LIKE '$name\\_%'" | mariadb --force 2>/dev/null || true; }
+	pg_count() { pg_root "SELECT count(*) FROM pg_stat_activity WHERE usename LIKE '$name\_%' AND backend_type = 'client backend'"; }
+	pg_end() { pg_root "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE usename LIKE '$name\_%'" >/dev/null; }
+
+	# long ENGINE UNIT ASK END QUESTION: a project that asks three long questions.
+	long() {
+		local engine=$1 unit=$2 ask=$3 end=$4 question=$5 group i used0 used got
+		if ! grep -qw cpu /sys/fs/cgroup/cgroup.controllers; then
+			ok "$engine: this kernel does not divide the processor: not tried"
+			return
+		fi
+		group=/sys/fs/cgroup$(systemctl show -P ControlGroup "$unit")/ik-$name
+		for i in 1 2 3; do "$ask" "$question" >/dev/null 2>&1 & done
+		for i in $(seq 40); do
+			got=$(wc -l 2>/dev/null <"$group/cgroup.threads" || true)
+			((${got:-0} < 3)) || break
+			sleep 0.25
+		done
+		if ((${got:-0} >= 3)); then ok "$engine: $got long questions are in the project's group"; else fail "$engine: '$got' long questions in $group, want 3"; fi
+		# systemd takes the limit away when it reads its units, and the agent gives it back.
+		systemctl daemon-reload
+		sleep 1.5
+		got=$(cat "$group/cpu.max" 2>&1 || true)
+		if [[ $got == "$((percent * 1000)) 100000" ]]; then ok "$engine: they may use $percent% of a core, also after a daemon-reload"; else fail "$engine: the limit is '$got'"; fi
+		used0=$(awk '/^usage_usec/{print $2}' "$group/cpu.stat" || echo 0)
+		sleep 5
+		used=$(($(awk '/^usage_usec/{print $2}' "$group/cpu.stat" || echo 0) - used0))
+		got=$((used / 50000))
+		if ((got > percent * 7 / 10 && got < percent * 12 / 10)); then ok "$engine: they use $got%"; else fail "$engine: they use $got%, may use $percent%"; fi
+		"$end"
+		wait
+		for i in $(seq 40); do
+			[[ -d $group ]] || break
+			sleep 0.25
+		done
+		if [[ ! -d $group ]]; then ok "$engine: nothing is left of the group"; else fail "$engine: the group is still there: $(xargs <"$group/cgroup.threads")"; fi
+	}
+	long MariaDB mariadb.service mysql_ask mariadb_end "SELECT BENCHMARK(4000000000, SHA2('x', 512))"
+	long PostgreSQL "$pg_unit" pg_ask pg_end "SELECT count(*) FROM generate_series(1, 10000000000) g"
+
+	# many ENGINE HOW_MANY COUNT END WHO: so many connections of each who ask. The
+	# server refuses one user more than the project may have, and the agent closes
+	# what several users have more together.
+	many() {
+		local engine=$1 count=$3 end=$4 i who got
+		for ((i = 0; i < $2; i++)); do
+			for who in "${@:5}"; do "$who" >/dev/null 2>&1 & done
+		done
+		sleep 4
+		got=$("$count")
+		"$end"
+		wait
+		if ((got == most)); then ok "$engine: $most connections, and no more, for $(($# - 4)) of its users"; else fail "$engine: $got connections for $(($# - 4)) of its users, may have $most"; fi
+	}
+	mysql_wait() { mysql_ask 'SELECT SLEEP(20)'; }
+	mysql_more() { mariadb --protocol=socket -u "${name}_more" -p"$mysql_password" -e 'SELECT SLEEP(20)'; }
+	pg_wait() { pg_ask 'SELECT pg_sleep(20)'; }
+	many MariaDB $((most + 3)) mariadb_count mariadb_end mysql_wait
+	mariadb -e "CREATE USER '${name}_more'@'localhost' IDENTIFIED BY '$mysql_password'"
+	many MariaDB $((most - 1)) mariadb_count mariadb_end mysql_wait mysql_more
+	mariadb -e "DROP USER '${name}_more'@'localhost'"
+	many PostgreSQL $((most + 3)) pg_count pg_end pg_wait
+	got=$(pg_ask 'SHOW temp_file_limit')
+	if [[ $got == 1GB ]]; then ok "PostgreSQL: a question may use 1 GB for temporary files"; else fail "PostgreSQL: temporary files: '$got'"; fi
 	;;
 *) usage ;;
 esac

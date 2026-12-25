@@ -27,13 +27,14 @@ Choose **Start with Small, Medium, Large**, and change them as you like:
 | Disk operations a second | 1,000 | 2,000 | 4,000 |
 | Network speed | 100 Mbit/s | 200 Mbit/s | 500 Mbit/s |
 | PHP requests at once | 10 | 20 | 40 |
+| Database connections | 20 | 40 | 100 |
 | Mail straight to other servers | not allowed | not allowed | not allowed |
 
 ## What each limit does
 
 | Limit | When it is reached |
 |---|---|
-| **CPU** | The project gets slower. 100 percent is one core |
+| **CPU** | The project gets slower. 100 percent is one core. Its long questions to databases may use as much again: see below |
 | **Memory** | One of the project's programs is ended |
 | **Processes** | No other program can start |
 | **Disk space** | Nothing more can be written. It holds on servers with [disk limits](disk-limits.md) on. Databases are not in it |
@@ -42,6 +43,7 @@ Choose **Start with Small, Medium, Large**, and change them as you like:
 | **Disk speed, disk operations** | The project's programs wait for the disk, and nobody else does. Reading and writing have the same limit, each for itself |
 | **Network speed** | What the project's programs send to other servers gets slower. The pages of its sites are not in it, as the edge sends them |
 | **PHP requests at once** | Of all its sites together. Whoever comes then waits for up to 10 seconds, and reads that the site is busy after that. It is never more than the project's memory allows ([many visitors at once](apache-and-php.md#many-visitors-at-once)) |
+| **Database connections** | To MariaDB, and as many to PostgreSQL, for all database users of the project together. More are refused, or closed if several users have them. Without a limit, each user may have 20 |
 | **Mail straight to other servers** | Allowed or not: see below |
 
 - An app from the [catalogue](app-catalogue.md) takes what it is made of: WordPress a site and a database, Laravel also a worker and a scheduled job if you want them, others a container app.
@@ -87,6 +89,15 @@ Both also hold for what runs in the project's containers. Talking to the server 
 
 A project gets at most **20 new domains within an hour**. Each needs a certificate, and Let's Encrypt gives a server only [so many](https://letsencrypt.org/docs/rate-limits/). Nobody shall use them up for all others. The staff are not held to it.
 
-## What is not limited yet
+## Long questions to databases
 
-How much a project's databases do: a long question to MariaDB or PostgreSQL uses as much of the processor as there is. That comes next. Until then, give projects only to people whom you trust.
+All projects share MariaDB and PostgreSQL. A question that takes longer than a quarter of a second counts for its project: together, a project's long questions in one of the two servers may use as much of the processor as the project may. So a report that runs for minutes does not slow down the sites of others. Short questions are never touched. What phpMyAdmin and Adminer ask, and copying a database for a backup, count for the project too.
+
+A question to PostgreSQL may use 1 GB for temporary files, which count for nobody's disk space. One that needs more ends with `temporary file size exceeds temp_file_limit`.
+
+## What is not limited
+
+- **How much a project's databases have on the disk.** The panel shows it, and [monitoring](monitoring.md) tells when the disk fills up.
+- **Many short questions at once.** A project with 20 connections that asks one after the other on all of them keeps 20 cores busy, if there are so many. Fewer connections are what helps.
+- **The disk's work for databases.** A long question is slowed down by its share of the processor, and that slows its reading too.
+- **How many visitors come to a site**, and how much its pages send to them.
