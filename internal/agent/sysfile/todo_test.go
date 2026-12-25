@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 )
 
@@ -52,4 +53,24 @@ func TestTodo(t *testing.T) {
 	if err := Todo(filepath.Join(root, "file")).Add("x"); err == nil {
 		t.Error("a note that cannot be made is lost")
 	}
+}
+
+// TestTodoTogether: container apps are looked at side by side, and note the
+// same things.
+func TestTodoTogether(t *testing.T) {
+	todo := Todo(filepath.Join(t.TempDir(), "run/todo"))
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Go(func() {
+			for range 200 {
+				if err := todo.Add("reload"); err != nil {
+					t.Error(err)
+				}
+				if err := todo.Do("reload", func() error { return nil }); err != nil {
+					t.Error(err)
+				}
+			}
+		})
+	}
+	wg.Wait()
 }
