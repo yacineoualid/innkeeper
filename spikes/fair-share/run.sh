@@ -227,12 +227,12 @@ network() {
 	ip addr add 10.9.9.1/24 dev out0; ip link set out0 up
 	ip -n world addr add 10.9.9.2/24 dev in0; ip -n world link set in0 up; ip -n world link set lo up
 	if ip netns exec world tc qdisc add dev in0 root netem delay 20ms limit 100000 2>/dev/null; then echo "20 ms away"; else echo "no netem on this kernel"; fi
-	systemd-run --quiet --collect --unit=sink ip netns exec world iperf3 -s
-	systemd-run --quiet --collect --unit=mail ip netns exec world python3 -c 'import socket
+	systemd-run --quiet --collect --unit=sink -p NetworkNamespacePath=/run/netns/world iperf3 -s
+	systemd-run --quiet --collect --unit=mail -p NetworkNamespacePath=/run/netns/world python3 -c 'import socket
 s = socket.create_server(("10.9.9.2", 25))
 while True: s.accept()[0].sendall(b"220 hello\r\n")'
 	sleep 1
-	speed() { as_wait ika iperf3 -c 10.9.9.2 -t 6 -O 2 -P "$1" -J 2>&1 | python3 -c 'import json,sys; t = sys.stdin.read(); d = json.JSONDecoder().raw_decode(t[t.index("{"):])[0]; e = d.get("end", {}); print("%.0f Mbit/s, %d sent again" % (e["sum_received"]["bits_per_second"] / 1e6, e["sum_sent"].get("retransmits", 0)) if "sum_received" in e else d.get("error", "failed"))'; }
+	speed() { as_wait ika iperf3 -c 10.9.9.2 -t 6 -O 2 -P "$1" -J 2>&1 | python3 -c 'import json,sys; t = sys.stdin.read(); d = json.JSONDecoder().raw_decode(t[t.index("{"):])[0]; e = d.get("end", {}); print("%.0f Mbit/s, %d sent again" % (e["sum_received"]["bits_per_second"] / 1e6, e["sum_sent"].get("retransmits", 0)) if "sum_received" in e else d.get("error", t[-150:]))'; }
 	as_wait() { local uid; uid=$(id -u "$1"); systemd-run --quiet --collect --pipe --wait --slice="user-$uid.slice" --uid="$uid" --gid="$uid" --working-directory="/home/$1" "${@:2}"; }
 	hello='import socket
 try:
@@ -259,14 +259,11 @@ except OSError as e:
 	row "100 Mbit/s, eight"; speed 8
 	row "port 25 for ika"; as_wait ika python3 -c "$hello"
 	row "port 25 for ikb"; as_wait ikb python3 -c "$hello"
-	usermod --add-subuids 1000000000-1000065535 --add-subgids 1000000000-1000065535 ika
-	loginctl enable-linger ika 2>/dev/null || true; sleep 2
-	image=public.ecr.aws/docker/library/alpine:3.20
-	row "port 25 from a container of ika's"
-	(cd /home/ika && setpriv --reuid $a --regid $a --init-groups env HOME=/home/ika XDG_RUNTIME_DIR=/run/user/$a podman --cgroup-manager=cgroupfs run --rm "$image" sh -c 'nc -w 3 10.9.9.2 25 </dev/null; echo "ended $?"' 2>&1 | tail -n 2 | cut -c1-300 | tr '\n' ' '); echo
-	nft delete rule inet ikt out handle "$(nft -a list chain inet ikt out | awk '/dport 25/{print $NF}')"
-	row "  and once it is open"
-	(cd /home/ika && setpriv --reuid $a --regid $a --init-groups env HOME=/home/ika XDG_RUNTIME_DIR=/run/user/$a podman --cgroup-manager=cgroupfs run --rm "$image" sh -c 'nc -w 3 10.9.9.2 25 </dev/null; echo "ended $?"' 2>&1 | tail -n 2 | cut -c1-300 | tr '\n' ' '); echo
+	# What a container sends goes through pasta or slirp4netns, which run as the
+	# project's user: this is what Podman starts.
+	row "port 25 through pasta, as from a container"; as_wait ika pasta --config-net --quiet -- python3 -c "$hello" 2>&1 | tail -n 1
+	row "  ikb's"; as_wait ikb pasta --config-net --quiet -- python3 -c "$hello" 2>&1 | tail -n 1
+	row "  its speed"; as_wait ika pasta --config-net --quiet -- iperf3 -c 10.9.9.2 -t 6 -O 2 2>&1 | awk '/receiver/{print $7, $8}'
 	say "new connections: at most 100 a second"
 	nft add rule inet ikt out ct state new add @starts "{ meta skuid limit rate over 100/second burst 200 packets }" drop
 	many='import socket, time
