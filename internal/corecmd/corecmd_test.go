@@ -427,4 +427,11 @@ func TestRecoveryKit(t *testing.T) {
 	if code, _, stderr := run(t, append([]string{"setup-url", "--migrate-without-copy"}, args...)...); code != 0 || !strings.Contains(stderr, "without a copy of it") {
 		t.Errorf("without pg_dump, on purpose = %d %s", code, stderr)
 	}
+	// A newer version's database is not for this one, on purpose or not.
+	if _, err := st.Pool().Exec(t.Context(), "INSERT INTO goose_db_version (version_id, is_applied) VALUES (99999, true)"); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, stderr := run(t, append([]string{"setup-url", "--migrate-without-copy"}, args...)...); code != 1 || !strings.Contains(stderr, "of a newer version of Innkeeper: its version is 99999") || !strings.Contains(stderr, "recovery.md") {
+		t.Errorf("with a newer database = %d %s", code, stderr)
+	}
 }
