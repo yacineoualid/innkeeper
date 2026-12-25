@@ -474,6 +474,7 @@ func (sh *shared) controlAPI() http.Handler {
 			CachedPages:  pages.Pages,
 			CacheBytes:   pages.Bytes,
 			CacheLimit:   pages.Limit,
+			Refused:      sh.table.places.refused.Load(),
 		})
 	})
 	return mux
