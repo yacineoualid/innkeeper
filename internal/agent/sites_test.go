@@ -320,6 +320,24 @@ func TestMaxChildren(t *testing.T) {
 	}
 }
 
+func TestPHPShare(t *testing.T) {
+	s := &sites{}
+	s.useDesired(func(string) []*agentv1.DesiredObject {
+		return []*agentv1.DesiredObject{
+			limited("free", 100000, &agentv1.AccountLimits{MemoryMaxBytes: 1 << 30}),
+			limited("few", 100001, &agentv1.AccountLimits{MemoryMaxBytes: 1 << 30, PhpRequests: 5}),
+			limited("some", 100002, &agentv1.AccountLimits{MemoryMaxBytes: 1 << 30, PhpRequests: 20}),
+			limited("many", 100003, &agentv1.AccountLimits{MemoryMaxBytes: 1 << 30, PhpRequests: 1000}),
+		}
+	})
+	share := s.phpShare()
+	for name, want := range map[string][2]int{"free": {16, 32}, "few": {5, 5}, "some": {16, 20}, "many": {16, 32}, "gone": {8, 24}} {
+		if workers, places := share(name); workers != want[0] || places.Most != want[1] || places.Project != name {
+			t.Errorf("%s: %d workers and %+v, want %v", name, workers, places, want)
+		}
+	}
+}
+
 func TestTailFile(t *testing.T) {
 	dir := t.TempDir()
 	write := func(name, body string) string {

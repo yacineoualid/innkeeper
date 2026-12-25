@@ -221,23 +221,16 @@ func (s *Service) syncAccount(ctx context.Context, e jobs.Event) error {
 			// The console shows that the account's server was removed.
 			return nil
 		}
-		keys, err := q.ListAccountSshKeys(ctx, a.ID)
+		spec, err := accountSpec(ctx, q, a)
 		if err != nil {
 			return err
-		}
-		may, err := plans.OfProject(ctx, q, a.ID)
-		if err != nil {
-			return err
-		}
-		if !may.Allows(plans.SSH) {
-			keys = nil // they stay in the panel, for when it may again
 		}
 		changed, err = nodes.Put(ctx, q, a.NodeID, nodes.Object{
 			Kind:       nodes.KindAccount,
 			ID:         a.ID,
 			Generation: a.Generation,
 			Deleted:    a.RemovedAt != nil,
-			Spec:       accountSpec(a, keys),
+			Spec:       spec,
 		})
 		return err
 	})
@@ -264,7 +257,20 @@ func (s *Service) accountDeleted(ctx context.Context, q *db.Queries, id uuid.UUI
 
 // accountSpec is what the account's server needs: its user, its limits
 // and its SSH keys.
-func accountSpec(a db.HostingAccount, keys []db.ListAccountSshKeysRow) *agentv1.DesiredObject {
+func accountSpec(ctx context.Context, q *db.Queries, a db.HostingAccount) (*agentv1.DesiredObject, error) {
+	keys, err := q.ListAccountSshKeys(ctx, a.ID)
+	if err != nil {
+		return nil, err
+	}
+	may, err := plans.OfProject(ctx, q, a.ID)
+	if err != nil {
+		return nil, err
+	}
+	if !may.Allows(plans.SSH) {
+		keys = nil // they stay in the panel, for when it may again
+	}
+	// Kinds without a column of their own, 0 for no limit.
+	n := func(k plans.Kind) uint64 { most, _ := may.Most(k); return most }
 	return &agentv1.DesiredObject{Spec: &agentv1.DesiredObject_Account{Account: &agentv1.AccountSpec{
 		SshKeys: accountSSHKeys(keys),
 		Held:    a.Held,
@@ -275,8 +281,17 @@ func accountSpec(a db.HostingAccount, keys []db.ListAccountSshKeysRow) *agentv1.
 			MemoryMaxBytes: uint64(a.MemoryBytes), //nolint:gosec // checked against the limit ranges
 			TasksMax:       uint32(a.Processes),   //nolint:gosec // checked against the limit ranges
 			DiskMaxBytes:   uint64(a.DiskBytes),   //nolint:gosec // never negative
+
+			DiskBytesPerSecond:      n(plans.DiskSpeed),
+			DiskOperationsPerSecond: uint32(n(plans.DiskOperations)), //nolint:gosec // checked against its range
+			NetworkBitsPerSecond:    n(plans.NetworkSpeed),
+			PhpRequests:             uint32(n(plans.PHPRequests)), //nolint:gosec // as above
+			NoDirectMail:            !may.Allows(plans.DirectMail),
+			// What goes with every plan: nobody attacks others from here, or fills
+			// the kernel's table of connections, which all share.
+			FewNewConnections: a.PlanID != nil,
 		},
-	}}}
+	}}}, nil
 }
 
 // limits are an account's resource limits.

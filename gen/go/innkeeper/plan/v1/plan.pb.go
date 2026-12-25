@@ -51,6 +51,20 @@ const (
 	// Signing in over SSH and SFTP, and the panel's terminal: 0 is not allowed,
 	// and no limit is allowed.
 	LimitKind_LIMIT_KIND_SSH LimitKind = 11
+	// Bytes a second that the project reads from the disk, and as many that it
+	// writes.
+	LimitKind_LIMIT_KIND_DISK_SPEED LimitKind = 12
+	// Reads a second, and as many writes.
+	LimitKind_LIMIT_KIND_DISK_OPERATIONS LimitKind = 13
+	// Bits a second that the project's own programs send to other servers. What
+	// the edge sends to visitors is not in it.
+	LimitKind_LIMIT_KIND_NETWORK_SPEED LimitKind = 14
+	// Requests to the PHP of all sites together that are worked on at once.
+	// Others wait for a moment.
+	LimitKind_LIMIT_KIND_PHP_REQUESTS LimitKind = 15
+	// Connections to port 25 of other servers: 0 is not allowed, and no limit is
+	// allowed. A plan that does not say does not allow it.
+	LimitKind_LIMIT_KIND_DIRECT_MAIL LimitKind = 16
 )
 
 // Enum value maps for LimitKind.
@@ -68,20 +82,30 @@ var (
 		9:  "LIMIT_KIND_JOBS",
 		10: "LIMIT_KIND_CONTAINER_APPS",
 		11: "LIMIT_KIND_SSH",
+		12: "LIMIT_KIND_DISK_SPEED",
+		13: "LIMIT_KIND_DISK_OPERATIONS",
+		14: "LIMIT_KIND_NETWORK_SPEED",
+		15: "LIMIT_KIND_PHP_REQUESTS",
+		16: "LIMIT_KIND_DIRECT_MAIL",
 	}
 	LimitKind_value = map[string]int32{
-		"LIMIT_KIND_UNSPECIFIED":    0,
-		"LIMIT_KIND_CPU":            1,
-		"LIMIT_KIND_MEMORY":         2,
-		"LIMIT_KIND_PROCESSES":      3,
-		"LIMIT_KIND_DISK_SPACE":     4,
-		"LIMIT_KIND_SITES":          5,
-		"LIMIT_KIND_DOMAINS":        6,
-		"LIMIT_KIND_DATABASES":      7,
-		"LIMIT_KIND_APPS":           8,
-		"LIMIT_KIND_JOBS":           9,
-		"LIMIT_KIND_CONTAINER_APPS": 10,
-		"LIMIT_KIND_SSH":            11,
+		"LIMIT_KIND_UNSPECIFIED":     0,
+		"LIMIT_KIND_CPU":             1,
+		"LIMIT_KIND_MEMORY":          2,
+		"LIMIT_KIND_PROCESSES":       3,
+		"LIMIT_KIND_DISK_SPACE":      4,
+		"LIMIT_KIND_SITES":           5,
+		"LIMIT_KIND_DOMAINS":         6,
+		"LIMIT_KIND_DATABASES":       7,
+		"LIMIT_KIND_APPS":            8,
+		"LIMIT_KIND_JOBS":            9,
+		"LIMIT_KIND_CONTAINER_APPS":  10,
+		"LIMIT_KIND_SSH":             11,
+		"LIMIT_KIND_DISK_SPEED":      12,
+		"LIMIT_KIND_DISK_OPERATIONS": 13,
+		"LIMIT_KIND_NETWORK_SPEED":   14,
+		"LIMIT_KIND_PHP_REQUESTS":    15,
+		"LIMIT_KIND_DIRECT_MAIL":     16,
 	}
 )
 
@@ -1285,7 +1309,7 @@ const file_innkeeper_plan_v1_plan_proto_rawDesc = "" +
 	"\x06limits\x18\x01 \x01(\v2 .innkeeper.plan.v1.ProjectLimitsR\x06limits\"T\n" +
 	"\fLimitReached\x120\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x1c.innkeeper.plan.v1.LimitKindR\x04kind\x12\x12\n" +
-	"\x04most\x18\x02 \x01(\x04R\x04most*\xac\x02\n" +
+	"\x04most\x18\x02 \x01(\x04R\x04most*\xbe\x03\n" +
 	"\tLimitKind\x12\x1a\n" +
 	"\x16LIMIT_KIND_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0eLIMIT_KIND_CPU\x10\x01\x12\x15\n" +
@@ -1299,7 +1323,12 @@ const file_innkeeper_plan_v1_plan_proto_rawDesc = "" +
 	"\x0fLIMIT_KIND_JOBS\x10\t\x12\x1d\n" +
 	"\x19LIMIT_KIND_CONTAINER_APPS\x10\n" +
 	"\x12\x12\n" +
-	"\x0eLIMIT_KIND_SSH\x10\v2\xb9\x06\n" +
+	"\x0eLIMIT_KIND_SSH\x10\v\x12\x19\n" +
+	"\x15LIMIT_KIND_DISK_SPEED\x10\f\x12\x1e\n" +
+	"\x1aLIMIT_KIND_DISK_OPERATIONS\x10\r\x12\x1c\n" +
+	"\x18LIMIT_KIND_NETWORK_SPEED\x10\x0e\x12\x1b\n" +
+	"\x17LIMIT_KIND_PHP_REQUESTS\x10\x0f\x12\x1a\n" +
+	"\x16LIMIT_KIND_DIRECT_MAIL\x10\x102\xb9\x06\n" +
 	"\vPlanService\x12i\n" +
 	"\tListPlans\x12#.innkeeper.plan.v1.ListPlansRequest\x1a$.innkeeper.plan.v1.ListPlansResponse\"\x11\xd2\xf3\x18\n" +
 	"plans.read\x90\x02\x01\x12k\n" +

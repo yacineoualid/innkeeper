@@ -421,7 +421,7 @@ func (s *Service) HoldProject(ctx context.Context, q *db.Queries, id uuid.UUID) 
 	if err != nil {
 		return fmt.Errorf("hold the project %s: %w", id, err)
 	}
-	keys, err := q.ListAccountSshKeys(ctx, id)
+	spec, err := accountSpec(ctx, q, a)
 	if err != nil {
 		return err
 	}
@@ -432,7 +432,7 @@ func (s *Service) HoldProject(ctx context.Context, q *db.Queries, id uuid.UUID) 
 	if err := q.ForgetProjectReports(ctx, db.ForgetProjectReportsParams{NodeID: a.NodeID, AccountID: id}); err != nil {
 		return fmt.Errorf("forget what the server said of the project %s: %w", id, err)
 	}
-	_, err = nodes.Put(ctx, q, a.NodeID, nodes.Object{Kind: nodes.KindAccount, ID: id, Generation: a.Generation, Spec: accountSpec(a, keys)})
+	_, err = nodes.Put(ctx, q, a.NodeID, nodes.Object{Kind: nodes.KindAccount, ID: id, Generation: a.Generation, Spec: spec})
 	return err
 }
 

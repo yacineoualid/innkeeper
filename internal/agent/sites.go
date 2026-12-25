@@ -124,7 +124,7 @@ func (s *sites) phpSites() []webstack.Site {
 	if s.objects == nil {
 		return out
 	}
-	workers := s.phpWorkers()
+	share := s.phpShare()
 	held := heldAccounts(s.objects)
 	for _, o := range s.objects(site.Kind) {
 		spec, bad := siteOf(o)
@@ -132,9 +132,10 @@ func (s *sites) phpSites() []webstack.Site {
 			continue
 		}
 		php := spec.GetPhp()
+		workers, _ := share(spec.GetAccount())
 		st := webstack.Site{
 			Account: spec.GetAccount(), UID: spec.GetUid(), Name: spec.GetName(), Root: spec.GetDocumentRoot(),
-			PHP: php.GetVersion(), MaxChildren: workers(spec.GetAccount()),
+			PHP: php.GetVersion(), MaxChildren: workers,
 			Settings: site.PHPSettings{
 				MemoryLimitMiB: int(php.GetMemoryLimitMib()), UploadMaxMiB: int(php.GetUploadMaxMib()),
 				MaxExecutionSeconds: int(php.GetMaxExecutionSeconds()), DisplayErrors: php.GetDisplayErrors(),
@@ -150,15 +151,24 @@ func (s *sites) phpSites() []webstack.Site {
 	return out
 }
 
-// phpWorkers returns how many PHP requests each account may work on at once.
-func (s *sites) phpWorkers() func(name string) int {
-	memory := map[string]uint64{}
+// phpShare returns how many PHP requests each account may work on at once, and
+// how many places it has with Apache.
+func (s *sites) phpShare() func(name string) (workers int, places *edgeapi.Places) {
+	limits := map[string]*agentv1.AccountLimits{}
 	for _, o := range s.objects(account.Kind) {
 		if a := o.GetAccount(); a != nil && !o.GetDeleted() {
-			memory[a.GetName()] = a.GetLimits().GetMemoryMaxBytes()
+			limits[a.GetName()] = a.GetLimits()
 		}
 	}
-	return func(name string) int { return maxChildren(memory[name]) }
+	return func(name string) (int, *edgeapi.Places) {
+		l := limits[name]
+		workers := maxChildren(l.GetMemoryMaxBytes())
+		places := atApache(name, workers)
+		if most := int(l.GetPhpRequests()); most > 0 {
+			workers, places.Most = min(workers, most), min(places.Most, most)
+		}
+		return workers, places
+	}
 }
 
 // phpQueue is how many requests of an account may wait in PHP's own queue, so
@@ -439,7 +449,7 @@ func (s *sites) routes() []edgeapi.Route {
 	if s.objects == nil {
 		return out
 	}
-	held, workers := heldAccounts(s.objects), s.phpWorkers()
+	held, share := heldAccounts(s.objects), s.phpShare()
 	for _, o := range s.objects(site.Kind) {
 		spec, bad := siteOf(o)
 		if bad != nil || o.GetDeleted() {
@@ -472,7 +482,8 @@ func (s *sites) routes() []edgeapi.Route {
 				r.Redirect = d.GetRedirectTo()
 			case spec.GetKind() == site.KindPHP:
 				// Apache serves PHP sites, static files included (ADR-0021).
-				r.Backend, r.Places = webstack.ApacheAddr, atApache(spec.GetAccount(), workers(spec.GetAccount()))
+				_, places := share(spec.GetAccount())
+				r.Backend, r.Places = webstack.ApacheAddr, places
 			case spec.GetKind() == site.KindApp:
 				r.Backend, r.Owner = appBackend(spec.GetAppPort()), &owner
 			default:

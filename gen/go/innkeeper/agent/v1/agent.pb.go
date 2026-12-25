@@ -11459,9 +11459,23 @@ type AccountLimits struct {
 	TasksMax uint32 `protobuf:"varint,3,opt,name=tasks_max,json=tasksMax,proto3" json:"tasks_max,omitempty"`
 	// Space on the disk in bytes, for its home and its containers (ADR-0031); 0
 	// for no limit of its own.
-	DiskMaxBytes  uint64 `protobuf:"varint,4,opt,name=disk_max_bytes,json=diskMaxBytes,proto3" json:"disk_max_bytes,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	DiskMaxBytes uint64 `protobuf:"varint,4,opt,name=disk_max_bytes,json=diskMaxBytes,proto3" json:"disk_max_bytes,omitempty"`
+	// What it reads from the disk that has the homes, and as much again that it
+	// writes: bytes and operations a second (IOReadBandwidthMax and the others);
+	// 0 for no limit.
+	DiskBytesPerSecond      uint64 `protobuf:"varint,5,opt,name=disk_bytes_per_second,json=diskBytesPerSecond,proto3" json:"disk_bytes_per_second,omitempty"`
+	DiskOperationsPerSecond uint32 `protobuf:"varint,6,opt,name=disk_operations_per_second,json=diskOperationsPerSecond,proto3" json:"disk_operations_per_second,omitempty"`
+	// What its programs send to other machines, in bits a second; 0 for no limit.
+	NetworkBitsPerSecond uint64 `protobuf:"varint,7,opt,name=network_bits_per_second,json=networkBitsPerSecond,proto3" json:"network_bits_per_second,omitempty"`
+	// Requests to the PHP of all its sites that are worked on at once; 0 for as
+	// many as its memory allows.
+	PhpRequests uint32 `protobuf:"varint,8,opt,name=php_requests,json=phpRequests,proto3" json:"php_requests,omitempty"`
+	// No connection to port 25 of other machines.
+	NoDirectMail bool `protobuf:"varint,9,opt,name=no_direct_mail,json=noDirectMail,proto3" json:"no_direct_mail,omitempty"`
+	// At most 100 new connections a second to other machines, once there were 200.
+	FewNewConnections bool `protobuf:"varint,10,opt,name=few_new_connections,json=fewNewConnections,proto3" json:"few_new_connections,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *AccountLimits) Reset() {
@@ -11520,6 +11534,48 @@ func (x *AccountLimits) GetDiskMaxBytes() uint64 {
 		return x.DiskMaxBytes
 	}
 	return 0
+}
+
+func (x *AccountLimits) GetDiskBytesPerSecond() uint64 {
+	if x != nil {
+		return x.DiskBytesPerSecond
+	}
+	return 0
+}
+
+func (x *AccountLimits) GetDiskOperationsPerSecond() uint32 {
+	if x != nil {
+		return x.DiskOperationsPerSecond
+	}
+	return 0
+}
+
+func (x *AccountLimits) GetNetworkBitsPerSecond() uint64 {
+	if x != nil {
+		return x.NetworkBitsPerSecond
+	}
+	return 0
+}
+
+func (x *AccountLimits) GetPhpRequests() uint32 {
+	if x != nil {
+		return x.PhpRequests
+	}
+	return 0
+}
+
+func (x *AccountLimits) GetNoDirectMail() bool {
+	if x != nil {
+		return x.NoDirectMail
+	}
+	return false
+}
+
+func (x *AccountLimits) GetFewNewConnections() bool {
+	if x != nil {
+		return x.FewNewConnections
+	}
+	return false
 }
 
 // Welcome answers the hello.
@@ -14714,13 +14770,20 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\bpassword\x18\x03 \x01(\v2\x1f.innkeeper.agent.v1.SealedValueR\bpassword\"G\n" +
 	"\x11DatabaseGrantSpec\x12\x1a\n" +
 	"\bdatabase\x18\x01 \x01(\tR\bdatabase\x12\x16\n" +
-	"\x06preset\x18\x02 \x01(\tR\x06preset\"\x9d\x01\n" +
+	"\x06preset\x18\x02 \x01(\tR\x06preset\"\xbd\x03\n" +
 	"\rAccountLimits\x12\x1f\n" +
 	"\vcpu_percent\x18\x01 \x01(\rR\n" +
 	"cpuPercent\x12(\n" +
 	"\x10memory_max_bytes\x18\x02 \x01(\x04R\x0ememoryMaxBytes\x12\x1b\n" +
 	"\ttasks_max\x18\x03 \x01(\rR\btasksMax\x12$\n" +
-	"\x0edisk_max_bytes\x18\x04 \x01(\x04R\fdiskMaxBytes\"\xa0\x01\n" +
+	"\x0edisk_max_bytes\x18\x04 \x01(\x04R\fdiskMaxBytes\x121\n" +
+	"\x15disk_bytes_per_second\x18\x05 \x01(\x04R\x12diskBytesPerSecond\x12;\n" +
+	"\x1adisk_operations_per_second\x18\x06 \x01(\rR\x17diskOperationsPerSecond\x125\n" +
+	"\x17network_bits_per_second\x18\a \x01(\x04R\x14networkBitsPerSecond\x12!\n" +
+	"\fphp_requests\x18\b \x01(\rR\vphpRequests\x12$\n" +
+	"\x0eno_direct_mail\x18\t \x01(\bR\fnoDirectMail\x12.\n" +
+	"\x13few_new_connections\x18\n" +
+	" \x01(\bR\x11fewNewConnections\"\xa0\x01\n" +
 	"\aWelcome\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x122\n" +
 	"\x15control_plane_version\x18\x02 \x01(\tR\x13controlPlaneVersion\x12H\n" +
