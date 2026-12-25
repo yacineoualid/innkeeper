@@ -431,6 +431,7 @@ For the owner besides, whenever it suits:
   - In the lab, through the browser and with the four apps of the exit check on the server: a forged release was refused, one whose control plane cannot start went back in 27 seconds, and a good one was there after 21.
   - The exit check does the same on GitHub's virtual machines (2026-12-25). It passed on both systems, with SELinux enforcing on AlmaLinux 9 and no denials: 43 and 36 seconds to go back, 26 and 33 to install. Not tried yet: several real servers, and a release from GitHub.
   - The browser test there found that the email "All is well again" about a site could come ten minutes late after a restart of the agent, which an update brings with it. The agent now asks a site again a minute after it works, and all sites when it starts.
+- P2 slice 2, the design: [ADR-0034](adr/0034-customers.md), customers who sign in themselves. A throwaway trial showed that one check, in the interceptor, can tell whose project each of the 105 methods is about, in 0.12 ms. The owner decided its four questions on 2026-12-25 as recommended.
 
 ## Next
 
@@ -439,7 +440,7 @@ For the owner besides, whenever it suits:
    - the noisy-neighbour timings with more CPUs (ADR-0005), and the static-file races with at least 4 (ADR-0017), after which both can be accepted;
    - the edge spike (`spikes/edge`) with the two origins on the two servers (ADR-0006).
 3. **`cpmove` archives** (ADR-0018): reading real ones, from at least two cPanel versions, with an account that has every kind of item. That needs a cPanel server, not one of the two (see the open questions).
-4. **P2**, shared hosting on one server: [its plan](p2-plan.md) is accepted, and its first slice, updates from the console, is built ([ADR-0033](adr/0033-updates-from-the-console.md)) and waits to be merged. The next is customers who sign in themselves (slice 2). The servers for its mail slices must be allowed to send mail, which some providers open only after a month.
+4. **P2**, shared hosting on one server: [its plan](p2-plan.md) is accepted, and its first slice, updates from the console, is built ([ADR-0033](adr/0033-updates-from-the-console.md)) and waits to be merged. The next is customers who sign in themselves (slice 2, [ADR-0034](adr/0034-customers.md)), which is being built. The servers for its mail slices must be allowed to send mail, which some providers open only after a month.
 
 ## Known limitations
 

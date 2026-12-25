@@ -41,6 +41,8 @@ The design is [ADR-0033](adr/0033-updates-from-the-console.md). It is three pull
 
 ### 2. Customers (L)
 
+The design is [ADR-0034](adr/0034-customers.md). It is five pull requests after the design: whose project a call is about, customers and their people, their panel, the way back in with the notices, and looking as a customer.
+
 - **A customer is an organisation with people in it**, as the data model has it from the beginning. A project belongs to a customer, or to the host as today.
 - Every method about a project asks whether the caller may touch *this* project, in one place, before anything else. A method that does not say how it finds its project is refused to all but staff.
 - Roles in a customer: owner, member, and read-only. A person can be let in to one project only, such as a freelancer.
