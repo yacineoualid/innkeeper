@@ -216,8 +216,12 @@ disk() {
 }
 
 network() {
-	packages iperf3 nftables iproute2 podman 2>/dev/null || packages iperf3 nftables iproute iproute-tc podman passt
-	rhel && modprobe sch_netem 2>/dev/null || true
+	if rhel; then
+		packages iperf3 nftables iproute-tc podman passt
+		packages "kernel-modules-extra-$(uname -r)" || true # it has sch_netem
+	else
+		packages iperf3 nftables iproute2 podman uidmap slirp4netns passt crun
+	fi
 	nft --version
 	ip netns add world; ip link add out0 type veth peer name in0 netns world
 	ip addr add 10.9.9.1/24 dev out0; ip link set out0 up
@@ -228,7 +232,7 @@ network() {
 s = socket.create_server(("10.9.9.2", 25))
 while True: s.accept()[0].sendall(b"220 hello\r\n")'
 	sleep 1
-	speed() { as_wait ika iperf3 -c 10.9.9.2 -t 6 -O 2 -P "$1" -J 2>/dev/null | sed -n '/^{/,/^}/p' | python3 -c 'import json,sys; e = json.load(sys.stdin); e = e.get("end", {}); print("%.0f Mbit/s, %d sent again" % (e["sum_received"]["bits_per_second"] / 1e6, e["sum_sent"].get("retransmits", 0)) if e else "failed")'; }
+	speed() { as_wait ika iperf3 -c 10.9.9.2 -t 6 -O 2 -P "$1" -J 2>&1 | python3 -c 'import json,sys; t = sys.stdin.read(); d = json.JSONDecoder().raw_decode(t[t.index("{"):])[0]; e = d.get("end", {}); print("%.0f Mbit/s, %d sent again" % (e["sum_received"]["bits_per_second"] / 1e6, e["sum_sent"].get("retransmits", 0)) if "sum_received" in e else d.get("error", "failed"))'; }
 	as_wait() { local uid; uid=$(id -u "$1"); systemd-run --quiet --collect --pipe --wait --slice="user-$uid.slice" --uid="$uid" --gid="$uid" --working-directory="/home/$1" "${@:2}"; }
 	hello='import socket
 try:
@@ -259,10 +263,10 @@ except OSError as e:
 	loginctl enable-linger ika 2>/dev/null || true; sleep 2
 	image=public.ecr.aws/docker/library/alpine:3.20
 	row "port 25 from a container of ika's"
-	(cd /home/ika && setpriv --reuid $a --regid $a --init-groups env HOME=/home/ika XDG_RUNTIME_DIR=/run/user/$a podman --cgroup-manager=cgroupfs run --rm "$image" sh -c 'nc -w 3 10.9.9.2 25 </dev/null; echo "ended $?"' 2>&1 | tail -n 2 | tr '\n' ' '); echo
+	(cd /home/ika && setpriv --reuid $a --regid $a --init-groups env HOME=/home/ika XDG_RUNTIME_DIR=/run/user/$a podman --cgroup-manager=cgroupfs run --rm "$image" sh -c 'nc -w 3 10.9.9.2 25 </dev/null; echo "ended $?"' 2>&1 | tail -n 2 | cut -c1-300 | tr '\n' ' '); echo
 	nft delete rule inet ikt out handle "$(nft -a list chain inet ikt out | awk '/dport 25/{print $NF}')"
 	row "  and once it is open"
-	(cd /home/ika && setpriv --reuid $a --regid $a --init-groups env HOME=/home/ika XDG_RUNTIME_DIR=/run/user/$a podman --cgroup-manager=cgroupfs run --rm "$image" sh -c 'nc -w 3 10.9.9.2 25 </dev/null; echo "ended $?"' 2>&1 | tail -n 2 | tr '\n' ' '); echo
+	(cd /home/ika && setpriv --reuid $a --regid $a --init-groups env HOME=/home/ika XDG_RUNTIME_DIR=/run/user/$a podman --cgroup-manager=cgroupfs run --rm "$image" sh -c 'nc -w 3 10.9.9.2 25 </dev/null; echo "ended $?"' 2>&1 | tail -n 2 | cut -c1-300 | tr '\n' ' '); echo
 	say "new connections: at most 100 a second"
 	nft add rule inet ikt out ct state new add @starts "{ meta skuid limit rate over 100/second burst 200 packets }" drop
 	many='import socket, time
