@@ -155,31 +155,32 @@ func (s *Stack) Sync(ctx context.Context, sites []Site, tools *Tools) error {
 		}
 	}
 
-	var unitsChanged, apacheChanged bool
-	var restart, start []string
-	write := func(path, body string, changed *bool) (bool, error) {
-		c, err := s.write(path, []byte(body), 0o644)
-		*changed = *changed || c
-		return c, err
+	// Before anything of Apache's is written: it needs what is there already.
+	if err := s.labelSites(ctx, sites, tools != nil); err != nil {
+		return err
 	}
+
+	todo := s.todo()
+	write := func(path, body string, whats ...string) (bool, error) {
+		return todo.Change(s.path(path), []byte(body), 0o644, whats...)
+	}
+	var restart, start []string
 	for name, p := range pools {
-		conf, err := write(poolConfDir+"/"+name+".conf", poolConf(p), &unitsChanged)
-		if err != nil {
+		socket, service := unitPrefix+name+".socket", unitPrefix+name+".service"
+		if _, err := write(poolConfDir+"/"+name+".conf", poolConf(p), "restart-"+service); err != nil {
 			return err
 		}
-		sock, err := write(unitDir+"/"+unitPrefix+name+".socket", socketUnit(p, lay.user), &unitsChanged)
-		if err != nil {
+		if _, err := write(unitDir+"/"+socket, socketUnit(p, lay.user), reloadPHPUnits, "start-"+socket); err != nil {
 			return err
 		}
-		svc, err := write(unitDir+"/"+unitPrefix+name+".service", serviceUnit(p, fam, s.selinux()), &unitsChanged)
-		if err != nil {
+		if _, err := write(unitDir+"/"+service, serviceUnit(p, fam, s.selinux()), reloadPHPUnits, "restart-"+service); err != nil {
 			return err
 		}
-		if sock || !s.exists(unitDir+"/sockets.target.wants/"+unitPrefix+name+".socket") {
-			start = append(start, unitPrefix+name+".socket")
+		if todo.Has("start-"+socket) || !s.exists(unitDir+"/sockets.target.wants/"+socket) {
+			start = append(start, socket)
 		}
-		if conf || svc {
-			restart = append(restart, unitPrefix+name+".service")
+		if todo.Has("restart-" + service) {
+			restart = append(restart, service)
 		}
 	}
 	// What the virtual hosts were before, so that a configuration Apache
@@ -192,7 +193,7 @@ func (s *Stack) Sync(ctx context.Context, sites []Site, tools *Tools) error {
 		if err != nil {
 			old = nil
 		}
-		changed, err := write(path, body, &apacheChanged)
+		changed, err := write(path, body, reloadApache)
 		if err != nil {
 			return err
 		}
@@ -202,18 +203,15 @@ func (s *Stack) Sync(ctx context.Context, sites []Site, tools *Tools) error {
 	}
 
 	// What no site needs any more goes, its pool stopped first.
-	gone, err := s.removeExtra(ctx, lay, pools, vhosts)
-	if err != nil {
+	if err := s.removeExtra(ctx, lay, pools, vhosts); err != nil {
 		return err
 	}
-	apacheChanged = apacheChanged || gone.vhosts
-	unitsChanged = unitsChanged || gone.units
 
-	if err := s.labelSites(ctx, sites, tools != nil); err != nil {
-		return err
-	}
-	if unitsChanged {
+	if todo.Has(reloadPHPUnits) {
 		if err := s.Run.Run(ctx, nil, "systemctl", "daemon-reload"); err != nil {
+			return err
+		}
+		if err := todo.Done(reloadPHPUnits); err != nil {
 			return err
 		}
 	}
@@ -223,6 +221,11 @@ func (s *Stack) Sync(ctx context.Context, sites []Site, tools *Tools) error {
 		if err := s.Run.Run(ctx, nil, "systemctl", append([]string{"enable", "--now"}, start...)...); err != nil {
 			return err
 		}
+		for _, u := range start {
+			if err := todo.Done("start-" + u); err != nil {
+				return err
+			}
+		}
 	}
 	if len(restart) > 0 {
 		// A running master takes its new configuration; a stopped one
@@ -230,8 +233,13 @@ func (s *Stack) Sync(ctx context.Context, sites []Site, tools *Tools) error {
 		if err := s.Run.Run(ctx, nil, "systemctl", append([]string{"try-restart"}, restart...)...); err != nil {
 			return err
 		}
+		for _, u := range restart {
+			if err := todo.Done("restart-" + u); err != nil {
+				return err
+			}
+		}
 	}
-	if apacheChanged {
+	if todo.Has(reloadApache) {
 		if err := s.Run.Run(ctx, nil, lay.ctl, "-t"); err != nil {
 			for path, old := range previous {
 				if old == nil {
@@ -245,36 +253,36 @@ func (s *Stack) Sync(ctx context.Context, sites []Site, tools *Tools) error {
 		if err := s.Run.Run(ctx, nil, "systemctl", "reload", lay.service); err != nil {
 			return err
 		}
+		return todo.Done(reloadApache)
 	}
 	return nil
 }
 
-// removed says what removeExtra took away.
-type removed struct{ vhosts, units bool }
-
 // removeExtra removes the virtual hosts and pools that no site needs.
-func (s *Stack) removeExtra(ctx context.Context, lay layout, pools map[string]pool, vhosts map[string]string) (removed, error) {
-	var r removed
+func (s *Stack) removeExtra(ctx context.Context, lay layout, pools map[string]pool, vhosts map[string]string) error {
+	todo := s.todo()
 	entries, err := os.ReadDir(s.path(lay.sitesDir))
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return r, err
+		return err
 	}
 	for _, e := range entries {
 		if _, ok := vhosts[e.Name()]; ok || !strings.HasSuffix(e.Name(), ".conf") {
 			continue
 		}
+		if err := todo.Add(reloadApache); err != nil {
+			return err
+		}
 		if err := os.Remove(s.path(lay.sitesDir + "/" + e.Name())); err != nil {
-			return r, err
+			return err
 		}
 		// The site's logs go with it.
 		if err := os.RemoveAll(s.path(lay.logDir + "/" + strings.TrimSuffix(e.Name(), ".conf"))); err != nil {
-			return r, err
+			return err
 		}
-		r.vhosts = true
 	}
 	units, err := os.ReadDir(s.path(unitDir))
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return r, err
+		return err
 	}
 	for _, e := range units {
 		name, ok := strings.CutSuffix(strings.TrimPrefix(e.Name(), unitPrefix), ".socket")
@@ -285,17 +293,23 @@ func (s *Stack) removeExtra(ctx context.Context, lay layout, pools map[string]po
 			continue
 		}
 		unit := unitPrefix + name
+		if err := todo.Add(reloadPHPUnits); err != nil {
+			return err
+		}
 		if err := s.Run.Run(ctx, nil, "systemctl", "disable", "--now", unit+".socket", unit+".service"); err != nil {
-			return r, err
+			return err
 		}
 		for _, f := range []string{unitDir + "/" + unit + ".socket", unitDir + "/" + unit + ".service", poolConfDir + "/" + name + ".conf"} {
 			if err := os.Remove(s.path(f)); err != nil && !errors.Is(err, fs.ErrNotExist) {
-				return r, err
+				return err
 			}
 		}
-		r.units = true
+		// Nothing of it is to be started again.
+		if err := todo.Done("start-"+unit+".socket", "restart-"+unit+".service"); err != nil {
+			return err
+		}
 	}
-	return r, nil
+	return nil
 }
 
 // selinux reports whether SELinux is on, so that pools need their context
@@ -350,7 +364,9 @@ func (s *Stack) labelSites(ctx context.Context, sites []Site, tools bool) error 
 		s.ready["selinux"] = true
 	}
 	for _, st := range sites {
-		if s.ready["label "+st.Root] {
+		// The folder of a site that is still to be made is labelled once it is
+		// there: other sites, and the database tools, do not wait for it.
+		if s.ready["label "+st.Root] || !s.exists(st.Root) {
 			continue
 		}
 		if err := s.fcontext(ctx, siteType, st.Root+"(/.*)?"); err != nil {

@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"testing"
 	"time"
 
@@ -24,6 +25,7 @@ import (
 type tunnel struct {
 	next   func() *agentv1.TunnelRequest
 	closed chan struct{}
+	once   sync.Once
 }
 
 func (t *tunnel) Receive() (*agentv1.TunnelRequest, error) {
@@ -33,13 +35,7 @@ func (t *tunnel) Receive() (*agentv1.TunnelRequest, error) {
 	return nil, errors.New("closed")
 }
 
-func (t *tunnel) Close() {
-	select {
-	case <-t.closed:
-	default:
-		close(t.closed)
-	}
-}
+func (t *tunnel) Close() { t.once.Do(func() { close(t.closed) }) }
 
 func messages(all ...*agentv1.TunnelRequest) func() *agentv1.TunnelRequest {
 	return func() *agentv1.TunnelRequest {

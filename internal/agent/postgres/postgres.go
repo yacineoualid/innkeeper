@@ -12,7 +12,6 @@ import (
 	"bytes"
 	"context"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -188,9 +187,9 @@ func (s *Server) Ensure(ctx context.Context) error {
 			return fmt.Errorf("install PostgreSQL: %w", err)
 		}
 	}
-	unitChanged := false
+	todo := s.todo()
 	if fam == rhel {
-		if unitChanged, err = s.write("/etc/systemd/system/"+lay.service, []byte(rhelUnit), 0o644); err != nil {
+		if _, err := todo.Change(s.path("/etc/systemd/system/"+lay.service), []byte(rhelUnit), 0o644, reloadUnit); err != nil {
 			return err
 		}
 	}
@@ -199,8 +198,7 @@ func (s *Server) Ensure(ctx context.Context) error {
 			return fmt.Errorf("create the sites' cluster: %w", err)
 		}
 	}
-	changed, err := s.configure(ctx, fam, lay)
-	if err != nil {
+	if err := s.configure(ctx, fam, lay); err != nil {
 		return err
 	}
 	if s.selinux(fam) {
@@ -208,16 +206,22 @@ func (s *Server) Ensure(ctx context.Context) error {
 			return err
 		}
 	}
-	if unitChanged {
+	if todo.Has(reloadUnit) {
 		if err := s.Run.Run(ctx, nil, "systemctl", "daemon-reload"); err != nil {
+			return err
+		}
+		if err := todo.Done(reloadUnit); err != nil {
 			return err
 		}
 	}
 	if err := s.Run.Run(ctx, nil, "systemctl", "enable", "--now", lay.service); err != nil {
 		return err
 	}
-	if changed {
+	if todo.Has(restart) {
 		if err := s.Run.Run(ctx, nil, "systemctl", "restart", lay.service); err != nil {
+			return err
+		}
+		if err := todo.Done(restart); err != nil {
 			return err
 		}
 	}
@@ -269,10 +273,17 @@ func (s *Server) initCluster(ctx context.Context, fam family, lay layout) error 
 	return nil
 }
 
-// configure writes Innkeeper's settings and access rules, and reports
-// whether any changed.
-func (s *Server) configure(ctx context.Context, fam family, lay layout) (bool, error) {
-	changed := false
+// What is to be done once files were changed: see sysfile.Todo.
+const (
+	reloadUnit = "reload-postgresql-unit"
+	restart    = "restart-postgresql"
+)
+
+func (s *Server) todo() sysfile.Todo { return sysfile.Todo(s.path(sysfile.TodoDir)) }
+
+// configure writes Innkeeper's settings and access rules, and notes that the
+// server is to be started again if any changed.
+func (s *Server) configure(ctx context.Context, fam family, lay layout) error {
 	files := []struct {
 		path, body string
 	}{
@@ -281,24 +292,18 @@ func (s *Server) configure(ctx context.Context, fam family, lay layout) (bool, e
 		{lay.confDir + "/pg_ident.conf", identConf},
 	}
 	for _, f := range files {
-		c, err := s.write(f.path, []byte(f.body), 0o640)
-		if err != nil {
-			return false, err
+		if _, err := s.todo().Change(s.path(f.path), []byte(f.body), 0o640, restart); err != nil {
+			return err
 		}
 		if err := s.Run.Run(ctx, nil, "chown", "postgres:postgres", f.path); err != nil {
-			return false, err
+			return err
 		}
-		changed = changed || c
 	}
 	if fam == rhel {
 		// initdb's postgresql.conf includes no directory: name the file.
-		c, err := s.appendLine(lay.dataDir+"/postgresql.conf", "include 'innkeeper.conf'")
-		if err != nil {
-			return false, err
-		}
-		changed = changed || c
+		return s.appendLine(lay.dataDir+"/postgresql.conf", "include 'innkeeper.conf'")
 	}
-	return changed, nil
+	return nil
 }
 
 func (s *Server) selinux(fam family) bool {
@@ -337,29 +342,17 @@ func (s *Server) waitReady(ctx context.Context) error {
 	}
 }
 
-// write writes a file if its content changed, and reports whether it did.
-func (s *Server) write(path string, body []byte, mode fs.FileMode) (bool, error) {
-	full := s.path(path)
-	if old, err := os.ReadFile(full); err == nil && bytes.Equal(old, body) { //nolint:gosec // a fixed path of this package
-		return false, nil
-	}
-	if err := sysfile.Write(full, body, mode); err != nil {
-		return false, err
-	}
-	return true, nil
-}
-
-// appendLine adds a line to a file that lacks it, and reports whether it
-// did.
-func (s *Server) appendLine(path, line string) (bool, error) {
+// appendLine adds a line to a file that lacks it, and notes that the server is
+// to be started again then.
+func (s *Server) appendLine(path, line string) error {
 	full := s.path(path)
 	b, err := os.ReadFile(full) //nolint:gosec // a fixed path of this package
 	if err != nil {
-		return false, err
+		return err
 	}
 	for _, l := range strings.Split(string(b), "\n") {
 		if strings.TrimSpace(l) == line {
-			return false, nil
+			return nil
 		}
 	}
 	if len(b) > 0 && !bytes.HasSuffix(b, []byte("\n")) {
@@ -368,10 +361,13 @@ func (s *Server) appendLine(path, line string) (bool, error) {
 	b = append(b, []byte("# Added by innkeeper-agent (ADR-0023).\n"+line+"\n")...)
 	fi, err := os.Stat(full)
 	if err != nil {
-		return false, err
+		return err
+	}
+	if err := s.todo().Add(restart); err != nil {
+		return err
 	}
 	// Rewritten in place, so that the file keeps its owner, postgres.
-	return true, os.WriteFile(full, b, fi.Mode()) //nolint:gosec // the file's own mode
+	return os.WriteFile(full, b, fi.Mode()) //nolint:gosec // the file's own mode
 }
 
 func (s *Server) exists(path string) bool {

@@ -994,3 +994,54 @@ func TestPortOwnersOfContainerApps(t *testing.T) {
 		t.Errorf("ports %v", got)
 	}
 }
+
+// TestProcessAfterAFailure: a process whose new settings were written by a try
+// that then failed is started again with them by the next one, and so is a
+// job's timer, and the rule on the ports is loaded.
+func TestProcessAfterAFailure(t *testing.T) {
+	pt := newProcessTest(t)
+	api, job := processObject("api", process.KindWeb, 21000, false, "DB", "one"), processObject("clean", process.KindScheduled, 0, false)
+	pt.objects = []*agentv1.DesiredObject{api, job}
+	apply := func(o *agentv1.DesiredObject, want agentv1.ObjectState) []string {
+		t.Helper()
+		if r := pt.p.Apply(bg, o); r.State != want {
+			t.Fatalf("%s = %+v, want %v", o.GetId(), r, want)
+		}
+		return pt.units.take()
+	}
+	const isReady, hasFailed = agentv1.ObjectState_OBJECT_STATE_READY, agentv1.ObjectState_OBJECT_STATE_FAILED
+	apply(api, isReady)
+	apply(job, isReady)
+
+	// The rule changes with a new app, and cannot be loaded at first.
+	unit, timer := "innkeeper-proc-shop-api.service", processTimer(job.GetProcess())
+	api = processObject("api", process.KindWeb, 21000, false, "DB", "two")
+	pt.objects = []*agentv1.DesiredObject{api, job, processObject("more", process.KindWeb, 21001, false)}
+	pt.units.fail = map[string]error{"reload-or-restart": errors.New("it is busy")}
+	apply(api, hasFailed)
+	pt.units.fail = nil
+	if calls := apply(api, isReady); !slices.Contains(calls, "reload-or-restart "+AppsFirewallUnit) || !slices.Contains(calls, "restart "+unit) {
+		t.Errorf("the app runs with its old environment, or without the rule: %q", calls)
+	}
+	// Its unit changes, and systemd cannot read it at first.
+	job.GetProcess().Calendar = []string{"*-*-* 03:00:00"}
+	pt.units.fail = map[string]error{"daemon-reload": errors.New("it is busy")}
+	apply(job, hasFailed)
+	pt.units.fail = nil
+	if calls := apply(job, isReady); !slices.Contains(calls, "daemon-reload") || !slices.Contains(calls, "restart "+timer) {
+		t.Errorf("the job keeps its old schedule: %q", calls)
+	}
+	for _, o := range []*agentv1.DesiredObject{api, job} {
+		if calls := apply(o, isReady); len(calls) != 0 {
+			t.Errorf("%s, once more: %q", o.GetId(), calls)
+		}
+	}
+	// One that is stopped meanwhile is not started for it later.
+	api = processObject("api", process.KindWeb, 21000, false, "DB", "three")
+	api.GetProcess().Stopped = true
+	apply(api, isReady)
+	api = processObject("api", process.KindWeb, 21000, false, "DB", "three")
+	if calls := apply(api, isReady); !slices.Contains(calls, "start "+unit) || slices.Contains(calls, "restart "+unit) {
+		t.Errorf("started after a stop: %q", calls)
+	}
+}

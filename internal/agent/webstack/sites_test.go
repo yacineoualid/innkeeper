@@ -184,7 +184,7 @@ func TestSyncWithoutApache(t *testing.T) {
 
 func TestSyncRHELSELinux(t *testing.T) {
 	s, run, root := newStack(t, OS{ID: "almalinux", IDLike: []string{"rhel"}, VersionID: "9.5"})
-	touch(t, root, "usr/sbin/httpd", "sys/fs/selinux/enforce")
+	touch(t, root, "usr/sbin/httpd", "sys/fs/selinux/enforce", "home/alice/sites/blog/public/index.php")
 	// As AlmaLinux 9 says it.
 	run.fail["semanage fcontext -a -t httpd_var_run_t /run/"] = errors.New("ValueError: File spec /run/innkeeper/php(/.*)? conflicts with equivalency rule '/run /var/run'; Try adding '/var/run/innkeeper/php(/.*)?' instead")
 	run.fail["semanage fcontext -a -t httpd_var_run_t /var/run/"] = errors.New("ValueError: File context for /var/run/innkeeper/php(/.*)? already defined")
@@ -337,5 +337,62 @@ func TestSyncTools(t *testing.T) {
 	s2, _, _ := newStack(t, noble)
 	if err := s2.Sync(context.Background(), nil, tools); err == nil {
 		t.Error("tools without Apache")
+	}
+}
+
+// TestSyncAfterAFailure: what a try that failed had written already is made up
+// for by the next one, which finds the files as they should be.
+func TestSyncAfterAFailure(t *testing.T) {
+	alma := OS{ID: "almalinux", IDLike: []string{"rhel"}, VersionID: "9.9"}
+	const socket, service = "innkeeper-php-alice-84.socket", "innkeeper-php-alice-84.service"
+	// Each step after the first file, on both systems.
+	for _, failing := range []string{"systemctl daemon-reload", "systemctl enable --now", "systemctl try-restart", "apachectl -t", "systemctl reload"} {
+		s, run, root := newStack(t, alma)
+		touch(t, root, "usr/sbin/httpd", "sys/fs/selinux/enforce", "home/alice/sites/blog/public/index.php")
+		sites := []Site{phpSite("alice", 100000, "blog", "8.4", "example.com")}
+		run.fail[failing] = errors.New("it is busy")
+		if err := s.Sync(t.Context(), sites, nil); err == nil || !strings.Contains(err.Error(), "it is busy") {
+			t.Fatalf("%s: %v", failing, err)
+		}
+		delete(run.fail, failing)
+		n := len(run.cmds)
+		// Another process of the agent's: an update came in between.
+		s.ready = nil
+		if err := s.Sync(t.Context(), sites, nil); err != nil {
+			t.Fatalf("%s, again: %v", failing, err)
+		}
+		if again := run.cmds[n:]; !slices.Contains(again, "systemctl reload httpd.service") {
+			t.Errorf("%s failed: Apache never heard of the site: %q", failing, again)
+		}
+		all := strings.Join(run.cmds, "\n")
+		for _, want := range []string{"systemctl daemon-reload", "systemctl enable --now " + socket, "systemctl try-restart " + service} {
+			if !strings.Contains(all, want) {
+				t.Errorf("%s failed: no %q in %q", failing, want, run.cmds)
+			}
+		}
+		// And then nothing is left to do.
+		touch(t, root, "etc/systemd/system/sockets.target.wants/"+socket) // as systemctl enable does
+		n = len(run.cmds)
+		if err := s.Sync(t.Context(), sites, nil); err != nil || len(run.cmds) != n {
+			t.Errorf("%s, a third time: %v, %q", failing, err, run.cmds[n:])
+		}
+	}
+}
+
+// TestSyncSiteToCome: the database tools do not wait for the folder of a site
+// that is still to be made, and it gets its label once it is there.
+func TestSyncSiteToCome(t *testing.T) {
+	s, run, root := newStack(t, OS{ID: "almalinux", IDLike: []string{"rhel"}, VersionID: "9.9"})
+	touch(t, root, "usr/sbin/httpd", "sys/fs/selinux/enforce")
+	sites := []Site{phpSite("alice", 100000, "blog", "8.4", "example.com")}
+	const label = "restorecon -R /home/alice/sites/blog/public"
+	run.fail[label] = errors.New("Could not get canonical path for /home/alice/sites/blog/public")
+	if err := s.Sync(t.Context(), sites, &Tools{Host: "db.203-0-113-10.sslip.io", PHP: "8.4"}); err != nil {
+		t.Fatal(err)
+	}
+	delete(run.fail, label)
+	touch(t, root, "home/alice/sites/blog/public/index.php")
+	if err := s.Sync(t.Context(), sites, nil); err != nil || run.index(label) < 0 {
+		t.Errorf("%v: no label in %q", err, run.cmds)
 	}
 }
