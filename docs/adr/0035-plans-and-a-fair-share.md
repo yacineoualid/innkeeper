@@ -1,6 +1,6 @@
 # 0035. Plans, and a fair share for everybody
 
-- **Status**: Proposed
+- **Status**: Proposed (decided by the owner on 2026-12-25, accepted with its merge)
 - **Date**: 2026-12-25
 
 ## Context
@@ -100,7 +100,7 @@ These hold on **every server, with or without plans** (Q4).
 
 22. **A noisy neighbour of each kind**, on both systems: processor, memory, processes, a big file, many small files, slow pages, long questions to both databases, a flood of connections, port 25 from a program and from a container. Beside it a project whose pages must take no longer than twice their usual time, plus 10 milliseconds. The browser test makes a plan, changes it, reaches its limits, and has a customer make a project.
 
-## Questions for the owner
+## Questions for the owner (decided as recommended, 2026-12-25)
 
 | | Question | Options | Recommended |
 |---|---|---|---|
@@ -114,7 +114,7 @@ These hold on **every server, with or without plans** (Q4).
 Each on top of the one before.
 
 1. This design, with the trial.
-2. **The server first**: memory for the server, places at Apache. With Q4 (a) it goes to `main` first.
+2. **The server first**: memory for the server, places at Apache. It goes into `main` by itself, before `v0.1.0`.
 3. **Plans**: the console's page, a project's plan and exceptions, what may be used, and the places for sites, domains, databases, apps and jobs, with the test that calls every method that makes something.
 4. **A fair share on the server**: disk and network speed, port 25, new connections, and the databases.
 5. **What people see**: the plan on the project's page, limits that were reached, the email, the server's promises, and the month's traffic.
