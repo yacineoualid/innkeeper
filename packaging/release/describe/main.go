@@ -111,8 +111,28 @@ func changes(ctx context.Context, commits string) ([]release.Change, error) {
 
 var (
 	breakingRE = regexp.MustCompile(`(?m)^BREAKING[ -]CHANGE: `)
-	securityRE = regexp.MustCompile(`(?m)^Security: *(\S.*)$`)
+	securityRE = regexp.MustCompile(`^Security: *(\S.*)$`)
+	trailerRE  = regexp.MustCompile(`^[A-Za-z][A-Za-z-]*: `)
 )
+
+// securityLines returns the sentences of a commit's message that begin with
+// "Security: ". One goes on until an empty line, or another line of that kind.
+func securityLines(message string) []string {
+	var out []string
+	going := false
+	for line := range strings.Lines(message) {
+		line = strings.TrimSpace(line)
+		switch m := securityRE.FindStringSubmatch(line); {
+		case m != nil:
+			out, going = append(out, m[1]), true
+		case line == "" || trailerRE.MatchString(line):
+			going = false
+		case going:
+			out[len(out)-1] += " " + line
+		}
+	}
+	return out
+}
 
 // security lists every security problem that was mended up to ref, the newest
 // first, each with the first release that has the commit. An installation
@@ -139,8 +159,8 @@ func security(ctx context.Context, newest, ref string) ([]release.Mended, error)
 				first = v
 			}
 		}
-		for _, m := range securityRE.FindAllStringSubmatch(message, -1) {
-			out = append(out, release.Mended{Version: first, Text: sentence(m[1])})
+		for _, text := range securityLines(message) {
+			out = append(out, release.Mended{Version: first, Text: sentence(text)})
 		}
 	}
 	return out[:min(len(out), release.MaxChanges)], nil
