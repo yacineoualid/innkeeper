@@ -231,6 +231,13 @@ func insert(ctx context.Context, q *db.Queries, node uuid.UUID, at time.Time, se
 		p.Processes = append(p.Processes, count(a.GetProcesses()))
 		p.DiskRead = append(p.DiskRead, amount(a.GetDiskReadBytes()))
 		p.DiskWritten = append(p.DiskWritten, amount(a.GetDiskWrittenBytes()))
+		p.Slowed = append(p.Slowed, max(a.GetSlowed().AsDuration().Milliseconds(), 0))
+		p.ProgramsEnded = append(p.ProgramsEnded, count(a.GetProgramsEnded()))
+		p.ProgramsRefused = append(p.ProgramsRefused, count(a.GetProgramsRefused()))
+		p.VisitorsRefused = append(p.VisitorsRefused, requests(uint64(a.GetVisitorsRefused())))
+		p.ConnectionsFull = append(p.ConnectionsFull, max(a.GetConnectionsFull().AsDuration().Milliseconds(), 0))
+		p.ConnectionsRefused = append(p.ConnectionsRefused, requests(uint64(a.GetConnectionsRefused())))
+		p.NetworkSent = append(p.NetworkSent, amount(a.GetNetworkSentBytes()))
 		used, d := int64(-1), a.GetDisk() // -1 is not measured
 		if d != nil {
 			used = amount(d.GetUsedBytes())

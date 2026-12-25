@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -36,12 +37,14 @@ table inet innkeeper-outbound {
 	set no_mail { type uid; elements = { 100000, 100002 } }
 	set few { type uid; elements = { 100000 } }
 	set starts { type uid; size 65535; flags dynamic; timeout 1m; }
+	set sent { type uid; size 65535; flags dynamic; }
 	chain out {
 		type filter hook output priority filter; policy accept;
 		oifname "lo" accept
 		meta skuid @no_mail tcp dport 25 counter reject with tcp reset
 		ct state new meta skuid @few add @starts { meta skuid limit rate over 100/second burst 200 packets } counter drop
 		limit name meta skuid map @speeds counter drop
+		meta skuid 100000-199999 add @sent { meta skuid counter }
 	}
 }
 `
@@ -111,19 +114,21 @@ func TestOutboundKeep(t *testing.T) {
 	if err := os.WriteFile(o.path(nftProgram), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	// Nobody ever had a limit: nothing is written.
-	keep(0, free)
+	// Without a project, nothing is written. What one sends is counted also if it
+	// has no limit.
+	keep(0)
 	if _, err := os.Stat(o.path(outboundFile)); err == nil {
 		t.Error("rules for nobody")
 	}
-	keep(1, free, anna)
+	keep(1, free)
 	if to, err := os.Readlink(o.path(unitDir + "/multi-user.target.wants/" + outboundUnit)); err != nil || to != unitDir+"/"+outboundUnit {
 		t.Errorf("at boot: %q, %v", to, err)
 	}
-	keep(1, free, anna)
+	keep(2, free, anna)
+	keep(2, free, anna)
 	loaded = false // somebody emptied the rule set
 	o.check(t.Context())
-	if loads != 2 || !loaded {
+	if loads != 3 || !loaded {
 		t.Errorf("rules that were gone: loaded %d times", loads)
 	}
 	o.check(t.Context())
@@ -134,17 +139,34 @@ func TestOutboundKeep(t *testing.T) {
 		t.Error("rules that could not be loaded were kept")
 	}
 	refuse = nil
-	keep(4, anna)
-	// Whoever is removed has no rules, and with nobody left there are none.
+	keep(5, anna)
+	// With nobody left there are none.
 	anna.Deleted = true
-	keep(5, free, anna)
+	keep(6, anna)
 	if loaded {
 		t.Error("rules are left for nobody")
 	}
-	keep(5, free, anna)
+	keep(6, anna)
 	o.check(t.Context())
-	if loads != 5 {
-		t.Errorf("empty rules were loaded %d times", loads-4)
+	if loads != 6 {
+		t.Errorf("empty rules were loaded %d times", loads-5)
+	}
+}
+
+func TestParseSent(t *testing.T) {
+	const text = `{"nftables": [{"metainfo": {"version": "1.0.9", "json_schema_version": 1}}, {"set": {"family": "inet", "name": "sent",
+		"table": "innkeeper-outbound", "type": "uid", "handle": 2, "size": 65535, "flags": ["dynamic"], "elem": [
+		{"elem": {"val": 100000, "counter": {"packets": 5, "bytes": 640}}}, {"elem": {"val": 100001, "counter": {"packets": 3, "bytes": 384}}}]}}]}`
+	got, err := parseSent([]byte(text))
+	if want := map[uint32]uint64{100000: 640, 100001: 384}; err != nil || !maps.Equal(got, want) {
+		t.Errorf("sent %v, %v; want %v", got, err, want)
+	}
+	// Nobody sent anything yet: the set has no elements.
+	if got, err := parseSent([]byte(`{"nftables": [{"metainfo": {}}, {"set": {"name": "sent"}}]}`)); err != nil || len(got) != 0 {
+		t.Errorf("of nobody: %v, %v", got, err)
+	}
+	if _, err := parseSent([]byte("nothing")); err == nil {
+		t.Error("read what is not JSON")
 	}
 }
 

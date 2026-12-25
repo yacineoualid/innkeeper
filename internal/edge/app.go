@@ -459,7 +459,9 @@ func (sh *shared) controlAPI() http.Handler {
 	})
 	mux.HandleFunc("GET /traffic", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(sh.table.traffic.report())
+		report := sh.table.traffic.report()
+		report.Busy = sh.table.places.refusedBy()
+		_ = json.NewEncoder(w).Encode(report)
 	})
 	mux.HandleFunc("GET /status", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")

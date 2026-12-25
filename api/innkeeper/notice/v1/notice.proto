@@ -37,6 +37,9 @@ enum NoticeKind {
   // A security problem of this version, and updates that failed. Only for the
   // staff.
   NOTICE_KIND_UPDATES = 5;
+  // A limit of a project's that did harm: visitors who were turned away,
+  // programs that were ended, connections to databases that were refused.
+  NOTICE_KIND_LIMITS = 6;
 }
 
 message ListNoticeChoicesRequest {}

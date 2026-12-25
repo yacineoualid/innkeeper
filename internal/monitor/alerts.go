@@ -37,12 +37,14 @@ const (
 	kindCertificate = "certificate"
 	kindSite        = "site"
 	kindProject     = "project"
+	kindLimit       = "limit"
 )
 
 var alertKinds = map[string]monitorv1.AlertKind{
 	kindDisk: monitorv1.AlertKind_ALERT_KIND_DISK, kindService: monitorv1.AlertKind_ALERT_KIND_SERVICE,
 	kindServer: monitorv1.AlertKind_ALERT_KIND_SERVER, kindCertificate: monitorv1.AlertKind_ALERT_KIND_CERTIFICATE,
 	kindSite: monitorv1.AlertKind_ALERT_KIND_SITE, kindProject: monitorv1.AlertKind_ALERT_KIND_PROJECT,
+	kindLimit: monitorv1.AlertKind_ALERT_KIND_LIMIT,
 }
 
 const (
@@ -68,6 +70,10 @@ const (
 	// certificateLeft is how long before its end a certificate should have been
 	// renewed: the edge does so when a third of its time is left.
 	certificateLeft = 10 * 24 * time.Hour
+	// A limit that did harm is told of once a day at most: what it did in the
+	// last limitDay is one alert (ADR-0035, decision 17). That is less than
+	// remindEvery, so that what happened once is told once.
+	limitDay = 22 * time.Hour
 	// showEnded is how long an alert is shown after it is over, and keepEnded
 	// how long it is kept.
 	showEnded = 7 * 24 * time.Hour
@@ -201,6 +207,9 @@ func (s *Service) look(ctx context.Context, q *db.Queries, now time.Time) (map[a
 	if err := lookAtProjects(ctx, q, found, there, silent, now); err != nil {
 		return nil, nil, err
 	}
+	if err := lookAtLimits(ctx, q, found, there, silent, now); err != nil {
+		return nil, nil, err
+	}
 	return found, silent, s.lookAtCertificates(ctx, q, found, silent, now)
 }
 
@@ -252,6 +261,37 @@ func lookAtProjects(ctx context.Context, q *db.Queries, found map[about]finding,
 			f.summary = fmt.Sprintf("the project %s is full: it has used all of %s, and cannot write any more", r.Name, of)
 		}
 		found[about{kind: kindProject, subject: r.Name, node: r.NodeID, project: r.ID}] = f
+	}
+	return nil
+}
+
+// lookAtLimits finds the projects whose limits did harm in the last day: somebody
+// did not get what they wanted. Being slowed down is what a limit is for, and is
+// only shown (ADR-0035, decision 17).
+func lookAtLimits(ctx context.Context, q *db.Queries, found map[about]finding, there, silent map[uuid.UUID]bool, now time.Time) error {
+	rows, err := q.LimitsThatHarmed(ctx, now.Add(-limitDay))
+	if err != nil {
+		return err
+	}
+	for _, r := range rows {
+		if !there[r.NodeID] || silent[r.NodeID] {
+			continue
+		}
+		var what []string
+		say := func(n int64, one, many string) {
+			switch {
+			case n == 1:
+				what = append(what, one)
+			case n > 1:
+				what = append(what, fmt.Sprintf(many, n))
+			}
+		}
+		say(r.VisitorsRefused, "a visitor read that its site is busy", "%d visitors read that its site is busy")
+		say(r.ProgramsEnded, "a program was ended because its memory was used up", "%d programs were ended because its memory was used up")
+		say(r.ConnectionsRefused, "a connection to its databases was refused", "%d connections to its databases were refused")
+		found[about{kind: kindLimit, subject: r.Name, node: r.NodeID, project: r.ID}] = finding{
+			wrong: true, summary: fmt.Sprintf("the project %s reached its limits: within a day, %s", r.Name, strings.Join(what, ", and ")),
+		}
 	}
 	return nil
 }

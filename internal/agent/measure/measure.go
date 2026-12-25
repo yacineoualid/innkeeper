@@ -45,7 +45,16 @@ type Project struct {
 	Memory                uint64
 	Processes             uint64
 	DiskRead, DiskWritten uint64
+	// Slowed is for how long it had used up its share of the processor.
+	Slowed time.Duration
+	// Ended are programs that the kernel ended for want of memory, and Refused
+	// those that could not start as there were too many.
+	Ended, Refused uint64
 }
+
+// quotaPeriod is the time for which the kernel gives out shares of the processor:
+// systemd's default for a slice.
+const quotaPeriod = 100 * time.Millisecond
 
 // Sample is what happened between two readings.
 type Sample struct {
@@ -83,6 +92,8 @@ type pair [2]uint64
 type counters struct {
 	cpu  uint64 // microseconds
 	disk pair
+	// slowed are the periods in which the share was used up.
+	slowed, ended, refused uint64
 }
 
 // Measure returns what happened since the last call, or false at the first one.
@@ -95,7 +106,11 @@ func (m *Meter) Measure(now time.Time, uids []uint32) (Sample, bool) {
 	s := Sample{Projects: make(map[uint32]Project, len(uids))}
 	for _, uid := range uids {
 		dir := sliceDir(uid)
-		c := counters{cpu: m.field(dir+"/cpu.stat", "usage_usec"), disk: m.ioStat(dir+"/io.stat", disks)}
+		cpu := m.fields(dir + "/cpu.stat")
+		c := counters{
+			cpu: cpu["usage_usec"], disk: m.ioStat(dir+"/io.stat", disks), slowed: cpu["nr_throttled"],
+			ended: m.field(dir+"/memory.events", "oom_kill"), refused: m.field(dir+"/pids.events", "max"),
+		}
 		r.projects[uid] = c
 		s.Projects[uid] = Project{
 			Memory:    less(m.number(dir+"/memory.current"), m.field(dir+"/memory.stat", "inactive_file")),
@@ -119,6 +134,8 @@ func (m *Meter) Measure(now time.Time, uids []uint32) (Sample, bool) {
 		c := r.projects[uid]
 		p.CPU = time.Duration(since(c.cpu, old.cpu)) * time.Microsecond //nolint:gosec // far from the limit
 		p.DiskRead, p.DiskWritten = since(c.disk[0], old.disk[0]), since(c.disk[1], old.disk[1])
+		p.Slowed = min(time.Duration(since(c.slowed, old.slowed))*quotaPeriod, s.Took) //nolint:gosec // far from the limit
+		p.Ended, p.Refused = since(c.ended, old.ended), since(c.refused, old.refused)
 		s.Projects[uid] = p
 	}
 	s.Server = m.now()

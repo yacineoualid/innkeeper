@@ -62,6 +62,9 @@ WHERE datname IS NOT NULL AND usename <> 'postgres' AND backend_type IN ('client
 	return out, nil
 }
 
+// Refused is what PostgreSQL does not count.
+func (w *Watcher) Refused(context.Context) (uint64, bool, error) { return 0, false, nil }
+
 // End closes connections, those that are still there: they are known by when
 // they began, as another process can have the same number by now.
 func (w *Watcher) End(ctx context.Context, ids []uint64) error {

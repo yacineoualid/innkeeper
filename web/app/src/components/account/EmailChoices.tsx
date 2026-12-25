@@ -14,6 +14,10 @@ const kinds: Record<NoticeKind, { label: string; hint: string } | undefined> = {
     hint: "One does not work, or its certificate could not be renewed.",
   },
   [NoticeKind.SPACE]: { label: "Disk space", hint: "A project has used up most of its own." },
+  [NoticeKind.LIMITS]: {
+    label: "Limits",
+    hint: "One did harm: visitors were turned away, a program was ended, or a database refused a connection. At most once a day.",
+  },
   [NoticeKind.BACKUPS]: { label: "Backups", hint: "One failed, or there was none for a day." },
   [NoticeKind.SERVERS]: {
     label: "Servers",

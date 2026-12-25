@@ -80,6 +80,7 @@ type Kind string
 const (
 	Sites   Kind = "sites"
 	Space   Kind = "space"
+	Limits  Kind = "limits"
 	Backups Kind = "backups"
 	Servers Kind = "servers"
 	Updates Kind = "updates"

@@ -499,3 +499,73 @@ func TestFairShare(t *testing.T) {
 		t.Errorf("without a plan: %v", l)
 	}
 }
+
+// TestLimitsReached: what a project's page and the staff's list say of its limits.
+func TestLimitsReached(t *testing.T) {
+	h := newHarness(t)
+	h.now = time.Date(2026, 12, 10, 12, 30, 20, 0, time.UTC)
+	h.addNode("main", time.Second, "web")
+	shop, blog := h.withPlan("shop", h.plan("Small").GetId()), h.withPlan("blog", h.plan("Other").GetId())
+	site := must[*hostingv1.CreateSiteResponse](h)(siteHandler{h.svc}.CreateSite(h.owner, &hostingv1.CreateSiteRequest{ProjectId: shop, Name: "one"})).GetSite().GetId()
+	sample := func(minutes int, before time.Duration, slowed time.Duration, ended, refused, visitors, connections int, sent int64) {
+		t.Helper()
+		at := h.now.Add(-before).Truncate(time.Duration(minutes) * time.Minute)
+		if _, err := h.st.Pool().Exec(bg, `INSERT INTO project_samples (account_id, minutes, at, seconds, cpu, memory, processes, disk_read, disk_written,
+				slowed, programs_ended, programs_refused, visitors_refused, connections_full, connections_refused, network_sent)
+			VALUES ($1, $2, $3, $4, $5, 5000, 7, 0, 0, $6, $7, $8, $9, $6, $10, $11)`,
+			shop, minutes, at, minutes*60, minutes*60*500, slowed.Milliseconds(), ended, refused, visitors, connections, sent); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := h.st.Pool().Exec(bg, `INSERT INTO site_samples (site_id, minutes, at, seconds, answered, redirected, refused, failed, sent, time1, time2, time3, time4, time5, time6, time7, time8)
+			VALUES ($1, $2, $3, $4, 0, 0, 0, 0, $5, 0, 0, 0, 0, 0, 0, 0, 0)`, site, minutes, at, minutes*60, sent*10); err != nil {
+			t.Fatal(err)
+		}
+	}
+	day := 24 * time.Hour
+	sample(1, time.Minute, 30*time.Second, 0, 0, 0, 0, 1)
+	sample(1, 40*time.Minute, 0, 1, 0, 0, 0, 2)
+	sample(60, 40*time.Minute, time.Hour, 99, 99, 99, 99, 99) // this hour is made of its minutes
+	sample(60, 3*time.Hour, 4*time.Minute, 0, 0, 0, 0, 4)
+	sample(60, 2*day, time.Minute, 0, 5, 6, 8, 8)
+	sample(60, 8*day, time.Hour, 50, 50, 50, 50, 16)
+	sample(60, 11*day, time.Hour, 50, 50, 50, 50, 32) // last month
+
+	l, text := h.limits(shop)
+	r := l.GetReached()
+	if r.GetSlowed().AsDuration() != 5*time.Minute+30*time.Second || r.GetProgramsEnded() != 1 || r.GetProgramsRefused() != 5 || r.GetVisitorsRefused() != 6 ||
+		r.GetConnectionsFull().AsDuration() != 5*time.Minute+30*time.Second || r.GetConnectionsRefused() != 8 {
+		t.Errorf("reached %v", r)
+	}
+	if m := l.GetMonth(); m.GetProgramsBytes() != 31 || m.GetSitesBytes() != 310 || m.GetSince().AsTime().Format(time.DateOnly) != "2026-12-01" {
+		t.Errorf("the month's traffic %v", m)
+	}
+	if text[kindCPU] != "50 of 100" || text[kindMemory] != "5000 of 1073741824" || text[kindProcesses] != "7 of 100" {
+		t.Errorf("in use: %v", text)
+	}
+	if l, text := h.limits(blog); text[kindCPU] != "100" || l.GetReached().GetVisitorsRefused() != 0 || l.GetMonth().GetSitesBytes() != 0 {
+		t.Errorf("a project that did nothing: %v, %v", l, text)
+	}
+
+	list, err := h.h.ListAccounts(h.owner, &hostingv1.ListAccountsRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range list.GetAccounts() {
+		var want []planv1.LimitKind
+		if a.GetName() == "shop" {
+			// Slowed down for less than ten minutes is not worth a word.
+			want = []planv1.LimitKind{kindMemory}
+		}
+		if !slices.Equal(a.GetReached(), want) {
+			t.Errorf("%s reached %v, want %v", a.GetName(), a.GetReached(), want)
+		}
+	}
+	sample(60, 5*time.Hour, 20*time.Minute, 0, 1, 1, 1, 0)
+	if list, err = h.h.ListAccounts(h.owner, &hostingv1.ListAccountsRequest{}); err != nil {
+		t.Fatal(err)
+	}
+	i := slices.IndexFunc(list.GetAccounts(), func(a *hostingv1.Account) bool { return a.GetName() == "shop" })
+	if got := list.GetAccounts()[i].GetReached(); len(got) != 5 {
+		t.Errorf("reached %v, want all five", got)
+	}
+}

@@ -78,3 +78,38 @@ INSERT INTO project_limits (account_id, kind, most) VALUES (@account_id, @kind, 
 
 -- name: SetDomainsAdded :exec
 UPDATE hosting_accounts SET domains_added = @domains_added, domains_since = @domains_since WHERE id = @id;
+
+-- name: LimitsReached :many
+-- What projects reached of their limits since some time: from the hours up to
+-- the last full one, and from the minutes after it, which the hours may not have
+-- yet.
+SELECT m.account_id, COALESCE(sum(m.slowed), 0)::bigint AS slowed, COALESCE(sum(m.programs_ended), 0)::bigint AS programs_ended,
+    COALESCE(sum(m.programs_refused), 0)::bigint AS programs_refused, COALESCE(sum(m.visitors_refused), 0)::bigint AS visitors_refused,
+    COALESCE(sum(m.connections_full), 0)::bigint AS connections_full,
+    COALESCE(sum(m.connections_refused), 0)::bigint AS connections_refused, COALESCE(sum(m.network_sent), 0)::bigint AS network_sent
+FROM project_samples m
+WHERE m.account_id = ANY (@account_ids::uuid[]) AND m.at >= @since
+    AND (m.minutes = 60 AND m.at < @minutes_from::timestamptz OR m.minutes = 1 AND m.at >= @minutes_from)
+GROUP BY m.account_id;
+
+-- name: SitesSent :one
+-- What the edge sent to the visitors of a project's sites since some time.
+SELECT COALESCE(sum(m.sent), 0)::bigint AS sent
+FROM site_samples m JOIN sites s ON s.id = m.site_id
+WHERE s.account_id = @account_id AND m.at >= @since
+    AND (m.minutes = 60 AND m.at < @minutes_from::timestamptz OR m.minutes = 1 AND m.at >= @minutes_from);
+
+-- name: LatestProjectSample :one
+SELECT seconds, cpu, memory, processes, at FROM project_samples
+WHERE account_id = @account_id AND minutes = 1 AND at >= @since
+ORDER BY at DESC LIMIT 1;
+
+-- name: LimitsThatHarmed :many
+-- The projects whose limits did harm since some time, and when that was last. Of
+-- the last two days, all minutes are kept.
+SELECT a.id, a.name, a.node_id, sum(m.programs_ended)::bigint AS programs_ended, sum(m.visitors_refused)::bigint AS visitors_refused,
+    sum(m.connections_refused)::bigint AS connections_refused, max(m.at)::timestamptz AS last_at
+FROM project_samples m JOIN hosting_accounts a ON a.id = m.account_id
+WHERE m.minutes = 1 AND m.at >= @since AND (m.programs_ended > 0 OR m.visitors_refused > 0 OR m.connections_refused > 0)
+    AND a.removed_at IS NULL
+GROUP BY a.id;

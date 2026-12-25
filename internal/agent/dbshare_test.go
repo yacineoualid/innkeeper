@@ -36,6 +36,8 @@ type fakeShared struct {
 	looks int
 	fail  error
 	ended []uint64
+	// refused is what the server counts in all.
+	refused uint64
 	// where are the threads that were moved, by the name of their group.
 	where map[int]string
 	gone  map[int]bool
@@ -45,6 +47,8 @@ func (f *fakeShared) Look(context.Context) ([]database.Connection, error) {
 	f.looks++
 	return f.conns, f.fail
 }
+
+func (f *fakeShared) Refused(context.Context) (uint64, bool, error) { return f.refused, true, nil }
 
 func (f *fakeShared) End(_ context.Context, ids []uint64) error {
 	f.ended = append(f.ended, ids...)
@@ -292,9 +296,30 @@ func TestDBConnections(t *testing.T) {
 	if f.looks != 1 {
 		t.Errorf("counted %d times within a second", f.looks)
 	}
+	f.refused = 7 // before anybody looked, there were some that nobody knows of
 	f.mustLook(0)
 	if f.looks != 2 {
 		t.Errorf("counted %d times after a second", f.looks)
+	}
+	// Anna's are all in use; how many the server refused is known from then on.
+	f.d.takeFull()
+	f.conns = f.conns[:3]
+	f.conns = append(f.conns, conn(1, 11, "anna_app", "", 0))
+	f.conns = slices.DeleteFunc(f.conns, func(c database.Connection) bool { return c.ID == 9 })
+	f.refused = 10
+	for range 4 {
+		f.mustLook(0)
+	}
+	if got, want := f.d.takeFull(), map[string]fullShare{"anna": {last: time.Second, refused: 3}}; !maps.Equal(got, want) {
+		t.Errorf("full are %v, want %v", got, want)
+	}
+	f.conns = f.conns[:1]
+	f.refused = 12
+	for range 4 {
+		f.mustLook(0)
+	}
+	if got := f.d.takeFull(); len(got) != 0 {
+		t.Errorf("with room left, full are %v", got)
 	}
 }
 

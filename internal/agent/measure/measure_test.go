@@ -38,7 +38,8 @@ func server(files map[string]string) fstest.MapFS {
 		"sys/block/vda/device/x":   "",
 		"sys/block/dm-0/dev":       "252:0\n",
 		"sys/block/loop0/dev":      "7:0\n",
-		dir + "/cpu.stat":          "usage_usec 5000000\nuser_usec 1\n",
+		dir + "/cpu.stat":          "usage_usec 5000000\nuser_usec 1\nnr_throttled 5\n",
+		dir + "/memory.events":     "low 0\noom 1\noom_kill 1\n",
 		dir + "/memory.current":    "1000000\n",
 		dir + "/memory.stat":       "anon 1\ninactive_file 400000\n",
 		dir + "/pids.current":      "7\n",
@@ -74,12 +75,13 @@ func TestMeasure(t *testing.T) {
 	}
 	m.Root = server(map[string]string{
 		// 1000 ticks more: 300 at work, 500 idle, 150 waited, 50 stolen.
-		"proc/stat":       "cpu  1200 0 600 8500 550 50 50 50 0 0\n",
-		"proc/vmstat":     "oom_kill 5\n",
-		"proc/diskstats":  " 254 0 vda 10 0 1010 5 20 0 2004 9 0 4 8\n 252 0 dm-0 10 0 9000 5 20 0 9000 9 0 4 8\n",
-		"proc/net/dev":    "  eth0: 1100 1 0 0 0 0 0 0 2200 1 0 0 0 0 0 0\n  eth2: 15 1 0 0 0 0 0 0 21 1 0 0 0 0 0 0\n",
-		dir + "/cpu.stat": "usage_usec 35000000\n",
-		dir + "/io.stat":  "254:0 rbytes=1100 wbytes=2200 rios=1\n252:0 rbytes=9999 wbytes=9999\n",
+		"proc/stat":            "cpu  1200 0 600 8500 550 50 50 50 0 0\n",
+		"proc/vmstat":          "oom_kill 5\n",
+		"proc/diskstats":       " 254 0 vda 10 0 1010 5 20 0 2004 9 0 4 8\n 252 0 dm-0 10 0 9000 5 20 0 9000 9 0 4 8\n",
+		"proc/net/dev":         "  eth0: 1100 1 0 0 0 0 0 0 2200 1 0 0 0 0 0 0\n  eth2: 15 1 0 0 0 0 0 0 21 1 0 0 0 0 0 0\n",
+		dir + "/cpu.stat":      "usage_usec 35000000\nnr_periods 600\nnr_throttled 45\n",
+		dir + "/memory.events": "low 0\noom 3\noom_kill 2\n", dir + "/pids.events": "max 4\n",
+		dir + "/io.stat": "254:0 rbytes=1100 wbytes=2200 rios=1\n252:0 rbytes=9999 wbytes=9999\n",
 	})
 	s, ok := m.Measure(at.Add(time.Minute), []uint32{100000, 100001, 100002})
 	if !ok {
@@ -100,7 +102,7 @@ func TestMeasure(t *testing.T) {
 		t.Errorf("took %v, server\n%+v, want\n%+v", s.Took, s.Server, want)
 	}
 	projects := map[uint32]Project{
-		100000: {CPU: 30 * time.Second, Memory: 600000, Processes: 7, DiskRead: 1000, DiskWritten: 2000},
+		100000: {CPU: 30 * time.Second, Memory: 600000, Processes: 7, DiskRead: 1000, DiskWritten: 2000, Slowed: 4 * time.Second, Ended: 1, Refused: 4},
 		100001: {}, // it has no slice
 		// 100002 is new here, and may have counted for long.
 	}

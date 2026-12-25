@@ -91,6 +91,7 @@ const kinds: Record<AlertKind, string> = {
   [AlertKind.CERTIFICATE]: "Certificate",
   [AlertKind.SITE]: "Site down",
   [AlertKind.PROJECT]: "Disk space",
+  [AlertKind.LIMIT]: "Limit reached",
 };
 
 /** What an alert is about, in a word or two. */

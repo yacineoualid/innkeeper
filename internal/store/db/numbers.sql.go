@@ -66,36 +66,48 @@ func (q *Queries) DeleteOldSiteSamples(ctx context.Context, arg DeleteOldSiteSam
 
 const insertProjectSamples = `-- name: InsertProjectSamples :exec
 INSERT INTO project_samples (account_id, minutes, at, seconds, cpu, memory, processes, disk_read, disk_written,
-    disk_used, disk_limit, files, files_limit)
+    slowed, programs_ended, programs_refused, visitors_refused, connections_full, connections_refused, network_sent, disk_used, disk_limit, files, files_limit)
 SELECT a.id, 1, $1, $2, s.cpu, s.memory, s.processes, s.disk_read, s.disk_written,
+    s.slowed, s.programs_ended, s.programs_refused, s.visitors_refused, s.connections_full, s.connections_refused, s.network_sent,
     -- -1 is what was not measured.
     NULLIF(s.disk_used, -1), CASE WHEN s.disk_used >= 0 THEN s.disk_limit END,
     CASE WHEN s.disk_used >= 0 THEN s.files END, CASE WHEN s.disk_used >= 0 THEN s.files_limit END
 FROM (
     SELECT unnest($3::uuid[]) AS account_id, unnest($4::bigint[]) AS cpu, unnest($5::bigint[]) AS memory,
         unnest($6::integer[]) AS processes, unnest($7::bigint[]) AS disk_read,
-        unnest($8::bigint[]) AS disk_written, unnest($9::bigint[]) AS disk_used,
-        unnest($10::bigint[]) AS disk_limit, unnest($11::bigint[]) AS files, unnest($12::bigint[]) AS files_limit
+        unnest($8::bigint[]) AS disk_written, unnest($9::bigint[]) AS slowed,
+        unnest($10::integer[]) AS programs_ended, unnest($11::integer[]) AS programs_refused,
+        unnest($12::bigint[]) AS visitors_refused, unnest($13::bigint[]) AS connections_full,
+        unnest($14::bigint[]) AS connections_refused,
+        unnest($15::bigint[]) AS network_sent, unnest($16::bigint[]) AS disk_used,
+        unnest($17::bigint[]) AS disk_limit, unnest($18::bigint[]) AS files, unnest($19::bigint[]) AS files_limit
 ) s
 JOIN hosting_accounts a ON a.id = s.account_id
-WHERE a.node_id = $13 AND a.deleted_at IS NULL
+WHERE a.node_id = $20 AND a.deleted_at IS NULL
 ON CONFLICT DO NOTHING
 `
 
 type InsertProjectSamplesParams struct {
-	At          time.Time
-	Seconds     int32
-	AccountIds  []uuid.UUID
-	Cpu         []int64
-	Memory      []int64
-	Processes   []int32
-	DiskRead    []int64
-	DiskWritten []int64
-	DiskUsed    []int64
-	DiskLimit   []int64
-	Files       []int64
-	FilesLimit  []int64
-	NodeID      uuid.UUID
+	At                 time.Time
+	Seconds            int32
+	AccountIds         []uuid.UUID
+	Cpu                []int64
+	Memory             []int64
+	Processes          []int32
+	DiskRead           []int64
+	DiskWritten        []int64
+	Slowed             []int64
+	ProgramsEnded      []int32
+	ProgramsRefused    []int32
+	VisitorsRefused    []int64
+	ConnectionsFull    []int64
+	ConnectionsRefused []int64
+	NetworkSent        []int64
+	DiskUsed           []int64
+	DiskLimit          []int64
+	Files              []int64
+	FilesLimit         []int64
+	NodeID             uuid.UUID
 }
 
 // Only for projects that are on the node that says so.
@@ -109,6 +121,13 @@ func (q *Queries) InsertProjectSamples(ctx context.Context, arg InsertProjectSam
 		arg.Processes,
 		arg.DiskRead,
 		arg.DiskWritten,
+		arg.Slowed,
+		arg.ProgramsEnded,
+		arg.ProgramsRefused,
+		arg.VisitorsRefused,
+		arg.ConnectionsFull,
+		arg.ConnectionsRefused,
+		arg.NetworkSent,
 		arg.DiskUsed,
 		arg.DiskLimit,
 		arg.Files,
@@ -347,15 +366,20 @@ func (q *Queries) ProjectPoints(ctx context.Context, arg ProjectPointsParams) ([
 
 const rollUpProjectSamples = `-- name: RollUpProjectSamples :exec
 INSERT INTO project_samples (account_id, minutes, at, seconds, cpu, memory, processes, disk_read, disk_written,
-    disk_used, disk_limit, files, files_limit)
+    slowed, programs_ended, programs_refused, visitors_refused, connections_full, connections_refused, network_sent, disk_used, disk_limit, files, files_limit)
 SELECT account_id, 60, date_bin('1 hour', m.at, 'epoch'), sum(seconds), sum(cpu), avg(memory), avg(processes),
-    sum(disk_read), sum(disk_written), avg(disk_used), avg(disk_limit), avg(files), avg(files_limit)
+    sum(disk_read), sum(disk_written), sum(slowed), sum(programs_ended), sum(programs_refused), sum(visitors_refused),
+    sum(connections_full), sum(connections_refused), sum(network_sent), avg(disk_used), avg(disk_limit), avg(files), avg(files_limit)
 FROM project_samples m
 WHERE m.minutes = 1 AND m.at >= $1
 GROUP BY 1, 3
 ON CONFLICT (account_id, minutes, at) DO UPDATE SET
     seconds = EXCLUDED.seconds, cpu = EXCLUDED.cpu, memory = EXCLUDED.memory, processes = EXCLUDED.processes,
-    disk_read = EXCLUDED.disk_read, disk_written = EXCLUDED.disk_written, disk_used = EXCLUDED.disk_used,
+    disk_read = EXCLUDED.disk_read, disk_written = EXCLUDED.disk_written, slowed = EXCLUDED.slowed,
+    programs_ended = EXCLUDED.programs_ended, programs_refused = EXCLUDED.programs_refused,
+    visitors_refused = EXCLUDED.visitors_refused, connections_full = EXCLUDED.connections_full,
+    connections_refused = EXCLUDED.connections_refused,
+    network_sent = EXCLUDED.network_sent, disk_used = EXCLUDED.disk_used,
     disk_limit = EXCLUDED.disk_limit, files = EXCLUDED.files, files_limit = EXCLUDED.files_limit
 `
 

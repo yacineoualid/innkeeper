@@ -46,6 +46,8 @@ type watched struct {
 	quiet    bool
 	// space is what the project has on the disk; nil for not measured.
 	space *agentv1.DiskUse
+	// harm is what the project reached of its limits in the next minute.
+	harm *agentv1.ProjectSample
 }
 
 func newWatched(t *testing.T) *watched {
@@ -113,6 +115,10 @@ func (w *watched) minutes(n int) {
 			}
 			if w.space != nil {
 				s.Projects = append(s.Projects, &agentv1.ProjectSample{AccountId: w.account.String(), Disk: proto.CloneOf(w.space)})
+			}
+			if w.harm != nil {
+				w.harm.AccountId = w.account.String()
+				s.Projects = append(s.Projects, w.harm)
 			}
 			w.record(w.node, s)
 		}
@@ -290,6 +296,63 @@ func TestProjectAlert(t *testing.T) {
 	w.space = nil
 	w.minutes(16)
 	w.want("no quotas")
+}
+
+// TestLimitAlert: a limit that did harm is told of once a day at most, and that
+// it is over is no news (ADR-0035, decision 17).
+func TestLimitAlert(t *testing.T) {
+	w := newWatched(t)
+	harm := func(p *agentv1.ProjectSample) {
+		t.Helper()
+		w.harm = p
+		w.minutes(1)
+		w.harm = nil
+	}
+	harm(&agentv1.ProjectSample{Slowed: durationpb.New(time.Minute), ConnectionsFull: durationpb.New(time.Minute), ProgramsRefused: 3})
+	w.want("being slowed down is what a limit is for")
+	harm(&agentv1.ProjectSample{VisitorsRefused: 1})
+	w.want("one visitor", "The project shop reached its limits: within a day, a visitor read that its site is busy.")
+	harm(&agentv1.ProjectSample{VisitorsRefused: 30, ProgramsEnded: 2, ConnectionsRefused: 5})
+	const all = "The project shop reached its limits: within a day, 31 visitors read that its site is busy, and 2 programs were ended because its memory was used up, " +
+		"and 5 connections to its databases were refused."
+	w.want("more", all)
+	w.minutes(1)
+	if len(w.emails) != 1 || !strings.Contains(w.emails[0].text, "What helps against a limit: the page cache") ||
+		!strings.Contains(w.emails[0].text, "https://panel.test/panel/projects/"+w.account.String()+"\n") {
+		t.Errorf("emails %+v", w.emails)
+	}
+	w.emails = nil
+	res, err := w.svc.ListAlerts(owner(), &monitorv1.ListAlertsRequest{AccountId: w.account.String()})
+	if err != nil || len(res.GetAlerts()) != 1 || res.GetAlerts()[0].GetKind() != monitorv1.AlertKind_ALERT_KIND_LIMIT || res.GetAlerts()[0].GetGrave() {
+		t.Fatalf("the alert: %v, %v", res, err)
+	}
+	hours := func(n int) {
+		t.Helper()
+		for range n {
+			w.now = w.now.Add(59 * time.Minute)
+			w.minutes(1)
+		}
+	}
+	hours(21)
+	w.want("it was within a day", all)
+	hours(2)
+	w.want("a day without")
+	hours(2)
+	w.noEmail("it happened once, and that it is over is no news")
+	// Again and again: an email a day.
+	harm(&agentv1.ProjectSample{ProgramsEnded: 1})
+	w.minutes(1)
+	const ended = "The project shop reached its limits: within a day, a program was ended because its memory was used up"
+	w.lastEmail("the next day", ended)
+	for range 3 {
+		hours(6)
+		harm(&agentv1.ProjectSample{ProgramsEnded: 1})
+	}
+	w.noEmail("within a day of the last one")
+	hours(6)
+	if len(w.emails) != 1 || !strings.HasPrefix(w.emails[0].subject, "Still: The project shop reached its limits") {
+		t.Errorf("a day later: %+v", w.emails)
+	}
 }
 
 func TestDailyReminder(t *testing.T) {

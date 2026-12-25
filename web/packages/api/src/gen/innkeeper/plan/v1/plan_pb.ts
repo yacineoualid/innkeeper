@@ -6,8 +6,8 @@
 
 import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
-import type { Timestamp } from "@bufbuild/protobuf/wkt";
-import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
+import type { Duration, Timestamp } from "@bufbuild/protobuf/wkt";
+import { file_google_protobuf_duration, file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import { file_innkeeper_options_v1_options } from "../../options/v1/options_pb";
 import type { Message } from "@bufbuild/protobuf";
 
@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/plan/v1/plan.proto.
  */
 export const file_innkeeper_plan_v1_plan: GenFile = /*@__PURE__*/
-  fileDesc("Chxpbm5rZWVwZXIvcGxhbi92MS9wbGFuLnByb3RvEhFpbm5rZWVwZXIucGxhbi52MSJPCgVMaW1pdBIqCgRraW5kGAEgASgOMhwuaW5ua2VlcGVyLnBsYW4udjEuTGltaXRLaW5kEhEKBG1vc3QYAiABKARIAIgBAUIHCgVfbW9zdCLRAQoEUGxhbhIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJEigKBmxpbWl0cxgEIAMoCzIYLmlubmtlZXBlci5wbGFuLnYxLkxpbWl0EhAKCHByb2plY3RzGAUgASgNEi4KCmNyZWF0ZWRfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnVwZGF0ZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIhIKEExpc3RQbGFuc1JlcXVlc3QiOwoRTGlzdFBsYW5zUmVzcG9uc2USJgoFcGxhbnMYASADKAsyFy5pbm5rZWVwZXIucGxhbi52MS5QbGFuImAKEUNyZWF0ZVBsYW5SZXF1ZXN0EgwKBG5hbWUYASABKAkSEwoLZGVzY3JpcHRpb24YAiABKAkSKAoGbGltaXRzGAMgAygLMhguaW5ua2VlcGVyLnBsYW4udjEuTGltaXQiOwoSQ3JlYXRlUGxhblJlc3BvbnNlEiUKBHBsYW4YASABKAsyFy5pbm5rZWVwZXIucGxhbi52MS5QbGFuInIKEVVwZGF0ZVBsYW5SZXF1ZXN0EhAKAmlkGAEgASgJQgSY9BgMEgwKBG5hbWUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSKAoGbGltaXRzGAQgAygLMhguaW5ua2VlcGVyLnBsYW4udjEuTGltaXQiOwoSVXBkYXRlUGxhblJlc3BvbnNlEiUKBHBsYW4YASABKAsyFy5pbm5rZWVwZXIucGxhbi52MS5QbGFuIlAKElByZXZpZXdQbGFuUmVxdWVzdBIQCgJpZBgBIAEoCUIEmPQYDBIoCgZsaW1pdHMYAiADKAsyGC5pbm5rZWVwZXIucGxhbi52MS5MaW1pdCKAAQoGRXhjZXNzEhgKCnByb2plY3RfaWQYASABKAlCBJj0GAESFAoMcHJvamVjdF9uYW1lGAIgASgJEioKBGtpbmQYAyABKA4yHC5pbm5rZWVwZXIucGxhbi52MS5MaW1pdEtpbmQSDAoEdXNlZBgEIAEoBBIMCgRtb3N0GAUgASgEIkIKE1ByZXZpZXdQbGFuUmVzcG9uc2USKwoIZXhjZXNzZXMYASADKAsyGS5pbm5rZWVwZXIucGxhbi52MS5FeGNlc3MiJQoRUmVtb3ZlUGxhblJlcXVlc3QSEAoCaWQYASABKAlCBJj0GAwiFAoSUmVtb3ZlUGxhblJlc3BvbnNlIjQKGFJlYWRQcm9qZWN0TGltaXRzUmVxdWVzdBIYCgpwcm9qZWN0X2lkGAEgASgJQgSY9BgBIn8KDFByb2plY3RMaW1pdBIqCgRraW5kGAEgASgOMhwuaW5ua2VlcGVyLnBsYW4udjEuTGltaXRLaW5kEhEKBG1vc3QYAiABKARIAIgBARIRCgR1c2VkGAMgASgESAGIAQESCwoDb3duGAQgASgIQgcKBV9tb3N0QgcKBV91c2VkIoQBCg1Qcm9qZWN0TGltaXRzEhUKB3BsYW5faWQYASABKAlCBJj0GAsSEQoJcGxhbl9uYW1lGAIgASgJEhgKEHBsYW5fZGVzY3JpcHRpb24YAyABKAkSLwoGbGltaXRzGAQgAygLMh8uaW5ua2VlcGVyLnBsYW4udjEuUHJvamVjdExpbWl0Ik0KGVJlYWRQcm9qZWN0TGltaXRzUmVzcG9uc2USMAoGbGltaXRzGAEgASgLMiAuaW5ua2VlcGVyLnBsYW4udjEuUHJvamVjdExpbWl0cyJ0ChdTZXRQcm9qZWN0TGltaXRzUmVxdWVzdBIYCgpwcm9qZWN0X2lkGAEgASgJQgSY9BgBEhUKB3BsYW5faWQYAiABKAlCBJj0GAwSKAoGbGltaXRzGAMgAygLMhguaW5ua2VlcGVyLnBsYW4udjEuTGltaXQiTAoYU2V0UHJvamVjdExpbWl0c1Jlc3BvbnNlEjAKBmxpbWl0cxgBIAEoCzIgLmlubmtlZXBlci5wbGFuLnYxLlByb2plY3RMaW1pdHMiSAoMTGltaXRSZWFjaGVkEioKBGtpbmQYASABKA4yHC5pbm5rZWVwZXIucGxhbi52MS5MaW1pdEtpbmQSDAoEbW9zdBgCIAEoBCrjAwoJTGltaXRLaW5kEhoKFkxJTUlUX0tJTkRfVU5TUEVDSUZJRUQQABISCg5MSU1JVF9LSU5EX0NQVRABEhUKEUxJTUlUX0tJTkRfTUVNT1JZEAISGAoUTElNSVRfS0lORF9QUk9DRVNTRVMQAxIZChVMSU1JVF9LSU5EX0RJU0tfU1BBQ0UQBBIUChBMSU1JVF9LSU5EX1NJVEVTEAUSFgoSTElNSVRfS0lORF9ET01BSU5TEAYSGAoUTElNSVRfS0lORF9EQVRBQkFTRVMQBxITCg9MSU1JVF9LSU5EX0FQUFMQCBITCg9MSU1JVF9LSU5EX0pPQlMQCRIdChlMSU1JVF9LSU5EX0NPTlRBSU5FUl9BUFBTEAoSEgoOTElNSVRfS0lORF9TU0gQCxIZChVMSU1JVF9LSU5EX0RJU0tfU1BFRUQQDBIeChpMSU1JVF9LSU5EX0RJU0tfT1BFUkFUSU9OUxANEhwKGExJTUlUX0tJTkRfTkVUV09SS19TUEVFRBAOEhsKF0xJTUlUX0tJTkRfUEhQX1JFUVVFU1RTEA8SGgoWTElNSVRfS0lORF9ESVJFQ1RfTUFJTBAQEiMKH0xJTUlUX0tJTkRfREFUQUJBU0VfQ09OTkVDVElPTlMQETK5BgoLUGxhblNlcnZpY2USaQoJTGlzdFBsYW5zEiMuaW5ua2VlcGVyLnBsYW4udjEuTGlzdFBsYW5zUmVxdWVzdBokLmlubmtlZXBlci5wbGFuLnYxLkxpc3RQbGFuc1Jlc3BvbnNlIhGQAgHS8xgKcGxhbnMucmVhZBJrCgpDcmVhdGVQbGFuEiQuaW5ua2VlcGVyLnBsYW4udjEuQ3JlYXRlUGxhblJlcXVlc3QaJS5pbm5rZWVwZXIucGxhbi52MS5DcmVhdGVQbGFuUmVzcG9uc2UiENLzGAxwbGFucy5tYW5hZ2USawoKVXBkYXRlUGxhbhIkLmlubmtlZXBlci5wbGFuLnYxLlVwZGF0ZVBsYW5SZXF1ZXN0GiUuaW5ua2VlcGVyLnBsYW4udjEuVXBkYXRlUGxhblJlc3BvbnNlIhDS8xgMcGxhbnMubWFuYWdlEm8KC1ByZXZpZXdQbGFuEiUuaW5ua2VlcGVyLnBsYW4udjEuUHJldmlld1BsYW5SZXF1ZXN0GiYuaW5ua2VlcGVyLnBsYW4udjEuUHJldmlld1BsYW5SZXNwb25zZSIRkAIB0vMYCnBsYW5zLnJlYWQSawoKUmVtb3ZlUGxhbhIkLmlubmtlZXBlci5wbGFuLnYxLlJlbW92ZVBsYW5SZXF1ZXN0GiUuaW5ua2VlcGVyLnBsYW4udjEuUmVtb3ZlUGxhblJlc3BvbnNlIhDS8xgMcGxhbnMubWFuYWdlEoMBChFSZWFkUHJvamVjdExpbWl0cxIrLmlubmtlZXBlci5wbGFuLnYxLlJlYWRQcm9qZWN0TGltaXRzUmVxdWVzdBosLmlubmtlZXBlci5wbGFuLnYxLlJlYWRQcm9qZWN0TGltaXRzUmVzcG9uc2UiE5ACAdLzGAxob3N0aW5nLnJlYWQSgAEKEFNldFByb2plY3RMaW1pdHMSKi5pbm5rZWVwZXIucGxhbi52MS5TZXRQcm9qZWN0TGltaXRzUmVxdWVzdBorLmlubmtlZXBlci5wbGFuLnYxLlNldFByb2plY3RMaW1pdHNSZXNwb25zZSIT0vMYD3Byb2plY3RzLm1hbmFnZULLAQoVY29tLmlubmtlZXBlci5wbGFuLnYxQglQbGFuUHJvdG9QAVpBZ2l0aHViLmNvbS95YWNpbmVvdWFsaWQvaW5ua2VlcGVyL2dlbi9nby9pbm5rZWVwZXIvcGxhbi92MTtwbGFudjGiAgNJUFiqAhFJbm5rZWVwZXIuUGxhbi5WMcoCEUlubmtlZXBlclxQbGFuXFYx4gIdSW5ua2VlcGVyXFBsYW5cVjFcR1BCTWV0YWRhdGHqAhNJbm5rZWVwZXI6OlBsYW46OlYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options]);
+  fileDesc("Chxpbm5rZWVwZXIvcGxhbi92MS9wbGFuLnByb3RvEhFpbm5rZWVwZXIucGxhbi52MSJPCgVMaW1pdBIqCgRraW5kGAEgASgOMhwuaW5ua2VlcGVyLnBsYW4udjEuTGltaXRLaW5kEhEKBG1vc3QYAiABKARIAIgBAUIHCgVfbW9zdCLRAQoEUGxhbhIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJEigKBmxpbWl0cxgEIAMoCzIYLmlubmtlZXBlci5wbGFuLnYxLkxpbWl0EhAKCHByb2plY3RzGAUgASgNEi4KCmNyZWF0ZWRfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnVwZGF0ZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIhIKEExpc3RQbGFuc1JlcXVlc3QiOwoRTGlzdFBsYW5zUmVzcG9uc2USJgoFcGxhbnMYASADKAsyFy5pbm5rZWVwZXIucGxhbi52MS5QbGFuImAKEUNyZWF0ZVBsYW5SZXF1ZXN0EgwKBG5hbWUYASABKAkSEwoLZGVzY3JpcHRpb24YAiABKAkSKAoGbGltaXRzGAMgAygLMhguaW5ua2VlcGVyLnBsYW4udjEuTGltaXQiOwoSQ3JlYXRlUGxhblJlc3BvbnNlEiUKBHBsYW4YASABKAsyFy5pbm5rZWVwZXIucGxhbi52MS5QbGFuInIKEVVwZGF0ZVBsYW5SZXF1ZXN0EhAKAmlkGAEgASgJQgSY9BgMEgwKBG5hbWUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSKAoGbGltaXRzGAQgAygLMhguaW5ua2VlcGVyLnBsYW4udjEuTGltaXQiOwoSVXBkYXRlUGxhblJlc3BvbnNlEiUKBHBsYW4YASABKAsyFy5pbm5rZWVwZXIucGxhbi52MS5QbGFuIlAKElByZXZpZXdQbGFuUmVxdWVzdBIQCgJpZBgBIAEoCUIEmPQYDBIoCgZsaW1pdHMYAiADKAsyGC5pbm5rZWVwZXIucGxhbi52MS5MaW1pdCKAAQoGRXhjZXNzEhgKCnByb2plY3RfaWQYASABKAlCBJj0GAESFAoMcHJvamVjdF9uYW1lGAIgASgJEioKBGtpbmQYAyABKA4yHC5pbm5rZWVwZXIucGxhbi52MS5MaW1pdEtpbmQSDAoEdXNlZBgEIAEoBBIMCgRtb3N0GAUgASgEIkIKE1ByZXZpZXdQbGFuUmVzcG9uc2USKwoIZXhjZXNzZXMYASADKAsyGS5pbm5rZWVwZXIucGxhbi52MS5FeGNlc3MiJQoRUmVtb3ZlUGxhblJlcXVlc3QSEAoCaWQYASABKAlCBJj0GAwiFAoSUmVtb3ZlUGxhblJlc3BvbnNlIjQKGFJlYWRQcm9qZWN0TGltaXRzUmVxdWVzdBIYCgpwcm9qZWN0X2lkGAEgASgJQgSY9BgBIn8KDFByb2plY3RMaW1pdBIqCgRraW5kGAEgASgOMhwuaW5ua2VlcGVyLnBsYW4udjEuTGltaXRLaW5kEhEKBG1vc3QYAiABKARIAIgBARIRCgR1c2VkGAMgASgESAGIAQESCwoDb3duGAQgASgIQgcKBV9tb3N0QgcKBV91c2VkIuYBCg1Qcm9qZWN0TGltaXRzEhUKB3BsYW5faWQYASABKAlCBJj0GAsSEQoJcGxhbl9uYW1lGAIgASgJEhgKEHBsYW5fZGVzY3JpcHRpb24YAyABKAkSLwoGbGltaXRzGAQgAygLMh8uaW5ua2VlcGVyLnBsYW4udjEuUHJvamVjdExpbWl0EjEKB3JlYWNoZWQYBSABKAsyIC5pbm5rZWVwZXIucGxhbi52MS5MaW1pdHNSZWFjaGVkEi0KBW1vbnRoGAYgASgLMh4uaW5ua2VlcGVyLnBsYW4udjEuU2VudFRyYWZmaWMi2AEKDUxpbWl0c1JlYWNoZWQSKQoGc2xvd2VkGAEgASgLMhkuZ29vZ2xlLnByb3RvYnVmLkR1cmF0aW9uEhYKDnByb2dyYW1zX2VuZGVkGAIgASgEEhgKEHByb2dyYW1zX3JlZnVzZWQYAyABKAQSGAoQdmlzaXRvcnNfcmVmdXNlZBgEIAEoBBIzChBjb25uZWN0aW9uc19mdWxsGAUgASgLMhkuZ29vZ2xlLnByb3RvYnVmLkR1cmF0aW9uEhsKE2Nvbm5lY3Rpb25zX3JlZnVzZWQYBiABKAQiZQoLU2VudFRyYWZmaWMSKQoFc2luY2UYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhMKC3NpdGVzX2J5dGVzGAIgASgEEhYKDnByb2dyYW1zX2J5dGVzGAMgASgEIk0KGVJlYWRQcm9qZWN0TGltaXRzUmVzcG9uc2USMAoGbGltaXRzGAEgASgLMiAuaW5ua2VlcGVyLnBsYW4udjEuUHJvamVjdExpbWl0cyJ0ChdTZXRQcm9qZWN0TGltaXRzUmVxdWVzdBIYCgpwcm9qZWN0X2lkGAEgASgJQgSY9BgBEhUKB3BsYW5faWQYAiABKAlCBJj0GAwSKAoGbGltaXRzGAMgAygLMhguaW5ua2VlcGVyLnBsYW4udjEuTGltaXQiTAoYU2V0UHJvamVjdExpbWl0c1Jlc3BvbnNlEjAKBmxpbWl0cxgBIAEoCzIgLmlubmtlZXBlci5wbGFuLnYxLlByb2plY3RMaW1pdHMiSAoMTGltaXRSZWFjaGVkEioKBGtpbmQYASABKA4yHC5pbm5rZWVwZXIucGxhbi52MS5MaW1pdEtpbmQSDAoEbW9zdBgCIAEoBCrjAwoJTGltaXRLaW5kEhoKFkxJTUlUX0tJTkRfVU5TUEVDSUZJRUQQABISCg5MSU1JVF9LSU5EX0NQVRABEhUKEUxJTUlUX0tJTkRfTUVNT1JZEAISGAoUTElNSVRfS0lORF9QUk9DRVNTRVMQAxIZChVMSU1JVF9LSU5EX0RJU0tfU1BBQ0UQBBIUChBMSU1JVF9LSU5EX1NJVEVTEAUSFgoSTElNSVRfS0lORF9ET01BSU5TEAYSGAoUTElNSVRfS0lORF9EQVRBQkFTRVMQBxITCg9MSU1JVF9LSU5EX0FQUFMQCBITCg9MSU1JVF9LSU5EX0pPQlMQCRIdChlMSU1JVF9LSU5EX0NPTlRBSU5FUl9BUFBTEAoSEgoOTElNSVRfS0lORF9TU0gQCxIZChVMSU1JVF9LSU5EX0RJU0tfU1BFRUQQDBIeChpMSU1JVF9LSU5EX0RJU0tfT1BFUkFUSU9OUxANEhwKGExJTUlUX0tJTkRfTkVUV09SS19TUEVFRBAOEhsKF0xJTUlUX0tJTkRfUEhQX1JFUVVFU1RTEA8SGgoWTElNSVRfS0lORF9ESVJFQ1RfTUFJTBAQEiMKH0xJTUlUX0tJTkRfREFUQUJBU0VfQ09OTkVDVElPTlMQETK5BgoLUGxhblNlcnZpY2USaQoJTGlzdFBsYW5zEiMuaW5ua2VlcGVyLnBsYW4udjEuTGlzdFBsYW5zUmVxdWVzdBokLmlubmtlZXBlci5wbGFuLnYxLkxpc3RQbGFuc1Jlc3BvbnNlIhGQAgHS8xgKcGxhbnMucmVhZBJrCgpDcmVhdGVQbGFuEiQuaW5ua2VlcGVyLnBsYW4udjEuQ3JlYXRlUGxhblJlcXVlc3QaJS5pbm5rZWVwZXIucGxhbi52MS5DcmVhdGVQbGFuUmVzcG9uc2UiENLzGAxwbGFucy5tYW5hZ2USawoKVXBkYXRlUGxhbhIkLmlubmtlZXBlci5wbGFuLnYxLlVwZGF0ZVBsYW5SZXF1ZXN0GiUuaW5ua2VlcGVyLnBsYW4udjEuVXBkYXRlUGxhblJlc3BvbnNlIhDS8xgMcGxhbnMubWFuYWdlEm8KC1ByZXZpZXdQbGFuEiUuaW5ua2VlcGVyLnBsYW4udjEuUHJldmlld1BsYW5SZXF1ZXN0GiYuaW5ua2VlcGVyLnBsYW4udjEuUHJldmlld1BsYW5SZXNwb25zZSIRkAIB0vMYCnBsYW5zLnJlYWQSawoKUmVtb3ZlUGxhbhIkLmlubmtlZXBlci5wbGFuLnYxLlJlbW92ZVBsYW5SZXF1ZXN0GiUuaW5ua2VlcGVyLnBsYW4udjEuUmVtb3ZlUGxhblJlc3BvbnNlIhDS8xgMcGxhbnMubWFuYWdlEoMBChFSZWFkUHJvamVjdExpbWl0cxIrLmlubmtlZXBlci5wbGFuLnYxLlJlYWRQcm9qZWN0TGltaXRzUmVxdWVzdBosLmlubmtlZXBlci5wbGFuLnYxLlJlYWRQcm9qZWN0TGltaXRzUmVzcG9uc2UiE5ACAdLzGAxob3N0aW5nLnJlYWQSgAEKEFNldFByb2plY3RMaW1pdHMSKi5pbm5rZWVwZXIucGxhbi52MS5TZXRQcm9qZWN0TGltaXRzUmVxdWVzdBorLmlubmtlZXBlci5wbGFuLnYxLlNldFByb2plY3RMaW1pdHNSZXNwb25zZSIT0vMYD3Byb2plY3RzLm1hbmFnZULLAQoVY29tLmlubmtlZXBlci5wbGFuLnYxQglQbGFuUHJvdG9QAVpBZ2l0aHViLmNvbS95YWNpbmVvdWFsaWQvaW5ua2VlcGVyL2dlbi9nby9pbm5rZWVwZXIvcGxhbi92MTtwbGFudjGiAgNJUFiqAhFJbm5rZWVwZXIuUGxhbi5WMcoCEUlubmtlZXBlclxQbGFuXFYx4gIdSW5ua2VlcGVyXFBsYW5cVjFcR1BCTWV0YWRhdGHqAhNJbm5rZWVwZXI6OlBsYW46OlYxYgZwcm90bzM", [file_google_protobuf_duration, file_google_protobuf_timestamp, file_innkeeper_options_v1_options]);
 
 /**
  * Limit is how much there may be of something.
@@ -376,8 +376,8 @@ export type ProjectLimit = Message<"innkeeper.plan.v1.ProjectLimit"> & {
 
   /**
    * Unset where it cannot be told, such as the disk space on a server that
-   * does not count it. For processor, memory and processes, see the project's
-   * charts.
+   * does not count it. Of the processor, memory and processes, it is what the
+   * project used in the last minute that was measured.
    *
    * @generated from field: optional uint64 used = 3;
    */
@@ -427,6 +427,20 @@ export type ProjectLimits = Message<"innkeeper.plan.v1.ProjectLimits"> & {
    * @generated from field: repeated innkeeper.plan.v1.ProjectLimit limits = 4;
    */
   limits: ProjectLimit[];
+
+  /**
+   * What the project reached of them in the last seven days.
+   *
+   * @generated from field: innkeeper.plan.v1.LimitsReached reached = 5;
+   */
+  reached?: LimitsReached | undefined;
+
+  /**
+   * What was sent since the month began.
+   *
+   * @generated from field: innkeeper.plan.v1.SentTraffic month = 6;
+   */
+  month?: SentTraffic | undefined;
 };
 
 /**
@@ -435,6 +449,93 @@ export type ProjectLimits = Message<"innkeeper.plan.v1.ProjectLimits"> & {
  */
 export const ProjectLimitsSchema: GenMessage<ProjectLimits> = /*@__PURE__*/
   messageDesc(file_innkeeper_plan_v1_plan, 15);
+
+/**
+ * LimitsReached is what came of a project's limits in some time.
+ *
+ * @generated from message innkeeper.plan.v1.LimitsReached
+ */
+export type LimitsReached = Message<"innkeeper.plan.v1.LimitsReached"> & {
+  /**
+   * For how long it had used up its share of the processor, and had to wait.
+   *
+   * @generated from field: google.protobuf.Duration slowed = 1;
+   */
+  slowed?: Duration | undefined;
+
+  /**
+   * Programs that were ended because its memory was used up, and those that
+   * could not start because it had too many.
+   *
+   * @generated from field: uint64 programs_ended = 2;
+   */
+  programsEnded: bigint;
+
+  /**
+   * @generated from field: uint64 programs_refused = 3;
+   */
+  programsRefused: bigint;
+
+  /**
+   * Visitors who read that a site is busy.
+   *
+   * @generated from field: uint64 visitors_refused = 4;
+   */
+  visitorsRefused: bigint;
+
+  /**
+   * For how long all its connections to a database server were in use, and how
+   * many more were refused or closed. PostgreSQL does not say what it refuses.
+   *
+   * @generated from field: google.protobuf.Duration connections_full = 5;
+   */
+  connectionsFull?: Duration | undefined;
+
+  /**
+   * @generated from field: uint64 connections_refused = 6;
+   */
+  connectionsRefused: bigint;
+};
+
+/**
+ * Describes the message innkeeper.plan.v1.LimitsReached.
+ * Use `create(LimitsReachedSchema)` to create a new message.
+ */
+export const LimitsReachedSchema: GenMessage<LimitsReached> = /*@__PURE__*/
+  messageDesc(file_innkeeper_plan_v1_plan, 16);
+
+/**
+ * SentTraffic is what a project sent.
+ *
+ * @generated from message innkeeper.plan.v1.SentTraffic
+ */
+export type SentTraffic = Message<"innkeeper.plan.v1.SentTraffic"> & {
+  /**
+   * @generated from field: google.protobuf.Timestamp since = 1;
+   */
+  since?: Timestamp | undefined;
+
+  /**
+   * To the visitors of its sites.
+   *
+   * @generated from field: uint64 sites_bytes = 2;
+   */
+  sitesBytes: bigint;
+
+  /**
+   * By its own programs, to other servers.
+   *
+   * @generated from field: uint64 programs_bytes = 3;
+   */
+  programsBytes: bigint;
+};
+
+/**
+ * Describes the message innkeeper.plan.v1.SentTraffic.
+ * Use `create(SentTrafficSchema)` to create a new message.
+ */
+export const SentTrafficSchema: GenMessage<SentTraffic> = /*@__PURE__*/
+  messageDesc(file_innkeeper_plan_v1_plan, 17);
 
 /**
  * @generated from message innkeeper.plan.v1.ReadProjectLimitsResponse
@@ -451,7 +552,7 @@ export type ReadProjectLimitsResponse = Message<"innkeeper.plan.v1.ReadProjectLi
  * Use `create(ReadProjectLimitsResponseSchema)` to create a new message.
  */
 export const ReadProjectLimitsResponseSchema: GenMessage<ReadProjectLimitsResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_plan_v1_plan, 16);
+  messageDesc(file_innkeeper_plan_v1_plan, 18);
 
 /**
  * @generated from message innkeeper.plan.v1.SetProjectLimitsRequest
@@ -483,7 +584,7 @@ export type SetProjectLimitsRequest = Message<"innkeeper.plan.v1.SetProjectLimit
  * Use `create(SetProjectLimitsRequestSchema)` to create a new message.
  */
 export const SetProjectLimitsRequestSchema: GenMessage<SetProjectLimitsRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_plan_v1_plan, 17);
+  messageDesc(file_innkeeper_plan_v1_plan, 19);
 
 /**
  * @generated from message innkeeper.plan.v1.SetProjectLimitsResponse
@@ -500,7 +601,7 @@ export type SetProjectLimitsResponse = Message<"innkeeper.plan.v1.SetProjectLimi
  * Use `create(SetProjectLimitsResponseSchema)` to create a new message.
  */
 export const SetProjectLimitsResponseSchema: GenMessage<SetProjectLimitsResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_plan_v1_plan, 18);
+  messageDesc(file_innkeeper_plan_v1_plan, 20);
 
 /**
  * LimitReached is an error detail: the project has as much as it may.
@@ -524,7 +625,7 @@ export type LimitReached = Message<"innkeeper.plan.v1.LimitReached"> & {
  * Use `create(LimitReachedSchema)` to create a new message.
  */
 export const LimitReachedSchema: GenMessage<LimitReached> = /*@__PURE__*/
-  messageDesc(file_innkeeper_plan_v1_plan, 19);
+  messageDesc(file_innkeeper_plan_v1_plan, 21);
 
 /**
  * LimitKind is what a limit is about.

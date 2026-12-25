@@ -49,7 +49,6 @@ The page of a server has the requests to all its sites together.
 
 - The processors are counted: 0.5 is half of one, all the time.
 - **What MariaDB and PostgreSQL do for a project is not in it**, as they serve all projects together. A container app's own database is.
-- How much disk space a project takes is not measured yet. [Its last backup](backups.md) shows the size.
 
 ## Alerts
 
@@ -60,6 +59,7 @@ The page of a server has the requests to all its sites together.
 | **Disk filling up** | When 90% of the space, or of the files that a disk can hold, is used. From 97% on it is marked as grave | Under 85% | `sudo du -xh --max-depth=2 / \| sort -h \| tail` finds what takes the space. Often it is backups on the same disk, old logs, or the images of container apps. A full disk stops the databases, so do not wait |
 | **Site down** | After three checks in a row that failed: within about 7 minutes, and earlier if visitors get errors | After two that went well | Look into the [site's logs](apache-and-php.md), or those of its [web app](processes.md) or [container app](container-apps.md). The alert says what the site answered |
 | **Disk space** | When a project has used 90% of its [limit](disk-limits.md#limit-a-project), or of the files that go with it. Graver once it is full | Under 85% | Its programs cannot write any more: uploads, sign-ins and updates fail. Delete what is not needed under **Files**, or raise the limit in the console |
+| **Limit reached** | When a limit of a project did harm: visitors read that its site is busy, a program was ended because its memory was used up, or MariaDB refused a connection. Being slowed down is only shown | When there was none of that for 22 hours, without an email | [What the project uses](plans.md#see-what-a-project-uses-and-what-it-reached) says which. A [page cache](page-cache.md) helps a site that is busy; a larger plan helps in any case |
 | **Service stopped** | When the edge, Apache, MariaDB or the projects' PostgreSQL did not run for 5 minutes | When it runs | `systemctl status` and `journalctl -u` on the server say why. The page of the server has the names |
 | **Server silent** | When its agent said nothing for 5 minutes | When it is back | See whether the server runs, in your provider's console. If its sites work, only the agent has gone: `systemctl status innkeeperd` |
 | **Certificate not renewed** | 10 days before it runs out. The edge renews one much earlier, so by then it has failed for days | When there is a new one | See whether the domain still points at the server, under the site in the panel, and [what else can be wrong](edge.md) |
