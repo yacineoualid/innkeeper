@@ -79,7 +79,12 @@ func TestSiteChecks(t *testing.T) {
 		return out
 	}
 
+	// After a start nothing is known of a site, so it is asked twice in a row.
 	got := minutes(10, nil)
+	if want := map[string]int{"shop.test": 3, "new.preview.test": 3}; !maps.Equal(asked, want) || len(got) != 6 {
+		t.Errorf("in the first ten minutes asked %v, want %v; %v", asked, want, got)
+	}
+	got = minutes(10, nil)
 	if want := map[string]int{"shop.test": 2, "new.preview.test": 2}; !maps.Equal(asked, want) || len(got) != 4 {
 		t.Errorf("in ten minutes asked %v, want %v; %v", asked, want, got)
 	}
@@ -102,8 +107,14 @@ func TestSiteChecks(t *testing.T) {
 		t.Errorf("without the edge: %v, %v", got, asked)
 	}
 	noEdge = false
+	// Two good answers in a row end the alert, so they come in two minutes.
 	delete(problems, "shop.test")
-	minutes(5, nil)
+	if minutes(2, nil); asked["shop.test"] != 2 {
+		t.Errorf("once it answers again: %v", asked)
+	}
+	if minutes(5, nil); asked["shop.test"] != 1 {
+		t.Errorf("once it is well: %v", asked)
+	}
 	minutes(5, map[string]bool{"shop": true})
 	if asked["shop.test"] != 5 {
 		t.Errorf("while visitors get errors: %v", asked)
