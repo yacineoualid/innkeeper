@@ -79,6 +79,12 @@ LogFormat "%a %l %u %t \"%r\" %>s %O \"%{Referer}i\" \"%{User-Agent}i\"" innkeep
 ServerSignature Off
 TraceEnable Off
 
+# For all projects together: the edge lets each have only its places here
+# (ADR-0035). Debian's own number is 150.
+<IfModule mpm_event_module>
+    MaxRequestWorkers 400
+</IfModule>
+
 # Only the edge connects (an nftables rule refuses everyone else); it gives
 # the visitor's address.
 RemoteIPHeader X-Forwarded-For
