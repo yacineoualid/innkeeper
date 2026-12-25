@@ -121,29 +121,32 @@ func processTimerFile(spec *agentv1.ProcessSpec) string {
 
 // applyJob sets a scheduled job's timer, once its service is written. A
 // change to the service is for the next run: one that runs goes on.
-func (p *processes) applyJob(ctx context.Context, spec *agentv1.ProcessSpec, unitChanged bool) Result {
+func (p *processes) applyJob(ctx context.Context, spec *agentv1.ProcessSpec) Result {
 	timer := processTimer(spec)
-	starterChanged, err := writeIfChanged(p.path(filepath.Join(unitDir, jobStarter)), []byte(jobStarterFile))
-	if err != nil {
+	todo, restart := p.todo(), "restart-"+timer
+	if _, err := todo.Change(p.path(filepath.Join(unitDir, jobStarter)), []byte(jobStarterFile), 0o644, reloadProcesses); err != nil {
 		return failed("SystemError", err.Error())
 	}
-	timerChanged, err := writeIfChanged(p.path(filepath.Join(unitDir, timer)), []byte(processTimerFile(spec)))
-	if err != nil {
+	if _, err := todo.Change(p.path(filepath.Join(unitDir, timer)), []byte(processTimerFile(spec)), 0o644, restart, reloadProcesses); err != nil {
 		return failed("SystemError", err.Error())
 	}
-	var linkChanged bool
+	var (
+		linkChanged bool
+		err         error
+	)
 	if spec.GetStopped() {
 		linkChanged, err = removeDropIn(p.path(filepath.Join(timersWantsDir, timer)))
 	} else {
 		linkChanged, err = p.link(timersWantsDir, timer)
 	}
+	if err == nil && linkChanged {
+		err = todo.Add(reloadProcesses)
+	}
 	if err != nil {
 		return failed("SystemError", err.Error())
 	}
-	if unitChanged || starterChanged || timerChanged || linkChanged {
-		if err := p.units.Systemctl(ctx, "daemon-reload"); err != nil {
-			return failed("SystemdReload", err.Error())
-		}
+	if err := p.reloadUnits(ctx); err != nil {
+		return failed("SystemdReload", err.Error())
 	}
 	if spec.GetStopped() {
 		for _, u := range jobUnits(spec) {
@@ -158,16 +161,22 @@ func (p *processes) applyJob(ctx context.Context, spec *agentv1.ProcessSpec, uni
 			}
 			_ = p.units.Systemctl(ctx, "reset-failed", u) // a run that failed no longer counts
 		}
+		if err := todo.Done(restart); err != nil {
+			return failed("SystemError", err.Error())
+		}
 		return ready()
 	}
 	st, err := p.units.State(ctx, timer)
 	if err != nil {
 		return failed("SystemError", err.Error())
 	}
-	if timerChanged || st.Active != "active" {
+	if todo.Has(restart) || st.Active != "active" {
 		_ = p.units.Systemctl(ctx, "reset-failed", timer)
 		if err := p.units.Systemctl(ctx, "restart", timer); err != nil {
 			return failed("TimerFailed", "its schedule could not be set: "+strings.ReplaceAll(err.Error(), "\n", " "))
+		}
+		if err := todo.Done(restart); err != nil {
+			return failed("SystemError", err.Error())
 		}
 	}
 	return ready()

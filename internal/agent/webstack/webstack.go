@@ -497,38 +497,48 @@ func distroFPMService(fam family, version string) string {
 	return "php" + strings.ReplaceAll(version, ".", "") + "-php-fpm.service"
 }
 
+// What is to be done once files were changed: see sysfile.Todo.
+const (
+	reloadApache    = "reload-apache"
+	restartApache   = "restart-apache"
+	restartFirewall = "restart-web-firewall"
+	reloadPHPUnits  = "reload-php-units"
+)
+
+func (s *Stack) todo() sysfile.Todo { return sysfile.Todo(s.path(sysfile.TodoDir)) }
+
 // configure writes Innkeeper's Apache configuration, the view and the
 // firewall rule, and starts or reloads Apache.
 func (s *Stack) configure(ctx context.Context, fam family, lay layout) error {
 	// What changed decides what is reloaded: Apache's configuration needs a
 	// graceful reload; its drop-in and the view need a new process; the
 	// rule file needs its unit to load it again.
-	var apacheChanged, unitsChanged, rulesChanged bool
-	write := func(path, body string, changed *bool) error {
-		c, err := s.write(path, []byte(body), 0o644)
-		*changed = *changed || c
+	todo := s.todo()
+	write := func(path, body string, whats ...string) error {
+		_, err := todo.Change(s.path(path), []byte(body), 0o644, whats...)
 		return err
 	}
 	if err := s.mkdir(lay.sitesDir); err != nil {
 		return err
 	}
-	if err := write(lay.confFile, innkeeperConf(lay.sitesDir), &apacheChanged); err != nil {
+	if err := write(lay.confFile, innkeeperConf(lay.sitesDir), reloadApache); err != nil {
 		return err
 	}
 	// The sites' logs rotate daily and are kept 14 days.
-	var rotated bool
-	if err := write("/etc/logrotate.d/innkeeper-sites", logrotateConf(lay), &rotated); err != nil {
+	if err := write("/etc/logrotate.d/innkeeper-sites", logrotateConf(lay)); err != nil {
 		return err
 	}
 	configureFamily := s.configureRHEL
 	if fam == ubuntu {
 		configureFamily = func() (bool, error) { return s.configureUbuntu(ctx) }
 	}
-	c, err := configureFamily()
-	if err != nil {
+	if c, err := configureFamily(); err != nil {
 		return err
+	} else if c {
+		if err := todo.Add(reloadApache); err != nil {
+			return err
+		}
 	}
-	apacheChanged = apacheChanged || c
 	// Apache's user reads the sites through the innkeeper-web group.
 	if err := s.Run.Run(ctx, nil, "usermod", "--append", "--groups", account.WebGroup, lay.user); err != nil {
 		return err
@@ -537,7 +547,7 @@ func (s *Stack) configure(ctx context.Context, fam family, lay layout) error {
 	if !ok {
 		return fmt.Errorf("the %s user does not exist: install the innkeeper-edge package", EdgeUser)
 	}
-	if err := write(firewallFile, firewallRules(uid), &rulesChanged); err != nil {
+	if err := write(firewallFile, firewallRules(uid), restartFirewall); err != nil {
 		return err
 	}
 	for path, body := range map[string]string{
@@ -545,18 +555,21 @@ func (s *Stack) configure(ctx context.Context, fam family, lay layout) error {
 		"/etc/systemd/system/" + FirewallUnit:                      firewallUnit(lay.service),
 		"/etc/systemd/system/" + lay.service + ".d/innkeeper.conf": apacheDropIn,
 	} {
-		if err := write(path, body, &unitsChanged); err != nil {
+		if err := write(path, body, restartApache, restartFirewall); err != nil {
 			return err
 		}
 	}
 	steps := [][]string{{"daemon-reload"}, {"enable", "--now", ViewUnit, FirewallUnit}}
-	if rulesChanged || unitsChanged {
+	if todo.Has(restartFirewall) {
 		steps = append(steps, []string{"restart", FirewallUnit})
 	}
 	for _, args := range steps {
 		if err := s.Run.Run(ctx, nil, "systemctl", args...); err != nil {
 			return err
 		}
+	}
+	if err := todo.Done(restartFirewall); err != nil {
+		return err
 	}
 	if err := s.Run.Run(ctx, nil, lay.ctl, "-t"); err != nil {
 		return fmt.Errorf("the Apache configuration does not pass its check: %w", err)
@@ -568,14 +581,17 @@ func (s *Stack) configure(ctx context.Context, fam family, lay layout) error {
 	}
 	running := s.Run.Run(ctx, nil, "systemctl", "is-active", "--quiet", lay.service) == nil
 	switch {
-	case !running || unitsChanged:
+	case !running || todo.Has(restartApache):
 		if err := s.Run.Run(ctx, nil, "systemctl", "restart", lay.service); err != nil {
 			return err
 		}
-	case apacheChanged:
+	case todo.Has(reloadApache):
 		if err := s.Run.Run(ctx, nil, "systemctl", "reload", lay.service); err != nil {
 			return err
 		}
+	}
+	if err := todo.Done(restartApache, reloadApache); err != nil {
+		return err
 	}
 	return s.check(ctx)
 }

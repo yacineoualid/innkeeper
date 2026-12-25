@@ -434,3 +434,20 @@ func TestEnsureCLI(t *testing.T) {
 		t.Error("installed PHP 5.6")
 	}
 }
+
+// TestEnsureAfterAFailure: as TestSyncAfterAFailure, for Apache's own
+// settings: it is started again with them.
+func TestEnsureAfterAFailure(t *testing.T) {
+	s, run, root := newStack(t, noble)
+	touch(t, root, "etc/apache2/mods-enabled/mpm_event.load")
+	delete(run.fail, "systemctl is-active") // it runs already
+	run.fail["apache2ctl -t"] = errors.New("it is busy")
+	if err := s.Ensure(t.Context(), []string{"8.4"}); err == nil {
+		t.Fatal("the failure is lost")
+	}
+	delete(run.fail, "apache2ctl -t")
+	n := len(run.cmds)
+	if err := s.Ensure(t.Context(), []string{"8.4"}); err != nil || !slices.Contains(run.cmds[n:], "systemctl restart apache2.service") {
+		t.Errorf("%v: Apache runs with its old settings: %q", err, run.cmds[n:])
+	}
+}

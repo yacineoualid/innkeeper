@@ -244,15 +244,18 @@ func (s *Server) Ensure(ctx context.Context) error {
 			return err
 		}
 	}
-	changed, err := s.write(lay.confFile, []byte(conf), 0o644)
-	if err != nil {
+	todo := sysfile.Todo(s.path(sysfile.TodoDir))
+	if _, err := todo.Change(s.path(lay.confFile), []byte(conf), 0o644, restart); err != nil {
 		return err
 	}
 	if err := s.Run.Run(ctx, nil, "systemctl", "enable", "--now", Service); err != nil {
 		return err
 	}
-	if changed {
+	if todo.Has(restart) {
 		if err := s.Run.Run(ctx, nil, "systemctl", "restart", Service); err != nil {
+			return err
+		}
+		if err := todo.Done(restart); err != nil {
 			return err
 		}
 	}
@@ -371,6 +374,10 @@ func clientSQL(ctx context.Context, script string) (string, error) {
 	}
 	return out.String(), nil
 }
+
+// restart is what is to be done once its settings were changed: see
+// sysfile.Todo.
+const restart = "restart-mariadb"
 
 // write writes a file if its content changed, and reports whether it did.
 func (s *Server) write(path string, body []byte, mode fs.FileMode) (bool, error) {
