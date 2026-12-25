@@ -30,10 +30,26 @@ import (
 type registry map[string][]string
 
 func (r registry) Delegation(_ context.Context, domain string) (zone.Delegation, error) {
-	if r[domain] != nil && r[domain][0] == "?" {
+	if len(r[domain]) > 0 && r[domain][0] == "?" {
 		return zone.Delegation{}, errors.New("i/o timeout")
 	}
-	return zone.Delegation{Servers: r[domain]}, nil
+	d := zone.Delegation{Servers: r[domain]}
+	if domain == "signed.example" {
+		d.Signers = []string{"4711 13 2 ABAB"}
+	}
+	return d, nil
+}
+
+func (r registry) Find(ctx context.Context, domain string, names []string) (zone.Found, error) {
+	d, err := r.Delegation(ctx, domain)
+	if err != nil || len(d.Servers) == 0 {
+		return zone.Found{Delegation: d}, err
+	}
+	out := zone.Found{Delegation: d, Records: []zone.Record{{Name: "@", Type: "MX", TTL: 300, Data: "10 mail.old.example."}}, LeftOut: []string{"HINFO record"}}
+	for _, n := range names {
+		out.Records = append(out.Records, zone.Record{Name: n, Type: "A", TTL: 300, Data: "203.0.113.5"})
+	}
+	return out, nil
 }
 
 // addressBook resolves the names of name servers.
@@ -337,7 +353,7 @@ func TestWhoseZone(t *testing.T) {
 	check("one that leads here", create(person, bert, "early.example"), beside, "leads here already")
 	check("one that leads here by another name", create(person, bert, "renamed.example"), beside, "leads here already")
 	check("one that leads elsewhere", create(person, bert, "elsewhere.example"), 0, "")
-	check("one of which the registry says nothing", create(person, bert, "silent.example"), connect.CodeUnavailable, "try again")
+	check("one of which the registry says nothing", create(person, bert, "silent.example"), beside, "try again")
 	check("staff, who look for themselves", create(h.owner, bert, "early.example"), 0, "")
 
 	// Whoever had it gets it back, and nobody else.
@@ -409,5 +425,123 @@ func TestZonesOfRemovedProjects(t *testing.T) {
 	}
 	if list := must[*hostingv1.ListZonesResponse](h)(zones.ListZones(h.owner, &hostingv1.ListZonesRequest{ProjectId: project})); len(list.GetZones()) != 1 || !slices.Equal(list.GetNameServers(), []string{"ns1.host.example", "ns2.host.example"}) {
 		t.Errorf("%v", list)
+	}
+}
+
+// TestZoneUse: Innkeeper looks from time to time whether a domain leads here.
+func TestZoneUse(t *testing.T) {
+	h := newHarness(t)
+	node := h.addNode("main", time.Second, "web", "dns")
+	leads := h.withNameServers("ns1.host.example", "ns2.host.example")
+	zones := zoneHandler{h.svc}
+	project := h.mustCreate("shop", node.String()).GetId()
+	id := must[*hostingv1.CreateZoneResponse](h)(zones.CreateZone(h.owner, &hostingv1.CreateZoneRequest{ProjectId: project, Name: "example.com"})).GetZone().GetId()
+	use := func() string {
+		z := must[*hostingv1.GetZoneResponse](h)(zones.GetZone(h.owner, &hostingv1.GetZoneRequest{ZoneId: id})).GetZone()
+		return strings.TrimPrefix(z.GetUse().String(), "ZONE_USE_") + " " + strings.Join(z.GetFoundServers(), ",")
+	}
+	if u := use(); u != "UNSPECIFIED " {
+		t.Errorf("before anybody looked: %s", u)
+	}
+	const minute = time.Minute
+	for _, step := range []struct {
+		after   time.Duration
+		servers string
+		want    string
+	}{
+		{minute, "", "NOT_YET "},
+		{minute, "ns1.host.example ns2.host.example", "NOT_YET "}, // it is not looked at each minute
+		{10 * minute, "ns1.host.example ns2.host.example", "USED ns1.host.example,ns2.host.example"},
+		{10 * minute, "ns.elsewhere.example", "USED ns1.host.example,ns2.host.example"},
+		{time.Hour, "?", "USED ns1.host.example,ns2.host.example"}, // what is known stays
+		{61 * minute, "ns.elsewhere.example", "NO_LONGER ns.elsewhere.example"},
+		{61 * minute, "ns1.host.example ns.elsewhere.example", "PARTLY ns1.host.example,ns.elsewhere.example"},
+		{61 * minute, "", "NO_LONGER "},
+		{61 * minute, "dns.berts.example", "USED dns.berts.example"},
+	} {
+		h.now = h.now.Add(step.after)
+		leads["example.com"] = strings.Fields(step.servers)
+		if err := h.svc.lookAtZones(bg); err != nil {
+			t.Fatal(err)
+		}
+		if u := use(); u != step.want {
+			t.Errorf("after %v, with %q: %s, want %s", step.after, step.servers, u, step.want)
+		}
+	}
+	leads["example.com"] = []string{"ns.elsewhere.example"}
+	look := func() (string, error) {
+		res, err := zones.LookAtZone(h.owner, &hostingv1.LookAtZoneRequest{ZoneId: id})
+		return strings.TrimPrefix(res.GetZone().GetUse().String(), "ZONE_USE_"), err
+	}
+	if u, err := look(); err != nil || u != "USED" {
+		t.Errorf("a second after the last look: %s, %v", u, err)
+	}
+	h.now = h.now.Add(time.Minute)
+	if u, err := look(); err != nil || u != "NO_LONGER" {
+		t.Errorf("when somebody asks: %s, %v", u, err)
+	}
+	leads["example.com"] = []string{"?"}
+	h.now = h.now.Add(time.Minute)
+	if _, err := look(); code(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "did not say where example.com leads") {
+		t.Errorf("when the registry says nothing: %v", err)
+	}
+}
+
+// TestFindRecords: before a domain is added, the panel shows what it has.
+func TestFindRecords(t *testing.T) {
+	h := newHarness(t)
+	h.addNode("main", time.Second, "web", "dns")
+	leads := h.withNameServers("ns1.host.example", "ns2.host.example")
+	zones, sites := zoneHandler{h.svc}, siteHandler{h.svc}
+	project := h.mustCreate("shop", "").GetId()
+	bert := must[*hostingv1.CreateAccountResponse](h)(h.h.CreateAccount(h.owner, &hostingv1.CreateAccountRequest{Name: "bert", CustomerId: h.customer("Berts Bikes")})).GetAccount().GetId()
+	must[*hostingv1.CreateSiteResponse](h)(sites.CreateSite(h.owner, &hostingv1.CreateSiteRequest{ProjectId: project, Name: "main", Domain: "rare.example.com"}))
+	person := auth.WithPrincipal(bg, &auth.Principal{UserID: h.ownerID, Name: "Somebody"})
+	find := func(project, domain string) (*hostingv1.FindRecordsResponse, error) {
+		return zones.FindRecords(person, &hostingv1.FindRecordsRequest{ProjectId: project, Domain: domain})
+	}
+	leads["example.com"], leads["signed.example"] = []string{"ns1.old.example"}, []string{"ns1.old.example"}
+	got, err := find(project, "Example.com")
+	if err != nil || got.GetDomain() != "example.com" || len(got.GetRecords()) != 2 || got.GetRecords()[1].GetName() != "rare" || len(got.GetLeftOut()) != 1 || got.GetLeadsHere() || got.GetRegistrySigned() || got.GetIncomplete() {
+		t.Errorf("found %v, %v", got, err)
+	}
+	if got, err := find(project, "signed.example"); err != nil || !got.GetRegistrySigned() {
+		t.Errorf("a signed domain: %v, %v", got, err)
+	}
+	if got, err := find(project, "free.example"); err != nil || len(got.GetNameServers()) != 0 || len(got.GetRecords()) != 0 {
+		t.Errorf("one that nobody has: %v, %v", got, err)
+	}
+	if _, err := find(bert, "example.com"); code(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "somebody else here has a name below") {
+		t.Errorf("above somebody else's site: %v", err)
+	}
+	leads["early.example"] = []string{"ns1.host.example"}
+	if _, err := find(bert, "early.example"); code(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "leads here already") {
+		t.Errorf("one that leads here: %v", err)
+	}
+	if got, err := zones.FindRecords(h.owner, &hostingv1.FindRecordsRequest{ProjectId: bert, Domain: "early.example"}); err != nil || !got.GetLeadsHere() {
+		t.Errorf("the same for the staff: %v, %v", got, err)
+	}
+
+	// Files.
+	read, err := zones.ReadZoneFile(person, &hostingv1.ReadZoneFileRequest{ProjectId: project, Domain: "example.com", File: "@ 300 IN MX 10 mail.old.example.\n@ IN SPF \"v=spf1\"\n"})
+	if err != nil || len(read.GetRecords()) != 1 || len(read.GetLeftOut()) != 1 {
+		t.Errorf("read %v, %v", read, err)
+	}
+	if _, err := zones.ReadZoneFile(person, &hostingv1.ReadZoneFileRequest{ProjectId: project, Domain: "example.com", File: "<html>"}); code(err) != connect.CodeInvalidArgument {
+		t.Errorf("read a page: %v", err)
+	}
+	z := must[*hostingv1.CreateZoneResponse](h)(zones.CreateZone(person, &hostingv1.CreateZoneRequest{ProjectId: project, Name: "example.com", Records: read.GetRecords()})).GetZone()
+	file := must[*hostingv1.WriteZoneFileResponse](h)(zones.WriteZoneFile(person, &hostingv1.WriteZoneFileRequest{ZoneId: z.GetId()})).GetFile()
+	if !strings.HasPrefix(file, "$ORIGIN example.com.\n@\t3600\tIN\tSOA\tns1.host.example. ") || !strings.HasSuffix(file, "@\t300\tIN\tMX\t10 mail.old.example.\n") {
+		t.Errorf("wrote\n%s", file)
+	}
+	list := must[*hostingv1.ListZonesResponse](h)(zones.ListZones(person, &hostingv1.ListZonesRequest{ProjectId: project}))
+	if !list.GetOneAddress() {
+		t.Error("two names of one server count as two servers")
+	}
+	h.svc.cfg.Resolver = addressBook{"ns1.host.example": "192.0.2.10", "ns2.host.example": "198.51.100.7"}
+	h.now = h.now.Add(time.Hour)
+	if list := must[*hostingv1.ListZonesResponse](h)(zones.ListZones(person, &hostingv1.ListZonesRequest{ProjectId: project})); list.GetOneAddress() {
+		t.Error("two servers count as one")
 	}
 }

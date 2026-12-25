@@ -30,6 +30,14 @@ const (
 	ZoneServiceListZonesProcedure = "/innkeeper.hosting.v1.ZoneService/ListZones"
 	// ZoneServiceGetZoneProcedure is the procedure name of the ZoneService's GetZone RPC.
 	ZoneServiceGetZoneProcedure = "/innkeeper.hosting.v1.ZoneService/GetZone"
+	// ZoneServiceFindRecordsProcedure is the procedure name of the ZoneService's FindRecords RPC.
+	ZoneServiceFindRecordsProcedure = "/innkeeper.hosting.v1.ZoneService/FindRecords"
+	// ZoneServiceReadZoneFileProcedure is the procedure name of the ZoneService's ReadZoneFile RPC.
+	ZoneServiceReadZoneFileProcedure = "/innkeeper.hosting.v1.ZoneService/ReadZoneFile"
+	// ZoneServiceWriteZoneFileProcedure is the procedure name of the ZoneService's WriteZoneFile RPC.
+	ZoneServiceWriteZoneFileProcedure = "/innkeeper.hosting.v1.ZoneService/WriteZoneFile"
+	// ZoneServiceLookAtZoneProcedure is the procedure name of the ZoneService's LookAtZone RPC.
+	ZoneServiceLookAtZoneProcedure = "/innkeeper.hosting.v1.ZoneService/LookAtZone"
 	// ZoneServiceCreateZoneProcedure is the procedure name of the ZoneService's CreateZone RPC.
 	ZoneServiceCreateZoneProcedure = "/innkeeper.hosting.v1.ZoneService/CreateZone"
 	// ZoneServiceSaveRecordsProcedure is the procedure name of the ZoneService's SaveRecords RPC.
@@ -58,6 +66,36 @@ var (
 			Schema:           v1.File_innkeeper_hosting_v1_zones_proto.Services().ByName("ZoneService").Methods().ByName("GetZone"),
 			Procedure:        ZoneServiceGetZoneProcedure,
 			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	zoneServiceFindRecordsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_zones_proto.Services().ByName("ZoneService").Methods().ByName("FindRecords"),
+			Procedure:  ZoneServiceFindRecordsProcedure,
+		}
+	})
+	zoneServiceReadZoneFileSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_hosting_v1_zones_proto.Services().ByName("ZoneService").Methods().ByName("ReadZoneFile"),
+			Procedure:        ZoneServiceReadZoneFileProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	zoneServiceWriteZoneFileSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_hosting_v1_zones_proto.Services().ByName("ZoneService").Methods().ByName("WriteZoneFile"),
+			Procedure:        ZoneServiceWriteZoneFileProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	zoneServiceLookAtZoneSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_zones_proto.Services().ByName("ZoneService").Methods().ByName("LookAtZone"),
+			Procedure:  ZoneServiceLookAtZoneProcedure,
 		}
 	})
 	zoneServiceCreateZoneSpec = sync.OnceValue(func() connect.Spec {
@@ -105,6 +143,18 @@ type ZoneServiceClient interface {
 	ListZones(context.Context, *v1.ListZonesRequest) (*v1.ListZonesResponse, error)
 	// GetZone returns a zone with its records.
 	GetZone(context.Context, *v1.GetZoneRequest) (*v1.GetZoneResponse, error)
+	// FindRecords asks a domain's present name servers for its records, at the
+	// names that people usually have, before it is added here. It fails as
+	// CreateZone does if the domain is somebody else's.
+	FindRecords(context.Context, *v1.FindRecordsRequest) (*v1.FindRecordsResponse, error)
+	// ReadZoneFile returns the records in a zone file, such as one from the present
+	// provider. It changes nothing.
+	ReadZoneFile(context.Context, *v1.ReadZoneFileRequest) (*v1.ReadZoneFileResponse, error)
+	// WriteZoneFile returns a zone as a file that other providers can read.
+	WriteZoneFile(context.Context, *v1.WriteZoneFileRequest) (*v1.WriteZoneFileResponse, error)
+	// LookAtZone asks the registry now whether the domain leads here. Innkeeper
+	// does it every hour by itself.
+	LookAtZone(context.Context, *v1.LookAtZoneRequest) (*v1.LookAtZoneResponse, error)
 	// CreateZone adds a zone. FailedPrecondition if somebody else has the domain,
 	// or if it leads here already and never was the caller's: then staff add it.
 	CreateZone(context.Context, *v1.CreateZoneRequest) (*v1.CreateZoneResponse, error)
@@ -133,6 +183,18 @@ type ZoneServiceHandler interface {
 	ListZones(context.Context, *v1.ListZonesRequest) (*v1.ListZonesResponse, error)
 	// GetZone returns a zone with its records.
 	GetZone(context.Context, *v1.GetZoneRequest) (*v1.GetZoneResponse, error)
+	// FindRecords asks a domain's present name servers for its records, at the
+	// names that people usually have, before it is added here. It fails as
+	// CreateZone does if the domain is somebody else's.
+	FindRecords(context.Context, *v1.FindRecordsRequest) (*v1.FindRecordsResponse, error)
+	// ReadZoneFile returns the records in a zone file, such as one from the present
+	// provider. It changes nothing.
+	ReadZoneFile(context.Context, *v1.ReadZoneFileRequest) (*v1.ReadZoneFileResponse, error)
+	// WriteZoneFile returns a zone as a file that other providers can read.
+	WriteZoneFile(context.Context, *v1.WriteZoneFileRequest) (*v1.WriteZoneFileResponse, error)
+	// LookAtZone asks the registry now whether the domain leads here. Innkeeper
+	// does it every hour by itself.
+	LookAtZone(context.Context, *v1.LookAtZoneRequest) (*v1.LookAtZoneResponse, error)
 	// CreateZone adds a zone. FailedPrecondition if somebody else has the domain,
 	// or if it leads here already and never was the caller's: then staff add it.
 	CreateZone(context.Context, *v1.CreateZoneRequest) (*v1.CreateZoneResponse, error)
@@ -156,6 +218,10 @@ func RegisterZoneServiceHandler(server *connect.Server, svc ZoneServiceHandler) 
 	server.Register(
 		connect.Method{Spec: zoneServiceListZonesSpec(), Handler: adapter.listZones},
 		connect.Method{Spec: zoneServiceGetZoneSpec(), Handler: adapter.getZone},
+		connect.Method{Spec: zoneServiceFindRecordsSpec(), Handler: adapter.findRecords},
+		connect.Method{Spec: zoneServiceReadZoneFileSpec(), Handler: adapter.readZoneFile},
+		connect.Method{Spec: zoneServiceWriteZoneFileSpec(), Handler: adapter.writeZoneFile},
+		connect.Method{Spec: zoneServiceLookAtZoneSpec(), Handler: adapter.lookAtZone},
 		connect.Method{Spec: zoneServiceCreateZoneSpec(), Handler: adapter.createZone},
 		connect.Method{Spec: zoneServiceSaveRecordsSpec(), Handler: adapter.saveRecords},
 		connect.Method{Spec: zoneServiceListZoneVersionsSpec(), Handler: adapter.listZoneVersions},
@@ -173,6 +239,22 @@ func (UnimplementedZoneServiceHandler) ListZones(context.Context, *v1.ListZonesR
 
 func (UnimplementedZoneServiceHandler) GetZone(context.Context, *v1.GetZoneRequest) (*v1.GetZoneResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.ZoneService.GetZone is not implemented")
+}
+
+func (UnimplementedZoneServiceHandler) FindRecords(context.Context, *v1.FindRecordsRequest) (*v1.FindRecordsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.ZoneService.FindRecords is not implemented")
+}
+
+func (UnimplementedZoneServiceHandler) ReadZoneFile(context.Context, *v1.ReadZoneFileRequest) (*v1.ReadZoneFileResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.ZoneService.ReadZoneFile is not implemented")
+}
+
+func (UnimplementedZoneServiceHandler) WriteZoneFile(context.Context, *v1.WriteZoneFileRequest) (*v1.WriteZoneFileResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.ZoneService.WriteZoneFile is not implemented")
+}
+
+func (UnimplementedZoneServiceHandler) LookAtZone(context.Context, *v1.LookAtZoneRequest) (*v1.LookAtZoneResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.ZoneService.LookAtZone is not implemented")
 }
 
 func (UnimplementedZoneServiceHandler) CreateZone(context.Context, *v1.CreateZoneRequest) (*v1.CreateZoneResponse, error) {
@@ -210,6 +292,38 @@ func (c *zoneServiceClient) ListZones(ctx context.Context, req *v1.ListZonesRequ
 func (c *zoneServiceClient) GetZone(ctx context.Context, req *v1.GetZoneRequest) (*v1.GetZoneResponse, error) {
 	var res v1.GetZoneResponse
 	if err := c.client.CallUnary(ctx, zoneServiceGetZoneSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *zoneServiceClient) FindRecords(ctx context.Context, req *v1.FindRecordsRequest) (*v1.FindRecordsResponse, error) {
+	var res v1.FindRecordsResponse
+	if err := c.client.CallUnary(ctx, zoneServiceFindRecordsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *zoneServiceClient) ReadZoneFile(ctx context.Context, req *v1.ReadZoneFileRequest) (*v1.ReadZoneFileResponse, error) {
+	var res v1.ReadZoneFileResponse
+	if err := c.client.CallUnary(ctx, zoneServiceReadZoneFileSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *zoneServiceClient) WriteZoneFile(ctx context.Context, req *v1.WriteZoneFileRequest) (*v1.WriteZoneFileResponse, error) {
+	var res v1.WriteZoneFileResponse
+	if err := c.client.CallUnary(ctx, zoneServiceWriteZoneFileSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *zoneServiceClient) LookAtZone(ctx context.Context, req *v1.LookAtZoneRequest) (*v1.LookAtZoneResponse, error) {
+	var res v1.LookAtZoneResponse
+	if err := c.client.CallUnary(ctx, zoneServiceLookAtZoneSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -275,6 +389,54 @@ func (h zoneServiceHandler) getZone(ctx context.Context, _ connect.Spec, stream 
 		return err
 	}
 	res, err := h.svc.GetZone(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h zoneServiceHandler) findRecords(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.FindRecordsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.FindRecords(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h zoneServiceHandler) readZoneFile(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ReadZoneFileRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ReadZoneFile(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h zoneServiceHandler) writeZoneFile(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.WriteZoneFileRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.WriteZoneFile(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h zoneServiceHandler) lookAtZone(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.LookAtZoneRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.LookAtZone(ctx, &req)
 	if err != nil {
 		return err
 	}

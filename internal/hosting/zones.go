@@ -5,7 +5,6 @@ package hosting
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"math"
 	"net/netip"
@@ -60,6 +59,8 @@ var (
 // DomainLookup asks the registries where domains lead; *zone.Lookup does.
 type DomainLookup interface {
 	Delegation(ctx context.Context, domain string) (zone.Delegation, error)
+	// Find looks for a domain's records at its present name servers.
+	Find(ctx context.Context, domain string, names []string) (zone.Found, error)
 }
 
 // zoneHandler serves innkeeper.hosting.v1.ZoneService (ADR-0036). Each change
@@ -134,15 +135,16 @@ func checkRecords(domain string, in []*hostingv1.Record) ([]zone.Record, error) 
 	return nil, err.WithDetail(d)
 }
 
-func zoneMessage(z db.ListZonesRow) *hostingv1.Zone {
-	m := &hostingv1.Zone{
-		Id: z.ID.String(), ProjectId: z.AccountID.String(), Name: z.Name, Version: uint32(z.Version), Records: uint32(z.Records), //nolint:gosec // small and positive
+func zoneMessage(r db.ListZonesRow) *hostingv1.Zone {
+	z := r.Zone
+	m := withUse(&hostingv1.Zone{
+		Id: z.ID.String(), ProjectId: z.AccountID.String(), Name: z.Name, Version: uint32(z.Version), Records: uint32(r.Records), //nolint:gosec // small and positive
 		State: hostingv1.ZoneState_ZONE_STATE_APPLYING, CreatedAt: timestamppb.New(z.CreatedAt), UpdatedAt: timestamppb.New(z.UpdatedAt),
-	}
+	}, z)
 	switch {
-	case z.Problem != "":
-		m.State, m.Message = hostingv1.ZoneState_ZONE_STATE_FAILED, z.Problem
-	case z.Servers > 0 && z.Ready >= z.Servers:
+	case r.Problem != "":
+		m.State, m.Message = hostingv1.ZoneState_ZONE_STATE_FAILED, r.Problem
+	case r.Servers > 0 && r.Ready >= r.Servers:
 		m.State = hostingv1.ZoneState_ZONE_STATE_READY
 	}
 	return m
@@ -173,7 +175,7 @@ func (h zoneHandler) ListZones(ctx context.Context, req *hostingv1.ListZonesRequ
 	if err != nil {
 		return nil, h.s.fail(ctx, "read the name servers", err)
 	}
-	out := &hostingv1.ListZonesResponse{NameServers: names}
+	out := &hostingv1.ListZonesResponse{NameServers: names, OneAddress: len(names) > 0 && h.s.oneAddress(ctx, names)}
 	for _, z := range rows {
 		out.Zones = append(out.Zones, zoneMessage(z))
 	}
@@ -315,51 +317,14 @@ func (h zoneHandler) mayLead(ctx context.Context, p *auth.Principal, project uui
 	case !store.IsNotFound(err):
 		return s.fail(ctx, "read who had a zone", err)
 	}
-	here, err := s.leadsHere(ctx, q, name)
-	if errors.Is(err, errNoNameServers) {
-		return err
-	}
+	_, own, err := s.delegation(ctx, q, name)
 	if err != nil {
-		s.log.WarnContext(ctx, "could not ask the registry where a domain leads", "domain", name, "error", err)
-		return connect.NewError(connect.CodeUnavailable, "the registry did not say where "+name+" leads: try again in a minute")
+		return s.registryFail(ctx, name, err)
 	}
-	if here {
+	if own > 0 {
 		return errLeadsHere
 	}
 	return nil
-}
-
-// leadsHere reports whether a domain's name servers are the installation's, by
-// their names or by their addresses.
-func (s *Service) leadsHere(ctx context.Context, q *db.Queries, name string) (bool, error) {
-	names, err := setup.NameServers(ctx, q)
-	if err != nil {
-		return false, err
-	}
-	if len(names) == 0 {
-		return false, errNoNameServers
-	}
-	d, err := s.cfg.Domains.Delegation(ctx, name)
-	if err != nil {
-		return false, err
-	}
-	addresses, err := publicAddresses(ctx, q)
-	if err != nil {
-		return false, err
-	}
-	for _, server := range d.Servers {
-		if slices.Contains(names, server) {
-			return true, nil
-		}
-		// Somebody may have given the server another name of their own.
-		ctx, cancel := context.WithTimeout(ctx, dnsTimeout)
-		found, err := s.cfg.Resolver.LookupNetIP(ctx, "ip", server)
-		cancel()
-		if err == nil && slices.ContainsFunc(found, func(a netip.Addr) bool { return slices.Contains(addresses, a.Unmap()) }) {
-			return true, nil
-		}
-	}
-	return false, nil
 }
 
 // publicAddresses are the server's own, from setup.

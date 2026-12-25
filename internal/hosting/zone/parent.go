@@ -32,7 +32,19 @@ type Lookup struct {
 	Resolvers []string
 	// Exchange asks a name server; nil means over the network.
 	Exchange func(ctx context.Context, m *dns.Msg, server string) (*dns.Msg, error)
+	// Allow says whether a name server at an address may be asked; nil means
+	// those that the whole internet reaches. Whoever has a domain says where its
+	// name servers are, and must not have Innkeeper ask around in its own network.
+	Allow func(a netip.Addr) bool
 }
+
+// Public reports whether the whole internet reaches an address.
+func Public(a netip.Addr) bool {
+	return a.IsGlobalUnicast() && !a.IsPrivate() && !shared.Contains(a)
+}
+
+// shared is for the networks of providers, behind their translation of addresses.
+var shared = netip.MustParsePrefix("100.64.0.0/10")
 
 // lookupTimeout bounds one question.
 const lookupTimeout = 3 * time.Second
@@ -157,6 +169,10 @@ func serversOf(records []dns.RR, domain string) []string {
 
 // addresses returns where to ask name servers, IPv4 first.
 func (l *Lookup) addresses(ctx context.Context, resolvers, names []string) []string {
+	allow := l.Allow
+	if allow == nil {
+		allow = Public
+	}
 	var out []string
 	for _, typ := range []uint16{dns.TypeA, dns.TypeAAAA} {
 		for _, n := range names {
@@ -172,7 +188,7 @@ func (l *Lookup) addresses(ctx context.Context, resolvers, names []string) []str
 				case *dns.AAAA:
 					ip = v.AAAA
 				}
-				if a, ok := netip.AddrFromSlice(ip); ok {
+				if a, ok := netip.AddrFromSlice(ip); ok && allow(a.Unmap()) {
 					out = append(out, netip.AddrPortFrom(a.Unmap(), 53).String())
 				}
 			}

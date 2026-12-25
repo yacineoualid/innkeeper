@@ -21,6 +21,28 @@ service ZoneService {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "hosting.read";
   }
+  // FindRecords asks a domain's present name servers for its records, at the
+  // names that people usually have, before it is added here. It fails as
+  // CreateZone does if the domain is somebody else's.
+  rpc FindRecords(FindRecordsRequest) returns (FindRecordsResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // ReadZoneFile returns the records in a zone file, such as one from the present
+  // provider. It changes nothing.
+  rpc ReadZoneFile(ReadZoneFileRequest) returns (ReadZoneFileResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
+  // WriteZoneFile returns a zone as a file that other providers can read.
+  rpc WriteZoneFile(WriteZoneFileRequest) returns (WriteZoneFileResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
+  // LookAtZone asks the registry now whether the domain leads here. Innkeeper
+  // does it every hour by itself.
+  rpc LookAtZone(LookAtZoneRequest) returns (LookAtZoneResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
   // CreateZone adds a zone. FailedPrecondition if somebody else has the domain,
   // or if it leads here already and never was the caller's: then staff add it.
   rpc CreateZone(CreateZoneRequest) returns (CreateZoneResponse) {
@@ -61,6 +83,20 @@ enum ZoneState {
   ZONE_STATE_FAILED = 3;
 }
 
+// ZoneUse says whether a domain leads here: whether its name servers, as the
+// registry has them, are the installation's.
+enum ZoneUse {
+  // Nobody has looked yet.
+  ZONE_USE_UNSPECIFIED = 0;
+  // It has not led here so far.
+  ZONE_USE_NOT_YET = 1;
+  ZONE_USE_USED = 2;
+  // Some of its name servers are others, which may give other answers.
+  ZONE_USE_PARTLY = 3;
+  // It did, and does not any more.
+  ZONE_USE_NO_LONGER = 4;
+}
+
 // Zone is a domain whose DNS is here.
 message Zone {
   string id = 1;
@@ -76,6 +112,14 @@ message Zone {
   string message = 7 [(innkeeper.options.v1.staff_only) = true];
   google.protobuf.Timestamp created_at = 8;
   google.protobuf.Timestamp updated_at = 9;
+  ZoneUse use = 10;
+  // The name servers that the registry had when Innkeeper last looked; none if it
+  // did not know the domain.
+  repeated string found_servers = 11;
+  google.protobuf.Timestamp looked_at = 12;
+  // Whether the registry says that the domain is signed (DNSSEC). As long as it
+  // is not signed here with the same key, nobody finds a domain that leads here.
+  bool registry_signed = 13;
 }
 
 // Record is one record of a zone.
@@ -127,6 +171,61 @@ message ListZonesResponse {
   // The names of the installation's name servers, which a domain's owner enters
   // at the registrar. Without any, there can be no zones.
   repeated string name_servers = 2;
+  // Whether all of them are one server. Some registries, such as that of .de, do
+  // not take a domain then.
+  bool one_address = 3;
+}
+
+message FindRecordsRequest {
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+  string domain = 2;
+  // As in CreateZoneRequest.
+  bool beside_others = 3;
+}
+
+message FindRecordsResponse {
+  // The domain as it is kept, such as example.com.
+  string domain = 1;
+  repeated Record records = 2;
+  // What was found and cannot be taken over, and why.
+  repeated string left_out = 3;
+  // Its present name servers; none if nobody has the domain.
+  repeated string name_servers = 4;
+  // Whether they are the installation's already.
+  bool leads_here = 5;
+  // Whether the registry says that it is signed (DNSSEC). Then that has to be
+  // turned off at the present provider before the domain leads here.
+  bool registry_signed = 6;
+  // Whether some questions had no answer, so that more may be missing.
+  bool incomplete = 7;
+}
+
+message ReadZoneFileRequest {
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+  string domain = 2;
+  string file = 3;
+}
+
+message ReadZoneFileResponse {
+  repeated Record records = 1;
+  // What the file has and cannot be taken over, and why.
+  repeated string left_out = 2;
+}
+
+message WriteZoneFileRequest {
+  string zone_id = 1 [(innkeeper.options.v1.names) = NAMES_ZONE];
+}
+
+message WriteZoneFileResponse {
+  string file = 1;
+}
+
+message LookAtZoneRequest {
+  string zone_id = 1 [(innkeeper.options.v1.names) = NAMES_ZONE];
+}
+
+message LookAtZoneResponse {
+  Zone zone = 1;
 }
 
 message GetZoneRequest {

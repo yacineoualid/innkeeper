@@ -113,6 +113,10 @@ type Service struct {
 	downloads *downloads.Links[download]
 	// plans says what projects may have (ADR-0035).
 	plans *plans.Service
+	// finds has a place for each domain whose records are looked for.
+	finds chan struct{}
+	// nameServers is what the names of the name servers lead to.
+	nameServers addressesOf
 }
 
 // New returns the service. It tells nodeSvc to delete an account once its
@@ -125,15 +129,15 @@ func New(st *store.Store, nodeSvc *nodes.Service, events Publisher, cfg Config, 
 	if cfg.Resolver == nil {
 		cfg.Resolver = net.DefaultResolver
 	}
-	if cfg.Domains == nil {
-		cfg.Domains = &zone.Lookup{}
-	}
 	if cfg.Access == nil {
 		cfg.Access = auth.StaffOnly{}
 	}
 	s := &Service{
 		store: st, nodes: nodeSvc, events: events, cfg: cfg, log: log, terms: newTerminalSessions(), tunnels: nodeTunnels(nodeSvc),
-		ask: nodeSvc.Ask, uploads: newUploads(),
+		ask: nodeSvc.Ask, uploads: newUploads(), finds: make(chan struct{}, findsAtOnce),
+	}
+	if s.cfg.Domains == nil {
+		s.cfg.Domains = &zone.Lookup{Allow: s.mayAskAt}
 	}
 	s.plans = plans.New(st, plans.Config{Now: cfg.Now, ProjectChanged: func(ctx context.Context, tx pgx.Tx, project uuid.UUID) error {
 		return s.events.Publish(ctx, tx, jobs.Event{Type: EventAccountChanged, Subject: project.String()})
