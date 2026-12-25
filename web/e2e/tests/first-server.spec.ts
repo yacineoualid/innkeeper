@@ -369,8 +369,8 @@ async function ensureAccount(name: string): Promise<string> {
   await expect(item.getByText(settings.accountState, { exact: true })).toBeVisible({
     timeout: 90_000,
   });
-  const text = (await item.getByText(/^UID \d+/).textContent()) ?? "";
-  const found = /^UID (\d+)/.exec(text)?.[1] ?? "";
+  const text = (await item.getByText(/\bUID \d+/).textContent()) ?? "";
+  const found = /\bUID (\d+)/.exec(text)?.[1] ?? "";
   expect(found, `the list shows the UID of ${name}`).not.toBe("");
   return found;
 }
@@ -456,8 +456,8 @@ test("creates a hosting account with limits", async () => {
   await expect(item.getByText(settings.accountState, { exact: true })).toBeVisible({
     timeout: 90_000,
   });
-  const meta = (await item.getByText(/^UID \d+/).textContent()) ?? "";
-  uid = /^UID (\d+)/.exec(meta)?.[1] ?? "";
+  const meta = (await item.getByText(/\bUID \d+/).textContent()) ?? "";
+  uid = /\bUID (\d+)/.exec(meta)?.[1] ?? "";
   expect(uid, "the list shows the account's UID").not.toBe("");
 
   if (canCheckSystem) {
@@ -578,7 +578,7 @@ test("keeps one project's .htaccess files away from another project's PHP", asyn
     timeout: 90_000,
   });
   const victimUid =
-    /^UID (\d+)/.exec((await item.getByText(/^UID \d+/).textContent()) ?? "")?.[1] ?? "";
+    /\bUID (\d+)/.exec((await item.getByText(/\bUID \d+/).textContent()) ?? "")?.[1] ?? "";
   expect(victimUid, "the list shows the second account's UID").not.toBe("");
 
   // The second project's PHP site, on the same PHP version.
