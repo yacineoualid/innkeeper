@@ -21,6 +21,8 @@ const actions: Record<string, string> = {
   "recovery.link_issued": "Recovery link created",
   "recovery.completed": "Account recovered",
   "recovery.requested": "Way back in asked for by email",
+  "customer.look_began": "Looked at the panel as a customer",
+  "customer.look_ended": "Stopped looking as a customer",
   "customer.email_recovery_set": "Way back in by email turned on or off",
   "jobs.job_retried": "Job retried",
   "jobs.job_cancelled": "Job cancelled",

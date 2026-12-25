@@ -2,6 +2,7 @@
 
 import { createFileRoute, Outlet } from "@tanstack/react-router";
 import { AreaShell } from "../../components/AreaShell.tsx";
+import { LookBar } from "../../components/customers/LookBar.tsx";
 import { SignedIn } from "../../components/SignedIn.tsx";
 import { StepUpProvider } from "../../components/StepUp.tsx";
 import { UserMenu } from "../../components/UserMenu.tsx";
@@ -22,14 +23,17 @@ function PanelLayout() {
     <SignedIn area="/panel">
       {(me) => (
         <StepUpProvider>
+          {me.look && <LookBar look={me.look} />}
           <AreaShell
             area="Customer panel"
             nav={panelNav(me, installation.data)}
             account={
-              <UserMenu
-                user={me.user}
-                accountPage={isStaff(me) ? "/console/account" : "/panel/account"}
-              />
+              !me.look && (
+                <UserMenu
+                  user={me.user}
+                  accountPage={isStaff(me) ? "/console/account" : "/panel/account"}
+                />
+              )
             }
             brief={!isStaff(me)}
           >

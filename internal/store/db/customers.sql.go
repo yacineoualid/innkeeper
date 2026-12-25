@@ -12,6 +12,37 @@ import (
 	"github.com/google/uuid"
 )
 
+const beginLook = `-- name: BeginLook :one
+INSERT INTO customer_looks (customer_id, user_id, user_name, session_id, reason, began_at, ends_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
+RETURNING id
+`
+
+type BeginLookParams struct {
+	CustomerID uuid.UUID
+	UserID     *uuid.UUID
+	UserName   string
+	SessionID  uuid.UUID
+	Reason     string
+	Now        time.Time
+	EndsAt     time.Time
+}
+
+func (q *Queries) BeginLook(ctx context.Context, arg BeginLookParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, beginLook,
+		arg.CustomerID,
+		arg.UserID,
+		arg.UserName,
+		arg.SessionID,
+		arg.Reason,
+		arg.Now,
+		arg.EndsAt,
+	)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const countInvitations = `-- name: CountInvitations :one
 SELECT count(*) FILTER (WHERE accepted_at IS NULL AND revoked_at IS NULL AND expires_at > $1) AS open,
     count(*) FILTER (WHERE created_at > $2) AS sent
@@ -120,6 +151,35 @@ func (q *Queries) DeleteGuests(ctx context.Context, accountID uuid.UUID) (int64,
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const deleteOldLooks = `-- name: DeleteOldLooks :exec
+DELETE FROM customer_looks WHERE began_at < $1::timestamptz
+`
+
+func (q *Queries) DeleteOldLooks(ctx context.Context, before time.Time) error {
+	_, err := q.db.Exec(ctx, deleteOldLooks, before)
+	return err
+}
+
+const endLook = `-- name: EndLook :one
+UPDATE customer_looks SET ended_at = $1::timestamptz
+WHERE id = $2 AND user_id = $3 AND ended_at IS NULL AND ends_at > $1
+RETURNING customer_id
+`
+
+type EndLookParams struct {
+	Now    time.Time
+	ID     uuid.UUID
+	UserID *uuid.UUID
+}
+
+// Ends a look of somebody's own, if it is not over.
+func (q *Queries) EndLook(ctx context.Context, arg EndLookParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, endLook, arg.Now, arg.ID, arg.UserID)
+	var customer_id uuid.UUID
+	err := row.Scan(&customer_id)
+	return customer_id, err
 }
 
 const getCustomer = `-- name: GetCustomer :one
@@ -528,6 +588,51 @@ func (q *Queries) ListGuests(ctx context.Context, accountID uuid.UUID) ([]ListGu
 			&i.Name,
 			&i.Role,
 			&i.JoinedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listLooks = `-- name: ListLooks :many
+SELECT id, user_name, reason, began_at, LEAST(ends_at, COALESCE(ended_at, ends_at))::timestamptz AS ends_at
+FROM customer_looks WHERE customer_id = $1 AND began_at > $2::timestamptz
+ORDER BY began_at DESC LIMIT 100
+`
+
+type ListLooksParams struct {
+	CustomerID uuid.UUID
+	Since      time.Time
+}
+
+type ListLooksRow struct {
+	ID       uuid.UUID
+	UserName string
+	Reason   string
+	BeganAt  time.Time
+	EndsAt   time.Time
+}
+
+func (q *Queries) ListLooks(ctx context.Context, arg ListLooksParams) ([]ListLooksRow, error) {
+	rows, err := q.db.Query(ctx, listLooks, arg.CustomerID, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLooksRow{}
+	for rows.Next() {
+		var i ListLooksRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserName,
+			&i.Reason,
+			&i.BeganAt,
+			&i.EndsAt,
 		); err != nil {
 			return nil, err
 		}

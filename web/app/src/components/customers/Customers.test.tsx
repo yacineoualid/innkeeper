@@ -4,6 +4,8 @@ import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
 import {
   AccountState,
+  CurrentLookSchema,
+  CustomerSchema,
   CustomerService,
   HostingService,
   ListAccountsResponseSchema,
@@ -11,11 +13,13 @@ import {
   PeopleService,
 } from "@innkeeper/api";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { StepUpProvider } from "../StepUp.tsx";
 import { renderWithApi } from "../test-utils.tsx";
 import { CustomerList } from "./CustomerList.tsx";
 import { CustomerPage } from "./CustomerPage.tsx";
+import { LookAs } from "./LookAs.tsx";
+import { LookBar } from "./LookBar.tsx";
 
 const limits = { cpuPercent: 100, memoryBytes: 1n << 30n, processes: 100 };
 
@@ -39,6 +43,14 @@ function server(calls: unknown[], projects = 1) {
         calls.push({ rename: req.id, name: req.name });
         return {};
       },
+      beginLook: (req) => {
+        calls.push({ look: req.customerId, reason: req.reason });
+        return { look: { id: "l1" } };
+      },
+      endLook: (req) => {
+        calls.push({ ended: req.id });
+        throw new ConnectError("it is over", Code.Unavailable);
+      },
       moveProject: (req) => {
         calls.push({ move: req.projectId, to: req.customerId });
         return {};
@@ -48,7 +60,7 @@ function server(calls: unknown[], projects = 1) {
         return {};
       },
     });
-    service(PeopleService, { listPeople: () => ({}) });
+    service(PeopleService, { listPeople: () => ({}), listLooks: () => ({}) });
     service(HostingService, {
       listAccounts: () =>
         create(ListAccountsResponseSchema, {
@@ -146,5 +158,40 @@ describe("CustomerPage", () => {
     fireEvent.change(screen.getByLabelText("The customer's name"), { target: { value: "Annas" } });
     fireEvent.click(screen.getByRole("button", { name: "Save name" }));
     await waitFor(() => expect(calls).toEqual([{ rename: "c1", name: "Annas" }]));
+  });
+});
+
+describe("Looking as a customer", () => {
+  it("asks for a reason, and says whose panel it is until one leaves", async () => {
+    const calls: unknown[] = [];
+    const entered = vi.fn();
+    const { unmount } = renderWithApi(
+      <LookAs
+        customer={create(CustomerSchema, { id: "c1", name: "Annas Bakery" })}
+        onEnter={entered}
+      />,
+      server(calls),
+    );
+    fireEvent.change(await screen.findByLabelText(/^Why do you look/), {
+      target: { value: "You asked" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Look" }));
+    await waitFor(() => expect(entered).toHaveBeenCalledTimes(1));
+    expect(entered.mock.calls[0]).toEqual([expect.objectContaining({ id: "l1" }), "c1"]);
+    unmount();
+
+    const left = vi.fn();
+    renderWithApi(
+      <LookBar
+        look={create(CurrentLookSchema, { id: "l1", customerName: "Annas Bakery" })}
+        onLeave={left}
+      />,
+      server(calls),
+    );
+    expect(await screen.findByText(/You see the panel as/)).toHaveTextContent("Annas Bakery");
+    fireEvent.click(screen.getByRole("button", { name: "Back to the console" }));
+    // Also if the control plane does not answer.
+    await waitFor(() => expect(left).toHaveBeenCalled());
+    expect(calls).toEqual([{ look: "c1", reason: "You asked" }, { ended: "l1" }]);
   });
 });

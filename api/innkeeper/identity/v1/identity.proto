@@ -4,6 +4,7 @@ syntax = "proto3";
 
 package innkeeper.identity.v1;
 
+import "google/protobuf/timestamp.proto";
 import "innkeeper/options/v1/options.proto";
 
 // AuthService signs people in and out with passkeys. A successful sign-in
@@ -100,6 +101,17 @@ message GetCurrentUserResponse {
   repeated CustomerRole customers = 4;
   // Whether the user is a guest in some project.
   bool guest = 5;
+  // Set while a member of the staff looks at the panel as a customer sees it.
+  // Then the rest is as for somebody of that customer who only reads.
+  CurrentLook look = 6;
+}
+
+// CurrentLook is a look at a customer's panel that the call belongs to.
+message CurrentLook {
+  string id = 1;
+  string customer_id = 2;
+  string customer_name = 3;
+  google.protobuf.Timestamp ends_at = 4;
 }
 
 // CustomerRole is a customer that somebody is in.

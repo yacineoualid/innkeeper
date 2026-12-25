@@ -108,6 +108,8 @@ describe("panelNav", () => {
     ]);
     expect(items(all, customer("hosting.read"))).toEqual(["Projects", "Your account"]);
     expect(items(all, { guest: true })).toEqual(["Projects", "Your account"]);
+    // Somebody of the staff who looks as a customer.
+    expect(items(all, { ...customer("hosting.read"), look: { id: "l1" } })).toEqual(["Projects"]);
   });
 
   it("adds billing and support where the profile has them", () => {

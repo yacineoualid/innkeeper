@@ -170,6 +170,18 @@ type ContainerAppVariable struct {
 	UpdatedAt time.Time
 }
 
+type CustomerLook struct {
+	ID         uuid.UUID
+	CustomerID uuid.UUID
+	UserID     *uuid.UUID
+	UserName   string
+	SessionID  uuid.UUID
+	Reason     string
+	BeganAt    time.Time
+	EndsAt     time.Time
+	EndedAt    *time.Time
+}
+
 type Database struct {
 	ID         uuid.UUID
 	AccountID  uuid.UUID

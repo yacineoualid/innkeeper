@@ -156,8 +156,9 @@ LEFT JOIN LATERAL (
     WHERE s.account_id = a.id AND s.minutes = 1 ORDER BY s.at DESC LIMIT 1
 ) m ON true
 WHERE a.deleted_at IS NULL AND ($2::uuid = '00000000-0000-0000-0000-000000000000' OR a.id = $2)
-    -- Only those that the person is let into (ADR-0034), or all.
-    AND (NOT $3::boolean
+    -- Only those that the person is let into (ADR-0034), or those of the
+    -- customer that somebody looks at, or all.
+    AND (NOT $3::boolean OR a.customer_id = $4::uuid
         OR EXISTS (SELECT 1 FROM memberships m WHERE m.organization_id = a.customer_id AND m.user_id = $1)
         OR EXISTS (SELECT 1 FROM project_members p WHERE p.account_id = a.id AND p.user_id = $1))
 ORDER BY a.name
@@ -167,6 +168,7 @@ type ListHostingAccountsParams struct {
 	Person     uuid.UUID
 	ID         uuid.UUID
 	OnlyTheirs bool
+	CustomerID *uuid.UUID
 }
 
 type ListHostingAccountsRow struct {
@@ -206,7 +208,12 @@ type ListHostingAccountsRow struct {
 }
 
 func (q *Queries) ListHostingAccounts(ctx context.Context, arg ListHostingAccountsParams) ([]ListHostingAccountsRow, error) {
-	rows, err := q.db.Query(ctx, listHostingAccounts, arg.Person, arg.ID, arg.OnlyTheirs)
+	rows, err := q.db.Query(ctx, listHostingAccounts,
+		arg.Person,
+		arg.ID,
+		arg.OnlyTheirs,
+		arg.CustomerID,
+	)
 	if err != nil {
 		return nil, err
 	}

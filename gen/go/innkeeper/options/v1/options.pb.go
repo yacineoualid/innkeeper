@@ -226,6 +226,45 @@ func (*StepUpRequired) Descriptor() ([]byte, []int) {
 	return file_innkeeper_options_v1_options_proto_rawDescGZIP(), []int{0}
 }
 
+// LookOver is an error detail. The call was made while looking at a customer's
+// panel (ADR-0034), as its header Innkeeper-Look says, and that is over: go on
+// without the header.
+type LookOver struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LookOver) Reset() {
+	*x = LookOver{}
+	mi := &file_innkeeper_options_v1_options_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LookOver) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LookOver) ProtoMessage() {}
+
+func (x *LookOver) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_options_v1_options_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LookOver.ProtoReflect.Descriptor instead.
+func (*LookOver) Descriptor() ([]byte, []int) {
+	return file_innkeeper_options_v1_options_proto_rawDescGZIP(), []int{1}
+}
+
 var file_innkeeper_options_v1_options_proto_extTypes = []protoimpl.ExtensionInfo{
 	{
 		ExtendedType:  (*descriptorpb.MethodOptions)(nil),
@@ -322,7 +361,9 @@ var File_innkeeper_options_v1_options_proto protoreflect.FileDescriptor
 const file_innkeeper_options_v1_options_proto_rawDesc = "" +
 	"\n" +
 	"\"innkeeper/options/v1/options.proto\x12\x14innkeeper.options.v1\x1a google/protobuf/descriptor.proto\"\x10\n" +
-	"\x0eStepUpRequired*Z\n" +
+	"\x0eStepUpRequired\"\n" +
+	"\n" +
+	"\bLookOver*Z\n" +
 	"\x06Access\x12\x16\n" +
 	"\x12ACCESS_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10ACCESS_SIGNED_IN\x10\x01\x12\x11\n" +
@@ -371,21 +412,22 @@ func file_innkeeper_options_v1_options_proto_rawDescGZIP() []byte {
 }
 
 var file_innkeeper_options_v1_options_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_innkeeper_options_v1_options_proto_msgTypes = make([]protoimpl.MessageInfo, 1)
+var file_innkeeper_options_v1_options_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
 var file_innkeeper_options_v1_options_proto_goTypes = []any{
 	(Access)(0),                        // 0: innkeeper.options.v1.Access
 	(Names)(0),                         // 1: innkeeper.options.v1.Names
 	(*StepUpRequired)(nil),             // 2: innkeeper.options.v1.StepUpRequired
-	(*descriptorpb.MethodOptions)(nil), // 3: google.protobuf.MethodOptions
-	(*descriptorpb.FieldOptions)(nil),  // 4: google.protobuf.FieldOptions
+	(*LookOver)(nil),                   // 3: innkeeper.options.v1.LookOver
+	(*descriptorpb.MethodOptions)(nil), // 4: google.protobuf.MethodOptions
+	(*descriptorpb.FieldOptions)(nil),  // 5: google.protobuf.FieldOptions
 }
 var file_innkeeper_options_v1_options_proto_depIdxs = []int32{
-	3, // 0: innkeeper.options.v1.access:extendee -> google.protobuf.MethodOptions
-	3, // 1: innkeeper.options.v1.permission:extendee -> google.protobuf.MethodOptions
-	3, // 2: innkeeper.options.v1.step_up:extendee -> google.protobuf.MethodOptions
-	3, // 3: innkeeper.options.v1.own:extendee -> google.protobuf.MethodOptions
-	4, // 4: innkeeper.options.v1.names:extendee -> google.protobuf.FieldOptions
-	4, // 5: innkeeper.options.v1.staff_only:extendee -> google.protobuf.FieldOptions
+	4, // 0: innkeeper.options.v1.access:extendee -> google.protobuf.MethodOptions
+	4, // 1: innkeeper.options.v1.permission:extendee -> google.protobuf.MethodOptions
+	4, // 2: innkeeper.options.v1.step_up:extendee -> google.protobuf.MethodOptions
+	4, // 3: innkeeper.options.v1.own:extendee -> google.protobuf.MethodOptions
+	5, // 4: innkeeper.options.v1.names:extendee -> google.protobuf.FieldOptions
+	5, // 5: innkeeper.options.v1.staff_only:extendee -> google.protobuf.FieldOptions
 	0, // 6: innkeeper.options.v1.access:type_name -> innkeeper.options.v1.Access
 	1, // 7: innkeeper.options.v1.names:type_name -> innkeeper.options.v1.Names
 	8, // [8:8] is the sub-list for method output_type
@@ -406,7 +448,7 @@ func file_innkeeper_options_v1_options_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_options_v1_options_proto_rawDesc), len(file_innkeeper_options_v1_options_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   1,
+			NumMessages:   2,
 			NumExtensions: 6,
 			NumServices:   0,
 		},

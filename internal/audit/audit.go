@@ -57,6 +57,8 @@ const (
 	ActionRecoveryCompleted     = "recovery.completed"
 	ActionRecoveryRequested     = "recovery.requested"
 	ActionEmailRecoverySet      = "customer.email_recovery_set"
+	ActionLookBegan             = "customer.look_began"
+	ActionLookEnded             = "customer.look_ended"
 	ActionJobRetried            = "jobs.job_retried"
 	ActionJobCancelled          = "jobs.job_cancelled"
 	ActionJoinTokenCreated      = "nodes.join_token_created" //nolint:gosec // an action name, not a credential

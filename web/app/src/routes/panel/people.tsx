@@ -2,6 +2,8 @@
 
 import { Notice } from "@innkeeper/ui";
 import { createFileRoute } from "@tanstack/react-router";
+import { Fragment } from "react";
+import { Looks } from "../../components/people/Looks.tsx";
 import { People } from "../../components/people/People.tsx";
 import { customersWith, Permission, useCurrentUser } from "../../lib/session.ts";
 
@@ -23,17 +25,29 @@ function PeoplePage() {
       {me && customers.length === 0 && (
         <Notice tone="warning">Your role does not include people.</Notice>
       )}
-      {customers.map((c) => (
-        <People
-          key={c.customerId}
-          place={{ customerId: c.customerId }}
-          title={customers.length > 1 ? c.name : "People"}
-          intro={`They have a role in ${c.name}, and in all of its projects.`}
-          nobody="Nobody is here yet."
-          canManage={c.permissions.includes(Permission.PeopleManage)}
-          myId={me?.user?.id}
-        />
-      ))}
+      {customers.map((c) => {
+        const manages = c.permissions.includes(Permission.PeopleManage);
+        const only = customers.length === 1;
+        return (
+          <Fragment key={c.customerId}>
+            <People
+              place={{ customerId: c.customerId }}
+              title={only ? "People" : c.name}
+              intro={`They have a role in ${c.name}, and in all of its projects.`}
+              nobody="Nobody is here yet."
+              canManage={manages}
+              myId={me?.user?.id}
+            />
+            {manages && (
+              <Looks
+                customerId={c.customerId}
+                title={only ? "When your host looked" : `When your host looked at ${c.name}`}
+                intro="Your host's staff can see the panel as you do, for a reason that they give here. They change nothing meanwhile, and see no files, secrets and terminals."
+              />
+            )}
+          </Fragment>
+        );
+      })}
     </div>
   );
 }

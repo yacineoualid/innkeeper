@@ -38,8 +38,9 @@ LEFT JOIN LATERAL (
     WHERE s.account_id = a.id AND s.minutes = 1 ORDER BY s.at DESC LIMIT 1
 ) m ON true
 WHERE a.deleted_at IS NULL AND (@id::uuid = '00000000-0000-0000-0000-000000000000' OR a.id = @id)
-    -- Only those that the person is let into (ADR-0034), or all.
-    AND (NOT @only_theirs::boolean
+    -- Only those that the person is let into (ADR-0034), or those of the
+    -- customer that somebody looks at, or all.
+    AND (NOT @only_theirs::boolean OR a.customer_id = sqlc.narg('customer_id')::uuid
         OR EXISTS (SELECT 1 FROM memberships m WHERE m.organization_id = a.customer_id AND m.user_id = @person)
         OR EXISTS (SELECT 1 FROM project_members p WHERE p.account_id = a.id AND p.user_id = @person))
 ORDER BY a.name;

@@ -40,6 +40,10 @@ const (
 	// CustomerServiceRemoveCustomerProcedure is the procedure name of the CustomerService's
 	// RemoveCustomer RPC.
 	CustomerServiceRemoveCustomerProcedure = "/innkeeper.customer.v1.CustomerService/RemoveCustomer"
+	// CustomerServiceBeginLookProcedure is the procedure name of the CustomerService's BeginLook RPC.
+	CustomerServiceBeginLookProcedure = "/innkeeper.customer.v1.CustomerService/BeginLook"
+	// CustomerServiceEndLookProcedure is the procedure name of the CustomerService's EndLook RPC.
+	CustomerServiceEndLookProcedure = "/innkeeper.customer.v1.CustomerService/EndLook"
 	// CustomerServiceMoveProjectProcedure is the procedure name of the CustomerService's MoveProject
 	// RPC.
 	CustomerServiceMoveProjectProcedure = "/innkeeper.customer.v1.CustomerService/MoveProject"
@@ -59,6 +63,8 @@ const (
 	// PeopleServiceSetEmailRecoveryProcedure is the procedure name of the PeopleService's
 	// SetEmailRecovery RPC.
 	PeopleServiceSetEmailRecoveryProcedure = "/innkeeper.customer.v1.PeopleService/SetEmailRecovery"
+	// PeopleServiceListLooksProcedure is the procedure name of the PeopleService's ListLooks RPC.
+	PeopleServiceListLooksProcedure = "/innkeeper.customer.v1.PeopleService/ListLooks"
 	// PeopleServiceLeaveProcedure is the procedure name of the PeopleService's Leave RPC.
 	PeopleServiceLeaveProcedure = "/innkeeper.customer.v1.PeopleService/Leave"
 )
@@ -93,6 +99,20 @@ var (
 			Procedure:  CustomerServiceRemoveCustomerProcedure,
 		}
 	})
+	customerServiceBeginLookSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_customer_v1_customer_proto.Services().ByName("CustomerService").Methods().ByName("BeginLook"),
+			Procedure:  CustomerServiceBeginLookProcedure,
+		}
+	})
+	customerServiceEndLookSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_customer_v1_customer_proto.Services().ByName("CustomerService").Methods().ByName("EndLook"),
+			Procedure:  CustomerServiceEndLookProcedure,
+		}
+	})
 	customerServiceMoveProjectSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -113,6 +133,13 @@ type CustomerServiceClient interface {
 	// RemoveCustomer removes a customer that has no projects. Its people lose
 	// their role in it; their accounts stay. FailedPrecondition if it has any.
 	RemoveCustomer(context.Context, *v1.RemoveCustomerRequest) (*v1.RemoveCustomerResponse, error)
+	// BeginLook lets the caller look at the panel as the customer sees it, for an
+	// hour. Calls that have the look's ID in the header Innkeeper-Look are
+	// answered as to somebody of the customer's who only reads, and refused if
+	// they change anything. The customer's owners read of it, with the reason.
+	BeginLook(context.Context, *v1.BeginLookRequest) (*v1.BeginLookResponse, error)
+	// EndLook ends a look of the caller's own. Call it without the header.
+	EndLook(context.Context, *v1.EndLookRequest) (*v1.EndLookResponse, error)
 	// MoveProject gives a project to a customer, or to the host. Whoever was let
 	// into this one project only is not any longer. SSH keys stay.
 	MoveProject(context.Context, *v1.MoveProjectRequest) (*v1.MoveProjectResponse, error)
@@ -135,6 +162,13 @@ type CustomerServiceHandler interface {
 	// RemoveCustomer removes a customer that has no projects. Its people lose
 	// their role in it; their accounts stay. FailedPrecondition if it has any.
 	RemoveCustomer(context.Context, *v1.RemoveCustomerRequest) (*v1.RemoveCustomerResponse, error)
+	// BeginLook lets the caller look at the panel as the customer sees it, for an
+	// hour. Calls that have the look's ID in the header Innkeeper-Look are
+	// answered as to somebody of the customer's who only reads, and refused if
+	// they change anything. The customer's owners read of it, with the reason.
+	BeginLook(context.Context, *v1.BeginLookRequest) (*v1.BeginLookResponse, error)
+	// EndLook ends a look of the caller's own. Call it without the header.
+	EndLook(context.Context, *v1.EndLookRequest) (*v1.EndLookResponse, error)
 	// MoveProject gives a project to a customer, or to the host. Whoever was let
 	// into this one project only is not any longer. SSH keys stay.
 	MoveProject(context.Context, *v1.MoveProjectRequest) (*v1.MoveProjectResponse, error)
@@ -149,6 +183,8 @@ func RegisterCustomerServiceHandler(server *connect.Server, svc CustomerServiceH
 		connect.Method{Spec: customerServiceCreateCustomerSpec(), Handler: adapter.createCustomer},
 		connect.Method{Spec: customerServiceRenameCustomerSpec(), Handler: adapter.renameCustomer},
 		connect.Method{Spec: customerServiceRemoveCustomerSpec(), Handler: adapter.removeCustomer},
+		connect.Method{Spec: customerServiceBeginLookSpec(), Handler: adapter.beginLook},
+		connect.Method{Spec: customerServiceEndLookSpec(), Handler: adapter.endLook},
 		connect.Method{Spec: customerServiceMoveProjectSpec(), Handler: adapter.moveProject},
 	)
 }
@@ -170,6 +206,14 @@ func (UnimplementedCustomerServiceHandler) RenameCustomer(context.Context, *v1.R
 
 func (UnimplementedCustomerServiceHandler) RemoveCustomer(context.Context, *v1.RemoveCustomerRequest) (*v1.RemoveCustomerResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.customer.v1.CustomerService.RemoveCustomer is not implemented")
+}
+
+func (UnimplementedCustomerServiceHandler) BeginLook(context.Context, *v1.BeginLookRequest) (*v1.BeginLookResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.customer.v1.CustomerService.BeginLook is not implemented")
+}
+
+func (UnimplementedCustomerServiceHandler) EndLook(context.Context, *v1.EndLookRequest) (*v1.EndLookResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.customer.v1.CustomerService.EndLook is not implemented")
 }
 
 func (UnimplementedCustomerServiceHandler) MoveProject(context.Context, *v1.MoveProjectRequest) (*v1.MoveProjectResponse, error) {
@@ -207,6 +251,22 @@ func (c *customerServiceClient) RenameCustomer(ctx context.Context, req *v1.Rena
 func (c *customerServiceClient) RemoveCustomer(ctx context.Context, req *v1.RemoveCustomerRequest) (*v1.RemoveCustomerResponse, error) {
 	var res v1.RemoveCustomerResponse
 	if err := c.client.CallUnary(ctx, customerServiceRemoveCustomerSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *customerServiceClient) BeginLook(ctx context.Context, req *v1.BeginLookRequest) (*v1.BeginLookResponse, error) {
+	var res v1.BeginLookResponse
+	if err := c.client.CallUnary(ctx, customerServiceBeginLookSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *customerServiceClient) EndLook(ctx context.Context, req *v1.EndLookRequest) (*v1.EndLookResponse, error) {
+	var res v1.EndLookResponse
+	if err := c.client.CallUnary(ctx, customerServiceEndLookSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -264,6 +324,30 @@ func (h customerServiceHandler) removeCustomer(ctx context.Context, _ connect.Sp
 		return err
 	}
 	res, err := h.svc.RemoveCustomer(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h customerServiceHandler) beginLook(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.BeginLookRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.BeginLook(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h customerServiceHandler) endLook(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.EndLookRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.EndLook(ctx, &req)
 	if err != nil {
 		return err
 	}
@@ -333,6 +417,14 @@ var (
 			Procedure:  PeopleServiceSetEmailRecoveryProcedure,
 		}
 	})
+	peopleServiceListLooksSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_customer_v1_customer_proto.Services().ByName("PeopleService").Methods().ByName("ListLooks"),
+			Procedure:        PeopleServiceListLooksProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
 	peopleServiceLeaveSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -365,6 +457,9 @@ type PeopleServiceClient interface {
 	// projects, can have such a link sent by themselves. If not, its owners have
 	// it sent to them, and the staff to its owners.
 	SetEmailRecovery(context.Context, *v1.SetEmailRecoveryRequest) (*v1.SetEmailRecoveryResponse, error)
+	// ListLooks returns who of the staff looked at the panel as the customer sees
+	// it in the last 90 days, the newest first.
+	ListLooks(context.Context, *v1.ListLooksRequest) (*v1.ListLooksResponse, error)
 	// Leave gives up the caller's own role. The last owner of a customer cannot.
 	Leave(context.Context, *v1.LeaveRequest) (*v1.LeaveResponse, error)
 }
@@ -398,6 +493,9 @@ type PeopleServiceHandler interface {
 	// projects, can have such a link sent by themselves. If not, its owners have
 	// it sent to them, and the staff to its owners.
 	SetEmailRecovery(context.Context, *v1.SetEmailRecoveryRequest) (*v1.SetEmailRecoveryResponse, error)
+	// ListLooks returns who of the staff looked at the panel as the customer sees
+	// it in the last 90 days, the newest first.
+	ListLooks(context.Context, *v1.ListLooksRequest) (*v1.ListLooksResponse, error)
 	// Leave gives up the caller's own role. The last owner of a customer cannot.
 	Leave(context.Context, *v1.LeaveRequest) (*v1.LeaveResponse, error)
 }
@@ -414,6 +512,7 @@ func RegisterPeopleServiceHandler(server *connect.Server, svc PeopleServiceHandl
 		connect.Method{Spec: peopleServiceRemovePersonSpec(), Handler: adapter.removePerson},
 		connect.Method{Spec: peopleServiceSendRecoverySpec(), Handler: adapter.sendRecovery},
 		connect.Method{Spec: peopleServiceSetEmailRecoverySpec(), Handler: adapter.setEmailRecovery},
+		connect.Method{Spec: peopleServiceListLooksSpec(), Handler: adapter.listLooks},
 		connect.Method{Spec: peopleServiceLeaveSpec(), Handler: adapter.leave},
 	)
 }
@@ -447,6 +546,10 @@ func (UnimplementedPeopleServiceHandler) SendRecovery(context.Context, *v1.SendR
 
 func (UnimplementedPeopleServiceHandler) SetEmailRecovery(context.Context, *v1.SetEmailRecoveryRequest) (*v1.SetEmailRecoveryResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.customer.v1.PeopleService.SetEmailRecovery is not implemented")
+}
+
+func (UnimplementedPeopleServiceHandler) ListLooks(context.Context, *v1.ListLooksRequest) (*v1.ListLooksResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.customer.v1.PeopleService.ListLooks is not implemented")
 }
 
 func (UnimplementedPeopleServiceHandler) Leave(context.Context, *v1.LeaveRequest) (*v1.LeaveResponse, error) {
@@ -508,6 +611,14 @@ func (c *peopleServiceClient) SendRecovery(ctx context.Context, req *v1.SendReco
 func (c *peopleServiceClient) SetEmailRecovery(ctx context.Context, req *v1.SetEmailRecoveryRequest) (*v1.SetEmailRecoveryResponse, error) {
 	var res v1.SetEmailRecoveryResponse
 	if err := c.client.CallUnary(ctx, peopleServiceSetEmailRecoverySpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *peopleServiceClient) ListLooks(ctx context.Context, req *v1.ListLooksRequest) (*v1.ListLooksResponse, error) {
+	var res v1.ListLooksResponse
+	if err := c.client.CallUnary(ctx, peopleServiceListLooksSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -601,6 +712,18 @@ func (h peopleServiceHandler) setEmailRecovery(ctx context.Context, _ connect.Sp
 		return err
 	}
 	res, err := h.svc.SetEmailRecovery(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h peopleServiceHandler) listLooks(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListLooksRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListLooks(ctx, &req)
 	if err != nil {
 		return err
 	}
