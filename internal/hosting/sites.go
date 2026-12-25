@@ -231,7 +231,8 @@ func (h siteHandler) CreateSite(ctx context.Context, req *hostingv1.CreateSiteRe
 			}
 		}
 		created, err = h.insert(ctx, tx, q, a, newSite{
-			name: name, kind: kind, phpVersion: phpVersion, app: app, domains: domains, by: p.UserID, ip: ip, now: now,
+			name: name, kind: kind, phpVersion: phpVersion, app: app, domains: domains, besideOthers: req.GetBesideOthers(),
+			by: p.UserID, ip: ip, now: now,
 		})
 		return err
 	})
@@ -251,6 +252,8 @@ type newSite struct {
 	// app is what serves an App site.
 	app     backend
 	domains []newDomain
+	// besideOthers takes them although others have some beside them.
+	besideOthers bool
 	// locked closes the site to visitors from the start.
 	locked bool
 	// catalog is the app of the catalogue that it is for, for the audit log.
@@ -273,7 +276,7 @@ func (h siteHandler) insert(ctx context.Context, tx pgx.Tx, q *db.Queries, a db.
 	if err != nil {
 		return created, err
 	}
-	if err := h.insertDomains(ctx, q, created.ID, n.domains, n.now); err != nil {
+	if err := h.insertDomains(ctx, q, a, created.ID, n.domains, n.besideOthers, n.now); err != nil {
 		return created, err
 	}
 	details := map[string]string{
@@ -324,6 +327,10 @@ func (h siteHandler) AddDomain(ctx context.Context, req *hostingv1.AddDomainRequ
 		if err != nil {
 			return err
 		}
+		project, err := q.GetHostingAccount(ctx, st.AccountID)
+		if err != nil {
+			return err
+		}
 		domains, err := newDomains(req.GetDomain(), req.GetAddWww(), len(have) == 0)
 		if err != nil {
 			return err
@@ -337,7 +344,7 @@ func (h siteHandler) AddDomain(ctx context.Context, req *hostingv1.AddDomainRequ
 				}
 			}
 		}
-		if err := h.insertDomains(ctx, q, id, domains, now); err != nil {
+		if err := h.insertDomains(ctx, q, project, id, domains, req.GetBesideOthers(), now); err != nil {
 			return err
 		}
 		if err := q.TouchSite(ctx, db.TouchSiteParams{ID: id, Now: now}); err != nil {
@@ -658,10 +665,13 @@ func newDomains(name string, addWWW, primary bool) ([]newDomain, error) {
 	return out, nil
 }
 
-func (h siteHandler) insertDomains(ctx context.Context, q *db.Queries, siteID uuid.UUID, domains []newDomain, now time.Time) error {
+func (h siteHandler) insertDomains(ctx context.Context, q *db.Queries, a db.HostingAccount, siteID uuid.UUID, domains []newDomain, besideOthers bool, now time.Time) error {
 	for _, d := range domains {
 		if h.s.cfg.panels(d.name) {
 			return connect.NewError(connect.CodeInvalidArgument, d.name+" belongs to Innkeeper's own address, "+h.s.cfg.PanelHost+": choose another domain")
+		}
+		if err := h.s.mayHaveDomain(ctx, q, a, d.name, besideOthers); err != nil {
+			return err
 		}
 		var to *string
 		if d.redirectTo != "" {

@@ -29,6 +29,8 @@ import { Route as ConsoleSetupRouteImport } from './routes/console/setup'
 import { Route as ConsoleStaffRouteImport } from './routes/console/staff'
 import { Route as ConsoleUpdatesRouteImport } from './routes/console/updates'
 import { Route as PanelIndexRouteImport } from './routes/panel/index'
+import { Route as PanelAccountRouteImport } from './routes/panel/account'
+import { Route as PanelPeopleRouteImport } from './routes/panel/people'
 import { Route as PrototypesPanelRouteImport } from './routes/prototypes/panel'
 import { Route as StoreIndexRouteImport } from './routes/store/index'
 import { Route as ConsoleCustomersCustomerIdRouteImport } from './routes/console/customers_.$customerId'
@@ -135,6 +137,16 @@ const PanelIndexRoute = PanelIndexRouteImport.update({
   path: '/',
   getParentRoute: () => PanelRouteRoute,
 } as any)
+const PanelAccountRoute = PanelAccountRouteImport.update({
+  id: '/account',
+  path: '/account',
+  getParentRoute: () => PanelRouteRoute,
+} as any)
+const PanelPeopleRoute = PanelPeopleRouteImport.update({
+  id: '/people',
+  path: '/people',
+  getParentRoute: () => PanelRouteRoute,
+} as any)
 const PrototypesPanelRoute = PrototypesPanelRouteImport.update({
   id: '/prototypes/panel',
   path: '/prototypes/panel',
@@ -182,6 +194,8 @@ export interface FileRoutesByFullPath {
   '/console/setup': typeof ConsoleSetupRoute
   '/console/staff': typeof ConsoleStaffRoute
   '/console/updates': typeof ConsoleUpdatesRoute
+  '/panel/account': typeof PanelAccountRoute
+  '/panel/people': typeof PanelPeopleRoute
   '/prototypes/panel': typeof PrototypesPanelRoute
   '/console/': typeof ConsoleIndexRoute
   '/panel/': typeof PanelIndexRoute
@@ -207,6 +221,8 @@ export interface FileRoutesByTo {
   '/console/setup': typeof ConsoleSetupRoute
   '/console/staff': typeof ConsoleStaffRoute
   '/console/updates': typeof ConsoleUpdatesRoute
+  '/panel/account': typeof PanelAccountRoute
+  '/panel/people': typeof PanelPeopleRoute
   '/prototypes/panel': typeof PrototypesPanelRoute
   '/console': typeof ConsoleIndexRoute
   '/panel': typeof PanelIndexRoute
@@ -235,6 +251,8 @@ export interface FileRoutesById {
   '/console/setup': typeof ConsoleSetupRoute
   '/console/staff': typeof ConsoleStaffRoute
   '/console/updates': typeof ConsoleUpdatesRoute
+  '/panel/account': typeof PanelAccountRoute
+  '/panel/people': typeof PanelPeopleRoute
   '/prototypes/panel': typeof PrototypesPanelRoute
   '/console/': typeof ConsoleIndexRoute
   '/panel/': typeof PanelIndexRoute
@@ -264,6 +282,8 @@ export interface FileRouteTypes {
     | '/console/setup'
     | '/console/staff'
     | '/console/updates'
+    | '/panel/account'
+    | '/panel/people'
     | '/prototypes/panel'
     | '/console/'
     | '/panel/'
@@ -289,6 +309,8 @@ export interface FileRouteTypes {
     | '/console/setup'
     | '/console/staff'
     | '/console/updates'
+    | '/panel/account'
+    | '/panel/people'
     | '/prototypes/panel'
     | '/console'
     | '/panel'
@@ -316,6 +338,8 @@ export interface FileRouteTypes {
     | '/console/setup'
     | '/console/staff'
     | '/console/updates'
+    | '/panel/account'
+    | '/panel/people'
     | '/prototypes/panel'
     | '/console/'
     | '/panel/'
@@ -479,6 +503,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PanelIndexRouteImport
       parentRoute: typeof PanelRouteRoute
     }
+    '/panel/account': {
+      id: '/panel/account'
+      path: '/account'
+      fullPath: '/panel/account'
+      preLoaderRoute: typeof PanelAccountRouteImport
+      parentRoute: typeof PanelRouteRoute
+    }
+    '/panel/people': {
+      id: '/panel/people'
+      path: '/people'
+      fullPath: '/panel/people'
+      preLoaderRoute: typeof PanelPeopleRouteImport
+      parentRoute: typeof PanelRouteRoute
+    }
     '/prototypes/panel': {
       id: '/prototypes/panel'
       path: '/prototypes/panel'
@@ -556,11 +594,15 @@ const ConsoleRouteRouteWithChildren = ConsoleRouteRoute._addFileChildren(
 )
 
 interface PanelRouteRouteChildren {
+  PanelAccountRoute: typeof PanelAccountRoute
+  PanelPeopleRoute: typeof PanelPeopleRoute
   PanelIndexRoute: typeof PanelIndexRoute
   PanelProjectsProjectIdChar123SectionChar125Route: typeof PanelProjectsProjectIdChar123SectionChar125Route
 }
 
 const PanelRouteRouteChildren: PanelRouteRouteChildren = {
+  PanelAccountRoute: PanelAccountRoute,
+  PanelPeopleRoute: PanelPeopleRoute,
   PanelIndexRoute: PanelIndexRoute,
   PanelProjectsProjectIdChar123SectionChar125Route:
     PanelProjectsProjectIdChar123SectionChar125Route,

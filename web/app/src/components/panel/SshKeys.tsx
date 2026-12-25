@@ -7,6 +7,7 @@ import { Badge, Button, Card, Field, Notice, TextArea } from "@innkeeper/ui";
 import { type FormEvent, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
+import { isStaff, useCurrentUser } from "../../lib/session.ts";
 import { checkKeyName, checkPublicKey, sshCommand, sshKeyTypeLabel } from "../../lib/ssh.ts";
 import { StepUpCancelled } from "../../lib/stepup.ts";
 import { useStepUp } from "../StepUp.tsx";
@@ -14,6 +15,7 @@ import { CopyField } from "./CopyField.tsx";
 
 /** How to sign in to a project's user over SSH and SFTP, and its keys (ADR-0024). */
 export function SshKeys({ projectId, canManage }: { projectId: string; canManage: boolean }) {
+  const staff = isStaff(useCurrentUser().data);
   const { data, error, isPending, refetch } = useQuery(SshKeyService.method.listSshKeys, {
     projectId,
   });
@@ -60,7 +62,9 @@ export function SshKeys({ projectId, canManage }: { projectId: string; canManage
               </>
             ) : (
               <p className="text-xs text-fg-muted">
-                Add the server's public IPv4 address in the settings to see where to connect.
+                {staff
+                  ? "Add the server's public IPv4 address in the settings to see where to connect."
+                  : "Ask your host for the address of the server to connect to."}
               </p>
             )}
           </div>

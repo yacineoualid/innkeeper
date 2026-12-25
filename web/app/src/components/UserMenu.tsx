@@ -20,7 +20,14 @@ export function initials(name: string, email: string): string {
  * The signed-in user's menu: their name, Your account and Sign out. On a
  * phone only the initials show.
  */
-export function UserMenu({ user }: { user: User }) {
+export function UserMenu({
+  user,
+  accountPage,
+}: {
+  user: User;
+  /** Your account, in the area where they are. */
+  accountPage: "/console/account" | "/panel/account";
+}) {
   const transport = useTransport();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -60,10 +67,7 @@ export function UserMenu({ user }: { user: User }) {
         {user.email}
       </MenuLabel>
       <MenuSeparator />
-      <MenuItem
-        icon={<UserRound size={16} />}
-        onSelect={() => navigate({ to: "/console/account" })}
-      >
+      <MenuItem icon={<UserRound size={16} />} onSelect={() => navigate({ to: accountPage })}>
         Your account
       </MenuItem>
       <MenuItem icon={<LogOut size={16} />} onSelect={signOut}>

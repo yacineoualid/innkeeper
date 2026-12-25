@@ -28,6 +28,7 @@ import {
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
 import { formatBytes } from "../../lib/nodes.ts";
+import { isStaff, useCurrentUser } from "../../lib/session.ts";
 import { BackupContents } from "./BackupContents.tsx";
 
 /** How many backups, and what was put back, are shown until more are asked for. */
@@ -37,6 +38,7 @@ const fewRestores = 2;
 /** A project's backups, and how it is backed up (ADR-0028). */
 export function Backups({ projectId, canManage }: { projectId: string; canManage: boolean }) {
   const transport = useTransport();
+  const staff = isStaff(useCurrentUser().data);
   const { data, error, isPending, refetch } = useQuery(
     BackupService.method.listBackups,
     { accountId: projectId },
@@ -90,14 +92,21 @@ export function Backups({ projectId, canManage }: { projectId: string; canManage
         {isPending && <p className="text-fg-muted">Loading…</p>}
         {data && !place && (
           <Notice tone="warning">
-            This project is not backed up: there is no place for backups yet. Choose one in{" "}
-            <Link to="/console/settings" className="underline underline-offset-4">
-              Settings
-            </Link>
-            .
+            This project is not backed up: there is no place for backups yet.{" "}
+            {staff ? (
+              <>
+                Choose one in{" "}
+                <Link to="/console/settings" className="underline underline-offset-4">
+                  Settings
+                </Link>
+                .
+              </>
+            ) : (
+              "Your host chooses one."
+            )}
           </Notice>
         )}
-        {place && <PlaceNotes place={place} stored={data?.storedBytes ?? 0n} />}
+        {place && <PlaceNotes place={place} stored={data?.storedBytes ?? 0n} staff={staff} />}
         {data?.problems
           .filter((p) => p.kind === BackupProblemKind.MISSING || p.kind === BackupProblemKind.GONE)
           .map((p) => (
@@ -164,22 +173,26 @@ export function Backups({ projectId, canManage }: { projectId: string; canManage
   );
 }
 
-function PlaceNotes({ place, stored }: { place: Place; stored: bigint }) {
+function PlaceNotes({ place, stored, staff }: { place: Place; stored: bigint; staff: boolean }) {
   return (
     <>
       <div className="flex flex-col gap-1 text-sm">
         <p>
           The project's files, its databases, the data of its container apps and its settings in
-          Innkeeper are backed up, encrypted, to{" "}
-          <span className="font-mono text-xs break-all">{place.name}</span>.
-          {stored > 0n && ` Its backups take ${formatBytes(stored)} there.`}
+          Innkeeper are backed up, encrypted
+          {place.name && (
+            <>
+              , to <span className="font-mono text-xs break-all">{place.name}</span>
+            </>
+          )}
+          .{stored > 0n && ` Its backups take ${formatBytes(stored)} there.`}
         </p>
         <p className="text-fg-muted">
           While its files are copied, the project stands still, usually for a second or two:
           visitors wait and lose nothing.
         </p>
       </div>
-      {placeAdvice(place).map((advice) => (
+      {placeAdvice(place, staff).map((advice) => (
         <Notice key={advice} tone="warning">
           {advice}
         </Notice>

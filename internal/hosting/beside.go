@@ -1,0 +1,114 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package hosting
+
+import (
+	"context"
+	"strings"
+
+	"connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connectproto"
+	"github.com/google/uuid"
+	"golang.org/x/net/publicsuffix"
+
+	hostingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1"
+	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/store/db"
+)
+
+// mayHaveDomain says whether a project may have a domain beside those of
+// others (ADR-0034, decision 14). A customer cannot take login.example.com
+// where somebody else has example.com: with a wildcard in its DNS, visitors
+// and a certificate would go to the wrong one. Nor can they take the name
+// above somebody else's, or one that a removed project gets back when it comes
+// back. Staff can allow it, as the host gives names below its own to
+// customers.
+//
+// On a server without customers all projects are the host's own, and nothing
+// is refused here. The transaction holds the lock of all domains afterwards,
+// so two customers cannot both be first.
+func (s *Service) mayHaveDomain(ctx context.Context, q *db.Queries, a db.HostingAccount, domain string, besideOthers bool) error {
+	p, _ := auth.PrincipalFrom(ctx)
+	staff := p != nil && p.Can(auth.PermProjectsManage)
+	if besideOthers && staff {
+		return nil
+	}
+	refuse := func(why string, d *hostingv1.DomainBesideOthers) error {
+		if !staff {
+			return connect.NewError(connect.CodeFailedPrecondition, why+". Ask your host if it is yours")
+		}
+		err := connect.NewError(connect.CodeFailedPrecondition, why)
+		detail, derr := connectproto.NewErrorDetail(d)
+		if derr != nil {
+			return err
+		}
+		return err.WithDetail(detail)
+	}
+	if a.CustomerID != nil {
+		if isPublicSuffix(domain) {
+			return refuse("anybody can have a name below "+domain+", so it cannot be a project's", &hostingv1.DomainBesideOthers{Domain: domain})
+		}
+		if host := s.cfg.PanelHost; host != "" && strings.HasSuffix(host, "."+domain) {
+			return refuse("somebody else here has a name below "+domain, &hostingv1.DomainBesideOthers{Domain: domain, Other: host})
+		}
+	}
+	if err := q.LockDomains(ctx); err != nil {
+		return err
+	}
+	beside, err := q.DomainsBeside(ctx, db.DomainsBesideParams{Domain: domain, Above: namesAbove(domain)})
+	if err != nil {
+		return err
+	}
+	// Where the nearest name above is one's own, those further up do not matter:
+	// it was let in below them.
+	below := false
+	for _, b := range beside {
+		switch {
+		case b.Name == domain && !b.Removed:
+			return nil // adding it says that it is taken
+		case b.Above && below:
+			continue
+		case sameOwner(a.CustomerID, b.CustomerID):
+			below = below || b.Above
+			continue
+		}
+		why := "somebody else here has a name below " + domain
+		switch {
+		case b.Above:
+			why = domain + " is below " + b.Name + ", which somebody else has here"
+		case b.Name == domain:
+			why = domain + " belongs to somebody else's project here, which was removed and can come back"
+		}
+		return refuse(why, &hostingv1.DomainBesideOthers{Domain: domain, Other: b.Name, Project: b.Project, Customer: stringOf(b.Customer)})
+	}
+	return nil
+}
+
+// sameOwner compares the customers of two projects; none is the host.
+func sameOwner(a, b *uuid.UUID) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+	return *a == *b
+}
+
+// namesAbove lists the names above a domain that one owner can have, the
+// nearest first: a.b.example.co.uk is below b.example.co.uk and example.co.uk.
+func namesAbove(domain string) []string {
+	above := []string{}
+	for {
+		_, rest, ok := strings.Cut(domain, ".")
+		if !ok || isPublicSuffix(rest) {
+			return above
+		}
+		above = append(above, rest)
+		domain = rest
+	}
+}
+
+// isPublicSuffix reports whether anybody can have a name below this one, as
+// with com, co.uk and github.io (publicsuffix.org).
+func isPublicSuffix(domain string) bool {
+	suffix, _ := publicsuffix.PublicSuffix(domain)
+	return suffix == domain
+}

@@ -39,6 +39,24 @@ One person can be in several customers, be a guest elsewhere, and be on your sta
 
 A customer can have 20 invitations open, and send 50 a day. They go out through your relay, so this keeps it from being used to write to strangers.
 
+## What they see
+
+Customers and guests sign in at the same address as you, with their passkey. You land in the console, they in the Customer panel. It has their projects, the page **People** for owners and members, and **Your account**, with their passkeys and a way to leave. With projects of several customers, each has a list of its own.
+
+What a role does not include is not shown, and refused if somebody asks for it all the same. Nobody sees your server's name, your other customers, or where your backups go.
+
+## Domains beside those of others
+
+A customer cannot add a name **below or above one that somebody else has** here, such as `login.example.com` where another customer has `example.com`. Many domains lead all names below them to the same server. Then visitors, and a certificate, would go to the wrong customer. The same goes for:
+
+- the names above the panel's own, such as `example.com` for `panel.example.com`. A name below it no site can have;
+- names below which everybody can have one, such as `co.uk` or `github.io`;
+- domains of a removed project of somebody else, while it can [come back](backups.md).
+
+They are told to ask you. You see whose the other name is, and can **add it all the same**, on the site's page. Do so if both belong together, or if you give customers names below your own domain. What is below a name that a customer has is theirs then.
+
+Nothing here checks whether a domain belongs to whoever adds it: the first one gets it. If a customer has taken a name that is another's, remove it from their site.
+
 ## When somebody leaves
 
 **Remove** takes their role away. Their next click is refused, and what they have open, such as a terminal, a download or phpMyAdmin, closes within half a minute.

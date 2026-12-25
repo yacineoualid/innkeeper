@@ -1,15 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { create } from "@bufbuild/protobuf";
+import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { createRouterTransport } from "@connectrpc/connect";
 import {
   AccountSchema,
   AccountState,
-  AuthService,
   type CreateAccountRequest,
   CreateAccountResponseSchema,
-  GetCurrentUserResponseSchema,
+  type GetCurrentUserResponseSchema,
   HostingService,
   LimitsSchema,
   ListAccountsResponseSchema,
@@ -21,10 +20,10 @@ import {
   SiteService,
   SiteState,
 } from "@innkeeper/api";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { expectAccessible, renderWithApi } from "../test-utils.tsx";
+import { expectAccessible, renderWithApi, signedIn } from "../test-utils.tsx";
 import { NewProject } from "./NewProject.tsx";
 import { ProjectList } from "./ProjectList.tsx";
 import { ProjectPage } from "./ProjectPage.tsx";
@@ -45,12 +44,10 @@ function api(
   servers = [create(ServerSchema, { id: "n1", name: "main", online: true })],
   onCreate = vi.fn(),
   sites: Site[] = [],
-  permissions: string[] = [],
+  me: MessageInitShape<typeof GetCurrentUserResponseSchema> = { role: "owner" },
 ) {
   return createRouterTransport(({ service }) => {
-    service(AuthService, {
-      getCurrentUser: () => create(GetCurrentUserResponseSchema, { permissions }),
-    });
+    signedIn(service, me);
     service(HostingService, {
       listAccounts: () => create(ListAccountsResponseSchema, { accounts, servers }),
       createAccount: (req: CreateAccountRequest) => {
@@ -81,6 +78,41 @@ describe("ProjectList", () => {
   it("says when there are none", async () => {
     renderWithApi(<ProjectList />, api([]));
     expect(await screen.findByText("No projects yet")).toBeInTheDocument();
+    expect(screen.queryByText(/Your host makes them/)).toBeNull();
+  });
+
+  it("tells a customer who makes projects", async () => {
+    renderWithApi(
+      <ProjectList />,
+      api([], undefined, undefined, [], { customers: [{ name: "Annas" }] }),
+    );
+    expect(await screen.findByText(/Your host makes them for you/)).toBeInTheDocument();
+  });
+
+  it("puts projects under the customers that have them, the host's own first", async () => {
+    const of = (id: string, name: string, customerId: string, customerName: string) =>
+      create(AccountSchema, { ...shop, id, name, customerId, customerName });
+    renderWithApi(
+      <ProjectList />,
+      api([
+        of("p1", "bikes", "c2", "Berts Bikes"),
+        of("p2", "bread", "c1", "Annas Bakery"),
+        of("p3", "mine", "", ""),
+        of("p4", "cakes", "c1", "Annas Bakery"),
+      ]),
+    );
+    await screen.findByRole("heading", { name: "Your own projects" });
+    expect(screen.getAllByRole("list").map((l) => l.getAttribute("aria-label"))).toEqual([
+      "Projects",
+      "Projects of Annas Bakery",
+      "Projects of Berts Bikes",
+    ]);
+    const annas = screen.getByRole("list", { name: "Projects of Annas Bakery" });
+    expect(
+      within(annas)
+        .getAllByRole("link")
+        .map((l) => l.textContent),
+    ).toEqual(["bread", "cakes"]);
   });
 });
 
@@ -153,6 +185,21 @@ describe("ProjectPage", () => {
     await expectAccessible();
   });
 
+  it("says nothing of the server to a customer, and offers no change to who only reads", async () => {
+    const mine = create(AccountSchema, { ...shop, nodeName: "", permissions: ["hosting.read"] });
+    const customer = { customers: [{ name: "Annas", permissions: ["hosting.read"] }] };
+    renderWithApi(
+      <ProjectPage id="a1" section="sites" />,
+      api([mine], [], undefined, [], customer),
+    );
+    expect(await screen.findByText("No sites yet")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Site name")).toBeNull();
+    cleanup();
+    renderWithApi(<ProjectPage id="a1" />, api([mine], [], undefined, [], customer));
+    expect(await screen.findByText("shop (UID 100001)")).toBeInTheDocument();
+    expect(screen.queryByText("Server")).toBeNull();
+  });
+
   it("lists the sites with their addresses, but none for a closed one", async () => {
     const sites = [
       create(SiteSchema, {
@@ -187,7 +234,11 @@ describe("ProjectPage", () => {
   });
 
   it("keeps what was begun in a section while another is open", async () => {
-    renderWithApi(<SwitchingPage />, api(undefined, undefined, undefined, [], ["hosting.manage"]));
+    const mine = create(AccountSchema, {
+      ...shop,
+      permissions: ["hosting.read", "hosting.manage"],
+    });
+    renderWithApi(<SwitchingPage />, api([mine]));
     const site = await screen.findByLabelText("Site name");
     fireEvent.change(site, { target: { value: "half-typed" } });
     fireEvent.click(screen.getByRole("button", { name: "Switch" }));

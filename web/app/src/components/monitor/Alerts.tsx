@@ -9,6 +9,7 @@ import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
 import { alertName } from "../../lib/monitor.ts";
 import { sectionParams } from "../../lib/projects.ts";
+import { isStaff, useCurrentUser } from "../../lib/session.ts";
 
 function useAlerts(accountId = "") {
   return useQuery(
@@ -92,6 +93,7 @@ function when(a: Alert): string {
 /** What is wrong now with a project's sites, or with a server and its sites. */
 export function AlertNotices({ accountId, nodeId }: { accountId?: string; nodeId?: string }) {
   const { data } = useAlerts(accountId);
+  const staff = isStaff(useCurrentUser().data);
   const open = (data?.alerts ?? [])
     .filter((a) => lasts(a) && (!nodeId || a.nodeId === nodeId))
     .toSorted((a, b) => began(b) - began(a));
@@ -110,7 +112,10 @@ export function AlertNotices({ accountId, nodeId }: { accountId?: string; nodeId
           >
             Files
           </Link>
-          , or have the project’s limit raised in the console, under Accounts.
+          , or{" "}
+          {staff
+            ? "raise the project’s limit in the console, under Hosting accounts."
+            : "ask your host for more space."}
         </p>
       )}
     </Notice>

@@ -17,6 +17,7 @@ import { describeInstallation } from "../../lib/catalogue.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
 import {
+  besideOthers,
   checkPathPrefix,
   checkSiteName,
   describeSiteState,
@@ -322,15 +323,7 @@ function SiteItem({
           </Button>
         </div>
       )}
-      {canManage && (
-        <AddDomain
-          siteName={site.name}
-          onAdd={(domain, addWww) =>
-            run(() => sites.addDomain({ siteId: site.id, domain, addWww }))
-          }
-          busy={busy}
-        />
-      )}
+      {canManage && <AddDomain site={site} onAdded={onChange} />}
       {error && <Notice tone="danger">{error}</Notice>}
     </li>
   );
@@ -436,38 +429,94 @@ function DnsResult({ check }: { check: DomainCheck | undefined }) {
   );
 }
 
-function AddDomain({
-  siteName,
-  onAdd,
-  busy,
-}: {
-  siteName: string;
-  /** Adds the domain; false if that failed. */
-  onAdd: (domain: string, addWww: boolean) => Promise<boolean>;
-  busy: boolean;
-}) {
+function AddDomain({ site, onAdded }: { site: Site; onAdded: () => Promise<unknown> }) {
+  const transport = useTransport();
   const [domain, setDomain] = useState("");
   const [www, setWww] = useState(true);
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    if (await onAdd(domain.trim(), www)) setDomain("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>();
+
+  async function add(besideOthers: boolean) {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await createClient(SiteService, transport).addDomain({
+        siteId: site.id,
+        domain: domain.trim(),
+        addWww: www,
+        besideOthers,
+      });
+      setDomain("");
+      await onAdded();
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
   }
+
   return (
-    <form onSubmit={submit} noValidate className="flex flex-wrap items-end gap-3">
-      <Field
-        label={`Add a domain to ${siteName}`}
-        value={domain}
-        onChange={(e) => setDomain(e.target.value)}
-        placeholder="example.com"
-        autoComplete="off"
-        autoCapitalize="none"
-        spellCheck={false}
-      />
-      <Checkbox label="Also www." checked={www} onChange={(e) => setWww(e.target.checked)} />
-      <Button type="submit" busy={busy}>
-        Add domain
-      </Button>
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        void add(false);
+      }}
+      noValidate
+      className="flex flex-col gap-3"
+    >
+      <div className="flex flex-wrap items-end gap-3">
+        <Field
+          label={`Add a domain to ${site.name}`}
+          value={domain}
+          onChange={(e) => setDomain(e.target.value)}
+          placeholder="example.com"
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+        />
+        <Checkbox label="Also www." checked={www} onChange={(e) => setWww(e.target.checked)} />
+        <Button type="submit" busy={busy}>
+          Add domain
+        </Button>
+      </div>
+      <SiteRefused error={error} busy={busy} onAllow={() => void add(true)} />
     </form>
+  );
+}
+
+/**
+ * Why a site or a domain was refused. If that is for the domain of somebody
+ * else beside it, staff can allow it (ADR-0034, decision 14).
+ */
+function SiteRefused({
+  error,
+  busy,
+  onAllow,
+}: {
+  error: unknown;
+  busy: boolean;
+  onAllow: () => void;
+}) {
+  if (!error) return null;
+  const beside = besideOthers(error);
+  if (!beside) return <Notice tone="danger">{errorMessage(error)}</Notice>;
+  return (
+    <Notice tone="warning">
+      <div className="flex flex-col gap-3">
+        <p>
+          {errorMessage(error)}
+          {beside.project &&
+            ` It is in the project ${beside.project}${beside.customer ? `, of ${beside.customer}` : ""}.`}{" "}
+          Only add {beside.domain} if both belong together, or if whoever has the other knows of it:
+          with a wildcard in its DNS, visitors who look for one come to the other.
+        </p>
+        <div>
+          <Button busy={busy} onClick={onAllow}>
+            Add {beside.domain} all the same
+          </Button>
+        </div>
+      </div>
+    </Notice>
   );
 }
 
@@ -493,14 +542,13 @@ function NewSite({
   const [chosenApp, setApp] = useState("");
   const app = chosenBackend(apps, chosenApp);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<unknown>();
 
-  async function create(event: FormEvent) {
-    event.preventDefault();
+  async function create(besideOthers: boolean) {
     const wanted = name.trim();
     const nameError = checkSiteName(wanted);
     if (nameError) {
-      setError(nameError);
+      setError(new Error(nameError));
       return;
     }
     setBusy(true);
@@ -515,12 +563,13 @@ function NewSite({
         phpVersion: kind === "php" ? version : "",
         appProcessId: kind === "app" ? app?.ref.processId : undefined,
         appContainer: kind === "app" ? app?.ref.container : undefined,
+        besideOthers,
       });
       setName("");
       setDomain("");
       await onCreated();
     } catch (e) {
-      setError(errorMessage(e));
+      setError(e);
     } finally {
       setBusy(false);
     }
@@ -528,7 +577,10 @@ function NewSite({
 
   return (
     <form
-      onSubmit={create}
+      onSubmit={(event) => {
+        event.preventDefault();
+        void create(false);
+      }}
       noValidate
       aria-label="New site"
       className="flex flex-col gap-3 border-t border-line pt-4"
@@ -571,7 +623,7 @@ function NewSite({
         <PhpVersionSelect versions={versions} value={version} onChange={setVersion} />
       )}
       {kind === "app" && <AppSelect apps={apps} value={app?.key ?? ""} onChange={setApp} />}
-      {error && <Notice tone="danger">{error}</Notice>}
+      <SiteRefused error={error} busy={busy} onAllow={() => void create(true)} />
       <div>
         <Button type="submit" variant="primary" busy={busy}>
           {!busy && <Plus aria-hidden size={16} />}

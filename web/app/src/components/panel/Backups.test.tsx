@@ -17,7 +17,7 @@ import {
 } from "@innkeeper/api";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { expectAccessible, renderWithApi } from "../test-utils.tsx";
+import { expectAccessible, renderWithApi, signedIn } from "../test-utils.tsx";
 import { Backups } from "./Backups.tsx";
 
 const at = (iso: string) => timestampFromDate(new Date(iso));
@@ -34,9 +34,14 @@ function backup(id: string, state: BackupState, more: Partial<Backup> = {}): Bac
   });
 }
 
-function api(answer: ListBackupsResponse, calls: Record<string, (req: unknown) => void> = {}) {
+function api(
+  answer: ListBackupsResponse,
+  calls: Record<string, (req: unknown) => void> = {},
+  me?: Parameters<typeof signedIn>[1],
+) {
   let now = answer;
   return createRouterTransport(({ service }) => {
+    signedIn(service, me);
     service(BackupService, {
       listBackups: () => now,
       startBackup: (req) => {
@@ -188,7 +193,7 @@ describe("Backups", () => {
       api(create(ListBackupsResponseSchema, { nightly: true })),
     );
     expect(await screen.findByText(/This project is not backed up/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Settings" })).toHaveAttribute(
+    expect(await screen.findByRole("link", { name: "Settings" })).toHaveAttribute(
       "href",
       "/console/settings",
     );
@@ -202,6 +207,26 @@ describe("Backups", () => {
     // Readers only see.
     expect(screen.queryByRole("switch")).toBeNull();
     expect(screen.queryByRole("button", { name: "Back up now" })).toBeNull();
+  });
+
+  it("tells a customer what matters to them, and nothing of the host's bucket", async () => {
+    const customer = { customers: [{ name: "Annas" }] };
+    const { unmount } = renderWithApi(
+      <Backups projectId="a1" canManage />,
+      api(create(ListBackupsResponseSchema, {}), {}, customer),
+    );
+    expect(await screen.findByText(/Your host chooses one/)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Settings" })).toBeNull();
+    unmount();
+    // The control plane keeps the place's name from them.
+    const place = { sameDisk: true, oldVersions: OldVersions.NOT_KEPT };
+    renderWithApi(
+      <Backups projectId="a1" canManage />,
+      api(create(ListBackupsResponseSchema, { place }), {}, customer),
+    );
+    expect(await screen.findByText(/are backed up, encrypted\.$/)).toBeInTheDocument();
+    expect(screen.getByText(/on the same disk as the projects/)).toBeInTheDocument();
+    expect(screen.queryByText(/versioning/)).toBeNull();
   });
 
   it("shows ten at first, and why a call failed", async () => {

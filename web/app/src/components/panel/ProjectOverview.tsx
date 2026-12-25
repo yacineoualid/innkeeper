@@ -8,6 +8,7 @@ import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
 import { describeDisk, describeFiles, formatCpu, isDiskLimitIdle } from "../../lib/hosting.ts";
 import { formatBytes } from "../../lib/nodes.ts";
+import { isStaff, useCurrentUser } from "../../lib/session.ts";
 import { describeSiteState, kindLabel, siteRefreshInterval } from "../../lib/sites.ts";
 import { ProjectNumbers } from "../monitor/ProjectNumbers.tsx";
 import { SectionLink } from "./ProjectNav.tsx";
@@ -119,13 +120,18 @@ function DatabasesSize({ projectId }: { projectId: string }) {
 }
 
 function Resources({ project }: { project: Account }) {
+  const staff = isStaff(useCurrentUser().data);
   const limits = project.limits;
   const files = describeFiles(project);
   return (
     <Card title="Resources">
       <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[max-content_1fr]">
-        <dt className="text-fg-muted">Server</dt>
-        <dd>{project.nodeName || "Not placed yet"}</dd>
+        {staff && (
+          <>
+            <dt className="text-fg-muted">Server</dt>
+            <dd>{project.nodeName || "Not placed yet"}</dd>
+          </>
+        )}
         <dt className="text-fg-muted">User on the server</dt>
         <dd>
           {project.name} (UID {project.uid})

@@ -28,7 +28,7 @@ function SignInPage() {
 
   function done() {
     queryClient.removeQueries();
-    router.history.replace(redirect ?? "/console");
+    router.history.replace(redirect ?? "/");
   }
 
   return (

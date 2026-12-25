@@ -10,7 +10,7 @@ export function errorMessage(error: unknown): string {
   if (passkey) return passkey;
   if (error instanceof ConnectError) {
     if (error.code === Code.Unavailable || error.code === Code.Unknown) {
-      return "The control plane did not answer. Check that innkeeper-core is running, then try again.";
+      return "Innkeeper did not answer. Try again in a moment. If that does not help, its server is down, or innkeeper-core does not run.";
     }
     return sentence(error.rawMessage);
   }

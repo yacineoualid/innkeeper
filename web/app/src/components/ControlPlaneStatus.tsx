@@ -3,18 +3,21 @@
 import { useQuery } from "@connectrpc/connect-query";
 import { SystemService } from "@innkeeper/api";
 
-/** One line that says whether the control plane answers, and its version. */
-export function ControlPlaneStatus() {
+/**
+ * One line that says whether the control plane answers, and its version. In
+ * brief, for customers, it says only whether Innkeeper answers.
+ */
+export function ControlPlaneStatus({ brief = false }: { brief?: boolean }) {
   const { data, error, isPending } = useQuery(SystemService.method.getVersion);
 
   let dot = "bg-line-strong";
-  let text = "Checking the control plane…";
+  let text = brief ? "Innkeeper" : "Checking the control plane…";
   if (error) {
     dot = "bg-danger";
-    text = "Control plane unreachable";
+    text = brief ? "Innkeeper does not answer" : "Control plane unreachable";
   } else if (!isPending && data) {
     dot = "bg-success";
-    text = `Control plane ${data.version} · ${data.platform}`;
+    if (!brief) text = `Control plane ${data.version} · ${data.platform}`;
   }
 
   return (
