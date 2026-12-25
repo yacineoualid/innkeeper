@@ -429,7 +429,7 @@ For the owner besides, whenever it suits:
    - the noisy-neighbour timings with more CPUs (ADR-0005), and the static-file races with at least 4 (ADR-0017), after which both can be accepted;
    - the edge spike (`spikes/edge`) with the two origins on the two servers (ADR-0006).
 3. **`cpmove` archives** (ADR-0018): reading real ones, from at least two cPanel versions, with an account that has every kind of item. That needs a cPanel server, not one of the two (see the open questions).
-4. **P2**, shared hosting on one server: [its plan](p2-plan.md) is accepted, and its first slice, updates from the console, is designed ([ADR-0033](adr/0033-updates-from-the-console.md), with three questions for the owner). The servers for its mail slices must be allowed to send mail, which some providers open only after a month.
+4. **P2**, shared hosting on one server: [its plan](p2-plan.md) is accepted, and its first slice, updates from the console, is designed ([ADR-0033](adr/0033-updates-from-the-console.md), decided by the owner) and being built. The servers for its mail slices must be allowed to send mail, which some providers open only after a month.
 
 ## Known limitations
 

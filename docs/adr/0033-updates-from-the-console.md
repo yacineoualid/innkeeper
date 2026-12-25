@@ -1,6 +1,6 @@
 # 0033. Updates from the console
 
-- **Status**: Proposed
+- **Status**: Proposed (decided by the owner on 2026-12-25, accepted with its merge)
 - **Date**: 2026-12-25
 
 ## Context
@@ -54,7 +54,7 @@ A [spike](../../spikes/updates/README.md) measured what was not known. On both s
 
 14. **No update without a click, for now** (Q1). An alpha's update may change how something works, and a person should be there. The alert and the email say when one matters.
 
-## Questions for the owner
+## Questions for the owner (decided as recommended, 2026-12-25)
 
 | | Question | Options | Recommended |
 |---|---|---|---|
