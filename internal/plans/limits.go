@@ -47,6 +47,10 @@ const (
 	DirectMail     Kind = "direct_mail"
 
 	DatabaseConnections Kind = "database_connections"
+
+	// Zones are domains whose DNS is here. They have no limit of their own: there
+	// may be as many as there may be domains (ADR-0036, decision 1).
+	Zones Kind = "zones"
 )
 
 // rule is what there is to know of a kind.
@@ -325,6 +329,12 @@ func Take(ctx context.Context, q *db.Queries, project uuid.UUID, more map[Kind]i
 			continue
 		}
 		return r.reached(most, has[r.kind])
+	}
+	if n := more[Zones]; n > 0 {
+		zones := uint64(rows[0].Zones) //nolint:gosec // a count
+		if most, limited := l.Most(Domains); limited && zones+uint64(n) > most {
+			return ruleOf(Domains).reached(most, zones)
+		}
 	}
 	return nil
 }

@@ -87,6 +87,8 @@ const (
 	RulePurpose_RULE_PURPOSE_PANEL RulePurpose = 3
 	// The other servers' agents.
 	RulePurpose_RULE_PURPOSE_SERVERS RulePurpose = 4
+	// The domains' DNS, on a name server with zones.
+	RulePurpose_RULE_PURPOSE_DNS RulePurpose = 5
 )
 
 // Enum value maps for RulePurpose.
@@ -97,6 +99,7 @@ var (
 		2: "RULE_PURPOSE_SITES",
 		3: "RULE_PURPOSE_PANEL",
 		4: "RULE_PURPOSE_SERVERS",
+		5: "RULE_PURPOSE_DNS",
 	}
 	RulePurpose_value = map[string]int32{
 		"RULE_PURPOSE_UNSPECIFIED": 0,
@@ -104,6 +107,7 @@ var (
 		"RULE_PURPOSE_SITES":       2,
 		"RULE_PURPOSE_PANEL":       3,
 		"RULE_PURPOSE_SERVERS":     4,
+		"RULE_PURPOSE_DNS":         5,
 	}
 )
 
@@ -1066,13 +1070,14 @@ const file_innkeeper_firewall_v1_firewall_proto_rawDesc = "" +
 	"\bProtocol\x12\x18\n" +
 	"\x14PROTOCOL_UNSPECIFIED\x10\x00\x12\x10\n" +
 	"\fPROTOCOL_TCP\x10\x01\x12\x10\n" +
-	"\fPROTOCOL_UDP\x10\x02*\x8b\x01\n" +
+	"\fPROTOCOL_UDP\x10\x02*\xa1\x01\n" +
 	"\vRulePurpose\x12\x1c\n" +
 	"\x18RULE_PURPOSE_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10RULE_PURPOSE_SSH\x10\x01\x12\x16\n" +
 	"\x12RULE_PURPOSE_SITES\x10\x02\x12\x16\n" +
 	"\x12RULE_PURPOSE_PANEL\x10\x03\x12\x18\n" +
-	"\x14RULE_PURPOSE_SERVERS\x10\x04*\xec\x01\n" +
+	"\x14RULE_PURPOSE_SERVERS\x10\x04\x12\x14\n" +
+	"\x10RULE_PURPOSE_DNS\x10\x05*\xec\x01\n" +
 	"\rFirewallState\x12\x1e\n" +
 	"\x1aFIREWALL_STATE_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17FIREWALL_STATE_APPLYING\x10\x01\x12\x15\n" +

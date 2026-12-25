@@ -26,6 +26,7 @@ var kinds = map[optionsv1.Names]string{
 	optionsv1.Names_NAMES_DATABASE_USER: "database_user",
 	optionsv1.Names_NAMES_SSH_KEY:       "ssh_key",
 	optionsv1.Names_NAMES_BACKUP:        "backup",
+	optionsv1.Names_NAMES_ZONE:          "zone",
 }
 
 // Service is the auth.Access of the installation.

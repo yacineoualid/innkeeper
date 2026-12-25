@@ -11,47 +11,40 @@ import (
 	"log/slog"
 	"maps"
 	"os"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
-	"time"
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
-	"github.com/yacineoualid/innkeeper/internal/agent/sysfile"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
 )
 
 const (
-	// outboundUnit loads the rules for what projects send out at boot, before
-	// the network and before anything of a project runs.
 	outboundUnit  = "innkeeper-outbound.service"
 	outboundTable = "innkeeper-outbound"
 	outboundFile  = "/etc/innkeeper/outbound.nft"
-	// outboundCheckEvery is how often the agent looks whether they are loaded.
-	outboundCheckEvery = 30 * time.Second
 )
 
 // outbound holds projects to their limits on what they send to other machines
 // (ADR-0035, decision 14): with rules of the kernel's firewall for the
 // project's user, as whom its containers' network programs run too. What a
 // project sends to the node itself, such as to its databases, is not limited.
-type outbound struct {
-	root string
-	log  *slog.Logger
-	run  func(ctx context.Context, name string, args ...string) error
-	out  func(ctx context.Context, name string, args ...string) (string, error)
+type outbound struct{ *nftRules }
 
-	mu sync.Mutex
+func newOutbound() *outbound {
+	return &outbound{&nftRules{
+		table: outboundTable, file: outboundFile, unit: outboundUnit, about: "what projects send to other machines", adr: "ADR-0035",
+		// Without a limit, only the count of what was sent is missing.
+		matters: func(rules string) bool { return strings.Contains(rules, " drop") || strings.Contains(rules, " reject") },
+		root:    "/", log: slog.Default(), run: run, out: output,
+	}}
 }
 
-func newOutbound() *outbound { return &outbound{root: "/", log: slog.Default(), run: run, out: output} }
-
-func (o *outbound) path(p string) string { return filepath.Join(o.root, p) }
-
-// outboundRules are the rules for accounts, or none without any.
+// outboundRules are the rules for accounts, or "" without any.
 func outboundRules(accounts []*agentv1.AccountSpec) string {
+	if len(accounts) == 0 {
+		return ""
+	}
 	var closed, few []string
 	speeds := map[uint32]uint64{}
 	for _, a := range accounts {
@@ -67,16 +60,7 @@ func outboundRules(accounts []*agentv1.AccountSpec) string {
 		}
 	}
 	var b strings.Builder
-	b.WriteString(`#!/usr/sbin/nft -f
-# Written by innkeeper-agent (ADR-0035): what projects send to other machines.
-# Changes here are overwritten.
-`)
-	fmt.Fprintf(&b, "table inet %[1]s\ndelete table inet %[1]s\n", outboundTable)
-	if len(accounts) == 0 {
-		return b.String()
-	}
 	uids := slices.Sorted(maps.Keys(speeds))
-	fmt.Fprintf(&b, "table inet %s {\n", outboundTable)
 	var elements []string
 	for _, id := range uids {
 		// What comes at once may be as much as a quarter of a second takes, so
@@ -108,28 +92,9 @@ func outboundRules(accounts []*agentv1.AccountSpec) string {
 	if len(uids) > 0 {
 		b.WriteString("\t\tlimit name meta skuid map @speeds counter drop\n")
 	}
-	fmt.Fprintf(&b, "\t\tmeta skuid %d-%d add @sent { meta skuid counter }\n\t}\n}\n", account.MinUID, account.MaxUID)
+	fmt.Fprintf(&b, "\t\tmeta skuid %d-%d add @sent { meta skuid counter }\n\t}\n", account.MinUID, account.MaxUID)
 	return b.String()
 }
-
-const outboundUnitFile = `# Written by innkeeper-agent (ADR-0035).
-[Unit]
-Description=Innkeeper: what projects send to other machines
-DefaultDependencies=no
-Conflicts=shutdown.target
-Before=network-pre.target shutdown.target
-Wants=network-pre.target
-After=nftables.service local-fs.target
-
-[Service]
-Type=oneshot
-RemainAfterExit=yes
-ExecStart=` + nftProgram + ` -f ` + outboundFile + `
-ExecReload=` + nftProgram + ` -f ` + outboundFile + `
-
-[Install]
-WantedBy=multi-user.target
-`
 
 // keep writes the rules for the accounts that are in objects, and loads them
 // unless they are loaded.
@@ -143,76 +108,7 @@ func (o *outbound) keep(ctx context.Context, objects []*agentv1.DesiredObject) e
 		accounts = append(accounts, a)
 	}
 	slices.SortFunc(accounts, func(a, b *agentv1.AccountSpec) int { return int(a.GetUid()) - int(b.GetUid()) })
-	rules := outboundRules(accounts)
-	none := len(accounts) == 0
-
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	if _, err := os.Stat(o.path(nftProgram)); err != nil {
-		if none || !strings.Contains(rules, " drop") && !strings.Contains(rules, " reject") {
-			return nil // without a limit, only the count of what was sent is missing
-		}
-		return errors.New("nftables is not installed: install the nftables package")
-	}
-	if _, err := os.Stat(o.path(outboundFile)); none && errors.Is(err, fs.ErrNotExist) {
-		return nil // nobody was ever here
-	}
-	changed, err := writeIfChanged(o.path(outboundFile), []byte(rules))
-	if err != nil {
-		return err
-	}
-	// systemd reads the unit at the next boot; until then the agent loads the
-	// rules itself.
-	if _, err := writeIfChanged(o.path(filepath.Join(unitDir, outboundUnit)), []byte(outboundUnitFile)); err != nil {
-		return err
-	}
-	link := o.path(filepath.Join(unitDir, "multi-user.target.wants", outboundUnit))
-	if _, err := os.Lstat(link); err != nil {
-		if err := sysfile.MkdirAll(filepath.Dir(link)); err != nil {
-			return err
-		}
-		if err := os.Symlink(filepath.Join(unitDir, outboundUnit), link); err != nil {
-			return err
-		}
-	}
-	if !changed && (none || o.loaded(ctx)) {
-		return nil
-	}
-	if err := o.run(ctx, nftProgram, "-f", outboundFile); err != nil {
-		// The next try writes and loads them again.
-		_ = os.Remove(o.path(outboundFile))
-		return fmt.Errorf("load the rules for what projects send: %w", err)
-	}
-	return nil
-}
-
-func (o *outbound) loaded(ctx context.Context) bool {
-	_, err := o.out(ctx, nftProgram, "list", "table", "inet", outboundTable)
-	return err == nil
-}
-
-// background loads the rules again if they are gone, as when nftables's own
-// service empties the rule set.
-func (o *outbound) background(ctx context.Context) {
-	for {
-		if sleep(ctx, outboundCheckEvery); ctx.Err() != nil {
-			return
-		}
-		o.check(ctx)
-	}
-}
-
-func (o *outbound) check(ctx context.Context) {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	b, err := os.ReadFile(o.path(outboundFile))
-	if err != nil || !strings.Contains(string(b), "chain out") || o.loaded(ctx) {
-		return
-	}
-	o.log.Warn("the rules for what projects send were gone; loading them again")
-	if err := o.run(ctx, nftProgram, "-f", outboundFile); err != nil {
-		o.log.Error("cannot load the rules for what projects send", "error", err)
-	}
+	return o.nftRules.keep(ctx, outboundRules(accounts))
 }
 
 // sent returns how many bytes each account has sent to other machines since the

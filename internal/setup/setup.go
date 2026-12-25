@@ -123,6 +123,23 @@ func PublicAddresses(ctx context.Context, q *db.Queries) (ipv4, ipv6 string, err
 	return a.GetIdentity().GetPublicIpv4(), a.GetIdentity().GetPublicIpv6(), nil
 }
 
+// NameServers returns the names of the installation's own name servers, for the
+// domains whose DNS is here (ADR-0036); none if it has none.
+func NameServers(ctx context.Context, q *db.Queries) ([]string, error) {
+	row, err := q.GetInstallation(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("read the setup answers: %w", err)
+	}
+	a, err := readAnswers(row.Answers)
+	if err != nil {
+		return nil, fmt.Errorf("read the setup answers: %w", err)
+	}
+	if a.GetIdentity().GetNameservers() != setupv1.Nameservers_NAMESERVERS_OWN {
+		return nil, nil
+	}
+	return a.GetIdentity().GetNameserverNames(), nil
+}
+
 // BackupAnswers returns the stored answers on backups; never nil.
 func BackupAnswers(ctx context.Context, q *db.Queries) (*setupv1.Backups, error) {
 	row, err := q.GetInstallation(ctx)

@@ -684,7 +684,7 @@ func (h siteHandler) insertDomains(ctx context.Context, q *db.Queries, a db.Host
 		if h.s.cfg.panels(d.name) {
 			return connect.NewError(connect.CodeInvalidArgument, d.name+" belongs to Innkeeper's own address, "+h.s.cfg.PanelHost+": choose another domain")
 		}
-		if err := h.s.mayHaveDomain(ctx, q, a, d.name, besideOthers); err != nil {
+		if err := h.s.mayHaveDomain(ctx, q, a, d.name, besideOthers, false); err != nil {
 			return err
 		}
 		var to *string

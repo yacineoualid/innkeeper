@@ -70,6 +70,8 @@ enum ServerService {
   SERVER_SERVICE_MARIADB = 3;
   // The projects' PostgreSQL, not the control plane's.
   SERVER_SERVICE_POSTGRESQL = 4;
+  // PowerDNS, which answers for the projects' domains.
+  SERVER_SERVICE_NAME_SERVER = 5;
 }
 
 // NodeStatus says whether the control plane hears from a node.

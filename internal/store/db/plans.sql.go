@@ -639,6 +639,7 @@ SELECT a.id AS account_id, a.name,
     (SELECT count(*) FROM sites s WHERE s.account_id = a.id AND s.removed_at IS NULL) AS sites,
     (SELECT count(*) FROM site_domains d JOIN sites s ON s.id = d.site_id
         WHERE s.account_id = a.id AND s.removed_at IS NULL AND d.redirect_to IS NULL) AS domains,
+    (SELECT count(*) FROM zones z WHERE z.account_id = a.id AND z.removed_at IS NULL) AS zones,
     (SELECT count(*) FROM databases d WHERE d.account_id = a.id AND d.removed_at IS NULL) AS databases,
     (SELECT count(*) FROM processes p WHERE p.account_id = a.id AND p.removed_at IS NULL AND p.kind <> 'scheduled') AS apps,
     (SELECT count(*) FROM processes p WHERE p.account_id = a.id AND p.removed_at IS NULL AND p.kind = 'scheduled') AS jobs,
@@ -656,6 +657,7 @@ type UsedByProjectsRow struct {
 	Name          string
 	Sites         int64
 	Domains       int64
+	Zones         int64
 	Databases     int64
 	Apps          int64
 	Jobs          int64
@@ -680,6 +682,7 @@ func (q *Queries) UsedByProjects(ctx context.Context, accountIds []uuid.UUID) ([
 			&i.Name,
 			&i.Sites,
 			&i.Domains,
+			&i.Zones,
 			&i.Databases,
 			&i.Apps,
 			&i.Jobs,

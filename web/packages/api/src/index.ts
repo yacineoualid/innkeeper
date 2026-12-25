@@ -19,6 +19,7 @@ export * from "./gen/innkeeper/hosting/v1/sites_pb.ts";
 export * from "./gen/innkeeper/hosting/v1/ssh_pb.ts";
 export * from "./gen/innkeeper/hosting/v1/terminal_pb.ts";
 export * from "./gen/innkeeper/hosting/v1/wordpress_pb.ts";
+export * from "./gen/innkeeper/hosting/v1/zones_pb.ts";
 export * from "./gen/innkeeper/identity/v1/account_pb.ts";
 export * from "./gen/innkeeper/identity/v1/identity_pb.ts";
 export * from "./gen/innkeeper/identity/v1/invitation_pb.ts";

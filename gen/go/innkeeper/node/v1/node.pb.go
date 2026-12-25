@@ -114,6 +114,8 @@ const (
 	ServerService_SERVER_SERVICE_MARIADB    ServerService = 3
 	// The projects' PostgreSQL, not the control plane's.
 	ServerService_SERVER_SERVICE_POSTGRESQL ServerService = 4
+	// PowerDNS, which answers for the projects' domains.
+	ServerService_SERVER_SERVICE_NAME_SERVER ServerService = 5
 )
 
 // Enum value maps for ServerService.
@@ -124,6 +126,7 @@ var (
 		2: "SERVER_SERVICE_WEB_SERVER",
 		3: "SERVER_SERVICE_MARIADB",
 		4: "SERVER_SERVICE_POSTGRESQL",
+		5: "SERVER_SERVICE_NAME_SERVER",
 	}
 	ServerService_value = map[string]int32{
 		"SERVER_SERVICE_UNSPECIFIED": 0,
@@ -131,6 +134,7 @@ var (
 		"SERVER_SERVICE_WEB_SERVER":  2,
 		"SERVER_SERVICE_MARIADB":     3,
 		"SERVER_SERVICE_POSTGRESQL":  4,
+		"SERVER_SERVICE_NAME_SERVER": 5,
 	}
 )
 
@@ -1451,13 +1455,14 @@ const file_innkeeper_node_v1_node_proto_rawDesc = "" +
 	"\x10NODE_ROLE_BACKUP\x10\t\x12\x13\n" +
 	"\x0fNODE_ROLE_BUILD\x10\n" +
 	"\x12\x15\n" +
-	"\x11NODE_ROLE_GATEWAY\x10\v*\xa2\x01\n" +
+	"\x11NODE_ROLE_GATEWAY\x10\v*\xc2\x01\n" +
 	"\rServerService\x12\x1e\n" +
 	"\x1aSERVER_SERVICE_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13SERVER_SERVICE_EDGE\x10\x01\x12\x1d\n" +
 	"\x19SERVER_SERVICE_WEB_SERVER\x10\x02\x12\x1a\n" +
 	"\x16SERVER_SERVICE_MARIADB\x10\x03\x12\x1d\n" +
-	"\x19SERVER_SERVICE_POSTGRESQL\x10\x04*\x8c\x01\n" +
+	"\x19SERVER_SERVICE_POSTGRESQL\x10\x04\x12\x1e\n" +
+	"\x1aSERVER_SERVICE_NAME_SERVER\x10\x05*\x8c\x01\n" +
 	"\n" +
 	"NodeStatus\x12\x1b\n" +
 	"\x17NODE_STATUS_UNSPECIFIED\x10\x00\x12\x16\n" +

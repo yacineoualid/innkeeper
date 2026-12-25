@@ -194,6 +194,14 @@ func (s *Service) RemoveProject(ctx context.Context, tx pgx.Tx, q *db.Queries, i
 	if err := publishAll(ctx, s.events, tx, changed(EventSiteChanged, siteIDs)); err != nil {
 		return err
 	}
+	// So do its zones (ADR-0036).
+	zones, err := q.RemoveAccountZones(ctx, db.RemoveAccountZonesParams{AccountID: id, Now: now})
+	if err != nil {
+		return err
+	}
+	if err := publishAll(ctx, s.events, tx, changed(EventZoneChanged, zones)); err != nil {
+		return err
+	}
 	// Its databases and their users are dropped too (ADR-0023).
 	if err := s.removeAccountDatabases(ctx, tx, q, id, now); err != nil {
 		return err
@@ -290,6 +298,18 @@ func (s *Service) ReviveProject(ctx context.Context, tx pgx.Tx, q *db.Queries, g
 	}
 	if leftOut, err = s.domainsAgain(ctx, q, a.ID, names); err != nil {
 		return a, nil, err
+	}
+	zones, err := q.ReviveZones(ctx, db.ReviveZonesParams{AccountID: a.ID, RemovedAt: at, Serial: serialAt(now), Now: now})
+	if err != nil {
+		return a, nil, err
+	}
+	events = append(events, changed(EventZoneChanged, zones)...)
+	missing, err := q.ZonesLeftOut(ctx, db.ZonesLeftOutParams{AccountID: a.ID, RemovedAt: at})
+	if err != nil {
+		return a, nil, err
+	}
+	for _, name := range missing {
+		leftOut = append(leftOut, "The DNS of "+name+" stays as it is: somebody else has it here now.")
 	}
 	return a, leftOut, publishAll(ctx, s.events, tx, events)
 }

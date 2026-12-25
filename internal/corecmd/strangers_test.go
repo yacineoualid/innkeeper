@@ -68,7 +68,7 @@ func namesOf(fd protoreflect.FieldDescriptor) optionsv1.Names {
 var scoped = []optionsv1.Names{
 	optionsv1.Names_NAMES_PROJECT, optionsv1.Names_NAMES_SITE, optionsv1.Names_NAMES_PROCESS, optionsv1.Names_NAMES_CONTAINER_APP,
 	optionsv1.Names_NAMES_DATABASE, optionsv1.Names_NAMES_DATABASE_USER, optionsv1.Names_NAMES_SSH_KEY, optionsv1.Names_NAMES_BACKUP,
-	optionsv1.Names_NAMES_CUSTOMER, optionsv1.Names_NAMES_INVITATION,
+	optionsv1.Names_NAMES_CUSTOMER, optionsv1.Names_NAMES_INVITATION, optionsv1.Names_NAMES_ZONE,
 }
 
 // about reports whether a method is about a project or something in one, or
@@ -235,6 +235,9 @@ func (h *hotel) project(name string, node, customer, place uuid.UUID) things {
 		optionsv1.Names_NAMES_BACKUP: h.one(`INSERT INTO backups (account_id, repository_id, kind, state, snapshot, created_at, started_at, ended_at)
 			VALUES ($1, $2, 'manual', 'succeeded', 'abc', now(), now(), now()) RETURNING id`, p, repository).String(),
 	}
+	z := h.one(`INSERT INTO zones (account_id, name, serial, created_at, updated_at) VALUES ($1, $2, 1, now(), now()) RETURNING id`, p, name+".example")
+	h.one(`INSERT INTO zone_versions (zone_id, number, records, added, removed, created_at) VALUES ($1, 1, '[]', 0, 0, now()) RETURNING zone_id`, z)
+	t[optionsv1.Names_NAMES_ZONE] = z.String()
 	h.one(`INSERT INTO alerts (kind, subject, node_id, account_id, grave, summary, began_at) VALUES ('project', $1, $2, $3, true, 'it is full', now()) RETURNING id`, name, node, p)
 	return t
 }
@@ -424,7 +427,7 @@ func TestStrangers(t *testing.T) {
 		}
 	}
 	// The numbers only grow: a method that is skipped by mistake shows here.
-	if about < 94 || others < 7 || staffs < 56 {
+	if about < 101 || others < 7 || staffs < 56 {
 		t.Errorf("only %d methods about projects, %d others and %d for staff were tried", about, others, staffs)
 	}
 	t.Logf("%d methods about projects, %d others, %d for staff", about, others, staffs)

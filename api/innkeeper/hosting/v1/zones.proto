@@ -1,0 +1,189 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.hosting.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+
+// ZoneService is about the domains whose DNS the installation answers for
+// (ADR-0036). A zone is a domain with all its records. Each save is a version of
+// it, and any of the last 100 can be made the newest again.
+service ZoneService {
+  // ListZones returns a project's zones, by name.
+  rpc ListZones(ListZonesRequest) returns (ListZonesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
+  // GetZone returns a zone with its records.
+  rpc GetZone(GetZoneRequest) returns (GetZoneResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
+  // CreateZone adds a zone. FailedPrecondition if somebody else has the domain,
+  // or if it leads here already and never was the caller's: then staff add it.
+  rpc CreateZone(CreateZoneRequest) returns (CreateZoneResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // SaveRecords replaces all of a zone's records. InvalidArgument has a
+  // RecordProblems with what is wrong. Aborted if somebody else saved
+  // meanwhile.
+  rpc SaveRecords(SaveRecordsRequest) returns (SaveRecordsResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // ListZoneVersions returns the versions that are kept, the newest first.
+  rpc ListZoneVersions(ListZoneVersionsRequest) returns (ListZoneVersionsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
+  // GetZoneVersion returns the records of a version.
+  rpc GetZoneVersion(GetZoneVersionRequest) returns (GetZoneVersionResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
+  // RemoveZone removes a zone. While the domain leads here, nobody else can add
+  // it for 30 days.
+  rpc RemoveZone(RemoveZoneRequest) returns (RemoveZoneResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+}
+
+// ZoneState says how far the name servers got with a zone.
+enum ZoneState {
+  ZONE_STATE_UNSPECIFIED = 0;
+  // The newest version is on its way to a name server.
+  ZONE_STATE_APPLYING = 1;
+  // All name servers have the newest version.
+  ZONE_STATE_READY = 2;
+  // A name server could not take it. It tries again every minute.
+  ZONE_STATE_FAILED = 3;
+}
+
+// Zone is a domain whose DNS is here.
+message Zone {
+  string id = 1;
+  string project_id = 2;
+  // Such as example.com.
+  string name = 3;
+  // The newest version's number; the first is 1.
+  uint32 version = 4;
+  // How many records it has.
+  uint32 records = 5;
+  ZoneState state = 6;
+  // Why, when it failed. It is about the server, so for the staff.
+  string message = 7 [(innkeeper.options.v1.staff_only) = true];
+  google.protobuf.Timestamp created_at = 8;
+  google.protobuf.Timestamp updated_at = 9;
+}
+
+// Record is one record of a zone.
+message Record {
+  // Relative to the domain, such as "www", or "@" for the domain itself. With a
+  // dot at its end, it is a whole name.
+  string name = 1;
+  // Such as "A" or "MX".
+  string type = 2;
+  // For how long others may remember it, in seconds; 0 for an hour.
+  uint32 ttl = 3;
+  // As in zone files, such as "10 mail.example.com.". Names in it are whole
+  // ones, with or without a dot at their end. A TXT record's is the plain text.
+  string data = 4;
+}
+
+// RecordProblems is the detail of an error about records.
+message RecordProblems {
+  repeated RecordProblem problems = 1;
+}
+
+message RecordProblem {
+  // The record's place in the request, from 0.
+  uint32 index = 1;
+  string message = 2;
+}
+
+// ZoneVersion is a zone as somebody saved it.
+message ZoneVersion {
+  uint32 number = 1;
+  google.protobuf.Timestamp created_at = 2;
+  // Who saved it; empty for Innkeeper itself.
+  string by = 3;
+  // How many records are in it, and how many it added to the one before and took
+  // away.
+  uint32 records = 4;
+  uint32 added = 5;
+  uint32 removed = 6;
+  // The version that it brought back, or 0.
+  uint32 of = 7;
+}
+
+message ListZonesRequest {
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+}
+
+message ListZonesResponse {
+  repeated Zone zones = 1;
+  // The names of the installation's name servers, which a domain's owner enters
+  // at the registrar. Without any, there can be no zones.
+  repeated string name_servers = 2;
+}
+
+message GetZoneRequest {
+  string zone_id = 1 [(innkeeper.options.v1.names) = NAMES_ZONE];
+}
+
+message GetZoneResponse {
+  Zone zone = 1;
+  repeated Record records = 2;
+}
+
+message CreateZoneRequest {
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+  string name = 2;
+  repeated Record records = 3;
+  // Staff add it although somebody else has a name above or below it, or the
+  // domain itself.
+  bool beside_others = 4;
+}
+
+message CreateZoneResponse {
+  Zone zone = 1;
+}
+
+message SaveRecordsRequest {
+  string zone_id = 1 [(innkeeper.options.v1.names) = NAMES_ZONE];
+  // The version that the records were changed from.
+  uint32 version = 2;
+  // All of them.
+  repeated Record records = 3;
+  // The version whose records these are, if one is brought back.
+  uint32 of = 4;
+}
+
+message SaveRecordsResponse {
+  Zone zone = 1;
+}
+
+message ListZoneVersionsRequest {
+  string zone_id = 1 [(innkeeper.options.v1.names) = NAMES_ZONE];
+}
+
+message ListZoneVersionsResponse {
+  repeated ZoneVersion versions = 1;
+}
+
+message GetZoneVersionRequest {
+  string zone_id = 1 [(innkeeper.options.v1.names) = NAMES_ZONE];
+  uint32 number = 2;
+}
+
+message GetZoneVersionResponse {
+  repeated Record records = 1;
+}
+
+message RemoveZoneRequest {
+  string zone_id = 1 [(innkeeper.options.v1.names) = NAMES_ZONE];
+}
+
+message RemoveZoneResponse {}

@@ -28,6 +28,7 @@ func TestOutboundRules(t *testing.T) {
 		limited("carl", 100002, &agentv1.AccountLimits{NoDirectMail: true}).GetAccount(),
 		limited("dora", 100003, &agentv1.AccountLimits{}).GetAccount(),
 	})
+	rules = newOutbound().text(rules)
 	const want = `table inet innkeeper-outbound
 delete table inet innkeeper-outbound
 table inet innkeeper-outbound {
@@ -51,7 +52,7 @@ table inet innkeeper-outbound {
 	if _, got, _ := strings.Cut(rules, "overwritten.\n"); got != want {
 		t.Errorf("rules\n%s\nwant\n%s", got, want)
 	}
-	if got := outboundRules(nil); strings.Contains(got, "chain") || !strings.Contains(got, "delete table") {
+	if got := newOutbound().text(outboundRules(nil)); strings.Contains(got, "chain") || !strings.Contains(got, "delete table") {
 		t.Errorf("for nobody:\n%s", got)
 	}
 	// The kernel's own program reads them, where this may run it.
@@ -68,7 +69,8 @@ table inet innkeeper-outbound {
 }
 
 func TestOutboundKeep(t *testing.T) {
-	o := &outbound{root: t.TempDir(), log: slog.New(slog.DiscardHandler)}
+	o := newOutbound()
+	o.root, o.log = t.TempDir(), slog.New(slog.DiscardHandler)
 	loaded, loads := false, 0
 	var refuse error
 	o.run = func(_ context.Context, name string, args ...string) error {
@@ -174,7 +176,8 @@ func TestParseSent(t *testing.T) {
 // and other limits on PHP have its sites applied again.
 func TestAccountOutbound(t *testing.T) {
 	a, _, _, _ := testAccounts(t)
-	a.outbound = &outbound{root: a.root, log: slog.New(slog.DiscardHandler)}
+	a.outbound = newOutbound()
+	a.outbound.root, a.outbound.log = a.root, slog.New(slog.DiscardHandler)
 	loads := 0
 	a.outbound.run = func(context.Context, string, ...string) error { loads++; return nil }
 	a.outbound.out = func(context.Context, string, ...string) (string, error) { return "", nil }
