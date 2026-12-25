@@ -78,6 +78,9 @@ type Status struct {
 	CachedPages int   `json:"cached_pages"`
 	CacheBytes  int64 `json:"cache_bytes"`
 	CacheLimit  int64 `json:"cache_limit"`
+	// Refused counts the visitors who read that a site is busy, as they found
+	// no place with Apache in time.
+	Refused int64 `json:"requests_refused"`
 }
 
 // Route says what the edge does with a host's requests: one of
@@ -111,6 +114,10 @@ type Route struct {
 	// Cache keeps the pages of a host with a Backend for its visitors
 	// (ADR-0032); nil for none.
 	Cache *Cache `json:"cache,omitempty"`
+	// Places, with Backend, is how many requests may ask the backend at once;
+	// others wait for a moment (ADR-0035, decision 11). Nil for any number, as
+	// for an app, which nobody shares.
+	Places *Places `json:"places,omitempty"`
 }
 
 // MaxCacheSeconds is the longest time that a page is kept.
@@ -128,6 +135,13 @@ type Cache struct {
 	Account uint32 `json:"account"`
 }
 
+// Places are a project's places with a backend that all projects share.
+type Places struct {
+	// Project names whose they are: all its hosts have them together.
+	Project string `json:"project"`
+	Most    int    `json:"most"`
+}
+
 // PathRoute sends the requests whose path is Prefix, or starts with Prefix
 // and a slash, to Backend, with their path as it is. The longest prefix
 // that matches wins, before the host's own route.
@@ -140,14 +154,15 @@ type PathRoute struct {
 // Equal reports whether two routes say the same, owners by their value.
 func (r Route) Equal(o Route) bool {
 	return r.Host == o.Host && r.Backend == o.Backend && sameOwner(r.Owner, o.Owner) && r.Home == o.Home &&
-		r.Root == o.Root && r.Redirect == o.Redirect && r.Lock == o.Lock && r.FreeSignIns == o.FreeSignIns && sameCache(r.Cache, o.Cache) && slices.EqualFunc(r.Paths, o.Paths, func(a, b PathRoute) bool {
+		r.Root == o.Root && r.Redirect == o.Redirect && r.Lock == o.Lock && r.FreeSignIns == o.FreeSignIns && sameCache(r.Cache, o.Cache) && samePlaces(r.Places, o.Places) && slices.EqualFunc(r.Paths, o.Paths, func(a, b PathRoute) bool {
 		return a.Prefix == b.Prefix && a.Backend == b.Backend && sameOwner(a.Owner, b.Owner)
 	})
 }
 
 func sameOwner(a, b *uint32) bool { return (a == nil) == (b == nil) && (a == nil || *a == *b) }
 
-func sameCache(a, b *Cache) bool { return (a == nil) == (b == nil) && (a == nil || *a == *b) }
+func sameCache(a, b *Cache) bool   { return (a == nil) == (b == nil) && (a == nil || *a == *b) }
+func samePlaces(a, b *Places) bool { return (a == nil) == (b == nil) && (a == nil || *a == *b) }
 
 // Certificate is a certificate the edge holds.
 type Certificate struct {
