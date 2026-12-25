@@ -4,6 +4,7 @@ package postgres
 
 import (
 	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -17,7 +18,10 @@ import (
 
 var bg = context.Background()
 
-type fakeRunner struct{ cmds []string }
+type fakeRunner struct {
+	cmds []string
+	fail map[string]error // by a prefix of the command
+}
 
 func (f *fakeRunner) Run(_ context.Context, env []string, name string, args ...string) error {
 	cmd := strings.Join(append([]string{name}, args...), " ")
@@ -25,6 +29,11 @@ func (f *fakeRunner) Run(_ context.Context, env []string, name string, args ...s
 		cmd = strings.Join(env, " ") + " " + cmd
 	}
 	f.cmds = append(f.cmds, cmd)
+	for prefix, err := range f.fail {
+		if strings.HasPrefix(cmd, prefix) {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -418,5 +427,19 @@ func TestLiveTemporaryUsers(t *testing.T) {
 	if rows, err := sess.Query(bg, "SELECT tableowner FROM pg_tables WHERE tablename IN ('t', 'own') ORDER BY tablename"); err != nil ||
 		len(rows) != 2 || rows[0][0] != "iktalice_shop" || rows[1][0] != "iktalice_shop" {
 		t.Errorf("owners: %v, %v", rows, err)
+	}
+}
+
+// TestEnsureAfterAFailure: settings that a try which failed had written are
+// taken up by the next one.
+func TestEnsureAfterAFailure(t *testing.T) {
+	run, sess := &fakeRunner{fail: map[string]error{"systemctl enable": errors.New("it is busy")}}, &fakeSessions{}
+	s := &Server{Root: t.TempDir(), OS: OS{ID: "ubuntu", VersionID: "24.04", Codename: "noble"}, Run: run, Connect: sess.connect}
+	if err := s.Ensure(bg); err == nil {
+		t.Fatal("the failure is lost")
+	}
+	run.fail = nil
+	if err := s.Ensure(bg); err != nil || run.index("systemctl restart postgresql@16-sites.service") < 0 {
+		t.Errorf("%v: PostgreSQL runs with its old settings: %q", err, run.cmds)
 	}
 }
