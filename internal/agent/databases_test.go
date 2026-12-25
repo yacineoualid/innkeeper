@@ -38,6 +38,19 @@ type fakeEngine struct {
 	// data is what is in each database, as far as restores go.
 	data map[string]string
 	load func(db string) error
+	// watcher looks at its connections; nil for a server that does not answer.
+	watcher database.Watcher
+	watches int
+}
+
+func (f *fakeEngine) Unit() string { return "db.service" }
+
+func (f *fakeEngine) Watch(context.Context) (database.Watcher, error) {
+	f.watches++
+	if f.watcher == nil {
+		return nil, errors.New("it does not answer")
+	}
+	return f.watcher, nil
 }
 
 func (f *fakeEngine) EndSessions(_ context.Context, name string) error {

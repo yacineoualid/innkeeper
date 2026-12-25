@@ -1610,6 +1610,9 @@ message AccountLimits {
   bool no_direct_mail = 9;
   // At most 100 new connections a second to other machines, once there were 200.
   bool few_new_connections = 10;
+  // Connections to MariaDB, and as many to PostgreSQL, of all its database users
+  // together; 0 for no limit but each user's own.
+  uint32 database_connections = 11;
 }
 
 // Welcome answers the hello.

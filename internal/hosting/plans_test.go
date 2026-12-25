@@ -98,7 +98,7 @@ func TestPlans(t *testing.T) {
 	node := h.addNode("main", time.Second, "web").String()
 	p := h.svc.plans
 	small := h.plan(" Small \n one ", most(kindDisk, 10<<30), most(kindSites, 1), most(kindDomains, 5), most(kindContainers, 0))
-	if small.GetName() != "Small one" || len(small.GetLimits()) != 16 || small.GetProjects() != 0 {
+	if small.GetName() != "Small one" || len(small.GetLimits()) != 17 || small.GetProjects() != 0 {
 		t.Errorf("plan %v", small)
 	}
 	if _, err := p.CreatePlan(h.owner, &planv1.CreatePlanRequest{Name: "small ONE", Limits: basic()}); connect.CodeOf(err) != connect.CodeAlreadyExists {

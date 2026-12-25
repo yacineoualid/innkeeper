@@ -285,7 +285,8 @@ func accountSpec(ctx context.Context, q *db.Queries, a db.HostingAccount) (*agen
 			DiskBytesPerSecond:      n(plans.DiskSpeed),
 			DiskOperationsPerSecond: uint32(n(plans.DiskOperations)), //nolint:gosec // checked against its range
 			NetworkBitsPerSecond:    n(plans.NetworkSpeed),
-			PhpRequests:             uint32(n(plans.PHPRequests)), //nolint:gosec // as above
+			PhpRequests:             uint32(n(plans.PHPRequests)),         //nolint:gosec // as above
+			DatabaseConnections:     uint32(n(plans.DatabaseConnections)), //nolint:gosec // as above
 			NoDirectMail:            !may.Allows(plans.DirectMail),
 			// What goes with every plan: nobody attacks others from here, or fills
 			// the kernel's table of connections, which all share.
