@@ -139,6 +139,7 @@ func siteMessage(r db.ListSitesRow, domains []db.SiteDomain, ipv4, ipv6 string) 
 		DocumentRoot: site.DocumentRoot(r.AccountName, r.Name),
 		State:        hostingv1.SiteState_SITE_STATE_WAITING,
 		Locked:       r.LockSha256 != nil,
+		CacheSeconds: uint32(r.CacheSeconds), //nolint:gosec // 0 to 3600, checked by the database
 		CreatedAt:    timestamppb.New(r.CreatedAt),
 		PhpVersion:   r.PhpVersion,
 		PhpSettings: &hostingv1.PhpSettings{
@@ -763,6 +764,9 @@ func (s *Service) syncSite(ctx context.Context, e jobs.Event) error {
 			spec := &agentv1.SiteSpec{
 				Account: st.AccountName, Uid: uint32(st.Uid), Name: st.Name, Kind: st.Kind, //nolint:gosec // UIDs are in the account range
 				DocumentRoot: site.DocumentRoot(st.AccountName, st.Name), LockSha256: st.LockSha256, Unwatched: !st.Watched, UnlimitedSignIns: !st.SignInsLimited,
+			}
+			if st.Kind != site.KindStatic {
+				spec.PageCacheSeconds = uint32(st.CacheSeconds) //nolint:gosec // 0 to 3600
 			}
 			if st.Kind == site.KindApp {
 				spec.AppPort = serverPort(st.AppPort, st.ContainerAppPort)

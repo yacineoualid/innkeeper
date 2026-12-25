@@ -417,6 +417,11 @@ For the owner besides, whenever it suits:
   - The exit check turns disk limits on in the console, restarts the server from there, and has PHP, the cage and containers stop at a project's limit. It passes on GitHub's machines with Ubuntu 24.04 and AlmaLinux 9 (2026-12-24), in 3.5 minutes on each.
 - P1 slice 13, first pull request: **a design that changes the slice** ([ADR-0032](adr/0032-fast-sites.md), its three questions decided by the owner on 2026-12-24 as recommended). It was to bring NGINX as the faster web server for PHP. Measured with a real WordPress, NGINX is no faster than Apache, as PHP does the work. A page cache is, by a factor of 50 to 1,000. The design puts one into the edge, with compression, which the edge does not do yet.
 - P1 slice 13, second pull request: **the edge compresses text for every site**, with Zstandard or gzip. A static site's style sheet of 143 KB is 22 KB now. For PHP sites the edge does it in Apache's place, three times as fast. What another site makes a visitor's browser ask for stays plain, so that lengths tell nothing.
+- P1 slice 13, third pull request: **the edge keeps the pages of busy sites** ([guide](admin/page-cache.md)). It is turned on for a PHP or App site, for 10 seconds to an hour, and is off for new ones.
+  - Measured with a real WordPress in Claude's container: 51,467 home pages a second instead of 57, each in a millisecond instead of 276.
+  - It keeps only what is the same for everybody, and asks for that itself, so nobody can fill it with a trick.
+  - A new page is fetched before the old one's time is over. If the site fails, visitors get the last page that worked, for up to an hour.
+  - Updates, restores, builds and restarts empty it, and a button does. WordPress will do so by itself with the next pull request.
 
 ## Next
 

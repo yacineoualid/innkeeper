@@ -37,6 +37,13 @@ What it shows:
 | Edge, Apache: style sheet, compressed by the edge | 4,138 | 14 ms | 21,796 bytes |
 | Edge alone (a static site): style sheet | 6,234 | 10 ms | 21,821 bytes |
 
+**With the edge's own page cache** (the third pull request; 64 visitors at once, 3 seconds each, the same day):
+
+| What | A second | Median | One answer |
+|---|---|---|---|
+| Edge with its page cache, Apache: home page | 51,467 | 1.0 ms | 17,096 bytes |
+| Edge with its page cache, Apache: style sheet | 48,032 | 1.1 ms | 20,522 bytes |
+
 What WordPress says of its answers, which a cache must heed: for somebody who is signed in, and for the sign-in page and "not found", `Cache-Control: no-cache, must-revalidate, max-age=0, no-store, private`. For everybody else nothing, and no cookie.
 
 Not measured: a shop, a large database, many sites, a real network, and AlmaLinux.

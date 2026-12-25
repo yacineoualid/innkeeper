@@ -21,6 +21,10 @@ It serves static sites ([ADR-0020](../adr/0020-sites-and-the-edge-routing-table.
 
   You may see one plain answer where you expected a compressed one: whoever has a cookie of the site gets those when *another* site makes their browser ask. Otherwise the length of an answer could tell that other site what is in it.
 
+## Keeping pages for the next visitors
+
+The edge can keep a site's pages and give them to the next visitors, without the site's work. This makes a busy site much faster. See [the page cache](page-cache.md).
+
 ## Closing a site to visitors
 
 A site can be closed to visitors ([ADR-0027](../adr/0027-app-catalogue-and-wordpress.md), decision 4). A new app of the [catalogue](app-catalogue.md) is from the start; any other site with **Close to visitors**, in the project's **Sites** section, for instance while you work on it.

@@ -8,7 +8,8 @@
 //     replaces the table and holds or releases a site;
 //   - http.handlers.innkeeper_route: finds the request's site, waits while
 //     the site is held, and picks its backend, by its path where the site
-//     has path routes;
+//     has path routes. It compresses text (compressor), and keeps the pages
+//     of sites that want it (package pagecache);
 //   - http.reverse_proxy.upstreams.innkeeper: hands that backend to Caddy's
 //     reverse proxy;
 //   - http.reverse_proxy.transport.innkeeper: Caddy's HTTP transport, which
@@ -35,6 +36,7 @@ import (
 	"time"
 
 	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
+	"github.com/yacineoualid/innkeeper/internal/edge/pagecache"
 )
 
 // Route says what the edge does with a host's requests (edgeapi.Route).
@@ -57,6 +59,8 @@ type site struct {
 	lock []byte
 	// freeSignIns leaves out the limit on failed sign-ins to WordPress.
 	freeSignIns bool
+	// cache keeps the site's pages; nil if it does not.
+	cache *edgeapi.Cache
 	// places are the project's places with the backend; nil for no limit.
 	places *edgeapi.Places
 	// hold is closed when the hold ends; nil when the site is not held.
@@ -111,7 +115,9 @@ type Table struct {
 	inflight sync.Map // host → *atomic.Int64, requests being proxied
 	traffic  traffic
 	signIns  *signIns
-	places   *places
+	// pages are the kept pages; nil in tests that need none.
+	pages  *pagecache.Cache
+	places *places
 }
 
 // NewTable returns an empty table.
@@ -181,6 +187,16 @@ func CheckRoutes(routes []Route) error {
 		if _, err := parseLock(r.Lock); err != nil {
 			return fmt.Errorf("edge: %s: %w", h, err)
 		}
+		if c := r.Cache; c != nil {
+			switch {
+			case r.Backend == "":
+				return fmt.Errorf("edge: %s has no backend whose pages could be kept", h)
+			case c.Seconds < 1 || c.Seconds > edgeapi.MaxCacheSeconds:
+				return fmt.Errorf("edge: %s keeps pages for %d seconds, not for 1 to %d", h, c.Seconds, edgeapi.MaxCacheSeconds)
+			case c.Site == "" || c.Account == 0:
+				return fmt.Errorf("edge: %s keeps pages of nobody's", h)
+			}
+		}
 		if r.Lock != "" && r.Redirect != "" {
 			return fmt.Errorf("edge: %s redirects, so it has no lock", h)
 		}
@@ -217,13 +233,21 @@ func (t *Table) Routes() []Route {
 	m := *t.sites.Load()
 	out := make([]Route, 0, len(m))
 	for h, s := range m {
-		out = append(out, Route{Host: h, Backend: s.backend, Owner: s.owner, Home: s.home, Root: s.root, Redirect: s.redirect, Paths: s.paths, Lock: hex.EncodeToString(s.lock), FreeSignIns: s.freeSignIns, Places: s.places})
+		out = append(out, s.route(h))
 	}
 	slices.SortFunc(out, func(a, b Route) int { return strings.Compare(a.Host, b.Host) })
 	return out
 }
 
-// Replace installs routes as the whole table. A held host stays held.
+func (s *site) route(host string) Route {
+	return Route{
+		Host: host, Backend: s.backend, Owner: s.owner, Home: s.home, Root: s.root, Redirect: s.redirect, Paths: s.paths,
+		Lock: hex.EncodeToString(s.lock), FreeSignIns: s.freeSignIns, Cache: s.cache, Places: s.places,
+	}
+}
+
+// Replace installs routes as the whole table. A held host stays held, and the
+// kept pages of one whose route is another now are forgotten.
 func (t *Table) Replace(routes []Route) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -231,7 +255,7 @@ func (t *Table) Replace(routes []Route) {
 	m, projects := make(map[string]*site, len(routes)), map[string]bool{}
 	for _, r := range routes {
 		h := normalise(r.Host)
-		s := &site{backend: r.Backend, owner: r.Owner, home: r.Home, root: r.Root, redirect: r.Redirect, freeSignIns: r.FreeSignIns, places: r.Places}
+		s := &site{backend: r.Backend, owner: r.Owner, home: r.Home, root: r.Root, redirect: r.Redirect, freeSignIns: r.FreeSignIns, cache: r.Cache, places: r.Places}
 		if r.Places != nil {
 			projects[r.Places.Project] = true
 		}
@@ -260,6 +284,21 @@ func (t *Table) Replace(routes []Route) {
 	t.sites.Store(&m)
 	t.traffic.keep(m)
 	t.places.keep(projects)
+	for h, o := range old {
+		if s := m[h]; o.cache != nil && (s == nil || !s.route(h).Equal(o.route(h))) {
+			t.pages.Empty(h)
+		}
+	}
+}
+
+// EmptyCache forgets the pages of the hosts whose cache is meant: of the whole
+// site, or with paths only those at and below them.
+func (t *Table) EmptyCache(meant func(*edgeapi.Cache) bool, paths ...string) {
+	for h, s := range *t.sites.Load() {
+		if s.cache != nil && meant(s.cache) {
+			t.pages.Empty(h, paths...)
+		}
+	}
 }
 
 // Hold makes new requests for host wait until Release.
@@ -284,6 +323,9 @@ func (t *Table) Release(host, backend string) error {
 		done, s.hold = s.hold, nil
 		return nil
 	})
+	if backend != "" {
+		t.pages.Empty(normalise(host))
+	}
 	if done != nil {
 		close(done)
 	}

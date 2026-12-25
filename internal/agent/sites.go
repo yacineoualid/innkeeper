@@ -18,6 +18,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"golang.org/x/sys/unix"
@@ -37,6 +38,8 @@ import (
 type SiteEdge interface {
 	Routes(ctx context.Context) ([]edgeapi.Route, error)
 	PutRoutes(ctx context.Context, routes []edgeapi.Route) error
+	EmptyCache(ctx context.Context, site string) error
+	EmptyAccountCache(ctx context.Context, account uint32) error
 }
 
 // Modes of a site's directories (ADR-0017, ADR-0020): the web servers'
@@ -71,6 +74,10 @@ type sites struct {
 	tools ToolsInstaller
 	// removed is told of each site that is removed; nil in some tests.
 	removed func(ctx context.Context, spec *agentv1.SiteSpec) error
+
+	mu sync.Mutex
+	// applied is the generation of each site that was applied last, by ID.
+	applied map[string]int64
 }
 
 // ToolsInstaller puts the database tools in place; *dbtools.Installer is
@@ -311,6 +318,8 @@ func siteOf(obj *agentv1.DesiredObject) (*agentv1.SiteSpec, *Result) {
 		return bad(fmt.Sprintf("PHP version %q is not one this agent knows", spec.GetPhp().GetVersion()))
 	case len(spec.GetLockSha256()) != 0 && len(spec.GetLockSha256()) != sha256.Size:
 		return bad("the lock of a closed site is not a SHA-256")
+	case spec.GetPageCacheSeconds() > edgeapi.MaxCacheSeconds:
+		return bad("the edge keeps pages for at most an hour")
 	case spec.GetDocumentRoot() != site.DocumentRoot(spec.GetAccount(), spec.GetName()):
 		return bad(fmt.Sprintf("document root %q is not the site's", spec.GetDocumentRoot()))
 	}
@@ -375,6 +384,7 @@ func (s *sites) Apply(ctx context.Context, obj *agentv1.DesiredObject) Result {
 	if r := s.publish(ctx); r != nil {
 		return *r
 	}
+	s.changed(ctx, obj)
 	if held {
 		return whileHeld(ready())
 	}
@@ -466,6 +476,9 @@ func (s *sites) routes() []edgeapi.Route {
 			}
 			if r.Redirect == "" {
 				r.Paths, r.Lock, r.FreeSignIns = paths, hex.EncodeToString(lock), spec.GetUnlimitedSignIns()
+			}
+			if n := spec.GetPageCacheSeconds(); n > 0 && r.Backend != "" {
+				r.Cache = &edgeapi.Cache{Seconds: int(n), Site: o.GetId(), Account: owner}
 			}
 			out = append(out, r)
 		}
@@ -660,7 +673,10 @@ func placeholder(spec *agentv1.SiteSpec) string {
 const maxLogRead = 256 << 10
 
 // answer answers ReadSiteLog requests (ADR-0022).
-func (s *sites) answer(_ context.Context, req *agentv1.AgentRequest) (*agentv1.AgentResponse, bool) {
+func (s *sites) answer(ctx context.Context, req *agentv1.AgentRequest) (*agentv1.AgentResponse, bool) {
+	if e := req.GetEmptyPageCache(); e != nil {
+		return s.emptyCache(ctx, e), true
+	}
 	rl := req.GetReadSiteLog()
 	if rl == nil {
 		return nil, false

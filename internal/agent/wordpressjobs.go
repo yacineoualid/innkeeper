@@ -338,6 +338,9 @@ func (w *wordPress) drive(ctx context.Context, st *wordPressState) {
 			w.end(st, "failed", "The server could not go on: "+oneLine(err))
 		}
 	}
+	if !st.running() {
+		w.procs.emptyPages(ctx, st.Account)
+	}
 }
 
 // forgotten reports whether a job is no longer its site's, as when the site

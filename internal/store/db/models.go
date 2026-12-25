@@ -555,6 +555,7 @@ type Site struct {
 	LockSha256             []byte
 	Watched                bool
 	SignInsLimited         bool
+	CacheSeconds           int32
 }
 
 type SiteCheck struct {

@@ -143,10 +143,12 @@ chown www-data "$lab/cache"
 nginx -c "$lab/nginx.conf" 2>/dev/null
 
 # The edge, with its own test certificates.
-"$edge" -bind 127.0.0.1 -http-port 18090 -https-port 18443 -control "$lab/run/edge.sock" -state "$lab/edge/routes.json" \
+"$edge" -http-port 18090 -https-port 18443 -control "$lab/run/edge.sock" -state "$lab/edge/routes.json" \
 	-settings "$lab/edge/settings.json" -storage "$lab/edge/certs" -issuer internal >"$lab/log/edge.log" 2>&1 &
 echo $! >"$lab/run/edge.pid"
-echo "127.0.0.1 bench.test # ik-fast" >>/etc/hosts # the edge wants a name, and wrk looks it up
+# The edge wants a name, and wrk looks it up. Who comes over loopback is no
+# visitor for the edge's page cache, so it is this machine's other address.
+echo "$(hostname -I | cut -d' ' -f1) bench.test # ik-fast" >>/etc/hosts
 sleep 2
 route() { curl -sf --noproxy '*' --unix-socket "$lab/run/edge.sock" -X PUT -H 'Content-Type: application/json' -d "[{\"host\":\"bench.test\",$1}]" http://edge/routes; }
 
@@ -171,6 +173,13 @@ for x in "Apache:18081" "NGINX:18082" "NGINX, page cache:18083"; do
 	measure "Edge, ${x%:*}: home page" https://bench.test:18443/ 16
 	if [[ $x != *cache* ]]; then measure "Edge, ${x%:*}: style sheet" "https://bench.test:18443$css" 64; fi
 done
+# The edge's own page cache (slice 13), before Apache.
+route '"backend":"127.0.0.1:18081","cache":{"seconds":60,"site":"bench","account":1000}'
+for url in / "$css"; do
+	for _ in 1 2; do curl -sk --noproxy '*' "${browser[@]}" -o /dev/null "https://bench.test:18443$url"; done
+done
+measure "Edge with its page cache, Apache: home page" https://bench.test:18443/ 64
+measure "Edge with its page cache, Apache: style sheet" "https://bench.test:18443$css" 64
 curl -sk --noproxy '*' "${browser[@]}" -H 'Accept-Encoding: gzip' -o "$lab/static/public/page.gz" http://127.0.0.1:18081/
 chmod a+r "$lab/static/public/page.gz"
 route "\"home\":\"$lab/static\",\"root\":\"public\""

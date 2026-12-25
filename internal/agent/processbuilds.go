@@ -234,6 +234,7 @@ func (p *processes) showRestart(ctx context.Context, id string, spec *agentv1.Pr
 	if err == nil && st.Active == "active" && p.see(id, st.Active+"/"+st.Sub) && p.requeue != nil {
 		p.requeue(process.Kind, id)
 	}
+	p.emptyPages(ctx, spec.GetAccount())
 }
 
 // stopBuild ends a process's build. It does not wait for the end, which may

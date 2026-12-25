@@ -28,6 +28,18 @@ type fakeSiteEdge struct {
 	routes []edgeapi.Route
 	puts   int
 	err    error
+	// emptied are the sites and accounts whose pages were forgotten.
+	emptied []string
+}
+
+func (f *fakeSiteEdge) EmptyCache(_ context.Context, site string) error {
+	f.emptied = append(f.emptied, "site "+site)
+	return f.err
+}
+
+func (f *fakeSiteEdge) EmptyAccountCache(_ context.Context, account uint32) error {
+	f.emptied = append(f.emptied, "account "+itoa(int(account)))
+	return f.err
 }
 
 func (f *fakeSiteEdge) Routes(context.Context) ([]edgeapi.Route, error) { return f.routes, f.err }
@@ -522,6 +534,7 @@ func TestAppSitesAndPathRoutes(t *testing.T) {
 		"an App site without a port":   func(s *agentv1.SiteSpec) { s.Kind, s.AppPort = site.KindApp, 0 },
 		"an App port out of the range": func(s *agentv1.SiteSpec) { s.Kind, s.AppPort = site.KindApp, 8008 },
 		"a static site with an app":    func(s *agentv1.SiteSpec) { s.AppPort = 21000 },
+		"pages kept for a day":         func(s *agentv1.SiteSpec) { s.PageCacheSeconds = 86400 },
 		"a lock that is no hash":       func(s *agentv1.SiteSpec) { s.LockSha256 = []byte("short") },
 		"a bad prefix":                 func(s *agentv1.SiteSpec) { s.PathRoutes = []*agentv1.SitePathRoute{{Prefix: "/api/", Port: 21000}} },
 		"a prefix twice": func(s *agentv1.SiteSpec) {

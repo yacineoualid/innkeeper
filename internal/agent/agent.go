@@ -111,6 +111,7 @@ func New(cfg Config, log *slog.Logger) *Agent {
 		}
 		procs, accts := newProcesses(php), newAccounts()
 		apps := newContainerApps(procs.guardPorts, procs.ports)
+		procs.pages, apps.pages = web.emptyPages, web.emptyPages
 		if m, ok := procs.runtimes.(*runtimes.Manager); ok {
 			accts.backups = newBackups(m.EnsureTool, dbs)
 			accts.backups.webGroup = web.webGroupID

@@ -140,9 +140,20 @@ func (c *containerApps) look(ctx context.Context) {
 				c.checkDue(ctx, id, spec, s.GetName(), st)
 			}
 		}
-		if c.saw(id, statesOf(names, states)) && c.requeue != nil {
-			c.requeue(container.Kind, id)
+		if c.saw(id, statesOf(names, states)) {
+			c.news(ctx, id, spec)
 		}
+	}
+}
+
+// news has an app whose services changed applied again, and visitors see what
+// it answers now.
+func (c *containerApps) news(ctx context.Context, id string, spec *agentv1.ContainerAppSpec) {
+	if c.requeue != nil {
+		c.requeue(container.Kind, id)
+	}
+	if c.pages != nil {
+		c.pages(ctx, spec.GetAccount())
 	}
 }
 
@@ -207,8 +218,8 @@ func (c *containerApps) checkDue(ctx context.Context, id string, spec *agentv1.C
 		if ctx.Err() != nil {
 			return
 		}
-		if c.checked(unit, run, err) && c.requeue != nil {
-			c.requeue(container.Kind, id)
+		if c.checked(unit, run, err) {
+			c.news(ctx, id, spec)
 		}
 	})
 }

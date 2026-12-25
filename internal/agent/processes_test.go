@@ -935,6 +935,8 @@ func TestProcessRequests(t *testing.T) {
 	// A restart, which the status then shows.
 	pt.asked = nil
 	pt.units.take()
+	var changed []string
+	pt.p.pages = func(_ context.Context, acct string) { changed = append(changed, acct) }
 	if resp := ask(&agentv1.RestartProcessRequest{Account: "shop", Name: "api"}); resp.GetRestartProcess() == nil {
 		t.Fatalf("restart: %v", resp)
 	}
@@ -943,6 +945,9 @@ func TestProcessRequests(t *testing.T) {
 	}
 	if !slices.Equal(pt.asked, []string{"process/p-api"}) {
 		t.Errorf("asked %q", pt.asked)
+	}
+	if !slices.Equal(changed, []string{"shop"}) {
+		t.Errorf("visitors see what it answers now: %q", changed)
 	}
 	// Not a stopped one.
 	api.GetProcess().Stopped = true

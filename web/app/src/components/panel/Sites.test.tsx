@@ -185,6 +185,14 @@ function api(
         calls.lock?.(req);
         return { site: blog };
       },
+      setSiteCache: (req) => {
+        calls.cache?.(req);
+        return { site: php };
+      },
+      emptySiteCache: (req) => {
+        calls.emptyCache?.(req);
+        return {};
+      },
       openLockedSite: (req) => {
         calls.open?.(req);
         return {
@@ -678,6 +686,54 @@ describe("Sites", () => {
       renderWithApi(<Sites projectId="a1" canManage={false} />, api({}, [closed]));
       expect(await screen.findByText("Closed to visitors")).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /open|close/i })).toBeNull();
+    });
+  });
+
+  describe("page cache", () => {
+    const kept = create(SiteSchema, { ...php, cacheSeconds: 60 });
+
+    it("is turned on for a time", async () => {
+      const cache = vi.fn();
+      const { container } = renderWithApi(
+        <Sites projectId="a1" canManage />,
+        api({ cache }, [php]),
+      );
+      const time = await screen.findByLabelText("Keep pages of shop for the next visitors");
+      expect(time).toHaveValue("0");
+      const save = screen.getByRole("button", { name: "Save the page cache of shop" });
+      expect(save).toBeDisabled();
+      expect(screen.queryByRole("button", { name: /empty the page cache/i })).toBeNull();
+      fireEvent.change(time, { target: { value: "600" } });
+      expect(screen.getByText(/see a change up to 10 minutes later/)).toBeInTheDocument();
+      fireEvent.click(save);
+      await waitFor(() =>
+        expect(cache).toHaveBeenCalledWith(expect.objectContaining({ siteId: "s3", seconds: 600 })),
+      );
+      await expectAccessible(container);
+    });
+
+    it("is emptied, and says so", async () => {
+      const emptyCache = vi.fn();
+      renderWithApi(<Sites projectId="a1" canManage />, api({ emptyCache }, [kept]));
+      expect(await screen.findByLabelText(/keep pages of shop/i)).toHaveValue("60");
+      expect(screen.getByText(/see a change up to a minute later/)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Empty the page cache of shop" }));
+      expect(await screen.findByText(/the cache is empty/i)).toBeInTheDocument();
+      expect(emptyCache).toHaveBeenCalledWith(expect.objectContaining({ siteId: "s3" }));
+    });
+
+    it("shows a time that was set elsewhere", async () => {
+      renderWithApi(
+        <Sites projectId="a1" canManage />,
+        api({}, [create(SiteSchema, { ...php, cacheSeconds: 30 })]),
+      );
+      expect(await screen.findByLabelText(/keep pages of shop/i)).toHaveValue("30");
+    });
+
+    it("is not there for a static site, and only said to those who may not change it", async () => {
+      renderWithApi(<Sites projectId="a1" canManage={false} />, api({}, [blog, kept]));
+      expect(await screen.findByText(/pages are kept .* for a minute/i)).toBeInTheDocument();
+      expect(screen.queryByLabelText(/keep pages of/i)).toBeNull();
     });
   });
 });
