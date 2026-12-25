@@ -311,9 +311,15 @@ var defaultLimits = limits{
 	processes:   account.DefaultProcesses,
 }
 
-// profilePersonalServer is the setup profile of a personal server
-// (ADR-0014), where an account is one of the owner's projects.
-const profilePersonalServer = "personal_server"
+// factsOf reads what a server said of itself; nothing where that cannot be
+// read, which counts as a server of unknown size.
+func factsOf(b []byte) *nodev1.NodeFacts {
+	f := &nodev1.NodeFacts{}
+	if (protojson.UnmarshalOptions{DiscardUnknown: true}).Unmarshal(b, f) != nil {
+		f.Reset()
+	}
+	return f
+}
 
 // wholeServer is the limits of an account that may use the whole server:
 // every CPU, all the memory, the most processes. ok is false if the server
@@ -340,19 +346,14 @@ func defaultsFor(ctx context.Context, q *db.Queries, servers []server, node uuid
 	if err != nil {
 		return defaultLimits, fmt.Errorf("read the setup profile: %w", err)
 	}
-	if inst.Profile != profilePersonalServer {
+	if inst.Profile != setup.ProfilePersonalServer {
 		return defaultLimits, nil
 	}
 	for _, sv := range servers {
 		if sv.ID != node {
 			continue
 		}
-		// Facts that cannot be read count as a server of unknown size.
-		f := &nodev1.NodeFacts{}
-		if (protojson.UnmarshalOptions{DiscardUnknown: true}).Unmarshal(sv.Facts, f) != nil {
-			f.Reset()
-		}
-		l, _ := wholeServer(f)
+		l, _ := wholeServer(factsOf(sv.Facts))
 		return l, nil
 	}
 	return defaultLimits, nil

@@ -129,6 +129,19 @@ func (q *Queries) InsertProjectLimit(ctx context.Context, arg InsertProjectLimit
 	return err
 }
 
+const keepPlansLimits = `-- name: KeepPlansLimits :exec
+INSERT INTO project_limits (account_id, kind, most)
+SELECT a.id, l.kind, l.most FROM hosting_accounts a JOIN plan_limits l ON l.plan_id = a.plan_id
+ON CONFLICT (account_id, kind) DO NOTHING
+`
+
+// Gives all projects that have a plan what it says as limits of their own, those
+// that are removed and can come back as well.
+func (q *Queries) KeepPlansLimits(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, keepPlansLimits)
+	return err
+}
+
 const latestProjectSample = `-- name: LatestProjectSample :one
 SELECT seconds, cpu, memory, processes, at FROM project_samples
 WHERE account_id = $1 AND minutes = 1 AND at >= $2
@@ -159,6 +172,18 @@ func (q *Queries) LatestProjectSample(ctx context.Context, arg LatestProjectSamp
 		&i.At,
 	)
 	return i, err
+}
+
+const leavePlans = `-- name: LeavePlans :execrows
+UPDATE hosting_accounts SET plan_id = NULL WHERE plan_id IS NOT NULL
+`
+
+func (q *Queries) LeavePlans(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, leavePlans)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const limitsOfProjects = `-- name: LimitsOfProjects :many

@@ -226,3 +226,15 @@ func (q *Queries) SetNodeRoles(ctx context.Context, arg SetNodeRolesParams) erro
 	_, err := q.db.Exec(ctx, setNodeRoles, arg.Roles, arg.ID)
 	return err
 }
+
+const shareProfile = `-- name: ShareProfile :one
+SELECT profile FROM installation FOR SHARE
+`
+
+// The profile, which does not change until the transaction ends.
+func (q *Queries) ShareProfile(ctx context.Context) (string, error) {
+	row := q.db.QueryRow(ctx, shareProfile)
+	var profile string
+	err := row.Scan(&profile)
+	return profile, err
+}

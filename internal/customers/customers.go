@@ -23,6 +23,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/identity"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
+	"github.com/yacineoualid/innkeeper/internal/setup"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -144,6 +145,13 @@ func (s *Service) CreateCustomer(ctx context.Context, req *customerv1.CreateCust
 	}
 	out := &customerv1.CreateCustomerResponse{}
 	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+		profile, err := q.ShareProfile(ctx)
+		if err != nil {
+			return err
+		}
+		if profile == setup.ProfilePersonalServer {
+			return connect.NewError(connect.CodeFailedPrecondition, "this is a personal server: let customers in first, in Settings under Profile")
+		}
 		org, err := q.InsertOrganization(ctx, db.InsertOrganizationParams{Name: name, Kind: "customer", Now: s.cfg.Now()})
 		if store.IsUniqueViolation(err) {
 			return errNameTaken

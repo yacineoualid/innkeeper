@@ -2759,6 +2759,96 @@ func (x *CheckEmailResponse) GetChecks() []*Check {
 	return nil
 }
 
+type LetCustomersInRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// False for the way back to a personal server. Projects that have a plan
+	// keep what it says as limits of their own.
+	LetIn         bool `protobuf:"varint,1,opt,name=let_in,json=letIn,proto3" json:"let_in,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LetCustomersInRequest) Reset() {
+	*x = LetCustomersInRequest{}
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LetCustomersInRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LetCustomersInRequest) ProtoMessage() {}
+
+func (x *LetCustomersInRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LetCustomersInRequest.ProtoReflect.Descriptor instead.
+func (*LetCustomersInRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_setup_v1_setup_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *LetCustomersInRequest) GetLetIn() bool {
+	if x != nil {
+		return x.LetIn
+	}
+	return false
+}
+
+type LetCustomersInResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Setup         *Setup                 `protobuf:"bytes,1,opt,name=setup,proto3" json:"setup,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LetCustomersInResponse) Reset() {
+	*x = LetCustomersInResponse{}
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LetCustomersInResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LetCustomersInResponse) ProtoMessage() {}
+
+func (x *LetCustomersInResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LetCustomersInResponse.ProtoReflect.Descriptor instead.
+func (*LetCustomersInResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_setup_v1_setup_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *LetCustomersInResponse) GetSetup() *Setup {
+	if x != nil {
+		return x.Setup
+	}
+	return nil
+}
+
 // FinishSetupRequest has no fields.
 type FinishSetupRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -2768,7 +2858,7 @@ type FinishSetupRequest struct {
 
 func (x *FinishSetupRequest) Reset() {
 	*x = FinishSetupRequest{}
-	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[35]
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2780,7 +2870,7 @@ func (x *FinishSetupRequest) String() string {
 func (*FinishSetupRequest) ProtoMessage() {}
 
 func (x *FinishSetupRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[35]
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2793,7 +2883,7 @@ func (x *FinishSetupRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FinishSetupRequest.ProtoReflect.Descriptor instead.
 func (*FinishSetupRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_setup_v1_setup_proto_rawDescGZIP(), []int{35}
+	return file_innkeeper_setup_v1_setup_proto_rawDescGZIP(), []int{37}
 }
 
 // AppliedItem is one part of the setup and what became of it.
@@ -2809,7 +2899,7 @@ type AppliedItem struct {
 
 func (x *AppliedItem) Reset() {
 	*x = AppliedItem{}
-	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[36]
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2821,7 +2911,7 @@ func (x *AppliedItem) String() string {
 func (*AppliedItem) ProtoMessage() {}
 
 func (x *AppliedItem) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[36]
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2834,7 +2924,7 @@ func (x *AppliedItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppliedItem.ProtoReflect.Descriptor instead.
 func (*AppliedItem) Descriptor() ([]byte, []int) {
-	return file_innkeeper_setup_v1_setup_proto_rawDescGZIP(), []int{36}
+	return file_innkeeper_setup_v1_setup_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *AppliedItem) GetTitle() string {
@@ -2869,7 +2959,7 @@ type FinishSetupResponse struct {
 
 func (x *FinishSetupResponse) Reset() {
 	*x = FinishSetupResponse{}
-	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[37]
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2881,7 +2971,7 @@ func (x *FinishSetupResponse) String() string {
 func (*FinishSetupResponse) ProtoMessage() {}
 
 func (x *FinishSetupResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[37]
+	mi := &file_innkeeper_setup_v1_setup_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2894,7 +2984,7 @@ func (x *FinishSetupResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FinishSetupResponse.ProtoReflect.Descriptor instead.
 func (*FinishSetupResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_setup_v1_setup_proto_rawDescGZIP(), []int{37}
+	return file_innkeeper_setup_v1_setup_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *FinishSetupResponse) GetSetup() *Setup {
@@ -3076,7 +3166,11 @@ const file_innkeeper_setup_v1_setup_proto_rawDesc = "" +
 	"\x03fix\x18\x04 \x01(\tR\x03fix\"\x13\n" +
 	"\x11CheckEmailRequest\"G\n" +
 	"\x12CheckEmailResponse\x121\n" +
-	"\x06checks\x18\x01 \x03(\v2\x19.innkeeper.setup.v1.CheckR\x06checks\"\x14\n" +
+	"\x06checks\x18\x01 \x03(\v2\x19.innkeeper.setup.v1.CheckR\x06checks\".\n" +
+	"\x15LetCustomersInRequest\x12\x15\n" +
+	"\x06let_in\x18\x01 \x01(\bR\x05letIn\"I\n" +
+	"\x16LetCustomersInResponse\x12/\n" +
+	"\x05setup\x18\x01 \x01(\v2\x19.innkeeper.setup.v1.SetupR\x05setup\"\x14\n" +
 	"\x12FinishSetupRequest\"U\n" +
 	"\vAppliedItem\x12\x14\n" +
 	"\x05title\x18\x01 \x01(\tR\x05title\x12\x18\n" +
@@ -3137,14 +3231,15 @@ const file_innkeeper_setup_v1_setup_proto_rawDesc = "" +
 	"\x18CHECK_RESULT_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11CHECK_RESULT_PASS\x10\x01\x12\x18\n" +
 	"\x14CHECK_RESULT_WARNING\x10\x02\x12\x18\n" +
-	"\x14CHECK_RESULT_FAILURE\x10\x032\xbd\b\n" +
+	"\x14CHECK_RESULT_FAILURE\x10\x032\xbb\t\n" +
 	"\fSetupService\x12m\n" +
 	"\rGetSetupState\x12(.innkeeper.setup.v1.GetSetupStateRequest\x1a).innkeeper.setup.v1.GetSetupStateResponse\"\a\xc8\xf3\x18\x02\x90\x02\x01\x12\x82\x01\n" +
 	"\x15BeginCreateFirstAdmin\x120.innkeeper.setup.v1.BeginCreateFirstAdminRequest\x1a1.innkeeper.setup.v1.BeginCreateFirstAdminResponse\"\x04\xc8\xf3\x18\x02\x12\x85\x01\n" +
 	"\x16FinishCreateFirstAdmin\x121.innkeeper.setup.v1.FinishCreateFirstAdminRequest\x1a2.innkeeper.setup.v1.FinishCreateFirstAdminResponse\"\x04\xc8\xf3\x18\x02\x12s\n" +
 	"\x0fGetInstallation\x12*.innkeeper.setup.v1.GetInstallationRequest\x1a+.innkeeper.setup.v1.GetInstallationResponse\"\a\xc8\xf3\x18\x01\x90\x02\x01\x12k\n" +
 	"\bGetSetup\x12#.innkeeper.setup.v1.GetSetupRequest\x1a$.innkeeper.setup.v1.GetSetupResponse\"\x14\xd2\xf3\x18\rsettings.read\x90\x02\x01\x12m\n" +
-	"\tSaveSetup\x12$.innkeeper.setup.v1.SaveSetupRequest\x1a%.innkeeper.setup.v1.SaveSetupResponse\"\x13\xd2\xf3\x18\x0fsettings.manage\x12p\n" +
+	"\tSaveSetup\x12$.innkeeper.setup.v1.SaveSetupRequest\x1a%.innkeeper.setup.v1.SaveSetupResponse\"\x13\xd2\xf3\x18\x0fsettings.manage\x12|\n" +
+	"\x0eLetCustomersIn\x12).innkeeper.setup.v1.LetCustomersInRequest\x1a*.innkeeper.setup.v1.LetCustomersInResponse\"\x13\xd2\xf3\x18\x0fsettings.manage\x12p\n" +
 	"\n" +
 	"CheckEmail\x12%.innkeeper.setup.v1.CheckEmailRequest\x1a&.innkeeper.setup.v1.CheckEmailResponse\"\x13\xd2\xf3\x18\x0fsettings.manage\x12y\n" +
 	"\rSendTestEmail\x12(.innkeeper.setup.v1.SendTestEmailRequest\x1a).innkeeper.setup.v1.SendTestEmailResponse\"\x13\xd2\xf3\x18\x0fsettings.manage\x12s\n" +
@@ -3165,7 +3260,7 @@ func file_innkeeper_setup_v1_setup_proto_rawDescGZIP() []byte {
 }
 
 var file_innkeeper_setup_v1_setup_proto_enumTypes = make([]protoimpl.EnumInfo, 9)
-var file_innkeeper_setup_v1_setup_proto_msgTypes = make([]protoimpl.MessageInfo, 38)
+var file_innkeeper_setup_v1_setup_proto_msgTypes = make([]protoimpl.MessageInfo, 40)
 var file_innkeeper_setup_v1_setup_proto_goTypes = []any{
 	(Purpose)(0),                           // 0: innkeeper.setup.v1.Purpose
 	(HostingModel)(0),                      // 1: innkeeper.setup.v1.HostingModel
@@ -3211,18 +3306,20 @@ var file_innkeeper_setup_v1_setup_proto_goTypes = []any{
 	(*Check)(nil),                          // 41: innkeeper.setup.v1.Check
 	(*CheckEmailRequest)(nil),              // 42: innkeeper.setup.v1.CheckEmailRequest
 	(*CheckEmailResponse)(nil),             // 43: innkeeper.setup.v1.CheckEmailResponse
-	(*FinishSetupRequest)(nil),             // 44: innkeeper.setup.v1.FinishSetupRequest
-	(*AppliedItem)(nil),                    // 45: innkeeper.setup.v1.AppliedItem
-	(*FinishSetupResponse)(nil),            // 46: innkeeper.setup.v1.FinishSetupResponse
-	(*v1.User)(nil),                        // 47: innkeeper.identity.v1.User
-	(v11.NodeRole)(0),                      // 48: innkeeper.node.v1.NodeRole
-	(*timestamppb.Timestamp)(nil),          // 49: google.protobuf.Timestamp
+	(*LetCustomersInRequest)(nil),          // 44: innkeeper.setup.v1.LetCustomersInRequest
+	(*LetCustomersInResponse)(nil),         // 45: innkeeper.setup.v1.LetCustomersInResponse
+	(*FinishSetupRequest)(nil),             // 46: innkeeper.setup.v1.FinishSetupRequest
+	(*AppliedItem)(nil),                    // 47: innkeeper.setup.v1.AppliedItem
+	(*FinishSetupResponse)(nil),            // 48: innkeeper.setup.v1.FinishSetupResponse
+	(*v1.User)(nil),                        // 49: innkeeper.identity.v1.User
+	(v11.NodeRole)(0),                      // 50: innkeeper.node.v1.NodeRole
+	(*timestamppb.Timestamp)(nil),          // 51: google.protobuf.Timestamp
 }
 var file_innkeeper_setup_v1_setup_proto_depIdxs = []int32{
-	47, // 0: innkeeper.setup.v1.FinishCreateFirstAdminResponse.user:type_name -> innkeeper.identity.v1.User
+	49, // 0: innkeeper.setup.v1.FinishCreateFirstAdminResponse.user:type_name -> innkeeper.identity.v1.User
 	0,  // 1: innkeeper.setup.v1.SetupAnswers.purpose:type_name -> innkeeper.setup.v1.Purpose
 	1,  // 2: innkeeper.setup.v1.SetupAnswers.hosting_model:type_name -> innkeeper.setup.v1.HostingModel
-	48, // 3: innkeeper.setup.v1.SetupAnswers.roles:type_name -> innkeeper.node.v1.NodeRole
+	50, // 3: innkeeper.setup.v1.SetupAnswers.roles:type_name -> innkeeper.node.v1.NodeRole
 	17, // 4: innkeeper.setup.v1.SetupAnswers.identity:type_name -> innkeeper.setup.v1.ServerIdentity
 	18, // 5: innkeeper.setup.v1.SetupAnswers.backups:type_name -> innkeeper.setup.v1.Backups
 	22, // 6: innkeeper.setup.v1.SetupAnswers.business:type_name -> innkeeper.setup.v1.Business
@@ -3237,19 +3334,19 @@ var file_innkeeper_setup_v1_setup_proto_depIdxs = []int32{
 	6,  // 15: innkeeper.setup.v1.Business.tax_regime:type_name -> innkeeper.setup.v1.TaxRegime
 	7,  // 16: innkeeper.setup.v1.AISettings.provider:type_name -> innkeeper.setup.v1.AiProvider
 	27, // 17: innkeeper.setup.v1.DetectedServer.addresses:type_name -> innkeeper.setup.v1.DetectedAddress
-	48, // 18: innkeeper.setup.v1.LocalServer.roles:type_name -> innkeeper.node.v1.NodeRole
+	50, // 18: innkeeper.setup.v1.LocalServer.roles:type_name -> innkeeper.node.v1.NodeRole
 	15, // 19: innkeeper.setup.v1.Setup.answers:type_name -> innkeeper.setup.v1.SetupAnswers
 	2,  // 20: innkeeper.setup.v1.Setup.profile:type_name -> innkeeper.setup.v1.Profile
-	49, // 21: innkeeper.setup.v1.Setup.finished_at:type_name -> google.protobuf.Timestamp
+	51, // 21: innkeeper.setup.v1.Setup.finished_at:type_name -> google.protobuf.Timestamp
 	26, // 22: innkeeper.setup.v1.Setup.detected:type_name -> innkeeper.setup.v1.DetectedServer
 	25, // 23: innkeeper.setup.v1.Setup.secrets:type_name -> innkeeper.setup.v1.SecretsSet
 	28, // 24: innkeeper.setup.v1.Setup.local_server:type_name -> innkeeper.setup.v1.LocalServer
 	34, // 25: innkeeper.setup.v1.Setup.issues:type_name -> innkeeper.setup.v1.SetupIssue
 	31, // 26: innkeeper.setup.v1.Setup.email_status:type_name -> innkeeper.setup.v1.EmailStatus
 	30, // 27: innkeeper.setup.v1.Setup.watchdog_status:type_name -> innkeeper.setup.v1.WatchdogStatus
-	49, // 28: innkeeper.setup.v1.WatchdogStatus.called_at:type_name -> google.protobuf.Timestamp
-	49, // 29: innkeeper.setup.v1.EmailStatus.sent_at:type_name -> google.protobuf.Timestamp
-	49, // 30: innkeeper.setup.v1.EmailStatus.failed_at:type_name -> google.protobuf.Timestamp
+	51, // 28: innkeeper.setup.v1.WatchdogStatus.called_at:type_name -> google.protobuf.Timestamp
+	51, // 29: innkeeper.setup.v1.EmailStatus.sent_at:type_name -> google.protobuf.Timestamp
+	51, // 30: innkeeper.setup.v1.EmailStatus.failed_at:type_name -> google.protobuf.Timestamp
 	3,  // 31: innkeeper.setup.v1.SetupIssue.step:type_name -> innkeeper.setup.v1.SetupStep
 	2,  // 32: innkeeper.setup.v1.GetInstallationResponse.profile:type_name -> innkeeper.setup.v1.Profile
 	29, // 33: innkeeper.setup.v1.GetSetupResponse.setup:type_name -> innkeeper.setup.v1.Setup
@@ -3259,31 +3356,34 @@ var file_innkeeper_setup_v1_setup_proto_depIdxs = []int32{
 	29, // 37: innkeeper.setup.v1.SaveSetupResponse.setup:type_name -> innkeeper.setup.v1.Setup
 	8,  // 38: innkeeper.setup.v1.Check.result:type_name -> innkeeper.setup.v1.CheckResult
 	41, // 39: innkeeper.setup.v1.CheckEmailResponse.checks:type_name -> innkeeper.setup.v1.Check
-	29, // 40: innkeeper.setup.v1.FinishSetupResponse.setup:type_name -> innkeeper.setup.v1.Setup
-	45, // 41: innkeeper.setup.v1.FinishSetupResponse.items:type_name -> innkeeper.setup.v1.AppliedItem
-	9,  // 42: innkeeper.setup.v1.SetupService.GetSetupState:input_type -> innkeeper.setup.v1.GetSetupStateRequest
-	11, // 43: innkeeper.setup.v1.SetupService.BeginCreateFirstAdmin:input_type -> innkeeper.setup.v1.BeginCreateFirstAdminRequest
-	13, // 44: innkeeper.setup.v1.SetupService.FinishCreateFirstAdmin:input_type -> innkeeper.setup.v1.FinishCreateFirstAdminRequest
-	35, // 45: innkeeper.setup.v1.SetupService.GetInstallation:input_type -> innkeeper.setup.v1.GetInstallationRequest
-	37, // 46: innkeeper.setup.v1.SetupService.GetSetup:input_type -> innkeeper.setup.v1.GetSetupRequest
-	39, // 47: innkeeper.setup.v1.SetupService.SaveSetup:input_type -> innkeeper.setup.v1.SaveSetupRequest
-	42, // 48: innkeeper.setup.v1.SetupService.CheckEmail:input_type -> innkeeper.setup.v1.CheckEmailRequest
-	32, // 49: innkeeper.setup.v1.SetupService.SendTestEmail:input_type -> innkeeper.setup.v1.SendTestEmailRequest
-	44, // 50: innkeeper.setup.v1.SetupService.FinishSetup:input_type -> innkeeper.setup.v1.FinishSetupRequest
-	10, // 51: innkeeper.setup.v1.SetupService.GetSetupState:output_type -> innkeeper.setup.v1.GetSetupStateResponse
-	12, // 52: innkeeper.setup.v1.SetupService.BeginCreateFirstAdmin:output_type -> innkeeper.setup.v1.BeginCreateFirstAdminResponse
-	14, // 53: innkeeper.setup.v1.SetupService.FinishCreateFirstAdmin:output_type -> innkeeper.setup.v1.FinishCreateFirstAdminResponse
-	36, // 54: innkeeper.setup.v1.SetupService.GetInstallation:output_type -> innkeeper.setup.v1.GetInstallationResponse
-	38, // 55: innkeeper.setup.v1.SetupService.GetSetup:output_type -> innkeeper.setup.v1.GetSetupResponse
-	40, // 56: innkeeper.setup.v1.SetupService.SaveSetup:output_type -> innkeeper.setup.v1.SaveSetupResponse
-	43, // 57: innkeeper.setup.v1.SetupService.CheckEmail:output_type -> innkeeper.setup.v1.CheckEmailResponse
-	33, // 58: innkeeper.setup.v1.SetupService.SendTestEmail:output_type -> innkeeper.setup.v1.SendTestEmailResponse
-	46, // 59: innkeeper.setup.v1.SetupService.FinishSetup:output_type -> innkeeper.setup.v1.FinishSetupResponse
-	51, // [51:60] is the sub-list for method output_type
-	42, // [42:51] is the sub-list for method input_type
-	42, // [42:42] is the sub-list for extension type_name
-	42, // [42:42] is the sub-list for extension extendee
-	0,  // [0:42] is the sub-list for field type_name
+	29, // 40: innkeeper.setup.v1.LetCustomersInResponse.setup:type_name -> innkeeper.setup.v1.Setup
+	29, // 41: innkeeper.setup.v1.FinishSetupResponse.setup:type_name -> innkeeper.setup.v1.Setup
+	47, // 42: innkeeper.setup.v1.FinishSetupResponse.items:type_name -> innkeeper.setup.v1.AppliedItem
+	9,  // 43: innkeeper.setup.v1.SetupService.GetSetupState:input_type -> innkeeper.setup.v1.GetSetupStateRequest
+	11, // 44: innkeeper.setup.v1.SetupService.BeginCreateFirstAdmin:input_type -> innkeeper.setup.v1.BeginCreateFirstAdminRequest
+	13, // 45: innkeeper.setup.v1.SetupService.FinishCreateFirstAdmin:input_type -> innkeeper.setup.v1.FinishCreateFirstAdminRequest
+	35, // 46: innkeeper.setup.v1.SetupService.GetInstallation:input_type -> innkeeper.setup.v1.GetInstallationRequest
+	37, // 47: innkeeper.setup.v1.SetupService.GetSetup:input_type -> innkeeper.setup.v1.GetSetupRequest
+	39, // 48: innkeeper.setup.v1.SetupService.SaveSetup:input_type -> innkeeper.setup.v1.SaveSetupRequest
+	44, // 49: innkeeper.setup.v1.SetupService.LetCustomersIn:input_type -> innkeeper.setup.v1.LetCustomersInRequest
+	42, // 50: innkeeper.setup.v1.SetupService.CheckEmail:input_type -> innkeeper.setup.v1.CheckEmailRequest
+	32, // 51: innkeeper.setup.v1.SetupService.SendTestEmail:input_type -> innkeeper.setup.v1.SendTestEmailRequest
+	46, // 52: innkeeper.setup.v1.SetupService.FinishSetup:input_type -> innkeeper.setup.v1.FinishSetupRequest
+	10, // 53: innkeeper.setup.v1.SetupService.GetSetupState:output_type -> innkeeper.setup.v1.GetSetupStateResponse
+	12, // 54: innkeeper.setup.v1.SetupService.BeginCreateFirstAdmin:output_type -> innkeeper.setup.v1.BeginCreateFirstAdminResponse
+	14, // 55: innkeeper.setup.v1.SetupService.FinishCreateFirstAdmin:output_type -> innkeeper.setup.v1.FinishCreateFirstAdminResponse
+	36, // 56: innkeeper.setup.v1.SetupService.GetInstallation:output_type -> innkeeper.setup.v1.GetInstallationResponse
+	38, // 57: innkeeper.setup.v1.SetupService.GetSetup:output_type -> innkeeper.setup.v1.GetSetupResponse
+	40, // 58: innkeeper.setup.v1.SetupService.SaveSetup:output_type -> innkeeper.setup.v1.SaveSetupResponse
+	45, // 59: innkeeper.setup.v1.SetupService.LetCustomersIn:output_type -> innkeeper.setup.v1.LetCustomersInResponse
+	43, // 60: innkeeper.setup.v1.SetupService.CheckEmail:output_type -> innkeeper.setup.v1.CheckEmailResponse
+	33, // 61: innkeeper.setup.v1.SetupService.SendTestEmail:output_type -> innkeeper.setup.v1.SendTestEmailResponse
+	48, // 62: innkeeper.setup.v1.SetupService.FinishSetup:output_type -> innkeeper.setup.v1.FinishSetupResponse
+	53, // [53:63] is the sub-list for method output_type
+	43, // [43:53] is the sub-list for method input_type
+	43, // [43:43] is the sub-list for extension type_name
+	43, // [43:43] is the sub-list for extension extendee
+	0,  // [0:43] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_setup_v1_setup_proto_init() }
@@ -3298,7 +3398,7 @@ func file_innkeeper_setup_v1_setup_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_setup_v1_setup_proto_rawDesc), len(file_innkeeper_setup_v1_setup_proto_rawDesc)),
 			NumEnums:      9,
-			NumMessages:   38,
+			NumMessages:   40,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

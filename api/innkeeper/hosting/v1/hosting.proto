@@ -144,6 +144,8 @@ message Server {
   int32 accounts = 4;
   // It holds accounts to their limit on disk space.
   bool disk_limited = 5;
+  // All its memory, in bytes; zero until it has reported it.
+  uint64 memory_bytes = 6;
 }
 
 // ListAccountsRequest has no fields.

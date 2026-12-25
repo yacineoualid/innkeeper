@@ -90,6 +90,7 @@ func (h handler) ListAccounts(ctx context.Context, _ *hostingv1.ListAccountsRequ
 			Accounts: sv.Accounts,
 
 			DiskLimited: disksLimited(sv.QuotasReport),
+			MemoryBytes: factsOf(sv.Facts).GetMemoryBytes(),
 		})
 	}
 	return res, nil

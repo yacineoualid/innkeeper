@@ -136,3 +136,13 @@ SELECT count(*) FROM hosting_accounts WHERE customer_id = @customer_id AND creat
 
 -- name: CustomersWithPlaces :one
 SELECT count(*) FROM customer_places WHERE plan_id = @plan_id;
+
+-- name: KeepPlansLimits :exec
+-- Gives all projects that have a plan what it says as limits of their own, those
+-- that are removed and can come back as well.
+INSERT INTO project_limits (account_id, kind, most)
+SELECT a.id, l.kind, l.most FROM hosting_accounts a JOIN plan_limits l ON l.plan_id = a.plan_id
+ON CONFLICT (account_id, kind) DO NOTHING;
+
+-- name: LeavePlans :execrows
+UPDATE hosting_accounts SET plan_id = NULL WHERE plan_id IS NOT NULL;

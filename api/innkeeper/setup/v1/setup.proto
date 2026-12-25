@@ -50,6 +50,14 @@ service SetupService {
   rpc SaveSetup(SaveSetupRequest) returns (SaveSetupResponse) {
     option (innkeeper.options.v1.permission) = "settings.manage";
   }
+  // LetCustomersIn turns a personal server into a personal shared one, whose
+  // projects can be customers' and have plans (ADR-0035, decision 20), or back.
+  // Nothing of what is there changes. FailedPrecondition for the way back while
+  // there are customers, and for a commercial installation, which has them
+  // always.
+  rpc LetCustomersIn(LetCustomersInRequest) returns (LetCustomersInResponse) {
+    option (innkeeper.options.v1.permission) = "settings.manage";
+  }
   // CheckEmail checks whether this server can send mail: outbound port 25
   // and reverse DNS of its public addresses.
   rpc CheckEmail(CheckEmailRequest) returns (CheckEmailResponse) {
@@ -484,6 +492,16 @@ message CheckEmailRequest {}
 // CheckEmailResponse holds the checks.
 message CheckEmailResponse {
   repeated Check checks = 1;
+}
+
+message LetCustomersInRequest {
+  // False for the way back to a personal server. Projects that have a plan
+  // keep what it says as limits of their own.
+  bool let_in = 1;
+}
+
+message LetCustomersInResponse {
+  Setup setup = 1;
 }
 
 // FinishSetupRequest has no fields.

@@ -182,7 +182,7 @@ func (h placeHandler) CreateProject(ctx context.Context, req *hostingv1.CreatePr
 	if err != nil {
 		return nil, plans.ErrNoPlan
 	}
-	a, err := handler{h.s}.make(ctx, newProject{
+	a, err := handler(h).make(ctx, newProject{
 		name: req.GetName(), plan: &plan, customer: &customer,
 		may: func(ctx context.Context, q *db.Queries, now time.Time) error {
 			rows, err := q.ListPlaces(ctx, customer)
@@ -219,7 +219,7 @@ func (h placeHandler) RemoveProject(ctx context.Context, req *hostingv1.RemovePr
 	if err := h.inPlace(ctx, req.GetProjectId()); err != nil {
 		return nil, err
 	}
-	res, err := handler{h.s}.RemoveAccount(ctx, &hostingv1.RemoveAccountRequest{Id: req.GetProjectId()})
+	res, err := handler(h).RemoveAccount(ctx, &hostingv1.RemoveAccountRequest{Id: req.GetProjectId()})
 	if err != nil {
 		return nil, err
 	}
@@ -231,7 +231,7 @@ func (h placeHandler) KeepProject(ctx context.Context, req *hostingv1.KeepProjec
 	if err := h.inPlace(ctx, req.GetProjectId()); err != nil {
 		return nil, err
 	}
-	if _, err := (handler{h.s}).KeepAccount(ctx, &hostingv1.KeepAccountRequest{Id: req.GetProjectId()}); err != nil {
+	if _, err := handler(h).KeepAccount(ctx, &hostingv1.KeepAccountRequest{Id: req.GetProjectId()}); err != nil {
 		return nil, err
 	}
 	return &hostingv1.KeepProjectResponse{}, nil

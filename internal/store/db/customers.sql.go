@@ -43,6 +43,17 @@ func (q *Queries) BeginLook(ctx context.Context, arg BeginLookParams) (uuid.UUID
 	return id, err
 }
 
+const countCustomers = `-- name: CountCustomers :one
+SELECT count(*) FROM organizations WHERE kind = 'customer'
+`
+
+func (q *Queries) CountCustomers(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, countCustomers)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countInvitations = `-- name: CountInvitations :one
 SELECT count(*) FILTER (WHERE accepted_at IS NULL AND revoked_at IS NULL AND expires_at > $1) AS open,
     count(*) FILTER (WHERE created_at > $2) AS sent
