@@ -73,7 +73,6 @@ export function panelNav(
   return [
     projects,
     { label: "Email", milestone: "P2" },
-    { label: "Domains and DNS", milestone: "P3" },
     ...(has(Feature.Commerce) ? [{ label: "Billing", milestone: "P3" }] : []),
     ...(has(Feature.Support) ? [{ label: "Support", milestone: "P3" }] : []),
     ...(me ? [{ label: "Admin console", to: "/console" }] : []),

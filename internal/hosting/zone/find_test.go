@@ -99,9 +99,23 @@ selector1._domainkey 300 CNAME selector1-example-com._domainkey.tenant.example.
 _imaps._tcp 300 SRV 0 1 993 deep.imap.example.com.
 deep.imap 300 AAAA 2001:db8::6
 dev 300 NS ns1.dev.example.
+cloud 300 A 203.0.113.9
+git 300 CNAME git.cloud.example.com.
+git.cloud 300 A 203.0.113.9
 api 300 CNAME bad_name-.example.
 `
-	got, err := provider(t, file).Find(t.Context(), "example.com", []string{"special"})
+	l := provider(t, file)
+	// cloud.example.com is a zone of its own at the same servers.
+	ask := l.Exchange
+	l.Exchange = func(ctx context.Context, m *dns.Msg, server string) (*dns.Msg, error) {
+		r, err := ask(ctx, m, server)
+		if q := m.Question[0]; err == nil && q.Name == "cloud.example.com." && q.Qtype == dns.TypeNS {
+			rr, _ := dns.NewRR("cloud.example.com. 300 IN NS ns1.old.example.")
+			r.Answer = []dns.RR{rr}
+		}
+		return r, err
+	}
+	got, err := l.Find(t.Context(), "example.com", []string{"special"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,8 +127,10 @@ api 300 CNAME bad_name-.example.
 @ 300 TXT v=spf1 mx -all
 _dmarc 300 TXT v=DMARC1; p=none
 _imaps._tcp 300 SRV 0 1 993 deep.imap.example.com.
+cloud 300 NS ns1.old.example.
 deep.imap 300 AAAA 2001:db8::6
 dev 300 NS ns1.dev.example.
+git 300 CNAME git.cloud.example.com.
 post 300 A 203.0.113.6
 selector1._domainkey 300 CNAME selector1-example-com._domainkey.tenant.example.
 special 300 A 203.0.113.8

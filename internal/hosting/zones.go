@@ -280,6 +280,10 @@ func (h zoneHandler) CreateZone(ctx context.Context, req *hostingv1.CreateZoneRe
 	if err != nil {
 		return nil, s.fail(ctx, "create a zone", err)
 	}
+	select {
+	case s.newZone <- struct{}{}:
+	default: // somebody did already
+	}
 	z, err := h.one(ctx, created.ID)
 	if err != nil {
 		return nil, err

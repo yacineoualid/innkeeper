@@ -46,8 +46,14 @@ func Public(a netip.Addr) bool {
 // shared is for the networks of providers, behind their translation of addresses.
 var shared = netip.MustParsePrefix("100.64.0.0/10")
 
-// lookupTimeout bounds one question.
-const lookupTimeout = 3 * time.Second
+const (
+	// lookupTimeout bounds one question to one server, and udpTimeout how long it
+	// has to answer over UDP.
+	lookupTimeout = 3 * time.Second
+	udpTimeout    = 1200 * time.Millisecond
+	// maxTries is how many servers are asked the same.
+	maxTries = 3
+)
 
 // resolvConf is where the system says who resolves names for it.
 const resolvConf = "/etc/resolv.conf"
@@ -79,7 +85,7 @@ func (l *Lookup) ask(ctx context.Context, servers []string, name string, typ uin
 		exchange = overNetwork
 	}
 	err := errors.New("there is nobody to ask")
-	for _, s := range servers {
+	for _, s := range servers[:min(len(servers), maxTries)] {
 		var r *dns.Msg
 		if r, err = exchange(ctx, m, s); err != nil {
 			continue
@@ -95,8 +101,12 @@ func (l *Lookup) ask(ctx context.Context, servers []string, name string, typ uin
 func overNetwork(ctx context.Context, m *dns.Msg, server string) (*dns.Msg, error) {
 	ctx, cancel := context.WithTimeout(ctx, lookupTimeout)
 	defer cancel()
-	r, _, err := (&dns.Client{Net: "udp"}).ExchangeContext(ctx, m, server)
-	if err == nil && r.Truncated {
+	// Name servers go silent over UDP if somebody asks a lot, as Innkeeper's own
+	// does. Over TCP, they answer.
+	quick, done := context.WithTimeout(ctx, udpTimeout)
+	defer done()
+	r, _, err := (&dns.Client{Net: "udp"}).ExchangeContext(quick, m, server)
+	if err != nil || r.Truncated {
 		r, _, err = (&dns.Client{Net: "tcp"}).ExchangeContext(ctx, m, server)
 	}
 	return r, err

@@ -15,6 +15,7 @@ import { Backups } from "./Backups.tsx";
 import { CatalogueCard } from "./Catalogue.tsx";
 import { ContainerAppsCard } from "./ContainerApps.tsx";
 import { Databases } from "./Databases.tsx";
+import { Domains } from "./Domains.tsx";
 import { FilesCard } from "./Files.tsx";
 import { Guests } from "./Guests.tsx";
 import { ProcessesCard } from "./Processes.tsx";
@@ -132,6 +133,8 @@ function Section({
           <SiteRequests {...props} />
         </>
       );
+    case "domains":
+      return <Domains {...props} />;
     case "apps":
       return (
         <>

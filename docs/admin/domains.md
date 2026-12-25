@@ -1,0 +1,96 @@
+# Domains and DNS
+
+DNS says where a domain's sites, mail and everything else are. It can be in one of two places:
+
+- **At another provider**, such as the one where you bought the domain. Add there what a site's page [shows](hosting-accounts.md#projects-in-the-customer-panel). You need nothing on this page.
+- **Here.** Then Innkeeper's name server answers for the domain, and you change its records in the panel.
+
+## Before the first domain: the name servers
+
+An administrator does this once.
+
+1. Choose two names below a domain of yours, such as `ns1.host.example` and `ns2.host.example`.
+2. Where that domain's DNS is, add an `A` record for each, with the server's address. If the domain itself is to have its DNS here, enter them at its registrar as well, with the address. Registrars call that *glue*, *host* or *child name servers*.
+3. In **Settings → Server identity**, choose *This server* for DNS, and enter both names.
+
+The server needs the role *DNS*. The first server has all roles unless you chose others at setup. With the first domain, Innkeeper installs [PowerDNS](https://www.powerdns.com/powerdns-authoritative-server) and opens port 53 in the [firewall](firewall.md). If your hoster has a firewall of its own, open port 53 there too, for TCP and UDP.
+
+Both names can lead to one server. That is enough for most endings. Some registries want two different addresses, such as that of `.de`; the panel says so. When the only name server is down, nobody finds your domains, not even for mail that another provider takes. A second name server is on its way.
+
+## Move a domain here
+
+**First here, then at the registrar.** The other way round, nobody finds the domain in between, and only an administrator can add it.
+
+1. In the project, open **Domains** and choose **Add a domain**. Enter it without `www`.
+2. **Look for its records.** Innkeeper asks its present name servers for the records at over 150 names that people usually have, and shows them. Nobody can ask DNS for all of them, so **compare them with the list at your present provider**. If you can download a zone file there, **Take over a zone file** adds what is missing.
+3. Choose **Leave out** for what you do not need, and add the domain. Nothing changes for anybody yet.
+4. At the registrar, which is where you bought the domain, enter the two name servers that the panel shows, in place of those that are there.
+5. Wait. The registry often takes minutes, and the rest of the internet up to two days. Leave the records at the old provider until then: both give the same answers.
+
+The domain's page says how far it is:
+
+| | |
+|---|---|
+| **Not used yet** | The registry has other name servers |
+| **Used** | The domain leads here |
+| **Used in part** | Some of its name servers are others. Take them away at the registrar |
+| **Used no longer** | It led here, and does not any more |
+
+Innkeeper asks the registry every hour, and in the first two days every ten minutes. **Look again** asks at once.
+
+### Two traps
+
+- **DNSSEC.** If the domain is signed at its present provider, turn that off there first, and wait for two days. Otherwise large parts of the internet refuse the domain once it leads here. The panel warns you.
+- **Cloudflare.** For names with the orange cloud, Cloudflare gives its own addresses in place of your server's. They do not work from elsewhere. Enter the real ones.
+
+## Records
+
+Choose **Add a record**, a type, and fill in the form. A name is relative to the domain: `shop` is `shop.example.com`. Leave it empty for the domain itself, and use `*` for all names that have no record of their own.
+
+| Type | For |
+|---|---|
+| `A`, `AAAA` | The address of a name |
+| `CNAME` | Another name for a name. It cannot be at the domain itself, and has no other records beside it |
+| `MX` | Which server takes the domain's mail |
+| `TXT` | Texts, such as SPF, DKIM, or proof for a service. Enter them without quotation marks |
+| `SRV`, `CAA`, `NS`, `TLSA`, `SSHFP`, `HTTPS`, `SVCB` | Services, certificates, parts of the domain with other name servers, keys |
+
+Changes are collected at the bottom of the list, and nothing happens before you choose **Save**. If a record is not right, the panel says what is wrong with it. **Remembered for** is the TTL, for which others keep a record. Before a planned change, set it to a few minutes, and wait for as long as it was before.
+
+**Templates** have records for a purpose, and show what they add and take away:
+
+- Mail at Google Workspace,
+- Mail at Microsoft 365,
+- This domain sends no mail: it tells everybody that mail in its name is forged. Use it for each domain without mail.
+
+**History** has the last 100 versions, with who saved each. **Compare** shows the difference, and **Bring back** makes an old one the newest.
+
+**Download as a zone file** gives you all records in a form that other providers read.
+
+## Who may have which domain
+
+- Whoever has a domain here has all names below it. A customer cannot add `shop.example.com` if `example.com` is somebody else's, and cannot add the domain of somebody else's site.
+- A customer cannot add a domain that leads here already, unless it was theirs here in the last 30 days. Otherwise anybody could take a domain whose owner told the registrar first, and get its mail. An administrator can add it, and should ask who it belongs to.
+- Domains count towards the [plan's](plans.md) number of domains.
+
+## Remove a domain
+
+Let it lead to another provider first, with all records there, and wait for two days. Then choose **Remove** at the bottom of its page. If a project is removed, its domains go with it, and come back with it.
+
+## If something is wrong
+
+| What you see | What to do |
+|---|---|
+| "There are no name servers yet" | See [above](#before-the-first-domain-the-name-servers) |
+| "another program on this server answers DNS questions" | Another name server or a DNS cache, such as BIND or dnsmasq, has port 53. Stop it, or take the role *DNS* from the server |
+| "the registry did not say where … leads" | The server could not ask. Check that it can send DNS questions out: `dig com NS` |
+| A domain stays at **Applying** | The server is offline, or PowerDNS does not run: `systemctl status pdns` and `journalctl -u pdns` on the server |
+| Some people see the old site | They remember the old records, for as long as these say |
+
+On the server, `dig @127.0.0.1 example.com` shows what the name server answers. Do not change PowerDNS's settings or zones there: Innkeeper writes both again.
+
+## Limits
+
+The name server answers 100 questions a second over UDP for each network, after the first 500, and all over TCP. This keeps others from using it to flood somebody. A zone has up to 1,000 records.
+
+Not there yet: a second name server, DNSSEC, records that a site adds by itself, and certificates for `*.example.com`. These are the next steps of [this part](../adr/0036-dns.md).

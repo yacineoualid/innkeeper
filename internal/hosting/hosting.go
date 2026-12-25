@@ -115,6 +115,8 @@ type Service struct {
 	plans *plans.Service
 	// finds has a place for each domain whose records are looked for.
 	finds chan struct{}
+	// newZone wakes who looks where the zones' domains lead.
+	newZone chan struct{}
 	// nameServers is what the names of the name servers lead to.
 	nameServers addressesOf
 }
@@ -134,7 +136,7 @@ func New(st *store.Store, nodeSvc *nodes.Service, events Publisher, cfg Config, 
 	}
 	s := &Service{
 		store: st, nodes: nodeSvc, events: events, cfg: cfg, log: log, terms: newTerminalSessions(), tunnels: nodeTunnels(nodeSvc),
-		ask: nodeSvc.Ask, uploads: newUploads(), finds: make(chan struct{}, findsAtOnce),
+		ask: nodeSvc.Ask, uploads: newUploads(), finds: make(chan struct{}, findsAtOnce), newZone: make(chan struct{}, 1),
 	}
 	if s.cfg.Domains == nil {
 		s.cfg.Domains = &zone.Lookup{Allow: s.mayAskAt}

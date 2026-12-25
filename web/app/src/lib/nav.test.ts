@@ -97,7 +97,7 @@ describe("panelNav", () => {
     ).map((item) => (item.to ? item.label : `${item.label} (${item.milestone})`));
 
   it("shows projects, the planned sections, and the way to the console", () => {
-    expect(items([])).toEqual(["Projects", "Email (P2)", "Domains and DNS (P3)", "Admin console"]);
+    expect(items([])).toEqual(["Projects", "Email (P2)", "Admin console"]);
   });
 
   it("shows customers their projects, people and account, and nothing of what is to come", () => {
@@ -118,7 +118,6 @@ describe("panelNav", () => {
     expect(items(["commerce", "support"])).toEqual([
       "Projects",
       "Email (P2)",
-      "Domains and DNS (P3)",
       "Billing (P3)",
       "Support (P3)",
       "Admin console",
