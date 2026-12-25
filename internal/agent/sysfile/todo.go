@@ -23,11 +23,17 @@ type Todo string
 // Add notes that something is to be done, such as "reload-apache". Note it
 // before the file is changed.
 func (t Todo) Add(whats ...string) error {
+	if err := MkdirAll(string(t)); err != nil {
+		return err
+	}
 	for _, what := range whats {
-		if t.Has(what) {
-			continue
+		// The file is empty, so it is whole at once, also if several note the
+		// same at the same time.
+		f, err := os.OpenFile(filepath.Join(string(t), what), os.O_CREATE|os.O_WRONLY, 0o600) //nolint:gosec // names come from the agent
+		if err != nil {
+			return err
 		}
-		if err := Write(filepath.Join(string(t), what), nil, 0o644); err != nil {
+		if err := f.Close(); err != nil {
 			return err
 		}
 	}
