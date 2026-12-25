@@ -41,7 +41,7 @@ Finishing:
 - sets this server's roles to the ones you chose. If you chose none, it keeps the roles the server has. A server keeps the web role while it has hosting accounts;
 - shows what became of your answers.
 
-The **purpose**, the **hosting model** and **this server's roles** are fixed once setup is finished. A later version will guide through a change of the profile.
+The **purpose**, the **hosting model** and **this server's roles** are fixed once setup is finished. Only a personal server can [let customers in](#let-customers-in) later.
 
 Setup can finish before any other server has joined.
 
@@ -55,6 +55,18 @@ Setup can finish before any other server has joined.
 | Commercial shared | Commercial | Shared | All of these |
 
 The console hides the sections a profile does not use: **[Customers](customers.md)** and **[Plans](plans.md)** are there for shared and commercial hosting, **Billing** needs the storefront, and **Support** needs the support desk.
+
+### Let customers in
+
+A personal server becomes a shared one under **Settings → Profile → Let customers in**. Nothing is turned off, and your projects stay as they are. What changes:
+
+- The console has [Customers](customers.md) and [Plans](plans.md), with three plans to begin with.
+- A new project gets a plan, or the standard limits, and no longer the whole server.
+- **Projects that may use the whole server** are listed there, as they can make the projects of customers slow. **Limits…** gives each a plan, or limits of its own. The list is gone once all have some.
+
+**Back to a personal server…** is there while you have no customers. Customers and plans are out of sight then. A project that has a plan keeps what it says, as limits of its own, and your plans are there again if you let customers in once more.
+
+A commercial hosting service always has customers, and a shared one of your own cannot become commercial yet.
 
 ## Settings
 

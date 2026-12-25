@@ -5,6 +5,7 @@ package hosting
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -219,5 +220,18 @@ func TestProjectsADay(t *testing.T) {
 	h.now = h.now.Add(24 * time.Hour)
 	if err := try(101); err != nil {
 		t.Errorf("a day later: %v", err)
+	}
+}
+
+// TestPermissionsInAProject: a project tells its people all that they may do
+// there, which the panel goes by.
+func TestPermissionsInAProject(t *testing.T) {
+	for _, role := range auth.CustomerRoles() {
+		if got := permissionsIn(db.ListHostingAccountsRow{CustomerRole: role.ID}, &auth.Principal{}); !slices.Equal(got, role.Permissions) {
+			t.Errorf("a customer's %s may %v, want %v", role.ID, got, role.Permissions)
+		}
+	}
+	if got := permissionsIn(db.ListHostingAccountsRow{GuestRole: auth.CustomerMember}, &auth.Principal{}); !slices.Equal(got, []string{auth.PermHostingRead, auth.PermHostingManage}) {
+		t.Errorf("a guest may %v", got)
 	}
 }

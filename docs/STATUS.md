@@ -446,6 +446,7 @@ For the owner besides, whenever it suits:
 - P2 slice 3, fourth pull request, first part: **a fair share of the disk, the network and PHP**. A project's slice has limits on what it reads and writes; rules of the kernel's firewall for its user limit what it sends to other servers, close port 25 with a plan that does not allow it, and hold it to 100 new connections a second (`internal/agent/outbound.go`, loaded at boot); PHP requests at once are at most what the plan says. A personal server has limits on the disk and the network too. Tried on the server with `share.sh share-limits`, from a network beside it.
 - P2 slice 3, fourth pull request, second part: **a fair share of the databases** (`internal/agent/dbshare.go`). A question to MariaDB or PostgreSQL that takes longer than a quarter of a second is worked on in a control group of its project, with the project's limit on the processor. A project has a number of connections for all its database users together; MariaDB now takes 1,000 in all, and PostgreSQL 500. Both servers restart once when the update brings this. `share.sh share-databases` tries it.
 - P2 slice 3, fifth pull request: **people see their plan** ([guide](admin/plans.md#see-what-a-project-uses-and-what-it-reached)). A project's overview has each limit with what is used, what was reached in the last seven days, and what it sent this month. The servers measure that each minute (migration 00048): time without a share of the processor, programs ended or not started, visitors turned away, connections in use and refused, and bytes sent, by counters in the kernel's firewall. A limit that did harm sends an email, at most once a day. *Hosting accounts* marks who is at their limits, and a server's page adds up what its projects were promised.
+- P2 slice 3, sixth and last pull request: **customers make projects themselves, and a personal server lets customers in**. Staff give a customer places, so many projects of which plan (`innkeeper.hosting.v1.PlaceService`, migration 00049), and its owners make and remove projects in them ([guide](admin/customers.md#places-customers-make-projects-themselves)). *Settings → Profile → Let customers in* makes the three plans, turns nothing off, and lists the projects that may use the whole server ([guide](admin/setup-and-settings.md#let-customers-in)). The server checks have a noisy neighbour of each kind beside a project that must not notice (`share.sh share-neighbours`), and port 25 is tried from a container.
 
 ## Next
 
@@ -454,7 +455,7 @@ For the owner besides, whenever it suits:
    - the noisy-neighbour timings with more CPUs (ADR-0005), and the static-file races with at least 4 (ADR-0017), after which both can be accepted;
    - the edge spike (`spikes/edge`) with the two origins on the two servers (ADR-0006).
 3. **`cpmove` archives** (ADR-0018): reading real ones, from at least two cPanel versions, with an account that has every kind of item. That needs a cPanel server, not one of the two (see the open questions).
-4. **P2**, shared hosting on one server: [its plan](p2-plan.md) is accepted. Its first two slices, updates from the console ([ADR-0033](adr/0033-updates-from-the-console.md)) and customers who sign in themselves ([ADR-0034](adr/0034-customers.md)), are built and wait to be merged. The next is plans: what a customer gets, and limits for a fair share of the server. Its design, [ADR-0035](adr/0035-plans-and-a-fair-share.md), is decided, and is being built. The servers for the mail slices must be allowed to send mail, which some providers open only after a month.
+4. **P2**, shared hosting on one server: [its plan](p2-plan.md) is accepted. Its first three slices, updates from the console ([ADR-0033](adr/0033-updates-from-the-console.md)), customers who sign in themselves ([ADR-0034](adr/0034-customers.md)), and plans with a fair share of the server ([ADR-0035](adr/0035-plans-and-a-fair-share.md)), are built and wait to be merged. The next is DNS (slice 4), which begins with its design. The servers for the mail slices must be allowed to send mail, which some providers open only after a month.
 
 ## Known limitations
 
@@ -464,7 +465,7 @@ For the owner besides, whenever it suits:
 - The release workflow has not run yet. Its first tag checks the call of `ci.yml` and `gh run download`; signing waits until the repository is public. There is no SLSA provenance yet, and reproducibility has been checked on one machine only (ADR-0015).
 - Setup answers:
   - Own nameservers, business details and AI are stored and shown, but wait for later versions.
-  - The profile cannot change after setup; a guided migration comes later.
+  - After setup, the profile changes only from a personal server to a shared one and back; the way to a commercial one comes with the shop.
   - The setup pages are in English only.
 - Rate limits on the public methods are in memory and per process. Behind a proxy of one's own in front of the edge, all callers share its address (threat note, known gaps).
 - Staff invitations are copied and sent by hand. Staff who have lost their passkeys get back in only through the `recovery-url` command on the server.

@@ -1,13 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 #
-# Setup answers for the server checks (docs/testing.md): a server that somebody
-# shares with others, so that it has customers, with example names and
-# addresses. The browser test saves each step of
-# the wizard again, then finishes setup.
+# Setup answers for the server checks (docs/testing.md): a personal server, which
+# lets customers in later (ADR-0035), with example names and addresses. The
+# browser test saves each step of the wizard again, then finishes setup.
 
 language: en
 purpose: own
-hosting_model: shared
+hosting_model: single
 
 identity:
   hostname: host1.example.com

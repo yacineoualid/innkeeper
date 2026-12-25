@@ -499,7 +499,9 @@ func stringOf(s *string) string {
 // the staff, in the customer that has it, and in the project itself.
 func permissionsIn(r db.ListHostingAccountsRow, p *auth.Principal) []string {
 	var out []string
-	for _, perm := range []string{auth.PermHostingRead, auth.PermHostingManage, auth.PermPeopleRead, auth.PermPeopleManage} {
+	for _, perm := range []string{
+		auth.PermHostingRead, auth.PermHostingManage, auth.PermProjectsMake, auth.PermPeopleRead, auth.PermPeopleManage,
+	} {
 		if p.Can(perm) || p.Look != nil && p.Look.Can(perm) || auth.CustomerCan(r.CustomerRole, perm) || auth.GuestCan(r.GuestRole, perm) {
 			out = append(out, perm)
 		}
