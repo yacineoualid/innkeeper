@@ -9,6 +9,7 @@ import { useEffect } from "react";
 import { BackupHealth } from "../../components/backups/BackupHealth.tsx";
 import { AlertsCard } from "../../components/monitor/Alerts.tsx";
 import { Checklist } from "../../components/setup/Checklist.tsx";
+import { UpdateNotice } from "../../components/updates/Updates.tsx";
 import { can, Permission, useCurrentUser } from "../../lib/session.ts";
 import { useInstallation } from "../../lib/setup.ts";
 
@@ -41,6 +42,7 @@ function Overview() {
           Setup is not finished yet. An owner or a system administrator needs to finish it.
         </Notice>
       )}
+      {can(me, Permission.NodesRead) && <UpdateNotice />}
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Get started">
           <Checklist me={me} host={window.location.hostname} />

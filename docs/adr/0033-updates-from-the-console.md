@@ -79,6 +79,12 @@ The first update from `v0.1` to `v0.2.0-alpha.1` is still by command line, as th
 - **Repositories for apt and dnf**, which wait for the project's domain (D2 of the P1 plan).
 - **A time window** in which updates may run: it belongs to Q1's (b).
 
+## As it was built
+
+- **Decision 1**: the switch is on the page *Updates*, not in Settings: that is where one looks for it. The first question comes one to ten minutes after the first start, so that installations do not all ask at once.
+- **Decision 3**: `release.json` names every security fix up to its release, each with the first version that has it. Installations skip releases, and so need to ask for the newest one only. It has the changes too: the console shows these, sorted, instead of GitHub's text of the release.
+- **Decision 4**: the email is one of its own, once for a release and then once a week, not one about alerts. Those say that something is broken and tell when it is over, which fits neither.
+
 ## Consequences
 
 - One click and some ten seconds bring a server to the newest version, and it gets there only by a release that this repository's workflow has signed.

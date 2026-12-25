@@ -55,6 +55,7 @@ Email and DNS hosting, more than one server for projects, moving accounts from c
 | [The edge](docs/admin/edge.md) and [Apache and PHP](docs/admin/apache-and-php.md) | The web servers behind the sites, and how to look at them |
 | [Disk limits](docs/admin/disk-limits.md) | How a server holds each project to its disk space |
 | [The page cache](docs/admin/page-cache.md) | How a server keeps the pages of busy sites for the next visitors |
+| [Updates](docs/admin/updates.md) | Hearing of a new version of Innkeeper, and installing it |
 | [Servers](docs/admin/servers.md) | Adding servers with join tokens, their status, and removing them |
 | [Background jobs](docs/admin/background-jobs.md) | Seeing, retrying and cancelling the control plane's work |
 | [cPanel archives](docs/admin/cpanel-archives.md) | What `ik` can tell of an account that is to move |

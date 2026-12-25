@@ -24,6 +24,7 @@ export function consoleNav(
       ? [
           { label: "Servers", to: "/console/servers" },
           { label: "Guard", to: "/console/guard" },
+          { label: "Updates", to: "/console/updates" },
         ]
       : []),
     ...(can(me, Permission.HostingRead)

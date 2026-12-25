@@ -178,6 +178,19 @@ func TestNotesNoChanges(t *testing.T) {
 	}
 }
 
+func TestNotesSecurity(t *testing.T) {
+	dir, git := repository(t)
+	commit(git, "feat: first feature")
+	git("tag", "v0.1.0")
+	commit(git, "fix(core): look at whose project it is\n\nMore about it.\n\nSecurity: a stranger could read the names of projects\nSecurity:  and of sites\n\nCo-Authored-By: Somebody <a@example.com>")
+	commit(git, "docs: how to report\n\nWe say \"Security: x\" in the middle of a line, and Security: here.")
+	got := notes(t, dir, "v0.1.1", "HEAD")
+	want := "## Changes since v0.1.0\n\n### Security fixes\n\n- A stranger could read the names of projects ("
+	if !strings.Contains(got, want) || !strings.Contains(got, ")\n- And of sites (") || strings.Contains(got, "- X\"") || strings.Contains(got, "- Here.") {
+		t.Errorf("notes:\n%s", got)
+	}
+}
+
 // release writes fake release files into a folder and returns it.
 func release(t *testing.T, names ...string) string {
 	t.Helper()
@@ -201,6 +214,14 @@ func packages(deb, rpm string) []string {
 	return names
 }
 
+// describeAs writes a release.json of a version into a folder.
+func describeAs(t *testing.T, dir, version string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(dir, "release.json"), []byte("{\n  \"version\": \""+version+"\",\n  \"from\": \"0.1.0\"\n}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func assemble(t *testing.T, args ...string) (string, error) {
 	t.Helper()
 	cmd := exec.Command("bash", append([]string{"assemble.sh"}, args...)...)
@@ -213,6 +234,7 @@ func TestAssemble(t *testing.T) {
 		t.Skip("sha256sum is not installed")
 	}
 	in := release(t, append(packages("0.2.0~rc.1", "0.2.0~rc.1"), "innkeeper-0.2.0-rc.1.spdx.json")...)
+	describeAs(t, in, "0.2.0-rc.1")
 	out := filepath.Join(t.TempDir(), "release")
 	if msg, err := assemble(t, "0.2.0-rc.1", out, in); err != nil {
 		t.Fatalf("assemble.sh: %v\n%s", err, msg)
@@ -227,7 +249,7 @@ func TestAssemble(t *testing.T) {
 		got = append(got, e.Name())
 	}
 	want := append(packages("0.2.0~rc.1", "0.2.0~rc.1"),
-		"innkeeper-0.2.0-rc.1.spdx.json", "install.sh", "setup.example.yaml", "SHA256SUMS")
+		"innkeeper-0.2.0-rc.1.spdx.json", "install.sh", "release.json", "setup.example.yaml", "SHA256SUMS")
 	slices.Sort(got)
 	slices.Sort(want)
 	if !slices.Equal(got, want) {
@@ -267,16 +289,22 @@ func TestAssembleRefuses(t *testing.T) {
 	tests := []struct {
 		name  string
 		files []string
-		want  string
+		// described is the version in release.json; none if empty.
+		described, want string
 	}{
-		{"missing package", full[1:], "no file like innkeeper_*_amd64.deb"},
-		{"two of a package", append(slices.Clone(full), "innkeeper_0.1.0_amd64.deb"), "several files like innkeeper_*_amd64.deb"},
-		{"other version", append(packages("0.1.0", "0.1.0"), "innkeeper-0.2.0.spdx.json"), "innkeeper_0.1.0_amd64.deb is not version 0.2.0"},
-		{"no SBOM", full[:len(full)-1], "no file like innkeeper-0.2.0.spdx.json"},
+		{"missing package", full[1:], "0.2.0", "no file like innkeeper_*_amd64.deb"},
+		{"two of a package", append(slices.Clone(full), "innkeeper_0.1.0_amd64.deb"), "0.2.0", "several files like innkeeper_*_amd64.deb"},
+		{"other version", append(packages("0.1.0", "0.1.0"), "innkeeper-0.2.0.spdx.json"), "0.2.0", "innkeeper_0.1.0_amd64.deb is not version 0.2.0"},
+		{"no SBOM", full[:len(full)-1], "0.2.0", "no file like innkeeper-0.2.0.spdx.json"},
+		{"no description", full, "", "no file like release.json"},
+		{"another's description", full, "0.2.0-rc.1", "release.json is not of version 0.2.0"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			in := release(t, tt.files...)
+			if tt.described != "" {
+				describeAs(t, in, tt.described)
+			}
 			msg, err := assemble(t, "0.2.0", filepath.Join(t.TempDir(), "release"), in)
 			if err == nil || !strings.Contains(msg, tt.want) {
 				t.Errorf("assemble.sh = %v, %q; want an error with %q", err, msg, tt.want)

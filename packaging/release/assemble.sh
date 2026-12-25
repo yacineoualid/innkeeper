@@ -5,8 +5,8 @@
 #
 #   packaging/release/assemble.sh VERSION OUT_DIR IN_DIR...
 #
-# copies the twelve packages of VERSION and its SBOM from the IN_DIRs, and
-# install.sh and setup.example.yaml from the source tree, into OUT_DIR, then
+# copies the twelve packages of VERSION, its SBOM and its release.json from the
+# IN_DIRs, and install.sh and setup.example.yaml from the source tree, into OUT_DIR, then
 # writes SHA256SUMS there. It stops if a file is missing, is there twice or
 # has another version. The release workflow signs SHA256SUMS afterwards.
 
@@ -64,6 +64,10 @@ for pkg in innkeeper innkeeper-agent innkeeper-edge; do
 done
 sbom=$(find_one "innkeeper-$version.spdx.json")
 files+=("$sbom")
+# What installations are told of the release (describe/main.go).
+description=$(find_one release.json)
+grep -qF "\"version\": \"$version\"" "$description" || die "release.json is not of version $version"
+files+=("$description")
 files+=("$install_dir/install.sh" "$install_dir/setup.example.yaml")
 
 cp -- "${files[@]}" "$out/"

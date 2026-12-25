@@ -4,9 +4,9 @@ How a release of Innkeeper is made and checked. The decisions behind it are in [
 
 ## Versions
 
-- Versions follow [Semantic Versioning](https://semver.org/). A release is a tag on a commit of `main`: `v0.1.0`, or `v0.2.0-rc.1` for a pre-release.
+- Versions follow [Semantic Versioning](https://semver.org/). A release is a tag on a commit of `main`: `v0.1.0`, or `v0.2.0-alpha.1` or `v0.2.0-rc.1` for a pre-release.
 - Before 1.0, a minor version (`v0.2.0`) may change the API, the commands and the settings. The release notes say what changed. The data survives: from `v0.1.0` on, every release can be installed over the one before it. What users may count on is in [What "alpha" means](alpha.md).
-- A pre-release (a tag with `-rc.N` or `-beta.N`) is marked as such on GitHub. The installer's default, the latest release, skips it; install it with `--version v0.2.0-rc.1`.
+- A pre-release (a tag with `-alpha.N`, `-beta.N` or `-rc.N`) is marked as such on GitHub. The installer's default, the latest release, skips it; install it with `--version v0.2.0-rc.1`.
 - What is built from a later commit has a higher version than the release before it, such as `0.1.1-dev.5` for the fifth commit after `v0.1.0` (`scripts/version.sh`). So its packages can be installed over the release's.
 - Only the owner pushes release tags. Claude prepares a release and suggests the tag, and never pushes one without the owner's go-ahead.
 
@@ -26,6 +26,14 @@ The release notes list the commits since the previous release, grouped by their 
 A stable release counts from the previous stable release, so `v0.2.0` covers everything since `v0.1.0`, its release candidates included. A pre-release counts from the previous tag of any kind.
 
 Until 1.0, the notes begin with what "alpha" means. The first release has its commits folded away, as there are hundreds.
+
+A commit that fixes a security problem says so in a line of its own in the body, for people who run a server. It must say what could happen, not how:
+
+```
+Security: a stranger could read the names of projects
+```
+
+The notes list these first. The release's `release.json` has them too, and by it every installation [tells its administrators](admin/updates.md), so do not forget the line. It names all security fixes so far, as an installation may skip releases.
 
 So write each commit subject for the reader of the release notes. To see the notes for the next release before tagging:
 
@@ -67,7 +75,7 @@ In the repository's settings on GitHub:
 
 | Job | What it does |
 |---|---|
-| **Prepare** | Checks that the tag is a version on `main`, and writes the release notes and the SBOM. |
+| **Prepare** | Checks that the tag is a version on `main`, and writes the release notes, `release.json` and the SBOM. |
 | **CI** | Runs every CI check on the tagged commit and builds the deb and rpm packages, for amd64 and arm64, with the tag's version. |
 | **Sign and publish** | Gathers the files, writes `SHA256SUMS`, signs it with Sigstore, checks the signature and creates the release. This is the only job that can write to the repository. |
 
@@ -78,6 +86,7 @@ A release contains:
 | `innkeeper_<version>_<arch>.deb`, `innkeeper-agent_<version>_<arch>.deb`, `innkeeper-edge_<version>_<arch>.deb` and the rpm equivalents | The packages for amd64 (x86_64) and arm64 (aarch64) |
 | `install.sh` | The installer |
 | `setup.example.yaml` | Every setup answer, for `install.sh --config` |
+| `release.json` | What installations are told of the release: what it changes, which security problems it fixes, and the oldest version over which it can be installed (`packaging/release/oldest`) |
 | `innkeeper-<version>.spdx.json` | The SBOM: every Go module and npm package the source uses, build-only ones included |
 | `SHA256SUMS` | The SHA-256 of every file above |
 | `SHA256SUMS.sigstore.json` | The signature of `SHA256SUMS`, with its certificate and transparency log proof |

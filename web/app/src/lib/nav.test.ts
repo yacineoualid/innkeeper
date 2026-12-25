@@ -40,6 +40,7 @@ describe("consoleNav", () => {
       "Overview",
       "Servers",
       "Guard",
+      "Updates",
       "Staff and roles",
       "Your account",
     ]);
@@ -47,6 +48,7 @@ describe("consoleNav", () => {
       "Overview",
       "Servers",
       "Guard",
+      "Updates",
       "Projects",
       "Hosting accounts",
       "Your account",
