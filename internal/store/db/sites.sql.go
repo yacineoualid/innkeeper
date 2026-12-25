@@ -111,6 +111,66 @@ func (q *Queries) DeleteSitePathRoutes(ctx context.Context, siteID uuid.UUID) er
 	return err
 }
 
+const domainsBeside = `-- name: DomainsBeside :many
+WITH held AS (
+    SELECT d.name, s.account_id, false AS removed FROM site_domains d JOIN sites s ON s.id = d.site_id
+    UNION ALL
+    SELECT d.name, s.account_id, true FROM removed_site_domains d JOIN sites s ON s.id = d.site_id
+)
+SELECT h.name, h.removed, a.name AS project, a.customer_id, c.name AS customer,
+    (h.name = ANY ($1::text[]))::boolean AS above
+FROM held h
+JOIN hosting_accounts a ON a.id = h.account_id
+LEFT JOIN organizations c ON c.id = a.customer_id
+WHERE h.name = $2::text OR h.name = ANY ($1::text[])
+   OR right(h.name, length($2::text) + 1) = '.' || $2::text
+ORDER BY (h.name = $2::text) DESC, h.removed AND h.name = $2::text, above DESC, length(h.name) DESC, h.name
+`
+
+type DomainsBesideParams struct {
+	Above  []string
+	Domain string
+}
+
+type DomainsBesideRow struct {
+	Name       string
+	Removed    bool
+	Project    string
+	CustomerID *uuid.UUID
+	Customer   *string
+	Above      bool
+}
+
+// The names that stand beside a domain, whoever has them: the same, those
+// above it, the nearest first, and those below it. Removed projects that can
+// come back count too.
+func (q *Queries) DomainsBeside(ctx context.Context, arg DomainsBesideParams) ([]DomainsBesideRow, error) {
+	rows, err := q.db.Query(ctx, domainsBeside, arg.Above, arg.Domain)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DomainsBesideRow{}
+	for rows.Next() {
+		var i DomainsBesideRow
+		if err := rows.Scan(
+			&i.Name,
+			&i.Removed,
+			&i.Project,
+			&i.CustomerID,
+			&i.Customer,
+			&i.Above,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getSiteForSync = `-- name: GetSiteForSync :one
 SELECT s.id, s.account_id, s.name, s.kind, s.generation, s.created_by, s.created_at, s.updated_at, s.removed_at, s.php_version, s.php_memory_limit_mib, s.php_upload_max_mib, s.php_max_execution_seconds, s.php_display_errors, s.app_process_id, s.container_app_id, s.container_service, s.container_port, s.lock_key_sealed, s.lock_sha256, s.watched, s.sign_ins_limited, s.cache_seconds, a.name AS account_name, a.uid, a.node_id, ap.port AS app_port, cp.port AS container_app_port
 FROM sites s
@@ -487,6 +547,16 @@ func (q *Queries) ListSites(ctx context.Context, accountID *uuid.UUID) ([]ListSi
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockDomains = `-- name: LockDomains :exec
+SELECT pg_advisory_xact_lock(7307779136271869250)
+`
+
+// Lets one change at a time look at the domains of others and add its own.
+func (q *Queries) LockDomains(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, lockDomains)
+	return err
 }
 
 const lockSite = `-- name: LockSite :one

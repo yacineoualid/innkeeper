@@ -304,6 +304,9 @@ message CreateSiteRequest {
   // For an App site, one of the two: its web app, or its container app.
   string app_process_id = 7 [(innkeeper.options.v1.names) = NAMES_PROCESS];
   ContainerBackend app_container = 8;
+  // For staff: take the domain although others have one beside it. See
+  // DomainBesideOthers.
+  bool beside_others = 9;
 }
 
 // CreateSiteResponse holds the new site.
@@ -317,6 +320,22 @@ message AddDomainRequest {
   string domain = 2;
   // Also add www.<domain>, redirecting to the site's primary domain.
   bool add_www = 3;
+  // For staff: take the domain although others have one beside it. See
+  // DomainBesideOthers.
+  bool beside_others = 4;
+}
+
+// DomainBesideOthers is an error detail, for staff who may allow the domain
+// all the same: a name above it, below it, or the same in a removed project
+// that can come back, belongs to somebody else (ADR-0034, decision 14).
+message DomainBesideOthers {
+  string domain = 1;
+  // The name that others have, with its project and customer. The customer is
+  // empty for the host's own projects. All but the domain are empty where
+  // everybody has names below it, such as co.uk.
+  string other = 2;
+  string project = 3;
+  string customer = 4;
 }
 
 // AddDomainResponse holds the changed site.

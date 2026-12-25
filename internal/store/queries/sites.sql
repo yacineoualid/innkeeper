@@ -53,6 +53,28 @@ SELECT * FROM site_domains WHERE site_id = ANY (@site_ids::uuid[]) ORDER BY site
 INSERT INTO site_domains (name, site_id, is_primary, redirect_to, created_at)
 VALUES (@name, @site_id, @is_primary, sqlc.narg(redirect_to), @now::timestamptz);
 
+-- name: LockDomains :exec
+-- Lets one change at a time look at the domains of others and add its own.
+SELECT pg_advisory_xact_lock(7307779136271869250);
+
+-- name: DomainsBeside :many
+-- The names that stand beside a domain, whoever has them: the same, those
+-- above it, the nearest first, and those below it. Removed projects that can
+-- come back count too.
+WITH held AS (
+    SELECT d.name, s.account_id, false AS removed FROM site_domains d JOIN sites s ON s.id = d.site_id
+    UNION ALL
+    SELECT d.name, s.account_id, true FROM removed_site_domains d JOIN sites s ON s.id = d.site_id
+)
+SELECT h.name, h.removed, a.name AS project, a.customer_id, c.name AS customer,
+    (h.name = ANY (@above::text[]))::boolean AS above
+FROM held h
+JOIN hosting_accounts a ON a.id = h.account_id
+LEFT JOIN organizations c ON c.id = a.customer_id
+WHERE h.name = @domain::text OR h.name = ANY (@above::text[])
+   OR right(h.name, length(@domain::text) + 1) = '.' || @domain::text
+ORDER BY (h.name = @domain::text) DESC, h.removed AND h.name = @domain::text, above DESC, length(h.name) DESC, h.name;
+
 -- name: DeleteSiteDomain :execrows
 -- A domain, and the aliases that redirect to it.
 DELETE FROM site_domains WHERE site_id = @site_id AND (name = @name OR redirect_to = @name);
