@@ -41,7 +41,7 @@ func Newest() (int64, error) {
 // dir, and returns the file's name; "" for an empty database, which is not
 // copied. The last three copies are kept.
 func (s *Store) CopyBeforeRestore(ctx context.Context, url, dir string, now time.Time) (string, error) {
-	version, _, err := s.pending(ctx)
+	version, _, _, err := s.pending(ctx)
 	if err != nil || version == 0 {
 		return "", err
 	}
