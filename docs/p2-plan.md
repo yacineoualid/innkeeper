@@ -31,7 +31,9 @@ The rules are those of the [P1 plan](p1-plan.md): vertical slices, in order, eac
 
 Sizes as in P1: **S** is about one pull request, **M** two or three, **L** four or more.
 
-### 1. Updates from the console (S)
+### 1. Updates from the console (M)
+
+The design is [ADR-0033](adr/0033-updates-from-the-console.md). It is three pull requests: hearing of a release, the program that installs it, and the button.
 
 - The console shows a new release with its notes, and an alert says so for one with security fixes.
 - **Update** checks the signature, backs Innkeeper up, updates the packages, and goes back if the control plane does not come up again. Sites run on meanwhile.
