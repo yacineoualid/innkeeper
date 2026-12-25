@@ -2206,8 +2206,9 @@ test("takes a domain's DNS over from another provider", async () => {
   await found.getByRole("button", { name: "Add moved.iktest with 6 records" }).click();
   await expect(page.getByRole("heading", { name: moved.domain, exact: true })).toBeVisible();
   // The agent installs PowerDNS with the first one.
-  await expect(page.getByText("Ready", { exact: true })).toBeVisible({ timeout: 4 * 60_000 });
-  await expect(page.getByText("Not used yet", { exact: true })).toBeVisible({ timeout: 90_000 });
+  const state = page.getByRole("heading", { name: moved.domain, exact: true }).locator("..");
+  await expect(state.getByText("Ready", { exact: true })).toBeVisible({ timeout: 4 * 60_000 });
+  await expect(state.getByText("Not used yet", { exact: true })).toBeVisible({ timeout: 90_000 });
   systemCheck("dns-answers", account, uid, moved.domain, "MX", "10 mail.moved.iktest.");
   systemCheck(
     "dns-answers",
