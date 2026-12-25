@@ -6,6 +6,8 @@ Description=Innkeeper: an update of Innkeeper itself
 Documentation=https://github.com/yacineoualid/innkeeper
 After=network-online.target
 Wants=network-online.target
+# Several may be refused one after the other.
+StartLimitIntervalSec=0
 
 [Service]
 Type=exec
