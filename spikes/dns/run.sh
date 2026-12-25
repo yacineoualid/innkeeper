@@ -113,7 +113,7 @@ else
 fi
 ss -lnup 'sport = :53' | awk 'NR > 1 {print $4, $6}' | sort -u | xargs echo "Port 53 before:"
 systemctl daemon-reload
-systemctl enable --now "$which.service" >/dev/null 2>&1 || { journalctl -u "$which" -n 20 --no-pager -o cat; exit 1; }
+systemctl enable --now "$which.service" >/dev/null 2>&1 || { journalctl -u "$which" -n 20 --no-pager -o cat; refused; exit 1; }
 sleep 1
 systemd-analyze security "$which.service" --no-pager | tail -n 1
 if [[ $which == pdns ]]; then
