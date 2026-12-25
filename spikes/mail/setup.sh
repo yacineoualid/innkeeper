@@ -5,23 +5,24 @@
 set -e
 cd "$(dirname "$0")"; HERE=$PWD; AT=$(hostname -I | cut -d" " -f1)
 if command -v apt-get >/dev/null; then
-  CHROOT=y
+  CHROOT=y LEVEL=3.6 CERT=/etc/ssl/ik-trial
   command -v dovecot >/dev/null || { echo "postfix postfix/main_mailer_type select No configuration" | debconf-set-selections; DEBIAN_FRONTEND=noninteractive apt-get install -yq --no-install-recommends postfix dovecot-core dovecot-imapd dovecot-pop3d dovecot-lmtpd dovecot-sieve >/dev/null; }
 else
-  CHROOT=n
+  CHROOT=n LEVEL=2 CERT=/etc/pki/ik-trial
   command -v dovecot >/dev/null || dnf install -yq postfix dovecot dovecot-pigeonhole python3 >/dev/null
 fi
 grep -q " mail.host.test" /etc/hosts || echo "$AT mail.host.test" >>/etc/hosts
 useradd -M -u 100000 -s /usr/sbin/nologin alice 2>/dev/null || true; useradd -M -u 100001 -s /usr/sbin/nologin bob 2>/dev/null || true
 id alice; H=mail.host.test
-[ -f cert.pem ] || openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -keyout key.pem -out cert.pem -days 30 -subj /CN=$H -addext "subjectAltName=DNS:$H" 2>/dev/null
+mkdir -p $CERT; [ -f cert.pem ] || openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -keyout key.pem -out cert.pem -days 30 -subj /CN=$H -addext "subjectAltName=DNS:$H" 2>/dev/null
+cp key.pem cert.pem $CERT/
 cat > world.json <<'W'
 {"domains": {"a.test": {"project": "alice", "boxes": ["anna","full"], "forward": {"info": ["anna@a.test"], "out": ["x@out.test"], "both": ["anna@a.test","x@out.test"]}, "rest": "anna@a.test"},
              "b.test": {"project": "bob", "boxes": ["bert"], "forward": {}, "rest": null}},
  "uids": {"100000": "alice", "100001": "bob", "0": "system"}}
 W
 cat > /etc/postfix/main.cf <<C
-compatibility_level = 3.6
+compatibility_level = $LEVEL
 myhostname = $H
 mydestination =
 inet_interfaces = all
@@ -40,7 +41,7 @@ smtpd_relay_restrictions = permit_mynetworks, reject_unauth_destination
 smtpd_recipient_restrictions = reject_unauth_pipelining, check_policy_service unix:ik/policy, check_policy_service unix:private/ik-quota
 smtpd_helo_required = yes
 smtpd_tls_security_level = may
-smtpd_tls_chain_files = $HERE/key.pem, $HERE/cert.pem
+smtpd_tls_chain_files = $CERT/key.pem, $CERT/cert.pem
 smtp_tls_security_level = may
 disable_vrfy_command = yes
 relayhost = [$AT]:2525
@@ -87,7 +88,7 @@ full@a.test::100000:100000::/var/lib/ikmail/alice/a.test/full::userdb_quota_rule
 bert@b.test::100001:100001::/var/lib/ikmail/bob/b.test/bert::userdb_quota_rule=*:storage=100M
 U
 chown root:dovecot /etc/dovecot/ik/*; chmod 640 /etc/dovecot/ik/*
-sed "s,HERE,$HERE," > /etc/dovecot/dovecot.conf <<'C'
+sed "s,HERE,$CERT," > /etc/dovecot/dovecot.conf <<'C'
 protocols = imap pop3 lmtp
 listen = *
 base_dir = /run/dovecot
