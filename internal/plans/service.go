@@ -238,7 +238,7 @@ func (s *Service) CreatePlan(ctx context.Context, req *planv1.CreatePlanRequest)
 	if err != nil {
 		return nil, invalid(err)
 	}
-	limits, err := parse(req.GetLimits(), true)
+	limits, err := parsePlan(req.GetLimits())
 	if err != nil {
 		return nil, invalid(err)
 	}
@@ -282,7 +282,7 @@ func (s *Service) UpdatePlan(ctx context.Context, req *planv1.UpdatePlanRequest)
 	if err != nil {
 		return nil, invalid(err)
 	}
-	limits, err := parse(req.GetLimits(), true)
+	limits, err := parsePlan(req.GetLimits())
 	if err != nil {
 		return nil, invalid(err)
 	}
@@ -365,7 +365,7 @@ func (s *Service) PreviewPlan(ctx context.Context, req *planv1.PreviewPlanReques
 	if err != nil {
 		return nil, ErrNoPlan
 	}
-	limits, err := parse(req.GetLimits(), true)
+	limits, err := parsePlan(req.GetLimits())
 	if err != nil {
 		return nil, invalid(err)
 	}

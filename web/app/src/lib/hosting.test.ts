@@ -17,7 +17,6 @@ import {
   isDiskLimitIdle,
   limitsFrom,
   refreshInterval,
-  sameLimits,
   stateDetail,
 } from "./hosting.ts";
 
@@ -52,7 +51,7 @@ describe("limits", () => {
     const draft = draftFrom(limits);
     expect(draft).toEqual({ cpuPercent: "150", memoryMiB: "2048", processes: "80", diskGiB: "" });
     const back = limitsFrom(draft);
-    expect("limits" in back && sameLimits(back.limits, limits)).toBe(true);
+    expect("limits" in back && back.limits).toMatchObject(limits);
     expect(draftFrom(undefined)).toEqual({
       cpuPercent: "",
       memoryMiB: "",
@@ -67,7 +66,6 @@ describe("limits", () => {
     if ("error" in parsed) throw new Error(parsed.error);
     expect(parsed.limits.diskBytes).toBe(1536n << 20n);
     expect(draftFrom(parsed.limits).diskGiB).toBe("1.5");
-    expect(sameLimits(parsed.limits, limits)).toBe(false);
     // An empty field takes the limit away, and is not left out.
     const none = limitsFrom({ ...draft, diskGiB: " " });
     expect("limits" in none && none.limits.diskBytes).toBe(0n);
@@ -86,11 +84,6 @@ describe("limits", () => {
   ])("refuses %j", (draft, error) => {
     const got = limitsFrom({ ...draft, diskGiB: "" });
     expect("error" in got && got.error).toMatch(error);
-  });
-
-  it("compares them", () => {
-    expect(sameLimits(limits, create(LimitsSchema, { ...limits }))).toBe(true);
-    expect(sameLimits(limits, create(LimitsSchema, { ...limits, processes: 81 }))).toBe(false);
   });
 });
 

@@ -17,6 +17,7 @@ import (
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/reflect/protoregistry"
 
+	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	hostingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1"
 	planv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/plan/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
@@ -35,6 +36,11 @@ const (
 	kindJobs       = planv1.LimitKind_LIMIT_KIND_JOBS
 	kindContainers = planv1.LimitKind_LIMIT_KIND_CONTAINER_APPS
 	kindSSH        = planv1.LimitKind_LIMIT_KIND_SSH
+	kindDiskSpeed  = planv1.LimitKind_LIMIT_KIND_DISK_SPEED
+	kindDiskOps    = planv1.LimitKind_LIMIT_KIND_DISK_OPERATIONS
+	kindNetwork    = planv1.LimitKind_LIMIT_KIND_NETWORK_SPEED
+	kindPHP        = planv1.LimitKind_LIMIT_KIND_PHP_REQUESTS
+	kindMail       = planv1.LimitKind_LIMIT_KIND_DIRECT_MAIL
 )
 
 func most(k planv1.LimitKind, n uint64) *planv1.Limit { return &planv1.Limit{Kind: k, Most: &n} }
@@ -92,7 +98,7 @@ func TestPlans(t *testing.T) {
 	node := h.addNode("main", time.Second, "web").String()
 	p := h.svc.plans
 	small := h.plan(" Small \n one ", most(kindDisk, 10<<30), most(kindSites, 1), most(kindDomains, 5), most(kindContainers, 0))
-	if small.GetName() != "Small one" || len(small.GetLimits()) != 11 || small.GetProjects() != 0 {
+	if small.GetName() != "Small one" || len(small.GetLimits()) != 16 || small.GetProjects() != 0 {
 		t.Errorf("plan %v", small)
 	}
 	if _, err := p.CreatePlan(h.owner, &planv1.CreatePlanRequest{Name: "small ONE", Limits: basic()}); connect.CodeOf(err) != connect.CodeAlreadyExists {
@@ -107,6 +113,8 @@ func TestPlans(t *testing.T) {
 		"too little":       basic(most(kindDisk, 1)),
 		"no disk":          basic(most(kindDisk, 0)),
 		"SSH by number":    basic(most(kindSSH, 3)),
+		"a slow disk":      basic(most(kindDiskSpeed, 1000)),
+		"no PHP":           basic(most(kindPHP, 0)),
 	} {
 		if _, err := p.CreatePlan(h.owner, &planv1.CreatePlanRequest{Name: "Bad", Limits: limits}); connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Errorf("%s: %v", what, err)
@@ -455,5 +463,39 @@ func TestNewDomainsAnHour(t *testing.T) {
 	h.now = h.now.Add(42 * time.Minute)
 	if err := add(customer, 22); err != nil {
 		t.Errorf("a domain an hour later: %v", err)
+	}
+}
+
+func TestFairShare(t *testing.T) {
+	h := newHarness(t)
+	node := h.addNode("main", time.Second, "web").String()
+	p := h.svc.plans
+	limits := func(project string) *agentv1.AccountLimits {
+		t.Helper()
+		h.sync()
+		_, spec := h.object(node, project)
+		return spec.GetLimits()
+	}
+	// A plan that says nothing of mail does not let projects send any by
+	// themselves, and new connections are limited with every plan.
+	quiet, open := h.plan("Quiet"), h.plan("Open",
+		&planv1.Limit{Kind: kindMail}, most(kindDiskSpeed, 50e6), most(kindDiskOps, 1000), most(kindNetwork, 100e6), most(kindPHP, 10))
+	project := h.withPlan("shop", quiet.GetId())
+	if l := limits(project); !l.GetNoDirectMail() || !l.GetFewNewConnections() || l.GetDiskBytesPerSecond() != 0 || l.GetPhpRequests() != 0 {
+		t.Errorf("with a plan that says little: %v", l)
+	}
+	if _, err := p.SetProjectLimits(h.owner, &planv1.SetProjectLimitsRequest{ProjectId: project, PlanId: open.GetId(), Limits: []*planv1.Limit{most(kindNetwork, 5e6)}}); err != nil {
+		t.Fatal(err)
+	}
+	if l := limits(project); l.GetNoDirectMail() || !l.GetFewNewConnections() || l.GetDiskBytesPerSecond() != 50e6 || l.GetDiskOperationsPerSecond() != 1000 ||
+		l.GetNetworkBitsPerSecond() != 5e6 || l.GetPhpRequests() != 10 {
+		t.Errorf("with a plan that says all: %v", l)
+	}
+	// Without a plan it is as its own limits say, and free otherwise.
+	if _, err := p.SetProjectLimits(h.owner, &planv1.SetProjectLimitsRequest{ProjectId: project, Limits: basic(most(kindDiskSpeed, 9e6))}); err != nil {
+		t.Fatal(err)
+	}
+	if l := limits(project); l.GetNoDirectMail() || l.GetFewNewConnections() || l.GetDiskBytesPerSecond() != 9e6 || l.GetNetworkBitsPerSecond() != 0 {
+		t.Errorf("without a plan: %v", l)
 	}
 }

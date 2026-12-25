@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { createClient } from "@connectrpc/connect";
-import { useQuery, useTransport } from "@connectrpc/connect-query";
+import { useQuery } from "@connectrpc/connect-query";
 import { type Account, AccountState, HostingService } from "@innkeeper/api";
 import { Badge, Button, Card, Notice, SelectField } from "@innkeeper/ui";
 import { Link } from "@tanstack/react-router";
 import { RefreshCw } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
 import {
@@ -16,16 +15,12 @@ import {
   describeFiles,
   describeLimits,
   describeState,
-  draftFrom,
   hasProblem,
   isDiskLimitIdle,
-  limitsFrom,
   refreshInterval,
-  sameLimits,
   stateDetail,
 } from "../../lib/hosting.ts";
 import { useHasPlans } from "../plans/PlanChoice.tsx";
-import { LimitsFields } from "./LimitsFields.tsx";
 import { ProjectLimits } from "./ProjectLimits.tsx";
 import { KeepAccount, RemoveAccount } from "./RemoveAccount.tsx";
 
@@ -103,7 +98,7 @@ function AccountItem({
   onChange: () => Promise<unknown>;
 }) {
   const [mode, setMode] = useState<"view" | "edit" | "remove">("view");
-  const plans = useHasPlans();
+  const hasPlans = useHasPlans();
   const { label, tone } = describeState(account.state);
   const detail = stateDetail(account);
   const serverGone = account.state === AccountState.SERVER_REMOVED;
@@ -156,12 +151,14 @@ function AccountItem({
         ) : (
           <p className="text-xs text-fg-muted">{detail}</p>
         ))}
-      {mode === "edit" &&
-        (plans || account.planId !== "" ? (
-          <ProjectLimits account={account} onDone={() => setMode("view")} onChange={onChange} />
-        ) : (
-          <LimitsEditor account={account} onDone={() => setMode("view")} onChange={onChange} />
-        ))}
+      {mode === "edit" && (
+        <ProjectLimits
+          account={account}
+          hasPlans={hasPlans || account.planId !== ""}
+          onDone={() => setMode("view")}
+          onChange={onChange}
+        />
+      )}
       {account.removalProblem && account.state !== AccountState.LAST_BACKUP && (
         <Notice tone="warning">
           {account.name} was not removed. {account.removalProblem} Try again, or remove it without a
@@ -195,77 +192,6 @@ function DiskSpace({ account }: { account: Account }) {
         </>
       )}
     </p>
-  );
-}
-
-/** A form that changes an account's limits. */
-function LimitsEditor({
-  account,
-  onDone,
-  onChange,
-}: {
-  account: Account;
-  onDone: () => void;
-  onChange: () => Promise<unknown>;
-}) {
-  const transport = useTransport();
-  const [draft, setDraft] = useState(() => draftFrom(account.limits));
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
-
-  async function save(event: FormEvent) {
-    event.preventDefault();
-    const parsed = limitsFrom(draft);
-    if ("error" in parsed) {
-      setError(parsed.error);
-      return;
-    }
-    if (sameLimits(parsed.limits, account.limits)) {
-      onDone();
-      return;
-    }
-    setBusy(true);
-    setError(undefined);
-    try {
-      await createClient(HostingService, transport).updateAccount({
-        id: account.id,
-        limits: parsed.limits,
-      });
-      await onChange();
-      onDone();
-    } catch (e) {
-      setError(errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <form
-      onSubmit={save}
-      noValidate
-      aria-label={`Limits of ${account.name}`}
-      className="flex flex-col gap-3 rounded-md border border-line p-3"
-    >
-      <LimitsFields
-        legend={`New limits for ${account.name}`}
-        draft={draft}
-        diskLimited={account.diskLimited}
-        onChange={setDraft}
-      />
-      <p className="text-xs text-fg-muted">
-        {account.nodeName || "The server"} applies the new limits as soon as it gets them.
-      </p>
-      {error && <Notice tone="danger">{error}</Notice>}
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" variant="primary" busy={busy}>
-          Save limits
-        </Button>
-        <Button onClick={onDone} disabled={busy}>
-          Cancel
-        </Button>
-      </div>
-    </form>
   );
 }
 

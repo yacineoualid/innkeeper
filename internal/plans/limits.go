@@ -39,6 +39,12 @@ const (
 	Jobs          Kind = "jobs"
 	ContainerApps Kind = "container_apps"
 	SSH           Kind = "ssh"
+
+	DiskSpeed      Kind = "disk_speed"
+	DiskOperations Kind = "disk_operations"
+	NetworkSpeed   Kind = "network_speed"
+	PHPRequests    Kind = "php_requests"
+	DirectMail     Kind = "direct_mail"
 )
 
 // rule is what there is to know of a kind.
@@ -73,6 +79,11 @@ var rules = []rule{
 	counted(Jobs, planv1.LimitKind_LIMIT_KIND_JOBS, "scheduled job", "scheduled jobs"),
 	counted(ContainerApps, planv1.LimitKind_LIMIT_KIND_CONTAINER_APPS, "container app", "container apps"),
 	{kind: SSH, message: planv1.LimitKind_LIMIT_KIND_SSH, name: "SSH", none: true, not: "SSH access or a terminal"},
+	{kind: DiskSpeed, message: planv1.LimitKind_LIMIT_KIND_DISK_SPEED, name: "disk speed", least: 1e6, most: 100e9},
+	{kind: DiskOperations, message: planv1.LimitKind_LIMIT_KIND_DISK_OPERATIONS, name: "disk operations", least: 50, most: 10e6},
+	{kind: NetworkSpeed, message: planv1.LimitKind_LIMIT_KIND_NETWORK_SPEED, name: "network speed", least: 1e6, most: 100e9},
+	{kind: PHPRequests, message: planv1.LimitKind_LIMIT_KIND_PHP_REQUESTS, name: "PHP requests at once", least: 1, most: 10_000},
+	{kind: DirectMail, message: planv1.LimitKind_LIMIT_KIND_DIRECT_MAIL, name: "mail to other servers", none: true, not: "connections to other mail servers"},
 }
 
 func counted(k Kind, m planv1.LimitKind, one, some string) rule {
@@ -164,6 +175,20 @@ func parse(in []*planv1.Limit, whole bool) (Limits, error) {
 	return out, nil
 }
 
+// parsePlan checks the limits of a plan. One that does not speak of mail closes
+// the way to other mail servers: whoever breaks into a site sends spam that way,
+// and then nobody takes mail from this server any more (ADR-0035, decision 14).
+func parsePlan(in []*planv1.Limit) (Limits, error) {
+	l, err := parse(in, true)
+	if err != nil {
+		return nil, err
+	}
+	if _, ok := l[DirectMail]; !ok {
+		l[DirectMail] = number(0)
+	}
+	return l, nil
+}
+
 // span says which numbers a limit may have, for people.
 func (r rule) span() string {
 	switch {
@@ -175,10 +200,17 @@ func (r rule) span() string {
 		return "from 128 MiB to 256 GiB"
 	case r.kind == DiskSpace:
 		return "from 256 MiB to 1 PiB, or none"
+	case r.kind == DiskSpeed:
+		return "from 1 MB to 100 GB a second, or none"
+	case r.kind == NetworkSpeed:
+		return "from 1 Mbit to 100 Gbit a second, or none"
 	case r.none:
 		return fmt.Sprintf("from 0 to %d, or none", r.most)
 	}
-	return fmt.Sprintf("from %d to %d", r.least, r.most)
+	if r.always {
+		return fmt.Sprintf("from %d to %d", r.least, r.most)
+	}
+	return fmt.Sprintf("from %d to %d, or none", r.least, r.most)
 }
 
 // messages returns the limits as the contract has them, every kind once.

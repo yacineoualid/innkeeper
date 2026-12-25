@@ -72,6 +72,20 @@ enum LimitKind {
   // Signing in over SSH and SFTP, and the panel's terminal: 0 is not allowed,
   // and no limit is allowed.
   LIMIT_KIND_SSH = 11;
+  // Bytes a second that the project reads from the disk, and as many that it
+  // writes.
+  LIMIT_KIND_DISK_SPEED = 12;
+  // Reads a second, and as many writes.
+  LIMIT_KIND_DISK_OPERATIONS = 13;
+  // Bits a second that the project's own programs send to other servers. What
+  // the edge sends to visitors is not in it.
+  LIMIT_KIND_NETWORK_SPEED = 14;
+  // Requests to the PHP of all sites together that are worked on at once.
+  // Others wait for a moment.
+  LIMIT_KIND_PHP_REQUESTS = 15;
+  // Connections to port 25 of other servers: 0 is not allowed, and no limit is
+  // allowed. A plan that does not say does not allow it.
+  LIMIT_KIND_DIRECT_MAIL = 16;
 }
 
 // Limit is how much there may be of something.

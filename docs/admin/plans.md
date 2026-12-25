@@ -23,6 +23,11 @@ Choose **Start with Small, Medium, Large**, and change them as you like:
 | Scheduled jobs | 5 | 20 | 50 |
 | Container apps | none | 2 | 10 |
 | SSH and the terminal | allowed | allowed | allowed |
+| Disk speed | 50 MB/s | 100 MB/s | 200 MB/s |
+| Disk operations a second | 1,000 | 2,000 | 4,000 |
+| Network speed | 100 Mbit/s | 200 Mbit/s | 500 Mbit/s |
+| PHP requests at once | 10 | 20 | 40 |
+| Mail straight to other servers | not allowed | not allowed | not allowed |
 
 ## What each limit does
 
@@ -34,6 +39,10 @@ Choose **Start with Small, Medium, Large**, and change them as you like:
 | **Disk space** | Nothing more can be written. It holds on servers with [disk limits](disk-limits.md) on. Databases are not in it |
 | **Sites, domains, databases, web apps and workers, scheduled jobs, container apps** | No more can be added. **0** is none at all, and an empty field is no limit |
 | **SSH and the terminal** | Allowed or not |
+| **Disk speed, disk operations** | The project's programs wait for the disk, and nobody else does. Reading and writing have the same limit, each for itself |
+| **Network speed** | What the project's programs send to other servers gets slower. The pages of its sites are not in it, as the edge sends them |
+| **PHP requests at once** | Of all its sites together. Whoever comes then waits for up to 10 seconds, and reads that the site is busy after that. It is never more than the project's memory allows ([many visitors at once](apache-and-php.md#many-visitors-at-once)) |
+| **Mail straight to other servers** | Allowed or not: see below |
 
 - An app from the [catalogue](app-catalogue.md) takes what it is made of: WordPress a site and a database, Laravel also a worker and a scheduled job if you want them, others a container app.
 - A name that only leads to another of the same site, such as `www.example.com`, does not count as a domain.
@@ -66,10 +75,18 @@ If your customers are to keep what they bought, leave their plan as it is and ma
 
 A plan can be removed once no project has it. A [removed project](backups.md#removing-a-project) that had it comes back with the same limits, as its own.
 
+## What a project sends to other servers
+
+**Mail straight to other mail servers is closed** in the three plans, and in every plan that does not allow it: no program of the project can connect to port 25 of another server. Whoever breaks into a site sends spam that way, and soon nobody takes mail from your server any more. Sites send their mail through a provider, on port 587 or 465, which works in any case. WordPress has plugins for that.
+
+A project with a plan can open **100 new connections a second**, after the first 200, so that nobody attacks others from your server. That is far more than a site needs.
+
+Both also hold for what runs in the project's containers. Talking to the server itself, such as to its databases, is not limited. The rules are in `/etc/innkeeper/outbound.nft`, and `nft list table inet innkeeper-outbound` shows them with how much they refused.
+
 ## Domains, not too many at once
 
 A project gets at most **20 new domains within an hour**. Each needs a certificate, and Let's Encrypt gives a server only [so many](https://letsencrypt.org/docs/rate-limits/). Nobody shall use them up for all others. The staff are not held to it.
 
 ## What is not limited yet
 
-How fast a project reads and writes, what it sends out, how many visitors wait for its pages, and how much its databases do. They come next. Until then, give projects only to people whom you trust.
+How much a project's databases do: a long question to MariaDB or PostgreSQL uses as much of the processor as there is. That comes next. Until then, give projects only to people whom you trust.

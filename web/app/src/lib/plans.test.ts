@@ -25,6 +25,8 @@ describe("plans", () => {
     expect(describeLimit({ kind: LimitKind.SITES, most: 0n })).toBe("None");
     expect(describeLimit({ kind: LimitKind.SSH, most: undefined })).toBe("Allowed");
     expect(describeLimit({ kind: LimitKind.SSH, most: 0n })).toBe("Not allowed");
+    expect(describeLimit({ kind: LimitKind.DISK_SPEED, most: 50_000_000n })).toBe("50 MB/s");
+    expect(describeLimit({ kind: LimitKind.NETWORK_SPEED, most: 1_500_000n })).toBe("1.5 Mbit/s");
     expect(describeLimit({ kind: 99 as LimitKind, most: 7n })).toBe("7");
     expect(describePlan({ limits: starterPlans[0]?.limits ?? [] })).toBe(
       "1 CPU · 1 GiB memory · 10 GiB disk space · 1 site · 2 databases · no container apps",

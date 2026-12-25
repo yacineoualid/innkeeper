@@ -1596,6 +1596,20 @@ message AccountLimits {
   // Space on the disk in bytes, for its home and its containers (ADR-0031); 0
   // for no limit of its own.
   uint64 disk_max_bytes = 4;
+  // What it reads from the disk that has the homes, and as much again that it
+  // writes: bytes and operations a second (IOReadBandwidthMax and the others);
+  // 0 for no limit.
+  uint64 disk_bytes_per_second = 5;
+  uint32 disk_operations_per_second = 6;
+  // What its programs send to other machines, in bits a second; 0 for no limit.
+  uint64 network_bits_per_second = 7;
+  // Requests to the PHP of all its sites that are worked on at once; 0 for as
+  // many as its memory allows.
+  uint32 php_requests = 8;
+  // No connection to port 25 of other machines.
+  bool no_direct_mail = 9;
+  // At most 100 new connections a second to other machines, once there were 200.
+  bool few_new_connections = 10;
 }
 
 // Welcome answers the hello.

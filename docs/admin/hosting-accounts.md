@@ -53,7 +53,8 @@ The agent on the account's server:
 
 - creates a group and a user with the account's name and the same number as user and group ID. IDs come from the range 100000 to 199999 and are never used twice, even after an account is removed. Gaps in the numbers are normal: an attempt that was refused can use one up;
 - gives the user the home directory `/home/<name>`, owned by the account, with mode `0750`, and the cage, `/usr/libexec/innkeeper/ik-cage`, as its login shell; puts it in the `innkeeper-accounts` group; and masks its systemd user manager. Only the keys added in the panel sign in as it ([SSH, files and the terminal](ssh-and-files.md));
-- writes the limits to `/etc/systemd/system/user-<uid>.slice.d/50-innkeeper.conf`, then runs `systemctl daemon-reload`. The file sets `CPUQuota`, `MemoryMax`, `MemoryHigh` (90% of the hard limit, where the kernel starts to reclaim memory), `MemorySwapMax=0` and `TasksMax`;
+- writes the limits to `/etc/systemd/system/user-<uid>.slice.d/50-innkeeper.conf`, then runs `systemctl daemon-reload`. The file sets `CPUQuota`, `MemoryMax`, `MemoryHigh` (90% of the hard limit, where the kernel starts to reclaim memory), `MemorySwapMax=0` and `TasksMax`, and the limits on the disk that has `/home` if there are any (`IOReadBandwidthMax`, `IOWriteBandwidthMax`, `IOReadIOPSMax`, `IOWriteIOPSMax`);
+- writes the rules for what projects send to other servers to `/etc/innkeeper/outbound.nft`, and loads them now and at each start of the server, if any project has a limit on that ([plans](plans.md#what-a-project-sends-to-other-servers));
 - limits all accounts together in `/etc/systemd/system/user.slice.d/50-innkeeper.conf` ([why](#memory-that-is-kept-for-the-server));
 - checks every account again every 10 minutes and puts back what was changed by hand, such as the shell, the home directory's mode or the limits file.
 
@@ -80,7 +81,7 @@ Each account shows its user ID, its server, its home directory, its limits and i
 
 Choose **Change limits** next to the account, enter the new limits, then **Save limits**. A limit on disk space needs a server with [disk limits](disk-limits.md) on. The account shows **Applying** until its server has written the new limits.
 
-Where there are [plans](plans.md), the form has the account's plan with its exceptions, or all the limits of its own. That includes how many sites, domains, databases and apps it may have. On a personal server these have no limit.
+Where there are [plans](plans.md), the form has the account's plan with its exceptions, or all the limits of its own. That includes how many sites, domains, databases and apps it may have. A personal server has no plans, and limits only how much of the server a project may take: besides the four above, how fast it reads and writes the disk (**Disk speed**), and how fast its programs send to other servers (**Network speed**). Both are open until you enter a number.
 
 ## Remove an account
 
@@ -151,6 +152,7 @@ The code in brackets after the server's message says what happened.
 
 | Code | Meaning and what to do |
 |---|---|
+| `OutboundLimits` | The rules for what projects send to other servers could not be loaded. The account works, and nothing limits what it sends. If nftables is missing, install the `nftables` package |
 | `NoSystemd` | systemd is not running on the server, so the limits are not applied. The user, its home directory and the limits file are there. Use a server where systemd runs (not a container). |
 | `NotRoot` | The agent does not run as root. Start it with the `innkeeperd` service from the package. |
 | `NameTaken` | A user or group with this name already exists on the server, with another ID. Innkeeper does not take it over. Remove the account and choose another name, or delete the old user on the server if it is left over. |

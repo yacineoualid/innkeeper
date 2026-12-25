@@ -40,6 +40,17 @@ const count = (kind: LimitKind, label: string, hint?: string): LimitInfo => ({
   text: (n) => n.toLocaleString("en"),
 });
 
+const choice = (kind: LimitKind, label: string, hint?: string): LimitInfo => ({
+  kind,
+  label,
+  factor: 1,
+  min: 0,
+  max: 0,
+  choice: true,
+  hint,
+  text: () => "Not allowed",
+});
+
 /** Every kind of limit, in the order in which people see them. */
 export const limitKinds: LimitInfo[] = [
   {
@@ -87,16 +98,66 @@ export const limitKinds: LimitInfo[] = [
   count(LimitKind.APPS, "Web apps and workers"),
   count(LimitKind.JOBS, "Scheduled jobs"),
   count(LimitKind.CONTAINER_APPS, "Container apps"),
+  choice(LimitKind.SSH, "SSH and the terminal"),
   {
-    kind: LimitKind.SSH,
-    label: "SSH and the terminal",
-    factor: 1,
-    min: 0,
-    max: 0,
-    choice: true,
-    text: () => "Not allowed",
+    kind: LimitKind.DISK_SPEED,
+    label: "Disk speed (MB/s)",
+    fractions: true,
+    factor: 1_000_000,
+    min: 1,
+    max: 100_000,
+    hint: "To read, and as much to write.",
+    text: (n) => `${(Number(n) / 1e6).toLocaleString("en")} MB/s`,
   },
+  {
+    kind: LimitKind.DISK_OPERATIONS,
+    label: "Disk operations (each second)",
+    factor: 1,
+    min: 50,
+    max: 10_000_000,
+    hint: "Reads, and as many writes.",
+    text: (n) => `${n.toLocaleString("en")} a second`,
+  },
+  {
+    kind: LimitKind.NETWORK_SPEED,
+    label: "Network speed (Mbit/s)",
+    fractions: true,
+    factor: 1_000_000,
+    min: 1,
+    max: 100_000,
+    hint: "What its own programs send, not its sites’ pages.",
+    text: (n) => `${(Number(n) / 1e6).toLocaleString("en")} Mbit/s`,
+  },
+  {
+    kind: LimitKind.PHP_REQUESTS,
+    label: "PHP requests at once",
+    factor: 1,
+    min: 1,
+    max: 10_000,
+    hint: "Of all sites together. Others wait up to 10 seconds.",
+    text: (n) => n.toLocaleString("en"),
+  },
+  choice(
+    LimitKind.DIRECT_MAIL,
+    "Mail straight to other servers",
+    "Port 25. Mail through a provider works in any case.",
+  ),
 ];
+
+/**
+ * What a personal server limits: how much of the server a project may take, and
+ * not what it may have (ADR-0035, decision 21).
+ */
+export const shareKinds: LimitInfo[] = limitKinds.filter((k) =>
+  [
+    LimitKind.CPU,
+    LimitKind.MEMORY,
+    LimitKind.PROCESSES,
+    LimitKind.DISK_SPACE,
+    LimitKind.DISK_SPEED,
+    LimitKind.NETWORK_SPEED,
+  ].includes(k.kind),
+);
 
 /** What is known of a kind; undefined for one of a newer version. */
 export const limitInfo = (kind: LimitKind) => limitKinds.find((k) => k.kind === kind);
@@ -199,7 +260,8 @@ interface Starter {
   limits: Limit[];
 }
 
-const starter = (name: string, description: string, ...n: number[]): Starter => ({
+/** In the order of limitKinds; undefined is no limit, or allowed. */
+const starter = (name: string, description: string, ...n: (number | undefined)[]): Starter => ({
   name,
   description,
   limits: limitKinds.map((info, i) => {
@@ -213,7 +275,22 @@ const starter = (name: string, description: string, ...n: number[]): Starter => 
 
 /** The three plans that Innkeeper offers to begin with. */
 export const starterPlans: Starter[] = [
-  starter("Small", "One site, such as a WordPress", 100, 1024, 100, 10, 1, 5, 2, 1, 5, 0),
-  starter("Medium", "A few sites and apps", 200, 2048, 200, 25, 5, 25, 10, 5, 20, 2),
-  starter("Large", "Many sites, or a busy one", 400, 4096, 400, 100, 25, 100, 50, 20, 50, 10),
+  starter(
+    "Small",
+    "One site, such as a WordPress",
+    ...[100, 1024, 100, 10, 1, 5, 2, 1, 5, 0],
+    ...[undefined, 50, 1000, 100, 10, 0],
+  ),
+  starter(
+    "Medium",
+    "A few sites and apps",
+    ...[200, 2048, 200, 25, 5, 25, 10, 5, 20, 2],
+    ...[undefined, 100, 2000, 200, 20, 0],
+  ),
+  starter(
+    "Large",
+    "Many sites, or a busy one",
+    ...[400, 4096, 400, 100, 25, 100, 50, 20, 50, 10],
+    ...[undefined, 200, 4000, 500, 40, 0],
+  ),
 ];

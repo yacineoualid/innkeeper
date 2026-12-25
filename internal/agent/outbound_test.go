@@ -1,0 +1,202 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package agent
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
+)
+
+func limited(name string, uid uint32, l *agentv1.AccountLimits) *agentv1.DesiredObject {
+	return &agentv1.DesiredObject{Id: name, Kind: "account", Spec: &agentv1.DesiredObject_Account{Account: &agentv1.AccountSpec{Name: name, Uid: uid, Limits: l}}}
+}
+
+func TestOutboundRules(t *testing.T) {
+	rules := outboundRules([]*agentv1.AccountSpec{
+		limited("anna", 100000, &agentv1.AccountLimits{NoDirectMail: true, FewNewConnections: true, NetworkBitsPerSecond: 100e6}).GetAccount(),
+		limited("bert", 100001, &agentv1.AccountLimits{NetworkBitsPerSecond: 1e6}).GetAccount(),
+		limited("carl", 100002, &agentv1.AccountLimits{NoDirectMail: true}).GetAccount(),
+		limited("dora", 100003, &agentv1.AccountLimits{}).GetAccount(),
+	})
+	const want = `table inet innkeeper-outbound
+delete table inet innkeeper-outbound
+table inet innkeeper-outbound {
+	limit speed100000 { rate over 12500 kbytes/second burst 3125 kbytes }
+	limit speed100001 { rate over 125 kbytes/second burst 256 kbytes }
+	map speeds { type uid : limit; elements = { 100000 : "speed100000", 100001 : "speed100001" } }
+	set no_mail { type uid; elements = { 100000, 100002 } }
+	set few { type uid; elements = { 100000 } }
+	set starts { type uid; size 65535; flags dynamic; timeout 1m; }
+	chain out {
+		type filter hook output priority filter; policy accept;
+		oifname "lo" accept
+		meta skuid @no_mail tcp dport 25 counter reject with tcp reset
+		ct state new meta skuid @few add @starts { meta skuid limit rate over 100/second burst 200 packets } counter drop
+		limit name meta skuid map @speeds counter drop
+	}
+}
+`
+	if _, got, _ := strings.Cut(rules, "overwritten.\n"); got != want {
+		t.Errorf("rules\n%s\nwant\n%s", got, want)
+	}
+	if got := outboundRules(nil); strings.Contains(got, "chain") || !strings.Contains(got, "delete table") {
+		t.Errorf("for nobody:\n%s", got)
+	}
+	// The kernel's own program reads them, where this may run it.
+	file := filepath.Join(t.TempDir(), "rules.nft")
+	if err := os.WriteFile(file, []byte(rules), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := exec.Command("unshare", "-n", nftProgram, "list", "tables").Run(); err != nil {
+		t.Skipf("cannot ask nft in a network of its own: %v", err)
+	}
+	if out, err := exec.Command("unshare", "-n", nftProgram, "-f", file).CombinedOutput(); err != nil { //nolint:gosec // the test's own file
+		t.Errorf("nft: %v\n%s", err, out)
+	}
+}
+
+func TestOutboundKeep(t *testing.T) {
+	o := &outbound{root: t.TempDir(), log: slog.New(slog.DiscardHandler)}
+	loaded, loads := false, 0
+	var refuse error
+	o.run = func(_ context.Context, name string, args ...string) error {
+		if name != nftProgram || len(args) != 2 || args[0] != "-f" || args[1] != outboundFile {
+			t.Errorf("ran %s %v", name, args)
+		}
+		loads++
+		if refuse != nil {
+			return refuse
+		}
+		b, err := os.ReadFile(o.path(outboundFile))
+		if err != nil {
+			t.Error(err)
+		}
+		loaded = strings.Contains(string(b), "chain out")
+		return nil
+	}
+	o.out = func(context.Context, string, ...string) (string, error) {
+		if !loaded {
+			return "", errors.New("no such file or directory")
+		}
+		return "", nil
+	}
+	anna := limited("anna", 100000, &agentv1.AccountLimits{NoDirectMail: true})
+	free := limited("bert", 100001, &agentv1.AccountLimits{})
+	keep := func(want int, objects ...*agentv1.DesiredObject) {
+		t.Helper()
+		if err := o.keep(t.Context(), objects); err != nil {
+			t.Fatal(err)
+		}
+		if loads != want {
+			t.Errorf("loaded %d times, want %d", loads, want)
+		}
+	}
+	// Without nftables, only somebody with a limit misses it.
+	keep(0, free)
+	if err := o.keep(t.Context(), []*agentv1.DesiredObject{anna}); err == nil || !strings.Contains(err.Error(), "install the nftables package") {
+		t.Errorf("without nftables: %v", err)
+	}
+	if err := os.MkdirAll(o.path("usr/sbin"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(o.path(nftProgram), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// Nobody ever had a limit: nothing is written.
+	keep(0, free)
+	if _, err := os.Stat(o.path(outboundFile)); err == nil {
+		t.Error("rules for nobody")
+	}
+	keep(1, free, anna)
+	if to, err := os.Readlink(o.path(unitDir + "/multi-user.target.wants/" + outboundUnit)); err != nil || to != unitDir+"/"+outboundUnit {
+		t.Errorf("at boot: %q, %v", to, err)
+	}
+	keep(1, free, anna)
+	loaded = false // somebody emptied the rule set
+	o.check(t.Context())
+	if loads != 2 || !loaded {
+		t.Errorf("rules that were gone: loaded %d times", loads)
+	}
+	o.check(t.Context())
+	// Another speed, and the kernel says no: the next try loads it.
+	anna.GetAccount().Limits.NetworkBitsPerSecond = 5e6
+	refuse = errors.New("Operation not supported")
+	if err := o.keep(t.Context(), []*agentv1.DesiredObject{anna}); err == nil {
+		t.Error("rules that could not be loaded were kept")
+	}
+	refuse = nil
+	keep(4, anna)
+	// Whoever is removed has no rules, and with nobody left there are none.
+	anna.Deleted = true
+	keep(5, free, anna)
+	if loaded {
+		t.Error("rules are left for nobody")
+	}
+	keep(5, free, anna)
+	o.check(t.Context())
+	if loads != 5 {
+		t.Errorf("empty rules were loaded %d times", loads-4)
+	}
+}
+
+// TestAccountOutbound: an account that is applied or removed changes the rules,
+// and other limits on PHP have its sites applied again.
+func TestAccountOutbound(t *testing.T) {
+	a, _, _, _ := testAccounts(t)
+	a.outbound = &outbound{root: a.root, log: slog.New(slog.DiscardHandler)}
+	loads := 0
+	a.outbound.run = func(context.Context, string, ...string) error { loads++; return nil }
+	a.outbound.out = func(context.Context, string, ...string) (string, error) { return "", nil }
+	shop := accountObj("a", "shop", 100000, 1, false)
+	blog := &agentv1.DesiredObject{Id: "s1", Kind: "site", Spec: &agentv1.DesiredObject_Site{Site: &agentv1.SiteSpec{Account: "shop"}}}
+	other := &agentv1.DesiredObject{Id: "s2", Kind: "site", Spec: &agentv1.DesiredObject_Site{Site: &agentv1.SiteSpec{Account: "other"}}}
+	a.useDesired(func(kind string) []*agentv1.DesiredObject {
+		if kind == "site" {
+			return []*agentv1.DesiredObject{other, blog}
+		}
+		return []*agentv1.DesiredObject{shop}
+	})
+	var again []string
+	a.useRequeue(func(kind, id string) { again = append(again, kind+" "+id) })
+	apply := func(state agentv1.ObjectState, wantLoads int, wantAgain ...string) {
+		t.Helper()
+		if r := a.Apply(bg, shop); r.State != state {
+			t.Errorf("Apply = %+v", r)
+		}
+		if loads != wantLoads || !slices.Equal(again, wantAgain) {
+			t.Errorf("rules loaded %d times and %v applied again, want %d and %v", loads, again, wantLoads, wantAgain)
+		}
+		again = nil
+	}
+	ready := agentv1.ObjectState_OBJECT_STATE_READY
+	apply(ready, 0)
+	l := shop.GetAccount().GetLimits()
+	l.PhpRequests = 5
+	apply(ready, 0, "site s1")
+	apply(ready, 0)
+	l.NoDirectMail = true
+	apply(agentv1.ObjectState_OBJECT_STATE_DEGRADED, 0) // no nftables here
+	if err := os.MkdirAll(a.path("usr/sbin"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(a.path(nftProgram), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	apply(ready, 1)
+	shop.Deleted = true
+	if r := a.Delete(bg, shop); r.State != agentv1.ObjectState_OBJECT_STATE_DELETED || loads != 2 {
+		t.Errorf("Delete = %+v, rules loaded %d times", r, loads)
+	}
+	if b, err := os.ReadFile(a.path(outboundFile)); err != nil || strings.Contains(string(b), "100000") {
+		t.Errorf("the rules still have the account: %v\n%s", err, b)
+	}
+}

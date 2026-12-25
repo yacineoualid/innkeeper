@@ -21,6 +21,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/agent/sysfile"
 	"github.com/yacineoualid/innkeeper/internal/agent/webstack"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
+	"github.com/yacineoualid/innkeeper/internal/hosting/site"
 )
 
 // User is a Linux user, as /etc/passwd lists it.
@@ -114,6 +115,9 @@ type accounts struct {
 	objects func(kind string) []*agentv1.DesiredObject
 	requeue func(kind, id string)
 
+	// outbound limits what accounts send out; nil for nothing.
+	outbound *outbound
+
 	// changed is told of each account that was applied or removed; nil for
 	// nothing.
 	changed func()
@@ -122,6 +126,9 @@ type accounts struct {
 	// held are the accounts that waited for their data when they were last
 	// applied.
 	held map[string]bool
+	// php are the limits that say how many PHP requests an account may have at
+	// once, when it was last applied.
+	php map[string][2]uint64
 }
 
 // useDesired gives the terminals the node's accounts, which a terminal
@@ -145,6 +152,9 @@ func (a *accounts) useDesired(objects func(kind string) []*agentv1.DesiredObject
 func (a *accounts) background(ctx context.Context) {
 	var wg sync.WaitGroup
 	defer wg.Wait()
+	if a.outbound != nil {
+		wg.Go(func() { a.outbound.background(ctx) })
+	}
 	if a.restores != nil {
 		wg.Go(func() { a.restores.background(ctx) })
 	}
@@ -202,6 +212,7 @@ func newAccounts() *accounts {
 		chown:     os.Lchown,
 		ownerOf:   fileOwner,
 		ssh:       &sshAccess{root: "/", sshd: openSSH{root: "/"}},
+		outbound:  newOutbound(),
 		terminals: newTerminals(systemdManager{root: "/"}, slog.Default()),
 		files:     newFiles(systemdManager{root: "/"}, slog.Default()),
 		removeContainers: func(ctx context.Context, name string, uid uint32) error {
@@ -252,6 +263,7 @@ func (a *accounts) Apply(ctx context.Context, obj *agentv1.DesiredObject) Result
 	if a.changed != nil {
 		defer a.changed()
 	}
+	defer a.phpLimits(spec)
 	name, id := spec.GetName(), spec.GetUid()
 	// The cage is the login shell, and the accounts' group is what the
 	// sshd drop-in matches (ADR-0024).
@@ -342,10 +354,44 @@ func (a *accounts) Apply(ctx context.Context, obj *agentv1.DesiredObject) Result
 			return failed("SystemdReload", err.Error())
 		}
 	}
+	if err := a.limitOutbound(ctx); err != nil {
+		return degraded("OutboundLimits", "the account is ready, but nothing limits what it sends to other servers: "+err.Error())
+	}
 	if sshProblem != nil {
 		return *sshProblem
 	}
 	return ready()
+}
+
+// limitOutbound applies the limits on what all accounts send out.
+func (a *accounts) limitOutbound(ctx context.Context) error {
+	if a.outbound == nil || a.objects == nil {
+		return nil
+	}
+	return a.outbound.keep(ctx, a.objects(account.Kind))
+}
+
+// phpLimits has an account's sites applied again once their share of PHP is
+// another: it is in the pools and in the edge's routes, which are made of all
+// sites together.
+func (a *accounts) phpLimits(spec *agentv1.AccountSpec) {
+	now := [2]uint64{spec.GetLimits().GetMemoryMaxBytes(), uint64(spec.GetLimits().GetPhpRequests())}
+	a.mu.Lock()
+	before, known := a.php[spec.GetName()]
+	if a.php == nil {
+		a.php = map[string][2]uint64{}
+	}
+	a.php[spec.GetName()] = now
+	a.mu.Unlock()
+	if !known || before == now || a.objects == nil || a.requeue == nil {
+		return
+	}
+	for _, o := range a.objects(site.Kind) {
+		if !o.GetDeleted() && o.GetSite().GetAccount() == spec.GetName() {
+			a.requeue(site.Kind, o.GetId())
+			return // one applies all
+		}
+	}
 }
 
 // ensureAccountsGroup makes the group that every account is in, if the
@@ -466,6 +512,10 @@ func (a *accounts) Delete(ctx context.Context, obj *agentv1.DesiredObject) Resul
 	}
 	_ = os.Remove(dir) // only if nothing else is in it
 
+	if err := a.limitOutbound(ctx); err != nil {
+		return failed("OutboundLimits", err.Error())
+	}
+
 	// The user, only if it is the account's own.
 	if own {
 		if err := a.users.DeleteUser(ctx, name, u.Home == home); err != nil {
@@ -511,6 +561,14 @@ func dropInContent(l *agentv1.AccountLimits) []byte {
 	fmt.Fprintf(&b, "MemoryMax=%d\n", l.GetMemoryMaxBytes())
 	b.WriteString("MemorySwapMax=0\n")
 	fmt.Fprintf(&b, "TasksMax=%d\n", l.GetTasksMax())
+	// The disk that has the homes. A weight instead of a limit does not help
+	// against somebody who writes a big file (ADR-0035, decision 12).
+	if n := l.GetDiskBytesPerSecond(); n > 0 {
+		fmt.Fprintf(&b, "IOReadBandwidthMax=/home %[1]d\nIOWriteBandwidthMax=/home %[1]d\n", n)
+	}
+	if n := l.GetDiskOperationsPerSecond(); n > 0 {
+		fmt.Fprintf(&b, "IOReadIOPSMax=/home %[1]d\nIOWriteIOPSMax=/home %[1]d\n", n)
+	}
 	return b.Bytes()
 }
 

@@ -907,6 +907,12 @@ func TestDropInContent(t *testing.T) {
 	if got != want {
 		t.Errorf("drop-in\n%s\nwant\n%s", got, want)
 	}
+	// Reading and writing have the same limits, each its own.
+	got = string(dropInContent(&agentv1.AccountLimits{CpuPercent: 6400, MemoryMaxBytes: 128 << 20, TasksMax: 10, DiskBytesPerSecond: 50e6, DiskOperationsPerSecond: 1000}))
+	want += "IOReadBandwidthMax=/home 50000000\nIOWriteBandwidthMax=/home 50000000\nIOReadIOPSMax=/home 1000\nIOWriteIOPSMax=/home 1000\n"
+	if got != want {
+		t.Errorf("drop-in with limits on the disk\n%s\nwant\n%s", got, want)
+	}
 }
 
 // requeueReconciler asks for objects again, as the processes' health

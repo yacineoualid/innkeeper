@@ -4,7 +4,7 @@ A **customer** is a company, or a person, that has projects on your server. Its 
 
 A **guest** is let into one project only, such as whoever builds the theme. That works on a personal server too, where there are no customers.
 
-**For now, only let in people whom you trust.** Each project is apart from the others, and its [plan](plans.md) says what it may have. But a project that reads and writes a lot on the disk, or sends out a lot, still slows down its neighbours.
+**For now, only let in people whom you trust.** Each project is apart from the others, and its [plan](plans.md) says what it may have. But long questions to the databases still slow down its neighbours.
 
 ## Add a customer
 
