@@ -66,11 +66,26 @@ func TestCopyBeforeMigrate(t *testing.T) {
 	if strings.Contains(string(list), "TABLE DATA public server_samples") || !strings.Contains(string(list), "TABLE public server_samples") {
 		t.Errorf("the numbers are in the copy, or their table is not:\n%s", list)
 	}
+	// A new version that starts again and again does not push out the copy of
+	// the version before.
+	first := got[0]
+	if _, err := s.Pool().Exec(ctx, "DELETE FROM goose_db_version WHERE version_id = (SELECT max(version_id) FROM goose_db_version)"); err != nil {
+		t.Fatal(err)
+	}
 	for range 4 {
 		got = copies()
 	}
-	if len(got) != 3 || !strings.Contains(got[0], "T180400-") {
+	if len(got) != 2 || got[0] != first || !strings.Contains(got[1], "T180600-") {
 		t.Errorf("kept %q", got)
+	}
+	for range 3 {
+		if _, err := s.Pool().Exec(ctx, "DELETE FROM goose_db_version WHERE version_id = (SELECT max(version_id) FROM goose_db_version)"); err != nil {
+			t.Fatal(err)
+		}
+		got = copies()
+	}
+	if len(got) != 3 || !strings.Contains(got[0], "T180700-") {
+		t.Errorf("kept of several versions: %q", got)
 	}
 	// One that fails leaves nothing behind, and says why.
 	name := filepath.Join(dir, "x")

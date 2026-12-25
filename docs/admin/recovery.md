@@ -164,7 +164,7 @@ Do that soon. Servers renew their certificates every 20 days, and one that did s
 
 ## A copy before each update
 
-When a new version of Innkeeper changes its database, it copies it first to `/var/lib/innkeeper/core/copies`, with or without a place for backups. The last three copies are kept.
+When a new version of Innkeeper changes its database, it copies it first to `/var/lib/innkeeper/core/copies`, with or without a place for backups. Copies of the last three versions are kept.
 
 To go back to the version before, install that version's packages, and load the copy with the commands [above](#putting-innkeepers-database-back). The version of the database is at the end of the file's name.
 

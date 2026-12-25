@@ -96,6 +96,9 @@ Usage:
                                      Put Innkeeper back from its own backup, as root: on a new
                                      server, with all its projects, or on the same one if its
                                      database is lost
+  innkeeper-core load-copy --file FILE [flags]
+                                     Put the database back into the state of a copy from before
+                                     an update or a restore, while the control plane is stopped
 
 Settings come from flags, then environment variables, then the file %s.
 
@@ -128,13 +131,14 @@ type options struct {
 	aiKeyFile    string // setup-answers only
 	smtpFile     string // setup-answers only
 	project      string // backup-access only
+	copyFile     string // load-copy only
 	restore      restoreOptions
 }
 
 // Run runs innkeeper-core with args and returns the exit code.
 func Run(args []string, stdout, stderr io.Writer) int {
 	sub := "serve"
-	if len(args) > 0 && slices.Contains([]string{"setup-url", "recovery-url", "join-token", "setup-answers", "backup-access", "recovery-kit", "guard", "restore", restoreStep}, args[0]) {
+	if len(args) > 0 && slices.Contains([]string{"setup-url", "recovery-url", "join-token", "setup-answers", "backup-access", "recovery-kit", "guard", "restore", restoreStep, loadCopyCommand}, args[0]) {
 		sub, args = args[0], args[1:]
 	}
 	var unban string
@@ -210,6 +214,9 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	if sub == "backup-access" {
 		fs.StringVar(&o.project, "project", "", "backup-access: name of the project")
 	}
+	if sub == loadCopyCommand {
+		fs.StringVar(&o.copyFile, "file", "", "load-copy: the copy, such as one in /var/lib/innkeeper/core/copies")
+	}
 	if sub == "restore" {
 		o.restore.flags(fs)
 	}
@@ -246,8 +253,12 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "innkeeper-core: backup-access needs --project, such as --project alice")
 		return 2
 	}
+	if sub == loadCopyCommand && o.copyFile == "" {
+		fmt.Fprintln(stderr, "innkeeper-core: load-copy needs --file, such as --file /var/lib/innkeeper/core/copies/before-update-….dump")
+		return 2
+	}
 	// A restore does not serve the panel, whose settings may be what is damaged.
-	restores := sub == "restore" || sub == restoreStep
+	restores := sub == "restore" || sub == restoreStep || sub == loadCopyCommand
 	if o.publicURL == "" {
 		if o.tlsCert != "" && !restores {
 			fmt.Fprintln(stderr, "innkeeper-core: set --public-url when TLS is on")
@@ -300,6 +311,8 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		return restore(ctx, o, stdout, stderr)
 	case restoreStep:
 		return restoreDatabase(ctx, o, log, os.Stdin, stdout)
+	case loadCopyCommand:
+		return loadCopy(ctx, o, stdout, stderr)
 	}
 	return serve(ctx, o, log)
 }
