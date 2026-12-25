@@ -261,6 +261,9 @@ except OSError as e:
 	row "port 25 for ikb"; as_wait ikb python3 -c "$hello"
 	# What a container sends goes through pasta or slirp4netns, which run as the
 	# project's user: this is what Podman starts.
+	# Podman has a profile of its own in Ubuntu's AppArmor; pasta alone needs this.
+	sysctl -qw kernel.apparmor_restrict_unprivileged_userns=0 2>/dev/null || true
+	set +e
 	row "port 25 through pasta, as from a container"; as_wait ika pasta --config-net --quiet -- python3 -c "$hello" 2>&1 | tail -n 1
 	row "  ikb's"; as_wait ikb pasta --config-net --quiet -- python3 -c "$hello" 2>&1 | tail -n 1
 	row "  its speed"; as_wait ika pasta --config-net --quiet -- iperf3 -c 10.9.9.2 -t 6 -O 2 2>&1 | awk '/receiver/{print $7, $8}'
