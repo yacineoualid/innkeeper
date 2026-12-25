@@ -74,9 +74,9 @@ type Email struct {
 // localhost and 127.0.0.1. TLS starts at once if direct is set, on a port that ends in 465.
 func New(t testing.TB, direct bool, names ...string) *Relay {
 	t.Helper()
-	var ips []net.IP
+	hosts, ips := names, []net.IP(nil)
 	if len(names) == 0 {
-		names, ips = []string{"localhost"}, []net.IP{net.IPv4(127, 0, 0, 1)}
+		hosts, ips = []string{"localhost"}, []net.IP{net.IPv4(127, 0, 0, 1)}
 	}
 	r := &Relay{Roots: x509.NewCertPool(), how: How{User: "innkeeper", Password: "s3cret", Ways: "PLAIN LOGIN", Refuse: map[string]string{}}}
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -84,7 +84,7 @@ func New(t testing.TB, direct bool, names ...string) *Relay {
 		t.Fatal(err)
 	}
 	template := &x509.Certificate{
-		SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "mailertest"}, DNSNames: names, IPAddresses: ips,
+		SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "mailertest"}, DNSNames: hosts, IPAddresses: ips,
 		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour), IsCA: true, BasicConstraintsValid: true,
 		KeyUsage: x509.KeyUsageDigitalSignature | x509.KeyUsageCertSign, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
 	}
