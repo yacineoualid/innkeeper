@@ -3,6 +3,7 @@
 import { execSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
+import { firstAdministrator, wizard } from "../lib/newcomer.ts";
 import { card, entry, openSection, paste } from "../lib/panel.ts";
 import { addVirtualAuthenticator } from "../lib/passkey.ts";
 import { settings } from "../lib/settings.ts";
@@ -299,41 +300,6 @@ function clock(seconds: number): string {
 /** The domain for a site, if the test was given one; else the site gets a free name. */
 function domainOf(name: string): string {
   return settings.siteDomain ? `${name}.${settings.siteDomain}` : "";
-}
-
-async function firstAdministrator(page: Page) {
-  await page.goto(settings.setupURL);
-  const next = page.getByRole("button", { name: "Continue", exact: true });
-  await next.click();
-  await next.click();
-  await page.getByLabel("Your name").fill("Ada Example");
-  await page.getByLabel("Email address").fill("ada@example.com");
-  await page.getByRole("button", { name: "Create passkey and continue" }).click();
-  await expect(page).toHaveURL(/\/console\/setup$/);
-}
-
-/** Answers what the wizard asks, and leaves the rest as it is. */
-async function wizard(page: Page) {
-  const title = page.locator("#setup-step-title");
-  for (let i = 0; i < 10; i++) {
-    await title.waitFor();
-    const step = (await title.textContent()) ?? "";
-    if (step === "Review and finish") break;
-    if (step === "Purpose") await page.getByText("My own apps and sites").click();
-    if (step === "Hosting model") await page.getByText("Manage only this server").click();
-    if (step === "Server identity") {
-      const address = page.getByLabel("Public IPv4 address");
-      if ((await address.inputValue()) === "") await address.fill(settings.publicIPv4);
-    }
-    if (step === "Backups") {
-      await page.getByRole("radio", { name: "A directory on this server" }).check();
-      await page.getByLabel("Directory", { exact: true }).fill("/var/backups/innkeeper");
-    }
-    await page.getByRole("button", { name: "Save and continue" }).click();
-    await expect(title).not.toHaveText(step);
-  }
-  await page.getByRole("button", { name: "Finish setup" }).click();
-  await expect(page.getByRole("heading", { name: "Setup is finished" })).toBeVisible();
 }
 
 async function newProject(page: Page) {

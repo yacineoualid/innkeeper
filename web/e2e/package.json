@@ -8,6 +8,7 @@
   "scripts": {
     "e2e": "playwright test first-server",
     "exit": "playwright test exit",
+    "crowd": "playwright test crowd",
     "typecheck": "tsc -p ."
   },
   "devDependencies": {
