@@ -1,6 +1,6 @@
 # P3 · Commerce and support: the plan in slices
 
-**Status**: accepted. The owner took the recommendations D1 to D9 on 2026-12-26. Which language comes second (D9) is still to be said; slice 3 is the first that needs it.
+**Status**: accepted. The owner took the recommendations D1 to D9 on 2026-12-26, and later that day those of all slices to come: each design decides its questions as it recommends, and says so. Which language comes second (D9) is chosen in slice 3.
 
 After P2 a host can let customers in whom they know. P3 lets them live from it: sell to people whom they do not know, take their money, write their invoices, and answer their questions. The [development plan](02-development-plan.md#113-milestone-contents-and-exit-criteria) sets its scope and its exit:
 
@@ -56,6 +56,8 @@ The design is [ADR-0045](adr/0045-products-prices-and-the-seller.md). It is thre
 - Staff give a customer a product by hand. It takes the place of P2's *places*, which stay for hosts who sell nothing.
 
 ### 2. Taxes (M)
+
+The design is [ADR-0046](adr/0046-taxes.md). It is two pull requests after the design: the rates with the decision on each sale, and who buys. What is counted from invoices moved to slice 3: the limit of 10,000 euros, and the figures for the One-Stop-Shop.
 
 - Prices with or without tax, as each country's buyers expect them.
 - **Europe**: the rates of the EU, the UK, Switzerland and Norway; the place where a buyer lives, with the evidence for it; the threshold of [10,000 euros a year](https://www.vatcalc.com/eu/eu-vat-on-b2c-digital-services-after-1-july-2021-moss-oss/), below which a small host charges their own country's tax; and the figures for the One-Stop-Shop.
