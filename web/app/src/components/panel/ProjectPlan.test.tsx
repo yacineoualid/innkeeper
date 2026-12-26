@@ -50,6 +50,7 @@ describe("ProjectPlan", () => {
         { kind: LimitKind.SITES, most: 1n, used: 1n },
         { kind: LimitKind.CONTAINER_APPS, most: 0n, used: 0n },
         { kind: LimitKind.JOBS, most: 0n, used: 2n },
+        { kind: LimitKind.MAILBOXES, most: 15n, used: 2n, extra: 5n },
         { kind: LimitKind.DATABASES, used: 4n },
         { kind: LimitKind.DISK_SPEED, most: 50_000_000n },
         { kind: LimitKind.DIRECT_MAIL, most: 0n },
@@ -69,6 +70,7 @@ describe("ProjectPlan", () => {
     });
     expect(await screen.findByRole("heading", { name: "Plan: Small" })).toBeVisible();
     expect(screen.getByText("One site")).toBeVisible();
+    expect(screen.getByText("Extras are in it: 5 more mailboxes.")).toBeVisible();
     expect(screen.getByRole("meter", { name: "CPU" })).toHaveAttribute("aria-valuenow", "50");
     expect(screen.getByText("0.5 CPU of 1 CPU")).toBeVisible();
     expect(screen.getByText("1 of 1")).toBeVisible();

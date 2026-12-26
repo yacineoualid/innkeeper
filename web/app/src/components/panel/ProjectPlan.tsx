@@ -13,6 +13,7 @@ import { Link } from "@tanstack/react-router";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatSize, measuredEvery, moment } from "../../lib/monitor.ts";
 import { describeLimit, describeReached, limitInfo, limitName } from "../../lib/plans.ts";
+import { extrasText } from "../../lib/sales.ts";
 import { can, isStaff, Permission, useCurrentUser } from "../../lib/session.ts";
 
 /**
@@ -31,6 +32,7 @@ export function ProjectPlan({ project }: { project: Account }) {
   const counted = limited.filter((l) => l.used !== undefined && l.most !== 0n);
   // What nobody counts, or may not be there at all, in a few words.
   const others = limited.filter((l) => !counted.includes(l));
+  const extras = limits?.limits.filter((l) => l.extra > 0n) ?? [];
   const reached = describeReached(limits?.reached);
   return (
     <Card
@@ -68,6 +70,11 @@ export function ProjectPlan({ project }: { project: Account }) {
                 );
               })}
             </dl>
+          )}
+          {extras.length > 0 && (
+            <p className="text-sm">
+              Extras are in it: {extrasText(extras.map((l) => ({ ...l, most: l.extra })))}.
+            </p>
           )}
           <section aria-label="Reached in the last seven days" className="flex flex-col gap-2">
             <h3 className="text-sm font-medium">Reached in the last seven days</h3>

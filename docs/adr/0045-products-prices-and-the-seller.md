@@ -55,7 +55,9 @@ What exists:
 14. **A subscription** is a product that a customer has: since when, at which price, for which project. The staff can agree on another price for one customer; it stands beside the usual one, with who did it.
 15. **Hosting gives a place.** The customer's owners make their project in it, as today, and the project belongs to that subscription from then on (Q3). So it is clear what ends when one of three ends.
     - *Places* that staff gave without a product stay, for hosts who sell nothing and for gifts. The page shows both.
-    - A project that is there already can be put under a new subscription. This is how a host from P2 begins.
+    - A project that is there already can be put under a new subscription. This is how a host from P2 begins. It gets the product's plan.
+   - From then on, the plan of the project is the product's, and the product's plan stays as long as somebody has it. Exceptions are possible as before. Another plan is another product; a customer changes over in slice 4.
+   - Hosting that has a project does not end just so. Whoever ends it says that the project stays, or removes it before.
 16. **A customer has one currency**, that of their first subscription. An invoice and what somebody owes cannot be in two. It can be changed once nothing is open.
 17. **In this slice, staff give and end subscriptions by hand**, and nobody is billed. The customer sees what they have and what it costs.
 
@@ -68,7 +70,7 @@ What exists:
 ### Where it is, and who may
 
 21. **Console → Sales**, only where commerce is on. *Settings → Profile* gets **Sell from this server**, for hosts who have customers and want to begin.
-22. **Two permissions**, `sales.read` and `sales.manage`. Owners and *Billing* have both, and *Auditor* has the first. System administrators and support see what a customer has, and change no prices (Q5).
+22. **Two permissions** for what is sold, `sales.read` and `sales.manage`, and a third for what a customer pays, `billing.read`, which the customer's owners have for their own. Owners and *Billing* have both, and *Auditor* has the first. System administrators and support see what a customer has, but no prices (Q5).
 23. **The panel** has *What you have* for a customer's owners: the products, their prices, the terms. Members see the projects, as today, and no prices.
 
 ### How

@@ -73,7 +73,7 @@ describe("NewInPlaces", () => {
   it("makes a project in a free place", async () => {
     const calls: unknown[] = [];
     const { container } = renderWithApi(<NewInPlaces />, server(calls));
-    const plan = await screen.findByLabelText("Plan");
+    const plan = await screen.findByLabelText("Place");
     // Both places of the small plan are taken.
     expect(within(plan).getAllByRole("option")).toHaveLength(1);
     expect(plan).toHaveTextContent("Medium (1 of 1 free)");

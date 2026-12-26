@@ -1,0 +1,69 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { ProductKind, type Subscription } from "@innkeeper/api";
+import { Link } from "@tanstack/react-router";
+import type { ReactNode } from "react";
+import { formatTime } from "../../lib/format.ts";
+import { extrasText, paysText, priceText } from "../../lib/sales.ts";
+
+/** What a subscription is, in a line. */
+function whatItIs(s: Subscription): string {
+  if (s.kind === ProductKind.HOSTING) return `The place for a project with the plan ${s.planName}`;
+  if (s.kind === ProductKind.EXTRA) return extrasText(s.extras);
+  return s.productDescription;
+}
+
+/** Something that a customer has, for the customer and for the staff (ADR-0045). */
+export function SubscriptionItem({
+  subscription: s,
+  children,
+}: {
+  subscription: Subscription;
+  /** What can be done with it. */
+  children?: ReactNode;
+}) {
+  const what = whatItIs(s);
+  const hosting = s.kind === ProductKind.HOSTING;
+  return (
+    <li className="flex flex-col gap-3 py-3">
+      <div className="flex min-w-0 flex-col gap-1 text-sm">
+        <p className="text-base font-medium break-words">{s.productName}</p>
+        {what && <p>{what}</p>}
+        {s.price && (
+          <p>
+            {paysText(s)}
+            {s.agreed && (
+              <span className="text-fg-muted">
+                {" "}
+                · agreed{s.agreedBy && ` by ${s.agreedBy}`}, instead of {priceText(s.price)}
+              </span>
+            )}
+          </p>
+        )}
+        {s.projectName ? (
+          <p>
+            {hosting ? "Project: " : "For the project "}
+            {s.projectRemoved ? (
+              `${s.projectName}, which was removed`
+            ) : (
+              <Link
+                to="/panel/projects/$projectId/{-$section}"
+                params={{ projectId: s.projectId }}
+                className="underline underline-offset-4"
+              >
+                {s.projectName}
+              </Link>
+            )}
+          </p>
+        ) : (
+          hosting && !s.endedAt && <p className="text-fg-muted">No project is in it yet.</p>
+        )}
+        <p className="text-xs text-fg-muted">
+          Since {formatTime(s.startedAt)}
+          {s.endedAt && `, until ${formatTime(s.endedAt)}`}
+        </p>
+      </div>
+      {children}
+    </li>
+  );
+}
