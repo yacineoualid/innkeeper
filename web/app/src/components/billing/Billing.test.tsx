@@ -378,11 +378,13 @@ describe("DraftForm", () => {
       server(calls),
     );
     const choose = await screen.findByLabelText("Add what they have");
+    expect(screen.getByLabelText("Currency")).toBeEnabled();
     fireEvent.change(choose, { target: { value: "s1" } });
     const line = within(screen.getByRole("group", { name: "Line 1" }));
     expect(line.getByLabelText("What it is for")).toHaveValue("Small hosting (bakery)");
     expect(line.getByLabelText("Price of one in EUR")).toHaveValue("4.00");
     expect(screen.queryByRole("group", { name: "Line 2" })).toBeNull();
+    expect(screen.getByLabelText("Currency")).toBeDisabled();
     await expectAccessible(container);
     fireEvent.change(line.getByLabelText("How many"), { target: { value: "1.5" } });
     fireEvent.click(screen.getByRole("button", { name: "Save the draft" }));

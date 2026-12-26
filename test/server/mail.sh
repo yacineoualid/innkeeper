@@ -102,7 +102,9 @@ check_mail() {
 	fi
 	ok "$address got '$subject'"
 	f=${found[0]}
-	for text in "From: Innkeeper <panel@innkeeper.test>" "Auto-Submitted: auto-generated" "$@"; do
+	# One to a customer about a bill is from the host, and says so.
+	[[ $* == *"From: "* ]] || set -- "From: Innkeeper <panel@innkeeper.test>" "$@"
+	for text in "Auto-Submitted: auto-generated" "$@"; do
 		if grep -qF -- "$text" "$f"; then ok "it has '$text'"; else fail "it has no '$text': $(<"$f")"; fi
 	done
 	if journalctl -q -b --no-pager 2>/dev/null | grep -qF -- "$password"; then fail "the relay's password is in the journal"; else ok "the relay's password is not in the journal"; fi

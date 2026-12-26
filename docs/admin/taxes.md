@@ -16,7 +16,7 @@ What you say here is what [bills](bills.md) use.
 | **The One-Stop-Shop of the EU** | You charge consumers in other EU countries the tax of *their* country, and report all of it in one place |
 | **Other countries where you are registered** | Consumers there pay that country's tax, such as in the UK, in Switzerland or in Norway |
 
-**The limit of 10,000 euros.** A host in the EU may charge consumers in other EU countries the tax of home, as long as all such sales are not more than 10,000 euros a year, this year and last. Work by people does not count. From 1 January 2027, whoever registers for the One-Stop-Shop has left that behind. With the invoices, Innkeeper will count it and tell you in time.
+**The limit of 10,000 euros.** A host in the EU may charge consumers in other EU countries the tax of home, as long as all such sales are not more than 10,000 euros a year, this year and last. Work by people does not count. From 1 January 2027, whoever registers for the One-Stop-Shop has left that behind. Innkeeper [counts it](bills.md#the-limit-of-10000-euros), tells you in time, and charges the right tax with the sale that goes over it.
 
 **A small enterprise** should ask before it registers for the One-Stop-Shop: for those sales it is no longer let off.
 

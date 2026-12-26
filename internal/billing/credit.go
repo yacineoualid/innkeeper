@@ -266,9 +266,11 @@ func (s *Service) creditNote(ctx context.Context, tx pgx.Tx, q *db.Queries, cust
 	parties.Buyer, parties.ExemptNote = old.GetBuyer(), old.GetExemptNote()
 	// The part of the tax that comes back, at the rate that the bill had.
 	home := homeTax{}
-	if i.HomeRateOn != nil && i.Tax > 0 && !t.Tax.IsZero() {
-		part := new(big.Rat).SetFrac(new(big.Int).Mul(big.NewInt(i.HomeTax), big.NewInt(t.Tax.Units())), big.NewInt(i.Tax))
-		home = homeTax{currency: i.HomeCurrency, tax: round(part), rate: i.HomeRate, on: i.HomeRateOn}
+	if i.HomeRateOn != nil {
+		home = homeTax{currency: i.HomeCurrency, rate: i.HomeRate, on: i.HomeRateOn}
+		if i.Tax > 0 {
+			home.tax = round(new(big.Rat).SetFrac(new(big.Int).Mul(big.NewInt(i.HomeTax), big.NewInt(t.Tax.Units())), big.NewInt(i.Tax)))
+		}
 	}
 	n, err := issue(ctx, q, made.ID, kindCreditNote, deal, parties, home, now)
 	if err != nil {

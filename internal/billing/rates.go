@@ -45,7 +45,8 @@ func (s *Service) freshRates(ctx context.Context, currency string) error {
 	if err != nil {
 		return err
 	}
-	if home := tax.CurrencyOf(seller.Country); home == "" || home == currency {
+	// Within the EU, sales are counted in euros, too, whatever the currency of the country.
+	if home := tax.CurrencyOf(seller.Country); home == "" || home == currency && (currency == euro || !tax.InEU(seller.Country)) {
 		return nil
 	}
 	return s.lookAtRates(ctx)
@@ -93,10 +94,13 @@ func perEuro(ctx context.Context, q *db.Queries, currency string, on time.Time) 
 // atHome works out what the bill's tax is in the currency of the seller's country.
 func atHome(ctx context.Context, q *db.Queries, country string, t money.Amount, on time.Time) (homeTax, error) {
 	home := tax.CurrencyOf(country)
-	if home == "" || home == t.Currency() || t.IsZero() {
+	if home == "" || home == t.Currency() {
 		return homeTax{}, nil
 	}
 	theirs, a, err := perEuro(ctx, q, t.Currency(), on)
+	if err != nil && t.IsZero() && connect.CodeOf(err) == connect.CodeFailedPrecondition {
+		return homeTax{}, nil // nothing on the paper needs it
+	}
 	if err != nil {
 		return homeTax{}, err
 	}
@@ -116,11 +120,14 @@ func atHome(ctx context.Context, q *db.Queries, country string, t money.Amount, 
 
 // exchange is an amount of one currency in another one, at a rate in millionths.
 func exchange(units, rate int64, from, to string) int64 {
-	f, _ := money.CurrencyOf(from)
-	t, _ := money.CurrencyOf(to)
-	ten := func(n int) *big.Int { return new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(n)), nil) }
-	up := new(big.Int).Mul(new(big.Int).Mul(big.NewInt(units), big.NewInt(rate)), ten(t.Decimals))
-	return round(new(big.Rat).SetFrac(up, new(big.Int).Mul(big.NewInt(1_000_000), ten(f.Decimals))))
+	up := new(big.Int).Mul(new(big.Int).Mul(big.NewInt(units), big.NewInt(rate)), tenTo(to))
+	return round(new(big.Rat).SetFrac(up, new(big.Int).Mul(big.NewInt(1_000_000), tenTo(from))))
+}
+
+// tenTo is how many of the smallest unit one of a currency has, such as 100 cents.
+func tenTo(currency string) *big.Int {
+	c, _ := money.CurrencyOf(currency)
+	return new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(c.Decimals)), nil)
 }
 
 // round rounds a number that is not below zero: a half goes up.

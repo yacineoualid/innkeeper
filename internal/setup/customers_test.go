@@ -131,6 +131,20 @@ func TestSellFromHere(t *testing.T) {
 	if p, err := sell(false); err != nil || p != "personal_shared" {
 		t.Errorf("back: %s, %v", p, err)
 	}
+	// Bills have to be kept, and only the shop's pages show them.
+	exec(`UPDATE installation SET profile = 'commercial_shared', answers = '{"purpose":"PURPOSE_COMMERCIAL","hosting_model":"HOSTING_MODEL_SHARED"}'`)
+	exec(`INSERT INTO sellers (legal_name, address_lines, city, country, currency, created_at, updated_at) VALUES ('Ada', '{Street 1}', 'Berlin', 'DE', 'EUR', now(), now())`)
+	exec(`INSERT INTO invoices (seller_id, kind, currency, net, tax, gross, language, created_at, updated_at) SELECT id, 'invoice', 'EUR', 1, 0, 1, 'en', now(), now() FROM sellers`)
+	if p, err := sell(false); err != nil || p != "personal_shared" {
+		t.Errorf("back with a draft: %s, %v", p, err)
+	}
+	exec(`UPDATE installation SET profile = 'commercial_shared', answers = '{"purpose":"PURPOSE_COMMERCIAL","hosting_model":"HOSTING_MODEL_SHARED"}'`)
+	exec(`UPDATE invoices SET number = '1', issued_at = now(), issued_on = current_date`)
+	if p, err := sell(false); connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "there are bills") || p != "commercial_shared" {
+		t.Errorf("back with a bill: %s, %v", p, err)
+	}
+	exec(`ALTER TABLE invoices DISABLE TRIGGER USER`)
+	exec(`DELETE FROM invoices`)
 	// A commercial host with one server has customers, too, and keeps them.
 	exec(`UPDATE installation SET profile = 'commercial_single', answers = '{"purpose":"PURPOSE_COMMERCIAL","hosting_model":"HOSTING_MODEL_SINGLE"}'`)
 	if p, err := sell(false); err != nil || p != "personal_shared" {

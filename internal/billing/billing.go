@@ -37,6 +37,8 @@ type Config struct {
 	// ends the job if trying again cannot help. Nil for no emails at all.
 	Emails func(ctx context.Context, q *db.Queries) (bool, error)
 	Send   func(ctx context.Context, m mailer.Email) error
+	// Tell has an email sent to those of the staff who do the billing. Nil for none.
+	Tell func(ctx context.Context, tx pgx.Tx, q *db.Queries, subject, text string) (bool, error)
 	// Publish adds a job to a transaction.
 	Publish func(ctx context.Context, tx pgx.Tx, e jobs.Event) error
 	// PublicURL is the panel's address, for the links in emails.
@@ -59,6 +61,7 @@ var (
 	_ billingv1connect.InvoiceServiceHandler         = (*Service)(nil)
 	_ billingv1connect.PaymentServiceHandler         = (*Service)(nil)
 	_ billingv1connect.BankServiceHandler            = (*Service)(nil)
+	_ billingv1connect.BooksServiceHandler           = (*Service)(nil)
 	_ billingv1connect.BillingSettingsServiceHandler = (*Service)(nil)
 )
 
@@ -73,6 +76,9 @@ func New(st *store.Store, cfg Config, log *slog.Logger) *Service {
 	if cfg.Emails == nil {
 		cfg.Emails = func(context.Context, *db.Queries) (bool, error) { return false, nil }
 	}
+	if cfg.Tell == nil {
+		cfg.Tell = func(context.Context, pgx.Tx, *db.Queries, string, string) (bool, error) { return false, nil }
+	}
 	return &Service{store: st, cfg: cfg, log: log}
 }
 
@@ -81,6 +87,7 @@ func (s *Service) Register(server *connect.Server) {
 	billingv1connect.RegisterInvoiceServiceHandler(server, s)
 	billingv1connect.RegisterPaymentServiceHandler(server, s)
 	billingv1connect.RegisterBankServiceHandler(server, s)
+	billingv1connect.RegisterBooksServiceHandler(server, s)
 	billingv1connect.RegisterBillingSettingsServiceHandler(server, s)
 }
 

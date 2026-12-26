@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"golang.org/x/net/html/charset"
+	"golang.org/x/text/encoding/charmap"
 )
 
 // document is a file of CAMT.052, .053 or .054. The names of the elements are the same in
@@ -88,10 +88,24 @@ type part struct {
 	About      string   `xml:"AddtlTxInf"`
 }
 
+// letters reads files that are not in UTF-8. The standard wants that, and old programs write
+// what they always wrote.
+func letters(name string, r io.Reader) (io.Reader, error) {
+	switch strings.ToLower(name) {
+	case "utf-8", "utf8", "us-ascii", "ascii":
+		return r, nil
+	case "iso-8859-1", "latin1", "windows-1252":
+		return charmap.Windows1252.NewDecoder().Reader(r), nil
+	case "iso-8859-15":
+		return charmap.ISO8859_15.NewDecoder().Reader(r), nil
+	}
+	return nil, wrong("it has letters in the way %.20q, which is not read here", name)
+}
+
 // XML reads a file in one of the CAMT formats.
 func XML(content []byte) (File, error) {
 	d := xml.NewDecoder(bytes.NewReader(content))
-	d.CharsetReader = func(name string, r io.Reader) (io.Reader, error) { return charset.NewReaderLabel(name, r) }
+	d.CharsetReader = letters
 	var doc document
 	if err := d.Decode(&doc); err != nil {
 		return File{}, wrong("this is no account statement in one of the CAMT formats: %v", err)

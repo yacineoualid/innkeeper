@@ -3,25 +3,26 @@
 package paper
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
-	"golang.org/x/text/language"
-	"golang.org/x/text/language/display"
-
 	salesv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1"
 	"github.com/yacineoualid/innkeeper/internal/money"
 )
+
+//go:generate node countries.mjs en de
 
 // Usual is the language of papers if nobody chose one.
 const Usual = "en"
 
 // words are what a paper and its email say in a language.
 type words struct {
-	language language.Tag
+	// countries are the names of countries.
+	countries map[string]string
 
 	invoice, creditNote                     string
 	number, date, due, theirNumber          string
@@ -52,8 +53,8 @@ type words struct {
 
 var languages = map[string]*words{
 	"en": {
-		language: language.BritishEnglish,
-		invoice:  "Invoice", creditNote: "Credit note",
+		countries: countries["en"],
+		invoice:   "Invoice", creditNote: "Credit note",
 		number: "Number", date: "Date", due: "To be paid by", theirNumber: "Your VAT number", reference: "Reference",
 		what: "Description", quantity: "Quantity", one: "Unit price", tax: "Tax", amount: "Amount",
 		net: "Without tax", total: "Total", back: "Taken back", paid: "Paid from your credit", toPay: "To be paid",
@@ -78,8 +79,8 @@ var languages = map[string]*words{
 	// In Germany, a "Gutschrift" is an invoice that the buyer writes. What takes an invoice
 	// back is a "Rechnungskorrektur".
 	"de": { //nolint:gosec // words, and no credentials
-		language: language.German,
-		invoice:  "Rechnung", creditNote: "Rechnungskorrektur",
+		countries: countries["de"],
+		invoice:   "Rechnung", creditNote: "Rechnungskorrektur",
 		number: "Nummer", date: "Datum", due: "Zahlbar bis", theirNumber: "Ihre USt-IdNr.", reference: "Verwendungszweck",
 		what: "Leistung", quantity: "Menge", one: "Einzelpreis", tax: "Steuer", amount: "Betrag",
 		net: "Nettobetrag", total: "Gesamtbetrag", back: "Korrekturbetrag", paid: "Mit Guthaben bezahlt", toPay: "Zu zahlen",
@@ -175,11 +176,7 @@ func (w *words) on(t time.Time) string {
 
 // country is the name of a country.
 func (w *words) country(code string) string {
-	r, err := language.ParseRegion(code)
-	if err != nil {
-		return code
-	}
-	return display.Regions(w.language).Name(r)
+	return cmp.Or(w.countries[code], code)
 }
 
 // taxName is what a tax is called: people in Germany do not know it as VAT.

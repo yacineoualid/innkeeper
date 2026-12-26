@@ -21,6 +21,12 @@ type Deal struct {
 	ExemptNote string
 	// Tax says how something is taxed that people did by hand, or a program.
 	Tax func(byHand bool) tax.Decision
+	// Abroad is Tax for a seller who charges consumers in the EU the tax of their own
+	// country, and OneStop says whether this one does so already.
+	Abroad  func(byHand bool) tax.Decision
+	OneStop bool
+	// Elsewhere are countries where the seller is registered besides.
+	Elsewhere []string
 }
 
 // ReadDeal returns the deal with a customer on a day. The error says so if nobody entered
@@ -43,5 +49,9 @@ func ReadDeal(ctx context.Context, q *db.Queries, customer uuid.UUID, on time.Ti
 	}
 	seller, buys := t.on(on), buyerOf(out.Buyer)
 	out.Tax = func(byHand bool) tax.Decision { return tax.Decide(seller, buys, byHand, on) }
+	over := seller
+	over.OneStop = true
+	out.Abroad = func(byHand bool) tax.Decision { return tax.Decide(over, buys, byHand, on) }
+	out.OneStop, out.Elsewhere = seller.OneStop, seller.Elsewhere
 	return out, nil
 }

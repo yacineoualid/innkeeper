@@ -46,6 +46,9 @@ const (
 	NoticeKind_NOTICE_KIND_LIMITS NoticeKind = 6
 	// A mailbox or a site that cannot send for now, as it behaved like a spammer.
 	NoticeKind_NOTICE_KIND_MAIL NoticeKind = 7
+	// Sales and taxes, such as a limit of the EU that is near. Only for the owners of the
+	// installation, and those who do the billing.
+	NoticeKind_NOTICE_KIND_BILLING NoticeKind = 8
 )
 
 // Enum value maps for NoticeKind.
@@ -59,6 +62,7 @@ var (
 		5: "NOTICE_KIND_UPDATES",
 		6: "NOTICE_KIND_LIMITS",
 		7: "NOTICE_KIND_MAIL",
+		8: "NOTICE_KIND_BILLING",
 	}
 	NoticeKind_value = map[string]int32{
 		"NOTICE_KIND_UNSPECIFIED": 0,
@@ -69,6 +73,7 @@ var (
 		"NOTICE_KIND_UPDATES":     5,
 		"NOTICE_KIND_LIMITS":      6,
 		"NOTICE_KIND_MAIL":        7,
+		"NOTICE_KIND_BILLING":     8,
 	}
 )
 
@@ -422,7 +427,7 @@ const file_innkeeper_notice_v1_notice_proto_rawDesc = "" +
 	"customerId\x123\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x1f.innkeeper.notice.v1.NoticeKindR\x04kind\x12\x16\n" +
 	"\x06wanted\x18\x03 \x01(\bR\x06wanted\"\x19\n" +
-	"\x17SetNoticeChoiceResponse*\xd0\x01\n" +
+	"\x17SetNoticeChoiceResponse*\xe9\x01\n" +
 	"\n" +
 	"NoticeKind\x12\x1b\n" +
 	"\x17NOTICE_KIND_UNSPECIFIED\x10\x00\x12\x15\n" +
@@ -432,7 +437,8 @@ const file_innkeeper_notice_v1_notice_proto_rawDesc = "" +
 	"\x13NOTICE_KIND_SERVERS\x10\x04\x12\x17\n" +
 	"\x13NOTICE_KIND_UPDATES\x10\x05\x12\x16\n" +
 	"\x12NOTICE_KIND_LIMITS\x10\x06\x12\x14\n" +
-	"\x10NOTICE_KIND_MAIL\x10\a2\x80\x02\n" +
+	"\x10NOTICE_KIND_MAIL\x10\a\x12\x17\n" +
+	"\x13NOTICE_KIND_BILLING\x10\b2\x80\x02\n" +
 	"\rNoticeService\x12{\n" +
 	"\x11ListNoticeChoices\x12-.innkeeper.notice.v1.ListNoticeChoicesRequest\x1a..innkeeper.notice.v1.ListNoticeChoicesResponse\"\a\xc8\xf3\x18\x01\x90\x02\x01\x12r\n" +
 	"\x0fSetNoticeChoice\x12+.innkeeper.notice.v1.SetNoticeChoiceRequest\x1a,.innkeeper.notice.v1.SetNoticeChoiceResponse\"\x04\xc8\xf3\x18\x01B\xdb\x01\n" +

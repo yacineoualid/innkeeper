@@ -543,6 +543,12 @@ For the owner besides, whenever it suits:
   - `internal/billing/match.go` finds the bill: by its reference, its number, the name and the amount, or the account that paid before. Only a person books.
   - Each payment has a key, so the same one in two files is there once. Who sent money that is no customer's is forgotten.
   - `internal/qr` draws QR codes without a library. Two other programs draw the same, and a third one reads it from a picture of the paper.
+- P3 slice 3, fifth pull request: **what the tax office wants** ([guide](admin/bills.md#the-tax-office), [threat note](security/threat-note-billing.md)), with migration 00077. With it, slice 3 is built.
+  - The limit of 10,000 euros for consumers in other countries of the EU is counted. At 80%, Innkeeper writes to owners and *Billing* (a new kind of email), and the sale that goes over it has the tax of the customer's country.
+  - Sales → **Books**: the figures for the One-Stop-Shop with corrections, the list of firms, all bills by tax, and an archive for the bookkeeper with the tables and the papers.
+  - A tax belongs to the day of payment, or to the end of what the bill is for (`internal/billing/chargeable.go`). For 3,000 made-up bills, the months together are what is left of each.
+  - Selling cannot be stopped any more once there are bills.
+  - The server checks go the whole way: bills, papers, the bank's file, the books, and the email with the paper.
 
 ## Next
 
