@@ -41,6 +41,34 @@ This note covers `innkeeper-edge`, which ends TLS for every site on a server and
 | Another site on the same parent domain sets the cookie, or uses it | The cookie's name starts with `__Host-`, so browsers take it from the site itself only, over HTTPS. It is `HttpOnly` and `SameSite=Lax` | `TestClosedSite` |
 | An older edge does not know closed sites, and serves one | The edge refuses a table with a field that it does not know, and the site shows the error | `TestClosedSite` |
 
+### Rules of a site
+
+The edge follows a site's rules before the site sees a request ([ADR-0040](../adr/0040-rules-for-sites-and-a-filter-for-attacks.md)).
+
+| Threat | Mitigation | Test |
+|---|---|---|
+| Somebody goes round a password or a list of addresses by writing the path in another way | It is read as broadly as any program behind might: decoded, without dots and double slashes, in small letters, without what comes after a semicolon, and with `\` for `/`. A path that is open to everybody below a closed one is read to the letter. Headers that some frameworks take a path from are taken out | `TestFor`, `TestSiteRules` (`edge`); `rules.sh rules-visits` |
+| They go round it by another method, by a name of the site that has no rules, by the preview, or past the edge | The rules hold for each method and for all names. The firewall keeps other projects from the app's port and from Apache's | `TestSiteRules`; `rules-visits`, `process.sh process-attacks` |
+| A program of another project comes over loopback, as Innkeeper's own checks do | The edge asks the kernel whose program is at the other end. Only root's passes the rules | `TestIsServer`; `rules-visits` |
+| Passwords are guessed, or read | Ten wrong ones in five minutes stop an address. They are bcrypt hashes in the database, the desired state and the edge's table, which only root and the edge read, and the panel does not show them. The site gets no password | `TestSiteRules` (`edge`, `hosting`); `rules-visits` |
+| Hashing passwords keeps the server busy | Half of the processors at most hash at once, others wait for 5 seconds. One that was right is known for ten minutes, by a keyed hash in memory | `TestPasswordsKept` |
+| A redirect leads visitors elsewhere, or puts a header into the answer | Where it leads is written by whoever manages the site. What a visitor adds is escaped and comes after the host that is written there. Addresses with a line break, a user name or another scheme are refused, and so is a circle | `TestLead`, `TestClean` |
+| A header ends the connection's safety, or takes over sessions | Headers that carry the connection, and cookies, cannot be set | `TestClean` |
+| A page for errors shows a file that is not the site's, or gets something into Apache's settings | It is opened as the files of a static site are. Its name has letters, digits, hyphens and dots alone | `TestClean`, `TestErrorPages` |
+
+### The filter for attacks
+
+| Threat | Mitigation | Test |
+|---|---|---|
+| A hole in the filter, which takes apart what strangers send, opens the server | It is not in the edge, which has all certificates' keys, but in `ik-filter`: a user of its own, without the network, that sees no home, no settings and no sockets, and can write to one folder | `rules.sh rules-refused`; `innkeeper-filter.service` |
+| Somebody keeps it busy, so that no site answers | It looks at 16 KB of a body and 64 KB of headers, each project has two places in it, and it has half of the processors, behind the sites. The edge waits for ten seconds, and tells visitors of that project that it is busy | `TestPlaces`, `TestFilter`; the flood in `rules-refused` |
+| Somebody floods it to get past it | A project that waits gets "busy", and is not let through | `TestFilter` |
+| Somebody makes it crash to get past it | A fault in the rules is caught. If it ends all the same, the next question starts it, and after some starts in a row there is an alert. Requests pass meanwhile: a site that is closed for want of a filter is worse | `TestFaults`; `rules-refused` |
+| An attack comes after the first 16 KB, or in a form that the rules do not know | It gets through. The filter is a second line, not the first | – (accepted) |
+| The list of attacks has what people typed, such as passwords | It has the path, and which field it was in. What was sent is not kept | `TestServer` |
+| Text in the list runs in the panel, or in a terminal | It is written as text, cut short, and checked again by the agent | `TestLists`, `TestRead`; `SiteFilter.test.tsx` |
+| An exception opens more than it should | It is for one rule at one path of one site, and in the audit log | `TestAttacks` |
+
 ### The page cache
 
 The edge can keep a site's pages and give them to the next visitors ([ADR-0032](../adr/0032-fast-sites.md)). What it gives to everybody must be for everybody.

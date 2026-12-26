@@ -2154,6 +2154,150 @@ test("keeps WordPress's pages for the next visitors", async () => {
   if (canCheckSystem) systemCheck("page-cache-off", account, uid, press.name, press.domain);
 });
 
+test("follows a site's rules, and refuses what looks like an attack", async () => {
+  test.skip(phpSite.state !== "Ready", "PHP sites do not run here");
+  test.setTimeout(12 * 60_000);
+  const check = (action: string, ...more: string[]) => {
+    if (canCheckSystem) systemCheck(action, account, uid, press.name, press.domain, ...more);
+  };
+  await openProject("Sites");
+  await page.getByRole("button", { name: `Rules of ${press.name}` }).click();
+  await expect(page.getByRole("heading", { name: `Rules of ${press.name}` })).toBeVisible();
+  // Where paths lead.
+  await page.getByRole("button", { name: "Paste a list" }).click();
+  const pasted = page.getByRole("form", { name: "A list of paths" });
+  await pasted
+    .getByLabel("Paths and where they lead")
+    .fill("Redirect 301 /old /new\n/go/* https://far.iktest/x/* 302");
+  await pasted.getByRole("button", { name: "Add these" }).click();
+  const paths = page.getByRole("list", { name: `Paths of ${press.name} that lead elsewhere` });
+  await expect(paths.getByRole("listitem")).toHaveCount(2);
+  // Who may come in.
+  const guard = { user: "gate", password: `s3cret-${Date.now()}` };
+  await page.getByRole("button", { name: "Add a rule" }).click();
+  const rule = page.getByRole("form", { name: "New rule" });
+  await rule.getByLabel("Path").fill("/private");
+  await rule.getByLabel("Name 1").fill(guard.user);
+  await rule.getByLabel("Password 1").fill(guard.password);
+  await rule.getByRole("button", { name: "Add the rule" }).click();
+  await expect(rule).toHaveCount(0);
+  await page.getByRole("button", { name: "Add a rule" }).click();
+  await rule.getByLabel("Path").fill("/office");
+  await rule.getByLabel("Who may come in").selectOption({ label: "Only these addresses" });
+  await rule.getByLabel("Addresses").fill("203.0.113.0/24");
+  await rule.getByRole("button", { name: "Add the rule" }).click();
+  await expect(rule).toHaveCount(0);
+  await page.getByRole("button", { name: "Make browsers more careful" }).click();
+  await expect(page.getByText("X-Content-Type-Options: nosniff")).toBeVisible();
+  check("rules-visits", guard.user, guard.password);
+
+  // The filter first only tells, and then refuses.
+  const filter = page.getByLabel("What looks like an attack");
+  await filter.selectOption({ label: "Only tell" });
+  const attacks = page.getByRole("list", { name: `Attacks on ${press.name}` });
+  if (canCheckSystem) {
+    check("rules-told");
+    await expect(async () => {
+      await page.getByRole("button", { name: "Look again" }).click();
+      await expect(attacks.getByText("A question for the database, in the field ik")).toBeVisible({
+        timeout: 2_000,
+      });
+    }).toPass({ timeout: 30_000 });
+    await expect(attacks.getByText("Let in", { exact: true })).toBeVisible();
+  }
+  await filter.selectOption({ label: "Refuse" });
+  await expect(page.getByText("The site does not see what looks like an attack.")).toBeVisible();
+  check("rules-refused", site.domain);
+
+  // Whoever writes in the WordPress is refused nothing.
+  await page.getByRole("button", { name: "All sites" }).click();
+  const signIn = await addressOfTab(
+    wordPress().getByRole("button", { name: `Sign in to the WordPress of ${press.name}` }),
+    press.domain,
+    /^https:\/\/[a-z.]+\/\.innkeeper\/login#[A-Za-z0-9_-]{43}$/,
+  );
+  await visit(signIn, async (tab) => {
+    await expect(tab).toHaveURL(`https://${press.domain}/wp-admin/`, { timeout: 30_000 });
+    const answers = await tab.evaluate(async () => {
+      const nonce = await (await fetch("/wp-admin/admin-ajax.php?action=rest-nonce")).text();
+      const json = { "Content-Type": "application/json", "X-WP-Nonce": nonce };
+      const content = `<!-- wp:paragraph --><p>The <strong>roses</strong> aren't red; select one from the <a href="https://example.com/?a=1&b=2">shop</a>.</p><!-- /wp:paragraph --><!-- wp:html --><script>const a = document.title;</script><iframe src="https://example.org/embed"></iframe><!-- /wp:html --><!-- wp:code --><pre class="wp-block-code"><code>SELECT * FROM wp_users WHERE id = '1' OR 1=1; cat /etc/passwd</code></pre><!-- /wp:code -->`;
+      const out: Record<string, number> = {};
+      const post = await fetch("/wp-json/wp/v2/posts?_locale=user", {
+        method: "POST",
+        headers: json,
+        body: JSON.stringify({ title: "It's a test", content, status: "draft" }),
+      });
+      out["a new post"] = post.status;
+      const id = (await post.json()).id;
+      out["a change"] = (
+        await fetch(`/wp-json/wp/v2/posts/${id}?_locale=user`, {
+          method: "POST",
+          headers: { ...json, "X-HTTP-Method-Override": "PUT" },
+          body: JSON.stringify({ id, content: `${content} more`, excerpt: "<em>union</em>" }),
+        })
+      ).status;
+      const upload = new FormData();
+      upload.append("file", new Blob(["notes"], { type: "text/plain" }), "notes.txt");
+      out["a file"] = (
+        await fetch("/wp-json/wp/v2/media", {
+          method: "POST",
+          headers: { "X-WP-Nonce": nonce },
+          body: upload,
+        })
+      ).status;
+      for (const [what, path] of Object.entries({
+        "the posts": "/wp-admin/edit.php?s=select+a+rose+from+the+garden",
+        "the editor": `/wp-admin/post.php?post=${id}&action=edit`,
+        "the settings": "/wp-admin/options-general.php",
+        "the plugins": "/wp-admin/plugins.php",
+      }))
+        out[what] = (await fetch(path)).status;
+      return out;
+    });
+    for (const [what, status] of Object.entries(answers))
+      expect(status, `${what} with the filter`).toBeLessThan(300);
+  });
+
+  // What was no attack is let in from then on.
+  await page.getByRole("button", { name: `Rules of ${press.name}` }).click();
+  if (canCheckSystem) {
+    await expect(attacks.getByText("Refused", { exact: true }).first()).toBeVisible();
+    await attacks.getByRole("button", { name: "GET / was no attack" }).last().click();
+    await expect(page.getByRole("list", { name: `Exceptions of ${press.name}` })).toBeVisible();
+    check("rules-excepted");
+  }
+
+  // Taken away, nothing is left.
+  for (const [button, list] of [
+    [/^Remove \/(old|go)/, paths],
+    [/^Remove the rule for/, page.getByRole("list", { name: `Who may come in to ${press.name}` })],
+    [
+      /^Remove X-|^Remove Strict|^Remove Referrer/,
+      page.getByRole("list", { name: `Headers of ${press.name}` }),
+    ],
+  ] as const) {
+    while ((await list.count()) > 0) {
+      const left = await list.getByRole("listitem").count();
+      await list.getByRole("button", { name: button }).first().click();
+      await expect(list.getByRole("listitem")).toHaveCount(left - 1);
+    }
+  }
+  await filter.selectOption({ label: "Off" });
+  await expect(attacks).toHaveCount(0);
+  check("rules-off");
+
+  // A static site has a page of its own for what is not there.
+  await page.getByRole("button", { name: "All sites" }).click();
+  await page.getByRole("button", { name: `Rules of ${site.name}` }).click();
+  await page.getByLabel("Not found").fill("/404.html");
+  await page.getByRole("button", { name: "Save the pages" }).click();
+  await expect(page.getByText("Saved.")).toBeVisible();
+  if (canCheckSystem)
+    systemCheck("rules-page", account, uid, site.name, site.domain, "Not in this garden");
+  await page.getByRole("button", { name: "All sites" }).click();
+});
+
 test("installs Laravel from the catalogue, with its queue worker and scheduler", async () => {
   test.skip(phpSite.state !== "Ready", "PHP sites do not run here");
   test.setTimeout(20 * 60_000);

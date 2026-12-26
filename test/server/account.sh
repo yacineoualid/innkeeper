@@ -19,6 +19,7 @@
 #   account.sh wordpress-watch|wordpress|wordpress-gone NAME UID SITE ...  WordPress from the catalogue: see wordpress.sh
 #   account.sh wordpress-age|wordpress-moved|wordpress-updated|wordpress-trap|wordpress-old|wordpress-ticket NAME UID SITE ...  changes to it: see wordpress-changes.sh
 #   account.sh page-cache|page-cache-off NAME UID SITE DOMAIN ...  its pages kept for visitors: see page-cache.sh
+#   account.sh rules-visits|rules-page|rules-told|rules-refused|rules-excepted|rules-off NAME UID SITE DOMAIN ...  its rules and the filter for attacks: see rules.sh
 #   account.sh laravel|catalogue-attacks NAME UID SITE ...  Laravel from the catalogue, and attacks on what installs apps: see laravel.sh
 #   account.sh hostile-plant|hostile-check|bucket-start|bucket-thief|bucket-back NAME UID ...  hostile projects, and a thief of backups: see thief.sh
 #   account.sh backup|backup-busy|backup-attacks|backup-neighbour|backup-gone|backup-deleted NAME UID ...  the account's backups: see backup.sh
@@ -52,7 +53,7 @@ expect() {
 	if [[ $2 == "$3" ]]; then ok "$1: $2"; else fail "$1: got '$2', want '$3'"; fi
 }
 usage() {
-	sed -n '7,33p' "$0" >&2
+	sed -n '7,34p' "$0" >&2
 	exit 2
 }
 
@@ -225,6 +226,9 @@ wordpress-age | wordpress-moved | wordpress-updated | wordpress-trap | wordpress
 	;;
 page-cache | page-cache-off)
 	exec bash "$(dirname "$0")/page-cache.sh" "$@"
+	;;
+rules-visits | rules-page | rules-told | rules-refused | rules-excepted | rules-off)
+	exec bash "$(dirname "$0")/rules.sh" "$@"
 	;;
 laravel | catalogue-attacks)
 	exec bash "$(dirname "$0")/laravel.sh" "$@"
