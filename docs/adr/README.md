@@ -42,6 +42,7 @@ Each significant technical choice is recorded here as a short ADR, so the reason
 | [0036](0036-dns.md) | DNS for the projects' domains | Proposed (decided by the owner, accepted with its merge) |
 | [0037](0037-mailboxes.md) | Mailboxes | Proposed (decided by the owner, accepted with its merge) |
 | [0038](0038-spam-and-trust.md) | Spam and trust | Proposed (decided by the owner, accepted with its merge) |
+| [0039](0039-webmail.md) | Webmail | Proposed (decided by the owner, accepted with its merge) |
 
 ## Process
 
