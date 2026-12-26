@@ -23,7 +23,9 @@ export function HowToPay({ details: d }: { details: InvoiceDetails }) {
         </p>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <CopyField label="Account" caption="Account" value={bank.number} />
-          {bank.bankCode && <CopyField label="Bank code or BIC" caption="Bank code or BIC" value={bank.bankCode} />}
+          {bank.bankCode && (
+            <CopyField label="Bank code or BIC" caption="Bank code or BIC" value={bank.bankCode} />
+          )}
           <CopyField label="Reference" caption="Reference" value={i.reference} />
         </div>
       </div>
