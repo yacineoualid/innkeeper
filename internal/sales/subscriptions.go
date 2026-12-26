@@ -1,0 +1,423 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package sales
+
+import (
+	"context"
+	"time"
+
+	"connectrpc.com/connect/v2"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	salesv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1"
+	"github.com/yacineoualid/innkeeper/internal/audit"
+	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/money"
+	"github.com/yacineoualid/innkeeper/internal/plans"
+	"github.com/yacineoualid/innkeeper/internal/store"
+	"github.com/yacineoualid/innkeeper/internal/store/db"
+)
+
+var (
+	errNoCustomer     = connect.NewError(connect.CodeNotFound, "no customer has this ID")
+	errNoSubscription = connect.NewError(connect.CodeNotFound, "no customer has this, or it ended")
+	errNotTheirs      = connect.NewError(connect.CodeFailedPrecondition, "this project is not one of the customer's, or it was removed")
+)
+
+// applyTo has a project get what its limits come to now. One that is removed gets it if
+// it comes back. The caller holds its lock.
+func (s *Service) applyTo(ctx context.Context, tx pgx.Tx, q *db.Queries, a db.HostingAccount, now time.Time) error {
+	if a.RemovedAt != nil {
+		return nil
+	}
+	if err := plans.Apply(ctx, q, a.ID, now); err != nil {
+		return err
+	}
+	return s.cfg.ProjectChanged(ctx, tx, a.ID)
+}
+
+// subscriptions are what a customer has and had, or one of it.
+func subscriptions(ctx context.Context, q *db.Queries, customer, id uuid.UUID, prices bool) ([]*salesv1.Subscription, error) {
+	rows, err := q.ListSubscriptions(ctx, db.ListSubscriptionsParams{CustomerID: customer, ID: id})
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]uuid.UUID, len(rows))
+	for i, r := range rows {
+		ids[i] = r.Product.ID
+	}
+	extras, err := q.ListProductExtras(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	more := map[uuid.UUID]plans.Extras{}
+	for _, e := range extras {
+		if more[e.ProductID] == nil {
+			more[e.ProductID] = plans.Extras{}
+		}
+		more[e.ProductID][plans.Kind(e.Kind)] = uint64(e.More) //nolint:gosec // more than zero, says the database
+	}
+	out := make([]*salesv1.Subscription, len(rows))
+	for i, r := range rows {
+		m := &salesv1.Subscription{
+			Id: r.Subscription.ID.String(), ProductName: r.Product.Name, ProductDescription: r.Product.Description, Kind: valueOf(kinds, r.Product.Kind),
+			PlanName: r.PlanName, Extras: more[r.Product.ID].Messages(), StartedAt: timestamppb.New(r.Subscription.StartedAt),
+		}
+		if prices {
+			m.Price = priceMessage(r.ProductPrice)
+			if r.Subscription.AgreedAmount.Valid {
+				m.Agreed, m.AgreedAt = message(r.Subscription.AgreedAmount.Int64, r.ProductPrice.Currency), timestamppb.New(*r.Subscription.AgreedAt)
+				if r.AgreedByName != nil {
+					m.AgreedBy = *r.AgreedByName
+				}
+			}
+		}
+		if r.ProjectID != nil {
+			m.ProjectId, m.ProjectName, m.ProjectRemoved = r.ProjectID.String(), *r.ProjectName, r.ProjectRemovedAt != nil
+		}
+		if r.Subscription.EndedAt != nil {
+			m.EndedAt = timestamppb.New(*r.Subscription.EndedAt)
+		}
+		out[i] = m
+	}
+	return out, nil
+}
+
+// ListSubscriptions implements the SubscriptionService.
+func (s *Service) ListSubscriptions(ctx context.Context, req *salesv1.ListSubscriptionsRequest) (*salesv1.ListSubscriptionsResponse, error) {
+	p, ok := auth.PrincipalFrom(ctx)
+	if !ok {
+		return nil, connect.NewError(connect.CodeUnauthenticated, "sign in to continue")
+	}
+	id, err := uuid.Parse(req.GetCustomerId())
+	if err != nil {
+		return nil, errNoCustomer
+	}
+	q := s.store.Queries()
+	if err := open(ctx, q); err != nil {
+		return nil, s.fail(ctx, "list what a customer has", err)
+	}
+	if _, err := q.GetCustomer(ctx, id); store.IsNotFound(err) {
+		return nil, errNoCustomer
+	} else if err != nil {
+		return nil, s.fail(ctx, "read a customer", err)
+	}
+	prices, err := s.cfg.Access.May(ctx, p, auth.InCustomer(id), auth.PermBillingRead)
+	if err != nil {
+		return nil, s.fail(ctx, "see who may read prices", err)
+	}
+	out, err := subscriptions(ctx, q, id, uuid.Nil, prices)
+	if err != nil {
+		return nil, s.fail(ctx, "list what a customer has", err)
+	}
+	return &salesv1.ListSubscriptionsResponse{Subscriptions: out}, nil
+}
+
+// one is a subscription as the contract has it, after a change.
+func (s *Service) one(ctx context.Context, customer, id uuid.UUID) (*salesv1.Subscription, error) {
+	out, err := subscriptions(ctx, s.store.Queries(), customer, id, true)
+	if err != nil {
+		return nil, s.fail(ctx, "read what a customer has", err)
+	}
+	if len(out) != 1 {
+		return nil, errNoSubscription
+	}
+	return out[0], nil
+}
+
+// agreement checks an amount that was agreed with a customer.
+func agreement(m *salesv1.Money, currency string) (pgtype.Int8, error) {
+	if m == nil {
+		return pgtype.Int8{}, nil
+	}
+	a, err := amountOf(m)
+	switch {
+	case err != nil:
+		return pgtype.Int8{}, err
+	case a.Currency() != currency:
+		return pgtype.Int8{}, invalid("the price is in %s: agree on an amount in it", currency)
+	case a.Units() < 0:
+		return pgtype.Int8{}, invalid("a price cannot be less than nothing")
+	case a.Units() > maxUnits:
+		return pgtype.Int8{}, invalid("a price is too high: leave digits out")
+	}
+	return pgtype.Int8{Int64: a.Units(), Valid: true}, nil
+}
+
+// text is an agreed amount for the audit log.
+func text(agreed pgtype.Int8, currency string) string {
+	if !agreed.Valid {
+		return "none"
+	}
+	a, _ := money.New(agreed.Int64, currency)
+	return a.String()
+}
+
+// optional reads an ID that may be left out.
+func optional(id string, wrong error) (*uuid.UUID, error) {
+	if id == "" {
+		return nil, nil //nolint:nilnil // there is none, which is no error
+	}
+	u, err := uuid.Parse(id)
+	if err != nil {
+		return nil, wrong
+	}
+	return &u, nil
+}
+
+// StartSubscription implements the SubscriptionService.
+func (s *Service) StartSubscription(ctx context.Context, req *salesv1.StartSubscriptionRequest) (*salesv1.StartSubscriptionResponse, error) {
+	by, err := callerOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	customer, err := uuid.Parse(req.GetCustomerId())
+	if err != nil {
+		return nil, errNoCustomer
+	}
+	product, err := uuid.Parse(req.GetProductId())
+	if err != nil {
+		return nil, errNoProduct
+	}
+	project, err := optional(req.GetProjectId(), errNotTheirs)
+	if err != nil {
+		return nil, err
+	}
+	now := s.cfg.Now()
+	var id uuid.UUID
+	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+		p, err := lockProduct(ctx, q, product)
+		if err != nil {
+			return err
+		}
+		if p.Shelf != "on_sale" && p.Shelf != "on_request" {
+			return connect.NewError(connect.CodeFailedPrecondition, "nobody can get "+p.Name+" now: say so at the product first")
+		}
+		price, err := offeredPrice(ctx, q, product, req.GetPriceId())
+		if err != nil {
+			return err
+		}
+		agreed, err := agreement(req.GetAgreed(), price.Currency)
+		if err != nil {
+			return err
+		}
+		// The plan first and then the customer, as when a project is made.
+		if _, err := checkPlan(ctx, q, p.PlanID); err != nil {
+			return err
+		}
+		org, err := q.LockCustomer(ctx, customer)
+		if store.IsNotFound(err) {
+			return errNoCustomer
+		}
+		if err != nil {
+			return err
+		}
+		if pays, err := q.CurrencyOfCustomer(ctx, customer); err == nil && pays != price.Currency {
+			return connect.NewError(connect.CodeFailedPrecondition, org.Name+" pays in "+pays+" for what they have, and nobody can owe in two currencies: choose a price in it")
+		} else if err != nil && !store.IsNotFound(err) {
+			return err
+		}
+		all := map[string]string{"customer": org.Name, "product": p.Name, "price": offerOf(price).text(), "period": price.Period}
+		row := db.InsertSubscriptionParams{CustomerID: customer, ProductID: product, PriceID: price.ID, AgreedAmount: agreed, Now: now, By: &by.user}
+		if agreed.Valid {
+			row.AgreedBy, row.AgreedAt = &by.user, &now
+			all["agreed"] = text(agreed, price.Currency)
+		}
+		var a db.HostingAccount
+		if project != nil {
+			a, err = q.LockHostingAccount(ctx, *project)
+			if store.IsNotFound(err) || err == nil && (a.RemovedAt != nil || a.CustomerID == nil || *a.CustomerID != customer) {
+				return errNotTheirs
+			}
+			if err != nil {
+				return err
+			}
+			all["project"] = a.Name
+		}
+		switch {
+		case p.Kind == "extra" && project == nil:
+			return invalid("choose the project that gets more")
+		case p.Kind == "extra":
+			row.AccountID = project
+		case p.Kind == "other" && project != nil:
+			return invalid("%s is not about a project", p.Name)
+		case project != nil:
+			if err := s.toPlan(ctx, tx, q, by, a, *p.PlanID, now); err != nil {
+				return err
+			}
+		}
+		made, err := q.InsertSubscription(ctx, row)
+		if err != nil {
+			return err
+		}
+		id = made.ID
+		switch {
+		case p.Kind == "extra":
+			err = s.applyTo(ctx, tx, q, a, now)
+		case project != nil:
+			err = q.SetSubscriptionOfProject(ctx, db.SetSubscriptionOfProjectParams{ID: a.ID, SubscriptionID: &id, Now: now})
+		}
+		if err != nil {
+			return err
+		}
+		return s.record(ctx, q, by, audit.ActionSubscriptionStarted, "customer", customer, now, all)
+	})
+	if err != nil {
+		return nil, s.fail(ctx, "give a customer a product", err)
+	}
+	out, err := s.one(ctx, customer, id)
+	if err != nil {
+		return nil, err
+	}
+	return &salesv1.StartSubscriptionResponse{Subscription: out}, nil
+}
+
+// offeredPrice finds one of the product's prices that somebody can take now.
+func offeredPrice(ctx context.Context, q *db.Queries, product uuid.UUID, id string) (db.ProductPrice, error) {
+	gone := connect.NewError(connect.CodeFailedPrecondition, "this price is not offered, or no longer: choose another one")
+	u, err := uuid.Parse(id)
+	if err != nil {
+		return db.ProductPrice{}, gone
+	}
+	p, err := q.GetPrice(ctx, u)
+	if store.IsNotFound(err) || err == nil && (p.ProductID != product || p.EndedAt != nil) {
+		return p, gone
+	}
+	return p, err
+}
+
+// toPlan gives a project that is there the plan of the product to which it is to belong.
+// What it may have besides that plan stays if it has the plan already.
+func (s *Service) toPlan(ctx context.Context, tx pgx.Tx, q *db.Queries, by caller, a db.HostingAccount, plan uuid.UUID, now time.Time) error {
+	if a.SubscriptionID != nil {
+		return connect.NewError(connect.CodeFailedPrecondition, a.Name+" belongs to another product already: end that first, and keep the project")
+	}
+	if a.PlanID != nil && *a.PlanID == plan {
+		return nil
+	}
+	return s.plans.Set(ctx, tx, q, by.user, by.ip, a.ID, &plan, nil, now)
+}
+
+// lockSubscription returns what a customer has, for whoever changes it. The customer is
+// locked first, as when a project is made in its place.
+func lockSubscription(ctx context.Context, q *db.Queries, id string) (db.Subscription, db.Organization, error) {
+	var org db.Organization
+	u, err := uuid.Parse(id)
+	if err != nil {
+		return db.Subscription{}, org, errNoSubscription
+	}
+	if err := keepOpen(ctx, q); err != nil {
+		return db.Subscription{}, org, err
+	}
+	sub, err := q.GetSubscription(ctx, u)
+	if err == nil {
+		org, err = q.LockCustomer(ctx, sub.CustomerID)
+	}
+	if err == nil {
+		sub, err = q.LockSubscription(ctx, u)
+	}
+	if store.IsNotFound(err) || err == nil && sub.EndedAt != nil {
+		return sub, org, errNoSubscription
+	}
+	return sub, org, err
+}
+
+// AgreePrice implements the SubscriptionService.
+func (s *Service) AgreePrice(ctx context.Context, req *salesv1.AgreePriceRequest) (*salesv1.AgreePriceResponse, error) {
+	by, err := callerOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	now := s.cfg.Now()
+	var sub db.Subscription
+	err = s.store.Tx(ctx, func(q *db.Queries) error {
+		var org db.Organization
+		if sub, org, err = lockSubscription(ctx, q, req.GetSubscriptionId()); err != nil {
+			return err
+		}
+		price, err := q.GetPrice(ctx, sub.PriceID)
+		if err != nil {
+			return err
+		}
+		agreed, err := agreement(req.GetAgreed(), price.Currency)
+		if err != nil || agreed == sub.AgreedAmount {
+			return err
+		}
+		to := db.AgreePriceParams{ID: sub.ID, AgreedAmount: agreed}
+		if agreed.Valid {
+			to.AgreedBy, to.AgreedAt = &by.user, &now
+		}
+		if err := q.AgreePrice(ctx, to); err != nil {
+			return err
+		}
+		names, err := s.products(ctx, q, sub.ProductID)
+		if err != nil {
+			return err
+		}
+		return s.record(ctx, q, by, audit.ActionPriceAgreed, "customer", sub.CustomerID, now, map[string]string{
+			"customer": org.Name, "product": names[0].GetName(), "agreed": text(agreed, price.Currency), "old_agreed": text(sub.AgreedAmount, price.Currency),
+		})
+	})
+	if err != nil {
+		return nil, s.fail(ctx, "agree on a price", err)
+	}
+	out, err := s.one(ctx, sub.CustomerID, sub.ID)
+	if err != nil {
+		return nil, err
+	}
+	return &salesv1.AgreePriceResponse{Subscription: out}, nil
+}
+
+// EndSubscription implements the SubscriptionService.
+func (s *Service) EndSubscription(ctx context.Context, req *salesv1.EndSubscriptionRequest) (*salesv1.EndSubscriptionResponse, error) {
+	by, err := callerOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	now := s.cfg.Now()
+	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+		sub, org, err := lockSubscription(ctx, q, req.GetSubscriptionId())
+		if err != nil {
+			return err
+		}
+		names, err := s.products(ctx, q, sub.ProductID)
+		if err != nil {
+			return err
+		}
+		all := map[string]string{"customer": org.Name, "product": names[0].GetName()}
+		a, err := q.ProjectOfSubscription(ctx, sub.ID)
+		if err != nil && !store.IsNotFound(err) {
+			return err
+		}
+		if err == nil {
+			if !req.GetKeepProject() {
+				return connect.NewError(connect.CodeFailedPrecondition, "the project "+a.Name+" is in its place: remove it first, or say that it stays without a product")
+			}
+			all["kept_project"] = a.Name
+			if err := q.SetSubscriptionOfProject(ctx, db.SetSubscriptionOfProjectParams{ID: a.ID, Now: now}); err != nil {
+				return err
+			}
+		}
+		if err := q.EndSubscription(ctx, db.EndSubscriptionParams{ID: sub.ID, Now: now, By: &by.user}); err != nil {
+			return err
+		}
+		if sub.AccountID != nil {
+			a, err := q.LockHostingAccount(ctx, *sub.AccountID)
+			if err != nil {
+				return err
+			}
+			all["project"] = a.Name
+			if err := s.applyTo(ctx, tx, q, a, now); err != nil {
+				return err
+			}
+		}
+		return s.record(ctx, q, by, audit.ActionSubscriptionEnded, "customer", sub.CustomerID, now, all)
+	})
+	if err != nil {
+		return nil, s.fail(ctx, "end what a customer has", err)
+	}
+	return &salesv1.EndSubscriptionResponse{}, nil
+}

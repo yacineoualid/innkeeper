@@ -16,12 +16,14 @@ import (
 
 	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	salesv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1"
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1/salesv1connect"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/money"
+	"github.com/yacineoualid/innkeeper/internal/plans"
 	"github.com/yacineoualid/innkeeper/internal/setup"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
@@ -31,6 +33,11 @@ import (
 type Config struct {
 	// Now is the clock; nil means time.Now.
 	Now func() time.Time
+	// Access says who may see what a customer pays.
+	Access auth.Access
+	// ProjectChanged has a project's server learn of its new limits, once the
+	// transaction is done.
+	ProjectChanged func(ctx context.Context, tx pgx.Tx, project uuid.UUID) error
 }
 
 // Service answers the methods of the contract innkeeper.sales.v1.
@@ -38,11 +45,14 @@ type Service struct {
 	store *store.Store
 	cfg   Config
 	log   *slog.Logger
+	plans *plans.Service
 }
 
 var (
 	_ salesv1connect.SellerServiceHandler  = (*Service)(nil)
 	_ salesv1connect.ProductServiceHandler = (*Service)(nil)
+
+	_ salesv1connect.SubscriptionServiceHandler = (*Service)(nil)
 )
 
 // New returns the service.
@@ -50,13 +60,17 @@ func New(st *store.Store, cfg Config, log *slog.Logger) *Service {
 	if cfg.Now == nil {
 		cfg.Now = time.Now
 	}
-	return &Service{store: st, cfg: cfg, log: log}
+	if cfg.Access == nil {
+		cfg.Access = auth.StaffOnly{}
+	}
+	return &Service{store: st, cfg: cfg, log: log, plans: plans.New(st, plans.Config{Now: cfg.Now, ProjectChanged: cfg.ProjectChanged}, log)}
 }
 
 // Register adds the services to the web API's server.
 func (s *Service) Register(server *connect.Server) {
 	salesv1connect.RegisterSellerServiceHandler(server, s)
 	salesv1connect.RegisterProductServiceHandler(server, s)
+	salesv1connect.RegisterSubscriptionServiceHandler(server, s)
 }
 
 var errClosed = connect.NewError(connect.CodeFailedPrecondition, "nothing is sold here: this installation is not a commercial hosting service")

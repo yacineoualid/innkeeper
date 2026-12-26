@@ -74,6 +74,9 @@ func (h placeHandler) ListPlaces(ctx context.Context, req *hostingv1.ListPlacesR
 				Places: uint32(r.Places), Taken: uint32(r.Taken), //nolint:gosec // never negative
 			})
 		}
+		if err := addProductPlaces(ctx, q, id, out); err != nil {
+			return err
+		}
 		if h.s.cfg.BackedUp != nil {
 			out.BackedUp, err = h.s.cfg.BackedUp(ctx, q)
 		}
@@ -178,6 +181,13 @@ func (h placeHandler) CreateProject(ctx context.Context, req *hostingv1.CreatePr
 	if err != nil {
 		return nil, errNoCustomer
 	}
+	if req.GetSubscriptionId() != "" {
+		a, err := h.inProductPlace(ctx, customer, req)
+		if err != nil {
+			return nil, err
+		}
+		return &hostingv1.CreateProjectResponse{Project: a}, nil
+	}
 	plan, err := uuid.Parse(req.GetPlanId())
 	if err != nil {
 		return nil, plans.ErrNoPlan
@@ -196,20 +206,95 @@ func (h placeHandler) CreateProject(ctx context.Context, req *hostingv1.CreatePr
 			if rows[i].Taken >= rows[i].Places {
 				return errPlaceMissed
 			}
-			made, err := q.ProjectsMadeSince(ctx, db.ProjectsMadeSinceParams{CustomerID: &customer, Since: now.Add(-24 * time.Hour)})
-			if err != nil {
-				return err
-			}
-			if made >= maxMadeInADay {
-				return connect.NewError(connect.CodeResourceExhausted, fmt.Sprintf("you got %d projects within a day, which is as many as you may: try again tomorrow, or ask your host", made))
-			}
-			return nil
+			return notTooMany(ctx, q, customer, now)
 		},
 	})
 	if err != nil {
 		return nil, err
 	}
 	return &hostingv1.CreateProjectResponse{Project: a}, nil
+}
+
+// notTooMany keeps a customer from making project after project.
+func notTooMany(ctx context.Context, q *db.Queries, customer uuid.UUID, now time.Time) error {
+	made, err := q.ProjectsMadeSince(ctx, db.ProjectsMadeSinceParams{CustomerID: &customer, Since: now.Add(-24 * time.Hour)})
+	if err != nil {
+		return err
+	}
+	if made >= maxMadeInADay {
+		return connect.NewError(connect.CodeResourceExhausted, fmt.Sprintf("you got %d projects within a day, which is as many as you may: try again tomorrow, or ask your host", made))
+	}
+	return nil
+}
+
+// addProductPlaces adds the places that come with products which a customer has
+// (ADR-0045, decision 15).
+func addProductPlaces(ctx context.Context, q *db.Queries, customer uuid.UUID, out *hostingv1.ListPlacesResponse) error {
+	rows, err := q.ListProductPlaces(ctx, customer)
+	if err != nil {
+		return err
+	}
+	ids := make([]uuid.UUID, len(rows))
+	for i, r := range rows {
+		ids[i] = r.Plan.ID
+	}
+	limits, err := plans.LimitsOfPlans(ctx, q, ids...)
+	if err != nil {
+		return err
+	}
+	for _, r := range rows {
+		p := &hostingv1.Place{
+			PlanId: r.Plan.ID.String(), PlanName: r.Plan.Name, PlanDescription: r.Plan.Description, Limits: limits[r.Plan.ID].Messages(),
+			Places: 1, SubscriptionId: r.ID.String(), ProductName: r.ProductName,
+		}
+		if r.ProjectID != nil {
+			p.Taken, p.ProjectName = 1, *r.ProjectName
+		}
+		out.Places = append(out.Places, p)
+	}
+	return nil
+}
+
+var (
+	errNoSubscription = connect.NewError(connect.CodeNotFound, "you have no such product, or it ended")
+	errPlaceOfProduct = connect.NewError(connect.CodeResourceExhausted, "there is a project in this place already: remove it first, or ask your host for another one")
+)
+
+// inProductPlace makes a project in the place that comes with a product.
+func (h placeHandler) inProductPlace(ctx context.Context, customer uuid.UUID, req *hostingv1.CreateProjectRequest) (*hostingv1.Account, error) {
+	id, err := uuid.Parse(req.GetSubscriptionId())
+	if err != nil {
+		return nil, errNoSubscription
+	}
+	// find looks for the place, first to know its plan, and then once it is ours.
+	find := func(q *db.Queries) (db.ListProductPlacesRow, error) {
+		rows, err := q.ListProductPlaces(ctx, customer)
+		if err != nil {
+			return db.ListProductPlacesRow{}, err
+		}
+		i := slices.IndexFunc(rows, func(r db.ListProductPlacesRow) bool { return r.ID == id })
+		if i < 0 {
+			return db.ListProductPlacesRow{}, errNoSubscription
+		}
+		return rows[i], nil
+	}
+	place, err := find(h.s.store.Queries())
+	if err != nil {
+		return nil, h.s.fail(ctx, "find the place of a product", err)
+	}
+	return handler(h).make(ctx, newProject{
+		name: req.GetName(), plan: &place.Plan.ID, customer: &customer, subscription: &id,
+		may: func(ctx context.Context, q *db.Queries, now time.Time) error {
+			locked, err := find(q)
+			if err != nil {
+				return err
+			}
+			if locked.ProjectID != nil || locked.Plan.ID != place.Plan.ID {
+				return errPlaceOfProduct
+			}
+			return notTooMany(ctx, q, customer, now)
+		},
+	})
 }
 
 // RemoveProject implements the PlaceService. The project is backed up first
@@ -251,6 +336,9 @@ func (h placeHandler) inPlace(ctx context.Context, project string) error {
 		}
 		if err != nil {
 			return err
+		}
+		if a.SubscriptionID != nil {
+			return nil // its place comes with a product
 		}
 		if a.CustomerID == nil || a.PlanID == nil {
 			return errNoPlace

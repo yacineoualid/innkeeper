@@ -356,6 +356,7 @@ type HostingAccount struct {
 	SuspendedAt    *time.Time
 	SuspendedBy    *uuid.UUID
 	SuspendedFor   string
+	SubscriptionID *uuid.UUID
 }
 
 type Installation struct {
@@ -927,6 +928,21 @@ type SshKey struct {
 type SshSignIn struct {
 	Network netip.Prefix
 	At      time.Time
+}
+
+type Subscription struct {
+	ID           uuid.UUID
+	CustomerID   uuid.UUID
+	ProductID    uuid.UUID
+	PriceID      uuid.UUID
+	AgreedAmount pgtype.Int8
+	AgreedBy     *uuid.UUID
+	AgreedAt     *time.Time
+	AccountID    *uuid.UUID
+	StartedAt    time.Time
+	StartedBy    *uuid.UUID
+	EndedAt      *time.Time
+	EndedBy      *uuid.UUID
 }
 
 type Update struct {
