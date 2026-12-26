@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net/netip"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -267,7 +268,7 @@ func TestAppUpdate(t *testing.T) {
 	if gone, err := a.Update(3, list); err != nil || gone != nil || a.Hosts["cache"] != 12 || a.Hosts["web"] != 11 {
 		t.Fatalf("%v, %v, %v", a, gone, err)
 	}
-	if got := a.HostsFile(list); got != "127.0.0.1\tlocalhost\n::1\tlocalhost ip6-localhost ip6-loopback\n10.223.3.12\tcache\n10.223.3.10\tdb database pg\n10.223.3.11\tweb\n" {
+	if got := a.HostsFile(list, "192.0.2.10"); got != "127.0.0.1\tlocalhost\n::1\tlocalhost ip6-localhost ip6-loopback\n192.0.2.10\thost.containers.internal host.docker.internal\n10.223.3.12\tcache\n10.223.3.10\tdb database pg\n10.223.3.11\tweb\n" {
 		t.Errorf("hosts:\n%s", got)
 	}
 	if gone, err := a.Update(3, services("web", "zoo")); err != nil || !slices.Equal(gone, []string{"cache", "db"}) || a.Hosts["zoo"] != 10 || len(a.Hosts) != 2 {
@@ -683,5 +684,25 @@ func TestCheckApp(t *testing.T) {
 	}
 	if err := CheckApp(nil, false); err == nil {
 		t.Error("nothing: accepted")
+	}
+}
+
+// TestServer: containers reach the server itself, for mail, by an address that their
+// way out can use.
+func TestServer(t *testing.T) {
+	for _, tc := range []struct{ version, own, want string }{
+		{"podman version 4.9.3", "127.0.0.1 fe80::1 2001:db8::1 10.0.2.15 10.1.0.4 192.0.2.10 192.0.2.11", "192.0.2.10"},
+		{"podman version 4.9.3", "127.0.0.1 10.0.2.15 10.1.0.4", "10.1.0.4"},
+		{"podman version 4.9.3", "127.0.0.1 10.0.2.15", ""},
+		{"podman version 5.8.1", "127.0.0.1", "169.254.1.2"},
+	} {
+		h := &Host{Version: func(context.Context) (string, error) { return tc.version, nil }}
+		var own []netip.Addr
+		for _, a := range strings.Fields(tc.own) {
+			own = append(own, netip.MustParseAddr(a))
+		}
+		if got, err := h.Server(t.Context(), own); err != nil || got != tc.want {
+			t.Errorf("%s with %s: %q, %v, want %q", tc.version, tc.own, got, err, tc.want)
+		}
 	}
 }

@@ -93,7 +93,7 @@ Mailboxes at big providers are strict: if much spam comes to an address that lea
 |---|---|
 | PHP, WordPress | `mail()` works |
 | Programs, workers, jobs, the terminal | `sendmail` works, and so does SMTP to `localhost`, port 25 or 587, with no user name and no encryption |
-| [Container apps](container-apps.md) | SMTP to `host.containers.internal`, port 25 |
+| [Container apps](container-apps.md) | SMTP to `host.containers.internal` or `host.docker.internal`, port 25 |
 
 The project needs a domain under **Email** first, whether it has mailboxes or not. Without one there is no address that its mail could be from, and it is refused.
 
