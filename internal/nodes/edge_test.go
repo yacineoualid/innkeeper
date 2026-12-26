@@ -81,7 +81,7 @@ func TestEdgeInList(t *testing.T) {
 
 func TestReportBytes(t *testing.T) {
 	big := &agentv1.EdgeReport{}
-	for range 2000 {
+	for range 5000 {
 		big.Certificates = append(big.Certificates, &nodev1.EdgeCertificate{Host: strings.Repeat("a", 60) + ".example.com"})
 	}
 	if b := reportBytes(&agentv1.ObjectStatus{Report: &agentv1.ObjectStatus_Edge{Edge: big}}); b != nil {

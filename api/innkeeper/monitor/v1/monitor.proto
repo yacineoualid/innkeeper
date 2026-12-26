@@ -74,6 +74,8 @@ enum AlertKind {
   ALERT_KIND_MAIL = 9;
   // A server's address is on a list of senders of spam; the subject is the address.
   ALERT_KIND_MAIL_LIST = 10;
+  // Files of a project look harmful, or are not as their makers published them.
+  ALERT_KIND_FILES = 11;
 }
 
 // TimeRange is how far back to look, from now.

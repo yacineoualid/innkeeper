@@ -88,6 +88,11 @@ type Result struct {
 	// MailServer is how much the spam filter learned, for a mail server; nil
 	// otherwise.
 	MailServer *agentv1.MailServerReport
+	// FileCheck is what the last look through an account's files found, for an account;
+	// nil otherwise, and before the first.
+	FileCheck *agentv1.FileCheckReport
+	// VirusScanner is how it is with ClamAV, for that object; nil otherwise.
+	VirusScanner *agentv1.VirusScannerReport
 }
 
 func ready() Result { return Result{State: agentv1.ObjectState_OBJECT_STATE_READY} }
@@ -329,6 +334,10 @@ func (w *worker) reconcile(ctx context.Context, k key) {
 		st.Report = &agentv1.ObjectStatus_MailDomain{MailDomain: res.MailDomain}
 	case res.MailServer != nil:
 		st.Report = &agentv1.ObjectStatus_MailServer{MailServer: res.MailServer}
+	case res.FileCheck != nil:
+		st.Report = &agentv1.ObjectStatus_FileCheck{FileCheck: res.FileCheck}
+	case res.VirusScanner != nil:
+		st.Report = &agentv1.ObjectStatus_VirusScanner{VirusScanner: res.VirusScanner}
 	case res.Containers != nil:
 		st.Report = &agentv1.ObjectStatus_ContainerApp{ContainerApp: res.Containers}
 	}

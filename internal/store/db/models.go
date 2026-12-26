@@ -12,6 +12,14 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type AcceptedFile struct {
+	AccountID uuid.UUID
+	Path      string
+	Sha256    string
+	At        time.Time
+	UserID    *uuid.UUID
+}
+
 type Alert struct {
 	ID        uuid.UUID
 	Kind      string

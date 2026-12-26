@@ -39,7 +39,7 @@ const (
 )
 
 // kinds are what people choose to hear about; all else is about servers.
-var kinds = map[string]notices.Kind{kindSite: notices.Sites, kindCertificate: notices.Sites, kindProject: notices.Space, kindLimit: notices.Limits, kindDNSSEC: notices.Sites, kindMail: notices.Mail}
+var kinds = map[string]notices.Kind{kindSite: notices.Sites, kindCertificate: notices.Sites, kindProject: notices.Space, kindLimit: notices.Limits, kindDNSSEC: notices.Sites, kindMail: notices.Mail, kindFiles: notices.Sites}
 
 func kindOf(a db.AlertsToTellRow) notices.Kind {
 	if k, ok := kinds[a.Kind]; ok {
@@ -272,6 +272,10 @@ func (s *Service) write(n news, customer bool) (subject, text string) {
 			"somebody broke into, a form that robots fill in, or an old list of addresses. Give a mailbox new passwords. Then let it send again there. " +
 			"Mail to it still arrives.\n\n")
 	}
+	if slices.ContainsFunc(slices.Concat(n.begun, n.still), func(a db.AlertsToTellRow) bool { return a.Kind == kindFiles }) {
+		b.WriteString("What helps with files that look harmful: the project's page Security has them, with a button that sets each aside. A file that is gone closes " +
+			"no hole, though. Update WordPress and all plugins, change the passwords, and look for administrators that nobody knows.\n\n")
+	}
 	if slices.ContainsFunc(slices.Concat(n.begun, n.still), func(a db.AlertsToTellRow) bool { return a.Kind == kindMailList }) {
 		b.WriteString("What helps when an address is on a list: first find out what sent the spam, or it is back on it soon. Then have the address taken off:")
 		for _, l := range post.SenderLists {
@@ -300,7 +304,7 @@ func short(list []db.AlertsToTellRow) string {
 		name = "the disk " + a.Subject + " of " + a.Server
 	case kindService, kindServer:
 		name = a.Server
-	case kindProject, kindLimit:
+	case kindProject, kindLimit, kindFiles:
 		name = "the project " + a.Subject
 	case kindMailList:
 		name = "the address " + a.Subject + " of " + a.Server
@@ -321,6 +325,8 @@ func (s *Service) link(a db.AlertsToTellRow) string {
 			link += "/domains"
 		case a.Kind == kindMail:
 			link += "/email"
+		case a.Kind == kindFiles:
+			link += "/security"
 		}
 		return link
 	}

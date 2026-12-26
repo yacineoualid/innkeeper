@@ -11,6 +11,7 @@ import { FirewallCard } from "../firewall/Firewall.tsx";
 import { AlertNotices } from "../monitor/Alerts.tsx";
 import { ServerNumbers } from "../monitor/ServerNumbers.tsx";
 import { QuotaCard } from "../quota/Quota.tsx";
+import { VirusScannerCard } from "../scanner/VirusScanner.tsx";
 import { MailServerCard } from "./MailServerCard.tsx";
 import { Promised } from "./Promised.tsx";
 
@@ -65,6 +66,7 @@ export function ServerPage({ id, canManage }: { id: string; canManage: boolean }
         <>
           <Promised nodeId={node.id} cpus={node.facts?.cpus ?? 0} />
           <QuotaCard nodeId={node.id} canManage={canManage} />
+          <VirusScannerCard nodeId={node.id} canManage={canManage} />
           <MailServerCard nodeId={node.id} canManage={canManage} />
           <FirewallCard nodeId={node.id} canManage={canManage} />
         </>

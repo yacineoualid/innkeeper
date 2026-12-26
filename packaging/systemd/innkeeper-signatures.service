@@ -1,0 +1,56 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Gets ClamAV's newest signatures (ADR-0041, decision 6). The agent starts it
+# before it looks for viruses, where somebody turned that on.
+[Unit]
+Description=Innkeeper: ClamAV's newest signatures
+Documentation=https://github.com/yacineoualid/innkeeper
+After=network-online.target
+Wants=network-online.target
+CollectMode=inactive-or-failed
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+# On AlmaLinux, freshclam has a label that no service of ours may start with.
+ExecStart=/usr/bin/setpriv --nnp /usr/bin/freshclam --foreground=no --stdout --config-file=/etc/innkeeper/freshclam.conf
+TimeoutStartSec=30min
+SyslogIdentifier=innkeeper-signatures
+User=innkeeper-scan
+Group=innkeeper-scan
+UMask=0022
+
+TemporaryFileSystem=/:ro
+BindReadOnlyPaths=/usr -/lib -/lib64 -/etc/ld.so.cache /etc/innkeeper/freshclam.conf
+# With these, ClamAV 1.5 and later check who signed the signatures.
+BindReadOnlyPaths=-/etc/clamav/certs
+BindReadOnlyPaths=-/etc/resolv.conf -/etc/hosts -/etc/nsswitch.conf -/etc/ssl -/etc/pki
+BindPaths=/var/lib/innkeeper/clamav:/signatures:norbind
+PrivateTmp=yes
+Nice=19
+CPUSchedulingPolicy=batch
+IOSchedulingClass=idle
+CPUQuota=100%
+MemoryMax=1536M
+OOMScoreAdjust=900
+
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+PrivateDevices=yes
+PrivateIPC=yes
+ProtectProc=invisible
+ProcSubset=pid
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+SELinuxContext=-system_u:system_r:unconfined_service_t:s0

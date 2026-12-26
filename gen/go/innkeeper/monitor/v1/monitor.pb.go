@@ -57,6 +57,8 @@ const (
 	AlertKind_ALERT_KIND_MAIL AlertKind = 9
 	// A server's address is on a list of senders of spam; the subject is the address.
 	AlertKind_ALERT_KIND_MAIL_LIST AlertKind = 10
+	// Files of a project look harmful, or are not as their makers published them.
+	AlertKind_ALERT_KIND_FILES AlertKind = 11
 )
 
 // Enum value maps for AlertKind.
@@ -73,6 +75,7 @@ var (
 		8:  "ALERT_KIND_DNSSEC",
 		9:  "ALERT_KIND_MAIL",
 		10: "ALERT_KIND_MAIL_LIST",
+		11: "ALERT_KIND_FILES",
 	}
 	AlertKind_value = map[string]int32{
 		"ALERT_KIND_UNSPECIFIED": 0,
@@ -86,6 +89,7 @@ var (
 		"ALERT_KIND_DNSSEC":      8,
 		"ALERT_KIND_MAIL":        9,
 		"ALERT_KIND_MAIL_LIST":   10,
+		"ALERT_KIND_FILES":       11,
 	}
 )
 
@@ -1955,7 +1959,7 @@ const file_innkeeper_monitor_v1_monitor_proto_rawDesc = "" +
 	"\x15SetSiteWatchedRequest\x12\x1d\n" +
 	"\asite_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x02R\x06siteId\x12\x18\n" +
 	"\awatched\x18\x02 \x01(\bR\awatched\"\x18\n" +
-	"\x16SetSiteWatchedResponse*\x90\x02\n" +
+	"\x16SetSiteWatchedResponse*\xa6\x02\n" +
 	"\tAlertKind\x12\x1a\n" +
 	"\x16ALERT_KIND_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fALERT_KIND_DISK\x10\x01\x12\x16\n" +
@@ -1968,7 +1972,8 @@ const file_innkeeper_monitor_v1_monitor_proto_rawDesc = "" +
 	"\x11ALERT_KIND_DNSSEC\x10\b\x12\x13\n" +
 	"\x0fALERT_KIND_MAIL\x10\t\x12\x18\n" +
 	"\x14ALERT_KIND_MAIL_LIST\x10\n" +
-	"*}\n" +
+	"\x12\x14\n" +
+	"\x10ALERT_KIND_FILES\x10\v*}\n" +
 	"\tTimeRange\x12\x1a\n" +
 	"\x16TIME_RANGE_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fTIME_RANGE_HOUR\x10\x01\x12\x12\n" +

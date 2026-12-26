@@ -66,6 +66,7 @@ The page of a server has the requests to all its sites together.
 | **Domain not found** | When the registry has a [DNSSEC](domains.md#dnssec-signed-domains) key for a domain that leads here, and the domain is signed with another one or not at all. Innkeeper asks the registries every hour | When the keys fit, or the registry has none | Large parts of the internet do not find the domain. Its page shows what to enter at the registrar |
 | **Address on a list** | When a [list of senders of spam](mail.md#whether-the-server-is-on-a-list) has the server's address. Graver if it is Spamhaus, which most providers ask | When no list has it any more | Find out what sent the spam, then have the address taken off. The server's page has the links |
 | **Mail stopped** | When a mailbox or a project's sites and apps [behaved like a spammer](mail.md#who-behaves-like-a-spammer-is-stopped), and Innkeeper stopped them. The staff hear of it for customers' projects, too | When somebody lets it send again | The project's page **Email** says what was seen, and has the button |
+| **Harmful files** | When files of a project look harmful, or are not as their makers published them | When none is left on the list | The project's page Security has them. See [harmful files](harmful-files.md#what-to-do) |
 
 [Backups](backups.md) have notices of their own.
 

@@ -61,6 +61,7 @@ Email and DNS hosting, more than one server for projects, moving accounts from c
 | [Disk limits](docs/admin/disk-limits.md) | How a server holds each project to its disk space |
 | [The page cache](docs/admin/page-cache.md) | How a server keeps the pages of busy sites for the next visitors |
 | [Rules for a site](docs/admin/site-rules.md) | Where old paths lead, a password before a site, the filter for attacks, headers and pages for errors |
+| [Harmful files](docs/admin/harmful-files.md) | What intruders leave in a site, how the server finds it, and what to do then |
 | [Updates](docs/admin/updates.md) | Hearing of a new version of Innkeeper, and installing it |
 | [Servers](docs/admin/servers.md) | Adding servers with join tokens, their status, and removing them |
 | [Background jobs](docs/admin/background-jobs.md) | Seeing, retrying and cancelling the control plane's work |

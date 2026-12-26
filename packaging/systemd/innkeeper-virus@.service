@@ -1,0 +1,73 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Has ClamAV look at files of one project (ADR-0041, decision 6): those that
+# innkeeper-scan@%i.service named. The agent starts it in between.
+[Unit]
+Description=Innkeeper: ClamAV looks at files of %i
+Documentation=https://github.com/yacineoualid/innkeeper
+Requires=run-innkeeper-backuphome.mount
+After=run-innkeeper-backuphome.mount
+CollectMode=inactive-or-failed
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+# It takes files apart that anybody may have written, in C. So it sees them, its
+# signatures and the system's libraries, and nothing else.
+ExecStart=/usr/bin/setpriv --nnp /usr/bin/clamscan --infected --stdout --database=/signatures --file-list=/out/list --log=/out/clamav.log --max-filesize=100M --max-scansize=300M --max-scantime=60000 --pcre-max-filesize=50M
+# 1 says that it found something, and 2 that it could not read a file.
+SuccessExitStatus=1 2
+StandardOutput=null
+TimeoutStartSec=6h
+TimeoutStopSec=30
+SyslogIdentifier=innkeeper-virus
+
+User=innkeeper-scan
+Group=innkeeper-scan
+AmbientCapabilities=CAP_DAC_READ_SEARCH
+# It asks with access() whether it may read a file. For anybody but root, that leaves
+# capabilities out, unless this is set.
+SecureBits=no-setuid-fixup
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH
+NoNewPrivileges=yes
+
+TemporaryFileSystem=/:ro
+BindReadOnlyPaths=/usr -/lib -/lib64 -/etc/ld.so.cache
+# With these, ClamAV 1.5 and later check who signed the signatures.
+BindReadOnlyPaths=-/etc/clamav/certs
+BindReadOnlyPaths=/run/innkeeper/backuphome/%i:/files:norbind
+BindReadOnlyPaths=/var/lib/innkeeper/clamav:/signatures:norbind
+BindPaths=/var/lib/innkeeper/scan/%i/out:/out:norbind
+PrivateTmp=yes
+
+# Its signatures alone take 1 GB. If the server has none left, it is ended, and
+# nothing else.
+Nice=19
+CPUSchedulingPolicy=batch
+IOSchedulingClass=idle
+CPUQuota=100%
+MemoryHigh=1536M
+MemoryMax=1792M
+TasksMax=64
+OOMScoreAdjust=1000
+
+UMask=0077
+PrivateNetwork=yes
+PrivateIPC=yes
+PrivateDevices=yes
+ProtectProc=invisible
+ProcSubset=pid
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+SELinuxContext=-system_u:system_r:unconfined_service_t:s0

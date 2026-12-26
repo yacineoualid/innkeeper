@@ -95,6 +95,7 @@ const kinds: Record<AlertKind, string> = {
   [AlertKind.DNSSEC]: "Domain not found",
   [AlertKind.MAIL]: "Mail stopped",
   [AlertKind.MAIL_LIST]: "Address on a list",
+  [AlertKind.FILES]: "Harmful files",
 };
 
 /** What an alert is about, in a word or two. */

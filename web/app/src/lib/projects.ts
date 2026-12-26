@@ -13,6 +13,7 @@ export const projectSections = [
   { id: "databases", label: "Databases" },
   { id: "files", label: "Files and access" },
   { id: "backups", label: "Backups" },
+  { id: "security", label: "Security" },
 ] as const;
 
 export type ProjectSection = (typeof projectSections)[number]["id"];

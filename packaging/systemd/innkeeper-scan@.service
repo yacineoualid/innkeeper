@@ -1,0 +1,69 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Looks through one project's files for harmful ones (ADR-0041). The agent
+# starts it, after it wrote which step it is to /var/lib/innkeeper/scan/%i.
+[Unit]
+Description=Innkeeper: looking for harmful files in %i
+Documentation=https://github.com/yacineoualid/innkeeper
+Requires=run-innkeeper-backuphome.mount
+After=run-innkeeper-backuphome.mount
+CollectMode=inactive-or-failed
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/innkeeperd scan
+TimeoutStartSec=40min
+TimeoutStopSec=30
+SyslogIdentifier=innkeeper-scan
+
+# A user of its own, whose one privilege is to read files whoever owns them.
+User=innkeeper-scan
+Group=innkeeper-scan
+AmbientCapabilities=CAP_DAC_READ_SEARCH
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH
+NoNewPrivileges=yes
+
+# It sees the project's files, and nothing else of the server. The view of the
+# homes follows no links (ADR-0028, decision 5).
+TemporaryFileSystem=/:ro
+BindReadOnlyPaths=/run/innkeeper/backuphome/%i:/files:norbind
+BindReadOnlyPaths=/var/lib/innkeeper/scan/%i/step:/task:norbind
+BindReadOnlyPaths=/var/lib/innkeeper/scan/.originals:/originals:norbind
+BindPaths=/var/lib/innkeeper/scan/%i/out:/out:norbind
+BindReadOnlyPaths=/usr/bin/innkeeperd
+PrivateTmp=yes
+
+# The server's other work goes first, and one processor is enough.
+Nice=19
+CPUSchedulingPolicy=batch
+IOSchedulingClass=idle
+CPUQuota=100%
+MemoryHigh=448M
+MemoryMax=512M
+TasksMax=64
+OOMScoreAdjust=900
+
+UMask=0077
+PrivateNetwork=yes
+PrivateIPC=yes
+PrivateDevices=yes
+ProtectProc=invisible
+ProcSubset=pid
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+# As the projects' own services on AlmaLinux (ADR-0005, decision 4); ignored
+# where there is no SELinux.
+SELinuxContext=-system_u:system_r:unconfined_service_t:s0

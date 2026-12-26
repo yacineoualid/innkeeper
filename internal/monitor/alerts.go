@@ -43,6 +43,7 @@ const (
 	kindDNSSEC      = "dnssec"
 	kindMail        = "mail"
 	kindMailList    = "mail_list"
+	kindFiles       = "files"
 )
 
 var alertKinds = map[string]monitorv1.AlertKind{
@@ -51,6 +52,7 @@ var alertKinds = map[string]monitorv1.AlertKind{
 	kindSite: monitorv1.AlertKind_ALERT_KIND_SITE, kindProject: monitorv1.AlertKind_ALERT_KIND_PROJECT,
 	kindLimit: monitorv1.AlertKind_ALERT_KIND_LIMIT, kindDNSSEC: monitorv1.AlertKind_ALERT_KIND_DNSSEC,
 	kindMail: monitorv1.AlertKind_ALERT_KIND_MAIL, kindMailList: monitorv1.AlertKind_ALERT_KIND_MAIL_LIST,
+	kindFiles: monitorv1.AlertKind_ALERT_KIND_FILES,
 }
 
 const (
@@ -224,6 +226,9 @@ func (s *Service) look(ctx context.Context, q *db.Queries, now time.Time) (map[a
 	if err := lookAtSignatures(ctx, q, found); err != nil {
 		return nil, nil, err
 	}
+	if err := lookAtFiles(ctx, q, found, there); err != nil {
+		return nil, nil, err
+	}
 	if err := lookAtMail(ctx, q, found, there, silent, now); err != nil {
 		return nil, nil, err
 	}
@@ -381,6 +386,72 @@ func lookAtMail(ctx context.Context, q *db.Queries, found map[about]finding, the
 		}
 	}
 	return nil
+}
+
+// lookAtFiles finds the projects with files that somebody should look at (ADR-0041,
+// decision 7). What was found stays so while a server is silent.
+func lookAtFiles(ctx context.Context, q *db.Queries, found map[about]finding, there map[uuid.UUID]bool) error {
+	checks, err := q.ListFileChecks(ctx)
+	if err != nil {
+		return err
+	}
+	all, err := q.ListAllAcceptedFiles(ctx)
+	if err != nil {
+		return err
+	}
+	type file struct {
+		project   uuid.UUID
+		path, sum string
+	}
+	accepted := map[file]bool{}
+	for _, f := range all {
+		accepted[file{f.AccountID, f.Path, f.Sha256}] = true
+	}
+	for _, c := range checks {
+		r := &agentv1.FileCheckReport{}
+		if !there[c.NodeID] || proto.Unmarshal(c.Report, r) != nil {
+			continue
+		}
+		n, harmful, first := 0, 0, ""
+		for _, f := range r.GetFindings() {
+			if accepted[file{c.ID, f.GetPath(), f.GetSha256()}] {
+				continue
+			}
+			bad := len(f.GetSigns()) > 0 || f.GetVirus() != "" || f.GetKind() == agentv1.FileFindingKind_FILE_FINDING_KIND_OUT_OF_PLACE
+			if n++; bad {
+				harmful++
+			}
+			if first == "" || bad && harmful == 1 {
+				first = plain(f.GetPath())
+			}
+		}
+		if n == 0 {
+			continue
+		}
+		s := fmt.Sprintf("the project %s has %s that nobody published, or that somebody changed: %s", c.Name, files(n), first)
+		if harmful > 0 {
+			s = fmt.Sprintf("the project %s has %s that %s harmful: %s", c.Name, files(harmful), looks(harmful), first)
+		}
+		if n > 1 {
+			s += fmt.Sprintf(", and %d more", n-1)
+		}
+		found[about{kind: kindFiles, subject: c.Name, node: c.NodeID, project: c.ID}] = finding{wrong: true, grave: harmful > 0, summary: s}
+	}
+	return nil
+}
+
+func files(n int) string {
+	if n == 1 {
+		return "a file"
+	}
+	return fmt.Sprintf("%d files", n)
+}
+
+func looks(n int) string {
+	if n == 1 {
+		return "looks"
+	}
+	return "look"
 }
 
 // lookAtLists finds the addresses of a server that a list has as one of a sender of spam

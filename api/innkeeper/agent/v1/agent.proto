@@ -296,7 +296,111 @@ message ObjectStatus {
     QuotasReport quotas = 10;
     MailDomainReport mail_domain = 11;
     MailServerReport mail_server = 12;
+    FileCheckReport file_check = 13;
+    VirusScannerReport virus_scanner = 14;
   }
+}
+
+// VirusScannerReport is how it is with ClamAV on the node.
+message VirusScannerReport {
+  // How old its signatures are; empty without any.
+  google.protobuf.Timestamp signatures_at = 1;
+}
+
+// FileCheckReport is what a look through a project's files found (ADR-0041).
+message FileCheckReport {
+  // When the last whole look ended; empty before the first.
+  google.protobuf.Timestamp looked_at = 1;
+  // One goes on.
+  bool running = 2;
+  // Why the last one ended without an answer, for people; empty if it did not.
+  string problem = 3;
+  uint64 files = 4;
+  // There was no time for all files.
+  bool partial = 5;
+  // At most 200, by their paths.
+  repeated FileFinding findings = 6;
+  // How many there are besides.
+  uint64 more = 7;
+  // The WordPresses in the project, with their plugins and themes; at most 500.
+  repeated PublishedItem items = 8;
+}
+
+// FileFindingKind is what is wrong with a file.
+enum FileFindingKind {
+  FILE_FINDING_KIND_UNSPECIFIED = 0;
+  // It is not as its makers published it.
+  FILE_FINDING_KIND_CHANGED = 1;
+  // A program that is among a maker's files, and that they did not put there.
+  FILE_FINDING_KIND_ADDED = 2;
+  // A program among the uploads.
+  FILE_FINDING_KIND_OUT_OF_PLACE = 3;
+  // It has a sign.
+  FILE_FINDING_KIND_HARMFUL = 4;
+  // ClamAV knows it.
+  FILE_FINDING_KIND_VIRUS = 5;
+}
+
+// FileSign is why a file looks harmful.
+enum FileSign {
+  FILE_SIGN_UNSPECIFIED = 0;
+  // It runs what a visitor sends.
+  FILE_SIGN_RUNS_REQUEST = 1;
+  // It runs code that it first has to decode.
+  FILE_SIGN_RUNS_HIDDEN = 2;
+  // It hides which functions it calls.
+  FILE_SIGN_HIDES_NAMES = 3;
+  // It has the name of a well-known back door in it.
+  FILE_SIGN_KNOWN_SHELL = 4;
+  // A picture or a font with a program in it.
+  FILE_SIGN_CODE_IN_PICTURE = 5;
+  // It has the web server run pictures or other files as programs.
+  FILE_SIGN_RUNS_PICTURES = 6;
+}
+
+// FileFinding is a file that somebody should look at.
+message FileFinding {
+  // Below the project's home, such as sites/blog/public/index.php.
+  string path = 1;
+  FileFindingKind kind = 2;
+  repeated FileSign signs = 3;
+  // Whose file it is or lies among, such as "WordPress 7.1".
+  string of = 4;
+  // What ClamAV calls it.
+  string virus = 5;
+  string sha256 = 6;
+  uint64 size_bytes = 7;
+  // When the kernel last saw it change, which no program of the project can set.
+  google.protobuf.Timestamp changed_at = 8;
+  // The makers' own file can be put back.
+  bool original = 9;
+}
+
+// PublishedKind is what a maker published.
+enum PublishedKind {
+  PUBLISHED_KIND_UNSPECIFIED = 0;
+  PUBLISHED_KIND_WORDPRESS = 1;
+  PUBLISHED_KIND_PLUGIN = 2;
+  PUBLISHED_KIND_THEME = 3;
+}
+
+// PublishedItem is a WordPress, a plugin or a theme.
+message PublishedItem {
+  PublishedKind kind = 1;
+  // The WordPress's folder, below the home.
+  string root = 2;
+  // Its name at WordPress.org; empty for WordPress.
+  string slug = 3;
+  string title = 4;
+  string version = 5;
+  // The newest at WordPress.org; empty if that is not known.
+  string newest = 6;
+  // WordPress.org took it away.
+  bool gone = 7;
+  // It did so for a hole in it.
+  bool unsafe = 9;
+  // Its files were compared with its makers'.
+  bool compared = 8;
 }
 
 // MailDomainReport says how much mail a domain's mailboxes have.
@@ -565,6 +669,11 @@ message AgentRequest {
     OpenMailboxRequest open_mailbox = 53;
     CloseMailboxRequest close_mailbox = 54;
     ReadSiteAttacksRequest read_site_attacks = 55;
+    StartFileCheckRequest start_file_check = 56;
+    SetFileAsideRequest set_file_aside = 57;
+    PutOriginalBackRequest put_original_back = 58;
+    ListFilesAsideRequest list_files_aside = 59;
+    PutFileBackRequest put_file_back = 60;
   }
 }
 
@@ -618,6 +727,11 @@ message AgentResponse {
     OpenMailboxResponse open_mailbox = 53;
     CloseMailboxResponse close_mailbox = 54;
     ReadSiteAttacksResponse read_site_attacks = 55;
+    StartFileCheckResponse start_file_check = 56;
+    SetFileAsideResponse set_file_aside = 57;
+    PutOriginalBackResponse put_original_back = 58;
+    ListFilesAsideResponse list_files_aside = 59;
+    PutFileBackResponse put_file_back = 60;
   }
 }
 
@@ -1245,7 +1359,14 @@ message DesiredObject {
     ZoneSpec zone = 22;
     MailServerSpec mail_server = 23;
     MailDomainSpec mail_domain = 24;
+    VirusScannerSpec virus_scanner = 25;
   }
+}
+
+// VirusScannerSpec has ClamAV look at the projects' files, too (ADR-0041, decision 6). Its
+// object's ID is the node's.
+message VirusScannerSpec {
+  bool on = 1;
 }
 
 // MailServerSpec is the node's mail server (ADR-0037). Its object's ID is the
@@ -2547,3 +2668,67 @@ message CloseMailboxRequest {
 }
 
 message CloseMailboxResponse {}
+
+// StartFileCheckRequest has a project's files looked through now (ADR-0041).
+message StartFileCheckRequest {
+  // The project's Linux user name.
+  string account = 1;
+}
+
+message StartFileCheckResponse {}
+
+// SetFileAsideRequest takes a file out of a project's home, and keeps it where nobody can
+// run it.
+message SetFileAsideRequest {
+  string account = 1;
+  // Below the home.
+  string path = 2;
+  // As it was found. A file that changed since stays.
+  string sha256 = 3;
+}
+
+message SetFileAsideResponse {
+  FileAside file = 1;
+}
+
+// PutOriginalBackRequest replaces a file with its makers', and sets the other aside.
+message PutOriginalBackRequest {
+  string account = 1;
+  string path = 2;
+  string sha256 = 3;
+}
+
+message PutOriginalBackResponse {
+  FileAside file = 1;
+}
+
+// ListFilesAsideRequest asks for the files that were set aside.
+message ListFilesAsideRequest {
+  string account = 1;
+}
+
+message ListFilesAsideResponse {
+  // Newest first.
+  repeated FileAside files = 1;
+}
+
+// PutFileBackRequest puts a file back where it was. Nothing is overwritten.
+message PutFileBackRequest {
+  string account = 1;
+  string id = 2;
+}
+
+message PutFileBackResponse {
+  string path = 1;
+}
+
+// FileAside is a file that was set aside.
+message FileAside {
+  // A UUID that the node made up.
+  string id = 1;
+  string path = 2;
+  string sha256 = 3;
+  uint64 size_bytes = 4;
+  google.protobuf.Timestamp at = 5;
+  google.protobuf.Timestamp deleted_at = 6;
+}

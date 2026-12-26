@@ -39,7 +39,7 @@ const (
 	maxMessage = 1000
 	// maxReport is the largest report kept, encoded; a larger one is
 	// dropped rather than stored.
-	maxReport = 64 << 10
+	maxReport = 256 << 10
 )
 
 // ErrNodeRemoved is returned when an object is placed on a removed node.
@@ -411,6 +411,10 @@ func reportBytes(st *agentv1.ObjectStatus) []byte {
 		m = r.MailDomain
 	case *agentv1.ObjectStatus_MailServer:
 		m = r.MailServer
+	case *agentv1.ObjectStatus_FileCheck:
+		m = r.FileCheck
+	case *agentv1.ObjectStatus_VirusScanner:
+		m = r.VirusScanner
 	default:
 		return nil
 	}
