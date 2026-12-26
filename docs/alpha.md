@@ -1,10 +1,10 @@
 # What "alpha" means
 
-Innkeeper `v0.1` is an alpha. It runs your own sites and apps on one server, and it has been tested for that. It is not finished, and it is young: few people have used it yet.
+Innkeeper `v0.2` is an alpha. It runs websites, apps, DNS and mail on one server, for you and for others whom you let in, and it has been tested for that. It is not finished, and it is young: few people have used it yet.
 
 ## Use it for
 
-- **your own sites and apps**, your team's, or those of [people whom you trust](admin/customers.md), who sign in themselves and see only theirs. Not for customers who pay you, nor for strangers: there is no billing and no support desk yet, and nobody has tried [the limits](security/threat-note-customers.md#known-gaps-accepted-for-now) between neighbours on a busy server;
+- **your own sites and apps**, your team's, or those of [people whom you know](admin/first-customer.md), who sign in themselves and see only theirs. Each project is apart from the others, and [has its share of the server](admin/plans.md). But nobody outside has tried yet to break that ([known gaps](security/threat-note-customers.md#known-gaps-accepted-for-now)). So it is not for strangers who sign up;
 - **one server**, with Ubuntu 24.04 or AlmaLinux 9;
 - **things that you can put back**: keep [backups](admin/backups.md) somewhere else than on the server, and [the recovery kit](admin/recovery.md) somewhere else again.
 
@@ -12,7 +12,9 @@ Innkeeper `v0.1` is an alpha. It runs your own sites and apps on one server, and
 
 - **Your data survives updates.** From `v0.1.0` on, every release can be installed over the one before it. Innkeeper's checks install the last release and update it before a new one comes out.
 - **Your sites do not need the panel.** They keep running while the control plane is stopped or updated.
-- **You can leave.** A project's files are ordinary files in its home, its databases are ordinary MariaDB and PostgreSQL databases, and [a backup can be downloaded](admin/backups.md) as ZIP and SQL files.
+- **You can leave.** A project's files are ordinary files in its home, its databases are ordinary MariaDB and PostgreSQL databases, and [a backup can be downloaded](admin/backups.md) as ZIP and SQL files. A domain's records can be saved as a zone file, and mailboxes are read by every mail program.
+- **What you remove comes back.** Files, databases and mail from a backup; a site, a domain or a project for 30 days ([how](admin/backups.md#putting-something-back)).
+- **One project does not stop the others.** The checks fill a server with 200 projects, have 20 of them behave badly at once, and ask the others for their pages.
 
 ## What may change
 
@@ -28,11 +30,15 @@ Until 1.0, there is no promise that these stay as they are. The [release notes](
 
 | Not there yet | Until then |
 |---|---|
-| **Email hosting**: mailboxes, forwarders | Use an email provider. Your apps can send through its relay |
 | **Projects on more than one server** | Install Innkeeper on each |
 | **Deploying with Git**: a push that builds and publishes | `git pull` in the project's terminal, then **Build and restart** |
 | **Moving from cPanel** | Copy files and databases by hand |
+| **A second mail server** that takes over when the first is off | Others try again for days, so nothing is lost when a server is off for a night |
 | **Orders, invoices and support** for customers | They come after the hosting. You give [customers](admin/customers.md) places for projects by hand, with your [plans](admin/plans.md) |
+
+**Mail needs a server that may send it.** Its address needs a name that leads back to it, and a hoster who lets port 25 out. New addresses are distrusted for weeks, whatever one does. A [relay](admin/mail.md#through-a-relay) is the way round that.
+
+**Memory**: Innkeeper with both databases, DNS, mail and its spam filter takes about 600 MB before the first visitor. The rest is for the sites. 4 GB is a good start.
 
 The [development plan](02-development-plan.md) says in which order these come, and the [status](STATUS.md) what is being worked on.
 
