@@ -85,7 +85,7 @@ func TestEnsure(t *testing.T) {
 				"etc/apt/sources.list.d/innkeeper-rspamd.sources":       "URIs: https://rspamd.com/apt-stable/\nSuites: noble\n",
 				"etc/apt/preferences.d/innkeeper-rspamd":                "Package: *\nPin: origin rspamd.com\nPin-Priority: -1\n",
 				"etc/apt/keyrings/innkeeper-rspamd.asc":                 "BEGIN PGP PUBLIC KEY BLOCK",
-				"etc/systemd/system/innkeeper-spam-store.service":       " --unixsocket /run/innkeeper-spam/redis.sock ",
+				"etc/systemd/system/innkeeper-spam-store.service":       "ExecStart=/usr/bin/setpriv --nnp /usr/bin/redis-server --port 0 --unixsocket /run/innkeeper-spam/redis.sock ",
 				"etc/rspamd/override.d/redis.conf":                      `servers = "/run/innkeeper-spam/redis.sock";`,
 				"etc/rspamd/override.d/worker-controller.inc":           `bind_socket = "/run/rspamd/innkeeper.sock mode=0660 owner=_rspamd group=innkeeper-mail";`,
 				"etc/rspamd/override.d/options.inc":                     `nameserver = "127.0.0.55:53:1";`,
