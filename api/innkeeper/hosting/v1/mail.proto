@@ -74,6 +74,13 @@ service MailService {
   rpc SaveMailAddress(SaveMailAddressRequest) returns (SaveMailAddressResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
   }
+  // ListMessages says what became of the messages from and to a project's domains
+  // lately, as the logs of its server have it. Unavailable if the server does not
+  // answer.
+  rpc ListMessages(ListMessagesRequest) returns (ListMessagesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
   // LetSendAgain ends a stop. Whoever is not on the staff can do so once a day for
   // each sender. FailedPrecondition if a mailbox needs new passwords first.
   rpc LetSendAgain(LetSendAgainRequest) returns (LetSendAgainResponse) {
@@ -236,6 +243,54 @@ message StoppedSender {
   bool needs_passwords = 13;
   // Somebody let it send again, and the server does not know yet.
   bool let_go = 14;
+}
+
+// MessageState is what became of a message for one of its recipients.
+enum MessageState {
+  MESSAGE_STATE_UNSPECIFIED = 0;
+  // It is in the mailbox, or the next server took it.
+  MESSAGE_STATE_ARRIVED = 1;
+  // It is in the mailbox's folder Junk.
+  MESSAGE_STATE_JUNK = 2;
+  // It waits, and is tried again.
+  MESSAGE_STATE_WAITING = 3;
+  // This server did not take it, or the next one did not and its sender got a report.
+  MESSAGE_STATE_REFUSED = 4;
+  // It looked like spam, and was not passed on to another server.
+  MESSAGE_STATE_NOT_PASSED_ON = 5;
+}
+
+// Message is a message for one recipient.
+message Message {
+  string id = 1;
+  google.protobuf.Timestamp at = 2;
+  // Whether somebody here sent it.
+  bool out = 3;
+  string from = 4;
+  string to = 5;
+  MessageState state = 6;
+  // The words of whoever took it or did not.
+  string said = 7;
+  // The address here that led to the recipient, such as info@; empty for none.
+  string by = 8;
+  // How much it looked like spam, and the signs of that; unset if nobody looked.
+  optional int32 score = 9;
+  string signs = 10;
+}
+
+message ListMessagesRequest {
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+  // How far back; at most 7 days, and one day if it is 0.
+  uint32 days = 2;
+  // A part of an address, or empty for all.
+  string search = 3;
+}
+
+message ListMessagesResponse {
+  // The newest first.
+  repeated Message messages = 1;
+  // There are more, which are older.
+  bool more = 2;
 }
 
 message LetSendAgainRequest {

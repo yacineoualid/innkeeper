@@ -12,6 +12,7 @@ import {
   LetSendAgainResponseSchema,
   ListMailRecordsResponseSchema,
   ListMailResponseSchema,
+  ListMessagesResponseSchema,
   ListZonesResponseSchema,
   LookAtMailDomainResponseSchema,
   type MailAddress,
@@ -26,6 +27,7 @@ import {
   MailService,
   MailState,
   MailUse,
+  MessageState,
   RemoveMailAddressResponseSchema,
   RemoveMailboxResponseSchema,
   RemoveMailDomainResponseSchema,
@@ -226,6 +228,33 @@ function show(
         boxes = boxes.map((b) => create(MailboxSchema, { ...b, passwords: [] }));
         return create(RemoveMailPasswordResponseSchema, {});
       },
+      listMessages: (req) => {
+        take("messages", req);
+        return create(ListMessagesResponseSchema, {
+          more: true,
+          messages: [
+            {
+              id: "A1",
+              at,
+              from: "x@far.example",
+              to: "anna@example.com",
+              by: "info@example.com",
+              state: MessageState.JUNK,
+              score: 9,
+              signs: "BAYES_SPAM",
+            },
+            {
+              at,
+              out: true,
+              from: "anna@example.com",
+              to: "y@far.example",
+              state: MessageState.REFUSED,
+              said: "550 No such user",
+            },
+            { id: "C3", at, out: true, to: "z@far.example", state: MessageState.WAITING },
+          ],
+        });
+      },
       letSendAgain: (req) => {
         take("letGo", req);
         stopped = stopped.map((s) => ({ ...s, letGo: true }));
@@ -286,9 +315,9 @@ describe("Email", () => {
     expect(await screen.findByText("Enter a domain, such as example.com.")).toBeVisible();
     // The likely ones are those whose DNS is here, without those that have mail.
     await waitFor(() =>
-      expect([...container.querySelectorAll("option")].map((o) => o.value)).toEqual([
-        "example.org",
-      ]),
+      expect(
+        [...container.querySelectorAll<HTMLOptionElement>("datalist option")].map((o) => o.value),
+      ).toEqual(["example.org"]),
     );
     type("Domain", " example.org ");
     click("Add the domain");
@@ -508,6 +537,28 @@ describe("Email", () => {
     expect(screen.getByText(/it was used from 23 networks/)).toBeVisible();
     expect(screen.getByText(/First take back all passwords/)).toBeVisible();
     expect(screen.getByRole("button", { name: "Let anna@example.com send again" })).toBeDisabled();
+  });
+
+  it("says what became of a message", async () => {
+    const { did, container } = show();
+    fireEvent.change(await screen.findByLabelText("Address"), {
+      target: { value: " far.example " },
+    });
+    fireEvent.change(screen.getByLabelText("How far back"), { target: { value: "7" } });
+    click("Look");
+    const list = await screen.findByRole("list", { name: "Messages" });
+    expect(did).toHaveBeenCalledWith("messages", {
+      projectId: "p1",
+      search: "far.example",
+      days: 7,
+    });
+    expect(within(list).getByText("In Junk")).toBeVisible();
+    expect(within(list).getByText("It looked like spam (9: BAYES_SPAM).")).toBeVisible();
+    expect(within(list).getByText("Came back")).toBeVisible();
+    expect(within(list).getByText("550 No such user")).toBeVisible();
+    expect(within(list).getByText("It is on its way.")).toBeVisible();
+    expect(screen.getByText(/There are more, which are older/)).toBeVisible();
+    await expectAccessible(container);
   });
 
   it("removes a mailbox after a question", async () => {

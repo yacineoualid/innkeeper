@@ -60,10 +60,15 @@ type mail struct {
 	// without them.
 	look    *lookout
 	senders *senders
-	objects func(kind string) []*agentv1.DesiredObject
-	requeue func(kind, id string)
-	log     *slog.Logger
-	now     func() time.Time
+	// queue is what still has to go out, and readJournal reads what the mail server
+	// said since some time, for one after the other: see reading.
+	queue       mailQueue
+	readJournal func(ctx context.Context, since time.Time, line func(time.Time, string)) error
+	reading     chan struct{}
+	objects     func(kind string) []*agentv1.DesiredObject
+	requeue     func(kind, id string)
+	log         *slog.Logger
+	now         func() time.Time
 	// publish gives the edge the node's routes, among which are the names of the
 	// settings for mail; nil on a node without an edge.
 	publish func(ctx context.Context) *Result
@@ -84,6 +89,7 @@ func newMail(stateDir string) *mail {
 		senders: newSenders(filepath.Join(stateDir, stopsFile)),
 		log:     slog.Default(), now: time.Now, uses: map[string]*agentv1.MailDomainReport{},
 	}
+	m.queue, m.readJournal, m.reading = postfixQueue{}, readMailJournal, make(chan struct{}, 1)
 	m.look.changed, m.senders.changed, m.senders.whose = m.again, m.again, m.whose
 	return m
 }

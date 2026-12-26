@@ -6,6 +6,8 @@
 
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { Timestamp } from "@bufbuild/protobuf/wkt";
+import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { MailState } from "./mail_pb";
 import { file_innkeeper_hosting_v1_mail } from "./mail_pb";
 import { file_innkeeper_options_v1_options } from "../../options/v1/options_pb";
@@ -15,7 +17,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/hosting/v1/mailserver.proto.
  */
 export const file_innkeeper_hosting_v1_mailserver: GenFile = /*@__PURE__*/
-  fileDesc("CiVpbm5rZWVwZXIvaG9zdGluZy92MS9tYWlsc2VydmVyLnByb3RvEhRpbm5rZWVwZXIuaG9zdGluZy52MSInChRHZXRNYWlsU2VydmVyUmVxdWVzdBIPCgdub2RlX2lkGAEgASgJIs8BChVHZXRNYWlsU2VydmVyUmVzcG9uc2USDAoEaG9zdBgBIAEoCRILCgN3aHkYAiABKAkSLgoFc3RhdGUYAyABKA4yHy5pbm5rZWVwZXIuaG9zdGluZy52MS5NYWlsU3RhdGUSDwoHbWVzc2FnZRgEIAEoCRIWCg5sb29rc19mb3Jfc3BhbRgFIAEoCBIUCgxsZWFybmVkX3NwYW0YBiABKAQSFAoMbGVhcm5lZF9nb29kGAcgASgEEhYKDmxlYXJuZWRfZW5vdWdoGAggASgNIjMKFFNldFNwYW1GaWx0ZXJSZXF1ZXN0Eg8KB25vZGVfaWQYASABKAkSCgoCb24YAiABKAgiFwoVU2V0U3BhbUZpbHRlclJlc3BvbnNlMowCChFNYWlsU2VydmVyU2VydmljZRJ7Cg1HZXRNYWlsU2VydmVyEiouaW5ua2VlcGVyLmhvc3RpbmcudjEuR2V0TWFpbFNlcnZlclJlcXVlc3QaKy5pbm5rZWVwZXIuaG9zdGluZy52MS5HZXRNYWlsU2VydmVyUmVzcG9uc2UiEZACAdLzGApub2Rlcy5yZWFkEnoKDVNldFNwYW1GaWx0ZXISKi5pbm5rZWVwZXIuaG9zdGluZy52MS5TZXRTcGFtRmlsdGVyUmVxdWVzdBorLmlubmtlZXBlci5ob3N0aW5nLnYxLlNldFNwYW1GaWx0ZXJSZXNwb25zZSIQ0vMYDG5vZGVzLm1hbmFnZULmAQoYY29tLmlubmtlZXBlci5ob3N0aW5nLnYxQg9NYWlsc2VydmVyUHJvdG9QAVpHZ2l0aHViLmNvbS95YWNpbmVvdWFsaWQvaW5ua2VlcGVyL2dlbi9nby9pbm5rZWVwZXIvaG9zdGluZy92MTtob3N0aW5ndjGiAgNJSFiqAhRJbm5rZWVwZXIuSG9zdGluZy5WMcoCFElubmtlZXBlclxIb3N0aW5nXFYx4gIgSW5ua2VlcGVyXEhvc3RpbmdcVjFcR1BCTWV0YWRhdGHqAhZJbm5rZWVwZXI6Okhvc3Rpbmc6OlYxYgZwcm90bzM", [file_innkeeper_hosting_v1_mail, file_innkeeper_options_v1_options]);
+  fileDesc("CiVpbm5rZWVwZXIvaG9zdGluZy92MS9tYWlsc2VydmVyLnByb3RvEhRpbm5rZWVwZXIuaG9zdGluZy52MSInChRHZXRNYWlsU2VydmVyUmVxdWVzdBIPCgdub2RlX2lkGAEgASgJIs8BChVHZXRNYWlsU2VydmVyUmVzcG9uc2USDAoEaG9zdBgBIAEoCRILCgN3aHkYAiABKAkSLgoFc3RhdGUYAyABKA4yHy5pbm5rZWVwZXIuaG9zdGluZy52MS5NYWlsU3RhdGUSDwoHbWVzc2FnZRgEIAEoCRIWCg5sb29rc19mb3Jfc3BhbRgFIAEoCBIUCgxsZWFybmVkX3NwYW0YBiABKAQSFAoMbGVhcm5lZF9nb29kGAcgASgEEhYKDmxlYXJuZWRfZW5vdWdoGAggASgNIjMKFFNldFNwYW1GaWx0ZXJSZXF1ZXN0Eg8KB25vZGVfaWQYASABKAkSCgoCb24YAiABKAgiFwoVU2V0U3BhbUZpbHRlclJlc3BvbnNlIicKFExpc3RNYWlsUXVldWVSZXF1ZXN0Eg8KB25vZGVfaWQYASABKAkiXQoVTGlzdE1haWxRdWV1ZVJlc3BvbnNlEjUKCG1lc3NhZ2VzGAEgAygLMiMuaW5ua2VlcGVyLmhvc3RpbmcudjEuUXVldWVkTWVzc2FnZRINCgVjb3VudBgCIAEoDSKMAQoNUXVldWVkTWVzc2FnZRIKCgJpZBgBIAEoCRImCgJhdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEgoKc2l6ZV9ieXRlcxgDIAEoBBIMCgRmcm9tGAQgASgJEgoKAnRvGAUgAygJEgsKA3doeRgGIAEoCRIMCgRoZWxkGAcgASgIIlcKFkNoYW5nZU1haWxRdWV1ZVJlcXVlc3QSDwoHbm9kZV9pZBgBIAEoCRILCgNpZHMYAiADKAkSDwoHdHJ5X25vdxgDIAEoCBIOCgZkZWxldGUYBCABKAgiGQoXQ2hhbmdlTWFpbFF1ZXVlUmVzcG9uc2UyjAQKEU1haWxTZXJ2ZXJTZXJ2aWNlEnsKDUdldE1haWxTZXJ2ZXISKi5pbm5rZWVwZXIuaG9zdGluZy52MS5HZXRNYWlsU2VydmVyUmVxdWVzdBorLmlubmtlZXBlci5ob3N0aW5nLnYxLkdldE1haWxTZXJ2ZXJSZXNwb25zZSIRkAIB0vMYCm5vZGVzLnJlYWQSegoNU2V0U3BhbUZpbHRlchIqLmlubmtlZXBlci5ob3N0aW5nLnYxLlNldFNwYW1GaWx0ZXJSZXF1ZXN0GisuaW5ua2VlcGVyLmhvc3RpbmcudjEuU2V0U3BhbUZpbHRlclJlc3BvbnNlIhDS8xgMbm9kZXMubWFuYWdlEnsKDUxpc3RNYWlsUXVldWUSKi5pbm5rZWVwZXIuaG9zdGluZy52MS5MaXN0TWFpbFF1ZXVlUmVxdWVzdBorLmlubmtlZXBlci5ob3N0aW5nLnYxLkxpc3RNYWlsUXVldWVSZXNwb25zZSIRkAIB0vMYCm5vZGVzLnJlYWQSgAEKD0NoYW5nZU1haWxRdWV1ZRIsLmlubmtlZXBlci5ob3N0aW5nLnYxLkNoYW5nZU1haWxRdWV1ZVJlcXVlc3QaLS5pbm5rZWVwZXIuaG9zdGluZy52MS5DaGFuZ2VNYWlsUXVldWVSZXNwb25zZSIQ0vMYDG5vZGVzLm1hbmFnZULmAQoYY29tLmlubmtlZXBlci5ob3N0aW5nLnYxQg9NYWlsc2VydmVyUHJvdG9QAVpHZ2l0aHViLmNvbS95YWNpbmVvdWFsaWQvaW5ua2VlcGVyL2dlbi9nby9pbm5rZWVwZXIvaG9zdGluZy92MTtob3N0aW5ndjGiAgNJSFiqAhRJbm5rZWVwZXIuSG9zdGluZy5WMcoCFElubmtlZXBlclxIb3N0aW5nXFYx4gIgSW5ua2VlcGVyXEhvc3RpbmdcVjFcR1BCTWV0YWRhdGHqAhZJbm5rZWVwZXI6Okhvc3Rpbmc6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_innkeeper_hosting_v1_mail, file_innkeeper_options_v1_options]);
 
 /**
  * @generated from message innkeeper.hosting.v1.GetMailServerRequest
@@ -134,6 +136,149 @@ export const SetSpamFilterResponseSchema: GenMessage<SetSpamFilterResponse> = /*
   messageDesc(file_innkeeper_hosting_v1_mailserver, 3);
 
 /**
+ * @generated from message innkeeper.hosting.v1.ListMailQueueRequest
+ */
+export type ListMailQueueRequest = Message<"innkeeper.hosting.v1.ListMailQueueRequest"> & {
+  /**
+   * @generated from field: string node_id = 1;
+   */
+  nodeId: string;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.ListMailQueueRequest.
+ * Use `create(ListMailQueueRequestSchema)` to create a new message.
+ */
+export const ListMailQueueRequestSchema: GenMessage<ListMailQueueRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_mailserver, 4);
+
+/**
+ * @generated from message innkeeper.hosting.v1.ListMailQueueResponse
+ */
+export type ListMailQueueResponse = Message<"innkeeper.hosting.v1.ListMailQueueResponse"> & {
+  /**
+   * The oldest first.
+   *
+   * @generated from field: repeated innkeeper.hosting.v1.QueuedMessage messages = 1;
+   */
+  messages: QueuedMessage[];
+
+  /**
+   * How many there are, which may be more than are listed.
+   *
+   * @generated from field: uint32 count = 2;
+   */
+  count: number;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.ListMailQueueResponse.
+ * Use `create(ListMailQueueResponseSchema)` to create a new message.
+ */
+export const ListMailQueueResponseSchema: GenMessage<ListMailQueueResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_mailserver, 5);
+
+/**
+ * QueuedMessage waits in the mail server.
+ *
+ * @generated from message innkeeper.hosting.v1.QueuedMessage
+ */
+export type QueuedMessage = Message<"innkeeper.hosting.v1.QueuedMessage"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp at = 2;
+   */
+  at?: Timestamp | undefined;
+
+  /**
+   * @generated from field: uint64 size_bytes = 3;
+   */
+  sizeBytes: bigint;
+
+  /**
+   * @generated from field: string from = 4;
+   */
+  from: string;
+
+  /**
+   * @generated from field: repeated string to = 5;
+   */
+  to: string[];
+
+  /**
+   * Why it could not be brought yet; empty for one that is on its way.
+   *
+   * @generated from field: string why = 6;
+   */
+  why: string;
+
+  /**
+   * Whether it is held back, as its sender was stopped.
+   *
+   * @generated from field: bool held = 7;
+   */
+  held: boolean;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.QueuedMessage.
+ * Use `create(QueuedMessageSchema)` to create a new message.
+ */
+export const QueuedMessageSchema: GenMessage<QueuedMessage> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_mailserver, 6);
+
+/**
+ * @generated from message innkeeper.hosting.v1.ChangeMailQueueRequest
+ */
+export type ChangeMailQueueRequest = Message<"innkeeper.hosting.v1.ChangeMailQueueRequest"> & {
+  /**
+   * @generated from field: string node_id = 1;
+   */
+  nodeId: string;
+
+  /**
+   * @generated from field: repeated string ids = 2;
+   */
+  ids: string[];
+
+  /**
+   * One of the two.
+   *
+   * @generated from field: bool try_now = 3;
+   */
+  tryNow: boolean;
+
+  /**
+   * @generated from field: bool delete = 4;
+   */
+  delete: boolean;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.ChangeMailQueueRequest.
+ * Use `create(ChangeMailQueueRequestSchema)` to create a new message.
+ */
+export const ChangeMailQueueRequestSchema: GenMessage<ChangeMailQueueRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_mailserver, 7);
+
+/**
+ * @generated from message innkeeper.hosting.v1.ChangeMailQueueResponse
+ */
+export type ChangeMailQueueResponse = Message<"innkeeper.hosting.v1.ChangeMailQueueResponse"> & {
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.ChangeMailQueueResponse.
+ * Use `create(ChangeMailQueueResponseSchema)` to create a new message.
+ */
+export const ChangeMailQueueResponseSchema: GenMessage<ChangeMailQueueResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_mailserver, 8);
+
+/**
  * MailServerService is about the mail server of one of the installation's servers,
  * for those who look after it (ADR-0037, ADR-0038).
  *
@@ -158,6 +303,26 @@ export const MailServerService: GenService<{
     methodKind: "unary";
     input: typeof SetSpamFilterRequestSchema;
     output: typeof SetSpamFilterResponseSchema;
+  },
+  /**
+   * ListMailQueue returns what the server still has to bring to others.
+   *
+   * @generated from rpc innkeeper.hosting.v1.MailServerService.ListMailQueue
+   */
+  listMailQueue: {
+    methodKind: "unary";
+    input: typeof ListMailQueueRequestSchema;
+    output: typeof ListMailQueueResponseSchema;
+  },
+  /**
+   * ChangeMailQueue has the server try messages at once, or delete them.
+   *
+   * @generated from rpc innkeeper.hosting.v1.MailServerService.ChangeMailQueue
+   */
+  changeMailQueue: {
+    methodKind: "unary";
+    input: typeof ChangeMailQueueRequestSchema;
+    output: typeof ChangeMailQueueResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_innkeeper_hosting_v1_mailserver, 0);

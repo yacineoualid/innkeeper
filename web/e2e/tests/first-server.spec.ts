@@ -2507,6 +2507,16 @@ test("takes, keeps and sends mail, and no more than it should", async () => {
   await page.getByRole("button", { name: "Let the project send again" }).click();
   await expect(stopped).toHaveCount(0, { timeout: 60_000 });
   systemCheck("post-freed", account, uid, moved.domain, "deleted");
+  // What became of those messages, from the server's own logs.
+  await page.getByLabel("Address", { exact: true }).fill("olga@far.iktest");
+  await page.getByRole("button", { name: "Look", exact: true }).click();
+  const became = page.getByRole("list", { name: "Messages" }).getByRole("listitem");
+  await expect(became.filter({ hasText: "Arrived" }).first()).toBeVisible({ timeout: 60_000 });
+  await expect(became.filter({ hasText: "cannot send mail for now" }).first()).toBeVisible();
+  await page.getByLabel("Address", { exact: true }).fill("x@far.iktest");
+  await page.getByRole("button", { name: "Look", exact: true }).click();
+  await expect(became.filter({ hasText: "In Junk" }).first()).toBeVisible({ timeout: 60_000 });
+  await expect(became.filter({ hasText: "In the mailbox" }).first()).toBeVisible();
   systemCheck("post-settings", account, uid, moved.domain, mail.box);
   systemCheck("post-full", account, uid, moved.domain, mail.small);
 

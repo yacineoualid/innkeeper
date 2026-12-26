@@ -143,10 +143,6 @@ func (o *outgoing) sender(address string, macros map[string]string) verdict {
 			return v
 		}
 	}
-	if o.view.stopped[o.author.name()] {
-		o.f.log.Info("a stopped sender wants to send", "sender", o.author.name())
-		return refuse("554 5.7.1 %s cannot send mail for now: the section Email of the panel says why", o.author.name())
-	}
 	if p := o.author.project; p != "" && address != "" && !o.view.owns(p, address) {
 		o.change.sender = o.view.address(p)
 	}
@@ -178,10 +174,11 @@ func (o *outgoing) recipient(address string) verdict {
 	if o.author == (author{}) {
 		return goOn // the server's own reports
 	}
-	most := o.view.most(o.author)
-	if !o.f.limits.take(o.author.name(), most) {
-		o.f.log.Warn("a sender has to wait", "sender", o.author.name(), "project", o.author.project, "mailbox", o.author.box, "most", most)
-		return refuse("450 4.7.1 %s has written to %d in an hour, which is the most: please try again later", o.author.name(), most)
+	if o.view.stopped[o.author.name()] {
+		return o.not("a stopped sender wants to send", address, refuse("554 5.7.1 %s cannot send mail for now: the section Email of the panel says why", o.author.name()))
+	}
+	if most := o.view.most(o.author); !o.f.limits.take(o.author.name(), most) {
+		return o.not("a sender has to wait", address, refuse("450 4.7.1 %s has written to %d in an hour, which is the most: please try again later", o.author.name(), most))
 	}
 	o.to++
 	if _, domain, ok := split(address); ok && !o.view.receives(domain) {
@@ -190,9 +187,18 @@ func (o *outgoing) recipient(address string) verdict {
 	return goOn
 }
 
+// not logs that a message is not taken. Postfix does so too, and does not know whose a
+// project's message is: whoever asks what became of it reads it here.
+func (o *outgoing) not(what, to string, v verdict) verdict {
+	o.f.log.Info(what, "sender", o.author.name(), "project", o.author.project, "mailbox", o.author.box, "from", o.from, "to", to, "said", v.text)
+	return v
+}
+
 // words reads encoded names in headers. One in letters that Go does not know stays
 // as it is.
 var words = &mime.WordDecoder{CharsetReader: func(string, io.Reader) (io.Reader, error) { return nil, errors.New("unknown letters") }}
+
+const notSent = "a message is not sent"
 
 func (o *outgoing) head(headers []header) verdict {
 	o.text.over = !o.view.Look || o.author == author{}
@@ -202,7 +208,7 @@ func (o *outgoing) head(headers []header) verdict {
 		switch {
 		case strings.EqualFold(h.name, "From"):
 			if o.change.first {
-				return refuse("550 5.6.0 The message has more than one From")
+				return o.not(notSent, "", refuse("550 5.6.0 The message has more than one From"))
 			}
 			from, o.change.first = h.value, true
 		case strings.EqualFold(h.name, "Reply-To"):
@@ -213,7 +219,7 @@ func (o *outgoing) head(headers []header) verdict {
 	if o.change.first {
 		var err error
 		if is, err = (&mail.AddressParser{WordDecoder: words}).ParseList(unfold(from)); err != nil {
-			return refuse("550 5.6.0 The From of the message cannot be read")
+			return o.not(notSent, "", refuse("550 5.6.0 The From of the message cannot be read"))
 		}
 	}
 	signAs := ""

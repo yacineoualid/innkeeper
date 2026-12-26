@@ -62,6 +62,8 @@ const (
 	// MailServiceSaveMailAddressProcedure is the procedure name of the MailService's SaveMailAddress
 	// RPC.
 	MailServiceSaveMailAddressProcedure = "/innkeeper.hosting.v1.MailService/SaveMailAddress"
+	// MailServiceListMessagesProcedure is the procedure name of the MailService's ListMessages RPC.
+	MailServiceListMessagesProcedure = "/innkeeper.hosting.v1.MailService/ListMessages"
 	// MailServiceLetSendAgainProcedure is the procedure name of the MailService's LetSendAgain RPC.
 	MailServiceLetSendAgainProcedure = "/innkeeper.hosting.v1.MailService/LetSendAgain"
 	// MailServiceRemoveMailAddressProcedure is the procedure name of the MailService's
@@ -169,6 +171,14 @@ var (
 			Procedure:  MailServiceSaveMailAddressProcedure,
 		}
 	})
+	mailServiceListMessagesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_hosting_v1_mail_proto.Services().ByName("MailService").Methods().ByName("ListMessages"),
+			Procedure:        MailServiceListMessagesProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
 	mailServiceLetSendAgainSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -219,6 +229,10 @@ type MailServiceClient interface {
 	// SaveMailAddress makes an address that leads to others, or changes where one
 	// leads.
 	SaveMailAddress(context.Context, *v1.SaveMailAddressRequest) (*v1.SaveMailAddressResponse, error)
+	// ListMessages says what became of the messages from and to a project's domains
+	// lately, as the logs of its server have it. Unavailable if the server does not
+	// answer.
+	ListMessages(context.Context, *v1.ListMessagesRequest) (*v1.ListMessagesResponse, error)
 	// LetSendAgain ends a stop. Whoever is not on the staff can do so once a day for
 	// each sender. FailedPrecondition if a mailbox needs new passwords first.
 	LetSendAgain(context.Context, *v1.LetSendAgainRequest) (*v1.LetSendAgainResponse, error)
@@ -265,6 +279,10 @@ type MailServiceHandler interface {
 	// SaveMailAddress makes an address that leads to others, or changes where one
 	// leads.
 	SaveMailAddress(context.Context, *v1.SaveMailAddressRequest) (*v1.SaveMailAddressResponse, error)
+	// ListMessages says what became of the messages from and to a project's domains
+	// lately, as the logs of its server have it. Unavailable if the server does not
+	// answer.
+	ListMessages(context.Context, *v1.ListMessagesRequest) (*v1.ListMessagesResponse, error)
 	// LetSendAgain ends a stop. Whoever is not on the staff can do so once a day for
 	// each sender. FailedPrecondition if a mailbox needs new passwords first.
 	LetSendAgain(context.Context, *v1.LetSendAgainRequest) (*v1.LetSendAgainResponse, error)
@@ -290,6 +308,7 @@ func RegisterMailServiceHandler(server *connect.Server, svc MailServiceHandler) 
 		connect.Method{Spec: mailServiceAddMailPasswordSpec(), Handler: adapter.addMailPassword},
 		connect.Method{Spec: mailServiceRemoveMailPasswordSpec(), Handler: adapter.removeMailPassword},
 		connect.Method{Spec: mailServiceSaveMailAddressSpec(), Handler: adapter.saveMailAddress},
+		connect.Method{Spec: mailServiceListMessagesSpec(), Handler: adapter.listMessages},
 		connect.Method{Spec: mailServiceLetSendAgainSpec(), Handler: adapter.letSendAgain},
 		connect.Method{Spec: mailServiceRemoveMailAddressSpec(), Handler: adapter.removeMailAddress},
 	)
@@ -352,6 +371,10 @@ func (UnimplementedMailServiceHandler) RemoveMailPassword(context.Context, *v1.R
 
 func (UnimplementedMailServiceHandler) SaveMailAddress(context.Context, *v1.SaveMailAddressRequest) (*v1.SaveMailAddressResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.MailService.SaveMailAddress is not implemented")
+}
+
+func (UnimplementedMailServiceHandler) ListMessages(context.Context, *v1.ListMessagesRequest) (*v1.ListMessagesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.MailService.ListMessages is not implemented")
 }
 
 func (UnimplementedMailServiceHandler) LetSendAgain(context.Context, *v1.LetSendAgainRequest) (*v1.LetSendAgainResponse, error) {
@@ -473,6 +496,14 @@ func (c *mailServiceClient) RemoveMailPassword(ctx context.Context, req *v1.Remo
 func (c *mailServiceClient) SaveMailAddress(ctx context.Context, req *v1.SaveMailAddressRequest) (*v1.SaveMailAddressResponse, error) {
 	var res v1.SaveMailAddressResponse
 	if err := c.client.CallUnary(ctx, mailServiceSaveMailAddressSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *mailServiceClient) ListMessages(ctx context.Context, req *v1.ListMessagesRequest) (*v1.ListMessagesResponse, error) {
+	var res v1.ListMessagesResponse
+	if err := c.client.CallUnary(ctx, mailServiceListMessagesSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -658,6 +689,18 @@ func (h mailServiceHandler) saveMailAddress(ctx context.Context, _ connect.Spec,
 		return err
 	}
 	res, err := h.svc.SaveMailAddress(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h mailServiceHandler) listMessages(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListMessagesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListMessages(ctx, &req)
 	if err != nil {
 		return err
 	}

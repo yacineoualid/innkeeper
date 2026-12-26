@@ -7,6 +7,7 @@ import { Badge, Button, Card, Notice } from "@innkeeper/ui";
 import { useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { describeLearned, describeMailState } from "../../lib/mail.ts";
+import { MailQueue } from "./MailQueue.tsx";
 
 /** A server's mail server, for those who look after it (ADR-0037, ADR-0038). */
 export function MailServerCard({ nodeId, canManage }: { nodeId: string; canManage: boolean }) {
@@ -92,6 +93,7 @@ export function MailServerCard({ nodeId, canManage }: { nodeId: string; canManag
             <span className="text-sm text-fg-muted">It needs about 150 MiB of memory.</span>
           </div>
         )}
+        {data.state === MailState.READY && <MailQueue nodeId={nodeId} canManage={canManage} />}
       </div>
     </Card>
   );

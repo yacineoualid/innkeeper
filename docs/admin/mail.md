@@ -165,6 +165,24 @@ A sending service, such as Mailgun or Amazon SES, or the server of your provider
 - Mail within the server does not go through it, and what comes in does not either.
 - The connection is encrypted, and the relay needs a certificate for its name. Otherwise nothing is sent, and `mailq` says why.
 
+## What became of a message
+
+"I sent it yesterday, and it never came." The project's page **Email** answers that, under **What became of a message**. Enter an address or a part of one, of the sender or the recipient, and choose how many days to look back. It lists each message for each recipient:
+
+| | |
+|---|---|
+| **In the mailbox**, **Arrived** | It is in the mailbox here, or the next server took it. What that one did with it, such as putting it into its own Junk, nobody but it knows |
+| **In Junk** | It looked like spam. Beside it are the signs that Rspamd saw |
+| **Waits** | The other server did not take it yet, with its words. It is tried again for five days |
+| **Refused**, **Came back** | Your server or the other one did not take it, with its words. Whoever sent it got a report |
+| **Not passed on** | It looked like spam, and the address leads to another provider |
+
+This is read from the server's logs when you ask. Innkeeper stores nothing about mail besides, so what the logs forget is forgotten. Customers see only what is from or to their own domains.
+
+### The queue
+
+The server's page in the console shows under **Mail** what still **waits** to be brought to others, for whom, and why. You can have it tried at once, for example after you mended a firewall, or delete it. Whoever sent a deleted message hears nothing.
+
 ## If something is wrong
 
 | What you see | What to do |
@@ -178,7 +196,7 @@ A sending service, such as Mailgun or Amazon SES, or the server of your provider
 | A mail program says "has written to … in an hour, which is the most" | It tries again by itself. More an hour is in the project's [plan](plans.md) |
 | A site's mail is refused with "may not send mail" | Its project has no domain under **Email** yet |
 | A mail program cannot connect at all, but others can | Its address may be banned after wrong passwords: look at [Guard](guard.md) |
-| Your mail does not arrive | `mailq` on the server shows what waits, and why. "Connection timed out" to many servers means that port 25 is closed |
+| Your mail does not arrive | [What became of it](#what-became-of-a-message) is on the page **Email**, and what waits is on the server's page. "Connection timed out" to many servers means that port 25 is closed |
 | A good message is in Junk | Move it to the inbox, and add its sender to **Always comes in** |
 | Somebody hears that their message "looks like spam" | Add them to **Always comes in**. If that does not help, their mail proves nothing: their provider has to set up SPF or DKIM |
 | Others get "please come again" | The domain's mail does not lead here yet as Innkeeper sees it. Choose **Look again** |

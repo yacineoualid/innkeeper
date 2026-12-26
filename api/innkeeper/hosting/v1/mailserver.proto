@@ -4,6 +4,7 @@ syntax = "proto3";
 
 package innkeeper.hosting.v1;
 
+import "google/protobuf/timestamp.proto";
 import "innkeeper/hosting/v1/mail.proto";
 import "innkeeper/options/v1/options.proto";
 
@@ -17,6 +18,15 @@ service MailServerService {
   // SetSpamFilter turns the look for spam on or off. It needs some 150 MiB of
   // memory.
   rpc SetSpamFilter(SetSpamFilterRequest) returns (SetSpamFilterResponse) {
+    option (innkeeper.options.v1.permission) = "nodes.manage";
+  }
+  // ListMailQueue returns what the server still has to bring to others.
+  rpc ListMailQueue(ListMailQueueRequest) returns (ListMailQueueResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "nodes.read";
+  }
+  // ChangeMailQueue has the server try messages at once, or delete them.
+  rpc ChangeMailQueue(ChangeMailQueueRequest) returns (ChangeMailQueueResponse) {
     option (innkeeper.options.v1.permission) = "nodes.manage";
   }
 }
@@ -49,3 +59,37 @@ message SetSpamFilterRequest {
 }
 
 message SetSpamFilterResponse {}
+
+message ListMailQueueRequest {
+  string node_id = 1;
+}
+
+message ListMailQueueResponse {
+  // The oldest first.
+  repeated QueuedMessage messages = 1;
+  // How many there are, which may be more than are listed.
+  uint32 count = 2;
+}
+
+// QueuedMessage waits in the mail server.
+message QueuedMessage {
+  string id = 1;
+  google.protobuf.Timestamp at = 2;
+  uint64 size_bytes = 3;
+  string from = 4;
+  repeated string to = 5;
+  // Why it could not be brought yet; empty for one that is on its way.
+  string why = 6;
+  // Whether it is held back, as its sender was stopped.
+  bool held = 7;
+}
+
+message ChangeMailQueueRequest {
+  string node_id = 1;
+  repeated string ids = 2;
+  // One of the two.
+  bool try_now = 3;
+  bool delete = 4;
+}
+
+message ChangeMailQueueResponse {}
