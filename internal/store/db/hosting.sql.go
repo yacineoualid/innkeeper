@@ -29,7 +29,7 @@ func (q *Queries) BumpHostingAccount(ctx context.Context, arg BumpHostingAccount
 }
 
 const getHostingAccount = `-- name: GetHostingAccount :one
-SELECT id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held FROM hosting_accounts WHERE id = $1
+SELECT id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held, disk_bytes FROM hosting_accounts WHERE id = $1
 `
 
 func (q *Queries) GetHostingAccount(ctx context.Context, id uuid.UUID) (HostingAccount, error) {
@@ -58,15 +58,16 @@ func (q *Queries) GetHostingAccount(ctx context.Context, id uuid.UUID) (HostingA
 		&i.DeleteTriedAt,
 		&i.DeleteProblem,
 		&i.Held,
+		&i.DiskBytes,
 	)
 	return i, err
 }
 
 const insertHostingAccount = `-- name: InsertHostingAccount :one
 
-INSERT INTO hosting_accounts (name, node_id, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
-RETURNING id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held
+INSERT INTO hosting_accounts (name, node_id, cpu_percent, memory_bytes, processes, disk_bytes, created_by, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8)
+RETURNING id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held, disk_bytes
 `
 
 type InsertHostingAccountParams struct {
@@ -75,6 +76,7 @@ type InsertHostingAccountParams struct {
 	CpuPercent  int32
 	MemoryBytes int64
 	Processes   int32
+	DiskBytes   int64
 	CreatedBy   *uuid.UUID
 	Now         time.Time
 }
@@ -88,6 +90,7 @@ func (q *Queries) InsertHostingAccount(ctx context.Context, arg InsertHostingAcc
 		arg.CpuPercent,
 		arg.MemoryBytes,
 		arg.Processes,
+		arg.DiskBytes,
 		arg.CreatedBy,
 		arg.Now,
 	)
@@ -115,12 +118,13 @@ func (q *Queries) InsertHostingAccount(ctx context.Context, arg InsertHostingAcc
 		&i.DeleteTriedAt,
 		&i.DeleteProblem,
 		&i.Held,
+		&i.DiskBytes,
 	)
 	return i, err
 }
 
 const listHostingAccounts = `-- name: ListHostingAccounts :many
-SELECT a.id, a.name, a.uid, a.node_id, a.generation, a.cpu_percent, a.memory_bytes, a.processes,
+SELECT a.id, a.name, a.uid, a.node_id, a.generation, a.cpu_percent, a.memory_bytes, a.processes, a.disk_bytes,
     a.created_at, a.updated_at, a.removed_at, a.leaving_since, a.removal_problem, a.held,
     EXISTS (SELECT 1 FROM restores r WHERE r.account_id = a.id AND r.state IN ('waiting', 'running')) AS restoring,
     n.name AS node_name, n.removed_at AS node_removed_at,
@@ -129,10 +133,20 @@ SELECT a.id, a.name, a.uid, a.node_id, a.generation, a.cpu_percent, a.memory_byt
     COALESCE(o.observed_generation, 0)::bigint AS observed_generation,
     COALESCE(o.state, '')::text AS state,
     COALESCE(o.reason, '')::text AS reason,
-    COALESCE(o.message, '')::text AS message
+    COALESCE(o.message, '')::text AS message,
+    q.report AS quotas_report,
+    -- -1 where it was not measured.
+    COALESCE(m.at, 'epoch')::timestamptz AS measured_at, COALESCE(m.disk_used, -1)::bigint AS disk_used,
+    COALESCE(m.files, 0)::bigint AS files, COALESCE(m.files_limit, 0)::bigint AS files_limit
 FROM hosting_accounts a
 JOIN nodes n ON n.id = a.node_id
 LEFT JOIN node_objects o ON o.node_id = a.node_id AND o.kind = 'account' AND o.object_id = a.id
+LEFT JOIN node_objects q ON q.node_id = a.node_id AND q.kind = 'quotas' AND q.object_id = a.node_id
+LEFT JOIN LATERAL (
+    -- The last minute that was measured.
+    SELECT s.at, s.disk_used, s.files, s.files_limit FROM project_samples s
+    WHERE s.account_id = a.id AND s.minutes = 1 ORDER BY s.at DESC LIMIT 1
+) m ON true
 WHERE a.deleted_at IS NULL AND ($1::uuid = '00000000-0000-0000-0000-000000000000' OR a.id = $1)
 ORDER BY a.name
 `
@@ -146,6 +160,7 @@ type ListHostingAccountsRow struct {
 	CpuPercent         int32
 	MemoryBytes        int64
 	Processes          int32
+	DiskBytes          int64
 	CreatedAt          time.Time
 	UpdatedAt          time.Time
 	RemovedAt          *time.Time
@@ -161,6 +176,11 @@ type ListHostingAccountsRow struct {
 	State              string
 	Reason             string
 	Message            string
+	QuotasReport       []byte
+	MeasuredAt         time.Time
+	DiskUsed           int64
+	Files              int64
+	FilesLimit         int64
 }
 
 func (q *Queries) ListHostingAccounts(ctx context.Context, id uuid.UUID) ([]ListHostingAccountsRow, error) {
@@ -181,6 +201,7 @@ func (q *Queries) ListHostingAccounts(ctx context.Context, id uuid.UUID) ([]List
 			&i.CpuPercent,
 			&i.MemoryBytes,
 			&i.Processes,
+			&i.DiskBytes,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.RemovedAt,
@@ -196,6 +217,11 @@ func (q *Queries) ListHostingAccounts(ctx context.Context, id uuid.UUID) ([]List
 			&i.State,
 			&i.Reason,
 			&i.Message,
+			&i.QuotasReport,
+			&i.MeasuredAt,
+			&i.DiskUsed,
+			&i.Files,
+			&i.FilesLimit,
 		); err != nil {
 			return nil, err
 		}
@@ -230,7 +256,7 @@ UPDATE hosting_accounts
 SET removed_at = $1::timestamptz, generation = generation + 1, updated_at = $1, kept_until = $2,
     leaving_since = NULL, leaving_by = NULL, removal_problem = '', held = false
 WHERE id = $3 AND removed_at IS NULL
-RETURNING id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held
+RETURNING id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held, disk_bytes
 `
 
 type RemoveHostingAccountParams struct {
@@ -266,22 +292,24 @@ func (q *Queries) RemoveHostingAccount(ctx context.Context, arg RemoveHostingAcc
 		&i.DeleteTriedAt,
 		&i.DeleteProblem,
 		&i.Held,
+		&i.DiskBytes,
 	)
 	return i, err
 }
 
 const updateHostingAccountLimits = `-- name: UpdateHostingAccountLimits :one
 UPDATE hosting_accounts
-SET cpu_percent = $1, memory_bytes = $2, processes = $3,
-    generation = generation + 1, updated_at = $4
-WHERE id = $5 AND removed_at IS NULL
-RETURNING id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held
+SET cpu_percent = $1, memory_bytes = $2, processes = $3, disk_bytes = $4,
+    generation = generation + 1, updated_at = $5
+WHERE id = $6 AND removed_at IS NULL
+RETURNING id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held, disk_bytes
 `
 
 type UpdateHostingAccountLimitsParams struct {
 	CpuPercent  int32
 	MemoryBytes int64
 	Processes   int32
+	DiskBytes   int64
 	Now         time.Time
 	ID          uuid.UUID
 }
@@ -291,6 +319,7 @@ func (q *Queries) UpdateHostingAccountLimits(ctx context.Context, arg UpdateHost
 		arg.CpuPercent,
 		arg.MemoryBytes,
 		arg.Processes,
+		arg.DiskBytes,
 		arg.Now,
 		arg.ID,
 	)
@@ -318,26 +347,29 @@ func (q *Queries) UpdateHostingAccountLimits(ctx context.Context, arg UpdateHost
 		&i.DeleteTriedAt,
 		&i.DeleteProblem,
 		&i.Held,
+		&i.DiskBytes,
 	)
 	return i, err
 }
 
 const webServers = `-- name: WebServers :many
-SELECT n.id, n.name, n.last_seen_at, n.enrolled_at, n.facts, count(a.id)::integer AS accounts
+SELECT n.id, n.name, n.last_seen_at, n.enrolled_at, n.facts, q.report AS quotas_report, count(a.id)::integer AS accounts
 FROM nodes n
 LEFT JOIN hosting_accounts a ON a.node_id = n.id AND a.deleted_at IS NULL
+LEFT JOIN node_objects q ON q.node_id = n.id AND q.kind = 'quotas' AND q.object_id = n.id
 WHERE n.removed_at IS NULL AND 'web' = ANY (n.roles)
-GROUP BY n.id
+GROUP BY n.id, q.report
 ORDER BY n.enrolled_at
 `
 
 type WebServersRow struct {
-	ID         uuid.UUID
-	Name       string
-	LastSeenAt *time.Time
-	EnrolledAt time.Time
-	Facts      []byte
-	Accounts   int32
+	ID           uuid.UUID
+	Name         string
+	LastSeenAt   *time.Time
+	EnrolledAt   time.Time
+	Facts        []byte
+	QuotasReport []byte
+	Accounts     int32
 }
 
 // Servers that can take new accounts, with how many they have and their
@@ -357,6 +389,7 @@ func (q *Queries) WebServers(ctx context.Context) ([]WebServersRow, error) {
 			&i.LastSeenAt,
 			&i.EnrolledAt,
 			&i.Facts,
+			&i.QuotasReport,
 			&i.Accounts,
 		); err != nil {
 			return nil, err

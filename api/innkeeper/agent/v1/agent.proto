@@ -200,6 +200,19 @@ message ProjectSample {
   uint32 processes = 4;
   uint64 disk_read_bytes = 5;
   uint64 disk_written_bytes = 6;
+  // Unset on a node without disk quotas, and until all its files are counted.
+  DiskUse disk = 7;
+}
+
+// DiskUse is what a project has on the disk at the end of a minute, in its home
+// and in its containers' storage, and what the kernel lets it have: its own
+// limit, or less if the disk has less left for projects.
+message DiskUse {
+  uint64 used_bytes = 1;
+  uint64 limit_bytes = 2;
+  // Files and folders.
+  uint64 files = 3;
+  uint64 files_limit = 4;
 }
 
 // Hello opens the stream.
@@ -1545,6 +1558,9 @@ message AccountLimits {
   uint64 memory_max_bytes = 2;
   // Processes and threads (TasksMax).
   uint32 tasks_max = 3;
+  // Space on the disk in bytes, for its home and its containers (ADR-0031); 0
+  // for no limit of its own.
+  uint64 disk_max_bytes = 4;
 }
 
 // Welcome answers the hello.

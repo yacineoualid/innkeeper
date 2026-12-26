@@ -222,6 +222,14 @@ func insert(ctx context.Context, q *db.Queries, node uuid.UUID, at time.Time, se
 		p.Processes = append(p.Processes, count(a.GetProcesses()))
 		p.DiskRead = append(p.DiskRead, amount(a.GetDiskReadBytes()))
 		p.DiskWritten = append(p.DiskWritten, amount(a.GetDiskWrittenBytes()))
+		used, d := int64(-1), a.GetDisk() // -1 is not measured
+		if d != nil {
+			used = amount(d.GetUsedBytes())
+		}
+		p.DiskUsed = append(p.DiskUsed, used)
+		p.DiskLimit = append(p.DiskLimit, amount(d.GetLimitBytes()))
+		p.Files = append(p.Files, amount(d.GetFiles()))
+		p.FilesLimit = append(p.FilesLimit, amount(d.GetFilesLimit()))
 	}
 	if len(p.AccountIds) > 0 {
 		if err := q.InsertProjectSamples(ctx, p); err != nil {
@@ -412,10 +420,14 @@ func (s *Service) GetProjectMetrics(ctx context.Context, req *monitorv1.GetProje
 	}
 	out := &monitorv1.GetProjectMetricsResponse{Window: windowMessage(sp, from, until)}
 	for _, r := range rows {
-		out.Points = append(out.Points, &monitorv1.ProjectPoint{
+		p := &monitorv1.ProjectPoint{
 			At: timestamppb.New(r.StepAt), Cpus: r.Cpus, MemoryBytes: size(r.Memory), Processes: uint32(max(r.Processes, 0)), //nolint:gosec // not negative
 			DiskRead: size(r.DiskRead), DiskWritten: size(r.DiskWritten),
-		})
+		}
+		if r.DiskUsed >= 0 {
+			p.DiskUsed = new(size(r.DiskUsed))
+		}
+		out.Points = append(out.Points, p)
 	}
 	return out, nil
 }

@@ -4,6 +4,7 @@ import { create } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { createRouterTransport } from "@connectrpc/connect";
 import {
+  AccountDiskSchema,
   AccountSchema,
   AccountState,
   HostingService,
@@ -160,6 +161,50 @@ describe("AccountList", () => {
     expect(req.limits?.memoryBytes).toBe(2n << 30n);
     expect(req.limits?.processes).toBe(100);
     await waitFor(() => expect(screen.queryByRole("form")).not.toBeInTheDocument());
+  });
+
+  it("shows the disk space, sorts by it, and says where a limit does not hold", async () => {
+    const onUpdate = vi.fn();
+    const big = create(AccountSchema, {
+      ...shop,
+      disk: create(AccountDiskSchema, { usedBytes: 3n << 30n, files: 10n }),
+      diskLimited: true,
+    });
+    const waiting = create(AccountSchema, {
+      ...blog,
+      limits: create(LimitsSchema, {
+        cpuPercent: 50,
+        memoryBytes: 512n << 20n,
+        processes: 20,
+        diskBytes: 10n << 30n,
+      }),
+    });
+    renderFrom(server(onUpdate, vi.fn(), [waiting, big]));
+    expect(within(await item("shop")).getByText("Disk space: 3.0 GiB, no limit")).toBeVisible();
+    const idle = await item("blog");
+    expect(idle).toHaveTextContent("Disk space: Up to 10.0 GiB. It does not hold yet:");
+    expect(
+      within(idle).getByRole("link", { name: "turn on the disk limits of web-1" }),
+    ).toHaveAttribute("href", "/console/servers/n1");
+
+    const names = () =>
+      screen.getAllByText(/^(shop|blog)$/, { selector: "p.font-medium" }).map((e) => e.textContent);
+    expect(names()).toEqual(["blog", "shop"]);
+    fireEvent.change(screen.getByLabelText("Sort by"), { target: { value: "disk" } });
+    expect(names()).toEqual(["shop", "blog"]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Change the limits of blog" }));
+    const form = screen.getByRole("form", { name: "Limits of blog" });
+    const field = within(form).getByLabelText("Disk space (GiB)");
+    expect(field).toHaveValue(10);
+    expect(within(form).getByText(/Disk limits are off on the server/)).toBeVisible();
+    fireEvent.change(field, { target: { value: "" } });
+    expect(within(form).queryByText(/Disk limits are off on the server/)).not.toBeInTheDocument();
+    fireEvent.click(within(form).getByRole("button", { name: "Save limits" }));
+    await waitFor(() => expect(onUpdate).toHaveBeenCalledTimes(1));
+    // No limit is said, not left out.
+    const req = onUpdate.mock.calls[0]?.[0] as UpdateAccountRequest;
+    expect(req.limits?.diskBytes).toBe(0n);
   });
 
   it("closes the form without a request when nothing changed", async () => {

@@ -3,17 +3,22 @@
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
 import { type Account, AccountState, HostingService } from "@innkeeper/api";
-import { Badge, Button, Card, Notice } from "@innkeeper/ui";
+import { Badge, Button, Card, Notice, SelectField } from "@innkeeper/ui";
+import { Link } from "@tanstack/react-router";
 import { RefreshCw } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
 import {
+  byDiskSpace,
   canChange,
+  describeDisk,
+  describeFiles,
   describeLimits,
   describeState,
   draftFrom,
   hasProblem,
+  isDiskLimitIdle,
   limitsFrom,
   refreshInterval,
   sameLimits,
@@ -29,7 +34,10 @@ export function AccountList({ canManage }: { canManage: boolean }) {
     {},
     { refetchInterval: (query) => refreshInterval(query.state.data?.accounts ?? []) },
   );
-  const accounts = data?.accounts ?? [];
+  const [order, setOrder] = useState<"name" | "disk">("name");
+  const all = data?.accounts ?? [];
+  const measured = all.some((a) => a.disk);
+  const accounts = order === "disk" && measured ? byDiskSpace(all) : all;
 
   return (
     <Card title="Accounts">
@@ -39,10 +47,22 @@ export function AccountList({ canManage }: { canManage: boolean }) {
             {accounts.length > 0 &&
               `${accounts.length} ${accounts.length === 1 ? "account" : "accounts"}`}
           </p>
-          <Button busy={isRefetching} onClick={() => void refetch()}>
-            {!isRefetching && <RefreshCw aria-hidden size={14} />}
-            Refresh
-          </Button>
+          <div className="flex flex-wrap items-end gap-3">
+            {measured && all.length > 1 && (
+              <SelectField
+                label="Sort by"
+                value={order}
+                onChange={(e) => setOrder(e.target.value === "disk" ? "disk" : "name")}
+              >
+                <option value="name">Name</option>
+                <option value="disk">Disk space, most first</option>
+              </SelectField>
+            )}
+            <Button busy={isRefetching} onClick={() => void refetch()}>
+              {!isRefetching && <RefreshCw aria-hidden size={14} />}
+              Refresh
+            </Button>
+          </div>
         </div>
         {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
         {isPending && <p className="text-fg-muted">Loading…</p>}
@@ -119,6 +139,7 @@ function AccountItem({
         </div>
       </div>
       <p className="text-sm">{describeLimits(account.limits)}</p>
+      <DiskSpace account={account} />
       <p className="text-xs text-fg-muted">{timeline(account)}</p>
       {detail &&
         (hasProblem(account) ? (
@@ -141,6 +162,29 @@ function AccountItem({
         <RemoveAccount account={account} backedUp={backedUp} onDone={() => setMode("view")} />
       )}
     </li>
+  );
+}
+
+/** What an account has on the disk, and whether its limit holds. */
+function DiskSpace({ account }: { account: Account }) {
+  const files = describeFiles(account);
+  return (
+    <p className="text-sm">
+      Disk space: {describeDisk(account)}
+      {files && `, and ${files}`}
+      {isDiskLimitIdle(account) && (
+        <>
+          . It does not hold yet:{" "}
+          <Link
+            to="/console/servers/$serverId"
+            params={{ serverId: account.nodeId }}
+            className="underline underline-offset-4"
+          >
+            turn on the disk limits of {account.nodeName || "the server"}
+          </Link>
+        </>
+      )}
+    </p>
   );
 }
 
@@ -193,7 +237,12 @@ function LimitsEditor({
       aria-label={`Limits of ${account.name}`}
       className="flex flex-col gap-3 rounded-md border border-line p-3"
     >
-      <LimitsFields legend={`New limits for ${account.name}`} draft={draft} onChange={setDraft} />
+      <LimitsFields
+        legend={`New limits for ${account.name}`}
+        draft={draft}
+        diskLimited={account.diskLimited}
+        onChange={setDraft}
+      />
       <p className="text-xs text-fg-muted">
         {account.nodeName || "The server"} applies the new limits as soon as it gets them.
       </p>

@@ -140,6 +140,9 @@ func newWorker(d *desired, reconcilers map[string]Reconciler, resync, retry time
 	if d != nil {
 		w.requests.objects = d.ofKind
 		w.metrics = newMetrics(d.ofKind)
+		if q, ok := reconcilers[QuotasKind].(*quotas); ok && q.projects != nil {
+			w.metrics.disk = q.projects.Uses
+		}
 	}
 	if a, ok := reconcilers[account.Kind].(*accounts); ok && a.restores != nil {
 		w.requests.restored = a.restores.ended

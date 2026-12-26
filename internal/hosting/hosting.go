@@ -23,6 +23,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
@@ -251,6 +252,7 @@ func accountSpec(a db.HostingAccount, keys []db.ListAccountSshKeysRow) *agentv1.
 			CpuPercent:     uint32(a.CpuPercent),  //nolint:gosec // checked against the limit ranges
 			MemoryMaxBytes: uint64(a.MemoryBytes), //nolint:gosec // checked against the limit ranges
 			TasksMax:       uint32(a.Processes),   //nolint:gosec // checked against the limit ranges
+			DiskMaxBytes:   uint64(a.DiskBytes),   //nolint:gosec // never negative
 		},
 	}}}
 }
@@ -260,6 +262,8 @@ type limits struct {
 	cpuPercent  int32
 	memoryBytes int64
 	processes   int32
+	// diskBytes is 0 for no limit.
+	diskBytes int64
 }
 
 var defaultLimits = limits{
@@ -337,14 +341,22 @@ func limitsFrom(m *hostingv1.Limits, base limits) (limits, error) {
 		}
 		l.processes = int32(v)
 	}
+	if m != nil && m.DiskBytes != nil {
+		v := m.GetDiskBytes()
+		if v != 0 && (v < account.MinDiskBytes || v > account.MaxDiskBytes) {
+			return l, errors.New("disk space must be between 256 MiB and 1 PiB, or 0 for no limit")
+		}
+		l.diskBytes = int64(v)
+	}
 	return l, nil
 }
 
 func (l limits) message() *hostingv1.Limits {
 	return &hostingv1.Limits{
-		CpuPercent:  uint32(l.cpuPercent),  //nolint:gosec // checked against the limit ranges
-		MemoryBytes: uint64(l.memoryBytes), //nolint:gosec // checked against the limit ranges
-		Processes:   uint32(l.processes),   //nolint:gosec // checked against the limit ranges
+		CpuPercent:  uint32(l.cpuPercent),     //nolint:gosec // checked against the limit ranges
+		MemoryBytes: uint64(l.memoryBytes),    //nolint:gosec // checked against the limit ranges
+		Processes:   uint32(l.processes),      //nolint:gosec // checked against the limit ranges
+		DiskBytes:   new(uint64(l.diskBytes)), //nolint:gosec // never negative
 	}
 }
 
@@ -353,6 +365,7 @@ func (l limits) details() map[string]string {
 		"cpu_percent":  strconv.Itoa(int(l.cpuPercent)),
 		"memory_bytes": strconv.FormatInt(l.memoryBytes, 10),
 		"processes":    strconv.Itoa(int(l.processes)),
+		"disk_bytes":   strconv.FormatInt(l.diskBytes, 10),
 	}
 }
 
@@ -389,6 +402,17 @@ func accountState(r db.ListHostingAccountsRow) (state hostingv1.AccountState, re
 
 func accountMessage(r db.ListHostingAccountsRow) *hostingv1.Account {
 	state, reason, msg := accountState(r)
+	limited := disksLimited(r.QuotasReport)
+	var disk *hostingv1.AccountDisk
+	if limited && r.DiskUsed >= 0 {
+		disk = &hostingv1.AccountDisk{
+			UsedBytes: uint64(r.DiskUsed), Files: uint64(r.Files), FilesLimit: uint64(r.FilesLimit), //nolint:gosec // never negative
+			At: timestamppb.New(r.MeasuredAt),
+		}
+		if r.DiskBytes == 0 {
+			disk.FilesLimit = 0 // what the disk has left
+		}
+	}
 	return &hostingv1.Account{
 		Id:       r.ID.String(),
 		Name:     r.Name,
@@ -400,6 +424,7 @@ func accountMessage(r db.ListHostingAccountsRow) *hostingv1.Account {
 			cpuPercent:  r.CpuPercent,
 			memoryBytes: r.MemoryBytes,
 			processes:   r.Processes,
+			diskBytes:   r.DiskBytes,
 		}.message(),
 		State:     state,
 		Reason:    reason,
@@ -408,7 +433,16 @@ func accountMessage(r db.ListHostingAccountsRow) *hostingv1.Account {
 		UpdatedAt: timestamppb.New(r.UpdatedAt),
 
 		RemovalProblem: r.RemovalProblem,
+		Disk:           disk,
+		DiskLimited:    limited,
 	}
+}
+
+// disksLimited says whether a server holds its projects to their disk space,
+// from what it said of its quotas.
+func disksLimited(report []byte) bool {
+	r := &agentv1.QuotasReport{}
+	return proto.Unmarshal(report, r) == nil && r.GetOn()
 }
 
 // server is a web server that can take new accounts.

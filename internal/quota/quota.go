@@ -171,6 +171,9 @@ func state(row db.NodeObject) (*quotav1.GetQuotasResponse, error) {
 	default:
 		out.State = quotav1.QuotaState_QUOTA_STATE_OFF
 	}
+	if row.State == "degraded" {
+		out.Message = row.Message // projects that are not counted
+	}
 	return out, nil
 }
 

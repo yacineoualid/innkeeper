@@ -221,6 +221,75 @@ func (h *harness) report(a *hostingv1.Account, generation int64, state, reason, 
 	}
 }
 
+// A limit on disk space is kept until it is changed or taken away, and what is
+// used is shown where the server counts it.
+func TestDiskSpace(t *testing.T) {
+	h := newHarness(t)
+	web := h.addNode("web-1", time.Second, "web")
+	a := h.mustCreate("shop", "")
+	if l := a.GetLimits(); l.DiskBytes == nil || l.GetDiskBytes() != 0 || a.GetDiskLimited() || a.GetDisk() != nil {
+		t.Errorf("a new account %v", a)
+	}
+	update := func(l *hostingv1.Limits, want uint64) {
+		t.Helper()
+		res, err := h.h.UpdateAccount(h.owner, &hostingv1.UpdateAccountRequest{Id: a.GetId(), Limits: l})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := res.GetAccount().GetLimits().GetDiskBytes(); got != want {
+			t.Errorf("a limit of %d, not %d", got, want)
+		}
+		h.sync()
+		if _, spec := h.object(web.String(), a.GetId()); spec.GetLimits().GetDiskMaxBytes() != want {
+			t.Errorf("its server has %d, not %d", spec.GetLimits().GetDiskMaxBytes(), want)
+		}
+	}
+	update(&hostingv1.Limits{DiskBytes: new(uint64(10 << 30))}, 10<<30)
+	if d := h.auditEvent(audit.ActionAccountUpdated); d["disk_bytes"] != "10737418240" || d["old_disk_bytes"] != "0" {
+		t.Errorf("audit details %v", d)
+	}
+	update(&hostingv1.Limits{CpuPercent: 200}, 10<<30)
+
+	// The server has its quotas on, and counts.
+	report, err := proto.Marshal(&agentv1.QuotasReport{On: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.st.Pool().Exec(bg, `INSERT INTO node_objects (node_id, kind, object_id, generation, observed_generation, spec, revision, report)
+		VALUES ($1, 'quotas', $1, 1, 1, '', 1000, $2)`, web, report); err != nil {
+		t.Fatal(err)
+	}
+	measured := func(at time.Time, used any) {
+		t.Helper()
+		if _, err := h.st.Pool().Exec(bg, `INSERT INTO project_samples (account_id, minutes, at, seconds, cpu, memory, processes, disk_read, disk_written, disk_used, disk_limit, files, files_limit)
+			VALUES ($1, 1, $2, 60, 0, 0, 0, 0, 0, $3, 9000, 7, 70)`, a.GetId(), at, used); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := h.account(a.GetId()); !got.GetDiskLimited() || got.GetDisk() != nil {
+		t.Errorf("before it was measured: %v", got)
+	}
+	at := h.now.Truncate(time.Minute)
+	measured(at.Add(-time.Minute), 1000)
+	measured(at, 4000)
+	d := h.account(a.GetId()).GetDisk()
+	if d.GetUsedBytes() != 4000 || d.GetFiles() != 7 || d.GetFilesLimit() != 70 || !d.GetAt().AsTime().Equal(at) {
+		t.Errorf("what it uses: %v", d)
+	}
+	update(&hostingv1.Limits{DiskBytes: new(uint64)}, 0)
+	if d := h.account(a.GetId()).GetDisk(); d.GetFilesLimit() != 0 {
+		t.Errorf("without a limit: %v", d)
+	}
+	measured(at.Add(time.Minute), nil)
+	if got := h.account(a.GetId()); got.GetDisk() != nil {
+		t.Errorf("no longer measured: %v", got)
+	}
+	res, err := h.h.ListAccounts(h.owner, &hostingv1.ListAccountsRequest{})
+	if err != nil || !res.GetServers()[0].GetDiskLimited() {
+		t.Errorf("servers %v, %v", res.GetServers(), err)
+	}
+}
+
 func (h *harness) auditEvent(action string) map[string]string {
 	h.t.Helper()
 	rows, err := h.st.Queries().ListAuditEventsNewestFirst(bg, db.ListAuditEventsNewestFirstParams{MaxCount: 50})
@@ -306,6 +375,8 @@ func TestCreateAccount(t *testing.T) {
 		"low CPU":            {Name: "cpu", Limits: &hostingv1.Limits{CpuPercent: 5}},
 		"high memory":        {Name: "mem", Limits: &hostingv1.Limits{MemoryBytes: 1 << 40}},
 		"few processes":      {Name: "procs", Limits: &hostingv1.Limits{Processes: 9}},
+		"little disk space":  {Name: "disk", Limits: &hostingv1.Limits{DiskBytes: new(uint64(1 << 20))}},
+		"a huge disk":        {Name: "disk", Limits: &hostingv1.Limits{DiskBytes: new(uint64(1 << 60))}},
 		"bad server ID":      {Name: "srv", NodeId: "web-1"},
 		"not a web server":   {Name: "srv", NodeId: db1.String()},
 		"removed server":     {Name: "srv", NodeId: gone.String()},

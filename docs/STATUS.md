@@ -409,6 +409,9 @@ For the owner besides, whenever it suits:
 - P1 slice 12, second pull request: **disk quotas are turned on and off in the console** ([guide](admin/disk-limits.md)). The server's page prepares the server, restarts it on the word of an owner or a system administrator, and says what came of it. The agent has six ways for it (`internal/agent/quota`), for ext4 and XFS as the root or on a disk of the homes' own, on both systems. On ext4, a script fits the disk to the kernel at every start. Nothing has a limit yet: that comes with the third pull request.
   - Restarting a server is new in the API (`NodeService.RestartNode`), and audited.
   - Checked on six kinds of virtual machines (`test/server/quotas.sh`), each with real restarts.
+- P1 slice 12, third pull request: **projects are held to their disk space** ([guide](admin/disk-limits.md#limit-a-project)). A limit is entered in the console, and counts the home and the containers. No project gets the last 5% of the disk (2 to 20 GiB), with or without a limit. What each has on the disk stands in the console's list, in the panel and in a chart.
+  - The agent marks the files that exist once, gives the kernel the limits, and looks every ten seconds at what the disk has left (`internal/agent/quota`).
+  - A project being put back from a backup has no limit of its own until its data is there.
 
 ## Next
 
@@ -441,7 +444,7 @@ For the owner besides, whenever it suits:
   - A lost server is rebuilt only if it had the control plane. The projects of another one must be made again, and their backups put back by hand.
   - A restore brings back the newest state of everything. An older one can be chosen for each project afterwards, but not for Innkeeper itself.
   - Their limits are applied only where systemd runs; elsewhere they show as Degraded (`NoSystemd`). A reload applies new limits to processes already running (server checks, systemd 255 and 252).
-  - They have no disk quota yet (slice 12): a project can fill the disk, and an alert tells of it.
+  - Their limit on disk space holds only where the server's disk limits were turned on, which takes a restart. Files that a kernel cannot mark, such as links made before that, are not counted; they take no space.
   - Removing a server leaves its accounts' users and files on it.
   - A refused creation can use up a user ID, so IDs have gaps.
   - The page refreshes on a timer (3 seconds while a change is on its way), not live.

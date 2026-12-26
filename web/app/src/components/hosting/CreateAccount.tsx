@@ -106,7 +106,12 @@ export function CreateAccount() {
             ))}
           </SelectField>
         </div>
-        <LimitsFields legend="Limits" draft={draft} onChange={setEdited} />
+        <LimitsFields
+          legend="Limits"
+          draft={draft}
+          diskLimited={servers.some((s) => s.diskLimited && (nodeId === "" || s.id === nodeId))}
+          onChange={setEdited}
+        />
         <div>
           <Button type="submit" variant="primary" busy={busy} disabled={!data}>
             {!busy && <Plus aria-hidden size={14} />}

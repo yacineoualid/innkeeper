@@ -1,6 +1,6 @@
 # Hosting accounts
 
-A hosting account is a Linux user on a web server, with its own group, its own home directory and limits on CPU, memory and processes. Everything the account runs stays inside those limits. Sites, apps, databases and SSH access are added to it from the panel; email comes in a later version.
+A hosting account is a Linux user on a web server, with its own group, its own home directory and limits on CPU, memory, processes and [disk space](disk-limits.md). Everything the account runs stays inside those limits. Sites, apps, databases and SSH access are added to it from the panel; email comes in a later version.
 
 This guide covers creating, changing and removing accounts, and what each state on the **Hosting accounts** page means. The decisions behind it are in [ADR-0013](../adr/0013-desired-state-sync-and-hosting-accounts.md); the isolation model they build on is [ADR-0005](../adr/0005-account-isolation.md).
 
@@ -76,7 +76,7 @@ Each account shows its user ID, its server, its home directory, its limits and i
 
 ## Change the limits
 
-Choose **Change limits** next to the account, enter the new limits, then **Save limits**. The account shows **Applying** until its server has written the new limits.
+Choose **Change limits** next to the account, enter the new limits, then **Save limits**. A limit on disk space needs a server with [disk limits](disk-limits.md) on. The account shows **Applying** until its server has written the new limits.
 
 ## Remove an account
 

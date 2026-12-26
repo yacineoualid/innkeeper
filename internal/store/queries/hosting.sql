@@ -2,15 +2,15 @@
 -- Hosting accounts (ADR-0013).
 
 -- name: InsertHostingAccount :one
-INSERT INTO hosting_accounts (name, node_id, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at)
-VALUES (@name, @node_id, @cpu_percent, @memory_bytes, @processes, @created_by, @now, @now)
+INSERT INTO hosting_accounts (name, node_id, cpu_percent, memory_bytes, processes, disk_bytes, created_by, created_at, updated_at)
+VALUES (@name, @node_id, @cpu_percent, @memory_bytes, @processes, @disk_bytes, @created_by, @now, @now)
 RETURNING *;
 
 -- name: GetHostingAccount :one
 SELECT * FROM hosting_accounts WHERE id = @id;
 
 -- name: ListHostingAccounts :many
-SELECT a.id, a.name, a.uid, a.node_id, a.generation, a.cpu_percent, a.memory_bytes, a.processes,
+SELECT a.id, a.name, a.uid, a.node_id, a.generation, a.cpu_percent, a.memory_bytes, a.processes, a.disk_bytes,
     a.created_at, a.updated_at, a.removed_at, a.leaving_since, a.removal_problem, a.held,
     EXISTS (SELECT 1 FROM restores r WHERE r.account_id = a.id AND r.state IN ('waiting', 'running')) AS restoring,
     n.name AS node_name, n.removed_at AS node_removed_at,
@@ -19,16 +19,26 @@ SELECT a.id, a.name, a.uid, a.node_id, a.generation, a.cpu_percent, a.memory_byt
     COALESCE(o.observed_generation, 0)::bigint AS observed_generation,
     COALESCE(o.state, '')::text AS state,
     COALESCE(o.reason, '')::text AS reason,
-    COALESCE(o.message, '')::text AS message
+    COALESCE(o.message, '')::text AS message,
+    q.report AS quotas_report,
+    -- -1 where it was not measured.
+    COALESCE(m.at, 'epoch')::timestamptz AS measured_at, COALESCE(m.disk_used, -1)::bigint AS disk_used,
+    COALESCE(m.files, 0)::bigint AS files, COALESCE(m.files_limit, 0)::bigint AS files_limit
 FROM hosting_accounts a
 JOIN nodes n ON n.id = a.node_id
 LEFT JOIN node_objects o ON o.node_id = a.node_id AND o.kind = 'account' AND o.object_id = a.id
+LEFT JOIN node_objects q ON q.node_id = a.node_id AND q.kind = 'quotas' AND q.object_id = a.node_id
+LEFT JOIN LATERAL (
+    -- The last minute that was measured.
+    SELECT s.at, s.disk_used, s.files, s.files_limit FROM project_samples s
+    WHERE s.account_id = a.id AND s.minutes = 1 ORDER BY s.at DESC LIMIT 1
+) m ON true
 WHERE a.deleted_at IS NULL AND (@id::uuid = '00000000-0000-0000-0000-000000000000' OR a.id = @id)
 ORDER BY a.name;
 
 -- name: UpdateHostingAccountLimits :one
 UPDATE hosting_accounts
-SET cpu_percent = @cpu_percent, memory_bytes = @memory_bytes, processes = @processes,
+SET cpu_percent = @cpu_percent, memory_bytes = @memory_bytes, processes = @processes, disk_bytes = @disk_bytes,
     generation = generation + 1, updated_at = @now
 WHERE id = @id AND removed_at IS NULL
 RETURNING *;
@@ -48,11 +58,12 @@ WHERE id = @id AND removed_at IS NOT NULL AND deleted_at IS NULL;
 -- name: WebServers :many
 -- Servers that can take new accounts, with how many they have and their
 -- facts.
-SELECT n.id, n.name, n.last_seen_at, n.enrolled_at, n.facts, count(a.id)::integer AS accounts
+SELECT n.id, n.name, n.last_seen_at, n.enrolled_at, n.facts, q.report AS quotas_report, count(a.id)::integer AS accounts
 FROM nodes n
 LEFT JOIN hosting_accounts a ON a.node_id = n.id AND a.deleted_at IS NULL
+LEFT JOIN node_objects q ON q.node_id = n.id AND q.kind = 'quotas' AND q.object_id = n.id
 WHERE n.removed_at IS NULL AND 'web' = ANY (n.roles)
-GROUP BY n.id
+GROUP BY n.id, q.report
 ORDER BY n.enrolled_at;
 
 -- name: BumpHostingAccount :exec

@@ -53,6 +53,11 @@ const (
 	MinProcesses     = 10
 	MaxProcesses     = 10000
 	DefaultProcesses = 100
+
+	// Less has too few files for most sites, as one goes with each 16 KiB. No
+	// limit is 0, and the default.
+	MinDiskBytes = 256 * MiB
+	MaxDiskBytes = 1 << 50
 )
 
 var nameRE = regexp.MustCompile(`^[a-z][a-z0-9]{2,15}$`)

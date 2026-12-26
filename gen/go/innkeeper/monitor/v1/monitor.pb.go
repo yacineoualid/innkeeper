@@ -887,8 +887,10 @@ type ProjectPoint struct {
 	MemoryBytes uint64  `protobuf:"varint,3,opt,name=memory_bytes,json=memoryBytes,proto3" json:"memory_bytes,omitempty"`
 	Processes   uint32  `protobuf:"varint,4,opt,name=processes,proto3" json:"processes,omitempty"`
 	// Bytes a second.
-	DiskRead      uint64 `protobuf:"varint,5,opt,name=disk_read,json=diskRead,proto3" json:"disk_read,omitempty"`
-	DiskWritten   uint64 `protobuf:"varint,6,opt,name=disk_written,json=diskWritten,proto3" json:"disk_written,omitempty"`
+	DiskRead    uint64 `protobuf:"varint,5,opt,name=disk_read,json=diskRead,proto3" json:"disk_read,omitempty"`
+	DiskWritten uint64 `protobuf:"varint,6,opt,name=disk_written,json=diskWritten,proto3" json:"disk_written,omitempty"`
+	// Space on the disk, in bytes. Unset where the server has no disk quotas.
+	DiskUsed      *uint64 `protobuf:"varint,7,opt,name=disk_used,json=diskUsed,proto3,oneof" json:"disk_used,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -961,6 +963,13 @@ func (x *ProjectPoint) GetDiskRead() uint64 {
 func (x *ProjectPoint) GetDiskWritten() uint64 {
 	if x != nil {
 		return x.DiskWritten
+	}
+	return 0
+}
+
+func (x *ProjectPoint) GetDiskUsed() uint64 {
+	if x != nil && x.DiskUsed != nil {
+		return *x.DiskUsed
 	}
 	return 0
 }
@@ -1827,14 +1836,17 @@ const file_innkeeper_monitor_v1_monitor_proto_rawDesc = "" +
 	"\x05range\x18\x02 \x01(\x0e2\x1f.innkeeper.monitor.v1.TimeRangeR\x05range\"\x8d\x01\n" +
 	"\x19GetProjectMetricsResponse\x124\n" +
 	"\x06window\x18\x01 \x01(\v2\x1c.innkeeper.monitor.v1.WindowR\x06window\x12:\n" +
-	"\x06points\x18\x02 \x03(\v2\".innkeeper.monitor.v1.ProjectPointR\x06points\"\xcf\x01\n" +
+	"\x06points\x18\x02 \x03(\v2\".innkeeper.monitor.v1.ProjectPointR\x06points\"\xff\x01\n" +
 	"\fProjectPoint\x12*\n" +
 	"\x02at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\x12\x12\n" +
 	"\x04cpus\x18\x02 \x01(\x01R\x04cpus\x12!\n" +
 	"\fmemory_bytes\x18\x03 \x01(\x04R\vmemoryBytes\x12\x1c\n" +
 	"\tprocesses\x18\x04 \x01(\rR\tprocesses\x12\x1b\n" +
 	"\tdisk_read\x18\x05 \x01(\x04R\bdiskRead\x12!\n" +
-	"\fdisk_written\x18\x06 \x01(\x04R\vdiskWritten\"n\n" +
+	"\fdisk_written\x18\x06 \x01(\x04R\vdiskWritten\x12 \n" +
+	"\tdisk_used\x18\a \x01(\x04H\x00R\bdiskUsed\x88\x01\x01B\f\n" +
+	"\n" +
+	"_disk_used\"n\n" +
 	"\x16ListSiteTrafficRequest\x12\x1d\n" +
 	"\n" +
 	"account_id\x18\x01 \x01(\tR\taccountId\x125\n" +
@@ -2023,6 +2035,7 @@ func file_innkeeper_monitor_v1_monitor_proto_init() {
 	if File_innkeeper_monitor_v1_monitor_proto != nil {
 		return
 	}
+	file_innkeeper_monitor_v1_monitor_proto_msgTypes[10].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
