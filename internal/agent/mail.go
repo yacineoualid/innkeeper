@@ -74,10 +74,19 @@ func newMail() *mail {
 	if b, err := os.ReadFile("/etc/os-release"); err == nil {
 		o = parseOSRelease(string(b))
 	}
-	return &mail{
+	m := &mail{
 		server: mailserver.New(mailserver.OS{ID: o.ID, IDLike: o.IDLike, VersionID: o.VersionID}, webstack.ExecRunner{}),
 		look:   newLookout(spamfilter.New(spamfilter.OS{ID: o.ID, IDLike: o.IDLike, VersionID: o.VersionID, Codename: o.VersionCodename}, webstack.ExecRunner{}), slog.Default()),
 		log:    slog.Default(), now: time.Now, uses: map[string]*agentv1.MailDomainReport{},
+	}
+	m.look.changed = m.again
+	return m
+}
+
+// again has the mail server reconciled again, as there is something new to report.
+func (m *mail) again() {
+	for _, o := range m.desired(post.ServerKind) {
+		m.requeue(post.ServerKind, o.GetId())
 	}
 }
 
@@ -286,11 +295,6 @@ func (m *mail) count(obj *agentv1.DesiredObject) *agentv1.MailDomainReport {
 // put away long ago.
 func (m *mail) background(ctx context.Context) {
 	if m.look != nil {
-		m.look.changed = func() {
-			for _, o := range m.desired(post.ServerKind) {
-				m.requeue(post.ServerKind, o.GetId())
-			}
-		}
 		go m.look.run(ctx)
 	}
 	var counted, purged time.Time

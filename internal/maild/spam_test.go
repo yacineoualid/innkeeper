@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -52,6 +53,18 @@ func (r *rspamd) ServeHTTP(w http.ResponseWriter, q *http.Request) {
 		}
 	}
 	_, _ = io.WriteString(w, said)
+}
+
+func (r *rspamd) count() int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return len(r.asked)
+}
+
+func (r *rspamd) stop() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.down = true
 }
 
 func (r *rspamd) last() (*http.Request, string) {
@@ -157,17 +170,17 @@ func TestIncoming(t *testing.T) {
 	}
 
 	// What it does not look at.
-	before := len(r.asked)
+	before := r.count()
 	large := message("x@far.example", clear) + strings.Repeat("x\n", 100)
-	r.down = true
+	r.stop()
 	if got := p.send(sent{client, "", "x@far.example", to("anna"), large}); !strings.HasPrefix(got, "<x@far") || strings.Contains(got, HeaderSpam) {
 		t.Errorf("without Rspamd: %.100q", got)
 	}
-	if len(r.asked) != before+1 {
-		t.Errorf("Rspamd was asked %d times", len(r.asked)-before)
+	if r.count() != before+1 {
+		t.Errorf("Rspamd was asked %d times", r.count()-before)
 	}
 	p.send(sent{client, "anna@shop.example", "anna@shop.example", []string{"x@far.example"}, "From: anna@shop.example\n\nhi\n"})
-	if len(r.asked) != before+1 {
+	if r.count() != before+1 {
 		t.Error("Rspamd looks at what goes out")
 	}
 }
@@ -230,10 +243,10 @@ func TestLearn(t *testing.T) {
 	w := world("")
 	w.Look = true
 	r, j := startRspamd(t)
-	uid := uint32(0)
+	var uid atomic.Uint32
 	l := &learner{
 		known: filterOf(t, w).known, judge: j, taught: &limits{most: 2, within: 24 * time.Hour},
-		peer: func(net.Conn) (uint32, error) { return uid, nil }, log: slog.New(slog.DiscardHandler),
+		peer: func(net.Conn) (uint32, error) { return uid.Load(), nil }, log: slog.New(slog.DiscardHandler),
 	}
 	socket := filepath.Join(t.TempDir(), "l")
 	ln, err := net.Listen("unix", socket)
@@ -241,9 +254,9 @@ func TestLearn(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = ln.Close() })
+	said := &lastLine{}
+	l.log = slog.New(slog.NewTextHandler(said, nil))
 	go func() { _ = serveLearner(t.Context(), ln, l) }()
-	said := ""
-	l.log = slog.New(slog.NewTextHandler(writes(func(b []byte) { said = string(b) }), nil))
 	// As Dovecot does.
 	say := func(kind, box, text string) string {
 		t.Helper()
@@ -260,9 +273,11 @@ func TestLearn(t *testing.T) {
 		}
 		return string(b)
 	}
-	if uid, err = post.UserID(100000); err != nil {
+	mail, err := post.UserID(100000)
+	if err != nil {
 		t.Fatal(err)
 	}
+	uid.Store(mail)
 	if got := say("spam", "anna@shop.example", "Subject: x\r\n\r\nhi\r\n"); got != "+\n" {
 		t.Error(got)
 	}
@@ -275,10 +290,10 @@ func TestLearn(t *testing.T) {
 	if q, _ := r.last(); q.URL.Path != "/learnham" {
 		t.Errorf("a good one is learned by %s", q.URL.Path)
 	}
-	asked := len(r.asked)
+	asked := r.count()
 	refused := func(what, kind, box, text, answer, why string) {
 		t.Helper()
-		if got := say(kind, box, text); got != answer || !strings.Contains(said, why) || len(r.asked) != asked {
+		if got := say(kind, box, text); got != answer || !strings.Contains(said.String(), why) || r.count() != asked {
 			t.Errorf("%s: %q, and %s", what, got, said)
 		}
 	}
@@ -288,17 +303,30 @@ func TestLearn(t *testing.T) {
 	refused("neither spam nor good", "both", "anna@shop.example", "x", "-\n", "it is spam or good")
 	refused("nothing", "spam", "o'neil@shop.example", "", "+\n", "or empty")
 	refused("too much", "spam", strings.Repeat("x", maxHead), "", "-\n", "says too much")
-	uid = 100000
+	uid.Store(100000)
 	refused("the project's own user", "spam", "o'neil@shop.example", "x", "+\n", "not the mailbox of")
-	r.down = true
-	if uid, err = post.UserID(100000); err != nil {
-		t.Fatal(err)
-	}
+	r.stop()
+	uid.Store(mail)
 	if got := say("spam", "o'neil@shop.example", "x"); got != "-\n" {
 		t.Errorf("without Rspamd: %q", got)
 	}
 }
 
-type writes func([]byte)
+// lastLine keeps the last line of a log.
+type lastLine struct {
+	mu   sync.Mutex
+	text string
+}
 
-func (w writes) Write(b []byte) (int, error) { w(b); return len(b), nil }
+func (l *lastLine) Write(b []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.text = string(b)
+	return len(b), nil
+}
+
+func (l *lastLine) String() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.text
+}
