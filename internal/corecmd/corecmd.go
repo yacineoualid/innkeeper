@@ -415,6 +415,7 @@ func openIdentity(ctx context.Context, o options, log *slog.Logger) (*store.Stor
 // what they know of a database that was put back.
 type services struct {
 	ai      *ai.Service
+	inside  *core.Inside
 	advice  *advice.Service
 	jobs    *jobs.Runner
 	nodes   *nodes.Service
@@ -550,13 +551,19 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 			return texts, err
 		},
 	}, log)
-	aiSvc := ai.New(st, ai.Config{
+	inside := &core.Inside{}
+	aiSvc, err := ai.New(st, ai.Config{
+		Call: inside.Call,
 		Answers: func(ctx context.Context, q *db.Queries) (*setupv1.AISettings, string, error) {
 			return setup.AI(ctx, q, keyring)
 		},
 	}, log)
+	if err != nil {
+		return nil, err
+	}
 	return &services{
 		ai:     aiSvc,
+		inside: inside,
 		advice: adviceSvc,
 		jobs:   runner, nodes: nodeSvc, hosting: hostingSvc, backups: backupSvc, setup: setupSvc, monitor: monitorSvc, firewall: firewallSvc, guard: guardSvc, quota: quotaSvc, updates: updateSvc,
 		access: accessSvc, customers: customerSvc, backIn: backInSvc, notices: noticeSvc,
@@ -639,6 +646,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 			svc.Register(server, all.setup)
 			all.register(server, st, log)
 		},
+		Inside:       all.inside,
 		Interceptors: []connect.ServerInterceptor{all.guard.Interceptor(identity.WrongCredential), all.updates.Interceptor()},
 	}, log)
 	if err != nil {

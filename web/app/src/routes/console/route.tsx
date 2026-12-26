@@ -7,8 +7,9 @@ import { GoHome } from "../../components/Home.tsx";
 import { SignedIn } from "../../components/SignedIn.tsx";
 import { StepUpProvider } from "../../components/StepUp.tsx";
 import { UserMenu } from "../../components/UserMenu.tsx";
+import { useAi } from "../../lib/ai.ts";
 import { consoleNav } from "../../lib/nav.ts";
-import { can, isStaff, Permission } from "../../lib/session.ts";
+import { can, isStaff, Permission, useCurrentUser } from "../../lib/session.ts";
 import { useInstallation } from "../../lib/setup.ts";
 
 export const Route = createFileRoute("/console")({ component: ConsoleLayout });
@@ -17,6 +18,7 @@ export const Route = createFileRoute("/console")({ component: ConsoleLayout });
 function ConsoleLayout() {
   const installation = useInstallation();
   const path = useLocation({ select: (l) => l.pathname });
+  const ai = useAi(useCurrentUser().data);
   return (
     <SignedIn area="/console">
       {(me) =>
@@ -26,7 +28,7 @@ function ConsoleLayout() {
           <StepUpProvider>
             <AreaShell
               area="Admin console"
-              nav={consoleNav(me, installation.data)}
+              nav={consoleNav(me, installation.data, ai?.ready)}
               account={<UserMenu user={me.user} accountPage="/console/account" />}
             >
               {installation.data &&

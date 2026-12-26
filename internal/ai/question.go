@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
@@ -42,6 +43,13 @@ type talk struct {
 	tools    []llm.Tool
 	form     map[string]any
 	messages []llm.Message
+
+	// seen are the names of things by their ID.
+	seen names
+	// at is when somebody last asked in it, and busy that a question goes on. The service's
+	// mutex guards both.
+	at   time.Time
+	busy bool
 }
 
 // newTalk begins one with the model that is chosen.
@@ -62,7 +70,7 @@ func (s *Service) newTalk(ctx context.Context) (*talk, error) {
 		return nil, err
 	}
 	c.set.Provider = int32(c.provider.GetProvider())
-	return &talk{id: uuid.New(), user: who.UserID, own: c.own(), set: c.set, provider: p, hider: hide.New(!c.set.SendPeople, c.key)}, nil
+	return &talk{id: uuid.New(), user: who.UserID, own: c.own(), set: c.set, provider: p, hider: hide.New(!c.set.SendPeople, c.key), seen: names{}}, nil
 }
 
 // question is one of a conversation: what is asked, until there is an answer.

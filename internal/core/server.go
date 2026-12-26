@@ -67,6 +67,8 @@ type Config struct {
 	// principal, if any (auth.PrincipalFrom); each handler decides who may
 	// use it. Responses are not cached.
 	Routes map[string]http.Handler
+	// Inside, if set, calls the API from within.
+	Inside *Inside
 }
 
 // Server is the control plane's HTTP server.
@@ -202,6 +204,10 @@ func newHandler(cfg Config, log *slog.Logger) http.Handler {
 	}
 	rpcMux := http.NewServeMux()
 	connecthttp.Mount(rpcMux, rpc)
+	if cfg.Inside != nil {
+		var h http.Handler = rpcMux
+		cfg.Inside.api.Store(&h)
+	}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {

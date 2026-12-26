@@ -31,6 +31,11 @@ service AiService {
   rpc TryAi(TryAiRequest) returns (TryAiResponse) {
     option (innkeeper.options.v1.permission) = "settings.manage";
   }
+  // Ask asks a question. The model may look at things here before it answers, as whoever
+  // asks could, and can change nothing. The answer comes as it is written.
+  rpc Ask(AskRequest) returns (stream AskResponse) {
+    option (innkeeper.options.v1.permission) = "ai.use";
+  }
   // ListQuestions lists what was asked in the last 90 days.
   rpc ListQuestions(ListQuestionsRequest) returns (ListQuestionsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
@@ -106,6 +111,55 @@ message TryAiResponse {
   uint32 milliseconds = 2;
   // What it cost, in millionths of a dollar.
   int64 cost = 3;
+}
+
+message AskRequest {
+  // The conversation that goes on; empty for a new one. One ends after an hour without a
+  // question, when another model is chosen, and when Innkeeper is restarted.
+  string conversation_id = 1;
+  string question = 2;
+}
+
+// AskResponse is a piece of the answer.
+message AskResponse {
+  oneof part {
+    AskBegun begun = 1;
+    // More of the answer's text, in Markdown.
+    string text = 2;
+    AskLooks looks = 3;
+    AskSaw saw = 4;
+    AskEnded ended = 5;
+  }
+}
+
+// AskBegun comes first.
+message AskBegun {
+  string conversation_id = 1;
+  string question_id = 2;
+}
+
+// AskLooks says that the model looks at something.
+message AskLooks {
+  // Names it within the answer.
+  string id = 1;
+  // Such as "The log of shop".
+  string title = 2;
+}
+
+// AskSaw says that it did.
+message AskSaw {
+  string id = 1;
+  // Whether it got to see nothing.
+  bool failed = 2;
+  // What it got to see, or why not.
+  string text = 3;
+}
+
+// AskEnded comes last, with the whole answer there.
+message AskEnded {
+  // What the question cost, and what was spent this month, in millionths of a dollar.
+  int64 cost = 1;
+  int64 spent = 2;
 }
 
 // QuestionKind is what somebody clicked.

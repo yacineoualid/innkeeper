@@ -65,7 +65,7 @@ func newHarness(t *testing.T) *harness {
 		provider: &setupv1.AISettings{Provider: setupv1.AiProvider_AI_PROVIDER_MISTRAL}, key: "the-provider's-key", models: []llm.Model{{ID: "large", Name: "Large"}, {ID: "small"}},
 	}
 	h.says("Hello.", llm.Usage{In: 1000, Out: 100})
-	h.svc = New(h.st, Config{
+	svc, err := New(h.st, Config{
 		Now:     func() time.Time { return h.now },
 		Answers: func(context.Context, *db.Queries) (*setupv1.AISettings, string, error) { return h.provider, h.key, nil },
 		Provider: func(c llm.Config) (llm.Provider, error) {
@@ -73,6 +73,10 @@ func newHarness(t *testing.T) *harness {
 			return h, nil
 		},
 	}, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.svc = svc
 	h.user, h.ctx = h.person("ada@example.com", "Ada")
 	return h
 }

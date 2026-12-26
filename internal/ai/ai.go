@@ -49,6 +49,10 @@ type Config struct {
 	Now func() time.Time
 	// Answers returns the provider in the settings, and its key.
 	Answers func(ctx context.Context, q *db.Queries) (*setupv1.AISettings, string, error)
+	// Call calls a method of Innkeeper's own API, such as
+	// "innkeeper.node.v1.NodeService/ListNodes", as whoever makes the call that ctx is of
+	// (core.Inside).
+	Call func(ctx context.Context, method string, request []byte) ([]byte, error)
 	// Provider makes one; nil means llm.New.
 	Provider func(llm.Config) (llm.Provider, error)
 }
@@ -66,19 +70,26 @@ type Service struct {
 	// about their models.
 	made     llm.Provider
 	madeFrom llm.Config
+	// talks are the conversations that can go on.
+	talks map[uuid.UUID]*talk
+	tools []llm.Tool
 }
 
 var _ aiv1connect.AiServiceHandler = (*Service)(nil)
 
 // New returns the service.
-func New(st *store.Store, cfg Config, log *slog.Logger) *Service {
+func New(st *store.Store, cfg Config, log *slog.Logger) (*Service, error) {
 	if cfg.Now == nil {
 		cfg.Now = time.Now
 	}
 	if cfg.Provider == nil {
 		cfg.Provider = llm.New
 	}
-	return &Service{store: st, cfg: cfg, log: log, asking: map[uuid.UUID]int{}}
+	tools, err := tools()
+	if err != nil {
+		return nil, fmt.Errorf("what the assistant can look at: %w", err)
+	}
+	return &Service{store: st, cfg: cfg, log: log, asking: map[uuid.UUID]int{}, talks: map[uuid.UUID]*talk{}, tools: tools}, nil
 }
 
 // Register adds the service to a server.

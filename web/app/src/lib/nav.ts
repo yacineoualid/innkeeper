@@ -12,11 +12,14 @@ import { Feature } from "./setup.ts";
 export function consoleNav(
   me: GetCurrentUserResponse | undefined,
   installation: GetInstallationResponse | undefined,
+  /** Whether there is a language model to ask. Without one, there is no word of it. */
+  ai = false,
 ): NavItem[] {
   const has = (feature: string) => installation?.features.includes(feature) ?? false;
   const settingUp = installation !== undefined && !installation.setupFinished;
   return [
     { label: "Overview", to: "/console" },
+    ...(ai ? [{ label: "Ask", to: "/console/ask" }] : []),
     ...(settingUp && can(me, Permission.SettingsManage)
       ? [{ label: "Finish setup", to: "/console/setup" }]
       : []),
