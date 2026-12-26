@@ -18,6 +18,7 @@ import (
 	"github.com/caddyserver/caddy/v2/modules/caddytls"
 
 	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
+	"github.com/yacineoualid/innkeeper/internal/sockowner"
 )
 
 func init() {
@@ -68,7 +69,7 @@ func (h *Handler) Provision(ctx caddy.Context) error {
 		return err
 	}
 	if h.owner == nil {
-		h.owner = connOwner
+		h.owner = sockowner.Of
 	}
 	h.app, err = app(ctx)
 	return err
@@ -262,7 +263,7 @@ func (t *Transport) Provision(ctx caddy.Context) error {
 		return err
 	}
 	if t.owner == nil {
-		t.owner = connOwner
+		t.owner = sockowner.Of
 	}
 	t.pools = new(sync.Map)
 	dial := t.Transport.DialContext
