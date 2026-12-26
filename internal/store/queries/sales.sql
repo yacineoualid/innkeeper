@@ -5,6 +5,9 @@
 -- There is one for now.
 SELECT * FROM sellers ORDER BY created_at, id LIMIT 1;
 
+-- name: LockSeller :one
+SELECT * FROM sellers WHERE id = @id FOR UPDATE;
+
 -- name: InsertSeller :one
 INSERT INTO sellers (legal_name, trade_name, address_lines, postcode, city, region, country, email, phone, tax_number, registration,
     bank_holder, bank_number, bank_code, bank_name, currency, created_at, updated_at)

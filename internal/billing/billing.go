@@ -1,0 +1,127 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+// Package billing writes bills and credit notes, and keeps customers' accounts (ADR-0047).
+// What moves goes through internal/ledger. Whoever changes a customer's account holds the
+// customer's row until the transaction ends, so that two payments at once, or a payment and
+// a credit note, come one after the other.
+package billing
+
+import (
+	"context"
+	"log/slog"
+	"time"
+
+	"connectrpc.com/connect/v2"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/billing/v1/billingv1connect"
+	salesv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1"
+	"github.com/yacineoualid/innkeeper/internal/money"
+	"github.com/yacineoualid/innkeeper/internal/sales/form"
+	"github.com/yacineoualid/innkeeper/internal/store"
+	"github.com/yacineoualid/innkeeper/internal/store/db"
+)
+
+// Config configures the service.
+type Config struct {
+	// Now is the clock; nil means time.Now.
+	Now func() time.Time
+	// Issued has a bill or a credit note sent to the customer, once the transaction is done;
+	// nil for nothing.
+	Issued func(ctx context.Context, tx pgx.Tx, id uuid.UUID) error
+}
+
+// Service answers the methods of the contract innkeeper.billing.v1.
+type Service struct {
+	store *store.Store
+	cfg   Config
+	log   *slog.Logger
+}
+
+var (
+	_ billingv1connect.InvoiceServiceHandler         = (*Service)(nil)
+	_ billingv1connect.PaymentServiceHandler         = (*Service)(nil)
+	_ billingv1connect.BillingSettingsServiceHandler = (*Service)(nil)
+)
+
+// New returns the service.
+func New(st *store.Store, cfg Config, log *slog.Logger) *Service {
+	if cfg.Now == nil {
+		cfg.Now = time.Now
+	}
+	if cfg.Issued == nil {
+		cfg.Issued = func(context.Context, pgx.Tx, uuid.UUID) error { return nil }
+	}
+	return &Service{store: st, cfg: cfg, log: log}
+}
+
+// Register adds the services to the web API's server.
+func (s *Service) Register(server *connect.Server) {
+	billingv1connect.RegisterInvoiceServiceHandler(server, s)
+	billingv1connect.RegisterPaymentServiceHandler(server, s)
+	billingv1connect.RegisterBillingSettingsServiceHandler(server, s)
+}
+
+var (
+	errNoCustomer = connect.NewError(connect.CodeNotFound, "no customer has this ID")
+	errNoInvoice  = connect.NewError(connect.CodeNotFound, "this customer has no such bill")
+)
+
+func (s *Service) fail(ctx context.Context, doing string, err error) error {
+	return form.Fail(ctx, s.log, doing, err)
+}
+
+// now is the time as the database keeps it.
+func (s *Service) now() time.Time { return s.cfg.Now().UTC().Truncate(time.Microsecond) }
+
+// lock holds a customer for whoever changes their account.
+func lock(ctx context.Context, q *db.Queries, id uuid.UUID) (db.Organization, error) {
+	if err := form.KeepOpen(ctx, q); err != nil {
+		return db.Organization{}, err
+	}
+	c, err := q.LockCustomer(ctx, id)
+	if store.IsNotFound(err) {
+		return c, errNoCustomer
+	}
+	return c, err
+}
+
+// ids reads the IDs of a customer and of something of theirs.
+func ids(customer, part string, none error) (uuid.UUID, uuid.UUID, error) {
+	c, err := uuid.Parse(customer)
+	if err != nil {
+		return c, c, errNoCustomer
+	}
+	p, err := uuid.Parse(part)
+	if err != nil {
+		return c, p, none
+	}
+	return c, p, nil
+}
+
+func units(n int64, currency string) *salesv1.Money { return form.Message(n, currency) }
+
+// amount is one that the database has, whose currency is good.
+func amount(n int64, currency string) money.Amount {
+	a, err := money.New(n, currency)
+	if err != nil {
+		panic(err) // the database has currencies that were checked
+	}
+	return a
+}
+
+func neg(a money.Amount) money.Amount { return amount(-a.Units(), a.Currency()) }
+
+func least(a, b int64) int64 {
+	if a < b {
+		return a
+	}
+	return b
+}
+
+// day is the day of a time, at midnight in UTC.
+func day(t time.Time) time.Time {
+	t = t.UTC()
+	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
+}

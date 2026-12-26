@@ -135,7 +135,7 @@ func (s *Service) ListTerms(ctx context.Context, _ *salesv1.ListTermsRequest) (*
 
 // publish adds a version to a text, and has the customers' owners know.
 func (s *Service) publish(ctx context.Context, tx pgx.Tx, q *db.Queries, by caller, t db.Term, v version, now time.Time) error {
-	made, err := q.InsertTermVersion(ctx, db.InsertTermVersionParams{TermsID: t.ID, Body: v.body, HoldsFrom: v.from, Asks: v.asks, Now: now, By: &by.user})
+	made, err := q.InsertTermVersion(ctx, db.InsertTermVersionParams{TermsID: t.ID, Body: v.body, HoldsFrom: v.from, Asks: v.asks, Now: now, By: &by.User})
 	if err != nil {
 		return err
 	}
@@ -441,8 +441,8 @@ func (s *Service) Agree(ctx context.Context, req *salesv1.AgreeRequest) (*salesv
 			row := db.InsertAgreementParams{
 				VersionID: uuid.MustParse(id), CustomerID: customer, UserID: &p.UserID, CustomerName: org.Name, UserName: p.Name, UserEmail: p.Email, Now: now,
 			}
-			if by.ip.IsValid() {
-				row.Ip = &by.ip
+			if by.IP.IsValid() {
+				row.Ip = &by.IP
 			}
 			if _, err := q.InsertAgreement(ctx, row); err != nil {
 				return err

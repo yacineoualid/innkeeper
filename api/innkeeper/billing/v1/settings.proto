@@ -1,0 +1,71 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.billing.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+
+// BillingSettingsService is about how bills are numbered, and what stands on all of them.
+service BillingSettingsService {
+  rpc ReadBillingSettings(ReadBillingSettingsRequest) returns (ReadBillingSettingsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "sales.read";
+  }
+  // SaveBillingSettings replaces them. FailedPrecondition for a next number that is not
+  // above all that were given with the same words before it.
+  rpc SaveBillingSettings(SaveBillingSettingsRequest) returns (SaveBillingSettingsResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+}
+
+// NumberSeries is how papers of a kind are numbered: one after the other, without a gap.
+message NumberSeries {
+  // Before the number, such as "INV-". With {year} in it, the numbers begin at one again
+  // each year.
+  string prefix = 1;
+  // How many digits the number has at least.
+  uint32 digits = 2;
+  uint64 next = 3;
+  // What the next one will be, such as "INV-2027-0001". Ignored in requests.
+  string example = 4;
+}
+
+message BillingSettings {
+  NumberSeries invoices = 1;
+  NumberSeries credit_notes = 2;
+  // How many days customers have to pay, 0 to 180.
+  uint32 due_days = 3;
+  // What stands at the end of each bill, up to 1,000 characters.
+  string footer = 4;
+  google.protobuf.Timestamp updated_at = 5;
+}
+
+message ReadBillingSettingsRequest {}
+
+message ReadBillingSettingsResponse {
+  BillingSettings settings = 1;
+  // What the seller's country asks of bills beyond what is on them. Unset for none that
+  // Innkeeper knows of.
+  CountryRule rule = 2;
+}
+
+// CountryRule is what a host should know before the first bill.
+message CountryRule {
+  // ISO 3166-1 alpha-2.
+  string country = 1;
+  // These bills can be used there. Otherwise another program has to write some or all.
+  bool enough = 2;
+  string text = 3;
+  // Where to read more.
+  string source = 4;
+}
+
+message SaveBillingSettingsRequest {
+  BillingSettings settings = 1;
+}
+
+message SaveBillingSettingsResponse {
+  BillingSettings settings = 1;
+}

@@ -50,6 +50,7 @@ The business side: a shop, invoices, taxes and a support desk. Then moving accou
 | [Plans](docs/admin/plans.md) | What a project may have and use: three plans to begin with, exceptions, and what happens when a limit is reached |
 | [Products and prices](docs/admin/products-and-prices.md) | What you sell and as whom: products, prices in each currency, what a customer has, and your terms with who agreed to them |
 | [Taxes](docs/admin/taxes.md) | How you stand with the tax office, who pays which tax, what a price with tax means abroad, and your own rates |
+| [Bills and payments](docs/admin/bills.md) | Whether your country allows these bills, numbers, writing and taking back bills, payments and credit |
 | [Staff and roles](docs/admin/staff-and-roles.md) | Inviting staff, roles, passkeys and sessions, account recovery and the audit log |
 | [Projects and hosting accounts](docs/admin/hosting-accounts.md) | Projects, their limits and their sites, and what each state means |
 | [App catalogue](docs/admin/app-catalogue.md) and [WordPress](docs/admin/wordpress.md) | Apps that Innkeeper sets up for you; signing in to WordPress, updating and moving it |

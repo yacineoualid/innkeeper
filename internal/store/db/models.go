@@ -189,6 +189,13 @@ type Ban struct {
 	LiftedAt *time.Time
 }
 
+type BillingSetting struct {
+	SellerID  uuid.UUID
+	DueDays   int32
+	Footer    string
+	UpdatedAt time.Time
+}
+
 type Buyer struct {
 	CustomerID    uuid.UUID
 	Firm          bool
@@ -420,6 +427,67 @@ type Invitation struct {
 	EmailProblem   string
 }
 
+type Invoice struct {
+	ID           uuid.UUID
+	SellerID     uuid.UUID
+	CustomerID   *uuid.UUID
+	Kind         string
+	CorrectsID   *uuid.UUID
+	Number       *string
+	IssuedAt     *time.Time
+	DueAt        *time.Time
+	Currency     string
+	Net          int64
+	Tax          int64
+	Gross        int64
+	Language     string
+	Reference    string
+	Note         string
+	Parties      []byte
+	BuyerCountry string
+	BuyerFirm    bool
+	CreatedAt    time.Time
+	CreatedBy    *uuid.UUID
+	UpdatedAt    time.Time
+}
+
+type InvoiceLine struct {
+	InvoiceID      uuid.UUID
+	Position       int32
+	Description    string
+	Quantity       int32
+	Price          int64
+	TaxIncluded    bool
+	ByHand         bool
+	Net            int64
+	TaxPosition    int32
+	PeriodFrom     *time.Time
+	PeriodTo       *time.Time
+	SubscriptionID *uuid.UUID
+	CreditsLine    pgtype.Int4
+}
+
+type InvoiceSeries struct {
+	SellerID  uuid.UUID
+	Kind      string
+	Prefix    string
+	Digits    int32
+	Next      int64
+	Year      int32
+	UpdatedAt time.Time
+}
+
+type InvoiceTax struct {
+	InvoiceID uuid.UUID
+	Position  int32
+	Kind      string
+	Country   string
+	Name      string
+	Rate      int32
+	Net       int64
+	Tax       int64
+}
+
 type JoinToken struct {
 	ID          uuid.UUID
 	TokenHash   []byte
@@ -430,6 +498,28 @@ type JoinToken struct {
 	UsedAt      *time.Time
 	NodeID      *uuid.UUID
 	CancelledAt *time.Time
+}
+
+type LedgerEntry struct {
+	ID         int64
+	MovementID uuid.UUID
+	Account    string
+	CustomerID *uuid.UUID
+	InvoiceID  *uuid.UUID
+	Currency   string
+	Amount     int64
+}
+
+type LedgerMovement struct {
+	ID         uuid.UUID
+	Key        string
+	Kind       string
+	CustomerID *uuid.UUID
+	HappenedAt time.Time
+	CreatedAt  time.Time
+	CreatedBy  *uuid.UUID
+	Note       string
+	UndoesID   *uuid.UUID
 }
 
 type MailAddress struct {

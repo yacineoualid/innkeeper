@@ -10,6 +10,7 @@ import { type FormEvent, useId, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { checkName, describeLimits, describeState } from "../../lib/hosting.ts";
 import { StepUpCancelled } from "../../lib/stepup.ts";
+import { CustomerAccount } from "../billing/CustomerAccount.tsx";
 import { Looks } from "../people/Looks.tsx";
 import { People } from "../people/People.tsx";
 import { PlanChoice, usePlanChoice } from "../plans/PlanChoice.tsx";
@@ -76,6 +77,7 @@ export function CustomerPage({
         onChange={refetch}
       />
       <CustomerProducts customer={customer} />
+      <CustomerAccount customer={customer} />
       <CustomerBuyer customer={customer} />
       <CustomerTerms customer={customer} />
       <Places customer={customer} canManage={canManage} />
