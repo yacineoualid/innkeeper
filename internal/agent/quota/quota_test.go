@@ -373,7 +373,8 @@ func TestScript(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(dir, "modprobe"), []byte("#!/bin/sh\n"+answer+"\n"), 0o700); err != nil { //nolint:gosec // it must be executable
 			t.Fatal(err)
 		}
-		script := strings.NewReplacer("/dev/kmsg", filepath.Join(dir, "kmsg"), "/run/innkeeper-quota", said).Replace(fit(want, "ik_fit '"+disk+"'\nexit 0\n"))
+		// The file is no disk, but is to be handled as one.
+		script := strings.NewReplacer("/dev/kmsg", filepath.Join(dir, "kmsg"), "/run/innkeeper-quota", said, "[ -b ", "[ -e ").Replace(fit(want, "ik_fit '"+disk+"'\nexit 0\n"))
 		cmd := exec.Command("sh", "-c", script) //nolint:gosec // the script that is tested
 		cmd.Env = append(os.Environ(), "PATH="+dir+":"+os.Getenv("PATH")+":/usr/sbin:/sbin")
 		if out, err := cmd.CombinedOutput(); err != nil || len(out) > 0 {
@@ -386,6 +387,15 @@ func TestScript(t *testing.T) {
 			}
 		}
 		return quotas, strings.TrimSpace(string(b))
+	}
+	// What was asked of udev, which must not read the disk while it is written to.
+	asked := filepath.Join(dir, "asked")
+	if err := os.WriteFile(filepath.Join(dir, "udevadm"), []byte(`#!/bin/sh
+[ "$2" != --help ] || exit 0
+echo "$*" >>"`+asked+`"
+if [ "$1" = lock ]; then shift 3; exec "$@"; fi
+`), 0o700); err != nil { //nolint:gosec // it must be executable
+		t.Fatal(err)
 	}
 	for i, tt := range []struct {
 		want, can, quotas bool
@@ -402,6 +412,12 @@ func TestScript(t *testing.T) {
 		if quotas, says := start(tt.want, tt.can); quotas != tt.quotas || says != tt.says {
 			t.Errorf("%d: wanted %t, can %t: %t, %q", i, tt.want, tt.can, quotas, says)
 		}
+	}
+	b, _ := os.ReadFile(asked) //nolint:gosec // the test's own
+	on := "lock --timeout=30 --device=DISK e2fsck -p DISK\nlock --timeout=30 --device=DISK tune2fs -Q prjquota DISK\ntrigger --action=change DISK\nsettle --timeout=30\n"
+	off := strings.Replace(on, "-Q prjquota", "-O ^quota", 1)
+	if got := strings.ReplaceAll(string(b), disk, "DISK"); got != on+off+on+off {
+		t.Errorf("asked of udev:\n%s", got)
 	}
 	// A file system that is not ext4 is left alone.
 	if err := os.WriteFile(disk, make([]byte, 1<<20), 0o600); err != nil {
