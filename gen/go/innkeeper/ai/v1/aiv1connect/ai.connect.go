@@ -34,6 +34,8 @@ const (
 	AiServiceListModelsProcedure = "/innkeeper.ai.v1.AiService/ListModels"
 	// AiServiceTryAiProcedure is the procedure name of the AiService's TryAi RPC.
 	AiServiceTryAiProcedure = "/innkeeper.ai.v1.AiService/TryAi"
+	// AiServiceAskProcedure is the procedure name of the AiService's Ask RPC.
+	AiServiceAskProcedure = "/innkeeper.ai.v1.AiService/Ask"
 	// AiServiceListQuestionsProcedure is the procedure name of the AiService's ListQuestions RPC.
 	AiServiceListQuestionsProcedure = "/innkeeper.ai.v1.AiService/ListQuestions"
 	// AiServiceReadQuestionProcedure is the procedure name of the AiService's ReadQuestion RPC.
@@ -70,6 +72,13 @@ var (
 			Procedure:  AiServiceTryAiProcedure,
 		}
 	})
+	aiServiceAskSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeServer,
+			Schema:     v1.File_innkeeper_ai_v1_ai_proto.Services().ByName("AiService").Methods().ByName("Ask"),
+			Procedure:  AiServiceAskProcedure,
+		}
+	})
 	aiServiceListQuestionsSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType:       connect.StreamTypeUnary,
@@ -99,6 +108,9 @@ type AiServiceClient interface {
 	ListModels(context.Context, *v1.ListModelsRequest) (*v1.ListModelsResponse, error)
 	// TryAi has the chosen model say hello.
 	TryAi(context.Context, *v1.TryAiRequest) (*v1.TryAiResponse, error)
+	// Ask asks a question. The model may look at things here before it answers, as whoever
+	// asks could, and can change nothing. The answer comes as it is written.
+	Ask(context.Context, *v1.AskRequest) (AiServiceAskClientStream, error)
 	// ListQuestions lists what was asked in the last 90 days.
 	ListQuestions(context.Context, *v1.ListQuestionsRequest) (*v1.ListQuestionsResponse, error)
 	// ReadQuestion returns all that was sent for a question, and all that came back.
@@ -109,6 +121,26 @@ type AiServiceClient interface {
 // service clients may share a single connect.Client.
 func NewAiServiceClient(client *connect.Client) AiServiceClient {
 	return &aiServiceClient{client: client}
+}
+
+// AiServiceAskClientStream is the client stream for the AiService's Ask RPC.
+type AiServiceAskClientStream struct {
+	stream connect.ClientStream
+}
+
+// Receive returns the next response message from the server.
+func (s AiServiceAskClientStream) Receive() (*v1.AskResponse, error) {
+	var res v1.AskResponse
+	if err := s.stream.Receive(&res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+// Close releases the stream's resources. It is idempotent and is typically deferred to clean up a
+// stream abandoned before io.EOF.
+func (s AiServiceAskClientStream) Close() error {
+	return s.stream.Close()
 }
 
 // AiServiceHandler is an implementation of the innkeeper.ai.v1.AiService service.
@@ -122,6 +154,9 @@ type AiServiceHandler interface {
 	ListModels(context.Context, *v1.ListModelsRequest) (*v1.ListModelsResponse, error)
 	// TryAi has the chosen model say hello.
 	TryAi(context.Context, *v1.TryAiRequest) (*v1.TryAiResponse, error)
+	// Ask asks a question. The model may look at things here before it answers, as whoever
+	// asks could, and can change nothing. The answer comes as it is written.
+	Ask(context.Context, *v1.AskRequest, AiServiceAskServerStream) error
 	// ListQuestions lists what was asked in the last 90 days.
 	ListQuestions(context.Context, *v1.ListQuestionsRequest) (*v1.ListQuestionsResponse, error)
 	// ReadQuestion returns all that was sent for a question, and all that came back.
@@ -136,9 +171,25 @@ func RegisterAiServiceHandler(server *connect.Server, svc AiServiceHandler) {
 		connect.Method{Spec: aiServiceSetAiSpec(), Handler: adapter.setAi},
 		connect.Method{Spec: aiServiceListModelsSpec(), Handler: adapter.listModels},
 		connect.Method{Spec: aiServiceTryAiSpec(), Handler: adapter.tryAi},
+		connect.Method{Spec: aiServiceAskSpec(), Handler: adapter.ask},
 		connect.Method{Spec: aiServiceListQuestionsSpec(), Handler: adapter.listQuestions},
 		connect.Method{Spec: aiServiceReadQuestionSpec(), Handler: adapter.readQuestion},
 	)
+}
+
+// AiServiceAskServerStream is the server stream for the AiService's Ask RPC.
+type AiServiceAskServerStream struct {
+	stream connect.ServerStream
+}
+
+// SendHeaders flushes the response headers without a message. The first Send does this implicitly.
+func (s AiServiceAskServerStream) SendHeaders() error {
+	return s.stream.SendHeaders()
+}
+
+// Send sends a response message to the client.
+func (s AiServiceAskServerStream) Send(res *v1.AskResponse) error {
+	return s.stream.Send(res)
 }
 
 // UnimplementedAiServiceHandler returns CodeUnimplemented from all methods.
@@ -158,6 +209,10 @@ func (UnimplementedAiServiceHandler) ListModels(context.Context, *v1.ListModelsR
 
 func (UnimplementedAiServiceHandler) TryAi(context.Context, *v1.TryAiRequest) (*v1.TryAiResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.ai.v1.AiService.TryAi is not implemented")
+}
+
+func (UnimplementedAiServiceHandler) Ask(context.Context, *v1.AskRequest, AiServiceAskServerStream) error {
+	return connect.NewError(connect.CodeUnimplemented, "innkeeper.ai.v1.AiService.Ask is not implemented")
 }
 
 func (UnimplementedAiServiceHandler) ListQuestions(context.Context, *v1.ListQuestionsRequest) (*v1.ListQuestionsResponse, error) {
@@ -202,6 +257,14 @@ func (c *aiServiceClient) TryAi(ctx context.Context, req *v1.TryAiRequest) (*v1.
 		return nil, err
 	}
 	return &res, nil
+}
+
+func (c *aiServiceClient) Ask(ctx context.Context, req *v1.AskRequest) (AiServiceAskClientStream, error) {
+	stream, err := c.client.CallServerStream(ctx, aiServiceAskSpec(), req)
+	if err != nil {
+		return AiServiceAskClientStream{}, err
+	}
+	return AiServiceAskClientStream{stream: stream}, nil
 }
 
 func (c *aiServiceClient) ListQuestions(ctx context.Context, req *v1.ListQuestionsRequest) (*v1.ListQuestionsResponse, error) {
@@ -268,6 +331,14 @@ func (h aiServiceHandler) tryAi(ctx context.Context, _ connect.Spec, stream conn
 		return err
 	}
 	return stream.Send(res)
+}
+
+func (h aiServiceHandler) ask(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.AskRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	return h.svc.Ask(ctx, &req, AiServiceAskServerStream{stream: stream})
 }
 
 func (h aiServiceHandler) listQuestions(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {

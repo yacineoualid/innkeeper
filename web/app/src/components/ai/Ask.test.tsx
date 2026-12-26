@@ -1,21 +1,24 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import type { MessageInitShape } from "@bufbuild/protobuf";
-import { createRouterTransport } from "@connectrpc/connect";
+import { create, type MessageInitShape } from "@bufbuild/protobuf";
+import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
 import {
   AiProvider,
-  type AiSchema,
+  AiSchema,
   AiService,
+  type AskRequest,
+  AskResponseSchema,
   Exchanged_Kind,
   QuestionKind,
   QuestionState,
   type SetAiRequest,
 } from "@innkeeper/api";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { StepUpProvider } from "../StepUp.tsx";
 import { expectAccessible, renderWithApi } from "../test-utils.tsx";
 import { AiSettingsCard } from "./AiSettingsCard.tsx";
+import { Ask } from "./Ask.tsx";
 import { QuestionsCard } from "./Questions.tsx";
 
 const ready: MessageInitShape<typeof AiSchema> = {
@@ -25,6 +28,112 @@ const ready: MessageInitShape<typeof AiSchema> = {
   spent: 420_000n,
   settings: { inputPrice: 4_000_000n, outputPrice: 20_000_000n, monthlyBudget: 10_000_000n },
 };
+
+type Part = MessageInitShape<typeof AskResponseSchema>["part"];
+
+function renderAsk(answer: (req: AskRequest, signal: AbortSignal) => AsyncIterable<Part>) {
+  const asked: AskRequest[] = [];
+  const transport = createRouterTransport(({ service }) => {
+    service(AiService, {
+      async *ask(req, context) {
+        asked.push(req);
+        for await (const part of answer(req, context.signal)) {
+          yield create(AskResponseSchema, { part });
+        }
+      },
+    });
+  });
+  const view = renderWithApi(<Ask ai={create(AiSchema, ready)} />, transport);
+  return { asked, ...view };
+}
+
+const ask = (text: string) => {
+  fireEvent.change(screen.getByLabelText("Question"), { target: { value: text } });
+  fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+};
+
+describe("Ask", () => {
+  it("shows an answer as it is written, and what was looked at", async () => {
+    let go = () => {};
+    const { asked, container } = renderAsk(async function* (req) {
+      yield { case: "begun", value: { conversationId: "c1", questionId: "q1" } };
+      if (req.conversationId) {
+        yield { case: "text", value: "Yes." };
+        yield { case: "ended", value: { cost: 0n, spent: 0n } };
+        return;
+      }
+      yield { case: "looks", value: { id: "l1", title: "The log of shop" } };
+      yield { case: "looks", value: { id: "l2", title: "The servers" } };
+      yield {
+        case: "saw",
+        value: { id: "l1", text: '{"lines":["PHP Fatal error"]}', failed: false },
+      };
+      yield { case: "saw", value: { id: "l2", text: "Your role does not allow it", failed: true } };
+      yield { case: "text", value: "The log says **no memory**.\n\n```\nfree " };
+      await new Promise<void>((resolve) => {
+        go = resolve;
+      });
+      yield { case: "text", value: "-m\n```\nSee [this](https://evil.test/)." };
+      yield { case: "ended", value: { cost: 30_000n, spent: 450_000n } };
+    });
+    await screen.findByLabelText("Question");
+    ask("Why is shop slow?");
+    const turn = await screen.findByRole("article", { name: "Why is shop slow?" });
+    expect(await within(turn).findByText("no memory")).toBeInTheDocument();
+    expect(turn).toHaveAttribute("aria-busy", "true");
+    expect(within(turn).getByText(/Looked at: The log of shop/)).toBeInTheDocument();
+    expect(within(turn).getByText(/Could not look at: The servers/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Ask" })).toBeNull();
+    go();
+    expect(await within(turn).findByText("Answered for $0.03.")).toBeInTheDocument();
+    expect(within(turn).getByText("free -m")).toBeInTheDocument();
+    expect(within(turn).getByText("Read it before you run it.", { exact: false })).toBeVisible();
+    // An answer leads nowhere.
+    expect(within(turn).queryByRole("link")).toBeNull();
+    expect(turn).toHaveTextContent("See this (https://evil.test/).");
+    expect(turn).toHaveTextContent("PHP Fatal error");
+    await expectAccessible(container);
+
+    ask("Is it bad?");
+    await screen.findByText("Yes.");
+    expect(asked.map((a) => [a.conversationId, a.question])).toEqual([
+      ["", "Why is shop slow?"],
+      ["c1", "Is it bad?"],
+    ]);
+    fireEvent.click(await screen.findByRole("button", { name: "Begin a new conversation" }));
+    expect(screen.queryByRole("article")).toBeNull();
+    ask("Again?");
+    await waitFor(() => expect(asked[2]?.conversationId).toBe(""));
+  });
+
+  it("says why there is no answer", async () => {
+    renderAsk(async function* () {
+      yield { case: "begun", value: { conversationId: "c1", questionId: "q1" } };
+      throw new ConnectError("this month's budget for AI is used up", Code.ResourceExhausted);
+    });
+    await screen.findByLabelText("Question");
+    fireEvent.click(screen.getByRole("button", { name: "Is anything wrong right now?" }));
+    const field = screen.getByLabelText("Question");
+    expect(field).toHaveValue("Is anything wrong right now?");
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(await screen.findByText(/budget for AI is used up/i)).toBeInTheDocument();
+  });
+
+  it("stops when somebody says so", async () => {
+    const ended = vi.fn();
+    renderAsk(async function* (_, signal) {
+      yield { case: "text", value: "Well" };
+      await new Promise((resolve) => signal.addEventListener("abort", resolve));
+      ended();
+    });
+    await screen.findByLabelText("Question");
+    ask("Tell me everything");
+    await screen.findByText("Well");
+    fireEvent.click(screen.getByRole("button", { name: "Stop" }));
+    expect(await screen.findByText("Stopped.")).toBeInTheDocument();
+    await waitFor(() => expect(ended).toHaveBeenCalled());
+  });
+});
 
 function renderSettings(ai: MessageInitShape<typeof AiSchema>, canManage = true) {
   const saved: SetAiRequest[] = [];
