@@ -315,9 +315,9 @@ describe("Email", () => {
     expect(await screen.findByText("Enter a domain, such as example.com.")).toBeVisible();
     // The likely ones are those whose DNS is here, without those that have mail.
     await waitFor(() =>
-      expect([...container.querySelectorAll("datalist option")].map((o) => o.value)).toEqual([
-        "example.org",
-      ]),
+      expect(
+        [...container.querySelectorAll<HTMLOptionElement>("datalist option")].map((o) => o.value),
+      ).toEqual(["example.org"]),
     );
     type("Domain", " example.org ");
     click("Add the domain");
