@@ -162,6 +162,21 @@ dns_lead() {
 	[[ $2 == here ]] && to="ns1.host.iktest ns2.host.iktest"
 	sed -i "s/^lead $1 .*/lead $1 $to/" "$state/world"
 	ok "at the registry, $1 has the name servers $to"
+	# What Innkeeper asks, in its order: who is the registry, where it is, and what it
+	# says.
+	local ending=${1##*.} got
+	got=$(dig +short +time=3 "$ending" NS | xargs)
+	[[ $got == ns.registry.iktest. ]] || {
+		fail "the server's resolver says that $ending has: ${got:-nothing}"
+		dig +time=3 "$ending" NS || true
+		dig +short +time=3 . NS | head -3 || true
+		resolvectl status --no-pager 2>/dev/null | head -30 || true
+		cat /etc/resolv.conf
+	}
+	got=$(dig +short +time=3 ns.registry.iktest A | xargs)
+	[[ $got == "$registry" ]] || fail "the server's resolver says that the registry is at: ${got:-nothing}"
+	got=$(dig +norec +noall +answer +authority +time=3 "@$registry" "$1" NS | awk '$4 == "NS" {print $5}' | sort | xargs)
+	[[ $got == "${to// /. }." ]] || fail "the registry says: ${got:-nothing}"
 }
 
 dns_answers() {
