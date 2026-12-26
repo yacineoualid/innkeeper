@@ -68,7 +68,7 @@ func namesOf(fd protoreflect.FieldDescriptor) optionsv1.Names {
 var scoped = []optionsv1.Names{
 	optionsv1.Names_NAMES_PROJECT, optionsv1.Names_NAMES_SITE, optionsv1.Names_NAMES_PROCESS, optionsv1.Names_NAMES_CONTAINER_APP,
 	optionsv1.Names_NAMES_DATABASE, optionsv1.Names_NAMES_DATABASE_USER, optionsv1.Names_NAMES_SSH_KEY, optionsv1.Names_NAMES_BACKUP,
-	optionsv1.Names_NAMES_CUSTOMER, optionsv1.Names_NAMES_INVITATION, optionsv1.Names_NAMES_ZONE,
+	optionsv1.Names_NAMES_CUSTOMER, optionsv1.Names_NAMES_INVITATION, optionsv1.Names_NAMES_ZONE, optionsv1.Names_NAMES_MAIL_DOMAIN, optionsv1.Names_NAMES_MAILBOX,
 }
 
 // about reports whether a method is about a project or something in one, or
@@ -238,6 +238,10 @@ func (h *hotel) project(name string, node, customer, place uuid.UUID) things {
 	z := h.one(`INSERT INTO zones (account_id, name, serial, created_at, updated_at) VALUES ($1, $2, 1, now(), now()) RETURNING id`, p, name+".example")
 	h.one(`INSERT INTO zone_versions (zone_id, number, records, added, removed, created_at) VALUES ($1, 1, '[]', 0, 0, now()) RETURNING zone_id`, z)
 	t[optionsv1.Names_NAMES_ZONE] = z.String()
+	m := h.one(`INSERT INTO mail_domains (account_id, name, selector, public_key, private_key, created_at, updated_at)
+		VALUES ($1, $2, 'ik1', 'p', 'x', now(), now()) RETURNING id`, p, name+".example")
+	t[optionsv1.Names_NAMES_MAIL_DOMAIN] = m.String()
+	t[optionsv1.Names_NAMES_MAILBOX] = h.one(`INSERT INTO mailboxes (domain_id, name, size_bytes, created_at) VALUES ($1, 'anna', 1073741824, now()) RETURNING id`, m).String()
 	h.one(`INSERT INTO alerts (kind, subject, node_id, account_id, grave, summary, began_at) VALUES ('project', $1, $2, $3, true, 'it is full', now()) RETURNING id`, name, node, p)
 	return t
 }

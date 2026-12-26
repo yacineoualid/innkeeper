@@ -56,6 +56,8 @@ enum RulePurpose {
   RULE_PURPOSE_SERVERS = 4;
   // The domains' DNS, on a name server with zones.
   RULE_PURPOSE_DNS = 5;
+  // Mail from other servers, and mail programs.
+  RULE_PURPOSE_MAIL = 6;
 }
 
 // FirewallRule is a port that Innkeeper keeps open by itself.

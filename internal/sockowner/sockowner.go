@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-package edge
+// Package sockowner asks the kernel which user a TCP connection on this machine
+// belongs to.
+package sockowner
 
 import (
 	"encoding/binary"
@@ -13,7 +15,7 @@ import (
 )
 
 // The parts of the kernel's socket diagnostics (linux/sock_diag.h,
-// linux/inet_diag.h) that connOwner uses.
+// linux/inet_diag.h) that Of uses.
 const (
 	diagReqLen     = 16 + 56 // nlmsghdr, inet_diag_req_v2
 	diagMsgUID     = 4 + 48 + 12
@@ -23,8 +25,8 @@ const (
 	tcpListen      = 10
 )
 
-// errNoSocket means the kernel has no socket for the connection's far end.
-var errNoSocket = errors.New("no such socket")
+// ErrNoSocket means the kernel has no socket for the connection's far end.
+var ErrNoSocket = errors.New("no such socket")
 
 // tcpSocket is what the kernel says of a socket.
 type tcpSocket struct {
@@ -35,7 +37,7 @@ type tcpSocket struct {
 	inode uint32
 }
 
-// connOwner returns the user that owns the far end of a TCP connection to
+// Of returns the user that owns the far end of a TCP connection to
 // a local address: the socket that the listener accepted, which belongs to
 // the listener's user. As the connection exists already, no other process
 // can come between the check and its use (ADR-0025, decision 3). It asks
@@ -43,18 +45,18 @@ type tcpSocket struct {
 //
 // Just after connecting, the far end may still be a request socket, which
 // has no user; it is asked again for a few milliseconds.
-func connOwner(local, remote *net.TCPAddr) (uint32, error) {
-	return connOwnerFrom(diagLookup, local, remote)
+func Of(local, remote *net.TCPAddr) (uint32, error) {
+	return ofFrom(diagLookup, local, remote)
 }
 
-// connOwnerFrom is connOwner with the kernel's answers from lookup.
+// ofFrom is Of with the kernel's answers from lookup.
 //
 // Until the listener accepts the connection, which a busy app may do much
 // later, it has no owner: Linux before 6.17 says root's. It then waits at
 // its listener, whose user is asked for. No other user's listener can have
 // taken that one's place: closing a listener resets the connections that
 // wait at it, and this one is seen to be still there afterwards.
-func connOwnerFrom(lookup func(local, remote *net.TCPAddr) (tcpSocket, error), local, remote *net.TCPAddr) (uint32, error) {
+func ofFrom(lookup func(local, remote *net.TCPAddr) (tcpSocket, error), local, remote *net.TCPAddr) (uint32, error) {
 	nobody := &net.TCPAddr{IP: make(net.IP, len(remote.IP))} // no connection's address: finds the listener
 	var err error
 	for range 20 {
@@ -131,12 +133,12 @@ func diagLookup(local, remote *net.TCPAddr) (tcpSocket, error) {
 	case unix.NLMSG_ERROR:
 		if len(buf) >= 20 {
 			if errno := -int32(ne.Uint32(buf[16:])); errno == int32(unix.ENOENT) { //nolint:gosec // an errno
-				return tcpSocket{}, errNoSocket
+				return tcpSocket{}, ErrNoSocket
 			} else if errno != 0 {
 				return tcpSocket{}, fmt.Errorf("socket diagnostics: %w", unix.Errno(errno)) //nolint:gosec // an errno
 			}
 		}
-		return tcpSocket{}, errNoSocket
+		return tcpSocket{}, ErrNoSocket
 	case unix.SOCK_DIAG_BY_FAMILY:
 		msg := buf[16:]
 		if len(msg) < diagMsgMinLen {

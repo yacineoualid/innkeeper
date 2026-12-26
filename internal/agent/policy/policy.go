@@ -16,8 +16,8 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/agent/webstack"
 )
 
-// Three permissions that AlmaLinux 9's policy lacks, for systemd and the bus
-// alone. The agent runs in unconfined_service_t.
+// What AlmaLinux 9's policy lacks, for systemd, the bus and Postfix alone. The
+// agent and ik-mail run in unconfined_service_t.
 const (
 	file   = "innkeeper-agent.cil"
 	module = `; Written by innkeeper-agent. Changes here are overwritten.
@@ -32,6 +32,15 @@ const (
 ; and systemd takes them.
 (allow system_dbusd_t unconfined_service_t (fifo_file (read write)))
 (allow init_t unconfined_service_t (fifo_file (read)))
+; Postfix asks ik-mail which domains there are, and shows it what goes out
+; (ADR-0037), over sockets below its queue.
+(optional innkeeper_mail
+  (allow postfix_master_t postfix_spool_t (sock_file (write getattr)))
+  (allow postfix_smtpd_t postfix_spool_t (sock_file (write getattr)))
+  (allow postfix_cleanup_t postfix_spool_t (sock_file (write getattr)))
+  (allow postfix_master_t unconfined_service_t (unix_stream_socket (connectto)))
+  (allow postfix_smtpd_t unconfined_service_t (unix_stream_socket (connectto)))
+  (allow postfix_cleanup_t unconfined_service_t (unix_stream_socket (connectto))))
 `
 )
 

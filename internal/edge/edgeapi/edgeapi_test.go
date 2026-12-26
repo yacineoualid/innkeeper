@@ -29,6 +29,17 @@ func TestSettingsCheck(t *testing.T) {
 			t.Errorf("Check(%q) = %v, want ok %v", email, err, ok)
 		}
 	}
+	for names, ok := range map[string]bool{
+		"host1.example.com": true, "a.example.com b.example.com": true, "b.example.com a.example.com": false, "a.example.com a.example.com": false,
+		"localhost": false, "*.example.com": false, "Host1.example.com": false, "a.example.com:25": false,
+	} {
+		if err := (Settings{Names: strings.Fields(names)}).Check(); (err == nil) != ok {
+			t.Errorf("Check(%q) = %v, want ok %v", names, err, ok)
+		}
+	}
+	if (Settings{Names: []string{"host1.example.com"}}).Equal(Settings{}) {
+		t.Error("settings with another name are the same")
+	}
 }
 
 // serve answers on a Unix socket in a temporary directory.

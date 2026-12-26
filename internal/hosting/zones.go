@@ -263,7 +263,7 @@ func (h zoneHandler) CreateZone(ctx context.Context, req *hostingv1.CreateZoneRe
 		if err := plans.Take(ctx, q, a.ID, map[plans.Kind]int{plans.Zones: 1}); err != nil {
 			return err
 		}
-		if err := s.mayHaveDomain(ctx, q, a, name, req.GetBesideOthers(), true); err != nil {
+		if err := s.mayHaveDomain(ctx, q, a, name, req.GetBesideOthers(), domainForZone); err != nil {
 			return err
 		}
 		created, err = q.InsertZone(ctx, db.InsertZoneParams{AccountID: a.ID, Name: name, Serial: serialAt(now), CreatedBy: &p.UserID, Now: now})

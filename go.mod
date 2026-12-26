@@ -14,6 +14,7 @@ require (
 	github.com/compose-spec/compose-go/v2 v2.18.0
 	github.com/descope/virtualwebauthn v1.0.5
 	github.com/distribution/reference v0.6.0
+	github.com/emersion/go-msgauth v0.7.2
 	github.com/go-webauthn/webauthn v0.18.2
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.13.0

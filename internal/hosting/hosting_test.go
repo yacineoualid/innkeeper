@@ -161,6 +161,8 @@ func (h *harness) sync() {
 			sync = h.svc.syncProcess
 		case EventZoneChanged:
 			sync = h.svc.syncZone
+		case EventMailChanged:
+			sync = h.svc.syncMail
 		case EventContainerAppChanged:
 			sync = h.svc.syncContainerApp
 		case EventInstallationChanged:

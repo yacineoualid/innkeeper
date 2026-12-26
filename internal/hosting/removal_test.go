@@ -18,6 +18,7 @@ import (
 	hostingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1"
 	"github.com/yacineoualid/innkeeper/internal/hosting/container"
 	"github.com/yacineoualid/innkeeper/internal/hosting/database"
+	"github.com/yacineoualid/innkeeper/internal/hosting/post"
 	"github.com/yacineoualid/innkeeper/internal/hosting/process"
 	"github.com/yacineoualid/innkeeper/internal/hosting/site"
 	"github.com/yacineoualid/innkeeper/internal/hosting/zone"
@@ -30,8 +31,9 @@ func (h *harness) confirmAll() {
 	h.t.Helper()
 	deleted := map[string]nodes.DeletedFunc{
 		nodes.KindAccount: h.svc.accountDeleted, database.Kind: h.svc.databaseDeleted, database.UserKind: h.svc.databaseUserDeleted,
-		process.Kind: h.svc.processDeleted, container.Kind: h.svc.containerAppDeleted, zone.Kind: h.svc.zoneDeleted,
-		site.Kind: func(context.Context, *db.Queries, uuid.UUID, time.Time) error { return nil },
+		process.Kind: h.svc.processDeleted, container.Kind: h.svc.containerAppDeleted, zone.Kind: h.svc.zoneDeleted, post.DomainKind: h.svc.mailDomainDeleted,
+		post.ServerKind: func(context.Context, *db.Queries, uuid.UUID, time.Time) error { return nil },
+		site.Kind:       func(context.Context, *db.Queries, uuid.UUID, time.Time) error { return nil },
 	}
 	rows, err := h.st.Pool().Query(bg, "DELETE FROM node_objects WHERE deleted RETURNING kind, object_id")
 	if err != nil {

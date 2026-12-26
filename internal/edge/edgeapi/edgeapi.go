@@ -49,11 +49,14 @@ type Settings struct {
 	// that the edge gets certificates for, with a record in the domain's DNS
 	// (Challenge). Sorted; an edge that has none does not know the field.
 	Wildcards []string `json:"wildcards,omitempty"`
+	// Names are the server's own, such as its mail server's, for which the edge
+	// gets a certificate before anybody visits. Sorted.
+	Names []string `json:"names,omitempty"`
 }
 
 // Equal reports whether two settings are the same.
 func (s Settings) Equal(o Settings) bool {
-	return s.ACMEEmail == o.ACMEEmail && slices.Equal(s.Wildcards, o.Wildcards)
+	return s.ACMEEmail == o.ACMEEmail && slices.Equal(s.Wildcards, o.Wildcards) && slices.Equal(s.Names, o.Names)
 }
 
 // maxWildcards is how many of them there can be.
@@ -82,6 +85,11 @@ func (s Settings) Check() error {
 		}
 		if i > 0 && s.Wildcards[i-1] >= w {
 			return fmt.Errorf("edge: the wildcards are not sorted at %s", w)
+		}
+	}
+	for i, n := range s.Names {
+		if !strings.Contains(n, ".") || strings.ContainsAny(n, "*/ \t:") || strings.ToLower(n) != n || i > 0 && s.Names[i-1] >= n || i > 10 {
+			return fmt.Errorf("edge: %q is not a name of the server, or not at its place", n)
 		}
 	}
 	e := s.ACMEEmail

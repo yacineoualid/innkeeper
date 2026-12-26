@@ -53,14 +53,20 @@ func TestEnsure(t *testing.T) {
 	}
 }
 
-// Nothing is allowed to a project's programs, nor to anything but systemd and
-// the bus.
+// Nothing is allowed to a project's programs, nor to anything but systemd, the bus
+// and Postfix.
 func TestModule(t *testing.T) {
-	rules := regexp.MustCompile(`(?m)^\(.*$`).FindAllString(module, -1)
+	rules := regexp.MustCompile(`(?m)^ *\(allow .*$`).FindAllString(module, -1)
 	want := []string{
 		"(allow init_t root_t (file (create)))",
 		"(allow system_dbusd_t unconfined_service_t (fifo_file (read write)))",
 		"(allow init_t unconfined_service_t (fifo_file (read)))",
+		"  (allow postfix_master_t postfix_spool_t (sock_file (write getattr)))",
+		"  (allow postfix_smtpd_t postfix_spool_t (sock_file (write getattr)))",
+		"  (allow postfix_cleanup_t postfix_spool_t (sock_file (write getattr)))",
+		"  (allow postfix_master_t unconfined_service_t (unix_stream_socket (connectto)))",
+		"  (allow postfix_smtpd_t unconfined_service_t (unix_stream_socket (connectto)))",
+		"  (allow postfix_cleanup_t unconfined_service_t (unix_stream_socket (connectto))))",
 	}
 	if len(rules) != len(want) {
 		t.Fatalf("%d rules: %q", len(rules), rules)

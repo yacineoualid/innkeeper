@@ -185,6 +185,17 @@ func TestNewServer(t *testing.T) {
 			t.Errorf("the token ran out: open %s", ports(s))
 		}
 	}
+	// Mail comes in once a project of the server has a domain with mail.
+	if _, err := h.st.Pool().Exec(bg, `WITH a AS (INSERT INTO hosting_accounts (name, node_id, cpu_percent, memory_bytes, processes, created_at, updated_at)
+		VALUES ('shop', $1, 100, 1073741824, 100, now(), now()) RETURNING id)
+		INSERT INTO mail_domains (account_id, name, selector, public_key, private_key, created_at, updated_at) SELECT id, 'example.com', 'ik1', 'p', 'x', now(), now() FROM a`, h.node); err != nil {
+		t.Fatal(err)
+	}
+	if h.sync(); true {
+		if s, _ := h.spec(); !strings.Contains(ports(s), "25/tcp 465/tcp 587/tcp 993/tcp 995/tcp") {
+			t.Errorf("with mail: open %s", ports(s))
+		}
+	}
 	other := h.addNode("web-2", "web")
 	if h.sync(); true {
 		if s, _ := h.spec(); !strings.Contains(ports(s), "8444/tcp") {

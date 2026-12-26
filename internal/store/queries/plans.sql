@@ -57,6 +57,8 @@ SELECT a.id AS account_id, a.name,
     (SELECT count(*) FROM site_domains d JOIN sites s ON s.id = d.site_id
         WHERE s.account_id = a.id AND s.removed_at IS NULL AND d.redirect_to IS NULL) AS domains,
     (SELECT count(*) FROM zones z WHERE z.account_id = a.id AND z.removed_at IS NULL) AS zones,
+    (SELECT count(*) FROM mail_domains m WHERE m.account_id = a.id AND m.removed_at IS NULL) AS mail_domains,
+    (SELECT count(*) FROM mailboxes b JOIN mail_domains m ON m.id = b.domain_id WHERE m.account_id = a.id AND m.removed_at IS NULL) AS mailboxes,
     (SELECT count(*) FROM databases d WHERE d.account_id = a.id AND d.removed_at IS NULL) AS databases,
     (SELECT count(*) FROM processes p WHERE p.account_id = a.id AND p.removed_at IS NULL AND p.kind <> 'scheduled') AS apps,
     (SELECT count(*) FROM processes p WHERE p.account_id = a.id AND p.removed_at IS NULL AND p.kind = 'scheduled') AS jobs,

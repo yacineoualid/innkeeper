@@ -90,6 +90,8 @@ enum LimitKind {
   // Connections to MariaDB, and as many to PostgreSQL, of all database users of
   // the project together.
   LIMIT_KIND_DATABASE_CONNECTIONS = 17;
+  // Mailboxes of all domains together.
+  LIMIT_KIND_MAILBOXES = 18;
 }
 
 // Limit is how much there may be of something.

@@ -74,6 +74,9 @@ enum Names {
   NAMES_INVITATION = 14;
   // A zone of a project: a domain whose DNS is here.
   NAMES_ZONE = 15;
+  // A domain with mail, and one of its mailboxes.
+  NAMES_MAIL_DOMAIN = 16;
+  NAMES_MAILBOX = 17;
 }
 
 extend google.protobuf.FieldOptions {

@@ -25,6 +25,7 @@ const purposes: Record<RulePurpose, string> = {
   [RulePurpose.SITES]: "Your sites",
   [RulePurpose.PANEL]: "This panel",
   [RulePurpose.DNS]: "Your domains' DNS",
+  [RulePurpose.MAIL]: "Your domains' mail",
   [RulePurpose.SERVERS]: "Other servers",
 };
 

@@ -22,6 +22,7 @@ Choose **Start with Small, Medium, Large**, and change them as you like. A serve
 | Web apps and workers | 1 | 5 | 20 |
 | Scheduled jobs | 5 | 20 | 50 |
 | Container apps | none | 2 | 10 |
+| Mailboxes, of all domains together | 10 | 50 | 200 |
 | SSH and the terminal | allowed | allowed | allowed |
 | Disk speed | 50 MB/s | 100 MB/s | 200 MB/s |
 | Disk operations a second | 1,000 | 2,000 | 4,000 |
@@ -38,7 +39,7 @@ Choose **Start with Small, Medium, Large**, and change them as you like. A serve
 | **Memory** | One of the project's programs is ended |
 | **Processes** | No other program can start |
 | **Disk space** | Nothing more can be written. It holds on servers with [disk limits](disk-limits.md) on. Databases are not in it |
-| **Sites, domains, databases, web apps and workers, scheduled jobs, container apps** | No more can be added. **0** is none at all, and an empty field is no limit |
+| **Sites, domains, databases, web apps and workers, scheduled jobs, container apps, mailboxes** | No more can be added. **0** is none at all, and an empty field is no limit |
 | **SSH and the terminal** | Allowed or not |
 | **Disk speed, disk operations** | The project's programs wait for the disk, and nobody else does. Reading and writing have the same limit, each for itself |
 | **Network speed** | What the project's programs send to other servers gets slower. The pages of its sites are not in it, as the edge sends them |

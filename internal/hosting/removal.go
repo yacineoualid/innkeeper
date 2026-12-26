@@ -202,6 +202,14 @@ func (s *Service) RemoveProject(ctx context.Context, tx pgx.Tx, q *db.Queries, i
 	if err := publishAll(ctx, s.events, tx, changed(EventZoneChanged, zones)); err != nil {
 		return err
 	}
+	// And its mail (ADR-0037).
+	mail, err := q.RemoveAccountMailDomains(ctx, db.RemoveAccountMailDomainsParams{AccountID: id, Now: now})
+	if err != nil {
+		return err
+	}
+	if err := publishAll(ctx, s.events, tx, changed(EventMailChanged, mail)); err != nil {
+		return err
+	}
 	// Its databases and their users are dropped too (ADR-0023).
 	if err := s.removeAccountDatabases(ctx, tx, q, id, now); err != nil {
 		return err
@@ -310,6 +318,17 @@ func (s *Service) ReviveProject(ctx context.Context, tx pgx.Tx, q *db.Queries, g
 	}
 	for _, name := range missing {
 		leftOut = append(leftOut, "The DNS of "+name+" stays as it is: somebody else has it here now.")
+	}
+	mail, err := q.ReviveMailDomains(ctx, db.ReviveMailDomainsParams{AccountID: a.ID, RemovedAt: at, Now: now})
+	if err != nil {
+		return a, nil, err
+	}
+	events = append(events, changed(EventMailChanged, mail)...)
+	if missing, err = q.MailDomainsLeftOut(ctx, db.MailDomainsLeftOutParams{AccountID: a.ID, RemovedAt: at}); err != nil {
+		return a, nil, err
+	}
+	for _, name := range missing {
+		leftOut = append(leftOut, "The mail of "+name+" does not come back: somebody else has it here now.")
 	}
 	return a, leftOut, publishAll(ctx, s.events, tx, events)
 }

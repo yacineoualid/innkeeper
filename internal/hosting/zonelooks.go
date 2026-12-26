@@ -250,7 +250,7 @@ func (h zoneHandler) FindRecords(ctx context.Context, req *hostingv1.FindRecords
 	if err != nil {
 		return nil, s.fail(ctx, "read a project", err)
 	}
-	if err := s.mayHaveDomain(ctx, q, a, name, req.GetBesideOthers(), true); err != nil {
+	if err := s.mayHaveDomain(ctx, q, a, name, req.GetBesideOthers(), domainForZone); err != nil {
 		return nil, s.fail(ctx, "see whose a domain is", err)
 	}
 	if err := h.mayLead(ctx, p, project, name); err != nil {

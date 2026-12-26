@@ -55,7 +55,7 @@ On Ubuntu 24.04 and AlmaLinux 9 ([`spikes/mail`](../../spikes/mail/README.md), [
 
 ### Sending
 
-15. **From a mailbox**: its own address and those that lead to it, nobody else's.
+15. **From a mailbox**: its own address and those that lead to it, nobody else's. From where somebody wrote is left out of the message, as that is often their home's address.
 16. **From a site or an app**: over port 25 or 587 of the server itself, or with PHP's `mail()` and a `sendmail` in the project. No settings, no password: the kernel says who it is.
 17. **What a site sends in a stranger's name is turned round** (Q3). Contact forms like to send as the visitor, `anna@gmail.com`. No big provider takes that any more. It goes out as *"Anna via example.com"* from an address of the project, with Anna in *Reply-To*. So it arrives, and an answer goes to her.
 18. **Each message is signed** (DKIM) for the domain that it is from, with a key for each domain that Innkeeper makes and keeps sealed.

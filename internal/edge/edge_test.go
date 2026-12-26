@@ -698,3 +698,20 @@ func TestCaddyConfigWildcards(t *testing.T) {
 		}
 	}
 }
+
+// TestCaddyConfigNames: the server's own names get a certificate before anybody
+// visits, as sites get theirs otherwise.
+func TestCaddyConfigNames(t *testing.T) {
+	b, err := CaddyConfig(Defaults().with(edgeapi.Settings{Wildcards: []string{"*.example.com"}, Names: []string{"host1.example.net"}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`"certificates":{"automate":["*.example.com","host1.example.net"]}`, `"subjects":["host1.example.net"]`, `"subjects":["*.example.com"]`, `"on_demand":true`} {
+		if !strings.Contains(string(b), want) {
+			t.Errorf("the configuration lacks %s:\n%s", want, b)
+		}
+	}
+	if strings.Count(string(b), `"dns":`) != 1 {
+		t.Errorf("a record in the DNS for the server's own name, which may be elsewhere:\n%s", b)
+	}
+}

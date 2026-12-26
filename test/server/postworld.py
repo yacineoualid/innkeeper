@@ -1,0 +1,147 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""The rest of the internet's mail, for post.sh: another provider's mail server, others
+who write, and a mail program.
+
+    postworld.py listen ADDRESS NAME FOLDER
+        a mail server at port 25 that keeps each message in FOLDER. It knows nobody
+        whose name begins with "nobody"
+    postworld.py write FROM SERVER FROM-ADDRESS TO... <MESSAGE
+        somebody at the address FROM (or - for any) brings SERVER a message; prints
+        "taken" or what SERVER says instead
+    postworld.py program HOST CA USER PASSWORD ACTION...
+        a mail program signs in, over encrypted connections that it checks with the
+        certificate authority in the file CA (or - for none), and does each ACTION:
+          count FOLDER          prints how many messages there are
+          read FOLDER TEXT      prints the newest message that has TEXT
+          pop                   prints how many messages there are over POP3
+          put FOLDER            keeps a message from standard input there
+          move FOLDER TO        moves all messages
+          delete FOLDER         deletes all messages
+          send PORT FROM TO     sends the message from standard input
+    postworld.py checked KEY <MESSAGE
+        checks the message's signature (DKIM) with the text of its DNS record, as the
+        next mail server does; prints the domain that signed it
+"""
+import base64, hashlib, imaplib, json, os, poplib, re, smtplib, socketserver, ssl, subprocess, sys, tempfile, time
+
+
+def listen(address, name, folder):
+    class Server(socketserver.StreamRequestHandler):
+        def handle(self):
+            def say(text):
+                self.wfile.write((text + "\r\n").encode())
+
+            say(f"220 {name} ESMTP")
+            sender, to = "", []
+            while line := self.rfile.readline():
+                line = line.decode("utf-8", "replace").rstrip("\r\n")
+                word = line[:4].upper()
+                if word == "EHLO": say(f"250-{name}\r\n250 8BITMIME")
+                elif word == "MAIL": sender, to = re.search("<(.*?)>", line)[1], []; say("250 2.1.0 Ok")
+                elif word == "RCPT":
+                    who = re.search("<(.*?)>", line)[1]
+                    if who.startswith("nobody"): say("550 5.1.1 There is nobody of this name"); continue
+                    to.append(who); say("250 2.1.5 Ok")
+                elif word == "DATA":
+                    say("354 Go on"); body = b""
+                    while (part := self.rfile.readline()) not in (b".\r\n", b""):
+                        body += part[1:] if part.startswith(b".") else part
+                    at = os.path.join(folder, str(time.time_ns()))
+                    with open(at + ".new", "w") as f:
+                        json.dump({"from": sender, "to": to, "by": self.client_address[0], "message": body.decode("utf-8", "replace")}, f)
+                    os.rename(at + ".new", at + ".json"); say("250 2.0.0 Taken")
+                elif word == "QUIT": say("221 2.0.0 Bye"); return
+                else: say("250 2.0.0 Ok")
+
+    socketserver.ThreadingTCPServer.allow_reuse_address = True
+    with socketserver.ThreadingTCPServer((address, 25), Server) as s:
+        print("ready", flush=True)
+        s.serve_forever()
+
+
+def said(e):
+    if isinstance(e, smtplib.SMTPRecipientsRefused): code, text = next(iter(e.recipients.values()))
+    elif isinstance(e, smtplib.SMTPResponseException): code, text = e.smtp_code, e.smtp_error
+    else: return f"{type(e).__name__}: {e}"
+    return f"{code} {text.decode(errors='replace') if isinstance(text, bytes) else text}".replace("\n", " ")
+
+
+def write(at, server, sender, *to):
+    s = smtplib.SMTP(server, 25, local_hostname="far.iktest", timeout=60, source_address=None if at == "-" else (at, 0))
+    try:
+        s.sendmail(sender, to, sys.stdin.buffer.read())
+        print("taken")
+    except smtplib.SMTPException as e:
+        print(said(e))
+    s.close()
+
+
+def program(host, ca, user, password, *actions):
+    c = ssl.create_default_context(cafile=None if ca == "-" else ca)
+    if ca == "-": c.check_hostname, c.verify_mode = False, ssl.CERT_NONE
+    actions = list(actions)
+    imap = None
+
+    def folder(name, readonly=False):
+        nonlocal imap
+        if not imap:
+            imap = imaplib.IMAP4_SSL(host, 993, ssl_context=c); imap.login(user, password)
+        ok, n = imap.select(f'"{name}"', readonly)
+        if ok != "OK": sys.exit(f"{name}: {n}")
+        return int(n[0])
+
+    try:
+        while actions:
+            do = actions.pop(0)
+            if do == "count": print(folder(actions.pop(0), True))
+            elif do == "read":
+                name, text = actions.pop(0), actions.pop(0); folder(name, True)
+                for n in reversed(imap.search(None, "ALL")[1][0].split()):
+                    m = imap.fetch(n, "(BODY.PEEK[])")[1][0][1].decode("utf-8", "replace")
+                    if text in m: print(m); break
+            elif do == "put":
+                name = actions.pop(0); folder("INBOX")
+                print(imap.append(f'"{name}"', None, None, sys.stdin.buffer.read().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))[0])
+            elif do == "move":
+                name, to = actions.pop(0), actions.pop(0)
+                if folder(name): print(imap.uid("MOVE", "1:*", f'"{to}"')[0])
+            elif do == "delete":
+                if folder(actions.pop(0)): imap.store("1:*", "+FLAGS", r"\Deleted"); imap.expunge()
+            elif do == "pop":
+                p = poplib.POP3_SSL(host, 995, context=c); p.user(user); p.pass_(password); print(p.stat()[0]); p.quit()
+            elif do == "send":
+                port, sender, to = int(actions.pop(0)), actions.pop(0), actions.pop(0)
+                s = smtplib.SMTP_SSL(host, port, context=c, timeout=60) if port == 465 else smtplib.SMTP(host, port, timeout=60)
+                if port != 465: s.starttls(context=c)
+                s.login(user, password); s.sendmail(sender, to.split(","), sys.stdin.buffer.read()); print("taken"); s.quit()
+        if imap: imap.logout()
+    except (imaplib.IMAP4.error, poplib.error_proto, smtplib.SMTPException) as e:
+        print("refused:", said(e))
+
+
+def checked(record):
+    """As RFC 6376 has it, for rsa-sha256 and relaxed/relaxed only."""
+    raw = sys.stdin.buffer.read().replace(b"\r\n", b"\n")
+    head, body = raw.split(b"\n\n", 1)
+    lines = re.split(rb"\n(?![ \t])", head)
+    relax = lambda l: l.split(b":", 1)[0].strip().lower() + b":" + re.sub(rb"[ \t\n]+", b" ", l.split(b":", 1)[1]).strip()
+    mine = next((l for l in lines if l.lower().startswith(b"dkim-signature:")), None)
+    if mine is None: sys.exit("no signature")
+    tags = dict((k.strip(), re.sub(r"\s+", "", v)) for k, v in (t.split("=", 1) for t in mine.split(b":", 1)[1].decode().split(";") if "=" in t))
+    text = b"".join(re.sub(rb"[ \t]+", b" ", l).rstrip(b" ") + b"\r\n" for l in body.rstrip(b"\n").split(b"\n")) if body.strip(b"\n") else b""
+    if base64.b64encode(hashlib.sha256(text).digest()).decode() != tags["bh"]: sys.exit("the message was changed")
+    left, over = list(lines), b""
+    for name in tags["h"].split(":"):
+        i = next((i for i in reversed(range(len(left))) if left[i].split(b":", 1)[0].strip().lower() == name.lower().encode()), None)
+        if i is not None: over += relax(left.pop(i)) + b"\r\n"
+    over += relax(re.sub(rb"(\bb=)[^;]*", rb"\1", mine))
+    key = re.search(r"p=([A-Za-z0-9+/=]+)", record.replace(" ", "").replace('"', ""))[1]
+    with tempfile.TemporaryDirectory() as d:
+        for name, what in (("key", b"-----BEGIN PUBLIC KEY-----\n" + "\n".join(re.findall(".{1,64}", key)).encode() + b"\n-----END PUBLIC KEY-----\n"), ("sig", base64.b64decode(tags["b"])), ("over", over)):
+            with open(f"{d}/{name}", "wb") as f: f.write(what)
+        out = subprocess.run(["openssl", "dgst", "-sha256", "-verify", f"{d}/key", "-signature", f"{d}/sig", f"{d}/over"], capture_output=True, text=True)
+    if out.returncode: sys.exit("the signature is wrong: " + (out.stdout + out.stderr).strip())
+    print(tags["d"])
+
+
+{"listen": listen, "write": write, "program": program, "checked": checked}[sys.argv[1]](*sys.argv[2:])

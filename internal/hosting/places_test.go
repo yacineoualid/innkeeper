@@ -57,7 +57,7 @@ func TestPlaces(t *testing.T) {
 		}
 		var out []string
 		for _, p := range res.GetPlaces() {
-			if len(p.GetLimits()) != 17 {
+			if len(p.GetLimits()) != 18 {
 				t.Errorf("%s has %d limits", p.GetPlanName(), len(p.GetLimits()))
 			}
 			out = append(out, fmt.Sprintf("%s %d of %d", p.GetPlanName(), p.GetTaken(), p.GetPlaces()))

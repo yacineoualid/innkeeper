@@ -1,0 +1,308 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package maild
+
+import (
+	"cmp"
+	"errors"
+	"io"
+	"log/slog"
+	"mime"
+	"net"
+	"net/mail"
+	"net/netip"
+	"slices"
+	"strings"
+
+	"github.com/emersion/go-msgauth/dkim"
+
+	"github.com/yacineoualid/innkeeper/internal/hosting/account"
+)
+
+// filter sees all messages that somebody here sends.
+type filter struct {
+	known  *store
+	limits *limits
+	log    *slog.Logger
+	// owner says whose program is at the other end of a connection from this
+	// machine.
+	owner func(server, client *net.TCPAddr) (uint32, error)
+	// local reports whether an address is one of this machine's.
+	local func(netip.Addr) bool
+}
+
+// author is who sends: a mailbox, a project's program, or the server itself.
+type author struct {
+	box, project string
+}
+
+func (a author) name() string { return cmp.Or(a.box, a.project, "the server") }
+
+// outgoing is a message that somebody here sends.
+type outgoing struct {
+	f      *filter
+	client client
+	view   *view
+	author author
+	from   string // the envelope's sender
+	to     int
+	change change
+	signer *dkim.Signer
+	domain string // for which it is signed
+}
+
+func (f *filter) begin(c client) letter { return &outgoing{f: f, client: c} }
+
+// whose says which program sends from this machine. A project is known by its
+// user, which nobody but the kernel says.
+func (o *outgoing) whose() (author, verdict) {
+	if !o.client.server.IsValid() {
+		o.f.log.Error("Postfix does not say where a program is connected", "client", o.client.from)
+		return author{}, tryNow
+	}
+	uid, err := o.f.owner(net.TCPAddrFromAddrPort(o.client.server), net.TCPAddrFromAddrPort(o.client.from))
+	if err != nil {
+		o.f.log.Warn("cannot see whose program sends", "client", o.client.from, "error", err)
+		return author{}, tryNow
+	}
+	if p := o.view.projects[uid]; p != "" {
+		return author{project: p}, goOn
+	}
+	if uid >= account.MinUID {
+		return author{}, refuse("550 5.7.1 This project may not send mail")
+	}
+	return author{}, goOn
+}
+
+func (o *outgoing) sender(address string, macros map[string]string) verdict {
+	var err error
+	if o.view, err = o.f.known.now(); err != nil {
+		o.f.log.Error("cannot look at a message", "error", err)
+		return tryNow
+	}
+	o.from = address
+	if o.client.server.Port() == ForwardedPort {
+		// Mail from elsewhere that goes on to elsewhere, with a sender of ours. Only
+		// Postfix brings it, and it is not signed: we did not write it.
+		if by, v := o.whose(); v.say != sayContinue {
+			return v
+		} else if by.project != "" {
+			return refuse("550 5.7.1 This is no way for a project's mail")
+		}
+		return letGo
+	}
+	switch user := strings.ToLower(macros["auth_authen"]); {
+	case user != "":
+		if name, domain, ok := split(user); !ok || o.view.domains[domain] == nil || !o.view.domains[domain].boxes[name] {
+			return refuse("550 5.7.1 There is no mailbox %s", user)
+		}
+		o.author.box = user
+		if address != "" && !o.view.may(user, address) {
+			return refuse("553 5.7.1 %s may not send as %s", user, address)
+		}
+	case !o.client.from.IsValid() || o.client.from.Addr().IsLoopback() || o.f.local(o.client.from.Addr()):
+		var v verdict
+		if o.author, v = o.whose(); v.say != sayContinue {
+			return v
+		}
+	default:
+		return letGo // it comes from elsewhere
+	}
+	if p := o.author.project; p != "" && address != "" && !o.view.owns(p, address) {
+		o.change.sender = o.view.address(p)
+	}
+	return goOn
+}
+
+// owns reports whether an address is under one of a project's domains.
+func (v *view) owns(project, address string) bool {
+	_, domain, ok := split(address)
+	d := v.domains[domain]
+	return ok && d != nil && d.Project == project
+}
+
+// address is the one from which a project sends when its programs name another's.
+func (v *view) address(project string) string {
+	var own []string
+	for _, d := range v.Domains {
+		if d.Project == project {
+			own = append(own, d.Name)
+		}
+	}
+	if len(own) == 0 {
+		return project + "@" + v.Host
+	}
+	return project + "@" + slices.Min(own)
+}
+
+func (o *outgoing) recipient(string) verdict {
+	if o.author == (author{}) {
+		return goOn // the server's own reports
+	}
+	if !o.f.limits.take(o.author.name()) {
+		if o.to == 0 {
+			o.f.log.Warn("a sender has to wait", "sender", o.author.name())
+		}
+		return refuse("450 4.7.1 %s has written to %d in an hour, which is the most: please try again later", o.author.name(), hourly)
+	}
+	o.to++
+	return goOn
+}
+
+// words reads encoded names in headers. One in letters that Go does not know stays
+// as it is.
+var words = &mime.WordDecoder{CharsetReader: func(string, io.Reader) (io.Reader, error) { return nil, errors.New("unknown letters") }}
+
+func (o *outgoing) head(headers []header) verdict {
+	var from, replyTo string
+	for _, h := range headers {
+		switch {
+		case strings.EqualFold(h.name, "From"):
+			if o.change.first {
+				return refuse("550 5.6.0 The message has more than one From")
+			}
+			from, o.change.first = h.value, true
+		case strings.EqualFold(h.name, "Reply-To"):
+			replyTo = h.value
+		}
+	}
+	var is []*mail.Address
+	if o.change.first {
+		var err error
+		if is, err = (&mail.AddressParser{WordDecoder: words}).ParseList(unfold(from)); err != nil {
+			return refuse("550 5.6.0 The From of the message cannot be read")
+		}
+	}
+	signAs := ""
+	switch {
+	case o.author.box != "":
+		for _, a := range is {
+			if !o.view.may(o.author.box, a.Address) {
+				return refuse("550 5.7.1 %s may not send as %s", o.author.box, a.Address)
+			}
+		}
+		if len(is) == 0 {
+			o.change.from = o.author.box
+			is = []*mail.Address{{Address: o.author.box}}
+		}
+		signAs = is[0].Address
+	case o.author.project != "":
+		signAs = o.turn(is, replyTo == "")
+	case len(is) > 0:
+		signAs = is[0].Address
+	}
+	return o.sign(signAs, headers)
+}
+
+// unfold puts a header's value on one line.
+func unfold(value string) string {
+	return strings.Join(strings.FieldsFunc(value, func(r rune) bool { return r == '\r' || r == '\n' }), " ")
+}
+
+// turn has a project's message come from the project itself if it names somebody
+// else, as contact forms do: "Anna via example.com", with Anna in Reply-To. It
+// returns the address that the message is from now.
+func (o *outgoing) turn(is []*mail.Address, reply bool) string {
+	p, v := o.author.project, o.view
+	if len(is) > 0 && !slices.ContainsFunc(is, func(a *mail.Address) bool { return !v.owns(p, a.Address) }) {
+		return is[0].Address
+	}
+	own := cmp.Or(o.change.sender, o.from)
+	if own == "" {
+		own = v.address(p)
+	}
+	_, domain, _ := split(own)
+	turned := mail.Address{Address: own}
+	if len(is) > 0 {
+		turned.Name = cmp.Or(is[0].Name, is[0].Address) + " via " + domain
+		if reply {
+			var to []string
+			for _, a := range is {
+				to = append(to, a.String())
+			}
+			o.change.add = append(o.change.add, header{"Reply-To", strings.Join(to, ", ")})
+		}
+	}
+	o.change.from = turned.String()
+	return own
+}
+
+// signed are the headers that a signature covers, if a message has them.
+var signed = []string{
+	"From", "Reply-To", "To", "Cc", "Subject", "Date", "Message-ID", "In-Reply-To", "References",
+	"MIME-Version", "Content-Type", "Content-Transfer-Encoding", "List-Id", "List-Unsubscribe", "List-Unsubscribe-Post",
+}
+
+// sign begins the signature for the domain of an address, if there is a key.
+func (o *outgoing) sign(as string, headers []header) verdict {
+	_, domain, ok := split(as)
+	d := o.view.domains[domain]
+	if !ok || d == nil || d.signer == nil {
+		return goOn
+	}
+	// As they will be once the changes are made.
+	list := slices.Clone(headers)
+	for i, h := range list {
+		if strings.EqualFold(h.name, "From") && o.change.from != "" {
+			list[i].value = o.change.from
+		}
+	}
+	if o.change.from != "" && !o.change.first {
+		list = append(list, header{"From", o.change.from})
+	}
+	list = append(list, o.change.add...)
+	var keys []string
+	var head strings.Builder
+	for _, h := range list {
+		if slices.ContainsFunc(signed, func(s string) bool { return strings.EqualFold(s, h.name) }) {
+			keys = append(keys, h.name)
+		}
+		head.WriteString(h.name + ": " + strings.ReplaceAll(strings.ReplaceAll(h.value, "\r\n", "\n"), "\n", "\r\n") + "\r\n")
+	}
+	head.WriteString("\r\n")
+	s, err := dkim.NewSigner(&dkim.SignOptions{
+		Domain: domain, Selector: d.Selector, Signer: d.signer,
+		HeaderCanonicalization: dkim.CanonicalizationRelaxed, BodyCanonicalization: dkim.CanonicalizationRelaxed, HeaderKeys: keys,
+	})
+	if err != nil {
+		o.f.log.Error("cannot sign a message", "domain", domain, "error", err)
+		return tryNow
+	}
+	o.signer, o.domain = s, domain
+	if _, err := io.WriteString(s, head.String()); err != nil {
+		o.f.log.Error("cannot sign a message", "domain", domain, "error", err)
+		return tryNow
+	}
+	return goOn
+}
+
+func (o *outgoing) body(chunk []byte) error {
+	if o.signer == nil {
+		return nil
+	}
+	_, err := o.signer.Write(chunk)
+	return err
+}
+
+func (o *outgoing) end(id string) (change, verdict) {
+	if o.signer != nil {
+		s := o.signer
+		o.signer = nil
+		if err := s.Close(); err != nil {
+			o.f.log.Error("cannot sign a message", "domain", o.domain, "error", err)
+			return change{}, tryNow
+		}
+		_, value, _ := strings.Cut(s.Signature(), ":")
+		o.change.signature = strings.TrimSpace(value)
+	}
+	o.f.log.Info("a message goes out", "message", id, "mailbox", o.author.box, "project", o.author.project,
+		"recipients", o.to, "signed", o.domain, "turned", o.change.from != "")
+	return o.change, goOn
+}
+
+func (o *outgoing) drop() {
+	if o.signer != nil {
+		_ = o.signer.Close()
+		o.signer = nil
+	}
+}

@@ -69,6 +69,8 @@ const (
 	// Connections to MariaDB, and as many to PostgreSQL, of all database users of
 	// the project together.
 	LimitKind_LIMIT_KIND_DATABASE_CONNECTIONS LimitKind = 17
+	// Mailboxes of all domains together.
+	LimitKind_LIMIT_KIND_MAILBOXES LimitKind = 18
 )
 
 // Enum value maps for LimitKind.
@@ -92,6 +94,7 @@ var (
 		15: "LIMIT_KIND_PHP_REQUESTS",
 		16: "LIMIT_KIND_DIRECT_MAIL",
 		17: "LIMIT_KIND_DATABASE_CONNECTIONS",
+		18: "LIMIT_KIND_MAILBOXES",
 	}
 	LimitKind_value = map[string]int32{
 		"LIMIT_KIND_UNSPECIFIED":          0,
@@ -112,6 +115,7 @@ var (
 		"LIMIT_KIND_PHP_REQUESTS":         15,
 		"LIMIT_KIND_DIRECT_MAIL":          16,
 		"LIMIT_KIND_DATABASE_CONNECTIONS": 17,
+		"LIMIT_KIND_MAILBOXES":            18,
 	}
 )
 
@@ -1501,7 +1505,7 @@ const file_innkeeper_plan_v1_plan_proto_rawDesc = "" +
 	"\x06limits\x18\x01 \x01(\v2 .innkeeper.plan.v1.ProjectLimitsR\x06limits\"T\n" +
 	"\fLimitReached\x120\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x1c.innkeeper.plan.v1.LimitKindR\x04kind\x12\x12\n" +
-	"\x04most\x18\x02 \x01(\x04R\x04most*\xe3\x03\n" +
+	"\x04most\x18\x02 \x01(\x04R\x04most*\xfd\x03\n" +
 	"\tLimitKind\x12\x1a\n" +
 	"\x16LIMIT_KIND_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0eLIMIT_KIND_CPU\x10\x01\x12\x15\n" +
@@ -1521,7 +1525,8 @@ const file_innkeeper_plan_v1_plan_proto_rawDesc = "" +
 	"\x18LIMIT_KIND_NETWORK_SPEED\x10\x0e\x12\x1b\n" +
 	"\x17LIMIT_KIND_PHP_REQUESTS\x10\x0f\x12\x1a\n" +
 	"\x16LIMIT_KIND_DIRECT_MAIL\x10\x10\x12#\n" +
-	"\x1fLIMIT_KIND_DATABASE_CONNECTIONS\x10\x112\xb9\x06\n" +
+	"\x1fLIMIT_KIND_DATABASE_CONNECTIONS\x10\x11\x12\x18\n" +
+	"\x14LIMIT_KIND_MAILBOXES\x10\x122\xb9\x06\n" +
 	"\vPlanService\x12i\n" +
 	"\tListPlans\x12#.innkeeper.plan.v1.ListPlansRequest\x1a$.innkeeper.plan.v1.ListPlansResponse\"\x11\xd2\xf3\x18\n" +
 	"plans.read\x90\x02\x01\x12k\n" +

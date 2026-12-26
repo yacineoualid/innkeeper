@@ -72,6 +72,10 @@ enum ServerService {
   SERVER_SERVICE_POSTGRESQL = 4;
   // PowerDNS, which answers for the projects' domains.
   SERVER_SERVICE_NAME_SERVER = 5;
+  // Postfix, which takes mail and sends it, and what stands beside it.
+  SERVER_SERVICE_MAIL_SERVER = 6;
+  // Dovecot, which has the mailboxes.
+  SERVER_SERVICE_MAILBOXES = 7;
 }
 
 // NodeStatus says whether the control plane hears from a node.

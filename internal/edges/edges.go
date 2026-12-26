@@ -62,7 +62,7 @@ func (s *Service) Register(nodeSvc *nodes.Service) { nodeSvc.OnConnect(s.Sync) }
 // or when a site may have another name for all below a domain.
 func (s *Service) Subscribers() []jobs.Subscriber {
 	return []jobs.Subscriber{{
-		Name: "edges-sync", Types: []string{setup.EventChanged, hosting.EventSiteChanged, hosting.EventZoneLeads}, Handle: s.syncAll,
+		Name: "edges-sync", Types: []string{setup.EventChanged, hosting.EventSiteChanged, hosting.EventZoneLeads, hosting.EventMailChanged}, Handle: s.syncAll,
 	}}
 }
 
@@ -110,6 +110,13 @@ func (s *Service) Sync(ctx context.Context, nodeID uuid.UUID) error {
 		}
 		for _, w := range wildcards {
 			spec.Wildcards = append(spec.Wildcards, w.Name)
+		}
+		mail, err := hosting.MailHost(ctx, q, nodeID)
+		if err != nil {
+			return err
+		}
+		if mail != "" {
+			spec.Names = []string{mail}
 		}
 		want := &agentv1.DesiredObject{Spec: &agentv1.DesiredObject_Edge{Edge: spec}}
 		changed, err = put(ctx, q, nodeID, slices.Contains(n.Roles, role), want)

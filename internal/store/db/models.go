@@ -340,6 +340,58 @@ type JoinToken struct {
 	CancelledAt *time.Time
 }
 
+type MailAddress struct {
+	ID        uuid.UUID
+	DomainID  uuid.UUID
+	Name      string
+	LeadsTo   []string
+	CreatedBy *uuid.UUID
+	CreatedAt time.Time
+}
+
+type MailDomain struct {
+	ID           uuid.UUID
+	AccountID    uuid.UUID
+	Name         string
+	Leads        string
+	FoundServers []string
+	LookedAt     *time.Time
+	Rest         string
+	Selector     string
+	PublicKey    string
+	PrivateKey   []byte
+	Generation   int64
+	CreatedBy    *uuid.UUID
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	RemovedAt    *time.Time
+	DeletedAt    *time.Time
+}
+
+type MailPassword struct {
+	ID        uuid.UUID
+	MailboxID uuid.UUID
+	Name      string
+	Hash      string
+	CreatedBy *uuid.UUID
+	CreatedAt time.Time
+}
+
+type MailServer struct {
+	NodeID    uuid.UUID
+	Seal      []byte
+	CreatedAt time.Time
+}
+
+type Mailbox struct {
+	ID        uuid.UUID
+	DomainID  uuid.UUID
+	Name      string
+	SizeBytes int64
+	CreatedBy *uuid.UUID
+	CreatedAt time.Time
+}
+
 type Membership struct {
 	UserID         uuid.UUID
 	OrganizationID uuid.UUID

@@ -12,6 +12,8 @@ if [ -d /run/systemd/system ]; then
   systemctl daemon-reload >/dev/null 2>&1 || true
   # Restart after an upgrade; does nothing if the service is not running.
   systemctl try-restart innkeeperd.service >/dev/null 2>&1 || true
+  # Postfix waits for it.
+  systemctl try-restart innkeeper-mail.service >/dev/null 2>&1 || true
 fi
 # The cage's AppArmor profile (deb only), where AppArmor runs.
 profile=/etc/apparmor.d/innkeeper-cage

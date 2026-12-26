@@ -51,6 +51,9 @@ const (
 	// Zones are domains whose DNS is here. They have no limit of their own: there
 	// may be as many as there may be domains (ADR-0036, decision 1).
 	Zones Kind = "zones"
+	// MailDomains are domains with mail here, of which there may be as many, too.
+	MailDomains Kind = "mail_domains"
+	Mailboxes   Kind = "mailboxes"
 )
 
 // rule is what there is to know of a kind.
@@ -91,6 +94,7 @@ var rules = []rule{
 	{kind: PHPRequests, message: planv1.LimitKind_LIMIT_KIND_PHP_REQUESTS, name: "PHP requests at once", least: 1, most: 10_000},
 	{kind: DirectMail, message: planv1.LimitKind_LIMIT_KIND_DIRECT_MAIL, name: "mail to other servers", none: true, not: "connections to other mail servers"},
 	{kind: DatabaseConnections, message: planv1.LimitKind_LIMIT_KIND_DATABASE_CONNECTIONS, name: "database connections", least: 1, most: 1000},
+	counted(Mailboxes, planv1.LimitKind_LIMIT_KIND_MAILBOXES, "mailbox", "mailboxes"),
 }
 
 func counted(k Kind, m planv1.LimitKind, one, some string) rule {
@@ -301,7 +305,7 @@ func used(r db.UsedByProjectsRow) map[Kind]uint64 {
 	out := map[Kind]uint64{}
 	for k, n := range map[Kind]int64{
 		DiskSpace: r.DiskUsed, Sites: r.Sites, Domains: r.Domains, Databases: r.Databases, Apps: r.Apps, Jobs: r.Jobs,
-		ContainerApps: r.ContainerApps,
+		ContainerApps: r.ContainerApps, Mailboxes: r.Mailboxes,
 	} {
 		if n >= 0 {
 			out[k] = uint64(n)
@@ -330,10 +334,10 @@ func Take(ctx context.Context, q *db.Queries, project uuid.UUID, more map[Kind]i
 		}
 		return r.reached(most, has[r.kind])
 	}
-	if n := more[Zones]; n > 0 {
-		zones := uint64(rows[0].Zones) //nolint:gosec // a count
-		if most, limited := l.Most(Domains); limited && zones+uint64(n) > most {
-			return ruleOf(Domains).reached(most, zones)
+	for k, n := range map[Kind]int64{Zones: rows[0].Zones, MailDomains: rows[0].MailDomains} {
+		has := uint64(n)                                                                            //nolint:gosec // a count
+		if most, limited := l.Most(Domains); limited && more[k] > 0 && has+uint64(more[k]) > most { //nolint:gosec // positive
+			return ruleOf(Domains).reached(most, has)
 		}
 	}
 	return nil
