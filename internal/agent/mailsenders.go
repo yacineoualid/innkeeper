@@ -444,7 +444,20 @@ func (s *senders) once(ctx context.Context) error {
 			errs = append(errs, err)
 			continue
 		}
-		if n := uint32(len(held) + len(loose)); n != stop.GetHeld() { //nolint:gosec // a queue
+		if len(loose) > 0 {
+			// Some may have left before they could be held back.
+			now, err := s.queue.List(ctx)
+			if err != nil {
+				errs = append(errs, err)
+				continue
+			}
+			for _, w := range now {
+				if w.Name == "hold" && slices.Contains(loose, w.ID) {
+					held = append(held, w.ID)
+				}
+			}
+		}
+		if n := uint32(len(held)); n != stop.GetHeld() { //nolint:gosec // a queue
 			s.mu.Lock()
 			if now := s.stops[sender]; now.GetId() == stop.GetId() {
 				now.Held = n
