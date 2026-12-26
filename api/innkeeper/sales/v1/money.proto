@@ -1,0 +1,26 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.sales.v1;
+
+// Money is an amount in a currency (ADR-0045, decision 1): a whole number of its
+// smallest unit, and never a fraction.
+message Money {
+  // In the currency's smallest unit: 1190 is 11.90 euros, and 1190 yen.
+  int64 units = 1;
+  // ISO 4217, such as "EUR".
+  string currency = 2;
+  // How many of the digits are after the point: 2 for euros, none for yen. Answers
+  // always have it. A request with a wrong one is refused, and it can leave it out.
+  optional uint32 decimals = 3;
+}
+
+// Currency is one that people pay in, as ISO 4217 has it.
+message Currency {
+  // Such as "EUR".
+  string code = 1;
+  // Such as "Euro".
+  string name = 2;
+  uint32 decimals = 3;
+}

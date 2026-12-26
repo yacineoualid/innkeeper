@@ -3,6 +3,8 @@
 package setup
 
 import (
+	"slices"
+
 	setupv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/setup/v1"
 )
 
@@ -70,6 +72,11 @@ func Features(p setupv1.Profile) []string {
 		}
 	}
 	return []string{}
+}
+
+// Has reports whether a profile, by its name in the database, turns a feature on.
+func Has(profile, feature string) bool {
+	return slices.Contains(Features(parseProfile(profile)), feature)
 }
 
 // profileID returns p's name in the database; "" for no profile.

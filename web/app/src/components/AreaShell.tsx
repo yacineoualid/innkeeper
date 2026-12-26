@@ -11,6 +11,8 @@ export interface NavItem {
   label: string;
   /** Route path; items without one are planned and shown as disabled. */
   to?: string;
+  /** Its page has sections with addresses of their own, which are the same item. */
+  sections?: boolean;
   /** For planned items: the milestone that delivers them. */
   milestone?: string;
 }
@@ -57,7 +59,7 @@ export function AreaShell({
                 {item.to ? (
                   <Link
                     to={item.to}
-                    activeOptions={{ exact: true }}
+                    activeOptions={{ exact: !item.sections }}
                     className="block whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium text-fg-muted hover:bg-surface hover:text-fg data-[status=active]:bg-primary data-[status=active]:text-on-primary"
                   >
                     {item.label}

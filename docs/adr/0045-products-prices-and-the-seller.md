@@ -27,6 +27,8 @@ What exists:
 ### Who sells
 
 5. **Console → Sales → Seller** has what the setup asked, and what an invoice needs besides: the registration number, the bank account, an address for questions about bills. What was wrong can be corrected at any time. An invoice keeps what was right on its day (slice 3).
+   - The address is in parts, as e-invoices need the city and the postcode apart. The setup has one text. So somebody looks through it once, and saves it.
+   - It says where customers send their money. So saving it needs a recent passkey, and the audit log has the ends of the old and the new account number.
 6. **One seller for an installation.** Several come with P4, for resellers. The tables have the seller's ID from the start.
 
 ### What is sold
@@ -66,7 +68,7 @@ What exists:
 ### Where it is, and who may
 
 21. **Console → Sales**, only where commerce is on. *Settings → Profile* gets **Sell from this server**, for hosts who have customers and want to begin.
-22. **Two permissions**, `sales.read` and `sales.manage`. Owners and *Billing* have both. System administrators and support see what a customer has, and change no prices (Q5).
+22. **Two permissions**, `sales.read` and `sales.manage`. Owners and *Billing* have both, and *Auditor* has the first. System administrators and support see what a customer has, and change no prices (Q5).
 23. **The panel** has *What you have* for a customer's owners: the products, their prices, the terms. Members see the projects, as today, and no prices.
 
 ### How

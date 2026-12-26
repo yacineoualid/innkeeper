@@ -1,0 +1,217 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { create } from "@bufbuild/protobuf";
+import { createClient } from "@connectrpc/connect";
+import { useQuery, useTransport } from "@connectrpc/connect-query";
+import {
+  LimitKind,
+  PlanService,
+  type Product,
+  ProductDetailsSchema,
+  ProductKind,
+  ProductService,
+  SellerService,
+  Shelf,
+} from "@innkeeper/api";
+import { Button, ChoiceGroup, Field, Notice, SelectField, TextArea } from "@innkeeper/ui";
+import { Link } from "@tanstack/react-router";
+import { type FormEvent, useState } from "react";
+import { errorMessage } from "../../lib/errors.ts";
+import { describePlan, type PlanDraft, planDraft } from "../../lib/plans.ts";
+import {
+  extraKinds,
+  extrasOf,
+  type PriceDraft,
+  pricesOf,
+  productKinds,
+  shelves,
+} from "../../lib/sales.ts";
+import { PriceFields } from "./PriceFields.tsx";
+
+/** A form that makes a product with its prices, or changes all of one but its prices. */
+export function ProductForm({
+  product,
+  onDone,
+  onCancel,
+}: {
+  /** The product to change; undefined for a new one. */
+  product?: Product;
+  onDone: () => Promise<unknown>;
+  onCancel?: () => void;
+}) {
+  const client = createClient(ProductService, useTransport());
+  const plans = useQuery(PlanService.method.listPlans);
+  const currencies = useQuery(SellerService.method.listCurrencies).data?.currencies ?? [];
+  const usual = useQuery(SellerService.method.readSeller).data?.seller?.currency ?? "";
+  const [kind, setKind] = useState(product?.kind ?? ProductKind.HOSTING);
+  const [name, setName] = useState(product?.name ?? "");
+  const [description, setDescription] = useState(product?.description ?? "");
+  const [shelf, setShelf] = useState(product?.shelf ?? Shelf.PREPARING);
+  const [planId, setPlanId] = useState(product?.planId ?? "");
+  const [extras, setExtras] = useState<PlanDraft>(() => planDraft(product?.extras ?? []));
+  const [prices, setPrices] = useState<PriceDraft[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const plan = plans.data?.plans.find((p) => p.id === planId);
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    const more = kind === ProductKind.EXTRA ? extrasOf(extras) : { extras: [] };
+    if ("error" in more) return setError(more.error);
+    const offered = pricesOf(prices, currencies);
+    if ("error" in offered) return setError(offered.error);
+    const details = create(ProductDetailsSchema, {
+      name,
+      description,
+      shelf,
+      planId: kind === ProductKind.HOSTING ? planId : "",
+      extras: more.extras,
+    });
+    setBusy(true);
+    setError(undefined);
+    try {
+      if (product) await client.updateProduct({ id: product.id, details });
+      else await client.createProduct({ kind, details, prices: offered.prices });
+      await onDone();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form
+      onSubmit={save}
+      noValidate
+      aria-label={product ? `Change ${product.name}` : "New product"}
+      className="flex flex-col gap-5"
+    >
+      {!product && (
+        <ChoiceGroup
+          legend="What it is"
+          name="kind"
+          layout="grid"
+          choices={productKinds}
+          value={kind}
+          onChange={setKind}
+        />
+      )}
+      <div className="grid items-start gap-3 sm:grid-cols-2">
+        <Field
+          label="Name"
+          hint="It will be on the invoice."
+          required
+          maxLength={80}
+          autoComplete="off"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+        {kind === ProductKind.HOSTING && (
+          <SelectField
+            label="Plan"
+            hint={plan ? describePlan(plan) : "What the project that comes with it may have."}
+            value={planId}
+            onChange={(e) => setPlanId(e.target.value)}
+          >
+            <option value="" disabled>
+              Choose…
+            </option>
+            {plans.data?.plans.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </SelectField>
+        )}
+      </div>
+      {kind === ProductKind.HOSTING && plans.data?.plans.length === 0 && (
+        <Notice tone="info">
+          There are no plans yet.{" "}
+          <Link to="/console/plans" className="font-medium underline">
+            Make one first
+          </Link>
+          .
+        </Notice>
+      )}
+      {kind === ProductKind.EXTRA && <ExtraFields draft={extras} onChange={setExtras} />}
+      <TextArea
+        label="Description"
+        hint="For those who buy it. May be empty."
+        rows={3}
+        maxLength={2000}
+        value={description}
+        onChange={(e) => setDescription(e.target.value)}
+      />
+      {!product && (
+        <PriceFields currencies={currencies} usual={usual} drafts={prices} onChange={setPrices} />
+      )}
+      <ChoiceGroup
+        legend="Who can get it"
+        name="shelf"
+        layout="grid"
+        choices={shelves}
+        value={shelf}
+        onChange={setShelf}
+      />
+      {error && <Notice tone="danger">{error}</Notice>}
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" variant="primary" busy={busy}>
+          {product ? "Save product" : "Add product"}
+        </Button>
+        {onCancel && (
+          <Button onClick={onCancel} disabled={busy}>
+            Cancel
+          </Button>
+        )}
+      </div>
+    </form>
+  );
+}
+
+/** Of what an extra gives more, and how much: some fields to begin with, and any other. */
+function ExtraFields({
+  draft,
+  onChange,
+}: {
+  draft: PlanDraft;
+  onChange: (draft: PlanDraft) => void;
+}) {
+  const usual = [LimitKind.DISK_SPACE, LimitKind.MAILBOXES];
+  const shown = extraKinds.filter((k) => usual.includes(k.kind) || draft[k.kind] !== undefined);
+  const others = extraKinds.filter((k) => !shown.includes(k));
+  return (
+    <fieldset>
+      <legend className="mb-2 text-sm font-medium">How much more there is</legend>
+      <div className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {shown.map((info) => (
+          <Field
+            key={info.kind}
+            label={info.label}
+            type="number"
+            inputMode={info.fractions ? "decimal" : "numeric"}
+            step={info.fractions ? "any" : 1}
+            min={0}
+            max={info.max}
+            value={draft[info.kind] ?? ""}
+            onChange={(e) => onChange({ ...draft, [info.kind]: e.target.value })}
+          />
+        ))}
+        <SelectField
+          label="Of something else"
+          value=""
+          onChange={(e) => onChange({ ...draft, [Number(e.target.value)]: "" })}
+        >
+          <option value="" disabled>
+            Choose…
+          </option>
+          {others.map((info) => (
+            <option key={info.kind} value={info.kind}>
+              {info.label}
+            </option>
+          ))}
+        </SelectField>
+      </div>
+    </fieldset>
+  );
+}

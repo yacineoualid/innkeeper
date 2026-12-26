@@ -422,6 +422,14 @@ func (s *Service) RemovePlan(ctx context.Context, req *planv1.RemovePlanRequest)
 		if err != nil {
 			return err
 		}
+		products, err := q.NamesOfProductsWithPlan(ctx, &id)
+		if err != nil {
+			return err
+		}
+		if len(products) > 0 {
+			return connect.NewError(connect.CodeFailedPrecondition,
+				"what is sold as "+strings.Join(products, ", ")+" has this plan: give it another one first")
+		}
 		projects, err := q.LockProjectsOfPlan(ctx, &id)
 		if err != nil {
 			return err
