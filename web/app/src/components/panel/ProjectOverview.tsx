@@ -10,6 +10,7 @@ import { describeDisk, describeFiles, isDiskLimitIdle } from "../../lib/hosting.
 import { formatBytes } from "../../lib/nodes.ts";
 import { isStaff, useCurrentUser } from "../../lib/session.ts";
 import { describeSiteState, kindLabel, siteRefreshInterval } from "../../lib/sites.ts";
+import { SuspendCard } from "../hosting/Suspend.tsx";
 import { ProjectNumbers } from "../monitor/ProjectNumbers.tsx";
 import { RemoveOwnProject } from "./OwnProjects.tsx";
 import { SectionLink } from "./ProjectNav.tsx";
@@ -23,6 +24,7 @@ export function ProjectOverview({ project, canManage }: { project: Account; canM
       <ProjectPlan project={project} />
       <ProjectNumbers projectId={project.id} limits={project.limits} />
       <Resources project={project} />
+      <SuspendCard project={project} />
       <RemoveOwnProject project={project} />
     </>
   );

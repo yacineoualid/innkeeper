@@ -261,7 +261,7 @@ func (s *sites) syncStack(ctx context.Context) (noWebmail, err error) {
 	if tools != nil {
 		versions = append(versions, tools.PHP)
 	}
-	mail, projects, install := s.webmails()
+	mail, projects, install, _ := s.webmails()
 	for _, w := range mail {
 		versions = append(versions, w.PHP)
 	}
@@ -582,7 +582,10 @@ func (s *sites) routes() []edgeapi.Route {
 		})
 	}
 	// Webmail, at names that no site has, served by Apache.
-	mail, _, _ := s.webmails()
+	mail, _, _, shut := s.webmails()
+	for _, h := range shut {
+		out = append(out, edgeapi.Route{Host: h, Backend: webstack.ApacheAddr, Lock: hex.EncodeToString(heldLock), Suspended: true})
+	}
 	for _, w := range mail {
 		if absent[w.Account] {
 			continue

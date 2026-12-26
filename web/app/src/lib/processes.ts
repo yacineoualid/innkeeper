@@ -69,6 +69,9 @@ export function describeProcessState(p: Pick<Process, "state" | "reason" | "mess
   output: string[];
 } {
   const s = states[p.state] ?? states[ProcessState.UNSPECIFIED];
+  if (p.reason === "Suspended") {
+    return { label: "Suspended", tone: "neutral", detail: "", output: [] };
+  }
   const label =
     p.state === ProcessState.READY && p.kind === ProcessKind.SCHEDULED ? "Scheduled" : s.label;
   if (p.state === ProcessState.DEGRADED || p.state === ProcessState.FAILED) {

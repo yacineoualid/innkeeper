@@ -17,7 +17,7 @@ Plugins that are sold elsewhere, and themes that somebody made for you, are in n
 
 ## What to do
 
-**If something looks harmful, somebody most likely broke in.** A file that is gone closes no hole, so do all of this:
+**If something looks harmful, somebody most likely broke in.** A file that is gone closes no hole, so do all of this. If the site already harms its visitors, [suspend the project](suspending.md#repair-a-site-that-was-broken-into) first.
 
 1. **Set the file aside.** The server keeps it for 90 days where nobody can run it. If it was a mistake, put it back.
 2. **Put the original back**, for a file of WordPress, a plugin or a theme that somebody changed. It comes from WordPress.org, and the changed one is set aside.

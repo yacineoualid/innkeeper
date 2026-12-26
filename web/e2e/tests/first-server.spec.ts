@@ -2934,6 +2934,51 @@ test("takes, keeps and sends mail, and no more than it should", async () => {
   await stepUpIfAsked();
   await expect(small).toHaveCount(0);
   systemCheck("post-away", account, uid, moved.domain, mail.small, mail.smallPassword);
+});
+
+// ADR-0044. By now the project has sites with PHP, apps, workers, jobs, containers and mail.
+test("suspends the project, whose mail still comes in, and lets it go on as it was", async () => {
+  test.skip(!canCheckSystem || siteState !== "Ready", "IK_SYSTEM_CHECK is not set, or no edge");
+  test.setTimeout(12 * 60_000);
+  const why = "It sends its visitors to a harmful page. Please call us.";
+  const item = page
+    .getByRole("list", { name: "Hosting accounts" })
+    .getByRole("listitem")
+    .filter({ has: page.getByText(account, { exact: true }) });
+  await page.goto("/console/accounts");
+  await item.getByRole("button", { name: `Suspend ${account}` }).click();
+  const form = item.getByRole("form", { name: `Suspend ${account}` });
+  await form.getByLabel("Why").fill(why);
+  await form.getByRole("button", { name: `Suspend ${account}` }).click();
+  await stepUpIfAsked();
+  await expect(item.getByText("Suspended", { exact: true })).toBeVisible({ timeout: 2 * 60_000 });
+  await expect(item.getByText(why)).toBeVisible();
+  systemCheck("suspended", account, uid, phpSite.domain, why);
+  if (mail.password) systemCheck("post-suspended", ...mailbox());
+
+  // The staff look into it, and what would run something of it says why it does not.
+  await openProject("Apps");
+  await expect(page.getByText(why)).toBeVisible();
+  const web = listed("Processes", app.name);
+  await expect(web.getByText("Suspended", { exact: true })).toBeVisible({ timeout: 60_000 });
+  await openSection("Files and access");
+  await filesCard().getByRole("button", { name: "Browse files" }).click();
+  await expect(filesCard().getByRole("table", { name: "Files in the home" })).toBeVisible({
+    timeout: 60_000,
+  });
+
+  await openSection("Overview");
+  await page.getByRole("button", { name: "Let it go on…" }).click();
+  await page.getByRole("button", { name: `Let ${account} go on` }).click();
+  await stepUpIfAsked();
+  await expect(page.getByText(why)).toHaveCount(0);
+  await expect(page.getByText("Ready", { exact: true }).first()).toBeVisible({
+    timeout: 2 * 60_000,
+  });
+  await openSection("Apps");
+  await expect(web.getByText("Running", { exact: true })).toBeVisible({ timeout: 3 * 60_000 });
+  systemCheck("resumed", account, uid, phpSite.domain);
+  if (mail.password) systemCheck("post-resumed", ...mailbox());
   systemCheck("post-end", account, uid);
 });
 
@@ -3831,12 +3876,14 @@ test("rebuilds the lost server from its backups, with the recovery kit", async (
   test.skip(recoveryKit === "" || boxPort === "", "there is no recovery kit");
   test.setTimeout(45 * 60_000);
   if (phpSite.state === "Ready") {
-    // The site that was down is well again. There are at least five minutes
-    // between two emails about alerts, and other news may be in the same one.
+    // The site that was down is well again. The agent started anew as the
+    // project was put back: it asks the site within five minutes, and once more
+    // a minute later. The email goes out within another minute and a half, and
+    // other news may be in the same one.
     const was = `The site ${phpSite.domain} does not work`;
     await expect(() =>
       systemCheck("mail-line", account, uid, admin.email, was, "This was so from "),
-    ).toPass({ timeout: 6 * 60_000 });
+    ).toPass({ timeout: 9 * 60_000 });
   }
   const domains = [site.domain, phpSite.domain, app.domain, box.domain, press.domain, lara.domain];
   systemCheck("server-kit", account, uid, recoveryKit);

@@ -23,6 +23,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"sync"
 	"time"
 
@@ -261,8 +262,11 @@ func (a *Agent) startWorker(ctx context.Context, node uuid.UUID) *nodeWorker {
 	for _, run := range a.cfg.background {
 		wg.Go(func() { run(ctx) })
 	}
+	// One that is there for several kinds, such as the mail server's, works once for all.
+	var working []backgrounder
 	for _, r := range a.cfg.Reconcilers {
-		if b, ok := r.(backgrounder); ok {
+		if b, ok := r.(backgrounder); ok && !slices.Contains(working, b) {
+			working = append(working, b)
 			wg.Go(func() { b.background(ctx) })
 		}
 	}
