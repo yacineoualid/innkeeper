@@ -2962,7 +2962,8 @@ test("suspends the project, whose mail still comes in, and lets it go on as it w
   const web = listed("Processes", app.name);
   await expect(web.getByText("Suspended", { exact: true })).toBeVisible({ timeout: 60_000 });
   await openSection("Files and access");
-  await expect(page.getByRole("table", { name: "Files in the home" })).toBeVisible({
+  await filesCard().getByRole("button", { name: "Browse files" }).click();
+  await expect(filesCard().getByRole("table", { name: "Files in the home" })).toBeVisible({
     timeout: 60_000,
   });
 

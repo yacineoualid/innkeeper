@@ -54,7 +54,7 @@ func testServer(t *testing.T, o OS) (*Server, *fakeRunner) {
 		t.Fatal(err)
 	}
 	return &Server{
-		Root: run.root, OS: o, Run: run, Wait: time.Millisecond,
+		Root: run.root, OS: o, Run: run, Wait: time.Millisecond, NamesWait: time.Millisecond,
 		Names: func(context.Context, netip.Addr) error { return nil },
 		Ask: func(_ context.Context, path string, into any) error {
 			if path != "/stat" {
@@ -177,6 +177,34 @@ func TestEnsure(t *testing.T) {
 				t.Errorf("Stop ran %q", run.cmds)
 			}
 		})
+	}
+}
+
+// Its resolver refuses who asks before it listens, which is no reason to ask another one:
+// Rspamd would start again as soon as that is noticed, and learn nothing meanwhile.
+func TestEnsureWaitsForItsResolver(t *testing.T) {
+	s, run := testServer(t, OS{ID: "ubuntu", VersionID: "24.04", Codename: "noble"})
+	s.NamesWait = 10 * time.Second
+	early := 3
+	s.Names = func(_ context.Context, a netip.Addr) error {
+		if a.String() != resolver {
+			t.Errorf("%s was asked", a)
+		} else if early--; early >= 0 {
+			return errors.New("connection refused")
+		}
+		return nil
+	}
+	for i := range 2 {
+		run.cmds = nil
+		if err := s.Ensure(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if restarted := slices.Contains(run.cmds, "systemctl restart rspamd.service"); restarted != (i == 0) {
+			t.Errorf("time %d: ran %q", i+1, run.cmds)
+		}
+	}
+	if b, err := os.ReadFile(filepath.Join(run.root, "etc/rspamd/override.d/options.inc")); err != nil || !strings.Contains(string(b), `"`+resolver+`:53:1"`) {
+		t.Errorf("asks %v\n%s", err, b)
 	}
 }
 
