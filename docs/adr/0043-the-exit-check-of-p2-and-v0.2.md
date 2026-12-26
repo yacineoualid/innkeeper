@@ -78,6 +78,8 @@ Its slices each have their checks. What nobody had tried is all of it together: 
 
 **The spam filter ended with many projects.** Rspamd looks up the group of its socket when it starts, with room for 1024 bytes. The users of all projects stand on one line of `/etc/group`, and from some 60 projects on, that line is longer. The filter ran on, but could not start again. Now nothing has to be looked up: Rspamd runs in the group that its socket needs. The check now also starts all of the server's own programs again beside the 200 projects.
 
+**An account without an address could spoil all certificates.** Whoever gives no email address has an account at Let's Encrypt without one, and Caddy keeps it in a folder called `default`. If that folder is there and empty, Caddy takes its name for an address, and the authority refuses it, at each start again. That came up when the check's own authority started anew. On a server it takes a full disk in the wrong moment. The edge removes such a folder when it starts.
+
 **Two more faults** showed in the checks that ran meanwhile. On a server whose `/home` has a disk of its own, turning on disk quotas could end in a start without `/home` ([ADR-0031](0031-disk-quotas.md)). And the checks themselves were impatient in three places.
 
 ## Alternatives considered
