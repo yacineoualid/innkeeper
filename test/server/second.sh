@@ -45,10 +45,11 @@ give() {
 	"$1" 'card=$(ip -br link | awk -v m='"$2"' "\$3 == m {print \$1}"); nmcli device set "$card" managed no 2>/dev/null; ip addr replace '"$3"'/24 dev "$card"; ip link set "$card" up'
 }
 
+# As much memory as the installer wants, beside what AlmaLinux's kernel keeps.
 boot() {
 	mkdir -p "$first_dir-second"
 	ln -f "$first_dir/base.qcow2" "$first_dir-second/base.qcow2"
-	VM_DIR=$first_dir-second VM_SSH_PORT=2223 VM_LINK=$second_mac VM_MEMORY=1536 VM_CPUS=1 "$here/vm.sh" boot
+	VM_DIR=$first_dir-second VM_SSH_PORT=2223 VM_LINK=$second_mac VM_MEMORY=2560 VM_CPUS=1 "$here/vm.sh" boot
 	second hostnamectl set-hostname second.example.test
 	VM_DIR=$first_dir-second VM_SSH_PORT=2223 "$here/vm.sh" push "$1/.." second
 	give first "$first_mac" "$first_at"
@@ -68,7 +69,7 @@ join() {
 	if second "echo '$1' | bash /root/second/packaging/install/install.sh --from /root/second/dist --join -" >"$first_dir-second/join.log" 2>&1; then
 		ok "it joined"
 	else
-		fail "it did not join: $(tail -5 "$first_dir-second/join.log")"
+		fail "it did not join: $(grep -A1 FAIL "$first_dir-second/join.log" || tail -5 "$first_dir-second/join.log")"
 	fi
 }
 
