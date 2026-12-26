@@ -2,6 +2,7 @@
 
 import { Notice } from "@innkeeper/ui";
 import { createFileRoute } from "@tanstack/react-router";
+import { QuestionsCard } from "../../components/ai/Questions.tsx";
 import { AuditLog } from "../../components/audit/AuditLog.tsx";
 import { can, Permission, useCurrentUser } from "../../lib/session.ts";
 
@@ -13,7 +14,10 @@ function AuditPage() {
     <div className="flex flex-col gap-6">
       <h1 className="text-2xl font-semibold">Audit log</h1>
       {can(me, Permission.AuditRead) ? (
-        <AuditLog />
+        <>
+          <QuestionsCard />
+          <AuditLog />
+        </>
       ) : (
         <Notice tone="warning">Your role does not include the audit log.</Notice>
       )}

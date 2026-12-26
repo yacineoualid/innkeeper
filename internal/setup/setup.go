@@ -187,6 +187,40 @@ func S3Secret(ctx context.Context, q *db.Queries, keyring *secrets.Keyring) (str
 	return string(b), nil
 }
 
+// AI returns the provider of AI in the stored answers, never nil, and its key; empty if
+// there is none.
+func AI(ctx context.Context, q *db.Queries, keyring *secrets.Keyring) (*setupv1.AISettings, string, error) {
+	row, err := q.GetInstallation(ctx)
+	if err != nil {
+		return nil, "", fmt.Errorf("read the setup answers: %w", err)
+	}
+	a, err := readAnswers(row.Answers)
+	if err != nil {
+		return nil, "", fmt.Errorf("read the setup answers: %w", err)
+	}
+	ai := a.GetAi()
+	if ai == nil {
+		ai = &setupv1.AISettings{}
+	}
+	sealed, err := q.GetSettingsSecret(ctx, SecretAI)
+	if store.IsNotFound(err) {
+		return ai, "", nil
+	}
+	if err != nil {
+		return nil, "", fmt.Errorf("read the key of the provider of AI: %w", err)
+	}
+	b, err := keyring.Open(sealed, secretAAD(SecretAI))
+	if err != nil {
+		return nil, "", fmt.Errorf("open the key of the provider of AI: %w", err)
+	}
+	return ai, string(b), nil
+}
+
+// otherAI reports whether another provider, or the same at another address, is to be asked.
+func otherAI(old, now *setupv1.AISettings) bool {
+	return old.GetProvider() != now.GetProvider() || now.GetProvider() == setupv1.AiProvider_AI_PROVIDER_OPENAI_COMPATIBLE && old.GetBaseUrl() != now.GetBaseUrl()
+}
+
 type Service struct {
 	store      *store.Store
 	keyring    *secrets.Keyring
@@ -496,6 +530,11 @@ func (s *Service) Save(ctx context.Context, who Actor, in Input) error {
 			if err := q.ForgetEmailProblem(ctx); err != nil {
 				return err
 			}
+		}
+		if otherAI(old.GetAi(), a.GetAi()) && sec.GetAiKey() == "" {
+			// A key goes only to the provider that it was entered for: whoever may change
+			// the settings cannot read it, nor have it sent to a server of theirs.
+			toStore = append(slices.DeleteFunc(toStore, func(s secret) bool { return s.name == SecretAI }), secret{SecretAI, ""})
 		}
 		event := func(action string, details map[string]string) error {
 			details["source"] = who.Source

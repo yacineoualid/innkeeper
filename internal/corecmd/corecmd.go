@@ -35,6 +35,7 @@ import (
 	setupv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/setup/v1"
 	"github.com/yacineoualid/innkeeper/internal/access"
 	"github.com/yacineoualid/innkeeper/internal/advice"
+	"github.com/yacineoualid/innkeeper/internal/ai"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/backups"
 	"github.com/yacineoualid/innkeeper/internal/core"
@@ -413,6 +414,7 @@ func openIdentity(ctx context.Context, o options, log *slog.Logger) (*store.Stor
 // services are the control plane's: serve runs them, and restoreDatabase uses
 // what they know of a database that was put back.
 type services struct {
+	ai      *ai.Service
 	advice  *advice.Service
 	jobs    *jobs.Runner
 	nodes   *nodes.Service
@@ -446,6 +448,7 @@ func (s *services) register(server *connect.Server, st *store.Store, log *slog.L
 	s.customers.Register(server)
 	s.notices.Register(server)
 	s.advice.Register(server)
+	s.ai.Register(server)
 }
 
 // routes are the services' plain HTTP handlers, such as for downloads.
@@ -547,7 +550,13 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 			return texts, err
 		},
 	}, log)
+	aiSvc := ai.New(st, ai.Config{
+		Answers: func(ctx context.Context, q *db.Queries) (*setupv1.AISettings, string, error) {
+			return setup.AI(ctx, q, keyring)
+		},
+	}, log)
 	return &services{
+		ai:     aiSvc,
 		advice: adviceSvc,
 		jobs:   runner, nodes: nodeSvc, hosting: hostingSvc, backups: backupSvc, setup: setupSvc, monitor: monitorSvc, firewall: firewallSvc, guard: guardSvc, quota: quotaSvc, updates: updateSvc,
 		access: accessSvc, customers: customerSvc, backIn: backInSvc, notices: noticeSvc,
@@ -662,6 +671,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 	background.Go(func() { all.firewall.Run(serveCtx) })
 	background.Go(func() { all.guard.Run(serveCtx) })
 	background.Go(func() { all.updates.Run(serveCtx) })
+	background.Go(func() { all.ai.Run(serveCtx) })
 	background.Go(func() { all.updates.RunUpdates(serveCtx) })
 	agentErr := make(chan error, 1)
 	go func() {

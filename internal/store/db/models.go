@@ -29,6 +29,43 @@ type AdvicePutAway struct {
 	At        time.Time
 }
 
+type AiAdvice struct {
+	OnlyOne bool
+	Advice  string
+	At      time.Time
+	Model   string
+	Answer  []byte
+}
+
+type AiQuestion struct {
+	ID             uuid.UUID
+	ConversationID uuid.UUID
+	UserID         *uuid.UUID
+	Kind           string
+	State          string
+	At             time.Time
+	Provider       int32
+	Model          string
+	About          string
+	Rounds         int32
+	TokensRead     int64
+	TokensWritten  int64
+	Cost           int64
+	Problem        string
+	Exchange       []byte
+}
+
+type AiSetting struct {
+	OnlyOne       bool
+	Provider      int32
+	BaseUrl       string
+	Model         string
+	InputPrice    int64
+	OutputPrice   int64
+	MonthlyBudget int64
+	SendPeople    bool
+}
+
 type Alert struct {
 	ID        uuid.UUID
 	Kind      string

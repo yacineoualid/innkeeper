@@ -1005,11 +1005,18 @@ function AiStep({ answers, update, setup, secrets, setSecrets }: StepProps) {
   const ai = answers.ai;
   if (!ai) return null;
   const compatible = ai.provider === AiProvider.OPENAI_COMPATIBLE;
+  // A key goes to the provider that it was entered for, and is forgotten with it.
+  const before = setup.answers?.ai;
+  const stored =
+    Boolean(setup.secrets?.aiKey) &&
+    before?.provider === ai.provider &&
+    (!compatible || before.baseUrl === ai.baseUrl);
   return (
     <div className="flex flex-col gap-4">
       <Intro>
-        Optional. With a provider's key, the panel can explain problems and draft answers. AI
-        features come in a later version, and stay hidden without a key.
+        Optional. With a provider's key, or a model on a machine of your own, you can ask what is
+        wrong on your servers. It can look, and change nothing. Nothing is sent before somebody
+        asks. You choose the model and a budget in Settings, after setup.
       </Intro>
       <SelectField
         label="AI provider"
@@ -1042,10 +1049,10 @@ function AiStep({ answers, update, setup, secrets, setSecrets }: StepProps) {
           hint="Such as http://localhost:11434/v1 for Ollama."
         />
       )}
-      {(needsKey(ai.provider) || compatible || setup.secrets?.aiKey) && (
+      {(needsKey(ai.provider) || compatible || stored) && (
         <SecretField
           label="API key"
-          stored={Boolean(setup.secrets?.aiKey)}
+          stored={stored}
           value={secrets.aiKey}
           onChange={(v) => setSecrets({ ...secrets, aiKey: v })}
           hint={compatible ? "If the endpoint needs one." : undefined}

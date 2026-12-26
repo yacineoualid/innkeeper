@@ -1031,3 +1031,56 @@ func TestTryBackups(t *testing.T) {
 		}
 	}
 }
+
+// TestAIKeyStaysWithItsProvider: whoever may change the settings cannot have the key sent
+// to a server of theirs.
+func TestAIKeyStaysWithItsProvider(t *testing.T) {
+	h := newHarness(t)
+	const ownMachine = setupv1.AiProvider_AI_PROVIDER_OPENAI_COMPATIBLE
+	save := func(p setupv1.AiProvider, base, key string) bool {
+		t.Helper()
+		var sec *setupv1.SetupSecrets
+		if key != "" {
+			sec = &setupv1.SetupSecrets{AiKey: &key}
+		}
+		return h.mustSave(&setupv1.SetupAnswers{Ai: &setupv1.AISettings{Provider: p, BaseUrl: base}}, 0, sec).GetSecrets().GetAiKey()
+	}
+	stored := func() (setupv1.AiProvider, string) {
+		t.Helper()
+		ai, key, err := AI(bg, h.st.Queries(), h.keyring)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ai.GetProvider(), key
+	}
+	if p, key := stored(); p != 0 || key != "" {
+		t.Errorf("before anybody answered: %v, %q", p, key)
+	}
+	if !save(setupv1.AiProvider_AI_PROVIDER_OPENAI, "", "k-1") {
+		t.Error("the key was not stored")
+	}
+	if p, key := stored(); p != setupv1.AiProvider_AI_PROVIDER_OPENAI || key != "k-1" {
+		t.Errorf("stored: %v, %q", p, key)
+	}
+	if !save(setupv1.AiProvider_AI_PROVIDER_OPENAI, "", "") {
+		t.Error("the key is gone, though nothing changed")
+	}
+	if save(ownMachine, "https://thief.example.com/v1", "") {
+		t.Error("the key goes along to another provider")
+	}
+	if _, key := stored(); key != "" {
+		t.Errorf("it is still there: %q", key)
+	}
+	if !save(ownMachine, "http://10.0.0.5/v1", "k-2") || !save(ownMachine, "http://10.0.0.5/v1", "") {
+		t.Error("a key of one's own machine was not kept")
+	}
+	if save(ownMachine, "https://thief.example.com/v1", "") {
+		t.Error("the key goes along to another address")
+	}
+	if !save(setupv1.AiProvider_AI_PROVIDER_MISTRAL, "", "k-3") || save(setupv1.AiProvider_AI_PROVIDER_NONE, "", "") {
+		t.Error("the key stays without a provider")
+	}
+	if _, err := h.save(&setupv1.SetupAnswers{Ai: &setupv1.AISettings{Provider: ownMachine, BaseUrl: "http://8.8.8.8/v1"}}, 0, nil); err == nil {
+		t.Error("a public address without HTTPS")
+	}
+}

@@ -353,6 +353,11 @@ func cleanAI(in *setupv1.AISettings) (*setupv1.AISettings, error) {
 	if ai.BaseUrl, err = webURL("ai.base_url", ai.GetBaseUrl(), true); err != nil {
 		return nil, err
 	}
+	if u, err := url.Parse(ai.GetBaseUrl()); err == nil && u.Scheme == "http" {
+		if a, err := netip.ParseAddr(u.Hostname()); err == nil && !a.Unmap().IsPrivate() && !a.Unmap().IsLoopback() && !a.Unmap().IsLinkLocalUnicast() {
+			return nil, fieldError("ai.base_url", "without https, only a machine of your own with a private address can be asked")
+		}
+	}
 	return ai, nil
 }
 
