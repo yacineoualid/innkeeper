@@ -233,6 +233,53 @@ func IssueJoinToken(ctx context.Context, st *store.Store, address string, roleID
 	return tok, row, err
 }
 
+// RestartNode restarts a server.
+func (h consoleHandler) RestartNode(ctx context.Context, req *nodev1.RestartNodeRequest) (*nodev1.RestartNodeResponse, error) {
+	p, ok := auth.PrincipalFrom(ctx)
+	if !ok {
+		return nil, connect.NewError(connect.CodeUnauthenticated, "sign in to continue")
+	}
+	id, err := uuid.Parse(req.GetId())
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "a server ID is required")
+	}
+	ip, now := auth.PeerAddr(ctx), h.s.cfg.Now()
+	// The server answers before it goes. If this is its own server, there is
+	// still time to write down who did it.
+	err = h.s.store.Tx(ctx, func(q *db.Queries) error {
+		n, err := q.GetNode(ctx, id)
+		if store.IsNotFound(err) || err == nil && n.RemovedAt != nil {
+			return connect.NewError(connect.CodeNotFound, "no server has this ID, or it was removed")
+		}
+		if err != nil {
+			return err
+		}
+		if _, err := audit.Append(ctx, q, now, audit.Event{
+			Action: audit.ActionNodeRestarted, ActorUserID: &p.UserID, ActorIP: &ip, TargetType: "node", TargetID: id.String(),
+			Details: map[string]string{"name": n.Name},
+		}); err != nil {
+			return err
+		}
+		resp, err := h.s.Ask(ctx, id, &agentv1.AgentRequest{Body: &agentv1.AgentRequest_RestartNode{RestartNode: &agentv1.RestartNodeRequest{}}}, 0)
+		switch e := resp.GetError(); {
+		case errors.Is(err, ErrOffline):
+			return connect.NewError(connect.CodeUnavailable, "the server is not connected; restart it at its provider, or on itself")
+		case err != nil:
+			return err
+		case e.GetCode() == agentv1.AgentError_CODE_UNSUPPORTED:
+			return connect.NewError(connect.CodeFailedPrecondition, "the server's agent is older than the control plane: update innkeeper-agent there")
+		case e != nil:
+			return connect.NewError(connect.CodeFailedPrecondition, e.GetMessage())
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, h.s.fail(ctx, "restart node", err)
+	}
+	h.s.log.InfoContext(ctx, "a server restarts", "node", id)
+	return &nodev1.RestartNodeResponse{}, nil
+}
+
 // errNodeRemoved is why a removed node's stream is closed.
 var errNodeRemoved = connect.NewError(connect.CodePermissionDenied,
 	"this server was removed from the installation; join it again with innkeeperd join")

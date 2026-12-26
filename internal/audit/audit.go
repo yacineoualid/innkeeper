@@ -54,6 +54,8 @@ const (
 	ActionNodeEnrolled          = "nodes.node_enrolled"
 	ActionNodeRemoved           = "nodes.node_removed"
 	ActionFirewallChanged       = "nodes.firewall_changed"
+	ActionNodeRestarted         = "nodes.node_restarted"
+	ActionQuotasChanged         = "nodes.quotas_changed"
 	ActionGuardChanged          = "guard.changed"
 	ActionBanLifted             = "guard.ban_lifted"
 	ActionAccountCreated        = "hosting.account_created"

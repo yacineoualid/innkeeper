@@ -256,6 +256,7 @@ message ObjectStatus {
     EdgeReport edge = 7;
     ContainerAppReport container_app = 8;
     FirewallReport firewall = 9;
+    QuotasReport quotas = 10;
   }
 }
 
@@ -270,6 +271,25 @@ message EdgeReport {
   repeated innkeeper.node.v1.EdgeCertificate certificates = 3;
   // How many certificates it has in all.
   int32 certificates_total = 4;
+}
+
+// QuotasReport is how it is with the node's disk quotas.
+message QuotasReport {
+  // The kernel holds projects to their limits now.
+  bool on = 1;
+  // It is otherwise after the next start.
+  bool restart = 2;
+  // The file system that has the homes, and where it is mounted.
+  string file_system = 3;
+  string mount = 4;
+  // Why this node cannot have quotas, for people; empty if it can.
+  string impossible = 5;
+  // Kernels on the node that cannot do quotas.
+  repeated string kernels_without = 6;
+  // Why they did not come on at the last start, for people.
+  string last_start = 7;
+  // The kernel's own name for this run of the node.
+  string boot = 8;
 }
 
 // FirewallReport is how the node's firewall is.
@@ -401,6 +421,7 @@ message AgentRequest {
     TryFirewallRequest try_firewall = 40;
     EndFirewallTrialRequest end_firewall_trial = 41;
     ReadListenersRequest read_listeners = 42;
+    RestartNodeRequest restart_node = 43;
   }
 }
 
@@ -441,6 +462,7 @@ message AgentResponse {
     TryFirewallResponse try_firewall = 40;
     EndFirewallTrialResponse end_firewall_trial = 41;
     ReadListenersResponse read_listeners = 42;
+    RestartNodeResponse restart_node = 43;
   }
 }
 
@@ -1051,6 +1073,7 @@ message DesiredObject {
     AppInstallationSpec app_installation = 18;
     FirewallSpec firewall = 19;
     GuardSpec guard = 20;
+    QuotasSpec quotas = 21;
   }
 }
 
@@ -1083,6 +1106,18 @@ message SshKey {
   // A name for people, written as the key's comment.
   string name = 3;
 }
+
+// QuotasSpec is whether the node's kernel holds projects to their disk space
+// (ADR-0031).
+message QuotasSpec {
+  bool on = 1;
+}
+
+// RestartNodeRequest has the node restart, as systemctl reboot does. It answers
+// before it goes.
+message RestartNodeRequest {}
+
+message RestartNodeResponse {}
 
 // FirewallSpec is what can be reached on the node from outside (ADR-0029,
 // decision 9). SSH is open besides, on the port that the node finds.

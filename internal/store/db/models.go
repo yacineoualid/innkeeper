@@ -345,6 +345,12 @@ type NodeObject struct {
 	Report             []byte
 }
 
+type NodeQuota struct {
+	NodeID   uuid.UUID
+	Wanted   bool
+	ChosenAt time.Time
+}
+
 type Notice struct {
 	Topic  string
 	Open   bool

@@ -405,6 +405,10 @@ For the owner besides, whenever it suits:
     - *Old backups of Innkeeper itself were not removed on AlmaLinux*: its systemd gives a service's credentials to its first command only. One command does both steps now.
     - Eleven faults were in the tests, or in how GitHub's machines are set up. Ubuntu is checked in a virtual machine of its own now, like AlmaLinux ([testing](testing.md#server-checks)).
   - Not tried: Let's Encrypt, a real network, IPv6, and the release workflow with a tag.
+- P1 slice 12 (disk quotas, [ADR-0031](adr/0031-disk-quotas.md), its four questions decided by the owner on 2026-12-24 as recommended), first pull request: **the design**, with a trial on new virtual machines.
+- P1 slice 12, second pull request: **disk quotas are turned on and off in the console** ([guide](admin/disk-limits.md)). The server's page prepares the server, restarts it on the word of an owner or a system administrator, and says what came of it. The agent has six ways for it (`internal/agent/quota`), for ext4 and XFS as the root or on a disk of the homes' own, on both systems. On ext4, a script fits the disk to the kernel at every start. Nothing has a limit yet: that comes with the third pull request.
+  - Restarting a server is new in the API (`NodeService.RestartNode`), and audited.
+  - Checked on six kinds of virtual machines (`test/server/quotas.sh`), each with real restarts.
 
 ## Next
 

@@ -53,6 +53,7 @@ Email and DNS hosting, more than one server for projects, moving accounts from c
 | [Monitoring](docs/admin/monitoring.md) | Charts, alerts, and how sites are checked |
 | [Firewall](docs/admin/firewall.md) and [Guard](docs/admin/guard.md) | What is open to the internet, and who gets banned |
 | [The edge](docs/admin/edge.md) and [Apache and PHP](docs/admin/apache-and-php.md) | The web servers behind the sites, and how to look at them |
+| [Disk limits](docs/admin/disk-limits.md) | How a server holds each project to its disk space |
 | [Servers](docs/admin/servers.md) | Adding servers with join tokens, their status, and removing them |
 | [Background jobs](docs/admin/background-jobs.md) | Seeing, retrying and cancelling the control plane's work |
 | [cPanel archives](docs/admin/cpanel-archives.md) | What `ik` can tell of an account that is to move |

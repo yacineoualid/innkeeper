@@ -1,12 +1,13 @@
 # Testing
 
-Innkeeper's tests come in five layers. The first two run on every pull request. The others need a real system, so they run in the **server checks** ([ADR-0019](adr/0019-server-checks-on-ci-runners.md)).
+Innkeeper's tests come in six layers. The first two run on every pull request. The others need a real system, so they run in the **server checks** ([ADR-0019](adr/0019-server-checks-on-ci-runners.md)).
 
 | Layer | Where | How to run it |
 |---|---|---|
 | Unit tests | Go packages, web packages | `make test` |
 | Database tests | Go packages that use `storetest` | `make test` with `INNKEEPER_TEST_DATABASE_URL` set ([CONTRIBUTING](../CONTRIBUTING.md)) |
 | Real-system tests | `TestRealAccount` in `internal/agent` | as root on a throwaway machine: `sudo INNKEEPER_TEST_SYSTEM=1 go test -run TestRealAccount ./internal/agent` |
+| Disk quotas | `test/server/quotas.sh`, with `TestRealServer` in `internal/agent/quota` | on a virtual machine with a second, empty disk (`test/server/vm.sh`), as they change how it starts |
 | Browser test | `web/e2e/tests/first-server.spec.ts` | against an installed Innkeeper; see [below](#the-browser-test) |
 | Exit check | `web/e2e/tests/exit.spec.ts` | against a new server, also a rented one; see [below](#the-exit-check) |
 
@@ -26,6 +27,8 @@ Before it installs anything, `server.sh install` starts a small SMTP relay for t
 The edge gets its certificates from [Pebble](https://github.com/letsencrypt/pebble), Let's Encrypt's test CA, run on the server. Before the browser test, `server.sh pebble` starts it, points the edge at it, puts setup's public IPv4 address (`192.0.2.10`) on the loopback interface and maps the browser test's site domains and the database tools' host (`db.192-0-2-10.sslip.io`) to it in `/etc/hosts`. It also makes sure OpenSSH's server is installed and running, for the SSH checks. So the panel's DNS check finds them pointing at the server, and Pebble's challenges reach the edge through a real challenge on port 80 or 443. After the browser test, the ACME check gives the edge a backend route of its own: it must serve it over HTTPS, while a host outside its routing table gets no certificate.
 
 Two more jobs, one for each system, run the [exit check](#the-exit-check) on a new server of its own, and restart it.
+
+**Disk quotas** ([ADR-0031](adr/0031-disk-quotas.md)) change how a server starts. Six jobs turn them on with the agent's own code, restart the machine, see that a user is held to its limits, and turn them off again: Ubuntu and AlmaLinux, each with ext4 and with XFS as the root file system, and with a disk of its own for the homes. On Ubuntu one also starts a kernel whose quota module was taken away: the server must work, without limits.
 
 **Update from the last release** installs the newest release with its own installer, has it go the way of its own exit check, installs this commit's packages over it, and looks whether all four apps still run. Until there is a release, it does nothing and says so.
 
@@ -183,6 +186,7 @@ It creates the owner's account with a passkey that is lost when the test ends. S
 | `test/server/rebuild.sh` | the server, as root | the server lost and rebuilt: `server-kit` (keeps the recovery kit), `server-refuses` (what a restore refuses), `server-lost` (removes Innkeeper with all that it has on the server but the backups; **never where something matters**), and `server-back` (the installer rebuilds it) |
 | `test/server/mail.sh`, `relay.py` | the server, as root | the control plane's emails: `relay` (starts a small SMTP relay with STARTTLS and a password, before the installation) and `mail` (an email that it got, and where the password must not be) |
 | `test/server/backup.sh` | the server, as root | a project's backups: `backup` (its repository, what stays on the server, the service's rights, and files, databases and volumes read back by hand), `backup-busy` (a project that writes all the time, a backup that is killed and one that hangs), `backup-attacks` (links and FIFOs swapped in while a backup runs), `backup-neighbour` (another project against a backup that runs), `backup-gone` (what is left when the project is removed), `backup-deleted` (that its backups are gone too), `own-backup` (the backup of Innkeeper itself, opened with the recovery kit), and `backup-place-away` and `backup-place-back` (its directory, as if the disk were not mounted) |
+| `test/server/quotas.sh` | the server, as root | disk quotas on a server whose start they change: `disk` (makes it one of six kinds, with its second disk), `set`, `expect`, `holds` and `module` |
 | `test/server/squat.sh` | sourced by `process.sh` and `container.sh` | another account's twelve processes against an app's port |
 | `test/server/vm.sh` | the runner | boots a new machine with AlmaLinux 9 or Ubuntu 24.04 (`VM_OS`), runs commands in it, copies files, forwards ports, and restarts it |
 | `test/server/setup.yaml` | — | the setup answers for the install: a personal server with example names |

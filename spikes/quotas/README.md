@@ -7,4 +7,4 @@ Can a server that already runs get project quotas for its root file system with 
 
 It changes how the server starts. **Never run it on a server that matters.**
 
-On GitHub, the workflow [`spike-quotas.yml`](../../.github/workflows/spike-quotas.yml) runs it on new virtual machines with Ubuntu 24.04 (ext4) and AlmaLinux 9 (XFS), when a pull request changes it or by hand. It takes about five minutes.
+On 2026-12-24 a workflow ran it on GitHub's runners, on new virtual machines with Ubuntu 24.04 (ext4) and AlmaLinux 9 (XFS). Since then, [`test/server/quotas.sh`](../../test/server/quotas.sh) checks the agent's own code in this way, on six kinds of servers ([testing](../../docs/testing.md#server-checks)). It uses `quota.py` as well.

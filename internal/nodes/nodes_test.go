@@ -318,6 +318,7 @@ func TestConsoleRules(t *testing.T) {
 		"CreateJoinToken": {Permission: auth.PermNodesManage, StepUp: true},
 		"CancelJoinToken": {Permission: auth.PermNodesManage},
 		"RemoveNode":      {Permission: auth.PermNodesManage, StepUp: true},
+		"RestartNode":     {Permission: auth.PermNodesManage, StepUp: true},
 	}
 	if methods.Len() != len(tests) {
 		t.Errorf("NodeService has %d methods, the test knows %d", methods.Len(), len(tests))

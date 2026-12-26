@@ -99,6 +99,7 @@ jobs:
           mkdir -p dist/tools
           go build -trimpath -o dist/tools/ ./spikes/static-files/goserve ./spikes/isolation/iktest
           go test -c -trimpath -o dist/tools/agent.test ./internal/agent
+          go test -c -trimpath -o dist/tools/quota.test ./internal/agent/quota
           # Pebble, Let's Encrypt's test CA, for the edge's ACME check, with
           # the certificates it serves its API with.
           GOBIN=$PWD/dist/tools go install -trimpath "github.com/letsencrypt/pebble/v2/cmd/pebble@$PEBBLE_VERSION"
@@ -466,6 +467,74 @@ jobs:
             last/web/e2e/test-results
           if-no-files-found: ignore
           retention-days: 14
+
+  # Disk quotas change how a server starts (ADR-0031), so each kind of server
+  # gets them, restarts with them, and loses them again.
+  quotas:
+    name: Disk quotas, ${{ matrix.os }} ${{ matrix.kind }}
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read # download this run's artefacts
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu, kind: as-is } # ext4
+          - { os: ubuntu, kind: home-ext4 }
+          - { os: ubuntu, kind: root-xfs }
+          - { os: almalinux, kind: as-is } # XFS
+          - { os: almalinux, kind: home-xfs }
+          - { os: almalinux, kind: root-ext4 }
+    env:
+      VM_OS: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Get the test program
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --name server-checks-files --dir dist
+          chmod +x dist/tools/*
+      - name: Start the virtual machine
+        run: |
+          sudo chmod 666 /dev/kvm
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends qemu-system-x86 qemu-utils cloud-image-utils
+          test/server/vm.sh boot
+          test/server/vm.sh push .
+      - name: The server, as it is to be
+        if: matrix.kind != 'as-is'
+        run: |
+          test/server/vm.sh ssh /root/ik/test/server/quotas.sh disk ${{ matrix.kind }}
+          test/server/vm.sh restart
+      - name: Quotas on
+        run: |
+          test/server/vm.sh ssh /root/ik/test/server/quotas.sh set on
+          test/server/vm.sh restart
+          test/server/vm.sh ssh /root/ik/test/server/quotas.sh expect on
+          test/server/vm.sh ssh /root/ik/test/server/quotas.sh holds
+      - name: A kernel without its quota module
+        if: matrix.os == 'ubuntu' && matrix.kind == 'as-is'
+        run: |
+          test/server/vm.sh ssh /root/ik/test/server/quotas.sh module away
+          test/server/vm.sh restart
+          test/server/vm.sh ssh /root/ik/test/server/quotas.sh expect without
+          test/server/vm.sh ssh /root/ik/test/server/quotas.sh module back
+          test/server/vm.sh restart
+          test/server/vm.sh ssh /root/ik/test/server/quotas.sh expect on
+          test/server/vm.sh ssh /root/ik/test/server/quotas.sh holds
+      - name: Quotas off again
+        run: |
+          test/server/vm.sh ssh /root/ik/test/server/quotas.sh set off
+          test/server/vm.sh restart
+          test/server/vm.sh ssh /root/ik/test/server/quotas.sh expect off
+      - name: The machine's console
+        if: failure()
+        run: tail -n 200 /var/tmp/ik-vm/serial.log
 
   static-files:
     name: Static-file spike, Ubuntu 24.04
